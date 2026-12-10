@@ -219,6 +219,88 @@ void testTempoExtremes()
     verifier (b.actives.empty(), "tempos extremes (999 puis 20) : aucune note bloquee");
 }
 
+
+/** Moments des coups (le toucher, lui, varie a chaque passage selon l'ecart de velocite). */
+std::vector<int64_t> moments (const std::vector<Ev>& v)
+{
+    std::vector<int64_t> out;
+    for (const auto& e : v)
+        out.push_back (e.sample);
+    return out;
+}
+
+std::vector<Ev> notesDe (const std::vector<Ev>& v, int note)
+{
+    std::vector<Ev> out;
+    for (const auto& e : v)
+        if (e.note == note)
+            out.push_back (e);
+    return out;
+}
+
+void testEdition()
+{
+    // Effacer tous les kicks a la main (A et B), puis annuler : ils reviennent.
+    Banc b, ref;
+    const int64_t cycle = 48000 * 8; // 4 mesures a 120 BPM
+    ref.jouer (4 * cycle);
+    b.jouer (cycle);
+    const auto avant = notesDe (b.onsEntre (0, cycle), 36);
+    b.plugin->debutGeste();
+    for (int ab = 0; ab < 2; ++ab)
+        for (int s = 0; s < 16; ++s)
+            b.plugin->ecrirePas (ab, 0, s, dds::Pas {});
+    b.jouer (cycle);
+    verifier (! avant.empty() && notesDe (b.onsEntre (cycle, 2 * cycle), 36).empty(), "edition : kicks effaces a la main, plus aucun kick");
+    b.plugin->annuler();
+    b.jouer (cycle);
+    verifier (notesDe (b.onsEntre (2 * cycle, 3 * cycle), 36) == notesDe (ref.onsEntre (2 * cycle, 3 * cycle), 36), "annuler : les kicks reviennent, identiques");
+    b.plugin->retablir();
+    b.jouer (cycle);
+    verifier (notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36).empty(), "retablir : de nouveau effaces");
+}
+
+void testVerrou()
+{
+    Banc b, ref;
+    const int64_t cycle = 48000 * 8;
+    b.regler ("dose", 5.0f);
+    b.plugin->verrouiller (0, true);
+    ref.plugin->verrouiller (0, true);
+    b.jouer (cycle);
+    ref.jouer (2 * cycle);
+    b.plugin->muter();
+    b.jouer (cycle);
+    const auto attendu = notesDe (ref.onsEntre (cycle, 2 * cycle), 36);
+    verifier (! attendu.empty() && moments (notesDe (b.onsEntre (cycle, 2 * cycle), 36)) == moments (attendu)
+                  && b.onsEntre (cycle, 2 * cycle) != ref.onsEntre (cycle, 2 * cycle),
+              "verrou : la mutation ne touche pas le kick verrouille");
+}
+
+void testMemoire()
+{
+    // Memoire rappelee en pleine lecture : bascule a la mesure suivante, puis joue exactement le pattern range.
+    const int64_t mesure = 96000; // 120 BPM
+    Banc ref;
+    ref.jouer (mesure * 4);
+    Banc b;
+    b.plugin->rangerMemoire (0);
+    b.plugin->choisirStyle (6);
+    b.regler ("bascule", 1.0f); // mesure
+    b.jouer (mesure * 3 / 2);
+    b.plugin->rappelerMemoire (0);
+    verifier (b.plugin->memoireEnAttente.load() == 0, "memoire : en attente pendant la lecture");
+    b.jouer (mesure * 4 - mesure * 3 / 2);
+    verifier (b.onsEntre (2 * mesure, 4 * mesure) == ref.onsEntre (2 * mesure, 4 * mesure)
+                  && b.onsEntre (mesure, 2 * mesure) != ref.onsEntre (mesure, 2 * mesure),
+              "memoire : bascule pile au debut de la mesure suivante");
+    b.plugin->synchroniser();
+    verifier (b.plugin->memoireEnAttente.load() == -1 && b.plugin->memoireActive.load() == 0, "memoire : basculee");
+    verifier (static_cast<int> (b.plugin->apvts.getRawParameterValue ("style")->load()) == 0, "memoire : les parametres suivent");
+    b.jouer (mesure * 2);
+    verifier (b.actives.empty() || ! b.doubleOn, "memoire : aucune note doublee");
+}
+
 void rendreWav (const juce::File& dossier)
 {
     // Rendu d'ecoute (batterie d'esquisse) : 8 mesures a 140 BPM, Trap puis House.
@@ -267,6 +349,9 @@ int main (int argc, char** argv)
     testReproductible();
     testMuet();
     testTempoExtremes();
+    testEdition();
+    testVerrou();
+    testMemoire();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

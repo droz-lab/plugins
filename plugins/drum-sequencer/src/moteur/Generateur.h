@@ -276,8 +276,8 @@ inline Kit kitDu (const donnees::Style& st) noexcept
 class Generateur
 {
 public:
-    Generateur (const Reglages& r, bool partieB) noexcept
-        : R (r), st (styleDuRang (r.style)), kit (kitDu (st)), isB (partieB)
+    Generateur (const Reglages& r, bool partieB, const Editions* editions = nullptr) noexcept
+        : R (r), st (styleDuRang (r.style)), kit (kitDu (st)), isB (partieB), ed (editions)
     {
         // B un peu plus dense et plus complexe que A, selon la forme (fB du prototype).
         static constexpr double fB[5][2] = { { 0.10, 0.15 }, { 0.15, 0.25 }, { 0.05, 0.10 }, { 0.12, 0.20 }, { 0.08, 0.15 } };
@@ -297,10 +297,22 @@ public:
             for (auto& p : l.pas)
                 p = Pas {};
         for (int v = 0; v < nbPistes; ++v)
+        {
             piste (v);
+            if (v != 0 && v != 2)
+                fin (v);
+        }
         contretemps();
-        hat2();
-        anticipations();
+        if (! verrou (5))
+        {
+            hat2();
+            fin (5);
+        }
+        if (! verrou (0))
+        {
+            anticipations();
+            fin (0);
+        }
         euclidePercus();
         respiration();
         extremes();
@@ -314,6 +326,7 @@ private:
     const donnees::Style& st;
     Kit kit;
     bool isB;
+    const Editions* ed = nullptr;
     double d = 0.5, c = 0.4, e = 0.5, sym = 0.6, ec = 0.5;
     int64_t seed = 1;
     static constexpr int N = 16;
@@ -321,6 +334,23 @@ private:
     bool Kh[maxPas] {}, Sh[maxPas] {};
 
     Pas* L (int v) noexcept { return o->pistes[v].pas; }
+    bool verrou (int v) const noexcept { return ed != nullptr && ed->verrou[v]; }
+    /** Pas libre : ni piste verrouillee, ni pas ecrit a la main (les passes ne le touchent pas). */
+    bool libre (int v, int s) const noexcept { return ed == nullptr || (! ed->verrou[v] && ed->def[isB ? 1 : 0][v][s] == 0); }
+    /** Remet la copie figee (piste verrouillee) puis les pas ecrits a la main ("fin" du prototype). */
+    void fin (int v) noexcept
+    {
+        if (ed == nullptr)
+            return;
+        const int ab = isB ? 1 : 0;
+        Pas* lane = L (v);
+        if (ed->verrou[v])
+            for (int s = 0; s < N; ++s)
+                lane[s] = ed->fige[ab][v][s];
+        for (int s = 0; s < N; ++s)
+            if (ed->def[ab][v][s] != 0)
+                lane[s] = ed->pas[ab][v][s];
+    }
     int V (int v) const noexcept { return kit.vel[v]; }
     int64_t sdPiste (int v) const noexcept { return seed + static_cast<int64_t> (R.decalage[v]) * 7919; }
     int intensite() const noexcept { return R.intensite < 1 ? 1 : (R.intensite > 5 ? 5 : R.intensite); }
@@ -573,6 +603,7 @@ private:
                 else if (v == 2 && c > 0.6 && s % 4 == 2 && Rr (s, 1) < (c - 0.6) * 0.4)
                     lane[s] = note (80, 60, 6);
             }
+            fin (v);
             bool* H = v == 0 ? Kh : Sh;
             for (int s = 0; s < N; ++s)
                 H[s] = lane[s % len].on && lane[s % len].prob >= 100;
@@ -614,7 +645,7 @@ private:
     void contretemps() noexcept
     {
         const int ci = kit.clap;
-        if (! st.contretemps || ci < 0)
+        if (! st.contretemps || ci < 0 || verrou (2) || verrou (ci))
             return;
         Pas* sn = L (2);
         Pas* cl = L (ci);
@@ -634,6 +665,8 @@ private:
             sn[s] = ns ? note (V (2) * (0.85 + 0.2 * e)) : Pas {};
             cl[s] = nc ? note (V (ci) * (0.85 + 0.2 * e)) : Pas {};
         }
+        fin (2);
+        fin (ci);
     }
 
     // hat 2 : moteur de variation a modes
@@ -760,7 +793,7 @@ private:
         for (int v : { 10, 11 })
         {
             Pas* ln = L (v);
-            if (st.timeline[v] || c < 0.3 || hash (seed, v, 771 + (isB ? 1 : 0)) >= 0.15 + 0.25 * c)
+            if (verrou (v) || st.timeline[v] || c < 0.3 || hash (seed, v, 771 + (isB ? 1 : 0)) >= 0.15 + 0.25 * c)
                 continue;
             const int len = N;
             int nh = 0;
@@ -781,6 +814,7 @@ private:
                 else
                     ln[s] = Pas {};
             }
+            fin (v);
         }
     }
 
@@ -792,14 +826,14 @@ private:
         const Pas* sn = L (2);
         for (int v : { 4, 5, 8, 10, 11 })
         {
-            if (st.timeline[v])
+            if (st.timeline[v] || verrou (v))
                 continue;
             Pas* ln = L (v);
             for (int s = 1; s < N; ++s)
             {
                 const int nx = (s + 1) % N;
                 const bool acc = (sn[nx].on && sn[nx].vel >= 88) || nx == 0;
-                if (acc && ln[s].on && ln[s].vel < 100 && hash (seed, v, s, isB ? 821 : 820) < 0.18 + 0.3 * c * (1 - sym * 0.5))
+                if (acc && ln[s].on && libre (v, s) && ln[s].vel < 100 && hash (seed, v, s, isB ? 821 : 820) < 0.18 + 0.3 * c * (1 - sym * 0.5))
                     ln[s] = Pas {};
             }
         }
@@ -811,22 +845,26 @@ private:
         const int len = N;
         for (int v = 0; v < nbPistes; ++v)
         {
+            if (verrou (v))
+                continue;
             Pas* ln = L (v);
             const bool tl = st.timeline[v];
+            const auto free = [&] (int s) { return libre (v, s); };
             if (c < 0.2)
             {
                 for (int s = 0; s < len; ++s)
-                    if (ln[s].on && (ln[s].roll > 1 || ln[s].span > 1))
+                    if (ln[s].on && free (s) && (ln[s].roll > 1 || ln[s].span > 1))
                     {
                         ln[s].roll = 1;
                         ln[s].span = 1;
                     }
                 if ((v == 1 || v == 3) && c < 0.12)
                     for (int s = 0; s < len; ++s)
-                        ln[s] = Pas {};
+                        if (free (s))
+                            ln[s] = Pas {};
                 if (v >= 8 && ! tl && c < 0.1)
                     for (int s = 0; s < len; ++s)
-                        if (ln[s].on && poidsMetrique (s) >= 4 && ln[s].vel < 100)
+                        if (ln[s].on && free (s) && poidsMetrique (s) >= 4 && ln[s].vel < 100)
                             ln[s] = Pas {};
             }
             if (v == 0 && c < 0.12 && ! st.quatre && ! st.kickFixe)
@@ -838,7 +876,7 @@ private:
                     int nbk = 0;
                     for (int q = 0; q < len; ++q)
                         nbk += ln[q].on;
-                    if (ln[s].on && (poidsMetrique (s) >= 4 || (sn[s].on && sn[s].vel >= 80) || (cl != nullptr && cl[s].on && cl[s].vel >= 60)) && nbk > 2)
+                    if (ln[s].on && free (s) && (poidsMetrique (s) >= 4 || (sn[s].on && sn[s].vel >= 80) || (cl != nullptr && cl[s].on && cl[s].vel >= 60)) && nbk > 2)
                         ln[s] = Pas {};
                 }
             }
@@ -846,14 +884,14 @@ private:
             {
                 const int lim = d < 0.12 ? 2 : 3;
                 for (int s = 0; s < len; ++s)
-                    if (ln[s].on && poidsMetrique (s) > lim && ! (v >= 8 && ln[s].vel >= 105))
+                    if (ln[s].on && free (s) && poidsMetrique (s) > lim && ! (v >= 8 && ln[s].vel >= 105))
                         ln[s] = Pas {};
             }
             if (d < 0.12 && v >= 8 && ! tl)
             {
                 int n = 0;
                 for (int s = 0; s < len; ++s)
-                    if (ln[s].on && ++n > 2 && ln[s].vel < 110)
+                    if (ln[s].on && free (s) && ++n > 2 && ln[s].vel < 110)
                         ln[s] = Pas {};
             }
             if (d > 0.85 && (v == 4 || v == 5))
@@ -863,17 +901,20 @@ private:
                     n += ln[s].on;
                 if (n >= 4)
                     for (int s = 0; s < len; ++s)
-                        if (! ln[s].on && ! L (6)[s].on && hash (seed, v, s, 781) < (d - 0.85) * 5)
+                        if (! ln[s].on && free (s) && ! L (6)[s].on && hash (seed, v, s, 781) < (d - 0.85) * 5)
                             ln[s] = note (V (v) * 0.42, 100, 6);
             }
             if (e < 0.15 && v == 6)
                 for (int s = 0; s < len; ++s)
-                    ln[s] = Pas {};
+                    if (free (s))
+                        ln[s] = Pas {};
             if (sym >= 0.9 && ! tl && ! (v == 0 && st.quatre) && v != 2 && v != kit.clap)
             {
                 const int hl = len >> 1;
                 for (int s = hl; s < len; ++s)
                 {
+                    if (! free (s))
+                        continue;
                     const Pas y = ln[s - hl];
                     const Pas x = ln[s];
                     if (v == 0 && y.on && ((L (2)[s].on && L (2)[s].vel >= 80) || (kit.clap >= 0 && L (kit.clap)[s].on && L (kit.clap)[s].vel >= 60)))
@@ -883,6 +924,7 @@ private:
                     ln[s] = y;
                 }
             }
+            fin (v);
         }
     }
 
@@ -891,10 +933,13 @@ private:
     {
         for (int v : { 4, 5 })
         {
+            if (verrou (v))
+                continue;
             Pas* ln = L (v);
             for (int s = 0; s < N; ++s)
                 if (ln[s].on && L (6)[s].on && ln[s].span <= 1)
                     ln[s] = Pas {};
+            fin (v);
         }
     }
 
@@ -903,6 +948,8 @@ private:
     {
         for (int v : { 4, 7 })
         {
+            if (verrou (v))
+                continue;
             Pas* ln = L (v);
             int n = 0;
             for (int s = 0; s < N; ++s)
@@ -928,6 +975,7 @@ private:
                     f = std::sin (p / 16.0 * 3.141592653589793 * 2 + ph);
                 ln[s].vel = vel127 (ln[s].vel * (1 + 0.3 * k * f));
             }
+            fin (v);
         }
     }
 
@@ -935,7 +983,7 @@ private:
     void dialogue() noexcept
     {
         const double D = 0.4;
-        const auto ok = [&] (int v, int s) { return s < N && ! st.timeline[v]; };
+        const auto ok = [&] (int v, int s) { return s < N && ! st.timeline[v] && libre (v, s); };
         const auto at = [&] (int v, int s) -> Pas* { return s < N && L (v)[s].on ? &L (v)[s] : nullptr; };
         const auto hit = [&] (int v, int s) { const Pas* x = at (v, s); return x != nullptr && x->prob >= 90; };
         const int64_t ab = isB ? 2 : 1;
@@ -975,21 +1023,26 @@ private:
 };
 
 /** Formes ABAB et AAAB : la premiere moitie de B reprend A (B = une reponse, pas un autre morceau). */
-inline void fusionForme (int forme, const Motif& a, Motif& b) noexcept
+inline void fusionForme (int forme, const Motif& a, Motif& b, const Editions* ed = nullptr) noexcept
 {
     if (forme != 1 && forme != 2)
         return;
     for (int v = 0; v < nbPistes; ++v)
+    {
+        if (ed != nullptr && ed->verrou[v])
+            continue;
         for (int s = 0; s < 8; ++s)
-            b.pistes[v].pas[s] = a.pistes[v].pas[s];
+            if (ed == nullptr || ed->def[1][v][s] == 0)
+                b.pistes[v].pas[s] = a.pistes[v].pas[s];
+    }
 }
 
 /** Genere les deux parties d'un pattern. */
-inline void generer (const Reglages& r, Motif& a, Motif& b) noexcept
+inline void generer (const Reglages& r, Motif& a, Motif& b, const Editions* ed = nullptr) noexcept
 {
-    Generateur (r, false).generer (a);
-    Generateur (r, true).generer (b);
-    fusionForme (r.forme, a, b);
+    Generateur (r, false, ed).generer (a);
+    Generateur (r, true, ed).generer (b);
+    fusionForme (r.forme, a, b, ed);
 }
 
 /** Une partie (A ou B) pour chaque mesure du cycle de 4. */

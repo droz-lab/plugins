@@ -111,6 +111,25 @@ PluginProcessor::PluginProcessor()
     }
     for (int v = 0; v < dds::nbPistes; ++v)
         pMuet[(size_t) v] = raw ("muet_" + juce::String (v + 1));
+    pBascule = raw ("bascule");
+    {
+        juce::StringArray ids { "style", "intensite", "densite", "complexite", "symetrie", "energie", "variation", "swing", "humain",
+                                "forme", "graine", "fills", "longueur_fill" };
+        for (int i = 0; i < 4; ++i)
+            ids.add ("var_" + juce::String (i + 1));
+        for (int i = 0; i < 4; ++i)
+            ids.add ("fill_" + juce::String (i + 1));
+        for (int v = 0; v < dds::nbPistes; ++v)
+            ids.add ("muet_" + juce::String (v + 1));
+        jassert (ids.size() == dds::nbValeurs);
+        for (int i = 0; i < dds::nbValeurs; ++i)
+        {
+            pVal[(size_t) i] = raw (ids[i]);
+            paramVal[(size_t) i] = apvts.getParameter (ids[i]);
+        }
+    }
+    synchro.p = this;
+    synchro.startTimerHz (30);
     for (auto& d : decalage)
         d = 0;
     for (auto& c : coups)
@@ -158,6 +177,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     for (int v = 0; v < dds::nbPistes; ++v)
         layout.add (onOff ("muet_" + juce::String (v + 1), fr (dds::donnees::pistesBase[v].nom) + " coupée", false));
     layout.add (std::make_unique<juce::AudioParameterInt> (ParameterID { "canal", 1 }, "Canal MIDI", 1, 16, 10));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "bascule", 1 }, "Bascule",
+                                                              juce::StringArray { "Temps", "Mesure", "Cycle" }, 2));
     layout.add (onOff ("ecoute", fr ("Écoute"), false));
     layout.add (std::make_unique<juce::AudioParameterFloat> (ParameterID { "volume_ecoute", 1 }, fr ("Volume écoute"),
                                                              juce::NormalisableRange<float> (-40.0f, 0.0f, 0.1f), -12.0f,
@@ -176,6 +197,7 @@ void PluginProcessor::prepareToPlay (double sr, int samplesPerBlock)
     for (auto& v : voix)
         v = {};
     wasPlaying = false;
+    avantActif = false;
     aGenerer = true;
 }
 
@@ -192,44 +214,213 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
     return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
 }
 
+//==============================================================================
+namespace dds
+{
+Reglages reglagesDe (const float* val, const int32_t* dec) noexcept
+{
+    Reglages r;
+    r.style = juce::jlimit (0, catalogue().nb - 1, static_cast<int> (val[vStyle]));
+    r.intensite = juce::jlimit (1, 5, static_cast<int> (val[vIntensite]));
+    r.densite = val[vDensite] * 0.01f;
+    r.complexite = val[vComplexite] * 0.01f;
+    r.symetrie = val[vSymetrie] * 0.01f;
+    r.energie = val[vEnergie] * 0.01f;
+    r.variation = val[vVariation] * 0.01f;
+    r.forme = juce::jlimit (0, 4, static_cast<int> (val[vForme]));
+    r.graine = static_cast<uint32_t> (val[vGraine]);
+    for (int v = 0; v < nbPistes; ++v)
+        r.decalage[v] = dec[v];
+    return r;
+}
+
+Calques calquesDe (const float* val) noexcept
+{
+    Calques c;
+    for (int i = 0; i < 4; ++i)
+    {
+        c.variation[i] = val[vVar1 + i] > 0.5f;
+        c.fill[i] = val[vFill1 + i] > 0.5f;
+    }
+    static constexpr int L[] = { 4, 8, 16 };
+    c.longueurFill = L[juce::jlimit (0, 2, static_cast<int> (val[vLongueurFill]))];
+    return c;
+}
+} // namespace dds
+
+void PluginProcessor::Jeu::calculer() noexcept
+{
+    r = dds::reglagesDe (x.val, x.decalage);
+    cq = dds::calquesDe (x.val);
+    kit = dds::kitDu (dds::styleDuRang (r.style));
+    dds::generer (r, a, b, &x.ed);
+}
+
 dds::Reglages PluginProcessor::reglages() const
 {
-    dds::Reglages r;
-    r.style = static_cast<int> (pStyle->load());
-    r.intensite = static_cast<int> (pIntensite->load());
-    r.densite = pDensite->load() * 0.01f;
-    r.complexite = pComplexite->load() * 0.01f;
-    r.symetrie = pSymetrie->load() * 0.01f;
-    r.energie = pEnergie->load() * 0.01f;
-    r.variation = pVariation->load() * 0.01f;
-    r.forme = static_cast<int> (pForme->load());
-    r.graine = static_cast<uint32_t> (pGraine->load());
+    float val[dds::nbValeurs];
+    int32_t dec[dds::nbPistes];
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        val[i] = pVal[(size_t) i]->load();
     for (int v = 0; v < dds::nbPistes; ++v)
-        r.decalage[v] = decalage[(size_t) v].load (std::memory_order_relaxed);
-    return r;
+        dec[v] = decalage[(size_t) v].load (std::memory_order_relaxed);
+    return dds::reglagesDe (val, dec);
 }
 
 dds::Calques PluginProcessor::calques() const
 {
-    dds::Calques c;
-    for (int i = 0; i < 4; ++i)
-    {
-        c.variation[i] = pVar[(size_t) i]->load() > 0.5f;
-        c.fill[i] = pFill[(size_t) i]->load() > 0.5f;
-    }
-    static constexpr int L[] = { 4, 8, 16 };
-    c.longueurFill = L[juce::jlimit (0, 2, static_cast<int> (pLongueurFill->load()))];
-    return c;
+    float val[dds::nbValeurs];
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        val[i] = pVal[(size_t) i]->load();
+    return dds::calquesDe (val);
 }
 
 bool PluginProcessor::piste_muette (int v) const { return pMuet[(size_t) v]->load() > 0.5f; }
 
+//==============================================================================
+// Fil de l'interface : pattern complet, annulation, edition, memoires
+dds::Instantane PluginProcessor::instantane() const
+{
+    dds::Instantane x;
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        x.val[i] = pVal[(size_t) i]->load();
+    for (int v = 0; v < dds::nbPistes; ++v)
+        x.decalage[v] = decalage[(size_t) v].load();
+    x.ed = editionsUI;
+    return x;
+}
+
+void PluginProcessor::appliquer (const dds::Instantane& x)
+{
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        if (auto* p = paramVal[(size_t) i]; p != nullptr && std::abs (p->convertFrom0to1 (p->getValue()) - x.val[i]) > 1.0e-4f)
+            p->setValueNotifyingHost (p->convertTo0to1 (x.val[i]));
+    for (int v = 0; v < dds::nbPistes; ++v)
+        decalage[(size_t) v] = x.decalage[v];
+    editionsUI = x.ed;
+    publierEditions();
+}
+
+void PluginProcessor::publierEditions()
+{
+    ++versionUI;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPartage);
+        editionsPartagees = editionsUI;
+    }
+    versionEditions.store (versionUI, std::memory_order_release);
+}
+
+void PluginProcessor::pousserAnnulation()
+{
+    annulations.push_back (instantane());
+    if (annulations.size() > 100)
+        annulations.erase (annulations.begin());
+    retablissements.clear();
+}
+
+void PluginProcessor::debutGeste() { pousserAnnulation(); }
+
+void PluginProcessor::ecrirePas (int partie, int v, int s, const dds::Pas& x)
+{
+    if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbPistes || s < 0 || s >= 16)
+        return;
+    editionsUI.def[partie][v][s] = 1;
+    editionsUI.pas[partie][v][s] = x;
+    publierEditions();
+}
+
+void PluginProcessor::oublierPas (int partie, int v, int s)
+{
+    if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbPistes || s < 0 || s >= 16)
+        return;
+    editionsUI.def[partie][v][s] = 0;
+    publierEditions();
+}
+
+void PluginProcessor::effacerEditions()
+{
+    pousserAnnulation();
+    for (int v = 0; v < dds::nbPistes; ++v)
+        if (! editionsUI.verrou[v])
+            for (int ab = 0; ab < 2; ++ab)
+                for (int s = 0; s < 16; ++s)
+                    editionsUI.def[ab][v][s] = 0;
+    publierEditions();
+}
+
+void PluginProcessor::verrouiller (int v, bool on)
+{
+    if (v < 0 || v >= dds::nbPistes || editionsUI.verrou[v] == on)
+        return;
+    pousserAnnulation();
+    if (on)
+    {
+        // la piste garde exactement ce qu'elle joue maintenant (A et B)
+        static dds::Motif a, b; // fil de l'interface seulement
+        dds::generer (reglages(), a, b, &editionsUI);
+        for (int s = 0; s < 16; ++s)
+        {
+            editionsUI.fige[0][v][s] = a.pistes[v].pas[s];
+            editionsUI.fige[1][v][s] = b.pistes[v].pas[s];
+        }
+    }
+    editionsUI.verrou[v] = on;
+    publierEditions();
+}
+
+void PluginProcessor::copierPartie (int depuis)
+{
+    pousserAnnulation();
+    static dds::Motif a, b;
+    dds::generer (reglages(), a, b, &editionsUI);
+    const dds::Motif& src = depuis == 0 ? a : b;
+    const int dst = depuis == 0 ? 1 : 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+        if (! editionsUI.verrou[v])
+            for (int s = 0; s < 16; ++s)
+            {
+                editionsUI.def[dst][v][s] = 1;
+                editionsUI.pas[dst][v][s] = src.pistes[v].pas[s];
+            }
+    publierEditions();
+}
+
+bool PluginProcessor::annuler()
+{
+    if (annulations.empty())
+        return false;
+    retablissements.push_back (instantane());
+    const auto x = annulations.back();
+    annulations.pop_back();
+    appliquer (x);
+    return true;
+}
+
+bool PluginProcessor::retablir()
+{
+    if (retablissements.empty())
+        return false;
+    annulations.push_back (instantane());
+    const auto x = retablissements.back();
+    retablissements.pop_back();
+    appliquer (x);
+    return true;
+}
+
 void PluginProcessor::muter()
 {
+    pousserAnnulation();
     const int dose = static_cast<int> (pDose->load());
     auto r = reglages();
     const auto alea = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
     dds::muter (r, dose, alea);
+    for (int v = 0; v < dds::nbPistes; ++v)
+        if (! editionsUI.verrou[v])
+            for (int ab = 0; ab < 2; ++ab)
+                for (int s = 0; s < 16; ++s)
+                    editionsUI.def[ab][v][s] = 0;
+    publierEditions();
     if (dose >= 5)
     {
         auto* p = apvts.getParameter ("graine");
@@ -238,45 +429,104 @@ void PluginProcessor::muter()
     else
         for (int v = 0; v < dds::nbPistes; ++v)
             decalage[(size_t) v] = r.decalage[v];
+    memoireActive = -1;
 }
 
 void PluginProcessor::choisirStyle (int rang)
 {
+    pousserAnnulation();
+    for (int v = 0; v < dds::nbPistes; ++v)
+        if (! editionsUI.verrou[v])
+            for (int ab = 0; ab < 2; ++ab)
+                for (int s = 0; s < 16; ++s)
+                    editionsUI.def[ab][v][s] = 0;
+    publierEditions();
     auto* p = apvts.getParameter ("style");
     p->setValueNotifyingHost (p->convertTo0to1 (static_cast<float> (rang)));
     auto* sw = apvts.getParameter ("swing");
     sw->setValueNotifyingHost (sw->convertTo0to1 (static_cast<float> (dds::styleDuRang (rang).swing)));
     for (auto& d : decalage)
         d = 0;
+    memoireActive = -1;
+}
+
+void PluginProcessor::rangerMemoire (int i)
+{
+    if (i < 0 || i >= nbMemoires)
+        return;
+    memoires[(size_t) i].pleine = true;
+    memoires[(size_t) i].contenu = instantane();
+    memoireActive = i;
+}
+
+void PluginProcessor::viderMemoire (int i)
+{
+    if (i < 0 || i >= nbMemoires)
+        return;
+    memoires[(size_t) i].pleine = false;
+    if (memoireActive.load() == i)
+        memoireActive = -1;
+    if (memoireEnAttente.load() == i)
+        memoireEnAttente = -1;
+}
+
+void PluginProcessor::rappelerMemoire (int i)
+{
+    if (i < 0 || i >= nbMemoires || ! memoires[(size_t) i].pleine)
+        return;
+    if (! hostPlaying.load())
+    {
+        pousserAnnulation();
+        appliquer (memoires[(size_t) i].contenu);
+        memoireActive = i;
+        memoireEnAttente = -1;
+        return;
+    }
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPartage);
+        attentePartagee = memoires[(size_t) i].contenu;
+    }
+    memoireEnAttente = i;
+    versionAttente.fetch_add (1, std::memory_order_release);
+}
+
+void PluginProcessor::synchroniser()
+{
+    const int m = memoireBasculee.exchange (-1);
+    if (m < 0)
+        return;
+    dds::Instantane x;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouPartage);
+        x = attentePartagee;
+    }
+    pousserAnnulation();
+    appliquer (x);
+    memoireActive = m;
+    if (memoireEnAttente.load() == m)
+        memoireEnAttente = -1;
+    synchroFaite.store (true, std::memory_order_release);
 }
 
 //==============================================================================
 // Fil audio
-void PluginProcessor::lireReglages()
+void PluginProcessor::lireParametres() noexcept
 {
-    const auto r = reglages();
-    cq = calques();
-    if (aGenerer || std::memcmp (&r, &genere, sizeof (dds::Reglages)) != 0)
-    {
-        // Generation sans allocation (tableaux fixes) : quelques dizaines de microsecondes.
-        dds::generer (r, partieA, partieB);
-        kit = dds::kitDu (dds::styleDuRang (r.style));
-        genere = r;
-        aGenerer = false;
-    }
-    courant = r;
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        valParams[i] = pVal[(size_t) i]->load();
 }
 
 void PluginProcessor::toutesNotesOff (juce::MidiBuffer& midi, int sample)
 {
     const int canal = juce::jlimit (1, 16, static_cast<int> (pCanal->load()));
     for (int v = 0; v < dds::nbPistes; ++v)
-        midi.addEvent (juce::MidiMessage::noteOff (canal, juce::jlimit (0, 127, kit.note[v])), sample);
+    {
+        midi.addEvent (juce::MidiMessage::noteOff (canal, juce::jlimit (0, 127, jeu->kit.note[v])), sample);
+        if (avantActif && avant->kit.note[v] != jeu->kit.note[v])
+            midi.addEvent (juce::MidiMessage::noteOff (canal, juce::jlimit (0, 127, avant->kit.note[v])), sample);
+    }
 }
 
-// Echange de tampons au lieu d'une copie : le tampon MIDI de l'hote peut etre trop petit et
-// grossir (allocation). Au premier bloc, on garde de cote le tampon de l'hote et on prend la
-// reserve ; ensuite deux tampons reserves tournent entre l'hote et nous, sans allocation.
 void PluginProcessor::livrer (juce::MidiBuffer& midi) noexcept
 {
     midi.swapWith (sortie);
@@ -310,12 +560,61 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const int numSamples = buffer.getNumSamples();
     const int canal = juce::jlimit (1, 16, static_cast<int> (pCanal->load()));
 
-    const dds::Kit ancienKit = kit;
-    const int ancienStyle = genere.style;
-    lireReglages();
-    if (wasPlaying && ancienStyle != courant.style)
+    // 1. Le pattern qui joue suit les parametres et les pas ecrits... sauf juste apres une bascule de memoire,
+    //    le temps que l'interface recopie la memoire dans les parametres (forcage).
+    lireParametres();
+    if (forcage && synchroFaite.exchange (false, std::memory_order_acquire))
+        forcage = false;
+    if (! forcage)
+    {
+        const uint32_t ve = versionEditions.load (std::memory_order_acquire);
+        if (ve != versionEditionsLue)
+        {
+            const juce::SpinLock::ScopedTryLockType l (verrouPartage);
+            if (l.isLocked())
+            {
+                jeu->x.ed = editionsPartagees;
+                versionEditionsLue = ve;
+                aGenerer = true;
+            }
+        }
+        if (std::memcmp (valParams, jeu->x.val, sizeof (valParams)) != 0)
+        {
+            std::memcpy (jeu->x.val, valParams, sizeof (valParams));
+            aGenerer = true;
+        }
         for (int v = 0; v < dds::nbPistes; ++v)
-            sortie.addEvent (juce::MidiMessage::noteOff (canal, juce::jlimit (0, 127, ancienKit.note[v])), 0);
+            if (const int d = decalage[(size_t) v].load (std::memory_order_relaxed); d != jeu->x.decalage[v])
+            {
+                jeu->x.decalage[v] = d;
+                aGenerer = true;
+            }
+    }
+    if (aGenerer)
+    {
+        jeu->calculer(); // sans allocation : quelques dizaines de microsecondes
+        aGenerer = false;
+    }
+    // 2. Une memoire rappelee attend sa bascule.
+    bool aPlacer = false;
+    if (const uint32_t va = versionAttente.load (std::memory_order_acquire); va != versionAttenteLue)
+    {
+        const juce::SpinLock::ScopedTryLockType l (verrouPartage);
+        if (l.isLocked())
+        {
+            prochain->x = attentePartagee;
+            prochain->calculer();
+            memoireProchaine = memoireEnAttente.load();
+            prochainActif = true;
+            versionAttenteLue = va;
+            aPlacer = true;
+        }
+    }
+    // style change par les parametres : on coupe les notes de l'ancien kit
+    if (wasPlaying && ! avantActif && std::memcmp (kitBlocPrecedent.note, jeu->kit.note, sizeof (jeu->kit.note)) != 0)
+        for (int v = 0; v < dds::nbPistes; ++v)
+            sortie.addEvent (juce::MidiMessage::noteOff (canal, juce::jlimit (0, 127, kitBlocPrecedent.note[v])), 0);
+    kitBlocPrecedent = jeu->kit;
 
     // Transport : toujours celui de l'hote, jamais une horloge a part.
     bool playing = false;
@@ -337,6 +636,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (wasPlaying)
             toutesNotesOff (sortie, 0);
         wasPlaying = false;
+        avantActif = false;
         mesureJouee = -1;
         pasJoue = -1;
         livrer (midi);
@@ -351,24 +651,37 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const bool jumped = ! wasPlaying || std::abs (ppq0 - expectedPpq) > 1.0e-3;
     if (jumped && wasPlaying)
         toutesNotesOff (sortie, 0);
+    if (jumped)
+        avantActif = false;
+    if (prochainActif && (aPlacer || jumped))
+    {
+        // bascule quantisee : prochain temps, prochaine mesure ou prochain cycle de 4 mesures
+        static constexpr int64_t Q[] = { 4, 16, 64 };
+        const int64_t q = Q[juce::jlimit (0, 2, static_cast<int> (pBascule->load()))];
+        const auto pas = static_cast<int64_t> (std::ceil (ppq0 * 4.0 - 1.0e-6));
+        nBascule = std::max<int64_t> (0, (pas + q - 1) / q * q);
+    }
 
     // Chaque coup est une fonction de la position : une boucle ou un saut rejoue exactement la meme chose.
-    const bool fillsOn = pFills->load() > 0.5f;
-    const double swing = (pSwing->load() / 100.0 * 2.0 - 1.0) * 0.25;
-    const double humainMs = pHumain->load();
-    const auto& st = dds::styleDuRang (courant.style);
-    // Energie : en plus du groove (accents, open hats), elle regle toute la dynamique.
-    // 0 % : vélocités a 35 %, tres doux ; 50 % : telles quelles ; 100 % : +20 %.
-    const double gainEnergie = courant.energie < 0.5 ? 0.35 + 1.3 * courant.energie : 1.0 + 0.4 * (courant.energie - 0.5);
     const double secParPpq = 60.0 / bpm;
     const auto premier = static_cast<int64_t> (std::floor (ppq0 * 4.0)) - 4;
     const auto dernier = static_cast<int64_t> (std::floor (ppq1 * 4.0)) + 1;
     for (int64_t n = std::max<int64_t> (0, premier); n <= dernier && nbEv < maxEv - 16; ++n)
     {
+        const Jeu& J = (prochainActif && n >= nBascule) ? *prochain : ((avantActif && n < nBascule) ? *avant : *jeu);
+        const auto& R = J.r;
+        const auto& K = J.kit;
+        const bool fillsOn = J.x.val[dds::vFills] > 0.5f;
+        const double swing = (J.x.val[dds::vSwing] / 100.0 * 2.0 - 1.0) * 0.25;
+        const double humainMs = J.x.val[dds::vHumain];
+        const auto& st = dds::styleDuRang (R.style);
+        // Energie : en plus du groove (accents, open hats), elle regle toute la dynamique.
+        // 0 % : velocites a 35 %, tres doux ; 50 % : telles quelles ; 100 % : +20 %.
+        const double gainEnergie = R.energie < 0.5 ? 0.35 + 1.3 * R.energie : 1.0 + 0.4 * (R.energie - 0.5);
         const int bar = static_cast<int> (n / 16), s = static_cast<int> (n % 16), bc = bar % 4;
-        const bool vOn = cq.variation[bc];
-        const double va = vOn ? std::min (1.0, courant.variation * 1.6) : courant.variation;
-        const int cle = vOn ? bc * 2 + 1 : (dds::partieDe (courant.forme, bc) == 'A' ? 0 : 2);
+        const bool vOn = J.cq.variation[bc];
+        const double va = vOn ? std::min (1.0, R.variation * 1.6) : R.variation;
+        const int cle = vOn ? bc * 2 + 1 : (dds::partieDe (R.forme, bc) == 'A' ? 0 : 2);
         const double stepPpq = static_cast<double> (n) * 0.25 + (s % 2 == 1 ? swing : 0.0);
         if (stepPpq >= ppq0 && stepPpq < ppq1)
         {
@@ -377,15 +690,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
         for (int v = 0; v < dds::nbPistes; ++v)
         {
-            if (pMuet[(size_t) v]->load() > 0.5f)
+            if (J.x.val[dds::vMuet1 + v] > 0.5f)
                 continue;
-            const auto c = dds::caseJouee (courant, kit, cq, partieA, partieB, bar, s, v, true, fillsOn);
+            const bool libre = ! J.x.ed.verrou[v]; // piste verrouillee : ni variation ni fill
+            const auto c = dds::caseJouee (R, K, J.cq, J.a, J.b, bar, s, v, libre, fillsOn && libre);
             const auto& x = c.x;
             if (! x.on)
                 continue;
-            if (x.prob < 100 && dds::hash (static_cast<int64_t> (courant.graine), cle, v * 64 + s, 31) >= x.prob / 100.0 * (x.ajout ? 1.0 : va))
+            if (x.prob < 100 && dds::hash (static_cast<int64_t> (R.graine), cle, v * 64 + s, 31) >= x.prob / 100.0 * (x.ajout ? 1.0 : va))
                 continue;
-            const double vel0 = dds::borne ((x.vel + (dds::hash (static_cast<int64_t> (courant.graine), n, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
+            const double vel0 = dds::borne ((x.vel + (dds::hash (static_cast<int64_t> (R.graine), n, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
             const double hu = std::max (0.0, dds::hash (n, v, 43) * 2 - 1) * humainMs * st.humain / 1000.0;
             const double tc = st.toucher[v] / 1000.0 * std::min (1.5, humainMs / 6.0);
             const double t0 = stepPpq + (hu + tc) / secParPpq;
@@ -400,16 +714,33 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const auto oOn = offsetOf (on);
                 if (oOn >= 0 && oOn < numSamples && nbEv < maxEv)
                 {
-                    evs[(size_t) nbEv++] = { (int) oOn, v, kit.note[v], vel };
+                    evs[(size_t) nbEv++] = { (int) oOn, v, K.note[v], vel, K.son[v], R.energie };
                     coups[(size_t) v].fetch_add (1, std::memory_order_relaxed);
                 }
                 const double off = on + gate;
                 const auto oOff = offsetOf (off);
                 if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
-                    evs[(size_t) nbEv++] = { (int) oOff, v, kit.note[v], 0 };
+                    evs[(size_t) nbEv++] = { (int) oOff, v, K.note[v], 0, K.son[v], R.energie };
             }
         }
     }
+    // La bascule est passee : le pattern rappele devient le pattern qui joue.
+    if (prochainActif && ppq1 * 4.0 > static_cast<double> (nBascule))
+    {
+        Jeu* t = avant;
+        avant = jeu;
+        jeu = prochain;
+        prochain = t;
+        avantActif = true;
+        prochainActif = false;
+        forcage = true;
+        synchroFaite.store (false);
+        memoireBasculee.store (memoireProchaine);
+        kitBlocPrecedent = jeu->kit;
+    }
+    if (avantActif && premier > nBascule + 16)
+        avantActif = false;
+
     // Tri par position (insertion : peu d'evenements) ; a position egale, les note-off d'abord.
     for (int i = 1; i < nbEv; ++i)
     {
@@ -438,10 +769,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     rendreEcoute (buffer);
 }
 
-void PluginProcessor::declencher (int v, float vel)
+void PluginProcessor::declencher (int v, float vel, const char* son, float energie)
 {
     auto& vx = voix[(size_t) v];
-    const auto t = timbreDe (kit.son[v]);
+    const auto t = timbreDe (son);
     const float a = std::pow (vel / 127.0f, 1.6f);
     const auto coef = [this] (float dec) { return dec <= 0.0f ? 0.0f : static_cast<float> (std::exp (std::log (0.001) / (dec * sampleRate))); };
     vx.f0 = t.f0;
@@ -457,9 +788,8 @@ void PluginProcessor::declencher (int v, float vel)
     vx.decBruit = coef (t.decBruit);
     vx.filtre = t.filtre;
     vx.pan = t.pan;
-    vx.claque = std::strcmp (kit.son[v], "clap") == 0 ? 3 : 0;
+    vx.claque = std::strcmp (son, "clap") == 0 ? 3 : 0;
     {
-        const char* son = kit.son[v];
         vx.metal = std::strcmp (son, "ch") == 0 || std::strcmp (son, "ch2") == 0 || std::strcmp (son, "oh") == 0
                    || std::strcmp (son, "ride") == 0 || std::strcmp (son, "crash") == 0;
         vx.echelleMetal = std::strcmp (son, "ch2") == 0 ? 1.18 : (std::strcmp (son, "ride") == 0 ? 0.82 : 1.0);
@@ -468,15 +798,15 @@ void PluginProcessor::declencher (int v, float vel)
     if (t.filtre != 0)
     {
         // Energie basse : son plus sourd (filtre plus bas) ; haute : plus brillant.
-        const double e = courant.energie, brillance = e < 0.5 ? 0.35 + 1.3 * e : 1.0 + 0.4 * (e - 0.5);
+        const double e = energie, brillance = e < 0.5 ? 0.35 + 1.3 * e : 1.0 + 0.4 * (e - 0.5);
         const double fc = std::min (t.fBruit * brillance, 0.45 * sampleRate);
         vx.g = static_cast<float> (std::tan (juce::MathConstants<double>::pi * fc / sampleRate));
         vx.k = static_cast<float> (1.0 / t.q);
     }
     // charley ferme : coupe l'open hat (meme charley)
-    if (std::strcmp (kit.son[v], "ch") == 0 || std::strcmp (kit.son[v], "ch2") == 0)
+    if (std::strcmp (son, "ch") == 0 || std::strcmp (son, "ch2") == 0)
         for (int o = 0; o < dds::nbPistes; ++o)
-            if (std::strcmp (kit.son[o], "oh") == 0)
+            if (std::strcmp (jeu->kit.son[o], "oh") == 0)
                 voix[(size_t) o].envBruit *= 0.05f;
 }
 
@@ -494,7 +824,7 @@ void PluginProcessor::rendreEcoute (juce::AudioBuffer<float>& buffer)
     {
         for (; e < nbEv && evs[(size_t) e].sample <= i; ++e)
             if (evs[(size_t) e].vel > 0)
-                declencher (evs[(size_t) e].piste, static_cast<float> (evs[(size_t) e].vel));
+                declencher (evs[(size_t) e].piste, static_cast<float> (evs[(size_t) e].vel), evs[(size_t) e].son, evs[(size_t) e].energie);
 
         const float g = volumeEcoute.next();
         float left = 0.0f, right = 0.0f;
@@ -600,6 +930,19 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     for (int v = 0; v < dds::nbPistes; ++v)
         d << (v > 0 ? " " : "") << decalage[(size_t) v].load();
     state.setProperty ("mutations", d, nullptr);
+    // Pas ecrits a la main et memoires : copies brutes de structures de taille fixe (relues seulement si la taille colle).
+    state.setProperty ("editions", juce::MemoryBlock (&editionsUI, sizeof (editionsUI)).toBase64Encoding(), nullptr);
+    juce::ValueTree mems ("MEMOIRES");
+    for (int i = 0; i < nbMemoires; ++i)
+        if (memoires[(size_t) i].pleine)
+        {
+            juce::ValueTree m ("MEMOIRE");
+            m.setProperty ("rang", i, nullptr);
+            m.setProperty ("contenu", juce::MemoryBlock (&memoires[(size_t) i].contenu, sizeof (dds::Instantane)).toBase64Encoding(), nullptr);
+            mems.appendChild (m, nullptr);
+        }
+    state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
+    state.appendChild (mems, nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -617,7 +960,31 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = tokens.size() == dds::nbPistes ? juce::jlimit (0, 1000000, tokens[v].getIntValue()) : 0;
+    editionsUI = {};
+    {
+        juce::MemoryBlock mb;
+        if (mb.fromBase64Encoding (state.getProperty ("editions").toString()) && mb.getSize() == sizeof (dds::Editions))
+            std::memcpy (&editionsUI, mb.getData(), sizeof (dds::Editions));
+    }
+    for (auto& m : memoires)
+        m.pleine = false;
+    for (const auto& m : state.getChildWithName ("MEMOIRES"))
+    {
+        const int i = m.getProperty ("rang", -1);
+        juce::MemoryBlock mb;
+        if (i >= 0 && i < nbMemoires && mb.fromBase64Encoding (m.getProperty ("contenu").toString()) && mb.getSize() == sizeof (dds::Instantane))
+        {
+            std::memcpy (&memoires[(size_t) i].contenu, mb.getData(), sizeof (dds::Instantane));
+            memoires[(size_t) i].pleine = true;
+        }
+    }
+    state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
+    annulations.clear();
+    retablissements.clear();
+    memoireActive = -1;
+    memoireEnAttente = -1;
     apvts.replaceState (state);
+    publierEditions();
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

@@ -38,6 +38,9 @@ Derrière : forme, var et fill par mesure, fills et leur longueur, dose de mutat
 | `energie` | Énergie | 0 à 100 % | 50 | accents, open hats ; règle aussi toute la dynamique (0 % : vélocités à 35 %, son plus sourd dans l'écoute ; 100 % : +20 %) |
 | `variation` | Variation | 0 à 100 % | 50 | plus de notes ajoutées, retirées ou roulées dans les mesures Var, coups probables plus présents |
 | `swing` | Swing | 50 à 75 % | 52 | les doubles croches paires reculent (50 = droit) |
+| `bascule` | Bascule des mémoires | Temps, Mesure, Cycle | Cycle | une mémoire rappelée en lecture part au prochain temps, à la prochaine mesure ou au début du cycle |
+
+Sur la grille (0.2) : clic = poser / enlever, glisser vertical = vélocité (Maj = probabilité), glisser horizontal = remplir la ligne, Ctrl + clic = roll, clic droit = effacer. Cadenas par piste : la piste garde ce qu'elle joue (mutation, style, variations et fills ne la touchent plus). Annuler / rétablir (Ctrl+Z, Ctrl+Maj+Z), copier A vers B et B vers A, effacer mes notes. 16 mémoires : case vide = ranger, case pleine = rappeler à la bascule, Maj + clic = écraser, clic droit = menu.
 
 ## Cas limites
 
@@ -63,7 +66,7 @@ Derrière : forme, var et fill par mesure, fills et leur longueur, dose de mutat
 
 ## Hors perimetre
 
-Cette version 0.1 ne fait pas encore : la synthèse des sons (V2), l'édition des pas à la souris, les mémoires et la bascule, les courbes CC et le pitch, le glisser d'un clip MIDI vers le DAW, l'arc, l'évolution, les mesures impaires et le ternaire (styles ternaires et aksak), le style par groupe de pistes, l'import de groove, les pistes ajoutées. Tout cela existe dans le prototype et arrive par étapes.
+Cette version 0.1 ne fait pas encore : la synthèse des sons (V2), les courbes CC et le pitch, le glisser d'un clip MIDI vers le DAW, l'arc, l'évolution, les mesures impaires et le ternaire (styles ternaires et aksak), le style par groupe de pistes, l'import de groove, les pistes ajoutées. Tout cela existe dans le prototype et arrive par étapes.
 
 ## Questions ouvertes
 

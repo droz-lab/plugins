@@ -97,6 +97,17 @@ struct Motif
     Ligne pistes[nbPistes];
 };
 
+/** Ce que la personne a ecrit a la main, et les pistes verrouillees.
+    def = 1 : le pas a ete ecrit (pas[..].on == false : efface a la main). Le generateur respecte ces pas
+    (comme "edits" et "locked" dans le prototype) ; une piste verrouillee garde sa copie figee. */
+struct Editions
+{
+    uint8_t def[2][nbPistes][16] {};
+    Pas pas[2][nbPistes][16] {};
+    bool verrou[nbPistes] {};
+    Pas fige[2][nbPistes][16] {};
+};
+
 /** Reglages qui decident la generation. */
 struct Reglages
 {

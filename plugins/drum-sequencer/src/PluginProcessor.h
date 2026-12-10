@@ -7,6 +7,28 @@
 
 #include <array>
 #include <atomic>
+#include <vector>
+
+namespace dds
+{
+/** Parametres qui font le pattern (gardes par les memoires et l'annulation). L'ordre ne sert qu'en memoire vive. */
+enum Valeur : int
+{
+    vStyle, vIntensite, vDensite, vComplexite, vSymetrie, vEnergie, vVariation, vSwing, vHumain, vForme, vGraine,
+    vFills, vLongueurFill, vVar1, vFill1 = vVar1 + 4, vMuet1 = vFill1 + 4, nbValeurs = vMuet1 + nbPistes
+};
+
+/** Un pattern complet : valeurs des parametres, mutations par piste, pas ecrits a la main et verrous. */
+struct Instantane
+{
+    float val[nbValeurs] {};
+    int32_t decalage[nbPistes] {};
+    Editions ed {};
+};
+
+Reglages reglagesDe (const float* val, const int32_t* decalage) noexcept;
+Calques calquesDe (const float* val) noexcept;
+} // namespace dds
 
 /** Boite a rythme generative : invente un groove par style, le joue cale sur l'hote et l'envoie en MIDI
     (une note par piste, sur un canal). La sortie audio ne porte que le son d'ecoute (optionnel). */
@@ -46,16 +68,51 @@ public:
     /** Reglages de generation tels qu'ils sont maintenant (parametres + mutations par piste). */
     dds::Reglages reglages() const;
     dds::Calques calques() const;
-    /** Muter : dose 5 = nouvelle graine ; 1 a 4 = quelques pistes changent de cellules. */
+    /** Muter : dose 5 = nouvelle graine ; 1 a 4 = quelques pistes changent de cellules. Les pas ecrits a la main
+        des pistes non verrouillees sont effaces (comme dans le prototype). */
     void muter();
-    /** Charger un style : remet le swing du style. */
+    /** Charger un style : remet le swing du style et efface les pas ecrits des pistes non verrouillees. */
     void choisirStyle (int rang);
     bool piste_muette (int v) const;
 
+    // Edition a la main (fil de l'interface)
+    const dds::Editions& editions() const noexcept { return editionsUI; }
+    uint32_t versionEditionsUI() const noexcept { return versionUI; }
+    /** Avant un geste d'edition : une etape d'annulation. */
+    void debutGeste();
+    /** Ecrit (ou efface, x.on == false) un pas de la partie 0 = A, 1 = B. */
+    void ecrirePas (int partie, int v, int s, const dds::Pas& x);
+    /** Rend le pas au generateur. */
+    void oublierPas (int partie, int v, int s);
+    void effacerEditions();
+    void verrouiller (int v, bool on);
+    bool verrouillee (int v) const noexcept { return editionsUI.verrou[v]; }
+    void copierPartie (int depuis); // A -> B (0) ou B -> A (1), pistes non verrouillees
+    bool annuler();
+    bool retablir();
+    bool peutAnnuler() const noexcept { return ! annulations.empty(); }
+    bool peutRetablir() const noexcept { return ! retablissements.empty(); }
+
+    // Memoires (fil de l'interface)
+    struct Memoire
+    {
+        bool pleine = false;
+        dds::Instantane contenu;
+    };
+    static constexpr int nbMemoires = 16;
+    const Memoire& memoire (int i) const noexcept { return memoires[(size_t) i]; }
+    void rangerMemoire (int i);
+    /** Rappel : tout de suite a l'arret, sinon a la prochaine bascule (temps, mesure ou cycle). */
+    void rappelerMemoire (int i);
+    void viderMemoire (int i);
+    std::atomic<int> memoireEnAttente { -1 }, memoireActive { -1 };
+    /** A appeler souvent depuis l'interface : recopie dans les parametres une memoire que l'audio vient de basculer. */
+    void synchroniser();
+
     juce::AudioProcessorValueTreeState apvts;
 
-    static constexpr int baseWidth = 1120, baseHeight = 760;
-    std::atomic<int> editorWidth { 1120 }, editorHeight { 760 };
+    static constexpr int baseWidth = 1120, baseHeight = 900;
+    std::atomic<int> editorWidth { 1120 }, editorHeight { 900 };
 
     // Audio -> interface (valeurs simples seulement)
     std::atomic<double> hostBpm { 0.0 };
@@ -76,17 +133,62 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
-    void lireReglages();
     void toutesNotesOff (juce::MidiBuffer& midi, int sample);
+    dds::Instantane instantane() const;
+    void appliquer (const dds::Instantane& x);
+    void publierEditions();
+    void pousserAnnulation();
     void rendreEcoute (juce::AudioBuffer<float>& buffer);
-    void declencher (int piste, float vel);
+    void declencher (int piste, float vel, const char* son, float energie);
 
-    // Fil audio
-    dds::Reglages courant, genere;
-    dds::Calques cq;
-    dds::Kit kit;
-    dds::Motif partieA, partieB;
+    // Fil de l'interface
+    dds::Editions editionsUI {};
+    uint32_t versionUI = 1;
+    std::vector<dds::Instantane> annulations, retablissements;
+    std::array<Memoire, nbMemoires> memoires {};
+
+    // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
+    juce::SpinLock verrouPartage;
+    dds::Editions editionsPartagees {};
+    std::atomic<uint32_t> versionEditions { 1 };
+    dds::Instantane attentePartagee {};
+    std::atomic<uint32_t> versionAttente { 0 };
+    std::atomic<bool> synchroFaite { false };
+    std::atomic<int> memoireBasculee { -1 };
+
+    // Fil audio : le pattern qui joue (jeu), celui d'avant une bascule (avant) et celui qui attend (prochain).
+    struct Jeu
+    {
+        dds::Instantane x;
+        dds::Reglages r;
+        dds::Calques cq;
+        dds::Kit kit;
+        dds::Motif a, b;
+        void calculer() noexcept;
+    };
+    std::array<Jeu, 3> jeux;
+    Jeu* jeu = &jeux[0];
+    Jeu* avant = &jeux[1];
+    Jeu* prochain = &jeux[2];
+    bool avantActif = false, prochainActif = false, forcage = false;
+    int64_t nBascule = 0;
+    int memoireProchaine = -1;
+    uint32_t versionEditionsLue = 0, versionAttenteLue = 0;
+    float valParams[dds::nbValeurs] {};
+    void lireParametres() noexcept;
     bool aGenerer = true;
+    dds::Kit kitBlocPrecedent {};
+
+    /** Recopie des memoires basculees dans les parametres, meme interface fermee (fil de l'interface). */
+    struct Synchro final : juce::Timer
+    {
+        PluginProcessor* p = nullptr;
+        void timerCallback() override
+        {
+            if (p != nullptr)
+                p->synchroniser();
+        }
+    } synchro;
     bool wasPlaying = false;
     double expectedPpq = 0.0;
     double sampleRate = 48000.0;
@@ -100,6 +202,8 @@ private:
         int piste;
         int note;
         int vel; // 0 = note-off
+        const char* son;
+        float energie;
     };
     static constexpr int maxEv = 2048;
     std::array<Ev, maxEv> evs {};
@@ -142,8 +246,11 @@ private:
     std::atomic<float>* pCanal = nullptr;
     std::atomic<float>* pEcoute = nullptr;
     std::atomic<float>* pVolumeEcoute = nullptr;
+    std::atomic<float>* pBascule = nullptr;
     std::array<std::atomic<float>*, 4> pVar {}, pFill {};
     std::array<std::atomic<float>*, dds::nbPistes> pMuet {};
+    std::array<std::atomic<float>*, dds::nbValeurs> pVal {};
+    std::array<juce::RangedAudioParameter*, dds::nbValeurs> paramVal {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
