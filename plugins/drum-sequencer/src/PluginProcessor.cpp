@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 
 #include <cstddef>
+#include <map>
 #include "PluginEditor.h"
 
 namespace
@@ -74,6 +75,24 @@ const juce::StringArray& nomsFormes()
     return noms;
 }
 
+std::pair<int, int> tempoUsuel (int rang)
+{
+    static const std::map<juce::String, std::pair<int, int>> T = {
+        { "Organic house", { 112, 124 } }, { "Industrial", { 125, 140 } }, { "Mid-tempo", { 95, 110 } }, { "Downtempo", { 80, 100 } },
+        { "Folktronica", { 95, 115 } }, { "Trap", { 130, 160 } }, { "Drill UK", { 138, 146 } }, { "Phonk", { 120, 145 } },
+        { "Boom bap", { 84, 96 } }, { "Lo-fi", { 70, 90 } }, { "Hip-hop", { 85, 100 } }, { "House", { 118, 128 } },
+        { "Deep house", { 115, 124 } }, { "UK garage", { 124, 134 } }, { "UK bass", { 128, 138 } }, { "Dance", { 120, 132 } },
+        { "Techno", { 125, 135 } }, { "Dub techno", { 115, 145 } }, { "Minimal", { 120, 128 } }, { "Hard techno", { 140, 160 } },
+        { "Trance", { 132, 140 } }, { "Progressive", { 122, 130 } }, { "Psytrance", { 140, 148 } }, { "Psydub", { 90, 110 } },
+        { "Dubstep", { 138, 142 } }, { "Riddim", { 140, 150 } }, { "Halftime", { 160, 175 } }, { "Drum & bass", { 170, 178 } },
+        { "Liquid", { 168, 176 } }, { "Jungle", { 160, 175 } }, { "Breakbeat", { 125, 140 } }, { "Rock", { 90, 140 } },
+        { juce::String::fromUTF8 ("Métal"), { 100, 200 } }, { "Funk", { 95, 115 } }, { "Soul", { 85, 110 } }, { "Afro house", { 118, 124 } },
+        { "Amapiano", { 108, 115 } }, { "Dembow", { 88, 100 } }, { "Afrobeat", { 95, 115 } }, { "Reggae one drop", { 110, 140 } },
+    };
+    const auto it = T.find (nomsStyles()[rang]);
+    return it != T.end() ? it->second : std::pair<int, int> { 0, 0 };
+}
+
 juce::String nomPiste (const dds::Kit& kit, int v)
 {
     auto n = juce::String::fromUTF8 (kit.nom[v]);
@@ -114,6 +133,7 @@ PluginProcessor::PluginProcessor()
     for (int v = 0; v < dds::nbPistes; ++v)
         pMuet[(size_t) v] = raw ("muet_" + juce::String (v + 1));
     pBascule = raw ("bascule");
+    pVitesse = raw ("vitesse");
     {
         juce::StringArray ids { "style", "intensite", "densite", "complexite", "symetrie", "energie", "variation", "swing", "humain",
                                 "forme", "graine", "fills", "longueur_fill" };
@@ -187,6 +207,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                               juce::StringArray { fr ("Montée"), fr ("Montée sur la 2e moitié"), "Vague", fr ("Montée puis chute") }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "arc_profondeur", 1 }, "Profondeur de l'arc",
                                                               juce::StringArray { fr ("± 10 %"), fr ("± 20 %"), fr ("± 35 %"), fr ("± 50 %") }, 1));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "vitesse", 1 }, "Vitesse",
+                                                              juce::StringArray { fr ("×½ (half-time)"), fr ("×1"), fr ("×2 (double-time)") }, 1));
     layout.add (onOff ("ecoute", fr ("Écoute"), false));
     layout.add (std::make_unique<juce::AudioParameterFloat> (ParameterID { "volume_ecoute", 1 }, fr ("Volume écoute"),
                                                              juce::NormalisableRange<float> (-40.0f, 0.0f, 0.1f), -12.0f,
@@ -660,18 +682,37 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
     }
 }
 
+double PluginProcessor::tempoExport (const OptionsExport& o) const
+{
+    if (o.tempoDuStyle)
+    {
+        const auto t = ddsui::tempoUsuel (static_cast<int> (apvts.getRawParameterValue ("style")->load()));
+        if (t.first > 0)
+            return std::round ((t.first + t.second) / 2.0);
+    }
+    return hostBpm.load() > 1.0 ? hostBpm.load() : 120.0;
+}
+
+double PluginProcessor::vitesse() const noexcept
+{
+    static constexpr double F[] = { 0.5, 1.0, 2.0 };
+    return F[juce::jlimit (0, 2, static_cast<int> (pVitesse->load()))];
+}
+
 std::vector<PluginProcessor::NoteExport> PluginProcessor::notesExport (const OptionsExport& o) const
 {
     auto J = std::make_unique<Jeu>();
     J->x = instantane();
     J->calculer();
-    const double bpm = hostBpm.load() > 1.0 ? hostBpm.load() : 120.0;
-    const int64_t pas = static_cast<int64_t> (longueurExport (o) * 4.0);
+    // tempo du motif : celui du DAW x vitesse, ou le milieu du tempo usuel du style
+    const double f = facteurExport (o);
+    const double bpm = tempoExport (o) * f;
+    const int64_t pas = static_cast<int64_t> (longueurExport (o) * f * 4.0 + 0.5);
     std::vector<NoteExport> out;
     for (int64_t n = 0; n < pas; ++n)
         coupsDuPas (*J, n, 60.0 / bpm, o.partie, o.variations, o.fills, [&] (int v, double on, double off, int note, int vel) {
             if (o.piste < 0 || o.piste == v)
-                out.push_back ({ std::max (0.0, on), std::max (0.0, off), v, note, vel });
+                out.push_back ({ std::max (0.0, on) / f, std::max (0.0, off) / f, v, note, vel }); // en noires du DAW
         });
     return out;
 }
@@ -690,7 +731,7 @@ juce::MemoryBlock PluginProcessor::midiExport (const OptionsExport& o) const
     constexpr int ppq = 960;
     const int canal = juce::jlimit (1, 16, static_cast<int> (apvts.getRawParameterValue ("canal")->load()));
     juce::MidiMessageSequence piste;
-    const double bpm = hostBpm.load() > 1.0 ? hostBpm.load() : 120.0;
+    const double bpm = tempoExport (o);
     piste.addEvent (juce::MidiMessage::tempoMetaEvent (juce::roundToInt (60000000.0 / bpm)), 0.0);
     piste.addEvent (juce::MidiMessage::textMetaEvent (3, "Droz Drum Sequencer - " + nomExport (o).upToLastOccurrenceOf (".mid", false, false)), 0.0);
     const double fin = longueurExport (o);
@@ -792,6 +833,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (bpm > 1.0 && std::isfinite (bpm))
         hostBpm = bpm;
     hostPlaying = playing;
+    // Vitesse : le motif lit la position du DAW multipliee (×½ half-time, ×2 double-time). Tout le reste en decoule.
+    {
+        const double f = vitesse();
+        ppq0 *= f;
+        bpm *= f;
+    }
 
     if (! playing || numSamples == 0)
     {

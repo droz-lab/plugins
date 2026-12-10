@@ -297,18 +297,21 @@ void testArc()
 void testExport()
 {
     // L'export MIDI rejoue exactement ce qui joue : memes notes, memes velocites, au meme moment.
-    for (const bool arc : { false, true })
+    for (const int cas : { 0, 1, 2 })
     {
+        const bool arc = cas == 1;
         Banc b;
         b.regler ("style", 6.0f);
         b.regler ("arc", arc ? 1.0f : 0.0f);
+        b.regler ("vitesse", cas == 2 ? 2.0f : 1.0f); // double-time
         b.tete.bpm = 120.0;
         b.plugin->hostBpm = 120.0;
         PluginProcessor::OptionsExport o;
         o.cycles = 2;
         auto notes = b.plugin->notesExport (o);
-        b.jouer (48000 * 16);
-        auto joues = b.onsEntre (0, 48000 * 16);
+        const auto fenetre = static_cast<int64_t> (b.plugin->longueurExport (o) * 24000.0 + 0.5); // noires du DAW a 120 BPM
+        b.jouer (fenetre);
+        auto joues = b.onsEntre (0, fenetre);
         std::sort (notes.begin(), notes.end(), [] (const auto& p, const auto& q) { return std::tie (p.debut, p.note, p.vel) < std::tie (q.debut, q.note, q.vel); });
         std::sort (joues.begin(), joues.end(), [] (const auto& p, const auto& q) { return std::tie (p.sample, p.note, p.vel) < std::tie (q.sample, q.note, q.vel); });
         bool pareil = notes.size() == joues.size();
@@ -318,7 +321,7 @@ void testExport()
             const auto& x = notes[i];
             pareil = std::abs (static_cast<double> (e.sample) - x.debut * 24000.0) <= 1.0 && e.vel == x.vel && e.note == x.note;
         }
-        verifier (pareil, arc ? "export MIDI = lecture (avec arc)" : "export MIDI = lecture",
+        verifier (pareil, cas == 2 ? "export MIDI = lecture (double-time)" : (arc ? "export MIDI = lecture (avec arc)" : "export MIDI = lecture"),
                   juce::String ((int) notes.size()) + " notes exportees, " + juce::String ((int) joues.size()) + " jouees");
         juce::MidiFile f;
         juce::MemoryInputStream flux (b.plugin->midiExport (o), true);

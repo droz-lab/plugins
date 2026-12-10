@@ -198,7 +198,7 @@ public:
 private:
     PluginProcessor& processor;
     std::unique_ptr<juce::FileChooser> chooser;
-    Bouton variations, fills, fermerB;
+    Bouton variations, fills, fermerB, tempoDaw, tempoStyle;
     std::array<Bouton, 3> cycles;
     PluginProcessor::OptionsExport base;
     TuileExport tout { processor, chooser }, partieA { processor, chooser }, partieB { processor, chooser };
@@ -279,7 +279,7 @@ private:
         std::unique_ptr<droz::ui::Knob> knob;
         std::unique_ptr<SliderAttachment> attachment;
     };
-    std::array<Potard, 4> potards;
+    std::array<Potard, 3> potards;
 
     juce::ToggleButton fills, ecoute;
     std::unique_ptr<ButtonAttachment> fillsAttachment, ecouteAttachment;
@@ -287,8 +287,11 @@ private:
     std::unique_ptr<ComboAttachment> longueurAttachment;
     juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<SliderAttachment> canalAttachment;
+    juce::Slider volumeEcoute { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    std::unique_ptr<SliderAttachment> volumeAttachment;
 
     Bouton exportB;
+    std::array<Bouton, 3> vitesses;
     PanneauExport panneauExport { processor };
     int mesureTiree = -1;
     bool tirageFait = false;

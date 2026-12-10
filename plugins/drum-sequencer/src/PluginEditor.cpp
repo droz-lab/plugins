@@ -1057,6 +1057,18 @@ PanneauExport::PanneauExport (PluginProcessor& p) : processor (p)
         addAndMakeVisible (c);
     }
     cycles[0].setToggleState (true, juce::dontSendNotification);
+    tempoDaw.setButtonText ("DAW");
+    tempoStyle.setButtonText ("Style");
+    tempoDaw.setTooltip (fr ("Tempo du clip : celui du DAW (avec la vitesse ×½ / ×2)."));
+    tempoStyle.setTooltip (fr ("Tempo du clip : le milieu du tempo usuel du style."));
+    for (auto* b : { &tempoDaw, &tempoStyle })
+    {
+        b->setClickingTogglesState (true);
+        b->setRadioGroupId (78);
+        b->onClick = [this] { rafraichir(); };
+        addAndMakeVisible (*b);
+    }
+    tempoDaw.setToggleState (true, juce::dontSendNotification);
     fermerB.setButtonText (fr ("×"));
     fermerB.onClick = [this] { if (fermer) fermer(); };
     addAndMakeVisible (fermerB);
@@ -1079,6 +1091,7 @@ void PanneauExport::rafraichir()
             base.cycles = nb[i];
     base.variations = variations.getToggleState();
     base.fills = fills.getToggleState();
+    base.tempoDuStyle = tempoStyle.getToggleState();
     const auto r = processor.reglages();
     const auto kit = dds::kitDu (dds::styleDuRang (r.style));
     const juce::String mesures = juce::String (4 * base.cycles) + " mesures";
@@ -1122,10 +1135,14 @@ void PanneauExport::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
     g.setFont (droz::ui::caps (10.0f));
     g.setColour (colours::accent);
-    g.drawText ("EXPORT MIDI", 14, 10, 200, 20, juce::Justification::centredLeft);
+    g.drawText ("EXPORT MIDI", 14, 10, 100, 20, juce::Justification::centredLeft);
     g.setColour (colours::dim);
     g.setFont (droz::ui::caps (9.0f));
     g.drawText ("CYCLES", 200, 40, 60, 24, juce::Justification::centredLeft);
+    g.drawText ("TEMPO", 122, 10, 50, 20, juce::Justification::centredLeft);
+    g.setFont (droz::ui::body (11.0f));
+    g.drawText (juce::String (juce::roundToInt (processor.tempoExport (base))) + " BPM", 270, 10, 70, 20, juce::Justification::centredLeft);
+    g.setFont (droz::ui::caps (9.0f));
     g.drawText (fr ("TOTALITÉ"), 14, 74, 200, 14, juce::Justification::centredLeft);
     g.drawText ("PARTIES (1 MESURE, SANS CALQUES)", 14, 168, 300, 14, juce::Justification::centredLeft);
     g.drawText ("PISTES (" + juce::String (4 * base.cycles) + " MESURES)", 14, 248, 300, 14, juce::Justification::centredLeft);
@@ -1143,6 +1160,8 @@ void PanneauExport::resized()
     fills.setBounds (110, 40, 60, metrics::row);
     for (int i = 0; i < 3; ++i)
         cycles[(size_t) i].setBounds (262 + i * 34, 40, 30, metrics::row);
+    tempoDaw.setBounds (170, 8, 44, 22);
+    tempoStyle.setBounds (218, 8, 48, 22);
     tout.setBounds (14, 92, w, 68);
     const int hw = (w - 8) / 2;
     partieA.setBounds (14, 186, hw, 54);
@@ -1352,7 +1371,8 @@ Contenu::Contenu (PluginProcessor& p)
     longueurFill.setTooltip (fr ("Longueur du fill, à la fin de la mesure."));
     longueurAttachment = std::make_unique<ComboAttachment> (apvts, "longueur_fill", longueurFill);
     addChildComponent (longueurFill);
-    canal.setTooltip (fr ("Canal MIDI de sortie (10 = batterie General MIDI). Double-clic : 10."));
+    canal.setTooltip (fr ("Canal MIDI de sortie (10 = batterie General MIDI). Une note par piste (kick 36, snare 38, charley 42...). "
+                          "Ableton : piste du drum rack, MIDI From = cette piste, puis « Droz Drum Sequencer ». Double-clic : 10."));
     canalAttachment = std::make_unique<SliderAttachment> (apvts, "canal", canal);
     canal.setDoubleClickReturnValue (true, 10.0);
     addChildComponent (canal);
@@ -1375,21 +1395,25 @@ Contenu::Contenu (PluginProcessor& p)
         const char* aide;
         const char* suffixe;
     };
-    static const DefPotard defs[4] = {
+    static const DefPotard defs[3] = {
         { "variation", "Variation", "Variation : dose d'ornements dans les mesures « Var », et des coups probables.", " %" },
         { "swing", "Swing", "Swing des doubles croches paires (50 % = droit).", " %" },
         { "humain", "Humain", "Humain : léger retard aléatoire et toucher propre au style.", " ms" },
-        { "volume_ecoute", "Écoute", "Volume du son d'écoute (batterie d'esquisse, à allumer dans Jeu).", " dB" },
     };
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 3; ++i)
     {
         auto& pt = potards[(size_t) i];
         pt.knob = std::make_unique<droz::ui::Knob> (fr (defs[i].nom), fr (defs[i].aide) + fr (" Double-clic : valeur par défaut."), fr (defs[i].suffixe));
         pt.attachment = std::make_unique<SliderAttachment> (apvts, defs[i].id, pt.knob->slider);
         if (auto* param = apvts.getParameter (defs[i].id))
             pt.knob->slider.setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
-        addAndMakeVisible (*pt.knob);
+        addChildComponent (*pt.knob);
     }
+    volumeEcoute.setTooltip (fr ("Volume du son d'écoute (batterie d'esquisse). Double-clic : -12 dB."));
+    volumeEcoute.setTextValueSuffix (" dB");
+    volumeAttachment = std::make_unique<SliderAttachment> (apvts, "volume_ecoute", volumeEcoute);
+    volumeEcoute.setDoubleClickReturnValue (true, -12.0);
+    addChildComponent (volumeEcoute);
 
     tailleBox.addItemList ({ "75 %", "100 %", "125 %", "150 %" }, 1);
     tailleBox.setTooltip (fr ("Taille de la fenêtre (on peut aussi tirer le coin)."));
@@ -1402,6 +1426,16 @@ Contenu::Contenu (PluginProcessor& p)
     };
     addAndMakeVisible (tailleBox);
 
+    const juce::String textesVitesse[] = { fr ("×½"), fr ("×1"), fr ("×2") };
+    for (int i = 0; i < 3; ++i)
+    {
+        auto& vb = vitesses[(size_t) i];
+        vb.setButtonText (textesVitesse[i]);
+        vb.setTooltip (fr ("Vitesse du motif par rapport au tempo du DAW : ×½ half-time, ×2 double-time. Le DAW garde son tempo "
+                           "(un plugin ne peut pas le changer) ; l'indication « usuel » passe en orange quand on en sort."));
+        vb.onClick = [this, i] { choisirValeur ("vitesse", i); };
+        addAndMakeVisible (vb);
+    }
     exportB.setButtonText ("Export MIDI");
     exportB.texteOff = exportB.bordOff = colours::accent;
     exportB.setTooltip (fr ("Export MIDI : le cycle, les parties A et B ou chaque piste, à glisser dans le DAW (ou enregistrer)."));
@@ -1442,7 +1476,9 @@ void Contenu::montrerOnglet (int o)
     ongletMemoires.setToggleState (o == 0, juce::dontSendNotification);
     ongletJeu.setToggleState (o == 1, juce::dontSendNotification);
     pads.setVisible (o == 0);
-    for (juce::Component* c : { (juce::Component*) &fills, (juce::Component*) &longueurFill, (juce::Component*) &canal, (juce::Component*) &ecoute })
+    for (juce::Component* c : { (juce::Component*) &fills, (juce::Component*) &longueurFill, (juce::Component*) &canal, (juce::Component*) &ecoute,
+                                 (juce::Component*) &volumeEcoute, (juce::Component*) potards[0].knob.get(), (juce::Component*) potards[1].knob.get(),
+                                 (juce::Component*) potards[2].knob.get() })
         c->setVisible (o == 1);
     repaint (zoneMemoires);
 }
@@ -1459,6 +1495,9 @@ void Contenu::majBoutons()
     static const int valeursBascule[] = { 1, 2, 0 };
     for (int i = 0; i < 3; ++i)
         bascules[(size_t) i].setToggleState (valeursBascule[i] == bascule, juce::dontSendNotification);
+    const int vit = static_cast<int> (processor.apvts.getRawParameterValue ("vitesse")->load());
+    for (int i = 0; i < 3; ++i)
+        vitesses[(size_t) i].setToggleState (i == vit, juce::dontSendNotification);
     const int arc = static_cast<int> (processor.apvts.getRawParameterValue ("arc")->load());
     for (int i = 0; i < 3; ++i)
         arcBoutons[(size_t) i].setToggleState (i == arc, juce::dontSendNotification);
@@ -1557,10 +1596,21 @@ void Contenu::paint (juce::Graphics& g)
     g.setColour (colours::dim);
     g.setFont (droz::ui::caps (9.0f));
     g.drawText ("STYLE", gaucheX, 56, 60, 24, juce::Justification::centredLeft);
-    const double bpm = processor.hostBpm.load();
-    g.setFont (droz::ui::body (13.0f));
-    g.drawText (bpm > 1.0 ? fr ("Tempo DAW ") + juce::String (bpm, 1) + " BPM" : fr ("Tempo : celui du DAW"), 440, 56, 220, 24,
-                juce::Justification::centredLeft);
+    {
+        const double bpm = processor.hostBpm.load();
+        const auto usuel = ddsui::tempoUsuel (static_cast<int> (processor.apvts.getRawParameterValue ("style")->load()));
+        g.setFont (droz::ui::body (13.0f));
+        g.setColour (colours::dim);
+        g.drawText (bpm > 1.0 ? fr ("Tempo DAW ") + juce::String (bpm, 1) : fr ("Tempo du DAW"), 418, 56, 140, 24, juce::Justification::centredLeft);
+        if (usuel.first > 0)
+        {
+            const double effectif = bpm * processor.vitesse();
+            const bool dehors = bpm > 1.0 && (effectif < usuel.first - 0.5 || effectif > usuel.second + 0.5);
+            g.setColour (dehors ? colours::accent : colours::dim);
+            g.setFont (droz::ui::body (12.0f));
+            g.drawText (fr ("usuel ") + juce::String (usuel.first) + "-" + juce::String (usuel.second), 556, 56, 110, 24, juce::Justification::centredLeft);
+        }
+    }
 
     // Sequence : la forme et les 4 mesures du cycle
     cadre (g, zoneSequence, fr ("Séquence"));
@@ -1660,12 +1710,10 @@ void Contenu::paint (juce::Graphics& g)
     {
         g.setColour (colours::dim);
         g.setFont (droz::ui::caps (9.0f));
-        g.drawText ("FILLS", zoneMemoires.getX() + 12, zoneMemoires.getY() + 10, 200, 14, juce::Justification::centredLeft);
-        g.drawText ("SORTIE MIDI", zoneMemoires.getX() + 12, zoneMemoires.getY() + 118, 200, 14, juce::Justification::centredLeft);
+        g.drawText ("JEU", zoneMemoires.getX() + 12, zoneMemoires.getY() + 8, 200, 14, juce::Justification::centredLeft);
+        g.drawText ("SORTIE MIDI", zoneMemoires.getX() + 12, zoneMemoires.getY() + 190, 200, 14, juce::Justification::centredLeft);
         g.setFont (droz::ui::body (11.0f));
-        g.drawFittedText (fr ("Une note par piste (kick 36, snare 38, charley 42...). Ableton : piste du drum rack, MIDI From = cette piste, "
-                              "puis « Droz Drum Sequencer »."),
-                          zoneMemoires.getX() + 12, zoneMemoires.getY() + 206, zoneMemoires.getWidth() - 24, 56, juce::Justification::topLeft, 4);
+        g.drawText ("Canal", zoneMemoires.getX() + 12, zoneMemoires.getY() + 206, 56, metrics::row, juce::Justification::centredLeft);
     }
 
     cadre (g, zoneGestes, "Gestes");
@@ -1699,6 +1747,8 @@ void Contenu::resized()
     retablirB.setBounds (gaucheX + 372, 56, 30, metrics::row);
     tailleBox.setBounds (W - 16 - 96, 56, 96, metrics::row);
     exportB.setBounds (W - 16 - 96 - 8 - 120, 56, 120, metrics::row);
+    for (int i = 0; i < 3; ++i)
+        vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);
     panneauExport.setBounds (W - 16 - 440, 86, 440, 600);
 
     formeBox.setBounds (zoneSequence.getX() + 100, zoneSequence.getY() + 6, 92, metrics::row);
@@ -1736,9 +1786,8 @@ void Contenu::resized()
     calqueVar.setBounds (gaucheX, zoneGrille.getBottom() + 6, 84, 22);
     calqueFill.setBounds (gaucheX + 88, zoneGrille.getBottom() + 6, 60, 22);
 
-    const int ky = zoneGrille.getBottom() + 34;
-    for (int i = 0; i < 4; ++i)
-        potards[(size_t) i].knob->setBounds (gaucheX + i * (metrics::knobWidth + 16), ky, metrics::knobWidth, metrics::knobHeight);
+    for (int i = 0; i < 3; ++i)
+        potards[(size_t) i].knob->setBounds (zoneMemoires.getX() + 12 + i * (metrics::knobWidth + 18), zoneMemoires.getY() + 26, metrics::knobWidth, metrics::knobHeight);
 
     const int mx = zoneMutation.getX() + 12;
     dose.setBounds (mx, zoneMutation.getY() + 46, 146, 32);
@@ -1752,10 +1801,11 @@ void Contenu::resized()
     ongletMemoires.setBounds (zoneOnglets.getX(), zoneOnglets.getY(), ow, zoneOnglets.getHeight());
     ongletJeu.setBounds (zoneOnglets.getX() + ow + 4, zoneOnglets.getY(), ow, zoneOnglets.getHeight());
     pads.setBounds (zoneMemoires.reduced (12, 10));
-    fills.setBounds (zoneMemoires.getX() + 12, zoneMemoires.getY() + 30, 120, metrics::row);
-    longueurFill.setBounds (zoneMemoires.getX() + 12, zoneMemoires.getY() + 64, zoneMemoires.getWidth() - 24, metrics::row);
-    canal.setBounds (zoneMemoires.getX() + 12, zoneMemoires.getY() + 138, zoneMemoires.getWidth() - 24, metrics::row);
-    ecoute.setBounds (zoneMemoires.getX() + 12, zoneMemoires.getY() + 170, 140, metrics::row);
+    fills.setBounds (zoneMemoires.getX() + 12, zoneMemoires.getY() + 158, 80, metrics::row);
+    longueurFill.setBounds (zoneMemoires.getX() + 100, zoneMemoires.getY() + 158, zoneMemoires.getWidth() - 112, metrics::row);
+    canal.setBounds (zoneMemoires.getX() + 70, zoneMemoires.getY() + 206, zoneMemoires.getWidth() - 82, metrics::row);
+    ecoute.setBounds (zoneMemoires.getX() + 12, zoneMemoires.getY() + 236, 88, metrics::row);
+    volumeEcoute.setBounds (zoneMemoires.getX() + 100, zoneMemoires.getY() + 236, zoneMemoires.getWidth() - 112, metrics::row);
 
     const int gw = (zoneGestes.getWidth() - 24 - 12) / 2;
     forme.setBounds (zoneGestes.getX() + 12, zoneGestes.getY() + 46, gw, 140);

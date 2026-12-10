@@ -106,6 +106,7 @@ public:
         bool fills = true;
         int partie = -1;        // 0 = A, 1 = B : une mesure de la partie, sans calques ; -1 = le cycle
         int piste = -1;         // une seule piste, ou -1 = toutes
+        bool tempoDuStyle = false; // tempo du clip : celui du DAW (false) ou le milieu du tempo usuel du style
     };
     struct NoteExport
     {
@@ -113,7 +114,11 @@ public:
         int piste, note, vel;
     };
     std::vector<NoteExport> notesExport (const OptionsExport&) const;
-    double longueurExport (const OptionsExport& o) const { return o.partie >= 0 ? 4.0 : 16.0 * o.cycles; }
+    double longueurExport (const OptionsExport& o) const { return (o.partie >= 0 ? 4.0 : 16.0 * o.cycles) / facteurExport (o); }
+    /** Vitesse ×½ / ×1 / ×2 (half-time, double-time) : le motif avance plus lentement ou plus vite que le DAW. */
+    double vitesse() const noexcept;
+    double tempoExport (const OptionsExport& o) const;
+    double facteurExport (const OptionsExport& o) const noexcept { return o.tempoDuStyle ? 1.0 : vitesse(); }
     juce::MemoryBlock midiExport (const OptionsExport&) const;
     juce::String nomExport (const OptionsExport&) const;
 
@@ -281,6 +286,7 @@ private:
     std::atomic<float>* pEcoute = nullptr;
     std::atomic<float>* pVolumeEcoute = nullptr;
     std::atomic<float>* pBascule = nullptr;
+    std::atomic<float>* pVitesse = nullptr;
     std::array<std::atomic<float>*, 4> pVar {}, pFill {};
     std::array<std::atomic<float>*, dds::nbPistes> pMuet {};
     std::array<std::atomic<float>*, dds::nbValeurs> pVal {};
@@ -294,4 +300,6 @@ namespace ddsui
 const juce::StringArray& nomsStyles();
 const juce::StringArray& nomsFormes();
 juce::String nomPiste (const dds::Kit& kit, int v);
+/** Tempo usuel du style (BPM mini, maxi), comme RNG du prototype ; {0, 0} si inconnu. */
+std::pair<int, int> tempoUsuel (int rangStyle);
 } // namespace ddsui
