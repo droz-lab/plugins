@@ -78,3 +78,6 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   Avant : -6,3 a +3,1 dB selon la zone ; apres : -1,9 a 0 dB. Le limiteur ne touche que 55 echantillons sur 8 s au Filtre.
   YoY ne veut pas des autres idees proposees (deux doigts, trajets enregistres, instantanes...) : garder tel quel.
   Seule exigence : X et Y automatisables separement dans le DAW (deja le cas : deux parametres).
+- 2026-12-10 : decision YoY pour le VST3 : le pad garde exactement le design du prototype (noir, motifs, fractale,
+  visuels qui suivent le son). Seul le haut (bandeau, titre, logo Droz) suit la charte. Pour rester dans les regles,
+  le pad sera ajoute a droz::ui par une PR `commun:` dont la PR derive dependra.
