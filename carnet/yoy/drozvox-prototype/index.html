@@ -132,7 +132,7 @@ body.drag .depot{display:grid}
 <script src="drozvox-eq.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">VOX</span><span class="ver">prototype 0.7.0</span></header>
+<header><span class="logo">DROZ</span><span class="nom">VOX</span><span class="ver">prototype 0.7.1</span></header>
 <main>
   <div class="barre">
     <button id="fichierBtn" title="Choisir une prise de voix seche (wav, mp3, aiff...)">Fichier</button>
@@ -233,6 +233,7 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // --- etat -----------------------------------------------------------------------------------
 const P = { tonique: 0, gamme: 'majeur', notes: null }; D.PARAMS.forEach((d) => { P[d.id] = d.def; });
 const eqDefaut = () => [{ type: 'lowshelf', f: 160, g: 0, q: 0.7 }, { type: 'peaking', f: 600, g: 0, q: 1 }, { type: 'peaking', f: 2800, g: 0, q: 1 }, { type: 'highshelf', f: 9000, g: 0, q: 0.7 }];
+const LETTRES = ['A', 'B', 'C', 'D'];   // voix d'harmonie nommees par lettre (les intervalles sont deja en chiffres)
 const NH = 4, PAN0 = [-0.4, 0.4, 0, -0.7], VOL0 = [-6, -6, -6, -9], RETARD = [0.014, 0.022, 0.03, 0.018], DEG0 = [2, 4, -7, 7];
 const hDefaut = (i) => ({ on: false, degre: DEG0[i], formant: 0, humain: 40, volume: VOL0[i], pan: PAN0[i], recul: 30, lc: 120, hc: 12000, eqOuvert: false, eq: eqDefaut() });
 const H = [0, 1, 2, 3].map(hDefaut);   // 4 voix d'harmonie
@@ -658,7 +659,7 @@ function reponseVoix(T) {   // courbe complete de la tranche (filtres + EQ), via
 }
 const tranches = H.map((h, i) => {
   const t = el('div', 'tranche' + (h.on ? '' : ' off')), coul = V.PISTES[i + 1];
-  const tete = el('div', 'tete'), on = el('button', h.on ? 'on' : '', 'Voix ' + (i + 1)), pastille = el('i'), nomI = el('span');
+  const tete = el('div', 'tete'), on = el('button', h.on ? 'on' : '', 'Voix ' + LETTRES[i]), pastille = el('i'), nomI = el('span');
   pastille.style.background = coul; on.title = 'Allumer ou eteindre cette voix d\'harmonie';
   tete.append(pastille, on, nomI); t.appendChild(tete);
   const corps = el('div', 'corps'), mixe = el('div', 'mixe'), pots = el('div', 'pots');
@@ -736,7 +737,7 @@ function rendreScene() {
     let niv = 0; if (on && enJeu && chaines[i] && bufH[i]) { const a = chaines[i].an, buf = rendreScene.buf || (rendreScene.buf = new Float32Array(2048)); a.getFloatTimeDomainData(buf); let m = 0; for (let k = 0; k < buf.length; k += 4) m = Math.max(m, Math.abs(buf[k])); niv = clamp((20 * Math.log10(m + 1e-6) + 40) / 40, 0, 1) * dB(h.volume); }
     if (niv > 0.02) { g.beginPath(); g.arc(x, y + 6 * d, (14 + 16 * niv) * d, 0, 2 * Math.PI); g.fillStyle = col; g.globalAlpha = 0.12 + 0.2 * niv; g.fill(); g.globalAlpha = 1; }
     teteCanvas(g, x, y, (act ? 7.5 : 6.5) * d, col, on, on ? 1 : 0.45);
-    texte(g, (i + 1) + ' ' + fmtDeg(h.degre), x, y + 26 * d, d, 9, on ? C.text : C.dim, 'center', 'top');
+    texte(g, LETTRES[i] + '  ' + fmtDeg(h.degre), x, y + 26 * d, d, 9, on ? C.text : C.dim, 'center', 'top');
     if (act) texte(g, fmtPan(h.pan) + ' · ' + fmtDb(h.volume), x, y - 12 * d, d, 10, C.text, 'center', 'bottom');
   });
   if (!M.harmonies) texte(g, 'module eteint', W - 6 * d, 6 * d, d, 10, C.dim, 'right');
@@ -844,7 +845,7 @@ majPan();
 // envois : ce qu'on envoie dans la reverbe (lead + 4 voix), faders post-volume
 const ENV_AIDE = 'Envoi dans la reverbe (0 a 100 %). Glisser haut / bas, double-clic = defaut.';
 const fadEnv = [fader({ nom: 'Lead', min: 0, max: 100, def: 0, pas: 1, coul: V.C.accent, aide: 'Envoi de la lead (et de ses copies du doubleur) dans la reverbe. ' + ENV_AIDE, fmt: (v) => Math.round(v) + ' %' }, () => R.lead, (v) => { R.lead = v; garder(); majBusH(); })]
-  .concat(H.map((h, i) => fader({ nom: 'Voix ' + (i + 1), min: 0, max: 100, def: 30, pas: 1, coul: V.PISTES[i + 1], aide: 'Envoi de la voix d\'harmonie ' + (i + 1) + ' dans la reverbe (apres son volume). ' + ENV_AIDE, fmt: (v) => Math.round(v) + ' %' }, () => h.recul, (v) => { h.recul = v; mixer(i); })));
+  .concat(H.map((h, i) => fader({ nom: 'Voix ' + LETTRES[i], min: 0, max: 100, def: 30, pas: 1, coul: V.PISTES[i + 1], aide: 'Envoi de la voix d\'harmonie ' + LETTRES[i] + ' dans la reverbe (apres son volume). ' + ENV_AIDE, fmt: (v) => Math.round(v) + ' %' }, () => h.recul, (v) => { h.recul = v; mixer(i); })));
 fadEnv.forEach((f) => $('envois').appendChild(f));
 MODULES.reverb = { maj: () => { fadEnv.forEach((f, k) => { f.maj(); if (k) f.style.opacity = H[k - 1].on && M.harmonies ? '' : '.45'; }); potsRev.forEach((k) => k.maj()); cadreModule('reverb', M.reverb); } };
 
@@ -870,7 +871,7 @@ const MODS = [
   { id: 'multi', nom: 'Multibande', aide: 'Compression multibande (facon Pro-MB) : 1 a 5 bandes a attraper dans le graphe, vers le bas et vers le haut. Eteint par defaut.' },
   { id: 'doubleur', nom: 'Doubleur', aide: 'Double la lead (jamais les harmonies) : deux copies desaccordees et decalees, a gauche et a droite.' },
   { id: 'harmonies', nom: 'Harmonies', branche: true, aide: 'Quatre voix d\'harmonie prises sur la lead accordee, placees dans la stereo. Option : harmonies seules.' },
-  { id: 'reverb', nom: 'Reverbe', aide: 'Reverbe hall (CCB Reverb) commune, avec ses envois : lead et voix 1 a 4.' },
+  { id: 'reverb', nom: 'Reverbe', aide: 'Reverbe hall (CCB Reverb) commune, avec ses envois : lead et voix A a D.' },
 ];
 const tuiles = {};
 MODS.forEach((m, k) => {
