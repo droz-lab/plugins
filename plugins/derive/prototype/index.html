@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derive, prototype</title>
+<meta name="claude:search" content="Prototype jouable d'un multi-effet de glitch : un grand pad XY partage en douze zones geometriques sur fond noir (deux stretch, deux stutter, deux gate, crush, filtre, disto, filtre et disto, delai court resonant). On promene un point sur le pad : la distance au centre dose et pousse chaque effet, l'angle balaie son reglage, sans aucun potard a cote. Boucle de test ou fichier audio depose. Interface sombre facon plugin audio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE : un plugin Droz, sobre, sombre, technique ; on joue, on ne lit pas.
+   IDEA : la facade d'un plugin, avec le pad XY comme surface de jeu.
+   PICTURE : le pad, noir, chaque zone sa geometrie (fractales, tunnels, trames), une fractale qui tourne au centre, l'orange pour ce qui joue.
+   COLOUR and TYPE : charte Droz (fond #0E0F11, orange #FF5B1F, 8 teintes de pistes), Lexend Exa + Hanken Grotesk.
+   LAYOUT : en-tete, pad a gauche et dosages a droite, transport, reglages des zones dessous ; empile sous 760px. */
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#22262b;--line:#3a4047;--dim:#8e979f;--text:#eceff1;--accent:#ff5b1f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.caps{font-family:"Lexend Exa",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+header{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 16px;border-bottom:1px solid var(--line)}
+header .logo{font:600 15px "Lexend Exa";letter-spacing:.12em}
+header .nom{font:400 15px "Lexend Exa";letter-spacing:.08em}
+header .ver{color:var(--dim);font-size:11px}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.jeu{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.padbox{position:relative;width:100%;aspect-ratio:1;border:1px solid var(--line);max-height:calc(100vh - 150px);max-width:calc(100vh - 150px);margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;overflow:hidden;background:var(--panel)}
+.padbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.cote{display:flex;flex-direction:column;gap:12px;will-change:filter,opacity,transform}
+header{will-change:filter,opacity,transform}
+.cadre{background:var(--panel);border-radius:3px;padding:12px}
+.cadre h2{margin:0 0 10px;font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.dos{display:grid;grid-template-columns:10px 1fr 34px;align-items:center;column-gap:8px;font-size:13px;min-height:22px}
+.dos em{grid-column:2/-1;font-style:normal;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dos.off em{opacity:.45}
+.dos i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dos:not(.off) i{background:var(--accent)}
+.dos .barre b{background:var(--accent)}
+.dos .barre{grid-column:1/-1;height:2px;background:var(--line);margin:4px 0 8px 18px;position:relative}
+.dos .barre b{position:absolute;left:0;top:0;bottom:0;width:0}
+.dos span:last-child{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.rang{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input[type=number]{font:600 10px "Lexend Exa";letter-spacing:.06em;text-transform:uppercase;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:3px;height:36px;padding:0 12px;cursor:pointer}
+input[type=number]{font:400 14px "Hanken Grotesk";width:72px;text-transform:none;cursor:text}
+select{font:400 13px "Hanken Grotesk";text-transform:none;letter-spacing:0;background:var(--bg)}
+button.on{background:var(--accent);border-color:var(--accent);color:#0e0f11}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ctl{display:grid;grid-template-columns:78px 1fr 64px;align-items:center;gap:8px;min-height:32px}
+.ctl label{font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.ctl output{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(var(--accent),var(--accent)) 0/var(--v,50%) 100% no-repeat,var(--line)}
+input[type=range]::-moz-range-track{height:2px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:2px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--text);margin-top:-5px}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--text)}
+.aide{color:var(--dim);font-size:13px;margin:8px 0 0}
+footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:11px;border-top:1px solid var(--line);padding:6px 16px;margin-top:16px}
+.depot{position:fixed;inset:0;display:none;place-items:center;background:#0e0f11cc;font:600 14px "Lexend Exa";letter-spacing:.1em;z-index:9}
+body.drag .depot{display:grid}
+@media(max-width:760px){.jeu{grid-template-columns:minmax(0,1fr)}.padbox{max-width:none;max-height:none}main{padding:12px}}
+</style>
+<script src="derive-dsp.js"></script>
+<script src="derive-visuel.js"></script>
+</head>
+<body>
+<header><span class="logo">DROZ</span><span class="nom">DERIVE</span><span class="ver">prototype 0.8</span></header>
+<main>
+  <div class="jeu">
+    <div class="padbox" id="padbox"><canvas id="pad" aria-label="Pad XY : promene le point pour glitcher le son"></canvas></div>
+    <div class="cote">
+      <div class="cadre">
+        <h2>Lecture</h2>
+        <div class="rang">
+          <button id="play" title="Lancer ou arreter le son">Lecture</button>
+          <select id="source" title="Ce qui passe dans l'effet">
+            <option value="test">Boucle de test</option>
+            <option value="fichier">Ton fichier...</option>
+          </select>
+          <label class="rang" title="Tempo des effets cales (gate, stutter, stretch)"><input type="number" id="bpm" min="40" max="300" value="120" inputmode="numeric"><span class="caps" style="font-size:9px;color:var(--dim)">BPM</span></label>
+        </div>
+        <input type="file" id="fichier" accept="audio/*" hidden>
+        <p class="aide" id="etat">Appuie sur Lecture, puis promene le point : tout le son est dans le pad. Tu peux aussi deposer un fichier audio sur la page.</p>
+      </div>
+      <div class="cadre" id="globaux"><h2>Facade</h2></div>
+      <div class="cadre"><h2>Ce que fait chaque zone</h2><div id="dosages"></div></div>
+    </div>
+  </div>
+</main>
+<footer><span id="pied">Centre : son propre. En t'eloignant du centre, l'effet entre puis devient extreme. En tournant dans une zone, tu balaies son autre reglage. Entre deux zones, elles se melangent.</span><span>Double-clic sur un reglage : valeur par defaut</span></footer>
+<div class="depot">DEPOSE TON SON</div>
+<script>
+{
+const D = window.Derive;
+const NZ = D.ZONES.length;
+const $ = (id) => document.getElementById(id);
+const P = {}; D.PARAMS.forEach((d) => { P[d.id] = d.def; });
+
+// --- audio ---------------------------------------------------------------------------------
+let ctx = null, node = null, srcNode = null, buffer = null, fichierBuf = null, enJeu = false, moteurLocal = null;
+const k = new Float32Array(NZ), desc = new Array(NZ).fill('');
+let analyseur = null, onde = null, ppqBase = 0, tBase = 0;
+
+function envoyer(id, v) {
+  P[id] = v;
+  if (node && node.port) node.port.postMessage({ type: 'set', id, value: v });
+  if (moteurLocal) moteurLocal.set(id, v);
+}
+
+async function preparer() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  try {
+    await ctx.audioWorklet.addModule('derive-dsp.js');
+    node = new AudioWorkletNode(ctx, 'derive', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' });
+    node.port.onmessage = (e) => { for (let i = 0; i < NZ; i++) { k[i] = e.data.k[i]; desc[i] = e.data.d[i]; } ppqBase = e.data.ppq; tBase = performance.now(); vis.g3 = e.data.g3; };
+  } catch (err) {
+    // repli : meme moteur sur le fil principal
+    moteurLocal = new D.DeriveEngine(ctx.sampleRate);
+    node = ctx.createScriptProcessor(1024, 2, 2);
+    node.onaudioprocess = (e) => {
+      const i = e.inputBuffer, o = e.outputBuffer;
+      moteurLocal.process(i.getChannelData(0), i.getChannelData(1), o.getChannelData(0), o.getChannelData(1), o.length);
+      k.set(moteurLocal.dosages()); vis.g3 = moteurLocal.gate3(); ppqBase = moteurLocal.ppq; tBase = performance.now(); moteurLocal.reglages().forEach((r, i) => { desc[i] = D.decrire(i, r); });
+    };
+    $('etat').textContent = 'Mode de secours (AudioWorklet indisponible) : le son peut craquer si la page est chargee.';
+  }
+  node.connect(ctx.destination);
+  analyseur = ctx.createAnalyser(); analyseur.fftSize = 2048; onde = new Float32Array(2048); node.connect(analyseur);
+  Object.entries(P).forEach(([id, v]) => envoyer(id, v));
+  tempo();
+}
+
+function boucleTest() {
+  const bpm = Number($('bpm').value) || 120, b = D.boucleTest(ctx.sampleRate, bpm, 2);
+  const buf = ctx.createBuffer(2, b.L.length, ctx.sampleRate);
+  buf.copyToChannel(b.L, 0); buf.copyToChannel(b.R, 1);
+  return buf;
+}
+
+function demarrer() {
+  arreterSource();
+  buffer = $('source').value === 'fichier' && fichierBuf ? fichierBuf : boucleTest();
+  srcNode = ctx.createBufferSource(); srcNode.buffer = buffer; srcNode.loop = true;
+  srcNode.connect(node);
+  if (node.port) node.port.postMessage({ type: 'reset' }); else moteurLocal.reset();
+  srcNode.start();
+  enJeu = true; $('play').classList.add('on'); $('play').textContent = 'Stop';
+}
+function arreterSource() { if (srcNode) { try { srcNode.stop(); } catch (e) {} srcNode.disconnect(); srcNode = null; } }
+function arreter() { arreterSource(); enJeu = false; $('play').classList.remove('on'); $('play').textContent = 'Lecture'; }
+
+$('play').addEventListener('click', async () => {
+  try {
+    await preparer(); await ctx.resume();
+    if (enJeu) arreter(); else demarrer();
+  } catch (e) { $('etat').textContent = 'Le navigateur refuse le son : ' + e.message; }
+});
+function tempo() {
+  const bpm = Math.min(300, Math.max(40, Number($('bpm').value) || 120));
+  if (node && node.port) node.port.postMessage({ type: 'tempo', bpm }); else if (moteurLocal) moteurLocal.setTempo(bpm);
+  if (enJeu && $('source').value === 'test') demarrer();
+}
+$('bpm').addEventListener('change', tempo);
+$('source').addEventListener('change', () => {
+  if ($('source').value === 'fichier' && !fichierBuf) $('fichier').click();
+  else if (enJeu) demarrer();
+});
+$('fichier').addEventListener('change', (e) => e.target.files[0] && charger(e.target.files[0]));
+async function charger(f) {
+  try {
+    await preparer();
+    fichierBuf = await ctx.decodeAudioData(await f.arrayBuffer());
+    const opt = $('source').querySelector('[value=fichier]'); opt.textContent = f.name.slice(0, 28);
+    $('source').value = 'fichier';
+    $('etat').textContent = 'Fichier charge : ' + f.name + ' (' + fichierBuf.duration.toFixed(1) + ' s, en boucle). Regle le BPM sur celui du morceau.';
+    if (enJeu) demarrer();
+  } catch (e) { $('etat').textContent = 'Fichier illisible : ' + e.message; }
+}
+addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drag'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) charger(f); });
+
+// --- reglages ------------------------------------------------------------------------------
+const def = (id) => D.PARAMS.find((d) => d.id === id);
+function texte(d, v) {
+  if (d.choix) return d.choix[v];
+  if (d.unite === '%') return Math.round(v * 100) + ' %';
+  if (d.unite === 'Hz') return v >= 1000 ? (v / 1000).toFixed(1) + ' kHz' : Math.round(v) + ' Hz';
+  if (d.unite === 'dB') return (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
+  if (d.unite === 'dt') return (v > 0 ? '+' : '') + v.toFixed(1) + ' dt';
+  if (d.unite === 'bits') return v.toFixed(1) + ' bits';
+  if (d.unite === 'ms') return Math.round(v) + ' ms';
+  return v.toFixed(2);
+}
+const versCurseur = (d, v) => d.log ? Math.log(v / d.min) / Math.log(d.max / d.min) : (v - d.min) / (d.max - d.min);
+const depuisCurseur = (d, t) => d.log ? d.min * Math.pow(d.max / d.min, t) : d.min + t * (d.max - d.min);
+
+function controle(d) {
+  const row = document.createElement('div'); row.className = 'ctl'; row.title = d.aide;
+  const lab = document.createElement('label'); lab.textContent = d.nom; lab.htmlFor = 'c_' + d.id;
+  const out = document.createElement('output');
+  let input;
+  if (d.choix && d.choix.length > 2) {
+    input = document.createElement('select');
+    d.choix.forEach((c, i) => { const o = document.createElement('option'); o.value = i; o.textContent = c; input.appendChild(o); });
+    input.value = P[d.id];
+    input.addEventListener('change', () => { envoyer(d.id, Number(input.value)); });
+    row.style.gridTemplateColumns = '78px 1fr';
+    row.append(lab, input);
+  } else if (d.choix) {
+    input = document.createElement('button');
+    const maj = () => { input.textContent = d.choix[P[d.id]]; input.classList.toggle('on', P[d.id] === 1); };
+    input.addEventListener('click', () => { envoyer(d.id, 1 - P[d.id]); maj(); });
+    input.addEventListener('dblclick', () => { envoyer(d.id, d.def); maj(); });
+    maj(); row.style.gridTemplateColumns = '78px 1fr'; row.append(lab, input);
+  } else {
+    input = document.createElement('input'); input.type = 'range'; input.min = 0; input.max = 1000; input.step = 1;
+    const maj = () => { const t = versCurseur(d, P[d.id]); input.value = Math.round(t * 1000); input.style.setProperty('--v', (t * 100) + '%'); out.textContent = texte(d, P[d.id]); };
+    input.addEventListener('input', () => { envoyer(d.id, depuisCurseur(d, input.value / 1000)); maj(); });
+    input.addEventListener('dblclick', () => { envoyer(d.id, d.def); maj(); });
+    maj(); row.append(lab, input, out);
+  }
+  input.id = 'c_' + d.id;
+  return row;
+}
+['maintien', 'retour', 'mix', 'sortie'].forEach((id) => $('globaux').appendChild(controle(def(id))));
+D.ZONES.forEach((z, i) => {
+  const r = document.createElement('div'); r.className = 'dos';
+  r.innerHTML = '<i></i><span></span><span>0</span><em></em><div class="barre"><b></b></div>';
+  r.children[1].textContent = z.nom;
+  $('dosages').appendChild(r);
+});
+const barres = [...document.querySelectorAll('#dosages .dos')].map((r) => ({ r, b: r.querySelector('b'), t: r.children[2], d: r.querySelector('em') }));
+
+// --- pad -----------------------------------------------------------------------------------
+const cv = $('pad'), g = cv.getContext('2d');
+const V = window.DeriveVisuel, vis = new V.Visuel(), cote = document.querySelector('.cote'), entete = document.querySelector('header');
+let fond = null, taille = 0, appui = false, retour = null;
+const trace = [];
+
+function redim() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), px = Math.round(r.width * dpr);
+  if (px > 0 && px !== taille) { taille = px; cv.width = cv.height = px; fond = V.peindreFond(px, dpr); }
+}
+const ro = new ResizeObserver(redim); ro.observe(cv);
+
+function point(e) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
+  retour = null; envoyer('x', x); envoyer('y', y);
+}
+cv.addEventListener('pointerdown', (e) => { appui = true; cv.setPointerCapture(e.pointerId); point(e); });
+cv.addEventListener('pointermove', (e) => { if (appui) point(e); });
+const lacher = () => {
+  if (!appui) return; appui = false;
+  if (P.maintien === 0) retour = { t0: performance.now(), x0: P.x, y0: P.y };
+};
+cv.addEventListener('pointerup', lacher); cv.addEventListener('pointercancel', lacher);
+cv.addEventListener('dblclick', () => { envoyer('x', 0.5); envoyer('y', 0.5); });
+
+function dessiner(t) {
+  if (retour) {
+    const u = Math.min(1, (t - retour.t0) / P.retour), e = 1 - Math.pow(1 - u, 3);
+    envoyer('x', retour.x0 + (0.5 - retour.x0) * e); envoyer('y', retour.y0 + (0.5 - retour.y0) * e);
+    if (u >= 1) retour = null;
+  }
+  if (!fond) return requestAnimationFrame(dessiner);
+  const S = taille, dpr = S / cv.getBoundingClientRect().width || 1;
+  // l'image subit les effets (derive-visuel.js)
+  const bpm = Math.min(300, Math.max(40, Number($('bpm').value) || 120));
+  const ppq = enJeu ? ppqBase + (t - tBase) / 1000 * bpm / 60 : t / 1000 * bpm / 60;
+  const uu = new Float32Array(NZ), kk = new Float32Array(NZ), bb = D.carte(P.x, P.y, kk, uu);
+  const regl = D.ZONES.map((z, i) => D.REGLAGES[z.id](uu[i], bb));
+  if (enJeu && analyseur) analyseur.getFloatTimeDomainData(onde);
+  vis.taille(S);
+  const ouvert = vis.rendre(g, fond, enJeu ? onde : null, k, regl, ppq, t / 1000, P.x, P.y, dpr);
+  V.pageSuit(cote, k, regl, ouvert); V.pageSuit(entete, k, regl, ouvert);
+  // reperes : centre propre, cercle du plein, rayons entre zones
+  g.lineWidth = 1 * dpr; g.strokeStyle = 'rgba(236,239,241,.22)';
+  g.beginPath(); g.arc(S / 2, S / 2, 0.06 * S, 0, 2 * Math.PI); g.stroke();
+  g.setLineDash([3 * dpr, 5 * dpr]);
+  [0.20, 0.35, 0.50].forEach((rr) => { g.beginPath(); g.arc(S / 2, S / 2, rr * S, 0, 2 * Math.PI); g.stroke(); });
+  g.setLineDash([]);
+  g.font = 400 + ' ' + Math.round(Math.max(9, S / 52)) + 'px "Lexend Exa", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  D.ZONES.forEach((z, i) => {
+    const a = z.angle * Math.PI / 180, r = 0.31;
+    const x = (0.5 + r * Math.cos(a)) * S, y = (0.5 - r * Math.sin(a)) * S;
+    g.fillStyle = k[i] > 0.3 ? '#ff5b1f' : k[i] > 0.02 ? '#eceff1' : 'rgba(236,239,241,.6)';
+    g.fillText(z.nom.toUpperCase(), x, y);
+  });
+  g.fillStyle = 'rgba(236,239,241,.55)'; g.fillText('PROPRE', S / 2, S / 2 + 0.085 * S);
+  // trace du point
+  trace.push([P.x, P.y]); if (trace.length > 24) trace.shift();
+  g.strokeStyle = 'rgba(255,91,31,.45)'; g.lineWidth = 2 * dpr; g.beginPath();
+  trace.forEach(([x, y], i) => { const X = x * S, Y = (1 - y) * S; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
+  const X = P.x * S, Y = (1 - P.y) * S, tot = Math.min(1, k.reduce((a, b) => a + b, 0));
+  g.strokeStyle = '#ff5b1f'; g.lineWidth = 2 * dpr;
+  g.beginPath(); g.arc(X, Y, (10 + 14 * tot) * dpr, 0, 2 * Math.PI); g.stroke();
+  g.fillStyle = '#ff5b1f'; g.beginPath(); g.arc(X, Y, 5 * dpr, 0, 2 * Math.PI); g.fill();
+  // dosages
+  if (!enJeu) {
+    const w = new Float32Array(NZ), u = new Float32Array(NZ), b = D.carte(P.x, P.y, w, u); k.set(w);
+    D.ZONES.forEach((z, i) => { desc[i] = D.decrire(i, D.REGLAGES[z.id](u[i], b)); });
+  }
+  for (let i = 0; i < NZ; i++) {
+    const B = barres[i]; B.b.style.width = (k[i] * 100).toFixed(1) + '%'; B.t.textContent = Math.round(k[i] * 100);
+    if (B.d.textContent !== desc[i]) B.d.textContent = desc[i];
+    B.r.classList.toggle('off', k[i] < 0.01);
+  }
+  requestAnimationFrame(dessiner);
+}
+requestAnimationFrame(dessiner);
+}
+</script>
+</body>
+</html>
