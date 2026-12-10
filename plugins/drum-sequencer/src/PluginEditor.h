@@ -35,6 +35,7 @@ public:
     ModeGlisser mode = ModeGlisser::vel;
     int memVel = 100, memProb = 100; // valeurs des nouveaux pas (voyants Vel / Prob)
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
+    std::function<void (int)> surGlisserPiste; // glisser le nom d'une piste : son clip MIDI vers le DAW
 
     int mesureVue() const;
     int partieVue() const;
@@ -63,6 +64,7 @@ private:
     bool bouge = false, ajout = true;
     bool visite[16] {};
     int survolV = -1, survolS = -1;
+    int pisteTiree = -1;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Grille)
 };
 
@@ -155,6 +157,57 @@ public:
     juce::Colour pastille { juce::Colours::transparentBlack }; // petit carre de couleur avant le texte (calques)
 };
 
+/** Clips MIDI : fichier temporaire, glisser vers le DAW, ou enregistrer. */
+struct ClipMidi
+{
+    static juce::File ecrire (PluginProcessor&, const PluginProcessor::OptionsExport&);
+    static void glisser (PluginProcessor&, const PluginProcessor::OptionsExport&, juce::Component* source);
+    static void enregistrer (PluginProcessor&, const PluginProcessor::OptionsExport&, std::unique_ptr<juce::FileChooser>& chooser);
+};
+
+/** Une tuile d'export : mini-rouleau des notes, a glisser dans le DAW (clic : enregistrer). */
+class TuileExport final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    TuileExport (PluginProcessor& p, std::unique_ptr<juce::FileChooser>& fc) : processor (p), chooser (fc) {}
+    void regler (const PluginProcessor::OptionsExport& o, const juce::String& titre, const juce::String& sousTitre);
+    void paint (juce::Graphics&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+
+private:
+    PluginProcessor& processor;
+    std::unique_ptr<juce::FileChooser>& chooser;
+    PluginProcessor::OptionsExport options;
+    std::vector<PluginProcessor::NoteExport> notes;
+    juce::String titre, sous;
+    bool parti = false;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TuileExport)
+};
+
+/** Le menu « Export MIDI » (comme XLN / XO) : options, puis le tout, les parties et chaque piste a glisser. */
+class PanneauExport final : public juce::Component
+{
+public:
+    explicit PanneauExport (PluginProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void rafraichir();
+    std::function<void()> fermer;
+
+private:
+    PluginProcessor& processor;
+    std::unique_ptr<juce::FileChooser> chooser;
+    Bouton variations, fills, fermerB;
+    std::array<Bouton, 3> cycles;
+    PluginProcessor::OptionsExport base;
+    TuileExport tout { processor, chooser }, partieA { processor, chooser }, partieB { processor, chooser };
+    std::array<std::unique_ptr<TuileExport>, dds::nbPistes> pistes;
+    int nbPistesVisibles = 0;
+    bool avecB = true;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauExport)
+};
+
 /** Petit bouton icone (annuler / retablir). */
 class Icone final : public juce::Button
 {
@@ -176,6 +229,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
 
     std::function<void (int)> changerTaille;
@@ -232,6 +287,11 @@ private:
     std::unique_ptr<ComboAttachment> longueurAttachment;
     juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<SliderAttachment> canalAttachment;
+
+    Bouton exportB;
+    PanneauExport panneauExport { processor };
+    int mesureTiree = -1;
+    bool tirageFait = false;
 
     juce::TooltipWindow tooltips { this };
     int derniereMesure = -1;

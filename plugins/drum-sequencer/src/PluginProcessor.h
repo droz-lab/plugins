@@ -98,6 +98,25 @@ public:
     bool peutAnnuler() const noexcept { return ! annulations.empty(); }
     bool peutRetablir() const noexcept { return ! retablissements.empty(); }
 
+    // Export MIDI (fil de l'interface) : exactement ce qui joue (memes coups, velocites, placement).
+    struct OptionsExport
+    {
+        int cycles = 1;         // cycles de 4 mesures (1, 2 ou 4)
+        bool variations = true;
+        bool fills = true;
+        int partie = -1;        // 0 = A, 1 = B : une mesure de la partie, sans calques ; -1 = le cycle
+        int piste = -1;         // une seule piste, ou -1 = toutes
+    };
+    struct NoteExport
+    {
+        double debut, fin; // en noires depuis le debut du clip
+        int piste, note, vel;
+    };
+    std::vector<NoteExport> notesExport (const OptionsExport&) const;
+    double longueurExport (const OptionsExport& o) const { return o.partie >= 0 ? 4.0 : 16.0 * o.cycles; }
+    juce::MemoryBlock midiExport (const OptionsExport&) const;
+    juce::String nomExport (const OptionsExport&) const;
+
     // Memoires (fil de l'interface)
     struct Memoire
     {
@@ -206,6 +225,10 @@ private:
     juce::MidiBuffer sortie, reserve; // reserves dans prepareToPlay : addEvent n'y alloue pas
     bool reserveEchangee = false;
     void livrer (juce::MidiBuffer& midi) noexcept;
+
+    /** Les coups d'un pas (comme a la lecture), pour la lecture et pour l'export. emit (piste, debut, fin, note, vel). */
+    template <typename Emettre>
+    static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit) noexcept;
 
     struct Ev
     {

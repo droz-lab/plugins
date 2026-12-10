@@ -603,6 +603,115 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     wasPlaying = false;
 }
 
+template <typename Emettre>
+void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit) noexcept
+{
+    const auto& R = J.r;
+    const auto& K = J.kit;
+    const bool fillsOn = fillsPermis && J.x.val[dds::vFills] > 0.5f;
+    const double swing = (J.x.val[dds::vSwing] / 100.0 * 2.0 - 1.0) * 0.25;
+    const double humainMs = J.x.val[dds::vHumain];
+    const auto& st = dds::styleDuRang (R.style);
+    // Energie : en plus du groove (accents, open hats), elle regle toute la dynamique.
+    // 0 % : velocites a 35 %, tres doux ; 50 % : telles quelles ; 100 % : +20 %.
+    const double gainEnergie = R.energie < 0.5 ? 0.35 + 1.3 * R.energie : 1.0 + 0.4 * (R.energie - 0.5);
+    const int bar = static_cast<int> (n / 16), s = static_cast<int> (n % 16), bc = bar % 4;
+    const bool vOn = partieForcee < 0 && variations && J.cq.variation[bc];
+    const double va = vOn ? std::min (1.0, R.variation * 1.6) : R.variation;
+    const int cle = partieForcee >= 0 ? partieForcee * 2 : (vOn ? bc * 2 + 1 : (dds::partieDe (R.forme, bc) == 'A' ? 0 : 2));
+    const double stepPpq = static_cast<double> (n) * 0.25 + (s % 2 == 1 ? swing : 0.0);
+    // arc : le point Densite / Energie bouge mesure par mesure (motifs calcules une fois par deplacement)
+    const dds::Motif *motifA = &J.a, *motifB = &J.b;
+    if (J.cq.arc > 0 && partieForcee < 0)
+        J.arc.motifs (R, &J.x.ed, dds::arcQ (J.cq, bar), J.a, J.b, motifA, motifB);
+    for (int v = 0; v < dds::nbPistes; ++v)
+    {
+        if (J.x.val[dds::vMuet1 + v] > 0.5f)
+            continue;
+        const bool libre = ! J.x.ed.verrou[v]; // piste verrouillee : ni variation ni fill
+        dds::Pas x;
+        if (partieForcee >= 0)
+            x = (partieForcee == 1 ? J.b : J.a).pistes[v].pas[s];
+        else
+        {
+            auto cq = J.cq;
+            if (! variations)
+                for (auto& b : cq.variation)
+                    b = false;
+            x = dds::caseJouee (R, K, cq, *motifA, *motifB, bar, s, v, libre, fillsOn && libre).x;
+        }
+        if (! x.on)
+            continue;
+        if (x.prob < 100 && dds::hash (static_cast<int64_t> (R.graine), cle, v * 64 + s, 31) >= x.prob / 100.0 * (x.ajout ? 1.0 : va))
+            continue;
+        const double vel0 = dds::borne ((x.vel + (dds::hash (static_cast<int64_t> (R.graine), n, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
+        const double hu = std::max (0.0, dds::hash (n, v, 43) * 2 - 1) * humainMs * st.humain / 1000.0;
+        const double tc = st.toucher[v] / 1000.0 * std::min (1.5, humainMs / 6.0);
+        const double t0 = stepPpq + (hu + tc) / secParPpq;
+        const int r = std::max<int> (1, x.roll);
+        const double sub = 0.25 * std::max<int> (1, x.span) / r;
+        const double gate = std::min (0.8 * sub, 0.06); // coups courts : jamais deux notes tenues ensemble sur la meme piste
+        for (int j = 0; j < r; ++j)
+        {
+            const double on = t0 + j * sub;
+            const int vel = juce::jlimit (1, 127, juce::roundToInt (vel0 * (r > 1 ? 0.6 + 0.4 * (j + 1) / r : 1.0)));
+            emit (v, on, on + gate, K.note[v], vel);
+        }
+    }
+}
+
+std::vector<PluginProcessor::NoteExport> PluginProcessor::notesExport (const OptionsExport& o) const
+{
+    auto J = std::make_unique<Jeu>();
+    J->x = instantane();
+    J->calculer();
+    const double bpm = hostBpm.load() > 1.0 ? hostBpm.load() : 120.0;
+    const int64_t pas = static_cast<int64_t> (longueurExport (o) * 4.0);
+    std::vector<NoteExport> out;
+    for (int64_t n = 0; n < pas; ++n)
+        coupsDuPas (*J, n, 60.0 / bpm, o.partie, o.variations, o.fills, [&] (int v, double on, double off, int note, int vel) {
+            if (o.piste < 0 || o.piste == v)
+                out.push_back ({ std::max (0.0, on), std::max (0.0, off), v, note, vel });
+        });
+    return out;
+}
+
+juce::String PluginProcessor::nomExport (const OptionsExport& o) const
+{
+    const auto style = ddsui::nomsStyles()[static_cast<int> (apvts.getRawParameterValue ("style")->load())];
+    juce::String quoi = o.partie >= 0 ? juce::String ("Partie ") + (o.partie == 1 ? "B" : "A")
+                                      : (o.piste >= 0 ? ddsui::nomPiste (dds::kitDu (dds::styleDuRang (reglages().style)), o.piste) : juce::String ("Tout"));
+    auto nom = "DDS-" + style + "-" + quoi + "-" + juce::String (static_cast<int> (apvts.getRawParameterValue ("graine")->load()));
+    return juce::File::createLegalFileName (nom.replaceCharacters (" /\\:", "_____")) + ".mid";
+}
+
+juce::MemoryBlock PluginProcessor::midiExport (const OptionsExport& o) const
+{
+    constexpr int ppq = 960;
+    const int canal = juce::jlimit (1, 16, static_cast<int> (apvts.getRawParameterValue ("canal")->load()));
+    juce::MidiMessageSequence piste;
+    const double bpm = hostBpm.load() > 1.0 ? hostBpm.load() : 120.0;
+    piste.addEvent (juce::MidiMessage::tempoMetaEvent (juce::roundToInt (60000000.0 / bpm)), 0.0);
+    piste.addEvent (juce::MidiMessage::textMetaEvent (3, "Droz Drum Sequencer - " + nomExport (o).upToLastOccurrenceOf (".mid", false, false)), 0.0);
+    const double fin = longueurExport (o);
+    for (const auto& e : notesExport (o))
+    {
+        if (e.debut >= fin)
+            continue;
+        piste.addEvent (juce::MidiMessage::noteOn (canal, juce::jlimit (0, 127, e.note), static_cast<juce::uint8> (e.vel)), std::round (e.debut * ppq));
+        piste.addEvent (juce::MidiMessage::noteOff (canal, juce::jlimit (0, 127, e.note)), std::round (std::min (e.fin, fin) * ppq));
+    }
+    piste.sort();
+    piste.addEvent (juce::MidiMessage::endOfTrack(), fin * ppq); // la longueur du clip = le cycle entier
+    piste.updateMatchedPairs();
+    juce::MidiFile f;
+    f.setTicksPerQuarterNote (ppq);
+    f.addTrack (piste);
+    juce::MemoryOutputStream flux;
+    f.writeTo (flux, 0);
+    return flux.getMemoryBlock();
+}
+
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -722,64 +831,28 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (int64_t n = std::max<int64_t> (0, premier); n <= dernier && nbEv < maxEv - 16; ++n)
     {
         Jeu& J = (prochainActif && n >= nBascule) ? *prochain : ((avantActif && n < nBascule) ? *avant : *jeu);
-        const auto& R = J.r;
-        const auto& K = J.kit;
-        const bool fillsOn = J.x.val[dds::vFills] > 0.5f;
+        const int bar = static_cast<int> (n / 16), s = static_cast<int> (n % 16);
         const double swing = (J.x.val[dds::vSwing] / 100.0 * 2.0 - 1.0) * 0.25;
-        const double humainMs = J.x.val[dds::vHumain];
-        const auto& st = dds::styleDuRang (R.style);
-        // Energie : en plus du groove (accents, open hats), elle regle toute la dynamique.
-        // 0 % : velocites a 35 %, tres doux ; 50 % : telles quelles ; 100 % : +20 %.
-        const double gainEnergie = R.energie < 0.5 ? 0.35 + 1.3 * R.energie : 1.0 + 0.4 * (R.energie - 0.5);
-        const int bar = static_cast<int> (n / 16), s = static_cast<int> (n % 16), bc = bar % 4;
-        const bool vOn = J.cq.variation[bc];
-        const double va = vOn ? std::min (1.0, R.variation * 1.6) : R.variation;
-        const int cle = vOn ? bc * 2 + 1 : (dds::partieDe (R.forme, bc) == 'A' ? 0 : 2);
         const double stepPpq = static_cast<double> (n) * 0.25 + (s % 2 == 1 ? swing : 0.0);
-        // arc : le point Densite / Energie bouge mesure par mesure (motifs calcules une fois par deplacement)
-        const dds::Motif *motifA = &J.a, *motifB = &J.b;
-        if (J.cq.arc > 0)
-            J.arc.motifs (R, &J.x.ed, dds::arcQ (J.cq, bar), J.a, J.b, motifA, motifB);
         if (stepPpq >= ppq0 && stepPpq < ppq1)
         {
             mesureJouee.store (bar, std::memory_order_relaxed);
             pasJoue.store (s, std::memory_order_relaxed);
         }
-        for (int v = 0; v < dds::nbPistes; ++v)
-        {
-            if (J.x.val[dds::vMuet1 + v] > 0.5f)
-                continue;
-            const bool libre = ! J.x.ed.verrou[v]; // piste verrouillee : ni variation ni fill
-            const auto c = dds::caseJouee (R, K, J.cq, *motifA, *motifB, bar, s, v, libre, fillsOn && libre);
-            const auto& x = c.x;
-            if (! x.on)
-                continue;
-            if (x.prob < 100 && dds::hash (static_cast<int64_t> (R.graine), cle, v * 64 + s, 31) >= x.prob / 100.0 * (x.ajout ? 1.0 : va))
-                continue;
-            const double vel0 = dds::borne ((x.vel + (dds::hash (static_cast<int64_t> (R.graine), n, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
-            const double hu = std::max (0.0, dds::hash (n, v, 43) * 2 - 1) * humainMs * st.humain / 1000.0;
-            const double tc = st.toucher[v] / 1000.0 * std::min (1.5, humainMs / 6.0);
-            const double t0 = stepPpq + (hu + tc) / secParPpq;
-            const int r = std::max<int> (1, x.roll);
-            const double sub = 0.25 * std::max<int> (1, x.span) / r;
-            const double gate = std::min (0.8 * sub, 0.06); // coups courts : jamais deux notes tenues ensemble sur la meme piste
-            for (int j = 0; j < r; ++j)
+        const auto& K = J.kit;
+        const float energie = static_cast<float> (J.r.energie);
+        coupsDuPas (J, n, secParPpq, -1, true, true, [&] (int v, double on, double off, int note, int vel) {
+            // Appartenance au bloc decidee sur l'echantillon arrondi : meme resultat quelle que soit la taille de bloc.
+            const auto oOn = offsetOf (on);
+            if (oOn >= 0 && oOn < numSamples && nbEv < maxEv)
             {
-                const double on = t0 + j * sub;
-                const int vel = juce::jlimit (1, 127, juce::roundToInt (vel0 * (r > 1 ? 0.6 + 0.4 * (j + 1) / r : 1.0)));
-                // Appartenance au bloc decidee sur l'echantillon arrondi : meme resultat quelle que soit la taille de bloc.
-                const auto oOn = offsetOf (on);
-                if (oOn >= 0 && oOn < numSamples && nbEv < maxEv)
-                {
-                    evs[(size_t) nbEv++] = { (int) oOn, v, K.note[v], vel, K.son[v], static_cast<float> (R.energie) };
-                    coups[(size_t) v].fetch_add (1, std::memory_order_relaxed);
-                }
-                const double off = on + gate;
-                const auto oOff = offsetOf (off);
-                if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
-                    evs[(size_t) nbEv++] = { (int) oOff, v, K.note[v], 0, K.son[v], static_cast<float> (R.energie) };
+                evs[(size_t) nbEv++] = { (int) oOn, v, note, vel, K.son[v], energie };
+                coups[(size_t) v].fetch_add (1, std::memory_order_relaxed);
             }
-        }
+            const auto oOff = offsetOf (off);
+            if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
+                evs[(size_t) nbEv++] = { (int) oOff, v, note, 0, K.son[v], energie };
+        });
     }
     // La bascule est passee : le pattern rappele devient le pattern qui joue.
     if (prochainActif && ppq1 * 4.0 > static_cast<double> (nBascule))

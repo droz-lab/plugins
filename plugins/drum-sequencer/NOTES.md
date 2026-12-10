@@ -20,6 +20,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.4.0 (2026-12-10) : arc porté du prototype (arcQ / arcGR / fill de fin d'arc), identique au prototype sur 24 réglages (6 styles x 4, empreintes dans moteur_tests). Motifs de l'arc calculés à la demande dans un cache fixe (CacheArc, 21 déplacements), sans allocation dans le fil audio. Les gestes passent en double dans Reglages (mêmes seuils que le prototype). Mémoires des versions 0.2-0.3 relues (lireInstantane : 3 valeurs de plus à la fin).
 
+0.5.0 (2026-12-10) : export MIDI façon XO. coupsDuPas (PluginProcessor) sert à la lecture ET à l'export : même vélocité (énergie, écart), même placement (swing, humain, toucher), mêmes rolls, variations, fills, arc ; test « export = lecture » au sample près. Glisser = fichier temporaire (dossier temp/Droz Drum Sequencer) + performExternalDragDropOfFiles ; clic = enregistrer (FileChooser). Pas encore de courbes CC dans l'export (elles arrivent avec les courbes).
+
 ## Décisions
 
 - Génération dans le fil audio quand un réglage change : le moteur n'alloue rien (tableaux fixes), quelques dizaines de µs. Pas de verrou.
@@ -30,7 +32,7 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 ## A faire (ordre proposé)
 
 1. Fait en 0.2-0.3 : édition, verrous, mémoires (banques, noms, couleurs), bascule, pads XY. Reste : solo, dés par piste, réglages par piste (engrenage), conditions.
-3. Glisser un clip MIDI (cycle, partie, piste) vers le DAW, façon XO.
+3. Fait en 0.5 : glisser un clip MIDI (cycle, partie, piste) vers le DAW.
 4. Fait en 0.4 : arc.
 5. Courbes CC et pitch (hats trap, percus mélodiques).
 6. Ternaire et mesures impaires.

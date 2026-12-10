@@ -179,6 +179,8 @@ juce::String Grille::getTooltip()
     {
         if (boutonMuet (zone, v).contains (p))
             return fr ("Couper la piste (rien n'est envoyé en MIDI).");
+        if (ligne (zone, v).withWidth (largeurNoms - 66).contains (p))
+            return fr ("Glisser le nom de la piste dans le DAW : son clip MIDI (le cycle, avec variations et fills).");
         if (boutonVerrou (zone, v).contains (p))
             return fr ("Verrouiller : la piste garde exactement ce qu'elle joue. Mutation, style, variations et fills ne la touchent plus.");
     }
@@ -235,6 +237,13 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         }
     }
 
+    pisteTiree = -1;
+    for (int pv = 0; pv < dds::nbPistes; ++pv)
+        if (ligne (zone, pv).withWidth (largeurNoms - 66).contains (e.getPosition()))
+            pisteTiree = pv; // glisser le nom : le clip de la piste
+    if (pisteTiree >= 0)
+        return;
+
     int v = -1, s = -1;
     if (! caseSous (e.getPosition(), v, s) || processor.verrouillee (v))
         return; // piste verrouillee : on ne l'ecrit pas (ouvrir le cadenas d'abord)
@@ -290,6 +299,16 @@ void Grille::mouseDown (const juce::MouseEvent& e)
 
 void Grille::mouseDrag (const juce::MouseEvent& e)
 {
+    if (pisteTiree >= 0)
+    {
+        if (e.getDistanceFromDragStart() > 6 && surGlisserPiste)
+        {
+            const int v = pisteTiree;
+            pisteTiree = -1;
+            surGlisserPiste (v);
+        }
+        return;
+    }
     if (geste == Geste::aucun)
         return;
     const auto zone = getLocalBounds().reduced (1);
@@ -917,6 +936,226 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
 }
 
 //==============================================================================
+juce::File ClipMidi::ecrire (PluginProcessor& p, const PluginProcessor::OptionsExport& o)
+{
+    const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Droz Drum Sequencer");
+    dossier.createDirectory();
+    auto f = dossier.getChildFile (p.nomExport (o));
+    f.deleteFile();
+    const auto data = p.midiExport (o);
+    f.replaceWithData (data.getData(), data.getSize());
+    return f;
+}
+
+void ClipMidi::glisser (PluginProcessor& p, const PluginProcessor::OptionsExport& o, juce::Component* source)
+{
+    const auto f = ecrire (p, o);
+    juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, source);
+}
+
+void ClipMidi::enregistrer (PluginProcessor& p, const PluginProcessor::OptionsExport& o, std::unique_ptr<juce::FileChooser>& chooser)
+{
+    const auto data = p.midiExport (o);
+    chooser = std::make_unique<juce::FileChooser> (fr ("Enregistrer le clip MIDI"),
+                                                   juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile (p.nomExport (o)), "*.mid");
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [data] (const juce::FileChooser& fc) {
+                              auto f = fc.getResult();
+                              if (f != juce::File())
+                                  f.withFileExtension ("mid").replaceWithData (data.getData(), data.getSize());
+                          });
+}
+
+void TuileExport::regler (const PluginProcessor::OptionsExport& o, const juce::String& t, const juce::String& st)
+{
+    options = o;
+    titre = t;
+    sous = st;
+    notes = processor.notesExport (o);
+    setTooltip (fr ("Glisser dans le DAW (piste MIDI ou drum rack). Clic : enregistrer le .mid."));
+    repaint();
+}
+
+void TuileExport::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    const bool survol = isMouseOver();
+    g.setColour (pal::cell);
+    g.fillRoundedRectangle (r, 3.0f);
+    g.setColour (survol ? pal::survol.brighter (0.3f) : pal::cellLine.brighter (0.2f));
+    g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+    auto zone = r.reduced (6.0f, 5.0f);
+    const auto texte = zone.removeFromBottom (14.0f);
+    zone.removeFromBottom (3.0f);
+    // mini-rouleau : une rangee par piste presente
+    std::vector<int> rangs;
+    for (const auto& n : notes)
+        if (std::find (rangs.begin(), rangs.end(), n.piste) == rangs.end())
+            rangs.push_back (n.piste);
+    std::sort (rangs.begin(), rangs.end());
+    const double L = processor.longueurExport (options);
+    const int mesures = juce::roundToInt (L / 4.0);
+    g.setColour (juce::Colour (0xff262a30));
+    for (int b = 1; b < mesures; ++b)
+        g.fillRect (zone.getX() + zone.getWidth() * b / mesures, zone.getY(), 1.0f, zone.getHeight());
+    const float rh = zone.getHeight() / static_cast<float> (juce::jmax<size_t> (1, rangs.size()));
+    const float w = juce::jmax (1.5f, zone.getWidth() / static_cast<float> (L * 4.0) * 0.6f);
+    for (const auto& n : notes)
+    {
+        const auto it = std::find (rangs.begin(), rangs.end(), n.piste);
+        const float y = zone.getY() + static_cast<float> (it - rangs.begin()) * rh;
+        const float h = juce::jmax (1.5f, rh * (0.35f + 0.6f * n.vel / 127.0f));
+        g.setColour (pal::pistes[n.piste]);
+        g.fillRect (zone.getX() + static_cast<float> (n.debut / L) * zone.getWidth(), y + rh - h, w, h);
+    }
+    g.setColour (colours::text);
+    g.setFont (droz::ui::body (11.5f));
+    g.drawText (titre, texte, juce::Justification::centredLeft, true);
+    g.setColour (colours::dim);
+    g.setFont (droz::ui::body (10.5f));
+    g.drawText (sous, texte, juce::Justification::centredRight, true);
+}
+
+void TuileExport::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! parti && e.getDistanceFromDragStart() > 6)
+    {
+        parti = true;
+        ClipMidi::glisser (processor, options, this);
+    }
+}
+
+void TuileExport::mouseUp (const juce::MouseEvent&)
+{
+    if (! parti)
+        ClipMidi::enregistrer (processor, options, chooser);
+    parti = false;
+}
+
+PanneauExport::PanneauExport (PluginProcessor& p) : processor (p)
+{
+    variations.setButtonText ("Variations");
+    fills.setButtonText ("Fills");
+    variations.setTooltip (fr ("Exporter les variations des mesures « Var »."));
+    fills.setTooltip (fr ("Exporter les fills (et la fin d'arc)."));
+    for (auto* b : { &variations, &fills })
+    {
+        b->setClickingTogglesState (true);
+        b->setToggleState (true, juce::dontSendNotification);
+        b->onClick = [this] { rafraichir(); };
+        addAndMakeVisible (*b);
+    }
+    static const int nb[] = { 1, 2, 4 };
+    for (int i = 0; i < 3; ++i)
+    {
+        auto& c = cycles[(size_t) i];
+        c.setButtonText (juce::String (nb[i]));
+        c.setTooltip (fr ("Longueur du clip : 1, 2 ou 4 cycles de 4 mesures (les fills et variations changent d'un cycle à l'autre)."));
+        c.setClickingTogglesState (true);
+        c.setRadioGroupId (77);
+        c.onClick = [this] { rafraichir(); };
+        addAndMakeVisible (c);
+    }
+    cycles[0].setToggleState (true, juce::dontSendNotification);
+    fermerB.setButtonText (fr ("×"));
+    fermerB.onClick = [this] { if (fermer) fermer(); };
+    addAndMakeVisible (fermerB);
+    addAndMakeVisible (tout);
+    addAndMakeVisible (partieA);
+    addAndMakeVisible (partieB);
+    for (auto& t : pistes)
+    {
+        t = std::make_unique<TuileExport> (processor, chooser);
+        addChildComponent (*t);
+    }
+}
+
+void PanneauExport::rafraichir()
+{
+    static const int nb[] = { 1, 2, 4 };
+    base = {};
+    for (int i = 0; i < 3; ++i)
+        if (cycles[(size_t) i].getToggleState())
+            base.cycles = nb[i];
+    base.variations = variations.getToggleState();
+    base.fills = fills.getToggleState();
+    const auto r = processor.reglages();
+    const auto kit = dds::kitDu (dds::styleDuRang (r.style));
+    const juce::String mesures = juce::String (4 * base.cycles) + " mesures";
+    tout.regler (base, fr ("Tout · ") + dds::formeTexte (r.forme), mesures);
+    auto pa = base;
+    pa.partie = 0;
+    partieA.regler (pa, "Partie A", "1 mesure");
+    avecB = juce::String (dds::formeTexte (r.forme)).containsChar ('B');
+    auto pb = base;
+    pb.partie = 1;
+    partieB.regler (pb, "Partie B", "1 mesure");
+    partieB.setVisible (avecB);
+    nbPistesVisibles = 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+    {
+        auto o = base;
+        o.piste = v;
+        auto& t = *pistes[(size_t) v];
+        if (! processor.piste_muette (v) && ! processor.notesExport (o).empty())
+        {
+            t.regler (o, ddsui::nomPiste (kit, v), "note " + juce::String (kit.note[v]));
+            t.setVisible (true);
+            t.getProperties().set ("rang", nbPistesVisibles++);
+        }
+        else
+            t.setVisible (false);
+    }
+    setSize (getWidth(), 266 + (nbPistesVisibles + 1) / 2 * 44 + 48);
+    resized();
+    repaint();
+}
+
+void PanneauExport::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.fillRoundedRectangle (r.translated (0.0f, 3.0f), 5.0f);
+    g.setColour (colours::panel);
+    g.fillRoundedRectangle (r, 5.0f);
+    g.setColour (colours::accent);
+    g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+    g.setFont (droz::ui::caps (10.0f));
+    g.setColour (colours::accent);
+    g.drawText ("EXPORT MIDI", 14, 10, 200, 20, juce::Justification::centredLeft);
+    g.setColour (colours::dim);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText ("CYCLES", 200, 40, 60, 24, juce::Justification::centredLeft);
+    g.drawText (fr ("TOTALITÉ"), 14, 74, 200, 14, juce::Justification::centredLeft);
+    g.drawText ("PARTIES (1 MESURE, SANS CALQUES)", 14, 168, 300, 14, juce::Justification::centredLeft);
+    g.drawText ("PISTES (" + juce::String (4 * base.cycles) + " MESURES)", 14, 248, 300, 14, juce::Justification::centredLeft);
+    g.setFont (droz::ui::body (10.5f));
+    g.drawFittedText (fr ("Ce qui est exporté est exactement ce qui joue : mêmes variations, fills, arc et probabilités tirées. "
+                          "Glisser une tuile dans le DAW, ou cliquer pour enregistrer le .mid."),
+                      14, getHeight() - 40, getWidth() - 28, 32, juce::Justification::topLeft, 2);
+}
+
+void PanneauExport::resized()
+{
+    const int w = getWidth() - 28;
+    fermerB.setBounds (getWidth() - 36, 8, 24, 22);
+    variations.setBounds (14, 40, 92, metrics::row);
+    fills.setBounds (110, 40, 60, metrics::row);
+    for (int i = 0; i < 3; ++i)
+        cycles[(size_t) i].setBounds (262 + i * 34, 40, 30, metrics::row);
+    tout.setBounds (14, 92, w, 68);
+    const int hw = (w - 8) / 2;
+    partieA.setBounds (14, 186, hw, 54);
+    partieB.setBounds (14 + hw + 8, 186, hw, 54);
+    for (auto& t : pistes)
+        if (t->isVisible())
+        {
+            const int k = t->getProperties()["rang"];
+            t->setBounds (14 + (k % 2) * (hw + 8), 266 + (k / 2) * 44, hw, 38);
+        }
+}
+
+//==============================================================================
 void Icone::paintButton (juce::Graphics& g, bool over, bool)
 {
     const auto r = getLocalBounds().toFloat();
@@ -1163,6 +1402,25 @@ Contenu::Contenu (PluginProcessor& p)
     };
     addAndMakeVisible (tailleBox);
 
+    exportB.setButtonText ("Export MIDI");
+    exportB.texteOff = exportB.bordOff = colours::accent;
+    exportB.setTooltip (fr ("Export MIDI : le cycle, les parties A et B ou chaque piste, à glisser dans le DAW (ou enregistrer)."));
+    exportB.onClick = [this] {
+        const bool montrer = ! panneauExport.isVisible();
+        if (montrer)
+            panneauExport.rafraichir();
+        panneauExport.setVisible (montrer);
+        panneauExport.toFront (false);
+    };
+    addAndMakeVisible (exportB);
+    panneauExport.fermer = [this] { panneauExport.setVisible (false); };
+    addChildComponent (panneauExport);
+    grille.surGlisserPiste = [this] (int v) {
+        PluginProcessor::OptionsExport o;
+        o.piste = v;
+        ClipMidi::glisser (processor, o, &grille);
+    };
+
     // Apres avoir ajoute les controles : ils reprennent l'habillage.
     setLookAndFeel (&look);
     setWantsKeyboardFocus (true);
@@ -1256,8 +1514,30 @@ juce::Rectangle<int> Contenu::caseMesure (int i) const
     return { zoneSequence.getX() + 12 + i * (w + 8), zoneSequence.getY() + 36, w, 36 };
 }
 
+void Contenu::mouseDown (const juce::MouseEvent& e)
+{
+    mesureTiree = -1;
+    tirageFait = false;
+    for (int i = 0; i < 4; ++i)
+        if (caseMesure (i).withTrimmedRight (100).contains (e.getPosition()))
+            mesureTiree = i;
+}
+
+void Contenu::mouseDrag (const juce::MouseEvent& e)
+{
+    if (mesureTiree >= 0 && ! tirageFait && e.getDistanceFromDragStart() > 6)
+    {
+        tirageFait = true;
+        PluginProcessor::OptionsExport o;
+        o.partie = dds::partieDe (processor.reglages().forme, mesureTiree) == 'B' ? 1 : 0;
+        ClipMidi::glisser (processor, o, this);
+    }
+}
+
 void Contenu::mouseUp (const juce::MouseEvent& e)
 {
+    if (tirageFait)
+        return;
     for (int i = 0; i < 4; ++i)
         if (caseMesure (i).withTrimmedRight (100).contains (e.getPosition()))
         {
@@ -1303,6 +1583,18 @@ void Contenu::paint (juce::Graphics& g)
         g.setColour (i == vue ? colours::text : colours::dim);
         g.setFont (droz::ui::caps (14.0f));
         g.drawText (juce::String::charToString (dds::partieDe (formeCycle, i)), c.withTrimmedLeft (12).toNearestInt(), juce::Justification::centredLeft);
+        {
+            // poignee : glisser la partie dans le DAW
+            const float hx = c.getX() + 36.0f, hy = c.getCentreY();
+            juce::Path fl;
+            fl.startNewSubPath (hx, hy - 5.0f);
+            fl.lineTo (hx + 8.0f, hy + 3.0f);
+            fl.startNewSubPath (hx + 8.0f, hy - 2.0f);
+            fl.lineTo (hx + 8.0f, hy + 3.0f);
+            fl.lineTo (hx + 3.0f, hy + 3.0f);
+            g.setColour (colours::dim);
+            g.strokePath (fl, juce::PathStrokeType (1.3f));
+        }
     }
 
     // arc : etiquette, puis une case par mesure (hauteur = energie de l'arc, orange = mesure qui joue, violet = fill de fin d'arc)
@@ -1406,6 +1698,8 @@ void Contenu::resized()
     annulerB.setBounds (gaucheX + 338, 56, 30, metrics::row);
     retablirB.setBounds (gaucheX + 372, 56, 30, metrics::row);
     tailleBox.setBounds (W - 16 - 96, 56, 96, metrics::row);
+    exportB.setBounds (W - 16 - 96 - 8 - 120, 56, 120, metrics::row);
+    panneauExport.setBounds (W - 16 - 440, 86, 440, 600);
 
     formeBox.setBounds (zoneSequence.getX() + 100, zoneSequence.getY() + 6, 92, metrics::row);
     {

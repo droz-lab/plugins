@@ -2,7 +2,9 @@
 // Lances par ctest sous le nom drum-sequencer_plugin. Argument facultatif : dossier ou ecrire les WAV.
 #include "PluginProcessor.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <tuple>
 #include <map>
 #include <set>
 #include <vector>
@@ -292,6 +294,38 @@ void testArc()
     verifier (avec.actives.empty() || ! avec.doubleOn, "arc : aucune note doublee");
 }
 
+void testExport()
+{
+    // L'export MIDI rejoue exactement ce qui joue : memes notes, memes velocites, au meme moment.
+    for (const bool arc : { false, true })
+    {
+        Banc b;
+        b.regler ("style", 6.0f);
+        b.regler ("arc", arc ? 1.0f : 0.0f);
+        b.tete.bpm = 120.0;
+        b.plugin->hostBpm = 120.0;
+        PluginProcessor::OptionsExport o;
+        o.cycles = 2;
+        auto notes = b.plugin->notesExport (o);
+        b.jouer (48000 * 16);
+        auto joues = b.onsEntre (0, 48000 * 16);
+        std::sort (notes.begin(), notes.end(), [] (const auto& p, const auto& q) { return std::tie (p.debut, p.note, p.vel) < std::tie (q.debut, q.note, q.vel); });
+        std::sort (joues.begin(), joues.end(), [] (const auto& p, const auto& q) { return std::tie (p.sample, p.note, p.vel) < std::tie (q.sample, q.note, q.vel); });
+        bool pareil = notes.size() == joues.size();
+        for (size_t i = 0; pareil && i < notes.size(); ++i)
+        {
+            const auto& e = joues[i];
+            const auto& x = notes[i];
+            pareil = std::abs (static_cast<double> (e.sample) - x.debut * 24000.0) <= 1.0 && e.vel == x.vel && e.note == x.note;
+        }
+        verifier (pareil, arc ? "export MIDI = lecture (avec arc)" : "export MIDI = lecture",
+                  juce::String ((int) notes.size()) + " notes exportees, " + juce::String ((int) joues.size()) + " jouees");
+        juce::MidiFile f;
+        juce::MemoryInputStream flux (b.plugin->midiExport (o), true);
+        verifier (f.readFrom (flux) && f.getNumTracks() == 1, "export : fichier .mid relisible");
+    }
+}
+
 void testMemoire()
 {
     // Memoire rappelee en pleine lecture : bascule a la mesure suivante, puis joue exactement le pattern range.
@@ -368,6 +402,7 @@ int main (int argc, char** argv)
     testVerrou();
     testMemoire();
     testArc();
+    testExport();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
