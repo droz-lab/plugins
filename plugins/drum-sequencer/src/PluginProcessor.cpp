@@ -70,6 +70,25 @@ const juce::StringArray& nomsStyles()
     return noms;
 }
 
+void ajouterStylesParFamille (juce::PopupMenu& m, int base, int coche)
+{
+    juce::StringArray familles;
+    for (int i = 0; i < dds::catalogue().nb; ++i)
+        familles.addIfNotAlreadyThere (juce::String::fromUTF8 (dds::styleDuRang (i).famille));
+    for (const auto& f : familles)
+    {
+        juce::PopupMenu sm;
+        bool dedans = false;
+        for (int i = 0; i < dds::catalogue().nb; ++i)
+            if (juce::String::fromUTF8 (dds::styleDuRang (i).famille) == f)
+            {
+                sm.addItem (base + i, nomsStyles()[i], true, i == coche);
+                dedans = dedans || i == coche;
+            }
+        m.addSubMenu (f, sm, true, nullptr, dedans);
+    }
+}
+
 const juce::StringArray& nomsFormes()
 {
     static const juce::StringArray noms { "AABA", "AAAB", "ABAB", "AABB", "AAAA" };
@@ -97,7 +116,7 @@ std::pair<int, int> tempoUsuel (int rang)
 juce::String nomPiste (const dds::Kit& kit, int v)
 {
     auto n = juce::String::fromUTF8 (kit.nom[v]);
-    if (v >= 8)
+    if (v >= 8 && v < dds::nbPistes)
         n = "P" + juce::String (v - 7) + juce::String::fromUTF8 (" · ") + n;
     return n;
 }
@@ -273,7 +292,10 @@ Reglages reglagesDe (const float* val, const int32_t* dec, const Editions* ed) n
     r.pas = pasDeMesure (val[vMesure]);
     r.gamme = juce::jlimit (0, 5, static_cast<int> (val[vGamme]));
     if (ed != nullptr)
-        for (int v = 0; v < nbPistes; ++v)
+        for (int g = 0; g < 3; ++g)
+            r.styleGroupe[g] = (ed->styleGroupe[g] >= 1 && ed->styleGroupe[g] <= catalogue().nb) ? ed->styleGroupe[g] - 1 : -1;
+    if (ed != nullptr)
+        for (int v = 0; v < maxPistes; ++v)
             r.longueur[v] = (ed->longueur[v] >= 2 && ed->longueur[v] <= maxPas) ? ed->longueur[v] : 0;
     r.style = juce::jlimit (0, catalogue().nb - 1, static_cast<int> (val[vStyle]));
     r.intensite = juce::jlimit (1, 5, static_cast<int> (val[vIntensite]));
@@ -457,7 +479,7 @@ void PluginProcessor::Jeu::calculer() noexcept
     p = dds::dureePas (N);
     cq = dds::calquesDe (x.val);
     dds::calquesEditions (cq, x.ed);
-    kit = dds::kitDu (dds::styleDuRang (r.style));
+    kit = dds::kitDe (r);
     dds::generer (r, a, b, &x.ed);
     arc.vider();
     arcCycle = -1;
@@ -510,7 +532,85 @@ dds::Calques PluginProcessor::calques() const
     return c;
 }
 
-bool PluginProcessor::piste_muette (int v) const { return pMuet[(size_t) v]->load() > 0.5f; }
+bool PluginProcessor::piste_muette (int v) const
+{
+    if (v >= dds::nbPistes)
+        return v < dds::maxPistes && editionsUI.muetLibre[v - dds::nbPistes] != 0;
+    return pMuet[(size_t) v]->load() > 0.5f;
+}
+
+void PluginProcessor::basculerMuet (int v)
+{
+    if (v < 0 || v >= dds::nbActives (&editionsUI))
+        return;
+    if (v < dds::nbPistes)
+    {
+        auto* p = apvts.getParameter ("muet_" + juce::String (v + 1));
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (piste_muette (v) ? 0.0f : 1.0f);
+        p->endChangeGesture();
+        return;
+    }
+    auto& m = editionsUI.muetLibre[v - dds::nbPistes];
+    m = m ? 0 : 1;
+    publierEditions();
+}
+
+void PluginProcessor::ajouterPiste()
+{
+    if (editionsUI.ajoutees >= dds::maxPistes - dds::nbPistes)
+        return;
+    pousserAnnulation();
+    const int v = dds::nbPistes + editionsUI.ajoutees;
+    for (int ab = 0; ab < 2; ++ab)
+        for (int s = 0; s < dds::maxPas; ++s)
+            editionsUI.def[ab][v][s] = 0;
+    editionsUI.verrou[v] = false;
+    editionsUI.longueur[v] = 0;
+    editionsUI.note[v] = editionsUI.sortiePitch[v] = editionsUI.ccPitch[v] = editionsUI.ampPitch[v] = editionsUI.solo[v] = editionsUI.evolue[v] = 0;
+    editionsUI.muetLibre[v - dds::nbPistes] = 0;
+    ++editionsUI.ajoutees;
+    publierEditions();
+}
+
+void PluginProcessor::retirerPiste (int v)
+{
+    const int n = dds::nbActives (&editionsUI);
+    if (v < dds::nbPistes || v >= n)
+        return;
+    pousserAnnulation();
+    auto& e = editionsUI;
+    for (int w = v; w < n - 1; ++w) // les pistes suivantes remontent d'un cran
+    {
+        for (int ab = 0; ab < 2; ++ab)
+            for (int s = 0; s < dds::maxPas; ++s)
+            {
+                e.def[ab][w][s] = e.def[ab][w + 1][s];
+                e.pas[ab][w][s] = e.pas[ab][w + 1][s];
+                e.fige[ab][w][s] = e.fige[ab][w + 1][s];
+            }
+        e.verrou[w] = e.verrou[w + 1];
+        e.longueur[w] = e.longueur[w + 1];
+        e.note[w] = e.note[w + 1];
+        e.sortiePitch[w] = e.sortiePitch[w + 1];
+        e.ccPitch[w] = e.ccPitch[w + 1];
+        e.ampPitch[w] = e.ampPitch[w + 1];
+        e.solo[w] = e.solo[w + 1];
+        e.muetLibre[w - dds::nbPistes] = e.muetLibre[w + 1 - dds::nbPistes];
+    }
+    --e.ajoutees;
+    // courbes qui visaient cette piste : elles passent a "Tout" ; les suivantes suivent leur piste
+    for (int i = 0; i < e.courbes.nb; ++i)
+    {
+        auto& c = e.courbes.c[i];
+        const int t = c.cible - dds::courbes::ciblePiste;
+        if (t == v)
+            c.cible = dds::courbes::gTout;
+        else if (t > v && t < dds::maxPistes)
+            --c.cible;
+    }
+    publierEditions();
+}
 
 //==============================================================================
 // Fil de l'interface : pattern complet, annulation, edition, memoires
@@ -527,6 +627,8 @@ dds::Instantane PluginProcessor::instantane() const
 
 void PluginProcessor::appliquer (const dds::Instantane& x)
 {
+    // le menu Style suit le parametre : il ne doit pas relancer choisirStyle (qui efface les notes)
+    const juce::ScopedValueSetter<bool> sv (enApplication, true);
     for (int i = 0; i < dds::nbValeurs; ++i)
         if (auto* p = paramVal[(size_t) i]; p != nullptr && std::abs (p->convertFrom0to1 (p->getValue()) - x.val[i]) > 1.0e-4f)
             p->setValueNotifyingHost (p->convertTo0to1 (x.val[i]));
@@ -558,7 +660,7 @@ void PluginProcessor::debutGeste() { pousserAnnulation(); }
 
 void PluginProcessor::ecrirePas (int partie, int v, int s, const dds::Pas& x)
 {
-    if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbPistes || s < 0 || s >= dds::maxPas)
+    if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbActives (&editionsUI) || s < 0 || s >= dds::maxPas)
         return;
     editionsUI.def[partie][v][s] = 1;
     editionsUI.pas[partie][v][s] = x;
@@ -567,7 +669,7 @@ void PluginProcessor::ecrirePas (int partie, int v, int s, const dds::Pas& x)
 
 void PluginProcessor::oublierPas (int partie, int v, int s)
 {
-    if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbPistes || s < 0 || s >= dds::maxPas)
+    if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbActives (&editionsUI) || s < 0 || s >= dds::maxPas)
         return;
     editionsUI.def[partie][v][s] = 0;
     publierEditions();
@@ -586,7 +688,7 @@ void PluginProcessor::effacerEditions()
 
 void PluginProcessor::verrouiller (int v, bool on)
 {
-    if (v < 0 || v >= dds::nbPistes || editionsUI.verrou[v] == on)
+    if (v < 0 || v >= dds::nbActives (&editionsUI) || editionsUI.verrou[v] == on)
         return;
     pousserAnnulation();
     if (on)
@@ -606,9 +708,30 @@ void PluginProcessor::verrouiller (int v, bool on)
 
 void PluginProcessor::tirerPiste (int v)
 {
-    if (v < 0 || v >= dds::nbPistes || editionsUI.verrou[v])
+    if (v < 0 || v >= dds::nbActives (&editionsUI) || editionsUI.verrou[v])
         return;
     pousserAnnulation();
+    if (v >= dds::nbPistes)
+    {
+        // piste ajoutee : des coups au hasard selon la densite (diceLane du prototype)
+        auto& rnd = juce::Random::getSystemRandom();
+        const int64_t sd = rnd.nextInt (1000000);
+        const double dn = 0.2 + 0.45 * pVal[(size_t) dds::vDensite]->load() / 100.0;
+        const auto r = reglages();
+        for (int s = 0; s < dds::maxPas; ++s)
+        {
+            editionsUI.def[0][v][s] = 0;
+            if (s < dds::longueurPiste (r, v) && dds::hash (sd, s) < dn)
+            {
+                auto x = dds::note (60 + 60 * dds::hash (sd, s, 2), dds::hash (sd, s, 3) < 0.7 ? 100 : 60, 8, 1);
+                editionsUI.def[0][v][s] = 1;
+                editionsUI.pas[0][v][s] = x;
+            }
+        }
+        publierEditions();
+        memoireActive = -1;
+        return;
+    }
     decalage[(size_t) v] = 1 + juce::Random::getSystemRandom().nextInt (9999);
     for (int s = 0; s < dds::maxPas; ++s)
         editionsUI.def[0][v][s] = 0;
@@ -618,7 +741,7 @@ void PluginProcessor::tirerPiste (int v)
 
 void PluginProcessor::reglerLongueur (int v, int pas)
 {
-    if (v < 0 || v >= dds::nbPistes)
+    if (v < 0 || v >= dds::nbActives (&editionsUI))
         return;
     pas = (pas >= 2 && pas <= dds::maxPas) ? pas : 0;
     if (editionsUI.longueur[v] == pas)
@@ -645,7 +768,7 @@ static uint8_t* champDe (dds::Editions& ed, int v, PluginProcessor::ChampPiste c
 
 void PluginProcessor::reglerPiste (int v, ChampPiste champ, int valeur)
 {
-    if (v < 0 || v >= dds::nbPistes)
+    if (v < 0 || v >= dds::nbActives (&editionsUI))
         return;
     auto* c = champDe (editionsUI, v, champ);
     const auto nv = static_cast<uint8_t> (juce::jlimit (0, 127, valeur));
@@ -658,7 +781,7 @@ void PluginProcessor::reglerPiste (int v, ChampPiste champ, int valeur)
 
 int PluginProcessor::reglagePiste (int v, ChampPiste champ) const
 {
-    if (v < 0 || v >= dds::nbPistes)
+    if (v < 0 || v >= dds::nbActives (&editionsUI))
         return 0;
     return *champDe (const_cast<dds::Editions&> (editionsUI), v, champ);
 }
@@ -786,7 +909,7 @@ void PluginProcessor::verrouillerFill()
                     bar = k;
                     break;
                 }
-            d = dds::descFill (reglages(), dds::kitDu (dds::styleDuRang (reglages().style)), c, bar);
+            d = dds::descFill (reglages(), dds::kitDe (reglages()), c, bar);
         }
         editionsUI.fillVerrou = 1;
         editionsUI.fillSd = static_cast<int32_t> (d.sd);
@@ -827,7 +950,7 @@ juce::String PluginProcessor::typeFillAffiche() const
             }
     }
     const auto r = reglages();
-    return noms[juce::jlimit (0, 7, dds::descFill (r, dds::kitDu (dds::styleDuRang (r.style)), c, bar).ty)];
+    return noms[juce::jlimit (0, 7, dds::descFill (r, dds::kitDe (r), c, bar).ty)];
 }
 
 void PluginProcessor::garderVariations()
@@ -874,7 +997,7 @@ void PluginProcessor::copierPartie (int depuis)
     dds::generer (reglages(), a, b, &editionsUI);
     const dds::Motif& src = depuis == 0 ? a : b;
     const int dst = depuis == 0 ? 1 : 0;
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < dds::nbActives (&editionsUI); ++v)
         if (! editionsUI.verrou[v])
             for (int s = 0; s < dds::maxPas; ++s)
             {
@@ -949,6 +1072,8 @@ void PluginProcessor::muter()
 
 void PluginProcessor::choisirStyle (int rang)
 {
+    if (enApplication)
+        return;
     pousserAnnulation();
     for (int v = 0; v < dds::nbPistes; ++v)
         if (! editionsUI.verrou[v])
@@ -966,6 +1091,180 @@ void PluginProcessor::choisirStyle (int rang)
     for (auto& d : decalage)
         d = 0;
     memoireActive = -1;
+}
+
+void PluginProcessor::reglerStyleGroupe (int g, int k)
+{
+    if (g < 0 || g > 2)
+        return;
+    const auto val = static_cast<uint8_t> (k >= 0 && k < dds::catalogue().nb ? k + 1 : 0);
+    if (editionsUI.styleGroupe[g] == val)
+        return;
+    pousserAnnulation();
+    editionsUI.styleGroupe[g] = val;
+    for (int v = g * 4; v < g * 4 + 4; ++v) // les notes ecrites du groupe laissent place au nouveau style
+        if (! editionsUI.verrou[v])
+            for (int ab = 0; ab < 2; ++ab)
+                for (int s = 0; s < dds::maxPas; ++s)
+                    editionsUI.def[ab][v][s] = 0;
+    publierEditions();
+    memoireActive = -1;
+}
+
+int PluginProcessor::styleGroupe (int g) const noexcept
+{
+    return (g >= 0 && g <= 2 && editionsUI.styleGroupe[g] > 0) ? editionsUI.styleGroupe[g] - 1 : -1;
+}
+
+juce::File PluginProcessor::dossierBibliotheque()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Droz").getChildFile ("Drum Sequencer");
+}
+
+namespace
+{
+std::unique_ptr<juce::XmlElement> lireXml (const juce::String& fichier, const juce::String& racine)
+{
+    auto f = PluginProcessor::dossierBibliotheque().getChildFile (fichier);
+    if (auto x = juce::XmlDocument::parse (f); x != nullptr && x->hasTagName (racine))
+        return x;
+    return std::make_unique<juce::XmlElement> (racine);
+}
+
+void ecrireXml (const juce::XmlElement& x, const juce::String& fichier)
+{
+    auto d = PluginProcessor::dossierBibliotheque();
+    d.createDirectory();
+    x.writeTo (d.getChildFile (fichier));
+}
+
+int rangDuNom (const juce::String& nom)
+{
+    return nom.isEmpty() ? -1 : ddsui::nomsStyles().indexOf (nom);
+}
+} // namespace
+
+std::vector<PluginProcessor::MonStyle> PluginProcessor::mesStyles() const
+{
+    std::vector<MonStyle> out;
+    auto x = lireXml ("mes-styles.xml", "STYLES");
+    for (auto* e : x->getChildIterator())
+    {
+        MonStyle m;
+        m.nom = e->getStringAttribute ("nom");
+        m.style = rangDuNom (e->getStringAttribute ("style"));
+        if (m.style < 0 || m.nom.isEmpty())
+            continue;
+        static const char* const cles[] = { "kick_snare", "hats", "percus" };
+        for (int g = 0; g < 3; ++g)
+            m.groupes[g] = rangDuNom (e->getStringAttribute (cles[g]));
+        out.push_back (m);
+    }
+    return out;
+}
+
+void PluginProcessor::enregistrerMonStyle (const juce::String& nom)
+{
+    const auto n = nom.trim().substring (0, 40);
+    if (n.isEmpty())
+        return;
+    auto x = lireXml ("mes-styles.xml", "STYLES");
+    for (auto* e : x->getChildIterator())
+        if (e->getStringAttribute ("nom") == n)
+        {
+            x->removeChildElement (e, true);
+            break;
+        }
+    auto* e = x->createNewChildElement ("S");
+    e->setAttribute ("nom", n);
+    e->setAttribute ("style", ddsui::nomsStyles()[static_cast<int> (pStyle->load())]);
+    static const char* const cles[] = { "kick_snare", "hats", "percus" };
+    for (int g = 0; g < 3; ++g)
+        if (styleGroupe (g) >= 0)
+            e->setAttribute (cles[g], ddsui::nomsStyles()[styleGroupe (g)]);
+    ecrireXml (*x, "mes-styles.xml");
+}
+
+void PluginProcessor::appliquerMonStyle (const MonStyle& m)
+{
+    choisirStyle (m.style);
+    for (int g = 0; g < 3; ++g)
+        editionsUI.styleGroupe[g] = static_cast<uint8_t> (m.groupes[g] >= 0 ? m.groupes[g] + 1 : 0);
+    publierEditions();
+}
+
+void PluginProcessor::supprimerMonStyle (int i)
+{
+    auto x = lireXml ("mes-styles.xml", "STYLES");
+    if (auto* e = x->getChildElement (i))
+    {
+        x->removeChildElement (e, true);
+        ecrireXml (*x, "mes-styles.xml");
+    }
+}
+
+std::vector<PluginProcessor::MonPattern> PluginProcessor::mesPatterns() const
+{
+    std::vector<MonPattern> out;
+    auto x = lireXml ("mes-patterns.xml", "PATTERNS");
+    for (auto* e : x->getChildIterator())
+        out.push_back ({ e->getStringAttribute ("nom"), e->getStringAttribute ("date") });
+    return out;
+}
+
+void PluginProcessor::enregistrerPattern (const juce::String& nom)
+{
+    const auto n = nom.trim().substring (0, 40);
+    if (n.isEmpty())
+        return;
+    auto x = lireXml ("mes-patterns.xml", "PATTERNS");
+    juce::XmlElement* e = nullptr;
+    for (auto* c : x->getChildIterator())
+        if (c->getStringAttribute ("nom") == n)
+            e = c;
+    if (e == nullptr)
+        e = x->createNewChildElement ("P");
+    const auto contenu = instantane();
+    e->setAttribute ("nom", n);
+    e->setAttribute ("date", juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H:%M"));
+    e->setAttribute ("version", 1);
+    e->setAttribute ("contenu", juce::MemoryBlock (&contenu, sizeof (contenu)).toBase64Encoding());
+    ecrireXml (*x, "mes-patterns.xml");
+}
+
+bool PluginProcessor::chargerPattern (int i)
+{
+    auto x = lireXml ("mes-patterns.xml", "PATTERNS");
+    auto* e = x->getChildElement (i);
+    juce::MemoryBlock mb;
+    if (e == nullptr || ! mb.fromBase64Encoding (e->getStringAttribute ("contenu")))
+        return false;
+    auto p = std::make_unique<dds::Instantane>();
+    if (! dds::lireInstantane (mb.getData(), mb.getSize(), *p))
+        return false;
+    // un pattern ne touche pas aux sons : notes, sortie de la hauteur, solo restent ceux de la piste
+    for (int v = 0; v < dds::maxPistes; ++v)
+    {
+        p->ed.note[v] = editionsUI.note[v];
+        p->ed.sortiePitch[v] = editionsUI.sortiePitch[v];
+        p->ed.ccPitch[v] = editionsUI.ccPitch[v];
+        p->ed.ampPitch[v] = editionsUI.ampPitch[v];
+        p->ed.solo[v] = editionsUI.solo[v];
+    }
+    pousserAnnulation();
+    appliquer (*p);
+    memoireActive = -1;
+    return true;
+}
+
+void PluginProcessor::supprimerPattern (int i)
+{
+    auto x = lireXml ("mes-patterns.xml", "PATTERNS");
+    if (auto* e = x->getChildElement (i))
+    {
+        x->removeChildElement (e, true);
+        ecrireXml (*x, "mes-patterns.xml");
+    }
 }
 
 void PluginProcessor::rangerMemoire (int i)
@@ -1033,7 +1332,7 @@ void PluginProcessor::synchroniser()
     {
         dernierFillLu = fb;
         const auto r = reglages();
-        const auto d = dds::descFill (r, dds::kitDu (dds::styleDuRang (r.style)), calques(), fb);
+        const auto d = dds::descFill (r, dds::kitDe (r), calques(), fb);
         if (historiqueFills.empty() || historiqueFills.back().sd != d.sd)
         {
             historiqueFills.push_back (d);
@@ -1068,7 +1367,7 @@ void PluginProcessor::lireParametres() noexcept
 void PluginProcessor::toutesNotesOff (juce::MidiBuffer& midi, int sample)
 {
     const int canal = juce::jlimit (1, 16, static_cast<int> (pCanal->load()));
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < dds::maxPistes; ++v)
     {
         midi.addEvent (juce::MidiMessage::noteOff (canal, juce::jlimit (0, 127, jeu->kit.note[v])), sample);
         if (avantActif && avant->kit.note[v] != jeu->kit.note[v])
@@ -1127,11 +1426,13 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
     if (partieForcee < 0)
         J.motifs (bar, true, motifA, motifB);
     bool soloActif = false; // une piste en solo : les autres se taisent (lecture et export)
-    for (int v = 0; v < dds::nbPistes; ++v)
+    const int nbV = dds::nbActives (&J.x.ed);
+    for (int v = 0; v < nbV; ++v)
         soloActif = soloActif || J.x.ed.solo[v] != 0;
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < nbV; ++v)
     {
-        if (J.x.val[dds::vMuet1 + v] > 0.5f || (soloActif && J.x.ed.solo[v] == 0))
+        const bool muet = v < dds::nbPistes ? J.x.val[dds::vMuet1 + v] > 0.5f : J.x.ed.muetLibre[v - dds::nbPistes] != 0;
+        if (muet || (soloActif && J.x.ed.solo[v] == 0))
             continue;
         const bool libre = ! J.x.ed.verrou[v]; // piste verrouillee : ni variation ni fill
         dds::Pas x;
@@ -1151,7 +1452,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             continue;
         const double vel0 = dds::borne ((x.vel * gv + (dds::hash (static_cast<int64_t> (R.graine), n, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
         const double hu = std::max (0.0, dds::hash (n, v, 43) * 2 - 1) * humainMs * st.humain / 1000.0;
-        const double tc = st.toucher[v] / 1000.0 * std::min (1.5, humainMs / 6.0);
+        const double tc = (v < dds::nbPistes ? st.toucher[v] : 0.0) / 1000.0 * std::min (1.5, humainMs / 6.0);
         const double t0 = stepPpq + (hu + tc) / secParPpq;
         const int r = std::max<int> (1, x.roll);
         const double sub = P * std::max<int> (1, x.span) / r;
@@ -1265,7 +1566,7 @@ juce::String PluginProcessor::nomExport (const OptionsExport& o) const
 {
     const auto style = ddsui::nomsStyles()[static_cast<int> (apvts.getRawParameterValue ("style")->load())];
     juce::String quoi = o.partie >= 0 ? juce::String ("Partie ") + (o.partie == 1 ? "B" : "A")
-                                      : (o.piste >= 0 ? ddsui::nomPiste (dds::kitDu (dds::styleDuRang (reglages().style)), o.piste) : juce::String ("Tout"));
+                                      : (o.piste >= 0 ? ddsui::nomPiste (dds::kitDe (reglages()), o.piste) : juce::String ("Tout"));
     auto nom = "DDS-" + style + "-" + quoi + "-" + juce::String (static_cast<int> (apvts.getRawParameterValue ("graine")->load()));
     return juce::File::createLegalFileName (nom.replaceCharacters (" /\\:", "_____")) + ".mid";
 }
@@ -1370,7 +1671,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     // style change par les parametres : on coupe les notes de l'ancien kit
     if (wasPlaying && ! avantActif && std::memcmp (kitBlocPrecedent.note, jeu->kit.note, sizeof (jeu->kit.note)) != 0)
-        for (int v = 0; v < dds::nbPistes; ++v)
+        for (int v = 0; v < dds::maxPistes; ++v)
             sortie.addEvent (juce::MidiMessage::noteOff (canal, juce::jlimit (0, 127, kitBlocPrecedent.note[v])), 0);
     kitBlocPrecedent = jeu->kit;
 

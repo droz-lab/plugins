@@ -108,6 +108,8 @@ constexpr uint32_t empreintesCourbes[] = { 0x987640d0u, 0x5f598513u, 0xb8bf4c4du
 
 constexpr uint32_t empreintesEvolution[] = { 0x071cfc22u, 0x58ff7c92u, 0x9f0a37d7u, 0x1b71cdb3u, 0x67f1118eu, 0xf9ca55f9u, 0x84ea3ee7u, 0x6e5d09fcu, 0x3915abdfu, 0x521704f7u, 0xddde9731u, 0x6007d86cu };
 
+constexpr uint32_t empreintesGroupes[] = { 0xf6cae838u, 0x5955183du, 0x3224c18au, 0x4f30eec8u, 0xe40941a9u, 0xc414e68du, 0xa0e1bc93u, 0x379b954du, 0x473e6b9fu, 0xae449d63u, 0x1fb818fcu, 0xf8803044u };
+
 std::string jouerArc (const dds::Reglages& r, const dds::Calques& cq, int mesures)
 {
     dds::Motif a, b;
@@ -522,6 +524,56 @@ int main()
                 faux += fnv (t) != empreintesEvolution[k];
             }
         verifier (faux == 0, "evolution cycle apres cycle identique au prototype", std::to_string (12 - faux) + " reglages sur 12");
+    }
+
+    // 5f. Style par groupe (0.10, G1) : kick+snare, hats, percus d'un autre style ; percus nommees par leur style.
+    {
+        struct C
+        {
+            const char *m, *k, *h, *p;
+        };
+        const C cfgs[] = { { "Trap", nullptr, "House", "Afro house" }, { "House", "Techno", nullptr, nullptr }, { "Rock", nullptr, nullptr, "Afro house" },
+                           { "Afro house", "Trap", "Drill UK", nullptr }, { "Techno", "Boom bap", "Trap", "House" }, { "Dubstep", nullptr, nullptr, "Rock" } };
+        const auto F = [&] (const char* n) {
+            for (int i = 0; i < nb; ++i)
+                if (std::strcmp (dds::styleDuRang (i).nom, n) == 0)
+                    return i;
+            return -1;
+        };
+        int faux = 0, k = 0;
+        for (const auto& c : cfgs)
+            for (int cfg = 0; cfg < 2; ++cfg, ++k)
+            {
+                dds::Reglages r;
+                r.style = F (c.m);
+                r.graine = 77;
+                r.pas = cfg == 1 ? 12 : 16;
+                const char* g[3] = { c.k, c.h, c.p };
+                for (int i = 0; i < 3; ++i)
+                    r.styleGroupe[i] = g[i] != nullptr ? F (g[i]) : -1;
+                dds::Calques cq;
+                dds::Motif a, b;
+                dds::generer (r, a, b);
+                const auto kit = dds::kitDe (r);
+                std::string t;
+                for (int bar = 0; bar < 8; ++bar)
+                    for (int v = 0; v < 12; ++v)
+                    {
+                        for (int s = 0; s < r.pas; ++s)
+                        {
+                            const auto x = dds::caseJouee (r, kit, cq, a, b, bar, s, v).x;
+                            t += x.on ? " " + std::to_string (x.vel) + "/" + std::to_string (x.roll) + (x.span > 1 ? "s" : "") + (x.aPt ? "^" + std::to_string (x.pt) : "")
+                                            + (x.gl != 0 ? "~" + std::to_string (x.gl) : "")
+                                      : std::string (" .");
+                        }
+                        t += "\n";
+                    }
+                for (int v = 8; v < 12; ++v)
+                    t += std::string (v > 8 ? "," : "") + kit.son[v] + ":" + std::to_string (kit.note[v]);
+                t += "\n";
+                faux += fnv (t) != empreintesGroupes[k];
+            }
+        verifier (faux == 0, "style par groupe identique au prototype", std::to_string (12 - faux) + " reglages sur 12");
     }
 
     // 6. Fills : chaque fill est un nouveau break (deux passages de la mesure 4 different le plus souvent).

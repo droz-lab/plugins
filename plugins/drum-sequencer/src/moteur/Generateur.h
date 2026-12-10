@@ -312,10 +312,10 @@ inline const donnees::Style& styleDuRang (int rang) noexcept
 /** Le kit du style : nom, son et note MIDI de chaque piste (les percus changent avec le style). */
 struct Kit
 {
-    const char* nom[nbPistes] {};
-    const char* son[nbPistes] {};
-    int note[nbPistes] {};
-    int vel[nbPistes] {};
+    const char* nom[maxPistes] {};
+    const char* son[maxPistes] {};
+    int note[maxPistes] {};
+    int vel[maxPistes] {};
     bool toms = false; // le kit a des toms (fills "toms")
     int clap = -1;     // piste du clap, ou -1
 };
@@ -344,6 +344,40 @@ inline Kit kitDu (const donnees::Style& st) noexcept
         if (k.clap < 0 && std::strcmp (k.son[v], "clap") == 0)
             k.clap = v;
     }
+    // pistes ajoutees (addLane du prototype) : hors styles, note 60 + k
+    static constexpr const char* libres[] = { "Piste 13", "Piste 14", "Piste 15", "Piste 16" };
+    static constexpr const char* sonsLibres[] = { "rim", "tom", "shk", "conga" };
+    for (int v = nbPistes; v < maxPistes; ++v)
+    {
+        k.nom[v] = libres[v - nbPistes];
+        k.son[v] = sonsLibres[v - nbPistes];
+        k.note[v] = 60 + v - nbPistes;
+        k.vel[v] = 90;
+    }
+    return k;
+}
+
+/** Kit du pattern : les percus (noms, sons, notes) viennent du style du groupe Percussions, sinon du style principal (applyPerc du prototype). */
+inline Kit kitDe (const Reglages& r) noexcept
+{
+    Kit k = kitDu (styleDuRang (r.style));
+    const int sp = r.styleGroupe[2] >= 0 ? r.styleGroupe[2] : (r.stylePrincipal >= 0 ? r.stylePrincipal : r.style);
+    if (sp == r.style)
+        return k;
+    const auto& P = styleDuRang (sp);
+    const Kit kp = kitDu (P);
+    k.toms = false;
+    k.clap = -1;
+    for (int v = 8; v < 12; ++v)
+    {
+        k.nom[v] = kp.nom[v];
+        k.son[v] = kp.son[v];
+        k.note[v] = kp.note[v];
+        if (std::strcmp (k.son[v], "tomh") == 0 || std::strcmp (k.son[v], "toml") == 0)
+            k.toms = true;
+        if (k.clap < 0 && std::strcmp (k.son[v], "clap") == 0)
+            k.clap = v;
+    }
     return k;
 }
 
@@ -354,7 +388,7 @@ class Generateur
 {
 public:
     Generateur (const Reglages& r, bool partieB, const Editions* editions = nullptr) noexcept
-        : R (r), st (styleDuRang (r.style)), kit (kitDu (st)), isB (partieB), ed (editions)
+        : R (r), st (styleDuRang (r.style)), kit (kitDe (r)), isB (partieB), ed (editions)
     {
         // B un peu plus dense et plus complexe que A, selon la forme (fB du prototype).
         static constexpr double fB[5][2] = { { 0.10, 0.15 }, { 0.15, 0.25 }, { 0.05, 0.10 }, { 0.12, 0.20 }, { 0.08, 0.15 } };
@@ -1203,10 +1237,46 @@ inline void fusionForme (const Reglages& r, int forme, const Motif& a, Motif& b,
 }
 
 /** Genere les deux parties d'un pattern. */
+/** gen() du prototype : la partie, puis chaque groupe qui a son propre style (G1) prend ses pistes de ce style. */
+inline void genererPartie (const Reglages& r, bool isB, const Editions* ed, Motif& out) noexcept
+{
+    Generateur (r, isB, ed).generer (out);
+    static constexpr int groupes[3][2] = { { 0, 4 }, { 4, 8 }, { 8, 12 } };
+    for (int g = 0; g < 3; ++g)
+    {
+        const int k = r.styleGroupe[g];
+        if (k < 0 || k == r.style)
+            continue;
+        Reglages rk = r;
+        rk.style = k;
+        rk.stylePrincipal = r.style;
+        Motif o;
+        Generateur (rk, isB, ed).generer (o);
+        for (int v = groupes[g][0]; v < groupes[g][1]; ++v)
+            out.pistes[v] = o.pistes[v];
+    }
+    // pistes ajoutees : seulement ce qui est ecrit a la main (ou fige par le verrou)
+    if (ed != nullptr)
+    {
+        const int ab = isB ? 1 : 0;
+        for (int v = nbPistes; v < nbActives (ed); ++v)
+        {
+            const int len = longueurPiste (r, v);
+            for (int s = 0; s < len; ++s)
+            {
+                if (ed->verrou[v])
+                    out.pistes[v].pas[s] = ed->fige[ab][v][s];
+                if (ed->def[ab][v][s] != 0)
+                    out.pistes[v].pas[s] = ed->pas[ab][v][s];
+            }
+        }
+    }
+}
+
 inline void generer (const Reglages& r, Motif& a, Motif& b, const Editions* ed = nullptr) noexcept
 {
-    Generateur (r, false, ed).generer (a);
-    Generateur (r, true, ed).generer (b);
+    genererPartie (r, false, ed, a);
+    genererPartie (r, true, ed, b);
     fusionForme (r, r.forme, a, b, ed);
 }
 
@@ -1570,6 +1640,8 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     const int64_t n = static_cast<int64_t> (bar) * N + s;
     const Pas b0 = G.pistes[v].pas[n % lenP];
     Case out { b0, Origine::base };
+    if (v >= nbPistes) // piste ajoutee : ni fill ni variation
+        return out;
     // fin d'arc : fill deux fois plus long (et sur 2 mesures quand le fill fait deja la mesure)
     const int FL0 = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);  // mesure, demi-mesure (N >> 1), un temps
     const bool ae = cq.arc > 0 && bar % cq.arc == cq.arc - 1;
@@ -1696,7 +1768,7 @@ inline void muter (Reglages& r, int dose, uint32_t alea) noexcept
 /** La piste evolue-t-elle ? 0 = par defaut (toutes sauf kick et snare), 1 = oui, 2 = non. */
 inline bool evolue (const Editions& ed, int v) noexcept
 {
-    return ed.evolue[v] == 0 ? ! (v == 0 || v == 2) : ed.evolue[v] == 1;
+    return v >= nbPistes ? false : (ed.evolue[v] == 0 ? ! (v == 0 || v == 2) : ed.evolue[v] == 1);
 }
 
 /** Un pas d'evolution : `old` = la partie A du cycle precedent ; ecrit dans ed (partie A). */
@@ -1708,7 +1780,7 @@ inline void evoluer (const Reglages& r, double evo, Editions& ed, int cy, const 
     r2.graine = r.graine + 1000u + static_cast<uint32_t> (cy);
     r2.graineDialogue = r.graineDialogue != 0 ? r.graineDialogue : r.graine;
     Motif alt;
-    Generateur (r2, false, &ed).generer (alt);
+    genererPartie (r2, false, &ed, alt);
     const auto g = static_cast<int64_t> (r.graine);
     for (int v = 0; v < nbPistes; ++v)
     {

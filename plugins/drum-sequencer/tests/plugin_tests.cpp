@@ -586,6 +586,91 @@ void testCourbes()
     }
 }
 
+void testBibliotheque()
+{
+    // Style par groupe, mes patterns, mes styles : enregistrer puis recharger rend exactement le meme jeu.
+    const int64_t mesure = 96000;
+    Banc b;
+    b.plugin->choisirStyle (3);
+    b.plugin->reglerStyleGroupe (1, 10);
+    verifier (b.plugin->styleGroupe (1) == 10 && b.plugin->styleGroupe (0) == -1, "groupes : style des hats change seul");
+    const auto nom = juce::String ("essai-") + juce::String (juce::Time::currentTimeMillis());
+    const auto nbAvant = b.plugin->mesPatterns().size();
+    b.plugin->enregistrerPattern (nom);
+    verifier (b.plugin->mesPatterns().size() == nbAvant + 1, "patterns : enregistre");
+    b.jouer (mesure * 4);
+    const auto ref = b.onsEntre (0, 4 * mesure);
+    b.plugin->choisirStyle (7);
+    b.plugin->muter();
+    int i = -1;
+    const auto pats = b.plugin->mesPatterns();
+    for (size_t k = 0; k < pats.size(); ++k)
+        if (pats[k].nom == nom)
+            i = (int) k;
+    verifier (i >= 0 && b.plugin->chargerPattern (i), "patterns : recharge");
+    verifier (b.plugin->styleGroupe (1) == 10, "patterns : le style des groupes revient");
+    b.plugin->synchroniser();
+    Banc c;
+    c.plugin->setStateInformation (nullptr, 0);
+    juce::MemoryBlock etat;
+    b.plugin->getStateInformation (etat);
+    c.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
+    c.jouer (mesure * 4);
+    verifier (c.onsEntre (0, 4 * mesure) == ref, "patterns : le pattern recharge joue pareil");
+    b.plugin->supprimerPattern (i);
+    verifier (b.plugin->mesPatterns().size() == nbAvant, "patterns : supprime");
+
+    const auto nbS = b.plugin->mesStyles().size();
+    b.plugin->enregistrerMonStyle (nom);
+    b.plugin->reglerStyleGroupe (1, -1);
+    b.plugin->choisirStyle (0);
+    const auto st = b.plugin->mesStyles();
+    verifier (st.size() == nbS + 1 && st.back().style == 3 && st.back().groupes[1] == 10, "mes styles : enregistre");
+    b.plugin->appliquerMonStyle (st.back());
+    verifier (static_cast<int> (b.plugin->apvts.getRawParameterValue ("style")->load()) == 3 && b.plugin->styleGroupe (1) == 10,
+              "mes styles : applique");
+    b.plugin->supprimerMonStyle ((int) st.size() - 1);
+    verifier (b.plugin->mesStyles().size() == nbS, "mes styles : supprime");
+}
+
+void testPistesAjoutees()
+{
+    // Pistes libres : jouees telles qu'ecrites, coupables, retirables, gardees dans l'etat et exportees.
+    const int64_t mesure = 96000;
+    Banc b;
+    b.plugin->ajouterPiste();
+    b.plugin->ajouterPiste();
+    verifier (b.plugin->nbPistesActives() == 14, "pistes ajoutees : deux pistes en plus");
+    b.plugin->ecrirePas (0, 13, 0, dds::note (100));
+    b.plugin->ecrirePas (1, 13, 0, dds::note (100));
+    b.plugin->synchroniser();
+    b.jouer (mesure * 4);
+    const auto compte = [] (const std::vector<Ev>& evs, int note) {
+        int n = 0;
+        for (const auto& e : evs)
+            n += e.note == note;
+        return n;
+    };
+    verifier (compte (b.onsEntre (0, 4 * mesure), 61) == 4, "pistes ajoutees : le coup ecrit joue a chaque mesure (note 61)");
+    PluginProcessor::OptionsExport o;
+    o.piste = 13;
+    verifier (! b.plugin->notesExport (o).empty(), "pistes ajoutees : exportee");
+    juce::MemoryBlock etat;
+    b.plugin->getStateInformation (etat);
+    Banc c;
+    c.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
+    c.plugin->synchroniser();
+    c.jouer (mesure * 2);
+    verifier (c.plugin->nbPistesActives() == 14 && compte (c.onsEntre (0, 2 * mesure), 61) == 2, "pistes ajoutees : gardees dans l'etat");
+    c.plugin->basculerMuet (13);
+    c.plugin->synchroniser();
+    c.jouer (mesure * 2);
+    verifier (c.plugin->piste_muette (13) && compte (c.onsEntre (2 * mesure, 4 * mesure), 61) == 0, "pistes ajoutees : coupee");
+    c.plugin->retirerPiste (12);
+    verifier (c.plugin->nbPistesActives() == 13 && c.plugin->editions().def[0][12][0] == 1 && c.plugin->piste_muette (12),
+              "pistes ajoutees : retirer remonte les suivantes");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -604,6 +689,8 @@ int main (int argc, char** argv)
     testAnciensEtats();
     testHauteur();
     testCourbes();
+    testBibliotheque();
+    testPistesAjoutees();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

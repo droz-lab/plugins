@@ -99,7 +99,36 @@ public:
     void muter();
     /** Charger un style : remet le swing du style et efface les pas ecrits des pistes non verrouillees. */
     void choisirStyle (int rang);
+    bool enApplication = false;
+    /** Style par groupe (G1) : g = 0 kick+snare, 1 hats, 2 percus ; k = -1 : le style principal. Efface les notes ecrites du groupe. */
+    void reglerStyleGroupe (int g, int k);
+    int styleGroupe (int g) const noexcept;
+
+    /** Bibliotheque sur le poste (dossier Droz/Drum Sequencer) : mes styles (melanges) et mes patterns. */
+    static juce::File dossierBibliotheque();
+    struct MonStyle
+    {
+        juce::String nom;
+        int style = 0, groupes[3] { -1, -1, -1 };
+    };
+    std::vector<MonStyle> mesStyles() const;
+    void enregistrerMonStyle (const juce::String& nom);
+    void appliquerMonStyle (const MonStyle& m);
+    void supprimerMonStyle (int i);
+    struct MonPattern
+    {
+        juce::String nom, date;
+    };
+    std::vector<MonPattern> mesPatterns() const;
+    void enregistrerPattern (const juce::String& nom); // meme nom : remplace
+    bool chargerPattern (int i);
+    void supprimerPattern (int i);
     bool piste_muette (int v) const;
+    void basculerMuet (int v);
+    /** Pistes libres (12 a 15), hors styles : dessinees a la main ou tirees au de. */
+    void ajouterPiste();
+    void retirerPiste (int v);
+    int nbPistesActives() const noexcept { return dds::nbActives (&editionsUI); }
 
     // Edition a la main (fil de l'interface)
     const dds::Editions& editions() const noexcept { return editionsUI; }
@@ -220,7 +249,7 @@ public:
     std::atomic<double> hostBpm { 0.0 };
     std::atomic<bool> hostPlaying { false };
     std::atomic<int> mesureJouee { -1 }, pasJoue { -1 };
-    std::array<std::atomic<uint32_t>, dds::nbPistes> coups {};
+    std::array<std::atomic<uint32_t>, dds::maxPistes> coups {};
     std::array<std::atomic<int>, dds::nbPistes> decalage {}; // mutation piste par piste (gardee dans l'etat)
 
     // Pour les tests : un evenement joue (note MIDI, piste)
@@ -347,7 +376,7 @@ private:
         double phm[6] {};
         double echelleMetal = 1.0;
     };
-    std::array<Voix, dds::nbPistes> voix;
+    std::array<Voix, dds::maxPistes> voix;
     uint32_t alea = 0x12345678u;
     droz::Smoother volumeEcoute;
 
@@ -382,6 +411,8 @@ private:
 namespace ddsui
 {
 const juce::StringArray& nomsStyles();
+/** Les styles rangés par famille (sous-menus), identifiants base + rang. */
+void ajouterStylesParFamille (juce::PopupMenu& m, int base, int coche);
 const juce::StringArray& nomsFormes();
 juce::String nomPiste (const dds::Kit& kit, int v);
 /** Tempo usuel du style (BPM mini, maxi), comme RNG du prototype ; {0, 0} si inconnu. */

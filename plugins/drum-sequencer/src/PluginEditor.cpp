@@ -32,6 +32,9 @@ const juce::Colour pistes[dds::nbPistes] = {
     juce::Colour (0xfff2c94c), juce::Colour (0xffe6dc8a), juce::Colour (0xfff2a93b), juce::Colour (0xffd4b254),
     juce::Colour (0xffb08560), juce::Colour (0xff62b57a), juce::Colour (0xff4fa3d9), juce::Colour (0xff8c93e0),
 };
+// pistes ajoutees : XCOL du prototype
+const juce::Colour libres[] = { juce::Colour (0xff45c9ad), juce::Colour (0xfff27ba3), juce::Colour (0xffb48cf2), juce::Colour (0xff9ccf63) };
+juce::Colour couleurPiste (int v) { return v < dds::nbPistes ? pistes[v] : libres[(v - dds::nbPistes) % 4]; }
 const juce::Colour memoires[PluginProcessor::nbCouleursMemoire] = {
     juce::Colour (0xffe5484d), juce::Colour (0xfff08a3c), juce::Colour (0xfff2c94c), juce::Colour (0xff62b57a),
     juce::Colour (0xff4fa3d9), juce::Colour (0xff8c93e0), juce::Colour (0xffb48cf2), juce::Colour (0xfff27ba3),
@@ -103,17 +106,20 @@ void fondBouton (juce::Graphics& g, juce::Rectangle<float> r, bool on, bool surv
 } // namespace
 
 //==============================================================================
-juce::Rectangle<int> Grille::ligne (juce::Rectangle<int> zone, int v)
+juce::Rectangle<int> Grille::ligne (juce::Rectangle<int> zone, int v) const
 {
-    const int groupe = v < 4 ? 0 : (v < 8 ? 1 : 2);
-    const int y = zone.getY() + (groupe + 1) * espaceGroupe + v * hauteurLigne;
-    return { zone.getX(), y, zone.getWidth(), hauteurLigne };
+    // pistes ajoutees : un 4e groupe, et les lignes se resserrent pour tenir dans la meme hauteur
+    const int groupe = v < 4 ? 0 : (v < 8 ? 1 : (v < 12 ? 2 : 3));
+    const int h = nbV > dds::nbPistes ? std::min (hauteurLigne, (zone.getHeight() - 4 * espaceGroupe) / nbV) : hauteurLigne;
+    const int y = zone.getY() + (groupe + 1) * espaceGroupe + v * h;
+    return { zone.getX(), y, zone.getWidth(), h };
 }
 
 void Grille::calculer()
 {
     vu = processor.reglages();
     versionVue = processor.versionEditionsUI();
+    nbV = processor.nbPistesActives();
     const auto& ed = processor.editions();
     dds::generer (vu, a, b, &ed);
     // evolution : pendant la lecture, la grille montre le pattern du cycle qui joue
@@ -133,7 +139,7 @@ void Grille::calculer()
     }
     evoVue = evo;
     cacheArc.vider();
-    kit = dds::kitDu (dds::styleDuRang (vu.style));
+    kit = dds::kitDe (vu);
     aCalculer = false;
 }
 
@@ -164,7 +170,7 @@ juce::Rectangle<float> Grille::rectCase (juce::Rectangle<int> zone, int v, int s
 int Grille::colonnes() const noexcept
 {
     int c = vu.pas;
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < nbV; ++v)
         c = std::max (c, longueur (v));
     return juce::jlimit (2, dds::maxPas, c);
 }
@@ -188,6 +194,34 @@ juce::Rectangle<int> Grille::boutonDe (juce::Rectangle<int> zone, int v) const
 juce::Rectangle<int> Grille::boutonReglages (juce::Rectangle<int> zone, int v) const
 {
     return boutonVerrou (zone, v).translated (-84, 0);
+}
+
+juce::Rectangle<int> Grille::enTeteGroupe (juce::Rectangle<int> zone, int g) const
+{
+    const auto l = ligne (zone, g * 4);
+    return { l.getX() + 10, l.getY() - espaceGroupe + 2, 300, espaceGroupe - 2 };
+}
+
+void Grille::menuStyleGroupe (int g)
+{
+    // G1 : un style par groupe (kick + snare, hats, percussions), sinon celui du style principal
+    const int actuel = processor.styleGroupe (g);
+    juce::PopupMenu m;
+    m.addSectionHeader (fr ("Style de ce groupe"));
+    m.addItem (1, fr ("Comme le style principal"), true, actuel < 0);
+    m.addSeparator();
+    ddsui::ajouterStylesParFamille (m, 100, actuel);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+                     [this, g] (int r) {
+                         if (r == 1)
+                             processor.reglerStyleGroupe (g, -1);
+                         else if (r >= 100)
+                             processor.reglerStyleGroupe (g, r - 100);
+                         else
+                             return;
+                         calculer();
+                         repaint();
+                     });
 }
 
 void Grille::menuPiste (int v)
@@ -235,14 +269,19 @@ void Grille::menuPiste (int v)
     m.addSubMenu (fr ("Sortie de la hauteur"), so);
     m.addSubMenu (fr ("CC de hauteur"), cc, sortie == 1);
     m.addSubMenu (fr ("Plage du CC de hauteur"), amp, sortie == 1);
-    m.addItem (7000, fr ("Évolue à chaque cycle"), true, dds::evolue (processor.editions(), v));
+    if (v < dds::nbPistes)
+        m.addItem (7000, fr ("Évolue à chaque cycle"), true, dds::evolue (processor.editions(), v));
     m.addSeparator();
     m.addItem (6000, "Solo", true, processor.reglagePiste (v, C::solo) != 0);
+    if (v >= dds::nbPistes)
+        m.addItem (8000, fr ("Retirer la piste"));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (
                          localAreaToGlobal (boutonReglages (getLocalBounds().reduced (1), v))),
                      [this, v] (int r) {
                          using C2 = PluginProcessor::ChampPiste;
-                         if (r >= 7000)
+                         if (r == 8000)
+                             processor.retirerPiste (v);
+                         else if (r >= 7000)
                              processor.reglerPiste (v, C2::evolue, dds::evolue (processor.editions(), v) ? 2 : 1);
                          else if (r >= 6000)
                              processor.reglerPiste (v, C2::solo, processor.reglagePiste (v, C2::solo) ? 0 : 1);
@@ -266,7 +305,7 @@ void Grille::menuPiste (int v)
 bool Grille::caseSous (juce::Point<int> p, int& v, int& s) const
 {
     const auto zone = getLocalBounds().reduced (1);
-    for (int vv = 0; vv < dds::nbPistes; ++vv)
+    for (int vv = 0; vv < nbV; ++vv)
     {
         const auto l = ligne (zone, vv);
         if (p.y < l.getY() || p.y >= l.getBottom())
@@ -286,14 +325,15 @@ juce::String Grille::getTooltip()
 {
     const auto p = getMouseXYRelative();
     const auto zone = getLocalBounds().reduced (1);
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < nbV; ++v)
     {
         if (boutonMuet (zone, v).contains (p))
             return fr ("Couper la piste (rien n'est envoyé en MIDI). Alt + clic ou clic droit : solo (les autres pistes se taisent).");
         if (boutonReglages (zone, v).contains (p))
             return fr ("Réglages de la piste : longueur (polymétrie), note MIDI, sortie de la hauteur (notes ou CC), évolution (point orange), solo.");
         if (boutonDe (zone, v).contains (p))
-            return fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
+            return v >= dds::nbPistes ? fr ("Tirer cette piste au dé : des coups au hasard, selon la densité.")
+                                      : fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
         if (ligne (zone, v).withWidth (largeurNoms - 122).contains (p))
             return fr ("Glisser le nom de la piste dans le DAW : son clip MIDI (le cycle, avec variations et fills).");
         if (boutonVerrou (zone, v).contains (p))
@@ -335,7 +375,13 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         parent->grabKeyboardFocus();
     geste = Geste::aucun;
     const auto zone = getLocalBounds().reduced (1);
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int k = 0; k < 3; ++k)
+        if (enTeteGroupe (zone, k).contains (e.getPosition()))
+        {
+            menuStyleGroupe (k);
+            return;
+        }
+    for (int v = 0; v < nbV; ++v)
     {
         if (boutonMuet (zone, v).contains (e.getPosition()) && (e.mods.isAltDown() || e.mods.isPopupMenu()))
         {
@@ -347,7 +393,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         }
         if (boutonMuet (zone, v).contains (e.getPosition()))
         {
-            regler (processor, ("muet_" + juce::String (v + 1)).toRawUTF8(), processor.piste_muette (v) ? 0.0f : 1.0f);
+            processor.basculerMuet (v);
             repaint();
             return;
         }
@@ -373,7 +419,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     }
 
     pisteTiree = -1;
-    for (int pv = 0; pv < dds::nbPistes; ++pv)
+    for (int pv = 0; pv < nbV; ++pv)
         if (ligne (zone, pv).withWidth (largeurNoms - 122).contains (e.getPosition()))
             pisteTiree = pv; // glisser le nom : le clip de la piste
     if (pisteTiree >= 0)
@@ -589,20 +635,38 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 
     const auto zone = area.toNearestInt();
     static const char* groupes[] = { "Kick et snare", "Hats", "Percussions" };
-    for (int k = 0; k < 3; ++k)
+    if (nbV > dds::nbPistes)
     {
-        const auto l = ligne (zone, k * 4);
+        const auto l = ligne (zone, dds::nbPistes);
         g.setFont (droz::ui::caps (8.5f));
         g.setColour (colours::dim);
-        g.drawText (droz::ui::upper (fr (groupes[k])), l.getX() + 10, l.getY() - espaceGroupe + 2, 200, espaceGroupe - 2, juce::Justification::centredLeft);
+        g.drawText (droz::ui::upper (fr ("Pistes ajoutées · hors styles")), l.getX() + 10, l.getY() - espaceGroupe + 2, 300, espaceGroupe - 2,
+                    juce::Justification::centredLeft);
+    }
+    for (int k = 0; k < 3; ++k)
+    {
+        const auto r = enTeteGroupe (zone, k);
+        const int sg = processor.styleGroupe (k);
+        const auto titre = droz::ui::upper (fr (groupes[k]));
+        g.setFont (droz::ui::caps (8.5f));
+        g.setColour (colours::dim);
+        g.drawText (titre, r, juce::Justification::centredLeft);
+        juce::GlyphArrangement ga;
+        ga.addLineOfText (droz::ui::caps (8.5f), titre, 0, 0);
+        const int x = r.getX() + (int) ga.getBoundingBox (0, -1, true).getWidth() + 8;
+        const bool survol = r.contains (souris);
+        g.setColour (sg >= 0 ? colours::accent : (survol ? colours::text : colours::dim.withAlpha (0.7f)));
+        g.setFont (droz::ui::body (10.0f));
+        g.drawText (sg >= 0 ? fr ("· ") + ddsui::nomsStyles()[sg] + fr (" ▾") : fr ("· style principal ▾"),
+                    x, r.getY(), r.getRight() - x, r.getHeight(), juce::Justification::centredLeft);
     }
 
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < nbV; ++v)
     {
         const auto l = ligne (zone, v);
         const bool muet = processor.piste_muette (v);
         const bool verrou = ed.verrou[v];
-        const auto couleur = pal::pistes[v];
+        const auto couleur = pal::couleurPiste (v);
 
         // en-tete : trait de couleur, nom, M, cadenas
         g.setColour (couleur.withMultipliedAlpha (muet ? 0.35f : 1.0f));
@@ -1336,7 +1400,7 @@ void PanneauExport::rafraichir()
     base.courbes = courbesB.getToggleState();
     base.tempoDuStyle = tempoStyle.getToggleState();
     const auto r = processor.reglages();
-    const auto kit = dds::kitDu (dds::styleDuRang (r.style));
+    const auto kit = dds::kitDe (r);
     const juce::String mesures = juce::String (4 * base.cycles) + " mesures";
     tout.regler (base, fr ("Tout · ") + dds::formeTexte (r.forme), mesures);
     auto pa = base;
@@ -1348,12 +1412,12 @@ void PanneauExport::rafraichir()
     partieB.regler (pb, "Partie B", "1 mesure");
     partieB.setVisible (avecB);
     nbPistesVisibles = 0;
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < dds::maxPistes; ++v)
     {
         auto o = base;
         o.piste = v;
         auto& t = *pistes[(size_t) v];
-        if (! processor.piste_muette (v) && ! processor.notesExport (o).empty())
+        if (v < processor.nbPistesActives() && ! processor.piste_muette (v) && ! processor.notesExport (o).empty())
         {
             t.regler (o, ddsui::nomPiste (kit, v), "note " + juce::String (kit.note[v]));
             t.setVisible (true);
@@ -1760,7 +1824,7 @@ void PanneauCourbes::calculer()
     const bool fillsOn = processor.apvts.getRawParameterValue ("fills")->load() > 0.5f;
     auto a = std::make_unique<dds::Motif>(), b = std::make_unique<dds::Motif>();
     dds::generer (r, *a, *b, &ed);
-    kit = dds::kitDu (dds::styleDuRang (r.style));
+    kit = dds::kitDe (r);
     N = r.pas;
     bt = dds::pasParTemps (N);
     const auto& cs = ed.courbes;
@@ -1908,7 +1972,7 @@ void PanneauCourbes::Carte::majControles()
     for (int k = 0; k < nbGroupes; ++k)
         cible.addItem (fr (NOMS_GROUPE[k]), k + 1);
     cible.addSectionHeading (fr ("Pistes"));
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < panneau.processor.nbPistesActives(); ++v)
         cible.addItem (ddsui::nomPiste (panneau.kit, v), ciblePiste + v + 1);
     cible.setSelectedId (c.cible + 1, juce::dontSendNotification);
     param.setSelectedId (c.par + 1, juce::dontSendNotification);
@@ -2447,6 +2511,18 @@ Contenu::Contenu (PluginProcessor& p)
         vb.onClick = [this, i] { choisirValeur ("vitesse", i); };
         addAndMakeVisible (vb);
     }
+    ajouterPisteB.setButtonText (fr ("+ Piste"));
+    ajouterPisteB.setTooltip (fr ("Ajouter une piste libre, hors styles (jusqu'à 4) : à dessiner, ou à tirer au dé. Engrenage : note, longueur, retirer."));
+    ajouterPisteB.onClick = [this] {
+        processor.ajouterPiste();
+        majBoutons();
+        grille.repaint();
+    };
+    addAndMakeVisible (ajouterPisteB);
+    patternsB.setButtonText ("Patterns");
+    patternsB.setTooltip (fr ("Mes patterns : enregistrer la grille (A et B, forme, mesure, fills, courbes, gestes) et la recharger. Ne touche pas aux sons. Mes styles : un mélange de styles par groupe."));
+    patternsB.onClick = [this] { menuPatterns(); };
+    addAndMakeVisible (patternsB);
     exportB.setButtonText ("Export MIDI");
     exportB.texteOff = exportB.bordOff = colours::accent;
     exportB.setTooltip (fr ("Export MIDI : le cycle, les parties A et B ou chaque piste, à glisser dans le DAW (ou enregistrer)."));
@@ -2501,6 +2577,7 @@ void Contenu::choisirValeur (const char* id, int valeur)
 
 void Contenu::majBoutons()
 {
+    ajouterPisteB.setEnabled (processor.nbPistesActives() < dds::maxPistes);
     const int bascule = static_cast<int> (processor.apvts.getRawParameterValue ("bascule")->load());
     static const int valeursBascule[] = { 1, 2, 0 };
     for (int i = 0; i < 3; ++i)
@@ -2744,9 +2821,74 @@ void Contenu::paint (juce::Graphics& g)
     droz::ui::drawFooter (g, getLocalBounds(), pied + fr ("   ·   Zomban & Opus"));
 }
 
+void Contenu::demanderNom (const juce::String& titre, std::function<void (juce::String)> fait)
+{
+    fenetreNom = std::make_unique<juce::AlertWindow> (titre, fr ("Même nom : remplace l'ancien."), juce::MessageBoxIconType::NoIcon, this);
+    fenetreNom->addTextEditor ("nom", "", fr ("Nom"));
+    fenetreNom->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    fenetreNom->addButton (fr ("Annuler"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    fenetreNom->enterModalState (true, juce::ModalCallbackFunction::create ([this, fait] (int r) {
+        const auto nom = fenetreNom != nullptr ? fenetreNom->getTextEditorContents ("nom").trim() : juce::String();
+        if (r == 1 && nom.isNotEmpty())
+            fait (nom);
+        juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<Contenu> (this)] {
+            if (sp != nullptr)
+                sp->fenetreNom.reset();
+        });
+    }), false);
+}
+
+void Contenu::menuPatterns()
+{
+    const auto pats = processor.mesPatterns();
+    const auto sty = processor.mesStyles();
+    juce::PopupMenu m, supP, supS;
+    m.addSectionHeader (fr ("Mes patterns"));
+    m.addItem (1, fr ("Enregistrer ce pattern…"));
+    for (size_t i = 0; i < pats.size(); ++i)
+    {
+        m.addItem (1000 + (int) i, pats[i].nom);
+        supP.addItem (2000 + (int) i, pats[i].nom);
+    }
+    if (! pats.empty())
+        m.addSubMenu (fr ("Supprimer un pattern"), supP);
+    m.addSeparator();
+    m.addSectionHeader (fr ("Mes styles (un style par groupe)"));
+    m.addItem (2, fr ("Enregistrer ce mélange…"));
+    for (size_t i = 0; i < sty.size(); ++i)
+    {
+        m.addItem (3000 + (int) i, sty[i].nom);
+        supS.addItem (4000 + (int) i, sty[i].nom);
+    }
+    if (! sty.empty())
+        m.addSubMenu (fr ("Supprimer un style"), supS);
+    m.addSeparator();
+    m.addItem (3, fr ("Ouvrir le dossier"));
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&patternsB), [this, sty] (int r) {
+        if (r == 1)
+            demanderNom (fr ("Enregistrer ce pattern"), [this] (juce::String n) { processor.enregistrerPattern (n); });
+        else if (r == 2)
+            demanderNom (fr ("Enregistrer ce mélange de styles"), [this] (juce::String n) { processor.enregistrerMonStyle (n); });
+        else if (r == 3)
+            { const auto d = PluginProcessor::dossierBibliotheque(); d.createDirectory(); d.startAsProcess(); }
+        else if (r >= 4000)
+            processor.supprimerMonStyle (r - 4000);
+        else if (r >= 3000)
+            processor.appliquerMonStyle (sty[(size_t) (r - 3000)]);
+        else if (r >= 2000)
+            processor.supprimerPattern (r - 2000);
+        else if (r >= 1000)
+            processor.chargerPattern (r - 1000);
+        majBoutons();
+        grille.repaint();
+        repaint();
+    });
+}
+
 void Contenu::resized()
 {
-    styleBox.setBounds (gaucheX + 48, 56, 280, metrics::row);
+    styleBox.setBounds (gaucheX + 48, 56, 200, metrics::row);
+    patternsB.setBounds (gaucheX + 252, 56, 80, metrics::row);
     annulerB.setBounds (gaucheX + 338, 56, 30, metrics::row);
     retablirB.setBounds (gaucheX + 372, 56, 30, metrics::row);
     tailleBox.setBounds (W - 16 - 76, 56, 76, metrics::row);
@@ -2795,6 +2937,7 @@ void Contenu::resized()
     grille.setBounds (zoneGrille);
     calqueVar.setBounds (gaucheX, zoneGrille.getBottom() + 6, 84, 22);
     calqueFill.setBounds (gaucheX + 88, zoneGrille.getBottom() + 6, 60, 22);
+    ajouterPisteB.setBounds (gaucheX + gaucheW - 74, zoneGrille.getBottom() + 6, 74, 22);
     courbesPanneau.setBounds (gaucheX, zoneGrille.getBottom() + 36, gaucheW, zoneGestes.getBottom() - zoneGrille.getBottom() - 36);
 
 

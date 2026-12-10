@@ -144,7 +144,7 @@ inline void assainir (Courbes& cs) noexcept
     {
         c.par = c.par < nbParams ? c.par : ccLibre;
         c.forme = c.forme < nbFormes ? c.forme : rampe;
-        c.cible = (c.cible < nbGroupes || (c.cible >= ciblePiste && c.cible < ciblePiste + nbPistes)) ? c.cible : gTout;
+        c.cible = (c.cible < nbGroupes || (c.cible >= ciblePiste && c.cible < ciblePiste + maxPistes)) ? c.cible : gTout;
         c.cc &= 127;
         c.lo = c.lo > 127 ? 127 : c.lo;
         c.hi = c.hi > 127 ? 127 : c.hi;

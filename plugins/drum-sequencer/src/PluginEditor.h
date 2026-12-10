@@ -27,7 +27,8 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
     juce::String getTooltip() override;
 
-    static juce::Rectangle<int> ligne (juce::Rectangle<int> zone, int v);
+    juce::Rectangle<int> ligne (juce::Rectangle<int> zone, int v) const;
+    int nbV = dds::nbPistes; // pistes affichees (kit + ajoutees)
     static constexpr int largeurNoms = 236, hauteurLigne = 27, espaceGroupe = 18;
 
     int mesureAffichee = 0; // 0..3 dans le cycle
@@ -53,6 +54,8 @@ private:
     juce::Rectangle<int> boutonDe (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonReglages (juce::Rectangle<int> zone, int v) const;
     void menuPiste (int v);
+    void menuStyleGroupe (int g);
+    juce::Rectangle<int> enTeteGroupe (juce::Rectangle<int> zone, int g) const;
     const dds::Pas& base (int partie, int v, int s) const { return (partie == 1 ? b : a).pistes[v].pas[s]; }
     void dessinerNote (juce::Graphics&, juce::Rectangle<float> c, const dds::Pas& x, juce::Colour col, float alpha, bool trait) const;
 
@@ -212,7 +215,7 @@ private:
     std::array<Bouton, 3> cycles;
     PluginProcessor::OptionsExport base;
     TuileExport tout { processor, chooser }, partieA { processor, chooser }, partieB { processor, chooser };
-    std::array<std::unique_ptr<TuileExport>, dds::nbPistes> pistes;
+    std::array<std::unique_ptr<TuileExport>, dds::maxPistes> pistes;
     int nbPistesVisibles = 0;
     bool avecB = true;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauExport)
@@ -422,7 +425,10 @@ private:
     BoutonIcone prefsB { BoutonIcone::engrenage };
     PanneauPreferences panneauPrefs { processor };
 
-    Bouton exportB;
+    Bouton exportB, patternsB, ajouterPisteB;
+    void menuPatterns();
+    void demanderNom (const juce::String& titre, std::function<void (juce::String)> fait);
+    std::unique_ptr<juce::AlertWindow> fenetreNom;
     std::array<Bouton, 3> vitesses;
     PanneauExport panneauExport { processor };
     int mesureTiree = -1;

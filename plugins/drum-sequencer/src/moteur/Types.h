@@ -117,9 +117,13 @@ struct Ligne
 };
 
 /** Une partie (A ou B) : 12 pistes de N pas. */
+/** Nombre de pistes affichees et jouees : les 12 du kit + les pistes ajoutees. */
+struct Editions;
+int nbActives (const Editions* ed) noexcept;
+
 struct Motif
 {
-    Ligne pistes[nbPistes];
+    Ligne pistes[maxPistes]; // 0.10 : pistes ajoutees (12 a 15), ecrites a la main seulement
 };
 
 /** Une courbe CC (0.8, newCC du prototype) : parle a une piste ou a un groupe. */
@@ -198,9 +202,17 @@ struct Editions
     uint8_t ampPitch[maxPistes] {};    // demi-tons pour CC 0..127 (0 = 12)
     uint8_t solo[maxPistes] {};
     uint8_t evolue[maxPistes] {};      // la piste evolue a chaque cycle
-    uint8_t reserve[maxPistes * 5] {};
+    uint8_t styleGroupe[3] {};         // 0.10 : style par groupe (kick+snare, hats, percus) : 0 = le style principal, k + 1 = style k
+    uint8_t ajoutees = 0;              // 0.10 : pistes libres ajoutees (0 a 4), hors styles
+    uint8_t muetLibre[maxPistes - nbPistes] {};
+    uint8_t reserve[maxPistes * 5 - 8] {};
     Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
 };
+
+inline int nbActives (const Editions* ed) noexcept
+{
+    return nbPistes + (ed == nullptr ? 0 : (ed->ajoutees <= maxPistes - nbPistes ? ed->ajoutees : maxPistes - nbPistes));
+}
 
 
 /** Editions des versions 0.2 a 0.6 (16 pas par piste) : relues puis converties. */
@@ -227,6 +239,8 @@ struct Editions06
 struct Reglages
 {
     int style = 0;
+    int styleGroupe[3] { -1, -1, -1 }; // G1 : un style par groupe (kick+snare, hats, percus), -1 = le style principal
+    int stylePrincipal = -1;           // generation d'un groupe : le style principal (ses percus nomment le kit)
     int intensite = 3;     // 1..5
     double densite = 0.5;  // gestes, 0..1 (double : memes seuils que le prototype)
     double complexite = 0.4;
@@ -235,12 +249,12 @@ struct Reglages
     double variation = 0.5;
     double dialogue = 0.4; // 0.6 : dialogue entre les pistes (0 = aucun)
     int pas = 16;          // 0.7 : pas par mesure (16 = 4/4, 12 = 12/8, 6 = 6/8, 20 = 5/4, 14 = 7/8, 18 = 9/8, 10 = 5/8)
-    int longueur[nbPistes] {}; // longueur de chaque piste en pas (0 = la mesure) : polymetrie
+    int longueur[maxPistes] {}; // longueur de chaque piste en pas (0 = la mesure) : polymetrie
     int gamme = 0;         // 0.8 : gamme des percus melodiques (GAM du prototype)
     int forme = 0;         // 0 AABA, 1 AAAB, 2 ABAB, 3 AABB, 4 AAAA
     uint32_t graine = 1;
     uint32_t graineDialogue = 0; // 0 = graine (evolution : le dialogue garde la graine du pattern, comme le prototype)
-    int decalage[nbPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
+    int decalage[maxPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
 };
 
 /** Editions 0.2-0.7 -> actuelles. */
