@@ -1144,6 +1144,8 @@ private:
         const auto at = [&] (int v, int s) -> Pas* { return on (v, s) ? &L (v)[s] : nullptr; };
         const auto hit = [&] (int v, int s) { const Pas* x = at (v, s); return x != nullptr && x->prob >= 90; };
         const int64_t ab = isB ? 2 : 1;
+        // le prototype tire le dialogue sur S.seed (la graine du pattern), meme quand gen() recoit une autre graine (evolution)
+        const int64_t seed = R.graineDialogue != 0 ? static_cast<int64_t> (R.graineDialogue) : this->seed;
         for (int s = 0; s < N; ++s)
         {
             if (hit (2, s))
@@ -1685,4 +1687,107 @@ inline void muter (Reglages& r, int dose, uint32_t alea) noexcept
         r.decalage[v] += 1;
     }
 }
+
+//==============================================================================
+// Evolution (0.9) : evolve() du prototype. A chaque debut de cycle (cy = 1, 2, ...), les pistes qui evoluent
+// changent un peu, comme si on ecrivait dans la partie A : notes probables effacees, notes du groove voisin
+// (graine + 1000 + cy) ajoutees, velocites reprises. Cumulatif : le cycle cy part du cycle cy - 1.
+
+/** La piste evolue-t-elle ? 0 = par defaut (toutes sauf kick et snare), 1 = oui, 2 = non. */
+inline bool evolue (const Editions& ed, int v) noexcept
+{
+    return ed.evolue[v] == 0 ? ! (v == 0 || v == 2) : ed.evolue[v] == 1;
+}
+
+/** Un pas d'evolution : `old` = la partie A du cycle precedent ; ecrit dans ed (partie A). */
+inline void evoluer (const Reglages& r, double evo, Editions& ed, int cy, const Motif& old) noexcept
+{
+    if (evo <= 0.0)
+        return;
+    Reglages r2 = r;
+    r2.graine = r.graine + 1000u + static_cast<uint32_t> (cy);
+    r2.graineDialogue = r.graineDialogue != 0 ? r.graineDialogue : r.graine;
+    Motif alt;
+    Generateur (r2, false, &ed).generer (alt);
+    const auto g = static_cast<int64_t> (r.graine);
+    for (int v = 0; v < nbPistes; ++v)
+    {
+        if (! evolue (ed, v) || ed.verrou[v])
+            continue;
+        const int len = longueurPiste (r, v);
+        for (int s = 0; s < len; ++s)
+        {
+            if (hash (g, cy, v, s, 5) >= evo * 0.3)
+                continue;
+            const Pas& x = old.pistes[v].pas[s];
+            const Pas& a = alt.pistes[v].pas[s];
+            if (x.on && x.prob < 100)
+            {
+                ed.def[0][v][s] = 1;
+                ed.pas[0][v][s] = Pas {};
+            }
+            else if (! x.on && a.on)
+            {
+                ed.def[0][v][s] = 1;
+                ed.pas[0][v][s] = a;
+            }
+            else if (x.on && a.on && x.prob == 100 && hash (cy, v, s, 6) < evo * 0.3)
+            {
+                ed.def[0][v][s] = 1;
+                ed.pas[0][v][s] = x;
+                ed.pas[0][v][s].vel = a.vel;
+            }
+        }
+    }
+}
+
+/** Evolution suivie cycle apres cycle (sans allocation) : garde le cycle courant et le precedent. */
+struct Evolution
+{
+    static constexpr int maxCycles = 128; // au-dela, le motif reste celui du cycle 128
+    Editions ed, edPrec;
+    Motif a, b, aPrec, bPrec;
+    int cycle = -1, cyclePrec = -1;
+
+    /** Remet a la base (cycle 0) : motifs deja generes avec les editions de base. */
+    void depart (const Editions& base, const Motif& a0, const Motif& b0) noexcept
+    {
+        ed = base;
+        a = a0;
+        b = b0;
+        cycle = 0;
+        cyclePrec = -1;
+    }
+    /** Motifs du cycle cy (cy >= 0). Renvoie false si le cycle demande est derriere (on repart alors de la base). */
+    void aller (const Reglages& r, double evo, const Editions& base, const Motif& a0, const Motif& b0, int cy, const Motif*& outA, const Motif*& outB) noexcept
+    {
+        cy = std::min (std::max (0, cy), maxCycles);
+        if (evo <= 0.0 || cy == 0)
+        {
+            outA = &a0;
+            outB = &b0;
+            return;
+        }
+        if (cy == cyclePrec)
+        {
+            outA = &aPrec;
+            outB = &bPrec;
+            return;
+        }
+        if (cycle < 0 || cy < cycle)
+            depart (base, a0, b0);
+        while (cycle < cy)
+        {
+            aPrec = a;
+            bPrec = b;
+            edPrec = ed;
+            cyclePrec = cycle;
+            evoluer (r, evo, ed, cycle + 1, a);
+            generer (r, a, b, &ed);
+            ++cycle;
+        }
+        outA = &a;
+        outB = &b;
+    }
+};
 } // namespace dds

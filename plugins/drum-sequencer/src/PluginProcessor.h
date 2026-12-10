@@ -20,11 +20,13 @@ enum Valeur : int
     vDialogue, vTypeFill, vVarChangent,                    // 0.6
     vMesure,                                               // 0.7
     vGamme,                                                // 0.8
+    vEvolution,                                            // 0.9
     nbValeurs,
     nbValeurs03 = vArc,     // nombre de valeurs avant la 0.4
     nbValeurs05 = vDialogue, // nombre de valeurs avant la 0.6
     nbValeurs06 = vMesure,   // nombre de valeurs avant la 0.7
-    nbValeurs07 = vGamme     // nombre de valeurs avant la 0.8
+    nbValeurs07 = vGamme,    // nombre de valeurs avant la 0.8
+    nbValeurs08 = vEvolution // nombre de valeurs avant la 0.9
 };
 
 /** Mesures proposees : pas par mesure (4/4, 12/8, 6/8, 5/4, 7/8, 9/8, 5/8). Ternaire : un pas = un tiers de noire. */
@@ -167,6 +169,8 @@ public:
     /** Longueur d'une piste (0 = la mesure) et changement (fil de l'interface, une etape d'annulation). */
     int longueurPiste (int v) const noexcept { return editionsUI.longueur[v]; }
     void reglerLongueur (int v, int pas);
+    /** Evolution : ecrit dans le pattern ce que l'evolution a fait jusqu'au cycle qui joue (elle repart de la). */
+    void garderEvolution();
     /** Courbes CC (0.8) : lues par l'interface, modifiees ici (annulables). */
     const dds::Courbes& courbes() const noexcept { return editionsUI.courbes; }
     void modifierCourbe (int i, const dds::Courbe& c, bool nouvelleAnnulation = true);
@@ -267,9 +271,14 @@ private:
         dds::Kit kit;
         dds::Motif a, b;
         dds::CacheArc arc; // motifs deplaces par l'arc, calcules a la demande
+        dds::Evolution evo; // evolution cycle apres cycle (0.9)
+        int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires
+        double evolution = 0.0;
         void calculer() noexcept;
+        /** Motifs joues a la mesure bar : evolution du cycle, puis arc. */
+        void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;
     };
     std::array<Jeu, 3> jeux;
     Jeu* jeu = &jeux[0];

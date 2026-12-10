@@ -1,5 +1,6 @@
 // Tests du moteur (C++ pur). Lances par ctest sous le nom drum-sequencer_moteur.
 #include "moteur/Courbes.h"
+#include <memory>
 
 #include <cstdio>
 #include <cstring>
@@ -104,6 +105,8 @@ constexpr uint32_t empreintesMesures[] = { 0x4cfa1073u, 0x8e220e87u, 0x93a8ec12u
 constexpr uint32_t empreintesHauteur[] = { 0xdd8e75a5u, 0xdd8e75a5u, 0xdd8e75a5u, 0xdd8e75a5u, 0xaaba52fcu, 0xf9462664u, 0xb90b551au, 0x23eefeffu, 0xc651e2e0u, 0x8d0572f3u, 0x31c9a689u, 0x8d0572f3u, 0x0d9657c9u, 0xab7c62e8u, 0x1333e501u, 0x461cae49u, 0x7d18a987u, 0x3ae34c0bu, 0xf4a52de8u, 0x8a36c32eu, 0xa7b5b311u, 0xeb73014bu, 0xf9170715u, 0x302253ffu, 0xf36bd5f6u, 0x3566f8feu, 0xfc566ed5u, 0x3566f8feu, 0xa5878df0u, 0xb54a9acbu, 0x4fc4ebb7u, 0x171462c3u, 0xe7c84d07u, 0xc33484e5u, 0x4ab4101fu, 0xc33484e5u, 0xecb740fbu, 0xdf5aa683u, 0x3edcae17u, 0xd5975283u, 0x2296c6fau, 0x06fe35cau, 0x5bd2e90bu, 0x06fe35cau, 0xfa2e4429u, 0x00c2e66bu, 0xbf282812u, 0x21fc53cau, 0xf26f54ecu, 0x58d5f41bu, 0x393fe61bu, 0xf83b3369u, 0x3523f7a9u, 0xb0ccce4du, 0x114faa79u, 0xe2c7bc8au, 0xe82605ccu, 0x770c0cb1u, 0x2b2544bfu, 0x25287696u, 0xaee82699u, 0x77930734u, 0x35e8517eu, 0xb1a0850eu };
 
 constexpr uint32_t empreintesCourbes[] = { 0x987640d0u, 0x5f598513u, 0xb8bf4c4du, 0xc0911c64u, 0x78321623u, 0x91a483fbu, 0xa6430f8du, 0x4edec671u, 0x32a2855du, 0xc3c216f6u, 0xda6088a8u, 0x3c868d85u, 0x9d15d188u, 0x7a42380fu, 0xc97c7aacu, 0x0adde408u, 0x8b26561bu, 0x040a7c7bu, 0x6ae8dd5du, 0x01b6153eu, 0x106e5cc2u, 0xac245c2bu, 0x4c2f6fddu, 0x285b5476u, 0x561119bfu, 0xc642cdd3u, 0x11813e7bu, 0x941139a5u, 0x8aae34a5u, 0x424cd40fu };
+
+constexpr uint32_t empreintesEvolution[] = { 0x071cfc22u, 0x58ff7c92u, 0x9f0a37d7u, 0x1b71cdb3u, 0x67f1118eu, 0xf9ca55f9u, 0x84ea3ee7u, 0x6e5d09fcu, 0x3915abdfu, 0x521704f7u, 0xddde9731u, 0x6007d86cu };
 
 std::string jouerArc (const dds::Reglages& r, const dds::Calques& cq, int mesures)
 {
@@ -477,6 +480,48 @@ int main()
                 faux += fnv (t) != empreintesCourbes[k];
             }
         verifier (faux == 0, "courbes CC (presets, valeurs, pitch) identiques au prototype", std::to_string (30 - faux) + " reglages sur 30");
+    }
+
+    // 5e. Evolution (0.9) : 6 cycles d'evolution cumulee, identiques au prototype (evolve).
+    {
+        const char* styles[] = { "Trap", "House", "Techno", "Afro house", "Rock", "Dubstep" };
+        int faux = 0, k = 0;
+        for (const char* nom : styles)
+            for (int cfg = 0; cfg < 2; ++cfg, ++k)
+            {
+                dds::Reglages r;
+                for (int i = 0; i < nb; ++i)
+                    if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+                        r.style = i;
+                r.graine = 77;
+                r.pas = cfg == 1 ? 12 : 16;
+                auto ed = std::make_unique<dds::Editions>();
+                if (cfg == 1)
+                {
+                    ed->evolue[0] = 1;
+                    ed->evolue[6] = 2;
+                }
+                auto a0 = std::make_unique<dds::Motif>(), b0 = std::make_unique<dds::Motif>();
+                dds::generer (r, *a0, *b0, ed.get());
+                auto E = std::make_unique<dds::Evolution>();
+                std::string t;
+                for (int cy = 1; cy <= 6; ++cy)
+                {
+                    const dds::Motif *A, *B;
+                    E->aller (r, cfg == 1 ? 0.9 : 0.5, *ed, *a0, *b0, cy, A, B);
+                    for (int v = 0; v < 12; ++v)
+                    {
+                        for (int s = 0; s < r.pas; ++s)
+                        {
+                            const auto& x = A->pistes[v].pas[s];
+                            t += x.on ? " " + std::to_string (x.vel) + "/" + std::to_string (x.prob) + "/" + std::to_string (x.roll) : std::string (" .");
+                        }
+                        t += "\n";
+                    }
+                }
+                faux += fnv (t) != empreintesEvolution[k];
+            }
+        verifier (faux == 0, "evolution cycle apres cycle identique au prototype", std::to_string (12 - faux) + " reglages sur 12");
     }
 
     // 6. Fills : chaque fill est un nouveau break (deux passages de la mesure 4 different le plus souvent).

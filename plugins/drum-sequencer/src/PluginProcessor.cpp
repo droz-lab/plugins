@@ -148,6 +148,7 @@ PluginProcessor::PluginProcessor()
         ids.addArray ({ "dialogue", "type_fill", "variations_changent" });
         ids.add ("mesure");
         ids.add ("gamme");
+        ids.add ("evolution");
         jassert (ids.size() == dds::nbValeurs);
         for (int i = 0; i < dds::nbValeurs; ++i)
         {
@@ -223,6 +224,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                               juce::StringArray { "Fixes", "Changent" }, 1));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "mesure", 1 }, "Mesure",
                                                               juce::StringArray { "4/4", "12/8 ternaire", "6/8 ternaire", "5/4", "7/8", "9/8", "5/8" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (ParameterID { "evolution", 1 }, fr ("Évolution"),
+                                                             juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 0.0f,
+                                                             juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "gamme", 1 }, "Gamme",
                                                               juce::StringArray { "Penta mineure", "Mineure", "Majeure", "Phrygien", "Penta majeure", "Chromatique" }, 0));
     layout.add (onOff ("ecoute", fr ("Écoute"), false));
@@ -388,6 +392,7 @@ bool lireInstantane (const void* data, size_t taille, Instantane& out) noexcept
         int ancien; // 0 = editions actuelles, 7 = Editions07, 6 = Editions06
     };
     static constexpr Format formats[] = { { nbValeurs, sizeof (Editions), 0 },
+                                          { nbValeurs08, sizeof (Editions), 0 },
                                           { nbValeurs07, sizeof (Editions07), 7 },
                                           { nbValeurs06, sizeof (Editions06), 6 },
                                           { nbValeurs05, ed05, 6 },
@@ -436,6 +441,8 @@ bool lireInstantane (const void* data, size_t taille, Instantane& out) noexcept
             out.val[vMesure] = 0.0f;
         if (fm.valeurs <= nbValeurs07)
             out.val[vGamme] = 0.0f;
+        if (fm.valeurs <= nbValeurs08)
+            out.val[vEvolution] = 0.0f;
         preparerCourbes (out.ed, out.val[vStyle]);
         return true;
     }
@@ -453,6 +460,33 @@ void PluginProcessor::Jeu::calculer() noexcept
     kit = dds::kitDu (dds::styleDuRang (r.style));
     dds::generer (r, a, b, &x.ed);
     arc.vider();
+    arcCycle = -1;
+    evolution = x.val[dds::vEvolution] / 100.0;
+    evo.cycle = -1;
+    evo.cyclePrec = -1;
+}
+
+void PluginProcessor::Jeu::motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept
+{
+    A = &a;
+    B = &b;
+    const dds::Editions* ed = &x.ed;
+    const int cy = evolution > 0.0 ? std::min (std::max (0, bar / 4), dds::Evolution::maxCycles) : 0;
+    if (cy > 0)
+    {
+        evo.aller (r, evolution, x.ed, a, b, cy, A, B);
+        ed = cy == evo.cyclePrec ? &evo.edPrec : &evo.ed;
+    }
+    if (cq.arc > 0 && arcPermis)
+    {
+        if (arcCycle != cy)
+        {
+            arc.vider();
+            arcCycle = cy;
+        }
+        const dds::Motif *baseA = A, *baseB = B;
+        arc.motifs (r, ed, dds::arcQ (cq, bar), *baseA, *baseB, A, B);
+    }
 }
 
 dds::Reglages PluginProcessor::reglages() const
@@ -703,6 +737,32 @@ void PluginProcessor::dessinerCourbe (int i)
     dds::courbes::echantillonner (cs.c[i], J->r, J->kit, J->cq, J->a, J->b);
     cs.c[i].forme = dds::courbes::dessin;
     publierEditions();
+}
+
+void PluginProcessor::garderEvolution()
+{
+    auto J = std::make_unique<Jeu>();
+    J->x = instantane();
+    J->calculer();
+    const int cy = hostPlaying.load() ? std::max (0, mesureJouee.load() / 4) : 0;
+    if (J->evolution <= 0.0 || cy <= 0)
+        return;
+    const dds::Motif *A, *B;
+    J->evo.aller (J->r, J->evolution, J->x.ed, J->a, J->b, std::min (cy, dds::Evolution::maxCycles), A, B);
+    pousserAnnulation();
+    for (int v = 0; v < dds::nbPistes; ++v)
+        for (int s = 0; s < dds::maxPas; ++s)
+        {
+            editionsUI.def[0][v][s] = J->evo.ed.def[0][v][s];
+            editionsUI.pas[0][v][s] = J->evo.ed.pas[0][v][s];
+        }
+    publierEditions();
+    if (auto* prm = apvts.getParameter ("evolution"))
+    {
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (0.0f);
+        prm->endChangeGesture();
+    }
 }
 
 void PluginProcessor::verrouillerFill()
@@ -1064,8 +1124,8 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
     const double gv = dds::grooveVel (J.x.ed, s);
     // arc : le point Densite / Energie bouge mesure par mesure (motifs calcules une fois par deplacement)
     const dds::Motif *motifA = &J.a, *motifB = &J.b;
-    if (J.cq.arc > 0 && partieForcee < 0)
-        J.arc.motifs (R, &J.x.ed, dds::arcQ (J.cq, bar), J.a, J.b, motifA, motifB);
+    if (partieForcee < 0)
+        J.motifs (bar, true, motifA, motifB);
     bool soloActif = false; // une piste en solo : les autres se taisent (lecture et export)
     for (int v = 0; v < dds::nbPistes; ++v)
         soloActif = soloActif || J.x.ed.solo[v] != 0;
@@ -1131,8 +1191,7 @@ void PluginProcessor::courbesDuPas (Jeu& J, int64_t n, bool variations, bool fil
         for (auto& b : cq.variation)
             b = false;
     const dds::Motif *motifA = &J.a, *motifB = &J.b;
-    if (J.cq.arc > 0)
-        J.arc.motifs (J.r, &J.x.ed, dds::arcQ (J.cq, bar), J.a, J.b, motifA, motifB);
+    J.motifs (bar, true, motifA, motifB);
     for (int i = 0; i < std::min (cs.nb, dds::Courbes::max); ++i)
     {
         const auto& c = cs.c[i];

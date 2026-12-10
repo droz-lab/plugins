@@ -114,7 +114,24 @@ void Grille::calculer()
 {
     vu = processor.reglages();
     versionVue = processor.versionEditionsUI();
-    dds::generer (vu, a, b, &processor.editions());
+    const auto& ed = processor.editions();
+    dds::generer (vu, a, b, &ed);
+    // evolution : pendant la lecture, la grille montre le pattern du cycle qui joue
+    const double evo = processor.apvts.getRawParameterValue ("evolution")->load() / 100.0;
+    const int mj = processor.mesureJouee.load();
+    cycleVu = (evo > 0.0 && processor.hostPlaying.load() && mj >= 4) ? std::min (mj / 4, dds::Evolution::maxCycles) : 0;
+    if (cycleVu > 0)
+    {
+        if (evolution == nullptr)
+            evolution = std::make_unique<dds::Evolution>();
+        const dds::Motif *A, *B;
+        evolution->aller (vu, evo, ed, a, b, cycleVu, A, B);
+        const dds::Motif a2 = *A, b2 = *B;
+        a = a2;
+        b = b2;
+        evolution->cycle = -1; // la base a change : on repartira de zero
+    }
+    evoVue = evo;
     cacheArc.vider();
     kit = dds::kitDu (dds::styleDuRang (vu.style));
     aCalculer = false;
@@ -218,13 +235,16 @@ void Grille::menuPiste (int v)
     m.addSubMenu (fr ("Sortie de la hauteur"), so);
     m.addSubMenu (fr ("CC de hauteur"), cc, sortie == 1);
     m.addSubMenu (fr ("Plage du CC de hauteur"), amp, sortie == 1);
+    m.addItem (7000, fr ("Évolue à chaque cycle"), true, dds::evolue (processor.editions(), v));
     m.addSeparator();
     m.addItem (6000, "Solo", true, processor.reglagePiste (v, C::solo) != 0);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (
                          localAreaToGlobal (boutonReglages (getLocalBounds().reduced (1), v))),
                      [this, v] (int r) {
                          using C2 = PluginProcessor::ChampPiste;
-                         if (r >= 6000)
+                         if (r >= 7000)
+                             processor.reglerPiste (v, C2::evolue, dds::evolue (processor.editions(), v) ? 2 : 1);
+                         else if (r >= 6000)
                              processor.reglerPiste (v, C2::solo, processor.reglagePiste (v, C2::solo) ? 0 : 1);
                          else if (r >= 5000)
                              processor.reglerPiste (v, C2::ampPitch, r - 5000);
@@ -271,7 +291,7 @@ juce::String Grille::getTooltip()
         if (boutonMuet (zone, v).contains (p))
             return fr ("Couper la piste (rien n'est envoyé en MIDI). Alt + clic ou clic droit : solo (les autres pistes se taisent).");
         if (boutonReglages (zone, v).contains (p))
-            return fr ("Réglages de la piste : longueur (polymétrie), note MIDI, sortie de la hauteur (notes ou CC), solo.");
+            return fr ("Réglages de la piste : longueur (polymétrie), note MIDI, sortie de la hauteur (notes ou CC), évolution (point orange), solo.");
         if (boutonDe (zone, v).contains (p))
             return fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
         if (ligne (zone, v).withWidth (largeurNoms - 122).contains (p))
@@ -550,7 +570,10 @@ void Grille::dessinerNote (juce::Graphics& g, juce::Rectangle<float> c, const dd
 void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 {
     const auto r = processor.reglages();
-    if (aCalculer || versionVue != processor.versionEditionsUI() || std::memcmp (&r, &vu, sizeof (dds::Reglages)) != 0)
+    const double evo = processor.apvts.getRawParameterValue ("evolution")->load() / 100.0;
+    const int mjE = processor.mesureJouee.load();
+    const int cycleE = (evo > 0.0 && processor.hostPlaying.load() && mjE >= 4) ? std::min (mjE / 4, dds::Evolution::maxCycles) : 0;
+    if (aCalculer || versionVue != processor.versionEditionsUI() || std::memcmp (&r, &vu, sizeof (dds::Reglages)) != 0 || cycleE != cycleVu || evo != evoVue)
         calculer();
     const auto cq = processor.calques();
     const bool joue = processor.hostPlaying.load();
@@ -599,6 +622,11 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             const auto br = boutonReglages (zone, v).toFloat();
             const bool poly = processor.longueurPiste (v) != 0;
             fondBouton (g, br, poly, br.contains (souris.toFloat()));
+            if (dds::evolue (processor.editions(), v))
+            {
+                g.setColour (pal::evolution); // la piste evolue a chaque cycle
+                g.fillEllipse (br.getRight() - 7.0f, br.getY() + 3.0f, 4.5f, 4.5f);
+            }
             if (poly)
             {
                 g.setColour (juce::Colours::white);
@@ -1470,13 +1498,14 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
         const char* aide;
         juce::uint32 couleur;
     };
-    static const Def defs[4] = {
+    static const Def defs[5] = {
         { "variation", "Variation", "Variation : dose d'ornements dans les mesures « Var », et des coups probables.", 0xff3fc1d9 },
+        { "evolution", "Évolution", "Évolution : à chaque cycle, les pistes qui évoluent (engrenage) changent un peu (notes probables retirées, notes du groove voisin ajoutées, vélocités reprises). Elle repart du pattern à chaque lecture depuis le début : le cycle 10 sonne toujours pareil.", 0xffffa43a },
         { "dialogue", "Dialogue", "Dialogue : les pistes se répondent (la caisse respire, appel-réponse des charleys, percus après le kick).", 0xffff5b1f },
         { "swing", "Swing", "Swing des doubles croches paires (50 % = droit). Un groove importé le remplace.", 0xffff5b1f },
         { "humain", "Humain", "Humain : léger retard aléatoire et toucher propre au style.", 0xffff5b1f },
     };
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
     {
         auto& l = lignes[(size_t) i];
         l.id = defs[i].id;
@@ -1493,11 +1522,18 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
         l.de.onClick = [this, i] {
             auto& li = lignes[(size_t) i];
             // memes tirages que le prototype : swing 50-66 %, humain 0-14 ms, le reste 0-100 %
-            const double v = li.id == "swing" ? 50 + alea.nextInt (17) : (li.id == "humain" ? alea.nextInt (15) : alea.nextInt (101));
+            const double v = li.id == "swing" ? 50 + alea.nextInt (17)
+                             : li.id == "humain" ? alea.nextInt (15)
+                             : li.id == "evolution" ? alea.nextInt (61)
+                                                    : alea.nextInt (101);
             regler (processor, li.id.toRawUTF8(), static_cast<float> (v));
         };
         addAndMakeVisible (l.de);
     }
+
+    garderEvo.setTooltip (fr ("Garder ce que l'évolution a fait jusqu'ici : le pattern du cycle qui joue s'écrit dans la grille, et l'évolution s'arrête (0 %)."));
+    garderEvo.onClick = [this] { processor.garderEvolution(); };
+    addAndMakeVisible (garderEvo);
 
     fills.setButtonText ("Fill");
     fills.texteOff = pal::fill;
@@ -1636,7 +1672,7 @@ void PanneauJeu::paint (juce::Graphics& g)
     for (const auto& l : lignes)
     {
         const auto b = l.curseur.getBounds();
-        g.setColour (l.id == "variation" ? l.couleur : colours::text.withAlpha (0.75f));
+        g.setColour (l.id == "variation" || l.id == "evolution" ? l.couleur : colours::text.withAlpha (0.75f));
         g.drawText (l.nom, 12, b.getY(), 80, b.getHeight(), juce::Justification::centredLeft);
         g.setColour (colours::text);
         const auto txt = l.id == "humain" ? juce::String (juce::roundToInt (l.curseur.getValue())) + " ms" : juce::String (juce::roundToInt (l.curseur.getValue())) + " %";
@@ -1669,8 +1705,11 @@ void PanneauJeu::resized()
     int y = 26;
     for (auto& l : lignes)
     {
-        l.curseur.setBounds (92, y, w - 92 - 12 - 26 - 48, 24);
+        const bool evo = l.id == "evolution";
+        l.curseur.setBounds (92, y, w - 92 - 12 - 26 - 48 - (evo ? 26 : 0), 24);
         l.de.setBounds (w - 12 - 24, y, 24, 24);
+        if (evo)
+            garderEvo.setBounds (w - 12 - 24 - 26, y, 24, 24);
         y += 27;
     }
     y += 2;

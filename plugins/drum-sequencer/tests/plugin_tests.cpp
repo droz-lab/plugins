@@ -271,6 +271,9 @@ void testEdition()
 void testVerrou()
 {
     Banc b, ref;
+    for (auto* x : { &b, &ref }) // sans courbes de pitch : la note 36 n'est que le kick
+        while (x->plugin->courbes().nb > 0)
+            x->plugin->supprimerCourbe (0);
     const int64_t cycle = 48000 * 8;
     b.regler ("dose", 5.0f);
     b.plugin->verrouiller (0, true);
@@ -303,10 +306,12 @@ void testArc()
 void testExport()
 {
     // L'export MIDI rejoue exactement ce qui joue : memes notes, memes velocites, au meme moment.
-    for (const int cas : { 0, 1, 2, 3, 4 })
+    for (const int cas : { 0, 1, 2, 3, 4, 5 })
     {
-        const bool arc = cas == 1;
+        const bool arc = cas == 1 || cas == 5;
         Banc b;
+        if (cas == 5)
+            b.regler ("evolution", 60.0f); // evolution + arc, sur 4 cycles
         b.regler ("style", 6.0f);
         b.regler ("mesure", cas == 3 ? 1.0f : (cas == 4 ? 4.0f : 0.0f)); // 12/8 ternaire, 7/8
         if (cas == 4)
@@ -316,7 +321,7 @@ void testExport()
         b.tete.bpm = 120.0;
         b.plugin->hostBpm = 120.0;
         PluginProcessor::OptionsExport o;
-        o.cycles = 2;
+        o.cycles = cas == 5 ? 4 : 2;
         auto notes = b.plugin->notesExport (o);
         const auto fenetre = static_cast<int64_t> (b.plugin->longueurExport (o) * 24000.0 + 0.5); // noires du DAW a 120 BPM
         b.jouer (fenetre);
@@ -331,7 +336,8 @@ void testExport()
             pareil = std::abs (static_cast<double> (e.sample) - x.debut * 24000.0) <= 1.0 && e.vel == x.vel && e.note == x.note;
         }
         static const char* const noms[] = { "export MIDI = lecture", "export MIDI = lecture (avec arc)", "export MIDI = lecture (double-time)",
-                                            "export MIDI = lecture (12/8 ternaire)", "export MIDI = lecture (7/8, hat 2 sur 12 pas)" };
+                                            "export MIDI = lecture (12/8 ternaire)", "export MIDI = lecture (7/8, hat 2 sur 12 pas)",
+                                            "export MIDI = lecture (evolution 60 % + arc, 4 cycles)" };
         verifier (pareil, noms[cas],
                   juce::String ((int) notes.size()) + " notes exportees, " + juce::String ((int) joues.size()) + " jouees");
         juce::MidiFile f;

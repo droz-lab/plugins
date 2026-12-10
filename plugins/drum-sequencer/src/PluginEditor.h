@@ -63,6 +63,9 @@ private:
     dds::Motif a, b;
     dds::CacheArc cacheArc;
     dds::Kit kit;
+    std::unique_ptr<dds::Evolution> evolution; // pattern du cycle qui joue (evolution)
+    int cycleVu = 0;
+    double evoVue = 0.0;
 
     enum class Geste { aucun, ajuster, peindre };
     Geste geste = Geste::aucun;
@@ -259,7 +262,8 @@ private:
         BoutonIcone de { BoutonIcone::de };
         std::unique_ptr<SliderAttachment> attachment;
     };
-    std::array<Ligne, 4> lignes;
+    std::array<Ligne, 5> lignes;
+    BoutonIcone garderEvo { BoutonIcone::cadenas };
     Bouton fills, changent, importerB;
     std::unique_ptr<ButtonAttachment> fillsAttachment;
     juce::ComboBox typeFill, longueurFill;

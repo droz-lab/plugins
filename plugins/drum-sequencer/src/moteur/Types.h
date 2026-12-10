@@ -239,6 +239,7 @@ struct Reglages
     int gamme = 0;         // 0.8 : gamme des percus melodiques (GAM du prototype)
     int forme = 0;         // 0 AABA, 1 AAAB, 2 ABAB, 3 AABB, 4 AAAA
     uint32_t graine = 1;
+    uint32_t graineDialogue = 0; // 0 = graine (evolution : le dialogue garde la graine du pattern, comme le prototype)
     int decalage[nbPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
 };
 
