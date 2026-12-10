@@ -65,7 +65,7 @@ body.drag .depot{display:grid}
 <script src="droztune-visuel.js"></script>
 </head>
 <body>
-<header><span class="logo">DROZ</span><span class="nom">TUNE</span><span class="ver">prototype 0.1</span></header>
+<header><span class="logo">DROZ</span><span class="nom">TUNE</span><span class="ver">prototype 0.2</span></header>
 <main>
   <div class="jeu">
     <div class="roue" id="roueBox"><canvas id="roue" aria-label="Roue des notes : la voix d'origine en blanc, la voix corrigee en orange"></canvas><div class="vide" id="vide">Depose une prise de voix seche sur la page, ou appuie sur Fichier.</div></div>
@@ -248,12 +248,12 @@ $('tonique').value = P.tonique; $('gamme').value = P.gamme;
 $('tonique').onchange = () => changer('tonique', Number($('tonique').value));
 $('gamme').onchange = () => changer('gamme', $('gamme').value);
 $('deviner').onclick = () => { if (!donnees) return; const t = donnees.tonalite; $('tonique').value = t.tonique; $('gamme').value = t.gamme; P.tonique = t.tonique; changer('gamme', t.gamme); };
-const texte = (d, v) => d.id === 'vitesse' ? (v === 0 ? '0 robot' : Math.round(v) + ' ms') : d.id === 'transpo' ? (v > 0 ? '+' : '') + v + ' dt' : Math.round(v) + ' ' + (d.unite === 'ct' ? 'ct' : '%');
+const texte = (d, v) => d.id === 'vitesse' ? (v === 0 ? '0 robot' : Math.round(v) + ' ms') : d.unite === 'dt' ? (v > 0 ? '+' : '') + v + ' dt' : Math.round(v) + ' ' + (d.unite === 'ct' ? 'ct' : '%');
 const majs = {};
 D.PARAMS.forEach((d) => {
   const row = document.createElement('div'); row.className = 'ctl'; row.title = d.aide;
   const lab = document.createElement('label'); lab.textContent = d.nom; lab.htmlFor = 'c_' + d.id;
-  const inp = document.createElement('input'); inp.type = 'range'; inp.id = 'c_' + d.id; inp.min = d.min; inp.max = d.max; inp.step = d.id === 'transpo' ? 1 : d.id === 'vitesse' ? 5 : 1;
+  const inp = document.createElement('input'); inp.type = 'range'; inp.id = 'c_' + d.id; inp.min = d.min; inp.max = d.max; inp.step = d.unite === 'dt' ? 1 : d.id === 'vitesse' ? 5 : 1;
   const out = document.createElement('output');
   const maj = () => { inp.value = P[d.id]; inp.style.setProperty('--v', ((P[d.id] - d.min) / (d.max - d.min) * 100) + '%'); out.textContent = texte(d, P[d.id]); };
   inp.oninput = () => { changer(d.id, Number(inp.value)); maj(); };

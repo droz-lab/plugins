@@ -23,6 +23,7 @@ const PARAMS = [
   { id: 'vibrato', nom: 'Vibrato', min: 0, max: 100, def: 70, unite: '%', aide: "Part du vibrato d'origine gardee. 0 = voix figee sur la note, 100 = vibrato intact (seul le centre de la note est corrige)." },
   { id: 'force', nom: 'Force', min: 0, max: 100, def: 100, unite: '%', aide: "Quantite de correction. 100 = jusqu'a la note juste, 50 = moitie du chemin." },
   { id: 'tolerance', nom: 'Tolerance', min: 0, max: 50, def: 0, unite: 'ct', aide: "Ecart en cents laisse tel quel : une note deja presque juste n'est pas touchee. 0 = tout est corrige." },
+  { id: 'formant', nom: 'Formant', min: -12, max: 12, def: 0, unite: 'dt', aide: "Timbre de la voix sans changer la note. Negatif = plus grave et sombre, positif = plus clair et plus petit." },
   { id: 'transpo', nom: 'Transpo', min: -12, max: 12, def: 0, unite: 'dt', aide: "Transposition en demi-tons, apres la correction." },
 ];
 
@@ -183,65 +184,89 @@ function marquer(mono, fs, an) {
 }
 
 // ---------- 3. courbe de correction (en demi-tons, une valeur par trame) ----------
+// notes autorisees : p.notes (12 booleens, gamme libre) sinon tonique + gamme
+function masqueGamme(p) {
+  if (Array.isArray(p.notes) && p.notes.length === 12 && p.notes.some(Boolean)) return p.notes.map(Boolean);
+  const deg = (GAMMES[p.gamme] || GAMMES.chromatique).deg, t = p.tonique | 0, d = new Array(12).fill(false);
+  deg.forEach((x) => { d[(x + t) % 12] = true; });
+  return d;
+}
+// Principe : sortie = voix + correction ; la correction vise (note - voix) et rejoint sa cible en "vitesse" ms.
+// Vibrato garde : on vise (note - centre) au lieu de (note - voix), le centre etant la voix sans son vibrato.
+// Pour qu'une glissade ne soit pas prise pour du vibrato (crochet en fin de transition), le centre repart de la
+// voix a chaque changement de note et la part de vibrato garde remonte en douceur (150 ms).
 function corriger(an, p) {
   const nT = an.f0.length, dt = an.hop / an.fs;
-  const deg = (GAMMES[p.gamme] || GAMMES.chromatique).deg;
-  const tonique = p.tonique | 0;
-  const dansGamme = new Array(12).fill(false); deg.forEach((d) => { dansGamme[(d + tonique) % 12] = true; });
-  const plusProche = (m) => { // note de la gamme la plus proche
+  const dans = masqueGamme(p);
+  const plusProche = (m) => {
     const b = Math.round(m); let best = b, bd = 99;
-    for (let q = b - 6; q <= b + 6; q++) if (dansGamme[((q % 12) + 12) % 12] && Math.abs(q - m) < bd) { bd = Math.abs(q - m); best = q; }
+    for (let q = b - 6; q <= b + 6; q++) if (dans[((q % 12) + 12) % 12] && Math.abs(q - m) < bd) { bd = Math.abs(q - m); best = q; }
     return best;
   };
-  const vit = Math.max(0, p.vitesse) / 1000, vib = p.vibrato / 100, force = p.force / 100, tol = p.tolerance / 100, transpo = p.transpo | 0;
-  const aCorr = vit > 0 ? Math.exp(-dt / (vit / 3)) : 0;     // ~95 % du chemin en "vitesse" ms
-  const aCentre = Math.exp(-dt * 2 * Math.PI * 3.0);          // centre de note : vibrato (5-7 Hz) retire
-  const aSaut = Math.exp(-dt / 0.008);                       // changement de note franc
-  const aRel = Math.exp(-dt / 0.06);                          // retour a zero hors voix
+  const vit = Math.max(0, p.vitesse) / 1000, vib = clamp01(p.vibrato / 100), force = clamp01(p.force / 100), tol = Math.max(0, p.tolerance) / 100, transpo = p.transpo || 0;
+  const aRet = vit > 0 ? Math.exp(-dt / (vit / 3)) : 0;      // ~95 % du chemin en "vitesse" ms
+  const aC = Math.exp(-dt * 2 * Math.PI * 3.5);               // centre : 2 etages a 3,5 Hz (vibrato 5-7 Hz retire)
+  const aD = Math.exp(-dt * 2 * Math.PI * 8);                 // hauteur de decision : 2 etages a 8 Hz
+  const trouCourt = Math.round(0.06 / dt);                    // consonne : correction tenue
+  const aTenue = Math.exp(-dt / 0.15);                        // silence plus long : la correction s'efface
   const corr = new Float32Array(nT), cible = new Float32Array(nT), sortie = new Float32Array(nT);
-  let c = 0, centre = 0, note = null, prevVoise = false;
+  const aTrans = Math.exp(-dt / (Math.min(vit, 0.06) / 3));   // apres un changement de note : l'ancienne correction s'efface vite
+  const attenteMin = Math.round(0.03 / dt);
+  let c = 0, c1 = 0, c2 = 0, d1 = 0, d2 = 0, note = 0, w = 1, attente = 0, silence = 1e9;
   for (let k = 0; k < nT; k++) {
     const f = an.f0[k];
     if (!f) {
-      c *= aRel; corr[k] = c + transpo; cible[k] = 0; sortie[k] = 0; prevVoise = false; continue;
+      silence++; if (silence > trouCourt) c *= aTenue;
+      corr[k] = c + transpo; continue;
     }
     const m = midiDeHz(f);
-    if (!prevVoise) { centre = m; note = plusProche(m); }
-    // centre de note : lent pour gommer le vibrato, mais rattrape vite un vrai changement de note
-    const ecartC = Math.abs(m - centre);
-    const aC = ecartC > 0.6 ? aSaut : aCentre;
-    centre = aC * centre + (1 - aC) * m;
-    // hysteresis : on ne change de note que si la voix depasse franchement la frontiere
-    const cand = plusProche(centre);
+    let depart = false;
+    if (silence > trouCourt) { c1 = c2 = d1 = d2 = m; note = plusProche(m); w = 0; attente = 0; depart = true; }
+    silence = 0;
+    c1 = aC * c1 + (1 - aC) * m; c2 = aC * c2 + (1 - aC) * c1;
+    d1 = aD * d1 + (1 - aD) * m; d2 = aD * d2 + (1 - aD) * d1;
+    // changement de note : la candidate doit etre la plus proche pendant 30 ms (les notes traversees par une
+    // glissade ne sont pas visees, un vibrato large ne fait pas basculer), ou franchement plus proche tout de suite
+    // voix loin de la note visee (saut, reprise apres une glissade) : on vise directement la bonne note
+    if (Math.abs(m - note) > 1.1) { d1 = d2 = m; const n2 = plusProche(m); if (n2 !== note) { note = n2; c1 = c2 = m; w = 0; attente = 0; } }
+    const cand = plusProche(d2);
     if (cand !== note) {
-      const frontiere = (cand + note) / 2, marge = 0.15;
-      if ((cand > note && centre > frontiere + marge) || (cand < note && centre < frontiere - marge) || Math.abs(centre - note) > 1.2) note = cand;
-    }
-    const ref = vib * centre + (1 - vib) * m;                  // ce qu'on ramene sur la note
-    let voulu = note - ref;
-    // tolerance : zone morte douce autour de la note
-    if (tol > 0) { const a = Math.abs(voulu); voulu = a <= tol ? 0 : Math.sign(voulu) * (a - tol) * (a < 2 * tol ? (a - tol) / tol : 1) ; }
-    voulu *= force;
-    if (!prevVoise && aCorr > 0) c = c * 0.5 + voulu * 0.5;   // attaque : on part a mi-chemin, pas de glissade audible
-    c = aCorr * c + (1 - aCorr) * voulu;
+      const avance = Math.abs(d2 - note) - Math.abs(d2 - cand);   // de combien la candidate est plus proche
+      attente = avance > 0.06 ? attente + 1 : 0;
+      // le centre (sans vibrato) doit etre d'accord, sinon il faut que la voix y reste longtemps : un vibrato large
+      // qui franchit la frontiere ne fait pas sauter la note
+      const centreDAccord = Math.abs(c2 - cand) < Math.abs(c2 - note);
+      if ((attente >= attenteMin && centreDAccord) || attente >= 3 * attenteMin || avance > 0.5 || Math.abs(d2 - note) > 1.5) { note = cand; c1 = c2 = m; w = 0; attente = 0; }
+    } else attente = 0;
+    w = Math.min(1, w + dt / 0.15);
+    const ws = w * w * (3 - 2 * w);
+    const V = Math.max(-0.8, Math.min(0.8, m - c2));           // vibrato estime, borne
+    let e = note - m + vib * ws * V;
+    if (tol > 0) { const a = Math.abs(e); e = a <= tol ? 0 : Math.sign(e) * (a - tol) * (a < 2 * tol ? (a - tol) / tol : 1); }
+    e = Math.max(-2, Math.min(2, e * force));  // borne : une erreur de detection ne fait pas de cri
+    const aR = w < 1 ? Math.min(aRet, aTrans + (aRet - aTrans) * ws) : aRet;
+    c = depart ? e : aR * c + (1 - aR) * e;                   // debut de phrase : juste tout de suite
     corr[k] = c + transpo; cible[k] = note + transpo; sortie[k] = m + c + transpo;
-    prevVoise = true;
   }
   return { corr, cible, sortie };
 }
+function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 
 // ---------- 4. transposition TD-PSOLA ----------
-// canaux : tableau de Float32Array (meme longueur). Renvoie les canaux traites.
-function psola(canaux, fs, mk, corr, hop) {
+// canaux : tableau de Float32Array (meme longueur). corr : demi-tons par trame. formant : demi-tons.
+// Chaque grain (deux periodes, centre sur un cycle de la voix) est repose a l'ecart de la nouvelle periode :
+// la note change, l'enveloppe du spectre (les formants) reste. Formant : le grain est comprime ou etire dans le
+// temps, ce qui deplace l'enveloppe sans toucher a la note.
+function psola(canaux, fs, mk, corr, hop, formant) {
   const N = canaux[0].length, pos = mk.pos, vo = mk.voise, M = pos.length;
   const sorties = canaux.map(() => new Float32Array(N));
+  const fr = Math.pow(2, (formant || 0) / 12);
   const ratioAt = (t) => {
     const u = t / hop, k = Math.floor(u), f = u - k;
     const a = corr[Math.min(corr.length - 1, Math.max(0, k))], b = corr[Math.min(corr.length - 1, Math.max(0, k + 1))];
     return Math.pow(2, (a + (b - a) * f) / 12);
   };
-  // lecture interpolee (Hermite 4 points)
-  const lire = (x, t) => {
+  const lire = (x, t) => { // Hermite 4 points
     const i = Math.floor(t), f = t - i;
     const xm1 = x[i - 1] || 0, x0 = x[i] || 0, x1 = x[i + 1] || 0, x2 = x[i + 2] || 0;
     const c1 = 0.5 * (x1 - xm1), c2 = xm1 - 2.5 * x0 + 2 * x1 - 0.5 * x2, c3 = 0.5 * (x2 - xm1) + 1.5 * (x0 - x1);
@@ -253,20 +278,42 @@ function psola(canaux, fs, mk, corr, hop) {
     const a = pos[k];
     const Tl = k > 0 ? a - pos[k - 1] : (k + 1 < M ? pos[k + 1] - a : 64);
     const Tr = k + 1 < M ? pos[k + 1] - a : Tl;
-    const r = vo[k] ? ratioAt(ts) : 1;
-    // r grains par periode d'origine : chaque grain pese 1/racine(r) pour garder la meme energie
-    const g = 1 / Math.sqrt(r);
-    // grain : demi-Hann gauche sur Tl, droite sur Tr, centre en a, pose en ts (fractionnaire)
-    const decal = ts - a;
-    const i0 = Math.ceil(ts - Tl), i1 = Math.floor(ts + Tr);
+    const r = ratioAt(ts);                                     // aussi hors voix : pas de retour brutal dans les consonnes
+    // energie constante : r grains par periode d'origine, grain voise de duree 1/fr
+    const voise = vo[k] === 1;
+    const Wl = voise ? Tl / fr : Tl, Wr = voise ? Tr / fr : Tr;
+    const g = (voise ? Math.sqrt(fr) : 1) / Math.sqrt(r);
+    const i0 = Math.ceil(ts - Wl), i1 = Math.floor(ts + Wr);
     for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) {
       const u = i - ts;
-      const w = u < 0 ? 0.5 + 0.5 * Math.cos(Math.PI * u / Tl) : 0.5 + 0.5 * Math.cos(Math.PI * u / Tr);
-      const src = i - decal;
+      const w = u < 0 ? 0.5 + 0.5 * Math.cos(Math.PI * u / Wl) : 0.5 + 0.5 * Math.cos(Math.PI * u / Wr);
+      const src = a + u * fr;
       for (let c = 0; c < canaux.length; c++) sorties[c][i] += w * g * lire(canaux[c], src);
     }
     ts += Math.max(1, Tr / r);   // a r = 1 on retombe pile sur la marque suivante : sortie = entree
   }
+  return sorties;
+}
+
+// ---------- 4b. suivi de niveau ----------
+// Une transposition forte avec formants gardes deplace l'energie (une soprano montee d'une octave perd jusqu'a
+// 20 dB : ses nouvelles harmoniques tombent entre ses resonances). La sortie suit donc le niveau de l'entree,
+// mesure sur ~25 ms, avec une compensation bornee (-6 a +18 dB) et lissee. Silences : on ne touche a rien.
+function suivreNiveau(entree, sorties, fs) {
+  const N = entree[0].length, H = 256, W = Math.round(fs * 0.025), nF = Math.ceil(N / H) + 1;
+  const g = new Float32Array(nF);
+  let crete = 0; for (const x of entree) for (let i = 0; i < N; i += 4) crete = Math.max(crete, Math.abs(x[i]));
+  const seuil = (crete * 0.003) ** 2 * W;                       // -50 dB sous la crete
+  const aG = Math.exp(-H / fs / 0.02);
+  let gl = 1;
+  for (let f = 0; f < nF; f++) {
+    const c = f * H, a = Math.max(0, c - (W >> 1)), b = Math.min(N, c + (W >> 1));
+    let ei = 0, eo = 0;
+    for (let i = a; i < b; i += 2) for (let k = 0; k < entree.length; k++) { ei += entree[k][i] * entree[k][i]; eo += sorties[k][i] * sorties[k][i]; }
+    const cible = ei < seuil || eo <= 1e-12 ? 1 : Math.min(8, Math.max(0.5, Math.sqrt(ei / eo)));
+    gl = aG * gl + (1 - aG) * cible; g[f] = gl;
+  }
+  for (let i = 0; i < N; i++) { const u = i / H, f = Math.floor(u), t = u - f, v = g[f] + (g[Math.min(nF - 1, f + 1)] - g[f]) * t; for (const y of sorties) y[i] *= v; }
   return sorties;
 }
 
@@ -309,7 +356,7 @@ function preparer(canaux, fs) {
 }
 function rendre(prep, p) {
   const cr = corriger(prep.an, p);
-  const out = limiter(psola(prep.canaux, prep.fs, prep.mk, cr.corr, prep.an.hop));
+  const out = limiter(suivreNiveau(prep.canaux, psola(prep.canaux, prep.fs, prep.mk, cr.corr, prep.an.hop, p.formant || 0), prep.fs));
   return { canaux: out, courbe: cr };
 }
 
@@ -325,7 +372,7 @@ function wav(canaux, fs) {
   return buf;
 }
 
-const api = { NOTES, NOTES_FR, GAMMES, PARAMS, midiDeHz, hzDeMidi, nomNote, analyser, marquer, corriger, psola, limiter, devinerTonalite, preparer, rendre, wav };
+const api = { suivreNiveau, masqueGamme, NOTES, NOTES_FR, GAMMES, PARAMS, midiDeHz, hzDeMidi, nomNote, analyser, marquer, corriger, psola, limiter, devinerTonalite, preparer, rendre, wav };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else racine.DrozTune = api;
 })(typeof self !== 'undefined' ? self : this);
 
