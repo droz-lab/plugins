@@ -110,6 +110,25 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 - Le visuel montre ce que fait le son (le rythme, la forme, le niveau), pas une decoration.
 - Il lit ses valeurs par `std::atomic`, jamais de verrou ni d'attente cote audio.
 
+## Pad Derive
+
+`droz::ui::PadDerive` (`libs/droz_ui/include/droz/pad_derive.h`) : la surface de jeu de Derive (yoy), un grand pad XY
+partage en zones d'effets. Ajoute a l'habillage commun a la demande de yoy (2026-12-10) plutot qu'en exception dans son
+plugin. Il ecarte trois regles du visuel anime, et seulement pour lui :
+
+- des degrades (le trou noir du centre, l'ombre du bord) et des images (l'image du pad est retravaillee a chaque image) ;
+- des traits de 1 pixel en fond (les geometries des zones) ;
+- l'image subit les effets du son : elle peut saturer, s'inverser, se pixeliser, se flouter.
+
+Il garde le reste : fond `background`, matiere en `text` a faible opacite, orange `accent` pour ce qui joue (l'onde,
+le point, la zone active), polices `caps`, 30 images par seconde par `Visual`, valeurs lues sans verrou.
+
+Le plugin lui donne ses zones (nom, motif de fond, effet sur l'image, angle, rang dans la chaine) et, a chaque image,
+l'etat (point, dosages, reglages, position en noires, forme d'onde). Le pad renvoie les gestes (appui, point, lacher,
+double-clic). Exemple : `plugins/derive/src/PluginEditor.cpp`.
+
+![Pad Derive](pad-derive.png)
+
 ## Changer l'habillage
 
 PR `commun:`, relue par un autre membre, avec la planche refaite :
