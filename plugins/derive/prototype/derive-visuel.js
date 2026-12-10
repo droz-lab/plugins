@@ -1,4 +1,4 @@
-// Droz Derive : le visuel du pad. L'image subit ce que subit le son, au meme dosage, dans le meme ordre et
+// Derive : le visuel du pad. L'image subit ce que subit le son, au meme dosage, dans le meme ordre et
 // cale au meme tempo. Crush pixelise, Stretch etire une tranche figee (Stretch 2 dans l'autre sens), Stutter
 // repete en mosaique (Stutter 2 en bandes qui s'eteignent), Gate clignote, Filtre floute ou detoure ou ne garde
 // qu'une bande, Disto sature, tremble et replie les couleurs.

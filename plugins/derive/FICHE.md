@@ -1,4 +1,4 @@
-# Fiche : Droz Derive
+# Fiche : Derive
 
 <!--
 La fiche se remplit AVANT le code et fait foi : si le plugin change, la fiche change dans la meme PR.
@@ -99,7 +99,6 @@ garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Dela
 
 ## Questions ouvertes
 
-- SUPPOSE : le nom Derive (dossier `derive`). A changer avant la premiere sortie si YoY veut un autre nom.
 - SUPPOSE : la carte a 10 zones et l'ordre des voisins (voir Signal). YoY a demande des doubles de Stretch, Gate, Stutter et un Filtre et une Disto separes ; Filtre + Disto est garde. Puis un Delai court resonant, place entre Filtre et Stutter. Les voisins se melangent : choisir les voisins, c'est choisir les melanges.
 - A DECIDER (commun) : la charte interdit les degrades, or le pad en couleurs degradees est l'idee du plugin. A proposer en PR `commun:` (un pad de zones dans `droz::ui`) avant de faire l'interface JUCE.
 - SUPPOSE : gates compensees a moitie seulement. Sur la boucle de test, toutes les zones sortent entre -1,9 et 0 dB du son d'origine.

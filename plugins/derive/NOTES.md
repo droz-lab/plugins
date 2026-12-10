@@ -81,3 +81,4 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
 - 2026-12-10 : decision YoY pour le VST3 : le pad garde exactement le design du prototype (noir, motifs, fractale,
   visuels qui suivent le son). Seul le haut (bandeau, titre, logo Droz) suit la charte. Pour rester dans les regles,
   le pad sera ajoute a droz::ui par une PR `commun:` dont la PR derive dependra.
+- 2026-12-10 : nom choisi par YoY : "Derive" (plus "Droz Derive"). Cible renommee Derive (pas encore sorti, donc permis).

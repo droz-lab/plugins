@@ -1,4 +1,4 @@
-// Droz Derive : moteur du son du prototype.
+// Derive : moteur du son du prototype.
 // Le meme fichier tourne dans le navigateur (AudioWorklet) et dans node (rendus WAV : rendu.js).
 // Il est ecrit comme le futur code C++ : une classe par effet, prepare/reset/process, aucune
 // allocation dans process(), aleatoire seme. Le passage au plugin JUCE est une traduction.

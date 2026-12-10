@@ -29,7 +29,7 @@ void PluginEditor::paint (juce::Graphics& g)
     g.fillAll (droz::ui::colours::background);
 
     // Texte accentue : toujours passer par fromUTF8, jamais une chaine brute dans juce::String.
-    auto name = juce::String::fromUTF8 ("Droz Derive");
+    auto name = juce::String::fromUTF8 ("Derive");
     if (name.startsWithIgnoreCase ("droz "))
         name = name.substring (5);
     auto area = droz::ui::drawHeader (g, getLocalBounds(), name, JucePlugin_VersionString);

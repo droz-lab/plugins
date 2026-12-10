@@ -1,6 +1,6 @@
 {
-  "nom": "Droz Derive",
-  "cible": "DrozDerive",
+  "nom": "Derive",
+  "cible": "Derive",
   "code": "Dro3",
   "type": "effet",
   "version": "0.1.0",
