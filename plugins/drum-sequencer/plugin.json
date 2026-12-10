@@ -1,7 +1,7 @@
 {
   "nom": "Droz Drum Sequencer",
   "cible": "DrozDrumSequencer",
-  "code": "Dro3",
+  "code": "Dro4",
   "type": "instrument",
   "version": "0.6.0",
   "auteur": "zomban",
