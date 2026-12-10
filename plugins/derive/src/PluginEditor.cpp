@@ -227,7 +227,14 @@ void PluginEditor::lireEtat (Pad::Etat& e)
                 p = { (derive::Gate::stepOn (s.motif, step) && pos - (double) step < s.duree) ? 1.0f : 0.0f, 0, 0, 0 };
                 break;
             }
-            case derive::Type::gatelibre: p = { processor.ouvertureGate3.load(), 0, 0, 0 }; break;
+            case derive::Type::gatelibre:
+            {
+                // la Gate 3 est a 100 % des 17 % de dosage : l'image s'eteint aussi fort que le son
+                const float k = e.k[(size_t) i], w = (float) derive::smooth01 (k * 6.0f);
+                const float ferme = w * (1.0f - processor.ouvertureGate3.load());
+                p = { k > 1.0e-3f ? juce::jlimit (0.0f, 1.0f, 1.0f - ferme / k) : 1.0f, 0, 0, 0 };
+                break;
+            }
         }
         liste.textes[(size_t) i] = decrire (i, s);
     }

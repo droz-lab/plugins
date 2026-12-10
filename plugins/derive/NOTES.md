@@ -94,3 +94,6 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
     Image de travail plafonnee a 640 px : a 2x (Retina) le dessin passait 45 a 65 ms par image (mesure logicielle).
   - Tests communs : 0 echec, 0 alerte. pluginval niveau 5 et 10 : OK (Linux). Charge : 2 a 3 % d'un coeur.
   - Outil : `Derive_apercu` (option `DERIVE_APERCU`) capture la fenetre avec du son et chronometre une image.
+- 2026-12-10, 0.2.1 : Gate 3 "pas assez marquee" (YoY). Elle hachait en proportion du dosage : hors du coeur de la
+  zone, ou en entrant, les trous n'etaient pas des silences. Maintenant 100 % d'effet des 17 % de dosage, comme le
+  Delai (meme courbe smooth01(k*6)). Le visuel s'eteint aussi fort. Prototype et plugin changes ensemble. Clics : 0.

@@ -195,8 +195,9 @@ class Visuel {
     }
     { // Gate 3 : libre, son ouverture vient du moteur
       const i = idx('gate3'), o = this.g3 === undefined ? 1 : this.g3;
-      noir = 1 - (1 - noir) * (1 - k[i] * (1 - o) * 0.92);
-      ouvert = Math.min(ouvert, 1 - k[i] * (1 - o));
+      const w = Math.min(1, k[i] * 6), ww = w * w * (3 - 2 * w); // 100 % des 17 % de dosage, comme le son
+      noir = 1 - (1 - noir) * (1 - ww * (1 - o) * 0.92);
+      ouvert = Math.min(ouvert, 1 - ww * (1 - o));
     }
     if (noir > 0.003) { g.fillStyle = 'rgba(14,15,17,' + noir.toFixed(3) + ')'; g.fillRect(0, 0, S, S); }
     return ouvert;

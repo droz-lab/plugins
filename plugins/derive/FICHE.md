@@ -50,7 +50,7 @@ bord du centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre
 | Stretch | pas de capture 1/4 -> 1/32 | grain 6 Hz (repetitions) -> 300 Hz (note metallique) |
 | Stretch 2 | grain 8 Hz -> 140 Hz (repetitions graves -> bourdon) | pas de capture 1/8, 1/8T, 1/16, 1/16T, 1/32 |
 | Gate | division 1/8 -> 1/32 | motif : hasard, 7/16, regulier, 5/8, 3/8 |
-| Gate 3 (libre, en Hz) | la vitesse derive seule (+/- 1 octave), coups plus courts | vitesse 90 Hz (presque une note) -> 0,3 Hz, atteinte en glissant (~0,4 s) : ralentissements organiques |
+| Gate 3 (libre, en Hz, 100 % d'effet des qu'on entre dans la zone : les trous sont des silences) | la vitesse derive seule (+/- 1 octave), coups plus courts | vitesse 90 Hz (presque une note) -> 0,3 Hz, atteinte en glissant (~0,4 s) : ralentissements organiques |
 | Gate 2 (regulier) | coups de 60 % -> 10 % du pas, secs | division 1/4 -> 1/16T |
 | Stutter | tranche 1/8 -> 1/64 (le roulement accelere) | hauteur par repetition -1,5 -> +1,5 dt |
 | Stutter 2 | repetitions hachees (jouees 100 -> 35 %), qui s'eteignent et descendent | tranche 1/4 -> 1/16T |

@@ -456,7 +456,8 @@ class GateLibre {
       this.ph += this.v * d / sr; if (this.ph >= 1) this.ph -= Math.floor(this.ph);
       const target = this.ph < duree ? 1 : 0;
       this.g = target + (this.g - target) * ag;
-      const gain = 1 - k[i] * (1 - this.g);
+      // 100 % d'effet des qu'on entre dans la zone (dosage 17 %) : les trous sont des vrais silences
+      const gain = 1 - smooth01(k[i] * 6) * (1 - this.g);
       L[i] *= gain; R[i] *= gain;
       ++this.t;
     }
