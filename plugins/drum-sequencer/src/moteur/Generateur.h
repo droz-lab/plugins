@@ -1061,7 +1061,7 @@ struct Calques
     int longueurFill = 4;                            // pas : 4 = 1 temps, 8 = une demi-mesure, 16 = la mesure
     int arc = 0;                                     // 0, 8 ou 16 mesures
     int arcForme = 0;                                // 0 montee, 1 montee sur la 2e moitie, 2 vague, 3 montee puis chute
-    float arcProfondeur = 0.2f;                      // deplacement du point Densite / Energie (+ et -)
+    double arcProfondeur = 0.2;                    // deplacement du point Densite / Energie (+ et -)
 };
 
 /** arcAt du prototype : -1..1 selon la mesure dans l'arc. */
@@ -1082,7 +1082,7 @@ inline double arcA (const Calques& cq, int bar) noexcept
 /** arcQ du prototype : deplacement du point Densite / Energie pour cette mesure, par pas de 5 %. */
 inline double arcQ (const Calques& cq, int bar) noexcept
 {
-    return cq.arc ? std::round (arcA (cq, bar) * cq.arcProfondeur * 20.0) / 20.0 : 0.0;
+    return cq.arc ? std::floor (arcA (cq, bar) * cq.arcProfondeur * 20.0 + 0.5) / 20.0 : 0.0; // Math.round du prototype
 }
 
 /** Motifs A et B deplaces par l'arc (ARCC du prototype), calcules a la demande, sans allocation. */

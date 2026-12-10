@@ -253,7 +253,7 @@ Calques calquesDe (const float* val) noexcept
     static constexpr int L[] = { 4, 8, 16 };
     c.longueurFill = L[juce::jlimit (0, 2, static_cast<int> (val[vLongueurFill]))];
     static constexpr int A[] = { 0, 8, 16 };
-    static constexpr float P[] = { 0.1f, 0.2f, 0.35f, 0.5f };
+    static constexpr double P[] = { 0.1, 0.2, 0.35, 0.5 };
     c.arc = A[juce::jlimit (0, 2, static_cast<int> (val[vArc]))];
     c.arcForme = juce::jlimit (0, 3, static_cast<int> (val[vArcForme]));
     c.arcProfondeur = P[juce::jlimit (0, 3, static_cast<int> (val[vArcProfondeur]))];
@@ -771,13 +771,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const auto oOn = offsetOf (on);
                 if (oOn >= 0 && oOn < numSamples && nbEv < maxEv)
                 {
-                    evs[(size_t) nbEv++] = { (int) oOn, v, K.note[v], vel, K.son[v], R.energie };
+                    evs[(size_t) nbEv++] = { (int) oOn, v, K.note[v], vel, K.son[v], static_cast<float> (R.energie) };
                     coups[(size_t) v].fetch_add (1, std::memory_order_relaxed);
                 }
                 const double off = on + gate;
                 const auto oOff = offsetOf (off);
                 if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
-                    evs[(size_t) nbEv++] = { (int) oOff, v, K.note[v], 0, K.son[v], R.energie };
+                    evs[(size_t) nbEv++] = { (int) oOff, v, K.note[v], 0, K.son[v], static_cast<float> (R.energie) };
             }
         }
     }

@@ -17,3 +17,11 @@ target_compile_definitions(${cible}_plugin_tests PRIVATE $<TARGET_PROPERTY:${cib
 target_include_directories(${cible}_plugin_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
 set_target_properties(${cible}_plugin_tests PROPERTIES FOLDER "plugins/${dossier}")
 add_test(NAME ${dossier}_plugin COMMAND ${cible}_plugin_tests)
+
+# Meme arithmetique sur toutes les machines (pas de multiplication-addition fusionnee) : le moteur
+# compare des seuils au prototype, une FMA peut basculer un arrondi. Le rendu reste deterministe.
+foreach(t ${cible} ${cible}_moteur_tests ${cible}_plugin_tests)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${t} PRIVATE -ffp-contract=off)
+    endif()
+endforeach()

@@ -243,7 +243,7 @@ int main()
     {
         const char* styles[] = { "Trap", "House", "Techno", "Rock", "Dubstep", "Drum & bass" };
         static constexpr int arcs[] = { 8, 16, 8, 16 }, formes[] = { 0, 2, 3, 1 }, longueurs[] = { 4, 16, 8, 16 };
-        static constexpr float profondeurs[] = { 0.2f, 0.35f, 0.5f, 0.2f };
+        static constexpr double profondeurs[] = { 0.2, 0.35, 0.5, 0.2 };
         int faux = 0, k = 0;
         for (const char* nom : styles)
             for (int cfg = 0; cfg < 4; ++cfg, ++k)
