@@ -98,8 +98,13 @@ public:
     {
         bool pleine = false;
         dds::Instantane contenu;
+        juce::String nom;  // par defaut : le style au moment du rangement
+        int couleur = 0;   // rang dans la palette des memoires
     };
-    static constexpr int nbMemoires = 16;
+    static constexpr int nbBanques = 4, nbMemoires = 16 * nbBanques; // banques A a D, 16 pads chacune
+    static constexpr int nbCouleursMemoire = 12;
+    void renommerMemoire (int i, const juce::String& nom);
+    void colorerMemoire (int i, int couleur);
     const Memoire& memoire (int i) const noexcept { return memoires[(size_t) i]; }
     void rangerMemoire (int i);
     /** Rappel : tout de suite a l'arret, sinon a la prochaine bascule (temps, mesure ou cycle). */

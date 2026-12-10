@@ -454,9 +454,27 @@ void PluginProcessor::rangerMemoire (int i)
 {
     if (i < 0 || i >= nbMemoires)
         return;
-    memoires[(size_t) i].pleine = true;
-    memoires[(size_t) i].contenu = instantane();
+    auto& m = memoires[(size_t) i];
+    if (! m.pleine)
+    {
+        m.nom = ddsui::nomsStyles()[static_cast<int> (apvts.getRawParameterValue ("style")->load())];
+        m.couleur = (i % 16) % nbCouleursMemoire;
+    }
+    m.pleine = true;
+    m.contenu = instantane();
     memoireActive = i;
+}
+
+void PluginProcessor::renommerMemoire (int i, const juce::String& nom)
+{
+    if (i >= 0 && i < nbMemoires && memoires[(size_t) i].pleine)
+        memoires[(size_t) i].nom = nom.trim().substring (0, 24);
+}
+
+void PluginProcessor::colorerMemoire (int i, int couleur)
+{
+    if (i >= 0 && i < nbMemoires)
+        memoires[(size_t) i].couleur = juce::jlimit (0, nbCouleursMemoire - 1, couleur);
 }
 
 void PluginProcessor::viderMemoire (int i)
@@ -939,6 +957,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             juce::ValueTree m ("MEMOIRE");
             m.setProperty ("rang", i, nullptr);
             m.setProperty ("contenu", juce::MemoryBlock (&memoires[(size_t) i].contenu, sizeof (dds::Instantane)).toBase64Encoding(), nullptr);
+            m.setProperty ("nom", memoires[(size_t) i].nom, nullptr);
+            m.setProperty ("couleur", memoires[(size_t) i].couleur, nullptr);
             mems.appendChild (m, nullptr);
         }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
@@ -976,6 +996,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         {
             std::memcpy (&memoires[(size_t) i].contenu, mb.getData(), sizeof (dds::Instantane));
             memoires[(size_t) i].pleine = true;
+            memoires[(size_t) i].nom = m.getProperty ("nom", "").toString();
+            memoires[(size_t) i].couleur = juce::jlimit (0, nbCouleursMemoire - 1, static_cast<int> (m.getProperty ("couleur", i % nbCouleursMemoire)));
         }
     }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);

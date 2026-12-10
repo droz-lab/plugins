@@ -7,10 +7,14 @@
 #include <array>
 #include <memory>
 
-/** La grille : 12 pistes x 16 pas de la mesure affichee, avec ses calques (variation, fill) et la tete de lecture.
-    On y ecrit a la main : clic = poser / enlever, glisser vertical = velocite (Maj = probabilite),
+/** Ce qu'un glisser vertical regle sur une note (comme « Glisser » dans le prototype). */
+enum class ModeGlisser { vel, prob, ecart, roll };
+
+/** La grille : en-tetes des pistes (couleur, nom, M, cadenas) et 12 pistes x 16 pas de la mesure affichee,
+    avec ses calques (variation, fill) et la tete de lecture. Rendu calque sur le prototype.
+    On y ecrit a la main : clic = poser / enlever, glisser vertical = velocite (ou le mode choisi),
     glisser horizontal = remplir la ligne, Ctrl + clic = roll, clic droit = effacer. */
-class Grille final : public droz::ui::Visual
+class Grille final : public droz::ui::Visual, public juce::TooltipClient
 {
 public:
     explicit Grille (PluginProcessor& p) : processor (p) {}
@@ -19,16 +23,19 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    juce::String getTooltip() override;
 
-    /** Rang d'une piste a l'ecran (avec les espaces entre groupes), pour placer les boutons M et les cadenas. */
     static juce::Rectangle<int> ligne (juce::Rectangle<int> zone, int v);
-    static constexpr int largeurNoms = 176, hauteurLigne = 28, espaceGroupe = 14;
+    static constexpr int largeurNoms = 200, hauteurLigne = 27, espaceGroupe = 18;
 
     int mesureAffichee = 0; // 0..3 dans le cycle
-    bool suivre = true;
+    bool suivre = true, voirVariations = true, voirFills = true;
+    ModeGlisser mode = ModeGlisser::vel;
+    int memVel = 100, memProb = 100; // valeurs des nouveaux pas (voyants Vel / Prob)
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
 
-    /** Mesure du cycle montree (0..3) et partie editee (0 = A, 1 = B). */
     int mesureVue() const;
     int partieVue() const;
 
@@ -36,7 +43,10 @@ private:
     void calculer();
     juce::Rectangle<float> rectCase (juce::Rectangle<int> zone, int v, int s) const;
     bool caseSous (juce::Point<int> p, int& v, int& s) const;
+    juce::Rectangle<int> boutonMuet (juce::Rectangle<int> zone, int v) const;
+    juce::Rectangle<int> boutonVerrou (juce::Rectangle<int> zone, int v) const;
     const dds::Pas& base (int partie, int v, int s) const { return (partie == 1 ? b : a).pistes[v].pas[s]; }
+    void dessinerNote (juce::Graphics&, juce::Rectangle<float> c, const dds::Pas& x, juce::Colour col, float alpha, bool trait) const;
 
     PluginProcessor& processor;
     dds::Reglages vu {};
@@ -45,36 +55,113 @@ private:
     dds::Motif a, b;
     dds::Kit kit;
 
-    // geste en cours
     enum class Geste { aucun, ajuster, peindre };
     Geste geste = Geste::aucun;
+    ModeGlisser modeGeste = ModeGlisser::vel;
     int gv = -1, gs = -1, partieGeste = 0, valeurDepart = 100, yDepart = 0;
-    bool bouge = false, ajout = true, proba = false;
+    bool bouge = false, ajout = true;
     bool visite[16] {};
-    int derniereVel = 100;
+    int survolV = -1, survolS = -1;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Grille)
 };
 
-/** Cadenas d'une piste : la piste garde ce qu'elle joue (mutation et style ne la touchent plus, ni variation ni fill). */
-class Cadenas final : public juce::Button
+/** Voyants « Vél » et « Prob » (comme XO) : valeur des nouveaux pas ; glisser verticalement ou molette. */
+class Voyants final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    Cadenas() : juce::Button ("verrou") {}
-    void paintButton (juce::Graphics&, bool over, bool down) override;
+    explicit Voyants (Grille& g) : grille (g) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    int cible (juce::Point<float> p) const { return p.x < getWidth() * 0.45f ? 0 : 1; }
+    Grille& grille;
+    int enCours = -1, depart = 0;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Voyants)
 };
 
-/** 16 memoires : case vide = ranger ; case pleine = rappeler (a la bascule) ; Maj + clic = ecraser ; clic droit = menu. */
+/** Une rangee de cases numerotees 1 a 5 : la dose (remplie jusqu'au niveau) ou l'intensite (escalier). */
+class Echelle final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Echelle (PluginProcessor& p, const char* id, bool escalier) : processor (p), parametre (id), enEscalier (escalier) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent& e) override { mouseDown (e); }
+    int valeur() const;
+
+private:
+    juce::Rectangle<float> caseN (int i) const;
+    PluginProcessor& processor;
+    const char* parametre;
+    bool enEscalier;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Echelle)
+};
+
+/** Pad XY des gestes : deux parametres a la fois (Forme : Complexite / Symetrie ; Montee : Densite / Energie). */
+class PadXY final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PadXY (PluginProcessor& p, const char* idX, const char* idY, const char* nomX, const char* nomY)
+        : processor (p), px (idX), py (idY), nx (nomX), ny (nomY) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+
+private:
+    juce::Rectangle<float> zone() const { return getLocalBounds().toFloat().reduced (1.0f); }
+    void regler (juce::Point<float> p);
+    PluginProcessor& processor;
+    const char *px, *py, *nx, *ny;
+    bool tire = false;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PadXY)
+};
+
+/** Banques A a D et 16 pads : vide = ranger ; plein = rappeler (a la bascule) ; Maj + clic = ecraser ;
+    Alt + clic = vider ; pastille = couleur ; double-clic ou clic droit = renommer et menu. */
 class PadsMemoire final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     explicit PadsMemoire (PluginProcessor& p) : processor (p) {}
     void paint (juce::Graphics&) override;
     void mouseUp (const juce::MouseEvent&) override;
-    juce::Rectangle<float> pad (int i) const;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    int banque = 0;
 
 private:
+    juce::Rectangle<float> pad (int i) const;
+    juce::Rectangle<float> boutonBanque (int k) const;
+    juce::Rectangle<float> pastille (int i) const { return pad (i).removeFromTop (24.0f).removeFromRight (24.0f).reduced (3.0f); }
+    void renommer (int m);
+    void choisirCouleur (int m);
     PluginProcessor& processor;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PadsMemoire)
+};
+
+/** Bouton au style du prototype : gris quand il est allume (ou la couleur donnee), texte en capitales. */
+class Bouton : public juce::TextButton
+{
+public:
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+    juce::Colour fondOn { 0xff4a525b }, bordOn { 0xffc9ced3 }, texteOn { juce::Colours::white };
+    juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
+    juce::Colour pastille { juce::Colours::transparentBlack }; // petit carre de couleur avant le texte (calques)
+};
+
+/** Petit bouton icone (annuler / retablir). */
+class Icone final : public juce::Button
+{
+public:
+    explicit Icone (bool retablir) : juce::Button (retablir ? "retablir" : "annuler"), versLaDroite (retablir) {}
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+
+private:
+    bool versLaDroite;
 };
 
 /** Tout le contenu, dessine a sa taille de base puis mis a l'echelle d'un bloc par l'editeur. */
@@ -100,34 +187,39 @@ private:
     void choisirValeur (const char* id, int valeur);
     juce::Rectangle<int> caseMesure (int i) const;
     void majBoutons();
+    void montrerOnglet (int onglet);
 
     PluginProcessor& processor;
     droz::ui::LookAndFeel look;
 
     juce::ComboBox styleBox, formeBox, tailleBox;
     std::unique_ptr<ComboAttachment> styleAttachment, formeAttachment;
+    Icone annulerB { false }, retablirB { true };
 
-    std::array<juce::TextButton, 4> varBoutons, fillBoutons;
+    std::array<Bouton, 4> varBoutons, fillBoutons;
     std::array<std::unique_ptr<ButtonAttachment>, 4> varAttachments, fillAttachments;
-    juce::ToggleButton suivre;
 
+    std::array<Bouton, 4> modes;
+    Bouton copierB, effacerB, suivreB, calqueVar, calqueFill;
     Grille grille;
-    std::array<juce::TextButton, dds::nbPistes> muets;
-    std::array<Cadenas, dds::nbPistes> cadenas;
-    juce::TextButton annulerB, retablirB, copierAB, copierBA, effacerB;
-    PadsMemoire pads;
-    std::array<juce::TextButton, 3> bascules;
-    std::array<std::unique_ptr<ButtonAttachment>, dds::nbPistes> muetAttachments;
+    Voyants voyants { grille };
 
-    std::array<juce::TextButton, 5> doses, intensites;
-    juce::TextButton muterBouton;
+    Echelle dose, intensite;
+    Bouton muterBouton;
+    std::array<Bouton, 3> bascules;
+
+    Bouton ongletMemoires, ongletJeu;
+    int onglet = 0;
+    PadsMemoire pads;
+
+    PadXY forme, montee;
 
     struct Potard
     {
         std::unique_ptr<droz::ui::Knob> knob;
         std::unique_ptr<SliderAttachment> attachment;
     };
-    std::array<Potard, 8> potards;
+    std::array<Potard, 4> potards;
 
     juce::ToggleButton fills, ecoute;
     std::unique_ptr<ButtonAttachment> fillsAttachment, ecouteAttachment;

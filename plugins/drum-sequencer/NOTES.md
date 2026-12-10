@@ -16,6 +16,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.2.0 (2026-12-10, « aussi bien que le prototype », bloc 1) : édition à la souris sur la grille (pas écrits respectés par le générateur comme les edits du prototype, petit point orange), cadenas par piste (copie figée A et B, ni variation ni fill), annuler/rétablir (notes, verrous, mutations, style, mémoires), copier A↔B, effacer mes notes, 16 mémoires avec bascule quantisée Temps/Mesure/Cycle (paramètre `bascule`), états gardés (éditions et mémoires dans l'état du plugin). Tests ajoutés : édition + annuler, verrou contre mutation, bascule pile à la mesure suivante. Fenêtre 1120 x 900.
 
+0.3.0 (2026-12-10, Zomban : « coller au prototype au max ») : grille redessinée comme le prototype (couleurs de piste du prototype, cases arrondies, notes avec liseré, rolls en barres, moustache d'écart, calques en pointillés cyan/violet, tête de lecture lumineuse, cadenas = SVG du prototype, boutons M/cadenas dessinés dans la grille), voyants Vél / Prob, modes Glisser (Vél, Prob, Écart, Roll), 4 banques x 16 mémoires avec noms et couleurs (palette du prototype), onglets Mémoires / Jeu, bloc Mutation façon prototype (dose en cases, escalier d'intensité, ambre), pads XY Forme et Montée. Couleurs du prototype gardées dans `pal` (PluginEditor.cpp) : à proposer à droz::ui (PR commun:) avant la 1.0.
+
 ## Décisions
 
 - Génération dans le fil audio quand un réglage change : le moteur n'alloue rien (tableaux fixes), quelques dizaines de µs. Pas de verrou.
@@ -25,7 +27,7 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 ## A faire (ordre proposé)
 
-1. Fait en 0.2 : édition, verrous, 16 mémoires et bascule. Reste : banques A-D, noms et couleurs des mémoires, pads XY.
+1. Fait en 0.2-0.3 : édition, verrous, mémoires (banques, noms, couleurs), bascule, pads XY. Reste : solo, dés par piste, réglages par piste (engrenage), conditions.
 3. Glisser un clip MIDI (cycle, partie, piste) vers le DAW, façon XO.
 4. Arc (montée, vague, chute, montée sur la 2e moitié) avec fill de fin d'arc deux fois plus long.
 5. Courbes CC et pitch (hats trap, percus mélodiques).
