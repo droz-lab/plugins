@@ -3,6 +3,9 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 
+#include "Moteur.h"
+
+#include <array>
 #include <atomic>
 
 class PluginProcessor final : public juce::AudioProcessor
@@ -23,7 +26,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    double getTailLengthSeconds() const override { return 0.1; }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -37,13 +40,33 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 420 }, editorHeight { 260 };
+    std::atomic<int> editorWidth { 1000 }, editorHeight { 720 };
+
+    // Ce que le visuel lit (jamais de verrou cote audio).
+    std::array<std::atomic<float>, derive::nZones> dosages {};
+    std::atomic<double> noires { 0.0 }, tempo { 120.0 };
+    std::atomic<float> ouvertureGate3 { 1.0f };
+    std::atomic<bool> sonPresent { false };
+
+    static constexpr int tailleOnde = 1024;
+    /** Copie de la forme d'onde de sortie (mono) : renvoie false si elle n'a pas pu etre lue cette fois. */
+    bool lireOnde (std::array<float, tailleOnde>& dest) const;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
-    std::atomic<float>* gainDb = nullptr;
-    droz::Smoother gain;
+    std::atomic<float>* pX = nullptr;
+    std::atomic<float>* pY = nullptr;
+    std::atomic<float>* pMix = nullptr;
+    std::atomic<float>* pSortie = nullptr;
+
+    derive::Moteur moteur;
+    juce::AudioBuffer<float> mono; // entree mono dupliquee, reservee dans prepareToPlay
+
+    std::array<float, tailleOnde> ondeAudio {};
+    int ondePos = 0;
+    std::array<float, tailleOnde> ondePartagee {};
+    mutable juce::SpinLock verrouOnde;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

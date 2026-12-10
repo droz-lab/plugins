@@ -82,3 +82,15 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
   visuels qui suivent le son). Seul le haut (bandeau, titre, logo Droz) suit la charte. Pour rester dans les regles,
   le pad sera ajoute a droz::ui par une PR `commun:` dont la PR derive dependra.
 - 2026-12-10 : nom choisi par YoY : "Derive" (plus "Droz Derive"). Cible renommee Derive (pas encore sorti, donc permis).
+- 2026-12-10, plugin 0.2.0 : premier VST3, traduction du prototype 0.8 (`src/Moteur.h`, C++ pur, sans JUCE).
+  - Meme son : a point fixe, ecart au prototype 30 a 70 dB sous le signal (Crush et Gate 3 vers -30 dB, ils sont
+    chaotiques : un ecart d'arrondi y grandit). Attention en comparant : sur une frontiere de cran (profondeur 0,5
+    pile), un arrondi du parametre en float fait changer de cran ; tester a cote (r 0,31 au lieu de 0,30).
+  - Travail par sous-blocs de 32 echantillons cales sur le temps absolu (le prototype les calait sur chaque appel) :
+    le rendu ne depend plus de la taille des blocs de l'hote. Compensation de volume mesuree echantillon par echantillon.
+  - Position de l'hote lue a chaque bloc quand il joue (recale Stutter, Stretch, Gate) ; arret : horloge interne.
+  - Maintien / Retour : le retour au centre est anime par la fenetre (comme le prototype). Fenetre fermee : pas de retour.
+  - Interface : en-tete et cadres a la charte, pad identique au prototype via `droz::ui::PadDerive` (PR `commun:`).
+    Image de travail plafonnee a 640 px : a 2x (Retina) le dessin passait 45 a 65 ms par image (mesure logicielle).
+  - Tests communs : 0 echec, 0 alerte. pluginval niveau 5 et 10 : OK (Linux). Charge : 2 a 3 % d'un coeur.
+  - Outil : `Derive_apercu` (option `DERIVE_APERCU`) capture la fenetre avec du son et chronometre une image.

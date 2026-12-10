@@ -3,7 +3,7 @@
 <!--
 La fiche se remplit AVANT le code et fait foi : si le plugin change, la fiche change dans la meme PR.
 Regles et exemples : docs/METHODE.md. Ce que l'assistant a du supposer se note "SUPPOSE : ...".
-Etat : le son se cherche dans le prototype HTML (prototype/), le plugin JUCE suivra en traduisant ce moteur.
+Etat : le son s'est cherche dans le prototype HTML (prototype/) ; le plugin JUCE (src/Moteur.h) en est la traduction.
 -->
 
 ## Intention
@@ -40,8 +40,10 @@ Aucun reglage d'effet a cote du pad : tout le son est dans le pad. La facade se 
 | `mix` | Mix | 0 a 100 % | 100 % | a 0 le son d'origine, a 100 le son traite seul |
 | `sortie` | Sortie | -24 a +12 dB | 0 dB | le niveau final |
 
-Ce que le point regle dans chaque zone (pas des parametres de l'hote : ils decoulent de X et Y). Profondeur : du bord du
-centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans le sens des aiguilles d'une montre.
+## Carte du pad
+
+Ce que le point regle dans chaque zone. Ce ne sont pas des parametres de l'hote : ils decoulent de X et Y. Profondeur : du
+bord du centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans le sens des aiguilles d'une montre.
 
 | Zone | Profondeur (on s'eloigne du centre) | Balayage (on tourne dans la zone) |
 |---|---|---|
@@ -58,37 +60,47 @@ centre (0) au bord du pad (1). Balayage : d'un bord de la zone a l'autre, dans l
 | Crush | 10 -> 1,5 bits | frequence 12 kHz -> 500 Hz |
 | Delai (court, libre) | feedback 30 -> 95 % : du flanger fige a la resonance ou aux echos qui chantent | temps 0,4 ms (resonance aigue) -> 60 ms (echo court), sur tout le coeur de la zone ; le temps glisse en ~60 ms, la note glisse avec |
 
+## Interface
+
+En-tete, pied, cadres et potards : charte Droz (`droz::ui`). Le pad garde exactement le design du prototype, a la demande
+de YoY (2026-12-10) : il est devenu une brique commune, `droz::ui::PadDerive` (`libs/droz_ui/include/droz/pad_derive.h`,
+PR `commun:`), plutot qu'une exception dans le plugin. A droite : la facade (Maintien, Retour, Mix, Sortie) et la liste
+"Ce que fait chaque zone" (dosage et reglage en cours de chaque zone), qui clignote avec les gates.
+
 Pad : fond noir, chaque zone a sa geometrie en traits fins (rayons, arcs, damier, anneaux, cercles, tunnel de triangles,
 tapis et triangle de Sierpinski, trame, dents de scie, spirale), une fractale de polygones qui tourne au tempo au centre,
-l'onde enroulee en anneau orange. Pas de couleurs : gris et l'orange Droz pour ce qui joue.
+l'onde enroulee en anneau orange. Pas de couleurs : gris et l'orange Droz pour ce qui joue. On clique et on glisse sur le
+pad ; double-clic : retour au centre. Maintien eteint : au lacher, le point revient au centre en Retour ms (anime par la
+fenetre : fenetre fermee, il reste ou il est). Image de travail plafonnee a 640 px pour tenir 30 images par seconde.
 
 Visuel : l'image du pad subit les memes effets, au meme dosage, dans le meme ordre et cale au tempo (Crush pixelise,
 Stretch etire une tranche figee, Stutter repete en mosaique ou en bandes, Gate clignote, Filtre floute, detoure ou ne
-garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Delai resonne en tunnel de copies emboitees). Le reste de la fenetre suit plus legerement.
+garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Delai resonne en tunnel de copies emboitees). La liste a droite suit les gates.
 
 ## Cas limites
 
-- Silence en entree, puis reprise du son : les effets a memoire (stretch, stutter, smear) rejouent du silence puis capturent le son au pas suivant. Retour au silence en moins de 2 s.
+- Silence en entree, puis reprise du son : les effets a memoire (stretch, stutter, delai) rejouent du silence puis capturent le son au pas suivant. Retour au silence en moins de 2 s.
 - Niveau d'entree a 0 dBFS, reglages au maximum : le limiteur de securite tient 0 dBFS, aucune valeur non finie.
 - Transport arrete, boucle, saut de position, changement de tempo : les effets cales recalent leur pas sur la position recue (le stretch et le stutter capturent au pas suivant). Arret : horloge interne.
 - Automation rapide de X et Y : point lisse 30 ms, dosages en rampe, pas de clic.
-- 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : tout est exprime en Hz, secondes et noires. Mono : le canal est recopie a droite.
+- 44,1 a 192 kHz, blocs de toute taille, mono : tout est exprime en Hz, secondes et noires. Le moteur travaille par paquets de 32 echantillons cales sur le temps absolu : le rendu ne depend pas de la taille des blocs. Mono : le canal est traite comme une stereo identique, on garde la gauche.
 
 ## Qualite attendue
 
 - Delai : 100 % wet des 17 % de dosage, la sortie ne contient que le signal retarde (pas de phasing avec le sec). Feedback sature dans la boucle (tanh) et coupe-haut a 9 kHz : il chante sans jamais s'emballer.
-- Repliement : les deux Disto (tanh, repli) et le Crush en creent. Le crush le veut (c'est son son). Les Disto : SUPPOSE suréchantillonnage 2x dans le plugin, pas dans le prototype.
-- Charge : prototype a environ 1/14 du temps reel sur un coeur en JavaScript. Cible plugin : moins de 15 % d'un coeur.
+- Repliement : les deux Disto (tanh, repli) et le Crush en creent. Le crush le veut (c'est son son). Les Disto : pas de surechantillonnage en 0.x, pour sonner comme le prototype. SUPPOSE : a ajouter (2x) avant la 1.0.0 si l'oreille le demande.
+- Charge : plugin a 2 a 3 % d'un coeur a 48 kHz, point dans n'importe quelle zone (machine de test). Cible : moins de 15 %.
 - Latence : nulle.
-- Position neutre (point au centre) : le son ressort identique au bit pres (verifie par `prototype/rendu.js`).
-- Deterministe : aleatoire seme (hasard du gate, diffusion du smear).
+- Position neutre (point au centre) : le son ressort identique (verifie par `prototype/rendu.js` et le test "taille de bloc").
+- Deterministe : aleatoire seme (hasard du gate, derive de la Gate 3).
 
 ## Comment on verifie
 
 - `node plugins/derive/prototype/clics.js` : un sinus traverse chaque zone, point fixe puis balaye ; compte les sauts plus grands que 4 fois ceux du sinus. Sans `--compense` (la compensation monterait le sinus et fausserait la mesure). Attendu : 0 en point fixe hors Crush et Disto (dont les marches et fronts raides sont le son).
 - `node plugins/derive/prototype/rendu.js <dossier> [boucle.wav]` : rend le son sec, chaque zone au plein et une balade en spirale de 32 s, et verifie que le centre est neutre et qu'aucune valeur non finie ne sort.
 - A l'oreille, dans le prototype : balade lente d'une zone a sa voisine, pas de saut ni de clic. Retour au centre : son propre.
-- Plugin : tests communs, pluginval, et les memes rendus compares a ceux du prototype.
+- Plugin : tests communs, pluginval, et le meme son que le prototype : a point fixe dans chaque zone, l'ecart entre le rendu du plugin (`Derive_outil rendu`) et celui du prototype reste 30 a 70 dB sous le signal (Crush et Gate 3, plus chaotiques, vers -30 dB).
+- Captures avec du son : `cmake -DDERIVE_APERCU=ON`, puis `Derive_apercu <boucle.wav> <image.png> <x> <y>` (donne aussi le temps de dessin d'une image).
 
 ## Hors perimetre
 
@@ -99,6 +111,5 @@ garde qu'une bande, Disto sature, tremble et inverse les couleurs au repli, Dela
 
 ## Questions ouvertes
 
-- SUPPOSE : la carte a 10 zones et l'ordre des voisins (voir Signal). YoY a demande des doubles de Stretch, Gate, Stutter et un Filtre et une Disto separes ; Filtre + Disto est garde. Puis un Delai court resonant, place entre Filtre et Stutter. Les voisins se melangent : choisir les voisins, c'est choisir les melanges.
-- A DECIDER (commun) : la charte interdit les degrades, or le pad en couleurs degradees est l'idee du plugin. A proposer en PR `commun:` (un pad de zones dans `droz::ui`) avant de faire l'interface JUCE.
+- SUPPOSE : la carte a 12 zones et l'ordre des voisins (voir Signal). YoY a demande des doubles de Stretch, Gate, Stutter et un Filtre et une Disto separes ; Filtre + Disto est garde. Puis un Delai court resonant, place entre Filtre et Stutter. Les voisins se melangent : choisir les voisins, c'est choisir les melanges.
 - SUPPOSE : gates compensees a moitie seulement. Sur la boucle de test, toutes les zones sortent entre -1,9 et 0 dB du son d'origine.
