@@ -101,6 +101,8 @@ public:
     void effacerEditions();
     void verrouiller (int v, bool on);
     bool verrouillee (int v) const noexcept { return editionsUI.verrou[v]; }
+    /** De de la piste : nouvelle graine pour cette piste (ses pas ecrits en A sont effaces), comme le prototype. */
+    void tirerPiste (int v);
     void copierPartie (int depuis); // A -> B (0) ou B -> A (1), pistes non verrouillees
 
     // Onglet Jeu (fil de l'interface)

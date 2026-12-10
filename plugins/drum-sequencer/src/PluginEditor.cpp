@@ -152,6 +152,11 @@ juce::Rectangle<int> Grille::boutonMuet (juce::Rectangle<int> zone, int v) const
     return boutonVerrou (zone, v).translated (-28, 0);
 }
 
+juce::Rectangle<int> Grille::boutonDe (juce::Rectangle<int> zone, int v) const
+{
+    return boutonVerrou (zone, v).translated (-56, 0);
+}
+
 bool Grille::caseSous (juce::Point<int> p, int& v, int& s) const
 {
     const auto zone = getLocalBounds().reduced (1);
@@ -179,7 +184,9 @@ juce::String Grille::getTooltip()
     {
         if (boutonMuet (zone, v).contains (p))
             return fr ("Couper la piste (rien n'est envoyé en MIDI).");
-        if (ligne (zone, v).withWidth (largeurNoms - 66).contains (p))
+        if (boutonDe (zone, v).contains (p))
+            return fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
+        if (ligne (zone, v).withWidth (largeurNoms - 94).contains (p))
             return fr ("Glisser le nom de la piste dans le DAW : son clip MIDI (le cycle, avec variations et fills).");
         if (boutonVerrou (zone, v).contains (p))
             return fr ("Verrouiller : la piste garde exactement ce qu'elle joue. Mutation, style, variations et fills ne la touchent plus.");
@@ -228,6 +235,13 @@ void Grille::mouseDown (const juce::MouseEvent& e)
             repaint();
             return;
         }
+        if (boutonDe (zone, v).contains (e.getPosition()))
+        {
+            processor.tirerPiste (v);
+            calculer();
+            repaint();
+            return;
+        }
         if (boutonVerrou (zone, v).contains (e.getPosition()))
         {
             processor.verrouiller (v, ! processor.verrouillee (v));
@@ -239,7 +253,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
 
     pisteTiree = -1;
     for (int pv = 0; pv < dds::nbPistes; ++pv)
-        if (ligne (zone, pv).withWidth (largeurNoms - 66).contains (e.getPosition()))
+        if (ligne (zone, pv).withWidth (largeurNoms - 94).contains (e.getPosition()))
             pisteTiree = pv; // glisser le nom : le clip de la piste
     if (pisteTiree >= 0)
         return;
@@ -444,13 +458,25 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.fillRoundedRectangle ((float) l.getX() + 6, (float) l.getCentreY() - 9.0f, 3.0f, 18.0f, 1.5f);
         g.setColour (muet ? colours::dim : colours::text);
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (ddsui::nomPiste (kit, v), l.getX() + 16, l.getY(), largeurNoms - 16 - 66, l.getHeight(), juce::Justification::centredLeft, true);
+        g.drawText (ddsui::nomPiste (kit, v), l.getX() + 16, l.getY(), largeurNoms - 16 - 94, l.getHeight(), juce::Justification::centredLeft, true);
         const auto bm = boutonMuet (zone, v).toFloat(), bv = boutonVerrou (zone, v).toFloat();
         fondBouton (g, bm, muet, bm.contains (souris.toFloat()));
         g.setColour (muet ? juce::Colours::white : colours::dim);
         g.setFont (droz::ui::caps (9.5f));
         g.drawText ("M", bm, juce::Justification::centred);
         fondBouton (g, bv, verrou, bv.contains (souris.toFloat()));
+        if (! verrou)
+        {
+            const auto bd = boutonDe (zone, v).toFloat();
+            if (bd.contains (souris.toFloat()))
+                fondBouton (g, bd, false, true);
+            const auto d = bd.withSizeKeepingCentre (11.0f, 11.0f);
+            g.setColour (colours::dim);
+            g.drawRoundedRectangle (d, 2.0f, 1.1f);
+            const float k = d.getWidth() / 4.0f;
+            for (const auto pt : { juce::Point<float> (1, 1), juce::Point<float> (3, 1), juce::Point<float> (2, 2), juce::Point<float> (1, 3), juce::Point<float> (3, 3) })
+                g.fillEllipse (d.getX() + pt.x * k - 1.0f, d.getY() + pt.y * k - 1.0f, 2.0f, 2.0f);
+        }
         dessinerCadenas (g, bv.withSizeKeepingCentre (12.0f, 12.0f), verrou, verrou ? juce::Colours::white : colours::dim);
 
         const float alphaPiste = muet ? 0.35f : 1.0f;
@@ -1723,6 +1749,18 @@ Contenu::Contenu (PluginProcessor& p)
     forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus symétrique. Double-clic : milieu."));
     montee.setTooltip (fr ("Montée : vers la droite plus dense, vers le haut plus d'énergie (vélocités, open hats, accents). Double-clic : défaut."));
     montee.montrerArc = true;
+    // des des gestes : comme le prototype, chaque axe tire entre 10 et 90 %
+    const auto deGestes = [this] (const char* x, const char* y) {
+        auto& r = juce::Random::getSystemRandom();
+        regler (processor, x, static_cast<float> (juce::roundToInt ((0.1 + 0.8 * r.nextDouble()) * 100.0)));
+        regler (processor, y, static_cast<float> (juce::roundToInt ((0.1 + 0.8 * r.nextDouble()) * 100.0)));
+    };
+    deForme.setTooltip (fr ("Forme au dé (Complexité et Symétrie)."));
+    deForme.onClick = [deGestes] { deGestes ("complexite", "symetrie"); };
+    deMontee.setTooltip (fr ("Montée au dé (Densité et Énergie)."));
+    deMontee.onClick = [deGestes] { deGestes ("densite", "energie"); };
+    addAndMakeVisible (deForme);
+    addAndMakeVisible (deMontee);
     addAndMakeVisible (forme);
     addAndMakeVisible (montee);
 
@@ -2117,6 +2155,8 @@ void Contenu::resized()
     const int gw = (zoneGestes.getWidth() - 24 - 12) / 2;
     forme.setBounds (zoneGestes.getX() + 12, zoneGestes.getY() + 46, gw, 140);
     montee.setBounds (zoneGestes.getX() + 12 + gw + 12, zoneGestes.getY() + 46, gw, 140);
+    deForme.setBounds (forme.getRight() - 22, zoneGestes.getY() + 22, 22, 22);
+    deMontee.setBounds (montee.getRight() - 22, zoneGestes.getY() + 22, 22, 22);
 }
 
 //==============================================================================

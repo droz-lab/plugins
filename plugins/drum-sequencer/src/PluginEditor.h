@@ -46,6 +46,7 @@ private:
     bool caseSous (juce::Point<int> p, int& v, int& s) const;
     juce::Rectangle<int> boutonMuet (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonVerrou (juce::Rectangle<int> zone, int v) const;
+    juce::Rectangle<int> boutonDe (juce::Rectangle<int> zone, int v) const;
     const dds::Pas& base (int partie, int v, int s) const { return (partie == 1 ? b : a).pistes[v].pas[s]; }
     void dessinerNote (juce::Graphics&, juce::Rectangle<float> c, const dds::Pas& x, juce::Colour col, float alpha, bool trait) const;
 
@@ -350,6 +351,7 @@ private:
     PadsMemoire pads;
 
     PadXY forme, montee;
+    BoutonIcone deForme { BoutonIcone::de }, deMontee { BoutonIcone::de };
 
     PanneauJeu jeu { processor };
     BoutonIcone prefsB { BoutonIcone::engrenage };

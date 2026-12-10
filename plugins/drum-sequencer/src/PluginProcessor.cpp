@@ -520,6 +520,18 @@ void PluginProcessor::verrouiller (int v, bool on)
     publierEditions();
 }
 
+void PluginProcessor::tirerPiste (int v)
+{
+    if (v < 0 || v >= dds::nbPistes || editionsUI.verrou[v])
+        return;
+    pousserAnnulation();
+    decalage[(size_t) v] = 1 + juce::Random::getSystemRandom().nextInt (9999);
+    for (int s = 0; s < 16; ++s)
+        editionsUI.def[0][v][s] = 0;
+    publierEditions();
+    memoireActive = -1;
+}
+
 void PluginProcessor::verrouillerFill()
 {
     pousserAnnulation();
