@@ -3,7 +3,7 @@
   "cible": "Derive",
   "code": "Dro3",
   "type": "effet",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "auteur": "yoy",
   "description": "Pad XY geant de glitch : douze zones d'effets qui se fondent (stretch, gate, stutter, crush, filtre, disto, delai court), tout se joue en promenant un point"
 }

@@ -563,7 +563,8 @@ public:
             ph += v * dd / sr; if (ph >= 1) ph -= std::floor (ph);
             const double target = ph < duree ? 1 : 0;
             g = target + (g - target) * ag;
-            const double gain = 1 - k[i] * (1 - g);
+            // 100 % d'effet des qu'on entre dans la zone (dosage 17 %) : les trous sont des vrais silences
+            const double gain = 1 - smooth01 (k[i] * 6) * (1 - g);
             L[i] = (float) (L[i] * gain); R[i] = (float) (R[i] * gain);
             ++t;
         }
