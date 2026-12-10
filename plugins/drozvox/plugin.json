@@ -1,0 +1,9 @@
+{
+  "nom": "Droz Vox",
+  "cible": "DrozVox",
+  "code": "Dro4",
+  "type": "effet",
+  "version": "0.1.0",
+  "auteur": "yoy",
+  "description": "Chaine voix complete : autotune temps reel, 4 harmonies, EQ dynamique, de-esser, compression, multibande, doubleur, reverbe"
+}
