@@ -28,21 +28,21 @@ Timbre timbreDe (const char* son)
     if (is ("snare")) return { 190, 150, 0.10, 0, 0.35f, 0.10f, 1, 0.55f, 0.18f, 2, 1900, 0.8, 0.5f };
     if (is ("ch")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.5f, 0.045f, 1, 7500, 0.7, 0.62f };
     if (is ("ch2")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.5f, 0.03f, 1, 9500, 0.7, 0.38f };
-    if (is ("oh")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.4f, 0.32f, 1, 7000, 0.7, 0.6f };
-    if (is ("ride")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.3f, 0.7f, 1, 6000, 0.7, 0.35f };
+    if (is ("oh")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.36f, 0.26f, 1, 7000, 0.7, 0.6f };
+    if (is ("ride")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.26f, 0.45f, 2, 5200, 1.1, 0.35f };
     if (is ("shk")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.5f, 0.07f, 2, 6000, 1.2, 0.7f };
     if (is ("clap")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.5f, 0.16f, 2, 1400, 1.5, 0.45f };
     if (is ("conga")) return { 330, 240, 0.04, 0, 0.7f, 0.22f, 0, 0, 0, 0, 0, 0.7, 0.3f };
-    if (is ("bell")) return { 540, 540, 1, 800, 0.12f, 0.18f, 2, 0, 0, 0, 0, 0.7, 0.66f };
+    if (is ("bell")) return { 540, 540, 1, 800, 0.12f, 0.16f, 1, 0, 0, 0, 0, 0.7, 0.66f };
     if (is ("rim") || is ("rim2")) return { 1700, 1700, 1, 0, 0.35f, 0.03f, 1, 0.3f, 0.02f, 2, 3000, 2, 0.4f };
     if (is ("tom")) return { 160, 105, 0.15, 0, 0.8f, 0.30f, 0, 0, 0, 0, 0, 0.7, 0.42f };
     if (is ("tomh")) return { 240, 160, 0.12, 0, 0.8f, 0.28f, 0, 0, 0, 0, 0, 0.7, 0.6f };
     if (is ("toml")) return { 115, 72, 0.14, 0, 0.9f, 0.45f, 0, 0, 0, 0, 0, 0.7, 0.35f };
-    if (is ("crash")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.35f, 1.4f, 1, 5000, 0.6, 0.6f };
+    if (is ("crash")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.3f, 0.9f, 1, 4500, 0.7, 0.6f };
     if (is ("tamb")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.45f, 0.12f, 1, 8000, 0.8, 0.72f };
     if (is ("cab")) return { 0, 0, 1, 0, 0, 0.01f, 0, 0.55f, 0.05f, 1, 9000, 1, 0.3f };
     if (is ("wood")) return { 1100, 900, 0.01, 0, 0.5f, 0.06f, 0, 0, 0, 0, 0, 0.7, 0.68f };
-    if (is ("tri")) return { 4200, 4200, 1, 6100, 0.18f, 0.9f, 0, 0, 0, 0, 0, 0.7, 0.7f };
+    if (is ("tri")) return { 4200, 4200, 1, 6100, 0.14f, 0.6f, 0, 0, 0, 0, 0, 0.7, 0.7f };
     if (is ("clave")) return { 2500, 2450, 0.01, 0, 0.55f, 0.07f, 0, 0, 0, 0, 0, 0.7, 0.32f };
     if (is ("ka")) return { 720, 600, 0.02, 0, 0.45f, 0.05f, 1, 0.3f, 0.025f, 2, 4000, 1.5, 0.6f };
     if (is ("doum")) return { 120, 80, 0.10, 0, 0.85f, 0.35f, 0, 0, 0, 0, 0, 0.7, 0.45f };
@@ -357,6 +357,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const double swing = (pSwing->load() / 100.0 * 2.0 - 1.0) * 0.25;
     const double humainMs = pHumain->load();
     const auto& st = dds::styleDuRang (courant.style);
+    // Energie : en plus du groove (accents, open hats), elle regle toute la dynamique.
+    // 0 % : vélocités a 35 %, tres doux ; 50 % : telles quelles ; 100 % : +20 %.
+    const double gainEnergie = courant.energie < 0.5 ? 0.35 + 1.3 * courant.energie : 1.0 + 0.4 * (courant.energie - 0.5);
     const double secParPpq = 60.0 / bpm;
     const auto premier = static_cast<int64_t> (std::floor (ppq0 * 4.0)) - 4;
     const auto dernier = static_cast<int64_t> (std::floor (ppq1 * 4.0)) + 1;
@@ -382,7 +385,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 continue;
             if (x.prob < 100 && dds::hash (static_cast<int64_t> (courant.graine), cle, v * 64 + s, 31) >= x.prob / 100.0 * (x.ajout ? 1.0 : va))
                 continue;
-            const double vel0 = dds::borne (x.vel + (dds::hash (static_cast<int64_t> (courant.graine), n, v, 41) * 2 - 1) * x.ecart, 1, 127);
+            const double vel0 = dds::borne ((x.vel + (dds::hash (static_cast<int64_t> (courant.graine), n, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
             const double hu = std::max (0.0, dds::hash (n, v, 43) * 2 - 1) * humainMs * st.humain / 1000.0;
             const double tc = st.toucher[v] / 1000.0 * std::min (1.5, humainMs / 6.0);
             const double t0 = stepPpq + (hu + tc) / secParPpq;
@@ -455,10 +458,18 @@ void PluginProcessor::declencher (int v, float vel)
     vx.filtre = t.filtre;
     vx.pan = t.pan;
     vx.claque = std::strcmp (kit.son[v], "clap") == 0 ? 3 : 0;
+    {
+        const char* son = kit.son[v];
+        vx.metal = std::strcmp (son, "ch") == 0 || std::strcmp (son, "ch2") == 0 || std::strcmp (son, "oh") == 0
+                   || std::strcmp (son, "ride") == 0 || std::strcmp (son, "crash") == 0;
+        vx.echelleMetal = std::strcmp (son, "ch2") == 0 ? 1.18 : (std::strcmp (son, "ride") == 0 ? 0.82 : 1.0);
+    }
     vx.tClaque = 0.0;
     if (t.filtre != 0)
     {
-        const double fc = std::min (t.fBruit, 0.45 * sampleRate);
+        // Energie basse : son plus sourd (filtre plus bas) ; haute : plus brillant.
+        const double e = courant.energie, brillance = e < 0.5 ? 0.35 + 1.3 * e : 1.0 + 0.4 * (e - 0.5);
+        const double fc = std::min (t.fBruit * brillance, 0.45 * sampleRate);
         vx.g = static_cast<float> (std::tan (juce::MathConstants<double>::pi * fc / sampleRate));
         vx.k = static_cast<float> (1.0 / t.q);
     }
@@ -514,7 +525,20 @@ void PluginProcessor::rendreEcoute (juce::AudioBuffer<float>& buffer)
             if (vx.envBruit > 1.0e-5f)
             {
                 alea = alea * 1664525u + 1013904223u;
-                const float n = static_cast<float> (alea >> 8) / 8388608.0f - 1.0f;
+                float n = static_cast<float> (alea >> 8) / 8388608.0f - 1.0f;
+                if (vx.metal)
+                {
+                    // six carres aux rapports de la 808 : un timbre de cymbale, pas un souffle
+                    static constexpr double fm[6] = { 205.3, 304.4, 369.6, 522.7, 540.0, 800.0 };
+                    float m = 0.0f;
+                    for (int j = 0; j < 6; ++j)
+                    {
+                        vx.phm[j] += fm[j] * 1.7 * vx.echelleMetal * dt;
+                        vx.phm[j] -= std::floor (vx.phm[j]);
+                        m += vx.phm[j] < 0.5 ? 1.0f : -1.0f;
+                    }
+                    n = 0.75f * m / 6.0f * 1.6f + 0.25f * n;
+                }
                 float y = n;
                 if (vx.filtre != 0)
                 {

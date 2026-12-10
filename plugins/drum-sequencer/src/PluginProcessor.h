@@ -116,6 +116,9 @@ private:
         float pan = 0.5f;
         int claque = 0; // clap : 3 petits coups
         double tClaque = 0.0;
+        bool metal = false;          // cymbales : six carres desaccordes (facon 808) au lieu du bruit blanc
+        double phm[6] {};
+        double echelleMetal = 1.0;
     };
     std::array<Voix, dds::nbPistes> voix;
     uint32_t alea = 0x12345678u;

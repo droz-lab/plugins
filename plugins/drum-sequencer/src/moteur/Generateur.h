@@ -154,12 +154,13 @@ inline constexpr const char* h2Bass[] = { "rafale", "contre", "echo", "accent", 
 inline constexpr const char* h2Rock[] = { "contre", "accent", "lineaire" };
 inline constexpr const char* h2Funk[] = { "lineaire", "contre", "echo", "lineaire" };
 inline constexpr const char* h2Sync[] = { "accent", "contre", "echo", "poly3", "eucl" };
+inline constexpr const char* h2Down[] = { "echo", "contre", "accent", "lineaire" };
 inline constexpr const char* h2Def[] = { "contre", "accent", "echo" };
 inline constexpr ListeFamille H2M[] = {
     { "Trap / Drill", h2Trap, 4 }, { "Hip-hop", h2Hip, 4 },     { "House / Garage", h2House, 4 },
     { "Techno", h2Techno, 7 },     { "Trance / Psy", h2Trance, 4 }, { "Bass music", h2Bass, 5 },
     { "Rock / M\xc3\xa9tal", h2Rock, 3 }, { "Funk / Soul", h2Funk, 4 }, { "Syncopes", h2Sync, 5 },
-    { "", h2Def, 3 },
+    { "Downtempo", h2Down, 4 }, { "", h2Def, 3 },
 };
 
 // Profils d'accent des hats par famille (HACC).
@@ -171,7 +172,7 @@ inline constexpr const char* acBass[] = { "temps", "vague", "332" };
 inline constexpr const char* acDef[] = { "temps", "vague" };
 inline constexpr ListeFamille HACC[] = {
     { "Trap / Drill", acTrap, 3 }, { "House / Garage", acHouse, 2 }, { "Techno", acTechno, 3 },
-    { "Trance / Psy", acTrance, 2 }, { "Bass music", acBass, 3 },  { "", acDef, 2 },
+    { "Trance / Psy", acTrance, 2 }, { "Bass music", acBass, 3 },  { "Downtempo", acDef, 2 }, { "", acDef, 2 },
 };
 
 // Types de fill par famille (FTY).
@@ -184,12 +185,13 @@ inline constexpr const char* fHouse[] = { "caisse", "coupure", "percus", "silenc
 inline constexpr const char* fTechno[] = { "caisse", "coupure", "percus", "silence" };
 inline constexpr const char* fTrance[] = { "caisse", "caisse", "coupure", "silence" };
 inline constexpr const char* fSync[] = { "caisse", "percus", "coupure", "break" };
+inline constexpr const char* fDown[] = { "coupure", "percus", "hats", "silence" };
 inline constexpr const char* fDef[] = { "caisse", "coupure", "silence" };
 inline constexpr ListeFamille FTY[] = {
     { "Rock / M\xc3\xa9tal", fRock, 5 }, { "Funk / Soul", fFunk, 4 }, { "Hip-hop", fHip, 5 },
     { "Trap / Drill", fTrap, 5 },          { "Bass music", fBass, 4 }, { "House / Garage", fHouse, 4 },
     { "Techno", fTechno, 4 },              { "Trance / Psy", fTrance, 4 }, { "Syncopes", fSync, 4 },
-    { "", fDef, 3 },
+    { "Downtempo", fDown, 4 }, { "", fDef, 3 },
 };
 
 inline bool familleEuclide (const donnees::Style& st) noexcept

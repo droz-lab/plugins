@@ -121,6 +121,37 @@ inline constexpr const char* s5_c_p3[] = { "...5......5.....", "................
 inline constexpr const char* s5_c_p4[] = { "................", "....6.......6..." };
 inline constexpr KickSnare s5_ks[] = { { "x.x.....x.......", "....x.......x..." }, { "x.......x.x.....", "....x.........x." } };
 inline constexpr Groove s6_grooves[] = {
+    { "Brume", 1, { "x.........x.....", nullptr, "....x.......x...", nullptr, "7.4.7.4.7.4.7.4.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
+    { "Coton", 1, { "x......x..x.....", nullptr, "....x.......x...", nullptr, "7...7...7...7...", nullptr, nullptr, nullptr, "..3...3...3...3.", nullptr, nullptr, nullptr } },
+    { "Fumée", 2, { "x......x..x.....", nullptr, "....x.......x...", "..........3.....", "7.4.7.4.7.4.7.4.", nullptr, nullptr, nullptr, "3.3.3.3.3.3.3.3.", nullptr, "...5......5.....", nullptr } },
+    { "Crépuscule", 3, { "x.........x..x..", nullptr, "....x.......x...", ".......3......3.", "7..47.4.7..47.4.", nullptr, "..............5.", nullptr, "3535353535353535", nullptr, nullptr, "......4.......4." } },
+    { "Velours", 4, { "x......x..x..x..", nullptr, "....x.......x...", "..3.......3....3", "7.4.7.447.4.7.4.", nullptr, "......5.......5.", nullptr, "3535353535353535", "............5...", "......5.....5..5", nullptr } },
+    { "Nuit chaude", 5, { "x..x...x..x..x..", nullptr, "....x.......x..x", ".2..2.2...2..2.2", "7.47.4.47.4.7.47", nullptr, "......5.......5.", nullptr, "3535353535353535", "....5.......5...", "...5......5..5..", "..4.....4.....4." } },
+};
+inline constexpr const char* s6_c_g[] = { ".......3......3.", "..3.......3....3" };
+inline constexpr const char* s6_c_h[] = { "7.4.7.4.7.4.7.4.", "7..47.4.7..47.4.", "7.4.7.447.4.7.4." };
+inline constexpr const char* s6_c_o[] = { "......5.......5.", "..............5." };
+inline constexpr const char* s6_c_p1[] = { "3535353535353535", "..3...3...3...3." };
+inline constexpr const char* s6_c_p2[] = { "....5.......5...", "............5..." };
+inline constexpr const char* s6_c_p3[] = { "...5......5.....", "......5.....5..5" };
+inline constexpr const char* s6_c_p4[] = { "......4.......4.", "..4.....4.....4." };
+inline constexpr KickSnare s6_ks[] = { { "x......x..x.....", "....x.......x..." }, { "x.........x..x..", "....x.......x..." } };
+inline constexpr Groove s7_grooves[] = {
+    { "Bois", 1, { "x.......x.x.....", nullptr, "....x.......x...", nullptr, nullptr, nullptr, nullptr, nullptr, "3535353535353535", nullptr, nullptr, nullptr } },
+    { "Sentier", 2, { "x.......x.x.....", nullptr, "....x.......x...", nullptr, "6.4.6.4.6.4.6.4.", nullptr, nullptr, nullptr, "..5...5...5...5.", nullptr, "..5....5..5.....", nullptr } },
+    { "Mousse", 2, { "x..x......x.....", nullptr, "....x.......x...", ".......3.....3..", "6.4.6.4.6.4.6.4.", nullptr, nullptr, nullptr, nullptr, nullptr, ".5...5....5...5.", nullptr } },
+    { "Clairière", 3, { "x..x......x.....", nullptr, "....x.......x...", nullptr, "6.446.4.6.446.4.", nullptr, nullptr, nullptr, "3535353535353535", "....5.......5...", "..5....5..5.....", ".....4.......4.." } },
+    { "Ruisseau", 4, { "x......x..x.....", nullptr, "....x.......x...", "...3......3....3", "6.4.6.4r6.4.6.4.", nullptr, nullptr, nullptr, "3535353535353535", "....5.......5..4", "...5.5.....5..5.", "..........4....4" } },
+    { "Fête", 5, { "x..x...x..x..x..", nullptr, "....x.......x..x", ".2..2.2...2..2.2", "6.446.446.446.44", nullptr, nullptr, nullptr, "3535353535353535", "....5..4....5..4", ".5.5.5..5.5..5.5", ".....4.......4.." } },
+};
+inline constexpr const char* s7_c_g[] = { ".......3.....3..", "...3......3....3" };
+inline constexpr const char* s7_c_h[] = { "6.4.6.4.6.4.6.4.", "6.446.4.6.446.4.", "6.4.6.4r6.4.6.4." };
+inline constexpr const char* s7_c_p1[] = { "3535353535353535", "3.3.3.3.3.3.3.3.", "..5...5...5...5." };
+inline constexpr const char* s7_c_p2[] = { "....5.......5...", "....5.......5..4" };
+inline constexpr const char* s7_c_p3[] = { "..5....5..5.....", ".5...5....5...5.", "...5.5.....5..5." };
+inline constexpr const char* s7_c_p4[] = { ".....4.......4..", "..........4....4" };
+inline constexpr KickSnare s7_ks[] = { { "x.......x.x.....", "....x.......x..." }, { "x..x......x.....", "....x.......x..." } };
+inline constexpr Groove s8_grooves[] = {
     { "Nu", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, nullptr, "....8.......8...", nullptr, nullptr } },
     { "Doux", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..9...9...9...9.", nullptr, "3.3.3.3.3.3.3.3.", "....9.......9...", nullptr, nullptr } },
     { "Classique", 2, { "x...x...x...x...", nullptr, "................", nullptr, "64.464.464.464.4", nullptr, "..9...9...9...9.", nullptr, "3637363736373637", "....9.......9...", nullptr, nullptr } },
@@ -132,14 +163,14 @@ inline constexpr Groove s6_grooves[] = {
     { "Sommet", 5, { "x...x...x...x...", nullptr, "....x.......x...", "..............3.", "65.565.565.565.5", nullptr, "..9...9...9...9.", nullptr, "4594459444594459", "....9..4....9.44", "..6..5..6.6..55.", ".6..5..6.6...5.." } },
     { "Sommet 2", 5, { "x...x...x...x...", nullptr, "....x.......x..x", nullptr, "65.565.565.565.5", nullptr, "..9...9...9...9.", nullptr, "4594459444594459", "....9..4....9...", "..6...6...6...66", ".6.6.....6.6...." } },
 };
-inline constexpr const char* s6_c_h[] = { "64.464.464.464.4", "...5...5...5...5", "6..46..46..46..4" };
-inline constexpr const char* s6_c_o[] = { "..9...9...9...9.", "..9...9...9...8." };
-inline constexpr const char* s6_c_p1[] = { "3637363736373637", "3536353635363536" };
-inline constexpr const char* s6_c_p2[] = { "....9.......9...", "....9.......9..4" };
-inline constexpr const char* s6_c_p3[] = { "..6.....6.6.....", "..6...6...6...5." };
-inline constexpr const char* s6_c_p4[] = { ".6.......6......", ".6..5....6...5.." };
-inline constexpr KickSnare s6_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x..x", "....x.......x..." } };
-inline constexpr Groove s7_grooves[] = {
+inline constexpr const char* s8_c_h[] = { "64.464.464.464.4", "...5...5...5...5", "6..46..46..46..4" };
+inline constexpr const char* s8_c_o[] = { "..9...9...9...9.", "..9...9...9...8." };
+inline constexpr const char* s8_c_p1[] = { "3637363736373637", "3536353635363536" };
+inline constexpr const char* s8_c_p2[] = { "....9.......9...", "....9.......9..4" };
+inline constexpr const char* s8_c_p3[] = { "..6.....6.6.....", "..6...6...6...5." };
+inline constexpr const char* s8_c_p4[] = { ".6.......6......", ".6..5....6...5.." };
+inline constexpr KickSnare s8_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x..x", "....x.......x..." } };
+inline constexpr Groove s9_grooves[] = {
     { "Feutré", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, nullptr, "....9.......9...", nullptr, nullptr } },
     { "Velours", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..6...6...6...6.", nullptr, "3.3.3.3.3.3.3.3.", "....9.......9...", nullptr, nullptr } },
     { "Chaloupé", 2, { "x...x...x...x...", nullptr, "................", nullptr, "...4...4...4...4", nullptr, "..7...7...7...7.", nullptr, "3637363736373637", "....9.......9...", nullptr, "......5.....5..." } },
@@ -149,14 +180,29 @@ inline constexpr Groove s7_grooves[] = {
     { "Profond", 4, { "x...x...x...x...", "..........3.....", "................", nullptr, ".3.3.3.3.3.3.3.3", nullptr, "..7...7...7...7.", nullptr, "3637363736373637", "....9.......9...", "...5..5..5...5..", "..5..5..5.5..5.." } },
     { "Sommet", 5, { "x...x...x...x...", "...3.......3....", "................", nullptr, "4343434343434343", nullptr, "..9...9...9...9.", nullptr, "3637363736373637", "....9..4....9..4", ".5..5..5.5..5.5.", "..5..56...5..56." } },
 };
-inline constexpr const char* s7_c_h[] = { ".3.3.3.3.3.3.3.3", "...4...4...4...4" };
-inline constexpr const char* s7_c_o[] = { "..7...7...7...7.", "..7...7...7....." };
-inline constexpr const char* s7_c_p1[] = { "3637363736373637", "3536353635363536" };
-inline constexpr const char* s7_c_p2[] = { "....8.......8..." };
-inline constexpr const char* s7_c_p3[] = { "...5..5....5..5.", "......5.....5..5" };
-inline constexpr const char* s7_c_p4[] = { "...6..6....6..6.", "...6...6...6..66", "......6.6.....6.", "..6..6....6..6.." };
-inline constexpr KickSnare s7_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x.x.", "....x.......x..." } };
-inline constexpr Groove s8_grooves[] = {
+inline constexpr const char* s9_c_h[] = { ".3.3.3.3.3.3.3.3", "...4...4...4...4" };
+inline constexpr const char* s9_c_o[] = { "..7...7...7...7.", "..7...7...7....." };
+inline constexpr const char* s9_c_p1[] = { "3637363736373637", "3536353635363536" };
+inline constexpr const char* s9_c_p2[] = { "....8.......8..." };
+inline constexpr const char* s9_c_p3[] = { "...5..5....5..5.", "......5.....5..5" };
+inline constexpr const char* s9_c_p4[] = { "...6..6....6..6.", "...6...6...6..66", "......6.6.....6.", "..6..6....6..6.." };
+inline constexpr KickSnare s9_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x.x.", "....x.......x..." } };
+inline constexpr Groove s10_grooves[] = {
+    { "Sable", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..5...5...5...5.", nullptr, "3.3.3.3.3.3.3.3.", "....6.......6...", nullptr, nullptr } },
+    { "Racines", 2, { "x...x...x...x...", nullptr, "................", nullptr, "...3...3...3...3", nullptr, nullptr, nullptr, "3637363736373637", "....6.......6...", "...5..5....5....", nullptr } },
+    { "Feu de camp", 2, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..5...5...5...5.", nullptr, "3.353.353.353.35", "....6.......6...", nullptr, "..5..5....5....." } },
+    { "Désert", 3, { "x...x...x...x...", nullptr, "................", nullptr, ".3.3.3.3.3.3.3.3", nullptr, "..5.......5.....", nullptr, "3637363736373637", "....6.......6..4", "...5..5....5.5..", "..5..5....5....." } },
+    { "Cérémonie", 4, { "x...x...x...x...", "..........3.....", "................", nullptr, "...3...3...3...3", nullptr, "..5...5...5...5.", nullptr, "3637363736373637", "....6.......6...", "..5..5....5..5.5", "...5..5...5....." } },
+    { "Transe douce", 5, { "x...x...x...x...", "...3.......3....", "................", nullptr, ".3.3.3.3.3.3.3.3", nullptr, "..5...5...5...5.", nullptr, "3536353635363536", "....6..4....6..4", "..5..5.5..5..5.5", ".5..5..5.5..5..." } },
+};
+inline constexpr const char* s10_c_h[] = { "...3...3...3...3", ".3.3.3.3.3.3.3.3" };
+inline constexpr const char* s10_c_o[] = { "..5...5...5...5.", "..5.......5....." };
+inline constexpr const char* s10_c_p1[] = { "3536353635363536", "3.353.353.353.35" };
+inline constexpr const char* s10_c_p2[] = { "....6.......6...", "....6.......6..4" };
+inline constexpr const char* s10_c_p3[] = { "...5..5....5.5..", "..5..5....5..5.5", "......5.5.....5." };
+inline constexpr const char* s10_c_p4[] = { "..5..5....5.....", "...5..5...5....." };
+inline constexpr KickSnare s10_ks[] = { { "x...x...x...x...", "................" }, { "x...x...x...x..x", "................" } };
+inline constexpr Groove s11_grooves[] = {
     { "2-step", 1, { "x.........x.....", nullptr, "....x.......x...", nullptr, "6.6.6.6.6.6.6.6.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Shuffle", 2, { "x.........x.....", nullptr, "....x.......x...", nullptr, "6.646.646.646.64", nullptr, nullptr, nullptr, nullptr, "...5......5.....", nullptr, nullptr } },
     { "Skippy", 2, { "x......x..x.....", nullptr, "....x.......x...", nullptr, "6464646464646464", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "....9.......9..." } },
@@ -166,14 +212,14 @@ inline constexpr Groove s8_grooves[] = {
     { "Sous-sol", 4, { "x.....x...x..x..", nullptr, "....x.......x...", ".......3.......3", "6464646464646464", nullptr, nullptr, nullptr, nullptr, "...5..5...5....5", ".....4..4....4..", "....9.......9..." } },
     { "Sommet", 5, { "x..x...x..x..x..", nullptr, "....x.......x..x", "..3....3...3...3", "6464646r64646464", nullptr, "..............6.", nullptr, "3636363636363636", "...5..5...5..5..", ".4...4..4....4..", "....9.......9..." } },
 };
-inline constexpr const char* s8_c_h[] = { "6464646464646464", "6.646.646.646.64" };
-inline constexpr const char* s8_c_o[] = { "..............7.", "......6.......7." };
-inline constexpr const char* s8_c_p1[] = { "..7...7...7...7." };
-inline constexpr const char* s8_c_p2[] = { ".....7....7.....", "...7......7..7.." };
-inline constexpr const char* s8_c_p3[] = { "...6......6..6..", ".......6.....6.6" };
-inline constexpr const char* s8_c_p4[] = { "....9.......9..." };
-inline constexpr KickSnare s8_ks[] = { { "x.........x.....", "....x.......x..." }, { "x......x..x.....", "....x.......x..." } };
-inline constexpr Groove s9_grooves[] = {
+inline constexpr const char* s11_c_h[] = { "6464646464646464", "6.646.646.646.64" };
+inline constexpr const char* s11_c_o[] = { "..............7.", "......6.......7." };
+inline constexpr const char* s11_c_p1[] = { "..7...7...7...7." };
+inline constexpr const char* s11_c_p2[] = { ".....7....7.....", "...7......7..7.." };
+inline constexpr const char* s11_c_p3[] = { "...6......6..6..", ".......6.....6.6" };
+inline constexpr const char* s11_c_p4[] = { "....9.......9..." };
+inline constexpr KickSnare s11_ks[] = { { "x.........x.....", "....x.......x..." }, { "x......x..x.....", "....x.......x..." } };
+inline constexpr Groove s12_grooves[] = {
     { "Sec", 1, { "x.....x...x.....", nullptr, "....x.......x...", nullptr, "7.5.7.5.7.5.7.5.", nullptr, nullptr, nullptr, nullptr, "....9.......9...", nullptr, nullptr } },
     { "Roll", 2, { "x.........x..x..", nullptr, "....x.......x...", nullptr, "7.5.7.5r7.5.7.55", nullptr, nullptr, nullptr, nullptr, "....9.......9...", "...5..5...5..5..", nullptr } },
     { "Sub", 2, { "x.....x.....x...", nullptr, "....x.......x...", nullptr, "7.5.7.5.7.5.7.5.", nullptr, "..........6.....", nullptr, "..4...4...4...4.", "....9.......9...", nullptr, nullptr } },
@@ -181,21 +227,21 @@ inline constexpr Groove s9_grooves[] = {
     { "Tribal", 4, { "x..x..x...x.....", nullptr, "....x.......x...", ".......3......3.", "7.5.7.557.5.7.55", nullptr, nullptr, nullptr, "4545454545454545", "....9.......9...", "...5..5...5..5..", ".......6......5." } },
     { "Pression", 5, { "x..x..x...x..x..", nullptr, "....x.......x...", "..3....3..3...3.", "7r5.7.5r7.5.t.55", nullptr, "..........6.....", nullptr, "4545454545454545", "....9.......9..5", "...5..5...5..5..", ".......6......5." } },
 };
-inline constexpr const char* s9_c_h[] = { "7.5.7.5r7.5.7.55", "7.5.7.5.7.5.7.5." };
-inline constexpr const char* s9_c_o[] = { "..........6.....", "..............6." };
-inline constexpr const char* s9_c_p1[] = { "..4...4...4...4.", "4545454545454545" };
-inline constexpr const char* s9_c_p2[] = { "....9.......9..." };
-inline constexpr const char* s9_c_p3[] = { "...5..5...5..5..", "......5.....5..5" };
-inline constexpr const char* s9_c_p4[] = { ".......6........", ".......6......5." };
-inline constexpr KickSnare s9_ks[] = { { "x.....x...x.....", "....x.......x..." }, { "x.........x..x..", "....x.......x..." } };
-inline constexpr Groove s10_grooves[] = {
+inline constexpr const char* s12_c_h[] = { "7.5.7.5r7.5.7.55", "7.5.7.5.7.5.7.5." };
+inline constexpr const char* s12_c_o[] = { "..........6.....", "..............6." };
+inline constexpr const char* s12_c_p1[] = { "..4...4...4...4.", "4545454545454545" };
+inline constexpr const char* s12_c_p2[] = { "....9.......9..." };
+inline constexpr const char* s12_c_p3[] = { "...5..5...5..5..", "......5.....5..5" };
+inline constexpr const char* s12_c_p4[] = { ".......6........", ".......6......5." };
+inline constexpr KickSnare s12_ks[] = { { "x.....x...x.....", "....x.......x..." }, { "x.........x..x..", "....x.......x..." } };
+inline constexpr Groove s13_grooves[] = {
     { "Base", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..8...8...8...8.", nullptr, nullptr, "....9.......9...", nullptr, nullptr } },
     { "Pop", 2, { "x...x...x...x...", nullptr, "....x.......x...", nullptr, "6.6.6.6.6.6.6.6.", nullptr, "..8...8...8...8.", nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Club", 3, { "x...x...x...x...", nullptr, "....x.......x...", nullptr, "6464646464646464", nullptr, "..8...8...8...8.", nullptr, "3637363736373637", "....9.......9...", nullptr, nullptr } },
     { "Sommet", 5, { "x...x...x...x...", "...3.......3....", "....x.......x...", nullptr, "6464646464646r64", nullptr, "..8...8...8...8.", nullptr, "3637363736373637", "....9.......9..5", nullptr, "..............5." } },
 };
-inline constexpr KickSnare s10_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x..x....x..x.x..", "....x.......x..." } };
-inline constexpr Groove s11_grooves[] = {
+inline constexpr KickSnare s13_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x..x....x..x.x..", "....x.......x..." } };
+inline constexpr Groove s14_grooves[] = {
     { "Squelette", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..8...8...8...8.", nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Sec", 1, { "x...x...x...x...", nullptr, "................", nullptr, "..8...8...8...8.", nullptr, nullptr, nullptr, nullptr, "......5.....5..5", nullptr, nullptr } },
     { "Pulsé", 2, { "x...x...x...x...", "...4.......4....", "................", nullptr, nullptr, "4343434343434343", "..8...8...8...8.", nullptr, "....9.......9...", nullptr, nullptr, nullptr } },
@@ -207,16 +253,16 @@ inline constexpr Groove s11_grooves[] = {
     { "Tunnel", 5, { "x...x...x...x...", "...4.......4...4", "................", nullptr, "..8...8...8...8.", "5454545454545454", nullptr, nullptr, "....9..3....9.3.", "..5..5..5..5..5.", ".5.5.5.5.5.5.5.5", "...4...4...4..44" } },
     { "Martèlement", 5, { "x...x...x...x...", "...4...4...4...4", "................", nullptr, nullptr, "5454545454545454", "..8...8...8...8.", nullptr, "....9.4.....9.44", "......5.....5..5", ".5..5..5..5..5..", "..4...4...4...4." } },
 };
-inline constexpr const char* s11_c_gk[] = { "...4.......4....", "...4.......4...4" };
-inline constexpr const char* s11_c_h[] = { "..8...8...8...8." };
-inline constexpr const char* s11_c_h2[] = { "4343434343434343", "4.434.434.434.43" };
-inline constexpr const char* s11_c_o[] = { "....7.......4...", "....7..........." };
-inline constexpr const char* s11_c_p1[] = { "....9..3....9.3.", "....9.......9..3" };
-inline constexpr const char* s11_c_p2[] = { "......5.....5..5", "..5.....5.5....." };
-inline constexpr const char* s11_c_p3[] = { ".5...5...5...5..", ".5.5...5.5...5.." };
-inline constexpr const char* s11_c_p4[] = { "...4...4...4...4", ".......4.......4" };
-inline constexpr KickSnare s11_ks[] = { { "x...x...x...x...", "................" }, { "x...x...x...x...", "....x.......x..." } };
-inline constexpr Groove s12_grooves[] = {
+inline constexpr const char* s14_c_gk[] = { "...4.......4....", "...4.......4...4" };
+inline constexpr const char* s14_c_h[] = { "..8...8...8...8." };
+inline constexpr const char* s14_c_h2[] = { "4343434343434343", "4.434.434.434.43" };
+inline constexpr const char* s14_c_o[] = { "....7.......4...", "....7..........." };
+inline constexpr const char* s14_c_p1[] = { "....9..3....9.3.", "....9.......9..3" };
+inline constexpr const char* s14_c_p2[] = { "......5.....5..5", "..5.....5.5....." };
+inline constexpr const char* s14_c_p3[] = { ".5...5...5...5..", ".5.5...5.5...5.." };
+inline constexpr const char* s14_c_p4[] = { "...4...4...4...4", ".......4.......4" };
+inline constexpr KickSnare s14_ks[] = { { "x...x...x...x...", "................" }, { "x...x...x...x...", "....x.......x..." } };
+inline constexpr Groove s15_grooves[] = {
     { "Brume", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..6...6...6...6.", nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Écho", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..6...6...6...6.", nullptr, nullptr, nullptr, "......4.........", nullptr } },
     { "Grain", 2, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, "3.3.3.3.3.3.3.3.", "..6...6...6...6.", nullptr, "..3...3...3...3.", nullptr, nullptr, nullptr } },
@@ -226,38 +272,54 @@ inline constexpr Groove s12_grooves[] = {
     { "Dense", 4, { "x...x...x...x...", "...3.......3....", "................", nullptr, nullptr, "3333333333333333", "..7...7...7...7.", nullptr, "3.3.3.3.3.3.3.3.", "....6.......6...", "...4..4....4..4.", "..........5....." } },
     { "Sommet", 5, { "x...x...x...x...", "...3.......3...3", "................", nullptr, "..5...5...5...5.", "3434343434343434", "..7...7...7...7.", nullptr, "3637363736373637", "....7.......7...", ".4.4..4..4.4..4.", "......5.....5..." } },
 };
-inline constexpr const char* s12_c_o[] = { "..8...8...8...8." };
-inline constexpr const char* s12_c_r[] = { "................" };
-inline constexpr const char* s12_c_p1[] = { "3434343434343434", "..3...3...3...3." };
-inline constexpr const char* s12_c_p2[] = { "....6.......6..." };
-inline constexpr const char* s12_c_p3[] = { "...6..4..3......", ".6..4..3....6..4", ".....6..4..3...." };
-inline constexpr const char* s12_c_p4[] = { "..5..4...5...4..", "......5..4..3..." };
-inline constexpr KickSnare s12_ks[] = { { "x...x...x...x...", "................" }, { "x...x...x...x..x", "................" } };
-inline constexpr Groove s13_grooves[] = {
+inline constexpr const char* s15_c_o[] = { "..8...8...8...8." };
+inline constexpr const char* s15_c_r[] = { "................" };
+inline constexpr const char* s15_c_p1[] = { "3434343434343434", "..3...3...3...3." };
+inline constexpr const char* s15_c_p2[] = { "....6.......6..." };
+inline constexpr const char* s15_c_p3[] = { "...6..4..3......", ".6..4..3....6..4", ".....6..4..3...." };
+inline constexpr const char* s15_c_p4[] = { "..5..4...5...4..", "......5..4..3..." };
+inline constexpr KickSnare s15_ks[] = { { "x...x...x...x...", "................" }, { "x...x...x...x..x", "................" } };
+inline constexpr Groove s16_grooves[] = {
     { "Clic", 1, { "x...x...x...x...", nullptr, "................", nullptr, "..4...4...4...4.", nullptr, nullptr, nullptr, nullptr, nullptr, "......4.........", nullptr } },
     { "Micro", 2, { "x...x...x...x...", nullptr, "................", nullptr, "4.3.4..34.3.4..3", nullptr, nullptr, nullptr, nullptr, "............6...", "...4..4.....4...", nullptr } },
     { "Glitch", 3, { "x...x...x...x...", "...3.......3....", "................", nullptr, "4.3.4..34.3.4..3", nullptr, "..6...6...6...6.", nullptr, nullptr, nullptr, ".4..4..4.4..4...", "......5.....5..." } },
     { "Sommet", 5, { "x...x...x...x...", "...3.......3...3", "................", nullptr, ".4.4.4.4.4.4.4.4", "4.3.4..34.3.4..3", "..6...6...6...6.", nullptr, "3637363736373637", "....6.......6...", ".4.44..4.4..4.4.", "..5...5...5..5.." } },
 };
-inline constexpr const char* s13_c_h[] = { "4.3.4..34.3.4..3", ".4.4.4.4.4.4.4.4" };
-inline constexpr const char* s13_c_o[] = { "..6...6...6...6.", "..6.......6....." };
-inline constexpr const char* s13_c_p2[] = { "....8.......8...", "....8.....5.8..." };
-inline constexpr const char* s13_c_p3[] = { "...5..5...5....5", ".5....5..5....5." };
-inline constexpr const char* s13_c_p4[] = { ".....6.....6..6.", "...6.....6......" };
-inline constexpr KickSnare s13_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x...", "....x.....x.x..." } };
-inline constexpr Groove s14_grooves[] = {
+inline constexpr const char* s16_c_h[] = { "4.3.4..34.3.4..3", ".4.4.4.4.4.4.4.4" };
+inline constexpr const char* s16_c_o[] = { "..6...6...6...6.", "..6.......6....." };
+inline constexpr const char* s16_c_p2[] = { "....8.......8...", "....8.....5.8..." };
+inline constexpr const char* s16_c_p3[] = { "...5..5...5....5", ".5....5..5....5." };
+inline constexpr const char* s16_c_p4[] = { ".....6.....6..6.", "...6.....6......" };
+inline constexpr KickSnare s16_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x...", "....x.....x.x..." } };
+inline constexpr Groove s17_grooves[] = {
     { "Marteau", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..8...8...8...8.", nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Acier", 2, { "x...x...x...x...", nullptr, "................", nullptr, "6.656.656.656.65", nullptr, "..8...8...8...8.", nullptr, nullptr, "....9.......9...", nullptr, nullptr } },
     { "Usine", 3, { "x...x...x...x...", "...4.......4....", "................", nullptr, "6565656565656565", nullptr, "..8...8...8...8.", nullptr, nullptr, "....9.......9...", ".5...5...5...5..", nullptr } },
     { "Sommet", 5, { "x...x...x...x...", "...4...4...4...4", "................", nullptr, "6565656565656r65", nullptr, "..8...8...8...8.", nullptr, "4545454545454545", "....9.......9..5", ".5.5.5.5.5.5.5.5", "......5.......5." } },
 };
-inline constexpr const char* s14_c_h[] = { "6565656565656565", "6.656.656.656.65" };
-inline constexpr const char* s14_c_o[] = { "..9...9...9...9.", "..9...9...9...8." };
-inline constexpr const char* s14_c_p2[] = { "....9.......9..." };
-inline constexpr const char* s14_c_p3[] = { "..5...5...5...5.", ".5.5.5.5.5.5.5.5" };
-inline constexpr const char* s14_c_p4[] = { ".......6.......6", "...6.......6...." };
-inline constexpr KickSnare s14_ks[] = { { "x...x...x...x...", "................" }, { "x...x...x...x.x.", "................" } };
-inline constexpr Groove s15_grooves[] = {
+inline constexpr const char* s17_c_h[] = { "6565656565656565", "6.656.656.656.65" };
+inline constexpr const char* s17_c_o[] = { "..9...9...9...9.", "..9...9...9...8." };
+inline constexpr const char* s17_c_p2[] = { "....9.......9..." };
+inline constexpr const char* s17_c_p3[] = { "..5...5...5...5.", ".5.5.5.5.5.5.5.5" };
+inline constexpr const char* s17_c_p4[] = { ".......6.......6", "...6.......6...." };
+inline constexpr KickSnare s17_ks[] = { { "x...x...x...x...", "................" }, { "x...x...x...x.x.", "................" } };
+inline constexpr Groove s18_grooves[] = {
+    { "Usine", 1, { "x...x...x...x...", nullptr, "....x.......x...", nullptr, "7.7.7.7.7.7.7.7.", nullptr, nullptr, nullptr, "....9.......9...", nullptr, nullptr, nullptr } },
+    { "Acier", 2, { "x...x...x...x...", nullptr, "....x.......x...", nullptr, "7575757575757575", nullptr, "..8...8...8...8.", nullptr, "....9.......9...", nullptr, nullptr, nullptr } },
+    { "Néon", 2, { "x...x...x...x...", nullptr, "....x.......x...", nullptr, "7.757.757.757.75", nullptr, nullptr, nullptr, "....9.......9...", "..6...6...6...6.", nullptr, nullptr } },
+    { "Machine", 3, { "x...x...x...x.xx", nullptr, "....x.......x...", nullptr, "7575757575757575", nullptr, "..8.......8...8.", nullptr, "....9.......9...", "...6..6...6..6..", ".......6.......6", nullptr } },
+    { "Cyber", 4, { "x...x...x..xx...", nullptr, "....x.......x...", ".......3.......3", "9.5.9.5.9.5.9.5r", nullptr, "..8...8...8...8.", nullptr, "....9.......9...", ".6..6..6.6..6..6", nullptr, "...5.......5...." } },
+    { "Émeute", 5, { "x...x.x.x...x.xx", nullptr, "....x.......x..x", "...3...3...3...3", "9595959595959595", nullptr, "..8...8...8...8.", nullptr, "....9..5....9..5", ".6..6..6.6..6..6", ".....6.......6.6", ".5.....5.5.....5" } },
+};
+inline constexpr const char* s18_c_g[] = { ".......3.......3", "...3.......3...." };
+inline constexpr const char* s18_c_h[] = { "7575757575757575", "7.757.757.757.75", "9.5.9.5.9.5.9.5r" };
+inline constexpr const char* s18_c_o[] = { "..8...8...8...8.", "..8.......8...8." };
+inline constexpr const char* s18_c_p1[] = { "....9.......9...", "....9.......9..5" };
+inline constexpr const char* s18_c_p2[] = { "..6...6...6...6.", "...6..6...6..6..", ".6..6..6.6..6..6" };
+inline constexpr const char* s18_c_p3[] = { ".......6.......6", ".....6.......6.." };
+inline constexpr const char* s18_c_p4[] = { "...5.......5....", ".5.....5.5.....5" };
+inline constexpr KickSnare s18_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x.xx", "....x.......x..." } };
+inline constexpr Groove s19_grooves[] = {
     { "Base", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..8...8...8...8.", nullptr, nullptr, "....9.......9...", nullptr, nullptr } },
     { "Pont", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Classique", 2, { "x...x...x...x...", nullptr, "................", nullptr, "64.464.464.464.4", nullptr, "..8...8...8...8.", nullptr, nullptr, "....9.......9...", nullptr, nullptr } },
@@ -267,25 +329,25 @@ inline constexpr Groove s15_grooves[] = {
     { "Euphorie", 4, { "x...x...x...x...", "..............3.", "................", nullptr, "6464646464646464", nullptr, "..8...8...8...8.", nullptr, "3637363736373637", "....9.......9...", ".......5.......5", "...4.......4...." } },
     { "Sommet", 5, { "x...x...x...x...", "...3.......3....", "................", nullptr, "6464646464646r64", nullptr, "..8...8...8...8.", nullptr, "3637363736373637", "....9.......9..5", "...5...5...5..55", ".4...4...4...4.." } },
 };
-inline constexpr const char* s15_c_h[] = { "64.464.464.464.4", ".5.5.5.5.5.5.5.5" };
-inline constexpr const char* s15_c_o[] = { "..9...9...9...9.", "..9...9...9...8." };
-inline constexpr const char* s15_c_p1[] = { "3637363736373637", "3536353635363536" };
-inline constexpr const char* s15_c_p2[] = { "....9.......9..." };
-inline constexpr const char* s15_c_p3[] = { ".......5.......5", "................" };
-inline constexpr KickSnare s15_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x...", "....x.......x..." } };
-inline constexpr Groove s16_grooves[] = {
+inline constexpr const char* s19_c_h[] = { "64.464.464.464.4", ".5.5.5.5.5.5.5.5" };
+inline constexpr const char* s19_c_o[] = { "..9...9...9...9.", "..9...9...9...8." };
+inline constexpr const char* s19_c_p1[] = { "3637363736373637", "3536353635363536" };
+inline constexpr const char* s19_c_p2[] = { "....9.......9..." };
+inline constexpr const char* s19_c_p3[] = { ".......5.......5", "................" };
+inline constexpr KickSnare s19_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x...", "....x.......x..." } };
+inline constexpr Groove s20_grooves[] = {
     { "Lent", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Montée", 2, { "x...x...x...x...", nullptr, "................", nullptr, "5.5.5.5.5.5.5.5.", nullptr, "..7...7...7...7.", nullptr, nullptr, "....9.......9...", nullptr, nullptr } },
     { "Voyage", 3, { "x...x...x...x...", nullptr, "................", nullptr, "5454545454545454", nullptr, "..7...7...7...7.", nullptr, "3637363736373637", "....9.......9...", nullptr, "......4.......4." } },
     { "Sommet", 5, { "x...x...x...x...", "..............3.", "................", nullptr, "5454545454545454", nullptr, "..7...7...7...7.", nullptr, "3637363736373637", "....9.......9...", "...5...5...5..5.", ".4....4...4...4." } },
 };
-inline constexpr const char* s16_c_o[] = { "..7...7...7...7." };
-inline constexpr const char* s16_c_p1[] = { "3637363736373637", "3536353635363536" };
-inline constexpr const char* s16_c_p2[] = { "....9.......9..." };
-inline constexpr const char* s16_c_p3[] = { "...5..5....5..5.", "......5.....5..." };
-inline constexpr const char* s16_c_p4[] = { "..........5.....", "..........5...4." };
-inline constexpr KickSnare s16_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x...", "....x.......x..x" } };
-inline constexpr Groove s17_grooves[] = {
+inline constexpr const char* s20_c_o[] = { "..7...7...7...7." };
+inline constexpr const char* s20_c_p1[] = { "3637363736373637", "3536353635363536" };
+inline constexpr const char* s20_c_p2[] = { "....9.......9..." };
+inline constexpr const char* s20_c_p3[] = { "...5..5....5..5.", "......5.....5..." };
+inline constexpr const char* s20_c_p4[] = { "..........5.....", "..........5...4." };
+inline constexpr KickSnare s20_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x...", "....x.......x..x" } };
+inline constexpr Groove s21_grooves[] = {
     { "Mécanique", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Grille", 1, { "x...x...x...x...", nullptr, "................", nullptr, ".6.6.6.6.6.6.6.6", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Full-on", 2, { "x...x...x...x...", nullptr, "................", nullptr, ".6.7.6.7.6.7.6.7", nullptr, "..7...7...7...7.", nullptr, nullptr, "....9.......9...", nullptr, nullptr } },
@@ -295,14 +357,14 @@ inline constexpr Groove s17_grooves[] = {
     { "Tribal", 4, { "x...x...x...x...", nullptr, "................", nullptr, ".6.7.6.7.6.7.6.7", nullptr, "..7...7...7...7.", nullptr, "3333333333333333", "....9.......9...", ".5.5..5..5.5..5.", "...4......4..4.." } },
     { "Sommet", 5, { "x...x...x...x...", "..............3.", "................", nullptr, ".6.7.6.7.6.7.6r7", nullptr, "..7...7...7...7.", nullptr, "3434343434343434", "....9.......9.5.", ".5.5..5..5.5.55.", "...4..4...4..4.." } },
 };
-inline constexpr const char* s17_c_h[] = { ".7.7.7.7.7.7.7.7", ".6.7.6.7.6.7.6.7" };
-inline constexpr const char* s17_c_o[] = { "..9...9...9...9.", "..9...9...9...8." };
-inline constexpr const char* s17_c_p1[] = { "3637363736373637", "3536353635363536" };
-inline constexpr const char* s17_c_p2[] = { "....9.......9..." };
-inline constexpr const char* s17_c_p3[] = { "...5...5....5..5", ".......5.......5" };
-inline constexpr const char* s17_c_p4[] = { "..........6.6.6.", "..............66" };
-inline constexpr KickSnare s17_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x...", "....x.......x..x" } };
-inline constexpr Groove s18_grooves[] = {
+inline constexpr const char* s21_c_h[] = { ".7.7.7.7.7.7.7.7", ".6.7.6.7.6.7.6.7" };
+inline constexpr const char* s21_c_o[] = { "..9...9...9...9.", "..9...9...9...8." };
+inline constexpr const char* s21_c_p1[] = { "3637363736373637", "3536353635363536" };
+inline constexpr const char* s21_c_p2[] = { "....9.......9..." };
+inline constexpr const char* s21_c_p3[] = { "...5...5....5..5", ".......5.......5" };
+inline constexpr const char* s21_c_p4[] = { "..........6.6.6.", "..............66" };
+inline constexpr KickSnare s21_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "x...x...x...x...", "....x.......x..x" } };
+inline constexpr Groove s22_grooves[] = {
     { "Souffle", 1, { "x.........x.....", nullptr, "........x.......", nullptr, "5.3.5.3.5.3.5.3.", nullptr, nullptr, nullptr, nullptr, nullptr, "...........5....", nullptr } },
     { "Dub", 2, { "x.....x...x.....", nullptr, "........x.......", nullptr, "5.4.5.4.5.4.5.4.", nullptr, "......5.......5.", nullptr, nullptr, nullptr, "...6..4..3......", "..........5....." } },
     { "Écho", 2, { "x.........x..x..", nullptr, "........x.......", nullptr, "5..45.4.5..45.4.", nullptr, nullptr, nullptr, "..4...4...4...4.", nullptr, ".......6..4..3..", nullptr } },
@@ -310,13 +372,13 @@ inline constexpr Groove s18_grooves[] = {
     { "Spirale", 4, { "x..x......x.....", nullptr, "........x.....x.", ".....3.......3..", "6.4.t.4.6.4.6.4.", nullptr, "..............6.", nullptr, nullptr, nullptr, "...6..4..3....5.", "......5...5...4." } },
     { "Transe", 5, { "x.....x...x..x..", nullptr, "........x.......", "...3.....3...3..", "6464646r6464t.64", nullptr, "......5.......6.", nullptr, "4545454545454545", nullptr, "...6..4..3..6...", "......5.......4." } },
 };
-inline constexpr const char* s18_c_h[] = { "7.4.7.4.7.4.7.4.", "7..47.4.7..47.4." };
-inline constexpr const char* s18_c_p1[] = { "..4...4...4...4." };
-inline constexpr const char* s18_c_p2[] = { "........6......." };
-inline constexpr const char* s18_c_p3[] = { "...6..4..3......", ".......6..4..3.." };
-inline constexpr const char* s18_c_p4[] = { "......5.......4.", "..........5....." };
-inline constexpr KickSnare s18_ks[] = { { "x.........x.....", "........x......." }, { "x.....x...x.....", "........x......." } };
-inline constexpr Groove s19_grooves[] = {
+inline constexpr const char* s22_c_h[] = { "7.4.7.4.7.4.7.4.", "7..47.4.7..47.4." };
+inline constexpr const char* s22_c_p1[] = { "..4...4...4...4." };
+inline constexpr const char* s22_c_p2[] = { "........6......." };
+inline constexpr const char* s22_c_p3[] = { "...6..4..3......", ".......6..4..3.." };
+inline constexpr const char* s22_c_p4[] = { "......5.......4.", "..........5....." };
+inline constexpr KickSnare s22_ks[] = { { "x.........x.....", "........x......." }, { "x.....x...x.....", "........x......." } };
+inline constexpr Groove s23_grooves[] = {
     { "Aéré", 1, { "x.........x.....", nullptr, "........x.......", nullptr, "9...9...9...9...", nullptr, nullptr, nullptr, nullptr, "........9.......", nullptr, nullptr } },
     { "Lourd", 1, { "x...............", nullptr, "........x.......", nullptr, "9.6.9.6.9.6.9.6.", nullptr, nullptr, nullptr, nullptr, nullptr, "...6............", nullptr } },
     { "Balancé", 2, { "x.........x.....", nullptr, "........x.......", nullptr, "9.6.9.6.9.6.9.6.", nullptr, nullptr, nullptr, nullptr, "........9.......", "...6.......6....", nullptr } },
@@ -326,35 +388,51 @@ inline constexpr Groove s19_grooves[] = {
     { "Assaut", 5, { "x.x...x...x.x...", nullptr, "........x.....x.", "...3...3.....3..", "T.96t.96T.96t.qq", nullptr, "......6.......7.", nullptr, "3535353535353535", nullptr, "...6..6....6..6.", ".5...5...5...5.." } },
     { "Rafales", 5, { "x......x.xx.....", nullptr, "........x.......", ".....3.....3...3", "9r6r9r6r9r6rt.T.", nullptr, nullptr, nullptr, nullptr, "........9.....8.", "..6.....6..6....", nullptr } },
 };
-inline constexpr const char* s19_c_h[] = { "9.6.9.t.9.6.9.t.", "9.6.9.6.9.6.9.6.", "9...9..r9...9.t." };
-inline constexpr const char* s19_c_o[] = { "..............7." };
-inline constexpr const char* s19_c_p2[] = { "........9......." };
-inline constexpr const char* s19_c_p3[] = { "...6.......6....", "...6.......6..6." };
-inline constexpr const char* s19_c_p4[] = { ".....5........5.", "................" };
-inline constexpr KickSnare s19_ks[] = { { "x.........x.....", "........x......." }, { "x.....x.........", "........x.....x." } };
-inline constexpr Groove s20_grooves[] = {
+inline constexpr const char* s23_c_h[] = { "9.6.9.t.9.6.9.t.", "9.6.9.6.9.6.9.6.", "9...9..r9...9.t." };
+inline constexpr const char* s23_c_o[] = { "..............7." };
+inline constexpr const char* s23_c_p2[] = { "........9......." };
+inline constexpr const char* s23_c_p3[] = { "...6.......6....", "...6.......6..6." };
+inline constexpr const char* s23_c_p4[] = { ".....5........5.", "................" };
+inline constexpr KickSnare s23_ks[] = { { "x.........x.....", "........x......." }, { "x.....x.........", "........x.....x." } };
+inline constexpr Groove s24_grooves[] = {
     { "Vide", 1, { "x...............", nullptr, "........x.......", nullptr, "9...9...9...9...", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Riddim", 2, { "x.........x.....", nullptr, "........x.......", nullptr, "9..9..9.9..9..9.", nullptr, nullptr, nullptr, nullptr, nullptr, "...6......6.....", nullptr } },
     { "Saccadé", 3, { "x.....x...x.....", nullptr, "........x.......", nullptr, "9..9..9.9..9..9.", nullptr, nullptr, nullptr, nullptr, "........9.......", "...6..6...6..6..", ".....5.......5.." } },
     { "Sommet", 5, { "x..x..x...x..x..", nullptr, "........x.....x.", "......3......3..", "9..9..9r9..9..9r", nullptr, nullptr, nullptr, "3535353535353535", nullptr, "...6..6...6..6..", ".5...5...5...5.." } },
 };
-inline constexpr const char* s20_c_h[] = { "9..9..9.9..9..9.", "9...9...9...9..." };
-inline constexpr const char* s20_c_p2[] = { "........9......." };
-inline constexpr const char* s20_c_p3[] = { "...6.......6...." };
-inline constexpr const char* s20_c_p4[] = { "................", "..............5." };
-inline constexpr KickSnare s20_ks[] = { { "x.........x.....", "........x......." }, { "x.....x...x.....", "........x......." } };
-inline constexpr Groove s21_grooves[] = {
+inline constexpr const char* s24_c_h[] = { "9..9..9.9..9..9.", "9...9...9...9..." };
+inline constexpr const char* s24_c_p2[] = { "........9......." };
+inline constexpr const char* s24_c_p3[] = { "...6.......6...." };
+inline constexpr const char* s24_c_p4[] = { "................", "..............5." };
+inline constexpr KickSnare s24_ks[] = { { "x.........x.....", "........x......." }, { "x.....x...x.....", "........x......." } };
+inline constexpr Groove s25_grooves[] = {
     { "Lent", 1, { "x.........x.....", nullptr, "........x.......", nullptr, "9.6.9.6.9.6.9.6.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Roulé", 2, { "x......x..x.....", nullptr, "........x.......", nullptr, "9.6.9.6r9.6.9.6.", nullptr, nullptr, nullptr, nullptr, nullptr, "...6............", nullptr } },
     { "Brisé", 3, { "x..x......x..x..", nullptr, "........x.......", "......3......3..", "9.6.9.6.9.6.9.t.", nullptr, nullptr, nullptr, nullptr, nullptr, "...6.......6....", nullptr } },
     { "Sommet", 5, { "x..x...x..x..x..", nullptr, "........x.....x.", "..3...3...3..3..", "9r6.9.6r9.6.9.t.", nullptr, "..............7.", nullptr, "3535353535353535", nullptr, "...6..6....6..6.", ".5.......5......" } },
 };
-inline constexpr const char* s21_c_g[] = { "...3...3.....3..", ".......3.....3.3" };
-inline constexpr const char* s21_c_h[] = { "9.6.9.6.9.6.9.t.", "9.6.9.6r9.6.9.6." };
-inline constexpr const char* s21_c_p2[] = { "........9......." };
-inline constexpr const char* s21_c_p3[] = { "......5.....5...", "...5......5....." };
-inline constexpr KickSnare s21_ks[] = { { "x.........x.....", "........x......." }, { "x..x......x.....", "........x......." } };
-inline constexpr Groove s22_grooves[] = {
+inline constexpr const char* s25_c_g[] = { "...3...3.....3..", ".......3.....3.3" };
+inline constexpr const char* s25_c_h[] = { "9.6.9.6.9.6.9.t.", "9.6.9.6r9.6.9.6." };
+inline constexpr const char* s25_c_p2[] = { "........9......." };
+inline constexpr const char* s25_c_p3[] = { "......5.....5...", "...5......5....." };
+inline constexpr KickSnare s25_ks[] = { { "x.........x.....", "........x......." }, { "x..x......x.....", "........x......." } };
+inline constexpr Groove s26_grooves[] = {
+    { "Lent", 1, { "x.......x.......", nullptr, "....x.......x...", nullptr, "9...9...9...9...", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
+    { "Hypnose", 2, { "x.......x.......", nullptr, "....x.......x...", nullptr, "9.5.9.5.9.5.9.5.", nullptr, nullptr, nullptr, "....9.......9...", nullptr, nullptr, nullptr } },
+    { "Ombre", 2, { "x.....x.x.......", nullptr, "....x.......x...", nullptr, "9...9...9.5.9...", nullptr, nullptr, nullptr, nullptr, "......6.......6.", nullptr, nullptr } },
+    { "Chrome", 3, { "x.....x.x.......", nullptr, "....x.......x...", ".......3......3.", "9.5.9.5.9.5.9.t.", nullptr, "..............7.", nullptr, "....9.......9...", nullptr, ".....5........5.", nullptr } },
+    { "Androïde", 4, { "x..x....x.x.....", nullptr, "....x.......x...", "...3.......3....", "9.5.9.5r9.5.9.5.", nullptr, "......6.......7.", nullptr, "....9.......9...", "...6.......6..6.", nullptr, "..........6....." } },
+    { "Mégapole", 5, { "x..x..x.x.x.....", nullptr, "....x.......x..x", ".......3..3...3.", "9.5.9.5r9.5.9.T.", nullptr, "......6.......7.", nullptr, "....9.......9..5", "...6.......6..6.", "..5.......5.....", ".......6.......6" } },
+};
+inline constexpr const char* s26_c_g[] = { ".......3......3.", "...3.......3...." };
+inline constexpr const char* s26_c_h[] = { "9.5.9.5.9.5.9.5.", "9...9...9.5.9...", "9.5.9.5.9.5.9.t." };
+inline constexpr const char* s26_c_o[] = { "..............7.", "......6.......7." };
+inline constexpr const char* s26_c_p1[] = { "....9.......9..." };
+inline constexpr const char* s26_c_p2[] = { "......6.......6.", "...6.......6..6." };
+inline constexpr const char* s26_c_p3[] = { ".....5........5.", "..5.......5....." };
+inline constexpr const char* s26_c_p4[] = { "..........6.....", ".......6.......6" };
+inline constexpr KickSnare s26_ks[] = { { "x.......x.......", "....x.......x..." }, { "x.....x.x.......", "....x.......x..." } };
+inline constexpr Groove s27_grooves[] = {
     { "Two-step", 1, { "x.........x.....", nullptr, "....x.......x...", nullptr, "9.5.9.5.9.5.9.5.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Rouleau", 2, { "x.........x.....", nullptr, "....x.......x...", ".......4........", "9.5.9.5.9.5.9.5.", nullptr, nullptr, nullptr, "3535353535353535", nullptr, nullptr, nullptr } },
     { "Ghosté", 2, { "x.........x..x..", nullptr, "....x.......x...", ".......4.4.....4", "9.5.9.5.9.5.9.55", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
@@ -364,14 +442,14 @@ inline constexpr Groove s22_grooves[] = {
     { "Neuro", 4, { "x......x..x.....", nullptr, "....x.......x...", "..3....4.4..3..4", "9595959595959595", nullptr, nullptr, nullptr, "3535353535353535", nullptr, nullptr, "......5.......5." } },
     { "Rush", 5, { "x.x.......x.x...", nullptr, "....x..x.x..x..x", "..3........3....", "9r5.9.5r9.5.9r5r", nullptr, nullptr, "9.7.9.7.9.7.9.7.", "4545454545454545", nullptr, "...5..5...5..5..", ".......5.......5" } },
 };
-inline constexpr const char* s22_c_g[] = { ".......4.4.....4", ".......4.4...4.4" };
-inline constexpr const char* s22_c_h[] = { "9.5.9.5.9.5.9.5.", "9.5.9.5.9.5.9.55" };
-inline constexpr const char* s22_c_o[] = { "..............6.", "................" };
-inline constexpr const char* s22_c_p1[] = { "3535353535353535" };
-inline constexpr const char* s22_c_p2[] = { "....7.......7...", "................" };
-inline constexpr const char* s22_c_p3[] = { "...5.....5....5.", ".........5......" };
-inline constexpr KickSnare s22_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.........x..x..", "....x.......x..." } };
-inline constexpr Groove s23_grooves[] = {
+inline constexpr const char* s27_c_g[] = { ".......4.4.....4", ".......4.4...4.4" };
+inline constexpr const char* s27_c_h[] = { "9.5.9.5.9.5.9.5.", "9.5.9.5.9.5.9.55" };
+inline constexpr const char* s27_c_o[] = { "..............6.", "................" };
+inline constexpr const char* s27_c_p1[] = { "3535353535353535" };
+inline constexpr const char* s27_c_p2[] = { "....7.......7...", "................" };
+inline constexpr const char* s27_c_p3[] = { "...5.....5....5.", ".........5......" };
+inline constexpr KickSnare s27_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.........x..x..", "....x.......x..." } };
+inline constexpr Groove s28_grooves[] = {
     { "Doux", 1, { "x.........x.....", nullptr, "....x.......x...", nullptr, "7.4.7.4.7.4.7.4.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Coulé", 2, { "x.........x.....", nullptr, "....x.......x...", nullptr, "7454745474547454", nullptr, nullptr, nullptr, "3535353535353535", nullptr, nullptr, nullptr } },
     { "Ghosté", 2, { "x.........x..x..", nullptr, "....x.......x...", ".......3.3.....3", "7.4.7.4.7.4.7.45", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
@@ -379,22 +457,22 @@ inline constexpr Groove s23_grooves[] = {
     { "Rouleau", 4, { "x.........x..x..", nullptr, "....x.......x...", "..3....3.3..3..3", "7454745474547r54", nullptr, "..............5.", nullptr, "3535353535353535", nullptr, "...4.....4......", nullptr } },
     { "Envolée", 5, { "x.x.......x..x..", nullptr, "....x.......x...", "..3....3.3..3..3", "7454745r74547t.4", nullptr, "......5.......5.", "7.5.7.5.7.5.7.5.", "4545454545454545", nullptr, "...4..4..4....4.", nullptr } },
 };
-inline constexpr const char* s23_c_g[] = { ".......3.3.....3" };
-inline constexpr const char* s23_c_h[] = { "7454745474547454", "7.4.7.4.7.4.7.45" };
-inline constexpr const char* s23_c_p1[] = { "3535353535353535" };
-inline constexpr const char* s23_c_p3[] = { "...4.....4......" };
-inline constexpr KickSnare s23_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.....x...x.....", "....x.......x..." } };
-inline constexpr Groove s24_grooves[] = {
+inline constexpr const char* s28_c_g[] = { ".......3.3.....3" };
+inline constexpr const char* s28_c_h[] = { "7454745474547454", "7.4.7.4.7.4.7.45" };
+inline constexpr const char* s28_c_p1[] = { "3535353535353535" };
+inline constexpr const char* s28_c_p3[] = { "...4.....4......" };
+inline constexpr KickSnare s28_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.....x...x.....", "....x.......x..." } };
+inline constexpr Groove s29_grooves[] = {
     { "Roller", 1, { "x.........x.....", nullptr, "....x.......x...", nullptr, "9.5.9.5.9.5.9.5.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Amen", 2, { "x.x.......xx....", nullptr, "....x..x.x..x..x", nullptr, "9.5.9.5.9.5.9.5.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Think", 3, { "x.x.......x.....", nullptr, "....x..x.x..x..x", "..3.......3.....", "9595959595959595", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "......4.......4." } },
     { "Sommet", 5, { "x.x...x...xx..x.", nullptr, "....x..x.x..x..x", ".3.3..3...3..3..", "9595959r95959595", nullptr, "..............7.", nullptr, "3535353535353535", nullptr, "...5.....5......", nullptr } },
 };
-inline constexpr const char* s24_c_g[] = { ".......4.4.....4", ".......4.4..4..4" };
-inline constexpr const char* s24_c_r[] = { "9.7.9.7.9.7.9.7." };
-inline constexpr const char* s24_c_p3[] = { "...5......5....." };
-inline constexpr KickSnare s24_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.x.......x.....", "....x..x....x..." }, { "x.x.......xx....", "....x..x.x..x..x" }, { "x.x.......x.....", "....x..x.x..x..x" } };
-inline constexpr Groove s25_grooves[] = {
+inline constexpr const char* s29_c_g[] = { ".......4.4.....4", ".......4.4..4..4" };
+inline constexpr const char* s29_c_r[] = { "9.7.9.7.9.7.9.7." };
+inline constexpr const char* s29_c_p3[] = { "...5......5....." };
+inline constexpr KickSnare s29_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.x.......x.....", "....x..x....x..." }, { "x.x.......xx....", "....x..x.x..x..x" }, { "x.x.......x.....", "....x..x.x..x..x" } };
+inline constexpr Groove s30_grooves[] = {
     { "Nu", 1, { "x.........x.....", nullptr, "....x.......x...", nullptr, "9.5.9.5.9.5.9.5.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Funky", 2, { "x.x.......x.....", nullptr, "....x.......x...", nullptr, "9585958595859585", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Cassé", 2, { "x.........xx....", nullptr, "....x.......x...", ".......2........", "9.5.9.5.9.5.9.55", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
@@ -404,11 +482,11 @@ inline constexpr Groove s25_grooves[] = {
     { "Breaks", 4, { "x..x......x..x..", nullptr, "....x..x....x...", "..3......3....3.", "9.5.9.559.5.9.55", nullptr, "......6.........", nullptr, nullptr, nullptr, ".........4......", nullptr } },
     { "Sommet", 5, { "x.x..x....xx..x.", nullptr, "....x.......x...", ".3.3...3.3..3.33", "9585958595859585", nullptr, "..............7.", nullptr, "3636363636363636", "....9.......9...", nullptr, "..4...4...4...4." } },
 };
-inline constexpr const char* s25_c_g[] = { "..3....3.3....3.", ".......3.3......" };
-inline constexpr const char* s25_c_h[] = { "9585958595859585", "9.5.9.5.9.5.9.55" };
-inline constexpr const char* s25_c_o[] = { "..............6." };
-inline constexpr KickSnare s25_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.x.......x.....", "....x.......x..." } };
-inline constexpr Groove s26_grooves[] = {
+inline constexpr const char* s30_c_g[] = { "..3....3.3....3.", ".......3.3......" };
+inline constexpr const char* s30_c_h[] = { "9585958595859585", "9.5.9.5.9.5.9.55" };
+inline constexpr const char* s30_c_o[] = { "..............6." };
+inline constexpr KickSnare s30_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.x.......x.....", "....x.......x..." } };
+inline constexpr Groove s31_grooves[] = {
     { "Basique", 1, { "x.......x.......", nullptr, "....x.......x...", nullptr, "8.8.8.8.8.8.8.8.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Croches", 1, { "x.......x.x.....", nullptr, "....x.......x...", nullptr, "8.6.8.6.8.6.8.6.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Ride", 2, { "x.......x.x.....", nullptr, "....x.......x...", nullptr, nullptr, nullptr, nullptr, "8.6.8.6.8.6.8.6.", nullptr, nullptr, nullptr, "9..............." } },
@@ -418,8 +496,8 @@ inline constexpr Groove s26_grooves[] = {
     { "Lourd", 4, { "x.x.....x.x..x..", nullptr, "....x.......x...", ".......2........", "8686868686868686", nullptr, "......7.......7.", nullptr, nullptr, nullptr, nullptr, "9..............." } },
     { "Sommet", 5, { "x.xx....x.xx..x.", nullptr, "....x.......x...", ".......2...2....", nullptr, nullptr, "..............7.", "8686868686868686", "............5.5.", nullptr, ".............6.6", "9.......9......." } },
 };
-inline constexpr KickSnare s26_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "..x.x..x..x.x..x", "....x.......x..." } };
-inline constexpr Groove s27_grooves[] = {
+inline constexpr KickSnare s31_ks[] = { { "x...x...x...x...", "....x.......x..." }, { "..x.x..x..x.x..x", "....x.......x..." } };
+inline constexpr Groove s32_grooves[] = {
     { "Lourd", 1, { "x.....x.x.......", nullptr, "........x.......", nullptr, nullptr, nullptr, nullptr, "9...9...9...9...", nullptr, nullptr, nullptr, nullptr } },
     { "Mid", 1, { "x.x.....x.x.....", nullptr, "....x.......x...", nullptr, "9.7.9.7.9.7.9.7.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Galop", 2, { "x.xx....x.xx....", nullptr, "....x.......x...", nullptr, "9.9.9.9.9.9.9.9.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
@@ -429,52 +507,52 @@ inline constexpr Groove s27_grooves[] = {
     { "Blast", 5, { "x.x.x.x.x.x.x.x.", nullptr, ".x.x.x.x.x.x.x.x", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "9.9.9.9.9.9.9.9." } },
     { "Sommet", 5, { "xxxxxxxxxxxxxxxx", nullptr, "....x.......x...", nullptr, nullptr, nullptr, nullptr, nullptr, "............55..", "9.9.9.9.9.9.9.9.", "..............66", nullptr } },
 };
-inline constexpr const char* s27_c_h[] = { "9.7.9.7.9.7.9.7.", "9.9.9.9.9.9.9.9." };
-inline constexpr const char* s27_c_o[] = { "................" };
-inline constexpr const char* s27_c_r[] = { "................", "9...9...9...9..." };
-inline constexpr const char* s27_c_p2[] = { "................", "....9.......9..." };
-inline constexpr KickSnare s27_ks[] = { { "x.x.x.x.x.x.x.x.", "....x.......x..." }, { "xxx.xxx.xxx.xxx.", "....x.......x..." }, { "x.x.x.x.x.x.x.x.", "..x...x...x...x." }, { "x.....x...x..x..", "........x......." }, { "x.xxx.xxx.xxx.xx", "....x.......x..." } };
-inline constexpr Groove s28_grooves[] = {
+inline constexpr const char* s32_c_h[] = { "9.7.9.7.9.7.9.7.", "9.9.9.9.9.9.9.9." };
+inline constexpr const char* s32_c_o[] = { "................" };
+inline constexpr const char* s32_c_r[] = { "................", "9...9...9...9..." };
+inline constexpr const char* s32_c_p2[] = { "................", "....9.......9..." };
+inline constexpr KickSnare s32_ks[] = { { "x.x.x.x.x.x.x.x.", "....x.......x..." }, { "xxx.xxx.xxx.xxx.", "....x.......x..." }, { "x.x.x.x.x.x.x.x.", "..x...x...x...x." }, { "x.....x...x..x..", "........x......." }, { "x.xxx.xxx.xxx.xx", "....x.......x..." } };
+inline constexpr Groove s33_grooves[] = {
     { "Poche", 1, { "x.........x.....", nullptr, "....x.......x...", nullptr, "8.6.8.6.8.6.8.6.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Seize", 2, { "x..x......x.....", nullptr, "....x.......x...", ".......2........", "8686868686868686", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Ghosts", 3, { "x..x......x..x..", nullptr, "....x.......x...", "..2....2.2....2.", "8686868686868686", nullptr, "..............6.", nullptr, "....6.......6...", nullptr, nullptr, nullptr } },
     { "Sommet", 5, { "x.xx..x...x..x..", nullptr, "....x..x....x...", ".2.2.2..2.2..2.2", "8686868686868686", nullptr, "......6.......6.", nullptr, "..6...6...6...6.", "...........5....", nullptr, "9..............." } },
 };
-inline constexpr const char* s28_c_p1[] = { "3637363736373637", "....8.......8..." };
-inline constexpr KickSnare s28_ks[] = { { "x..x.x.x...x....", "....x.......x..." }, { "x.......x.......", "....x.......x..." } };
-inline constexpr const char* s29_c_p1[] = { "....8.......8...", "..4.8.4...4.8.4." };
-inline constexpr KickSnare s29_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.......x.......", "....x.......x..." } };
-inline constexpr const char* s30_c_h[] = { "................" };
-inline constexpr const char* s30_c_p1[] = { "7.6...6.7...6...", "7464.464746.6464" };
-inline constexpr const char* s30_c_p2[] = { "................", "....6.......6..." };
-inline constexpr const char* s30_c_p3[] = { "....5.....5...45", ".4..5.4...5.4.45" };
-inline constexpr const char* s30_c_p4[] = { "9.7.9.7.9.7.9.7.", "9.779.779.779.77" };
-inline constexpr KickSnare s30_ks[] = { { "x.......x.......", "..x...x.....x..." }, { "x.......x.x.....", "..x...x.....x.x." } };
-inline constexpr const char* s31_c_h[] = { "................" };
-inline constexpr const char* s31_c_p1[] = { "7.6...6.7...6...", "7464.464746.6464" };
-inline constexpr const char* s31_c_p2[] = { "................", "..6.......6....." };
-inline constexpr const char* s31_c_p3[] = { "....5.....5.4.5.", ".4..5.....5.4.45" };
-inline constexpr const char* s31_c_p4[] = { "9.7.9.7.9.7.9.7." };
-inline constexpr KickSnare s31_ks[] = { { "x.....x.x.......", "..x.........x..." }, { "x.....x.x.....x.", "..x.........x.x." } };
-inline constexpr const char* s32_c_h[] = { "................" };
-inline constexpr const char* s32_c_p2[] = { "................", "....6.......6.6.6." };
-inline constexpr const char* s32_c_p3[] = { "..4...4...4.......", "..4.4.4.4.4...4..." };
-inline constexpr KickSnare s32_ks[] = { { "x.......x.........", "....x.......x.x..." }, { "x.x.....x.........", "....x.......x.x.x." }, { "x.......x.........", "....x.......x.x.x." } };
-inline constexpr KickSnare s33_ks[] = { { "x..x..x..x..", "..x.x...x.x." }, { "x..x..x..xx.", "..x.x...x..x" } };
-inline constexpr KickSnare s34_ks[] = { { "xx.x..xx.x..", "....x.....x." }, { "xx.x..xx.xx.", "....x.....xx" } };
-inline constexpr const char* s35_c_p1[] = { "....8...8.....8." };
-inline constexpr const char* s35_c_p2[] = { "......6...5.....", "......6.6.5.5..." };
-inline constexpr const char* s35_c_p3[] = { "9.7.........7...", "9.7.......6.7..." };
-inline constexpr const char* s35_c_p4[] = { "9.......7.......", "9...6...7...6..." };
-inline constexpr KickSnare s35_ks[] = { { "x.x.........x...", "....x...x......." }, { "x.x.......x.x...", "....x...x.....x." } };
-inline constexpr KickSnare s36_ks[] = { { "x.....x.....", "...x.....x.." }, { "x.....x.x...", "...x.....x.x" } };
-inline constexpr KickSnare s37_ks[] = { { "x.....x.....", "...x.....x.." }, { "x....xx.....", "...x.....x.." } };
-inline constexpr KickSnare s38_ks[] = { { "x.......x.x.", "......x....." }, { "x.x.....x...", "......x....." } };
-inline constexpr const char* s39_c_p1[] = { "5.55.55.55.5" };
-inline constexpr const char* s39_c_p3[] = { "..5..6..5..6", "..5..6..56.6" };
-inline constexpr const char* s39_c_p4[] = { "9.7.97.7.9.7", "9.7.97.7.9.7" };
-inline constexpr KickSnare s39_ks[] = { { "x.....x.....", "...x.....x.." }, { "x.....x..x..", "...x.....x.." } };
-inline constexpr Groove s40_grooves[] = {
+inline constexpr const char* s33_c_p1[] = { "3637363736373637", "....8.......8..." };
+inline constexpr KickSnare s33_ks[] = { { "x..x.x.x...x....", "....x.......x..." }, { "x.......x.......", "....x.......x..." } };
+inline constexpr const char* s34_c_p1[] = { "....8.......8...", "..4.8.4...4.8.4." };
+inline constexpr KickSnare s34_ks[] = { { "x.........x.....", "....x.......x..." }, { "x.......x.......", "....x.......x..." } };
+inline constexpr const char* s35_c_h[] = { "................" };
+inline constexpr const char* s35_c_p1[] = { "7.6...6.7...6...", "7464.464746.6464" };
+inline constexpr const char* s35_c_p2[] = { "................", "....6.......6..." };
+inline constexpr const char* s35_c_p3[] = { "....5.....5...45", ".4..5.4...5.4.45" };
+inline constexpr const char* s35_c_p4[] = { "9.7.9.7.9.7.9.7.", "9.779.779.779.77" };
+inline constexpr KickSnare s35_ks[] = { { "x.......x.......", "..x...x.....x..." }, { "x.......x.x.....", "..x...x.....x.x." } };
+inline constexpr const char* s36_c_h[] = { "................" };
+inline constexpr const char* s36_c_p1[] = { "7.6...6.7...6...", "7464.464746.6464" };
+inline constexpr const char* s36_c_p2[] = { "................", "..6.......6....." };
+inline constexpr const char* s36_c_p3[] = { "....5.....5.4.5.", ".4..5.....5.4.45" };
+inline constexpr const char* s36_c_p4[] = { "9.7.9.7.9.7.9.7." };
+inline constexpr KickSnare s36_ks[] = { { "x.....x.x.......", "..x.........x..." }, { "x.....x.x.....x.", "..x.........x.x." } };
+inline constexpr const char* s37_c_h[] = { "................" };
+inline constexpr const char* s37_c_p2[] = { "................", "....6.......6.6.6." };
+inline constexpr const char* s37_c_p3[] = { "..4...4...4.......", "..4.4.4.4.4...4..." };
+inline constexpr KickSnare s37_ks[] = { { "x.......x.........", "....x.......x.x..." }, { "x.x.....x.........", "....x.......x.x.x." }, { "x.......x.........", "....x.......x.x.x." } };
+inline constexpr KickSnare s38_ks[] = { { "x..x..x..x..", "..x.x...x.x." }, { "x..x..x..xx.", "..x.x...x..x" } };
+inline constexpr KickSnare s39_ks[] = { { "xx.x..xx.x..", "....x.....x." }, { "xx.x..xx.xx.", "....x.....xx" } };
+inline constexpr const char* s40_c_p1[] = { "....8...8.....8." };
+inline constexpr const char* s40_c_p2[] = { "......6...5.....", "......6.6.5.5..." };
+inline constexpr const char* s40_c_p3[] = { "9.7.........7...", "9.7.......6.7..." };
+inline constexpr const char* s40_c_p4[] = { "9.......7.......", "9...6...7...6..." };
+inline constexpr KickSnare s40_ks[] = { { "x.x.........x...", "....x...x......." }, { "x.x.......x.x...", "....x...x.....x." } };
+inline constexpr KickSnare s41_ks[] = { { "x.....x.....", "...x.....x.." }, { "x.....x.x...", "...x.....x.x" } };
+inline constexpr KickSnare s42_ks[] = { { "x.....x.....", "...x.....x.." }, { "x....xx.....", "...x.....x.." } };
+inline constexpr KickSnare s43_ks[] = { { "x.......x.x.", "......x....." }, { "x.x.....x...", "......x....." } };
+inline constexpr const char* s44_c_p1[] = { "5.55.55.55.5" };
+inline constexpr const char* s44_c_p3[] = { "..5..6..5..6", "..5..6..56.6" };
+inline constexpr const char* s44_c_p4[] = { "9.7.97.7.9.7", "9.7.97.7.9.7" };
+inline constexpr KickSnare s44_ks[] = { { "x.....x.....", "...x.....x.." }, { "x.....x..x..", "...x.....x.." } };
+inline constexpr Groove s45_grooves[] = {
     { "Nu", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, nullptr, nullptr, nullptr, "9..9..9...9.9..." } },
     { "Tumbao", 2, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..9...9...9...9.", nullptr, "5353535353535353", nullptr, "...6..6....6..6.", "9..9..9...9.9..." } },
     { "Clave 2-3", 2, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..9...9...9...9.", nullptr, "5353535353535353", nullptr, "...6...6...6..66", "..9.9...9..9..9." } },
@@ -482,11 +560,11 @@ inline constexpr Groove s40_grooves[] = {
     { "Percus", 4, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, "..9...9...9...9.", nullptr, "4594459444594459", "......9.......9.", "..56..6..5.6..66", "..9.9...9..9..9." } },
     { "Sommet", 5, { "x...x...x...x...", nullptr, "......x.......x.", nullptr, "64.464.464.464.4", nullptr, "..9...9...9...9.", nullptr, "4594459444594459", "....9.......9...", ".556..6..5.6.566", "9..9..9...9.9..." } },
 };
-inline constexpr const char* s40_c_p1[] = { "5353535353535353", "4594459444594459" };
-inline constexpr const char* s40_c_p3[] = { "...6..6....6..6.", "...6...6...6..66", "......6.6.....6." };
-inline constexpr const char* s40_c_p4[] = { "9..9..9...9.9...", "..9.9...9..9..9." };
-inline constexpr KickSnare s40_ks[] = { { "x...x...x...x...", "......x.......x." }, { "x...x...x...x...", "....x.......x..." } };
-inline constexpr Groove s41_grooves[] = {
+inline constexpr const char* s45_c_p1[] = { "5353535353535353", "4594459444594459" };
+inline constexpr const char* s45_c_p3[] = { "...6..6....6..6.", "...6...6...6..66", "......6.6.....6." };
+inline constexpr const char* s45_c_p4[] = { "9..9..9...9.9...", "..9.9...9..9..9." };
+inline constexpr KickSnare s45_ks[] = { { "x...x...x...x...", "......x.......x." }, { "x...x...x...x...", "....x.......x..." } };
+inline constexpr Groove s46_grooves[] = {
     { "Nu", 1, { "x...x...x...x...", nullptr, "................", nullptr, nullptr, nullptr, nullptr, nullptr, "5353535353535353", nullptr, nullptr, "9..9..9........." } },
     { "Classique", 2, { "x...x...x...x...", nullptr, "......x.......x.", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, "5353535353535353", nullptr, "....8..8..8.8...", "9..9..9.....9..." } },
     { "Sans le 1", 2, { "....x...x...x...", nullptr, "......x.......x.", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, "5353535353535353", nullptr, "....8..8..8.8...", "..9..9...9....9." } },
@@ -494,13 +572,13 @@ inline constexpr Groove s41_grooves[] = {
     { "Syncopé", 4, { "x...x...x..x....", nullptr, "......x.......x.", nullptr, nullptr, nullptr, "..7...7...7...7.", nullptr, "4594459444594459", "......7..5....7.", "....8..8..8.8...", "9..9..9...9..9.5" } },
     { "Sommet", 5, { "x...x...x...x...", nullptr, "......x.......x.", nullptr, "..........5..5..", nullptr, "..7...7...7...7.", nullptr, "4594459444594459", "...5..7..5....7.", "....8..8..8.8...", "9..9..9.9..9.9.." } },
 };
-inline constexpr const char* s41_c_o[] = { "..7...7...7...7." };
-inline constexpr const char* s41_c_p1[] = { "5353535353535353" };
-inline constexpr const char* s41_c_p2[] = { "......7.......7.", "......7..5....7." };
-inline constexpr const char* s41_c_p3[] = { "....8..8..8.8...", "....8..8..8....." };
-inline constexpr const char* s41_c_p4[] = { "9..9..9.....9...", "9..9..9...9..9..", "..9..9...9....9." };
-inline constexpr KickSnare s41_ks[] = { { "....x...x...x...", "......x.......x." }, { "x.......x...x...", "......x.......x." }, { "x...x...x...x...", "......x.......x." } };
-inline constexpr Groove s42_grooves[] = {
+inline constexpr const char* s46_c_o[] = { "..7...7...7...7." };
+inline constexpr const char* s46_c_p1[] = { "5353535353535353" };
+inline constexpr const char* s46_c_p2[] = { "......7.......7.", "......7..5....7." };
+inline constexpr const char* s46_c_p3[] = { "....8..8..8.8...", "....8..8..8....." };
+inline constexpr const char* s46_c_p4[] = { "9..9..9.....9...", "9..9..9...9..9..", "..9..9...9....9." };
+inline constexpr KickSnare s46_ks[] = { { "....x...x...x...", "......x.......x." }, { "x.......x...x...", "......x.......x." }, { "x...x...x...x...", "......x.......x." } };
+inline constexpr Groove s47_grooves[] = {
     { "Base", 1, { "x...x...x...x...", nullptr, "...x..x....x..x.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Hat", 1, { "x...x...x...x...", nullptr, "...x..x....x..x.", nullptr, "9.7.9.7.9.7.9.7.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Shaker", 2, { "x...x...x...x...", nullptr, "...x..x....x..x.", nullptr, "9.7.9.7.9.7.9.7.", nullptr, nullptr, nullptr, "3535353535353535", nullptr, nullptr, nullptr } },
@@ -510,27 +588,27 @@ inline constexpr Groove s42_grooves[] = {
     { "Calle", 4, { "x...x...x...x...", nullptr, "...x..x....x..x.", nullptr, "9.7.9.7.9.7.9r7.", nullptr, "..............7.", nullptr, "3535353535353535", "....9.......9...", nullptr, "..........5.5.55" } },
     { "Sommet", 5, { "x...x...x...x.x.", nullptr, "...x..x..x.x..x.", nullptr, "9797979797979r97", nullptr, "......7.......7.", nullptr, "3535353535353535", "....9.......9...", ".5....5...5...5.", ".....5....5.5.55" } },
 };
-inline constexpr const char* s42_c_h[] = { "9...9...9...9..." };
-inline constexpr const char* s42_c_h2[] = { "................", "5.5r5.5r5.5r5.5r" };
-inline constexpr const char* s42_c_p1[] = { "3377337733773377" };
-inline constexpr const char* s42_c_p2[] = { "...9............", "...9..........9." };
-inline constexpr const char* s42_c_p3[] = { "................", "..........5....." };
-inline constexpr const char* s42_c_p4[] = { "................", "..............6." };
-inline constexpr KickSnare s42_ks[] = { { "x...x...x...x...", "...x..x....x..x." }, { "x...x...x...x...", "...x..x....x..x." }, { "x...x...x...x...", "...x..x..x.x..x." } };
-inline constexpr Groove s43_grooves[] = {
+inline constexpr const char* s47_c_h[] = { "9...9...9...9..." };
+inline constexpr const char* s47_c_h2[] = { "................", "5.5r5.5r5.5r5.5r" };
+inline constexpr const char* s47_c_p1[] = { "3377337733773377" };
+inline constexpr const char* s47_c_p2[] = { "...9............", "...9..........9." };
+inline constexpr const char* s47_c_p3[] = { "................", "..........5....." };
+inline constexpr const char* s47_c_p4[] = { "................", "..............6." };
+inline constexpr KickSnare s47_ks[] = { { "x...x...x...x...", "...x..x....x..x." }, { "x...x...x...x...", "...x..x....x..x." }, { "x...x...x...x...", "...x..x..x.x..x." } };
+inline constexpr Groove s48_grooves[] = {
     { "Base", 1, { "x.......x.......", nullptr, "....x.......x...", nullptr, "7.7.7.7.7.7.7.7.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "9.9..9.9.9..9.9." } },
     { "Fela", 2, { "x.....x...x.....", nullptr, "....x.......x...", nullptr, "7.77.77.7.77.77.", nullptr, nullptr, nullptr, nullptr, nullptr, "...5..5....5..5.", "9.9..9.9.9..9.9." } },
     { "Lagos", 3, { "x.....x.x.....x.", nullptr, "....x..x....x...", "..2.......2.....", "7777777777777777", nullptr, nullptr, nullptr, "3535353535353535", nullptr, "...5..5....5..5.", "9.9..9.9.9..9.9." } },
     { "Sommet", 5, { "x..x..x.x..x..x.", nullptr, "....x..x....x..x", ".2..2.....2..2..", "7777777777777r77", nullptr, "..............6.", nullptr, "3535353535353535", "....9.......9...", ".5.5..5..5.5..5.", "9.9..9.9.9..9.9." } },
 };
-inline constexpr KickSnare s43_ks[] = { { "x......x..x..x..", "....x.......x..." }, { "x.x...xx..x..x..", "....x....x..x..." } };
-inline constexpr Groove s44_grooves[] = {
+inline constexpr KickSnare s48_ks[] = { { "x......x..x..x..", "....x.......x..." }, { "x.x...xx..x..x..", "....x....x..x..." } };
+inline constexpr Groove s49_grooves[] = {
     { "One drop", 1, { "........x.......", nullptr, "........x.......", nullptr, "7.5.7.5.7.5.7.5.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
     { "Rim", 2, { "........x.......", nullptr, "........x.......", nullptr, "7.5.7.5.7.5.7.5.", nullptr, nullptr, nullptr, nullptr, nullptr, "......5.....5...", nullptr } },
     { "Skank", 3, { "........x.......", nullptr, "........x.......", "..........2.....", "7.57.5.57.5.7.57", nullptr, nullptr, nullptr, "3.3.3.3.3.3.3.3.", nullptr, "......5.....5...", nullptr } },
     { "Steppers", 5, { "x...x...x...x...", nullptr, "........x.......", ".2...2....2...2.", "7.57.5.57.5.7.57", nullptr, "..............6.", nullptr, "3333333333333333", nullptr, "...5..5.....5...", "....4.......4..." } },
 };
-inline constexpr KickSnare s44_ks[] = { { "........x.......", "........x......." }, { "....x.......x...", "........x......." } };
+inline constexpr KickSnare s49_ks[] = { { "........x.......", "........x......." }, { "....x.......x...", "........x......." } };
 
 inline constexpr Style styles[] = {
     {
@@ -612,13 +690,39 @@ inline constexpr Style styles[] = {
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
     },
     {
+        "Downtempo", "Downtempo", 90, 56, 16,
+        false, false, false, false, false,
+        1.4f,
+        { 0, 0, 10, 6, 0, 0, 0, 0, 4, 0, 0, 0 },
+        s6_grooves, 6,
+        s6_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s6_c_g, 2 }, { s6_c_h, 3 }, { nullptr, 0 }, { s6_c_o, 2 }, { nullptr, 0 }, { s6_c_p1, 2 }, { s6_c_p2, 2 }, { s6_c_p3, 2 }, { s6_c_p4, 2 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Shaker", "shk", 70 }, { "Rim", "rim", 37 }, { "Bongo", "conga", 63 }, { "Clave", "clave", 75 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
+        "Folktronica", "Downtempo", 105, 58, 16,
+        false, false, false, false, false,
+        1.4f,
+        { 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 5, 4 },
+        s7_grooves, 6,
+        s7_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s7_c_g, 2 }, { s7_c_h, 3 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s7_c_p1, 3 }, { s7_c_p2, 2 }, { s7_c_p3, 3 }, { s7_c_p4, 2 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ".......4.......4", nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Tambourin", "tamb", 54 }, { "Clap", "clap", 39 }, { "Woodblock", "wood", 76 }, { "Cloche", "bell", 56 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
         "House", "House / Garage", 124, 54, 16,
         false, true, true, false, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 5, 3, 0, 0 },
-        s6_grooves, 10,
-        s6_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s6_c_h, 3 }, { nullptr, 0 }, { s6_c_o, 2 }, { nullptr, 0 }, { s6_c_p1, 2 }, { s6_c_p2, 2 }, { s6_c_p3, 2 }, { s6_c_p4, 2 } },
+        s8_grooves, 10,
+        s8_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s8_c_h, 3 }, { nullptr, 0 }, { s8_c_o, 2 }, { nullptr, 0 }, { s8_c_p1, 2 }, { s8_c_p2, 2 }, { s8_c_p3, 2 }, { s8_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ".......4.......5", "...4......5....4" },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Tom", "tom", 45 }, { "Perc", "conga", 63 } },
@@ -629,12 +733,25 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 5, 0 },
-        s7_grooves, 8,
-        s7_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s7_c_h, 2 }, { nullptr, 0 }, { s7_c_o, 2 }, { nullptr, 0 }, { s7_c_p1, 2 }, { s7_c_p2, 1 }, { s7_c_p3, 2 }, { s7_c_p4, 4 } },
+        s9_grooves, 8,
+        s9_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s9_c_h, 2 }, { nullptr, 0 }, { s9_c_o, 2 }, { nullptr, 0 }, { s9_c_p1, 2 }, { s9_c_p2, 1 }, { s9_c_p3, 2 }, { s9_c_p4, 4 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ".4.......4......", nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Conga", "conga", 63 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
+        "Organic house", "House / Garage", 118, 57, 16,
+        false, true, true, false, false,
+        0.7f,
+        { 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 5, 4 },
+        s10_grooves, 6,
+        s10_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s10_c_h, 2 }, { nullptr, 0 }, { s10_c_o, 2 }, { nullptr, 0 }, { s10_c_p1, 2 }, { s10_c_p2, 2 }, { s10_c_p3, 3 }, { s10_c_p4, 2 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ".4.......4......", nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Shaker", "shk", 70 }, { "Rim", "rim", 37 }, { "Bongo", "conga", 63 }, { "Clave", "clave", 75 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
     },
     {
@@ -642,9 +759,9 @@ inline constexpr Style styles[] = {
         false, false, false, false, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 6, 0 },
-        s8_grooves, 8,
-        s8_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s8_c_h, 2 }, { nullptr, 0 }, { s8_c_o, 2 }, { nullptr, 0 }, { s8_c_p1, 1 }, { s8_c_p2, 2 }, { s8_c_p3, 2 }, { s8_c_p4, 1 } },
+        s11_grooves, 8,
+        s11_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s11_c_h, 2 }, { nullptr, 0 }, { s11_c_o, 2 }, { nullptr, 0 }, { s11_c_p1, 1 }, { s11_c_p2, 2 }, { s11_c_p3, 2 }, { s11_c_p4, 1 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ".......5.......5", nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Cabasa", "cab", 69 }, { "Rim 1", "rim", 37 }, { "Rim 2", "rim2", 37 }, { "Clap", "clap", 39 } },
@@ -655,9 +772,9 @@ inline constexpr Style styles[] = {
         false, false, true, false, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s9_grooves, 6,
-        s9_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s9_c_h, 2 }, { nullptr, 0 }, { s9_c_o, 2 }, { nullptr, 0 }, { s9_c_p1, 2 }, { s9_c_p2, 1 }, { s9_c_p3, 2 }, { s9_c_p4, 2 } },
+        s12_grooves, 6,
+        s12_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s12_c_h, 2 }, { nullptr, 0 }, { s12_c_o, 2 }, { nullptr, 0 }, { s12_c_p1, 2 }, { s12_c_p2, 1 }, { s12_c_p3, 2 }, { s12_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -668,8 +785,8 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s10_grooves, 4,
-        s10_ks, 2,
+        s13_grooves, 4,
+        s13_ks, 2,
         { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
@@ -681,9 +798,9 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.5f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s11_grooves, 10,
-        s11_ks, 2,
-        { { nullptr, 0 }, { s11_c_gk, 2 }, { nullptr, 0 }, { nullptr, 0 }, { s11_c_h, 1 }, { s11_c_h2, 2 }, { s11_c_o, 2 }, { nullptr, 0 }, { s11_c_p1, 2 }, { s11_c_p2, 2 }, { s11_c_p3, 2 }, { s11_c_p4, 2 } },
+        s14_grooves, 10,
+        s14_ks, 2,
+        { { nullptr, 0 }, { s14_c_gk, 2 }, { nullptr, 0 }, { nullptr, 0 }, { s14_c_h, 1 }, { s14_c_h2, 2 }, { s14_c_o, 2 }, { nullptr, 0 }, { s14_c_p1, 2 }, { s14_c_p2, 2 }, { s14_c_p3, 2 }, { s14_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom 1", "tom", 45 }, { "Tom 2", "tomh", 47 } },
@@ -694,9 +811,9 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.5f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 6 },
-        s12_grooves, 8,
-        s12_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s12_c_o, 1 }, { s12_c_r, 1 }, { s12_c_p1, 2 }, { s12_c_p2, 1 }, { s12_c_p3, 3 }, { s12_c_p4, 2 } },
+        s15_grooves, 8,
+        s15_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s15_c_o, 1 }, { s15_c_r, 1 }, { s15_c_p1, 2 }, { s15_c_p2, 1 }, { s15_c_p3, 3 }, { s15_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -707,9 +824,9 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.5f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s13_grooves, 4,
-        s13_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s13_c_h, 2 }, { nullptr, 0 }, { s13_c_o, 2 }, { nullptr, 0 }, { nullptr, 0 }, { s13_c_p2, 2 }, { s13_c_p3, 2 }, { s13_c_p4, 2 } },
+        s16_grooves, 4,
+        s16_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s16_c_h, 2 }, { nullptr, 0 }, { s16_c_o, 2 }, { nullptr, 0 }, { nullptr, 0 }, { s16_c_p2, 2 }, { s16_c_p3, 2 }, { s16_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Perc", "conga", 63 } },
@@ -720,12 +837,25 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.5f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s14_grooves, 4,
-        s14_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s14_c_h, 2 }, { nullptr, 0 }, { s14_c_o, 2 }, { nullptr, 0 }, { nullptr, 0 }, { s14_c_p2, 1 }, { s14_c_p3, 2 }, { s14_c_p4, 2 } },
+        s17_grooves, 4,
+        s17_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s17_c_h, 2 }, { nullptr, 0 }, { s17_c_o, 2 }, { nullptr, 0 }, { nullptr, 0 }, { s17_c_p2, 1 }, { s17_c_p3, 2 }, { s17_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
+        "Industrial", "Techno", 130, 50, 16,
+        false, true, true, false, false,
+        0.5f,
+        { 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        s18_grooves, 6,
+        s18_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s18_c_g, 2 }, { s18_c_h, 3 }, { nullptr, 0 }, { s18_c_o, 2 }, { nullptr, 0 }, { s18_c_p1, 2 }, { s18_c_p2, 3 }, { s18_c_p3, 2 }, { s18_c_p4, 2 } },
+        { nullptr, nullptr, nullptr, nullptr, ".......r.......r", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Clap", "clap", 39 }, { "Métal", "bell", 56 }, { "Tom", "tom", 45 }, { "Rim", "rim", 37 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
     },
     {
@@ -733,9 +863,9 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.5f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s15_grooves, 8,
-        s15_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s15_c_h, 2 }, { nullptr, 0 }, { s15_c_o, 2 }, { nullptr, 0 }, { s15_c_p1, 2 }, { s15_c_p2, 1 }, { s15_c_p3, 2 }, { nullptr, 0 } },
+        s19_grooves, 8,
+        s19_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s19_c_h, 2 }, { nullptr, 0 }, { s19_c_o, 2 }, { nullptr, 0 }, { s19_c_p1, 2 }, { s19_c_p2, 1 }, { s19_c_p3, 2 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -746,9 +876,9 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.5f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s16_grooves, 4,
-        s16_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s16_c_o, 1 }, { nullptr, 0 }, { s16_c_p1, 2 }, { s16_c_p2, 1 }, { s16_c_p3, 2 }, { s16_c_p4, 2 } },
+        s20_grooves, 4,
+        s20_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s20_c_o, 1 }, { nullptr, 0 }, { s20_c_p1, 2 }, { s20_c_p2, 1 }, { s20_c_p3, 2 }, { s20_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -759,9 +889,9 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         0.5f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s17_grooves, 8,
-        s17_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s17_c_h, 2 }, { nullptr, 0 }, { s17_c_o, 2 }, { nullptr, 0 }, { s17_c_p1, 2 }, { s17_c_p2, 1 }, { s17_c_p3, 2 }, { s17_c_p4, 2 } },
+        s21_grooves, 8,
+        s21_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s21_c_h, 2 }, { nullptr, 0 }, { s21_c_o, 2 }, { nullptr, 0 }, { s21_c_p1, 2 }, { s21_c_p2, 1 }, { s21_c_p3, 2 }, { s21_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -772,9 +902,9 @@ inline constexpr Style styles[] = {
         false, false, false, false, false,
         0.5f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s18_grooves, 6,
-        s18_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s18_c_h, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s18_c_p1, 1 }, { s18_c_p2, 1 }, { s18_c_p3, 2 }, { s18_c_p4, 2 } },
+        s22_grooves, 6,
+        s22_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s22_c_h, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s22_c_p1, 1 }, { s22_c_p2, 1 }, { s22_c_p3, 2 }, { s22_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -785,9 +915,9 @@ inline constexpr Style styles[] = {
         false, false, true, true, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s19_grooves, 8,
-        s19_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s19_c_h, 3 }, { nullptr, 0 }, { s19_c_o, 1 }, { nullptr, 0 }, { nullptr, 0 }, { s19_c_p2, 1 }, { s19_c_p3, 2 }, { s19_c_p4, 2 } },
+        s23_grooves, 8,
+        s23_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s23_c_h, 3 }, { nullptr, 0 }, { s23_c_o, 1 }, { nullptr, 0 }, { nullptr, 0 }, { s23_c_p2, 1 }, { s23_c_p3, 2 }, { s23_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Perc", "wood", 76 }, { "Rim", "rim", 37 } },
@@ -798,9 +928,9 @@ inline constexpr Style styles[] = {
         false, false, true, true, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s20_grooves, 4,
-        s20_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s20_c_h, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s20_c_p2, 1 }, { s20_c_p3, 1 }, { s20_c_p4, 2 } },
+        s24_grooves, 4,
+        s24_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s24_c_h, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s24_c_p2, 1 }, { s24_c_p3, 1 }, { s24_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Perc", "wood", 76 }, { "Rim", "rim", 37 } },
@@ -811,12 +941,25 @@ inline constexpr Style styles[] = {
         false, false, true, true, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s21_grooves, 4,
-        s21_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s21_c_g, 2 }, { s21_c_h, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s21_c_p2, 1 }, { s21_c_p3, 2 }, { nullptr, 0 } },
+        s25_grooves, 4,
+        s25_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s25_c_g, 2 }, { s25_c_h, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s25_c_p2, 1 }, { s25_c_p3, 2 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Perc", "wood", 76 }, { "Rim", "rim", 37 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
+        "Mid-tempo", "Bass music", 100, 50, 16,
+        false, false, true, true, false,
+        0.7f,
+        { 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        s26_grooves, 6,
+        s26_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s26_c_g, 2 }, { s26_c_h, 3 }, { nullptr, 0 }, { s26_c_o, 2 }, { nullptr, 0 }, { s26_c_p1, 1 }, { s26_c_p2, 2 }, { s26_c_p3, 2 }, { s26_c_p4, 2 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Clap", "clap", 39 }, { "Métal", "bell", 56 }, { "Perc", "wood", 76 }, { "Tom", "tom", 45 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
     },
     {
@@ -824,9 +967,9 @@ inline constexpr Style styles[] = {
         false, false, true, true, false,
         0.7f,
         { 0, 0, 0, -4, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s22_grooves, 8,
-        s22_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s22_c_g, 2 }, { s22_c_h, 2 }, { nullptr, 0 }, { s22_c_o, 2 }, { nullptr, 0 }, { s22_c_p1, 1 }, { s22_c_p2, 2 }, { s22_c_p3, 2 }, { nullptr, 0 } },
+        s27_grooves, 8,
+        s27_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s27_c_g, 2 }, { s27_c_h, 2 }, { nullptr, 0 }, { s27_c_o, 2 }, { nullptr, 0 }, { s27_c_p1, 1 }, { s27_c_p2, 2 }, { s27_c_p3, 2 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -837,9 +980,9 @@ inline constexpr Style styles[] = {
         false, false, true, true, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s23_grooves, 6,
-        s23_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s23_c_g, 1 }, { s23_c_h, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s23_c_p1, 1 }, { nullptr, 0 }, { s23_c_p3, 1 }, { nullptr, 0 } },
+        s28_grooves, 6,
+        s28_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s28_c_g, 1 }, { s28_c_h, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s28_c_p1, 1 }, { nullptr, 0 }, { s28_c_p3, 1 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -850,9 +993,9 @@ inline constexpr Style styles[] = {
         false, false, false, true, false,
         0.7f,
         { 0, 0, 0, -3, 0, 0, 0, -2, 0, 0, 0, 0 },
-        s24_grooves, 4,
-        s24_ks, 4,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s24_c_g, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s24_c_r, 1 }, { nullptr, 0 }, { nullptr, 0 }, { s24_c_p3, 1 }, { nullptr, 0 } },
+        s29_grooves, 4,
+        s29_ks, 4,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s29_c_g, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s29_c_r, 1 }, { nullptr, 0 }, { nullptr, 0 }, { s29_c_p3, 1 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -863,9 +1006,9 @@ inline constexpr Style styles[] = {
         false, false, true, true, false,
         0.7f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s25_grooves, 8,
-        s25_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s25_c_g, 2 }, { s25_c_h, 2 }, { nullptr, 0 }, { s25_c_o, 1 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
+        s30_grooves, 8,
+        s30_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s30_c_g, 2 }, { s30_c_h, 2 }, { nullptr, 0 }, { s30_c_o, 1 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Tom", "tom", 45 } },
@@ -876,8 +1019,8 @@ inline constexpr Style styles[] = {
         false, false, false, false, false,
         1.3f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s26_grooves, 8,
-        s26_ks, 2,
+        s31_grooves, 8,
+        s31_ks, 2,
         { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
@@ -889,9 +1032,9 @@ inline constexpr Style styles[] = {
         false, false, false, false, true,
         1.3f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s27_grooves, 8,
-        s27_ks, 5,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s27_c_h, 2 }, { nullptr, 0 }, { s27_c_o, 1 }, { s27_c_r, 2 }, { nullptr, 0 }, { s27_c_p2, 2 }, { nullptr, 0 }, { nullptr, 0 } },
+        s32_grooves, 8,
+        s32_ks, 5,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s32_c_h, 2 }, { nullptr, 0 }, { s32_c_o, 1 }, { s32_c_r, 2 }, { nullptr, 0 }, { s32_c_p2, 2 }, { nullptr, 0 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Tom haut", "tomh", 50 }, { "China", "crash", 52 }, { "Tom basse", "toml", 41 }, { "Crash", "crash", 49 } },
@@ -902,9 +1045,9 @@ inline constexpr Style styles[] = {
         false, false, false, false, false,
         1.5f,
         { 0, 0, 0, 0, -3, 0, 0, 0, 0, 0, 0, 0 },
-        s28_grooves, 4,
-        s28_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s28_c_p1, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
+        s33_grooves, 4,
+        s33_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s33_c_p1, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Tambourin", "tamb", 54 }, { "Rim", "rim", 37 }, { "Tom basse", "toml", 41 }, { "Crash", "crash", 49 } },
@@ -916,8 +1059,8 @@ inline constexpr Style styles[] = {
         1.5f,
         { 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
         nullptr, 0,
-        s29_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s29_c_p1, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
+        s34_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s34_c_p1, 2 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Tambourin", "tamb", 54 }, { "Rim", "rim", 37 }, { "Tom basse", "toml", 41 }, { "Crash", "crash", 49 } },
@@ -929,8 +1072,8 @@ inline constexpr Style styles[] = {
         1.3f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3, 0 },
         nullptr, 0,
-        s30_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s30_c_h, 1 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s30_c_p1, 2 }, { s30_c_p2, 2 }, { s30_c_p3, 2 }, { s30_c_p4, 2 } },
+        s35_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s35_c_h, 1 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s35_c_p1, 2 }, { s35_c_p2, 2 }, { s35_c_p3, 2 }, { s35_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Riq", "tamb", 54 }, { "Clap", "clap", 39 }, { "Ka", "ka", 60 }, { "Sagat", "zill", 81 } },
@@ -942,8 +1085,8 @@ inline constexpr Style styles[] = {
         1.3f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3, 0 },
         nullptr, 0,
-        s31_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s31_c_h, 1 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s31_c_p1, 2 }, { s31_c_p2, 2 }, { s31_c_p3, 2 }, { s31_c_p4, 1 } },
+        s36_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s36_c_h, 1 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s36_c_p1, 2 }, { s36_c_p2, 2 }, { s36_c_p3, 2 }, { s36_c_p4, 1 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Riq", "tamb", 54 }, { "Clap", "clap", 39 }, { "Ka", "ka", 60 }, { "Sagat", "zill", 81 } },
@@ -955,8 +1098,8 @@ inline constexpr Style styles[] = {
         1.3f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
         nullptr, 0,
-        s32_ks, 3,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s32_c_h, 1 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s32_c_p2, 2 }, { s32_c_p3, 2 }, { nullptr, 0 } },
+        s37_ks, 3,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s37_c_h, 1 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s37_c_p2, 2 }, { s37_c_p3, 2 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Riq", "tamb", 54 }, { "Clap", "clap", 39 }, { "Ka", "ka", 60 }, { "Sagat", "zill", 81 } },
@@ -964,71 +1107,6 @@ inline constexpr Style styles[] = {
     },
     {
         "Shesh-o-hasht", "Ternaire", 105, 50, 12,
-        true, false, false, false, true,
-        1.3f,
-        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        nullptr, 0,
-        s33_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-        { false, false, false, false, false, false, false, false, false, false, false, false },
-        { { "Jingles", "shk", 54 }, { "Clap", "clap", 39 }, { "Frappes", "conga", 63 }, { "Cloche", "bell", 56 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-    },
-    {
-        "Dadra", "Ternaire", 90, 52, 12,
-        true, false, false, false, true,
-        1.3f,
-        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        nullptr, 0,
-        s34_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-        { false, false, false, false, false, false, false, false, false, false, false, false },
-        { { "Jingles", "shk", 54 }, { "Clap", "clap", 39 }, { "Frappes", "conga", 63 }, { "Cloche", "bell", 56 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-    },
-    {
-        "Keherwa", "Doum-tek", 95, 52, 16,
-        true, false, false, false, true,
-        1.3f,
-        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        nullptr, 0,
-        s35_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s35_c_p1, 1 }, { s35_c_p2, 2 }, { s35_c_p3, 2 }, { s35_c_p4, 2 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-        { false, false, false, false, false, false, false, false, false, false, false, false },
-        { { "Na", "ka", 60 }, { "Ti-ka", "rim", 37 }, { "Ge (bayan)", "doum", 64 }, { "Manjira", "zill", 81 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-    },
-    {
-        "Shuffle", "Ternaire", 110, 50, 12,
-        false, false, false, false, true,
-        1.3f,
-        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        nullptr, 0,
-        s36_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-        { false, false, false, false, false, false, false, false, false, false, false, false },
-        { { "Jingles", "shk", 54 }, { "Clap", "clap", 39 }, { "Frappes", "conga", 63 }, { "Cloche", "bell", 56 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-    },
-    {
-        "Blues 12/8", "Ternaire", 70, 50, 12,
-        false, false, false, false, true,
-        1.3f,
-        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        nullptr, 0,
-        s37_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-        { false, false, false, false, false, false, false, false, false, false, false, false },
-        { { "Jingles", "shk", 54 }, { "Clap", "clap", 39 }, { "Frappes", "conga", 63 }, { "Cloche", "bell", 56 } },
-        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
-    },
-    {
-        "Half-time shuffle", "Ternaire", 90, 50, 12,
         true, false, false, false, true,
         1.3f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -1041,13 +1119,78 @@ inline constexpr Style styles[] = {
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
     },
     {
+        "Dadra", "Ternaire", 90, 52, 12,
+        true, false, false, false, true,
+        1.3f,
+        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        nullptr, 0,
+        s39_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Jingles", "shk", 54 }, { "Clap", "clap", 39 }, { "Frappes", "conga", 63 }, { "Cloche", "bell", 56 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
+        "Keherwa", "Doum-tek", 95, 52, 16,
+        true, false, false, false, true,
+        1.3f,
+        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        nullptr, 0,
+        s40_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s40_c_p1, 1 }, { s40_c_p2, 2 }, { s40_c_p3, 2 }, { s40_c_p4, 2 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Na", "ka", 60 }, { "Ti-ka", "rim", 37 }, { "Ge (bayan)", "doum", 64 }, { "Manjira", "zill", 81 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
+        "Shuffle", "Ternaire", 110, 50, 12,
+        false, false, false, false, true,
+        1.3f,
+        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        nullptr, 0,
+        s41_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Jingles", "shk", 54 }, { "Clap", "clap", 39 }, { "Frappes", "conga", 63 }, { "Cloche", "bell", 56 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
+        "Blues 12/8", "Ternaire", 70, 50, 12,
+        false, false, false, false, true,
+        1.3f,
+        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        nullptr, 0,
+        s42_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Jingles", "shk", 54 }, { "Clap", "clap", 39 }, { "Frappes", "conga", 63 }, { "Cloche", "bell", 56 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
+        "Half-time shuffle", "Ternaire", 90, 50, 12,
+        true, false, false, false, true,
+        1.3f,
+        { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        nullptr, 0,
+        s43_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+        { false, false, false, false, false, false, false, false, false, false, false, false },
+        { { "Jingles", "shk", 54 }, { "Clap", "clap", 39 }, { "Frappes", "conga", 63 }, { "Cloche", "bell", 56 } },
+        { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
+    },
+    {
         "Bembé", "Ternaire", 115, 50, 12,
         false, false, false, false, true,
         1.3f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
         nullptr, 0,
-        s39_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s39_c_p1, 1 }, { nullptr, 0 }, { s39_c_p3, 2 }, { s39_c_p4, 2 } },
+        s44_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s44_c_p1, 1 }, { nullptr, 0 }, { s44_c_p3, 2 }, { s44_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, true },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Conga", "conga", 63 }, { "Cloche", "bell", 56 } },
@@ -1058,9 +1201,9 @@ inline constexpr Style styles[] = {
         false, true, true, false, false,
         1.0f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0 },
-        s40_grooves, 6,
-        s40_ks, 2,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s40_c_p1, 2 }, { nullptr, 0 }, { s40_c_p3, 3 }, { s40_c_p4, 2 } },
+        s45_grooves, 6,
+        s45_ks, 2,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s45_c_p1, 2 }, { nullptr, 0 }, { s45_c_p3, 3 }, { s45_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, ".4.......4......", nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, true },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Conga", "conga", 63 }, { "Clave", "clave", 75 } },
@@ -1071,9 +1214,9 @@ inline constexpr Style styles[] = {
         false, false, false, false, false,
         1.0f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 4 },
-        s41_grooves, 6,
-        s41_ks, 3,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s41_c_o, 1 }, { nullptr, 0 }, { s41_c_p1, 1 }, { s41_c_p2, 2 }, { s41_c_p3, 2 }, { s41_c_p4, 3 } },
+        s46_grooves, 6,
+        s46_ks, 3,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s46_c_o, 1 }, { nullptr, 0 }, { s46_c_p1, 1 }, { s46_c_p2, 2 }, { s46_c_p3, 2 }, { s46_c_p4, 3 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "...........5...5" },
         { false, false, false, false, false, false, false, false, false, false, true, false },
         { { "Shaker", "shk", 70 }, { "Rim", "rim", 37 }, { "Clave", "clave", 75 }, { "Log drum", "log", 45 } },
@@ -1084,9 +1227,9 @@ inline constexpr Style styles[] = {
         false, false, false, false, true,
         1.0f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s42_grooves, 8,
-        s42_ks, 3,
-        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s42_c_h, 1 }, { s42_c_h2, 2 }, { nullptr, 0 }, { nullptr, 0 }, { s42_c_p1, 1 }, { s42_c_p2, 2 }, { s42_c_p3, 2 }, { s42_c_p4, 2 } },
+        s47_grooves, 8,
+        s47_ks, 3,
+        { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { s47_c_h, 1 }, { s47_c_h2, 2 }, { nullptr, 0 }, { nullptr, 0 }, { s47_c_p1, 1 }, { s47_c_p2, 2 }, { s47_c_p3, 2 }, { s47_c_p4, 2 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
         { { "Shaker", "shk", 70 }, { "Clap", "clap", 39 }, { "Rim", "rim", 37 }, { "Timbale", "tomh", 65 } },
@@ -1097,8 +1240,8 @@ inline constexpr Style styles[] = {
         false, false, false, false, false,
         1.0f,
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0 },
-        s43_grooves, 4,
-        s43_ks, 2,
+        s48_grooves, 4,
+        s48_ks, 2,
         { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
@@ -1110,8 +1253,8 @@ inline constexpr Style styles[] = {
         false, false, false, false, false,
         1.0f,
         { 8, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        s44_grooves, 4,
-        s44_ks, 2,
+        s49_grooves, 4,
+        s49_ks, 2,
         { { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 }, { nullptr, 0 } },
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
         { false, false, false, false, false, false, false, false, false, false, false, false },
@@ -1119,5 +1262,5 @@ inline constexpr Style styles[] = {
         { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr },
     },
 };
-inline constexpr int nbStyles = 45;
+inline constexpr int nbStyles = 50;
 } // namespace dds::donnees

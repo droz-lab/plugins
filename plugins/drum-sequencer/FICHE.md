@@ -35,7 +35,7 @@ Derrière : forme, var et fill par mesure, fills et leur longueur, dose de mutat
 | `densite` | Densité | 0 à 100 % | 50 | les coups doux tombent d'abord ; en haut les hats se remplissent |
 | `complexite` | Complexité | 0 à 100 % | 40 | rolls, décalages, anticipations ; en bas, vraiment simple |
 | `symetrie` | Symétrie | 0 à 100 % | 60 | en haut la 2e moitié de la mesure rejoue la 1re ; en bas elle s'en écarte |
-| `energie` | Énergie | 0 à 100 % | 50 | vélocités, open hats, accents ; en bas plus d'open hat |
+| `energie` | Énergie | 0 à 100 % | 50 | accents, open hats ; règle aussi toute la dynamique (0 % : vélocités à 35 %, son plus sourd dans l'écoute ; 100 % : +20 %) |
 | `variation` | Variation | 0 à 100 % | 50 | plus de notes ajoutées, retirées ou roulées dans les mesures Var, coups probables plus présents |
 | `swing` | Swing | 50 à 75 % | 52 | les doubles croches paires reculent (50 = droit) |
 

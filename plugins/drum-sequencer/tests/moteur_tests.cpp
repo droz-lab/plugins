@@ -15,7 +15,7 @@ void verifier (bool ok, const char* nom, const std::string& detail = {})
         ++echecs;
 }
 
-/** Empreintes du prototype web (0.0.62, graine 77, AABA, gestes par defaut, variation 50 %, fill en mesure 4) :
+/** Empreintes du prototype web (0.0.68, graine 77, AABA, gestes par defaut, variation 50 %, fill en mesure 4) :
     8 mesures jouees, 12 pistes, velocite / roll de chaque pas. Le moteur C++ doit donner exactement la meme chose. */
 constexpr uint32_t empreintesPrototype[] = {
     0x1b026384u, // Trap
@@ -24,8 +24,11 @@ constexpr uint32_t empreintesPrototype[] = {
     0x941f5e54u, // Boom bap
     0x741b5d9cu, // Lo-fi
     0x43632911u, // Hip-hop
+    0x1df85e75u, // Downtempo
+    0x03442ecdu, // Folktronica
     0x790dee7bu, // House
     0xf7c00750u, // Deep house
+    0xa155f0c6u, // Organic house
     0xbf8ff00cu, // UK garage
     0x363318f7u, // UK bass
     0xdd718457u, // Dance
@@ -33,6 +36,7 @@ constexpr uint32_t empreintesPrototype[] = {
     0xaca63e5du, // Dub techno
     0x3c370a78u, // Minimal
     0xd01f527bu, // Hard techno
+    0x72ec2d37u, // Industrial
     0xba799857u, // Trance
     0x6564bdb7u, // Progressive
     0x5b7c1babu, // Psytrance
@@ -40,6 +44,7 @@ constexpr uint32_t empreintesPrototype[] = {
     0xb07a7500u, // Dubstep
     0x194f1261u, // Riddim
     0x13421413u, // Halftime
+    0x4893042au, // Mid-tempo
     0x7ca9b972u, // Drum & bass
     0x1c8d3c04u, // Liquid
     0x35801942u, // Jungle

@@ -12,6 +12,8 @@ Signé Zomban & Opus.
 
 Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin OK (identique au prototype 0.0.62), pluginval niveau 5 et 10 OK sous Linux.
 
+0.1.1 (2026-12-10, retours Zomban sur la 0.1.0) : Energie plus ample (vélocités x0.35 à x1.2, écoute plus sourde en bas), hats et cymbales de l'écoute en carrés métalliques façon 808 au lieu du bruit blanc (souffle signalé), queues plus courtes ; 5 styles ajoutés (Organic house, Industrial, Mid-tempo, Downtempo, Folktronica ; famille Downtempo), 39 styles, toujours identiques au prototype 0.0.68.
+
 ## Décisions
 
 - Génération dans le fil audio quand un réglage change : le moteur n'alloue rien (tableaux fixes), quelques dizaines de µs. Pas de verrou.
