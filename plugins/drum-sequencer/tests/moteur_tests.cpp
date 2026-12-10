@@ -97,6 +97,8 @@ constexpr uint32_t empreintesArc[] = {
     0x30e427d4u, 0x44dd5665u, 0x175cfd96u, 0x9bdceac6u, 0xfd52bc25u, 0x231a0944u, 0xef3e1279u, 0xe7124bc7u,
 };
 
+constexpr uint32_t empreintesJeu[] = { 0xc1a13d6du, 0x4a696c06u, 0x72a854c8u, 0xec2306f5u, 0xe20aa7dcu, 0x01479ecfu, 0xabed4cc8u, 0x1c0d09a5u, 0x07095fb0u, 0x43086161u, 0xa463be6eu, 0x5536ddddu, 0x871c4d9au, 0x654758feu, 0xd9675ec2u, 0x99875889u, 0x307b1bf4u, 0x52c18c0au, 0xb58eb010u, 0x767af01fu, 0x68417601u, 0x8844becbu, 0xdbac2698u, 0x5766822bu, 0x1929bb58u, 0x86c4b066u, 0x1d49686au, 0x2d4af72cu, 0xf024060cu, 0xa65cae8cu, 0x2b454f60u, 0x2452ee5fu, 0xf5ddd693u, 0xa510ced4u, 0xd2255e5du, 0xa15bebd9u };
+
 std::string jouerArc (const dds::Reglages& r, const dds::Calques& cq, int mesures)
 {
     dds::Motif a, b;
@@ -261,6 +263,69 @@ int main()
                 faux += fnv (jouerArc (r, cq, 16)) != empreintesArc[k];
             }
         verifier (faux == 0, "arc identique au prototype", std::to_string (24 - faux) + " reglages sur 24");
+    }
+
+    // Onglet Jeu : dialogue, type de fill (auto, qui tourne, fixe), break verrouille, variations fixes ou gardees.
+    {
+        const char* styles[] = { "Trap", "House", "Techno", "Rock", "Dubstep", "Drum & bass" };
+        int faux = 0, k = 0;
+        for (const char* nom : styles)
+            for (int cfg = 0; cfg < 6; ++cfg, ++k)
+            {
+                dds::Reglages r;
+                for (int i = 0; i < nb; ++i)
+                    if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+                        r.style = i;
+                r.graine = 77;
+                dds::Calques cq;
+                bool V[4] = { false, false, true, false }, F[4] = { false, false, false, true };
+                if (cfg == 0)
+                    r.dialogue = 0;
+                if (cfg == 1)
+                {
+                    r.dialogue = 0.8;
+                    cq.modeFill = 1;
+                    F[1] = true;
+                }
+                if (cfg == 2)
+                {
+                    cq.modeFill = 2 + 2;
+                    cq.varChangent = false;
+                    V[1] = true;
+                }
+                if (cfg == 3)
+                {
+                    cq.modeFill = 2 + 7;
+                    cq.varVerrou = 2;
+                    V[0] = true;
+                }
+                if (cfg == 4)
+                {
+                    cq.modeFill = 2 + 1;
+                    cq.longueurFill = 16;
+                    F[2] = true;
+                }
+                if (cfg == 5)
+                {
+                    cq.modeFill = 1;
+                    cq.longueurFill = 8;
+                    F[0] = F[1] = F[2] = true;
+                }
+                for (int q = 0; q < 4; ++q)
+                {
+                    cq.variation[q] = V[q];
+                    cq.fill[q] = F[q];
+                }
+                if (cfg == 5)
+                {
+                    const auto d = dds::descFill (r, dds::kitDu (dds::styleDuRang (r.style)), cq, 9);
+                    cq.fillVerrou = true;
+                    cq.fillSd = d.sd;
+                    cq.fillTy = d.ty;
+                }
+                faux += fnv (jouerArc (r, cq, 12)) != empreintesJeu[k];
+            }
+        verifier (faux == 0, "onglet Jeu identique au prototype", std::to_string (36 - faux) + " reglages sur 36");
     }
 
     // 6. Fills : chaque fill est un nouveau break (deux passages de la mesure 4 different le plus souvent).

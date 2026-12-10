@@ -982,7 +982,9 @@ private:
     // dialogue entre les pistes : la caisse respire, appel-reponse des charleys, percus apres le kick
     void dialogue() noexcept
     {
-        const double D = 0.4;
+        const double D = R.dialogue;
+        if (D <= 0)
+            return;
         const auto ok = [&] (int v, int s) { return s < N && ! st.timeline[v] && libre (v, s); };
         const auto at = [&] (int v, int s) -> Pas* { return s < N && L (v)[s].on ? &L (v)[s] : nullptr; };
         const auto hit = [&] (int v, int s) { const Pas* x = at (v, s); return x != nullptr && x->prob >= 90; };
@@ -1062,6 +1064,12 @@ struct Calques
     int arc = 0;                                     // 0, 8 ou 16 mesures
     int arcForme = 0;                                // 0 montee, 1 montee sur la 2e moitie, 2 vague, 3 montee puis chute
     double arcProfondeur = 0.2;                    // deplacement du point Densite / Energie (+ et -)
+    int modeFill = 0;                                // 0 auto, 1 type qui tourne, 2.. type fixe (NOMS_FILL[modeFill - 2])
+    bool fillVerrou = false;                         // garder un break (graine + type)
+    int64_t fillSd = 0;
+    int fillTy = 0;
+    bool varChangent = true;                         // les variations changent a chaque cycle
+    int varVerrou = -1;                              // cycle garde (-1 = aucun)
 };
 
 /** arcAt du prototype : -1..1 selon la mesure dans l'arc. */
@@ -1128,26 +1136,94 @@ struct Case
     Origine origine = Origine::base;
 };
 
-inline const char* typeFill (const Reglages& r, const Kit& kit, int64_t sd) noexcept
+inline constexpr const char* NOMS_FILL[8] = { "caisse", "toms", "hats", "coupure", "percus", "unisson", "silence", "break" };
+inline constexpr int ENERGIE_FILL[8] = { 5, 6, 3, 1, 4, 7, 0, 2 }; // FE du prototype
+
+inline int indexFill (const char* t) noexcept
 {
-    const auto& T = detail::chercher (detail::FTY, styleDuRang (r.style));
-    const char* ty = T.liste[entier (hash (sd, 801) * T.nb)];
-    if (std::strcmp (ty, "toms") == 0 && ! kit.toms)
-        ty = "caisse";
-    return ty;
+    for (int i = 0; i < 8; ++i)
+        if (std::strcmp (NOMS_FILL[i], t) == 0)
+            return i;
+    return 0;
 }
 
 /** Graine du fill joue a cette mesure : chaque fill est un nouveau break. */
 inline int64_t graineFill (const Reglages& r, int bar) noexcept { return entier (hash (static_cast<int64_t> (r.graine), bar, 820) * 1e9); }
 
+/** fillTypeRaw du prototype : auto, type qui tourne (aller-retour du plus calme au plus fort) ou type fixe. */
+inline int typeFill (const Reglages& r, const Kit& kit, const Calques& cq, int bar, int64_t sd) noexcept
+{
+    const auto& F = detail::chercher (detail::FTY, styleDuRang (r.style));
+    int T0[16];
+    int n0 = 0;
+    for (int i = 0; i < F.nb && n0 < 16; ++i)
+    {
+        const int t = indexFill (F.liste[i]);
+        if (t != 1 || kit.toms)
+            T0[n0++] = t;
+    }
+    int ty = 0;
+    if (cq.modeFill >= 2)
+        ty = std::clamp (cq.modeFill - 2, 0, 7);
+    else if (cq.modeFill == 1)
+    {
+        int T[8];
+        int L = 0;
+        if (n0 == 0)
+            T[L++] = 0;
+        for (int i = 0; i < n0; ++i)
+        {
+            bool deja = false;
+            for (int k = 0; k < L; ++k)
+                deja = deja || T[k] == T0[i];
+            if (! deja)
+                T[L++] = T0[i];
+        }
+        for (int i = 1; i < L; ++i) // tri par energie (types tous differents : ordre unique)
+            for (int k = i; k > 0 && ENERGIE_FILL[T[k]] < ENERGIE_FILL[T[k - 1]]; --k)
+                std::swap (T[k], T[k - 1]);
+        int nb = 0, pos = -1;
+        for (int k = 0; k < 4; ++k)
+            if (cq.fill[k])
+            {
+                if (k == ((bar % 4) + 4) % 4)
+                    pos = nb;
+                ++nb;
+            }
+        const int64_t j = static_cast<int64_t> (bar / 4) * std::max (1, nb) + std::max (0, pos);
+        const int64_t o = entier (hash (static_cast<int64_t> (r.graine), 805) * L);
+        const int64_t q = L > 1 ? (j + o) % (2 * L - 2) : 0;
+        ty = T[q < L ? q : 2 * L - 2 - q];
+    }
+    else
+        ty = n0 > 0 ? T0[entier (hash (sd, 801) * n0)] : 0;
+    if (ty == 1 && ! kit.toms)
+        ty = 0;
+    return ty;
+}
+
+/** fd du prototype : le break joue a cette mesure (ou celui qui est verrouille). */
+struct DescFill
+{
+    int64_t sd;
+    int ty;
+};
+inline DescFill descFill (const Reglages& r, const Kit& kit, const Calques& cq, int bar) noexcept
+{
+    if (cq.fillVerrou)
+        return { cq.fillSd, cq.fillTy };
+    const int64_t sd = graineFill (r, bar);
+    return { sd, typeFill (r, kit, cq, bar, sd) };
+}
+
 namespace detail
 {
 /** fillX du prototype. Retour : 0 = ne touche pas, 1 = remplace par `out` (vide = silence). */
-inline int fillX (const Reglages& r, const Kit& kit, int v, int s, int bar, double fr, int FL, const Pas& x, Pas& out) noexcept
+inline int fillX (const Reglages& r, const Kit& kit, const DescFill& D, int v, int s, double fr, int FL, const Pas& x, Pas& out) noexcept
 {
     constexpr int N = 16, bt = 4;
-    const int64_t sd = graineFill (r, bar);
-    const char* ty = typeFill (r, kit, sd);
+    const int64_t sd = D.sd;
+    const char* ty = NOMS_FILL[D.ty];
     const auto R = [&] (int k) { return hash (sd, k); };
     const int t = s - (N - FL);
     const bool last = s >= N - bt;
@@ -1340,7 +1416,7 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     if (fOn)
     {
         Pas fx;
-        if (detail::fillX (r, kit, v, s, ap ? bar + 1 : bar, fr, FL, out.x, fx) != 0)
+        if (detail::fillX (r, kit, descFill (r, kit, cq, ap ? bar + 1 : bar), v, s, fr, FL, out.x, fx) != 0)
         {
             const bool change = fx.on != out.x.on || (fx.on && (fx.vel != out.x.vel || fx.roll != out.x.roll));
             out.x = fx;
@@ -1359,7 +1435,7 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         }
     }
     // 4 fois sur 10, le fill ecrit du style (cale sur la fin de la mesure) prend la place des regles
-    if (fOn && st.fill[v] != nullptr && hash (graineFill (r, bar), 821) < 0.4)
+    if (fOn && st.fill[v] != nullptr && hash (descFill (r, kit, cq, bar).sd, 821) < 0.4)
     {
         const char* f = st.fill[v];
         const int i = static_cast<int> (std::strlen (f)) - (N - s);
@@ -1375,7 +1451,8 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     }
     if (vOn && v >= 4 && v < 12)
     {
-        const int64_t VS = static_cast<int64_t> (r.graine) * 7919 + (bar / 4) * 131 + 17;
+        const int64_t VS = ! cq.varChangent ? static_cast<int64_t> (r.graine)
+                                            : static_cast<int64_t> (r.graine) * 7919 + static_cast<int64_t> (cq.varVerrou >= 0 ? cq.varVerrou : bar / 4) * 131 + 17;
         const double vari = r.variation;
         const auto& lane = G.pistes[v].pas;
         bool laneVide = true;

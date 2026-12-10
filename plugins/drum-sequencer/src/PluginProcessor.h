@@ -17,8 +17,10 @@ enum Valeur : int
     vStyle, vIntensite, vDensite, vComplexite, vSymetrie, vEnergie, vVariation, vSwing, vHumain, vForme, vGraine,
     vFills, vLongueurFill, vVar1, vFill1 = vVar1 + 4, vMuet1 = vFill1 + 4,
     vArc = vMuet1 + nbPistes, vArcForme, vArcProfondeur, // 0.4 : ajoutes a la fin (les memoires 0.2-0.3 se relisent)
+    vDialogue, vTypeFill, vVarChangent,                    // 0.6
     nbValeurs,
-    nbValeurs03 = vArc // nombre de valeurs avant la 0.4
+    nbValeurs03 = vArc,     // nombre de valeurs avant la 0.4
+    nbValeurs05 = vDialogue // nombre de valeurs avant la 0.6
 };
 
 /** Un pattern complet : valeurs des parametres, mutations par piste, pas ecrits a la main et verrous. */
@@ -33,6 +35,13 @@ Reglages reglagesDe (const float* val, const int32_t* decalage) noexcept;
 /** Relit un instantane range par une version plus ancienne (taille differente) ; false si illisible. */
 bool lireInstantane (const void* data, size_t taille, Instantane& out) noexcept;
 Calques calquesDe (const float* val) noexcept;
+/** Ajoute aux calques ce qui est garde dans les editions (break verrouille, variations gardees). */
+void calquesEditions (Calques& c, const Editions& ed) noexcept;
+/** Groove importe : coefficient de velocite et decalage (en pas) de la double-croche s. */
+double grooveVel (const Editions& ed, int s) noexcept;
+double grooveDecal (const Editions& ed, int s) noexcept;
+/** Lit un clip .mid et en tire un groove (grooveFrom du prototype). Message d'erreur en cas d'echec. */
+juce::String importerGroove (const juce::MemoryBlock& mid, const juce::String& nom, Editions& ed);
 } // namespace dds
 
 /** Boite a rythme generative : invente un groove par style, le joue cale sur l'hote et l'envoie en MIDI
@@ -93,6 +102,23 @@ public:
     void verrouiller (int v, bool on);
     bool verrouillee (int v) const noexcept { return editionsUI.verrou[v]; }
     void copierPartie (int depuis); // A -> B (0) ou B -> A (1), pistes non verrouillees
+
+    // Onglet Jeu (fil de l'interface)
+    /** Cadenas du fill : garder le break qui vient de jouer, ou le liberer. */
+    void verrouillerFill();
+    /** ◀ : revenir au break precedent (et le verrouiller). */
+    void fillPrecedent();
+    bool fillVerrouille() const noexcept { return editionsUI.fillVerrou != 0; }
+    bool aFillPrecedent() const noexcept { return ! historiqueFills.empty(); }
+    /** Type du break verrouille, ou du prochain fill. */
+    juce::String typeFillAffiche() const;
+    /** Cadenas des variations : garder celles du cycle en cours. */
+    void garderVariations();
+    bool variationsGardees() const noexcept { return editionsUI.varVerrou >= 0; }
+    /** Groove : toucher et placement d'un clip .mid. Retourne un message d'erreur (vide si tout va bien). */
+    juce::String importerGroove (const juce::File& f);
+    void retirerGroove();
+    void doserGroove (float dose); // 0..1, sans etape d'annulation (a faire au debut du geste)
     bool annuler();
     bool retablir();
     bool peutAnnuler() const noexcept { return ! annulations.empty(); }
@@ -189,6 +215,10 @@ private:
     std::atomic<uint32_t> versionAttente { 0 };
     std::atomic<bool> synchroFaite { false };
     std::atomic<int> memoireBasculee { -1 };
+    std::atomic<int> fillJoue { -1 }; // mesure du dernier fill commence (historique des breaks)
+    // Historique des breaks joues (fil de l'interface) : ◀ revient au precedent, le cadenas garde le dernier
+    std::vector<dds::DescFill> historiqueFills;
+    int positionHistorique = -1, dernierFillLu = -1;
 
     // Fil audio : le pattern qui joue (jeu), celui d'avant une bascule (avant) et celui qui attend (prochain).
     struct Jeu

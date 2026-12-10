@@ -22,6 +22,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.5.0 (2026-12-10) : export MIDI façon XO. coupsDuPas (PluginProcessor) sert à la lecture ET à l'export : même vélocité (énergie, écart), même placement (swing, humain, toucher), mêmes rolls, variations, fills, arc ; test « export = lecture » au sample près. Glisser = fichier temporaire (dossier temp/Droz Drum Sequencer) + performExternalDragDropOfFiles ; clic = enregistrer (FileChooser). Pas encore de courbes CC dans l'export (elles arrivent avec les courbes). Aussi : macros de jeu dans l'onglet Jeu (demande Zomban), tempo usuel par style (RNG du prototype), paramètre `vitesse` ×½/×1/×2, tempo du clip DAW ou style.
 
+0.6.0 (2026-12-10, Zomban : « tous les paramètres de Jeu du prototype ») : Dialogue réglable (était fixé à 40 %), type de fill (fillTypeRaw : auto, type qui tourne trié par énergie FE, type fixe), break verrouillé (fd / S.flock : graine + type gardés dans les éditions) et historique ◀ (16 breaks, tenu par l'interface à partir de la mesure du dernier fill signalée par le fil audio), variations Changent / Fixes et cadenas (vsd : on garde le numéro de cycle), groove importé (grooveFrom : vélocité et écart moyens par double-croche, dose ; remplace le swing). Identique au prototype sur 36 réglages (6 styles x 6, `empreintesJeu`). Éditions et mémoires des versions 0.2-0.5 relues (champs ajoutés à la fin, valeurs par défaut). Canal et Écoute passent dans ⚙ Préférences. Pas encore : Évolution (par cycle, globale et par piste).
+
 ## Décisions
 
 - Génération dans le fil audio quand un réglage change : le moteur n'alloue rien (tableaux fixes), quelques dizaines de µs. Pas de verrou.

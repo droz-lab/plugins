@@ -208,6 +208,83 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauExport)
 };
 
+/** Curseur du prototype : piste epaisse, valeur en couleur, poignee ronde. */
+class Curseur final : public juce::Slider
+{
+public:
+    Curseur() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
+    void paint (juce::Graphics&) override;
+    juce::Colour couleur { 0xffff5b1f };
+};
+
+/** Bouton icone : cadenas, fleche ◀, de, engrenage, croix. */
+class BoutonIcone final : public juce::Button
+{
+public:
+    enum Forme { cadenas, precedent, de, engrenage, croix };
+    explicit BoutonIcone (Forme f) : juce::Button ("icone"), forme (f) {}
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+    Forme forme;
+};
+
+/** Onglet Jeu, comme le prototype : curseurs a de, fill (type, verrou, retour), variations, groove importe. */
+class PanneauJeu final : public juce::Component, public juce::FileDragAndDropTarget
+{
+public:
+    explicit PanneauJeu (PluginProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void maj(); // etat des boutons (appele par le minuteur de l'interface)
+    bool isInterestedInFileDrag (const juce::StringArray& f) override;
+    void filesDropped (const juce::StringArray& f, int, int) override;
+
+private:
+    void importer (const juce::File& f);
+    PluginProcessor& processor;
+    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
+    using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
+    struct Ligne
+    {
+        juce::String id, nom;
+        juce::Colour couleur;
+        Curseur curseur;
+        BoutonIcone de { BoutonIcone::de };
+        std::unique_ptr<SliderAttachment> attachment;
+    };
+    std::array<Ligne, 4> lignes;
+    Bouton fills, changent, importerB;
+    std::unique_ptr<ButtonAttachment> fillsAttachment;
+    juce::ComboBox typeFill, longueurFill;
+    std::unique_ptr<ComboAttachment> typeAttachment, longueurAttachment;
+    BoutonIcone verrouFill { BoutonIcone::cadenas }, precedentFill { BoutonIcone::precedent }, verrouVar { BoutonIcone::cadenas };
+    Curseur doseGroove;
+    BoutonIcone retirerGroove { BoutonIcone::croix };
+    std::unique_ptr<juce::FileChooser> chooser;
+    juce::String message;
+    juce::Random alea;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauJeu)
+};
+
+/** Preferences (engrenage) : sortie MIDI et son d'ecoute. */
+class PanneauPreferences final : public juce::Component
+{
+public:
+    explicit PanneauPreferences (PluginProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    std::function<void()> fermer;
+
+private:
+    PluginProcessor& processor;
+    Bouton fermerB, ecoute;
+    juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider volume { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> canalAttachment, volumeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> ecouteAttachment;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauPreferences)
+};
+
 /** Petit bouton icone (annuler / retablir). */
 class Icone final : public juce::Button
 {
@@ -274,21 +351,9 @@ private:
 
     PadXY forme, montee;
 
-    struct Potard
-    {
-        std::unique_ptr<droz::ui::Knob> knob;
-        std::unique_ptr<SliderAttachment> attachment;
-    };
-    std::array<Potard, 3> potards;
-
-    juce::ToggleButton fills, ecoute;
-    std::unique_ptr<ButtonAttachment> fillsAttachment, ecouteAttachment;
-    juce::ComboBox longueurFill;
-    std::unique_ptr<ComboAttachment> longueurAttachment;
-    juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
-    std::unique_ptr<SliderAttachment> canalAttachment;
-    juce::Slider volumeEcoute { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
-    std::unique_ptr<SliderAttachment> volumeAttachment;
+    PanneauJeu jeu { processor };
+    BoutonIcone prefsB { BoutonIcone::engrenage };
+    PanneauPreferences panneauPrefs { processor };
 
     Bouton exportB;
     std::array<Bouton, 3> vitesses;

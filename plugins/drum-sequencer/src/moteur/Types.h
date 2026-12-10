@@ -106,6 +106,17 @@ struct Editions
     Pas pas[2][nbPistes][16] {};
     bool verrou[nbPistes] {};
     Pas fige[2][nbPistes][16] {};
+    // 0.6 : ajoute a la fin (les etats plus anciens se relisent, ces champs gardent leur valeur par defaut)
+    int32_t fillVerrou = 0; // break garde : graine + type
+    int32_t fillSd = 0;
+    int32_t fillTy = 0;
+    int32_t varVerrou = -1; // cycle dont les variations sont gardees
+    int32_t groove = 0;     // groove importe d'un clip .mid
+    int32_t grooveNotes = 0;
+    float grooveVel[16] {}; // ecart de velocite par double-croche (0 = inchange)
+    float grooveDecal[16] {}; // avance / retard en fraction de pas
+    float grooveDose = 1.0f;
+    char grooveNom[48] {};
 };
 
 /** Reglages qui decident la generation. */
@@ -118,6 +129,7 @@ struct Reglages
     double symetrie = 0.6;
     double energie = 0.5;
     double variation = 0.5;
+    double dialogue = 0.4; // 0.6 : dialogue entre les pistes (0 = aucun)
     int forme = 0;         // 0 AABA, 1 AAAB, 2 ABAB, 3 AABB, 4 AAAA
     uint32_t graine = 1;
     int decalage[nbPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)

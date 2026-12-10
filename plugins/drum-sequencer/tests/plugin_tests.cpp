@@ -329,6 +329,73 @@ void testExport()
     }
 }
 
+void testGroove()
+{
+    // Groove importe : un clip dont les contretemps sont en retard d'un tiers de pas et plus forts.
+    juce::MidiMessageSequence seq;
+    for (int k = 0; k < 64; ++k)
+    {
+        const double t = k * 240.0 + (k % 2 == 1 ? 80.0 : 0.0); // 960 PPQ : un pas = 240
+        seq.addEvent (juce::MidiMessage::noteOn (10, 42, (juce::uint8) (k % 2 == 1 ? 120 : 60)), t);
+        seq.addEvent (juce::MidiMessage::noteOff (10, 42), t + 60.0);
+    }
+    juce::MidiFile f;
+    f.setTicksPerQuarterNote (960);
+    f.addTrack (seq);
+    const auto fichier = juce::File::createTempFile (".mid");
+    {
+        juce::FileOutputStream out (fichier);
+        f.writeTo (out);
+    }
+    Banc b;
+    b.regler ("style", 6.0f);
+    PluginProcessor::OptionsExport o;
+    const auto avant = b.plugin->notesExport (o);
+    const auto err = b.plugin->importerGroove (fichier);
+    fichier.deleteFile();
+    const auto& ed = b.plugin->editions();
+    verifier (err.isEmpty() && ed.groove == 1 && std::abs (ed.grooveDecal[1] - 1.0f / 3.0f) < 0.01f && std::abs (ed.grooveDecal[0]) < 0.01f
+                  && ed.grooveVel[1] > 0.2f && ed.grooveVel[0] < -0.2f,
+              "groove : retard et toucher lus dans le clip", err);
+    const auto apres = b.plugin->notesExport (o);
+    int decales = 0, contretemps = 0;
+    for (const auto& n : apres)
+    {
+        const double pas = n.debut * 4.0;
+        const double frac = pas - std::floor (pas);
+        if (static_cast<int64_t> (std::floor (pas)) % 2 == 1)
+        {
+            ++contretemps;
+            decales += frac > 0.2 ? 1 : 0;
+        }
+    }
+    verifier (apres.size() == avant.size() && contretemps > 0 && decales * 10 >= contretemps * 9, "groove : les contretemps sont joues en retard",
+              juce::String (decales) + " sur " + juce::String (contretemps));
+    b.plugin->retirerGroove();
+    const auto sans = b.plugin->notesExport (o);
+    bool pareil = sans.size() == avant.size();
+    for (size_t i = 0; pareil && i < sans.size(); ++i)
+        pareil = std::abs (sans[i].debut - avant[i].debut) < 1e-9 && sans[i].vel == avant[i].vel;
+    verifier (pareil, "groove retire : le groove d'origine revient");
+}
+
+void testAnciensEtats()
+{
+    // Une memoire rangee par la 0.4-0.5 (sans les reglages 0.6) se relit, avec les valeurs par defaut.
+    dds::Instantane x;
+    for (int i = 0; i < dds::nbValeurs05; ++i)
+        x.val[i] = static_cast<float> (i + 1);
+    juce::MemoryBlock mb;
+    mb.append (x.val, sizeof (float) * dds::nbValeurs05);
+    mb.append (x.decalage, sizeof (x.decalage));
+    mb.append (&x.ed, offsetof (dds::Editions, fillVerrou));
+    dds::Instantane y;
+    const bool ok = dds::lireInstantane (mb.getData(), mb.getSize(), y);
+    verifier (ok && y.val[dds::vArc] == static_cast<float> (dds::vArc + 1) && y.val[dds::vDialogue] == 40.0f && y.val[dds::vVarChangent] == 1.0f
+                  && y.ed.varVerrou == -1 && y.ed.groove == 0,
+              "memoire 0.5 relue (reglages 0.6 par defaut)");
+}
+
 void testMemoire()
 {
     // Memoire rappelee en pleine lecture : bascule a la mesure suivante, puis joue exactement le pattern range.
@@ -406,6 +473,8 @@ int main (int argc, char** argv)
     testMemoire();
     testArc();
     testExport();
+    testGroove();
+    testAnciensEtats();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
