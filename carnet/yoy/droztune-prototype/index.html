@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrozTune, prototype</title>
+<meta name="claude:search" content="Prototype jouable d'un correcteur de justesse vocale (autotune) : on depose une prise de voix, on choisit tonalite et gamme, on regle vitesse, vibrato, force, tolerance et transposition, et on compare sec et traite a l'ecoute. Une roue des douze notes sur fond noir, avec spirale des octaves et fractale au centre, montre la voix d'origine et la voix corrigee ; une frise trace la hauteur dans le temps. Interface sombre facon plugin audio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Lexend+Exa:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE : un plugin Droz, sobre, sombre, technique ; on ecoute, on compare, on ne lit pas.
+   IDEA : la facade d'un plugin, charte de Derive : la roue des notes est la surface a regarder.
+   PICTURE : la roue noire des 12 notes, chaque secteur sa geometrie, spirale des octaves, fractale au centre qui s'aligne quand c'est juste.
+   COLOUR and TYPE : charte Droz (fond #0E0F11, orange #FF5B1F pour ce qui joue), Lexend Exa + Hanken Grotesk.
+   LAYOUT : en-tete, roue a gauche et reglages a droite, frise de hauteur pleine largeur dessous ; empile sous 760px. */
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#22262b;--line:#3a4047;--dim:#8e979f;--text:#eceff1;--accent:#ff5b1f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 16px;border-bottom:1px solid var(--line)}
+header .logo{font:600 15px "Lexend Exa";letter-spacing:.12em}
+header .nom{font:400 15px "Lexend Exa";letter-spacing:.08em}
+header .ver{color:var(--dim);font-size:11px}
+main{max-width:1180px;margin:0 auto;padding:12px 16px}
+.jeu{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.roue{position:relative;width:100%;aspect-ratio:1;border:1px solid var(--line);max-height:max(340px,calc(100vh - 380px));max-width:max(340px,calc(100vh - 380px));margin:0 auto;border-radius:3px;overflow:hidden;background:var(--panel)}
+.roue canvas,.frise canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vide[hidden]{display:none}.vide{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24%;color:var(--dim);font-size:14px;pointer-events:none}
+.cote{display:flex;flex-direction:column;gap:12px}
+.cadre{background:var(--panel);border-radius:3px;padding:12px}
+.cadre h2{margin:0 0 10px;font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.rang{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:600 10px "Lexend Exa";letter-spacing:.06em;text-transform:uppercase;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:3px;min-height:36px;padding:0 12px;cursor:pointer}
+select{font:400 14px "Hanken Grotesk";text-transform:none;letter-spacing:0;background:var(--bg);flex:1}
+button.on{background:var(--accent);border-color:var(--accent);color:#0e0f11}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ab{display:grid;grid-template-columns:1fr 1fr;flex:1}
+.ab button{border-radius:0}.ab button:first-child{border-radius:3px 0 0 3px}.ab button:last-child{border-radius:0 3px 3px 0;border-left:0}
+.ctl{display:grid;grid-template-columns:78px 1fr 76px;align-items:center;gap:8px;min-height:34px}
+.ctl label{font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.ctl output{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(var(--accent),var(--accent)) 0/var(--v,50%) 100% no-repeat,var(--line)}
+input[type=range]::-moz-range-track{height:2px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:2px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--text);margin-top:-5px}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--text)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.presets button{min-height:30px;padding:0 8px;font-size:9px}
+.mesure{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.mesure b{display:block;font:400 20px "Hanken Grotesk";font-variant-numeric:tabular-nums;white-space:nowrap}
+.mesure b.chaud{color:var(--accent)}
+.mesure span{font:400 9px "Lexend Exa";letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.aide{color:var(--dim);font-size:13px;margin:8px 0 0}
+.frise{position:relative;height:220px;margin-top:12px;border:1px solid var(--line);border-radius:3px;overflow:hidden;cursor:pointer;touch-action:none}
+.legende{display:flex;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:12px;margin-top:6px}
+.legende i{display:inline-block;width:16px;height:2px;vertical-align:middle;margin-right:6px;background:var(--text)}
+.legende i.o{background:var(--accent)}
+footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:11px;border-top:1px solid var(--line);padding:6px 16px;margin-top:16px}
+.depot{position:fixed;inset:0;display:none;place-items:center;background:#0e0f11cc;font:600 14px "Lexend Exa";letter-spacing:.1em;z-index:9}
+body.drag .depot{display:grid}
+@media(max-width:760px){.jeu{grid-template-columns:minmax(0,1fr)}.roue{max-width:none;max-height:none}main{padding:12px}.frise{height:200px}}
+</style>
+<script src="droztune-dsp.js"></script>
+<script src="droztune-visuel.js"></script>
+</head>
+<body>
+<header><span class="logo">DROZ</span><span class="nom">TUNE</span><span class="ver">prototype 0.1</span></header>
+<main>
+  <div class="jeu">
+    <div class="roue" id="roueBox"><canvas id="roue" aria-label="Roue des notes : la voix d'origine en blanc, la voix corrigee en orange"></canvas><div class="vide" id="vide">Depose une prise de voix seche sur la page, ou appuie sur Fichier.</div></div>
+    <div class="cote">
+      <div class="cadre">
+        <h2>Ecoute</h2>
+        <div class="rang">
+          <button id="fichierBtn" title="Choisir une prise de voix (wav, mp3, aiff...)">Fichier</button>
+          <button id="play" title="Lancer ou arreter (barre d'espace)" disabled>Lecture</button>
+          <div class="ab"><button id="bSec" title="Entendre la voix d'origine (touche A)">Sec</button><button id="bTraite" class="on" title="Entendre la voix corrigee (touche A)">Traite</button></div>
+        </div>
+        <input type="file" id="fichier" accept="audio/*" hidden>
+        <p class="aide" id="etat">Le son part en boucle. Clique dans la frise pour te deplacer.</p>
+      </div>
+      <div class="cadre">
+        <h2>Gamme</h2>
+        <div class="rang">
+          <select id="tonique" title="Tonique de la gamme"></select>
+          <select id="gamme" title="Notes autorisees : la voix est ramenee sur la plus proche"></select>
+          <button id="deviner" title="Trouver la tonalite d'apres les notes chantees" disabled>Deviner</button>
+        </div>
+      </div>
+      <div class="cadre">
+        <h2>Facade</h2>
+        <div id="reglages"></div>
+        <div class="presets" id="presets"></div>
+      </div>
+      <div class="cadre">
+        <h2>Maintenant</h2>
+        <div class="mesure">
+          <div><b id="mNote">-</b><span>Note</span></div>
+          <div><b id="mEcart">-</b><span>Ecart voix</span></div>
+          <div><b id="mCorr" class="chaud">-</b><span>Correction</span></div>
+        </div>
+      </div>
+      <div class="cadre" id="exportCadre" hidden>
+        <h2>Rendus</h2>
+        <div class="rang"><button id="wavSec" disabled title="Telecharger la voix d'origine en WAV">WAV sec</button><button id="wavTraite" disabled title="Telecharger la voix corrigee en WAV, avec les reglages actuels">WAV traite</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="frise" id="friseBox"><canvas id="frise" aria-label="Frise : hauteur de la voix dans le temps"></canvas></div>
+  <div class="legende"><span><i></i>Voix d'origine</span><span><i class="o"></i>Voix corrigee</span><span>Lignes : notes de la gamme (tonique plus marquee)</span><span>Bande du bas : tout le fichier</span></div>
+</main>
+<footer><span id="pied">Vitesse 0 : effet robot. Vitesse lente et Vibrato haut : correction qu'on n'entend pas.</span><span>Double-clic sur un reglage : valeur par defaut. Espace : lecture. A : sec / traite.</span></footer>
+<div class="depot">DEPOSE TA VOIX</div>
+<script>
+{
+const D = window.DrozTune, V = window.DrozTuneVisuel;
+const $ = (id) => document.getElementById(id);
+const P = { tonique: 0, gamme: 'majeur' }; D.PARAMS.forEach((d) => { P[d.id] = d.def; });
+try { const s = JSON.parse(localStorage.getItem('droztune.reglages') || 'null'); if (s) for (const k in P) if (k in s && typeof s[k] === typeof P[k]) P[k] = s[k]; } catch (e) {}
+const garder = () => { try { localStorage.setItem('droztune.reglages', JSON.stringify(P)); } catch (e) {} };
+
+// --- calcul : en arriere-plan si possible ---------------------------------------------------
+let worker = null, prepLocal = null;
+try { worker = new Worker('droztune-dsp.js'); worker.onerror = () => { worker = null; }; } catch (e) { worker = null; }
+let attente = {}, idRendu = 0;
+function analyser(canaux, fs) {
+  return new Promise((ok, ko) => {
+    if (worker) {
+      attente.pret = ok; attente.erreur = ko;
+      worker.postMessage({ type: 'charger', canaux, fs });
+    } else setTimeout(() => { try { prepLocal = D.preparer(canaux, fs); ok({ hop: prepLocal.an.hop, f0: prepLocal.an.f0, rms: prepLocal.an.rms, tonalite: D.devinerTonalite(prepLocal.an) }); } catch (e) { ko(e); } }, 30);
+  });
+}
+function calculer(params) {
+  const id = ++idRendu;
+  return new Promise((ok) => {
+    if (worker) { attente[id] = ok; worker.postMessage({ type: 'rendre', id, params }); }
+    else { const r = D.rendre(prepLocal, params); ok({ id, canaux: r.canaux, sortie: r.courbe.sortie, cible: r.courbe.cible }); }
+  });
+}
+if (worker) worker.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === 'pret' && attente.pret) { attente.pret(m); attente.pret = null; }
+  else if (m.type === 'rendu' && attente[m.id]) { attente[m.id](m); delete attente[m.id]; }
+  else if (m.type === 'erreur') { if (attente.erreur) attente.erreur(new Error(m.message)); $('etat').textContent = 'Erreur de calcul : ' + m.message; }
+};
+
+// --- audio ----------------------------------------------------------------------------------
+let ctx = null, gSec, gTraite, bufSec = null, bufTraite = null, srcSec = null, srcTraite = null, gSrcTraite = null;
+let enJeu = false, t0Ctx = 0, t0Pos = 0, posArret = 0, traite = true, nomFichier = '';
+let donnees = null; // { hop, fs, brut (midi), sortie, cible, rms, duree, bas, haut }
+function preparerAudio() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  gSec = ctx.createGain(); gTraite = ctx.createGain(); gSec.connect(ctx.destination); gTraite.connect(ctx.destination);
+  gSec.gain.value = traite ? 0 : 1; gTraite.gain.value = traite ? 1 : 0;
+}
+const position = () => { if (!enJeu || !bufSec) return posArret; return (ctx.currentTime - t0Ctx + t0Pos) % bufSec.duration; };
+function lancerTraite(quand, offset) {
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = bufTraite; s.loop = true; s.connect(g); g.connect(gTraite);
+  g.gain.setValueAtTime(0, quand); g.gain.linearRampToValueAtTime(1, quand + 0.02);
+  s.start(quand, offset); return [s, g];
+}
+function couperTraite(quand) { if (srcTraite) { gSrcTraite.gain.setValueAtTime(1, quand); gSrcTraite.gain.linearRampToValueAtTime(0, quand + 0.02); srcTraite.stop(quand + 0.03); } }
+function demarrer(offset) {
+  arreterSources();
+  const quand = ctx.currentTime + 0.03;
+  srcSec = ctx.createBufferSource(); srcSec.buffer = bufSec; srcSec.loop = true; srcSec.connect(gSec); srcSec.start(quand, offset);
+  [srcTraite, gSrcTraite] = lancerTraite(quand, offset);
+  t0Ctx = quand; t0Pos = offset; enJeu = true;
+  $('play').classList.add('on'); $('play').textContent = 'Stop';
+}
+function arreterSources() { if (srcSec) { try { srcSec.stop(); } catch (e) {} srcSec = null; } if (srcTraite) { try { srcTraite.stop(); } catch (e) {} srcTraite = null; } }
+function arreter() { posArret = position(); arreterSources(); enJeu = false; $('play').classList.remove('on'); $('play').textContent = 'Lecture'; }
+function aller(t) { t = Math.max(0, Math.min(bufSec.duration - 0.01, t)); if (enJeu) demarrer(t); else posArret = t; }
+function ab(v) {
+  traite = v; $('bTraite').classList.toggle('on', v); $('bSec').classList.toggle('on', !v);
+  if (!ctx) return;
+  const t = ctx.currentTime; gSec.gain.setTargetAtTime(v ? 0 : 1, t, 0.008); gTraite.gain.setTargetAtTime(v ? 1 : 0, t, 0.008);
+}
+$('bSec').onclick = () => ab(false); $('bTraite').onclick = () => ab(true);
+$('play').onclick = async () => { try { preparerAudio(); await ctx.resume(); if (!bufSec) return; enJeu ? arreter() : demarrer(posArret); } catch (e) { $('etat').textContent = 'Le navigateur refuse le son : ' + e.message; } };
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space' && bufSec) { e.preventDefault(); $('play').click(); }
+  if (e.key === 'a' || e.key === 'A') ab(!traite);
+});
+
+// --- fichier --------------------------------------------------------------------------------
+$('fichierBtn').onclick = () => $('fichier').click();
+$('fichier').onchange = (e) => e.target.files[0] && charger(e.target.files[0]);
+addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drag'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) charger(f); });
+const MAX = 300;
+async function charger(f) {
+  try {
+    preparerAudio(); ctx.resume();
+    if (enJeu) arreter();
+    $('etat').textContent = 'Lecture du fichier...';
+    let buf = await ctx.decodeAudioData(await f.arrayBuffer());
+    let note = '';
+    if (buf.duration > MAX) { // on garde les 5 premieres minutes
+      const n = Math.floor(MAX * buf.sampleRate), b = ctx.createBuffer(buf.numberOfChannels, n, buf.sampleRate);
+      for (let c = 0; c < buf.numberOfChannels; c++) b.copyToChannel(buf.getChannelData(c).subarray(0, n), c);
+      buf = b; note = ' (coupe a 5 min)';
+    }
+    const nc = Math.min(2, buf.numberOfChannels), canaux = [];
+    for (let c = 0; c < nc; c++) canaux.push(buf.getChannelData(c).slice());
+    $('etat').textContent = 'Analyse de la voix (' + buf.duration.toFixed(1) + ' s)...';
+    const an = await analyser(canaux, buf.sampleRate);
+    bufSec = buf; bufTraite = null; nomFichier = f.name.replace(/\.[^.]+$/, ''); posArret = 0;
+    const brut = new Float32Array(an.f0.length); let bas = 200, haut = -200, nv = 0;
+    for (let k = 0; k < brut.length; k++) if (an.f0[k]) { brut[k] = D.midiDeHz(an.f0[k]); bas = Math.min(bas, brut[k]); haut = Math.max(haut, brut[k]); nv++; }
+    if (!nv) { bas = 48; haut = 72; }
+    donnees = { hop: an.hop, fs: buf.sampleRate, brut, sortie: new Float32Array(brut.length), cible: new Float32Array(brut.length), rms: an.rms, duree: buf.duration, bas: Math.floor(bas) - 1, haut: Math.ceil(haut) + 1, tonalite: an.tonalite };
+    $('vide').hidden = true; $('play').disabled = false; $('deviner').disabled = false;
+    $('etat').textContent = f.name + note + ' : ' + buf.duration.toFixed(1) + ' s, voix entendue sur ' + Math.round(nv / brut.length * 100) + ' % du temps. Tonalite probable : ' + D.NOTES_FR[an.tonalite.tonique] + ' ' + D.GAMMES[an.tonalite.gamme].nom.toLowerCase() + ' (bouton Deviner).';
+    if (!nv) $('etat').textContent = f.name + ' : aucune voix tenue trouvee. Il faut une voix seule, sans musique derriere.';
+    await rendre();
+    demarrer(0);
+  } catch (e) { $('etat').textContent = 'Fichier illisible : ' + e.message; }
+}
+
+// --- rendu a chaque reglage -----------------------------------------------------------------
+let enCours = false, encore = false;
+async function rendre() {
+  if (!donnees) return;
+  if (enCours) { encore = true; return; }
+  enCours = true;
+  const r = await calculer(Object.assign({}, P));
+  enCours = false;
+  const b = ctx.createBuffer(bufSec.numberOfChannels, r.canaux[0].length, bufSec.sampleRate);
+  for (let c = 0; c < bufSec.numberOfChannels; c++) b.copyToChannel(r.canaux[Math.min(c, r.canaux.length - 1)], c);
+  bufTraite = b; donnees.sortie = r.sortie; donnees.cible = r.cible;
+  if (enJeu) { const quand = ctx.currentTime + 0.02, off = (quand - t0Ctx + t0Pos) % bufSec.duration; couperTraite(quand); [srcTraite, gSrcTraite] = lancerTraite(quand, off); }
+  $('wavSec').disabled = $('wavTraite').disabled = false;
+  if (encore) { encore = false; rendre(); }
+}
+let minuteur = 0;
+function changer(id, v) { P[id] = v; garder(); clearTimeout(minuteur); minuteur = setTimeout(rendre, 60); fondRoue = null; }
+
+// --- reglages -------------------------------------------------------------------------------
+D.NOTES_FR.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; $('tonique').appendChild(o); });
+Object.entries(D.GAMMES).forEach(([k, g]) => { const o = document.createElement('option'); o.value = k; o.textContent = g.nom; $('gamme').appendChild(o); });
+$('tonique').value = P.tonique; $('gamme').value = P.gamme;
+$('tonique').onchange = () => changer('tonique', Number($('tonique').value));
+$('gamme').onchange = () => changer('gamme', $('gamme').value);
+$('deviner').onclick = () => { if (!donnees) return; const t = donnees.tonalite; $('tonique').value = t.tonique; $('gamme').value = t.gamme; P.tonique = t.tonique; changer('gamme', t.gamme); };
+const texte = (d, v) => d.id === 'vitesse' ? (v === 0 ? '0 robot' : Math.round(v) + ' ms') : d.id === 'transpo' ? (v > 0 ? '+' : '') + v + ' dt' : Math.round(v) + ' ' + (d.unite === 'ct' ? 'ct' : '%');
+const majs = {};
+D.PARAMS.forEach((d) => {
+  const row = document.createElement('div'); row.className = 'ctl'; row.title = d.aide;
+  const lab = document.createElement('label'); lab.textContent = d.nom; lab.htmlFor = 'c_' + d.id;
+  const inp = document.createElement('input'); inp.type = 'range'; inp.id = 'c_' + d.id; inp.min = d.min; inp.max = d.max; inp.step = d.id === 'transpo' ? 1 : d.id === 'vitesse' ? 5 : 1;
+  const out = document.createElement('output');
+  const maj = () => { inp.value = P[d.id]; inp.style.setProperty('--v', ((P[d.id] - d.min) / (d.max - d.min) * 100) + '%'); out.textContent = texte(d, P[d.id]); };
+  inp.oninput = () => { changer(d.id, Number(inp.value)); maj(); };
+  inp.ondblclick = () => { changer(d.id, d.def); maj(); };
+  maj(); majs[d.id] = maj; row.append(lab, inp, out); $('reglages').appendChild(row);
+});
+const PRESETS = [
+  { nom: 'Invisible', aide: 'Correction discrete, vibrato intact', v: { vitesse: 180, vibrato: 100, force: 80, tolerance: 15 } },
+  { nom: 'Pop', aide: 'Voix pop moderne, juste et propre', v: { vitesse: 40, vibrato: 70, force: 100, tolerance: 0 } },
+  { nom: 'Robot', aide: 'Effet marque : marches nettes entre les notes', v: { vitesse: 0, vibrato: 0, force: 100, tolerance: 0 } },
+];
+PRESETS.forEach((p) => {
+  const b = document.createElement('button'); b.textContent = p.nom; b.title = p.aide;
+  b.onclick = () => { Object.assign(P, p.v); D.PARAMS.forEach((d) => majs[d.id]()); changer('vitesse', P.vitesse); };
+  $('presets').appendChild(b);
+});
+
+// --- rendus WAV (capacite "downloads" de la page) -----------------------------------------------
+let telecharger = null;
+(async () => { try { if (window.claude && window.claude.use) telecharger = await window.claude.use('downloads'); } catch (e) {} if (telecharger) $('exportCadre').hidden = false; })();
+async function sauver(buf, suffixe) {
+  const canaux = []; for (let c = 0; c < buf.numberOfChannels; c++) canaux.push(buf.getChannelData(c));
+  try { await telecharger.save({ filename: nomFichier + '-' + suffixe + '.wav', data: new Blob([D.wav(canaux, buf.sampleRate)], { type: 'audio/wav' }) }); }
+  catch (e) { $('etat').textContent = 'Telechargement refuse ou impossible.'; }
+}
+$('wavSec').onclick = () => bufSec && sauver(bufSec, 'sec');
+$('wavTraite').onclick = () => bufTraite && sauver(bufTraite, 'droztune-v' + P.vitesse + '-vib' + P.vibrato);
+
+// --- visuel ---------------------------------------------------------------------------------
+const cR = $('roue'), gR = cR.getContext('2d'), cF = $('frise'), gF = cF.getContext('2d');
+let S = 0, dprR = 1, fondRoue = null, Wf = 0, Hf = 0, dprF = 1, zones = null;
+const dprMax = () => Math.min(2, devicePixelRatio || 1);
+new ResizeObserver(() => { const r = cR.getBoundingClientRect(); dprR = dprMax(); const px = Math.round(r.width * dprR); if (px > 0 && px !== S) { S = px; cR.width = cR.height = px; fondRoue = null; } }).observe(cR);
+new ResizeObserver(() => { const r = cF.getBoundingClientRect(); dprF = dprMax(); Wf = cF.width = Math.round(r.width * dprF); Hf = cF.height = Math.round(r.height * dprF); }).observe(cF);
+const FEN = 6; // secondes visibles dans la frise
+let vueFixe = null;
+function vue(pos) {
+  if (!donnees) return { t0: 0, t1: FEN };
+  const d = Math.min(FEN, donnees.duree);
+  if (vueFixe !== null) return { t0: vueFixe, t1: vueFixe + d };
+  const t0 = Math.max(0, Math.min(donnees.duree - d, pos - d * 0.35)); return { t0, t1: t0 + d };
+}
+// clics dans la frise : bande du bas = se deplacer dans tout le fichier, courbe = aller a cet instant
+cF.addEventListener('pointerdown', (e) => {
+  if (!donnees || !bufSec) return;
+  const r = cF.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) * dprF;
+  const v = vue(position());
+  if (zones && y > Hf - zones.hA) aller(x * donnees.duree);
+  else { const g = zones ? zones.gauche / Wf : 0; aller(v.t0 + Math.max(0, (x - g) / (1 - g)) * (v.t1 - v.t0)); }
+});
+const sec = (t, k) => Math.max(0, Math.min(donnees.brut.length - 1, Math.round(t * donnees.fs / donnees.hop)));
+function image(t) {
+  const pos = position();
+  if (S && !fondRoue) { const f = V.peindreRoue(S, dprR, P.tonique, P.gamme); fondRoue = f; }
+  const deg = D.GAMMES[P.gamme].deg, dans = new Array(12).fill(false); deg.forEach((x) => { dans[(x + P.tonique) % 12] = true; });
+  // traine : les 1,2 dernieres secondes
+  const brut = [], sortie = []; let ecart = 0, niveau = 0, cible = null, kNow = 0;
+  if (donnees) {
+    kNow = sec(pos);
+    const n = Math.round(1.2 * donnees.fs / donnees.hop);
+    for (let k = Math.max(0, kNow - n); k <= kNow; k += 2) { brut.push(donnees.brut[k]); sortie.push(donnees.sortie[k]); }
+    const m = donnees.brut[kNow];
+    if (m) { cible = donnees.cible[kNow] || null; ecart = cible ? m - (cible - P.transpo) : 0; }
+    let mx = 1e-9; niveau = enJeu ? Math.min(1, donnees.rms[kNow] * 4) : 0;
+  }
+  if (S && fondRoue) V.rendreRoue(gR, { S, dpr: dprR, t: t / 1000, fond: fondRoue.c, dans, tonique: P.tonique, nDeg: deg.length, bas: donnees ? donnees.bas : 48, haut: donnees ? donnees.haut : 72, brut: brut.length ? brut : [0], sortie: sortie.length ? sortie : [0], ecart, niveau, cible, joue: enJeu, traite });
+  if (Wf) zones = V.rendreFrise(gF, Wf, Hf, dprF, donnees && { ...donnees, dans, tonique: P.tonique }, vue(pos), pos);
+  // mesures
+  if (donnees && donnees.brut[kNow]) {
+    const m = donnees.brut[kNow], c = donnees.sortie[kNow] ? donnees.sortie[kNow] - m : 0;
+    $('mNote').textContent = cible ? D.nomNote(cible) : D.nomNote(m);
+    $('mEcart').textContent = (ecart > 0 ? '+' : '') + Math.round(ecart * 100) + ' ct';
+    $('mCorr').textContent = (c > 0 ? '+' : '') + Math.round(c * 100) + ' ct';
+  } else { $('mNote').textContent = '-'; $('mEcart').textContent = '-'; $('mCorr').textContent = '-'; }
+  requestAnimationFrame(image);
+}
+requestAnimationFrame(image);
+}
+</script>
+</body>
+</html>
