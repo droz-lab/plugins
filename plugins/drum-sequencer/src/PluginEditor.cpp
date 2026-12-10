@@ -10,13 +10,13 @@ juce::String fr (const char* s) { return juce::String::fromUTF8 (s); }
 constexpr int W = PluginProcessor::baseWidth, H = PluginProcessor::baseHeight;
 constexpr int gaucheX = 16, gaucheW = 760;
 constexpr int droiteX = 792, droiteW = 312;
-const juce::Rectangle<int> zoneSequence { gaucheX, 92, gaucheW, 82 };
-const juce::Rectangle<int> zoneGrille { gaucheX, 216, gaucheW, 386 };
+const juce::Rectangle<int> zoneSequence { gaucheX, 92, gaucheW, 116 };
+const juce::Rectangle<int> zoneGrille { gaucheX, 250, gaucheW, 386 };
 const juce::Rectangle<int> zoneMutation { droiteX, 92, droiteW, 214 };
 const juce::Rectangle<int> zoneOnglets { droiteX, 316, droiteW, 28 };
 const juce::Rectangle<int> zoneMemoires { droiteX, 350, droiteW, 270 };
 const juce::Rectangle<int> zoneGestes { droiteX, 630, droiteW, 234 };
-constexpr int barreY = 184;
+constexpr int barreY = 218;
 
 /** Couleurs du prototype (grille, calques, evolution). Hors de droz::ui pour l'instant : a proposer
     dans l'habillage commun (PR commun:) quand la V1 sera figee. */
@@ -114,6 +114,7 @@ void Grille::calculer()
     vu = processor.reglages();
     versionVue = processor.versionEditionsUI();
     dds::generer (vu, a, b, &processor.editions());
+    cacheArc.vider();
     kit = dds::kitDu (dds::styleDuRang (vu.style));
     aCalculer = false;
 }
@@ -397,6 +398,9 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     const bool memeMesure = joue && mj >= 0 && (mj % 4) == (bar % 4);
     const auto& ed = processor.editions();
     const bool fillsOn = processor.apvts.getRawParameterValue ("fills")->load() > 0.5f;
+    const dds::Motif *A = &a, *B = &b;
+    if (cq.arc > 0)
+        cacheArc.motifs (vu, &ed, dds::arcQ (cq, bar), a, b, A, B);
     const auto souris = getMouseXYRelative();
 
     const auto zone = area.toNearestInt();
@@ -440,9 +444,9 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             g.setColour (survole ? pal::survol : pal::cellLine);
             g.drawRoundedRectangle (c.reduced (0.5f), 4.0f, 1.0f);
 
-            const auto cs = dds::caseJouee (r, kit, cq, a, b, bar, s, v, ! verrou, fillsOn && ! verrou);
+            const auto cs = dds::caseJouee (r, kit, cq, *A, *B, bar, s, v, ! verrou, fillsOn && ! verrou);
             const int partie = dds::partieDe (r.forme, ((bar % 4) + 4) % 4) == 'B' ? 1 : 0;
-            const auto& b0 = base (partie, v, s);
+            const auto& b0 = (partie == 1 ? *B : *A).pistes[v].pas[s];
             const bool calque = cs.origine != dds::Origine::base
                                 && ((cs.origine == dds::Origine::variation && voirVariations) || (cs.origine == dds::Origine::fill && voirFills));
             const auto colCalque = cs.origine == dds::Origine::fill ? pal::fill : pal::variation;
@@ -638,7 +642,34 @@ void PadXY::paint (juce::Graphics& g)
     g.drawText (fr (nx) + fr (" →"), z.reduced (5.0f, 3.0f).removeFromBottom (14.0f), juce::Justification::centredLeft);
 
     const float vx = processor.apvts.getParameter (px)->getValue(), vy = processor.apvts.getParameter (py)->getValue();
-    const juce::Point<float> p (z.getX() + 8.0f + vx * (z.getWidth() - 16.0f), z.getBottom() - 8.0f - vy * (z.getHeight() - 16.0f));
+    const auto point = [&z] (float x, float y) { return juce::Point<float> (z.getX() + 8.0f + x * (z.getWidth() - 16.0f), z.getBottom() - 8.0f - y * (z.getHeight() - 16.0f)); };
+    const juce::Point<float> p = point (vx, vy);
+    if (montrerArc)
+    {
+        const auto cq = processor.calques();
+        if (cq.arc > 0)
+        {
+            juce::Path chemin;
+            for (int b = 0; b < cq.arc; ++b)
+            {
+                const float q = static_cast<float> (dds::arcQ (cq, b));
+                const auto pt = point (juce::jlimit (0.0f, 1.0f, vx + q), juce::jlimit (0.0f, 1.0f, vy + q));
+                if (b == 0)
+                    chemin.startNewSubPath (pt);
+                else
+                    chemin.lineTo (pt);
+            }
+            g.setColour (colours::accent.withAlpha (0.7f));
+            g.strokePath (chemin, juce::PathStrokeType (1.5f));
+            const int mj = processor.mesureJouee.load();
+            if (processor.hostPlaying.load() && mj >= 0)
+            {
+                const float q = static_cast<float> (dds::arcQ (cq, mj));
+                g.setColour (colours::text);
+                g.drawEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre (point (juce::jlimit (0.0f, 1.0f, vx + q), juce::jlimit (0.0f, 1.0f, vy + q))), 1.5f);
+            }
+        }
+    }
     g.setColour (colours::accent.withAlpha (tire ? 0.35f : 0.2f));
     g.fillEllipse (juce::Rectangle<float> (22.0f, 22.0f).withCentre (p));
     g.setColour (colours::accent);
@@ -942,6 +973,25 @@ Contenu::Contenu (PluginProcessor& p)
     formeAttachment = std::make_unique<ComboAttachment> (apvts, "forme", formeBox);
     addAndMakeVisible (formeBox);
 
+    static const char* nomsArc[] = { "Off", "8", "16" };
+    for (int i = 0; i < 3; ++i)
+    {
+        auto& ab = arcBoutons[(size_t) i];
+        ab.setButtonText (nomsArc[i]);
+        ab.setTooltip (fr ("Arc : sur 8 ou 16 mesures, l'arc fait bouger ton point Densité / Énergie autour de tes gestes (ligne orange sur le pad Montée), "
+                           "et pose un fill 2 fois plus long à la fin."));
+        ab.onClick = [this, i] { choisirValeur ("arc", i); };
+        addAndMakeVisible (ab);
+    }
+    arcFormeBox.addItemList ({ fr ("Montée"), fr ("Montée sur la 2e moitié"), "Vague", fr ("Montée puis chute") }, 1);
+    arcFormeBox.setTooltip (fr ("Forme de l'arc : comment le point Densité / Énergie monte et descend au fil des mesures."));
+    arcFormeAttachment = std::make_unique<ComboAttachment> (apvts, "arc_forme", arcFormeBox);
+    addAndMakeVisible (arcFormeBox);
+    arcProfondeurBox.addItemList ({ fr ("± 10 %"), fr ("± 20 %"), fr ("± 35 %"), fr ("± 50 %") }, 1);
+    arcProfondeurBox.setTooltip (fr ("Profondeur : de combien l'arc déplace ton point Densité / Énergie (en plus et en moins). Tes gestes restent la base."));
+    arcProfondeurAttachment = std::make_unique<ComboAttachment> (apvts, "arc_profondeur", arcProfondeurBox);
+    addAndMakeVisible (arcProfondeurBox);
+
     for (int i = 0; i < 4; ++i)
     {
         auto& vb = varBoutons[(size_t) i];
@@ -1075,6 +1125,7 @@ Contenu::Contenu (PluginProcessor& p)
     // gestes
     forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus symétrique. Double-clic : milieu."));
     montee.setTooltip (fr ("Montée : vers la droite plus dense, vers le haut plus d'énergie (vélocités, open hats, accents). Double-clic : défaut."));
+    montee.montrerArc = true;
     addAndMakeVisible (forme);
     addAndMakeVisible (montee);
 
@@ -1150,6 +1201,11 @@ void Contenu::majBoutons()
     static const int valeursBascule[] = { 1, 2, 0 };
     for (int i = 0; i < 3; ++i)
         bascules[(size_t) i].setToggleState (valeursBascule[i] == bascule, juce::dontSendNotification);
+    const int arc = static_cast<int> (processor.apvts.getRawParameterValue ("arc")->load());
+    for (int i = 0; i < 3; ++i)
+        arcBoutons[(size_t) i].setToggleState (i == arc, juce::dontSendNotification);
+    arcFormeBox.setEnabled (arc > 0);
+    arcProfondeurBox.setEnabled (arc > 0);
     annulerB.setEnabled (processor.peutAnnuler());
     retablirB.setEnabled (processor.peutRetablir());
     const juce::String texteCopie = grille.partieVue() == 0 ? fr ("Copier B → A") : fr ("Copier A → B");
@@ -1249,6 +1305,44 @@ void Contenu::paint (juce::Graphics& g)
         g.drawText (juce::String::charToString (dds::partieDe (formeCycle, i)), c.withTrimmedLeft (12).toNearestInt(), juce::Justification::centredLeft);
     }
 
+    // arc : etiquette, puis une case par mesure (hauteur = energie de l'arc, orange = mesure qui joue, violet = fill de fin d'arc)
+    {
+        g.setColour (pal::evolution);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText ("ARC", zoneSequence.getX() + 212, zoneSequence.getY() + 6, 36, metrics::row, juce::Justification::centredLeft);
+        const auto cq = processor.calques();
+        const auto rangee = juce::Rectangle<int> (zoneSequence.getX() + 12, zoneSequence.getY() + 80, zoneSequence.getWidth() - 24, 28);
+        if (cq.arc > 0)
+        {
+            static const char* nomsArc[] = { "Montée", "Montée sur la 2e moitié", "Vague", "Montée puis chute" };
+            g.setColour (colours::dim);
+            g.drawText (droz::ui::upper (fr (nomsArc[cq.arcForme])), rangee.withWidth (170), juce::Justification::centredLeft);
+            const int Lb = cq.arc;
+            const int cb = joue ? mj % Lb : -1;
+            const auto barres = rangee.withTrimmedLeft (176).withTrimmedRight (130).toFloat();
+            const float bw = (barres.getWidth() - (Lb - 1) * 2.0f) / Lb;
+            for (int b = 0; b < Lb; ++b)
+            {
+                const double a = dds::arcA (cq, b);
+                const float h = barres.getHeight() * static_cast<float> (0.1 + 0.9 * (a + 1.0) / 2.0);
+                const bool finArc = b == Lb - 1 || (cq.longueurFill == 16 && b == Lb - 2);
+                g.setColour (b == cb ? colours::accent : (finArc ? pal::melange (pal::fill, 0.55f, juce::Colour (0xff2c3137)) : pal::melange (pal::evolution, 0.35f, juce::Colour (0xff2c3137))));
+                g.fillRoundedRectangle (barres.getX() + b * (bw + 2.0f), barres.getBottom() - h, bw, h, 2.0f);
+            }
+            g.setColour (colours::dim);
+            g.setFont (droz::ui::body (11.0f));
+            const juce::String t = cb >= 0 ? fr ("mesure ") + juce::String (cb + 1) + " / " + juce::String (Lb) + (mj / Lb > 0 ? fr (" · arc ") + juce::String (mj / Lb + 1) : juce::String())
+                                           : juce::String (Lb) + " mesures";
+            g.drawText (t, rangee.withTrimmedLeft (rangee.getWidth() - 122), juce::Justification::centredRight);
+        }
+        else
+        {
+            g.setColour (pal::sombre);
+            g.setFont (droz::ui::body (11.0f));
+            g.drawText (fr ("Arc éteint : le groove reste sur tes gestes. Sur 8 ou 16 mesures, il monte et descend tout seul."), rangee, juce::Justification::centredLeft);
+        }
+    }
+
     g.setColour (colours::dim);
     g.setFont (droz::ui::caps (9.0f));
     g.drawText ("GLISSER", gaucheX, barreY, 60, metrics::row, juce::Justification::centredLeft);
@@ -1314,6 +1408,16 @@ void Contenu::resized()
     tailleBox.setBounds (W - 16 - 96, 56, 96, metrics::row);
 
     formeBox.setBounds (zoneSequence.getX() + 100, zoneSequence.getY() + 6, 92, metrics::row);
+    {
+        int x = zoneSequence.getX() + 250;
+        for (int i = 0; i < 3; ++i)
+        {
+            arcBoutons[(size_t) i].setBounds (x, zoneSequence.getY() + 6, i == 0 ? 44 : 36, metrics::row);
+            x += (i == 0 ? 44 : 36) + 3;
+        }
+        arcFormeBox.setBounds (x + 6, zoneSequence.getY() + 6, 196, metrics::row);
+        arcProfondeurBox.setBounds (x + 208, zoneSequence.getY() + 6, 92, metrics::row);
+    }
     for (int i = 0; i < 4; ++i)
     {
         const auto c = caseMesure (i);

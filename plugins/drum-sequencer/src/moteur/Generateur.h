@@ -1059,6 +1059,65 @@ struct Calques
     bool variation[4] { false, false, true, false }; // mesures du cycle avec variation
     bool fill[4] { false, false, false, true };      // mesures du cycle avec un fill en fin
     int longueurFill = 4;                            // pas : 4 = 1 temps, 8 = une demi-mesure, 16 = la mesure
+    int arc = 0;                                     // 0, 8 ou 16 mesures
+    int arcForme = 0;                                // 0 montee, 1 montee sur la 2e moitie, 2 vague, 3 montee puis chute
+    float arcProfondeur = 0.2f;                      // deplacement du point Densite / Energie (+ et -)
+};
+
+/** arcAt du prototype : -1..1 selon la mesure dans l'arc. */
+inline double arcA (const Calques& cq, int bar) noexcept
+{
+    if (cq.arc <= 1)
+        return 0.0;
+    const double p = (bar % cq.arc) / double (cq.arc - 1);
+    switch (cq.arcForme)
+    {
+        case 1: return p < 0.5 ? -0.5 : -0.5 + 1.4 * (p - 0.5) / 0.5;
+        case 2: return -0.8 * std::cos (2.0 * 3.141592653589793 * p);
+        case 3: return p < 0.75 ? -0.6 + 1.6 * p / 0.75 : -0.9;
+        default: return -0.8 + 1.6 * p;
+    }
+}
+
+/** arcQ du prototype : deplacement du point Densite / Energie pour cette mesure, par pas de 5 %. */
+inline double arcQ (const Calques& cq, int bar) noexcept
+{
+    return cq.arc ? std::round (arcA (cq, bar) * cq.arcProfondeur * 20.0) / 20.0 : 0.0;
+}
+
+/** Motifs A et B deplaces par l'arc (ARCC du prototype), calcules a la demande, sans allocation. */
+struct CacheArc
+{
+    static constexpr int nb = 21; // q de -0.5 a +0.5 par pas de 0.05
+    Motif a[nb], b[nb];
+    bool pret[nb] {};
+    void vider() noexcept
+    {
+        for (auto& p : pret)
+            p = false;
+    }
+    /** Renvoie la paire (A, B) pour le deplacement q ; base = motifs sans arc. */
+    void motifs (const Reglages& r, const Editions* ed, double q, const Motif& baseA, const Motif& baseB, const Motif*& outA, const Motif*& outB) noexcept
+    {
+        const int k = static_cast<int> (std::lround (q * 20.0));
+        if (k == 0 || k < -10 || k > 10)
+        {
+            outA = &baseA;
+            outB = &baseB;
+            return;
+        }
+        const int i = k + 10;
+        if (! pret[i])
+        {
+            Reglages rq = r;
+            rq.densite = borne (r.densite + q, 0.0, 1.0);
+            rq.energie = borne (r.energie + q, 0.0, 1.0);
+            generer (rq, a[i], b[i], ed);
+            pret[i] = true;
+        }
+        outA = &a[i];
+        outB = &b[i];
+    }
 };
 
 enum class Origine : uint8_t { base, variation, fill };
@@ -1269,15 +1328,19 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     const Motif& G = partieDe (r.forme, bc) == 'B' ? b : a;
     const Pas b0 = G.pistes[v].pas[s % N];
     Case out { b0, Origine::base };
-    const int FL = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);
+    // fin d'arc : fill deux fois plus long (et sur 2 mesures quand le fill fait deja la mesure)
+    const int FL0 = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);
+    const bool ae = cq.arc > 0 && bar % cq.arc == cq.arc - 1;
+    const bool ap = cq.arc > 0 && FL0 == N && bar % cq.arc == cq.arc - 2;
+    const int FL = ae ? std::min (N, FL0 * 2) : (ap ? N : FL0);
     const int f0 = N - FL;
-    const double fr = (s - f0) / double (FL);
-    const bool fOn = fills && s >= f0 && cq.fill[bc];
+    const double fr = ap ? 0.5 * s / N : ((ae && FL0 == N) ? 0.5 + 0.5 * s / N : (s - f0) / double (FL));
+    const bool fOn = fills && s >= f0 && (cq.fill[bc] || ae || ap);
     const bool vOn = variations && cq.variation[bc];
     if (fOn)
     {
         Pas fx;
-        if (detail::fillX (r, kit, v, s, bar, fr, FL, out.x, fx) != 0)
+        if (detail::fillX (r, kit, v, s, ap ? bar + 1 : bar, fr, FL, out.x, fx) != 0)
         {
             const bool change = fx.on != out.x.on || (fx.on && (fx.vel != out.x.vel || fx.roll != out.x.roll));
             out.x = fx;

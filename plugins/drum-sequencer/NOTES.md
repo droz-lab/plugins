@@ -18,6 +18,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.3.0 (2026-12-10, Zomban : « coller au prototype au max ») : grille redessinée comme le prototype (couleurs de piste du prototype, cases arrondies, notes avec liseré, rolls en barres, moustache d'écart, calques en pointillés cyan/violet, tête de lecture lumineuse, cadenas = SVG du prototype, boutons M/cadenas dessinés dans la grille), voyants Vél / Prob, modes Glisser (Vél, Prob, Écart, Roll), 4 banques x 16 mémoires avec noms et couleurs (palette du prototype), onglets Mémoires / Jeu, bloc Mutation façon prototype (dose en cases, escalier d'intensité, ambre), pads XY Forme et Montée. Couleurs du prototype gardées dans `pal` (PluginEditor.cpp) : à proposer à droz::ui (PR commun:) avant la 1.0.
 
+0.4.0 (2026-12-10) : arc porté du prototype (arcQ / arcGR / fill de fin d'arc), identique au prototype sur 24 réglages (6 styles x 4, empreintes dans moteur_tests). Motifs de l'arc calculés à la demande dans un cache fixe (CacheArc, 21 déplacements), sans allocation dans le fil audio. Les gestes passent en double dans Reglages (mêmes seuils que le prototype). Mémoires des versions 0.2-0.3 relues (lireInstantane : 3 valeurs de plus à la fin).
+
 ## Décisions
 
 - Génération dans le fil audio quand un réglage change : le moteur n'alloue rien (tableaux fixes), quelques dizaines de µs. Pas de verrou.
@@ -29,7 +31,7 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 1. Fait en 0.2-0.3 : édition, verrous, mémoires (banques, noms, couleurs), bascule, pads XY. Reste : solo, dés par piste, réglages par piste (engrenage), conditions.
 3. Glisser un clip MIDI (cycle, partie, piste) vers le DAW, façon XO.
-4. Arc (montée, vague, chute, montée sur la 2e moitié) avec fill de fin d'arc deux fois plus long.
+4. Fait en 0.4 : arc.
 5. Courbes CC et pitch (hats trap, percus mélodiques).
 6. Ternaire et mesures impaires.
 7. V2 : synthèse intégrée (boîte à rythme complète).

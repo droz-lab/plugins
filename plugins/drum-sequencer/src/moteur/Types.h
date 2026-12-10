@@ -113,11 +113,11 @@ struct Reglages
 {
     int style = 0;
     int intensite = 3;     // 1..5
-    float densite = 0.5f;  // gestes, 0..1
-    float complexite = 0.4f;
-    float symetrie = 0.6f;
-    float energie = 0.5f;
-    float variation = 0.5f;
+    double densite = 0.5;  // gestes, 0..1 (double : memes seuils que le prototype)
+    double complexite = 0.4;
+    double symetrie = 0.6;
+    double energie = 0.5;
+    double variation = 0.5;
     int forme = 0;         // 0 AABA, 1 AAAB, 2 ABAB, 3 AABB, 4 AAAA
     uint32_t graine = 1;
     int decalage[nbPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)

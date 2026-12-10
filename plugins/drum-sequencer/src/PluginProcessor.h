@@ -15,7 +15,10 @@ namespace dds
 enum Valeur : int
 {
     vStyle, vIntensite, vDensite, vComplexite, vSymetrie, vEnergie, vVariation, vSwing, vHumain, vForme, vGraine,
-    vFills, vLongueurFill, vVar1, vFill1 = vVar1 + 4, vMuet1 = vFill1 + 4, nbValeurs = vMuet1 + nbPistes
+    vFills, vLongueurFill, vVar1, vFill1 = vVar1 + 4, vMuet1 = vFill1 + 4,
+    vArc = vMuet1 + nbPistes, vArcForme, vArcProfondeur, // 0.4 : ajoutes a la fin (les memoires 0.2-0.3 se relisent)
+    nbValeurs,
+    nbValeurs03 = vArc // nombre de valeurs avant la 0.4
 };
 
 /** Un pattern complet : valeurs des parametres, mutations par piste, pas ecrits a la main et verrous. */
@@ -27,6 +30,8 @@ struct Instantane
 };
 
 Reglages reglagesDe (const float* val, const int32_t* decalage) noexcept;
+/** Relit un instantane range par une version plus ancienne (taille differente) ; false si illisible. */
+bool lireInstantane (const void* data, size_t taille, Instantane& out) noexcept;
 Calques calquesDe (const float* val) noexcept;
 } // namespace dds
 
@@ -169,6 +174,7 @@ private:
         dds::Calques cq;
         dds::Kit kit;
         dds::Motif a, b;
+        dds::CacheArc arc; // motifs deplaces par l'arc, calcules a la demande
         void calculer() noexcept;
     };
     std::array<Jeu, 3> jeux;

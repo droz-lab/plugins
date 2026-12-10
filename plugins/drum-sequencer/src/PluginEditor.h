@@ -53,6 +53,7 @@ private:
     uint32_t versionVue = 0;
     bool aCalculer = true;
     dds::Motif a, b;
+    dds::CacheArc cacheArc;
     dds::Kit kit;
 
     enum class Geste { aucun, ajuster, peindre };
@@ -112,6 +113,7 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    bool montrerArc = false; // ligne orange : le chemin de l'arc autour du point (pad Montee)
 
 private:
     juce::Rectangle<float> zone() const { return getLocalBounds().toFloat().reduced (1.0f); }
@@ -197,6 +199,9 @@ private:
     Icone annulerB { false }, retablirB { true };
 
     std::array<Bouton, 4> varBoutons, fillBoutons;
+    std::array<Bouton, 3> arcBoutons;
+    juce::ComboBox arcFormeBox, arcProfondeurBox;
+    std::unique_ptr<ComboAttachment> arcFormeAttachment, arcProfondeurAttachment;
     std::array<std::unique_ptr<ButtonAttachment>, 4> varAttachments, fillAttachments;
 
     std::array<Bouton, 4> modes;

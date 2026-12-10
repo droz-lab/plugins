@@ -1,4 +1,6 @@
 #include "PluginProcessor.h"
+
+#include <cstddef>
 #include "PluginEditor.h"
 
 namespace
@@ -121,6 +123,7 @@ PluginProcessor::PluginProcessor()
             ids.add ("fill_" + juce::String (i + 1));
         for (int v = 0; v < dds::nbPistes; ++v)
             ids.add ("muet_" + juce::String (v + 1));
+        ids.addArray ({ "arc", "arc_forme", "arc_profondeur" });
         jassert (ids.size() == dds::nbValeurs);
         for (int i = 0; i < dds::nbValeurs; ++i)
         {
@@ -179,6 +182,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterInt> (ParameterID { "canal", 1 }, "Canal MIDI", 1, 16, 10));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "bascule", 1 }, "Bascule",
                                                               juce::StringArray { "Temps", "Mesure", "Cycle" }, 2));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "arc", 1 }, "Arc", juce::StringArray { "Off", "8 mesures", "16 mesures" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "arc_forme", 1 }, "Forme de l'arc",
+                                                              juce::StringArray { fr ("Montée"), fr ("Montée sur la 2e moitié"), "Vague", fr ("Montée puis chute") }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "arc_profondeur", 1 }, "Profondeur de l'arc",
+                                                              juce::StringArray { fr ("± 10 %"), fr ("± 20 %"), fr ("± 35 %"), fr ("± 50 %") }, 1));
     layout.add (onOff ("ecoute", fr ("Écoute"), false));
     layout.add (std::make_unique<juce::AudioParameterFloat> (ParameterID { "volume_ecoute", 1 }, fr ("Volume écoute"),
                                                              juce::NormalisableRange<float> (-40.0f, 0.0f, 0.1f), -12.0f,
@@ -222,11 +230,11 @@ Reglages reglagesDe (const float* val, const int32_t* dec) noexcept
     Reglages r;
     r.style = juce::jlimit (0, catalogue().nb - 1, static_cast<int> (val[vStyle]));
     r.intensite = juce::jlimit (1, 5, static_cast<int> (val[vIntensite]));
-    r.densite = val[vDensite] * 0.01f;
-    r.complexite = val[vComplexite] * 0.01f;
-    r.symetrie = val[vSymetrie] * 0.01f;
-    r.energie = val[vEnergie] * 0.01f;
-    r.variation = val[vVariation] * 0.01f;
+    r.densite = val[vDensite] / 100.0;
+    r.complexite = val[vComplexite] / 100.0;
+    r.symetrie = val[vSymetrie] / 100.0;
+    r.energie = val[vEnergie] / 100.0;
+    r.variation = val[vVariation] / 100.0;
     r.forme = juce::jlimit (0, 4, static_cast<int> (val[vForme]));
     r.graine = static_cast<uint32_t> (val[vGraine]);
     for (int v = 0; v < nbPistes; ++v)
@@ -244,7 +252,33 @@ Calques calquesDe (const float* val) noexcept
     }
     static constexpr int L[] = { 4, 8, 16 };
     c.longueurFill = L[juce::jlimit (0, 2, static_cast<int> (val[vLongueurFill]))];
+    static constexpr int A[] = { 0, 8, 16 };
+    static constexpr float P[] = { 0.1f, 0.2f, 0.35f, 0.5f };
+    c.arc = A[juce::jlimit (0, 2, static_cast<int> (val[vArc]))];
+    c.arcForme = juce::jlimit (0, 3, static_cast<int> (val[vArcForme]));
+    c.arcProfondeur = P[juce::jlimit (0, 3, static_cast<int> (val[vArcProfondeur]))];
     return c;
+}
+
+bool lireInstantane (const void* data, size_t taille, Instantane& out) noexcept
+{
+    if (taille == sizeof (Instantane))
+    {
+        std::memcpy (&out, data, sizeof (Instantane));
+        return true;
+    }
+    // 0.2-0.3 : 3 valeurs de moins (l'arc), le reste a l'identique
+    constexpr size_t manque = (nbValeurs - nbValeurs03) * sizeof (float);
+    if (taille + manque != sizeof (Instantane))
+        return false;
+    out = {};
+    std::memcpy (out.val, data, nbValeurs03 * sizeof (float));
+    std::memcpy (reinterpret_cast<char*> (&out) + offsetof (Instantane, decalage),
+                 static_cast<const char*> (data) + nbValeurs03 * sizeof (float), taille - nbValeurs03 * sizeof (float));
+    out.val[vArc] = 0.0f;
+    out.val[vArcForme] = 0.0f;
+    out.val[vArcProfondeur] = 1.0f;
+    return true;
 }
 } // namespace dds
 
@@ -254,6 +288,7 @@ void PluginProcessor::Jeu::calculer() noexcept
     cq = dds::calquesDe (x.val);
     kit = dds::kitDu (dds::styleDuRang (r.style));
     dds::generer (r, a, b, &x.ed);
+    arc.vider();
 }
 
 dds::Reglages PluginProcessor::reglages() const
@@ -686,7 +721,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const auto dernier = static_cast<int64_t> (std::floor (ppq1 * 4.0)) + 1;
     for (int64_t n = std::max<int64_t> (0, premier); n <= dernier && nbEv < maxEv - 16; ++n)
     {
-        const Jeu& J = (prochainActif && n >= nBascule) ? *prochain : ((avantActif && n < nBascule) ? *avant : *jeu);
+        Jeu& J = (prochainActif && n >= nBascule) ? *prochain : ((avantActif && n < nBascule) ? *avant : *jeu);
         const auto& R = J.r;
         const auto& K = J.kit;
         const bool fillsOn = J.x.val[dds::vFills] > 0.5f;
@@ -701,6 +736,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const double va = vOn ? std::min (1.0, R.variation * 1.6) : R.variation;
         const int cle = vOn ? bc * 2 + 1 : (dds::partieDe (R.forme, bc) == 'A' ? 0 : 2);
         const double stepPpq = static_cast<double> (n) * 0.25 + (s % 2 == 1 ? swing : 0.0);
+        // arc : le point Densite / Energie bouge mesure par mesure (motifs calcules une fois par deplacement)
+        const dds::Motif *motifA = &J.a, *motifB = &J.b;
+        if (J.cq.arc > 0)
+            J.arc.motifs (R, &J.x.ed, dds::arcQ (J.cq, bar), J.a, J.b, motifA, motifB);
         if (stepPpq >= ppq0 && stepPpq < ppq1)
         {
             mesureJouee.store (bar, std::memory_order_relaxed);
@@ -711,7 +750,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (J.x.val[dds::vMuet1 + v] > 0.5f)
                 continue;
             const bool libre = ! J.x.ed.verrou[v]; // piste verrouillee : ni variation ni fill
-            const auto c = dds::caseJouee (R, K, J.cq, J.a, J.b, bar, s, v, libre, fillsOn && libre);
+            const auto c = dds::caseJouee (R, K, J.cq, *motifA, *motifB, bar, s, v, libre, fillsOn && libre);
             const auto& x = c.x;
             if (! x.on)
                 continue;
@@ -992,9 +1031,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         const int i = m.getProperty ("rang", -1);
         juce::MemoryBlock mb;
-        if (i >= 0 && i < nbMemoires && mb.fromBase64Encoding (m.getProperty ("contenu").toString()) && mb.getSize() == sizeof (dds::Instantane))
+        if (i >= 0 && i < nbMemoires && mb.fromBase64Encoding (m.getProperty ("contenu").toString())
+            && dds::lireInstantane (mb.getData(), mb.getSize(), memoires[(size_t) i].contenu))
         {
-            std::memcpy (&memoires[(size_t) i].contenu, mb.getData(), sizeof (dds::Instantane));
             memoires[(size_t) i].pleine = true;
             memoires[(size_t) i].nom = m.getProperty ("nom", "").toString();
             memoires[(size_t) i].couleur = juce::jlimit (0, nbCouleursMemoire - 1, static_cast<int> (m.getProperty ("couleur", i % nbCouleursMemoire)));

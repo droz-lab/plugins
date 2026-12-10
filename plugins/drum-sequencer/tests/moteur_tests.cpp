@@ -2,6 +2,7 @@
 #include "moteur/Generateur.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace
@@ -86,6 +87,38 @@ std::string jouer (const dds::Reglages& r, const dds::Calques& cq, int mesures)
             }
             t += "\n";
         }
+    return t;
+}
+
+/** Arc : 6 styles x 4 reglages (longueur, forme, profondeur, longueur de fill), 16 mesures, comme le prototype 0.0.68. */
+constexpr uint32_t empreintesArc[] = {
+    0x28343669u, 0x286a01c8u, 0x15aba794u, 0x02c663e3u, 0x65671616u, 0x66c560b9u, 0x45b9b404u, 0xc99d181du,
+    0x8d477fc2u, 0xf43811eeu, 0x4c7a069eu, 0xfb3a9602u, 0x5ee228adu, 0xd5ef2613u, 0x422609fau, 0x13f0bf61u,
+    0x30e427d4u, 0x44dd5665u, 0x175cfd96u, 0x9bdceac6u, 0xfd52bc25u, 0x231a0944u, 0xef3e1279u, 0xe7124bc7u,
+};
+
+std::string jouerArc (const dds::Reglages& r, const dds::Calques& cq, int mesures)
+{
+    dds::Motif a, b;
+    dds::generer (r, a, b);
+    static dds::CacheArc cache;
+    cache.vider();
+    const auto kit = dds::kitDu (dds::styleDuRang (r.style));
+    std::string t;
+    for (int bar = 0; bar < mesures; ++bar)
+    {
+        const dds::Motif *A, *B;
+        cache.motifs (r, nullptr, dds::arcQ (cq, bar), a, b, A, B);
+        for (int v = 0; v < dds::nbPistes; ++v)
+        {
+            for (int s = 0; s < 16; ++s)
+            {
+                const auto c = dds::caseJouee (r, kit, cq, *A, *B, bar, s, v);
+                t += c.x.on ? " " + std::to_string (c.x.vel) + "/" + std::to_string (c.x.roll) : std::string (" .");
+            }
+            t += "\n";
+        }
+    }
     return t;
 }
 
@@ -204,6 +237,30 @@ int main()
             n5 += compter (a);
         }
         verifier (n5 > n1, "intensite", std::to_string (n1) + " notes au niveau 1, " + std::to_string (n5) + " au niveau 5");
+    }
+
+    // Arc : identique au prototype (le point Densite / Energie bouge mesure par mesure, fill de fin d'arc 2 fois plus long).
+    {
+        const char* styles[] = { "Trap", "House", "Techno", "Rock", "Dubstep", "Drum & bass" };
+        static constexpr int arcs[] = { 8, 16, 8, 16 }, formes[] = { 0, 2, 3, 1 }, longueurs[] = { 4, 16, 8, 16 };
+        static constexpr float profondeurs[] = { 0.2f, 0.35f, 0.5f, 0.2f };
+        int faux = 0, k = 0;
+        for (const char* nom : styles)
+            for (int cfg = 0; cfg < 4; ++cfg, ++k)
+            {
+                dds::Reglages r;
+                for (int i = 0; i < nb; ++i)
+                    if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+                        r.style = i;
+                r.graine = 77;
+                dds::Calques cq;
+                cq.arc = arcs[cfg];
+                cq.arcForme = formes[cfg];
+                cq.arcProfondeur = profondeurs[cfg];
+                cq.longueurFill = longueurs[cfg];
+                faux += fnv (jouerArc (r, cq, 16)) != empreintesArc[k];
+            }
+        verifier (faux == 0, "arc identique au prototype", std::to_string (24 - faux) + " reglages sur 24");
     }
 
     // 6. Fills : chaque fill est un nouveau break (deux passages de la mesure 4 different le plus souvent).

@@ -277,6 +277,21 @@ void testVerrou()
               "verrou : la mutation ne touche pas le kick verrouille");
 }
 
+void testArc()
+{
+    // Arc sur 8 mesures : le groove bouge, et reste le meme quelle que soit la taille de bloc.
+    const int64_t n = 48000 * 16; // 8 mesures a 120 BPM
+    Banc sans, avec (512), avec64 (64);
+    avec.regler ("arc", 1.0f);
+    avec64.regler ("arc", 1.0f);
+    sans.jouer (n);
+    avec.jouer (n);
+    avec64.jouer (n);
+    verifier (avec.onsEntre (0, n) != sans.onsEntre (0, n), "arc : le groove change au fil des mesures");
+    verifier (avec.onsEntre (0, n) == avec64.onsEntre (0, n), "arc : memes notes en blocs de 64 ou 512");
+    verifier (avec.actives.empty() || ! avec.doubleOn, "arc : aucune note doublee");
+}
+
 void testMemoire()
 {
     // Memoire rappelee en pleine lecture : bascule a la mesure suivante, puis joue exactement le pattern range.
@@ -352,6 +367,7 @@ int main (int argc, char** argv)
     testEdition();
     testVerrou();
     testMemoire();
+    testArc();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
