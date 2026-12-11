@@ -1639,8 +1639,8 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
         juce::uint32 couleur;
     };
     static const Def defs[4] = { // 0.12 : Dialogue / Respiration retire (doublon avec le geste de forme), fixe a 40
-        { "variation", "Variation", "Variation : dose d'ornements dans les mesures « Var », et des coups probables.", 0xff3fc1d9 },
         { "evolution", "Évolution", "Évolution : à chaque cycle, les pistes qui évoluent (engrenage) changent un peu (notes probables retirées, notes du groove voisin ajoutées, vélocités reprises). Elle repart du pattern à chaque lecture depuis le début : le cycle 10 sonne toujours pareil.", 0xffffa43a },
+        { "variation", "Variation", "Variation : dose d'ornements dans les mesures « Var », et des coups probables.", 0xff3fc1d9 },
         { "swing", "Swing", "Swing des doubles croches paires (50 % = droit). Un groove importé le remplace.", 0xffff5b1f },
         { "humain", "Humain", "Humain : léger retard aléatoire et toucher propre au style.", 0xffff5b1f },
     };
@@ -1843,18 +1843,22 @@ void PanneauJeu::paint (juce::Graphics& g)
 
 void PanneauJeu::resized()
 {
+    // ordre voulu par Zomban (0.12) : Evolution, Variation (+ variations changent / fixes), Fill, Swing, Humain, Groove
     const int w = getWidth();
     int y = 10;
     deJeu.setBounds (w - 12 - 24, y, 24, 24);
-    for (auto& l : lignes)
-    {
-        const bool evo = l.id == "evolution";
-        l.curseur.setBounds (92, y, w - 92 - 12 - 26 - 48, 24);
+    const auto ligne = [&] (Ligne& l) {
+        const bool evo = l.id == "evolution"; // sa ligne porte aussi le de du Jeu (a droite) et le cadenas « garder »
+        l.curseur.setBounds (92, y, w - 92 - 12 - 26 - 48 - (evo ? 28 : 0), 24);
         if (evo)
-            garderEvo.setBounds (w - 12 - 24, y, 24, 24);
+            garderEvo.setBounds (w - 12 - 24 - 28, y, 24, 24);
         y += 27;
-    }
-    y += 2;
+    };
+    ligne (lignes[0]);
+    ligne (lignes[1]);
+    changent.setBounds (92, y, w - 92 - 12 - 28, 24);
+    verrouVar.setBounds (w - 12 - 24, y, 24, 24);
+    y += 30;
     fills.setBounds (12, y, 44, 24);
     const int reste = w - 12 - 2 * 28 - 4 - 60;
     typeFill.setBounds (60, y, reste * 55 / 100, 24);
@@ -1862,9 +1866,9 @@ void PanneauJeu::resized()
     verrouFill.setBounds (w - 12 - 2 * 28 + 4, y, 24, 24);
     precedentFill.setBounds (w - 12 - 24, y, 24, 24);
     y += 30;
-    changent.setBounds (92, y, w - 92 - 12 - 28, 24);
-    verrouVar.setBounds (w - 12 - 24, y, 24, 24);
-    y += 30;
+    ligne (lignes[2]);
+    ligne (lignes[3]);
+    y += 3;
     importerB.setBounds (92, y, w - 92 - 12, 24);
     doseGroove.setBounds (92 + (w - 104) / 2, y, (w - 104) / 2 - 26 - 44, 24);
     retirerGroove.setBounds (w - 12 - 24, y, 24, 24);
@@ -3228,7 +3232,7 @@ void Contenu::resized()
         x += 162;
         copierB.setBounds (x, barreY, 52, metrics::row);
         effacerB.setBounds (x + 54, barreY, 60, metrics::row);
-        voyants.setBounds (gaucheX + gaucheW - 126, barreY, 126, metrics::row);
+        voyants.setBounds (gaucheX + gaucheW - 150, barreY, 150, metrics::row);
     }
     grille.setBounds (zoneGrille);
     // visualisation : calques et Suivre ensemble
