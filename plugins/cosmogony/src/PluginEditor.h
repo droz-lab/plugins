@@ -73,6 +73,37 @@ private:
     PluginProcessor& processor;
 };
 
+/** Les 8 grilles : clic = celle qui jouera (a la fin de la grille en cours). */
+class ChoixGrilles final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit ChoixGrilles (PluginProcessor& p) : processor (p) {}
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    std::array<cosmo::Grille, cosmo::nbGrilles> grilles {};
+
+private:
+    juce::Rectangle<float> caseN (int i) const;
+    PluginProcessor& processor;
+};
+
+/** Les pas de la grille qui joue (2 rangees de 16) : clic = menu du pas (degre, qualite, septieme, duree, tenu...). */
+class PasGrille final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit PasGrille (PluginProcessor& p) : processor (p) {}
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    std::array<cosmo::Grille, cosmo::nbGrilles> grilles {};
+    int grille = 0;
+
+private:
+    juce::Rectangle<float> cellule (int i) const;
+    void menu (int i);
+    void envoyer();
+    PluginProcessor& processor;
+};
+
 /** Bouton cadenas d'un bus (verrou). */
 class Cadenas final : public juce::Button
 {
@@ -140,10 +171,16 @@ private:
     juce::TextEditor nomPartie;
     Bouton lancerPartie, renommerB;
     cosmoui::PanneauJournal panneauJournal;
+    // Grilles d'accords
+    cosmoui::ChoixGrilles choixGrilles;
+    cosmoui::PasGrille pasGrille;
+    Bouton saisieB, sortieB, effacerGrilleB;
+    juce::ComboBox dureeSaisie;
+    uint32_t versionGrillesVue = 0xffffffffu;
     uint32_t versionJournalVue = 0xffffffffu;
     juce::StringArray dernieres;
 
-    std::array<cosmoui::PointInfo, 6> infos;
+    std::array<cosmoui::PointInfo, 7> infos;
     juce::String etat;
     juce::TooltipWindow tooltips { this };
 

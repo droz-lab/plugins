@@ -28,6 +28,35 @@ inline void copierNom (char* dest, size_t taille, const char* src) noexcept
 
 constexpr int nbSnapshots = 16;
 constexpr int tailleJournal = 128;
+constexpr int nbGrilles = 8;
+
+/** Une grille d'accords en degres (jusqu'a 32 pas, chacun avec sa duree). */
+struct Grille
+{
+    std::array<b::Accord, b::maxPas> pas {};
+    uint8_t nb = 0;
+
+    /** Longueur en noires (0 = grille vide). */
+    double longueur() const noexcept
+    {
+        double l = 0.0;
+        for (int i = 0; i < nb; ++i)
+            l += pas[(size_t) i].duree / 4.0;
+        return l;
+    }
+    bool operator== (const Grille& o) const noexcept
+    {
+        if (nb != o.nb) return false;
+        for (int i = 0; i < nb; ++i)
+        {
+            const auto& x = pas[(size_t) i]; const auto& y = o.pas[(size_t) i];
+            if (x.degre != y.degre || x.alteration != y.alteration || x.qualite != y.qualite || x.ajouts != y.ajouts
+                || x.duree != y.duree || x.tenu != y.tenu)
+                return false;
+        }
+        return true;
+    }
+};
 
 /** Une partie du live : un type (intro, couplet, drop...) et un nom libre. */
 struct Partie
@@ -45,7 +74,7 @@ struct Partie
 /** Le journal du live : ce qui est tombe, et quand (pour rejouer une impro en morceau). */
 struct Entree
 {
-    enum class Quoi : uint8_t { partie = 0, tonalite, montee, impact, annule, snapshot };
+    enum class Quoi : uint8_t { partie = 0, tonalite, montee, impact, annule, snapshot, grille };
     double position = 0.0;  // en noires
     double mesure = 1.0;    // numero de mesure (1 = la premiere), a la signature du moment
     Quoi quoi = Quoi::partie;
@@ -92,6 +121,9 @@ struct Sortie
     double positionImpact = 0.0;
     bool tonaliteChangee = false;
     int snapshotRappele = -1;
+    bool pasChange = false;       // un nouveau pas de grille commence dans ce bloc
+    double positionPas = 0.0;
+    int pas = -1;                 // -1 : plus de grille (ou transport arrete)
 };
 
 class Moteur
@@ -183,6 +215,42 @@ public:
 
     void viderJournal() noexcept { nbEntrees = 0; ++versionJ; }
 
+    // --- Grilles ---
+    /** Choisit la grille qui joue : elle prend la suite a la fin de la grille en cours (ou a la quantification si
+        la grille en cours est vide). */
+    void armerGrille (int i) noexcept
+    {
+        if (i < 0 || i >= nbGrilles)
+            return;
+        grilleArmee = i == grilleActive ? -1 : i;
+    }
+    /** Ajoute un pas a la grille qui joue (saisie au clavier). Faux si elle est pleine. */
+    bool ajouterPas (const b::Accord& a) noexcept
+    {
+        auto& g = grilles[(size_t) grilleActive];
+        if (g.nb >= b::maxPas)
+            return false;
+        if (g.nb == 0)
+            grilleDepart = std::floor (position / mesure + 1e-9) * mesure; // une grille qui nait part de sa mesure
+        g.pas[(size_t) g.nb++] = a;
+        ++versionG;
+        return true;
+    }
+    void chargerGrilles (const std::array<Grille, nbGrilles>& g) noexcept
+    {
+        const bool etaitVide = grilles[(size_t) grilleActive].nb == 0;
+        grilles = g;
+        if (etaitVide && grilles[(size_t) grilleActive].nb > 0)
+            grilleDepart = std::floor (position / mesure + 1e-9) * mesure;
+        ++versionG;
+    }
+    const std::array<Grille, nbGrilles>& toutesGrilles() const noexcept { return grilles; }
+    uint32_t versionGrilles() const noexcept { return versionG; }
+    int grilleQuiJoue() const noexcept { return grilleActive; }
+    int grilleEnAttente() const noexcept { return grilleArmee; }
+    int pasQuiJoue() const noexcept { return pasCourant; }
+    void choisirGrilleSansAttendre (int i) noexcept { if (i >= 0 && i < nbGrilles) { grilleActive = i; grilleArmee = -1; } }
+
     /** Arme le rappel de la case i : il tombe a la quantification, ou a l'impact si un drop est en cours. */
     void armerSnapshot (int i) noexcept
     {
@@ -231,6 +299,42 @@ public:
             double t = 0.0;
             if (frontiere (debut, fin, (b::Quantif) courant.quantif, t))
                 changerPartie (partieArmee, t);
+        }
+
+        // 1 ter. Grille : changement de grille a sa fin, puis le pas qui joue.
+        {
+            const double L = grilles[(size_t) grilleActive].longueur();
+            if (grilleArmee >= 0)
+            {
+                double t = 0.0;
+                bool tombe = false;
+                if (L <= 0.0 || ! lecture)
+                    tombe = frontiere (debut, fin, (b::Quantif) courant.quantif, t);
+                else
+                {
+                    t = grilleDepart + std::ceil ((debut - grilleDepart) / L - 1e-9) * L;
+                    tombe = t < fin;
+                }
+                if (tombe)
+                {
+                    grilleActive = grilleArmee;
+                    grilleArmee = -1;
+                    grilleDepart = lecture ? t : std::floor (debut / mesure + 1e-9) * mesure;
+                    pasCourant = -2; // force l'annonce du pas
+                    noter (Entree::Quoi::grille, grilleActive, nullptr, t);
+                }
+            }
+            int pas = -1;
+            double debutPas = 0.0;
+            if (lecture)
+                pas = pasA (fin - 1e-9, debutPas);
+            if (pas != pasCourant)
+            {
+                out.pasChange = true;
+                out.pas = pas;
+                out.positionPas = std::clamp (debutPas, debut, fin);
+                pasCourant = pas;
+            }
         }
 
         // 2. Drop demande : la montee commence a la prochaine mesure (ou tout de suite si on y est pile).
@@ -338,6 +442,10 @@ public:
         e.mesureImpact = drop == b::PhaseDrop::aucun ? 0.0 : impactPrevu;
         e.positionNoires = position;
         e.tempo = tempo;
+        const auto& g = grilles[(size_t) grilleActive];
+        e.grille = g.pas;
+        e.nbPas = g.nb;
+        e.pasCourant = (uint8_t) std::max (0, pasCourant);
         e.partie = (b::TypePartie) partie.type;
         std::memcpy (e.nomPartie, partie.nom, sizeof (e.nomPartie));
     }
@@ -403,7 +511,17 @@ private:
         {
             case b::Quantif::temps: pas = 1.0; break;
             case b::Quantif::mesure: pas = mesure; break;
-            case b::Quantif::finGrille: pas = mesure * 4.0; break; // sans grille active : 4 mesures
+            case b::Quantif::finGrille:
+            {
+                const double L = grilles[(size_t) grilleActive].longueur();
+                if (L > 0.0)
+                {
+                    t = grilleDepart + std::ceil ((debut - grilleDepart) / L - 1e-9) * L;
+                    return t < fin;
+                }
+                pas = mesure * 4.0; // sans grille : 4 mesures
+                break;
+            }
             case b::Quantif::cycle: pas = mesure * 8.0; break;
             case b::Quantif::immediat: break;
         }
@@ -420,6 +538,29 @@ private:
         transposition = tr2;
         if (change && initialise)
             noter (Entree::Quoi::tonalite, (int16_t) (tonique + 12 * mode), nullptr);
+    }
+
+    /** Le pas de la grille qui joue a la position t (noires), et ou il a commence. -1 si grille vide. */
+    int pasA (double t, double& debutPas) const noexcept
+    {
+        const auto& g = grilles[(size_t) grilleActive];
+        const double L = g.longueur();
+        if (L <= 0.0 || t < grilleDepart)
+            return -1;
+        const double tours = std::floor ((t - grilleDepart) / L);
+        double x = grilleDepart + tours * L;
+        for (int i = 0; i < g.nb; ++i)
+        {
+            const double d = g.pas[(size_t) i].duree / 4.0;
+            if (t < x + d)
+            {
+                debutPas = x;
+                return i;
+            }
+            x += d;
+        }
+        debutPas = x;
+        return g.nb - 1;
     }
 
     void changerPartie (const Partie& p, double t) noexcept
@@ -485,6 +626,11 @@ private:
     double impactPrevu = 0.0, monteeDepart = 0.0, finImpact = 0.0;
     uint8_t monteeMesures = 4;
     int respirationFigee = 2, intensiteFigee = 3;
+
+    std::array<Grille, nbGrilles> grilles {};
+    int grilleActive = 0, grilleArmee = -1, pasCourant = -1;
+    double grilleDepart = 0.0;
+    uint32_t versionG = 0;
 
     Partie partie {}, partieArmee {};
     bool partieEnAttente = false;

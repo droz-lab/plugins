@@ -2,6 +2,7 @@
 #include "PluginProcessor.h"
 
 #include <cstdio>
+#include <cstdlib>
 
 namespace
 {
@@ -59,6 +60,63 @@ int main()
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (q, 2);
         verifier (q.vuePartie().courante.type == 1 && q.journal().size() == j.size(), "partie et journal recharges");
+    }
+    { // Saisie au clavier : un accord joue (do mi sol en la mineur) devient le pas III de la grille
+        p.saisieClavier = true;
+        juce::MidiBuffer m;
+        for (int n : { 60, 64, 67 }) m.addEvent (juce::MidiMessage::noteOn (1, n, (juce::uint8) 100), 0);
+        blocs (p, 1, &m);
+        juce::MidiBuffer r;
+        for (int n : { 60, 64, 67 }) r.addEvent (juce::MidiMessage::noteOff (1, n), 0);
+        r.addEvent (juce::MidiMessage::noteOn (1, 62, (juce::uint8) 100), 10);
+        r.addEvent (juce::MidiMessage::noteOff (1, 62), 20);
+        blocs (p, 1, &r);
+        blocs (p, 1);
+        auto g = p.grilles();
+        verifier (g[0].nb == 2 && g[0].pas[0].degre == 3 && g[0].pas[1].degre == 4, "saisie : III puis iv dans la grille 1");
+        juce::MidiBuffer d;
+        d.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 0);
+        d.addEvent (juce::MidiMessage::noteOff (1, 36), 5);
+        blocs (p, 1, &d);
+        blocs (p, 1);
+        verifier (p.phaseDrop.load() == 0 && p.grilles()[0].nb == 3, "saisie : la note 36 ajoute un pas, ne lance pas de drop");
+        auto g1 = p.grilles();
+        g1[0].nb = 2;
+        p.poserGrilles (g1);
+        p.envoyer ({ PluginProcessor::Ordre::choisirGrille, 0 });
+        blocs (p, 1);
+        p.saisieClavier = false;
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.prepareToPlay (48000.0, 512);
+        q.setStateInformation (etat.getData(), (int) etat.getSize());
+        blocs (q, 2);
+        verifier (q.grilles()[0].nb == 2 && q.grilles()[0].pas[1].degre == 4, "grilles rechargees");
+        if (const char* chemin = std::getenv ("COSMO_CAPTURE"))
+        {
+            // Capture de l'interface avec une grille (pour les retours de Zomban)
+            auto gr = q.grilles();
+            const int8_t degres[] = { 1, 6, 3, 7, 1, 4, 5, 5 };
+            gr[0].nb = 8;
+            for (int k = 0; k < 8; ++k) { gr[0].pas[(size_t) k] = {}; gr[0].pas[(size_t) k].degre = degres[k]; }
+            gr[0].pas[3].alteration = -1; gr[0].pas[3].qualite = 1;
+            gr[0].pas[6].qualite = 1; gr[0].pas[6].ajouts = 1; gr[0].pas[7].tenu = 1;
+            gr[2].nb = 1; gr[2].pas[0].degre = 4;
+            q.poserGrilles (gr);
+            q.poserNomPartie ("Nuit");
+            q.envoyer ({ PluginProcessor::Ordre::armerPartie, 2 });
+            q.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 0, 1 });
+            q.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 1, 2, 4 });
+            blocs (q, 3);
+            std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditor());
+            ed->setSize (PluginProcessor::baseWidth, PluginProcessor::baseHeight);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f (chemin);
+            f.deleteFile();
+            juce::FileOutputStream o (f);
+            juce::PNGImageFormat().writeImageToStream (img, o);
+        }
     }
     { // Snapshot garde depuis l'interface puis rappele par note 50 (case 3)
         p.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 2 });

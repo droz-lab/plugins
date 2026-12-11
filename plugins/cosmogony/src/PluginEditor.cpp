@@ -13,6 +13,7 @@ const juce::Rectangle<int> zoneDrop { 16, 218, 604, 112 };
 const juce::Rectangle<int> zoneEnergie { 16, 340, 604, 326 };
 const juce::Rectangle<int> zoneSnapshots { 636, 92, 348, 300 };
 const juce::Rectangle<int> zonePartie { 636, 402, 348, 264 };
+const juce::Rectangle<int> zoneGrille { 16, 676, 968, 156 };
 
 /** Couleurs du Drum Sequencer (memes valeurs, meme usage). */
 namespace pal
@@ -204,6 +205,189 @@ void PadsSnapshots::mouseUp (const juce::MouseEvent& e)
             clic (i, e.mods.isShiftDown());
 }
 
+juce::Rectangle<float> ChoixGrilles::caseN (int i) const
+{
+    const float l = ((float) getWidth() - 7.0f * 4.0f) / 8.0f;
+    return { (float) i * (l + 4.0f), 0.0f, l, (float) getHeight() };
+}
+
+void ChoixGrilles::paint (juce::Graphics& g)
+{
+    const int active = processor.grilleVue.load(), armee = processor.grilleArmeeVue.load();
+    const bool clignote = (juce::Time::getMillisecondCounter() / 250) % 2 == 0;
+    for (int i = 0; i < cosmo::nbGrilles; ++i)
+    {
+        const auto c = caseN (i);
+        const bool pleine = grilles[(size_t) i].nb > 0;
+        g.setColour (i == active ? pal::orange : (pleine ? pal::padPlein : pal::marche));
+        g.fillRoundedRectangle (c, 2.0f);
+        if (i == armee)
+        {
+            g.setColour (clignote ? colours::accent : colours::dim);
+            g.drawRoundedRectangle (c.reduced (1.0f), 2.0f, 2.0f);
+        }
+        g.setColour (i == active ? juce::Colour (0xff111111) : (pleine ? colours::text : colours::dim));
+        g.setFont (droz::ui::caps (9.5f));
+        g.drawText (juce::String (i + 1), c, juce::Justification::centred, false);
+    }
+}
+
+void ChoixGrilles::mouseUp (const juce::MouseEvent& e)
+{
+    for (int i = 0; i < cosmo::nbGrilles; ++i)
+        if (caseN (i).contains (e.position))
+            processor.envoyer ({ PluginProcessor::Ordre::armerGrille, (int8_t) i });
+}
+
+juce::Rectangle<float> PasGrille::cellule (int i) const
+{
+    const float l = ((float) getWidth() - 15.0f * 4.0f) / 16.0f, h = ((float) getHeight() - 6.0f) / 2.0f;
+    return { (float) (i % 16) * (l + 4.0f), (float) (i / 16) * (h + 6.0f), l, h };
+}
+
+void PasGrille::paint (juce::Graphics& g)
+{
+    const auto& gr = grilles[(size_t) grille];
+    const int mode = processor.modeEntendu.load();
+    const int pas = processor.pasVue.load();
+    for (int i = 0; i < droz::boson::maxPas; ++i)
+    {
+        const auto c = cellule (i);
+        if (i >= gr.nb)
+        {
+            g.setColour (pal::marche.withAlpha (i == gr.nb ? 1.0f : 0.45f));
+            g.fillRoundedRectangle (c, 3.0f);
+            if (i == gr.nb)
+            {
+                g.setColour (colours::dim);
+                g.setFont (droz::ui::caps (13.0f));
+                g.drawText ("+", c, juce::Justification::centred, false);
+            }
+            continue;
+        }
+        const auto& a = gr.pas[(size_t) i];
+        const bool joue = i == pas;
+        g.setColour (joue ? pal::orange : pal::padPlein);
+        g.fillRoundedRectangle (c, 3.0f);
+        char nom[24];
+        cosmo::harmonie::nom (a, mode, nom, (int) sizeof (nom));
+        g.setColour (joue ? juce::Colour (0xff111111) : (a.degre == 0 ? colours::dim : colours::text));
+        g.setFont (droz::ui::body (14.0f));
+        g.drawText (a.tenu ? juce::String::fromUTF8 ("—") : juce::String::fromUTF8 (nom), c.withTrimmedBottom (12.0f), juce::Justification::centred, false);
+        const int d = a.duree;
+        const juce::String duree = d == 16 ? "1 m" : (d % 16 == 0 ? juce::String (d / 16) + " m" : (d == 8 ? juce::String::fromUTF8 ("½") : (d == 4 ? juce::String::fromUTF8 ("¼") : juce::String (d) + "/16")));
+        g.setColour (joue ? juce::Colour (0xff111111).withAlpha (0.7f) : colours::dim);
+        g.setFont (droz::ui::body (10.0f));
+        g.drawText (duree, c.withTop (c.getBottom() - 14.0f), juce::Justification::centred, false);
+    }
+}
+
+void PasGrille::envoyer()
+{
+    processor.poserGrilles (grilles);
+    repaint();
+}
+
+void PasGrille::mouseUp (const juce::MouseEvent& e)
+{
+    auto& gr = grilles[(size_t) grille];
+    for (int i = 0; i < droz::boson::maxPas; ++i)
+    {
+        if (! cellule (i).contains (e.position))
+            continue;
+        if (i == gr.nb && gr.nb < droz::boson::maxPas)
+        {
+            // Nouveau pas : le meme degre que le precedent pour aller vite, sinon I.
+            droz::boson::Accord a;
+            if (gr.nb > 0)
+            {
+                a = gr.pas[(size_t) (gr.nb - 1)];
+                a.tenu = 0;
+            }
+            gr.pas[(size_t) gr.nb++] = a;
+            envoyer();
+            menu (i);
+        }
+        else if (i < gr.nb)
+            menu (i);
+        return;
+    }
+}
+
+void PasGrille::menu (int i)
+{
+    const int mode = processor.modeEntendu.load();
+    juce::PopupMenu m, emprunts, qualites, durees;
+    char nom[24];
+    for (int d = 1; d <= 7; ++d)
+    {
+        droz::boson::Accord a;
+        a.degre = (int8_t) d;
+        cosmo::harmonie::nom (a, mode, nom, (int) sizeof (nom));
+        m.addItem (d, juce::String::fromUTF8 (nom));
+    }
+    struct Emprunt { int8_t degre, alteration; uint8_t qualite; };
+    static const Emprunt e[] = { { 2, -1, 1 }, { 3, -1, 1 }, { 4, 0, 2 }, { 5, 0, 1 }, { 6, -1, 1 }, { 7, -1, 1 }, { 4, 0, 1 }, { 1, 0, 1 }, { 1, 0, 2 } };
+    for (int k = 0; k < (int) std::size (e); ++k)
+    {
+        droz::boson::Accord a;
+        a.degre = e[k].degre; a.alteration = e[k].alteration; a.qualite = e[k].qualite;
+        cosmo::harmonie::nom (a, mode, nom, (int) sizeof (nom));
+        emprunts.addItem (20 + k, juce::String::fromUTF8 (nom));
+    }
+    m.addSubMenu (fr ("Emprunts"), emprunts);
+    static const char* q[] = { "Selon la gamme", "Majeur", "Mineur", "Diminué", "Augmenté", "sus2", "sus4" };
+    auto& gr = grilles[(size_t) grille];
+    auto& a = gr.pas[(size_t) i];
+    for (int k = 0; k < 7; ++k)
+        qualites.addItem (40 + k, fr (q[k]), true, a.qualite == k);
+    m.addSubMenu (fr ("Qualité"), qualites);
+    m.addItem (50, fr ("Septième"), true, (a.ajouts & 1) != 0);
+    m.addItem (51, fr ("Neuvième"), true, (a.ajouts & 2) != 0);
+    static const int d[] = { 4, 8, 16, 32, 64 };
+    static const char* nd[] = { "1/4 de mesure", "1/2 mesure", "1 mesure", "2 mesures", "4 mesures" };
+    for (int k = 0; k < 5; ++k)
+        durees.addItem (60 + k, fr (nd[k]), true, a.duree == d[k]);
+    m.addSubMenu (fr ("Durée"), durees);
+    m.addSeparator();
+    m.addItem (70, fr ("Tenu (prolonge l'accord d'avant)"), i > 0, a.tenu != 0);
+    m.addItem (71, fr ("Vide (silence)"), true, a.degre == 0 && ! a.tenu);
+    m.addItem (72, fr ("Dupliquer"), gr.nb < droz::boson::maxPas);
+    m.addItem (73, fr ("Supprimer"));
+    juce::Component::SafePointer<PasGrille> moi (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (cellule (i).toNearestInt())),
+                     [moi, i] (int r) {
+        if (moi == nullptr || r == 0)
+            return;
+        auto& g2 = moi->grilles[(size_t) moi->grille];
+        if (i >= g2.nb)
+            return;
+        auto& x = g2.pas[(size_t) i];
+        if (r >= 1 && r <= 7) { x.degre = (int8_t) r; x.alteration = 0; x.qualite = 0; x.tenu = 0; }
+        else if (r >= 20 && r < 40) { const auto& em = e[r - 20]; x.degre = em.degre; x.alteration = em.alteration; x.qualite = em.qualite; x.tenu = 0; }
+        else if (r >= 40 && r < 47) { x.qualite = (uint8_t) (r - 40); if (x.degre == 0) x.degre = 1; x.tenu = 0; }
+        else if (r == 50) x.ajouts ^= 1;
+        else if (r == 51) x.ajouts ^= 2;
+        else if (r >= 60 && r < 65) x.duree = (uint16_t) d[r - 60];
+        else if (r == 70) x.tenu = x.tenu ? 0 : 1;
+        else if (r == 71) { x.degre = 0; x.tenu = 0; }
+        else if (r == 72)
+        {
+            for (int k = g2.nb; k > i; --k)
+                g2.pas[(size_t) k] = g2.pas[(size_t) (k - 1)];
+            ++g2.nb;
+        }
+        else if (r == 73)
+        {
+            for (int k = i; k + 1 < g2.nb; ++k)
+                g2.pas[(size_t) k] = g2.pas[(size_t) (k + 1)];
+            g2.pas[(size_t) (g2.nb - 1)] = droz::boson::Accord {};
+            --g2.nb;
+        }
+        moi->envoyer();
+    });
+}
+
 void Cadenas::paintButton (juce::Graphics& g, bool over, bool)
 {
     const auto r = getLocalBounds().toFloat();
@@ -289,7 +473,9 @@ Contenu::Contenu (PluginProcessor& p)
       tonique (p, "tonique", { "Do", fr ("Do♯"), fr ("Ré"), fr ("Mi♭"), "Mi", "Fa", fr ("Fa♯"), "Sol", fr ("La♭"), "La", fr ("Si♭"), "Si" }, 0, false),
       intensite (p, "intensite", { "1", "2", "3", "4", "5" }, 1, true),
       pads (p),
-      panneauJournal (p)
+      panneauJournal (p),
+      choixGrilles (p),
+      pasGrille (p)
 {
     setSize (W, H);
     auto& apvts = processor.apvts;
@@ -433,6 +619,46 @@ Contenu::Contenu (PluginProcessor& p)
     };
     ajouter (renommerB);
 
+    // Grilles d'accords
+    choixGrilles.setTooltip (fr ("Les 8 grilles. Clic : elle jouera à la fin de la grille en cours (ou tout de suite si la grille en cours est vide, transport arrêté)."));
+    ajouter (choixGrilles);
+    pasGrille.setTooltip (fr ("Les pas de la grille qui joue. Clic sur un pas : degré, emprunt, qualité, septième, durée, tenu, vide. Clic sur + : un pas de plus."));
+    ajouter (pasGrille);
+    saisieB.setButtonText ("Saisie clavier");
+    saisieB.setClickingTogglesState (true);
+    saisieB.setToggleState (processor.saisieClavier.load(), juce::dontSendNotification);
+    saisieB.setTooltip (fr ("Allumé : joue un accord (ou une seule note) sur ton clavier, au relâché il s'ajoute à la grille, en degrés. "
+                            "Pendant la saisie, les notes ne commandent plus les drops ni les snapshots."));
+    saisieB.onClick = [this] { processor.saisieClavier = saisieB.getToggleState(); };
+    ajouter (saisieB);
+    dureeSaisie.addItemList ({ fr ("pas de 1/4 mes."), fr ("pas de 1/2 mes."), fr ("pas de 1 mes."), fr ("pas de 2 mes."), fr ("pas de 4 mes.") }, 1);
+    {
+        static const int d[] = { 4, 8, 16, 32, 64 };
+        int k = 2;
+        for (int i = 0; i < 5; ++i)
+            if (d[i] == processor.dureeSaisie.load())
+                k = i;
+        dureeSaisie.setSelectedItemIndex (k, juce::dontSendNotification);
+        dureeSaisie.onChange = [this] { static const int dd[] = { 4, 8, 16, 32, 64 }; processor.dureeSaisie = dd[juce::jlimit (0, 4, dureeSaisie.getSelectedItemIndex())]; };
+    }
+    dureeSaisie.setTooltip (fr ("Durée de chaque accord saisi au clavier (modifiable ensuite pas par pas)."));
+    ajouter (dureeSaisie);
+    sortieB.setButtonText ("Sortie MIDI");
+    sortieB.setClickingTogglesState (true);
+    sortieB.setToggleState (processor.sortieAccords.load(), juce::dontSendNotification);
+    sortieB.setTooltip (fr ("Allumé : Cosmogony joue la grille en notes MIDI sur le canal 16 (accords serrés autour du do 3), pour l'entendre sur n'importe quel synthé."));
+    sortieB.onClick = [this] { processor.sortieAccords = sortieB.getToggleState(); };
+    ajouter (sortieB);
+    effacerGrilleB.setButtonText ("Effacer la grille");
+    effacerGrilleB.setTooltip (fr ("Vide la grille qui joue (les 7 autres ne bougent pas)."));
+    effacerGrilleB.onClick = [this]
+    {
+        auto g = processor.grilles();
+        g[(size_t) juce::jlimit (0, cosmo::nbGrilles - 1, processor.grilleVue.load())] = cosmo::Grille {};
+        processor.poserGrilles (g);
+    };
+    ajouter (effacerGrilleB);
+
     static const char* aides[] = {
         "Tonalité de tout le live : tonique, mode, transposition. Un changement est armé, puis tombe à la quantification choisie en haut. "
         "Les générateurs Droz qui écoutent Cosmogony la suivent.",
@@ -446,6 +672,9 @@ Contenu::Contenu (PluginProcessor& p)
         "dans le journal, pour rejouer une impro en morceau.",
         "Quantification : le moment où un ordre armé tombe. Commandes à distance : TouchOSC (port 9100, retours sur 9101), notes MIDI, "
         "ou Launchpad Mini (optionnel).",
+        "Grilles d'accords, en degrés : elles restent justes quand tu changes de tonalité ou transposes. Saisie au clavier (un accord ou une note "
+        "par pas) ou pas à pas à la souris. Cosmogony publie l'accord en cours : les générateurs qui écoutent le suivent. « Fin de grille » dans la "
+        "quantification = à la fin de la grille qui joue. 8 grilles : la suivante prend la suite à la fin de la grille en cours.",
     };
     for (size_t i = 0; i < infos.size(); ++i)
     {
@@ -506,6 +735,14 @@ void Contenu::timerCallback()
     dropB.setToggleState (phase != 0, juce::dontSendNotification);
     dropB.fondOn = phase == 3 ? colours::accent : pal::boutonOn;
     pads.repaint();
+    {
+        const auto g = processor.grilles();
+        choixGrilles.grilles = g;
+        pasGrille.grilles = g;
+        pasGrille.grille = juce::jlimit (0, cosmo::nbGrilles - 1, processor.grilleVue.load());
+        choixGrilles.repaint();
+        pasGrille.repaint();
+    }
     if (const auto v = processor.versionJournalVue.load(); v != versionJournalVue)
     {
         versionJournalVue = v;
@@ -587,6 +824,9 @@ void Contenu::paint (juce::Graphics& g)
     // Snapshots
     cadre (g, zoneSnapshots, "Snapshots");
 
+    // Grille
+    cadre (g, zoneGrille, fr ("Grille d'accords"));
+
     // Partie
     cadre (g, zonePartie, "Partie");
     {
@@ -665,12 +905,21 @@ void Contenu::resized()
     lancerPartie.setBounds (zp.getX() + 12, zp.getY() + 64, 158, r);
     renommerB.setBounds (zp.getX() + 178, zp.getY() + 64, 158, r);
 
+    const auto zg = zoneGrille;
+    choixGrilles.setBounds (zg.getX() + 160, zg.getY() + 6, 240, r);
+    saisieB.setBounds (zg.getX() + 416, zg.getY() + 6, 130, r);
+    dureeSaisie.setBounds (zg.getX() + 554, zg.getY() + 6, 140, r);
+    sortieB.setBounds (zg.getX() + 702, zg.getY() + 6, 110, r);
+    effacerGrilleB.setBounds (zg.getX() + 820, zg.getY() + 6, 110, r);
+    pasGrille.setBounds (zg.getX() + 12, zg.getY() + 40, zg.getWidth() - 24, zg.getHeight() - 52);
+    infos[6].setBounds (zg.getRight() - 30, zg.getY() + 8, 20, 20);
+
     const juce::Rectangle<int> zones[] = { zoneTonalite, zoneDrop, zoneEnergie, zoneSnapshots, zonePartie };
     for (size_t i = 0; i < 5; ++i)
         infos[i].setBounds (zones[i].getRight() - 30, zones[i].getY() + 6, 20, 20);
     infos[5].setBounds (578, 58, 20, 20);
 
-    panneauJournal.setBounds (200, 120, 600, 460);
+    panneauJournal.setBounds (200, 120, 600, 560);
 }
 
 //==============================================================================

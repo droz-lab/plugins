@@ -6,6 +6,7 @@
 #include <droz/pulsar.h>
 
 #include "Moteur.h"
+#include "Harmonie.h"
 #include "Recepteur.h"
 #include "Launchpad.h"
 
@@ -45,7 +46,7 @@ public:
 
     // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
     enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste,
-                                 armerPartie, renommerPartie, viderJournal };
+                                 armerPartie, renommerPartie, viderJournal, armerGrille, choisirGrille };
     struct Commande { Ordre ordre; int8_t index = 0; int8_t option = 0; uint8_t fondu = 0; float valeur = 0.0f; };
     /** Appelable depuis l'interface. Faux si la file est pleine (l'ordre est perdu, rien ne casse). */
     bool envoyer (const Commande& c) noexcept;
@@ -59,7 +60,18 @@ public:
     std::atomic<uint32_t> versionJournalVue { 0 };
     static juce::String texteEntree (const cosmo::Entree& e);
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snapshots();
-    static constexpr int baseWidth = 1000, baseHeight = 700; // l'interface se dessine a cette taille, puis a l'echelle
+
+    // --- Grilles d'accords ---
+    std::array<cosmo::Grille, cosmo::nbGrilles> grilles();
+    /** L'interface envoie toutes les grilles modifiees (le fil audio les prend au bloc suivant). */
+    void poserGrilles (const std::array<cosmo::Grille, cosmo::nbGrilles>& g);
+    std::atomic<bool> saisieClavier { false };   // les notes recues ajoutent des accords a la grille qui joue
+    std::atomic<int> dureeSaisie { 16 };         // duree d'un pas saisi, en double-croches
+    std::atomic<bool> sortieAccords { false };   // joue la grille en notes MIDI (canal 16)
+    static constexpr int canalAccords = 16;
+    std::atomic<int> grilleVue { 0 }, grilleArmeeVue { -1 }, pasVue { -1 };
+    std::atomic<uint32_t> versionGrillesVue { 0 };
+    static constexpr int baseWidth = 1000, baseHeight = 860; // l'interface se dessine a cette taille, puis a l'echelle
 
     // --- Ce que l'interface affiche (ecrit par le fil audio) ---
     std::atomic<int> phaseDrop { 0 }, snapshotArme { -1 }, snapshotCourant { -1 };
@@ -122,6 +134,18 @@ private:
     std::array<cosmo::Entree, cosmo::tailleJournal> copieJournal {}, journalEntrant {};
     int nbCopieJournal = 0, nbJournalEntrant = 0;
     uint32_t versionJournalCopiee = 0xffffffffu;
+    std::array<cosmo::Grille, cosmo::nbGrilles> copieGrilles {}, grillesEntrantes {};
+    std::atomic<bool> grillesArrivees { false };
+    uint32_t versionGrillesCopiee = 0xffffffffu;
+    int grilleChargee = 0; // grille qui joue, gardee dans l'etat
+    // Saisie au clavier : notes tenues, classes de hauteur du geste en cours, note la plus grave.
+    int notesTenues = 0, basseSaisie = 127;
+    uint16_t classesSaisie = 0;
+    // Sortie des accords : notes en cours sur le canal des accords.
+    std::array<int, 5> notesJouees {};
+    int nbNotesJouees = 0;
+    bool sortieEtait = false;
+    void couperAccord (juce::MidiBuffer& midi, int offset);
 
     // Horloge propre quand l'hote ne joue pas (pour que les drops marchent aussi transport arrete).
     void envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port);

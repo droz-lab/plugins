@@ -47,3 +47,10 @@
 - Parties : type (8) + nom libre ; armee puis tombe a la quantification, ou sur l'impact pendant un drop ; Renommer = tout de suite. Le nom passe de l'interface au fil audio par un tampon fixe sous verrouSnapshots (essai de verrou cote audio).
 - Journal : anneau de 128 entrees dans le moteur (partie, tonalite, montee, impact, annule, snapshot, avec la mesure), copie pour l'interface et l'etat (JOURNAL), bouton Journal (Copier, Vider).
 - Grilles d'accords : pas encore. Plan explique a Zomban (degres, clavier / pas a pas, moteur de Compost apres accord de Fx).
+
+## 2026-12-11 (8) : grilles d'accords
+- `src/Harmonie.h` (pur) : gammes des 8 modes, accord en degres -> notes, notes jouees -> degres (fondamentale cherchee depuis la basse, triade complete et rien d'inexplique preferes ; emprunts en bemol d'abord), noms en chiffres romains.
+- Moteur : 8 grilles, pas courant calcule depuis le depart de la grille (meme rendu quelle que soit la taille des blocs), grille armee qui tombe a la fin de la grille en cours, quantification « fin de grille » = longueur reelle. Journal : changement de grille.
+- Saisie clavier (fil audio) : classes de hauteur du geste, au relache de toutes les notes -> un pas. Sortie MIDI canal 16 (option).
+- Interface : panneau du bas, menu par pas. Etat : GRILLES (pas en texte : degre,alteration,qualite,ajouts,duree,tenu).
+- Pas encore : generation par le moteur de Compost (accord de Fx), grilles dans les snapshots / Galaxies.

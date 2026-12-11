@@ -25,7 +25,8 @@ Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare q
 ## Signal
 
 - Pas d'entree ni de sortie audio. Entree MIDI : clavier pour saisir une grille (accords reconnus en degres), notes de
-  commande (comme le Drum Sequencer). Sortie MIDI : rien en V1.
+  commande (comme le Drum Sequencer). Sortie MIDI : la grille jouee en accords sur le canal 16 (option), voyants du
+  Launchpad (option).
 - Etat commun publie a chaque changement : tonique, mode, transposition, grille active (degres et durees), partie
   (type + nom), energie globale et par bus (8) avec verrous par piste, drop en cours (montee, respiration, intensite,
   mesure d'impact), snapshot arme ou en cours.
@@ -56,15 +57,22 @@ Interface (habillage du Drum Sequencer : memes couleurs, boutons, curseurs, case
 quantification en cases ; Tonalite (12 cases de tonique, mode, transposition) ; Drop (Drop, Annuler, montee,
 respiration, intensite en cases 1-5, phase en cours) ; Energie (curseur general, Rec geste, 8 bus) ; Snapshots (4 x 4) ;
 Partie (type, nom, Lancer, Renommer, en cours, armee, 5 dernieres lignes du journal) ; bouton Journal (tout le journal,
-Copier, Vider). Taille de base 1000 x 700, mise a l'echelle de 50 a 200 %, ratio garde.
+Copier, Vider). Taille de base 1000 x 860, mise a l'echelle de 50 a 200 %, ratio garde.
 
 Partie : un type (Libre, Intro, Couplet, Montee, Drop, Respiration, Pont, Outro) et un nom libre (31 octets). Lancer =
 armee, tombe a la quantification, ou sur l'impact pendant un drop. Renommer = tout de suite. Publiee par Boson.
 Journal : chaque partie, changement de tonalite, montee, impact, drop annule et snapshot rappele, avec sa mesure ;
 128 lignes (les plus anciennes s'effacent), garde dans le projet, a copier pour refaire le morceau.
 
-A venir : Grilles (en degres ; clavier, pas a pas ; generation par le moteur de Compost quand Fx est d'accord),
-Galaxies (pages de snapshots), Dossier de live.
+Grilles d'accords (panneau du bas) : 8 grilles de 32 pas au plus, en degres (I a VII, emprunts bII, bIII, bVI, bVII,
+qualite, septieme, neuvieme, duree 1/4 a 4 mesures, tenu, vide). Saisie clavier : un accord joue (ou une seule note =
+l'accord de la gamme sur ce degre) devient un pas au relache, avec la duree choisie ; pendant la saisie les notes ne
+commandent rien. Pas a pas : clic sur un pas = son menu, clic sur + = un pas de plus. La grille qui joue boucle depuis
+sa premiere mesure ; une autre grille choisie prend la suite a sa fin. « Fin de grille » = fin de la grille qui joue.
+Sortie MIDI : accords serres autour du do 3, canal 16. L'accord en cours est publie par Boson (grille, pas courant).
+
+A venir : generation des grilles par le moteur de Compost (quand Fx est d'accord), Galaxies (pages de snapshots),
+Dossier de live.
 
 Energie par bus (sous les snapshots) : un verrou et un curseur par bus (Kick/Snare, Basse, Hats, Percs, Pads, Accords,
 Leads, FX). Bus verrouille = garde son curseur, ne suit plus l'energie generale ni les drops. Garde dans l'etat et dans les snapshots.

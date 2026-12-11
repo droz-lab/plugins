@@ -164,6 +164,26 @@ std::array<cosmo::Snapshot, cosmo::nbSnapshots> PluginProcessor::snapshots()
     return snapshotsArrives.load() ? snapshotsEntrants : copieSnapshots;
 }
 
+std::array<cosmo::Grille, cosmo::nbGrilles> PluginProcessor::grilles()
+{
+    const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+    return grillesArrivees.load() ? grillesEntrantes : copieGrilles;
+}
+
+void PluginProcessor::poserGrilles (const std::array<cosmo::Grille, cosmo::nbGrilles>& g)
+{
+    const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+    grillesEntrantes = g;
+    grillesArrivees = true;
+}
+
+void PluginProcessor::couperAccord (juce::MidiBuffer& midi, int offset)
+{
+    for (int i = 0; i < nbNotesJouees; ++i)
+        midi.addEvent (juce::MidiMessage::noteOff (canalAccords, notesJouees[(size_t) i]), offset);
+    nbNotesJouees = 0;
+}
+
 juce::String PluginProcessor::texteEntree (const cosmo::Entree& e)
 {
     static const char* types[] = { "Libre", "Intro", "Couplet", "Montée", "Drop", "Respiration", "Pont", "Outro" };
@@ -188,6 +208,7 @@ juce::String PluginProcessor::texteEntree (const cosmo::Entree& e)
         case Q::impact: s << "Impact (" << u8 ("intensité ") << (int) e.valeur << ")"; break;
         case Q::annule: s << u8 ("Drop annulé"); break;
         case Q::snapshot: s << "Snapshot " << ((int) e.valeur + 1); break;
+        case Q::grille: s << "Grille " << ((int) e.valeur + 1); break;
     }
     return s;
 }
@@ -224,6 +245,8 @@ void PluginProcessor::executer (const Commande& c) noexcept
         case Ordre::armerPartie: moteur.armerPartie (c.index, nomAudio); break;
         case Ordre::renommerPartie: moteur.renommerPartie (nomAudio); break;
         case Ordre::viderJournal: moteur.viderJournal(); break;
+        case Ordre::armerGrille: moteur.armerGrille (c.index); break;
+        case Ordre::choisirGrille: moteur.choisirGrilleSansAttendre (c.index); break;
     }
 }
 
@@ -240,6 +263,14 @@ void PluginProcessor::echangerSnapshots() noexcept
         moteur.chargerPartie (partieEntrante);
     if (journalArrive.exchange (false))
         moteur.chargerJournal (journalEntrant.data(), nbJournalEntrant);
+    if (grillesArrivees.exchange (false))
+        moteur.chargerGrilles (grillesEntrantes);
+    if (moteur.versionGrilles() != versionGrillesCopiee)
+    {
+        copieGrilles = moteur.toutesGrilles();
+        versionGrillesCopiee = moteur.versionGrilles();
+        versionGrillesVue.fetch_add (1);
+    }
     copiePartie = moteur.partieCourante();
     copiePartieArmee = moteur.prochainePartie();
     copiePartieEnAttente = moteur.partieArmeeEnAttente();
@@ -342,6 +373,29 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             garderTenu = msg.getControllerValue() > 0;
             continue;
         }
+        if (! lp && saisieClavier.load())
+        {
+            // Saisie : on joue un accord (ou une note), au relache il devient un pas de la grille qui joue.
+            if (msg.isNoteOn())
+            {
+                ++notesTenues;
+                classesSaisie |= (uint16_t) (1u << (msg.getNoteNumber() % 12));
+                basseSaisie = juce::jmin (basseSaisie, msg.getNoteNumber());
+            }
+            else if (msg.isNoteOff() && notesTenues > 0 && --notesTenues == 0 && classesSaisie != 0)
+            {
+                droz::boson::Accord a;
+                if (cosmo::harmonie::reconnaitre (classesSaisie, basseSaisie % 12, moteur.toniqueCourante(), moteur.modeCourant(),
+                                                  moteur.transpositionCourante(), a))
+                {
+                    a.duree = (uint16_t) juce::jlimit (1, 256, dureeSaisie.load());
+                    moteur.ajouterPas (a);
+                }
+                classesSaisie = 0;
+                basseSaisie = 127;
+            }
+            continue;
+        }
         if (! msg.isNoteOn())
             continue;
         const int note = msg.getNoteNumber();
@@ -407,6 +461,40 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     reglages.energie = juce::jlimit (0.0f, 1.0f, geste.avancer (debut, fin, noiresParMesure, reglages.energie));
     moteur.regler (reglages);
     const auto sortie = moteur.avancer (debut, fin, noiresParMesure, lecture, dernierTempo);
+
+    // Grille jouee en notes MIDI (canal 16), pour l'entendre avec n'importe quel synthe.
+    {
+        const bool sortir = sortieAccords.load();
+        if (! sortir && sortieEtait)
+            couperAccord (midi, 0);
+        if (sortir && (sortie.pasChange || ! sortieEtait))
+        {
+            const double duree = juce::jmax (1e-9, fin - debut);
+            const int offset = juce::jlimit (0, juce::jmax (0, n - 1), (int) ((sortie.positionPas - debut) / duree * n));
+            const int pas = moteur.pasQuiJoue();
+            const auto& g = moteur.toutesGrilles()[(size_t) moteur.grilleQuiJoue()];
+            const bool tenu = pas >= 0 && pas < g.nb && g.pas[(size_t) pas].tenu;
+            if (! tenu)
+            {
+                couperAccord (midi, offset);
+                if (pas >= 0 && pas < g.nb)
+                {
+                    int notes[5] {};
+                    const int nb = cosmo::harmonie::notes (g.pas[(size_t) pas], moteur.toniqueCourante(), moteur.modeCourant(),
+                                                           moteur.transpositionCourante(), 48, notes);
+                    for (int i = 0; i < nb; ++i)
+                    {
+                        notesJouees[(size_t) nbNotesJouees++] = juce::jlimit (0, 127, notes[i]);
+                        midi.addEvent (juce::MidiMessage::noteOn (canalAccords, notesJouees[(size_t) (nbNotesJouees - 1)], (juce::uint8) 90), offset);
+                    }
+                }
+            }
+        }
+        sortieEtait = sortir;
+    }
+    grilleVue = moteur.grilleQuiJoue();
+    grilleArmeeVue = moteur.grilleEnAttente();
+    pasVue = moteur.pasQuiJoue();
 
     energieLissee.setTarget (moteur.energieEffective());
     for (int i = 0; i < n; ++i)
@@ -576,6 +664,32 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.setProperty ("partie_type", vp.courante.type, nullptr);
         state.setProperty ("partie_nom", juce::String::fromUTF8 (vp.courante.nom, (int) strnlen (vp.courante.nom, sizeof (vp.courante.nom))), nullptr);
     }
+    state.removeChild (state.getChildWithName ("GRILLES"), nullptr);
+    {
+        juce::ValueTree vg ("GRILLES");
+        vg.setProperty ("active", grilleVue.load(), nullptr);
+        vg.setProperty ("saisie_duree", dureeSaisie.load(), nullptr);
+        vg.setProperty ("sortie", sortieAccords.load(), nullptr);
+        const auto gs = grilles();
+        for (int i = 0; i < cosmo::nbGrilles; ++i)
+        {
+            const auto& gr = gs[(size_t) i];
+            if (gr.nb == 0)
+                continue;
+            juce::String pas;
+            for (int k = 0; k < gr.nb; ++k)
+            {
+                const auto& a = gr.pas[(size_t) k];
+                pas << (int) a.degre << "," << (int) a.alteration << "," << (int) a.qualite << "," << (int) a.ajouts << ","
+                    << (int) a.duree << "," << (int) a.tenu << (k + 1 < gr.nb ? ";" : "");
+            }
+            juce::ValueTree v ("G");
+            v.setProperty ("i", i, nullptr);
+            v.setProperty ("pas", pas, nullptr);
+            vg.appendChild (v, nullptr);
+        }
+        state.appendChild (vg, nullptr);
+    }
     state.removeChild (state.getChildWithName ("JOURNAL"), nullptr);
     {
         juce::ValueTree j ("JOURNAL");
@@ -647,7 +761,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (nbEntrees >= cosmo::tailleJournal)
             break;
         const int quoi = (int) v.getProperty ("quoi", -1);
-        if (quoi < 0 || quoi > (int) cosmo::Entree::Quoi::snapshot)
+        if (quoi < 0 || quoi > (int) cosmo::Entree::Quoi::grille)
             continue;
         auto& e = entrees[(size_t) nbEntrees++];
         e.position = (double) v.getProperty ("pos", 0.0);
@@ -658,6 +772,32 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         v.getProperty ("nom").toString().copyToUTF8 (e.nom, sizeof (e.nom) - 1);
     }
     state.removeChild (vj, nullptr);
+    std::array<cosmo::Grille, cosmo::nbGrilles> gs {};
+    const auto vgr = state.getChildWithName ("GRILLES");
+    grilleChargee = juce::jlimit (0, cosmo::nbGrilles - 1, (int) vgr.getProperty ("active", 0));
+    dureeSaisie = juce::jlimit (1, 256, (int) vgr.getProperty ("saisie_duree", 16));
+    sortieAccords = (bool) vgr.getProperty ("sortie", false);
+    for (const auto& v : vgr)
+    {
+        const int i = (int) v.getProperty ("i", -1);
+        if (i < 0 || i >= cosmo::nbGrilles)
+            continue;
+        auto& g = gs[(size_t) i];
+        for (const auto& t : juce::StringArray::fromTokens (v.getProperty ("pas").toString(), ";", ""))
+        {
+            const auto c = juce::StringArray::fromTokens (t, ",", "");
+            if (c.size() < 6 || g.nb >= droz::boson::maxPas)
+                continue;
+            auto& a = g.pas[(size_t) g.nb++];
+            a.degre = (int8_t) juce::jlimit (0, 7, c[0].getIntValue());
+            a.alteration = (int8_t) juce::jlimit (-1, 1, c[1].getIntValue());
+            a.qualite = (uint8_t) juce::jlimit (0, 6, c[2].getIntValue());
+            a.ajouts = (uint8_t) juce::jlimit (0, 15, c[3].getIntValue());
+            a.duree = (uint16_t) juce::jlimit (1, 256, c[4].getIntValue());
+            a.tenu = (uint8_t) (c[5].getIntValue() != 0 ? 1 : 0);
+        }
+    }
+    state.removeChild (vgr, nullptr);
     GesteSauve g;
     const auto vg = state.getChildWithName ("GESTE");
     if (vg.isValid())
@@ -700,7 +840,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         journalEntrant = entrees;
         nbJournalEntrant = nbEntrees;
         journalArrive = true;
+        grillesEntrantes = gs;
+        copieGrilles = gs;
+        grillesArrivees = true;
     }
+    envoyer ({ Ordre::choisirGrille, (int8_t) grilleChargee });
     state.removeChild (liste, nullptr);
     apvts.replaceState (state);
 }

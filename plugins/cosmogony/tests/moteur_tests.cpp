@@ -1,6 +1,7 @@
 // Tests du moteur de Cosmogony (C++ pur). Lances par ctest sous le nom cosmogony_moteur.
 #include <string>
 #include "Moteur.h"
+#include "Harmonie.h"
 
 #include <cmath>
 #include <cstdio>
@@ -125,6 +126,52 @@ int main()
         verifier (std::isfinite (a.energieEffective()), "saut en arriere sans plantage");
         Moteur v; Reglages vide; v.regler (vide); v.armerSnapshot (5);
         verifier (v.snapshotEnAttente() == -1, "case vide : rien n'est arme");
+    }
+    { // Harmonie : reconnaitre en degres, rejouer en notes
+        namespace h = cosmo::harmonie;
+        b::Accord a;
+        const auto pc = [] (std::initializer_list<int> n) { uint16_t c = 0; for (int x : n) c |= (uint16_t) (1u << (x % 12)); return c; };
+        verifier (h::reconnaitre (pc ({ 0, 4, 7 }), 0, 9, 1, 0, a) && a.degre == 3 && a.alteration == 0 && a.qualite == 0, "do majeur en la mineur = III");
+        verifier (h::reconnaitre (pc ({ 4, 8, 11 }), 4, 9, 1, 0, a) && a.degre == 5 && a.qualite == h::majeur, "mi majeur en la mineur = V (emprunte)");
+        verifier (h::reconnaitre (pc ({ 2 }), 2, 9, 1, 0, a) && a.degre == 4 && a.qualite == 0, "une note (re) en la mineur = iv de la gamme");
+        verifier (h::reconnaitre (pc ({ 5, 9, 0 }), 9, 0, 0, 0, a) && a.degre == 4, "renversement (la en basse) : fa majeur = IV");
+        verifier (h::reconnaitre (pc ({ 10, 2, 5 }), 10, 0, 0, 0, a) && a.degre == 7 && a.alteration == -1, "si bemol en do majeur = bVII");
+        b::Accord i7; i7.degre = 1; i7.ajouts = 1;
+        int n[5] {};
+        verifier (h::notes (i7, 0, 0, 0, 48, n) == 4 && n[0] == 48 && n[1] == 52 && n[2] == 55 && n[3] == 59, "I7 en do majeur = do mi sol si");
+        verifier (h::notes (i7, 0, 0, 2, 48, n) == 4 && n[0] == 50, "transposition +2 : tout monte");
+        char nom[16];
+        b::Accord v; v.degre = 5; v.qualite = h::majeur; v.ajouts = 1;
+        h::nom (v, 1, nom, sizeof (nom));
+        verifier (std::string (nom) == "V7", "nom : V7");
+        b::Accord ii; ii.degre = 2;
+        h::nom (ii, 1, nom, sizeof (nom));
+        verifier (std::string (nom) == "ii°", "nom : ii° en mineur");
+    }
+    { // Grilles : le pas qui joue, fin de grille, changement de grille a la fin
+        Moteur m; double pos = 0.0; Reglages r; r.quantif = 3; m.regler (r);
+        std::array<Grille, nbGrilles> g {};
+        g[0].nb = 2; g[0].pas[0].degre = 1; g[0].pas[1].degre = 5; // 2 mesures
+        g[1].nb = 1; g[1].pas[0].degre = 6; g[1].pas[0].duree = 32;
+        m.chargerGrilles (g);
+        jouer (m, pos, 1.0);
+        verifier (m.pasQuiJoue() == 0, "grille : pas 1 au debut");
+        jouer (m, pos, 5.0);
+        verifier (m.pasQuiJoue() == 1, "grille : pas 2 a la mesure 2");
+        jouer (m, pos, 9.0);
+        verifier (m.pasQuiJoue() == 0, "grille : elle boucle");
+        m.armerGrille (1);
+        jouer (m, pos, 15.0);
+        verifier (m.grilleQuiJoue() == 0 && m.grilleEnAttente() == 1, "grille armee : attend la fin de la grille en cours");
+        const auto s = m.avancer (pos, 16.5, 4.0, true, 120.0); pos = 16.5;
+        verifier (m.grilleQuiJoue() == 1 && s.pasChange && std::abs (s.positionPas - 16.0) < 1e-9, "nouvelle grille pile a la fin de l'autre");
+        b::Etat e; m.remplir (e);
+        verifier (e.nbPas == 1 && e.grille[0].degre == 6, "grille publiee par Boson");
+        m.armerPartie (1, "fin");
+        jouer (m, pos, 23.0);
+        verifier (m.partieArmeeEnAttente(), "fin de grille : rien avant la fin des 2 mesures");
+        jouer (m, pos, 24.5);
+        verifier (! m.partieArmeeEnAttente(), "fin de grille : la partie tombe a la fin de la grille");
     }
     { // Parties et journal
         Moteur m; double pos = 0.0; Reglages r; m.regler (r);

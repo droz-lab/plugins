@@ -1,0 +1,194 @@
+// Harmonie de Cosmogony, en C++ pur : gammes, accords en degres -> notes, notes jouees -> accord en degres, noms.
+// Un accord est garde en degres (b::Accord) : il reste juste quand la tonalite change.
+#pragma once
+
+#include <droz/boson.h>
+
+#include <array>
+#include <cstdint>
+#include <cstdio>
+
+namespace cosmo::harmonie
+{
+namespace b = droz::boson;
+
+inline const std::array<int, 7>& gamme (int mode) noexcept
+{
+    static const std::array<int, 7> g[8] = {
+        { 0, 2, 4, 5, 7, 9, 11 }, // majeur
+        { 0, 2, 3, 5, 7, 8, 10 }, // mineur
+        { 0, 2, 3, 5, 7, 9, 10 }, // dorien
+        { 0, 1, 3, 5, 7, 8, 10 }, // phrygien
+        { 0, 2, 4, 6, 7, 9, 11 }, // lydien
+        { 0, 2, 4, 5, 7, 9, 10 }, // mixolydien
+        { 0, 1, 3, 5, 6, 8, 10 }, // locrien
+        { 0, 2, 3, 5, 7, 8, 11 }, // mineur harmonique
+    };
+    return g[mode < 0 || mode > 7 ? 0 : mode];
+}
+
+inline int mod12 (int x) noexcept { return ((x % 12) + 12) % 12; }
+
+inline int compter (unsigned bits) noexcept
+{
+    int n = 0;
+    for (; bits != 0; bits &= bits - 1)
+        ++n;
+    return n;
+}
+
+/** Hauteur (0-11 au-dessus de la tonique) du degre d (0-6, au-dela : octaves) de la gamme. */
+inline int degreGamme (int mode, int d) noexcept
+{
+    const int o = d >= 0 ? d / 7 : (d - 6) / 7;
+    return gamme (mode)[(size_t) (d - 7 * o)] + 12 * o;
+}
+
+enum Qualite : uint8_t { selonGamme = 0, majeur, mineur, diminue, augmente, sus2, sus4 };
+
+/** Intervalles de la triade (fondamentale comprise) et de la septieme, selon la qualite. */
+inline void triade (const b::Accord& a, int mode, int (&t)[3], int& septieme) noexcept
+{
+    const int d = a.degre - 1;
+    if (a.qualite == selonGamme)
+    {
+        const int r = degreGamme (mode, d);
+        t[0] = 0;
+        t[1] = degreGamme (mode, d + 2) - r;
+        t[2] = degreGamme (mode, d + 4) - r;
+        septieme = degreGamme (mode, d + 6) - r;
+        return;
+    }
+    static const int tpl[7][3] = { { 0, 4, 7 }, { 0, 4, 7 }, { 0, 3, 7 }, { 0, 3, 6 }, { 0, 4, 8 }, { 0, 2, 7 }, { 0, 5, 7 } };
+    const int q = a.qualite > 6 ? 1 : a.qualite;
+    for (int i = 0; i < 3; ++i)
+        t[i] = tpl[q][i];
+    septieme = q == diminue ? 9 : 10;
+}
+
+/** Fondamentale (0-11, depuis do) de l'accord dans la tonalite. */
+inline int fondamentale (const b::Accord& a, int tonique, int mode, int transposition) noexcept
+{
+    return mod12 (tonique + transposition + degreGamme (mode, a.degre - 1) + a.alteration);
+}
+
+/** Notes MIDI de l'accord, voicing serre a partir de la fondamentale au-dessus de 'base'. Retourne le nombre (0 a 5). */
+inline int notes (const b::Accord& a, int tonique, int mode, int transposition, int base, int (&out)[5]) noexcept
+{
+    if (a.degre < 1 || a.degre > 7)
+        return 0;
+    int t[3] {}, sept = 10;
+    triade (a, mode, t, sept);
+    const int r = base + fondamentale (a, tonique, mode, transposition);
+    int n = 0;
+    for (int i = 0; i < 3; ++i)
+        out[n++] = r + t[i];
+    if (a.ajouts & 1) out[n++] = r + sept;
+    if (a.ajouts & 2) out[n++] = r + 14;
+    return n;
+}
+
+/** Nom en chiffres romains : I, ii, V7, bVI, vii°, IVsus4... */
+inline void nom (const b::Accord& a, int mode, char* dst, int taille) noexcept
+{
+    if (taille <= 0)
+        return;
+    if (a.degre < 1 || a.degre > 7)
+    {
+        std::snprintf (dst, (size_t) taille, "%s", a.tenu ? "-" : ".");
+        return;
+    }
+    static const char* hauts[] = { "I", "II", "III", "IV", "V", "VI", "VII" };
+    static const char* bas[] = { "i", "ii", "iii", "iv", "v", "vi", "vii" };
+    int t[3] {}, sept = 10;
+    triade (a, mode, t, sept);
+    const bool mineure = t[1] == 3;
+    const char* chiffre = mineure ? bas[a.degre - 1] : hauts[a.degre - 1];
+    const char* alt = a.alteration < 0 ? "b" : (a.alteration > 0 ? "#" : "");
+    const char* suffixe = "";
+    if (t[1] == 3 && t[2] == 6) suffixe = "°";
+    else if (t[1] == 4 && t[2] == 8) suffixe = "+";
+    else if (t[1] == 2) suffixe = "sus2";
+    else if (t[1] == 5) suffixe = "sus4";
+    std::snprintf (dst, (size_t) taille, "%s%s%s%s%s", alt, chiffre, suffixe, (a.ajouts & 1) ? "7" : "", (a.ajouts & 2) ? "9" : "");
+}
+
+/** Reconnait un accord joue (classes de hauteur, bit k = note k) et le range en degres dans la tonalite.
+    Une seule note = l'accord de la gamme sur ce degre. Faux si rien de lisible. 'basse' = note la plus grave (0-11). */
+inline bool reconnaitre (uint16_t classes, int basse, int tonique, int mode, int transposition, b::Accord& a) noexcept
+{
+    if (classes == 0)
+        return false;
+    const int ton = mod12 (tonique + transposition);
+    const auto degreDe = [&] (int pc, int& alteration) {
+        const int r = mod12 (pc - ton);
+        const auto& g = gamme (mode);
+        for (int d = 0; d < 7; ++d) if (g[(size_t) d] == r) { alteration = 0; return d; }
+        for (int d = 0; d < 7; ++d) if (g[(size_t) d] == mod12 (r + 1)) { alteration = -1; return d; }
+        for (int d = 0; d < 7; ++d) if (g[(size_t) d] == mod12 (r - 1)) { alteration = 1; return d; }
+        alteration = 0;
+        return 0;
+    };
+    a = b::Accord {};
+    int nb = 0;
+    for (int k = 0; k < 12; ++k)
+        nb += (classes >> k) & 1;
+    if (nb == 1)
+    {
+        int alt = 0;
+        a.degre = (int8_t) (degreDe (basse, alt) + 1);
+        a.alteration = (int8_t) alt;
+        a.qualite = alt == 0 ? selonGamme : majeur;
+        return true;
+    }
+    static const int tpl[6][3] = { { 0, 4, 7 }, { 0, 3, 7 }, { 0, 3, 6 }, { 0, 4, 8 }, { 0, 2, 7 }, { 0, 5, 7 } };
+    int meilleur = -1, meilleureRacine = 0, meilleurTpl = 0;
+    for (int essai = 0; essai < 12; ++essai)
+    {
+        const int racine = mod12 (basse + essai); // la basse d'abord : prefere la position fondamentale
+        if (! ((classes >> racine) & 1))
+            continue;
+        for (int q = 0; q < 6; ++q)
+        {
+            int dans = 0;
+            uint16_t couvert = 0;
+            for (int i = 0; i < 3; ++i)
+            {
+                const int pc = mod12 (racine + tpl[q][i]);
+                if ((classes >> pc) & 1) { ++dans; couvert |= (uint16_t) (1u << pc); }
+            }
+            const int pc7a = mod12 (racine + 10), pc7b = mod12 (racine + 11), pc9 = mod12 (racine + 2);
+            for (int pc : { pc7a, pc7b, pc9 })
+                if ((classes >> pc) & 1) couvert |= (uint16_t) (1u << pc);
+            const int reste = compter ((unsigned) (classes & ~couvert));
+            const int score = dans * 10 - reste * 8 - essai - q; // triade complete, rien d'inexplique, basse = fondamentale
+            if (dans >= 2 && score > meilleur)
+            {
+                meilleur = score;
+                meilleureRacine = racine;
+                meilleurTpl = q;
+            }
+        }
+    }
+    if (meilleur < 0)
+        return false;
+    int alt = 0;
+    const int d = degreDe (meilleureRacine, alt);
+    a.degre = (int8_t) (d + 1);
+    a.alteration = (int8_t) alt;
+    static const uint8_t qualites[6] = { majeur, mineur, diminue, augmente, sus2, sus4 };
+    a.qualite = qualites[meilleurTpl];
+    // Si c'est l'accord de la gamme, on le dit : il suivra un changement de mode.
+    b::Accord diat = a;
+    diat.qualite = selonGamme;
+    int t[3] {}, sept = 10, td[3] {}, septd = 10;
+    triade (a, mode, t, sept);
+    triade (diat, mode, td, septd);
+    if (alt == 0 && t[1] == td[1] && t[2] == td[2])
+        a.qualite = selonGamme;
+    const bool a7 = ((classes >> mod12 (meilleureRacine + 10)) & 1) || ((classes >> mod12 (meilleureRacine + 11)) & 1);
+    const bool a9 = meilleurTpl != 4 && ((classes >> mod12 (meilleureRacine + 2)) & 1);
+    a.ajouts = (uint8_t) ((a7 ? 1 : 0) | (a9 ? 2 : 0));
+    return true;
+}
+} // namespace cosmo::harmonie
