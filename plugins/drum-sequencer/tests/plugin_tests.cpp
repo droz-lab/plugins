@@ -1,0 +1,883 @@
+// Tests du plugin entier (synchro hote, note-off, boucle, reproductibilite, rendu WAV d'ecoute).
+// Lances par ctest sous le nom drum-sequencer_plugin. Argument facultatif : dossier ou ecrire les WAV.
+#include "PluginProcessor.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <tuple>
+#include <map>
+#include <set>
+#include <vector>
+
+namespace
+{
+int echecs = 0;
+
+void verifier (bool ok, const char* nom, const juce::String& detail = {})
+{
+    std::printf ("  %s  %s %s\n", ok ? "OK   " : "ECHEC", nom, detail.toRawUTF8());
+    if (! ok)
+        ++echecs;
+}
+
+struct Tete final : juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setBpm (bpm);
+        info.setTimeSignature (TimeSignature { 4, 4 });
+        info.setPpqPosition (ppq);
+        info.setIsPlaying (joue);
+        return info;
+    }
+    double bpm = 120.0, ppq = 0.0;
+    bool joue = true;
+};
+
+struct Ev
+{
+    int64_t sample;
+    int canal, note, vel;
+    bool on;
+    bool operator== (const Ev& o) const { return sample == o.sample && canal == o.canal && note == o.note && vel == o.vel && on == o.on; }
+};
+
+struct Banc
+{
+    explicit Banc (int bloc = 512, double sr = 48000.0) : bloc (bloc), sr (sr)
+    {
+        plugin.reset (static_cast<PluginProcessor*> (createPluginFilter()));
+        plugin->setPlayHead (&tete);
+        plugin->setRateAndBufferSizeDetails (sr, bloc);
+        plugin->prepareToPlay (sr, bloc);
+    }
+
+    void regler (const juce::String& id, float v)
+    {
+        auto* p = plugin->apvts.getParameter (id);
+        p->setValueNotifyingHost (p->convertTo0to1 (v));
+    }
+
+    void jouer (int64_t samples, juce::AudioBuffer<float>* rendu = nullptr)
+    {
+        juce::AudioBuffer<float> audio (2, bloc);
+        juce::MidiBuffer midi;
+        for (int64_t fait = 0; fait < samples;)
+        {
+            const int n = static_cast<int> (std::min<int64_t> (bloc, samples - fait));
+            audio.setSize (2, n, false, false, true);
+            midi.clear();
+            plugin->processBlock (audio, midi);
+            if (rendu != nullptr)
+                for (int c = 0; c < 2; ++c)
+                    rendu->copyFrom (c, static_cast<int> (fait), audio, c, 0, n);
+            collecter (midi, n);
+            if (tete.joue)
+            {
+                // Comme un hote : position calculee depuis un compte d'echantillons, sans derive d'addition.
+                if (tete.ppq != dernierPpq || tete.bpm != bpmBase)
+                    ppqBase = tete.ppq, bpmBase = tete.bpm, echantillons = 0;
+                echantillons += n;
+                tete.ppq = dernierPpq = ppqBase + static_cast<double> (echantillons) * bpmBase / (sr * 60.0);
+            }
+            fait += n;
+        }
+    }
+
+    void collecter (const juce::MidiBuffer& midi, int n)
+    {
+        int dernier = -1;
+        for (const auto meta : midi)
+        {
+            const auto m = meta.getMessage();
+            if (meta.samplePosition < dernier || meta.samplePosition < 0 || meta.samplePosition >= n)
+                desordre = true;
+            dernier = meta.samplePosition;
+            if (m.isController())
+                ccs.push_back ({ position + meta.samplePosition, m.getControllerNumber() });
+            if (! m.isNoteOnOrOff())
+                continue;
+            const Ev e { position + meta.samplePosition, m.getChannel(), m.getNoteNumber(), m.getVelocity(), m.isNoteOn() };
+            evs.push_back (e);
+            const auto cle = std::make_pair (e.canal, e.note);
+            if (e.on)
+            {
+                if (actives.count (cle))
+                    doubleOn = true;
+                actives.insert (cle);
+            }
+            else
+                actives.erase (cle); // un note-off de trop est sans danger (arret, saut)
+        }
+        position += n;
+    }
+
+    std::vector<Ev> onsEntre (int64_t de, int64_t a) const
+    {
+        std::vector<Ev> out;
+        for (const auto& e : evs)
+            if (e.on && e.sample >= de && e.sample < a)
+                out.push_back ({ e.sample - de, e.canal, e.note, e.vel, true });
+        return out;
+    }
+
+    int bloc;
+    double sr;
+    Tete tete;
+    std::vector<std::pair<int64_t, int>> ccs; // CC recus (echantillon, numero)
+    std::unique_ptr<PluginProcessor> plugin;
+    std::vector<Ev> evs;
+    std::set<std::pair<int, int>> actives;
+    int64_t position = 0, echantillons = 0;
+    double ppqBase = 0.0, bpmBase = 0.0, dernierPpq = -1.0;
+    bool desordre = false, doubleOn = false;
+};
+
+void testArret()
+{
+    Banc b;
+    b.jouer (48000 * 4);
+    int ons = 0, canal10 = 0, kick = 0;
+    for (const auto& e : b.evs)
+        if (e.on)
+        {
+            ++ons;
+            canal10 += e.canal == 10;
+            kick += e.note == 36;
+        }
+    b.tete.joue = false;
+    b.jouer (512 * 4);
+    verifier (ons > 30 && canal10 == ons && kick > 0, "notes jouees", juce::String (ons) + " notes sur le canal 10, dont " + juce::String (kick) + " kicks");
+    verifier (b.actives.empty() && ! b.doubleOn, "note-off a l'arret", juce::String ((int) b.actives.size()) + " note(s) encore active(s)");
+    verifier (! b.desordre, "evenements tries et dans le bloc");
+
+    const auto premiers = b.onsEntre (0, 48000);
+    b.tete.ppq = 0.0;
+    b.tete.joue = true;
+    const auto depart = b.position;
+    b.jouer (48000);
+    verifier (b.onsEntre (depart, depart + 48000) == premiers, "relecture depuis le debut : meme sequence");
+}
+
+void testBoucle()
+{
+    Banc b (300);
+    const double fin = 8.0, spb = 48000.0 * 60.0 / 120.0;
+    std::vector<int64_t> debuts;
+    for (int passage = 0; passage < 3; ++passage)
+    {
+        b.tete.ppq = 0.0;
+        debuts.push_back (b.position);
+        b.jouer (static_cast<int64_t> (fin * spb));
+    }
+    const auto len = static_cast<int64_t> (fin * spb);
+    const auto x = b.onsEntre (debuts[0], debuts[0] + len), y = b.onsEntre (debuts[1], debuts[1] + len), z = b.onsEntre (debuts[2], debuts[2] + len);
+    b.tete.joue = false;
+    b.jouer (300);
+    verifier (x == y && y == z && ! x.empty(), "boucle : chaque passage rejoue la meme sequence", juce::String ((int) x.size()) + " notes par passage");
+    verifier (b.actives.empty() && ! b.doubleOn, "boucle : aucune note bloquee");
+}
+
+void testReproductible()
+{
+    auto rendu = [] (int bloc, int graine) {
+        Banc b (bloc);
+        b.regler ("graine", (float) graine);
+        b.regler ("style", 6.0f);
+        b.jouer (48000 * 6);
+        return b.evs;
+    };
+    const auto a = rendu (512, 77), b = rendu (512, 77), c = rendu (64, 77), d = rendu (512, 78);
+    auto ons = [] (const std::vector<Ev>& v) {
+        std::vector<Ev> o;
+        for (const auto& e : v)
+            if (e.on)
+                o.push_back (e);
+        return o;
+    };
+    verifier (ons (a) == ons (b), "meme graine, memes reglages : memes notes MIDI");
+    verifier (ons (a) == ons (c), "taille de bloc 64 ou 512 : memes notes, au meme echantillon");
+    verifier (ons (a) != ons (d), "une autre graine change le groove");
+}
+
+void testMuet()
+{
+    Banc b;
+    b.regler ("muet_1", 1.0f);
+    b.jouer (48000 * 4);
+    int kick = 0;
+    for (const auto& e : b.evs)
+        kick += e.on && e.note == 36;
+    verifier (kick == 0, "piste coupee : plus aucun kick");
+}
+
+void testTempoExtremes()
+{
+    Banc b (128);
+    b.tete.bpm = 999.0;
+    b.jouer (48000);
+    b.tete.bpm = 20.0;
+    b.jouer (48000);
+    b.tete.joue = false;
+    b.jouer (128);
+    verifier (b.actives.empty(), "tempos extremes (999 puis 20) : aucune note bloquee");
+}
+
+
+/** Moments des coups (le toucher, lui, varie a chaque passage selon l'ecart de velocite). */
+std::vector<int64_t> moments (const std::vector<Ev>& v)
+{
+    std::vector<int64_t> out;
+    for (const auto& e : v)
+        out.push_back (e.sample);
+    return out;
+}
+
+std::vector<Ev> notesDe (const std::vector<Ev>& v, int note)
+{
+    std::vector<Ev> out;
+    for (const auto& e : v)
+        if (e.note == note)
+            out.push_back (e);
+    return out;
+}
+
+void testEdition()
+{
+    // Effacer tous les kicks a la main (A et B), puis annuler : ils reviennent.
+    Banc b, ref;
+    for (auto* x : { &b, &ref }) // sans courbes de pitch : la note 36 n'est que le kick
+        while (x->plugin->courbes().nb > 0)
+            x->plugin->supprimerCourbe (0);
+    const int64_t cycle = 48000 * 8; // 4 mesures a 120 BPM
+    ref.jouer (4 * cycle);
+    b.jouer (cycle);
+    const auto avant = notesDe (b.onsEntre (0, cycle), 36);
+    b.plugin->debutGeste();
+    for (int ab = 0; ab < 2; ++ab)
+        for (int s = 0; s < 16; ++s)
+            b.plugin->ecrirePas (ab, 0, s, dds::Pas {});
+    b.jouer (cycle);
+    verifier (! avant.empty() && notesDe (b.onsEntre (cycle, 2 * cycle), 36).empty(), "edition : kicks effaces a la main, plus aucun kick");
+    b.plugin->annuler();
+    b.jouer (cycle);
+    verifier (notesDe (b.onsEntre (2 * cycle, 3 * cycle), 36) == notesDe (ref.onsEntre (2 * cycle, 3 * cycle), 36), "annuler : les kicks reviennent, identiques");
+    b.plugin->retablir();
+    b.jouer (cycle);
+    verifier (notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36).empty(), "retablir : de nouveau effaces", juce::String ((int) notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36).size()) + " kicks a " + juce::String (notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36).empty() ? -1.0 : (double) notesDe (b.onsEntre (3 * cycle, 4 * cycle), 36)[0].sample / 24000.0) + " noires, annulations " + juce::String (b.plugin->peutRetablir() ? 1 : 0));
+}
+
+void testVerrou()
+{
+    Banc b, ref;
+    for (auto* x : { &b, &ref }) // sans courbes de pitch : la note 36 n'est que le kick
+        while (x->plugin->courbes().nb > 0)
+            x->plugin->supprimerCourbe (0);
+    const int64_t cycle = 48000 * 8;
+    b.regler ("dose", 5.0f);
+    b.plugin->verrouiller (0, true);
+    ref.plugin->verrouiller (0, true);
+    b.jouer (cycle);
+    ref.jouer (2 * cycle);
+    b.plugin->muter();
+    b.jouer (cycle);
+    const auto attendu = notesDe (ref.onsEntre (cycle, 2 * cycle), 36);
+    verifier (! attendu.empty() && moments (notesDe (b.onsEntre (cycle, 2 * cycle), 36)) == moments (attendu)
+                  && b.onsEntre (cycle, 2 * cycle) != ref.onsEntre (cycle, 2 * cycle),
+              "verrou : la mutation ne touche pas le kick verrouille");
+}
+
+void testArc()
+{
+    // Arc sur 8 mesures : le groove bouge, et reste le meme quelle que soit la taille de bloc.
+    const int64_t n = 48000 * 16; // 8 mesures a 120 BPM
+    Banc sans, avec (512), avec64 (64);
+    avec.regler ("arc", 1.0f);
+    avec64.regler ("arc", 1.0f);
+    sans.jouer (n);
+    avec.jouer (n);
+    avec64.jouer (n);
+    verifier (avec.onsEntre (0, n) != sans.onsEntre (0, n), "arc : le groove change au fil des mesures");
+    verifier (avec.onsEntre (0, n) == avec64.onsEntre (0, n), "arc : memes notes en blocs de 64 ou 512");
+    verifier (avec.actives.empty() || ! avec.doubleOn, "arc : aucune note doublee");
+}
+
+void testExport()
+{
+    // L'export MIDI rejoue exactement ce qui joue : memes notes, memes velocites, au meme moment.
+    for (const int cas : { 0, 1, 2, 3, 4, 5 })
+    {
+        const bool arc = cas == 1 || cas == 5;
+        Banc b;
+        if (cas == 5)
+            b.regler ("evolution", 60.0f); // evolution + arc, sur 4 cycles
+        b.regler ("style", 6.0f);
+        b.regler ("mesure", cas == 3 ? 1.0f : (cas == 4 ? 4.0f : 0.0f)); // 12/8 ternaire, 7/8
+        if (cas == 4)
+            b.plugin->reglerLongueur (5, 12); // polymetrie : hat 2 sur 12 pas
+        b.regler ("arc", arc ? 1.0f : 0.0f);
+        b.regler ("vitesse", cas == 2 ? 2.0f : 1.0f); // double-time
+        b.tete.bpm = 120.0;
+        b.plugin->hostBpm = 120.0;
+        PluginProcessor::OptionsExport o;
+        o.cycles = cas == 5 ? 4 : 2;
+        auto notes = b.plugin->notesExport (o);
+        const auto fenetre = static_cast<int64_t> (b.plugin->longueurExport (o) * 24000.0 + 0.5); // noires du DAW a 120 BPM
+        b.jouer (fenetre);
+        auto joues = b.onsEntre (0, fenetre);
+        std::sort (notes.begin(), notes.end(), [] (const auto& p, const auto& q) { return std::tie (p.debut, p.note, p.vel) < std::tie (q.debut, q.note, q.vel); });
+        std::sort (joues.begin(), joues.end(), [] (const auto& p, const auto& q) { return std::tie (p.sample, p.note, p.vel) < std::tie (q.sample, q.note, q.vel); });
+        bool pareil = notes.size() == joues.size();
+        for (size_t i = 0; pareil && i < notes.size(); ++i)
+        {
+            const auto& e = joues[i];
+            const auto& x = notes[i];
+            pareil = std::abs (static_cast<double> (e.sample) - x.debut * 24000.0) <= 1.0 && e.vel == x.vel && e.note == x.note;
+        }
+        static const char* const noms[] = { "export MIDI = lecture", "export MIDI = lecture (avec arc)", "export MIDI = lecture (double-time)",
+                                            "export MIDI = lecture (12/8 ternaire)", "export MIDI = lecture (7/8, hat 2 sur 12 pas)",
+                                            "export MIDI = lecture (evolution 60 % + arc, 4 cycles)" };
+        verifier (pareil, noms[cas],
+                  juce::String ((int) notes.size()) + " notes exportees, " + juce::String ((int) joues.size()) + " jouees");
+        juce::MidiFile f;
+        juce::MemoryInputStream flux (b.plugin->midiExport (o), true);
+        verifier (f.readFrom (flux) && f.getNumTracks() == 1, "export : fichier .mid relisible");
+    }
+}
+
+void testGroove()
+{
+    // Groove importe : un clip dont les contretemps sont en retard d'un tiers de pas et plus forts.
+    juce::MidiMessageSequence seq;
+    for (int k = 0; k < 64; ++k)
+    {
+        const double t = k * 240.0 + (k % 2 == 1 ? 80.0 : 0.0); // 960 PPQ : un pas = 240
+        seq.addEvent (juce::MidiMessage::noteOn (10, 42, (juce::uint8) (k % 2 == 1 ? 120 : 60)), t);
+        seq.addEvent (juce::MidiMessage::noteOff (10, 42), t + 60.0);
+    }
+    juce::MidiFile f;
+    f.setTicksPerQuarterNote (960);
+    f.addTrack (seq);
+    const auto fichier = juce::File::createTempFile (".mid");
+    {
+        juce::FileOutputStream out (fichier);
+        f.writeTo (out);
+    }
+    Banc b;
+    b.regler ("style", 6.0f);
+    PluginProcessor::OptionsExport o;
+    const auto avant = b.plugin->notesExport (o);
+    const auto err = b.plugin->importerGroove (fichier);
+    fichier.deleteFile();
+    const auto& ed = b.plugin->editions();
+    verifier (err.isEmpty() && ed.groove == 1 && std::abs (ed.grooveDecal[1] - 1.0f / 3.0f) < 0.01f && std::abs (ed.grooveDecal[0]) < 0.01f
+                  && ed.grooveVel[1] > 0.2f && ed.grooveVel[0] < -0.2f,
+              "groove : retard et toucher lus dans le clip", err);
+    const auto apres = b.plugin->notesExport (o);
+    int decales = 0, contretemps = 0;
+    for (const auto& n : apres)
+    {
+        const double pas = n.debut * 4.0;
+        const double frac = pas - std::floor (pas);
+        if (static_cast<int64_t> (std::floor (pas)) % 2 == 1)
+        {
+            ++contretemps;
+            decales += frac > 0.2 ? 1 : 0;
+        }
+    }
+    verifier (apres.size() == avant.size() && contretemps > 0 && decales * 10 >= contretemps * 9, "groove : les contretemps sont joues en retard",
+              juce::String (decales) + " sur " + juce::String (contretemps));
+    b.plugin->retirerGroove();
+    const auto sans = b.plugin->notesExport (o);
+    bool pareil = sans.size() == avant.size();
+    for (size_t i = 0; pareil && i < sans.size(); ++i)
+        pareil = std::abs (sans[i].debut - avant[i].debut) < 1e-9 && sans[i].vel == avant[i].vel;
+    verifier (pareil, "groove retire : le groove d'origine revient");
+}
+
+void testAnciensEtats()
+{
+    // Une memoire rangee par la 0.4-0.5 (sans les reglages 0.6) se relit, avec les valeurs par defaut.
+    dds::Instantane x;
+    for (int i = 0; i < dds::nbValeurs05; ++i)
+        x.val[i] = static_cast<float> (i + 1);
+    juce::MemoryBlock mb;
+    mb.append (x.val, sizeof (float) * dds::nbValeurs05);
+    mb.append (x.decalage, sizeof (x.decalage));
+    dds::Editions06 e06;
+    e06.def[0][4][3] = 1;
+    e06.pas[0][4][3] = dds::note (77);
+    mb.append (&e06, offsetof (dds::Editions06, fillVerrou));
+    dds::Instantane y;
+    const bool ok = dds::lireInstantane (mb.getData(), mb.getSize(), y);
+    verifier (ok && y.val[dds::vArc] == static_cast<float> (dds::vArc + 1) && y.val[dds::vDialogue] == 40.0f && y.val[dds::vVarChangent] == 1.0f
+                  && y.ed.varVerrou == -1 && y.ed.groove == 0 && y.val[dds::vMesure] == 0.0f && y.ed.def[0][4][3] == 1 && y.ed.pas[0][4][3].vel == 77,
+              "memoire 0.5 relue (reglages 0.6 par defaut)");
+}
+
+void testMemoire()
+{
+    // Memoire rappelee en pleine lecture : bascule a la mesure suivante, puis joue exactement le pattern range.
+    const int64_t mesure = 96000; // 120 BPM
+    Banc ref;
+    ref.jouer (mesure * 4);
+    Banc b;
+    b.plugin->rangerMemoire (0);
+    b.plugin->choisirStyle (6);
+    b.regler ("bascule", 1.0f); // mesure
+    b.jouer (mesure * 3 / 2);
+    b.plugin->rappelerMemoire (0);
+    verifier (b.plugin->memoireEnAttente.load() == 0, "memoire : en attente pendant la lecture");
+    b.jouer (mesure * 4 - mesure * 3 / 2);
+    verifier (b.onsEntre (2 * mesure, 4 * mesure) == ref.onsEntre (2 * mesure, 4 * mesure)
+                  && b.onsEntre (mesure, 2 * mesure) != ref.onsEntre (mesure, 2 * mesure),
+              "memoire : bascule pile au debut de la mesure suivante");
+    b.plugin->synchroniser();
+    verifier (b.plugin->memoireEnAttente.load() == -1 && b.plugin->memoireActive.load() == 0, "memoire : basculee");
+    verifier (static_cast<int> (b.plugin->apvts.getRawParameterValue ("style")->load()) == 0, "memoire : les parametres suivent");
+    b.jouer (mesure * 2);
+    verifier (b.actives.empty() || ! b.doubleOn, "memoire : aucune note doublee");
+}
+
+void rendreWav (const juce::File& dossier)
+{
+    // Rendu d'ecoute (batterie d'esquisse) : 8 mesures a 140 BPM, Trap puis House.
+    for (const auto& [rang, nom] : { std::pair<int, const char*> { 0, "trap" }, { 6, "house" } })
+    {
+        Banc b (512, 48000.0);
+        b.tete.bpm = rang == 0 ? 140.0 : 124.0;
+        b.regler ("style", (float) rang);
+        b.regler ("ecoute", 1.0f);
+        b.regler ("volume_ecoute", -6.0f);
+        const auto n = static_cast<int> (48000.0 * 32 * 60.0 / b.tete.bpm);
+        juce::AudioBuffer<float> rendu (2, n);
+        b.jouer (n, &rendu);
+        float pic = 0.0f;
+        bool fini = true;
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < n; ++i)
+            {
+                pic = std::max (pic, std::abs (rendu.getSample (c, i)));
+                fini = fini && std::isfinite (rendu.getSample (c, i));
+            }
+        verifier (fini && pic > 0.05f && pic <= 1.0f, "ecoute", juce::String (nom) + juce::String::formatted (" : pic %.2f", pic));
+        if (dossier != juce::File())
+        {
+            dossier.createDirectory();
+            const auto f = dossier.getChildFile (juce::String ("drum-sequencer-") + nom + ".wav");
+            f.deleteFile();
+            juce::WavAudioFormat wav;
+            if (auto flux = f.createOutputStream())
+                if (auto w = std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (flux.get(), 48000.0, 2, 24, {}, 0)))
+                {
+                    flux.release();
+                    w->writeFromAudioSampleBuffer (rendu, 0, n);
+                }
+        }
+    }
+}
+} // namespace
+
+int rangStyle (const char* nom)
+{
+    for (int i = 0; i < dds::catalogue().nb; ++i)
+        if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+            return i;
+    return 0;
+}
+
+void testHauteur()
+{
+    using C = PluginProcessor::ChampPiste;
+    // Notes : la hauteur decale la note ; l'export rejoue la lecture.
+    {
+        Banc b;
+        b.regler ("style", (float) rangStyle ("Afro house"));
+        b.regler ("complexite", 80.0f);
+        b.plugin->hostBpm = 120.0;
+        PluginProcessor::OptionsExport o;
+        const auto notes = b.plugin->notesExport (o);
+        const auto kit = dds::kitDu (dds::styleDuRang (rangStyle ("Afro house")));
+        int decalees = 0;
+        for (const auto& n : notes)
+            decalees += n.note != kit.note[n.piste];
+        verifier (decalees > 0, "hauteur : percus melodiques sur d'autres notes", juce::String (decalees) + " notes decalees");
+
+        // CC : la note reste celle du pad, un CC porte la hauteur juste avant
+        for (int v = 8; v < 12; ++v)
+            b.plugin->reglerPiste (v, C::sortiePitch, 1);
+        b.plugin->reglerPiste (10, C::ccPitch, 20);
+        const auto n2 = b.plugin->notesExport (o);
+        int fixes = 0, avecCC = 0, total = 0;
+        for (const auto& n : n2)
+            if (n.piste >= 8)
+            {
+                ++total;
+                fixes += n.note == kit.note[n.piste];
+                avecCC += n.cc >= 0;
+            }
+        b.tete.bpm = 120.0;
+        const auto fenetre = static_cast<int64_t> (b.plugin->longueurExport (o) * 24000.0 + 0.5);
+        b.jouer (fenetre);
+        int ccJoues = 0;
+        for (const auto& c : b.ccs) // CC de hauteur seulement (pas ceux des courbes)
+            ccJoues += c.first < fenetre && (c.second == 20 || c.second == 110 || c.second == 111 || c.second == 113);
+        verifier (fixes == total && avecCC > 0 && ccJoues == avecCC, "hauteur en CC : note fixe + CC avant la note",
+                  juce::String (avecCC) + " CC exportes, " + juce::String (ccJoues) + " joues");
+    }
+    // Solo : seules les pistes en solo jouent ; le clip d'une piste reste complet.
+    {
+        Banc b;
+        b.regler ("style", 6.0f);
+        b.plugin->reglerPiste (0, C::solo, 1);
+        PluginProcessor::OptionsExport o;
+        bool queKick = true;
+        const auto notes = b.plugin->notesExport (o);
+        for (const auto& n : notes)
+            queKick = queKick && n.piste == 0;
+        o.piste = 4;
+        verifier (queKick && ! notes.empty() && ! b.plugin->notesExport (o).empty(), "solo : les autres pistes se taisent");
+    }
+    // Etat 0.7 (12 pistes, pas sans hauteur) relu et converti.
+    {
+        dds::Instantane x;
+        for (int i = 0; i < dds::nbValeurs07; ++i)
+            x.val[i] = 0.0f;
+        juce::MemoryBlock mb;
+        mb.append (x.val, sizeof (float) * dds::nbValeurs07);
+        mb.append (x.decalage, sizeof (x.decalage));
+        auto e07 = std::make_unique<dds::Editions07>();
+        e07->def[1][9][20] = 1;
+        e07->pas[1][9][20] = dds::note (66);
+        e07->longueur[5] = 12;
+        mb.append (e07.get(), sizeof (dds::Editions07));
+        dds::Instantane y;
+        const bool ok = dds::lireInstantane (mb.getData(), mb.getSize(), y);
+        verifier (ok && y.ed.def[1][9][20] == 1 && y.ed.pas[1][9][20].vel == 66 && ! y.ed.pas[1][9][20].aPt && y.ed.longueur[5] == 12
+                      && y.val[dds::vGamme] == 0.0f,
+                  "memoire 0.7 relue (pas sans hauteur convertis)");
+    }
+}
+
+void testCourbes()
+{
+    // Les courbes CC du style partent en lecture comme dans l'export (meme pas, memes valeurs).
+    for (const char* style : { "Trap", "Techno", "Afro house" })
+    {
+        Banc b;
+        b.regler ("style", (float) rangStyle (style));
+        b.plugin->choisirStyle (rangStyle (style));
+        b.plugin->hostBpm = 120.0;
+        b.tete.bpm = 120.0;
+        PluginProcessor::OptionsExport o;
+        const auto ex = b.plugin->ccExport (o);
+        const auto fenetre = static_cast<int64_t> (b.plugin->longueurExport (o) * 24000.0 + 0.5);
+        b.jouer (fenetre);
+        std::vector<std::pair<int64_t, int>> joues;
+        for (const auto& c : b.ccs)
+            if (c.first < fenetre)
+                joues.push_back (c);
+        bool pareil = ! ex.empty() && ex.size() == joues.size();
+        for (size_t i = 0; pareil && i < ex.size(); ++i)
+            pareil = std::abs (static_cast<double> (joues[i].first) - ex[i].debut * 24000.0) <= 1.0 && joues[i].second == ex[i].cc;
+        verifier (pareil && b.plugin->courbes().nb >= 2, (juce::String ("courbes CC : lecture = export (") + style + ")").toRawUTF8(),
+                  juce::String ((int) ex.size()) + " CC exportes, " + juce::String ((int) joues.size()) + " joues");
+    }
+}
+
+void testBibliotheque()
+{
+    // Style par groupe, mes patterns, mes styles : enregistrer puis recharger rend exactement le meme jeu.
+    const int64_t mesure = 96000;
+    Banc b;
+    b.plugin->choisirStyle (3);
+    b.plugin->reglerStyleGroupe (1, 10);
+    verifier (b.plugin->styleGroupe (1) == 10 && b.plugin->styleGroupe (0) == -1, "groupes : style des hats change seul");
+    const auto nom = juce::String ("essai-") + juce::String (juce::Time::currentTimeMillis());
+    const auto nbAvant = b.plugin->mesPatterns().size();
+    b.plugin->enregistrerPattern (nom);
+    verifier (b.plugin->mesPatterns().size() == nbAvant + 1, "patterns : enregistre");
+    b.jouer (mesure * 4);
+    const auto ref = b.onsEntre (0, 4 * mesure);
+    b.plugin->choisirStyle (7);
+    b.plugin->muter();
+    int i = -1;
+    const auto pats = b.plugin->mesPatterns();
+    for (size_t k = 0; k < pats.size(); ++k)
+        if (pats[k].nom == nom)
+            i = (int) k;
+    verifier (i >= 0 && b.plugin->chargerPattern (i), "patterns : recharge");
+    verifier (b.plugin->styleGroupe (1) == 10, "patterns : le style des groupes revient");
+    b.plugin->synchroniser();
+    Banc c;
+    c.plugin->setStateInformation (nullptr, 0);
+    juce::MemoryBlock etat;
+    b.plugin->getStateInformation (etat);
+    c.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
+    c.jouer (mesure * 4);
+    verifier (c.onsEntre (0, 4 * mesure) == ref, "patterns : le pattern recharge joue pareil");
+    b.plugin->supprimerPattern (i);
+    verifier (b.plugin->mesPatterns().size() == nbAvant, "patterns : supprime");
+
+    const auto nbS = b.plugin->mesStyles().size();
+    b.plugin->enregistrerMonStyle (nom);
+    b.plugin->reglerStyleGroupe (1, -1);
+    b.plugin->choisirStyle (0);
+    const auto st = b.plugin->mesStyles();
+    verifier (st.size() == nbS + 1 && st.back().style == 3 && st.back().groupes[1] == 10, "mes styles : enregistre");
+    b.plugin->appliquerMonStyle (st.back());
+    verifier (static_cast<int> (b.plugin->apvts.getRawParameterValue ("style")->load()) == 3 && b.plugin->styleGroupe (1) == 10,
+              "mes styles : applique");
+    b.plugin->supprimerMonStyle ((int) st.size() - 1);
+    verifier (b.plugin->mesStyles().size() == nbS, "mes styles : supprime");
+}
+
+void testPistesAjoutees()
+{
+    // Pistes libres : jouees telles qu'ecrites, coupables, retirables, gardees dans l'etat et exportees.
+    const int64_t mesure = 96000;
+    Banc b;
+    b.plugin->ajouterPiste();
+    b.plugin->ajouterPiste();
+    verifier (b.plugin->nbPistesActives() == 14, "pistes ajoutees : deux pistes en plus");
+    b.plugin->ecrirePas (0, 13, 0, dds::note (100));
+    b.plugin->ecrirePas (1, 13, 0, dds::note (100));
+    b.plugin->synchroniser();
+    b.jouer (mesure * 4);
+    const auto compte = [] (const std::vector<Ev>& evs, int note) {
+        int n = 0;
+        for (const auto& e : evs)
+            n += e.note == note;
+        return n;
+    };
+    verifier (compte (b.onsEntre (0, 4 * mesure), 61) == 4, "pistes ajoutees : le coup ecrit joue a chaque mesure (note 61)");
+    PluginProcessor::OptionsExport o;
+    o.piste = 13;
+    verifier (! b.plugin->notesExport (o).empty(), "pistes ajoutees : exportee");
+    juce::MemoryBlock etat;
+    b.plugin->getStateInformation (etat);
+    Banc c;
+    c.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
+    c.plugin->synchroniser();
+    c.jouer (mesure * 2);
+    verifier (c.plugin->nbPistesActives() == 14 && compte (c.onsEntre (0, 2 * mesure), 61) == 2, "pistes ajoutees : gardees dans l'etat");
+    c.plugin->basculerMuet (13);
+    c.plugin->synchroniser();
+    c.jouer (mesure * 2);
+    verifier (c.plugin->piste_muette (13) && compte (c.onsEntre (2 * mesure, 4 * mesure), 61) == 0, "pistes ajoutees : coupee");
+    c.plugin->retirerPiste (12);
+    verifier (c.plugin->nbPistesActives() == 13 && c.plugin->editions().def[0][12][0] == 1 && c.plugin->piste_muette (12),
+              "pistes ajoutees : retirer remonte les suivantes");
+}
+
+void testBanques()
+{
+    // Banques au-dela de D : rangees, gardees dans l'etat, une banque vide se retire et les suivantes remontent.
+    Banc b;
+    for (int k = 0; k < 4; ++k)
+        b.plugin->ajouterBanque();
+    verifier (b.plugin->banquesVisibles.load() == 8, "banques : jusqu'a H");
+    b.plugin->rangerMemoire (7 * 16 + 3);
+    juce::MemoryBlock etat;
+    b.plugin->getStateInformation (etat);
+    Banc c;
+    c.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (c.plugin->banquesVisibles.load() == 8 && c.plugin->memoire (7 * 16 + 3).pleine, "banques : gardees dans l'etat");
+    verifier (! c.plugin->retirerBanque (7) && c.plugin->retirerBanque (5), "banques : seule une banque vide se retire");
+    verifier (c.plugin->banquesVisibles.load() == 7 && c.plugin->memoire (6 * 16 + 3).pleine && ! c.plugin->memoire (7 * 16 + 3).pleine,
+              "banques : les suivantes remontent");
+    c.plugin->rappelerMemoire (6 * 16 + 3);
+    verifier (c.plugin->memoireActive.load() == 6 * 16 + 3, "banques : la memoire deplacee se rappelle");
+}
+
+void testConditions()
+{
+    // Conditions par pas sur une piste ajoutee : 1:2, PRE (suit la condition d'avant), FILL (mesure a fill, la 4e par defaut).
+    const int64_t mesure = 96000;
+    Banc b;
+    b.plugin->ajouterPiste();
+    auto x = dds::note (100);
+    x.cd = 1; // 1:2
+    b.plugin->ecrirePas (0, 12, 0, x);
+    b.plugin->ecrirePas (1, 12, 0, x);
+    x.cd = 9; // PRE
+    b.plugin->ecrirePas (0, 12, 4, x);
+    b.plugin->ecrirePas (1, 12, 4, x);
+    x.cd = 7; // FILL
+    b.plugin->ecrirePas (0, 12, 15, x);
+    b.plugin->ecrirePas (1, 12, 15, x);
+    b.plugin->synchroniser();
+    b.jouer (mesure * 4);
+    std::vector<int> pas;
+    for (const auto& e : b.onsEntre (0, 4 * mesure))
+        if (e.note == 60)
+            pas.push_back (static_cast<int> (e.sample / (mesure / 16)));
+    verifier (pas == std::vector<int> { 0, 4, 32, 36, 63 }, "conditions : 1:2 et PRE sur les mesures 1 et 3, FILL sur la mesure 4");
+    PluginProcessor::OptionsExport o;
+    o.piste = 12;
+    verifier (b.plugin->notesExport (o).size() == 5, "conditions : l'export suit les memes conditions");
+}
+
+void testCompleter()
+{
+    // Grille vide + un beat dessine (kick 4 temps, clap 2 et 4) : Completer garde les pistes dessinees et remplit les autres.
+    Banc b;
+    b.plugin->grilleVide();
+    verifier (b.plugin->completer().isEmpty(), "completer : grille vide, rien a lire");
+    for (int s : { 0, 4, 8, 12 })
+        b.plugin->ecrirePas (0, 0, s, dds::note (110));
+    for (int s : { 4, 12 })
+        b.plugin->ecrirePas (0, 2, s, dds::note (110));
+    const auto lu = b.plugin->completer();
+    verifier (lu.isNotEmpty(), ("completer : style lu (" + std::string (lu.toRawUTF8()) + ")").c_str());
+    const auto& ed = b.plugin->editions();
+    bool kickGarde = true, kickB = true;
+    for (int s = 0; s < 16; ++s)
+    {
+        kickGarde = kickGarde && ed.def[0][0][s] == 1 && ed.pas[0][0][s].on == (s % 4 == 0);
+        kickB = kickB && ed.def[1][0][s] == 1 && ed.pas[1][0][s].on == (s % 4 == 0);
+    }
+    verifier (kickGarde && kickB, "completer : le kick dessine est garde, et recopie dans B");
+    dds::Motif a, bb;
+    dds::generer (b.plugin->reglages(), a, bb, &ed);
+    int hats = 0;
+    for (int s = 0; s < 16; ++s)
+        hats += a.pistes[4].pas[s].on;
+    verifier (hats > 0, "completer : les hats sont generes");
+}
+
+// 0.12 : Freeze (la mesure figee boucle, la timeline continue) et Drop (montee, respiration, impact = nouveau cycle).
+void testAutourDeMaGrille()
+{
+    // Nouveau pattern, quelques coups dessines, Regenerer : la grille change, le kick du 1 et la caisse restent
+    Banc b (256);
+    auto& p = *b.plugin;
+    p.grilleVide();
+    dds::Pas x; x.on = true; x.vel = 110;
+    for (int s : { 0, 8, 10 }) p.ecrirePas (0, 0, s, x);
+    for (int s : { 4, 12 }) p.ecrirePas (0, 2, s, x);
+    x.vel = 80;
+    for (int s = 0; s < 16; s += 2) p.ecrirePas (0, 4, s, x);
+    const auto avant = p.editions();
+    verifier (avant.sourceGrille == 1, "ma grille : Nouveau pattern passe la source sur la grille");
+    b.regler ("dose", 4.0f);
+    int change = 0;
+    bool garde = true;
+    for (int essai = 0; essai < 6; ++essai)
+    {
+        p.muter();
+        const auto& e = p.editions();
+        garde = garde && e.pas[0][0][0].on && e.pas[0][2][4].on && e.pas[0][2][12].on;
+        for (int v = 0; v < dds::nbPistes; ++v)
+            for (int s = 0; s < 16; ++s)
+                change += e.pas[0][v][s].on != avant.pas[0][v][s].on;
+    }
+    verifier (change > 0, "ma grille : la Regeneration modifie la grille dessinee", juce::String (change) + " pas changes");
+    verifier (garde, "ma grille : kick du 1 et backbeat gardes");
+    p.choisirStyle (0);
+    verifier (p.editions().sourceGrille == 0, "ma grille : rechoisir un style revient au style");
+}
+
+void testMesRegles()
+{
+    // Mes regles : pas de charley sur le kick, toujours un kick sur le 1 (notes generees seulement)
+    Banc b (256);
+    auto& p = *b.plugin;
+    p.reglerRegles (dds::regles::pasHatSurKick | dds::regles::kick1 | dds::regles::pasRollHats);
+    auto r = p.reglages();
+    static dds::Motif a, c;
+    dds::generer (r, a, c, &p.editions());
+    bool ok = a.pistes[0].pas[0].on;
+    for (int s = 0; s < r.pas; ++s)
+    {
+        if (a.pistes[0].pas[s].on && a.pistes[0].pas[s].prob >= 50)
+            ok = ok && ! a.pistes[4].pas[s].on && ! a.pistes[5].pas[s].on;
+        for (int v : { 4, 5, 6, 7 })
+            ok = ok && (! a.pistes[v].pas[s].on || a.pistes[v].pas[s].roll <= 1);
+    }
+    verifier (ok, "mes regles : kick sur le 1, pas de charley sur le kick, pas de rolls");
+    p.reglerRegles (0); // le choix est garde sur le poste : on le remet a zero
+}
+
+void testFreezeDrop()
+{
+    const int64_t mesure = 96000; // 4/4 a 120 bpm, 48 kHz
+    {
+        Banc b (256);
+        b.regler ("humain", 0.0f);
+        b.jouer (2 * mesure);
+        b.regler ("freeze", 1.0f);
+        b.jouer (4 * mesure);
+        const auto m2 = b.onsEntre (2 * mesure, 3 * mesure), m3 = b.onsEntre (3 * mesure, 4 * mesure), m4 = b.onsEntre (4 * mesure, 5 * mesure),
+                   m5 = b.onsEntre (5 * mesure, 6 * mesure);
+        verifier (! m2.empty() && m2 == m3 && m3 == m4 && m4 == m5, "freeze : la mesure figee boucle a l'identique",
+                  juce::String ((int) m2.size()) + " notes par mesure");
+        b.regler ("freeze", 0.0f);
+        b.jouer (mesure);
+        b.tete.joue = false;
+        b.jouer (512);
+        verifier (b.actives.empty() && ! b.doubleOn && ! b.desordre, "freeze : aucune note bloquee");
+    }
+    {
+        Banc b (256);
+        b.regler ("humain", 0.0f);
+        b.regler ("drop_montee", 1.0f);      // 2 mesures
+        b.regler ("drop_respiration", 2.0f); // 1 temps
+        b.regler ("drop_intensite", 3.0f);
+        const auto kit = dds::kitDe (b.plugin->reglages());
+        const int kick = kit.note[0], caisse = kit.note[2];
+        b.jouer (mesure / 2);
+        b.plugin->demanderDrop();
+        b.jouer (mesure / 2 + 4 * mesure);
+        const auto compte = [&] (int note, int64_t de, int64_t a) {
+            int n = 0;
+            for (const auto& e : b.onsEntre (de, a))
+                n += e.note == note ? 1 : 0;
+            return n;
+        };
+        const auto souffle = b.onsEntre (2 * mesure + 3 * mesure / 4 + 500, 3 * mesure);
+        verifier (souffle.empty(), "drop : respiration d'un temps avant l'impact", juce::String ((int) souffle.size()) + " notes dans le trou");
+        verifier (compte (caisse, 2 * mesure, 2 * mesure + 3 * mesure / 4) > compte (caisse, 0, mesure),
+                  "drop : la caisse se resserre pendant la montee");
+        bool impact = false;
+        for (const auto& e : b.onsEntre (3 * mesure, 3 * mesure + 200))
+            impact = impact || (e.note == kick && e.vel >= 120);
+        verifier (impact, "drop : impact (kick plein) au debut de la mesure qui suit la montee");
+        b.tete.joue = false;
+        b.jouer (512);
+        verifier (b.actives.empty() && ! b.doubleOn && ! b.desordre, "drop : aucune note bloquee",
+                  juce::String ((int) b.actives.size()) + (b.doubleOn ? " double" : "") + (b.desordre ? " desordre" : ""));
+    }
+}
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    std::printf ("Drum Sequencer : tests du plugin\n");
+    testArret();
+    testBoucle();
+    testReproductible();
+    testMuet();
+    testTempoExtremes();
+    testEdition();
+    testVerrou();
+    testMemoire();
+    testArc();
+    testExport();
+    testGroove();
+    testAnciensEtats();
+    testHauteur();
+    testCourbes();
+    testBibliotheque();
+    testPistesAjoutees();
+    testBanques();
+    testConditions();
+    testCompleter();
+    testFreezeDrop();
+    testAutourDeMaGrille();
+    testMesRegles();
+    rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
+    std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
+    return echecs == 0 ? 0 : 1;
+}
