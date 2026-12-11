@@ -70,6 +70,27 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (boutonEffacer);
     addAndMakeVisible (longueurGeste);
 
+    static const char* nomsBus[] = { "Kick/Snare", "Basse", "Hats", "Percs", "Pads", "Accords", "Leads", "FX" };
+    for (int b = 0; b < droz::boson::nbBus; ++b)
+    {
+        auto& v = verrous[(size_t) b];
+        v.setButtonText (nomsBus[b]);
+        v.setTooltip (u8 ("Verrou du bus ") + juce::String (b + 1) + " (" + nomsBus[b]
+                      + u8 (") : allumé, ce bus garde l'énergie de son curseur et ne suit plus l'énergie générale ni les drops."));
+        v.setToggleState (processor.busVerrou[(size_t) b].load(), juce::dontSendNotification);
+        v.onClick = [this, b] { envoyerBus (b); };
+        addAndMakeVisible (v);
+        auto& s = curseursBus[(size_t) b];
+        s.setSliderStyle (juce::Slider::LinearHorizontal);
+        s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        s.setRange (0.0, 100.0, 1.0);
+        s.setDoubleClickReturnValue (true, 50.0);
+        s.setValue (processor.busValeur[(size_t) b].load() * 100.0, juce::dontSendNotification);
+        s.setTooltip (u8 ("Énergie du bus ") + juce::String (b + 1) + u8 (" quand il est verrouillé. Double-clic : 50 %."));
+        s.onValueChange = [this, b] { envoyerBus (b); };
+        addAndMakeVisible (s);
+    }
+
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
 
@@ -77,7 +98,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // et resized() ecraserait la taille gardee. Piege verifie par le test "interface".
     const int width = processor.editorWidth.load(), height = processor.editorHeight.load();
     setResizable (true, true);
-    setResizeLimits (720, 440, 1600, 1200);
+    setResizeLimits (720, 520, 1600, 1200);
     setSize (width, height);
     ready = true;
     timerCallback();
@@ -98,8 +119,23 @@ void PluginEditor::clicCase (int i)
         processor.envoyer ({ PluginProcessor::Ordre::armerSnapshot, (int8_t) i });
 }
 
+void PluginEditor::envoyerBus (int b)
+{
+    processor.envoyer ({ PluginProcessor::Ordre::verrouBus, (int8_t) b, (int8_t) (verrous[(size_t) b].getToggleState() ? 1 : 0), 0,
+                         (float) curseursBus[(size_t) b].getValue() * 0.01f });
+}
+
 void PluginEditor::timerCallback()
 {
+    // Un snapshot rappele peut changer les verrous : l'ecran suit (sauf le curseur qu'on tient).
+    for (int b = 0; b < droz::boson::nbBus; ++b)
+    {
+        verrous[(size_t) b].setToggleState (processor.busVerrou[(size_t) b].load(), juce::dontSendNotification);
+        auto& s = curseursBus[(size_t) b];
+        if (! s.isMouseButtonDown())
+            s.setValue (processor.busValeur[(size_t) b].load() * 100.0, juce::dontSendNotification);
+        s.setAlpha (verrous[(size_t) b].getToggleState() ? 1.0f : 0.45f);
+    }
     const auto u8 = [] (const char* t) { return juce::String::fromUTF8 (t); };
     const uint32_t pleins = processor.snapshotsPleins.load();
     const int arme = processor.snapshotArme.load(), courant = processor.snapshotCourant.load();
@@ -202,6 +238,15 @@ void PluginEditor::resized()
         const int x = area.getX() + (i % 8) * (l + m::gap / 2);
         const int y = area.getY() + (i / 8) * (m::row * 2 + m::gap / 2);
         cases[(size_t) i].setBounds (x, y, l, m::row * 2);
+    }
+
+    // Rangee 6 : energie par bus, alignee sur les colonnes des snapshots.
+    const int yBus = area.getY() + 2 * (m::row * 2 + m::gap / 2) + m::gap;
+    for (int b = 0; b < droz::boson::nbBus; ++b)
+    {
+        const int x = area.getX() + b * (l + m::gap / 2);
+        verrous[(size_t) b].setBounds (x, yBus, l, m::row);
+        curseursBus[(size_t) b].setBounds (x, yBus + m::row + 4, l, m::row);
     }
 
 }

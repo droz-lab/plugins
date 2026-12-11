@@ -33,6 +33,10 @@ private:
     juce::ToggleButton avecTonalite;
     juce::ComboBox fondu;
     juce::TextButton boutonRec, boutonEffacer;
+    // Energie par bus : un verrou et un curseur par bus. Bus non verrouille = suit l'energie generale.
+    std::array<juce::ToggleButton, droz::boson::nbBus> verrous;
+    std::array<juce::Slider, droz::boson::nbBus> curseursBus;
+    void envoyerBus (int b);
     juce::ComboBox longueurGeste;
     juce::String etat; // ligne d'etat du pied, refaite par le minuteur (fil de l'interface)
 

@@ -26,3 +26,4 @@
 ## 2026-12-11 (4) : geste sur l'energie (Pulsar)
 - Brique commune `droz/pulsar.h` (PR #238). Rec geste : l'enregistrement part a la mesure suivante, cellule 2 mesures par defaut (1 a 16), puis boucle. Rappuyer pendant l'enregistrement = boucler tout de suite en mesures entieres.
 - La main qui bouge le potard Energie a la priorite sur la boucle (pendant le geste et 0,3 s apres). Le geste est garde dans l'etat (GESTE).
+- Energie par bus a l'ecran : verrou + curseur par bus, aligne sur les colonnes des snapshots ; garde dans l'etat (bus, bus_verrous).

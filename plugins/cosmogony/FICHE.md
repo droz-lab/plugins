@@ -56,6 +56,10 @@ Autres pages : Grilles (moteur de Compost, saisie pas a pas en option), Parties 
 bus (8 curseurs, verrous), Snapshots (banques de 16, glisse ou bascule par parametre), Boson (adresse, port, essai),
 Dossier de live.
 
+Energie par bus (sous les snapshots) : un verrou et un curseur par bus (Kick/Snare, Basse, Hats, Percs, Pads, Accords,
+Leads, FX). Bus verrouille = garde son curseur, ne suit plus l'energie generale ni les drops. Garde dans l'etat et dans les snapshots.
+Geste (Pulsar) : Rec geste, on bouge Energie, la boucle tourne (1 a 16 mesures, 2 par defaut) ; la main a la priorite.
+
 Commandes MIDI : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
 Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat
 actuel ; "Avec tonalite" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.

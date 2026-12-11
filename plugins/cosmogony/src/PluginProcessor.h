@@ -51,13 +51,15 @@ public:
     std::atomic<int> toniqueEntendue { 9 }, modeEntendu { 1 }, transpoEntendue { 0 };
     std::atomic<bool> actif { false }, meneur { false }, tonaliteEnAttente { false };
     std::atomic<float> energieEntendue { 0.5f };
+    std::array<std::atomic<bool>, droz::boson::nbBus> busVerrou {};
+    std::array<std::atomic<float>, droz::boson::nbBus> busValeur {};
     std::atomic<int> phaseGeste { 0 };          // droz::pulsar::Phase
     std::atomic<float> progressionGeste { 0.0f };
     std::atomic<uint32_t> snapshotsPleins { 0 }; // un bit par case
     bool bosonPartage() const noexcept { return lien.partage(); }
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 800 }, editorHeight { 460 };
+    std::atomic<int> editorWidth { 800 }, editorHeight { 540 };
 
     ~PluginProcessor() override;
 

@@ -17,6 +17,9 @@ PluginProcessor::PluginProcessor()
     for (int i = 0; i < 7; ++i)
         p[i] = apvts.getRawParameterValue (ids[i]);
 
+    for (auto& v : busValeur)
+        v = 0.5f;
+
     // Identifiant de cette instance, pour l'election du meneur Boson (un seul Cosmogony publie).
     instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u;
 }
@@ -232,6 +235,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
 
     // 5. Pour l'interface
+    for (int b = 0; b < droz::boson::nbBus; ++b)
+    {
+        busVerrou[(size_t) b] = moteur.verrou (b);
+        busValeur[(size_t) b] = moteur.energieBus (b);
+    }
     actif = true;
     meneur = estMeneur;
     phaseDrop = (int) moteur.phaseDrop();
@@ -271,6 +279,16 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
         snaps = snapshotsArrives.load() ? snapshotsEntrants : copieSnapshots;
         g = gesteArrive.load() ? gesteEntrant : copieGeste;
+    }
+    {
+        juce::String bus, verrous;
+        for (int b = 0; b < droz::boson::nbBus; ++b)
+        {
+            bus << juce::String (busValeur[(size_t) b].load(), 4) << (b < droz::boson::nbBus - 1 ? " " : "");
+            verrous << (busVerrou[(size_t) b].load() ? "1" : "0");
+        }
+        state.setProperty ("bus", bus, nullptr);
+        state.setProperty ("bus_verrous", verrous, nullptr);
     }
     state.removeChild (state.getChildWithName ("GESTE"), nullptr);
     if (g.mesures > 0)
@@ -324,7 +342,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     auto state = juce::ValueTree::fromXml (*xml);
     // Ici : convertir les anciens formats si state["version_etat"] < stateVersion.
     editorWidth = juce::jlimit (320, 1600, static_cast<int> (state.getProperty ("largeur", 800)));
-    editorHeight = juce::jlimit (200, 1200, static_cast<int> (state.getProperty ("hauteur", 460)));
+    editorHeight = juce::jlimit (200, 1200, static_cast<int> (state.getProperty ("hauteur", 540)));
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps {};
     const auto liste = state.getChildWithName ("SNAPSHOTS");
@@ -364,6 +382,20 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
     }
     state.removeChild (vg, nullptr);
+
+    // Energie et verrous par bus : renvoyes au fil audio par la file de commandes.
+    {
+        const auto bus = juce::StringArray::fromTokens (state.getProperty ("bus").toString(), " ", "");
+        const auto verrous = state.getProperty ("bus_verrous").toString();
+        for (int b = 0; b < droz::boson::nbBus; ++b)
+        {
+            const float v = b < bus.size() ? juce::jlimit (0.0f, 1.0f, bus[b].getFloatValue()) : 0.5f;
+            const bool on = verrous[b] == '1';
+            busValeur[(size_t) b] = v;
+            busVerrou[(size_t) b] = on;
+            envoyer ({ Ordre::verrouBus, (int8_t) b, (int8_t) (on ? 1 : 0), 0, v });
+        }
+    }
     {
         const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
         gesteEntrant = g;
