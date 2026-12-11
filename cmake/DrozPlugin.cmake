@@ -65,6 +65,7 @@ function(droz_add_plugin dir)
       juce::juce_audio_utils
       juce::juce_dsp
     PUBLIC
+      droz::live
       juce::juce_recommended_config_flags
       juce::juce_recommended_warning_flags)
   set_target_properties(${cible} PROPERTIES FOLDER "plugins/${dossier}")
