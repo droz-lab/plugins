@@ -78,6 +78,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - Export MIDI sans courbe qui joue (toutes muettes) : rien n'est écrit, message. Courbe muette : pas de clip pour elle.
 - Premier lancement : un tuto en 5 étapes (son, Map, dessiner, lecture, écosystème) avance tout seul à chaque geste ; montré une fois par poste, relancé par « ? ». Réglages du poste (clé à molette) : spécimens, taille, info-bulles, dossier Biocycles, dossiers VST3, format et durée d'export, canal et premier CC des nouvelles courbes ; gardés hors projet.
 - Ancien « Droz Courbes.vst3 » encore installé à côté de « Droz Biocycles.vst3 » : même identifiant, le DAW peut en voir deux ; supprimer l'ancien.
+- Retirer un mapping : clic droit sur l'onglet de la courbe (« Retirer le mapping ») ou bouton « Retirer le mapping » de la carte Sortie CC ; la courbe garde sa forme et repasse en « Aucune cible : Map ». Grisé si la courbe n'a pas de cible.
 - Plugin hébergé chargé ou retiré pendant la lecture : la chaîne est échangée sans attendre côté audio ; au pire un bloc de silence.
 
 ## Qualite attendue

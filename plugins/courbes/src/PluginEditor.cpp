@@ -1181,8 +1181,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     for (int t = 0; t < nombreOnglets; ++t)
     {
         auto* b = onglets.add (new BoutonOnglet (t));
-        b->setTooltip (T ("Onglet ") + juce::String (t + 1) + T (" : une courbe et son CC. Le point coloré indique que l'évolution est allumée."));
+        b->setTooltip (T ("Onglet ") + juce::String (t + 1) + T (" : une courbe et son CC. Point coloré : évolution allumée. Clic droit : retirer le mapping, ouvrir le plugin visé."));
         b->onClick = [this, t] { lierOnglet (t); };
+        b->onMenu = [this, t] { menuCourbe (t); };
         addAndMakeVisible (b);
     }
 
@@ -1612,6 +1613,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     boutonTuto.setTooltip (T ("Relancer le tuto de premier lancement."));
     boutonTuto.onClick = [this] { lancerTuto(); };
     addAndMakeVisible (boutonTuto);
+    preparerBouton (retirerMapping, T ("Retirer le mapping"), T ("La courbe affichée ne pilote plus son réglage (le plugin, lui, reste chargé). "
+                                                                "Aussi : clic droit sur l'onglet de la courbe."),
+                    [this]
+                    {
+                        const auto nom = processor.nomCible (onglet);
+                        processor.oublierCible (onglet);
+                        message (T ("Mapping retiré") + (nom.isNotEmpty() ? T (" : ") + nom : juce::String()) + ".");
+                    });
     boutonSortie.setTooltip (T ("Sortie CC de la courbe affichée : départ, écoute, numéro et canal de CC, sorties automatisables."));
     boutonSortie.onClick = [this] { ouvrirTiroir (Tiroir::sortie, ! tiroirOuvert (Tiroir::sortie)); };
     addAndMakeVisible (boutonSortie);
@@ -2423,6 +2432,29 @@ void PluginEditor::ouvrirReglages()
     resized();
     panneauReglages->toFront (true);
     panneauReglages->grabKeyboardFocus();
+}
+
+void PluginEditor::menuCourbe (int t)
+{
+    const auto cible = processor.getCible (t);
+    const auto nom = processor.nomCible (t);
+    juce::PopupMenu m;
+    m.addSectionHeader (T ("Courbe ") + juce::String (t + 1));
+    m.addItem (1, cible.valide() ? T ("Retirer le mapping : ") + nom : T ("Aucun mapping (Map pour en créer un)"), cible.valide());
+    m.addItem (2, T ("Ouvrir le plugin visé"), cible.valide() && processor.hote.occupe (cible.emplacement));
+    juce::Component::SafePointer<PluginEditor> moi (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (onglets[t]), [moi, t, nom, cible] (int choix)
+    {
+        if (moi == nullptr)
+            return;
+        if (choix == 1)
+        {
+            moi->processor.oublierCible (t);
+            moi->message (T ("Courbe ") + juce::String (t + 1) + T (" : mapping retiré (") + nom + ").");
+        }
+        else if (choix == 2)
+            moi->processor.hote.ouvrirFenetre (cible.emplacement);
+    });
 }
 
 void PluginEditor::ouvrirFiches()
@@ -3520,7 +3552,7 @@ void PluginEditor::resized()
                                               &maximum.nom, &maximum.slider, &tilt.nom, &tilt.slider, &lissage.nom, &lissage.slider };
         for (auto* c : forme)
             c->setVisible (tForme);
-        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto })
+        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping })
             c->setVisible (tSortie);
         for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                                  &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
@@ -3711,12 +3743,13 @@ void PluginEditor::resized()
     // Carte Sortie CC : flottante, au-dessus de l'icone, par-dessus l'editeur.
     if (tSortie)
     {
-        auto carte = juce::Rectangle<int> (logique.getRight() - m::margin - 860, boutonSortie.getY() - 8 - 92, 860, 92);
+        auto carte = juce::Rectangle<int> (logique.getRight() - m::margin - 1020, boutonSortie.getY() - 8 - 92, 1020, 92);
         fondSortie.setBounds (carte);
         fondSortie.toFront (false);
         auto ligne = carte.reduced (12, 8).withTrimmedTop (24).removeFromTop (30);
-        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto })
+        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping })
             c->toFront (false);
+        retirerMapping.setEnabled (processor.getCible (onglet).valide());
         nomDepart.setBounds (ligne.removeFromLeft (50));
         depart.setBounds (ligne.removeFromLeft (86));
         ligne.removeFromLeft (12);
@@ -3730,6 +3763,8 @@ void PluginEditor::resized()
         nomCanal.setBounds (ligne.removeFromLeft (46));
         canal.setBounds (ligne.removeFromLeft (96));
         sortiesAuto.setBounds (ligne.removeFromRight (190));
+        ligne.removeFromRight (8);
+        retirerMapping.setBounds (ligne.removeFromRight (150));
         ligne.removeFromRight (8);
         lectureCc.setBounds (ligne);
     }

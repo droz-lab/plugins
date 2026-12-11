@@ -34,6 +34,19 @@ public:
     void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc,
                    const juce::String& famille);
     void paintButton (juce::Graphics&, bool survol, bool appui) override;
+    std::function<void()> onMenu; // clic droit : menu de la courbe (retirer le mapping...)
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && onMenu != nullptr)
+            onMenu();
+        else
+            juce::Button::mouseDown (e);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            juce::Button::mouseUp (e);
+    }
 
 private:
     int index;
@@ -481,7 +494,8 @@ private:
     std::array<panneaux::BoutonTiroir, nombreTiroirs> boutonsTiroirs;
     void majTiroirs();
     BoutonExport boutonExporter;
-    juce::TextButton sortiesAuto, boutonEcoAide;
+    juce::TextButton sortiesAuto, boutonEcoAide, retirerMapping;
+    void menuCourbe (int t);
     Reglette ecoDensite;
     juce::Label nomPas;
     // v1.0 : cle a molette (reglages du poste) et tuto de premier lancement.

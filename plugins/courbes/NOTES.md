@@ -196,6 +196,8 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   5 groupes (table `ensemblesDepart()`, les 7 premiers gardent leurs numeros de la 0.7).
   Puis (retours du soir) : macros dans la ligne des familles, bouton Fleche/Crayon dessine, ALL MUTE/SOLO/EVOL
   pleins quand tout est allume, tiroirs animes (BoutonTiroir), panneau "Fiches" des 8 ecosystemes.
+  Retirer un mapping (demande Zomban 2026-12-11) : clic droit sur l'onglet (menu Retirer le mapping / Ouvrir le
+  plugin vise) ou bouton dans la carte Sortie CC ; appelle `oublierCible(t)`.
   Plantage signale (Tension, cycle 1, Pigments / Acid V, Bitwig) : non reproduit ici (ASan + UBSan, 8 ecosystemes,
   cycle 1). Garde-fous : ecosysteme sans NaN, valeur envoyee au plugin heberge finie, bornee, et seulement si elle
   change (moins d'appels setValue). A confirmer par Zomban.
