@@ -747,6 +747,58 @@ void testCompleter()
     verifier (hats > 0, "completer : les hats sont generes");
 }
 
+// 0.12 : Freeze (la mesure figee boucle, la timeline continue) et Drop (montee, respiration, impact = nouveau cycle).
+void testFreezeDrop()
+{
+    const int64_t mesure = 96000; // 4/4 a 120 bpm, 48 kHz
+    {
+        Banc b (256);
+        b.regler ("humain", 0.0f);
+        b.jouer (2 * mesure);
+        b.regler ("freeze", 1.0f);
+        b.jouer (4 * mesure);
+        const auto m2 = b.onsEntre (2 * mesure, 3 * mesure), m3 = b.onsEntre (3 * mesure, 4 * mesure), m4 = b.onsEntre (4 * mesure, 5 * mesure),
+                   m5 = b.onsEntre (5 * mesure, 6 * mesure);
+        verifier (! m2.empty() && m2 == m3 && m3 == m4 && m4 == m5, "freeze : la mesure figee boucle a l'identique",
+                  juce::String ((int) m2.size()) + " notes par mesure");
+        b.regler ("freeze", 0.0f);
+        b.jouer (mesure);
+        b.tete.joue = false;
+        b.jouer (512);
+        verifier (b.actives.empty() && ! b.doubleOn && ! b.desordre, "freeze : aucune note bloquee");
+    }
+    {
+        Banc b (256);
+        b.regler ("humain", 0.0f);
+        b.regler ("drop_montee", 1.0f);      // 2 mesures
+        b.regler ("drop_respiration", 2.0f); // 1 temps
+        b.regler ("drop_intensite", 3.0f);
+        const auto kit = dds::kitDe (b.plugin->reglages());
+        const int kick = kit.note[0], caisse = kit.note[2];
+        b.jouer (mesure / 2);
+        b.plugin->demanderDrop();
+        b.jouer (mesure / 2 + 4 * mesure);
+        const auto compte = [&] (int note, int64_t de, int64_t a) {
+            int n = 0;
+            for (const auto& e : b.onsEntre (de, a))
+                n += e.note == note ? 1 : 0;
+            return n;
+        };
+        const auto souffle = b.onsEntre (2 * mesure + 3 * mesure / 4 + 500, 3 * mesure);
+        verifier (souffle.empty(), "drop : respiration d'un temps avant l'impact", juce::String ((int) souffle.size()) + " notes dans le trou");
+        verifier (compte (caisse, 2 * mesure, 2 * mesure + 3 * mesure / 4) > compte (caisse, 0, mesure),
+                  "drop : la caisse se resserre pendant la montee");
+        bool impact = false;
+        for (const auto& e : b.onsEntre (3 * mesure, 3 * mesure + 200))
+            impact = impact || (e.note == kick && e.vel >= 120);
+        verifier (impact, "drop : impact (kick plein) au debut de la mesure qui suit la montee");
+        b.tete.joue = false;
+        b.jouer (512);
+        verifier (b.actives.empty() && ! b.doubleOn && ! b.desordre, "drop : aucune note bloquee",
+                  juce::String ((int) b.actives.size()) + (b.doubleOn ? " double" : "") + (b.desordre ? " desordre" : ""));
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -770,6 +822,7 @@ int main (int argc, char** argv)
     testBanques();
     testConditions();
     testCompleter();
+    testFreezeDrop();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

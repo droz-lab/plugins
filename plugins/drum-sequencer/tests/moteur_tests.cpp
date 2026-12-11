@@ -490,7 +490,7 @@ int main()
     {
         dds::Reglages r;
         r.graine = 77;
-        r.courbesVivantes = true;
+        r.courbesVivantes = 1.0;
         dds::Calques cq;
         dds::Motif a, b;
         dds::generer (r, a, b);

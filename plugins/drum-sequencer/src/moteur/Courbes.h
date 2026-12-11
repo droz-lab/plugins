@@ -178,8 +178,9 @@ inline int valeur (const Courbe& c, const Reglages& r, const Kit& kit, const Cal
     // 0.12 (courbesVivantes) : les gestes et les variations font vivre la courbe sans la remplacer.
     //   Variation (mesure « Var ») : la courbe joue une variante (LFO decale et deux fois plus vif, pas retires, rampe retournee).
     //   Symetrie : haute = la 2e moitie de la mesure reprend la 1re ; basse = la phase derive de mesure en mesure.
-    const bool viv = r.courbesVivantes;
-    const bool varie = viv && cq.variation[bc];
+    const double vivA = borne (r.courbesVivantes, 0.0, 2.0);
+    const bool viv = vivA > 0.0;
+    const bool varie = viv && vivA >= 0.25 && cq.variation[bc];
     const double S = borne (r.symetrie, 0.0, 1.0);
     const double derive = viv && S < 0.35 ? bc * 1.3 * (0.35 - S) / 0.35 : 0.0;
     if (c.forme == rampe)
@@ -239,8 +240,8 @@ inline int valeur (const Courbe& c, const Reglages& r, const Kit& kit, const Cal
         const int bd = S >= 0.5 ? bc % 2 : bc;
         const int64_t g = static_cast<int64_t> (c.sd) * 31 + (varie ? 17 : 0);
         if (C > 0.25 && c.par != pitch && hash (g, bd, sd, 1301) < 0.25 + 0.75 * Dn)
-            v += (hash (g, bd, sd, 1302) - 0.5) * 0.7 * (C - 0.25) / 0.75;
-        v = 0.5 + (borne (v, 0.0, 1.0) - 0.5) * (0.35 + 1.3 * borne (r.energie, 0.0, 1.0));
+            v += (hash (g, bd, sd, 1302) - 0.5) * 0.7 * (C - 0.25) / 0.75 * vivA;
+        v = 0.5 + (borne (v, 0.0, 1.0) - 0.5) * (1.0 + (0.35 + 1.3 * borne (r.energie, 0.0, 1.0) - 1.0) * std::min (1.0, vivA));
     }
     return arrondi (borne (c.lo + (c.hi - c.lo) * borne (v, 0.0, 1.0), 0.0, 127.0));
 }

@@ -1339,6 +1339,7 @@ struct Calques
     int fillTy = 0;
     bool varChangent = true;                         // les variations changent a chaque cycle
     int varVerrou = -1;                              // cycle garde (-1 = aucun)
+    bool fillsFixes = false;                         // 0.12 (Vie basse) : chaque fill rejoue le meme break d'un cycle a l'autre
 };
 
 /** arcAt du prototype : -1..1 selon la mesure dans l'arc. */
@@ -1481,8 +1482,9 @@ inline DescFill descFill (const Reglages& r, const Kit& kit, const Calques& cq, 
 {
     if (cq.fillVerrou)
         return { cq.fillSd, cq.fillTy };
-    const int64_t sd = graineFill (r, bar);
-    return { sd, typeFill (r, kit, cq, bar, sd) };
+    const int b = cq.fillsFixes ? ((bar % 4) + 4) % 4 : bar;
+    const int64_t sd = graineFill (r, b);
+    return { sd, typeFill (r, kit, cq, b, sd) };
 }
 
 namespace detail

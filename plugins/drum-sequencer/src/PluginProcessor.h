@@ -4,6 +4,8 @@
 #include <droz/dsp.h>
 
 #include "moteur/Generateur.h"
+#include "moteur/Courbes.h"
+#include "moteur/Drop.h"
 
 #include <array>
 #include <atomic>
@@ -262,6 +264,14 @@ public:
     std::atomic<double> hostBpm { 0.0 };
     std::atomic<bool> hostPlaying { false };
     std::atomic<int> mesureJouee { -1 }, pasJoue { -1 };
+    // 0.12 : Drop (progression de la montee 0..1, -1 = aucun ; 2 = armee, pas encore partie) et Freeze
+    std::atomic<float> dropProgression { -1.0f };
+    std::atomic<bool> gelEnCours { false };
+    std::atomic<int> banqueVue { 0 }; // banque affichee : les notes MIDI 36-51 rappellent ses 16 memoires
+    /** Drop : arme une montee (a la mesure suivante) ; pendant une montee, l'annule. */
+    void demanderDrop() noexcept { dropDemande.store (true); }
+    /** Vie : applique le curseur Vie et ses details aux reglages et aux calques (interface et audio). */
+    static void appliquerVie (double vie, double vieFills, double vieCourbes, dds::Reglages& r, dds::Calques& cq, double& evolution) noexcept;
     std::array<std::atomic<uint32_t>, dds::maxPistes> coups {};
     std::array<std::atomic<int>, dds::nbPistes> decalage {}; // mutation piste par piste (gardee dans l'etat)
 
@@ -299,6 +309,9 @@ private:
     std::atomic<uint32_t> versionAttente { 0 };
     std::atomic<bool> synchroFaite { false };
     std::atomic<int> memoireBasculee { -1 };
+    // 0.12 : commandes (notes MIDI entrantes, bouton Drop) ; le fil de l'interface fait le reste
+    std::atomic<bool> dropDemande { false }, commandeRegenerer { false }, commandeFreeze { false }, dropRotation { false };
+    std::atomic<int> commandeMemoire { -1 };
     std::atomic<int> fillJoue { -1 }; // mesure du dernier fill commence (historique des breaks)
     // Historique des breaks joues (fil de l'interface) : ◀ revient au precedent, le cadenas garde le dernier
     std::vector<dds::DescFill> historiqueFills;
@@ -318,6 +331,9 @@ private:
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires
         double evolution = 0.0;
+        // 0.12 : Vie (facteur 0..2 sur variation, evolution, fills, courbes) et retour a l'idee (cycles, 0 = jamais)
+        double vie = 1.0, vieFills = 1.0, vieCourbes = 1.0;
+        int retour = 0;
         void calculer() noexcept;
         /** Motifs joues a la mesure bar : evolution du cycle, puis arc. */
         void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;
@@ -353,12 +369,33 @@ private:
     void livrer (juce::MidiBuffer& midi) noexcept;
 
     /** Les coups d'un pas (comme a la lecture), pour la lecture et pour l'export. emit (piste, debut, fin, note, vel). */
+    /** 0.12 : T (lecture seulement) = pas de contenu (cycle recale sur le dernier drop, boucle du freeze) et montee du drop ;
+        nullptr = le pas n tel quel (export). */
     template <typename Emettre>
-    static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit) noexcept;
+    static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
+                            const dds::drop::Temps* T = nullptr) noexcept;
     /** Courbes CC au pas n : envoie (cc, valeur) quand la valeur change (dernier[128] garde ce qui est parti). */
     template <typename EmettreCC>
-    static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit) noexcept;
+    static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
+                              const dds::drop::Temps* T = nullptr) noexcept;
+
+    // 0.12 : Drop et Freeze (fil audio)
+    struct EtatDrop
+    {
+        int64_t debut = 0, fin = 0;          // montee [debut, fin) en pas reels ; fin = impact
+        int64_t decalAvant = 0, decalApres = 0; // le cycle se recale sur l'impact (pas de contenu = n - decalage)
+        uint32_t numero = 0;
+        bool actif = false;                  // une montee est en cours ou a venir
+        bool rotationFaite = true;
+    } drop;
+    bool gelActif = false;
+    int64_t gelDebut = 0, gelLongueur = 16;  // boucle du freeze, en pas de contenu
+    dds::drop::Temps tempsDe (const Jeu& J, int64_t n) const noexcept;
+    void reglerVie (Jeu& J) const noexcept;
+    float vieVue[4] { -1.0f, -1.0f, -1.0f, -1.0f };
+    int64_t decalageDe (int64_t n) const noexcept { return n >= drop.fin ? drop.decalApres : drop.decalAvant; }
     int dernierCC[128] {};
+    std::array<bool, 128> tenue {}; // notes en cours (relance propre quand deux pistes tombent sur la meme note)
 
     struct Ev
     {
@@ -413,6 +450,18 @@ private:
     std::atomic<float>* pVolumeEcoute = nullptr;
     std::atomic<float>* pBascule = nullptr;
     std::atomic<float>* pVitesse = nullptr;
+    std::atomic<float>* pVie = nullptr;
+    std::atomic<float>* pVieFills = nullptr;
+    std::atomic<float>* pVieCourbes = nullptr;
+    std::atomic<float>* pRetour = nullptr;
+    std::atomic<float>* pFreeze = nullptr;
+    std::atomic<float>* pFreezeLongueur = nullptr;
+    std::atomic<float>* pDropMontee = nullptr;
+    std::atomic<float>* pDropRespiration = nullptr;
+    std::atomic<float>* pDropIntensite = nullptr;
+    std::atomic<float>* pDropRotation = nullptr;
+    std::atomic<float>* pArcDrop = nullptr;
+    std::atomic<float>* pCanalCommandes = nullptr;
     std::array<std::atomic<float>*, 4> pVar {}, pFill {};
     std::array<std::atomic<float>*, dds::nbPistes> pMuet {};
     std::array<std::atomic<float>*, dds::nbValeurs> pVal {};
