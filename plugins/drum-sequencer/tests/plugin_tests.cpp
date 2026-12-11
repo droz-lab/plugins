@@ -779,6 +779,27 @@ void testAutourDeMaGrille()
     verifier (p.editions().sourceGrille == 0, "ma grille : rechoisir un style revient au style");
 }
 
+void testMesRegles()
+{
+    // Mes regles : pas de charley sur le kick, toujours un kick sur le 1 (notes generees seulement)
+    Banc b (256);
+    auto& p = *b.plugin;
+    p.reglerRegles (dds::regles::pasHatSurKick | dds::regles::kick1 | dds::regles::pasRollHats);
+    auto r = p.reglages();
+    static dds::Motif a, c;
+    dds::generer (r, a, c, &p.editions());
+    bool ok = a.pistes[0].pas[0].on;
+    for (int s = 0; s < r.pas; ++s)
+    {
+        if (a.pistes[0].pas[s].on && a.pistes[0].pas[s].prob >= 50)
+            ok = ok && ! a.pistes[4].pas[s].on && ! a.pistes[5].pas[s].on;
+        for (int v : { 4, 5, 6, 7 })
+            ok = ok && (! a.pistes[v].pas[s].on || a.pistes[v].pas[s].roll <= 1);
+    }
+    verifier (ok, "mes regles : kick sur le 1, pas de charley sur le kick, pas de rolls");
+    p.reglerRegles (0); // le choix est garde sur le poste : on le remet a zero
+}
+
 void testFreezeDrop()
 {
     const int64_t mesure = 96000; // 4/4 a 120 bpm, 48 kHz
@@ -855,6 +876,7 @@ int main (int argc, char** argv)
     testCompleter();
     testFreezeDrop();
     testAutourDeMaGrille();
+    testMesRegles();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

@@ -258,7 +258,15 @@ struct Reglages
     uint32_t graineDialogue = 0; // 0 = graine (evolution : le dialogue garde la graine du pattern, comme le prototype)
     int decalage[maxPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
     double courbesVivantes = 0.0; // 0.12 : gestes et variations modulent les courbes CC (0 = courbes du prototype, 1 = normal, 2 = fort)
+    uint32_t regles = 0; // 0.12 : Mes regles (G7), un bit par regle, voir regles::
 };
+
+/** Mes regles (G7 du prototype) : pour tous les styles, sur les notes generees. Ce qui est dessine n'est jamais touche. */
+namespace regles
+{
+enum : uint32_t { kick1 = 1, pasKickSurCaisse = 2, pasHatSurKick = 4, pasGhostAvantCaisse = 8, openHatFin = 16, pasRollHats = 32, pasPercuSur1 = 64 };
+constexpr int nb = 7;
+}
 
 /** Editions 0.2-0.7 -> actuelles. */
 template <typename Ancien>

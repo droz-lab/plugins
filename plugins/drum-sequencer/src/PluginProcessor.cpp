@@ -198,6 +198,9 @@ PluginProcessor::PluginProcessor()
     reserve.ensureSize (65536);
     dds::preparerCourbes (editionsUI, pStyle->load());
     publierEditions();
+    // Mes regles : le choix gardé sur le poste sert de départ (un projet relu garde les siennes)
+    if (auto x = juce::XmlDocument::parse (dossierBibliotheque().getChildFile ("preferences.xml")))
+        reglesActives = static_cast<uint32_t> (x->getIntAttribute ("regles", 0));
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -525,11 +528,26 @@ void PluginProcessor::reglerVie (Jeu& J) const noexcept
     J.vieCourbes = pVieCourbes->load() / 50.0;
     static constexpr int R[] = { 0, 4, 8, 16 };
     J.retour = R[juce::jlimit (0, 3, static_cast<int> (pRetour->load()))];
+    J.regles = reglesActives.load();
+}
+
+void PluginProcessor::reglerRegles (uint32_t m)
+{
+    reglesActives = m;
+    // choix par defaut des prochaines instances, gardé sur le poste
+    const auto f = dossierBibliotheque().getChildFile ("preferences.xml");
+    f.getParentDirectory().createDirectory();
+    juce::XmlElement x ("PREFERENCES");
+    if (auto ancien = juce::XmlDocument::parse (f))
+        x = *ancien;
+    x.setAttribute ("regles", static_cast<int> (m));
+    x.writeTo (f);
 }
 
 void PluginProcessor::Jeu::calculer() noexcept
 {
     r = dds::reglagesDe (x.val, x.decalage, &x.ed);
+    r.regles = regles;
     N = r.pas;
     p = dds::dureePas (N);
     cq = dds::calquesDe (x.val);
@@ -586,6 +604,7 @@ dds::Reglages PluginProcessor::reglages() const
     dds::Calques cq;
     double e = 0.0;
     appliquerVie (pVie->load(), pVieFills->load(), pVieCourbes->load(), r, cq, e);
+    r.regles = reglesActives.load();
     return r;
 }
 
@@ -2204,6 +2223,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (! forcage && ! gelActif)
     {
         const float vies[4] = { pVie->load(), pVieFills->load(), pVieCourbes->load(), pRetour->load() };
+        if (const uint32_t rg = reglesActives.load (std::memory_order_relaxed); rg != reglesVues)
+        {
+            reglesVues = rg;
+            aGenerer = true;
+        }
         if (std::memcmp (vies, vieVue, sizeof (vies)) != 0)
         {
             std::memcpy (vieVue, vies, sizeof (vies));
@@ -2667,6 +2691,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
+    state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
         d << (v > 0 ? " " : "") << decalage[(size_t) v].load();
@@ -2702,6 +2727,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (baseWidth / 2, baseWidth * 2, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
+    if (state.hasProperty ("mes_regles"))
+        reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = tokens.size() == dds::nbPistes ? juce::jlimit (0, 1000000, tokens[v].getIntValue()) : 0;

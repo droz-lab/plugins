@@ -259,6 +259,9 @@ public:
     static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
     std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
+    /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
+    uint32_t mesRegles() const noexcept { return reglesActives.load(); }
+    void reglerRegles (uint32_t m);
 
     // Audio -> interface (valeurs simples seulement)
     std::atomic<double> hostBpm { 0.0 };
@@ -334,11 +337,14 @@ private:
         // 0.12 : Vie (facteur 0..2 sur variation, evolution, fills, courbes) et retour a l'idee (cycles, 0 = jamais)
         double vie = 1.0, vieFills = 1.0, vieCourbes = 1.0;
         int retour = 0;
+        uint32_t regles = 0; // Mes regles (G7)
         void calculer() noexcept;
         /** Motifs joues a la mesure bar : evolution du cycle, puis arc. */
         void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;
     };
     std::array<Jeu, 3> jeux;
+    std::atomic<uint32_t> reglesActives { 0 };
+    uint32_t reglesVues = 0;
     Jeu* jeu = &jeux[0];
     Jeu* avant = &jeux[1];
     Jeu* prochain = &jeux[2];

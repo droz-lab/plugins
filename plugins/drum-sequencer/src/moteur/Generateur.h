@@ -434,6 +434,7 @@ public:
         accentsHats();
         hauteurs();
         dialogue();
+        mesRegles();
     }
 
 private:
@@ -1200,6 +1201,57 @@ private:
                                        : (s == H[nh - 1] ? (hash (seed, v, 942) < 0.5 ? 0 : 2) : m[(k + 1) % 3] + (hash (seed, v, 943) < 0.5 ? 1 : -1));
                 ln[s].pt = static_cast<int8_t> (detail::degre (q, R.gamme));
                 ln[s].aPt = true;
+            }
+        }
+    }
+
+    // Mes regles (applyRules du prototype), apres le dialogue
+    void mesRegles() noexcept
+    {
+        const uint32_t M = R.regles;
+        if (M == 0)
+            return;
+        const auto ok = [&] (int v, int s) { return s < lenV (v) && libre (v, s); };
+        const auto at = [&] (int v, int s) -> Pas* { return s < lenV (v) && on (v, s) ? &L (v)[s] : nullptr; };
+        const auto hit = [&] (int v, int s) { const Pas* x = at (v, s); return x != nullptr && x->prob >= 50; };
+        const auto del = [&] (int v, int s) { if (ok (v, s)) L (v)[s] = Pas {}; };
+        const auto pose = [&] (int v, int s, int vel) {
+            Pas x; x.on = true; x.vel = vel127 (vel); x.prob = 100; x.ecart = 4; x.roll = 1;
+            L (v)[s] = x;
+        };
+        if ((M & regles::kick1) && at (0, 0) == nullptr && ok (0, 0))
+            pose (0, 0, kit.vel[0] > 0 ? kit.vel[0] : 110);
+        for (int s = 0; s < N; ++s)
+        {
+            if ((M & regles::pasKickSurCaisse) && hit (2, s))
+                del (0, s);
+            if ((M & regles::pasHatSurKick) && hit (0, s))
+            {
+                del (4, s);
+                del (5, s);
+            }
+            if ((M & regles::pasGhostAvantCaisse) && hit (2, (s + 1) % N))
+                del (3, s);
+            if (M & regles::pasRollHats)
+                for (int v : { 4, 5, 6, 7 })
+                    if (Pas* x = at (v, s); x != nullptr && x->roll > 1 && ok (v, s))
+                    {
+                        x->roll = 1;
+                        x->span = 1;
+                        x->gl = 0;
+                    }
+        }
+        if (M & regles::pasPercuSur1)
+            for (int v = 8; v < 12; ++v)
+                del (v, 0);
+        if (M & regles::openHatFin)
+        {
+            const int s = N - std::max (1, bt >> 1);
+            if (s >= 0 && ok (6, s))
+            {
+                pose (6, s, arrondi ((kit.vel[6] > 0 ? kit.vel[6] : 100) * 0.85));
+                del (4, s);
+                del (5, s);
             }
         }
     }

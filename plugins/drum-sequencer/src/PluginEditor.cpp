@@ -1235,6 +1235,7 @@ void PadsMemoire::mouseUp (const juce::MouseEvent& e)
     {
         processor.ajouterBanque();
         banque = nbB;
+        processor.banqueVue = banque;
         repaint();
         return;
     }
@@ -1249,6 +1250,7 @@ void PadsMemoire::mouseUp (const juce::MouseEvent& e)
             }
             else
                 banque = k;
+            processor.banqueVue = banque; // les notes MIDI 36 a 51 rappellent la banque affichee
             repaint();
             return;
         }
@@ -2535,6 +2537,35 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     volumeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, "volume_ecoute", volume);
     volume.setDoubleClickReturnValue (true, -12.0);
     addAndMakeVisible (volume);
+    canalCommandes.setTooltip (fr ("Canal des commandes : notes MIDI reçues sur ce canal. 36 à 51 = les 16 mémoires de la banque affichée, "
+                                   "52 = Régénérer, 53 = Drop, 54 = Freeze. 0 = aucune commande. Double-clic : 16."));
+    commandesAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, "canal_commandes", canalCommandes);
+    canalCommandes.setDoubleClickReturnValue (true, 16.0);
+    addAndMakeVisible (canalCommandes);
+    {
+        static const char* textes[dds::regles::nb] = {
+            "Toujours un kick sur le temps 1", "Jamais de kick en même temps que la caisse", "Jamais de charley en même temps que le kick",
+            "Pas de ghost de caisse juste avant la caisse", "Toujours un open hat sur le dernier contretemps", "Pas de rolls de charley",
+            "Pas de percus sur le temps 1" };
+        for (int i = 0; i < dds::regles::nb; ++i)
+        {
+            auto& b = regles[(size_t) i];
+            b.setButtonText (fr (textes[i]));
+            b.setColour (juce::ToggleButton::textColourId, colours::text);
+            b.setColour (juce::ToggleButton::tickColourId, colours::accent);
+            b.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+            b.setTooltip (fr ("Mes règles : pour tous les styles, sur les notes générées. Ce que tu dessines n'est jamais touché. "
+                              "Gardées dans le projet, et sur ce poste pour les prochaines instances."));
+            b.setToggleState ((processor.mesRegles() >> i) & 1u, juce::dontSendNotification);
+            b.onClick = [this] {
+                uint32_t m = 0;
+                for (int k = 0; k < dds::regles::nb; ++k)
+                    m |= regles[(size_t) k].getToggleState() ? (1u << k) : 0u;
+                processor.reglerRegles (m);
+            };
+            addAndMakeVisible (b);
+        }
+    }
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -2561,17 +2592,24 @@ void PanneauPreferences::paint (juce::Graphics& g)
     g.drawText ("SORTIE MIDI", 14, 40, 200, 14, juce::Justification::centredLeft);
     g.setFont (droz::ui::body (11.0f));
     g.drawText ("Canal", 14, 58, 56, 24, juce::Justification::centredLeft);
+    g.drawText ("Commandes", 14, 86, 70, 24, juce::Justification::centredLeft);
     g.setFont (droz::ui::caps (9.0f));
-    g.drawText (fr ("SON D'ÉCOUTE"), 14, 92, 200, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("SON D'ÉCOUTE"), 14, 120, 200, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("MES RÈGLES"), 14, 206, 200, 14, juce::Justification::centredLeft);
+    g.setFont (droz::ui::body (10.0f));
+    g.drawText (fr ("tous les styles, notes générées seulement"), 100, 206, getWidth() - 114, 14, juce::Justification::centredLeft);
 }
 
 void PanneauPreferences::resized()
 {
     fermerB.setBounds (getWidth() - 36, 8, 24, 22);
-    canal.setBounds (72, 58, getWidth() - 86, 24);
-    ecoute.setBounds (14, 110, 80, 24);
-    volume.setBounds (102, 110, getWidth() - 116, 24);
-    visiteB.setBounds (14, 150, getWidth() - 28, 24);
+    canal.setBounds (86, 58, getWidth() - 100, 24);
+    canalCommandes.setBounds (86, 86, getWidth() - 100, 24);
+    ecoute.setBounds (14, 138, 80, 24);
+    volume.setBounds (102, 138, getWidth() - 116, 24);
+    visiteB.setBounds (14, 172, getWidth() - 28, 24);
+    for (int i = 0; i < dds::regles::nb; ++i)
+        regles[(size_t) i].setBounds (10, 224 + i * 22, getWidth() - 20, 22);
 }
 
 //==============================================================================
@@ -3566,7 +3604,7 @@ void Contenu::resized()
     mesureBox.setBounds (786, 56, 80, metrics::row);
     prefsB.setBounds (W - 16 - 76 - 6 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 76 - 6 - 30 - 8 - 120, 56, 120, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 320, 86, 320, 188);
+    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 386);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);
