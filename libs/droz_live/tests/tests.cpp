@@ -237,6 +237,8 @@ int main()
         VERIFIE (std::abs (r.valeurA (8.0, 4.0) - p.valeurA (8.0, 4.0)) < 1.0e-6f);
         r.effacer();
         VERIFIE (r.avancer (0.0, 0.25, 4.0, 0.42f) == 0.42f);
+    }
+
     { // Meneur vivant : un etat laisse par un Cosmogony ferme est ignore
         droz::boson::Lien a;
         a.quitterMeneur (777);
