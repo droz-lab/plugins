@@ -177,6 +177,17 @@ public:
         return false;
     }
 
+    /** Vrai si un Cosmogony publie en ce moment (signe de vie de moins de 2 s). Un etat laisse par un Cosmogony
+        ferme, ou par un test, est ignore : les ecouteurs doivent verifier ceci avant de suivre l'etat. */
+    bool meneurVivant (uint64_t maintenantMs) const noexcept
+    {
+        const auto& s = *seg;
+        if (s.meneur.load (std::memory_order_acquire) == 0)
+            return false;
+        const uint64_t dernier = s.pouls.load (std::memory_order_acquire);
+        return maintenantMs + 100 >= dernier && maintenantMs < dernier + 2000;
+    }
+
     void quitterMeneur (uint64_t instance) noexcept
     {
         uint64_t attendu = instance;
