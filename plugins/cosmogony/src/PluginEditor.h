@@ -7,7 +7,7 @@
 #include <array>
 #include <memory>
 
-class PluginEditor final : public juce::AudioProcessorEditor
+class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor&);
@@ -26,6 +26,16 @@ private:
     static constexpr int nombre = 8;
     std::array<std::unique_ptr<droz::ui::Knob>, nombre> knobs;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, nombre> attachments;
+
+    // Drop (nom de l'univers : Nova) et snapshots (Constellation), banque de 16.
+    juce::TextButton boutonDrop, boutonAnnuler;
+    std::array<juce::TextButton, cosmo::nbSnapshots> cases;
+    juce::ToggleButton avecTonalite;
+    juce::ComboBox fondu;
+    juce::String etat; // ligne d'etat du pied, refaite par le minuteur (fil de l'interface)
+
+    void timerCallback() override;
+    void clicCase (int i);
 
     juce::TooltipWindow tooltips { this }; // affiche les info-bulles des controles
 

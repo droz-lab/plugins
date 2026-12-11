@@ -13,3 +13,12 @@
 - Les 8 reglages en facade existent (energie, tonique, mode, transposition, quantification, montee, respiration, intensite), interface droz::ui en deux rangees de quatre potards.
 - Ils n'agissent encore sur rien : la publication par Boson arrive quand la PR commun droz_live (#234) est fusionnee.
 - Tests communs locaux : 0 echec, 0 alerte.
+
+## 2026-12-11 (3) : moteur, Boson, drops, snapshots
+- `src/Moteur.h` (C++ pur, teste par `tests/moteur_tests.cpp`, ctest `cosmogony_moteur`) : tonalite armee qui tombe a la quantification (immediat, temps, mesure, fin de grille = 4 mesures sans grille, cycle = 8 mesures) ; transport arrete = tout de suite.
+- Drop : la montee part a la mesure suivante, dure `montee` mesures, respiration avant l'impact (energie a moitie), impact pile sur la mesure, une mesure d'impact. Energie poussee de 4 % par point d'intensite. Evenement `impact` envoye par Boson.
+- Snapshots : 16 cases (energie, energie et verrous par bus, tonalite en option, bascule ou glisse 1-8 mesures). Rappel a la quantification, ou a l'impact si un drop est en cours. Un geste sur le potard Energie reprend la main. Gardes dans l'etat du plugin (SNAPSHOTS).
+- Commandes MIDI : 36 drop, 37 annuler, 48 a 63 snapshots 1 a 16.
+- Boson : un seul Cosmogony publie (le premier ; un second reprend si le premier se tait 2 s). Horloge propre quand l'hote ne joue pas.
+- Interface : 8 potards, Drop / Annuler, Avec tonalite, Fondu, 16 cases (clic = rappel, case vide ou Maj+clic = garder). Pied = ce que les autres plugins entendent.
+- Reste : grilles (moteur de Compost, attend Fx), parties et journal, energie par bus a l'ecran, gestes (Pulsar), OSC TouchOSC, extension Bitwig pour le tempo.

@@ -1,0 +1,369 @@
+// Moteur de Cosmogony, en C++ pur (sans JUCE) : ordres quantifies, drops, snapshots, energie par bus.
+// Tout se calcule a partir de la position en noires : meme entree, meme sortie (export = ecoute).
+// Aucune allocation : utilisable dans processBlock.
+#pragma once
+
+#include <droz/boson.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+
+namespace cosmo
+{
+namespace b = droz::boson;
+
+constexpr int nbSnapshots = 16;
+
+/** Les 8 reglages en facade, tels que l'hote les donne. */
+struct Reglages
+{
+    float energie = 0.5f;   // 0 a 1
+    int tonique = 9;        // 0 do ... 11 si
+    int mode = 1;           // b::Mode
+    int transposition = 0;  // -12 a +12
+    int quantif = 2;        // b::Quantif
+    int montee = 4;         // mesures
+    int respiration = 2;    // 0 aucune, 1 croche, 2 temps, 3 deux temps, 4 mesure
+    int intensite = 3;      // 1 a 5
+
+    bool operator== (const Reglages&) const = default;
+};
+
+/** Une photo du live (nom de l'univers : Constellation). */
+struct Snapshot
+{
+    bool plein = false;
+    float energie = 0.5f;
+    std::array<float, b::nbBus> energieBus {};
+    std::array<uint8_t, b::nbBus> verrous {};
+    bool avecTonalite = false;  // option : le snapshot change aussi la tonalite
+    int8_t tonique = 9;
+    uint8_t mode = 1;
+    int8_t transposition = 0;
+    uint8_t fondu = 0;          // 0 = bascule nette ; sinon glisse sur N mesures
+};
+
+/** Ce que le moteur a fait pendant le bloc, pour l'hote ou les tests. */
+struct Sortie
+{
+    bool impact = false;          // l'impact d'un drop est tombe dans ce bloc
+    double positionImpact = 0.0;
+    bool tonaliteChangee = false;
+    int snapshotRappele = -1;
+};
+
+class Moteur
+{
+public:
+    // --- Commandes (fil audio) ---
+
+    /** Premier appel : les reglages s'appliquent tout de suite. Ensuite, un changement de tonalite est arme
+        et tombe a la prochaine frontiere de quantification. */
+    void regler (const Reglages& r) noexcept
+    {
+        if (! initialise)
+        {
+            courant = r;
+            initialise = true;
+            appliquerTonalite (r.tonique, r.mode, r.transposition);
+            return;
+        }
+        // Un geste sur le potard d'energie reprend la main sur le snapshot.
+        if (std::abs (r.energie - courant.energie) > 1e-6f)
+            glisse = false;
+        const bool tonaliteDifferente = r.tonique != courant.tonique || r.mode != courant.mode
+                                        || r.transposition != courant.transposition;
+        courant = r;
+        if (tonaliteDifferente)
+        {
+            tonaliteArmee = true;
+            toniqueArmee = r.tonique;
+            modeArme = r.mode;
+            transpoArmee = r.transposition;
+        }
+    }
+
+    /** Lance un drop : la montee part a la prochaine mesure. Relancer pendant un drop ne fait rien. */
+    void declencherDrop() noexcept
+    {
+        if (drop == b::PhaseDrop::aucun && ! dropDemande)
+            dropDemande = true;
+    }
+
+    /** Annule le drop en cours (avant l'impact). */
+    void annulerDrop() noexcept
+    {
+        dropDemande = false;
+        if (drop == b::PhaseDrop::montee || drop == b::PhaseDrop::respiration)
+            drop = b::PhaseDrop::aucun;
+    }
+
+    /** Garde l'etat courant dans la case i (0 a 15). */
+    void sauverSnapshot (int i, bool avecTonalite, int fondu) noexcept
+    {
+        if (i < 0 || i >= nbSnapshots)
+            return;
+        auto& s = snapshots[(size_t) i];
+        s.plein = true;
+        s.energie = courant.energie;
+        s.energieBus = energieBusVerrouillee;
+        s.verrous = verrous;
+        s.avecTonalite = avecTonalite;
+        s.tonique = (int8_t) tonique;
+        s.mode = (uint8_t) mode;
+        s.transposition = (int8_t) transposition;
+        s.fondu = (uint8_t) std::clamp (fondu, 0, 32);
+    }
+
+    /** Arme le rappel de la case i : il tombe a la quantification, ou a l'impact si un drop est en cours. */
+    void armerSnapshot (int i) noexcept
+    {
+        if (i >= 0 && i < nbSnapshots && snapshots[(size_t) i].plein)
+            snapshotArme = i;
+    }
+
+    void verrouillerBus (int bus, bool verrou, float valeur) noexcept
+    {
+        if (bus < 0 || bus >= b::nbBus)
+            return;
+        verrous[(size_t) bus] = verrou ? 1 : 0;
+        energieBusVerrouillee[(size_t) bus] = std::clamp (valeur, 0.0f, 1.0f);
+    }
+
+    // --- Avancer le temps ---
+
+    /** Avance de [debut, fin) en noires. noiresParMesure : 4 en 4/4, 3 en 3/4, 3.5 en 7/8. */
+    Sortie avancer (double debut, double fin, double noiresParMesure, bool enLecture, double bpm) noexcept
+    {
+        Sortie out;
+        mesure = noiresParMesure > 0.0 ? noiresParMesure : 4.0;
+        position = fin;
+        tempo = bpm;
+        lecture = enLecture;
+
+        // Saut en arriere (boucle de l'hote, retour au debut) : on reprend a la nouvelle position.
+        if (fin < debut)
+            debut = fin;
+
+        // 1. Ordres de tonalite
+        if (tonaliteArmee)
+        {
+            double t = 0.0;
+            if (frontiere (debut, fin, (b::Quantif) courant.quantif, t))
+            {
+                appliquerTonalite (toniqueArmee, modeArme, transpoArmee);
+                tonaliteArmee = false;
+                out.tonaliteChangee = true;
+            }
+        }
+
+        // 2. Drop demande : la montee commence a la prochaine mesure (ou tout de suite si on y est pile).
+        if (dropDemande)
+        {
+            const double debutMontee = std::ceil (debut / mesure - 1e-9) * mesure;
+            if (debutMontee < fin || ! lecture)
+            {
+                const double depart = lecture ? debutMontee : debut;
+                impactPrevu = depart + std::clamp (courant.montee, 1, 32) * mesure;
+                monteeDepart = depart;
+                monteeMesures = (uint8_t) std::clamp (courant.montee, 1, 32);
+                respirationFigee = courant.respiration;
+                intensiteFigee = std::clamp (courant.intensite, 1, 5);
+                drop = b::PhaseDrop::montee;
+                dropDemande = false;
+            }
+        }
+
+        // 3. Phases du drop
+        if (drop == b::PhaseDrop::montee || drop == b::PhaseDrop::respiration)
+        {
+            const double debutRespiration = impactPrevu - dureeRespiration (respirationFigee);
+            if (fin > debutRespiration && respirationFigee > 0)
+                drop = b::PhaseDrop::respiration;
+            if (fin > impactPrevu || (fin >= impactPrevu && debut < impactPrevu))
+            {
+                drop = b::PhaseDrop::impact;
+                finImpact = impactPrevu + mesure;
+                out.impact = true;
+                out.positionImpact = impactPrevu;
+                // Un snapshot arme pendant le drop tombe sur l'impact (Nova).
+                if (snapshotArme >= 0)
+                {
+                    rappeler (snapshotArme, impactPrevu);
+                    out.snapshotRappele = snapshotArme;
+                    snapshotArme = -1;
+                }
+            }
+        }
+        else if (drop == b::PhaseDrop::impact && fin >= finImpact)
+        {
+            drop = b::PhaseDrop::aucun;
+        }
+
+        // 4. Snapshot arme hors drop : a la quantification.
+        if (snapshotArme >= 0 && drop == b::PhaseDrop::aucun && ! dropDemande)
+        {
+            double t = 0.0;
+            if (frontiere (debut, fin, (b::Quantif) courant.quantif, t))
+            {
+                rappeler (snapshotArme, t);
+                out.snapshotRappele = snapshotArme;
+                snapshotArme = -1;
+            }
+        }
+
+        // 5. Glissement d'un snapshot
+        if (glisse)
+        {
+            const double p = std::clamp ((fin - glisseDepart) / std::max (1e-9, glisseFin - glisseDepart), 0.0, 1.0);
+            energieBase = glisseDe + (float) p * (glisseVers - glisseDe);
+            // Arrive au bout, l'energie du snapshot reste tenue (glisse reste vrai) jusqu'au prochain geste.
+        }
+        return out;
+    }
+
+    // --- Lecture ---
+
+    /** Energie generale entendue : le reglage (ou le snapshot qui glisse), poussee pendant la montee et a l'impact. */
+    float energieEffective() const noexcept
+    {
+        const float base = glisse ? energieBase : courant.energie;
+        const float force = 0.04f * (float) intensiteFigee; // 1 : +4 %, 5 : +20 %
+        float poussee = 0.0f;
+        if (drop == b::PhaseDrop::montee)
+            poussee = force * (float) std::clamp ((position - monteeDepart) / std::max (1e-9, impactPrevu - monteeDepart), 0.0, 1.0);
+        else if (drop == b::PhaseDrop::respiration)
+            poussee = -0.5f * base; // le vide avant l'impact
+        else if (drop == b::PhaseDrop::impact)
+            poussee = force;
+        return std::clamp (base + poussee, 0.0f, 1.0f);
+    }
+
+    /** Remplit l'etat Boson (sans le numero, que le Lien pose). */
+    void remplir (b::Etat& e) const noexcept
+    {
+        e.tonique = (int8_t) tonique;
+        e.mode = (b::Mode) mode;
+        e.transposition = (int8_t) transposition;
+        e.lecture = lecture ? 1 : 0;
+        e.energie = energieEffective();
+        for (size_t i = 0; i < (size_t) b::nbBus; ++i)
+            e.energieBus[i] = verrous[i] ? energieBusVerrouillee[i] : e.energie;
+        e.drop = drop;
+        e.monteeMesures = drop == b::PhaseDrop::aucun ? (uint8_t) std::clamp (courant.montee, 1, 32) : monteeMesures;
+        e.respiration = (uint8_t) std::clamp (courant.respiration, 0, 4);
+        e.intensite = (uint8_t) std::clamp (courant.intensite, 1, 5);
+        e.snapshotArme = (int16_t) snapshotArme;
+        e.snapshotCourant = (int16_t) snapshotCourant;
+        e.mesureImpact = drop == b::PhaseDrop::aucun ? 0.0 : impactPrevu;
+        e.positionNoires = position;
+        e.tempo = tempo;
+    }
+
+    int toniqueCourante() const noexcept { return tonique; }
+    int modeCourant() const noexcept { return mode; }
+    int transpositionCourante() const noexcept { return transposition; }
+    b::PhaseDrop phaseDrop() const noexcept { return drop; }
+    bool tonaliteEnAttente() const noexcept { return tonaliteArmee; }
+    int snapshotEnAttente() const noexcept { return snapshotArme; }
+    int snapshotActuel() const noexcept { return snapshotCourant; }
+    bool verrou (int bus) const noexcept { return verrous[(size_t) bus] != 0; }
+    float energieBus (int bus) const noexcept { return energieBusVerrouillee[(size_t) bus]; }
+    const std::array<Snapshot, nbSnapshots>& tousSnapshots() const noexcept { return snapshots; }
+    void chargerSnapshots (const std::array<Snapshot, nbSnapshots>& s) noexcept { snapshots = s; }
+
+private:
+    static double dureeRespiration (int r) noexcept
+    {
+        switch (r)
+        {
+            case 1: return 0.5;
+            case 2: return 1.0;
+            case 3: return 2.0;
+            case 4: return 4.0; // une mesure de 4/4 ; volontairement fixe pour rester lisible
+            default: return 0.0;
+        }
+    }
+
+    /** Vrai si une frontiere de la quantification tombe dans [debut, fin) ; t = sa position.
+        Transport arrete : l'ordre tombe tout de suite. */
+    bool frontiere (double debut, double fin, b::Quantif q, double& t) const noexcept
+    {
+        if (! lecture || q == b::Quantif::immediat)
+        {
+            t = debut;
+            return true;
+        }
+        double pas = 1.0;
+        switch (q)
+        {
+            case b::Quantif::temps: pas = 1.0; break;
+            case b::Quantif::mesure: pas = mesure; break;
+            case b::Quantif::finGrille: pas = mesure * 4.0; break; // sans grille active : 4 mesures
+            case b::Quantif::cycle: pas = mesure * 8.0; break;
+            case b::Quantif::immediat: break;
+        }
+        t = std::ceil (debut / pas - 1e-9) * pas;
+        return t < fin;
+    }
+
+    void appliquerTonalite (int t, int m, int tr) noexcept
+    {
+        tonique = std::clamp (t, 0, 11);
+        mode = std::clamp (m, 0, 7);
+        transposition = std::clamp (tr, -12, 12);
+    }
+
+    void rappeler (int i, double depuis) noexcept
+    {
+        const auto& s = snapshots[(size_t) i];
+        snapshotCourant = i;
+        verrous = s.verrous;
+        energieBusVerrouillee = s.energieBus;
+        if (s.avecTonalite)
+            appliquerTonalite (s.tonique, s.mode, s.transposition);
+        if (s.fondu > 0 && lecture)
+        {
+            glisseDe = glisse ? energieBase : courant.energie;
+            glisse = true;
+            glisseVers = s.energie;
+            glisseDepart = depuis;
+            glisseFin = depuis + s.fondu * mesure;
+            energieBase = glisseDe;
+        }
+        else
+        {
+            glisse = true; // l'energie du snapshot remplace le reglage jusqu'au prochain geste sur le potard
+            glisseDe = glisseVers = energieBase = s.energie;
+            glisseDepart = glisseFin = depuis;
+        }
+    }
+
+    Reglages courant {};
+    bool initialise = false;
+
+    int tonique = 9, mode = 1, transposition = 0;
+    bool tonaliteArmee = false;
+    int toniqueArmee = 9, modeArme = 1, transpoArmee = 0;
+
+    b::PhaseDrop drop = b::PhaseDrop::aucun;
+    bool dropDemande = false;
+    double impactPrevu = 0.0, monteeDepart = 0.0, finImpact = 0.0;
+    uint8_t monteeMesures = 4;
+    int respirationFigee = 2, intensiteFigee = 3;
+
+    std::array<Snapshot, nbSnapshots> snapshots {};
+    int snapshotArme = -1, snapshotCourant = -1;
+    bool glisse = false;
+    float glisseDe = 0.5f, glisseVers = 0.5f, energieBase = 0.5f;
+    double glisseDepart = 0.0, glisseFin = 0.0;
+
+    std::array<uint8_t, b::nbBus> verrous {};
+    std::array<float, b::nbBus> energieBusVerrouillee { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
+
+    double position = 0.0, mesure = 4.0, tempo = 120.0;
+    bool lecture = false;
+};
+} // namespace cosmo

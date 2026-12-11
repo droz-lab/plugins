@@ -10,7 +10,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         { "tonique", "Tonique", "La tonalité de tout le live, appliquée à la quantification choisie.", "" },
         { "mode", "Mode", "La couleur de la gamme suivie par les générateurs.", "" },
         { "transposition", "Transposition", "Tout le live monte ou descend d'un geste, en demi-tons.", " dt" },
-        { "quantification", "Quantification", "Quand un ordre armé tombe : tout de suite, au temps, à la mesure, en fin de grille ou de cycle.", "" },
+        { "quantification", "Quantif.", "Quand un ordre armé tombe : tout de suite, au temps, à la mesure, en fin de grille ou de cycle.", "" },
         { "montee", "Montée", "Longueur de la montée avant l'impact d'un drop, en mesures.", " mes" },
         { "respiration", "Respiration", "Le vide juste avant l'impact.", "" },
         { "intensite", "Intensité", "Force du drop : 1 très léger, 3 naturel, 5 abusé.", "" },
@@ -24,6 +24,34 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (*knobs[(size_t) i]);
     }
 
+    const auto u8 = [] (const char* t) { return juce::String::fromUTF8 (t); };
+    boutonDrop.setButtonText ("Drop");
+    boutonDrop.setTooltip (u8 ("Lance un drop : la montée part à la prochaine mesure, puis la respiration et l'impact. Note MIDI 36 (do 1)."));
+    boutonDrop.onClick = [this] { processor.envoyer ({ PluginProcessor::Ordre::drop }); };
+    boutonAnnuler.setButtonText ("Annuler");
+    boutonAnnuler.setTooltip (u8 ("Annule le drop avant l'impact. Note MIDI 37."));
+    boutonAnnuler.onClick = [this] { processor.envoyer ({ PluginProcessor::Ordre::annulerDrop }); };
+    addAndMakeVisible (boutonDrop);
+    addAndMakeVisible (boutonAnnuler);
+
+    for (int i = 0; i < cosmo::nbSnapshots; ++i)
+    {
+        auto& b = cases[(size_t) i];
+        b.setButtonText (juce::String (i + 1));
+        b.setTooltip (u8 ("Snapshot ") + juce::String (i + 1)
+                      + u8 (". Clic : rappel à la quantification (ou à l'impact pendant un drop). Case vide ou Maj+clic : garder l'état actuel ici. Note MIDI ")
+                      + juce::String (48 + i) + ".");
+        b.onClick = [this, i] { clicCase (i); };
+        addAndMakeVisible (b);
+    }
+    avecTonalite.setButtonText (u8 ("Avec tonalité"));
+    avecTonalite.setTooltip (u8 ("Les snapshots gardés à partir de maintenant changent aussi la tonalité quand on les rappelle."));
+    addAndMakeVisible (avecTonalite);
+    fondu.addItemList ({ "Bascule nette", "Glisse 1 mesure", "Glisse 2 mesures", "Glisse 4 mesures", "Glisse 8 mesures" }, 1);
+    fondu.setSelectedId (1, juce::dontSendNotification);
+    fondu.setTooltip (u8 ("Comment les prochains snapshots gardés arrivent : d'un coup, ou en glissant sur quelques mesures."));
+    addAndMakeVisible (fondu);
+
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
 
@@ -31,9 +59,59 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // et resized() ecraserait la taille gardee. Piege verifie par le test "interface".
     const int width = processor.editorWidth.load(), height = processor.editorHeight.load();
     setResizable (true, true);
-    setResizeLimits (480, 300, 1600, 1200);
+    setResizeLimits (720, 400, 1600, 1200);
     setSize (width, height);
     ready = true;
+    timerCallback();
+    startTimerHz (15);
+}
+
+void PluginEditor::clicCase (int i)
+{
+    const bool pleine = (processor.snapshotsPleins.load() >> i) & 1u;
+    if (! pleine || juce::ModifierKeys::getCurrentModifiers().isShiftDown())
+    {
+        static const uint8_t mesures[] = { 0, 1, 2, 4, 8 };
+        PluginProcessor::Commande c { PluginProcessor::Ordre::sauverSnapshot, (int8_t) i, (int8_t) (avecTonalite.getToggleState() ? 1 : 0),
+                                      mesures[juce::jlimit (0, 4, fondu.getSelectedItemIndex())] };
+        processor.envoyer (c);
+    }
+    else
+        processor.envoyer ({ PluginProcessor::Ordre::armerSnapshot, (int8_t) i });
+}
+
+void PluginEditor::timerCallback()
+{
+    const auto u8 = [] (const char* t) { return juce::String::fromUTF8 (t); };
+    const uint32_t pleins = processor.snapshotsPleins.load();
+    const int arme = processor.snapshotArme.load(), courant = processor.snapshotCourant.load();
+    for (int i = 0; i < cosmo::nbSnapshots; ++i)
+    {
+        auto& b = cases[(size_t) i];
+        b.setToggleState (i == courant || (i == arme && (juce::Time::getMillisecondCounter() / 250) % 2 == 0), juce::dontSendNotification);
+        b.setAlpha (((pleins >> i) & 1u) ? 1.0f : 0.45f);
+    }
+    const int phase = processor.phaseDrop.load();
+    boutonDrop.setToggleState (phase != 0, juce::dontSendNotification);
+
+    static const char* notes[] = { "Do", "Do♯", "Ré", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si" };
+    static const char* modes[] = { "majeur", "mineur", "dorien", "phrygien", "lydien", "mixolydien", "locrien", "mineur harmonique" };
+    static const char* phases[] = { "", "montée", "respiration", "impact" };
+    juce::String s = u8 (notes[juce::jlimit (0, 11, processor.toniqueEntendue.load())]) + " " + modes[juce::jlimit (0, 7, processor.modeEntendu.load())];
+    if (const int t = processor.transpoEntendue.load(); t != 0)
+        s << (t > 0 ? " +" : " ") << t;
+    if (processor.tonaliteEnAttente.load())
+        s << u8 (" (changement armé)");
+    s << u8 ("  ·  énergie ") << juce::roundToInt (processor.energieEntendue.load() * 100.0f) << " %";
+    if (phase > 0 && phase < 4)
+        s << "  ·  drop : " << u8 (phases[phase]);
+    s << "  ·  Boson : " << (processor.meneur.load() ? u8 ("publie") : u8 ("un autre Cosmogony mène"))
+      << (processor.bosonPartage() ? "" : u8 (" (local)"));
+    if (s != etat)
+    {
+        etat = s;
+        repaint (getLocalBounds().removeFromBottom (droz::ui::metrics::footer));
+    }
 }
 
 PluginEditor::~PluginEditor()
@@ -50,8 +128,8 @@ void PluginEditor::paint (juce::Graphics& g)
     if (name.startsWithIgnoreCase ("droz "))
         name = name.substring (5);
     auto area = droz::ui::drawHeader (g, getLocalBounds(), name, JucePlugin_VersionString);
-    // Pied : la description de plugin.json. A remplacer par un etat utile (tempo, aide) quand le plugin en a un.
-    droz::ui::drawFooter (g, area, juce::String::fromUTF8 (JucePlugin_Desc));
+    // Pied : ce que les autres plugins entendent (tonalite, energie, drop, Boson).
+    droz::ui::drawFooter (g, area, etat);
 }
 
 void PluginEditor::resized()
@@ -67,11 +145,31 @@ void PluginEditor::resized()
     area.removeFromTop (m::header);
     area.removeFromBottom (m::footer);
     area = area.reduced (m::margin);
-    // Deux rangees de quatre potards.
-    const int largeur = area.getWidth() / 4, hauteur = area.getHeight() / 2;
+
+    // Rangee 1 : les 8 reglages.
+    auto haut = area.removeFromTop (m::knobHeight);
+    const int largeur = haut.getWidth() / nombre;
     for (int i = 0; i < nombre; ++i)
+        knobs[(size_t) i]->setBounds (haut.removeFromLeft (largeur).withSizeKeepingCentre (juce::jmin (largeur, m::knobWidth), m::knobHeight));
+
+    // Rangee 2 : drop.
+    area.removeFromTop (m::gap);
+    auto ligne = area.removeFromTop (m::row);
+    boutonDrop.setBounds (ligne.removeFromLeft (120));
+    ligne.removeFromLeft (m::gap);
+    boutonAnnuler.setBounds (ligne.removeFromLeft (96));
+    fondu.setBounds (ligne.removeFromRight (160));
+    ligne.removeFromRight (m::gap);
+    avecTonalite.setBounds (ligne.removeFromRight (140));
+
+    // Rangees 3 et 4 : les 16 snapshots, deux fois huit.
+    area.removeFromTop (m::gap);
+    const int l = (area.getWidth() - 7 * m::gap / 2) / 8;
+    for (int i = 0; i < cosmo::nbSnapshots; ++i)
     {
-        juce::Rectangle<int> cellule (area.getX() + (i % 4) * largeur, area.getY() + (i / 4) * hauteur, largeur, hauteur);
-        knobs[(size_t) i]->setBounds (cellule.withSizeKeepingCentre (juce::jmin (largeur, m::knobWidth), juce::jmin (hauteur, m::knobHeight)));
+        const int x = area.getX() + (i % 8) * (l + m::gap / 2);
+        const int y = area.getY() + (i / 8) * (m::row * 2 + m::gap / 2);
+        cases[(size_t) i].setBounds (x, y, l, m::row * 2);
     }
+
 }

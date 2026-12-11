@@ -13,6 +13,75 @@ PluginProcessor::PluginProcessor()
       apvts (*this, nullptr, "ETAT", createLayout())
 {
     energie = apvts.getRawParameterValue ("energie");
+    const char* ids[7] = { "tonique", "mode", "transposition", "quantification", "montee", "respiration", "intensite" };
+    for (int i = 0; i < 7; ++i)
+        p[i] = apvts.getRawParameterValue (ids[i]);
+
+    // Identifiant de cette instance, pour l'election du meneur Boson (un seul Cosmogony publie).
+    instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u;
+}
+
+PluginProcessor::~PluginProcessor()
+{
+    lien.quitterMeneur (instance);
+}
+
+bool PluginProcessor::envoyer (const Commande& c) noexcept
+{
+    const auto scope = fileCommandes.write (1);
+    if (scope.blockSize1 + scope.blockSize2 == 0)
+        return false;
+    commandes[(size_t) (scope.blockSize1 > 0 ? scope.startIndex1 : scope.startIndex2)] = c;
+    return true;
+}
+
+cosmo::Reglages PluginProcessor::lireReglages() const noexcept
+{
+    cosmo::Reglages r;
+    r.energie = energie->load() * 0.01f;
+    r.tonique = juce::roundToInt (p[0]->load());
+    r.mode = juce::roundToInt (p[1]->load());
+    r.transposition = juce::roundToInt (p[2]->load());
+    r.quantif = juce::roundToInt (p[3]->load());
+    r.montee = juce::roundToInt (p[4]->load());
+    r.respiration = juce::roundToInt (p[5]->load());
+    r.intensite = juce::roundToInt (p[6]->load());
+    return r;
+}
+
+void PluginProcessor::executer (const Commande& c) noexcept
+{
+    switch (c.ordre)
+    {
+        case Ordre::drop: moteur.declencherDrop(); break;
+        case Ordre::annulerDrop: moteur.annulerDrop(); break;
+        case Ordre::sauverSnapshot:
+            moteur.sauverSnapshot (c.index, c.option != 0, c.fondu);
+            snapshotsAPublier = true;
+            break;
+        case Ordre::armerSnapshot: moteur.armerSnapshot (c.index); break;
+        case Ordre::verrouBus: moteur.verrouillerBus (c.index, c.option != 0, c.valeur); break;
+    }
+}
+
+void PluginProcessor::echangerSnapshots() noexcept
+{
+    // Seulement un essai de verrou : si l'interface le tient, on reessaie au bloc suivant.
+    const juce::SpinLock::ScopedTryLockType essai (verrouSnapshots);
+    if (! essai.isLocked())
+        return;
+    if (snapshotsArrives.exchange (false))
+        moteur.chargerSnapshots (snapshotsEntrants);
+    if (snapshotsAPublier)
+    {
+        copieSnapshots = moteur.tousSnapshots();
+        snapshotsAPublier = false;
+    }
+    uint32_t bits = 0;
+    for (int i = 0; i < cosmo::nbSnapshots; ++i)
+        if (moteur.tousSnapshots()[(size_t) i].plein)
+            bits |= 1u << i;
+    snapshotsPleins = bits;
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -46,8 +115,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     return layout;
 }
 
-void PluginProcessor::prepareToPlay (double sampleRate, int)
+void PluginProcessor::prepareToPlay (double rate, int)
 {
+    sampleRate = rate > 0.0 ? rate : 48000.0;
     energieLissee.reset (sampleRate, 50.0f);
     energieLissee.snap (energie->load() * 0.01f);
 }
@@ -61,16 +131,87 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
 
     // Cosmogony ne produit pas de son : la sortie audio reste muette.
     buffer.clear();
-    // Les notes recues serviront aux commandes (Launchpad, pedalier) ; pour l'instant on ne renvoie rien.
-    midi.clear();
 
-    // Energie lissee : c'est elle qui sera publiee aux autres plugins par Boson (PR commun droz_live).
-    energieLissee.setTarget (energie->load() * 0.01f);
-    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    // 1. Commandes : notes MIDI (36 drop, 37 annuler, 48 a 63 snapshots 1 a 16), puis l'interface.
+    for (const auto m : midi)
+    {
+        const auto msg = m.getMessage();
+        if (! msg.isNoteOn())
+            continue;
+        const int note = msg.getNoteNumber();
+        if (note == 36) moteur.declencherDrop();
+        else if (note == 37) moteur.annulerDrop();
+        else if (note >= 48 && note < 48 + cosmo::nbSnapshots) moteur.armerSnapshot (note - 48);
+    }
+    midi.clear();
+    {
+        const auto scope = fileCommandes.read (fileCommandes.getNumReady());
+        for (int i = 0; i < scope.blockSize1; ++i) executer (commandes[(size_t) (scope.startIndex1 + i)]);
+        for (int i = 0; i < scope.blockSize2; ++i) executer (commandes[(size_t) (scope.startIndex2 + i)]);
+    }
+    echangerSnapshots();
+
+    // 2. Position : celle de l'hote s'il joue, sinon notre horloge au dernier tempo connu.
+    bool lecture = false;
+    double debut = horloge, noiresParMesure = 4.0;
+    if (auto* ph = getPlayHead())
+        if (const auto pos = ph->getPosition())
+        {
+            if (const auto bpm = pos->getBpm()) dernierTempo = juce::jlimit (20.0, 999.0, *bpm);
+            if (const auto sig = pos->getTimeSignature())
+                if (sig->numerator > 0 && sig->denominator > 0)
+                    noiresParMesure = 4.0 * sig->numerator / sig->denominator;
+            if (pos->getIsPlaying())
+                if (const auto ppq = pos->getPpqPosition())
+                {
+                    lecture = true;
+                    debut = *ppq;
+                }
+        }
+    const double fin = debut + n * dernierTempo / (60.0 * sampleRate);
+    horloge = fin;
+
+    // 3. Moteur
+    moteur.regler (lireReglages());
+    const auto sortie = moteur.avancer (debut, fin, noiresParMesure, lecture, dernierTempo);
+
+    energieLissee.setTarget (moteur.energieEffective());
+    for (int i = 0; i < n; ++i)
         energieLissee.next();
+
+    // 4. Boson : seul le meneur publie.
+    const bool estMeneur = lien.devenirMeneur (instance, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    if (estMeneur)
+    {
+        droz::boson::Etat e;
+        moteur.remplir (e);
+        e.energie = energieLissee.current();
+        lien.publier (e);
+        if (sortie.impact)
+        {
+            droz::boson::Evenement ev;
+            ev.type = droz::boson::TypeEvenement::impact;
+            ev.source = droz::boson::Source::cosmogony;
+            ev.valeur = (uint8_t) juce::jlimit (1, 5, juce::roundToInt (p[6]->load()));
+            ev.positionNoires = sortie.positionImpact;
+            lien.envoyer (ev);
+        }
+    }
+
+    // 5. Pour l'interface
+    meneur = estMeneur;
+    phaseDrop = (int) moteur.phaseDrop();
+    snapshotArme = moteur.snapshotEnAttente();
+    snapshotCourant = moteur.snapshotActuel();
+    toniqueEntendue = moteur.toniqueCourante();
+    modeEntendu = moteur.modeCourant();
+    transpoEntendue = moteur.transpositionCourante();
+    tonaliteEnAttente = moteur.tonaliteEnAttente();
+    energieEntendue = energieLissee.current();
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
@@ -85,6 +226,38 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
 
+    std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
+    {
+        const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+        snaps = snapshotsArrives.load() ? snapshotsEntrants : copieSnapshots;
+    }
+    state.removeChild (state.getChildWithName ("SNAPSHOTS"), nullptr);
+    juce::ValueTree liste ("SNAPSHOTS");
+    for (int i = 0; i < cosmo::nbSnapshots; ++i)
+    {
+        const auto& s = snaps[(size_t) i];
+        if (! s.plein)
+            continue;
+        juce::ValueTree v ("SNAPSHOT");
+        v.setProperty ("case", i, nullptr);
+        v.setProperty ("energie", s.energie, nullptr);
+        juce::String bus, verrous;
+        for (int b = 0; b < droz::boson::nbBus; ++b)
+        {
+            bus << juce::String (s.energieBus[(size_t) b], 4) << (b < droz::boson::nbBus - 1 ? " " : "");
+            verrous << (s.verrous[(size_t) b] ? "1" : "0");
+        }
+        v.setProperty ("bus", bus, nullptr);
+        v.setProperty ("verrous", verrous, nullptr);
+        v.setProperty ("avec_tonalite", s.avecTonalite, nullptr);
+        v.setProperty ("tonique", s.tonique, nullptr);
+        v.setProperty ("mode", s.mode, nullptr);
+        v.setProperty ("transposition", s.transposition, nullptr);
+        v.setProperty ("fondu", s.fondu, nullptr);
+        liste.appendChild (v, nullptr);
+    }
+    state.appendChild (liste, nullptr);
+
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -97,8 +270,39 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     auto state = juce::ValueTree::fromXml (*xml);
     // Ici : convertir les anciens formats si state["version_etat"] < stateVersion.
-    editorWidth = juce::jlimit (320, 1600, static_cast<int> (state.getProperty ("largeur", 720)));
-    editorHeight = juce::jlimit (200, 1200, static_cast<int> (state.getProperty ("hauteur", 340)));
+    editorWidth = juce::jlimit (320, 1600, static_cast<int> (state.getProperty ("largeur", 800)));
+    editorHeight = juce::jlimit (200, 1200, static_cast<int> (state.getProperty ("hauteur", 420)));
+
+    std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps {};
+    const auto liste = state.getChildWithName ("SNAPSHOTS");
+    for (const auto& v : liste)
+    {
+        const int i = (int) v.getProperty ("case", -1);
+        if (i < 0 || i >= cosmo::nbSnapshots)
+            continue; // case illisible : ignoree
+        auto& s = snaps[(size_t) i];
+        s.plein = true;
+        s.energie = juce::jlimit (0.0f, 1.0f, (float) v.getProperty ("energie", 0.5f));
+        const auto bus = juce::StringArray::fromTokens (v.getProperty ("bus").toString(), " ", "");
+        const auto verrous = v.getProperty ("verrous").toString();
+        for (int b = 0; b < droz::boson::nbBus; ++b)
+        {
+            s.energieBus[(size_t) b] = b < bus.size() ? juce::jlimit (0.0f, 1.0f, bus[b].getFloatValue()) : 0.5f;
+            s.verrous[(size_t) b] = verrous[b] == '1' ? 1 : 0;
+        }
+        s.avecTonalite = (bool) v.getProperty ("avec_tonalite", false);
+        s.tonique = (int8_t) juce::jlimit (0, 11, (int) v.getProperty ("tonique", 9));
+        s.mode = (uint8_t) juce::jlimit (0, 7, (int) v.getProperty ("mode", 1));
+        s.transposition = (int8_t) juce::jlimit (-12, 12, (int) v.getProperty ("transposition", 0));
+        s.fondu = (uint8_t) juce::jlimit (0, 32, (int) v.getProperty ("fondu", 0));
+    }
+    {
+        const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+        snapshotsEntrants = snaps;
+        copieSnapshots = snaps;
+        snapshotsArrives = true;
+    }
+    state.removeChild (liste, nullptr);
     apvts.replaceState (state);
 }
 

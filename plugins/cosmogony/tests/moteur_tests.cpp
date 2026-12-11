@@ -1,0 +1,131 @@
+// Tests du moteur de Cosmogony (C++ pur). Lances par ctest sous le nom cosmogony_moteur.
+#include "Moteur.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace
+{
+int echecs = 0;
+
+void verifier (bool ok, const char* nom)
+{
+    std::printf ("  %s  %s\n", ok ? "OK   " : "ECHEC", nom);
+    if (! ok)
+        ++echecs;
+}
+
+/** Joue de debut a fin par blocs de 0.1 noire ; renvoie la derniere sortie qui a vu un impact. */
+cosmo::Sortie jouer (cosmo::Moteur& m, double& pos, double jusqua, bool lecture = true, double mesure = 4.0)
+{
+    cosmo::Sortie vue;
+    while (pos < jusqua - 1e-9)
+    {
+        const double fin = std::min (jusqua, pos + 0.1);
+        const auto s = m.avancer (pos, fin, mesure, lecture, 120.0);
+        if (s.impact) vue.impact = true, vue.positionImpact = s.positionImpact;
+        if (s.tonaliteChangee) vue.tonaliteChangee = true;
+        if (s.snapshotRappele >= 0) vue.snapshotRappele = s.snapshotRappele;
+        pos = fin;
+    }
+    return vue;
+}
+} // namespace
+
+int main()
+{
+    using namespace cosmo;
+    std::printf ("Moteur de Cosmogony\n");
+
+    { // Tonalite quantifiee a la mesure
+        Moteur m; double pos = 0.0;
+        Reglages r; m.regler (r);
+        jouer (m, pos, 1.0);
+        r.tonique = 2; m.regler (r);
+        jouer (m, pos, 3.9);
+        verifier (m.toniqueCourante() == 9 && m.tonaliteEnAttente(), "tonalite armee, pas encore tombee avant la mesure");
+        jouer (m, pos, 4.2);
+        verifier (m.toniqueCourante() == 2 && ! m.tonaliteEnAttente(), "tonalite tombee sur la mesure 2");
+    }
+    { // Immediat, et transport arrete
+        Moteur m; double pos = 0.0;
+        Reglages r; r.quantif = 0; m.regler (r);
+        r.mode = 0; m.regler (r);
+        jouer (m, pos, 0.1);
+        verifier (m.modeCourant() == 0, "quantification immediate");
+        Moteur m2; double p2 = 0.3; Reglages r2; m2.regler (r2);
+        r2.transposition = 5; m2.regler (r2);
+        jouer (m2, p2, 0.4, false);
+        verifier (m2.transpositionCourante() == 5, "transport arrete : l'ordre tombe tout de suite");
+    }
+    { // Drop : montee de 2 mesures, respiration d'un temps, impact sur la mesure
+        Moteur m; double pos = 0.0;
+        Reglages r; r.montee = 2; r.respiration = 2; m.regler (r);
+        jouer (m, pos, 1.5);
+        m.declencherDrop();
+        jouer (m, pos, 2.0);
+        verifier (m.phaseDrop() == b::PhaseDrop::aucun, "drop : attend la mesure suivante");
+        jouer (m, pos, 4.3);
+        verifier (m.phaseDrop() == b::PhaseDrop::montee, "drop : montee partie a la mesure 2");
+        const float eDebut = m.energieEffective();
+        jouer (m, pos, 10.5);
+        verifier (m.energieEffective() > eDebut, "drop : l'energie monte pendant la montee");
+        jouer (m, pos, 11.2);
+        verifier (m.phaseDrop() == b::PhaseDrop::respiration, "drop : respiration un temps avant l'impact");
+        verifier (m.energieEffective() < 0.3f, "drop : le vide pendant la respiration");
+        const auto s = jouer (m, pos, 12.2);
+        verifier (s.impact && std::abs (s.positionImpact - 12.0) < 1e-9, "drop : impact pile sur la mesure 4 (noire 12)");
+        verifier (m.phaseDrop() == b::PhaseDrop::impact && m.energieEffective() > 0.5f, "drop : energie poussee a l'impact");
+        jouer (m, pos, 16.2);
+        verifier (m.phaseDrop() == b::PhaseDrop::aucun, "drop : fini une mesure apres l'impact");
+    }
+    { // Snapshot rappele a l'impact
+        Moteur m; double pos = 0.0;
+        Reglages r; r.energie = 0.8f; r.montee = 1; m.regler (r);
+        m.verrouillerBus (0, true, 0.2f);
+        m.sauverSnapshot (3, false, 0);
+        r.energie = 0.3f; m.regler (r);
+        m.verrouillerBus (0, false, 0.0f);
+        jouer (m, pos, 0.5);
+        m.declencherDrop();
+        m.armerSnapshot (3);
+        jouer (m, pos, 4.5);
+        verifier (m.snapshotEnAttente() == 3, "snapshot arme pendant le drop : attend l'impact");
+        const auto s = jouer (m, pos, 8.1);
+        verifier (s.impact && s.snapshotRappele == 3 && m.snapshotActuel() == 3, "snapshot rappele sur l'impact");
+        b::Etat e; m.remplir (e);
+        verifier (m.verrou (0) && std::abs (e.energieBus[0] - 0.2f) < 1e-6f, "snapshot : verrou de bus retrouve");
+        jouer (m, pos, 13.0);
+        verifier (std::abs (m.energieEffective() - 0.8f) < 1e-6f, "snapshot : energie retrouvee");
+        r.energie = 0.4f; m.regler (r);
+        verifier (std::abs (m.energieEffective() - 0.4f) < 1e-6f, "un geste sur l'energie reprend la main");
+    }
+    { // Snapshot qui glisse sur 2 mesures
+        Moteur m; double pos = 0.0;
+        Reglages r; r.energie = 1.0f; m.regler (r);
+        m.sauverSnapshot (0, true, 2);
+        r.energie = 0.0f; r.tonique = 0; r.quantif = 0; m.regler (r);
+        jouer (m, pos, 0.5);
+        m.armerSnapshot (0);
+        jouer (m, pos, 4.5);
+        const float milieu = m.energieEffective();
+        verifier (milieu > 0.4f && milieu < 0.6f, "snapshot glisse : a mi-chemin apres une mesure");
+        verifier (m.toniqueCourante() == 9, "snapshot avec tonalite : tonique retrouvee");
+        jouer (m, pos, 9.0);
+        verifier (std::abs (m.energieEffective() - 1.0f) < 1e-6f, "snapshot glisse : arrive au bout");
+    }
+    { // Determinisme et boucle de l'hote
+        Moteur a, c; double pa = 0.0, pc = 0.0; Reglages r; a.regler (r); c.regler (r);
+        a.declencherDrop(); c.declencherDrop();
+        jouer (a, pa, 9.0); jouer (c, pc, 9.0);
+        b::Etat ea, ec; a.remplir (ea); c.remplir (ec);
+        verifier (ea.energie == ec.energie && ea.drop == ec.drop && ea.mesureImpact == ec.mesureImpact, "deux rendus identiques");
+        a.avancer (9.0, 0.5, 4.0, true, 120.0); // retour au debut
+        verifier (std::isfinite (a.energieEffective()), "saut en arriere sans plantage");
+        Moteur v; Reglages vide; v.regler (vide); v.armerSnapshot (5);
+        verifier (v.snapshotEnAttente() == -1, "case vide : rien n'est arme");
+    }
+
+    std::printf ("%s\n", echecs == 0 ? "cosmogony moteur : tout passe" : "cosmogony moteur : ECHEC");
+    return echecs == 0 ? 0 : 1;
+}
