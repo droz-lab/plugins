@@ -1,0 +1,93 @@
+# Fiche : Droz Cosmogony
+
+<!--
+La fiche se remplit AVANT le code et fait foi : si le plugin change, la fiche change dans la meme PR.
+Regles et exemples : docs/METHODE.md. Le controle Verdict refuse une fiche absente ou incomplete.
+Ce que l'assistant a du supposer se note "SUPPOSE : ...".
+Version longue, discutee avec Zomban le 11/12/2026 : https://claude.ai/artifact/StMwfD1monomGo9uTDHZMp
+-->
+
+## Intention
+
+Le chef du live de Zomban dans Bitwig : il tient les lois de l'univers joue (tonalite, grilles, parties, energie,
+drops, snapshots) et les transmet a tous les plugins Droz par Boson, le protocole commun (OSC). Il ne joue aucune
+note : Zomban arme un ordre, Cosmogony le fait tomber au bon moment (immediat, temps, mesure, fin de grille, cycle).
+Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare quelques Galaxies.
+
+## References d'ecoute
+
+- Compost (Fx, ce depot) : on prend son moteur harmonique (progressions en degres, styles, forme) via une brique
+  commune ; on ne copie pas le plugin.
+- Captain Plugins, Scaler 3 : l'idee d'un etat partage entre instances, pas leurs interfaces.
+- Le Drum Sequencer : le modele des drops (montee 1 a 32 mesures, respiration, intensite 1 a 5), de la bascule et des
+  memoires.
+
+## Signal
+
+- Pas d'entree ni de sortie audio. Entree MIDI : clavier pour saisir une grille (accords reconnus en degres), notes de
+  commande (comme le Drum Sequencer). Sortie MIDI : rien en V1.
+- Etat commun publie a chaque changement : tonique, mode, transposition, grille active (degres et durees), partie
+  (type + nom), energie globale et par bus (8) avec verrous par piste, drop en cours (montee, respiration, intensite,
+  mesure d'impact), snapshot arme ou en cours.
+- Diffusion : memoire partagee entre plugins Droz du meme processus (Bitwig en mode "By manufacturer"), et Boson
+  (OSC UDP) pour TouchOSC, l'ecran et les plugins d'un autre processus. Aucun envoi reseau depuis processBlock : file
+  sans verrou de taille fixe, envoi par un fil a part (comme l'OSC de Compost).
+- Cale sur la position de l'hote : les ordres tombent sur la grille choisie ; le tempo n'est que lu (un VST3 ne
+  change pas le tempo ; l'extension Bitwig "Droz" s'en charge).
+- Snapshots : valeurs choisies des plugins Droz, par parametre "glisse pendant la montee" ou "bascule a l'impact",
+  tonalite et partie en option ; banques de 16.
+- Courbes : le moteur de Biocycles (brique commune) peut animer energie et reglages sur N mesures.
+- Latence : aucune.
+
+## Reglages en facade
+
+| id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
+|---|---|---|---|---|
+| energie | Energie | 0 a 100 % | 50 % | Tous les generateurs ecoutants deviennent plus denses, plus ouverts, plus forts (sauf pistes verrouillees) |
+| tonique | Tonique | Do a Si | La | La tonalite de tout le live, a la quantification choisie |
+| mode | Mode | majeur, mineur, dorien, phrygien, lydien, mixolydien, locrien, mineur harmonique | mineur | La couleur de la gamme suivie par les generateurs |
+| transposition | Transposition | -12 a +12 demi-tons | 0 | Tout le live monte ou descend d'un geste |
+| quantification | Quantification | immediat, temps, mesure, fin de grille, cycle | mesure | Quand un ordre arme tombe |
+| montee | Montee | 1 a 32 mesures | 4 | La longueur de la montee avant l'impact d'un drop |
+| respiration | Respiration | aucune, croche, temps, 2 temps, mesure | temps | Le vide juste avant l'impact |
+| intensite | Intensite | 1 a 5 | 3 | La force du drop, de tres leger a abuse |
+
+Autres pages : Grilles (moteur de Compost, saisie pas a pas en option), Parties (types et noms, journal), Energie par
+bus (8 curseurs, verrous), Snapshots (banques de 16, glisse ou bascule par parametre), Boson (adresse, port, essai),
+Dossier de live.
+
+## Cas limites
+
+- Silence en entree, puis reprise du son : sans objet (pas d'audio) ; l'etat reste publie.
+- Niveau d'entree a 0 dBFS, reglages au maximum : sans objet ; energie a 100 % et intensite 5 restent bornees.
+- Transport arrete, boucle, saut de position, changement de tempo : un ordre arme attend la lecture ; au saut, la
+  grille et la partie se recalent sur la position ; un drop en cours a l'arret est annule et le dit.
+- Automation rapide d'un reglage : l'energie est lissee avant d'etre publiee ; tonique et mode attendent leur
+  quantification.
+- 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : memes ordres aux memes positions quelle que soit la taille
+  des blocs.
+
+## Qualite attendue
+
+- Aucun son produit : pas de repliement en jeu. Charge negligeable (moins de 1 % d'un coeur).
+- Deterministe : memes ordres aux memes positions, memes messages Boson, quelle que soit la taille des blocs.
+- Un plugin Droz qui ecoute marche toujours sans Cosmogony.
+
+## Comment on verifie
+
+- Tests : ordres quantifies (mesure, cycle, fin de grille) aux bons echantillons ; drop de 1 a 32 mesures avec
+  respiration ; snapshot glisse / bascule ; etat sauvegarde et recharge ; recepteur OSC local (comme l'etape BG de
+  Compost).
+- Ecoute : avec le Drum Sequencer et un pupitre Compost dans Bitwig, un drop de 8 mesures intensite 3 tombe juste.
+
+## Hors perimetre
+
+Oreille (analyse des musiciens), mini-applis pour le public, pads Akai, MPC de secours, version cle USB, pilotage des
+plugins tiers par leur nom (extension Bitwig, plus tard), sortie MIDI des accords (faite par les pupitres de Compost).
+
+## Questions ouvertes
+
+- SUPPOSE : le moteur harmonique de Compost passe dans une brique commune `libs/` avec l'accord de Fx (Zomban s'en
+  occupe) ; sans accord, les grilles se saisissent pas a pas seulement.
+- SUPPOSE : livraison d'un coup avec les mises a jour du Drum Sequencer, de Biocycles et de Compost.
+- SUPPOSE : port Boson 9100 en reception, 9101 vers TouchOSC.
