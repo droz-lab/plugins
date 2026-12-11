@@ -1123,7 +1123,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (iterations);
 
     // v0.6 : memoire et role.
-    preparerNom (titreMemoire, T ("Mémoire et rôle"));
+    preparerNom (titreMemoire, T ("Héritage · mémoire et rôle"));
     preparerNom (nomRole, T ("Rôle"));
     preparerNom (nomReference, T ("Écoute"));
     for (int r = 0; r < static_cast<int> (courbes::Role::nombre); ++r)
@@ -1557,7 +1557,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // v1.0 : tiroirs. Clic : ouvrir / fermer. Alt + clic : tout ouvrir.
     {
-        static const char* nomsTiroirs[nombreTiroirs] = { "Forme", "Sortie · CC", "Évolution", "Mémoire · Rôle", "Parties · Tout" };
+        static const char* nomsTiroirs[nombreTiroirs] = { "Forme", "Sortie · CC", "Évolution", "Héritage", "Parties · Tout" };
         static const char* aidesTiroirs[nombreTiroirs] = {
             "Temps, grille, swing, décalage, min / max, tilt, lissage de la courbe affichée.",
             "Départ, écoute, sortie CC et canal de la courbe affichée. S'ouvre tout seul après un Map.",
