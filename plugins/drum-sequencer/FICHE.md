@@ -57,7 +57,7 @@ Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Pr
 | `intensite_visee` | Intensité visée | 1 à 5 | 3 | s'applique seulement au clic sur Régénérer |
 | `drop_montee` | Montée du drop | 1 à 32 mesures | 2 | longueur de la montée : caisse qui se resserre, kick qui s'efface, courbes qui s'ouvrent |
 | `drop_respiration` | Respiration du drop | Aucune, 1 croche, 1 temps, 2 temps, 1 mesure | 1 temps | le trou juste avant l'impact, changeable à la volée |
-| `drop_intensite` | Intensité du drop | 1 à 5 | 3 | 1 très léger, 3 le plus pratique, 5 abusé (pas de kick avant la fin, crash et vélocités au maximum) |
+| `drop_intensite` | Intensité du drop | 1 à 5 | 3 | 1 très subtil, 2 plus fin, 3 le dosage naturel, 4 juste au-dessus mais utilisable, 5 abusé (pas de kick avant la fin, crash et vélocités au maximum) |
 | `drop_rotation` | Drops qui tournent | on / off | off | chaque drop prend l'intensité suivante (1 → 5) |
 | `arc_drop` | Arc qui finit en drop | on / off | off | la fin de l'arc devient une montée, l'arc repart sur l'impact |
 | `freeze` | Freeze | on / off | off | fige et boucle les dernières mesures ; le morceau continue derrière, rien de nouveau n'entre |

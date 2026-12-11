@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 // Drop et Freeze (0.12) : ce que la batterie joue pendant une montee, la respiration et l'impact.
 // Fonctions pures du pas (rendu deterministe) : la meme montee rejoue toujours pareil a graine egale.
 #include "Generateur.h"
@@ -75,7 +76,8 @@ inline Pas monter (Pas x, bool joue, int v, int s, int N, double t, int I, uint3
             }
             return x;
         }
-        static constexpr double coupe[5] = { 1.0, 1.0, 0.85, 0.7, 0.5 }, maigre[5] = { 1.0, 1.0, 0.6, 0.35, 0.15 };
+        // 0.12 (Zomban) : 4 juste au-dessus de 3, seul 5 est abuse
+        static constexpr double coupe[5] = { 1.0, 1.0, 0.85, 0.78, 0.5 }, maigre[5] = { 1.0, 1.0, 0.6, 0.48, 0.15 };
         if (u >= coupe[I - 1])
             x.on = false;
         else if (u >= maigre[I - 1] && s % bt != 0)
@@ -86,7 +88,7 @@ inline Pas monter (Pas x, bool joue, int v, int s, int N, double t, int I, uint3
         x.span = 1; // un roll etale sur 2 pas tomberait sur les coups ajoutes au pas suivant
     if (v == 2)
     {
-        static constexpr double depart[5] = { 0.75, 0.5, 0.25, 0.1, 0.0 };
+        static constexpr double depart[5] = { 0.75, 0.5, 0.25, 0.18, 0.0 }, force[5] = { 0.68, 0.76, 0.84, 0.89, 1.0 };
         const double d = depart[I - 1];
         if (u >= d)
         {
@@ -101,7 +103,7 @@ inline Pas monter (Pas x, bool joue, int v, int s, int N, double t, int I, uint3
                 x.span = 1;
                 x.ecart = 0;
                 x.roll = static_cast<uint8_t> (niv >= 5 ? 4 : (niv == 4 ? 2 : 1));
-                x.vel = vel (45 + 82 * w * (0.6 + 0.08 * I));
+                x.vel = vel (45 + 82 * w * force[I - 1]);
                 x.gl = 0;
             }
         }
@@ -110,7 +112,7 @@ inline Pas monter (Pas x, bool joue, int v, int s, int N, double t, int I, uint3
     if (v == 3)
     {
         // la ghost note partage souvent la note MIDI de la caisse : elle se tait des que la caisse ajoute des coups
-        static constexpr double depart[5] = { 0.75, 0.5, 0.25, 0.1, 0.0 };
+        static constexpr double depart[5] = { 0.75, 0.5, 0.25, 0.18, 0.0 };
         if (u >= depart[I - 1] || (I >= 2 && u > 0.4))
             x.on = false;
         return x;
@@ -121,7 +123,7 @@ inline Pas monter (Pas x, bool joue, int v, int s, int N, double t, int I, uint3
             return x;
         if (v == 6 && I >= 3 && u > 0.6)
             x.on = false;
-        if (v == 4 && I >= 4 && ! x.on && u > 0.5 && hash (static_cast<int64_t> (sd), s, 1502) < u * 0.6)
+        if (v == 4 && I >= 4 && ! x.on && u > 0.5 && hash (static_cast<int64_t> (sd), s, 1502) < u * (I >= 5 ? 0.6 : 0.3))
         {
             x.on = true;
             x.prob = 100;
@@ -133,7 +135,7 @@ inline Pas monter (Pas x, bool joue, int v, int s, int N, double t, int I, uint3
             x.vel = vel (x.vel * (0.6 + 0.5 * u));
         return x;
     }
-    if (v >= 8 && v < nbPistes && v != crash && x.on && hash (static_cast<int64_t> (sd), v * 64 + s, 1503) < u * I / 6.0)
+    if (v >= 8 && v < nbPistes && v != crash && x.on && hash (static_cast<int64_t> (sd), v * 64 + s, 1503) < u * std::array<double, 5> { 1.0, 2.0, 3.0, 3.6, 5.0 }[(size_t) (I - 1)] / 6.0)
         x.on = false;
     return x;
 }
@@ -159,7 +161,8 @@ inline int courbe (int val, double t, int I) noexcept
 {
     if (t < 0.0)
         return val;
-    const double a = std::pow (borne (t, 0.0, 1.0), 1.3) * 0.15 * I;
+    static constexpr double ouverture[5] = { 0.15, 0.3, 0.45, 0.55, 0.75 };
+    const double a = std::pow (borne (t, 0.0, 1.0), 1.3) * ouverture[std::clamp (I, 1, 5) - 1];
     return static_cast<int> (std::floor (val + (127 - val) * a + 0.5));
 }
 } // namespace dds::drop

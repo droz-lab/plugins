@@ -1307,7 +1307,7 @@ namespace
 class ChoixStyle final : public juce::Component, private juce::ListBoxModel
 {
 public:
-    explicit ChoixStyle (ComboStyle& c) : combo (c)
+    explicit ChoixStyle (ComboStyle& c) : combo (c), comboSur (&c)
     {
         recherche.setTextToShowWhenEmpty (fr ("Chercher un style…"), colours::dim);
         recherche.setFont (droz::ui::body (14.0f));
@@ -1330,6 +1330,13 @@ public:
         filtrer();
     }
 
+    ~ChoixStyle() override
+    {
+        // sans ce hidePopup, le ComboBox se croit encore ouvert et ignore les clics suivants (bug 0.12)
+        if (comboSur != nullptr)
+            comboSur->hidePopup();
+    }
+
     void resized() override
     {
         auto r = getLocalBounds().reduced (6);
@@ -1349,6 +1356,7 @@ public:
 private:
     struct Ligne { juce::String texte; int rang; }; // rang < 0 : titre de famille
     ComboStyle& combo;
+    juce::Component::SafePointer<ComboStyle> comboSur;
     juce::TextEditor recherche;
     juce::ListBox liste;
     std::vector<Ligne> lignes;
@@ -1434,7 +1442,9 @@ private:
 
 void ComboStyle::showPopup()
 {
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ChoixStyle> (*this), getScreenBounds(), nullptr);
+    // la bulle reste dans la fenetre du plugin (une fenetre a part se perd derriere celle du DAW)
+    auto* haut = getTopLevelComponent();
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ChoixStyle> (*this), haut->getLocalArea (this, getLocalBounds()), haut);
 }
 
 void PointInfo::paint (juce::Graphics& g)
@@ -1457,7 +1467,8 @@ void PointInfo::mouseUp (const juce::MouseEvent&)
     juce::AttributedString as; as.append (getTooltip(), f);
     juce::TextLayout tl; tl.createLayout (as, 320.0f);
     texte->setSize (340, (int) tl.getHeight() + 16);
-    juce::CallOutBox::launchAsynchronously (std::unique_ptr<juce::Component> (texte), getScreenBounds(), nullptr);
+    auto* haut = getTopLevelComponent();
+    juce::CallOutBox::launchAsynchronously (std::unique_ptr<juce::Component> (texte), haut->getLocalArea (this, getLocalBounds()), haut);
 }
 
 void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
