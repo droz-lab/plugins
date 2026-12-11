@@ -495,7 +495,8 @@ juce::AudioProcessorParameter* Hote::Session::parametre (int e, int index) const
 }
 
 void Hote::Session::traiter (juce::AudioBuffer<float>& sortie, int debut, int n, const juce::MidiBuffer& notes,
-                             const juce::Optional<juce::AudioPlayHead::PositionInfo>& position, double sampleRate) noexcept
+                             const juce::Optional<juce::AudioPlayHead::PositionInfo>& position, double sampleRate,
+                             bool effet) noexcept
 {
     if (! active() || n <= 0)
         return;
@@ -522,6 +523,12 @@ void Hote::Session::traiter (juce::AudioBuffer<float>& sortie, int debut, int n,
     for (int ch = 0; ch < maxCanaux; ++ch)
         juce::FloatVectorOperations::clear (travail.getWritePointer (ch), tailleTranche);
 
+    // Biocycles FX : le son de la piste entre dans la chaine (mono : le meme sur les deux canaux).
+    const int canauxSortie = sortie.getNumChannels();
+    if (effet && canauxSortie > 0)
+        for (int ch = 0; ch < 2; ++ch)
+            juce::FloatVectorOperations::copy (travail.getWritePointer (ch), sortie.getReadPointer (juce::jmin (ch, canauxSortie - 1), debut), n);
+
     bool premier = true;
     for (auto& em : hote.emplacements)
     {
@@ -539,15 +546,18 @@ void Hote::Session::traiter (juce::AudioBuffer<float>& sortie, int debut, int n,
         premier = false;
     }
 
-    // Securite : aucune valeur non finie ne sort de Courbes.
-    const int canauxSortie = sortie.getNumChannels();
+    // Securite : aucune valeur non finie ne sort de Courbes (en effet, le son d'origine reste alors en place).
     for (int ch = 0; ch < canauxSortie; ++ch)
     {
         const auto* src = travail.getReadPointer (juce::jmin (ch, 1));
         bool fini = true;
         for (int i = 0; i < n; ++i)
             fini = fini && std::isfinite (src[i]);
-        if (fini)
+        if (! fini)
+            continue;
+        if (effet)
+            sortie.copyFrom (ch, debut, src, n);
+        else
             sortie.addFrom (ch, debut, src, n);
     }
 }
