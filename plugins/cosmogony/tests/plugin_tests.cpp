@@ -68,6 +68,25 @@ int main()
             blocs (p, 2);
             verifier (p.phaseDrop.load() != 0, "OSC /cosmo/drop");
             verifier (p.busVerrou[1].load() && std::abs (p.busValeur[1].load() - 0.25f) < 1e-6f, "OSC /cosmo/bus/2 0.25 : bus verrouille");
+
+            // Retours vers la tablette (port 9101 de la machine qui a parle)
+            juce::DatagramSocket tablette;
+            if (tablette.bindToPort (Recepteur::portRetour))
+            {
+                droz::osc::Message coucou ("/cosmo/rien");
+                tablette.write ("127.0.0.1", p.portOsc(), coucou.donnees(), coucou.tailleOctets());
+                bool vu = false;
+                char tampon[droz::osc::tailleMax];
+                for (int i = 0; i < 100 && ! vu; ++i)
+                {
+                    if (tablette.waitUntilReady (true, 20) <= 0)
+                        continue;
+                    const int n = tablette.read (tampon, (int) sizeof (tampon), false);
+                    droz::osc::Lecteur l (tampon, n);
+                    vu = l.estAdresse ("/cosmo/etat/drop") && l.entier() != 0;
+                }
+                verifier (vu, "retour OSC /cosmo/etat/drop vers la tablette");
+            }
         }
         else
             std::printf ("  (port OSC %d pris sur cette machine : tests OSC sautes)\n", PluginProcessor::portOscDefaut);

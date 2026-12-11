@@ -64,6 +64,7 @@ OSC (TouchOSC), port UDP 9100 (un seul Cosmogony ecoute) : /cosmo/drop, /cosmo/a
 /cosmo/garder i, /cosmo/rec, /cosmo/effacer, /cosmo/bus/N f (0-1, verrouille le bus), /cosmo/verrou/N 0|1,
 /cosmo/energie f (0-1), /cosmo/tonique, /cosmo/mode, /cosmo/transposition, /cosmo/montee, /cosmo/respiration,
 /cosmo/intensite, /cosmo/quantification (entiers). Un bouton qui envoie 1 puis 0 : seul l'appui compte.
+Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins.
 
 Commandes MIDI : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
 Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat

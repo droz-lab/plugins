@@ -32,4 +32,5 @@
 - `src/Recepteur.h` : fil a part qui ecoute UDP 9100, adresses /cosmo/... (liste dans la fiche). Les reglages passent par le fil de l'interface (l'hote voit l'automation) ; les commandes par la file du processeur (ecrivains proteges par un SpinLock, le fil audio lit sans verrou).
 - Port pris (deuxieme Cosmogony) : pas d'OSC pour celui-la, rien ne casse. Pied de l'interface : port et nombre de messages recus.
 - `tests/plugin_tests.cpp` (ctest cosmogony_plugin) : notes MIDI, OSC en local, etat (snapshots, bus) retrouve.
-- A faire : retour vers TouchOSC (port 9101 : etat, voyants), fichier TouchOSC a onglets.
+- Retours vers la tablette (port 9101 de la derniere machine qui a parle, ~15 par seconde) : /cosmo/etat/... (energie, drop, snapshot, arme, geste, tonique, mode, bus, verrous, pleins).
+- A faire : fichier TouchOSC a onglets.

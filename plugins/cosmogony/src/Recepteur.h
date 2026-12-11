@@ -13,8 +13,13 @@ class Recepteur final : private juce::Thread
 public:
     /** Appelee sur le fil du recepteur pour chaque message lisible. */
     using Traitement = std::function<void (droz::osc::Lecteur&)>;
+    /** Appelee ~15 fois par seconde quand une tablette s'est fait connaitre : remplit les messages de retour. */
+    using Retour = std::function<void (juce::DatagramSocket&, const juce::String& ip, int port)>;
 
-    explicit Recepteur (Traitement t) : juce::Thread ("Cosmogony OSC"), traitement (std::move (t)) {}
+    Recepteur (Traitement t, Retour r) : juce::Thread ("Cosmogony OSC"), traitement (std::move (t)), retour (std::move (r)) {}
+
+    /** Port ou la tablette ecoute les retours (TouchOSC : "receive port"). */
+    static constexpr int portRetour = 9101;
     ~Recepteur() override { arreter(); }
 
     /** Ouvre le port. Faux s'il est deja pris (un autre Cosmogony ecoute : il mene). */
@@ -50,13 +55,24 @@ private:
     void run() override
     {
         char tampon[droz::osc::tailleMax];
+        juce::String ipTablette;
+        uint32_t dernierRetour = 0;
         while (! threadShouldExit() && socket != nullptr)
         {
-            if (socket->waitUntilReady (true, 200) <= 0)
+            const uint32_t maintenant = juce::Time::getMillisecondCounter();
+            if (ipTablette.isNotEmpty() && maintenant - dernierRetour >= 66)
+            {
+                dernierRetour = maintenant;
+                retour (*socket, ipTablette, portRetour);
+            }
+            if (socket->waitUntilReady (true, 30) <= 0)
                 continue;
-            const int n = socket->read (tampon, (int) sizeof (tampon), false);
+            juce::String ip;
+            int portSource = 0;
+            const int n = socket->read (tampon, (int) sizeof (tampon), false, ip, portSource);
             if (n <= 0)
                 continue;
+            ipTablette = ip; // la derniere machine qui a parle recoit les retours
             droz::osc::Lecteur l (tampon, n);
             if (! l.valide())
                 continue; // paquet malforme ou bundle : ignore
@@ -66,6 +82,7 @@ private:
     }
 
     Traitement traitement;
+    Retour retour;
     std::unique_ptr<juce::DatagramSocket> socket;
     std::atomic<int> portOuvert { 0 };
     std::atomic<uint32_t> nbRecus { 0 };

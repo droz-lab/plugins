@@ -101,7 +101,9 @@ private:
     bool snapshotsAPublier = false;
 
     // Horloge propre quand l'hote ne joue pas (pour que les drops marchent aussi transport arrete).
-    Recepteur recepteur { [this] (droz::osc::Lecteur& l) { recevoirOsc (l); } };
+    void envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port);
+    Recepteur recepteur { [this] (droz::osc::Lecteur& l) { recevoirOsc (l); },
+                          [this] (juce::DatagramSocket& s, const juce::String& ip, int port) { envoyerRetours (s, ip, port); } };
 
     double horloge = 0.0, sampleRate = 48000.0, dernierTempo = 120.0;
 

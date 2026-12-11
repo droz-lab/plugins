@@ -37,6 +37,32 @@ void PluginProcessor::reglerDepuisOsc (const char* id, float valeurReelle)
     }
 }
 
+/** Retours vers la tablette (voyants, valeurs) : /cosmo/etat/energie f, /cosmo/etat/drop i (0 rien, 1 montee,
+    2 respiration, 3 impact), /cosmo/etat/snapshot i (1-16, 0 aucun), /cosmo/etat/arme i, /cosmo/etat/geste i
+    (0 vide, 1 attente, 2 enregistre, 3 boucle), /cosmo/etat/tonique i, /cosmo/etat/mode i, /cosmo/etat/bus/N f,
+    /cosmo/etat/verrou/N i, /cosmo/etat/pleins i (un bit par case). Fil du recepteur, jamais le fil audio. */
+void PluginProcessor::envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port)
+{
+    const auto envoyerF = [&] (const char* a, float v) { droz::osc::Message m (a); m.f (v); s.write (ip, port, m.donnees(), m.tailleOctets()); };
+    const auto envoyerI = [&] (const char* a, int v) { droz::osc::Message m (a); m.i (v); s.write (ip, port, m.donnees(), m.tailleOctets()); };
+    envoyerF ("/cosmo/etat/energie", energieEntendue.load());
+    envoyerI ("/cosmo/etat/drop", phaseDrop.load());
+    envoyerI ("/cosmo/etat/snapshot", snapshotCourant.load() + 1);
+    envoyerI ("/cosmo/etat/arme", snapshotArme.load() + 1);
+    envoyerI ("/cosmo/etat/geste", phaseGeste.load());
+    envoyerI ("/cosmo/etat/tonique", toniqueEntendue.load());
+    envoyerI ("/cosmo/etat/mode", modeEntendu.load());
+    envoyerI ("/cosmo/etat/pleins", (int) snapshotsPleins.load());
+    char adresse[32];
+    for (int b = 0; b < droz::boson::nbBus; ++b)
+    {
+        std::snprintf (adresse, sizeof (adresse), "/cosmo/etat/bus/%d", b + 1);
+        envoyerF (adresse, busValeur[(size_t) b].load());
+        std::snprintf (adresse, sizeof (adresse), "/cosmo/etat/verrou/%d", b + 1);
+        envoyerI (adresse, busVerrou[(size_t) b].load() ? 1 : 0);
+    }
+}
+
 /** Adresses OSC (TouchOSC) :
     /cosmo/drop, /cosmo/annuler, /cosmo/snapshot i (1-16 : rappel), /cosmo/garder i (1-16), /cosmo/rec, /cosmo/effacer,
     /cosmo/bus/N f (0-1, verrouille le bus N 1-8), /cosmo/verrou/N i (0/1),
