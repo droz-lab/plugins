@@ -252,8 +252,8 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    static constexpr int baseWidth = 1120, baseHeight = 900;
-    std::atomic<int> editorWidth { 1120 }, editorHeight { 900 };
+    static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
+    std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
 
     // Audio -> interface (valeurs simples seulement)
     std::atomic<double> hostBpm { 0.0 };

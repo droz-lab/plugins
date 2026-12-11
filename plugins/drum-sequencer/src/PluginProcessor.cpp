@@ -235,7 +235,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                               juce::StringArray { fr ("± 10 %"), fr ("± 20 %"), fr ("± 35 %"), fr ("± 50 %") }, 1));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "vitesse", 1 }, "Vitesse",
                                                               juce::StringArray { fr ("×½ (half-time)"), fr ("×1"), fr ("×2 (double-time)") }, 1));
-    layout.add (geste ("dialogue", "Dialogue", 40.0f));
+    layout.add (geste ("dialogue", "Dialogue (inutilise)", 40.0f)); // identifiant garde (stable a vie) ; retire de l'interface en 0.12
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "type_fill", 1 }, "Type de fill",
                                                               juce::StringArray { "Auto (selon le style)", "Type qui tourne", "Caisse", "Toms", "Hats", "Coupure",
                                                                                   "Percus", "Unisson", "Silence", "Break" }, 0));
@@ -304,7 +304,7 @@ Reglages reglagesDe (const float* val, const int32_t* dec, const Editions* ed) n
     r.symetrie = val[vSymetrie] / 100.0;
     r.energie = val[vEnergie] / 100.0;
     r.variation = val[vVariation] / 100.0;
-    r.dialogue = val[vDialogue] / 100.0;
+    r.dialogue = 0.4; // 0.12 : reglage retire de l'interface (doublon avec le geste de forme) ; dosage fixe du prototype
     r.forme = juce::jlimit (0, 4, static_cast<int> (val[vForme]));
     r.graine = static_cast<uint32_t> (val[vGraine]);
     for (int v = 0; v < nbPistes; ++v)

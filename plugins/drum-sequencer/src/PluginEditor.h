@@ -8,7 +8,7 @@
 #include <memory>
 
 /** Ce qu'un glisser vertical regle sur une note (comme « Glisser » dans le prototype). */
-enum class ModeGlisser { vel, prob, ecart, roll, pitch, glisse };
+enum class ModeGlisser { vel, prob, ecart, roll, pitch, glisse, cond };
 
 /** La grille : en-tetes des pistes (couleur, nom, M, cadenas) et 12 pistes x 16 pas de la mesure affichee,
     avec ses calques (variation, fill) et la tete de lecture. Rendu calque sur le prototype.
@@ -29,7 +29,7 @@ public:
 
     juce::Rectangle<int> ligne (juce::Rectangle<int> zone, int v) const;
     int nbV = dds::nbPistes; // pistes affichees (kit + ajoutees)
-    static constexpr int largeurNoms = 236, hauteurLigne = 27, espaceGroupe = 18;
+    static constexpr int largeurNoms = 236, hauteurLigne = 31, espaceGroupe = 20;
 
     int mesureAffichee = 0; // 0..3 dans le cycle
     bool suivre = true, voirVariations = true, voirFills = true;
@@ -91,6 +91,7 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
 
 private:
     int cible (juce::Point<float> p) const { return p.x < getWidth() * 0.45f ? 0 : 1; }
@@ -185,6 +186,7 @@ public:
     TuileExport (PluginProcessor& p, std::unique_ptr<juce::FileChooser>& fc) : processor (p), chooser (fc) {}
     void regler (const PluginProcessor::OptionsExport& o, const juce::String& titre, const juce::String& sousTitre);
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override { parti = false; } // Windows : le mouseUp peut ne jamais arriver apres un glisser
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
 
@@ -265,8 +267,8 @@ private:
         BoutonIcone de { BoutonIcone::de };
         std::unique_ptr<SliderAttachment> attachment;
     };
-    std::array<Ligne, 5> lignes;
-    BoutonIcone garderEvo { BoutonIcone::cadenas };
+    std::array<Ligne, 4> lignes;
+    BoutonIcone garderEvo { BoutonIcone::cadenas }, deJeu { BoutonIcone::de };
     Bouton fills, changent, importerB;
     std::unique_ptr<ButtonAttachment> fillsAttachment;
     juce::ComboBox typeFill, longueurFill;
@@ -427,7 +429,7 @@ private:
     std::unique_ptr<ComboAttachment> arcFormeAttachment, arcProfondeurAttachment;
     std::array<std::unique_ptr<ButtonAttachment>, 4> varAttachments, fillAttachments;
 
-    std::array<Bouton, 4> modes;
+    std::array<Bouton, 5> modes;
     Bouton copierB, effacerB, suivreB, calqueVar, calqueFill;
     Bouton pitchB;
     juce::ComboBox gammeBox;
@@ -453,6 +455,10 @@ private:
 
     Bouton exportB, patternsB, ajouterPisteB;
     void menuPatterns();
+    juce::Rectangle<float> caseArc (int b, int Lb) const;
+    void voirMesure (int bar);
+    void sauterAuCalque (bool fill);
+    int voyantsVus[2] { 100, 100 };
     Visite visite;
     void lancerVisite();
     static juce::File fichierVisite();
