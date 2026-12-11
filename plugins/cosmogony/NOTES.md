@@ -40,3 +40,10 @@
 - `src/Launchpad.h` (pur) : correspondance pads -> actions et voyants. Mode Programmer par SysEx au premier bloc, puis seulement les voyants qui changent (64 au plus par bloc). Canal 1 fixe, 2 clignote, 3 pulse.
 - Garder = bouton de cote du bas (CC 19) tenu. Pas encore : page « instruments » (memoires du Drum Sequencer), a faire avec Zomban.
 - Dans Bitwig : la piste de Cosmogony recoit le Launchpad en entree MIDI, et sa sortie MIDI part vers le Launchpad (Bitwig ne doit pas avoir son propre script Launchpad sur ce port).
+
+## 2026-12-11 (7) : parties, journal, habillage du Drum Sequencer
+- Demande Zomban : reprendre la DA du Drum Sequencer (couleurs, formes, types de controles) + points info. Fait : contenu dessine a 1000 x 700 puis mis a l'echelle (comme le DS), cases au lieu de potards (tonique, quantification, intensite), curseurs du DS (energie, 8 bus aux couleurs des pistes), cadenas du DS, snapshots en 4 x 4 comme les memoires, un « i » par panneau. Composants copies du DS dans `cosmoui` (a proposer ensemble dans droz::ui par une PR commun:).
+- Zomban n'a pas de Launchpad Mini pour l'instant : tout marche a la souris et par TouchOSC, le Launchpad reste une option.
+- Parties : type (8) + nom libre ; armee puis tombe a la quantification, ou sur l'impact pendant un drop ; Renommer = tout de suite. Le nom passe de l'interface au fil audio par un tampon fixe sous verrouSnapshots (essai de verrou cote audio).
+- Journal : anneau de 128 entrees dans le moteur (partie, tonalite, montee, impact, annule, snapshot, avec la mesure), copie pour l'interface et l'etat (JOURNAL), bouton Journal (Copier, Vider).
+- Grilles d'accords : pas encore. Plan explique a Zomban (degres, clavier / pas a pas, moteur de Compost apres accord de Fx).
