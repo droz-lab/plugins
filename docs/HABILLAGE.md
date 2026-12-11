@@ -39,6 +39,7 @@ Donc : fond presque noir, texte blanc casse, traits fins, et l'orange du site co
 | `dim` | #8E979F | libelles, texte secondaire |
 | `text` | #ECEFF1 | texte, reperes, matiere du visuel |
 | `accent` | #FF5B1F | valeur d'un controle, etat allume, tete de lecture |
+| `ok` | #9CCF63 | etat "en place" (installe, a jour) : un texte ou un filet, jamais en fond. Ajoute pour le Droz Software Center (11/12/2026, Zomban) |
 
 Couleurs de pistes : `colours::track (i)`, 8 teintes (la 1 est l'orange). Seulement pour distinguer plusieurs courbes ou pistes superposees dans un meme visuel (ex. les courbes de Courbes) : un trait, un point, une pastille. Jamais en fond ni en decoration.
 
