@@ -1299,6 +1299,29 @@ void PadsMemoire::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
+void PointInfo::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat().reduced (1.0f);
+    const auto c = isMouseOver() ? colours::text : colours::dim;
+    g.setColour (c);
+    g.drawEllipse (r, 1.2f);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText ("i", r, juce::Justification::centred, false);
+}
+
+void PointInfo::mouseUp (const juce::MouseEvent&)
+{
+    auto* texte = new juce::Label ({}, getTooltip());
+    texte->setFont (droz::ui::body (13.0f));
+    texte->setColour (juce::Label::textColourId, colours::text);
+    texte->setJustificationType (juce::Justification::topLeft);
+    juce::Font f = droz::ui::body (13.0f);
+    juce::AttributedString as; as.append (getTooltip(), f);
+    juce::TextLayout tl; tl.createLayout (as, 320.0f);
+    texte->setSize (340, (int) tl.getHeight() + 16);
+    juce::CallOutBox::launchAsynchronously (std::unique_ptr<juce::Component> (texte), getScreenBounds(), nullptr);
+}
+
 void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const auto r = getLocalBounds().toFloat().reduced (0.5f);
@@ -2360,7 +2383,7 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     volume.setDoubleClickReturnValue (true, -12.0);
     addAndMakeVisible (volume);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
-    visiteB.setTooltip (fr ("Les 5 premiers gestes : choisir, écouter, régénérer, ranger, glisser."));
+    visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
         if (revoirVisite)
             revoirVisite();
@@ -2544,7 +2567,7 @@ Contenu::Contenu (PluginProcessor& p)
     {
         auto& ab = arcBoutons[(size_t) i];
         ab.setButtonText (nomsArc[i]);
-        ab.setTooltip (fr ("Arc : sur 8 ou 16 mesures, l'arc fait bouger ton point Densité / Énergie autour de tes gestes (ligne orange sur le pad Montée), "
+        ab.setTooltip (fr ("Arc : sur 8 ou 16 mesures, l'arc fait bouger ton point Densité / Énergie autour de tes gestes (ligne orange sur le pad Énergie), "
                            "et pose un fill 2 fois plus long à la fin."));
         ab.onClick = [this, i] { choisirValeur ("arc", i); };
         addAndMakeVisible (ab);
@@ -2749,7 +2772,7 @@ Contenu::Contenu (PluginProcessor& p)
     // gestes
     forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus asymétrique. En bas à gauche : basique ; en haut à droite : le plus complexe et asymétrique. Double-clic : défaut."));
     forme.inverserY = true;
-    montee.setTooltip (fr ("Montée : vers la droite plus dense, vers le haut plus d'énergie (vélocités, open hats, accents). Double-clic : défaut."));
+    montee.setTooltip (fr ("Énergie : vers la droite plus dense, vers le haut plus d'énergie (vélocités, open hats, accents). Double-clic : défaut."));
     montee.montrerArc = true;
     // des des gestes : comme le prototype, chaque axe tire entre 10 et 90 %
     const auto deGestes = [this] (const char* x, const char* y) {
@@ -2759,7 +2782,7 @@ Contenu::Contenu (PluginProcessor& p)
     };
     deForme.setTooltip (fr ("Forme au dé (Complexité et Asymétrie)."));
     deForme.onClick = [deGestes] { deGestes ("complexite", "symetrie"); };
-    deMontee.setTooltip (fr ("Montée au dé (Densité et Énergie)."));
+    deMontee.setTooltip (fr ("Énergie au dé (Densité et Énergie)."));
     deMontee.onClick = [deGestes] { deGestes ("densite", "energie"); };
     addChildComponent (deForme); // 0.12 : plus de des sur les gestes (Zomban)
     addChildComponent (deMontee);
@@ -2794,6 +2817,30 @@ Contenu::Contenu (PluginProcessor& p)
         lancerVisite();
     };
     addChildComponent (panneauPrefs);
+    {
+        const char* aides[] = {
+            "Séquence : la forme du cycle (AABA, ABAB…). Chaque case est une mesure : clic = la voir et l'éditer. "
+            "Var et Fill allument une variation ou un fill sur cette mesure.\nArc : sur 8 ou 16 mesures, l'énergie monte et "
+            "redescend toute seule ; « Drop » le fait finir en drop.",
+            "Régénération : la dose dit combien le groove change (1 = il bouge à peine, 5 = tout neuf, courbes comprises). "
+            "L'intensité visée ne s'applique qu'au clic sur Régénérer.\nDrop : une montée (1 à 32 mesures), une respiration "
+            "au choix, puis un impact qui relance le cycle. Intensité 1 léger, 3 normal, 5 abusé ; « Tournent » les fait monter d'un drop à l'autre.\n"
+            "Freeze : fige et boucle la ou les dernières mesures ; le morceau continue derrière et reprend à sa place.",
+            "", // memoires / jeu : selon l'onglet
+            "Gestes : deux pads à jouer en direct.\nForme : vers la droite plus complexe, vers le haut plus asymétrique.\n"
+            "Énergie : vers la droite plus dense, vers le haut plus fort (vélocités, open hats, accents).\nDouble-clic : retour au centre.",
+            "Grille : le mode choisi dit ce que règle le glisser (Vél, Prob, Écart, Roll, Cond, Pitch).\n"
+            "Clic : poser ou retirer un coup. Clic droit : retirer. Ctrl : roll. Maj : probabilité. Alt : écart. Maj+Alt : condition.\n"
+            "Glisse le nom d'une piste dans ton DAW pour l'exporter en MIDI.",
+            "Courbes : des CC (ou le pitch d'une piste) qui suivent le groove. Cible, paramètre, forme ; le crayon dessine. "
+            "Elles bougent avec les gestes, les variations et le curseur Vie ; la Régénération les change à partir de la dose 4.",
+        };
+        for (int i = 0; i < 6; ++i)
+        {
+            infos[(size_t) i].setTooltip (fr (aides[i]));
+            addAndMakeVisible (infos[(size_t) i]);
+        }
+    }
     addChildComponent (visite);
     visite.fini = [] { fichierVisite().create(); };
     // une seule fois, au premier lancement dans un DAW (pas dans les tests ni les captures)
@@ -2880,6 +2927,14 @@ void Contenu::montrerOnglet (int o)
     jeu.setVisible (o == 1);
     if (o == 1)
         jeu.maj();
+    infos[2].setTooltip (o == 0
+        ? fr ("Mémoires : clic sur un pad vide = y ranger le groove qui joue ; pad plein = y revenir à la bascule. "
+              "Maj+clic : écraser. Alt+clic : vider. Clic droit : nom et couleur.\nBascule : la mémoire rappelée part à la "
+              "prochaine mesure, au début du cycle ou au prochain temps. Pendant un drop, elle part à l'impact.\n"
+              "Notes MIDI 36 à 51 (canal des commandes) : rappeler les 16 pads de la banque affichée.")
+        : fr ("Jeu : Vie règle d'un geste à quel point la batterie bouge (0 = figée, 50 = normal, 100 = très vivante). "
+              "« Détails » ouvre ses quatre parts : ornements, évolution, fills, courbes.\nSwing et Humain : le toucher. "
+              "Groove : un swing pris d'un clip MIDI."));
     repaint (zoneMemoires);
 }
 
@@ -3207,7 +3262,7 @@ void Contenu::paint (juce::Graphics& g)
         g.setFont (droz::ui::caps (9.5f));
         const int y = zoneGestes.getY() + 28;
         g.drawText ("FORME", forme.getX(), y, 140, 14, juce::Justification::centredLeft);
-        g.drawText (fr ("MONTÉE"), montee.getX(), y, 140, 14, juce::Justification::centredLeft);
+        g.drawText (fr ("ÉNERGIE"), montee.getX(), y, 140, 14, juce::Justification::centredLeft);
         auto pc = [this] (const char* id) { return juce::String (juce::roundToInt (processor.apvts.getRawParameterValue (id)->load())) + " %"; };
         g.setFont (droz::ui::body (11.0f));
         g.setColour (colours::dim);
@@ -3243,10 +3298,12 @@ void Contenu::lancerVisite()
                    fr ("Lance la lecture dans le DAW : le plugin suit son transport. Pour l'entendre sans drum rack : ⚙ > Écoute."), nullptr });
     e.push_back ({ zoneMutation.withHeight (140), fr ("3 · RÉGÉNÉRER"),
                    fr ("Règle la dose (1 à 5) et l'intensité visée, puis Régénérer : le groove évolue ou change complètement."), nullptr });
-    e.push_back ({ pads.getBounds(), fr ("4 · RANGER"),
+    e.push_back ({ dropB.getBounds().getUnion (freezeLongueurBox.getBounds()).getUnion (rotationB.getBounds()).expanded (6), fr ("4 · JOUER"),
+                   fr ("Drop : une montée puis un impact, au moment voulu. Freeze : fige et boucle la mesure, le morceau continue derrière."), nullptr });
+    e.push_back ({ pads.getBounds(), fr ("5 · RANGER"),
                    fr ("Clic sur un pad vide : le groove y est rangé. Clic sur un pad plein : il revient à la prochaine bascule."),
                    [this] { montrerOnglet (0); } });
-    e.push_back ({ exportB.getBounds(), fr ("5 · GLISSER"),
+    e.push_back ({ exportB.getBounds(), fr ("6 · GLISSER"),
                    fr ("Glisse le nom d'une piste ou la flèche d'une partie dans ton DAW. Export MIDI propose aussi le cycle entier."), nullptr });
     visite.demarrer (std::move (e));
 }
@@ -3422,9 +3479,19 @@ void Contenu::resized()
     for (int i = 0; i < 3; ++i)
         bascules[(size_t) i].setBounds (zoneMemoires.getX() + 12 + 70 + i * (bbw + 4), zoneMemoires.getBottom() - 10 - metrics::row, bbw, metrics::row);
 
-    const int ow = (zoneOnglets.getWidth() - 4) / 2;
+    const int ow = (zoneOnglets.getWidth() - 4 - 24) / 2;
     ongletMemoires.setBounds (zoneOnglets.getX(), zoneOnglets.getY(), ow, zoneOnglets.getHeight());
     ongletJeu.setBounds (zoneOnglets.getX() + ow + 4, zoneOnglets.getY(), ow, zoneOnglets.getHeight());
+    {
+        constexpr int t = 16;
+        infos[0].setBounds (zoneSequence.getRight() - 10 - t, zoneSequence.getY() + 9, t, t);
+        infos[1].setBounds (zoneMutation.getRight() - 10 - t, zoneMutation.getY() + 9, t, t);
+        infos[2].setBounds (zoneOnglets.getRight() - t, zoneOnglets.getCentreY() - t / 2, t, t);
+        infos[3].setBounds (zoneGestes.getX() + 76, zoneGestes.getY() + 7, t, t);
+        infos[4].setBounds (gaucheX + gaucheW - 150 - 8 - t, barreY + (metrics::row - t) / 2, t, t);
+        infos[5].setBounds (courbesPanneau.getX() + 80, courbesPanneau.getY() + 7, t, t);
+        infos[5].setVisible (courbesPanneau.isVisible());
+    }
     pads.setBounds (zoneMemoires.reduced (12, 10).withTrimmedBottom (metrics::row + 8));
     jeu.setBounds (zoneMemoires);
 

@@ -233,6 +233,15 @@ public:
     juce::Colour couleur { 0xffff5b1f };
 };
 
+/** Point « i » d'un panneau : son aide au survol, ou dans une bulle au clic. */
+class PointInfo final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PointInfo() { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+};
+
 /** Bouton icone : cadenas, fleche ◀, de, engrenage, croix. */
 class BoutonIcone final : public juce::Button
 {
@@ -445,6 +454,7 @@ private:
     Echelle dose, intensite, dropIntensite;
     Bouton muterBouton;
     std::array<Bouton, 3> bascules;
+    std::array<PointInfo, 6> infos; // sequence, regeneration, memoires/jeu, gestes, grille, courbes
     // 0.12 : Drop et Freeze (panneau Regeneration), arc qui finit en drop
     Bouton dropB, freezeB, rotationB, arcDropB;
     juce::ComboBox dropMonteeBox, dropRespBox, freezeLongueurBox;
