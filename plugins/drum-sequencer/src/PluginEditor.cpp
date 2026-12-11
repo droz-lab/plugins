@@ -1647,13 +1647,17 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
         const char* aide;
         juce::uint32 couleur;
     };
-    static const Def defs[4] = { // 0.12 : Dialogue / Respiration retire (doublon avec le geste de forme), fixe a 40
-        { "evolution", "Évolution", "Évolution : à chaque cycle, les pistes qui évoluent (engrenage) changent un peu (notes probables retirées, notes du groove voisin ajoutées, vélocités reprises). Elle repart du pattern à chaque lecture depuis le début : le cycle 10 sonne toujours pareil.", 0xffffa43a },
-        { "variation", "Variation", "Variation : dose d'ornements dans les mesures « Var », et des coups probables.", 0xff3fc1d9 },
+    static const Def defs[7] = {
+        // 0.12 (Zomban) : un seul curseur Vie ; ses details (Ornements, Evolution, Fills, Courbes) dans la fenetre « Détails »
+        { "vie", "Vie", "Vie : à quel point la batterie bouge toute seule. 50 % = les réglages de détail tels quels ; 0 = tout est figé (ornements, évolution, fills toujours pareils, courbes immobiles) ; 100 % = deux fois plus de vie.", 0xffffa43a },
+        { "evolution", "Évolution", "Évolution : à chaque cycle, les pistes qui évoluent (engrenage) changent un peu (notes probables retirées, notes du groove voisin ajoutées, vélocités reprises). Elle repart du pattern à chaque lecture depuis le début.", 0xffffa43a },
+        { "variation", "Ornements", "Ornements : dose d'ornements dans les mesures « Var », et des coups probables.", 0xff3fc1d9 },
+        { "vie_fills", "Fills", "Fills : à quel point chaque fill invente un nouveau break. Bas : les fills rejouent le même break d'un cycle à l'autre.", 0xffb07cf2 },
+        { "vie_courbes", "Courbes", "Courbes : à quel point les gestes et les variations font bouger les courbes CC (0 = courbes immobiles).", 0xff9be7c4 },
         { "swing", "Swing", "Swing des doubles croches paires (50 % = droit). Un groove importé le remplace.", 0xffff5b1f },
         { "humain", "Humain", "Humain : léger retard aléatoire et toucher propre au style.", 0xffff5b1f },
     };
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 7; ++i)
     {
         auto& l = lignes[(size_t) i];
         l.id = defs[i].id;
@@ -1678,12 +1682,26 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
         };
         addChildComponent (l.de); // 0.12 : un seul de pour tout le Jeu (Zomban)
     }
-    deJeu.setTooltip (fr ("Jeu au dé : variation, évolution, respiration, swing et humain tirés d'un coup."));
+    deJeu.setTooltip (fr ("Jeu au dé : ornements, évolution, swing et humain tirés d'un coup (la Vie ne bouge pas)."));
     deJeu.onClick = [this] {
         for (auto& l : lignes)
-            l.de.onClick();
+            if (l.id != "vie" && l.id != "vie_fills" && l.id != "vie_courbes")
+                l.de.onClick();
     };
     addAndMakeVisible (deJeu);
+    detailsB.setButtonText (fr ("Détails"));
+    detailsB.setClickingTogglesState (true);
+    detailsB.setTooltip (fr ("Les détails de la Vie : ornements, évolution (et son retour à l'idée), fills, courbes, variations qui changent ou fixes."));
+    detailsB.onClick = [this] {
+        details = detailsB.getToggleState();
+        resized();
+        repaint();
+    };
+    addAndMakeVisible (detailsB);
+    retourBox.addItemList ({ "jamais", "tous les 4 cycles", "tous les 8 cycles", "tous les 16 cycles" }, 1);
+    retourBox.setTooltip (fr ("Retour à l'idée : l'évolution repart du pattern de départ tous les N cycles, au lieu de dériver pour toujours."));
+    retourAttachment = std::make_unique<ComboAttachment> (apvts, "evolution_retour", retourBox);
+    addChildComponent (retourBox);
 
     garderEvo.setTooltip (fr ("Garder ce que l'évolution a fait jusqu'ici : le pattern du cycle qui joue s'écrit dans la grille, et l'évolution s'arrête (0 %)."));
     garderEvo.onClick = [this] { processor.garderEvolution(); };
@@ -1813,9 +1831,9 @@ void PanneauJeu::maj()
     verrouVar.setTooltip (processor.variationsGardees() ? fr ("Variations verrouillées : clic pour qu'elles changent de nouveau.")
                                                         : fr ("Garder les variations de ce cycle."));
     const bool g = ed.groove != 0;
-    importerB.setVisible (! g);
-    doseGroove.setVisible (g);
-    retirerGroove.setVisible (g);
+    importerB.setVisible (! g && ! details);
+    doseGroove.setVisible (g && ! details);
+    retirerGroove.setVisible (g && ! details);
     if (g && ! doseGroove.isMouseButtonDown())
         doseGroove.setValue (ed.grooveDose * 100.0, juce::dontSendNotification);
 }
@@ -1825,8 +1843,10 @@ void PanneauJeu::paint (juce::Graphics& g)
     g.setFont (droz::ui::body (11.5f));
     for (const auto& l : lignes)
     {
+        if (! l.curseur.isVisible())
+            continue;
         const auto b = l.curseur.getBounds();
-        g.setColour (l.id == "variation" || l.id == "evolution" ? l.couleur : colours::text.withAlpha (0.75f));
+        g.setColour (l.id == "swing" || l.id == "humain" ? colours::text.withAlpha (0.75f) : l.couleur);
         g.drawText (l.nom, 12, b.getY(), 80, b.getHeight(), juce::Justification::centredLeft);
         g.setColour (colours::text);
         const auto txt = l.id == "humain" ? juce::String (juce::roundToInt (l.curseur.getValue())) + " ms" : juce::String (juce::roundToInt (l.curseur.getValue())) + " %";
@@ -1836,6 +1856,11 @@ void PanneauJeu::paint (juce::Graphics& g)
         g.setColour (c);
         g.drawText (t, 12, r.getY(), 80, r.getHeight(), juce::Justification::centredLeft);
     };
+    if (details)
+    {
+        lbl ("Retour", pal::evolution, retourBox.getBounds());
+        return;
+    }
     lbl ("Groove", colours::text.withAlpha (0.75f), importerB.getBounds());
     if (processor.editions().groove != 0)
     {
@@ -1854,26 +1879,41 @@ void PanneauJeu::paint (juce::Graphics& g)
 
 void PanneauJeu::resized()
 {
-    // ordre voulu par Zomban (0.12) : Evolution, Variation (+ variations changent / fixes), Fill, Swing, Humain, Groove
+    // 0.12 : la Vie en tete ; « Détails » montre ses reglages a la place de Fill, Swing, Humain et Groove
     const int w = getWidth();
     int y = 10;
-    deJeu.setBounds (w - 12 - 24, y, 24, 24);
-    const auto ligne = [&] (Ligne& l) {
-        const bool evo = l.id == "evolution"; // sa ligne porte aussi le de du Jeu (a droite) et le cadenas « garder »
-        const bool var = l.id == "variation"; // une seule ligne : curseur, Changent / Fixes, cadenas (Zomban 0.12)
-        l.curseur.setBounds (92, y, w - 92 - 12 - 26 - 48 - (evo ? 28 : 0) - (var ? 70 : 0), 24);
-        if (evo)
-            garderEvo.setBounds (w - 12 - 24 - 28, y, 24, 24);
-        if (var)
-        {
-            changent.setBounds (w - 12 - 24 - 4 - 70, y, 70, 24);
-            verrouVar.setBounds (w - 12 - 24, y, 24, 24);
-        }
+    const auto ligne = [&] (Ligne& l, int reserveDroite) {
+        l.curseur.setVisible (true);
+        l.curseur.setBounds (92, y, w - 92 - 12 - 48 - reserveDroite, 24);
         y += 27;
     };
-    ligne (lignes[0]);
-    ligne (lignes[1]);
+    for (auto& l : lignes)
+        l.curseur.setVisible (false);
+    deJeu.setBounds (w - 12 - 24, y, 24, 24);
+    detailsB.setBounds (w - 12 - 24 - 4 - 64, y, 64, 24);
+    ligne (lignes[0], 24 + 4 + 64 + 4);
     y += 3;
+    const bool d = details;
+    for (juce::Component* c : { (juce::Component*) &fills, (juce::Component*) &typeFill, (juce::Component*) &longueurFill, (juce::Component*) &verrouFill,
+                                (juce::Component*) &precedentFill, (juce::Component*) &importerB })
+        c->setVisible (! d);
+    for (juce::Component* c : { (juce::Component*) &changent, (juce::Component*) &verrouVar, (juce::Component*) &garderEvo, (juce::Component*) &retourBox })
+        c->setVisible (d);
+    if (d)
+    {
+        ligne (lignes[2], 70 + 4 + 24 + 4);
+        changent.setBounds (w - 12 - 24 - 4 - 70, y - 27, 70, 24);
+        verrouVar.setBounds (w - 12 - 24, y - 27, 24, 24);
+        ligne (lignes[1], 28);
+        garderEvo.setBounds (w - 12 - 24, y - 27, 24, 24);
+        retourBox.setBounds (92, y, w - 92 - 12, 24);
+        y += 27;
+        ligne (lignes[3], 0);
+        ligne (lignes[4], 0);
+        doseGroove.setVisible (false);
+        retirerGroove.setVisible (false);
+        return;
+    }
     fills.setBounds (12, y, 44, 24);
     const int reste = w - 12 - 2 * 28 - 4 - 60;
     typeFill.setBounds (60, y, reste * 55 / 100, 24);
@@ -1881,12 +1921,13 @@ void PanneauJeu::resized()
     verrouFill.setBounds (w - 12 - 2 * 28 + 4, y, 24, 24);
     precedentFill.setBounds (w - 12 - 24, y, 24, 24);
     y += 30;
-    ligne (lignes[2]);
-    ligne (lignes[3]);
+    ligne (lignes[5], 0);
+    ligne (lignes[6], 0);
     y += 3;
     importerB.setBounds (92, y, w - 92 - 12, 24);
     doseGroove.setBounds (92 + (w - 104) / 2, y, (w - 104) / 2 - 26 - 44, 24);
     retirerGroove.setBounds (w - 12 - 24, y, 24, 24);
+    maj();
 }
 
 //==============================================================================
@@ -2471,7 +2512,7 @@ void Icone::paintButton (juce::Graphics& g, bool over, bool)
 
 //==============================================================================
 Contenu::Contenu (PluginProcessor& p)
-    : processor (p), grille (p), dose (p, "dose", false), intensite (p, "intensite_visee", true), pads (p),
+    : processor (p), grille (p), dose (p, "dose", false), intensite (p, "intensite_visee", true), dropIntensite (p, "drop_intensite", false), pads (p),
       forme (p, "complexite", "symetrie", "Complexité", "Asymétrie"), montee (p, "densite", "energie", "Densité", "Énergie")
 {
     auto& apvts = processor.apvts;
@@ -2516,6 +2557,53 @@ Contenu::Contenu (PluginProcessor& p)
     arcProfondeurBox.setTooltip (fr ("Profondeur : de combien l'arc déplace ton point Densité / Énergie (en plus et en moins). Tes gestes restent la base."));
     arcProfondeurAttachment = std::make_unique<ComboAttachment> (apvts, "arc_profondeur", arcProfondeurBox);
     addAndMakeVisible (arcProfondeurBox);
+    arcDropB.setButtonText ("Drop");
+    arcDropB.setClickingTogglesState (true);
+    arcDropB.fondOn = arcDropB.bordOn = pal::evolution;
+    arcDropB.texteOn = juce::Colour (0xff111111);
+    arcDropB.setTooltip (fr ("L'arc finit en drop : montée sur son dernier quart (caisse qui se resserre, kick qui s'efface), respiration, "
+                             "puis impact quand l'arc repart. Intensité et respiration : celles du Drop (panneau Régénération)."));
+    arcDropAtt = std::make_unique<ButtonAttachment> (apvts, "arc_drop", arcDropB);
+    addAndMakeVisible (arcDropB);
+
+    // 0.12 : Drop et Freeze
+    dropB.setButtonText ("Drop");
+    dropB.fondOn = dropB.bordOn = pal::evolution;
+    dropB.texteOn = juce::Colour (0xff111111);
+    dropB.setTooltip (fr ("Drop : lance une montée à la mesure suivante (caisse qui se resserre, kick qui s'efface, courbes qui s'ouvrent), "
+                          "une respiration, puis l'impact, qui devient la mesure 1 d'un nouveau cycle. Retombe sur le pattern, ou sur la mémoire armée. "
+                          "Second appui pendant la montée : annuler. Note MIDI 53 (canal des commandes)."));
+    dropB.onClick = [this] { processor.demanderDrop(); };
+    addAndMakeVisible (dropB);
+    dropMonteeBox.addItemList ({ fr ("montée 1 mes."), fr ("montée 2 mes."), fr ("montée 4 mes."), fr ("montée 8 mes."), fr ("montée 16 mes."), fr ("montée 32 mes.") }, 1);
+    dropMonteeBox.setTooltip (fr ("Longueur de la montée du drop, en mesures."));
+    dropMonteeAtt = std::make_unique<ComboAttachment> (apvts, "drop_montee", dropMonteeBox);
+    addAndMakeVisible (dropMonteeBox);
+    dropRespBox.addItemList ({ "sans respiration", "resp. 1 croche", "resp. 1 temps", "resp. 2 temps", "resp. 1 mesure" }, 1);
+    dropRespBox.setTooltip (fr ("Respiration : le trou juste avant l'impact. Se change à la volée, même pendant la montée."));
+    dropRespAtt = std::make_unique<ComboAttachment> (apvts, "drop_respiration", dropRespBox);
+    addAndMakeVisible (dropRespBox);
+    dropIntensite.setTooltip (fr ("Intensité du drop : 1 très léger, 3 le plus pratique, 5 abusé (plus de kick, rolls serrés, impact qui cogne). Se change en live."));
+    addAndMakeVisible (dropIntensite);
+    freezeB.setButtonText ("Freeze");
+    freezeB.setClickingTogglesState (true);
+    freezeB.fondOn = freezeB.bordOn = pal::variation;
+    freezeB.texteOn = juce::Colour (0xff111111);
+    freezeB.setTooltip (fr ("Freeze : fige tout et boucle la ou les dernières mesures. C'est aussi un cadenas général : ce que tu changes pendant "
+                            "le freeze n'entre qu'au relâchement. La timeline continue en arrière-plan. Note MIDI 54 (canal des commandes)."));
+    freezeAtt = std::make_unique<ButtonAttachment> (apvts, "freeze", freezeB);
+    addAndMakeVisible (freezeB);
+    freezeLongueurBox.addItemList ({ fr ("boucle ½ mes."), "boucle 1 mes.", "boucle 2 mes.", "boucle 4 mes." }, 1);
+    freezeLongueurBox.setTooltip (fr ("Longueur de la boucle du freeze."));
+    freezeLongueurAtt = std::make_unique<ComboAttachment> (apvts, "freeze_longueur", freezeLongueurBox);
+    addAndMakeVisible (freezeLongueurBox);
+    rotationB.setButtonText ("Tournent");
+    rotationB.setClickingTogglesState (true);
+    rotationB.fondOn = rotationB.bordOn = pal::evolution;
+    rotationB.texteOn = juce::Colour (0xff111111);
+    rotationB.setTooltip (fr ("Après chaque drop, l'intensité passe à la suivante (1, 2, 3, 4, 5, puis 1). Éteint par défaut."));
+    rotationAtt = std::make_unique<ButtonAttachment> (apvts, "drop_rotation", rotationB);
+    addAndMakeVisible (rotationB);
 
     for (int i = 0; i < 4; ++i)
     {
@@ -2787,6 +2875,8 @@ void Contenu::montrerOnglet (int o)
     ongletMemoires.setToggleState (o == 0, juce::dontSendNotification);
     ongletJeu.setToggleState (o == 1, juce::dontSendNotification);
     pads.setVisible (o == 0);
+    for (auto& bb : bascules)
+        bb.setVisible (o == 0);
     jeu.setVisible (o == 1);
     if (o == 1)
         jeu.maj();
@@ -2841,6 +2931,8 @@ bool Contenu::keyPressed (const juce::KeyPress& k)
 void Contenu::timerCallback()
 {
     majBoutons();
+    if (const bool d = processor.dropProgression.load() >= 0.0f; dropB.getToggleState() != d)
+        dropB.setToggleState (d, juce::dontSendNotification);
     if (jeu.isVisible())
         jeu.maj();
     courbesPanneau.maj();
@@ -2877,7 +2969,7 @@ void Contenu::timerCallback()
         messageTexte = {};
         repaint (getLocalBounds().removeFromBottom (metrics::footer));
     }
-    repaint (zoneMutation.withHeight (60));
+    repaint (zoneMutation);
     repaint (zoneGestes.withTrimmedTop (220));
 }
 
@@ -3085,13 +3177,29 @@ void Contenu::paint (juce::Graphics& g)
                     juce::Justification::centredLeft);
         g.drawText (droz::ui::upper (fr ("Vers l'intensité")), zoneMutation.getX() + 168, zoneMutation.getY() + 28, 140, 14,
                     juce::Justification::centredLeft);
-        g.drawText ("BASCULE", zoneMutation.getX() + 12, zoneMutation.getY() + 132, 80, metrics::row, juce::Justification::centredLeft);
-        g.setFont (droz::ui::body (11.0f));
-        g.drawFittedText (fr ("La bascule règle quand une mémoire rappelée prend effet."), zoneMutation.getX() + 12, zoneMutation.getY() + 164,
-                          zoneMutation.getWidth() - 24, 36, juce::Justification::topLeft, 2);
+        // progression du drop : barre ambre sous le bouton (armé = pointillés)
+        const float pr = processor.dropProgression.load();
+        if (pr >= 0.0f)
+        {
+            const auto bd = dropB.getBounds().toFloat();
+            g.setColour (pal::evolution);
+            if (pr > 1.5f)
+                g.drawText (fr ("ARMÉ"), dropB.getBounds().translated (0, -12).withHeight (12), juce::Justification::centred);
+            else
+                g.fillRect (bd.getX(), bd.getBottom() + 2.0f, bd.getWidth() * juce::jlimit (0.0f, 1.0f, pr), 3.0f);
+        }
     }
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText (fr ("INTENSITÉ"), zoneMutation.getX() + 12, dropIntensite.getY(), 64, metrics::row, juce::Justification::centredLeft);
 
     cadre (g, zoneMemoires, {});
+    if (onglet == 0)
+    {
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText ("BASCULE", zoneMemoires.getX() + 12, zoneMemoires.getBottom() - 10 - metrics::row, 70, metrics::row, juce::Justification::centredLeft);
+    }
 
     cadre (g, zoneGestes, "Gestes");
     {
@@ -3252,7 +3360,8 @@ void Contenu::resized()
             arcBoutons[(size_t) i].setBounds (x, zoneSequence.getY() + 6, i == 0 ? 44 : 36, metrics::row);
             x += (i == 0 ? 44 : 36) + 3;
         }
-        arcFormeBox.setBounds (x + 6, zoneSequence.getY() + 6, 196, metrics::row);
+        arcFormeBox.setBounds (x + 6, zoneSequence.getY() + 6, 148, metrics::row);
+        arcDropB.setBounds (x + 158, zoneSequence.getY() + 6, 46, metrics::row);
         arcProfondeurBox.setBounds (x + 208, zoneSequence.getY() + 6, 92, metrics::row);
     }
     for (int i = 0; i < 4; ++i)
@@ -3296,15 +3405,27 @@ void Contenu::resized()
     const int mx = zoneMutation.getX() + 12;
     dose.setBounds (mx, zoneMutation.getY() + 46, 146, 32);
     intensite.setBounds (mx + 156, zoneMutation.getY() + 46, 132, 32);
-    muterBouton.setBounds (mx, zoneMutation.getY() + 88, zoneMutation.getWidth() - 24, 34);
-    const int bbw = (zoneMutation.getWidth() - 24 - 70 - 2 * 4) / 3;
+    muterBouton.setBounds (mx, zoneMutation.getY() + 86, zoneMutation.getWidth() - 24, 30);
+    {
+        // 0.12 : Drop (montee, respiration, intensite, rotation) et Freeze sous Regenerer
+        const int yA = zoneMutation.getY() + 124, yB = yA + 27, yC = yB + 27, ww = zoneMutation.getWidth() - 24, cw = (ww - 64 - 8) / 2;
+        dropB.setBounds (mx, yA, 64, metrics::row);
+        dropMonteeBox.setBounds (mx + 68, yA, cw, metrics::row);
+        dropRespBox.setBounds (mx + 72 + cw, yA, cw, metrics::row);
+        dropIntensite.setBounds (mx + 68, yB, cw, metrics::row);
+        rotationB.setBounds (mx + 72 + cw, yB, cw, metrics::row);
+        freezeB.setBounds (mx, yC, 64, metrics::row);
+        freezeLongueurBox.setBounds (mx + 68, yC, cw, metrics::row);
+    }
+    // 0.12 : la Bascule passe dans l'onglet Memoires (en bas)
+    const int bbw = (zoneMemoires.getWidth() - 24 - 70 - 2 * 4) / 3;
     for (int i = 0; i < 3; ++i)
-        bascules[(size_t) i].setBounds (mx + 70 + i * (bbw + 4), zoneMutation.getY() + 132, bbw, metrics::row);
+        bascules[(size_t) i].setBounds (zoneMemoires.getX() + 12 + 70 + i * (bbw + 4), zoneMemoires.getBottom() - 10 - metrics::row, bbw, metrics::row);
 
     const int ow = (zoneOnglets.getWidth() - 4) / 2;
     ongletMemoires.setBounds (zoneOnglets.getX(), zoneOnglets.getY(), ow, zoneOnglets.getHeight());
     ongletJeu.setBounds (zoneOnglets.getX() + ow + 4, zoneOnglets.getY(), ow, zoneOnglets.getHeight());
-    pads.setBounds (zoneMemoires.reduced (12, 10));
+    pads.setBounds (zoneMemoires.reduced (12, 10).withTrimmedBottom (metrics::row + 8));
     jeu.setBounds (zoneMemoires);
 
     const int gw = (zoneGestes.getWidth() - 24 - 12) / 2;

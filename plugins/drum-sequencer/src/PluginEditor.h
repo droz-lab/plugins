@@ -268,7 +268,11 @@ private:
         BoutonIcone de { BoutonIcone::de };
         std::unique_ptr<SliderAttachment> attachment;
     };
-    std::array<Ligne, 4> lignes;
+    std::array<Ligne, 7> lignes; // 0.12 : vie, evolution, variation (Ornements), vie_fills, vie_courbes, swing, humain
+    Bouton detailsB;
+    bool details = false; // la fenetre de detail de la Vie (a la place de Fill, Swing, Humain, Groove)
+    juce::ComboBox retourBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> retourAttachment;
     BoutonIcone garderEvo { BoutonIcone::cadenas }, deJeu { BoutonIcone::de };
     Bouton fills, changent, importerB;
     std::unique_ptr<ButtonAttachment> fillsAttachment;
@@ -438,9 +442,14 @@ private:
     Grille grille;
     Voyants voyants { grille };
 
-    Echelle dose, intensite;
+    Echelle dose, intensite, dropIntensite;
     Bouton muterBouton;
     std::array<Bouton, 3> bascules;
+    // 0.12 : Drop et Freeze (panneau Regeneration), arc qui finit en drop
+    Bouton dropB, freezeB, rotationB, arcDropB;
+    juce::ComboBox dropMonteeBox, dropRespBox, freezeLongueurBox;
+    std::unique_ptr<ComboAttachment> dropMonteeAtt, dropRespAtt, freezeLongueurAtt;
+    std::unique_ptr<ButtonAttachment> freezeAtt, rotationAtt, arcDropAtt;
 
     Bouton ongletMemoires, ongletJeu;
     int onglet = 0;
