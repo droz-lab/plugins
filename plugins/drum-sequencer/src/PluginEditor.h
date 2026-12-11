@@ -312,7 +312,7 @@ public:
     void resized() override;
     void maj(); // appele par le minuteur : reconstruit si les courbes ou le pattern ont change
 
-    static constexpr int maxAffichees = 4;
+    static constexpr int maxAffichees = dds::Courbes::max;
 
 private:
     struct Carte final : public juce::Component, public juce::SettableTooltipClient

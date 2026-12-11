@@ -2093,7 +2093,8 @@ void PanneauJeu::resized()
 //==============================================================================
 namespace
 {
-const juce::Colour couleursCourbes[4] = { juce::Colour (0xff4fb3ff), juce::Colour (0xff7bd88f), juce::Colour (0xfff2c14e), juce::Colour (0xffe07be0) };
+const juce::Colour couleursCourbes[6] = { juce::Colour (0xff4fb3ff), juce::Colour (0xff7bd88f), juce::Colour (0xfff2c14e), juce::Colour (0xffe07be0),
+                                          juce::Colour (0xff45c9ad), juce::Colour (0xfff28b5e) };
 }
 
 PanneauCourbes::PanneauCourbes (PluginProcessor& p) : processor (p)
@@ -2138,7 +2139,10 @@ void PanneauCourbes::maj()
     if (versionVue == processor.versionEditionsUI() && std::memcmp (&r, &rVu, sizeof (r)) == 0 && nbVu == processor.courbes().nb)
         return;
     calculer();
+    const bool rangs3 = nbVu > 4;
     nbVu = processor.courbes().nb;
+    if (rangs3 != (nbVu > 4))
+        resized();
     for (int i = 0; i < maxAffichees; ++i)
     {
         cartes[(size_t) i]->setVisible (i < nbVu);
@@ -2155,7 +2159,7 @@ void PanneauCourbes::paint (juce::Graphics& g)
     g.setColour (colours::dim);
     g.setFont (droz::ui::body (11.0f));
     g.drawText (fr ("générées avec le groove selon le style (forme, fills, silences, accents), ou dessinées au crayon. Sortie : des CC, et des notes transposées pour le pitch."),
-                84, 6, getWidth() - 84 - 96, 16, juce::Justification::centredLeft, true);
+                84, 6, getWidth() - 84 - 124, 16, juce::Justification::centredLeft, true);
     if (nbVu == 0)
     {
         g.setFont (droz::ui::body (12.0f));
@@ -2166,7 +2170,8 @@ void PanneauCourbes::paint (juce::Graphics& g)
 void PanneauCourbes::resized()
 {
     ajouter.setBounds (getWidth() - 12 - 84, 4, 84, 20);
-    const int w = (getWidth() - 24 - 12) / 2, h = (getHeight() - 30 - 8 - 6) / 2;
+    const int rangs = nbVu > 4 ? 3 : 2;
+    const int w = (getWidth() - 24 - 12) / 2, h = (getHeight() - 30 - 8 - 6 * (rangs - 1)) / rangs;
     for (int i = 0; i < maxAffichees; ++i)
         cartes[(size_t) i]->setBounds (12 + (i % 2) * (w + 12), 30 + (i / 2) * (h + 6), w, h);
 }
@@ -2281,7 +2286,9 @@ void PanneauCourbes::Carte::majControles()
 
 juce::Rectangle<float> PanneauCourbes::Carte::zoneTrace() const
 {
-    return juce::Rectangle<float> (0.0f, 26.0f, (float) getWidth() - 56.0f, (float) getHeight() - 26.0f);
+    // 5 ou 6 courbes : cartes basses, les quatre boutons en ligne a droite du trace
+    const float droite = getHeight() < 64 ? 102.0f : 56.0f;
+    return juce::Rectangle<float> (0.0f, 26.0f, (float) getWidth() - droite, (float) getHeight() - 26.0f);
 }
 
 juce::Rectangle<int> PanneauCourbes::Carte::zoneNombre() const { return { getWidth() - 50, 0, 50, 22 }; }
@@ -2293,7 +2300,17 @@ void PanneauCourbes::Carte::resized()
     cible.setBounds (14, 0, wc + 10, 22);
     param.setBounds (14 + wc + 14, 0, wc - 8, 22);
     forme.setBounds (14 + 2 * wc + 10, 0, w - 50 - 4 - (14 + 2 * wc + 10), 22);
-    const int x = w - 52, y = 26, h = getHeight() - 26;
+    const int y = 26, h = getHeight() - 26;
+    if (getHeight() < 64)
+    {
+        const int x = w - 98;
+        verrou.setBounds (x, y, 23, h);
+        on.setBounds (x + 25, y, 26, h);
+        de.setBounds (x + 53, y, 21, h);
+        croix.setBounds (x + 76, y, 22, h);
+        return;
+    }
+    const int x = w - 52;
     verrou.setBounds (x, y, 24, h / 2 - 1);
     on.setBounds (x + 26, y, 26, h / 2 - 1);
     de.setBounds (x, y + h / 2 + 1, 24, h / 2 - 1);
@@ -2303,7 +2320,7 @@ void PanneauCourbes::Carte::resized()
 void PanneauCourbes::Carte::paint (juce::Graphics& g)
 {
     const auto& c = panneau.processor.courbes().c[i];
-    const auto col = couleursCourbes[i % 4];
+    const auto col = couleursCourbes[i % 6];
     g.setColour (col);
     g.fillRoundedRectangle (0.0f, 7.0f, 8.0f, 8.0f, 2.0f);
 
@@ -3635,7 +3652,7 @@ void Contenu::resized()
         infos[2].setBounds (zoneOnglets.getRight() - t, zoneOnglets.getCentreY() - t / 2, t, t);
         infos[3].setBounds (zoneGestes.getX() + 76, zoneGestes.getY() + 7, t, t);
         infos[4].setBounds (gaucheX + gaucheW - 150 - 8 - t, barreY + (metrics::row - t) / 2, t, t);
-        infos[5].setBounds (courbesPanneau.getX() + 80, courbesPanneau.getY() + 7, t, t);
+        infos[5].setBounds (courbesPanneau.getRight() - 12 - 84 - 8 - t, courbesPanneau.getY() + 6, t, t);
         infos[5].setVisible (courbesPanneau.isVisible());
     }
     pads.setBounds (zoneMemoires.reduced (12, 10).withTrimmedBottom (metrics::row + 8));
