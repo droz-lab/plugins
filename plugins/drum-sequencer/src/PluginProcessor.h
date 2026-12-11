@@ -144,6 +144,8 @@ public:
     void debutGeste();
     /** Ecrit (ou efface, x.on == false) un pas de la partie 0 = A, 1 = B. */
     void ecrirePas (int partie, int v, int s, const dds::Pas& x);
+    /** Toute une piste d'un coup (parties A et B), en une seule annulation. */
+    void ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas], int n);
     /** Rend le pas au generateur. */
     void oublierPas (int partie, int v, int s);
     void effacerEditions();

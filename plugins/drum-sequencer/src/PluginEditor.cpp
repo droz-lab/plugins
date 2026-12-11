@@ -265,6 +265,29 @@ void Grille::menuPiste (int v)
         amp.addItem (5000 + n, fr ("±") + juce::String (n) + fr (" demi-tons"), true, (a == 0 ? 12 : a) == n);
 
     m.addSectionHeader (ddsui::nomPiste (kit, v));
+    {
+        // toute la piste (A et B) : velocite, probabilite, ecart, roll, hauteur
+        juce::PopupMenu tp, tv, tpr, te, tr;
+        int k = 0;
+        for (const char* t : { "−20 %", "−10 %", "+10 %", "+20 %", "Toutes à 127", "Toutes à 100", "Toutes à 80", "Toutes à 60" })
+            tv.addItem (9000 + k++, fr (t));
+        k = 0;
+        for (const char* t : { "100 %", "90 %", "75 %", "50 %", "25 %" })
+            tpr.addItem (9100 + k++, t);
+        k = 0;
+        for (const char* t : { "Aucun", "6", "12", "24" })
+            te.addItem (9200 + k++, t);
+        k = 0;
+        for (const char* t : { "Aucun (coup simple)", "2", "3", "4" })
+            tr.addItem (9300 + k++, t);
+        tp.addSubMenu (fr ("Vélocité"), tv);
+        tp.addSubMenu (fr ("Probabilité"), tpr);
+        tp.addSubMenu (fr ("Écart de vélocité"), te);
+        tp.addSubMenu ("Roll", tr);
+        tp.addItem (9400, fr ("Hauteur à 0"));
+        m.addSubMenu (fr ("Toute la piste (A et B)"), tp);
+        m.addSeparator();
+    }
     m.addSubMenu (fr ("Longueur (polymétrie)"), lg);
     m.addSubMenu (fr ("Note MIDI"), no);
     m.addSeparator();
@@ -281,6 +304,11 @@ void Grille::menuPiste (int v)
                          localAreaToGlobal (boutonReglages (getLocalBounds().reduced (1), v))),
                      [this, v] (int r) {
                          using C2 = PluginProcessor::ChampPiste;
+                         if (r >= 9000)
+                         {
+                             modifierToutePiste (v, (r - 9000) / 100, (r - 9000) % 100);
+                             return;
+                         }
                          if (r == 8000)
                              processor.retirerPiste (v);
                          else if (r >= 7000)
@@ -302,6 +330,43 @@ void Grille::menuPiste (int v)
                          calculer();
                          repaint();
                      });
+}
+
+void Grille::modifierToutePiste (int v, int champ, int choix)
+{
+    // les pas qui jouent (generes ou dessines) des deux parties, ecrits avec la modification
+    static dds::Pas pas[2][dds::maxPas];
+    const int n = longueur (v);
+    for (int ab = 0; ab < 2; ++ab)
+        for (int s = 0; s < dds::maxPas; ++s)
+        {
+            auto x = s < n ? base (ab, v, s) : dds::Pas {};
+            x.ajout = false;
+            x.deplace = false;
+            if (x.on)
+            {
+                const auto vel = [] (double a) { return static_cast<uint8_t> (juce::jlimit (1, 127, juce::roundToInt (a))); };
+                switch (champ)
+                {
+                    case 0:
+                    {
+                        static constexpr double f[] = { 0.8, 0.9, 1.1, 1.2 };
+                        static constexpr int fixe[] = { 127, 100, 80, 60 };
+                        x.vel = choix < 4 ? vel (x.vel * f[choix]) : vel (fixe[juce::jlimit (0, 3, choix - 4)]);
+                        break;
+                    }
+                    case 1: { static constexpr int p[] = { 100, 90, 75, 50, 25 }; x.prob = static_cast<uint8_t> (p[juce::jlimit (0, 4, choix)]); break; }
+                    case 2: { static constexpr int e[] = { 0, 6, 12, 24 }; x.ecart = static_cast<uint8_t> (e[juce::jlimit (0, 3, choix)]); break; }
+                    case 3: x.roll = static_cast<uint8_t> (juce::jlimit (0, 3, choix) + 1); x.span = 1; if (x.roll == 1) x.gl = 0; break;
+                    case 4: x.aPt = false; x.pt = 0; x.gl = 0; break;
+                    default: break;
+                }
+            }
+            pas[ab][s] = x;
+        }
+    processor.ecrirePiste (v, pas, n);
+    calculer();
+    repaint();
 }
 
 bool Grille::caseSous (juce::Point<int> p, int& v, int& s) const

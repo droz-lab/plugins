@@ -57,6 +57,7 @@ private:
     void menuStyleGroupe (int g);
     juce::Rectangle<int> enTeteGroupe (juce::Rectangle<int> zone, int g) const;
     const dds::Pas& base (int partie, int v, int s) const { return (partie == 1 ? b : a).pistes[v].pas[s]; }
+    void modifierToutePiste (int v, int champ, int choix);
     void dessinerNote (juce::Graphics&, juce::Rectangle<float> c, const dds::Pas& x, juce::Colour col, float alpha, bool trait) const;
 
     PluginProcessor& processor;
