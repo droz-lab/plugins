@@ -110,7 +110,9 @@ juce::Rectangle<int> Grille::ligne (juce::Rectangle<int> zone, int v) const
 {
     // pistes ajoutees : un 4e groupe, et les lignes se resserrent pour tenir dans la meme hauteur
     const int groupe = v < 4 ? 0 : (v < 8 ? 1 : (v < 12 ? 2 : 3));
-    const int h = nbV > dds::nbPistes ? std::min (hauteurLigne, (zone.getHeight() - 4 * espaceGroupe) / nbV) : hauteurLigne;
+    // 0.12 : courbes masquees = la grille grandit, les lignes aussi (jusqu'a 44 px)
+    const int nbGroupes = nbV > dds::nbPistes ? 4 : 3;
+    const int h = juce::jlimit (12, 44, (zone.getHeight() - nbGroupes * espaceGroupe) / std::max (1, nbV));
     const int y = zone.getY() + (groupe + 1) * espaceGroupe + v * h;
     return { zone.getX(), y, zone.getWidth(), h };
 }
@@ -1682,6 +1684,9 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
 
     fills.setButtonText ("Fill");
     fills.texteOff = pal::fill;
+    fills.fondOn = fills.bordOn = pal::fill; // code couleur du fill, comme les cases Fill de la sequence
+    fills.texteOn = juce::Colour (0xff111111);
+    fills.bordOff = pal::fill.withAlpha (0.5f);
     fills.setClickingTogglesState (true);
     fills.setTooltip (fr ("Fills allumés : un break à la fin des mesures marquées « Fill » (chaque fill invente un nouveau break)."));
     fillsAttachment = std::make_unique<ButtonAttachment> (apvts, "fills", fills);
@@ -1824,7 +1829,6 @@ void PanneauJeu::paint (juce::Graphics& g)
         g.setColour (c);
         g.drawText (t, 12, r.getY(), 80, r.getHeight(), juce::Justification::centredLeft);
     };
-    lbl ("Variations", pal::variation, changent.getBounds());
     lbl ("Groove", colours::text.withAlpha (0.75f), importerB.getBounds());
     if (processor.editions().groove != 0)
     {
@@ -1849,16 +1853,20 @@ void PanneauJeu::resized()
     deJeu.setBounds (w - 12 - 24, y, 24, 24);
     const auto ligne = [&] (Ligne& l) {
         const bool evo = l.id == "evolution"; // sa ligne porte aussi le de du Jeu (a droite) et le cadenas « garder »
-        l.curseur.setBounds (92, y, w - 92 - 12 - 26 - 48 - (evo ? 28 : 0), 24);
+        const bool var = l.id == "variation"; // une seule ligne : curseur, Changent / Fixes, cadenas (Zomban 0.12)
+        l.curseur.setBounds (92, y, w - 92 - 12 - 26 - 48 - (evo ? 28 : 0) - (var ? 70 : 0), 24);
         if (evo)
             garderEvo.setBounds (w - 12 - 24 - 28, y, 24, 24);
+        if (var)
+        {
+            changent.setBounds (w - 12 - 24 - 4 - 70, y, 70, 24);
+            verrouVar.setBounds (w - 12 - 24, y, 24, 24);
+        }
         y += 27;
     };
     ligne (lignes[0]);
     ligne (lignes[1]);
-    changent.setBounds (92, y, w - 92 - 12 - 28, 24);
-    verrouVar.setBounds (w - 12 - 24, y, 24, 24);
-    y += 30;
+    y += 3;
     fills.setBounds (12, y, 44, 24);
     const int reste = w - 12 - 2 * 28 - 4 - 60;
     typeFill.setBounds (60, y, reste * 55 / 100, 24);
@@ -2717,6 +2725,16 @@ Contenu::Contenu (PluginProcessor& p)
         grille.repaint();
     };
     addAndMakeVisible (ajouterPisteB);
+    courbesVisB.setButtonText ("Courbes");
+    courbesVisB.setClickingTogglesState (true);
+    courbesVisB.setToggleState (! processor.courbesMasquees.load(), juce::dontSendNotification);
+    courbesVisB.setTooltip (fr ("Afficher ou masquer le panneau des courbes CC (elles continuent de jouer). Masquées : la grille prend leur place."));
+    courbesVisB.onClick = [this] {
+        processor.courbesMasquees = ! courbesVisB.getToggleState();
+        resized();
+        repaint();
+    };
+    addAndMakeVisible (courbesVisB);
     patternsB.setButtonText ("Patterns");
     patternsB.setTooltip (fr ("Mes patterns : enregistrer la grille (A et B, forme, mesure, fills, courbes, gestes) et la recharger. Ne touche pas aux sons. Mes styles : un mélange de styles par groupe."));
     patternsB.onClick = [this] { menuPatterns(); };
@@ -2830,6 +2848,15 @@ void Contenu::timerCallback()
     montee.repaint();
     if (pads.isVisible())
         pads.repaint();
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto t = fillBoutons[(size_t) i].getToggleState() ? processor.typeFillCase (i) : juce::String();
+        if (t != typesFillVus[i])
+        {
+            typesFillVus[i] = t;
+            repaint (caseMesure (i));
+        }
+    }
     const int mj = processor.mesureJouee.load();
     if (mj != derniereMesure)
     {
@@ -2849,7 +2876,7 @@ void Contenu::timerCallback()
 juce::Rectangle<int> Contenu::caseMesure (int i) const
 {
     const int w = (zoneSequence.getWidth() - 24 - 3 * 8) / 4;
-    return { zoneSequence.getX() + 12 + i * (w + 8), zoneSequence.getY() + 36, w, 36 };
+    return { zoneSequence.getX() + 12 + i * (w + 8), zoneSequence.getY() + 34, w, 46 }; // 0.12 : place pour le type du prochain fill
 }
 
 void Contenu::mouseDown (const juce::MouseEvent& e)
@@ -2874,7 +2901,7 @@ void Contenu::mouseDrag (const juce::MouseEvent& e)
 
 juce::Rectangle<float> Contenu::caseArc (int b, int Lb) const
 {
-    const auto rangee = juce::Rectangle<int> (zoneSequence.getX() + 12, zoneSequence.getY() + 80, zoneSequence.getWidth() - 24, 28);
+    const auto rangee = juce::Rectangle<int> (zoneSequence.getX() + 12, zoneSequence.getY() + 86, zoneSequence.getWidth() - 24, 24);
     const auto barres = rangee.withTrimmedLeft (176).withTrimmedRight (130).toFloat();
     const float bw = (barres.getWidth() - (Lb - 1) * 2.0f) / Lb;
     return { barres.getX() + b * (bw + 2.0f), barres.getY(), bw, barres.getHeight() };
@@ -2967,12 +2994,21 @@ void Contenu::paint (juce::Graphics& g)
             g.setColour (colours::accent);
             g.fillRect (c.withTop (c.getBottom() - 3.0f).reduced (2.0f, 0.0f));
         }
+        if (fillBoutons[(size_t) i].getToggleState())
+        {
+            // 0.12 (comme le prototype) : le type du prochain fill de cette mesure, sous le bouton Fill
+            g.setColour (pal::fill);
+            g.setFont (droz::ui::caps (8.5f));
+            g.drawText (droz::ui::upper (processor.typeFillCase (i)), juce::Rectangle<float> (c.getRight() - 6 - 96, c.getY() + 30, 96, 13).toNearestInt(),
+                        juce::Justification::centredRight);
+        }
+        const auto haut = c.withHeight (34.0f);
         g.setColour (i == vue ? colours::text : colours::dim);
         g.setFont (droz::ui::caps (14.0f));
-        g.drawText (juce::String::charToString (dds::partieDe (formeCycle, i)), c.withTrimmedLeft (12).toNearestInt(), juce::Justification::centredLeft);
+        g.drawText (juce::String::charToString (dds::partieDe (formeCycle, i)), haut.withTrimmedLeft (12).toNearestInt(), juce::Justification::centredLeft);
         {
             // poignee : glisser la partie dans le DAW
-            const float hx = c.getX() + 36.0f, hy = c.getCentreY();
+            const float hx = c.getX() + 36.0f, hy = haut.getCentreY();
             juce::Path fl;
             fl.startNewSubPath (hx, hy - 5.0f);
             fl.lineTo (hx + 8.0f, hy + 3.0f);
@@ -2990,7 +3026,7 @@ void Contenu::paint (juce::Graphics& g)
         g.setFont (droz::ui::caps (9.0f));
         g.drawText ("ARC", zoneSequence.getX() + 212, zoneSequence.getY() + 6, 36, metrics::row, juce::Justification::centredLeft);
         const auto cq = processor.calques();
-        const auto rangee = juce::Rectangle<int> (zoneSequence.getX() + 12, zoneSequence.getY() + 80, zoneSequence.getWidth() - 24, 28);
+        const auto rangee = juce::Rectangle<int> (zoneSequence.getX() + 12, zoneSequence.getY() + 86, zoneSequence.getWidth() - 24, 24);
         if (cq.arc > 0)
         {
             static const char* nomsArc[] = { "Montée", "Montée sur la 2e moitié", "Vague", "Montée puis chute" };
@@ -3214,8 +3250,8 @@ void Contenu::resized()
     for (int i = 0; i < 4; ++i)
     {
         const auto c = caseMesure (i);
-        fillBoutons[(size_t) i].setBounds (c.getRight() - 6 - 44, c.getY() + 7, 44, 22);
-        varBoutons[(size_t) i].setBounds (c.getRight() - 6 - 44 - 4 - 44, c.getY() + 7, 44, 22);
+        fillBoutons[(size_t) i].setBounds (c.getRight() - 6 - 44, c.getY() + 6, 44, 22);
+        varBoutons[(size_t) i].setBounds (c.getRight() - 6 - 44 - 4 - 44, c.getY() + 6, 44, 22);
     }
 
     {
@@ -3234,13 +3270,19 @@ void Contenu::resized()
         effacerB.setBounds (x + 54, barreY, 60, metrics::row);
         voyants.setBounds (gaucheX + gaucheW - 150, barreY, 150, metrics::row);
     }
+    // 0.12 : les courbes peuvent se masquer, la grille prend leur place
+    const bool masque = processor.courbesMasquees.load();
+    const auto zoneGrille = masque ? ::zoneGrille.withBottom (zoneGestes.getBottom() - 30) : ::zoneGrille;
     grille.setBounds (zoneGrille);
     // visualisation : calques et Suivre ensemble
     calqueVar.setBounds (gaucheX, zoneGrille.getBottom() + 6, 84, 22);
     calqueFill.setBounds (gaucheX + 88, zoneGrille.getBottom() + 6, 60, 22);
     suivreB.setBounds (gaucheX + 152, zoneGrille.getBottom() + 6, 64, 22);
     ajouterPisteB.setBounds (gaucheX + gaucheW - 74, zoneGrille.getBottom() + 6, 74, 22);
-    courbesPanneau.setBounds (gaucheX, zoneGrille.getBottom() + 36, gaucheW, zoneGestes.getBottom() - zoneGrille.getBottom() - 36);
+    courbesVisB.setBounds (gaucheX + gaucheW - 74 - 6 - 84, zoneGrille.getBottom() + 6, 84, 22);
+    courbesPanneau.setVisible (! masque);
+    if (! masque)
+        courbesPanneau.setBounds (gaucheX, zoneGrille.getBottom() + 36, gaucheW, zoneGestes.getBottom() - zoneGrille.getBottom() - 36);
 
 
     const int mx = zoneMutation.getX() + 12;

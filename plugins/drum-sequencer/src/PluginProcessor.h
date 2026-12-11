@@ -160,6 +160,8 @@ public:
     bool aFillPrecedent() const noexcept { return ! historiqueFills.empty(); }
     /** Type du break verrouille, ou du prochain fill. */
     juce::String typeFillAffiche() const;
+    /** 0.12 : le type du prochain fill de la case q (0..3) de la sequence : a l'arret celui du premier cycle, en lecture la prochaine occurrence. */
+    juce::String typeFillCase (int q) const;
     /** Cadenas des variations : garder celles du cycle en cours. */
     void garderVariations();
     bool variationsGardees() const noexcept { return editionsUI.varVerrou >= 0; }
@@ -254,6 +256,7 @@ public:
 
     static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
     std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
+    std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
 
     // Audio -> interface (valeurs simples seulement)
     std::atomic<double> hostBpm { 0.0 };

@@ -954,6 +954,18 @@ juce::String PluginProcessor::typeFillAffiche() const
     return noms[juce::jlimit (0, 7, dds::descFill (r, dds::kitDe (r), c, bar).ty)];
 }
 
+juce::String PluginProcessor::typeFillCase (int q) const
+{
+    static const char* const noms[] = { "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break" };
+    const auto c = calques();
+    const int m = hostPlaying.load() ? std::max (0, mesureJouee.load()) : 0;
+    int bar = m - (m % 4) + q;
+    if (bar < m)
+        bar += 4;
+    const auto r = reglages();
+    return noms[juce::jlimit (0, 7, dds::descFill (r, dds::kitDe (r), c, bar).ty)];
+}
+
 void PluginProcessor::garderVariations()
 {
     pousserAnnulation();
@@ -2274,6 +2286,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("version_etat", versionEtat, nullptr);
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
+    state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
         d << (v > 0 ? " " : "") << decalage[(size_t) v].load();
@@ -2308,6 +2321,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // version_etat 1 = premier format. Convertir ici les anciens formats quand il y en aura.
     editorWidth = juce::jlimit (baseWidth / 2, baseWidth * 2, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
+    courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = tokens.size() == dds::nbPistes ? juce::jlimit (0, 1000000, tokens[v].getIntValue()) : 0;

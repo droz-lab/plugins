@@ -453,12 +453,13 @@ private:
     BoutonIcone prefsB { BoutonIcone::engrenage };
     PanneauPreferences panneauPrefs { processor };
 
-    Bouton exportB, patternsB, ajouterPisteB;
+    Bouton exportB, patternsB, ajouterPisteB, courbesVisB;
     void menuPatterns();
     juce::Rectangle<float> caseArc (int b, int Lb) const;
     void voirMesure (int bar);
     void sauterAuCalque (bool fill);
     int voyantsVus[2] { 100, 100 };
+    juce::String typesFillVus[4]; // 0.12 : types des prochains fills affiches sous les cases
     Visite visite;
     void lancerVisite();
     static juce::File fichierVisite();
