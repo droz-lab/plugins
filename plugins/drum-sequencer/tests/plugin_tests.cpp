@@ -890,6 +890,29 @@ void testCosmogony()
         verifier (kickImpact, "impact de Cosmogony : kick a la noire 16");
     }
 
+    // Energie des bus batterie : la Vie monte ou baisse par paliers, au debut d'une mesure
+    {
+        auto h = e;
+        h.drop = droz::boson::PhaseDrop::aucun;
+        h.mesureImpact = 0.0;
+        h.energieBus = { 1.0f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f };
+        lien.publier (h);
+        Banc v;
+        v.jouer (5 * 24000);
+        verifier (v.plugin->paliersVieCosmo.load() == 2, "energie haute : Vie poussee", juce::String (v.plugin->paliersVieCosmo.load()));
+        h.energieBus[0] = h.energieBus[2] = h.energieBus[3] = 0.0f;
+        lien.publier (h);
+        v.jouer (24000); // milieu de mesure : rien ne change encore
+        verifier (v.plugin->paliersVieCosmo.load() == 2, "Vie inchangee en milieu de mesure");
+        v.jouer (4 * 24000);
+        verifier (v.plugin->paliersVieCosmo.load() == -2, "energie basse : Vie retenue", juce::String (v.plugin->paliersVieCosmo.load()));
+        Banc nv;
+        nv.plugin->vieCosmogony = false;
+        nv.jouer (5 * 24000);
+        verifier (nv.plugin->paliersVieCosmo.load() == 0, "Vie de Cosmogony coupee");
+        lien.publier (e);
+    }
+
     // Cosmogony annule : le drop suivi s'arrete
     e.drop = droz::boson::PhaseDrop::aucun;
     e.mesureImpact = 0.0;

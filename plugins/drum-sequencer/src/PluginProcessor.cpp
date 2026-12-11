@@ -523,7 +523,7 @@ void PluginProcessor::appliquerVie (double vie, double vieFills, double vieCourb
 
 void PluginProcessor::reglerVie (Jeu& J) const noexcept
 {
-    J.vie = pVie->load() / 50.0;
+    J.vie = juce::jlimit (0.0, 2.0, pVie->load() / 50.0 * (1.0 + 0.25 * palierVie));
     J.vieFills = pVieFills->load() / 50.0;
     J.vieCourbes = pVieCourbes->load() / 50.0;
     static constexpr int R[] = { 0, 4, 8, 16 };
@@ -2396,10 +2396,31 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         gelEnCours.store (gelActif);
 
         // 0.13 : Suit Cosmogony. Son drop (montee, respiration, intensite) devient le notre, impact sur la meme noire.
-        const bool entendu = suitCosmogony.load() && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
+        const bool entendu = (suitCosmogony.load() || vieCosmogony.load()) && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
                              && boson.lire (cosmo);
         cosmogonyEntendu.store (entendu);
-        if (entendu)
+        // 0.13 : l'energie des bus batterie (1 kick+caisse, 3 hats, 4 percs) pousse ou retient la Vie, par paliers,
+        // seulement en debut de mesure : changer la Vie relit le pattern, jamais au milieu d'une mesure.
+        {
+            int cible = 0;
+            if (entendu && vieCosmogony.load())
+            {
+                const float e = (cosmo.energieBus[0] + cosmo.energieBus[2] + cosmo.energieBus[3]) / 3.0f;
+                const float brut = (e - 0.5f) * 4.0f; // -2..+2
+                cible = palierVie;
+                if (std::abs (brut - (float) palierVie) > 0.6f) // hysteresis : pas de va-et-vient sur une frontiere
+                    cible = juce::jlimit (-2, 2, static_cast<int> (std::lround (brut)));
+            }
+            const int64_t mesure = n0 / std::max (1, N);
+            if (cible != palierVie && ! gelActif && (mesure != mesureVieVue || jumped))
+            {
+                palierVie = cible;
+                aGenerer = true;
+            }
+            mesureVieVue = mesure;
+            paliersVieCosmo.store (palierVie);
+        }
+        if (entendu && suitCosmogony.load())
         {
             const double f = vitesse();
             if (cosmo.drop != droz::boson::PhaseDrop::aucun && cosmo.mesureImpact > 0.0)
@@ -2773,6 +2794,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
     state.setProperty ("suit_cosmogony", suitCosmogony.load(), nullptr);
+    state.setProperty ("vie_cosmogony", vieCosmogony.load(), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -2810,6 +2832,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
     suitCosmogony = static_cast<bool> (state.getProperty ("suit_cosmogony", true));
+    vieCosmogony = static_cast<bool> (state.getProperty ("vie_cosmogony", true));
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");

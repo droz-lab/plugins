@@ -2758,6 +2758,16 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     suitCosmogony.setToggleState (processor.suitCosmogony.load(), juce::dontSendNotification);
     suitCosmogony.onClick = [this] { processor.suitCosmogony = suitCosmogony.getToggleState(); };
     addAndMakeVisible (suitCosmogony);
+    vieCosmogony.setButtonText (fr ("L'énergie de Cosmogony règle la Vie"));
+    vieCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    vieCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    vieCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    vieCosmogony.setTooltip (fr ("L'énergie des bus batterie de Cosmogony (1 kick et caisse, 3 hats, 4 percs) pousse ou retient "
+                                 "la Vie, par paliers de 25 %, au début d'une mesure. Énergie au milieu = ta Vie telle quelle. "
+                                 "Le Freeze bloque aussi ce changement. Gardé dans le projet."));
+    vieCosmogony.setToggleState (processor.vieCosmogony.load(), juce::dontSendNotification);
+    vieCosmogony.onClick = [this] { processor.vieCosmogony = vieCosmogony.getToggleState(); };
+    addAndMakeVisible (vieCosmogony);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -2804,6 +2814,7 @@ void PanneauPreferences::resized()
     for (int i = 0; i < dds::regles::nb; ++i)
         regles[(size_t) i].setBounds (10, 224 + i * 22, getWidth() - 20, 22);
     suitCosmogony.setBounds (10, 400, getWidth() - 20, 22);
+    vieCosmogony.setBounds (10, 422, getWidth() - 20, 22);
 }
 
 //==============================================================================
@@ -3789,7 +3800,7 @@ void Contenu::resized()
     mesureBox.setBounds (786, 56, 80, metrics::row);
     prefsB.setBounds (W - 16 - 76 - 6 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 76 - 6 - 30 - 8 - 120, 56, 120, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 432);
+    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 454);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);

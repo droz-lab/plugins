@@ -266,6 +266,8 @@ public:
     std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
     std::atomic<bool> suitCosmogony { true };     // 0.13 : le Drop se cale sur celui de Cosmogony (garde dans l'etat)
     std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
+    std::atomic<bool> vieCosmogony { true };      // 0.13 : l'energie de Cosmogony (bus 1, 3, 4) pousse ou retient la Vie
+    std::atomic<int> paliersVieCosmo { 0 };       // 0.13 : -2..+2, ce que l'energie fait a la Vie (pour l'interface)
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
     uint32_t mesRegles() const noexcept { return reglesActives.load(); }
@@ -407,6 +409,8 @@ private:
     droz::boson::Etat cosmo {};
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
     int intensiteCosmo = 3, respirationCosmo = 2;
+    int palierVie = 0;                 // -2..+2 : Vie x (1 + 0,25 x palier), change seulement en debut de mesure
+    int64_t mesureVieVue = -1;
     bool gelActif = false;
     int64_t gelDebut = 0, gelLongueur = 16;  // boucle du freeze, en pas de contenu
     dds::drop::Temps tempsDe (const Jeu& J, int64_t n) const noexcept;
