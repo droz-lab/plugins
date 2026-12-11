@@ -38,6 +38,7 @@ private:
     std::array<juce::Slider, droz::boson::nbBus> curseursBus;
     void envoyerBus (int b);
     juce::ComboBox longueurGeste;
+    juce::ToggleButton boutonLaunchpad;
     juce::String etat; // ligne d'etat du pied, refaite par le minuteur (fil de l'interface)
 
     void timerCallback() override;

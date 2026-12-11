@@ -69,6 +69,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (boutonRec);
     addAndMakeVisible (boutonEffacer);
     addAndMakeVisible (longueurGeste);
+    boutonLaunchpad.setButtonText ("Launchpad Mini");
+    boutonLaunchpad.setTooltip (u8 ("Allumé : les notes reçues sont celles d'un Launchpad Mini (page master) et ses voyants s'allument. "
+                                    "Rangées 1-2 : snapshots, rangée 3 : verrous des bus, rangée du haut : Drop, Annuler, Rec, Effacer ; "
+                                    "bouton de côté du bas tenu = garder. Éteint : note 36 drop, 37 annuler, 48 à 63 snapshots."));
+    boutonLaunchpad.setToggleState (processor.launchpad.load(), juce::dontSendNotification);
+    boutonLaunchpad.onClick = [this] { processor.launchpad = boutonLaunchpad.getToggleState(); };
+    addAndMakeVisible (boutonLaunchpad);
 
     static const char* nomsBus[] = { "Kick/Snare", "Basse", "Hats", "Percs", "Pads", "Accords", "Leads", "FX" };
     for (int b = 0; b < droz::boson::nbBus; ++b)
@@ -231,6 +238,7 @@ void PluginEditor::resized()
     boutonEffacer.setBounds (ligneGeste.removeFromLeft (96));
     ligneGeste.removeFromLeft (m::gap);
     longueurGeste.setBounds (ligneGeste.removeFromLeft (140));
+    boutonLaunchpad.setBounds (ligneGeste.removeFromRight (160));
 
     // Rangees 4 et 5 : les 16 snapshots, deux fois huit.
     area.removeFromTop (m::gap);

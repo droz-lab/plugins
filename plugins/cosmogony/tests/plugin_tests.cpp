@@ -91,6 +91,50 @@ int main()
         else
             std::printf ("  (port OSC %d pris sur cette machine : tests OSC sautes)\n", PluginProcessor::portOscDefaut);
     }
+    { // Launchpad Mini : page master, voyants
+        PluginProcessor l;
+        l.prepareToPlay (48000.0, 512);
+        l.launchpad = true;
+        juce::AudioBuffer<float> b (2, 512);
+        juce::MidiBuffer m;
+        l.processBlock (b, m);
+        bool sysex = false, voyantDrop = false;
+        for (const auto e : m)
+        {
+            const auto msg = e.getMessage();
+            sysex = sysex || msg.isSysEx();
+            voyantDrop = voyantDrop || (msg.isNoteOn() && msg.getNoteNumber() == 81 && msg.getVelocity() == 5);
+        }
+        verifier (sysex && voyantDrop, "Launchpad : mode Programmer et voyant du Drop envoyes");
+        // Garder tenu + pad 11 = garder le snapshot 1, puis pad 11 = rappel
+        m.clear();
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 19, 127), 0);
+        m.addEvent (juce::MidiMessage::noteOn (1, 11, (juce::uint8) 127), 1);
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 19, 0), 2);
+        l.processBlock (b, m);
+        m.clear();
+        l.processBlock (b, m);
+        verifier ((l.snapshotsPleins.load() & 1u) != 0, "Launchpad : Garder + pad 11 garde le snapshot 1");
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOn (1, 11, (juce::uint8) 127), 0);
+        l.processBlock (b, m);
+        verifier (l.snapshotCourant.load() == 0, "Launchpad : pad 11 rappelle le snapshot 1");
+        bool voyantCourant = false;
+        for (const auto e : m)
+        {
+            const auto msg = e.getMessage();
+            voyantCourant = voyantCourant || (msg.isNoteOn() && msg.getNoteNumber() == 11 && msg.getVelocity() == 13);
+        }
+        verifier (voyantCourant, "Launchpad : voyant jaune sur le snapshot en cours");
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOn (1, 33, (juce::uint8) 127), 0);
+        l.processBlock (b, m);
+        verifier (l.busVerrou[2].load(), "Launchpad : pad 33 verrouille le bus 3");
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOn (1, 81, (juce::uint8) 127), 0);
+        l.processBlock (b, m);
+        verifier (l.phaseDrop.load() != 0, "Launchpad : pad 81 lance le drop");
+    }
     { // Etat : snapshots, bus et verrous retrouves dans une autre instance
         p.envoyer ({ PluginProcessor::Ordre::verrouBus, 5, 1, 0, 0.8f });
         blocs (p, 2);

@@ -7,6 +7,7 @@
 
 #include "Moteur.h"
 #include "Recepteur.h"
+#include "Launchpad.h"
 
 #include <atomic>
 
@@ -50,6 +51,7 @@ public:
     // --- Ce que l'interface affiche (ecrit par le fil audio) ---
     std::atomic<int> phaseDrop { 0 }, snapshotArme { -1 }, snapshotCourant { -1 };
     std::atomic<int> toniqueEntendue { 9 }, modeEntendu { 1 }, transpoEntendue { 0 };
+    std::atomic<bool> launchpad { false }; // notes = page master du Launchpad Mini (sinon 36 drop, 48-63 snapshots)
     std::atomic<bool> actif { false }, meneur { false }, tonaliteEnAttente { false };
     std::atomic<float> energieEntendue { 0.5f };
     std::array<std::atomic<bool>, droz::boson::nbBus> busVerrou {};
@@ -104,6 +106,10 @@ private:
     void envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port);
     Recepteur recepteur { [this] (droz::osc::Lecteur& l) { recevoirOsc (l); },
                           [this] (juce::DatagramSocket& s, const juce::String& ip, int port) { envoyerRetours (s, ip, port); } };
+
+    // Launchpad : voyants deja envoyes (on n'envoie que ce qui change), bouton Garder tenu.
+    std::array<cosmo::launchpad::Voyant, 100> voyantsEnvoyes {};
+    bool launchpadPret = false, garderTenu = false;
 
     double horloge = 0.0, sampleRate = 48000.0, dernierTempo = 120.0;
 

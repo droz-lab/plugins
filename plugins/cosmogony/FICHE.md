@@ -66,7 +66,12 @@ OSC (TouchOSC), port UDP 9100 (un seul Cosmogony ecoute) : /cosmo/drop, /cosmo/a
 /cosmo/intensite, /cosmo/quantification (entiers). Un bouton qui envoie 1 puis 0 : seul l'appui compte.
 Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins.
 
-Commandes MIDI : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
+Launchpad Mini (case « Launchpad Mini », gardee dans le projet) : les notes recues sont la page master d'un Launchpad Mini MK3
+en mode Programmer (envoye par Cosmogony). Rangees 1-2 : snapshots 1-16 (appui = rappel, bouton de cote du bas tenu + appui =
+garder) ; rangee 3 : verrous des bus ; rangee du haut : Drop, Annuler, Rec geste, Effacer. Voyants renvoyes en MIDI : orange
+plein, jaune en cours, blanc clignotant arme, bleu bus verrouille, Drop qui pulse pendant la montee.
+
+Commandes MIDI (case eteinte) : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
 Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat
 actuel ; "Avec tonalite" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.
 

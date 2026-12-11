@@ -35,3 +35,8 @@
 - Retours vers la tablette (port 9101 de la derniere machine qui a parle, ~15 par seconde) : /cosmo/etat/... (energie, drop, snapshot, arme, geste, tonique, mode, bus, verrous, pleins).
 - A faire : fichier TouchOSC a onglets.
 - Code plugin change Dro5 -> Dro6 (2026-12-11) : Dro5 pris par biocycles-fx entre-temps. Pas encore sorti, donc sans consequence.
+
+## 2026-12-11 (6) : Launchpad Mini, page master
+- `src/Launchpad.h` (pur) : correspondance pads -> actions et voyants. Mode Programmer par SysEx au premier bloc, puis seulement les voyants qui changent (64 au plus par bloc). Canal 1 fixe, 2 clignote, 3 pulse.
+- Garder = bouton de cote du bas (CC 19) tenu. Pas encore : page « instruments » (memoires du Drum Sequencer), a faire avec Zomban.
+- Dans Bitwig : la piste de Cosmogony recoit le Launchpad en entree MIDI, et sa sortie MIDI part vers le Launchpad (Bitwig ne doit pas avoir son propre script Launchpad sur ce port).

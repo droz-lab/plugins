@@ -226,6 +226,7 @@ void PluginProcessor::prepareToPlay (double rate, int)
 {
     sampleRate = rate > 0.0 ? rate : 48000.0;
     energieLissee.reset (sampleRate, 50.0f);
+    launchpadPret = false;
     energieLissee.snap (energie->load() * 0.01f);
 }
 
@@ -243,13 +244,36 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // Cosmogony ne produit pas de son : la sortie audio reste muette.
     buffer.clear();
 
-    // 1. Commandes : notes MIDI (36 drop, 37 annuler, 48 a 63 snapshots 1 a 16), puis l'interface.
+    // 1. Commandes : notes MIDI. Launchpad : page master (Launchpad.h). Sinon : 36 drop, 37 annuler, 48 a 63 snapshots.
+    const bool lp = launchpad.load();
     for (const auto m : midi)
     {
         const auto msg = m.getMessage();
+        if (lp && msg.isController() && msg.getControllerNumber() == cosmo::launchpad::ccGarder)
+        {
+            garderTenu = msg.getControllerValue() > 0;
+            continue;
+        }
         if (! msg.isNoteOn())
             continue;
         const int note = msg.getNoteNumber();
+        if (lp)
+        {
+            using A = cosmo::launchpad::Action;
+            const auto a = cosmo::launchpad::lire (note, garderTenu);
+            switch (a.action)
+            {
+                case A::snapshot: moteur.armerSnapshot (a.index); break;
+                case A::garder: moteur.sauverSnapshot (a.index, false, 0); snapshotsAPublier = true; break;
+                case A::verrou: moteur.verrouillerBus (a.index, ! moteur.verrou (a.index), moteur.energieBus (a.index)); break;
+                case A::drop: moteur.declencherDrop(); break;
+                case A::annuler: moteur.annulerDrop(); break;
+                case A::rec: geste.rec(); break;
+                case A::effacer: geste.effacer(); break;
+                case A::rien: break;
+            }
+            continue;
+        }
         if (note == 36) moteur.declencherDrop();
         else if (note == 37) moteur.annulerDrop();
         else if (note >= 48 && note < 48 + cosmo::nbSnapshots) moteur.armerSnapshot (note - 48);
@@ -320,6 +344,47 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
 
     // 5. Pour l'interface
+    // 6. Voyants du Launchpad : seulement ce qui change (et tout au premier bloc).
+    if (lp)
+    {
+        if (! launchpadPret)
+        {
+            midi.addEvent (cosmo::launchpad::sysexProgrammer, (int) sizeof (cosmo::launchpad::sysexProgrammer), 0);
+            for (auto& v : voyantsEnvoyes)
+                v = { 255, 0 }; // force l'envoi de tout
+            launchpadPret = true;
+        }
+        cosmo::launchpad::Etat el;
+        el.pleins = snapshotsPleins.load();
+        el.courant = moteur.snapshotActuel();
+        el.arme = moteur.snapshotEnAttente();
+        for (int b = 0; b < 8; ++b)
+            el.verrous[(size_t) b] = moteur.verrou (b);
+        el.phaseDrop = (int) moteur.phaseDrop();
+        el.phaseGeste = (int) geste.etat();
+        el.garderTenu = garderTenu;
+        const auto v = cosmo::launchpad::voyants (el);
+        int envoyes = 0;
+        for (int note = 11; note <= 88 && envoyes < 64; ++note)
+        {
+            if (note % 10 == 0 || note % 10 == 9 || v[(size_t) note] == voyantsEnvoyes[(size_t) note])
+                continue;
+            const auto& x = v[(size_t) note];
+            // Un voyant qui clignote ou pulse : d'abord sa couleur fixe sur le canal 1, puis l'effet.
+            const uint8_t fixe[3] = { 0x90, (uint8_t) note, x.canal == 1 ? x.couleur : (uint8_t) 0 };
+            midi.addEvent (fixe, 3, juce::jmax (0, n - 1));
+            if (x.canal > 1)
+            {
+                const uint8_t effet[3] = { (uint8_t) (0x90 + x.canal - 1), (uint8_t) note, x.couleur };
+                midi.addEvent (effet, 3, juce::jmax (0, n - 1));
+            }
+            voyantsEnvoyes[(size_t) note] = x;
+            ++envoyes;
+        }
+    }
+    else
+        launchpadPret = false;
+
     for (int b = 0; b < droz::boson::nbBus; ++b)
     {
         busVerrou[(size_t) b] = moteur.verrou (b);
@@ -357,6 +422,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("version_etat", stateVersion, nullptr);
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
+    state.setProperty ("launchpad", launchpad.load(), nullptr);
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
     GesteSauve g;
@@ -426,6 +492,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     auto state = juce::ValueTree::fromXml (*xml);
     // Ici : convertir les anciens formats si state["version_etat"] < stateVersion.
+    launchpad = (bool) state.getProperty ("launchpad", false);
     editorWidth = juce::jlimit (320, 1600, static_cast<int> (state.getProperty ("largeur", 800)));
     editorHeight = juce::jlimit (200, 1200, static_cast<int> (state.getProperty ("hauteur", 540)));
 
