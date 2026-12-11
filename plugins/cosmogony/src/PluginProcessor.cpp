@@ -53,6 +53,13 @@ void PluginProcessor::envoyerRetours (juce::DatagramSocket& s, const juce::Strin
     envoyerI ("/cosmo/etat/tonique", toniqueEntendue.load());
     envoyerI ("/cosmo/etat/mode", modeEntendu.load());
     envoyerI ("/cosmo/etat/pleins", (int) snapshotsPleins.load());
+    {
+        const auto vp = vuePartie();
+        envoyerI ("/cosmo/etat/partie", vp.courante.type);
+        droz::osc::Message m ("/cosmo/etat/partie/nom");
+        m.s (vp.courante.nom);
+        s.write (ip, port, m.donnees(), m.tailleOctets());
+    }
     char adresse[32];
     for (int b = 0; b < droz::boson::nbBus; ++b)
     {
@@ -76,6 +83,12 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
         return;
     const juce::String nom = a.substring (7);
     const juce::String types (l.types());
+    if (nom == "partie/nom" && types.startsWith ("s"))
+    {
+        poserNomPartie (juce::String::fromUTF8 (l.texte()));
+        envoyer ({ Ordre::renommerPartie });
+        return;
+    }
     float valeur = 1.0f;
     if (types.startsWith ("f")) valeur = l.flottant();
     else if (types.startsWith ("i")) valeur = (float) l.entier();
@@ -100,6 +113,7 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
         else
             envoyer ({ Ordre::verrouBus, (int8_t) b, (int8_t) (appui ? 1 : 0), 0, busValeur[(size_t) b].load() });
     }
+    else if (nom == "partie") { if (entier >= 0 && entier <= 7) envoyer ({ Ordre::armerPartie, (int8_t) entier }); }
     else if (nom == "energie") reglerDepuisOsc ("energie", juce::jlimit (0.0f, 1.0f, valeur) * 100.0f);
     else if (nom == "tonique" || nom == "mode" || nom == "transposition" || nom == "montee"
              || nom == "respiration" || nom == "intensite" || nom == "quantification")
@@ -123,6 +137,61 @@ bool PluginProcessor::envoyer (const Commande& c) noexcept
     return true;
 }
 
+void PluginProcessor::poserNomPartie (const juce::String& nom)
+{
+    const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+    std::memset (nomEntrant, 0, sizeof (nomEntrant));
+    nom.copyToUTF8 (nomEntrant, sizeof (nomEntrant) - 1);
+}
+
+PluginProcessor::VuePartie PluginProcessor::vuePartie()
+{
+    const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+    return { copiePartie, copiePartieArmee, copiePartieEnAttente };
+}
+
+std::vector<cosmo::Entree> PluginProcessor::journal()
+{
+    const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+    if (journalArrive.load())
+        return { journalEntrant.begin(), journalEntrant.begin() + nbJournalEntrant };
+    return { copieJournal.begin(), copieJournal.begin() + nbCopieJournal };
+}
+
+std::array<cosmo::Snapshot, cosmo::nbSnapshots> PluginProcessor::snapshots()
+{
+    const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+    return snapshotsArrives.load() ? snapshotsEntrants : copieSnapshots;
+}
+
+juce::String PluginProcessor::texteEntree (const cosmo::Entree& e)
+{
+    static const char* types[] = { "Libre", "Intro", "Couplet", "Montée", "Drop", "Respiration", "Pont", "Outro" };
+    static const char* notes[] = { "Do", "Do♯", "Ré", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si" };
+    static const char* modes[] = { "majeur", "mineur", "dorien", "phrygien", "lydien", "mixolydien", "locrien", "mineur harmonique" };
+    const auto u8 = [] (const char* t) { return juce::String::fromUTF8 (t); };
+    juce::String s = "mes. " + juce::String ((int) e.mesure) + "  ";
+    using Q = cosmo::Entree::Quoi;
+    switch (e.quoi)
+    {
+        case Q::partie:
+            s << "Partie : " << u8 (types[juce::jlimit (0, 7, (int) e.valeur)]);
+            if (e.nom[0] != 0)
+                s << u8 (" « ") << juce::String::fromUTF8 (e.nom, (int) strnlen (e.nom, sizeof (e.nom))) << u8 (" »");
+            break;
+        case Q::tonalite:
+            s << u8 ("Tonalité : ") << u8 (notes[juce::jlimit (0, 11, e.valeur % 12)]) << " " << modes[juce::jlimit (0, 7, e.valeur / 12)];
+            if (e.transposition != 0)
+                s << (e.transposition > 0 ? " +" : " ") << (int) e.transposition;
+            break;
+        case Q::montee: s << u8 ("Montée de ") << (int) e.valeur << " mes."; break;
+        case Q::impact: s << "Impact (" << u8 ("intensité ") << (int) e.valeur << ")"; break;
+        case Q::annule: s << u8 ("Drop annulé"); break;
+        case Q::snapshot: s << "Snapshot " << ((int) e.valeur + 1); break;
+    }
+    return s;
+}
+
 cosmo::Reglages PluginProcessor::lireReglages() const noexcept
 {
     cosmo::Reglages r;
@@ -144,7 +213,7 @@ void PluginProcessor::executer (const Commande& c) noexcept
         case Ordre::drop: moteur.declencherDrop(); break;
         case Ordre::annulerDrop: moteur.annulerDrop(); break;
         case Ordre::sauverSnapshot:
-            moteur.sauverSnapshot (c.index, c.option != 0, c.fondu);
+            moteur.sauverSnapshot (c.index, (c.option & 1) != 0, c.fondu, (c.option & 2) != 0);
             snapshotsAPublier = true;
             break;
         case Ordre::armerSnapshot: moteur.armerSnapshot (c.index); break;
@@ -152,6 +221,9 @@ void PluginProcessor::executer (const Commande& c) noexcept
         case Ordre::recGeste: geste.rec(); break;
         case Ordre::effacerGeste: geste.effacer(); break;
         case Ordre::longueurGeste: geste.longueur (c.index); break;
+        case Ordre::armerPartie: moteur.armerPartie (c.index, nomAudio); break;
+        case Ordre::renommerPartie: moteur.renommerPartie (nomAudio); break;
+        case Ordre::viderJournal: moteur.viderJournal(); break;
     }
 }
 
@@ -163,6 +235,22 @@ void PluginProcessor::echangerSnapshots() noexcept
         return;
     if (snapshotsArrives.exchange (false))
         moteur.chargerSnapshots (snapshotsEntrants);
+    std::memcpy (nomAudio, nomEntrant, sizeof (nomAudio));
+    if (partieArrivee.exchange (false))
+        moteur.chargerPartie (partieEntrante);
+    if (journalArrive.exchange (false))
+        moteur.chargerJournal (journalEntrant.data(), nbJournalEntrant);
+    copiePartie = moteur.partieCourante();
+    copiePartieArmee = moteur.prochainePartie();
+    copiePartieEnAttente = moteur.partieArmeeEnAttente();
+    if (moteur.versionJournal() != versionJournalCopiee)
+    {
+        nbCopieJournal = moteur.nbJournal();
+        for (int i = 0; i < nbCopieJournal; ++i)
+            copieJournal[(size_t) i] = moteur.entreeJournal (i);
+        versionJournalCopiee = moteur.versionJournal();
+        versionJournalVue.fetch_add (1);
+    }
     if (gesteArrive.exchange (false))
     {
         if (gesteEntrant.mesures > 0)
@@ -279,12 +367,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         else if (note >= 48 && note < 48 + cosmo::nbSnapshots) moteur.armerSnapshot (note - 48);
     }
     midi.clear();
+    echangerSnapshots(); // avant les commandes : le nom de partie tape arrive avec son ordre
     {
         const auto scope = fileCommandes.read (fileCommandes.getNumReady());
         for (int i = 0; i < scope.blockSize1; ++i) executer (commandes[(size_t) (scope.startIndex1 + i)]);
         for (int i = 0; i < scope.blockSize2; ++i) executer (commandes[(size_t) (scope.startIndex2 + i)]);
     }
-    echangerSnapshots();
 
     // 2. Position : celle de l'hote s'il joue, sinon notre horloge au dernier tempo connu.
     bool lecture = false;
@@ -476,9 +564,35 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         v.setProperty ("mode", s.mode, nullptr);
         v.setProperty ("transposition", s.transposition, nullptr);
         v.setProperty ("fondu", s.fondu, nullptr);
+        v.setProperty ("avec_partie", s.avecPartie, nullptr);
+        v.setProperty ("partie_type", s.partie.type, nullptr);
+        v.setProperty ("partie_nom", juce::String::fromUTF8 (s.partie.nom, (int) strnlen (s.partie.nom, sizeof (s.partie.nom))), nullptr);
         liste.appendChild (v, nullptr);
     }
     state.appendChild (liste, nullptr);
+
+    {
+        const auto vp = vuePartie();
+        state.setProperty ("partie_type", vp.courante.type, nullptr);
+        state.setProperty ("partie_nom", juce::String::fromUTF8 (vp.courante.nom, (int) strnlen (vp.courante.nom, sizeof (vp.courante.nom))), nullptr);
+    }
+    state.removeChild (state.getChildWithName ("JOURNAL"), nullptr);
+    {
+        juce::ValueTree j ("JOURNAL");
+        for (const auto& e : journal())
+        {
+            juce::ValueTree v ("E");
+            v.setProperty ("pos", e.position, nullptr);
+            v.setProperty ("mes", e.mesure, nullptr);
+            v.setProperty ("quoi", (int) e.quoi, nullptr);
+            v.setProperty ("val", (int) e.valeur, nullptr);
+            v.setProperty ("tr", (int) e.transposition, nullptr);
+            if (e.nom[0] != 0)
+                v.setProperty ("nom", juce::String::fromUTF8 (e.nom, (int) strnlen (e.nom, sizeof (e.nom))), nullptr);
+            j.appendChild (v, nullptr);
+        }
+        state.appendChild (j, nullptr);
+    }
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -493,8 +607,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     auto state = juce::ValueTree::fromXml (*xml);
     // Ici : convertir les anciens formats si state["version_etat"] < stateVersion.
     launchpad = (bool) state.getProperty ("launchpad", false);
-    editorWidth = juce::jlimit (320, 1600, static_cast<int> (state.getProperty ("largeur", 800)));
-    editorHeight = juce::jlimit (200, 1200, static_cast<int> (state.getProperty ("hauteur", 540)));
+    editorWidth = juce::jlimit (320, 2000, static_cast<int> (state.getProperty ("largeur", baseWidth)));
+    editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps {};
     const auto liste = state.getChildWithName ("SNAPSHOTS");
@@ -518,7 +632,32 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         s.mode = (uint8_t) juce::jlimit (0, 7, (int) v.getProperty ("mode", 1));
         s.transposition = (int8_t) juce::jlimit (-12, 12, (int) v.getProperty ("transposition", 0));
         s.fondu = (uint8_t) juce::jlimit (0, 32, (int) v.getProperty ("fondu", 0));
+        s.avecPartie = (bool) v.getProperty ("avec_partie", false);
+        s.partie.type = (uint8_t) juce::jlimit (0, 7, (int) v.getProperty ("partie_type", 0));
+        s.partie.nommer (v.getProperty ("partie_nom").toString().toRawUTF8());
     }
+    cosmo::Partie partie;
+    partie.type = (uint8_t) juce::jlimit (0, 7, (int) state.getProperty ("partie_type", 0));
+    partie.nommer (state.getProperty ("partie_nom").toString().toRawUTF8());
+    std::array<cosmo::Entree, cosmo::tailleJournal> entrees {};
+    int nbEntrees = 0;
+    const auto vj = state.getChildWithName ("JOURNAL");
+    for (const auto& v : vj)
+    {
+        if (nbEntrees >= cosmo::tailleJournal)
+            break;
+        const int quoi = (int) v.getProperty ("quoi", -1);
+        if (quoi < 0 || quoi > (int) cosmo::Entree::Quoi::snapshot)
+            continue;
+        auto& e = entrees[(size_t) nbEntrees++];
+        e.position = (double) v.getProperty ("pos", 0.0);
+        e.mesure = (double) v.getProperty ("mes", 1.0);
+        e.quoi = (cosmo::Entree::Quoi) quoi;
+        e.valeur = (int16_t) juce::jlimit (-1000, 1000, (int) v.getProperty ("val", 0));
+        e.transposition = (int8_t) juce::jlimit (-12, 12, (int) v.getProperty ("tr", 0));
+        v.getProperty ("nom").toString().copyToUTF8 (e.nom, sizeof (e.nom) - 1);
+    }
+    state.removeChild (vj, nullptr);
     GesteSauve g;
     const auto vg = state.getChildWithName ("GESTE");
     if (vg.isValid())
@@ -555,6 +694,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         snapshotsEntrants = snaps;
         copieSnapshots = snaps;
         snapshotsArrives = true;
+        partieEntrante = partie;
+        copiePartie = partie;
+        partieArrivee = true;
+        journalEntrant = entrees;
+        nbJournalEntrant = nbEntrees;
+        journalArrive = true;
     }
     state.removeChild (liste, nullptr);
     apvts.replaceState (state);

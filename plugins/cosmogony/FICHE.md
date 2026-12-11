@@ -29,9 +29,9 @@ Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare q
 - Etat commun publie a chaque changement : tonique, mode, transposition, grille active (degres et durees), partie
   (type + nom), energie globale et par bus (8) avec verrous par piste, drop en cours (montee, respiration, intensite,
   mesure d'impact), snapshot arme ou en cours.
-- Diffusion : memoire partagee entre plugins Droz du meme processus (Bitwig en mode "By manufacturer"), et Boson
-  (OSC UDP) pour TouchOSC, l'ecran et les plugins d'un autre processus. Aucun envoi reseau depuis processBlock : file
-  sans verrou de taille fixe, envoi par un fil a part (comme l'OSC de Compost).
+- Diffusion : Boson, memoire partagee nommee du systeme (marche entre plugins et entre processus, aucun reglage de
+  Bitwig a faire) ; OSC UDP pour TouchOSC (entree 9100, retours 9101). Aucun envoi reseau depuis processBlock : l'OSC
+  part d'un fil a part.
 - Cale sur la position de l'hote : les ordres tombent sur la grille choisie ; le tempo n'est que lu (un VST3 ne
   change pas le tempo ; l'extension Bitwig "Droz" s'en charge).
 - Snapshots : valeurs choisies des plugins Droz, par parametre "glisse pendant la montee" ou "bascule a l'impact",
@@ -52,9 +52,19 @@ Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare q
 | respiration | Respiration | aucune, croche, temps, 2 temps, mesure | temps | Le vide juste avant l'impact |
 | intensite | Intensite | 1 a 5 | 3 | La force du drop, de tres leger a abuse |
 
-Autres pages : Grilles (moteur de Compost, saisie pas a pas en option), Parties (types et noms, journal), Energie par
-bus (8 curseurs, verrous), Snapshots (banques de 16, glisse ou bascule par parametre), Boson (adresse, port, essai),
-Dossier de live.
+Interface (habillage du Drum Sequencer : memes couleurs, boutons, curseurs, cases, un « i » par panneau) : barre de
+quantification en cases ; Tonalite (12 cases de tonique, mode, transposition) ; Drop (Drop, Annuler, montee,
+respiration, intensite en cases 1-5, phase en cours) ; Energie (curseur general, Rec geste, 8 bus) ; Snapshots (4 x 4) ;
+Partie (type, nom, Lancer, Renommer, en cours, armee, 5 dernieres lignes du journal) ; bouton Journal (tout le journal,
+Copier, Vider). Taille de base 1000 x 700, mise a l'echelle de 50 a 200 %, ratio garde.
+
+Partie : un type (Libre, Intro, Couplet, Montee, Drop, Respiration, Pont, Outro) et un nom libre (31 octets). Lancer =
+armee, tombe a la quantification, ou sur l'impact pendant un drop. Renommer = tout de suite. Publiee par Boson.
+Journal : chaque partie, changement de tonalite, montee, impact, drop annule et snapshot rappele, avec sa mesure ;
+128 lignes (les plus anciennes s'effacent), garde dans le projet, a copier pour refaire le morceau.
+
+A venir : Grilles (en degres ; clavier, pas a pas ; generation par le moteur de Compost quand Fx est d'accord),
+Galaxies (pages de snapshots), Dossier de live.
 
 Energie par bus (sous les snapshots) : un verrou et un curseur par bus (Kick/Snare, Basse, Hats, Percs, Pads, Accords,
 Leads, FX). Bus verrouille = garde son curseur, ne suit plus l'energie generale ni les drops. Garde dans l'etat et dans les snapshots.
@@ -63,17 +73,18 @@ Geste (Pulsar) : Rec geste, on bouge Energie, la boucle tourne (1 a 16 mesures, 
 OSC (TouchOSC), port UDP 9100 (un seul Cosmogony ecoute) : /cosmo/drop, /cosmo/annuler, /cosmo/snapshot i (1-16),
 /cosmo/garder i, /cosmo/rec, /cosmo/effacer, /cosmo/bus/N f (0-1, verrouille le bus), /cosmo/verrou/N 0|1,
 /cosmo/energie f (0-1), /cosmo/tonique, /cosmo/mode, /cosmo/transposition, /cosmo/montee, /cosmo/respiration,
-/cosmo/intensite, /cosmo/quantification (entiers). Un bouton qui envoie 1 puis 0 : seul l'appui compte.
-Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins.
+/cosmo/intensite, /cosmo/quantification (entiers), /cosmo/partie i (0-7, armee), /cosmo/partie/nom s (renomme). Un bouton qui envoie 1 puis 0 : seul l'appui compte.
+Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins,
+partie, partie/nom.
 
-Launchpad Mini (case « Launchpad Mini », gardee dans le projet) : les notes recues sont la page master d'un Launchpad Mini MK3
+Launchpad Mini (optionnel, bouton « Launchpad Mini », garde dans le projet ; tout marche aussi a la souris et par TouchOSC) : les notes recues sont la page master d'un Launchpad Mini MK3
 en mode Programmer (envoye par Cosmogony). Rangees 1-2 : snapshots 1-16 (appui = rappel, bouton de cote du bas tenu + appui =
 garder) ; rangee 3 : verrous des bus ; rangee du haut : Drop, Annuler, Rec geste, Effacer. Voyants renvoyes en MIDI : orange
 plein, jaune en cours, blanc clignotant arme, bleu bus verrouille, Drop qui pulse pendant la montee.
 
 Commandes MIDI (case eteinte) : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
 Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat
-actuel ; "Avec tonalite" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.
+actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.
 
 ## Cas limites
 

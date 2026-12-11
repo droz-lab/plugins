@@ -10,6 +10,7 @@
 #include "Launchpad.h"
 
 #include <atomic>
+#include <vector>
 
 class PluginProcessor final : public juce::AudioProcessor
 {
@@ -43,10 +44,22 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
-    enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste };
+    enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste,
+                                 armerPartie, renommerPartie, viderJournal };
     struct Commande { Ordre ordre; int8_t index = 0; int8_t option = 0; uint8_t fondu = 0; float valeur = 0.0f; };
     /** Appelable depuis l'interface. Faux si la file est pleine (l'ordre est perdu, rien ne casse). */
     bool envoyer (const Commande& c) noexcept;
+    /** Le nom tape pour la partie (interface ou OSC) : a poser AVANT d'envoyer armerPartie ou renommerPartie. */
+    void poserNomPartie (const juce::String& nom);
+
+    // --- Parties et journal, lus par l'interface (copies sous verrouSnapshots) ---
+    struct VuePartie { cosmo::Partie courante, armee; bool enAttente = false; };
+    VuePartie vuePartie();
+    std::vector<cosmo::Entree> journal();
+    std::atomic<uint32_t> versionJournalVue { 0 };
+    static juce::String texteEntree (const cosmo::Entree& e);
+    std::array<cosmo::Snapshot, cosmo::nbSnapshots> snapshots();
+    static constexpr int baseWidth = 1000, baseHeight = 700; // l'interface se dessine a cette taille, puis a l'echelle
 
     // --- Ce que l'interface affiche (ecrit par le fil audio) ---
     std::atomic<int> phaseDrop { 0 }, snapshotArme { -1 }, snapshotCourant { -1 };
@@ -65,7 +78,7 @@ public:
     static constexpr int portOscDefaut = 9100;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 800 }, editorHeight { 540 };
+    std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
 
     ~PluginProcessor() override;
 
@@ -101,6 +114,14 @@ private:
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> copieSnapshots {}, snapshotsEntrants {};
     std::atomic<bool> snapshotsArrives { false };
     bool snapshotsAPublier = false;
+    // Parties et journal : memes regles (copie de taille fixe, essai de verrou cote audio).
+    char nomEntrant[droz::boson::tailleNom] {}, nomAudio[droz::boson::tailleNom] {};
+    cosmo::Partie copiePartie {}, copiePartieArmee {}, partieEntrante {};
+    bool copiePartieEnAttente = false;
+    std::atomic<bool> partieArrivee { false }, journalArrive { false };
+    std::array<cosmo::Entree, cosmo::tailleJournal> copieJournal {}, journalEntrant {};
+    int nbCopieJournal = 0, nbJournalEntrant = 0;
+    uint32_t versionJournalCopiee = 0xffffffffu;
 
     // Horloge propre quand l'hote ne joue pas (pour que les drops marchent aussi transport arrete).
     void envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port);

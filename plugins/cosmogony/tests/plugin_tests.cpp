@@ -44,6 +44,22 @@ int main()
         blocs (p, 1, &a);
         verifier (p.phaseDrop.load() == 0, "note 37 : drop annule");
     }
+    { // Partie lancee depuis l'interface (transport arrete : elle tombe tout de suite), journal, etat recharge
+        p.poserNomPartie (juce::String::fromUTF8 ("Forêt"));
+        p.envoyer ({ PluginProcessor::Ordre::armerPartie, 1 });
+        blocs (p, 2);
+        const auto vp = p.vuePartie();
+        verifier (vp.courante.type == 1 && juce::String::fromUTF8 (vp.courante.nom) == juce::String::fromUTF8 ("Forêt"), "partie lancee avec son nom");
+        const auto j = p.journal();
+        verifier (! j.empty() && PluginProcessor::texteEntree (j.back()).contains ("Intro"), "partie ecrite au journal");
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.prepareToPlay (48000.0, 512);
+        q.setStateInformation (etat.getData(), (int) etat.getSize());
+        blocs (q, 2);
+        verifier (q.vuePartie().courante.type == 1 && q.journal().size() == j.size(), "partie et journal recharges");
+    }
     { // Snapshot garde depuis l'interface puis rappele par note 50 (case 3)
         p.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 2 });
         blocs (p, 2);

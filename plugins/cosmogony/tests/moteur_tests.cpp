@@ -1,4 +1,5 @@
 // Tests du moteur de Cosmogony (C++ pur). Lances par ctest sous le nom cosmogony_moteur.
+#include <string>
 #include "Moteur.h"
 
 #include <cmath>
@@ -124,6 +125,39 @@ int main()
         verifier (std::isfinite (a.energieEffective()), "saut en arriere sans plantage");
         Moteur v; Reglages vide; v.regler (vide); v.armerSnapshot (5);
         verifier (v.snapshotEnAttente() == -1, "case vide : rien n'est arme");
+    }
+    { // Parties et journal
+        Moteur m; double pos = 0.0; Reglages r; m.regler (r);
+        jouer (m, pos, 1.0);
+        m.armerPartie (2, "Nuit");
+        verifier (m.partieArmeeEnAttente() && m.partieCourante().type == 0, "partie armee, pas encore tombee");
+        jouer (m, pos, 4.5);
+        verifier (! m.partieArmeeEnAttente() && m.partieCourante().type == 2 && std::string (m.partieCourante().nom) == "Nuit",
+                  "partie tombee sur la mesure 2");
+        b::Etat e; m.remplir (e);
+        verifier (e.partie == b::TypePartie::couplet && std::string (e.nomPartie) == "Nuit", "partie publiee par Boson");
+        m.armerPartie (4, "Envol");
+        m.declencherDrop();
+        jouer (m, pos, 9.0);
+        verifier (m.partieCourante().type == 2, "partie armee pendant un drop : attend l'impact");
+        jouer (m, pos, 25.0);
+        verifier (m.partieCourante().type == 4, "partie tombee sur l'impact");
+        m.renommerPartie ("Envol 2");
+        int nbPartie = 0, nbImpact = 0, nbMontee = 0;
+        for (int i = 0; i < m.nbJournal(); ++i)
+        {
+            const auto& j = m.entreeJournal (i);
+            nbPartie += j.quoi == Entree::Quoi::partie;
+            nbImpact += j.quoi == Entree::Quoi::impact;
+            nbMontee += j.quoi == Entree::Quoi::montee;
+        }
+        verifier (nbPartie == 3 && nbImpact == 1 && nbMontee == 1, "journal : parties, montee et impact notes");
+        verifier (m.entreeJournal (0).mesure == 2.0, "journal : la partie est notee mesure 2");
+        for (int i = 0; i < 300; ++i)
+            m.renommerPartie (i % 2 ? "a" : "b");
+        verifier (m.nbJournal() == tailleJournal && m.entreeJournal (tailleJournal - 1).nom[0] == 'a', "journal plein : les plus anciennes s'effacent");
+        m.viderJournal();
+        verifier (m.nbJournal() == 0, "journal vide");
     }
 
     std::printf ("%s\n", echecs == 0 ? "cosmogony moteur : tout passe" : "cosmogony moteur : ECHEC");

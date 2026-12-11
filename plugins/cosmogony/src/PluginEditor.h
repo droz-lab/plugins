@@ -5,46 +5,168 @@
 #include <droz/ui.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 
-class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
+// Habillage repris du Drum Sequencer (couleurs, boutons, curseurs, cases, points « i »).
+// Hors de droz::ui pour l'instant, comme dans le Drum Sequencer : a proposer dans l'habillage commun (PR commun:).
+namespace cosmoui
+{
+/** Bouton au style du Drum Sequencer : gris quand il est allume, texte en capitales. */
+class Bouton : public juce::TextButton
+{
+public:
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+    juce::Colour fondOn { 0xff4a525b }, bordOn { 0xffc9ced3 }, texteOn { juce::Colours::white };
+    juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
+};
+
+/** Curseur du Drum Sequencer : piste epaisse, valeur en couleur, poignee ronde. */
+class Curseur final : public juce::Slider
+{
+public:
+    Curseur() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
+    void paint (juce::Graphics&) override;
+    juce::Colour couleur { 0xffff5b1f };
+};
+
+/** Point « i » d'un panneau : son aide au survol, ou dans une bulle au clic. */
+class PointInfo final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PointInfo() { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+};
+
+/** Rangee de cases (tonique, quantification, intensite...) liee a un parametre : clic = choisir. */
+class Cases final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Cases (PluginProcessor& p, const char* id, juce::StringArray noms, int premier, bool escalier)
+        : processor (p), parametre (id), libelles (std::move (noms)), base (premier), enEscalier (escalier) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    int valeur() const;
+    juce::Colour couleur { 0xffffa43a };
+
+private:
+    juce::Rectangle<float> caseN (int i) const;
+    PluginProcessor& processor;
+    const char* parametre;
+    juce::StringArray libelles;
+    int base;
+    bool enEscalier;
+};
+
+/** Les 16 snapshots en 4 x 4, comme les memoires du Drum Sequencer. */
+class PadsSnapshots final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit PadsSnapshots (PluginProcessor& p) : processor (p) {}
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    std::function<void (int, bool garder)> clic;
+
+private:
+    juce::Rectangle<float> pad (int i) const;
+    PluginProcessor& processor;
+};
+
+/** Bouton cadenas d'un bus (verrou). */
+class Cadenas final : public juce::Button
+{
+public:
+    Cadenas() : juce::Button ("cadenas") { setClickingTogglesState (true); }
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+};
+
+/** Le journal du live en entier : ce qui est tombe et quand, a copier ou vider. */
+class PanneauJournal final : public juce::Component
+{
+public:
+    explicit PanneauJournal (PluginProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void rafraichir();
+    std::function<void()> fermer;
+
+private:
+    PluginProcessor& processor;
+    Bouton copier, vider, fermerB;
+    juce::TextEditor liste;
+};
+} // namespace cosmoui
+
+/** Tout le contenu, dessine a la taille de base et mis a l'echelle par l'editeur. */
+class Contenu final : public juce::Component, private juce::Timer
+{
+public:
+    explicit Contenu (PluginProcessor&);
+    ~Contenu() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    using Bouton = cosmoui::Bouton;
+    PluginProcessor& processor;
+    droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
+
+    // Barre du haut
+    cosmoui::Cases quantif;
+    Bouton launchpadB, journalB;
+    // Tonalite
+    cosmoui::Cases tonique;
+    juce::ComboBox mode, transposition;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA;
+    // Drop (nom de l'univers : Nova pour l'impact)
+    Bouton dropB, annulerB;
+    juce::ComboBox montee, respiration;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> monteeA, respirationA;
+    cosmoui::Cases intensite;
+    // Energie, geste, bus
+    cosmoui::Curseur energie;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> energieA;
+    Bouton recB, effacerB;
+    juce::ComboBox longueurGeste;
+    std::array<cosmoui::Cadenas, droz::boson::nbBus> verrous;
+    std::array<cosmoui::Curseur, droz::boson::nbBus> curseursBus;
+    // Snapshots (Constellation)
+    cosmoui::PadsSnapshots pads;
+    juce::ComboBox fondu;
+    Bouton avecTonalite, avecPartie;
+    // Partie et journal
+    juce::ComboBox typePartie;
+    juce::TextEditor nomPartie;
+    Bouton lancerPartie, renommerB;
+    cosmoui::PanneauJournal panneauJournal;
+    uint32_t versionJournalVue = 0xffffffffu;
+    juce::StringArray dernieres;
+
+    std::array<cosmoui::PointInfo, 6> infos;
+    juce::String etat;
+    juce::TooltipWindow tooltips { this };
+
+    void envoyerBus (int b, bool verrou, float valeur);
+    void clicSnapshot (int i, bool garder);
+    void timerCallback() override;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Contenu)
+};
+
+class PluginEditor final : public juce::AudioProcessorEditor
 {
 public:
     explicit PluginEditor (PluginProcessor&);
-    ~PluginEditor() override;
+    ~PluginEditor() override = default;
 
     void paint (juce::Graphics&) override;
     void resized() override;
 
 private:
     PluginProcessor& processor;
+    Contenu contenu;
     bool ready = false; // vrai une fois la taille gardee restauree
-
-    droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
-    // Un potard = un droz::ui::Knob : libelle, valeur, info-bulle. Les autres controles : docs/HABILLAGE.md.
-    // Les 8 reglages en facade de FICHE.md, dans le meme ordre.
-    static constexpr int nombre = 8;
-    std::array<std::unique_ptr<droz::ui::Knob>, nombre> knobs;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, nombre> attachments;
-
-    // Drop (nom de l'univers : Nova) et snapshots (Constellation), banque de 16.
-    juce::TextButton boutonDrop, boutonAnnuler;
-    std::array<juce::TextButton, cosmo::nbSnapshots> cases;
-    juce::ToggleButton avecTonalite;
-    juce::ComboBox fondu;
-    juce::TextButton boutonRec, boutonEffacer;
-    // Energie par bus : un verrou et un curseur par bus. Bus non verrouille = suit l'energie generale.
-    std::array<juce::ToggleButton, droz::boson::nbBus> verrous;
-    std::array<juce::Slider, droz::boson::nbBus> curseursBus;
-    void envoyerBus (int b);
-    juce::ComboBox longueurGeste;
-    juce::ToggleButton boutonLaunchpad;
-    juce::String etat; // ligne d'etat du pied, refaite par le minuteur (fil de l'interface)
-
-    void timerCallback() override;
-    void clicCase (int i);
-
-    juce::TooltipWindow tooltips { this }; // affiche les info-bulles des controles
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

@@ -9,12 +9,50 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace cosmo
 {
 namespace b = droz::boson;
 
+/** Copie un texte C dans un tampon fixe, toujours termine (sans strncpy, que MSVC refuse). */
+inline void copierNom (char* dest, size_t taille, const char* src) noexcept
+{
+    size_t i = 0;
+    if (src != nullptr)
+        for (; i + 1 < taille && src[i] != 0; ++i)
+            dest[i] = src[i];
+    for (; i < taille; ++i)
+        dest[i] = 0;
+}
+
 constexpr int nbSnapshots = 16;
+constexpr int tailleJournal = 128;
+
+/** Une partie du live : un type (intro, couplet, drop...) et un nom libre. */
+struct Partie
+{
+    uint8_t type = 0;               // b::TypePartie
+    char nom[b::tailleNom] {};
+
+    void nommer (const char* n) noexcept
+    {
+        copierNom (nom, sizeof (nom), n);
+    }
+    bool operator== (const Partie& o) const noexcept { return type == o.type && std::strncmp (nom, o.nom, sizeof (nom)) == 0; }
+};
+
+/** Le journal du live : ce qui est tombe, et quand (pour rejouer une impro en morceau). */
+struct Entree
+{
+    enum class Quoi : uint8_t { partie = 0, tonalite, montee, impact, annule, snapshot };
+    double position = 0.0;  // en noires
+    double mesure = 1.0;    // numero de mesure (1 = la premiere), a la signature du moment
+    Quoi quoi = Quoi::partie;
+    int16_t valeur = 0;     // partie : type ; tonalite : tonique + 12 x mode ; snapshot : case ; montee : mesures
+    int8_t transposition = 0;
+    char nom[b::tailleNom] {};
+};
 
 /** Les 8 reglages en facade, tels que l'hote les donne. */
 struct Reglages
@@ -43,6 +81,8 @@ struct Snapshot
     uint8_t mode = 1;
     int8_t transposition = 0;
     uint8_t fondu = 0;          // 0 = bascule nette ; sinon glisse sur N mesures
+    bool avecPartie = false;    // option : le snapshot change aussi la partie
+    Partie partie {};
 };
 
 /** Ce que le moteur a fait pendant le bloc, pour l'hote ou les tests. */
@@ -97,11 +137,14 @@ public:
     {
         dropDemande = false;
         if (drop == b::PhaseDrop::montee || drop == b::PhaseDrop::respiration)
+        {
             drop = b::PhaseDrop::aucun;
+            noter (Entree::Quoi::annule, 0, nullptr);
+        }
     }
 
     /** Garde l'etat courant dans la case i (0 a 15). */
-    void sauverSnapshot (int i, bool avecTonalite, int fondu) noexcept
+    void sauverSnapshot (int i, bool avecTonalite, int fondu, bool avecPartie = false) noexcept
     {
         if (i < 0 || i >= nbSnapshots)
             return;
@@ -115,7 +158,30 @@ public:
         s.mode = (uint8_t) mode;
         s.transposition = (int8_t) transposition;
         s.fondu = (uint8_t) std::clamp (fondu, 0, 32);
+        s.avecPartie = avecPartie;
+        s.partie = partie;
     }
+
+    /** Arme une nouvelle partie : elle tombe a la quantification (ou a l'impact pendant un drop). */
+    void armerPartie (int type, const char* nom) noexcept
+    {
+        partieArmee.type = (uint8_t) std::clamp (type, 0, 7);
+        partieArmee.nommer (nom);
+        partieEnAttente = true;
+    }
+
+    /** Renomme la partie en cours, tout de suite (sans entree au journal si le nom ne change pas). */
+    void renommerPartie (const char* nom) noexcept
+    {
+        Partie p = partie;
+        p.nommer (nom);
+        if (p == partie)
+            return;
+        partie = p;
+        noter (Entree::Quoi::partie, partie.type, partie.nom);
+    }
+
+    void viderJournal() noexcept { nbEntrees = 0; ++versionJ; }
 
     /** Arme le rappel de la case i : il tombe a la quantification, ou a l'impact si un drop est en cours. */
     void armerSnapshot (int i) noexcept
@@ -159,6 +225,14 @@ public:
             }
         }
 
+        // 1 bis. Partie armee : a la quantification, sauf pendant un drop (elle tombe alors sur l'impact).
+        if (partieEnAttente && drop == b::PhaseDrop::aucun && ! dropDemande)
+        {
+            double t = 0.0;
+            if (frontiere (debut, fin, (b::Quantif) courant.quantif, t))
+                changerPartie (partieArmee, t);
+        }
+
         // 2. Drop demande : la montee commence a la prochaine mesure (ou tout de suite si on y est pile).
         if (dropDemande)
         {
@@ -173,6 +247,7 @@ public:
                 intensiteFigee = std::clamp (courant.intensite, 1, 5);
                 drop = b::PhaseDrop::montee;
                 dropDemande = false;
+                noter (Entree::Quoi::montee, monteeMesures, nullptr, depart);
             }
         }
 
@@ -188,6 +263,9 @@ public:
                 finImpact = impactPrevu + mesure;
                 out.impact = true;
                 out.positionImpact = impactPrevu;
+                noter (Entree::Quoi::impact, intensiteFigee, nullptr, impactPrevu);
+                if (partieEnAttente)
+                    changerPartie (partieArmee, impactPrevu);
                 // Un snapshot arme pendant le drop tombe sur l'impact (Nova).
                 if (snapshotArme >= 0)
                 {
@@ -260,7 +338,31 @@ public:
         e.mesureImpact = drop == b::PhaseDrop::aucun ? 0.0 : impactPrevu;
         e.positionNoires = position;
         e.tempo = tempo;
+        e.partie = (b::TypePartie) partie.type;
+        std::memcpy (e.nomPartie, partie.nom, sizeof (e.nomPartie));
     }
+
+    const Partie& partieCourante() const noexcept { return partie; }
+    bool partieArmeeEnAttente() const noexcept { return partieEnAttente; }
+    const Partie& prochainePartie() const noexcept { return partieArmee; }
+
+    /** Journal : entrees de la plus ancienne a la plus recente (au plus tailleJournal, les plus anciennes s'effacent). */
+    int nbJournal() const noexcept { return std::min (nbEntrees, tailleJournal); }
+    const Entree& entreeJournal (int i) const noexcept
+    {
+        const int debutAnneau = nbEntrees > tailleJournal ? nbEntrees % tailleJournal : 0;
+        return journal[(size_t) ((debutAnneau + i) % tailleJournal)];
+    }
+    /** Augmente a chaque entree (et a chaque vidage) : pour savoir s'il faut recopier. */
+    uint32_t versionJournal() const noexcept { return versionJ; }
+    void chargerJournal (const Entree* e, int n) noexcept
+    {
+        nbEntrees = 0;
+        for (int i = 0; i < std::min (n, tailleJournal); ++i)
+            journal[(size_t) nbEntrees++] = e[i];
+        ++versionJ;
+    }
+    void chargerPartie (const Partie& p) noexcept { partie = p; }
 
     int toniqueCourante() const noexcept { return tonique; }
     int modeCourant() const noexcept { return mode; }
@@ -311,9 +413,36 @@ private:
 
     void appliquerTonalite (int t, int m, int tr) noexcept
     {
-        tonique = std::clamp (t, 0, 11);
-        mode = std::clamp (m, 0, 7);
-        transposition = std::clamp (tr, -12, 12);
+        const int t2 = std::clamp (t, 0, 11), m2 = std::clamp (m, 0, 7), tr2 = std::clamp (tr, -12, 12);
+        const bool change = t2 != tonique || m2 != mode || tr2 != transposition;
+        tonique = t2;
+        mode = m2;
+        transposition = tr2;
+        if (change && initialise)
+            noter (Entree::Quoi::tonalite, (int16_t) (tonique + 12 * mode), nullptr);
+    }
+
+    void changerPartie (const Partie& p, double t) noexcept
+    {
+        partieEnAttente = false;
+        partie = p;
+        noter (Entree::Quoi::partie, partie.type, partie.nom, t);
+    }
+
+    void noter (Entree::Quoi quoi, int valeur, const char* nom, double t = -1.0) noexcept
+    {
+        auto& e = journal[(size_t) (nbEntrees % tailleJournal)];
+        e = Entree {};
+        e.position = t >= 0.0 ? t : position;
+        e.mesure = std::floor (e.position / mesure + 1e-9) + 1.0;
+        e.quoi = quoi;
+        e.valeur = (int16_t) valeur;
+        e.transposition = (int8_t) transposition;
+        copierNom (e.nom, sizeof (e.nom), nom);
+        ++nbEntrees;
+        if (nbEntrees >= 2 * tailleJournal)
+            nbEntrees -= tailleJournal; // garde l'anneau coherent sans deborder
+        ++versionJ;
     }
 
     void rappeler (int i, double depuis) noexcept
@@ -322,8 +451,11 @@ private:
         snapshotCourant = i;
         verrous = s.verrous;
         energieBusVerrouillee = s.energieBus;
+        noter (Entree::Quoi::snapshot, i, nullptr, depuis);
         if (s.avecTonalite)
             appliquerTonalite (s.tonique, s.mode, s.transposition);
+        if (s.avecPartie)
+            changerPartie (s.partie, depuis);
         if (s.fondu > 0 && lecture)
         {
             glisseDe = glisse ? energieBase : courant.energie;
@@ -353,6 +485,12 @@ private:
     double impactPrevu = 0.0, monteeDepart = 0.0, finImpact = 0.0;
     uint8_t monteeMesures = 4;
     int respirationFigee = 2, intensiteFigee = 3;
+
+    Partie partie {}, partieArmee {};
+    bool partieEnAttente = false;
+    std::array<Entree, tailleJournal> journal {};
+    int nbEntrees = 0;
+    uint32_t versionJ = 0;
 
     std::array<Snapshot, nbSnapshots> snapshots {};
     int snapshotArme = -1, snapshotCourant = -1;
