@@ -34,3 +34,4 @@
 - `tests/plugin_tests.cpp` (ctest cosmogony_plugin) : notes MIDI, OSC en local, etat (snapshots, bus) retrouve.
 - Retours vers la tablette (port 9101 de la derniere machine qui a parle, ~15 par seconde) : /cosmo/etat/... (energie, drop, snapshot, arme, geste, tonique, mode, bus, verrous, pleins).
 - A faire : fichier TouchOSC a onglets.
+- Code plugin change Dro5 -> Dro6 (2026-12-11) : Dro5 pris par biocycles-fx entre-temps. Pas encore sorti, donc sans consequence.
