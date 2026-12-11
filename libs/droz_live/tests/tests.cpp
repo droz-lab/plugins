@@ -239,6 +239,16 @@ int main()
         VERIFIE (r.avancer (0.0, 0.25, 4.0, 0.42f) == 0.42f);
     }
 
+    { // Meneur vivant : un etat laisse par un Cosmogony ferme est ignore
+        droz::boson::Lien a;
+        a.quitterMeneur (777);
+        VERIFIE (a.devenirMeneur (777, 10000));
+        VERIFIE (a.meneurVivant (10500));
+        VERIFIE (! a.meneurVivant (13000));
+        a.quitterMeneur (777);
+        VERIFIE (! a.meneurVivant (10500));
+    }
+
     if (echecs == 0)
         std::printf ("droz_live : tout passe\n");
     return echecs == 0 ? 0 : 1;
