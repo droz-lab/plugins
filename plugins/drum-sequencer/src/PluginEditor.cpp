@@ -982,6 +982,12 @@ void Echelle::paint (juce::Graphics& g)
         g.setFont (droz::ui::caps (9.5f));
         g.drawText (juce::String (i + 1), c.withHeight (juce::jmin (c.getHeight(), 18.0f)).translated (0.0f, enEscalier ? 0.0f : (c.getHeight() - 18.0f) / 2),
                     juce::Justification::centred);
+        if (enEscalier && i + 1 == static_cast<int> (processor.apvts.getRawParameterValue ("intensite")->load()))
+        {
+            // liseré blanc : l'intensite qui joue (la visee, orange, s'applique a la Regeneration)
+            g.setColour (colours::text);
+            g.drawRoundedRectangle (c.reduced (0.5f), 2.0f, 1.3f);
+        }
     }
 }
 
@@ -2465,7 +2471,7 @@ void Icone::paintButton (juce::Graphics& g, bool over, bool)
 
 //==============================================================================
 Contenu::Contenu (PluginProcessor& p)
-    : processor (p), grille (p), dose (p, "dose", false), intensite (p, "intensite", true), pads (p),
+    : processor (p), grille (p), dose (p, "dose", false), intensite (p, "intensite_visee", true), pads (p),
       forme (p, "complexite", "symetrie", "Complexité", "Asymétrie"), montee (p, "densite", "energie", "Densité", "Énergie")
 {
     auto& apvts = processor.apvts;
@@ -2620,7 +2626,7 @@ Contenu::Contenu (PluginProcessor& p)
 
     // mutation
     dose.setTooltip (fr ("Dose : 1 = quelques pistes changent à peine, 5 = tout est recréé. Courbes CC : de 1 à 3 elles bougent un peu, à 4 une sur deux change de forme, à 5 toutes changent, cible et paramètre compris (sauf cadenas)."));
-    intensite.setTooltip (fr ("Vers l'intensité : 1 = nu, 5 = sommet. Le groove est choisi parmi ceux de ce niveau."));
+    intensite.setTooltip (fr ("Vers l'intensité : 1 = nu, 5 = sommet. Choisir ne change rien : elle s'applique au clic sur Régénérer (le groove est alors choisi parmi ceux de ce niveau). Liseré blanc = l'intensité qui joue."));
     addAndMakeVisible (dose);
     addAndMakeVisible (intensite);
     muterBouton.setButtonText (fr ("Régénérer"));

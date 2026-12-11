@@ -215,6 +215,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "forme", 1 }, "Forme", ddsui::nomsFormes(), 0));
     layout.add (std::make_unique<juce::AudioParameterInt> (ParameterID { "graine", 1 }, "Graine", 1, 9999, 1));
     layout.add (std::make_unique<juce::AudioParameterInt> (ParameterID { "dose", 1 }, "Dose", 1, 5, 2));
+    // 0.12 : l'intensite visee (escalier) ne s'applique qu'a la Regeneration ; "intensite" reste celle qui joue
+    layout.add (std::make_unique<juce::AudioParameterInt> (ParameterID { "intensite_visee", 1 }, fr ("Intensité visée"), 1, 5, 3));
     layout.add (onOff ("fills", "Fills", true));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "longueur_fill", 1 }, "Longueur fill",
                                                               juce::StringArray { "1 temps", fr ("½ mesure"), "Mesure" }, 0));
@@ -1046,6 +1048,16 @@ void PluginProcessor::muter()
 {
     pousserAnnulation();
     const int dose = static_cast<int> (pDose->load());
+    {
+        // 0.12 (Zomban) : l'intensite choisie ne change la grille qu'ici
+        const float visee = apvts.getRawParameterValue ("intensite_visee")->load();
+        if (auto* prm = paramVal[(size_t) dds::vIntensite]; prm != nullptr && std::abs (pVal[(size_t) dds::vIntensite]->load() - visee) > 0.5f)
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 (visee));
+            prm->endChangeGesture();
+        }
+    }
     auto r = reglages();
     const auto alea = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
     dds::muter (r, dose, alea);
@@ -2377,7 +2389,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     retablissements.clear();
     memoireActive = -1;
     memoireEnAttente = -1;
+    const bool viseeConnue = state.getChildWithProperty ("id", "intensite_visee").isValid();
     apvts.replaceState (state);
+    if (! viseeConnue)
+        if (auto* prm = apvts.getParameter ("intensite_visee"))
+            prm->setValueNotifyingHost (prm->convertTo0to1 (pIntensite->load())); // etats d'avant la 0.12 : visee = celle qui joue
     dds::preparerCourbes (editionsUI, pStyle->load());
     publierEditions();
 }
