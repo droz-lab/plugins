@@ -242,3 +242,9 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 - 11/12/2026 (PR commun: droz_live) : le moteur de courbes (Courbe.h, Ecosysteme.h) part dans
   `libs/droz_live/include/droz/courbes/` (namespace `droz::courbes`) pour que tous les plugins Droz l'embarquent.
   `src/Courbe.h` et `src/Ecosysteme.h` ne font plus que l'inclure (alias `courbes = droz::courbes`) : aucun changement de son.
+- v0.9.2 (2026-12-11) : retours Zomban apres la 0.9.1. La carte Sortie CC ne s'ouvre plus toute seule (ni avec Map, ni a
+  la relecture du projet). Changer d'ensemble garde le nombre de courbes ouvertes (les courbes en plus reprennent celles
+  de l'ensemble, membre suivant de la famille). Points « i » comme dans Drum Sequencer (chaine, ecosysteme, generations,
+  famille, editeur, tiroir ouvert, carte Sortie). Tiroir "Heritage" -> "Legacy". Courbe 1 un peu plus ambre que
+  l'orange general. Program Change : 128 programmes (1-40 ensembles Droz, 41-128 Mes ensembles), par MIDI ou par le
+  DAW ; le meme programme redonne par le DAW (relecture de projet) ne recharge rien ; le PC n'est pas transmis a la chaine.
