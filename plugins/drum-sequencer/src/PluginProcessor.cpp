@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "moteur/Courbes.h"
+#include "moteur/Autour.h"
 
 #include <cstddef>
 #include <map>
@@ -817,6 +818,7 @@ void PluginProcessor::reglerLongueur (int v, int pas)
         return;
     pousserAnnulation();
     editionsUI.longueur[v] = pas;
+    editionsUI.polyAuto[v] = 0;
     publierEditions();
 }
 
@@ -1116,6 +1118,7 @@ void PluginProcessor::muter()
 {
     pousserAnnulation();
     const int dose = static_cast<int> (pDose->load());
+    const int intensiteAvant = static_cast<int> (pVal[(size_t) dds::vIntensite]->load());
     {
         // 0.12 (Zomban) : l'intensite choisie ne change la grille qu'ici
         const float visee = apvts.getRawParameterValue ("intensite_visee")->load();
@@ -1176,6 +1179,85 @@ void PluginProcessor::muter()
             }
         }
     }
+    if (editionsUI.sourceGrille)
+    {
+        // Ma grille (mutateAround du prototype) : des gestes de batteur sur la grille qui joue, pas de retour au style
+        static constexpr double Mg[] = { 0.0, 0.1, 0.3, 0.55, 0.8, 1.0 };
+        const double m = Mg[juce::jlimit (0, 5, dose)];
+        const int dI = static_cast<int> (apvts.getRawParameterValue ("intensite_visee")->load()) - intensiteAvant;
+        auto& rnd = juce::Random::getSystemRandom();
+        const int formeAvant = static_cast<int> (apvts.getRawParameterValue ("forme")->load());
+        int forme = formeAvant;
+        if (rnd.nextDouble() < (m < 0.15 ? 0.05 : m * 0.7))
+        {
+            forme = (formeAvant + 1 + rnd.nextInt (4)) % 5;
+            auto* p = apvts.getParameter ("forme");
+            p->setValueNotifyingHost (p->convertTo0to1 (static_cast<float> (forme)));
+        }
+        const bool avaitB = formeAvant != 4, aB = forme != 4;
+        static dds::Motif a, b;
+        const auto r0 = reglages();
+        dds::generer (r0, a, b, &editionsUI);
+        const auto kit = dds::kitDe (r0);
+        const juce::String fam = juce::String::fromUTF8 (dds::styleDuRang (r0.style).famille);
+        const bool rolls = fam == "Trap / Drill" || fam == "Bass music" || fam == "Hip-hop";
+        const auto sd = static_cast<uint32_t> (1 + rnd.nextInt (1000000000));
+        static dds::Motif A, B;
+        A = a;
+        dds::autour::muterAutour (A, r0.pas, m, dI, sd, kit, editionsUI.verrou, rolls);
+        if (aB)
+        {
+            B = avaitB ? b : A;
+            dds::autour::muterAutour (B, r0.pas, avaitB ? m : 0.25 + 0.4 * m, dI, sd + 7, kit, editionsUI.verrou, rolls);
+        }
+        for (int v = 0; v < dds::nbPistes; ++v)
+            if (! editionsUI.verrou[v])
+                for (int s = 0; s < dds::maxPas; ++s)
+                {
+                    editionsUI.def[0][v][s] = 1;
+                    editionsUI.pas[0][v][s] = A.pistes[v].pas[s];
+                    if (aB)
+                    {
+                        editionsUI.def[1][v][s] = 1;
+                        editionsUI.pas[1][v][s] = B.pistes[v].pas[s];
+                    }
+                }
+        publierEditions();
+        memoireActive = -1;
+        return;
+    }
+    {
+        // polymetrie par famille (polyPass du prototype) : avec une chance egale a la dose, une percussion libre
+        // tourne sur 12, 6, 10 ou 14 pas ; la longueur posee ainsi revient a la mesure a la mutation suivante
+        const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (alea), 77, k); };
+        if (h (1) < dose / 5.0)
+        {
+            for (int v = 0; v < dds::nbPistes; ++v)
+                if (editionsUI.polyAuto[v] && ! editionsUI.verrou[v])
+                {
+                    editionsUI.longueur[v] = 0;
+                    editionsUI.polyAuto[v] = 0;
+                }
+            const auto& st = dds::styleDuRang (static_cast<int> (pVal[(size_t) dds::vStyle] != nullptr ? pVal[(size_t) dds::vStyle]->load() : 0));
+            const juce::String fam = juce::String::fromUTF8 (st.famille);
+            const double P = fam == "Techno" ? 0.5 : fam == "Trance / Psy" ? 0.55 : fam == "Syncopes" ? 0.4
+                           : fam == "House / Garage" ? 0.2 : fam == "Bass music" ? 0.15 : 0.0;
+            if (r.pas == 16 && h (2) < P)
+            {
+                int c[4], n = 0;
+                for (int v : { 5, 9, 10, 11 })
+                    if (! editionsUI.verrou[v] && ! st.timeline[v] && editionsUI.longueur[v] == 0)
+                        c[n++] = v;
+                if (n > 0)
+                {
+                    static constexpr int L[] = { 12, 6, 10, 14 };
+                    const int v = c[juce::jmin (n - 1, static_cast<int> (h (3) * n))];
+                    editionsUI.longueur[v] = L[juce::jmin (3, static_cast<int> (h (4) * 4))];
+                    editionsUI.polyAuto[v] = 1;
+                }
+            }
+        }
+    }
     for (int v = 0; v < dds::nbPistes; ++v)
         if (! editionsUI.verrou[v])
             for (int ab = 0; ab < 2; ++ab)
@@ -1204,6 +1286,7 @@ void PluginProcessor::choisirStyle (int rang)
                 for (int s = 0; s < dds::maxPas; ++s)
                     editionsUI.def[ab][v][s] = 0;
     publierEditions();
+    editionsUI.sourceGrille = 0;
     // courbes du style (les verrouillees restent), styleDefaults du prototype
     dds::courbes::pourLeStyle (editionsUI.courbes, dds::styleDuRang (rang), 1 + juce::Random::getSystemRandom().nextInt (9999));
     publierEditions();
@@ -1391,6 +1474,7 @@ void PluginProcessor::grilleVide()
                     editionsUI.def[ab][v][s] = 1;
                     editionsUI.pas[ab][v][s] = dds::Pas {};
                 }
+    editionsUI.sourceGrille = 1;
     publierEditions();
     memoireActive = -1;
 }
@@ -1561,6 +1645,7 @@ juce::String PluginProcessor::completer()
     regle ("type_fill", 0.0f);
     editionsUI.fillVerrou = 0;
     regle ("variation", static_cast<float> (std::round ((0.35 + 0.4 * rnd.nextDouble()) * 100.0)));
+    editionsUI.sourceGrille = 1;
     publierEditions();
     memoireActive = -1;
     const int pct = juce::roundToInt (100.0 * std::exp (-dMin / 2.5));

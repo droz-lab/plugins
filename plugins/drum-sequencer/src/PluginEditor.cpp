@@ -2879,7 +2879,11 @@ Contenu::Contenu (PluginProcessor& p)
     muterBouton.setButtonText (fr ("Régénérer"));
     muterBouton.setTooltip (fr ("Régénérer : selon la dose, quelques pistes changent de cellules, ou tout le groove est refait."));
     muterBouton.texteOff = muterBouton.bordOff = pal::evolution;
-    muterBouton.onClick = [this] { processor.muter(); };
+    muterBouton.onClick = [this] {
+        processor.muter();
+        if (processor.editions().sourceGrille)
+            message (fr ("Régénéré autour de ta grille (rechoisir un style y renonce)."));
+    };
     addAndMakeVisible (muterBouton);
     static const char* nomsBascule[] = { "Mesure", "Cycle", "Temps" };
     static const int valeursBascule[] = { 1, 2, 0 };
@@ -3359,6 +3363,12 @@ void Contenu::paint (juce::Graphics& g)
     g.drawText ("GLISSER", gaucheX, barreY, 60, metrics::row, juce::Justification::centredLeft);
 
     cadre (g, zoneMutation, fr ("Régénération"), pal::evolution);
+    if (processor.editions().sourceGrille)
+    {
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (fr ("· autour de ma grille"), zoneMutation.getX() + 112, zoneMutation.getY() + 8, 160, 14, juce::Justification::centredLeft, false);
+    }
     {
         static const char* nomsDose[] = { "", "très léger", "léger", "moyen", "fort", "tout change" };
         const int d = juce::jlimit (1, 5, static_cast<int> (processor.apvts.getRawParameterValue ("dose")->load()));

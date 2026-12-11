@@ -205,7 +205,9 @@ struct Editions
     uint8_t styleGroupe[3] {};         // 0.10 : style par groupe (kick+snare, hats, percus) : 0 = le style principal, k + 1 = style k
     uint8_t ajoutees = 0;              // 0.10 : pistes libres ajoutees (0 a 4), hors styles
     uint8_t muetLibre[maxPistes - nbPistes] {};
-    uint8_t reserve[maxPistes * 5 - 8] {};
+    uint8_t polyAuto[maxPistes] {};    // 0.12 : longueur posee par la polymetrie du style (polyPass), reprise a la mutation suivante
+    uint8_t sourceGrille = 0;          // 0.12 : la Regeneration mute autour de la grille dessinee (Nouveau pattern / Completer)
+    uint8_t reserve[maxPistes * 4 - 9] {};
     Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
 };
 

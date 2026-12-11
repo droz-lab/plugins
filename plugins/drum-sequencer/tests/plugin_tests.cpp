@@ -748,6 +748,37 @@ void testCompleter()
 }
 
 // 0.12 : Freeze (la mesure figee boucle, la timeline continue) et Drop (montee, respiration, impact = nouveau cycle).
+void testAutourDeMaGrille()
+{
+    // Nouveau pattern, quelques coups dessines, Regenerer : la grille change, le kick du 1 et la caisse restent
+    Banc b (256);
+    auto& p = *b.plugin;
+    p.grilleVide();
+    dds::Pas x; x.on = true; x.vel = 110;
+    for (int s : { 0, 8, 10 }) p.ecrirePas (0, 0, s, x);
+    for (int s : { 4, 12 }) p.ecrirePas (0, 2, s, x);
+    x.vel = 80;
+    for (int s = 0; s < 16; s += 2) p.ecrirePas (0, 4, s, x);
+    const auto avant = p.editions();
+    verifier (avant.sourceGrille == 1, "ma grille : Nouveau pattern passe la source sur la grille");
+    b.regler ("dose", 4.0f);
+    int change = 0;
+    bool garde = true;
+    for (int essai = 0; essai < 6; ++essai)
+    {
+        p.muter();
+        const auto& e = p.editions();
+        garde = garde && e.pas[0][0][0].on && e.pas[0][2][4].on && e.pas[0][2][12].on;
+        for (int v = 0; v < dds::nbPistes; ++v)
+            for (int s = 0; s < 16; ++s)
+                change += e.pas[0][v][s].on != avant.pas[0][v][s].on;
+    }
+    verifier (change > 0, "ma grille : la Regeneration modifie la grille dessinee", juce::String (change) + " pas changes");
+    verifier (garde, "ma grille : kick du 1 et backbeat gardes");
+    p.choisirStyle (0);
+    verifier (p.editions().sourceGrille == 0, "ma grille : rechoisir un style revient au style");
+}
+
 void testFreezeDrop()
 {
     const int64_t mesure = 96000; // 4/4 a 120 bpm, 48 kHz
@@ -823,6 +854,7 @@ int main (int argc, char** argv)
     testConditions();
     testCompleter();
     testFreezeDrop();
+    testAutourDeMaGrille();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
