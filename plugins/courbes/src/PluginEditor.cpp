@@ -1067,7 +1067,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     for (int e = 0; e < Hote::maxPlugins; ++e)
     {
         auto& b = emplacements[static_cast<size_t> (e)];
-        b.setTooltip (e == 0 ? T ("Emplacement 1 : l'instrument (il reçoit les notes). Clic : charger, ouvrir, retirer. Double-clic : ouvrir sa fenêtre.")
+        b.setTooltip (variante::fx ? T ("Emplacement ") + juce::String (e + 1) + T (" : un effet ; le son de la piste traverse la chaîne. Clic : charger, ouvrir, retirer. Double-clic : ouvrir sa fenêtre.")
+                    : e == 0 ? T ("Emplacement 1 : l'instrument (il reçoit les notes). Clic : charger, ouvrir, retirer. Double-clic : ouvrir sa fenêtre.")
                              : T ("Emplacement ") + juce::String (e + 1) + T (" : un effet après l'instrument. Clic : charger, ouvrir, retirer. Double-clic : ouvrir sa fenêtre."));
         b.occupe = [this, e] { return processor.hote.occupe (e); };
         b.onMenu = [this, e] { menuEmplacement (e); };
@@ -2928,7 +2929,7 @@ void PluginEditor::paint (juce::Graphics& g)
     g.fillAll (palette::fond);
     g.addTransform (juce::AffineTransform::scale (zoom));
     const juce::Rectangle<int> logique (0, 0, juce::roundToInt (static_cast<float> (getWidth()) / zoom), juce::roundToInt (static_cast<float> (getHeight()) / zoom));
-    droz::ui::drawHeader (g, logique, "Biocycles", JucePlugin_VersionString);
+    droz::ui::drawHeader (g, logique, variante::titre, JucePlugin_VersionString);
     juce::String pied = texteMessage;
     if (pied.isEmpty())
         pied = T ("Glisser un point : déplacer  ·  Sur la ligne : courber  ·  Dans le vide : sélectionner  ·  Double-clic : ajouter / supprimer  ·  "
@@ -2985,7 +2986,7 @@ void PluginEditor::majChaine()
         else if (processor.hote.manquant (e))
             b.setButtonText (juce::String (e + 1) + T ("  introuvable : ") + processor.hote.nom (e));
         else
-            b.setButtonText (juce::String (e + 1) + (e == 0 ? T ("  + Instrument") : T ("  + Effet")));
+            b.setButtonText (juce::String (e + 1) + (e == 0 && ! variante::fx ? T ("  + Instrument") : T ("  + Effet")));
         b.setAlpha (processor.hote.manquant (e) ? 0.5f : 1.0f);
     }
 }

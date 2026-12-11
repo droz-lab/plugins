@@ -198,6 +198,10 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   pleins quand tout est allume, tiroirs animes (BoutonTiroir), panneau "Fiches" des 8 ecosystemes.
   Retirer un mapping (demande Zomban 2026-12-11) : clic droit sur l'onglet (menu Retirer le mapping / Ouvrir le
   plugin vise) ou bouton dans la carte Sortie CC ; appelle `oublierCible(t)`.
+  Tiroir "Memoire · Role" renomme "Heritage" (choix Zomban 2026-12-11).
+  Biocycles FX (2026-12-11) : les sources servent aussi a plugins/biocycles-fx (BIOCYCLES_FX=1, `Variante.h`) :
+  entree audio, la chaine traite le son de la piste (`Hote::Session::traiter (..., effet)`), sans chaine il passe tel quel.
+  Test : tests/fx.cpp. Toute correction ici vaut pour les deux plugins.
   Plantage signale (Tension, cycle 1, Pigments / Acid V, Bitwig) : non reproduit ici (ASan + UBSan, 8 ecosystemes,
   cycle 1). Garde-fous : ecosysteme sans NaN, valeur envoyee au plugin heberge finie, bornee, et seulement si elle
   change (moins d'appels setValue). A confirmer par Zomban.

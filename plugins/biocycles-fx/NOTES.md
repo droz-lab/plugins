@@ -1,0 +1,20 @@
+# Droz Biocycles FX
+
+Responsable : zomban
+
+## But
+
+Biocycles en effet, pour l'utiliser sur n'importe quelle piste : le son de la piste traverse une chaine d'effets VST3
+chargee dedans, pilotee par les courbes de Biocycles.
+
+## Etat
+
+- v0.9.1 (2026-12-11) : premiere version. Aucune source propre : `plugin.cmake` compile `plugins/courbes/src` avec
+  `BIOCYCLES_FX=1` (voir `Variante.h`). Entree audio, sortie de la chaine a la place du son d'origine, son tel quel sans
+  chaine. Meme numero de version que Biocycles pour dire qu'ils vont ensemble.
+
+## Decisions et lecons
+
+- 2026-12-09/11 : Zomban choisit un deuxieme plugin plutot que de transformer Biocycles en effet : l'instrument garde
+  la Sortie CC pour Ableton (un effet audio ne sort pas de MIDI dans Ableton).
+- Une correction de Biocycles se fait dans `plugins/courbes/src` et vaut pour les deux. Tester les deux avant de fusionner.

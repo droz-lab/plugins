@@ -98,7 +98,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 
 ## Hors perimetre
 
-- Version FX (piste audio) : plus tard, si besoin.
+- Version FX (piste audio) : c'est Droz Biocycles FX (plugins/biocycles-fx), mêmes sources compilées en effet.
 - Mapping des appareils natifs d'Ableton (Max for Live).
 - AU, CLAP, VST2 dans la chaîne hébergée : VST3 seulement.
 - CC 14 bits.
