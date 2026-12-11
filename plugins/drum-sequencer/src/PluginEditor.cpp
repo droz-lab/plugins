@@ -1017,7 +1017,8 @@ void PadXY::paint (juce::Graphics& g)
     g.drawText (fr ("↑ ") + fr (ny), z.reduced (5.0f, 3.0f).removeFromTop (14.0f), juce::Justification::centredLeft);
     g.drawText (fr (nx) + fr (" →"), z.reduced (5.0f, 3.0f).removeFromBottom (14.0f), juce::Justification::centredLeft);
 
-    const float vx = processor.apvts.getParameter (px)->getValue(), vy = processor.apvts.getParameter (py)->getValue();
+    const float vx = processor.apvts.getParameter (px)->getValue(), vyBrut = processor.apvts.getParameter (py)->getValue();
+    const float vy = inverserY ? 1.0f - vyBrut : vyBrut;
     const auto point = [&z] (float x, float y) { return juce::Point<float> (z.getX() + 8.0f + x * (z.getWidth() - 16.0f), z.getBottom() - 8.0f - y * (z.getHeight() - 16.0f)); };
     const juce::Point<float> p = point (vx, vy);
     if (montrerArc)
@@ -1058,7 +1059,7 @@ void PadXY::regler (juce::Point<float> p)
     const float vx = juce::jlimit (0.0f, 1.0f, (p.x - z.getX() - 8.0f) / (z.getWidth() - 16.0f));
     const float vy = juce::jlimit (0.0f, 1.0f, (z.getBottom() - 8.0f - p.y) / (z.getHeight() - 16.0f));
     processor.apvts.getParameter (px)->setValueNotifyingHost (vx);
-    processor.apvts.getParameter (py)->setValueNotifyingHost (vy);
+    processor.apvts.getParameter (py)->setValueNotifyingHost (inverserY ? 1.0f - vy : vy);
     repaint();
 }
 
@@ -2465,7 +2466,7 @@ void Icone::paintButton (juce::Graphics& g, bool over, bool)
 //==============================================================================
 Contenu::Contenu (PluginProcessor& p)
     : processor (p), grille (p), dose (p, "dose", false), intensite (p, "intensite", true), pads (p),
-      forme (p, "complexite", "symetrie", "Complexité", "Symétrie"), montee (p, "densite", "energie", "Densité", "Énergie")
+      forme (p, "complexite", "symetrie", "Complexité", "Asymétrie"), montee (p, "densite", "energie", "Densité", "Énergie")
 {
     auto& apvts = processor.apvts;
 
@@ -2652,7 +2653,8 @@ Contenu::Contenu (PluginProcessor& p)
     addAndMakeVisible (courbesPanneau);
 
     // gestes
-    forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus symétrique. Double-clic : milieu."));
+    forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus asymétrique. En bas à gauche : basique ; en haut à droite : le plus complexe et asymétrique. Double-clic : défaut."));
+    forme.inverserY = true;
     montee.setTooltip (fr ("Montée : vers la droite plus dense, vers le haut plus d'énergie (vélocités, open hats, accents). Double-clic : défaut."));
     montee.montrerArc = true;
     // des des gestes : comme le prototype, chaque axe tire entre 10 et 90 %
@@ -2661,7 +2663,7 @@ Contenu::Contenu (PluginProcessor& p)
         regler (processor, x, static_cast<float> (juce::roundToInt ((0.1 + 0.8 * r.nextDouble()) * 100.0)));
         regler (processor, y, static_cast<float> (juce::roundToInt ((0.1 + 0.8 * r.nextDouble()) * 100.0)));
     };
-    deForme.setTooltip (fr ("Forme au dé (Complexité et Symétrie)."));
+    deForme.setTooltip (fr ("Forme au dé (Complexité et Asymétrie)."));
     deForme.onClick = [deGestes] { deGestes ("complexite", "symetrie"); };
     deMontee.setTooltip (fr ("Montée au dé (Densité et Énergie)."));
     deMontee.onClick = [deGestes] { deGestes ("densite", "energie"); };
@@ -3097,7 +3099,7 @@ void Contenu::paint (juce::Graphics& g)
         g.setColour (colours::dim);
         const int yb = forme.getBottom() + 4;
         g.drawText (fr ("Complexité ") + pc ("complexite"), forme.getX(), yb, 140, 14, juce::Justification::centredLeft);
-        g.drawText (fr ("Symétrie ") + pc ("symetrie"), forme.getX(), yb + 14, 140, 14, juce::Justification::centredLeft);
+        g.drawText (fr ("Asymétrie ") + juce::String (100 - juce::roundToInt (processor.apvts.getRawParameterValue ("symetrie")->load())) + " %", forme.getX(), yb + 14, 140, 14, juce::Justification::centredLeft);
         g.drawText (fr ("Densité ") + pc ("densite"), montee.getX(), yb, 140, 14, juce::Justification::centredLeft);
         g.drawText (fr ("Énergie ") + pc ("energie"), montee.getX(), yb + 14, 140, 14, juce::Justification::centredLeft);
     }

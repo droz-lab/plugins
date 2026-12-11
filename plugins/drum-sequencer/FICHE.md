@@ -34,7 +34,7 @@ Derrière : forme, var et fill par mesure, fills et leur longueur, dose de mutat
 | `intensite` | Intensité | 1 à 5 | 3 | du groove nu (1) au groove chargé (5) |
 | `densite` | Densité | 0 à 100 % | 50 | les coups doux tombent d'abord ; en haut les hats se remplissent |
 | `complexite` | Complexité | 0 à 100 % | 40 | rolls, décalages, anticipations ; en bas, vraiment simple |
-| `symetrie` | Symétrie | 0 à 100 % | 60 | en haut la 2e moitié de la mesure rejoue la 1re ; en bas elle s'en écarte |
+| `symetrie` | Symétrie | 0 à 100 % | 60 | la 2e moitié de la mesure rejoue la 1re (haut) ou s'en écarte (bas). Sur le pad Forme (0.12), l'axe vertical montre l'Asymétrie = 100 − Symétrie : en bas à gauche basique, en haut à droite le plus complexe et asymétrique |
 | `energie` | Énergie | 0 à 100 % | 50 | accents, open hats ; règle aussi toute la dynamique (0 % : vélocités à 35 %, son plus sourd dans l'écoute ; 100 % : +20 %) |
 | `variation` | Variation | 0 à 100 % | 50 | plus de notes ajoutées, retirées ou roulées dans les mesures Var, coups probables plus présents |
 | `swing` | Swing | 50 à 75 % | 52 | les doubles croches paires reculent (50 = droit) |

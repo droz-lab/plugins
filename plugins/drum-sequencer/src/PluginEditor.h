@@ -130,6 +130,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     bool montrerArc = false; // ligne orange : le chemin de l'arc autour du point (pad Montee)
+    bool inverserY = false;  // 0.12 : pad Forme, l'axe vertical montre l'asymetrie (1 - symetrie)
 
 private:
     juce::Rectangle<float> zone() const { return getLocalBounds().toFloat().reduced (1.0f); }
