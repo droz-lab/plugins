@@ -1,0 +1,9 @@
+{
+  "nom": "Droz Biocycles FX",
+  "cible": "DrozBiocyclesFx",
+  "code": "Dro5",
+  "type": "effet",
+  "version": "0.9.1",
+  "auteur": "zomban",
+  "description": "Biocycles en effet : les memes courbes vivantes pilotent une chaine d'effets VST3 chargee dedans, sur n'importe quelle piste (audio, instrument, bus)."
+}

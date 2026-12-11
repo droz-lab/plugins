@@ -3,7 +3,7 @@
 #   cmake --build build-tests --target evolution && ./build-tests/evolution
 cmake_minimum_required(VERSION 3.25)
 project(TestsCourbes LANGUAGES C CXX)
-set(DROZ_PLUGINS courbes CACHE STRING "")
+set(DROZ_PLUGINS "courbes;biocycles-fx" CACHE STRING "")
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../.. droz)
 add_executable(evolution evolution.cpp)
 target_link_libraries(evolution PRIVATE DrozCourbes droz::dsp)
@@ -15,3 +15,10 @@ add_executable(apercu apercu.cpp)
 target_link_libraries(apercu PRIVATE DrozCourbes droz::dsp)
 target_compile_definitions(apercu PRIVATE $<TARGET_PROPERTY:DrozCourbes,COMPILE_DEFINITIONS>)
 target_include_directories(apercu PRIVATE $<TARGET_PROPERTY:DrozCourbes,INCLUDE_DIRECTORIES>)
+
+# Biocycles FX (memes sources, BIOCYCLES_FX=1) : le son passe sans chaine et traverse les effets charges.
+#   DROZ_VST3_ESSAI=<effet .vst3> ./build-tests/fx
+add_executable(fx fx.cpp)
+target_link_libraries(fx PRIVATE DrozBiocyclesFx droz::dsp)
+target_compile_definitions(fx PRIVATE $<TARGET_PROPERTY:DrozBiocyclesFx,COMPILE_DEFINITIONS>)
+target_include_directories(fx PRIVATE $<TARGET_PROPERTY:DrozBiocyclesFx,INCLUDE_DIRECTORIES>)

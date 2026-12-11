@@ -34,6 +34,19 @@ public:
     void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc,
                    const juce::String& famille);
     void paintButton (juce::Graphics&, bool survol, bool appui) override;
+    std::function<void()> onMenu; // clic droit : menu de la courbe (retirer le mapping...)
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && onMenu != nullptr)
+            onMenu();
+        else
+            juce::Button::mouseDown (e);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            juce::Button::mouseUp (e);
+    }
 
 private:
     int index;
@@ -285,6 +298,7 @@ public:
     /** Un tour de minuteur tout de suite (captures et essais sans boucle de messages). */
     void rafraichir() { timerCallback(); }
     void ouvrirPanneau (bool reglages) { reglages ? ouvrirReglages() : lancerTuto(); } // apercu (tests)
+    void apercuFiches() { ouvrirFiches(); }
 
     // v0.6 : glisser un .vst3 ou un .vstpreset sur Courbes.
     bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
@@ -375,7 +389,8 @@ private:
 
     // Outils.
     BoutonFleche boutonAnnuler { false }, boutonRetablir { true };
-    juce::TextButton boutonCrayon, boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
+    panneaux::BoutonCrayon boutonCrayon;
+    juce::TextButton boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
         boutonCopier, boutonColler;
     // v0.7 : tout muter, tout en solo, toute l'evolution (barres quand ce n'est pas le cas partout).
     BoutonTous toutMute, toutSolo, toutEvol;
@@ -476,16 +491,25 @@ private:
     static constexpr int nombreTiroirs = 5;
     bool tiroirOuvert (Tiroir i) const noexcept { return (processor.tiroirs.load() >> static_cast<int> (i)) & 1; }
     void ouvrirTiroir (Tiroir i, bool ouvert = true);
-    std::array<juce::TextButton, nombreTiroirs> boutonsTiroirs;
+    std::array<panneaux::BoutonTiroir, nombreTiroirs> boutonsTiroirs;
     void majTiroirs();
     BoutonExport boutonExporter;
-    juce::TextButton sortiesAuto, boutonEcoAide;
+    juce::TextButton sortiesAuto, boutonEcoAide, retirerMapping;
+    void menuCourbe (int t);
     Reglette ecoDensite;
     juce::Label nomPas;
     // v1.0 : cle a molette (reglages du poste) et tuto de premier lancement.
     panneaux::BoutonIcone boutonReglages { panneaux::BoutonIcone::cle }, boutonTuto { panneaux::BoutonIcone::aide };
+    // Retouches : Sortie CC dans une carte ouverte par une icone en bas a droite ; schemas de l'ecosysteme.
+    panneaux::BoutonIcone boutonSortie { panneaux::BoutonIcone::sortie };
+    panneaux::FondPanneau fondSortie;
+    panneaux::EmblemeEco emblemeEco { panneaux::EmblemeEco::ecosysteme }, emblemeCycle { panneaux::EmblemeEco::cycle },
+        emblemeVie { panneaux::EmblemeEco::vie }, emblemeDensite { panneaux::EmblemeEco::densite };
+    juce::Rectangle<int> zoneMacros, zoneGeneral;
     std::unique_ptr<panneaux::Reglages> panneauReglages;
     std::unique_ptr<panneaux::Tuto> tuto;
+    std::unique_ptr<panneaux::Fiches> fiches;
+    void ouvrirFiches();
     void ouvrirReglages();
     void lancerTuto();
     void suivreTuto();
