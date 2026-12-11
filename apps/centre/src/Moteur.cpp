@@ -130,6 +130,12 @@ bool Moteur::analyser (const juce::String& texte)
         p.description = v["description"].toString();
         p.fiche = v["fiche"].toString();
         p.famille = v["famille"].toString().trim();
+        if (p.famille == "effet")
+            p.famille = "effet audio"; // catalogue d'avant la 0.4.0
+        if (const auto* collections = v["collections"].getArray())
+            for (const auto& c : *collections)
+                p.collections.addIfNotAlreadyThere (c.toString().trim(), true);
+        p.collections.removeEmptyStrings();
         p.descriptionComplete = v["description_complete"].toString();
         if (const auto* reglages = v["reglages"].getArray())
             for (const auto& r : *reglages)

@@ -1,6 +1,6 @@
 // La fenetre du centre : une seule page, une grille de cartes centree. Par plugin : sa fiche en clair, sa
-// version, un bouton. Au-dessus : recherche par nom, filtres par famille, createur et etat. Installe = filet vert,
-// la description entiere en bulle au survol de la carte. Pas de bouton Actualiser : le catalogue se relit quand la fenetre revient devant (ou F5). Habillage : droz::ui uniquement (docs/HABILLAGE.md). Tout travail long passe par un fil a part,
+// version, un bouton. Au-dessus : recherche par nom, filtres par type, collection, createur et etat. Installe et
+// a jour : l'etat en vert. La description entiere en bulle au survol de la carte. Pas de bouton Actualiser : le catalogue se relit quand la fenetre revient devant (ou F5). Habillage : droz::ui uniquement (docs/HABILLAGE.md). Tout travail long passe par un fil a part,
 // un a la fois.
 #pragma once
 
@@ -60,12 +60,6 @@ public:
         const auto zone = getLocalBounds();
         g.setColour (ui::colours::panel);
         g.fillRoundedRectangle (zone.toFloat(), ui::metrics::corner);
-        // Installe : un filet vert autour de la carte, visible d'un coup d'oeil dans toute la grille.
-        if (plugin.installe)
-        {
-            g.setColour (ui::colours::ok);
-            g.drawRoundedRectangle (zone.toFloat().reduced (0.75f), ui::metrics::corner, 1.5f);
-        }
         const auto dedans = zone.reduced (ui::metrics::margin);
         int y = dedans.getY();
         const auto ligne = [&] (int h) { const auto r = dedans.withY (y).withHeight (h); y += h; return r; };
@@ -168,6 +162,8 @@ public:
         juce::StringArray qui;
         if (p.famille.isNotEmpty())
             qui.add (p.famille.substring (0, 1).toUpperCase() + p.famille.substring (1));
+        if (! p.collections.isEmpty())
+            qui.add ("collection " + p.collections.joinIntoString (", "));
         if (p.auteur.isNotEmpty())
             qui.add ("par " + p.auteur);
         if (! qui.isEmpty())
@@ -324,7 +320,8 @@ public:
         recherche.setTooltip (fr ("Tape une partie du nom. Échap efface."));
         recherche.onTextChange = [this] { reconstruire(); };
         recherche.onEscapeKey = [this] { recherche.clear(); reconstruire(); };
-        famille.setTooltip (fr ("Ne montrer qu'une famille de plugins."));
+        famille.setTooltip (fr ("Ne montrer qu'un type de plugin : effet audio, instrument, générateur MIDI..."));
+        collection.setTooltip (fr ("Ne montrer qu'une collection : CCB, Live..."));
         createur.setTooltip (fr ("Ne montrer que les plugins d'un créateur."));
         statut.setTooltip (fr ("Ne montrer que les plugins installés, pas installés, ou à mettre à jour."));
         statut.addItem (fr ("Tous les états"), 1);
@@ -332,7 +329,7 @@ public:
         statut.addItem (fr ("Pas installés"), 3);
         statut.addItem (fr ("À mettre à jour"), 4);
         statut.setSelectedId (1, juce::dontSendNotification);
-        for (auto* menu : { &famille, &createur, &statut })
+        for (auto* menu : { &famille, &collection, &createur, &statut })
         {
             menu->onChange = [this] { reconstruire(); };
             addAndMakeVisible (*menu);
@@ -425,12 +422,12 @@ public:
         zone.removeFromTop (ui::metrics::gap);
         {
             const auto rangee = zone.removeFromTop (ui::metrics::row);
-            const int voulu = largeurRecherche + 3 * largeurMenu + 3 * ui::metrics::gap;
-            const float e = juce::jmin (1.0f, (float) (rangee.getWidth() - 3 * ui::metrics::gap) / (float) (voulu - 3 * ui::metrics::gap));
+            const int voulu = largeurRecherche + 4 * largeurMenu + 4 * ui::metrics::gap;
+            const float e = juce::jmin (1.0f, (float) (rangee.getWidth() - 4 * ui::metrics::gap) / (float) (voulu - 4 * ui::metrics::gap));
             const int lr = juce::roundToInt (largeurRecherche * e), lm = juce::roundToInt (largeurMenu * e);
-            auto filtres = rangee.withSizeKeepingCentre (lr + 3 * lm + 3 * ui::metrics::gap, rangee.getHeight());
+            auto filtres = rangee.withSizeKeepingCentre (lr + 4 * lm + 4 * ui::metrics::gap, rangee.getHeight());
             recherche.setBounds (filtres.removeFromLeft (lr));
-            for (auto* menu : { &famille, &createur, &statut })
+            for (auto* menu : { &famille, &collection, &createur, &statut })
             {
                 filtres.removeFromLeft (ui::metrics::gap);
                 menu->setBounds (filtres.removeFromLeft (lm));
@@ -466,13 +463,14 @@ public:
         grille.setSize (zone.getWidth(), grille.ranger (zone.getWidth()));
     }
 
-    /** Captures : regle la recherche et le createur comme le ferait un clic. */
+    /** Captures : regle la recherche, et la collection ou le createur qui porte ce nom, comme le ferait un clic. */
     void filtrer (const juce::String& texte, const juce::String& qui)
     {
         recherche.setText (texte, false);
-        for (int i = 0; i < createur.getNumItems(); ++i)
-            if (createur.getItemText (i).equalsIgnoreCase (qui))
-                createur.setSelectedItemIndex (i, juce::dontSendNotification);
+        for (auto* menu : { &collection, &createur })
+            for (int i = 0; i < menu->getNumItems(); ++i)
+                if (menu->getItemText (i).equalsIgnoreCase (qui))
+                    menu->setSelectedItemIndex (i, juce::dontSendNotification);
         reconstruire();
     }
 
@@ -666,23 +664,27 @@ private:
     /** Les familles et les createurs du catalogue, sans doublon (la casse ne compte pas), par ordre alphabetique. */
     void remplirFiltres()
     {
-        juce::StringArray familles, createurs;
+        juce::StringArray familles, collections, createurs;
         for (const auto& p : etat.plugins)
         {
+            for (const auto& c : p.collections)
+                collections.addIfNotAlreadyThere (c, true);
             if (p.famille.isNotEmpty() && ! familles.contains (capitale (p.famille), true))
                 familles.add (capitale (p.famille));
             if (p.auteur.isNotEmpty() && p.auteur != "-" && ! createurs.contains (p.auteur, true))
                 createurs.add (p.auteur);
         }
         familles.sortNatural();
+        collections.sortNatural();
         createurs.sortNatural();
-        remplir (famille, "Toutes les familles", familles);
+        remplir (famille, "Tous les types", familles);
+        remplir (collection, "Toutes les collections", collections);
         remplir (createur, fr ("Tous les créateurs"), createurs);
     }
 
     bool filtresActifs() const
     {
-        return recherche.getText().trim().isNotEmpty() || famille.getSelectedId() > 1 || createur.getSelectedId() > 1 || statut.getSelectedId() > 1;
+        return recherche.getText().trim().isNotEmpty() || famille.getSelectedId() > 1 || collection.getSelectedId() > 1 || createur.getSelectedId() > 1 || statut.getSelectedId() > 1;
     }
 
     /** Vrai si la carte de ce plugin passe la recherche et les trois filtres. */
@@ -692,6 +694,8 @@ private:
         if (texte.isNotEmpty() && ! p.nom.containsIgnoreCase (texte))
             return false;
         if (famille.getSelectedId() > 1 && ! p.famille.equalsIgnoreCase (famille.getText()))
+            return false;
+        if (collection.getSelectedId() > 1 && ! p.collections.contains (collection.getText(), true))
             return false;
         if (createur.getSelectedId() > 1 && ! p.auteur.equalsIgnoreCase (createur.getText()))
             return false;
@@ -752,12 +756,12 @@ private:
     juce::TooltipWindow bulles { this, 600 };
     juce::TextButton changer { "Changer" }, toutMettre { fr ("Tout mettre à jour") }, nouvelleVersion { fr ("Télécharger") };
     juce::TextEditor recherche;
-    juce::ComboBox famille, createur, statut;
+    juce::ComboBox famille, collection, createur, statut;
     juce::Viewport vue;
     Grille grille;
     std::unique_ptr<juce::FileChooser> selecteur;
 
-    static constexpr int barre = 8, largeurRecherche = 240, largeurMenu = 176;
+    static constexpr int barre = 8, largeurRecherche = 208, largeurMenu = 160;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Fenetre)
 };
 } // namespace centre
