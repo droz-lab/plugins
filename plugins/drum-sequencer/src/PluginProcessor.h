@@ -146,6 +146,8 @@ public:
     void ecrirePas (int partie, int v, int s, const dds::Pas& x);
     /** Toute une piste d'un coup (parties A et B), en une seule annulation. */
     void ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas], int n);
+    /** Une partie d'une piste (glisser le nom) ; annuler = nouvelle etape d'annulation. */
+    void ecrirePartiePiste (int partie, int v, const dds::Pas* pas, int n, bool annuler);
     /** Rend le pas au generateur. */
     void oublierPas (int partie, int v, int s);
     void effacerEditions();

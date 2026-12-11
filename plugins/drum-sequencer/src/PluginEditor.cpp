@@ -402,7 +402,8 @@ juce::String Grille::getTooltip()
             return v >= dds::nbPistes ? fr ("Tirer cette piste au dé : des coups au hasard, selon la densité.")
                                       : fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
         if (ligne (zone, v).withWidth (largeurNoms - 122).contains (p))
-            return fr ("Glisser le nom de la piste dans le DAW : son clip MIDI (le cycle, avec variations et fills).");
+            return fr ("Glisser le nom vers le haut ou le bas : tous les pas de la piste bougent ensemble, selon le mode Glisser "
+                       "(Vél, Prob, Écart, Roll, Pitch). Maj : probabilité. Alt : écart.");
         if (boutonVerrou (zone, v).contains (p))
             return fr ("Verrouiller : la piste garde exactement ce qu'elle joue. Régénération, style, variations et fills ne la touchent plus.");
     }
@@ -489,11 +490,19 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     }
 
     pisteTiree = -1;
+    pisteReglee = false;
     for (int pv = 0; pv < nbV; ++pv)
         if (ligne (zone, pv).withWidth (largeurNoms - 122).contains (e.getPosition()))
-            pisteTiree = pv; // glisser le nom : le clip de la piste
+            pisteTiree = pv; // glisser le nom : de cote le clip de la piste, en hauteur tous ses pas
     if (pisteTiree >= 0)
+    {
+        calculer();
+        partiePiste = partieVue();
+        modePiste = e.mods.isShiftDown() ? ModeGlisser::prob : e.mods.isAltDown() ? ModeGlisser::ecart : mode;
+        for (int s = 0; s < dds::maxPas; ++s)
+            pisteDepart[s] = base (partiePiste, pisteTiree, s);
         return;
+    }
 
     int v = -1, s = -1;
     if (! caseSous (e.getPosition(), v, s) || processor.verrouillee (v))
@@ -580,12 +589,41 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
 {
     if (pisteTiree >= 0)
     {
-        if (e.getDistanceFromDragStart() > 6 && surGlisserPiste)
+        const int dy = -e.getDistanceFromDragStartY();
+        if (! pisteReglee && std::abs (dy) < 4)
+            return;
+        if (processor.verrouillee (pisteTiree))
+            return;
+        // tous les pas qui jouent bougent ensemble, chacun depuis sa valeur de depart
+        const int v = pisteTiree, n = longueur (v);
+        dds::Pas pas[dds::maxPas];
+        for (int s = 0; s < n; ++s)
         {
-            const int v = pisteTiree;
-            pisteTiree = -1;
-            surGlisserPiste (v);
+            auto x = pisteDepart[s];
+            x.ajout = false;
+            x.deplace = false;
+            if (x.on)
+                switch (modePiste)
+                {
+                    case ModeGlisser::prob: x.prob = static_cast<uint8_t> (juce::jlimit (5, 100, x.prob + dy / 2)); break;
+                    case ModeGlisser::ecart: x.ecart = static_cast<uint8_t> (juce::jlimit (0, 48, x.ecart + dy / 3)); break;
+                    case ModeGlisser::pitch: x.pt = static_cast<int8_t> (juce::jlimit (-12, 12, x.pt + dy / 5)); x.aPt = x.pt != 0; break;
+                    case ModeGlisser::roll: x.roll = static_cast<uint8_t> (rolls[juce::jlimit (0, 5, rangRoll (x.roll) + dy / 14)]); x.span = 1; break;
+                    case ModeGlisser::glisse:
+                        if (x.roll >= 2)
+                            x.gl = static_cast<int8_t> (juce::jlimit (-12, 12, x.gl + dy / 5));
+                        break;
+                    case ModeGlisser::vel:
+                    default: x.vel = static_cast<uint8_t> (juce::jlimit (1, 127, x.vel + dy / 2)); break;
+                }
+            pas[s] = x;
         }
+        processor.ecrirePartiePiste (partiePiste, v, pas, n, ! pisteReglee);
+        pisteReglee = true;
+        if (surEdition)
+            surEdition();
+        calculer();
+        repaint();
         return;
     }
     if (geste == Geste::aucun)
@@ -1557,7 +1595,30 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
         g.fillRoundedRectangle (carre, 2.0f);
         zt = zt.withTrimmedLeft (juce::roundToInt (x0 + 14.0f)).withWidth (juce::roundToInt (largeurTexte) + 4);
     }
-    g.setColour (! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff)));
+    const auto couleurTexte = ! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff));
+    g.setColour (couleurTexte);
+    if (glacon)
+    {
+        // glacon : carre arrondi biseaute (face avant + aretes), teinte glace, deux reflets
+        const float t = std::min (r.getHeight() - 8.0f, 17.0f), w = t * 0.5f;
+        const juce::Rectangle<float> ext (r.getCentreX() - w, r.getCentreY() - w, t, t);
+        const auto in = ext.reduced (t * 0.2f);
+        const auto c = on ? couleurTexte : pal::variation;
+        g.setColour (c.withMultipliedAlpha (0.22f));
+        g.fillRoundedRectangle (ext, t * 0.22f);
+        g.setColour (c);
+        g.drawRoundedRectangle (ext, t * 0.22f, 1.3f);
+        g.drawRoundedRectangle (in, t * 0.12f, 1.0f);
+        g.drawLine (ext.getX() + 1.5f, ext.getY() + 1.5f, in.getX(), in.getY(), 1.0f);
+        g.drawLine (ext.getRight() - 1.5f, ext.getY() + 1.5f, in.getRight(), in.getY(), 1.0f);
+        g.drawLine (ext.getX() + 1.5f, ext.getBottom() - 1.5f, in.getX(), in.getBottom(), 1.0f);
+        g.drawLine (ext.getRight() - 1.5f, ext.getBottom() - 1.5f, in.getRight(), in.getBottom(), 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.85f));
+        g.drawLine (in.getX() + 2.0f, in.getY() + 4.0f, in.getX() + 4.0f, in.getY() + 2.0f, 1.2f);
+        if (texte.isEmpty())
+            return;
+        zt = zt.withTrimmedLeft (juce::roundToInt (w * 2 + 6));
+    }
     g.drawText (texte, zt, juce::Justification::centred, false);
 }
 
@@ -2875,7 +2936,8 @@ Contenu::Contenu (PluginProcessor& p)
     addAndMakeVisible (dropRespBox);
     dropIntensite.setTooltip (fr ("Intensité du drop : 1 très léger, 3 le plus pratique, 5 abusé (plus de kick, rolls serrés, impact qui cogne). Se change en live."));
     addAndMakeVisible (dropIntensite);
-    freezeB.setButtonText ("Freeze");
+    freezeB.setButtonText ({});
+    freezeB.glacon = true;
     freezeB.setClickingTogglesState (true);
     freezeB.fondOn = freezeB.bordOn = pal::variation;
     freezeB.texteOn = juce::Colour (0xff111111);
@@ -3102,7 +3164,7 @@ Contenu::Contenu (PluginProcessor& p)
             "Énergie : vers la droite plus dense, vers le haut plus fort (vélocités, open hats, accents).\nDouble-clic : retour au centre.",
             "Grille : le mode choisi dit ce que règle le glisser (Vél, Prob, Écart, Roll, Cond, Pitch).\n"
             "Clic : poser ou retirer un coup. Clic droit : retirer. Ctrl : roll. Maj : probabilité. Alt : écart. Maj+Alt : condition.\n"
-            "Glisse le nom d'une piste dans ton DAW pour l'exporter en MIDI.",
+            "Glisse le nom d'une piste vers le haut ou le bas : tous ses pas bougent ensemble (mode Glisser, Maj, Alt). L'export MIDI est dans le menu Export.",
             "Courbes : des CC (ou le pitch d'une piste) qui suivent le groove. Cible, paramètre, forme ; le crayon dessine. "
             "Elles bougent avec les gestes, les variations et le curseur Vie ; la Régénération les change à partir de la dose 4.",
         };
@@ -3581,7 +3643,7 @@ void Contenu::lancerVisite()
                    fr ("Clic sur un pad vide : le groove y est rangé. Clic sur un pad plein : il revient à la prochaine bascule."),
                    [this] { montrerOnglet (0); } });
     e.push_back ({ exportB.getBounds(), fr ("6 · GLISSER"),
-                   fr ("Glisse le nom d'une piste ou la flèche d'une partie dans ton DAW. Export MIDI propose aussi le cycle entier."), nullptr });
+                   fr ("Export MIDI : glisse le cycle, une partie ou une piste dans ton DAW. La flèche d'une partie se glisse aussi."), nullptr });
     visite.demarrer (std::move (e));
 }
 

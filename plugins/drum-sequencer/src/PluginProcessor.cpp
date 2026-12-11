@@ -771,6 +771,21 @@ void PluginProcessor::ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas],
     memoireActive = -1;
 }
 
+void PluginProcessor::ecrirePartiePiste (int partie, int v, const dds::Pas* pas, int n, bool annuler)
+{
+    if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbActives (&editionsUI))
+        return;
+    if (annuler)
+        pousserAnnulation();
+    for (int s = 0; s < std::min (n, dds::maxPas); ++s)
+    {
+        editionsUI.def[partie][v][s] = 1;
+        editionsUI.pas[partie][v][s] = pas[s];
+    }
+    publierEditions();
+    memoireActive = -1;
+}
+
 void PluginProcessor::oublierPas (int partie, int v, int s)
 {
     if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbActives (&editionsUI) || s < 0 || s >= dds::maxPas)

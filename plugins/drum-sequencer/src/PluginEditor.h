@@ -79,6 +79,11 @@ private:
     bool visite[dds::maxPas] {};
     int survolV = -1, survolS = -1;
     int pisteTiree = -1;
+    // 0.12 : glisser verticalement le nom d'une piste = regler tous ses pas (mode Glisser, Maj, Alt), de cote = l'exporter
+    bool pisteReglee = false;
+    ModeGlisser modePiste = ModeGlisser::vel;
+    dds::Pas pisteDepart[dds::maxPas] {};
+    int partiePiste = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Grille)
 };
 
@@ -171,6 +176,7 @@ public:
     juce::Colour fondOn { 0xff4a525b }, bordOn { 0xffc9ced3 }, texteOn { juce::Colours::white };
     juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
     juce::Colour pastille { juce::Colours::transparentBlack }; // petit carre de couleur avant le texte (calques)
+    bool glacon = false; // Freeze : un glacon a la place du texte
 };
 
 /** Clips MIDI : fichier temporaire, glisser vers le DAW, ou enregistrer. */
