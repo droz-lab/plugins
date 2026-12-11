@@ -88,16 +88,17 @@ def main() -> int:
         # Catalogue et dossier VST3 d'exemple : tous les etats d'une ligne sur une seule capture.
         depot = "https://github.com/droz-lab/plugins"
         exemple = catalogue(
-            [plugin("Droz Exemple Un", "1.2.0", "", "absent.exe", auteur="Fx", description="Exemple.",
+            [plugin("Droz Exemple Un", "1.2.0", "", "absent.exe", auteur="Fx", famille="effet audio", collections=["Live"], description="Exemple.",
+                    description_complete="Exemple : la description entière du plugin.json, montrée en bulle au survol de la carte, même quand elle est trop longue pour la carte.",
                     fiche="Exemple : plugin publié, installé et à jour. La fiche dit en deux phrases ce que fait le plugin et à quel moment il sert.",
                     reglages=["Temps", "Forme", "Profondeur", "Mélange"]),
-             plugin("Droz Exemple Deux", "0.4.0", "", "absent.exe", auteur="Zomban", description="Exemple.",
+             plugin("Droz Exemple Deux", "0.4.0", "", "absent.exe", auteur="Zomban", famille="instrument", collections=["Live"], description="Exemple.",
                     fiche="Exemple : plugin publié, une version plus récente existe. Un clic sur Mettre à jour suffit.",
                     reglages=["Seuil", "Relâchement", "Sortie"]),
-             plugin("Droz Exemple Trois", "0.2.0", "", "absent.exe", auteur="YoY", description="Exemple : plugin publié, pas encore installé, sans fiche : sa description courte s'affiche."),
-             plugin("Droz Exemple Quatre", "0.1.0", "a1b2c3d", "absent.exe", auteur="YoY", etat="essai", description="Exemple.",
+             plugin("Droz Exemple Trois", "0.2.0", "", "absent.exe", auteur="YoY", famille="effet audio", collections=["CCB"], description="Exemple : plugin publié, pas encore installé, sans fiche : sa description courte s'affiche."),
+             plugin("Droz Exemple Quatre", "0.1.0", "a1b2c3d", "absent.exe", auteur="YoY", famille="effet audio", etat="essai", description="Exemple.",
                     fiche="Exemple : chantier à l'essai, installé, et une compilation plus récente existe.", reglages=["Grain", "Taille"]),
-             plugin("Droz Exemple Cinq", "0.1.0", "e4f5a6b", "absent.exe", auteur="Zomban", etat="essai", description="Exemple : chantier à l'essai, pas encore installé.")],
+             plugin("Droz Exemple Cinq", "0.1.0", "e4f5a6b", "absent.exe", auteur="Zomban", famille="generateur MIDI", etat="essai", description="Exemple : chantier à l'essai, pas encore installé.")],
             centre="9.9.9")
         ecrire(sortie / "exemple.json", exemple)
         vst3 = sortie / "vst3-exemple"

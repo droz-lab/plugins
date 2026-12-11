@@ -204,6 +204,16 @@ int main()
         VERIFIE (droz::courbes::forme (0.0f, 0.7f) == 0.0f);
     }
 
+    { // Meneur vivant : un etat laisse par un Cosmogony ferme est ignore
+        droz::boson::Lien a;
+        a.quitterMeneur (777);
+        VERIFIE (a.devenirMeneur (777, 10000));
+        VERIFIE (a.meneurVivant (10500));
+        VERIFIE (! a.meneurVivant (13000));
+        a.quitterMeneur (777);
+        VERIFIE (! a.meneurVivant (10500));
+    }
+
     { // Pulsar : Rec, la main bouge pendant 2 mesures, ca boucle
         using namespace droz::pulsar;
         Pulsar p;
@@ -237,16 +247,6 @@ int main()
         VERIFIE (std::abs (r.valeurA (8.0, 4.0) - p.valeurA (8.0, 4.0)) < 1.0e-6f);
         r.effacer();
         VERIFIE (r.avancer (0.0, 0.25, 4.0, 0.42f) == 0.42f);
-    }
-
-    { // Meneur vivant : un etat laisse par un Cosmogony ferme est ignore
-        droz::boson::Lien a;
-        a.quitterMeneur (777);
-        VERIFIE (a.devenirMeneur (777, 10000));
-        VERIFIE (a.meneurVivant (10500));
-        VERIFIE (! a.meneurVivant (13000));
-        a.quitterMeneur (777);
-        VERIFIE (! a.meneurVivant (10500));
     }
 
     if (echecs == 0)
