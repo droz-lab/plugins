@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
+#include <droz/boson.h>
 
 #include "Courbe.h"
 #include "Memoire.h"
@@ -83,6 +84,10 @@ public:
 
     // Interface : taille, aimant, onglet affiche (garde avec le projet).
     std::atomic<int> editorWidth { 1400 }, editorHeight { 1000 };
+
+    // Cosmogony (Boson) : l'energie choisie ouvre ou ferme toutes les courbes. 0 non, 1 energie generale, 2 a 9 bus 1 a 8.
+    std::atomic<int> suitEnergie { 0 };
+    std::atomic<bool> cosmogonyEntendu { false };
     std::atomic<bool> aimant { true };
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
@@ -326,6 +331,9 @@ public:
     static const char* nomParametreOnglet (int champ);
 
 private:
+    droz::boson::Lien boson;
+    droz::boson::Etat cosmo {};
+    droz::Smoother facteurCosmo;
     std::array<std::array<std::atomic<float>*, nombreChamps>, nombreOnglets> pOnglet {};
     float lire (int onglet, int champ) const noexcept { return pOnglet[static_cast<size_t> (onglet)][static_cast<size_t> (champ)]->load(); }
 

@@ -462,6 +462,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     hote.preparer (sampleRate, samplesPerBlock);
     phaseTon = 0.0;
     ecoute.reset (sr, 20.0f);
+    facteurCosmo.reset (sr, 80.0f);
+    facteurCosmo.snap (1.0f);
     ton.reset (sr, 1.5f);
     ecoute.snap (pEcoute->load() > 0.5f ? 1.0f : 0.0f);
     ton.snap (0.0f);
@@ -817,6 +819,25 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (meta.getMessage().isNoteOn() && nbNotes < static_cast<int> (notes.size()))
             notes[static_cast<size_t> (nbNotes++)] = meta.samplePosition;
 
+    // Cosmogony (Boson) : facteur d'ouverture des courbes, lisse sur le bloc (rampe de cosmoF0 a cosmoF1).
+    float cosmoF0 = 1.0f, cosmoF1 = 1.0f;
+    {
+        const int s = suitEnergie.load();
+        const bool entendu = s > 0 && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (cosmo);
+        cosmogonyEntendu = entendu;
+        float cible = 1.0f;
+        if (entendu)
+        {
+            const float e = s == 1 ? cosmo.energie : cosmo.energieBus[static_cast<size_t> (juce::jlimit (0, droz::boson::nbBus - 1, s - 2))];
+            cible = std::isfinite (e) ? juce::jlimit (0.2f, 1.8f, 0.2f + 1.6f * e) : 1.0f;
+        }
+        facteurCosmo.setTarget (cible);
+        cosmoF0 = facteurCosmo.current();
+        for (int k = 0; k < numSamples; ++k)
+            facteurCosmo.next();
+        cosmoF1 = facteurCosmo.current();
+    }
+
     // Position dans le temps : celle du DAW. A l'arret, le plugin ne joue pas.
     double bpm = 120.0, ppq = 0.0, npm = 4.0;
     bool joue = false;
@@ -1061,6 +1082,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 v.fondu = juce::jmin (1.0, v.fondu + pasFondu);
             }
             brut = courbes::tilter (brut, v.tilt.next()) * energieEco;
+            // Cosmogony : energie 50 % = courbe telle quelle ; plus haut elle s'ouvre, plus bas elle se referme.
+            brut = juce::jmin (1.0f, brut * (cosmoF0 + (cosmoF1 - cosmoF0) * static_cast<float> (i) / static_cast<float> (juce::jmax (1, numSamples))));
             const float lo = v.bas.next(), hi = v.haut.next();
             v.sortie.setTarget (lo + (hi - lo) * brut);
             v.valeur = v.sortie.next();
@@ -2128,6 +2151,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("mode_evolution", modeEvolution.load(), nullptr);
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
+    state.setProperty ("suit_cosmogony", suitEnergie.load(), nullptr);
     state.setProperty ("tiroirs", tiroirs.load(), nullptr);
     {
         juce::String solos;
@@ -2150,6 +2174,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
             state.removeProperty (nom, nullptr);
         // Les sorties automatisables bougent toutes seules pendant la lecture : ni dans un ensemble, ni dans l'annulation.
         state.removeProperty ("sorties_auto", nullptr);
+        state.removeProperty ("suit_cosmogony", nullptr);
         state.removeProperty ("tiroirs", nullptr);
         for (int i = state.getNumChildren(); --i >= 0;)
             if (state.getChild (i).getProperty ("id").toString().startsWith ("sortie_"))
@@ -2336,6 +2361,7 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         ongletAffiche = juce::jlimit (0, nombreOnglets - 1, static_cast<int> (state.getProperty ("onglet_affiche", 0)));
         insectes = static_cast<bool> (state.getProperty ("insectes", true));
         sortiesAutomatisables = static_cast<bool> (state.getProperty ("sorties_auto", false));
+        suitEnergie = juce::jlimit (0, 9, static_cast<int> (state.getProperty ("suit_cosmogony", 0)));
         tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0101));
         panneauEvolution = static_cast<bool> (state.getProperty ("panneau_evolution", true));
     }

@@ -495,6 +495,8 @@ private:
     void majTiroirs();
     BoutonExport boutonExporter;
     juce::TextButton sortiesAuto, boutonEcoAide, retirerMapping;
+    juce::Label nomCosmogony;
+    juce::ComboBox suitCosmogony; // Cosmogony : quelle energie ouvre les courbes
     void menuCourbe (int t);
     Reglette ecoDensite;
     juce::Label nomPas;
