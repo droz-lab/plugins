@@ -233,6 +233,13 @@ public:
     juce::Colour couleur { 0xffff5b1f };
 };
 
+/** Menu des styles : rangés par familles, avec une recherche (taper quelques lettres, Entrée = le premier). */
+class ComboStyle final : public juce::ComboBox
+{
+public:
+    void showPopup() override;
+};
+
 /** Point « i » d'un panneau : son aide au survol, ou dans une bulle au clic. */
 class PointInfo final : public juce::Component, public juce::SettableTooltipClient
 {
@@ -433,7 +440,8 @@ private:
     PluginProcessor& processor;
     droz::ui::LookAndFeel look;
 
-    juce::ComboBox styleBox, formeBox, tailleBox, mesureBox;
+    ComboStyle styleBox;
+    juce::ComboBox formeBox, tailleBox, mesureBox;
     std::unique_ptr<ComboAttachment> styleAttachment, formeAttachment, mesureAttachment;
     Icone annulerB { false }, retablirB { true };
 

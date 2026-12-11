@@ -1299,6 +1299,142 @@ void PadsMemoire::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
+namespace
+{
+/** Liste des styles avec recherche, ouverte dans une bulle sous le menu Style. */
+class ChoixStyle final : public juce::Component, private juce::ListBoxModel
+{
+public:
+    explicit ChoixStyle (ComboStyle& c) : combo (c)
+    {
+        recherche.setTextToShowWhenEmpty (fr ("Chercher un style…"), colours::dim);
+        recherche.setFont (droz::ui::body (14.0f));
+        recherche.setColour (juce::TextEditor::backgroundColourId, colours::background);
+        recherche.setColour (juce::TextEditor::textColourId, colours::text);
+        recherche.setColour (juce::TextEditor::outlineColourId, colours::line);
+        recherche.setColour (juce::TextEditor::focusedOutlineColourId, colours::accent);
+        recherche.onTextChange = [this] { filtrer(); };
+        recherche.onReturnKey = [this] {
+            for (const auto& l : lignes)
+                if (l.rang >= 0) { choisir (l.rang); return; }
+        };
+        recherche.onEscapeKey = [this] { fermer(); };
+        addAndMakeVisible (recherche);
+        liste.setModel (this);
+        liste.setRowHeight (24);
+        liste.setColour (juce::ListBox::backgroundColourId, colours::panel);
+        addAndMakeVisible (liste);
+        setSize (300, 440);
+        filtrer();
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (6);
+        recherche.setBounds (r.removeFromTop (28));
+        r.removeFromTop (6);
+        liste.setBounds (r);
+    }
+
+    void visibilityChanged() override
+    {
+        if (isShowing())
+            juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<juce::TextEditor> (&recherche)] {
+                if (sp != nullptr) sp->grabKeyboardFocus();
+            });
+    }
+
+private:
+    struct Ligne { juce::String texte; int rang; }; // rang < 0 : titre de famille
+    ComboStyle& combo;
+    juce::TextEditor recherche;
+    juce::ListBox liste;
+    std::vector<Ligne> lignes;
+
+    static juce::String sansAccents (const juce::String& t)
+    {
+        return t.toLowerCase().replaceCharacters (juce::String::fromUTF8 ("éèêëàâäîïôöùûüç"), "eeeeaaaiioouuuc");
+    }
+
+    void filtrer()
+    {
+        const auto q = sansAccents (recherche.getText().trim());
+        lignes.clear();
+        juce::StringArray familles;
+        for (int i = 0; i < dds::catalogue().nb; ++i)
+            familles.addIfNotAlreadyThere (juce::String::fromUTF8 (dds::styleDuRang (i).famille));
+        for (const auto& f : familles)
+        {
+            bool titre = false;
+            for (int i = 0; i < dds::catalogue().nb; ++i)
+            {
+                if (juce::String::fromUTF8 (dds::styleDuRang (i).famille) != f)
+                    continue;
+                const auto nom = ddsui::nomsStyles()[i];
+                if (q.isNotEmpty() && ! sansAccents (nom).contains (q) && ! sansAccents (f).contains (q))
+                    continue;
+                if (! titre) { lignes.push_back ({ f, -1 }); titre = true; }
+                lignes.push_back ({ nom, i });
+            }
+        }
+        liste.updateContent();
+        liste.repaint();
+        const int actuel = combo.getSelectedItemIndex();
+        for (int k = 0; k < (int) lignes.size(); ++k)
+            if (lignes[(size_t) k].rang == actuel && q.isEmpty())
+                liste.scrollToEnsureRowIsOnscreen (k);
+    }
+
+    int getNumRows() override { return (int) lignes.size(); }
+
+    void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool) override
+    {
+        if (row < 0 || row >= (int) lignes.size())
+            return;
+        const auto& l = lignes[(size_t) row];
+        if (l.rang < 0)
+        {
+            g.setColour (colours::dim);
+            g.setFont (droz::ui::caps (9.0f));
+            g.drawText (droz::ui::upper (l.texte), 8, 0, w - 16, h, juce::Justification::bottomLeft, true);
+            return;
+        }
+        const bool actuel = l.rang == combo.getSelectedItemIndex();
+        if (actuel)
+        {
+            g.setColour (colours::line);
+            g.fillRoundedRectangle (2.0f, 1.0f, (float) w - 4.0f, (float) h - 2.0f, 4.0f);
+        }
+        g.setColour (actuel ? colours::accent : colours::text);
+        g.setFont (droz::ui::body (14.0f));
+        g.drawText (l.texte, 18, 0, w - 26, h, juce::Justification::centredLeft, true);
+    }
+
+    void listBoxItemClicked (int row, const juce::MouseEvent&) override
+    {
+        if (row >= 0 && row < (int) lignes.size() && lignes[(size_t) row].rang >= 0)
+            choisir (lignes[(size_t) row].rang);
+    }
+
+    void choisir (int rang)
+    {
+        combo.setSelectedItemIndex (rang, juce::sendNotificationAsync);
+        fermer();
+    }
+
+    void fermer()
+    {
+        if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+            box->dismiss();
+    }
+};
+} // namespace
+
+void ComboStyle::showPopup()
+{
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ChoixStyle> (*this), getScreenBounds(), nullptr);
+}
+
 void PointInfo::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
