@@ -27,3 +27,9 @@
 - Brique commune `droz/pulsar.h` (PR #238). Rec geste : l'enregistrement part a la mesure suivante, cellule 2 mesures par defaut (1 a 16), puis boucle. Rappuyer pendant l'enregistrement = boucler tout de suite en mesures entieres.
 - La main qui bouge le potard Energie a la priorite sur la boucle (pendant le geste et 0,3 s apres). Le geste est garde dans l'etat (GESTE).
 - Energie par bus a l'ecran : verrou + curseur par bus, aligne sur les colonnes des snapshots ; garde dans l'etat (bus, bus_verrous).
+
+## 2026-12-11 (5) : OSC
+- `src/Recepteur.h` : fil a part qui ecoute UDP 9100, adresses /cosmo/... (liste dans la fiche). Les reglages passent par le fil de l'interface (l'hote voit l'automation) ; les commandes par la file du processeur (ecrivains proteges par un SpinLock, le fil audio lit sans verrou).
+- Port pris (deuxieme Cosmogony) : pas d'OSC pour celui-la, rien ne casse. Pied de l'interface : port et nombre de messages recus.
+- `tests/plugin_tests.cpp` (ctest cosmogony_plugin) : notes MIDI, OSC en local, etat (snapshots, bus) retrouve.
+- A faire : retour vers TouchOSC (port 9101 : etat, voyants), fichier TouchOSC a onglets.

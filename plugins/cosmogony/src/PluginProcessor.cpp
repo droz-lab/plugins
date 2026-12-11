@@ -22,15 +22,74 @@ PluginProcessor::PluginProcessor()
 
     // Identifiant de cette instance, pour l'election du meneur Boson (un seul Cosmogony publie).
     instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u;
+
+    // OSC : un seul Cosmogony peut ecouter le port ; les autres restent pilotables par MIDI et a l'ecran.
+    recepteur.ecouter (portOscDefaut);
+}
+
+void PluginProcessor::reglerDepuisOsc (const char* id, float valeurReelle)
+{
+    if (auto* param = apvts.getParameter (id))
+    {
+        const float v = param->convertTo0to1 (valeurReelle);
+        // Les reglages passent par le fil de l'interface, comme un geste de souris (l'hote voit l'automation).
+        juce::MessageManager::callAsync ([param, v, vie = vivant] { if (vie->load()) param->setValueNotifyingHost (v); });
+    }
+}
+
+/** Adresses OSC (TouchOSC) :
+    /cosmo/drop, /cosmo/annuler, /cosmo/snapshot i (1-16 : rappel), /cosmo/garder i (1-16), /cosmo/rec, /cosmo/effacer,
+    /cosmo/bus/N f (0-1, verrouille le bus N 1-8), /cosmo/verrou/N i (0/1),
+    /cosmo/energie f (0-1), /cosmo/tonique i (0-11), /cosmo/mode i (0-7), /cosmo/transposition i, /cosmo/montee i,
+    /cosmo/respiration i (0-4), /cosmo/intensite i (1-5), /cosmo/quantification i (0-4).
+    Un bouton TouchOSC envoie 1 a l'appui et 0 au relache : seul l'appui compte. */
+void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
+{
+    const juce::String a (l.adresse());
+    if (! a.startsWith ("/cosmo/"))
+        return;
+    const juce::String nom = a.substring (7);
+    const juce::String types (l.types());
+    float valeur = 1.0f;
+    if (types.startsWith ("f")) valeur = l.flottant();
+    else if (types.startsWith ("i")) valeur = (float) l.entier();
+    if (! std::isfinite (valeur))
+        return;
+    const bool appui = valeur > 0.5f;
+    const int entier = juce::roundToInt (valeur);
+
+    if (nom == "drop") { if (appui) envoyer ({ Ordre::drop }); }
+    else if (nom == "annuler") { if (appui) envoyer ({ Ordre::annulerDrop }); }
+    else if (nom == "rec") { if (appui) envoyer ({ Ordre::recGeste }); }
+    else if (nom == "effacer") { if (appui) envoyer ({ Ordre::effacerGeste }); }
+    else if (nom == "snapshot") { if (entier >= 1 && entier <= cosmo::nbSnapshots) envoyer ({ Ordre::armerSnapshot, (int8_t) (entier - 1) }); }
+    else if (nom == "garder") { if (entier >= 1 && entier <= cosmo::nbSnapshots) envoyer ({ Ordre::sauverSnapshot, (int8_t) (entier - 1) }); }
+    else if (nom.startsWith ("bus/") || nom.startsWith ("verrou/"))
+    {
+        const int b = nom.fromFirstOccurrenceOf ("/", false, false).getIntValue() - 1;
+        if (b < 0 || b >= droz::boson::nbBus)
+            return;
+        if (nom.startsWith ("bus/"))
+            envoyer ({ Ordre::verrouBus, (int8_t) b, 1, 0, juce::jlimit (0.0f, 1.0f, valeur) });
+        else
+            envoyer ({ Ordre::verrouBus, (int8_t) b, (int8_t) (appui ? 1 : 0), 0, busValeur[(size_t) b].load() });
+    }
+    else if (nom == "energie") reglerDepuisOsc ("energie", juce::jlimit (0.0f, 1.0f, valeur) * 100.0f);
+    else if (nom == "tonique" || nom == "mode" || nom == "transposition" || nom == "montee"
+             || nom == "respiration" || nom == "intensite" || nom == "quantification")
+        reglerDepuisOsc (nom.toRawUTF8(), (float) entier);
 }
 
 PluginProcessor::~PluginProcessor()
 {
+    recepteur.arreter();
+    *vivant = false;
     lien.quitterMeneur (instance);
 }
 
 bool PluginProcessor::envoyer (const Commande& c) noexcept
 {
+    const juce::SpinLock::ScopedLockType ecrivain (verrouEcrivains);
     const auto scope = fileCommandes.write (1);
     if (scope.blockSize1 + scope.blockSize2 == 0)
         return false;

@@ -166,6 +166,8 @@ void PluginEditor::timerCallback()
     s << "  ·  Boson : " << (! processor.actif.load() ? u8 ("attend que l'hôte lance l'audio")
                              : processor.meneur.load() ? u8 ("publie") : u8 ("un autre Cosmogony mène"))
       << (processor.bosonPartage() ? "" : u8 (" (local)"));
+    if (const int port = processor.portOsc(); port > 0)
+        s << "  ·  OSC " << port << " (" << (int) processor.messagesOsc() << ")";
     if (s != etat)
     {
         etat = s;

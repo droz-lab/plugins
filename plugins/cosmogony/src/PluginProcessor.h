@@ -6,6 +6,7 @@
 #include <droz/pulsar.h>
 
 #include "Moteur.h"
+#include "Recepteur.h"
 
 #include <atomic>
 
@@ -57,6 +58,9 @@ public:
     std::atomic<float> progressionGeste { 0.0f };
     std::atomic<uint32_t> snapshotsPleins { 0 }; // un bit par case
     bool bosonPartage() const noexcept { return lien.partage(); }
+    int portOsc() const noexcept { return recepteur.port(); }
+    uint32_t messagesOsc() const noexcept { return recepteur.recus(); }
+    static constexpr int portOscDefaut = 9100;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { 800 }, editorHeight { 540 };
@@ -82,6 +86,11 @@ private:
     droz::pulsar::Phase phaseGestePrecedente = droz::pulsar::Phase::vide;     // la main tient le potard tant qu'il bouge (et un court instant apres)
     uint64_t instance = 0;
 
+    void recevoirOsc (droz::osc::Lecteur& l);
+    void reglerDepuisOsc (const char* id, float valeurReelle);
+
+    std::shared_ptr<std::atomic<bool>> vivant = std::make_shared<std::atomic<bool>> (true); // pour les appels differes
+    juce::SpinLock verrouEcrivains; // plusieurs ecrivains (interface, OSC) ; le fil audio lit sans verrou
     juce::AbstractFifo fileCommandes { 64 };
     std::array<Commande, 64> commandes {};
 
@@ -92,6 +101,8 @@ private:
     bool snapshotsAPublier = false;
 
     // Horloge propre quand l'hote ne joue pas (pour que les drops marchent aussi transport arrete).
+    Recepteur recepteur { [this] (droz::osc::Lecteur& l) { recevoirOsc (l); } };
+
     double horloge = 0.0, sampleRate = 48000.0, dernierTempo = 120.0;
 
     // Valeurs lues sur le fil audio (pointeurs de l'APVTS, jamais d'allocation).
