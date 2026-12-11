@@ -1179,8 +1179,8 @@ void PluginProcessor::muter()
         }
     }
     auto r = reglages();
-    const auto alea = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
-    dds::muter (r, dose, alea);
+    const auto graineMut = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
+    dds::muter (r, dose, graineMut);
     {
         // courbes (0.12, Zomban) : doses 1 a 3 = elles bougent un peu (voir plus bas) ; dose 4 = une courbe sur deux change de forme ;
         // dose 5 = toutes changent, adressage compris (cible et parametre) ; dessinees seulement a la dose 5 ; verrouillees jamais
@@ -1193,20 +1193,20 @@ void PluginProcessor::muter()
             if (! c.verrou && c.forme != dds::courbes::dessin && dose >= 1 && dose <= 3)
             {
                 // petites doses : la courbe garde sa forme et son adressage, elle bouge un peu (phase, courbure, detail)
-                const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (alea), i, k); };
+                const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (graineMut), i, k); };
                 c.ph += (h (1211) - 0.5) * 0.8 * dose;
                 c.k = juce::jlimit (0.5, 2.5, c.k * (1.0 + (h (1212) - 0.5) * 0.25 * dose));
                 if (h (1213) < dose / 3.0)
                     c.sd = 1 + static_cast<int32_t> (h (1214) * 9999);
             }
-            if (! c.verrou && (c.forme != dds::courbes::dessin || m >= 0.95) && dds::hash (static_cast<int64_t> (alea), i, 1201) < m)
+            if (! c.verrou && (c.forme != dds::courbes::dessin || m >= 0.95) && dds::hash (static_cast<int64_t> (graineMut), i, 1201) < m)
             {
                 auto par = c.par, cible = c.cible;
                 if (dose >= 5)
                 {
                     // nouvel adressage : un parametre (pas de CC libre) et une cible (groupe ou piste du kit)
-                    const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (alea), i, k); };
-                    par = static_cast<uint8_t> (juce::jlimit (0, (int) dds::courbes::ccLibre - 1, static_cast<int> (h (1203) * dds::courbes::ccLibre)));
+                    const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (graineMut), i, k); };
+                    par = static_cast<uint8_t> (juce::jlimit (0, (int) dds::courbes::ccLibre - 1, static_cast<int> (h (1203) * static_cast<int> (dds::courbes::ccLibre))));
                     // deux courbes sur le meme CC se battraient : on passe au parametre suivant (le pitch peut se partager)
                     for (int essai = 0; essai < dds::courbes::ccLibre && par != dds::courbes::pitch; ++essai)
                     {
@@ -1220,7 +1220,7 @@ void PluginProcessor::muter()
                     const int t = static_cast<int> (h (1204) * (dds::courbes::nbGroupes + dds::nbPistes));
                     cible = static_cast<uint8_t> (t < dds::courbes::nbGroupes ? t : dds::courbes::ciblePiste + (t - dds::courbes::nbGroupes));
                 }
-                auto n = dds::courbes::nouvelle (par, cible, 1 + static_cast<int64_t> (dds::hash (static_cast<int64_t> (alea), i, 1202) * 9999));
+                auto n = dds::courbes::nouvelle (par, cible, 1 + static_cast<int64_t> (dds::hash (static_cast<int64_t> (graineMut), i, 1202) * 9999));
                 if (par == c.par && c.par == dds::courbes::ccLibre)
                     n.cc = c.cc;
                 n.on = c.on;
@@ -1278,7 +1278,7 @@ void PluginProcessor::muter()
     {
         // polymetrie par famille (polyPass du prototype) : avec une chance egale a la dose, une percussion libre
         // tourne sur 12, 6, 10 ou 14 pas ; la longueur posee ainsi revient a la mesure a la mutation suivante
-        const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (alea), 77, k); };
+        const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (graineMut), 77, k); };
         if (h (1) < dose / 5.0)
         {
             for (int v = 0; v < dds::nbPistes; ++v)

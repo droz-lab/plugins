@@ -37,7 +37,6 @@ public:
     bool modePitch = false; // bouton Pitch : glisser regle la hauteur (Alt : le roll glisse)
     int memVel = 100, memProb = 100; // valeurs des nouveaux pas (voyants Vel / Prob)
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
-    std::function<void (int)> surGlisserPiste; // glisser le nom d'une piste : son clip MIDI vers le DAW
 
     int mesureVue() const;
     int partieVue() const;
@@ -50,6 +49,7 @@ private:
     int longueur (int v) const noexcept { return dds::longueurPiste (vu, v); }
     bool caseSous (juce::Point<int> p, int& v, int& s) const;
     juce::Rectangle<int> boutonMuet (juce::Rectangle<int> zone, int v) const;
+    juce::Rectangle<int> boutonSolo (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonVerrou (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonDe (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonReglages (juce::Rectangle<int> zone, int v) const;
@@ -176,7 +176,8 @@ public:
     juce::Colour fondOn { 0xff4a525b }, bordOn { 0xffc9ced3 }, texteOn { juce::Colours::white };
     juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
     juce::Colour pastille { juce::Colours::transparentBlack }; // petit carre de couleur avant le texte (calques)
-    bool glacon = false; // Freeze : un glacon a la place du texte
+    enum class Icone { aucune, flocon, cycle };
+    Icone icone = Icone::aucune; // Freeze : flocon ; Tournent : fleches en cycle (a la place du texte)
 };
 
 /** Clips MIDI : fichier temporaire, glisser vers le DAW, ou enregistrer. */
@@ -475,6 +476,8 @@ private:
     std::array<PointInfo, 6> infos; // sequence, regeneration, memoires/jeu, gestes, grille, courbes
     // 0.12 : Drop et Freeze (panneau Regeneration), arc qui finit en drop
     Bouton dropB, freezeB, rotationB, arcDropB;
+    float dropVu = -2.0f;
+    bool sourceVue = false;
     juce::ComboBox dropMonteeBox, dropRespBox, freezeLongueurBox;
     std::unique_ptr<ComboAttachment> dropMonteeAtt, dropRespAtt, freezeLongueurAtt;
     std::unique_ptr<ButtonAttachment> freezeAtt, rotationAtt, arcDropAtt;

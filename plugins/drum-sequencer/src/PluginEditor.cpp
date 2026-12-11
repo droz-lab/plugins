@@ -183,19 +183,24 @@ juce::Rectangle<int> Grille::boutonVerrou (juce::Rectangle<int> zone, int v) con
     return { zone.getX() + largeurNoms - 34, l.getY() + 3, 24, l.getHeight() - 6 };
 }
 
+juce::Rectangle<int> Grille::boutonSolo (juce::Rectangle<int> zone, int v) const
+{
+    return boutonVerrou (zone, v).translated (-24, 0).withWidth (22);
+}
+
 juce::Rectangle<int> Grille::boutonMuet (juce::Rectangle<int> zone, int v) const
 {
-    return boutonVerrou (zone, v).translated (-28, 0);
+    return boutonVerrou (zone, v).translated (-48, 0).withWidth (22);
 }
 
 juce::Rectangle<int> Grille::boutonDe (juce::Rectangle<int> zone, int v) const
 {
-    return boutonVerrou (zone, v).translated (-56, 0);
+    return boutonVerrou (zone, v).translated (-76, 0);
 }
 
 juce::Rectangle<int> Grille::boutonReglages (juce::Rectangle<int> zone, int v) const
 {
-    return boutonVerrou (zone, v).translated (-84, 0);
+    return boutonVerrou (zone, v).translated (-104, 0);
 }
 
 juce::Rectangle<int> Grille::enTeteGroupe (juce::Rectangle<int> zone, int g) const
@@ -396,12 +401,14 @@ juce::String Grille::getTooltip()
     {
         if (boutonMuet (zone, v).contains (p))
             return fr ("Couper la piste (rien n'est envoyé en MIDI). Alt + clic ou clic droit : solo (les autres pistes se taisent).");
+        if (boutonSolo (zone, v).contains (p))
+            return fr ("Solo : seules les pistes en solo jouent (plusieurs possibles).");
         if (boutonReglages (zone, v).contains (p))
             return fr ("Réglages de la piste : longueur (polymétrie), note MIDI, sortie de la hauteur (notes ou CC), évolution (point orange), solo.");
         if (boutonDe (zone, v).contains (p))
             return v >= dds::nbPistes ? fr ("Tirer cette piste au dé : des coups au hasard, selon la densité.")
                                       : fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
-        if (ligne (zone, v).withWidth (largeurNoms - 122).contains (p))
+        if (ligne (zone, v).withWidth (largeurNoms - 142).contains (p))
             return fr ("Glisser le nom vers le haut ou le bas : tous les pas de la piste bougent ensemble, selon le mode Glisser "
                        "(Vél, Prob, Écart, Roll, Pitch). Maj : probabilité. Alt : écart.");
         if (boutonVerrou (zone, v).contains (p))
@@ -454,6 +461,14 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         }
     for (int v = 0; v < nbV; ++v)
     {
+        if (boutonSolo (zone, v).contains (e.getPosition()))
+        {
+            using C = PluginProcessor::ChampPiste;
+            processor.reglerPiste (v, C::solo, processor.reglagePiste (v, C::solo) ? 0 : 1);
+            calculer();
+            repaint();
+            return;
+        }
         if (boutonMuet (zone, v).contains (e.getPosition()) && (e.mods.isAltDown() || e.mods.isPopupMenu()))
         {
             using C = PluginProcessor::ChampPiste; // Alt + clic (ou clic droit) : solo
@@ -492,7 +507,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     pisteTiree = -1;
     pisteReglee = false;
     for (int pv = 0; pv < nbV; ++pv)
-        if (ligne (zone, pv).withWidth (largeurNoms - 122).contains (e.getPosition()))
+        if (ligne (zone, pv).withWidth (largeurNoms - 142).contains (e.getPosition()))
             pisteTiree = pv; // glisser le nom : de cote le clip de la piste, en hauteur tous ses pas
     if (pisteTiree >= 0)
     {
@@ -613,6 +628,7 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
                         if (x.roll >= 2)
                             x.gl = static_cast<int8_t> (juce::jlimit (-12, 12, x.gl + dy / 5));
                         break;
+                    case ModeGlisser::cond: break; // les conditions ne se glissent pas
                     case ModeGlisser::vel:
                     default: x.vel = static_cast<uint8_t> (juce::jlimit (1, 127, x.vel + dy / 2)); break;
                 }
@@ -807,13 +823,19 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.fillRoundedRectangle ((float) l.getX() + 6, (float) l.getCentreY() - 9.0f, 3.0f, 18.0f, 1.5f);
         g.setColour (muet ? colours::dim : colours::text);
         g.setFont (droz::ui::body (13.0f));
-        g.drawText (ddsui::nomPiste (kit, v), l.getX() + 16, l.getY(), largeurNoms - 16 - 122, l.getHeight(), juce::Justification::centredLeft, true);
+        g.drawText (ddsui::nomPiste (kit, v), l.getX() + 16, l.getY(), largeurNoms - 16 - 142, l.getHeight(), juce::Justification::centredLeft, true);
         const auto bm = boutonMuet (zone, v).toFloat(), bv = boutonVerrou (zone, v).toFloat();
         const bool solo = processor.reglagePiste (v, PluginProcessor::ChampPiste::solo) != 0;
-        fondBouton (g, bm, muet || solo, bm.contains (souris.toFloat()));
-        g.setColour (solo ? colours::accent : (muet ? juce::Colours::white : colours::dim));
+        fondBouton (g, bm, muet, bm.contains (souris.toFloat()));
+        g.setColour (muet ? juce::Colours::white : colours::dim);
         g.setFont (droz::ui::caps (10.5f));
-        g.drawText (solo ? "S" : "M", bm, juce::Justification::centred);
+        g.drawText ("M", bm, juce::Justification::centred);
+        {
+            const auto bs = boutonSolo (zone, v).toFloat();
+            fondBouton (g, bs, solo, bs.contains (souris.toFloat()));
+            g.setColour (solo ? colours::accent : colours::dim);
+            g.drawText ("S", bs, juce::Justification::centred);
+        }
         fondBouton (g, bv, verrou, bv.contains (souris.toFloat()));
         {
             // engrenage, avec la longueur quand elle differe de la mesure
@@ -1410,7 +1432,7 @@ namespace
 class ChoixStyle final : public juce::Component, private juce::ListBoxModel
 {
 public:
-    explicit ChoixStyle (ComboStyle& c) : combo (c), comboSur (&c)
+    explicit ChoixStyle (ComboStyle& c) : comboSur (&c)
     {
         recherche.setTextToShowWhenEmpty (fr ("Chercher un style…"), colours::dim);
         recherche.setFont (droz::ui::body (14.0f));
@@ -1458,7 +1480,6 @@ public:
 
 private:
     struct Ligne { juce::String texte; int rang; }; // rang < 0 : titre de famille
-    ComboStyle& combo;
     juce::Component::SafePointer<ComboStyle> comboSur;
     juce::TextEditor recherche;
     juce::ListBox liste;
@@ -1492,7 +1513,7 @@ private:
         }
         liste.updateContent();
         liste.repaint();
-        const int actuel = combo.getSelectedItemIndex();
+        const int actuel = comboSur != nullptr ? comboSur->getSelectedItemIndex() : -1;
         for (int k = 0; k < (int) lignes.size(); ++k)
             if (lignes[(size_t) k].rang == actuel && q.isEmpty())
                 liste.scrollToEnsureRowIsOnscreen (k);
@@ -1512,7 +1533,7 @@ private:
             g.drawText (droz::ui::upper (l.texte), 8, 0, w - 16, h, juce::Justification::bottomLeft, true);
             return;
         }
-        const bool actuel = l.rang == combo.getSelectedItemIndex();
+        const bool actuel = comboSur != nullptr && l.rang == comboSur->getSelectedItemIndex();
         if (actuel)
         {
             g.setColour (colours::line);
@@ -1531,7 +1552,8 @@ private:
 
     void choisir (int rang)
     {
-        combo.setSelectedItemIndex (rang, juce::sendNotificationAsync);
+        if (comboSur != nullptr)
+            comboSur->setSelectedItemIndex (rang, juce::sendNotificationAsync);
         fermer();
     }
 
@@ -1597,27 +1619,51 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
     }
     const auto couleurTexte = ! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff));
     g.setColour (couleurTexte);
-    if (glacon)
+    if (icone == Icone::flocon)
     {
-        // glacon : carre arrondi biseaute (face avant + aretes), teinte glace, deux reflets
-        const float t = std::min (r.getHeight() - 8.0f, 17.0f), w = t * 0.5f;
-        const juce::Rectangle<float> ext (r.getCentreX() - w, r.getCentreY() - w, t, t);
-        const auto in = ext.reduced (t * 0.2f);
-        const auto c = on ? couleurTexte : pal::variation;
-        g.setColour (c.withMultipliedAlpha (0.22f));
-        g.fillRoundedRectangle (ext, t * 0.22f);
-        g.setColour (c);
-        g.drawRoundedRectangle (ext, t * 0.22f, 1.3f);
-        g.drawRoundedRectangle (in, t * 0.12f, 1.0f);
-        g.drawLine (ext.getX() + 1.5f, ext.getY() + 1.5f, in.getX(), in.getY(), 1.0f);
-        g.drawLine (ext.getRight() - 1.5f, ext.getY() + 1.5f, in.getRight(), in.getY(), 1.0f);
-        g.drawLine (ext.getX() + 1.5f, ext.getBottom() - 1.5f, in.getX(), in.getBottom(), 1.0f);
-        g.drawLine (ext.getRight() - 1.5f, ext.getBottom() - 1.5f, in.getRight(), in.getBottom(), 1.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.85f));
-        g.drawLine (in.getX() + 2.0f, in.getY() + 4.0f, in.getX() + 4.0f, in.getY() + 2.0f, 1.2f);
+        // flocon : six branches, chacune avec deux petites pointes
+        const float t = std::min (r.getHeight() - 8.0f, 17.0f), R = t * 0.5f;
+        const juce::Point<float> c0 (r.getCentreX(), r.getCentreY());
+        g.setColour (on ? couleurTexte : pal::variation);
+        juce::Path f;
+        for (int k = 0; k < 6; ++k)
+        {
+            const float a = juce::MathConstants<float>::pi * (0.5f + k / 3.0f);
+            const juce::Point<float> u (std::cos (a), -std::sin (a)), n (-u.y, u.x);
+            const auto bout = c0 + u * R, m = c0 + u * (R * 0.55f);
+            f.startNewSubPath (c0);
+            f.lineTo (bout);
+            f.startNewSubPath (m + (u * (R * 0.25f)) + n * (R * 0.28f));
+            f.lineTo (m);
+            f.lineTo (m + (u * (R * 0.25f)) - n * (R * 0.28f));
+        }
+        g.strokePath (f, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    else if (icone == Icone::cycle)
+    {
+        // deux fleches qui tournent en rond
+        const float t = std::min (r.getHeight() - 8.0f, 17.0f), R = t * 0.45f;
+        const juce::Point<float> c0 (r.getCentreX(), r.getCentreY());
+        const float pi = juce::MathConstants<float>::pi;
+        juce::Path f;
+        for (int k = 0; k < 2; ++k)
+        {
+            const float a0 = pi * (0.15f + k), a1 = a0 + pi * 0.75f;
+            f.addCentredArc (c0.x, c0.y, R, R, 0.0f, a0, a1, true);
+            // pointe au bout de l'arc (angles JUCE : 0 = midi, sens horaire)
+            const juce::Point<float> bout (c0.x + R * std::sin (a1), c0.y - R * std::cos (a1));
+            const juce::Point<float> tg (std::cos (a1), std::sin (a1)), rad (std::sin (a1), -std::cos (a1));
+            f.startNewSubPath (bout - tg * (R * 0.5f) + rad * (R * 0.35f));
+            f.lineTo (bout);
+            f.lineTo (bout - tg * (R * 0.5f) - rad * (R * 0.35f));
+        }
+        g.strokePath (f, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    if (icone != Icone::aucune)
+    {
         if (texte.isEmpty())
             return;
-        zt = zt.withTrimmedLeft (juce::roundToInt (w * 2 + 6));
+        zt = zt.withTrimmedLeft (24);
     }
     g.drawText (texte, zt, juce::Justification::centred, false);
 }
@@ -2138,21 +2184,21 @@ void PanneauJeu::maj()
 
 void PanneauJeu::paint (juce::Graphics& g)
 {
-    g.setFont (droz::ui::body (11.5f));
+    g.setFont (droz::ui::body (14.0f)); // 0.12 (Zomban) : noms plus grands
     for (const auto& l : lignes)
     {
         if (! l.curseur.isVisible())
             continue;
         const auto b = l.curseur.getBounds();
         g.setColour (l.id == "swing" || l.id == "humain" ? colours::text.withAlpha (0.75f) : l.couleur);
-        g.drawText (l.nom, 12, b.getY(), 80, b.getHeight(), juce::Justification::centredLeft);
+        g.drawText (l.nom, 12, b.getY(), 92, b.getHeight(), juce::Justification::centredLeft);
         g.setColour (colours::text);
         const auto txt = l.id == "humain" ? juce::String (juce::roundToInt (l.curseur.getValue())) + " ms" : juce::String (juce::roundToInt (l.curseur.getValue())) + " %";
         g.drawText (txt, b.getRight() + 2, b.getY(), 44, b.getHeight(), juce::Justification::centredRight);
     }
     const auto lbl = [&] (const juce::String& t, juce::Colour c, juce::Rectangle<int> r) {
         g.setColour (c);
-        g.drawText (t, 12, r.getY(), 80, r.getHeight(), juce::Justification::centredLeft);
+        g.drawText (t, 12, r.getY(), 92, r.getHeight(), juce::Justification::centredLeft);
     };
     if (details)
     {
@@ -2164,7 +2210,7 @@ void PanneauJeu::paint (juce::Graphics& g)
     {
         const auto b = doseGroove.getBounds();
         g.setColour (colours::text);
-        g.drawFittedText (juce::String::fromUTF8 (processor.editions().grooveNom), 92, b.getY(), b.getX() - 96, b.getHeight(), juce::Justification::centredLeft, 1);
+        g.drawFittedText (juce::String::fromUTF8 (processor.editions().grooveNom), 106, b.getY(), b.getX() - 110, b.getHeight(), juce::Justification::centredLeft, 1);
         g.drawText (juce::String (juce::roundToInt (doseGroove.getValue())) + " %", b.getRight() + 2, b.getY(), 40, b.getHeight(), juce::Justification::centredRight);
     }
     if (message.isNotEmpty())
@@ -2182,7 +2228,7 @@ void PanneauJeu::resized()
     int y = 10;
     const auto ligne = [&] (Ligne& l, int reserveDroite) {
         l.curseur.setVisible (true);
-        l.curseur.setBounds (92, y, w - 92 - 12 - 48 - reserveDroite, 24);
+        l.curseur.setBounds (106, y, w - 106 - 12 - 48 - reserveDroite, 24);
         y += 27;
     };
     for (auto& l : lignes)
@@ -2204,7 +2250,7 @@ void PanneauJeu::resized()
         verrouVar.setBounds (w - 12 - 24, y - 27, 24, 24);
         ligne (lignes[1], 28);
         garderEvo.setBounds (w - 12 - 24, y - 27, 24, 24);
-        retourBox.setBounds (92, y, w - 92 - 12, 24);
+        retourBox.setBounds (106, y, w - 106 - 12, 24);
         y += 27;
         ligne (lignes[3], 0);
         ligne (lignes[4], 0);
@@ -2937,7 +2983,7 @@ Contenu::Contenu (PluginProcessor& p)
     dropIntensite.setTooltip (fr ("Intensité du drop : 1 très léger, 3 le plus pratique, 5 abusé (plus de kick, rolls serrés, impact qui cogne). Se change en live."));
     addAndMakeVisible (dropIntensite);
     freezeB.setButtonText ({});
-    freezeB.glacon = true;
+    freezeB.icone = Bouton::Icone::flocon;
     freezeB.setClickingTogglesState (true);
     freezeB.fondOn = freezeB.bordOn = pal::variation;
     freezeB.texteOn = juce::Colour (0xff111111);
@@ -2949,7 +2995,8 @@ Contenu::Contenu (PluginProcessor& p)
     freezeLongueurBox.setTooltip (fr ("Longueur de la boucle du freeze."));
     freezeLongueurAtt = std::make_unique<ComboAttachment> (apvts, "freeze_longueur", freezeLongueurBox);
     addAndMakeVisible (freezeLongueurBox);
-    rotationB.setButtonText ("Tournent");
+    rotationB.setButtonText ({});
+    rotationB.icone = Bouton::Icone::cycle;
     rotationB.setClickingTogglesState (true);
     rotationB.fondOn = rotationB.bordOn = pal::evolution;
     rotationB.texteOn = juce::Colour (0xff111111);
@@ -3228,11 +3275,6 @@ Contenu::Contenu (PluginProcessor& p)
     addAndMakeVisible (exportB);
     panneauExport.fermer = [this] { panneauExport.setVisible (false); };
     addChildComponent (panneauExport);
-    grille.surGlisserPiste = [this] (int v) {
-        PluginProcessor::OptionsExport o;
-        o.piste = v;
-        ClipMidi::glisser (processor, o, &grille);
-    };
 
     // Apres avoir ajoute les controles : ils reprennent l'habillage.
     setLookAndFeel (&look);
@@ -3357,7 +3399,17 @@ void Contenu::timerCallback()
         messageTexte = {};
         repaint (getLocalBounds().removeFromBottom (metrics::footer));
     }
-    repaint (zoneMutation);
+    {
+        // le panneau Regeneration ne se redessine que si le drop avance ou si la source change
+        const float pr = processor.dropProgression.load();
+        const bool src = processor.editions().sourceGrille != 0;
+        if (std::abs (pr - dropVu) > 0.004f || src != sourceVue)
+        {
+            dropVu = pr;
+            sourceVue = src;
+            repaint (zoneMutation);
+        }
+    }
     repaint (zoneGestes.withTrimmedTop (220));
 }
 
@@ -3378,13 +3430,9 @@ void Contenu::mouseDown (const juce::MouseEvent& e)
 
 void Contenu::mouseDrag (const juce::MouseEvent& e)
 {
-    if (mesureTiree >= 0 && ! tirageFait && e.getDistanceFromDragStart() > 6)
-    {
+    // 0.12 (Zomban) : plus d'export en glissant une case de la sequence, tout passe par le menu Export MIDI
+    if (mesureTiree >= 0 && e.getDistanceFromDragStart() > 6)
         tirageFait = true;
-        PluginProcessor::OptionsExport o;
-        o.partie = dds::partieDe (processor.reglages().forme, mesureTiree) == 'B' ? 1 : 0;
-        ClipMidi::glisser (processor, o, this);
-    }
 }
 
 juce::Rectangle<float> Contenu::caseArc (int b, int Lb) const
@@ -3492,20 +3540,8 @@ void Contenu::paint (juce::Graphics& g)
         }
         const auto haut = c.withHeight (34.0f);
         g.setColour (i == vue ? colours::text : colours::dim);
-        g.setFont (droz::ui::caps (14.0f));
-        g.drawText (juce::String::charToString (dds::partieDe (formeCycle, i)), haut.withTrimmedLeft (12).toNearestInt(), juce::Justification::centredLeft);
-        {
-            // poignee : glisser la partie dans le DAW
-            const float hx = c.getX() + 36.0f, hy = haut.getCentreY();
-            juce::Path fl;
-            fl.startNewSubPath (hx, hy - 5.0f);
-            fl.lineTo (hx + 8.0f, hy + 3.0f);
-            fl.startNewSubPath (hx + 8.0f, hy - 2.0f);
-            fl.lineTo (hx + 8.0f, hy + 3.0f);
-            fl.lineTo (hx + 3.0f, hy + 3.0f);
-            g.setColour (colours::dim);
-            g.strokePath (fl, juce::PathStrokeType (1.3f));
-        }
+        g.setFont (droz::ui::caps (22.0f));
+        g.drawText (juce::String::charToString (dds::partieDe (formeCycle, i)), haut.withTrimmedLeft (12).translated (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft);
     }
 
     // arc : etiquette, puis une case par mesure (hauteur = energie de l'arc, orange = mesure qui joue, violet = fill de fin d'arc)
@@ -3643,7 +3679,7 @@ void Contenu::lancerVisite()
                    fr ("Clic sur un pad vide : le groove y est rangé. Clic sur un pad plein : il revient à la prochaine bascule."),
                    [this] { montrerOnglet (0); } });
     e.push_back ({ exportB.getBounds(), fr ("6 · GLISSER"),
-                   fr ("Export MIDI : glisse le cycle, une partie ou une piste dans ton DAW. La flèche d'une partie se glisse aussi."), nullptr });
+                   fr ("Export MIDI : glisse le cycle, une partie ou une piste dans ton DAW."), nullptr });
     visite.demarrer (std::move (e));
 }
 
