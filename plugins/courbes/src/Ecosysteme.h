@@ -144,6 +144,8 @@ struct TableLotkaVolterra
 
     static float lire (const std::array<float, taille>& tab, double u) noexcept
     {
+        if (! std::isfinite (u))
+            u = 0.0; // garde-fou : jamais d'index hors du tableau
         u -= std::floor (u);
         const double pos = u * taille;
         const int i = static_cast<int> (pos) % taille;
@@ -204,6 +206,8 @@ struct TableLorenz
     static float lire (const std::array<float, taille>& tab, double t) noexcept
     {
         double u = t / tours;
+        if (! std::isfinite (u))
+            u = 0.0; // garde-fou : jamais d'index hors du tableau
         u -= std::floor (u);
         const double pos = u * taille;
         const int i = static_cast<int> (pos) % taille;
@@ -224,6 +228,8 @@ inline Etat etat (int type, double tours, int t, int nb, float vie) noexcept
 {
     constexpr double pi = 3.14159265358979323846;
     Etat e;
+    if (! std::isfinite (tours) || ! std::isfinite (vie))
+        return e; // garde-fou : position illisible, l'ecosysteme ne fait rien
     vie = std::clamp (vie, 0.0f, 1.0f);
     nb = std::max (1, nb);
     switch (type)
