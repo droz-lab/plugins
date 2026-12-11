@@ -3277,8 +3277,8 @@ PluginEditor::PluginEditor (PluginProcessor& p) : AudioProcessorEditor (&p), pro
     setResizeLimits (W / 2, H / 2, W * 2, H * 2);
     if (auto* c = getConstrainer())
         c->setFixedAspectRatio (static_cast<double> (W) / H);
-    juce::ignoreUnused (height);
-    setSize (width, width * H / W); // le ratio peut avoir change d'une version a l'autre
+    // la taille gardee est rendue telle quelle (test commun) ; le contenu garde son ratio a l'interieur
+    setSize (width, height > 0 ? height : width * H / W);
     ready = true;
 }
 
