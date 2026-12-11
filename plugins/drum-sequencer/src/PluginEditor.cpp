@@ -2749,6 +2749,15 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
             addAndMakeVisible (b);
         }
     }
+    suitCosmogony.setButtonText (fr ("Suivre le drop de Cosmogony"));
+    suitCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    suitCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    suitCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    suitCosmogony.setTooltip (fr ("Quand Cosmogony lance un drop, le Drum Sequencer fait le sien : même montée, même respiration, "
+                                  "même intensité, impact sur la même mesure. Sans Cosmogony, rien ne change. Gardé dans le projet."));
+    suitCosmogony.setToggleState (processor.suitCosmogony.load(), juce::dontSendNotification);
+    suitCosmogony.onClick = [this] { processor.suitCosmogony = suitCosmogony.getToggleState(); };
+    addAndMakeVisible (suitCosmogony);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -2779,6 +2788,7 @@ void PanneauPreferences::paint (juce::Graphics& g)
     g.setFont (droz::ui::caps (9.0f));
     g.drawText (fr ("SON D'ÉCOUTE"), 14, 120, 200, 14, juce::Justification::centredLeft);
     g.drawText (fr ("MES RÈGLES"), 14, 206, 200, 14, juce::Justification::centredLeft);
+    g.drawText ("COSMOGONY", 14, 384, 200, 14, juce::Justification::centredLeft);
     g.setFont (droz::ui::body (10.0f));
     g.drawText (fr ("tous les styles, notes générées seulement"), 100, 206, getWidth() - 114, 14, juce::Justification::centredLeft);
 }
@@ -2793,6 +2803,7 @@ void PanneauPreferences::resized()
     visiteB.setBounds (14, 172, getWidth() - 28, 24);
     for (int i = 0; i < dds::regles::nb; ++i)
         regles[(size_t) i].setBounds (10, 224 + i * 22, getWidth() - 20, 22);
+    suitCosmogony.setBounds (10, 400, getWidth() - 20, 22);
 }
 
 //==============================================================================
@@ -3778,7 +3789,7 @@ void Contenu::resized()
     mesureBox.setBounds (786, 56, 80, metrics::row);
     prefsB.setBounds (W - 16 - 76 - 6 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 76 - 6 - 30 - 8 - 120, 56, 120, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 386);
+    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 432);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);

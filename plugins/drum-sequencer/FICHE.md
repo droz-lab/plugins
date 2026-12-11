@@ -64,6 +64,12 @@ Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Pr
 | `freeze_longueur` | Longueur du freeze | ½, 1, 2, 4 mesures | 1 | longueur de la boucle figée |
 | `canal_commandes` | Canal des commandes | 0 à 16 | 16 | notes MIDI reçues : 36-51 mémoires de la banque affichée, 52 Régénérer, 53 Drop, 54 Freeze (0 = aucune) |
 
+⚙ Préférences > Cosmogony : « Suivre le drop de Cosmogony » (oui par défaut, gardé dans le projet, pas un paramètre
+d'hôte). Quand Cosmogony lance un drop (par Boson), le Drum Sequencer fait le sien avec la montée, la respiration et
+l'intensité de Cosmogony, impact sur la même noire ; Cosmogony annule, le drop suivi s'arrête. Sans Cosmogony qui
+publie (ou fermé depuis plus de 2 s), rien ne change. Le Drum Sequencer envoie aussi ses frappes de kick (piste 1) et de
+caisse (piste 3) par Boson, datées en noires, pour la basse qui suit et le ducking.
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet, pas d'entrée. À l'arrêt de l'hôte, plus aucune note, un note-off par piste.

@@ -851,6 +851,62 @@ void testFreezeDrop()
     }
 }
 
+/** 0.13 : un drop de Cosmogony (par Boson) declenche celui du Drum Sequencer, impact sur la meme noire. */
+void testCosmogony()
+{
+    droz::boson::Lien lien;
+    constexpr uint64_t instance = 0xC05A0001u;
+    const auto ms = [] { return (uint64_t) juce::Time::getMillisecondCounter() + 1; };
+    if (! lien.devenirMeneur (instance, ms()))
+    {
+        std::printf ("  (un autre Cosmogony publie sur cette machine : test Cosmogony saute)\n");
+        return;
+    }
+    droz::boson::Etat e;
+    e.drop = droz::boson::PhaseDrop::montee;
+    e.monteeMesures = 2;
+    e.mesureImpact = 16.0; // mesure 5
+    e.intensite = 4;
+    lien.publier (e);
+
+    Banc b;
+    b.jouer (48000); // 2 noires a 120
+    const float p = b.plugin->dropProgression.load();
+    verifier (b.plugin->cosmogonyEntendu.load(), "Cosmogony entendu par Boson");
+    verifier (p != -1.0f, "drop de Cosmogony suivi", juce::String (p));
+
+    Banc sans;
+    sans.plugin->suitCosmogony = false;
+    sans.jouer (48000);
+    verifier (sans.plugin->dropProgression.load() == -1.0f, "Suivre Cosmogony coupe : pas de drop");
+
+    // Impact pile sur la noire 16 annoncee par Cosmogony
+    {
+        Banc c;
+        c.jouer (16 * 24000 + 12000);
+        bool kickImpact = false;
+        for (const auto& ev : c.onsEntre (16 * 24000, 16 * 24000 + 1))
+            kickImpact = kickImpact || ev.note == 36;
+        verifier (kickImpact, "impact de Cosmogony : kick a la noire 16");
+    }
+
+    // Cosmogony annule : le drop suivi s'arrete
+    e.drop = droz::boson::PhaseDrop::aucun;
+    e.mesureImpact = 0.0;
+    lien.publier (e);
+    b.jouer (24000);
+    verifier (b.plugin->dropProgression.load() == -1.0f, "drop annule par Cosmogony");
+
+    // Cosmogony ferme : son etat laisse n'est plus suivi
+    e.drop = droz::boson::PhaseDrop::montee;
+    e.mesureImpact = 32.0;
+    lien.publier (e);
+    lien.quitterMeneur (instance);
+    Banc apres;
+    apres.jouer (48000);
+    verifier (! apres.plugin->cosmogonyEntendu.load() && apres.plugin->dropProgression.load() == -1.0f, "Cosmogony ferme : etat ignore");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -877,6 +933,7 @@ int main (int argc, char** argv)
     testFreezeDrop();
     testAutourDeMaGrille();
     testMesRegles();
+    testCosmogony();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

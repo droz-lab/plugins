@@ -2175,9 +2175,9 @@ dds::drop::Temps PluginProcessor::tempsDe (const Jeu& J, int64_t n) const noexce
     dds::drop::Temps T;
     const int N = J.N;
     const int64_t v = std::max<int64_t> (0, n - decalageDe (n));
-    T.intensite = juce::jlimit (1, 5, static_cast<int> (pDropIntensite->load()));
+    T.intensite = dropDeCosmo ? intensiteCosmo : juce::jlimit (1, 5, static_cast<int> (pDropIntensite->load()));
     T.sd = 1 + drop.numero * 7919u;
-    const int R = dds::drop::pasRespiration (juce::jlimit (0, 4, static_cast<int> (pDropRespiration->load())), N);
+    const int R = dds::drop::pasRespiration (dropDeCosmo ? respirationCosmo : juce::jlimit (0, 4, static_cast<int> (pDropRespiration->load())), N);
     if (drop.actif && n >= drop.debut && n < drop.fin)
     {
         T.montee = static_cast<double> (n - drop.debut) / static_cast<double> (drop.fin - drop.debut);
@@ -2366,6 +2366,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     {
         // nouvelle lecture : le cycle repart du DAW, plus de drop en cours, le freeze se reprend ici
         drop = EtatDrop {};
+        dropDeCosmo = false;
         gelActif = false;
     }
     {
@@ -2393,6 +2394,43 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             gelLongueur = L;
         }
         gelEnCours.store (gelActif);
+
+        // 0.13 : Suit Cosmogony. Son drop (montee, respiration, intensite) devient le notre, impact sur la meme noire.
+        const bool entendu = suitCosmogony.load() && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
+                             && boson.lire (cosmo);
+        cosmogonyEntendu.store (entendu);
+        if (entendu)
+        {
+            const double f = vitesse();
+            if (cosmo.drop != droz::boson::PhaseDrop::aucun && cosmo.mesureImpact > 0.0)
+            {
+                const auto fin = static_cast<int64_t> (std::llround (cosmo.mesureImpact * f / jeu->p));
+                if (fin > n0 && (! drop.actif || drop.fin != fin))
+                {
+                    const int64_t dec = decalageDe (n0);
+                    const int64_t longueur = std::max<int64_t> (1, static_cast<int64_t> (cosmo.monteeMesures)) * N;
+                    drop.fin = fin;
+                    drop.debut = std::max<int64_t> (n0, fin - longueur);
+                    drop.decalAvant = dec;
+                    drop.decalApres = dec + ((fin - dec) % (4 * N)); // le cycle se recale sur l'impact, comme un drop local
+                    drop.numero += 1;
+                    drop.actif = true;
+                    drop.rotationFaite = true; // la rotation d'intensite reste a Cosmogony
+                    dropDeCosmo = true;
+                }
+                intensiteCosmo = juce::jlimit (1, 5, static_cast<int> (cosmo.intensite));
+                respirationCosmo = juce::jlimit (0, 4, static_cast<int> (cosmo.respiration));
+                dropDemande.store (false); // pendant un drop de Cosmogony, le bouton Drop local ne relance rien
+            }
+            else if (dropDeCosmo && drop.actif && n0 < drop.fin)
+            {
+                // Cosmogony a annule son drop avant l'impact
+                drop.actif = false;
+                drop.decalApres = drop.decalAvant;
+                drop.debut = drop.fin = 0;
+                dropDeCosmo = false;
+            }
+        }
         if (dropDemande.exchange (false))
         {
             if (drop.actif)
@@ -2414,11 +2452,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 drop.numero += 1;
                 drop.actif = true;
                 drop.rotationFaite = false;
+                dropDeCosmo = false;
             }
         }
         if (drop.actif && n0 > drop.fin)
         {
             drop.actif = false;
+            dropDeCosmo = false;
             if (! drop.rotationFaite)
             {
                 drop.rotationFaite = true;
@@ -2540,6 +2580,17 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 sortie.addEvent (juce::MidiMessage::noteOff (canal, note), e.sample);
             tenue[(size_t) note] = true;
             sortie.addEvent (juce::MidiMessage::noteOn (canal, note, static_cast<juce::uint8> (e.vel)), e.sample);
+            // 0.13 : frappes de kick (piste 1) et de snare (piste 3) pour les autres plugins Droz (basse qui suit, ducking)
+            if (e.piste == 0 || e.piste == 2)
+            {
+                droz::boson::Evenement fr;
+                fr.type = droz::boson::TypeEvenement::frappe;
+                fr.source = droz::boson::Source::drumSequencer;
+                fr.note = e.piste == 0 ? 36 : 38;
+                fr.valeur = static_cast<uint8_t> (juce::jlimit (0, 127, e.vel));
+                fr.positionNoires = (ppq0 + e.sample / samplesPerPpq) / vitesse();
+                boson.envoyer (fr);
+            }
         }
         else
         {
@@ -2721,6 +2772,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
+    state.setProperty ("suit_cosmogony", suitCosmogony.load(), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -2757,6 +2809,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (baseWidth / 2, baseWidth * 2, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
+    suitCosmogony = static_cast<bool> (state.getProperty ("suit_cosmogony", true));
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");

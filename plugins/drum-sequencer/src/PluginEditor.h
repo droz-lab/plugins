@@ -375,6 +375,7 @@ private:
     PluginProcessor& processor;
     Bouton fermerB, ecoute, visiteB;
     std::array<juce::ToggleButton, dds::regles::nb> regles;
+    juce::ToggleButton suitCosmogony; // 0.13
     juce::Slider canalCommandes { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> commandesAttachment;
     juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };

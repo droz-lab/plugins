@@ -7,6 +7,8 @@
 #include "moteur/Courbes.h"
 #include "moteur/Drop.h"
 
+#include <droz/boson.h>
+
 #include <array>
 #include <atomic>
 #include <vector>
@@ -262,6 +264,8 @@ public:
 
     static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
     std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
+    std::atomic<bool> suitCosmogony { true };     // 0.13 : le Drop se cale sur celui de Cosmogony (garde dans l'etat)
+    std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
     uint32_t mesRegles() const noexcept { return reglesActives.load(); }
@@ -398,6 +402,11 @@ private:
         bool actif = false;                  // une montee est en cours ou a venir
         bool rotationFaite = true;
     } drop;
+    // 0.13 : Cosmogony (Boson). Lecture sans verrou ni allocation sur le fil audio.
+    droz::boson::Lien boson;
+    droz::boson::Etat cosmo {};
+    bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
+    int intensiteCosmo = 3, respirationCosmo = 2;
     bool gelActif = false;
     int64_t gelDebut = 0, gelLongueur = 16;  // boucle du freeze, en pas de contenu
     dds::drop::Temps tempsDe (const Jeu& J, int64_t n) const noexcept;
