@@ -1,0 +1,219 @@
+// Tests de droz_live : aucun framework, un executable qui renvoie 0 si tout passe.
+#include <droz/boson.h>
+#include <droz/courbes/courbe.h>
+#include <droz/courbes/ecosysteme.h>
+#include <droz/osc.h>
+#include <droz/univers.h>
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <thread>
+
+static int echecs = 0;
+
+#define VERIFIE(cond)                                                        \
+    do {                                                                     \
+        if (! (cond)) {                                                      \
+            std::printf ("ECHEC ligne %d : %s\n", __LINE__, #cond);          \
+            ++echecs;                                                        \
+        }                                                                    \
+    } while (false)
+
+static void poserVariable (const char* nom, const std::string& valeur)
+{
+#if defined(_WIN32)
+    _putenv_s (nom, valeur.c_str());
+#else
+    setenv (nom, valeur.c_str(), 1);
+#endif
+}
+
+int main()
+{
+    namespace b = droz::boson;
+
+    // --- OSC : aller-retour ---
+    {
+        droz::osc::Message m ("/boson/etat/partie");
+        m.i (3).f (0.75f).s ("Couplet 2").i (-12);
+        VERIFIE (m.valide());
+        VERIFIE (m.tailleOctets() % 4 == 0);
+        droz::osc::Lecteur l (m.donnees(), m.tailleOctets());
+        VERIFIE (l.valide());
+        VERIFIE (l.estAdresse ("/boson/etat/partie"));
+        VERIFIE (std::strcmp (l.types(), "ifsi") == 0);
+        VERIFIE (l.entier() == 3);
+        VERIFIE (l.flottant() == 0.75f);
+        VERIFIE (std::strcmp (l.texte(), "Couplet 2") == 0);
+        VERIFIE (l.entier() == -12);
+        VERIFIE (l.valide());
+        (void) l.entier(); // au-dela : neutre et invalide
+        VERIFIE (! l.valide());
+
+        // octets attendus pour un message simple (spec OSC 1.0)
+        droz::osc::Message e ("/a");
+        e.i (1);
+        const unsigned char attendu[] = { '/', 'a', 0, 0, ',', 'i', 0, 0, 0, 0, 0, 1 };
+        VERIFIE (e.tailleOctets() == 12);
+        VERIFIE (std::memcmp (e.donnees(), attendu, 12) == 0);
+
+        // paquet tronque ou mal forme : refuse sans planter
+        droz::osc::Lecteur t (m.donnees(), 5);
+        VERIFIE (! t.valide());
+        const char mauvais[] = "pas/osc";
+        droz::osc::Lecteur x (mauvais, (int) sizeof (mauvais));
+        VERIFIE (! x.valide());
+    }
+
+    // --- Boson : partage de l'etat entre deux liens (comme deux plugins) ---
+    {
+        b::Lien cosmogony;
+        b::Lien sequenceur;
+        b::Etat e;
+        e.tonique = 2;
+        e.mode = b::Mode::dorien;
+        e.energie = 0.8f;
+        e.energieBus[2] = 0.3f;
+        std::strncpy (e.nomPartie, "Montee vers la Nova", b::tailleNom - 1);
+        e.nbPas = 2;
+        e.grille[0].degre = 1;
+        e.grille[1].degre = 6;
+        e.grille[1].alteration = -1;
+        VERIFIE (cosmogony.devenirMeneur (111, 1000));
+        VERIFIE (! sequenceur.devenirMeneur (222, 1500));   // le premier publie
+        VERIFIE (sequenceur.devenirMeneur (222, 4000));     // plus de signe de vie depuis 3 s : relais
+        VERIFIE (! cosmogony.devenirMeneur (111, 4100));
+        sequenceur.quitterMeneur (222);
+        VERIFIE (cosmogony.devenirMeneur (111, 4200));
+
+        cosmogony.publier (e);
+        b::Etat lu;
+        VERIFIE (sequenceur.lire (lu));
+        VERIFIE (lu.tonique == 2 && lu.mode == b::Mode::dorien);
+        VERIFIE (lu.energie == 0.8f && lu.energieBus[2] == 0.3f);
+        VERIFIE (std::strcmp (lu.nomPartie, "Montee vers la Nova") == 0);
+        VERIFIE (lu.grille[1].degre == 6 && lu.grille[1].alteration == -1);
+        const uint32_t n1 = lu.numero;
+        e.energie = 0.2f;
+        cosmogony.publier (e);
+        VERIFIE (sequenceur.lire (lu) && lu.numero == n1 + 1 && lu.energie == 0.2f);
+        if (! cosmogony.partage())
+            std::printf ("note : memoire partagee indisponible ici, repli local teste\n");
+
+        // ecrivain et lecteur en meme temps : jamais d'etat a moitie ecrit
+        cosmogony.publier (b::Etat {}); // point de depart coherent (energie = chaque bus)
+        std::atomic<bool> fini { false };
+        std::thread ecrivain ([&] {
+            b::Etat w;
+            for (int k = 0; k < 20000; ++k)
+            {
+                w.energie = (float) (k % 100) / 100.0f;
+                for (auto& x : w.energieBus)
+                    x = w.energie;
+                cosmogony.publier (w);
+            }
+            fini = true;
+        });
+        bool coherent = true;
+        while (! fini)
+        {
+            b::Etat r;
+            if (sequenceur.lire (r))
+                for (auto x : r.energieBus)
+                    coherent = coherent && x == r.energie;
+        }
+        ecrivain.join();
+        VERIFIE (coherent);
+    }
+
+    // --- Boson : evenements ---
+    {
+        b::Lien a, c;
+        uint32_t curseur = c.teteActuelle();
+        b::Evenement ev;
+        ev.type = b::TypeEvenement::frappe;
+        ev.source = b::Source::drumSequencer;
+        ev.note = 36;
+        ev.valeur = 110;
+        ev.positionNoires = 12.5;
+        a.envoyer (ev);
+        b::Evenement r;
+        VERIFIE (c.recevoir (curseur, r));
+        VERIFIE (r.type == b::TypeEvenement::frappe && r.note == 36 && r.positionNoires == 12.5);
+        VERIFIE (! c.recevoir (curseur, r));
+
+        // lecteur en retard de plus d'un tour : il saute, sans planter ni relire de vieux evenements
+        for (int k = 0; k < 3 * b::tailleAnneau; ++k)
+        {
+            ev.valeur = (uint8_t) (k % 128);
+            ev.extra = (float) k;
+            a.envoyer (ev);
+        }
+        int recus = 0;
+        float premier = -1.0f;
+        while (c.recevoir (curseur, r))
+        {
+            if (recus == 0)
+                premier = r.extra;
+            ++recus;
+        }
+        VERIFIE (recus == b::tailleAnneau);
+        VERIFIE (premier == (float) (2 * b::tailleAnneau));
+    }
+
+    // --- Dossier de live ---
+    {
+        namespace u = droz::univers;
+        const auto tmp = std::filesystem::temp_directory_path() / "droz_live_tests";
+        std::error_code ec;
+        std::filesystem::remove_all (tmp, ec);
+        poserVariable ("DROZ_DONNEES", tmp.string());
+        VERIFIE (u::dossierDroz() == tmp);
+        VERIFIE (u::liveCourant() == "Live");
+        VERIFIE (u::choisirLive ("Live 2027-06-09 Lyon"));
+        const auto d = u::dossierPlugin ("drum-sequencer");
+        VERIFIE (std::filesystem::is_directory (d));
+        { std::ofstream f (d / "mes-patterns.xml"); f << "<patterns/>"; }
+        VERIFIE (u::enregistrerSous ("Live 2027-09 Paris"));
+        VERIFIE (u::liveCourant() == "Live 2027-09 Paris");
+        VERIFIE (std::filesystem::exists (u::dossierPlugin ("drum-sequencer") / "mes-patterns.xml"));
+        VERIFIE (! u::enregistrerSous ("Live 2027-06-09 Lyon")); // existe deja : pas d'ecrasement
+        VERIFIE (! u::nomValide ("a/b") && ! u::nomValide ("..") && ! u::nomValide (""));
+        VERIFIE (u::lives().size() == 2);
+        const auto cle = tmp / "Cle USB";
+        VERIFIE (u::choisirRacine (cle));
+        VERIFIE (u::racine() == cle);
+        // ancien dossier repris une seule fois
+        const auto ancien = tmp / "Drum Sequencer";
+        std::filesystem::create_directories (ancien);
+        { std::ofstream f (ancien / "mes-styles.xml"); f << "<styles/>"; }
+        VERIFIE (u::reprendreAncien (ancien, "drum-sequencer"));
+        VERIFIE (std::filesystem::exists (u::dossierPlugin ("drum-sequencer") / "mes-styles.xml"));
+        VERIFIE (! u::reprendreAncien (ancien, "drum-sequencer"));
+        std::filesystem::remove_all (tmp, ec);
+    }
+
+    // --- Courbes : le moteur de Biocycles se compile et calcule ici aussi ---
+    {
+        VERIFIE (std::abs (droz::courbes::forme (0.5f, 0.0f) - 0.5f) < 1.0e-6f);
+        VERIFIE (droz::courbes::forme (0.0f, 0.7f) == 0.0f);
+    }
+
+    { // Meneur vivant : un etat laisse par un Cosmogony ferme est ignore
+        droz::boson::Lien a;
+        a.quitterMeneur (777);
+        VERIFIE (a.devenirMeneur (777, 10000));
+        VERIFIE (a.meneurVivant (10500));
+        VERIFIE (! a.meneurVivant (13000));
+        a.quitterMeneur (777);
+        VERIFIE (! a.meneurVivant (10500));
+    }
+
+    if (echecs == 0)
+        std::printf ("droz_live : tout passe\n");
+    return echecs == 0 ? 0 : 1;
+}

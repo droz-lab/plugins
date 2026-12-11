@@ -25,6 +25,7 @@ option(DROZ_CENTRE "Compiler le Droz Software Center (apps/centre)" OFF)
 
 enable_testing()
 add_subdirectory(libs/droz_dsp)
+add_subdirectory(libs/droz_live)
 
 if(DROZ_BUILD_PLUGINS)
   include(FetchContent)

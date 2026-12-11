@@ -1,0 +1,255 @@
+// Boson : l'etat commun du live et les evenements partages entre plugins Droz (Cosmogony, Drum Sequencer,
+// Biocycles, Compost...). Memoire partagee nommee : marche entre plugins differents, dans le meme processus ou non
+// (Bitwig, quel que soit son mode d'hebergement). Lecture et ecriture sans verrou ni allocation : utilisables dans
+// processBlock. L'ouverture (constructeur de Lien) fait des appels systeme : jamais dans processBlock.
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <type_traits>
+
+namespace droz::boson
+{
+constexpr uint32_t versionProtocole = 1;
+constexpr int nbBus = 8;
+constexpr int maxPas = 32;
+constexpr int tailleNom = 32;
+
+/** Type d'une partie (nom de l'univers : Era). Le nom libre est a cote. */
+enum class TypePartie : uint8_t { libre = 0, intro, couplet, montee, drop, respiration, pont, outro };
+
+/** Quand un ordre arme tombe. */
+enum class Quantif : uint8_t { immediat = 0, temps, mesure, finGrille, cycle };
+
+/** Ou en est le drop (montee = Inflation, respiration = Void, impact = Nova). */
+enum class PhaseDrop : uint8_t { aucun = 0, montee, respiration, impact };
+
+enum class Mode : uint8_t { majeur = 0, mineur, dorien, phrygien, lydien, mixolydien, locrien, mineurHarmonique };
+
+/** Un pas de grille, en degres : reste juste quand la tonalite change. */
+struct Accord
+{
+    int8_t degre = 1;        // 1 a 7 ; 0 = pas vide
+    int8_t alteration = 0;   // -1 bemol, +1 diese (bVI, #iv...)
+    uint8_t qualite = 0;     // 0 selon la gamme, 1 majeur, 2 mineur, 3 diminue, 4 augmente, 5 sus2, 6 sus4
+    uint8_t ajouts = 0;      // bits : 1 septieme, 2 neuvieme, 4 onzieme, 8 treizieme
+    uint16_t duree = 16;     // en double-croches (16 = une mesure de 4/4)
+    uint8_t tenu = 0;        // 1 : prolonge l'accord precedent sans le rejouer
+    uint8_t reserve = 0;
+};
+
+/** Ce que Cosmogony publie. Taille fixe, copiable telle quelle. */
+struct Etat
+{
+    uint32_t version = versionProtocole;
+    uint32_t numero = 0;                 // 0 = rien de publie ; augmente a chaque publication
+    int8_t tonique = 9;                  // 0 = do ... 11 = si
+    Mode mode = Mode::mineur;
+    int8_t transposition = 0;            // -12 a +12 demi-tons, en plus de la tonique
+    uint8_t lecture = 0;                 // 1 si le transport de l'hote joue
+    float energie = 0.5f;                // 0 a 1
+    std::array<float, nbBus> energieBus { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
+    TypePartie partie = TypePartie::libre;
+    uint8_t nbPas = 0;                   // grille active : 0 = aucune
+    uint8_t pasCourant = 0;
+    uint8_t reserve0 = 0;
+    char nomPartie[tailleNom] {};
+    std::array<Accord, maxPas> grille {};
+    PhaseDrop drop = PhaseDrop::aucun;
+    uint8_t monteeMesures = 4;           // 1 a 32
+    uint8_t respiration = 2;             // 0 aucune, 1 croche, 2 temps, 3 deux temps, 4 mesure
+    uint8_t intensite = 3;               // 1 a 5
+    int16_t snapshotArme = -1;
+    int16_t snapshotCourant = -1;
+    double mesureImpact = 0.0;           // en noires depuis le debut du morceau
+    double positionNoires = 0.0;         // position de l'hote au moment de la publication
+    double tempo = 120.0;
+};
+static_assert (std::is_trivially_copyable_v<Etat>);
+
+/** Qui parle. */
+enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc };
+
+/** Ce qui arrive a une date precise (une frappe de kick pour la basse, un fill pour les transitions...). */
+enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande };
+
+struct Evenement
+{
+    TypeEvenement type = TypeEvenement::aucun;
+    Source source = Source::inconnue;
+    uint8_t note = 0;          // frappe : 36 kick, 38 snare... ; commande : son numero
+    uint8_t valeur = 0;        // force 0-127, type de fill...
+    float extra = 0.0f;
+    double positionNoires = 0.0;
+};
+static_assert (std::is_trivially_copyable_v<Evenement>);
+
+constexpr int tailleAnneau = 256;
+
+struct Case
+{
+    std::atomic<uint32_t> seq { 0 }; // indice + 1 une fois ecrite
+    Evenement ev {};
+};
+
+/** Le bloc en memoire partagee. Ses atomiques 32 bits sont sans verrou sur toutes nos cibles. */
+struct Segment
+{
+    std::atomic<uint32_t> magique { 0 };
+    std::atomic<uint32_t> seqEtat { 0 };          // impair = ecriture en cours
+    std::atomic<uint64_t> meneur { 0 };           // instance de Cosmogony qui publie
+    std::atomic<uint64_t> pouls { 0 };            // dernier signe de vie du meneur, en ms
+    Etat etat {};
+    std::atomic<uint32_t> tete { 0 };             // prochain indice d'evenement
+    std::array<Case, tailleAnneau> anneau {};
+};
+static_assert (std::atomic<uint32_t>::is_always_lock_free);
+
+/** Acces au segment commun. Ouvrir = constructeur (appels systeme). Tout le reste est temps reel. */
+class Lien
+{
+public:
+    Lien();
+    ~Lien();
+    Lien (const Lien&) = delete;
+    Lien& operator= (const Lien&) = delete;
+
+    /** Vrai si le segment est partage entre plugins (sinon : repli local au plugin, qui marche quand meme). */
+    bool partage() const noexcept { return partage_; }
+
+    // --- Etat (un seul ecrivain : Cosmogony) ---
+
+    /** Publie l'etat. numero est mis a jour ici. */
+    void publier (Etat e) noexcept
+    {
+        auto& s = *seg;
+        const uint32_t n = s.seqEtat.load (std::memory_order_relaxed);
+        s.seqEtat.store (n + 1, std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_release);
+        e.numero = n / 2 + 1;
+        std::memcpy (static_cast<void*> (&s.etat), &e, sizeof (Etat));
+        std::atomic_thread_fence (std::memory_order_release);
+        s.seqEtat.store (n + 2, std::memory_order_release);
+    }
+
+    /** Lit l'etat. Faux si rien n'est publie ou si une ecriture etait en cours (garder l'ancienne copie). */
+    bool lire (Etat& sortie) const noexcept
+    {
+        const auto& s = *seg;
+        for (int essai = 0; essai < 4; ++essai)
+        {
+            const uint32_t a = s.seqEtat.load (std::memory_order_acquire);
+            if (a & 1u)
+                continue;
+            Etat copie;
+            std::memcpy (&copie, static_cast<const void*> (&s.etat), sizeof (Etat));
+            std::atomic_thread_fence (std::memory_order_acquire);
+            if (s.seqEtat.load (std::memory_order_relaxed) != a)
+                continue;
+            if (copie.numero == 0 || copie.version != versionProtocole)
+                return false;
+            sortie = copie;
+            return true;
+        }
+        return false;
+    }
+
+    /** Un seul Cosmogony publie : le premier, tant qu'il donne signe de vie (toutes les 2 s au plus). */
+    bool devenirMeneur (uint64_t instance, uint64_t maintenantMs) noexcept
+    {
+        auto& s = *seg;
+        uint64_t actuel = s.meneur.load (std::memory_order_acquire);
+        const uint64_t dernier = s.pouls.load (std::memory_order_acquire);
+        if (actuel == instance)
+        {
+            s.pouls.store (maintenantMs, std::memory_order_release);
+            return true;
+        }
+        if (actuel != 0 && maintenantMs < dernier + 2000)
+            return false;
+        if (s.meneur.compare_exchange_strong (actuel, instance, std::memory_order_acq_rel))
+        {
+            s.pouls.store (maintenantMs, std::memory_order_release);
+            return true;
+        }
+        return false;
+    }
+
+    /** Vrai si un Cosmogony publie en ce moment (signe de vie de moins de 2 s). Un etat laisse par un Cosmogony
+        ferme, ou par un test, est ignore : les ecouteurs doivent verifier ceci avant de suivre l'etat. */
+    bool meneurVivant (uint64_t maintenantMs) const noexcept
+    {
+        const auto& s = *seg;
+        if (s.meneur.load (std::memory_order_acquire) == 0)
+            return false;
+        const uint64_t dernier = s.pouls.load (std::memory_order_acquire);
+        return maintenantMs + 100 >= dernier && maintenantMs < dernier + 2000;
+    }
+
+    void quitterMeneur (uint64_t instance) noexcept
+    {
+        uint64_t attendu = instance;
+        seg->meneur.compare_exchange_strong (attendu, 0, std::memory_order_acq_rel);
+    }
+
+    // --- Evenements (plusieurs ecrivains, plusieurs lecteurs) ---
+
+    void envoyer (const Evenement& ev) noexcept
+    {
+        auto& s = *seg;
+        const uint32_t i = s.tete.fetch_add (1, std::memory_order_acq_rel);
+        auto& c = s.anneau[i % tailleAnneau];
+        c.seq.store (0, std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_release);
+        std::memcpy (static_cast<void*> (&c.ev), &ev, sizeof (Evenement));
+        c.seq.store (i + 1, std::memory_order_release);
+    }
+
+    /** Ou commencer a lire : seulement ce qui arrive apres l'ouverture. */
+    uint32_t teteActuelle() const noexcept { return seg->tete.load (std::memory_order_acquire); }
+
+    /** Lit le prochain evenement apres `curseur` (qu'il avance). Faux s'il n'y en a pas (encore). Un lecteur trop
+        lent saute ce qui a ete ecrase. */
+    bool recevoir (uint32_t& curseur, Evenement& sortie) const noexcept
+    {
+        const auto& s = *seg;
+        const uint32_t tete = s.tete.load (std::memory_order_acquire);
+        if (tete - curseur > (uint32_t) tailleAnneau)
+            curseur = tete - (uint32_t) tailleAnneau;
+        while (curseur != tete)
+        {
+            const auto& c = s.anneau[curseur % tailleAnneau];
+            const uint32_t a = c.seq.load (std::memory_order_acquire);
+            if (a == curseur + 1)
+            {
+                Evenement copie;
+                std::memcpy (&copie, static_cast<const void*> (&c.ev), sizeof (Evenement));
+                std::atomic_thread_fence (std::memory_order_acquire);
+                if (c.seq.load (std::memory_order_relaxed) == a)
+                {
+                    sortie = copie;
+                    ++curseur;
+                    return true;
+                }
+            }
+            if ((int32_t) (a - (curseur + 1)) > 0)
+            {
+                ++curseur; // case deja reecrite : perdue pour ce lecteur
+                continue;
+            }
+            return false; // ecriture en cours : on reessaiera au prochain bloc
+        }
+        return false;
+    }
+
+private:
+    Segment* seg = nullptr;
+    void* poignee = nullptr;
+    bool partage_ = false;
+};
+
+/** Nom du segment partage (change avec la version du protocole). */
+constexpr const char* nomSegment = "DrozBoson1";
+} // namespace droz::boson

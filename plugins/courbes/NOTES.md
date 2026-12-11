@@ -238,3 +238,7 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 - Courbe partagee interface -> audio : copie fixe sous SpinLock, le fil audio fait un TryLock et garde
   l'ancienne si le verrou est pris (regle commune).
 - Courbe gardee dans l'etat (enfant "COURBE", points en texte) ; un etat sans courbe garde la courbe courante.
+
+- 11/12/2026 (PR commun: droz_live) : le moteur de courbes (Courbe.h, Ecosysteme.h) part dans
+  `libs/droz_live/include/droz/courbes/` (namespace `droz::courbes`) pour que tous les plugins Droz l'embarquent.
+  `src/Courbe.h` et `src/Ecosysteme.h` ne font plus que l'inclure (alias `courbes = droz::courbes`) : aucun changement de son.
