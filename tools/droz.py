@@ -415,6 +415,17 @@ def _quoi(m: dict, limite: int = 90) -> str:
     return d if len(d) <= limite else d.split(" : ")[0].split(", ")[0].rstrip(".")
 
 
+def _famille(m: dict) -> str:
+    """Famille montree par le Droz Software Center pour filtrer : champ "famille" du plugin.json s'il existe
+    (ex. "generateur MIDI"), sinon son type (effet ou instrument)."""
+    return str(m.get("famille") or m.get("type") or "").strip()
+
+
+def _quoi_complet(m: dict) -> str:
+    """La description entiere, pour la bulle du Droz Software Center (la carte n'en montre que le debut)."""
+    return re.sub(r"\s*\(migre[^)]*\)", "", str(m.get("description", ""))).strip()
+
+
 def meta_centre() -> dict:
     """Identite du Droz Software Center (apps/centre/app.json). Vide tant qu'il n'est pas dans le depot."""
     try:
@@ -489,6 +500,7 @@ def cmd_essais(a) -> int:
             continue  # pas compile par ce run
         essais[dossier] = {
             "nom": nom, "auteur": _qui(meta), "description": _quoi(meta, 200),
+            "famille": _famille(meta), "description_complete": _quoi_complet(meta),
             **resume_fiche(_git("show", f"{a.commit}:{ou}/FICHE.md")), "version": version,
             "build": a.commit[:7], "branche": a.branche, "fichier": nom_fichier, "chemin": ou,
             "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
@@ -600,6 +612,7 @@ def cmd_catalogue(a) -> int:
     for dossier, m in publies():
         plugins.append({
             "dossier": dossier, "nom": str(m.get("nom")), "auteur": _qui(m), "description": _quoi(m, 200),
+            "famille": _famille(m), "description_complete": _quoi_complet(m),
             **fiche_de(dossier), "version": str(m.get("version")), "build": "", "etat": "publie",
             "installeur": lien_installeur(str(m.get("nom"))),
             "page": f"{BLOB}/{rel(dossier)}/{'FICHE.md' if (chemin(dossier) / 'FICHE.md').exists() else 'NOTES.md'}",
@@ -611,6 +624,7 @@ def cmd_catalogue(a) -> int:
         noms.add(e.get("nom"))
         plugins.append({
             "dossier": dossier, "nom": str(e.get("nom")), "auteur": str(e.get("auteur", "-")), "description": str(e.get("description", "")),
+            "famille": str(e.get("famille", "")), "description_complete": str(e.get("description_complete", "")),
             "fiche": str(e.get("fiche", "")), "reglages": list(e.get("reglages") or []),
             "version": str(e.get("version")), "build": str(e.get("build", "")), "etat": "essai",
             "installeur": lien_essai(str(e.get("fichier"))), "branche": str(e.get("branche", "")),

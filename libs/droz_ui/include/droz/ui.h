@@ -22,6 +22,7 @@ inline const juce::Colour line { 0xff3a4047 };       // filets, pistes, etat ete
 inline const juce::Colour text { 0xffeceff1 };       // texte du site
 inline const juce::Colour dim { 0xff8e979f };        // libelles, texte secondaire
 inline const juce::Colour accent { 0xffff5b1f };     // orange du site : la seule couleur vive
+inline const juce::Colour ok { 0xff9ccf63 };         // vert d'etat : "c'est en place" (installe, a jour). Un trait, un texte, jamais en fond
 
 // Couleurs de pistes : seulement pour distinguer plusieurs courbes ou pistes superposees dans un meme visuel
 // (ex. les 8 courbes de Courbes). Jamais en fond, jamais en decoration. La piste 1 est l'orange du site ;
@@ -365,6 +366,36 @@ public:
             const float d = (float) i * 4.0f;
             g.drawLine ((float) w - d, (float) h - 1.0f, (float) w - 1.0f, (float) h - d, 1.0f);
         }
+    }
+
+    // Info-bulle : police du site, texte a gauche, largeur limitee pour les textes longs.
+    juce::TextLayout bulle (const juce::String& text) const
+    {
+        juce::AttributedString a;
+        a.setJustification (juce::Justification::topLeft);
+        a.append (text, body (13.0f), colours::text);
+        juce::TextLayout t;
+        t.createLayoutWithBalancedLineLengths (a, 360.0f);
+        return t;
+    }
+
+    juce::Rectangle<int> getTooltipBounds (const juce::String& text, juce::Point<int> pos, juce::Rectangle<int> parent) override
+    {
+        const auto t = bulle (text);
+        const int w = (int) (t.getWidth() + 2 * metrics::gap), h = (int) (t.getHeight() + metrics::gap + 4);
+        return juce::Rectangle<int> (pos.x > parent.getCentreX() ? pos.x - (w + 12) : pos.x + 24,
+                                     pos.y > parent.getCentreY() ? pos.y - (h + 6) : pos.y + 6, w, h)
+            .constrainedWithin (parent);
+    }
+
+    void drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height) override
+    {
+        const auto area = juce::Rectangle<int> (width, height).toFloat();
+        g.setColour (colours::panel);
+        g.fillRoundedRectangle (area, metrics::corner);
+        g.setColour (colours::line);
+        g.drawRoundedRectangle (area.reduced (0.5f), metrics::corner, 1.0f);
+        bulle (text).draw (g, area.reduced ((float) metrics::gap, (float) metrics::gap * 0.5f + 2.0f));
     }
 
     juce::Font getComboBoxFont (juce::ComboBox&) override { return body (13.0f); }

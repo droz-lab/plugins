@@ -129,6 +129,8 @@ bool Moteur::analyser (const juce::String& texte)
         p.auteur = v["auteur"].toString();
         p.description = v["description"].toString();
         p.fiche = v["fiche"].toString();
+        p.famille = v["famille"].toString().trim();
+        p.descriptionComplete = v["description_complete"].toString();
         if (const auto* reglages = v["reglages"].getArray())
             for (const auto& r : *reglages)
                 p.reglages.add (r.toString());
