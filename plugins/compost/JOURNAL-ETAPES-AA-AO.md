@@ -962,3 +962,25 @@ note non lue), "Reste de l'etape" : aucun. Garde d'ordre : PR 177 (AN) fusionnee
 - Limites et a decider : pas de messages de controle ni de partie MusicXML ; reglages communs a toutes les parties ; pas
   d'imitation de la melodie (reprise de son motif decale) ; en Complementaire sur une melodie en croches, il ne bouge
   qu'aux accords (voulu : il tient quand elle bouge) ; pas encore essaye dans Live (protocole ecrit).
+
+## Resumes de fin de chaine 6 (tete de NOTES.md, deplaces le 2026-12-09, etape CA)
+
+Ou en est la chaine 6 (fin de chaine, 06/12, Compost 0.1.33, moteur 0.33.0). Etapes faites : AA (correctifs de l'audit),
+AB (proposition d'epuration), AB2 (interface epuree, 1re tranche), AC (melodie au-dessus des accords), AD (cadences),
+AE (tension et forme), AF (ornements d'accords), AG (ternaire, swing, jeux de basse), AH (grooves, accents), AI
+(modulation), AJ (critique visible), AK (messages MIDI, ducking), AL (batterie hors 4/4), AM (pitch bend, lettres de la
+forme), AN (Nappe), AO (Contrechant). Version a installer : la derniere Release `compost-v0.1.33` (sinon 0.1.32).
+Quoi ecouter : `recettes/ecoute/mp3/ao-contrechant.mp3` (1 : basse, accords, melodie seule ; puis contrechant Notes
+longues, Complementaire, Reponse, Dessus), `an-nappe.mp3`, `am-bend.mp3`. Essais dans Live : `ESSAI-LIVE.md`, etapes AK
+a AO. Questions ouvertes : duree de la glissade (boucle) ; retour du ducking (boucle) ; epuration de l'interface
+(`paliers/PALIER-5.md` section 6, maquette https://claude.ai/artifact/CPAo5yVtzpdeW29pxGAAYK ) ; SUPPOSE de la Nappe
+et du Contrechant (FICHE.md, Questions ouvertes). Suite : `paliers/CHAINE-7.md` (application autonome, grille texte
+en degres, retouches faites dans Live, palier 6), a lancer quand Fx le dit depuis la conversation DROZ LAB.
+
+Etape AO faite (06/12, 0.1.33, moteur 0.33.0) : role Contrechant, canal 6. Une seconde ligne qui repond a la melodie :
+jeu Notes longues, Complementaire (defaut : il bouge quand elle tient), Reponse (dans ses silences et notes longues) ;
+Place Dessous ou Dessus ; Contraire 0 a 100 %. Notes guides (tierce, septieme), mouvement contraire, jamais de quintes
+ni d'octaves paralleles contre la melodie et la basse ; critique et voyants sur sa portee. Portee sous la Melodie,
+colonne "Contrechant : jeu" et Clip, "Contrechant" dans le menu "joue" et le device Max (106e reglage). Mesure (toutes
+les recettes, Complementaire) : fautes 6,1 -> 0,3 pour 100 attaques, mouvement contraire 34 % -> 83 %, notes guides
+57 % -> 65 %, intervalles d'au plus un ton 74 % -> 78 %.

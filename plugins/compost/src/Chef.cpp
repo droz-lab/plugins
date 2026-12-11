@@ -1,4 +1,5 @@
 #include "Chef.h"
+#include "compost/fx.h"
 #include "compost/accordage.h"
 #include "Savoir.h"
 
@@ -1522,6 +1523,40 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     }
     if (std::string e4; ! copierLigne (nappe, noiresCase, t.nappe, t.nbNappe, "nappe", e4))
         erreur += (erreur.empty() ? "" : " ; ") + e4;
+    // Etape CF (regles fx-*) : les FX de la partie, calees sur ses voisines dans la suite de la forme. Le cycle est la
+    // partie entiere (une partie joue son cycle) ; une mesure de la grille.
+    t.nbFx = t.nbRampesFx = 0;
+    t.ccFx = numeroDeCourbeFx (r.fxCourbe);
+    {
+        const auto& connues = compost::partiesConnues();
+        const auto idDe = [&connues] (int rang) -> std::string
+        {
+            return rang >= 0 && rang < static_cast<int> (connues.size()) ? connues[static_cast<size_t> (rang)].first : std::string();
+        };
+        compost::ContexteFx cx;
+        cx.mesure = static_cast<double> (grille);
+        compost::SectionFx s;
+        s.debut = 0.0;
+        s.fin = static_cast<double> (std::max (1, t.cases)) * noiresCase;
+        s.partie = idDe (r.partie);
+        if (s.partie.empty())
+            s.partie = "boucle";
+        s.energie = energieDuReglage (r.energie);
+        cx.sections.push_back (s);
+        cx.precedente = idDe (r.partiePrecedente);
+        cx.suivante = idDe (r.partieSuivante);
+        compost::ReglagesFx rf;
+        rf.jeu = static_cast<compost::JeuFx> (std::clamp (r.fxJeu, 0, nbJeuxFx - 1));
+        rf.montee = mesuresDeMonteeFx (r.fxMontee);
+        rf.numero = t.ccFx;
+        const auto fx = compost::composerFx (cx, rf);
+        if (std::string e6; ! copierLigne (fx.ligne, noiresCase, t.fx, t.nbFx, "fx", e6))
+            erreur += (erreur.empty() ? "" : " ; ") + e6;
+        for (const auto& x : fx.rampes)
+            if (t.nbRampesFx < rampesFxMax)
+                t.rampesFx[t.nbRampesFx++] = { static_cast<float> (x.debut / noiresCase), static_cast<float> (x.fin / noiresCase),
+                                               static_cast<float> (x.de), static_cast<float> (x.a) };
+    }
     return erreur.empty();
 }
 

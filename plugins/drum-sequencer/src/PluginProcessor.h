@@ -1,0 +1,492 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <droz/dsp.h>
+
+#include "moteur/Generateur.h"
+#include "moteur/Courbes.h"
+#include "moteur/Drop.h"
+
+#include <array>
+#include <atomic>
+#include <vector>
+
+namespace dds
+{
+/** Parametres qui font le pattern (gardes par les memoires et l'annulation). L'ordre ne sert qu'en memoire vive. */
+enum Valeur : int
+{
+    vStyle, vIntensite, vDensite, vComplexite, vSymetrie, vEnergie, vVariation, vSwing, vHumain, vForme, vGraine,
+    vFills, vLongueurFill, vVar1, vFill1 = vVar1 + 4, vMuet1 = vFill1 + 4,
+    vArc = vMuet1 + nbPistes, vArcForme, vArcProfondeur, // 0.4 : ajoutes a la fin (les memoires 0.2-0.3 se relisent)
+    vDialogue, vTypeFill, vVarChangent,                    // 0.6
+    vMesure,                                               // 0.7
+    vGamme,                                                // 0.8
+    vEvolution,                                            // 0.9
+    nbValeurs,
+    nbValeurs03 = vArc,     // nombre de valeurs avant la 0.4
+    nbValeurs05 = vDialogue, // nombre de valeurs avant la 0.6
+    nbValeurs06 = vMesure,   // nombre de valeurs avant la 0.7
+    nbValeurs07 = vGamme,    // nombre de valeurs avant la 0.8
+    nbValeurs08 = vEvolution // nombre de valeurs avant la 0.9
+};
+
+/** Mesures proposees : pas par mesure (4/4, 12/8, 6/8, 5/4, 7/8, 9/8, 5/8). Ternaire : un pas = un tiers de noire. */
+inline constexpr int pasDesMesures[] = { 16, 12, 6, 20, 14, 18, 10 };
+inline int pasDeMesure (float val) noexcept { return pasDesMesures[val < 0.0f ? 0 : (val > 6.0f ? 6 : static_cast<int> (val))]; }
+inline double dureePas (int N) noexcept { return ternaire (N) ? 1.0 / 3.0 : 0.25; }
+
+/** Un pattern complet : valeurs des parametres, mutations par piste, pas ecrits a la main et verrous. */
+struct Instantane
+{
+    float val[nbValeurs] {};
+    int32_t decalage[nbPistes] {};
+    Editions ed {};
+};
+
+Reglages reglagesDe (const float* val, const int32_t* decalage, const Editions* ed = nullptr) noexcept;
+/** Relit un instantane range par une version plus ancienne (taille differente) ; false si illisible. */
+void preparerCourbes (Editions& ed, float style) noexcept;
+bool lireInstantane (const void* data, size_t taille, Instantane& out) noexcept;
+Calques calquesDe (const float* val) noexcept;
+/** Ajoute aux calques ce qui est garde dans les editions (break verrouille, variations gardees). */
+void calquesEditions (Calques& c, const Editions& ed) noexcept;
+/** Groove importe : coefficient de velocite et decalage (en pas) de la double-croche s. */
+double grooveVel (const Editions& ed, int s) noexcept;
+double grooveDecal (const Editions& ed, int s) noexcept;
+/** Lit un clip .mid et en tire un groove (grooveFrom du prototype). Message d'erreur en cas d'echec. */
+juce::String importerGroove (const juce::MemoryBlock& mid, const juce::String& nom, Editions& ed);
+} // namespace dds
+
+/** Boite a rythme generative : invente un groove par style, le joue cale sur l'hote et l'envoie en MIDI
+    (une note par piste, sur un canal). La sortie audio ne porte que le son d'ecoute (optionnel). */
+class PluginProcessor final : public juce::AudioProcessor
+{
+public:
+    PluginProcessor();
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlock;
+    using juce::AudioProcessor::processBlockBypassed;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    //==============================================================================
+    // Fil de l'interface
+    /** Reglages de generation tels qu'ils sont maintenant (parametres + mutations par piste). */
+    dds::Reglages reglages() const;
+    dds::Calques calques() const;
+    /** Muter : dose 5 = nouvelle graine ; 1 a 4 = quelques pistes changent de cellules. Les pas ecrits a la main
+        des pistes non verrouillees sont effaces (comme dans le prototype). */
+    void muter();
+    /** Charger un style : remet le swing du style et efface les pas ecrits des pistes non verrouillees. */
+    void choisirStyle (int rang);
+    bool enApplication = false;
+    /** Style par groupe (G1) : g = 0 kick+snare, 1 hats, 2 percus ; k = -1 : le style principal. Efface les notes ecrites du groupe. */
+    void reglerStyleGroupe (int g, int k);
+    int styleGroupe (int g) const noexcept;
+
+    /** Bibliotheque sur le poste (dossier Droz/Drum Sequencer) : mes styles (melanges) et mes patterns. */
+    static juce::File dossierBibliotheque();
+    struct MonStyle
+    {
+        juce::String nom;
+        int style = 0, groupes[3] { -1, -1, -1 };
+    };
+    std::vector<MonStyle> mesStyles() const;
+    void enregistrerMonStyle (const juce::String& nom);
+    void appliquerMonStyle (const MonStyle& m);
+    void supprimerMonStyle (int i);
+    struct MonPattern
+    {
+        juce::String nom, date;
+    };
+    std::vector<MonPattern> mesPatterns() const;
+    void enregistrerPattern (const juce::String& nom); // meme nom : remplace
+    bool chargerPattern (int i);
+    void supprimerPattern (int i);
+    /** Nouveau pattern : grille vide (pistes non verrouillees, A et B), a dessiner. */
+    void grilleVide();
+    /** Completer (completeGrid du prototype) : lit la grille, prend le style le plus proche, garde les pistes dessinees,
+        regenere les autres, B reprend les pistes de A, tire forme, variations et fills. Rend "Style (lu a 72 %)" ou "" si la grille est vide. */
+    juce::String completer();
+    bool piste_muette (int v) const;
+    void basculerMuet (int v);
+    /** Pistes libres (12 a 15), hors styles : dessinees a la main ou tirees au de. */
+    void ajouterPiste();
+    void retirerPiste (int v);
+    int nbPistesActives() const noexcept { return dds::nbActives (&editionsUI); }
+
+    // Edition a la main (fil de l'interface)
+    const dds::Editions& editions() const noexcept { return editionsUI; }
+    uint32_t versionEditionsUI() const noexcept { return versionUI; }
+    /** Avant un geste d'edition : une etape d'annulation. */
+    void debutGeste();
+    /** Ecrit (ou efface, x.on == false) un pas de la partie 0 = A, 1 = B. */
+    void ecrirePas (int partie, int v, int s, const dds::Pas& x);
+    /** Toute une piste d'un coup (parties A et B), en une seule annulation. */
+    void ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas], int n);
+    /** Une partie d'une piste (glisser le nom) ; annuler = nouvelle etape d'annulation. */
+    void ecrirePartiePiste (int partie, int v, const dds::Pas* pas, int n, bool annuler);
+    /** Rend le pas au generateur. */
+    void oublierPas (int partie, int v, int s);
+    void effacerEditions();
+    void verrouiller (int v, bool on);
+    bool verrouillee (int v) const noexcept { return editionsUI.verrou[v]; }
+    /** De de la piste : nouvelle graine pour cette piste (ses pas ecrits en A sont effaces), comme le prototype. */
+    void tirerPiste (int v);
+    void copierPartie (int depuis); // A -> B (0) ou B -> A (1), pistes non verrouillees
+
+    // Onglet Jeu (fil de l'interface)
+    /** Cadenas du fill : garder le break qui vient de jouer, ou le liberer. */
+    void verrouillerFill();
+    /** ◀ : revenir au break precedent (et le verrouiller). */
+    void fillPrecedent();
+    bool fillVerrouille() const noexcept { return editionsUI.fillVerrou != 0; }
+    bool aFillPrecedent() const noexcept { return ! historiqueFills.empty(); }
+    /** Type du break verrouille, ou du prochain fill. */
+    juce::String typeFillAffiche() const;
+    /** 0.12 : le type du prochain fill de la case q (0..3) de la sequence : a l'arret celui du premier cycle, en lecture la prochaine occurrence. */
+    juce::String typeFillCase (int q) const;
+    /** Cadenas des variations : garder celles du cycle en cours. */
+    void garderVariations();
+    bool variationsGardees() const noexcept { return editionsUI.varVerrou >= 0; }
+    /** Groove : toucher et placement d'un clip .mid. Retourne un message d'erreur (vide si tout va bien). */
+    juce::String importerGroove (const juce::File& f);
+    void retirerGroove();
+    void doserGroove (float dose); // 0..1, sans etape d'annulation (a faire au debut du geste)
+    bool annuler();
+    bool retablir();
+    bool peutAnnuler() const noexcept { return ! annulations.empty(); }
+    bool peutRetablir() const noexcept { return ! retablissements.empty(); }
+
+    // Export MIDI (fil de l'interface) : exactement ce qui joue (memes coups, velocites, placement).
+    struct OptionsExport
+    {
+        int cycles = 1;         // cycles de 4 mesures (1, 2 ou 4)
+        bool variations = true;
+        bool fills = true;
+        int partie = -1;        // 0 = A, 1 = B : une mesure de la partie, sans calques ; -1 = le cycle
+        int piste = -1;         // une seule piste, ou -1 = toutes
+        bool tempoDuStyle = false; // tempo du clip : celui du DAW (false) ou le milieu du tempo usuel du style
+        bool courbes = true;       // courbes CC dans le clip (le cycle entier seulement)
+    };
+    struct CCExport
+    {
+        double debut; // en noires
+        int cc, val;
+    };
+    std::vector<CCExport> ccExport (const OptionsExport&) const;
+    struct NoteExport
+    {
+        double debut, fin; // en noires depuis le debut du clip
+        int piste, note, vel;
+        int cc = -1, ccv = 0; // CC de hauteur envoye juste avant la note (sortie pitch = CC)
+    };
+    std::vector<NoteExport> notesExport (const OptionsExport&) const;
+    double longueurExport (const OptionsExport& o) const { return mesurePpq() * (o.partie >= 0 ? 1.0 : 4.0 * o.cycles) / facteurExport (o); }
+    /** Pas par mesure et duree d'une mesure en noires (4/4 : 16 pas, 4 noires ; 12/8 : 12 triolets, 4 noires ; 7/8 : 14 pas, 3,5 noires). */
+    int pasParMesure() const noexcept { return dds::pasDeMesure (apvts.getRawParameterValue ("mesure")->load()); }
+    double mesurePpq() const noexcept { return pasParMesure() * dds::dureePas (pasParMesure()); }
+    /** Longueur d'une piste (0 = la mesure) et changement (fil de l'interface, une etape d'annulation). */
+    int longueurPiste (int v) const noexcept { return editionsUI.longueur[v]; }
+    void reglerLongueur (int v, int pas);
+    /** Evolution : ecrit dans le pattern ce que l'evolution a fait jusqu'au cycle qui joue (elle repart de la). */
+    void garderEvolution();
+    /** Courbes CC (0.8) : lues par l'interface, modifiees ici (annulables). */
+    const dds::Courbes& courbes() const noexcept { return editionsUI.courbes; }
+    void modifierCourbe (int i, const dds::Courbe& c, bool nouvelleAnnulation = true);
+    void ajouterCourbe();
+    void supprimerCourbe (int i);
+    void courbeAuDe (int i);
+    /** La courbe passe en dessin : ses valeurs actuelles sur le cycle deviennent des points (ccSample du prototype). */
+    void dessinerCourbe (int i);
+    /** Reglages de piste (engrenage) : note MIDI, sortie de la hauteur, solo. */
+    enum class ChampPiste { note, sortiePitch, ccPitch, ampPitch, solo, evolue };
+    void reglerPiste (int v, ChampPiste champ, int valeur);
+    int reglagePiste (int v, ChampPiste champ) const;
+    /** Vitesse ×½ / ×1 / ×2 (half-time, double-time) : le motif avance plus lentement ou plus vite que le DAW. */
+    double vitesse() const noexcept;
+    double tempoExport (const OptionsExport& o) const;
+    double facteurExport (const OptionsExport& o) const noexcept { return o.tempoDuStyle ? 1.0 : vitesse(); }
+    juce::MemoryBlock midiExport (const OptionsExport&) const;
+    juce::String nomExport (const OptionsExport&) const;
+
+    // Memoires (fil de l'interface)
+    struct Memoire
+    {
+        bool pleine = false;
+        std::unique_ptr<dds::Instantane> contenu; // alloue au premier rangement (26 banques x 16 : on ne reserve que le necessaire)
+        juce::String nom;  // par defaut : le style au moment du rangement
+        int couleur = 0;   // rang dans la palette des memoires
+    };
+    static constexpr int nbBanques = 26, nbMemoires = 16 * nbBanques; // banques A a Z, 16 pads chacune
+    std::atomic<int> banquesVisibles { 4 };                            // A a D au depart, bouton + jusqu'a Z
+    void ajouterBanque();
+    /** Retire une banque vide (les suivantes remontent). */
+    bool retirerBanque (int b);
+    bool banqueVide (int b) const noexcept;
+    static constexpr int nbCouleursMemoire = 12;
+    void renommerMemoire (int i, const juce::String& nom);
+    void colorerMemoire (int i, int couleur);
+    const Memoire& memoire (int i) const noexcept { return memoires[(size_t) i]; }
+    void rangerMemoire (int i);
+    /** Rappel : tout de suite a l'arret, sinon a la prochaine bascule (temps, mesure ou cycle). */
+    void rappelerMemoire (int i);
+    void viderMemoire (int i);
+    std::atomic<int> memoireEnAttente { -1 }, memoireActive { -1 };
+    /** A appeler souvent depuis l'interface : recopie dans les parametres une memoire que l'audio vient de basculer. */
+    void synchroniser();
+
+    juce::AudioProcessorValueTreeState apvts;
+
+    static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
+    std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
+    std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
+    /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
+    uint32_t mesRegles() const noexcept { return reglesActives.load(); }
+    void reglerRegles (uint32_t m);
+
+    // Audio -> interface (valeurs simples seulement)
+    std::atomic<double> hostBpm { 0.0 };
+    std::atomic<bool> hostPlaying { false };
+    std::atomic<int> mesureJouee { -1 }, pasJoue { -1 };
+    // 0.12 : Drop (progression de la montee 0..1, -1 = aucun ; 2 = armee, pas encore partie) et Freeze
+    std::atomic<float> dropProgression { -1.0f };
+    std::atomic<bool> gelEnCours { false };
+    std::atomic<int> banqueVue { 0 }; // banque affichee : les notes MIDI 36-51 rappellent ses 16 memoires
+    /** Drop : arme une montee (a la mesure suivante) ; pendant une montee, l'annule. */
+    void demanderDrop() noexcept { dropDemande.store (true); }
+    /** Vie : applique le curseur Vie et ses details aux reglages et aux calques (interface et audio). */
+    static void appliquerVie (double vie, double vieFills, double vieCourbes, dds::Reglages& r, dds::Calques& cq, double& evolution) noexcept;
+    std::array<std::atomic<uint32_t>, dds::maxPistes> coups {};
+    std::array<std::atomic<int>, dds::nbPistes> decalage {}; // mutation piste par piste (gardee dans l'etat)
+
+    // Pour les tests : un evenement joue (note MIDI, piste)
+    struct Evenement
+    {
+        double ppq;
+        int piste;
+        int vel;
+        bool on;
+    };
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+
+    void toutesNotesOff (juce::MidiBuffer& midi, int sample);
+    dds::Instantane instantane() const;
+    void appliquer (const dds::Instantane& x);
+    void publierEditions();
+    void pousserAnnulation();
+    void rendreEcoute (juce::AudioBuffer<float>& buffer);
+    void declencher (int piste, float vel, const char* son, float energie, int pt = 0);
+
+    // Fil de l'interface
+    dds::Editions editionsUI {};
+    uint32_t versionUI = 1;
+    std::vector<dds::Instantane> annulations, retablissements;
+    std::array<Memoire, nbMemoires> memoires {};
+
+    // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
+    juce::SpinLock verrouPartage;
+    dds::Editions editionsPartagees {};
+    std::atomic<uint32_t> versionEditions { 1 };
+    dds::Instantane attentePartagee {};
+    std::atomic<uint32_t> versionAttente { 0 };
+    std::atomic<bool> synchroFaite { false };
+    std::atomic<int> memoireBasculee { -1 };
+    // 0.12 : commandes (notes MIDI entrantes, bouton Drop) ; le fil de l'interface fait le reste
+    std::atomic<bool> dropDemande { false }, commandeRegenerer { false }, commandeFreeze { false }, dropRotation { false };
+    std::atomic<int> commandeMemoire { -1 };
+    std::atomic<int> fillJoue { -1 }; // mesure du dernier fill commence (historique des breaks)
+    // Historique des breaks joues (fil de l'interface) : ◀ revient au precedent, le cadenas garde le dernier
+    std::vector<dds::DescFill> historiqueFills;
+    int positionHistorique = -1, dernierFillLu = -1;
+
+    // Fil audio : le pattern qui joue (jeu), celui d'avant une bascule (avant) et celui qui attend (prochain).
+    struct Jeu
+    {
+        dds::Instantane x;
+        dds::Reglages r;
+        dds::Calques cq;
+        dds::Kit kit;
+        dds::Motif a, b;
+        dds::CacheArc arc; // motifs deplaces par l'arc, calcules a la demande
+        dds::Evolution evo; // evolution cycle apres cycle (0.9)
+        int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
+        int N = 16;        // pas par mesure
+        double p = 0.25;   // duree d'un pas en noires
+        double evolution = 0.0;
+        // 0.12 : Vie (facteur 0..2 sur variation, evolution, fills, courbes) et retour a l'idee (cycles, 0 = jamais)
+        double vie = 1.0, vieFills = 1.0, vieCourbes = 1.0;
+        int retour = 0;
+        uint32_t regles = 0; // Mes regles (G7)
+        void calculer() noexcept;
+        /** Motifs joues a la mesure bar : evolution du cycle, puis arc. */
+        void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;
+    };
+    std::array<Jeu, 3> jeux;
+    std::atomic<uint32_t> reglesActives { 0 };
+    uint32_t reglesVues = 0;
+    Jeu* jeu = &jeux[0];
+    Jeu* avant = &jeux[1];
+    Jeu* prochain = &jeux[2];
+    bool avantActif = false, prochainActif = false, forcage = false;
+    double ppqBascule = 0.0; // position de la bascule (en noires du motif)
+    int memoireProchaine = -1;
+    uint32_t versionEditionsLue = 0, versionAttenteLue = 0;
+    float valParams[dds::nbValeurs] {};
+    void lireParametres() noexcept;
+    bool aGenerer = true;
+    dds::Kit kitBlocPrecedent {};
+
+    /** Recopie des memoires basculees dans les parametres, meme interface fermee (fil de l'interface). */
+    struct Synchro final : juce::Timer
+    {
+        PluginProcessor* p = nullptr;
+        void timerCallback() override
+        {
+            if (p != nullptr)
+                p->synchroniser();
+        }
+    } synchro;
+    bool wasPlaying = false;
+    double expectedPpq = 0.0;
+    double sampleRate = 48000.0;
+    juce::MidiBuffer sortie, reserve; // reserves dans prepareToPlay : addEvent n'y alloue pas
+    bool reserveEchangee = false;
+    void livrer (juce::MidiBuffer& midi) noexcept;
+
+    /** Les coups d'un pas (comme a la lecture), pour la lecture et pour l'export. emit (piste, debut, fin, note, vel). */
+    /** 0.12 : T (lecture seulement) = pas de contenu (cycle recale sur le dernier drop, boucle du freeze) et montee du drop ;
+        nullptr = le pas n tel quel (export). */
+    template <typename Emettre>
+    static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
+                            const dds::drop::Temps* T = nullptr) noexcept;
+    /** Courbes CC au pas n : envoie (cc, valeur) quand la valeur change (dernier[128] garde ce qui est parti). */
+    template <typename EmettreCC>
+    static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
+                              const dds::drop::Temps* T = nullptr) noexcept;
+
+    // 0.12 : Drop et Freeze (fil audio)
+    struct EtatDrop
+    {
+        int64_t debut = 0, fin = 0;          // montee [debut, fin) en pas reels ; fin = impact
+        int64_t decalAvant = 0, decalApres = 0; // le cycle se recale sur l'impact (pas de contenu = n - decalage)
+        uint32_t numero = 0;
+        bool actif = false;                  // une montee est en cours ou a venir
+        bool rotationFaite = true;
+    } drop;
+    bool gelActif = false;
+    int64_t gelDebut = 0, gelLongueur = 16;  // boucle du freeze, en pas de contenu
+    dds::drop::Temps tempsDe (const Jeu& J, int64_t n) const noexcept;
+    void reglerVie (Jeu& J) const noexcept;
+    float vieVue[4] { -1.0f, -1.0f, -1.0f, -1.0f };
+    int64_t decalageDe (int64_t n) const noexcept { return n >= drop.fin ? drop.decalApres : drop.decalAvant; }
+    int dernierCC[128] {};
+    std::array<bool, 128> tenue {}; // notes en cours (relance propre quand deux pistes tombent sur la meme note)
+
+    struct Ev
+    {
+        int sample;
+        int piste;
+        int note;
+        int vel; // 0 = note-off
+        const char* son;
+        float energie;
+        int cc = -1, ccv = 0, pt = 0;
+    };
+    static constexpr int maxEv = 2048;
+    std::array<Ev, maxEv> evs {};
+    int nbEv = 0;
+
+    // Son d'ecoute : une voix par piste
+    struct Voix
+    {
+        double phase = 0.0, phase2 = 0.0, f0 = 100.0, f1 = 100.0, f2 = 0.0, sweep = 1.0, t = 0.0;
+        float ton = 0.0f, envTon = 0.0f, decTon = 0.0f;
+        float bruit = 0.0f, envBruit = 0.0f, decBruit = 0.0f;
+        int forme = 0, filtre = 0; // forme : 0 sinus, 1 triangle, 2 carre ; filtre : 0 aucun, 1 passe-haut, 2 passe-bande
+        float g = 0.0f, k = 1.0f, ic1 = 0.0f, ic2 = 0.0f;
+        float pan = 0.5f;
+        int claque = 0; // clap : 3 petits coups
+        double tClaque = 0.0;
+        bool metal = false;          // cymbales : six carres desaccordes (facon 808) au lieu du bruit blanc
+        double phm[6] {};
+        double echelleMetal = 1.0;
+    };
+    std::array<Voix, dds::maxPistes> voix;
+    uint32_t alea = 0x12345678u;
+    droz::Smoother volumeEcoute;
+
+    // Parametres
+    std::atomic<float>* pStyle = nullptr;
+    std::atomic<float>* pIntensite = nullptr;
+    std::atomic<float>* pDensite = nullptr;
+    std::atomic<float>* pComplexite = nullptr;
+    std::atomic<float>* pSymetrie = nullptr;
+    std::atomic<float>* pEnergie = nullptr;
+    std::atomic<float>* pVariation = nullptr;
+    std::atomic<float>* pSwing = nullptr;
+    std::atomic<float>* pHumain = nullptr;
+    std::atomic<float>* pForme = nullptr;
+    std::atomic<float>* pGraine = nullptr;
+    std::atomic<float>* pDose = nullptr;
+    std::atomic<float>* pFills = nullptr;
+    std::atomic<float>* pLongueurFill = nullptr;
+    std::atomic<float>* pCanal = nullptr;
+    std::atomic<float>* pEcoute = nullptr;
+    std::atomic<float>* pVolumeEcoute = nullptr;
+    std::atomic<float>* pBascule = nullptr;
+    std::atomic<float>* pVitesse = nullptr;
+    std::atomic<float>* pVie = nullptr;
+    std::atomic<float>* pVieFills = nullptr;
+    std::atomic<float>* pVieCourbes = nullptr;
+    std::atomic<float>* pRetour = nullptr;
+    std::atomic<float>* pFreeze = nullptr;
+    std::atomic<float>* pFreezeLongueur = nullptr;
+    std::atomic<float>* pDropMontee = nullptr;
+    std::atomic<float>* pDropRespiration = nullptr;
+    std::atomic<float>* pDropIntensite = nullptr;
+    std::atomic<float>* pDropRotation = nullptr;
+    std::atomic<float>* pArcDrop = nullptr;
+    std::atomic<float>* pCanalCommandes = nullptr;
+    std::array<std::atomic<float>*, 4> pVar {}, pFill {};
+    std::array<std::atomic<float>*, dds::nbPistes> pMuet {};
+    std::array<std::atomic<float>*, dds::nbValeurs> pVal {};
+    std::array<juce::RangedAudioParameter*, dds::nbValeurs> paramVal {};
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
+};
+
+namespace ddsui
+{
+const juce::StringArray& nomsStyles();
+/** Les styles rangés par famille (sous-menus), identifiants base + rang. */
+void ajouterStylesParFamille (juce::PopupMenu& m, int base, int coche);
+const juce::StringArray& nomsFormes();
+juce::String nomPiste (const dds::Kit& kit, int v);
+/** Tempo usuel du style (BPM mini, maxi), comme RNG du prototype ; {0, 0} si inconnu. */
+std::pair<int, int> tempoUsuel (int rangStyle);
+} // namespace ddsui

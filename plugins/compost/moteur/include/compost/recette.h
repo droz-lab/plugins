@@ -3,6 +3,7 @@
 #include <array>
 
 #include "compost/accords.h"
+#include "compost/fx.h"
 #include "compost/groove.h"
 #include "compost/messages.h"
 #include "compost/lignes.h"
@@ -197,6 +198,8 @@ struct Composition
     LigneRole batterie;                        // la batterie (hauteur = note General MIDI, canal 10), vide sinon
     LigneRole nappe;                           // etape AN : la nappe (polyphonique, canal 5), vide sinon
     LigneRole contrechant;                     // etape AO : le contrechant (canal 6), vide sinon
+    LigneRole fx;                              // etape CF : les frappes FX / Transitions (canal 8), vide sinon
+    std::vector<RampeFx> rampesFx;             // etape CF : la courbe de leur CC
     // Etape AH : le motif des accents de la batterie (harmonie.accents "batterie"), pris sur le patron avant les reglages
     // de jeu et la tension (une note fantome rendue plus forte ne devient pas un accent). Vide sinon.
     MotifCompile motifAccents;

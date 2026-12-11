@@ -62,6 +62,7 @@ jobs:
       liste: ${{ steps.choix.outputs.liste }}
       matrice: ${{ steps.choix.outputs.matrice }}
       centre: ${{ steps.choix.outputs.centre }}
+      paquet: ${{ steps.choix.outputs.paquet }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,6 +107,13 @@ jobs:
             centre=$(python3 tools/droz.py centre-touche "$base")
           fi
           if [ "$CENTRE" = "true" ]; then centre=oui; fi
+          # Nom du telechargement : celui du plugin s'il est seul (Patafill-Windows), sinon plugins-Windows.
+          paquet=plugins
+          if [ -n "$liste" ] && [ "${liste#*;}" = "$liste" ]; then
+            nom=$(python3 tools/droz.py champ "$liste" nom 2>/dev/null || true)
+            [ -n "$nom" ] && paquet="${nom// /-}"
+          fi
+          echo "paquet=$paquet" >> "$GITHUB_OUTPUT"
           echo "liste=$liste" >> "$GITHUB_OUTPUT"
           echo "centre=$centre" >> "$GITHUB_OUTPUT"
           echo "Plugins a compiler : ${liste:-aucun}" >> "$GITHUB_STEP_SUMMARY"
@@ -231,9 +239,10 @@ jobs:
 
       - name: Zips
         run: |
-          mkdir -p dist
+          mkdir -p dist vst3
           while IFS= read -r vst; do
             nom=$(basename "$vst" .vst3)
+            cp -R "$vst" vst3/
             zip="$PWD/dist/${nom// /-}-${{ matrix.nom }}.zip"
             if [ "$RUNNER_OS" = "macOS" ]; then ditto -c -k --keepParent "$vst" "$zip"
             elif [ "$RUNNER_OS" = "Windows" ]; then (cd "$(dirname "$vst")" && 7z a -tzip "$(cygpath -w "$zip")" "$(basename "$vst")" > /dev/null)
@@ -296,7 +305,16 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: plugins-${{ matrix.nom }}
+          # Le telechargement pour essayer : le .vst3 seul, a poser dans le dossier VST3 (pas d'installeur).
+          name: ${{ needs.preparer.outputs.paquet }}-${{ matrix.nom }}
+          path: vst3/
+          retention-days: 30
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          # Zips et installeur, repris par la sortie (sortie.yml) pour les Releases et le Software Center.
+          name: pour-la-sortie-${{ matrix.nom }}
           path: dist/*
           retention-days: 30
           if-no-files-found: error

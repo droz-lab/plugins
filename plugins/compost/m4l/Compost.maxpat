@@ -178,9 +178,10 @@
         "Melodie",
         "Batterie",
         "Nappe",
-        "Contrechant"
+        "Contrechant",
+        "FX"
        ],
-       "parameter_mmax": 6
+       "parameter_mmax": 7
       }
      },
      "varname": "Role"
@@ -321,16 +322,17 @@
     "box": {
      "id": "tii",
      "maxclass": "newobj",
-     "text": "t i i i i",
+     "text": "t i i i i i",
      "patching_rect": [
       320,
       76,
-      60,
+      70,
       22
      ],
      "numinlets": 1,
-     "numoutlets": 4,
+     "numoutlets": 5,
      "outlettype": [
+      "int",
       "int",
       "int",
       "int",
@@ -527,6 +529,62 @@
    },
    {
     "box": {
+     "id": "estfx",
+     "maxclass": "newobj",
+     "text": "== 7",
+     "patching_rect": [
+      640,
+      90,
+      40,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "chgf",
+     "maxclass": "newobj",
+     "text": "change",
+     "patching_rect": [
+      640,
+      104,
+      50,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "int",
+      "int"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "pf",
+     "maxclass": "newobj",
+     "text": "pak 113 0.",
+     "patching_rect": [
+      640,
+      132,
+      66,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "init",
      "maxclass": "newobj",
      "text": "live.thisdevice",
@@ -628,6 +686,54 @@
      ],
      "destination": [
       "tii",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "tii",
+      4
+     ],
+     "destination": [
+      "estfx",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "estfx",
+      0
+     ],
+     "destination": [
+      "chgf",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "chgf",
+      0
+     ],
+     "destination": [
+      "pf",
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "pf",
+      0
+     ],
+     "destination": [
+      "vst",
       0
      ]
     }

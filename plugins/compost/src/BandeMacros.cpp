@@ -380,7 +380,7 @@ void BandeMacros::paint (juce::Graphics& g)
         }
         g.setColour (c::dim);
         g.strokePath (fleche, juce::PathStrokeType (1.5f));
-        g.setFont (droz::ui::caps (12.0f));
+        g.setFont (droz::ui::caps (13.0f));
         g.drawText (repliee ? droz::ui::upper (utf8 ("Macros · ") + macros.pageVue (macros.page()).nom) : juce::String ("MACROS"),
                     zoneTitre.withTrimmedLeft (16), juce::Justification::centredLeft, true);
     }
@@ -390,9 +390,9 @@ void BandeMacros::paint (juce::Graphics& g)
         {
             const auto z = cellules[static_cast<size_t> (k)];
             juce::AttributedString t;
-            t.append (macros.nomDe (k) + " ", droz::ui::body (12.0f), c::dim);
+            t.append (macros.nomDe (k) + " ", droz::ui::body (13.0f), c::dim);
             if (! macros.macro (k).cibles.empty())
-                t.append (macros.texteValeur (k), droz::ui::body (12.0f), c::text);
+                t.append (macros.texteValeur (k), droz::ui::body (13.0f), c::text);
             t.setJustification (juce::Justification::centredLeft);
             t.setWordWrap (juce::AttributedString::none);
             t.draw (g, z.toFloat());
@@ -409,13 +409,13 @@ void BandeMacros::paint (juce::Graphics& g)
             const bool apprend = macros.apprentissage() == k;
             // Etape BA1 : sous le potard, le nom d'une ligne (12, gris ; la macro prend le nom de ce qu'on lui assigne) et la
             // valeur (13, clair) ; une macro libre n'ecrit rien dessous.
-            g.setFont (droz::ui::body (12.0f));
+            g.setFont (droz::ui::body (13.0f));
             g.setColour (apprend ? c::accent : (survolee == k ? c::text : c::dim));
             const auto texteZ = z.withSizeKeepingCentre (z.getWidth(), 33);
             g.drawFittedText (macros.nomDe (k), texteZ.withHeight (16), juce::Justification::centredLeft, 1, 0.8f);
             if (! vide)
             {
-                g.setFont (droz::ui::body (13.0f));
+                g.setFont (droz::ui::body (14.0f));
                 g.setColour (c::text);
                 auto texte = macros.texteValeur (k);
                 if (mac.cibles.size() > 1)
@@ -429,9 +429,9 @@ void BandeMacros::paint (juce::Graphics& g)
     // Detail : "MACRO 3" puis son nom, ou la consigne pendant l'apprentissage.
     const auto& mac = macros.macro (detail);
     g.setColour (c::text);
-    g.setFont (droz::ui::caps (12.0f));
+    g.setFont (droz::ui::caps (13.0f));
     g.drawText (droz::ui::upper (utf8 ("Macro ") + juce::String (detail + 1)), zoneEntete.withHeight (15), juce::Justification::centredLeft);
-    g.setFont (droz::ui::body (12.0f));
+    g.setFont (droz::ui::body (13.0f));
     const bool apprend = macros.apprentissage() == detail;
     g.setColour (apprend ? c::accent : c::dim);
     g.drawFittedText (apprend ? utf8 ("Toucher un contrôle de la page…") : macros.nomDe (detail),
@@ -441,19 +441,19 @@ void BandeMacros::paint (juce::Graphics& g)
         const auto col = colonnes[static_cast<size_t> (i)];
         const auto& cible = mac.cibles[static_cast<size_t> (i)];
         const bool hote = macros.tenuParHote (cible.id);
-        g.setFont (droz::ui::body (12.0f));
+        g.setFont (droz::ui::body (13.0f));
         g.setColour (hote ? c::dim : c::text);
         g.drawFittedText (macros.nomReglage (cible.id) + (hote ? utf8 (" (hôte)") : juce::String()), col.withHeight (18).withTrimmedRight (28),
                           juce::Justification::centredLeft, 1, 0.8f);
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (12.0f));
+        g.setFont (droz::ui::caps (13.0f));
         g.drawText ("MIN", juce::Rectangle<int> (col.getX(), col.getY() + 20, 30, 14), juce::Justification::centredLeft);
         g.drawText ("MAX", juce::Rectangle<int> (col.getX(), col.getY() + 36, 30, 14), juce::Justification::centredLeft);
     }
     if (mac.cibles.empty())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (12.0f));
+        g.setFont (droz::ui::body (13.0f));
         auto z = getLocalBounds().withTrimmedLeft (zoneEntete.getRight() + 12).withRight (annuler.getX() - 24);
         g.drawFittedText (utf8 ("Aucun réglage : « Assigner », puis toucher un contrôle de la page."), z, juce::Justification::centredLeft, 2);
     }

@@ -5,5 +5,9 @@
   "type": "instrument",
   "version": "0.9.1",
   "auteur": "Zomban",
-  "description": "Biotope de courbes calees au tempo : elles pilotent les reglages d'un synthe et de ses effets charges dedans (Map : toucher un reglage cree sa courbe), evoluent dans leur famille et vivent ensemble dans des ecosystemes inspires du vivant (proie-predateur, nuee, contagion...). Sortie MIDI CC et export MIDI."
+  "description": "Biotope de courbes calees au tempo : elles pilotent les reglages d'un synthe et de ses effets charges dedans (Map : toucher un reglage cree sa courbe), evoluent dans leur famille et vivent ensemble dans des ecosystemes inspires du vivant (proie-predateur, nuee, contagion...). Sortie MIDI CC et export MIDI.",
+  "famille": "générateur MIDI",
+  "collections": [
+    "JAM"
+  ]
 }

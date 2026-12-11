@@ -226,7 +226,7 @@ int choix (Lecture& l, const Vue& o, const std::string& ou, const char* nom, std
 // Section "roles" (paliers/PALIER-3.md, 4.2 ; savoir/FORMAT.md, "La recette").
 void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* systeme, Roles& roles, int mesNum, int mesDen)
 {
-    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie", "batterie", "nappe", "contrechant" });
+    l.champsConnus (ro, "roles.", { "basse", "arpege", "melodie", "batterie", "nappe", "contrechant", "fx" });
     Vue b;
     if (! l.echoue() && l.objet (ro, "roles.", "basse", b))
     {
@@ -456,8 +456,24 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
             rc.place = static_cast<PlaceContrechant> (p);
         l.taux (co, "roles.contrechant.", "contraire", 0.0, 1.0, false, rc.contraire);
     }
+    // Etape CF (regles fx-*) : la voix FX / Transitions.
+    Vue fx;
+    if (! l.echoue() && l.objet (ro, "roles.", "fx", fx))
+    {
+        roles.fx = true;
+        auto& rf = roles.reglagesFx;
+        l.champsConnus (fx, "roles.fx.", { "jeu", "montee", "cc" });
+        if (const int j = choix (l, fx, "roles.fx.", "jeu", { "discret", "transitions", "plein" }); j >= 0)
+            rf.jeu = static_cast<JeuFx> (j);
+        l.entier (fx, "roles.fx.", "montee", false, 1, 8, rf.montee);
+        if (! l.echoue() && rf.montee != 1 && rf.montee != 2 && rf.montee != 4 && rf.montee != 8)
+            l.signaler ("roles.fx.montee", "attendu 1, 2, 4 ou 8 (mesures)");
+        l.entier (fx, "roles.fx.", "cc", false, 0, 119, rf.numero);
+        if (! l.echoue() && rf.numero != 0 && ! numeroPermis (rf.numero))
+            l.signaler ("roles.fx.cc", "attendu 0 (aucun) ou un numero de CC de 1 a 119 hors de 32 a 63");
+    }
     if (! l.echoue() && roles.aucun())
-        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\", \"batterie\", \"nappe\" ou \"contrechant\"");
+        l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\", \"batterie\", \"nappe\", \"contrechant\" ou \"fx\"");
 }
 
 // Le moteur borne une section, et la piece entiere, a 256 accords (progression.h, voix.h).
@@ -1488,6 +1504,17 @@ Composition composer (const Base& base, const Recette& lue)
             return c;
         }
     }
+    if (rec.roles.fx) // etape CF : sur la forme seule (ni accords ni autres roles)
+    {
+        auto f = composerFx (c, rec.roles.reglagesFx);
+        if (! f)
+        {
+            c.erreur = f.ligne.erreur;
+            return c;
+        }
+        c.fx = std::move (f.ligne);
+        c.rampesFx = std::move (f.rampes);
+    }
     // Etape AG : les reglages de jeu de la batterie (sans courbe de tension ; avec, ils se posent dans le bloc suivant).
     if (rec.roles.batterie && ! rec.tension && ! retouche ("batterie"))
         reglerBatterie (c.batterie, rec.roles.reglagesBatterie, std::abs (facteurMesure (rec) - 1.0) < 1.0e-9 ? static_cast<double> (rec.temps) : 0.0);
@@ -1562,6 +1589,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
         case Sorties::unCanal:
             t.push_back ({ "Compost", 0, "tout", -1 });
             if (ro.batterie) t.push_back ({ "Batterie", 9, "batterie", -1 }); // regle batterie-export : toujours le canal 10
+            if (ro.fx) t.push_back ({ "FX", 7, "fx", -1 }); // etape CF : a part comme la batterie, canal 8
             return t;
         case Sorties::roles:
             if (ro.basse) t.push_back ({ "Basse", 0, "basse", -1 });
@@ -1574,6 +1602,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
             if (ro.melodie) t.push_back ({ "Melodie", 3, "melodie", -1 });
             if (ro.nappe) t.push_back ({ "Nappe", 4, "nappe", -1 }); // etape AN : canal 5
             if (ro.contrechant) t.push_back ({ "Contrechant", 5, "contrechant", -1 }); // etape AO : canal 6
+            if (ro.fx) t.push_back ({ "FX", 7, "fx", -1 }); // etape CF : canal 8
             if (ro.batterie) t.push_back ({ "Batterie", 9, "batterie", -1 });
             return t;
         case Sorties::voixSeparees:
@@ -1589,6 +1618,7 @@ std::vector<SortieMidi> tableSorties (const Composition& c)
                 for (int v = 0; v < ro.reglagesNappe.voix; ++v)
                     t.push_back ({ "Nappe " + std::to_string (v + 1), suivant(), "nappe", v });
             if (ro.contrechant) t.push_back ({ "Contrechant", suivant(), "contrechant", -1 }); // etape AO
+            if (ro.fx) t.push_back ({ "FX", suivant(), "fx", -1 }); // etape CF
             for (const auto& x : t)
                 if (x.canal > 15)
                     return {};

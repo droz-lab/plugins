@@ -223,11 +223,23 @@ constexpr int partieBatterie = 4;
 constexpr int partieNappe = 5;
 // Etape AO : le Contrechant, septieme role, hors du reglage "partie" comme la batterie et la nappe (reglage
 // "contrechant", oui / non ; les trois s'excluent). Il sort sur le canal 6 (export du moteur : contrechant 6).
-constexpr int partieContrechant = 6, nbRoles = 7;
+constexpr int partieContrechant = 6;
+// Etape CF (chaine 8, R1) : FX / Transitions, huitieme role, hors du reglage "partie" comme les trois precedents (reglage
+// "fx", oui / non ; les quatre s'excluent). Il sort sur le canal 8 (export du moteur : fx 8), portee rythmique.
+constexpr int partieFx = 7, nbRoles = 8;
 // Etape AF : la ligne des ornements d'accords (pas un role : elle joue avec les Accords, sur leur canal). Etape AN : 6 ;
-// etape AO : 7 ; ce rang n'est garde nulle part (ni etat ni reglage).
-constexpr int partieOrnements = 7;
-constexpr int canalBatterie = 10, canalNappe = 5, canalContrechant = 6;
+// etape AO : 7 ; etape CF : 8 ; ce rang n'est garde nulle part (ni etat ni reglage).
+constexpr int partieOrnements = 8;
+constexpr int canalBatterie = 10, canalNappe = 5, canalContrechant = 6, canalFx = 8;
+// Etape CF (regles fx-*) : les reglages des FX, rangs des menus = valeurs du moteur (compost::JeuFx) ; Montee : 1, 2, 4,
+// 8 mesures (rang 0 a 3) ; Courbe : Aucune, 74 brillance, 1 modulation, 71 timbre.
+constexpr int nbJeuxFx = 3, jeuFxDefaut = 1, nbMonteesFx = 4, monteeFxDefaut = 2, nbCourbesFx = 4, courbeFxDefaut = 1;
+inline int mesuresDeMonteeFx (int rang) noexcept { return 1 << std::clamp (rang, 0, nbMonteesFx - 1); }
+inline int numeroDeCourbeFx (int rang) noexcept
+{
+    constexpr int numeros[nbCourbesFx] { 0, 74, 1, 71 }; // pas 7 ni 11 : a 0 hors des montees, ils feraient taire les FX
+    return numeros[std::clamp (rang, 0, nbCourbesFx - 1)];
+}
 // Etape AO (regles contrechant-*) : les reglages du contrechant, rangs des menus = valeurs du moteur
 // (compost::JeuContrechant, PlaceContrechant). Contraire : 0 a 100 %.
 constexpr int nbJeuxContrechant = 3, jeuContrechantDefaut = 1, nbPlacesContrechant = 2, contraireContrechantDefaut = 60;
@@ -402,6 +414,12 @@ struct Reglages
     int contrechantJeu = jeuContrechantDefaut;   // longues, complementaire, reponse
     int contrechantPlace = 0;                    // dessous, dessus
     int contrechantContraire = contraireContrechantDefaut;
+    // Etape CF : les FX (toujours calcules : un pupitre FX ou "Tous les roles" les joue), et la partie qui vient avant
+    // et apres celle-ci dans la suite de la forme (rangs dans compost::partiesConnues ; -1 : aucune).
+    int fxJeu = jeuFxDefaut;       // discret, transitions, plein
+    int fxMontee = monteeFxDefaut; // 1, 2, 4, 8 mesures
+    int fxCourbe = courbeFxDefaut; // aucune, CC 74, 1, 11, 7, 71
+    int partiePrecedente = -1, partieSuivante = -1;
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -465,6 +483,14 @@ constexpr int notesLigneMax = 1024;
 // Etape AO : le contrechant attaque au plus une fois par temps (32 mesures de 4/4 : 128) ; 512 laisse de la marge sans
 // grossir la table copiee sur la pile.
 constexpr int notesContrechantMax = 512;
+// Etape CF : les FX d'un cycle (une partie) : 30 coups de roulement par noire de mesure sur 8 mesures (12/8 etire : 480 au
+// plus) et une dizaine de frappes.
+constexpr int notesFxMax = 512, rampesFxMax = 8;
+// Une rampe de la courbe des FX (compost::RampeFx), dates en cases comme les lignes.
+struct RampeTable
+{
+    float debut = 0.0f, fin = 0.0f, de = 0.0f, a = 0.0f;
+};
 // Batterie (etape YB) : la vitesse x4 quadruple les frappes ; le plus long cycle (8 accords de 4 mesures, 32 mesures) du
 // patron le plus dense (bossa, 108 frappes par mesure a x4 : 3 456) tient.
 constexpr int notesBatterieMax = 4096;
@@ -578,6 +604,12 @@ struct Table
     // Etape AO : le contrechant (compost::composerContrechant), monophonique, memes dates en cases.
     int nbContrechant = 0;
     NoteLigne contrechant[notesContrechantMax] {};
+    // Etape CF : les FX (compost::composerFx), frappes 36 a 41, memes dates en cases ; la courbe et son CC (0 : aucun).
+    int nbFx = 0;
+    NoteLigne fx[notesFxMax] {};
+    int nbRampesFx = 0;
+    RampeTable rampesFx[rampesFxMax] {};
+    int ccFx = 0;
     char alerteBatterie[128] {}; // batterie refusee (aucun patron dans la mesure de l'hote) : vide sinon
     char infoBatterie[128] {};   // etape AL : le patron joue a la place de celui choisi (autre mesure) ; vide sinon
     double mesureLignes = 4.0;
@@ -640,6 +672,7 @@ inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
                          : partie == partieBatterie ? t.batterie
                          : partie == partieNappe ? t.nappe
                          : partie == partieContrechant ? t.contrechant
+                         : partie == partieFx ? t.fx
                          : partie == partieOrnements ? t.ornements : nullptr;
     const int nb = partie == partieBasse ? t.nbBasse
                    : partie == partieArpege ? t.nbArpege
@@ -647,8 +680,10 @@ inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
                    : partie == partieBatterie ? t.nbBatterie
                    : partie == partieNappe ? t.nbNappe
                    : partie == partieContrechant ? t.nbContrechant
+                   : partie == partieFx ? t.nbFx
                    : partie == partieOrnements ? t.nbOrnements : 0;
-    const int max = partie == partieBatterie ? notesBatterieMax : (partie == partieContrechant ? notesContrechantMax : notesLigneMax);
+    const int max = partie == partieBatterie ? notesBatterieMax
+                    : (partie == partieContrechant ? notesContrechantMax : (partie == partieFx ? notesFxMax : notesLigneMax));
     n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > max ? max : nb));
     return l;
 }

@@ -1,4 +1,5 @@
-// Interface de Compost : la fenetre : construction, placement, minuterie (decoupe de PluginEditor.cpp, etape AA).
+// Interface de Compost : la fenetre : construction, minuterie, taille, depot d'un clip (decoupe de PluginEditor.cpp,
+// etapes AA et CA : la ligne Morceau, les panneaux, le dessin et le placement sont dans Editeur*.cpp).
 #include "EditeurCommun.h"
 #include "Savoir.h"
 
@@ -23,10 +24,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     contenu.clic = [this] (juce::Point<int> position)
     {
         ouvrirPreferences (false); // etape BA1 : un clic ailleurs referme le panneau des Preferences
-        // Le nom d'un role, dans le bandeau des motifs : ses reglages s'affichent (comme un clic sur sa portee, etape AA).
-        for (int r = 0; r < compost_plugin::nbRoles; ++r)
-            if (zonesRoles[static_cast<size_t> (r)].contains (position))
-                processor.afficherRole (r);
         if (zoneMorceau.contains (position) && valeur (processor, "mode") == 0) // etape BA3 : MORCEAU replie ou deplie
             replierMorceau (! processor.morceauReplie.load());
     };
@@ -34,10 +31,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     contenu.aide = [this] (juce::Point<int> position)
     {
-        for (int r = 0; r < compost_plugin::nbRoles; ++r)
-            if (zonesRoles[static_cast<size_t> (r)].contains (position))
-                return utf8 ("Clic : les réglages de ") + utf8 (nomDuRole (r)) + utf8 (" s'affichent dessous. Le rôle joué par cette piste "
-                             "(marque orange) se choisit en haut, « joue ».");
         if (zoneMorceau.contains (position) && valeur (processor, "mode") == 0)
             return processor.morceauReplie.load() ? utf8 ("Clic : déplie le morceau (tonalité, progression, forme et parties).")
                                                   : utf8 ("Clic : replie le morceau en une ligne (la partition gagne la place).");
@@ -113,7 +106,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         joue.addItem (utf8 ("Tous les rôles"), idTousLesRoles);
         joue.setTooltip (utf8 ("Le rôle que joue cette piste : sa partie sort en MIDI, sur son canal (marque orange sur sa portée). "
                                "« Tous les rôles » : chaque rôle posé et non muet sort sur son canal (basse 1, accords 2, arpège 3, "
-                               "mélodie 4, nappe 5, contrechant 6, batterie 10), pour une seule piste qui joue tout. C'est le seul "
+                               "mélodie 4, nappe 5, contrechant 6, FX 8, batterie 10), pour une seule piste qui joue tout. C'est le seul "
                                "endroit qui le change : cliquer une portée montre seulement ses réglages. Sur un chef, un rôle sans "
                                "portée est grisé. Défaut : Accords."));
         joue.onChange = [this]
@@ -174,15 +167,18 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "Les pupitres suivent le chef. Défaut : Direct (un morceau d'avant la 0.1.11 garde Mesure).",
            { utf8 ("Direct"), utf8 ("Mesure"), utf8 ("Cycle") }); // etape BA1 : ex-"Redemarrage" (PALIER-5.md 8)
     {
-        // Taille (etape BA1, PALIER-5.md 8) : des cases 100, 125, 150, 200 % ; le coin regle entre les paliers (50 a 200 %).
+        // Taille (etape CB, R2 de Fx) : un menu, 50, 67, 75, 85, 100, 125, 150, 200 % ; le coin regle entre les paliers.
         // Une vue, pas un reglage de l'hote : la taille est gardee dans l'etat (editorWidth, editorHeight).
-        for (int k = 0; k < nbPaliersCases; ++k)
-            taille.options.add (juce::String (juce::roundToInt (paliers[premierPalierCase + k] * 100.0f)));
-        taille.curseur.setRange (0.0, nbPaliersCases - 1, 1.0);
-        taille.curseur.setDoubleClickReturnValue (true, 0.0); // double-clic : 100 %
-        taille.setTooltip (utf8 ("Taille de la fenêtre en % : 100, 125, 150 ou 200. Le coin en bas à droite règle entre les paliers, "
-                                 "de 50 à 200 % ; la taille est gardée avec le morceau. Double-clic : 100 %."));
-        taille.surChoix = [this] { choisirEchelle (paliers[premierPalierCase + taille.choisie()]); };
+        for (int k = 0; k < nbPaliers; ++k)
+            taille.addItem (juce::String (juce::roundToInt (paliers[k] * 100.0f)) + " %", k + 1);
+        taille.setTooltip (utf8 ("Taille de la fenêtre : 50 à 200 %. Le coin en bas à droite règle entre les paliers ; la taille "
+                                 "est gardée avec le morceau. Le zoom de la partition seule : - / + / Ajuster en haut à gauche "
+                                 "de la partition, ou Ctrl + molette."));
+        taille.onChange = [this]
+        {
+            if (const int id = taille.getSelectedId(); id >= 1 && id <= nbPaliers)
+                choisirEchelle (paliers[id - 1]);
+        };
         ici.addAndMakeVisible (taille);
         libelles.push_back ({ utf8 ("Taille %"), &taille, {} });
     }
@@ -265,7 +261,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         *p.apvts.getParameter ("forme"), [this] (float v) { forme.setSelectedId (juce::roundToInt (v) + 1, juce::dontSendNotification); });
     forme.onChange = [this]
     {
-        if (const int id = forme.getSelectedId(); id > 0 && id - 1 != valeur (processor, "forme"))
+        // Etape CD : la meme forme rechoisie quand elle est modifiee la remet comme dans la base.
+        if (const int id = forme.getSelectedId(); id > 0 && (id - 1 != valeur (processor, "forme") || processor.formeHorsBase()))
         {
             processor.choisirForme (id - 1);
             parties.actualiser();
@@ -310,7 +307,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     banque.addAndMakeVisible (liste); // etape BA3 : la banque flottante (ajoutee au contenu apres la partition)
     banque.titre = utf8 ("Progressions");
     ici.addAndMakeVisible (cycle);
-    cycle.setTooltip (utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle. Clic sur une portée ou son nom : ses réglages s'affichent en bas (le rôle joué ne change pas : il se choisit en haut, « joue »). Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
+    cycle.setTooltip (utf8 ("La partition : une portée par rôle, ce que chacun joue sur le cycle. Sous le nom de chaque voix : son menu de motifs et la roue de ses réglages (le rôle joué ne change pas : il se choisit en haut, « joue »). Clic sur une case : l'entendre et choisir son accord ; clic sur une note : l'entendre seule."));
     cycle.clic = [this] (int i) { ouvrirSelecteur (i); };
 
     // Bandeau du bas : les motifs de chaque role, puis les autres reglages du role choisi.
@@ -375,7 +372,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         contenu.repaint(); // la phrase a cote du curseur dit l'effet du choix courant (retour 11 du 04/12)
     };
     crans (sortie, "sortie", "Sortie",
-           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, batterie 10). Tous les "
+           "Son rôle : la partie choisie seulement, sur son canal (basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, FX 8, batterie 10). Tous les "
            "rôles : chaque rôle posé (non muet) sur son canal, ensemble, pour une seule piste qui joue tout. Défaut : Son rôle.",
            { utf8 ("Son rôle"), utf8 ("Tous les rôles") }); // etape AB2 : le nom de la question 9 (reponse a)
     curseur (ecoute, "temoin", "Écoute",
@@ -616,6 +613,23 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     curseur (contrechantContraire, "contrechant_contraire", "Contraire",
              "Combien le contrechant cherche le mouvement contraire : quand la mélodie monte, il descend, et l'inverse (les deux "
              "lignes restent indépendantes). 0 % : indifférent ; 100 % : le plus fort. Défaut : 60 %.", 44);
+    // Etape CF (regles fx-*) : les FX. Leur jeu dans le menu de la voix ; montee et courbe en facade.
+    menu (fxJeu, "fx_jeu", nullptr,
+          "Jeu des FX / Transitions, calés sur la forme : ils regardent la partie d'avant et celle d'après. Discret : un coup "
+          "inversé qui finit sur une partie plus forte (refrain, drop) et un impact grave à son entrée. Transitions : en plus, "
+          "un bruit montant sur la montée, un bruit descendant à l'entrée d'une partie plus faible (break), et un coup inversé "
+          "léger entre deux parties égales (une boucle). Plein : en plus, une montée tenue, un roulement qui double de vitesse "
+          "et un crash de bruit au drop. Frappes do1 à fa1 (36 à 41) au canal 8 : un Drum Rack d'effets. Défaut : Transitions.",
+          { { "Du plus discret au plus plein", 3 } });
+    crans (fxMontee, "fx_montee", "Montée",
+           "Longueur de la montée avant une partie plus forte, en mesures (les dernières de la partie). Une partie Montée de la "
+           "forme est une montée entière, quelle que soit sa longueur. Défaut : 4.",
+           { "1", "2", "4", "8" });
+    crans (fxCourbe, "fx_courbe", "Courbe",
+           "Le CC de la courbe des FX au canal 8 : il monte de 0 à 127 pendant la montée (le filtre s'ouvre), retombe à 0 sur "
+           "l'impact et redescend sur un bruit descendant. Aucune : pas de CC. 74 brillance (défaut), 1 modulation, 71 "
+           "timbre (pas de volume : à 0 hors des montées, il ferait taire les FX).",
+           { "Aucune", "74", "1", "71" });
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -654,7 +668,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         // Etape BA3 : cranté, dans la couleur de la voix (LookCompost::drawLinearSlider) ; son menu abrege par "...".
         g.getProperties().set ("voix", static_cast<juce::int64> (Cycle::couleurVoix (role).getARGB()));
         menuDuRole (role).getProperties().set ("abrege", true);
-        ici.addAndMakeVisible (g);
     };
     const auto glisseParEchelle = [&] (int role, const char* id, const std::vector<int>& echelle,
                                        std::unique_ptr<juce::ParameterAttachment>& attache)
@@ -700,11 +713,196 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "nappe_motif", glisses[compost_plugin::partieNappe]));
     glisse (compost_plugin::partieContrechant, "Glisser : le jeu du contrechant, de Notes longues (calme) à Réponse (bavard). Double-clic : Complémentaire.");
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "contrechant_jeu", glisses[compost_plugin::partieContrechant]));
+    glisse (compost_plugin::partieFx, "Glisser : le jeu des FX, de Discret à Plein. Double-clic : Transitions."); // etape CF
+    attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "fx_jeu", glisses[compost_plugin::partieFx]));
 
+    construirePreferences(); // etape CA : port MIDI, OSC, Preferences, menu Preset (plus bas)
+
+    const auto preparerClip = [this, &ici] (BoutonClip& bouton, int roleDuClip, const char* texte, const char* aide)
+    {
+        bouton.setButtonText (utf8 (texte));
+        bouton.setTooltip (utf8 (aide));
+        bouton.tirer = [this, &bouton, roleDuClip]
+        {
+            const auto fichier = processor.ecrireClip (roleDuClip);
+            if (fichier.existsAsFile())
+                juce::DragAndDropContainer::performExternalDragDropOfFiles ({ fichier.getFullPathName() }, false, &bouton);
+        };
+        ici.addAndMakeVisible (bouton);
+    };
+    preparerClip (clipBasse, PluginProcessor::roleBasse, "Clip",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la basse en clip (la ligne du jeu de basse, ou la voix grave "
+                  "jouée avec le motif).");
+    preparerClip (clipAccords, PluginProcessor::roleAccords, "Clip",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle des accords en clip (trois voix du haut, jouées avec le motif).");
+    preparerClip (clipArpege, PluginProcessor::roleArpege, "Clip",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de l'arpège en clip, avec ses réglages.");
+    preparerClip (clipMelodie, PluginProcessor::roleMelodie, "Clip",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la mélodie en clip, avec ses réglages.");
+    preparerClip (clipNappe, PluginProcessor::roleNappe, "Clip",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la nappe en clip, avec ses réglages.");
+    preparerClip (clipContrechant, PluginProcessor::roleContrechant, "Clip",
+                  "À tirer vers une piste MIDI du DAW : dépose le cycle du contrechant en clip, avec ses réglages.");
+    preparerClip (clipFx, PluginProcessor::roleFx, "Clip",
+                  "À tirer vers une piste MIDI du DAW (un Drum Rack d'effets) : dépose le cycle des FX en clip, frappes do1 à fa1 "
+                  "(impact 36, coup inversé 37, roulement 38, montée 39, bruit montant 40, bruit descendant 41) au canal 8, et leur "
+                  "courbe.");
+    preparerClip (clipBatterie, PluginProcessor::roleBatterie, "Clip",
+                  "À tirer vers une piste MIDI du DAW (un Drum Rack) : dépose le cycle de la batterie en clip, notes General MIDI "
+                  "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
+
+    // Etape BA2 (PALIER-5.md 8) : le Clip de chaque voix au bout de sa portee, ouverte ou repliee.
+    cycle.surVue = [this] { placerPanneauVoix(); }; // etape CB ; etape CC : le panneau de la voix suit sa ligne
+    cycle.placerClip = [this] (int role, juce::Rectangle<int> zone)
+    {
+        auto& clip = clipDuRole (role);
+        clip.setVisible (! zone.isEmpty());
+        if (! zone.isEmpty())
+            clip.setBounds (zone + cycle.getPosition()); // ajoutes apres la partition : deja par-dessus
+    };
+
+    // Le selecteur d'accords : un bandeau sous la partition, toujours la sur un chef (etape WB). Sans case choisie, la
+    // palette du mode et des emprunts ; un accord glisse sur une case la pose.
+    ici.addAndMakeVisible (selecteur);
+    selecteur.surFermeture = [this]
+    {
+        cycle.ouverte = -1;
+        contenu.repaint();
+    };
+    // Etape CC (R7) : la tete du selecteur montre ce que la voix affichee joue dans la case (notes ou frappes).
+    selecteur.notesDeCase = [this] (int role, int indice)
+    {
+        std::vector<Selecteur::NoteDeCase> notes;
+        const auto& t = processor.tableAffichee();
+        if (t.cases <= 0 || t.cases > compost_plugin::casesMax)
+            return notes;
+        for (const auto& n : cycle.ligne (role, t).notes)
+        {
+            const int k = juce::jlimit (0, t.cases - 1, static_cast<int> (n.debut + 1.0e-4f));
+            if (compost_plugin::caseDuCycle (t, k) != indice)
+                continue;
+            auto it = std::find_if (notes.begin(), notes.end(), [&n] (const auto& x) { return x.hauteur == n.hauteur; });
+            if (it != notes.end())
+                ++it->nombre;
+            else
+                notes.push_back ({ static_cast<int> (n.hauteur), 1, compost_plugin::portee::nom (n.lettre, n.alteration, n.octave) });
+        }
+        return notes;
+    };
+    construirePanneaux(); // etape CA : grille texte, banque des progressions, panneau de la case (plus bas)
+    construireSousPresets(); // etape CD : sous-presets des voix et de la forme, cadenas, parties
+    selecteur.ouvrir (-1);
+    cycle.depot = [this] (int indice, const juce::String& chiffrage)
+    {
+        // Plus tard, sur le fil de message : on est dans la fin du glisser d'un bouton que la remise a jour peut detruire.
+        juce::Component::SafePointer<PluginEditor> moi (this);
+        juce::MessageManager::callAsync ([moi, indice, chiffrage]
+        {
+            if (moi != nullptr)
+                moi->poserAccord (indice, chiffrage);
+        });
+    };
+
+    // Etape CC (R8 de Fx) : le titre de chaque voix porte son menu de motifs et la roue de ses reglages ; les reglages
+    // propres de la voix (curseur de motif, facade, "Plus", messages) passent dans un panneau flottant sous sa ligne. Le
+    // bandeau des motifs sous la partition disparait.
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+    {
+        auto& roue = roues[static_cast<size_t> (r)];
+        roue = std::make_unique<juce::ShapeButton> ("reglages", c::dim, c::text, c::text);
+        roue->setShape (compost_editeur::roue(), false, true, false);
+        roue->setTooltip (utf8 ("Réglages de ") + utf8 (nomDePortee (r)) + utf8 (" : son curseur de motif et ses réglages propres, dans un "
+                                                                                 "panneau sous sa ligne. Reclic : le fermer."));
+        roue->onClick = [this, r] { ouvrirReglages (r, ! reglagesOuvertsPour (r)); };
+        ici.addChildComponent (*roue);
+    }
+    cycle.placerTitre = [this] (int role, juce::Rectangle<int> zoneMenu, juce::Rectangle<int> zoneRoue)
+    {
+        auto& boite = menuDuRole (role);
+        auto& roue = *roues[static_cast<size_t> (role)];
+        const bool montre = ! zoneMenu.isEmpty();
+        boite.setVisible (montre);
+        roue.setVisible (montre);
+        // Etape CD (R4) : le cadenas de la voix au bout de son menu, sur un chef (la banque principale s'y pose).
+        auto& cad = cadenasDuRole (role);
+        const bool cadenasVu = montre && valeur (processor, "mode") == 0;
+        cad.setVisible (cadenasVu);
+        if (cadenasVu)
+        {
+            cad.setBounds (zoneMenu.removeFromRight (20).withSizeKeepingCentre (18, 18) + cycle.getPosition());
+            zoneMenu.removeFromRight (4);
+        }
+        zonesRoles[static_cast<size_t> (role)] = montre ? zoneMenu + cycle.getPosition() : juce::Rectangle<int>();
+        if (montre)
+        {
+            boite.setBounds (zoneMenu + cycle.getPosition());
+            roue.setBounds (zoneRoue + cycle.getPosition());
+        }
+    };
+    {
+        fermerVoix.setButtonText ("x");
+        fermerVoix.setTooltip (utf8 ("Ferme les réglages de la voix (rien ne change)."));
+        fermerVoix.onClick = [this] { ouvrirReglages (processor.roleAfficheVu(), false); };
+        panneauVoix.addAndMakeVisible (fermerVoix);
+        for (auto& g : glisses)
+            panneauVoix.addChildComponent (g);
+        juce::Component* propres[] = { &texture, &communes, &communesBasse, &basseApproche, &arpegeVitesse, &arpegeOctaves, &arpegeGate,
+                                       &arpegeRedemarrage, &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme,
+                                       &melodiePassage, &melodieSilences, &melodieLiees, &melodieGlide, &accords, &sons, &duree, &rythme,
+                                       &gateAccords, &ornementType, &ornements, &batterieBasseKick, &batterieRemplissage, &batterieVitesse,
+                                       &batterieSwing, &batterieFantomes, &batterieOuverture, &accordsAccents, &melodieAccents,
+                                       &nappeVoix, &nappeOuverture, &nappePlace, &contrechantPlace, &contrechantContraire,
+                                       &fxMontee, &fxCourbe, // etape CF
+                                       &melodieBend, &plus, &boutonCC };
+        for (auto* x : propres)
+            panneauVoix.addChildComponent (*x);
+        for (int r = 0; r < compost_plugin::rolesMessages; ++r)
+        {
+            panneauVoix.addChildComponent (ccCourbe[static_cast<size_t> (r)]);
+            panneauVoix.addChildComponent (ccNumero[static_cast<size_t> (r)]);
+            panneauVoix.addChildComponent (ccDucking[static_cast<size_t> (r)]);
+        }
+        panneauVoix.dessus = [this] (juce::Graphics& g)
+        {
+            if (! zonePhrase.isEmpty()) // ce que fait la conduite des voix choisie, en clair (retour 11 de Fx du 04/12)
+            {
+                g.setColour (c::dim);
+                g.setFont (droz::ui::body (13.0f));
+                g.drawFittedText (phraseConduite(), zonePhrase, juce::Justification::centredLeft, 3);
+            }
+        };
+        ici.addChildComponent (panneauVoix);
+    }
+
+    // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
+    setLookAndFeel (&look);
+
+    // Lire la taille gardee AVANT setResizeLimits (docs/PIEGES.md, Interface). Rapport fixe : la page se met a l'echelle.
+    const auto depart = tailleDepart (processor.editorWidth.load(), processor.editorHeight.load());
+    setResizable (true, true);
+    setResizeLimits (largeurMin, hauteurMin, juce::roundToInt (largeurBase * echelleMax), juce::roundToInt (hauteurBase * echelleMax));
+    if (auto* contrainte = getConstrainer())
+        contrainte->setFixedAspectRatio (static_cast<double> (largeurBase) / static_cast<double> (hauteurBase));
+    contenu.placer = [this] { placer(); };
+    setSize (depart.x, depart.y);
+    ready = true;
+    processor.editorWidth = getWidth();
+    processor.editorHeight = getHeight();
+
+    dernierEtat = etat();
+    adapter();
+    releverTaille();
+    startTimerHz (10);
+}
+
+// Etape CA (decoupe du constructeur) : port MIDI virtuel, sortie OSC, panneau des Preferences, menu et panneau Preset.
+void PluginEditor::construirePreferences()
+{
+    auto& ici = contenu;
     // Port MIDI virtuel (etape J) : propre a l'instance.
     port.setTooltip (utf8 ("Envoie aussi la sortie de cette instance sur un port MIDI du système (sous Windows : un "
                            "bouclage de Windows MIDI Services, à créer avant). Dans Live, chaque piste de son écoute ce port "
-                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
+                           "sur son canal : basse 1, accords 2, arpège 3, mélodie 4, nappe 5, contrechant 6, FX 8, batterie 10 (Sortie : Tous les rôles). Essai : le retard "
                            "n'est pas compensé et l'export hors temps réel ne passe pas par le port. Défaut : Coupé."));
     port.onChange = [this]
     {
@@ -863,6 +1061,25 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         };
         ici.addAndMakeVisible (boutonPreset);
         libelles.push_back ({ utf8 ("Preset"), &boutonPreset, {} });
+        // Etape CE2 (CHAINE-8.md, R4) : le titre au centre ouvre la banque principale en grand menu, classe par familles.
+        titre.setButtonText ("Compost");
+        titre.setTooltip (utf8 ("Banque principale : environ 45 presets, trois par esthétique, classés par familles (du plus lent au "
+                                "plus rapide, tempo conseillé à droite). Un preset principal pose d'un coup le motif de chaque voix, "
+                                "les voix coupées, le style, la tonalité, la forme et la grille, qui vont ensemble. Le curseur "
+                                "« Banque principale » (ligne Morceau) les parcourt cran par cran. Sur le chef."));
+        titre.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        titre.onClick = [this]
+        {
+            auto menu = menuBanquePrincipale();
+            menu.setLookAndFeel (&getLookAndFeel());
+            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&titre),
+                                [garde = juce::Component::SafePointer<PluginEditor> (this)] (int id)
+                                {
+                                    if (garde != nullptr && id > 0)
+                                        garde->choisirPrincipal (id - 1);
+                                });
+        };
+        ici.addAndMakeVisible (titre);
         nomPreset.setFont (droz::ui::body (14.0f));
         nomPreset.setColour (juce::TextEditor::backgroundColourId, c::background);
         nomPreset.setColour (juce::TextEditor::outlineColourId, c::line);
@@ -913,53 +1130,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             contenu.repaint();
         };
     }
+}
 
-    const auto preparerClip = [this, &ici] (BoutonClip& bouton, int roleDuClip, const char* texte, const char* aide)
-    {
-        bouton.setButtonText (utf8 (texte));
-        bouton.setTooltip (utf8 (aide));
-        bouton.tirer = [this, &bouton, roleDuClip]
-        {
-            const auto fichier = processor.ecrireClip (roleDuClip);
-            if (fichier.existsAsFile())
-                juce::DragAndDropContainer::performExternalDragDropOfFiles ({ fichier.getFullPathName() }, false, &bouton);
-        };
-        ici.addAndMakeVisible (bouton);
-    };
-    preparerClip (clipBasse, PluginProcessor::roleBasse, "Clip",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la basse en clip (la ligne du jeu de basse, ou la voix grave "
-                  "jouée avec le motif).");
-    preparerClip (clipAccords, PluginProcessor::roleAccords, "Clip",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle des accords en clip (trois voix du haut, jouées avec le motif).");
-    preparerClip (clipArpege, PluginProcessor::roleArpege, "Clip",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle de l'arpège en clip, avec ses réglages.");
-    preparerClip (clipMelodie, PluginProcessor::roleMelodie, "Clip",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la mélodie en clip, avec ses réglages.");
-    preparerClip (clipNappe, PluginProcessor::roleNappe, "Clip",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle de la nappe en clip, avec ses réglages.");
-    preparerClip (clipContrechant, PluginProcessor::roleContrechant, "Clip",
-                  "À tirer vers une piste MIDI du DAW : dépose le cycle du contrechant en clip, avec ses réglages.");
-    preparerClip (clipBatterie, PluginProcessor::roleBatterie, "Clip",
-                  "À tirer vers une piste MIDI du DAW (un Drum Rack) : dépose le cycle de la batterie en clip, notes General MIDI "
-                  "sur le canal 10 (kick 36, caisse claire 38, charley 42...).");
-
-    // Etape BA2 (PALIER-5.md 8) : le Clip de chaque voix au bout de sa portee, ouverte ou repliee.
-    cycle.placerClip = [this] (int role, juce::Rectangle<int> zone)
-    {
-        auto& clip = clipDuRole (role);
-        clip.setVisible (! zone.isEmpty());
-        if (! zone.isEmpty())
-            clip.setBounds (zone + cycle.getPosition()); // ajoutes apres la partition : deja par-dessus
-    };
-
-    // Le selecteur d'accords : un bandeau sous la partition, toujours la sur un chef (etape WB). Sans case choisie, la
-    // palette du mode et des emprunts ; un accord glisse sur une case la pose.
-    ici.addAndMakeVisible (selecteur);
-    selecteur.surFermeture = [this]
-    {
-        cycle.ouverte = -1;
-        contenu.repaint();
-    };
+// Etape CA (decoupe du constructeur) : les panneaux flottants par-dessus la partition (grille texte, banque des
+// progressions, reglages de la case), ajoutes apres elle.
+void PluginEditor::construirePanneaux()
+{
+    auto& ici = contenu;
     // Etape BA3 (PALIER-5.md 8) : les panneaux flottants passent par-dessus la partition (ajoutes apres elle) : les
     // reglages de la case ouverte, sous son chiffrage ; la banque de progressions, ouverte par le bouton Progression.
     // Etape BB (CHAINE-7.md ; regle grille-texte) : la grille texte, sous la partition (chef seulement).
@@ -1000,18 +1177,30 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 montrerRefusGrille();
             }
         };
-        ici.addChildComponent (grilleTexte);
+        // Etape CB (question 2 de Fx, reponse b) : la grille dans un panneau flottant, comme les Preferences.
+        panneauGrille.titre = utf8 ("Grille du cycle");
+        panneauGrille.dessus = [this] (juce::Graphics& g)
+        {
+            if (grilleRefus.isVisible())
+                return;
+            g.setColour (c::dim);
+            g.setFont (droz::ui::body (13.0f));
+            g.drawFittedText (utf8 ("Une barre | sépare les mesures. Entrée : poser la grille ; Échap : revenir au cycle joué."),
+                              aideGrille, juce::Justification::centredLeft, 1, 0.85f);
+        };
+        panneauGrille.addChildComponent (grilleTexte);
+        ici.addChildComponent (panneauGrille);
         boutonGrille.setButtonText (utf8 ("Grille"));
         boutonGrille.setTooltip (utf8 ("La grille du cycle en texte (i VI | III VII | iv | V) : l'ouvrir pour la lire, la copier ou "
                                        "taper une autre grille. Entrée la pose, Échap la referme."));
         boutonGrille.onClick = [this] { ouvrirGrille (! grilleOuverte); };
         ici.addChildComponent (boutonGrille);
-        grilleRefus.setFont (droz::ui::body (12.0f));
+        grilleRefus.setFont (droz::ui::body (13.0f));
         grilleRefus.setColour (juce::Label::textColourId, c::text);
         grilleRefus.setColour (juce::Label::backgroundColourId, c::panel);
         grilleRefus.setMinimumHorizontalScale (0.8f);
         grilleRefus.setJustificationType (juce::Justification::centredLeft);
-        ici.addChildComponent (grilleRefus);
+        panneauGrille.addChildComponent (grilleRefus);
     }
     ici.addChildComponent (selecteur.panneauCase());
     selecteur.surPanneau = [this] { placerPanneauCase(); };
@@ -1022,12 +1211,17 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         progression.onClick = [this] { ouvrirBanque (! banque.isVisible()); };
         ici.addAndMakeVisible (progression);
         libelles.push_back ({ utf8 ("Progression"), &progression, {} });
-        presets.setRange (1.0, 2.0, 1.0);
+        // Etape CE2 (CHAINE-8.md, R4) : le curseur Presets devient la banque principale, un cran par preset principal,
+        // du plus lent au plus rapide (reponse 2 b de Fx) ; lacher le curseur pose le preset (tous les roles).
+        presets.setRange (1.0, juce::jmax (2.0, static_cast<double> (PluginProcessor::banquePrincipale().size())), 1.0);
         presets.setSliderSnapsToMousePosition (true);
-        presets.setTooltip (utf8 ("Presets : un cran par progression de la banque, de la plus courante (à gauche) à la plus rare. "
-                                  "Glisser ou cliquer en choisit une (comme recliquer sa ligne dans la banque) ; le dé en tire une "
-                                  "voisine. L'hôte garde le réglage « Commune → Rare ». Double-clic : la plus courante."));
-        presets.setDoubleClickReturnValue (true, 1.0); // double-clic : la plus courante
+        presets.setTooltip (utf8 ("Banque principale : un cran par preset principal, du tempo le plus lent (à gauche) au plus "
+                                  "rapide. Chaque cran change de style : il pose d'un coup le motif de chaque voix, les voix coupées, "
+                                  "la tonalité, la forme et la grille, qui vont ensemble. Le tempo est conseillé (l'hôte garde le "
+                                  "sien). Clic sur le titre, en haut au centre : tous les presets, classés par familles. "
+                                  "Double-clic : le premier."));
+        presets.setDoubleClickReturnValue (true, 1.0); // double-clic : le premier cran
+        presets.setScrollWheelEnabled (false); // relecture CE2 : un tour de molette ne pose pas un preset entier
         presets.onDragStart = [this] { presetsDeLUtilisateur = true; };
         presets.onDragEnd = [this]
         {
@@ -1041,7 +1235,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             contenu.repaint (zoneTextePresets);
         };
         ici.addAndMakeVisible (presets);
-        libelles.push_back ({ utf8 ("Presets"), &presets, {} });
+        libelles.push_back ({ utf8 ("Banque principale"), &presets, {} });
         fermeur.surClicBanque = [this] (const juce::MouseEvent& e)
         {
             auto* x = e.eventComponent;
@@ -1049,37 +1243,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 ouvrirBanque (false);
         };
     }
-    selecteur.ouvrir (-1);
-    cycle.depot = [this] (int indice, const juce::String& chiffrage)
-    {
-        // Plus tard, sur le fil de message : on est dans la fin du glisser d'un bouton que la remise a jour peut detruire.
-        juce::Component::SafePointer<PluginEditor> moi (this);
-        juce::MessageManager::callAsync ([moi, indice, chiffrage]
-        {
-            if (moi != nullptr)
-                moi->poserAccord (indice, chiffrage);
-        });
-    };
-
-    // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
-    setLookAndFeel (&look);
-
-    // Lire la taille gardee AVANT setResizeLimits (docs/PIEGES.md, Interface). Rapport fixe : la page se met a l'echelle.
-    const auto depart = tailleDepart (processor.editorWidth.load(), processor.editorHeight.load());
-    setResizable (true, true);
-    setResizeLimits (largeurMin, hauteurMin, juce::roundToInt (largeurBase * echelleMax), juce::roundToInt (hauteurBase * echelleMax));
-    if (auto* contrainte = getConstrainer())
-        contrainte->setFixedAspectRatio (static_cast<double> (largeurBase) / static_cast<double> (hauteurBase));
-    contenu.placer = [this] { placer(); };
-    setSize (depart.x, depart.y);
-    ready = true;
-    processor.editorWidth = getWidth();
-    processor.editorHeight = getHeight();
-
-    dernierEtat = etat();
-    adapter();
-    releverTaille();
-    startTimerHz (10);
 }
 
 PluginEditor::~PluginEditor()
@@ -1149,7 +1312,7 @@ void PluginEditor::poserAccord (int indice, const juce::String& chiffrage)
         selecteur.dire (erreur);
 }
 
-juce::ComboBox& PluginEditor::menuDuRole (int role) noexcept
+MenuSousPresets& PluginEditor::menuDuRole (int role) noexcept
 {
     switch (role)
     {
@@ -1159,6 +1322,7 @@ juce::ComboBox& PluginEditor::menuDuRole (int role) noexcept
         case compost_plugin::partieBatterie: return batteriePatron;
         case compost_plugin::partieNappe: return nappeMotif;
         case compost_plugin::partieContrechant: return contrechantJeu;
+        case compost_plugin::partieFx: return fxJeu;
         default: return motif;
     }
 }
@@ -1173,6 +1337,7 @@ juce::Button& PluginEditor::clipDuRole (int role) noexcept
         case compost_plugin::partieBatterie: return clipBatterie;
         case compost_plugin::partieNappe: return clipNappe;
         case compost_plugin::partieContrechant: return clipContrechant;
+        case compost_plugin::partieFx: return clipFx;
         default: return clipAccords;
     }
 }
@@ -1195,291 +1360,6 @@ void PluginEditor::nouvelleGraine()
     param->beginChangeGesture();
     param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (suivante)));
     param->endChangeGesture();
-}
-
-// Etape BA3 (PALIER-5.md 8) ----------------------------------------------------------------------------------------
-juce::String PluginEditor::textePresets() const
-{
-    const int n = liste.nbLignes();
-    if (n <= 0)
-        return utf8 ("– / –");
-    const int jouee = liste.ligneJouee();
-    return (jouee >= 0 ? juce::String (jouee + 1) : utf8 ("rare")) + " / " + juce::String (n);
-}
-
-bool PluginEditor::releverProgression()
-{
-    const auto grille = cycle.grilleAffichee();
-    if (grille == grilleVue && progression.getButtonText().isNotEmpty())
-        return false;
-    grilleVue = grille;
-    const int avant = progression.largeurVoulue();
-    progression.setButtonText (grille.isNotEmpty() ? grille : utf8 ("…"));
-    progression.repaint();
-    // Le bouton prend la largeur de sa grille (120 a 260) : la ligne ne se replace que si cette largeur change.
-    return juce::jlimit (120, 260, avant) != juce::jlimit (120, 260, progression.largeurVoulue());
-}
-
-// Etape BB ------------------------------------------------------------------------------------------------------------
-void PluginEditor::ouvrirGrille (bool ouvrir)
-{
-    grilleOuverte = ouvrir && valeur (processor, "mode") == 0;
-    if (! grilleOuverte)
-    {
-        grilleMessage.clear();
-        grilleTexte.giveAwayKeyboardFocus();
-    }
-    placer();
-    if (grilleOuverte)
-    {
-        ouvrirBanque (false); // la banque couvrirait le message d'un refus
-        grilleCycleVue.clear(); // relu du cycle joue a l'ouverture
-        releverGrille();
-        grilleTexte.grabKeyboardFocus(); // Echap et Entree vont au champ
-        grilleTexte.moveCaretToEnd();
-    }
-    montrerRefusGrille();
-    contenu.repaint();
-}
-
-void PluginEditor::montrerRefusGrille()
-{
-    grilleRefus.setText (grilleMessage.isNotEmpty() ? utf8 ("Grille refusée : ") + grilleMessage : juce::String(), juce::dontSendNotification);
-    grilleRefus.setVisible (grilleOuverte && grilleMessage.isNotEmpty());
-    // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat.
-    boutonGrille.setButtonText (grilleOuverte ? utf8 ("Fermer") : utf8 ("Grille"));
-}
-
-void PluginEditor::releverGrille()
-{
-    if (! grilleTexte.isVisible())
-        return;
-    const auto texte = processor.grilleTexte();
-    if (texte == grilleCycleVue)
-        return;
-    grilleCycleVue = texte;
-    // Pendant la frappe, le texte tape reste : le cycle ne le remplace qu'une fois la grille posee ou abandonnee.
-    if (! grilleTexte.hasKeyboardFocus (true))
-        grilleTexte.setText (texte, juce::dontSendNotification);
-}
-
-void PluginEditor::poserGrilleTexte()
-{
-    // Entree sur la grille telle que le cycle la joue : rien a poser (les cases libres le restent, la duree aussi).
-    if (grilleTexte.getText().trim() == grilleCycleVue.trim())
-    {
-        grilleMessage.clear();
-        grilleTexte.giveAwayKeyboardFocus();
-        montrerRefusGrille();
-        return;
-    }
-    juce::String erreur;
-    int position = 0;
-    if (processor.appliquerGrille (grilleTexte.getText(), erreur, position))
-    {
-        grilleMessage.clear();
-        grilleCycleVue.clear(); // la minuterie reecrit la grille depuis le cycle recompose
-        grilleTexte.giveAwayKeyboardFocus();
-    }
-    else
-    {
-        grilleMessage = erreur;
-        if (position > 0)
-            grilleTexte.setCaretPosition (position - 1);
-    }
-    montrerRefusGrille();
-}
-
-void PluginEditor::releverPresets()
-{
-    // Le curseur suit la banque (une progression par cran) et la ligne jouee ; rien pendant que l'utilisateur le tient.
-    if (presetsDeLUtilisateur || presets.isMouseButtonDown())
-        return;
-    const int n = liste.nbLignes();
-    const int jouee = liste.ligneJouee();
-    presets.setEnabled (n > 1);
-    if (n > 1 && presets.getMaximum() != static_cast<double> (n))
-        presets.setRange (1.0, static_cast<double> (n), 1.0);
-    if (n > 1)
-    {
-        presetsDeLUtilisateur = true; // ce n'est pas un geste : pas de choix
-        presets.setValue (jouee >= 0 ? static_cast<double> (jouee + 1) : static_cast<double> (n), juce::dontSendNotification);
-        presetsDeLUtilisateur = false;
-    }
-    const auto texte = textePresets();
-    if (texte != presetsVus)
-    {
-        presetsVus = texte;
-        contenu.repaint (zoneTextePresets);
-    }
-}
-
-void PluginEditor::choisirPreset()
-{
-    const int k = juce::roundToInt (presets.getValue()) - 1;
-    if (k >= 0 && k < liste.nbLignes() && k != liste.ligneJouee())
-    {
-        // Viser une progression (clic, glisser, molette, clavier) : la graine revient a 0, comme Commune -> Rare.
-        if (valeur (processor, "graine") != 0)
-            if (auto* param = processor.apvts.getParameter ("graine"))
-            {
-                param->beginChangeGesture();
-                param->setValueNotifyingHost (0.0f);
-                param->endChangeGesture();
-            }
-        liste.choisir (k);
-    }
-    releverPresets();
-}
-
-void PluginEditor::ouvrirBanque (bool ouvrir)
-{
-    if (ouvrir && valeur (processor, "mode") != 0)
-        ouvrir = false;
-    if (ouvrir == banque.isVisible())
-        return;
-    if (ouvrir)
-    {
-        ouvrirPreferences (false);
-        liste.relever();
-    }
-    banque.setVisible (ouvrir);
-    if (ouvrir)
-    {
-        banque.toFront (false);
-        if (panneauPrefs.isVisible())
-            panneauPrefs.toFront (false);
-    }
-    contenu.repaint();
-}
-
-void PluginEditor::replierMorceau (bool replie)
-{
-    processor.morceauReplie = replie;
-    if (replie)
-        ouvrirBanque (false);
-    placer();
-    contenu.repaint();
-}
-
-juce::String PluginEditor::resumeMorceau() const
-{
-    // Ligne Morceau repliee : la tonalite, la progression, la forme et la partie jouee, en une phrase.
-    juce::String t;
-    t << tonique.getText() << " " << gamme.getText().toLowerCase();
-    if (grilleVue.isNotEmpty())
-        t << utf8 ("  ·  ") << grilleVue;
-    t << utf8 ("  ·  ") << forme.getText();
-    if (const int j = parties.caseJouee(); j >= 0)
-        t << utf8 ("  ·  ") << parties.nomCase (j);
-    return t;
-}
-
-void PluginEditor::placerPanneauCase()
-{
-    // Sous le chiffrage de la case ouverte, aligne sur elle, sans sortir de la partition (rien ne bouge dessous).
-    auto& panneau = selecteur.panneauCase();
-    const int i = selecteur.indice();
-    if (i < 0 || valeur (processor, "mode") != 0)
-    {
-        panneau.setVisible (false);
-        enAvant = false;
-        return;
-    }
-    auto zone = cycle.zoneChiffrageDe (i);
-    if (zone.isEmpty())
-        zone = { 0, 0, cycle.getWidth(), 30 };
-    zone += cycle.getPosition();
-    const auto partition = cycle.getBounds();
-    const int x = juce::jlimit (partition.getX(), juce::jmax (partition.getX(), partition.getRight() - panneau.getWidth()), zone.getX());
-    panneau.setTopLeftPosition (x, zone.getBottom() + 2);
-    if (! panneau.isVisible() || ! enAvant)
-    {
-        // Par-dessus la partition (une fois, a l'ouverture) ; la banque et les Preferences restent au-dessus de lui.
-        panneau.setVisible (true);
-        panneau.toFront (false);
-        if (banque.isVisible())
-            banque.toFront (false);
-        if (panneauPrefs.isVisible())
-            panneauPrefs.toFront (false);
-        enAvant = true;
-    }
-}
-
-void PluginEditor::basculerStyle (int k)
-{
-    // Une etiquette : 100 % <-> 0 %. Un poids partiel (un etat d'avant, "un peu de" a 35 %, ou une automation) compte
-    // comme allume : le clic l'eteint.
-    if (k < 0 || k >= compost_plugin::nbStylesPeses)
-        return;
-    if (auto* param = processor.apvts.getParameter (compost_plugin::idsPoids[k]))
-    {
-        const bool allume = processor.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load() > 0.005f;
-        param->beginChangeGesture();
-        param->setValueNotifyingHost (param->convertTo0to1 (allume ? 0.0f : 1.0f));
-        param->endChangeGesture();
-    }
-    releverStyles();
-    releverFormes();
-}
-
-void PluginEditor::releverStyles()
-{
-    // Les etiquettes montrent les poids tels qu'ils sont (automation, emplacement, etat) : allumee si le poids n'est pas
-    // nul ; un poids partiel le dit dans son texte ("Latin 35 %").
-    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
-    {
-        const int w = juce::roundToInt (processor.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load() * 100.0f);
-        auto& b = etiquettes[static_cast<size_t> (k)];
-        b.setToggleState (w > 0, juce::dontSendNotification);
-        const auto texte = w > 0 && w < 100 ? nomEtiquette (k) + " " + juce::String (w) + " %" : nomEtiquette (k);
-        if (b.getButtonText() != texte)
-            b.setButtonText (texte);
-    }
-}
-
-void PluginEditor::releverJoue()
-{
-    // Le menu "joue" montre le role de la piste ; sur un chef, un role sans portee est grise (on ne joue pas un role
-    // retire : sa portee se remet par "+").
-    const int role = processor.roleDeLaPiste();
-    const int posees = valeur (processor, "mode") == 0 ? processor.porteesVues() : toutesLesPortees;
-    if (posees != porteesJoueVues || role != joueVu)
-    {
-        porteesJoueVues = posees;
-        for (int r = 0; r < compost_plugin::nbRoles; ++r)
-            joue.setItemEnabled (r + 1, (posees & (1 << r)) != 0 || r == role);
-    }
-    // Etape BA1 : "Tous les roles" quand la piste envoie tous les roles (reglage sortie).
-    const int voulu = valeur (processor, "sortie") == 1 ? idTousLesRoles : role + 1;
-    if (role != joueVu || joue.getSelectedId() != voulu)
-        joue.setSelectedId (voulu, juce::dontSendNotification);
-    joueVu = role;
-}
-
-void PluginEditor::releverFormes()
-{
-    // Le menu des formes, de la plus courante a la plus rare, celles des styles allumes d'abord (regle
-    // forme-filtre-style) ; refait seulement quand cet ordre change.
-    if (const auto e = empreintePoids (processor); e == poidsDesFormes && forme.getNumItems() > 0)
-        return;
-    else
-        poidsDesFormes = e;
-    const auto& base = compost_plugin::baseEmbarquee();
-    std::vector<std::pair<std::string, double>> poids;
-    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
-        poids.emplace_back (compost_plugin::stylesPeses[k], processor.apvts.getRawParameterValue (compost_plugin::idsPoids[k])->load());
-    const auto classees = compost::formesClassees (base, poids);
-    juce::String cle;
-    for (const auto* f : classees)
-        cle << f->numero << ",";
-    if (cle == formesVues && forme.getNumItems() > 0)
-        return;
-    formesVues = cle;
-    forme.clear (juce::dontSendNotification);
-    for (const auto* f : classees)
-        forme.addItem (compost_plugin::accentuer (f->nom), f->numero + 1);
-    forme.setSelectedId (valeur (processor, "forme") + 1, juce::dontSendNotification);
 }
 
 juce::String PluginEditor::etat() const
@@ -1617,8 +1497,32 @@ void PluginEditor::releverTonalite()
     tonique.setEnabled (! voisin);
     gamme.setEnabled (! voisin);
     tonalite.setEnabled (! principale);
-    passage.setEnabled (compost_plugin::partieModule (r));
-    juce::String texte = utf8 (principale ? "Tonalité : cette partie donne le ton principal" : "Tonalité de cette partie");
+    const bool module = compost_plugin::partieModule (r);
+    passage.setEnabled (module);
+    // Etape CB (question de Fx du 09/12) : grises par choix, pas en attente. L'etat se lit sur le controle (intitule et
+    // info-bulle) : la partie principale donne le ton ; le Passage ne sert qu'a une partie qui change de ton.
+    const auto bulleTonalite = principale ? utf8 ("Grisée exprès : la partie principale (la première de la forme) donne le ton du "
+                                                  "morceau, réglé par la Tonique et le Mode. Choisissez une autre partie pour lui "
+                                                  "donner un ton voisin.")
+                                          : utf8 ("Tonalité de la partie jouée : Réglée (la Tonique et le Mode) ou un ton voisin du "
+                                                  "ton principal (dominante, relatif, homonyme, un demi-ton ou un ton au-dessus). "
+                                                  "Défaut : Réglée.");
+    if (tonalite.getTooltip() != bulleTonalite)
+        tonalite.setTooltip (bulleTonalite);
+    const auto bullePassage = module ? utf8 ("Comment la partie entre dans son ton et en sort : Pivot, Dominante secondaire ou "
+                                             "Directe. Défaut : Pivot.")
+                                     : utf8 ("Grisé exprès : le Passage ne sert qu'à une partie qui change de ton. Donnez-lui "
+                                             "d'abord une Tonalité voisine.");
+    if (passage.getTooltip() != bullePassage)
+        passage.setTooltip (bullePassage);
+    const auto textePassage = utf8 (module ? "Passage" : "Passage (sans)");
+    for (auto& l : libelles)
+        if (l.controle == &passage && l.texte != textePassage)
+        {
+            l.texte = textePassage;
+            repaint();
+        }
+    juce::String texte = utf8 (principale ? "Tonalité : partie principale, elle donne le ton" : "Tonalité de cette partie");
     if (voisin && r.tonique >= 0 && r.tonique < 12 && r.gamme >= 0 && r.gamme < compost_plugin::nbModes)
         texte << " : " << PluginProcessor::nomsDesNotes()[r.tonique] << " " << PluginProcessor::nomsDesModes()[r.gamme].toLowerCase();
     if (texte == derniereTonalite)
@@ -1645,6 +1549,9 @@ void PluginEditor::timerCallback()
     macros.actualiser();
     releverTaille();
     cycle.actualiser(); // portees posees, table : les boutons des portees suivent
+    if (reglagesOuverts)
+        placerPanneauVoix(); // etape CC : le panneau suit la ligne de sa voix
+    selecteur.suivreRole(); // etape CC : la tete du selecteur suit la voix affichee
 
     if (valeur (processor, "mode") != dernierMode || processor.roleAfficheVu() != dernierePartie
         || processor.plusOuverts.load() != dernierPlus)
@@ -1668,8 +1575,8 @@ void PluginEditor::timerCallback()
             resumeVu = r;
             contenu.repaint (zoneResume);
         }
-    if (forme.getSelectedId() != valeur (processor, "forme") + 1)
-        forme.setSelectedId (valeur (processor, "forme") + 1, juce::dontSendNotification);
+    // Etape CD : le menu de la forme et ceux des voix disent "(modifié)" (et le nom du sous-preset rappele).
+    releverSousPresets();
     releverPorts (false); // la liste des ports n'est relue qu'a l'ouverture du menu (pas d'enumeration en boucle)
     releverOsc(); // etape BG : etat relu, preset, autre instance de la meme fenetre
 
@@ -1713,19 +1620,20 @@ void PluginEditor::paint (juce::Graphics& g)
 
 void PluginEditor::releverTaille()
 {
-    // Les cases de Taille montrent le palier courant ; une taille reglee au coin entre deux paliers n'en allume aucune.
+    // Le menu Taille montre le palier courant ; une taille reglee au coin entre deux paliers : son pourcentage, sans choix.
     int palier = -1;
-    for (int k = 0; k < nbPaliersCases; ++k)
-        if (std::abs (echelle() - paliers[premierPalierCase + k]) < 0.01f)
+    for (int k = 0; k < nbPaliers; ++k)
+        if (std::abs (echelle() - paliers[k]) < 0.006f)
             palier = k;
-    const bool sans = palier < 0;
-    if (! sans && taille.choisie() != palier)
-        taille.curseur.setValue (palier, juce::dontSendNotification);
-    if (sans != taille.sansChoix || palier != tailleVue)
+    const int pourcent = juce::roundToInt (echelle() * 100.0f);
+    const int vu = palier >= 0 ? palier : 1000 + pourcent;
+    if (vu != tailleVue)
     {
-        taille.sansChoix = sans;
-        tailleVue = palier;
-        taille.repaint();
+        tailleVue = vu;
+        if (palier >= 0)
+            taille.setSelectedId (palier + 1, juce::dontSendNotification);
+        else
+            taille.setText (juce::String (pourcent) + " %", juce::dontSendNotification);
     }
 }
 
@@ -1738,1054 +1646,12 @@ void PluginEditor::PanneauPrefs::paint (juce::Graphics& g)
     g.setColour (c::line);
     g.drawRoundedRectangle (z.reduced (0.5f), 3.0f, 1.0f);
     g.setColour (c::dim);
-    g.setFont (droz::ui::body (12.0f));
+    g.setFont (droz::ui::body (13.0f));
     g.drawText (titre, getLocalBounds().reduced (12, 8).removeFromTop (16), juce::Justification::centredLeft, true);
-    g.setFont (droz::ui::body (11.0f));
+    g.setFont (droz::ui::body (13.0f));
     for (const auto& l : libelles)
         if (l.second->isVisible())
             g.drawText (l.first, l.second->getBounds().withY (l.second->getY() - 15).withHeight (14), juce::Justification::centred, true);
-}
-
-int PluginEditor::nombrePupitres() const
-{
-    // Les instances du processus moins les chefs (sans chef : toutes sont des pupitres).
-    const auto& commun = partage();
-    return juce::jmax (0, commun.instances.load() - commun.chefs.load());
-}
-
-void PluginEditor::poserAdresseOsc()
-{
-    // Etape BG : une adresse lisible est prise (le fil d'envoi la lit au message suivant) ; sinon l'ancienne revient.
-    processor.osc.choisir (adresseOsc.getText());
-    adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification);
-}
-
-void PluginEditor::releverOsc()
-{
-    const int voulu = processor.oscActif.load() ? 2 : 1;
-    if (ligneOsc.marche.getSelectedId() != voulu)
-        ligneOsc.marche.setSelectedId (voulu, juce::dontSendNotification);
-    if (! adresseOsc.hasKeyboardFocus (true) && adresseOsc.getText() != processor.osc.adresse())
-        adresseOsc.setText (processor.osc.adresse(), juce::dontSendNotification);
-    ligneOsc.essai.setEnabled (processor.oscActif.load());
-}
-
-void PluginEditor::placerPreferences()
-{
-    // Le panneau sous la roue, cale a droite ; une colonne : Assigner, Port MIDI, OSC et son adresse (etape BG), Chiffrage,
-    // Critique, puis Croches et
-    // Groove (chef seulement : toute la piste).
-    const bool chef = valeur (processor, "mode") == 0;
-    ternaire.setVisible (chef);
-    groove.setVisible (chef);
-    accordage.setVisible (chef); // etape BH : l'accordage vient du chef ; la sortie est a chaque instance
-    microSortie.setVisible (true);
-    constexpr int largeur = 260, marge = 12;
-    int y = marge + 16 + 8;
-    for (auto& l : panneauPrefs.libelles)
-    {
-        auto* x = l.second;
-        if (! x->isVisible())
-            continue;
-        y += 15;
-        int h = m::row;
-        if (auto* cr = dynamic_cast<Crans*> (x))
-        {
-            cr->compact = true;
-            x->setBounds (marge, y, juce::jmin (largeur - 2 * marge, cr->largeurCompacte()), h);
-            x->setBounds (x->getBounds().withX ((largeur - x->getWidth()) / 2));
-        }
-        else
-            x->setBounds (marge, y, largeur - 2 * marge, h);
-        y += h + 10;
-    }
-    panneauPrefs.setBounds (preferences.getRight() - largeur, preferences.getBottom() + 6, largeur, y + 2);
-}
-
-// Etape BF (CHAINE-7.md, presets) -------------------------------------------------------------------------------------
-
-juce::PopupMenu PluginEditor::menuPresets()
-{
-    // Usine (un sous-menu, un preset par style), puis les presets de l'utilisateur (leur portee entre parentheses quand
-    // ce n'est pas tous les roles), puis Sauver, Renommer le courant, Ouvrir le dossier.
-    const bool chef = valeur (processor, "mode") == 0;
-    juce::PopupMenu menu, usine;
-    const auto courant = processor.presetCourant();
-    const auto usines = PluginProcessor::presetsUsine();
-    for (size_t k = 0; k < usines.size(); ++k)
-        usine.addItem (1000 + static_cast<int> (k), usines[k].nom, chef,
-                       processor.identitePresetCourant().isNotEmpty() ? processor.identitePresetCourant() == usines[k].id : usines[k].nom == courant);
-    menu.addSectionHeader (utf8 ("Usine"));
-    menu.addSubMenu (utf8 ("Un par style"), usine, chef);
-    const auto miens = processor.presetsUtilisateur();
-    presetsDuMenu = miens; // relecture : le choix vise la liste montree, meme si le dossier change pendant que le menu est ouvert
-    const auto identite = processor.identitePresetCourant();
-    const auto estCourant = [&] (const PluginProcessor::Preset& p)
-    { return identite.isNotEmpty() ? identite == (p.usine ? p.id : p.fichier.getFullPathName()) : p.nom == courant; };
-    menu.addSectionHeader (utf8 ("Mes presets"));
-    if (miens.empty())
-        menu.addItem (-1, utf8 ("(aucun pour l'instant)"), false);
-    for (size_t k = 0; k < miens.size() && k < 500; ++k)
-    {
-        const auto& p = miens[k];
-        auto texte = p.nom;
-        if (p.portee != PluginProcessor::presetTous)
-            texte << " (" << PluginProcessor::nomDeLaPortee (p.portee) << ")";
-        menu.addItem (2000 + static_cast<int> (k), texte, chef || p.portee != PluginProcessor::presetTous, estCourant (p));
-    }
-    menu.addSeparator();
-    menu.addItem (1, utf8 ("Sauver…"));
-    const bool renommable = std::any_of (miens.begin(), miens.end(), estCourant);
-    menu.addItem (2, utf8 ("Renommer « ") + (courant.isNotEmpty() ? courant : utf8 ("…")) + utf8 (" »…"), renommable);
-    menu.addItem (3, utf8 ("Ouvrir le dossier des presets"));
-    return menu;
-}
-
-void PluginEditor::choisirDansMenuPresets (int id)
-{
-    juce::String erreur;
-    if (id == 1)
-        ouvrirPanneauPreset (true, false);
-    else if (id == 2)
-        ouvrirPanneauPreset (true, true);
-    else if (id == 3)
-    {
-        const auto dossier = processor.dossierPresets();
-        dossier.createDirectory();
-        dossier.startAsProcess(); // le gestionnaire de fichiers du systeme
-    }
-    else if (id >= 1000 && id < 2000)
-    {
-        const auto usines = PluginProcessor::presetsUsine();
-        if (id - 1000 < static_cast<int> (usines.size()) && ! processor.rappelerPreset (usines[static_cast<size_t> (id - 1000)], erreur))
-            messagePreset = erreur;
-    }
-    else if (id >= 2000)
-    {
-        const auto& miens = presetsDuMenu;
-        if (id - 2000 < static_cast<int> (miens.size()) && ! processor.rappelerPreset (miens[static_cast<size_t> (id - 2000)], erreur))
-            messagePreset = erreur;
-    }
-    if (erreur.isNotEmpty())
-    {
-        // Le refus se lit dans le panneau (Fermer le ferme), sous le menu ; rien a sauver (Sauver cache : un Entree
-        // reflexe n'ecrit rien).
-        renommage = false;
-        ouvrirPanneauPreset (true, false);
-        validerPreset.setVisible (false);
-        nomPreset.setVisible (false);
-        porteePreset.setVisible (false);
-        panneauPreset.titre = utf8 ("Preset");
-        placerPanneauPreset();
-        messagePreset = erreur;
-        textePreset.texte = erreur;
-        textePreset.repaint();
-    }
-    suivrePreset();
-    adapter();
-}
-
-void PluginEditor::ouvrirPanneauPreset (bool ouvrir, bool renommer)
-{
-    if (! ouvrir)
-    {
-        panneauPreset.setVisible (false);
-        nomPreset.giveAwayKeyboardFocus();
-        return;
-    }
-    ouvrirPreferences (false);
-    ouvrirBanque (false);
-    renommage = renommer;
-    remplacerPreset = false;
-    messagePreset.clear();
-    textePreset.texte.clear();
-    const bool chef = valeur (processor, "mode") == 0;
-    const auto courant = processor.presetCourant();
-    validerPreset.setVisible (true);
-    nomPreset.setVisible (true);
-    if (renommer)
-    {
-        presetARenommer = {};
-        const auto identite = processor.identitePresetCourant();
-        for (const auto& p : processor.presetsUtilisateur())
-            if (identite.isNotEmpty() ? identite == p.fichier.getFullPathName() : p.nom == courant)
-                presetARenommer = p;
-        if (presetARenommer.fichier == juce::File())
-        {
-            panneauPreset.setVisible (false);
-            return;
-        }
-    }
-    panneauPreset.titre = renommer ? utf8 ("Renommer le preset") : utf8 ("Sauver un preset");
-    nomPreset.setText (renommer ? presetARenommer.nom : (courant.isNotEmpty() ? courant : juce::String()), juce::dontSendNotification);
-    porteeRoleVue = processor.roleAfficheVu();
-    porteePreset.options = { utf8 ("Tous les rôles"), PluginProcessor::nomDeLaPortee (porteeRoleVue) };
-    porteePreset.curseur.setValue (chef ? 0.0 : 1.0, juce::dontSendNotification);
-    porteePreset.setEnabled (chef); // un pupitre ne sauve que son role (le morceau vit dans le chef)
-    porteePreset.setVisible (! renommer);
-    validerPreset.setButtonText (renommer ? utf8 ("Renommer") : utf8 ("Sauver"));
-    placerPanneauPreset();
-    panneauPreset.setVisible (true);
-    panneauPreset.toFront (false);
-    nomPreset.selectAll();
-    if (isShowing())
-        nomPreset.grabKeyboardFocus();
-}
-
-void PluginEditor::placerPanneauPreset()
-{
-    constexpr int largeur = 300, marge = 12;
-    int y = marge + 16 + 8 + 15;
-    if (nomPreset.isVisible())
-    {
-        nomPreset.setBounds (marge, y, largeur - 2 * marge, m::row);
-        y += m::row + 10;
-    }
-    if (porteePreset.isVisible())
-    {
-        y += 15;
-        porteePreset.compact = true;
-        const int l = juce::jmin (largeur - 2 * marge, porteePreset.largeurCompacte());
-        porteePreset.setBounds ((largeur - l) / 2, y, l, m::row);
-        y += m::row + 10;
-    }
-    textePreset.setBounds (marge, y, largeur - 2 * marge, 30);
-    y += 30 + 4;
-    fermerPreset.setBounds (largeur - marge - 84, y, 84, m::row);
-    validerPreset.setBounds (fermerPreset.getX() - m::gap - 96, y, 96, m::row);
-    y += m::row + marge;
-    const int x = juce::jlimit (4, largeurBase - largeur - 4, boutonPreset.getX() + boutonPreset.getWidth() / 2 - largeur / 2);
-    panneauPreset.setBounds (x, boutonPreset.getBottom() + 6, largeur, y);
-}
-
-void PluginEditor::validerPanneauPreset()
-{
-    if (! validerPreset.isVisible())
-        return;
-    juce::String erreur;
-    const auto nom = nomPreset.getText().trim();
-    bool ok = false;
-    if (renommage)
-        ok = processor.renommerPreset (presetARenommer, nom, erreur);
-    else
-    {
-        const int portee = porteePreset.choisie() == 0 ? PluginProcessor::presetTous : porteeRoleVue;
-        ok = processor.sauverPreset (nom, portee, remplacerPreset, erreur);
-        if (! ok && erreur.contains (utf8 ("existe déjà")))
-        {
-            // Un second clic remplace (le bouton le dit).
-            remplacerPreset = true;
-            erreur << utf8 (" : « Remplacer » l'écrase.");
-            validerPreset.setButtonText (utf8 ("Remplacer"));
-        }
-    }
-    if (ok)
-    {
-        ouvrirPanneauPreset (false);
-        suivrePreset();
-        return;
-    }
-    messagePreset = erreur;
-    textePreset.texte = erreur;
-    textePreset.repaint();
-}
-
-void PluginEditor::suivrePreset()
-{
-    const auto nom = processor.presetCourant();
-    const auto texte = nom.isNotEmpty() ? nom : utf8 ("Aucun");
-    if (texte == presetVu)
-        return;
-    presetVu = texte;
-    boutonPreset.setButtonText (texte);
-    boutonPreset.setTooltip (boutonPreset.getTooltip().upToFirstOccurrenceOf (utf8 ("\n\nCourant"), false, false)
-                             + (nom.isNotEmpty() ? utf8 ("\n\nCourant : ") + nom : juce::String()));
-    if (ready)
-    {
-        placer(); // la largeur du bouton suit le nom
-        contenu.repaint();
-    }
-}
-
-void PluginEditor::MessagePreset::paint (juce::Graphics& g)
-{
-    g.setColour (droz::ui::colours::text);
-    g.setFont (droz::ui::body (12.0f));
-    g.drawFittedText (texte, getLocalBounds(), juce::Justification::centredLeft, 2, 1.0f);
-}
-
-void PluginEditor::ouvrirPreferences (bool ouvrir)
-{
-    if (ouvrir == panneauPrefs.isVisible())
-        return;
-    if (ouvrir)
-    {
-        fondPartition.curseur.setValue (processor.partitionPapier.load() ? 1.0 : 0.0, juce::dontSendNotification); // etat relu entre-temps
-        placerPreferences();
-        panneauPrefs.toFront (false);
-    }
-    panneauPrefs.setVisible (ouvrir);
-    preferences.setToggleState (ouvrir, juce::dontSendNotification);
-}
-
-void PluginEditor::assigner (bool actif)
-{
-    // Etape BA1 (PALIER-5.md 8 ; point 15 des retours sur la 0.1.5) : le mode Assigner. Les macros passent sur la page
-    // Libre ; la prochaine macro libre apprend (le prochain reglage touche par un geste lui va, sur toute sa plage, et
-    // elle prend son nom). Le controleur se relie ensuite a la macro dans l'hote (MIDI Map de Live) : regle "assigner"
-    // de FICHE.md. Fin : "Termine", ou plus aucune macro libre.
-    auto& m = processor.lesMacros();
-    modeAssigner = actif;
-    derniereAssignee = macroEnAttente = -1;
-    if (actif)
-    {
-        if (m.page() != compost_plugin::Macros::pageLibre)
-            m.choisirPage (compost_plugin::Macros::pageLibre);
-        macros.ouvrir (-1);
-        macros.replier (false);
-        suivreAssigner();
-    }
-    else if (m.apprentissage() >= 0)
-        m.apprendre (-1);
-    assignerMidi.setToggleState (actif, juce::dontSendNotification);
-    macros.actualiser();
-    placer();
-    contenu.repaint();
-}
-
-void PluginEditor::suivreAssigner()
-{
-    if (! modeAssigner)
-        return;
-    auto& m = processor.lesMacros();
-    if (m.apprentissage() >= 0)
-        return; // une macro attend son reglage
-    if (m.page() != compost_plugin::Macros::pageLibre)
-    {
-        assigner (false); // la page a change : le mode s'arrete
-        return;
-    }
-    // La macro qui vient d'apprendre devient la derniere assignee ; la suivante libre apprend.
-    const int avant = derniereAssignee;
-    if (macroEnAttente >= 0 && ! m.macro (macroEnAttente).cibles.empty())
-        derniereAssignee = macroEnAttente;
-    macroEnAttente = -1;
-    int libre = -1;
-    for (int k = 0; k < compost_plugin::Macros::nb && libre < 0; ++k)
-        if (m.macro (k).cibles.empty())
-            libre = k;
-    if (libre < 0)
-    {
-        if (derniereAssignee != avant || macroEnAttente != -1)
-            contenu.repaint(); // une fois : la consigne dit que tout est pris
-        return; // plus de macro libre : la consigne le dit, "Termine" ferme
-    }
-    m.apprendre (libre);
-    macroEnAttente = libre;
-    contenu.repaint();
-}
-
-juce::String PluginEditor::texteAssigner() const
-{
-    const auto& m = processor.lesMacros();
-    const int k = m.apprentissage();
-    juce::String t;
-    if (derniereAssignee >= 0)
-        t << m.nomDe (derniereAssignee) << utf8 (" → Macro ") << (derniereAssignee + 1) << utf8 (". ");
-    if (k >= 0)
-        t << utf8 ("1. Clique un réglage : il va à la Macro ") << (k + 1)
-          << utf8 (", qui prend son nom. 2. Dans Live, MIDI Map (Ctrl+M) : clique Macro ") << (k + 1)
-          << utf8 (" du plugin, tourne un potard ou frappe un pad.");
-    else
-        t << utf8 ("Les 8 macros de la page Libre sont prises : retire un réglage d'une macro (clic sur son nom) ou « Terminé ».");
-    return t;
-}
-
-juce::String PluginEditor::etatCourt (bool ligneDuHaut) const
-{
-    if (ligneDuHaut)
-        return processor.vuLecture.load() ? utf8 ("Lecture, ") + juce::String (processor.vuBpm.load(), 1).replaceCharacter ('.', ',') + " BPM"
-                                          : utf8 ("À l'arrêt");
-    if (valeur (processor, "mode") == 0)
-    {
-        const auto& commun = partage();
-        const int pupitres = juce::jmax (0, commun.instances.load() - juce::jmax (1, commun.chefs.load()));
-        return juce::String (pupitres) + (pupitres > 1 ? " pupitres vus" : " pupitre vu");
-    }
-    return processor.vuChefPresent.load() ? utf8 ("Suit le chef") : utf8 ("Aucun chef vu");
-}
-
-void PluginEditor::peindre (juce::Graphics& g)
-{
-    g.fillAll (c::background);
-    // Etape BA1 : la version passe dans le titre des Preferences (la droite de l'en-tete porte la roue).
-    auto area = droz::ui::drawHeader (g, juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), "Compost");
-    droz::ui::drawFooter (g, area, dernierEtat);
-
-    const bool chef = valeur (processor, "mode") == 0;
-    const int partie = processor.roleAfficheVu(); // etape AA : les reglages de la portee affichee
-    {
-        // Le bandeau du bas, reserve aux motifs (etape WB) : le nom de chaque role au-dessus de son curseur, celui de la
-        // piste en clair avec sa marque orange ("c'est regle ici", comme sa portee) ; puis les autres reglages du role.
-        droz::ui::drawPanel (g, cadre);
-        static const char* const titres[compost_plugin::nbRoles] = { "Basse : jeu", "Accords : motif", "Arp\xc3\xa8ge : ordre",
-                                                                     "M\xc3\xa9lodie : densit\xc3\xa9", "Batterie : patron", "Nappe : motif",
-                                                                     "Contrechant : jeu" };
-        g.setFont (droz::ui::caps (12.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
-        for (int r = 0; r < compost_plugin::nbRoles; ++r)
-        {
-            const auto z = zonesRoles[static_cast<size_t> (r)];
-            if (z.isEmpty())
-                continue;
-            if (r == processor.roleDeLaPiste()) // la marque orange : le role JOUE, comme sur sa portee (etape AA)
-            {
-                g.setColour (c::accent);
-                g.fillRect (z.withWidth (3));
-            }
-            // Etape BA2 : le titre dans la couleur de la voix (la meme que sa portee), plus pale si elle n'est pas affichee.
-            // Etape BA3 (PALIER-5.md 8) : "NOM · jeu" sur une ligne ; s'il manque de place, le nom de la voix finit par "...",
-            // jamais ce qu'on regle.
-            const auto titre = utf8 (titres[r]);
-            const auto nom = droz::ui::upper (titre.upToFirstOccurrenceOf (" : ", false, false));
-            const auto suite = utf8 (" · ") + titre.fromFirstOccurrenceOf (" : ", false, false);
-            auto zt = z.withTrimmedLeft (9);
-            const auto policeSuite = droz::ui::body (12.0f);
-            const int lSuite = juce::roundToInt (juce::GlyphArrangement::getStringWidth (policeSuite, suite)) + 2;
-            const int lNom = juce::jmin (zt.getWidth() - lSuite, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::caps (12.0f), nom)) + 2);
-            g.setFont (droz::ui::caps (12.0f));
-            g.setColour (Cycle::couleurVoix (r).withMultipliedAlpha (r == partie ? 1.0f : 0.75f));
-            g.drawText (nom, zt.removeFromLeft (juce::jmax (0, lNom)), juce::Justification::centredLeft, true);
-            g.setFont (policeSuite);
-            g.setColour (c::dim);
-            g.drawText (suite, zt, juce::Justification::centredLeft, false);
-        }
-        if (! zoneTitreRole.isEmpty()) // etape AB2 : le nom du role affiche au-dessus de "Plus"
-        {
-            g.setColour (c::text);
-            g.setFont (droz::ui::caps (12.0f));
-            g.drawText (droz::ui::upper (utf8 (nomDePortee (partie))), zoneTitreRole, juce::Justification::centredLeft);
-        }
-        if (! zonePhrase.isEmpty()) // ce que fait la conduite des voix choisie, en clair (retour 11 de Fx du 04/12)
-        {
-            g.setColour (c::dim);
-            g.setFont (droz::ui::body (12.0f));
-            g.drawFittedText (phraseConduite(), zonePhrase, juce::Justification::centredLeft, 3);
-        }
-    }
-    // Etape BA3 (PALIER-5.md 8) : les titres MORCEAU (fleche : replier, deplier) et PARTIES dans leur colonne ; replie, le
-    // resume du morceau sur la meme ligne ; le texte des Presets ("n / N") a droite de son curseur.
-    if (! zoneMorceau.isEmpty())
-    {
-        const bool replie = processor.morceauReplie.load();
-        auto z = zoneMorceau.withHeight (m::row);
-        const auto f = z.removeFromLeft (14).toFloat().withSizeKeepingCentre (8.0f, 8.0f);
-        juce::Path fleche;
-        if (replie)
-        {
-            fleche.startNewSubPath (f.getX() + 2.0f, f.getY());
-            fleche.lineTo (f.getRight() - 1.0f, f.getCentreY());
-            fleche.lineTo (f.getX() + 2.0f, f.getBottom());
-        }
-        else
-        {
-            fleche.startNewSubPath (f.getX(), f.getY() + 2.0f);
-            fleche.lineTo (f.getCentreX(), f.getBottom() - 1.0f);
-            fleche.lineTo (f.getRight(), f.getY() + 2.0f);
-        }
-        g.setColour (c::dim);
-        g.strokePath (fleche, juce::PathStrokeType (1.5f));
-        g.setFont (droz::ui::caps (12.0f));
-        g.drawText ("MORCEAU", z.withTrimmedLeft (4), juce::Justification::centredLeft, false);
-        if (! zoneResume.isEmpty())
-        {
-            g.setColour (c::text);
-            g.setFont (droz::ui::body (13.0f));
-            g.drawText (resumeMorceau(), zoneResume, juce::Justification::centredLeft, true);
-        }
-    }
-    if (! zoneParties.isEmpty())
-    {
-        g.setColour (c::dim);
-        g.setFont (droz::ui::caps (12.0f));
-        g.drawText ("PARTIES", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
-    }
-    if (! zoneTextePresets.isEmpty() && presets.isVisible())
-    {
-        g.setColour (c::dim);
-        g.setFont (droz::ui::body (12.0f));
-        g.drawText (textePresets(), zoneTextePresets, juce::Justification::centredLeft, true);
-    }
-
-    // Etape BA1 : la bulle du nombre de pupitres, en haut a droite de "Pupitre" (chef comme pupitre ; PALIER-5.md 8).
-    if (! zoneBulle.isEmpty()) // etape BC : pas de bulle dans l'application autonome
-    {
-        const auto texte = juce::String (nombrePupitres());
-        const auto police = droz::ui::body (11.0f);
-        const float l = juce::jmax (16.0f, juce::GlyphArrangement::getStringWidth (police, texte) + 8.0f);
-        const auto bulle = juce::Rectangle<float> (static_cast<float> (zoneBulle.getRight()) - l, static_cast<float> (zoneBulle.getY()), l, 16.0f);
-        g.setColour (c::text);
-        g.fillRoundedRectangle (bulle, 8.0f);
-        g.setColour (c::background);
-        g.setFont (police);
-        g.drawText (texte, bulle, juce::Justification::centred, false);
-    }
-
-    // Etape BA1 : le cadre fin de la roue des Preferences (comme les cases de l'en-tete).
-    g.setColour (panneauPrefs.isVisible() ? c::dim : c::line);
-    g.drawRoundedRectangle (preferences.getBounds().toFloat().reduced (0.5f), 3.0f, 1.0f);
-
-    // Etape BA1 : le bandeau du mode Assigner (le titre en orange : "c'est regle ici" ; un filet orange dessous).
-    if (! zoneAssigner.isEmpty())
-    {
-        g.setColour (c::panel);
-        g.fillRect (zoneAssigner);
-        g.setColour (c::accent);
-        g.fillRect (zoneAssigner.withTop (zoneAssigner.getBottom() - 1));
-        auto z = zoneAssigner.withTrimmedLeft (m::margin).withRight (assignerFini.getX() - m::gap);
-        g.setFont (droz::ui::caps (12.0f));
-        g.drawText ("ASSIGNER", z.removeFromLeft (96), juce::Justification::centredLeft);
-        g.setColour (c::text);
-        g.setFont (droz::ui::body (13.0f));
-        g.drawFittedText (texteAssigner(), z, juce::Justification::centredLeft, 1, 0.8f);
-    }
-
-    // Le casque de l'Ecoute (retour 2 du 04/12 : une pre-ecoute, a ne pas confondre avec une sortie).
-    {
-        const auto z = zoneCasque.toFloat();
-        const float cx = z.getCentreX(), cy = z.getCentreY();
-        juce::Path arceau;
-        arceau.addCentredArc (cx, cy + 1.0f, 5.5f, 5.5f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
-        g.setColour (c::dim);
-        g.strokePath (arceau, juce::PathStrokeType (1.5f));
-        g.fillRoundedRectangle (cx - 7.0f, cy, 3.5f, 6.0f, 1.0f);
-        g.fillRoundedRectangle (cx + 3.5f, cy, 3.5f, 6.0f, 1.0f);
-    }
-
-    // Etape BA3 (PALIER-5.md 8, "Pupitre") : "PUPITRE", puis "Pupitre de <voix> · suit le chef", la voix dans sa couleur ;
-    // le cadre de la fenetre dans la couleur de la voix jouee.
-    if (! chef)
-    {
-        const int joueParLaPiste = processor.roleDeLaPiste();
-        const auto couleur = Cycle::couleurVoix (joueParLaPiste);
-        g.setColour (couleur);
-        g.drawRect (juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), 2);
-        auto z = zoneTitrePupitre;
-        g.setColour (c::dim);
-        g.setFont (droz::ui::caps (12.0f));
-        g.drawText ("PUPITRE", z.removeFromLeft (88).withTrimmedLeft (18), juce::Justification::centredLeft, false);
-        z.removeFromLeft (m::gap);
-        const auto police = droz::ui::body (14.0f);
-        g.setFont (police);
-        const auto morceau = [&] (const juce::String& t, juce::Colour col)
-        {
-            const int l = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, t)) + 1;
-            g.setColour (col);
-            g.drawText (t, z.removeFromLeft (juce::jmin (l, z.getWidth())), juce::Justification::centredLeft, false);
-        };
-        const auto& t = processor.tableAffichee();
-        morceau (utf8 ("Pupitre de "), c::dim);
-        morceau (utf8 (nomDePortee (joueParLaPiste)), couleur);
-        if (processor.vuChefPresent.load() && t.cases > 0)
-        {
-            juce::String suite = utf8 (" · suit le chef");
-            if (t.tonique >= 0 && t.gamme >= 0 && t.gamme < compost_plugin::nbModes)
-                suite << utf8 (" · ") << PluginProcessor::nomsDesNotes()[t.tonique] << " " << PluginProcessor::nomsDesModes()[t.gamme].toLowerCase();
-            morceau (suite, c::dim);
-        }
-        else
-            morceau (utf8 (" · aucun chef vu dans ce processus, il se tait"), c::dim);
-    }
-    // Etape AB2 (PALIER-5.md 3.3, question 7 a) : les libelles en minuscules, police de texte 12, gris ; les capitales
-    // restent aux titres de zone.
-    // Etape BA1 (PALIER-5.md 8) : l'intitule de chaque choix centre AU-DESSUS de son controle, jamais a gauche ; 11 points
-    // dans l'en-tete (sa hauteur), 12 ailleurs.
-    for (const auto& l : libelles)
-    {
-        if (! l.controle->isVisible())
-            continue;
-        g.setFont (droz::ui::body (l.zone.getBottom() <= m::header ? 11.0f : 12.0f));
-        g.setColour (c::dim);
-        g.drawFittedText (l.texte, l.zone, juce::Justification::centred, 1);
-    }
-}
-
-void PluginEditor::resized()
-{
-    if (ready)
-    {
-        processor.editorWidth = getWidth();
-        processor.editorHeight = getHeight();
-    }
-    // La page se dessine a la taille de base et se met a l'echelle de la fenetre (rapport fixe).
-    const float e = juce::jmin (static_cast<float> (getWidth()) / static_cast<float> (largeurBase),
-                                static_cast<float> (getHeight()) / static_cast<float> (hauteurBase));
-    contenu.setTransform (juce::AffineTransform::scale (juce::jmax (0.1f, e)));
-    contenu.setBounds (0, 0, largeurBase, hauteurBase);
-    placer();
-    releverTaille();
-}
-
-void PluginEditor::placer()
-{
-    const bool chef = valeur (processor, "mode") == 0;
-    const int partie = processor.roleAfficheVu(); // etape AA : les reglages de la portee affichee, pas forcement celle jouee
-
-    auto area = juce::Rectangle<int> (0, 0, largeurBase, hauteurBase);
-    area.removeFromTop (m::header);
-    area.removeFromBottom (m::footer);
-    area = area.reduced (m::margin);
-
-    const auto libelleDe = [this] (juce::Component* controle) -> juce::Rectangle<int>&
-    {
-        for (auto& l : libelles)
-            if (l.controle == controle)
-                return l.zone;
-        jassertfalse;
-        return libelles.front().zone;
-    };
-    // Etape BA1 (PALIER-5.md 8, "curseurs a cases") : un curseur a crans dont les options tiennent cote a cote dans sa place
-    // devient une rangee de cases (une rangee de haut) ; sinon il garde son curseur et ses options dessous.
-    const auto hauteurDe = [] (juce::Component* controle)
-    {
-        const auto* cr = dynamic_cast<Crans*> (controle);
-        return cr != nullptr && ! cr->compact ? Crans::hauteur : m::row;
-    };
-    const auto ajuster = [] (juce::Component* controle, int largeur)
-    {
-        if (auto* cr = dynamic_cast<Crans*> (controle); cr != nullptr && cr->libelleCompact.isEmpty())
-            cr->compact = cr->largeurCompacte() <= largeur;
-    };
-    // Une colonne : libelle au-dessus, controle dessous (un curseur a crans a ses options sous lui).
-    const auto colonne = [&] (juce::Rectangle<int>& ligne, int largeur, juce::Component* controle)
-    {
-        auto col = ligne.removeFromLeft (juce::jmin (largeur, ligne.getWidth()));
-        ligne.removeFromLeft (juce::jmin (m::gap, ligne.getWidth()));
-        libelleDe (controle) = col.removeFromTop (14);
-        ajuster (controle, col.getWidth());
-        controle->setBounds (col.removeFromTop (hauteurDe (controle)));
-        controle->setVisible (true);
-    };
-    const int hC = 14 + Crans::hauteur; // une rangee : libelle, curseur a crans et ses options
-
-    // Ce que montre la page : la forme, la tonalite et la banque de progressions sur un chef seulement ; le cadre du bas
-    // montre les reglages du role choisi. La graine n'est plus en facade (le de la tire ; elle reste un parametre de
-    // l'hote).
-    // Etape BA3 : la ligne Morceau (tonalite, progression, presets, de, ton et passage de la partie) et la ligne Parties
-    // (forme, parties, energie, Enchainer) sur un chef deplie ; la banque, flottante, dans son panneau.
-    const bool deplie = chef && ! processor.morceauReplie.load();
-    juce::Component* duChef[] = { &tonique, &gamme, &de, &forme, &parties, &enchainer, &energie, &tonalite, &passage, &progression, &presets };
-    for (auto* x : duChef)
-        x->setVisible (deplie);
-    liste.setVisible (chef);
-    for (auto& b : etiquettes)
-        b.setVisible (chef);
-    if (! chef)
-        banque.setVisible (false);
-    rang.setVisible (false); // etape BA3 : remplace par Presets (le reglage reste pour l'hote)
-    graine.setVisible (false);
-    juce::Component* cadreTout[] = { &motif, &texture, &communes, &communesBasse, &basseJeu, &basseApproche, &arpegeOrdre,
-                                     &arpegeVitesse, &arpegeOctaves, &arpegeGate, &arpegeRedemarrage, &melodieDensite,
-                                     &melodieAmbitus, &melodiePhrase, &melodieOrnements, &melodieForme, &melodiePassage,
-                                     &melodieSilences, &melodieLiees, &melodieGlide, &accords, &sons, &duree, &rythme, &gateAccords, &ornementType, &ornements, &batteriePatron, &batterieBasseKick,
-                                     &batterieRemplissage, &batterieVitesse, &batterieSwing, &batterieFantomes, &batterieOuverture,
-                                     &accordsAccents, &melodieAccents, &groove,
-                                     &nappeMotif, &nappeVoix, &nappeOuverture, &nappePlace, // etape AN
-                                     &contrechantJeu, &contrechantPlace, &contrechantContraire }; // etape AO ; etape BA2 : les Clip suivent les portees
-    for (auto* x : cadreTout)
-        x->setVisible (false); // places plus bas selon le cas
-    boutonCC.setVisible (false);
-    for (int r = 0; r < compost_plugin::rolesMessages; ++r) // etape AK
-    {
-        ccCourbe[static_cast<size_t> (r)].setVisible (false);
-        ccNumero[static_cast<size_t> (r)].setVisible (false);
-        ccDucking[static_cast<size_t> (r)].setVisible (false);
-    }
-    melodieBend.setVisible (false); // etape AM
-    for (auto& g : glisses)
-        g.setVisible (false);
-    for (auto& z : zonesRoles)
-        z = {};
-    zoneTitreRole = {};
-    zonePhrase = {};
-    selecteur.setVisible (chef);
-
-    // Etape BA1 (PALIER-5.md 8) : une seule ligne d'en-tete, le second bandeau disparait. Le titre reste au centre et le
-    // logo a gauche (charte, docs/HABILLAGE.md : drawHeader) ; a gauche du titre, Chef | Pupitre (bulle des pupitres) et
-    // le role joue ; a droite, Changements, Taille, Ecoute, puis la roue des Preferences. Chaque intitule centre au-dessus
-    // de son controle (11 points), tous les controles a la meme hauteur.
-    bande = {};
-    zoneEtat = {};
-    {
-        constexpr int yLibelle = 3, hLibelle = 13, yControle = 18;
-        const auto poserEnTete = [&] (juce::Component& x, juce::Rectangle<int> zone)
-        {
-            x.setBounds (zone.withY (yControle).withHeight (m::row));
-            x.setVisible (true);
-            for (auto& l : libelles)
-                if (l.controle == &x)
-                    l.zone = zone.withY (yLibelle).withHeight (hLibelle).expanded (24, 0);
-        };
-        const auto image = droz::ui::logo();
-        const int largeurLogo = image.isValid() ? juce::roundToInt (12.0f * static_cast<float> (image.getWidth()) / static_cast<float> (image.getHeight())) : 0;
-        int x = m::margin + largeurLogo + 20;
-        if (processor.autonome)
-        {
-            // Etape BC : l'application autonome est un chef seul, sans pupitre ni bulle.
-            mode.setVisible (false);
-            zoneBulle = {};
-            for (auto& l : libelles)
-                if (l.controle == &mode)
-                    l.zone = {};
-        }
-        else
-        {
-            mode.compact = true;
-            const int lMode = mode.largeurCompacte();
-            poserEnTete (mode, { x, 0, lMode, 0 });
-            zoneBulle = { x + lMode - 2, yControle - 12, 18, 16 }; // au coin, sans couvrir "Pupitre"
-            x += lMode + 18;
-        }
-        poserEnTete (joue, { x, 0, 150, 0 }); // etape BF : 150 (168 avant) pour faire place au menu Preset
-        zoneJoue = {};
-        // Etape BF : le menu Preset entre "Joue" et le titre (COMPOST, centre : il commence vers largeurBase / 2 - 37).
-        {
-            const int xPreset = x + 150 + 16;
-            const int finPreset = largeurBase / 2 - 37 - 12;
-            const int lPreset = juce::jlimit (80, juce::jmax (80, finPreset - xPreset), boutonPreset.largeurVoulue());
-            poserEnTete (boutonPreset, { xPreset, 0, lPreset, 0 });
-        }
-
-        int d = largeurBase - m::margin;
-        preferences.setBounds (d - 34, yControle, 34, m::row);
-        preferences.setVisible (true);
-        d -= 34 + m::gap;
-        const int lEcoute = 16 + 6 + 56;
-        poserEnTete (ecoute, { d - 56, 0, 56, 0 });
-        for (auto& l : libelles)
-            if (l.controle == &ecoute)
-                l.zone = juce::Rectangle<int> (d - lEcoute, yLibelle, lEcoute, hLibelle);
-        zoneCasque = { d - lEcoute, yControle, 16, m::row };
-        d -= lEcoute + m::gap;
-        taille.compact = true;
-        const int lTaille = taille.largeurCompacte();
-        poserEnTete (taille, { d - lTaille, 0, lTaille, 0 });
-        d -= lTaille + m::gap;
-        redemarrage.compact = true;
-        const int lChang = redemarrage.largeurCompacte();
-        poserEnTete (redemarrage, { d - lChang, 0, lChang, 0 });
-        sortie.setVisible (false); // etape BA1 : dans le menu "Joue" ("Tous les roles")
-    }
-    placerPreferences();
-    if (panneauPreset.isVisible()) // etape BF : il suit le bouton (sa largeur suit le nom)
-        placerPanneauPreset();
-
-    // Etape BA1 : le mode Assigner, un bandeau sous l'en-tete tant qu'il dure (la consigne et "Termine").
-    if (modeAssigner)
-    {
-        zoneAssigner = area.removeFromTop (30).withX (0).withWidth (largeurBase);
-        assignerFini.setBounds (zoneAssigner.withTrimmedRight (m::margin).removeFromRight (84).withSizeKeepingCentre (84, 22));
-        assignerFini.setVisible (true);
-        area.removeFromTop (m::gap / 2);
-    }
-    else
-    {
-        zoneAssigner = {};
-        assignerFini.setVisible (false);
-    }
-
-    // Le bandeau des macros (etape XM, retour 3 de Fx du 04/12 ; etape BA1 : potards, noms et valeurs dessous, repliable),
-    // chef et pupitre : sous l'en-tete, au-dessus du morceau.
-    macros.setBounds (area.removeFromTop (macros.hauteurVoulue()));
-    area.removeFromTop (m::gap);
-
-    // Etape BA3 (PALIER-5.md 8, "Morceau et parties") : sous les macros, la ligne MORCEAU (repliable : un clic sur son
-    // titre) puis la ligne PARTIES ; les titres dans une colonne a gauche, chaque intitule au-dessus de son controle.
-    const int hL = 14 + m::row; // une rangee : libelle, menu ou bouton
-    constexpr int lTitre = 88;
-    zoneMorceau = zoneParties = zoneResume = zoneTextePresets = {};
-    if (chef && ! deplie)
-    {
-        auto ligne = area.removeFromTop (m::row);
-        zoneMorceau = ligne.removeFromLeft (lTitre);
-        zoneResume = ligne.withTrimmedLeft (m::gap);
-        zoneTitrePupitre = {};
-    }
-    else if (chef)
-    {
-        auto ligne = area.removeFromTop (hL);
-        zoneMorceau = ligne.removeFromLeft (lTitre).withTrimmedTop (14);
-        ligne.removeFromLeft (m::gap);
-        // A droite : le ton de la partie et son passage (etape AI).
-        {
-            auto droite = ligne.removeFromRight (juce::jmin (300, ligne.getWidth() / 3));
-            auto zP = droite.removeFromRight (110);
-            droite.removeFromRight (m::gap);
-            libelleDe (&tonalite) = droite.removeFromTop (14).expanded (16, 0);
-            tonalite.setBounds (droite.removeFromTop (m::row));
-            libelleDe (&passage) = zP.removeFromTop (14);
-            passage.setBounds (zP.removeFromTop (m::row));
-            ligne.removeFromRight (m::gap);
-        }
-        // Tonalite : la tonique et le mode cote a cote sous un seul intitule.
-        {
-            const int lGamme = juce::jlimit (150, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), gamme.getText())) + 44);
-            auto z = ligne.removeFromLeft (64 + 6 + lGamme);
-            ligne.removeFromLeft (m::gap + 4);
-            libelleDe (&tonique) = z.removeFromTop (14);
-            libelleDe (&gamme) = {};
-            auto r = z.removeFromTop (m::row);
-            tonique.setBounds (r.removeFromLeft (64));
-            r.removeFromLeft (6);
-            gamme.setBounds (r);
-        }
-        // Progression : la grille en cours (ouvre la banque), les Presets en crans "n / N", le de.
-        {
-            // La place qui reste borne le bouton (son texte finit alors par "...") : Presets, son texte et le de restent.
-            constexpr int fixe = 8 + 96 + 6 + 60 + 6 + m::row;
-            const int lProg = juce::jmax (0, juce::jmin (ligne.getWidth() - fixe, juce::jlimit (120, 260, progression.largeurVoulue())));
-            auto z = ligne.removeFromLeft (lProg + fixe);
-            libelleDe (&progression) = z.withHeight (14).withWidth (lProg);
-            z.removeFromTop (14);
-            auto r = z.removeFromTop (m::row);
-            progression.setBounds (r.removeFromLeft (lProg));
-            r.removeFromLeft (8);
-            auto zp = r.removeFromLeft (96);
-            presets.setBounds (zp);
-            libelleDe (&presets) = zp.withY (zp.getY() - 14).withHeight (14).expanded (20, 0).withWidth (96 + 40);
-            r.removeFromLeft (6);
-            zoneTextePresets = r.removeFromLeft (60);
-            r.removeFromLeft (6);
-            de.setBounds (r.removeFromLeft (m::row).reduced (1));
-        }
-        area.removeFromTop (m::gap - 4);
-
-        auto parts = area.removeFromTop (hL);
-        zoneParties = parts.removeFromLeft (lTitre).withTrimmedTop (14);
-        parts.removeFromLeft (m::gap);
-        const int lForme = juce::jlimit (120, 230, juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (13.0f), forme.getText())) + 44);
-        colonne (parts, lForme, &forme);
-        auto droite = parts.removeFromRight (90);
-        parts.removeFromRight (m::gap);
-        enchainer.setBounds (droite.withTrimmedTop (14).withHeight (m::row));
-        // Etape AE : l'energie de la partie, en cases, entre les parties et Enchainer.
-        energie.compact = true;
-        auto zoneEnergie = parts.removeFromRight (juce::jmin (energie.largeurCompacte(), parts.getWidth() / 2));
-        parts.removeFromRight (m::gap);
-        libelleDe (&energie) = zoneEnergie.removeFromTop (14);
-        energie.setBounds (zoneEnergie.removeFromTop (m::row));
-        parties.setBounds (parts.withTrimmedTop (14).withHeight (m::row).withWidth (juce::jmin (parts.getWidth(), parties.largeurVoulue())));
-        zoneTitrePupitre = {};
-    }
-    else
-        zoneTitrePupitre = area.removeFromTop (m::row + 4);
-    area.removeFromTop (m::gap);
-
-    // Le bandeau du bas, reserve aux motifs (etape WB, retours 9 et 10 de Fx du 04/12). Une colonne par role, dans
-    // l'ordre des portees : son nom et son clip a tirer, son curseur de motif, le menu qui dit le motif. Chef : les cinq
-    // roles au meme niveau, et dessous les reglages du role affiche (etape AB2 : grille et "Plus"). Pupitre : la colonne
-    // du role affiche seule, le meme bandeau de reglages dessous.
-    constexpr int hNom = 16, hGlisse = 20, hMotif = hNom + 2 + hGlisse + 2 + m::row; // 64
-    const auto colonneMotif = [&] (juce::Rectangle<int> col, int role)
-    {
-        auto nom = col.removeFromTop (hNom);
-        // Etape BA2 (PALIER-5.md 8) : le bouton Clip n'est plus ici, il est au bout de la portee (Cycle::placerClip).
-        zonesRoles[static_cast<size_t> (role)] = nom;
-        col.removeFromTop (2);
-        auto& g = glisses[static_cast<size_t> (role)];
-        g.setBounds (col.removeFromTop (hGlisse));
-        g.setVisible (true);
-        col.removeFromTop (2);
-        auto& menuRole = menuDuRole (role);
-        menuRole.setBounds (col.removeFromTop (m::row));
-        menuRole.setVisible (true);
-    };
-
-    // Etape AB2 (PALIER-5.md 3.2 et 3.4) : les reglages du role affiche sur la grille des cinq colonnes des roles, chacune
-    // coupee en deux demi-colonnes. La premiere demi-colonne porte le nom du role et "Plus" ; les reglages en facade
-    // suivent (quatre au plus) ; "Plus" ouvre une rangee dessous avec les reglages avances, sur les memes lignes
-    // verticales. Rien ne disparait : tous les reglages restent, a un clic au plus.
-    const int largeurColonne = (area.getWidth() - 2 * m::gap - (compost_plugin::nbRoles - 1) * m::gap) / compost_plugin::nbRoles;
-    const int demi = (largeurColonne - m::gap) / 2;
-    const auto xDemi = [&] (int x0, int k) { return x0 + (k / 2) * (largeurColonne + m::gap) + (k % 2) * (demi + m::gap); };
-    struct Place { juce::Component* controle; int demis; }; // controle nul : la phrase de la conduite des voix
-    std::vector<Place> facade, avances;
-    switch (partie)
-    {
-        case compost_plugin::partieBasse:
-            facade = { { &basseApproche, 2 }, { &communesBasse, 2 } };
-            break;
-        case compost_plugin::partieArpege:
-            facade = { { &arpegeVitesse, 2 }, { &arpegeOctaves, 2 }, { &arpegeGate, 2 } };
-            avances = { { &arpegeRedemarrage, 2 } };
-            break;
-        case compost_plugin::partieMelodie:
-            // Etape AH : les accents de la melodie en facade (la place libre de la rangee).
-            facade = { { &melodieAmbitus, 2 }, { &melodiePhrase, 2 }, { &melodieForme, 1 }, { &melodiePassage, 2 }, { &melodieAccents, 2 } };
-            avances = { { &melodieOrnements, 2 }, { &melodieSilences, 2 }, { &melodieLiees, 2 }, { &melodieGlide, 2 } };
-            break;
-        case compost_plugin::partieBatterie:
-            // Etape AG : le Swing en facade ; fantomes et charley ouvert derriere "Plus".
-            facade = { { &batterieVitesse, 2 }, { &batterieRemplissage, 2 }, { &batterieSwing, 2 } };
-            avances = { { &batterieBasseKick, 2 }, { &batterieFantomes, 2 }, { &batterieOuverture, 2 } };
-            break;
-        case compost_plugin::partieNappe: // etape AN
-            facade = { { &nappeVoix, 2 }, { &nappeOuverture, 2 }, { &nappePlace, 2 } };
-            break;
-        case compost_plugin::partieContrechant: // etape AO
-            facade = { { &contrechantPlace, 2 }, { &contrechantContraire, 2 } };
-            break;
-        default:
-            // Accords : sur un chef le cycle (nombre d'accords, duree, sons), puis la conduite des voix et sa phrase ; le
-            // gate et les notes communes de la piste derriere "Plus". Le cycle n'est reglable que sur le chef.
-            if (chef)
-                facade = { { &accords, 1 }, { &duree, 2 }, { &sons, 2 } };
-            facade.push_back ({ &texture, 2 });
-            facade.push_back ({ nullptr, 2 });
-            avances = { { &gateAccords, 2 }, { &communes, 2 } };
-            if (chef)
-                avances.push_back ({ &rythme, 2 }); // etape AD : derriere "Plus", comme le cycle seulement sur le chef
-            // Etape AF : les ornements d'accords, sur chef et pupitre (le pupitre les demande au chef) ; le menu sur une
-            // demi-colonne, pour tenir dans la rangee du chef (9 demi-colonnes).
-            avances.push_back ({ &ornementType, 1 });
-            avances.push_back ({ &ornements, 2 });
-            avances.push_back ({ &accordsAccents, 2 }); // etape AH : sur un chef, une rangee de plus (au-dela de 9 demi-colonnes)
-            break;
-    }
-    // Etape AK : les messages de controle de chaque role ton, derriere "Plus" (regle 18 : la place la plus simple). Le bouton
-    // "CC" a la fin des reglages avances ; ouvert, ses trois reglages prennent la place des autres (la rangee ne grandit pas
-    // pour la Melodie, ni pour l'Arpege ferme).
-    if (partie >= 0 && partie < compost_plugin::rolesMessages)
-    {
-        const auto k = static_cast<size_t> (partie);
-        const bool ouverts = (messagesOuverts >> partie) & 1;
-        boutonCC.setButtonText (ouverts ? utf8 ("Retour") : utf8 ("Régler"));
-        if (ouverts)
-        {
-            avances = { { &ccCourbe[k], 2 }, { &ccNumero[k], 2 }, { &ccDucking[k], 2 } };
-            if (partie == compost_plugin::partieMelodie)
-                avances.push_back ({ &melodieBend, 2 }); // etape AM : 9 demi-colonnes avec le bouton
-        }
-        avances.push_back ({ &boutonCC, 1 });
-    }
-    const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);
-    // Les reglages avances prennent les demi-colonnes libres de la rangee quand ils y tiennent (Arpege, Batterie, Accords
-    // d'un pupitre) ; sinon une rangee dessous (Melodie, Accords d'un chef), prise a la partition.
-    const auto demisDe = [] (const std::vector<Place>& v) { int n = 0; for (const auto& x : v) n += x.demis; return n; };
-    const bool memeRangee = demisDe (facade) + demisDe (avances) <= 9;
-    if (plusOuvert && memeRangee)
-        facade.insert (facade.end(), avances.begin(), avances.end());
-    const auto rangeeDeReglages = [&] (int x0, int y, const std::vector<Place>& places)
-    {
-        int k = 1; // apres la demi-colonne du nom
-        for (const auto& place : places)
-        {
-            const int x = xDemi (x0, k);
-            const int largeur = xDemi (x0, k + place.demis - 1) + demi - x;
-            k += place.demis;
-            if (place.controle == nullptr)
-            {
-                zonePhrase = { x, y + 14, largeur, Crans::hauteur };
-                continue;
-            }
-            libelleDe (place.controle) = { x, y, largeur, 14 };
-            ajuster (place.controle, largeur);
-            place.controle->setBounds (x, y + 14, largeur, hauteurDe (place.controle));
-            place.controle->setVisible (true);
-        }
-    };
-    // Etape AH : des reglages avances qui depassent une rangee (9 demi-colonnes) passent a la suivante.
-    std::vector<std::vector<Place>> rangeesAvances;
-    for (const auto& place : avances)
-    {
-        if (rangeesAvances.empty() || demisDe (rangeesAvances.back()) + place.demis > 9)
-            rangeesAvances.emplace_back();
-        rangeesAvances.back().push_back (place);
-    }
-    const int hReglages = hC + (plusOuvert && ! memeRangee ? static_cast<int> (rangeesAvances.size()) * (8 + hC) : 0);
-    cadre = area.removeFromBottom (8 + hMotif + 8 + hReglages + 8);
-    {
-        auto interieur = cadre.reduced (m::gap, 8);
-        const int x0 = interieur.getX();
-        auto rangee = interieur.removeFromTop (hMotif);
-        if (chef)
-            for (const int role : Cycle::ordre)
-            {
-                colonneMotif (rangee.removeFromLeft (largeurColonne), role);
-                rangee.removeFromLeft (m::gap);
-            }
-        else
-            colonneMotif (rangee.removeFromLeft (largeurColonne), partie); // pupitre : le motif du role affiche
-        interieur.removeFromTop (8);
-        const int y = interieur.getY();
-        zoneTitreRole = { x0, y, demi, 14 };
-        plus.setVisible (! avances.empty());
-        plus.setButtonText (plusOuvert ? utf8 ("Moins") : utf8 ("Plus"));
-        // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat (Plus / Moins).
-        plus.setBounds (x0, y + 14, juce::jmin (demi, 72), m::row);
-        rangeeDeReglages (x0, y, facade);
-        if (plusOuvert && ! memeRangee)
-            for (size_t k = 0; k < rangeesAvances.size(); ++k)
-                rangeeDeReglages (x0, y + static_cast<int> (k + 1) * (hC + 8), rangeesAvances[k]);
-    }
-    area.removeFromBottom (m::gap);
-
-    // Le selecteur d'accords : un bandeau sous la partition, a hauteur fixe, toujours la sur un chef (rien ne saute
-    // quand on choisit une case). Rien ne se recouvre.
-    if (chef)
-    {
-        selecteur.setBounds (area.removeFromBottom (Selecteur::hauteur));
-        area.removeFromBottom (m::gap);
-    }
-    else
-        grilleOuverte = false;
-    cycle.setBounds (area);
-    // Etape BA4 : le bouton "Grille" au coin haut gauche de la partition (colonne des noms, rangee des chiffrages) ; ouvert,
-    // le champ couvre la rangee des chiffrages, le message d'un refus a sa droite.
-    boutonGrille.setVisible (chef);
-    if (chef)
-    {
-        // En haut de la colonne des Clip (libre a la rangee des chiffrages) : le coin gauche porte deja "Annuler la note"
-        // et "Rendre les lignes" (Cycle).
-        boutonGrille.setBounds (area.getRight() - 64, area.getY() + 5, 58, 22);
-        const int x0 = area.getX() + juce::roundToInt (Cycle::largeurNoms);
-        const int x1 = boutonGrille.getX() - 8;
-        auto rangee = juce::Rectangle<int> (x0, area.getY() + 3, juce::jmax (0, x1 - x0), 26);
-        grilleTexte.setBounds (rangee.removeFromLeft (juce::jmin (rangee.getWidth(), 440)));
-        rangee.removeFromLeft (8);
-        grilleRefus.setBounds (rangee);
-    }
-    grilleTexte.setVisible (chef && grilleOuverte);
-    montrerRefusGrille();
-    // Etape BA3 (PALIER-5.md 8, "Banque") : la banque flottante, a droite par-dessus la partition, sur toute sa hauteur :
-    // le titre, les styles en pastilles (a la largeur de leur nom), puis la liste (recherche, fonctions, une ligne par
-    // grille). La partition garde toute la largeur.
-    if (chef)
-    {
-        banque.setBounds (area.withTrimmedLeft (juce::jmax (0, area.getWidth() - 380)));
-        cadreListe = banque.getBounds();
-        auto dedans = banque.getLocalBounds().reduced (14, 10);
-        dedans.removeFromTop (20);
-        int x = dedans.getX(), y = dedans.getY();
-        constexpr int hPastille = 20, ecart = 4;
-        for (auto& b : etiquettes)
-        {
-            const int l = b.largeurVoulue();
-            if (x + l > dedans.getRight() && x > dedans.getX())
-            {
-                x = dedans.getX();
-                y += hPastille + ecart;
-            }
-            b.setBounds (x, y, l, hPastille);
-            x += l + ecart;
-        }
-        dedans.setTop (y + hPastille + 8);
-        liste.setBounds (dedans);
-    }
-    else
-        cadreListe = {};
-
-    cycle.replacer(); // etape BA2 : les boutons Clip suivent les portees, meme si la partition n'a que bouge
-    placerPanneauCase(); // etape BA3 : sous la case ouverte
 }
 
 // Etape BE (retouches faites dans Live) : un clip MIDI glisse sur la fenetre.

@@ -19,7 +19,8 @@ inline int valeur (const PluginProcessor& p, const char* id)
     return juce::roundToInt (p.apvts.getRawParameterValue (id)->load());
 }
 
-inline constexpr int suggestionsMax = 8; // en tete du selecteur
+inline constexpr int suggestionsMax = 8; // en tete du selecteur (etape BA4, panneau de la case)
+inline constexpr int suggestionsTete = 5; // etape CC : la tete du selecteur, a cote de la duree, du motif et de la saisie
 
 // Etape BA4 (notation standard de la batterie, comme la maquette) : une seule portee de cinq lignes, chaque instrument a
 // sa place d'usage (en pas : 0 = ligne du bas, 1 = premier interligne... 8 = ligne du haut). Pieds (kick, charley au
@@ -44,6 +45,23 @@ inline int pasDePercussion (int note) noexcept
         default: return pasInconnu;
     }
 }
+// Etape CF : la voix FX sur la portee rythmique, chaque effet a la place d'un instrument : Impact au kick (pied),
+// Roulement a la caisse claire, Bruit descendant au tom aigu, Montee a la ride, Bruit montant au charley ouvert (un rond),
+// Coup inverse au crash (au-dessus).
+inline int percussionDuFx (int note) noexcept
+{
+    switch (note)
+    {
+        case 36: return 36; // Impact
+        case 37: return 57; // Coup inverse
+        case 38: return 38; // Roulement
+        case 39: return 51; // Montee
+        case 40: return 46; // Bruit montant
+        case 41: return 50; // Bruit descendant
+        default: return -1;
+    }
+}
+inline bool rythmique (int role) noexcept { return role == compost_plugin::partieBatterie || role == compost_plugin::partieFx; }
 inline bool auPied (int note) noexcept { return note == 35 || note == 36 || note == 44; }
 inline bool teteEnCroix (int note) noexcept { return note == 42 || note == 44 || note == 49 || note == 57 || note == 51 || note == 59; }
 
@@ -57,6 +75,7 @@ inline const char* nomDuRole (int partie)
         case compost_plugin::partieBatterie: return "la batterie";
         case compost_plugin::partieNappe: return "la nappe";
         case compost_plugin::partieContrechant: return "le contrechant";
+        case compost_plugin::partieFx: return "les FX";
         default: return "les accords";
     }
 }
@@ -78,6 +97,7 @@ inline const char* nomDePortee (int role)
         case compost_plugin::partieBatterie: return "Batterie";
         case compost_plugin::partieNappe: return "Nappe";
         case compost_plugin::partieContrechant: return "Contrechant";
+        case compost_plugin::partieFx: return "FX";
         default: return "Accords";
     }
 }
@@ -114,19 +134,59 @@ inline juce::Path flecheRetour()
 
 inline juce::Path roue()
 {
+    // Etape CB (R2 de Fx) : une roue crantee pleine (8 dents, un trou au centre) ; l'ancien dessin rappelait un soleil.
     juce::Path p;
-    p.addEllipse (5.4f, 5.4f, 5.2f, 5.2f);
-    for (int k = 0; k < 8; ++k)
+    constexpr int dents = 8;
+    constexpr float rDent = 7.6f, rPied = 5.6f, c = 8.0f;
+    const float pas = juce::MathConstants<float>::twoPi / static_cast<float> (dents);
+    for (int k = 0; k < dents; ++k)
     {
-        const float a = static_cast<float> (k) * juce::MathConstants<float>::pi / 4.0f;
-        p.startNewSubPath (8.0f + 4.2f * std::cos (a), 8.0f + 4.2f * std::sin (a));
-        p.lineTo (8.0f + 6.6f * std::cos (a), 8.0f + 6.6f * std::sin (a));
+        const float a = static_cast<float> (k) * pas;
+        const float angles[4] = { a - 0.30f * pas, a - 0.18f * pas, a + 0.18f * pas, a + 0.30f * pas };
+        const float rayons[4] = { rPied, rDent, rDent, rPied };
+        for (int i = 0; i < 4; ++i)
+        {
+            const float x = c + rayons[i] * std::sin (angles[i]), y = c - rayons[i] * std::cos (angles[i]);
+            if (k == 0 && i == 0)
+                p.startNewSubPath (x, y);
+            else
+                p.lineTo (x, y);
+        }
+    }
+    p.closeSubPath();
+    p.addEllipse (c - 2.4f, c - 2.4f, 4.8f, 4.8f);
+    p.setUsingNonZeroWinding (false); // le trou du centre
+    p.addRectangle (0.0f, 0.0f, 0.01f, 0.01f); // garde la boite 0..16 (la forme est mise a l'echelle de son bouton)
+    p.addRectangle (15.99f, 15.99f, 0.01f, 0.01f);
+    return p;
+}
+
+// Etape CD (R4) : le cadenas d'une voix, ferme (verrouillee) ou ouvert, en traits pleins (ShapeButton), boite 0..16.
+inline juce::Path cadenas (bool ferme)
+{
+    juce::Path p;
+    p.addRoundedRectangle (3.0f, 7.5f, 10.0f, 7.5f, 1.2f);
+    juce::Path anse;
+    if (ferme)
+    {
+        anse.startNewSubPath (5.2f, 7.5f);
+        anse.lineTo (5.2f, 5.0f);
+        anse.addCentredArc (8.0f, 5.0f, 2.8f, 2.8f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, false);
+        anse.lineTo (10.8f, 7.5f);
+    }
+    else
+    {
+        anse.startNewSubPath (10.8f, 7.5f);
+        anse.lineTo (10.8f, 4.0f);
+        anse.addCentredArc (13.2f, 4.0f, 2.4f, 2.4f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, false);
+        anse.lineTo (15.6f, 5.5f);
     }
     juce::Path trait;
-    juce::PathStrokeType (1.4f).createStrokedPath (trait, p);
-    trait.addRectangle (0.0f, 0.0f, 0.01f, 0.01f); // garde la boite 0..16 (la forme est mise a l'echelle de son bouton)
-    trait.addRectangle (15.99f, 15.99f, 0.01f, 0.01f);
-    return trait;
+    juce::PathStrokeType (1.6f).createStrokedPath (trait, anse);
+    p.addPath (trait);
+    p.addRectangle (0.0f, 0.0f, 0.01f, 0.01f); // garde la boite 0..16
+    p.addRectangle (15.99f, 15.99f, 0.01f, 0.01f);
+    return p;
 }
 
 // Part du style en pourcentage, virgule decimale : "3,1 %", "0,04 %", "< 0,01 %".

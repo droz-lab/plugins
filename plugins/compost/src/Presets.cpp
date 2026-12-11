@@ -5,6 +5,11 @@
 // l'etat valent pour un preset d'une version d'avant. Rappeler un role pose ses reglages comme des gestes. Fil de
 // message seulement ; rien dans processBlock, aucun acces reseau.
 #include "ProcesseurCommun.h"
+#include "Savoir.h"
+
+#include <compost/formes.h>
+
+#include <algorithm>
 
 #include <cmath>
 
@@ -133,6 +138,8 @@ int porteeDe (const juce::String& t)
 {
     if (t == "tous")
         return PluginProcessor::presetTous;
+    if (t == "forme")
+        return PluginProcessor::presetForme; // etape CD : un sous-preset de parties (hors du menu Preset)
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         if (t == PluginProcessor::idsPortees[r])
             return r;
@@ -140,15 +147,28 @@ int porteeDe (const juce::String& t)
 }
 } // namespace
 
+// Etape CE2 : la meme lecture d'une valeur en texte pour la banque principale (src/Banque.cpp).
+// La vitesse de l'arpege s'y ecrit comme dans la base ("1/16t"), le menu dit "1/16 triolet".
+bool valeurReglageTexte (juce::RangedAudioParameter& p, const char* id, const char* texte, float& v)
+{
+    if (std::string (id) == "arpege_vitesse")
+        for (int k = 0; k < compost_plugin::nbVitessesArpege; ++k)
+            if (std::string (texte) == compost_plugin::vitessesArpege[k])
+                return (v = static_cast<float> (k)), true;
+    return valeurUsine (p, id, texte, v);
+}
+
 const char* const PluginProcessor::idsPortees[compost_plugin::nbRoles] = { "basse", "accords", "arpege", "melodie",
-                                                                           "batterie", "nappe", "contrechant" };
+                                                                           "batterie", "nappe", "contrechant", "fx" };
 
 // Ce qui tient a l'instance (la piste, la fenetre, l'hote), pas au morceau : gardes tels quels au rappel d'un preset
 // "tous", jamais ecrits dedans.
 const char* const PluginProcessor::proprietesInstance[] = { "largeur", "hauteur", "port_nom", "plus_ouverts", "partition_papier",
                                                             "morceau_replie", "filtre_style", "filtre_famille", "preset_nom",
-                                                            "osc_actif", "osc_adresse", nullptr }; // etape BG : + l'OSC
-const char* const PluginProcessor::reglagesInstance[] = { "mode", "role", "partie", "batterie", "nappe", "contrechant",
+                                                            "osc_actif", "osc_adresse", "zoom_partition_h", "zoom_partition_v",
+                                                            "cadenas", // etape CD : les cadenas des roles
+                                                            nullptr }; // etape BG : + l'OSC ; etape CB : + le zoom
+const char* const PluginProcessor::reglagesInstance[] = { "mode", "role", "partie", "batterie", "nappe", "contrechant", "fx",
                                                           "micro_sortie", // etape BH : la sortie suit le synthe de la piste
                                                           "sortie", "temoin", "port_virtuel", nullptr };
 
@@ -259,6 +279,7 @@ juce::String PluginProcessor::textePreset (const juce::String& nom, int portee, 
         for (int k = 0; reglagesInstance[k] != nullptr; ++k)
             if (auto* e = etat->getChildByAttribute ("id", reglagesInstance[k]))
                 etat->removeChildElement (e, true);
+        etat->removeAttribute ("principal"); // etape CE2 : un preset sauve est le sien, pas un preset principal
         racine.addChildElement (etat.release());
     }
     else if (portee >= 0 && portee < compost_plugin::nbRoles)
@@ -377,6 +398,11 @@ bool PluginProcessor::appliquerPreset (const juce::String& texte, juce::String& 
             p->setValueNotifyingHost (norme);
             p->endChangeGesture();
         }
+    }
+    else if (portee == presetForme) // etape CD : un sous-preset de parties
+    {
+        if (! appliquerPresetForme (*xml, erreur))
+            return false;
     }
     else
     {
@@ -563,5 +589,201 @@ bool presetsUsineValides (PluginProcessor& p, juce::String& faute)
                 return false;
             }
         }
+    return true;
+}
+
+// Etape CD (CHAINE-8.md, R5) : les sous-presets utilisateur. Memes fichiers que les presets (.compost du dossier des
+// presets) : portee "forme" (la forme de la base par son identifiant stable, et la suite de ses parties) ou un role (ses
+// reglages, comme un preset de role de l'etape BF). Le menu de chaque voix liste ceux de son role, le menu de la forme
+// ceux de portee "forme" ; le menu Preset de l'en-tete ne liste pas ceux de portee "forme".
+juce::String PluginProcessor::textePresetForme (const juce::String& nom) const
+{
+    const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
+    const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), numero);
+    juce::XmlElement racine (racinePreset);
+    racine.setAttribute ("version_preset", versionPreset);
+    racine.setAttribute ("nom", nom.trim().substring (0, 120));
+    racine.setAttribute ("plugin", JucePlugin_VersionString);
+    racine.setAttribute ("portee", "forme");
+    auto* e = racine.createNewChildElement ("FORME");
+    e->setAttribute ("id", f != nullptr ? juce::String (f->id) : juce::String());
+    e->setAttribute ("numero", numero);
+    juce::StringArray t;
+    for (const int x : planDeForme().suite)
+        t.add (juce::String (x));
+    e->setAttribute ("suite", t.joinIntoString (","));
+    return racine.toString();
+}
+
+bool PluginProcessor::appliquerPresetForme (const juce::XmlElement& xml, juce::String& erreur)
+{
+    if (choix (pMode, 1) != 0)
+    {
+        erreur = utf8 ("une forme se pose sur le chef");
+        return false;
+    }
+    const auto* e = xml.getChildByName ("FORME");
+    if (e == nullptr)
+    {
+        erreur = utf8 ("sous-preset sans forme");
+        return false;
+    }
+    // La forme par son identifiant (stable) ; inconnu : par son numero ; sinon refus.
+    const auto& base = compost_plugin::baseEmbarquee();
+    int numero = -1;
+    for (int n = 0; n <= formeMax && numero < 0; ++n)
+        if (const auto* f = compost::formeDeNumero (base, n); f != nullptr && juce::String (f->id) == e->getStringAttribute ("id"))
+            numero = n;
+    if (numero < 0)
+        if (const int n = e->getIntAttribute ("numero", -1); n >= 0 && n <= formeMax && compost::formeDeNumero (base, n) != nullptr)
+            numero = n;
+    const auto* f = numero >= 0 ? compost::formeDeNumero (base, numero) : nullptr;
+    if (f == nullptr)
+    {
+        erreur = utf8 ("forme inconnue : ") + e->getStringAttribute ("id").substring (0, 40);
+        return false;
+    }
+    const auto plan = compost::planForme (*f);
+    std::vector<int> suite;
+    for (const auto& x : juce::StringArray::fromTokens (e->getStringAttribute ("suite"), ",", {}))
+    {
+        const int k = x.trim().getIntValue();
+        if (! x.trim().containsOnly ("0123456789") || x.trim().isEmpty() || k >= static_cast<int> (plan.emplacements.size())
+            || suite.size() >= 32)
+        {
+            erreur = utf8 ("suite des parties illisible");
+            return false;
+        }
+        suite.push_back (k);
+    }
+    if (suite.empty() || (! plan.parties.empty() && plan.parties.front() == "boucle"))
+    {
+        erreur = utf8 ("suite des parties illisible");
+        return false;
+    }
+    choisirForme (numero); // oublie la suite d'avant
+    {
+        const juce::ScopedLock v (verrouEmplacements);
+        suitePerso = suite;
+        formeDeLaSuite = numero;
+        suiteReference = suite;
+        formeDeReference = numero;
+        nomFormeReference = xml.getStringAttribute ("nom").trim().substring (0, 120);
+        ++versionSuite;
+    }
+    positionSuite = -1;
+    choisirPartie (0);
+    erreur.clear();
+    return true;
+}
+
+std::vector<PluginProcessor::Preset> PluginProcessor::sousPresets (int portee) const
+{
+    std::vector<Preset> v;
+    const auto dossier = dossierPresets();
+    if (! dossier.isDirectory() || (portee != presetForme && (portee < 0 || portee >= compost_plugin::nbRoles)))
+        return v;
+    for (const auto& f : dossier.findChildFiles (juce::File::findFiles, false, juce::String ("*") + extensionPreset))
+    {
+        if (f.getSize() > 4 * 1024 * 1024)
+            continue;
+        juce::XmlDocument doc (f);
+        const auto xml = doc.getDocumentElement (true);
+        if (xml == nullptr || ! xml->hasTagName (racinePreset) || porteeDe (xml->getStringAttribute ("portee")) != portee)
+            continue;
+        auto nom = xml->getStringAttribute ("nom").trim();
+        if (nom.isEmpty())
+            nom = f.getFileNameWithoutExtension();
+        v.push_back ({ f.getFileNameWithoutExtension(), nom, portee, false, f });
+    }
+    std::sort (v.begin(), v.end(), [] (const Preset& a, const Preset& b) { return a.nom.compareNatural (b.nom) < 0; });
+    return v;
+}
+
+bool PluginProcessor::sauverSousPreset (int portee, juce::String& nom, juce::String& erreur)
+{
+    const bool forme = portee == presetForme;
+    if (! forme && (portee < 0 || portee >= compost_plugin::nbRoles))
+    {
+        erreur = utf8 ("portée inconnue");
+        return false;
+    }
+    if (forme && (choix (pMode, 1) != 0 || formeEnBoucle()))
+    {
+        erreur = utf8 ("une forme se sauve depuis le chef, hors Boucle");
+        return false;
+    }
+    // "<nom> (modifié)", numerote s'il existe deja (jamais de fichier remplace d'un clic).
+    const juce::String suffixe = utf8 (" (modifié)");
+    auto base = forme ? nomFormeCourante() : nomSousPreset (portee);
+    if (const int i = base.indexOf (suffixe); i > 0)
+        base = base.substring (0, i);
+    base = base.trim().substring (0, 60); // le nom du fichier tient (80 au plus) avec " (modifié) 99"
+    if (base.isEmpty())
+        base = forme ? utf8 ("Forme") : nomDeLaPortee (portee);
+    const auto dossier = dossierPresets();
+    if (! dossier.createDirectory())
+    {
+        erreur = utf8 ("le dossier des presets ne se crée pas : ") + dossier.getFullPathName();
+        return false;
+    }
+    juce::File cible;
+    for (int k = 1; k < 100; ++k)
+    {
+        const auto essai = base + suffixe + (k > 1 ? " " + juce::String (k) : juce::String());
+        const auto fichier = nomDeFichier (essai);
+        if (fichier.isEmpty())
+            break;
+        if (! dossier.getChildFile (fichier + extensionPreset).exists())
+        {
+            nom = essai;
+            cible = dossier.getChildFile (fichier + extensionPreset);
+            break;
+        }
+    }
+    if (cible == juce::File())
+    {
+        erreur = utf8 ("trop de sous-presets « ") + base + utf8 (" »");
+        return false;
+    }
+    const auto texte = forme ? textePresetForme (nom) : textePreset (nom, portee, erreur);
+    if (texte.isEmpty())
+        return false;
+    if (! cible.replaceWithText (texte, false, false, "\n"))
+    {
+        erreur = utf8 ("le sous-preset ne s'écrit pas : ") + cible.getFullPathName();
+        return false;
+    }
+    if (forme)
+    {
+        const juce::ScopedLock v (verrouEmplacements);
+        suiteReference = planDeForme().suite;
+        formeDeReference = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
+        nomFormeReference = nom;
+    }
+    else
+        prendreReference (portee, nom);
+    erreur.clear();
+    return true;
+}
+
+bool PluginProcessor::rappelerSousPreset (const Preset& p, juce::String& erreur)
+{
+    if (! p.fichier.existsAsFile() || p.fichier.getSize() > 4 * 1024 * 1024)
+    {
+        erreur = utf8 ("sous-preset introuvable : ") + p.fichier.getFileName();
+        return false;
+    }
+    // Le menu Preset de l'en-tete garde son nom : un sous-preset n'est pas un preset du morceau.
+    const auto nomAvant = presetCourant();
+    const auto idAvant = identitePresetCourant();
+    int portee = -2;
+    const bool ok = appliquerPreset (p.fichier.loadFileAsString(), erreur, &portee);
+    nommerPresetCourant (nomAvant);
+    identifierPresetCourant (idAvant);
+    if (! ok)
+        return false;
+    if (portee >= 0 && portee < compost_plugin::nbRoles)
+        prendreReference (portee, p.nom);
     return true;
 }
