@@ -175,18 +175,29 @@ inline int valeur (const Courbe& c, const Reglages& r, const Kit& kit, const Cal
         const int i = std::min<int> (c.nbPts - 1, entier ((bc * N + s) / double (4 * N) * c.nbPts));
         return arrondi (127.0 * borne (static_cast<double> (c.pts[i]), 0.0, 1.0));
     }
+    // 0.12 (courbesVivantes) : les gestes et les variations font vivre la courbe sans la remplacer.
+    //   Variation (mesure « Var ») : la courbe joue une variante (LFO decale et deux fois plus vif, pas retires, rampe retournee).
+    //   Symetrie : haute = la 2e moitie de la mesure reprend la 1re ; basse = la phase derive de mesure en mesure.
+    const bool viv = r.courbesVivantes;
+    const bool varie = viv && cq.variation[bc];
+    const double S = borne (r.symetrie, 0.0, 1.0);
+    const double derive = viv && S < 0.35 ? bc * 1.3 * (0.35 - S) / 0.35 : 0.0;
     if (c.forme == rampe)
     {
         v = std::pow ((bc * N + s) / double (4 * N - 1), c.k);
+        if (varie)
+            v = 1 - v;
         if (fz)
             v = std::max (v, 0.6 + 0.4 * (s - (N - FL)) / double (FL));
     }
     else if (c.forme == lfo)
-        v = 0.5 + 0.5 * std::sin (2.0 * 3.141592653589793 * (bc * N + s) / (N * c.per) + c.ph);
+        v = 0.5 + 0.5 * std::sin (2.0 * 3.141592653589793 * (bc * N + s) / (N * c.per * (varie ? 0.5 : 1.0)) + c.ph + derive + (varie ? 1.5707963 : 0.0));
     else if (c.forme == pas)
     {
-        const int bb = s / bt;
-        v = arrondi (hash (static_cast<int64_t> (c.sd), partieDe (r.forme, bc) == 'B' ? 7 : 3, bb) * 4) / 4.0;
+        // Complexite haute : deux pas par temps au lieu d'un
+        const bool fin = viv && r.complexite > 0.7 && bt % 2 == 0;
+        const int bb = fin ? s / (bt / 2) + 100 : s / bt;
+        v = arrondi (hash (static_cast<int64_t> (c.sd) + (varie ? 5003 : 0), partieDe (r.forme, bc) == 'B' ? 7 : 3, bb) * 4) / 4.0;
         if (fz)
             v = 1 - v;
     }
@@ -216,6 +227,20 @@ inline int valeur (const Courbe& c, const Reglages& r, const Kit& kit, const Cal
         const auto cs = caseJouee (r, kit, cq, a, b, bar, s, 4, true, fillsOn);
         if (cs.origine != Origine::base && ! cs.x.on)
             v = 1; // le charley coupe par un calque : la courbe souffle
+        if (varie)
+            v = std::max (v, 0.45);
+    }
+    if (viv && c.forme != accents)
+    {
+        // Complexite = detail (petits mouvements pas a pas), Densite = combien de pas bougent,
+        // Symetrie haute = le detail se repete a chaque demi-mesure ; Energie = amplitude autour du centre
+        const double C = borne (r.complexite, 0.0, 1.0), Dn = borne (r.densite, 0.0, 1.0);
+        const int sd = S >= 0.7 ? s % std::max (1, N / 2) : s;
+        const int bd = S >= 0.5 ? bc % 2 : bc;
+        const int64_t g = static_cast<int64_t> (c.sd) * 31 + (varie ? 17 : 0);
+        if (C > 0.25 && c.par != pitch && hash (g, bd, sd, 1301) < 0.25 + 0.75 * Dn)
+            v += (hash (g, bd, sd, 1302) - 0.5) * 0.7 * (C - 0.25) / 0.75;
+        v = 0.5 + (borne (v, 0.0, 1.0) - 0.5) * (0.35 + 1.3 * borne (r.energie, 0.0, 1.0));
     }
     return arrondi (borne (c.lo + (c.hi - c.lo) * borne (v, 0.0, 1.0), 0.0, 127.0));
 }

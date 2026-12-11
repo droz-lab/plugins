@@ -51,3 +51,4 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 7. V2 : synthèse intégrée (boîte à rythme complète).
 
 0.12 (en cours, 2026-12-11, pas encore livrée) : réglage Dialogue retiré de l'interface à la demande de Zomban (doublon avec le geste Forme) ; le paramètre `dialogue` reste (identifiant stable) mais n'agit plus, le moteur garde 0.4 comme le prototype. Essai abandonné : le renommer « Respiration » et lui faire creuser les courbes CC sous le kick et la caisse.
+0.12 (suite) : courbes vivantes (Reglages.courbesVivantes, vrai dans le plugin, faux dans les tests d'identité au prototype, donc empreintesCourbes inchangées) ; Régénération des courbes selon la dose (Zomban 2026-12-11 : changer à partir de 4, adressage à 5).

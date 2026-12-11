@@ -255,6 +255,7 @@ struct Reglages
     uint32_t graine = 1;
     uint32_t graineDialogue = 0; // 0 = graine (evolution : le dialogue garde la graine du pattern, comme le prototype)
     int decalage[maxPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
+    bool courbesVivantes = false; // 0.12 : gestes et variations modulent les courbes CC (faux = courbes du prototype)
 };
 
 /** Editions 0.2-0.7 -> actuelles. */

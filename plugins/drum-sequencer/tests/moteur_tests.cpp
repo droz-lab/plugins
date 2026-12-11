@@ -486,6 +486,48 @@ int main()
         verifier (faux == 0, "courbes CC (presets, valeurs, pitch) identiques au prototype", std::to_string (30 - faux) + " reglages sur 30");
     }
 
+    // 5d bis. Courbes vivantes (0.12) : l'energie change l'amplitude, une mesure « Var » joue une variante, rien ne sort de 0-127.
+    {
+        dds::Reglages r;
+        r.graine = 77;
+        r.courbesVivantes = true;
+        dds::Calques cq;
+        dds::Motif a, b;
+        dds::generer (r, a, b);
+        const auto kit = dds::kitDu (dds::styleDuRang (r.style));
+        bool amplitude = true, variante = true, bornes = true;
+        for (int f = 0; f < 5; ++f)
+        {
+            auto c = dds::courbes::nouvelle (dds::courbes::filtre, dds::courbes::gHats, 500 + f, f);
+            c.lo = 0;
+            c.hi = 127;
+            const auto ecart = [&] (double e, bool var) {
+                auto rr = r;
+                rr.energie = e;
+                rr.complexite = 0.9;
+                auto q = cq;
+                q.variation[1] = var;
+                int mn = 127, mx = 0;
+                std::string t;
+                for (int s = 0; s < 16; ++s)
+                {
+                    const int v = dds::courbes::valeur (c, rr, kit, q, a, b, 1, s, true);
+                    bornes = bornes && v >= 0 && v <= 127;
+                    mn = std::min (mn, v);
+                    mx = std::max (mx, v);
+                    t += std::to_string (v) + ",";
+                }
+                return std::make_pair (mx - mn, t);
+            };
+            if (f != 3)
+            {
+                amplitude = amplitude && ecart (0.0, false).first < ecart (1.0, false).first;
+                variante = variante && ecart (0.5, false).second != ecart (0.5, true).second;
+            }
+        }
+        verifier (amplitude && variante && bornes, "courbes vivantes : energie = amplitude, mesure Var = variante, valeurs bornees");
+    }
+
     // 5e. Evolution (0.9) : 6 cycles d'evolution cumulee, identiques au prototype (evolve).
     {
         const char* styles[] = { "Trap", "House", "Techno", "Afro house", "Rock", "Dubstep" };

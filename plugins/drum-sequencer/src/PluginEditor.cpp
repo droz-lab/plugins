@@ -2606,7 +2606,7 @@ Contenu::Contenu (PluginProcessor& p)
     };
 
     // mutation
-    dose.setTooltip (fr ("Dose : 1 = quelques pistes changent à peine, 5 = tout est recréé."));
+    dose.setTooltip (fr ("Dose : 1 = quelques pistes changent à peine, 5 = tout est recréé. Courbes CC : de 1 à 3 elles bougent un peu, à 4 une sur deux change de forme, à 5 toutes changent, cible et paramètre compris (sauf cadenas)."));
     intensite.setTooltip (fr ("Vers l'intensité : 1 = nu, 5 = sommet. Le groove est choisi parmi ceux de ce niveau."));
     addAndMakeVisible (dose);
     addAndMakeVisible (intensite);

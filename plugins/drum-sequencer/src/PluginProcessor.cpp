@@ -306,6 +306,7 @@ Reglages reglagesDe (const float* val, const int32_t* dec, const Editions* ed) n
     r.variation = val[vVariation] / 100.0;
     r.dialogue = 0.4; // 0.12 : reglage retire de l'interface (doublon avec le geste de forme) ; dosage fixe du prototype
     r.forme = juce::jlimit (0, 4, static_cast<int> (val[vForme]));
+    r.courbesVivantes = true;
     r.graine = static_cast<uint32_t> (val[vGraine]);
     for (int v = 0; v < nbPistes; ++v)
         r.decalage[v] = dec[v];
@@ -1037,17 +1038,47 @@ void PluginProcessor::muter()
     const auto alea = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
     dds::muter (r, dose, alea);
     {
-        // courbes : chacune change avec une chance = la dose ; dessinees seulement a la dose 5 ; verrouillees jamais
-        static constexpr double M[] = { 0.0, 0.1, 0.3, 0.55, 0.8, 1.0 };
+        // courbes (0.12, Zomban) : doses 1 a 3 = elles bougent un peu (voir plus bas) ; dose 4 = une courbe sur deux change de forme ;
+        // dose 5 = toutes changent, adressage compris (cible et parametre) ; dessinees seulement a la dose 5 ; verrouillees jamais
+        static constexpr double M[] = { 0.0, 0.0, 0.0, 0.0, 0.5, 1.0 };
         const double m = M[juce::jlimit (0, 5, dose)];
         auto& cs = editionsUI.courbes;
         for (int i = 0; i < cs.nb; ++i)
         {
             auto& c = cs.c[i];
+            if (! c.verrou && c.forme != dds::courbes::dessin && dose >= 1 && dose <= 3)
+            {
+                // petites doses : la courbe garde sa forme et son adressage, elle bouge un peu (phase, courbure, detail)
+                const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (alea), i, k); };
+                c.ph += (h (1211) - 0.5) * 0.8 * dose;
+                c.k = juce::jlimit (0.5, 2.5, c.k * (1.0 + (h (1212) - 0.5) * 0.25 * dose));
+                if (h (1213) < dose / 3.0)
+                    c.sd = 1 + static_cast<int32_t> (h (1214) * 9999);
+            }
             if (! c.verrou && (c.forme != dds::courbes::dessin || m >= 0.95) && dds::hash (static_cast<int64_t> (alea), i, 1201) < m)
             {
-                auto n = dds::courbes::nouvelle (c.par, c.cible, 1 + static_cast<int64_t> (dds::hash (static_cast<int64_t> (alea), i, 1202) * 9999));
-                n.cc = c.cc;
+                auto par = c.par, cible = c.cible;
+                if (dose >= 5)
+                {
+                    // nouvel adressage : un parametre (pas de CC libre) et une cible (groupe ou piste du kit)
+                    const auto h = [&] (int k) { return dds::hash (static_cast<int64_t> (alea), i, k); };
+                    par = static_cast<uint8_t> (juce::jlimit (0, (int) dds::courbes::ccLibre - 1, static_cast<int> (h (1203) * dds::courbes::ccLibre)));
+                    // deux courbes sur le meme CC se battraient : on passe au parametre suivant (le pitch peut se partager)
+                    for (int essai = 0; essai < dds::courbes::ccLibre && par != dds::courbes::pitch; ++essai)
+                    {
+                        bool pris = false;
+                        for (int j = 0; j < cs.nb; ++j)
+                            pris = pris || (j != i && cs.c[j].par == par);
+                        if (! pris)
+                            break;
+                        par = static_cast<uint8_t> ((par + 1) % dds::courbes::ccLibre);
+                    }
+                    const int t = static_cast<int> (h (1204) * (dds::courbes::nbGroupes + dds::nbPistes));
+                    cible = static_cast<uint8_t> (t < dds::courbes::nbGroupes ? t : dds::courbes::ciblePiste + (t - dds::courbes::nbGroupes));
+                }
+                auto n = dds::courbes::nouvelle (par, cible, 1 + static_cast<int64_t> (dds::hash (static_cast<int64_t> (alea), i, 1202) * 9999));
+                if (par == c.par && c.par == dds::courbes::ccLibre)
+                    n.cc = c.cc;
                 n.on = c.on;
                 c = n;
             }
