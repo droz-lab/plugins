@@ -8,6 +8,7 @@
 #include "Ecosysteme.h"
 #include "Hote.h"
 #include "Preferences.h"
+#include "Variante.h"
 
 #include <array>
 #include <atomic>

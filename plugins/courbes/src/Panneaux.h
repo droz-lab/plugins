@@ -5,6 +5,7 @@
 
 #include "Preferences.h"
 #include "Ecosysteme.h"
+#include "Variante.h"
 #include <droz/ui.h>
 #include <functional>
 
@@ -763,8 +764,9 @@ private:
     static const std::array<Etape, nombreEtapes>& etapes()
     {
         static const std::array<Etape, nombreEtapes> e { {
-            { "Chaîne", "Charge un son", "Clic sur « 1 + Instrument » et choisis un synthé, ou glisse un fichier .vst3 sur Biocycles." },
-            { "Map", "Branche une courbe", "Allume MAP, puis tourne n'importe quel bouton dans la fenêtre du synthé. Une courbe naît, câblée dessus." },
+            { "Chaîne", "Charge un son", variante::fx ? "Clic sur « 1 + Effet » et choisis un effet, ou glisse un fichier .vst3 sur Biocycles FX. Le son de la piste le traverse."
+                                         : "Clic sur « 1 + Instrument » et choisis un synthé, ou glisse un fichier .vst3 sur Biocycles." },
+            { "Map", "Branche une courbe", "Allume MAP, puis tourne n'importe quel bouton dans la fenêtre du plugin chargé. Une courbe naît, câblée dessus." },
             { "Éditeur", "Dessine", "Double-clic : ajoute un point. Glisse : déplace. Clic droit : formes toutes faites." },
             { "Lecture", "Lance le DAW", "Play dans ton DAW. Le spécimen court sur la courbe, le paramètre suit." },
             { "Écosystème", "Laisse vivre", "Allume E sur ta courbe, ajoute-en une 2e avec +, puis choisis un écosystème. Bonne observation." },

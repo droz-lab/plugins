@@ -180,7 +180,10 @@ double PluginProcessor::caseNoires (int t) const
 
 //==============================================================================
 PluginProcessor::PluginProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    // Instrument : une sortie. Biocycles FX : une entree et une sortie (le son de la piste traverse la chaine).
+    : AudioProcessor (variante::fx ? BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                                                     .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                                   : BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "ETAT", createLayout())
 {
     for (int t = 0; t < nombreOnglets; ++t)
@@ -493,7 +496,11 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
+    if (out != juce::AudioChannelSet::mono() && out != juce::AudioChannelSet::stereo())
+        return false;
+    if constexpr (variante::fx)
+        return layouts.getMainInputChannelSet() == out;
+    return true;
 }
 
 bool PluginProcessor::envoie (int t) const noexcept
@@ -795,7 +802,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
     juce::ScopedNoDenormals noDenormals;
     const int numSamples = buffer.getNumSamples();
-    buffer.clear();
+    // Biocycles FX : le son de la piste reste dans le tampon ; la chaine le traite plus bas (sans chaine : il passe).
+    if constexpr (! variante::fx)
+        buffer.clear();
 
     // Notes recues : gardees pour la chaine hebergee, avant d'ajouter nos CC.
     midiEntree.clear();
@@ -1153,7 +1162,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     cleEnvoyee[static_cast<size_t> (t)] = cle;
                 }
             }
-            chaine.traiter (buffer, debut, n, midiEntree, positionBloc, sr);
+            chaine.traiter (buffer, debut, n, midiEntree, positionBloc, sr, variante::fx);
         }
     }
 }

@@ -79,9 +79,12 @@ public:
         bool active() const noexcept { return essai.isLocked() && hote.nombreCharges > 0; }
         /** Le reglage `index` du plugin `e`, ou nullptr. */
         juce::AudioProcessorParameter* parametre (int e, int index) const noexcept;
-        /** Fait passer la tranche [debut, debut + n) de `sortie` dans la chaine (ajoute au contenu). */
+        /** Fait passer la tranche [debut, debut + n) de `sortie` dans la chaine. Instrument : la chaine part du
+            silence et son son est ajoute au contenu. `effet` (Biocycles FX) : la chaine traite le contenu de
+            `sortie` et le remplace. */
         void traiter (juce::AudioBuffer<float>& sortie, int debut, int n, const juce::MidiBuffer& notes,
-                      const juce::Optional<juce::AudioPlayHead::PositionInfo>& position, double sampleRate) noexcept;
+                      const juce::Optional<juce::AudioPlayHead::PositionInfo>& position, double sampleRate,
+                      bool effet = false) noexcept;
 
     private:
         Hote& hote;
