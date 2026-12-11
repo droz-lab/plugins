@@ -44,7 +44,7 @@ Faire bouger les réglages d'un synthé et de ses effets avec des courbes calée
 
 ## Reglages en facade
 
-Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8_...`). Derrière : Mute, Solo, Grille, Ternaire, Décalage, Sortie CC (`o1_sortie_cc`), Numéro et canal de CC, Swing, Départ, Fondu, Cadenas, les réglages d'Évolution, et pour la mémoire et le rôle : Référence (`o1_reference`, la courbe écoutée : Précédente ou Courbe 1 à 8) et Grain (`o1_grain`, ce que « Varier » déforme sur une courbe dessinée : la forme d'ensemble ou le détail). En v0.7 : Tilt (`o1_tilt`, -100 à 100 %, 0 par défaut : la courbe passe plus de temps en haut ou en bas), Varier (`o1_zone` : Toute la courbe, Dernière moitié, Dernier quart, Dernier huitième ; seule la fin évolue) et Partie (`partie` : Aucune, A, B, C, D ; rappelle une partie enregistrée). En v0.8 : Écosystème (`eco_type`), Cycle (`eco_cycle`) et Vie (`eco_vie`, 0 à 100 %, 50 %). En v1 : `eco_type` gagne Nuée, Chaos doux, Ressort, Contagion, Tension ; `eco_cycle` va de 1 à 64 générations (16) ; Densité (`eco_densite`, 0 à 100 %, 50 %) ; Sortie 1 à 8 (`sortie_1` à `sortie_8`, écrites par Biocycles quand « Sorties automatisables » est allumé). L'interface tient sur une colonne (maquette « Interface V1 ») et range ces réglages dans cinq tiroirs en bas (Forme, Sortie · CC, Évolution, Mémoire · Rôle, Parties · Tout), un ouvert à la fois : Map ouvre Sortie, E ouvre Évolution, Alt + clic ouvre tout.
+Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8_...`). Derrière : Mute, Solo, Grille, Ternaire, Décalage, Sortie CC (`o1_sortie_cc`), Numéro et canal de CC, Swing, Départ, Fondu, Cadenas, les réglages d'Évolution, et pour la mémoire et le rôle : Référence (`o1_reference`, la courbe écoutée : Précédente ou Courbe 1 à 8) et Grain (`o1_grain`, ce que « Varier » déforme sur une courbe dessinée : la forme d'ensemble ou le détail). En v0.7 : Tilt (`o1_tilt`, -100 à 100 %, 0 par défaut : la courbe passe plus de temps en haut ou en bas), Varier (`o1_zone` : Toute la courbe, Dernière moitié, Dernier quart, Dernier huitième ; seule la fin évolue) et Partie (`partie` : Aucune, A, B, C, D ; rappelle une partie enregistrée). En v0.8 : Écosystème (`eco_type`), Cycle (`eco_cycle`) et Vie (`eco_vie`, 0 à 100 %, 50 %). En v1 : `eco_type` gagne Nuée, Chaos doux, Ressort, Contagion, Tension ; `eco_cycle` va de 1 à 64 générations (16) ; Densité (`eco_densite`, 0 à 100 %, 50 %) ; Sortie 1 à 8 (`sortie_1` à `sortie_8`, écrites par Biocycles quand « Sorties automatisables » est allumé). L'interface tient sur une colonne (maquette « Interface V1 ») : parties A à D et ALL MUTE / SOLO / ÉVOL toujours visibles en haut, les 4 macros de la famille toujours visibles à côté de la famille (cadre à la couleur de la courbe), outils d'édition à côté du sélecteur Flèche / Crayon, trois tiroirs animés en bas (Forme : réglages généraux ; Évolution ; Héritage : mémoire et rôle), un ouvert à la fois, et la Sortie CC dans une carte ouverte par l'icône en bas à droite. Map ouvre la carte Sortie, E ouvre Évolution, Alt + clic ouvre tout.
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -78,6 +78,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - Export MIDI sans courbe qui joue (toutes muettes) : rien n'est écrit, message. Courbe muette : pas de clip pour elle.
 - Premier lancement : un tuto en 5 étapes (son, Map, dessiner, lecture, écosystème) avance tout seul à chaque geste ; montré une fois par poste, relancé par « ? ». Réglages du poste (clé à molette) : spécimens, taille, info-bulles, dossier Biocycles, dossiers VST3, format et durée d'export, canal et premier CC des nouvelles courbes ; gardés hors projet.
 - Ancien « Droz Courbes.vst3 » encore installé à côté de « Droz Biocycles.vst3 » : même identifiant, le DAW peut en voir deux ; supprimer l'ancien.
+- Retirer un mapping : clic droit sur l'onglet de la courbe (« Retirer le mapping ») ou bouton « Retirer le mapping » de la carte Sortie CC ; la courbe garde sa forme et repasse en « Aucune cible : Map ». Grisé si la courbe n'a pas de cible.
 - Plugin hébergé chargé ou retiré pendant la lecture : la chaîne est échangée sans attendre côté audio ; au pire un bloc de silence.
 
 ## Qualite attendue
@@ -97,7 +98,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 
 ## Hors perimetre
 
-- Version FX (piste audio) : plus tard, si besoin.
+- Version FX (piste audio) : c'est Droz Biocycles FX (plugins/biocycles-fx), mêmes sources compilées en effet.
 - Mapping des appareils natifs d'Ableton (Max for Live).
 - AU, CLAP, VST2 dans la chaîne hébergée : VST3 seulement.
 - CC 14 bits.
@@ -115,7 +116,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 - SUPPOSE : une courbe écoute une seule référence. La mémoire des 32 générations n'est pas gardée dans le projet (elle se refait en jouant) ; les motifs épinglés, eux, le sont.
 - SUPPOSE : « Revenir » choisit un motif épinglé 6 fois sur 10 s'il y en a, sinon une ancienne génération (les récentes plus souvent) ou la courbe de départ.
 - SUPPOSE : une partie garde les courbes jouées (pas les réglages) ; un ensemble garde tout sauf ce qui branche Courbes au projet (chaîne, cibles, sortie CC).
-- SUPPOSE : 7 ensembles de départ Droz ; ceux de l'utilisateur sont des fichiers `.courbes` dans le dossier de données « Droz/Droz Courbes/Ensembles ».
+- SUPPOSE : 40 ensembles de départ Droz en 5 groupes (Départs, Rythme, Lent, Écosystèmes, Acide et glitch) ; ceux de l'utilisateur sont des fichiers `.courbes` dans le dossier de données « Droz/Droz Courbes/Ensembles ».
 - SUPPOSE : la densité agit en tenant la courbe par paliers quand elle se retire (choix laissé par Zomban), réglable de 0 à 100 %.
 - SUPPOSE : le dossier de données reste « Droz/Droz Courbes » pour retrouver les courbes et ensembles déjà enregistrés.
 - SUPPOSE : en Proie-prédateur, les courbes 1, 3, 5, 7 sont des proies et 2, 4, 6, 8 leurs prédatrices, par paires.

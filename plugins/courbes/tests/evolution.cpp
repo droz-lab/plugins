@@ -406,6 +406,26 @@ int main()
       float a = 1.0f, b = 0.0f; for (int k = 0; k < 40; ++k) { s.jouer (0.05); a = std::min (a, sortie->getValue()); b = std::max (b, sortie->getValue()); }
       verifie (b - a > 0.7f, "sorties automatisables : Sortie 1 suit la courbe 1 (" + juce::String (a, 2) + " a " + juce::String (b, 2) + ")"); }
 
+    // Correctif 0.9.2 : Cycle a 1 generation (et Densite au maximum) avec chaque ecosysteme, boucles, sauts de tempo,
+    // courbes tres courtes : rien ne plante, les CC restent dans 0..127.
+    { bool ok = true;
+      for (int k = 1; k < courbes::ecosysteme::nombre; ++k)
+          for (int lg : { 0, 6, 12 })
+          { Session s; for (int t = 0; t < 4; ++t) { s.regleO (t, "mute", 0); s.regleO (t, "evolution", 1); s.regleO (t, "longueur", (float) lg); }
+            s.regle ("eco_type", (float) k); s.regle ("eco_cycle", 1); s.regle ("eco_vie", 100); s.regle ("eco_densite", 100);
+            s.boucleDebut = 0; s.boucleFin = 6; s.jouer (4.0); s.daw.bpm = 174; s.jouer (3.0); s.regle ("eco_cycle", 64); s.jouer (1.0); s.regle ("eco_cycle", 1); s.jouer (2.0);
+            for (int t = 0; t < 4; ++t) for (int x : s.cc[(size_t) t]) ok = ok && x >= 0 && x <= 127; }
+      verifie (ok, "cycle a 1 generation : tous les ecosystemes tiennent (boucles, tempo, courbes courtes)"); }
+
+    // Retouches : 40 ensembles de depart en 5 groupes ; chacun se charge et joue sans valeur hors bornes.
+    { const auto noms = PluginProcessor::nomsEnsemblesUsine(); juce::StringArray groupes; bool ok = true;
+      for (int i = 0; i < noms.size(); ++i)
+      { groupes.addIfNotAlreadyThere (PluginProcessor::groupeEnsembleUsine (i));
+        Session s; s.p.chargerEnsembleUsine (i); s.cc[0].clear(); s.jouer (0.5);
+        ok = ok && s.p.getNbCourbes() >= 1 && s.p.getNomEnsemble() == noms[i];
+        for (int x : s.cc[0]) ok = ok && x >= 0 && x <= 127; }
+      verifie (noms.size() == 40 && groupes.size() == 5 && ok, "ensembles de depart : " + juce::String (noms.size()) + " en " + juce::String (groupes.size()) + " groupes, tous chargent"); }
+
     // v0.7.1 : un dossier VST3 ajoute a la main est fouille ; un paquet compte une fois (pas son binaire interne).
     { auto racine = juce::File::createTempFile ("vst3"); racine.createDirectory();
       auto paquet = racine.getChildFile ("Sous").getChildFile ("Essai Droz.vst3");
