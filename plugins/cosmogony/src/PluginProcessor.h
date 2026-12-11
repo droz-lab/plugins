@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 #include <droz/boson.h>
+#include <droz/pulsar.h>
 
 #include "Moteur.h"
 
@@ -40,7 +41,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
-    enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus };
+    enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste };
     struct Commande { Ordre ordre; int8_t index = 0; int8_t option = 0; uint8_t fondu = 0; float valeur = 0.0f; };
     /** Appelable depuis l'interface. Faux si la file est pleine (l'ordre est perdu, rien ne casse). */
     bool envoyer (const Commande& c) noexcept;
@@ -48,13 +49,15 @@ public:
     // --- Ce que l'interface affiche (ecrit par le fil audio) ---
     std::atomic<int> phaseDrop { 0 }, snapshotArme { -1 }, snapshotCourant { -1 };
     std::atomic<int> toniqueEntendue { 9 }, modeEntendu { 1 }, transpoEntendue { 0 };
-    std::atomic<bool> meneur { false }, tonaliteEnAttente { false };
+    std::atomic<bool> actif { false }, meneur { false }, tonaliteEnAttente { false };
     std::atomic<float> energieEntendue { 0.5f };
+    std::atomic<int> phaseGeste { 0 };          // droz::pulsar::Phase
+    std::atomic<float> progressionGeste { 0.0f };
     std::atomic<uint32_t> snapshotsPleins { 0 }; // un bit par case
     bool bosonPartage() const noexcept { return lien.partage(); }
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 800 }, editorHeight { 420 };
+    std::atomic<int> editorWidth { 800 }, editorHeight { 460 };
 
     ~PluginProcessor() override;
 
@@ -66,6 +69,15 @@ private:
 
     droz::boson::Lien lien;
     cosmo::Moteur moteur;
+    droz::pulsar::Pulsar geste;     // geste enregistre sur l'energie (nom de l'univers : Pulsar)
+    float energiePrecedente = -1.0f;
+    int blocsDepuisMain = 1000;
+    // Copie du geste pour l'etat du plugin, sous le meme SpinLock que les snapshots.
+    struct GesteSauve { int mesures = 0; double origine = 0.0; std::array<float, droz::pulsar::maxPoints> points {}; };
+    GesteSauve copieGeste {}, gesteEntrant {};
+    std::atomic<bool> gesteArrive { false };
+    bool gesteAPublier = false;
+    droz::pulsar::Phase phaseGestePrecedente = droz::pulsar::Phase::vide;     // la main tient le potard tant qu'il bouge (et un court instant apres)
     uint64_t instance = 0;
 
     juce::AbstractFifo fileCommandes { 64 };

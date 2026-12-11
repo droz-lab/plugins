@@ -22,3 +22,7 @@
 - Boson : un seul Cosmogony publie (le premier ; un second reprend si le premier se tait 2 s). Horloge propre quand l'hote ne joue pas.
 - Interface : 8 potards, Drop / Annuler, Avec tonalite, Fondu, 16 cases (clic = rappel, case vide ou Maj+clic = garder). Pied = ce que les autres plugins entendent.
 - Reste : grilles (moteur de Compost, attend Fx), parties et journal, energie par bus a l'ecran, gestes (Pulsar), OSC TouchOSC, extension Bitwig pour le tempo.
+
+## 2026-12-11 (4) : geste sur l'energie (Pulsar)
+- Brique commune `droz/pulsar.h` (PR #238). Rec geste : l'enregistrement part a la mesure suivante, cellule 2 mesures par defaut (1 a 16), puis boucle. Rappuyer pendant l'enregistrement = boucler tout de suite en mesures entieres.
+- La main qui bouge le potard Energie a la priorite sur la boucle (pendant le geste et 0,3 s apres). Le geste est garde dans l'etat (GESTE).

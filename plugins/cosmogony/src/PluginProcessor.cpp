@@ -61,6 +61,9 @@ void PluginProcessor::executer (const Commande& c) noexcept
             break;
         case Ordre::armerSnapshot: moteur.armerSnapshot (c.index); break;
         case Ordre::verrouBus: moteur.verrouillerBus (c.index, c.option != 0, c.valeur); break;
+        case Ordre::recGeste: geste.rec(); break;
+        case Ordre::effacerGeste: geste.effacer(); break;
+        case Ordre::longueurGeste: geste.longueur (c.index); break;
     }
 }
 
@@ -72,6 +75,22 @@ void PluginProcessor::echangerSnapshots() noexcept
         return;
     if (snapshotsArrives.exchange (false))
         moteur.chargerSnapshots (snapshotsEntrants);
+    if (gesteArrive.exchange (false))
+    {
+        if (gesteEntrant.mesures > 0)
+            geste.charger (gesteEntrant.points.data(), gesteEntrant.mesures, gesteEntrant.origine);
+        else
+            geste.effacer();
+        copieGeste = gesteEntrant;
+        phaseGestePrecedente = geste.etat();
+    }
+    if (gesteAPublier)
+    {
+        copieGeste.mesures = geste.nbPoints() / droz::pulsar::pointsParMesure;
+        copieGeste.origine = geste.origineNoires();
+        copieGeste.points = geste.points();
+        gesteAPublier = false;
+    }
     if (snapshotsAPublier)
     {
         copieSnapshots = moteur.tousSnapshots();
@@ -176,7 +195,17 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     horloge = fin;
 
     // 3. Moteur
-    moteur.regler (lireReglages());
+    auto reglages = lireReglages();
+    // Geste sur l'energie : la main qui bouge le potard a la priorite, sinon la boucle enregistree joue.
+    if (std::abs (reglages.energie - energiePrecedente) > 1.0e-5f)
+        blocsDepuisMain = 0;
+    else if (blocsDepuisMain < 1000)
+        ++blocsDepuisMain;
+    energiePrecedente = reglages.energie;
+    const int blocsTenue = juce::jmax (1, juce::roundToInt (0.3 * sampleRate / juce::jmax (1, n)));
+    geste.main (blocsDepuisMain < blocsTenue);
+    reglages.energie = juce::jlimit (0.0f, 1.0f, geste.avancer (debut, fin, noiresParMesure, reglages.energie));
+    moteur.regler (reglages);
     const auto sortie = moteur.avancer (debut, fin, noiresParMesure, lecture, dernierTempo);
 
     energieLissee.setTarget (moteur.energieEffective());
@@ -203,6 +232,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
 
     // 5. Pour l'interface
+    actif = true;
     meneur = estMeneur;
     phaseDrop = (int) moteur.phaseDrop();
     snapshotArme = moteur.snapshotEnAttente();
@@ -212,6 +242,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     transpoEntendue = moteur.transpositionCourante();
     tonaliteEnAttente = moteur.tonaliteEnAttente();
     energieEntendue = energieLissee.current();
+    phaseGeste = (int) geste.etat();
+    if (geste.etat() != phaseGestePrecedente)
+    {
+        // Boucle finie ou effacee : a recopier pour l'etat du plugin (au prochain bloc ou le verrou est libre).
+        if (geste.etat() == droz::pulsar::Phase::boucle || geste.etat() == droz::pulsar::Phase::vide)
+            gesteAPublier = true;
+        phaseGestePrecedente = geste.etat();
+    }
+    progressionGeste = geste.progression (fin, noiresParMesure);
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
@@ -227,9 +266,23 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
+    GesteSauve g;
     {
         const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
         snaps = snapshotsArrives.load() ? snapshotsEntrants : copieSnapshots;
+        g = gesteArrive.load() ? gesteEntrant : copieGeste;
+    }
+    state.removeChild (state.getChildWithName ("GESTE"), nullptr);
+    if (g.mesures > 0)
+    {
+        juce::ValueTree v ("GESTE");
+        v.setProperty ("mesures", g.mesures, nullptr);
+        v.setProperty ("origine", g.origine, nullptr);
+        juce::String pts;
+        for (int i = 0; i < g.mesures * droz::pulsar::pointsParMesure; ++i)
+            pts << juce::String (g.points[(size_t) i], 4) << " ";
+        v.setProperty ("points", pts.trimEnd(), nullptr);
+        state.appendChild (v, nullptr);
     }
     state.removeChild (state.getChildWithName ("SNAPSHOTS"), nullptr);
     juce::ValueTree liste ("SNAPSHOTS");
@@ -271,7 +324,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     auto state = juce::ValueTree::fromXml (*xml);
     // Ici : convertir les anciens formats si state["version_etat"] < stateVersion.
     editorWidth = juce::jlimit (320, 1600, static_cast<int> (state.getProperty ("largeur", 800)));
-    editorHeight = juce::jlimit (200, 1200, static_cast<int> (state.getProperty ("hauteur", 420)));
+    editorHeight = juce::jlimit (200, 1200, static_cast<int> (state.getProperty ("hauteur", 460)));
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps {};
     const auto liste = state.getChildWithName ("SNAPSHOTS");
@@ -296,8 +349,25 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         s.transposition = (int8_t) juce::jlimit (-12, 12, (int) v.getProperty ("transposition", 0));
         s.fondu = (uint8_t) juce::jlimit (0, 32, (int) v.getProperty ("fondu", 0));
     }
+    GesteSauve g;
+    const auto vg = state.getChildWithName ("GESTE");
+    if (vg.isValid())
+    {
+        const auto pts = juce::StringArray::fromTokens (vg.getProperty ("points").toString(), " ", "");
+        const int mesures = juce::jlimit (0, droz::pulsar::maxMesures, (int) vg.getProperty ("mesures", 0));
+        if (mesures > 0 && pts.size() >= mesures * droz::pulsar::pointsParMesure)
+        {
+            g.mesures = mesures;
+            g.origine = (double) vg.getProperty ("origine", 0.0);
+            for (int i = 0; i < mesures * droz::pulsar::pointsParMesure; ++i)
+                g.points[(size_t) i] = juce::jlimit (0.0f, 1.0f, pts[i].getFloatValue());
+        }
+    }
+    state.removeChild (vg, nullptr);
     {
         const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+        gesteEntrant = g;
+        gesteArrive = true;
         snapshotsEntrants = snaps;
         copieSnapshots = snaps;
         snapshotsArrives = true;

@@ -52,6 +52,24 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     fondu.setTooltip (u8 ("Comment les prochains snapshots gardés arrivent : d'un coup, ou en glissant sur quelques mesures."));
     addAndMakeVisible (fondu);
 
+    boutonRec.setButtonText ("Rec geste");
+    boutonRec.setTooltip (u8 ("Enregistre un geste sur l'énergie : appuie, bouge le potard Énergie, il boucle. L'enregistrement part à la prochaine mesure. Rappuyer pendant l'enregistrement = boucler tout de suite."));
+    boutonRec.onClick = [this] { processor.envoyer ({ PluginProcessor::Ordre::recGeste }); };
+    boutonEffacer.setButtonText ("Effacer");
+    boutonEffacer.setTooltip (u8 ("Efface le geste : l'énergie revient au potard."));
+    boutonEffacer.onClick = [this] { processor.envoyer ({ PluginProcessor::Ordre::effacerGeste }); };
+    longueurGeste.addItemList ({ "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 1);
+    longueurGeste.setSelectedId (2, juce::dontSendNotification);
+    longueurGeste.setTooltip (u8 ("Longueur de la boucle du prochain geste. 2 mesures par défaut."));
+    longueurGeste.onChange = [this]
+    {
+        static const int8_t l[] = { 1, 2, 4, 8, 16 };
+        processor.envoyer ({ PluginProcessor::Ordre::longueurGeste, l[juce::jlimit (0, 4, longueurGeste.getSelectedItemIndex())] });
+    };
+    addAndMakeVisible (boutonRec);
+    addAndMakeVisible (boutonEffacer);
+    addAndMakeVisible (longueurGeste);
+
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
 
@@ -59,7 +77,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // et resized() ecraserait la taille gardee. Piege verifie par le test "interface".
     const int width = processor.editorWidth.load(), height = processor.editorHeight.load();
     setResizable (true, true);
-    setResizeLimits (720, 400, 1600, 1200);
+    setResizeLimits (720, 440, 1600, 1200);
     setSize (width, height);
     ready = true;
     timerCallback();
@@ -91,6 +109,10 @@ void PluginEditor::timerCallback()
         b.setToggleState (i == courant || (i == arme && (juce::Time::getMillisecondCounter() / 250) % 2 == 0), juce::dontSendNotification);
         b.setAlpha (((pleins >> i) & 1u) ? 1.0f : 0.45f);
     }
+    const int pg = processor.phaseGeste.load(); // 0 vide, 1 attente, 2 enregistre, 3 boucle
+    boutonRec.setToggleState (pg == 3 || ((pg == 1 || pg == 2) && (juce::Time::getMillisecondCounter() / 250) % 2 == 0), juce::dontSendNotification);
+    boutonRec.setButtonText (pg == 2 ? "Rec " + juce::String (juce::roundToInt (processor.progressionGeste.load() * 100.0f)) + " %"
+                                     : (pg == 3 ? juce::String::fromUTF8 ("Geste en boucle") : juce::String ("Rec geste")));
     const int phase = processor.phaseDrop.load();
     boutonDrop.setToggleState (phase != 0, juce::dontSendNotification);
 
@@ -105,7 +127,8 @@ void PluginEditor::timerCallback()
     s << u8 ("  ·  énergie ") << juce::roundToInt (processor.energieEntendue.load() * 100.0f) << " %";
     if (phase > 0 && phase < 4)
         s << "  ·  drop : " << u8 (phases[phase]);
-    s << "  ·  Boson : " << (processor.meneur.load() ? u8 ("publie") : u8 ("un autre Cosmogony mène"))
+    s << "  ·  Boson : " << (! processor.actif.load() ? u8 ("attend que l'hôte lance l'audio")
+                             : processor.meneur.load() ? u8 ("publie") : u8 ("un autre Cosmogony mène"))
       << (processor.bosonPartage() ? "" : u8 (" (local)"));
     if (s != etat)
     {
@@ -162,7 +185,16 @@ void PluginEditor::resized()
     ligne.removeFromRight (m::gap);
     avecTonalite.setBounds (ligne.removeFromRight (140));
 
-    // Rangees 3 et 4 : les 16 snapshots, deux fois huit.
+    // Rangee 3 : geste.
+    area.removeFromTop (m::gap);
+    auto ligneGeste = area.removeFromTop (m::row);
+    boutonRec.setBounds (ligneGeste.removeFromLeft (120));
+    ligneGeste.removeFromLeft (m::gap);
+    boutonEffacer.setBounds (ligneGeste.removeFromLeft (96));
+    ligneGeste.removeFromLeft (m::gap);
+    longueurGeste.setBounds (ligneGeste.removeFromLeft (140));
+
+    // Rangees 4 et 5 : les 16 snapshots, deux fois huit.
     area.removeFromTop (m::gap);
     const int l = (area.getWidth() - 7 * m::gap / 2) / 8;
     for (int i = 0; i < cosmo::nbSnapshots; ++i)

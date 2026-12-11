@@ -32,6 +32,8 @@ private:
     std::array<juce::TextButton, cosmo::nbSnapshots> cases;
     juce::ToggleButton avecTonalite;
     juce::ComboBox fondu;
+    juce::TextButton boutonRec, boutonEffacer;
+    juce::ComboBox longueurGeste;
     juce::String etat; // ligne d'etat du pied, refaite par le minuteur (fil de l'interface)
 
     void timerCallback() override;
