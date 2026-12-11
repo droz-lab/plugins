@@ -20,8 +20,8 @@ public:
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override { return JucePlugin_Name; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
@@ -37,13 +37,14 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 420 }, editorHeight { 260 };
+    std::atomic<int> editorWidth { 720 }, editorHeight { 340 };
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
-    std::atomic<float>* gainDb = nullptr;
-    droz::Smoother gain;
+    // Valeurs lues sur le fil audio (pointeurs de l'APVTS, jamais d'allocation).
+    std::atomic<float>* energie = nullptr;
+    droz::Smoother energieLissee;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
