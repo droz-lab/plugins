@@ -41,7 +41,9 @@ uint64_t cleHarmonie (const gen::Harmonie& h) noexcept
     return k;
 }
 
-uint64_t maintenantMs() noexcept { return (uint64_t) juce::Time::currentTimeMillis(); }
+// Meme horloge que Cosmogony pour le pouls du meneur (millisecondes depuis le demarrage, +1 pour ne jamais valoir 0).
+// Avec currentTimeMillis (date), meneurVivant etait toujours faux : Orbiter ne voyait jamais Cosmogony.
+uint64_t maintenantMs() noexcept { return (uint64_t) juce::Time::getMillisecondCounter() + 1; }
 } // namespace
 
 //==============================================================================

@@ -20,3 +20,6 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Dés par groupe (Rythme, Hauteurs, Timbre, Vie, Tout), cadenas par réglage.
 - Zone pistes de Boson (annuaire, parties, commandes par piste) : dans une 3e zone partagée ou à la suite de
   libs/droz_live/include/droz/jeu.h, jamais dans le segment Boson v1 (accord avec le fil Cosmogony).
+
+## 2026-12-12 : Cosmogony invisible (corrige)
+- maintenantMs utilisait currentTimeMillis (date) alors que le pouls du meneur Boson est en getMillisecondCounter()+1 : meneurVivant toujours faux. Meme horloge que Cosmogony desormais, test ajoute.

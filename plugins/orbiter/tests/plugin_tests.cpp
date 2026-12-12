@@ -1,5 +1,6 @@
 // Tests du plugin entier : les 8 roles ecrivent une partie, rendu deterministe, etat garde et relu.
 #include "PluginProcessor.h"
+#include <droz/boson.h>
 #include "Base.h"
 
 #include <cstdio>
@@ -109,6 +110,27 @@ int main()
         verifier (empreinte (va->table) == empreinte (vb->table), "etat : meme partie apres relecture");
         b.setStateInformation ("n'importe quoi", 14);
         verifier (true, "etat illisible : pas de plantage");
+    }
+
+    { // Cosmogony vu : son pouls est date avec getMillisecondCounter (+1) ; Orbiter doit lire la meme horloge
+        droz::boson::Lien lien;
+        const uint64_t instance = 0x0B17E2u;
+        if (lien.devenirMeneur (instance, (uint64_t) juce::Time::getMillisecondCounter() + 1))
+        {
+            droz::boson::Etat e;
+            lien.publier (e);
+            auto p = std::make_unique<PluginProcessor>();
+            p->prepareToPlay (48000.0, 256);
+            juce::AudioBuffer<float> buf (2, 256);
+            juce::MidiBuffer m;
+            p->processBlock (buf, m);
+            auto v = std::make_unique<PluginProcessor::Vue>();
+            p->lireVue (*v);
+            verifier (v->relie, "Cosmogony qui mene est vu (meme horloge)");
+            lien.quitterMeneur (instance);
+        }
+        else
+            std::printf ("  (un autre Cosmogony mene sur cette machine : test sauté)\n");
     }
 
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
