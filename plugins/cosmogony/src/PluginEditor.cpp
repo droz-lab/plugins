@@ -1010,6 +1010,23 @@ Contenu::Contenu (PluginProcessor& p)
     curseur (swing, "swing", pal::bleu, 0.0, fr ("Swing de tout le live : 0 = droit, 100 = la double-croche impaire retardée d'un tiers. "
                                                  "Les générateurs qui écoutent l'appliquent. Double-clic : 0."), swingA);
     curseur (humain, "humain", pal::bleu, 0.0, fr ("Humanisation : petits écarts de temps et de force, toujours les mêmes à l'export. Double-clic : 0."), humainA);
+    tempoB.setButtonText ("Tempo");
+    tempoB.setClickingTogglesState (true);
+    tempoB.setTooltip (fr ("Allumé : Cosmogony mène le tempo de Bitwig, par le script de contrôleur « Droz Cosmogony » "
+                           "(à ajouter une fois dans Réglages > Contrôleurs). Éteint : le tempo reste celui de Bitwig. TouchOSC : /cosmo/tempo/pilote."));
+    tempoBA = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, "tempo_pilote", tempoB);
+    ajouter (tempoB);
+    tempoS.setRange (40.0, 240.0, 0.1);
+    tempoS.setDoubleClickReturnValue (true, 120.0);
+    tempoS.couleur = pal::bleu;
+    tempoS.setTooltip (fr ("Le tempo demandé à Bitwig (40 à 240 BPM). Double-clic : 120. TouchOSC : /cosmo/tempo."));
+    tempoSA = std::make_unique<SA> (apvts, "tempo", tempoS);
+    tempoS.onValueChange = [this] { repaint (zoneEntete); };
+    ajouter (tempoS);
+    tempoRampe.addItemList ({ fr ("D'un coup"), "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 1);
+    tempoRampe.setTooltip (fr ("Comment Bitwig rejoint le nouveau tempo : d'un coup, ou en glissant sur 1 à 16 mesures."));
+    tempoRampeA = std::make_unique<CA> (apvts, "tempo_rampe", tempoRampe);
+    ajouter (tempoRampe);
     groove.addItemList (PluginProcessor::nomsGrooves(), 1);
     groove.setTooltip (fr ("Le groove commun : où tombe chaque double-croche et avec quelle force (Droit, Shuffle, Dilla, En avant, En arrière)."));
     grooveA = std::make_unique<CA> (apvts, "groove", groove);
@@ -1270,7 +1287,8 @@ Contenu::Contenu (PluginProcessor& p)
 
     static const char* aides[] = {
         "Paramètres généraux, l'en-tête de la partition : tonique, gamme (les 25 de Compost), transposition, swing, humanisation, groove et styles. "
-        "Les générateurs Droz qui écoutent Cosmogony les suivent. Un changement de tonalité est armé, puis tombe à la quantification.",
+        "Les générateurs Droz qui écoutent Cosmogony les suivent. Un changement de tonalité est armé, puis tombe à la quantification. "
+        "Tempo : allumé, Cosmogony mène le tempo de Bitwig (d'un coup ou en glissant), grâce au script « Droz Cosmogony » à ajouter une fois dans Bitwig.",
         "Le déroulé du live : lance une partie (type et nom), elle tombe à la quantification. Tout ce qui tombe s'écrit ici, comme un sommaire, "
         "pour rejouer une impro en morceau. Le bouton Journal en haut le montre en entier, à copier.",
         "La grille vivante : en haut la grille d'accords qui joue (en degrés, elle reste juste quand la tonalité change ; saisie au clavier, "
@@ -1624,8 +1642,11 @@ void Contenu::paint (juce::Graphics& g)
     {
         g.setColour (colours::accent);
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (fr ("changement armé"), ze.getX() + 852, ze.getY() + 30, 130, metrics::row, juce::Justification::centredLeft);
+        g.drawText (fr ("changement armé"), ze.getX() + 200, ze.getY() + 6, 130, 20, juce::Justification::centredLeft);
     }
+    g.setColour (colours::text);
+    g.setFont (droz::ui::caps (10.0f));
+    g.drawText (juce::String (tempoS.getValue(), 1), ze.getX() + 1070, ze.getY() + 30, 48, metrics::row, juce::Justification::centredLeft);
     legende (g, "Swing", ze.getX() + 12, ze.getY() + 60, 50);
     legende (g, "Humain", ze.getX() + 254, ze.getY() + 60, 60);
     legende (g, "Groove", ze.getX() + 512, ze.getY() + 60, 56);
@@ -1694,6 +1715,9 @@ void Contenu::resized()
     tonique.setBounds (ze.getX() + 12, ze.getY() + 28, 360, 28);
     mode.setBounds (ze.getX() + 440, ze.getY() + 30, 220, r);
     transposition.setBounds (ze.getX() + 740, ze.getY() + 30, 100, r);
+    tempoB.setBounds (ze.getX() + 852, ze.getY() + 30, 70, r);
+    tempoS.setBounds (ze.getX() + 928, ze.getY() + 30, 138, r);
+    tempoRampe.setBounds (ze.getX() + 1120, ze.getY() + 30, 116, r);
     swing.setBounds (ze.getX() + 62, ze.getY() + 60, 180, r);
     humain.setBounds (ze.getX() + 320, ze.getY() + 60, 180, r);
     groove.setBounds (ze.getX() + 572, ze.getY() + 60, 130, r);

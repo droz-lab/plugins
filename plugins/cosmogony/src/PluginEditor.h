@@ -214,6 +214,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA, grooveA, styleDSA, styleCompostLiveA;
     cosmoui::Curseur swing, humain;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> swingA, humainA;
+    Bouton tempoB;
+    cosmoui::Curseur tempoS;
+    juce::ComboBox tempoRampe;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tempoBA;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> tempoSA;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> tempoRampeA;
 
     // Jeu a la main
     cosmoui::Curseur energie, densite, complexite, symetrie;

@@ -16,7 +16,11 @@ public:
     /** Appelee ~15 fois par seconde quand une tablette s'est fait connaitre : remplit les messages de retour. */
     using Retour = std::function<void (juce::DatagramSocket&, const juce::String& ip, int port)>;
 
-    Recepteur (Traitement t, Retour r) : juce::Thread ("Cosmogony OSC"), traitement (std::move (t)), retour (std::move (r)) {}
+    /** Appelee ~15 fois par seconde, tablette ou pas : messages vers la machine locale (script Bitwig du tempo). */
+    using Local = std::function<void (juce::DatagramSocket&)>;
+
+    Recepteur (Traitement t, Retour r, Local lo = {})
+        : juce::Thread ("Cosmogony OSC"), traitement (std::move (t)), retour (std::move (r)), local (std::move (lo)) {}
 
     /** Port ou la tablette ecoute les retours (TouchOSC : "receive port"). */
     static constexpr int portRetour = 9101;
@@ -60,10 +64,13 @@ private:
         while (! threadShouldExit() && socket != nullptr)
         {
             const uint32_t maintenant = juce::Time::getMillisecondCounter();
-            if (ipTablette.isNotEmpty() && maintenant - dernierRetour >= 66)
+            if (maintenant - dernierRetour >= 66)
             {
                 dernierRetour = maintenant;
-                retour (*socket, ipTablette, portRetour);
+                if (ipTablette.isNotEmpty())
+                    retour (*socket, ipTablette, portRetour);
+                if (local)
+                    local (*socket);
             }
             if (socket->waitUntilReady (true, 30) <= 0)
                 continue;
@@ -83,6 +90,7 @@ private:
 
     Traitement traitement;
     Retour retour;
+    Local local;
     std::unique_ptr<juce::DatagramSocket> socket;
     std::atomic<int> portOuvert { 0 };
     std::atomic<uint32_t> nbRecus { 0 };

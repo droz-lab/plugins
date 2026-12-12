@@ -66,11 +66,15 @@ Jeu a la main et en-tete de partition (V2, 12/12), publies par Boson dans la zon
 | groove | Groove | Droit, Shuffle, Dilla, En avant, En arriere | Droit | Placement et force de chaque double-croche |
 | style_ds | Style Drum Sequencer | Chacun le sien + 39 styles | Chacun le sien | Le style impose a tous les Drum Sequencer |
 | style_compost | Style Compost | Chacun le sien + 12 styles | Chacun le sien | Le style des pupitres Compost et de Generer |
+| tempo_pilote | Cosmogony mene le tempo | oui / non | non | Allume : Bitwig suit le tempo de Cosmogony (script de controleur) |
+| tempo | Tempo | 40 a 240 BPM | 120 | Le tempo demande a Bitwig |
+| tempo_rampe | Rampe de tempo | d'un coup, 1, 2, 4, 8, 16 mesures | d'un coup | Bitwig rejoint le tempo d'un coup ou en glissant |
 | effet1 a effet8 | Effet 1 a 8 | oui / non | non | Effets actives a la main (bits publies, chaque plugin choisit quoi en faire) |
 
 Fenetre V2 (« la partition vivante », habillage du Drum Sequencer, un « i » par panneau ; 1280 x 860 de base, mise a
 l'echelle de 50 a 200 %, ratio garde) :
-- En-tete (en haut) : Live, Galaxy, quantification, tonique, gamme (menu par familles), transposition, swing, humain,
+- En-tete (en haut) : Live, Galaxy, quantification, tonique, gamme (menu par familles), transposition, Tempo (allume,
+  BPM, rampe), swing, humain,
   groove, style DS, style Compost, Qui ecoute, voyant.
 - Deroule (gauche) : partie (type, nom, Lancer, Renommer) et journal qui se lit comme un sommaire.
 - Grille au centre : vue du live sur 8 mesures avec tete de lecture, 6 lignes (accords, parties et drops, journal,
@@ -81,6 +85,13 @@ l'echelle de 50 a 200 %, ratio garde) :
   toucher verrouille le bus), effets FX1 a FX8.
 - Looper (bas droite) : cible (energie, densite, complexite, symetrie, swing, humain, MIDI), longueur 1 a 16 mesures
   (2 par defaut), canal MIDI enregistre, Rec, Tout effacer ; liste des prises (M = muette, x = supprimer).
+
+Tempo (V2) : un VST3 ne change pas le tempo de l'hote ; le script de controleur Bitwig `bitwig/DrozCosmogony.control.js`
+(a copier dans Documents/Bitwig Studio/Controller Scripts/Droz/, puis Reglages > Controleurs > Ajouter > Droz >
+Cosmogony) recoit /cosmo/tempo f f f (BPM, rampe en mesures, noires par mesure) sur 127.0.0.1:9102, envoye par le fil
+OSC a chaque changement et une fois par seconde, seulement si « Tempo » est allume. Rampe lineaire, pas de 50 ms.
+Aussi publie dans la zone de jeu (tempoCible, rampeMesures). TouchOSC : /cosmo/tempo f, /cosmo/tempo/pilote i,
+/cosmo/tempo/rampe i.
 
 Looper (V2) : 8 prises calees sur la grille generale. Une prise d'automation enregistre la main sur une cible puis
 boucle (moteur Pulsar commun) ; la main reprend la priorite tant qu'elle bouge. Une prise MIDI enregistre les notes
@@ -188,4 +199,4 @@ plugins tiers par leur nom (extension Bitwig, plus tard).
 - SUPPOSE : livraison d'un coup avec les mises a jour du Drum Sequencer, de Biocycles et de Compost.
 - SUPPOSE : port Boson 9100 en reception, 9101 vers TouchOSC.
 - SUPPOSE : plus de pistes que les 8 bus (jusqu'a 32) arrivent avec l'annuaire des pistes de Boson v2 (fil des generateurs).
-- SUPPOSE : tempo pilote par un script de controleur Bitwig qui lit la zone de jeu (tempoCible, rampe) ; pas encore fait.
+- SUPPOSE : le script Bitwig se copie a la main (pas encore dans l'installeur commun).

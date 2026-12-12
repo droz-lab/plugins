@@ -91,4 +91,5 @@
 - Looper (src/Looper.h) : 8 prises, automation par Pulsar, MIDI en BoucleMidi (512 notes, tableaux fixes, rien d'alloue dans processBlock). Copie vers l'interface quand sa version change.
 - Scenes : Snapshot.jeu ; « garder » envoie Commande::snapshotGarde (DS 0.14 range sa memoire, Biocycles 0.11 aussi).
 - Fenetre 1280 x 860 refaite : VueLive (6 lignes) au centre, ListePrises. Capture : /mnt/project-files/cosmogony/cosmogony-v2.png (hors depot).
-- Pas encore : tempo (script Bitwig), pistes au-dela des 8 bus (Boson v2, fil des generateurs), looper audio, Oreille.
+- Tempo : script Bitwig bitwig/DrozCosmogony.control.js (addDatagramPacketObserver port 9102, setRaw sur transport.tempo().value()), parsing OSC teste sous node ; pas encore essaye dans Bitwig.
+- Pas encore : pistes au-dela des 8 bus (Boson v2, fil des generateurs), looper audio, Oreille.

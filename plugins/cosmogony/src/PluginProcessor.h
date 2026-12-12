@@ -135,6 +135,7 @@ public:
     int portOsc() const noexcept { return recepteur.port(); }
     uint32_t messagesOsc() const noexcept { return recepteur.recus(); }
     static constexpr int portOscDefaut = 9100;
+    static constexpr int portTempo = 9102; // script Bitwig « Droz Cosmogony » (meme machine)
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
@@ -227,7 +228,16 @@ private:
     // Horloge propre quand l'hote ne joue pas (pour que les drops marchent aussi transport arrete).
     void envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port);
     Recepteur recepteur { [this] (droz::osc::Lecteur& l) { recevoirOsc (l); },
-                          [this] (juce::DatagramSocket& s, const juce::String& ip, int port) { envoyerRetours (s, ip, port); } };
+                          [this] (juce::DatagramSocket& s, const juce::String& ip, int port) { envoyerRetours (s, ip, port); },
+                          [this] (juce::DatagramSocket& s) { envoyerTempo (s); } };
+    // Tempo : envoye au script Bitwig (fil OSC seulement)
+    void envoyerTempo (juce::DatagramSocket&);
+    float tempoEnvoye = 0.0f, rampeEnvoyee = -1.0f;
+    uint32_t tempoEnvoyeMs = 0;
+    std::atomic<float>* pTempoPilote = nullptr;
+    std::atomic<float>* pTempo = nullptr;
+    std::atomic<float>* pTempoRampe = nullptr;
+    static float rampeEnMesures (int rang) noexcept { static constexpr float r[] { 0, 1, 2, 4, 8, 16 }; return r[juce::jlimit (0, 5, rang)]; }
 
     // Launchpad : voyants deja envoyes (on n'envoie que ce qui change), bouton Garder tenu.
     std::array<cosmo::launchpad::Voyant, 100> voyantsEnvoyes {};

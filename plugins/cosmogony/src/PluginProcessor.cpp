@@ -158,6 +158,9 @@ PluginProcessor::PluginProcessor()
         pj[i] = apvts.getRawParameterValue (idsJeu[i]);
     for (int i = 0; i < droz::boson::nbEffets; ++i)
         pEffets[(size_t) i] = apvts.getRawParameterValue ("effet" + juce::String (i + 1));
+    pTempoPilote = apvts.getRawParameterValue ("tempo_pilote");
+    pTempo = apvts.getRawParameterValue ("tempo");
+    pTempoRampe = apvts.getRawParameterValue ("tempo_rampe");
 
     for (auto& v : busValeur)
         v = 0.5f;
@@ -185,6 +188,28 @@ void PluginProcessor::reglerDepuisOsc (const char* id, float valeurReelle)
     2 respiration, 3 impact), /cosmo/etat/snapshot i (1-16, 0 aucun), /cosmo/etat/arme i, /cosmo/etat/geste i
     (0 vide, 1 attente, 2 enregistre, 3 boucle), /cosmo/etat/tonique i, /cosmo/etat/mode i, /cosmo/etat/bus/N f,
     /cosmo/etat/verrou/N i, /cosmo/etat/pleins i (un bit par case). Fil du recepteur, jamais le fil audio. */
+void PluginProcessor::envoyerTempo (juce::DatagramSocket& s)
+{
+    // Vers le script Bitwig (meme machine) : a chaque changement, et une fois par seconde (script relance).
+    if (pTempoPilote->load() <= 0.5f)
+    {
+        tempoEnvoye = 0.0f;
+        return;
+    }
+    const float t = pTempo->load(), r = rampeEnMesures (juce::roundToInt (pTempoRampe->load()));
+    const uint32_t ms = juce::Time::getMillisecondCounter();
+    if (t == tempoEnvoye && r == rampeEnvoyee && ms - tempoEnvoyeMs < 1000)
+        return;
+    tempoEnvoye = t;
+    rampeEnvoyee = r;
+    tempoEnvoyeMs = ms;
+    droz::osc::Message m ("/cosmo/tempo");
+    m.f (t);
+    m.f (r);
+    m.f ((float) noiresParMesureVue.load());
+    s.write ("127.0.0.1", portTempo, m.donnees(), m.tailleOctets());
+}
+
 void PluginProcessor::envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port)
 {
     const auto envoyerF = [&] (const char* a, float v) { droz::osc::Message m (a); m.f (v); s.write (ip, port, m.donnees(), m.tailleOctets()); };
@@ -220,7 +245,8 @@ void PluginProcessor::envoyerRetours (juce::DatagramSocket& s, const juce::Strin
     /cosmo/energie f (0-1), /cosmo/tonique i (0-11), /cosmo/mode i (0-7), /cosmo/transposition i, /cosmo/montee i,
     /cosmo/respiration i (0-4), /cosmo/intensite i (1-5), /cosmo/quantification i (0-4),
     /cosmo/densite f, /cosmo/complexite f, /cosmo/symetrie f, /cosmo/swing f, /cosmo/humain f (0-1), /cosmo/groove i (0-4),
-    /cosmo/gamme i (0-24, les gammes de Compost), /cosmo/effet/N i (1-8, 0/1).
+    /cosmo/gamme i (0-24, les gammes de Compost), /cosmo/effet/N i (1-8, 0/1),
+    /cosmo/tempo f (BPM), /cosmo/tempo/pilote i (0/1), /cosmo/tempo/rampe i (0-5).
     Un bouton TouchOSC envoie 1 a l'appui et 0 au relache : seul l'appui compte. */
 void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
 {
@@ -271,6 +297,9 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
         reglerDepuisOsc (nom.toRawUTF8(), juce::jlimit (0.0f, 1.0f, valeur) * 100.0f);
     else if (nom == "groove") reglerDepuisOsc ("groove", (float) entier);
     else if (nom == "gamme") reglerDepuisOsc ("mode", (float) entier);
+    else if (nom == "tempo") reglerDepuisOsc ("tempo", juce::jlimit (40.0f, 240.0f, valeur));
+    else if (nom == "tempo/pilote") reglerDepuisOsc ("tempo_pilote", entier != 0 ? 1.0f : 0.0f);
+    else if (nom == "tempo/rampe") reglerDepuisOsc ("tempo_rampe", (float) entier);
     else if (nom.startsWith ("effet/"))
     {
         const int k = nom.fromFirstOccurrenceOf ("/", false, false).getIntValue();
@@ -562,6 +591,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     for (int i = 1; i <= droz::boson::nbEffets; ++i)
         layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "effet" + juce::String (i), 1 },
                                                                "Effet " + juce::String (i), false));
+    // Tempo (12/12) : demande a l'hote par le script Bitwig « Droz Cosmogony » (OSC local, port 9102)
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "tempo_pilote", 1 }, u8 ("Cosmogony mène le tempo"), false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "tempo", 1 }, "Tempo",
+        juce::NormalisableRange<float> (40.0f, 240.0f, 0.1f), 120.0f, juce::AudioParameterFloatAttributes().withLabel ("BPM")));
+    layout.add (std::make_unique<Choix> (juce::ParameterID { "tempo_rampe", 1 }, u8 ("Rampe de tempo"),
+        juce::StringArray { u8 ("D'un coup"), "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 0));
 
     return layout;
 }
@@ -898,6 +933,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const int sds = juce::roundToInt (pj[6]->load()), sco = juce::roundToInt (pj[7]->load());
         j.styleDS = sds > 0 ? (uint8_t) (sds - 1) : droz::boson::aucunRang;
         j.styleCompost = sco > 0 ? (uint8_t) (sco - 1) : droz::boson::aucunRang;
+        if (pTempoPilote->load() > 0.5f)
+        {
+            j.tempoCible = pTempo->load();
+            j.rampeMesures = rampeEnMesures (juce::roundToInt (pTempoRampe->load()));
+        }
         lienJeu.publier (j);
         if (sortie.impact)
         {

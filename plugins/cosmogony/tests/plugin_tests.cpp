@@ -62,6 +62,31 @@ int main()
         blocs (q, 2);
         verifier (q.vuePartie().courante.type == 1 && q.journal().size() == j.size(), "partie et journal recharges");
     }
+    { // Tempo : publie dans la zone de jeu et envoye au script Bitwig (OSC local 9102) seulement quand Cosmogony le mene
+        juce::DatagramSocket script (false);
+        const bool portLibre = script.bindToPort (PluginProcessor::portTempo);
+        const auto regler = [&] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        regler ("tempo", 133.0f);
+        regler ("tempo_rampe", 3.0f); // 4 mesures
+        blocs (p, 4);
+        droz::boson::LienJeu lj;
+        droz::boson::Jeu j;
+        verifier (lj.lire (j) && j.tempoCible == 0.0f, "tempo non pilote : aucune demande");
+        regler ("tempo_pilote", 1.0f);
+        blocs (p, 4);
+        verifier (lj.lire (j) && std::abs (j.tempoCible - 133.0f) < 0.05f && j.rampeMesures == 4.0f, "tempo pilote : 133 BPM sur 4 mesures publie");
+        if (portLibre && p.portOsc() != 0)
+        {
+            char t[256];
+            const int n = script.waitUntilReady (true, 1500) > 0 ? script.read (t, (int) sizeof (t), false) : 0;
+            droz::osc::Lecteur l (t, n);
+            verifier (n > 0 && l.valide() && juce::String (l.adresse()) == "/cosmo/tempo", "tempo envoye au script Bitwig");
+        }
+        else
+            std::printf ("  (port 9100 ou 9102 pris : envoi au script non teste)\n");
+        regler ("tempo_pilote", 0.0f);
+        blocs (p, 2);
+    }
     { // Grille generee par le moteur de Compost : meme graine, memes accords ; depart sur la tonique
         const auto a = cosmo::compostlien::generer (0, 0, 8, false, 0.5, 7, 16);
         const auto b2 = cosmo::compostlien::generer (0, 0, 8, false, 0.5, 7, 16);
