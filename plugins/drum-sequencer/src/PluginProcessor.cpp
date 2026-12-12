@@ -1894,6 +1894,7 @@ void PluginProcessor::suivreJeu()
     if (! jeuCosmogony.load() || ! boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! lienJeu.lire (j) || j.numero == 0)
     {
         jeuVuValide = false; // au retour de Cosmogony, tout est recopie une fois
+        energieVueValide = false;
         return;
     }
     if (! jeuVuValide)
@@ -1918,13 +1919,29 @@ void PluginProcessor::suivreJeu()
         regler ("complexite", std::round (c * 100.0f));
     if (tout || std::abs (sy - bus3 (jeuVu, jeuVu.symetrieBus, jeuVu.symetrie)) > 1.0e-3f)
         regler ("symetrie", std::round (sy * 100.0f));
-    // Style : seulement si Cosmogony en impose un (« Chacun le sien » laisse le notre)
-    if (j.styleDS != bo::aucunRang && (tout || j.styleDS != jeuVu.styleDS) && (int) j.styleDS < ddsui::nomsStyles().size()
-        && static_cast<int> (pStyle->load()) != (int) j.styleDS)
-        choisirStyle ((int) j.styleDS);
-    // Swing : 0 = droit (50 %), 1 = double-croche retardee d'un tiers (66,7 %) ; humain 0..1 -> 0..25
+    // Style : celui du DS choisi dans Cosmogony, sinon le style general du live (0.15) ; « Chacun le sien » laisse le notre
+    {
+        const auto styleDe = [] (const bo::Jeu& x) { return x.styleDS != bo::aucunRang ? (int) x.styleDS : bo::styleGeneral (x); };
+        const int st = styleDe (j);
+        if (st >= 0 && (tout || st != styleDe (jeuVu)) && st < ddsui::nomsStyles().size() && static_cast<int> (pStyle->load()) != st)
+            choisirStyle (st);
+    }
+    // Arc (0.15) : tant que l'arc de Cosmogony tourne (il bouge deja energie et densite), le notre se tait ; il revient apres
+    if (j.arcMesures > 0.0f && jeuVu.arcMesures <= 0.0f)
+    {
+        arcAvantCosmo = static_cast<int> (apvts.getRawParameterValue ("arc")->load());
+        if (arcAvantCosmo > 0)
+            regler ("arc", 0.0f);
+    }
+    else if (j.arcMesures <= 0.0f && jeuVu.arcMesures > 0.0f && arcAvantCosmo > 0)
+    {
+        regler ("arc", (float) arcAvantCosmo);
+        arcAvantCosmo = 0;
+    }
+    // 0.15 (Zomban : « de 0 a 100 entre Cosmogony et DS ») : toute la course de Cosmogony couvre toute celle du DS.
+    // Swing 0..1 -> 50..75 %, humain 0..1 -> 0..25 ms
     if (tout || std::abs (j.swing - jeuVu.swing) > 1.0e-3f || j.styleDS != jeuVu.styleDS)
-        regler ("swing", juce::jlimit (50.0f, 75.0f, std::round (50.0f + j.swing * 50.0f / 3.0f)));
+        regler ("swing", juce::jlimit (50.0f, 75.0f, std::round (50.0f + j.swing * 25.0f)));
     if (tout || std::abs (j.humain - jeuVu.humain) > 1.0e-3f)
         regler ("humain", juce::jlimit (0.0f, 25.0f, std::round (j.humain * 25.0f)));
     // Groove : celui de Cosmogony remplace le groove importe ; « Droit » retire seulement celui qu'il avait pose
@@ -1952,6 +1969,18 @@ void PluginProcessor::suivreJeu()
             (juce::String ("Cosmogony : ") + gr.nom).copyToUTF8 (editionsUI.grooveNom, sizeof (editionsUI.grooveNom) - 1);
             publierEditions();
             grooveDeCosmo = true;
+        }
+    }
+    // 0.15 : l'energie de Cosmogony (moyenne des bus 1, 3, 4) regle l'Energie du DS (velocites), 0-100 % pour 0-100 %
+    {
+        bo::Etat e;
+        if (boson.lire (e))
+        {
+            const float en = (e.energieBus[0] + e.energieBus[2] + e.energieBus[3]) / 3.0f;
+            if (! energieVueValide || std::abs (en - energieVue) > 1.0e-3f)
+                regler ("energie", juce::jlimit (0.0f, 100.0f, std::round (en * 100.0f)));
+            energieVue = en;
+            energieVueValide = true;
         }
     }
     jeuVu = j;
@@ -2091,7 +2120,8 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
     const int cle = partieForcee >= 0 ? partieForcee * 2 : (vOn ? bc * 2 + 1 : (dds::partieDe (R.forme, bc) == 'A' ? 0 : 2));
     // groove importe : il remplace le swing (placement) et module le toucher, comme gtOff / gtVel du prototype
     const bool groove = J.x.ed.groove != 0;
-    const double stepPpq = static_cast<double> (n) * P + (groove ? dds::grooveDecal (J.x.ed, sReel) * P : (sReel % 2 == 1 ? swing : 0.0));
+    // 0.15 (Zomban) : le swing s'ajoute au groove au lieu d'etre remplace
+    const double stepPpq = static_cast<double> (n) * P + (groove ? dds::grooveDecal (J.x.ed, sReel) * P : 0.0) + (sReel % 2 == 1 ? swing : 0.0);
     const double gv = dds::grooveVel (J.x.ed, s);
     // arc : le point Densite / Energie bouge mesure par mesure (motifs calcules une fois par deplacement)
     const dds::Motif *motifA = &J.a, *motifB = &J.b;
@@ -3049,6 +3079,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("tonalite_cosmogony", tonaliteCosmogony.load(), nullptr);
     state.setProperty ("snapshots_cosmogony", snapshotsCosmogony.load(), nullptr);
     state.setProperty ("jeu_cosmogony", jeuCosmogony.load(), nullptr);
+    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -3090,6 +3121,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     tonaliteCosmogony = static_cast<bool> (state.getProperty ("tonalite_cosmogony", true));
     snapshotsCosmogony = static_cast<bool> (state.getProperty ("snapshots_cosmogony", true));
     jeuCosmogony = static_cast<bool> (state.getProperty ("jeu_cosmogony", true));
+    if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
+        mappeur.poserInstance ((uint64_t) im.getHexValue64());
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");

@@ -1998,7 +1998,7 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
         { "variation", "Ornements", "Ornements : dose d'ornements dans les mesures « Var », et des coups probables.", 0xff3fc1d9 },
         { "vie_fills", "Fills", "Fills : à quel point chaque fill invente un nouveau break. Bas : les fills rejouent le même break d'un cycle à l'autre.", 0xffb07cf2 },
         { "vie_courbes", "Courbes", "Courbes : à quel point les gestes et les variations font bouger les courbes CC (0 = courbes immobiles).", 0xff9be7c4 },
-        { "swing", "Swing", "Swing des doubles croches paires (50 % = droit). Un groove importé le remplace.", 0xffff5b1f },
+        { "swing", "Swing", "Swing des doubles croches paires (50 % = droit). Il s'ajoute au groove importé ou venu de Cosmogony.", 0xffff5b1f },
         { "humain", "Humain", "Humain : léger retard aléatoire et toucher propre au style.", 0xffff5b1f },
     };
     for (int i = 0; i < 7; ++i)
@@ -2116,7 +2116,7 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
         repaint();
     };
     addChildComponent (doseGroove);
-    retirerGroove.setTooltip (fr ("Retirer le groove (le swing reprend)."));
+    retirerGroove.setTooltip (fr ("Retirer le groove (le swing seul reste)."));
     retirerGroove.onClick = [this] {
         processor.retirerGroove();
         message.clear();
