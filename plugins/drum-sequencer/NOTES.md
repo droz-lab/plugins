@@ -70,3 +70,10 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 - Commande snapshotGarde (garder partout) : rangerMemoire(banque*16+case), banques visibles agrandies si besoin.
 - Pas encore : effets (bits) et mode Entrer ne sont pas lus par le DS.
 
+
+## 2026-12-12 : 0.15, retours de 14h38
+- Energie : la moyenne des energieBus[0,2,3] de Cosmogony x 100 regle le parametre energie (seulement quand elle change).
+- Swing : 50 + swing de Cosmogony x 25 (pleine echelle) ; a la lecture, le swing s'ajoute au groove au lieu d'etre remplace.
+- Style : styleDS de Cosmogony, sinon styleGeneral (jeu.h). Arc : arc local memorise (arcAvantCosmo) puis mis a 0 pendant l'arc de Cosmogony.
+- Mappeur (libs/droz_ui droz/mappeur.h, PR commun 248) : gestes envoyes, lignes Reglages appliquees, instance dans l'etat (instance_mappage).
+- Les drops de Cosmogony ne se voient que quand l'hote joue (processBlock sort tot a l'arret).

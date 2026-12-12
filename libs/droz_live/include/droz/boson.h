@@ -70,10 +70,11 @@ struct Etat
 static_assert (std::is_trivially_copyable_v<Etat>);
 
 /** Qui parle. */
-enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc };
+enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc, orbiter };
 
 /** Ce qui arrive a une date precise (une frappe de kick pour la basse, un fill pour les transitions...). */
-enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence };
+/** geste : un reglage touche a la main dans un plugin Droz (pour le looper de Cosmogony, voir mappage.h). */
+enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste };
 
 struct Evenement
 {
@@ -189,6 +190,7 @@ inline const char* nomSource (Source s) noexcept
         case Source::biocycles: return "Biocycles";
         case Source::compost: return "Compost";
         case Source::touchosc: return "TouchOSC";
+        case Source::orbiter: return "Orbiter";
         case Source::inconnue: break;
     }
     return "Plugin Droz";
@@ -286,7 +288,9 @@ public:
     }
 
     /** Vrai si un Cosmogony publie en ce moment (signe de vie de moins de 2 s). Un etat laisse par un Cosmogony
-        ferme, ou par un test, est ignore : les ecouteurs doivent verifier ceci avant de suivre l'etat. */
+        ferme, ou par un test, est ignore : les ecouteurs doivent verifier ceci avant de suivre l'etat.
+        maintenantMs : la MEME horloge que le meneur, juce::Time::getMillisecondCounter() + 1 (millisecondes depuis le
+        demarrage). Une date (currentTimeMillis) rend le meneur toujours invisible (bug d'Orbiter, 12/12). */
     bool meneurVivant (uint64_t maintenantMs) const noexcept
     {
         const auto& s = *seg;

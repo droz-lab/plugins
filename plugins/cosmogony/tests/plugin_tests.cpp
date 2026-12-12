@@ -337,6 +337,80 @@ int main()
         l.processBlock (b, m);
         verifier (l.phaseDrop.load() != 0, "Launchpad : pad 81 lance le drop");
     }
+    { // Arc et style general : publies dans la zone de jeu, l'arc pousse l'energie publiee
+        const auto regler = [&] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        regler ("style_general", 5.0f);
+        regler ("arc", 2.0f);            // 16 mesures
+        regler ("arc_profondeur", 3.0f); // +- 50 %
+        blocs (p, 6);
+        droz::boson::LienJeu lj;
+        droz::boson::Jeu j;
+        verifier (lj.lire (j) && droz::boson::styleGeneral (j) == 4, "style general publie pour tous les generateurs");
+        verifier (lj.lire (j) && j.arcMesures == 16.0f && std::abs (j.arcValeur - p.arcValeurVue.load()) < 1e-6f && p.arcValeurVue.load() != 0.0f,
+                  "arc 16 mesures publie avec sa valeur");
+        droz::boson::Lien lien;
+        droz::boson::Etat e;
+        const float main = p.apvts.getRawParameterValue ("energie")->load() * 0.01f;
+        verifier (lien.lire (e) && std::abs (e.energie - juce::jlimit (0.0f, 1.0f, main + p.arcValeurVue.load())) < 0.03f,
+                  "l'arc pousse l'energie publiee");
+        verifier (std::abs (PluginProcessor::arcA (0, 3, 16, 0) + 0.4f) < 1e-6f && PluginProcessor::arcA (0, 3, 16, 15) > 0.35f,
+                  "arc montee : de -40 % a +40 %");
+        regler ("arc", 0.0f);
+        regler ("style_general", 0.0f);
+        blocs (p, 3);
+        verifier (lj.lire (j) && j.arcMesures == 0.0f && droz::boson::styleGeneral (j) < 0, "arc et style general coupes");
+    }
+    { // Looper en mode mapping : Rec allume, un reglage touche dans un autre plugin devient une prise nommee, puis rejouee
+        droz::boson::Lien lien;
+        droz::boson::Annuaire annuaire;
+        const uint64_t inst = 0x123456789aull;
+        const char* noms[] = { "Energie", "Densite", "Cutoff du filtre" };
+        annuaire.inscrire (inst, droz::boson::Source::drumSequencer, "Drum Sequencer", noms, 3, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+        p.envoyer ({ PluginProcessor::Ordre::toutSupprimerPrises });
+        p.envoyer ({ PluginProcessor::Ordre::longueurGeste, 1 });
+        p.envoyer ({ PluginProcessor::Ordre::recLooper, 1 });
+        blocs (p, 2);
+        int trouvee = -1;
+        for (int k = 0; k < 420; ++k) // un peu plus de 2 mesures a 120 : le geste bouge tout du long
+        {
+            lien.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, inst, 2, 0.2f + 0.6f * (float) (k % 100) / 100.0f, false));
+            blocs (p, 1);
+            if (trouvee < 0)
+                for (int i = 0; i < cosmo::looper::nbPrises; ++i)
+                    if (p.prisesVues[(size_t) i].utilisee.load() && p.prisesVues[(size_t) i].cible.load() == (int) cosmo::looper::Cible::externe)
+                        trouvee = i;
+        }
+        lien.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, inst, 2, 0.5f, true));
+        verifier (trouvee >= 0 && p.prisesVues[(size_t) trouvee].numero.load() == 2 && p.prisesVues[(size_t) trouvee].instance.load() == inst,
+                  "Rec : un reglage touche dans un autre plugin cree sa prise");
+        verifier (trouvee >= 0 && p.nomPrise (trouvee) == juce::String::fromUTF8 ("Drum Sequencer · Cutoff du filtre")
+                      && p.tagsPrise (trouvee).contains ("Drum Sequencer") && p.tagsPrise (trouvee).contains ("Filtre"),
+                  "prise nommee par l'annuaire, avec ses tags (plugin, Filtre)");
+        verifier (trouvee >= 0 && p.prisesVues[(size_t) trouvee].heureMs.load() > 0, "prise horodatee");
+        p.envoyer ({ PluginProcessor::Ordre::recLooper, 0 });
+        blocs (p, 300);
+        droz::boson::Reglages reglages;
+        bool rejoue = false;
+        for (int i = 0; i < droz::boson::maxReglages && ! rejoue; ++i)
+        {
+            uint64_t in = 0; int num = -1; float v = 0.0f; uint32_t ver = 0;
+            rejoue = reglages.lire (i, in, num, v, ver) && in == inst && num == 2;
+        }
+        verifier (rejoue, "la prise boucle : le reglage est rejoue par la ligne de reglages");
+        p.envoyer ({ PluginProcessor::Ordre::toutSupprimerPrises });
+        blocs (p, 2);
+    }
+    { // Ctrl+Z : un reglage change a la main se defait, puis se refait
+        auto* prm = p.apvts.getParameter ("complexite");
+        p.suivreHistorique();
+        const float avant = prm->getValue();
+        prm->setValueNotifyingHost (0.9f);
+        p.suivreHistorique();
+        juce::Thread::sleep (450);
+        p.suivreHistorique();
+        verifier (p.peutAnnuler() && p.annuler() && std::abs (prm->getValue() - avant) < 1e-4f, "Ctrl+Z : la complexite revient");
+        verifier (p.peutRefaire() && p.refaire() && std::abs (prm->getValue() - 0.9f) < 1e-4f, "Ctrl+Maj+Z : elle repart");
+    }
     { // Etat : snapshots, bus et verrous retrouves dans une autre instance
         p.envoyer ({ PluginProcessor::Ordre::verrouBus, 5, 1, 0, 0.8f });
         blocs (p, 2);
