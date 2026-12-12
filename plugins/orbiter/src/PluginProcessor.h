@@ -134,6 +134,12 @@ private:
     std::array<std::atomic<float>, nbCourbes> phaseCc {};
     void jouerCourbes (int position, double positionNoires, bool lecture) noexcept;
 
+    // Kick du Drum Sequencer : les doubles-croches frappees dans la mesure en cours, et celles de la mesure finie
+    std::atomic<uint16_t> kicksMesure { 0 };
+    std::atomic<uint16_t> kicksDerniere { 0 };
+    int64_t mesureKicks = -1;    // fil audio
+    std::atomic<float>* pKick = nullptr;
+
     // Des (demandes : bits groupe, bit 8 = grand)
     std::atomic<uint32_t> desDemandes { 0 };
     uint32_t compteurDes = 0;

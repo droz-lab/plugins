@@ -35,7 +35,17 @@ struct Jeu
     float energie = 0.5f;       // 0 a 1 (bus, generale ou fixe)
     droz::boson::PhaseDrop drop = droz::boson::PhaseDrop::aucun;
     uint64_t graine = 1;
+    int kick = 0;               // 0 ignore, 1 suit, 2 evite (frappes de kick du Drum Sequencer)
+    uint16_t kicks = 0;         // les doubles-croches de la mesure ou le kick a frappe (bit n = n-ieme double-croche)
 };
+
+/** La double-croche (0-15) d'une position, dans sa mesure de 4 noires. */
+inline int seizieme (double t) noexcept
+{
+    const double m = std::fmod (std::max (0.0, t), 4.0);
+    return (int) std::lround (m * 4.0) % 16;
+}
+inline bool surKick (uint16_t kicks, double t) noexcept { return ((static_cast<unsigned> (kicks) >> static_cast<unsigned> (seizieme (t))) & 1u) != 0u; }
 
 inline int palier (float energie) noexcept { return std::clamp ((int) std::floor (energie * 5.0f), 0, 4); }
 
@@ -170,6 +180,21 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
                         force = (int) (force * 0.6);              // un fantome
                 }
             }
+            // Kick du Drum Sequencer (sub et basse) : suivre = la structure et les frappes ; eviter = laisser la place
+            const bool basse = r == Role::basse || r == Role::sub;
+            double debutJoue = debut;
+            if (basse && j.kick != 0 && j.kicks != 0)
+            {
+                const bool sur = surKick (j.kicks, debut);
+                if (j.kick == 1 && ! sur && nf.poids > 0)
+                    continue;
+                if (j.kick == 2 && sur)
+                {
+                    if (fin - debut <= 0.5 + 1.0e-9)
+                        continue;
+                    debutJoue = debut + 0.25; // une note longue part juste apres le kick
+                }
+            }
             const int c = h.caseA (debut + 1.0e-6);
             const int racine = h.fondamentale (h.cases[(size_t) std::max (0, c)].accord);
             int hauteur = h.hauteur (racine, pas, nf.reste);
@@ -188,10 +213,41 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
                     fin = std::max (debut + 0.05, finCase);
             }
             auto& n = out.notes[(size_t) out.nb++];
-            n.debut = debut;
-            n.fin = std::max (fin, debut + 0.02);
+            n.debut = debutJoue;
+            n.fin = std::max (fin, debutJoue + 0.02);
             n.hauteur = (int16_t) hauteur;
             n.force = (uint8_t) std::clamp (force, 1, 127);
+        }
+    }
+
+    // Suivre : une frappe sans note de basse recoit la fondamentale de l'accord (croche, registre de l'idee)
+    if ((r == Role::basse || r == Role::sub) && j.kick == 1 && j.kicks != 0 && out.nb > 0)
+    {
+        const int nbAvant = out.nb;
+        int registre = 0;
+        for (int i = 0; i < nbAvant; ++i)
+            registre += out.notes[(size_t) i].hauteur;
+        registre /= nbAvant;
+        for (double t = 0.0; t < out.cycle - 1.0e-9 && out.nb < maxNotes; t += 0.25)
+        {
+            if (! surKick (j.kicks, t))
+                continue;
+            bool occupe = false;
+            for (int i = 0; i < nbAvant && ! occupe; ++i)
+                occupe = out.notes[(size_t) i].debut <= t + 1.0e-6 && out.notes[(size_t) i].fin > t + 1.0e-6;
+            if (occupe)
+                continue;
+            const int c = h.caseA (t + 1.0e-6);
+            int hauteur = h.fondamentale (h.cases[(size_t) std::max (0, c)].accord);
+            while (hauteur - registre > 6) hauteur -= 12;
+            while (registre - hauteur > 6) hauteur += 12;
+            if (hauteur < 0 || hauteur > 127)
+                continue;
+            auto& n = out.notes[(size_t) out.nb++];
+            n.debut = t;
+            n.fin = t + 0.5;
+            n.hauteur = (int16_t) hauteur;
+            n.force = (uint8_t) std::clamp ((int) std::lround (100 * vel), 1, 127);
         }
     }
 }

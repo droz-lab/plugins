@@ -92,6 +92,7 @@ PluginProcessor::PluginProcessor()
     pCanalCmd = apvts.getRawParameterValue ("canal_cmd");
     pEcoute = apvts.getRawParameterValue ("ecoute");
     pPc = apvts.getRawParameterValue ("pc");
+    pKick = apvts.getRawParameterValue ("kick");
     pPcMsb = apvts.getRawParameterValue ("pc_msb");
     pPcLsb = apvts.getRawParameterValue ("pc_lsb");
     pPcProg = apvts.getRawParameterValue ("pc_prog");
@@ -152,6 +153,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "canal", 1 }, "Canal MIDI", 1, 16, 1));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "canal_cmd", 1 }, "Canal des commandes", 1, 16, 16));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "ecoute", 1 }, fr ("Écoute"), false));
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "kick", 1 }, "Kick", juce::StringArray { "Ignore", "Suit", fr ("Évite") }, 0));
     // Program Change (Analog Lab : Bank MSB = playlist, Bank LSB = song, Program = preset) et CC d'un selecteur
     // d'instruments de Bitwig (pour Vital, qui ignore les Program Change). Gardes dans chaque memoire.
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "pc", 1 }, "Program Change", false));
@@ -561,6 +563,8 @@ void PluginProcessor::travailler()
     j.energie = energie;
     j.drop = drop;
     j.graine = graine.load();
+    j.kick = (int) pKick->load();
+    j.kicks = kicksDerniere.load();
 
     uint64_t contenu = cleHarmonie (harmonie);
     contenu = mel (contenu, cleIdee);
@@ -568,6 +572,8 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, j.octave);
     contenu = mel (contenu, gen::palier (energie));
     contenu = mel (contenu, (int) drop);
+    contenu = mel (contenu, j.kick);
+    contenu = mel (contenu, j.kicks);
     const uint32_t cycleAudio = cycleCourant.load();
     const bool change = contenu != cleTable || ideeNeuve || rappel;
     static thread_local gen::Table calcul; // grosse table : pas sur la pile
@@ -667,6 +673,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         bo::Evenement ev;
         for (int k = 0; k < 256 && boson.recevoir (curseurEvenements, ev); ++k)
         {
+            if (ev.type == bo::TypeEvenement::frappe && ev.note == 36)
+            {
+                // kick : sa double-croche dans sa mesure ; la mesure finie est publiee pour l'atelier
+                const auto mesure = (int64_t) std::floor (ev.positionNoires / 4.0);
+                if (mesure != mesureKicks)
+                {
+                    if (mesureKicks >= 0 && mesure == mesureKicks + 1)
+                        kicksDerniere = kicksMesure.load();
+                    kicksMesure = 0;
+                    mesureKicks = mesure;
+                }
+                kicksMesure = (uint16_t) (kicksMesure.load() | (1u << gen::seizieme (ev.positionNoires)));
+                continue;
+            }
             if (ev.type != bo::TypeEvenement::commande || ev.source != bo::Source::cosmogony)
                 continue;
             const int gx = ev.valeur, c = (int) ev.extra;

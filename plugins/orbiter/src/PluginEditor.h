@@ -85,7 +85,7 @@ private:
 
     // Page Jeu : 4 menus, 4 potards
     juce::ComboBox role, jeu, moteur, style;
-    juce::ComboBox energieSource, quantif;
+    juce::ComboBox energieSource, quantif, kick;
     droz::ui::Knob vie { "Vie", juce::String::fromUTF8 ("Combien la partie bouge d'un cycle à l'autre : 0 = l'idée telle quelle, 100 = elle varie beaucoup (notes voisines, silences, octaves, notes fantômes). Double-clic : 40."), " %" };
     droz::ui::Knob octave { "Octave", juce::String::fromUTF8 ("Décale la partie d'octaves entières. Double-clic : 0.") };
     droz::ui::Knob energieFixe { juce::String::fromUTF8 ("Énergie"), juce::String::fromUTF8 ("Énergie utilisée quand la source est Fixe ou sans Cosmogony. Double-clic : 60."), " %" };
@@ -115,7 +115,7 @@ private:
     droz::ui::Knob freezeMesures { "Freeze", juce::String::fromUTF8 ("Longueur de la boucle figée par Freeze, en mesures. Double-clic : 1."), " mes." };
     juce::ToggleButton ecoute { juce::String::fromUTF8 ("Écoute") };
 
-    std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif;
+    std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif, aKick;
     std::unique_ptr<Slider> aVie, aOctave, aEnergieFixe, aCanal, aCanalCmd, aBus, aFreezeMesures;
     std::unique_ptr<Bouton> aFreeze, aEcoute;
 

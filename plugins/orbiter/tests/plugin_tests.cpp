@@ -112,6 +112,38 @@ int main()
         verifier (true, "etat illisible : pas de plantage");
     }
 
+    // Kick du Drum Sequencer (basse en croches, kick sur les 4 temps)
+    {
+        gen::Demande d;
+        d.role = gen::Role::basse;
+        d.jeu = 4;
+        d.harmonie = gen::harmonieLocale();
+        const auto idee = gen::composer (gen::base(), d);
+        auto t = std::make_unique<gen::Table>();
+        gen::Jeu j;
+        j.role = gen::Role::basse;
+        j.vie = 0.0f;
+        j.energie = 0.9f;
+        j.kicks = 0x1111; // 4 temps
+        j.kick = 2;
+        gen::interpreter (idee, d.harmonie, j, 0, *t);
+        bool libre = t->nb > 0;
+        for (int i = 0; i < t->nb; ++i)
+            libre = libre && ! gen::surKick (j.kicks, t->notes[(size_t) i].debut);
+        verifier (libre, "kick : Evite laisse les temps au kick");
+        j.kick = 1;
+        gen::interpreter (idee, d.harmonie, j, 0, *t);
+        bool chaqueKick = true;
+        for (double x = 0.0; x < t->cycle; x += 1.0)
+        {
+            bool trouve = false;
+            for (int i = 0; i < t->nb; ++i)
+                trouve = trouve || std::abs (t->notes[(size_t) i].debut - x) < 1.0e-6;
+            chaqueKick = chaqueKick && trouve;
+        }
+        verifier (chaqueKick, "kick : Suit joue sur chaque frappe");
+    }
+
     // Memoires : garder, changer, rappeler ; Program Change a la bascule ; etat
     {
         struct Tete final : juce::AudioPlayHead

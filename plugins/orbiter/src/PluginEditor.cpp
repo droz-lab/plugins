@@ -313,6 +313,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     remplir (style, "style");
     remplir (energieSource, "energie_source");
     remplir (quantif, "quantif");
+    remplir (kick, "kick");
+    ajouterMenu (kick, fr ("Sub et basse face au kick du Drum Sequencer : Ignore, Suit (joue avec les frappes) ou Évite (laisse la place)."));
+    aKick = std::make_unique<Combo> (s, "kick", kick);
     ajouterMenu (role, fr ("Le rôle joué : sub, basse, drone, pad, accords, arpège, lead ou contrechant."));
     ajouterMenu (jeu, fr ("La façon de jouer le rôle (les jeux de Compost)."));
     ajouterMenu (moteur, fr ("Compost : écrit d'après la grille. Markov : réécrit les intervalles de l'idée (rôles à une voix)."));
@@ -444,7 +447,7 @@ void PluginEditor::montrerPage (int p)
     for (auto& b : cases)
         b.setVisible (page == 2);
     resized();
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &role, &jeu, &moteur, &style, &energieSource, &quantif,
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &role, &jeu, &moteur, &style, &energieSource, &quantif, &kick,
                                                                          &vie, &octave, &energieFixe, &regenerer, &muter, &revenir, &garder, &freeze })
         c->setVisible (page == 0);
     for (juce::Component* c : std::initializer_list<juce::Component*> { &canal, &canalCmd, &bus, &freezeMesures, &ecoute })
@@ -598,7 +601,10 @@ void PluginEditor::resized()
             knobs.removeFromLeft (m::gap);
         }
         droite.removeFromTop (8);
-        energieSource.setBounds (droite.removeFromTop (m::row).withWidth (juce::jmin (220, droite.getWidth())));
+        auto rs = droite.removeFromTop (m::row);
+        energieSource.setBounds (rs.removeFromLeft (juce::jmin (200, rs.getWidth() / 2 - 4)));
+        rs.removeFromLeft (8);
+        kick.setBounds (rs.withWidth (juce::jmin (200, rs.getWidth())));
     }
     else if (page == 2)
     {
