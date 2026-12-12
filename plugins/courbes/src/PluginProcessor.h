@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
+#include <droz/boson.h>
 
 #include "Courbe.h"
 #include "Memoire.h"
@@ -65,10 +66,16 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    /** 0.9.2 : Program Change. Programme 1 a 40 = les ensembles Droz, 41 a 128 = Mes ensembles (ordre du dossier).
+        Un Program Change MIDI ou le programme choisi dans le DAW charge l'ensemble (chaine et mappings gardes). */
+    static constexpr int nombreProgrammes = 128;
+    int getNumPrograms() override { return nombreProgrammes; }
+    int getCurrentProgram() override { return programmeCourant.load(); }
+    void setCurrentProgram (int) override;
+    const juce::String getProgramName (int) override;
+    /** Fil de l'interface : charge le programme `p` (ensemble Droz ou fichier de Mes ensembles). Faux si vide. */
+    bool chargerProgramme (int p);
+    std::atomic<int> programmeCourant { 0 }, programmeDemande { -1 };
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -83,6 +90,10 @@ public:
 
     // Interface : taille, aimant, onglet affiche (garde avec le projet).
     std::atomic<int> editorWidth { 1400 }, editorHeight { 1000 };
+
+    // Cosmogony (Boson) : l'energie choisie ouvre ou ferme toutes les courbes. 0 non, 1 energie generale, 2 a 9 bus 1 a 8.
+    std::atomic<int> suitEnergie { 0 };
+    std::atomic<bool> cosmogonyEntendu { false };
     std::atomic<bool> aimant { true };
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
@@ -326,6 +337,9 @@ public:
     static const char* nomParametreOnglet (int champ);
 
 private:
+    droz::boson::Lien boson;
+    droz::boson::Etat cosmo {};
+    droz::Smoother facteurCosmo;
     std::array<std::array<std::atomic<float>*, nombreChamps>, nombreOnglets> pOnglet {};
     float lire (int onglet, int champ) const noexcept { return pOnglet[static_cast<size_t> (onglet)][static_cast<size_t> (champ)]->load(); }
 

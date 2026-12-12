@@ -328,8 +328,10 @@ int main()
     // v0.7 : ensembles (points de depart et fichiers) : courbes et reglages, sans toucher a la sortie CC.
     { Session s; s.regleO (1, "cc", 77);
       s.p.chargerEnsembleUsine (1);
-      verifie (s.p.getNbCourbes() == 2 && juce::roundToInt (s.p.valeur (1, "role")) == 3 && s.p.valeur (0, "evolution") > 0.5f,
-               "ensemble Droz : " + s.p.getNomEnsemble() + " charge (2 courbes, la 2 en Reponse)");
+      // 0.9.2 : le nombre de courbes ouvertes (8 ici) est garde ; les courbes en plus reprennent celles de l'ensemble.
+      verifie (s.p.getNbCourbes() == 8 && juce::roundToInt (s.p.valeur (1, "role")) == 3 && s.p.valeur (0, "evolution") > 0.5f
+                 && s.p.getFamille (2) == s.p.getFamille (0),
+               "ensemble Droz : " + s.p.getNomEnsemble() + " charge (8 courbes gardees, la 2 en Reponse)");
       verifie (s.p.valeur (0, "sortie_cc") > 0.5f && juce::roundToInt (s.p.valeur (1, "cc")) == 77, "ensemble : sortie CC et numero de CC gardes");
       verifie (s.p.annuler() && s.p.getNbCourbes() == 8, "ensemble : Ctrl+Z revient a l'etat d'avant");
       const auto nom = juce::String ("essai test ") + juce::String (juce::Time::currentTimeMillis());
@@ -339,10 +341,22 @@ int main()
       bool liste = false; for (const auto& f : s.p.listeEnsembles()) liste = liste || f == fichier;
       PluginProcessor c; const bool ouvert = c.ouvrirEnsemble (fichier);
       if (getenv ("TRACE_ZONE")) std::printf ("ensemble %d %d %d %d %.1f\n", (int) liste, (int) ouvert, c.getNbCourbes(), (int) pareilles (c.getCourbe (1), attendu), c.valeur (0, "tilt"));
-      verifie (liste && ouvert && c.getNbCourbes() == 2 && proches (c.getCourbe (1), attendu) && c.valeur (0, "tilt") > 50.0f, "ensemble relu depuis son fichier");
+      verifie (liste && ouvert && c.getNbCourbes() == 1 && proches (c.getCourbe (1), attendu) && c.valeur (0, "tilt") > 50.0f, "ensemble relu depuis son fichier (1 courbe ouverte gardee)");
       fichier.deleteFile();
       juce::File bidon = juce::File::createTempFile (".courbes"); bidon.replaceWithText ("pas du xml");
-      verifie (! c.ouvrirEnsemble (bidon) && c.getNbCourbes() == 2, "ensemble illisible : rien ne change"); bidon.deleteFile(); }
+      verifie (! c.ouvrirEnsemble (bidon) && c.getNbCourbes() == 1, "ensemble illisible : rien ne change"); bidon.deleteFile(); }
+    // 0.9.2 : Program Change : programme N = ensemble N ; le meme programme redonne par le DAW ne recharge rien.
+    { Session s; s.p.chargerEnsembleUsine (0);
+      s.p.setCurrentProgram (3); const int d = s.p.programmeDemande.exchange (-1);
+      verifie (d == 3 && s.p.chargerProgramme (d) && s.p.getNomEnsemble() == PluginProcessor::nomsEnsemblesUsine()[3] && s.p.getCurrentProgram() == 3,
+               "program change : le programme 4 charge l'ensemble 4 (" + s.p.getNomEnsemble() + ")");
+      s.p.setCurrentProgram (3);
+      verifie (s.p.programmeDemande.load() == -1, "program change : le meme programme ne recharge rien");
+      verifie (s.p.getProgramName (0) == PluginProcessor::nomsEnsemblesUsine()[0] && s.p.getNumPrograms() == 128, "program change : 128 programmes nommes");
+      verifie (! s.p.chargerProgramme (127) || s.p.listeEnsembles().size() >= 88, "program change : programme vide, rien ne change");
+      juce::MidiBuffer m; m.addEvent (juce::MidiMessage::programChange (1, 7), 0);
+      juce::AudioBuffer<float> b (2, 256); s.p.processBlock (b, m);
+      verifie (s.p.programmeDemande.load() == 7 && s.p.getCurrentProgram() == 7, "program change MIDI : demande vue par le fil audio"); }
 
     // v0.8 : modes d'evolution : chances, roles et zone de toutes les courbes ouvertes.
     { Session s; s.p.appliquerModeEvolution (5); // Dialogue
