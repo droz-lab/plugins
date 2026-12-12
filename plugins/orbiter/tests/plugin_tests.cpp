@@ -222,6 +222,7 @@ int main()
             juce::AudioBuffer<float> buf (2, 256);
             juce::MidiBuffer m;
             p->processBlock (buf, m);
+            p->composerMaintenant();
             auto v = std::make_unique<PluginProcessor::Vue>();
             p->lireVue (*v);
             verifier (v->relie, "Cosmogony qui mene est vu (meme horloge)");
