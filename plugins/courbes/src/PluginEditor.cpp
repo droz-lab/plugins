@@ -1124,7 +1124,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (iterations);
 
     // v0.6 : memoire et role.
-    preparerNom (titreMemoire, T ("Héritage · mémoire et rôle"));
+    preparerNom (titreMemoire, T ("Legacy · mémoire et rôle"));
     preparerNom (nomRole, T ("Rôle"));
     preparerNom (nomReference, T ("Écoute"));
     for (int r = 0; r < static_cast<int> (courbes::Role::nombre); ++r)
@@ -1325,8 +1325,34 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (b);
     }
     preparerBouton (boutonEnsembles, T ("Ensembles"), T ("Presets de tout Courbes : les courbes, leurs réglages, rôles et parties. "
-                                                         "La chaîne de plugins, les cibles et la sortie CC ne bougent pas."),
+                                                         "La chaîne de plugins, les cibles et la sortie CC ne bougent pas. "
+                                                         "Le nombre de courbes ouvertes est gardé. Le numéro devant chaque ensemble est son Program Change MIDI."),
                     [this] { menuEnsembles(); });
+    {
+        static const char* aides[nombreInfos] = {
+            nullptr,
+            "Écosystème. Fait vivre ensemble les courbes dont l'évolution (E) est allumée. Cycle : la durée d'un tour, en générations de la courbe 1. "
+            "Vie : l'ampleur des mouvements. Densité : une courbe qui se retire tient par paliers. FICHES : le détail de chaque écosystème.",
+            "Générations. Le passé à gauche, la génération en cours à droite, la suivante en pointillé. « Générations visibles » règle combien on en voit.",
+            "Famille et macros. La famille donne le caractère de la courbe ; l'évolution reste dedans. < et > : membre voisin. "
+            "Autre famille : en changer. Les 4 macros appartiennent à la famille affichée.",
+            "Éditeur. Flèche : sélectionner, glisser. Crayon : dessiner. Double-clic : ajouter ou retirer un point. "
+            "Clic droit : formes toutes faites. Maj : sans aimant. Les outils au-dessus agissent sur la courbe affichée.",
+            nullptr,
+            "Sortie CC. Envoie la courbe en CC MIDI (numéro et canal). Écoute : un son test qui suit la courbe. "
+            "Sorties automatisables : le DAW peut enregistrer les courbes en automation. Retirer le mapping : la courbe ne pilote plus rien." };
+        for (int i = 0; i < nombreInfos; ++i)
+        {
+            if (aides[i] != nullptr)
+                infos[static_cast<size_t> (i)].setTooltip (T (aides[i]));
+            addAndMakeVisible (infos[static_cast<size_t> (i)]);
+        }
+        infos[infoChaine].setTooltip (variante::fx
+            ? T ("Chaîne. Jusqu'à 4 effets VST3 en série ; le son de la piste les traverse. Clic sur un emplacement : charger, ouvrir, retirer. "
+                 "MAP, puis toucher un réglage d'un effet : une courbe le pilote. Clic droit sur l'onglet d'une courbe : retirer son mapping.")
+            : T ("Chaîne. Un instrument puis jusqu'à 3 effets VST3, en série. Clic sur un emplacement : charger, ouvrir, retirer. "
+                 "MAP, puis toucher un réglage d'un plugin : une courbe le pilote. Clic droit sur l'onglet d'une courbe : retirer son mapping."));
+    }
 
     // v0.7 : tilt et variations sur la fin.
     preparerReglette (tilt, T ("Tilt"), T ("Penche la courbe : vers + elle passe plus de temps en haut, vers - plus de temps en bas. 0 : telle quelle."), 40);
@@ -1558,7 +1584,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // v1.0 : tiroirs. Clic : ouvrir / fermer. Alt + clic : tout ouvrir.
     {
-        static const char* nomsTiroirs[nombreTiroirs] = { "Forme", "Sortie · CC", "Évolution", "Héritage", "Parties · Tout" };
+        static const char* nomsTiroirs[nombreTiroirs] = { "Forme", "Sortie · CC", "Évolution", "Legacy", "Parties · Tout" };
         static const char* aidesTiroirs[nombreTiroirs] = {
             "Temps, grille, swing, décalage, min / max, tilt, lissage de la courbe affichée.",
             "Départ, écoute, sortie CC et canal de la courbe affichée. S'ouvre tout seul après un Map.",
@@ -1606,6 +1632,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         processor.sortiesAutomatisables = sortiesAuto.getToggleState();
         message (sortiesAuto.getToggleState() ? T ("Sorties 1-8 actives : arme l'automation dans le DAW sur Biocycles, puis Play.") : juce::String());
     };
+
+    // Cosmogony : l'energie du live ouvre ou referme toutes les courbes.
+    preparerNom (nomCosmogony, "Cosmogony");
+    suitCosmogony.addItemList ({ T ("Ne suit pas"), T ("Énergie générale"), "Bus 1 Kick/Snare", "Bus 2 Basse", "Bus 3 Hats", "Bus 4 Percs",
+                                 "Bus 5 Pads", "Bus 6 Accords", "Bus 7 Leads", "Bus 8 FX" }, 1);
+    suitCosmogony.setSelectedItemIndex (juce::jlimit (0, 9, processor.suitEnergie.load()), juce::dontSendNotification);
+    suitCosmogony.setTooltip (T ("Avec Cosmogony dans le live : l'énergie choisie ouvre (au-dessus de 50 %) ou referme (en dessous) "
+                                 "toutes les courbes. À 50 %, rien ne change. Gardé dans le projet."));
+    suitCosmogony.onChange = [this] { processor.suitEnergie = suitCosmogony.getSelectedItemIndex(); };
+    addAndMakeVisible (suitCosmogony);
 
     // v1.0 : cle a molette et tuto.
     boutonReglages.setTooltip (T ("Réglages de Biocycles sur ce poste : affichage, dossiers, export, sortie MIDI."));
@@ -2206,7 +2242,7 @@ void PluginEditor::menuEnsembles()
             }
             groupe = g;
             if (i < usine.size())
-                sous.addItem (1 + i, usine[i]);
+                sous.addItem (1 + i, juce::String (i + 1) + T (" · ") + usine[i]); // numero = Program Change
         }
     }
     const auto fichiers = processor.listeEnsembles();
@@ -2214,7 +2250,8 @@ void PluginEditor::menuEnsembles()
     if (fichiers.isEmpty())
         m.addItem (-1, T ("(aucun pour l'instant)"), false);
     for (int i = 0; i < fichiers.size(); ++i)
-        m.addItem (100 + i, fichiers[i].getFileNameWithoutExtension());
+        m.addItem (100 + i, (usine.size() + i < PluginProcessor::nombreProgrammes ? juce::String (usine.size() + i + 1) + T (" · ") : juce::String())
+                                + fichiers[i].getFileNameWithoutExtension());
     m.addSeparator();
     m.addItem (1000, T ("Enregistrer l'ensemble..."));
     m.addItem (1001, T ("Ouvrir le dossier des ensembles"));
@@ -2260,6 +2297,7 @@ void PluginEditor::menuEnsembles()
                 moi->message (T ("Ensemble illisible : rien n'a changé."));
                 return;
             }
+            proc.programmeCourant = juce::jmin (PluginProcessor::nombreProgrammes - 1, usine.size() + choix - 100);
         }
         else
             proc.chargerEnsembleUsine (choix - 1);
@@ -2776,8 +2814,7 @@ void PluginEditor::timerCallback()
             const int t = processor.mapper (e, q);
             if (t >= 0)
             {
-                lierOnglet (t);
-                ouvrirTiroir (Tiroir::sortie);
+                lierOnglet (t); // 0.9.2 : la carte Sortie CC ne s'ouvre plus toute seule (demande Zomban)
                 message (T ("Map : ") + processor.nomCible (t) + T (" → courbe ") + juce::String (t + 1));
             }
             else
@@ -3553,7 +3590,7 @@ void PluginEditor::resized()
                                               &maximum.nom, &maximum.slider, &tilt.nom, &tilt.slider, &lissage.nom, &lissage.slider };
         for (auto* c : forme)
             c->setVisible (tForme);
-        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping })
+        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony })
             c->setVisible (tSortie);
         for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                                  &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
@@ -3744,11 +3781,18 @@ void PluginEditor::resized()
     // Carte Sortie CC : flottante, au-dessus de l'icone, par-dessus l'editeur.
     if (tSortie)
     {
-        auto carte = juce::Rectangle<int> (logique.getRight() - m::margin - 1020, boutonSortie.getY() - 8 - 92, 1020, 92);
+        auto carte = juce::Rectangle<int> (logique.getRight() - m::margin - 1020, boutonSortie.getY() - 8 - 126, 1020, 126);
         fondSortie.setBounds (carte);
         fondSortie.toFront (false);
-        auto ligne = carte.reduced (12, 8).withTrimmedTop (24).removeFromTop (30);
-        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping })
+        auto lignes = carte.reduced (12, 8).withTrimmedTop (24);
+        auto ligne = lignes.removeFromTop (30);
+        {
+            lignes.removeFromTop (4);
+            auto l2 = lignes.removeFromTop (30);
+            nomCosmogony.setBounds (l2.removeFromLeft (90));
+            suitCosmogony.setBounds (l2.removeFromLeft (200));
+        }
+        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony })
             c->toFront (false);
         retirerMapping.setEnabled (processor.getCible (onglet).valide());
         nomDepart.setBounds (ligne.removeFromLeft (50));
@@ -3768,6 +3812,29 @@ void PluginEditor::resized()
         retirerMapping.setBounds (ligne.removeFromRight (150));
         ligne.removeFromRight (8);
         lectureCc.setBounds (ligne);
+    }
+    // 0.9.2 : points « i », dans le coin haut droit de chaque zone.
+    {
+        constexpr int t = 16;
+        const auto coin = [] (juce::Rectangle<int> z, int dx, int dy) { return juce::Rectangle<int> (z.getRight() - dx - t, z.getY() + dy, t, t); };
+        infos[infoChaine].setBounds (zoneChaine.getX() + 46, zoneChaine.getCentreY() - t / 2, t, t);
+        infos[infoEco].setBounds (coin (zoneEco, 6, 4));
+        infos[infoGenerations].setBounds (coin (zoneVisuel, 8, 6));
+        infos[infoFamille].setBounds (coin (zoneMacros, 6, 4));
+        infos[infoEditeur].setBounds (vue.getX() + 8, vue.getBottom() - 8 - t, t, t);
+        const bool unTiroir = tForme || tEvo || tMem;
+        infos[infoTiroir].setVisible (unTiroir);
+        infos[infoTiroir].setBounds (coin (zoneEvolution, 8, 4));
+        infos[infoTiroir].setTooltip (tForme ? T ("Forme. Les réglages communs à toutes les familles : longueur, grille, plage, tilt, lissage, swing, décalage.")
+                                     : tEvo ? T ("Évolution. À chaque génération, la courbe garde, revient à un souvenir ou varie. Mode : règle tout d'un coup. "
+                                                 "Seed : la courbe de départ. Historique : clic pour reprendre une génération. Cadenas : figer.")
+                                            : T ("Legacy. Mémoire et rôle. Une courbe peut en écouter une autre (sa référence) : unisson, suiveuse, réponse, "
+                                                 "contraire, canon, écho. Couplage : à quel point elle obéit. Grain : ce que Varier déforme. Épingler : un motif à retrouver."));
+        infos[infoSortie].setVisible (tSortie);
+        if (tSortie)
+            infos[infoSortie].setBounds (coin (fondSortie.getBounds(), 10, 8));
+        for (auto& i : infos)
+            i.toFront (false);
     }
     // Panneaux par-dessus tout (les "x" des onglets se remettent devant a chaque placement).
     if (tuto != nullptr)
