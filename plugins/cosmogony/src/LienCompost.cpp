@@ -103,7 +103,7 @@ Resultat generer (int style, int mode, int nb, bool quatreSons, double surprise,
     d.profil = idsStyles[style < 0 || style >= nbStyles ? 0 : style];
     d.mode = modes[mode < 0 || mode > 7 ? 1 : mode];
     d.sons = quatreSons ? 4 : 3;
-    d.cases.assign ((size_t) (nb < 1 ? 1 : (nb > droz::boson::maxPas ? droz::boson::maxPas : nb)), "?");
+    d.cases.assign ((size_t) (nb < 1 ? 1 : (nb > 64 ? 64 : nb)), "?");
     d.surprise = surprise < 0.0 ? 0.0 : (surprise > 1.0 ? 1.0 : surprise);
     d.cadence = 1.0;
     d.repetition = -1.0;
@@ -119,7 +119,7 @@ Resultat generer (int style, int mode, int nb, bool quatreSons, double surprise,
         droz::boson::Accord a;
         if (pas.tenu && ! r.accords.empty())
         {
-            r.accords.back().duree = (uint16_t) std::min (256, r.accords.back().duree + duree); // meme accord : on l'allonge
+            r.accords.back().duree = (uint16_t) std::min (65535, r.accords.back().duree + duree); // meme accord : on l'allonge
             continue;
         }
         if (! harmonie::depuisChiffrage (pas.chiffrage.c_str(), mode, a))

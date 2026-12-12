@@ -101,15 +101,16 @@ int main()
         blocs (p, 1, &r);
         blocs (p, 1);
         auto g = p.grilles();
-        verifier (g[0].nb == 2 && g[0].pas[0].degre == 3 && g[0].pas[1].degre == 4, "saisie : III puis iv dans la grille 1");
+        verifier (g[0].nb == 4 && g[0].pas[0].degre == 3 && g[0].pas[1].degre == 4 && g[0].pas[2].degre == 0 && g[0].pas[0].duree == 48,
+                  "saisie : III puis iv dans les 2 premieres mesures de la grille 1");
         juce::MidiBuffer d;
         d.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 0);
         d.addEvent (juce::MidiMessage::noteOff (1, 36), 5);
         blocs (p, 1, &d);
         blocs (p, 1);
-        verifier (p.phaseDrop.load() == 0 && p.grilles()[0].nb == 3, "saisie : la note 36 ajoute un pas, ne lance pas de drop");
+        verifier (p.phaseDrop.load() == 0 && p.grilles()[0].pas[2].degre != 0, "saisie : la note 36 remplit la mesure 3, ne lance pas de drop");
         auto g1 = p.grilles();
-        g1[0].nb = 2;
+        g1[0].pas[2].degre = 0;
         p.poserGrilles (g1);
         p.envoyer ({ PluginProcessor::Ordre::choisirGrille, 0 });
         blocs (p, 1);
@@ -120,16 +121,28 @@ int main()
         q.prepareToPlay (48000.0, 512);
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (q, 2);
-        verifier (q.grilles()[0].nb == 2 && q.grilles()[0].pas[1].degre == 4, "grilles rechargees");
+        verifier (q.grilles()[0].nb == 4 && q.grilles()[0].pas[1].degre == 4 && q.grilles()[0].pas[2].degre == 0, "grilles rechargees");
         if (const char* chemin = std::getenv ("COSMO_CAPTURE"))
         {
             // Capture de l'interface avec une grille (pour les retours de Zomban)
             auto gr = q.grilles();
-            const int8_t degres[] = { 1, 6, 3, 7, 1, 4, 5, 5 };
-            gr[0].nb = 8;
-            for (int k = 0; k < 8; ++k) { gr[0].pas[(size_t) k] = {}; gr[0].pas[(size_t) k].degre = degres[k]; }
-            gr[0].pas[3].alteration = -1; gr[0].pas[3].qualite = 1;
-            gr[0].pas[6].qualite = 1; gr[0].pas[6].ajouts = 1; gr[0].pas[7].tenu = 1;
+            // I sur 2 mesures (tenu), vi, vi rejoue, bVII en 3 temps de mesure divisee... : de quoi voir chaque cas
+            namespace ge = cosmo::edition;
+            gr[0] = ge::neuve();
+            auto acc = [] (int deg, int qual = 0, int alt = 0, int aj = 0) { droz::boson::Accord a; a.degre = (int8_t) deg; a.qualite = (uint8_t) qual;
+                                                                       a.alteration = (int8_t) alt; a.ajouts = (uint8_t) aj; return a; };
+            ge::poser (gr[0], 0, 96, acc (1));
+            ge::poser (gr[0], 96, 144, acc (6, 1));
+            ge::poser (gr[0], 144, 192, acc (6, 1));
+            for (int k = 0; k < 4; ++k) ge::insererMesure (gr[0], 99);
+            ge::diviser (gr[0], 4, 3);
+            ge::poser (gr[0], 192, 208, acc (4));
+            ge::poser (gr[0], 208, 224, acc (7, 0, -1));
+            ge::poser (gr[0], 224, 240, acc (5, 0, 0, 1));
+            ge::diviser (gr[0], 5, 2);
+            ge::poser (gr[0], 240, 264, acc (2, 1));
+            ge::poser (gr[0], 264, 288, acc (5, 0, 0, 1));
+            ge::poser (gr[0], 288, 384, acc (1));
             gr[2].nb = 1; gr[2].pas[0].degre = 4;
             q.poserGrilles (gr);
             q.poserNomPartie ("Nuit");

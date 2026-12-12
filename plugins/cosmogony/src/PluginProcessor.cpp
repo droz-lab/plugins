@@ -388,7 +388,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 if (cosmo::harmonie::reconnaitre (classesSaisie, basseSaisie % 12, moteur.toniqueCourante(), moteur.modeCourant(),
                                                   moteur.transpositionCourante(), a))
                 {
-                    a.duree = (uint16_t) juce::jlimit (1, 256, dureeSaisie.load());
+                    a.duree = (uint16_t) juce::jlimit (1, 4 * cosmo::ticksMesure, dureeSaisie.load());
                     moteur.ajouterPas (a);
                 }
                 classesSaisie = 0;
@@ -669,6 +669,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         juce::ValueTree vg ("GRILLES");
         vg.setProperty ("active", grilleVue.load(), nullptr);
         vg.setProperty ("saisie_duree", dureeSaisie.load(), nullptr);
+        vg.setProperty ("unite", cosmo::ticksMesure, nullptr); // durees en ticks (avant : double-croches)
         vg.setProperty ("sortie", sortieAccords.load(), nullptr);
         const auto gs = grilles();
         for (int i = 0; i < cosmo::nbGrilles; ++i)
@@ -676,6 +677,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             const auto& gr = gs[(size_t) i];
             if (gr.nb == 0)
                 continue;
+            bool neuve = gr.nb == 4;
+            for (int k = 0; neuve && k < 4; ++k)
+                neuve = gr.pas[(size_t) k].degre == 0 && gr.pas[(size_t) k].duree == cosmo::ticksMesure;
+            if (neuve)
+                continue; // une grille neuve n'a pas besoin d'etre gardee
             juce::String pas;
             for (int k = 0; k < gr.nb; ++k)
             {
@@ -772,10 +778,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         v.getProperty ("nom").toString().copyToUTF8 (e.nom, sizeof (e.nom) - 1);
     }
     state.removeChild (vj, nullptr);
-    std::array<cosmo::Grille, cosmo::nbGrilles> gs {};
+    auto gs = neuves();
     const auto vgr = state.getChildWithName ("GRILLES");
     grilleChargee = juce::jlimit (0, cosmo::nbGrilles - 1, (int) vgr.getProperty ("active", 0));
-    dureeSaisie = juce::jlimit (1, 256, (int) vgr.getProperty ("saisie_duree", 16));
+    // Avant l'unite en ticks, les durees etaient en double-croches (16 par mesure) : x3.
+    const int facteur = (int) vgr.getProperty ("unite", 16) == cosmo::ticksMesure ? 1 : cosmo::ticksMesure / 16;
+    dureeSaisie = juce::jlimit (1, 4 * cosmo::ticksMesure, (int) vgr.getProperty ("saisie_duree", 16) * (facteur == 1 ? 1 : facteur));
     sortieAccords = (bool) vgr.getProperty ("sortie", false);
     for (const auto& v : vgr)
     {
@@ -783,17 +791,18 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (i < 0 || i >= cosmo::nbGrilles)
             continue;
         auto& g = gs[(size_t) i];
+        g = cosmo::Grille {};
         for (const auto& t : juce::StringArray::fromTokens (v.getProperty ("pas").toString(), ";", ""))
         {
             const auto c = juce::StringArray::fromTokens (t, ",", "");
-            if (c.size() < 6 || g.nb >= droz::boson::maxPas)
+            if (c.size() < 6 || g.nb >= cosmo::maxPasGrille)
                 continue;
             auto& a = g.pas[(size_t) g.nb++];
             a.degre = (int8_t) juce::jlimit (0, 7, c[0].getIntValue());
             a.alteration = (int8_t) juce::jlimit (-1, 1, c[1].getIntValue());
             a.qualite = (uint8_t) juce::jlimit (0, 6, c[2].getIntValue());
             a.ajouts = (uint8_t) juce::jlimit (0, 15, c[3].getIntValue());
-            a.duree = (uint16_t) juce::jlimit (1, 256, c[4].getIntValue());
+            a.duree = (uint16_t) juce::jlimit (1, 64 * cosmo::ticksMesure, c[4].getIntValue() * facteur);
             a.tenu = (uint8_t) (c[5].getIntValue() != 0 ? 1 : 0);
         }
     }

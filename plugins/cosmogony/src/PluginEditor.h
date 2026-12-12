@@ -87,19 +87,24 @@ private:
     PluginProcessor& processor;
 };
 
-/** Les pas de la grille qui joue (2 rangees de 16) : clic = menu du pas (degre, qualite, septieme, duree, tenu...). */
+/** La grille qui joue, au temps : une case par mesure (8 par rangee), divisee en 2, 3 ou 4 au besoin. Un accord qui dure
+    plusieurs cases est un seul bloc (tenu) ; un accord rejoue a chaque mesure fait des blocs separes. Clic sur une case :
+    son menu (accord, tenu, rejouer, vide, division, mesures). Clic sur + : une mesure de plus, sans limite. */
 class PasGrille final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     explicit PasGrille (PluginProcessor& p) : processor (p) {}
     void paint (juce::Graphics&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     std::array<cosmo::Grille, cosmo::nbGrilles> grilles {};
     int grille = 0;
+    int page = 0; // rangee du haut affichee (8 mesures par rangee, 2 rangees visibles)
 
 private:
-    juce::Rectangle<float> cellule (int i) const;
-    void menu (int i);
+    static constexpr int parRangee = 8, rangees = 2;
+    juce::Rectangle<float> caseMesure (int b) const; // b relatif a la page
+    void menu (int mesure, int division, int k);
     void envoyer();
     PluginProcessor& processor;
 };

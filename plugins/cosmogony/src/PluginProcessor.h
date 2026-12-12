@@ -66,7 +66,7 @@ public:
     /** L'interface envoie toutes les grilles modifiees (le fil audio les prend au bloc suivant). */
     void poserGrilles (const std::array<cosmo::Grille, cosmo::nbGrilles>& g);
     std::atomic<bool> saisieClavier { false };   // les notes recues ajoutent des accords a la grille qui joue
-    std::atomic<int> dureeSaisie { 16 };         // duree d'un pas saisi, en double-croches
+    std::atomic<int> dureeSaisie { cosmo::ticksMesure }; // duree d'un accord saisi ou genere, en ticks (48 = 1 mesure)
     std::atomic<bool> sortieAccords { false };   // joue la grille en notes MIDI (canal 16)
     static constexpr int canalAccords = 16;
     std::atomic<int> grilleVue { 0 }, grilleArmeeVue { -1 }, pasVue { -1 };
@@ -134,7 +134,8 @@ private:
     std::array<cosmo::Entree, cosmo::tailleJournal> copieJournal {}, journalEntrant {};
     int nbCopieJournal = 0, nbJournalEntrant = 0;
     uint32_t versionJournalCopiee = 0xffffffffu;
-    std::array<cosmo::Grille, cosmo::nbGrilles> copieGrilles {}, grillesEntrantes {};
+    std::array<cosmo::Grille, cosmo::nbGrilles> copieGrilles = neuves(), grillesEntrantes = neuves();
+    static std::array<cosmo::Grille, cosmo::nbGrilles> neuves() { std::array<cosmo::Grille, cosmo::nbGrilles> g {}; for (auto& x : g) x = cosmo::grilleNeuve(); return g; }
     std::atomic<bool> grillesArrivees { false };
     uint32_t versionGrillesCopiee = 0xffffffffu;
     int grilleChargee = 0; // grille qui joue, gardee dans l'etat

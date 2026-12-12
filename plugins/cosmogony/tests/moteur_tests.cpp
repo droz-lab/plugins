@@ -2,6 +2,7 @@
 #include <string>
 #include "Moteur.h"
 #include "Harmonie.h"
+#include "GrilleEdition.h"
 
 #include <cmath>
 #include <cstdio>
@@ -158,7 +159,8 @@ int main()
         Moteur m; double pos = 0.0; Reglages r; r.quantif = 3; m.regler (r);
         std::array<Grille, nbGrilles> g {};
         g[0].nb = 2; g[0].pas[0].degre = 1; g[0].pas[1].degre = 5; // 2 mesures
-        g[1].nb = 1; g[1].pas[0].degre = 6; g[1].pas[0].duree = 32;
+        g[0].pas[0].duree = g[0].pas[1].duree = 48;
+        g[1].nb = 1; g[1].pas[0].degre = 6; g[1].pas[0].duree = 96;
         m.chargerGrilles (g);
         jouer (m, pos, 1.0);
         verifier (m.pasQuiJoue() == 0, "grille : pas 1 au debut");
@@ -178,6 +180,39 @@ int main()
         verifier (m.partieArmeeEnAttente(), "fin de grille : rien avant la fin des 2 mesures");
         jouer (m, pos, 24.5);
         verifier (! m.partieArmeeEnAttente(), "fin de grille : la partie tombe a la fin de la grille");
+    }
+    { // Edition au temps : une case = une mesure (48 ticks)
+        namespace ed = cosmo::edition;
+        Grille g = ed::neuve();
+        verifier (g.nb == 4 && ed::mesures (g) == 4 && ed::vide (g), "grille neuve : 4 mesures vides");
+        b::Accord I; I.degre = 1;
+        b::Accord V; V.degre = 5;
+        ed::poser (g, 0, 96, I);
+        verifier (g.nb == 3 && g.pas[0].duree == 96 && ed::mesures (g) == 4, "accord de 2 mesures : un seul pas sur 2 cases");
+        ed::poser (g, 96, 144, I);
+        verifier (g.nb == 3 && g.pas[1].degre == 1, "meme accord pose apres : rejoue, pas fusionne");
+        ed::tenir (g, 96, 144);
+        verifier (g.nb == 2 && g.pas[0].duree == 144, "tenu : la case prolonge l'accord d'avant");
+        ed::rejouer (g, 96, 144);
+        verifier (g.nb == 3 && g.pas[0].duree == 96 && g.pas[1].duree == 48 && g.pas[1].degre == 1, "rejoue : l'accord repart sur la mesure 3");
+        ed::diviser (g, 3, 3);
+        ed::poser (g, 144 + 16, 144 + 32, V);
+        verifier (ed::division (g, 3) == 3 && ed::mesures (g) == 4, "mesure 4 divisee en 3, V au milieu");
+        ed::diviser (g, 3, 1);
+        verifier (ed::division (g, 3) == 1, "mesure 4 remise en une case");
+        ed::insererMesure (g, 99);
+        verifier (ed::mesures (g) == 5, "+ : une mesure de plus a la fin");
+        for (int k = 0; k < 300; ++k) ed::insererMesure (g, 99);
+        verifier (g.nb <= maxPasGrille && ed::mesures (g) > 200, "la grille grandit sans deborder");
+        while (ed::mesures (g) > 4) ed::supprimerMesure (g, ed::mesures (g) - 1);
+        verifier (ed::mesures (g) == 4 && g.pas[0].duree == 96, "mesures retirees, le debut ne bouge pas");
+        Moteur m; double pos = 0.0; Reglages r; m.regler (r);
+        std::array<Grille, nbGrilles> gs {}; for (auto& x : gs) x = ed::neuve(); gs[0] = g;
+        m.chargerGrilles (gs);
+        jouer (m, pos, 7.0);
+        verifier (m.pasQuiJoue() == 0, "accord de 2 mesures : toujours le pas 1 a la mesure 2");
+        jouer (m, pos, 9.0);
+        verifier (m.pasQuiJoue() == 1, "mesure 3 : l'accord rejoue");
     }
     { // Parties et journal
         Moteur m; double pos = 0.0; Reglages r; m.regler (r);

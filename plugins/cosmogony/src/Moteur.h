@@ -4,6 +4,7 @@
 #pragma once
 
 #include <droz/boson.h>
+#include "GrilleEdition.h"
 
 #include <algorithm>
 #include <array>
@@ -30,33 +31,6 @@ constexpr int nbSnapshots = 16;
 constexpr int tailleJournal = 128;
 constexpr int nbGrilles = 8;
 
-/** Une grille d'accords en degres (jusqu'a 32 pas, chacun avec sa duree). */
-struct Grille
-{
-    std::array<b::Accord, b::maxPas> pas {};
-    uint8_t nb = 0;
-
-    /** Longueur en noires (0 = grille vide). */
-    double longueur() const noexcept
-    {
-        double l = 0.0;
-        for (int i = 0; i < nb; ++i)
-            l += pas[(size_t) i].duree / 4.0;
-        return l;
-    }
-    bool operator== (const Grille& o) const noexcept
-    {
-        if (nb != o.nb) return false;
-        for (int i = 0; i < nb; ++i)
-        {
-            const auto& x = pas[(size_t) i]; const auto& y = o.pas[(size_t) i];
-            if (x.degre != y.degre || x.alteration != y.alteration || x.qualite != y.qualite || x.ajouts != y.ajouts
-                || x.duree != y.duree || x.tenu != y.tenu)
-                return false;
-        }
-        return true;
-    }
-};
 
 /** Une partie du live : un type (intro, couplet, drop...) et un nom libre. */
 struct Partie
@@ -227,21 +201,25 @@ public:
     /** Ajoute un pas a la grille qui joue (saisie au clavier). Faux si elle est pleine. */
     bool ajouterPas (const b::Accord& a) noexcept
     {
+        // Saisie : l'accord se pose dans la premiere case vide, sur sa duree ; la grille grandit au besoin.
         auto& g = grilles[(size_t) grilleActive];
-        if (g.nb >= b::maxPas)
+        int t0 = edition::total (g);
+        for (int i = 0, x = 0; i < g.nb; x += g.pas[(size_t) i].duree, ++i)
+            if (g.pas[(size_t) i].degre == 0 && ! g.pas[(size_t) i].tenu) { t0 = x; break; }
+        const int t1 = t0 + std::max (1, (int) a.duree);
+        while (edition::total (g) < t1)
+            if (! edition::insererMesure (g, 1 << 20))
+                return false;
+        b::Accord c = a;
+        c.tenu = 0;
+        if (! edition::poser (g, t0, t1, c))
             return false;
-        if (g.nb == 0)
-            grilleDepart = std::floor (position / mesure + 1e-9) * mesure; // une grille qui nait part de sa mesure
-        g.pas[(size_t) g.nb++] = a;
         ++versionG;
         return true;
     }
     void chargerGrilles (const std::array<Grille, nbGrilles>& g) noexcept
     {
-        const bool etaitVide = grilles[(size_t) grilleActive].nb == 0;
         grilles = g;
-        if (etaitVide && grilles[(size_t) grilleActive].nb > 0)
-            grilleDepart = std::floor (position / mesure + 1e-9) * mesure;
         ++versionG;
     }
     const std::array<Grille, nbGrilles>& toutesGrilles() const noexcept { return grilles; }
@@ -303,7 +281,7 @@ public:
 
         // 1 ter. Grille : changement de grille a sa fin, puis le pas qui joue.
         {
-            const double L = grilles[(size_t) grilleActive].longueur();
+            const double L = grilles[(size_t) grilleActive].longueurMesures() * mesure;
             if (grilleArmee >= 0)
             {
                 double t = 0.0;
@@ -442,10 +420,18 @@ public:
         e.mesureImpact = drop == b::PhaseDrop::aucun ? 0.0 : impactPrevu;
         e.positionNoires = position;
         e.tempo = tempo;
+        // Boson : jusqu'a 32 pas, a partir de celui qui joue (en boucle), durees en double-croches.
         const auto& g = grilles[(size_t) grilleActive];
-        e.grille = g.pas;
-        e.nbPas = g.nb;
-        e.pasCourant = (uint8_t) std::max (0, pasCourant);
+        const int nbPub = std::min<int> (g.nb, b::maxPas);
+        const int depart = std::max (0, pasCourant);
+        for (int k = 0; k < nbPub; ++k)
+        {
+            auto a = g.pas[(size_t) ((depart + k) % std::max<int> (1, g.nb))];
+            a.duree = (uint16_t) std::max (1L, std::lround (a.duree * mesure * 4.0 / ticksMesure));
+            e.grille[(size_t) k] = a;
+        }
+        e.nbPas = (uint8_t) nbPub;
+        e.pasCourant = 0;
         e.partie = (b::TypePartie) partie.type;
         std::memcpy (e.nomPartie, partie.nom, sizeof (e.nomPartie));
     }
@@ -513,7 +499,7 @@ private:
             case b::Quantif::mesure: pas = mesure; break;
             case b::Quantif::finGrille:
             {
-                const double L = grilles[(size_t) grilleActive].longueur();
+                const double L = grilles[(size_t) grilleActive].longueurMesures() * mesure;
                 if (L > 0.0)
                 {
                     t = grilleDepart + std::ceil ((debut - grilleDepart) / L - 1e-9) * L;
@@ -544,14 +530,14 @@ private:
     int pasA (double t, double& debutPas) const noexcept
     {
         const auto& g = grilles[(size_t) grilleActive];
-        const double L = g.longueur();
+        const double L = g.longueurMesures() * mesure;
         if (L <= 0.0 || t < grilleDepart)
             return -1;
         const double tours = std::floor ((t - grilleDepart) / L);
         double x = grilleDepart + tours * L;
         for (int i = 0; i < g.nb; ++i)
         {
-            const double d = g.pas[(size_t) i].duree / 4.0;
+            const double d = g.pas[(size_t) i].duree * mesure / ticksMesure;
             if (t < x + d)
             {
                 debutPas = x;
@@ -627,7 +613,7 @@ private:
     uint8_t monteeMesures = 4;
     int respirationFigee = 2, intensiteFigee = 3;
 
-    std::array<Grille, nbGrilles> grilles {};
+    std::array<Grille, nbGrilles> grilles = [] { std::array<Grille, nbGrilles> g {}; for (auto& x : g) x = grilleNeuve(); return g; }();
     int grilleActive = 0, grilleArmee = -1, pasCourant = -1;
     double grilleDepart = 0.0;
     uint32_t versionG = 0;

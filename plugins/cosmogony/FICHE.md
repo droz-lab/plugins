@@ -64,11 +64,18 @@ armee, tombe a la quantification, ou sur l'impact pendant un drop. Renommer = to
 Journal : chaque partie, changement de tonalite, montee, impact, drop annule et snapshot rappele, avec sa mesure ;
 128 lignes (les plus anciennes s'effacent), garde dans le projet, a copier pour refaire le morceau.
 
-Grilles d'accords (panneau du bas) : 8 grilles de 32 pas au plus, en degres (I a VII, emprunts bII, bIII, bVI, bVII,
-qualite, septieme, neuvieme, duree 1/4 a 4 mesures, tenu, vide). Saisie clavier : un accord joue (ou une seule note =
-l'accord de la gamme sur ce degre) devient un pas au relache, avec la duree choisie ; pendant la saisie les notes ne
-commandent rien. Pas a pas : clic sur un pas = son menu, clic sur + = un pas de plus. La grille qui joue boucle depuis
-sa premiere mesure ; une autre grille choisie prend la suite a sa fin. « Fin de grille » = fin de la grille qui joue.
+Grilles d'accords (panneau du bas) : 8 grilles au temps (demande de Zomban, 2026-12-12). Une case = une mesure,
+8 par rangee, 2 rangees visibles (molette pour les suivantes). Une grille neuve fait 4 mesures vides ; « + » ajoute
+une mesure, sans limite pratique (256 accords par grille). Une case se divise en 2, 3 ou 4 (fractions de mesure).
+Un accord de 2 mesures est UN bloc sur 2 cases (tenu, joue une fois) ; le meme accord rejoue a chaque mesure fait 2
+blocs separes (rejoue). Accords en degres (I a VII, emprunts bII, bIII, bVI, bVII, qualite, septieme, neuvieme).
+Clic sur une case (ou une fraction) = son menu : degre, emprunt, qualite, 7e/9e, « Tenu » (prolonge l'accord d'avant),
+« Rejouer l'accord d'avant », Vide, Diviser la mesure 1/2/3/4, Inserer/Supprimer la mesure. Saisie clavier : un accord
+joue (ou une seule note = l'accord de la gamme sur ce degre) se pose au relache dans la premiere case vide, sur la
+duree choisie (1/4 a 4 mesures) ; la grille grandit au besoin ; pendant la saisie les notes ne commandent rien.
+La grille qui joue boucle depuis sa premiere mesure (les mesures vides comptent : silence harmonique) ; une autre
+grille choisie prend la suite a sa fin. « Fin de grille » = fin de la grille qui joue. Duree interne en ticks (48 par
+mesure) ; Boson publie les 32 accords qui suivent celui qui joue, durees en doubles croches.
 Sortie MIDI : accords serres autour du do 3, canal 16. L'accord en cours est publie par Boson (grille, pas courant).
 
 Generer (accord de Fx, 2026-12-11) : le moteur de progressions de Compost (plugins/compost/moteur, base savoir/,

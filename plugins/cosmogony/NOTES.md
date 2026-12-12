@@ -60,3 +60,13 @@
 - Pas de deplacement vers libs/ pour l'instant : Fx travaille encore dans plugins/compost, un deplacement ferait des conflits. A proposer avec lui en PR commun: quand il le voudra.
 - `src/LienCompost.cpp` : Demande (profil = style, mode Compost, cases "?", sons, surprise, graine, cadence 1, repetition du style), chiffrages relus en degres par `harmonie::depuisChiffrage` (secondaires V7/ii compris), accords tenus fusionnes.
 - Teste : les 12 styles dans les 8 modes donnent une grille lisible ; meme graine, memes accords.
+
+## 2026-12-12 (2) : grilles au temps
+- Demande de Zomban : la grille suit le temps, un accord de 2 mesures prend 2 cases, different d'un accord rejoue a
+  chaque mesure, case divisible en 2/3/4, 4 accords de base puis « a l'infini ».
+- Modele : `GrilleEdition.h` (C++ pur, teste) : poser, tenir, rejouer, diviser, inserer/supprimer une mesure ; Grille
+  passe a 256 pas, duree en ticks (48/mesure, divisible par 2, 3, 4). Les anciens etats (en doubles croches, sans
+  attribut `unite`) sont multiplies par 3 au chargement.
+- Decision : une grille neuve = 4 mesures vides (pas 0 pas). La saisie clavier remplit la premiere case vide.
+- Boson garde ses 32 accords (fenetre depuis l'accord qui joue) : pas de changement du commun.
+
