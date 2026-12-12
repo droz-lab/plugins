@@ -347,6 +347,33 @@ int main()
       s.p.suivreSnapshots = false; s.p.setGalaxie (0);
       cosmo.envoyer (bo::commandeSnapshot (bo::Commande::snapshotArme, 2, 4, 0.0)); s.jouer (0.05); s.p.demandesDuFilAudio();
       verifie (s.p.getGalaxie() == 0, "snapshots ignores quand on ne les suit pas"); }
+    // 0.12 : looper de Cosmogony (mode mapping) : instance gardee avec le projet, prises rejouees comme une automation.
+    { PluginProcessor a; a.mappeur.poserInstance (0x123456789abcull);
+      juce::MemoryBlock m; a.getStateInformation (m); PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (b.mappeur.instance() == 0x123456789abcull, "mappage : l'instance revient avec le projet");
+      const auto& ps = b.getParameters(); int n = -1;
+      for (int i = 0; i < ps.size(); ++i)
+          if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (ps[i]); r != nullptr && r->getParameterID() == "eco_vie") n = i;
+      std::printf ("mappage : %d parametres, eco_vie = %d\n", (int) ps.size(), n);
+      verifie (n >= 0 && n < droz::boson::maxParamsAnnonces, "mappage : Ecosysteme vie est annonce a Cosmogony");
+      droz::boson::Reglages lignes; lignes.ecrire (250, b.mappeur.instance(), n, 0.25f); b.mappeur.traiter();
+      verifie (std::abs (ps[n]->getValue() - 0.25f) < 0.01f && b.mappeur.appliques() >= 1, "mappage : une prise de Cosmogony regle le parametre");
+      lignes.ecrire (250, 0, 0, 0.0f); }
+    // 0.12 : potard de courbe : la main remplace la courbe jusqu'au lacher ; une prise de Cosmogony sur « Sortie 1 » aussi.
+    { Session s; s.daw.joue = true; s.jouer (0.5);
+      s.p.tenirMain (0, true); s.p.bougerMain (0, 1.0f); s.cc[0].clear(); s.jouer (0.5);
+      const bool main = ! s.cc[0].empty() && s.cc[0].back() == 127 && s.p.relaisActif (0);
+      s.p.tenirMain (0, false); s.cc[0].clear(); s.jouer (2.0);
+      bool bouge = false; for (int v : s.cc[0]) bouge = bouge || v != 127;
+      verifie (main && bouge && ! s.p.relaisActif (0), "potard : la main pilote la sortie, la courbe reprend au lacher");
+      const auto& ps = s.p.getParameters(); int n = -1;
+      for (int i = 0; i < ps.size(); ++i)
+          if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (ps[i]); r != nullptr && r->getParameterID() == "sortie_1") n = i;
+      droz::boson::Reglages lignes; lignes.ecrire (251, s.p.mappeur.instance(), n, 0.0f); s.p.mappeur.traiter();
+      s.cc[0].clear(); s.jouer (1.0);
+      const bool prise = s.p.relaisActif (0) && ! s.cc[0].empty() && s.cc[0].back() == 0;
+      lignes.ecrire (251, 0, 0, 0.0f); s.jouer (0.1);
+      verifie (prise && ! s.p.relaisActif (0), "potard : une prise de Cosmogony le rejoue, puis la courbe reprend"); }
     // v0.7 : ALL EVOL.
     { Session s; s.p.evolutionPourTous (true); bool tous = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) tous = tous && s.p.valeur (t, "evolution") > 0.5f;
       s.p.evolutionPourTous (false); bool aucun = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) aucun = aucun && s.p.valeur (t, "evolution") < 0.5f;

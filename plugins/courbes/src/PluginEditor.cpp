@@ -94,7 +94,7 @@ void BoutonOnglet::paintButton (juce::Graphics& g, bool survol, bool)
     }
 
     auto contenu = r.reduced (8.0f, 5.0f);
-    contenu.removeFromRight (52.0f); // V / S / M et fermer
+    contenu.removeFromRight (52.0f + 34.0f); // potard (0.12), V / S / M et fermer
     contenu.removeFromBottom (6.0f); // mini-barre
     // v1.0 : le specimen de la courbe, puis numero et famille.
     const auto icone = contenu.removeFromLeft (26.0f);
@@ -116,7 +116,7 @@ void BoutonOnglet::paintButton (juce::Graphics& g, bool survol, bool)
     {
         // Mini-barre : la valeur en cours.
         auto barre = r.reduced (8.0f, 0.0f).removeFromBottom (4.0f).translated (0.0f, -4.0f);
-        barre.setRight (getWidth() - 56.0f);
+        barre.setRight (getWidth() - 56.0f - 34.0f);
         g.setColour (palette::grilleForte);
         g.fillRect (barre);
         g.setColour (couleur);
@@ -1186,6 +1186,21 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         b->onClick = [this, t] { lierOnglet (t); };
         b->onMenu = [this, t] { menuCourbe (t); };
         addAndMakeVisible (b);
+
+        // 0.12 : potard de la courbe : il tourne avec elle ; on l'attrape, il pilote la sortie a sa place.
+        auto& k = potards[static_cast<size_t> (t)];
+        k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        k.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        k.setRange (0.0, 1.0);
+        k.setScrollWheelEnabled (false);
+        k.setColour (juce::Slider::rotarySliderFillColourId, palette::onglet (t));
+        k.setTooltip (T ("Potard de la courbe ") + juce::String (t + 1)
+                      + T (" : il suit la courbe. Tourne-le : ta main remplace la courbe sur ce qu'elle pilote, jusqu'au lâcher. "
+                           "Avec Rec allumé dans Cosmogony, le geste devient une prise qui boucle (n'importe quel réglage mappé, même d'un plugin externe)."));
+        k.onDragStart = [this, t] { processor.tenirMain (t, true); };
+        k.onValueChange = [this, t] { processor.bougerMain (t, (float) potards[static_cast<size_t> (t)].getValue()); };
+        k.onDragEnd = [this, t] { processor.tenirMain (t, false); };
+        addAndMakeVisible (k);
     }
 
     // Formes et familles.
@@ -2981,6 +2996,10 @@ void PluginEditor::timerCallback()
                               processor.nomCible (t), processor.valeur (t, "sortie_cc") > 0.5f,
                               T (courbes::infoFamille (processor.getFamille (t)).nom));
         juce::ignoreUnused (dernier);
+        auto& k = potards[static_cast<size_t> (t)];
+        if (! k.isMouseButtonDown())
+            k.setValue (juce::jlimit (0.0f, 1.0f, processor.valeurAffichee[static_cast<size_t> (t)].load()), juce::dontSendNotification);
+        k.setAlpha (processor.relaisActif (t) && ! k.isMouseButtonDown() ? 0.75f : 1.0f);
     }
 
     majCalques();
@@ -3521,7 +3540,7 @@ void PluginEditor::resized()
         for (int t = 0; t < nombreOnglets; ++t)
         {
             const bool ouverte = t < nb;
-            for (auto* c : std::initializer_list<juce::Component*> { onglets[t], &boutonsVisible[static_cast<size_t> (t)], &boutonsSolo[static_cast<size_t> (t)],
+            for (auto* c : std::initializer_list<juce::Component*> { onglets[t], &potards[static_cast<size_t> (t)], &boutonsVisible[static_cast<size_t> (t)], &boutonsSolo[static_cast<size_t> (t)],
                                                                      &boutonsMute[static_cast<size_t> (t)], &boutonsFermer[static_cast<size_t> (t)] })
                 c->setVisible (ouverte);
             if (! ouverte)
@@ -3530,6 +3549,8 @@ void PluginEditor::resized()
             barre.removeFromLeft (6);
             onglets[t]->setBounds (carte);
             auto colonnes = carte.removeFromRight (52).reduced (3, 3);
+            potards[static_cast<size_t> (t)].setBounds (carte.removeFromRight (34).withSizeKeepingCentre (32, 32));
+            potards[static_cast<size_t> (t)].toFront (false);
             auto haut = colonnes.removeFromTop (colonnes.getHeight() / 2);
             boutonsVisible[static_cast<size_t> (t)].setBounds (haut.removeFromLeft (haut.getWidth() / 2));
             boutonsSolo[static_cast<size_t> (t)].setBounds (haut);
