@@ -135,7 +135,7 @@ PluginProcessor::PluginProcessor()
     instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
     graine = (uint64_t) instance ^ 0x5EEDull;
     curseurEvenements = boson.teteActuelle();
-    travailler(); // une premiere partie tout de suite (la fenetre et la capture la montrent)
+    // la premiere partie s ecrit dans l atelier (charger la base de Compost ici bloquerait l ouverture chez l hote)
     atelier = std::make_unique<Atelier> (*this);
     atelier->startThread (juce::Thread::Priority::low);
 }

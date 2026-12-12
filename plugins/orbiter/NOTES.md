@@ -38,3 +38,8 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Graine tirée au hasard par instance (deux basses sur deux pistes ne jouent pas pareil) ; gardée dans l'état.
 - Sortie MIDI écrite dans un tampon préparé puis échangée (comme le DS) : aucune allocation dans processBlock.
 - Le PC d'une mémoire part à sa bascule, pas avant (drapeau rappelEnCours pendant que l'atelier applique la case).
+
+## 2026-12-12 : sortie 0.3.0 bloquee par pluginval (corrige)
+- Le run Sortie a plante (code 139) dans pluginval Linux, « Open plugin (cold) », environ 1 fois sur 5 : le
+  constructeur chargeait la base de Compost et composait sur le fil des messages. Composer seulement dans l'atelier :
+  0 plantage sur 20 essais en local.
