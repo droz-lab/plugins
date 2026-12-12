@@ -93,3 +93,16 @@
 - Fenetre 1280 x 860 refaite : VueLive (6 lignes) au centre, ListePrises. Capture : /mnt/project-files/cosmogony/cosmogony-v2.png (hors depot).
 - Tempo : script Bitwig bitwig/DrozCosmogony.control.js (addDatagramPacketObserver port 9102, setRaw sur transport.tempo().value()), parsing OSC teste sous node ; pas encore essaye dans Bitwig.
 - Pas encore : pistes au-dela des 8 bus (Boson v2, fil des generateurs), looper audio, Oreille.
+
+## 2026-12-12 (retours de 14h38) : 0.3.0
+- Arc repris du Drum Sequencer (meme formule, `PluginProcessor::arcA`, origine mesure 1 du morceau), applique a
+  l'energie publiee (et aux bus non verrouilles) et a la densite, en option a la forme. Publie dans la zone de jeu
+  (arcMesures, arcPhase, arcValeur) : le DS met son propre arc en pause quand celui de Cosmogony tourne.
+- Style du live (`style_general`) publie dans la zone de jeu (styleGeneral1) ; sans style Compost choisi, il donne
+  le style Compost le plus proche (`compostDuStyleDS`).
+- Pads XY Energie / Forme a la place des 4 curseurs (les identifiants de parametres ne changent pas).
+- Looper en mode mapping (voir fiche) : PR commun #248 (droz/mappage.h, droz/mappeur.h). Les autres plugins doivent
+  integrer le Mappeur pour etre enregistrables (DS fait dans la 0.15 ; Biocycles et Orbiter dans leurs fils).
+- Ctrl+Z / Ctrl+Maj+Z : historique d'etats sur le fil de l'interface, boutons Defaire / Refaire (certains hotes
+  mangent les raccourcis).
+- Tests : arc, style general, prise d'un reglage exterieur nommee par l'annuaire puis rejouee, Ctrl+Z.

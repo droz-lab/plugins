@@ -5,6 +5,8 @@
 #include <droz/boson.h>
 #include <droz/pulsar.h>
 #include <droz/jeu.h>
+#include <droz/mappage.h>
+#include <chrono>
 
 #include "Moteur.h"
 #include "Harmonie.h"
@@ -49,7 +51,7 @@ public:
     // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
     enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste,
                                  armerPartie, renommerPartie, viderJournal, armerGrille, choisirGrille,
-                                 nouvellePrise, finirPrise, supprimerPrise, muterPrise, toutSupprimerPrises };
+                                 nouvellePrise, finirPrise, supprimerPrise, muterPrise, toutSupprimerPrises, recLooper };
     struct Commande { Ordre ordre; int8_t index = 0; int8_t option = 0; uint8_t fondu = 0; float valeur = 0.0f; };
     /** Appelable depuis l'interface. Faux si la file est pleine (l'ordre est perdu, rien ne casse). */
     bool envoyer (const Commande& c) noexcept;
@@ -114,6 +116,35 @@ public:
     std::atomic<float> densiteEntendue { 0.5f }, complexiteEntendue { 0.5f }, symetrieEntendue { 0.5f },
         swingEntendu { 0.0f }, humainEntendu { 0.0f };
     // Pour la grille vivante : ou on en est
+    /** Valeur de l'arc (-0.5..0.5, par pas de 0.05) a la mesure `dans` d'un arc de `longueur` mesures. Meme formule que le
+        Drum Sequencer. forme : 0 montee, 1 montee 2e moitie, 2 vague, 3 montee puis chute ; profondeur : 0..3 (10 a 50 %). */
+    static float arcA (int forme, int profondeur, int longueur, int dans) noexcept
+    {
+        static constexpr float P[] = { 0.1f, 0.2f, 0.35f, 0.5f };
+        if (longueur < 2)
+            return 0.0f;
+        const double ph = dans / double (longueur - 1);
+        double a = 0.0;
+        switch (juce::jlimit (0, 3, forme))
+        {
+            case 1: a = ph < 0.5 ? -0.5 : -0.5 + 1.4 * (ph - 0.5) / 0.5; break;
+            case 2: a = -0.8 * std::cos (2.0 * juce::MathConstants<double>::pi * ph); break;
+            case 3: a = ph < 0.75 ? -0.6 + 1.6 * ph / 0.75 : -0.9; break;
+            default: a = -0.8 + 1.6 * ph; break;
+        }
+        return (float) (std::floor (a * P[juce::jlimit (0, 3, profondeur)] * 20.0 + 0.5) / 20.0);
+    }
+    /** Ctrl+Z (fil de l'interface) : l'historique garde l'etat apres chaque changement fait a la main (reglages, grilles,
+        scenes, prises du looper, verrous), une fois stable 0.4 s. Le journal, les Galaxies, la partie en cours et la
+        taille de la fenetre n'en font pas partie : annuler ne les touche pas. 64 pas. */
+    void suivreHistorique();
+    bool annuler();
+    bool refaire();
+    bool peutAnnuler() const { return ! pileAnnuler.empty(); }
+    bool peutRefaire() const { return ! pileRefaire.empty(); }
+    std::atomic<float> arcValeurVue { 0.0f }, arcPhaseVue { 0.0f };
+    std::atomic<int> arcMesuresVue { 0 };
+    std::atomic<bool> recLooper { false };   // mode mapping : tout ce qu'on touche devient une prise
     std::atomic<double> positionVue { 0.0 }, debutPasVue { 0.0 }, mesureImpactVue { 0.0 }, noiresParMesureVue { 4.0 };
     std::atomic<bool> lectureVue { false };
     struct VuePrise
@@ -121,8 +152,19 @@ public:
         std::atomic<bool> utilisee { false }, muette { false };
         std::atomic<int> cible { 0 }, phase { 0 }, mesures { 0 };
         std::atomic<float> progression { 0.0f };
+        std::atomic<uint64_t> instance { 0 };
+        std::atomic<int> numero { 0 }, source { 0 }, mesure { 0 };
+        std::atomic<int64_t> heureMs { 0 };
     };
     std::array<VuePrise, cosmo::looper::nbPrises> prisesVues;
+    /** « Plugin · reglage » d'une prise (fil de l'interface) : l'annuaire Boson, sinon le nom garde avec le projet. */
+    juce::String nomPrise (int i);
+    /** Le plugin d'une prise (« Cosmogony » pour ses propres gestes). */
+    juce::String pluginDePrise (int i);
+    /** Ses tags : plugin, famille du reglage (Filtre, Volume, Geste...), MIDI. */
+    juce::StringArray tagsPrise (int i);
+    std::array<juce::String, cosmo::looper::nbPrises> nomsGardes;
+    std::unique_ptr<droz::boson::Annuaire> annuaire = std::make_unique<droz::boson::Annuaire>();
     /** La forme d'une prise d'automation (64 points), pour la dessiner. Fil de l'interface. */
     std::array<float, 64> formePrise (int i);
     std::atomic<uint32_t> versionLooperVue { 0 };
@@ -170,12 +212,29 @@ private:
     std::array<NoteRecue, 256> notesRecues {};
     int nbNotesRecues = 0;
     int longueurPrise = 2;
+    // Mappage (looper sur les reglages des autres plugins Droz)
+    uint32_t curseurGestes = 0;
+    std::unique_ptr<droz::boson::Reglages> reglagesBoson = std::make_unique<droz::boson::Reglages>();
+    struct LigneEcrite { bool actif = false; uint64_t instance = 0; int numero = 0; float valeur = 0.0f; };
+    std::array<LigneEcrite, cosmo::looper::nbPrises> lignesEcrites {};
+    int mesureCourante = 1;
+    static int64_t heureMs() noexcept
+    {
+        return (int64_t) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
+    }
     /** Rec sur une cible : boucle tout de suite la prise qui enregistre, sinon en arme une nouvelle. */
     void recSur (cosmo::looper::Cible c, int mesures) noexcept;
     void supprimerCible (cosmo::looper::Cible c) noexcept;
     uint64_t instance = 0;
 
     void recevoirOsc (droz::osc::Lecteur& l);
+    juce::String nomPriseGarde (const cosmo::looper::Prise& pr, int i);
+    juce::ValueTree etatComplet();
+    static juce::ValueTree partieAnnulable (juce::ValueTree complet);
+    void restaurer (const juce::String& annulable);
+    std::vector<juce::String> pileAnnuler, pileRefaire;
+    juce::String etatStable, etatCandidat;
+    juce::uint32 candidatDepuis = 0;
     void reglerDepuisOsc (const char* id, float valeurReelle);
 
     std::shared_ptr<std::atomic<bool>> vivant = std::make_shared<std::atomic<bool>> (true); // pour les appels differes
@@ -250,6 +309,14 @@ private:
     std::atomic<float>* p[7] {}; // tonique, mode, transposition, quantification, montee, respiration, intensite
     // densite, complexite, symetrie, swing, humain (0-100), groove, style_ds, style_compost
     std::atomic<float>* pj[8] {};
+    std::atomic<float>* pStyleGeneral = nullptr;
+    std::atomic<float>* pArc = nullptr;
+    std::atomic<float>* pArcForme = nullptr;
+    std::atomic<float>* pArcProfondeur = nullptr;
+    std::atomic<float>* pArcDrop = nullptr;
+    std::atomic<float>* pArcCible = nullptr;
+    int arcMesuresCourant = 0, arcDropFait = -1;
+    float arcValeurCourante = 0.0f, arcPhaseCourante = 0.0f;
     std::array<std::atomic<float>*, droz::boson::nbEffets> pEffets {};
     droz::Smoother energieLissee;
 

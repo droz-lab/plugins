@@ -66,6 +66,12 @@ Jeu a la main et en-tete de partition (V2, 12/12), publies par Boson dans la zon
 | groove | Groove | Droit, Shuffle, Dilla, En avant, En arriere | Droit | Placement et force de chaque double-croche |
 | style_ds | Style Drum Sequencer | Chacun le sien + 39 styles | Chacun le sien | Le style impose a tous les Drum Sequencer |
 | style_compost | Style Compost | Chacun le sien + 12 styles | Chacun le sien | Le style des pupitres Compost et de Generer |
+| style_general | Style du live | Aucun + 39 styles (ceux du DS) | Aucun | Un style pour tous les generateurs (chacun prend le plus proche) ; style DS et style Compost passent devant |
+| arc | Arc | off, 8, 16, 32 mesures | off | Energie et densite montent et descendent mesure par mesure pour tout le live (DS, Biocycles, Orbiter suivent) |
+| arc_forme | Forme de l'arc | montee, montee 2e moitie, vague, montee puis chute | montee | Le dessin de l'arc (meme formule que le DS) |
+| arc_profondeur | Profondeur de l'arc | +-10, 20, 35, 50 % | +-20 % | De combien l'arc pousse autour de la main |
+| arc_drop | Arc qui finit en drop | oui / non | non | La montee part pour que l'impact tombe au debut de l'arc suivant (hote qui joue) |
+| arc_cible | Ce que l'arc bouge | energie et densite / + forme | energie et densite | Avec forme : plus complexe et moins carre en montant |
 | tempo_pilote | Cosmogony mene le tempo | oui / non | non | Allume : Bitwig suit le tempo de Cosmogony (script de controleur) |
 | tempo | Tempo | 40 a 240 BPM | 120 | Le tempo demande a Bitwig |
 | tempo_rampe | Rampe de tempo | d'un coup, 1, 2, 4, 8, 16 mesures | d'un coup | Bitwig rejoint le tempo d'un coup ou en glissant |
@@ -75,16 +81,19 @@ Fenetre V2 (« la partition vivante », habillage du Drum Sequencer, un « i » 
 l'echelle de 50 a 200 %, ratio garde) :
 - En-tete (en haut) : Live, Galaxy, quantification, tonique, gamme (menu par familles), transposition, Tempo (allume,
   BPM, rampe), swing, humain,
-  groove, style DS, style Compost, Qui ecoute, voyant.
+  groove, style du live, style DS, style Compost, Qui ecoute, voyant, Defaire / Refaire (Ctrl+Z, Ctrl+Maj+Z ou Ctrl+Y).
 - Deroule (gauche) : partie (type, nom, Lancer, Renommer) et journal qui se lit comme un sommaire.
 - Grille au centre : vue du live sur 8 mesures avec tete de lecture, 6 lignes (accords, parties et drops, journal,
   evenements des generateurs par Boson, courbes actives, boucles du looper) ; dessous, l'editeur de grilles.
 - Scenes (droite) : Galaxy, 4 x 4 snapshots, fondu, avec tonalite, avec partie.
-- Jeu (bas gauche) : energie, densite, complexite, symetrie, Drop, Annuler, montee, respiration, intensite.
+- Jeu (bas gauche) : pads XY comme le DS (Energie : densite / energie ; Forme : complexite / asymetrie), chemin de
+  l'arc en orange, point bleu = ce qui part vraiment ; arc (longueur, forme, profondeur, ce qu'il bouge, fin en drop) ;
+  Drop, Annuler, montee, respiration, intensite.
 - Entrer (bas milieu) : bus vise (ou tout le live), 8 cadenas, energie / densite / complexite / symetrie du bus (le
   toucher verrouille le bus), effets FX1 a FX8.
-- Looper (bas droite) : cible (energie, densite, complexite, symetrie, swing, humain, MIDI), longueur 1 a 16 mesures
-  (2 par defaut), canal MIDI enregistre, Rec, Tout effacer ; liste des prises (M = muette, x = supprimer).
+- Looper (bas droite), mode mapping : Rec qui reste allume, longueur 1 a 16 mesures (2 par defaut), filtres par plugin
+  et par type, canal MIDI, Tout effacer ; liste qui defile, la plus recente en haut (nom plugin · reglage, heure,
+  mesure, longueur, tags, forme, etat, M = muette, x = supprimer).
 
 Tempo (V2) : un VST3 ne change pas le tempo de l'hote ; le script de controleur Bitwig `bitwig/DrozCosmogony.control.js`
 (a copier dans Documents/Bitwig Studio/Controller Scripts/Droz/, puis Reglages > Controleurs > Ajouter > Droz >
@@ -93,7 +102,18 @@ OSC a chaque changement et une fois par seconde, seulement si « Tempo » est al
 Aussi publie dans la zone de jeu (tempoCible, rampeMesures). TouchOSC : /cosmo/tempo f, /cosmo/tempo/pilote i,
 /cosmo/tempo/rampe i.
 
-Looper (V2) : 8 prises calees sur la grille generale. Une prise d'automation enregistre la main sur une cible puis
+Looper en mode mapping (0.3, demande Zomban 12/12) : Rec reste allume ; chaque chose touchee devient une prise : un
+geste de Cosmogony, un reglage de n'importe quel plugin Droz qui a le Mappeur (evenement Boson `geste`), les notes du
+canal du looper. Une seule prise enregistre a la fois par reglage ; une nouvelle prise coupe les anciennes du meme
+reglage. Les reglages des autres plugins sont rejoues par les lignes « Reglages » de Boson (le plugin les applique
+lui-meme). Noms par l'annuaire Boson (gardes avec le projet, « absent » si le plugin n'est plus la). Tags automatiques :
+plugin + famille (Filtre, Volume, Geste, Groove, Effet, Hauteur, Drop, Autre, MIDI). 128 prises a la fois : pleine,
+la plus ancienne prise coupee est reprise. Heure et mesure gardees avec le projet.
+
+Ctrl+Z (0.3) : l'historique garde l'etat (reglages, grilles, scenes, prises, verrous) apres chaque changement stable
+0,4 s, 64 pas. Le journal, les Galaxies, la partie en cours et la taille de fenetre n'en font pas partie.
+
+Looper (V2, avant la 0.3) : 8 prises calees sur la grille generale. Une prise d'automation enregistre la main sur une cible puis
 boucle (moteur Pulsar commun) ; la main reprend la priorite tant qu'elle bouge. Une prise MIDI enregistre les notes
 du canal choisi (512 notes au plus) des la premiere note, puis les rejoue en boucle sur la sortie ; supprimer une
 prise coupe ses notes tenues. Prises gardees dans le projet (un ancien « geste » devient la prise 1 sur l'energie).
