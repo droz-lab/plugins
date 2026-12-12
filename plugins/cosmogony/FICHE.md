@@ -83,7 +83,15 @@ soul et funk, classique, electro, hip-hop, reggae, metal, punk), dans le mode de
 septiemes en option, Surprise 0 a 100 %. Elle remplace la grille qui joue ; rappuyer = une autre graine. Calcul hors
 fil audio et hors fil de l'interface (le premier appel charge la base).
 
-A venir : Galaxies (pages de snapshots), Dossier de live.
+Galaxies (12/12) : jusqu'a 16 themes prepares, chacun avec ses 16 snapshots, ses 8 grilles et sa tonalite. Menu en haut
+du panneau Snapshots : choisir, + Nouvelle, Dupliquer, Renommer, Supprimer. Changer de Galaxy garde la courante et charge
+l'autre (snapshots et grilles tout de suite, tonalite a la quantification). TouchOSC : /cosmo/galaxie i (1-16).
+Gardees dans l'etat du projet (un ancien projet devient « Galaxy 1 »).
+
+Dossier de live (12/12, brique commune droz::univers) : bouton « Live » en haut (nom du live en cours) : enregistrer,
+ouvrir un autre live, nouveau live, enregistrer sous, choisir le dossier des lives (disque ou cle USB), montrer le
+dossier. Cosmogony y range <live>/cosmogony/galaxies.xml (toutes les Galaxies, lisible) et journal.txt. Ouvrir un live
+remplace les Galaxies ; un live neuf part des Galaxies en cours. Acces disque seulement sur le fil de l'interface.
 
 Energie par bus (sous les snapshots) : un verrou et un curseur par bus (Kick/Snare, Basse, Hats, Percs, Pads, Accords,
 Leads, FX). Bus verrouille = garde son curseur, ne suit plus l'energie generale ni les drops. Garde dans l'etat et dans les snapshots.

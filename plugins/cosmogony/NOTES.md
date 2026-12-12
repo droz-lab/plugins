@@ -76,3 +76,10 @@
 - Launchpad : bouton retire, etat ignore ; Launchpad.h et ses tests restent pour plus tard.
 - Bilan du projet et corrections de la fiche longue : section « Avancement » dans le Claude Doc.
 
+## 2026-12-12 (4) : Galaxies et dossier de live
+- Galaxies tenues par le processeur sur le fil de l'interface (CriticalSection), pas par le moteur : le moteur ne voit
+  que les snapshots et grilles de la Galaxy active (poserSnapshots, poserGrilles). Changer de Galaxy en jouant remplace
+  la grille tout de suite (elle reprend a la position en cours) ; a revoir si Zomban veut un changement quantifie.
+- Serialisation des snapshots et grilles sortie en fonctions (etat, Galaxies, fichier du live : un seul format).
+- Dossier de live : XML et non JSON (meme format que l'etat, lisible) ; journal.txt en clair.
+

@@ -159,6 +159,47 @@ int main()
             juce::PNGImageFormat().writeImageToStream (img, o);
         }
     }
+    { // Galaxies : chacune garde ses snapshots, ses grilles et sa tonalite ; etat et dossier de live
+        auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("cosmo-tests-univers");
+        dossier.deleteRecursively();
+       #if JUCE_WINDOWS
+        _putenv_s ("DROZ_DONNEES", dossier.getFullPathName().toRawUTF8());
+       #else
+        setenv ("DROZ_DONNEES", dossier.getFullPathName().toRawUTF8(), 1);
+       #endif
+        PluginProcessor g;
+        g.prepareToPlay (48000.0, 512);
+        blocs (g, 1);
+        g.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 0 });
+        auto gr = g.grilles();
+        gr[0].pas[0].degre = 4;
+        g.poserGrilles (gr);
+        blocs (g, 2);
+        const int n = g.nouvelleGalaxie ("Nuit", false);
+        blocs (g, 2);
+        verifier (n == 1 && g.galaxieCourante() == 1 && g.nomsGalaxies()[1] == "Nuit", "Galaxy : nouvelle, et on y passe");
+        verifier ((g.snapshotsPleins.load() & 1u) == 0 && g.grilles()[0].pas[0].degre == 0, "Galaxy neuve : snapshots et grilles vides");
+        g.changerGalaxie (0);
+        blocs (g, 2);
+        verifier ((g.snapshotsPleins.load() & 1u) != 0 && g.grilles()[0].pas[0].degre == 4, "retour en Galaxy 1 : snapshot et grille retrouves");
+        juce::MemoryBlock etat;
+        g.getStateInformation (etat);
+        PluginProcessor h;
+        h.prepareToPlay (48000.0, 512);
+        h.setStateInformation (etat.getData(), (int) etat.getSize());
+        blocs (h, 2);
+        verifier (h.nomsGalaxies().size() == 2 && h.galaxieCourante() == 0 && h.grilles()[0].pas[0].degre == 4, "Galaxies gardees dans l'etat");
+        juce::String err;
+        verifier (g.ouvrirLive ("Live test", err) && g.dossierLiveCosmogony().getChildFile ("galaxies.xml").existsAsFile(),
+                  "dossier de live : Galaxies enregistrees");
+        PluginProcessor k;
+        k.prepareToPlay (48000.0, 512);
+        verifier (k.ouvrirLive ("Live test", err) && k.nomsGalaxies().size() == 2 && k.nomsGalaxies()[1] == "Nuit", "dossier de live : rouvert ailleurs");
+        blocs (k, 2);
+        verifier (k.grilles()[0].pas[0].degre == 4, "dossier de live : grilles retrouvees");
+        verifier (g.supprimerGalaxie (1) && g.nomsGalaxies().size() == 1, "Galaxy supprimee");
+        dossier.deleteRecursively();
+    }
     { // Snapshot garde depuis l'interface puis rappele par note 50 (case 3)
         p.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 2 });
         blocs (p, 2);

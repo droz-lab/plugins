@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+
+#include <droz/univers.h>
 #include "LienCompost.h"
 #include "GrilleEdition.h"
 
@@ -563,6 +565,14 @@ Contenu::Contenu (PluginProcessor& p)
     journalB.setTooltip (fr ("Tout ce qui est tombé pendant le live, mesure par mesure : à copier pour refaire le morceau."));
     journalB.onClick = [this] { panneauJournal.rafraichir(); panneauJournal.setVisible (! panneauJournal.isVisible()); panneauJournal.toFront (false); };
     ajouter (journalB);
+    liveB.setTooltip (fr ("Le dossier de live, commun à tous les plugins Droz : Cosmogony y range ses Galaxies et le journal. "
+                          "Enregistrer, ouvrir un autre live, en créer un, l'enregistrer sous un autre nom (« Live du 9 juin »)."));
+    liveB.onClick = [this] { menuLive(); };
+    ajouter (liveB);
+    galaxyBox.setTooltip (fr ("Galaxy : un thème préparé, avec ses 16 snapshots, ses 8 grilles et sa tonalité. Changer de Galaxy "
+                              "garde la courante et charge l'autre (la tonalité tombe à la quantification). TouchOSC : /cosmo/galaxie i."));
+    galaxyBox.onChange = [this] { choixGalaxy(); };
+    ajouter (galaxyBox);
 
     // Tonalite
     tonique.setTooltip (fr ("La tonique de tout le live. Le changement tombe à la quantification choisie en haut."));
@@ -856,6 +866,115 @@ void Contenu::clicSnapshot (int i, bool garder)
         processor.envoyer ({ PluginProcessor::Ordre::armerSnapshot, (int8_t) i });
 }
 
+void Contenu::remplirGalaxies()
+{
+    versionGalaxiesVue = processor.versionGalaxies.load();
+    const auto noms = processor.nomsGalaxies();
+    galaxyBox.clear (juce::dontSendNotification);
+    for (int i = 0; i < noms.size(); ++i)
+        galaxyBox.addItem (noms[i], i + 1);
+    galaxyBox.addSeparator();
+    galaxyBox.addItem (fr ("+ Nouvelle Galaxy"), 1001);
+    galaxyBox.addItem (fr ("Dupliquer celle-ci"), 1002);
+    galaxyBox.addItem (fr ("Renommer…"), 1003);
+    galaxyBox.addItem (fr ("Supprimer celle-ci"), 1004);
+    galaxyBox.setItemEnabled (1001, noms.size() < PluginProcessor::maxGalaxies);
+    galaxyBox.setItemEnabled (1002, noms.size() < PluginProcessor::maxGalaxies);
+    galaxyBox.setItemEnabled (1004, noms.size() > 1);
+    galaxyBox.setSelectedId (processor.galaxieCourante() + 1, juce::dontSendNotification);
+    liveB.setButtonText (processor.liveCourant()); // lu sur disque : seulement quand quelque chose change
+}
+
+void Contenu::choixGalaxy()
+{
+    const int id = galaxyBox.getSelectedId();
+    const int i = processor.galaxieCourante();
+    if (id >= 1 && id <= PluginProcessor::maxGalaxies)
+        processor.changerGalaxie (id - 1);
+    else if (id == 1001)
+        processor.nouvelleGalaxie ({}, false);
+    else if (id == 1002)
+        processor.nouvelleGalaxie (processor.nomsGalaxies()[i] + fr (" (copie)"), true);
+    else if (id == 1003)
+        demanderNom (fr ("Renommer la Galaxy"), processor.nomsGalaxies()[i], [this, i] (juce::String n) { processor.renommerGalaxie (i, n); });
+    else if (id == 1004)
+        processor.supprimerGalaxie (i);
+    remplirGalaxies();
+}
+
+void Contenu::demanderNom (const juce::String& titre, const juce::String& defaut, std::function<void (juce::String)> suite)
+{
+    fenetreNom = std::make_unique<juce::AlertWindow> (titre, juce::String(), juce::MessageBoxIconType::NoIcon, this);
+    fenetreNom->addTextEditor ("nom", defaut);
+    fenetreNom->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    fenetreNom->addButton ("Annuler", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    auto* f = fenetreNom.get();
+    f->enterModalState (true, juce::ModalCallbackFunction::create ([this, f, suite] (int r) {
+        const auto n = f->getTextEditorContents ("nom").trim();
+        if (r == 1 && n.isNotEmpty())
+            suite (n);
+        remplirGalaxies();
+    }), false);
+}
+
+void Contenu::menuLive()
+{
+    juce::PopupMenu m, ouvrir;
+    const auto courant = processor.liveCourant();
+    m.addSectionHeader (fr ("Live en cours : ") + courant);
+    m.addItem (1, fr ("Enregistrer dans « ") + courant + fr (" »"));
+    const auto lives = processor.lives();
+    for (int i = 0; i < lives.size(); ++i)
+        ouvrir.addItem (100 + i, lives[i], lives[i] != courant, lives[i] == courant);
+    m.addSubMenu (fr ("Ouvrir un live"), ouvrir, lives.size() > 0);
+    m.addItem (2, fr ("Nouveau live…"));
+    m.addItem (3, fr ("Enregistrer sous…"));
+    m.addSeparator();
+    m.addItem (4, fr ("Choisir le dossier des lives (disque, clé USB)…"));
+    m.addItem (5, fr ("Montrer le dossier du live"));
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (liveB), [this, lives] (int r) {
+        juce::String erreur;
+        if (r == 1)
+            processor.enregistrerLive (erreur);
+        else if (r >= 100 && r - 100 < lives.size())
+        {
+            processor.enregistrerLive (erreur); // on garde le live qu'on quitte
+            processor.ouvrirLive (lives[r - 100], erreur);
+        }
+        else if (r == 2 || r == 3)
+        {
+            demanderNom (r == 2 ? fr ("Nouveau live") : fr ("Enregistrer le live sous"), fr ("Live ") + juce::Time::getCurrentTime().formatted ("%Y-%m-%d"),
+                         [this, r] (juce::String n) {
+                             juce::String e;
+                             if (r == 2) { processor.enregistrerLive (e); processor.ouvrirLive (n, e); }
+                             else processor.enregistrerLiveSous (n, e);
+                             etat = e.isNotEmpty() ? e : fr ("Live : ") + processor.liveCourant();
+                             repaint();
+                         });
+        }
+        else if (r == 4)
+        {
+            choixDossier = std::make_unique<juce::FileChooser> (fr ("Dossier des lives"), processor.dossierLiveCosmogony().getParentDirectory().getParentDirectory());
+            choixDossier->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                                       [this] (const juce::FileChooser& fc) {
+                                           const auto d = fc.getResult();
+                                           if (d.isDirectory())
+                                           {
+                                               juce::String e;
+                                               processor.enregistrerLive (e);
+                                               droz::univers::choisirRacine (std::filesystem::path (d.getFullPathName().toStdString()));
+                                               processor.ouvrirLive (processor.liveCourant(), e);
+                                           }
+                                       });
+        }
+        else if (r == 5)
+            processor.dossierLiveCosmogony().getParentDirectory().revealToUser();
+        if (erreur.isNotEmpty())
+            etat = erreur;
+        remplirGalaxies();
+    });
+}
+
 void Contenu::montrerEcoutent()
 {
     juce::PopupMenu m;
@@ -873,6 +992,8 @@ void Contenu::montrerEcoutent()
 
 void Contenu::timerCallback()
 {
+    if (processor.versionGalaxies.load() != versionGalaxiesVue)
+        remplirGalaxies();
     {
         // Qui ecoute : on lit les presences sur Boson (fil de l'interface, pas le fil audio)
         const auto ms = (uint64_t) juce::Time::getMillisecondCounter();
@@ -1046,9 +1167,10 @@ void Contenu::resized()
 {
     const int r = metrics::row;
     quantif.setBounds (130, 54, 440, 28);
-    ecoutentB.setBounds (636, 56, 170, r);
+    liveB.setBounds (636, 56, 116, r);
+    ecoutentB.setBounds (758, 56, 110, r);
     voyant.setBounds (W - 16 - 60 - 52, 8, 48, 28);
-    journalB.setBounds (814, 56, 170, r);
+    journalB.setBounds (874, 56, 110, r);
 
     const auto zt = zoneTonalite;
     tonique.setBounds (zt.getX() + 12, zt.getY() + 34, zt.getWidth() - 24, 30);
@@ -1077,6 +1199,7 @@ void Contenu::resized()
     const auto zs = zoneSnapshots;
     pads.setBounds (zs.getX() + 12, zs.getY() + 32, zs.getWidth() - 24, 196);
     fondu.setBounds (zs.getX() + 12, zs.getY() + 236, zs.getWidth() - 24, r);
+    galaxyBox.setBounds (zs.getX() + 110, zs.getY() + 6, 180, 22);
     avecTonalite.setBounds (zs.getX() + 12, zs.getY() + 266, 158, r);
     avecPartie.setBounds (zs.getX() + 178, zs.getY() + 266, 158, r);
 

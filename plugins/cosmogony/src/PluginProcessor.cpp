@@ -1,10 +1,127 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+#include <droz/univers.h>
+
 namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
 constexpr int stateVersion = 1;
+
+/** Snapshots <-> ValueTree (etat du plugin, Galaxies, dossier de live). */
+juce::ValueTree ecrireSnapshots (const std::array<cosmo::Snapshot, cosmo::nbSnapshots>& snaps)
+{
+    juce::ValueTree liste ("SNAPSHOTS");
+    for (int i = 0; i < cosmo::nbSnapshots; ++i)
+    {
+        const auto& s = snaps[(size_t) i];
+        if (! s.plein)
+            continue;
+        juce::ValueTree v ("SNAPSHOT");
+        v.setProperty ("case", i, nullptr);
+        v.setProperty ("energie", s.energie, nullptr);
+        juce::String bus, verrous;
+        for (int b = 0; b < droz::boson::nbBus; ++b)
+        {
+            bus << juce::String (s.energieBus[(size_t) b], 4) << (b < droz::boson::nbBus - 1 ? " " : "");
+            verrous << (s.verrous[(size_t) b] ? "1" : "0");
+        }
+        v.setProperty ("bus", bus, nullptr);
+        v.setProperty ("verrous", verrous, nullptr);
+        v.setProperty ("avec_tonalite", s.avecTonalite, nullptr);
+        v.setProperty ("tonique", s.tonique, nullptr);
+        v.setProperty ("mode", s.mode, nullptr);
+        v.setProperty ("transposition", s.transposition, nullptr);
+        v.setProperty ("fondu", s.fondu, nullptr);
+        v.setProperty ("avec_partie", s.avecPartie, nullptr);
+        v.setProperty ("partie_type", s.partie.type, nullptr);
+        v.setProperty ("partie_nom", juce::String::fromUTF8 (s.partie.nom, (int) strnlen (s.partie.nom, sizeof (s.partie.nom))), nullptr);
+        liste.appendChild (v, nullptr);
+    }
+    return liste;
+}
+
+std::array<cosmo::Snapshot, cosmo::nbSnapshots> lireSnapshots (const juce::ValueTree& liste)
+{
+    std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps {};
+    for (const auto& v : liste)
+    {
+        const int i = (int) v.getProperty ("case", -1);
+        if (i < 0 || i >= cosmo::nbSnapshots)
+            continue; // case illisible : ignoree
+        auto& s = snaps[(size_t) i];
+        s.plein = true;
+        s.energie = juce::jlimit (0.0f, 1.0f, (float) v.getProperty ("energie", 0.5f));
+        const auto bus = juce::StringArray::fromTokens (v.getProperty ("bus").toString(), " ", "");
+        const auto verrous = v.getProperty ("verrous").toString();
+        for (int b = 0; b < droz::boson::nbBus; ++b)
+        {
+            s.energieBus[(size_t) b] = b < bus.size() ? juce::jlimit (0.0f, 1.0f, bus[b].getFloatValue()) : 0.5f;
+            s.verrous[(size_t) b] = verrous[b] == '1' ? 1 : 0;
+        }
+        s.avecTonalite = (bool) v.getProperty ("avec_tonalite", false);
+        s.tonique = (int8_t) juce::jlimit (0, 11, (int) v.getProperty ("tonique", 9));
+        s.mode = (uint8_t) juce::jlimit (0, 7, (int) v.getProperty ("mode", 1));
+        s.transposition = (int8_t) juce::jlimit (-12, 12, (int) v.getProperty ("transposition", 0));
+        s.fondu = (uint8_t) juce::jlimit (0, 32, (int) v.getProperty ("fondu", 0));
+        s.avecPartie = (bool) v.getProperty ("avec_partie", false);
+        s.partie.type = (uint8_t) juce::jlimit (0, 7, (int) v.getProperty ("partie_type", 0));
+        s.partie.nommer (v.getProperty ("partie_nom").toString().toRawUTF8());
+    }
+    return snaps;
+}
+
+/** Grilles <-> ValueTree : une grille neuve (4 mesures vides) n'est pas ecrite. */
+void ecrireGrilles (juce::ValueTree& vg, const std::array<cosmo::Grille, cosmo::nbGrilles>& gs)
+{
+    for (int i = 0; i < cosmo::nbGrilles; ++i)
+    {
+        const auto& gr = gs[(size_t) i];
+        if (gr.nb == 0)
+            continue;
+        bool neuve = gr.nb == 4;
+        for (int k = 0; neuve && k < 4; ++k)
+            neuve = gr.pas[(size_t) k].degre == 0 && gr.pas[(size_t) k].duree == cosmo::ticksMesure;
+        if (neuve)
+            continue; // une grille neuve n'a pas besoin d'etre gardee
+        juce::String pas;
+        for (int k = 0; k < gr.nb; ++k)
+        {
+            const auto& a = gr.pas[(size_t) k];
+            pas << (int) a.degre << "," << (int) a.alteration << "," << (int) a.qualite << "," << (int) a.ajouts << ","
+                << (int) a.duree << "," << (int) a.tenu << (k + 1 < gr.nb ? ";" : "");
+        }
+        juce::ValueTree v ("G");
+        v.setProperty ("i", i, nullptr);
+        v.setProperty ("pas", pas, nullptr);
+        vg.appendChild (v, nullptr);
+    }
+}
+
+void lireGrilles (const juce::ValueTree& vgr, int facteur, std::array<cosmo::Grille, cosmo::nbGrilles>& gs)
+{
+    for (const auto& v : vgr)
+    {
+        const int i = (int) v.getProperty ("i", -1);
+        if (i < 0 || i >= cosmo::nbGrilles)
+            continue;
+        auto& g = gs[(size_t) i];
+        g = cosmo::Grille {};
+        for (const auto& t : juce::StringArray::fromTokens (v.getProperty ("pas").toString(), ";", ""))
+        {
+            const auto c = juce::StringArray::fromTokens (t, ",", "");
+            if (c.size() < 6 || g.nb >= cosmo::maxPasGrille)
+                continue;
+            auto& a = g.pas[(size_t) g.nb++];
+            a.degre = (int8_t) juce::jlimit (0, 7, c[0].getIntValue());
+            a.alteration = (int8_t) juce::jlimit (-1, 1, c[1].getIntValue());
+            a.qualite = (uint8_t) juce::jlimit (0, 6, c[2].getIntValue());
+            a.ajouts = (uint8_t) juce::jlimit (0, 15, c[3].getIntValue());
+            a.duree = (uint16_t) juce::jlimit (1, 64 * cosmo::ticksMesure, c[4].getIntValue() * facteur);
+            a.tenu = (uint8_t) (c[5].getIntValue() != 0 ? 1 : 0);
+        }
+    }
+}
 }
 
 PluginProcessor::PluginProcessor()
@@ -97,6 +214,12 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
     const bool appui = valeur > 0.5f;
     const int entier = juce::roundToInt (valeur);
 
+    if (nom == "galaxie")
+    {
+        // les Galaxies vivent sur le fil de l'interface
+        juce::MessageManager::callAsync ([this, v = vivant, i = entier - 1] { if (v->load()) changerGalaxie (i); });
+        return;
+    }
     if (nom == "drop") { if (appui) envoyer ({ Ordre::drop }); }
     else if (nom == "annuler") { if (appui) envoyer ({ Ordre::annulerDrop }); }
     else if (nom == "rec") { if (appui) envoyer ({ Ordre::recGeste }); }
@@ -630,34 +753,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.appendChild (v, nullptr);
     }
     state.removeChild (state.getChildWithName ("SNAPSHOTS"), nullptr);
-    juce::ValueTree liste ("SNAPSHOTS");
-    for (int i = 0; i < cosmo::nbSnapshots; ++i)
-    {
-        const auto& s = snaps[(size_t) i];
-        if (! s.plein)
-            continue;
-        juce::ValueTree v ("SNAPSHOT");
-        v.setProperty ("case", i, nullptr);
-        v.setProperty ("energie", s.energie, nullptr);
-        juce::String bus, verrous;
-        for (int b = 0; b < droz::boson::nbBus; ++b)
-        {
-            bus << juce::String (s.energieBus[(size_t) b], 4) << (b < droz::boson::nbBus - 1 ? " " : "");
-            verrous << (s.verrous[(size_t) b] ? "1" : "0");
-        }
-        v.setProperty ("bus", bus, nullptr);
-        v.setProperty ("verrous", verrous, nullptr);
-        v.setProperty ("avec_tonalite", s.avecTonalite, nullptr);
-        v.setProperty ("tonique", s.tonique, nullptr);
-        v.setProperty ("mode", s.mode, nullptr);
-        v.setProperty ("transposition", s.transposition, nullptr);
-        v.setProperty ("fondu", s.fondu, nullptr);
-        v.setProperty ("avec_partie", s.avecPartie, nullptr);
-        v.setProperty ("partie_type", s.partie.type, nullptr);
-        v.setProperty ("partie_nom", juce::String::fromUTF8 (s.partie.nom, (int) strnlen (s.partie.nom, sizeof (s.partie.nom))), nullptr);
-        liste.appendChild (v, nullptr);
-    }
-    state.appendChild (liste, nullptr);
+    state.appendChild (ecrireSnapshots (snaps), nullptr);
 
     {
         const auto vp = vuePartie();
@@ -671,31 +767,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         vg.setProperty ("saisie_duree", dureeSaisie.load(), nullptr);
         vg.setProperty ("unite", cosmo::ticksMesure, nullptr); // durees en ticks (avant : double-croches)
         vg.setProperty ("sortie", sortieAccords.load(), nullptr);
-        const auto gs = grilles();
-        for (int i = 0; i < cosmo::nbGrilles; ++i)
-        {
-            const auto& gr = gs[(size_t) i];
-            if (gr.nb == 0)
-                continue;
-            bool neuve = gr.nb == 4;
-            for (int k = 0; neuve && k < 4; ++k)
-                neuve = gr.pas[(size_t) k].degre == 0 && gr.pas[(size_t) k].duree == cosmo::ticksMesure;
-            if (neuve)
-                continue; // une grille neuve n'a pas besoin d'etre gardee
-            juce::String pas;
-            for (int k = 0; k < gr.nb; ++k)
-            {
-                const auto& a = gr.pas[(size_t) k];
-                pas << (int) a.degre << "," << (int) a.alteration << "," << (int) a.qualite << "," << (int) a.ajouts << ","
-                    << (int) a.duree << "," << (int) a.tenu << (k + 1 < gr.nb ? ";" : "");
-            }
-            juce::ValueTree v ("G");
-            v.setProperty ("i", i, nullptr);
-            v.setProperty ("pas", pas, nullptr);
-            vg.appendChild (v, nullptr);
-        }
+        ecrireGrilles (vg, grilles());
         state.appendChild (vg, nullptr);
     }
+    state.removeChild (state.getChildWithName ("GALAXIES"), nullptr);
+    state.appendChild (ecrireGalaxies(), nullptr);
     state.removeChild (state.getChildWithName ("JOURNAL"), nullptr);
     {
         juce::ValueTree j ("JOURNAL");
@@ -730,32 +806,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (320, 2000, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
 
-    std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps {};
     const auto liste = state.getChildWithName ("SNAPSHOTS");
-    for (const auto& v : liste)
-    {
-        const int i = (int) v.getProperty ("case", -1);
-        if (i < 0 || i >= cosmo::nbSnapshots)
-            continue; // case illisible : ignoree
-        auto& s = snaps[(size_t) i];
-        s.plein = true;
-        s.energie = juce::jlimit (0.0f, 1.0f, (float) v.getProperty ("energie", 0.5f));
-        const auto bus = juce::StringArray::fromTokens (v.getProperty ("bus").toString(), " ", "");
-        const auto verrous = v.getProperty ("verrous").toString();
-        for (int b = 0; b < droz::boson::nbBus; ++b)
-        {
-            s.energieBus[(size_t) b] = b < bus.size() ? juce::jlimit (0.0f, 1.0f, bus[b].getFloatValue()) : 0.5f;
-            s.verrous[(size_t) b] = verrous[b] == '1' ? 1 : 0;
-        }
-        s.avecTonalite = (bool) v.getProperty ("avec_tonalite", false);
-        s.tonique = (int8_t) juce::jlimit (0, 11, (int) v.getProperty ("tonique", 9));
-        s.mode = (uint8_t) juce::jlimit (0, 7, (int) v.getProperty ("mode", 1));
-        s.transposition = (int8_t) juce::jlimit (-12, 12, (int) v.getProperty ("transposition", 0));
-        s.fondu = (uint8_t) juce::jlimit (0, 32, (int) v.getProperty ("fondu", 0));
-        s.avecPartie = (bool) v.getProperty ("avec_partie", false);
-        s.partie.type = (uint8_t) juce::jlimit (0, 7, (int) v.getProperty ("partie_type", 0));
-        s.partie.nommer (v.getProperty ("partie_nom").toString().toRawUTF8());
-    }
+    const auto snaps = lireSnapshots (liste);
     cosmo::Partie partie;
     partie.type = (uint8_t) juce::jlimit (0, 7, (int) state.getProperty ("partie_type", 0));
     partie.nommer (state.getProperty ("partie_nom").toString().toRawUTF8());
@@ -785,27 +837,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const int facteur = (int) vgr.getProperty ("unite", 16) == cosmo::ticksMesure ? 1 : cosmo::ticksMesure / 16;
     dureeSaisie = juce::jlimit (1, 4 * cosmo::ticksMesure, (int) vgr.getProperty ("saisie_duree", 16) * (facteur == 1 ? 1 : facteur));
     sortieAccords = (bool) vgr.getProperty ("sortie", false);
-    for (const auto& v : vgr)
-    {
-        const int i = (int) v.getProperty ("i", -1);
-        if (i < 0 || i >= cosmo::nbGrilles)
-            continue;
-        auto& g = gs[(size_t) i];
-        g = cosmo::Grille {};
-        for (const auto& t : juce::StringArray::fromTokens (v.getProperty ("pas").toString(), ";", ""))
-        {
-            const auto c = juce::StringArray::fromTokens (t, ",", "");
-            if (c.size() < 6 || g.nb >= cosmo::maxPasGrille)
-                continue;
-            auto& a = g.pas[(size_t) g.nb++];
-            a.degre = (int8_t) juce::jlimit (0, 7, c[0].getIntValue());
-            a.alteration = (int8_t) juce::jlimit (-1, 1, c[1].getIntValue());
-            a.qualite = (uint8_t) juce::jlimit (0, 6, c[2].getIntValue());
-            a.ajouts = (uint8_t) juce::jlimit (0, 15, c[3].getIntValue());
-            a.duree = (uint16_t) juce::jlimit (1, 64 * cosmo::ticksMesure, c[4].getIntValue() * facteur);
-            a.tenu = (uint8_t) (c[5].getIntValue() != 0 ? 1 : 0);
-        }
-    }
+    lireGrilles (vgr, facteur, gs);
     state.removeChild (vgr, nullptr);
     GesteSauve g;
     const auto vg = state.getChildWithName ("GESTE");
@@ -855,10 +887,281 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
     envoyer ({ Ordre::choisirGrille, (int8_t) grilleChargee });
     state.removeChild (liste, nullptr);
+    {
+        // Galaxies : sans elles (ancien etat), une seule Galaxy faite de l'etat courant
+        const auto vgal = state.getChildWithName ("GALAXIES");
+        if (vgal.isValid())
+        {
+            auto copie = vgal.createCopy();
+            state.removeChild (vgal, nullptr);
+            lireGalaxies (copie, false); // l'etat courant (snapshots, grilles, tonalite) est deja celui de la Galaxy active
+        }
+        else
+        {
+            const juce::ScopedLock l (verrouGalaxies);
+            galaxies = { Galaxie { "Galaxy 1", snaps, gs } };
+            galaxieActive = 0;
+        }
+        ++versionGalaxies;
+    }
     apvts.replaceState (state);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new PluginProcessor();
+}
+
+//==== Galaxies et dossier de live ==============================================================================
+
+void PluginProcessor::poserSnapshots (const std::array<cosmo::Snapshot, cosmo::nbSnapshots>& sn)
+{
+    const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
+    snapshotsEntrants = sn;
+    copieSnapshots = sn;
+    snapshotsArrives = true;
+}
+
+void PluginProcessor::reglerParametre (const char* id, int valeur)
+{
+    if (auto* prm = apvts.getParameter (id))
+        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm))
+            r->setValueNotifyingHost (r->convertTo0to1 ((float) valeur));
+}
+
+static int lireParam (juce::AudioProcessorValueTreeState& a, const char* id)
+{
+    return juce::roundToInt (a.getRawParameterValue (id)->load());
+}
+
+void PluginProcessor::figerGalaxie()
+{
+    const int i = galaxieActive.load();
+    if (i < 0 || i >= (int) galaxies.size())
+        return;
+    auto& g = galaxies[(size_t) i];
+    g.snaps = snapshots();
+    g.grilles = grilles();
+    g.tonique = lireParam (apvts, "tonique");
+    g.mode = lireParam (apvts, "mode");
+    g.transposition = lireParam (apvts, "transposition");
+}
+
+juce::StringArray PluginProcessor::nomsGalaxies()
+{
+    const juce::ScopedLock l (verrouGalaxies);
+    juce::StringArray n;
+    for (const auto& g : galaxies)
+        n.add (g.nom);
+    return n;
+}
+
+void PluginProcessor::changerGalaxie (int i)
+{
+    Galaxie cible;
+    {
+        const juce::ScopedLock l (verrouGalaxies);
+        if (i < 0 || i >= (int) galaxies.size() || i == galaxieActive.load())
+            return;
+        figerGalaxie();
+        galaxieActive = i;
+        cible = galaxies[(size_t) i];
+    }
+    poserSnapshots (cible.snaps);
+    poserGrilles (cible.grilles);
+    reglerParametre ("tonique", cible.tonique);
+    reglerParametre ("mode", cible.mode);
+    reglerParametre ("transposition", cible.transposition);
+    ++versionGalaxies;
+}
+
+int PluginProcessor::nouvelleGalaxie (const juce::String& nom, bool copier)
+{
+    int i;
+    {
+        const juce::ScopedLock l (verrouGalaxies);
+        if ((int) galaxies.size() >= maxGalaxies)
+            return -1;
+        figerGalaxie();
+        Galaxie g = copier ? galaxies[(size_t) galaxieActive.load()] : Galaxie {};
+        if (! copier)
+        {
+            g.tonique = lireParam (apvts, "tonique");
+            g.mode = lireParam (apvts, "mode");
+        }
+        g.nom = nom.isNotEmpty() ? nom : "Galaxy " + juce::String ((int) galaxies.size() + 1);
+        galaxies.push_back (g);
+        i = (int) galaxies.size() - 1;
+    }
+    changerGalaxie (i);
+    ++versionGalaxies;
+    return i;
+}
+
+void PluginProcessor::renommerGalaxie (int i, const juce::String& nom)
+{
+    const juce::ScopedLock l (verrouGalaxies);
+    if (i >= 0 && i < (int) galaxies.size() && nom.trim().isNotEmpty())
+        galaxies[(size_t) i].nom = nom.trim().substring (0, 40);
+    ++versionGalaxies;
+}
+
+bool PluginProcessor::supprimerGalaxie (int i)
+{
+    int aller = -1;
+    {
+        const juce::ScopedLock l (verrouGalaxies);
+        if (galaxies.size() <= 1 || i < 0 || i >= (int) galaxies.size())
+            return false;
+        if (i == galaxieActive.load())
+        {
+            // on quitte d'abord la Galaxy supprimee : la voisine prend la place
+            aller = i > 0 ? i - 1 : 1;
+        }
+    }
+    if (aller >= 0)
+        changerGalaxie (aller);
+    {
+        const juce::ScopedLock l (verrouGalaxies);
+        galaxies.erase (galaxies.begin() + i);
+        if (galaxieActive.load() > i)
+            galaxieActive = galaxieActive.load() - 1;
+    }
+    ++versionGalaxies;
+    return true;
+}
+
+juce::ValueTree PluginProcessor::ecrireGalaxies()
+{
+    const juce::ScopedLock l (verrouGalaxies);
+    figerGalaxie();
+    juce::ValueTree v ("GALAXIES");
+    v.setProperty ("active", galaxieActive.load(), nullptr);
+    for (const auto& g : galaxies)
+    {
+        juce::ValueTree x ("GALAXY");
+        x.setProperty ("nom", g.nom, nullptr);
+        x.setProperty ("tonique", g.tonique, nullptr);
+        x.setProperty ("mode", g.mode, nullptr);
+        x.setProperty ("transposition", g.transposition, nullptr);
+        x.appendChild (ecrireSnapshots (g.snaps), nullptr);
+        juce::ValueTree vg ("GRILLES");
+        vg.setProperty ("unite", cosmo::ticksMesure, nullptr);
+        ecrireGrilles (vg, g.grilles);
+        x.appendChild (vg, nullptr);
+        v.appendChild (x, nullptr);
+    }
+    return v;
+}
+
+void PluginProcessor::lireGalaxies (const juce::ValueTree& v, bool poser)
+{
+    std::vector<Galaxie> lues;
+    for (const auto& x : v)
+    {
+        if (! x.hasType ("GALAXY") || (int) lues.size() >= maxGalaxies)
+            continue;
+        Galaxie g;
+        g.nom = x.getProperty ("nom", "Galaxy " + juce::String ((int) lues.size() + 1)).toString().substring (0, 40);
+        g.tonique = juce::jlimit (0, 11, (int) x.getProperty ("tonique", 9));
+        g.mode = juce::jlimit (0, 7, (int) x.getProperty ("mode", 1));
+        g.transposition = juce::jlimit (-12, 12, (int) x.getProperty ("transposition", 0));
+        g.snaps = lireSnapshots (x.getChildWithName ("SNAPSHOTS"));
+        const auto vg = x.getChildWithName ("GRILLES");
+        const int facteur = (int) vg.getProperty ("unite", cosmo::ticksMesure) == cosmo::ticksMesure ? 1 : cosmo::ticksMesure / 16;
+        lireGrilles (vg, facteur, g.grilles);
+        lues.push_back (g);
+    }
+    if (lues.empty())
+        return; // rien de lisible : on garde ce qu'on a
+    const int active = juce::jlimit (0, (int) lues.size() - 1, (int) v.getProperty ("active", 0));
+    Galaxie cible;
+    {
+        const juce::ScopedLock l (verrouGalaxies);
+        galaxies = lues;
+        galaxieActive = active;
+        cible = galaxies[(size_t) active];
+    }
+    ++versionGalaxies;
+    if (! poser)
+        return;
+    poserSnapshots (cible.snaps);
+    poserGrilles (cible.grilles);
+    reglerParametre ("tonique", cible.tonique);
+    reglerParametre ("mode", cible.mode);
+    reglerParametre ("transposition", cible.transposition);
+    ++versionGalaxies;
+}
+
+namespace
+{
+juce::File versJuce (const std::filesystem::path& p)
+{
+    const auto u = p.u8string();
+    return juce::File (juce::String::fromUTF8 (reinterpret_cast<const char*> (u.data()), (int) u.size()));
+}
+std::string versStd (const juce::String& s) { return s.toStdString(); }
+} // namespace
+
+juce::String PluginProcessor::liveCourant() { return juce::String::fromUTF8 (droz::univers::liveCourant().c_str()); }
+
+juce::StringArray PluginProcessor::lives()
+{
+    juce::StringArray n;
+    for (const auto& x : droz::univers::lives())
+        n.add (juce::String::fromUTF8 (x.c_str()));
+    return n;
+}
+
+juce::File PluginProcessor::dossierLiveCosmogony() { return versJuce (droz::univers::dossierPlugin ("cosmogony")); }
+
+bool PluginProcessor::enregistrerLive (juce::String& erreur)
+{
+    const auto f = dossierLiveCosmogony().getChildFile ("galaxies.xml");
+    const auto xml = ecrireGalaxies().createXml();
+    if (xml == nullptr || ! xml->writeTo (f))
+    {
+        erreur = juce::String::fromUTF8 ("Écriture impossible : ") + f.getFullPathName();
+        return false;
+    }
+    // le journal du live, lisible tel quel
+    juce::String texte;
+    for (const auto& e : journal())
+        texte << texteEntree (e) << "\n";
+    dossierLiveCosmogony().getChildFile ("journal.txt").replaceWithText (texte);
+    return true;
+}
+
+bool PluginProcessor::ouvrirLive (const juce::String& nom, juce::String& erreur)
+{
+    if (! droz::univers::nomValide (versStd (nom)) || ! droz::univers::choisirLive (versStd (nom)))
+    {
+        erreur = juce::String::fromUTF8 ("Nom de live impossible : ") + nom;
+        return false;
+    }
+    const auto f = dossierLiveCosmogony().getChildFile ("galaxies.xml");
+    if (f.existsAsFile())
+    {
+        if (const auto xml = juce::XmlDocument::parse (f))
+            lireGalaxies (juce::ValueTree::fromXml (*xml));
+        else
+            erreur = juce::String::fromUTF8 ("Fichier illisible, Galaxies gardées : ") + f.getFullPathName();
+    }
+    else
+        enregistrerLive (erreur); // live neuf : il part des Galaxies en cours
+    ++versionGalaxies;
+    return erreur.isEmpty();
+}
+
+bool PluginProcessor::enregistrerLiveSous (const juce::String& nom, juce::String& erreur)
+{
+    if (! enregistrerLive (erreur))
+        return false;
+    if (! droz::univers::nomValide (versStd (nom)) || ! droz::univers::enregistrerSous (versStd (nom)))
+    {
+        erreur = juce::String::fromUTF8 ("Impossible d'enregistrer sous « ") + nom + juce::String::fromUTF8 (" » (nom pris ou invalide).");
+        return false;
+    }
+    ++versionGalaxies;
+    return enregistrerLive (erreur);
 }

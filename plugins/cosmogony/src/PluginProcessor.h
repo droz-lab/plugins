@@ -73,6 +73,27 @@ public:
     std::atomic<uint32_t> versionGrillesVue { 0 };
     static constexpr int baseWidth = 1000, baseHeight = 892; // l'interface se dessine a cette taille, puis a l'echelle
 
+    // --- Galaxies (themes prepares : snapshots, grilles, tonalite) et dossier de live. Fil de l'interface seulement. ---
+    static constexpr int maxGalaxies = 16;
+    juce::StringArray nomsGalaxies();
+    int galaxieCourante() const noexcept { return galaxieActive.load(); }
+    /** Passe a la Galaxy i : la courante est d'abord gardee ; snapshots et grilles changent tout de suite, la
+        tonalite de la Galaxy tombe a la quantification. */
+    void changerGalaxie (int i);
+    /** Ajoute une Galaxy (vide, ou copie de la courante) et y passe. Renvoie son indice, -1 si 16 deja. */
+    int nouvelleGalaxie (const juce::String& nom, bool copier);
+    void renommerGalaxie (int i, const juce::String& nom);
+    bool supprimerGalaxie (int i);
+    std::atomic<uint32_t> versionGalaxies { 0 };
+    /** Le dossier de live commun (droz::univers) : Cosmogony y range ses Galaxies (cosmogony/galaxies.xml). */
+    juce::String liveCourant();
+    juce::StringArray lives();
+    bool enregistrerLive (juce::String& erreur);
+    /** Ouvre (ou cree) un live : ses Galaxies remplacent les courantes s'il en a. */
+    bool ouvrirLive (const juce::String& nom, juce::String& erreur);
+    bool enregistrerLiveSous (const juce::String& nom, juce::String& erreur);
+    juce::File dossierLiveCosmogony();
+
     // --- Ce que l'interface affiche (ecrit par le fil audio) ---
     std::atomic<int> phaseDrop { 0 }, snapshotArme { -1 }, snapshotCourant { -1 };
     std::atomic<int> toniqueEntendue { 9 }, modeEntendu { 1 }, transpoEntendue { 0 };
@@ -137,6 +158,21 @@ private:
     std::array<cosmo::Grille, cosmo::nbGrilles> copieGrilles = neuves(), grillesEntrantes = neuves();
     static std::array<cosmo::Grille, cosmo::nbGrilles> neuves() { std::array<cosmo::Grille, cosmo::nbGrilles> g {}; for (auto& x : g) x = cosmo::grilleNeuve(); return g; }
     std::atomic<bool> grillesArrivees { false };
+    void poserSnapshots (const std::array<cosmo::Snapshot, cosmo::nbSnapshots>& s);
+    struct Galaxie
+    {
+        juce::String nom;
+        std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps {};
+        std::array<cosmo::Grille, cosmo::nbGrilles> grilles = neuves();
+        int tonique = 9, mode = 1, transposition = 0;
+    };
+    juce::CriticalSection verrouGalaxies;
+    std::vector<Galaxie> galaxies { Galaxie { "Galaxy 1" } };
+    std::atomic<int> galaxieActive { 0 };
+    void figerGalaxie();      // copie l'etat courant dans la Galaxy active (sous verrouGalaxies)
+    juce::ValueTree ecrireGalaxies();
+    void lireGalaxies (const juce::ValueTree& v, bool poser = true);
+    void reglerParametre (const char* id, int valeur);
     uint32_t versionGrillesCopiee = 0xffffffffu;
     int grilleChargee = 0; // grille qui joue, gardee dans l'etat
     // Saisie au clavier : notes tenues, classes de hauteur du geste en cours, note la plus grave.

@@ -150,7 +150,7 @@ private:
 
     // Barre du haut
     cosmoui::Cases quantif;
-    Bouton ecoutentB, journalB; // « Qui ecoute » remplace le bouton Launchpad (mis de cote le 12/12)
+    Bouton liveB, ecoutentB, journalB; // « Qui ecoute » remplace le bouton Launchpad (mis de cote le 12/12)
     // Boson vu par l'interface : qui ecoute (presences), voyant orbites liees
     droz::boson::Lien bosonUI;
     uint32_t curseurBoson = 0;
@@ -158,6 +158,15 @@ private:
     droz::ui::VoyantBoson voyant;
     juce::String texteEcoutent;
     void montrerEcoutent();
+    // Galaxies (pages de snapshots) et dossier de live
+    juce::ComboBox galaxyBox;
+    uint32_t versionGalaxiesVue = 0xffffffffu;
+    void remplirGalaxies();
+    void choixGalaxy();
+    void menuLive();
+    void demanderNom (const juce::String& titre, const juce::String& defaut, std::function<void (juce::String)> suite);
+    std::unique_ptr<juce::AlertWindow> fenetreNom;
+    std::unique_ptr<juce::FileChooser> choixDossier;
     // Tonalite
     cosmoui::Cases tonique;
     juce::ComboBox mode, transposition;
