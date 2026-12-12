@@ -294,6 +294,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
 void PluginProcessor::prepareToPlay (double sr, int samplesPerBlock)
 {
     sampleRate = sr > 0.0 ? sr : 48000.0;
+    curseurBoson = boson.teteActuelle(); // 0.13 : seulement ce qui arrive apres
     sortie.ensureSize (static_cast<size_t> (std::max (65536, samplesPerBlock * 16)));
     reserve.ensureSize (static_cast<size_t> (std::max (65536, samplesPerBlock * 16)));
     volumeEcoute.reset (sampleRate, 20.0f);
@@ -1833,6 +1834,8 @@ void PluginProcessor::synchroniser()
         }
     if (const int cm = commandeMemoire.exchange (-1); cm >= 0)
         rappelerMemoire (juce::jlimit (0, nbBanques - 1, banqueVue.load()) * 16 + cm);
+    if (const int cc = commandeMemoireCosmo.exchange (-1); cc >= 0)
+        rappelerMemoire (cc); // case vide : rien ne change
     const int m = memoireBasculee.exchange (-1);
     if (m < 0)
         return;
@@ -2219,6 +2222,42 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     {
+        // 0.13 : « Qui ecoute » : on se signale a Cosmogony environ chaque seconde (sans allocation)
+        const auto ms = (uint64_t) juce::Time::getMillisecondCounter();
+        if (ms >= presenceMs + 1000 || ms < presenceMs)
+        {
+            presenceMs = ms;
+            boson.envoyer (droz::boson::presence (droz::boson::Source::drumSequencer, instanceBoson, JucePlugin_VersionCode));
+        }
+        // 0.13 : snapshots de Cosmogony. Arme : on prepare la memoire de la meme case dans la banque de la Galaxy ;
+        // tombe : elle bascule a la position annoncee par Cosmogony (pas a notre propre bascule).
+        namespace bo = droz::boson;
+        bo::Evenement ev;
+        for (int k = 0; k < 64 && boson.recevoir (curseurBoson, ev); ++k)
+        {
+            if (ev.type != bo::TypeEvenement::commande || ev.source != bo::Source::cosmogony || ! snapshotsCosmogony.load())
+                continue;
+            const int g = ev.valeur, c = static_cast<int> (ev.extra);
+            if (g < 0 || g >= nbBanques || c < 0 || c >= 16)
+                continue;
+            if (ev.note == (uint8_t) bo::Commande::snapshotArme)
+            {
+                commandeMemoireCosmo.store (g * 16 + c);
+                attenteCosmo = true;
+                cibleCosmo = -1.0;
+            }
+            else if (ev.note == (uint8_t) bo::Commande::snapshotTombe)
+            {
+                if (! attenteCosmo)
+                {
+                    commandeMemoireCosmo.store (g * 16 + c);
+                    attenteCosmo = true;
+                }
+                cibleCosmo = ev.positionNoires;
+            }
+        }
+    }
+    {
         // 0.12 : commandes par notes MIDI entrantes (canal choisi, 0 = coupe) : 36-51 = les 16 memoires de la banque affichee,
         // 52 = Regenerer, 53 = Drop, 54 = Freeze. Rien d'autre de l'entree n'est utilise.
         const int cc = static_cast<int> (pCanalCommandes->load());
@@ -2514,6 +2553,18 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // 0.12 : une memoire armee pendant un drop tombe sur l'impact
     if (prochainActif && drop.actif)
         ppqBascule = static_cast<double> (drop.fin) * jeu->p;
+    // 0.13 : rappelee par Cosmogony : elle tombe ou Cosmogony l'a dit (deja passe : tout de suite), sinon elle attend
+    if (attenteCosmo)
+    {
+        const double f = vitesse();
+        if (prochainActif)
+            ppqBascule = cibleCosmo >= 0.0 ? std::max (0.0, cibleCosmo * f) : 1.0e18;
+        else if (cibleCosmo >= 0.0 && ppq0 > cibleCosmo * f + 4.0)
+        {
+            attenteCosmo = false; // placee, ou case vide : on oublie
+            cibleCosmo = -1.0;
+        }
+    }
 
     // Chaque coup est une fonction de la position : une boucle ou un saut rejoue exactement la meme chose.
     // Le motif d'un pas depend de sa position par rapport a la bascule ; chaque motif a sa propre grille (mesure, ternaire).
@@ -2808,6 +2859,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("suit_cosmogony", suitCosmogony.load(), nullptr);
     state.setProperty ("vie_cosmogony", vieCosmogony.load(), nullptr);
     state.setProperty ("tonalite_cosmogony", tonaliteCosmogony.load(), nullptr);
+    state.setProperty ("snapshots_cosmogony", snapshotsCosmogony.load(), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -2847,6 +2899,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     suitCosmogony = static_cast<bool> (state.getProperty ("suit_cosmogony", true));
     vieCosmogony = static_cast<bool> (state.getProperty ("vie_cosmogony", true));
     tonaliteCosmogony = static_cast<bool> (state.getProperty ("tonalite_cosmogony", true));
+    snapshotsCosmogony = static_cast<bool> (state.getProperty ("snapshots_cosmogony", true));
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");

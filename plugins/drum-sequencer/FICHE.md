@@ -74,6 +74,9 @@ de l'énergie des bus 1, 3 et 4 de Cosmogony multiplie la Vie par paliers de 25 
 quelle, 1 = Vie x1,5, plafond 100 %), seulement au début d'une mesure, avec une marge pour ne pas osciller sur une
 frontière. Le Freeze bloque aussi ce changement.
 
+
+Cosmogony (0.13, Boson) : voyant « orbites liees » en haut a droite (orange quand Cosmogony mene) ; son etat en bas a droite (tonalite, partie, energie batterie, montee, effet sur la Vie et la tonalite). ⚙ Preferences : Suivre le drop ; l'energie regle la Vie ; kick, snare et percus suivent la tonalite (sons supposes en do, -5 a +6 demi-tons, hats exclus ; SUPPOSE : reference en do) ; les snapshots de Cosmogony rappellent mes memoires (case n de la Galaxy g = memoire n de la banque g, au moment choisi par Cosmogony). Le Drum Sequencer se signale a Cosmogony chaque seconde.
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet, pas d'entrée. À l'arrêt de l'hôte, plus aucune note, un note-off par piste.
