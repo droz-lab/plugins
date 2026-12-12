@@ -14,6 +14,36 @@ namespace panneaux
 inline juce::String T (const char* utf8) { return juce::String::fromUTF8 (utf8); }
 
 /** Bouton icone de l'en-tete : cle a molette (Reglages) ou point d'interrogation (tuto). */
+/** 0.9.2 : point « i » d'un panneau, comme dans Drum Sequencer : son aide au survol, ou dans une bulle au clic. */
+class PointInfo final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PointInfo() { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced (1.0f);
+        g.setColour (isMouseOver() ? droz::ui::colours::text : droz::ui::colours::dim);
+        g.drawEllipse (r, 1.2f);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText ("i", r, juce::Justification::centred, false);
+    }
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        const auto f = droz::ui::body (13.0f);
+        auto* texte = new juce::Label ({}, getTooltip());
+        texte->setFont (f);
+        texte->setColour (juce::Label::textColourId, droz::ui::colours::text);
+        texte->setJustificationType (juce::Justification::topLeft);
+        juce::AttributedString as;
+        as.append (getTooltip(), f);
+        juce::TextLayout tl;
+        tl.createLayout (as, 320.0f);
+        texte->setSize (340, static_cast<int> (tl.getHeight()) + 16);
+        auto* haut = getTopLevelComponent();
+        juce::CallOutBox::launchAsynchronously (std::unique_ptr<juce::Component> (texte), haut->getLocalArea (this, getLocalBounds()), haut);
+    }
+};
+
 class BoutonIcone final : public juce::Button
 {
 public:
@@ -99,7 +129,7 @@ public:
     {
         const auto r = getLocalBounds().toFloat().reduced (2.0f);
         const auto ligne = droz::ui::colours::line, texte = droz::ui::colours::dim;
-        const auto col = [] (int t) { return droz::ui::colours::track (t); };
+        const auto col = [] (int t) { const auto c = droz::ui::colours::track (t); return t == 0 ? c.withRotatedHue (0.03f).brighter (0.12f) : c; };
         const float cx = r.getCentreX(), cy = r.getCentreY(), h = r.getHeight(), w = r.getWidth();
         const float t = static_cast<float> (temps);
         constexpr float pi = juce::MathConstants<float>::pi;

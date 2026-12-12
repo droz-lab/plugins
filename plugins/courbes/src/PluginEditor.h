@@ -23,7 +23,13 @@ const juce::Colour lecture = droz::ui::colours::text;
 const juce::Colour accent = droz::ui::colours::accent;
 
 /** Couleur de chaque courbe (couleurs de pistes de droz::ui). */
-inline juce::Colour onglet (int t) { return droz::ui::colours::track (t); }
+/** Couleur d'une courbe. 0.9.2 : la courbe 1 tire un peu vers l'ambre, pour ne pas se confondre avec l'orange
+    general de l'interface (boutons, Map, tiroir ouvert). Demande Zomban. */
+inline juce::Colour onglet (int t)
+{
+    const auto c = droz::ui::colours::track (t);
+    return t == 0 ? c.withRotatedHue (0.03f).brighter (0.12f) : c;
+}
 } // namespace palette
 
 /** Bouton d'onglet : couleur, insecte, numero, CC, et un point quand l'onglet est actif. */
@@ -504,6 +510,9 @@ private:
     panneaux::BoutonIcone boutonReglages { panneaux::BoutonIcone::cle }, boutonTuto { panneaux::BoutonIcone::aide };
     // Retouches : Sortie CC dans une carte ouverte par une icone en bas a droite ; schemas de l'ecosysteme.
     panneaux::BoutonIcone boutonSortie { panneaux::BoutonIcone::sortie };
+    /** 0.9.2 : points « i » : chaine, ecosysteme, generations, famille, editeur, tiroir ouvert, carte Sortie CC. */
+    enum Info { infoChaine, infoEco, infoGenerations, infoFamille, infoEditeur, infoTiroir, infoSortie, nombreInfos };
+    std::array<panneaux::PointInfo, nombreInfos> infos;
     panneaux::FondPanneau fondSortie;
     panneaux::EmblemeEco emblemeEco { panneaux::EmblemeEco::ecosysteme }, emblemeCycle { panneaux::EmblemeEco::cycle },
         emblemeVie { panneaux::EmblemeEco::vie }, emblemeDensite { panneaux::EmblemeEco::densite };
