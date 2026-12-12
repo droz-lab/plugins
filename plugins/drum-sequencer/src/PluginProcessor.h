@@ -271,6 +271,8 @@ public:
     std::atomic<bool> vieCosmogony { true };      // 0.13 : l'energie de Cosmogony (bus 1, 3, 4) pousse ou retient la Vie
     std::atomic<int> paliersVieCosmo { 0 };       // 0.13 : -2..+2, ce que l'energie fait a la Vie (pour l'interface)
     std::atomic<bool> tonaliteCosmogony { true }; // 0.13 : kick, snare et percus suivent la tonalite de Cosmogony
+    std::atomic<bool> snapshotsCosmogony { true }; // 0.13 : un snapshot de Cosmogony rappelle la meme case (banque = Galaxy)
+    std::atomic<int> commandeMemoireCosmo { -1 };  // 0.13 : memoire a preparer (banque * 16 + case), pour synchroniser()
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
@@ -413,7 +415,12 @@ private:
     droz::boson::Lien boson;
     droz::boson::Etat cosmo {};
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
-    int decalTonal = 0;                // 0.13 : -5..+6 demi-tons, tonique de Cosmogony (sons de reference en do)
+    int decalTonal = 0;
+    uint64_t presenceMs = 0;           // 0.13 : derniere presence envoyee
+    uint32_t curseurBoson = 0;         // 0.13 : evenements Boson lus
+    bool attenteCosmo = false;         // 0.13 : une memoire rappelee par Cosmogony attend sa position
+    double cibleCosmo = -1.0;          // 0.13 : ou elle tombe (noires de l'hote), -1 : pas encore annoncee
+    const uint64_t instanceBoson = (uint64_t) juce::Random::getSystemRandom().nextInt64();                // 0.13 : -5..+6 demi-tons, tonique de Cosmogony (sons de reference en do)
     int intensiteCosmo = 3, respirationCosmo = 2;
     int palierVie = 0;                 // -2..+2 : Vie x (1 + 0,25 x palier), change seulement en debut de mesure
     int64_t mesureVieVue = -1;

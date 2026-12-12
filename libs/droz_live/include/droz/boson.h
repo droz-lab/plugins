@@ -100,13 +100,31 @@ inline Evenement presence (Source source, uint64_t instance, int versionCode) no
     return e;
 }
 
+/** Commandes de Cosmogony aux autres plugins (evenement `commande`, numero dans `note`). */
+enum class Commande : uint8_t { aucune = 0, snapshotArme, snapshotTombe };
+
+/** Snapshot arme (les ecouteurs preparent leur memoire) puis tombe (a positionNoires, en noires de l'hote).
+    valeur = Galaxy (0-15), extra = case du snapshot (0-15). Un Drum Sequencer rappelle la memoire de la banque de la
+    Galaxy, a la meme case ; Biocycles prend la partie de la colonne (case % 4). */
+inline Evenement commandeSnapshot (Commande c, int galaxie, int snapshot, double positionNoires) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::commande;
+    e.source = Source::cosmogony;
+    e.note = (uint8_t) c;
+    e.valeur = (uint8_t) (galaxie < 0 ? 0 : (galaxie > 255 ? 255 : galaxie));
+    e.extra = (float) snapshot;
+    e.positionNoires = positionNoires;
+    return e;
+}
+
 /** Ce que Cosmogony sait de qui ecoute : taille fixe, sans allocation. Une instance muette depuis 3 s est oubliee. */
 struct Presences
 {
     struct Ecouteur
     {
         Source source = Source::inconnue;
-        double instance = 0.0;
+        uint64_t instance = 0;
         int majeur = 0, mineur = 0, correctif = 0;
         uint64_t vuMs = 0;
     };
@@ -121,7 +139,7 @@ struct Presences
         for (int i = 0; i < maxEcouteurs; ++i)
         {
             auto& x = liste[(size_t) i];
-            if (x.vuMs != 0 && x.source == e.source && x.instance == e.positionNoires)
+            if (x.vuMs != 0 && x.source == e.source && x.instance == (uint64_t) e.positionNoires)
             {
                 remplir (x, e, maintenantMs);
                 return;
@@ -152,7 +170,7 @@ private:
     static void remplir (Ecouteur& x, const Evenement& e, uint64_t ms) noexcept
     {
         x.source = e.source;
-        x.instance = e.positionNoires;
+        x.instance = (uint64_t) e.positionNoires;
         x.majeur = e.note;
         x.mineur = e.valeur;
         x.correctif = (int) e.extra;

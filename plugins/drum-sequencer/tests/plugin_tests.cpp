@@ -1010,6 +1010,32 @@ void testCosmogony()
         lien.publier (e);
     }
 
+    // Snapshot de Cosmogony : la case 3 de la Galaxy 1 rappelle la memoire A3, a la position de Cosmogony
+    // (et non a notre bascule, ici reglee sur le cycle)
+    {
+        auto t = e;
+        t.drop = droz::boson::PhaseDrop::aucun;
+        t.mesureImpact = 0.0;
+        lien.publier (t);
+        const int64_t mesure = 96000;
+        Banc ref;
+        ref.jouer (mesure * 4);
+        Banc s;
+        s.plugin->rangerMemoire (2);
+        s.plugin->choisirStyle (6);
+        s.regler ("bascule", 2.0f); // cycle
+        s.jouer (mesure * 3 / 2);
+        lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, 0, 2, 0.0));
+        s.jouer (512);
+        s.plugin->synchroniser();
+        lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotTombe, 0, 2, 8.0)); // mesure 3
+        s.jouer (mesure * 4 - mesure * 3 / 2 - 512);
+        verifier (s.onsEntre (2 * mesure, 4 * mesure) == ref.onsEntre (2 * mesure, 4 * mesure)
+                      && s.onsEntre (mesure, 2 * mesure) != ref.onsEntre (mesure, 2 * mesure),
+                  "snapshot de Cosmogony : memoire A3 pile a la mesure 3");
+        lien.publier (e);
+    }
+
     // Cosmogony annule : le drop suivi s'arrete
     e.drop = droz::boson::PhaseDrop::aucun;
     e.mesureImpact = 0.0;

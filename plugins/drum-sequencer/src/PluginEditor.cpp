@@ -2780,6 +2780,16 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     tonaliteCosmogony.setToggleState (processor.tonaliteCosmogony.load(), juce::dontSendNotification);
     tonaliteCosmogony.onClick = [this] { processor.tonaliteCosmogony = tonaliteCosmogony.getToggleState(); };
     addAndMakeVisible (tonaliteCosmogony);
+    snapshotsCosmogony.setButtonText (fr ("Les snapshots de Cosmogony rappellent mes mémoires"));
+    snapshotsCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    snapshotsCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    snapshotsCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    snapshotsCosmogony.setTooltip (fr ("Le snapshot 3 de la Galaxy 1 rappelle la mémoire A3, celui de la Galaxy 2 la mémoire B3, etc. "
+                                       "Il tombe au moment choisi par Cosmogony (sa quantification ou l'impact), pas à ta bascule. "
+                                       "Case vide : rien ne change. Gardé dans le projet."));
+    snapshotsCosmogony.setToggleState (processor.snapshotsCosmogony.load(), juce::dontSendNotification);
+    snapshotsCosmogony.onClick = [this] { processor.snapshotsCosmogony = snapshotsCosmogony.getToggleState(); };
+    addAndMakeVisible (snapshotsCosmogony);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -2828,6 +2838,7 @@ void PanneauPreferences::resized()
     suitCosmogony.setBounds (10, 400, getWidth() - 20, 22);
     vieCosmogony.setBounds (10, 422, getWidth() - 20, 22);
     tonaliteCosmogony.setBounds (10, 444, getWidth() - 20, 22);
+    snapshotsCosmogony.setBounds (10, 466, getWidth() - 20, 22);
 }
 
 //==============================================================================
@@ -2948,6 +2959,9 @@ Contenu::Contenu (PluginProcessor& p)
       forme (p, "complexite", "symetrie", "Complexité", "Asymétrie"), montee (p, "densite", "energie", "Densité", "Énergie")
 {
     auto& apvts = processor.apvts;
+
+    addAndMakeVisible (voyantBoson); // 0.13 : orbites liees, allumees quand Cosmogony mene
+    voyantBoson.setRelie (false);
 
     styleBox.addItemList (ddsui::nomsStyles(), 1);
     styleBox.setTooltip (fr ("Style : le groove est réécrit dans l'esprit du style (grooves complets, cellules, fills). Remet aussi le swing du style."));
@@ -3448,6 +3462,7 @@ void Contenu::timerCallback()
     }
     if (const auto tc = cosmoTexte(); tc != texteCosmo)
     {
+        voyantBoson.setRelie (tc.isNotEmpty(), tc.fromFirstOccurrenceOf (": ", false, false));
         texteCosmo = tc;
         repaint (getLocalBounds().removeFromBottom (metrics::footer));
     }
@@ -3716,7 +3731,7 @@ void Contenu::paint (juce::Graphics& g)
     {
         // 0.13 : Cosmogony, a droite du pied de page, en couleur quand il mene
         auto zone = getLocalBounds().removeFromBottom (metrics::footer).reduced (metrics::margin, 0).withTrimmedLeft (getWidth() / 2 - 40);
-        const bool la = ! texteCosmo.startsWith (fr ("Cosmogony absent"));
+        const bool la = true;
         g.setColour (colours::panel);
         g.fillRect (zone.withTrimmedTop (1));
         g.setFont (droz::ui::body (11.0f));
@@ -3729,7 +3744,7 @@ juce::String Contenu::cosmoTexte() const
 {
     droz::boson::Etat e;
     if (! bosonUI.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! bosonUI.lire (e))
-        return fr ("Cosmogony absent : le Drum Sequencer joue seul");
+        return {};
     static const char* notes[] = { "do", "do#", "ré", "mib", "mi", "fa", "fa#", "sol", "lab", "la", "sib", "si" };
     static const char* modes[] = { "majeur", "mineur", "dorien", "phrygien", "lydien", "mixolydien", "locrien", "mineur harm." };
     static const char* parties[] = { "Libre", "Intro", "Couplet", "Montée", "Drop", "Respiration", "Pont", "Outro" };
@@ -3870,10 +3885,11 @@ void Contenu::resized()
     annulerB.setBounds (gaucheX + 338, 56, 30, metrics::row);
     retablirB.setBounds (gaucheX + 372, 56, 30, metrics::row);
     tailleBox.setBounds (W - 16 - 76, 56, 76, metrics::row);
+    voyantBoson.setBounds (W - 16 - 60 - 52, 8, 48, 28);
     mesureBox.setBounds (786, 56, 80, metrics::row);
     prefsB.setBounds (W - 16 - 76 - 6 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 76 - 6 - 30 - 8 - 120, 56, 120, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 476);
+    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 498);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);
