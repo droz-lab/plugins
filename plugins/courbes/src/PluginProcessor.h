@@ -454,6 +454,20 @@ private:
     droz::Smoother ecoute, ton;
 
 public:
+    /** 0.12 : potard de la courbe t (« Sortie N ») : suit la courbe ; tenu a la main, il pilote la sortie a sa place,
+        et le geste part au looper de Cosmogony (qui pourra le rejouer : la prise prend alors le relais). Fil interface. */
+    void tenirMain (int t, bool oui);
+    void bougerMain (int t, float v);
+    /** La courbe t est-elle pilotee par la main ou par une prise de Cosmogony ? */
+    bool relaisActif (int t) const noexcept { return t >= 0 && t < nombreOnglets && relais[static_cast<size_t> (t)].load (std::memory_order_relaxed); }
+
+private:
+    std::array<std::atomic<float>*, nombreOnglets> pSortieBrut {};
+    std::array<int, nombreOnglets> indexSortie {};
+    std::array<std::atomic<bool>, nombreOnglets> mainTenue {}, relais {};
+    std::unique_ptr<droz::boson::Reglages> lignesCosmo = std::make_unique<droz::boson::Reglages>();
+
+public:
     /** 0.12 : looper de Cosmogony (mode mapping). Declare en dernier : construit apres l'APVTS, detruit en premier. */
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::biocycles, variante::fx ? "Biocycles FX" : "Biocycles" };
 

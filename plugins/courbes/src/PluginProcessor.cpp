@@ -208,7 +208,11 @@ PluginProcessor::PluginProcessor()
     editorWidth = 1400 * preferences::taille() / 100;
     editorHeight = 1000 * preferences::taille() / 100;
     for (int t = 0; t < nombreOnglets; ++t)
+    {
         pSorties[static_cast<size_t> (t)] = apvts.getParameter ("sortie_" + juce::String (t + 1));
+        pSortieBrut[static_cast<size_t> (t)] = apvts.getRawParameterValue ("sortie_" + juce::String (t + 1));
+        indexSortie[static_cast<size_t> (t)] = pSorties[static_cast<size_t> (t)] != nullptr ? pSorties[static_cast<size_t> (t)]->getParameterIndex() : -1;
+    }
     hote.onLatence = [this] (int l) { setLatencySamples (l); };
     midiEntree.ensureSize (8192);
     for (int t = 0; t < nombreOnglets; ++t)
@@ -994,6 +998,24 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
 
+    // 0.12 : potard de chaque courbe : la main (interface) ou une prise du looper de Cosmogony sur « Sortie N » prend
+    // le relais de la courbe (lecture des lignes partagees, sans verrou).
+    {
+        std::array<bool, nombreOnglets> prise {};
+        const uint64_t moi = mappeur.instance();
+        for (int l = 0; l < droz::boson::maxReglages; ++l)
+        {
+            uint64_t inst = 0; int numero = 0; float val = 0.0f; uint32_t ver = 0;
+            if (! lignesCosmo->lire (l, inst, numero, val, ver) || inst != moi)
+                continue;
+            for (int t = 0; t < nombreOnglets; ++t)
+                if (numero == indexSortie[static_cast<size_t> (t)])
+                    prise[static_cast<size_t> (t)] = true;
+        }
+        for (int t = 0; t < nombreOnglets; ++t)
+            relais[static_cast<size_t> (t)].store (prise[static_cast<size_t> (t)] || mainTenue[static_cast<size_t> (t)].load(), std::memory_order_relaxed);
+    }
+
     for (int t = 0; t < nombreOnglets; ++t)
     {
         auto& v = voix[static_cast<size_t> (t)];
@@ -1158,7 +1180,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             // Cosmogony : energie 50 % = courbe telle quelle ; plus haut elle s'ouvre, plus bas elle se referme.
             brut = juce::jmin (1.0f, brut * (cosmoF0 + (cosmoF1 - cosmoF0) * static_cast<float> (i) / static_cast<float> (juce::jmax (1, numSamples))));
             const float lo = v.bas.next(), hi = v.haut.next();
-            v.sortie.setTarget (lo + (hi - lo) * brut);
+            v.sortie.setTarget (relais[static_cast<size_t> (t)].load (std::memory_order_relaxed)
+                                    ? juce::jlimit (0.0f, 1.0f, pSortieBrut[static_cast<size_t> (t)]->load()) // la main ou la prise
+                                    : lo + (hi - lo) * brut);
             v.valeur = v.sortie.next();
             if (! std::isfinite (v.valeur))
             {
@@ -1220,7 +1244,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // v1.0 : sorties automatisables : le DAW voit la valeur jouee de chaque courbe (a enregistrer en automation).
     if (joue && sortiesAutomatisables.load (std::memory_order_relaxed))
         for (int t = 0; t < nb; ++t)
-            if (auto* q = pSorties[static_cast<size_t> (t)])
+            if (auto* q = pSorties[static_cast<size_t> (t)]; q != nullptr && ! relais[static_cast<size_t> (t)].load (std::memory_order_relaxed))
             {
                 const float v = juce::jlimit (0.0f, 1.0f, voix[static_cast<size_t> (t)].valeur);
                 if (std::abs (v - derniereSortie[static_cast<size_t> (t)]) > 1.0f / 512.0f)
@@ -2095,6 +2119,30 @@ bool PluginProcessor::chargerProgramme (int p)
     programmeCourant = p;
     updateHostDisplay (ChangeDetails().withProgramChanged (true));
     return true;
+}
+
+void PluginProcessor::tenirMain (int t, bool oui)
+{
+    if (t < 0 || t >= nombreOnglets || pSorties[static_cast<size_t> (t)] == nullptr)
+        return;
+    auto* q = pSorties[static_cast<size_t> (t)];
+    if (oui)
+    {
+        q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, valeurAffichee[static_cast<size_t> (t)].load())); // pas de saut a la prise
+        mainTenue[static_cast<size_t> (t)] = true;
+        q->beginChangeGesture();
+    }
+    else
+    {
+        q->endChangeGesture();
+        mainTenue[static_cast<size_t> (t)] = false;
+    }
+}
+
+void PluginProcessor::bougerMain (int t, float v)
+{
+    if (t >= 0 && t < nombreOnglets && mainTenue[static_cast<size_t> (t)].load() && pSorties[static_cast<size_t> (t)] != nullptr)
+        pSorties[static_cast<size_t> (t)]->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
 }
 
 void PluginProcessor::timerCallback()

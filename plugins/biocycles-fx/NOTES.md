@@ -16,6 +16,7 @@ chargee dedans, pilotee par les courbes de Biocycles.
 - v0.9.2 (2026-12-11) : suit Biocycles 0.9.2 (memes sources).
 - v0.11.0 (2026-12-12) : suit Biocycles 0.11.0 (16 memoires par Galaxie, snapshots de Cosmogony).
 - v0.12.0 (2026-12-12) : comme Biocycles 0.12 (looper de Cosmogony), se présente comme « Biocycles FX ».
+  Potard par courbe (bouclable dans Cosmogony) inclus.
 
 ## Decisions et lecons
 
