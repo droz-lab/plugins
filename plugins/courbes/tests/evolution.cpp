@@ -347,6 +347,18 @@ int main()
       s.p.suivreSnapshots = false; s.p.setGalaxie (0);
       cosmo.envoyer (bo::commandeSnapshot (bo::Commande::snapshotArme, 2, 4, 0.0)); s.jouer (0.05); s.p.demandesDuFilAudio();
       verifie (s.p.getGalaxie() == 0, "snapshots ignores quand on ne les suit pas"); }
+    // 0.12 : looper de Cosmogony (mode mapping) : instance gardee avec le projet, prises rejouees comme une automation.
+    { PluginProcessor a; a.mappeur.poserInstance (0x123456789abcull);
+      juce::MemoryBlock m; a.getStateInformation (m); PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (b.mappeur.instance() == 0x123456789abcull, "mappage : l'instance revient avec le projet");
+      const auto& ps = b.getParameters(); int n = -1;
+      for (int i = 0; i < ps.size(); ++i)
+          if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (ps[i]); r != nullptr && r->getParameterID() == "eco_vie") n = i;
+      std::printf ("mappage : %d parametres, eco_vie = %d\n", (int) ps.size(), n);
+      verifie (n >= 0 && n < droz::boson::maxParamsAnnonces, "mappage : Ecosysteme vie est annonce a Cosmogony");
+      droz::boson::Reglages lignes; lignes.ecrire (250, b.mappeur.instance(), n, 0.25f); b.mappeur.traiter();
+      verifie (std::abs (ps[n]->getValue() - 0.25f) < 0.01f && b.mappeur.appliques() >= 1, "mappage : une prise de Cosmogony regle le parametre");
+      lignes.ecrire (250, 0, 0, 0.0f); }
     // v0.7 : ALL EVOL.
     { Session s; s.p.evolutionPourTous (true); bool tous = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) tous = tous && s.p.valeur (t, "evolution") > 0.5f;
       s.p.evolutionPourTous (false); bool aucun = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) aucun = aucun && s.p.valeur (t, "evolution") < 0.5f;

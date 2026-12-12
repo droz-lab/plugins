@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 #include <droz/boson.h>
+#include <droz/mappeur.h>
 
 #include "Courbe.h"
 #include "Memoire.h"
@@ -452,5 +453,10 @@ private:
     double phaseTon = 0.0;
     droz::Smoother ecoute, ton;
 
+public:
+    /** 0.12 : looper de Cosmogony (mode mapping). Declare en dernier : construit apres l'APVTS, detruit en premier. */
+    droz::boson::Mappeur mappeur { *this, droz::boson::Source::biocycles, variante::fx ? "Biocycles FX" : "Biocycles" };
+
+private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

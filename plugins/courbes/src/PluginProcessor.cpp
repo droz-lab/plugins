@@ -2321,7 +2321,10 @@ juce::AudioProcessorEditor* PluginProcessor::createEditor()
 //==============================================================================
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = ecrireEtat (false).createXml())
+    auto etat = ecrireEtat (false);
+    // 0.12 : les prises du looper de Cosmogony retrouvent cette instance (hexa : int64 sans perte)
+    etat.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
+    if (auto xml = etat.createXml())
         copyXmlToBinary (*xml, destData);
 }
 
@@ -2479,6 +2482,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return; // etat illisible : on garde les reglages courants plutot que de planter
     lireEtat (juce::ValueTree::fromXml (*xml));
+    if (const auto inst = xml->getStringAttribute ("instance_mappage"); inst.isNotEmpty())
+        mappeur.poserInstance ((uint64_t) inst.getHexValue64());
     {
         const juce::ScopedLock sl (verrouInterface);
         nomEnsemble = xml->getStringAttribute ("nom_ensemble");
