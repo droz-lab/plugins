@@ -257,7 +257,7 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   Galaxie (16 Galaxies, comme Cosmogony / Drum Sequencer). Reglage `memoire` (nouveau) ; `partie` garde pour les anciens
   projets (= memoires 1-4, Galaxie 1). Toutes les memoires (256) cote interface ; le fil audio n'a que les 16 de la
   Galaxie partagee. Boson : snapshotArme -> la Galaxie est preparee (minuteur), snapshotTombe -> la case bascule a
-  positionNoires (deja passee : tout de suite ; Galaxie pas prete 4 noires apres : oubliee) ; snapshotGarde (= 3, PR 245)
+  positionNoires (deja passee : tout de suite ; Galaxie pas prete 4 noires apres : oubliee) ; snapshotGarde
   -> enregistrerDans (g, c). Curseur Boson parti de la tete a l'ouverture (pas de vieilles commandes rejouees).
   « Suivre les snapshots de Cosmogony » : clic droit sur une memoire, garde dans le projet. Tests : evolution.cpp (737).
   Biocycles FX monte aussi en 0.11.0 (memes sources).

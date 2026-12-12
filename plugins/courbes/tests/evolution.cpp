@@ -340,7 +340,7 @@ int main()
       s.p.demandesDuFilAudio();
       verifie (avant && pareilles (s.jouee[0], b) && s.p.getPartie() == 4, "snapshot tombe : memoire 5 de la Galaxie 3 rappelee a la position annoncee");
       // Garder partout : Biocycles range ses courbes dans la case 9 de la Galaxie 3.
-      bo::Evenement g = bo::commandeSnapshot (bo::Commande::snapshotArme, 2, 8, 0.0); g.note = 3; // snapshotGarde
+      bo::Evenement g = bo::commandeSnapshot (bo::Commande::snapshotGarde, 2, 8, 0.0);
       cosmo.envoyer (g); s.jouer (0.05); s.p.demandesDuFilAudio();
       verifie (s.p.partieValide (8), "garder partout : la case 9 de la Galaxie 3 est remplie");
       // Suivre les snapshots eteint : rien ne bouge.

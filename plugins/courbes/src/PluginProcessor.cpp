@@ -952,7 +952,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (g < 0 || g >= nombreGalaxies || c < 0 || c >= nombreParties)
                 continue;
             // Garder partout : on range les courbes jouees dans cette case de cette Galaxie (sur le fil de l'interface).
-            if (ev.note == 3) // Commande::snapshotGarde (PR commune 245)
+            if (ev.note == (uint8_t) bo::Commande::snapshotGarde)
             {
                 gardeDemandee.store (g * nombreParties + c);
                 continue;
