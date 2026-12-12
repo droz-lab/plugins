@@ -803,6 +803,16 @@ void PluginProcessor::publier (int t) noexcept
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    {
+        // 0.11 : « Qui ecoute » de Cosmogony, et voyant : un signe chaque seconde, sans allocation
+        const auto ms = (uint64_t) juce::Time::getMillisecondCounter();
+        if (ms >= presenceMs + 1000 || ms < presenceMs)
+        {
+            presenceMs = ms;
+            boson.envoyer (droz::boson::presence (droz::boson::Source::biocycles, instanceBoson, JucePlugin_VersionCode));
+            cosmogonyPresent.store (boson.meneurVivant (ms + 1));
+        }
+    }
     const int numSamples = buffer.getNumSamples();
     // Biocycles FX : le son de la piste reste dans le tampon ; la chaine le traite plus bas (sans chaine : il passe).
     if constexpr (! variante::fx)

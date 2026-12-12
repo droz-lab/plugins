@@ -61,7 +61,7 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 Carte Sortie (icône en bas à droite), ligne « Cosmogony » : Ne suit pas (défaut), Énergie générale, ou Bus 1 à 8. Avec
 Cosmogony dans le live (Boson), l'énergie choisie ouvre toutes les courbes au-dessus de 50 % et les referme en dessous
 (facteur 0,2 à 1,8 sur la course, lissé) ; à 50 %, rien ne change. Gardé dans le projet, pas dans les ensembles. Sans
-Cosmogony qui publie, rien ne change.
+Cosmogony qui publie, rien ne change. Voyant « orbites liees » dans l'en-tete, a gauche du « ? » : orange quand un Cosmogony mene (info-bulle : ce que Biocycles en suit), gris sinon. Biocycles se signale a Cosmogony chaque seconde (liste « Qui ecoute »).
 
 ## Cas limites
 

@@ -1650,6 +1650,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     boutonTuto.setTooltip (T ("Relancer le tuto de premier lancement."));
     boutonTuto.onClick = [this] { lancerTuto(); };
     addAndMakeVisible (boutonTuto);
+    addAndMakeVisible (voyantBoson);
+    voyantBoson.setRelie (false);
     preparerBouton (retirerMapping, T ("Retirer le mapping"), T ("La courbe affichée ne pilote plus son réglage (le plugin, lui, reste chargé). "
                                                                 "Aussi : clic droit sur l'onglet de la courbe."),
                     [this]
@@ -2793,6 +2795,14 @@ void PluginEditor::majEvolution (bool forcer)
 //== Minuteur ====================================================================
 void PluginEditor::timerCallback()
 {
+    {
+        // 0.11 : voyant Boson. Cosmogony la, et ce que Biocycles en fait.
+        const bool la = processor.cosmogonyPresent.load();
+        const int se = processor.suitEnergie.load();
+        voyantBoson.setRelie (la, se == 0 ? T ("Biocycles ne suit pas son énergie (carte Sortie)")
+                                         : se == 1 ? T ("les courbes suivent l'énergie générale")
+                                                   : T ("les courbes suivent l'énergie du bus ") + juce::String (se - 1));
+    }
     // v0.5 : courbes ouvertes, chaine de plugins, Map, grand visuel.
     if (processor.getNbCourbes() != nbCourbesConnu)
     {
@@ -3429,6 +3439,8 @@ void PluginEditor::resized()
         boutonReglages.setBounds (entete.removeFromRight (30).withSizeKeepingCentre (30, 26));
         entete.removeFromRight (6);
         boutonTuto.setBounds (entete.removeFromRight (30).withSizeKeepingCentre (30, 26));
+        entete.removeFromRight (10);
+        voyantBoson.setBounds (entete.removeFromRight (48).withSizeKeepingCentre (48, 28));
     }
     zonePied = area.removeFromBottom (m::footer);
     area.reduce (m::margin, 10);

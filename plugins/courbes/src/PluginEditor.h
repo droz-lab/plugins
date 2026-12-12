@@ -508,6 +508,7 @@ private:
     juce::Label nomPas;
     // v1.0 : cle a molette (reglages du poste) et tuto de premier lancement.
     panneaux::BoutonIcone boutonReglages { panneaux::BoutonIcone::cle }, boutonTuto { panneaux::BoutonIcone::aide };
+    droz::ui::VoyantBoson voyantBoson; // 0.11 : orbites liees, allumees quand Cosmogony mene
     // Retouches : Sortie CC dans une carte ouverte par une icone en bas a droite ; schemas de l'ecosysteme.
     panneaux::BoutonIcone boutonSortie { panneaux::BoutonIcone::sortie };
     /** 0.9.2 : points « i » : chaine, ecosysteme, generations, famille, editeur, tiroir ouvert, carte Sortie CC. */

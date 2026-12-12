@@ -94,6 +94,7 @@ public:
     // Cosmogony (Boson) : l'energie choisie ouvre ou ferme toutes les courbes. 0 non, 1 energie generale, 2 a 9 bus 1 a 8.
     std::atomic<int> suitEnergie { 0 };
     std::atomic<bool> cosmogonyEntendu { false };
+    std::atomic<bool> cosmogonyPresent { false }; // 0.11 : un Cosmogony mene (pour le voyant), qu'on le suive ou non
     std::atomic<bool> aimant { true };
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
@@ -339,6 +340,8 @@ public:
 private:
     droz::boson::Lien boson;
     droz::boson::Etat cosmo {};
+    uint64_t presenceMs = 0; // 0.11 : derniere presence envoyee a Cosmogony
+    const uint64_t instanceBoson = (uint64_t) juce::Random::getSystemRandom().nextInt64();
     droz::Smoother facteurCosmo;
     std::array<std::array<std::atomic<float>*, nombreChamps>, nombreOnglets> pOnglet {};
     float lire (int onglet, int champ) const noexcept { return pOnglet[static_cast<size_t> (onglet)][static_cast<size_t> (champ)]->load(); }
