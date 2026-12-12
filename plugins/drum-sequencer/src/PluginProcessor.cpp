@@ -1919,10 +1919,25 @@ void PluginProcessor::suivreJeu()
         regler ("complexite", std::round (c * 100.0f));
     if (tout || std::abs (sy - bus3 (jeuVu, jeuVu.symetrieBus, jeuVu.symetrie)) > 1.0e-3f)
         regler ("symetrie", std::round (sy * 100.0f));
-    // Style : seulement si Cosmogony en impose un (« Chacun le sien » laisse le notre)
-    if (j.styleDS != bo::aucunRang && (tout || j.styleDS != jeuVu.styleDS) && (int) j.styleDS < ddsui::nomsStyles().size()
-        && static_cast<int> (pStyle->load()) != (int) j.styleDS)
-        choisirStyle ((int) j.styleDS);
+    // Style : celui du DS choisi dans Cosmogony, sinon le style general du live (0.15) ; « Chacun le sien » laisse le notre
+    {
+        const auto styleDe = [] (const bo::Jeu& x) { return x.styleDS != bo::aucunRang ? (int) x.styleDS : bo::styleGeneral (x); };
+        const int st = styleDe (j);
+        if (st >= 0 && (tout || st != styleDe (jeuVu)) && st < ddsui::nomsStyles().size() && static_cast<int> (pStyle->load()) != st)
+            choisirStyle (st);
+    }
+    // Arc (0.15) : tant que l'arc de Cosmogony tourne (il bouge deja energie et densite), le notre se tait ; il revient apres
+    if (j.arcMesures > 0.0f && jeuVu.arcMesures <= 0.0f)
+    {
+        arcAvantCosmo = static_cast<int> (apvts.getRawParameterValue ("arc")->load());
+        if (arcAvantCosmo > 0)
+            regler ("arc", 0.0f);
+    }
+    else if (j.arcMesures <= 0.0f && jeuVu.arcMesures > 0.0f && arcAvantCosmo > 0)
+    {
+        regler ("arc", (float) arcAvantCosmo);
+        arcAvantCosmo = 0;
+    }
     // 0.15 (Zomban : « de 0 a 100 entre Cosmogony et DS ») : toute la course de Cosmogony couvre toute celle du DS.
     // Swing 0..1 -> 50..75 %, humain 0..1 -> 0..25 ms
     if (tout || std::abs (j.swing - jeuVu.swing) > 1.0e-3f || j.styleDS != jeuVu.styleDS)
@@ -3064,6 +3079,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("tonalite_cosmogony", tonaliteCosmogony.load(), nullptr);
     state.setProperty ("snapshots_cosmogony", snapshotsCosmogony.load(), nullptr);
     state.setProperty ("jeu_cosmogony", jeuCosmogony.load(), nullptr);
+    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -3105,6 +3121,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     tonaliteCosmogony = static_cast<bool> (state.getProperty ("tonalite_cosmogony", true));
     snapshotsCosmogony = static_cast<bool> (state.getProperty ("snapshots_cosmogony", true));
     jeuCosmogony = static_cast<bool> (state.getProperty ("jeu_cosmogony", true));
+    if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
+        mappeur.poserInstance ((uint64_t) im.getHexValue64());
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");

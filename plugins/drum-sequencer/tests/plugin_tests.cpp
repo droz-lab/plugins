@@ -1095,6 +1095,49 @@ void testCosmogony()
         lien.publier (e);
     }
 
+    // 0.15 : looper de Cosmogony (mappage) : un geste de la main part en evenement, une ligne de Cosmogony regle le parametre
+    {
+        Banc m;
+        int iDens = -1;
+        const auto& ps = m.plugin->getParameters();
+        for (int i = 0; i < ps.size(); ++i)
+            if (auto* w = dynamic_cast<juce::AudioProcessorParameterWithID*> (ps[i]); w != nullptr && w->paramID == "densite")
+                iDens = i;
+        verifier (iDens >= 0, "mappage : densite trouvee");
+        uint32_t curseur = lien.teteActuelle();
+        auto* pd = ps[iDens];
+        pd->beginChangeGesture();
+        pd->setValueNotifyingHost (0.3f);
+        pd->endChangeGesture();
+        droz::boson::Evenement ev;
+        bool vu = false, fin = false;
+        while (lien.recevoir (curseur, ev))
+            if (ev.type == droz::boson::TypeEvenement::geste && droz::boson::instanceGeste (ev) == m.plugin->mappeur.instance()
+                && droz::boson::numeroGeste (ev) == iDens)
+            {
+                vu = vu || std::abs (ev.extra - 0.3f) < 1.0e-4f;
+                fin = fin || droz::boson::finGeste (ev);
+            }
+        verifier (vu && fin, "mappage : geste envoye (valeur puis fin)");
+        droz::boson::Reglages rg;
+        rg.ecrire (5, m.plugin->mappeur.instance(), iDens, 0.8f);
+        m.plugin->mappeur.traiter();
+        verifier (std::abs (pd->getValue() - 0.8f) < 1.0e-3f, "mappage : la ligne de Cosmogony regle la densite");
+        curseur = lien.teteActuelle();
+        verifier (! lien.recevoir (curseur, ev), "mappage : ce qui est rejoue ne repart pas en geste");
+        rg.ecrire (5, 0, 0, 0.0f);
+        droz::boson::Annuaire an;
+        droz::boson::Fiche f;
+        char nom[droz::boson::tailleNomParam];
+        verifier (an.lire (m.plugin->mappeur.instance(), f, iDens, nom) && juce::String::fromUTF8 (nom).startsWith ("Densit"), "mappage : inscrit dans l'annuaire");
+        // instance gardee dans l'etat
+        juce::MemoryBlock etat;
+        m.plugin->getStateInformation (etat);
+        Banc r;
+        r.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
+        verifier (r.plugin->mappeur.instance() == m.plugin->mappeur.instance(), "mappage : instance relue avec le projet");
+    }
+
     // Cosmogony annule : le drop suivi s'arrete
     e.drop = droz::boson::PhaseDrop::aucun;
     e.mesureImpact = 0.0;
