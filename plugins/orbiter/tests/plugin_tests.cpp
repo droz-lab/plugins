@@ -199,6 +199,32 @@ int main()
             std::printf ("  (un autre Cosmogony mene sur cette machine : test sauté)\n");
     }
 
+    // Captures des 4 onglets (ORBITER_CAPTURES=<dossier>) : pour la PR et pour Zomban
+    if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
+    {
+        static const char* nomsPages[4] = { "jeu", "sortie", "memoires", "courbes" };
+        for (int page = 0; page < 4; ++page)
+        {
+            PluginProcessor a;
+            a.prepareToPlay (48000.0, 512);
+            a.pageAffichee = page;
+            a.garderDans (0);
+            a.garderDans (2);
+            a.caseJouee = 2;
+            for (int c = 0; c < 4; ++c)
+                regler (a, ("c" + juce::String (c + 1) + "_dose").toRawUTF8(), 30.0f + 10.0f * (float) c);
+            a.composerMaintenant();
+            std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
+            ed->setSize (1000, 700);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f (juce::String (dossier) + "/orbiter-" + nomsPages[page] + ".png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
+            ed.reset();
+        }
+    }
+
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

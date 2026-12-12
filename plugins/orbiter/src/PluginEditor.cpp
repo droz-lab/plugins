@@ -105,6 +105,108 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
 }
 
 //==============================================================================
+void LigneCourbe::Apercu::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
+{
+    const auto n = "c" + juce::String (index + 1) + "_";
+    const int f = (int) processor.apvts.getRawParameterValue (n + "famille")->load();
+    const int m = juce::jlimit (1, 8, (int) processor.apvts.getRawParameterValue (n + "forme")->load());
+    if (f * 16 + m != cle)
+    {
+        droz::courbes::generer (f, droz::courbes::membre (f, m - 1), courbe);
+        cle = f * 16 + m;
+    }
+    auto z = zone.reduced (4.0f, 3.0f);
+    juce::Path p;
+    for (int i = 0; i <= 80; ++i)
+    {
+        const float x = (float) i / 80.0f;
+        const float y = z.getBottom() - courbe.valeur (juce::jmin (x, 0.9999f)) * z.getHeight();
+        if (i == 0)
+            p.startNewSubPath (z.getX(), y);
+        else
+            p.lineTo (z.getX() + x * z.getWidth(), y);
+    }
+    const bool actif = processor.valeurCourbe (index) >= 0;
+    g.setColour (actif ? droz::ui::colours::track (index) : droz::ui::colours::line);
+    g.strokePath (p, juce::PathStrokeType (droz::ui::metrics::stroke));
+    if (actif)
+    {
+        const float x = z.getX() + processor.phaseCourbe (index) * z.getWidth();
+        g.setColour (droz::ui::colours::accent);
+        g.fillRect (x - 1.0f, zone.getY(), 2.0f, zone.getHeight());
+    }
+}
+
+LigneCourbe::LigneCourbe (PluginProcessor& p, int i) : processor (p), index (i), apercu (p, i)
+{
+    auto& s = processor.apvts;
+    const auto n = "c" + juce::String (index + 1) + "_";
+    addAndMakeVisible (apercu);
+    for (int f = 0; f < droz::courbes::nombreFamilles; ++f)
+        famille.addItem (juce::String::fromUTF8 (droz::courbes::nomFamille (f)), f + 1);
+    for (int m = 1; m <= droz::courbes::membresParFamille; ++m)
+        forme.addItem ("Forme " + juce::String (m), m);
+    mesures.addItemList ({ "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 1);
+    famille.setTooltip (juce::String::fromUTF8 ("La famille de formes (moteur de Biocycles)."));
+    forme.setTooltip (juce::String::fromUTF8 ("Une des 8 formes choisies de la famille."));
+    mesures.setTooltip (juce::String::fromUTF8 ("La longueur d'un tour de courbe, calée sur la mesure."));
+    cc.setTooltip (juce::String::fromUTF8 ("Le numéro de CC envoyé (74 = filtre sur la plupart des synthés)."));
+    base.setTooltip (juce::String::fromUTF8 ("La valeur autour de laquelle la courbe bouge. Double-clic : 64."));
+    dose.setTooltip (juce::String::fromUTF8 ("Combien la courbe bouge : 0 = éteinte. C'est la macro. Double-clic : 0."));
+    for (auto* c : std::initializer_list<juce::Component*> { &famille, &forme, &mesures, &cc, &base, &dose })
+        addAndMakeVisible (c);
+    aFamille = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (s, n + "famille", famille);
+    aMesures = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (s, n + "mesures", mesures);
+    aCc = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, n + "cc", cc);
+    aBase = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, n + "base", base);
+    aDose = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, n + "dose", dose);
+    // forme : parametre entier 1-8 relie a la liste a la main (memes valeurs)
+    auto* pf = s.getParameter (n + "forme");
+    forme.setSelectedId ((int) pf->convertFrom0to1 (pf->getValue()), juce::dontSendNotification);
+    forme.onChange = [pf, this] { pf->setValueNotifyingHost (pf->convertTo0to1 ((float) forme.getSelectedId())); };
+    cc.textFromValueFunction = [] (double v) { return "CC " + juce::String ((int) v); };
+    cc.valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("0123456789").getDoubleValue(); };
+    base.textFromValueFunction = [] (double v) { return "base " + juce::String ((int) v); };
+    base.valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("0123456789").getDoubleValue(); };
+    dose.textFromValueFunction = [] (double v) { return "dose " + juce::String ((int) v) + " %"; };
+    dose.valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("0123456789").getDoubleValue(); };
+    for (auto* sl : { &cc, &base, &dose })
+    {
+        sl->setTextBoxStyle (sl == &cc ? juce::Slider::TextBoxLeft : juce::Slider::TextBoxRight, false, sl == &dose ? 92 : 70, droz::ui::metrics::row);
+        sl->updateText();
+    }
+}
+
+void LigneCourbe::paint (juce::Graphics& g)
+{
+    g.setColour (droz::ui::colours::dim);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText (juce::String (index + 1), getLocalBounds().removeFromLeft (20), juce::Justification::centred);
+}
+
+void LigneCourbe::resized()
+{
+    auto r = getLocalBounds();
+    r.removeFromLeft (24);
+    apercu.setBounds (r.removeFromLeft (juce::jmin (150, r.getWidth() / 6)));
+    r.removeFromLeft (8);
+    const int h = droz::ui::metrics::row;
+    auto ligne = r.withSizeKeepingCentre (r.getWidth(), h);
+    const int w = ligne.getWidth();
+    famille.setBounds (ligne.removeFromLeft (w * 18 / 100));
+    ligne.removeFromLeft (6);
+    forme.setBounds (ligne.removeFromLeft (w * 12 / 100));
+    ligne.removeFromLeft (6);
+    mesures.setBounds (ligne.removeFromLeft (w * 13 / 100));
+    ligne.removeFromLeft (6);
+    cc.setBounds (ligne.removeFromLeft (w * 17 / 100));
+    ligne.removeFromLeft (6);
+    base.setBounds (ligne.removeFromLeft (ligne.getWidth() / 2));
+    ligne.removeFromLeft (6);
+    dose.setBounds (ligne);
+}
+
+//==============================================================================
 juce::Component* PluginEditor::ajouterMenu (juce::ComboBox& b, const juce::String& aide)
 {
     b.setTooltip (aide);
@@ -119,7 +221,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (visuel);
     addAndMakeVisible (voyant);
 
-    for (auto* o : { &ongletJeu, &ongletMemoires, &ongletSortie })
+    for (auto* o : { &ongletJeu, &ongletCourbes, &ongletMemoires, &ongletSortie })
     {
         o->setClickingTogglesState (false);
         addAndMakeVisible (*o);
@@ -128,6 +230,33 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ongletSortie.setTooltip (fr ("La sortie : canaux MIDI, bus suivi, freeze, écoute."));
     ongletMemoires.setTooltip (fr ("Les mémoires : 16 cases par Galaxie, rappelées par Cosmogony ou au clic, avec leur Program Change."));
     ongletJeu.onClick = [this] { montrerPage (0); };
+    ongletCourbes.setTooltip (fr ("Les courbes CC : 4 macros, jusqu'à 8, avec les formes de Biocycles."));
+    ongletCourbes.onClick = [this] { montrerPage (3); };
+    for (int c = 0; c < PluginProcessor::nbCourbes; ++c)
+    {
+        lignes.push_back (std::make_unique<LigneCourbe> (processor, c));
+        addChildComponent (*lignes.back());
+    }
+    plusCourbe.setTooltip (fr ("Ajoute une courbe (jusqu'à 8)."));
+    moinsCourbe.setTooltip (fr ("Retire la dernière courbe (4 au moins)."));
+    plusCourbe.onClick = [this] { processor.courbesVisibles = juce::jmin (PluginProcessor::nbCourbes, processor.courbesVisibles.load() + 1); montrerPage (3); };
+    moinsCourbe.onClick = [this] { processor.courbesVisibles = juce::jmax (4, processor.courbesVisibles.load() - 1); montrerPage (3); };
+    addChildComponent (plusCourbe);
+    addChildComponent (moinsCourbe);
+
+    static const char* nomsDes[5] = { "Rythme", "Hauteurs", "Timbre", "Vie", "Tout" };
+    for (int d = 0; d < 5; ++d)
+    {
+        auto& b = des[(size_t) d];
+        b.setButtonText (fr (nomsDes[d]));
+        b.setTooltip (fr ("Dé : clic = petite dose (on bouge autour), Maj-clic = grande dose (on tire dans toute la plage). Notes 56 à 60. Revenir annule les hauteurs."));
+        b.onClick = [this, d]
+        {
+            const bool grand = juce::ModifierKeys::getCurrentModifiers().isShiftDown() || d == 4;
+            processor.lancerDe ((PluginProcessor::Groupe) d, grand);
+        };
+        addAndMakeVisible (b);
+    }
     ongletMemoires.onClick = [this] { montrerPage (2); };
     ongletSortie.onClick = [this] { montrerPage (1); };
 
@@ -236,7 +365,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     aEcoute = std::make_unique<Bouton> (s, "ecoute", ecoute);
 
     remplirJeux();
-    montrerPage (0);
+    montrerPage (processor.pageAffichee.load());
 
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
@@ -298,9 +427,18 @@ void PluginEditor::majCases()
 void PluginEditor::montrerPage (int p)
 {
     page = p;
+    processor.pageAffichee = p;
     ongletJeu.setToggleState (page == 0, juce::dontSendNotification);
     ongletSortie.setToggleState (page == 1, juce::dontSendNotification);
     ongletMemoires.setToggleState (page == 2, juce::dontSendNotification);
+    ongletCourbes.setToggleState (page == 3, juce::dontSendNotification);
+    visuel.setVisible (page != 3);
+    for (int c = 0; c < (int) lignes.size(); ++c)
+        lignes[(size_t) c]->setVisible (page == 3 && c < processor.courbesVisibles.load());
+    plusCourbe.setVisible (page == 3);
+    moinsCourbe.setVisible (page == 3);
+    for (auto& b : des)
+        b.setVisible (page == 0);
     for (juce::Component* c : std::initializer_list<juce::Component*> { &galaxie, &garderIci, &effacer, &pc, &sel, &pcMsb, &pcLsb, &pcProg, &selCc, &selVal })
         c->setVisible (page == 2);
     for (auto& b : cases)
@@ -344,6 +482,13 @@ void PluginEditor::paint (juce::Graphics& g)
 
     // Cadres de la page
     area.removeFromBottom (m::footer);
+    if (page == 3)
+    {
+        auto z = area.reduced (m::margin);
+        z.removeFromTop (m::row + m::gap);
+        droz::ui::drawPanel (g, z, fr ("Courbes CC (dose = macro)"));
+        return;
+    }
     auto bas = area.reduced (m::margin).removeFromBottom (m::knobHeight + 2 * m::gap + 18 + m::row + m::gap);
     if (page == 0)
     {
@@ -383,11 +528,27 @@ void PluginEditor::resized()
     voyant.setBounds (haut.removeFromRight (60));
     ongletJeu.setBounds (haut.removeFromLeft (110));
     haut.removeFromLeft (4);
+    ongletCourbes.setBounds (haut.removeFromLeft (110));
+    haut.removeFromLeft (4);
     ongletMemoires.setBounds (haut.removeFromLeft (110));
     haut.removeFromLeft (4);
     ongletSortie.setBounds (haut.removeFromLeft (110));
     area.removeFromTop (m::gap);
 
+    if (page == 3)
+    {
+        auto z = area.reduced (m::gap);
+        z.removeFromTop (18);
+        auto boutons = z.removeFromBottom (m::row);
+        moinsCourbe.setBounds (boutons.removeFromRight (110));
+        boutons.removeFromRight (6);
+        plusCourbe.setBounds (boutons.removeFromRight (110));
+        z.removeFromBottom (m::gap);
+        const int hl = juce::jmin (64, z.getHeight() / PluginProcessor::nbCourbes);
+        for (int c = 0; c < (int) lignes.size(); ++c)
+            lignes[(size_t) c]->setBounds (z.removeFromTop (hl).reduced (0, 3));
+        return;
+    }
     auto bas = area.removeFromBottom (m::knobHeight + 2 * m::gap + 18 + m::row + m::gap);
     area.removeFromBottom (m::gap);
     visuel.setBounds (area);
@@ -413,7 +574,14 @@ void PluginEditor::resized()
         style.setBounds (r2);
         gauche.removeFromTop (8);
         auto r3 = gauche.removeFromTop (m::row);
-        quantif.setBounds (r3.removeFromLeft (w));
+        quantif.setBounds (r3.removeFromLeft (juce::jmin (w, 150)));
+        r3.removeFromLeft (m::gap);
+        const int wd = (r3.getWidth() - 4 * 4) / 5;
+        for (auto& b : des)
+        {
+            b.setBounds (r3.removeFromLeft (wd));
+            r3.removeFromLeft (4);
+        }
         auto gestes = gauche.removeFromBottom (m::row);
         const int wb = (gestes.getWidth() - 4 * 6) / 5;
         for (auto* b : { &regenerer, &muter, &revenir, &garder, &freeze })

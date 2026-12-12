@@ -16,6 +16,35 @@ private:
     std::unique_ptr<PluginProcessor::Vue> vue = std::make_unique<PluginProcessor::Vue>();
 };
 
+/** Une ligne de l'onglet Courbes : apercu anime, famille, forme, longueur, CC, base, dose. */
+class LigneCourbe final : public juce::Component
+{
+public:
+    LigneCourbe (PluginProcessor&, int index);
+    void resized() override;
+    void paint (juce::Graphics&) override;
+
+private:
+    struct Apercu final : public droz::ui::Visual
+    {
+        Apercu (PluginProcessor& p, int i) : processor (p), index (i) {}
+        void draw (juce::Graphics&, juce::Rectangle<float>, double) override;
+        PluginProcessor& processor;
+        int index;
+        droz::courbes::Courbe courbe;
+        int cle = -1;
+    };
+    PluginProcessor& processor;
+    int index;
+    Apercu apercu;
+    juce::ComboBox famille, forme, mesures;
+    juce::Slider cc { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
+    juce::Slider base { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider dose { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> aFamille, aMesures;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> aCc, aBase, aDose;
+};
+
 class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
@@ -44,7 +73,14 @@ private:
     droz::ui::VoyantBoson voyant;
 
     // Onglets
-    juce::TextButton ongletJeu { "Jeu" }, ongletMemoires { juce::String::fromUTF8 ("Mémoires") }, ongletSortie { "Sortie" };
+    juce::TextButton ongletJeu { "Jeu" }, ongletCourbes { "Courbes" }, ongletMemoires { juce::String::fromUTF8 ("Mémoires") }, ongletSortie { "Sortie" };
+
+    // Page Courbes
+    std::vector<std::unique_ptr<LigneCourbe>> lignes;
+    juce::TextButton plusCourbe { "+ courbe" }, moinsCourbe { juce::String::fromUTF8 ("− courbe") };
+
+    // Des (page Jeu) : clic = petite dose, Maj-clic = grande
+    std::array<juce::TextButton, 5> des;
     int page = 0;
 
     // Page Jeu : 4 menus, 4 potards

@@ -4,6 +4,7 @@
 #include <droz/boson.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
+#include <droz/courbes/courbe.h>
 
 #include "moteur/Compositeur.h"
 #include "moteur/Interprete.h"
@@ -45,6 +46,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     std::atomic<int> editorWidth { 1000 }, editorHeight { 700 };
+    std::atomic<int> pageAffichee { 0 }; // l'onglet ouvert, garde dans l'etat
 
     // --- Gestes (interface, notes de commande) : traites par l'atelier, hors temps reel ---
     enum class Geste : int { regenerer = 0, muter, revenir, garder };
@@ -83,6 +85,18 @@ public:
     bool estPleine (int index) const noexcept;
     std::atomic<int> galaxie { 0 }, caseChoisie { 0 }, caseJouee { -1 };
 
+    // --- Courbes CC : 4 en facade, jusqu'a 8 ---
+    static constexpr int nbCourbes = 8;
+    std::atomic<int> courbesVisibles { 4 };
+    /** Valeur 0-127 envoyee par la courbe c (-1 : eteinte), pour l'interface. */
+    int valeurCourbe (int c) const noexcept { return derniereCc[(size_t) c].load(); }
+    /** Phase courante (0-1) de la courbe c, pour l'interface. */
+    float phaseCourbe (int c) const noexcept { return phaseCc[(size_t) c].load(); }
+
+    // --- Des : un par groupe (Rythme, Hauteurs, Timbre, Vie, Tout), petite ou grande dose ---
+    enum class Groupe : int { rythme = 0, hauteurs, timbre, vie, tout };
+    void lancerDe (Groupe, bool grand) noexcept;   // depuis l'interface ou une note (56-60), fait par l'atelier
+
     /** Pour les tests : compose et interprete tout de suite (sans attendre l'atelier). */
     void composerMaintenant();
 
@@ -110,6 +124,20 @@ private:
     void envoyerPc (juce::MidiBuffer&, int position, int canal, bool force);
     int armeAttendu = -1;                          // memoire armee par Cosmogony (fil audio)
     double chuteForcee = -1.0;                     // sa chute (fil audio)
+
+    // Courbes (fil audio)
+    struct ParamsCourbe { std::atomic<float>* cc = nullptr, *famille = nullptr, *forme = nullptr, *mesures = nullptr, *base = nullptr, *dose = nullptr; };
+    std::array<ParamsCourbe, nbCourbes> pCourbes {};
+    std::array<droz::courbes::Courbe, nbCourbes> courbes {};
+    std::array<int, nbCourbes> courbeCle {};
+    std::array<std::atomic<int>, nbCourbes> derniereCc {};
+    std::array<std::atomic<float>, nbCourbes> phaseCc {};
+    void jouerCourbes (int position, double positionNoires, bool lecture) noexcept;
+
+    // Des (demandes : bits groupe, bit 8 = grand)
+    std::atomic<uint32_t> desDemandes { 0 };
+    uint32_t compteurDes = 0;
+    void appliquerDes (uint32_t demandes);
 
     // Parametres
     std::atomic<float>* pPc = nullptr, *pPcMsb = nullptr, *pPcLsb = nullptr, *pPcProg = nullptr;

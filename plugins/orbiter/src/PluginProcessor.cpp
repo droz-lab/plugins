@@ -41,6 +41,16 @@ uint64_t cleHarmonie (const gen::Harmonie& h) noexcept
     return k;
 }
 
+struct DefautCourbe { int cc, famille, mesures; };
+DefautCourbe courbeDefaut (int c) noexcept
+{
+    // filtre (Ondes, 4 mesures), resonance (Organique), pompe (1 mesure), modulation (Hasard lisse), puis Derive, Rebonds,
+    // Gates nuances, Echantillonne
+    static constexpr DefautCourbe d[8] = { { 74, 1, 2 }, { 71, 16, 3 }, { 1, 3, 0 }, { 76, 12, 1 },
+                                           { 77, 15, 4 }, { 78, 6, 1 }, { 79, 11, 0 }, { 80, 18, 1 } };
+    return d[juce::jlimit (0, 7, c)];
+}
+
 // Meme horloge que Cosmogony pour le pouls du meneur (millisecondes depuis le demarrage, +1 pour ne jamais valoir 0).
 // Avec currentTimeMillis (date), meneurVivant etait toujours faux : Orbiter ne voyait jamais Cosmogony.
 uint64_t maintenantMs() noexcept { return (uint64_t) juce::Time::getMillisecondCounter() + 1; }
@@ -88,6 +98,19 @@ PluginProcessor::PluginProcessor()
     pSel = apvts.getRawParameterValue ("sel");
     pSelCc = apvts.getRawParameterValue ("sel_cc");
     pSelVal = apvts.getRawParameterValue ("sel_val");
+    for (int c = 0; c < nbCourbes; ++c)
+    {
+        const auto n = "c" + juce::String (c + 1) + "_";
+        auto& pc = pCourbes[(size_t) c];
+        pc.cc = apvts.getRawParameterValue (n + "cc");
+        pc.famille = apvts.getRawParameterValue (n + "famille");
+        pc.forme = apvts.getRawParameterValue (n + "forme");
+        pc.mesures = apvts.getRawParameterValue (n + "mesures");
+        pc.base = apvts.getRawParameterValue (n + "base");
+        pc.dose = apvts.getRawParameterValue (n + "dose");
+        courbeCle[(size_t) c] = -1;
+        derniereCc[(size_t) c] = -1;
+    }
 
     instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
     graine = (uint64_t) instance ^ 0x5EEDull;
@@ -138,6 +161,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "sel", 1 }, fr ("CC sélecteur"), false));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "sel_cc", 1 }, fr ("N° de CC"), 0, 127, 20));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "sel_val", 1 }, fr ("Valeur du CC"), 0, 127, 0));
+    // Courbes CC (moteur de Biocycles, droz::courbes) : 4 en facade comme macros, jusqu'a 8.
+    juce::StringArray familles;
+    for (int f = 0; f < droz::courbes::nombreFamilles; ++f)
+        familles.add (fr (droz::courbes::nomFamille (f)));
+    for (int c = 0; c < nbCourbes; ++c)
+    {
+        const auto n = juce::String (c + 1);
+        const auto id = [&] (const char* x) { return juce::ParameterID { "c" + n + "_" + x, 1 }; };
+        l.add (std::make_unique<juce::AudioParameterInt> (id ("cc"), "Courbe " + n + " CC", 0, 127, courbeDefaut (c).cc));
+        l.add (std::make_unique<juce::AudioParameterChoice> (id ("famille"), "Courbe " + n + fr (" famille"), familles, courbeDefaut (c).famille));
+        l.add (std::make_unique<juce::AudioParameterInt> (id ("forme"), "Courbe " + n + " forme", 1, droz::courbes::membresParFamille, 1));
+        l.add (std::make_unique<juce::AudioParameterChoice> (id ("mesures"), "Courbe " + n + " longueur",
+                                                             juce::StringArray { "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, courbeDefaut (c).mesures));
+        l.add (std::make_unique<juce::AudioParameterInt> (id ("base"), "Courbe " + n + " base", 0, 127, 64));
+        l.add (std::make_unique<juce::AudioParameterFloat> (id ("dose"), "Courbe " + n + " dose", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f),
+                                                            0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    }
     return l;
 }
 
@@ -185,6 +225,11 @@ void PluginProcessor::appliquerNote (int note) noexcept
                 p->setValueNotifyingHost (p->convertTo0to1 ((float) o));
             }
             break;
+        case 56: lancerDe (Groupe::rythme, false); break;
+        case 57: lancerDe (Groupe::hauteurs, false); break;
+        case 58: lancerDe (Groupe::timbre, false); break;
+        case 59: lancerDe (Groupe::vie, false); break;
+        case 60: lancerDe (Groupe::tout, true); break;
         default: break;
     }
 }
@@ -295,6 +340,99 @@ void PluginProcessor::envoyerPc (juce::MidiBuffer& midi, int position, int canal
 }
 
 //==============================================================================
+// Courbes CC
+void PluginProcessor::jouerCourbes (int position, double positionNoires, bool lecture) noexcept
+{
+    const int canal = (int) pCanal->load();
+    const int visibles = juce::jlimit (0, nbCourbes, courbesVisibles.load());
+    for (int c = 0; c < nbCourbes; ++c)
+    {
+        const auto& p = pCourbes[(size_t) c];
+        const float dose = p.dose->load() / 100.0f;
+        if (c >= visibles || dose <= 0.0f)
+        {
+            derniereCc[(size_t) c] = -1;
+            continue;
+        }
+        const int famille = (int) p.famille->load(), forme = juce::jlimit (1, droz::courbes::membresParFamille, (int) p.forme->load());
+        const int cle = famille * 16 + forme;
+        auto& courbe = courbes[(size_t) c];
+        if (cle != courbeCle[(size_t) c])
+        {
+            droz::courbes::generer (famille, droz::courbes::membre (famille, forme - 1), courbe);
+            courbeCle[(size_t) c] = cle;
+        }
+        static constexpr double longueurs[5] = { 4.0, 8.0, 16.0, 32.0, 64.0 };
+        const double longueur = longueurs[juce::jlimit (0, 4, (int) p.mesures->load())];
+        const double ph = lecture ? std::fmod (std::max (0.0, positionNoires), longueur) / longueur : (double) phaseCc[(size_t) c].load();
+        phaseCc[(size_t) c] = (float) ph;
+        const float y = courbe.valeur ((float) ph);
+        const int v = juce::jlimit (0, 127, (int) std::lround (p.base->load() + dose * 127.0f * (y - 0.5f)));
+        if (v != derniereCc[(size_t) c].load())
+        {
+            sortie.addEvent (juce::MidiMessage::controllerEvent (canal, juce::jlimit (0, 127, (int) p.cc->load()), v), position);
+            derniereCc[(size_t) c] = v;
+        }
+    }
+}
+
+//==============================================================================
+// Des : chaque groupe a ses plages sures ; petite dose = on bouge autour de la valeur actuelle, grande = on tire dans
+// toute la plage. Deterministe (graine + compteur) : meme suite de des, meme resultat.
+void PluginProcessor::lancerDe (Groupe g, bool grand) noexcept
+{
+    desDemandes.fetch_or ((1u << (int) g) | (grand ? 0x100u : 0u));
+}
+
+void PluginProcessor::appliquerDes (uint32_t demandes)
+{
+    if ((demandes & 0xffu) == 0u)
+        return;
+    const bool grand = (demandes & 0x100u) != 0u;
+    const bool tout = (demandes & (1u << (int) Groupe::tout)) != 0u;
+    const auto veut = [&] (Groupe g) { return tout || (demandes & (1u << (int) g)) != 0u; };
+    droz::courbes::Hasard h ((uint32_t) (graine.load() ^ (graine.load() >> 32)) + 7919u * ++compteurDes);
+    const auto tirer = [&] (const juce::String& id, float lo, float hi, float pasPetit)
+    {
+        auto* p = apvts.getParameter (id);
+        if (p == nullptr)
+            return;
+        const float actuel = p->convertFrom0to1 (p->getValue());
+        float v = grand ? lo + h.suivant() * (hi - lo) : actuel + (h.suivant() * 2.0f - 1.0f) * pasPetit;
+        v = juce::jlimit (lo, hi, v);
+        p->setValueNotifyingHost (p->convertTo0to1 (v));
+    };
+    const auto role = (gen::Role) juce::jlimit (0, gen::nbRoles - 1, (int) pRole->load());
+    if (veut (Groupe::rythme))
+        tirer ("jeu", 0.0f, (float) (gen::jeux (role).size() - 1), 2.0f);
+    if (veut (Groupe::hauteurs))
+    {
+        historique.push_back ({ graine.load(), mutation.load() });
+        if (grand)
+        {
+            graine = gen::hacher (graine.load() + 0x9E37ull + compteurDes);
+            mutation = 0;
+        }
+        else
+            mutation = mutation.load() + 1;
+        if (grand)
+            tirer ("octave", -1.0f, 1.0f, 0.0f);
+    }
+    if (veut (Groupe::timbre))
+        for (int c = 0; c < courbesVisibles.load(); ++c)
+        {
+            const auto n = "c" + juce::String (c + 1) + "_";
+            if (grand)
+                tirer (n + "famille", 0.0f, (float) (droz::courbes::nombreFamilles - 1), 0.0f);
+            tirer (n + "forme", 1.0f, (float) droz::courbes::membresParFamille, grand ? 0.0f : 1.5f);
+            tirer (n + "base", 24.0f, 104.0f, 10.0f);
+            tirer (n + "dose", 10.0f, 70.0f, 10.0f);
+        }
+    if (veut (Groupe::vie))
+        tirer ("vie", 5.0f, 80.0f, 12.0f);
+}
+
+//==============================================================================
 void PluginProcessor::composerMaintenant()
 {
     travailler();
@@ -337,6 +475,7 @@ void PluginProcessor::travailler()
     }
     if (const int c = gardeDemande.exchange (-1); c >= 0)
         garderDans (c);
+    appliquerDes (desDemandes.exchange (0));
     bool rappel = false;
     double bordRappel = -1.0;
     int caseRappel = -1;
@@ -618,6 +757,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             toutCouper (0);
         jouait = false;
         dernierPpq = -1.0;
+        jouerCourbes (0, 0.0, false);
         if (attente && (tableJouee.nb == 0 || attenteChange))
         {
             tableJouee = tableAttente;
@@ -758,6 +898,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const double c = tableJouee.cycle > 0.0 ? tableJouee.cycle : 16.0;
         cycleCourant = (uint32_t) std::max (0.0, std::floor (vers (ppq) / c));
         positionVue = std::fmod (std::max (0.0, vers (ppq)), c);
+        jouerCourbes (0, vers (ppq), true);
         jouait = true;
         dernierPpq = fin;
     }
@@ -810,6 +951,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("graine", juce::String::toHexString ((juce::int64) graine.load()), nullptr);
     state.setProperty ("mutation", (int) mutation.load(), nullptr);
     state.setProperty ("galaxie", galaxie.load(), nullptr);
+    state.setProperty ("page", pageAffichee.load(), nullptr);
+    state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
     state.setProperty ("case_choisie", caseChoisie.load(), nullptr);
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
     juce::ValueTree mems ("MEMOIRES");
@@ -855,6 +998,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         graine = (uint64_t) g.getHexValue64();
     mutation = (uint32_t) juce::jmax (0, static_cast<int> (state.getProperty ("mutation", 0)));
     galaxie = juce::jlimit (0, nbGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
+    pageAffichee = juce::jlimit (0, 3, static_cast<int> (state.getProperty ("page", 0)));
+    courbesVisibles = juce::jlimit (4, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
     caseChoisie = juce::jlimit (0, nbCasesMemoire - 1, static_cast<int> (state.getProperty ("case_choisie", 0)));
     for (int i = 0; i < nbMemoires; ++i)
         ecrireMemoire (i, Memoire {});
