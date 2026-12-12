@@ -2539,8 +2539,21 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 static constexpr int mesures[6] = { 1, 2, 4, 8, 16, 32 };
                 const int64_t dec = decalageDe (n0);
                 const int64_t v0 = std::max<int64_t> (0, n0 - dec);
+                const int64_t L = static_cast<int64_t> (mesures[juce::jlimit (0, 5, static_cast<int> (pDropMontee->load()))]) * N;
                 drop.debut = (v0 / N + 1) * N + dec;
-                drop.fin = drop.debut + static_cast<int64_t> (mesures[juce::jlimit (0, 5, static_cast<int> (pDropMontee->load()))]) * N;
+                drop.fin = drop.debut + L;
+                if (const int arc = jeu->cq.arc; arc > 0)
+                {
+                    // 0.13 (Zomban) : un arc tourne, l'impact tombe sur sa fin (quand il repart), pas a la mesure suivante.
+                    // Montee de la longueur choisie si elle tient, sinon plus courte ; moins d'une demi-montee (ou moins
+                    // d'une mesure) avant la fin : on vise la fin de l'arc suivant.
+                    const int64_t A = static_cast<int64_t> (arc) * N;
+                    int64_t fin = (v0 / A + 1) * A + dec;
+                    if (fin - drop.debut < std::max<int64_t> (N, L / 2))
+                        fin += A;
+                    drop.fin = fin;
+                    drop.debut = std::max (drop.debut, fin - L);
+                }
                 drop.decalAvant = dec;
                 drop.decalApres = dec + ((drop.fin - dec) % (4 * N));
                 drop.numero += 1;

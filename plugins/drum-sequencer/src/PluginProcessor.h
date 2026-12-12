@@ -283,7 +283,7 @@ public:
     std::atomic<float> dropProgression { -1.0f };
     std::atomic<bool> gelEnCours { false };
     std::atomic<int> banqueVue { 0 }; // banque affichee : les notes MIDI 36-51 rappellent ses 16 memoires
-    /** Drop : arme une montee (a la mesure suivante) ; pendant une montee, l'annule. */
+    /** Drop : arme une montee (a la mesure suivante, ou finissant avec l'arc s'il tourne) ; pendant une montee, l'annule. */
     void demanderDrop() noexcept { dropDemande.store (true); }
     /** Vie : applique le curseur Vie et ses details aux reglages et aux calques (interface et audio). */
     static void appliquerVie (double vie, double vieFills, double vieCourbes, dds::Reglages& r, dds::Calques& cq, double& evolution) noexcept;

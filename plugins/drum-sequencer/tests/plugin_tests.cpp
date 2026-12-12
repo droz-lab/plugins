@@ -891,6 +891,29 @@ void testFreezeDrop()
         verifier (b.actives.empty() && ! b.doubleOn && ! b.desordre, "drop : aucune note bloquee",
                   juce::String ((int) b.actives.size()) + (b.doubleOn ? " double" : "") + (b.desordre ? " desordre" : ""));
     }
+    {
+        // 0.13 (Zomban) : un arc de 8 mesures tourne, Drop pendant la 2e mesure : l'impact tombe a la fin de l'arc
+        Banc b (256);
+        b.regler ("humain", 0.0f);
+        b.regler ("arc", 1.0f);              // 8 mesures
+        b.regler ("drop_montee", 1.0f);      // 2 mesures
+        b.regler ("drop_intensite", 3.0f);
+        const int kick = dds::kitDe (b.plugin->reglages()).note[0];
+        b.jouer (mesure + mesure / 2);
+        b.plugin->demanderDrop();
+        b.jouer (mesure / 2 + 8 * mesure);
+        const auto impactA = [&] (int64_t debut) {
+            for (const auto& e : b.onsEntre (debut, debut + 200))
+                if (e.note == kick && e.vel >= 120)
+                    return true;
+            return false;
+        };
+        verifier (impactA (8 * mesure), "drop + arc : l'impact tombe quand l'arc repart (mesure 9)");
+        verifier (! impactA (4 * mesure), "drop + arc : pas d'impact a la fin d'une montee lancee tout de suite");
+        b.tete.joue = false;
+        b.jouer (512);
+        verifier (b.actives.empty() && ! b.doubleOn, "drop + arc : aucune note bloquee");
+    }
 }
 
 /** 0.13 : un drop de Cosmogony (par Boson) declenche celui du Drum Sequencer, impact sur la meme noire. */
