@@ -160,6 +160,7 @@ int main()
     for (int i = 0; i < nb && i < static_cast<int> (sizeof (empreintesPrototype) / sizeof (uint32_t)); ++i)
     {
         dds::Reglages r;
+        r.fillsPrototype = true;
         r.style = i;
         r.graine = 77;
         r.variation = 0.5f;
@@ -174,6 +175,7 @@ int main()
     // 2. Determinisme : memes reglages = meme grille.
     {
         dds::Reglages r;
+        r.fillsPrototype = true;
         r.style = 3;
         r.graine = 4242;
         verifier (jouer (r, {}, 4) == jouer (r, {}, 4), "determinisme", "meme graine, meme lecture");
@@ -190,6 +192,7 @@ int main()
             for (uint32_t g = 1; g < 40; g += 7)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 r.style = i;
                 r.graine = g;
                 dds::Motif a, b;
@@ -223,6 +226,7 @@ int main()
             for (uint32_t g = 1; g < 20; g += 3)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 r.style = i;
                 r.graine = g;
                 dds::Motif a, b;
@@ -242,6 +246,7 @@ int main()
         for (int i = 0; i < nb; ++i)
         {
             dds::Reglages r;
+            r.fillsPrototype = true;
             r.style = i;
             dds::Motif a, b;
             r.intensite = 1;
@@ -264,6 +269,7 @@ int main()
             for (int cfg = 0; cfg < 4; ++cfg, ++k)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 for (int i = 0; i < nb; ++i)
                     if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
                         r.style = i;
@@ -286,6 +292,7 @@ int main()
             for (int cfg = 0; cfg < 6; ++cfg, ++k)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 for (int i = 0; i < nb; ++i)
                     if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
                         r.style = i;
@@ -350,6 +357,7 @@ int main()
             for (int cfg = 0; cfg < 8; ++cfg, ++k)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 for (int i = 0; i < nb; ++i)
                     if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
                         r.style = i;
@@ -398,6 +406,7 @@ int main()
             for (int cfg = 0; cfg < 8; ++cfg, ++k)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 for (int i = 0; i < nb; ++i)
                     if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
                         r.style = i;
@@ -443,6 +452,7 @@ int main()
             for (int cfg = 0; cfg < 3; ++cfg, ++k)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 for (int i = 0; i < nb; ++i)
                     if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
                         r.style = i;
@@ -489,6 +499,7 @@ int main()
     // 5d bis. Courbes vivantes (0.12) : l'energie change l'amplitude, une mesure « Var » joue une variante, rien ne sort de 0-127.
     {
         dds::Reglages r;
+        r.fillsPrototype = true;
         r.graine = 77;
         r.courbesVivantes = 1.0;
         dds::Calques cq;
@@ -536,6 +547,7 @@ int main()
             for (int cfg = 0; cfg < 2; ++cfg, ++k)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 for (int i = 0; i < nb; ++i)
                     if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
                         r.style = i;
@@ -589,6 +601,7 @@ int main()
             for (int cfg = 0; cfg < 2; ++cfg, ++k)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 r.style = F (c.m);
                 r.graine = 77;
                 r.pas = cfg == 1 ? 12 : 16;
@@ -641,6 +654,7 @@ int main()
             for (int cfg = 0; cfg < 2; ++cfg, ++k)
             {
                 dds::Reglages r;
+                r.fillsPrototype = true;
                 r.style = F (c.m);
                 r.graine = 77;
                 r.pas = 16;
@@ -681,6 +695,7 @@ int main()
         for (int i = 0; i < nb; ++i)
         {
             dds::Reglages r;
+            r.fillsPrototype = true;
             r.style = i;
             dds::Calques cq;
             cq.longueurFill = 8;
@@ -706,14 +721,82 @@ int main()
     // 7. Mutation : dose 1 change quelques pistes, dose 5 change la graine.
     {
         dds::Reglages r;
+        r.fillsPrototype = true;
         dds::muter (r, 1, 12345);
         int changees = 0;
         for (int v = 0; v < dds::nbPistes; ++v)
             changees += r.decalage[v] != 0;
         verifier (changees >= 1 && changees <= 2 && r.graine == 1, "mutation dose 1", std::to_string (changees) + " piste(s) changee(s)");
         dds::Reglages r5;
+        r5.fillsPrototype = true;
         dds::muter (r5, 5, 12345);
         verifier (r5.graine != 1, "mutation dose 5", "nouvelle graine " + std::to_string (r5.graine));
+    }
+
+    // 0.13 : fill "batteur" (logique de Patafill) : beaucoup de sons, toms qui descendent, chaque fill different, deterministe
+    {
+        const char* styles[] = { "Rock", "House", "Techno", "Afro house", "Funk", "Drum & bass" };
+        int pistesMin = 99, differents = 0, descend = 0, montent = 0;
+        bool stable = true;
+        for (const char* nom : styles)
+        {
+            dds::Reglages r;
+            for (int i = 0; i < nb; ++i)
+                if (std::strcmp (dds::styleDuRang (i).nom, nom) == 0)
+                    r.style = i;
+            r.graine = 31;
+            dds::Calques cq;
+            cq.modeFill = 2 + 8;
+            cq.longueurFill = 16;
+            for (int q = 0; q < 4; ++q)
+            {
+                cq.fill[q] = q == 3;
+                cq.variation[q] = false;
+            }
+            static dds::Motif a, b;
+            dds::generer (r, a, b, nullptr);
+            const auto kit = dds::kitDe (r);
+            const auto V = dds::batteur::voixDu (kit);
+            bool pistes[dds::nbPistes] {};
+            uint32_t avant = 0;
+            for (int bar = 3; bar < 40; bar += 4)
+            {
+                uint32_t h = 2166136261u;
+                for (int v = 0; v < dds::nbPistes; ++v)
+                    for (int s = 0; s < 16; ++s)
+                    {
+                        const auto c = dds::caseJouee (r, kit, cq, a, b, bar, s, v);
+                        const auto c2 = dds::caseJouee (r, kit, cq, a, b, bar, s, v);
+                        stable = stable && c.x.on == c2.x.on && c.x.vel == c2.x.vel;
+                        if (c.x.on && c.origine == dds::Origine::fill)
+                            pistes[v] = true;
+                        h = (h ^ (c.x.on ? 1u + c.x.vel : 0u)) * 16777619u;
+                    }
+                differents += h != avant;
+                avant = h;
+                // toms : le premier tom joue est-il plus aigu (rang plus petit) que le dernier ?
+                int premier = -1, dernier = -1;
+                for (int s = 0; s < 16; ++s)
+                    for (int i = 0; i < V.nToms; ++i)
+                        if (dds::caseJouee (r, kit, cq, a, b, bar, s, V.toms[i]).x.on)
+                        {
+                            if (premier < 0)
+                                premier = i;
+                            dernier = i;
+                        }
+                if (premier >= 0 && dernier != premier)
+                    (dernier > premier ? descend : montent) += 1;
+            }
+            int n = 0;
+            for (bool p : pistes)
+                n += p;
+            pistesMin = std::min (pistesMin, n);
+        }
+        verifier (pistesMin >= 4, "fill batteur : au moins 4 pistes par style", std::to_string (pistesMin) + " au minimum");
+        verifier (differents >= 50, "fill batteur : chaque fill est un nouveau break", std::to_string (differents) + " sur 60");
+        verifier (descend > montent, "fill batteur : les toms descendent plus souvent qu'ils ne montent",
+                  std::to_string (descend) + " contre " + std::to_string (montent));
+        verifier (stable, "fill batteur : deterministe");
     }
 
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");

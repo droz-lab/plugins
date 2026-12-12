@@ -256,7 +256,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (geste ("dialogue", "Dialogue (inutilise)", 40.0f)); // identifiant garde (stable a vie) ; retire de l'interface en 0.12
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "type_fill", 1 }, "Type de fill",
                                                               juce::StringArray { "Auto (selon le style)", "Type qui tourne", "Caisse", "Toms", "Hats", "Coupure",
-                                                                                  "Percus", "Unisson", "Silence", "Break" }, 0));
+                                                                                  "Percus", "Unisson", "Silence", "Break", "Batteur" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "variations_changent", 1 }, "Variations",
                                                               juce::StringArray { "Fixes", "Changent" }, 1));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "mesure", 1 }, "Mesure",
@@ -363,7 +363,7 @@ Calques calquesDe (const float* val) noexcept
     c.arc = A[juce::jlimit (0, 2, static_cast<int> (val[vArc]))];
     c.arcForme = juce::jlimit (0, 3, static_cast<int> (val[vArcForme]));
     c.arcProfondeur = P[juce::jlimit (0, 3, static_cast<int> (val[vArcProfondeur]))];
-    c.modeFill = juce::jlimit (0, 9, static_cast<int> (val[vTypeFill]));
+    c.modeFill = juce::jlimit (0, 1 + dds::nbTypesFill, static_cast<int> (val[vTypeFill]));
     c.varChangent = val[vVarChangent] > 0.5f;
     return c;
 }
@@ -372,7 +372,7 @@ void calquesEditions (Calques& c, const Editions& ed) noexcept
 {
     c.fillVerrou = ed.fillVerrou != 0;
     c.fillSd = ed.fillSd;
-    c.fillTy = juce::jlimit (0, 7, static_cast<int> (ed.fillTy));
+    c.fillTy = juce::jlimit (0, dds::nbTypesFill - 1, static_cast<int> (ed.fillTy));
     c.varVerrou = ed.varVerrou;
 }
 
@@ -1057,7 +1057,7 @@ void PluginProcessor::fillPrecedent()
 
 juce::String PluginProcessor::typeFillAffiche() const
 {
-    static const char* const noms[] = { "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break" };
+    static const char* const noms[] = { "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break", "Batteur" };
     const auto c = calques();
     int bar = 3;
     if (! c.fillVerrou)
@@ -1072,19 +1072,19 @@ juce::String PluginProcessor::typeFillAffiche() const
             }
     }
     const auto r = reglages();
-    return noms[juce::jlimit (0, 7, dds::descFill (r, dds::kitDe (r), c, bar).ty)];
+    return noms[juce::jlimit (0, dds::nbTypesFill - 1, dds::descFill (r, dds::kitDe (r), c, bar).ty)];
 }
 
 juce::String PluginProcessor::typeFillCase (int q) const
 {
-    static const char* const noms[] = { "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break" };
+    static const char* const noms[] = { "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break", "Batteur" };
     const auto c = calques();
     const int m = hostPlaying.load() ? std::max (0, mesureJouee.load()) : 0;
     int bar = m - (m % 4) + q;
     if (bar < m)
         bar += 4;
     const auto r = reglages();
-    return noms[juce::jlimit (0, 7, dds::descFill (r, dds::kitDe (r), c, bar).ty)];
+    return noms[juce::jlimit (0, dds::nbTypesFill - 1, dds::descFill (r, dds::kitDe (r), c, bar).ty)];
 }
 
 void PluginProcessor::garderVariations()

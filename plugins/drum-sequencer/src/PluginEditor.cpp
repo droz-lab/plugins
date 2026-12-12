@@ -2060,9 +2060,10 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
     fills.setTooltip (fr ("Fills allumés : un break à la fin des mesures marquées « Fill » (chaque fill invente un nouveau break)."));
     fillsAttachment = std::make_unique<ButtonAttachment> (apvts, "fills", fills);
     addAndMakeVisible (fills);
-    typeFill.addItemList ({ "auto (selon le style)", "type qui tourne", "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break" }, 1);
+    typeFill.addItemList ({ "auto (selon le style)", "type qui tourne", "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break", "Batteur" }, 1);
     typeFill.setTooltip (fr ("Chaque fill invente un nouveau break. Auto : type selon le style. Type qui tourne : le type change à chaque fill, "
-                             "voisin du précédent (du plus calme au plus fort). Ou un type fixe."));
+                             "voisin du précédent (du plus calme au plus fort). Ou un type fixe. Batteur : un vrai break qui passe par tout le kit "
+                             "(kick, caisse, toms de l'aigu au grave, hats, percus, ratchets, accents), d'après le moteur de Patafill."));
     typeAttachment = std::make_unique<ComboAttachment> (apvts, "type_fill", typeFill);
     addAndMakeVisible (typeFill);
     longueurFill.addItemList ({ "1 temps", fr ("½ mesure"), fr ("mesure entière") }, 1);
@@ -2989,8 +2990,8 @@ Contenu::Contenu (PluginProcessor& p)
     dropB.setButtonText ("Drop");
     dropB.fondOn = dropB.bordOn = pal::evolution;
     dropB.texteOn = juce::Colour (0xff111111);
-    dropB.setTooltip (fr ("Drop : lance une montée à la mesure suivante (caisse qui se resserre, kick qui s'efface, courbes qui s'ouvrent), "
-                          "une respiration, puis l'impact, qui devient la mesure 1 d'un nouveau cycle. Retombe sur le pattern, ou sur la mémoire armée. "
+    dropB.setTooltip (fr ("Drop : lance une montée à la mesure suivante (caisse qui se resserre, toms et percus qui changent de phrase, kick qui s'efface, courbes qui s'ouvrent). Si un arc tourne, l'impact tombe à la fin de l'arc. Puis "
+                          "une respiration, et l'impact, qui devient la mesure 1 d'un nouveau cycle. Retombe sur le pattern, ou sur la mémoire armée. "
                           "Second appui pendant la montée : annuler. Note MIDI 53 (canal des commandes)."));
     dropB.onClick = [this] { processor.demanderDrop(); };
     addAndMakeVisible (dropB);
