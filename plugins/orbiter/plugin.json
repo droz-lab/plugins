@@ -1,0 +1,13 @@
+{
+  "nom": "Droz Orbiter",
+  "cible": "Orbiter",
+  "code": "Orb1",
+  "type": "instrument",
+  "version": "0.1.0",
+  "auteur": "zomban",
+  "description": "Générateur MIDI du live à rôles (sub, basse, drone, pad, accords, arpège, lead, contrechant) qui suit Cosmogony par Boson et écrit ses parties avec le moteur de Compost. Signé Zomban & Opus.",
+  "famille": "générateur MIDI",
+  "collections": [
+    "JAM"
+  ]
+}

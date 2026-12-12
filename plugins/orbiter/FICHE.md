@@ -1,4 +1,4 @@
-# Fiche : Droz Generator
+# Fiche : Droz Orbiter
 
 <!--
 Signé Zomban & Opus. Proposition complète (Claude Doc) : https://claude.ai/artifact/LiuKM5oH8zruuzWYFKH5jc
@@ -101,8 +101,10 @@ réglage, Octave et Rôle verrouillés par défaut). Notes de commande : 48 Rég
 
 ## Questions ouvertes
 
-- SUPPOSE : un seul plugin à rôles (question 1 de la proposition, réponse recommandée).
-- SUPPOSE : nom « Droz Generator » en attendant le choix du nom d'univers.
-- SUPPOSE : on ne modifie pas le moteur de Compost ; un besoin s'y discute d'abord avec Fx.
-- SUPPOSE : Program Change par scène en option dès la 0.3.
-- SUPPOSE : première sortie publiée en 0.3 avec sub, basse, drone, pad, accords, arpège, lead, contrechant.
+- DÉCIDÉ (Zomban 12/12) : un seul plugin à rôles.
+- DÉCIDÉ (Zomban 12/12) : nom « Droz Orbiter » ; les rôles gardent leurs noms classiques, un petit dessin reliera plus tard les noms stylés.
+- DÉCIDÉ (Zomban 12/12) : nouveaux moteurs dans libs/ ; le moteur de Compost est utilisé tel quel, toute modification est annoncée à Zomban avant.
+- DÉCIDÉ (Zomban 12/12) : Program Change dès la 0.3. Analog Lab V les suit (Bank MSB = playlist, Bank LSB = song, Program = preset) ; Vital les ignore → un CC du générateur pilote un Instrument Selector de Bitwig.
+- DÉCIDÉ (Zomban 12/12) : première sortie publiée en 0.3 avec sub, basse, drone, pad, accords, arpège, lead, contrechant.
+- Anciens générateurs Max for Live (Markov) introuvables : le moteur Markov part de zéro.
+- Interface en onglets autorisée (Zomban 12/12).
