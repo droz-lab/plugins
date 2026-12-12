@@ -1887,6 +1887,77 @@ void PluginProcessor::rappelerMemoire (int i)
     versionAttente.fetch_add (1, std::memory_order_release);
 }
 
+void PluginProcessor::suivreJeu()
+{
+    namespace bo = droz::boson;
+    bo::Jeu j;
+    if (! jeuCosmogony.load() || ! boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! lienJeu.lire (j) || j.numero == 0)
+    {
+        jeuVuValide = false; // au retour de Cosmogony, tout est recopie une fois
+        return;
+    }
+    if (! jeuVuValide)
+        jeuVu = bo::Jeu {}; // premier contact : seul ce que Cosmogony a change par rapport a ses defauts est recopie
+    const bool tout = false;
+    const auto regler = [this] (const char* id, float v) {
+        if (auto* prm = apvts.getParameter (id))
+        {
+            const float n = prm->convertTo0to1 (v);
+            if (std::abs (prm->getValue() - n) > 1.0e-4f)
+                prm->setValueNotifyingHost (n);
+        }
+    };
+    // Gestes : la batterie couvre les bus 1 (kick, caisse), 3 (hats) et 4 (percs) : moyenne de leurs valeurs effectives
+    const auto bus3 = [&] (const bo::Jeu& x, const std::array<float, bo::nbBus>& b, float g) {
+        return (bo::pourBus (x, b, g, 0) + bo::pourBus (x, b, g, 2) + bo::pourBus (x, b, g, 3)) / 3.0f;
+    };
+    const float d = bus3 (j, j.densiteBus, j.densite), c = bus3 (j, j.complexiteBus, j.complexite), sy = bus3 (j, j.symetrieBus, j.symetrie);
+    if (tout || std::abs (d - bus3 (jeuVu, jeuVu.densiteBus, jeuVu.densite)) > 1.0e-3f)
+        regler ("densite", std::round (d * 100.0f));
+    if (tout || std::abs (c - bus3 (jeuVu, jeuVu.complexiteBus, jeuVu.complexite)) > 1.0e-3f)
+        regler ("complexite", std::round (c * 100.0f));
+    if (tout || std::abs (sy - bus3 (jeuVu, jeuVu.symetrieBus, jeuVu.symetrie)) > 1.0e-3f)
+        regler ("symetrie", std::round (sy * 100.0f));
+    // Style : seulement si Cosmogony en impose un (« Chacun le sien » laisse le notre)
+    if (j.styleDS != bo::aucunRang && (tout || j.styleDS != jeuVu.styleDS) && (int) j.styleDS < ddsui::nomsStyles().size()
+        && static_cast<int> (pStyle->load()) != (int) j.styleDS)
+        choisirStyle ((int) j.styleDS);
+    // Swing : 0 = droit (50 %), 1 = double-croche retardee d'un tiers (66,7 %) ; humain 0..1 -> 0..25
+    if (tout || std::abs (j.swing - jeuVu.swing) > 1.0e-3f || j.styleDS != jeuVu.styleDS)
+        regler ("swing", juce::jlimit (50.0f, 75.0f, std::round (50.0f + j.swing * 50.0f / 3.0f)));
+    if (tout || std::abs (j.humain - jeuVu.humain) > 1.0e-3f)
+        regler ("humain", juce::jlimit (0.0f, 25.0f, std::round (j.humain * 25.0f)));
+    // Groove : celui de Cosmogony remplace le groove importe ; « Droit » retire seulement celui qu'il avait pose
+    if ((tout || j.groove != jeuVu.groove) && j.groove < bo::nbGrooves)
+    {
+        if (j.groove == 0)
+        {
+            if (grooveDeCosmo)
+                retirerGroove();
+            grooveDeCosmo = false;
+        }
+        else
+        {
+            const auto& gr = bo::grooves()[(size_t) j.groove];
+            pousserAnnulation();
+            for (int s = 0; s < 16; ++s)
+            {
+                editionsUI.grooveVel[s] = juce::jlimit (-0.6f, 0.4f, gr.force[(size_t) s] - 1.0f);
+                editionsUI.grooveDecal[s] = juce::jlimit (-0.45f, 0.45f, gr.decalage[(size_t) s]);
+            }
+            editionsUI.groove = 1;
+            editionsUI.grooveNotes = 0;
+            editionsUI.grooveDose = 1.0f;
+            std::memset (editionsUI.grooveNom, 0, sizeof (editionsUI.grooveNom));
+            (juce::String ("Cosmogony : ") + gr.nom).copyToUTF8 (editionsUI.grooveNom, sizeof (editionsUI.grooveNom) - 1);
+            publierEditions();
+            grooveDeCosmo = true;
+        }
+    }
+    jeuVu = j;
+    jeuVuValide = true;
+}
+
 void PluginProcessor::synchroniser()
 {
     // historique des breaks : chaque nouveau fill joue (16 au plus)
@@ -1924,6 +1995,12 @@ void PluginProcessor::synchroniser()
         rappelerMemoire (juce::jlimit (0, nbBanques - 1, banqueVue.load()) * 16 + cm);
     if (const int cc = commandeMemoireCosmo.exchange (-1); cc >= 0)
         rappelerMemoire (cc); // case vide : rien ne change
+    if (const int cg = commandeGardeCosmo.exchange (-1); cg >= 0 && cg < nbMemoires)
+    {
+        banquesVisibles = std::max (banquesVisibles.load(), cg / 16 + 1);
+        rangerMemoire (cg);
+    }
+    suivreJeu();
     const int m = memoireBasculee.exchange (-1);
     if (m < 0)
         return;
@@ -2340,6 +2417,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 attenteCosmo = true;
                 cibleCosmo = -1.0;
             }
+            else if (ev.note == (uint8_t) bo::Commande::snapshotGarde)
+                commandeGardeCosmo.store (g * 16 + c); // 0.14 : Cosmogony garde sa scene : on range la notre dans la meme case
             else if (ev.note == (uint8_t) bo::Commande::snapshotTombe)
             {
                 if (! attenteCosmo)
@@ -2969,6 +3048,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("vie_cosmogony", vieCosmogony.load(), nullptr);
     state.setProperty ("tonalite_cosmogony", tonaliteCosmogony.load(), nullptr);
     state.setProperty ("snapshots_cosmogony", snapshotsCosmogony.load(), nullptr);
+    state.setProperty ("jeu_cosmogony", jeuCosmogony.load(), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -3009,6 +3089,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     vieCosmogony = static_cast<bool> (state.getProperty ("vie_cosmogony", true));
     tonaliteCosmogony = static_cast<bool> (state.getProperty ("tonalite_cosmogony", true));
     snapshotsCosmogony = static_cast<bool> (state.getProperty ("snapshots_cosmogony", true));
+    jeuCosmogony = static_cast<bool> (state.getProperty ("jeu_cosmogony", true));
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");

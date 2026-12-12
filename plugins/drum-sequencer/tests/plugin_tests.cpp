@@ -1036,6 +1036,57 @@ void testCosmogony()
         lien.publier (e);
     }
 
+    // 0.14 : le jeu de Cosmogony (zone « jeu ») regle style, swing, humain, groove et gestes ; seul ce qui change est recopie
+    {
+        auto t = e;
+        t.drop = droz::boson::PhaseDrop::aucun;
+        t.mesureImpact = 0.0;
+        lien.publier (t);
+        droz::boson::LienJeu lj;
+        droz::boson::Jeu j;
+        j.numero = 1;
+        lj.publier (j); // valeurs par defaut : rien ne bouge
+        Banc s;
+        s.jouer (512);
+        const auto val = [&] (const char* id) { return s.plugin->apvts.getRawParameterValue (id)->load(); };
+        const float swing0 = val ("swing"), dens0 = val ("densite");
+        s.plugin->synchroniser();
+        verifier (val ("swing") == swing0 && val ("densite") == dens0, "jeu par defaut : rien n'est impose");
+        j.numero = 2;
+        j.swing = 1.0f;
+        j.humain = 0.4f;
+        j.densite = 0.8f;
+        j.styleDS = 6;
+        j.groove = 2;
+        lj.publier (j);
+        s.plugin->synchroniser();
+        verifier (std::abs (val ("swing") - 67.0f) < 0.6f && std::abs (val ("humain") - 10.0f) < 0.6f, "jeu : swing et humain recus",
+                  juce::String (val ("swing")) + " " + juce::String (val ("humain")));
+        verifier (std::abs (val ("densite") - 80.0f) < 0.6f && static_cast<int> (val ("style")) == 6, "jeu : densite et style recus");
+        verifier (s.plugin->editions().groove == 1, "jeu : groove Dilla pose");
+        s.regler ("densite", 30.0f); // retouche locale : tient tant que Cosmogony ne bouge pas la densite
+        s.plugin->synchroniser();
+        verifier (std::abs (val ("densite") - 30.0f) < 0.6f, "retouche locale gardee");
+        j.verrousBus = 0b1101; // bus 1, 3, 4 verrouilles a leur valeur propre
+        j.densiteBus = { 0.2f, 0.5f, 0.2f, 0.2f, 0.5f, 0.5f, 0.5f, 0.5f };
+        lj.publier (j);
+        s.plugin->synchroniser();
+        verifier (std::abs (val ("densite") - 20.0f) < 0.6f, "densite des bus batterie verrouilles", juce::String (val ("densite")));
+        Banc sans;
+        sans.plugin->jeuCosmogony = false;
+        sans.plugin->synchroniser();
+        verifier (sans.plugin->apvts.getRawParameterValue ("swing")->load() == swing0, "jeu de Cosmogony coupe");
+        lj.publier (droz::boson::Jeu {});
+
+        // « Garder partout » : la case 5 de la Galaxy 2 range l'etat dans la memoire B5
+        verifier (! s.plugin->memoire (16 + 4).pleine, "memoire B5 vide avant");
+        lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotGarde, 1, 4, 0.0));
+        s.jouer (512);
+        s.plugin->synchroniser();
+        verifier (s.plugin->memoire (16 + 4).pleine, "garder partout : memoire B5 rangee");
+        lien.publier (e);
+    }
+
     // Cosmogony annule : le drop suivi s'arrete
     e.drop = droz::boson::PhaseDrop::aucun;
     e.mesureImpact = 0.0;

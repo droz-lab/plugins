@@ -65,3 +65,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 - Snapshots de Cosmogony : evenements Boson arme / tombe ; la memoire est preparee a l'arme (aller-retour par synchroniser), puis ppqBascule = position annoncee. Test : memoire A3 pile a la mesure 3 avec une bascule au cycle.
 - Proposition « grille de sceness unique » dans la fiche longue de Cosmogony : en discussion avec Zomban, rien d'autre de fait.
 
+## 2026-12-12 : 0.14, le jeu de Cosmogony
+- Zone Boson « jeu » (libs/droz_live jeu.h, segment DrozBosonJeu1, PR commun 245) lue par synchroniser() (fil de l'interface, 30 Hz) : les parametres sont regles comme par la main (setValueNotifyingHost), seulement quand la valeur de Cosmogony change. Premier contact compare aux defauts de Jeu{}.
+- Commande snapshotGarde (garder partout) : rangerMemoire(banque*16+case), banques visibles agrandies si besoin.
+- Pas encore : effets (bits) et mode Entrer ne sont pas lus par le DS.
+
