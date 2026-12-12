@@ -3002,7 +3002,7 @@ Contenu::Contenu (PluginProcessor& p)
     dropB.setButtonText ("Drop");
     dropB.fondOn = dropB.bordOn = pal::evolution;
     dropB.texteOn = juce::Colour (0xff111111);
-    dropB.setTooltip (fr ("Drop : lance une montée à la mesure suivante (caisse qui se resserre, toms et percus qui changent de phrase, kick qui s'efface, courbes qui s'ouvrent). Si un arc tourne, l'impact tombe à la fin de l'arc. Puis "
+    dropB.setTooltip (fr ("Drop : lance une montée à la mesure suivante (jouée comme un batteur : jeux de caisse, toms, flas, unissons et percus de plus en plus denses, kick qui s'efface, courbes qui s'ouvrent, fin tirée parmi roulement, break, cascade, stop, unisson, hats). Si un arc tourne, l'impact tombe à la fin de l'arc. Puis "
                           "une respiration, et l'impact, qui devient la mesure 1 d'un nouveau cycle. Retombe sur le pattern, ou sur la mémoire armée. "
                           "Second appui pendant la montée : annuler. Note MIDI 53 (canal des commandes)."));
     dropB.onClick = [this] { processor.demanderDrop(); };
@@ -3255,7 +3255,7 @@ Contenu::Contenu (PluginProcessor& p)
             "redescend toute seule ; « Drop » le fait finir en drop.",
             "Régénération : la dose dit combien le groove change (1 = il bouge à peine, 5 = tout neuf, courbes comprises). "
             "L'intensité visée ne s'applique qu'au clic sur Régénérer. K+S, Hats, Percs : régénérer seulement ce groupe, le reste ne bouge pas.\n"
-            "Drop : une montée (1 à 32 mesures) dont chaque mesure change de phrase (roulement, toms, 3-3-2, réponse, trou, break), "
+            "Drop : une montée (1 à 32 mesures) jouée comme un batteur (phrases sur 2 ou 4 mesures, fin variée), "
             "une respiration au choix, puis un impact qui relance le cycle. Si un arc tourne, l'impact tombe à sa fin. Intensité 1 léger, 3 normal, 5 abusé ; « Tournent » les fait monter d'un drop à l'autre.\n"
             "Freeze : fige et boucle la ou les dernières mesures ; le morceau continue derrière et reprend à sa place.",
             "", // memoires / jeu : selon l'onglet

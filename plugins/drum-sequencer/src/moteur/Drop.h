@@ -146,129 +146,169 @@ inline Pas monter (Pas x, bool joue, int v, int s, int N, double t, int I, uint3
 }
 
 //==============================================================================
-// 0.13 (Zomban) : des phrases dans la montee, sans casser son fil. Le fil : la densite de la caisse (monter) monte
-// d'un bout a l'autre de la montee, sans a-coup. Les phrases deplacent ses coups (sur les toms, en 3-3-2, en reponse...).
-// Une phrase s'ecrit sur une unite de 1, 2 ou 4 mesures (4 dans une montee de 8 mesures et plus, 2 a partir de 4) :
-// les toms descendent sur toute l'unite, la reponse repond a l'appel de l'unite, le 3-3-2 se poursuit d'une mesure a
-// l'autre. Toute la montee a un theme (une phrase tiree une fois) ; les unites suivent une forme A A B A : le theme,
-// le theme, un contraste, le theme. La derniere unite finit par un break de batteur ou par le roulement droit.
+// 0.13 (Zomban 2026-12-12) : la montee jouee comme un batteur. Le fil : la densite monte d'un bout a l'autre (depart,
+// force et intensite de monter() gardes). Par-dessus, des jeux de batteur (Jeux.h, 13 jeux en 4 niveaux) remplacent
+// le roulement de caisse : chaque cellule de 2 temps joue un jeu, choisi comme les roles de Patafill selon la place dans
+// la montee (hats, ride et ghosts au debut, caisse, lineaire et paradiddle au milieu, toms, flas et unissons vers la fin).
+// Une phrase s'ecrit sur une unite de 1, 2 ou 4 mesures : un jeu theme sur les cellules paires, un jeu qui se developpe
+// sur les impaires, une relance sur la derniere cellule de l'unite. Les unites suivent A A B A (meme graine pour les A).
+// La fin de la montee (1/2 mesure a 2 mesures) est tiree parmi six fins : roulement, break, cascade de toms, stop,
+// unisson, hats ; le roulement n'est qu'une fin parmi d'autres.
 
-enum Phrase : int { droite, toms, troisTroisDeux, reponse, trou, batteurFin, nbPhrases };
+enum Fin : int { finRoulement, finBreak, finCascade, finStop, finUnisson, finHats, nbFins };
 
 /** Mesures par unite de phrase. */
 inline int mesuresParUnite (int nb) noexcept { return nb >= 8 ? 4 : (nb >= 4 ? 2 : 1); }
 
-inline int phraseTiree (uint32_t sd, int cle, int I, int sauf) noexcept
-{
-    // pas de "batteur" ni de "trou" comme theme : ils restent des ponctuations
-    const double w[nbPhrases] = { 2.0, 2.0 + 0.3 * I, 1.5, 1.5, 0.0, 0.0 };
-    double somme = 0.0;
-    for (int i = 0; i < nbPhrases; ++i)
-        somme += i == sauf ? 0.0 : w[i];
-    double u = hash (static_cast<int64_t> (sd), cle, 1612) * somme;
-    for (int i = 0; i < nbPhrases; ++i)
-        if (i != sauf && (u -= w[i]) < 0.0)
-            return i;
-    return droite;
-}
-
-/** La phrase de l'unite qui contient la mesure k d'une montee de nb mesures. */
-inline int phraseDe (uint32_t sd, int k, int nb, int I) noexcept
+/** Graine de l'unite qui contient la mesure k : les unites A partagent la graine du theme, le B (3e unite sur 4) a la sienne. */
+inline int64_t graineUnite (uint32_t sd, int k, int nb) noexcept
 {
     const int G = mesuresParUnite (nb), nu = std::max (1, (nb + G - 1) / G), u = std::min (k / G, nu - 1);
-    const int theme = phraseTiree (sd, 1, I, -1);
-    if (nu == 1)
-        return hash (static_cast<int64_t> (sd), 1610) < 0.3 + 0.1 * I ? batteurFin : theme;
-    if (u == nu - 1)
-        return hash (static_cast<int64_t> (sd), 1611) < 0.5 ? droite : batteurFin; // la fin : roulement ou break
-    if (u % 4 == 2)
-        return hash (static_cast<int64_t> (sd), u, 1613) < 0.35 ? trou : phraseTiree (sd, 2, I, theme); // le B de A A B A
-    return theme;
+    return static_cast<int64_t> (sd) * 7 + ((nu > 2 && u % 4 == 2) ? 2 : 1);
 }
 
-/** La piste qui recoit le coup de caisse de la montee a la position p d'une unite de Lu pas : 2 = la caisse, -1 = rien,
-    sinon un tom ou une percu. */
-inline int pisteDuCoup (const batteur::Voix& V, int phrase, int p, int Lu, int N, uint32_t sd, int u) noexcept
+inline int finDe (uint32_t sd, int I, const batteur::Voix& V) noexcept
 {
-    const int bt = pasParTemps (N), dernierTemps = Lu - bt;
-    const int nb = V.nToms > 0 ? V.nToms : V.nPercus;
-    const auto voix = [&] (int i) { return V.nToms > 0 ? V.toms[i] : V.percus[i]; };
-    switch (phrase)
-    {
-        case toms:
-            // la deuxieme moitie de l'unite part sur les toms, de l'aigu au grave
-            if (p >= Lu / 2 && nb > 0)
-                return voix (std::clamp ((p - Lu / 2) * nb / std::max (1, Lu - Lu / 2), 0, nb - 1));
-            return 2;
-        case troisTroisDeux:
-        {
-            const int q = p % 8;
-            return (p >= dernierTemps || q == 0 || q == 3 || q == 6) ? 2 : -1;
-        }
-        case reponse:
-            // la caisse appelle sur la premiere moitie de l'unite, toms et percus repondent sur la seconde
-            if (p >= Lu / 2 && nb > 0)
-                return (p / std::max (1, bt / 2)) % 2 == 0 ? 2 : voix (static_cast<int> (hash (static_cast<int64_t> (sd), u, p, 1620) * nb) % nb);
-            return 2;
-        case trou:
-            return p >= dernierTemps ? -1 : 2;
-        default:
-            return 2;
-    }
+    const double w[nbFins] = { 0.8, 2.0, (V.nToms + V.nPercus) > 0 ? 1.4 : 0.0, I >= 2 ? 1.0 : 0.4, 1.2, 1.0 };
+    double somme = 0.0;
+    for (double x : w)
+        somme += x;
+    double u = hash (static_cast<int64_t> (sd), 1630) * somme;
+    for (int i = 0; i < nbFins; ++i)
+        if ((u -= w[i]) < 0.0)
+            return i;
+    return finBreak;
 }
 
-/** Applique la phrase de l'unite a ce que monter() a fait de la piste v (x0 : le pas avant la montee). */
+/** Longueur de la fin en pas. */
+inline int pasDeFin (int nb, int I, int N) noexcept { return nb >= 8 ? 2 * N : (nb >= 2 || I >= 4 ? N : N / 2); }
+
+/** Les pistes que la couche de batteur tient pendant la montee : caisse, ghost, toms, clap, et les percus qu'elle joue. */
+inline bool tenue (const batteur::Voix& V, int v) noexcept
+{
+    if (v == 2 || v == 3 || v == V.clap)
+        return true;
+    for (int i = 0; i < V.nToms; ++i)
+        if (V.toms[i] == v)
+            return true;
+    return false;
+}
+
+inline Pas frappeVers (const jeux::Frappe& F, int v, double echelle) noexcept
+{
+    for (int i = 0; i < F.n; ++i)
+        if (F.piste[i] == v)
+            return note (borne (F.vel[i] * echelle, 1.0, 127.0), 100, 4, static_cast<uint8_t> (std::clamp (F.roll[i], 1, 4)));
+    return Pas {};
+}
+
+/** La montee de batteur, appliquee a ce que monter() a fait de la piste v (x0 : le pas avant la montee). */
 inline Pas phraser (const Reglages& R, const Kit& K, Pas x, const Pas& x0, bool joue0, int v, int s, int N, double t, const Temps& T, int crash) noexcept
 {
+    (void) x0;
+    (void) joue0;
     if (v >= nbPistes || v == crash)
         return x;
     const int I = std::clamp (T.intensite, 1, 5);
-    const int ph = phraseDe (T.sd, T.mesure, T.nbMesures, I);
-    if (ph == droite)
-        return x;
+    static constexpr double depart[5] = { 0.82, 0.6, 0.32, 0.18, 0.0 }, force[5] = { 0.62, 0.7, 0.79, 0.89, 1.0 };
+    const double d = depart[I - 1];
+    if (t < d)
+        return x; // avant le depart, la montee ne fait que retenir le groove (comme avant)
+    const double w = (t - d) / std::max (1.0e-6, 1.0 - d);
+    const double echelle = 0.75 + 0.25 * force[I - 1] / force[2];
     const auto V = batteur::voixDu (K);
-    const int bt = pasParTemps (N);
-    const int G = mesuresParUnite (T.nbMesures), u = T.mesure / G;
-    const bool derniereMesureUnite = T.mesure % G == G - 1 || T.mesure == T.nbMesures - 1;
-    if (ph == batteurFin)
+    const int bt = pasParTemps (N), Lc = 2 * bt;
+    const int nb = std::max (1, T.nbMesures), k = std::clamp (T.mesure, 0, nb - 1);
+    const int64_t g = static_cast<int64_t> (k) * N + s, Ltot = static_cast<int64_t> (nb) * N;
+    const int zone = pasDeFin (nb, I, N);
+    const double cx = borne (R.complexite, 0.0, 1.0);
+    const int64_t sdU = graineUnite (T.sd, k, nb);
+    // les percus que la montee joue sont tenues elles aussi
+    const auto percuTenue = [&] {
+        if (V.nPercus == 0)
+            return false;
+        const int p1 = V.percus[static_cast<int> (hash (sdU, 1711) * V.nPercus) % V.nPercus];
+        const int p2 = V.percus[static_cast<int> (hash (sdU, 1712) * V.nPercus) % V.nPercus];
+        return v == p1 || v == p2;
+    };
+    const double niveauF = borne (std::pow (w, 0.75) * (0.65 + 0.1 * I), 0.0, 0.999);
+    const int niveau = static_cast<int> (niveauF * 4);
+
+    if (g >= Ltot - zone)
     {
-        // l'unite finit en break de batteur (sur sa derniere mesure), de plus en plus long et fort avec l'intensite
-        const int FL = I >= 4 ? N / 2 : bt;
-        if (! derniereMesureUnite || s < N - FL)
-            return x;
-        Reglages r2 = R;
-        r2.energie = borne (0.4 + 0.12 * I + 0.3 * t, 0.0, 1.0);
-        r2.complexite = borne (R.complexite + 0.1 * I, 0.0, 1.0);
-        Pas out;
-        const double fr = (s - (N - FL)) / static_cast<double> (FL);
-        const auto sdF = static_cast<int64_t> (T.sd) * 131 + u * 7 + 3;
-        if (batteur::jouer (r2, K, sdF, v, s, N, FL, fr, joue0 ? x0 : Pas {}, out) == 0)
-            return x;
-        if (v == 0 && ! x.on && I <= 2)
-            out.on = false; // aux intensites douces le kick ne revient pas dans la montee
-        return out;
+        const int fin = finDe (T.sd, I, V);
+        const int z = static_cast<int> (g - (Ltot - zone)); // pas dans la fin
+        const double fz = z / static_cast<double> (zone);
+        const int64_t sdF = static_cast<int64_t> (T.sd) * 13 + 5;
+        switch (fin)
+        {
+            case finRoulement:
+                if (v == 3 || (tenue (V, v) && v != 2))
+                    return Pas {};
+                return x; // la caisse de monter() roule
+            case finStop:
+            {
+                // tout s'arrete : un coup kick + tom grave au debut, deux ghosts pour relancer juste avant l'impact
+                jeux::Frappe F;
+                if (z == 0)
+                    F = jeux::frapper ('+', V, 0.8, sdF, z, crash);
+                else if (z >= zone - 2)
+                    F = jeux::frapper ('s', V, 0.5, sdF, z, crash);
+                return frappeVers (F, v, echelle);
+            }
+            case finHats:
+            {
+                if (v == 0 || tenue (V, v))
+                    return Pas {};
+                const auto F = jeux::frapper (jeux::symbole (jeux::iHats, std::min (3, 2 + static_cast<int> (fz * 2)), z, bt), V, 0.5 + 0.5 * fz, sdF, z, crash);
+                const Pas p = frappeVers (F, v, echelle);
+                return p.on ? p : (v == 4 ? Pas {} : x);
+            }
+            default:
+            {
+                // break, cascade, unisson : la fin tient toutes les pistes
+                int idee = fin == finCascade ? jeux::iCascade : (fin == finUnisson ? jeux::iUnisson : -1);
+                if (idee < 0)
+                {
+                    static constexpr int B[] = { jeux::iParadiddle, jeux::iFlas, jeux::iCascade, jeux::i332, jeux::iLineaire, jeux::iUnisson, jeux::iClap };
+                    idee = B[static_cast<int> (hash (sdF, z / Lc, 1641) * 7) % 7];
+                    if (idee == jeux::iClap && V.clap < 0)
+                        idee = jeux::iRoulement;
+                }
+                auto F = jeux::frapper (jeux::symbole (idee, I <= 2 ? 2 : 3, z, bt), V, 0.6 + 0.4 * fz, sdF, z, crash);
+                const double a = jeux::accent (sdF, z, bt);
+                for (int i = 0; i < F.n; ++i)
+                    F.vel[i] = borne (F.vel[i] + a, 20.0, 127.0);
+                return frappeVers (F, v, echelle);
+            }
+        }
     }
-    // les autres phrases deplacent les coups de caisse de la montee, a leur place dans l'unite
-    const Pas g = monter (Pas {}, false, 2, s, N, t, I, T.sd, crash);
-    if (! g.on)
-        return x;
-    const int Lu = G * N, p = (T.mesure % G) * N + s;
-    const int cible = pisteDuCoup (V, ph, p, Lu, N, T.sd, u);
-    if (v == 2)
+
+    // le corps de la montee : cellules de jeux, phrase sur l'unite
+    const int G = mesuresParUnite (nb);
+    const int p = (k % G) * N + s, j = p / Lc, nbC = std::max (1, G * N / Lc);
+    const double tU = static_cast<double> ((k / G) * G) / nb;
+    const double wU = borne ((tU - d) / std::max (1.0e-6, 1.0 - d), 0.0, 1.0);
+    int idee;
+    if (j == nbC - 1 && nbC > 1)
+        idee = jeux::choisir (sdU, 50, std::max (0.7, wU + 0.3), cx, V, -1); // relance
+    else if (j % 2 == 0)
+        idee = jeux::choisir (sdU, 0, 0.5, cx, V, jeux::iHats); // theme
+    else
+        idee = jeux::choisir (sdU, 10 + j, 0.15 + 0.7 * wU, cx, V, -1); // developpement
+    auto F = jeux::frapper (jeux::symbole (idee, niveau, p, bt), V, w, sdU, p, crash);
+    const double a = jeux::accent (sdU, p, bt);
+    for (int i = 0; i < F.n; ++i)
     {
-        if (cible != 2)
-            x.on = false;
-        else if (ph == troisTroisDeux && p < Lu - bt)
-            x.vel = static_cast<uint8_t> (std::min (127, x.vel + 14)); // accents 3-3-2
-        return x;
+        F.vel[i] = borne (F.vel[i] + a, 20.0, 127.0);
+        if (F.roll[i] == 1 && F.piste[i] != 0 && hash (sdU, p, 1731) < (0.03 + 0.2 * cx) * (0.3 + w))
+            F.roll[i] = 2; // ratchets
     }
-    if (v == cible)
-    {
-        Pas n = g;
-        n.roll = 1;
-        n.vel = static_cast<uint8_t> (std::min (127, g.vel + 6));
-        return n;
-    }
+    const Pas coup = frappeVers (F, v, echelle);
+    if (coup.on)
+        return coup;
+    if (tenue (V, v) || percuTenue())
+        return Pas {};
     return x;
 }
 

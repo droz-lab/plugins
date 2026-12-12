@@ -880,8 +880,16 @@ void testFreezeDrop()
         };
         const auto souffle = b.onsEntre (2 * mesure + 3 * mesure / 4 + 500, 3 * mesure);
         verifier (souffle.empty(), "drop : respiration d'un temps avant l'impact", juce::String ((int) souffle.size()) + " notes dans le trou");
-        verifier (compte (caisse, 2 * mesure, 2 * mesure + 3 * mesure / 4) > compte (caisse, 0, mesure),
-                  "drop : la caisse se resserre pendant la montee");
+        // 0.13 : la montee est jouee en jeux de batteur (la fin peut etre un stop) : elle joue, et autre chose que le groove
+        const auto notes = [&] (int64_t de, int64_t a) {
+            std::vector<int> n;
+            for (const auto& e : b.onsEntre (de, a))
+                n.push_back (static_cast<int> ((e.sample - de) / 64) * 128 + e.note);
+            return n;
+        };
+        verifier (! b.onsEntre (mesure, 2 * mesure + 3 * mesure / 4).empty() && notes (2 * mesure, 3 * mesure - mesure / 4) != notes (0, mesure - mesure / 4),
+                  "drop : la montee joue autre chose que le groove");
+        (void) caisse;
         bool impact = false;
         for (const auto& e : b.onsEntre (3 * mesure, 3 * mesure + 200))
             impact = impact || (e.note == kick && e.vel >= 120);

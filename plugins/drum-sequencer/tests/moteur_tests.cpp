@@ -800,20 +800,32 @@ int main()
         verifier (stable, "fill batteur : deterministe");
     }
 
-    // 0.13 : phrases de montee sur plusieurs mesures, un theme pour toute la montee (A A B A)
+    // 0.13 : montee de batteur : unites de 2 ou 4 mesures, A A B A (les A partagent leur graine), fins variees
     {
         bool unites = true, theme = true;
-        for (uint32_t sd = 1; sd < 60; ++sd)
+        int fins[dds::drop::nbFins] {};
+        const auto V = dds::batteur::voixDu (dds::kitDu (dds::styleDuRang (0)));
+        for (uint32_t sd = 1; sd < 200; ++sd)
+        {
+            ++fins[dds::drop::finDe (sd, 3, V)];
             for (int nb : { 4, 8, 16, 32 })
             {
                 const int G = dds::drop::mesuresParUnite (nb);
                 for (int k = 0; k < nb; ++k)
-                    unites = unites && dds::drop::phraseDe (sd, k, nb, 3) == dds::drop::phraseDe (sd, (k / G) * G, nb, 3);
-                if (nb / G >= 3)
-                    theme = theme && dds::drop::phraseDe (sd, 0, nb, 3) == dds::drop::phraseDe (sd, G, nb, 3);
+                    unites = unites && dds::drop::graineUnite (sd, k, nb) == dds::drop::graineUnite (sd, (k / G) * G, nb);
+                if (nb / G >= 4)
+                    theme = theme && dds::drop::graineUnite (sd, 0, nb) == dds::drop::graineUnite (sd, G, nb)
+                            && dds::drop::graineUnite (sd, 0, nb) != dds::drop::graineUnite (sd, 2 * G, nb)
+                            && dds::drop::graineUnite (sd, 0, nb) == dds::drop::graineUnite (sd, 3 * G, nb);
             }
+        }
+        int sortes = 0;
+        for (int n : fins)
+            sortes += n > 0;
         verifier (unites, "montee : une phrase tient toute son unite (2 ou 4 mesures)");
-        verifier (theme, "montee : les deux premieres unites jouent le meme theme");
+        verifier (theme, "montee : forme A A B A");
+        verifier (sortes == dds::drop::nbFins && fins[dds::drop::finRoulement] < 40, "montee : six fins, le roulement minoritaire",
+                  std::to_string (fins[dds::drop::finRoulement]) + " roulements sur 199");
     }
 
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");

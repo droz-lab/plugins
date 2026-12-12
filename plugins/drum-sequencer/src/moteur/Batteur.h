@@ -54,6 +54,10 @@ inline Voix voixDu (const Kit& kit) noexcept
     return V;
 }
 
+} // namespace dds::batteur
+#include "Jeux.h"
+namespace dds::batteur
+{
 /** Ce que joue le pas s d'un fill : un role, sa piste, et ce qui l'accompagne. */
 struct Coup
 {
@@ -221,6 +225,15 @@ inline int jouer (const Reglages& r, const Kit& kit, int64_t sd, int v, int s, i
         fr = (s - debut) / static_cast<double> (FL);
     }
     const Voix V = voixDu (kit);
+    // 0.13 (Zomban) : six fois sur dix, le break enchaine des jeux de batteur (Jeux.h) ; sinon, coup par coup a la Patafill
+    if (hash (sd, 0, 92) < 0.6)
+    {
+        const auto F = jeux::pasFill (r, V, sd, s, N, FL, fr, V.crash >= 0 ? V.crash : 6);
+        for (int i = 0; i < F.n; ++i)
+            if (F.piste[i] == v)
+                out = note (F.vel[i], 100, 5, static_cast<uint8_t> (std::clamp (F.roll[i], 1, 4)));
+        return 1;
+    }
     const double force = borne (r.energie, 0.0, 1.0);
     const Coup c = coup (r, V, sd, N, s, FL, fr, force);
     const auto mk = [] (double vel, int roll = 1) { return note (vel, 100, 5, static_cast<uint8_t> (std::clamp (roll, 1, 4))); };
