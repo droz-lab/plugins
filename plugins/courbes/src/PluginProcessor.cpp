@@ -462,6 +462,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     hote.preparer (sampleRate, samplesPerBlock);
     phaseTon = 0.0;
     ecoute.reset (sr, 20.0f);
+    facteurCosmo.reset (sr, 80.0f);
+    facteurCosmo.snap (1.0f);
     ton.reset (sr, 1.5f);
     ecoute.snap (pEcoute->load() > 0.5f ? 1.0f : 0.0f);
     ton.snap (0.0f);
@@ -807,8 +809,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         buffer.clear();
 
     // Notes recues : gardees pour la chaine hebergee, avant d'ajouter nos CC.
+    // 0.9.2 : un Program Change charge un ensemble (sur le fil de l'interface) ; il n'est pas transmis a la chaine.
     midiEntree.clear();
-    midiEntree.addEvents (midi, 0, numSamples, 0);
+    for (const auto meta : midi)
+    {
+        const auto msg = meta.getMessage();
+        if (msg.isProgramChange())
+        {
+            const int p = msg.getProgramChangeNumber();
+            programmeCourant.store (p);
+            programmeDemande.store (p);
+        }
+        else if (meta.samplePosition < numSamples)
+            midiEntree.addEvent (msg, meta.samplePosition);
+    }
 
     // Notes recues (pour le depart "Note"), relevees avant d'ajouter nos CC.
     std::array<int, 64> notes {};
@@ -816,6 +830,25 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (const auto meta : midi)
         if (meta.getMessage().isNoteOn() && nbNotes < static_cast<int> (notes.size()))
             notes[static_cast<size_t> (nbNotes++)] = meta.samplePosition;
+
+    // Cosmogony (Boson) : facteur d'ouverture des courbes, lisse sur le bloc (rampe de cosmoF0 a cosmoF1).
+    float cosmoF0 = 1.0f, cosmoF1 = 1.0f;
+    {
+        const int s = suitEnergie.load();
+        const bool entendu = s > 0 && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (cosmo);
+        cosmogonyEntendu = entendu;
+        float cible = 1.0f;
+        if (entendu)
+        {
+            const float e = s == 1 ? cosmo.energie : cosmo.energieBus[static_cast<size_t> (juce::jlimit (0, droz::boson::nbBus - 1, s - 2))];
+            cible = std::isfinite (e) ? juce::jlimit (0.2f, 1.8f, 0.2f + 1.6f * e) : 1.0f;
+        }
+        facteurCosmo.setTarget (cible);
+        cosmoF0 = facteurCosmo.current();
+        for (int k = 0; k < numSamples; ++k)
+            facteurCosmo.next();
+        cosmoF1 = facteurCosmo.current();
+    }
 
     // Position dans le temps : celle du DAW. A l'arret, le plugin ne joue pas.
     double bpm = 120.0, ppq = 0.0, npm = 4.0;
@@ -1061,6 +1094,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 v.fondu = juce::jmin (1.0, v.fondu + pasFondu);
             }
             brut = courbes::tilter (brut, v.tilt.next()) * energieEco;
+            // Cosmogony : energie 50 % = courbe telle quelle ; plus haut elle s'ouvre, plus bas elle se referme.
+            brut = juce::jmin (1.0f, brut * (cosmoF0 + (cosmoF1 - cosmoF0) * static_cast<float> (i) / static_cast<float> (juce::jmax (1, numSamples))));
             const float lo = v.bas.next(), hi = v.haut.next();
             v.sortie.setTarget (lo + (hi - lo) * brut);
             v.valeur = v.sortie.next();
@@ -1698,7 +1733,11 @@ void PluginProcessor::chargerEnsemble (const juce::ValueTree& ensemble, const ju
     noterPourAnnuler();
     auto copie = ensemble.createCopy();
     copie.setProperty ("ensemble", true, nullptr);
+    const int avant = nbCourbes.load(); // 0.9.2 : on garde le nombre de courbes ouvertes
     lireEtat (copie, false, true);
+    nbCourbes = juce::jlimit (1, nombreOnglets, avant);
+    for (int t = 0; t < avant; ++t)
+        visible[static_cast<size_t> (t)] = true;
     const juce::ScopedLock sl (verrouInterface);
     nomEnsemble = nom;
 }
@@ -1844,13 +1883,15 @@ void PluginProcessor::chargerEnsembleUsine (int i)
         return;
     const auto& ens = liste[static_cast<size_t> (i)];
     noterPourAnnuler();
+    const int avant = nbCourbes.load(); // 0.9.2 : on garde le nombre de courbes ouvertes (demande Zomban)
     lireEtat (etatInitial.createCopy(), false, true);
     const auto regler = [this] (const juce::String& pid, float v)
     {
         if (auto* q = apvts.getParameter (pid))
             q->setValueNotifyingHost (q->convertTo0to1 (v));
     };
-    const int nb = juce::jlimit (1, nombreOnglets, static_cast<int> (ens.courbes.size()));
+    const int k = juce::jmax (1, static_cast<int> (ens.courbes.size()));
+    const int nb = juce::jlimit (1, nombreOnglets, avant);
     nbCourbes = nb;
     if (ens.mode >= 0)
         appliquerModeEvolution (ens.mode);
@@ -1858,11 +1899,13 @@ void PluginProcessor::chargerEnsembleUsine (int i)
     {
         if (i == 0)
             break; // Depart neutre : la courbe de depart, sans rien regler
-        const auto& c = ens.courbes[static_cast<size_t> (t)];
-        const auto r = courbes::membre (c.famille, c.membre);
+        // Plus de courbes ouvertes que dans l'ensemble : on reprend ses courbes, avec un autre membre de la famille.
+        const auto& c = ens.courbes[static_cast<size_t> (t % k)];
+        const int m = (c.membre + t / k) % courbes::membresParFamille;
+        const auto r = courbes::membre (c.famille, m);
         courbes::Courbe forme;
         courbes::generer (c.famille, r, forme);
-        setCourbe (t, forme, c.famille, c.membre, r);
+        setCourbe (t, forme, c.famille, m, r);
         setSeed (t, { forme, c.famille, r, {} });
         visible[static_cast<size_t> (t)] = true;
         // Les 7 ensembles de la 0.7 allumaient l'evolution partout ; les autres aussi (sauf Depart neutre).
@@ -1885,12 +1928,58 @@ void PluginProcessor::chargerEnsembleUsine (int i)
     regler ("eco_densite", ens.densite);
     for (int t = 0; t < nombreOnglets; ++t)
         regler (id (t, "mute"), 0.0f);
+    programmeCourant = i;
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
     const juce::ScopedLock sl (verrouInterface);
     nomEnsemble = juce::String::fromUTF8 (ens.nom);
 }
 
+void PluginProcessor::setCurrentProgram (int p)
+{
+    p = juce::jlimit (0, nombreProgrammes - 1, p);
+    // Le DAW redonne souvent le programme en cours en rouvrant un projet : on ne recharge rien dans ce cas.
+    if (p == programmeCourant.exchange (p))
+        return;
+    programmeDemande.store (p);
+}
+
+const juce::String PluginProcessor::getProgramName (int p)
+{
+    const auto usine = nomsEnsemblesUsine();
+    if (p >= 0 && p < usine.size())
+        return usine[p];
+    const int k = p - usine.size();
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        const auto liste = listeEnsembles();
+        if (k >= 0 && k < liste.size())
+            return liste[k].getFileNameWithoutExtension();
+    }
+    return juce::String::fromUTF8 ("Mes ensembles ") + juce::String (k + 1);
+}
+
+bool PluginProcessor::chargerProgramme (int p)
+{
+    const int usine = nomsEnsemblesUsine().size();
+    if (p >= 0 && p < usine)
+    {
+        chargerEnsembleUsine (p);
+        return true;
+    }
+    const auto liste = listeEnsembles();
+    const int k = p - usine;
+    if (k < 0 || k >= liste.size() || ! ouvrirEnsemble (liste[k]))
+        return false;
+    programmeCourant = p;
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+    return true;
+}
+
 void PluginProcessor::timerCallback()
 {
+    if (const int p = programmeDemande.exchange (-1); p >= 0)
+        chargerProgramme (p);
+
     // Annuler : un instantane quand quelque chose a change, jamais pendant un geste a la souris.
     if (++tictac % 4 == 0 && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
         noterPourAnnuler();
@@ -2125,9 +2214,11 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("insectes", insectes.load(), nullptr);
     state.setProperty ("panneau_evolution", panneauEvolution.load(), nullptr);
     state.setProperty ("nb_courbes", nbCourbes.load(), nullptr);
+    state.setProperty ("programme", programmeCourant.load(), nullptr);
     state.setProperty ("mode_evolution", modeEvolution.load(), nullptr);
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
+    state.setProperty ("suit_cosmogony", suitEnergie.load(), nullptr);
     state.setProperty ("tiroirs", tiroirs.load(), nullptr);
     {
         juce::String solos;
@@ -2150,6 +2241,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
             state.removeProperty (nom, nullptr);
         // Les sorties automatisables bougent toutes seules pendant la lecture : ni dans un ensemble, ni dans l'annulation.
         state.removeProperty ("sorties_auto", nullptr);
+        state.removeProperty ("suit_cosmogony", nullptr);
         state.removeProperty ("tiroirs", nullptr);
         for (int i = state.getNumChildren(); --i >= 0;)
             if (state.getChild (i).getProperty ("id").toString().startsWith ("sortie_"))
@@ -2300,6 +2392,8 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         state.setProperty ("nb_courbes", ouvertes, nullptr);
     }
     nbCourbes = juce::jlimit (1, nombreOnglets, static_cast<int> (state.getProperty ("nb_courbes", 1)));
+    if (! garderRoutage && state.hasProperty ("programme"))
+        programmeCourant = juce::jlimit (0, nombreProgrammes - 1, static_cast<int> (state.getProperty ("programme")));
     modeEvolution = juce::jlimit (-1, 8, static_cast<int> (state.getProperty ("mode_evolution", -1)));
     if (! ensemble)
         iterationsVisibles = juce::jlimit (1, 8, static_cast<int> (state.getProperty ("iterations_visibles", 4)));
@@ -2336,7 +2430,9 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         ongletAffiche = juce::jlimit (0, nombreOnglets - 1, static_cast<int> (state.getProperty ("onglet_affiche", 0)));
         insectes = static_cast<bool> (state.getProperty ("insectes", true));
         sortiesAutomatisables = static_cast<bool> (state.getProperty ("sorties_auto", false));
-        tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0101));
+        suitEnergie = juce::jlimit (0, 9, static_cast<int> (state.getProperty ("suit_cosmogony", 0)));
+        // 0.9.2 : la carte Sortie CC ne se rouvre pas toute seule avec le projet (elle s'ouvre par son icone).
+        tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0100)) & ~0b0010;
         panneauEvolution = static_cast<bool> (state.getProperty ("panneau_evolution", true));
     }
     graineEvolution = static_cast<uint32_t> (static_cast<juce::int64> (state.getProperty ("graine_evolution", 12345)));

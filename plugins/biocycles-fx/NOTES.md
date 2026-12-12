@@ -13,6 +13,8 @@ chargee dedans, pilotee par les courbes de Biocycles.
   `BIOCYCLES_FX=1` (voir `Variante.h`). Entree audio, sortie de la chaine a la place du son d'origine, son tel quel sans
   chaine. Meme numero de version que Biocycles pour dire qu'ils vont ensemble.
 
+- v0.9.2 (2026-12-11) : suit Biocycles 0.9.2 (memes sources).
+
 ## Decisions et lecons
 
 - 2026-12-09/11 : Zomban choisit un deuxieme plugin plutot que de transformer Biocycles en effet : l'instrument garde

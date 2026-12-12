@@ -3,6 +3,7 @@
 #include <droz/courbes/courbe.h>
 #include <droz/courbes/ecosysteme.h>
 #include <droz/osc.h>
+#include <droz/pulsar.h>
 #include <droz/univers.h>
 
 #include <cmath>
@@ -211,6 +212,41 @@ int main()
         VERIFIE (! a.meneurVivant (13000));
         a.quitterMeneur (777);
         VERIFIE (! a.meneurVivant (10500));
+    }
+
+    { // Pulsar : Rec, la main bouge pendant 2 mesures, ca boucle
+        using namespace droz::pulsar;
+        Pulsar p;
+        double pos = 1.0;
+        auto bloc = [&] (float main) { const float v = p.avancer (pos, pos + 0.25, 4.0, main); pos += 0.25; return v; };
+        p.rec();
+        while (pos < 4.0) bloc (0.9f);
+        VERIFIE (p.etat() == Phase::attente);
+        while (pos < 12.0) bloc ((float) ((pos - 4.0) / 8.0)); // rampe de 0 a 1 sur 2 mesures
+        VERIFIE (p.etat() == Phase::boucle);
+        VERIFIE (p.nbPoints() == 2 * pointsParMesure);
+        // Rejoue la rampe : a la noire 16 (= 4 + 12, milieu de la boucle suivante) on retrouve ~0.5
+        VERIFIE (std::abs (p.valeurA (16.0, 4.0) - 0.5f) < 0.02f);
+        VERIFIE (std::abs (p.valeurA (8.0, 4.0) - 0.5f) < 0.02f);
+        const float joue = p.avancer (14.0, 14.25, 4.0, 0.0f);
+        VERIFIE (std::abs (joue - 0.28f) < 0.03f); // la boucle, pas la main
+        p.main (true);
+        VERIFIE (p.avancer (14.25, 14.5, 4.0, 0.7f) == 0.7f); // la main tenue a la priorite
+        p.main (false);
+        // Determinisme : meme position, meme valeur
+        VERIFIE (p.valeurA (21.3, 4.0) == p.valeurA (21.3, 4.0));
+        // Arret tot : Rec pendant l'enregistrement garde des mesures entieres
+        Pulsar q; q.longueur (8); double t = 0.0;
+        q.rec();
+        while (t < 5.0) { q.avancer (t, t + 0.25, 4.0, 0.3f); t += 0.25; }
+        q.rec();
+        q.avancer (t, t + 0.25, 4.0, 0.3f);
+        VERIFIE (q.etat() == Phase::boucle && q.longueur() == 2);
+        // Recharge
+        Pulsar r; r.charger (p.points().data(), 2, 4.0);
+        VERIFIE (std::abs (r.valeurA (8.0, 4.0) - p.valeurA (8.0, 4.0)) < 1.0e-6f);
+        r.effacer();
+        VERIFIE (r.avancer (0.0, 0.25, 4.0, 0.42f) == 0.42f);
     }
 
     if (echecs == 0)

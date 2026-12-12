@@ -22,3 +22,9 @@ add_executable(fx fx.cpp)
 target_link_libraries(fx PRIVATE DrozBiocyclesFx droz::dsp)
 target_compile_definitions(fx PRIVATE $<TARGET_PROPERTY:DrozBiocyclesFx,COMPILE_DEFINITIONS>)
 target_include_directories(fx PRIVATE $<TARGET_PROPERTY:DrozBiocyclesFx,INCLUDE_DIRECTORIES>)
+
+# Cosmogony : l'energie publiee par Boson ouvre ou referme les courbes.
+add_executable(cosmogony cosmogony.cpp)
+target_link_libraries(cosmogony PRIVATE DrozCourbes droz::dsp)
+target_compile_definitions(cosmogony PRIVATE $<TARGET_PROPERTY:DrozCourbes,COMPILE_DEFINITIONS>)
+target_include_directories(cosmogony PRIVATE $<TARGET_PROPERTY:DrozCourbes,INCLUDE_DIRECTORIES>)

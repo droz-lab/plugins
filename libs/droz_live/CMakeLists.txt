@@ -1,5 +1,5 @@
 # Briques du live, C++ pur, sans JUCE : Boson (etat commun et evenements entre plugins, en memoire partagee),
-# OSC minimal, dossier de live (Universe), moteur de courbes de Biocycles.
+# OSC minimal, dossier de live (Universe), moteur de courbes de Biocycles, Pulsar (gestes enregistres qui bouclent).
 add_library(droz_live STATIC src/lien.cpp src/univers.cpp)
 add_library(droz::live ALIAS droz_live)
 target_include_directories(droz_live PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
