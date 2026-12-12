@@ -2768,6 +2768,17 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     vieCosmogony.setToggleState (processor.vieCosmogony.load(), juce::dontSendNotification);
     vieCosmogony.onClick = [this] { processor.vieCosmogony = vieCosmogony.getToggleState(); };
     addAndMakeVisible (vieCosmogony);
+    tonaliteCosmogony.setButtonText (fr ("Kick, snare et percs suivent la tonalité"));
+    tonaliteCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    tonaliteCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    tonaliteCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    tonaliteCosmogony.setTooltip (fr ("Les notes du kick, de la snare et des percussions sont transposées sur la tonique de Cosmogony "
+                                      "(tes sons sont supposés accordés en do : en la, ils descendent de 3 demi-tons, au plus ±6). "
+                                      "Les hats ne bougent pas. Avec la sortie « note fixe + CC », c'est le CC de hauteur qui bouge. "
+                                      "Gardé dans le projet."));
+    tonaliteCosmogony.setToggleState (processor.tonaliteCosmogony.load(), juce::dontSendNotification);
+    tonaliteCosmogony.onClick = [this] { processor.tonaliteCosmogony = tonaliteCosmogony.getToggleState(); };
+    addAndMakeVisible (tonaliteCosmogony);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -2815,6 +2826,7 @@ void PanneauPreferences::resized()
         regles[(size_t) i].setBounds (10, 224 + i * 22, getWidth() - 20, 22);
     suitCosmogony.setBounds (10, 400, getWidth() - 20, 22);
     vieCosmogony.setBounds (10, 422, getWidth() - 20, 22);
+    tonaliteCosmogony.setBounds (10, 444, getWidth() - 20, 22);
 }
 
 //==============================================================================
@@ -3416,6 +3428,11 @@ void Contenu::timerCallback()
         repaint (zoneSequence);
         repaint (getLocalBounds().removeFromBottom (metrics::footer));
     }
+    if (const auto tc = cosmoTexte(); tc != texteCosmo)
+    {
+        texteCosmo = tc;
+        repaint (getLocalBounds().removeFromBottom (metrics::footer));
+    }
     if (messageTexte.isNotEmpty() && juce::Time::getMillisecondCounter() - messageDebut >= 8000)
     {
         messageTexte = {};
@@ -3677,6 +3694,44 @@ void Contenu::paint (juce::Graphics& g)
     if (messageTexte.isNotEmpty() && juce::Time::getMillisecondCounter() - messageDebut < 8000)
         pied = messageTexte;
     droz::ui::drawFooter (g, getLocalBounds(), pied + fr ("   ·   Zomban & Opus"));
+    if (texteCosmo.isNotEmpty())
+    {
+        // 0.13 : Cosmogony, a droite du pied de page, en couleur quand il mene
+        auto zone = getLocalBounds().removeFromBottom (metrics::footer).reduced (metrics::margin, 0).withTrimmedLeft (getWidth() / 2 - 40);
+        const bool la = ! texteCosmo.startsWith (fr ("Cosmogony absent"));
+        g.setColour (colours::panel);
+        g.fillRect (zone.withTrimmedTop (1));
+        g.setFont (droz::ui::body (11.0f));
+        g.setColour (la ? colours::accent : colours::dim);
+        g.drawText (texteCosmo, zone, juce::Justification::centredRight, true);
+    }
+}
+
+juce::String Contenu::cosmoTexte() const
+{
+    droz::boson::Etat e;
+    if (! bosonUI.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! bosonUI.lire (e))
+        return fr ("Cosmogony absent : le Drum Sequencer joue seul");
+    static const char* notes[] = { "do", "do#", "ré", "mib", "mi", "fa", "fa#", "sol", "lab", "la", "sib", "si" };
+    static const char* modes[] = { "majeur", "mineur", "dorien", "phrygien", "lydien", "mixolydien", "locrien", "mineur harm." };
+    static const char* parties[] = { "Libre", "Intro", "Couplet", "Montée", "Drop", "Respiration", "Pont", "Outro" };
+    const int t = ((e.tonique + e.transposition) % 12 + 12) % 12;
+    juce::String s = fr ("Cosmogony : ") + fr (notes[t]) + " " + fr (modes[juce::jlimit (0, 7, (int) e.mode)]);
+    s << fr (" · ") << fr (parties[juce::jlimit (0, 7, (int) e.partie)]);
+    if (e.nomPartie[0] != 0)
+        s << fr (" « ") << juce::String::fromUTF8 (e.nomPartie, (int) strnlen (e.nomPartie, sizeof (e.nomPartie))) << fr (" »");
+    const float eb = (e.energieBus[0] + e.energieBus[2] + e.energieBus[3]) / 3.0f;
+    s << fr (" · énergie batterie ") << juce::roundToInt (eb * 100.0f) << " %";
+    if (e.drop == droz::boson::PhaseDrop::montee) s << fr (" · MONTÉE");
+    else if (e.drop == droz::boson::PhaseDrop::respiration) s << fr (" · RESPIRATION");
+    else if (e.drop == droz::boson::PhaseDrop::impact) s << fr (" · IMPACT");
+    if (processor.vieCosmogony.load())
+        if (const int pv = processor.paliersVieCosmo.load(); pv != 0)
+            s << fr (" · Vie ") << (pv > 0 ? "+" : "") << pv * 25 << " %";
+    if (processor.tonaliteCosmogony.load())
+        if (const int d = processor.decalTonalVu.load(); d != 0)
+            s << fr (" · kick/snare/percs ") << (d > 0 ? "+" : "") << d << " dt";
+    return s;
 }
 
 juce::File Contenu::fichierVisite()
@@ -3800,7 +3855,7 @@ void Contenu::resized()
     mesureBox.setBounds (786, 56, 80, metrics::row);
     prefsB.setBounds (W - 16 - 76 - 6 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 76 - 6 - 30 - 8 - 120, 56, 120, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 454);
+    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 476);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);

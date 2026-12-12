@@ -268,6 +268,8 @@ public:
     std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
     std::atomic<bool> vieCosmogony { true };      // 0.13 : l'energie de Cosmogony (bus 1, 3, 4) pousse ou retient la Vie
     std::atomic<int> paliersVieCosmo { 0 };       // 0.13 : -2..+2, ce que l'energie fait a la Vie (pour l'interface)
+    std::atomic<bool> tonaliteCosmogony { true }; // 0.13 : kick, snare et percus suivent la tonalite de Cosmogony
+    std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
     uint32_t mesRegles() const noexcept { return reglesActives.load(); }
@@ -389,7 +391,7 @@ private:
         nullptr = le pas n tel quel (export). */
     template <typename Emettre>
     static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
-                            const dds::drop::Temps* T = nullptr) noexcept;
+                            const dds::drop::Temps* T = nullptr, int decalTonal = 0) noexcept;
     /** Courbes CC au pas n : envoie (cc, valeur) quand la valeur change (dernier[128] garde ce qui est parti). */
     template <typename EmettreCC>
     static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
@@ -408,6 +410,7 @@ private:
     droz::boson::Lien boson;
     droz::boson::Etat cosmo {};
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
+    int decalTonal = 0;                // 0.13 : -5..+6 demi-tons, tonique de Cosmogony (sons de reference en do)
     int intensiteCosmo = 3, respirationCosmo = 2;
     int palierVie = 0;                 // -2..+2 : Vie x (1 + 0,25 x palier), change seulement en debut de mesure
     int64_t mesureVieVue = -1;

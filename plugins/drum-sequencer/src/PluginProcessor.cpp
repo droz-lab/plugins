@@ -1899,7 +1899,7 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
 
 template <typename Emettre>
 void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
-                                  const dds::drop::Temps* T) noexcept
+                                  const dds::drop::Temps* T, int decalTonal) noexcept
 {
     const auto& R = J.r;
     const auto& K = J.kit;
@@ -2020,12 +2020,13 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         const int amp = ed.ampPitch[v] > 0 ? ed.ampPitch[v] : 12;
         // courbes de pitch (pCurve du prototype) : sur le cycle joue, pas sur une partie seule
         const int pc = partieForcee >= 0 ? 0 : dds::courbes::pitchDe (ed.courbes, R, K, J.cq, *motifA, *motifB, bar, s, v, fillsOn);
-        const bool hauteur = x.aPt || x.pt != 0 || x.gl != 0 || pc != 0;
+        const int dt = (v < 4 || (v >= 8 && v < dds::nbPistes)) ? decalTonal : 0; // pas les hats
+        const bool hauteur = x.aPt || x.pt != 0 || x.gl != 0 || pc != 0 || dt != 0;
         for (int j = 0; j < r; ++j)
         {
             const double on = t0 + j * sub;
             const int vel = juce::jlimit (1, 127, juce::roundToInt (vel0 * (r > 1 ? 0.6 + 0.4 * (j + 1) / r : 1.0)));
-            const int pt = x.pt + (x.gl != 0 && r > 1 ? static_cast<int> (std::floor (x.gl * j / double (r - 1) + 0.5)) : 0) + pc;
+            const int pt = x.pt + (x.gl != 0 && r > 1 ? static_cast<int> (std::floor (x.gl * j / double (r - 1) + 0.5)) : 0) + pc + dt;
             if (parCC)
                 emit (v, on, on + gate, noteBase, vel, hauteur ? numCC : -1, juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (pt * 64.0 / amp + 0.5))), pt);
             else
@@ -2396,9 +2397,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         gelEnCours.store (gelActif);
 
         // 0.13 : Suit Cosmogony. Son drop (montee, respiration, intensite) devient le notre, impact sur la meme noire.
-        const bool entendu = (suitCosmogony.load() || vieCosmogony.load()) && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
+        const bool entendu = (suitCosmogony.load() || vieCosmogony.load() || tonaliteCosmogony.load()) && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
                              && boson.lire (cosmo);
         cosmogonyEntendu.store (entendu);
+        // 0.13 : tonalite. Les sons sont supposes en do : en la, kick, snare et percus descendent de 3 demi-tons.
+        {
+            int d = 0;
+            if (entendu && tonaliteCosmogony.load())
+            {
+                const int t = ((cosmo.tonique + cosmo.transposition) % 12 + 12) % 12;
+                d = t > 6 ? t - 12 : t;
+            }
+            decalTonal = d;
+            decalTonalVu.store (d);
+        }
         // 0.13 : l'energie des bus batterie (1 kick+caisse, 3 hats, 4 percs) pousse ou retient la Vie, par paliers,
         // seulement en debut de mesure : changer la Vie relit le pattern, jamais au milieu d'une mesure.
         {
@@ -2551,7 +2563,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const auto oOff = offsetOf (off);
                 if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
                     evs[(size_t) nbEv++] = { (int) oOff, v, note, 0, K.son[v], energie, -1, 0, 0 };
-            }, &T);
+            }, &T, decalTonal);
         }
     }
     // La bascule est passee : le pattern rappele devient le pattern qui joue.
@@ -2795,6 +2807,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
     state.setProperty ("suit_cosmogony", suitCosmogony.load(), nullptr);
     state.setProperty ("vie_cosmogony", vieCosmogony.load(), nullptr);
+    state.setProperty ("tonalite_cosmogony", tonaliteCosmogony.load(), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -2833,6 +2846,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
     suitCosmogony = static_cast<bool> (state.getProperty ("suit_cosmogony", true));
     vieCosmogony = static_cast<bool> (state.getProperty ("vie_cosmogony", true));
+    tonaliteCosmogony = static_cast<bool> (state.getProperty ("tonalite_cosmogony", true));
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");
