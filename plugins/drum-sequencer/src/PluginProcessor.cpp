@@ -1210,17 +1210,39 @@ void PluginProcessor::muter (int groupe)
             memoireActive = -1;
             return;
         }
-        // dose 1-2 : une ou deux pistes du groupe changent de cellules ; 3-4 : les quatre ; 5 : nouveaux grooves pour le groupe
+        // dose 1-2 : une ou deux pistes du groupe changent de cellules ; 3-4 : les quatre ; 5 : nouveaux grooves pour le groupe.
+        // Si rien n'a change (piste vide tiree, style a un seul groove), on recommence, un peu plus fort a chaque essai.
         const int v0 = groupe * 4;
-        if (dose >= 5)
-            for (int v = v0; v < v0 + 4; ++v)
-                r.decalage[v] += static_cast<int> (1 + dds::hash (static_cast<int64_t> (alea), v, 991) * 997);
-        else if (dose >= 3)
-            for (int v = v0; v < v0 + 4; ++v)
-                r.decalage[v] += 1;
-        else
-            for (int j = 0; j < juce::jmax (1, dose); ++j)
-                r.decalage[v0 + static_cast<int> (dds::hash (static_cast<int64_t> (alea), j, 992) * 4) % 4] += 1;
+        static dds::Motif a0, b0, a1, b1; // fil de l'interface seulement
+        dds::generer (r, a0, b0, &editionsUI);
+        for (int v = v0; v < v0 + 4; ++v)
+            if (! editionsUI.verrou[v])
+                for (int ab = 0; ab < 2; ++ab)
+                    for (int s = 0; s < dds::maxPas; ++s)
+                        editionsUI.def[ab][v][s] = 0;
+        const auto depart = r;
+        for (int essai = 0; essai < 8; ++essai)
+        {
+            r = depart;
+            const auto al = static_cast<int64_t> (alea) + essai * 7919;
+            const int d = juce::jmin (5, dose + essai / 2);
+            if (d >= 5)
+                for (int v = v0; v < v0 + 4; ++v)
+                    r.decalage[v] += static_cast<int> (1 + dds::hash (al, v, 991) * 997);
+            else if (d >= 3)
+                for (int v = v0; v < v0 + 4; ++v)
+                    r.decalage[v] += 1 + essai;
+            else
+                for (int j = 0; j < juce::jmax (1, d); ++j)
+                    r.decalage[v0 + static_cast<int> (dds::hash (al, j, 992) * 4) % 4] += 1 + essai;
+            dds::generer (r, a1, b1, &editionsUI);
+            bool change = false;
+            for (int v = v0; v < v0 + 4 && ! change; ++v)
+                for (int s = 0; s < dds::maxPas && ! change; ++s)
+                    change = a0.pistes[v].pas[s].on != a1.pistes[v].pas[s].on || b0.pistes[v].pas[s].on != b1.pistes[v].pas[s].on;
+            if (change)
+                break;
+        }
         if (groupe == 2)
             for (int v = v0; v < v0 + 4; ++v)
                 if (editionsUI.polyAuto[v] && ! editionsUI.verrou[v])
@@ -1228,11 +1250,6 @@ void PluginProcessor::muter (int groupe)
                     editionsUI.longueur[v] = 0;
                     editionsUI.polyAuto[v] = 0;
                 }
-        for (int v = v0; v < v0 + 4; ++v)
-            if (! editionsUI.verrou[v])
-                for (int ab = 0; ab < 2; ++ab)
-                    for (int s = 0; s < dds::maxPas; ++s)
-                        editionsUI.def[ab][v][s] = 0;
         publierEditions();
         for (int v = 0; v < dds::nbPistes; ++v)
             decalage[(size_t) v] = r.decalage[v];
@@ -2065,7 +2082,9 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
                 continue;
             if (T->montee >= 0.0)
             {
+                const dds::Pas x0 = x;
                 x = dds::drop::monter (x, joue, v, s, N, T->montee, T->intensite, T->sd, crash);
+                x = dds::drop::phraser (R, K, x, x0, joue, v, s, N, T->montee, *T, crash); // 0.13 : une phrase par mesure
                 joue = x.on;
             }
             else if (T->impact)
@@ -2253,6 +2272,8 @@ dds::drop::Temps PluginProcessor::tempsDe (const Jeu& J, int64_t n) const noexce
     {
         T.montee = static_cast<double> (n - drop.debut) / static_cast<double> (drop.fin - drop.debut);
         T.souffle = R > 0 && n >= drop.fin - R;
+        T.nbMesures = static_cast<int> (std::max<int64_t> (1, (drop.fin - drop.debut + N - 1) / N));
+        T.mesure = static_cast<int> ((n - drop.debut) / N);
     }
     else if (drop.fin > 0 && n == drop.fin)
         T.impact = true;
@@ -2268,6 +2289,8 @@ dds::drop::Temps PluginProcessor::tempsDe (const Jeu& J, int64_t n) const noexce
             T.montee = static_cast<double> (pas) / static_cast<double> (Lb * N);
             T.souffle = R > 0 && pas >= static_cast<int64_t> (Lb) * N - R;
             T.sd = 1 + static_cast<uint32_t> (mb / arc) * 104729u;
+            T.nbMesures = Lb;
+            T.mesure = pos - (arc - Lb);
         }
         else if (pos == 0 && v % N == 0 && mb > 0)
             T.impact = true;
