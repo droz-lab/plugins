@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 
 namespace
 {
@@ -30,9 +31,11 @@ void blocs (PluginProcessor& p, int n, juce::MidiBuffer* midi = nullptr)
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
-    std::printf ("Plugin Cosmogony\n");
+    std::printf ("Plugin Cosmogony (processeur %zu octets, looper %zu)\n", sizeof (PluginProcessor), sizeof (cosmo::looper::Looper));
 
-    PluginProcessor p;
+    auto pTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+
+    auto& p = *pTas;
     p.prepareToPlay (48000.0, 512);
     blocs (p, 2);
 
@@ -56,7 +59,8 @@ int main()
         verifier (! j.empty() && PluginProcessor::texteEntree (j.back()).contains ("Intro"), "partie ecrite au journal");
         juce::MemoryBlock etat;
         p.getStateInformation (etat);
-        PluginProcessor q;
+        auto qTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& q = *qTas;
         q.prepareToPlay (48000.0, 512);
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (q, 2);
@@ -142,7 +146,8 @@ int main()
         p.saisieClavier = false;
         juce::MemoryBlock etat;
         p.getStateInformation (etat);
-        PluginProcessor q;
+        auto qTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& q = *qTas;
         q.prepareToPlay (48000.0, 512);
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (q, 2);
@@ -195,7 +200,8 @@ int main()
        #else
         setenv ("DROZ_DONNEES", dossier.getFullPathName().toRawUTF8(), 1);
        #endif
-        PluginProcessor g;
+        auto gTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& g = *gTas;
         g.prepareToPlay (48000.0, 512);
         blocs (g, 1);
         g.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 0 });
@@ -212,7 +218,8 @@ int main()
         verifier ((g.snapshotsPleins.load() & 1u) != 0 && g.grilles()[0].pas[0].degre == 4, "retour en Galaxy 1 : snapshot et grille retrouves");
         juce::MemoryBlock etat;
         g.getStateInformation (etat);
-        PluginProcessor h;
+        auto hTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& h = *hTas;
         h.prepareToPlay (48000.0, 512);
         h.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (h, 2);
@@ -220,7 +227,8 @@ int main()
         juce::String err;
         verifier (g.ouvrirLive ("Live test", err) && g.dossierLiveCosmogony().getChildFile ("galaxies.xml").existsAsFile(),
                   "dossier de live : Galaxies enregistrees");
-        PluginProcessor k;
+        auto kTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& k = *kTas;
         k.prepareToPlay (48000.0, 512);
         verifier (k.ouvrirLive ("Live test", err) && k.nomsGalaxies().size() == 2 && k.nomsGalaxies()[1] == "Nuit", "dossier de live : rouvert ailleurs");
         blocs (k, 2);
@@ -285,7 +293,8 @@ int main()
             std::printf ("  (port OSC %d pris sur cette machine : tests OSC sautes)\n", PluginProcessor::portOscDefaut);
     }
     { // Launchpad Mini : page master, voyants
-        PluginProcessor l;
+        auto lTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& l = *lTas;
         l.prepareToPlay (48000.0, 512);
         l.launchpad = true;
         juce::AudioBuffer<float> b (2, 512);
@@ -333,7 +342,8 @@ int main()
         blocs (p, 2);
         juce::MemoryBlock etat;
         p.getStateInformation (etat);
-        PluginProcessor q;
+        auto qTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& q = *qTas;
         q.prepareToPlay (48000.0, 512);
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (q, 2);
