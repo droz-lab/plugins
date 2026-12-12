@@ -150,7 +150,14 @@ private:
 
     // Barre du haut
     cosmoui::Cases quantif;
-    Bouton launchpadB, journalB;
+    Bouton ecoutentB, journalB; // « Qui ecoute » remplace le bouton Launchpad (mis de cote le 12/12)
+    // Boson vu par l'interface : qui ecoute (presences), voyant orbites liees
+    droz::boson::Lien bosonUI;
+    uint32_t curseurBoson = 0;
+    droz::boson::Presences presences;
+    droz::ui::VoyantBoson voyant;
+    juce::String texteEcoutent;
+    void montrerEcoutent();
     // Tonalite
     cosmoui::Cases tonique;
     juce::ComboBox mode, transposition;

@@ -25,8 +25,7 @@ Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare q
 ## Signal
 
 - Pas d'entree ni de sortie audio. Entree MIDI : clavier pour saisir une grille (accords reconnus en degres), notes de
-  commande (comme le Drum Sequencer). Sortie MIDI : la grille jouee en accords sur le canal 16 (option), voyants du
-  Launchpad (option).
+  commande (comme le Drum Sequencer). Sortie MIDI : la grille jouee en accords sur le canal 16 (option).
 - Etat commun publie a chaque changement : tonique, mode, transposition, grille active (degres et durees), partie
   (type + nom), energie globale et par bus (8) avec verrous par piste, drop en cours (montee, respiration, intensite,
   mesure d'impact), snapshot arme ou en cours.
@@ -97,12 +96,15 @@ OSC (TouchOSC), port UDP 9100 (un seul Cosmogony ecoute) : /cosmo/drop, /cosmo/a
 Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins,
 partie, partie/nom.
 
-Launchpad Mini (optionnel, bouton « Launchpad Mini », garde dans le projet ; tout marche aussi a la souris et par TouchOSC) : les notes recues sont la page master d'un Launchpad Mini MK3
-en mode Programmer (envoye par Cosmogony). Rangees 1-2 : snapshots 1-16 (appui = rappel, bouton de cote du bas tenu + appui =
-garder) ; rangee 3 : verrous des bus ; rangee du haut : Drop, Annuler, Rec geste, Effacer. Voyants renvoyes en MIDI : orange
-plein, jaune en cours, blanc clignotant arme, bleu bus verrouille, Drop qui pulse pendant la montee.
+Launchpad Mini : mis de cote (Zomban, 12/12, pas de Launchpad) ; le code de la page master reste, sans bouton, et un
+ancien etat ou il etait allume est ignore. Tout se fait a la souris et par TouchOSC.
 
-Commandes MIDI (case eteinte) : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
+Qui ecoute (12/12) : chaque plugin Droz relie se signale par Boson environ chaque seconde (source, version). Bouton « Qui
+ecoute · N » en haut (clic = la liste avec les versions), noms dans le pied de page. Voyant « orbites liees » dans
+l'en-tete (orange : Cosmogony mene et publie ; gris : un autre Cosmogony mene, ou l'audio n'a pas demarre). Le meme
+voyant est dans chaque plugin qui ecoute.
+
+Commandes MIDI : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
 Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat
 actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.
 
@@ -133,7 +135,7 @@ actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 
 ## Hors perimetre
 
 Oreille (analyse des musiciens), mini-applis pour le public, pads Akai, MPC de secours, version cle USB, pilotage des
-plugins tiers par leur nom (extension Bitwig, plus tard), sortie MIDI des accords (faite par les pupitres de Compost).
+plugins tiers par leur nom (extension Bitwig, plus tard).
 
 ## Questions ouvertes
 

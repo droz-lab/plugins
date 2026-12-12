@@ -552,13 +552,13 @@ Contenu::Contenu (PluginProcessor& p)
 
     quantif.setTooltip (fr ("Quand un ordre armé tombe (tonalité, partie, snapshot) : tout de suite, au temps, à la mesure, en fin de grille ou de cycle (8 mesures)."));
     ajouter (quantif);
-    launchpadB.setButtonText ("Launchpad Mini");
-    launchpadB.setClickingTogglesState (true);
-    launchpadB.setToggleState (processor.launchpad.load(), juce::dontSendNotification);
-    launchpadB.setTooltip (fr ("Optionnel. Allumé : les notes reçues sont celles d'un Launchpad Mini (page master) et ses voyants s'allument. "
-                               "Éteint : note 36 drop, 37 annuler, 48 à 63 snapshots. Sans Launchpad, tout marche à la souris et par TouchOSC."));
-    launchpadB.onClick = [this] { processor.launchpad = launchpadB.getToggleState(); };
-    ajouter (launchpadB);
+    ecoutentB.setButtonText (fr ("Qui écoute · 0"));
+    ecoutentB.setTooltip (fr ("Les plugins Droz reliés à Cosmogony (ils se signalent chaque seconde). Clic : la liste, avec leurs versions. "
+                              "Un plugin absent de la liste ne suit pas Cosmogony : souvent une version trop ancienne."));
+    ecoutentB.onClick = [this] { montrerEcoutent(); };
+    ajouter (ecoutentB);
+    curseurBoson = bosonUI.teteActuelle();
+    addAndMakeVisible (voyant);
     journalB.setButtonText ("Journal");
     journalB.setTooltip (fr ("Tout ce qui est tombé pendant le live, mesure par mesure : à copier pour refaire le morceau."));
     journalB.onClick = [this] { panneauJournal.rafraichir(); panneauJournal.setVisible (! panneauJournal.isVisible()); panneauJournal.toFront (false); };
@@ -767,7 +767,7 @@ Contenu::Contenu (PluginProcessor& p)
         "Partie : un type et un nom, armés puis lancés à la quantification. Tout ce qui tombe (parties, drops, snapshots, tonalité) s'écrit "
         "dans le journal, pour rejouer une impro en morceau.",
         "Quantification : le moment où un ordre armé tombe. Commandes à distance : TouchOSC (port 9100, retours sur 9101), notes MIDI, "
-        "ou Launchpad Mini (optionnel).",
+        "à la souris.",
         "Grilles d'accords, en degrés : elles restent justes quand tu changes de tonalité ou transposes. Saisie au clavier (un accord ou une note "
         "par pas) ou pas à pas à la souris. Cosmogony publie l'accord en cours : les générateurs qui écoutent le suivent. « Fin de grille » dans la "
         "quantification = à la fin de la grille qui joue. 8 grilles : la suivante prend la suite à la fin de la grille en cours.",
@@ -856,8 +856,39 @@ void Contenu::clicSnapshot (int i, bool garder)
         processor.envoyer ({ PluginProcessor::Ordre::armerSnapshot, (int8_t) i });
 }
 
+void Contenu::montrerEcoutent()
+{
+    juce::PopupMenu m;
+    int n = 0;
+    for (const auto& x : presences.liste)
+        if (x.vuMs != 0)
+        {
+            m.addItem (++n, fr (droz::boson::nomSource (x.source)) + " " + juce::String (x.majeur) + "." + juce::String (x.mineur) + "."
+                                + juce::String (x.correctif), false, false);
+        }
+    if (n == 0)
+        m.addItem (1, fr ("Personne pour l'instant : un plugin Droz trop ancien ne se signale pas."), false, false);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (ecoutentB));
+}
+
 void Contenu::timerCallback()
 {
+    {
+        // Qui ecoute : on lit les presences sur Boson (fil de l'interface, pas le fil audio)
+        const auto ms = (uint64_t) juce::Time::getMillisecondCounter();
+        droz::boson::Evenement e;
+        for (int k = 0; k < 512 && bosonUI.recevoir (curseurBoson, e); ++k)
+            presences.noter (e, ms);
+        const int n = presences.nettoyer (ms);
+        juce::StringArray noms;
+        for (const auto& x : presences.liste)
+            if (x.vuMs != 0)
+                noms.addIfNotAlreadyThere (fr (droz::boson::nomSource (x.source)));
+        texteEcoutent = noms.joinIntoString (", ");
+        ecoutentB.setButtonText (fr ("Qui écoute · ") + juce::String (n));
+        const bool mene = processor.actif.load() && processor.meneur.load();
+        voyant.setRelie (mene, mene ? (n > 0 ? fr ("écoutent : ") + texteEcoutent : fr ("personne n'écoute encore")) : juce::String());
+    }
     for (int b = 0; b < droz::boson::nbBus; ++b)
     {
         const bool v = processor.busVerrou[(size_t) b].load();
@@ -905,6 +936,8 @@ void Contenu::timerCallback()
     s << "  ·  Boson : " << (! processor.actif.load() ? fr ("attend que l'hôte lance l'audio")
                              : processor.meneur.load() ? fr ("publie") : fr ("un autre Cosmogony mène"))
       << (processor.bosonPartage() ? "" : fr (" (local)"));
+    if (texteEcoutent.isNotEmpty())
+        s << fr ("  ·  écoutent : ") << texteEcoutent;
     if (const int port = processor.portOsc(); port > 0)
         s << "  ·  OSC " << port << " (" << (int) processor.messagesOsc() << ")";
     etat = s;
@@ -1013,7 +1046,8 @@ void Contenu::resized()
 {
     const int r = metrics::row;
     quantif.setBounds (130, 54, 440, 28);
-    launchpadB.setBounds (636, 56, 170, r);
+    ecoutentB.setBounds (636, 56, 170, r);
+    voyant.setBounds (W - 16 - 60 - 52, 8, 48, 28);
     journalB.setBounds (814, 56, 170, r);
 
     const auto zt = zoneTonalite;

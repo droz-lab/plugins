@@ -726,7 +726,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     auto state = juce::ValueTree::fromXml (*xml);
     // Ici : convertir les anciens formats si state["version_etat"] < stateVersion.
-    launchpad = (bool) state.getProperty ("launchpad", false);
+    launchpad = false; // Launchpad mis de cote (Zomban, 12/12) : plus de bouton, l ancien etat est ignore
     editorWidth = juce::jlimit (320, 2000, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
 

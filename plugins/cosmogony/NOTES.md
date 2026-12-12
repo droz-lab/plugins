@@ -70,3 +70,9 @@
 - Decision : une grille neuve = 4 mesures vides (pas 0 pas). La saisie clavier remplit la premiere case vide.
 - Boson garde ses 32 accords (fenetre depuis l'accord qui joue) : pas de changement du commun.
 
+## 2026-12-12 (3) : qui ecoute, Launchpad mis de cote
+- Brique commune (PR 243) : evenement Boson `presence` + `Presences` + voyant `droz::ui::VoyantBoson` (orbites liees, idee de
+  Zomban). Cosmogony lit les presences dans l'interface (son propre Lien et curseur), jamais dans processBlock.
+- Launchpad : bouton retire, etat ignore ; Launchpad.h et ses tests restent pour plus tard.
+- Bilan du projet et corrections de la fiche longue : section « Avancement » dans le Claude Doc.
+
