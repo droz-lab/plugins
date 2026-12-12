@@ -253,22 +253,22 @@ inline int degre (int k, int gamme) noexcept
 }
 
 // Types de fill par famille (FTY).
-inline constexpr const char* fRock[] = { "toms", "toms", "unisson", "caisse", "break" };
-inline constexpr const char* fFunk[] = { "toms", "caisse", "coupure", "break" };
-inline constexpr const char* fHip[] = { "coupure", "caisse", "hats", "silence", "break" };
-inline constexpr const char* fTrap[] = { "hats", "coupure", "hats", "caisse", "silence" };
-inline constexpr const char* fBass[] = { "caisse", "hats", "coupure", "silence" };
-inline constexpr const char* fHouse[] = { "caisse", "coupure", "percus", "silence" };
-inline constexpr const char* fTechno[] = { "caisse", "coupure", "percus", "silence" };
-inline constexpr const char* fTrance[] = { "caisse", "caisse", "coupure", "silence" };
-inline constexpr const char* fSync[] = { "caisse", "percus", "coupure", "break" };
-inline constexpr const char* fDown[] = { "coupure", "percus", "hats", "silence" };
-inline constexpr const char* fDef[] = { "caisse", "coupure", "silence" };
+inline constexpr const char* fRock[] = { "toms", "toms", "unisson", "caisse", "break", "batteur", "batteur" };
+inline constexpr const char* fFunk[] = { "toms", "caisse", "coupure", "break", "batteur", "batteur" };
+inline constexpr const char* fHip[] = { "coupure", "caisse", "hats", "silence", "break", "batteur" };
+inline constexpr const char* fTrap[] = { "hats", "coupure", "hats", "caisse", "silence", "batteur" };
+inline constexpr const char* fBass[] = { "caisse", "hats", "coupure", "silence", "batteur" };
+inline constexpr const char* fHouse[] = { "caisse", "coupure", "percus", "silence", "batteur" };
+inline constexpr const char* fTechno[] = { "caisse", "coupure", "percus", "silence", "batteur" };
+inline constexpr const char* fTrance[] = { "caisse", "caisse", "coupure", "silence", "batteur" };
+inline constexpr const char* fSync[] = { "caisse", "percus", "coupure", "break", "batteur", "batteur" };
+inline constexpr const char* fDown[] = { "coupure", "percus", "hats", "silence", "batteur" };
+inline constexpr const char* fDef[] = { "caisse", "coupure", "silence", "batteur" };
 inline constexpr ListeFamille FTY[] = {
-    { "Rock / M\xc3\xa9tal", fRock, 5 }, { "Funk / Soul", fFunk, 4 }, { "Hip-hop", fHip, 5 },
-    { "Trap / Drill", fTrap, 5 },          { "Bass music", fBass, 4 }, { "House / Garage", fHouse, 4 },
-    { "Techno", fTechno, 4 },              { "Trance / Psy", fTrance, 4 }, { "Syncopes", fSync, 4 },
-    { "Downtempo", fDown, 4 }, { "", fDef, 3 },
+    { "Rock / M\xc3\xa9tal", fRock, 7 }, { "Funk / Soul", fFunk, 6 }, { "Hip-hop", fHip, 6 },
+    { "Trap / Drill", fTrap, 6 },          { "Bass music", fBass, 5 }, { "House / Garage", fHouse, 5 },
+    { "Techno", fTechno, 5 },              { "Trance / Psy", fTrance, 5 }, { "Syncopes", fSync, 6 },
+    { "Downtempo", fDown, 5 }, { "", fDef, 4 },
 };
 
 inline bool familleEuclide (const donnees::Style& st) noexcept
@@ -1458,12 +1458,13 @@ struct Case
     Origine origine = Origine::base;
 };
 
-inline constexpr const char* NOMS_FILL[8] = { "caisse", "toms", "hats", "coupure", "percus", "unisson", "silence", "break" };
-inline constexpr int ENERGIE_FILL[8] = { 5, 6, 3, 1, 4, 7, 0, 2 }; // FE du prototype
+inline constexpr int nbTypesFill = 9;
+inline constexpr const char* NOMS_FILL[nbTypesFill] = { "caisse", "toms", "hats", "coupure", "percus", "unisson", "silence", "break", "batteur" };
+inline constexpr int ENERGIE_FILL[nbTypesFill] = { 5, 6, 3, 1, 4, 7, 0, 2, 8 }; // FE du prototype ; batteur (0.13, Patafill) le plus fort
 
 inline int indexFill (const char* t) noexcept
 {
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < nbTypesFill; ++i)
         if (std::strcmp (NOMS_FILL[i], t) == 0)
             return i;
     return 0;
@@ -1481,15 +1482,17 @@ inline int typeFill (const Reglages& r, const Kit& kit, const Calques& cq, int b
     for (int i = 0; i < F.nb && n0 < 16; ++i)
     {
         const int t = indexFill (F.liste[i]);
+        if (r.fillsPrototype && t == 8)
+            continue;
         if (t != 1 || kit.toms)
             T0[n0++] = t;
     }
     int ty = 0;
     if (cq.modeFill >= 2)
-        ty = std::clamp (cq.modeFill - 2, 0, 7);
+        ty = std::clamp (cq.modeFill - 2, 0, nbTypesFill - 1);
     else if (cq.modeFill == 1)
     {
-        int T[8];
+        int T[nbTypesFill];
         int L = 0;
         if (n0 == 0)
             T[L++] = 0;
@@ -1539,6 +1542,10 @@ inline DescFill descFill (const Reglages& r, const Kit& kit, const Calques& cq, 
     return { sd, typeFill (r, kit, cq, b, sd) };
 }
 
+} // namespace dds
+#include "Batteur.h"
+namespace dds
+{
 namespace detail
 {
 /** fillX du prototype. Retour : 0 = ne touche pas, 1 = remplace par `out` (vide = silence). */
@@ -1556,6 +1563,8 @@ inline int fillX (const Reglages& r, const Kit& kit, const DescFill& D, int v, i
     const auto mk = [] (double vel, int roll = 1) { return note (vel, 100, 5, static_cast<uint8_t> (roll)); };
     const auto is = [&] (const char* m) { return std::strcmp (ty, m) == 0; };
     out = Pas {};
+    if (is ("batteur"))
+        return batteur::jouer (r, kit, sd, v, s, N, FL, fr, x, out);
     if (is ("caisse"))
     {
         if (v == 2)
