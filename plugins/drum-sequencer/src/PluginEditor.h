@@ -380,6 +380,7 @@ private:
     juce::ToggleButton vieCosmogony;  // 0.13
     juce::ToggleButton tonaliteCosmogony; // 0.13
     juce::ToggleButton snapshotsCosmogony; // 0.13
+    juce::ToggleButton jeuCosmogony; // 0.14
     juce::Slider canalCommandes { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> commandesAttachment;
     juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
