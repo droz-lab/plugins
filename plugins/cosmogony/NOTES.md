@@ -1,0 +1,95 @@
+# Notes : Droz Cosmogony
+
+- 11/12/2026 : creation (fiche seule). Cadrage avec Zomban : carte du live https://claude.ai/artifact/NS8d5dMzd4FdSA5KqX24cH ,
+  fiche longue https://claude.ai/artifact/StMwfD1monomGo9uTDHZMp , branchement des plugins existants
+  https://claude.ai/artifact/19VjC2CqD2WCcFta2dL9KF .
+- Vocabulaire : noms techniques dans le code et la fiche (partie, montee, impact, snapshot) ; noms de l'univers pour
+  l'interface (Era, Inflation, Nova, Constellation, Universe). Fixes : Cosmogony, Boson, Galaxy.
+- A faire : briques communes (Boson, dossier de live, courbes de Biocycles, harmonie de Compost si Fx accepte) dans une
+  PR `commun:`, puis le plugin, puis les mises a jour du Drum Sequencer, de Biocycles et de Compost.
+
+## 2026-12-11 (2) : les 8 reglages de la fiche
+- Le modele (gain) est remplace : instrument sans entree audio, sortie muette, MIDI accepte et produit.
+- Les 8 reglages en facade existent (energie, tonique, mode, transposition, quantification, montee, respiration, intensite), interface droz::ui en deux rangees de quatre potards.
+- Ils n'agissent encore sur rien : la publication par Boson arrive quand la PR commun droz_live (#234) est fusionnee.
+- Tests communs locaux : 0 echec, 0 alerte.
+
+## 2026-12-11 (3) : moteur, Boson, drops, snapshots
+- `src/Moteur.h` (C++ pur, teste par `tests/moteur_tests.cpp`, ctest `cosmogony_moteur`) : tonalite armee qui tombe a la quantification (immediat, temps, mesure, fin de grille = 4 mesures sans grille, cycle = 8 mesures) ; transport arrete = tout de suite.
+- Drop : la montee part a la mesure suivante, dure `montee` mesures, respiration avant l'impact (energie a moitie), impact pile sur la mesure, une mesure d'impact. Energie poussee de 4 % par point d'intensite. Evenement `impact` envoye par Boson.
+- Snapshots : 16 cases (energie, energie et verrous par bus, tonalite en option, bascule ou glisse 1-8 mesures). Rappel a la quantification, ou a l'impact si un drop est en cours. Un geste sur le potard Energie reprend la main. Gardes dans l'etat du plugin (SNAPSHOTS).
+- Commandes MIDI : 36 drop, 37 annuler, 48 a 63 snapshots 1 a 16.
+- Boson : un seul Cosmogony publie (le premier ; un second reprend si le premier se tait 2 s). Horloge propre quand l'hote ne joue pas.
+- Interface : 8 potards, Drop / Annuler, Avec tonalite, Fondu, 16 cases (clic = rappel, case vide ou Maj+clic = garder). Pied = ce que les autres plugins entendent.
+- Reste : grilles (moteur de Compost, attend Fx), parties et journal, energie par bus a l'ecran, gestes (Pulsar), OSC TouchOSC, extension Bitwig pour le tempo.
+
+## 2026-12-11 (4) : geste sur l'energie (Pulsar)
+- Brique commune `droz/pulsar.h` (PR #238). Rec geste : l'enregistrement part a la mesure suivante, cellule 2 mesures par defaut (1 a 16), puis boucle. Rappuyer pendant l'enregistrement = boucler tout de suite en mesures entieres.
+- La main qui bouge le potard Energie a la priorite sur la boucle (pendant le geste et 0,3 s apres). Le geste est garde dans l'etat (GESTE).
+- Energie par bus a l'ecran : verrou + curseur par bus, aligne sur les colonnes des snapshots ; garde dans l'etat (bus, bus_verrous).
+
+## 2026-12-11 (5) : OSC
+- `src/Recepteur.h` : fil a part qui ecoute UDP 9100, adresses /cosmo/... (liste dans la fiche). Les reglages passent par le fil de l'interface (l'hote voit l'automation) ; les commandes par la file du processeur (ecrivains proteges par un SpinLock, le fil audio lit sans verrou).
+- Port pris (deuxieme Cosmogony) : pas d'OSC pour celui-la, rien ne casse. Pied de l'interface : port et nombre de messages recus.
+- `tests/plugin_tests.cpp` (ctest cosmogony_plugin) : notes MIDI, OSC en local, etat (snapshots, bus) retrouve.
+- Retours vers la tablette (port 9101 de la derniere machine qui a parle, ~15 par seconde) : /cosmo/etat/... (energie, drop, snapshot, arme, geste, tonique, mode, bus, verrous, pleins).
+- A faire : fichier TouchOSC a onglets.
+- Code plugin change Dro5 -> Dro6 (2026-12-11) : Dro5 pris par biocycles-fx entre-temps. Pas encore sorti, donc sans consequence.
+
+## 2026-12-11 (6) : Launchpad Mini, page master
+- `src/Launchpad.h` (pur) : correspondance pads -> actions et voyants. Mode Programmer par SysEx au premier bloc, puis seulement les voyants qui changent (64 au plus par bloc). Canal 1 fixe, 2 clignote, 3 pulse.
+- Garder = bouton de cote du bas (CC 19) tenu. Pas encore : page « instruments » (memoires du Drum Sequencer), a faire avec Zomban.
+- Dans Bitwig : la piste de Cosmogony recoit le Launchpad en entree MIDI, et sa sortie MIDI part vers le Launchpad (Bitwig ne doit pas avoir son propre script Launchpad sur ce port).
+
+## 2026-12-11 (7) : parties, journal, habillage du Drum Sequencer
+- Demande Zomban : reprendre la DA du Drum Sequencer (couleurs, formes, types de controles) + points info. Fait : contenu dessine a 1000 x 700 puis mis a l'echelle (comme le DS), cases au lieu de potards (tonique, quantification, intensite), curseurs du DS (energie, 8 bus aux couleurs des pistes), cadenas du DS, snapshots en 4 x 4 comme les memoires, un « i » par panneau. Composants copies du DS dans `cosmoui` (a proposer ensemble dans droz::ui par une PR commun:).
+- Zomban n'a pas de Launchpad Mini pour l'instant : tout marche a la souris et par TouchOSC, le Launchpad reste une option.
+- Parties : type (8) + nom libre ; armee puis tombe a la quantification, ou sur l'impact pendant un drop ; Renommer = tout de suite. Le nom passe de l'interface au fil audio par un tampon fixe sous verrouSnapshots (essai de verrou cote audio).
+- Journal : anneau de 128 entrees dans le moteur (partie, tonalite, montee, impact, annule, snapshot, avec la mesure), copie pour l'interface et l'etat (JOURNAL), bouton Journal (Copier, Vider).
+- Grilles d'accords : pas encore. Plan explique a Zomban (degres, clavier / pas a pas, moteur de Compost apres accord de Fx).
+
+## 2026-12-11 (8) : grilles d'accords
+- `src/Harmonie.h` (pur) : gammes des 8 modes, accord en degres -> notes, notes jouees -> degres (fondamentale cherchee depuis la basse, triade complete et rien d'inexplique preferes ; emprunts en bemol d'abord), noms en chiffres romains.
+- Moteur : 8 grilles, pas courant calcule depuis le depart de la grille (meme rendu quelle que soit la taille des blocs), grille armee qui tombe a la fin de la grille en cours, quantification « fin de grille » = longueur reelle. Journal : changement de grille.
+- Saisie clavier (fil audio) : classes de hauteur du geste, au relache de toutes les notes -> un pas. Sortie MIDI canal 16 (option).
+- Interface : panneau du bas, menu par pas. Etat : GRILLES (pas en texte : degre,alteration,qualite,ajouts,duree,tenu).
+- Pas encore : generation par le moteur de Compost (accord de Fx), grilles dans les snapshots / Galaxies.
+
+## 2026-12-12 : grilles generees par le moteur de Compost
+- Accord de Fx (transmis par Zomban le 2026-12-11) : Cosmogony lie `compost::moteur` et embarque `plugins/compost/savoir/*.json` (environ 10 Mo, surtout les tables de styles) depuis le dossier de Compost, sans rien y modifier. plugin.cmake ajoute la bibliotheque seulement si Compost ne l'a pas deja fait (dossiers parcourus dans l'ordre alphabetique).
+- Pas de deplacement vers libs/ pour l'instant : Fx travaille encore dans plugins/compost, un deplacement ferait des conflits. A proposer avec lui en PR commun: quand il le voudra.
+- `src/LienCompost.cpp` : Demande (profil = style, mode Compost, cases "?", sons, surprise, graine, cadence 1, repetition du style), chiffrages relus en degres par `harmonie::depuisChiffrage` (secondaires V7/ii compris), accords tenus fusionnes.
+- Teste : les 12 styles dans les 8 modes donnent une grille lisible ; meme graine, memes accords.
+
+## 2026-12-12 (2) : grilles au temps
+- Demande de Zomban : la grille suit le temps, un accord de 2 mesures prend 2 cases, different d'un accord rejoue a
+  chaque mesure, case divisible en 2/3/4, 4 accords de base puis « a l'infini ».
+- Modele : `GrilleEdition.h` (C++ pur, teste) : poser, tenir, rejouer, diviser, inserer/supprimer une mesure ; Grille
+  passe a 256 pas, duree en ticks (48/mesure, divisible par 2, 3, 4). Les anciens etats (en doubles croches, sans
+  attribut `unite`) sont multiplies par 3 au chargement.
+- Decision : une grille neuve = 4 mesures vides (pas 0 pas). La saisie clavier remplit la premiere case vide.
+- Boson garde ses 32 accords (fenetre depuis l'accord qui joue) : pas de changement du commun.
+
+## 2026-12-12 (3) : qui ecoute, Launchpad mis de cote
+- Brique commune (PR 243) : evenement Boson `presence` + `Presences` + voyant `droz::ui::VoyantBoson` (orbites liees, idee de
+  Zomban). Cosmogony lit les presences dans l'interface (son propre Lien et curseur), jamais dans processBlock.
+- Launchpad : bouton retire, etat ignore ; Launchpad.h et ses tests restent pour plus tard.
+- Bilan du projet et corrections de la fiche longue : section « Avancement » dans le Claude Doc.
+
+## 2026-12-12 (4) : Galaxies et dossier de live
+- Galaxies tenues par le processeur sur le fil de l'interface (CriticalSection), pas par le moteur : le moteur ne voit
+  que les snapshots et grilles de la Galaxy active (poserSnapshots, poserGrilles). Changer de Galaxy en jouant remplace
+  la grille tout de suite (elle reprend a la position en cours) ; a revoir si Zomban veut un changement quantifie.
+- Serialisation des snapshots et grilles sortie en fonctions (etat, Galaxies, fichier du live : un seul format).
+- Dossier de live : XML et non JSON (meme format que l'etat, lisible) ; journal.txt en clair.
+
+
+## 2026-12-12 : V2, « la partition vivante » (0.2.0)
+- Go de Zomban 10h58 : nouvelle Cosmogony + MAJ DS et Biocycles, puis publication groupee.
+- Zone de jeu Boson separee (segment DrozBosonJeu1, PR commun 245) : les plugins deja publies sur Boson v1 restent compatibles.
+- Gamme : 25 gammes de Compost (rang publie en zone de jeu, parente a 7 notes dans l'Etat v1 et pour Harmonie).
+- Looper (src/Looper.h) : 8 prises, automation par Pulsar, MIDI en BoucleMidi (512 notes, tableaux fixes, rien d'alloue dans processBlock). Copie vers l'interface quand sa version change.
+- Scenes : Snapshot.jeu ; « garder » envoie Commande::snapshotGarde (DS 0.14 range sa memoire, Biocycles 0.11 aussi).
+- Fenetre 1280 x 860 refaite : VueLive (6 lignes) au centre, ListePrises. Capture : /mnt/project-files/cosmogony/cosmogony-v2.png (hors depot).
+- Tempo : script Bitwig bitwig/DrozCosmogony.control.js (addDatagramPacketObserver port 9102, setRaw sur transport.tempo().value()), parsing OSC teste sous node ; pas encore essaye dans Bitwig.
+- Pas encore : pistes au-dela des 8 bus (Boson v2, fil des generateurs), looper audio, Oreille.

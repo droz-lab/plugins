@@ -75,6 +75,13 @@ caisse (piste 3) par Boson, datées en noires, pour la basse qui suit et le duck
 de l'énergie des bus 1, 3 et 4 de Cosmogony multiplie la Vie par paliers de 25 % (énergie 0 = Vie x0,5, milieu = Vie telle
 quelle, 1 = Vie x1,5, plafond 100 %), seulement au début d'une mesure, avec une marge pour ne pas osciller sur une
 frontière. Le Freeze bloque aussi ce changement.
+⚙ Préférences > Cosmogony : « Le jeu de Cosmogony règle style, swing, groove, gestes » (0.14, oui par défaut, gardé
+dans le projet). Ce que la main bouge dans Cosmogony arrive ici : style (sauf « Chacun le sien »), swing (0 droit = 50 %,
+1 = 67 %), humain (0-1 = 0-25 %), groove (Shuffle, Dilla, En avant, En arrière remplacent le groove importé ; Droit retire
+seulement celui qu'il a posé), densité, complexité et symétrie (moyenne des bus 1, 3 et 4, valeur propre d'un bus
+verrouillé). Seul ce qui change est recopié : une retouche locale tient jusqu'au prochain mouvement de Cosmogony ; au
+premier contact, seules les valeurs qui diffèrent des défauts de Cosmogony sont imposées. « Garder partout » dans
+Cosmogony range l'état dans la mémoire de la même case (banque = Galaxy).
 
 
 Cosmogony (0.13, Boson) : voyant « orbites liees » en haut a droite (orange quand Cosmogony mene) ; son etat en bas a droite (tonalite, partie, energie batterie, montee, effet sur la Vie et la tonalite). ⚙ Preferences : Suivre le drop ; l'energie regle la Vie ; kick, snare et percus suivent la tonalite (sons supposes en do, -5 a +6 demi-tons, hats exclus ; SUPPOSE : reference en do) ; les snapshots de Cosmogony rappellent mes memoires (case n de la Galaxy g = memoire n de la banque g, au moment choisi par Cosmogony). Le Drum Sequencer se signale a Cosmogony chaque seconde.

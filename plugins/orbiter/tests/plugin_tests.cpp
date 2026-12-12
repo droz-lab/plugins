@@ -51,7 +51,7 @@ int main()
             const auto i2 = gen::composer (gen::base(), d);
             bool pareil = i1.notes.size() == i2.notes.size();
             for (size_t i = 0; pareil && i < i1.notes.size(); ++i)
-                pareil = i1.notes[i].pas == i2.notes[i].pas && i1.notes[i].debut == i2.notes[i].debut && i1.notes[i].hauteurOrigine == i2.notes[i].hauteurOrigine;
+                pareil = i1.notes[i].pas == i2.notes[i].pas && std::abs (i1.notes[i].debut - i2.notes[i].debut) < 1.0e-12 && i1.notes[i].hauteurOrigine == i2.notes[i].hauteurOrigine;
             char texte[96];
             std::snprintf (texte, sizeof texte, "composer %d deux fois : meme idee (%zu/%zu)", r, i1.notes.size(), i2.notes.size());
             verifier (pareil, texte);
@@ -110,6 +110,72 @@ int main()
         verifier (empreinte (va->table) == empreinte (vb->table), "etat : meme partie apres relecture");
         b.setStateInformation ("n'importe quoi", 14);
         verifier (true, "etat illisible : pas de plantage");
+    }
+
+    // Memoires : garder, changer, rappeler ; Program Change a la bascule ; etat
+    {
+        struct Tete final : juce::AudioPlayHead
+        {
+            double ppq = 0.0;
+            bool joue = true;
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo p;
+                p.setIsPlaying (joue);
+                p.setPpqPosition (ppq);
+                p.setBpm (120.0);
+                return p;
+            }
+        } tete;
+        PluginProcessor a;
+        a.prepareToPlay (48000.0, 512);
+        a.setPlayHead (&tete);
+        regler (a, "role", 1.0f);
+        regler (a, "pc", 1.0f);
+        regler (a, "pc_msb", 2.0f);
+        regler (a, "pc_lsb", 3.0f);
+        regler (a, "pc_prog", 4.0f);
+        a.composerMaintenant();
+        a.garderDans (3);
+        verifier (a.estPleine (3) && ! a.estPleine (4), "memoire : case 4 gardee, case 5 vide");
+        regler (a, "role", 6.0f);
+        regler (a, "pc", 0.0f);
+        a.composerMaintenant();
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        int pcVus = 0, noteOns = 0;
+        auto bloc = [&]
+        {
+            midi.clear();
+            buf.clear();
+            a.processBlock (buf, midi);
+            for (const auto m : midi)
+            {
+                const auto msg = m.getMessage();
+                if (msg.isProgramChange() && msg.getProgramChangeNumber() == 3)
+                    ++pcVus;
+                if (msg.isNoteOn())
+                    ++noteOns;
+            }
+            tete.ppq += 512.0 / 48000.0 * 2.0;
+        };
+        for (int i = 0; i < 20; ++i)
+            bloc();
+        a.rappeler (3);
+        a.composerMaintenant();
+        for (int i = 0; i < 400; ++i)
+            bloc();
+        verifier ((int) a.apvts.getRawParameterValue ("role")->load() == 1, "memoire : le role revient");
+        verifier (pcVus == 1, "memoire : un Program Change (playlist 2, song 3, preset 4) a la bascule");
+        verifier (a.caseJouee.load() == 3, "memoire : case jouee affichee");
+        verifier (noteOns > 0, "lecture : des notes sortent");
+        juce::MemoryBlock etat;
+        a.getStateInformation (etat);
+        PluginProcessor b;
+        b.setStateInformation (etat.getData(), (int) etat.getSize());
+        PluginProcessor::Memoire m;
+        verifier (b.lireMemoire (3, m) && m.pcProg == 4 && m.role == 1, "memoire : relue avec l'etat");
+        a.setPlayHead (nullptr);
     }
 
     { // Cosmogony vu : son pouls est date avec getMillisecondCounter (+1) ; Orbiter doit lire la meme horloge

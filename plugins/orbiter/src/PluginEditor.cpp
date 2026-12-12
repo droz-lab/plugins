@@ -119,21 +119,65 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (visuel);
     addAndMakeVisible (voyant);
 
-    for (auto* o : { &ongletJeu, &ongletSortie })
+    for (auto* o : { &ongletJeu, &ongletMemoires, &ongletSortie })
     {
         o->setClickingTogglesState (false);
         addAndMakeVisible (*o);
     }
     ongletJeu.setTooltip (fr ("Le jeu : rôle, idée, vie, énergie, gestes."));
     ongletSortie.setTooltip (fr ("La sortie : canaux MIDI, bus suivi, freeze, écoute."));
+    ongletMemoires.setTooltip (fr ("Les mémoires : 16 cases par Galaxie, rappelées par Cosmogony ou au clic, avec leur Program Change."));
     ongletJeu.onClick = [this] { montrerPage (0); };
+    ongletMemoires.onClick = [this] { montrerPage (2); };
     ongletSortie.onClick = [this] { montrerPage (1); };
+
+    // Memoires
+    for (int gx = 0; gx < PluginProcessor::nbGalaxies; ++gx)
+        galaxie.addItem ("Galaxy " + juce::String (gx + 1), gx + 1);
+    galaxie.setTooltip (fr ("La Galaxie dont on voit les 16 cases. Cosmogony la choisit quand il arme un snapshot."));
+    galaxie.onChange = [this] { processor.galaxie = galaxie.getSelectedItemIndex(); majCases(); };
+    addAndMakeVisible (galaxie);
+    for (int c = 0; c < PluginProcessor::nbCasesMemoire; ++c)
+    {
+        auto& b = cases[(size_t) c];
+        b.setTooltip (fr ("Clic : choisir cette case et la rappeler si elle est pleine (à la quantif). Cosmogony la rappelle au snapshot de la même case."));
+        b.onClick = [this, c]
+        {
+            processor.caseChoisie = c;
+            processor.rappeler (processor.galaxie.load() * PluginProcessor::nbCasesMemoire + c);
+            majCases();
+        };
+        addAndMakeVisible (b);
+    }
+    garderIci.setTooltip (fr ("Range le jeu actuel (rôle, idée, vie, Program Change) dans la case choisie (note 53)."));
+    garderIci.onClick = [this] { processor.demander (PluginProcessor::Geste::garder); };
+    effacer.setTooltip (fr ("Vide la case choisie."));
+    effacer.onClick = [this]
+    {
+        processor.effacer (processor.galaxie.load() * PluginProcessor::nbCasesMemoire + processor.caseChoisie.load());
+        majCases();
+    };
+    addAndMakeVisible (garderIci);
+    addAndMakeVisible (effacer);
+    pc.setTooltip (fr ("Envoie Bank MSB, Bank LSB puis le Program Change quand ils changent ou qu'une mémoire bascule. Analog Lab V les suit (pas Analog Lab Play)."));
+    sel.setTooltip (fr ("Envoie un CC pour un sélecteur d'instruments de Bitwig : la solution pour Vital, qui ignore les Program Change."));
+    addAndMakeVisible (pc);
+    addAndMakeVisible (sel);
+    for (auto* k : { &pcMsb, &pcLsb, &pcProg, &selCc, &selVal })
+        addAndMakeVisible (*k);
+    aPc = std::make_unique<Bouton> (s, "pc", pc);
+    aSel = std::make_unique<Bouton> (s, "sel", sel);
+    aPcMsb = std::make_unique<Slider> (s, "pc_msb", pcMsb.slider);
+    aPcLsb = std::make_unique<Slider> (s, "pc_lsb", pcLsb.slider);
+    aPcProg = std::make_unique<Slider> (s, "pc_prog", pcProg.slider);
+    aSelCc = std::make_unique<Slider> (s, "sel_cc", selCc.slider);
+    aSelVal = std::make_unique<Slider> (s, "sel_val", selVal.slider);
 
     // Menus remplis depuis les parametres (memes libelles)
     auto remplir = [&] (juce::ComboBox& b, const char* id)
     {
-        if (auto* pc = dynamic_cast<juce::AudioParameterChoice*> (s.getParameter (id)))
-            b.addItemList (pc->choices, 1);
+        if (auto* choix = dynamic_cast<juce::AudioParameterChoice*> (s.getParameter (id)))
+            b.addItemList (choix->choices, 1);
     };
     remplir (role, "role");
     remplir (moteur, "moteur");
@@ -230,11 +274,38 @@ void PluginEditor::remplirJeux()
         jeu.setSelectedItemIndex (i, juce::dontSendNotification);
 }
 
+void PluginEditor::majCases()
+{
+    const int gx = processor.galaxie.load();
+    if (galaxie.getSelectedItemIndex() != gx)
+        galaxie.setSelectedItemIndex (gx, juce::dontSendNotification);
+    const int choisie = processor.caseChoisie.load(), jouee = processor.caseJouee.load();
+    for (int c = 0; c < PluginProcessor::nbCasesMemoire; ++c)
+    {
+        const int idx = gx * PluginProcessor::nbCasesMemoire + c;
+        auto& b = cases[(size_t) c];
+        const bool pleine = processor.estPleine (idx);
+        auto texte = juce::String (c + 1);
+        if (c == choisie)
+            texte = "[ " + texte + " ]";
+        if (b.getButtonText() != texte)
+            b.setButtonText (texte);
+        b.setToggleState (idx == jouee, juce::dontSendNotification);
+        b.setAlpha (pleine || c == choisie ? 1.0f : 0.45f);
+    }
+}
+
 void PluginEditor::montrerPage (int p)
 {
     page = p;
     ongletJeu.setToggleState (page == 0, juce::dontSendNotification);
     ongletSortie.setToggleState (page == 1, juce::dontSendNotification);
+    ongletMemoires.setToggleState (page == 2, juce::dontSendNotification);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &galaxie, &garderIci, &effacer, &pc, &sel, &pcMsb, &pcLsb, &pcProg, &selCc, &selVal })
+        c->setVisible (page == 2);
+    for (auto& b : cases)
+        b.setVisible (page == 2);
+    resized();
     for (juce::Component* c : std::initializer_list<juce::Component*> { &role, &jeu, &moteur, &style, &energieSource, &quantif,
                                                                          &vie, &octave, &energieFixe, &regenerer, &muter, &revenir, &garder, &freeze })
         c->setVisible (page == 0);
@@ -246,6 +317,7 @@ void PluginEditor::montrerPage (int p)
 void PluginEditor::timerCallback()
 {
     remplirJeux();
+    majCases();
     PluginProcessor::Vue v;
     processor.lireVue (v);
     const auto& h = v.harmonie;
@@ -280,6 +352,13 @@ void PluginEditor::paint (juce::Graphics& g)
         droz::ui::drawPanel (g, gauche, fr ("Idée"));
         droz::ui::drawPanel (g, bas, fr ("Vie et énergie"));
     }
+    else if (page == 2)
+    {
+        auto gauche = bas.removeFromLeft (bas.getWidth() / 2);
+        bas.removeFromLeft (m::gap);
+        droz::ui::drawPanel (g, gauche, fr ("Mémoires"));
+        droz::ui::drawPanel (g, bas, fr ("Preset du synthé"));
+    }
     else
     {
         droz::ui::drawPanel (g, bas, fr ("Sortie MIDI"));
@@ -302,9 +381,11 @@ void PluginEditor::resized()
     // Onglets + voyant
     auto haut = area.removeFromTop (m::row);
     voyant.setBounds (haut.removeFromRight (60));
-    ongletJeu.setBounds (haut.removeFromLeft (90));
+    ongletJeu.setBounds (haut.removeFromLeft (110));
     haut.removeFromLeft (4);
-    ongletSortie.setBounds (haut.removeFromLeft (90));
+    ongletMemoires.setBounds (haut.removeFromLeft (110));
+    haut.removeFromLeft (4);
+    ongletSortie.setBounds (haut.removeFromLeft (110));
     area.removeFromTop (m::gap);
 
     auto bas = area.removeFromBottom (m::knobHeight + 2 * m::gap + 18 + m::row + m::gap);
@@ -350,6 +431,44 @@ void PluginEditor::resized()
         }
         droite.removeFromTop (8);
         energieSource.setBounds (droite.removeFromTop (m::row).withWidth (juce::jmin (220, droite.getWidth())));
+    }
+    else if (page == 2)
+    {
+        auto gauche = bas.removeFromLeft (bas.getWidth() / 2).reduced (m::gap);
+        bas.removeFromLeft (m::gap);
+        auto droite = bas.reduced (m::gap);
+        gauche.removeFromTop (18);
+        droite.removeFromTop (18);
+        auto r1 = gauche.removeFromTop (m::row);
+        galaxie.setBounds (r1.removeFromLeft (160));
+        r1.removeFromLeft (m::gap);
+        effacer.setBounds (r1.removeFromRight (100));
+        r1.removeFromRight (6);
+        garderIci.setBounds (r1.removeFromRight (120));
+        gauche.removeFromTop (m::gap);
+        const int hc = juce::jmin (m::row + 8, (gauche.getHeight() - 6) / 2);
+        for (int rangee = 0; rangee < 2; ++rangee)
+        {
+            auto r = gauche.removeFromTop (hc);
+            const int wc = (r.getWidth() - 7 * 6) / 8;
+            for (int c = 0; c < 8; ++c)
+            {
+                cases[(size_t) (rangee * 8 + c)].setBounds (r.removeFromLeft (wc));
+                r.removeFromLeft (6);
+            }
+            gauche.removeFromTop (6);
+        }
+        auto t = droite.removeFromTop (m::row);
+        pc.setBounds (t.removeFromLeft (t.getWidth() * 3 / 5));
+        sel.setBounds (t);
+        droite.removeFromTop (4);
+        auto knobs = droite.removeFromTop (m::knobHeight);
+        const int wk = juce::jmin (m::knobWidth, (knobs.getWidth() - 4 * 6) / 5);
+        for (auto* k : { &pcMsb, &pcLsb, &pcProg, &selCc, &selVal })
+        {
+            k->setBounds (knobs.removeFromLeft (wk));
+            knobs.removeFromLeft (6);
+        }
     }
     else
     {

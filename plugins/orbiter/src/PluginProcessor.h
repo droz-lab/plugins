@@ -62,6 +62,27 @@ public:
     };
     void lireVue (Vue&) const;
 
+    // --- Memoires : 16 cases par Galaxie, 16 Galaxies (comme Cosmogony, le Drum Sequencer et Biocycles) ---
+    static constexpr int nbGalaxies = 16, nbCasesMemoire = 16, nbMemoires = nbGalaxies * nbCasesMemoire;
+    struct Memoire
+    {
+        bool pleine = false;
+        int role = 1, jeu = 0, moteur = 0, style = 0, octave = 0;
+        float vie = 40.0f;
+        uint64_t graine = 0;
+        uint32_t mutation = 0;
+        bool pc = false;
+        int pcMsb = 0, pcLsb = 0, pcProg = 1;
+        bool sel = false;
+        int selCc = 20, selVal = 0;
+    };
+    void garderDans (int index);                   // range le jeu actuel (pas sur le fil audio)
+    void effacer (int index);
+    void rappeler (int index) noexcept;            // a la quantif
+    bool lireMemoire (int index, Memoire&) const;
+    bool estPleine (int index) const noexcept;
+    std::atomic<int> galaxie { 0 }, caseChoisie { 0 }, caseJouee { -1 };
+
     /** Pour les tests : compose et interprete tout de suite (sans attendre l'atelier). */
     void composerMaintenant();
 
@@ -73,7 +94,26 @@ private:
     void travailler();       // un tour de l'atelier
     void appliquerNote (int note) noexcept;
 
+    // Memoires (atelier et interface sous verrou ; le fil audio n'a que les bits "pleine" et les demandes)
+    mutable juce::CriticalSection verrouMemoires;
+    std::array<Memoire, nbMemoires> memoires {};
+    std::array<std::atomic<uint64_t>, nbMemoires / 64> pleines {};
+    std::atomic<int> rappelDemande { -1 }, gardeDemande { -1 };
+    std::atomic<bool> rappelEnCours { false }; // l'atelier applique une memoire : le Program Change attend la bascule
+    std::atomic<double> rappelPosition { -1.0 };   // -1 : quantif ; tres grand : attendre la chute (snapshot arme)
+    void appliquerMemoire (const Memoire&);
+    Memoire capturer() const;
+    void ecrireMemoire (int index, const Memoire&);
+
+    // Program Change et CC de selecteur : envoyes quand ils changent, ou a la bascule d'une memoire
+    std::array<int, 6> pcEnvoye { -1, -1, -1, -1, -1, -1 };
+    void envoyerPc (juce::MidiBuffer&, int position, int canal, bool force);
+    int armeAttendu = -1;                          // memoire armee par Cosmogony (fil audio)
+    double chuteForcee = -1.0;                     // sa chute (fil audio)
+
     // Parametres
+    std::atomic<float>* pPc = nullptr, *pPcMsb = nullptr, *pPcLsb = nullptr, *pPcProg = nullptr;
+    std::atomic<float>* pSel = nullptr, *pSelCc = nullptr, *pSelVal = nullptr;
     std::atomic<float>* pRole = nullptr;
     std::atomic<float>* pMoteur = nullptr;
     std::atomic<float>* pJeu = nullptr;
@@ -115,9 +155,14 @@ private:
     juce::SpinLock verrouTable;
     gen::Table tablePubliee;
     bool tableChange = false;          // vrai : un changement de contenu (quantifie), faux : l'evolution d'un cycle
+    double tableBord = -1.0;           // changement venu d'une memoire : position de la bascule (-1 : quantif)
+    bool tablePc = false;              // changement venu d'une memoire : envoyer le Program Change a la bascule
+    int tableCase = -1;
     uint32_t cycleTablePubliee = 0;
     gen::Table tableJouee, tableAttente;
-    bool attente = false, attenteChange = false;
+    bool attente = false, attenteChange = false, attentePc = false;
+    double attenteBord = -1.0;
+    int attenteCase = -1;
     uint32_t attenteCycle = 0;
     uint32_t versionVue = 0;
 
@@ -137,6 +182,10 @@ private:
     std::array<Active, 128> actives {};
     double freezeDebut = -1.0;
     int dernierCanal = 1;
+
+    // Sortie MIDI ecrite dans un tampon prepare, puis echangee avec celui de l'hote (aucune allocation)
+    juce::MidiBuffer sortie, reserve;
+    bool reserveEchangee = false;
 
     // Ecoute : petite synthese d'esquisse
     struct Voix { int note = -1; double phase = 0.0, inc = 0.0; float env = 0.0f; bool relache = true; float force = 0.0f; };

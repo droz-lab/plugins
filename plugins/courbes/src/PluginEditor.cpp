@@ -1297,32 +1297,45 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     tous (toutSolo, "solo", "ALL SOLO", T ("Barré : toutes les courbes ne sont pas en solo. Un clic les met toutes en solo ; s'il n'est pas barré, un clic enlève tous les solos."));
     tous (toutEvol, "evolution", T ("ALL ÉVOL"), T ("Barré : l'évolution n'est pas allumée sur toutes les courbes. Un clic l'allume partout ; s'il n'est pas barré, un clic l'éteint partout."));
 
-    // v0.7 : parties A a D.
+    // 0.11 : 16 memoires par Galaxie (avant : parties A a D), rappelees aussi par les snapshots de Cosmogony.
     for (int p = 0; p < PluginProcessor::nombreParties; ++p)
     {
         auto& b = boutonsParties[static_cast<size_t> (p)];
-        b.setButtonText (juce::String::charToString (static_cast<juce::juce_wchar> ('A' + p)));
-        b.setTooltip (T ("Partie ") + b.getButtonText()
-                      + T (" : un instantané de toutes les courbes, pour un couplet ou un refrain. Vide (pâle) : un clic y garde les courbes jouées maintenant. "
-                           "Pleine : un clic y revient (automatisable : réglage Partie). Clic droit : réenregistrer ou effacer."));
+        b.setButtonText (juce::String (p + 1));
+        b.setTooltip (T ("Mémoire ") + b.getButtonText()
+                      + T (" : un instantané de toutes les courbes. Vide (pâle) : un clic y garde les courbes jouées maintenant. "
+                           "Pleine : un clic y revient (automatisable : réglage Mémoire). Un snapshot de Cosmogony rappelle la même case "
+                           "de la même Galaxie, au même moment. Clic droit : réenregistrer, effacer, suivre Cosmogony."));
         b.setClickingTogglesState (false);
         b.onClick = [this, p]
         {
             if (processor.partieValide (p))
             {
                 processor.allerALaPartie (p);
-                message (T ("Partie ") + juce::String::charToString (static_cast<juce::juce_wchar> ('A' + p)));
+                message (T ("Mémoire ") + juce::String (p + 1));
             }
             else
             {
                 processor.enregistrerPartie (p);
-                message (T ("Partie ") + juce::String::charToString (static_cast<juce::juce_wchar> ('A' + p))
-                         + T (" enregistrée : les courbes jouées maintenant. Clic sur une autre lettre pour la partie suivante."));
+                message (T ("Mémoire ") + juce::String (p + 1) + T (" enregistrée : les courbes jouées maintenant."));
             }
             majParties();
         };
         b.onMenu = [this, p] { menuPartie (p); };
         addAndMakeVisible (b);
+        if (p == 0)
+        {
+            for (int g = 0; g < PluginProcessor::nombreGalaxies; ++g)
+                galaxieChoix.addItem ("G" + juce::String (g + 1), g + 1);
+            galaxieChoix.setTooltip (T ("Galaxie : ses 16 mémoires sont celles des cases à côté. Comme dans Cosmogony : "
+                                        "un snapshot de la Galaxie 3, case 5, rappelle la mémoire 5 de la Galaxie 3."));
+            galaxieChoix.onChange = [this]
+            {
+                processor.setGalaxie (galaxieChoix.getSelectedId() - 1);
+                majParties();
+            };
+            addAndMakeVisible (galaxieChoix);
+        }
     }
     preparerBouton (boutonEnsembles, T ("Ensembles"), T ("Presets de tout Courbes : les courbes, leurs réglages, rôles et parties. "
                                                          "La chaîne de plugins, les cibles et la sortie CC ne bougent pas. "
@@ -1590,7 +1603,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             "Départ, écoute, sortie CC et canal de la courbe affichée. S'ouvre tout seul après un Map.",
             "Tirages de l'évolution, seeds, historique, modes. S'ouvre tout seul quand tu allumes E.",
             "Rôle de la courbe, mémoire, couplage, zone qui varie.",
-            "Parties A à D (couplet, refrain...) et ALL MUTE / ALL SOLO / ALL ÉVOL."
+            "Galaxie, 16 mémoires et ALL MUTE / ALL SOLO / ALL ÉVOL."
         };
         for (int i = 0; i < nombreTiroirs; ++i)
         {
@@ -1650,6 +1663,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     boutonTuto.setTooltip (T ("Relancer le tuto de premier lancement."));
     boutonTuto.onClick = [this] { lancerTuto(); };
     addAndMakeVisible (boutonTuto);
+    addAndMakeVisible (voyantBoson);
+    voyantBoson.setRelie (false);
     preparerBouton (retirerMapping, T ("Retirer le mapping"), T ("La courbe affichée ne pilote plus son réglage (le plugin, lui, reste chargé). "
                                                                 "Aussi : clic droit sur l'onglet de la courbe."),
                     [this]
@@ -2190,20 +2205,23 @@ void PluginEditor::majParties()
         b.setToggleState (p == actuelle, juce::dontSendNotification);
         b.setAlpha (processor.partieValide (p) ? 1.0f : 0.45f);
     }
+    galaxieChoix.setSelectedId (processor.getGalaxie() + 1, juce::dontSendNotification);
     const auto nom = processor.getNomEnsemble();
     boutonEnsembles.setButtonText (nom.isEmpty() ? T ("Ensembles") : nom);
 }
 
 void PluginEditor::menuPartie (int p)
 {
-    const auto lettre = juce::String::charToString (static_cast<juce::juce_wchar> ('A' + p));
+    const auto nom = T ("Mémoire ") + juce::String (p + 1);
     juce::PopupMenu m;
-    m.addSectionHeader (T ("Partie ") + lettre);
+    m.addSectionHeader (nom + T (" · Galaxie ") + juce::String (processor.getGalaxie() + 1));
     m.addItem (1, T ("Y aller"), processor.partieValide (p));
     m.addItem (2, T ("Y garder les courbes jouées maintenant"));
     m.addItem (3, T ("Effacer"), processor.partieValide (p));
+    m.addSeparator();
+    m.addItem (4, T ("Suivre les snapshots de Cosmogony"), true, processor.suivreSnapshots.load());
     juce::Component::SafePointer<PluginEditor> moi (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&boutonsParties[static_cast<size_t> (p)]), [moi, p, lettre] (int choix)
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&boutonsParties[static_cast<size_t> (p)]), [moi, p, nom] (int choix)
     {
         if (moi == nullptr || choix == 0)
             return;
@@ -2212,12 +2230,18 @@ void PluginEditor::menuPartie (int p)
         else if (choix == 2)
         {
             moi->processor.enregistrerPartie (p);
-            moi->message (T ("Partie ") + lettre + T (" enregistrée."));
+            moi->message (nom + T (" enregistrée."));
+        }
+        else if (choix == 3)
+        {
+            moi->processor.effacerPartie (p);
+            moi->message (nom + T (" effacée."));
         }
         else
         {
-            moi->processor.effacerPartie (p);
-            moi->message (T ("Partie ") + lettre + T (" effacée."));
+            moi->processor.suivreSnapshots = ! moi->processor.suivreSnapshots.load();
+            moi->message (moi->processor.suivreSnapshots.load() ? T ("Les snapshots de Cosmogony rappellent les mémoires.")
+                                                                : T ("Les snapshots de Cosmogony sont ignorés."));
         }
         moi->majParties();
     });
@@ -2793,6 +2817,14 @@ void PluginEditor::majEvolution (bool forcer)
 //== Minuteur ====================================================================
 void PluginEditor::timerCallback()
 {
+    {
+        // 0.11 : voyant Boson. Cosmogony la, et ce que Biocycles en fait.
+        const bool la = processor.cosmogonyPresent.load();
+        const int se = processor.suitEnergie.load();
+        voyantBoson.setRelie (la, se == 0 ? T ("Biocycles ne suit pas son énergie (carte Sortie)")
+                                         : se == 1 ? T ("les courbes suivent l'énergie générale")
+                                                   : T ("les courbes suivent l'énergie du bus ") + juce::String (se - 1));
+    }
     // v0.5 : courbes ouvertes, chaine de plugins, Map, grand visuel.
     if (processor.getNbCourbes() != nbCourbesConnu)
     {
@@ -3429,6 +3461,8 @@ void PluginEditor::resized()
         boutonReglages.setBounds (entete.removeFromRight (30).withSizeKeepingCentre (30, 26));
         entete.removeFromRight (6);
         boutonTuto.setBounds (entete.removeFromRight (30).withSizeKeepingCentre (30, 26));
+        entete.removeFromRight (10);
+        voyantBoson.setBounds (entete.removeFromRight (48).withSizeKeepingCentre (48, 28));
     }
     zonePied = area.removeFromBottom (m::footer);
     area.reduce (m::margin, 10);
@@ -3460,7 +3494,7 @@ void PluginEditor::resized()
     // Courbes ouvertes, puis "+" ; a droite, toujours visibles : parties A a D et ALL MUTE / SOLO / EVOL.
     {
         auto barre = area.removeFromTop (52);
-        auto droite = barre.removeFromRight (4 * 40 + 12 + 3 * 88);
+        auto droite = barre.removeFromRight (8 * 32 + 62 + 12 + 3 * 88);
         for (auto* b : { &toutEvol, &toutSolo, &toutMute })
         {
             b->setVisible (true);
@@ -3468,10 +3502,18 @@ void PluginEditor::resized()
             droite.removeFromRight (4);
         }
         droite.removeFromRight (8);
-        for (int p = PluginProcessor::nombreParties; --p >= 0;)
+        // 0.11 : 16 memoires sur deux lignes de 8, et la Galaxie a gauche.
         {
-            boutonsParties[static_cast<size_t> (p)].setVisible (true);
-            boutonsParties[static_cast<size_t> (p)].setBounds (droite.removeFromRight (40).reduced (3, 8));
+            auto grille = droite.removeFromRight (8 * 32).reduced (0, 2);
+            const int h = grille.getHeight() / 2;
+            for (int p = 0; p < PluginProcessor::nombreParties; ++p)
+            {
+                auto& b = boutonsParties[static_cast<size_t> (p)];
+                b.setVisible (true);
+                b.setBounds (juce::Rectangle<int> (grille.getX() + (p % 8) * 32, grille.getY() + (p / 8) * h, 32, h).reduced (1));
+            }
+            droite.removeFromRight (6);
+            galaxieChoix.setBounds (droite.removeFromRight (56).withSizeKeepingCentre (56, 26));
         }
         barre.removeFromRight (12);
         const int nb = processor.getNbCourbes();

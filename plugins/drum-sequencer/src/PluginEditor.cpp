@@ -2790,6 +2790,17 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     snapshotsCosmogony.setToggleState (processor.snapshotsCosmogony.load(), juce::dontSendNotification);
     snapshotsCosmogony.onClick = [this] { processor.snapshotsCosmogony = snapshotsCosmogony.getToggleState(); };
     addAndMakeVisible (snapshotsCosmogony);
+    jeuCosmogony.setButtonText (fr ("Le jeu de Cosmogony règle style, swing, groove, gestes"));
+    jeuCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    jeuCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    jeuCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    jeuCosmogony.setTooltip (fr ("Ce que tu bouges dans Cosmogony arrive ici : style (sauf « Chacun le sien »), swing, humain, groove, "
+                                 "et densité, complexité, symétrie (moyenne des bus 1, 3 et 4). Seul ce qui change est recopié : "
+                                 "tu peux retoucher ici, ta valeur tient jusqu'au prochain mouvement de Cosmogony. "
+                                 "« Garder partout » dans Cosmogony range aussi l'état dans la mémoire de la même case. Gardé dans le projet."));
+    jeuCosmogony.setToggleState (processor.jeuCosmogony.load(), juce::dontSendNotification);
+    jeuCosmogony.onClick = [this] { processor.jeuCosmogony = jeuCosmogony.getToggleState(); };
+    addAndMakeVisible (jeuCosmogony);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -2839,6 +2850,7 @@ void PanneauPreferences::resized()
     vieCosmogony.setBounds (10, 422, getWidth() - 20, 22);
     tonaliteCosmogony.setBounds (10, 444, getWidth() - 20, 22);
     snapshotsCosmogony.setBounds (10, 466, getWidth() - 20, 22);
+    jeuCosmogony.setBounds (10, 488, getWidth() - 20, 22);
 }
 
 //==============================================================================
@@ -3889,7 +3901,7 @@ void Contenu::resized()
     mesureBox.setBounds (786, 56, 80, metrics::row);
     prefsB.setBounds (W - 16 - 76 - 6 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 76 - 6 - 30 - 8 - 120, 56, 120, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 498);
+    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 520);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);

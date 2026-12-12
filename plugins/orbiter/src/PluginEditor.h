@@ -44,7 +44,7 @@ private:
     droz::ui::VoyantBoson voyant;
 
     // Onglets
-    juce::TextButton ongletJeu { "Jeu" }, ongletSortie { "Sortie" };
+    juce::TextButton ongletJeu { "Jeu" }, ongletMemoires { juce::String::fromUTF8 ("Mémoires") }, ongletSortie { "Sortie" };
     int page = 0;
 
     // Page Jeu : 4 menus, 4 potards
@@ -57,6 +57,20 @@ private:
     // Gestes
     juce::TextButton regenerer { juce::String::fromUTF8 ("Régénérer") }, muter { "Muter" }, revenir { "Revenir" }, garder { "Garder" };
     juce::TextButton freeze { "Freeze" };
+
+    // Page Memoires : la Galaxie, ses 16 cases ; Program Change et CC de selecteur (gardes dans chaque case)
+    juce::ComboBox galaxie;
+    std::array<juce::TextButton, PluginProcessor::nbCasesMemoire> cases;
+    juce::TextButton garderIci { juce::String::fromUTF8 ("Garder ici") }, effacer { "Effacer" };
+    juce::ToggleButton pc { "Program Change" }, sel { juce::String::fromUTF8 ("CC sélecteur") };
+    droz::ui::Knob pcMsb { "Playlist", juce::String::fromUTF8 ("Bank MSB envoyé avant le Program Change. Analog Lab V : le numéro de la playlist. Double-clic : 0.") };
+    droz::ui::Knob pcLsb { "Song", juce::String::fromUTF8 ("Bank LSB. Analog Lab V : la song dans la playlist. Double-clic : 0.") };
+    droz::ui::Knob pcProg { "Preset", juce::String::fromUTF8 ("Numéro du Program Change (1 à 128). Analog Lab V : le preset dans la song. Double-clic : 1.") };
+    droz::ui::Knob selCc { juce::String::fromUTF8 ("N° CC"), juce::String::fromUTF8 ("CC envoyé pour un sélecteur d'instruments de Bitwig (Vital ignore les Program Change). Double-clic : 20.") };
+    droz::ui::Knob selVal { "Valeur", juce::String::fromUTF8 ("Valeur du CC : relie-la à la chaîne voulue du sélecteur. Double-clic : 0.") };
+    std::unique_ptr<Slider> aPcMsb, aPcLsb, aPcProg, aSelCc, aSelVal;
+    std::unique_ptr<Bouton> aPc, aSel;
+    void majCases();
 
     // Page Sortie
     droz::ui::Knob canal { "Canal", juce::String::fromUTF8 ("Canal MIDI des notes jouées. Double-clic : 1.") };

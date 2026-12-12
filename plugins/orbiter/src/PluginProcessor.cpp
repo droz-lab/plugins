@@ -81,8 +81,15 @@ PluginProcessor::PluginProcessor()
     pCanal = apvts.getRawParameterValue ("canal");
     pCanalCmd = apvts.getRawParameterValue ("canal_cmd");
     pEcoute = apvts.getRawParameterValue ("ecoute");
+    pPc = apvts.getRawParameterValue ("pc");
+    pPcMsb = apvts.getRawParameterValue ("pc_msb");
+    pPcLsb = apvts.getRawParameterValue ("pc_lsb");
+    pPcProg = apvts.getRawParameterValue ("pc_prog");
+    pSel = apvts.getRawParameterValue ("sel");
+    pSelCc = apvts.getRawParameterValue ("sel_cc");
+    pSelVal = apvts.getRawParameterValue ("sel_val");
 
-    instance = juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
+    instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
     graine = (uint64_t) instance ^ 0x5EEDull;
     curseurEvenements = boson.teteActuelle();
     travailler(); // une premiere partie tout de suite (la fenetre et la capture la montrent)
@@ -122,12 +129,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "canal", 1 }, "Canal MIDI", 1, 16, 1));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "canal_cmd", 1 }, "Canal des commandes", 1, 16, 16));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "ecoute", 1 }, fr ("Écoute"), false));
+    // Program Change (Analog Lab : Bank MSB = playlist, Bank LSB = song, Program = preset) et CC d'un selecteur
+    // d'instruments de Bitwig (pour Vital, qui ignore les Program Change). Gardes dans chaque memoire.
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "pc", 1 }, "Program Change", false));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "pc_msb", 1 }, "Banque MSB", 0, 127, 0));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "pc_lsb", 1 }, "Banque LSB", 0, 127, 0));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "pc_prog", 1 }, "Programme", 1, 128, 1));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "sel", 1 }, fr ("CC sélecteur"), false));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "sel_cc", 1 }, fr ("N° de CC"), 0, 127, 20));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "sel_val", 1 }, fr ("Valeur du CC"), 0, 127, 0));
     return l;
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
     sr = sampleRate > 0.0 ? sampleRate : 44100.0;
+    sortie.ensureSize (65536);
+    reserve.ensureSize (65536);
     for (auto& a : actives)
         a = {};
     for (auto& v : voix)
@@ -172,6 +190,111 @@ void PluginProcessor::appliquerNote (int note) noexcept
 }
 
 //==============================================================================
+// Memoires
+PluginProcessor::Memoire PluginProcessor::capturer() const
+{
+    Memoire m;
+    m.pleine = true;
+    m.role = (int) pRole->load();
+    m.jeu = (int) pJeu->load();
+    m.moteur = (int) pMoteur->load();
+    m.style = (int) pStyle->load();
+    m.octave = (int) pOctave->load();
+    m.vie = pVie->load();
+    m.graine = graine.load();
+    m.mutation = mutation.load();
+    m.pc = pPc->load() > 0.5f;
+    m.pcMsb = (int) pPcMsb->load();
+    m.pcLsb = (int) pPcLsb->load();
+    m.pcProg = (int) pPcProg->load();
+    m.sel = pSel->load() > 0.5f;
+    m.selCc = (int) pSelCc->load();
+    m.selVal = (int) pSelVal->load();
+    return m;
+}
+
+void PluginProcessor::appliquerMemoire (const Memoire& m)
+{
+    const auto regler = [this] (const char* id, float v)
+    {
+        if (auto* p = apvts.getParameter (id))
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+    };
+    regler ("role", (float) m.role);
+    regler ("jeu", (float) m.jeu);
+    regler ("moteur", (float) m.moteur);
+    regler ("style", (float) m.style);
+    regler ("octave", (float) m.octave);
+    regler ("vie", m.vie);
+    regler ("pc", m.pc ? 1.0f : 0.0f);
+    regler ("pc_msb", (float) m.pcMsb);
+    regler ("pc_lsb", (float) m.pcLsb);
+    regler ("pc_prog", (float) m.pcProg);
+    regler ("sel", m.sel ? 1.0f : 0.0f);
+    regler ("sel_cc", (float) m.selCc);
+    regler ("sel_val", (float) m.selVal);
+    graine = m.graine;
+    mutation = m.mutation;
+}
+
+void PluginProcessor::ecrireMemoire (int index, const Memoire& m)
+{
+    if (index < 0 || index >= nbMemoires)
+        return;
+    {
+        const juce::ScopedLock sl (verrouMemoires);
+        memoires[(size_t) index] = m;
+    }
+    const uint64_t bit = 1ull << (index % 64);
+    if (m.pleine)
+        pleines[(size_t) (index / 64)].fetch_or (bit);
+    else
+        pleines[(size_t) (index / 64)].fetch_and (~bit);
+}
+
+void PluginProcessor::garderDans (int index) { ecrireMemoire (index, capturer()); }
+void PluginProcessor::effacer (int index) { ecrireMemoire (index, Memoire {}); }
+
+void PluginProcessor::rappeler (int index) noexcept
+{
+    if (! estPleine (index))
+        return;
+    rappelPosition = -1.0;
+    rappelDemande = index;
+}
+
+bool PluginProcessor::lireMemoire (int index, Memoire& m) const
+{
+    if (index < 0 || index >= nbMemoires)
+        return false;
+    const juce::ScopedLock sl (verrouMemoires);
+    m = memoires[(size_t) index];
+    return m.pleine;
+}
+
+bool PluginProcessor::estPleine (int index) const noexcept
+{
+    return index >= 0 && index < nbMemoires && (pleines[(size_t) (index / 64)].load() >> (index % 64)) & 1ull;
+}
+
+void PluginProcessor::envoyerPc (juce::MidiBuffer& midi, int position, int canal, bool force)
+{
+    const std::array<int, 6> v { pPc->load() > 0.5f ? (int) pPcMsb->load() : -2, (int) pPcLsb->load(), (int) pPcProg->load(),
+                                 pSel->load() > 0.5f ? (int) pSelCc->load() : -2, (int) pSelVal->load(), canal };
+    if (! force && v == pcEnvoye)
+        return;
+    if (v[0] >= 0 && (force || v[0] != pcEnvoye[0] || v[1] != pcEnvoye[1] || v[2] != pcEnvoye[2] || v[5] != pcEnvoye[5]))
+    {
+        midi.addEvent (juce::MidiMessage::controllerEvent (canal, 0, v[0]), position);
+        midi.addEvent (juce::MidiMessage::controllerEvent (canal, 32, v[1]), position);
+        midi.addEvent (juce::MidiMessage::programChange (canal, juce::jlimit (0, 127, v[2] - 1)), position);
+    }
+    if (v[3] >= 0 && (force || v[3] != pcEnvoye[3] || v[4] != pcEnvoye[4] || v[5] != pcEnvoye[5]))
+        midi.addEvent (juce::MidiMessage::controllerEvent (canal, v[3], v[4]), position);
+    pcEnvoye = v;
+}
+
+//==============================================================================
 void PluginProcessor::composerMaintenant()
 {
     travailler();
@@ -182,10 +305,6 @@ void PluginProcessor::travailler()
     static juce::CriticalSection verrouAtelier;
     const juce::ScopedLock sl (verrouAtelier);
 
-    const auto role = (gen::Role) juce::jlimit (0, gen::nbRoles - 1, (int) pRole->load());
-    const int jeu = (int) pJeu->load() % std::max<int> (1, (int) gen::jeux (role).size());
-    const auto moteur = (gen::Moteur) (int) pMoteur->load();
-    const auto style = (gen::Style) juce::jlimit (0, gen::nbStyles - 1, (int) pStyle->load());
 
     // Gestes
     const uint32_t g = gestes.exchange (0);
@@ -209,7 +328,35 @@ void PluginProcessor::travailler()
     while (historique.size() > 10)
         historique.erase (historique.begin());
     if (g & (1u << (int) Geste::garder))
-        { const juce::SpinLock::ScopedLockType lm (verrouVue); message = juce::String::fromUTF8 ("Garder : les mémoires arrivent avec la 0.3."); }
+    {
+        const int c = galaxie.load() * nbCasesMemoire + juce::jlimit (0, nbCasesMemoire - 1, caseChoisie.load());
+        garderDans (c);
+        caseJouee = c;
+        const juce::SpinLock::ScopedLockType lm (verrouVue);
+        message = juce::String::fromUTF8 ("Gardé dans la case ") + juce::String (c % nbCasesMemoire + 1);
+    }
+    if (const int c = gardeDemande.exchange (-1); c >= 0)
+        garderDans (c);
+    bool rappel = false;
+    double bordRappel = -1.0;
+    int caseRappel = -1;
+    if (const int c = rappelDemande.exchange (-1); c >= 0)
+    {
+        Memoire m;
+        if (lireMemoire (c, m))
+        {
+            rappelEnCours = true;
+            appliquerMemoire (m);
+            rappel = true;
+            bordRappel = rappelPosition.load();
+            caseRappel = c;
+        }
+    }
+
+    const auto role = (gen::Role) juce::jlimit (0, gen::nbRoles - 1, (int) pRole->load());
+    const int jeu = (int) pJeu->load() % std::max<int> (1, (int) gen::jeux (role).size());
+    const auto moteur = (gen::Moteur) (int) pMoteur->load();
+    const auto style = (gen::Style) juce::jlimit (0, gen::nbStyles - 1, (int) pStyle->load());
 
     // Boson
     droz::boson::Etat etat {};
@@ -283,7 +430,7 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, gen::palier (energie));
     contenu = mel (contenu, (int) drop);
     const uint32_t cycleAudio = cycleCourant.load();
-    const bool change = contenu != cleTable || ideeNeuve;
+    const bool change = contenu != cleTable || ideeNeuve || rappel;
     static thread_local gen::Table calcul; // grosse table : pas sur la pile
     if (change || cycleTablePubliee != cycleAudio + 1u)
     {
@@ -294,10 +441,15 @@ void PluginProcessor::travailler()
             const juce::SpinLock::ScopedLockType l (verrouTable);
             tablePubliee = calcul;
             tableChange = change;
+            tableBord = rappel ? bordRappel : -1.0;
+            tablePc = rappel;
+            tableCase = caseRappel;
             cycleTablePubliee = change ? cycleAudio + 1u : pour; // une fois le changement pris, on prepare le suivant
         }
         cleTable = contenu;
     }
+    if (rappel)
+        rappelEnCours = false; // la table de la memoire est publiee : le Program Change part avec sa bascule
 
     {
         const juce::SpinLock::ScopedLockType l (verrouVue);
@@ -360,7 +512,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (msg.isNoteOn() && msg.getChannel() == canalCmd)
             appliquerNote (msg.getNoteNumber());
     }
-    midi.clear();
+    sortie.clear();
 
     // Presence (Qui ecoute) environ chaque seconde
     compteurPresence += n;
@@ -369,10 +521,45 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         compteurPresence = 0;
         boson.envoyer (droz::boson::presence ((droz::boson::Source) sourceGenerator, instance, JucePlugin_VersionCode));
     }
-    // Les evenements ne servent pas encore (frappes du Drum Sequencer : 0.3) : on suit la tete pour ne pas deborder
+    // Snapshots de Cosmogony : arme = l'atelier prepare la memoire de la meme case ; tombe = elle bascule a la date dite.
+    // Garder partout = on range le jeu actuel dans cette case. Case vide : rien ne change.
     {
-        droz::boson::Evenement ev;
-        while (boson.recevoir (curseurEvenements, ev)) {}
+        namespace bo = droz::boson;
+        bo::Evenement ev;
+        for (int k = 0; k < 256 && boson.recevoir (curseurEvenements, ev); ++k)
+        {
+            if (ev.type != bo::TypeEvenement::commande || ev.source != bo::Source::cosmogony)
+                continue;
+            const int gx = ev.valeur, c = (int) ev.extra;
+            if (gx < 0 || gx >= nbGalaxies || c < 0 || c >= nbCasesMemoire)
+                continue;
+            const int idx = gx * nbCasesMemoire + c;
+            if (ev.note == (uint8_t) bo::Commande::snapshotGarde)
+                gardeDemande = idx;
+            else if (ev.note == (uint8_t) bo::Commande::snapshotArme)
+            {
+                galaxie = gx;
+                if (estPleine (idx))
+                {
+                    armeAttendu = idx;
+                    chuteForcee = -1.0;
+                    rappelPosition = 1.0e300; // attendre la chute
+                    rappelDemande = idx;
+                }
+            }
+            else if (ev.note == (uint8_t) bo::Commande::snapshotTombe && estPleine (idx))
+            {
+                const double pos = std::isfinite (ev.positionNoires) ? ev.positionNoires : 0.0;
+                if (armeAttendu == idx)
+                    chuteForcee = pos;
+                else
+                {
+                    rappelPosition = pos;
+                    rappelDemande = idx;
+                }
+                armeAttendu = -1;
+            }
+        }
     }
 
     // Table publiee par l'atelier -> en attente
@@ -380,10 +567,18 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const juce::SpinLock::ScopedTryLockType l (verrouTable);
         if (l.isLocked() && tablePubliee.version != versionVue)
         {
+            // une memoire en attente de sa bascule le reste, meme si l'atelier republie entre-temps (evolution, energie)
+            const bool garderMemoire = attente && attentePc && ! tablePc;
             tableAttente = tablePubliee;
             attente = true;
-            attenteChange = tableChange;
-            attenteCycle = tableChange ? 0u : cycleTablePubliee;
+            attenteChange = garderMemoire || tableChange;
+            attenteCycle = attenteChange ? 0u : cycleTablePubliee;
+            if (! garderMemoire)
+            {
+                attenteBord = tableBord;
+                attentePc = tablePc;
+                attenteCase = tableCase;
+            }
             versionVue = tablePubliee.version;
         }
     }
@@ -393,7 +588,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (int k = 0; k < 128; ++k)
             if (actives[(size_t) k].note >= 0)
             {
-                midi.addEvent (juce::MidiMessage::noteOff (dernierCanal, k), pos);
+                sortie.addEvent (juce::MidiMessage::noteOff (dernierCanal, k), pos);
                 ecouteNote (k, 0, false);
                 actives[(size_t) k] = {};
             }
@@ -403,6 +598,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         toutCouper (0);
         dernierCanal = canal;
     }
+
+    if (! (attente && attentePc) && ! rappelEnCours.load())
+        envoyerPc (sortie, 0, canal, false);
 
     bool lecture = false;
     double ppq = 0.0, bpm = 120.0;
@@ -420,10 +618,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             toutCouper (0);
         jouait = false;
         dernierPpq = -1.0;
-        if (attente && tableJouee.nb == 0)
+        if (attente && (tableJouee.nb == 0 || attenteChange))
         {
             tableJouee = tableAttente;
             attente = false;
+            if (attentePc)
+            {
+                envoyerPc (sortie, 0, canal, false);
+                caseJouee = attenteCase;
+            }
         }
     }
     else
@@ -459,7 +662,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 auto& x = actives[(size_t) k];
                 if (x.note >= 0 && x.fin < b)
                 {
-                    midi.addEvent (juce::MidiMessage::noteOff (canal, k), echantillon (std::max (a, x.fin)));
+                    sortie.addEvent (juce::MidiMessage::noteOff (canal, k), echantillon (std::max (a, x.fin)));
                     ecouteNote (k, 0, false);
                     x = {};
                 }
@@ -487,10 +690,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                         const int s = echantillon (tr);
                         if (x.note >= 0)
                         {
-                            midi.addEvent (juce::MidiMessage::noteOff (canal, h), s);
+                            sortie.addEvent (juce::MidiMessage::noteOff (canal, h), s);
                             ecouteNote (h, 0, false);
                         }
-                        midi.addEvent (juce::MidiMessage::noteOn (canal, h, (juce::uint8) no.force), s);
+                        sortie.addEvent (juce::MidiMessage::noteOn (canal, h, (juce::uint8) no.force), s);
                         ecouteNote (h, no.force, true);
                         x.note = (int8_t) h;
                         x.fin = tr + (no.fin - no.debut);
@@ -502,7 +705,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 auto& x = actives[(size_t) k];
                 if (x.note >= 0 && x.fin < b)
                 {
-                    midi.addEvent (juce::MidiMessage::noteOff (canal, k), echantillon (std::max (a, x.fin)));
+                    sortie.addEvent (juce::MidiMessage::noteOff (canal, k), echantillon (std::max (a, x.fin)));
                     ecouteNote (k, 0, false);
                     x = {};
                 }
@@ -516,6 +719,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             const double cJ = tableJouee.cycle > 0.0 ? tableJouee.cycle : 16.0;
             if (tableJouee.nb == 0 && ! jouait)
                 coupe = ppq;
+            else if (attenteChange && attenteBord >= 0.0)
+            {
+                double bord = attenteBord;
+                if (bord > 1.0e299 && chuteForcee >= 0.0)
+                    bord = chuteForcee;
+                coupe = bord <= ppq ? ppq : (bord < fin ? bord : fin + 1.0);
+            }
             else if (attenteChange)
             {
                 const int q = (int) pQuantif->load();
@@ -534,6 +744,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             jouer (ppq, coupe);
             tableJouee = tableAttente;
             attente = false;
+            if (attentePc)
+            {
+                envoyerPc (sortie, echantillon (coupe), canal, false);
+                caseJouee = attenteCase;
+                chuteForcee = -1.0;
+            }
             jouer (coupe, fin);
         }
         else
@@ -570,6 +786,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (int ch = 1; ch < buffer.getNumChannels(); ++ch)
             buffer.copyFrom (ch, 0, buffer, 0, 0, n);
     }
+    // Livraison sans allocation : on echange avec le tampon prepare (comme le Drum Sequencer)
+    midi.swapWith (sortie);
+    if (! reserveEchangee)
+    {
+        sortie.swapWith (reserve);
+        reserveEchangee = true;
+    }
 }
 
 //==============================================================================
@@ -586,6 +809,35 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("graine", juce::String::toHexString ((juce::int64) graine.load()), nullptr);
     state.setProperty ("mutation", (int) mutation.load(), nullptr);
+    state.setProperty ("galaxie", galaxie.load(), nullptr);
+    state.setProperty ("case_choisie", caseChoisie.load(), nullptr);
+    state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
+    juce::ValueTree mems ("MEMOIRES");
+    for (int i = 0; i < nbMemoires; ++i)
+    {
+        Memoire m;
+        if (! lireMemoire (i, m))
+            continue;
+        juce::ValueTree t ("M");
+        t.setProperty ("i", i, nullptr);
+        t.setProperty ("role", m.role, nullptr);
+        t.setProperty ("jeu", m.jeu, nullptr);
+        t.setProperty ("moteur", m.moteur, nullptr);
+        t.setProperty ("style", m.style, nullptr);
+        t.setProperty ("octave", m.octave, nullptr);
+        t.setProperty ("vie", m.vie, nullptr);
+        t.setProperty ("graine", juce::String::toHexString ((juce::int64) m.graine), nullptr);
+        t.setProperty ("mutation", (int) m.mutation, nullptr);
+        t.setProperty ("pc", m.pc, nullptr);
+        t.setProperty ("pc_msb", m.pcMsb, nullptr);
+        t.setProperty ("pc_lsb", m.pcLsb, nullptr);
+        t.setProperty ("pc_prog", m.pcProg, nullptr);
+        t.setProperty ("sel", m.sel, nullptr);
+        t.setProperty ("sel_cc", m.selCc, nullptr);
+        t.setProperty ("sel_val", m.selVal, nullptr);
+        mems.appendChild (t, nullptr);
+    }
+    state.appendChild (mems, nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -602,6 +854,36 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (g.isNotEmpty())
         graine = (uint64_t) g.getHexValue64();
     mutation = (uint32_t) juce::jmax (0, static_cast<int> (state.getProperty ("mutation", 0)));
+    galaxie = juce::jlimit (0, nbGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
+    caseChoisie = juce::jlimit (0, nbCasesMemoire - 1, static_cast<int> (state.getProperty ("case_choisie", 0)));
+    for (int i = 0; i < nbMemoires; ++i)
+        ecrireMemoire (i, Memoire {});
+    const auto mems = state.getChildWithName ("MEMOIRES");
+    for (const auto& t : mems)
+    {
+        const int i = t.getProperty ("i", -1);
+        if (i < 0 || i >= nbMemoires)
+            continue;
+        Memoire m;
+        m.pleine = true;
+        m.role = juce::jlimit (0, gen::nbRoles - 1, (int) t.getProperty ("role", 1));
+        m.jeu = juce::jlimit (0, 24, (int) t.getProperty ("jeu", 0));
+        m.moteur = juce::jlimit (0, 1, (int) t.getProperty ("moteur", 0));
+        m.style = juce::jlimit (0, gen::nbStyles - 1, (int) t.getProperty ("style", 0));
+        m.octave = juce::jlimit (-3, 3, (int) t.getProperty ("octave", 0));
+        m.vie = juce::jlimit (0.0f, 100.0f, (float) t.getProperty ("vie", 40.0f));
+        m.graine = (uint64_t) t.getProperty ("graine", "5EED").toString().getHexValue64();
+        m.mutation = (uint32_t) juce::jmax (0, (int) t.getProperty ("mutation", 0));
+        m.pc = (bool) t.getProperty ("pc", false);
+        m.pcMsb = juce::jlimit (0, 127, (int) t.getProperty ("pc_msb", 0));
+        m.pcLsb = juce::jlimit (0, 127, (int) t.getProperty ("pc_lsb", 0));
+        m.pcProg = juce::jlimit (1, 128, (int) t.getProperty ("pc_prog", 1));
+        m.sel = (bool) t.getProperty ("sel", false);
+        m.selCc = juce::jlimit (0, 127, (int) t.getProperty ("sel_cc", 20));
+        m.selVal = juce::jlimit (0, 127, (int) t.getProperty ("sel_val", 0));
+        ecrireMemoire (i, m);
+    }
+    state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
     apvts.replaceState (state);
 }
 

@@ -196,6 +196,8 @@ PluginProcessor::PluginProcessor()
     pSeedDepart = apvts.getRawParameterValue ("seed_depart");
     pMesures = apvts.getRawParameterValue ("evol_mesures");
     pPartie = apvts.getRawParameterValue ("partie");
+    pMemoire = apvts.getRawParameterValue ("memoire");
+    curseurBoson = boson.teteActuelle(); // 0.11 : seulement les commandes de Cosmogony arrivees apres l'ouverture
     pEco = apvts.getRawParameterValue ("eco_type");
     pEcoCycle = apvts.getRawParameterValue ("eco_cycle");
     pEcoVie = apvts.getRawParameterValue ("eco_vie");
@@ -388,6 +390,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     for (int t = 0; t < nombreOnglets; ++t)
         layout.add (std::make_unique<Float> (juce::ParameterID { "sortie_" + juce::String (t + 1), 1 }, "Sortie " + juce::String (t + 1),
                                              juce::NormalisableRange<float> (0.0f, 1.0f), 0.0f));
+    // 0.11 : memoire (16 cases de la Galaxie affichee). "partie" (A a D) reste pour les anciens projets.
+    {
+        juce::StringArray noms { "Aucune" };
+        for (int c = 1; c <= nombreParties; ++c)
+            noms.add (juce::String (c));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "memoire", 1 }, juce::String::fromUTF8 ("Mémoire"), noms, 0));
+    }
     return layout;
 }
 
@@ -803,6 +812,16 @@ void PluginProcessor::publier (int t) noexcept
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    {
+        // 0.11 : « Qui ecoute » de Cosmogony, et voyant : un signe chaque seconde, sans allocation
+        const auto ms = (uint64_t) juce::Time::getMillisecondCounter();
+        if (ms >= presenceMs + 1000 || ms < presenceMs)
+        {
+            presenceMs = ms;
+            boson.envoyer (droz::boson::presence (droz::boson::Source::biocycles, instanceBoson, JucePlugin_VersionCode));
+            cosmogonyPresent.store (boson.meneurVivant (ms + 1));
+        }
+    }
     const int numSamples = buffer.getNumSamples();
     // Biocycles FX : le son de la piste reste dans le tampon ; la chaine le traite plus bas (sans chaine : il passe).
     if constexpr (! variante::fx)
@@ -903,33 +922,75 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         rangEco[static_cast<size_t> (t)] = (t < getNbCourbes() && lire (t, evolution) > 0.5f) ? nbEco++ : -1;
     const float densiteEco = typeEco != 0 ? pEcoDensite->load() * 0.01f : 0.0f;
 
-    // v0.7 : nouvelle partie choisie (bouton ou automation) : ses courbes deviennent la seed et la courbe jouee.
-    if (const int partie = juce::roundToInt (pPartie->load()); partie != partieAudio)
+    // Memoire choisie (bouton, automation, ancien reglage "partie" A-D) : ses courbes deviennent la seed et la courbe jouee.
     {
-        const juce::SpinLock::ScopedTryLockType essai (verrouPartage);
-        if (essai.isLocked())
+        const int m = juce::roundToInt (pMemoire->load());
+        const int pa = juce::roundToInt (pPartie->load());
+        if (m != memoireVue)
         {
-            if (partie > 0 && partiesPartagees[static_cast<size_t> (partie - 1)].valide)
+            memoireVue = m;
+            if (m != memoireIgnoree.exchange (-1) && m > 0)
+                appliquerPartieAudio (m - 1);
+        }
+        if (pa != partieVue)
+        {
+            partieVue = pa; // ancien projet : A-D = memoires 1 a 4 de la Galaxie affichee
+            if (pa > 0 && appliquerPartieAudio (pa - 1))
+                memoireAAfficher.store (pa - 1);
+        }
+    }
+    // 0.11 : snapshots de Cosmogony. Arme : on prepare la Galaxie ; tombe : la memoire de la meme case bascule a la
+    // position annoncee (en noires de l'hote). Deja passee : tout de suite. Case vide : rien ne change.
+    {
+        namespace bo = droz::boson;
+        bo::Evenement ev;
+        for (int k = 0; k < 64 && boson.recevoir (curseurBoson, ev); ++k)
+        {
+            if (ev.type != bo::TypeEvenement::commande || ev.source != bo::Source::cosmogony || ! suivreSnapshots.load())
+                continue;
+            const int g = ev.valeur, c = static_cast<int> (ev.extra);
+            if (g < 0 || g >= nombreGalaxies || c < 0 || c >= nombreParties)
+                continue;
+            // Garder partout : on range les courbes jouees dans cette case de cette Galaxie (sur le fil de l'interface).
+            if (ev.note == (uint8_t) bo::Commande::snapshotGarde)
             {
-                for (int t = 0; t < nombreOnglets; ++t)
-                {
-                    const auto& sv = partiesPartagees[static_cast<size_t> (partie - 1)].courbes[static_cast<size_t> (t)];
-                    if (sv.courbe.taille() < 2)
-                        continue;
-                    auto& v = voix[static_cast<size_t> (t)];
-                    v.jouee = v.base = sv.courbe;
-                    v.rJouee = v.rBase = sv.reglage;
-                    v.fJouee = v.fBase = sv.famille;
-                    v.joueeDessinee = v.baseDessinee = sv.dessinee;
-                    v.joueeEstLaBase = true;
-                    v.prochaineValide = false;
-                    v.memoire.vider();
-                    v.fondu = 1.0;
-                    v.aPublier = true;
-                }
-                partiesAppliquees.fetch_add (1, std::memory_order_release);
+                gardeDemandee.store (g * nombreParties + c);
+                continue;
             }
-            partieAudio = partie;
+            if (ev.note == (uint8_t) bo::Commande::snapshotArme || ! attenteCosmo)
+            {
+                galaxieCosmo = g;
+                caseCosmo = c;
+                attenteCosmo = true;
+                cibleCosmo = -1.0;
+                galaxieDemandee.store (g);
+            }
+            if (ev.note == (uint8_t) bo::Commande::snapshotTombe)
+                cibleCosmo = std::isfinite (ev.positionNoires) ? ev.positionNoires : 0.0;
+        }
+        if (attenteCosmo && cibleCosmo >= 0.0)
+        {
+            const double fin = ppq + numSamples * bpm / 60.0 / sr;
+            if (! joue || fin >= cibleCosmo)
+            {
+                bool pret = false;
+                {
+                    const juce::SpinLock::ScopedTryLockType essai (verrouPartage);
+                    pret = essai.isLocked() && galaxiePartagee == galaxieCosmo;
+                }
+                if (pret)
+                {
+                    if (appliquerPartieAudio (caseCosmo))
+                        memoireAAfficher.store (caseCosmo);
+                    attenteCosmo = false;
+                    cibleCosmo = -1.0;
+                }
+                else if (joue && ppq > cibleCosmo + 4.0)
+                {
+                    attenteCosmo = false; // la Galaxie n'a pas pu etre preparee a temps : on oublie
+                    cibleCosmo = -1.0;
+                }
+            }
         }
     }
 
@@ -1529,18 +1590,82 @@ bool PluginProcessor::estDessinee (const courbes::Courbe& c, int f, const courbe
     return ! selonFamille.memeForme (c);
 }
 
-//== v0.7 : parties ===============================================================================
+//== v0.7 : parties ; 0.11 : 16 memoires par Galaxie ================================================
+bool PluginProcessor::appliquerPartieAudio (int c) noexcept
+{
+    const juce::SpinLock::ScopedTryLockType essai (verrouPartage);
+    if (! essai.isLocked() || c < 0 || c >= nombreParties || ! partiesPartagees[static_cast<size_t> (c)].valide)
+        return false;
+    for (int t = 0; t < nombreOnglets; ++t)
+    {
+        const auto& sv = partiesPartagees[static_cast<size_t> (c)].courbes[static_cast<size_t> (t)];
+        if (sv.courbe.taille() < 2)
+            continue;
+        auto& v = voix[static_cast<size_t> (t)];
+        v.jouee = v.base = sv.courbe;
+        v.rJouee = v.rBase = sv.reglage;
+        v.fJouee = v.fBase = sv.famille;
+        v.joueeDessinee = v.baseDessinee = sv.dessinee;
+        v.joueeEstLaBase = true;
+        v.prochaineValide = false;
+        v.memoire.vider();
+        v.fondu = 1.0;
+        v.aPublier = true;
+    }
+    partiesAppliquees.fetch_add (1, std::memory_order_release);
+    return true;
+}
+
 void PluginProcessor::partagerParties()
 {
+    const int g = juce::jlimit (0, nombreGalaxies - 1, galaxie.load());
     {
         const juce::SpinLock::ScopedLockType sl (verrouPartage);
-        partiesPartagees = partiesInterface;
+        for (int c = 0; c < nombreParties; ++c)
+            partiesPartagees[static_cast<size_t> (c)] = partiesInterface[static_cast<size_t> (g * nombreParties + c)];
+        galaxiePartagee = g;
     }
     ++versionParties;
 }
 
+void PluginProcessor::demandesDuFilAudio()
+{
+    // 0.11 : Cosmogony a arme (ou garde) un snapshot : on prepare la Galaxie pour le fil audio, on range ce qu'il faut.
+    if (const int g = galaxieDemandee.exchange (-1); g >= 0)
+        setGalaxie (g);
+    if (const int gc = gardeDemandee.exchange (-1); gc >= 0)
+        enregistrerDans (gc / nombreParties, gc % nombreParties);
+    // 0.11 : memoire appliquee par le fil audio (Cosmogony, ancien reglage "partie") : le reglage "memoire" la suit.
+    if (const int m = memoireAAfficher.exchange (-1); m >= 0 && m != getPartie())
+    {
+        memoireIgnoree.store (m + 1);
+        if (auto* q = apvts.getParameter ("memoire"))
+            q->setValueNotifyingHost (q->convertTo0to1 (static_cast<float> (m + 1)));
+    }
+}
+
+void PluginProcessor::setGalaxie (int g)
+{
+    g = juce::jlimit (0, nombreGalaxies - 1, g);
+    if (g == galaxie.load())
+        return;
+    galaxie = g;
+    const juce::ScopedLock sl (verrouInterface);
+    partagerParties();
+}
+
 void PluginProcessor::enregistrerPartie (int p)
 {
+    p = juce::jlimit (0, nombreParties - 1, p);
+    enregistrerDans (getGalaxie(), p);
+    // Choisie sans etre rejouee : ce sont deja les courbes jouees.
+    memoireIgnoree.store (p + 1);
+    allerALaPartie (p);
+}
+
+void PluginProcessor::enregistrerDans (int g, int p)
+{
+    g = juce::jlimit (0, nombreGalaxies - 1, g);
     p = juce::jlimit (0, nombreParties - 1, p);
     Partie partie;
     const int nb = getNbCourbes();
@@ -1567,38 +1692,35 @@ void PluginProcessor::enregistrerPartie (int p)
     partie.valide = true;
     {
         const juce::ScopedLock sl (verrouInterface);
-        partiesInterface[static_cast<size_t> (p)] = partie;
+        partiesInterface[static_cast<size_t> (g * nombreParties + p)] = partie;
         partagerParties();
     }
-    // Choisie sans etre rejouee : le fil audio sait deja que c'est la partie en cours.
-    partieAudio = p + 1;
-    allerALaPartie (p);
 }
 
 void PluginProcessor::effacerPartie (int p)
 {
     p = juce::jlimit (0, nombreParties - 1, p);
     const juce::ScopedLock sl (verrouInterface);
-    partiesInterface[static_cast<size_t> (p)] = {};
+    partiesInterface[static_cast<size_t> (getGalaxie() * nombreParties + p)] = {};
     partagerParties();
 }
 
 bool PluginProcessor::partieValide (int p) const
 {
     const juce::ScopedLock sl (verrouInterface);
-    return partiesInterface[static_cast<size_t> (juce::jlimit (0, nombreParties - 1, p))].valide;
+    return partiesInterface[static_cast<size_t> (getGalaxie() * nombreParties + juce::jlimit (0, nombreParties - 1, p))].valide;
 }
 
 void PluginProcessor::allerALaPartie (int p)
 {
-    if (auto* q = apvts.getParameter ("partie"))
+    if (auto* q = apvts.getParameter ("memoire"))
         q->setValueNotifyingHost (q->convertTo0to1 (static_cast<float> (juce::jlimit (-1, nombreParties - 1, p) + 1)));
     suivrePartie (p); // l'interface suit tout de suite ; le son change au bloc suivant
 }
 
 int PluginProcessor::getPartie() const noexcept
 {
-    return juce::roundToInt (pPartie->load()) - 1;
+    return juce::roundToInt (pMemoire->load()) - 1;
 }
 
 namespace
@@ -1984,6 +2106,7 @@ void PluginProcessor::timerCallback()
     if (++tictac % 4 == 0 && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
         noterPourAnnuler();
 
+    demandesDuFilAudio();
     // Une partie appliquee par le fil audio (automation, bouton) : les copies de l'interface la suivent.
     const int vues = partiesAppliquees.load();
     if (vues == partiesVuesInterface)
@@ -1999,7 +2122,7 @@ void PluginProcessor::suivrePartie (int p)
     Partie partie;
     {
         const juce::ScopedLock sl (verrouInterface);
-        partie = partiesInterface[static_cast<size_t> (p)];
+        partie = partiesInterface[static_cast<size_t> (getGalaxie() * nombreParties + p)];
     }
     if (! partie.valide)
         return;
@@ -2215,6 +2338,8 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("panneau_evolution", panneauEvolution.load(), nullptr);
     state.setProperty ("nb_courbes", nbCourbes.load(), nullptr);
     state.setProperty ("programme", programmeCourant.load(), nullptr);
+    state.setProperty ("galaxie", galaxie.load(), nullptr);
+    state.setProperty ("suivre_snapshots", suivreSnapshots.load(), nullptr);
     state.setProperty ("mode_evolution", modeEvolution.load(), nullptr);
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
@@ -2254,16 +2379,17 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     }
     {
         const juce::ScopedLock sl (verrouInterface);
-        for (int p = 0; p < nombreParties; ++p)
+        for (int i = 0; i < nombreGalaxies * nombreParties; ++i)
         {
-            const auto& partie = partiesInterface[static_cast<size_t> (p)];
+            const auto& partie = partiesInterface[static_cast<size_t> (i)];
             if (! partie.valide)
                 continue;
             for (int t = 0; t < nombreOnglets; ++t)
             {
                 const auto& sv = partie.courbes[static_cast<size_t> (t)];
                 juce::ValueTree a ("PARTIE");
-                a.setProperty ("partie", p, nullptr);
+                a.setProperty ("galaxie", i / nombreParties, nullptr); // 0.11 (absent : Galaxie 1)
+                a.setProperty ("partie", i % nombreParties, nullptr);
                 a.setProperty ("onglet", t, nullptr);
                 a.setProperty ("points", courbeVersTexte (sv.courbe), nullptr);
                 a.setProperty ("famille", sv.famille, nullptr);
@@ -2392,6 +2518,9 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         state.setProperty ("nb_courbes", ouvertes, nullptr);
     }
     nbCourbes = juce::jlimit (1, nombreOnglets, static_cast<int> (state.getProperty ("nb_courbes", 1)));
+    galaxie = juce::jlimit (0, nombreGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
+    if (! garderRoutage)
+        suivreSnapshots = static_cast<bool> (state.getProperty ("suivre_snapshots", true));
     if (! garderRoutage && state.hasProperty ("programme"))
         programmeCourant = juce::jlimit (0, nombreProgrammes - 1, static_cast<int> (state.getProperty ("programme")));
     modeEvolution = juce::jlimit (-1, 8, static_cast<int> (state.getProperty ("mode_evolution", -1)));
@@ -2446,7 +2575,7 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         for (auto& l : seedsStockees)
             l.clear();
         nbEpinglesInterface.fill (0);
-        partiesInterface = {};
+        partiesInterface.assign (static_cast<size_t> (nombreGalaxies * nombreParties), Partie {});
     }
 
     for (int i = 0; i < state.getNumChildren(); ++i)
@@ -2496,7 +2625,10 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
             const juce::ScopedLock sl (verrouInterface);
             if (enfant.hasType ("PARTIE"))
             {
-                auto& partie = partiesInterface[static_cast<size_t> (juce::jlimit (0, nombreParties - 1, static_cast<int> (enfant.getProperty ("partie", 0))))];
+                // Anciens projets : parties A a D, sans Galaxie = memoires 1 a 4 de la Galaxie 1.
+                const int g = juce::jlimit (0, nombreGalaxies - 1, static_cast<int> (enfant.getProperty ("galaxie", 0)));
+                const int c = juce::jlimit (0, nombreParties - 1, static_cast<int> (enfant.getProperty ("partie", 0)));
+                auto& partie = partiesInterface[static_cast<size_t> (g * nombreParties + c)];
                 partie.courbes[static_cast<size_t> (t)] = sv;
                 partie.valide = true;
                 continue;
