@@ -19,7 +19,7 @@
 
 namespace droz::boson
 {
-constexpr int maxParamsAnnonces = 192;
+constexpr int maxParamsAnnonces = 512; // Biocycles en a 253 : de la marge
 constexpr int tailleNomParam = 28;
 constexpr int maxInscrits = 32;
 constexpr int maxReglages = 256;
