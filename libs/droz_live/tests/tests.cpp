@@ -249,6 +249,28 @@ int main()
         VERIFIE (r.avancer (0.0, 0.25, 4.0, 0.42f) == 0.42f);
     }
 
+    // --- Presence (« Qui ecoute ») ---
+    {
+        b::Lien l;
+        uint32_t curseur = l.teteActuelle();
+        l.envoyer (b::presence (b::Source::drumSequencer, 0xABCDEF123456ull, 0x000d02));
+        l.envoyer (b::presence (b::Source::biocycles, 42, 0x000a00));
+        l.envoyer (b::presence (b::Source::drumSequencer, 0xABCDEF123456ull, 0x000d02)); // la meme : pas de doublon
+        b::Presences p;
+        b::Evenement e;
+        int lus = 0;
+        while (l.recevoir (curseur, e))
+            p.noter (e, 1000), ++lus;
+        VERIFIE (lus == 3);
+        VERIFIE (p.nettoyer (1500) == 2);
+        bool ds = false;
+        for (const auto& x : p.liste)
+            ds = ds || (x.source == b::Source::drumSequencer && x.majeur == 0 && x.mineur == 13 && x.correctif == 2);
+        VERIFIE (ds);
+        VERIFIE (std::strcmp (b::nomSource (b::Source::biocycles), "Biocycles") == 0);
+        VERIFIE (p.nettoyer (5000) == 0); // muets depuis plus de 3 s : oublies
+    }
+
     if (echecs == 0)
         std::printf ("droz_live : tout passe\n");
     return echecs == 0 ? 0 : 1;

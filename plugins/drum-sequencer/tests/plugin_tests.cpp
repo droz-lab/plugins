@@ -928,6 +928,7 @@ void testCosmogony()
         return;
     }
     droz::boson::Etat e;
+    e.tonique = 0; // do : les notes ne bougent pas (la tonalite a son test plus bas)
     e.drop = droz::boson::PhaseDrop::montee;
     e.monteeMesures = 2;
     e.mesureImpact = 16.0; // mesure 5
@@ -975,6 +976,29 @@ void testCosmogony()
         nv.plugin->vieCosmogony = false;
         nv.jouer (5 * 24000);
         verifier (nv.plugin->paliersVieCosmo.load() == 0, "Vie de Cosmogony coupee");
+        lien.publier (e);
+    }
+
+    // Tonalite : en la mineur, kick, snare et percus descendent de 3 demi-tons, les hats ne bougent pas
+    {
+        auto t = e;
+        t.drop = droz::boson::PhaseDrop::aucun;
+        t.mesureImpact = 0.0;
+        t.tonique = 9;
+        lien.publier (t);
+        Banc k;
+        k.jouer (4 * 24000);
+        bool kick33 = false;
+        for (const auto& ev : k.onsEntre (0, 4 * 24000))
+            kick33 = kick33 || ev.note == 33; // (36 peut venir du clap, 39 - 3)
+        verifier (kick33 && k.plugin->decalTonalVu.load() == -3, "tonalite la : kick en 33 (36 - 3)", "d=" + juce::String (k.plugin->decalTonalVu.load()));
+        Banc ks;
+        ks.plugin->tonaliteCosmogony = false;
+        ks.jouer (4 * 24000);
+        bool k36 = false;
+        for (const auto& ev : ks.onsEntre (0, 4 * 24000))
+            k36 = k36 || ev.note == 36;
+        verifier (k36, "tonalite coupee : kick en 36");
         lien.publier (e);
     }
 
