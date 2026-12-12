@@ -106,7 +106,7 @@ struct Presences
     struct Ecouteur
     {
         Source source = Source::inconnue;
-        double instance = 0.0;
+        uint64_t instance = 0;
         int majeur = 0, mineur = 0, correctif = 0;
         uint64_t vuMs = 0;
     };
@@ -121,7 +121,7 @@ struct Presences
         for (int i = 0; i < maxEcouteurs; ++i)
         {
             auto& x = liste[(size_t) i];
-            if (x.vuMs != 0 && x.source == e.source && x.instance == e.positionNoires)
+            if (x.vuMs != 0 && x.source == e.source && x.instance == (uint64_t) e.positionNoires)
             {
                 remplir (x, e, maintenantMs);
                 return;
@@ -152,7 +152,7 @@ private:
     static void remplir (Ecouteur& x, const Evenement& e, uint64_t ms) noexcept
     {
         x.source = e.source;
-        x.instance = e.positionNoires;
+        x.instance = (uint64_t) e.positionNoires;
         x.majeur = e.note;
         x.mineur = e.valeur;
         x.correctif = (int) e.extra;
