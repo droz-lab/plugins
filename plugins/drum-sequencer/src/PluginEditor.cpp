@@ -2060,9 +2060,10 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
     fills.setTooltip (fr ("Fills allumés : un break à la fin des mesures marquées « Fill » (chaque fill invente un nouveau break)."));
     fillsAttachment = std::make_unique<ButtonAttachment> (apvts, "fills", fills);
     addAndMakeVisible (fills);
-    typeFill.addItemList ({ "auto (selon le style)", "type qui tourne", "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break" }, 1);
+    typeFill.addItemList ({ "auto (selon le style)", "type qui tourne", "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break", "Batteur" }, 1);
     typeFill.setTooltip (fr ("Chaque fill invente un nouveau break. Auto : type selon le style. Type qui tourne : le type change à chaque fill, "
-                             "voisin du précédent (du plus calme au plus fort). Ou un type fixe."));
+                             "voisin du précédent (du plus calme au plus fort). Ou un type fixe. Batteur : un vrai break qui passe par tout le kit "
+                             "(kick, caisse, toms de l'aigu au grave, hats, percus, ratchets, accents), d'après le moteur de Patafill."));
     typeAttachment = std::make_unique<ComboAttachment> (apvts, "type_fill", typeFill);
     addAndMakeVisible (typeFill);
     longueurFill.addItemList ({ "1 temps", fr ("½ mesure"), fr ("mesure entière") }, 1);
@@ -2749,6 +2750,46 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
             addAndMakeVisible (b);
         }
     }
+    suitCosmogony.setButtonText (fr ("Suivre le drop de Cosmogony"));
+    suitCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    suitCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    suitCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    suitCosmogony.setTooltip (fr ("Quand Cosmogony lance un drop, le Drum Sequencer fait le sien : même montée, même respiration, "
+                                  "même intensité, impact sur la même mesure. Sans Cosmogony, rien ne change. Gardé dans le projet."));
+    suitCosmogony.setToggleState (processor.suitCosmogony.load(), juce::dontSendNotification);
+    suitCosmogony.onClick = [this] { processor.suitCosmogony = suitCosmogony.getToggleState(); };
+    addAndMakeVisible (suitCosmogony);
+    vieCosmogony.setButtonText (fr ("L'énergie de Cosmogony règle la Vie"));
+    vieCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    vieCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    vieCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    vieCosmogony.setTooltip (fr ("L'énergie des bus batterie de Cosmogony (1 kick et caisse, 3 hats, 4 percs) pousse ou retient "
+                                 "la Vie, par paliers de 25 %, au début d'une mesure. Énergie au milieu = ta Vie telle quelle. "
+                                 "Le Freeze bloque aussi ce changement. Gardé dans le projet."));
+    vieCosmogony.setToggleState (processor.vieCosmogony.load(), juce::dontSendNotification);
+    vieCosmogony.onClick = [this] { processor.vieCosmogony = vieCosmogony.getToggleState(); };
+    addAndMakeVisible (vieCosmogony);
+    tonaliteCosmogony.setButtonText (fr ("Kick, snare et percs suivent la tonalité"));
+    tonaliteCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    tonaliteCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    tonaliteCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    tonaliteCosmogony.setTooltip (fr ("Les notes du kick, de la snare et des percussions sont transposées sur la tonique de Cosmogony "
+                                      "(tes sons sont supposés accordés en do : en la, ils descendent de 3 demi-tons, au plus ±6). "
+                                      "Les hats ne bougent pas. Avec la sortie « note fixe + CC », c'est le CC de hauteur qui bouge. "
+                                      "Gardé dans le projet."));
+    tonaliteCosmogony.setToggleState (processor.tonaliteCosmogony.load(), juce::dontSendNotification);
+    tonaliteCosmogony.onClick = [this] { processor.tonaliteCosmogony = tonaliteCosmogony.getToggleState(); };
+    addAndMakeVisible (tonaliteCosmogony);
+    snapshotsCosmogony.setButtonText (fr ("Les snapshots de Cosmogony rappellent mes mémoires"));
+    snapshotsCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    snapshotsCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    snapshotsCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    snapshotsCosmogony.setTooltip (fr ("Le snapshot 3 de la Galaxy 1 rappelle la mémoire A3, celui de la Galaxy 2 la mémoire B3, etc. "
+                                       "Il tombe au moment choisi par Cosmogony (sa quantification ou l'impact), pas à ta bascule. "
+                                       "Case vide : rien ne change. Gardé dans le projet."));
+    snapshotsCosmogony.setToggleState (processor.snapshotsCosmogony.load(), juce::dontSendNotification);
+    snapshotsCosmogony.onClick = [this] { processor.snapshotsCosmogony = snapshotsCosmogony.getToggleState(); };
+    addAndMakeVisible (snapshotsCosmogony);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -2779,6 +2820,7 @@ void PanneauPreferences::paint (juce::Graphics& g)
     g.setFont (droz::ui::caps (9.0f));
     g.drawText (fr ("SON D'ÉCOUTE"), 14, 120, 200, 14, juce::Justification::centredLeft);
     g.drawText (fr ("MES RÈGLES"), 14, 206, 200, 14, juce::Justification::centredLeft);
+    g.drawText ("COSMOGONY", 14, 384, 200, 14, juce::Justification::centredLeft);
     g.setFont (droz::ui::body (10.0f));
     g.drawText (fr ("tous les styles, notes générées seulement"), 100, 206, getWidth() - 114, 14, juce::Justification::centredLeft);
 }
@@ -2793,6 +2835,10 @@ void PanneauPreferences::resized()
     visiteB.setBounds (14, 172, getWidth() - 28, 24);
     for (int i = 0; i < dds::regles::nb; ++i)
         regles[(size_t) i].setBounds (10, 224 + i * 22, getWidth() - 20, 22);
+    suitCosmogony.setBounds (10, 400, getWidth() - 20, 22);
+    vieCosmogony.setBounds (10, 422, getWidth() - 20, 22);
+    tonaliteCosmogony.setBounds (10, 444, getWidth() - 20, 22);
+    snapshotsCosmogony.setBounds (10, 466, getWidth() - 20, 22);
 }
 
 //==============================================================================
@@ -2914,6 +2960,9 @@ Contenu::Contenu (PluginProcessor& p)
 {
     auto& apvts = processor.apvts;
 
+    addAndMakeVisible (voyantBoson); // 0.13 : orbites liees, allumees quand Cosmogony mene
+    voyantBoson.setRelie (false);
+
     styleBox.addItemList (ddsui::nomsStyles(), 1);
     styleBox.setTooltip (fr ("Style : le groove est réécrit dans l'esprit du style (grooves complets, cellules, fills). Remet aussi le swing du style."));
     styleAttachment = std::make_unique<ComboAttachment> (apvts, "style", styleBox);
@@ -2967,8 +3016,8 @@ Contenu::Contenu (PluginProcessor& p)
     dropB.setButtonText ("Drop");
     dropB.fondOn = dropB.bordOn = pal::evolution;
     dropB.texteOn = juce::Colour (0xff111111);
-    dropB.setTooltip (fr ("Drop : lance une montée à la mesure suivante (caisse qui se resserre, kick qui s'efface, courbes qui s'ouvrent), "
-                          "une respiration, puis l'impact, qui devient la mesure 1 d'un nouveau cycle. Retombe sur le pattern, ou sur la mémoire armée. "
+    dropB.setTooltip (fr ("Drop : lance une montée à la mesure suivante (jouée comme un batteur : jeux de caisse, toms, flas, unissons et percus de plus en plus denses, kick qui s'efface, courbes qui s'ouvrent, fin tirée parmi roulement, break, cascade, stop, unisson, hats). Si un arc tourne, l'impact tombe à la fin de l'arc. Puis "
+                          "une respiration, et l'impact, qui devient la mesure 1 d'un nouveau cycle. Retombe sur le pattern, ou sur la mémoire armée. "
                           "Second appui pendant la montée : annuler. Note MIDI 53 (canal des commandes)."));
     dropB.onClick = [this] { processor.demanderDrop(); };
     addAndMakeVisible (dropB);
@@ -3125,6 +3174,22 @@ Contenu::Contenu (PluginProcessor& p)
             message (fr ("Régénéré autour de ta grille (rechoisir un style y renonce)."));
     };
     addAndMakeVisible (muterBouton);
+    {
+        static const char* const noms[] = { "K+S", "Hats", "Percs" };
+        static const char* const bulles[] = {
+            "Régénérer seulement kick et snare (4 premières pistes). Les autres pistes gardent leur pattern, les cadenas sont respectés. Note MIDI 55 sur le canal des commandes.",
+            "Régénérer seulement les hats (pistes 5 à 8). Les autres pistes gardent leur pattern, les cadenas sont respectés. Note MIDI 56 sur le canal des commandes.",
+            "Régénérer seulement les percussions (pistes 9 à 12). Les autres pistes gardent leur pattern, les cadenas sont respectés. Note MIDI 57 sur le canal des commandes." };
+        for (int g = 0; g < 3; ++g)
+        {
+            auto& b = regenParties[(size_t) g];
+            b.setButtonText (fr (noms[g]));
+            b.setTooltip (fr (bulles[g]));
+            b.texteOff = b.bordOff = pal::evolution;
+            b.onClick = [this, g] { processor.muter (g); };
+            addAndMakeVisible (b);
+        }
+    }
     static const char* nomsBascule[] = { "Mesure", "Cycle", "Temps" };
     static const int valeursBascule[] = { 1, 2, 0 };
     for (int i = 0; i < 3; ++i)
@@ -3203,8 +3268,9 @@ Contenu::Contenu (PluginProcessor& p)
             "Var et Fill allument une variation ou un fill sur cette mesure.\nArc : sur 8 ou 16 mesures, l'énergie monte et "
             "redescend toute seule ; « Drop » le fait finir en drop.",
             "Régénération : la dose dit combien le groove change (1 = il bouge à peine, 5 = tout neuf, courbes comprises). "
-            "L'intensité visée ne s'applique qu'au clic sur Régénérer.\nDrop : une montée (1 à 32 mesures), une respiration "
-            "au choix, puis un impact qui relance le cycle. Intensité 1 léger, 3 normal, 5 abusé ; « Tournent » les fait monter d'un drop à l'autre.\n"
+            "L'intensité visée ne s'applique qu'au clic sur Régénérer. K+S, Hats, Percs : régénérer seulement ce groupe, le reste ne bouge pas.\n"
+            "Drop : une montée (1 à 32 mesures) jouée comme un batteur (phrases sur 2 ou 4 mesures, fin variée), "
+            "une respiration au choix, puis un impact qui relance le cycle. Si un arc tourne, l'impact tombe à sa fin. Intensité 1 léger, 3 normal, 5 abusé ; « Tournent » les fait monter d'un drop à l'autre.\n"
             "Freeze : fige et boucle la ou les dernières mesures ; le morceau continue derrière et reprend à sa place.",
             "", // memoires / jeu : selon l'onglet
             "Gestes : deux pads à jouer en direct.\nForme : vers la droite plus complexe, vers le haut plus asymétrique.\n"
@@ -3392,6 +3458,12 @@ void Contenu::timerCallback()
     {
         derniereMesure = mj;
         repaint (zoneSequence);
+        repaint (getLocalBounds().removeFromBottom (metrics::footer));
+    }
+    if (const auto tc = cosmoTexte(); tc != texteCosmo)
+    {
+        voyantBoson.setRelie (tc.isNotEmpty(), tc.fromFirstOccurrenceOf (": ", false, false));
+        texteCosmo = tc;
         repaint (getLocalBounds().removeFromBottom (metrics::footer));
     }
     if (messageTexte.isNotEmpty() && juce::Time::getMillisecondCounter() - messageDebut >= 8000)
@@ -3655,6 +3727,44 @@ void Contenu::paint (juce::Graphics& g)
     if (messageTexte.isNotEmpty() && juce::Time::getMillisecondCounter() - messageDebut < 8000)
         pied = messageTexte;
     droz::ui::drawFooter (g, getLocalBounds(), pied + fr ("   ·   Zomban & Opus"));
+    if (texteCosmo.isNotEmpty())
+    {
+        // 0.13 : Cosmogony, a droite du pied de page, en couleur quand il mene
+        auto zone = getLocalBounds().removeFromBottom (metrics::footer).reduced (metrics::margin, 0).withTrimmedLeft (getWidth() / 2 - 40);
+        const bool la = true;
+        g.setColour (colours::panel);
+        g.fillRect (zone.withTrimmedTop (1));
+        g.setFont (droz::ui::body (11.0f));
+        g.setColour (la ? colours::accent : colours::dim);
+        g.drawText (texteCosmo, zone, juce::Justification::centredRight, true);
+    }
+}
+
+juce::String Contenu::cosmoTexte() const
+{
+    droz::boson::Etat e;
+    if (! bosonUI.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! bosonUI.lire (e))
+        return {};
+    static const char* notes[] = { "do", "do#", "ré", "mib", "mi", "fa", "fa#", "sol", "lab", "la", "sib", "si" };
+    static const char* modes[] = { "majeur", "mineur", "dorien", "phrygien", "lydien", "mixolydien", "locrien", "mineur harm." };
+    static const char* parties[] = { "Libre", "Intro", "Couplet", "Montée", "Drop", "Respiration", "Pont", "Outro" };
+    const int t = ((e.tonique + e.transposition) % 12 + 12) % 12;
+    juce::String s = fr ("Cosmogony : ") + fr (notes[t]) + " " + fr (modes[juce::jlimit (0, 7, (int) e.mode)]);
+    s << fr (" · ") << fr (parties[juce::jlimit (0, 7, (int) e.partie)]);
+    if (e.nomPartie[0] != 0)
+        s << fr (" « ") << juce::String::fromUTF8 (e.nomPartie, (int) strnlen (e.nomPartie, sizeof (e.nomPartie))) << fr (" »");
+    const float eb = (e.energieBus[0] + e.energieBus[2] + e.energieBus[3]) / 3.0f;
+    s << fr (" · énergie batterie ") << juce::roundToInt (eb * 100.0f) << " %";
+    if (e.drop == droz::boson::PhaseDrop::montee) s << fr (" · MONTÉE");
+    else if (e.drop == droz::boson::PhaseDrop::respiration) s << fr (" · RESPIRATION");
+    else if (e.drop == droz::boson::PhaseDrop::impact) s << fr (" · IMPACT");
+    if (processor.vieCosmogony.load())
+        if (const int pv = processor.paliersVieCosmo.load(); pv != 0)
+            s << fr (" · Vie ") << (pv > 0 ? "+" : "") << pv * 25 << " %";
+    if (processor.tonaliteCosmogony.load())
+        if (const int d = processor.decalTonalVu.load(); d != 0)
+            s << fr (" · kick/snare/percs ") << (d > 0 ? "+" : "") << d << " dt";
+    return s;
 }
 
 juce::File Contenu::fichierVisite()
@@ -3775,10 +3885,11 @@ void Contenu::resized()
     annulerB.setBounds (gaucheX + 338, 56, 30, metrics::row);
     retablirB.setBounds (gaucheX + 372, 56, 30, metrics::row);
     tailleBox.setBounds (W - 16 - 76, 56, 76, metrics::row);
+    voyantBoson.setBounds (W - 16 - 60 - 52, 8, 48, 28);
     mesureBox.setBounds (786, 56, 80, metrics::row);
     prefsB.setBounds (W - 16 - 76 - 6 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 76 - 6 - 30 - 8 - 120, 56, 120, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 386);
+    panneauPrefs.setBounds (W - 16 - 340, 86, 340, 498);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);
@@ -3837,7 +3948,12 @@ void Contenu::resized()
     const int mx = zoneMutation.getX() + 12;
     dose.setBounds (mx, zoneMutation.getY() + 46, 146, 32);
     intensite.setBounds (mx + 156, zoneMutation.getY() + 46, 132, 32);
-    muterBouton.setBounds (mx, zoneMutation.getY() + 86, zoneMutation.getWidth() - 24, 30);
+    {
+        const int ww = zoneMutation.getWidth() - 24, pw = 50, mw = ww - 3 * (pw + 4);
+        muterBouton.setBounds (mx, zoneMutation.getY() + 86, mw, 30);
+        for (int g = 0; g < 3; ++g)
+            regenParties[(size_t) g].setBounds (mx + mw + 4 + g * (pw + 4), zoneMutation.getY() + 86, pw, 30);
+    }
     {
         // 0.12 : Drop (montee, respiration, intensite, rotation) et Freeze sous Regenerer
         const int yA = zoneMutation.getY() + 124, yB = yA + 27, yC = yB + 27, ww = zoneMutation.getWidth() - 24, cw = (ww - 64 - 8) / 2;

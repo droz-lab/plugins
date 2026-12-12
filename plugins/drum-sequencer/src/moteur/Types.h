@@ -259,6 +259,7 @@ struct Reglages
     int decalage[maxPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
     double courbesVivantes = 0.0; // 0.12 : gestes et variations modulent les courbes CC (0 = courbes du prototype, 1 = normal, 2 = fort)
     uint32_t regles = 0; // 0.12 : Mes regles (G7), un bit par regle, voir regles::
+    bool fillsPrototype = false; // 0.13 : vrai = les listes de fills du prototype (sans "batteur"), pour les tests d'empreintes
 };
 
 /** Mes regles (G7 du prototype) : pour tous les styles, sur les notes generees. Ce qui est dessine n'est jamais touche. */

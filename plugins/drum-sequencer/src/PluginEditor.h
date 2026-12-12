@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include <droz/boson.h>
 
 #include <droz/ui.h>
 
@@ -375,6 +376,10 @@ private:
     PluginProcessor& processor;
     Bouton fermerB, ecoute, visiteB;
     std::array<juce::ToggleButton, dds::regles::nb> regles;
+    juce::ToggleButton suitCosmogony; // 0.13
+    juce::ToggleButton vieCosmogony;  // 0.13
+    juce::ToggleButton tonaliteCosmogony; // 0.13
+    juce::ToggleButton snapshotsCosmogony; // 0.13
     juce::Slider canalCommandes { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> commandesAttachment;
     juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
@@ -472,6 +477,7 @@ private:
 
     Echelle dose, intensite, dropIntensite;
     Bouton muterBouton;
+    std::array<Bouton, 3> regenParties; // 0.13 : Regenerer seulement kick+snare, hats ou percus
     std::array<Bouton, 3> bascules;
     std::array<PointInfo, 6> infos; // sequence, regeneration, memoires/jeu, gestes, grille, courbes
     // 0.12 : Drop et Freeze (panneau Regeneration), arc qui finit en drop
@@ -507,6 +513,11 @@ private:
     /** Message passager dans le pied de page (8 s). */
     void message (const juce::String& t);
     juce::String messageTexte;
+    // 0.13 : ce que Cosmogony publie, lu par l'interface elle-meme (pas par le fil audio), affiche en bas a droite
+    droz::boson::Lien bosonUI;
+    droz::ui::VoyantBoson voyantBoson;
+    juce::String texteCosmo;
+    juce::String cosmoTexte() const;
     juce::uint32 messageDebut = 0;
     void demanderNom (const juce::String& titre, std::function<void (juce::String)> fait);
     std::unique_ptr<juce::AlertWindow> fenetreNom;
