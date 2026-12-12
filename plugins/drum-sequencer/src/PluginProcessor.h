@@ -7,6 +7,8 @@
 #include "moteur/Courbes.h"
 #include "moteur/Drop.h"
 
+#include <droz/boson.h>
+
 #include <array>
 #include <atomic>
 #include <vector>
@@ -98,7 +100,9 @@ public:
     dds::Calques calques() const;
     /** Muter : dose 5 = nouvelle graine ; 1 a 4 = quelques pistes changent de cellules. Les pas ecrits a la main
         des pistes non verrouillees sont effaces (comme dans le prototype). */
-    void muter();
+    /** Regenerer. groupe -1 = tout ; 0 = kick+snare (pistes 1-4), 1 = hats (5-8), 2 = percus (9-12) : les autres pistes
+        gardent exactement ce qu'elles jouent (0.13, Zomban). */
+    void muter (int groupe = -1);
     /** Charger un style : remet le swing du style et efface les pas ecrits des pistes non verrouillees. */
     void choisirStyle (int rang);
     bool enApplication = false;
@@ -262,6 +266,14 @@ public:
 
     static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
     std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
+    std::atomic<bool> suitCosmogony { true };     // 0.13 : le Drop se cale sur celui de Cosmogony (garde dans l'etat)
+    std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
+    std::atomic<bool> vieCosmogony { true };      // 0.13 : l'energie de Cosmogony (bus 1, 3, 4) pousse ou retient la Vie
+    std::atomic<int> paliersVieCosmo { 0 };       // 0.13 : -2..+2, ce que l'energie fait a la Vie (pour l'interface)
+    std::atomic<bool> tonaliteCosmogony { true }; // 0.13 : kick, snare et percus suivent la tonalite de Cosmogony
+    std::atomic<bool> snapshotsCosmogony { true }; // 0.13 : un snapshot de Cosmogony rappelle la meme case (banque = Galaxy)
+    std::atomic<int> commandeMemoireCosmo { -1 };  // 0.13 : memoire a preparer (banque * 16 + case), pour synchroniser()
+    std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
     uint32_t mesRegles() const noexcept { return reglesActives.load(); }
@@ -275,7 +287,7 @@ public:
     std::atomic<float> dropProgression { -1.0f };
     std::atomic<bool> gelEnCours { false };
     std::atomic<int> banqueVue { 0 }; // banque affichee : les notes MIDI 36-51 rappellent ses 16 memoires
-    /** Drop : arme une montee (a la mesure suivante) ; pendant une montee, l'annule. */
+    /** Drop : arme une montee (a la mesure suivante, ou finissant avec l'arc s'il tourne) ; pendant une montee, l'annule. */
     void demanderDrop() noexcept { dropDemande.store (true); }
     /** Vie : applique le curseur Vie et ses details aux reglages et aux calques (interface et audio). */
     static void appliquerVie (double vie, double vieFills, double vieCourbes, dds::Reglages& r, dds::Calques& cq, double& evolution) noexcept;
@@ -317,7 +329,8 @@ private:
     std::atomic<bool> synchroFaite { false };
     std::atomic<int> memoireBasculee { -1 };
     // 0.12 : commandes (notes MIDI entrantes, bouton Drop) ; le fil de l'interface fait le reste
-    std::atomic<bool> dropDemande { false }, commandeRegenerer { false }, commandeFreeze { false }, dropRotation { false };
+    std::atomic<int> commandeRegenerer { 0 }; // 0 = rien, 1 = tout, 2-4 = groupe 0-2
+    std::atomic<bool> dropDemande { false }, commandeFreeze { false }, dropRotation { false };
     std::atomic<int> commandeMemoire { -1 };
     std::atomic<int> fillJoue { -1 }; // mesure du dernier fill commence (historique des breaks)
     // Historique des breaks joues (fil de l'interface) : ◀ revient au precedent, le cadenas garde le dernier
@@ -383,7 +396,7 @@ private:
         nullptr = le pas n tel quel (export). */
     template <typename Emettre>
     static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
-                            const dds::drop::Temps* T = nullptr) noexcept;
+                            const dds::drop::Temps* T = nullptr, int decalTonal = 0) noexcept;
     /** Courbes CC au pas n : envoie (cc, valeur) quand la valeur change (dernier[128] garde ce qui est parti). */
     template <typename EmettreCC>
     static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
@@ -398,6 +411,19 @@ private:
         bool actif = false;                  // une montee est en cours ou a venir
         bool rotationFaite = true;
     } drop;
+    // 0.13 : Cosmogony (Boson). Lecture sans verrou ni allocation sur le fil audio.
+    droz::boson::Lien boson;
+    droz::boson::Etat cosmo {};
+    bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
+    int decalTonal = 0;
+    uint64_t presenceMs = 0;           // 0.13 : derniere presence envoyee
+    uint32_t curseurBoson = 0;         // 0.13 : evenements Boson lus
+    bool attenteCosmo = false;         // 0.13 : une memoire rappelee par Cosmogony attend sa position
+    double cibleCosmo = -1.0;          // 0.13 : ou elle tombe (noires de l'hote), -1 : pas encore annoncee
+    const uint64_t instanceBoson = (uint64_t) juce::Random::getSystemRandom().nextInt64();                // 0.13 : -5..+6 demi-tons, tonique de Cosmogony (sons de reference en do)
+    int intensiteCosmo = 3, respirationCosmo = 2;
+    int palierVie = 0;                 // -2..+2 : Vie x (1 + 0,25 x palier), change seulement en debut de mesure
+    int64_t mesureVieVue = -1;
     bool gelActif = false;
     int64_t gelDebut = 0, gelLongueur = 16;  // boucle du freeze, en pas de contenu
     dds::drop::Temps tempsDe (const Jeu& J, int64_t n) const noexcept;

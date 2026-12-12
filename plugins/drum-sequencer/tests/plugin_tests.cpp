@@ -779,6 +779,48 @@ void testAutourDeMaGrille()
     verifier (p.editions().sourceGrille == 0, "ma grille : rechoisir un style revient au style");
 }
 
+void testRegenererUnePartie()
+{
+    // 0.13 (Zomban) : Regenerer seulement kick+snare, hats ou percus ; les pistes des autres groupes gardent leur pattern
+    Banc b (256);
+    auto& p = *b.plugin;
+    static dds::Motif a0, b0, a1, b1;
+    for (int dose : { 2, 5 })
+        for (int g = 0; g < 3; ++g)
+        {
+            b.regler ("dose", static_cast<float> (dose));
+            int dedans = 0, dehors = 0, total = 0;
+            for (int essai = 0; essai < 4; ++essai)
+            {
+                dds::generer (p.reglages(), a0, b0, &p.editions());
+                p.muter (g);
+                dds::generer (p.reglages(), a1, b1, &p.editions());
+                for (int v = 0; v < 12; ++v)
+                    for (int s = 0; s < 16; ++s)
+                    {
+                        const bool diff = a0.pistes[v].pas[s].on != a1.pistes[v].pas[s].on || a0.pistes[v].pas[s].vel != a1.pistes[v].pas[s].vel;
+                        (v / 4 == g ? dedans : dehors) += diff;
+                        total += a1.pistes[v].pas[s].on;
+                    }
+            }
+            const auto nom = juce::String ("groupe ") + juce::String (g) + ", dose " + juce::String (dose);
+            verifier (dedans > 0, "partie : le groupe regenere change", nom + " : " + juce::String (dedans) + " pas");
+            verifier (dehors <= dedans / 4, "partie : les autres groupes gardent (presque) leur pattern",
+                      nom + " : " + juce::String (dehors) + " pas hors du groupe pour " + juce::String (dedans) + " dedans");
+        }
+    // cadenas : une piste verrouillee du groupe ne bouge pas
+    p.verrouiller (4, true);
+    dds::generer (p.reglages(), a0, b0, &p.editions());
+    b.regler ("dose", 5.0f);
+    p.muter (1);
+    dds::generer (p.reglages(), a1, b1, &p.editions());
+    bool garde = true;
+    for (int s = 0; s < 16; ++s)
+        garde = garde && a0.pistes[4].pas[s].on == a1.pistes[4].pas[s].on;
+    verifier (garde, "partie : la piste a cadenas reste telle quelle");
+    p.verrouiller (4, false);
+}
+
 void testMesRegles()
 {
     // Mes regles : pas de charley sur le kick, toujours un kick sur le 1 (notes generees seulement)
@@ -838,8 +880,16 @@ void testFreezeDrop()
         };
         const auto souffle = b.onsEntre (2 * mesure + 3 * mesure / 4 + 500, 3 * mesure);
         verifier (souffle.empty(), "drop : respiration d'un temps avant l'impact", juce::String ((int) souffle.size()) + " notes dans le trou");
-        verifier (compte (caisse, 2 * mesure, 2 * mesure + 3 * mesure / 4) > compte (caisse, 0, mesure),
-                  "drop : la caisse se resserre pendant la montee");
+        // 0.13 : la montee est jouee en jeux de batteur (la fin peut etre un stop) : elle joue, et autre chose que le groove
+        const auto notes = [&] (int64_t de, int64_t a) {
+            std::vector<int> n;
+            for (const auto& e : b.onsEntre (de, a))
+                n.push_back (static_cast<int> ((e.sample - de) / 64) * 128 + e.note);
+            return n;
+        };
+        verifier (! b.onsEntre (mesure, 2 * mesure + 3 * mesure / 4).empty() && notes (2 * mesure, 3 * mesure - mesure / 4) != notes (0, mesure - mesure / 4),
+                  "drop : la montee joue autre chose que le groove");
+        (void) caisse;
         bool impact = false;
         for (const auto& e : b.onsEntre (3 * mesure, 3 * mesure + 200))
             impact = impact || (e.note == kick && e.vel >= 120);
@@ -849,6 +899,158 @@ void testFreezeDrop()
         verifier (b.actives.empty() && ! b.doubleOn && ! b.desordre, "drop : aucune note bloquee",
                   juce::String ((int) b.actives.size()) + (b.doubleOn ? " double" : "") + (b.desordre ? " desordre" : ""));
     }
+    {
+        // 0.13 (Zomban) : un arc de 8 mesures tourne, Drop pendant la 2e mesure : l'impact tombe a la fin de l'arc
+        Banc b (256);
+        b.regler ("humain", 0.0f);
+        b.regler ("arc", 1.0f);              // 8 mesures
+        b.regler ("drop_montee", 1.0f);      // 2 mesures
+        b.regler ("drop_intensite", 3.0f);
+        const int kick = dds::kitDe (b.plugin->reglages()).note[0];
+        b.jouer (mesure + mesure / 2);
+        b.plugin->demanderDrop();
+        b.jouer (mesure / 2 + 8 * mesure);
+        const auto impactA = [&] (int64_t debut) {
+            for (const auto& e : b.onsEntre (debut, debut + 200))
+                if (e.note == kick && e.vel >= 120)
+                    return true;
+            return false;
+        };
+        verifier (impactA (8 * mesure), "drop + arc : l'impact tombe quand l'arc repart (mesure 9)");
+        verifier (! impactA (4 * mesure), "drop + arc : pas d'impact a la fin d'une montee lancee tout de suite");
+        b.tete.joue = false;
+        b.jouer (512);
+        verifier (b.actives.empty() && ! b.doubleOn, "drop + arc : aucune note bloquee");
+    }
+}
+
+/** 0.13 : un drop de Cosmogony (par Boson) declenche celui du Drum Sequencer, impact sur la meme noire. */
+void testCosmogony()
+{
+    droz::boson::Lien lien;
+    constexpr uint64_t instance = 0xC05A0001u;
+    const auto ms = [] { return (uint64_t) juce::Time::getMillisecondCounter() + 1; };
+    if (! lien.devenirMeneur (instance, ms()))
+    {
+        std::printf ("  (un autre Cosmogony publie sur cette machine : test Cosmogony saute)\n");
+        return;
+    }
+    droz::boson::Etat e;
+    e.tonique = 0; // do : les notes ne bougent pas (la tonalite a son test plus bas)
+    e.drop = droz::boson::PhaseDrop::montee;
+    e.monteeMesures = 2;
+    e.mesureImpact = 16.0; // mesure 5
+    e.intensite = 4;
+    lien.publier (e);
+
+    Banc b;
+    b.jouer (48000); // 2 noires a 120
+    const float p = b.plugin->dropProgression.load();
+    verifier (b.plugin->cosmogonyEntendu.load(), "Cosmogony entendu par Boson");
+    verifier (p != -1.0f, "drop de Cosmogony suivi", juce::String (p));
+
+    Banc sans;
+    sans.plugin->suitCosmogony = false;
+    sans.jouer (48000);
+    verifier (sans.plugin->dropProgression.load() == -1.0f, "Suivre Cosmogony coupe : pas de drop");
+
+    // Impact pile sur la noire 16 annoncee par Cosmogony
+    {
+        Banc c;
+        c.jouer (16 * 24000 + 12000);
+        bool kickImpact = false;
+        for (const auto& ev : c.onsEntre (16 * 24000, 16 * 24000 + 1))
+            kickImpact = kickImpact || ev.note == 36;
+        verifier (kickImpact, "impact de Cosmogony : kick a la noire 16");
+    }
+
+    // Energie des bus batterie : la Vie monte ou baisse par paliers, au debut d'une mesure
+    {
+        auto h = e;
+        h.drop = droz::boson::PhaseDrop::aucun;
+        h.mesureImpact = 0.0;
+        h.energieBus = { 1.0f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f };
+        lien.publier (h);
+        Banc v;
+        v.jouer (5 * 24000);
+        verifier (v.plugin->paliersVieCosmo.load() == 2, "energie haute : Vie poussee", juce::String (v.plugin->paliersVieCosmo.load()));
+        h.energieBus[0] = h.energieBus[2] = h.energieBus[3] = 0.0f;
+        lien.publier (h);
+        v.jouer (24000); // milieu de mesure : rien ne change encore
+        verifier (v.plugin->paliersVieCosmo.load() == 2, "Vie inchangee en milieu de mesure");
+        v.jouer (4 * 24000);
+        verifier (v.plugin->paliersVieCosmo.load() == -2, "energie basse : Vie retenue", juce::String (v.plugin->paliersVieCosmo.load()));
+        Banc nv;
+        nv.plugin->vieCosmogony = false;
+        nv.jouer (5 * 24000);
+        verifier (nv.plugin->paliersVieCosmo.load() == 0, "Vie de Cosmogony coupee");
+        lien.publier (e);
+    }
+
+    // Tonalite : en la mineur, kick, snare et percus descendent de 3 demi-tons, les hats ne bougent pas
+    {
+        auto t = e;
+        t.drop = droz::boson::PhaseDrop::aucun;
+        t.mesureImpact = 0.0;
+        t.tonique = 9;
+        lien.publier (t);
+        Banc k;
+        k.jouer (4 * 24000);
+        bool kick33 = false;
+        for (const auto& ev : k.onsEntre (0, 4 * 24000))
+            kick33 = kick33 || ev.note == 33; // (36 peut venir du clap, 39 - 3)
+        verifier (kick33 && k.plugin->decalTonalVu.load() == -3, "tonalite la : kick en 33 (36 - 3)", "d=" + juce::String (k.plugin->decalTonalVu.load()));
+        Banc ks;
+        ks.plugin->tonaliteCosmogony = false;
+        ks.jouer (4 * 24000);
+        bool k36 = false;
+        for (const auto& ev : ks.onsEntre (0, 4 * 24000))
+            k36 = k36 || ev.note == 36;
+        verifier (k36, "tonalite coupee : kick en 36");
+        lien.publier (e);
+    }
+
+    // Snapshot de Cosmogony : la case 3 de la Galaxy 1 rappelle la memoire A3, a la position de Cosmogony
+    // (et non a notre bascule, ici reglee sur le cycle)
+    {
+        auto t = e;
+        t.drop = droz::boson::PhaseDrop::aucun;
+        t.mesureImpact = 0.0;
+        lien.publier (t);
+        const int64_t mesure = 96000;
+        Banc ref;
+        ref.jouer (mesure * 4);
+        Banc s;
+        s.plugin->rangerMemoire (2);
+        s.plugin->choisirStyle (6);
+        s.regler ("bascule", 2.0f); // cycle
+        s.jouer (mesure * 3 / 2);
+        lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, 0, 2, 0.0));
+        s.jouer (512);
+        s.plugin->synchroniser();
+        lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotTombe, 0, 2, 8.0)); // mesure 3
+        s.jouer (mesure * 4 - mesure * 3 / 2 - 512);
+        verifier (s.onsEntre (2 * mesure, 4 * mesure) == ref.onsEntre (2 * mesure, 4 * mesure)
+                      && s.onsEntre (mesure, 2 * mesure) != ref.onsEntre (mesure, 2 * mesure),
+                  "snapshot de Cosmogony : memoire A3 pile a la mesure 3");
+        lien.publier (e);
+    }
+
+    // Cosmogony annule : le drop suivi s'arrete
+    e.drop = droz::boson::PhaseDrop::aucun;
+    e.mesureImpact = 0.0;
+    lien.publier (e);
+    b.jouer (24000);
+    verifier (b.plugin->dropProgression.load() == -1.0f, "drop annule par Cosmogony");
+
+    // Cosmogony ferme : son etat laisse n'est plus suivi
+    e.drop = droz::boson::PhaseDrop::montee;
+    e.mesureImpact = 32.0;
+    lien.publier (e);
+    lien.quitterMeneur (instance);
+    Banc apres;
+    apres.jouer (48000);
+    verifier (! apres.plugin->cosmogonyEntendu.load() && apres.plugin->dropProgression.load() == -1.0f, "Cosmogony ferme : etat ignore");
 }
 
 int main (int argc, char** argv)
@@ -877,6 +1079,8 @@ int main (int argc, char** argv)
     testFreezeDrop();
     testAutourDeMaGrille();
     testMesRegles();
+    testRegenererUnePartie();
+    testCosmogony();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
