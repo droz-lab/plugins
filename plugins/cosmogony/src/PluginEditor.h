@@ -132,9 +132,50 @@ private:
     Bouton copier, vider, fermerB;
     juce::TextEditor liste;
 };
+
+/** La grille vivante : ce qui se joue en ce moment, sur 8 mesures (2 passees, 6 a venir). Une ligne par sujet :
+    accords, parties et drops, evenements du live, generateurs qui ecoutent, courbes (energie, densite, complexite,
+    symetrie), boucles du looper. La tete de lecture « maintenant » est fixe ; le temps defile. */
+class VueLive final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit VueLive (PluginProcessor& p) : processor (p) {}
+    void paint (juce::Graphics&) override;
+    void noterEvenement (const droz::boson::Evenement& e);
+    void noterCourbes (double position, float energie, float densite, float complexite, float symetrie);
+    std::array<cosmo::Grille, cosmo::nbGrilles> grilles {};
+    juce::StringArray ecoutent;
+
+private:
+    PluginProcessor& processor;
+    struct Ev { double pos = 0.0; uint8_t type = 0, source = 0, note = 0, valeur = 0; };
+    std::array<Ev, 256> evs {};
+    int nbEv = 0, teteEv = 0;
+    struct Point { double pos = 0.0; float v[4] {}; };
+    std::array<Point, 600> hist {};
+    int nbHist = 0, teteHist = 0;
+};
+
+/** Les prises du looper : une ligne chacune (cible, longueur, forme, etat), M = couper, x = supprimer. */
+class ListePrises final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit ListePrises (PluginProcessor& p) : processor (p) {}
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void rafraichirFormes();
+
+private:
+    static constexpr int hauteurLigne = 19;
+    PluginProcessor& processor;
+    std::array<std::array<float, 64>, cosmo::looper::nbPrises> formes {};
+};
+
 } // namespace cosmoui
 
-/** Tout le contenu, dessine a la taille de base et mis a l'echelle par l'editeur. */
+/** Tout le contenu, dessine a la taille de base et mis a l'echelle par l'editeur. Cosmogony V2 (12/12) : en-tete des
+    parametres generaux en haut, grille vivante au centre, deroule a gauche, scenes a droite, jeu a la main, mode
+    Entrer et looper en bas. */
 class Contenu final : public juce::Component, private juce::Timer
 {
 public:
@@ -150,15 +191,14 @@ private:
 
     // Barre du haut
     cosmoui::Cases quantif;
-    Bouton liveB, ecoutentB, journalB; // « Qui ecoute » remplace le bouton Launchpad (mis de cote le 12/12)
-    // Boson vu par l'interface : qui ecoute (presences), voyant orbites liees
+    Bouton liveB, ecoutentB, journalB;
     droz::boson::Lien bosonUI;
     uint32_t curseurBoson = 0;
     droz::boson::Presences presences;
     droz::ui::VoyantBoson voyant;
     juce::String texteEcoutent;
     void montrerEcoutent();
-    // Galaxies (pages de snapshots) et dossier de live
+    // Galaxies et dossier de live
     juce::ComboBox galaxyBox;
     uint32_t versionGalaxiesVue = 0xffffffffu;
     void remplirGalaxies();
@@ -167,38 +207,55 @@ private:
     void demanderNom (const juce::String& titre, const juce::String& defaut, std::function<void (juce::String)> suite);
     std::unique_ptr<juce::AlertWindow> fenetreNom;
     std::unique_ptr<juce::FileChooser> choixDossier;
-    // Tonalite
+
+    // En-tete : parametres generaux
     cosmoui::Cases tonique;
-    juce::ComboBox mode, transposition;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA;
-    // Drop (nom de l'univers : Nova pour l'impact)
+    juce::ComboBox mode, transposition, groove, styleDS, styleCompostLive;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA, grooveA, styleDSA, styleCompostLiveA;
+    cosmoui::Curseur swing, humain;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> swingA, humainA;
+
+    // Jeu a la main
+    cosmoui::Curseur energie, densite, complexite, symetrie;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> energieA, densiteA, complexiteA, symetrieA;
     Bouton dropB, annulerB;
     juce::ComboBox montee, respiration;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> monteeA, respirationA;
     cosmoui::Cases intensite;
-    // Energie, geste, bus
-    cosmoui::Curseur energie;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> energieA;
-    Bouton recB, effacerB;
-    juce::ComboBox longueurGeste;
+
+    // Mode Entrer (une piste = un bus) et effets
+    juce::ComboBox entrer;
     std::array<cosmoui::Cadenas, droz::boson::nbBus> verrous;
-    std::array<cosmoui::Curseur, droz::boson::nbBus> curseursBus;
-    // Snapshots (Constellation)
+    cosmoui::Curseur busEnergie, busDensite, busComplexite, busSymetrie;
+    std::array<Bouton, droz::boson::nbEffets> effets;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, droz::boson::nbEffets> effetsA;
+    void envoyerBus (int b, bool verrou, float valeur);
+    void reglerBus (int quoi, float valeur);
+
+    // Looper
+    juce::ComboBox ciblePrise, longueurPrise, canalLooper;
+    Bouton recPrise, toutEffacerB;
+    cosmoui::ListePrises prises;
+    uint32_t versionLooperVue = 0xffffffffu;
+
+    // Scenes
     cosmoui::PadsSnapshots pads;
     juce::ComboBox fondu;
     Bouton avecTonalite, avecPartie;
-    // Partie et journal
+
+    // Deroule : parties et journal
     juce::ComboBox typePartie;
     juce::TextEditor nomPartie;
     Bouton lancerPartie, renommerB;
+    juce::TextEditor deroule;
     cosmoui::PanneauJournal panneauJournal;
-    // Grilles d'accords
+
+    // Grille vivante
     cosmoui::ChoixGrilles choixGrilles;
     cosmoui::PasGrille pasGrille;
+    cosmoui::VueLive vue;
     Bouton saisieB, sortieB, effacerGrilleB;
     juce::ComboBox dureeSaisie;
-    uint32_t versionGrillesVue = 0xffffffffu;
-    // Generation par le moteur de Compost
     Bouton genererB, quatreSonsB;
     juce::ComboBox styleCompost, nbAccords;
     cosmoui::Curseur surprise;
@@ -207,13 +264,11 @@ private:
     std::shared_ptr<std::atomic<bool>> vivant = std::make_shared<std::atomic<bool>> (true);
     void generer();
     uint32_t versionJournalVue = 0xffffffffu;
-    juce::StringArray dernieres;
 
-    std::array<cosmoui::PointInfo, 7> infos;
+    std::array<cosmoui::PointInfo, 8> infos;
     juce::String etat;
     juce::TooltipWindow tooltips { this };
 
-    void envoyerBus (int b, bool verrou, float valeur);
     void clicSnapshot (int i, bool garder);
     void timerCallback() override;
 

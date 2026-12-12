@@ -149,7 +149,10 @@ int main()
             q.envoyer ({ PluginProcessor::Ordre::armerPartie, 2 });
             q.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 0, 1 });
             q.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 1, 2, 4 });
-            blocs (q, 3);
+            q.envoyer ({ PluginProcessor::Ordre::nouvellePrise, 0, 2 });
+            q.envoyer ({ PluginProcessor::Ordre::nouvellePrise, 6, 4 });
+            q.envoyer ({ PluginProcessor::Ordre::choisirGrille, 0 });
+            blocs (q, 400);
             std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditor());
             ed->setSize (PluginProcessor::baseWidth, PluginProcessor::baseHeight);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
