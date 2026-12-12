@@ -101,11 +101,12 @@ inline Evenement presence (Source source, uint64_t instance, int versionCode) no
 }
 
 /** Commandes de Cosmogony aux autres plugins (evenement `commande`, numero dans `note`). */
-enum class Commande : uint8_t { aucune = 0, snapshotArme, snapshotTombe };
+enum class Commande : uint8_t { aucune = 0, snapshotArme, snapshotTombe, snapshotGarde };
 
 /** Snapshot arme (les ecouteurs preparent leur memoire) puis tombe (a positionNoires, en noires de l'hote).
     valeur = Galaxy (0-15), extra = case du snapshot (0-15). Un Drum Sequencer rappelle la memoire de la banque de la
-    Galaxy, a la meme case ; Biocycles prend la partie de la colonne (case % 4). */
+    Galaxy, a la meme case ; Biocycles rappelle sa memoire de la meme case (16 par Galaxy).
+    snapshotGarde : « garder partout », chaque ecouteur range son etat actuel dans cette case de cette Galaxy. */
 inline Evenement commandeSnapshot (Commande c, int galaxie, int snapshot, double positionNoires) noexcept
 {
     Evenement e;

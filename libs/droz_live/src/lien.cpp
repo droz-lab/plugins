@@ -1,6 +1,7 @@
 // Ouverture du segment Boson en memoire partagee nommee (Windows : mapping de fichier ; ailleurs : shm_open).
 // Si le systeme refuse, repli sur un segment propre au plugin : rien ne casse, le partage manque seulement.
 #include <droz/boson.h>
+#include <droz/jeu.h>
 
 #include <cstdio>
 #include <cwchar>
@@ -93,6 +94,54 @@ Lien::~Lien()
     CloseHandle (static_cast<HANDLE> (poignee));
 #else
     munmap (seg, sizeof (Segment));
+#endif
+}
+
+void* ouvrirPartage (const char* nomZone, std::size_t taille, void*& poignee) noexcept
+{
+    poignee = nullptr;
+#if defined(_WIN32)
+    wchar_t nom[64];
+    std::swprintf (nom, 64, L"Local\\%hs", nomZone);
+    HANDLE h = CreateFileMappingW (INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD) taille, nom);
+    if (h == nullptr)
+        return nullptr;
+    void* p = MapViewOfFile (h, FILE_MAP_ALL_ACCESS, 0, 0, taille);
+    if (p == nullptr)
+    {
+        CloseHandle (h);
+        return nullptr;
+    }
+    poignee = h;
+    return p;
+#else
+    char nom[64];
+    std::snprintf (nom, sizeof (nom), "/%s", nomZone);
+    const int fd = shm_open (nom, O_CREAT | O_RDWR, 0600);
+    if (fd < 0)
+        return nullptr;
+    struct stat st {};
+    bool ok = fstat (fd, &st) == 0;
+    if (ok && (size_t) st.st_size < taille)
+        ok = ftruncate (fd, (off_t) taille) == 0;
+    void* p = ok ? mmap (nullptr, taille, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) : MAP_FAILED;
+    close (fd);
+    return p == MAP_FAILED ? nullptr : p;
+#endif
+}
+
+void fermerPartage (void* zone, std::size_t taille, void* poignee) noexcept
+{
+    if (zone == nullptr)
+        return;
+#if defined(_WIN32)
+    (void) taille;
+    UnmapViewOfFile (zone);
+    if (poignee != nullptr)
+        CloseHandle (static_cast<HANDLE> (poignee));
+#else
+    (void) poignee;
+    munmap (zone, taille);
 #endif
 }
 } // namespace droz::boson

@@ -1,6 +1,7 @@
 // Tests de droz_live : aucun framework, un executable qui renvoie 0 si tout passe.
 #include <droz/boson.h>
 #include <droz/courbes/courbe.h>
+#include <droz/jeu.h>
 #include <droz/courbes/ecosysteme.h>
 #include <droz/osc.h>
 #include <droz/pulsar.h>
@@ -272,6 +273,39 @@ int main()
         l.envoyer (b::commandeSnapshot (b::Commande::snapshotTombe, 2, 13, 64.0));
         VERIFIE (l.recevoir (curseur, e) && e.type == b::TypeEvenement::commande && e.note == (uint8_t) b::Commande::snapshotTombe
                  && e.valeur == 2 && (int) e.extra == 13 && e.positionNoires > 63.9);
+    }
+
+    // --- Boson, zone de jeu ---
+    {
+        VERIFIE (b::gammes().size() == 25);
+        for (int i = 0; i < 8; ++i)
+            VERIFIE ((int) b::gamme (i).parente == i); // les 8 premieres = les modes de Boson, meme ordre
+        VERIFIE (b::gamme (0).masque == 0xAB5);      // majeur : 0 2 4 5 7 9 11
+        VERIFIE (b::gamme (22).masque == ((1 << 0) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 10)));
+        for (const auto& g : b::gammes())
+            VERIFIE ((g.masque & 1u) != 0 && g.nom != nullptr && g.famille != nullptr);
+        for (const auto& g : b::grooves())
+            for (float f : g.force)
+                VERIFIE (f > 0.0f && f <= 1.0f);
+        b::LienJeu ecrivain, lecteur;
+        b::Jeu j;
+        j.densite = 0.8f;
+        j.gamme = 11;
+        j.verrousBus = 1u << 2;
+        j.densiteBus[2] = 0.1f;
+        j.tempoCible = 126.0f;
+        ecrivain.publier (j);
+        b::Jeu lu;
+        VERIFIE (lecteur.lire (lu));
+        VERIFIE (lu.numero > 0 && std::fabs (lu.densite - 0.8f) < 1e-6f && lu.gamme == 11
+                 && lu.masqueGamme == b::gamme (11).masque && std::fabs (lu.tempoCible - 126.0f) < 1e-6f);
+        VERIFIE (std::fabs (b::pourBus (lu, lu.densiteBus, lu.densite, 2) - 0.1f) < 1e-6f); // verrouille : le sien
+        VERIFIE (std::fabs (b::pourBus (lu, lu.densiteBus, lu.densite, 3) - 0.8f) < 1e-6f); // sinon : le global
+        b::Lien l;
+        uint32_t curseur = l.teteActuelle();
+        b::Evenement e;
+        l.envoyer (b::commandeSnapshot (b::Commande::snapshotGarde, 1, 4, 0.0));
+        VERIFIE (l.recevoir (curseur, e) && e.note == (uint8_t) b::Commande::snapshotGarde && (int) e.extra == 4);
     }
 
     if (echecs == 0)
