@@ -1633,6 +1633,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         message (sortiesAuto.getToggleState() ? T ("Sorties 1-8 actives : arme l'automation dans le DAW sur Biocycles, puis Play.") : juce::String());
     };
 
+    // Cosmogony : l'energie du live ouvre ou referme toutes les courbes.
+    preparerNom (nomCosmogony, "Cosmogony");
+    suitCosmogony.addItemList ({ T ("Ne suit pas"), T ("Énergie générale"), "Bus 1 Kick/Snare", "Bus 2 Basse", "Bus 3 Hats", "Bus 4 Percs",
+                                 "Bus 5 Pads", "Bus 6 Accords", "Bus 7 Leads", "Bus 8 FX" }, 1);
+    suitCosmogony.setSelectedItemIndex (juce::jlimit (0, 9, processor.suitEnergie.load()), juce::dontSendNotification);
+    suitCosmogony.setTooltip (T ("Avec Cosmogony dans le live : l'énergie choisie ouvre (au-dessus de 50 %) ou referme (en dessous) "
+                                 "toutes les courbes. À 50 %, rien ne change. Gardé dans le projet."));
+    suitCosmogony.onChange = [this] { processor.suitEnergie = suitCosmogony.getSelectedItemIndex(); };
+    addAndMakeVisible (suitCosmogony);
+
     // v1.0 : cle a molette et tuto.
     boutonReglages.setTooltip (T ("Réglages de Biocycles sur ce poste : affichage, dossiers, export, sortie MIDI."));
     boutonReglages.onClick = [this] { ouvrirReglages(); };
@@ -3580,7 +3590,7 @@ void PluginEditor::resized()
                                               &maximum.nom, &maximum.slider, &tilt.nom, &tilt.slider, &lissage.nom, &lissage.slider };
         for (auto* c : forme)
             c->setVisible (tForme);
-        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping })
+        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony })
             c->setVisible (tSortie);
         for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                                  &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
@@ -3771,11 +3781,18 @@ void PluginEditor::resized()
     // Carte Sortie CC : flottante, au-dessus de l'icone, par-dessus l'editeur.
     if (tSortie)
     {
-        auto carte = juce::Rectangle<int> (logique.getRight() - m::margin - 1020, boutonSortie.getY() - 8 - 92, 1020, 92);
+        auto carte = juce::Rectangle<int> (logique.getRight() - m::margin - 1020, boutonSortie.getY() - 8 - 126, 1020, 126);
         fondSortie.setBounds (carte);
         fondSortie.toFront (false);
-        auto ligne = carte.reduced (12, 8).withTrimmedTop (24).removeFromTop (30);
-        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping })
+        auto lignes = carte.reduced (12, 8).withTrimmedTop (24);
+        auto ligne = lignes.removeFromTop (30);
+        {
+            lignes.removeFromTop (4);
+            auto l2 = lignes.removeFromTop (30);
+            nomCosmogony.setBounds (l2.removeFromLeft (90));
+            suitCosmogony.setBounds (l2.removeFromLeft (200));
+        }
+        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony })
             c->toFront (false);
         retirerMapping.setEnabled (processor.getCible (onglet).valide());
         nomDepart.setBounds (ligne.removeFromLeft (50));

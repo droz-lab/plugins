@@ -58,6 +58,11 @@ Les réglages de la courbe 1. Les autres courbes ont les mêmes (`o2_...` à `o8
 | `o1_couplage` | Couplage | 0 à 100 % | 50 % | à quel point elle obéit à son rôle : bas = elle garde sa personnalité, haut = presque une copie transformée |
 | `evol_mesures` | Evolution : tous les | 1/4 à 32 mesures | 1 mesure | la durée d'une génération quand le rythme est « toutes les N mesures » : long = changements rares et amples |
 
+Carte Sortie (icône en bas à droite), ligne « Cosmogony » : Ne suit pas (défaut), Énergie générale, ou Bus 1 à 8. Avec
+Cosmogony dans le live (Boson), l'énergie choisie ouvre toutes les courbes au-dessus de 50 % et les referme en dessous
+(facteur 0,2 à 1,8 sur la course, lissé) ; à 50 %, rien ne change. Gardé dans le projet, pas dans les ensembles. Sans
+Cosmogony qui publie, rien ne change.
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet pour Courbes ; la chaîne hébergée traite ses notes comme d'habitude.

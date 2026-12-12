@@ -205,6 +205,7 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   Plantage signale (Tension, cycle 1, Pigments / Acid V, Bitwig) : non reproduit ici (ASan + UBSan, 8 ecosystemes,
   cycle 1). Garde-fous : ecosysteme sans NaN, valeur envoyee au plugin heberge finie, bornee, et seulement si elle
   change (moins d'appels setValue). A confirmer par Zomban.
+- v0.10.0 (2026-12-11) : suit Cosmogony par Boson (ligne « Cosmogony » de la carte Sortie : énergie générale ou d'un bus, course des courbes x0,2 à x1,8, drop compris). Sans Cosmogony, rien ne change. Publiée sur le go de Zomban.
 
 ## A faire / idees
 
@@ -248,3 +249,4 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   famille, editeur, tiroir ouvert, carte Sortie). Tiroir "Heritage" -> "Legacy". Courbe 1 un peu plus ambre que
   l'orange general. Program Change : 128 programmes (1-40 ensembles Droz, 41-128 Mes ensembles), par MIDI ou par le
   DAW ; le meme programme redonne par le DAW (relecture de projet) ne recharge rien ; le PC n'est pas transmis a la chaine.
+- 2026-12-11 (Cosmogony) : branche zomban/courbes-boson (PR commun #234 fusionnée). Ligne « Cosmogony » dans la carte Sortie : l'énergie générale ou d'un bus (Boson) multiplie la course de toutes les courbes (0,2 à 1,8, lissé 80 ms, rampe sur le bloc). Mesuré (tests/cosmogony.cpp) : moyenne 0,52 à 50 %, 0,75 à 100 %, 0,10 à 0 %. Version non montée : sortie groupée avec Cosmogony V1. Attention : tests/CMakeLists.txt ne se configure plus (DrozPlugin.cmake prend tools/outil depuis CMAKE_SOURCE_DIR) ; essai fait en ajoutant la cible au build principal. Alerte temps réel « 4 allocations » déjà là avant ce changement. Le drop de Cosmogony passe déjà par son énergie (montée qui pousse, respiration qui creuse, impact) : rien de plus à faire pour la V1. Reste : partie -> ensemble, snapshot -> ensemble.
