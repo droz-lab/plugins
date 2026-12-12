@@ -204,10 +204,19 @@ int main()
         p.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 2 });
         blocs (p, 2);
         verifier ((p.snapshotsPleins.load() >> 2) & 1u, "snapshot 3 garde");
+        droz::boson::Lien ecoute;
+        uint32_t curseur = ecoute.teteActuelle();
         juce::MidiBuffer m;
         m.addEvent (juce::MidiMessage::noteOn (1, 50, (juce::uint8) 100), 0);
         blocs (p, 1, &m);
         verifier (p.snapshotCourant.load() == 2, "note 50 : snapshot 3 rappele");
+        bool arme = false, tombe = false;
+        droz::boson::Evenement e;
+        while (ecoute.recevoir (curseur, e))
+            if (e.type == droz::boson::TypeEvenement::commande && (int) e.extra == 2)
+                arme = arme || e.note == (uint8_t) droz::boson::Commande::snapshotArme,
+                tombe = tombe || e.note == (uint8_t) droz::boson::Commande::snapshotTombe;
+        verifier (arme && tombe, "Boson : snapshot 3 arme puis tombe, envoye aux ecouteurs");
     }
     { // OSC
         if (p.portOsc() > 0)

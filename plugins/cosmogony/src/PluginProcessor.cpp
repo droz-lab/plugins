@@ -360,7 +360,11 @@ void PluginProcessor::executer (const Commande& c) noexcept
             moteur.sauverSnapshot (c.index, (c.option & 1) != 0, c.fondu, (c.option & 2) != 0);
             snapshotsAPublier = true;
             break;
-        case Ordre::armerSnapshot: moteur.armerSnapshot (c.index); break;
+        case Ordre::armerSnapshot:
+            moteur.armerSnapshot (c.index);
+            // les ecouteurs (Drum Sequencer, Biocycles) preparent leur memoire tout de suite
+            lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, galaxieActive.load(), c.index, 0.0));
+            break;
         case Ordre::verrouBus: moteur.verrouillerBus (c.index, c.option != 0, c.valeur); break;
         case Ordre::recGeste: geste.rec(); break;
         case Ordre::effacerGeste: geste.effacer(); break;
@@ -541,7 +545,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
         if (note == 36) moteur.declencherDrop();
         else if (note == 37) moteur.annulerDrop();
-        else if (note >= 48 && note < 48 + cosmo::nbSnapshots) moteur.armerSnapshot (note - 48);
+        else if (note >= 48 && note < 48 + cosmo::nbSnapshots)
+        {
+            moteur.armerSnapshot (note - 48);
+            lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, galaxieActive.load(), note - 48, 0.0));
+        }
     }
     midi.clear();
     echangerSnapshots(); // avant les commandes : le nom de partie tape arrive avec son ordre
@@ -584,6 +592,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     reglages.energie = juce::jlimit (0.0f, 1.0f, geste.avancer (debut, fin, noiresParMesure, reglages.energie));
     moteur.regler (reglages);
     const auto sortie = moteur.avancer (debut, fin, noiresParMesure, lecture, dernierTempo);
+    if (sortie.snapshotRappele >= 0)
+        lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotTombe, galaxieActive.load(), sortie.snapshotRappele,
+                                                     sortie.positionSnapshot));
 
     // Grille jouee en notes MIDI (canal 16), pour l'entendre avec n'importe quel synthe.
     {

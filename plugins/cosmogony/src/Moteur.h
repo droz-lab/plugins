@@ -95,6 +95,7 @@ struct Sortie
     double positionImpact = 0.0;
     bool tonaliteChangee = false;
     int snapshotRappele = -1;
+    double positionSnapshot = 0.0; // ou il tombe, en noires
     bool pasChange = false;       // un nouveau pas de grille commence dans ce bloc
     double positionPas = 0.0;
     int pas = -1;                 // -1 : plus de grille (ou transport arrete)
@@ -353,6 +354,7 @@ public:
                 {
                     rappeler (snapshotArme, impactPrevu);
                     out.snapshotRappele = snapshotArme;
+                    out.positionSnapshot = impactPrevu;
                     snapshotArme = -1;
                 }
             }
@@ -370,6 +372,7 @@ public:
             {
                 rappeler (snapshotArme, t);
                 out.snapshotRappele = snapshotArme;
+                out.positionSnapshot = t;
                 snapshotArme = -1;
             }
         }
