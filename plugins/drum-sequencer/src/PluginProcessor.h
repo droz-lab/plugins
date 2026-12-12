@@ -422,6 +422,8 @@ private:
     droz::boson::Jeu jeuVu {};
     bool jeuVuValide = false;
     bool grooveDeCosmo = false;
+    float energieVue = 0.5f;
+    bool energieVueValide = false;
     void suivreJeu();
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
     int decalTonal = 0;

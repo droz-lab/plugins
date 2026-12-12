@@ -1060,10 +1060,18 @@ void testCosmogony()
         j.groove = 2;
         lj.publier (j);
         s.plugin->synchroniser();
-        verifier (std::abs (val ("swing") - 67.0f) < 0.6f && std::abs (val ("humain") - 10.0f) < 0.6f, "jeu : swing et humain recus",
+        verifier (std::abs (val ("swing") - 75.0f) < 0.6f && std::abs (val ("humain") - 10.0f) < 0.6f, "jeu : swing et humain recus",
                   juce::String (val ("swing")) + " " + juce::String (val ("humain")));
         verifier (std::abs (val ("densite") - 80.0f) < 0.6f && static_cast<int> (val ("style")) == 6, "jeu : densite et style recus");
         verifier (s.plugin->editions().groove == 1, "jeu : groove Dilla pose");
+        {
+            auto en = t;
+            en.energieBus = { 0.9f, 0.5f, 0.9f, 0.9f, 0.5f, 0.5f, 0.5f, 0.5f };
+            lien.publier (en);
+            s.plugin->synchroniser();
+            verifier (std::abs (val ("energie") - 90.0f) < 0.6f, "energie de Cosmogony 90 % -> Energie du DS 90 %", juce::String (val ("energie")));
+            lien.publier (t);
+        }
         s.regler ("densite", 30.0f); // retouche locale : tient tant que Cosmogony ne bouge pas la densite
         s.plugin->synchroniser();
         verifier (std::abs (val ("densite") - 30.0f) < 0.6f, "retouche locale gardee");

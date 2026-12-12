@@ -1894,6 +1894,7 @@ void PluginProcessor::suivreJeu()
     if (! jeuCosmogony.load() || ! boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! lienJeu.lire (j) || j.numero == 0)
     {
         jeuVuValide = false; // au retour de Cosmogony, tout est recopie une fois
+        energieVueValide = false;
         return;
     }
     if (! jeuVuValide)
@@ -1922,9 +1923,10 @@ void PluginProcessor::suivreJeu()
     if (j.styleDS != bo::aucunRang && (tout || j.styleDS != jeuVu.styleDS) && (int) j.styleDS < ddsui::nomsStyles().size()
         && static_cast<int> (pStyle->load()) != (int) j.styleDS)
         choisirStyle ((int) j.styleDS);
-    // Swing : 0 = droit (50 %), 1 = double-croche retardee d'un tiers (66,7 %) ; humain 0..1 -> 0..25
+    // 0.15 (Zomban : « de 0 a 100 entre Cosmogony et DS ») : toute la course de Cosmogony couvre toute celle du DS.
+    // Swing 0..1 -> 50..75 %, humain 0..1 -> 0..25 ms
     if (tout || std::abs (j.swing - jeuVu.swing) > 1.0e-3f || j.styleDS != jeuVu.styleDS)
-        regler ("swing", juce::jlimit (50.0f, 75.0f, std::round (50.0f + j.swing * 50.0f / 3.0f)));
+        regler ("swing", juce::jlimit (50.0f, 75.0f, std::round (50.0f + j.swing * 25.0f)));
     if (tout || std::abs (j.humain - jeuVu.humain) > 1.0e-3f)
         regler ("humain", juce::jlimit (0.0f, 25.0f, std::round (j.humain * 25.0f)));
     // Groove : celui de Cosmogony remplace le groove importe ; « Droit » retire seulement celui qu'il avait pose
@@ -1952,6 +1954,18 @@ void PluginProcessor::suivreJeu()
             (juce::String ("Cosmogony : ") + gr.nom).copyToUTF8 (editionsUI.grooveNom, sizeof (editionsUI.grooveNom) - 1);
             publierEditions();
             grooveDeCosmo = true;
+        }
+    }
+    // 0.15 : l'energie de Cosmogony (moyenne des bus 1, 3, 4) regle l'Energie du DS (velocites), 0-100 % pour 0-100 %
+    {
+        bo::Etat e;
+        if (boson.lire (e))
+        {
+            const float en = (e.energieBus[0] + e.energieBus[2] + e.energieBus[3]) / 3.0f;
+            if (! energieVueValide || std::abs (en - energieVue) > 1.0e-3f)
+                regler ("energie", juce::jlimit (0.0f, 100.0f, std::round (en * 100.0f)));
+            energieVue = en;
+            energieVueValide = true;
         }
     }
     jeuVu = j;
@@ -2091,7 +2105,8 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
     const int cle = partieForcee >= 0 ? partieForcee * 2 : (vOn ? bc * 2 + 1 : (dds::partieDe (R.forme, bc) == 'A' ? 0 : 2));
     // groove importe : il remplace le swing (placement) et module le toucher, comme gtOff / gtVel du prototype
     const bool groove = J.x.ed.groove != 0;
-    const double stepPpq = static_cast<double> (n) * P + (groove ? dds::grooveDecal (J.x.ed, sReel) * P : (sReel % 2 == 1 ? swing : 0.0));
+    // 0.15 (Zomban) : le swing s'ajoute au groove au lieu d'etre remplace
+    const double stepPpq = static_cast<double> (n) * P + (groove ? dds::grooveDecal (J.x.ed, sReel) * P : 0.0) + (sReel % 2 == 1 ? swing : 0.0);
     const double gv = dds::grooveVel (J.x.ed, s);
     // arc : le point Densite / Energie bouge mesure par mesure (motifs calcules une fois par deplacement)
     const dds::Motif *motifA = &J.a, *motifB = &J.b;
