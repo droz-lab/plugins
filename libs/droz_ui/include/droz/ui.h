@@ -180,6 +180,65 @@ inline juce::Rectangle<int> drawPanel (juce::Graphics& g, juce::Rectangle<int> a
 //==============================================================================
 /** Habillage de tous les controles JUCE. Un seul par editeur, pose avec setLookAndFeel apres avoir ajoute
     les controles (voir docs/PIEGES.md), retire dans le destructeur. */
+/** Logo de connexion Droz (Boson) : deux orbites liees, comme deux anneaux d'une chaine, chacune avec sa planete.
+    Allume (orange) quand le plugin est relie a Cosmogony, eteint (gris) sinon. */
+inline void drawOrbitesLiees (juce::Graphics& g, juce::Rectangle<float> zone, bool allume)
+{
+    const auto c = zone.getCentre();
+    const float r = juce::jmin (zone.getWidth(), zone.getHeight()) * 0.5f;
+    const float a = r * 0.62f, b = r * 0.30f, d = r * 0.36f; // demi-axes, decalage des centres
+    const auto teinte = allume ? colours::accent : colours::line;
+    const float trait = juce::jmax (1.2f, r * 0.11f);
+    auto orbite = [&] (float cx, float angle)
+    {
+        juce::Path p;
+        p.addEllipse (-a, -b, 2 * a, 2 * b);
+        p.applyTransform (juce::AffineTransform::rotation (angle).translated (cx, c.y));
+        return p;
+    };
+    const auto gauche = orbite (c.x - d, -0.5f), droite = orbite (c.x + d, 0.5f);
+    g.setColour (teinte);
+    g.strokePath (gauche, juce::PathStrokeType (trait));
+    g.strokePath (droite, juce::PathStrokeType (trait));
+    // les deux anneaux passent l'un dans l'autre : on rouvre la gauche par-dessus la droite en haut
+    {
+        juce::Graphics::ScopedSaveState s (g);
+        g.reduceClipRegion (juce::Rectangle<float> (c.x - r, c.y - r, 2 * r, r).toNearestInt());
+        g.strokePath (gauche, juce::PathStrokeType (trait));
+    }
+    // planetes
+    const float pr = juce::jmax (1.5f, r * 0.13f);
+    g.setColour (allume ? colours::text : colours::dim);
+    g.fillEllipse (c.x - d - a * 0.80f - pr, c.y + b * 0.9f - pr, 2 * pr, 2 * pr);
+    g.fillEllipse (c.x + d + a * 0.80f - pr, c.y + b * 0.9f - pr, 2 * pr, 2 * pr);
+}
+
+/** Le voyant Boson : orbites liees + libelle facultatif ; le proprietaire dit s'il est relie (setRelie). */
+class VoyantBoson : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    void setRelie (bool oui, const juce::String& detail = {})
+    {
+        if (oui == relie && detail == texte)
+            return;
+        relie = oui;
+        texte = detail;
+        setTooltip (relie ? juce::String::fromUTF8 ("Relié à Cosmogony") + (texte.isNotEmpty() ? " : " + texte : juce::String())
+                          : juce::String::fromUTF8 ("Pas de Cosmogony : ce plugin joue seul."));
+        repaint();
+    }
+    bool estRelie() const noexcept { return relie; }
+    void paint (juce::Graphics& g) override
+    {
+        auto z = getLocalBounds().toFloat();
+        drawOrbitesLiees (g, z.removeFromLeft (z.getHeight() * 1.6f), relie);
+    }
+
+private:
+    bool relie = false;
+    juce::String texte;
+};
+
 class LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
