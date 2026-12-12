@@ -1,5 +1,6 @@
 // Tests du moteur (C++ pur). Lances par ctest sous le nom drum-sequencer_moteur.
 #include "moteur/Courbes.h"
+#include "moteur/Drop.h"
 #include <memory>
 
 #include <cstdio>
