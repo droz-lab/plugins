@@ -169,7 +169,8 @@ inline int64_t graineUnite (uint32_t sd, int k, int nb) noexcept
 
 inline int finDe (uint32_t sd, int I, const batteur::Voix& V) noexcept
 {
-    const double w[nbFins] = { 0.8, 2.0, (V.nToms + V.nPercus) > 0 ? 1.4 : 0.0, I >= 2 ? 1.0 : 0.4, 1.2, 1.0 };
+    // aux intensites douces, des fins legeres (stop, hats, roulement) ; break et unisson montent avec l'intensite
+    const double w[nbFins] = { 0.8, 0.5 + 0.4 * I, (V.nToms + V.nPercus) > 0 ? 0.6 + 0.2 * I : 0.0, 1.6 - 0.2 * I, 0.2 + 0.25 * I, 1.6 - 0.15 * I };
     double somme = 0.0;
     for (double x : w)
         somme += x;
@@ -240,6 +241,8 @@ inline Pas phraser (const Reglages& R, const Kit& K, Pas x, const Pas& x0, bool 
         const int z = static_cast<int> (g - (Ltot - zone)); // pas dans la fin
         const double fz = z / static_cast<double> (zone);
         const int64_t sdF = static_cast<int64_t> (T.sd) * 13 + 5;
+        static constexpr double eFin[5] = { 0.72, 0.82, 0.92, 0.98, 1.05 }; // la fin suit l'echelle d'intensite de Zomban
+        const double echelleFin = eFin[I - 1];
         switch (fin)
         {
             case finRoulement:
@@ -254,14 +257,14 @@ inline Pas phraser (const Reglages& R, const Kit& K, Pas x, const Pas& x0, bool 
                     F = jeux::frapper ('+', V, 0.8, sdF, z, crash);
                 else if (z >= zone - 2)
                     F = jeux::frapper ('s', V, 0.5, sdF, z, crash);
-                return frappeVers (F, v, echelle);
+                return frappeVers (F, v, echelleFin);
             }
             case finHats:
             {
                 if (v == 0 || tenue (V, v))
                     return Pas {};
                 const auto F = jeux::frapper (jeux::symbole (jeux::iHats, std::min (3, 2 + static_cast<int> (fz * 2)), z, bt), V, 0.5 + 0.5 * fz, sdF, z, crash);
-                const Pas p = frappeVers (F, v, echelle);
+                const Pas p = frappeVers (F, v, echelleFin);
                 return p.on ? p : (v == 4 ? Pas {} : x);
             }
             default:
@@ -275,11 +278,11 @@ inline Pas phraser (const Reglages& R, const Kit& K, Pas x, const Pas& x0, bool 
                     if (idee == jeux::iClap && V.clap < 0)
                         idee = jeux::iRoulement;
                 }
-                auto F = jeux::frapper (jeux::symbole (idee, I <= 2 ? 2 : 3, z, bt), V, 0.6 + 0.4 * fz, sdF, z, crash);
+                auto F = jeux::frapper (jeux::symbole (idee, I <= 1 ? 1 : (I == 2 ? 2 : 3), z, bt), V, 0.6 + 0.4 * fz, sdF, z, crash);
                 const double a = jeux::accent (sdF, z, bt);
                 for (int i = 0; i < F.n; ++i)
                     F.vel[i] = borne (F.vel[i] + a, 20.0, 127.0);
-                return frappeVers (F, v, echelle);
+                return frappeVers (F, v, echelleFin);
             }
         }
     }
