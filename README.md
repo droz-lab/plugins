@@ -18,6 +18,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Master](plugins/master/FICHE.md)** | 0.1.0 | YoY | Chaine de mastering a modules reordonnables | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Master-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
 | **[Droz Cosmogony](https://github.com/droz-lab/plugins/tree/zomban/cosmogony-fiche/plugins/cosmogony)** | 0.1.0 essai | Zomban | Chef du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Cosmogony-Setup.exe) |
+| **[Droz Generator](https://github.com/droz-lab/plugins/tree/zomban/generator-fiche/plugins/generator)** | 0.1.0 essai | Zomban | Générateur MIDI du live à rôles (sub | bientot |
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
 | **[Patafill](https://github.com/droz-lab/plugins/tree/ccr-3946a355-m8dlev/plugins/patafill)** | 0.1.0 essai | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
 
