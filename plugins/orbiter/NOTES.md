@@ -1,0 +1,40 @@
+# Droz Orbiter
+
+Responsable : zomban
+
+## But
+
+Générateur MIDI du live à rôles, une instance par piste, qui suit Cosmogony (Boson) et écrit ses parties avec le
+moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : https://claude.ai/artifact/LiuKM5oH8zruuzWYFKH5jc
+
+## Etat
+
+- 12/12 : plugin créé, renommé Droz Orbiter (choix de Zomban ; dossier orbiter, code Orb1). Sortie visée : 0.3
+  complète avec 8 rôles (carte de décision du 12/12).
+- Fait (12/12) : socle (moteur de Compost lié, harmonie Boson, idée en fonctions, 8 rôles, Vie, 5 paliers, drops,
+  gestes, Freeze), mémoires 16 x 16 avec snapshots de Cosmogony, Program Change / CC de sélecteur, 4 à 8 courbes CC
+  (droz::courbes), dés par groupe, kick du DS (Suit / Évite), interface à 4 onglets.
+- Fait aussi : Source::orbiter, Mappeur (looper de Cosmogony en mode mapping), style général du live traduit
+  (styles du DS vers les 6 d'Orbiter), arc de Cosmogony (déjà dans l'énergie publiée, affiché dans le pied).
+- 0.3.0 publiée le 12/12 (go de Zomban : « on finit orbiter »), collection JAM.
+- Après la 0.3 : cadenas des dés, plages des dés par style, ducking CC, zone pistes Boson, rôles Acid, Percs synthé,
+  Ear candy, Transitions, Capture.
+
+## Decisions et lecons
+
+- L'idée est gardée en fonctions (degré d'accord / de gamme, octave, approche) pour survivre aux changements de grille.
+- Le générateur écrit l'idée, les variations et les drops ; Zomban active et dose (commentaire du 12/12).
+- Courbes CC : 4 en façade (macros), bouton + jusqu'à 8.
+- Dés par groupe (Rythme, Hauteurs, Timbre, Vie, Tout), cadenas par réglage.
+- Zone pistes de Boson (annuaire, parties, commandes par piste) : dans une 3e zone partagée ou à la suite de
+  libs/droz_live/include/droz/jeu.h, jamais dans le segment Boson v1 (accord avec le fil Cosmogony).
+
+## 2026-12-12 : Cosmogony invisible (corrige)
+- maintenantMs utilisait currentTimeMillis (date) alors que le pouls du meneur Boson est en getMillisecondCounter()+1 : meneurVivant toujours faux. Meme horloge que Cosmogony desormais, test ajoute.
+
+## 2026-12-12 : choix et vérifications
+- Program Change : Analog Lab V les suit depuis un clip ou un plugin (Bank MSB playlist, LSB song, Program preset ;
+  pas Analog Lab Play). Vital les ignore volontairement (forum Vital) : CC vers un sélecteur d'instruments Bitwig.
+- Graine tirée au hasard par instance (deux basses sur deux pistes ne jouent pas pareil) ; gardée dans l'état.
+- Sortie MIDI écrite dans un tampon préparé puis échangée (comme le DS) : aucune allocation dans processBlock.
+- Le PC d'une mémoire part à sa bascule, pas avant (drapeau rappelEnCours pendant que l'atelier applique la case).
