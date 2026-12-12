@@ -10,7 +10,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[CCB Shaper](plugins/CCB/ccb-shaper/FICHE.md)** | 0.1.0 | YoY | Shaper de volume rythmique cale au tempo, avec un generateur de patterns musicaux. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Shaper-Setup.exe) |
 | **[Droz Biocycles FX](plugins/biocycles-fx/FICHE.md)** | 0.9.2 | Zomban | Biocycles en effet | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-FX-Setup.exe) |
 | **[Compost](plugins/compost/FICHE.md)** | 0.1.50 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
-| **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.9.2 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
+| **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.10.0 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
 | **[Derive](plugins/derive/FICHE.md)** | 0.2.1 | YoY | Pad XY geant de glitch | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Derive-Setup.exe) |
 | **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.12.0 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
