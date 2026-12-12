@@ -201,15 +201,25 @@ public:
     int getNbEpingles (int t) const;
     /** Vide la memoire et les motifs epingles de `t`. */
     void oublier (int t);
-    //== v0.7 : parties (instantanes de toutes les courbes) ======================================
-    static constexpr int nombreParties = 4;
-    /** Garde les courbes jouees en ce moment dans la partie `p` (0 a 3 : A a D), et la choisit. */
+    //== Memoires (v0.7 : parties A a D ; 0.11 : 16 memoires par Galaxie, comme Cosmogony) ==========
+    static constexpr int nombreParties = 16;  // memoires (cases) d'une Galaxie
+    static constexpr int nombreGalaxies = 16; // comme dans Cosmogony et le Drum Sequencer
+    /** Garde les courbes jouees en ce moment dans la memoire `p` (0 a 15) de la Galaxie affichee, et la choisit. */
     void enregistrerPartie (int p);
     void effacerPartie (int p);
     bool partieValide (int p) const;
-    /** Passe a la partie `p` (0 a 3) : reglage "partie" automatisable. -1 : aucune. */
+    /** Passe a la memoire `p` (0 a 15) de la Galaxie affichee : reglage "memoire" automatisable. -1 : aucune. */
     void allerALaPartie (int p);
     int getPartie() const noexcept;
+    /** 0.11 : Galaxie affichee (0 a 15) : ses 16 memoires sont celles des boutons et du reglage "memoire". */
+    void setGalaxie (int g);
+    int getGalaxie() const noexcept { return galaxie.load(); }
+    /** 0.11 : un snapshot de Cosmogony rappelle la meme memoire (Galaxie et case) au meme moment. Garde dans l'etat. */
+    std::atomic<bool> suivreSnapshots { true };
+    /** 0.11 : range les courbes jouees dans la memoire `p` de la Galaxie `g` (sans la choisir). */
+    void enregistrerDans (int g, int p);
+    /** Fil de l'interface (minuteur) : Galaxie a preparer, snapshot a garder, memoire a afficher, demandes du fil audio. */
+    void demandesDuFilAudio();
     /** Avance chaque fois que le fil audio a applique une partie. */
     std::atomic<int> partiesAppliquees { 0 };
     /** v0.8 : modes d'evolution : chances, memoire et roles de toutes les courbes ouvertes d'un coup. */
@@ -401,11 +411,27 @@ private:
         std::array<courbes::Souvenir, nombreOnglets> courbes {};
         bool valide = false;
     };
-    std::array<Partie, nombreParties> partiesInterface {}, partiesPartagees {}; // interface : sous verrouInterface
+    // 0.11 : toutes les memoires (Galaxie * 16 + case), sous verrouInterface ; le fil audio n'a que la Galaxie partagee.
+    std::vector<Partie> partiesInterface = std::vector<Partie> (nombreGalaxies * nombreParties);
+    std::array<Partie, nombreParties> partiesPartagees {};
+    int galaxiePartagee = 0; // sous verrouPartage
+    std::atomic<int> galaxie { 0 };
     std::atomic<int> versionParties { 0 };
     void partagerParties(); // sous verrouInterface
-    int partieAudio = 0, partiesVuesInterface = 0;
-    std::atomic<float>* pPartie = nullptr;
+    int partiesVuesInterface = 0;
+    std::atomic<float>* pPartie = nullptr, *pMemoire = nullptr;
+    // Fil audio : derniere valeur vue des reglages "memoire" et "partie" (A-D, gardee pour les anciens projets).
+    int memoireVue = 0, partieVue = 0;
+    std::atomic<int> memoireIgnoree { -1 };  // valeur du reglage "memoire" deja appliquee (ne pas rejouer)
+    std::atomic<int> memoireAAfficher { -1 }; // 0.11 : memoire appliquee par le fil audio, que le reglage doit suivre
+    // 0.11 : snapshots de Cosmogony (fil audio).
+    uint32_t curseurBoson = 0;
+    bool attenteCosmo = false;
+    double cibleCosmo = -1.0;
+    int galaxieCosmo = 0, caseCosmo = 0;
+    std::atomic<int> galaxieDemandee { -1 }; // le fil audio demande a l'interface de partager cette Galaxie
+    std::atomic<int> gardeDemandee { -1 };   // 0.11 : Cosmogony "garder partout" : Galaxie * 16 + case a remplir
+    bool appliquerPartieAudio (int c) noexcept; // memoire `c` de la Galaxie partagee (sous verrouPartage tente)
     std::atomic<float>* pEco = nullptr, *pEcoCycle = nullptr, *pEcoVie = nullptr, *pEcoDensite = nullptr;
     void timerCallback() override; // remet l'interface a jour apres une partie appliquee par le fil audio
     static bool estDessinee (const courbes::Courbe&, int famille, const courbes::Reglage&) noexcept;

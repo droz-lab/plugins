@@ -438,7 +438,8 @@ private:
     void majEpingles();
 
     // v0.7 : parties A a D, ensembles, tilt, variations sur la fin.
-    std::array<BoutonPartie, PluginProcessor::nombreParties> boutonsParties;
+    std::array<BoutonPartie, PluginProcessor::nombreParties> boutonsParties; // 0.11 : 16 memoires de la Galaxie
+    juce::ComboBox galaxieChoix; // 0.11 : Galaxie 1 a 16, comme Cosmogony
     juce::TextButton boutonEnsembles;
     void majParties();
     void menuPartie (int p);

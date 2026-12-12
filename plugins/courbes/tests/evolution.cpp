@@ -311,6 +311,42 @@ int main()
       juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor c; c.setStateInformation (m.getData(), (int) m.getSize());
       verifie (c.partieValide (0) && c.partieValide (1) && ! c.partieValide (2) && c.getPartie() == 0, "parties gardees avec le projet");
       s.p.effacerPartie (1); verifie (! s.p.partieValide (1), "partie effacee"); }
+    // 0.11 : 16 memoires par Galaxie ; ancien reglage "partie" (A-D) ; snapshots de Cosmogony (Boson).
+    { Session s; s.regleO (0, "evolution", 0); s.regleO (0, "lissage", 0);
+      courbes::Courbe a, b, c; courbes::generer (1, courbes::membre (1, 0), a); courbes::generer (7, courbes::membre (7, 2), b); courbes::generer (4, courbes::membre (4, 1), c);
+      s.p.setCourbe (0, a, 1, 0, courbes::membre (1, 0)); s.jouer (0.1); s.p.enregistrerPartie (11);
+      verifie (s.p.partieValide (11) && s.p.getPartie() == 11, "memoire 12 de la Galaxie 1 enregistree et choisie");
+      s.p.setGalaxie (2); verifie (! s.p.partieValide (11), "Galaxie 3 : ses propres memoires (la 12 est vide)");
+      s.p.setCourbe (0, b, 7, 2, courbes::membre (7, 2)); s.jouer (0.1); s.p.enregistrerDans (2, 4);
+      verifie (s.p.partieValide (4), "memoire 5 de la Galaxie 3 rangee sans la choisir");
+      juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor d; d.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (d.getGalaxie() == 2 && d.partieValide (4) && ! d.partieValide (11), "Galaxie affichee et memoires gardees avec le projet (G3)");
+      d.setGalaxie (0); verifie (d.partieValide (11) && ! d.partieValide (4), "memoires gardees avec le projet (G1)");
+      // Ancien projet : reglage "partie" B = memoire 2 de la Galaxie affichee.
+      s.p.setGalaxie (0); s.p.setCourbe (0, c, 4, 1, courbes::membre (4, 1)); s.jouer (0.1); s.p.enregistrerPartie (1);
+      s.p.setCourbe (0, a, 1, 0, courbes::membre (1, 0)); s.jouer (0.1);
+      s.regle ("partie", 2); s.jouer (0.1); s.p.demandesDuFilAudio();
+      verifie (pareilles (s.jouee[0], c) && s.p.getPartie() == 1, "ancien reglage Partie B : memoire 2 rappelee");
+      // Cosmogony arme la Galaxie 3, case 5, puis la fait tomber une noire plus tard : la courbe b revient a ce moment.
+      s.daw.joue = true; s.jouer (0.2);
+      droz::boson::Lien cosmo; namespace bo = droz::boson;
+      cosmo.envoyer (bo::commandeSnapshot (bo::Commande::snapshotArme, 2, 4, 0.0)); s.jouer (0.05);
+      s.p.demandesDuFilAudio();
+      verifie (s.p.getGalaxie() == 2, "snapshot arme : la Galaxie 3 est preparee");
+      const double tombe = s.daw.ppq + 2.0;
+      cosmo.envoyer (bo::commandeSnapshot (bo::Commande::snapshotTombe, 2, 4, tombe)); s.jouer (0.3);
+      const bool avant = ! pareilles (s.jouee[0], b);
+      while (s.daw.ppq < tombe + 0.5) s.jouer (0.1);
+      s.p.demandesDuFilAudio();
+      verifie (avant && pareilles (s.jouee[0], b) && s.p.getPartie() == 4, "snapshot tombe : memoire 5 de la Galaxie 3 rappelee a la position annoncee");
+      // Garder partout : Biocycles range ses courbes dans la case 9 de la Galaxie 3.
+      bo::Evenement g = bo::commandeSnapshot (bo::Commande::snapshotArme, 2, 8, 0.0); g.note = 3; // snapshotGarde
+      cosmo.envoyer (g); s.jouer (0.05); s.p.demandesDuFilAudio();
+      verifie (s.p.partieValide (8), "garder partout : la case 9 de la Galaxie 3 est remplie");
+      // Suivre les snapshots eteint : rien ne bouge.
+      s.p.suivreSnapshots = false; s.p.setGalaxie (0);
+      cosmo.envoyer (bo::commandeSnapshot (bo::Commande::snapshotArme, 2, 4, 0.0)); s.jouer (0.05); s.p.demandesDuFilAudio();
+      verifie (s.p.getGalaxie() == 0, "snapshots ignores quand on ne les suit pas"); }
     // v0.7 : ALL EVOL.
     { Session s; s.p.evolutionPourTous (true); bool tous = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) tous = tous && s.p.valeur (t, "evolution") > 0.5f;
       s.p.evolutionPourTous (false); bool aucun = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) aucun = aucun && s.p.valeur (t, "evolution") < 0.5f;
