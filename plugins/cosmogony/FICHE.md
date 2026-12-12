@@ -45,18 +45,52 @@ Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare q
 |---|---|---|---|---|
 | energie | Energie | 0 a 100 % | 50 % | Tous les generateurs ecoutants deviennent plus denses, plus ouverts, plus forts (sauf pistes verrouillees) |
 | tonique | Tonique | Do a Si | La | La tonalite de tout le live, a la quantification choisie |
-| mode | Mode | majeur, mineur, dorien, phrygien, lydien, mixolydien, locrien, mineur harmonique | mineur | La couleur de la gamme suivie par les generateurs |
+| mode | Gamme | les 25 gammes de Compost (modes, harmoniques, melodiques, pentatoniques, blues, exotiques) | mineur | La couleur de la gamme suivie par les generateurs (une gamme de 5 ou 8 notes publie sa parente a 7 notes dans Boson v1, la gamme exacte dans la zone de jeu) |
 | transposition | Transposition | -12 a +12 demi-tons | 0 | Tout le live monte ou descend d'un geste |
 | quantification | Quantification | immediat, temps, mesure, fin de grille, cycle | mesure | Quand un ordre arme tombe |
 | montee | Montee | 1 a 32 mesures | 4 | La longueur de la montee avant l'impact d'un drop |
 | respiration | Respiration | aucune, croche, temps, 2 temps, mesure | temps | Le vide juste avant l'impact |
 | intensite | Intensite | 1 a 5 | 3 | La force du drop, de tres leger a abuse |
 
-Interface (habillage du Drum Sequencer : memes couleurs, boutons, curseurs, cases, un « i » par panneau) : barre de
-quantification en cases ; Tonalite (12 cases de tonique, mode, transposition) ; Drop (Drop, Annuler, montee,
-respiration, intensite en cases 1-5, phase en cours) ; Energie (curseur general, Rec geste, 8 bus) ; Snapshots (4 x 4) ;
-Partie (type, nom, Lancer, Renommer, en cours, armee, 5 dernieres lignes du journal) ; bouton Journal (tout le journal,
-Copier, Vider). Taille de base 1000 x 892, mise a l'echelle de 50 a 200 %, ratio garde.
+## Autres pages de reglages
+
+Jeu a la main et en-tete de partition (V2, 12/12), publies par Boson dans la zone de jeu (`droz/jeu.h`) :
+
+| id | Nom | Plage | Defaut | Ce qu'on entend |
+|---|---|---|---|---|
+| densite | Densite | 0 a 100 % | 50 % | Plus ou moins de notes chez les generateurs qui ecoutent |
+| complexite | Complexite | 0 a 100 % | 50 % | Rythmes et accords plus simples ou plus riches |
+| symetrie | Symetrie | 0 a 100 % | 50 % | Phrases regulieres ou bancales |
+| swing | Swing | 0 a 100 % | 0 % | Double-croche impaire retardee (100 % = d'un tiers) |
+| humain | Humanisation | 0 a 100 % | 0 % | Ecart de temps et de force (graine fixe) |
+| groove | Groove | Droit, Shuffle, Dilla, En avant, En arriere | Droit | Placement et force de chaque double-croche |
+| style_ds | Style Drum Sequencer | Chacun le sien + 39 styles | Chacun le sien | Le style impose a tous les Drum Sequencer |
+| style_compost | Style Compost | Chacun le sien + 12 styles | Chacun le sien | Le style des pupitres Compost et de Generer |
+| effet1 a effet8 | Effet 1 a 8 | oui / non | non | Effets actives a la main (bits publies, chaque plugin choisit quoi en faire) |
+
+Fenetre V2 (« la partition vivante », habillage du Drum Sequencer, un « i » par panneau ; 1280 x 860 de base, mise a
+l'echelle de 50 a 200 %, ratio garde) :
+- En-tete (en haut) : Live, Galaxy, quantification, tonique, gamme (menu par familles), transposition, swing, humain,
+  groove, style DS, style Compost, Qui ecoute, voyant.
+- Deroule (gauche) : partie (type, nom, Lancer, Renommer) et journal qui se lit comme un sommaire.
+- Grille au centre : vue du live sur 8 mesures avec tete de lecture, 6 lignes (accords, parties et drops, journal,
+  evenements des generateurs par Boson, courbes actives, boucles du looper) ; dessous, l'editeur de grilles.
+- Scenes (droite) : Galaxy, 4 x 4 snapshots, fondu, avec tonalite, avec partie.
+- Jeu (bas gauche) : energie, densite, complexite, symetrie, Drop, Annuler, montee, respiration, intensite.
+- Entrer (bas milieu) : bus vise (ou tout le live), 8 cadenas, energie / densite / complexite / symetrie du bus (le
+  toucher verrouille le bus), effets FX1 a FX8.
+- Looper (bas droite) : cible (energie, densite, complexite, symetrie, swing, humain, MIDI), longueur 1 a 16 mesures
+  (2 par defaut), canal MIDI enregistre, Rec, Tout effacer ; liste des prises (M = muette, x = supprimer).
+
+Looper (V2) : 8 prises calees sur la grille generale. Une prise d'automation enregistre la main sur une cible puis
+boucle (moteur Pulsar commun) ; la main reprend la priorite tant qu'elle bouge. Une prise MIDI enregistre les notes
+du canal choisi (512 notes au plus) des la premiere note, puis les rejoue en boucle sur la sortie ; supprimer une
+prise coupe ses notes tenues. Prises gardees dans le projet (un ancien « geste » devient la prise 1 sur l'energie).
+Audio : plus tard.
+
+Scenes (V2) : un snapshot garde aussi le jeu (densite, complexite, symetrie, swing, humain, groove, styles, effets) ; au
+rappel, ces valeurs s'imposent jusqu'au prochain geste de la main. Garder un snapshot envoie « garder partout » : chaque
+plugin qui ecoute range son etat dans sa memoire de la meme case (banque = Galaxy).
 
 Partie : un type (Libre, Intro, Couplet, Montee, Drop, Respiration, Pont, Outro) et un nom libre (31 octets). Lancer =
 armee, tombe a la quantification, ou sur l'impact pendant un drop. Renommer = tout de suite. Publiee par Boson.
@@ -95,12 +129,14 @@ remplace les Galaxies ; un live neuf part des Galaxies en cours. Acces disque se
 
 Energie par bus (sous les snapshots) : un verrou et un curseur par bus (Kick/Snare, Basse, Hats, Percs, Pads, Accords,
 Leads, FX). Bus verrouille = garde son curseur, ne suit plus l'energie generale ni les drops. Garde dans l'etat et dans les snapshots.
-Geste (Pulsar) : Rec geste, on bouge Energie, la boucle tourne (1 a 16 mesures, 2 par defaut) ; la main a la priorite.
+Geste : remplace par le Looper (prise sur la cible Energie) ; /cosmo/rec et /cosmo/effacer pilotent cette prise.
 
 OSC (TouchOSC), port UDP 9100 (un seul Cosmogony ecoute) : /cosmo/drop, /cosmo/annuler, /cosmo/snapshot i (1-16),
 /cosmo/garder i, /cosmo/rec, /cosmo/effacer, /cosmo/bus/N f (0-1, verrouille le bus), /cosmo/verrou/N 0|1,
 /cosmo/energie f (0-1), /cosmo/tonique, /cosmo/mode, /cosmo/transposition, /cosmo/montee, /cosmo/respiration,
-/cosmo/intensite, /cosmo/quantification (entiers), /cosmo/partie i (0-7, armee), /cosmo/partie/nom s (renomme). Un bouton qui envoie 1 puis 0 : seul l'appui compte.
+/cosmo/intensite, /cosmo/quantification (entiers), /cosmo/partie i (0-7, armee), /cosmo/partie/nom s (renomme),
+/cosmo/densite, /cosmo/complexite, /cosmo/symetrie, /cosmo/swing, /cosmo/humain f (0-1), /cosmo/groove i, /cosmo/gamme i,
+/cosmo/effet/N 0|1. Un bouton qui envoie 1 puis 0 : seul l'appui compte.
 Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins,
 partie, partie/nom.
 
@@ -142,7 +178,7 @@ actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 
 
 ## Hors perimetre
 
-Oreille (analyse des musiciens), mini-applis pour le public, pads Akai, MPC de secours, version cle USB, pilotage des
+Oreille (analyse des musiciens, dialogue plus tard), looper audio, mini-applis pour le public, pads Akai, MPC de secours, version cle USB, pilotage des
 plugins tiers par leur nom (extension Bitwig, plus tard).
 
 ## Questions ouvertes
@@ -151,3 +187,5 @@ plugins tiers par leur nom (extension Bitwig, plus tard).
   occupe) ; sans accord, les grilles se saisissent pas a pas seulement.
 - SUPPOSE : livraison d'un coup avec les mises a jour du Drum Sequencer, de Biocycles et de Compost.
 - SUPPOSE : port Boson 9100 en reception, 9101 vers TouchOSC.
+- SUPPOSE : plus de pistes que les 8 bus (jusqu'a 32) arrivent avec l'annuaire des pistes de Boson v2 (fil des generateurs).
+- SUPPOSE : tempo pilote par un script de controleur Bitwig qui lit la zone de jeu (tempoCible, rampe) ; pas encore fait.

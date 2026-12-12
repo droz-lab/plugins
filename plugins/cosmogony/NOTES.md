@@ -83,3 +83,12 @@
 - Serialisation des snapshots et grilles sortie en fonctions (etat, Galaxies, fichier du live : un seul format).
 - Dossier de live : XML et non JSON (meme format que l'etat, lisible) ; journal.txt en clair.
 
+
+## 2026-12-12 : V2, « la partition vivante » (0.2.0)
+- Go de Zomban 10h58 : nouvelle Cosmogony + MAJ DS et Biocycles, puis publication groupee.
+- Zone de jeu Boson separee (segment DrozBosonJeu1, PR commun 245) : les plugins deja publies sur Boson v1 restent compatibles.
+- Gamme : 25 gammes de Compost (rang publie en zone de jeu, parente a 7 notes dans l'Etat v1 et pour Harmonie).
+- Looper (src/Looper.h) : 8 prises, automation par Pulsar, MIDI en BoucleMidi (512 notes, tableaux fixes, rien d'alloue dans processBlock). Copie vers l'interface quand sa version change.
+- Scenes : Snapshot.jeu ; « garder » envoie Commande::snapshotGarde (DS 0.14 range sa memoire, Biocycles 0.11 aussi).
+- Fenetre 1280 x 860 refaite : VueLive (6 lignes) au centre, ListePrises. Capture : /mnt/project-files/cosmogony/cosmogony-v2.png (hors depot).
+- Pas encore : tempo (script Bitwig), pistes au-dela des 8 bus (Boson v2, fil des generateurs), looper audio, Oreille.
