@@ -3147,6 +3147,22 @@ Contenu::Contenu (PluginProcessor& p)
             message (fr ("Régénéré autour de ta grille (rechoisir un style y renonce)."));
     };
     addAndMakeVisible (muterBouton);
+    {
+        static const char* const noms[] = { "K+S", "Hats", "Percs" };
+        static const char* const bulles[] = {
+            "Régénérer seulement kick et snare (4 premières pistes). Les autres pistes gardent leur pattern, les cadenas sont respectés. Note MIDI 55 sur le canal des commandes.",
+            "Régénérer seulement les hats (pistes 5 à 8). Les autres pistes gardent leur pattern, les cadenas sont respectés. Note MIDI 56 sur le canal des commandes.",
+            "Régénérer seulement les percussions (pistes 9 à 12). Les autres pistes gardent leur pattern, les cadenas sont respectés. Note MIDI 57 sur le canal des commandes." };
+        for (int g = 0; g < 3; ++g)
+        {
+            auto& b = regenParties[(size_t) g];
+            b.setButtonText (fr (noms[g]));
+            b.setTooltip (fr (bulles[g]));
+            b.texteOff = b.bordOff = pal::evolution;
+            b.onClick = [this, g] { processor.muter (g); };
+            addAndMakeVisible (b);
+        }
+    }
     static const char* nomsBascule[] = { "Mesure", "Cycle", "Temps" };
     static const int valeursBascule[] = { 1, 2, 0 };
     for (int i = 0; i < 3; ++i)
@@ -3859,7 +3875,12 @@ void Contenu::resized()
     const int mx = zoneMutation.getX() + 12;
     dose.setBounds (mx, zoneMutation.getY() + 46, 146, 32);
     intensite.setBounds (mx + 156, zoneMutation.getY() + 46, 132, 32);
-    muterBouton.setBounds (mx, zoneMutation.getY() + 86, zoneMutation.getWidth() - 24, 30);
+    {
+        const int ww = zoneMutation.getWidth() - 24, pw = 50, mw = ww - 3 * (pw + 4);
+        muterBouton.setBounds (mx, zoneMutation.getY() + 86, mw, 30);
+        for (int g = 0; g < 3; ++g)
+            regenParties[(size_t) g].setBounds (mx + mw + 4 + g * (pw + 4), zoneMutation.getY() + 86, pw, 30);
+    }
     {
         // 0.12 : Drop (montee, respiration, intensite, rotation) et Freeze sous Regenerer
         const int yA = zoneMutation.getY() + 124, yB = yA + 27, yC = yB + 27, ww = zoneMutation.getWidth() - 24, cw = (ww - 64 - 8) / 2;

@@ -474,6 +474,7 @@ private:
 
     Echelle dose, intensite, dropIntensite;
     Bouton muterBouton;
+    std::array<Bouton, 3> regenParties; // 0.13 : Regenerer seulement kick+snare, hats ou percus
     std::array<Bouton, 3> bascules;
     std::array<PointInfo, 6> infos; // sequence, regeneration, memoires/jeu, gestes, grille, courbes
     // 0.12 : Drop et Freeze (panneau Regeneration), arc qui finit en drop

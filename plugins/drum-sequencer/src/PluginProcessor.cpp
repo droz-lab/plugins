@@ -1163,11 +1163,82 @@ bool PluginProcessor::retablir()
     return true;
 }
 
-void PluginProcessor::muter()
+void PluginProcessor::muter (int groupe)
 {
     pousserAnnulation();
     const int dose = static_cast<int> (pDose->load());
     const int intensiteAvant = static_cast<int> (pVal[(size_t) dds::vIntensite]->load());
+    // 0.13 (Zomban) : regenerer une partie seulement. Chaque piste a sa propre graine (decalage) : on ne touche qu'a
+    // celles du groupe ; l'intensite visee, la forme, la graine generale et les courbes ne bougent pas.
+    const bool partiel = groupe >= 0 && groupe <= 2;
+    const auto dansGroupe = [&] (int v) { return ! partiel || (v >= groupe * 4 && v < groupe * 4 + 4); };
+    if (partiel)
+    {
+        auto r = reglages();
+        const auto alea = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
+        if (editionsUI.sourceGrille)
+        {
+            // autour de ma grille : les gestes de batteur seulement sur les pistes du groupe
+            static constexpr double Mg[] = { 0.0, 0.1, 0.3, 0.55, 0.8, 1.0 };
+            static dds::Motif a, b, A, B;
+            dds::generer (r, a, b, &editionsUI);
+            bool fige[dds::maxPistes] {};
+            for (int v = 0; v < dds::maxPistes; ++v)
+                fige[v] = editionsUI.verrou[v] || ! dansGroupe (v);
+            const auto kit = dds::kitDe (r);
+            const juce::String fam = juce::String::fromUTF8 (dds::styleDuRang (r.style).famille);
+            const bool rolls = fam == "Trap / Drill" || fam == "Bass music" || fam == "Hip-hop";
+            const bool aB = static_cast<int> (apvts.getRawParameterValue ("forme")->load()) != 4;
+            A = a;
+            B = b;
+            dds::autour::muterAutour (A, r.pas, Mg[juce::jlimit (0, 5, dose)], 0, 1 + alea, kit, fige, rolls);
+            if (aB)
+                dds::autour::muterAutour (B, r.pas, Mg[juce::jlimit (0, 5, dose)], 0, 8 + alea, kit, fige, rolls);
+            for (int v = 0; v < dds::nbPistes; ++v)
+                if (! fige[v])
+                    for (int s = 0; s < dds::maxPas; ++s)
+                    {
+                        editionsUI.def[0][v][s] = 1;
+                        editionsUI.pas[0][v][s] = A.pistes[v].pas[s];
+                        if (aB)
+                        {
+                            editionsUI.def[1][v][s] = 1;
+                            editionsUI.pas[1][v][s] = B.pistes[v].pas[s];
+                        }
+                    }
+            publierEditions();
+            memoireActive = -1;
+            return;
+        }
+        // dose 1-2 : une ou deux pistes du groupe changent de cellules ; 3-4 : les quatre ; 5 : nouveaux grooves pour le groupe
+        const int v0 = groupe * 4;
+        if (dose >= 5)
+            for (int v = v0; v < v0 + 4; ++v)
+                r.decalage[v] += static_cast<int> (1 + dds::hash (static_cast<int64_t> (alea), v, 991) * 997);
+        else if (dose >= 3)
+            for (int v = v0; v < v0 + 4; ++v)
+                r.decalage[v] += 1;
+        else
+            for (int j = 0; j < juce::jmax (1, dose); ++j)
+                r.decalage[v0 + static_cast<int> (dds::hash (static_cast<int64_t> (alea), j, 992) * 4) % 4] += 1;
+        if (groupe == 2)
+            for (int v = v0; v < v0 + 4; ++v)
+                if (editionsUI.polyAuto[v] && ! editionsUI.verrou[v])
+                {
+                    editionsUI.longueur[v] = 0;
+                    editionsUI.polyAuto[v] = 0;
+                }
+        for (int v = v0; v < v0 + 4; ++v)
+            if (! editionsUI.verrou[v])
+                for (int ab = 0; ab < 2; ++ab)
+                    for (int s = 0; s < dds::maxPas; ++s)
+                        editionsUI.def[ab][v][s] = 0;
+        publierEditions();
+        for (int v = 0; v < dds::nbPistes; ++v)
+            decalage[(size_t) v] = r.decalage[v];
+        memoireActive = -1;
+        return;
+    }
     {
         // 0.12 (Zomban) : l'intensite choisie ne change la grille qu'ici
         const float visee = apvts.getRawParameterValue ("intensite_visee")->load();
@@ -1814,8 +1885,8 @@ void PluginProcessor::synchroniser()
         }
     }
     // 0.12 : commandes venues du fil audio (notes MIDI, fin d'un drop)
-    if (commandeRegenerer.exchange (false))
-        muter();
+    if (const int cr = commandeRegenerer.exchange (0); cr > 0)
+        muter (cr - 2);
     if (commandeFreeze.exchange (false))
         if (auto* prm = apvts.getParameter ("freeze"))
         {
@@ -2219,7 +2290,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     buffer.clear();
     {
         // 0.12 : commandes par notes MIDI entrantes (canal choisi, 0 = coupe) : 36-51 = les 16 memoires de la banque affichee,
-        // 52 = Regenerer, 53 = Drop, 54 = Freeze. Rien d'autre de l'entree n'est utilise.
+        // 52 = Regenerer, 53 = Drop, 54 = Freeze, 55-57 = Regenerer kick+snare / hats / percus. Rien d'autre de l'entree n'est utilise.
         const int cc = static_cast<int> (pCanalCommandes->load());
         if (cc >= 1 && cc <= 16)
             for (const auto meta : midi)
@@ -2231,7 +2302,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 if (note >= 36 && note <= 51)
                     commandeMemoire.store (note - 36);
                 else if (note == 52)
-                    commandeRegenerer.store (true);
+                    commandeRegenerer.store (1);
+                else if (note >= 55 && note <= 57) // 0.13 : Regenerer kick+snare, hats, percus
+                    commandeRegenerer.store (note - 53);
                 else if (note == 53)
                     dropDemande.store (true);
                 else if (note == 54)

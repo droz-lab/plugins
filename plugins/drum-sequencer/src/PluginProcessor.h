@@ -100,7 +100,9 @@ public:
     dds::Calques calques() const;
     /** Muter : dose 5 = nouvelle graine ; 1 a 4 = quelques pistes changent de cellules. Les pas ecrits a la main
         des pistes non verrouillees sont effaces (comme dans le prototype). */
-    void muter();
+    /** Regenerer. groupe -1 = tout ; 0 = kick+snare (pistes 1-4), 1 = hats (5-8), 2 = percus (9-12) : les autres pistes
+        gardent exactement ce qu'elles jouent (0.13, Zomban). */
+    void muter (int groupe = -1);
     /** Charger un style : remet le swing du style et efface les pas ecrits des pistes non verrouillees. */
     void choisirStyle (int rang);
     bool enApplication = false;
@@ -323,7 +325,8 @@ private:
     std::atomic<bool> synchroFaite { false };
     std::atomic<int> memoireBasculee { -1 };
     // 0.12 : commandes (notes MIDI entrantes, bouton Drop) ; le fil de l'interface fait le reste
-    std::atomic<bool> dropDemande { false }, commandeRegenerer { false }, commandeFreeze { false }, dropRotation { false };
+    std::atomic<int> commandeRegenerer { 0 }; // 0 = rien, 1 = tout, 2-4 = groupe 0-2
+    std::atomic<bool> dropDemande { false }, commandeFreeze { false }, dropRotation { false };
     std::atomic<int> commandeMemoire { -1 };
     std::atomic<int> fillJoue { -1 }; // mesure du dernier fill commence (historique des breaks)
     // Historique des breaks joues (fil de l'interface) : ◀ revient au precedent, le cadenas garde le dernier

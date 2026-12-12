@@ -779,6 +779,48 @@ void testAutourDeMaGrille()
     verifier (p.editions().sourceGrille == 0, "ma grille : rechoisir un style revient au style");
 }
 
+void testRegenererUnePartie()
+{
+    // 0.13 (Zomban) : Regenerer seulement kick+snare, hats ou percus ; les pistes des autres groupes gardent leur pattern
+    Banc b (256);
+    auto& p = *b.plugin;
+    static dds::Motif a0, b0, a1, b1;
+    for (int dose : { 2, 5 })
+        for (int g = 0; g < 3; ++g)
+        {
+            b.regler ("dose", static_cast<float> (dose));
+            int dedans = 0, dehors = 0, total = 0;
+            for (int essai = 0; essai < 4; ++essai)
+            {
+                dds::generer (p.reglages(), a0, b0, &p.editions());
+                p.muter (g);
+                dds::generer (p.reglages(), a1, b1, &p.editions());
+                for (int v = 0; v < 12; ++v)
+                    for (int s = 0; s < 16; ++s)
+                    {
+                        const bool diff = a0.pistes[v].pas[s].on != a1.pistes[v].pas[s].on || a0.pistes[v].pas[s].vel != a1.pistes[v].pas[s].vel;
+                        (v / 4 == g ? dedans : dehors) += diff;
+                        total += a1.pistes[v].pas[s].on;
+                    }
+            }
+            const auto nom = juce::String ("groupe ") + juce::String (g) + ", dose " + juce::String (dose);
+            verifier (dedans > 0, "partie : le groupe regenere change", nom + " : " + juce::String (dedans) + " pas");
+            verifier (dehors <= dedans / 4, "partie : les autres groupes gardent (presque) leur pattern",
+                      nom + " : " + juce::String (dehors) + " pas hors du groupe pour " + juce::String (dedans) + " dedans");
+        }
+    // cadenas : une piste verrouillee du groupe ne bouge pas
+    p.verrouiller (4, true);
+    dds::generer (p.reglages(), a0, b0, &p.editions());
+    b.regler ("dose", 5.0f);
+    p.muter (1);
+    dds::generer (p.reglages(), a1, b1, &p.editions());
+    bool garde = true;
+    for (int s = 0; s < 16; ++s)
+        garde = garde && a0.pistes[4].pas[s].on == a1.pistes[4].pas[s].on;
+    verifier (garde, "partie : la piste a cadenas reste telle quelle");
+    p.verrouiller (4, false);
+}
+
 void testMesRegles()
 {
     // Mes regles : pas de charley sur le kick, toujours un kick sur le 1 (notes generees seulement)
@@ -956,6 +998,7 @@ int main (int argc, char** argv)
     testFreezeDrop();
     testAutourDeMaGrille();
     testMesRegles();
+    testRegenererUnePartie();
     testCosmogony();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
