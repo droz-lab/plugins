@@ -269,6 +269,9 @@ int main()
         VERIFIE (ds);
         VERIFIE (std::strcmp (b::nomSource (b::Source::biocycles), "Biocycles") == 0);
         VERIFIE (p.nettoyer (5000) == 0); // muets depuis plus de 3 s : oublies
+        l.envoyer (b::commandeSnapshot (b::Commande::snapshotTombe, 2, 13, 64.0));
+        VERIFIE (l.recevoir (curseur, e) && e.type == b::TypeEvenement::commande && e.note == (uint8_t) b::Commande::snapshotTombe
+                 && e.valeur == 2 && (int) e.extra == 13 && e.positionNoires > 63.9);
     }
 
     if (echecs == 0)
