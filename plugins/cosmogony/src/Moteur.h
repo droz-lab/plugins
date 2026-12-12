@@ -4,6 +4,7 @@
 #pragma once
 
 #include <droz/boson.h>
+#include <droz/jeu.h>
 #include "GrilleEdition.h"
 
 #include <algorithm>
@@ -72,9 +73,19 @@ struct Reglages
     bool operator== (const Reglages&) const = default;
 };
 
+/** Le jeu a la main et l'en-tete, tels qu'ils sont gardes dans une scene. */
+struct JeuSnap
+{
+    bool plein = false;
+    float densite = 0.5f, complexite = 0.5f, symetrie = 0.5f, swing = 0.0f, humain = 0.0f;
+    uint8_t effets = 0;
+    bool operator== (const JeuSnap&) const = default;
+};
+
 /** Une photo du live (nom de l'univers : Constellation). */
 struct Snapshot
 {
+    JeuSnap jeu {};             // densite, complexite, symetrie, swing, humanisation, effets
     bool plein = false;
     float energie = 0.5f;
     std::array<float, b::nbBus> energieBus {};
@@ -167,7 +178,15 @@ public:
         s.fondu = (uint8_t) std::clamp (fondu, 0, 32);
         s.avecPartie = avecPartie;
         s.partie = partie;
+        s.jeu = jeuCourant;
+        s.jeu.plein = true;
     }
+
+    /** Ou tombe l'impact du drop en cours, en noires (0 = pas de drop). */
+    double mesureImpactNoires() const noexcept { return drop == b::PhaseDrop::aucun ? 0.0 : impactPrevu; }
+
+    /** Le jeu a la main du moment, a ranger dans le prochain snapshot garde (le processeur le pose a chaque bloc). */
+    void poserJeu (const JeuSnap& j) noexcept { jeuCourant = j; }
 
     /** Arme une nouvelle partie : elle tombe a la quantification (ou a l'impact pendant un drop). */
     void armerPartie (int type, const char* nom) noexcept
@@ -408,7 +427,7 @@ public:
     void remplir (b::Etat& e) const noexcept
     {
         e.tonique = (int8_t) tonique;
-        e.mode = (b::Mode) mode;
+        e.mode = b::gamme (mode).parente; // la gamme exacte (25 de Compost) part dans la zone de jeu
         e.transposition = (int8_t) transposition;
         e.lecture = lecture ? 1 : 0;
         e.energie = energieEffective();
@@ -474,6 +493,7 @@ public:
     void chargerSnapshots (const std::array<Snapshot, nbSnapshots>& s) noexcept { snapshots = s; }
 
 private:
+    JeuSnap jeuCourant {};
     static double dureeRespiration (int r) noexcept
     {
         switch (r)
@@ -520,7 +540,7 @@ private:
 
     void appliquerTonalite (int t, int m, int tr) noexcept
     {
-        const int t2 = std::clamp (t, 0, 11), m2 = std::clamp (m, 0, 7), tr2 = std::clamp (tr, -12, 12);
+        const int t2 = std::clamp (t, 0, 11), m2 = std::clamp (m, 0, b::nbGammes - 1), tr2 = std::clamp (tr, -12, 12);
         const bool change = t2 != tonique || m2 != mode || tr2 != transposition;
         tonique = t2;
         mode = m2;

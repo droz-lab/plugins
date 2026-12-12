@@ -4,11 +4,13 @@
 #include <droz/dsp.h>
 #include <droz/boson.h>
 #include <droz/pulsar.h>
+#include <droz/jeu.h>
 
 #include "Moteur.h"
 #include "Harmonie.h"
 #include "Recepteur.h"
 #include "Launchpad.h"
+#include "Looper.h"
 
 #include <atomic>
 #include <vector>
@@ -46,7 +48,8 @@ public:
 
     // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
     enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste,
-                                 armerPartie, renommerPartie, viderJournal, armerGrille, choisirGrille };
+                                 armerPartie, renommerPartie, viderJournal, armerGrille, choisirGrille,
+                                 nouvellePrise, finirPrise, supprimerPrise, muterPrise, toutSupprimerPrises };
     struct Commande { Ordre ordre; int8_t index = 0; int8_t option = 0; uint8_t fondu = 0; float valeur = 0.0f; };
     /** Appelable depuis l'interface. Faux si la file est pleine (l'ordre est perdu, rien ne casse). */
     bool envoyer (const Commande& c) noexcept;
@@ -71,7 +74,7 @@ public:
     static constexpr int canalAccords = 16;
     std::atomic<int> grilleVue { 0 }, grilleArmeeVue { -1 }, pasVue { -1 };
     std::atomic<uint32_t> versionGrillesVue { 0 };
-    static constexpr int baseWidth = 1000, baseHeight = 892; // l'interface se dessine a cette taille, puis a l'echelle
+    static constexpr int baseWidth = 1280, baseHeight = 860; // l'interface se dessine a cette taille, puis a l'echelle
 
     // --- Galaxies (themes prepares : snapshots, grilles, tonalite) et dossier de live. Fil de l'interface seulement. ---
     static constexpr int maxGalaxies = 16;
@@ -102,7 +105,30 @@ public:
     std::atomic<float> energieEntendue { 0.5f };
     std::array<std::atomic<bool>, droz::boson::nbBus> busVerrou {};
     std::array<std::atomic<float>, droz::boson::nbBus> busValeur {};
-    std::atomic<int> phaseGeste { 0 };          // droz::pulsar::Phase
+    std::atomic<int> phaseGeste { 0 };          // droz::pulsar::Phase (premiere prise sur l'energie)
+    // Jeu a la main par bus (mode Entrer) : un bus verrouille garde les siens, sinon il suit les valeurs globales.
+    std::array<std::atomic<float>, droz::boson::nbBus> densiteBus {}, complexiteBus {}, symetrieBus {};
+    std::atomic<int> busEntre { -1 };            // bus vise par le mode Entrer, -1 = tout le live
+    std::atomic<int> canalLooper { 2 };          // canal MIDI des prises MIDI du looper (entree et sortie)
+    // Valeurs effectives (apres looper et scenes), pour l'interface et TouchOSC
+    std::atomic<float> densiteEntendue { 0.5f }, complexiteEntendue { 0.5f }, symetrieEntendue { 0.5f },
+        swingEntendu { 0.0f }, humainEntendu { 0.0f };
+    // Pour la grille vivante : ou on en est
+    std::atomic<double> positionVue { 0.0 }, debutPasVue { 0.0 }, mesureImpactVue { 0.0 }, noiresParMesureVue { 4.0 };
+    std::atomic<bool> lectureVue { false };
+    struct VuePrise
+    {
+        std::atomic<bool> utilisee { false }, muette { false };
+        std::atomic<int> cible { 0 }, phase { 0 }, mesures { 0 };
+        std::atomic<float> progression { 0.0f };
+    };
+    std::array<VuePrise, cosmo::looper::nbPrises> prisesVues;
+    /** La forme d'une prise d'automation (64 points), pour la dessiner. Fil de l'interface. */
+    std::array<float, 64> formePrise (int i);
+    std::atomic<uint32_t> versionLooperVue { 0 };
+    static juce::StringArray nomsStylesDS();
+    static juce::StringArray nomsGrooves();
+    static juce::StringArray nomsGammes();
     std::atomic<float> progressionGeste { 0.0f };
     std::atomic<uint32_t> snapshotsPleins { 0 }; // un bit par case
     bool bosonPartage() const noexcept { return lien.partage(); }
@@ -122,16 +148,30 @@ private:
     void echangerSnapshots() noexcept;
 
     droz::boson::Lien lien;
+    droz::boson::LienJeu lienJeu;
     cosmo::Moteur moteur;
-    droz::pulsar::Pulsar geste;     // geste enregistre sur l'energie (nom de l'univers : Pulsar)
-    float energiePrecedente = -1.0f;
-    int blocsDepuisMain = 1000;
-    // Copie du geste pour l'etat du plugin, sous le meme SpinLock que les snapshots.
-    struct GesteSauve { int mesures = 0; double origine = 0.0; std::array<float, droz::pulsar::maxPoints> points {}; };
-    GesteSauve copieGeste {}, gesteEntrant {};
-    std::atomic<bool> gesteArrive { false };
-    bool gesteAPublier = false;
-    droz::pulsar::Phase phaseGestePrecedente = droz::pulsar::Phase::vide;     // la main tient le potard tant qu'il bouge (et un court instant apres)
+    // Looper : prises d'automation (gestes enregistres, nom de l'univers : Pulsar) et MIDI, calees sur la mesure.
+    cosmo::looper::Looper looper;
+    std::array<float, cosmo::looper::nbCiblesAutomation> precedentes { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f };
+    std::array<int, cosmo::looper::nbCiblesAutomation> blocsDepuisMain { 1000, 1000, 1000, 1000, 1000, 1000 };
+    // Copie du looper pour l'etat du plugin et l'interface, sous le meme SpinLock que les snapshots.
+    cosmo::looper::Looper copieLooper, looperEntrant;
+    std::atomic<bool> looperArrive { false };
+    uint32_t versionLooperCopiee = 0xffffffffu;
+    // Scene rappelee : son jeu a la main remplace les curseurs jusqu'a ce que la main y touche.
+    cosmo::JeuSnap jeuScene {};
+    std::array<bool, 5> sceneTient { false, false, false, false, false };
+    uint8_t effetsScene = 0;
+    bool effetsSceneTiennent = false;
+    uint8_t effetsPrecedents = 0;
+    // MIDI recu sur le canal du looper, renvoye tel quel en sortie (on entend ce qu'on joue)
+    struct NoteRecue { int offset; bool on; int note; int force; };
+    std::array<NoteRecue, 256> notesRecues {};
+    int nbNotesRecues = 0;
+    int longueurPrise = 2;
+    /** Rec sur une cible : boucle tout de suite la prise qui enregistre, sinon en arme une nouvelle. */
+    void recSur (cosmo::looper::Cible c, int mesures) noexcept;
+    void supprimerCible (cosmo::looper::Cible c) noexcept;
     uint64_t instance = 0;
 
     void recevoirOsc (droz::osc::Lecteur& l);
@@ -198,6 +238,9 @@ private:
     // Valeurs lues sur le fil audio (pointeurs de l'APVTS, jamais d'allocation).
     std::atomic<float>* energie = nullptr;
     std::atomic<float>* p[7] {}; // tonique, mode, transposition, quantification, montee, respiration, intensite
+    // densite, complexite, symetrie, swing, humain (0-100), groove, style_ds, style_compost
+    std::atomic<float>* pj[8] {};
+    std::array<std::atomic<float>*, droz::boson::nbEffets> pEffets {};
     droz::Smoother energieLissee;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)

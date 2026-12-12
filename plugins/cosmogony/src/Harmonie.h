@@ -3,6 +3,7 @@
 #pragma once
 
 #include <droz/boson.h>
+#include <droz/jeu.h>
 
 #include <array>
 #include <cstdint>
@@ -12,19 +13,29 @@ namespace cosmo::harmonie
 {
 namespace b = droz::boson;
 
+/** Les 7 notes de la gamme (rang dans b::gammes(), les 25 de Compost) qui sert a batir les accords en degres. Une
+    gamme de 5 ou 8 notes prend celles de sa parente a 7 notes ; la gamme exacte part aux generateurs par Boson. */
 inline const std::array<int, 7>& gamme (int mode) noexcept
 {
-    static const std::array<int, 7> g[8] = {
-        { 0, 2, 4, 5, 7, 9, 11 }, // majeur
-        { 0, 2, 3, 5, 7, 8, 10 }, // mineur
-        { 0, 2, 3, 5, 7, 9, 10 }, // dorien
-        { 0, 1, 3, 5, 7, 8, 10 }, // phrygien
-        { 0, 2, 4, 6, 7, 9, 11 }, // lydien
-        { 0, 2, 4, 5, 7, 9, 10 }, // mixolydien
-        { 0, 1, 3, 5, 6, 8, 10 }, // locrien
-        { 0, 2, 3, 5, 7, 8, 11 }, // mineur harmonique
-    };
-    return g[mode < 0 || mode > 7 ? 0 : mode];
+    static const auto tables = []
+    {
+        std::array<std::array<int, 7>, b::nbGammes> t {};
+        for (int r = 0; r < b::nbGammes; ++r)
+        {
+            auto m = b::gammes()[(size_t) r].masque;
+            int n = 0;
+            for (int k = 0; k < 12; ++k)
+                n += (m >> k) & 1;
+            if (n != 7)
+                m = b::gammes()[(size_t) (int) b::gammes()[(size_t) r].parente].masque;
+            int j = 0;
+            for (int k = 0; k < 12 && j < 7; ++k)
+                if ((m >> k) & 1)
+                    t[(size_t) r][(size_t) j++] = k;
+        }
+        return t;
+    }();
+    return tables[(size_t) (mode < 0 || mode >= b::nbGammes ? 0 : mode)];
 }
 
 inline int mod12 (int x) noexcept { return ((x % 12) + 12) % 12; }

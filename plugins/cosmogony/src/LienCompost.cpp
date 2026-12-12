@@ -1,4 +1,5 @@
 #include "LienCompost.h"
+#include <droz/jeu.h>
 #include "Harmonie.h"
 
 #include "compost/progression.h"
@@ -93,7 +94,6 @@ const compost::Base& base()
 
 Resultat generer (int style, int mode, int nb, bool quatreSons, double surprise, uint64_t graine, int duree)
 {
-    static const char* modes[8] = { "ionien", "eolien", "dorien", "phrygien", "lydien", "mixolydien", "locrien", "mineur-harmonique" };
     static std::mutex verrou; // un calcul a la fois (le chargement de la base est deja protege par le static)
     const std::lock_guard<std::mutex> l (verrou);
     Resultat r;
@@ -101,7 +101,7 @@ Resultat generer (int style, int mode, int nb, bool quatreSons, double surprise,
     const LocaleC localeC;
     compost::Demande d;
     d.profil = idsStyles[style < 0 || style >= nbStyles ? 0 : style];
-    d.mode = modes[mode < 0 || mode > 7 ? 1 : mode];
+    d.mode = droz::boson::gamme (mode).id; // les 25 gammes de Compost
     d.sons = quatreSons ? 4 : 3;
     d.cases.assign ((size_t) (nb < 1 ? 1 : (nb > 64 ? 64 : nb)), "?");
     d.surprise = surprise < 0.0 ? 0.0 : (surprise > 1.0 ? 1.0 : surprise);
