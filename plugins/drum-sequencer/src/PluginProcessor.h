@@ -9,6 +9,7 @@
 
 #include <droz/boson.h>
 #include <droz/jeu.h>
+#include <droz/mappeur.h>
 
 #include <array>
 #include <atomic>
@@ -264,6 +265,8 @@ public:
     void synchroniser();
 
     juce::AudioProcessorValueTreeState apvts;
+    // 0.15 : ce que la main touche part vers le looper de Cosmogony, ce qu'il rejoue revient ici (apres l'APVTS)
+    droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumSequencer, "Drum Sequencer" };
 
     static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
     std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
@@ -422,6 +425,9 @@ private:
     droz::boson::Jeu jeuVu {};
     bool jeuVuValide = false;
     bool grooveDeCosmo = false;
+    float energieVue = 0.5f;
+    bool energieVueValide = false;
+    int arcAvantCosmo = 0;
     void suivreJeu();
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
     int decalTonal = 0;

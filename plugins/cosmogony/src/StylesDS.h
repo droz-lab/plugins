@@ -48,4 +48,20 @@ inline constexpr StyleDS stylesDS[] = {
     {"Reggae one drop","Syncopes"},
 };
 inline constexpr int nbStylesDS = (int) (sizeof (stylesDS) / sizeof (stylesDS[0]));
+
+/** Style general du live (12/12) : pour chaque style du DS, le style de Compost le plus proche (rang dans
+    compostlien::nomsStyles : 0 pop rock, 1 jazz, 2 blues, 3 latin, 4 folk, 5 soul et funk, 6 classique, 7 electro,
+    8 hip-hop, 9 reggae, 10 metal, 11 punk). */
+inline constexpr int compostDuStyleDS[] = {
+    8, 8, 8, 8, 8, 8,          // trap, drill, phonk, boom bap, lo-fi, hip-hop
+    7, 4,                      // downtempo, folktronica
+    7, 7, 7, 7, 7, 7,          // house ... dance
+    7, 7, 7, 7, 7,             // techno ... industrial
+    7, 7, 7, 9,                // trance, progressive, psytrance, psydub
+    7, 7, 7, 7, 7, 7, 7, 7,    // dubstep ... breakbeat
+    0, 10,                     // rock, metal
+    5,                         // funk
+    3, 3, 3, 5, 9,             // afro house, amapiano, dembow, afrobeat, reggae one drop
+};
+static_assert ((int) (sizeof (compostDuStyleDS) / sizeof (compostDuStyleDS[0])) == nbStylesDS);
 } // namespace cosmo

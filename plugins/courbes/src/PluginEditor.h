@@ -403,6 +403,7 @@ private:
     void majTous();
     // Dans chaque onglet : Visible, Solo, Mute.
     std::array<juce::TextButton, nombreOnglets> boutonsVisible, boutonsSolo, boutonsMute;
+    std::array<juce::Slider, nombreOnglets> potards; // 0.12 : suit la courbe, la main prend le relais (bouclable dans Cosmogony)
     std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute, attachesEvolutionOnglet;
 
     VueCourbe vue;

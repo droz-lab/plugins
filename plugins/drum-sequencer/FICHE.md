@@ -83,6 +83,13 @@ verrouillé). Seul ce qui change est recopié : une retouche locale tient jusqu'
 premier contact, seules les valeurs qui diffèrent des défauts de Cosmogony sont imposées. « Garder partout » dans
 Cosmogony range l'état dans la mémoire de la même case (banque = Galaxy).
 
+0.15 (retours Zomban 12/12) : l'énergie de Cosmogony (moyenne des bus 1, 3, 4) règle aussi le paramètre Énergie du DS
+(0-100 = 0-100, donc les vélocités suivent) ; swing de Cosmogony 0-100 % = 50-75 % ici ; le swing s'ajoute au groove
+(il n'est plus grisé quand un groove est choisi) ; le style du live de Cosmogony s'applique quand le style DS de
+Cosmogony est « Chacun le sien » ; quand l'arc de Cosmogony tourne, l'arc du DS se met en pause (réglage rendu à
+l'arrêt). Mappage : chaque réglage touché à la main est annoncé à Cosmogony (looper en mode mapping) et peut être
+rejoué par lui ; le numéro d'instance est gardé avec le projet.
+
 
 Cosmogony (0.13, Boson) : voyant « orbites liees » en haut a droite (orange quand Cosmogony mene) ; son etat en bas a droite (tonalite, partie, energie batterie, montee, effet sur la Vie et la tonalite). ⚙ Preferences : Suivre le drop ; l'energie regle la Vie ; kick, snare et percus suivent la tonalite (sons supposes en do, -5 a +6 demi-tons, hats exclus ; SUPPOSE : reference en do) ; les snapshots de Cosmogony rappellent mes memoires (case n de la Galaxy g = memoire n de la banque g, au moment choisi par Cosmogony). Le Drum Sequencer se signale a Cosmogony chaque seconde.
 

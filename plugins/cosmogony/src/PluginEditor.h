@@ -7,6 +7,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <vector>
 
 // Habillage repris du Drum Sequencer (couleurs, boutons, curseurs, cases, points « i »).
 // Hors de droz::ui pour l'instant, comme dans le Drum Sequencer : a proposer dans l'habillage commun (PR commun:).
@@ -156,19 +157,54 @@ private:
     int nbHist = 0, teteHist = 0;
 };
 
-/** Les prises du looper : une ligne chacune (cible, longueur, forme, etat), M = couper, x = supprimer. */
+/** Pad XY des gestes, comme dans le Drum Sequencer : deux reglages a la fois (Energie : Densite / Energie ;
+    Forme : Complexite / Asymetrie). Ligne orange : le chemin de l'arc autour du point, cercle blanc : ou il en est. */
+class PadXY final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PadXY (PluginProcessor& p, const char* idX, const char* idY, const char* nomX, const char* nomY)
+        : processor (p), px (idX), py (idY), nx (nomX), ny (nomY) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    bool inverserY = false; // pad Forme : l'axe vertical montre l'asymetrie (1 - symetrie)
+    bool estForme = false;  // l'arc ne s'y dessine que s'il bouge aussi la forme
+    float entenduX = -1.0f, entenduY = -1.0f; // ce qui part vraiment (main + arc + looper), -1 = rien
+
+private:
+    juce::Rectangle<float> zone() const { return getLocalBounds().toFloat().reduced (1.0f); }
+    void regler (juce::Point<float> p);
+    PluginProcessor& processor;
+    const char *px, *py, *nx, *ny;
+    bool tire = false;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PadXY)
+};
+
+/** Le looper en mode mapping : une ligne par prise (la plus recente en haut), avec son heure, sa mesure, son plugin et
+    son reglage, ses tags, sa forme et son etat. M = couper, x = supprimer. Filtres par plugin et par type ; molette = defiler. */
 class ListePrises final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     explicit ListePrises (PluginProcessor& p) : processor (p) {}
     void paint (juce::Graphics&) override;
     void mouseUp (const juce::MouseEvent&) override;
-    void rafraichirFormes();
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void rafraichir(); // formes, noms, tags, ordre : a chaque nouvelle version du looper
+    juce::String filtrePlugin, filtreType; // vides = tout
+    juce::StringArray plugins, types;      // ce qu'on trouve dans les prises, pour les menus de filtre
 
 private:
-    static constexpr int hauteurLigne = 19;
+    static constexpr int hauteurLigne = 28;
+    int ligneSous (int y) const;
     PluginProcessor& processor;
     std::array<std::array<float, 64>, cosmo::looper::nbPrises> formes {};
+    std::array<juce::String, cosmo::looper::nbPrises> noms;
+    std::array<juce::StringArray, cosmo::looper::nbPrises> tags;
+    std::vector<int> visibles; // indices des prises affichees, dans l'ordre
+    int premiere = 0;          // defilement
 };
 
 } // namespace cosmoui
@@ -191,7 +227,7 @@ private:
 
     // Barre du haut
     cosmoui::Cases quantif;
-    Bouton liveB, ecoutentB, journalB;
+    Bouton liveB, ecoutentB, journalB, annulerToutB, refaireB;
     droz::boson::Lien bosonUI;
     uint32_t curseurBoson = 0;
     droz::boson::Presences presences;
@@ -210,8 +246,8 @@ private:
 
     // En-tete : parametres generaux
     cosmoui::Cases tonique;
-    juce::ComboBox mode, transposition, groove, styleDS, styleCompostLive;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA, grooveA, styleDSA, styleCompostLiveA;
+    juce::ComboBox mode, transposition, groove, styleDS, styleCompostLive, styleGeneral;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA, grooveA, styleDSA, styleCompostLiveA, styleGeneralA;
     cosmoui::Curseur swing, humain;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> swingA, humainA;
     Bouton tempoB;
@@ -221,9 +257,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> tempoSA;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> tempoRampeA;
 
-    // Jeu a la main
-    cosmoui::Curseur energie, densite, complexite, symetrie;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> energieA, densiteA, complexiteA, symetrieA;
+    // Jeu a la main : pads XY et arc
+    cosmoui::PadXY padEnergie, padForme;
+    juce::ComboBox arcBox, arcFormeBox, arcProfondeurBox, arcCibleBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> arcA, arcFormeA, arcProfondeurA, arcCibleA;
+    Bouton arcDropB;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> arcDropA;
     Bouton dropB, annulerB;
     juce::ComboBox montee, respiration;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> monteeA, respirationA;
@@ -239,8 +278,9 @@ private:
     void reglerBus (int quoi, float valeur);
 
     // Looper
-    juce::ComboBox ciblePrise, longueurPrise, canalLooper;
+    juce::ComboBox longueurPrise, canalLooper, filtrePlugin, filtreType;
     Bouton recPrise, toutEffacerB;
+    void remplirFiltres();
     cosmoui::ListePrises prises;
     uint32_t versionLooperVue = 0xffffffffu;
 
@@ -277,6 +317,9 @@ private:
 
     void clicSnapshot (int i, bool garder);
     void timerCallback() override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    int tiquesHistorique = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Contenu)
 };
