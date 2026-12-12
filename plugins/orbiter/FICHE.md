@@ -56,7 +56,7 @@ Page Jeu :
 | `role` | Rôle | Sub, Basse, Drone, Pad, Accords, Arpège, Lead, Contrechant | Basse | toute la partie change de fonction et de registre |
 | `jeu` | Jeu | selon le rôle : jeux de basse, motifs d'accords, ouvertures de nappe, 10 ordres d'arpège... | 4 | le dessin principal de la partie |
 | `moteur` | Moteur | Compost, Markov (Markov : rôles à une voix) | Compost | une autre façon d'écrire l'idée |
-| `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica | Suit Cosmogony | les défauts du rôle pour le style |
+| `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica | Suit Cosmogony | la couleur : ambient aéré et doux, tech qui tient le pouls, dubstep qui laisse de l'air, IDM plus vivant ; Suit Cosmogony prend le style du live |
 | `vie` | Vie | 0 à 100 % | 40 | 0 : l'idée seule à chaque tour ; haut : elle varie (voisines, silences, octaves, fantômes) |
 | `octave` | Octave | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
 | `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie (5 paliers : densité, vélocité, octave de l'arpège) |

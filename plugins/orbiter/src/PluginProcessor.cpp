@@ -8,7 +8,26 @@
 namespace
 {
 constexpr int stateVersion = 1;
-constexpr uint8_t sourceGenerator = 6; // droz::boson::Source : valeur suivante libre (nom ajoute par la PR commun)
+
+/** Le style du live (rang dans les styles du Drum Sequencer, publie par Cosmogony) traduit dans les styles d'Orbiter.
+    Ordre des 39 styles du DS : voir plugins/cosmogony/src/StylesDS.h. */
+gen::Style styleDuLive (int rangDS) noexcept
+{
+    using S = gen::Style;
+    static constexpr S table[39] = {
+        S::dubstep, S::dubstep, S::dubstep,                         // Trap, Drill UK, Phonk
+        S::folktronica, S::folktronica, S::folktronica,             // Boom bap, Lo-fi, Hip-hop
+        S::ambient, S::folktronica,                                 // Downtempo, Folktronica
+        S::tech, S::tech, S::folktronica, S::idm, S::idm, S::tech,  // House, Deep, Organic, UK garage, UK bass, Dance
+        S::tech, S::dubTechno, S::tech, S::tech, S::tech,           // Techno, Dub techno, Minimal, Hard techno, Industrial
+        S::tech, S::tech, S::tech, S::dubTechno,                    // Trance, Progressive, Psytrance, Psydub
+        S::dubstep, S::dubstep, S::dubstep, S::dubstep,             // Dubstep, Riddim, Halftime, Mid-tempo
+        S::idm, S::idm, S::idm, S::idm,                             // Drum & bass, Liquid, Jungle, Breakbeat
+        S::tech, S::tech, S::folktronica,                           // Rock, Metal, Funk
+        S::folktronica, S::folktronica, S::dubstep, S::folktronica, S::dubTechno // Afro house, Amapiano, Dembow, Afrobeat, Reggae
+    };
+    return rangDS >= 0 && rangDS < 39 ? table[rangDS] : S::suit;
+}
 
 uint64_t fnv (uint64_t h, const void* p, size_t n) noexcept
 {
@@ -515,6 +534,13 @@ void PluginProcessor::travailler()
         energie = etat.energie;
     const auto drop = relie ? etat.drop : droz::boson::PhaseDrop::aucun;
     const int styleCompost = jeuOk && jeuBoson.styleCompost != droz::boson::aucunRang ? (int) jeuBoson.styleCompost : -1;
+    // Style : celui choisi ici ; sinon (Suit Cosmogony) le style du live publie par Cosmogony, traduit
+    gen::Style styleJoue = style;
+    if (styleJoue == gen::Style::suit && jeuOk)
+        styleJoue = styleDuLive (droz::boson::styleGeneral (jeuBoson));
+    arcVue = jeuOk ? jeuBoson.arcMesures : 0.0f;
+    arcPhaseVue = jeuOk ? jeuBoson.arcPhase : 0.0f;
+    styleVue = (int) styleJoue;
 
     // Idee : recomposee seulement si ce qui l'ecrit change (une nouvelle grille la re-realise, sans la recomposer)
     const int mesures = std::max (1, (int) std::ceil (harmonie.cycle / 4.0 - 1.0e-9));
@@ -522,7 +548,7 @@ void PluginProcessor::travailler()
     k = mel (k, (int) role);
     k = mel (k, jeu);
     k = mel (k, (int) moteur);
-    k = mel (k, (int) style);
+    k = mel (k, (int) styleJoue);
     k = mel (k, styleCompost);
     k = mel (k, graine.load());
     k = mel (k, mutation.load());
@@ -534,7 +560,7 @@ void PluginProcessor::travailler()
         gen::Demande d;
         d.role = role;
         d.jeu = jeu;
-        d.style = style;
+        d.style = styleJoue;
         d.styleCosmogony = styleCompost;
         const bool poly = ! gen::monophonique (role);
         d.graine = (poly && mutation.load() > 0) ? gen::hacher (graine.load() ^ mutation.load()) : graine.load();
@@ -563,6 +589,7 @@ void PluginProcessor::travailler()
     j.energie = energie;
     j.drop = drop;
     j.graine = graine.load();
+    j.style = styleJoue;
     j.kick = (int) pKick->load();
     j.kicks = kicksDerniere.load();
 
@@ -573,6 +600,7 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, gen::palier (energie));
     contenu = mel (contenu, (int) drop);
     contenu = mel (contenu, j.kick);
+    contenu = mel (contenu, (int) j.style);
     contenu = mel (contenu, j.kicks);
     const uint32_t cycleAudio = cycleCourant.load();
     const bool change = contenu != cleTable || ideeNeuve || rappel;
@@ -620,6 +648,9 @@ void PluginProcessor::lireVue (Vue& v) const
     v.lecture = lectureVue.load();
     v.gele = geleVue.load();
     v.palier = palierVue.load();
+    v.style = styleVue.load();
+    v.arcMesures = arcVue.load();
+    v.arcPhase = arcPhaseVue.load();
 }
 
 //==============================================================================
@@ -664,7 +695,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (compteurPresence >= (int) sr)
     {
         compteurPresence = 0;
-        boson.envoyer (droz::boson::presence ((droz::boson::Source) sourceGenerator, instance, JucePlugin_VersionCode));
+        boson.envoyer (droz::boson::presence (droz::boson::Source::orbiter, instance, JucePlugin_VersionCode));
     }
     // Snapshots de Cosmogony : arme = l'atelier prepare la memoire de la meme case ; tombe = elle bascule a la date dite.
     // Garder partout = on range le jeu actuel dans cette case. Case vide : rien ne change.
@@ -972,6 +1003,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("mutation", (int) mutation.load(), nullptr);
     state.setProperty ("galaxie", galaxie.load(), nullptr);
     state.setProperty ("page", pageAffichee.load(), nullptr);
+    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
     state.setProperty ("case_choisie", caseChoisie.load(), nullptr);
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
@@ -1019,6 +1051,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     mutation = (uint32_t) juce::jmax (0, static_cast<int> (state.getProperty ("mutation", 0)));
     galaxie = juce::jlimit (0, nbGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
     pageAffichee = juce::jlimit (0, 3, static_cast<int> (state.getProperty ("page", 0)));
+    const auto im = state.getProperty ("instance_mappage", juce::String()).toString();
+    if (im.isNotEmpty())
+        mappeur.poserInstance ((uint64_t) im.getHexValue64());
     courbesVisibles = juce::jlimit (4, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
     caseChoisie = juce::jlimit (0, nbCasesMemoire - 1, static_cast<int> (state.getProperty ("case_choisie", 0)));
     for (int i = 0; i < nbMemoires; ++i)

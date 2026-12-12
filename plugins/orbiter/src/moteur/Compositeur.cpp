@@ -54,8 +54,9 @@ const char* profilDe (const Demande& d)
                 return ids[d.styleCosmogony];
             return "style-electro";
         }
-        default: return "style-electro";
+        case Style::ambient: case Style::tech: case Style::dubstep: case Style::idm: return "style-electro";
     }
+    return "style-electro";
 }
 
 /** La grille de Boson en cases de Compost : une ou deux cases par mesure (Compost ne coupe pas plus fin) ; la vraie
@@ -315,7 +316,7 @@ Idee composer (const compost::Base& base, const Demande& d)
         idee.erreur = "le moteur n'a rien \xC3\xA9" "crit pour ce r\xC3\xB4le";
         return idee;
     }
-    std::sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.debut < b.debut || (a.debut == b.debut && a.hauteur < b.hauteur); });
+    std::sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.debut < b.debut || (! (a.debut < b.debut) && ! (b.debut < a.debut) && a.hauteur < b.hauteur); });
     if (d.role == Role::drone)
     {
         for (auto& n : notes)

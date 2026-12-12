@@ -465,6 +465,13 @@ void PluginEditor::timerCallback()
     voyant.setRelie (v.relie, fr (gen::nomTonique (h.tonique)) + " " + fr (droz::boson::gammes()[(size_t) juce::jlimit (0, (int) droz::boson::gammes().size() - 1, h.rangGamme)].nom));
     juce::String texte = (v.relie ? fr ("Suit Cosmogony") : fr ("Seul (grille de secours)"))
                          + fr ("  ·  énergie ") + juce::String (v.palier + 1) + "/5";
+    {
+        static const char* noms[] = { "", "ambient", "dub techno", "tech", "dubstep", "IDM", "folktronica" };
+        if (v.style > 0 && v.style < 7)
+            texte += fr ("  ·  style ") + noms[v.style];
+    }
+    if (v.arcMesures > 0.0f)
+        texte += fr ("  ·  arc ") + juce::String (juce::roundToInt (v.arcPhase * 100.0f)) + " % de " + juce::String (juce::roundToInt (v.arcMesures)) + " mesures";
     if (v.message.isNotEmpty())
         texte += "  ·  " + v.message;
     if (texte != pied)

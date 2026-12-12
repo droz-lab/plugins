@@ -14,8 +14,11 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Fait (12/12) : socle (moteur de Compost lié, harmonie Boson, idée en fonctions, 8 rôles, Vie, 5 paliers, drops,
   gestes, Freeze), mémoires 16 x 16 avec snapshots de Cosmogony, Program Change / CC de sélecteur, 4 à 8 courbes CC
   (droz::courbes), dés par groupe, kick du DS (Suit / Évite), interface à 4 onglets.
-- Reste avant la 0.3 : Source::orbiter + Mappeur + style général + arc (PR commun 248), cadenas des dés, plages
-  des dés par style, ducking CC, zone pistes Boson (PR commun), rendus et essai Bitwig.
+- Fait aussi : Source::orbiter, Mappeur (looper de Cosmogony en mode mapping), style général du live traduit
+  (styles du DS vers les 6 d'Orbiter), arc de Cosmogony (déjà dans l'énergie publiée, affiché dans le pied).
+- 0.3.0 publiée le 12/12 (go de Zomban : « on finit orbiter »), collection JAM.
+- Après la 0.3 : cadenas des dés, plages des dés par style, ducking CC, zone pistes Boson, rôles Acid, Percs synthé,
+  Ear candy, Transitions, Capture.
 
 ## Decisions et lecons
 

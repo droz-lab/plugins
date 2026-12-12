@@ -35,6 +35,7 @@ struct Jeu
     float energie = 0.5f;       // 0 a 1 (bus, generale ou fixe)
     droz::boson::PhaseDrop drop = droz::boson::PhaseDrop::aucun;
     uint64_t graine = 1;
+    Style style = Style::suit;  // le style joue : couleur de la trajectoire (paliers, vie)
     int kick = 0;               // 0 ignore, 1 suit, 2 evite (frappes de kick du Drum Sequencer)
     uint16_t kicks = 0;         // les doubles-croches de la mesure ou le kick a frappe (bit n = n-ieme double-croche)
 };
@@ -136,17 +137,25 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
         p = 4;
     if (j.drop == PhaseDrop::montee && (r == Role::arpege || r == Role::lead || r == Role::accords))
         p = std::max (p, 3);
+    // Couleur du style : l'ambient reste aere, la tech tient son pouls, le dubstep laisse de l'air au lead et a l'arpege
+    switch (j.style)
+    {
+        case Style::ambient: p = std::min (p, 2); break;
+        case Style::tech: if (r == Role::basse || r == Role::arpege) p = std::max (p, 2); break;
+        case Style::dubstep: if (r == Role::lead || r == Role::arpege || r == Role::accords) p = std::min (p, 3); break;
+        case Style::suit: case Style::dubTechno: case Style::idm: case Style::folktronica: break;
+    }
     // Densite : les notes d'ornement partent d'abord ; jamais plus fin que le plus simple de l'idee
     int minPoids = 3;
     for (const auto& n : idee.notes)
         minPoids = std::min<int> (minPoids, n.poids);
     const int permis = std::max (p, minPoids);
-    const double vel = 0.72 + 0.1 * p;
+    const double vel = (0.72 + 0.1 * p) * (j.style == Style::ambient ? 0.85 : 1.0);
     // Evolution : cycles 0, 1, 3 d'un groupe de 4 = A ; cycle 2 = B ; le groupe change tous les 4 cycles
     const uint32_t groupe = cycleNo / 4u;
     const bool B = (cycleNo % 4u) == 2u;
     const uint64_t g = hacher (j.graine ^ (0xA5A5ull + groupe * 0x9E37ull + (B ? 0x51ull : 0ull)));
-    const double vie = std::clamp ((double) j.vie, 0.0, 1.0) * (B ? 1.5 : 1.0);
+    const double vie = std::clamp ((double) j.vie, 0.0, 1.0) * (B ? 1.5 : 1.0) * (j.style == Style::idm ? 1.5 : (j.style == Style::ambient ? 0.6 : 1.0));
     const int octaveRole = (r == Role::arpege && p == 4) ? 12 : 0;
 
     for (double base = 0.0; base < out.cycle - 1.0e-9; base += idee.cycle)

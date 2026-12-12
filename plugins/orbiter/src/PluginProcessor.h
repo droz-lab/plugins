@@ -4,6 +4,7 @@
 #include <droz/boson.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
+#include <droz/mappeur.h>
 #include <droz/courbes/courbe.h>
 
 #include "moteur/Compositeur.h"
@@ -45,6 +46,8 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    // Looper de Cosmogony en mode mapping : nos gestes partent par Boson, ses prises reglent nos parametres
+    droz::boson::Mappeur mappeur { *this, droz::boson::Source::orbiter, "Orbiter" };
     std::atomic<int> editorWidth { 1000 }, editorHeight { 700 };
     std::atomic<int> pageAffichee { 0 }; // l'onglet ouvert, garde dans l'etat
 
@@ -60,6 +63,8 @@ public:
         double position = 0.0;  // en noires dans le cycle
         bool relie = false, lecture = false, gele = false;
         int palier = 0;
+        int style = 0;           // le style joue (celui du live si Suit Cosmogony)
+        float arcMesures = 0.0f, arcPhase = 0.0f;
         juce::String message;
     };
     void lireVue (Vue&) const;
@@ -205,7 +210,8 @@ private:
     gen::Harmonie harmonieVue;
     std::atomic<double> positionVue { 0.0 };
     std::atomic<bool> lectureVue { false }, relieVue { false }, geleVue { false };
-    std::atomic<int> palierVue { 0 };
+    std::atomic<int> palierVue { 0 }, styleVue { 0 };
+    std::atomic<float> arcVue { 0.0f }, arcPhaseVue { 0.0f };
 
     // Lecture (fil audio)
     std::atomic<uint32_t> cycleCourant { 0 };
