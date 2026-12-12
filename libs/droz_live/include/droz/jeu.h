@@ -130,12 +130,18 @@ struct Jeu
     float swing = 0.0f;           // 0 droit a 1 (double-croche impaire retardee d'un tiers)
     float humain = 0.0f;          // 0 a 1 : ecart de temps et de force (graine fixe : rendu deterministe)
     uint8_t styleCompost = aucunRang;
-    uint8_t reserve0 = 0;
+    uint8_t styleGeneral1 = 0;    // style du live pour tous les generateurs : rang dans les styles du DS + 1 ; 0 = aucun
     uint16_t reserve1 = 0;
     // Tempo demande a l'hote (le script Bitwig l'applique) : 0 = aucune demande
     float tempoCible = 0.0f;
     float rampeMesures = 0.0f;    // 0 = d'un coup a la mesure, sinon sur N mesures
-    std::array<float, 8> reserve {};
+    // Arc de Cosmogony (12/12) : deja applique aux valeurs publiees (energie, densite...) ; ici pour l'afficher et
+    // pour qu'un ecouteur coupe son propre arc tant que celui de Cosmogony tourne. 0 mesure = pas d'arc.
+    float arcMesures = 0.0f;
+    float arcPhase = 0.0f;        // 0 a 1 : ou on en est dans l'arc
+    float arcValeur = 0.0f;       // -1 a 1 : le deplacement en cours (x profondeur)
+    float looperRec = 0.0f;       // 1 : le looper de Cosmogony enregistre les gestes (voir mappage.h)
+    std::array<float, 4> reserve {};
 };
 static_assert (std::is_trivially_copyable_v<Jeu>);
 
@@ -222,6 +228,9 @@ private:
     void* poignee = nullptr;
     bool partage_ = false;
 };
+
+/** Style du live (-1 = aucun) : rang dans les styles du Drum Sequencer, que chaque generateur traduit dans les siens. */
+inline int styleGeneral (const Jeu& j) noexcept { return (int) j.styleGeneral1 - 1; }
 
 /** Valeur effective d'un reglage pour un bus : la sienne s'il est verrouille, sinon la globale. */
 inline float pourBus (const Jeu& j, const std::array<float, nbBus>& parBus, float global, int bus) noexcept

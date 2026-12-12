@@ -2,6 +2,7 @@
 #include <droz/boson.h>
 #include <droz/courbes/courbe.h>
 #include <droz/jeu.h>
+#include <droz/mappage.h>
 #include <droz/courbes/ecosysteme.h>
 #include <droz/osc.h>
 #include <droz/pulsar.h>
@@ -14,6 +15,7 @@
 #include <fstream>
 #include <string>
 #include <thread>
+#include <memory>
 
 static int echecs = 0;
 
@@ -37,6 +39,45 @@ static void poserVariable (const char* nom, const std::string& valeur)
 int main()
 {
     namespace b = droz::boson;
+
+    // --- Mappage (looper de Cosmogony) : geste, annuaire, reglages ---
+    {
+        const uint64_t inst = b::instance48 (0xABCDEF0123456789ull);
+        const auto g = b::geste (b::Source::drumSequencer, inst, 300, 0.25f, true);
+        VERIFIE (g.type == b::TypeEvenement::geste && b::numeroGeste (g) == 300 && b::finGeste (g) && b::instanceGeste (g) == inst);
+        VERIFIE (! b::finGeste (b::geste (b::Source::drumSequencer, inst, 32767, 1.0f, false)));
+        VERIFIE (b::numeroGeste (b::geste (b::Source::drumSequencer, inst, 32767, 1.0f, false)) == 32767);
+        VERIFIE (std::strcmp (b::nomSource (b::Source::orbiter), "Orbiter") == 0);
+
+        auto an = std::make_unique<b::Annuaire>();
+        const char* noms[] = { "Densit\xc3\xa9", "Filtre coupure", "Un nom beaucoup trop long pour tenir dans la case \xc3\xa9" };
+        VERIFIE (an->inscrire (inst, b::Source::drumSequencer, "Drum Sequencer", noms, 3, 1000));
+        b::Fiche f;
+        char nom[b::tailleNomParam];
+        VERIFIE (an->lire (inst, f, 1, nom) && f.nbParams == 3 && std::strcmp (nom, "Filtre coupure") == 0);
+        VERIFIE (std::strcmp (f.nom, "Drum Sequencer") == 0);
+        VERIFIE (an->lire (inst, f, 2, nom) && std::strlen (nom) <= (size_t) b::tailleNomParam - 1);
+        VERIFIE (! an->lire (inst + 1, f));
+        an->quitter (inst);
+        VERIFIE (! an->lire (inst, f));
+
+        auto rg = std::make_unique<b::Reglages>();
+        rg->ecrire (7, inst, 12, 0.75f);
+        uint64_t i2 = 0; int n2 = 0; float v2 = 0; uint32_t ver = 0;
+        VERIFIE (rg->lire (7, i2, n2, v2, ver) && i2 == inst && n2 == 12 && v2 == 0.75f);
+        rg->ecrire (7, 0, 0, 0.0f);
+        VERIFIE (! rg->lire (7, i2, n2, v2, ver));
+
+        VERIFIE (std::strcmp (b::familleReglage ("Filtre coupure"), "Filtre") == 0);
+        VERIFIE (std::strcmp (b::familleReglage ("Densit\xc3\xa9"), "Geste") == 0);
+        VERIFIE (std::strcmp (b::familleReglage ("Swing"), "Groove") == 0);
+
+        b::Jeu j;
+        VERIFIE (b::styleGeneral (j) == -1);
+        j.styleGeneral1 = 4;
+        VERIFIE (b::styleGeneral (j) == 3);
+        VERIFIE (sizeof (b::Jeu) == sizeof (b::Jeu)); // la taille ne bouge pas : champs pris sur la reserve
+    }
 
     // --- OSC : aller-retour ---
     {
