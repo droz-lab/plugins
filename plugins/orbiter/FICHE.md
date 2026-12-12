@@ -39,31 +39,45 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
 - Table publiée sous `juce::SpinLock`, le fil audio fait `ScopedTryLock` et garde l'ancienne ; bascule à la
   quantification (temps, mesure, fin de grille). Base `savoir/` de Compost chargée une fois par processus.
 - Sortie MIDI : un canal (1 par défaut), notes du rôle ; 4 courbes CC (moteur droz::courbes, bouton + jusqu'à 8) ;
-  Program Change par scène en option. Ducking CC sur les kicks reçus.
-- Sortie audio : stéréo, silencieuse sauf Écoute (petite synthèse d'esquisse, limiteur).
-- Boson en retour : présence (Qui écoute), ligne d'annuaire de piste, partie jouée (zone pistes, PR commun à venir).
+  Program Change et CC de sélecteur à la bascule d'une mémoire (Analog Lab V : Bank MSB = playlist, Bank LSB = song,
+  Program = preset ; Vital : CC vers un sélecteur d'instruments de Bitwig).
+- Sortie audio : stéréo, silencieuse sauf Écoute (petite synthèse d'esquisse, saturation douce tanh).
+- Boson en retour : présence (Qui écoute). Ligne d'annuaire et partie jouée : zone pistes, PR commun à venir.
 - Latence nulle. Calé au tempo : ne joue que quand l'hôte joue.
 
 ## Reglages en facade
 
-Derrière (page Détails et ⚙) : doses de chaque geste de Vie, registre bas et haut, bus suivi, canal MIDI et canal
-des commandes, courbes CC, Program Change, plages des dés, Écoute, taille de la fenêtre.
+Quatre onglets (accord de Zomban, 12/12) : Jeu, Courbes, Mémoires, Sortie. Huit réglages au plus par page.
+
+Page Jeu :
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
 | `role` | Rôle | Sub, Basse, Drone, Pad, Accords, Arpège, Lead, Contrechant | Basse | toute la partie change de fonction et de registre |
-| `moteur` | Moteur | Compost, Markov (les moteurs permis par le rôle) | Compost | une autre façon d'écrire l'idée |
-| `jeu` | Jeu | selon le rôle : 26 jeux de basse, 10 ordres d'arpège, densités de mélodie, ouvertures de nappe... | selon le rôle | le dessin principal de la partie |
-| `vie` | Vie | 0 à 100 % | 40 | 0 : l'idée seule à chaque tour ; haut : elle varie et évolue beaucoup |
-| `octave` | Octave | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
-| `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie qui dose densité, voix et ouverture |
+| `jeu` | Jeu | selon le rôle : jeux de basse, motifs d'accords, ouvertures de nappe, 10 ordres d'arpège... | 4 | le dessin principal de la partie |
+| `moteur` | Moteur | Compost, Markov (Markov : rôles à une voix) | Compost | une autre façon d'écrire l'idée |
 | `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica | Suit Cosmogony | les défauts du rôle pour le style |
+| `vie` | Vie | 0 à 100 % | 40 | 0 : l'idée seule à chaque tour ; haut : elle varie (voisines, silences, octaves, fantômes) |
+| `octave` | Octave | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
+| `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie (5 paliers : densité, vélocité, octave de l'arpège) |
 | `quantif` | Quantif | Temps, Mesure, Fin de grille | Mesure | quand tombent les changements |
 
-Boutons : Régénérer, Muter, Revenir (10 niveaux), Freeze (1 à 4 mesures), Garder (prochaine case libre de la Galaxy),
-dés par groupe (Rythme, Hauteurs, Timbre, Vie, Tout ; clic = petite dose, Maj + clic = toute la plage, cadenas par
-réglage, Octave et Rôle verrouillés par défaut). Notes de commande : 48 Régénérer, 49 Muter, 50 Revenir, 51 Freeze,
-52 Capture (plus tard), 53 Garder, 54/55 octave -/+, 56 à 60 les dés.
+Aussi sur la page Jeu : `energie_fixe` (énergie quand la source est Fixe ou sans Cosmogony, 60 %), `kick` (Ignore,
+Suit, Évite : sub et basse face au kick du Drum Sequencer), `freeze`. Boutons : Régénérer, Muter, Revenir (10
+niveaux), Garder, Freeze ; dés Rythme, Hauteurs, Timbre, Vie, Tout (clic = petite dose, Maj + clic = toute la plage).
+
+Page Courbes : 4 courbes CC en façade (la dose de chacune est sa macro), bouton + jusqu'à 8. Par courbe n (1 à 8) :
+`cn_famille` (21 familles de Biocycles), `cn_forme` (1 à 8), `cn_mesures` (1 à 16 mesures), `cn_cc` (défauts 74, 71,
+1, 76, 77, 78, 79, 80), `cn_base` (0-127, 64), `cn_dose` (0 à 100 %, 0 = éteinte).
+
+Page Mémoires : Galaxy (1 à 16) et ses 16 cases ; Garder ici, Effacer. Preset du synthé, gardé dans chaque case :
+`pc` (Program Change oui/non), `pc_msb` (Playlist d'Analog Lab V), `pc_lsb` (Song), `pc_prog` (Preset, 1-128),
+`sel` (CC de sélecteur oui/non), `sel_cc` (20), `sel_val` (0).
+
+Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `freeze_mesures` (1 à 4), `ecoute` (non).
+
+Notes de commande (canal des commandes) : 48 Régénérer, 49 Muter, 50 Revenir, 51 Freeze, 53 Garder, 54/55 octave
+-/+, 56 à 59 dés Rythme, Hauteurs, Timbre, Vie (petite dose), 60 dé Tout. 52 Capture : plus tard.
 
 ## Cas limites
 
@@ -72,7 +86,8 @@ réglage, Octave et Rôle verrouillés par défaut). Notes de commande : 48 Rég
   propres. Grille vide (0 pas) : le rôle tient l'accord de la tonique.
 - Transport arrêté, boucle, saut, changement de tempo : note off de tout, reprise calée sur la position de l'hôte
   (la lecture depuis la mesure k donne ce que donne la lecture depuis zéro à la mesure k).
-- Snapshot tombé sans mémoire dans la case : la partie en cours continue.
+- Snapshot armé puis tombé : la mémoire de la même case (Galaxy annoncée) bascule à la date dite, avec son Program
+  Change. Case vide : la partie en cours continue. « Garder partout » range le jeu actuel dans la case.
 - Automation rapide de Vie ou d'Octave : appliquée au pas suivant, jamais au milieu d'une note.
 - 44,1 à 192 kHz, blocs de 16 à 2048 : mêmes notes aux mêmes dates.
 - Plusieurs générateurs sur le même rôle : chacun sa graine (identifiant d'instance), pas de doublon forcé.

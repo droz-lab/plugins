@@ -9,8 +9,13 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## Etat
 
-- 12/12 : plugin créé (modèle gain), FICHE.md écrite. Pas encore de code.
-- Choix Zomban 12/12 : on attaque directement la 0.3 (première sortie groupée), paliers 0.1 à 0.3 essayés par liens.
+- 12/12 : plugin créé, renommé Droz Orbiter (choix de Zomban ; dossier orbiter, code Orb1). Sortie visée : 0.3
+  complète avec 8 rôles (carte de décision du 12/12).
+- Fait (12/12) : socle (moteur de Compost lié, harmonie Boson, idée en fonctions, 8 rôles, Vie, 5 paliers, drops,
+  gestes, Freeze), mémoires 16 x 16 avec snapshots de Cosmogony, Program Change / CC de sélecteur, 4 à 8 courbes CC
+  (droz::courbes), dés par groupe, kick du DS (Suit / Évite), interface à 4 onglets.
+- Reste avant la 0.3 : Source::orbiter + Mappeur + style général + arc (PR commun 248), cadenas des dés, plages
+  des dés par style, ducking CC, zone pistes Boson (PR commun), rendus et essai Bitwig.
 
 ## Decisions et lecons
 
@@ -23,3 +28,10 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## 2026-12-12 : Cosmogony invisible (corrige)
 - maintenantMs utilisait currentTimeMillis (date) alors que le pouls du meneur Boson est en getMillisecondCounter()+1 : meneurVivant toujours faux. Meme horloge que Cosmogony desormais, test ajoute.
+
+## 2026-12-12 : choix et vérifications
+- Program Change : Analog Lab V les suit depuis un clip ou un plugin (Bank MSB playlist, LSB song, Program preset ;
+  pas Analog Lab Play). Vital les ignore volontairement (forum Vital) : CC vers un sélecteur d'instruments Bitwig.
+- Graine tirée au hasard par instance (deux basses sur deux pistes ne jouent pas pareil) ; gardée dans l'état.
+- Sortie MIDI écrite dans un tampon préparé puis échangée (comme le DS) : aucune allocation dans processBlock.
+- Le PC d'une mémoire part à sa bascule, pas avant (drapeau rappelEnCours pendant que l'atelier applique la case).
