@@ -272,6 +272,16 @@ jobs:
             # Application autonome du plugin, s'il en a une (<Nom>.exe dans un dossier Application du build, ex. Compost).
             $appli = Get-ChildItem build -Recurse -File -Filter "$nom.exe" | Where-Object { $_.Directory.Name -eq "Application" } | Select-Object -First 1
             if ($appli) { $options += "/DAppli=$($appli.DirectoryName)"; Write-Host "$nom : application autonome jointe ($($appli.FullName))" }
+            # Scripts de controleur Bitwig du plugin, s'il en a (plugins/<dossier>/bitwig/*.control.js, ex. Cosmogony).
+            foreach ($pj in Get-ChildItem plugins -Directory | ForEach-Object { Join-Path $_.FullName "plugin.json" } | Where-Object { Test-Path $_ }) {
+              $dossier = Split-Path $pj -Parent
+              $bw = Join-Path $dossier "bitwig"
+              if ((Test-Path $bw) -and (Get-ChildItem $bw -Filter *.control.js)) {
+                $j = Get-Content $pj -Raw | ConvertFrom-Json
+                if (($j.nom -ne $nom) -and ($j.cible -ne ($nom -replace " ", ""))) { continue }
+                $options += "/DBitwig=$bw"; Write-Host "$nom : script Bitwig joint ($bw)"
+              }
+            }
             & $iscc /Qp @options tools\installeur.iss
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
