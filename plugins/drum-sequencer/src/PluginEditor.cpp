@@ -3242,8 +3242,9 @@ Contenu::Contenu (PluginProcessor& p)
             "Var et Fill allument une variation ou un fill sur cette mesure.\nArc : sur 8 ou 16 mesures, l'énergie monte et "
             "redescend toute seule ; « Drop » le fait finir en drop.",
             "Régénération : la dose dit combien le groove change (1 = il bouge à peine, 5 = tout neuf, courbes comprises). "
-            "L'intensité visée ne s'applique qu'au clic sur Régénérer.\nDrop : une montée (1 à 32 mesures), une respiration "
-            "au choix, puis un impact qui relance le cycle. Intensité 1 léger, 3 normal, 5 abusé ; « Tournent » les fait monter d'un drop à l'autre.\n"
+            "L'intensité visée ne s'applique qu'au clic sur Régénérer. K+S, Hats, Percs : régénérer seulement ce groupe, le reste ne bouge pas.\n"
+            "Drop : une montée (1 à 32 mesures) dont chaque mesure change de phrase (roulement, toms, 3-3-2, réponse, trou, break), "
+            "une respiration au choix, puis un impact qui relance le cycle. Si un arc tourne, l'impact tombe à sa fin. Intensité 1 léger, 3 normal, 5 abusé ; « Tournent » les fait monter d'un drop à l'autre.\n"
             "Freeze : fige et boucle la ou les dernières mesures ; le morceau continue derrière et reprend à sa place.",
             "", // memoires / jeu : selon l'onglet
             "Gestes : deux pads à jouer en direct.\nForme : vers la droite plus complexe, vers le haut plus asymétrique.\n"
