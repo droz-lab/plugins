@@ -1,0 +1,257 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <droz/dsp.h>
+#include <droz/boson.h>
+#include <droz/pulsar.h>
+#include <droz/jeu.h>
+
+#include "Moteur.h"
+#include "Harmonie.h"
+#include "Recepteur.h"
+#include "Launchpad.h"
+#include "Looper.h"
+
+#include <atomic>
+#include <vector>
+
+class PluginProcessor final : public juce::AudioProcessor
+{
+public:
+    PluginProcessor();
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    juce::AudioProcessorValueTreeState apvts;
+
+    // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
+    enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste,
+                                 armerPartie, renommerPartie, viderJournal, armerGrille, choisirGrille,
+                                 nouvellePrise, finirPrise, supprimerPrise, muterPrise, toutSupprimerPrises };
+    struct Commande { Ordre ordre; int8_t index = 0; int8_t option = 0; uint8_t fondu = 0; float valeur = 0.0f; };
+    /** Appelable depuis l'interface. Faux si la file est pleine (l'ordre est perdu, rien ne casse). */
+    bool envoyer (const Commande& c) noexcept;
+    /** Le nom tape pour la partie (interface ou OSC) : a poser AVANT d'envoyer armerPartie ou renommerPartie. */
+    void poserNomPartie (const juce::String& nom);
+
+    // --- Parties et journal, lus par l'interface (copies sous verrouSnapshots) ---
+    struct VuePartie { cosmo::Partie courante, armee; bool enAttente = false; };
+    VuePartie vuePartie();
+    std::vector<cosmo::Entree> journal();
+    std::atomic<uint32_t> versionJournalVue { 0 };
+    static juce::String texteEntree (const cosmo::Entree& e);
+    std::array<cosmo::Snapshot, cosmo::nbSnapshots> snapshots();
+
+    // --- Grilles d'accords ---
+    std::array<cosmo::Grille, cosmo::nbGrilles> grilles();
+    /** L'interface envoie toutes les grilles modifiees (le fil audio les prend au bloc suivant). */
+    void poserGrilles (const std::array<cosmo::Grille, cosmo::nbGrilles>& g);
+    std::atomic<bool> saisieClavier { false };   // les notes recues ajoutent des accords a la grille qui joue
+    std::atomic<int> dureeSaisie { cosmo::ticksMesure }; // duree d'un accord saisi ou genere, en ticks (48 = 1 mesure)
+    std::atomic<bool> sortieAccords { false };   // joue la grille en notes MIDI (canal 16)
+    static constexpr int canalAccords = 16;
+    std::atomic<int> grilleVue { 0 }, grilleArmeeVue { -1 }, pasVue { -1 };
+    std::atomic<uint32_t> versionGrillesVue { 0 };
+    static constexpr int baseWidth = 1280, baseHeight = 860; // l'interface se dessine a cette taille, puis a l'echelle
+
+    // --- Galaxies (themes prepares : snapshots, grilles, tonalite) et dossier de live. Fil de l'interface seulement. ---
+    static constexpr int maxGalaxies = 16;
+    juce::StringArray nomsGalaxies();
+    int galaxieCourante() const noexcept { return galaxieActive.load(); }
+    /** Passe a la Galaxy i : la courante est d'abord gardee ; snapshots et grilles changent tout de suite, la
+        tonalite de la Galaxy tombe a la quantification. */
+    void changerGalaxie (int i);
+    /** Ajoute une Galaxy (vide, ou copie de la courante) et y passe. Renvoie son indice, -1 si 16 deja. */
+    int nouvelleGalaxie (const juce::String& nom, bool copier);
+    void renommerGalaxie (int i, const juce::String& nom);
+    bool supprimerGalaxie (int i);
+    std::atomic<uint32_t> versionGalaxies { 0 };
+    /** Le dossier de live commun (droz::univers) : Cosmogony y range ses Galaxies (cosmogony/galaxies.xml). */
+    juce::String liveCourant();
+    juce::StringArray lives();
+    bool enregistrerLive (juce::String& erreur);
+    /** Ouvre (ou cree) un live : ses Galaxies remplacent les courantes s'il en a. */
+    bool ouvrirLive (const juce::String& nom, juce::String& erreur);
+    bool enregistrerLiveSous (const juce::String& nom, juce::String& erreur);
+    juce::File dossierLiveCosmogony();
+
+    // --- Ce que l'interface affiche (ecrit par le fil audio) ---
+    std::atomic<int> phaseDrop { 0 }, snapshotArme { -1 }, snapshotCourant { -1 };
+    std::atomic<int> toniqueEntendue { 9 }, modeEntendu { 1 }, transpoEntendue { 0 };
+    std::atomic<bool> launchpad { false }; // notes = page master du Launchpad Mini (sinon 36 drop, 48-63 snapshots)
+    std::atomic<bool> actif { false }, meneur { false }, tonaliteEnAttente { false };
+    std::atomic<float> energieEntendue { 0.5f };
+    std::array<std::atomic<bool>, droz::boson::nbBus> busVerrou {};
+    std::array<std::atomic<float>, droz::boson::nbBus> busValeur {};
+    std::atomic<int> phaseGeste { 0 };          // droz::pulsar::Phase (premiere prise sur l'energie)
+    // Jeu a la main par bus (mode Entrer) : un bus verrouille garde les siens, sinon il suit les valeurs globales.
+    std::array<std::atomic<float>, droz::boson::nbBus> densiteBus {}, complexiteBus {}, symetrieBus {};
+    std::atomic<int> busEntre { -1 };            // bus vise par le mode Entrer, -1 = tout le live
+    std::atomic<int> canalLooper { 2 };          // canal MIDI des prises MIDI du looper (entree et sortie)
+    // Valeurs effectives (apres looper et scenes), pour l'interface et TouchOSC
+    std::atomic<float> densiteEntendue { 0.5f }, complexiteEntendue { 0.5f }, symetrieEntendue { 0.5f },
+        swingEntendu { 0.0f }, humainEntendu { 0.0f };
+    // Pour la grille vivante : ou on en est
+    std::atomic<double> positionVue { 0.0 }, debutPasVue { 0.0 }, mesureImpactVue { 0.0 }, noiresParMesureVue { 4.0 };
+    std::atomic<bool> lectureVue { false };
+    struct VuePrise
+    {
+        std::atomic<bool> utilisee { false }, muette { false };
+        std::atomic<int> cible { 0 }, phase { 0 }, mesures { 0 };
+        std::atomic<float> progression { 0.0f };
+    };
+    std::array<VuePrise, cosmo::looper::nbPrises> prisesVues;
+    /** La forme d'une prise d'automation (64 points), pour la dessiner. Fil de l'interface. */
+    std::array<float, 64> formePrise (int i);
+    std::atomic<uint32_t> versionLooperVue { 0 };
+    static juce::StringArray nomsStylesDS();
+    static juce::StringArray nomsGrooves();
+    static juce::StringArray nomsGammes();
+    std::atomic<float> progressionGeste { 0.0f };
+    std::atomic<uint32_t> snapshotsPleins { 0 }; // un bit par case
+    bool bosonPartage() const noexcept { return lien.partage(); }
+    int portOsc() const noexcept { return recepteur.port(); }
+    uint32_t messagesOsc() const noexcept { return recepteur.recus(); }
+    static constexpr int portOscDefaut = 9100;
+    static constexpr int portTempo = 9102; // script Bitwig « Droz Cosmogony » (meme machine)
+
+    // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
+    std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
+
+    ~PluginProcessor() override;
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    cosmo::Reglages lireReglages() const noexcept;
+    void executer (const Commande& c) noexcept;
+    void echangerSnapshots() noexcept;
+
+    droz::boson::Lien lien;
+    droz::boson::LienJeu lienJeu;
+    cosmo::Moteur moteur;
+    // Looper : prises d'automation (gestes enregistres, nom de l'univers : Pulsar) et MIDI, calees sur la mesure.
+    cosmo::looper::Looper looper;
+    std::array<float, cosmo::looper::nbCiblesAutomation> precedentes { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f };
+    std::array<int, cosmo::looper::nbCiblesAutomation> blocsDepuisMain { 1000, 1000, 1000, 1000, 1000, 1000 };
+    // Copie du looper pour l'etat du plugin et l'interface, sous le meme SpinLock que les snapshots.
+    cosmo::looper::Looper copieLooper, looperEntrant;
+    std::atomic<bool> looperArrive { false };
+    uint32_t versionLooperCopiee = 0xffffffffu;
+    // Scene rappelee : son jeu a la main remplace les curseurs jusqu'a ce que la main y touche.
+    cosmo::JeuSnap jeuScene {};
+    std::array<bool, 5> sceneTient { false, false, false, false, false };
+    uint8_t effetsScene = 0;
+    bool effetsSceneTiennent = false;
+    uint8_t effetsPrecedents = 0;
+    // MIDI recu sur le canal du looper, renvoye tel quel en sortie (on entend ce qu'on joue)
+    struct NoteRecue { int offset; bool on; int note; int force; };
+    std::array<NoteRecue, 256> notesRecues {};
+    int nbNotesRecues = 0;
+    int longueurPrise = 2;
+    /** Rec sur une cible : boucle tout de suite la prise qui enregistre, sinon en arme une nouvelle. */
+    void recSur (cosmo::looper::Cible c, int mesures) noexcept;
+    void supprimerCible (cosmo::looper::Cible c) noexcept;
+    uint64_t instance = 0;
+
+    void recevoirOsc (droz::osc::Lecteur& l);
+    void reglerDepuisOsc (const char* id, float valeurReelle);
+
+    std::shared_ptr<std::atomic<bool>> vivant = std::make_shared<std::atomic<bool>> (true); // pour les appels differes
+    juce::SpinLock verrouEcrivains; // plusieurs ecrivains (interface, OSC) ; le fil audio lit sans verrou
+    juce::AbstractFifo fileCommandes { 64 };
+    std::array<Commande, 64> commandes {};
+
+    // Snapshots : copie de taille fixe sous SpinLock (etat du plugin <-> fil audio).
+    juce::SpinLock verrouSnapshots;
+    std::array<cosmo::Snapshot, cosmo::nbSnapshots> copieSnapshots {}, snapshotsEntrants {};
+    std::atomic<bool> snapshotsArrives { false };
+    bool snapshotsAPublier = false;
+    // Parties et journal : memes regles (copie de taille fixe, essai de verrou cote audio).
+    char nomEntrant[droz::boson::tailleNom] {}, nomAudio[droz::boson::tailleNom] {};
+    cosmo::Partie copiePartie {}, copiePartieArmee {}, partieEntrante {};
+    bool copiePartieEnAttente = false;
+    std::atomic<bool> partieArrivee { false }, journalArrive { false };
+    std::array<cosmo::Entree, cosmo::tailleJournal> copieJournal {}, journalEntrant {};
+    int nbCopieJournal = 0, nbJournalEntrant = 0;
+    uint32_t versionJournalCopiee = 0xffffffffu;
+    std::array<cosmo::Grille, cosmo::nbGrilles> copieGrilles = neuves(), grillesEntrantes = neuves();
+    static std::array<cosmo::Grille, cosmo::nbGrilles> neuves() { std::array<cosmo::Grille, cosmo::nbGrilles> g {}; for (auto& x : g) x = cosmo::grilleNeuve(); return g; }
+    std::atomic<bool> grillesArrivees { false };
+    void poserSnapshots (const std::array<cosmo::Snapshot, cosmo::nbSnapshots>& s);
+    struct Galaxie
+    {
+        juce::String nom;
+        std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps {};
+        std::array<cosmo::Grille, cosmo::nbGrilles> grilles = neuves();
+        int tonique = 9, mode = 1, transposition = 0;
+    };
+    juce::CriticalSection verrouGalaxies;
+    std::vector<Galaxie> galaxies { Galaxie { "Galaxy 1" } };
+    std::atomic<int> galaxieActive { 0 };
+    void figerGalaxie();      // copie l'etat courant dans la Galaxy active (sous verrouGalaxies)
+    juce::ValueTree ecrireGalaxies();
+    void lireGalaxies (const juce::ValueTree& v, bool poser = true);
+    void reglerParametre (const char* id, int valeur);
+    uint32_t versionGrillesCopiee = 0xffffffffu;
+    int grilleChargee = 0; // grille qui joue, gardee dans l'etat
+    // Saisie au clavier : notes tenues, classes de hauteur du geste en cours, note la plus grave.
+    int notesTenues = 0, basseSaisie = 127;
+    uint16_t classesSaisie = 0;
+    // Sortie des accords : notes en cours sur le canal des accords.
+    std::array<int, 5> notesJouees {};
+    int nbNotesJouees = 0;
+    bool sortieEtait = false;
+    void couperAccord (juce::MidiBuffer& midi, int offset);
+
+    // Horloge propre quand l'hote ne joue pas (pour que les drops marchent aussi transport arrete).
+    void envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port);
+    Recepteur recepteur { [this] (droz::osc::Lecteur& l) { recevoirOsc (l); },
+                          [this] (juce::DatagramSocket& s, const juce::String& ip, int port) { envoyerRetours (s, ip, port); },
+                          [this] (juce::DatagramSocket& s) { envoyerTempo (s); } };
+    // Tempo : envoye au script Bitwig (fil OSC seulement)
+    void envoyerTempo (juce::DatagramSocket&);
+    float tempoEnvoye = 0.0f, rampeEnvoyee = -1.0f;
+    uint32_t tempoEnvoyeMs = 0;
+    std::atomic<float>* pTempoPilote = nullptr;
+    std::atomic<float>* pTempo = nullptr;
+    std::atomic<float>* pTempoRampe = nullptr;
+    static float rampeEnMesures (int rang) noexcept { static constexpr float r[] { 0, 1, 2, 4, 8, 16 }; return r[juce::jlimit (0, 5, rang)]; }
+
+    // Launchpad : voyants deja envoyes (on n'envoie que ce qui change), bouton Garder tenu.
+    std::array<cosmo::launchpad::Voyant, 100> voyantsEnvoyes {};
+    bool launchpadPret = false, garderTenu = false;
+
+    double horloge = 0.0, sampleRate = 48000.0, dernierTempo = 120.0;
+
+    // Valeurs lues sur le fil audio (pointeurs de l'APVTS, jamais d'allocation).
+    std::atomic<float>* energie = nullptr;
+    std::atomic<float>* p[7] {}; // tonique, mode, transposition, quantification, montee, respiration, intensite
+    // densite, complexite, symetrie, swing, humain (0-100), groove, style_ds, style_compost
+    std::atomic<float>* pj[8] {};
+    std::array<std::atomic<float>*, droz::boson::nbEffets> pEffets {};
+    droz::Smoother energieLissee;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
+};

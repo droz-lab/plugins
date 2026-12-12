@@ -1,0 +1,202 @@
+# Fiche : Droz Cosmogony
+
+<!--
+La fiche se remplit AVANT le code et fait foi : si le plugin change, la fiche change dans la meme PR.
+Regles et exemples : docs/METHODE.md. Le controle Verdict refuse une fiche absente ou incomplete.
+Ce que l'assistant a du supposer se note "SUPPOSE : ...".
+Version longue, discutee avec Zomban le 11/12/2026 : https://claude.ai/artifact/StMwfD1monomGo9uTDHZMp
+-->
+
+## Intention
+
+Le chef du live de Zomban dans Bitwig : il tient les lois de l'univers joue (tonalite, grilles, parties, energie,
+drops, snapshots) et les transmet a tous les plugins Droz par Boson, le protocole commun (OSC). Il ne joue aucune
+note : Zomban arme un ordre, Cosmogony le fait tomber au bon moment (immediat, temps, mesure, fin de grille, cycle).
+Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare quelques Galaxies.
+
+## References d'ecoute
+
+- Compost (Fx, ce depot) : on prend son moteur harmonique (progressions en degres, styles, forme) via une brique
+  commune ; on ne copie pas le plugin.
+- Captain Plugins, Scaler 3 : l'idee d'un etat partage entre instances, pas leurs interfaces.
+- Le Drum Sequencer : le modele des drops (montee 1 a 32 mesures, respiration, intensite 1 a 5), de la bascule et des
+  memoires.
+
+## Signal
+
+- Pas d'entree ni de sortie audio. Entree MIDI : clavier pour saisir une grille (accords reconnus en degres), notes de
+  commande (comme le Drum Sequencer). Sortie MIDI : la grille jouee en accords sur le canal 16 (option).
+- Etat commun publie a chaque changement : tonique, mode, transposition, grille active (degres et durees), partie
+  (type + nom), energie globale et par bus (8) avec verrous par piste, drop en cours (montee, respiration, intensite,
+  mesure d'impact), snapshot arme ou en cours.
+- Diffusion : Boson, memoire partagee nommee du systeme (marche entre plugins et entre processus, aucun reglage de
+  Bitwig a faire) ; OSC UDP pour TouchOSC (entree 9100, retours 9101). Aucun envoi reseau depuis processBlock : l'OSC
+  part d'un fil a part.
+- Cale sur la position de l'hote : les ordres tombent sur la grille choisie ; le tempo n'est que lu (un VST3 ne
+  change pas le tempo ; l'extension Bitwig "Droz" s'en charge).
+- Snapshots : valeurs choisies des plugins Droz, par parametre "glisse pendant la montee" ou "bascule a l'impact",
+  tonalite et partie en option ; banques de 16.
+- Courbes : le moteur de Biocycles (brique commune) peut animer energie et reglages sur N mesures.
+- Latence : aucune.
+
+## Reglages en facade
+
+| id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
+|---|---|---|---|---|
+| energie | Energie | 0 a 100 % | 50 % | Tous les generateurs ecoutants deviennent plus denses, plus ouverts, plus forts (sauf pistes verrouillees) |
+| tonique | Tonique | Do a Si | La | La tonalite de tout le live, a la quantification choisie |
+| mode | Gamme | les 25 gammes de Compost (modes, harmoniques, melodiques, pentatoniques, blues, exotiques) | mineur | La couleur de la gamme suivie par les generateurs (une gamme de 5 ou 8 notes publie sa parente a 7 notes dans Boson v1, la gamme exacte dans la zone de jeu) |
+| transposition | Transposition | -12 a +12 demi-tons | 0 | Tout le live monte ou descend d'un geste |
+| quantification | Quantification | immediat, temps, mesure, fin de grille, cycle | mesure | Quand un ordre arme tombe |
+| montee | Montee | 1 a 32 mesures | 4 | La longueur de la montee avant l'impact d'un drop |
+| respiration | Respiration | aucune, croche, temps, 2 temps, mesure | temps | Le vide juste avant l'impact |
+| intensite | Intensite | 1 a 5 | 3 | La force du drop, de tres leger a abuse |
+
+## Autres pages de reglages
+
+Jeu a la main et en-tete de partition (V2, 12/12), publies par Boson dans la zone de jeu (`droz/jeu.h`) :
+
+| id | Nom | Plage | Defaut | Ce qu'on entend |
+|---|---|---|---|---|
+| densite | Densite | 0 a 100 % | 50 % | Plus ou moins de notes chez les generateurs qui ecoutent |
+| complexite | Complexite | 0 a 100 % | 50 % | Rythmes et accords plus simples ou plus riches |
+| symetrie | Symetrie | 0 a 100 % | 50 % | Phrases regulieres ou bancales |
+| swing | Swing | 0 a 100 % | 0 % | Double-croche impaire retardee (100 % = d'un tiers) |
+| humain | Humanisation | 0 a 100 % | 0 % | Ecart de temps et de force (graine fixe) |
+| groove | Groove | Droit, Shuffle, Dilla, En avant, En arriere | Droit | Placement et force de chaque double-croche |
+| style_ds | Style Drum Sequencer | Chacun le sien + 39 styles | Chacun le sien | Le style impose a tous les Drum Sequencer |
+| style_compost | Style Compost | Chacun le sien + 12 styles | Chacun le sien | Le style des pupitres Compost et de Generer |
+| tempo_pilote | Cosmogony mene le tempo | oui / non | non | Allume : Bitwig suit le tempo de Cosmogony (script de controleur) |
+| tempo | Tempo | 40 a 240 BPM | 120 | Le tempo demande a Bitwig |
+| tempo_rampe | Rampe de tempo | d'un coup, 1, 2, 4, 8, 16 mesures | d'un coup | Bitwig rejoint le tempo d'un coup ou en glissant |
+| effet1 a effet8 | Effet 1 a 8 | oui / non | non | Effets actives a la main (bits publies, chaque plugin choisit quoi en faire) |
+
+Fenetre V2 (« la partition vivante », habillage du Drum Sequencer, un « i » par panneau ; 1280 x 860 de base, mise a
+l'echelle de 50 a 200 %, ratio garde) :
+- En-tete (en haut) : Live, Galaxy, quantification, tonique, gamme (menu par familles), transposition, Tempo (allume,
+  BPM, rampe), swing, humain,
+  groove, style DS, style Compost, Qui ecoute, voyant.
+- Deroule (gauche) : partie (type, nom, Lancer, Renommer) et journal qui se lit comme un sommaire.
+- Grille au centre : vue du live sur 8 mesures avec tete de lecture, 6 lignes (accords, parties et drops, journal,
+  evenements des generateurs par Boson, courbes actives, boucles du looper) ; dessous, l'editeur de grilles.
+- Scenes (droite) : Galaxy, 4 x 4 snapshots, fondu, avec tonalite, avec partie.
+- Jeu (bas gauche) : energie, densite, complexite, symetrie, Drop, Annuler, montee, respiration, intensite.
+- Entrer (bas milieu) : bus vise (ou tout le live), 8 cadenas, energie / densite / complexite / symetrie du bus (le
+  toucher verrouille le bus), effets FX1 a FX8.
+- Looper (bas droite) : cible (energie, densite, complexite, symetrie, swing, humain, MIDI), longueur 1 a 16 mesures
+  (2 par defaut), canal MIDI enregistre, Rec, Tout effacer ; liste des prises (M = muette, x = supprimer).
+
+Tempo (V2) : un VST3 ne change pas le tempo de l'hote ; le script de controleur Bitwig `bitwig/DrozCosmogony.control.js`
+(a copier dans Documents/Bitwig Studio/Controller Scripts/Droz/, puis Reglages > Controleurs > Ajouter > Droz >
+Cosmogony) recoit /cosmo/tempo f f f (BPM, rampe en mesures, noires par mesure) sur 127.0.0.1:9102, envoye par le fil
+OSC a chaque changement et une fois par seconde, seulement si « Tempo » est allume. Rampe lineaire, pas de 50 ms.
+Aussi publie dans la zone de jeu (tempoCible, rampeMesures). TouchOSC : /cosmo/tempo f, /cosmo/tempo/pilote i,
+/cosmo/tempo/rampe i.
+
+Looper (V2) : 8 prises calees sur la grille generale. Une prise d'automation enregistre la main sur une cible puis
+boucle (moteur Pulsar commun) ; la main reprend la priorite tant qu'elle bouge. Une prise MIDI enregistre les notes
+du canal choisi (512 notes au plus) des la premiere note, puis les rejoue en boucle sur la sortie ; supprimer une
+prise coupe ses notes tenues. Prises gardees dans le projet (un ancien « geste » devient la prise 1 sur l'energie).
+Audio : plus tard.
+
+Scenes (V2) : un snapshot garde aussi le jeu (densite, complexite, symetrie, swing, humain, groove, styles, effets) ; au
+rappel, ces valeurs s'imposent jusqu'au prochain geste de la main. Garder un snapshot envoie « garder partout » : chaque
+plugin qui ecoute range son etat dans sa memoire de la meme case (banque = Galaxy).
+
+Partie : un type (Libre, Intro, Couplet, Montee, Drop, Respiration, Pont, Outro) et un nom libre (31 octets). Lancer =
+armee, tombe a la quantification, ou sur l'impact pendant un drop. Renommer = tout de suite. Publiee par Boson.
+Journal : chaque partie, changement de tonalite, montee, impact, drop annule et snapshot rappele, avec sa mesure ;
+128 lignes (les plus anciennes s'effacent), garde dans le projet, a copier pour refaire le morceau.
+
+Grilles d'accords (panneau du bas) : 8 grilles au temps (demande de Zomban, 2026-12-12). Une case = une mesure,
+8 par rangee, 2 rangees visibles (molette pour les suivantes). Une grille neuve fait 4 mesures vides ; « + » ajoute
+une mesure, sans limite pratique (256 accords par grille). Une case se divise en 2, 3 ou 4 (fractions de mesure).
+Un accord de 2 mesures est UN bloc sur 2 cases (tenu, joue une fois) ; le meme accord rejoue a chaque mesure fait 2
+blocs separes (rejoue). Accords en degres (I a VII, emprunts bII, bIII, bVI, bVII, qualite, septieme, neuvieme).
+Clic sur une case (ou une fraction) = son menu : degre, emprunt, qualite, 7e/9e, « Tenu » (prolonge l'accord d'avant),
+« Rejouer l'accord d'avant », Vide, Diviser la mesure 1/2/3/4, Inserer/Supprimer la mesure. Saisie clavier : un accord
+joue (ou une seule note = l'accord de la gamme sur ce degre) se pose au relache dans la premiere case vide, sur la
+duree choisie (1/4 a 4 mesures) ; la grille grandit au besoin ; pendant la saisie les notes ne commandent rien.
+La grille qui joue boucle depuis sa premiere mesure (les mesures vides comptent : silence harmonique) ; une autre
+grille choisie prend la suite a sa fin. « Fin de grille » = fin de la grille qui joue. Duree interne en ticks (48 par
+mesure) ; Boson publie les 32 accords qui suivent celui qui joue, durees en doubles croches.
+Sortie MIDI : accords serres autour du do 3, canal 16. L'accord en cours est publie par Boson (grille, pas courant).
+
+Generer (accord de Fx, 2026-12-11) : le moteur de progressions de Compost (plugins/compost/moteur, base savoir/,
+utilises tels quels, sans copie) compose une grille au style choisi (12 styles : pop rock, jazz, blues, latin, folk,
+soul et funk, classique, electro, hip-hop, reggae, metal, punk), dans le mode de Cosmogony : 4, 8 ou 16 accords,
+septiemes en option, Surprise 0 a 100 %. Elle remplace la grille qui joue ; rappuyer = une autre graine. Calcul hors
+fil audio et hors fil de l'interface (le premier appel charge la base).
+
+Galaxies (12/12) : jusqu'a 16 themes prepares, chacun avec ses 16 snapshots, ses 8 grilles et sa tonalite. Menu en haut
+du panneau Snapshots : choisir, + Nouvelle, Dupliquer, Renommer, Supprimer. Changer de Galaxy garde la courante et charge
+l'autre (snapshots et grilles tout de suite, tonalite a la quantification). TouchOSC : /cosmo/galaxie i (1-16).
+Gardees dans l'etat du projet (un ancien projet devient « Galaxy 1 »).
+
+Dossier de live (12/12, brique commune droz::univers) : bouton « Live » en haut (nom du live en cours) : enregistrer,
+ouvrir un autre live, nouveau live, enregistrer sous, choisir le dossier des lives (disque ou cle USB), montrer le
+dossier. Cosmogony y range <live>/cosmogony/galaxies.xml (toutes les Galaxies, lisible) et journal.txt. Ouvrir un live
+remplace les Galaxies ; un live neuf part des Galaxies en cours. Acces disque seulement sur le fil de l'interface.
+
+Energie par bus (sous les snapshots) : un verrou et un curseur par bus (Kick/Snare, Basse, Hats, Percs, Pads, Accords,
+Leads, FX). Bus verrouille = garde son curseur, ne suit plus l'energie generale ni les drops. Garde dans l'etat et dans les snapshots.
+Geste : remplace par le Looper (prise sur la cible Energie) ; /cosmo/rec et /cosmo/effacer pilotent cette prise.
+
+OSC (TouchOSC), port UDP 9100 (un seul Cosmogony ecoute) : /cosmo/drop, /cosmo/annuler, /cosmo/snapshot i (1-16),
+/cosmo/garder i, /cosmo/rec, /cosmo/effacer, /cosmo/bus/N f (0-1, verrouille le bus), /cosmo/verrou/N 0|1,
+/cosmo/energie f (0-1), /cosmo/tonique, /cosmo/mode, /cosmo/transposition, /cosmo/montee, /cosmo/respiration,
+/cosmo/intensite, /cosmo/quantification (entiers), /cosmo/partie i (0-7, armee), /cosmo/partie/nom s (renomme),
+/cosmo/densite, /cosmo/complexite, /cosmo/symetrie, /cosmo/swing, /cosmo/humain f (0-1), /cosmo/groove i, /cosmo/gamme i,
+/cosmo/effet/N 0|1. Un bouton qui envoie 1 puis 0 : seul l'appui compte.
+Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins,
+partie, partie/nom.
+
+Launchpad Mini : mis de cote (Zomban, 12/12, pas de Launchpad) ; le code de la page master reste, sans bouton, et un
+ancien etat ou il etait allume est ignore. Tout se fait a la souris et par TouchOSC.
+
+Qui ecoute (12/12) : chaque plugin Droz relie se signale par Boson environ chaque seconde (source, version). Bouton « Qui
+ecoute · N » en haut (clic = la liste avec les versions), noms dans le pied de page. Voyant « orbites liees » dans
+l'en-tete (orange : Cosmogony mene et publie ; gris : un autre Cosmogony mene, ou l'audio n'a pas demarre). Le meme
+voyant est dans chaque plugin qui ecoute.
+
+Commandes MIDI : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
+Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat
+actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.
+
+## Cas limites
+
+- Silence en entree, puis reprise du son : sans objet (pas d'audio) ; l'etat reste publie.
+- Niveau d'entree a 0 dBFS, reglages au maximum : sans objet ; energie a 100 % et intensite 5 restent bornees.
+- Transport arrete, boucle, saut de position, changement de tempo : un ordre arme attend la lecture ; au saut, la
+  grille et la partie se recalent sur la position ; un drop en cours a l'arret est annule et le dit.
+- Automation rapide d'un reglage : l'energie est lissee avant d'etre publiee ; tonique et mode attendent leur
+  quantification.
+- 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : memes ordres aux memes positions quelle que soit la taille
+  des blocs.
+
+## Qualite attendue
+
+- Aucun son produit : pas de repliement en jeu. Charge negligeable (moins de 1 % d'un coeur).
+- Deterministe : memes ordres aux memes positions, memes messages Boson, quelle que soit la taille des blocs.
+- Un plugin Droz qui ecoute marche toujours sans Cosmogony.
+
+## Comment on verifie
+
+- Tests : ordres quantifies (mesure, cycle, fin de grille) aux bons echantillons ; drop de 1 a 32 mesures avec
+  respiration ; snapshot glisse / bascule ; etat sauvegarde et recharge ; recepteur OSC local (comme l'etape BG de
+  Compost).
+- Ecoute : avec le Drum Sequencer et un pupitre Compost dans Bitwig, un drop de 8 mesures intensite 3 tombe juste.
+
+## Hors perimetre
+
+Oreille (analyse des musiciens, dialogue plus tard), looper audio, mini-applis pour le public, pads Akai, MPC de secours, version cle USB, pilotage des
+plugins tiers par leur nom (extension Bitwig, plus tard).
+
+## Questions ouvertes
+
+- SUPPOSE : le moteur harmonique de Compost passe dans une brique commune `libs/` avec l'accord de Fx (Zomban s'en
+  occupe) ; sans accord, les grilles se saisissent pas a pas seulement.
+- SUPPOSE : livraison d'un coup avec les mises a jour du Drum Sequencer, de Biocycles et de Compost.
+- SUPPOSE : port Boson 9100 en reception, 9101 vers TouchOSC.
+- SUPPOSE : plus de pistes que les 8 bus (jusqu'a 32) arrivent avec l'annuaire des pistes de Boson v2 (fil des generateurs).
+- SUPPOSE : le script Bitwig se copie a la main (pas encore dans l'installeur commun).

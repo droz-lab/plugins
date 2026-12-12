@@ -1,0 +1,356 @@
+// Tests du plugin entier : commandes MIDI, OSC (UDP local), etat (snapshots, bus, geste). ctest : cosmogony_plugin.
+#include "PluginProcessor.h"
+#include "LienCompost.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+
+namespace
+{
+int echecs = 0;
+void verifier (bool ok, const char* nom)
+{
+    std::printf ("  %s  %s\n", ok ? "OK   " : "ECHEC", nom);
+    if (! ok)
+        ++echecs;
+}
+
+void blocs (PluginProcessor& p, int n, juce::MidiBuffer* midi = nullptr)
+{
+    juce::AudioBuffer<float> b (2, 512);
+    juce::MidiBuffer vide;
+    for (int i = 0; i < n; ++i)
+    {
+        p.processBlock (b, (i == 0 && midi != nullptr) ? *midi : vide);
+        juce::Thread::sleep (1);
+    }
+}
+} // namespace
+
+int main()
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    std::printf ("Plugin Cosmogony (processeur %zu octets, looper %zu)\n", sizeof (PluginProcessor), sizeof (cosmo::looper::Looper));
+
+    auto pTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+
+    auto& p = *pTas;
+    p.prepareToPlay (48000.0, 512);
+    blocs (p, 2);
+
+    { // Note 36 = drop (transport arrete : la montee part tout de suite)
+        juce::MidiBuffer m;
+        m.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 0);
+        blocs (p, 1, &m);
+        verifier (p.phaseDrop.load() != 0, "note 36 : drop lance");
+        juce::MidiBuffer a;
+        a.addEvent (juce::MidiMessage::noteOn (1, 37, (juce::uint8) 100), 0);
+        blocs (p, 1, &a);
+        verifier (p.phaseDrop.load() == 0, "note 37 : drop annule");
+    }
+    { // Partie lancee depuis l'interface (transport arrete : elle tombe tout de suite), journal, etat recharge
+        p.poserNomPartie (juce::String::fromUTF8 ("Forêt"));
+        p.envoyer ({ PluginProcessor::Ordre::armerPartie, 1 });
+        blocs (p, 2);
+        const auto vp = p.vuePartie();
+        verifier (vp.courante.type == 1 && juce::String::fromUTF8 (vp.courante.nom) == juce::String::fromUTF8 ("Forêt"), "partie lancee avec son nom");
+        const auto j = p.journal();
+        verifier (! j.empty() && PluginProcessor::texteEntree (j.back()).contains ("Intro"), "partie ecrite au journal");
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        auto qTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& q = *qTas;
+        q.prepareToPlay (48000.0, 512);
+        q.setStateInformation (etat.getData(), (int) etat.getSize());
+        blocs (q, 2);
+        verifier (q.vuePartie().courante.type == 1 && q.journal().size() == j.size(), "partie et journal recharges");
+    }
+    { // Tempo : publie dans la zone de jeu et envoye au script Bitwig (OSC local 9102) seulement quand Cosmogony le mene
+        juce::DatagramSocket script (false);
+        const bool portLibre = script.bindToPort (PluginProcessor::portTempo);
+        const auto regler = [&] (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        regler ("tempo", 133.0f);
+        regler ("tempo_rampe", 3.0f); // 4 mesures
+        blocs (p, 4);
+        droz::boson::LienJeu lj;
+        droz::boson::Jeu j;
+        verifier (lj.lire (j) && j.tempoCible == 0.0f, "tempo non pilote : aucune demande");
+        regler ("tempo_pilote", 1.0f);
+        blocs (p, 4);
+        verifier (lj.lire (j) && std::abs (j.tempoCible - 133.0f) < 0.05f && j.rampeMesures == 4.0f, "tempo pilote : 133 BPM sur 4 mesures publie");
+        if (portLibre && p.portOsc() != 0)
+        {
+            char t[256];
+            const int n = script.waitUntilReady (true, 1500) > 0 ? script.read (t, (int) sizeof (t), false) : 0;
+            droz::osc::Lecteur l (t, n);
+            verifier (n > 0 && l.valide() && juce::String (l.adresse()) == "/cosmo/tempo", "tempo envoye au script Bitwig");
+        }
+        else
+            std::printf ("  (port 9100 ou 9102 pris : envoi au script non teste)\n");
+        regler ("tempo_pilote", 0.0f);
+        blocs (p, 2);
+    }
+    { // Grille generee par le moteur de Compost : meme graine, memes accords ; depart sur la tonique
+        const auto a = cosmo::compostlien::generer (0, 0, 8, false, 0.5, 7, 16);
+        const auto b2 = cosmo::compostlien::generer (0, 0, 8, false, 0.5, 7, 16);
+        std::printf ("  (Compost, pop rock, majeur, graine 7 :");
+        for (const auto& c : a.chiffrages) std::printf (" %s", c.c_str());
+        std::printf (")%s\n", a.erreur.c_str());
+        verifier (a.erreur.empty() && ! a.accords.empty() && a.accords[0].degre == 1, "Compost : grille generee, depart sur I");
+        bool pareil = a.accords.size() == b2.accords.size();
+        for (size_t i = 0; pareil && i < a.accords.size(); ++i)
+            pareil = a.accords[i].degre == b2.accords[i].degre && a.accords[i].duree == b2.accords[i].duree;
+        verifier (pareil, "Compost : meme graine, memes accords");
+        int total = 0;
+        for (const auto& c : a.accords) total += c.duree;
+        verifier (total == 8 * 16, "Compost : les accords tenus s'allongent, la grille garde sa longueur");
+        bool tous = true;
+        for (int st = 0; st < cosmo::compostlien::nbStyles; ++st)
+            for (int m = 0; m < 8; ++m)
+            {
+                const auto g = cosmo::compostlien::generer (st, m, 4, st % 2 == 1, 0.7, (uint64_t) (st * 8 + m + 1), 16);
+                if (! g.erreur.empty())
+                {
+                    std::printf ("  style %d mode %d : %s\n", st, m, g.erreur.c_str());
+                    tous = false;
+                }
+            }
+        verifier (tous, "Compost : les 12 styles dans les 8 modes donnent une grille lisible");
+    }
+    { // Saisie au clavier : un accord joue (do mi sol en la mineur) devient le pas III de la grille
+        p.saisieClavier = true;
+        juce::MidiBuffer m;
+        for (int n : { 60, 64, 67 }) m.addEvent (juce::MidiMessage::noteOn (1, n, (juce::uint8) 100), 0);
+        blocs (p, 1, &m);
+        juce::MidiBuffer r;
+        for (int n : { 60, 64, 67 }) r.addEvent (juce::MidiMessage::noteOff (1, n), 0);
+        r.addEvent (juce::MidiMessage::noteOn (1, 62, (juce::uint8) 100), 10);
+        r.addEvent (juce::MidiMessage::noteOff (1, 62), 20);
+        blocs (p, 1, &r);
+        blocs (p, 1);
+        auto g = p.grilles();
+        verifier (g[0].nb == 4 && g[0].pas[0].degre == 3 && g[0].pas[1].degre == 4 && g[0].pas[2].degre == 0 && g[0].pas[0].duree == 48,
+                  "saisie : III puis iv dans les 2 premieres mesures de la grille 1");
+        juce::MidiBuffer d;
+        d.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 0);
+        d.addEvent (juce::MidiMessage::noteOff (1, 36), 5);
+        blocs (p, 1, &d);
+        blocs (p, 1);
+        verifier (p.phaseDrop.load() == 0 && p.grilles()[0].pas[2].degre != 0, "saisie : la note 36 remplit la mesure 3, ne lance pas de drop");
+        auto g1 = p.grilles();
+        g1[0].pas[2].degre = 0;
+        p.poserGrilles (g1);
+        p.envoyer ({ PluginProcessor::Ordre::choisirGrille, 0 });
+        blocs (p, 1);
+        p.saisieClavier = false;
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        auto qTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& q = *qTas;
+        q.prepareToPlay (48000.0, 512);
+        q.setStateInformation (etat.getData(), (int) etat.getSize());
+        blocs (q, 2);
+        verifier (q.grilles()[0].nb == 4 && q.grilles()[0].pas[1].degre == 4 && q.grilles()[0].pas[2].degre == 0, "grilles rechargees");
+        if (const char* chemin = std::getenv ("COSMO_CAPTURE"))
+        {
+            // Capture de l'interface avec une grille (pour les retours de Zomban)
+            auto gr = q.grilles();
+            // I sur 2 mesures (tenu), vi, vi rejoue, bVII en 3 temps de mesure divisee... : de quoi voir chaque cas
+            namespace ge = cosmo::edition;
+            gr[0] = ge::neuve();
+            auto acc = [] (int deg, int qual = 0, int alt = 0, int aj = 0) { droz::boson::Accord a; a.degre = (int8_t) deg; a.qualite = (uint8_t) qual;
+                                                                       a.alteration = (int8_t) alt; a.ajouts = (uint8_t) aj; return a; };
+            ge::poser (gr[0], 0, 96, acc (1));
+            ge::poser (gr[0], 96, 144, acc (6, 1));
+            ge::poser (gr[0], 144, 192, acc (6, 1));
+            for (int k = 0; k < 4; ++k) ge::insererMesure (gr[0], 99);
+            ge::diviser (gr[0], 4, 3);
+            ge::poser (gr[0], 192, 208, acc (4));
+            ge::poser (gr[0], 208, 224, acc (7, 0, -1));
+            ge::poser (gr[0], 224, 240, acc (5, 0, 0, 1));
+            ge::diviser (gr[0], 5, 2);
+            ge::poser (gr[0], 240, 264, acc (2, 1));
+            ge::poser (gr[0], 264, 288, acc (5, 0, 0, 1));
+            ge::poser (gr[0], 288, 384, acc (1));
+            gr[2].nb = 1; gr[2].pas[0].degre = 4;
+            q.poserGrilles (gr);
+            q.poserNomPartie ("Nuit");
+            q.envoyer ({ PluginProcessor::Ordre::armerPartie, 2 });
+            q.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 0, 1 });
+            q.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 1, 2, 4 });
+            q.envoyer ({ PluginProcessor::Ordre::nouvellePrise, 0, 2 });
+            q.envoyer ({ PluginProcessor::Ordre::nouvellePrise, 6, 4 });
+            q.envoyer ({ PluginProcessor::Ordre::choisirGrille, 0 });
+            blocs (q, 400);
+            std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditor());
+            ed->setSize (PluginProcessor::baseWidth, PluginProcessor::baseHeight);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f (chemin);
+            f.deleteFile();
+            juce::FileOutputStream o (f);
+            juce::PNGImageFormat().writeImageToStream (img, o);
+        }
+    }
+    { // Galaxies : chacune garde ses snapshots, ses grilles et sa tonalite ; etat et dossier de live
+        auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("cosmo-tests-univers");
+        dossier.deleteRecursively();
+       #if JUCE_WINDOWS
+        _putenv_s ("DROZ_DONNEES", dossier.getFullPathName().toRawUTF8());
+       #else
+        setenv ("DROZ_DONNEES", dossier.getFullPathName().toRawUTF8(), 1);
+       #endif
+        auto gTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& g = *gTas;
+        g.prepareToPlay (48000.0, 512);
+        blocs (g, 1);
+        g.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 0 });
+        auto gr = g.grilles();
+        gr[0].pas[0].degre = 4;
+        g.poserGrilles (gr);
+        blocs (g, 2);
+        const int n = g.nouvelleGalaxie ("Nuit", false);
+        blocs (g, 2);
+        verifier (n == 1 && g.galaxieCourante() == 1 && g.nomsGalaxies()[1] == "Nuit", "Galaxy : nouvelle, et on y passe");
+        verifier ((g.snapshotsPleins.load() & 1u) == 0 && g.grilles()[0].pas[0].degre == 0, "Galaxy neuve : snapshots et grilles vides");
+        g.changerGalaxie (0);
+        blocs (g, 2);
+        verifier ((g.snapshotsPleins.load() & 1u) != 0 && g.grilles()[0].pas[0].degre == 4, "retour en Galaxy 1 : snapshot et grille retrouves");
+        juce::MemoryBlock etat;
+        g.getStateInformation (etat);
+        auto hTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& h = *hTas;
+        h.prepareToPlay (48000.0, 512);
+        h.setStateInformation (etat.getData(), (int) etat.getSize());
+        blocs (h, 2);
+        verifier (h.nomsGalaxies().size() == 2 && h.galaxieCourante() == 0 && h.grilles()[0].pas[0].degre == 4, "Galaxies gardees dans l'etat");
+        juce::String err;
+        verifier (g.ouvrirLive ("Live test", err) && g.dossierLiveCosmogony().getChildFile ("galaxies.xml").existsAsFile(),
+                  "dossier de live : Galaxies enregistrees");
+        auto kTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& k = *kTas;
+        k.prepareToPlay (48000.0, 512);
+        verifier (k.ouvrirLive ("Live test", err) && k.nomsGalaxies().size() == 2 && k.nomsGalaxies()[1] == "Nuit", "dossier de live : rouvert ailleurs");
+        blocs (k, 2);
+        verifier (k.grilles()[0].pas[0].degre == 4, "dossier de live : grilles retrouvees");
+        verifier (g.supprimerGalaxie (1) && g.nomsGalaxies().size() == 1, "Galaxy supprimee");
+        dossier.deleteRecursively();
+    }
+    { // Snapshot garde depuis l'interface puis rappele par note 50 (case 3)
+        p.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 2 });
+        blocs (p, 2);
+        verifier ((p.snapshotsPleins.load() >> 2) & 1u, "snapshot 3 garde");
+        droz::boson::Lien ecoute;
+        uint32_t curseur = ecoute.teteActuelle();
+        juce::MidiBuffer m;
+        m.addEvent (juce::MidiMessage::noteOn (1, 50, (juce::uint8) 100), 0);
+        blocs (p, 1, &m);
+        verifier (p.snapshotCourant.load() == 2, "note 50 : snapshot 3 rappele");
+        bool arme = false, tombe = false;
+        droz::boson::Evenement e;
+        while (ecoute.recevoir (curseur, e))
+            if (e.type == droz::boson::TypeEvenement::commande && (int) e.extra == 2)
+                arme = arme || e.note == (uint8_t) droz::boson::Commande::snapshotArme,
+                tombe = tombe || e.note == (uint8_t) droz::boson::Commande::snapshotTombe;
+        verifier (arme && tombe, "Boson : snapshot 3 arme puis tombe, envoye aux ecouteurs");
+    }
+    { // OSC
+        if (p.portOsc() > 0)
+        {
+            juce::DatagramSocket s;
+            droz::osc::Message drop ("/cosmo/drop");
+            drop.f (1.0f);
+            s.write ("127.0.0.1", p.portOsc(), drop.donnees(), drop.tailleOctets());
+            droz::osc::Message bus ("/cosmo/bus/2");
+            bus.f (0.25f);
+            s.write ("127.0.0.1", p.portOsc(), bus.donnees(), bus.tailleOctets());
+            for (int i = 0; i < 100 && p.messagesOsc() < 2; ++i)
+                juce::Thread::sleep (10);
+            blocs (p, 2);
+            verifier (p.phaseDrop.load() != 0, "OSC /cosmo/drop");
+            verifier (p.busVerrou[1].load() && std::abs (p.busValeur[1].load() - 0.25f) < 1e-6f, "OSC /cosmo/bus/2 0.25 : bus verrouille");
+
+            // Retours vers la tablette (port 9101 de la machine qui a parle)
+            juce::DatagramSocket tablette;
+            if (tablette.bindToPort (Recepteur::portRetour))
+            {
+                droz::osc::Message coucou ("/cosmo/rien");
+                tablette.write ("127.0.0.1", p.portOsc(), coucou.donnees(), coucou.tailleOctets());
+                bool vu = false;
+                char tampon[droz::osc::tailleMax];
+                for (int i = 0; i < 100 && ! vu; ++i)
+                {
+                    if (tablette.waitUntilReady (true, 20) <= 0)
+                        continue;
+                    const int n = tablette.read (tampon, (int) sizeof (tampon), false);
+                    droz::osc::Lecteur l (tampon, n);
+                    vu = l.estAdresse ("/cosmo/etat/drop") && l.entier() != 0;
+                }
+                verifier (vu, "retour OSC /cosmo/etat/drop vers la tablette");
+            }
+        }
+        else
+            std::printf ("  (port OSC %d pris sur cette machine : tests OSC sautes)\n", PluginProcessor::portOscDefaut);
+    }
+    { // Launchpad Mini : page master, voyants
+        auto lTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& l = *lTas;
+        l.prepareToPlay (48000.0, 512);
+        l.launchpad = true;
+        juce::AudioBuffer<float> b (2, 512);
+        juce::MidiBuffer m;
+        l.processBlock (b, m);
+        bool sysex = false, voyantDrop = false;
+        for (const auto e : m)
+        {
+            const auto msg = e.getMessage();
+            sysex = sysex || msg.isSysEx();
+            voyantDrop = voyantDrop || (msg.isNoteOn() && msg.getNoteNumber() == 81 && msg.getVelocity() == 5);
+        }
+        verifier (sysex && voyantDrop, "Launchpad : mode Programmer et voyant du Drop envoyes");
+        // Garder tenu + pad 11 = garder le snapshot 1, puis pad 11 = rappel
+        m.clear();
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 19, 127), 0);
+        m.addEvent (juce::MidiMessage::noteOn (1, 11, (juce::uint8) 127), 1);
+        m.addEvent (juce::MidiMessage::controllerEvent (1, 19, 0), 2);
+        l.processBlock (b, m);
+        m.clear();
+        l.processBlock (b, m);
+        verifier ((l.snapshotsPleins.load() & 1u) != 0, "Launchpad : Garder + pad 11 garde le snapshot 1");
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOn (1, 11, (juce::uint8) 127), 0);
+        l.processBlock (b, m);
+        verifier (l.snapshotCourant.load() == 0, "Launchpad : pad 11 rappelle le snapshot 1");
+        bool voyantCourant = false;
+        for (const auto e : m)
+        {
+            const auto msg = e.getMessage();
+            voyantCourant = voyantCourant || (msg.isNoteOn() && msg.getNoteNumber() == 11 && msg.getVelocity() == 13);
+        }
+        verifier (voyantCourant, "Launchpad : voyant jaune sur le snapshot en cours");
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOn (1, 33, (juce::uint8) 127), 0);
+        l.processBlock (b, m);
+        verifier (l.busVerrou[2].load(), "Launchpad : pad 33 verrouille le bus 3");
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOn (1, 81, (juce::uint8) 127), 0);
+        l.processBlock (b, m);
+        verifier (l.phaseDrop.load() != 0, "Launchpad : pad 81 lance le drop");
+    }
+    { // Etat : snapshots, bus et verrous retrouves dans une autre instance
+        p.envoyer ({ PluginProcessor::Ordre::verrouBus, 5, 1, 0, 0.8f });
+        blocs (p, 2);
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        auto qTas = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& q = *qTas;
+        q.prepareToPlay (48000.0, 512);
+        q.setStateInformation (etat.getData(), (int) etat.getSize());
+        blocs (q, 2);
+        verifier ((q.snapshotsPleins.load() >> 2) & 1u, "etat : snapshot 3 retrouve");
+        verifier (q.busVerrou[5].load() && std::abs (q.busValeur[5].load() - 0.8f) < 1e-4f, "etat : verrou du bus 6 retrouve");
+    }
+
+    std::printf ("%s\n", echecs == 0 ? "cosmogony plugin : tout passe" : "cosmogony plugin : ECHEC");
+    return echecs == 0 ? 0 : 1;
+}

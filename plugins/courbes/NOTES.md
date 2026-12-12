@@ -250,3 +250,14 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   l'orange general. Program Change : 128 programmes (1-40 ensembles Droz, 41-128 Mes ensembles), par MIDI ou par le
   DAW ; le meme programme redonne par le DAW (relecture de projet) ne recharge rien ; le PC n'est pas transmis a la chaine.
 - 2026-12-11 (Cosmogony) : branche zomban/courbes-boson (PR commun #234 fusionnée). Ligne « Cosmogony » dans la carte Sortie : l'énergie générale ou d'un bus (Boson) multiplie la course de toutes les courbes (0,2 à 1,8, lissé 80 ms, rampe sur le bloc). Mesuré (tests/cosmogony.cpp) : moyenne 0,52 à 50 %, 0,75 à 100 %, 0,10 à 0 %. Version non montée : sortie groupée avec Cosmogony V1. Attention : tests/CMakeLists.txt ne se configure plus (DrozPlugin.cmake prend tools/outil depuis CMAKE_SOURCE_DIR) ; essai fait en ajoutant la cible au build principal. Alerte temps réel « 4 allocations » déjà là avant ce changement. Le drop de Cosmogony passe déjà par son énergie (montée qui pousse, respiration qui creuse, impact) : rien de plus à faire pour la V1. Reste : partie -> ensemble, snapshot -> ensemble.
+
+## 2026-12-12 : voyant Boson et presence
+- Voyant `droz::ui::VoyantBoson` (orbites liees, idee de Zomban) dans l'en-tete ; presence Boson envoyee chaque seconde depuis processBlock (sans allocation). Depend de la PR commune 243. Version pas encore montee (sortie avec Cosmogony).
+- 0.11.0 (2026-12-12, demande Zomban « les 16 memoires pour sync avec la Galaxie ») : parties A-D -> 16 memoires par
+  Galaxie (16 Galaxies, comme Cosmogony / Drum Sequencer). Reglage `memoire` (nouveau) ; `partie` garde pour les anciens
+  projets (= memoires 1-4, Galaxie 1). Toutes les memoires (256) cote interface ; le fil audio n'a que les 16 de la
+  Galaxie partagee. Boson : snapshotArme -> la Galaxie est preparee (minuteur), snapshotTombe -> la case bascule a
+  positionNoires (deja passee : tout de suite ; Galaxie pas prete 4 noires apres : oubliee) ; snapshotGarde
+  -> enregistrerDans (g, c). Curseur Boson parti de la tete a l'ouverture (pas de vieilles commandes rejouees).
+  « Suivre les snapshots de Cosmogony » : clic droit sur une memoire, garde dans le projet. Tests : evolution.cpp (737).
+  Biocycles FX monte aussi en 0.11.0 (memes sources).

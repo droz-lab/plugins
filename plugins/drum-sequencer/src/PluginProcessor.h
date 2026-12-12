@@ -8,6 +8,7 @@
 #include "moteur/Drop.h"
 
 #include <droz/boson.h>
+#include <droz/jeu.h>
 
 #include <array>
 #include <atomic>
@@ -273,6 +274,8 @@ public:
     std::atomic<bool> tonaliteCosmogony { true }; // 0.13 : kick, snare et percus suivent la tonalite de Cosmogony
     std::atomic<bool> snapshotsCosmogony { true }; // 0.13 : un snapshot de Cosmogony rappelle la meme case (banque = Galaxy)
     std::atomic<int> commandeMemoireCosmo { -1 };  // 0.13 : memoire a preparer (banque * 16 + case), pour synchroniser()
+    std::atomic<int> commandeGardeCosmo { -1 };    // 0.14 : « garder partout » de Cosmogony : ranger l'etat dans cette case
+    std::atomic<bool> jeuCosmogony { true };       // 0.14 : style, swing, humain, groove et gestes suivent le jeu de Cosmogony
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
@@ -414,6 +417,12 @@ private:
     // 0.13 : Cosmogony (Boson). Lecture sans verrou ni allocation sur le fil audio.
     droz::boson::Lien boson;
     droz::boson::Etat cosmo {};
+    // 0.14 : zone « jeu » de Cosmogony, lue par synchroniser() (fil de l'interface) : on ne recopie que ce qui a change
+    droz::boson::LienJeu lienJeu;
+    droz::boson::Jeu jeuVu {};
+    bool jeuVuValide = false;
+    bool grooveDeCosmo = false;
+    void suivreJeu();
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
     int decalTonal = 0;
     uint64_t presenceMs = 0;           // 0.13 : derniere presence envoyee
