@@ -177,6 +177,14 @@ private:
     Bouton saisieB, sortieB, effacerGrilleB;
     juce::ComboBox dureeSaisie;
     uint32_t versionGrillesVue = 0xffffffffu;
+    // Generation par le moteur de Compost
+    Bouton genererB, quatreSonsB;
+    juce::ComboBox styleCompost, nbAccords;
+    cosmoui::Curseur surprise;
+    juce::String messageCompost;
+    uint64_t graine = 1;
+    std::shared_ptr<std::atomic<bool>> vivant = std::make_shared<std::atomic<bool>> (true);
+    void generer();
     uint32_t versionJournalVue = 0xffffffffu;
     juce::StringArray dernieres;
 

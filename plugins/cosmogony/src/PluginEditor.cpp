@@ -1,4 +1,7 @@
 #include "PluginEditor.h"
+#include "LienCompost.h"
+
+#include <thread>
 
 namespace colours = droz::ui::colours;
 namespace metrics = droz::ui::metrics;
@@ -13,7 +16,7 @@ const juce::Rectangle<int> zoneDrop { 16, 218, 604, 112 };
 const juce::Rectangle<int> zoneEnergie { 16, 340, 604, 326 };
 const juce::Rectangle<int> zoneSnapshots { 636, 92, 348, 300 };
 const juce::Rectangle<int> zonePartie { 636, 402, 348, 264 };
-const juce::Rectangle<int> zoneGrille { 16, 676, 968, 156 };
+const juce::Rectangle<int> zoneGrille { 16, 676, 968, 188 };
 
 /** Couleurs du Drum Sequencer (memes valeurs, meme usage). */
 namespace pal
@@ -659,6 +662,32 @@ Contenu::Contenu (PluginProcessor& p)
     };
     ajouter (effacerGrilleB);
 
+    genererB.setButtonText (fr ("Générer"));
+    genererB.texteOff = genererB.bordOff = colours::accent;
+    genererB.setTooltip (fr ("Le moteur de Compost (de Fx) compose une grille au style choisi, dans le mode de Cosmogony, et la met "
+                             "dans la grille qui joue. Rappuyer = une autre (nouvelle graine)."));
+    genererB.onClick = [this] { generer(); };
+    ajouter (genererB);
+    for (int k = 0; k < cosmo::compostlien::nbStyles; ++k)
+        styleCompost.addItem (fr (cosmo::compostlien::nomsStyles[k]), k + 1);
+    styleCompost.setSelectedId (8, juce::dontSendNotification); // Electro
+    styleCompost.setTooltip (fr ("Le style dont le moteur de Compost a appris les enchaînements."));
+    ajouter (styleCompost);
+    nbAccords.addItemList ({ "4 accords", "8 accords", "16 accords" }, 1);
+    nbAccords.setSelectedId (1, juce::dontSendNotification);
+    nbAccords.setTooltip (fr ("Combien d'accords (chacun dure la durée choisie pour la saisie)."));
+    ajouter (nbAccords);
+    quatreSonsB.setButtonText (fr ("Septièmes"));
+    quatreSonsB.setClickingTogglesState (true);
+    quatreSonsB.setTooltip (fr ("Allumé : des accords de quatre sons (septièmes) quand le style en joue."));
+    ajouter (quatreSonsB);
+    surprise.setRange (0.0, 100.0, 1.0);
+    surprise.setValue (50.0, juce::dontSendNotification);
+    surprise.setDoubleClickReturnValue (true, 50.0);
+    surprise.couleur = pal::bleu;
+    surprise.setTooltip (fr ("Surprise : 0 = l'enchaînement le plus attendu du style, 50 = le style tel qu'il est, 100 = tout ce que le mode permet. Double-clic : 50."));
+    ajouter (surprise);
+
     static const char* aides[] = {
         "Tonalité de tout le live : tonique, mode, transposition. Un changement est armé, puis tombe à la quantification choisie en haut. "
         "Les générateurs Droz qui écoutent Cosmogony la suivent.",
@@ -691,8 +720,54 @@ Contenu::Contenu (PluginProcessor& p)
     startTimerHz (15);
 }
 
+void Contenu::generer()
+{
+    const int style = juce::jmax (0, styleCompost.getSelectedItemIndex());
+    const int modeJoue = processor.modeEntendu.load();
+    static const int nbs[] = { 4, 8, 16 };
+    const int nb = nbs[juce::jlimit (0, 2, nbAccords.getSelectedItemIndex())];
+    const bool quatre = quatreSonsB.getToggleState();
+    const double s = surprise.getValue() / 100.0;
+    const uint64_t g = graine++;
+    const int duree = processor.dureeSaisie.load();
+    const int grille = juce::jlimit (0, cosmo::nbGrilles - 1, processor.grilleVue.load());
+    messageCompost = fr ("Compost compose…");
+    genererB.setEnabled (false);
+    repaint();
+    // Hors du fil de l'interface : le premier appel charge la base de Compost (quelques Mo).
+    std::thread ([this, vie = vivant, style, modeJoue, nb, quatre, s, g, duree, grille]
+    {
+        auto r = cosmo::compostlien::generer (style, modeJoue, nb, quatre, s, g, duree);
+        juce::MessageManager::callAsync ([this, vie, r = std::move (r), grille, style]
+        {
+            if (! vie->load())
+                return;
+            genererB.setEnabled (true);
+            if (! r.erreur.empty())
+            {
+                messageCompost = fr ("Compost : ") + juce::String::fromUTF8 (r.erreur.c_str());
+                repaint();
+                return;
+            }
+            auto gs = processor.grilles();
+            auto& gr = gs[(size_t) grille];
+            gr = cosmo::Grille {};
+            for (const auto& a : r.accords)
+                if (gr.nb < droz::boson::maxPas)
+                    gr.pas[(size_t) gr.nb++] = a;
+            processor.poserGrilles (gs);
+            juce::StringArray noms;
+            for (const auto& c : r.chiffrages)
+                noms.add (juce::String::fromUTF8 (c.c_str()));
+            messageCompost = fr (cosmo::compostlien::nomsStyles[style]) + fr (" : ") + noms.joinIntoString (" ");
+            repaint();
+        });
+    }).detach();
+}
+
 Contenu::~Contenu()
 {
+    *vivant = false;
     setLookAndFeel (nullptr);
 }
 
@@ -826,6 +901,11 @@ void Contenu::paint (juce::Graphics& g)
 
     // Grille
     cadre (g, zoneGrille, fr ("Grille d'accords"));
+    legende (g, "Surprise", zoneGrille.getX() + 556, zoneGrille.getY() + 38, 70);
+    g.setColour (colours::dim);
+    g.setFont (droz::ui::body (12.0f));
+    if (messageCompost.isNotEmpty())
+        g.drawText (messageCompost, zoneGrille.getRight() - 12 - 150, zoneGrille.getY() + 38, 150, metrics::row, juce::Justification::centredRight, true);
 
     // Partie
     cadre (g, zonePartie, "Partie");
@@ -911,7 +991,12 @@ void Contenu::resized()
     dureeSaisie.setBounds (zg.getX() + 554, zg.getY() + 6, 140, r);
     sortieB.setBounds (zg.getX() + 702, zg.getY() + 6, 110, r);
     effacerGrilleB.setBounds (zg.getX() + 820, zg.getY() + 6, 110, r);
-    pasGrille.setBounds (zg.getX() + 12, zg.getY() + 40, zg.getWidth() - 24, zg.getHeight() - 52);
+    genererB.setBounds (zg.getX() + 12, zg.getY() + 38, 120, r);
+    styleCompost.setBounds (zg.getX() + 140, zg.getY() + 38, 140, r);
+    nbAccords.setBounds (zg.getX() + 288, zg.getY() + 38, 120, r);
+    quatreSonsB.setBounds (zg.getX() + 416, zg.getY() + 38, 120, r);
+    surprise.setBounds (zg.getX() + 620, zg.getY() + 38, 170, r);
+    pasGrille.setBounds (zg.getX() + 12, zg.getY() + 72, zg.getWidth() - 24, zg.getHeight() - 84);
     infos[6].setBounds (zg.getRight() - 30, zg.getY() + 8, 20, 20);
 
     const juce::Rectangle<int> zones[] = { zoneTonalite, zoneDrop, zoneEnergie, zoneSnapshots, zonePartie };

@@ -57,7 +57,7 @@ Interface (habillage du Drum Sequencer : memes couleurs, boutons, curseurs, case
 quantification en cases ; Tonalite (12 cases de tonique, mode, transposition) ; Drop (Drop, Annuler, montee,
 respiration, intensite en cases 1-5, phase en cours) ; Energie (curseur general, Rec geste, 8 bus) ; Snapshots (4 x 4) ;
 Partie (type, nom, Lancer, Renommer, en cours, armee, 5 dernieres lignes du journal) ; bouton Journal (tout le journal,
-Copier, Vider). Taille de base 1000 x 860, mise a l'echelle de 50 a 200 %, ratio garde.
+Copier, Vider). Taille de base 1000 x 892, mise a l'echelle de 50 a 200 %, ratio garde.
 
 Partie : un type (Libre, Intro, Couplet, Montee, Drop, Respiration, Pont, Outro) et un nom libre (31 octets). Lancer =
 armee, tombe a la quantification, ou sur l'impact pendant un drop. Renommer = tout de suite. Publiee par Boson.
@@ -71,8 +71,13 @@ commandent rien. Pas a pas : clic sur un pas = son menu, clic sur + = un pas de 
 sa premiere mesure ; une autre grille choisie prend la suite a sa fin. « Fin de grille » = fin de la grille qui joue.
 Sortie MIDI : accords serres autour du do 3, canal 16. L'accord en cours est publie par Boson (grille, pas courant).
 
-A venir : generation des grilles par le moteur de Compost (quand Fx est d'accord), Galaxies (pages de snapshots),
-Dossier de live.
+Generer (accord de Fx, 2026-12-11) : le moteur de progressions de Compost (plugins/compost/moteur, base savoir/,
+utilises tels quels, sans copie) compose une grille au style choisi (12 styles : pop rock, jazz, blues, latin, folk,
+soul et funk, classique, electro, hip-hop, reggae, metal, punk), dans le mode de Cosmogony : 4, 8 ou 16 accords,
+septiemes en option, Surprise 0 a 100 %. Elle remplace la grille qui joue ; rappuyer = une autre graine. Calcul hors
+fil audio et hors fil de l'interface (le premier appel charge la base).
+
+A venir : Galaxies (pages de snapshots), Dossier de live.
 
 Energie par bus (sous les snapshots) : un verrou et un curseur par bus (Kick/Snare, Basse, Hats, Percs, Pads, Accords,
 Leads, FX). Bus verrouille = garde son curseur, ne suit plus l'energie generale ni les drops. Garde dans l'etat et dans les snapshots.

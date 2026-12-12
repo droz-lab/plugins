@@ -140,6 +140,12 @@ int main()
         int n[5] {};
         verifier (h::notes (i7, 0, 0, 0, 48, n) == 4 && n[0] == 48 && n[1] == 52 && n[2] == 55 && n[3] == 59, "I7 en do majeur = do mi sol si");
         verifier (h::notes (i7, 0, 0, 2, 48, n) == 4 && n[0] == 50, "transposition +2 : tout monte");
+        verifier (h::depuisChiffrage ("bVII", 1, a) && a.degre == 7 && a.alteration == -1, "chiffrage bVII en mineur");
+        verifier (h::depuisChiffrage ("V7", 1, a) && a.degre == 5 && a.qualite == h::majeur && (a.ajouts & 1), "chiffrage V7 en mineur (dominante)");
+        verifier (h::depuisChiffrage ("iv", 1, a) && a.degre == 4 && a.qualite == 0, "chiffrage iv en mineur = de la gamme");
+        verifier (h::depuisChiffrage ("V7/ii", 0, a) && a.degre == 6 && a.qualite == h::majeur, "chiffrage V7/ii en majeur = VI majeur");
+        verifier (h::depuisChiffrage ("vii\xc2\xb0", 0, a) && a.degre == 7 && a.qualite == 0, "chiffrage vii° en majeur");
+        verifier (h::depuisChiffrage ("I64", 0, a) && a.degre == 1 && a.ajouts == 0, "chiffrage I64 : renversement ignore");
         char nom[16];
         b::Accord v; v.degre = 5; v.qualite = h::majeur; v.ajouts = 1;
         h::nom (v, 1, nom, sizeof (nom));

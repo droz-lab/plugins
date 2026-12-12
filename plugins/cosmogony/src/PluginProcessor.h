@@ -71,7 +71,7 @@ public:
     static constexpr int canalAccords = 16;
     std::atomic<int> grilleVue { 0 }, grilleArmeeVue { -1 }, pasVue { -1 };
     std::atomic<uint32_t> versionGrillesVue { 0 };
-    static constexpr int baseWidth = 1000, baseHeight = 860; // l'interface se dessine a cette taille, puis a l'echelle
+    static constexpr int baseWidth = 1000, baseHeight = 892; // l'interface se dessine a cette taille, puis a l'echelle
 
     // --- Ce que l'interface affiche (ecrit par le fil audio) ---
     std::atomic<int> phaseDrop { 0 }, snapshotArme { -1 }, snapshotCourant { -1 };

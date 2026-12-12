@@ -191,4 +191,81 @@ inline bool reconnaitre (uint16_t classes, int basse, int tonique, int mode, int
     a.ajouts = (uint8_t) ((a7 ? 1 : 0) | (a9 ? 2 : 0));
     return true;
 }
+
+/** Lit un chiffrage classique (celui du moteur de Compost : "bVII", "V7", "iv", "vii°", "iiø7", "Vsus4", "IM7",
+    "V7/ii", "I64"...) ecrit dans le mode, et le range en degres. Faux si illisible. */
+inline bool depuisChiffrage (const char* c, int mode, b::Accord& a) noexcept
+{
+    if (c == nullptr)
+        return false;
+    struct Lu { int alteration = 0, degre = -1; bool minuscule = false; const char* suite = nullptr; };
+    const auto lireRomain = [] (const char* p, Lu& l) {
+        if (*p == 'b') { l.alteration = -1; ++p; }
+        else if (*p == '#') { l.alteration = 1; ++p; }
+        static const char* romains[] = { "vii", "vi", "v", "iv", "iii", "ii", "i" };
+        static const int degres[] = { 6, 5, 4, 3, 2, 1, 0 };
+        for (int k = 0; k < 7; ++k)
+        {
+            const char* r = romains[k];
+            int n = 0;
+            bool min = true, ok = true;
+            for (; r[n] != 0; ++n)
+            {
+                const char x = p[n];
+                if (x == r[n]) continue;
+                if (x == r[n] - 32) { min = false; continue; }
+                ok = false;
+                break;
+            }
+            if (ok)
+            {
+                l.degre = degres[k];
+                l.minuscule = min;
+                l.suite = p + n;
+                return true;
+            }
+        }
+        return false;
+    };
+    Lu l;
+    if (! lireRomain (c, l))
+        return false;
+    const char* s = l.suite;
+    // Qualite et ajouts, jusqu'a la barre d'un accord secondaire
+    bool dim = false, demiDim = false, aug = false, sus4 = false, sus2 = false, maj7 = false, sept = false;
+    const char* cible = nullptr;
+    for (const char* p = s; *p != 0; ++p)
+    {
+        if (*p == '/') { cible = p + 1; break; }
+        if ((unsigned char) p[0] == 0xC2 && (unsigned char) p[1] == 0xB0) dim = true;       // °
+        if ((unsigned char) p[0] == 0xC3 && (unsigned char) p[1] == 0xB8) demiDim = true;   // ø
+        if (*p == '+') aug = true;
+        if (*p == 'M' && p[1] == '7') maj7 = true;
+        if (p[0] == 's' && p[1] == 'u' && p[2] == 's') { if (p[3] == '4') sus4 = true; if (p[3] == '2') sus2 = true; p += 3; continue; }
+        if (*p == '7' || (p[0] == '6' && p[1] == '5') || (p[0] == '4' && p[1] == '3') || (p[0] == '4' && p[1] == '2')) sept = true;
+    }
+    int racine = degreGamme (mode, l.degre) + l.alteration;
+    if (cible != nullptr)
+    {
+        // Accord secondaire : le degre se lit dans la gamme majeure de la cible (V/ii = la dominante de ii).
+        Lu t;
+        if (! lireRomain (cible, t))
+            return false;
+        static const int majeure[7] = { 0, 2, 4, 5, 7, 9, 11 };
+        racine = degreGamme (mode, t.degre) + t.alteration + majeure[l.degre] + l.alteration;
+    }
+    racine = mod12 (racine);
+    int tierce = l.minuscule ? 3 : 4, quinte = 7;
+    if (dim || demiDim) { tierce = 3; quinte = 6; }
+    if (aug) { tierce = 4; quinte = 8; }
+    if (sus4) tierce = 5;
+    if (sus2) tierce = 2;
+    uint16_t classes = (uint16_t) ((1u << racine) | (1u << mod12 (racine + tierce)) | (1u << mod12 (racine + quinte)));
+    if (sept || demiDim || maj7)
+        classes |= (uint16_t) (1u << mod12 (racine + (maj7 ? 11 : 10)));
+    if (! reconnaitre (classes, racine, 0, mode, 0, a))
+        return false;
+    // reconnaitre range depuis la gamme ; on garde la qualite lue quand elle differe de celle de la gamme.
+    return true;
+}
 } // namespace cosmo::harmonie

@@ -54,3 +54,9 @@
 - Saisie clavier (fil audio) : classes de hauteur du geste, au relache de toutes les notes -> un pas. Sortie MIDI canal 16 (option).
 - Interface : panneau du bas, menu par pas. Etat : GRILLES (pas en texte : degre,alteration,qualite,ajouts,duree,tenu).
 - Pas encore : generation par le moteur de Compost (accord de Fx), grilles dans les snapshots / Galaxies.
+
+## 2026-12-12 : grilles generees par le moteur de Compost
+- Accord de Fx (transmis par Zomban le 2026-12-11) : Cosmogony lie `compost::moteur` et embarque `plugins/compost/savoir/*.json` (environ 10 Mo, surtout les tables de styles) depuis le dossier de Compost, sans rien y modifier. plugin.cmake ajoute la bibliotheque seulement si Compost ne l'a pas deja fait (dossiers parcourus dans l'ordre alphabetique).
+- Pas de deplacement vers libs/ pour l'instant : Fx travaille encore dans plugins/compost, un deplacement ferait des conflits. A proposer avec lui en PR commun: quand il le voudra.
+- `src/LienCompost.cpp` : Demande (profil = style, mode Compost, cases "?", sons, surprise, graine, cadence 1, repetition du style), chiffrages relus en degres par `harmonie::depuisChiffrage` (secondaires V7/ii compris), accords tenus fusionnes.
+- Teste : les 12 styles dans les 8 modes donnent une grille lisible ; meme graine, memes accords.

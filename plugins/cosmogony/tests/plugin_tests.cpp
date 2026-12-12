@@ -1,5 +1,6 @@
 // Tests du plugin entier : commandes MIDI, OSC (UDP local), etat (snapshots, bus, geste). ctest : cosmogony_plugin.
 #include "PluginProcessor.h"
+#include "LienCompost.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -60,6 +61,33 @@ int main()
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (q, 2);
         verifier (q.vuePartie().courante.type == 1 && q.journal().size() == j.size(), "partie et journal recharges");
+    }
+    { // Grille generee par le moteur de Compost : meme graine, memes accords ; depart sur la tonique
+        const auto a = cosmo::compostlien::generer (0, 0, 8, false, 0.5, 7, 16);
+        const auto b2 = cosmo::compostlien::generer (0, 0, 8, false, 0.5, 7, 16);
+        std::printf ("  (Compost, pop rock, majeur, graine 7 :");
+        for (const auto& c : a.chiffrages) std::printf (" %s", c.c_str());
+        std::printf (")%s\n", a.erreur.c_str());
+        verifier (a.erreur.empty() && ! a.accords.empty() && a.accords[0].degre == 1, "Compost : grille generee, depart sur I");
+        bool pareil = a.accords.size() == b2.accords.size();
+        for (size_t i = 0; pareil && i < a.accords.size(); ++i)
+            pareil = a.accords[i].degre == b2.accords[i].degre && a.accords[i].duree == b2.accords[i].duree;
+        verifier (pareil, "Compost : meme graine, memes accords");
+        int total = 0;
+        for (const auto& c : a.accords) total += c.duree;
+        verifier (total == 8 * 16, "Compost : les accords tenus s'allongent, la grille garde sa longueur");
+        bool tous = true;
+        for (int st = 0; st < cosmo::compostlien::nbStyles; ++st)
+            for (int m = 0; m < 8; ++m)
+            {
+                const auto g = cosmo::compostlien::generer (st, m, 4, st % 2 == 1, 0.7, (uint64_t) (st * 8 + m + 1), 16);
+                if (! g.erreur.empty())
+                {
+                    std::printf ("  style %d mode %d : %s\n", st, m, g.erreur.c_str());
+                    tous = false;
+                }
+            }
+        verifier (tous, "Compost : les 12 styles dans les 8 modes donnent une grille lisible");
     }
     { // Saisie au clavier : un accord joue (do mi sol en la mineur) devient le pas III de la grille
         p.saisieClavier = true;
