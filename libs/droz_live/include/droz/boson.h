@@ -100,6 +100,24 @@ inline Evenement presence (Source source, uint64_t instance, int versionCode) no
     return e;
 }
 
+/** Commandes de Cosmogony aux autres plugins (evenement `commande`, numero dans `note`). */
+enum class Commande : uint8_t { aucune = 0, snapshotArme, snapshotTombe };
+
+/** Snapshot arme (les ecouteurs preparent leur memoire) puis tombe (a positionNoires, en noires de l'hote).
+    valeur = Galaxy (0-15), extra = case du snapshot (0-15). Un Drum Sequencer rappelle la memoire de la banque de la
+    Galaxy, a la meme case ; Biocycles prend la partie de la colonne (case % 4). */
+inline Evenement commandeSnapshot (Commande c, int galaxie, int snapshot, double positionNoires) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::commande;
+    e.source = Source::cosmogony;
+    e.note = (uint8_t) c;
+    e.valeur = (uint8_t) (galaxie < 0 ? 0 : (galaxie > 255 ? 255 : galaxie));
+    e.extra = (float) snapshot;
+    e.positionNoires = positionNoires;
+    return e;
+}
+
 /** Ce que Cosmogony sait de qui ecoute : taille fixe, sans allocation. Une instance muette depuis 3 s est oubliee. */
 struct Presences
 {
