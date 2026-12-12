@@ -799,6 +799,22 @@ int main()
         verifier (stable, "fill batteur : deterministe");
     }
 
+    // 0.13 : phrases de montee sur plusieurs mesures, un theme pour toute la montee (A A B A)
+    {
+        bool unites = true, theme = true;
+        for (uint32_t sd = 1; sd < 60; ++sd)
+            for (int nb : { 4, 8, 16, 32 })
+            {
+                const int G = dds::drop::mesuresParUnite (nb);
+                for (int k = 0; k < nb; ++k)
+                    unites = unites && dds::drop::phraseDe (sd, k, nb, 3) == dds::drop::phraseDe (sd, (k / G) * G, nb, 3);
+                if (nb / G >= 3)
+                    theme = theme && dds::drop::phraseDe (sd, 0, nb, 3) == dds::drop::phraseDe (sd, G, nb, 3);
+            }
+        verifier (unites, "montee : une phrase tient toute son unite (2 ou 4 mesures)");
+        verifier (theme, "montee : les deux premieres unites jouent le meme theme");
+    }
+
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
 }
