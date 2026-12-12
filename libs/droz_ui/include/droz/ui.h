@@ -185,32 +185,43 @@ inline juce::Rectangle<int> drawPanel (juce::Graphics& g, juce::Rectangle<int> a
 inline void drawOrbitesLiees (juce::Graphics& g, juce::Rectangle<float> zone, bool allume)
 {
     const auto c = zone.getCentre();
-    const float r = juce::jmin (zone.getWidth(), zone.getHeight()) * 0.5f;
-    const float a = r * 0.62f, b = r * 0.30f, d = r * 0.36f; // demi-axes, decalage des centres
-    const auto teinte = allume ? colours::accent : colours::line;
-    const float trait = juce::jmax (1.2f, r * 0.11f);
-    auto orbite = [&] (float cx, float angle)
+    const float r = juce::jmin (zone.getWidth() * 0.5f, zone.getHeight() * 0.9f);
+    const float a = r * 0.50f, b = r * 0.30f, d = r * 0.30f; // demi-axes, ecart des centres
+    const float inclinaison = -0.30f;
+    const auto teinte = allume ? colours::accent : colours::line.brighter (0.35f);
+    const juce::PathStrokeType trait (juce::jmax (1.2f, r * 0.08f));
+    const auto tourne = juce::AffineTransform::rotation (inclinaison, c.x, c.y);
+    auto orbite = [&] (float cx)
     {
         juce::Path p;
-        p.addEllipse (-a, -b, 2 * a, 2 * b);
-        p.applyTransform (juce::AffineTransform::rotation (angle).translated (cx, c.y));
+        p.addEllipse (cx - a, c.y - b, 2 * a, 2 * b);
+        p.applyTransform (tourne);
         return p;
     };
-    const auto gauche = orbite (c.x - d, -0.5f), droite = orbite (c.x + d, 0.5f);
+    const auto gauche = orbite (c.x - d), droite = orbite (c.x + d);
     g.setColour (teinte);
-    g.strokePath (gauche, juce::PathStrokeType (trait));
-    g.strokePath (droite, juce::PathStrokeType (trait));
-    // les deux anneaux passent l'un dans l'autre : on rouvre la gauche par-dessus la droite en haut
+    g.strokePath (droite, trait);
+    g.strokePath (gauche, trait);
     {
+        // maillons : la droite repasse devant la gauche sur le croisement du bas
         juce::Graphics::ScopedSaveState s (g);
-        g.reduceClipRegion (juce::Rectangle<float> (c.x - r, c.y - r, 2 * r, r).toNearestInt());
-        g.strokePath (gauche, juce::PathStrokeType (trait));
+        juce::Path bas;
+        bas.addRectangle (c.x - d, c.y, 2 * d, b * 1.6f);
+        bas.applyTransform (tourne);
+        g.reduceClipRegion (bas);
+        g.strokePath (droite, trait);
     }
-    // planetes
-    const float pr = juce::jmax (1.5f, r * 0.13f);
+    // une planete sur chaque orbite
+    const float pr = juce::jmax (1.5f, r * 0.10f);
+    auto planete = [&] (float cx, float angle)
+    {
+        juce::Point<float> q (cx + a * std::cos (angle), c.y + b * std::sin (angle));
+        q.applyTransform (tourne);
+        g.fillEllipse (q.x - pr, q.y - pr, 2 * pr, 2 * pr);
+    };
     g.setColour (allume ? colours::text : colours::dim);
-    g.fillEllipse (c.x - d - a * 0.80f - pr, c.y + b * 0.9f - pr, 2 * pr, 2 * pr);
-    g.fillEllipse (c.x + d + a * 0.80f - pr, c.y + b * 0.9f - pr, 2 * pr, 2 * pr);
+    planete (c.x - d, 3.9f);
+    planete (c.x + d, 0.8f);
 }
 
 /** Le voyant Boson : orbites liees + libelle facultatif ; le proprietaire dit s'il est relie (setRelie). */
