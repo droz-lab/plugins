@@ -73,7 +73,7 @@ static_assert (std::is_trivially_copyable_v<Etat>);
 enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc };
 
 /** Ce qui arrive a une date precise (une frappe de kick pour la basse, un fill pour les transitions...). */
-enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande };
+enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence };
 
 struct Evenement
 {
@@ -85,6 +85,113 @@ struct Evenement
     double positionNoires = 0.0;
 };
 static_assert (std::is_trivially_copyable_v<Evenement>);
+
+/** Presence (« Qui ecoute ») : chaque plugin Droz qui ecoute l'envoie environ chaque seconde, depuis processBlock.
+    note = version majeure, valeur = mineure, extra = correctif, positionNoires = identifiant de l'instance. */
+inline Evenement presence (Source source, uint64_t instance, int versionCode) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::presence;
+    e.source = source;
+    e.note = (uint8_t) ((versionCode >> 16) & 0xff);
+    e.valeur = (uint8_t) ((versionCode >> 8) & 0xff);
+    e.extra = (float) (versionCode & 0xff);
+    e.positionNoires = (double) (instance & 0xffffffffffffull); // exact en double (48 bits)
+    return e;
+}
+
+/** Commandes de Cosmogony aux autres plugins (evenement `commande`, numero dans `note`). */
+enum class Commande : uint8_t { aucune = 0, snapshotArme, snapshotTombe };
+
+/** Snapshot arme (les ecouteurs preparent leur memoire) puis tombe (a positionNoires, en noires de l'hote).
+    valeur = Galaxy (0-15), extra = case du snapshot (0-15). Un Drum Sequencer rappelle la memoire de la banque de la
+    Galaxy, a la meme case ; Biocycles prend la partie de la colonne (case % 4). */
+inline Evenement commandeSnapshot (Commande c, int galaxie, int snapshot, double positionNoires) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::commande;
+    e.source = Source::cosmogony;
+    e.note = (uint8_t) c;
+    e.valeur = (uint8_t) (galaxie < 0 ? 0 : (galaxie > 255 ? 255 : galaxie));
+    e.extra = (float) snapshot;
+    e.positionNoires = positionNoires;
+    return e;
+}
+
+/** Ce que Cosmogony sait de qui ecoute : taille fixe, sans allocation. Une instance muette depuis 3 s est oubliee. */
+struct Presences
+{
+    struct Ecouteur
+    {
+        Source source = Source::inconnue;
+        uint64_t instance = 0;
+        int majeur = 0, mineur = 0, correctif = 0;
+        uint64_t vuMs = 0;
+    };
+    static constexpr int maxEcouteurs = 32;
+    std::array<Ecouteur, maxEcouteurs> liste {};
+
+    void noter (const Evenement& e, uint64_t maintenantMs) noexcept
+    {
+        if (e.type != TypeEvenement::presence)
+            return;
+        int libre = -1, vieux = 0;
+        for (int i = 0; i < maxEcouteurs; ++i)
+        {
+            auto& x = liste[(size_t) i];
+            if (x.vuMs != 0 && x.source == e.source && x.instance == (uint64_t) e.positionNoires)
+            {
+                remplir (x, e, maintenantMs);
+                return;
+            }
+            if (x.vuMs == 0 && libre < 0)
+                libre = i;
+            if (x.vuMs < liste[(size_t) vieux].vuMs)
+                vieux = i;
+        }
+        remplir (liste[(size_t) (libre >= 0 ? libre : vieux)], e, maintenantMs);
+    }
+
+    /** Oublie ceux qui se taisent depuis plus de 3 s ; renvoie le nombre de vivants. */
+    int nettoyer (uint64_t maintenantMs) noexcept
+    {
+        int n = 0;
+        for (auto& x : liste)
+        {
+            if (x.vuMs != 0 && maintenantMs > x.vuMs + 3000)
+                x = Ecouteur {};
+            if (x.vuMs != 0)
+                ++n;
+        }
+        return n;
+    }
+
+private:
+    static void remplir (Ecouteur& x, const Evenement& e, uint64_t ms) noexcept
+    {
+        x.source = e.source;
+        x.instance = (uint64_t) e.positionNoires;
+        x.majeur = e.note;
+        x.mineur = e.valeur;
+        x.correctif = (int) e.extra;
+        x.vuMs = ms;
+    }
+};
+
+/** Nom affichable d'une source. */
+inline const char* nomSource (Source s) noexcept
+{
+    switch (s)
+    {
+        case Source::cosmogony: return "Cosmogony";
+        case Source::drumSequencer: return "Drum Sequencer";
+        case Source::biocycles: return "Biocycles";
+        case Source::compost: return "Compost";
+        case Source::touchosc: return "TouchOSC";
+        case Source::inconnue: break;
+    }
+    return "Plugin Droz";
+}
 
 constexpr int tailleAnneau = 256;
 
