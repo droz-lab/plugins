@@ -99,9 +99,6 @@ inline const std::array<InfoZone, nZones>& zones()
     } };
     return z;
 }
-/** Angle de la zone en degres (90 = en haut, sens horaire). */
-inline double angleZone (int i) { return 90.0 - i * 360.0 / (double) nZones; }
-
 // Ordre de la chaine : repetitions d'abord, puis couleur du son, puis decoupe rythmique a la fin.
 inline const std::array<int, nZones>& ordre()
 {
@@ -111,22 +108,101 @@ inline const std::array<int, nZones>& ordre()
 }
 
 constexpr double CENTRE_PROPRE = 0.06, ENTREE = 0.20, PROF_DEBUT = 0.10, PROF_FIN = 0.50, MELANGE = 0.6;
-constexpr double LARGEUR = 2 * PI / (double) nZones;
 
-/** Pour le point (x, y) (0..1, y vers le haut) : dosage k, balayage u (-1..1) de chaque zone ; renvoie la profondeur b. */
+/** Place d'un effet dans la chaine (petit = traite d'abord). */
+inline int rangChaine (int zone)
+{
+    for (int i = 0; i < nZones; ++i)
+        if (ordre()[(size_t) i] == zone) return i;
+    return nZones;
+}
+
+//==============================================================================
+// La configuration : les quartiers du pad, dans l'ordre (sens des aiguilles d'une montre depuis le haut).
+// Chaque quartier joue un des 12 effets ; un effet peut manquer ou revenir plusieurs fois.
+constexpr int maxQuartiers = 16;
+constexpr int maxMemoire = 4; // au plus 4 Stretch et 4 Stutter (ils gardent du son en memoire)
+
+struct Config
+{
+    int n = nZones;
+    std::array<int8_t, maxQuartiers> zone {};
+
+    static Config usine()
+    {
+        Config c;
+        for (int i = 0; i < nZones; ++i) c.zone[(size_t) i] = (int8_t) i;
+        return c;
+    }
+    int compte (Type t) const
+    {
+        int c = 0;
+        for (int i = 0; i < n; ++i) c += zones()[(size_t) zone[(size_t) i]].type == t ? 1 : 0;
+        return c;
+    }
+    /** Le type t peut-il revenir une fois de plus ? */
+    bool place (Type t) const
+    {
+        if (n >= maxQuartiers) return false;
+        if (t == Type::stretch || t == Type::stutter) return compte (t) < maxMemoire;
+        return true;
+    }
+    bool valide() const
+    {
+        if (n < 1 || n > maxQuartiers) return false;
+        for (int i = 0; i < n; ++i)
+            if (zone[(size_t) i] < 0 || zone[(size_t) i] >= nZones) return false;
+        return compte (Type::stretch) <= maxMemoire && compte (Type::stutter) <= maxMemoire;
+    }
+    bool operator== (const Config& o) const
+    {
+        if (n != o.n) return false;
+        for (int i = 0; i < n; ++i)
+            if (zone[(size_t) i] != o.zone[(size_t) i]) return false;
+        return true;
+    }
+    bool operator!= (const Config& o) const { return ! (*this == o); }
+};
+
+/** Angle du quartier i sur n, en degres (90 = en haut, sens horaire). */
+inline double angleQuartier (int i, int n) { return 90.0 - i * 360.0 / (double) n; }
+
+/** Poids d'un quartier a la distance angulaire t (en largeurs de quartier) de son milieu.
+    fondu 0 : bords nets (un seul effet a la fois, un fondu de 6 % du quartier contre les clics) ;
+    0,5 : le fondu d'origine (triangle jusqu'au milieu du voisin) ; 1 : chaque effet deborde jusqu'a deux voisins. */
+inline double poids (double t, double fondu)
+{
+    constexpr double e = 0.03;
+    double plein, portee;
+    if (fondu <= 0.5)
+    {
+        const double s = fondu / 0.5;
+        plein = (0.5 - e) * (1 - s);
+        portee = (0.5 + e) + (0.5 - e) * s;
+    }
+    else
+    {
+        plein = 0;
+        portee = 1 + (fondu - 0.5) * 2;
+    }
+    const double a = clamp ((portee - t) / (portee - plein), 0.0, 1.0);
+    return a > 0 ? std::pow (a, MELANGE) : 0.0;
+}
+
+/** Pour le point (x, y) (0..1, y vers le haut) : dosage k, balayage u (-1..1) de chacun des n quartiers ;
+    renvoie la profondeur b. */
 template <typename K, typename U>
-double carte (double x, double y, K& k, U* u)
+double carte (double x, double y, int n, double fondu, K& k, U* u)
 {
     const double dx = x - 0.5, dy = y - 0.5, r = std::sqrt (dx * dx + dy * dy);
     const double dose = smooth01 ((r - CENTRE_PROPRE) / (ENTREE - CENTRE_PROPRE));
-    const double th = std::atan2 (dy, dx);
-    for (int i = 0; i < nZones; ++i)
+    const double th = std::atan2 (dy, dx), largeur = 2 * PI / (double) n;
+    for (int i = 0; i < n; ++i)
     {
-        double d = th - angleZone (i) * PI / 180.0;
+        double d = th - angleQuartier (i, n) * PI / 180.0;
         d = std::atan2 (std::sin (d), std::cos (d));
-        const double a = std::max (0.0, 1.0 - std::abs (d) / LARGEUR);
-        k[i] = a > 0 ? (float) (std::pow (a, MELANGE) * dose) : 0.0f;
-        if (u != nullptr) (*u)[i] = (float) clamp (-d / LARGEUR, -1.0, 1.0);
+        k[(size_t) i] = (float) (poids (std::abs (d) / largeur, fondu) * dose);
+        if (u != nullptr) (*u)[(size_t) i] = (float) clamp (-d / largeur, -1.0, 1.0);
     }
     return clamp ((r - PROF_DEBUT) / (PROF_FIN - PROF_DEBUT), 0.0, 1.0);
 }
@@ -203,11 +279,15 @@ public:
         cur = &a; old = &b;
         reset();
     }
-    void reset()
+    void reset() { buf.clear(); t = 0; relancer(); }
+    /** Repart de zero en gardant la memoire (rien a vider : c'est sans cout, utilisable dans le fil audio). */
+    void relancer()
     {
-        buf.clear(); t = 0; hasStep = false; lastStep = 0; looping = false; oldActive = false;
+        hasStep = false; lastStep = 0; looping = false; oldActive = false;
         gSm = -1; fadePos = 0; xf = 64; loopStart = 0;
     }
+    /** Hors service : la memoire suit quand meme le son, pour repartir sans rejouer du vieux son. */
+    void ecrire (const float* L, const float* R, int n) { for (int i = 0; i < n; ++i) buf.write (t++, L[i], R[i]); }
 
     void process (float* L, float* R, int n, double beatPos, double spb, const float* k, double rateBeats, double grainHz)
     {
@@ -334,7 +414,11 @@ public:
     static constexpr bool memoire = true;
 
     void prepare (double rate) { sr = rate; buf.allocate ((int) std::ceil (sr * 6)); reset(); }
-    void reset() { buf.clear(); t = 0; hasIdx = false; lastIdx = 0; cur.actif = false; old.actif = false; xo = 0; }
+    void reset() { buf.clear(); t = 0; relancer(); }
+    /** Repart de zero en gardant la memoire (rien a vider : c'est sans cout, utilisable dans le fil audio). */
+    void relancer() { hasIdx = false; lastIdx = 0; cur.actif = false; old.actif = false; xo = 0; }
+    /** Hors service : la memoire suit quand meme le son, pour repartir sans rejouer du vieux son. */
+    void ecrire (const float* L, const float* R, int n) { for (int i = 0; i < n; ++i) buf.write (t++, L[i], R[i]); }
 
     void process (float* L, float* R, int n, double beatPos, double spb, const float* k, double divBeats, double relanceBeats,
                   double hauteur, double jeu, double chute)
@@ -663,10 +747,11 @@ private:
     double sr = 48000, g = 1;
 };
 
+
 //==============================================================================
 /** Le plugin entier : la chaine, la carte, le lissage, la compensation de volume, le limiteur. Aucune latence.
     Le travail se fait par sous-blocs de 32 echantillons cales sur le temps absolu : le resultat ne depend pas
-    de la taille des blocs de l'hote. */
+    de la taille des blocs de l'hote. Tout est reserve dans prepare() pour 16 quartiers. */
 class Moteur
 {
 public:
@@ -675,30 +760,45 @@ public:
     void prepare (double rate)
     {
         sr = rate;
-        stretch.prepare (sr); stretch2.prepare (sr); stutter.prepare (sr); stutter2.prepare (sr);
-        filtre.prepare (sr); disto.prepare (sr); filtreDisto.prepare (sr); delai.prepare (sr); crush.prepare (sr);
-        gate.prepare (sr); gate2.prepare (sr); gate3.prepare (sr);
+        for (auto& p : postes)
+        {
+            p.filtre.prepare (sr); p.disto.prepare (sr); p.filtreDisto.prepare (sr); p.delai.prepare (sr);
+            p.crush.prepare (sr); p.gate.prepare (sr); p.gate3.prepare (sr);
+        }
+        for (auto& s : stretchs) s.prepare (sr);
+        for (auto& s : stutters) s.prepare (sr);
         reset();
     }
 
     void reset()
     {
-        stretch.reset(); stretch2.reset(); stutter.reset(); stutter2.reset(); filtre.reset(); disto.reset();
-        filtreDisto.reset(); delai.reset(); crush.reset(); gate.reset(); gate2.reset(); gate3.reset();
+        if (attente) { cfg = suivante; attente = false; }
+        appliquer (true);
         ppq = 0; pos = 0;
-        xs = px; ys = py; kPrev.fill (0); kTarget.fill (0);
-        mixS = pmix; outS = dbToGain (psortie);
+        xs = px; ys = py; fs = pfondu;
+        kPrev.fill (0); kTarget.fill (0);
+        mixS = pmix; outS = dbToGain (psortie); cfgG = 1;
         msSec = 0; msFx = 0; compDb = 0; compCible = 0;
-        for (auto& r : reg) r = Reglages();
-        for (int z = 0; z < nZones; ++z) reg[(size_t) z] = reglages (z, 0, 0);
+        for (int z = 0; z < maxQuartiers; ++z) reg[(size_t) z] = reglages (cfg.zone[(size_t) z], 0, 0);
     }
 
     void setPoint (double x, double y) { px = x; py = y; }
     void setMix (double m) { pmix = m; }
     void setSortie (double db) { psortie = db; }
+    void setFondu (double f) { pfondu = clamp (f, 0, 1); }
     void setTempo (double b) { bpm = clamp (b, 20, 999); }
     /** Position de l'hote en noires (debut du bloc) : recale la phase des effets rythmiques. */
     void setPpq (double p) { ppq = p; }
+    /** Nouvelle configuration des quartiers. En cours de jeu, l'effet s'efface (20 ms), change, puis revient :
+        pas de clic. Une configuration invalide est ignoree. */
+    void setConfig (const Config& c)
+    {
+        if (! c.valide()) return;
+        if (c == (attente ? suivante : cfg)) return;
+        if (c == cfg) { attente = false; return; }
+        suivante = c;
+        attente = true;
+    }
 
     void process (const float* inL, const float* inR, float* outL, float* outR, int n)
     {
@@ -713,8 +813,9 @@ public:
         }
     }
 
-    float dosage (int z) const { return kPrev[(size_t) z]; }
-    double ouvertureGate3() const { return gate3.ouverture(); }
+    const Config& config() const { return cfg; }
+    float dosage (int q) const { return kPrev[(size_t) q]; }
+    double ouverture (int q) const { return postes[(size_t) q].gate3.ouverture(); }
     double positionNoires() const { return ppq; }
 
     /** Limiteur de securite : rien de non fini, plafond doux a 0 dBFS (n'agit qu'au-dessus de -0,7 dBFS). */
@@ -729,21 +830,79 @@ public:
     bool compense = true; // compensation de volume (coupee seulement pour mesurer les clics)
 
 private:
+    /** Un quartier : ses effets sans grosse memoire, et l'indice de son Stretch ou Stutter dans la reserve. */
+    struct Poste
+    {
+        Filtre filtre;
+        Saturation disto;
+        FiltreDisto filtreDisto;
+        Delai delai;
+        Crush crush;
+        Gate gate;
+        GateLibre gate3;
+        int memoire = -1;
+    };
+
+    /** Prend cfg en compte : reserve, ordre de la chaine, effets remis a neuf. Hors remise a zero complete, un
+        Stretch ou un Stutter de la reserve n'est vide que s'il change de quartier ou d'effet (vider coute cher). */
+    void appliquer (bool tout)
+    {
+        int nStretch = 0, nStutter = 0;
+        std::array<int, maxMemoire> sStretch, sStutter;
+        sStretch.fill (-1); sStutter.fill (-1);
+        for (int q = 0; q < maxQuartiers; ++q)
+        {
+            auto& p = postes[(size_t) q];
+            p.filtre.reset(); p.disto.reset(); p.filtreDisto.reset(); p.delai.reset(); p.crush.reset();
+            p.gate.reset(); p.gate3.reset();
+            p.memoire = -1;
+            if (q >= cfg.n) continue;
+            const auto t = zones()[(size_t) cfg.zone[(size_t) q]].type;
+            const int sert = q * nZones + cfg.zone[(size_t) q];
+            if (t == Type::stretch) { p.memoire = nStretch; sStretch[(size_t) nStretch++] = sert; }
+            if (t == Type::stutter) { p.memoire = nStutter; sStutter[(size_t) nStutter++] = sert; }
+        }
+        for (int i = 0; i < maxMemoire; ++i)
+        {
+            auto& st = stretchs[(size_t) i];
+            auto& su = stutters[(size_t) i];
+            if (tout) { st.reset(); su.reset(); continue; }
+            if (sStretch[(size_t) i] != serviStretch[(size_t) i]) st.relancer();
+            if (sStutter[(size_t) i] != serviStutter[(size_t) i]) su.relancer();
+        }
+        serviStretch = sStretch;
+        serviStutter = sStutter;
+        // la chaine suit la famille de l'effet (repetitions, couleur, decoupe), pas sa place sur le pad
+        for (int q = 0; q < maxQuartiers; ++q) chaine[(size_t) q] = q;
+        std::stable_sort (chaine.begin(), chaine.begin() + cfg.n,
+                          [this] (int a, int b) { return rangChaine (cfg.zone[(size_t) a]) < rangChaine (cfg.zone[(size_t) b]); });
+    }
+
     void nouveauSousBloc()
     {
-        const double a = 1 - std::exp (-(double) SUB / (0.030 * sr));
-        xs += (px - xs) * a; ys += (py - ys) * a;
-        std::array<float, nZones> u {};
-        const double b = carte (xs, ys, kTarget, &u);
-        kTot = 0; kGate = 0;
-        for (int z = 0; z < nZones; ++z)
+        // changement de configuration : on attend que l'effet soit efface (fondu de 4 ms vers le son d'origine)
+        if (attente && cfgG < 1.0e-3)
         {
-            reg[(size_t) z] = reglages (z, u[(size_t) z], b);
-            const float k0 = kPrev[(size_t) z], k1 = kTarget[(size_t) z];
-            for (int i = 0; i < SUB; ++i) kRamp[(size_t) z][(size_t) i] = k0 + (k1 - k0) * (float) (i + 1) / (float) SUB;
-            kPrev[(size_t) z] = k1;
+            cfg = suivante;
+            attente = false;
+            appliquer (false);
+            kPrev.fill (0);
+        }
+        const double a = 1 - std::exp (-(double) SUB / (0.030 * sr));
+        xs += (px - xs) * a; ys += (py - ys) * a; fs += (pfondu - fs) * a;
+        std::array<float, maxQuartiers> u {};
+        kTarget.fill (0);
+        const double b = carte (xs, ys, cfg.n, fs, kTarget, &u);
+        kTot = 0; kGate = 0;
+        for (int q = 0; q < maxQuartiers; ++q)
+        {
+            if (q < cfg.n) reg[(size_t) q] = reglages (cfg.zone[(size_t) q], u[(size_t) q], b);
+            const float k0 = kPrev[(size_t) q], k1 = kTarget[(size_t) q];
+            for (int i = 0; i < SUB; ++i) kRamp[(size_t) q][(size_t) i] = k0 + (k1 - k0) * (float) (i + 1) / (float) SUB;
+            kPrev[(size_t) q] = k1;
+            if (q >= cfg.n) continue;
             kTot += k1;
-            const auto t = zones()[(size_t) z].type;
+            const auto t = zones()[(size_t) cfg.zone[(size_t) q]].type;
             if (t == Type::gate || t == Type::gatelibre) kGate += k1;
         }
         // compensation de volume : cible calculee une fois par sous-bloc
@@ -769,34 +928,34 @@ private:
         float* R = br.data();
         for (int i = 0; i < m; ++i) { L[i] = dl[(size_t) i] = inL[i]; R[i] = dr[(size_t) i] = inR[i]; }
         const double beat = ppq;
-        for (const int z : ordre())
+        for (int i = 0; i < maxMemoire; ++i)
         {
-            const float* k = kRamp[(size_t) z].data() + pos;
-            const auto& s = reg[(size_t) z];
+            if (serviStretch[(size_t) i] < 0) stretchs[(size_t) i].ecrire (L, R, m);
+            if (serviStutter[(size_t) i] < 0) stutters[(size_t) i].ecrire (L, R, m);
+        }
+        for (int j = 0; j < cfg.n; ++j)
+        {
+            const int q = chaine[(size_t) j];
+            auto& p = postes[(size_t) q];
+            const float* k = kRamp[(size_t) q].data() + pos;
+            const auto& s = reg[(size_t) q];
             const bool muet = k[0] == 0.0f && k[m - 1] == 0.0f;
-            switch (z)
+            switch (zones()[(size_t) cfg.zone[(size_t) q]].type)
             {
-                case zStutter: stutter.process (L, R, m, beat, spb, k, s.tranche, 1, s.hauteur, s.jeu, s.chute); break;
-                case zStutter2: stutter2.process (L, R, m, beat, spb, k, s.tranche, 1, s.hauteur, s.jeu, s.chute); break;
-                case zStretch: stretch.process (L, R, m, beat, spb, k, s.rate, s.grain); break;
-                case zStretch2: stretch2.process (L, R, m, beat, spb, k, s.rate, s.grain); break;
-                case zDelai: delai.process (L, R, m, k, s.temps, s.feedback); break;
-                default:
-                    if (muet) break; // sans memoire : rien a faire hors de sa zone
-                    switch (z)
-                    {
-                        case zGate: gate.process (L, R, m, beat, spb, k, s.division, s.motif, s.duree); break;
-                        case zGate2: gate2.process (L, R, m, beat, spb, k, s.division, s.motif, s.duree); break;
-                        case zGate3: gate3.process (L, R, m, k, s.hz, s.derive, s.duree); break;
-                        case zFiltre: filtre.process (L, R, m, k, s.forme, s.ferme, s.reso); break;
-                        case zDisto: disto.process (L, R, m, k, s.drive, s.caractere); break;
-                        case zFiltreDisto: filtreDisto.process (L, R, m, k, s.coupure, s.drive, s.reso); break;
-                        case zCrush: crush.process (L, R, m, k, s.bits, s.rateCrush); break;
-                        default: break;
-                    }
+                case Type::stutter: stutters[(size_t) p.memoire].process (L, R, m, beat, spb, k, s.tranche, 1, s.hauteur, s.jeu, s.chute); break;
+                case Type::stretch: stretchs[(size_t) p.memoire].process (L, R, m, beat, spb, k, s.rate, s.grain); break;
+                case Type::delai: p.delai.process (L, R, m, k, s.temps, s.feedback); break;
+                // sans memoire : rien a faire hors de son quartier
+                case Type::gate: if (! muet) p.gate.process (L, R, m, beat, spb, k, s.division, s.motif, s.duree); break;
+                case Type::gatelibre: if (! muet) p.gate3.process (L, R, m, k, s.hz, s.derive, s.duree); break;
+                case Type::filtre: if (! muet) p.filtre.process (L, R, m, k, s.forme, s.ferme, s.reso); break;
+                case Type::disto: if (! muet) p.disto.process (L, R, m, k, s.drive, s.caractere); break;
+                case Type::filtredisto: if (! muet) p.filtreDisto.process (L, R, m, k, s.coupure, s.drive, s.reso); break;
+                case Type::crush: if (! muet) p.crush.process (L, R, m, k, s.bits, s.rateCrush); break;
             }
         }
         const double gSortie = dbToGain (psortie);
+        const double cfgCible = attente ? 0.0 : 1.0, cfgCoef = 1 - std::exp (-1 / (0.004 * sr));
         for (int i = 0; i < m; ++i)
         {
             const double dL = dl[(size_t) i], dR = dr[(size_t) i];
@@ -806,32 +965,32 @@ private:
             compDb += (compCible - compDb) * compCoef;
             const double c = dbToGain (compDb);
             mixS += (pmix - mixS) * mixCoef;
+            cfgG += (cfgCible - cfgG) * cfgCoef;
             outS += (gSortie - outS) * mixCoef;
             const double wl = L[i] * c, wr = R[i] * c;
-            outL[i] = securite ((dL + (wl - dL) * mixS) * outS);
-            outR[i] = securite ((dR + (wr - dR) * mixS) * outS);
+            const double w = mixS * cfgG;
+            outL[i] = securite ((dL + (wl - dL) * w) * outS);
+            outR[i] = securite ((dR + (wr - dR) * w) * outS);
         }
         ppq += m / spb;
     }
 
     double sr = 48000, bpm = 120, ppq = 0;
-    double px = 0.5, py = 0.5, pmix = 1, psortie = 0;
-    double xs = 0.5, ys = 0.5, mixS = 1, outS = 1;
+    double px = 0.5, py = 0.5, pmix = 1, psortie = 0, pfondu = 0.5;
+    double xs = 0.5, ys = 0.5, fs = 0.5, mixS = 1, outS = 1, cfgG = 1;
     double msSec = 0, msFx = 0, compDb = 0, compCible = 0, compCoef = 0, msCoef = 0, mixCoef = 0, kTot = 0, kGate = 0;
     int pos = 0;
-    std::array<float, nZones> kPrev {}, kTarget {};
-    std::array<std::array<float, SUB>, nZones> kRamp {};
-    std::array<Reglages, nZones> reg {};
+    Config cfg = Config::usine(), suivante = Config::usine();
+    bool attente = false;
+    std::array<int, maxQuartiers> chaine {};
+    std::array<int, maxMemoire> serviStretch {}, serviStutter {}; // quartier * nZones + effet servi par chaque reserve
+    std::array<float, maxQuartiers> kPrev {}, kTarget {};
+    std::array<std::array<float, SUB>, maxQuartiers> kRamp {};
+    std::array<Reglages, maxQuartiers> reg {};
     std::array<float, SUB> bl {}, br {}, dl {}, dr {};
 
-    Stretch stretch, stretch2;
-    Stutter stutter, stutter2;
-    Filtre filtre;
-    Saturation disto;
-    FiltreDisto filtreDisto;
-    Delai delai;
-    Crush crush;
-    Gate gate, gate2;
-    GateLibre gate3;
+    std::array<Poste, maxQuartiers> postes;
+    std::array<Stretch, maxMemoire> stretchs;
+    std::array<Stutter, maxMemoire> stutters;
 };
 } // namespace derive
