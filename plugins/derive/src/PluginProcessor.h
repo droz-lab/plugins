@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 
+
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
@@ -43,10 +44,19 @@ public:
     std::atomic<int> editorWidth { 1000 }, editorHeight { 720 };
 
     // Ce que le visuel lit (jamais de verrou cote audio).
-    std::array<std::atomic<float>, derive::nZones> dosages {};
+    std::array<std::atomic<float>, derive::maxQuartiers> dosages {};
+    std::array<std::atomic<float>, derive::maxQuartiers> ouvertures {}; // Gate 3 de chaque quartier (1 = ouverte)
     std::atomic<double> noires { 0.0 }, tempo { 120.0 };
-    std::atomic<float> ouvertureGate3 { 1.0f };
     std::atomic<bool> sonPresent { false };
+
+    /** Les quartiers du pad (fil de l'interface). Gardes dans l'etat du projet, pas automatisables. */
+    derive::Config getConfig() const;
+    void setConfig (const derive::Config&);
+    /** Monte a chaque changement de configuration (l'interface se redessine). */
+    std::atomic<int> versionConfig { 0 };
+
+    static juce::String configEnTexte (const derive::Config&);
+    static derive::Config configDepuisTexte (const juce::String&);
 
     static constexpr int tailleOnde = 1024;
     /** Copie de la forme d'onde de sortie (mono) : renvoie false si elle n'a pas pu etre lue cette fois. */
@@ -59,6 +69,11 @@ private:
     std::atomic<float>* pY = nullptr;
     std::atomic<float>* pMix = nullptr;
     std::atomic<float>* pSortie = nullptr;
+    std::atomic<float>* pFondu = nullptr;
+
+    derive::Config configPartagee = derive::Config::usine(); // sous verrouConfig
+    mutable juce::SpinLock verrouConfig;
+    int versionAudio = -1; // derniere version lue par le fil audio
 
     derive::Moteur moteur;
     juce::AudioBuffer<float> mono; // entree mono dupliquee, reservee dans prepareToPlay

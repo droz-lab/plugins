@@ -1,6 +1,6 @@
 // Apercu de Derive : capture de la fenetre avec le point dans une zone et du son qui passe, pour voir ce que
 // le visuel fait au son. Compile seulement avec -DDERIVE_APERCU=ON (voir plugin.cmake).
-//   Derive_apercu <entree.wav> <image.png> <x> <y> [secondes=2] [echelle=1]
+//   Derive_apercu <entree.wav> <image.png> <x> <y> [secondes=2] [echelle=1] [quartiers=stretch,gate,...] [fondu=0.5]
 #include "PluginProcessor.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -9,7 +9,7 @@ int main (int argc, char** argv)
 {
     if (argc < 5)
     {
-        std::printf ("usage : Derive_apercu <entree.wav> <image.png> <x> <y> [secondes] [echelle]\n");
+        std::printf ("usage : Derive_apercu <entree.wav> <image.png> <x> <y> [secondes] [echelle] [quartiers] [fondu]\n");
         return 2;
     }
     juce::ScopedJuceInitialiser_GUI gui;
@@ -26,6 +26,8 @@ int main (int argc, char** argv)
     p.setPlayConfigDetails (2, 2, 48000.0, 512);
     p.apvts.getParameter ("x")->setValueNotifyingHost ((float) std::atof (argv[3]));
     p.apvts.getParameter ("y")->setValueNotifyingHost ((float) std::atof (argv[4]));
+    if (argc > 7) p.setConfig (PluginProcessor::configDepuisTexte (juce::String::fromUTF8 (argv[7])));
+    if (argc > 8) p.apvts.getParameter ("fondu")->setValueNotifyingHost ((float) std::atof (argv[8]));
     p.prepareToPlay (48000.0, 512);
     const double secondes = argc > 5 ? std::atof (argv[5]) : 2.0;
     const float echelle = argc > 6 ? (float) std::atof (argv[6]) : 1.0f;

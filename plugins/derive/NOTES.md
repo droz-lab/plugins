@@ -11,16 +11,8 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
 - v0.1.0 : le plugin JUCE est encore la copie du modele (gain). Le son se cherche dans le prototype HTML.
 - 2026-12-09 : prototype 0.1 (`prototype/`). Page jouable publiee en page Claude privee (lien dans la conversation de YoY),
   moteur `prototype/derive-dsp.js`, rendus WAV par `prototype/rendu.js` (node, meme moteur).
-
-## Prochaines versions (demande de YoY, 2026-12-14)
-
-A faire dans une prochaine mise a jour, ne pas oublier. Idee : une config sur mesure, reglee dans le plugin.
-
-- Choisir l'ordre des quartiers (zones) autour du pad.
-- Supprimer des quartiers, en dupliquer d'autres.
-- Regler les fondus entre quartiers : accentuer les chevauchements ou les supprimer completement (bords nets).
-- A prevoir avant de coder : la config doit etre sauvee dans l'etat (`version_etat` 2, l'ancien etat = la config d'usine
-  actuelle), les identifiants de parametres actuels ne bougent pas, et la fiche passe ses questions ouvertes avec YoY.
+- 0.2.0 / 0.2.1 : plugin JUCE (`src/Moteur.h`, traduction du prototype), publie Windows + Linux. 0.2.1 : Gate 3 a 100 %.
+- 0.3.0 : quartiers sur mesure (ordre, doubles, suppressions) et potard Fondu. Voir "Decisions et lecons".
 
 ## Methode : prototype HTML d'abord
 
@@ -31,6 +23,18 @@ A faire dans une prochaine mise a jour, ne pas oublier. Idee : une config sur me
 - Le rendu WAV du prototype servira de reference pour comparer le plugin.
 
 ## Decisions et lecons
+
+- 2026-12-14 (0.3.0) : quartiers sur mesure et Fondu, demandes par YoY ("du controle dans le plugin"). Ce qui a ete fait :
+  la carte (ordre, doubles, suppressions, ajout, Usine) se regle dans la liste ; un potard `fondu` (0 bords nets, 50
+  l'ancien fondu, 100 tres large). Choix : carte gardee dans l'etat (`quartiers` = ids separes par des virgules,
+  `version_etat` 2), pas automatisable ; un changement passe par un fondu de 4 ms. Reserve fixe de 16 postes et de
+  4 Stretch + 4 Stutter, preparee d'avance : rien n'est alloue au changement. Lecon : vider la memoire des Stutter au
+  changement coutait 5 ms a 192 kHz (plus qu'un bloc de 512) ; desormais un Stretch/Stutter hors service continue
+  d'ecrire le son dans sa memoire et "relance" sans la vider. Le pad est refait a chaque changement (la brique
+  commune `PadDerive` prend ses zones a la construction : pas besoin de toucher a `libs/`).
+  Verifie : carte d'usine + Fondu 50 % = 0.2.1 au bit pres ; tests communs 0/0 ; pluginval 5 et 10 (sous Xvfb : sans
+  ecran, pluginval plante au test de l'editeur, ce n'est pas le plugin) ; `Derive_quartiers` 0 echec.
+  Le prototype HTML n'a pas les quartiers : depuis la 0.3.0, le plugin fait foi pour la carte.
 
 - 2026-12-09 : carte polaire. L'angle choisit l'effet (8 zones a 45 degres), la distance au centre dose
   (0 sous 0,06, plein a 0,40). Poids d'une zone = (1 - ecart angulaire / 45 degres)^0,6 : a mi-chemin de deux zones,
