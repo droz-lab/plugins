@@ -12,6 +12,16 @@ Pad XY geant de glitch : on se balade entre des zones d'effets qui se fondent (s
 - 2026-12-09 : prototype 0.1 (`prototype/`). Page jouable publiee en page Claude privee (lien dans la conversation de YoY),
   moteur `prototype/derive-dsp.js`, rendus WAV par `prototype/rendu.js` (node, meme moteur).
 
+## Prochaines versions (demande de YoY, 2026-12-14)
+
+A faire dans une prochaine mise a jour, ne pas oublier. Idee : une config sur mesure, reglee dans le plugin.
+
+- Choisir l'ordre des quartiers (zones) autour du pad.
+- Supprimer des quartiers, en dupliquer d'autres.
+- Regler les fondus entre quartiers : accentuer les chevauchements ou les supprimer completement (bords nets).
+- A prevoir avant de coder : la config doit etre sauvee dans l'etat (`version_etat` 2, l'ancien etat = la config d'usine
+  actuelle), les identifiants de parametres actuels ne bougent pas, et la fiche passe ses questions ouvertes avec YoY.
+
 ## Methode : prototype HTML d'abord
 
 - Le son se regle dans la page (allers-retours rapides), puis on traduit `derive-dsp.js` en C++ classe par classe.
