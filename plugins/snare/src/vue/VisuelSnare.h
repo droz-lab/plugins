@@ -1,0 +1,131 @@
+// Droz Snare : le grand visuel central.
+//   Onglet Son : forme d'onde du resultat (master compris), trait de chaque layer, zones et fondus, tete de lecture.
+//   Onglets Volume / Pitch / Filtre : editeur d'enveloppe du layer choisi, sa forme d'onde en fond.
+#pragma once
+
+#include "vue/Commun.h"
+
+namespace snare::vue
+{
+class VisuelSnare : public droz::ui::Visual,
+                    public juce::FileDragAndDropTarget,
+                    public juce::DragAndDropTarget,
+                    public juce::SettableTooltipClient
+{
+public:
+    explicit VisuelSnare (Contexte& c);
+
+    enum Onglet { son = 0, volume, pitch, filtre };
+    void setOnglet (int o);
+    int onglet() const { return mode; }
+
+    // Outils de l'editeur d'enveloppe (barre au-dessus du visuel)
+    void appliquerForme (int forme);
+    juce::StringArray nomsFormes() const;
+    void copier();
+    void coller();
+    bool peutColler() const;
+    bool aimant = true;          // pitch : demi-tons entiers
+    bool logPitch = true;        // pitch de SYNTH : echelle logarithmique
+    bool lier = false;           // Longueur : etire les trois enveloppes ensemble
+    void debutEtirement();
+    void etirer (float facteur); // depuis le debut d'etirement
+    void finEtirement();
+    void phaseIci();             // SYNTH : verrou de phase sur le point choisi
+    void suitLaNote();           // SYNTH : ce point suit la note (keytrack)
+    int pointChoisi() const { return choisi; }
+    void montrerTout();
+    /** Axe du temps logarithmique (les premieres ms en grand) ou lineaire. */
+    void setLogTemps (bool oui);
+    bool logTemps() const { return vue.log; }
+    /** Suppr dans un onglet d'enveloppe : retire les points choisis (garde au moins un point). */
+    bool supprimerSelection();
+
+    void draw (juce::Graphics& g, juce::Rectangle<float> area, double seconds) override;
+
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+
+    bool isInterestedInFileDrag (const juce::StringArray&) override { return true; }
+    void filesDropped (const juce::StringArray& fichiers, int x, int y) override;
+    bool isInterestedInDragSource (const SourceDetails& d) override;
+    void itemDropped (const SourceDetails& d) override;
+
+    std::function<void()> geste; // appele en fin de geste qui a change le son (ecoute auto)
+
+private:
+    // geometrie
+    juce::Rectangle<float> zoneCourbe() const;
+    juce::Rectangle<float> zoneRegle() const;     // bandeau du haut : la regle, qui sert a naviguer
+    juce::Rectangle<float> zoneEtiquettes() const;
+    juce::Rectangle<float> zoneLecture() const;   // "Defilement : ..." en haut a droite
+
+    // onglet Son
+    void dessinerSon (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu* r);
+    void dessinerParts (juce::Graphics& g, juce::Rectangle<float> a);
+    void dessinerLibre (juce::Graphics& g, juce::Rectangle<float> a);
+    struct Etendue
+    {
+        bool ok = false;
+        float debut = 0.0f, fin = 0.0f, fadeIn = 0.0f, fadeOut = 0.0f;
+    };
+    Etendue etendueLayer (int k) const;
+    Role zoneEn (float tMs) const;
+    /** En mode Parts, un layer qui a un role joue dans sa partie : on regle les fondus croises, pas ses fondus. */
+    bool fondusPropres (int k) const;
+
+    // onglets d'enveloppe
+    void dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu* r);
+    struct Axe
+    {
+        float lo = 0.0f, hi = 1.0f;
+        bool log = false;
+    };
+    Axe axe() const;
+    float yDe (float v, juce::Rectangle<float> a) const;
+    float vDe (float y, juce::Rectangle<float> a) const;
+    juce::String texteValeur (float v) const;
+    float arrondir (float v) const;
+    const Enveloppe& env() const;
+    int pointSous (juce::Point<float> p) const;
+    int segmentSous (juce::Point<float> p) const;
+    float uDe (float v) const;                    // valeur -> hauteur 0..1 sur l'axe
+    float vDeU (float u) const;
+    bool choisiPt (int i) const { return i >= 0 && i < 32 && (selection >> i & 1u) != 0; }
+    void modifierEnv (const std::function<void (Enveloppe&)>& f);
+
+    // gestes
+    enum class Geste { aucun, frontiere, fondu, defil, deplacer, bord, debut, fadeIn, fadeOut, courbeIn, courbeOut, point, courbe,
+                       glisserVue, nav, rectangle };
+    Geste geste_ = Geste::aucun;
+    int gesteIndex = 0;
+    juce::String gesteParam;
+    float valeurDepart = 0.0f, tDepart = 0.0f;
+    int defilDepart = 0;
+    bool aChange = false;
+    void debutParam (const juce::String& id);
+    void reglerParam (float v);
+    void finParam();
+    Geste gesteSous (juce::Point<float> p, const juce::ModifierKeys& m, int& index) const;
+
+    Contexte& ctx;
+    int mode = son;
+    VueTemps vue, vueDepart;
+    int choisi = -1, survol = -1, survolSeg = -1;
+    std::uint32_t selection = 0, selectionDepart = 0; // points choisis (enveloppe), un bit par point
+    Enveloppe base;                                   // enveloppe au debut d'un deplacement de groupe
+    juce::Rectangle<float> cadre;                     // selection au rectangle
+    float hautFondu = 0.0f, finDepart = 0.0f;         // coins bas des fondus : le haut reste en place
+    juce::Point<float> souris { -1.0f, -1.0f };
+    Enveloppe etirementBase[3];
+    static Enveloppe pressePapier;
+    static int pressePapierType;
+    std::shared_ptr<const ResultatApercu> dernier;
+    juce::Rectangle<float> rectDe[3], rectVerrou[3];
+};
+} // namespace snare::vue
