@@ -451,6 +451,22 @@ int main (int argc, char** argv)
                   "compresseur allume et sortie repris, reverb eteinte laissee neutre");
     }
 
+    std::printf ("Bouton Parts : S1, S2, S3 deviennent Attaque, Corps, Queue\n");
+    {
+        auto p = nouveau (sr, 256);
+        for (int k = 0; k < 2; ++k)
+            p->modele->chargerEch (k, snare::Bibliotheque::chargerIntegre (k, p->modele->decodeur).ech, "test");
+        p->modele->setParam ("prt_on", 1.0f);
+        p->modele->preparerParts();
+        auto role = [&] (int k) { return (int) std::lround (p->modele->param (snare::prefixe (k) + "role")); };
+        verifier (role (0) == 1 && role (1) == 2 && role (2) == 3, "roles poses",
+                  juce::String (role (0)) + " " + juce::String (role (1)) + " " + juce::String (role (2)));
+        // des roles existent : un second clic ne les change pas
+        p->modele->setRole (0, snare::Role::queue);
+        p->modele->preparerParts();
+        verifier (role (0) == 3, "roles existants gardes");
+    }
+
     std::printf ("Charge\n");
     {
         auto p = nouveau (sr, 128);

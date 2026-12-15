@@ -17,6 +17,13 @@ VueSnare::VueSnare (ModeleSnare& modele)
 {
     ctx.choisir = [this] (int k) { choisirLayer (k); };
     ctx.deposer = [this] (const juce::String& q, int l, Role r, bool p) { deposer (q, l, r, p); };
+    ctx.majOndes = [this] {
+        ondes.setToggleState (! ctx.ondesCachees, juce::dontSendNotification);
+        for (auto& t : tuiles)
+            if (t != nullptr)
+                t->majEtat();
+        visuel.repaint();
+    };
 
     // barre du haut
     addAndMakeVisible (presetPrec);
@@ -53,6 +60,12 @@ VueSnare::VueSnare (ModeleSnare& modele)
     ab.setTooltip (fr ("Deux versions à comparer : passe de A à B et inversement (la première fois, B part de A)."));
     ab.onClick = [this] { m.basculerAB(); };
     parts.relier (m.apvts, "prt_on");
+    parts.bouton.onClick = [this] {
+        if (! parts.bouton.getToggleState())
+            return;
+        ctx.m.preparerParts();
+        ecouteSiAuto();
+    };
     deGlobal.onClick = [this] {
         m.tirerTout();
         ecouteSiAuto();
@@ -119,6 +132,11 @@ VueSnare::VueSnare (ModeleSnare& modele)
         visuel.logPitch = logB.getToggleState();
         visuel.repaint();
     };
+    ondes.setToggleState (true, juce::dontSendNotification);
+    ondes.onClick = [this] {
+        ctx.ondesCachees = ! ctx.ondesCachees;
+        ctx.majOndes();
+    };
     temps.setClickingTogglesState (true);
     temps.setTooltip (fr ("Axe du temps : linéaire (Lin) ou logarithmique (Log, l'attaque prend plus de place)."));
     temps.onClick = [this] {
@@ -156,7 +174,7 @@ VueSnare::VueSnare (ModeleSnare& modele)
     phaseIci.onClick = [this] { visuel.phaseIci(); };
     suit.setTooltip (fr ("SYNTH, avec Key allumé : le point choisi suit la note jouée (les autres restent fixes)."));
     suit.onClick = [this] { visuel.suitLaNote(); };
-    for (auto* c : std::initializer_list<juce::Component*> { &formes, &copier, &coller, &aimant, &logB, &lier, &longueur, &phaseIci, &suit, &temps })
+    for (auto* c : std::initializer_list<juce::Component*> { &formes, &copier, &coller, &aimant, &logB, &lier, &longueur, &phaseIci, &suit, &temps, &ondes })
         addChildComponent (*c);
 
     visuel.geste = [this] { ecouteSiAuto(); };
@@ -275,6 +293,7 @@ void VueSnare::majOutils()
     phaseIci.setVisible (synthPitch);
     suit.setVisible (synthPitch);
     temps.setVisible (! modeFx);
+    ondes.setVisible (! modeFx);
     resized();
 }
 
@@ -594,6 +613,8 @@ void VueSnare::resized()
         if (temps.isVisible())
         {
             temps.setBounds (b.removeFromRight (44));
+            b.removeFromRight (4);
+            ondes.setBounds (b.removeFromRight (28));
             b.removeFromRight (8);
         }
         // outils a droite ; s'il manque de la place, Log puis Lier puis Aimant se cachent

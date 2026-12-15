@@ -71,6 +71,7 @@ private:
     PanneauDetails details;
 
     // pages et tuiles
+    Icone ondes { Icone::Forme::onde, fr ("Montre ou cache toutes les formes d'onde du visuel (le son ne change pas).") };
     juce::TextButton pages[3];
     PageLayer pageLayer;
     PageFx pageFx;

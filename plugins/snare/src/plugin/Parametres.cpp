@@ -62,7 +62,8 @@ Layout creerLayout()
         if (k != idxSynth)
             ajouterChoix (l, p + "role", n + fr ("Rôle"), { "Libre", "Attaque", "Corps", "Queue" }, 0);
         ajouterFloat (l, p + "vol", n + "Volume", centree (-60.0f, 12.0f, -9.0f), 0.0f, "dB");
-        ajouterFloat (l, p + "pan", n + "Pan", Range (-100.0f, 100.0f, 0.1f), 0.0f, "%");
+        if (k != idxSynth) // SYNTH : mono, au centre
+            ajouterFloat (l, p + "pan", n + "Pan", Range (-100.0f, 100.0f, 0.1f), 0.0f, "%");
         ajouterFloat (l, p + "pitch", n + "Pitch", Range (-24.0f, 24.0f, 0.01f), 0.0f, "st");
         ajouterFloat (l, p + "filtre", n + "Filtre", Range (-100.0f, 100.0f, 0.1f), 0.0f);
         ajouterFloat (l, p + "reso", n + fr ("Résonance"), Range (0.0f, 100.0f, 0.1f), 0.0f, "%");

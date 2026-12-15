@@ -109,6 +109,9 @@ public:
     // Hasard : un de par layer, par partie (Attaque, Corps, Queue) et global
     void tirerLayer (int layer);
     void tirerPartie (Role r);
+    /** Parts vient d'etre allume : si aucun layer n'a encore de role, S1, S2, S3 deviennent Attaque, Corps,
+        Queue (un layer vide est tire au hasard dans la Bibliotheque). Sinon, rien ne change. */
+    void preparerParts();
     void tirerTout();
 
     // Phase

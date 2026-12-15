@@ -88,6 +88,13 @@ VisuelSnare::Etendue VisuelSnare::etendueLayer (int k) const
     return e;
 }
 
+bool VisuelSnare::fondusPropres (int k) const
+{
+    if (k < 0 || k >= nbSamples)
+        return false;
+    return ! (ctx.m.param ("prt_on") > 0.5f && static_cast<int> (std::lround (ctx.m.param (prefixe (k) + "role"))) != 0);
+}
+
 Role VisuelSnare::zoneEn (float t) const
 {
     const auto p = ctx.m.lireParams();
@@ -185,7 +192,7 @@ void VisuelSnare::dessinerSon (juce::Graphics& g, juce::Rectangle<float> a, cons
     g.setColour (colours::line);
     g.fillRect (a.getX(), a.getCentreY(), a.getWidth(), 1.0f);
 
-    if (r != nullptr && ! r->mix.empty())
+    if (r != nullptr && ! r->mix.empty() && ! ctx.ondesCachees)
     {
         // resultat : matiere blanche, discrete
         g.setColour (colours::text.withAlpha (0.22f));
@@ -195,7 +202,7 @@ void VisuelSnare::dessinerSon (juce::Graphics& g, juce::Rectangle<float> a, cons
             for (int k = 0; k < nbLayers; ++k)
             {
                 const bool sel = k == ctx.layer;
-                if (sel != (pass == 1) || r->traces[k].empty())
+                if (sel != (pass == 1) || r->traces[k].empty() || ! ctx.traceVisible (k))
                     continue;
                 g.setColour (couleurLayer (k).withAlpha (sel ? 1.0f : 0.45f));
                 g.strokePath (formeOnde (r->traces[k], r->sr, vue, a), juce::PathStrokeType (sel ? 1.4f : 1.0f));
@@ -207,7 +214,7 @@ void VisuelSnare::dessinerSon (juce::Graphics& g, juce::Rectangle<float> a, cons
             g.drawText (fr ("Crête au plafond : le limiteur de sécurité travaille"), a.reduced (6.0f), juce::Justification::bottomLeft);
         }
     }
-    else
+    else if (r == nullptr || r->mix.empty())
     {
         g.setColour (colours::dim);
         g.setFont (body (13.0f));
@@ -321,6 +328,8 @@ void VisuelSnare::dessinerLibre (juce::Graphics& g, juce::Rectangle<float> a)
     const auto c = couleurLayer (ctx.layer);
     g.setColour (c.withAlpha (0.8f));
     g.drawRect (juce::Rectangle<float> (xa, a.getY(), std::max (2.0f, xb - xa), a.getHeight()), 1.0f);
+    if (! fondusPropres (ctx.layer))
+        return; // Parts : ce sont les fondus croises qui se reglent
     // fondus : du coin du bas au point du haut, avec leur courbe
     const auto pre = prefixe (ctx.layer);
     const float cin = ctx.m.param (pre + "cin") * 0.01f, cout = ctx.m.param (pre + "cout") * 0.01f;
@@ -454,7 +463,7 @@ void VisuelSnare::modifierEnv (const std::function<void (Enveloppe&)>& f)
 void VisuelSnare::dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu* r)
 {
     // forme d'onde du layer en fond
-    if (r != nullptr && ! r->traces[ctx.layer].empty())
+    if (r != nullptr && ! r->traces[ctx.layer].empty() && ctx.traceVisible (ctx.layer))
     {
         g.setColour (colours::line.withAlpha (0.9f));
         g.fillPath (formeOnde (r->traces[ctx.layer], r->sr, vue, a));
@@ -814,7 +823,7 @@ VisuelSnare::Geste VisuelSnare::gesteSous (juce::Point<float> q, const juce::Mod
         return ctx.layer < nbSamples && ctx.m.etat().l[ctx.layer].ech != nullptr ? Geste::defil : Geste::aucun;
 
     // layer choisi : poignees des fondus et des bords (avant les frontieres des parties : on les voit par-dessus)
-    if (ctx.layer < nbSamples)
+    if (ctx.layer < nbSamples && fondusPropres (ctx.layer))
     {
         const auto e = etendueLayer (ctx.layer);
         if (e.ok)

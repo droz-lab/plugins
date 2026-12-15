@@ -21,6 +21,11 @@ struct Contexte
     /** Depot d'un son : `quoi` = chemin de fichier, "biblio:<cle>" ou "export". layer >= 0 : ce layer ;
         layer < 0 : premier layer vide (avec ce role si parRole), sinon on demande lequel remplacer. */
     std::function<void (const juce::String& quoi, int layer, Role role, bool parRole)> deposer;
+    // traces de forme d'onde montrees dans le visuel (affichage seulement, rien ne change dans le son)
+    bool traceCachee[nbLayers] {};
+    bool ondesCachees = false;                   // interrupteur maitre : plus aucune forme d'onde
+    std::function<void()> majOndes;              // a appeler apres un changement : redessine visuel et tuiles
+    bool traceVisible (int k) const { return ! ondesCachees && ! traceCachee[k]; }
 };
 
 inline juce::String nomLayer (int k) { return k == idxSynth ? juce::String ("SYNTH") : "S" + juce::String (k + 1); }
@@ -134,7 +139,7 @@ inline juce::String nomNote (float hz)
 class Icone : public juce::Button
 {
 public:
-    enum class Forme { cadenas, de, precedent, suivant, etoile };
+    enum class Forme { cadenas, de, precedent, suivant, etoile, onde };
     Icone (Forme f, const juce::String& aide) : juce::Button ({}), forme (f)
     {
         setTooltip (aide);
@@ -151,7 +156,10 @@ public:
         using namespace droz::ui;
         const auto z = zone.reduced (1.0f);
         const float a = actif ? 1.0f : 0.35f;
-        const auto teinte = (on ? colours::accent : (survol ? colours::text : colours::dim)).withMultipliedAlpha (a);
+        auto teinte = (on ? colours::accent : (survol ? colours::text : colours::dim)).withMultipliedAlpha (a);
+        if (forme == Forme::onde) // forme d'onde : allumee = trace montree (texte), eteinte = grisee et barree
+            teinte = (on ? (survol ? colours::accent : colours::text) : (survol ? colours::text : colours::dim.withMultipliedAlpha (0.6f)))
+                         .withMultipliedAlpha (a);
         g.setColour (teinte);
         const float s = std::min (z.getWidth(), z.getHeight());
         const auto c = z.getCentre();
@@ -189,6 +197,26 @@ public:
                 p.lineTo (c.x + sens * r.getWidth() * 0.18f, c.y);
                 p.lineTo (c.x - sens * r.getWidth() * 0.18f, c.y + r.getHeight() * 0.32f);
                 g.strokePath (p, juce::PathStrokeType (1.6f));
+                break;
+            }
+            case Forme::onde:
+            {
+                juce::Path p;
+                const int n = 24;
+                for (int i = 0; i <= n; ++i)
+                {
+                    const float u = (float) i / (float) n;
+                    const float env = 1.0f - u * 0.7f;
+                    const float y = c.y - std::sin (u * juce::MathConstants<float>::twoPi * 2.0f) * r.getHeight() * 0.42f * env;
+                    const float x = r.getX() + u * r.getWidth();
+                    if (i == 0)
+                        p.startNewSubPath (x, y);
+                    else
+                        p.lineTo (x, y);
+                }
+                g.strokePath (p, juce::PathStrokeType (1.3f));
+                if (! on)
+                    g.drawLine (r.getX(), r.getBottom(), r.getRight(), r.getY(), 1.3f);
                 break;
             }
             case Forme::etoile:

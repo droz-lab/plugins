@@ -94,8 +94,10 @@ void PageLayer::majLayer()
     for (auto& p : potards)
         removeChildComponent (&p->knob);
     potards.clear();
+    // Decalage et fondus : reglables a la souris dans l'onglet Son (et automatisables), pas de potard ici.
     potards.push_back (potard ("Volume", "Volume du layer, du silence à +12 dB. Double-clic : 0 dB.", " dB"));
-    potards.push_back (potard ("Pan", "Place dans la stéréo. Au centre : rien ne change.", " %"));
+    if (! synth)
+        potards.push_back (potard ("Pan", "Place dans la stéréo. Au centre : rien ne change.", " %"));
     potards.push_back (potard ("Pitch", "Hauteur en demi-tons (les centièmes au clavier : tapez 0.25). Double-clic : 0.", " st"));
     potards.push_back (potard ("Filtre", "Un seul potard : à gauche il assourdit (passe-bas), à droite il affine (passe-haut). "
                                          "Au centre : parfaitement transparent."));
@@ -105,25 +107,15 @@ void PageLayer::majLayer()
         potards.push_back (potard ("Harmoniques", "Ajoute les harmoniques du sinus (détail dans Détails).", " %"));
         potards.push_back (potard ("Phase", "Phase de départ du sinus, 0 à 360°. Fixée au point choisi (onglet Pitch, bouton Phase ici)."));
     }
-    else
-        potards.push_back (potard ("Fondu entrée", "Fondu au début du layer, 0 à 200 ms.", " ms"));
-    potards.push_back (potard ("Fondu sortie", "Fondu à la fin du layer, 0 à 1000 ms.", " ms"));
-    if (! synth)
-        potards.push_back (potard ("Décalage", "Retarde le layer, en ms. Double-clic : 0.", " ms"));
-    const char* ids[] { "vol", "pan", "pitch", "filtre", "sat" };
-    for (int i = 0; i < 5; ++i)
-        potards[(size_t) i]->relier (s, pre + ids[i]);
+    std::vector<juce::String> ids { "vol", "pan", "pitch", "filtre", "sat" };
+    if (synth)
+        ids = { "vol", "pitch", "filtre", "sat" };
+    for (size_t i = 0; i < ids.size(); ++i)
+        potards[i]->relier (s, pre + ids[i]);
     if (synth)
     {
-        potards[5]->relier (s, "syn_harm");
-        potards[6]->relier (s, "syn_phase");
-        potards[7]->relier (s, pre + "fout");
-    }
-    else
-    {
-        potards[5]->relier (s, pre + "fin");
-        potards[6]->relier (s, pre + "fout");
-        potards[7]->relier (s, pre + "decal");
+        potards[4]->relier (s, "syn_harm");
+        potards[5]->relier (s, "syn_phase");
     }
     for (auto& p : potards)
     {
@@ -181,16 +173,18 @@ PanneauDetails::PanneauDetails (Contexte& c) : ctx (c)
             addAndMakeVisible (sl);
             lignes[h].a[i] = std::make_unique<SliderAtt> (s, "syn_h" + juce::String (h + 1) + suf[i], sl);
         }
-    for (auto* sl : { &fin, &decal, &reso })
+    for (auto* sl : { &fin, &fout, &decal, &reso })
     {
         sl->setSliderStyle (juce::Slider::LinearHorizontal);
         sl->setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 20);
         addAndMakeVisible (*sl);
     }
     fin.setTooltip (fr ("Fondu d'entrée de SYNTH, 0 à 200 ms."));
+    fout.setTooltip (fr ("Fondu de sortie de SYNTH, 0 à 1000 ms."));
     decal.setTooltip (fr ("Décalage de SYNTH, en ms."));
     reso.setTooltip (fr ("Résonance du filtre de SYNTH."));
     finA = std::make_unique<SliderAtt> (s, "syn_fin", fin);
+    foutA = std::make_unique<SliderAtt> (s, "syn_fout", fout);
     decalA = std::make_unique<SliderAtt> (s, "syn_decal", decal);
     resoA = std::make_unique<SliderAtt> (s, "syn_reso", reso);
     ok.setTooltip (fr ("Ferme ce panneau."));
@@ -217,10 +211,10 @@ void PanneauDetails::paint (juce::Graphics& g)
     for (int h = 0; h < nbHarmoniques; ++h)
         g.drawText ("H" + juce::String (h + 1), juce::Rectangle<int> (r.getX(), r.getY() + h * 28, 36, 24), juce::Justification::centredLeft);
     const int y = r.getY() + nbHarmoniques * 28 + 6;
-    const int w3 = (r.getWidth() - 40) / 3;
-    const char* noms[] { "FONDU ENTRÉE", "DÉCALAGE", "RÉSONANCE" };
-    for (int i = 0; i < 3; ++i)
-        g.drawText (fr (noms[i]), juce::Rectangle<int> (r.getX() + 40 + i * w3, y, w3, 14), juce::Justification::centredLeft);
+    const int w4 = (r.getWidth() - 40) / 4;
+    const char* noms[] { "FONDU ENTRÉE", "FONDU SORTIE", "DÉCALAGE", "RÉSONANCE" };
+    for (int i = 0; i < 4; ++i)
+        g.drawText (fr (noms[i]), juce::Rectangle<int> (r.getX() + 40 + i * w4, y, w4, 14), juce::Justification::centredLeft);
 }
 
 void PanneauDetails::resized()
@@ -234,10 +228,11 @@ void PanneauDetails::resized()
         for (int i = 0; i < 4; ++i)
             lignes[h].s[i].setBounds (r.getX() + i * w, r.getY() + h * 28, w - 8, 24);
     const int y = r.getY() + nbHarmoniques * 28 + 22;
-    const int w3 = r.getWidth() / 3;
-    fin.setBounds (r.getX(), y, w3 - 8, 24);
-    decal.setBounds (r.getX() + w3, y, w3 - 8, 24);
-    reso.setBounds (r.getX() + 2 * w3, y, w3 - 8, 24);
+    const int w4 = r.getWidth() / 4;
+    fin.setBounds (r.getX(), y, w4 - 8, 24);
+    fout.setBounds (r.getX() + w4, y, w4 - 8, 24);
+    decal.setBounds (r.getX() + 2 * w4, y, w4 - 8, 24);
+    reso.setBounds (r.getX() + 3 * w4, y, w4 - 8, 24);
 }
 
 //==============================================================================

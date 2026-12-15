@@ -86,8 +86,8 @@ private:
     };
     Contexte& ctx;
     Ligne lignes[nbHarmoniques];
-    juce::Slider fin, decal, reso;
-    std::unique_ptr<SliderAtt> finA, decalA, resoA;
+    juce::Slider fin, fout, decal, reso;
+    std::unique_ptr<SliderAtt> finA, foutA, decalA, resoA;
     juce::TextButton ok { "Fermer" };
 };
 

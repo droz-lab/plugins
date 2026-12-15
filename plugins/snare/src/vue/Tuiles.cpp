@@ -17,6 +17,12 @@ TuileLayer::TuileLayer (Contexte& c, int index) : ctx (c), k (index)
     addAndMakeVisible (solo.bouton);
     addAndMakeVisible (verrou);
     addAndMakeVisible (de);
+    addAndMakeVisible (onde);
+    onde.onClick = [this] {
+        ctx.traceCachee[k] = ! ctx.traceCachee[k];
+        if (ctx.majOndes)
+            ctx.majOndes();
+    };
     verrou.onClick = [this] {
         ctx.m.modifier ([this] (EtatUi& x) { x.verrouLayer[k] = ! x.verrouLayer[k]; }, true);
     };
@@ -38,6 +44,8 @@ TuileLayer::TuileLayer (Contexte& c, int index) : ctx (c), k (index)
 void TuileLayer::majEtat()
 {
     verrou.setToggleState (ctx.m.etat().verrouLayer[k], juce::dontSendNotification);
+    onde.setToggleState (ctx.traceVisible (k), juce::dontSendNotification);
+    onde.setEnabled (! ctx.ondesCachees);
     repaint();
 }
 
@@ -48,6 +56,7 @@ void TuileLayer::resized()
     auto tete = r.removeFromTop (18);
     de.setBounds (tete.removeFromRight (18));
     verrou.setBounds (tete.removeFromRight (18));
+    onde.setBounds (tete.removeFromRight (20));
     auto bas = r.removeFromBottom (20);
     solo.bouton.setBounds (bas.removeFromRight (26));
     bas.removeFromRight (3);

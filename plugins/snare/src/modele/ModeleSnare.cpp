@@ -472,6 +472,32 @@ void ModeleSnare::tirerLayer (int k)
     dire (nomLayer (k) + fr (" tiré au hasard : ") + (e.l[k].ech != nullptr ? juce::String (e.l[k].ech->nom) : juce::String()));
 }
 
+void ModeleSnare::preparerParts()
+{
+    if (param ("prt_on") < 0.5f)
+        return;
+    for (int k = 0; k < nbSamples; ++k)
+        if (e.l[k].ech != nullptr && static_cast<int> (std::lround (param (prefixe (k) + "role"))) != 0)
+            return; // des roles existent deja : on les garde
+    toucher();
+    juce::Random r;
+    const Role roles[3] { Role::attaque, Role::corps, Role::queue };
+    int tires = 0;
+    for (int k = 0; k < 3; ++k)
+    {
+        if (e.l[k].ech == nullptr && ! e.verrouLayer[k])
+        {
+            tirer (k, r, bibliotheque.entrees());
+            if (e.l[k].ech != nullptr)
+                ++tires;
+        }
+        setRole (k, roles[k]);
+    }
+    valider();
+    dire (fr ("Parts : S1 = Attaque, S2 = Corps, S3 = Queue")
+          + (tires > 0 ? fr (" (") + juce::String (tires) + fr (" tiré(s) au hasard)") : juce::String()));
+}
+
 void ModeleSnare::tirerPartie (Role role)
 {
     toucher();

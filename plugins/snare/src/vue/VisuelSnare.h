@@ -76,6 +76,8 @@ private:
     };
     Etendue etendueLayer (int k) const;
     Role zoneEn (float tMs) const;
+    /** En mode Parts, un layer qui a un role joue dans sa partie : on regle les fondus croises, pas ses fondus. */
+    bool fondusPropres (int k) const;
 
     // onglets d'enveloppe
     void dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu* r);

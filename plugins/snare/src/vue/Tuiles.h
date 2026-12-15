@@ -42,6 +42,7 @@ private:
     std::unique_ptr<SliderAtt> volAtt;
     Inter mute { "M", fr ("Coupe ce layer.") }, solo { "S", fr ("N'écoute que les layers en solo.") };
     Icone verrou { Icone::Forme::cadenas, fr ("Verrou : les dés ne touchent pas à ce layer.") },
+        onde { Icone::Forme::onde, fr ("Montre ou cache la forme d'onde de ce layer dans le visuel (le son ne change pas).") },
         de { Icone::Forme::de, fr ("Tire ce layer au hasard (un sample de la Bibliothèque).") };
     bool survolDepot = false, glisse = false;
 };
