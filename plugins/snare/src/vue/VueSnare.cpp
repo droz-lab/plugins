@@ -663,7 +663,7 @@ void VueSnare::resized()
     pageFx.setBounds (r);
 
     // pages
-    const int hPage = page == 2 ? std::max (200, r.getHeight() / 2 - 40) : metrics::row + 4 + metrics::knobHeight;
+    const int hPage = page == 2 ? std::max (200, r.getHeight() / 2 - 40) : metrics::row + 4 + metrics::knobHeight + 14; // + 14 : le potard Filtre, plus gros
     auto p = r.removeFromBottom (hPage);
     r.removeFromBottom (6);
     {

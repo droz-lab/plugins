@@ -22,6 +22,7 @@ struct Potard
     }
     droz::ui::Knob knob;
     std::unique_ptr<SliderAtt> att;
+    bool gros = false; // un peu plus grand que les autres (le Filtre), pour le reperer d'un coup d'oeil
 };
 
 /** Interrupteur relie a un parametre (liste a deux choix). */

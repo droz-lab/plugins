@@ -11,10 +11,24 @@ void placerPotards (std::vector<std::unique_ptr<Potard>>& p, juce::Rectangle<int
     const int n = (int) p.size();
     if (n == 0)
         return;
-    const int w = std::min (metrics::knobWidth + metrics::gap, z.getWidth() / n);
-    auto r = z.withSizeKeepingCentre (w * n, std::min (metrics::knobHeight, z.getHeight()));
+    constexpr int plus = 16; // supplement de largeur d'un potard "gros" (il prend aussi toute la hauteur)
+    int nGros = 0;
     for (auto& k : p)
-        k->knob.setBounds (r.removeFromLeft (w).withSizeKeepingCentre (metrics::knobWidth, r.getHeight()));
+        nGros += k->gros ? 1 : 0;
+    const int w = std::min (metrics::knobWidth + metrics::gap, (z.getWidth() - nGros * plus) / n);
+    const int h = std::min (metrics::knobHeight, z.getHeight());
+    auto r = z.withSizeKeepingCentre (w * n + nGros * plus, h);
+    for (auto& k : p)
+    {
+        if (k->gros)
+        {
+            // plus large et plus haut : le cercle grandit, l'etiquette et la valeur gardent leur place
+            k->knob.setBounds (r.removeFromLeft (w + plus).withSizeKeepingCentre (metrics::knobWidth + plus, h)
+                                   .withY (z.getY()).withHeight (z.getHeight()));
+        }
+        else
+            k->knob.setBounds (r.removeFromLeft (w).withSizeKeepingCentre (metrics::knobWidth, r.getHeight()));
+    }
 }
 
 void placerRangee (juce::Rectangle<int> r, std::initializer_list<std::pair<juce::Component*, int>> items)
@@ -101,6 +115,7 @@ void PageLayer::majLayer()
     potards.push_back (potard ("Pitch", "Hauteur en demi-tons (les centièmes au clavier : tapez 0.25). Double-clic : 0.", " st"));
     potards.push_back (potard ("Filtre", "Un seul potard : à gauche il assourdit (passe-bas), à droite il affine (passe-haut). "
                                          "Au centre : parfaitement transparent."));
+    potards.back()->gros = true;
     potards.push_back (potard ("Saturation", "Chaleur puis grain.", " %"));
     if (synth)
     {
