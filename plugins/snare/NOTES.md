@@ -4,11 +4,77 @@ Responsable : yoy
 
 ## But
 
-Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur
+Fabrique des snares : attaque, corps et queue assembles bout a bout ou superposes, plus un sinus (SYNTH) a courbe de
+pitch. Instrument MIDI, sortie stereo, Windows VST3, pour Ableton Live. Brique du futur module snare du Drum Sequencer.
 
 ## Etat
 
-- v0.1.0 : copie du modele (gain).
+- v0.1.0 (15/12/2026) : premiere version complete, en chantier. Moteur 7 layers (S1 a S6 + SYNTH), Parts avec fondus
+  croises a courbe automatique, defilement Ctrl + Maj, enveloppes dessinables (volume, pitch, filtre), alignement de
+  phase, hasard avec verrous, velocite expressive, micro-variations semees, chaine master (transient, EQ, saturation,
+  compresseur, reverb, clipper, sortie + limiteur), export WAV par glisser, Bibliotheque, presets avec leurs samples,
+  annuler / retablir, A / B. Tests communs, tests du moteur et du plugin verts ; pluginval niveau 5 et 10 sous Linux.
+- Pas encore ecoute dans Ableton par yoy : c'est la prochaine etape (voir "A ecouter d'abord" dans MODE-EMPLOI.md).
+
+## Fichiers
+
+- `src/moteur/` : le moteur en C++ pur, sans JUCE (Types, Moteur, Analyse). Teste seul par `tests/moteur_tests.cpp`.
+- `src/master/ChaineMaster.*` : la chaine master (modules CCB Rack compiles depuis `plugins/CCB/ccb-rack/shared`).
+- `src/plugin/Parametres.*` : parametres de l'hote (identifiants stables) et lecture sans verrou.
+- `src/modele/` : ce que l'interface manipule. `ModeleSnare` (etat, annuler, presets, hasard, alignement, export),
+  `Banque` (decodage, FLAC de l'etat), `Bibliotheque` (sons de test, Usine, dossiers), `Apercu` (fil de calcul de
+  l'ecran, meme moteur que le son).
+- `src/vue/` : l'interface, tout en `droz::ui`. `VueSnare` (l'ecran), `VisuelSnare` (visuel central et editeur
+  d'enveloppes), `Pages` (Layer, Master, Jeu, Bibliotheque, Details de SYNTH), `Tuiles` (7 tuiles, export).
+- `outils/sons_test.py` : fabrique les 8 sons de test (synthese pure, seme) dans `sons-test/`, embarques dans le plugin.
+- `tests/plugin_tests.cpp` : tests du plugin entier ; ecrit aussi les rendus WAV et les captures (voir FICHE).
+
+## Integrer le module snare dans un autre plugin (ex. Drum Sequencer)
+
+Rien n'est global : on peut avoir autant de snares que de pistes.
+
+1. Le son seul (fil audio) : `snare::Moteur` (`src/moteur/Moteur.h`), C++ pur.
+   `prepare (sr)`, puis a chaque bloc `setParams (Params)` ; a chaque nouveau modele `setModele (Modele)` (copie de
+   taille fixe, aucune allocation) ; `declencher (OptionsCoup { note, velocite, graine, variations })` a la position
+   voulue dans le bloc (couper le rendu en morceaux), `rendre (L, R, n)` qui AJOUTE dans L et R. `caler()` pose les
+   lissages sans glissement (apres `prepare`). Graine : position de l'hote + decalage, pour un rendu repetable.
+2. Le master : `snare::ChaineMaster` (`prepare (sr, blocMax)`, `caler (reglages)`, `traiter (L, R, n, reglages)`).
+   Latence nulle. Pour un sequenceur, une chaine par piste snare.
+3. Les reglages : soit les parametres de l'hote (`snare::creerLayout()` + `ParamsHote`, prefixes `l1_` ... `mst_`),
+   soit remplir `snare::Params` et `snare::ReglagesMaster` soi-meme.
+4. L'interface : `snare::ModeleSnare (apvts, hote)` + `snare::vue::VueSnare (modele)`. `hote` implemente
+   `snare::Hote` (publier un modele vers le fil audio, frequence, ecouter, auditionner, tete de lecture). Le plugin
+   Snare le fait dans `PluginProcessor` : publication sous `juce::SpinLock`, le fil audio prend avec `ScopedTryLock`
+   et garde l'ancien modele si le verrou est pris. Les samples sont des `shared_ptr` gardes par le modele ; le
+   moteur ne lit que des pointeurs bruts, liberes seulement quand plus aucun coup ne les joue (`generationVue`).
+5. L'etat : `ModeleSnare::versArbre (true)` / `depuisArbre` (samples en FLAC 24 bits dans l'arbre, se rouvre sans
+   les fichiers d'origine). Rendu hors temps reel (export, ecran) : `snare::rendreSnare` (`src/modele/Apercu.h`).
+6. CMake : reprendre les lignes de `plugin.cmake` (sources CCB, `SnareSons`, MP3) et compiler `src/moteur`,
+   `src/master`, `src/modele`, `src/plugin`, `src/vue`.
 
 ## Decisions et lecons
 
+- Export = ecoute = ecran : meme moteur, meme chaine, rendu d'un "premier coup" (velocite 1, sans micro-variation).
+  Trois choses cassaient l'egalite, toutes corrigees et testees :
+  - le compresseur CCB glissait depuis ses reglages d'usine au demarrage : `caler()` pose les reglages et vide les
+    memoires des modules ;
+  - la reverb CCB module ses lignes avec une horloge : modulation coupee (SUPPOSE dans la fiche) ;
+  - le limiteur de securite restait bloque a 1 - 1e-4 apres un coup (arrondi en float) : le retour au repos se
+    termine a 2e-4 pres. Le premier coup et les suivants sont maintenant identiques au bit pres.
+- Defilement : un contenu qui commence au milieu du sample recoit un micro-fondu de 0,75 ms (sinon clic). Le test du
+  defilement compare donc a partir du 40e echantillon.
+- Fondus croises "Auto" : correlation des deux sons sur la zone du fondu, loi g = t / racine(t^2 + (1-t)^2 +
+  2 rho t (1-t)). Verifie : meme sample dans les trois roles = sample d'origine a 6e-8 pres.
+- Mesure de frequence du test SYNTH : moyenne par periode placee au milieu de la periode (sinon biais de 6 a 13 %).
+- Les potards recrees au changement de layer doivent recevoir `sendLookAndFeelChange()` : sinon leur boite de valeur
+  garde le cadre blanc du style JUCE.
+- Ecoute auto : la vue ecoute tous les clics de ses enfants ; si le modele a change pendant le geste, elle rejoue le
+  coup 200 ms apres le relachement (une seule fois par geste).
+- Charge : 9 a 14 % d'un coeur dans le pire cas teste (tout allume, Queues, doubles croches a 180 BPM).
+
+## A faire ensuite
+
+- Ecoute de yoy dans Ableton (Windows) ; regler les exemples a l'oreille.
+- Banque d'usine : yoy depose ses samples dans `Documents/Droz/Snare/Usine/` (rien a recompiler). Aucun sample de
+  yoy n'est dans le depot (public) sans son accord.
+- Si la reverb manque de vie : proposer une modulation calee sur le coup (meme phase a chaque coup).

@@ -38,8 +38,12 @@ Sequencer, donc moteur, chaine master et interface sont separes.
 
 ## Reglages en facade
 
-Page Layer (les 8 potards du layer choisi ; meme rangee pour S1 a S6, prefixes `l1_` a `l6_`, et SYNTH `syn_`).
-Autres pages de 8 au plus : SYNTH, Harmoniques, Master (un sous-onglet par module), Jeu, Bibliotheque.
+Page Layer (les 8 potards du layer choisi ; meme rangee pour S1 a S6, prefixes `l1_` a `l6_`). SYNTH choisi : Volume,
+Pan, Pitch, Filtre, Saturation, Harmoniques (`syn_harm`), Phase (`syn_phase`), Fondu de sortie ; ses harmoniques, son
+fondu d'entree, son decalage et sa resonance sont dans le panneau Details. Autres pages de 8 au plus : Master (un
+sous-onglet par module), Jeu (velocite, micro-variations du layer choisi, resonance, hasard, reference d'alignement),
+Bibliotheque. Frontieres et fondus des Parts (`prt_f1`, `prt_f2`, `prt_x1`, `prt_x2`, courbes `prt_a*`, `prt_c*`) :
+dans le visuel (glisser, clic droit).
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -72,7 +76,8 @@ Autres pages de 8 au plus : SYNTH, Harmoniques, Master (un sous-onglet par modul
 
 - Repliement : saturation des layers et clipper sans surechantillonnage (latence nulle voulue), clipper en ADAA.
   Lecture des samples par interpolation cubique.
-- Charge : moins de 10 % d'un coeur avec 7 layers, master allume et doubles croches a 180 BPM (machine de test).
+- Charge : vise 10 % d'un coeur avec 7 layers, tout le master allume, Queues et doubles croches a 180 BPM ; mesure
+  9 a 14 % sur la machine de test (seuil d'alerte des tests communs : 25 %).
 - Latence nulle. Filtre au centre, saturation a 0, modules master eteints : le layer ressort tel quel.
 - La forme d'onde de l'ecran et l'export WAV sortent du meme moteur que le son, sans micro-variation.
 
@@ -83,8 +88,13 @@ Autres pages de 8 au plus : SYNTH, Harmoniques, Master (un sous-onglet par modul
 - Tests du moteur (ctest `snare_moteur`) : zones muettes hors de leur fenetre, meme sample dans les trois roles =
   sample d'origine, somme des layers Libres, layer Libre insensible aux frontieres, defilement exact,
   realignement de phase (1 ms, polarite), frequence de SYNTH qui suit la courbe, clics, repetabilite de 16 a 2048.
-- Tests du plugin (ctest `snare_plugin`) : ecran et export identiques au son joue, etat rouvert sans le fichier
-  d'origine, charge 7 layers + master.
+- Tests du plugin (ctest `snare_plugin`) : ecran et export identiques au son joue (au bit pres, les trois exemples),
+  premier coup = coups suivants, blocs de 16 a 2048 identiques micro-variations allumees, etat rouvert sans le fichier
+  d'origine, etat et preset illisibles, annuler / retablir (30 etapes et plus), A / B, preset enregistre et recharge a
+  l'identique, des et verrous, aligner annulable, raccourcis clavier, export glisse (WAV 24 bits, sans silence au
+  debut), charge 7 layers + master.
+- Rendus : `DrozSnare_plugin_tests <dossier>` ecrit les trois exemples, sec et traite. Captures :
+  `DrozSnare_plugin_tests captures <dossier>` (3 tailles x 4 onglets).
 
 ## Hors perimetre
 
@@ -103,5 +113,12 @@ tempo, sequenceur, reconstruction par analyse, declenchement par un signal audio
   l'attaque avant ce point ne change pas la phase du corps.
 - SUPPOSE : les 8 sons de test fabriques par synthese sont embarques dans le plugin (dossier "Sons de test" de la
   Bibliotheque) pour que les exemples et le hasard marchent avant la banque d'usine.
-- SUPPOSE : Vocabulaire des potards secondaires (resonance, cents, micro-variations) : sur les pages Layer et Jeu,
-  hors des 8 potards en facade.
+- SUPPOSE : potards secondaires (resonance, micro-variations) sur la page Jeu ; les centiemes du pitch se reglent au
+  clavier dans la valeur du potard Pitch (pas de 0,01 demi-ton).
+- SUPPOSE : la reverb du master tourne sans modulation : avec, le coup exporte et le coup joue different selon le
+  moment (sa modulation suit l'horloge). Moins de "vie" dans la queue, mais export = ecoute.
+- SUPPOSE : "Ecoute auto" allumee par defaut, comme demande ; elle rejoue le coup a la fin de chaque geste qui change
+  le son (relacher un potard, un point, un bouton, un depot).
+- SUPPOSE : un fichier depose sur une zone alors que les six layers sont pris : un menu demande lequel remplacer.
+- SUPPOSE : en fenetre minimale, les boutons Lier et Log de l'editeur d'enveloppe se cachent faute de place (ils
+  reviennent des que la fenetre s'elargit).
