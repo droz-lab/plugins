@@ -1,11 +1,12 @@
-// La fenetre du centre : une seule page, une grille de cartes centree. Par plugin : sa fiche en clair, sa
-// version, un bouton. Au-dessus : recherche par nom, filtres par type, collection, createur et etat. Installe et
+// La fenetre du centre : une seule page, une grille de cartes centree. Par plugin : la capture de son
+// interface, sa fiche en clair, sa version, un bouton. Au-dessus : recherche par nom, filtres par type, collection, createur et etat. Installe et
 // a jour : l'etat en vert. La description entiere en bulle au survol de la carte. Pas de bouton Actualiser : le catalogue se relit quand la fenetre revient devant (ou F5). Habillage : droz::ui uniquement (docs/HABILLAGE.md). Tout travail long passe par un fil a part,
 // un a la fois.
 #pragma once
 
 #include "Moteur.h"
 #include "Systeme.h"
+#include "Vignettes.h"
 
 #include <droz/ui.h>
 #include <juce_data_structures/juce_data_structures.h>
@@ -18,12 +19,15 @@ namespace centre
 namespace ui = droz::ui;
 
 //==============================================================================
-/** Une carte par plugin, tout centre : auteur, nom, fiche, etat, bouton. */
+/** Une carte par plugin, tout centre : capture, auteur, nom, fiche, etat, bouton. */
 class Carte final : public juce::Component,
                     public juce::SettableTooltipClient
 {
 public:
-    static constexpr int hauteur = 208, largeurMin = 288;
+    static constexpr int hauteurTexte = 208, largeurMin = 288;
+    /** La capture prend toute la largeur, en 16:10 ; le texte est dessous. */
+    static int hauteurImage (int largeur) { return largeur * 10 / 16; }
+    static int hauteur (int largeur) { return hauteurImage (largeur) + hauteurTexte; }
 
     std::function<void (const juce::String& nom, bool installer)> surAction;
 
@@ -55,11 +59,20 @@ public:
         repaint();
     }
 
+    /** La capture du plugin. `attendue` : elle est en route, la carte ne dit pas encore qu'il n'y en a pas. */
+    void montrer (const juce::Image& image, bool attendue)
+    {
+        capture = image;
+        captureAttendue = attendue;
+        repaint();
+    }
+
     void paint (juce::Graphics& g) override
     {
-        const auto zone = getLocalBounds();
+        auto zone = getLocalBounds();
         g.setColour (ui::colours::panel);
         g.fillRoundedRectangle (zone.toFloat(), ui::metrics::corner);
+        peindreCapture (g, zone.removeFromTop (hauteurImage (getWidth())));
         const auto dedans = zone.reduced (ui::metrics::margin);
         int y = dedans.getY();
         const auto ligne = [&] (int h) { const auto r = dedans.withY (y).withHeight (h); y += h; return r; };
@@ -127,6 +140,10 @@ public:
         g.setFont (ui::caps (9.0f));
         g.drawText (ui::upper (un), dedans.withTop (dedans.getBottom() - ui::metrics::row - ui::metrics::gap - 12).withHeight (12),
                     juce::Justification::centred, true);
+
+        // Un filet autour : une capture a fond noir se perdrait dans celui de la fenetre.
+        g.setColour (ui::colours::line);
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), ui::metrics::corner, 1.0f);
     }
 
     void resized() override
@@ -172,6 +189,29 @@ public:
     }
 
 private:
+    /** Toute la largeur de la capture, sans deformer : l'en-tete reste entier. Trop haute, elle est coupee en bas ; trop basse, centree. */
+    void peindreCapture (juce::Graphics& g, juce::Rectangle<int> zone) const
+    {
+        const juce::Graphics::ScopedSaveState garde (g);
+        juce::Path cadre; // seuls les coins du haut sont arrondis, comme la carte
+        cadre.addRoundedRectangle ((float) zone.getX(), (float) zone.getY(), (float) zone.getWidth(), (float) zone.getHeight(),
+                                   ui::metrics::corner, ui::metrics::corner, true, true, false, false);
+        g.reduceClipRegion (cadre);
+        g.fillAll (ui::colours::background);
+        if (capture.isValid())
+        {
+            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            const float h = (float) zone.getWidth() * (float) capture.getHeight() / (float) capture.getWidth();
+            g.drawImage (capture, zone.toFloat().withHeight (h).translated (0.0f, juce::jmax (0.0f, ((float) zone.getHeight() - h) * 0.5f)));
+        }
+        else if (! captureAttendue)
+        {
+            g.setColour (ui::colours::dim);
+            g.setFont (ui::caps (9.0f));
+            g.drawText (ui::upper ("pas de capture"), zone, juce::Justification::centred);
+        }
+    }
+
     // L'action refait la grille, donc detruit cette carte : on la lance apres le clic, avec une copie du nom.
     void cliquer (bool installer)
     {
@@ -184,6 +224,8 @@ private:
 
     bool enCours = false, avecCatalogue = true;
     Resultat resultat;
+    juce::Image capture;
+    bool captureAttendue = false;
     juce::TextButton principal, retirer;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Carte)
 };
@@ -247,7 +289,7 @@ public:
     {
         const int gap = ui::metrics::gap;
         const int colonnes = juce::jlimit (1, 4, (largeur + gap) / (Carte::largeurMin + gap));
-        const int largeurCarte = (largeur - (colonnes - 1) * gap) / colonnes;
+        const int largeurCarte = (largeur - (colonnes - 1) * gap) / colonnes, hauteurCarte = Carte::hauteur (largeurCarte);
         int y = 0;
         for (auto* s : sections)
         {
@@ -260,9 +302,9 @@ public:
                 const int rangee = i / colonnes, dansRangee = juce::jmin (colonnes, n - rangee * colonnes);
                 const int largeurRangee = dansRangee * largeurCarte + (dansRangee - 1) * gap;
                 const int x = (largeur - largeurRangee) / 2 + (i % colonnes) * (largeurCarte + gap);
-                s->cartes[i]->setBounds (x, y + rangee * (Carte::hauteur + gap), largeurCarte, Carte::hauteur);
+                s->cartes[i]->setBounds (x, y + rangee * (hauteurCarte + gap), largeurCarte, hauteurCarte);
             }
-            y += ((n + colonnes - 1) / colonnes) * (Carte::hauteur + gap) + 4;
+            y += ((n + colonnes - 1) / colonnes) * (hauteurCarte + gap) + 4;
         }
         return juce::jmax (y, 160);
     }
@@ -344,12 +386,13 @@ public:
 
         setLookAndFeel (&look);
         setWantsKeyboardFocus (true);
-        setSize (1000, 720);
+        setSize (1000, 800);
         recharger();
     }
 
     ~Fenetre() override
     {
+        filImages.removeAllJobs (true, 15000);
         fil.removeAllJobs (true, 15000);
         setLookAndFeel (nullptr);
     }
@@ -547,8 +590,58 @@ private:
         {
             lecture = false;
             derniers.clear();
+            demanderImages();
             reconstruire();
         });
+    }
+
+    /** Les captures arrivent une par une, sur leur propre fil : ni le catalogue ni une installation ne les attendent. */
+    void demanderImages()
+    {
+        juce::StringArray adresses;
+        for (const auto& p : etat.plugins)
+            if (p.image.isNotEmpty())
+                adresses.addIfNotAlreadyThere (p.image);
+        if (! etat.horsLigne)
+            vignettes::menage (moteur.dossierDonnees, adresses);
+        for (const auto& adresse : adresses)
+        {
+            if (images.count (adresse) > 0 || imagesAttendues.contains (adresse))
+                continue;
+            if (options.synchrone)
+            {
+                images[adresse] = vignettes::charger (moteur.source, adresse, moteur.dossierDonnees);
+                continue;
+            }
+            imagesAttendues.add (adresse);
+            filImages.addJob ([moi = juce::Component::SafePointer<Fenetre> (this), adresse, source = moteur.source, donnees = moteur.dossierDonnees]
+            {
+                const auto image = vignettes::charger (source, adresse, donnees);
+                juce::MessageManager::callAsync ([moi, adresse, image]
+                {
+                    if (moi != nullptr)
+                        moi->recevoir (adresse, image);
+                });
+            });
+        }
+    }
+
+    /** Une capture est la, ou a rate : dans ce cas la prochaine lecture du catalogue la redemande. */
+    void recevoir (const juce::String& adresse, const juce::Image& image)
+    {
+        imagesAttendues.removeString (adresse);
+        if (image.isValid())
+            images[adresse] = juce::NativeImageType().convert (image);
+        for (auto* s : grille.sections)
+            for (auto* carte : s->cartes)
+                if (carte->plugin.image == adresse)
+                    illustrer (*carte);
+    }
+
+    void illustrer (Carte& carte) const
+    {
+        const auto trouvee = images.find (carte.plugin.image);
+        carte.montrer (trouvee != images.end() ? trouvee->second : juce::Image(), imagesAttendues.contains (carte.plugin.image));
     }
 
     void agir (juce::String nom, bool installer) // par valeur : reconstruire() detruit les cartes
@@ -724,6 +817,7 @@ private:
                 const auto trouve = derniers.find (p.nom);
                 carte->regler (p, occupes.contains (p.nom), lecture || occupes.contains (p.nom),
                                trouve != derniers.end() ? trouve->second : Resultat(), catalogueLu);
+                illustrer (*carte);
                 carte->surAction = [moi = juce::Component::SafePointer<Fenetre> (this)] (const juce::String& nom, bool installer)
                 {
                     if (moi != nullptr)
@@ -743,6 +837,9 @@ private:
     std::unique_ptr<juce::PropertiesFile> reglages;
     Moteur moteur;            // touche seulement depuis `fil` (ou sur place en mode synchrone)
     juce::ThreadPool fil { 1 };
+    juce::ThreadPool filImages { 3 };            // les captures, sans toucher au moteur
+    std::map<juce::String, juce::Image> images;  // par adresse
+    juce::StringArray imagesAttendues;
     Instantane etat;          // copie pour l'interface
     juce::File dossierAffiche;
     juce::StringArray occupes;

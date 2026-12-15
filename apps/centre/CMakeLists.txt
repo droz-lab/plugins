@@ -15,6 +15,7 @@ target_sources(DrozSoftwareCenter PRIVATE
   src/Main.cpp
   src/Moteur.cpp
   src/Systeme.cpp
+  src/Vignettes.cpp
   src/Essai.cpp)
 target_include_directories(DrozSoftwareCenter PRIVATE src)
 target_compile_definitions(DrozSoftwareCenter PRIVATE

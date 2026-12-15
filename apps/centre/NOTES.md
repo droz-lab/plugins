@@ -10,6 +10,7 @@ Telecharger : `Droz-Software-Center-Setup.exe` sur la [page de l'atelier](https:
 
 ## Etat
 
+- v0.5.0 (demande de YoY, 15/12/2026) : chaque carte montre la capture de l'interface du plugin, en haut, sur toute la largeur. Les images se telechargent a part, sans retenir la fenetre, sont reduites a 800 pixels et gardees sur le disque : elles restent la sans reseau. Plugin sans capture : la carte le dit. Le catalogue gagne un champ, `image`. Fenetre de depart un peu plus haute (1000 x 800).
 - v0.4.0 (demande de Zomban, 11/12/2026) : recherche par nom (Echap efface), filtres par type, collection, createur et etat (installes, pas installes, a mettre a jour). Etat d'une carte : "installe" et la version en vert si a jour (`colours::ok`, ajoute a la charte), orange s'il y a une mise a jour, gris sinon. Au survol d'une carte, une bulle montre la fiche, la description entiere, les reglages, le type, les collections et le createur. Le catalogue gagne trois champs : `famille` (le type : champ `famille` du `plugin.json` s'il existe, ex. "generateur MIDI", sinon "effet audio" ou "instrument"), `collections` (la categorie du dossier, ex. `plugins/CCB/` -> "CCB", plus le champ `collections` du `plugin.json`, ex. `["Live"]`) et `description_complete`. Captures : `centre-bulle.png` et `centre-filtre.png` en plus.
 - v0.3.0 : interface reprise a la charte (tailles de texte, marges et grille de `docs/HABILLAGE.md`). Une grille de cartes centree, tout est symetrique. Plus de bouton Actualiser : le catalogue se relit quand la fenetre revient devant, ou avec F5. "Tout mettre a jour" n'apparait que s'il y a quelque chose a mettre a jour.
 - v0.2.0 : une seule fenetre, plus grande. Chaque plugin montre l'intention et les reglages de sa `FICHE.md`. Icone Droz. L'onglet Atelier, le message a copier et les liens sont retires.
@@ -21,6 +22,7 @@ Telecharger : `Droz-Software-Center-Setup.exe` sur la [page de l'atelier](https:
 |---|---|---|
 | Catalogue | `catalogue.json` sur la page `dernier`, ecrit par `python tools/droz.py catalogue` (`centre.yml`) | plugins publies, plugins a l'essai, PR en attente, fiches a ecrire, message a coller, derniere version de l'appli |
 | Essais | page `dernier`, comme tout le reste, remplie par `essais.yml` apres chaque Verdict vert d'une branche (un push suffit, pas besoin de PR) | un installeur par plugin en chantier, toujours le dernier, et `essais.json` qui dit de quel commit il vient |
+| Captures | publie : `<dossier>.png` de sa Release, deja jointe par `sortie.yml`. Essai : `Apercu-<dossier>-<build>.png` sur la page `dernier`, pose par `centre.yml` depuis le run vert de l'essai | la version ou le build est dans l'adresse, donc une image gardee n'est jamais perimee. `src/Vignettes` les lit et les range dans `%APPDATA%\Droz\SoftwareCenter\vignettes` |
 | Installer | l'appli telecharge l'installeur du plugin (`tools/installeur.iss`) et le lance en silencieux avec `/DIR=<dossier VST3>` | Windows demande les droits a chaque installation (pas de signature de code) |
 | Ce qui est installe | `<Nom>.vst3\Contents\Resources\droz.ini`, pose par l'installeur : `version` et `build` | la verite est sur le disque, pas dans un registre de l'appli. Sans ce fichier : `moduleinfo.json` |
 | Desinstaller | l'appli retire le paquet `.vst3`. Dossier protege : elle se relance avec les droits (`--retirer`) juste pour ce retrait | |
@@ -70,6 +72,8 @@ Monter `version` dans `apps/centre/app.json`, fusionner. `sortie.yml` cree la Re
 - 2026-11-27, Fx. Retour sur la 0.2.0 : symetrique, epure, a la charte. D'ou les cartes centrees, les tailles de texte de la charte (15, 13, 11, 9) et un seul bouton par carte quand c'est possible.
 
 - 2026-12-11, Zomban. Filtres et recherche ne sont pas retenus d'une ouverture a l'autre : a l'ouverture, on voit toujours tout.
+
+- 2026-12-15, YoY. Une image par plugin pour reconnaitre son univers d'un coup d'oeil. C'est la capture automatique du Verdict, pas une image a fournir : pour changer ce qu'on voit sur la carte, changer ce que le plugin montre a l'ouverture.
 
 ## Pas dans cette version
 
