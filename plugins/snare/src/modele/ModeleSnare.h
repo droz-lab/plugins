@@ -30,6 +30,8 @@ public:
     /** Position du dernier coup en secondes, -1 si rien ne joue (tete de lecture orange). */
     virtual double positionCoup() const = 0;
     virtual float reductionLimiteur() const = 0;
+    /** Mesures de la chaine FX pour ses ecrans (nul : pas de mesure). */
+    virtual fx::Mesures* mesuresFx() { return nullptr; }
 };
 
 struct LayerUi
@@ -52,6 +54,7 @@ struct EtatUi
     bool hasardReglages = false;  // false : samples seulement
     float doseHasard = 0.3f;
     bool ecouteAuto = true;
+    fx::Ordre ordreFx = fx::ordreDefaut; // ordre des modules de l'onglet FX
 };
 
 class ModeleSnare : public juce::ChangeBroadcaster,
@@ -73,6 +76,9 @@ public:
     float param (const juce::String& id) const;
     void setParam (const juce::String& id, float valeurReelle);
     Hote& hote() { return h; }
+    /** Ordre des modules FX publie au fil audio (lu sans verrou). */
+    fx::Ordre ordreFx() const noexcept { return ordrePublie.load (std::memory_order_relaxed); }
+    void setOrdreFx (fx::Ordre o);
 
     //==========================================================================
     // Edition. Chaque changement est publie au fil audio et a l'ecran. Un geste de souris = une etape d'annulation.
@@ -168,6 +174,7 @@ private:
     double srPublie = 0.0;
     double dernierChangement = 0.0, derniereInteraction = -1.0e9;
     std::atomic<bool> paramsSales { false };
+    std::atomic<fx::Ordre> ordrePublie { fx::ordreDefaut };
     std::uint64_t generation = 1;
     std::vector<std::pair<EchPtr, std::uint64_t>> enService; // samples publies et la derniere generation qui les a vus
     juce::String texte, preset { "Nouveau" };

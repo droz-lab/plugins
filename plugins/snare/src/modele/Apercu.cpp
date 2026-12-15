@@ -20,6 +20,18 @@ juce::AudioBuffer<float> rendreSnare (const Params& p, const Modele& m, const Re
     c.velocite = 1.0f;
     c.variations = false;
     mot->declencher (c);
+    if (avecMaster)
+    {
+        // retard du limiteur a anticipation : on jette ses premiers echantillons, le coup commence a zero
+        float a[256], b[256];
+        for (int reste = chaine->latence(); reste > 0;)
+        {
+            const int k = std::min (256, reste);
+            mot->rendre (a, b, k);
+            chaine->traiter (a, b, k, r);
+            reste -= k;
+        }
+    }
 
     const int maxi = jusquAuSilence ? static_cast<int> (dureeMaxCoup * sr) : n;
     juce::AudioBuffer<float> out (2, maxi);

@@ -7,16 +7,15 @@ set_target_properties(${cible} PROPERTIES JUCE_EDITOR_WANTS_KEYBOARD_FOCUS TRUE)
 # Samples MP3 (WAV, AIFF et FLAC sont deja lus par JUCE).
 target_compile_definitions(${cible} PUBLIC JUCE_USE_MP3AUDIOFORMAT=1)
 
-# Chaine master : quatre modules du CCB Rack (yoy), compiles tels quels depuis plugins/CCB/ccb-rack/shared,
-# sans leur interface (les panneaux sont faits avec droz::ui). Version de ccb-rack, pas celle de ccb-granular.
+# Onglet FX : la chaine de Patafill (yoy), qui reprend trois modules du CCB Rack (EQ 4 bandes, multibande facon
+# OTT, reverb) et son analyseur de spectre (ecran de l'EQ). Compiles tels quels depuis plugins/CCB/ccb-rack/shared.
 set(snare_ccb "${CMAKE_SOURCE_DIR}/plugins/CCB/ccb-rack/shared")
 target_sources(${cible} PRIVATE
   "${snare_ccb}/dsp/EqProcessor.cpp"
-  "${snare_ccb}/dsp/DistortionProcessor.cpp"
-  "${snare_ccb}/dsp/CompProcessor.cpp"
-  "${snare_ccb}/dsp/CompModels.cpp"
+  "${snare_ccb}/dsp/MultibandProcessor.cpp"
   "${snare_ccb}/dsp/ReverbProcessor.cpp"
-  "${snare_ccb}/dsp/reverb/HallEngine.cpp")
+  "${snare_ccb}/dsp/reverb/HallEngine.cpp"
+  "${snare_ccb}/ui/rack/RackSpectrum.cpp")
 target_include_directories(${cible} PRIVATE "${snare_ccb}")
 
 # Sons de test fabriques par synthese (outils/sons_test.py), embarques : dossier "Sons de test" de la Bibliotheque.

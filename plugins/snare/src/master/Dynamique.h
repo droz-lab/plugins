@@ -334,7 +334,7 @@ public:
         // entiere au repos la somme repart d'une valeur exacte (memes coups, meme son, quel que soit le passe).
         if (std::abs (gRel - mini) < 2.0e-4f)
             gRel = mini;
-        repos = gRel == 1.0f ? repos + 1 : 0;
+        repos = gRel >= 1.0f ? repos + 1 : 0;
 
         // Moyenne glissante de meme longueur.
         const auto k = static_cast<size_t> (ecrit % taille);

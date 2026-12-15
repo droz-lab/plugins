@@ -2,6 +2,7 @@
 // un autre plugin (ex. un sequenceur) peut l'afficher en fournissant son propre snare::Hote.
 #pragma once
 
+#include "vue/PageFx.h"
 #include "vue/Pages.h"
 #include "vue/Tuiles.h"
 #include "vue/VisuelSnare.h"
@@ -25,8 +26,8 @@ public:
 
     // pour les captures et les tests
     void choisirLayer (int k);
-    void montrerOnglet (int o);   // 0 Son, 1 Volume, 2 Pitch, 3 Filtre
-    void montrerPage (int p);     // 0 Layer, 1 Master, 2 Jeu, 3 Bibliotheque
+    void montrerOnglet (int o);   // 0 Son, 1 Volume, 2 Pitch, 3 Filtre, 4 FX
+    void montrerPage (int p);     // 0 Layer, 1 Jeu, 2 Bibliotheque
 
     bool shouldDropFilesWhenDraggedExternally (const juce::DragAndDropTarget::SourceDetails& d, juce::StringArray& files,
                                                bool& canMoveFiles) override;
@@ -60,7 +61,8 @@ private:
     juce::StringArray nomsConnus;
 
     // visuel et ses outils
-    juce::TextButton onglets[4];
+    juce::TextButton onglets[5];
+    bool modeFx = false;
     juce::TextButton formes { "Formes" }, copier { "Copier" }, coller { "Coller" }, aimant { "Aimant" }, logB { "Log" },
         lier { "Lier" }, phaseIci { "Phase ici" }, suit { "Suit la note" };
     juce::Slider longueur { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
@@ -69,9 +71,9 @@ private:
     PanneauDetails details;
 
     // pages et tuiles
-    juce::TextButton pages[4];
+    juce::TextButton pages[3];
     PageLayer pageLayer;
-    PageMaster pageMaster;
+    PageFx pageFx;
     PageJeu pageJeu;
     PageBibliotheque pageBiblio;
     std::unique_ptr<TuileLayer> tuiles[nbLayers];

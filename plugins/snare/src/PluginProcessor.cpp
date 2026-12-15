@@ -5,7 +5,67 @@
 namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
-constexpr int stateVersion = 1;
+constexpr int stateVersion = 2;
+
+/** Etat de la 0.1.0 (version_etat 1) : la chaine master mst_ devient l'onglet FX (fx_). Les modules allumes gardent
+    leurs reglages principaux ; les autres restent neutres. */
+void convertirMaster (juce::ValueTree& state)
+{
+    auto lire = [&state] (const char* id, float& v) {
+        const auto c = state.getChildWithProperty ("id", id);
+        if (! c.isValid())
+            return false;
+        v = static_cast<float> (c.getProperty ("value"));
+        return true;
+    };
+    auto ecrire = [&state] (const char* id, float v) {
+        auto c = state.getChildWithProperty ("id", id);
+        if (! c.isValid())
+        {
+            c = juce::ValueTree ("PARAM");
+            c.setProperty ("id", id, nullptr);
+            state.appendChild (c, nullptr);
+        }
+        c.setProperty ("value", v, nullptr);
+    };
+    auto copier = [&] (const char* ancien, const char* nouveau, float facteur = 1.0f) {
+        float v = 0.0f;
+        if (lire (ancien, v))
+            ecrire (nouveau, v * facteur);
+    };
+    auto allume = [&] (const char* id) {
+        float v = 0.0f;
+        return lire (id, v) && v > 0.5f;
+    };
+    copier ("mst_out", "fx_sortie");
+    if (allume ("mst_tr_on"))
+    {
+        copier ("mst_tr_att", "fx_ts_att");
+        copier ("mst_tr_sus", "fx_ts_main");
+    }
+    if (allume ("mst_eq_on"))
+        for (auto [a, b] : { std::pair { "mst_eq_lc", "fx_eq_lc" }, { "mst_eq_b1f", "fx_eq_b1f" }, { "mst_eq_b1g", "fx_eq_b1g" },
+                             { "mst_eq_b2f", "fx_eq_b2f" }, { "mst_eq_b2g", "fx_eq_b2g" }, { "mst_eq_hc", "fx_eq_hc" } })
+            copier (a, b);
+    if (allume ("mst_cmp_on"))
+    {
+        copier ("mst_cmp_seuil", "fx_cmp_seuil");
+        copier ("mst_cmp_ratio", "fx_cmp_ratio");
+        copier ("mst_cmp_gain", "fx_cmp_gain");
+    }
+    if (allume ("mst_rev_on"))
+    {
+        copier ("mst_rev_decay", "fx_rev_duree");
+        copier ("mst_rev_size", "fx_rev_taille");
+        copier ("mst_rev_mix", "fx_rev_mix");
+        copier ("mst_rev_damp", "fx_rev_amorti");
+        copier ("mst_rev_pre", "fx_rev_pre");
+    }
+    if (allume ("mst_clp_on"))
+        copier ("mst_clp_in", "fx_clp_in");
+    if (allume ("mst_sat_on"))
+        ecrire ("fx_sat_drive", 6.0f);
+}
 } // namespace
 
 PluginProcessor::PluginProcessor()
@@ -16,6 +76,9 @@ PluginProcessor::PluginProcessor()
     hote.lire (params);
     hote.lire (master);
     moteur.setParams (params);
+    chaine.prepare (48000.0, 512);
+    setLatencySamples (chaine.latence());
+    chaine.mesurer (&mesures);
     modele = std::make_unique<snare::ModeleSnare> (apvts, *this);
 }
 
@@ -35,6 +98,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     frequenceCourante.store (sampleRate);
     moteur.prepare (sampleRate);
     chaine.prepare (sampleRate, samplesPerBlock);
+    setLatencySamples (chaine.latence()); // limiteur a anticipation : 1,5 ms, constante
     travail.setSize (2, std::max (64, samplesPerBlock), false, true, false);
     aCaler = true;
     {
@@ -99,6 +163,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     hote.lire (params);
     hote.lire (master);
+    master.ordre = modele->ordreFx();
     moteur.setParams (params);
     if (aCaler)
     {
@@ -218,7 +283,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return; // etat illisible : on garde les reglages courants plutot que de planter
 
     auto state = juce::ValueTree::fromXml (*xml);
-    // version_etat 1 : format actuel.
+    // version_etat 2 : format actuel. 1 (0.1.0) : chaine master mst_, convertie vers l'onglet FX.
+    if (static_cast<int> (state.getProperty ("version_etat", 1)) < 2)
+        convertirMaster (state);
     editorWidth = juce::jlimit (largeurMin, largeurMax, static_cast<int> (state.getProperty ("largeur", 1180)));
     editorHeight = juce::jlimit (hauteurMin, hauteurMax, static_cast<int> (state.getProperty ("hauteur", 820)));
     const auto m = state.getChildWithName ("MODELE").createCopy();

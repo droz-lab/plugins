@@ -1,4 +1,4 @@
-// Droz Snare : les pages sous le visuel (Layer, Master, Jeu, Bibliotheque) et le panneau Details de SYNTH.
+// Droz Snare : les pages sous le visuel (Layer, Jeu, Bibliotheque ; les effets ont leur onglet FX) et le panneau Details de SYNTH.
 // Chaque page : 8 reglages au plus, une rangee de boutons au-dessus.
 #pragma once
 
@@ -89,26 +89,6 @@ private:
     juce::Slider fin, decal, reso;
     std::unique_ptr<SliderAtt> finA, decalA, resoA;
     juce::TextButton ok { "Fermer" };
-};
-
-//==============================================================================
-class PageMaster : public juce::Component
-{
-public:
-    explicit PageMaster (Contexte& c);
-    void majEtat();
-    void resized() override;
-    void paint (juce::Graphics& g) override;
-
-private:
-    void choisirModule (int m);
-    Contexte& ctx;
-    int module = 0;
-    juce::TextButton choix[7];
-    Inter allume { fr ("Allumé"), fr ("Allume ou éteint ce module de la chaîne master.") };
-    juce::ComboBox mode;
-    std::unique_ptr<ComboAtt> modeAtt;
-    std::vector<std::unique_ptr<Potard>> potards;
 };
 
 //==============================================================================

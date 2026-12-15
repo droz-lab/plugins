@@ -88,9 +88,9 @@ int captures (const juce::File& dossier)
     dossier.createDirectory();
     struct Taille { const char* nom; int w, h; };
     const Taille tailles[] { { "min", PluginProcessor::largeurMin, PluginProcessor::hauteurMin }, { "defaut", 1180, 820 }, { "grand", 1800, 1100 } };
-    const char* onglets[] { "son", "volume", "pitch", "filtre" };
+    const char* onglets[] { "son", "volume", "pitch", "filtre", "fx" };
     for (const auto& t : tailles)
-        for (int o = 0; o < 4; ++o)
+        for (int o = 0; o < 5; ++o)
         {
             auto p = nouveau();
             p->modele->chargerExemple (2);
@@ -99,10 +99,10 @@ int captures (const juce::File& dossier)
             std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
             auto& vue = dynamic_cast<PluginEditor&> (*ed).vue();
             vue.choisirLayer (o == 2 ? snare::idxSynth : 1);
-            vue.montrerOnglet (o);
-            vue.montrerPage (o == 0 ? 0 : (o == 1 ? 1 : (o == 2 ? 0 : 2)));
+            vue.montrerPage (o == 1 ? 1 : 0);
             if (std::string (t.nom) == "defaut" && o == 3)
-                vue.montrerPage (3);
+                vue.montrerPage (2);
+            vue.montrerOnglet (o);
             for (int i = 0; i < 40; ++i)
                 juce::Thread::sleep (5);
             p->modele->demanderApercu();
@@ -160,8 +160,10 @@ int main (int argc, char** argv)
         if (a != nullptr && ! a->mix.empty())
         {
             e2 = 0.0;
-            for (size_t i = 0; i < a->mix.size() && offset + (int) i < joue.getNumSamples(); ++i)
-                e2 = std::max (e2, (double) std::abs (a->mix[i] - 0.5f * (joue.getSample (0, offset + (int) i) + joue.getSample (1, offset + (int) i))));
+            // le son joue arrive avec la latence annoncee (limiteur a anticipation) ; l'ecran est deja recale
+            const int o = offset + p->getLatencySamples();
+            for (size_t i = 0; i < a->mix.size() && o + (int) i < joue.getNumSamples(); ++i)
+                e2 = std::max (e2, (double) std::abs (a->mix[i] - 0.5f * (joue.getSample (0, o + (int) i) + joue.getSample (1, o + (int) i))));
         }
         verifier (e2 < 1.0e-4, "  ecran (forme d'onde du resultat)", "ecart " + juce::String (dB (e2), 1) + " dB");
 
@@ -306,10 +308,10 @@ int main (int argc, char** argv)
         m.chargerExemple (2);
         m.modifier ([] (snare::EtatUi& x) { x.verrouLayer[1] = true; x.hasardReglages = true; x.doseHasard = 1.0f; }, true);
         const auto s2 = m.etat().l[1].ech;
-        const float sortie = m.param ("mst_out");
+        const float sortie = m.param ("fx_sortie");
         for (int t = 0; t < 5; ++t)
             m.tirerTout();
-        verifier (m.etat().l[1].ech == s2 && m.param ("mst_out") == sortie, "les des respectent les verrous et la sortie");
+        verifier (m.etat().l[1].ech == s2 && m.param ("fx_sortie") == sortie, "les des respectent les verrous et la sortie");
 
         // aligner : rien d'absurde, annulable
         m.chargerExemple (1);
@@ -331,11 +333,11 @@ int main (int argc, char** argv)
         std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
         auto& vue = dynamic_cast<PluginEditor&> (*ed).vue();
         for (int k = 0; k < snare::nbLayers; ++k)
-            for (int o = 0; o < 4; ++o)
+            for (int o = 0; o < 5; ++o)
             {
                 vue.choisirLayer (k);
                 vue.montrerOnglet (o);
-                vue.montrerPage (o);
+                vue.montrerPage (o % 3);
                 juce::Image img (juce::Image::ARGB, ed->getWidth(), ed->getHeight(), true);
                 juce::Graphics g (img);
                 ed->paintEntireComponent (g, false);
@@ -373,6 +375,82 @@ int main (int argc, char** argv)
                   "glisser l'export : WAV 24 bits a la frequence du projet, qui commence tout de suite");
     }
 
+    std::printf ("Onglet FX : chaque module s'entend, et s'eteint\n");
+    {
+        auto p = nouveau (sr, 256);
+        p->modele->chargerExemple (0);
+        auto regler = [&p] (const char* id, float v) {
+            auto* q = p->apvts.getParameter (id);
+            q->setValueNotifyingHost (q->convertTo0to1 (v));
+        };
+        const auto neutre = p->modele->rendreExport();
+        const int n0 = neutre.getNumSamples();
+        // un reglage par module, comme quand on tire un point de son ecran ; puis le meme module eteint
+        const std::tuple<const char*, const char*, float> cas[] {
+            { "fx_ts_on", "fx_ts_att", 80.0f }, { "fx_eq_on", "fx_eq_b1g", 9.0f }, { "fx_cmp_on", "fx_cmp_ratio", 8.0f },
+            { "fx_ott_on", "fx_ott_mix", 80.0f }, { "fx_sat_on", "fx_sat_drive", 18.0f }, { "fx_rev_on", "fx_rev_mix", 40.0f },
+            { "fx_haas_on", "fx_haas_ret", 8.0f }, { "fx_clp_on", "fx_clp_in", 12.0f }, { "fx_tilt_on", "fx_tilt", 5.0f },
+            { "fx_lim_on", "fx_lim_seuil", -9.0f } };
+        bool toutEntendu = true, toutEteint = true;
+        juce::String detail;
+        for (auto [on, id, v] : cas)
+        {
+            regler (on, 1.0f);
+            regler (id, v);
+            const auto avec = p->modele->rendreExport();
+            const int n = std::min (n0, avec.getNumSamples());
+            const double e = ecartMax (neutre, 0, avec, 0, n);
+            regler (on, 0.0f);
+            const auto eteint = p->modele->rendreExport();
+            const double e0 = ecartMax (neutre, 0, eteint, 0, std::min (n0, eteint.getNumSamples()));
+            regler (on, p->apvts.getParameter (on)->getDefaultValue() > 0.5f ? 1.0f : 0.0f);
+            regler (id, p->apvts.getParameter (id)->convertFrom0to1 (p->apvts.getParameter (id)->getDefaultValue()));
+            detail << id << " " << juce::String (dB (e), 0) << " ";
+            toutEntendu = toutEntendu && dB (e) > -30.0;
+            // limiteur eteint : il reste une securite a 0 dBFS au lieu du plafond a -0,3 dB, le son peut differer
+            // l'EQ du CCB Rack, meme a plat, colore a peine (-45 dB) : tolerance -40 dB
+            if (juce::String (on) != "fx_lim_on" && e0 >= 1.0e-2)
+            {
+                toutEteint = false;
+                detail << "(eteint : " << juce::String (dB (e0), 0) << ") ";
+            }
+        }
+        verifier (toutEntendu, "chaque module change le son exporte", detail);
+        verifier (toutEteint, "module eteint = son d'origine");
+        // l'ordre des modules change le son (saturation avant / apres la reverb) et revient avec Annuler
+        regler ("fx_sat_drive", 18.0f);
+        regler ("fx_rev_mix", 40.0f);
+        const auto a = p->modele->rendreExport();
+        p->modele->toucher();
+        p->modele->setOrdreFx (snare::fx::faireOrdre ({ 0, 1, 2, 3, 5, 4, 8, 6, 7 }));
+        const auto b = p->modele->rendreExport();
+        const double eo = ecartMax (a, 0, b, 0, std::min (a.getNumSamples(), b.getNumSamples()));
+        p->modele->annuler();
+        verifier (dB (eo) > -40.0 && p->modele->ordreFx() == snare::fx::ordreDefaut, "deplacer un module change le son, et s'annule",
+                  "ecart " + juce::String (dB (eo), 1) + " dB");
+    }
+
+    std::printf ("Etat de la 0.1.0 (chaine master mst_) converti\n");
+    {
+        auto p = nouveau (sr, 256);
+        auto etat = p->apvts.copyState();
+        etat.setProperty ("version_etat", 1, nullptr);
+        for (auto [id, v] : { std::pair { "mst_cmp_on", 1.0f }, { "mst_cmp_ratio", 6.0f }, { "mst_out", -4.0f }, { "mst_rev_on", 0.0f },
+                              { "mst_rev_mix", 50.0f } })
+        {
+            juce::ValueTree c ("PARAM");
+            c.setProperty ("id", id, nullptr);
+            c.setProperty ("value", v, nullptr);
+            etat.appendChild (c, nullptr);
+        }
+        juce::MemoryBlock mb;
+        juce::AudioProcessor::copyXmlToBinary (*etat.createXml(), mb);
+        p->setStateInformation (mb.getData(), static_cast<int> (mb.getSize()));
+        verifier (std::abs (p->modele->param ("fx_cmp_ratio") - 6.0f) < 0.01f && std::abs (p->modele->param ("fx_sortie") + 4.0f) < 0.01f
+                      && p->modele->param ("fx_rev_mix") < 0.01f,
+                  "compresseur allume et sortie repris, reverb eteinte laissee neutre");
+    }
+
     std::printf ("Charge\n");
     {
         auto p = nouveau (sr, 128);
@@ -380,8 +458,15 @@ int main (int argc, char** argv)
         for (int k = 0; k < snare::nbSamples; ++k)
             if (p->modele->etat().l[k].ech == nullptr)
                 p->modele->chargerEch (k, snare::Bibliotheque::chargerIntegre (k, p->modele->decodeur).ech, "test");
-        for (auto id : { "mst_tr_on", "mst_eq_on", "mst_sat_on", "mst_cmp_on", "mst_rev_on", "mst_clp_on", "jeu_queues" })
-            p->apvts.getParameter (id)->setValueNotifyingHost (1.0f);
+        // toute la chaine FX au travail (modules allumes par defaut, ici sortis du neutre)
+        for (auto [id, v] : std::initializer_list<std::pair<const char*, float>> {
+                 { "jeu_queues", 1.0f }, { "fx_ts_att", 40.0f }, { "fx_eq_b1g", 4.0f }, { "fx_cmp_ratio", 4.0f },
+                 { "fx_ott_on", 1.0f }, { "fx_ott_mix", 60.0f }, { "fx_clp_on", 1.0f }, { "fx_sat_drive", 12.0f }, { "fx_rev_mix", 25.0f }, { "fx_haas_ret", 3.0f },
+                 { "fx_tilt", 2.0f }, { "fx_clp_in", 6.0f }, { "fx_lim_seuil", -3.0f } })
+        {
+            auto* q = p->apvts.getParameter (id);
+            q->setValueNotifyingHost (q->convertTo0to1 (v));
+        }
         // doubles-croches a 180 BPM pendant 10 s, blocs de 128
         const int n = static_cast<int> (sr * 10.0), bloc = 128, pas = static_cast<int> (sr * 60.0 / 180.0 / 4.0);
         juce::AudioBuffer<float> b (2, bloc);

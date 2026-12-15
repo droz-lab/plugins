@@ -49,6 +49,7 @@ public:
     void auditionner (snare::EchPtr e) override;
     double positionCoup() const override { return posCoup.load(); }
     float reductionLimiteur() const override { return chaine.reductionDb(); }
+    snare::fx::Mesures* mesuresFx() override { return &mesures; }
 
     juce::AudioProcessorValueTreeState apvts;
     std::unique_ptr<snare::ModeleSnare> modele;
@@ -62,6 +63,7 @@ private:
     snare::ParamsHote hote;
     snare::Moteur moteur;
     snare::ChaineMaster chaine;
+    snare::fx::Mesures mesures;
     snare::Params params;
     snare::ReglagesMaster master;
 

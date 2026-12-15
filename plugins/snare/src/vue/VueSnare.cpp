@@ -7,12 +7,12 @@ using namespace droz::ui;
 namespace
 {
 double maintenant() { return juce::Time::getMillisecondCounterHiRes(); }
-const char* nomsOnglets[] { "Son", "Volume", "Pitch", "Filtre" };
-const char* nomsPages[] { "Layer", "Master", "Jeu", "Bibliothèque" };
+const char* nomsOnglets[] { "Son", "Volume", "Pitch", "Filtre", "FX" };
+const char* nomsPages[] { "Layer", "Jeu", "Bibliothèque" };
 } // namespace
 
 VueSnare::VueSnare (ModeleSnare& modele)
-    : m (modele), ctx (modele), exportWav (ctx), visuel (ctx), details (ctx), pageLayer (ctx), pageMaster (ctx), pageJeu (ctx),
+    : m (modele), ctx (modele), exportWav (ctx), visuel (ctx), details (ctx), pageLayer (ctx), pageFx (ctx), pageJeu (ctx),
       pageBiblio (ctx)
 {
     ctx.choisir = [this] (int k) { choisirLayer (k); };
@@ -78,8 +78,9 @@ VueSnare::VueSnare (ModeleSnare& modele)
     // onglets du visuel et outils de l'editeur
     const char* aidesOnglets[] { "Forme d'onde du coup et de chaque layer, zones et fondus.", "Enveloppe de volume du layer choisi.",
                                  "Enveloppe de pitch du layer choisi (SYNTH : en Hz et en notes).",
-                                 "Enveloppe du filtre du layer choisi (elle s'ajoute au potard Filtre)." };
-    for (int i = 0; i < 4; ++i)
+                                 "Enveloppe du filtre du layer choisi (elle s'ajoute au potard Filtre).",
+                                 "Chaîne d'effets sur le coup entier (reprise de Patafill) : un écran par module, à attraper." };
+    for (int i = 0; i < 5; ++i)
     {
         onglets[i].setButtonText (fr (nomsOnglets[i]));
         onglets[i].setRadioGroupId (11);
@@ -162,9 +163,9 @@ VueSnare::VueSnare (ModeleSnare& modele)
     };
 
     // pages
-    const char* aidesPages[] { "Réglages du layer choisi.", "Chaîne d'effets sur le coup entier.",
-                               "Vélocité, micro-variations, hasard, alignement.", "Samples : sons de test, Usine, vos dossiers." };
-    for (int i = 0; i < 4; ++i)
+    const char* aidesPages[] { "Réglages du layer choisi.", "Vélocité, micro-variations, hasard, alignement.",
+                               "Samples : sons de test, Usine, vos dossiers." };
+    for (int i = 0; i < 3; ++i)
     {
         pages[i].setButtonText (fr (nomsPages[i]));
         pages[i].setRadioGroupId (12);
@@ -178,7 +179,7 @@ VueSnare::VueSnare (ModeleSnare& modele)
     }
     pages[0].setToggleState (true, juce::dontSendNotification);
     addAndMakeVisible (pageLayer);
-    addChildComponent (pageMaster);
+    addChildComponent (pageFx);
     addChildComponent (pageJeu);
     addChildComponent (pageBiblio);
 
@@ -225,36 +226,44 @@ void VueSnare::choisirLayer (int k)
 
 void VueSnare::montrerOnglet (int o)
 {
-    o = std::clamp (o, 0, 3);
+    o = std::clamp (o, 0, 4);
     onglets[o].setToggleState (true, juce::dontSendNotification);
-    visuel.setOnglet (o);
-    majOutils();
+    modeFx = o == 4;
+    // FX : la chaine prend toute la place entre les onglets et les tuiles
+    pageFx.setVisible (modeFx);
+    visuel.setVisible (! modeFx);
+    for (auto& b : pages)
+        b.setVisible (! modeFx);
+    if (modeFx)
+        details.setVisible (false);
+    else
+        visuel.setOnglet (o);
+    montrerPage (page);
 }
 
 void VueSnare::montrerPage (int p)
 {
-    page = std::clamp (p, 0, 3);
+    page = std::clamp (p, 0, 2);
     pages[page].setToggleState (true, juce::dontSendNotification);
-    pageLayer.setVisible (page == 0);
-    pageMaster.setVisible (page == 1);
-    pageJeu.setVisible (page == 2);
-    pageBiblio.setVisible (page == 3);
-    if (page == 3)
+    pageLayer.setVisible (! modeFx && page == 0);
+    pageJeu.setVisible (! modeFx && page == 1);
+    pageBiblio.setVisible (! modeFx && page == 2);
+    if (page == 2)
         pageBiblio.rafraichir();
-    resized();
+    majOutils();
 }
 
 void VueSnare::majOutils()
 {
     const int o = visuel.onglet();
-    const bool env = o != VisuelSnare::son;
-    const bool synthPitch = o == VisuelSnare::pitch && ctx.layer == idxSynth;
+    const bool env = ! modeFx && o != VisuelSnare::son;
+    const bool synthPitch = ! modeFx && o == VisuelSnare::pitch && ctx.layer == idxSynth;
     formes.setVisible (env);
     copier.setVisible (env);
     coller.setVisible (env);
     lier.setVisible (env);
     longueur.setVisible (env);
-    aimant.setVisible (o == VisuelSnare::pitch);
+    aimant.setVisible (! modeFx && o == VisuelSnare::pitch);
     logB.setVisible (synthPitch);
     phaseIci.setVisible (synthPitch);
     suit.setVisible (synthPitch);
@@ -296,7 +305,7 @@ void VueSnare::majEtat()
         messageDepuis = maintenant();
     }
     pageLayer.majEtat();
-    pageMaster.majEtat();
+    pageFx.majEtat();
     pageJeu.majEtat();
     for (auto& t : tuiles)
         t->majEtat();
@@ -313,8 +322,6 @@ void VueSnare::timerCallback()
             t->repaint();
         exportWav.repaint();
     }
-    if (page == 1)
-        pageMaster.repaint();
     // le message s'efface au bout de 6 s
     if (messageAffiche.isNotEmpty() && maintenant() - messageDepuis > 6000.0)
         repaint (getLocalBounds().removeFromBottom (metrics::footer));
@@ -617,8 +624,10 @@ void VueSnare::resized()
         }
     }
 
+    pageFx.setBounds (r);
+
     // pages
-    const int hPage = page == 3 ? std::max (200, r.getHeight() / 2 - 40) : metrics::row + 4 + metrics::knobHeight;
+    const int hPage = page == 2 ? std::max (200, r.getHeight() / 2 - 40) : metrics::row + 4 + metrics::knobHeight;
     auto p = r.removeFromBottom (hPage);
     r.removeFromBottom (6);
     {
@@ -630,7 +639,7 @@ void VueSnare::resized()
         }
     }
     r.removeFromBottom (10);
-    for (juce::Component* c : { (juce::Component*) &pageLayer, (juce::Component*) &pageMaster, (juce::Component*) &pageJeu,
+    for (juce::Component* c : { (juce::Component*) &pageLayer, (juce::Component*) &pageJeu,
                                 (juce::Component*) &pageBiblio })
         c->setBounds (p);
 

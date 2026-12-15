@@ -70,6 +70,7 @@ ReglagesMaster ModeleSnare::lireMaster() const
 {
     ReglagesMaster r;
     params.lire (r);
+    r.ordre = e.ordreFx;
     return r;
 }
 
@@ -147,6 +148,7 @@ void ModeleSnare::publier()
     srPublie = sr;
     if (p.parts && (p.autoCourbe[0] || p.autoCourbe[1]))
         Moteur::mesurerRho (p, m, sr);
+    ordrePublie.store (e.ordreFx, std::memory_order_relaxed);
     h.publier (m);
     if (apercuActif)
         calcul.demander (p, m, lireMaster(), sr, std::move (retenus));
@@ -356,6 +358,13 @@ void ModeleSnare::viderLayer (int k)
         x.l[k].source = {};
     }, true);
     dire (nomLayer (k) + fr (" vidé"));
+}
+
+void ModeleSnare::setOrdreFx (fx::Ordre o)
+{
+    if (! fx::ordreValide (o))
+        return;
+    modifier ([o] (EtatUi& x) { x.ordreFx = o; }, true);
 }
 
 void ModeleSnare::setRole (int k, Role r)
@@ -752,17 +761,17 @@ void ModeleSnare::chargerExemple (int k)
         setParam ("l4_vol", -10.0f);
         setParam ("l4_filtre", 40.0f);
         setParam ("syn_vol", -5.0f);
-        setParam ("mst_cmp_on", 1.0f);
-        setParam ("mst_cmp_seuil", -20.0f);
-        setParam ("mst_cmp_gain", 6.0f);
-        setParam ("mst_eq_on", 1.0f);
-        setParam ("mst_eq_lc", 60.0f);
-        setParam ("mst_eq_b1f", 220.0f);
-        setParam ("mst_eq_b1g", 3.0f);
-        setParam ("mst_eq_hc", 12000.0f);
-        setParam ("mst_rev_on", 1.0f);
-        setParam ("mst_clp_on", 1.0f);
-        setParam ("mst_clp_in", 3.0f);
+        setParam ("fx_cmp_seuil", -20.0f);
+        setParam ("fx_cmp_ratio", 4.0f);
+        setParam ("fx_cmp_gain", 6.0f);
+        setParam ("fx_eq_lc", 60.0f);
+        setParam ("fx_eq_b1f", 220.0f);
+        setParam ("fx_eq_b1g", 3.0f);
+        setParam ("fx_eq_hc", 12000.0f);
+        setParam ("fx_rev_mix", 15.0f);
+        setParam ("fx_rev_duree", 0.8f);
+        setParam ("fx_clp_on", 1.0f);
+        setParam ("fx_clp_in", 3.0f);
     }
     {
         const juce::ScopedLock l (verrou);
@@ -810,6 +819,7 @@ juce::ValueTree ModeleSnare::versArbre (bool avecAudio) const
     t.setProperty ("hasardReglages", e.hasardReglages, nullptr);
     t.setProperty ("doseHasard", e.doseHasard, nullptr);
     t.setProperty ("ecouteAuto", e.ecouteAuto, nullptr);
+    t.setProperty ("ordreFx", juce::String::toHexString (static_cast<juce::int64> (e.ordreFx)), nullptr);
     juce::String vl, vp;
     for (bool b : e.verrouLayer)
         vl << (b ? "1" : "0");
@@ -904,6 +914,10 @@ bool ModeleSnare::depuisArbre (const juce::ValueTree& t, juce::String& erreur)
     x.hasardReglages = t.getProperty ("hasardReglages", false);
     x.doseHasard = std::clamp (static_cast<float> (t.getProperty ("doseHasard", 0.3f)), 0.0f, 1.0f);
     x.ecouteAuto = t.getProperty ("ecouteAuto", true);
+    {
+        const auto o = static_cast<fx::Ordre> (t.getProperty ("ordreFx").toString().getHexValue64());
+        x.ordreFx = fx::ordreValide (o) ? o : fx::ordreDefaut;
+    }
     const auto vl = t.getProperty ("verrous").toString(), vp = t.getProperty ("verrousParties").toString();
     for (int k = 0; k < nbLayers; ++k)
         x.verrouLayer[k] = k < vl.length() && vl[k] == '1';

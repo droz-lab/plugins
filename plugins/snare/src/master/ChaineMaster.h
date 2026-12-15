@@ -3,7 +3,8 @@
 // Gain d'entree, puis 9 modules dans l'ordre choisi (transient shaper, EQ 4 bandes CCB, compresseur de bus,
 // OTT multibande CCB, saturation, reverb CCB, tilt, Haas, clipper), puis volume de sortie et limiteur a
 // anticipation (seuil, plafond). Latence constante : celle du limiteur (1,5 ms), annoncee a l'hote.
-// Chaque module est allume par defaut et neutre : toucher un ecran s'entend tout de suite.
+// Les modules sont neutres au depart (allumes, sauf OTT et clipper qui colorent meme au neutre) ; l'interface
+// allume un module des qu'on touche un de ses reglages.
 #pragma once
 
 #include "master/Dynamique.h"
@@ -91,7 +92,7 @@ struct ReglagesMaster
     bool eqPenteBas = false, eqPenteHaut = false;
     bool compOn = true;
     float compSeuil = -18.0f, compRatio = 1.0f, compAttaque = 10.0f, compRelache = 120.0f, compGain = 0.0f, compGenou = 6.0f;
-    bool ottOn = true;
+    bool ottOn = false;
     float ottMix = 0.0f, ottProfondeur = 0.8f, ottTemps = 0.3f, ottEntree = 0.0f, ottSortie = 0.0f; // 0..1, dB
     bool satOn = true;
     float satDrive = 0.0f, satMix = 0.5f;        // dB, 0..1
@@ -99,7 +100,7 @@ struct ReglagesMaster
     float revDuree = 0.6f, revTaille = 0.5f, revMix = 0.0f, revPredelai = 10.0f, revLargeur = 1.0f, revAmorti = 6500.0f;
     bool haasOn = true;
     float haasRetard = 0.0f;                     // ms, -20..20
-    bool clipOn = true;
+    bool clipOn = false;
     float clipEntree = 0.0f, clipSeuil = 0.0f, clipGenou = 0.0f; // dB, dB, 0..1
     bool tiltOn = true;
     float tiltPente = 0.0f;                      // dB, -6..6
