@@ -73,6 +73,22 @@ jobs:
               fi
             done
           fi
+          # Captures des essais, montrees sur les cartes du Droz Software Center : prises dans le run vert qui a
+          # fabrique l'essai (celles des plugins publies sont deja dans leur Release). Un rate ne bloque rien.
+          presents=$(gh release view dernier --json assets --jq '.assets[].name' 2> /dev/null || true)
+          python3 tools/droz.py captures-essais --essais essais.json > captures.txt
+          while read -r dossier build fichier; do
+            if echo "$presents" | grep -qxF "$fichier"; then continue; fi
+            sha=$(gh api "repos/$DEPOT/commits/$build" --jq .sha < /dev/null || true)
+            run=$(gh run list --workflow Compilation --commit "${sha:-absent}" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' < /dev/null || true)
+            rm -rf apercu
+            if [ -n "$run" ] && gh run download "$run" --name apercu --dir apercu < /dev/null && [ -f "apercu/$dossier.png" ]; then
+              cp "apercu/$dossier.png" "$fichier"
+              gh release upload dernier "$fichier" --clobber < /dev/null && echo "Capture posee : $fichier" || echo "Capture pas posee : $fichier"
+            else
+              echo "Pas de capture pour l'essai $dossier ($build)"
+            fi
+          done < captures.txt
           python3 tools/droz.py centre --essais essais.json > centre.md
           python3 tools/droz.py catalogue --essais essais.json > catalogue.json
           python3 -c "import json; c = json.load(open('catalogue.json')); print(len(c['plugins']), 'plugin(s) dans le catalogue')"

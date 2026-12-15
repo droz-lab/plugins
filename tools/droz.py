@@ -16,6 +16,7 @@
   python tools/droz.py accueil [--essais essais.json]     ecrit le README : le Software Center puis la grille des plugins
   python tools/droz.py attendus [--essais essais.json]    fichiers qui ont leur place sur la page "dernier" (menage)
   python tools/droz.py catalogue [--essais essais.json]   ecrit catalogue.json, lu par le Droz Software Center
+  python tools/droz.py captures-essais [--essais essais.json]   captures que les essais doivent avoir sur la page "dernier"
   python tools/droz.py essais <commit> <branche> <dossier> <essais.json>   range les installeurs d'essai d'un run vert
   python tools/droz.py centre-touche <base>   "oui" si le Droz Software Center doit etre recompile depuis <base>
   python tools/droz.py modifies <base>     plugins touches depuis <base> (pour la compilation auto)
@@ -380,6 +381,19 @@ def lien_essai(fichier: str) -> str:
     return f"{DEPOT}/releases/download/dernier/{fichier}"
 
 
+def lien_capture(dossier: str, version: str) -> str:
+    # La capture que sortie.yml joint a chaque Release, prise par le Verdict sur le plugin compile.
+    return f"{DEPOT}/releases/download/{dossier}-v{version}/{dossier}.png"
+
+
+def capture_essai(dossier: str, e: dict) -> str:
+    """Le fichier de la page "dernier" qui porte la capture d'un essai. Le build est dans le nom : une nouvelle
+    compilation a une nouvelle adresse, le Droz Software Center ne garde donc jamais une image perimee.
+    Vide si le nom ou le build n'est pas simple (il vient d'une branche)."""
+    nom = f"Apercu-{dossier}-{e.get('build')}.png"
+    return nom if re.fullmatch(r"Apercu-[A-Za-z0-9_-]+-[0-9a-f]{7}\.png", nom) else ""
+
+
 def resume_fiche(texte: str) -> dict:
     """Ce que le Droz Software Center et la page de l'atelier montrent d'une FICHE.md : l'intention, en clair,
     et le nom des reglages en facade. Fiche absente ou pas remplie : champs vides."""
@@ -631,7 +645,7 @@ def cmd_catalogue(a) -> int:
             "dossier": dossier, "nom": str(m.get("nom")), "auteur": _qui(m), "description": _quoi(m, 200),
             "famille": _famille(m), "collections": _collections(m), "description_complete": _quoi_complet(m),
             **fiche_de(dossier), "version": str(m.get("version")), "build": "", "etat": "publie",
-            "installeur": lien_installeur(str(m.get("nom"))),
+            "installeur": lien_installeur(str(m.get("nom"))), "image": lien_capture(dossier, str(m.get("version"))),
             "page": f"{BLOB}/{rel(dossier)}/{'FICHE.md' if (chemin(dossier) / 'FICHE.md').exists() else 'NOTES.md'}",
         })
     noms = {p["nom"] for p in plugins}
@@ -645,6 +659,7 @@ def cmd_catalogue(a) -> int:
             "fiche": str(e.get("fiche", "")), "reglages": list(e.get("reglages") or []),
             "version": str(e.get("version")), "build": str(e.get("build", "")), "etat": "essai",
             "installeur": lien_essai(str(e.get("fichier"))), "branche": str(e.get("branche", "")),
+            "image": lien_essai(capture_essai(dossier, e)) if capture_essai(dossier, e) else "",
             "page": f"{DEPOT}/tree/{e.get('branche')}/{e.get('chemin') or 'plugins/' + dossier}",
         })
     centre = meta_centre()
@@ -793,8 +808,18 @@ def cmd_attendus(a) -> int:
     main, ceux des essais en cours, l'appli, le catalogue. `sortie.yml` retire le reste."""
     noms = {str(m.get("nom")).replace(" ", "-") + "-Setup.exe" for d, m in metas().items() if not d.startswith("_")}
     noms |= {str(e.get("fichier")) for e in lire_essais(a.essais).values()}
+    noms |= {capture_essai(d, e) for d, e in lire_essais(a.essais).items()} - {""}
     noms |= {INSTALLEUR_CENTRE, "catalogue.json", "essais.json"}
     print("\n".join(sorted(noms)))
+    return 0
+
+
+def cmd_captures_essais(a) -> int:
+    """Les captures que les essais en cours doivent avoir sur la page "dernier" : "<dossier> <build> <fichier>",
+    un par ligne. `centre.yml` pose celles qui manquent."""
+    for dossier, e in sorted(essais_en_cours(a.essais).items()):
+        if fichier := capture_essai(dossier, e):
+            print(dossier, e["build"], fichier)
     return 0
 
 
@@ -1027,7 +1052,7 @@ def main() -> int:
     ce = sub.add_parser("centre")
     ce.add_argument("--essais", default="")
     ce.set_defaults(f=cmd_centre)
-    for nom, fonction in (("accueil", cmd_accueil), ("attendus", cmd_attendus)):
+    for nom, fonction in (("accueil", cmd_accueil), ("attendus", cmd_attendus), ("captures-essais", cmd_captures_essais)):
         sp = sub.add_parser(nom)
         sp.add_argument("--essais", default="")
         sp.set_defaults(f=fonction)

@@ -6,6 +6,7 @@
 
 #include "Moteur.h"
 #include "Systeme.h"
+#include "Vignettes.h"
 
 #include <cstdio>
 
@@ -76,6 +77,20 @@ int lancerEssai (const juce::StringArray& arguments)
         return 1;
     const auto nom = m.plugins.front().nom;
     const auto premiere = m.plugins.front().version;
+    if (const auto adresse = m.plugins.front().image; adresse.isNotEmpty())
+    {
+        const auto garde = vignettes::fichier (m.dossierDonnees, adresse);
+        garde.deleteFile();
+        const auto image = vignettes::charger (m.source, adresse, m.dossierDonnees);
+        j.verifier (image.isValid() && image.getWidth() <= vignettes::largeurMax, fr ("capture lue et réduite : ") + juce::String (image.getWidth()) + " x " + juce::String (image.getHeight()));
+        j.verifier (garde.existsAsFile(), fr ("capture gardée sur le disque"));
+        // Adresse d'origine injoignable : c'est la copie du disque qui sert.
+        const auto ailleurs = m.dossierDonnees.getChildFile ("absent").getChildFile ("catalogue.json").getFullPathName();
+        j.verifier (vignettes::charger (ailleurs, adresse, m.dossierDonnees).isValid(), fr ("capture encore là sans réseau"));
+        j.verifier (! vignettes::charger (m.source, "absente.png", m.dossierDonnees).isValid(), fr ("capture introuvable : pas d'image, pas de plantage"));
+        vignettes::menage (m.dossierDonnees, {});
+        j.verifier (! garde.existsAsFile(), fr ("capture inutile retirée du disque"));
+    }
 
     if (m.trouver (nom)->installe) // reste d'un essai precedent
         m.desinstaller (nom);
