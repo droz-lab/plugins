@@ -39,6 +39,7 @@ Donc : fond presque noir, texte blanc casse, traits fins, et l'orange du site co
 | `dim` | #8E979F | libelles, texte secondaire |
 | `text` | #ECEFF1 | texte, reperes, matiere du visuel |
 | `accent` | #FF5B1F | valeur d'un controle, etat allume, tete de lecture |
+| `ok` | #9CCF63 | etat "en place" (installe, a jour) : un texte ou un filet, jamais en fond. Ajoute pour le Droz Software Center (11/12/2026, Zomban) |
 
 Couleurs de pistes : `colours::track (i)`, 8 teintes (la 1 est l'orange). Seulement pour distinguer plusieurs courbes ou pistes superposees dans un meme visuel (ex. les courbes de Courbes) : un trait, un point, une pastille. Jamais en fond ni en decoration.
 
@@ -109,6 +110,25 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 - Traits de 2 pixels, pas de degrade, pas d'ombre, pas d'image.
 - Le visuel montre ce que fait le son (le rythme, la forme, le niveau), pas une decoration.
 - Il lit ses valeurs par `std::atomic`, jamais de verrou ni d'attente cote audio.
+
+## Pad Derive
+
+`droz::ui::PadDerive` (`libs/droz_ui/include/droz/pad_derive.h`) : la surface de jeu de Derive (yoy), un grand pad XY
+partage en zones d'effets. Ajoute a l'habillage commun a la demande de yoy (2026-12-10) plutot qu'en exception dans son
+plugin. Il ecarte trois regles du visuel anime, et seulement pour lui :
+
+- des degrades (le trou noir du centre, l'ombre du bord) et des images (l'image du pad est retravaillee a chaque image) ;
+- des traits de 1 pixel en fond (les geometries des zones) ;
+- l'image subit les effets du son : elle peut saturer, s'inverser, se pixeliser, se flouter.
+
+Il garde le reste : fond `background`, matiere en `text` a faible opacite, orange `accent` pour ce qui joue (l'onde,
+le point, la zone active), polices `caps`, 30 images par seconde par `Visual`, valeurs lues sans verrou.
+
+Le plugin lui donne ses zones (nom, motif de fond, effet sur l'image, angle, rang dans la chaine) et, a chaque image,
+l'etat (point, dosages, reglages, position en noires, forme d'onde). Le pad renvoie les gestes (appui, point, lacher,
+double-clic). Exemple : `plugins/derive/src/PluginEditor.cpp`.
+
+![Pad Derive](pad-derive.png)
 
 ## Changer l'habillage
 

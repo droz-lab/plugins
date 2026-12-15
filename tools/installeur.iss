@@ -6,6 +6,9 @@
 ; et lit la version posee dans <Nom>.vst3\Contents\Resources\droz.ini.
 ; Facultatif, /DAppli=<dossier> : le plugin a aussi une application autonome (<Nom>.exe dans ce dossier, ex. Compost).
 ; Une case cochee par defaut la pose dans Program Files\Droz\<Nom>, avec un raccourci dans le menu Demarrer.
+; Facultatif, /DBitwig=<dossier> : scripts de controleur Bitwig du plugin (*.control.js dans plugins/<dossier>/bitwig,
+; ex. le tempo de Cosmogony), poses dans Documents\Bitwig Studio\Controller Scripts\Droz. Il reste a l'ajouter une fois
+; dans Bitwig (Reglages > Controleurs > Ajouter > Droz).
 
 #ifndef Nom
   #define Nom "Plugin"
@@ -75,6 +78,9 @@ Root: HKLM; Subkey: "Software\DrozLab"; ValueType: string; ValueName: "DossierVS
 Source: "{#Source}\*"; DestDir: "{app}\{#Nom}.vst3"; Flags: recursesubdirs createallsubdirs ignoreversion
 #ifdef Appli
 Source: "{#Appli}\*"; DestDir: "{commonpf64}\Droz\{#Nom}"; Tasks: appli; Flags: recursesubdirs createallsubdirs ignoreversion
+#endif
+#ifdef Bitwig
+Source: "{#Bitwig}\*.control.js"; DestDir: "{userdocs}\Bitwig Studio\Controller Scripts\Droz"; Flags: ignoreversion
 #endif
 
 [INI]

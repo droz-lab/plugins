@@ -5,7 +5,7 @@
 
 #include "Courbe.h"
 
-namespace courbes
+namespace droz::courbes
 {
 constexpr int tailleMemoire = 32;  // generations gardees par courbe
 constexpr int maxEpingles = 4;     // motifs epingles par courbe
@@ -309,4 +309,4 @@ inline float tilter (float y, float tilt) noexcept
     const float k = 1.0f + 3.0f * std::abs (tilt);
     return tilt > 0.0f ? 1.0f - std::pow (1.0f - y, k) : std::pow (y, k);
 }
-} // namespace courbes
+} // namespace droz::courbes

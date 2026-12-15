@@ -180,7 +180,10 @@ double PluginProcessor::caseNoires (int t) const
 
 //==============================================================================
 PluginProcessor::PluginProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    // Instrument : une sortie. Biocycles FX : une entree et une sortie (le son de la piste traverse la chaine).
+    : AudioProcessor (variante::fx ? BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                                                     .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                                   : BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "ETAT", createLayout())
 {
     for (int t = 0; t < nombreOnglets; ++t)
@@ -193,6 +196,8 @@ PluginProcessor::PluginProcessor()
     pSeedDepart = apvts.getRawParameterValue ("seed_depart");
     pMesures = apvts.getRawParameterValue ("evol_mesures");
     pPartie = apvts.getRawParameterValue ("partie");
+    pMemoire = apvts.getRawParameterValue ("memoire");
+    curseurBoson = boson.teteActuelle(); // 0.11 : seulement les commandes de Cosmogony arrivees apres l'ouverture
     pEco = apvts.getRawParameterValue ("eco_type");
     pEcoCycle = apvts.getRawParameterValue ("eco_cycle");
     pEcoVie = apvts.getRawParameterValue ("eco_vie");
@@ -203,7 +208,11 @@ PluginProcessor::PluginProcessor()
     editorWidth = 1400 * preferences::taille() / 100;
     editorHeight = 1000 * preferences::taille() / 100;
     for (int t = 0; t < nombreOnglets; ++t)
+    {
         pSorties[static_cast<size_t> (t)] = apvts.getParameter ("sortie_" + juce::String (t + 1));
+        pSortieBrut[static_cast<size_t> (t)] = apvts.getRawParameterValue ("sortie_" + juce::String (t + 1));
+        indexSortie[static_cast<size_t> (t)] = pSorties[static_cast<size_t> (t)] != nullptr ? pSorties[static_cast<size_t> (t)]->getParameterIndex() : -1;
+    }
     hote.onLatence = [this] (int l) { setLatencySamples (l); };
     midiEntree.ensureSize (8192);
     for (int t = 0; t < nombreOnglets; ++t)
@@ -385,6 +394,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     for (int t = 0; t < nombreOnglets; ++t)
         layout.add (std::make_unique<Float> (juce::ParameterID { "sortie_" + juce::String (t + 1), 1 }, "Sortie " + juce::String (t + 1),
                                              juce::NormalisableRange<float> (0.0f, 1.0f), 0.0f));
+    // 0.11 : memoire (16 cases de la Galaxie affichee). "partie" (A a D) reste pour les anciens projets.
+    {
+        juce::StringArray noms { "Aucune" };
+        for (int c = 1; c <= nombreParties; ++c)
+            noms.add (juce::String (c));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "memoire", 1 }, juce::String::fromUTF8 ("Mémoire"), noms, 0));
+    }
     return layout;
 }
 
@@ -459,6 +475,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     hote.preparer (sampleRate, samplesPerBlock);
     phaseTon = 0.0;
     ecoute.reset (sr, 20.0f);
+    facteurCosmo.reset (sr, 80.0f);
+    facteurCosmo.snap (1.0f);
     ton.reset (sr, 1.5f);
     ecoute.snap (pEcoute->load() > 0.5f ? 1.0f : 0.0f);
     ton.snap (0.0f);
@@ -493,7 +511,11 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
+    if (out != juce::AudioChannelSet::mono() && out != juce::AudioChannelSet::stereo())
+        return false;
+    if constexpr (variante::fx)
+        return layouts.getMainInputChannelSet() == out;
+    return true;
 }
 
 bool PluginProcessor::envoie (int t) const noexcept
@@ -794,12 +816,36 @@ void PluginProcessor::publier (int t) noexcept
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    {
+        // 0.11 : « Qui ecoute » de Cosmogony, et voyant : un signe chaque seconde, sans allocation
+        const auto ms = (uint64_t) juce::Time::getMillisecondCounter();
+        if (ms >= presenceMs + 1000 || ms < presenceMs)
+        {
+            presenceMs = ms;
+            boson.envoyer (droz::boson::presence (droz::boson::Source::biocycles, instanceBoson, JucePlugin_VersionCode));
+            cosmogonyPresent.store (boson.meneurVivant (ms + 1));
+        }
+    }
     const int numSamples = buffer.getNumSamples();
-    buffer.clear();
+    // Biocycles FX : le son de la piste reste dans le tampon ; la chaine le traite plus bas (sans chaine : il passe).
+    if constexpr (! variante::fx)
+        buffer.clear();
 
     // Notes recues : gardees pour la chaine hebergee, avant d'ajouter nos CC.
+    // 0.9.2 : un Program Change charge un ensemble (sur le fil de l'interface) ; il n'est pas transmis a la chaine.
     midiEntree.clear();
-    midiEntree.addEvents (midi, 0, numSamples, 0);
+    for (const auto meta : midi)
+    {
+        const auto msg = meta.getMessage();
+        if (msg.isProgramChange())
+        {
+            const int p = msg.getProgramChangeNumber();
+            programmeCourant.store (p);
+            programmeDemande.store (p);
+        }
+        else if (meta.samplePosition < numSamples)
+            midiEntree.addEvent (msg, meta.samplePosition);
+    }
 
     // Notes recues (pour le depart "Note"), relevees avant d'ajouter nos CC.
     std::array<int, 64> notes {};
@@ -807,6 +853,25 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (const auto meta : midi)
         if (meta.getMessage().isNoteOn() && nbNotes < static_cast<int> (notes.size()))
             notes[static_cast<size_t> (nbNotes++)] = meta.samplePosition;
+
+    // Cosmogony (Boson) : facteur d'ouverture des courbes, lisse sur le bloc (rampe de cosmoF0 a cosmoF1).
+    float cosmoF0 = 1.0f, cosmoF1 = 1.0f;
+    {
+        const int s = suitEnergie.load();
+        const bool entendu = s > 0 && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (cosmo);
+        cosmogonyEntendu = entendu;
+        float cible = 1.0f;
+        if (entendu)
+        {
+            const float e = s == 1 ? cosmo.energie : cosmo.energieBus[static_cast<size_t> (juce::jlimit (0, droz::boson::nbBus - 1, s - 2))];
+            cible = std::isfinite (e) ? juce::jlimit (0.2f, 1.8f, 0.2f + 1.6f * e) : 1.0f;
+        }
+        facteurCosmo.setTarget (cible);
+        cosmoF0 = facteurCosmo.current();
+        for (int k = 0; k < numSamples; ++k)
+            facteurCosmo.next();
+        cosmoF1 = facteurCosmo.current();
+    }
 
     // Position dans le temps : celle du DAW. A l'arret, le plugin ne joue pas.
     double bpm = 120.0, ppq = 0.0, npm = 4.0;
@@ -861,34 +926,94 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         rangEco[static_cast<size_t> (t)] = (t < getNbCourbes() && lire (t, evolution) > 0.5f) ? nbEco++ : -1;
     const float densiteEco = typeEco != 0 ? pEcoDensite->load() * 0.01f : 0.0f;
 
-    // v0.7 : nouvelle partie choisie (bouton ou automation) : ses courbes deviennent la seed et la courbe jouee.
-    if (const int partie = juce::roundToInt (pPartie->load()); partie != partieAudio)
+    // Memoire choisie (bouton, automation, ancien reglage "partie" A-D) : ses courbes deviennent la seed et la courbe jouee.
     {
-        const juce::SpinLock::ScopedTryLockType essai (verrouPartage);
-        if (essai.isLocked())
+        const int m = juce::roundToInt (pMemoire->load());
+        const int pa = juce::roundToInt (pPartie->load());
+        if (m != memoireVue)
         {
-            if (partie > 0 && partiesPartagees[static_cast<size_t> (partie - 1)].valide)
-            {
-                for (int t = 0; t < nombreOnglets; ++t)
-                {
-                    const auto& sv = partiesPartagees[static_cast<size_t> (partie - 1)].courbes[static_cast<size_t> (t)];
-                    if (sv.courbe.taille() < 2)
-                        continue;
-                    auto& v = voix[static_cast<size_t> (t)];
-                    v.jouee = v.base = sv.courbe;
-                    v.rJouee = v.rBase = sv.reglage;
-                    v.fJouee = v.fBase = sv.famille;
-                    v.joueeDessinee = v.baseDessinee = sv.dessinee;
-                    v.joueeEstLaBase = true;
-                    v.prochaineValide = false;
-                    v.memoire.vider();
-                    v.fondu = 1.0;
-                    v.aPublier = true;
-                }
-                partiesAppliquees.fetch_add (1, std::memory_order_release);
-            }
-            partieAudio = partie;
+            memoireVue = m;
+            if (m != memoireIgnoree.exchange (-1) && m > 0)
+                appliquerPartieAudio (m - 1);
         }
+        if (pa != partieVue)
+        {
+            partieVue = pa; // ancien projet : A-D = memoires 1 a 4 de la Galaxie affichee
+            if (pa > 0 && appliquerPartieAudio (pa - 1))
+                memoireAAfficher.store (pa - 1);
+        }
+    }
+    // 0.11 : snapshots de Cosmogony. Arme : on prepare la Galaxie ; tombe : la memoire de la meme case bascule a la
+    // position annoncee (en noires de l'hote). Deja passee : tout de suite. Case vide : rien ne change.
+    {
+        namespace bo = droz::boson;
+        bo::Evenement ev;
+        for (int k = 0; k < 64 && boson.recevoir (curseurBoson, ev); ++k)
+        {
+            if (ev.type != bo::TypeEvenement::commande || ev.source != bo::Source::cosmogony || ! suivreSnapshots.load())
+                continue;
+            const int g = ev.valeur, c = static_cast<int> (ev.extra);
+            if (g < 0 || g >= nombreGalaxies || c < 0 || c >= nombreParties)
+                continue;
+            // Garder partout : on range les courbes jouees dans cette case de cette Galaxie (sur le fil de l'interface).
+            if (ev.note == (uint8_t) bo::Commande::snapshotGarde)
+            {
+                gardeDemandee.store (g * nombreParties + c);
+                continue;
+            }
+            if (ev.note == (uint8_t) bo::Commande::snapshotArme || ! attenteCosmo)
+            {
+                galaxieCosmo = g;
+                caseCosmo = c;
+                attenteCosmo = true;
+                cibleCosmo = -1.0;
+                galaxieDemandee.store (g);
+            }
+            if (ev.note == (uint8_t) bo::Commande::snapshotTombe)
+                cibleCosmo = std::isfinite (ev.positionNoires) ? ev.positionNoires : 0.0;
+        }
+        if (attenteCosmo && cibleCosmo >= 0.0)
+        {
+            const double fin = ppq + numSamples * bpm / 60.0 / sr;
+            if (! joue || fin >= cibleCosmo)
+            {
+                bool pret = false;
+                {
+                    const juce::SpinLock::ScopedTryLockType essai (verrouPartage);
+                    pret = essai.isLocked() && galaxiePartagee == galaxieCosmo;
+                }
+                if (pret)
+                {
+                    if (appliquerPartieAudio (caseCosmo))
+                        memoireAAfficher.store (caseCosmo);
+                    attenteCosmo = false;
+                    cibleCosmo = -1.0;
+                }
+                else if (joue && ppq > cibleCosmo + 4.0)
+                {
+                    attenteCosmo = false; // la Galaxie n'a pas pu etre preparee a temps : on oublie
+                    cibleCosmo = -1.0;
+                }
+            }
+        }
+    }
+
+    // 0.12 : potard de chaque courbe : la main (interface) ou une prise du looper de Cosmogony sur « Sortie N » prend
+    // le relais de la courbe (lecture des lignes partagees, sans verrou).
+    {
+        std::array<bool, nombreOnglets> prise {};
+        const uint64_t moi = mappeur.instance();
+        for (int l = 0; l < droz::boson::maxReglages; ++l)
+        {
+            uint64_t inst = 0; int numero = 0; float val = 0.0f; uint32_t ver = 0;
+            if (! lignesCosmo->lire (l, inst, numero, val, ver) || inst != moi)
+                continue;
+            for (int t = 0; t < nombreOnglets; ++t)
+                if (numero == indexSortie[static_cast<size_t> (t)])
+                    prise[static_cast<size_t> (t)] = true;
+        }
+        for (int t = 0; t < nombreOnglets; ++t)
+            relais[static_cast<size_t> (t)].store (prise[static_cast<size_t> (t)] || mainTenue[static_cast<size_t> (t)].load(), std::memory_order_relaxed);
     }
 
     for (int t = 0; t < nombreOnglets; ++t)
@@ -1052,8 +1177,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 v.fondu = juce::jmin (1.0, v.fondu + pasFondu);
             }
             brut = courbes::tilter (brut, v.tilt.next()) * energieEco;
+            // Cosmogony : energie 50 % = courbe telle quelle ; plus haut elle s'ouvre, plus bas elle se referme.
+            brut = juce::jmin (1.0f, brut * (cosmoF0 + (cosmoF1 - cosmoF0) * static_cast<float> (i) / static_cast<float> (juce::jmax (1, numSamples))));
             const float lo = v.bas.next(), hi = v.haut.next();
-            v.sortie.setTarget (lo + (hi - lo) * brut);
+            v.sortie.setTarget (relais[static_cast<size_t> (t)].load (std::memory_order_relaxed)
+                                    ? juce::jlimit (0.0f, 1.0f, pSortieBrut[static_cast<size_t> (t)]->load()) // la main ou la prise
+                                    : lo + (hi - lo) * brut);
             v.valeur = v.sortie.next();
             if (! std::isfinite (v.valeur))
             {
@@ -1115,7 +1244,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // v1.0 : sorties automatisables : le DAW voit la valeur jouee de chaque courbe (a enregistrer en automation).
     if (joue && sortiesAutomatisables.load (std::memory_order_relaxed))
         for (int t = 0; t < nb; ++t)
-            if (auto* q = pSorties[static_cast<size_t> (t)])
+            if (auto* q = pSorties[static_cast<size_t> (t)]; q != nullptr && ! relais[static_cast<size_t> (t)].load (std::memory_order_relaxed))
             {
                 const float v = juce::jlimit (0.0f, 1.0f, voix[static_cast<size_t> (t)].valeur);
                 if (std::abs (v - derniereSortie[static_cast<size_t> (t)]) > 1.0f / 512.0f)
@@ -1137,11 +1266,23 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             {
                 if (! module[static_cast<size_t> (t)])
                     continue;
-                if (auto* q = chaine.parametre (cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed),
-                                                cibleParametre[static_cast<size_t> (t)].load (std::memory_order_relaxed)))
-                    q->setValue (juce::jlimit (0.0f, 1.0f, valeursTranche[static_cast<size_t> (t)][static_cast<size_t> (k)]));
+                // 0.9.1 : valeur toujours finie et dans 0..1, et envoyee seulement quand elle change
+                // (moins d'appels au plugin heberge : plantage signale avec Tension + synthes Arturia).
+                float valeur = valeursTranche[static_cast<size_t> (t)][static_cast<size_t> (k)];
+                valeur = std::isfinite (valeur) ? juce::jlimit (0.0f, 1.0f, valeur) : 0.0f;
+                const int emplacement = cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed);
+                const int parametre = cibleParametre[static_cast<size_t> (t)].load (std::memory_order_relaxed);
+                const int cle = emplacement * 100000 + parametre;
+                if (cle == cleEnvoyee[static_cast<size_t> (t)] && std::abs (valeur - derniereEnvoyee[static_cast<size_t> (t)]) < 1.0e-5f)
+                    continue;
+                if (auto* q = chaine.parametre (emplacement, parametre))
+                {
+                    q->setValue (valeur);
+                    derniereEnvoyee[static_cast<size_t> (t)] = valeur;
+                    cleEnvoyee[static_cast<size_t> (t)] = cle;
+                }
             }
-            chaine.traiter (buffer, debut, n, midiEntree, positionBloc, sr);
+            chaine.traiter (buffer, debut, n, midiEntree, positionBloc, sr, variante::fx);
         }
     }
 }
@@ -1473,18 +1614,82 @@ bool PluginProcessor::estDessinee (const courbes::Courbe& c, int f, const courbe
     return ! selonFamille.memeForme (c);
 }
 
-//== v0.7 : parties ===============================================================================
+//== v0.7 : parties ; 0.11 : 16 memoires par Galaxie ================================================
+bool PluginProcessor::appliquerPartieAudio (int c) noexcept
+{
+    const juce::SpinLock::ScopedTryLockType essai (verrouPartage);
+    if (! essai.isLocked() || c < 0 || c >= nombreParties || ! partiesPartagees[static_cast<size_t> (c)].valide)
+        return false;
+    for (int t = 0; t < nombreOnglets; ++t)
+    {
+        const auto& sv = partiesPartagees[static_cast<size_t> (c)].courbes[static_cast<size_t> (t)];
+        if (sv.courbe.taille() < 2)
+            continue;
+        auto& v = voix[static_cast<size_t> (t)];
+        v.jouee = v.base = sv.courbe;
+        v.rJouee = v.rBase = sv.reglage;
+        v.fJouee = v.fBase = sv.famille;
+        v.joueeDessinee = v.baseDessinee = sv.dessinee;
+        v.joueeEstLaBase = true;
+        v.prochaineValide = false;
+        v.memoire.vider();
+        v.fondu = 1.0;
+        v.aPublier = true;
+    }
+    partiesAppliquees.fetch_add (1, std::memory_order_release);
+    return true;
+}
+
 void PluginProcessor::partagerParties()
 {
+    const int g = juce::jlimit (0, nombreGalaxies - 1, galaxie.load());
     {
         const juce::SpinLock::ScopedLockType sl (verrouPartage);
-        partiesPartagees = partiesInterface;
+        for (int c = 0; c < nombreParties; ++c)
+            partiesPartagees[static_cast<size_t> (c)] = partiesInterface[static_cast<size_t> (g * nombreParties + c)];
+        galaxiePartagee = g;
     }
     ++versionParties;
 }
 
+void PluginProcessor::demandesDuFilAudio()
+{
+    // 0.11 : Cosmogony a arme (ou garde) un snapshot : on prepare la Galaxie pour le fil audio, on range ce qu'il faut.
+    if (const int g = galaxieDemandee.exchange (-1); g >= 0)
+        setGalaxie (g);
+    if (const int gc = gardeDemandee.exchange (-1); gc >= 0)
+        enregistrerDans (gc / nombreParties, gc % nombreParties);
+    // 0.11 : memoire appliquee par le fil audio (Cosmogony, ancien reglage "partie") : le reglage "memoire" la suit.
+    if (const int m = memoireAAfficher.exchange (-1); m >= 0 && m != getPartie())
+    {
+        memoireIgnoree.store (m + 1);
+        if (auto* q = apvts.getParameter ("memoire"))
+            q->setValueNotifyingHost (q->convertTo0to1 (static_cast<float> (m + 1)));
+    }
+}
+
+void PluginProcessor::setGalaxie (int g)
+{
+    g = juce::jlimit (0, nombreGalaxies - 1, g);
+    if (g == galaxie.load())
+        return;
+    galaxie = g;
+    const juce::ScopedLock sl (verrouInterface);
+    partagerParties();
+}
+
 void PluginProcessor::enregistrerPartie (int p)
 {
+    p = juce::jlimit (0, nombreParties - 1, p);
+    enregistrerDans (getGalaxie(), p);
+    // Choisie sans etre rejouee : ce sont deja les courbes jouees.
+    memoireIgnoree.store (p + 1);
+    allerALaPartie (p);
+}
+
+void PluginProcessor::enregistrerDans (int g, int p)
+{
+    g = juce::jlimit (0, nombreGalaxies - 1, g);
     p = juce::jlimit (0, nombreParties - 1, p);
     Partie partie;
     const int nb = getNbCourbes();
@@ -1511,38 +1716,35 @@ void PluginProcessor::enregistrerPartie (int p)
     partie.valide = true;
     {
         const juce::ScopedLock sl (verrouInterface);
-        partiesInterface[static_cast<size_t> (p)] = partie;
+        partiesInterface[static_cast<size_t> (g * nombreParties + p)] = partie;
         partagerParties();
     }
-    // Choisie sans etre rejouee : le fil audio sait deja que c'est la partie en cours.
-    partieAudio = p + 1;
-    allerALaPartie (p);
 }
 
 void PluginProcessor::effacerPartie (int p)
 {
     p = juce::jlimit (0, nombreParties - 1, p);
     const juce::ScopedLock sl (verrouInterface);
-    partiesInterface[static_cast<size_t> (p)] = {};
+    partiesInterface[static_cast<size_t> (getGalaxie() * nombreParties + p)] = {};
     partagerParties();
 }
 
 bool PluginProcessor::partieValide (int p) const
 {
     const juce::ScopedLock sl (verrouInterface);
-    return partiesInterface[static_cast<size_t> (juce::jlimit (0, nombreParties - 1, p))].valide;
+    return partiesInterface[static_cast<size_t> (getGalaxie() * nombreParties + juce::jlimit (0, nombreParties - 1, p))].valide;
 }
 
 void PluginProcessor::allerALaPartie (int p)
 {
-    if (auto* q = apvts.getParameter ("partie"))
+    if (auto* q = apvts.getParameter ("memoire"))
         q->setValueNotifyingHost (q->convertTo0to1 (static_cast<float> (juce::jlimit (-1, nombreParties - 1, p) + 1)));
     suivrePartie (p); // l'interface suit tout de suite ; le son change au bloc suivant
 }
 
 int PluginProcessor::getPartie() const noexcept
 {
-    return juce::roundToInt (pPartie->load()) - 1;
+    return juce::roundToInt (pMemoire->load()) - 1;
 }
 
 namespace
@@ -1677,7 +1879,11 @@ void PluginProcessor::chargerEnsemble (const juce::ValueTree& ensemble, const ju
     noterPourAnnuler();
     auto copie = ensemble.createCopy();
     copie.setProperty ("ensemble", true, nullptr);
+    const int avant = nbCourbes.load(); // 0.9.2 : on garde le nombre de courbes ouvertes
     lireEtat (copie, false, true);
+    nbCourbes = juce::jlimit (1, nombreOnglets, avant);
+    for (int t = 0; t < avant; ++t)
+        visible[static_cast<size_t> (t)] = true;
     const juce::ScopedLock sl (verrouInterface);
     nomEnsemble = nom;
 }
@@ -1722,97 +1928,233 @@ bool PluginProcessor::ouvrirEnsemble (const juce::File& f)
     return true;
 }
 
+// v1.0 : 40 ensembles de depart, en 5 groupes de 8. Les 7 premiers sont ceux de la 0.7 (memes numeros).
+namespace
+{
+struct CourbeDepart
+{
+    int famille = 0, membre = 0;
+    int role = 0;           // 0 Libre, 1 Unisson, 2 Suiveuse, 3 Reponse, 4 Contraire, 5 Canon, 6 Echo
+    float couplage = 50.0f;
+    int longueur = -1;      // index dans longueurs() ; -1 : par defaut
+    float tilt = 0.0f;
+    int zone = 0;           // 0 toute la courbe .. 3 dernier huitieme
+};
+
+struct EnsembleDepart
+{
+    const char* groupe;
+    const char* nom;
+    int mode = -1;          // mode d'evolution applique d'abord (-1 : aucun)
+    int eco = 0;            // 0 aucun, 1 proie-predateur, 2 ronde, 3 synchro, 4 nuee, 5 chaos doux, 6 ressort, 7 contagion, 8 tension
+    float cycle = 16.0f, vie = 50.0f, densite = 50.0f;
+    std::vector<CourbeDepart> courbes;
+};
+
+// Familles : 0 Rampes, 1 Ondes, 2 Harmoniques, 3 Pompes, 4 Enveloppes, 5 Pulsations, 6 Rebonds, 7 Marches, 8 Arpeges,
+// 9 Gates, 10 Gates euclidiens, 11 Gates nuances, 12 Hasard lisse, 13 Hasard brutal, 14 Hasard nerveux, 15 Derive,
+// 16 Organique, 17 Saccades, 18 Echantillonne, 19 Glisses acides, 20 Glitch.
+// Longueurs : 2 = 1/16, 4 = 1/8, 6 = 1/4, 8 = 1/2, 10 = 1 mesure, 12 = 2 mesures, 13 = 4, 14 = 8, 15 = 16 mesures.
+const std::vector<EnsembleDepart>& ensemblesDepart()
+{
+    static const std::vector<EnsembleDepart> liste = {
+        // Departs (les 7 de la 0.7, puis un).
+        { "Départs", "Départ neutre", -1, 0, 16, 50, 50, { { 0, 0 } } },
+        { "Départs", "Question et réponse", -1, 0, 16, 50, 50, { { 1, 0 }, { 16, 2, 3, 60 } } },
+        { "Départs", "Fixe, la fin bouge", -1, 0, 16, 50, 50, { { 7, 1, 0, 50, -1, 0, 2 } } },
+        { "Départs", "Pompe et contre-pompe", -1, 0, 16, 50, 50, { { 3, 0 }, { 3, 2, 4, 80 } } },
+        { "Départs", "Quatuor organique", -1, 0, 16, 50, 50, { { 16, 0 }, { 12, 1, 1, 40 }, { 15, 2, 4, 40 }, { 1, 5, 5, 40 } } },
+        { "Départs", "Haut et bas", -1, 0, 16, 50, 50, { { 10, 1, 0, 50, -1, 60 }, { 13, 0, 0, 50, -1, -60 } } },
+        { "Départs", "Acide en canon", -1, 0, 16, 50, 50, { { 19, 0 }, { 20, 1, 5, 50, -1, 0, 3 } } },
+        { "Départs", "Respiration lente", 0, 0, 16, 50, 50, { { 16, 3, 0, 50, 13 } } },
+        // Rythme.
+        { "Rythme", "Pompe à la noire", 0, 0, 16, 50, 50, { { 3, 1, 0, 50, 6 } } },
+        { "Rythme", "Gates croisés", 1, 0, 16, 50, 50, { { 9, 0, 0, 50, 10 }, { 10, 2, 4, 85, 10 } } },
+        { "Rythme", "Euclide à trois", 1, 0, 16, 50, 50, { { 10, 0, 0, 50, 10 }, { 10, 3, 0, 50, 10 }, { 10, 6, 0, 50, 12 } } },
+        { "Rythme", "Saccades house", 1, 0, 16, 50, 50, { { 17, 1, 0, 50, 10 }, { 3, 0, 0, 50, 6 } } },
+        { "Rythme", "Polyrythme échantillonné", 1, 0, 16, 50, 50, { { 18, 2, 0, 50, 10 }, { 18, 5, 0, 50, 11 } } },
+        { "Rythme", "Pulsations qui accélèrent", 0, 0, 16, 50, 50, { { 5, 1, 0, 50, 12 }, { 9, 4, 2, 60, 10 } } },
+        { "Rythme", "Arpège et son ombre", 7, 0, 16, 50, 50, { { 8, 0, 0, 50, 10 }, { 8, 3, 5, 75, 10 } } },
+        { "Rythme", "Gates qui répondent", 5, 0, 16, 50, 50, { { 11, 0, 0, 50, 10 }, { 11, 4, 3, 60, 10 }, { 9, 2, 3, 60, 10 } } },
+        // Lent.
+        { "Lent", "Marée", 0, 0, 16, 50, 50, { { 16, 0, 0, 50, 13 }, { 1, 2, 2, 50, 14 } } },
+        { "Lent", "Dérive nocturne", 1, 0, 16, 50, 50, { { 15, 0, 0, 50, 13 }, { 15, 4, 0, 50, 14 } } },
+        { "Lent", "Brume", 1, 4, 8, 50, 30, { { 12, 0, 0, 50, 13 }, { 12, 3, 0, 50, 13 }, { 12, 6, 0, 50, 13 } } },
+        { "Lent", "Houle", 0, 0, 16, 50, 50, { { 2, 1, 0, 50, 13 }, { 2, 5, 4, 70, 13 } } },
+        { "Lent", "Aube", 0, 8, 8, 60, 20, { { 0, 1, 0, 50, 14, 30 }, { 16, 2, 0, 50, 13 } } },
+        { "Lent", "Lente rotation", 1, 2, 12, 60, 30, { { 1, 0, 0, 50, 13 }, { 1, 3, 0, 50, 13 }, { 1, 6, 0, 50, 13 } } },
+        { "Lent", "Fonds marins", 1, 5, 16, 50, 40, { { 16, 4, 0, 50, 14 }, { 15, 2, 0, 50, 13 } } },
+        { "Lent", "Veille", 3, 0, 16, 50, 50, { { 4, 2, 0, 50, 13 }, { 16, 5, 6, 50, 14 } } },
+        // Ecosystemes : un par ecosysteme, pour l'entendre seul.
+        { "Écosystèmes", "Proie et prédateur", 1, 1, 4, 80, 50, { { 16, 0 }, { 3, 1 } } },
+        { "Écosystèmes", "Ronde à trois", 1, 2, 4, 75, 50, { { 1, 0 }, { 9, 1 }, { 12, 2 } } },
+        { "Écosystèmes", "Synchronisation", 1, 3, 6, 70, 40, { { 1, 1 }, { 1, 4 }, { 1, 6 }, { 2, 2 } } },
+        { "Écosystèmes", "Nuée", 1, 4, 4, 70, 50, { { 12, 0 }, { 12, 2 }, { 12, 4 }, { 12, 6 } } },
+        { "Écosystèmes", "Chaos doux", 1, 5, 8, 70, 50, { { 16, 0 }, { 15, 1 }, { 18, 2 } } },
+        { "Écosystèmes", "Ressort", 1, 6, 2, 80, 40, { { 7, 0 }, { 16, 1 }, { 16, 3 } } },
+        { "Écosystèmes", "Contagion", 1, 7, 4, 80, 60, { { 14, 0 }, { 11, 1 }, { 9, 2 }, { 17, 3 } } },
+        { "Écosystèmes", "Tension", 1, 8, 4, 85, 70, { { 13, 0 }, { 19, 1 } } },
+        // Acide et glitch.
+        { "Acide et glitch", "303 nerveuse", 2, 0, 16, 50, 50, { { 19, 2, 0, 50, 10 } } },
+        { "Acide et glitch", "Acide qui revient", 3, 0, 16, 50, 50, { { 19, 4, 0, 50, 10 }, { 3, 2, 0, 50, 6 } } },
+        { "Acide et glitch", "Glitch et silence", 1, 0, 16, 50, 50, { { 20, 0, 0, 50, 10 }, { 9, 5, 4, 70, 10 } } },
+        { "Acide et glitch", "Chaos contrôlé", 2, 5, 8, 50, 60, { { 13, 1, 0, 50, 10 }, { 20, 2, 0, 50, 10 } } },
+        { "Acide et glitch", "Hasard en dialogue", 5, 0, 16, 50, 50, { { 13, 0, 0, 50, 10 }, { 13, 3, 3, 60, 10 } } },
+        { "Acide et glitch", "Nerfs contagieux", 1, 7, 4, 75, 70, { { 14, 1 }, { 14, 4 }, { 17, 2 } } },
+        { "Acide et glitch", "Saccades en miroir", 6, 0, 16, 50, 50, { { 17, 0, 0, 50, 10 }, { 17, 5, 4, 90, 10 } } },
+        { "Acide et glitch", "Effondrement", 2, 8, 4, 90, 80, { { 13, 4, 0, 50, 10 }, { 19, 6, 0, 50, 10 }, { 20, 3, 0, 50, 10 } } },
+    };
+    return liste;
+}
+} // namespace
+
 juce::StringArray PluginProcessor::nomsEnsemblesUsine()
 {
-    return { juce::String::fromUTF8 ("Départ neutre"), juce::String::fromUTF8 ("Question et réponse"),
-             juce::String::fromUTF8 ("Fixe, la fin bouge"), juce::String::fromUTF8 ("Pompe et contre-pompe"),
-             juce::String::fromUTF8 ("Quatuor organique"), juce::String::fromUTF8 ("Haut et bas"),
-             juce::String::fromUTF8 ("Acide en canon") };
+    juce::StringArray noms;
+    for (const auto& e : ensemblesDepart())
+        noms.add (juce::String::fromUTF8 (e.nom));
+    return noms;
+}
+
+juce::String PluginProcessor::groupeEnsembleUsine (int i)
+{
+    const auto& l = ensemblesDepart();
+    return i >= 0 && i < static_cast<int> (l.size()) ? juce::String::fromUTF8 (l[static_cast<size_t> (i)].groupe) : juce::String();
 }
 
 void PluginProcessor::chargerEnsembleUsine (int i)
 {
+    const auto& liste = ensemblesDepart();
+    if (i < 0 || i >= static_cast<int> (liste.size()))
+        return;
+    const auto& ens = liste[static_cast<size_t> (i)];
     noterPourAnnuler();
+    const int avant = nbCourbes.load(); // 0.9.2 : on garde le nombre de courbes ouvertes (demande Zomban)
     lireEtat (etatInitial.createCopy(), false, true);
     const auto regler = [this] (const juce::String& pid, float v)
     {
         if (auto* q = apvts.getParameter (pid))
             q->setValueNotifyingHost (q->convertTo0to1 (v));
     };
-    const auto courbe = [&] (int t, int f, int m, bool evolue)
+    const int k = juce::jmax (1, static_cast<int> (ens.courbes.size()));
+    const int nb = juce::jlimit (1, nombreOnglets, avant);
+    nbCourbes = nb;
+    if (ens.mode >= 0)
+        appliquerModeEvolution (ens.mode);
+    for (int t = 0; t < nb; ++t)
     {
-        const auto r = courbes::membre (f, m);
-        courbes::Courbe c;
-        courbes::generer (f, r, c);
-        setCourbe (t, c, f, m, r);
-        setSeed (t, { c, f, r, {} });
+        if (i == 0)
+            break; // Depart neutre : la courbe de depart, sans rien regler
+        // Plus de courbes ouvertes que dans l'ensemble : on reprend ses courbes, avec un autre membre de la famille.
+        const auto& c = ens.courbes[static_cast<size_t> (t % k)];
+        const int m = (c.membre + t / k) % courbes::membresParFamille;
+        const auto r = courbes::membre (c.famille, m);
+        courbes::Courbe forme;
+        courbes::generer (c.famille, r, forme);
+        setCourbe (t, forme, c.famille, m, r);
+        setSeed (t, { forme, c.famille, r, {} });
         visible[static_cast<size_t> (t)] = true;
-        regler (id (t, "evolution"), evolue ? 1.0f : 0.0f);
-    };
-    // Roles : 0 Libre, 1 Unisson, 2 Suiveuse, 3 Reponse, 4 Contraire, 5 Canon, 6 Echo. Reference : 0 Precedente.
-    int nb = 1;
-    switch (i)
-    {
-        case 1: // une courbe pose la question, l'autre lui repond
-            courbe (0, 1, 0, true);
-            courbe (1, 16, 2, true);
-            regler (id (1, "role"), 3.0f);
-            regler (id (1, "couplage"), 60.0f);
-            nb = 2;
-            break;
-        case 2: // le debut ne bouge pas, seule la fin varie
-            courbe (0, 7, 1, true);
-            regler (id (0, "zone"), 2.0f);
-            break;
-        case 3:
-            courbe (0, 3, 0, true);
-            courbe (1, 3, 2, true);
-            regler (id (1, "role"), 4.0f);
-            regler (id (1, "couplage"), 80.0f);
-            nb = 2;
-            break;
-        case 4:
-            courbe (0, 16, 0, true);
-            courbe (1, 12, 1, true);
-            courbe (2, 15, 2, true);
-            courbe (3, 1, 5, true);
-            regler (id (1, "role"), 1.0f);
-            regler (id (2, "role"), 4.0f);
-            regler (id (3, "role"), 5.0f);
-            for (int t = 1; t < 4; ++t)
-                regler (id (t, "couplage"), 40.0f);
-            nb = 4;
-            break;
-        case 5: // une courbe colle au plafond, l'autre au plancher
-            courbe (0, 10, 1, true);
-            courbe (1, 13, 0, true);
-            regler (id (0, "tilt"), 60.0f);
-            regler (id (1, "tilt"), -60.0f);
-            nb = 2;
-            break;
-        case 6:
-            courbe (0, 19, 0, true);
-            courbe (1, 20, 1, true);
-            regler (id (1, "role"), 5.0f);
-            regler (id (1, "zone"), 3.0f);
-            nb = 2;
-            break;
-        default:
-            break;
+        // Les 7 ensembles de la 0.7 allumaient l'evolution partout ; les autres aussi (sauf Depart neutre).
+        regler (id (t, "evolution"), i == 0 ? 0.0f : 1.0f);
+        if (ens.mode < 0 || c.role != 0)
+        {
+            regler (id (t, "role"), static_cast<float> (c.role));
+            regler (id (t, "couplage"), c.couplage);
+        }
+        if (c.longueur >= 0)
+            regler (id (t, "longueur"), static_cast<float> (c.longueur));
+        if (c.tilt != 0.0f)
+            regler (id (t, "tilt"), c.tilt);
+        if (c.zone != 0)
+            regler (id (t, "zone"), static_cast<float> (c.zone));
     }
+    regler ("eco_type", static_cast<float> (ens.eco));
+    regler ("eco_cycle", ens.cycle);
+    regler ("eco_vie", ens.vie);
+    regler ("eco_densite", ens.densite);
     for (int t = 0; t < nombreOnglets; ++t)
         regler (id (t, "mute"), 0.0f);
-    nbCourbes = nb;
+    programmeCourant = i;
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
     const juce::ScopedLock sl (verrouInterface);
-    nomEnsemble = nomsEnsemblesUsine()[i];
+    nomEnsemble = juce::String::fromUTF8 (ens.nom);
+}
+
+void PluginProcessor::setCurrentProgram (int p)
+{
+    p = juce::jlimit (0, nombreProgrammes - 1, p);
+    // Le DAW redonne souvent le programme en cours en rouvrant un projet : on ne recharge rien dans ce cas.
+    if (p == programmeCourant.exchange (p))
+        return;
+    programmeDemande.store (p);
+}
+
+const juce::String PluginProcessor::getProgramName (int p)
+{
+    const auto usine = nomsEnsemblesUsine();
+    if (p >= 0 && p < usine.size())
+        return usine[p];
+    const int k = p - usine.size();
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        const auto liste = listeEnsembles();
+        if (k >= 0 && k < liste.size())
+            return liste[k].getFileNameWithoutExtension();
+    }
+    return juce::String::fromUTF8 ("Mes ensembles ") + juce::String (k + 1);
+}
+
+bool PluginProcessor::chargerProgramme (int p)
+{
+    const int usine = nomsEnsemblesUsine().size();
+    if (p >= 0 && p < usine)
+    {
+        chargerEnsembleUsine (p);
+        return true;
+    }
+    const auto liste = listeEnsembles();
+    const int k = p - usine;
+    if (k < 0 || k >= liste.size() || ! ouvrirEnsemble (liste[k]))
+        return false;
+    programmeCourant = p;
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+    return true;
+}
+
+void PluginProcessor::tenirMain (int t, bool oui)
+{
+    if (t < 0 || t >= nombreOnglets || pSorties[static_cast<size_t> (t)] == nullptr)
+        return;
+    auto* q = pSorties[static_cast<size_t> (t)];
+    if (oui)
+    {
+        q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, valeurAffichee[static_cast<size_t> (t)].load())); // pas de saut a la prise
+        mainTenue[static_cast<size_t> (t)] = true;
+        q->beginChangeGesture();
+    }
+    else
+    {
+        q->endChangeGesture();
+        mainTenue[static_cast<size_t> (t)] = false;
+    }
+}
+
+void PluginProcessor::bougerMain (int t, float v)
+{
+    if (t >= 0 && t < nombreOnglets && mainTenue[static_cast<size_t> (t)].load() && pSorties[static_cast<size_t> (t)] != nullptr)
+        pSorties[static_cast<size_t> (t)]->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
 }
 
 void PluginProcessor::timerCallback()
 {
+    if (const int p = programmeDemande.exchange (-1); p >= 0)
+        chargerProgramme (p);
+
     // Annuler : un instantane quand quelque chose a change, jamais pendant un geste a la souris.
     if (++tictac % 4 == 0 && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
         noterPourAnnuler();
 
+    demandesDuFilAudio();
     // Une partie appliquee par le fil audio (automation, bouton) : les copies de l'interface la suivent.
     const int vues = partiesAppliquees.load();
     if (vues == partiesVuesInterface)
@@ -1828,7 +2170,7 @@ void PluginProcessor::suivrePartie (int p)
     Partie partie;
     {
         const juce::ScopedLock sl (verrouInterface);
-        partie = partiesInterface[static_cast<size_t> (p)];
+        partie = partiesInterface[static_cast<size_t> (getGalaxie() * nombreParties + p)];
     }
     if (! partie.valide)
         return;
@@ -2027,7 +2369,10 @@ juce::AudioProcessorEditor* PluginProcessor::createEditor()
 //==============================================================================
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = ecrireEtat (false).createXml())
+    auto etat = ecrireEtat (false);
+    // 0.12 : les prises du looper de Cosmogony retrouvent cette instance (hexa : int64 sans perte)
+    etat.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
+    if (auto xml = etat.createXml())
         copyXmlToBinary (*xml, destData);
 }
 
@@ -2043,9 +2388,13 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("insectes", insectes.load(), nullptr);
     state.setProperty ("panneau_evolution", panneauEvolution.load(), nullptr);
     state.setProperty ("nb_courbes", nbCourbes.load(), nullptr);
+    state.setProperty ("programme", programmeCourant.load(), nullptr);
+    state.setProperty ("galaxie", galaxie.load(), nullptr);
+    state.setProperty ("suivre_snapshots", suivreSnapshots.load(), nullptr);
     state.setProperty ("mode_evolution", modeEvolution.load(), nullptr);
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
+    state.setProperty ("suit_cosmogony", suitEnergie.load(), nullptr);
     state.setProperty ("tiroirs", tiroirs.load(), nullptr);
     {
         juce::String solos;
@@ -2068,6 +2417,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
             state.removeProperty (nom, nullptr);
         // Les sorties automatisables bougent toutes seules pendant la lecture : ni dans un ensemble, ni dans l'annulation.
         state.removeProperty ("sorties_auto", nullptr);
+        state.removeProperty ("suit_cosmogony", nullptr);
         state.removeProperty ("tiroirs", nullptr);
         for (int i = state.getNumChildren(); --i >= 0;)
             if (state.getChild (i).getProperty ("id").toString().startsWith ("sortie_"))
@@ -2080,16 +2430,17 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     }
     {
         const juce::ScopedLock sl (verrouInterface);
-        for (int p = 0; p < nombreParties; ++p)
+        for (int i = 0; i < nombreGalaxies * nombreParties; ++i)
         {
-            const auto& partie = partiesInterface[static_cast<size_t> (p)];
+            const auto& partie = partiesInterface[static_cast<size_t> (i)];
             if (! partie.valide)
                 continue;
             for (int t = 0; t < nombreOnglets; ++t)
             {
                 const auto& sv = partie.courbes[static_cast<size_t> (t)];
                 juce::ValueTree a ("PARTIE");
-                a.setProperty ("partie", p, nullptr);
+                a.setProperty ("galaxie", i / nombreParties, nullptr); // 0.11 (absent : Galaxie 1)
+                a.setProperty ("partie", i % nombreParties, nullptr);
                 a.setProperty ("onglet", t, nullptr);
                 a.setProperty ("points", courbeVersTexte (sv.courbe), nullptr);
                 a.setProperty ("famille", sv.famille, nullptr);
@@ -2179,6 +2530,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return; // etat illisible : on garde les reglages courants plutot que de planter
     lireEtat (juce::ValueTree::fromXml (*xml));
+    if (const auto inst = xml->getStringAttribute ("instance_mappage"); inst.isNotEmpty())
+        mappeur.poserInstance ((uint64_t) inst.getHexValue64());
     {
         const juce::ScopedLock sl (verrouInterface);
         nomEnsemble = xml->getStringAttribute ("nom_ensemble");
@@ -2218,6 +2571,11 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         state.setProperty ("nb_courbes", ouvertes, nullptr);
     }
     nbCourbes = juce::jlimit (1, nombreOnglets, static_cast<int> (state.getProperty ("nb_courbes", 1)));
+    galaxie = juce::jlimit (0, nombreGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
+    if (! garderRoutage)
+        suivreSnapshots = static_cast<bool> (state.getProperty ("suivre_snapshots", true));
+    if (! garderRoutage && state.hasProperty ("programme"))
+        programmeCourant = juce::jlimit (0, nombreProgrammes - 1, static_cast<int> (state.getProperty ("programme")));
     modeEvolution = juce::jlimit (-1, 8, static_cast<int> (state.getProperty ("mode_evolution", -1)));
     if (! ensemble)
         iterationsVisibles = juce::jlimit (1, 8, static_cast<int> (state.getProperty ("iterations_visibles", 4)));
@@ -2254,7 +2612,9 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         ongletAffiche = juce::jlimit (0, nombreOnglets - 1, static_cast<int> (state.getProperty ("onglet_affiche", 0)));
         insectes = static_cast<bool> (state.getProperty ("insectes", true));
         sortiesAutomatisables = static_cast<bool> (state.getProperty ("sorties_auto", false));
-        tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0101));
+        suitEnergie = juce::jlimit (0, 9, static_cast<int> (state.getProperty ("suit_cosmogony", 0)));
+        // 0.9.2 : la carte Sortie CC ne se rouvre pas toute seule avec le projet (elle s'ouvre par son icone).
+        tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0100)) & ~0b0010;
         panneauEvolution = static_cast<bool> (state.getProperty ("panneau_evolution", true));
     }
     graineEvolution = static_cast<uint32_t> (static_cast<juce::int64> (state.getProperty ("graine_evolution", 12345)));
@@ -2268,7 +2628,7 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         for (auto& l : seedsStockees)
             l.clear();
         nbEpinglesInterface.fill (0);
-        partiesInterface = {};
+        partiesInterface.assign (static_cast<size_t> (nombreGalaxies * nombreParties), Partie {});
     }
 
     for (int i = 0; i < state.getNumChildren(); ++i)
@@ -2318,7 +2678,10 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
             const juce::ScopedLock sl (verrouInterface);
             if (enfant.hasType ("PARTIE"))
             {
-                auto& partie = partiesInterface[static_cast<size_t> (juce::jlimit (0, nombreParties - 1, static_cast<int> (enfant.getProperty ("partie", 0))))];
+                // Anciens projets : parties A a D, sans Galaxie = memoires 1 a 4 de la Galaxie 1.
+                const int g = juce::jlimit (0, nombreGalaxies - 1, static_cast<int> (enfant.getProperty ("galaxie", 0)));
+                const int c = juce::jlimit (0, nombreParties - 1, static_cast<int> (enfant.getProperty ("partie", 0)));
+                auto& partie = partiesInterface[static_cast<size_t> (g * nombreParties + c)];
                 partie.courbes[static_cast<size_t> (t)] = sv;
                 partie.valide = true;
                 continue;

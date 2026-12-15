@@ -415,6 +415,34 @@ def _quoi(m: dict, limite: int = 90) -> str:
     return d if len(d) <= limite else d.split(" : ")[0].split(", ")[0].rstrip(".")
 
 
+TYPES_CENTRE = {"effet": "effet audio", "instrument": "instrument"}
+
+
+def _famille(m: dict) -> str:
+    """Type montre par le Droz Software Center pour filtrer : champ "famille" du plugin.json s'il existe
+    (ex. "generateur MIDI"), sinon son type ("effet audio" ou "instrument")."""
+    t = str(m.get("famille") or m.get("type") or "").strip()
+    return TYPES_CENTRE.get(t.lower(), t)
+
+
+def _collections(m: dict, chemin_plugin: str = "") -> list[str]:
+    """Collections d'un plugin pour le filtre du Droz Software Center : sa categorie (plugins/CCB/... -> "CCB")
+    plus le champ "collections" du plugin.json (ex. ["Live"]), sans doublon."""
+    morceaux = (chemin_plugin or str(m.get("_chemin", ""))).split("/")
+    out = [morceaux[1]] if len(morceaux) == 3 and morceaux[0] == "plugins" else []
+    plus = m.get("collections") or []
+    for c in [plus] if isinstance(plus, str) else plus:
+        c = str(c).strip()
+        if c and c.lower() not in {x.lower() for x in out}:
+            out.append(c)
+    return out
+
+
+def _quoi_complet(m: dict) -> str:
+    """La description entiere, pour la bulle du Droz Software Center (la carte n'en montre que le debut)."""
+    return re.sub(r"\s*\(migre[^)]*\)", "", str(m.get("description", ""))).strip()
+
+
 def meta_centre() -> dict:
     """Identite du Droz Software Center (apps/centre/app.json). Vide tant qu'il n'est pas dans le depot."""
     try:
@@ -489,6 +517,7 @@ def cmd_essais(a) -> int:
             continue  # pas compile par ce run
         essais[dossier] = {
             "nom": nom, "auteur": _qui(meta), "description": _quoi(meta, 200),
+            "famille": _famille(meta), "collections": _collections(meta, ou), "description_complete": _quoi_complet(meta),
             **resume_fiche(_git("show", f"{a.commit}:{ou}/FICHE.md")), "version": version,
             "build": a.commit[:7], "branche": a.branche, "fichier": nom_fichier, "chemin": ou,
             "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
@@ -600,6 +629,7 @@ def cmd_catalogue(a) -> int:
     for dossier, m in publies():
         plugins.append({
             "dossier": dossier, "nom": str(m.get("nom")), "auteur": _qui(m), "description": _quoi(m, 200),
+            "famille": _famille(m), "collections": _collections(m), "description_complete": _quoi_complet(m),
             **fiche_de(dossier), "version": str(m.get("version")), "build": "", "etat": "publie",
             "installeur": lien_installeur(str(m.get("nom"))),
             "page": f"{BLOB}/{rel(dossier)}/{'FICHE.md' if (chemin(dossier) / 'FICHE.md').exists() else 'NOTES.md'}",
@@ -611,6 +641,7 @@ def cmd_catalogue(a) -> int:
         noms.add(e.get("nom"))
         plugins.append({
             "dossier": dossier, "nom": str(e.get("nom")), "auteur": str(e.get("auteur", "-")), "description": str(e.get("description", "")),
+            "famille": str(e.get("famille", "")), "collections": list(e.get("collections") or []), "description_complete": str(e.get("description_complete", "")),
             "fiche": str(e.get("fiche", "")), "reglages": list(e.get("reglages") or []),
             "version": str(e.get("version")), "build": str(e.get("build", "")), "etat": "essai",
             "installeur": lien_essai(str(e.get("fichier"))), "branche": str(e.get("branche", "")),

@@ -311,6 +311,69 @@ int main()
       juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor c; c.setStateInformation (m.getData(), (int) m.getSize());
       verifie (c.partieValide (0) && c.partieValide (1) && ! c.partieValide (2) && c.getPartie() == 0, "parties gardees avec le projet");
       s.p.effacerPartie (1); verifie (! s.p.partieValide (1), "partie effacee"); }
+    // 0.11 : 16 memoires par Galaxie ; ancien reglage "partie" (A-D) ; snapshots de Cosmogony (Boson).
+    { Session s; s.regleO (0, "evolution", 0); s.regleO (0, "lissage", 0);
+      courbes::Courbe a, b, c; courbes::generer (1, courbes::membre (1, 0), a); courbes::generer (7, courbes::membre (7, 2), b); courbes::generer (4, courbes::membre (4, 1), c);
+      s.p.setCourbe (0, a, 1, 0, courbes::membre (1, 0)); s.jouer (0.1); s.p.enregistrerPartie (11);
+      verifie (s.p.partieValide (11) && s.p.getPartie() == 11, "memoire 12 de la Galaxie 1 enregistree et choisie");
+      s.p.setGalaxie (2); verifie (! s.p.partieValide (11), "Galaxie 3 : ses propres memoires (la 12 est vide)");
+      s.p.setCourbe (0, b, 7, 2, courbes::membre (7, 2)); s.jouer (0.1); s.p.enregistrerDans (2, 4);
+      verifie (s.p.partieValide (4), "memoire 5 de la Galaxie 3 rangee sans la choisir");
+      juce::MemoryBlock m; s.p.getStateInformation (m); PluginProcessor d; d.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (d.getGalaxie() == 2 && d.partieValide (4) && ! d.partieValide (11), "Galaxie affichee et memoires gardees avec le projet (G3)");
+      d.setGalaxie (0); verifie (d.partieValide (11) && ! d.partieValide (4), "memoires gardees avec le projet (G1)");
+      // Ancien projet : reglage "partie" B = memoire 2 de la Galaxie affichee.
+      s.p.setGalaxie (0); s.p.setCourbe (0, c, 4, 1, courbes::membre (4, 1)); s.jouer (0.1); s.p.enregistrerPartie (1);
+      s.p.setCourbe (0, a, 1, 0, courbes::membre (1, 0)); s.jouer (0.1);
+      s.regle ("partie", 2); s.jouer (0.1); s.p.demandesDuFilAudio();
+      verifie (pareilles (s.jouee[0], c) && s.p.getPartie() == 1, "ancien reglage Partie B : memoire 2 rappelee");
+      // Cosmogony arme la Galaxie 3, case 5, puis la fait tomber une noire plus tard : la courbe b revient a ce moment.
+      s.daw.joue = true; s.jouer (0.2);
+      droz::boson::Lien cosmo; namespace bo = droz::boson;
+      cosmo.envoyer (bo::commandeSnapshot (bo::Commande::snapshotArme, 2, 4, 0.0)); s.jouer (0.05);
+      s.p.demandesDuFilAudio();
+      verifie (s.p.getGalaxie() == 2, "snapshot arme : la Galaxie 3 est preparee");
+      const double tombe = s.daw.ppq + 2.0;
+      cosmo.envoyer (bo::commandeSnapshot (bo::Commande::snapshotTombe, 2, 4, tombe)); s.jouer (0.3);
+      const bool avant = ! pareilles (s.jouee[0], b);
+      while (s.daw.ppq < tombe + 0.5) s.jouer (0.1);
+      s.p.demandesDuFilAudio();
+      verifie (avant && pareilles (s.jouee[0], b) && s.p.getPartie() == 4, "snapshot tombe : memoire 5 de la Galaxie 3 rappelee a la position annoncee");
+      // Garder partout : Biocycles range ses courbes dans la case 9 de la Galaxie 3.
+      bo::Evenement g = bo::commandeSnapshot (bo::Commande::snapshotGarde, 2, 8, 0.0);
+      cosmo.envoyer (g); s.jouer (0.05); s.p.demandesDuFilAudio();
+      verifie (s.p.partieValide (8), "garder partout : la case 9 de la Galaxie 3 est remplie");
+      // Suivre les snapshots eteint : rien ne bouge.
+      s.p.suivreSnapshots = false; s.p.setGalaxie (0);
+      cosmo.envoyer (bo::commandeSnapshot (bo::Commande::snapshotArme, 2, 4, 0.0)); s.jouer (0.05); s.p.demandesDuFilAudio();
+      verifie (s.p.getGalaxie() == 0, "snapshots ignores quand on ne les suit pas"); }
+    // 0.12 : looper de Cosmogony (mode mapping) : instance gardee avec le projet, prises rejouees comme une automation.
+    { PluginProcessor a; a.mappeur.poserInstance (0x123456789abcull);
+      juce::MemoryBlock m; a.getStateInformation (m); PluginProcessor b; b.setStateInformation (m.getData(), (int) m.getSize());
+      verifie (b.mappeur.instance() == 0x123456789abcull, "mappage : l'instance revient avec le projet");
+      const auto& ps = b.getParameters(); int n = -1;
+      for (int i = 0; i < ps.size(); ++i)
+          if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (ps[i]); r != nullptr && r->getParameterID() == "eco_vie") n = i;
+      std::printf ("mappage : %d parametres, eco_vie = %d\n", (int) ps.size(), n);
+      verifie (n >= 0 && n < droz::boson::maxParamsAnnonces, "mappage : Ecosysteme vie est annonce a Cosmogony");
+      droz::boson::Reglages lignes; lignes.ecrire (250, b.mappeur.instance(), n, 0.25f); b.mappeur.traiter();
+      verifie (std::abs (ps[n]->getValue() - 0.25f) < 0.01f && b.mappeur.appliques() >= 1, "mappage : une prise de Cosmogony regle le parametre");
+      lignes.ecrire (250, 0, 0, 0.0f); }
+    // 0.12 : potard de courbe : la main remplace la courbe jusqu'au lacher ; une prise de Cosmogony sur « Sortie 1 » aussi.
+    { Session s; s.daw.joue = true; s.jouer (0.5);
+      s.p.tenirMain (0, true); s.p.bougerMain (0, 1.0f); s.cc[0].clear(); s.jouer (0.5);
+      const bool main = ! s.cc[0].empty() && s.cc[0].back() == 127 && s.p.relaisActif (0);
+      s.p.tenirMain (0, false); s.cc[0].clear(); s.jouer (2.0);
+      bool bouge = false; for (int v : s.cc[0]) bouge = bouge || v != 127;
+      verifie (main && bouge && ! s.p.relaisActif (0), "potard : la main pilote la sortie, la courbe reprend au lacher");
+      const auto& ps = s.p.getParameters(); int n = -1;
+      for (int i = 0; i < ps.size(); ++i)
+          if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (ps[i]); r != nullptr && r->getParameterID() == "sortie_1") n = i;
+      droz::boson::Reglages lignes; lignes.ecrire (251, s.p.mappeur.instance(), n, 0.0f); s.p.mappeur.traiter();
+      s.cc[0].clear(); s.jouer (1.0);
+      const bool prise = s.p.relaisActif (0) && ! s.cc[0].empty() && s.cc[0].back() == 0;
+      lignes.ecrire (251, 0, 0, 0.0f); s.jouer (0.1);
+      verifie (prise && ! s.p.relaisActif (0), "potard : une prise de Cosmogony le rejoue, puis la courbe reprend"); }
     // v0.7 : ALL EVOL.
     { Session s; s.p.evolutionPourTous (true); bool tous = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) tous = tous && s.p.valeur (t, "evolution") > 0.5f;
       s.p.evolutionPourTous (false); bool aucun = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) aucun = aucun && s.p.valeur (t, "evolution") < 0.5f;
@@ -328,8 +391,10 @@ int main()
     // v0.7 : ensembles (points de depart et fichiers) : courbes et reglages, sans toucher a la sortie CC.
     { Session s; s.regleO (1, "cc", 77);
       s.p.chargerEnsembleUsine (1);
-      verifie (s.p.getNbCourbes() == 2 && juce::roundToInt (s.p.valeur (1, "role")) == 3 && s.p.valeur (0, "evolution") > 0.5f,
-               "ensemble Droz : " + s.p.getNomEnsemble() + " charge (2 courbes, la 2 en Reponse)");
+      // 0.9.2 : le nombre de courbes ouvertes (8 ici) est garde ; les courbes en plus reprennent celles de l'ensemble.
+      verifie (s.p.getNbCourbes() == 8 && juce::roundToInt (s.p.valeur (1, "role")) == 3 && s.p.valeur (0, "evolution") > 0.5f
+                 && s.p.getFamille (2) == s.p.getFamille (0),
+               "ensemble Droz : " + s.p.getNomEnsemble() + " charge (8 courbes gardees, la 2 en Reponse)");
       verifie (s.p.valeur (0, "sortie_cc") > 0.5f && juce::roundToInt (s.p.valeur (1, "cc")) == 77, "ensemble : sortie CC et numero de CC gardes");
       verifie (s.p.annuler() && s.p.getNbCourbes() == 8, "ensemble : Ctrl+Z revient a l'etat d'avant");
       const auto nom = juce::String ("essai test ") + juce::String (juce::Time::currentTimeMillis());
@@ -339,10 +404,22 @@ int main()
       bool liste = false; for (const auto& f : s.p.listeEnsembles()) liste = liste || f == fichier;
       PluginProcessor c; const bool ouvert = c.ouvrirEnsemble (fichier);
       if (getenv ("TRACE_ZONE")) std::printf ("ensemble %d %d %d %d %.1f\n", (int) liste, (int) ouvert, c.getNbCourbes(), (int) pareilles (c.getCourbe (1), attendu), c.valeur (0, "tilt"));
-      verifie (liste && ouvert && c.getNbCourbes() == 2 && proches (c.getCourbe (1), attendu) && c.valeur (0, "tilt") > 50.0f, "ensemble relu depuis son fichier");
+      verifie (liste && ouvert && c.getNbCourbes() == 1 && proches (c.getCourbe (1), attendu) && c.valeur (0, "tilt") > 50.0f, "ensemble relu depuis son fichier (1 courbe ouverte gardee)");
       fichier.deleteFile();
       juce::File bidon = juce::File::createTempFile (".courbes"); bidon.replaceWithText ("pas du xml");
-      verifie (! c.ouvrirEnsemble (bidon) && c.getNbCourbes() == 2, "ensemble illisible : rien ne change"); bidon.deleteFile(); }
+      verifie (! c.ouvrirEnsemble (bidon) && c.getNbCourbes() == 1, "ensemble illisible : rien ne change"); bidon.deleteFile(); }
+    // 0.9.2 : Program Change : programme N = ensemble N ; le meme programme redonne par le DAW ne recharge rien.
+    { Session s; s.p.chargerEnsembleUsine (0);
+      s.p.setCurrentProgram (3); const int d = s.p.programmeDemande.exchange (-1);
+      verifie (d == 3 && s.p.chargerProgramme (d) && s.p.getNomEnsemble() == PluginProcessor::nomsEnsemblesUsine()[3] && s.p.getCurrentProgram() == 3,
+               "program change : le programme 4 charge l'ensemble 4 (" + s.p.getNomEnsemble() + ")");
+      s.p.setCurrentProgram (3);
+      verifie (s.p.programmeDemande.load() == -1, "program change : le meme programme ne recharge rien");
+      verifie (s.p.getProgramName (0) == PluginProcessor::nomsEnsemblesUsine()[0] && s.p.getNumPrograms() == 128, "program change : 128 programmes nommes");
+      verifie (! s.p.chargerProgramme (127) || s.p.listeEnsembles().size() >= 88, "program change : programme vide, rien ne change");
+      juce::MidiBuffer m; m.addEvent (juce::MidiMessage::programChange (1, 7), 0);
+      juce::AudioBuffer<float> b (2, 256); s.p.processBlock (b, m);
+      verifie (s.p.programmeDemande.load() == 7 && s.p.getCurrentProgram() == 7, "program change MIDI : demande vue par le fil audio"); }
 
     // v0.8 : modes d'evolution : chances, roles et zone de toutes les courbes ouvertes.
     { Session s; s.p.appliquerModeEvolution (5); // Dialogue
@@ -405,6 +482,26 @@ int main()
       s.p.sortiesAutomatisables = true; auto* sortie = s.p.apvts.getParameter ("sortie_1");
       float a = 1.0f, b = 0.0f; for (int k = 0; k < 40; ++k) { s.jouer (0.05); a = std::min (a, sortie->getValue()); b = std::max (b, sortie->getValue()); }
       verifie (b - a > 0.7f, "sorties automatisables : Sortie 1 suit la courbe 1 (" + juce::String (a, 2) + " a " + juce::String (b, 2) + ")"); }
+
+    // Correctif 0.9.2 : Cycle a 1 generation (et Densite au maximum) avec chaque ecosysteme, boucles, sauts de tempo,
+    // courbes tres courtes : rien ne plante, les CC restent dans 0..127.
+    { bool ok = true;
+      for (int k = 1; k < courbes::ecosysteme::nombre; ++k)
+          for (int lg : { 0, 6, 12 })
+          { Session s; for (int t = 0; t < 4; ++t) { s.regleO (t, "mute", 0); s.regleO (t, "evolution", 1); s.regleO (t, "longueur", (float) lg); }
+            s.regle ("eco_type", (float) k); s.regle ("eco_cycle", 1); s.regle ("eco_vie", 100); s.regle ("eco_densite", 100);
+            s.boucleDebut = 0; s.boucleFin = 6; s.jouer (4.0); s.daw.bpm = 174; s.jouer (3.0); s.regle ("eco_cycle", 64); s.jouer (1.0); s.regle ("eco_cycle", 1); s.jouer (2.0);
+            for (int t = 0; t < 4; ++t) for (int x : s.cc[(size_t) t]) ok = ok && x >= 0 && x <= 127; }
+      verifie (ok, "cycle a 1 generation : tous les ecosystemes tiennent (boucles, tempo, courbes courtes)"); }
+
+    // Retouches : 40 ensembles de depart en 5 groupes ; chacun se charge et joue sans valeur hors bornes.
+    { const auto noms = PluginProcessor::nomsEnsemblesUsine(); juce::StringArray groupes; bool ok = true;
+      for (int i = 0; i < noms.size(); ++i)
+      { groupes.addIfNotAlreadyThere (PluginProcessor::groupeEnsembleUsine (i));
+        Session s; s.p.chargerEnsembleUsine (i); s.cc[0].clear(); s.jouer (0.5);
+        ok = ok && s.p.getNbCourbes() >= 1 && s.p.getNomEnsemble() == noms[i];
+        for (int x : s.cc[0]) ok = ok && x >= 0 && x <= 127; }
+      verifie (noms.size() == 40 && groupes.size() == 5 && ok, "ensembles de depart : " + juce::String (noms.size()) + " en " + juce::String (groupes.size()) + " groupes, tous chargent"); }
 
     // v0.7.1 : un dossier VST3 ajoute a la main est fouille ; un paquet compte une fois (pas son binaire interne).
     { auto racine = juce::File::createTempFile ("vst3"); racine.createDirectory();

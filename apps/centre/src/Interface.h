@@ -1,5 +1,6 @@
 // La fenetre du centre : une seule page, une grille de cartes centree. Par plugin : sa fiche en clair, sa
-// version, un bouton. Pas de bouton Actualiser : le catalogue se relit quand la fenetre revient devant (ou F5). Habillage : droz::ui uniquement (docs/HABILLAGE.md). Tout travail long passe par un fil a part,
+// version, un bouton. Au-dessus : recherche par nom, filtres par type, collection, createur et etat. Installe et
+// a jour : l'etat en vert. La description entiere en bulle au survol de la carte. Pas de bouton Actualiser : le catalogue se relit quand la fenetre revient devant (ou F5). Habillage : droz::ui uniquement (docs/HABILLAGE.md). Tout travail long passe par un fil a part,
 // un a la fois.
 #pragma once
 
@@ -18,7 +19,8 @@ namespace ui = droz::ui;
 
 //==============================================================================
 /** Une carte par plugin, tout centre : auteur, nom, fiche, etat, bouton. */
-class Carte final : public juce::Component
+class Carte final : public juce::Component,
+                    public juce::SettableTooltipClient
 {
 public:
     static constexpr int hauteur = 208, largeurMin = 288;
@@ -48,6 +50,7 @@ public:
         retirer.setVisible (p.installe);
         principal.setEnabled (! bloque);
         retirer.setEnabled (! bloque);
+        setTooltip (bulle (p));
         resized();
         repaint();
     }
@@ -114,7 +117,7 @@ public:
         else if (etat == Etat::installe)
         {
             un = fr ("installé  ") + plugin.versionInstallee;
-            couleur = ui::colours::text;
+            couleur = ui::colours::ok;
         }
         else
         {
@@ -144,6 +147,29 @@ public:
     }
 
     Plugin plugin;
+
+    /** Le texte de la bulle : tout ce que la carte coupe (fiche, description entiere, reglages). */
+    static juce::String bulle (const Plugin& p)
+    {
+        juce::StringArray morceaux;
+        if (p.fiche.isNotEmpty())
+            morceaux.add (p.fiche);
+        const auto description = p.descriptionComplete.isNotEmpty() ? p.descriptionComplete : p.description;
+        if (description.isNotEmpty() && ! p.fiche.containsIgnoreCase (description))
+            morceaux.add (description);
+        if (! p.reglages.isEmpty())
+            morceaux.add (fr ("Réglages : ") + p.reglages.joinIntoString (", "));
+        juce::StringArray qui;
+        if (p.famille.isNotEmpty())
+            qui.add (p.famille.substring (0, 1).toUpperCase() + p.famille.substring (1));
+        if (! p.collections.isEmpty())
+            qui.add ("collection " + p.collections.joinIntoString (", "));
+        if (p.auteur.isNotEmpty())
+            qui.add ("par " + p.auteur);
+        if (! qui.isEmpty())
+            morceaux.add (qui.joinIntoString (", "));
+        return morceaux.joinIntoString ("\n\n");
+    }
 
 private:
     // L'action refait la grille, donc detruit cette carte : on la lance apres le clic, avec une copie du nom.
@@ -286,6 +312,29 @@ public:
         toutMettre.onClick = [this] { toutMettreAJour(); };
         nouvelleVersion.onClick = [this] { juce::URL (etat.installeurCentre).launchInDefaultBrowser(); };
         addAndMakeVisible (changer);
+
+        // Recherche et filtres : la grille se refait a chaque frappe ou choix, rien n'est relu.
+        recherche.setTextToShowWhenEmpty (fr ("Rechercher par nom"), ui::colours::dim);
+        recherche.setFont (ui::body (13.0f));
+        recherche.setIndents (8, 4);
+        recherche.setTooltip (fr ("Tape une partie du nom. Échap efface."));
+        recherche.onTextChange = [this] { reconstruire(); };
+        recherche.onEscapeKey = [this] { recherche.clear(); reconstruire(); };
+        famille.setTooltip (fr ("Ne montrer qu'un type de plugin : effet audio, instrument, générateur MIDI..."));
+        collection.setTooltip (fr ("Ne montrer qu'une collection : CCB, Live..."));
+        createur.setTooltip (fr ("Ne montrer que les plugins d'un créateur."));
+        statut.setTooltip (fr ("Ne montrer que les plugins installés, pas installés, ou à mettre à jour."));
+        statut.addItem (fr ("Tous les états"), 1);
+        statut.addItem (fr ("Installés"), 2);
+        statut.addItem (fr ("Pas installés"), 3);
+        statut.addItem (fr ("À mettre à jour"), 4);
+        statut.setSelectedId (1, juce::dontSendNotification);
+        for (auto* menu : { &famille, &collection, &createur, &statut })
+        {
+            menu->onChange = [this] { reconstruire(); };
+            addAndMakeVisible (*menu);
+        }
+        addAndMakeVisible (recherche);
         addChildComponent (toutMettre);
         addChildComponent (nouvelleVersion);
         vue.setViewedComponent (&grille, false);
@@ -369,6 +418,22 @@ public:
         groupe.removeFromLeft (ui::metrics::gap);
         changer.setBounds (groupe);
 
+        // Recherche et filtres : un groupe centre, qui se resserre si la fenetre est etroite.
+        zone.removeFromTop (ui::metrics::gap);
+        {
+            const auto rangee = zone.removeFromTop (ui::metrics::row);
+            const int voulu = largeurRecherche + 4 * largeurMenu + 4 * ui::metrics::gap;
+            const float e = juce::jmin (1.0f, (float) (rangee.getWidth() - 4 * ui::metrics::gap) / (float) (voulu - 4 * ui::metrics::gap));
+            const int lr = juce::roundToInt (largeurRecherche * e), lm = juce::roundToInt (largeurMenu * e);
+            auto filtres = rangee.withSizeKeepingCentre (lr + 4 * lm + 4 * ui::metrics::gap, rangee.getHeight());
+            recherche.setBounds (filtres.removeFromLeft (lr));
+            for (auto* menu : { &famille, &collection, &createur, &statut })
+            {
+                filtres.removeFromLeft (ui::metrics::gap);
+                menu->setBounds (filtres.removeFromLeft (lm));
+            }
+        }
+
         // Une ligne de plus seulement quand il y a quelque chose a dire ou a faire.
         const bool aJour = nombreAMettreAJour() == 0;
         toutMettre.setVisible (! aJour);
@@ -398,8 +463,35 @@ public:
         grille.setSize (zone.getWidth(), grille.ranger (zone.getWidth()));
     }
 
+    /** Captures : regle la recherche, et la collection ou le createur qui porte ce nom, comme le ferait un clic. */
+    void filtrer (const juce::String& texte, const juce::String& qui)
+    {
+        recherche.setText (texte, false);
+        for (auto* menu : { &collection, &createur })
+            for (int i = 0; i < menu->getNumItems(); ++i)
+                if (menu->getItemText (i).equalsIgnoreCase (qui))
+                    menu->setSelectedItemIndex (i, juce::dontSendNotification);
+        reconstruire();
+    }
+
     /** Captures : rend la fenetre telle qu'elle est. */
     juce::Image capture (float echelle) { return createComponentSnapshot (getLocalBounds(), true, echelle); }
+
+    /** Captures : la fenetre avec la bulle de la premiere carte, comme si la souris s'y posait. */
+    juce::Image captureAvecBulle (float echelle)
+    {
+        auto image = capture (echelle);
+        if (grille.sections.isEmpty() || grille.sections[0]->cartes.isEmpty())
+            return image;
+        auto* carte = grille.sections[0]->cartes[0];
+        const auto texte = carte->getTooltip();
+        const auto souris = getLocalPoint (carte, carte->getLocalBounds().getCentre());
+        const auto zone = getLookAndFeel().getTooltipBounds (texte, souris, getLocalBounds());
+        juce::Graphics g (image);
+        g.addTransform (juce::AffineTransform::scale (echelle).translated ((float) zone.getX() * echelle, (float) zone.getY() * echelle));
+        getLookAndFeel().drawTooltip (g, texte, zone.getWidth(), zone.getHeight());
+        return image;
+    }
 
 private:
     //==========================================================================
@@ -555,16 +647,78 @@ private:
     }
 
     /** Refait les cartes a partir du dernier etat connu. Sections : publies, essais, hors catalogue. */
+    /** Remplit un menu de filtre avec les valeurs du catalogue, en gardant le choix en cours s'il existe encore. */
+    static void remplir (juce::ComboBox& menu, const juce::String& tous, const juce::StringArray& valeurs)
+    {
+        const auto choix = menu.getSelectedId() > 1 ? menu.getText() : juce::String();
+        menu.clear (juce::dontSendNotification);
+        menu.addItem (tous, 1);
+        for (int i = 0; i < valeurs.size(); ++i)
+            menu.addItem (valeurs[i], i + 2);
+        const int garde = valeurs.indexOf (choix, true);
+        menu.setSelectedId (garde >= 0 ? garde + 2 : 1, juce::dontSendNotification);
+    }
+
+    static juce::String capitale (const juce::String& t) { return t.substring (0, 1).toUpperCase() + t.substring (1); }
+
+    /** Les familles et les createurs du catalogue, sans doublon (la casse ne compte pas), par ordre alphabetique. */
+    void remplirFiltres()
+    {
+        juce::StringArray familles, collections, createurs;
+        for (const auto& p : etat.plugins)
+        {
+            for (const auto& c : p.collections)
+                collections.addIfNotAlreadyThere (c, true);
+            if (p.famille.isNotEmpty() && ! familles.contains (capitale (p.famille), true))
+                familles.add (capitale (p.famille));
+            if (p.auteur.isNotEmpty() && p.auteur != "-" && ! createurs.contains (p.auteur, true))
+                createurs.add (p.auteur);
+        }
+        familles.sortNatural();
+        collections.sortNatural();
+        createurs.sortNatural();
+        remplir (famille, "Tous les types", familles);
+        remplir (collection, "Toutes les collections", collections);
+        remplir (createur, fr ("Tous les créateurs"), createurs);
+    }
+
+    bool filtresActifs() const
+    {
+        return recherche.getText().trim().isNotEmpty() || famille.getSelectedId() > 1 || collection.getSelectedId() > 1 || createur.getSelectedId() > 1 || statut.getSelectedId() > 1;
+    }
+
+    /** Vrai si la carte de ce plugin passe la recherche et les trois filtres. */
+    bool montre (const Plugin& p) const
+    {
+        const auto texte = recherche.getText().trim();
+        if (texte.isNotEmpty() && ! p.nom.containsIgnoreCase (texte))
+            return false;
+        if (famille.getSelectedId() > 1 && ! p.famille.equalsIgnoreCase (famille.getText()))
+            return false;
+        if (collection.getSelectedId() > 1 && ! p.collections.contains (collection.getText(), true))
+            return false;
+        if (createur.getSelectedId() > 1 && ! p.auteur.equalsIgnoreCase (createur.getText()))
+            return false;
+        switch (statut.getSelectedId())
+        {
+            case 2: return p.installe;
+            case 3: return ! p.installe;
+            case 4: return p.etat() == Etat::miseAJour;
+            default: return true;
+        }
+    }
+
     void reconstruire()
     {
         grille.vider();
+        remplirFiltres();
         const bool catalogueLu = ! etat.horsLigne || etat.catalogueAncien;
         const char* const titres[] = { "Plugins", "En chantier", catalogueLu ? "Installés, absents du catalogue" : "Installés" };
         for (int section = 0; section < 3; ++section)
             for (const auto& p : etat.plugins)
             {
                 const int rang = ! p.dansCatalogue ? 2 : p.essai ? 1 : 0;
-                if (rang != section)
+                if (rang != section || ! montre (p))
                     continue;
                 auto* carte = grille.ajouter (fr (titres[section]));
                 const auto trouve = derniers.find (p.nom);
@@ -576,7 +730,8 @@ private:
                         moi->agir (nom, installer);
                 };
             }
-        grille.messageVide = etat.horsLigne ? fr ("Aucun plugin Droz dans ce dossier VST3.")
+        grille.messageVide = filtresActifs() && ! etat.plugins.empty() ? fr ("Aucun plugin ne correspond. Efface la recherche (Échap) ou remets les filtres sur « Tous ».")
+                           : etat.horsLigne ? fr ("Aucun plugin Droz dans ce dossier VST3.")
                                             : fr ("Aucun plugin pour l'instant. Chaque plugin apparaît ici dès qu'il passe les contrôles.");
         mettreAJourBoutons();
         resized();
@@ -600,11 +755,13 @@ private:
     ui::LookAndFeel look;
     juce::TooltipWindow bulles { this, 600 };
     juce::TextButton changer { "Changer" }, toutMettre { fr ("Tout mettre à jour") }, nouvelleVersion { fr ("Télécharger") };
+    juce::TextEditor recherche;
+    juce::ComboBox famille, collection, createur, statut;
     juce::Viewport vue;
     Grille grille;
     std::unique_ptr<juce::FileChooser> selecteur;
 
-    static constexpr int barre = 8;
+    static constexpr int barre = 8, largeurRecherche = 208, largeurMenu = 160;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Fenetre)
 };
 } // namespace centre

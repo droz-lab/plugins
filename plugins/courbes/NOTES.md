@@ -188,6 +188,25 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   - Verifie : tests/evolution 720/720, ctest, pluginval 10 (sans tests d'interface), captures. Pas encore dans un DAW.
   - Pourquoi 0.9 et pas 1.0 : 1.0.0 = palier pro (liste de docs/METHODE.md + essais Bitwig/Ableton par Zomban).
 
+- v0.9.1 (2026-12-08) : retouches de Zomban sur la 0.9. Parties A-D + ALL en haut (plus de tiroir Parties),
+  3 tiroirs (Forme, Evolution, Memoire), Sortie CC dans une carte (icone prise MIDI en bas a droite, bit `sortie`
+  independant des autres tiroirs), outils d'edition toujours visibles pres du Crayon, macros de la famille dans
+  leur cadre (couleur de la courbe, "MACROS · famille") a part des reglages generaux, tiroir Evolution agrandi,
+  schemas animes (EmblemeEco dans Panneaux.h) pour l'ecosysteme, Cycle, Vie, Densite. 40 ensembles de depart en
+  5 groupes (table `ensemblesDepart()`, les 7 premiers gardent leurs numeros de la 0.7).
+  Puis (retours du soir) : macros dans la ligne des familles, bouton Fleche/Crayon dessine, ALL MUTE/SOLO/EVOL
+  pleins quand tout est allume, tiroirs animes (BoutonTiroir), panneau "Fiches" des 8 ecosystemes.
+  Retirer un mapping (demande Zomban 2026-12-11) : clic droit sur l'onglet (menu Retirer le mapping / Ouvrir le
+  plugin vise) ou bouton dans la carte Sortie CC ; appelle `oublierCible(t)`.
+  Tiroir "Memoire · Role" renomme "Heritage" (choix Zomban 2026-12-11).
+  Biocycles FX (2026-12-11) : les sources servent aussi a plugins/biocycles-fx (BIOCYCLES_FX=1, `Variante.h`) :
+  entree audio, la chaine traite le son de la piste (`Hote::Session::traiter (..., effet)`), sans chaine il passe tel quel.
+  Test : tests/fx.cpp. Toute correction ici vaut pour les deux plugins.
+  Plantage signale (Tension, cycle 1, Pigments / Acid V, Bitwig) : non reproduit ici (ASan + UBSan, 8 ecosystemes,
+  cycle 1). Garde-fous : ecosysteme sans NaN, valeur envoyee au plugin heberge finie, bornee, et seulement si elle
+  change (moins d'appels setValue). A confirmer par Zomban.
+- v0.10.0 (2026-12-11) : suit Cosmogony par Boson (ligne « Cosmogony » de la carte Sortie : énergie générale ou d'un bus, course des courbes x0,2 à x1,8, drop compris). Sans Cosmogony, rien ne change. Publiée sur le go de Zomban.
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.
@@ -220,3 +239,27 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 - Courbe partagee interface -> audio : copie fixe sous SpinLock, le fil audio fait un TryLock et garde
   l'ancienne si le verrou est pris (regle commune).
 - Courbe gardee dans l'etat (enfant "COURBE", points en texte) ; un etat sans courbe garde la courbe courante.
+
+- 11/12/2026 (PR commun: droz_live) : le moteur de courbes (Courbe.h, Ecosysteme.h) part dans
+  `libs/droz_live/include/droz/courbes/` (namespace `droz::courbes`) pour que tous les plugins Droz l'embarquent.
+  `src/Courbe.h` et `src/Ecosysteme.h` ne font plus que l'inclure (alias `courbes = droz::courbes`) : aucun changement de son.
+- v0.9.2 (2026-12-11) : retours Zomban apres la 0.9.1. La carte Sortie CC ne s'ouvre plus toute seule (ni avec Map, ni a
+  la relecture du projet). Changer d'ensemble garde le nombre de courbes ouvertes (les courbes en plus reprennent celles
+  de l'ensemble, membre suivant de la famille). Points « i » comme dans Drum Sequencer (chaine, ecosysteme, generations,
+  famille, editeur, tiroir ouvert, carte Sortie). Tiroir "Heritage" -> "Legacy". Courbe 1 un peu plus ambre que
+  l'orange general. Program Change : 128 programmes (1-40 ensembles Droz, 41-128 Mes ensembles), par MIDI ou par le
+  DAW ; le meme programme redonne par le DAW (relecture de projet) ne recharge rien ; le PC n'est pas transmis a la chaine.
+- 2026-12-11 (Cosmogony) : branche zomban/courbes-boson (PR commun #234 fusionnée). Ligne « Cosmogony » dans la carte Sortie : l'énergie générale ou d'un bus (Boson) multiplie la course de toutes les courbes (0,2 à 1,8, lissé 80 ms, rampe sur le bloc). Mesuré (tests/cosmogony.cpp) : moyenne 0,52 à 50 %, 0,75 à 100 %, 0,10 à 0 %. Version non montée : sortie groupée avec Cosmogony V1. Attention : tests/CMakeLists.txt ne se configure plus (DrozPlugin.cmake prend tools/outil depuis CMAKE_SOURCE_DIR) ; essai fait en ajoutant la cible au build principal. Alerte temps réel « 4 allocations » déjà là avant ce changement. Le drop de Cosmogony passe déjà par son énergie (montée qui pousse, respiration qui creuse, impact) : rien de plus à faire pour la V1. Reste : partie -> ensemble, snapshot -> ensemble.
+
+## 2026-12-12 : voyant Boson et presence
+- Voyant `droz::ui::VoyantBoson` (orbites liees, idee de Zomban) dans l'en-tete ; presence Boson envoyee chaque seconde depuis processBlock (sans allocation). Depend de la PR commune 243. Version pas encore montee (sortie avec Cosmogony).
+- 0.11.0 (2026-12-12, demande Zomban « les 16 memoires pour sync avec la Galaxie ») : parties A-D -> 16 memoires par
+  Galaxie (16 Galaxies, comme Cosmogony / Drum Sequencer). Reglage `memoire` (nouveau) ; `partie` garde pour les anciens
+  projets (= memoires 1-4, Galaxie 1). Toutes les memoires (256) cote interface ; le fil audio n'a que les 16 de la
+  Galaxie partagee. Boson : snapshotArme -> la Galaxie est preparee (minuteur), snapshotTombe -> la case bascule a
+  positionNoires (deja passee : tout de suite ; Galaxie pas prete 4 noires apres : oubliee) ; snapshotGarde
+  -> enregistrerDans (g, c). Curseur Boson parti de la tete a l'ouverture (pas de vieilles commandes rejouees).
+  « Suivre les snapshots de Cosmogony » : clic droit sur une memoire, garde dans le projet. Tests : evolution.cpp (737).
+  Biocycles FX monte aussi en 0.11.0 (memes sources).
+- v0.12.0 (2026-12-12) : branché sur le looper de Cosmogony (droz::boson::Mappeur, PR commun 248) : gestes de la main envoyés, prises rejouées comme une automation, identifiant `instance_mappage` (hexa) gardé dans l'état du projet (pas dans les ensembles). 253 réglages : la limite commune est passée de 192 à 512 pour tout annoncer. Pas d'arc propre : arcPhase/styleGeneral non utilisés.
+  Potard par courbe (demande Zomban 18h) : Slider sur chaque carte, `tenirMain`/`bougerMain` sur « Sortie N » (geste -> Mappeur), relais = main tenue OU ligne Reglages de Cosmogony sur l'index de sortie_N (lu dans processBlock, sans verrou) ; v.sortie.setTarget prend alors la valeur de Sortie N, et Sortie N n'est plus ecrite par la courbe.

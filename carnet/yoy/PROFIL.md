@@ -1,11 +1,13 @@
-# Profil de yoy
+# Profil de YoY
 
 Contexte de travail, relu par l'assistant a chaque session. Depot public : rien de personnel.
 
-- Niveau en code : a completer (README ecrits pas a pas, sans jargon).
 - DAW et systeme : Ableton Live sous Windows (VST3).
-- Projet au Droz Lab : Patafill (`plugins/patafill/`), generateur de fills de batterie.
+- Plugins a lui dans le depot : suite CCB (`plugins/CCB/`), IDGems (`plugins/idgems/`), IDGems Stretch (`plugins/stretch/`), Derive (`plugins/derive/`), Patafill (`plugins/patafill/`).
+- Facon de travailler : aime prototyper en HTML pour tester en temps reel, puis passer au plugin.
+- References : Infiltrator (glitch, stretch, smear).
 - Gouts visuels : univers "Patafora in Hypnoland" (fond bleu nuit etoile, typo art nouveau or, spirale cyan).
   Patafill porte cette DA, exception voulue a l'habillage Droz.
 - Sons : fait ses propres boucles de batterie (fills rock, fills serres), en a les droits.
-- Ecoute, ou recevoir captures et rendus, plugins de reference : a completer.
+- Niveau en code : a completer (README ecrits pas a pas, sans jargon).
+- Facon d'ecouter (casque, enceintes), ou recevoir captures et rendus : a completer.

@@ -2,12 +2,15 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
+#include <droz/boson.h>
+#include <droz/mappeur.h>
 
 #include "Courbe.h"
 #include "Memoire.h"
 #include "Ecosysteme.h"
 #include "Hote.h"
 #include "Preferences.h"
+#include "Variante.h"
 
 #include <array>
 #include <atomic>
@@ -64,10 +67,16 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    /** 0.9.2 : Program Change. Programme 1 a 40 = les ensembles Droz, 41 a 128 = Mes ensembles (ordre du dossier).
+        Un Program Change MIDI ou le programme choisi dans le DAW charge l'ensemble (chaine et mappings gardes). */
+    static constexpr int nombreProgrammes = 128;
+    int getNumPrograms() override { return nombreProgrammes; }
+    int getCurrentProgram() override { return programmeCourant.load(); }
+    void setCurrentProgram (int) override;
+    const juce::String getProgramName (int) override;
+    /** Fil de l'interface : charge le programme `p` (ensemble Droz ou fichier de Mes ensembles). Faux si vide. */
+    bool chargerProgramme (int p);
+    std::atomic<int> programmeCourant { 0 }, programmeDemande { -1 };
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -82,6 +91,11 @@ public:
 
     // Interface : taille, aimant, onglet affiche (garde avec le projet).
     std::atomic<int> editorWidth { 1400 }, editorHeight { 1000 };
+
+    // Cosmogony (Boson) : l'energie choisie ouvre ou ferme toutes les courbes. 0 non, 1 energie generale, 2 a 9 bus 1 a 8.
+    std::atomic<int> suitEnergie { 0 };
+    std::atomic<bool> cosmogonyEntendu { false };
+    std::atomic<bool> cosmogonyPresent { false }; // 0.11 : un Cosmogony mene (pour le voyant), qu'on le suive ou non
     std::atomic<bool> aimant { true };
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
@@ -188,15 +202,25 @@ public:
     int getNbEpingles (int t) const;
     /** Vide la memoire et les motifs epingles de `t`. */
     void oublier (int t);
-    //== v0.7 : parties (instantanes de toutes les courbes) ======================================
-    static constexpr int nombreParties = 4;
-    /** Garde les courbes jouees en ce moment dans la partie `p` (0 a 3 : A a D), et la choisit. */
+    //== Memoires (v0.7 : parties A a D ; 0.11 : 16 memoires par Galaxie, comme Cosmogony) ==========
+    static constexpr int nombreParties = 16;  // memoires (cases) d'une Galaxie
+    static constexpr int nombreGalaxies = 16; // comme dans Cosmogony et le Drum Sequencer
+    /** Garde les courbes jouees en ce moment dans la memoire `p` (0 a 15) de la Galaxie affichee, et la choisit. */
     void enregistrerPartie (int p);
     void effacerPartie (int p);
     bool partieValide (int p) const;
-    /** Passe a la partie `p` (0 a 3) : reglage "partie" automatisable. -1 : aucune. */
+    /** Passe a la memoire `p` (0 a 15) de la Galaxie affichee : reglage "memoire" automatisable. -1 : aucune. */
     void allerALaPartie (int p);
     int getPartie() const noexcept;
+    /** 0.11 : Galaxie affichee (0 a 15) : ses 16 memoires sont celles des boutons et du reglage "memoire". */
+    void setGalaxie (int g);
+    int getGalaxie() const noexcept { return galaxie.load(); }
+    /** 0.11 : un snapshot de Cosmogony rappelle la meme memoire (Galaxie et case) au meme moment. Garde dans l'etat. */
+    std::atomic<bool> suivreSnapshots { true };
+    /** 0.11 : range les courbes jouees dans la memoire `p` de la Galaxie `g` (sans la choisir). */
+    void enregistrerDans (int g, int p);
+    /** Fil de l'interface (minuteur) : Galaxie a preparer, snapshot a garder, memoire a afficher, demandes du fil audio. */
+    void demandesDuFilAudio();
     /** Avance chaque fois que le fil audio a applique une partie. */
     std::atomic<int> partiesAppliquees { 0 };
     /** v0.8 : modes d'evolution : chances, memoire et roles de toutes les courbes ouvertes d'un coup. */
@@ -217,6 +241,7 @@ public:
     bool enregistrerEnsemble (const juce::String& nom);
     bool ouvrirEnsemble (const juce::File&);
     static juce::StringArray nomsEnsemblesUsine();
+    static juce::String groupeEnsembleUsine (int i); // v1.0 : 40 ensembles en 5 groupes
     void chargerEnsembleUsine (int i);
     juce::String getNomEnsemble() const { const juce::ScopedLock sl (verrouInterface); return nomEnsemble; }
 
@@ -324,6 +349,11 @@ public:
     static const char* nomParametreOnglet (int champ);
 
 private:
+    droz::boson::Lien boson;
+    droz::boson::Etat cosmo {};
+    uint64_t presenceMs = 0; // 0.11 : derniere presence envoyee a Cosmogony
+    const uint64_t instanceBoson = (uint64_t) juce::Random::getSystemRandom().nextInt64();
+    droz::Smoother facteurCosmo;
     std::array<std::array<std::atomic<float>*, nombreChamps>, nombreOnglets> pOnglet {};
     float lire (int onglet, int champ) const noexcept { return pOnglet[static_cast<size_t> (onglet)][static_cast<size_t> (champ)]->load(); }
 
@@ -358,6 +388,8 @@ private:
     std::array<std::atomic<int>, nombreOnglets> cibleEmplacement {}, cibleParametre {};
     std::array<juce::String, nombreOnglets> nomsCibles; // sous verrouInterface
     std::array<std::array<float, 1024>, nombreOnglets> valeursTranche {}; // valeur au debut de chaque tranche de la chaine
+    std::array<float, nombreOnglets> derniereEnvoyee { -1, -1, -1, -1, -1, -1, -1, -1 }; // derniere valeur donnee au plugin heberge
+    std::array<int, nombreOnglets> cleEnvoyee { -1, -1, -1, -1, -1, -1, -1, -1 };      // a quel reglage (emplacement, parametre)
     std::array<bool, nombreOnglets> module {};
     juce::MidiBuffer midiEntree;
     struct FileTrace
@@ -380,11 +412,27 @@ private:
         std::array<courbes::Souvenir, nombreOnglets> courbes {};
         bool valide = false;
     };
-    std::array<Partie, nombreParties> partiesInterface {}, partiesPartagees {}; // interface : sous verrouInterface
+    // 0.11 : toutes les memoires (Galaxie * 16 + case), sous verrouInterface ; le fil audio n'a que la Galaxie partagee.
+    std::vector<Partie> partiesInterface = std::vector<Partie> (nombreGalaxies * nombreParties);
+    std::array<Partie, nombreParties> partiesPartagees {};
+    int galaxiePartagee = 0; // sous verrouPartage
+    std::atomic<int> galaxie { 0 };
     std::atomic<int> versionParties { 0 };
     void partagerParties(); // sous verrouInterface
-    int partieAudio = 0, partiesVuesInterface = 0;
-    std::atomic<float>* pPartie = nullptr;
+    int partiesVuesInterface = 0;
+    std::atomic<float>* pPartie = nullptr, *pMemoire = nullptr;
+    // Fil audio : derniere valeur vue des reglages "memoire" et "partie" (A-D, gardee pour les anciens projets).
+    int memoireVue = 0, partieVue = 0;
+    std::atomic<int> memoireIgnoree { -1 };  // valeur du reglage "memoire" deja appliquee (ne pas rejouer)
+    std::atomic<int> memoireAAfficher { -1 }; // 0.11 : memoire appliquee par le fil audio, que le reglage doit suivre
+    // 0.11 : snapshots de Cosmogony (fil audio).
+    uint32_t curseurBoson = 0;
+    bool attenteCosmo = false;
+    double cibleCosmo = -1.0;
+    int galaxieCosmo = 0, caseCosmo = 0;
+    std::atomic<int> galaxieDemandee { -1 }; // le fil audio demande a l'interface de partager cette Galaxie
+    std::atomic<int> gardeDemandee { -1 };   // 0.11 : Cosmogony "garder partout" : Galaxie * 16 + case a remplir
+    bool appliquerPartieAudio (int c) noexcept; // memoire `c` de la Galaxie partagee (sous verrouPartage tente)
     std::atomic<float>* pEco = nullptr, *pEcoCycle = nullptr, *pEcoVie = nullptr, *pEcoDensite = nullptr;
     void timerCallback() override; // remet l'interface a jour apres une partie appliquee par le fil audio
     static bool estDessinee (const courbes::Courbe&, int famille, const courbes::Reglage&) noexcept;
@@ -405,5 +453,24 @@ private:
     double phaseTon = 0.0;
     droz::Smoother ecoute, ton;
 
+public:
+    /** 0.12 : potard de la courbe t (« Sortie N ») : suit la courbe ; tenu a la main, il pilote la sortie a sa place,
+        et le geste part au looper de Cosmogony (qui pourra le rejouer : la prise prend alors le relais). Fil interface. */
+    void tenirMain (int t, bool oui);
+    void bougerMain (int t, float v);
+    /** La courbe t est-elle pilotee par la main ou par une prise de Cosmogony ? */
+    bool relaisActif (int t) const noexcept { return t >= 0 && t < nombreOnglets && relais[static_cast<size_t> (t)].load (std::memory_order_relaxed); }
+
+private:
+    std::array<std::atomic<float>*, nombreOnglets> pSortieBrut {};
+    std::array<int, nombreOnglets> indexSortie {};
+    std::array<std::atomic<bool>, nombreOnglets> mainTenue {}, relais {};
+    std::unique_ptr<droz::boson::Reglages> lignesCosmo = std::make_unique<droz::boson::Reglages>();
+
+public:
+    /** 0.12 : looper de Cosmogony (mode mapping). Declare en dernier : construit apres l'APVTS, detruit en premier. */
+    droz::boson::Mappeur mappeur { *this, droz::boson::Source::biocycles, variante::fx ? "Biocycles FX" : "Biocycles" };
+
+private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

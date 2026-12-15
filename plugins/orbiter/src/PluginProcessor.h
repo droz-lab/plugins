@@ -1,0 +1,236 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <droz/boson.h>
+#include <droz/dsp.h>
+#include <droz/jeu.h>
+#include <droz/mappeur.h>
+#include <droz/courbes/courbe.h>
+
+#include "moteur/Compositeur.h"
+#include "moteur/Interprete.h"
+
+#include <array>
+#include <atomic>
+#include <vector>
+
+/** Droz Orbiter : un generateur MIDI a roles qui suit Cosmogony (FICHE.md). */
+class PluginProcessor final : public juce::AudioProcessor
+{
+public:
+    PluginProcessor();
+    ~PluginProcessor() override;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    juce::AudioProcessorValueTreeState apvts;
+    // Looper de Cosmogony en mode mapping : nos gestes partent par Boson, ses prises reglent nos parametres
+    droz::boson::Mappeur mappeur { *this, droz::boson::Source::orbiter, "Orbiter" };
+    std::atomic<int> editorWidth { 1000 }, editorHeight { 700 };
+    std::atomic<int> pageAffichee { 0 }; // l'onglet ouvert, garde dans l'etat
+
+    // --- Gestes (interface, notes de commande) : traites par l'atelier, hors temps reel ---
+    enum class Geste : int { regenerer = 0, muter, revenir, garder };
+    void demander (Geste g) noexcept;
+
+    // --- Ce que l'interface lit (copies sous verrou court, jamais depuis le fil audio) ---
+    struct Vue
+    {
+        gen::Table table;
+        gen::Harmonie harmonie;
+        double position = 0.0;  // en noires dans le cycle
+        bool relie = false, lecture = false, gele = false;
+        int palier = 0;
+        int style = 0;           // le style joue (celui du live si Suit Cosmogony)
+        float arcMesures = 0.0f, arcPhase = 0.0f;
+        juce::String message;
+    };
+    void lireVue (Vue&) const;
+
+    // --- Memoires : 16 cases par Galaxie, 16 Galaxies (comme Cosmogony, le Drum Sequencer et Biocycles) ---
+    static constexpr int nbGalaxies = 16, nbCasesMemoire = 16, nbMemoires = nbGalaxies * nbCasesMemoire;
+    struct Memoire
+    {
+        bool pleine = false;
+        int role = 1, jeu = 0, moteur = 0, style = 0, octave = 0;
+        float vie = 40.0f;
+        uint64_t graine = 0;
+        uint32_t mutation = 0;
+        bool pc = false;
+        int pcMsb = 0, pcLsb = 0, pcProg = 1;
+        bool sel = false;
+        int selCc = 20, selVal = 0;
+    };
+    void garderDans (int index);                   // range le jeu actuel (pas sur le fil audio)
+    void effacer (int index);
+    void rappeler (int index) noexcept;            // a la quantif
+    bool lireMemoire (int index, Memoire&) const;
+    bool estPleine (int index) const noexcept;
+    std::atomic<int> galaxie { 0 }, caseChoisie { 0 }, caseJouee { -1 };
+
+    // --- Courbes CC : 4 en facade, jusqu'a 8 ---
+    static constexpr int nbCourbes = 8;
+    std::atomic<int> courbesVisibles { 4 };
+    /** Valeur 0-127 envoyee par la courbe c (-1 : eteinte), pour l'interface. */
+    int valeurCourbe (int c) const noexcept { return derniereCc[(size_t) c].load(); }
+    /** Phase courante (0-1) de la courbe c, pour l'interface. */
+    float phaseCourbe (int c) const noexcept { return phaseCc[(size_t) c].load(); }
+
+    // --- Des : un par groupe (Rythme, Hauteurs, Timbre, Vie, Tout), petite ou grande dose ---
+    enum class Groupe : int { rythme = 0, hauteurs, timbre, vie, tout };
+    void lancerDe (Groupe, bool grand) noexcept;   // depuis l'interface ou une note (56-60), fait par l'atelier
+
+    /** Pour les tests : compose et interprete tout de suite (sans attendre l'atelier). */
+    void composerMaintenant();
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+
+    struct Atelier;
+    friend struct Atelier;
+    void travailler();       // un tour de l'atelier
+    void appliquerNote (int note) noexcept;
+
+    // Memoires (atelier et interface sous verrou ; le fil audio n'a que les bits "pleine" et les demandes)
+    mutable juce::CriticalSection verrouMemoires;
+    std::array<Memoire, nbMemoires> memoires {};
+    std::array<std::atomic<uint64_t>, nbMemoires / 64> pleines {};
+    std::atomic<int> rappelDemande { -1 }, gardeDemande { -1 };
+    std::atomic<bool> rappelEnCours { false }; // l'atelier applique une memoire : le Program Change attend la bascule
+    std::atomic<double> rappelPosition { -1.0 };   // -1 : quantif ; tres grand : attendre la chute (snapshot arme)
+    void appliquerMemoire (const Memoire&);
+    Memoire capturer() const;
+    void ecrireMemoire (int index, const Memoire&);
+
+    // Program Change et CC de selecteur : envoyes quand ils changent, ou a la bascule d'une memoire
+    std::array<int, 6> pcEnvoye { -1, -1, -1, -1, -1, -1 };
+    void envoyerPc (juce::MidiBuffer&, int position, int canal, bool force);
+    int armeAttendu = -1;                          // memoire armee par Cosmogony (fil audio)
+    double chuteForcee = -1.0;                     // sa chute (fil audio)
+
+    // Courbes (fil audio)
+    struct ParamsCourbe { std::atomic<float>* cc = nullptr, *famille = nullptr, *forme = nullptr, *mesures = nullptr, *base = nullptr, *dose = nullptr; };
+    std::array<ParamsCourbe, nbCourbes> pCourbes {};
+    std::array<droz::courbes::Courbe, nbCourbes> courbes {};
+    std::array<int, nbCourbes> courbeCle {};
+    std::array<std::atomic<int>, nbCourbes> derniereCc {};
+    std::array<std::atomic<float>, nbCourbes> phaseCc {};
+    void jouerCourbes (int position, double positionNoires, bool lecture) noexcept;
+
+    // Kick du Drum Sequencer : les doubles-croches frappees dans la mesure en cours, et celles de la mesure finie
+    std::atomic<uint16_t> kicksMesure { 0 };
+    std::atomic<uint16_t> kicksDerniere { 0 };
+    int64_t mesureKicks = -1;    // fil audio
+    std::atomic<float>* pKick = nullptr;
+
+    // Des (demandes : bits groupe, bit 8 = grand)
+    std::atomic<uint32_t> desDemandes { 0 };
+    uint32_t compteurDes = 0;
+    void appliquerDes (uint32_t demandes);
+
+    // Parametres
+    std::atomic<float>* pPc = nullptr, *pPcMsb = nullptr, *pPcLsb = nullptr, *pPcProg = nullptr;
+    std::atomic<float>* pSel = nullptr, *pSelCc = nullptr, *pSelVal = nullptr;
+    std::atomic<float>* pRole = nullptr;
+    std::atomic<float>* pMoteur = nullptr;
+    std::atomic<float>* pJeu = nullptr;
+    std::atomic<float>* pVie = nullptr;
+    std::atomic<float>* pOctave = nullptr;
+    std::atomic<float>* pEnergieSource = nullptr;
+    std::atomic<float>* pEnergieFixe = nullptr;
+    std::atomic<float>* pStyle = nullptr;
+    std::atomic<float>* pQuantif = nullptr;
+    std::atomic<float>* pFreeze = nullptr;
+    std::atomic<float>* pFreezeMesures = nullptr;
+    std::atomic<float>* pBus = nullptr;
+    std::atomic<float>* pCanal = nullptr;
+    std::atomic<float>* pCanalCmd = nullptr;
+    std::atomic<float>* pEcoute = nullptr;
+
+    // Idee : graine et mutation (gardees dans l'etat), historique pour Revenir
+    std::atomic<uint64_t> graine { 0x5EEDull };
+    std::atomic<uint32_t> mutation { 0 };
+    std::vector<std::pair<uint64_t, uint32_t>> historique; // atelier seulement
+    std::atomic<uint32_t> gestes { 0 };                    // bits : Geste demandes
+
+    // Boson
+    droz::boson::Lien boson;
+    droz::boson::LienJeu bosonJeu;
+    uint64_t instance = 0;
+    uint32_t curseurEvenements = 0;
+    int compteurPresence = 0;
+
+    // Atelier (fil hors temps reel)
+    std::unique_ptr<Atelier> atelier;
+    gen::Idee idee;
+    uint64_t cleIdee = 0;
+    uint64_t cleTable = 0;
+    uint32_t versionTable = 0;
+    juce::String message;
+
+    // Table publiee (atelier -> audio) et table jouee
+    juce::SpinLock verrouTable;
+    gen::Table tablePubliee;
+    bool tableChange = false;          // vrai : un changement de contenu (quantifie), faux : l'evolution d'un cycle
+    double tableBord = -1.0;           // changement venu d'une memoire : position de la bascule (-1 : quantif)
+    bool tablePc = false;              // changement venu d'une memoire : envoyer le Program Change a la bascule
+    int tableCase = -1;
+    uint32_t cycleTablePubliee = 0;
+    gen::Table tableJouee, tableAttente;
+    bool attente = false, attenteChange = false, attentePc = false;
+    double attenteBord = -1.0;
+    int attenteCase = -1;
+    uint32_t attenteCycle = 0;
+    uint32_t versionVue = 0;
+
+    // Vue (atelier et audio -> interface)
+    mutable juce::SpinLock verrouVue;
+    gen::Harmonie harmonieVue;
+    std::atomic<double> positionVue { 0.0 };
+    std::atomic<bool> lectureVue { false }, relieVue { false }, geleVue { false };
+    std::atomic<int> palierVue { 0 }, styleVue { 0 };
+    std::atomic<float> arcVue { 0.0f }, arcPhaseVue { 0.0f };
+
+    // Lecture (fil audio)
+    std::atomic<uint32_t> cycleCourant { 0 };
+    double sr = 44100.0;
+    bool jouait = false;
+    double dernierPpq = -1.0;
+    struct Active { int8_t note = -1; double fin = 0.0; };
+    std::array<Active, 128> actives {};
+    double freezeDebut = -1.0;
+    int dernierCanal = 1;
+
+    // Sortie MIDI ecrite dans un tampon prepare, puis echangee avec celui de l'hote (aucune allocation)
+    juce::MidiBuffer sortie, reserve;
+    bool reserveEchangee = false;
+
+    // Ecoute : petite synthese d'esquisse
+    struct Voix { int note = -1; double phase = 0.0, inc = 0.0; float env = 0.0f; bool relache = true; float force = 0.0f; };
+    std::array<Voix, 8> voix {};
+    void ecouteNote (int note, int force, bool on) noexcept;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
+};

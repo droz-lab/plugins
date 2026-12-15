@@ -36,6 +36,9 @@ int capturer (const juce::StringArray& arguments)
     {
         centre::Fenetre fenetre (o);
         ok = ecrire (fenetre.capture (2.0f), sortie.getChildFile ("centre.png")) && ok;
+        ok = ecrire (fenetre.captureAvecBulle (2.0f), sortie.getChildFile ("centre-bulle.png")) && ok;
+        fenetre.filtrer ("", "Live");
+        ok = ecrire (fenetre.capture (2.0f), sortie.getChildFile ("centre-filtre.png")) && ok;
     }
     {
         o.catalogue = sortie.getChildFile ("absent").getChildFile ("catalogue.json").getFullPathName();

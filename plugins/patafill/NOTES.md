@@ -133,6 +133,7 @@ avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
   - Tests : `Patafill_tests` 0 echec (nouveaux : accents des ratchets, Misc, sons max 1, de sur selection,
     presets d'usine) ; tests communs 0 echec, 0 alerte. Rendus : chaque preset d'usine, ratchets avec et sans
     decrescendo.
+- 2026-12-15 : yoy declare Patafill termine. Sortie dans `main` en 0.1.0, il quitte les chantiers du Droz Software Center.
 
 ## Organisation du code
 

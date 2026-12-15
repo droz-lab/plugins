@@ -23,7 +23,13 @@ const juce::Colour lecture = droz::ui::colours::text;
 const juce::Colour accent = droz::ui::colours::accent;
 
 /** Couleur de chaque courbe (couleurs de pistes de droz::ui). */
-inline juce::Colour onglet (int t) { return droz::ui::colours::track (t); }
+/** Couleur d'une courbe. 0.9.2 : la courbe 1 tire un peu vers l'ambre, pour ne pas se confondre avec l'orange
+    general de l'interface (boutons, Map, tiroir ouvert). Demande Zomban. */
+inline juce::Colour onglet (int t)
+{
+    const auto c = droz::ui::colours::track (t);
+    return t == 0 ? c.withRotatedHue (0.03f).brighter (0.12f) : c;
+}
 } // namespace palette
 
 /** Bouton d'onglet : couleur, insecte, numero, CC, et un point quand l'onglet est actif. */
@@ -34,6 +40,19 @@ public:
     void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc,
                    const juce::String& famille);
     void paintButton (juce::Graphics&, bool survol, bool appui) override;
+    std::function<void()> onMenu; // clic droit : menu de la courbe (retirer le mapping...)
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && onMenu != nullptr)
+            onMenu();
+        else
+            juce::Button::mouseDown (e);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            juce::Button::mouseUp (e);
+    }
 
 private:
     int index;
@@ -285,6 +304,7 @@ public:
     /** Un tour de minuteur tout de suite (captures et essais sans boucle de messages). */
     void rafraichir() { timerCallback(); }
     void ouvrirPanneau (bool reglages) { reglages ? ouvrirReglages() : lancerTuto(); } // apercu (tests)
+    void apercuFiches() { ouvrirFiches(); }
 
     // v0.6 : glisser un .vst3 ou un .vstpreset sur Courbes.
     bool isInterestedInFileDrag (const juce::StringArray& fichiers) override;
@@ -375,13 +395,15 @@ private:
 
     // Outils.
     BoutonFleche boutonAnnuler { false }, boutonRetablir { true };
-    juce::TextButton boutonCrayon, boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
+    panneaux::BoutonCrayon boutonCrayon;
+    juce::TextButton boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
         boutonCopier, boutonColler;
     // v0.7 : tout muter, tout en solo, toute l'evolution (barres quand ce n'est pas le cas partout).
     BoutonTous toutMute, toutSolo, toutEvol;
     void majTous();
     // Dans chaque onglet : Visible, Solo, Mute.
     std::array<juce::TextButton, nombreOnglets> boutonsVisible, boutonsSolo, boutonsMute;
+    std::array<juce::Slider, nombreOnglets> potards; // 0.12 : suit la courbe, la main prend le relais (bouclable dans Cosmogony)
     std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute, attachesEvolutionOnglet;
 
     VueCourbe vue;
@@ -417,7 +439,8 @@ private:
     void majEpingles();
 
     // v0.7 : parties A a D, ensembles, tilt, variations sur la fin.
-    std::array<BoutonPartie, PluginProcessor::nombreParties> boutonsParties;
+    std::array<BoutonPartie, PluginProcessor::nombreParties> boutonsParties; // 0.11 : 16 memoires de la Galaxie
+    juce::ComboBox galaxieChoix; // 0.11 : Galaxie 1 a 16, comme Cosmogony
     juce::TextButton boutonEnsembles;
     void majParties();
     void menuPartie (int p);
@@ -476,16 +499,31 @@ private:
     static constexpr int nombreTiroirs = 5;
     bool tiroirOuvert (Tiroir i) const noexcept { return (processor.tiroirs.load() >> static_cast<int> (i)) & 1; }
     void ouvrirTiroir (Tiroir i, bool ouvert = true);
-    std::array<juce::TextButton, nombreTiroirs> boutonsTiroirs;
+    std::array<panneaux::BoutonTiroir, nombreTiroirs> boutonsTiroirs;
     void majTiroirs();
     BoutonExport boutonExporter;
-    juce::TextButton sortiesAuto, boutonEcoAide;
+    juce::TextButton sortiesAuto, boutonEcoAide, retirerMapping;
+    juce::Label nomCosmogony;
+    juce::ComboBox suitCosmogony; // Cosmogony : quelle energie ouvre les courbes
+    void menuCourbe (int t);
     Reglette ecoDensite;
     juce::Label nomPas;
     // v1.0 : cle a molette (reglages du poste) et tuto de premier lancement.
     panneaux::BoutonIcone boutonReglages { panneaux::BoutonIcone::cle }, boutonTuto { panneaux::BoutonIcone::aide };
+    droz::ui::VoyantBoson voyantBoson; // 0.11 : orbites liees, allumees quand Cosmogony mene
+    // Retouches : Sortie CC dans une carte ouverte par une icone en bas a droite ; schemas de l'ecosysteme.
+    panneaux::BoutonIcone boutonSortie { panneaux::BoutonIcone::sortie };
+    /** 0.9.2 : points « i » : chaine, ecosysteme, generations, famille, editeur, tiroir ouvert, carte Sortie CC. */
+    enum Info { infoChaine, infoEco, infoGenerations, infoFamille, infoEditeur, infoTiroir, infoSortie, nombreInfos };
+    std::array<panneaux::PointInfo, nombreInfos> infos;
+    panneaux::FondPanneau fondSortie;
+    panneaux::EmblemeEco emblemeEco { panneaux::EmblemeEco::ecosysteme }, emblemeCycle { panneaux::EmblemeEco::cycle },
+        emblemeVie { panneaux::EmblemeEco::vie }, emblemeDensite { panneaux::EmblemeEco::densite };
+    juce::Rectangle<int> zoneMacros, zoneGeneral;
     std::unique_ptr<panneaux::Reglages> panneauReglages;
     std::unique_ptr<panneaux::Tuto> tuto;
+    std::unique_ptr<panneaux::Fiches> fiches;
+    void ouvrirFiches();
     void ouvrirReglages();
     void lancerTuto();
     void suivreTuto();

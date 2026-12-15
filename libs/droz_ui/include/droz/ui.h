@@ -22,6 +22,7 @@ inline const juce::Colour line { 0xff3a4047 };       // filets, pistes, etat ete
 inline const juce::Colour text { 0xffeceff1 };       // texte du site
 inline const juce::Colour dim { 0xff8e979f };        // libelles, texte secondaire
 inline const juce::Colour accent { 0xffff5b1f };     // orange du site : la seule couleur vive
+inline const juce::Colour ok { 0xff9ccf63 };         // vert d'etat : "c'est en place" (installe, a jour). Un trait, un texte, jamais en fond
 
 // Couleurs de pistes : seulement pour distinguer plusieurs courbes ou pistes superposees dans un meme visuel
 // (ex. les 8 courbes de Courbes). Jamais en fond, jamais en decoration. La piste 1 est l'orange du site ;
@@ -179,6 +180,76 @@ inline juce::Rectangle<int> drawPanel (juce::Graphics& g, juce::Rectangle<int> a
 //==============================================================================
 /** Habillage de tous les controles JUCE. Un seul par editeur, pose avec setLookAndFeel apres avoir ajoute
     les controles (voir docs/PIEGES.md), retire dans le destructeur. */
+/** Logo de connexion Droz (Boson) : deux orbites liees, comme deux anneaux d'une chaine, chacune avec sa planete.
+    Allume (orange) quand le plugin est relie a Cosmogony, eteint (gris) sinon. */
+inline void drawOrbitesLiees (juce::Graphics& g, juce::Rectangle<float> zone, bool allume)
+{
+    const auto c = zone.getCentre();
+    const float r = juce::jmin (zone.getWidth() * 0.5f, zone.getHeight() * 0.9f);
+    const float a = r * 0.50f, b = r * 0.30f, d = r * 0.30f; // demi-axes, ecart des centres
+    const float inclinaison = -0.30f;
+    const auto teinte = allume ? colours::accent : colours::line.brighter (0.35f);
+    const juce::PathStrokeType trait (juce::jmax (1.2f, r * 0.08f));
+    const auto tourne = juce::AffineTransform::rotation (inclinaison, c.x, c.y);
+    auto orbite = [&] (float cx)
+    {
+        juce::Path p;
+        p.addEllipse (cx - a, c.y - b, 2 * a, 2 * b);
+        p.applyTransform (tourne);
+        return p;
+    };
+    const auto gauche = orbite (c.x - d), droite = orbite (c.x + d);
+    g.setColour (teinte);
+    g.strokePath (droite, trait);
+    g.strokePath (gauche, trait);
+    {
+        // maillons : la droite repasse devant la gauche sur le croisement du bas
+        juce::Graphics::ScopedSaveState s (g);
+        juce::Path bas;
+        bas.addRectangle (c.x - d, c.y, 2 * d, b * 1.6f);
+        bas.applyTransform (tourne);
+        g.reduceClipRegion (bas);
+        g.strokePath (droite, trait);
+    }
+    // une planete sur chaque orbite
+    const float pr = juce::jmax (1.5f, r * 0.10f);
+    auto planete = [&] (float cx, float angle)
+    {
+        juce::Point<float> q (cx + a * std::cos (angle), c.y + b * std::sin (angle));
+        q.applyTransform (tourne);
+        g.fillEllipse (q.x - pr, q.y - pr, 2 * pr, 2 * pr);
+    };
+    g.setColour (allume ? colours::text : colours::dim);
+    planete (c.x - d, 3.9f);
+    planete (c.x + d, 0.8f);
+}
+
+/** Le voyant Boson : orbites liees + libelle facultatif ; le proprietaire dit s'il est relie (setRelie). */
+class VoyantBoson : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    void setRelie (bool oui, const juce::String& detail = {})
+    {
+        if (oui == relie && detail == texte)
+            return;
+        relie = oui;
+        texte = detail;
+        setTooltip (relie ? juce::String::fromUTF8 ("Relié à Cosmogony") + (texte.isNotEmpty() ? " : " + texte : juce::String())
+                          : juce::String::fromUTF8 ("Pas de Cosmogony : ce plugin joue seul."));
+        repaint();
+    }
+    bool estRelie() const noexcept { return relie; }
+    void paint (juce::Graphics& g) override
+    {
+        auto z = getLocalBounds().toFloat();
+        drawOrbitesLiees (g, z.removeFromLeft (z.getHeight() * 1.6f), relie);
+    }
+
+private:
+    bool relie = false;
+    juce::String texte;
+};
+
 class LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
@@ -365,6 +436,36 @@ public:
             const float d = (float) i * 4.0f;
             g.drawLine ((float) w - d, (float) h - 1.0f, (float) w - 1.0f, (float) h - d, 1.0f);
         }
+    }
+
+    // Info-bulle : police du site, texte a gauche, largeur limitee pour les textes longs.
+    juce::TextLayout bulle (const juce::String& text) const
+    {
+        juce::AttributedString a;
+        a.setJustification (juce::Justification::topLeft);
+        a.append (text, body (13.0f), colours::text);
+        juce::TextLayout t;
+        t.createLayoutWithBalancedLineLengths (a, 360.0f);
+        return t;
+    }
+
+    juce::Rectangle<int> getTooltipBounds (const juce::String& text, juce::Point<int> pos, juce::Rectangle<int> parent) override
+    {
+        const auto t = bulle (text);
+        const int w = (int) (t.getWidth() + 2 * metrics::gap), h = (int) (t.getHeight() + metrics::gap + 4);
+        return juce::Rectangle<int> (pos.x > parent.getCentreX() ? pos.x - (w + 12) : pos.x + 24,
+                                     pos.y > parent.getCentreY() ? pos.y - (h + 6) : pos.y + 6, w, h)
+            .constrainedWithin (parent);
+    }
+
+    void drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height) override
+    {
+        const auto area = juce::Rectangle<int> (width, height).toFloat();
+        g.setColour (colours::panel);
+        g.fillRoundedRectangle (area, metrics::corner);
+        g.setColour (colours::line);
+        g.drawRoundedRectangle (area.reduced (0.5f), metrics::corner, 1.0f);
+        bulle (text).draw (g, area.reduced ((float) metrics::gap, (float) metrics::gap * 0.5f + 2.0f));
     }
 
     juce::Font getComboBoxFont (juce::ComboBox&) override { return body (13.0f); }
