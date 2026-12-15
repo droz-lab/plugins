@@ -50,13 +50,35 @@ struct Point
     bool suit = true;
 };
 
-/** Forme d'un segment : u dans 0..1, c dans -1..1. c > 0 : demarre vite (chute rapide), c < 0 : demarre lentement. */
+/** Forme d'un segment : u dans 0..1, c dans -1..1 (0 = droit). c > 0 : demarre vite (chute rapide), c < 0 : demarre
+    lentement. Courbe de Bezier quadratique rationnelle : point de controle sur l'anti-diagonale, de plus en plus
+    pres du coin et de plus en plus lourd quand |c| monte. Pente finie aux deux bouts (pas de cassure), symetrique :
+    la courbe c < 0 est le retournement de la courbe -c. Forme exacte (une racine carree), utilisable a chaque
+    echantillon. */
 inline float formeSegment (float u, float c) noexcept
 {
-    if (std::abs (c) < 1.0e-4f)
+    const float t = std::min (std::abs (c), 1.0f);
+    if (t < 1.0e-4f)
         return u;
-    const float e = std::exp2 (-c * 3.0f); // 1/8 a 8
-    return std::pow (u, e);
+    if (c < 0.0f)
+        return 1.0f - formeSegment (1.0f - u, t);
+    const double a = 0.5 * (1.0 - 0.95 * t);          // controle (a, 1 - a)
+    const double w = 1.0 + 4.0 * t * t;                // poids du controle : 1 (parabole) a 5 (tres franc)
+    const double x = std::clamp (static_cast<double> (u), 0.0, 1.0);
+    // x(s) = (2 w a s (1 - s) + s^2) / D, D = (1 - s)^2 + 2 w s (1 - s) + s^2 : x(s) = u est du second degre en s
+    const double A = 1.0 - 2.0 * w * a - 2.0 * x * (1.0 - w);
+    const double B = 2.0 * w * a + 2.0 * x * (1.0 - w);
+    const double rac = std::sqrt (std::max (0.0, B * B + 4.0 * A * x));
+    double sp;
+    if (B >= 0.0)
+        sp = B + rac > 1.0e-12 ? 2.0 * x / (B + rac) : 0.0;
+    else
+        sp = std::abs (A) > 1.0e-12 ? (rac - B) / (2.0 * A) : 0.0;
+    sp = std::clamp (sp, 0.0, 1.0);
+    const double q = 1.0 - sp;
+    const double d = q * q + 2.0 * w * sp * q + sp * sp;
+    const double y = (2.0 * w * (1.0 - a) * sp * q + sp * sp) / d;
+    return static_cast<float> (std::clamp (y, 0.0, 1.0));
 }
 
 struct Enveloppe
@@ -123,6 +145,7 @@ struct ParamsLayer
     float fin = 0.0f;       // ms, fondu d'entree
     float fout = 5.0f;      // ms, fondu de sortie
     float decal = 0.0f;     // ms
+    float courbeIn = 0.0f, courbeOut = 0.0f; // courbure des fondus d'entree et de sortie, -1..1 (0 = droit)
     // micro-variations, 0..1
     float varVol = 0.0f, varPitch = 0.0f, varFiltre = 0.0f, varDepart = 0.0f;
     // SYNTH seulement

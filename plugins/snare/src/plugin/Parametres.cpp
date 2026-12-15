@@ -70,6 +70,8 @@ Layout creerLayout()
         ajouterFloat (l, p + "fin", n + fr ("Fondu d'entrée"), centree (0.0f, 200.0f, 20.0f), 0.0f, "ms");
         ajouterFloat (l, p + "fout", n + "Fondu de sortie", centree (0.0f, 1000.0f, 80.0f), 5.0f, "ms");
         ajouterFloat (l, p + "decal", n + fr ("Décalage"), centree (0.0f, 500.0f, 40.0f), 0.0f, "ms");
+        ajouterFloat (l, p + "cin", n + fr ("Courbe du fondu d'entrée"), Range (-100.0f, 100.0f, 0.1f), 0.0f, "%");
+        ajouterFloat (l, p + "cout", n + "Courbe du fondu de sortie", Range (-100.0f, 100.0f, 0.1f), 0.0f, "%");
         ajouterFloat (l, p + "vvol", n + "Variation volume", Range (0.0f, 100.0f, 0.1f), 0.0f, "%");
         ajouterFloat (l, p + "vpitch", n + "Variation pitch", Range (0.0f, 100.0f, 0.1f), 0.0f, "%");
         ajouterFloat (l, p + "vfiltre", n + "Variation filtre", Range (0.0f, 100.0f, 0.1f), 0.0f, "%");
@@ -191,6 +193,8 @@ void ParamsHote::attacher (juce::AudioProcessorValueTreeState& s)
         x.fin = g (p + "fin");
         x.fout = g (p + "fout");
         x.decal = g (p + "decal");
+        x.cin = g (p + "cin");
+        x.cout = g (p + "cout");
         x.vvol = g (p + "vvol");
         x.vpitch = g (p + "vpitch");
         x.vfiltre = g (p + "vfiltre");
@@ -246,6 +250,8 @@ void ParamsHote::lire (Params& p) const noexcept
         o.fin = val (x.fin);
         o.fout = val (x.fout, 5.0f);
         o.decal = val (x.decal);
+        o.courbeIn = val (x.cin) * 0.01f;
+        o.courbeOut = val (x.cout) * 0.01f;
         o.varVol = val (x.vvol) * 0.01f;
         o.varPitch = val (x.vpitch) * 0.01f;
         o.varFiltre = val (x.vfiltre) * 0.01f;

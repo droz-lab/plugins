@@ -200,6 +200,8 @@ void Moteur::demarrerVoix (Voix& v, const OptionsCoup& o) noexcept
         v.decal[k] = std::max (0.0f, pl.decal);
         v.fin[k] = std::max (0.0f, pl.fin);
         v.fout[k] = std::max (0.0f, pl.fout);
+        v.cin[k] = std::clamp (pl.courbeIn, -1.0f, 1.0f);
+        v.cout[k] = std::clamp (pl.courbeOut, -1.0f, 1.0f);
         v.role[k] = (k == idxSynth) ? Role::libre : pl.role;
         v.keytrack[k] = pl.keytrack;
         v.envPitch[k] = pl.envPitch;
@@ -406,7 +408,7 @@ void Moteur::rendreVoix (Voix& v, float* L, float* R, int n) noexcept
                     const float reste = ml.duree - tl;
                     if (reste <= 0.0f)
                         e.fini = true;
-                    g *= std::clamp (reste / std::max (0.5f, v.fout[k]), 0.0f, 1.0f);
+                    g *= formeSegment (std::clamp (reste / std::max (0.5f, v.fout[k]), 0.0f, 1.0f), v.cout[k]);
                 }
             }
             else
@@ -455,13 +457,13 @@ void Moteur::rendreVoix (Voix& v, float* L, float* R, int n) noexcept
                     e.fini = true;
                     continue;
                 }
-                g *= std::clamp (reste / std::max (0.5f, v.fout[k]), 0.0f, 1.0f);
+                g *= formeSegment (std::clamp (reste / std::max (0.5f, v.fout[k]), 0.0f, 1.0f), v.cout[k]);
                 e.pos += rate;
             }
 
             // fondu d'entree, enveloppe de volume, zone
             if (v.fin[k] > 0.0f)
-                g *= std::min (1.0f, tl / v.fin[k]);
+                g *= formeSegment (std::min (1.0f, tl / v.fin[k]), v.cin[k]);
             g *= std::max (0.0f, ml.env[0].valeur (tl, e.curseur[0]));
             if (v.parts && v.role[k] != Role::libre)
                 g *= gainZone (v.role[k], tMs, v.zones, v.m.rho);

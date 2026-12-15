@@ -35,6 +35,11 @@ public:
     void suitLaNote();           // SYNTH : ce point suit la note (keytrack)
     int pointChoisi() const { return choisi; }
     void montrerTout();
+    /** Axe du temps logarithmique (les premieres ms en grand) ou lineaire. */
+    void setLogTemps (bool oui);
+    bool logTemps() const { return vue.log; }
+    /** Suppr dans un onglet d'enveloppe : retire les points choisis (garde au moins un point). */
+    bool supprimerSelection();
 
     void draw (juce::Graphics& g, juce::Rectangle<float> area, double seconds) override;
 
@@ -56,7 +61,7 @@ public:
 private:
     // geometrie
     juce::Rectangle<float> zoneCourbe() const;
-    juce::Rectangle<float> zoneRegle() const;
+    juce::Rectangle<float> zoneRegle() const;     // bandeau du haut : la regle, qui sert a naviguer
     juce::Rectangle<float> zoneEtiquettes() const;
     juce::Rectangle<float> zoneLecture() const;   // "Defilement : ..." en haut a droite
 
@@ -87,10 +92,14 @@ private:
     const Enveloppe& env() const;
     int pointSous (juce::Point<float> p) const;
     int segmentSous (juce::Point<float> p) const;
+    float uDe (float v) const;                    // valeur -> hauteur 0..1 sur l'axe
+    float vDeU (float u) const;
+    bool choisiPt (int i) const { return i >= 0 && i < 32 && (selection >> i & 1u) != 0; }
     void modifierEnv (const std::function<void (Enveloppe&)>& f);
 
     // gestes
-    enum class Geste { aucun, frontiere, fondu, defil, deplacer, bord, fadeIn, fadeOut, point, courbe, glisserVue };
+    enum class Geste { aucun, frontiere, fondu, defil, deplacer, bord, debut, fadeIn, fadeOut, courbeIn, courbeOut, point, courbe,
+                       glisserVue, nav, rectangle };
     Geste geste_ = Geste::aucun;
     int gesteIndex = 0;
     juce::String gesteParam;
@@ -105,7 +114,11 @@ private:
     Contexte& ctx;
     int mode = son;
     VueTemps vue, vueDepart;
-    int choisi = -1, survol = -1;
+    int choisi = -1, survol = -1, survolSeg = -1;
+    std::uint32_t selection = 0, selectionDepart = 0; // points choisis (enveloppe), un bit par point
+    Enveloppe base;                                   // enveloppe au debut d'un deplacement de groupe
+    juce::Rectangle<float> cadre;                     // selection au rectangle
+    float hautFondu = 0.0f, finDepart = 0.0f;         // coins bas des fondus : le haut reste en place
     juce::Point<float> souris { -1.0f, -1.0f };
     Enveloppe etirementBase[3];
     static Enveloppe pressePapier;

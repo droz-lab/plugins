@@ -119,6 +119,13 @@ VueSnare::VueSnare (ModeleSnare& modele)
         visuel.logPitch = logB.getToggleState();
         visuel.repaint();
     };
+    temps.setClickingTogglesState (true);
+    temps.setTooltip (fr ("Axe du temps : linéaire (Lin) ou logarithmique (Log, l'attaque prend plus de place)."));
+    temps.onClick = [this] {
+        const bool lg = temps.getToggleState();
+        temps.setButtonText (lg ? "Log" : "Lin");
+        visuel.setLogTemps (lg);
+    };
     lier.setClickingTogglesState (true);
     lier.setTooltip (fr ("Lier : la Longueur étire les trois enveloppes du layer ensemble."));
     lier.onClick = [this] { visuel.lier = lier.getToggleState(); };
@@ -149,7 +156,7 @@ VueSnare::VueSnare (ModeleSnare& modele)
     phaseIci.onClick = [this] { visuel.phaseIci(); };
     suit.setTooltip (fr ("SYNTH, avec Key allumé : le point choisi suit la note jouée (les autres restent fixes)."));
     suit.onClick = [this] { visuel.suitLaNote(); };
-    for (auto* c : std::initializer_list<juce::Component*> { &formes, &copier, &coller, &aimant, &logB, &lier, &longueur, &phaseIci, &suit })
+    for (auto* c : std::initializer_list<juce::Component*> { &formes, &copier, &coller, &aimant, &logB, &lier, &longueur, &phaseIci, &suit, &temps })
         addChildComponent (*c);
 
     visuel.geste = [this] { ecouteSiAuto(); };
@@ -267,6 +274,7 @@ void VueSnare::majOutils()
     logB.setVisible (synthPitch);
     phaseIci.setVisible (synthPitch);
     suit.setVisible (synthPitch);
+    temps.setVisible (! modeFx);
     resized();
 }
 
@@ -377,6 +385,8 @@ bool VueSnare::keyPressed (const juce::KeyPress& k)
     }
     if (! ctrl && (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey))
     {
+        if (! modeFx && visuel.onglet() != VisuelSnare::son && visuel.supprimerSelection())
+            return true;
         m.toucher();
         m.viderLayer (ctx.layer);
         return true;
@@ -581,6 +591,11 @@ void VueSnare::resized()
             b.removeFromLeft (4);
         }
         b.removeFromLeft (8);
+        if (temps.isVisible())
+        {
+            temps.setBounds (b.removeFromRight (44));
+            b.removeFromRight (8);
+        }
         // outils a droite ; s'il manque de la place, Log puis Lier puis Aimant se cachent
         juce::Component* outils[] { &formes, &copier, &coller, &longueur, &lier, &aimant, &logB, &phaseIci, &suit };
         const int largeurs[] { 70, 60, 60, 150, 48, 64, 44, 72, 88 };

@@ -40,14 +40,27 @@ inline juce::String nomRole (Role r)
     return "Libre";
 }
 
-/** Vue temporelle commune aux onglets : t0..t1 en ms, molette = zoom, Maj + molette = deplacement. */
+/** Vue temporelle commune aux onglets : t0..t1 en ms, molette = zoom, Maj + molette = deplacement.
+    log : axe logarithmique (ln (1 + t / 2 ms)) : les premieres millisecondes prennent de la place. */
 struct VueTemps
 {
     float t0 = 0.0f, t1 = 400.0f;
     float tMax = 1000.0f;
+    bool log = false;
+    static constexpr float tau = 2.0f;
 
-    float x (float t, juce::Rectangle<float> a) const { return a.getX() + (t - t0) / (t1 - t0) * a.getWidth(); }
-    float t (float x, juce::Rectangle<float> a) const { return t0 + (x - a.getX()) / a.getWidth() * (t1 - t0); }
+    static float g (float t) { return std::log1p (std::max (0.0f, t) / tau); }
+    static float gInv (float v) { return tau * std::expm1 (v); }
+    float x (float t, juce::Rectangle<float> a) const
+    {
+        const float u = log ? (g (t) - g (t0)) / std::max (1.0e-6f, g (t1) - g (t0)) : (t - t0) / (t1 - t0);
+        return a.getX() + u * a.getWidth();
+    }
+    float t (float x, juce::Rectangle<float> a) const
+    {
+        const float u = (x - a.getX()) / a.getWidth();
+        return log ? gInv (g (t0) + u * (g (t1) - g (t0))) : t0 + u * (t1 - t0);
+    }
 
     void zoomer (float centre, float facteur)
     {
@@ -206,8 +219,8 @@ inline juce::Path formeOnde (const std::vector<float>& s, double sr, const VueTe
     const float cy = a.getCentreY(), h = a.getHeight() * 0.5f;
     for (int i = 0; i < largeur; ++i)
     {
-        const double ta = v.t0 + (double) i / largeur * (v.t1 - v.t0);
-        const double tb = v.t0 + (double) (i + 1) / largeur * (v.t1 - v.t0);
+        const double ta = v.t (a.getX() + (float) i, a);
+        const double tb = v.t (a.getX() + (float) (i + 1), a);
         const int ia = std::max (0, (int) (ta * 0.001 * sr)), ib = std::min ((int) s.size(), std::max (ia + 1, (int) (tb * 0.001 * sr)));
         float lo = 0.0f, hi = 0.0f;
         for (int j = ia; j < ib; ++j)

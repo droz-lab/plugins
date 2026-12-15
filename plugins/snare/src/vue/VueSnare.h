@@ -63,7 +63,7 @@ private:
     // visuel et ses outils
     juce::TextButton onglets[5];
     bool modeFx = false;
-    juce::TextButton formes { "Formes" }, copier { "Copier" }, coller { "Coller" }, aimant { "Aimant" }, logB { "Log" },
+    juce::TextButton formes { "Formes" }, copier { "Copier" }, coller { "Coller" }, aimant { "Aimant" }, logB { "Log" }, temps { "Lin" },
         lier { "Lier" }, phaseIci { "Phase ici" }, suit { "Suit la note" };
     juce::Slider longueur { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     bool etirement = false;

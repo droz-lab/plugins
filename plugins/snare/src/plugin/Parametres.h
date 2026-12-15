@@ -91,7 +91,7 @@ private:
     {
         std::atomic<float>* on = nullptr, * mute = nullptr, * solo = nullptr, * inv = nullptr, * key = nullptr,
             * envp = nullptr, * role = nullptr, * vol = nullptr, * pan = nullptr, * pitch = nullptr, * filtre = nullptr,
-            * reso = nullptr, * sat = nullptr, * fin = nullptr, * fout = nullptr, * decal = nullptr, * vvol = nullptr,
+            * reso = nullptr, * sat = nullptr, * fin = nullptr, * fout = nullptr, * decal = nullptr, * cin = nullptr, * cout = nullptr, * vvol = nullptr,
             * vpitch = nullptr, * vfiltre = nullptr, * vdep = nullptr;
     } l[nbLayers];
     std::atomic<float>* harm = nullptr, * phase = nullptr;

@@ -98,7 +98,7 @@ private:
         float velGain = 1.0f, velX = 0.0f, attaqueGain = 1.0f;
         int note = 60;
         Modele m;                 // modele fige au declenchement
-        float decal[nbLayers] {}, fin[nbLayers] {}, fout[nbLayers] {};
+        float decal[nbLayers] {}, fin[nbLayers] {}, fout[nbLayers] {}, cin[nbLayers] {}, cout[nbLayers] {};
         Role role[nbLayers] {};
         bool keytrack[nbLayers] {}, envPitch[nbLayers] {}, inverse[nbLayers] {}, joue[nbLayers] {};
         bool parts = false;
