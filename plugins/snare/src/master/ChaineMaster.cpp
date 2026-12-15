@@ -1,168 +1,140 @@
 #include "master/ChaineMaster.h"
 
-#include "dsp/CompProcessor.h"
-#include "dsp/DistortionProcessor.h"
 #include "dsp/EqProcessor.h"
+#include "dsp/MultibandProcessor.h"
 #include "dsp/ReverbProcessor.h"
 
 namespace snare
 {
-namespace
-{
-/** Clipper : antiderivee de la courbe (melange d'ecretage dur et de tanh selon la douceur). */
-inline double logCosh (double a) noexcept
-{
-    const double x = std::abs (a);
-    return x > 15.0 ? x - 0.6931471805599453 : std::log (std::cosh (x));
-}
-
-inline double courbe (double x, double c, double k) noexcept
-{
-    const double dur = std::clamp (x, -c, c);
-    const double doux = c * std::tanh (x / c);
-    return (1.0 - k) * dur + k * doux;
-}
-
-inline double primitive (double x, double c, double k) noexcept
-{
-    const double ax = std::abs (x);
-    const double dur = ax <= c ? 0.5 * x * x : c * ax - 0.5 * c * c;
-    const double doux = c * c * logCosh (x / c);
-    return (1.0 - k) * dur + k * doux;
-}
-
-inline float clipADAA (double x, double& prec, double c, double k) noexcept
-{
-    const double d = x - prec;
-    double y;
-    if (std::abs (d) < 1.0e-6)
-        y = courbe (0.5 * (x + prec), c, k);
-    else
-        y = (primitive (x, c, k) - primitive (prec, c, k)) / d;
-    prec = x;
-    return static_cast<float> (y);
-}
-} // namespace
+using namespace fx;
 
 ChaineMaster::ChaineMaster()
-    : eq (std::make_unique<ccb::EqProcessor> ("mst_eq_")),
-      sat (std::make_unique<ccb::DistortionProcessor>()),
-      comp (std::make_unique<ccb::CompProcessor>()),
-      rev (std::make_unique<ccb::ReverbProcessor>())
+    : eq (std::make_unique<ccb::EqProcessor> ("fx_eq_")),
+      ott (std::make_unique<ccb::MultibandProcessor>()),
+      reverb (std::make_unique<ccb::ReverbProcessor>())
 {
-    // Modes sans latence des modules CCB : la latence reste nulle, modules allumes ou non.
-    sat->setZeroLatency (true);
-    comp->setZeroLatency (true);
 }
 
 ChaineMaster::~ChaineMaster() = default;
 
 void ChaineMaster::prepare (double sampleRate, int maxBlock)
 {
-    sr = sampleRate > 1000.0 ? sampleRate : 48000.0;
-    maxBloc = 256;
     juce::ignoreUnused (maxBlock);
+    sr = sampleRate > 1000.0 ? sampleRate : 48000.0;
+    maxBloc = 256; // les briques CCB sont nourries par morceaux fixes : meme decoupe en direct et a l'export
+    shaper.prepare (sr);
+    comp.prepare (sr);
     eq->prepare (sr, maxBloc);
-    sat->prepare (sr, maxBloc);
-    comp->prepare (sr, maxBloc);
-    rev->prepare (sr, maxBloc);
-    travail.setSize (2, maxBloc, false, true, false);
-    for (auto& m : melange)
-        m.reset (sr, 8.0f);
-    rapide.reset (sr, 0.3f, 25.0f);
-    lent.reset (sr, 12.0f, 25.0f);
-    tenue.reset (sr, 1.0f, 120.0f);
-    trGain.reset (sr, 1.0f);
-    clpIn.reset (sr, 20.0f);
-    clpPlaf.reset (sr, 20.0f);
-    clpDouc.reset (sr, 20.0f);
-    sortie.reset (sr, 20.0f);
-    limRelache = static_cast<float> (std::exp (-1.0 / (0.08 * sr)));
+    ott->prepare (sr, maxBloc);
+    reverb->prepare (sr, maxBloc);
+    limiteur.prepare (sr);
+    haas.prepare (sr);
+    tilt.prepare (sr);
+    const ReglagesMaster r;
+    onTs.prepare (sr, 10.0f, 1.0f);
+    onComp.prepare (sr, 10.0f, 1.0f);
+    onSat.prepare (sr, 10.0f, 1.0f);
+    onClip.prepare (sr, 10.0f, 1.0f);
+    onHaas.prepare (sr, 10.0f, 1.0f);
+    onTilt.prepare (sr, 10.0f, 1.0f);
+    penteTilt.prepare (sr, 30.0f, 0.0f);
+    tsA.prepare (sr, 30.0f, r.tsAttaque);
+    tsM.prepare (sr, 30.0f, r.tsMaintien);
+    compGain.prepare (sr, 30.0f, 1.0f);
+    satDrive.prepare (sr, 30.0f, dbEnGain (r.satDrive));
+    satMix.prepare (sr, 30.0f, r.satMix);
+    clipEntree.prepare (sr, 30.0f, 1.0f);
+    clipSeuil.prepare (sr, 30.0f, 1.0f);
+    clipGenou.prepare (sr, 30.0f, r.clipGenou);
+    entree.prepare (sr, 30.0f, 1.0f);
+    seuilLim.prepare (sr, 30.0f, 1.0f);
+    sortie.prepare (sr, 30.0f, 1.0f);
+    plafond.prepare (sr, 30.0f, dbEnGain (r.limPlafond));
+    reglerModules (r);
     reset();
 }
 
 void ChaineMaster::reset()
 {
+    shaper.reset();
+    comp.reset();
     eq->reset();
-    sat->reset();
-    comp->reset();
-    rev->reset();
-    xPrec[0] = xPrec[1] = 0.0;
-    limGain = 1.0f;
-    for (bool& e : enService)
-        e = false;
-    rapide.reset (sr, 0.3f, 25.0f);
-    lent.reset (sr, 12.0f, 25.0f);
-    tenue.reset (sr, 1.0f, 120.0f);
+    ott->reset();
+    reverb->reset();
+    sat.reset();
+    clipper.reset();
+    haas.reset();
+    tilt.reset();
+    limiteur.reset();
 }
 
 void ChaineMaster::reglerModules (const ReglagesMaster& r) noexcept
 {
     {
         ccb::EqProcessor::Settings s;
-        s.on = true;
-        s.lcHz = r.eqLc;
-        s.b1Hz = r.eqB1f;
-        s.b1Db = r.eqB1g;
-        s.b2Hz = r.eqB2f;
-        s.b2Db = r.eqB2g;
-        s.hcHz = r.eqHc;
+        s.on = r.eqOn;
+        s.lcHz = r.eqCoupeBas;
+        s.b1Hz = r.eqB1Freq;
+        s.b1Db = r.eqB1Gain;
+        s.b2Hz = r.eqB2Freq;
+        s.b2Db = r.eqB2Gain;
+        s.hcHz = r.eqCoupeHaut;
+        s.b1Q = r.eqB1Q;
+        s.b2Q = r.eqB2Q;
+        s.lcSteep = r.eqPenteBas;
+        s.hcSteep = r.eqPenteHaut;
         eq->setSettings (s);
     }
     {
-        ccb::DistortionProcessor::Settings s;
-        s.mode = static_cast<ccb::DistortionProcessor::Mode> (std::clamp (r.satMode, 0, 4));
-        s.drive = r.satDrive;
-        s.tone = r.satTone;
-        s.mix = r.satMix;
-        s.oversampling = ccb::DistortionProcessor::Oversampling::x1;
-        sat->setSettings (s);
-    }
-    {
-        ccb::CompProcessor::Settings s;
-        s.mode = static_cast<ccb::CompProcessor::Mode> (std::clamp (r.cmpMode, 0, 2));
-        s.thresholdDb = r.cmpSeuil;
-        s.ratio = r.cmpRatio;
-        s.attack = r.cmpAtt;
-        s.release = r.cmpRel;
-        s.makeupDb = r.cmpGain;
-        s.mix = r.cmpMix;
-        comp->setSettings (s);
+        ccb::MultibandProcessor::Settings s;
+        s.on = r.ottOn;
+        s.amount = r.ottMix;
+        s.style = r.ottProfondeur;
+        s.time = r.ottTemps;
+        s.inputDb = r.ottEntree;
+        s.outputDb = r.ottSortie;
+        ott->setSettings (s);
     }
     {
         ccb::ReverbProcessor::Settings s;
-        s.decay = std::clamp (r.revDecay, 0.2f, 2.5f);
-        s.size = r.revSize;
+        s.decay = std::clamp (r.revDuree, ccb::ReverbProcessor::minDecay, 2.5f);
+        s.size = r.revTaille;
         s.mix = r.revMix;
-        s.dampingHz = r.revDamp;
-        s.predelayMs = std::clamp (r.revPre, 0.0f, 50.0f);
-        s.erLevelDb = -9.0f;
+        s.predelayMs = std::clamp (r.revPredelai, 0.0f, 200.0f);
+        s.width = std::clamp (r.revLargeur, 0.0f, 1.5f);
+        s.dampingHz = std::clamp (r.revAmorti, 1000.0f, 20000.0f);
         s.modDepth = 0.0f; // sans modulation : le coup exporte sonne comme le coup joue, quel que soit le moment
-        s.focusLowHz = 150.0f;
-        rev->setSettings (s);
+        s.bypass = ! r.revOn;
+        reverb->setSettings (s);
     }
+    comp.regle (r.compSeuil, r.compRatio, r.compAttaque, r.compRelache, r.compGenou);
 }
 
 void ChaineMaster::caler (const ReglagesMaster& r) noexcept
 {
-    // reglages poses tout de suite (sans glissement depuis les valeurs d'usine des modules), memoires videes :
-    // l'export et l'apercu, qui partent de zero, sonnent comme le coup joue
+    // reglages poses tout de suite (sans glissement depuis les valeurs d'usine des modules), memoires videes
     reglerModules (r);
-    eq->reset();
-    sat->reset();
-    comp->reset();
-    rev->reset();
-    const bool on[nbModules] { r.trOn, r.eqOn, r.satOn, r.cmpOn, r.revOn, r.clpOn };
-    for (int i = 0; i < nbModules; ++i)
-        melange[i].snap (on[i] ? 1.0f : 0.0f);
-    clpIn.snap (r.clpIn);
-    clpPlaf.snap (r.clpPlafond);
-    clpDouc.snap (r.clpDouceur);
-    sortie.snap (dbVersGainMaster (r.sortieDb));
-    trGain.snap (1.0f);
+    reset();
+    onTs.snap (r.tsOn ? 1.0f : 0.0f);
+    onComp.snap (r.compOn ? 1.0f : 0.0f);
+    onSat.snap (r.satOn ? 1.0f : 0.0f);
+    onClip.snap (r.clipOn ? 1.0f : 0.0f);
+    onHaas.snap (r.haasOn ? 1.0f : 0.0f);
+    onTilt.snap (r.tiltOn ? 1.0f : 0.0f);
+    penteTilt.snap (std::clamp (r.tiltPente, -6.0f, 6.0f));
+    tsA.snap (r.tsAttaque);
+    tsM.snap (r.tsMaintien);
+    compGain.snap (dbEnGain (r.compGain));
+    satDrive.snap (dbEnGain (r.satDrive));
+    satMix.snap (r.satMix);
+    clipEntree.snap (dbEnGain (r.clipEntree));
+    clipSeuil.snap (dbEnGain (std::min (0.0f, r.clipSeuil)));
+    clipGenou.snap (r.clipGenou);
+    entree.snap (dbEnGain (r.entreeDb));
+    seuilLim.snap (r.limOn ? dbEnGain (-std::min (0.0f, r.limSeuil)) : 1.0f);
+    sortie.snap (dbEnGain (r.sortieDb));
+    plafond.snap (dbEnGain (std::min (0.0f, r.limPlafond)));
 }
-
-float ChaineMaster::dbVersGainMaster (float db) noexcept { return droz::dbToGain (db, -59.9f); }
 
 void ChaineMaster::traiter (float* L, float* R, int n, const ReglagesMaster& r) noexcept
 {
@@ -174,136 +146,191 @@ void ChaineMaster::traiter (float* L, float* R, int n, const ReglagesMaster& r) 
     }
 }
 
-void ChaineMaster::bloc (float* L, float* R, int n, const ReglagesMaster& r) noexcept
+void ChaineMaster::bloc (float* g, float* d, int n, const ReglagesMaster& r) noexcept
 {
-    const bool on[nbModules] { r.trOn, r.eqOn, r.satOn, r.cmpOn, r.revOn, r.clpOn };
-    for (int i = 0; i < nbModules; ++i)
-        melange[i].setTarget (on[i] ? 1.0f : 0.0f);
-
     reglerModules (r);
-    float* io[2] { L, R };
-    auto actif = [&] (int i) { return on[i] || melange[i].current() > 0.0f; };
 
-    // Module CCB avec fondu marche / arret : traite une copie, puis melange sec / traite.
-    auto module = [&] (int i, auto&& traiterCopie, auto&& remettre) {
-        if (! actif (i))
-        {
-            if (enService[i]) // vient de s'eteindre : on vide ses memoires une fois
-                remettre();
-            enService[i] = false;
-            return;
-        }
-        enService[i] = true;
-        for (int c = 0; c < 2; ++c)
-            travail.copyFrom (c, 0, io[c], n);
-        juce::AudioBuffer<float> vue (travail.getArrayOfWritePointers(), 2, n);
-        traiterCopie (vue);
-        auto& m = melange[i];
-        for (int s = 0; s < n; ++s)
-        {
-            const float w = m.next();
-            for (int c = 0; c < 2; ++c)
+    // Gain d'entree, toujours en tete.
+    for (int i = 0; i < n; ++i)
+    {
+        const float k = entree.next (dbEnGain (r.entreeDb));
+        g[i] *= k;
+        d[i] *= k;
+    }
+
+    float* canaux[2] = { g, d };
+    juce::AudioBuffer<float> vue (canaux, 2, n);
+
+    // Modules dans l'ordre choisi (ordre invalide : ordre de depart).
+    const Ordre ordre = ordreValide (r.ordre) ? r.ordre : ordreDefaut;
+    for (int place = 0; place < nbModules; ++place)
+        module (moduleA (ordre, place), g, d, n, r, vue);
+
+    // Volume de sortie, limiteur (seuil puis plafond), securite.
+    float creteLim = 0.0f, creteSortie = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float out = sortie.next (dbEnGain (r.sortieDb));
+        float yg = g[i] * out;
+        float yd = d[i] * out;
+        if (! std::isfinite (yg) || ! std::isfinite (yd))
+            yg = yd = 0.0f;
+
+        // Seuil : on pousse le signal dans le limiteur (ce qui depasse le seuil est rattrape au plafond).
+        creteLim = std::max ({ creteLim, std::abs (yg), std::abs (yd) });
+        const float pousse = seuilLim.next (r.limOn ? dbEnGain (-std::min (0.0f, r.limSeuil)) : 1.0f);
+        yg *= pousse;
+        yd *= pousse;
+        // Limiteur eteint : il reste une securite a 0 dBFS (anticipation gardee, latence constante).
+        const float pl = plafond.next (r.limOn ? dbEnGain (std::min (0.0f, r.limPlafond)) : 1.0f);
+        limiteur.traite (yg, yd, pl, true, 80.0f);
+
+        // Securite : aucune valeur non finie, rien au-dessus de 0 dBFS.
+        if (! std::isfinite (yg))
+            yg = 0.0f;
+        if (! std::isfinite (yd))
+            yd = 0.0f;
+        g[i] = std::clamp (yg, -1.0f, 1.0f);
+        d[i] = std::clamp (yd, -1.0f, 1.0f);
+        creteSortie = std::max ({ creteSortie, std::abs (g[i]), std::abs (d[i]) });
+    }
+    const float red = limiteur.lireReduction();
+    reduction.store (red, std::memory_order_relaxed);
+    if (mesures != nullptr)
+    {
+        Mesures::garder (mesures->limEntree, gainEnDb (creteLim));
+        Mesures::garder (mesures->limReduction, red);
+        Mesures::garder (mesures->sortie, gainEnDb (creteSortie));
+    }
+}
+
+void ChaineMaster::module (int m, float* g, float* d, int n, const ReglagesMaster& r, juce::AudioBuffer<float>& vue) noexcept
+{
+    switch (static_cast<Module> (m))
+    {
+        case Module::transient:
+            for (int i = 0; i < n; ++i)
             {
-                const float y = travail.getSample (c, s);
-                io[c][s] += w * ((std::isfinite (y) ? y : 0.0f) - io[c][s]);
+                const float on = onTs.next (r.tsOn ? 1.0f : 0.0f);
+                const float a = tsA.next (r.tsAttaque), mt = tsM.next (r.tsMaintien);
+                // le suiveur tourne toujours : rallumer le module ne fait pas de saut
+                const float k = shaper.gain (std::max (std::abs (g[i]), std::abs (d[i])), a, mt);
+                const float gk = 1.0f + on * (k - 1.0f);
+                g[i] *= gk;
+                d[i] *= gk;
             }
-        }
-    };
+            break;
 
-    // 1. Transient shaper : attaque = ecart entre un suiveur rapide et un lent ; sustain = queue tenue.
-    if (actif (mTr))
-    {
-        auto& m = melange[mTr];
-        for (int s = 0; s < n; ++s)
+        case Module::eq:
+            eq->process (vue);
+            if (mesures != nullptr)
+                mesures->spectre.push (vue);
+            break;
+
+        case Module::comp:
         {
-            const float x = 0.5f * (std::abs (L[s]) + std::abs (R[s]));
-            const float fr = rapide.process (x), le = lent.process (x), te = tenue.process (x);
-            const float dAtt = std::max (0.0f, droz::gainToDb (fr, -100.0f) - droz::gainToDb (le, -100.0f));
-            const float dSus = std::max (0.0f, droz::gainToDb (te, -100.0f) - droz::gainToDb (fr, -100.0f));
-            const float gdb = std::clamp (r.trAttaque * 0.8f * dAtt + r.trSustain * 0.6f * dSus, -18.0f, 18.0f);
-            trGain.setTarget (droz::dbToGain (gdb, -100.0f));
-            const float g = 1.0f + m.next() * (trGain.next() - 1.0f);
-            L[s] *= g;
-            R[s] *= g;
-        }
-    }
-    else
-        trGain.snap (1.0f);
-
-    // 2. EQ 4 bandes
-    module (
-        mEq, [&] (juce::AudioBuffer<float>& b) {
-            eq->process (b);
-        },
-        [&] { eq->reset(); });
-
-    // 3. Saturation
-    module (
-        mSat, [&] (juce::AudioBuffer<float>& b) {
-            sat->process (b);
-        },
-        [&] { sat->reset(); });
-
-    // 4. Compresseur
-    module (
-        mCmp, [&] (juce::AudioBuffer<float>& b) {
-            comp->process (b);
-        },
-        [&] { comp->reset(); });
-
-    // 5. Reverb courte (reglages limites a une snare : decay 2,5 s au plus, pas de freeze)
-    module (
-        mRev, [&] (juce::AudioBuffer<float>& b) {
-            rev->process (b);
-        },
-        [&] { rev->reset(); });
-
-    // 6. Clipper (ADAA, sans latence)
-    clpIn.setTarget (r.clpIn);
-    clpPlaf.setTarget (r.clpPlafond);
-    clpDouc.setTarget (r.clpDouceur);
-    if (actif (mClp))
-    {
-        auto& m = melange[mClp];
-        for (int s = 0; s < n; ++s)
-        {
-            const float gIn = droz::dbToGain (clpIn.next(), -100.0f);
-            const double c = droz::dbToGain (clpPlaf.next(), -100.0f);
-            const double k = std::clamp (clpDouc.next(), 0.0f, 1.0f);
-            const float w = m.next();
-            for (int ch = 0; ch < 2; ++ch)
+            float crete = 0.0f;
+            for (int i = 0; i < n; ++i)
             {
-                const float x = io[ch][s];
-                const float y = clipADAA (static_cast<double> (x) * gIn, xPrec[ch], c, k);
-                io[ch][s] = x + w * (y - x);
+                crete = std::max ({ crete, std::abs (g[i]), std::abs (d[i]) });
+                const float on = onComp.next (r.compOn ? 1.0f : 0.0f);
+                const float mk = compGain.next (dbEnGain (r.compGain));
+                const float k = comp.gain (std::max (std::abs (g[i]), std::abs (d[i]))) * mk;
+                const float gk = 1.0f + on * (k - 1.0f);
+                g[i] *= gk;
+                d[i] *= gk;
             }
+            if (mesures != nullptr)
+            {
+                Mesures::garder (mesures->compEntree, gainEnDb (crete));
+                Mesures::garder (mesures->compReduction, r.compOn ? comp.reductionDb() : 0.0f);
+            }
+            break;
         }
-    }
-    else
-        xPrec[0] = xPrec[1] = 0.0;
 
-    // Volume de sortie, puis limiteur de securite (attaque immediate, relachement 80 ms) : rien de non fini ne sort.
-    sortie.setTarget (dbVersGainMaster (r.sortieDb));
-    float pire = 1.0f;
-    for (int s = 0; s < n; ++s)
-    {
-        const float g = sortie.next();
-        float l = L[s] * g, rr = R[s] * g;
-        if (! std::isfinite (l) || ! std::isfinite (rr))
+        case Module::ott:
+            ott->process (vue);
+            if (mesures != nullptr)
+                for (int b = 0; b < 3; ++b)
+                    mesures->ottBandes[b].store (r.ottOn ? ott->getBandGainDb (b) : 0.0f, std::memory_order_relaxed);
+            break;
+
+        case Module::sat:
         {
-            l = rr = 0.0f;
-            limGain = 1.0f;
+            float creteE = 0.0f, creteS = 0.0f;
+            for (int i = 0; i < n; ++i)
+            {
+                const float on = onSat.next (r.satOn ? 1.0f : 0.0f);
+                const float drive = satDrive.next (dbEnGain (r.satDrive));
+                // Snare : a 0 dB de drive la saturation est transparente (le mouille arrive sur les 6 premiers dB)
+                const float mx = satMix.next (r.satMix) * on * std::clamp (gainEnDb (drive) / 6.0f, 0.0f, 1.0f);
+                creteE = std::max ({ creteE, std::abs (g[i]), std::abs (d[i]) });
+                // Petits signaux un peu remontes, cretes arrondies : le niveau percu reste voisin quand le drive monte.
+                const float apres = std::pow (std::max (drive, 1.0f), -0.6f);
+                const float yg = sat.traite (0, g[i] * drive) * apres;
+                const float yd = sat.traite (1, d[i] * drive) * apres;
+                g[i] += mx * (yg - g[i]);
+                d[i] += mx * (yd - d[i]);
+                creteS = std::max ({ creteS, std::abs (g[i]), std::abs (d[i]) });
+            }
+            if (mesures != nullptr)
+            {
+                Mesures::garder (mesures->satEntree, gainEnDb (creteE));
+                Mesures::garder (mesures->satSortie, gainEnDb (creteS));
+            }
+            break;
         }
-        const float crete = std::max (std::abs (l), std::abs (rr));
-        const float cible = crete > plafondSecurite ? plafondSecurite / crete : 1.0f;
-        limGain = cible < limGain ? cible : cible + (limGain - cible) * limRelache;
-        // en float, le retour au repos se bloque vers 1 - 1e-4 : on finit le trajet (memes coups, meme son)
-        if (std::abs (limGain - cible) < 2.0e-4f)
-            limGain = cible;
-        pire = std::min (pire, limGain);
-        L[s] = std::clamp (l * limGain, -plafondSecurite, plafondSecurite);
-        R[s] = std::clamp (rr * limGain, -plafondSecurite, plafondSecurite);
+
+        case Module::reverb:
+            reverb->process (vue);
+            break;
+
+        case Module::haas:
+            for (int i = 0; i < n; ++i)
+            {
+                const float on = onHaas.next (r.haasOn ? 1.0f : 0.0f);
+                float hg = g[i], hd = d[i];
+                haas.traite (hg, hd, r.haasRetard);
+                g[i] += on * (hg - g[i]);
+                d[i] += on * (hd - d[i]);
+            }
+            break;
+
+        case Module::tilt:
+        {
+            const float cible = std::clamp (r.tiltPente, -6.0f, 6.0f);
+            for (int i = 0; i < n; ++i)
+            {
+                const float on = onTilt.next (r.tiltOn ? 1.0f : 0.0f);
+                const float p = penteTilt.next (cible);
+                float hg = g[i], hd = d[i];
+                tilt.traite (hg, hd, p);
+                g[i] += on * (hg - g[i]);
+                d[i] += on * (hd - d[i]);
+            }
+            break;
+        }
+
+        case Module::clipper:
+        {
+            float crete = 0.0f;
+            for (int i = 0; i < n; ++i)
+            {
+                const float on = onClip.next (r.clipOn ? 1.0f : 0.0f);
+                const float e = clipEntree.next (dbEnGain (r.clipEntree));
+                const float t = clipSeuil.next (dbEnGain (std::min (0.0f, r.clipSeuil)));
+                const float k = clipGenou.next (r.clipGenou);
+                const float xg = g[i] * e, xd = d[i] * e;
+                crete = std::max ({ crete, std::abs (xg), std::abs (xd) });
+                const float cg = clipper.traite (0, xg / t, k) * t;
+                const float cd = clipper.traite (1, xd / t, k) * t;
+                g[i] += on * (cg - g[i]);
+                d[i] += on * (cd - d[i]);
+            }
+            if (mesures != nullptr)
+                Mesures::garder (mesures->clipEntree, gainEnDb (crete));
+            break;
+        }
     }
-    reduction.store (-droz::gainToDb (pire, -60.0f), std::memory_order_relaxed);
 }
 } // namespace snare
