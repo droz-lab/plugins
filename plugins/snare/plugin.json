@@ -1,0 +1,9 @@
+{
+  "nom": "Droz Snare",
+  "cible": "DrozSnare",
+  "code": "Dro7",
+  "type": "instrument",
+  "version": "0.1.0",
+  "auteur": "yoy",
+  "description": "Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur"
+}
