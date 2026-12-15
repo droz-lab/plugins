@@ -123,6 +123,7 @@ public:
     bool supprimerPreset();
     juce::String nomPreset() const { return preset; }
     bool presetModifie() const { return modifiePreset; }
+    bool presetFichier() const { return fichierPreset.existsAsFile(); }
     static int nbExemples() { return 3; }
     void chargerExemple (int k);
 

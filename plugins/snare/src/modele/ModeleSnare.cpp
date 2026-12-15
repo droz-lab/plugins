@@ -161,8 +161,12 @@ void ModeleSnare::demanderApercu()
 void ModeleSnare::setApercuActif (bool oui)
 {
     apercuActif = oui;
-    if (oui)
-        publier();
+    if (! oui)
+        return;
+    publier();
+    // premiere ouverture : on attend le premier apercu (quelques ms) pour ne pas montrer un ecran vide
+    for (int i = 0; i < 60 && calcul.resultat() == nullptr; ++i)
+        juce::Thread::sleep (5);
 }
 
 void ModeleSnare::parameterChanged (const juce::String&, float) { paramsSales.store (true); }

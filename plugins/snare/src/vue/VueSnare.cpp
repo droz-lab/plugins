@@ -1,0 +1,640 @@
+#include "vue/VueSnare.h"
+
+namespace snare::vue
+{
+using namespace droz::ui;
+
+namespace
+{
+double maintenant() { return juce::Time::getMillisecondCounterHiRes(); }
+const char* nomsOnglets[] { "Son", "Volume", "Pitch", "Filtre" };
+const char* nomsPages[] { "Layer", "Master", "Jeu", "Bibliothèque" };
+} // namespace
+
+VueSnare::VueSnare (ModeleSnare& modele)
+    : m (modele), ctx (modele), exportWav (ctx), visuel (ctx), details (ctx), pageLayer (ctx), pageMaster (ctx), pageJeu (ctx),
+      pageBiblio (ctx)
+{
+    ctx.choisir = [this] (int k) { choisirLayer (k); };
+    ctx.deposer = [this] (const juce::String& q, int l, Role r, bool p) { deposer (q, l, r, p); };
+
+    // barre du haut
+    addAndMakeVisible (presetPrec);
+    addAndMakeVisible (presetSuiv);
+    presetPrec.onClick = [this] { m.presetSuivant (-1); };
+    presetSuiv.onClick = [this] { m.presetSuivant (1); };
+    presets.setTooltip (fr ("Presets : les trois exemples, puis les vôtres (Documents/Droz/Snare/Presets). "
+                            "Un preset garde ses samples. * : modifié depuis le chargement."));
+    presets.onChange = [this] {
+        const int i = presets.getSelectedItemIndex();
+        if (i >= 0)
+            m.chargerPreset (i);
+    };
+    addAndMakeVisible (presets);
+    nomPreset.setFont (body (13.0f));
+    nomPreset.setTooltip (fr ("Nom du preset. Entrée : valider. Échap : annuler."));
+    nomPreset.onReturnKey = [this] {
+        const auto t = nomPreset.getText();
+        nomPreset.setVisible (false);
+        if (renommage ? m.renommerPreset (t) : m.sauverPreset (t))
+            majEtat();
+        else
+            m.dire (fr ("Nom de preset invalide, ou fichier impossible à écrire"));
+    };
+    nomPreset.onEscapeKey = [this] { nomPreset.setVisible (false); };
+    nomPreset.onFocusLost = [this] { nomPreset.setVisible (false); };
+    addChildComponent (nomPreset);
+    menu.setTooltip (fr ("Enregistrer, renommer ou supprimer le preset."));
+    menu.onClick = [this] { menuPreset(); };
+    annuler.setTooltip (fr ("Annule le dernier geste (Ctrl+Z)."));
+    annuler.onClick = [this] { m.annuler(); };
+    retablir.setTooltip (fr ("Rétablit ce qui a été annulé (Ctrl+Maj+Z)."));
+    retablir.onClick = [this] { m.retablir(); };
+    ab.setTooltip (fr ("Deux versions à comparer : passe de A à B et inversement (la première fois, B part de A)."));
+    ab.onClick = [this] { m.basculerAB(); };
+    parts.relier (m.apvts, "prt_on");
+    deGlobal.onClick = [this] {
+        m.tirerTout();
+        ecouteSiAuto();
+    };
+    aligner.setTooltip (fr ("Aligne la phase de tous les layers sur la référence (le plus fort dans le grave, ou celle "
+                            "choisie dans la page Jeu). Petits décalages et polarité ; rien si c'est déjà aligné."));
+    aligner.onClick = [this] {
+        m.toucher();
+        m.aligner (-1);
+        ecouteSiAuto();
+    };
+    ecouter.setTooltip (fr ("Joue le coup (comme une note MIDI à pleine vélocité)."));
+    ecouter.onClick = [this] { m.hote().ecouter(); };
+    auto_.setClickingTogglesState (true);
+    auto_.setTooltip (fr ("Écoute auto : rejoue le coup à la fin de chaque geste (relâcher un potard, un point, un sample)."));
+    auto_.onClick = [this] {
+        const bool on = auto_.getToggleState();
+        m.modifier ([on] (EtatUi& x) { x.ecouteAuto = on; }, true);
+    };
+    for (auto* c : std::initializer_list<juce::Component*> { &menu, &annuler, &retablir, &ab, &parts.bouton, &deGlobal, &aligner, &ecouter, &auto_, &exportWav })
+        addAndMakeVisible (*c);
+
+    // onglets du visuel et outils de l'editeur
+    const char* aidesOnglets[] { "Forme d'onde du coup et de chaque layer, zones et fondus.", "Enveloppe de volume du layer choisi.",
+                                 "Enveloppe de pitch du layer choisi (SYNTH : en Hz et en notes).",
+                                 "Enveloppe du filtre du layer choisi (elle s'ajoute au potard Filtre)." };
+    for (int i = 0; i < 4; ++i)
+    {
+        onglets[i].setButtonText (fr (nomsOnglets[i]));
+        onglets[i].setRadioGroupId (11);
+        onglets[i].setClickingTogglesState (true);
+        onglets[i].setTooltip (fr (aidesOnglets[i]));
+        onglets[i].onClick = [this, i] {
+            if (onglets[i].getToggleState())
+                montrerOnglet (i);
+        };
+        addAndMakeVisible (onglets[i]);
+    }
+    onglets[0].setToggleState (true, juce::dontSendNotification);
+    formes.setTooltip (fr ("Formes de départ pour cette enveloppe."));
+    formes.onClick = [this] {
+        juce::PopupMenu p;
+        const auto noms = visuel.nomsFormes();
+        for (int i = 0; i < noms.size(); ++i)
+            p.addItem (i + 1, noms[i]);
+        p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&formes), [this] (int r) {
+            if (r > 0)
+                visuel.appliquerForme (r - 1);
+        });
+    };
+    copier.setTooltip (fr ("Copie cette enveloppe."));
+    copier.onClick = [this] { visuel.copier(); };
+    coller.setTooltip (fr ("Colle l'enveloppe copiée (même type : volume, pitch ou filtre)."));
+    coller.onClick = [this] { visuel.coller(); };
+    aimant.setClickingTogglesState (true);
+    aimant.setToggleState (true, juce::dontSendNotification);
+    aimant.setTooltip (fr ("Aimant : les points de pitch tombent sur les demi-tons."));
+    aimant.onClick = [this] { visuel.aimant = aimant.getToggleState(); };
+    logB.setClickingTogglesState (true);
+    logB.setToggleState (true, juce::dontSendNotification);
+    logB.setTooltip (fr ("Échelle du pitch de SYNTH : logarithmique (comme l'oreille) ou linéaire."));
+    logB.onClick = [this] {
+        visuel.logPitch = logB.getToggleState();
+        visuel.repaint();
+    };
+    lier.setClickingTogglesState (true);
+    lier.setTooltip (fr ("Lier : la Longueur étire les trois enveloppes du layer ensemble."));
+    lier.onClick = [this] { visuel.lier = lier.getToggleState(); };
+    longueur.setTextBoxStyle (juce::Slider::TextBoxLeft, true, 70, metrics::row);
+    longueur.textFromValueFunction = [this] (double v) {
+        return etirement ? juce::String (juce::roundToInt (v)) + " %" : fr ("Longueur");
+    };
+    longueur.setRange (25.0, 400.0, 0.1);
+    longueur.setSkewFactorFromMidPoint (100.0);
+    longueur.setValue (100.0, juce::dontSendNotification);
+    longueur.setTooltip (fr ("Longueur : glisser pour étirer ou resserrer l'enveloppe dans le temps (avec Lier : les trois)."));
+    longueur.onDragStart = [this] {
+        etirement = true;
+        visuel.debutEtirement();
+    };
+    longueur.onValueChange = [this] {
+        if (etirement)
+            visuel.etirer ((float) longueur.getValue() / 100.0f);
+    };
+    longueur.onDragEnd = [this] {
+        etirement = false;
+        visuel.finEtirement();
+        longueur.setValue (100.0, juce::dontSendNotification);
+        longueur.updateText();
+    };
+    phaseIci.setTooltip (fr ("SYNTH : la phase de départ (potard Phase) est respectée au point choisi. "
+                             "Sans point choisi : au début du coup."));
+    phaseIci.onClick = [this] { visuel.phaseIci(); };
+    suit.setTooltip (fr ("SYNTH, avec Key allumé : le point choisi suit la note jouée (les autres restent fixes)."));
+    suit.onClick = [this] { visuel.suitLaNote(); };
+    for (auto* c : std::initializer_list<juce::Component*> { &formes, &copier, &coller, &aimant, &logB, &lier, &longueur, &phaseIci, &suit })
+        addChildComponent (*c);
+
+    visuel.geste = [this] { ecouteSiAuto(); };
+    addAndMakeVisible (visuel);
+    details.fermer = [this] { details.setVisible (false); };
+    addChildComponent (details);
+    pageLayer.basculerDetails = [this] {
+        details.setVisible (! details.isVisible());
+        if (details.isVisible())
+            details.toFront (false);
+    };
+
+    // pages
+    const char* aidesPages[] { "Réglages du layer choisi.", "Chaîne d'effets sur le coup entier.",
+                               "Vélocité, micro-variations, hasard, alignement.", "Samples : sons de test, Usine, vos dossiers." };
+    for (int i = 0; i < 4; ++i)
+    {
+        pages[i].setButtonText (fr (nomsPages[i]));
+        pages[i].setRadioGroupId (12);
+        pages[i].setClickingTogglesState (true);
+        pages[i].setTooltip (fr (aidesPages[i]));
+        pages[i].onClick = [this, i] {
+            if (pages[i].getToggleState())
+                montrerPage (i);
+        };
+        addAndMakeVisible (pages[i]);
+    }
+    pages[0].setToggleState (true, juce::dontSendNotification);
+    addAndMakeVisible (pageLayer);
+    addChildComponent (pageMaster);
+    addChildComponent (pageJeu);
+    addChildComponent (pageBiblio);
+
+    for (int k = 0; k < nbLayers; ++k)
+    {
+        tuiles[k] = std::make_unique<TuileLayer> (ctx, k);
+        tuiles[k]->geste = [this] { ecouteSiAuto(); };
+        addAndMakeVisible (*tuiles[k]);
+    }
+
+    setWantsKeyboardFocus (true);
+    addMouseListener (this, true);
+    m.addChangeListener (this);
+    m.setApercuActif (true);
+    majEtat();
+    majOutils();
+    startTimerHz (15);
+}
+
+VueSnare::~VueSnare()
+{
+    m.setApercuActif (false);
+    m.removeChangeListener (this);
+    removeMouseListener (this);
+}
+
+//==============================================================================
+void VueSnare::choisirLayer (int k)
+{
+    k = std::clamp (k, 0, nbLayers - 1);
+    if (k == ctx.layer)
+        return;
+    ctx.layer = k;
+    pageLayer.majLayer();
+    pageJeu.majLayer();
+    if (k != idxSynth)
+        details.setVisible (false);
+    for (auto& t : tuiles)
+        t->repaint();
+    majOutils();
+    visuel.repaint();
+    pageBiblio.repaint();
+}
+
+void VueSnare::montrerOnglet (int o)
+{
+    o = std::clamp (o, 0, 3);
+    onglets[o].setToggleState (true, juce::dontSendNotification);
+    visuel.setOnglet (o);
+    majOutils();
+}
+
+void VueSnare::montrerPage (int p)
+{
+    page = std::clamp (p, 0, 3);
+    pages[page].setToggleState (true, juce::dontSendNotification);
+    pageLayer.setVisible (page == 0);
+    pageMaster.setVisible (page == 1);
+    pageJeu.setVisible (page == 2);
+    pageBiblio.setVisible (page == 3);
+    if (page == 3)
+        pageBiblio.rafraichir();
+    resized();
+}
+
+void VueSnare::majOutils()
+{
+    const int o = visuel.onglet();
+    const bool env = o != VisuelSnare::son;
+    const bool synthPitch = o == VisuelSnare::pitch && ctx.layer == idxSynth;
+    formes.setVisible (env);
+    copier.setVisible (env);
+    coller.setVisible (env);
+    lier.setVisible (env);
+    longueur.setVisible (env);
+    aimant.setVisible (o == VisuelSnare::pitch);
+    logB.setVisible (synthPitch);
+    phaseIci.setVisible (synthPitch);
+    suit.setVisible (synthPitch);
+    resized();
+}
+
+//==============================================================================
+void VueSnare::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    ++compteur;
+    majEtat();
+}
+
+void VueSnare::majEtat()
+{
+    const auto& e = m.etat();
+    annuler.setEnabled (m.peutAnnuler());
+    retablir.setEnabled (m.peutRetablir());
+    ab.setButtonText (m.abActif() == 0 ? "A / b" : "a / B");
+    ab.setToggleState (m.abActif() == 1, juce::dontSendNotification);
+    auto_.setToggleState (e.ecouteAuto, juce::dontSendNotification);
+
+    const auto noms = m.nomsPresets();
+    if (noms != nomsConnus)
+    {
+        nomsConnus = noms;
+        presets.clear (juce::dontSendNotification);
+        presets.addItemList (noms, 1);
+    }
+    const int i = noms.indexOf (m.nomPreset());
+    if (i >= 0 && ! m.presetModifie())
+        presets.setSelectedItemIndex (i, juce::dontSendNotification);
+    else
+        presets.setText (m.nomPreset() + (m.presetModifie() ? " *" : ""), juce::dontSendNotification);
+
+    if (m.message() != messageAffiche)
+    {
+        messageAffiche = m.message();
+        messageDepuis = maintenant();
+    }
+    pageLayer.majEtat();
+    pageMaster.majEtat();
+    pageJeu.majEtat();
+    for (auto& t : tuiles)
+        t->majEtat();
+    visuel.repaint();
+    repaint (getLocalBounds().removeFromBottom (metrics::footer));
+}
+
+void VueSnare::timerCallback()
+{
+    if (auto a = m.apercu(); a != nullptr && a->generation != dernierApercu)
+    {
+        dernierApercu = a->generation;
+        for (auto& t : tuiles)
+            t->repaint();
+        exportWav.repaint();
+    }
+    if (page == 1)
+        pageMaster.repaint();
+    // le message s'efface au bout de 6 s
+    if (messageAffiche.isNotEmpty() && maintenant() - messageDepuis > 6000.0)
+        repaint (getLocalBounds().removeFromBottom (metrics::footer));
+}
+
+void VueSnare::ecouteSiAuto()
+{
+    if (m.etat().ecouteAuto)
+    {
+        m.hote().ecouter();
+        derniereEcoute = maintenant();
+    }
+}
+
+void VueSnare::mouseDown (const juce::MouseEvent& e)
+{
+    m.toucher();
+    compteurAuClic = compteur;
+    if (e.eventComponent != &nomPreset && dynamic_cast<juce::TextEditor*> (e.eventComponent) == nullptr)
+        grabKeyboardFocus();
+}
+
+void VueSnare::mouseUp (const juce::MouseEvent& e)
+{
+    // ecoute auto : un potard, un bouton ou un geste a change le son -> on rejoue a la fin du geste
+    if (e.eventComponent == &ecouter || e.eventComponent == &auto_)
+        return;
+    const int avant = compteurAuClic;
+    juce::Component::SafePointer<VueSnare> moi (this);
+    juce::Timer::callAfterDelay (200, [moi, avant] {
+        if (moi != nullptr && moi->compteur != avant && maintenant() - moi->derniereEcoute > 400.0)
+            moi->ecouteSiAuto();
+    });
+}
+
+bool VueSnare::keyPressed (const juce::KeyPress& k)
+{
+    const auto mods = k.getModifiers();
+    const bool ctrl = mods.isCommandDown() || mods.isCtrlDown();
+    const int c = k.getKeyCode();
+    if (ctrl && (c == 'Z' || c == 'z'))
+    {
+        if (mods.isShiftDown())
+            m.retablir();
+        else
+            m.annuler();
+        return true;
+    }
+    if (ctrl && (c == 'Y' || c == 'y'))
+    {
+        m.retablir();
+        return true;
+    }
+    if (! ctrl && (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey))
+    {
+        m.toucher();
+        m.viderLayer (ctx.layer);
+        return true;
+    }
+    if (! ctrl && ! mods.isAltDown() && c >= '1' && c <= '7')
+    {
+        choisirLayer (c - '1');
+        return true;
+    }
+    return false; // le reste va a l'hote (raccourcis d'Ableton)
+}
+
+//==============================================================================
+bool VueSnare::chargerDans (const juce::String& quoi, int k)
+{
+    if (k < 0 || k >= nbSamples)
+        return false;
+    if (quoi.startsWith ("biblio:"))
+    {
+        if (const auto* en = m.bibliotheque.trouver (quoi.fromFirstOccurrenceOf ("biblio:", false, false)))
+            return m.chargerEntree (k, *en);
+        m.dire (fr ("Sample introuvable dans la Bibliothèque"));
+        return false;
+    }
+    if (quoi == "export")
+    {
+        // reechantillonner : le coup entier, master compris, devient le sample du layer
+        auto b = m.rendreExport();
+        if (b.getNumSamples() == 0)
+            return false;
+        if (auto ech = Decodeur::depuisTampon (b, m.hote().frequence(), "Coup " + m.nomPreset()))
+        {
+            m.chargerEch (k, ech, {});
+            m.valider();
+            m.dire (nomLayer (k) + fr (" : coup rééchantillonné"));
+            return true;
+        }
+        return false;
+    }
+    return m.chargerFichier (k, juce::File (quoi));
+}
+
+void VueSnare::deposer (const juce::String& quoi, int layer, Role role, bool parRole)
+{
+    auto finir = [this, role, parRole] (int k) {
+        if (parRole)
+            m.setRole (k, role);
+        choisirLayer (k);
+        majEtat();
+        ecouteSiAuto();
+    };
+    m.toucher();
+    if (layer >= 0)
+    {
+        if (chargerDans (quoi, layer))
+            finir (layer);
+        return;
+    }
+    // premier layer vide qui a deja ce role, sinon premier layer vide
+    int cible = -1;
+    if (parRole)
+        for (int k = 0; k < nbSamples && cible < 0; ++k)
+            if (m.etat().l[k].ech == nullptr && (int) m.param (prefixe (k) + "role") == (int) role)
+                cible = k;
+    if (cible < 0)
+        cible = m.premierLayerVide();
+    if (cible >= 0)
+    {
+        if (chargerDans (quoi, cible))
+            finir (cible);
+        return;
+    }
+    // tout est pris : on demande lequel remplacer
+    juce::PopupMenu p;
+    p.addSectionHeader (fr ("Les six layers sont pris : remplacer lequel ?"));
+    for (int k = 0; k < nbSamples; ++k)
+    {
+        const auto& u = m.etat().l[k];
+        p.addItem (k + 1, nomLayer (k) + "  ·  " + nomRole (static_cast<Role> ((int) m.param (prefixe (k) + "role"))) + "  ·  "
+                              + (u.ech != nullptr ? juce::String::fromUTF8 (u.ech->nom.c_str()) : juce::String()));
+    }
+    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&visuel).withMousePosition(), [this, quoi, finir] (int r) {
+        if (r > 0 && chargerDans (quoi, r - 1))
+            finir (r - 1);
+    });
+}
+
+bool VueSnare::shouldDropFilesWhenDraggedExternally (const juce::DragAndDropTarget::SourceDetails& d, juce::StringArray& files,
+                                                     bool& canMoveFiles)
+{
+    if (d.description.toString() != "export")
+        return false;
+    const auto f = m.ecrireExport();
+    if (! f.existsAsFile())
+    {
+        m.dire (fr ("Export impossible : dossier temporaire inaccessible"));
+        return false;
+    }
+    files.add (f.getFullPathName());
+    canMoveFiles = false;
+    m.dire (fr ("Export : ") + f.getFileName());
+    return true;
+}
+
+//==============================================================================
+void VueSnare::menuPreset()
+{
+    juce::PopupMenu p;
+    const bool fichier = m.presetFichier();
+    p.addItem (1, fr ("Enregistrer"), fichier);
+    p.addItem (2, fr ("Enregistrer sous…"));
+    p.addItem (3, fr ("Renommer…"), fichier);
+    p.addItem (4, fr ("Supprimer"), fichier);
+    p.addSeparator();
+    p.addItem (5, fr ("Ouvrir le dossier des presets"));
+    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menu), [this] (int r) {
+        switch (r)
+        {
+            case 1: m.sauverPreset (m.nomPreset()); break;
+            case 2: demanderNom (false); break;
+            case 3: demanderNom (true); break;
+            case 4: m.supprimerPreset(); break;
+            case 5:
+            {
+                const auto d = Bibliotheque::dossierPresets();
+                d.createDirectory();
+                d.startAsProcess();
+                break;
+            }
+            default: break;
+        }
+        majEtat();
+    });
+}
+
+void VueSnare::demanderNom (bool renommer)
+{
+    renommage = renommer;
+    nomPreset.setBounds (presets.getBounds());
+    nomPreset.setText (renommer ? m.nomPreset() : (m.presetFichier() ? m.nomPreset() + " 2" : fr ("Ma snare")), false);
+    nomPreset.setVisible (true);
+    nomPreset.toFront (true);
+    nomPreset.grabKeyboardFocus();
+    nomPreset.selectAll();
+}
+
+//==============================================================================
+void VueSnare::paint (juce::Graphics& g)
+{
+    juce::String pied = messageAffiche.isNotEmpty() && maintenant() - messageDepuis < 6000.0
+                            ? messageAffiche
+                            : fr ("1 à 7 : choisir un layer   ·   Ctrl+Z / Ctrl+Maj+Z : annuler / rétablir   ·   "
+                                  "Suppr : vider le layer   ·   Glisser EXPORT WAV vers Ableton");
+    drawFooter (g, getLocalBounds(), pied);
+}
+
+void VueSnare::resized()
+{
+    auto r = getLocalBounds();
+    r.removeFromBottom (metrics::footer);
+    r = r.reduced (metrics::margin, 0);
+    r.removeFromTop (8);
+
+    // barre du haut
+    {
+        auto b = r.removeFromTop (metrics::row);
+        auto place = [&b] (juce::Component& c, int w, bool droite = false) {
+            c.setBounds (droite ? b.removeFromRight (w) : b.removeFromLeft (w));
+            if (droite)
+                b.removeFromRight (6);
+            else
+                b.removeFromLeft (6);
+        };
+        place (exportWav, 130, true);
+        place (auto_, 52, true);
+        place (ecouter, 72, true);
+        b.removeFromRight (6);
+        place (aligner, 72, true);
+        place (deGlobal, 24, true);
+        place (parts.bouton, 60, true);
+        place (ab, 56, true);
+        b.removeFromRight (6);
+        place (retablir, 72, true);
+        place (annuler, 72, true);
+        b.removeFromRight (6);
+        place (presetPrec, 24);
+        const int wc = std::clamp (b.getWidth() - 24 - 6 - 70 - 6, 120, 360);
+        place (presets, wc);
+        place (presetSuiv, 24);
+        place (menu, 70);
+        if (nomPreset.isVisible())
+            nomPreset.setBounds (presets.getBounds());
+    }
+    r.removeFromTop (8);
+
+    // onglets du visuel et outils
+    {
+        auto b = r.removeFromTop (metrics::row);
+        for (auto& o : onglets)
+        {
+            o.setBounds (b.removeFromLeft (66));
+            b.removeFromLeft (4);
+        }
+        b.removeFromLeft (8);
+        // outils a droite ; s'il manque de la place, Log puis Lier puis Aimant se cachent
+        juce::Component* outils[] { &formes, &copier, &coller, &longueur, &lier, &aimant, &logB, &phaseIci, &suit };
+        const int largeurs[] { 70, 60, 60, 150, 48, 64, 44, 72, 88 };
+        bool montre[9];
+        int total = 0;
+        for (int i = 0; i < 9; ++i)
+        {
+            montre[i] = outils[i]->isVisible();
+            if (montre[i])
+                total += largeurs[i] + 4;
+        }
+        for (int cache : { 6, 4, 5 })
+            if (total > b.getWidth() && montre[cache])
+            {
+                montre[cache] = false;
+                total -= largeurs[cache] + 4;
+            }
+        b = b.removeFromRight (std::min (total, b.getWidth()));
+        for (int i = 0; i < 9; ++i)
+        {
+            if (! montre[i])
+            {
+                outils[i]->setBounds ({});
+                continue;
+            }
+            outils[i]->setBounds (b.removeFromLeft (largeurs[i]));
+            b.removeFromLeft (4);
+        }
+    }
+    r.removeFromTop (6);
+
+    // tuiles des layers
+    auto t = r.removeFromBottom (88);
+    r.removeFromBottom (10);
+    {
+        const int w = (t.getWidth() - 6 * 8) / nbLayers;
+        for (int k = 0; k < nbLayers; ++k)
+        {
+            tuiles[k]->setBounds (t.removeFromLeft (w));
+            t.removeFromLeft (8);
+        }
+    }
+
+    // pages
+    const int hPage = page == 3 ? std::max (200, r.getHeight() / 2 - 40) : metrics::row + 4 + metrics::knobHeight;
+    auto p = r.removeFromBottom (hPage);
+    r.removeFromBottom (6);
+    {
+        auto b = r.removeFromBottom (metrics::row);
+        for (auto& o : pages)
+        {
+            o.setBounds (b.removeFromLeft (o.getButtonText().length() > 7 ? 104 : 72));
+            b.removeFromLeft (4);
+        }
+    }
+    r.removeFromBottom (10);
+    for (juce::Component* c : { (juce::Component*) &pageLayer, (juce::Component*) &pageMaster, (juce::Component*) &pageJeu,
+                                (juce::Component*) &pageBiblio })
+        c->setBounds (p);
+
+    visuel.setBounds (r);
+    details.setBounds (r.withSizeKeepingCentre (std::min (r.getWidth() - 40, 720), std::min (r.getHeight() - 20, 236)));
+}
+} // namespace snare::vue

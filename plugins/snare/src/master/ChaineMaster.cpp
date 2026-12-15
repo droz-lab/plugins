@@ -137,7 +137,7 @@ void ChaineMaster::reglerModules (const ReglagesMaster& r) noexcept
         s.dampingHz = r.revDamp;
         s.predelayMs = std::clamp (r.revPre, 0.0f, 50.0f);
         s.erLevelDb = -9.0f;
-        s.modDepth = 0.15f;
+        s.modDepth = 0.0f; // sans modulation : le coup exporte sonne comme le coup joue, quel que soit le moment
         s.focusLowHz = 150.0f;
         rev->setSettings (s);
     }
@@ -297,6 +297,9 @@ void ChaineMaster::bloc (float* L, float* R, int n, const ReglagesMaster& r) noe
         const float crete = std::max (std::abs (l), std::abs (rr));
         const float cible = crete > plafondSecurite ? plafondSecurite / crete : 1.0f;
         limGain = cible < limGain ? cible : cible + (limGain - cible) * limRelache;
+        // en float, le retour au repos se bloque vers 1 - 1e-4 : on finit le trajet (memes coups, meme son)
+        if (std::abs (limGain - cible) < 2.0e-4f)
+            limGain = cible;
         pire = std::min (pire, limGain);
         L[s] = std::clamp (l * limGain, -plafondSecurite, plafondSecurite);
         R[s] = std::clamp (rr * limGain, -plafondSecurite, plafondSecurite);

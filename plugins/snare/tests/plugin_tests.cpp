@@ -3,6 +3,7 @@
 //   - un projet se rouvre alors que le fichier d'origine du sample a ete efface ;
 //   - charge : 7 layers + master, doubles-croches rapides ;
 //   - avec un dossier en argument : ecrit les rendus WAV des trois exemples (sec et traite).
+#include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "modele/Apercu.h"
 
@@ -81,9 +82,46 @@ std::unique_ptr<PluginProcessor> nouveau (double sr = 48000.0, int bloc = 512)
 }
 } // namespace
 
+/** Captures de l'ecran : 3 tailles x 4 onglets du visuel (+ les pages), pour les regarder. */
+int captures (const juce::File& dossier)
+{
+    dossier.createDirectory();
+    struct Taille { const char* nom; int w, h; };
+    const Taille tailles[] { { "min", PluginProcessor::largeurMin, PluginProcessor::hauteurMin }, { "defaut", 1180, 820 }, { "grand", 1800, 1100 } };
+    const char* onglets[] { "son", "volume", "pitch", "filtre" };
+    for (const auto& t : tailles)
+        for (int o = 0; o < 4; ++o)
+        {
+            auto p = nouveau();
+            p->modele->chargerExemple (2);
+            p->editorWidth = t.w;
+            p->editorHeight = t.h;
+            std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+            auto& vue = dynamic_cast<PluginEditor&> (*ed).vue();
+            vue.choisirLayer (o == 2 ? snare::idxSynth : 1);
+            vue.montrerOnglet (o);
+            vue.montrerPage (o == 0 ? 0 : (o == 1 ? 1 : (o == 2 ? 0 : 2)));
+            if (std::string (t.nom) == "defaut" && o == 3)
+                vue.montrerPage (3);
+            for (int i = 0; i < 40; ++i)
+                juce::Thread::sleep (5);
+            p->modele->demanderApercu();
+            juce::Thread::sleep (100);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+            const auto f = dossier.getChildFile (juce::String (t.nom) + "-" + onglets[o] + ".png");
+            f.deleteFile();
+            juce::FileOutputStream s (f);
+            juce::PNGImageFormat().writeImageToStream (img, s);
+            std::printf ("%s\n", f.getFullPathName().toRawUTF8());
+        }
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
+    if (argc > 2 && std::string (argv[1]) == "captures")
+        return captures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     const double sr = 48000.0;
     const juce::File dossierRendus = argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : juce::File();
     if (dossierRendus != juce::File())
@@ -138,6 +176,18 @@ int main (int argc, char** argv)
             ecrireWav (dossierRendus.getChildFile (juce::String (nomsFichiers[k]) + "-sec.wav"), sec, sr);
             ecrireWav (dossierRendus.getChildFile (juce::String (nomsFichiers[k]) + "-traite.wav"), exporte, sr);
         }
+    }
+
+    std::printf ("Premier coup = coups suivants (l'export rend toujours un premier coup)\n");
+    for (int k = 0; k < 3; ++k)
+    {
+        auto q = nouveau();
+        q->modele->chargerExemple (k);
+        const auto a1 = jouer (*q, 48000, 512, 0);
+        jouer (*q, 144000, 512, -1);
+        const auto a2 = jouer (*q, 48000, 512, 0);
+        const double e = ecartMax (a1, 0, a2, 0, 48000);
+        verifier (e < 1.0e-5, nomsFichiers[k], "ecart " + juce::String (dB (e), 1) + " dB");
     }
 
     std::printf ("Taille de bloc\n");
@@ -195,6 +245,132 @@ int main (int argc, char** argv)
         q->setStateInformation (n, sizeof (n));
         const auto encore = jouer (*q, 4800, 512, 10);
         verifier (premierNonNul (encore) >= 0, "etat illisible ignore, le plugin joue toujours");
+    }
+
+    std::printf ("Modele : annuler, A/B, presets, des, aligner\n");
+    {
+        auto p = nouveau();
+        auto& m = *p->modele;
+        // un geste = une etape
+        m.toucher();
+        m.setParam ("l1_vol", -12.0f);
+        m.modifier ([] (snare::EtatUi& x) { x.l[0].defil = 240; }, true);
+        m.annuler();
+        verifier (std::abs (m.param ("l1_vol")) < 0.01f && m.etat().l[0].defil == 0, "annuler remet le volume et le defilement");
+        m.retablir();
+        verifier (std::abs (m.param ("l1_vol") + 12.0f) < 0.01f && m.etat().l[0].defil == 240, "retablir");
+        // 30 etapes au moins
+        for (int i = 0; i < 35; ++i)
+            m.modifier ([i] (snare::EtatUi& x) { x.l[0].defil = i + 1; }, true);
+        int n = 0;
+        while (m.peutAnnuler() && n < 100)
+        {
+            m.annuler();
+            ++n;
+        }
+        verifier (n >= 30, "au moins 30 etapes d'annulation", "(" + juce::String (n) + ")");
+
+        // A / B
+        m.basculerAB();
+        m.setParam ("l1_pitch", 5.0f);
+        m.valider();
+        m.basculerAB();
+        const float enA = m.param ("l1_pitch");
+        m.basculerAB();
+        verifier (std::abs (enA) < 0.01f && std::abs (m.param ("l1_pitch") - 5.0f) < 0.01f, "A / B garde deux versions");
+
+        // preset : enregistrer, recharger, supprimer (avec ses samples)
+        const juce::String nom = "zz-test-droz-snare";
+        m.chargerExemple (1);
+        const auto avant = jouer (*p, 24000, 512, 0);
+        const bool ok = m.sauverPreset (nom);
+        m.chargerExemple (0);
+        const int i = m.nomsPresets().indexOf (nom);
+        m.chargerPreset (i);
+        jouer (*p, 96000, 512, -1); // la queue du coup precedent s'eteint
+        const auto apres = jouer (*p, 24000, 512, 0);
+        const double e = ecartMax (avant, 0, apres, 0, 24000);
+        const bool supprime = m.supprimerPreset();
+        verifier (ok && i >= 0 && e < 1.0e-5 && supprime, "preset enregistre, recharge a l'identique, supprime",
+                  "(ecart " + juce::String (dB (e), 1) + " dB)");
+
+        // preset illisible : message clair, rien ne casse
+        const auto f = snare::Bibliotheque::dossierPresets().getChildFile ("zz-casse.drozsnare");
+        f.replaceWithText ("pas un preset");
+        m.chargerPreset (m.nomsPresets().indexOf ("zz-casse"));
+        verifier (m.message().isNotEmpty() && premierNonNul (jouer (*p, 4800, 512, 10)) >= 0, "preset illisible ignore",
+                  "(" + m.message() + ")");
+        f.deleteFile();
+
+        // des : rien ne bouge sur un layer verrouille, la sortie et le limiteur ne sont jamais tires
+        m.chargerExemple (2);
+        m.modifier ([] (snare::EtatUi& x) { x.verrouLayer[1] = true; x.hasardReglages = true; x.doseHasard = 1.0f; }, true);
+        const auto s2 = m.etat().l[1].ech;
+        const float sortie = m.param ("mst_out");
+        for (int t = 0; t < 5; ++t)
+            m.tirerTout();
+        verifier (m.etat().l[1].ech == s2 && m.param ("mst_out") == sortie, "les des respectent les verrous et la sortie");
+
+        // aligner : rien d'absurde, annulable
+        m.chargerExemple (1);
+        m.toucher();
+        m.aligner (-1);
+        bool raisonnable = true;
+        for (int k = 0; k < snare::nbSamples; ++k)
+            raisonnable = raisonnable && std::abs (m.etat().l[k].alignMs) <= 5.0f;
+        m.annuler();
+        bool remis = true;
+        for (int k = 0; k < snare::nbSamples; ++k)
+            remis = remis && m.etat().l[k].alignMs == 0.0f;
+        verifier (raisonnable && remis, "aligner : quelques ms au plus, et annulable", "(" + m.message() + ")");
+    }
+
+    std::printf ("Interface\n");
+    {
+        auto p = nouveau();
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+        auto& vue = dynamic_cast<PluginEditor&> (*ed).vue();
+        for (int k = 0; k < snare::nbLayers; ++k)
+            for (int o = 0; o < 4; ++o)
+            {
+                vue.choisirLayer (k);
+                vue.montrerOnglet (o);
+                vue.montrerPage (o);
+                juce::Image img (juce::Image::ARGB, ed->getWidth(), ed->getHeight(), true);
+                juce::Graphics g (img);
+                ed->paintEntireComponent (g, false);
+            }
+        // raccourcis : 3 choisit S3, Suppr le vide, Ctrl+Z le remet
+        p->modele->chargerExemple (2);
+        vue.keyPressed (juce::KeyPress ('3'));
+        vue.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+        const bool vide = p->modele->etat().l[2].ech == nullptr;
+        vue.keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0));
+        verifier (vide && p->modele->etat().l[2].ech != nullptr, "touches 1-7, Suppr et Ctrl+Z");
+        // une touche inconnue va a l'hote
+        verifier (! vue.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)), "la barre d'espace reste a Ableton");
+        // export : le fichier existe, WAV 24 bits, sans silence au debut
+        juce::StringArray fichiers;
+        bool deplacer = true;
+        juce::DragAndDropTarget::SourceDetails d ("export", nullptr, {});
+        const bool fait = vue.shouldDropFilesWhenDraggedExternally (d, fichiers, deplacer);
+        std::unique_ptr<juce::AudioFormatReader> r;
+        if (fait && ! fichiers.isEmpty())
+        {
+            juce::AudioFormatManager fm;
+            fm.registerBasicFormats();
+            r.reset (fm.createReaderFor (juce::File (fichiers[0])));
+        }
+        bool debut = false;
+        if (r != nullptr)
+        {
+            juce::AudioBuffer<float> b (2, 64);
+            r->read (&b, 0, 64, 0, true, true);
+            debut = std::abs (b.getSample (0, 0)) + std::abs (b.getSample (0, 1)) + std::abs (b.getSample (0, 2)) > 0.0f
+                 || std::abs (b.getSample (0, 3)) > 1.0e-4f;
+        }
+        verifier (r != nullptr && r->bitsPerSample == 24 && r->sampleRate == 48000.0 && debut && ! deplacer,
+                  "glisser l'export : WAV 24 bits a la frequence du projet, qui commence tout de suite");
     }
 
     std::printf ("Charge\n");
