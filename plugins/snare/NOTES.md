@@ -14,18 +14,25 @@ pitch. Instrument MIDI, sortie stereo, Windows VST3, pour Ableton Live. Brique d
   phase, hasard avec verrous, velocite expressive, micro-variations semees, chaine master (transient, EQ, saturation,
   compresseur, reverb, clipper, sortie + limiteur), export WAV par glisser, Bibliotheque, presets avec leurs samples,
   annuler / retablir, A / B. Tests communs, tests du moteur et du plugin verts ; pluginval niveau 5 et 10 sous Linux.
+- Retours V1 de yoy (15/12/2026), faits : onglet FX (chaine d'effets de Patafill, 9 modules deplacables, ecrans a
+  la charte, remplace la page Master : avant, le master semblait "sans effet" car tout etait neutre et peu lisible) ;
+  fondus des samples dans l'onglet Son (ne se croisent plus, coin du bas = bord du son, courbe a la pente) ;
+  bandeau de navigation en haut (glisser = defiler / zoomer) ; selection au rectangle et deplacement groupe ;
+  courbes Bezier plus douces, survol anime, clic droit = segment droit ; axe Lin / Log ; pitch des samples +/- 24 ;
+  SYNTH mono sans pan ; potards Decalage / Fondus retires de la page Layer ; icones forme d'onde ; Parts en un clic.
 - Pas encore ecoute dans Ableton par yoy : c'est la prochaine etape (voir "A ecouter d'abord" dans MODE-EMPLOI.md).
 
 ## Fichiers
 
 - `src/moteur/` : le moteur en C++ pur, sans JUCE (Types, Moteur, Analyse). Teste seul par `tests/moteur_tests.cpp`.
-- `src/master/ChaineMaster.*` : la chaine master (modules CCB Rack compiles depuis `plugins/CCB/ccb-rack/shared`).
+- `src/master/` : la chaine FX reprise de Patafill. `Dynamique.h` (transient, compresseur, saturation, clipper, tilt,
+  Haas, limiteur), `ChaineMaster.*` (ordre des modules, EQ, OTT et reverb du CCB Rack).
 - `src/plugin/Parametres.*` : parametres de l'hote (identifiants stables) et lecture sans verrou.
 - `src/modele/` : ce que l'interface manipule. `ModeleSnare` (etat, annuler, presets, hasard, alignement, export),
   `Banque` (decodage, FLAC de l'etat), `Bibliotheque` (sons de test, Usine, dossiers), `Apercu` (fil de calcul de
   l'ecran, meme moteur que le son).
 - `src/vue/` : l'interface, tout en `droz::ui`. `VueSnare` (l'ecran), `VisuelSnare` (visuel central et editeur
-  d'enveloppes), `Pages` (Layer, Master, Jeu, Bibliotheque, Details de SYNTH), `Tuiles` (7 tuiles, export).
+  d'enveloppes), `Pages` (Layer, Jeu, Bibliotheque, Details de SYNTH), `PageFx` + `Ecrans` (onglet FX), `Tuiles` (7 tuiles, export).
 - `outils/sons_test.py` : fabrique les 8 sons de test (synthese pure, seme) dans `sons-test/`, embarques dans le plugin.
 - `tests/plugin_tests.cpp` : tests du plugin entier ; ecrit aussi les rendus WAV et les captures (voir FICHE).
 
@@ -70,6 +77,13 @@ Rien n'est global : on peut avoir autant de snares que de pistes.
   garde le cadre blanc du style JUCE.
 - Ecoute auto : la vue ecoute tous les clics de ses enfants ; si le modele a change pendant le geste, elle rejoue le
   coup 200 ms apres le relachement (une seule fois par geste).
+- Onglet FX : OTT et clipper eteints par defaut (allumes, meme neutres, ils changent un peu le son : phase de l'OTT,
+  crete rognee par le clipper). Toucher un reglage d'un module l'allume. Le limiteur reste en securite meme eteint.
+- Limiteur repris de Patafill : son retour au repos se bloquait aussi en float ; meme correction qu'avant (arrondi a
+  2e-4 pres et compteur de repos).
+- Courbes : Bezier rationnelle (controle a = 0,5 (1 - 0,95 c), poids 1 + 4 c^2), monotone, pente max 38 a c = 1.
+  Le meme dessin sert aux enveloppes et aux fondus des samples.
+- Le pan de SYNTH (`syn_pan`) a ete retire avant toute sortie : aucun etat publie ne le contient.
 - Charge : 9 a 14 % d'un coeur dans le pire cas teste (tout allume, Queues, doubles croches a 180 BPM).
 
 ## A faire ensuite
@@ -77,4 +91,7 @@ Rien n'est global : on peut avoir autant de snares que de pistes.
 - Ecoute de yoy dans Ableton (Windows) ; regler les exemples a l'oreille.
 - Banque d'usine : yoy depose ses samples dans `Documents/Droz/Snare/Usine/` (rien a recompiler). Aucun sample de
   yoy n'est dans le depot (public) sans son accord.
+- Bruits blanc / rose / brun internes (generateur seme) : propose, pas encore confirme par yoy.
+- PR `commun:` pour le potard filtre plein et l'arc bipolaire de `droz::ui` : a faire (demande de yoy).
+- Les snares de yoy (envoyes en conversation) ne sont pas dans le depot : seulement pour les essais, sans son accord.
 - Si la reverb manque de vie : proposer une modulation calee sur le coup (meme phase a chaque coup).

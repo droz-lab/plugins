@@ -25,25 +25,35 @@ Sequencer, donc moteur, chaine master et interface sont separes.
 - Entree : MIDI seulement (n'importe quelle note, n'importe quel canal), pas d'entree audio. Sortie stereo.
 - Note -> coup one-shot a l'echantillon pres -> 7 layers (S1 a S6 : un sample chacun ; SYNTH : sinus + 4 harmoniques).
 - Par layer sample : lecture alignee sur le transitoire + defilement + decalage + alignement de phase, pitch (bouton,
-  enveloppe, keytrack, variation), enveloppe de volume, fondus d'entree et de sortie, filtre un bouton (passe-bas a
-  gauche, passe-haut a droite, transparent au centre) + enveloppe de filtre, saturation, polarite, pan, volume.
+  enveloppe sur +/- 24 demi-tons, keytrack, variation), enveloppe de volume, fondus d'entree et de sortie a courbe
+  reglable (`l1_cin`, `l1_cout`), filtre un bouton (passe-bas a gauche, passe-haut a droite, transparent au centre) +
+  enveloppe de filtre, saturation, polarite, pan, volume. SYNTH : mono, au centre (pas de pan).
 - Mode Parts : chaque layer de role Attaque, Corps ou Queue est fenetre par sa zone (frontieres 15 et 90 ms par
   defaut), fondus croises reglables, courbe automatique selon la ressemblance des deux sons. Les layers Libres ne
-  sont pas touches.
-- Somme des layers -> velocite -> chaine master fixe : transient shaper, EQ 4 bandes, saturation, compresseur
-  (Opto, VCA, FET), reverb courte, clipper (modules CCB Rack pour EQ, saturation, compresseur, reverb) -> volume de
-  sortie -> limiteur de securite (aucune valeur non finie ne sort).
-- Latence : 0 echantillon, que les modules soient allumes ou non (modules CCB en mode sans latence).
+  sont pas touches. Allumer Parts quand aucun layer n'a de role : S1, S2, S3 deviennent Attaque, Corps, Queue (un
+  layer vide est tire au hasard dans la Bibliotheque), comme une decoupe en trois.
+- Somme des layers -> velocite -> chaine FX (reprise de Patafill, onglet FX) : volume d'entree, puis 9 modules dans
+  l'ordre choisi (on les deplace a la poignee) : transient, EQ, compresseur, OTT, saturation, reverb, Haas, clipper,
+  tilt (EQ, OTT et reverb : modules CCB Rack) -> volume de sortie -> limiteur (toujours la, en securite : plafond a
+  0 dBFS s'il est eteint ; aucune valeur non finie ne sort).
+- Latence : 1,5 ms (anticipation du limiteur), annoncee a l'hote ; l'ecran et l'export la retirent.
 - Pas cale au tempo. Le hasard des micro-variations est seme par la position de l'hote : meme passage, meme son.
 
 ## Reglages en facade
 
-Page Layer (les 8 potards du layer choisi ; meme rangee pour S1 a S6, prefixes `l1_` a `l6_`). SYNTH choisi : Volume,
-Pan, Pitch, Filtre, Saturation, Harmoniques (`syn_harm`), Phase (`syn_phase`), Fondu de sortie ; ses harmoniques, son
-fondu d'entree, son decalage et sa resonance sont dans le panneau Details. Autres pages de 8 au plus : Master (un
-sous-onglet par module), Jeu (velocite, micro-variations du layer choisi, resonance, hasard, reference d'alignement),
-Bibliotheque. Frontieres et fondus des Parts (`prt_f1`, `prt_f2`, `prt_x1`, `prt_x2`, courbes `prt_a*`, `prt_c*`) :
-dans le visuel (glisser, clic droit).
+Page Layer (5 potards du layer choisi ; meme rangee pour S1 a S6, prefixes `l1_` a `l6_`) : Volume, Pan, Pitch,
+Filtre, Saturation. Fondus, leurs courbes et decalage se reglent a la souris dans l'onglet Son (points du haut =
+fondus, coins du bas = bord du son, pente = courbe `l1_cin` / `l1_cout` de -100 a +100 %, clic droit = droite) et
+restent automatisables. SYNTH choisi :
+Volume, Pitch, Filtre, Saturation, Harmoniques (`syn_harm`), Phase (`syn_phase`) ; ses harmoniques, ses fondus, son
+decalage et sa resonance sont dans le panneau Details. Autres pages : Jeu (velocite, micro-variations du layer choisi,
+resonance, hasard, reference d'alignement), Bibliotheque. Onglet FX (en haut, a cote de Son, Volume, Pitch, Filtre) :
+les 9 modules avec leurs ecrans, `fx_*` (entree, sortie, chaque module et son interrupteur). Frontieres et fondus des
+Parts (`prt_f1`, `prt_f2`, `prt_x1`, `prt_x2`, courbes `prt_a*`, `prt_c*`) : dans le visuel (glisser, clic droit) ;
+en mode Parts, un layer qui a un role montre les fondus croises a la place des siens.
+Visuel : bandeau du haut = navigation (glisser a l'horizontale : defiler ; a la verticale : zoomer), bouton Lin / Log
+pour l'axe du temps, icone forme d'onde par tuile et une generale (montrer / cacher les traces), selection de points
+au rectangle (les points choisis bougent ensemble, Suppr les retire).
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -52,9 +62,9 @@ dans le visuel (glisser, clic droit).
 | `l1_pitch` | Pitch | -24 a +24 demi-tons, au centieme | 0 | plus grave et plus long a gauche, plus aigu et plus court a droite |
 | `l1_filtre` | Filtre | -100 a +100 | 0 (transparent) | a gauche un passe-bas se ferme (plus mat), a droite un passe-haut s'ouvre (plus fin) |
 | `l1_sat` | Saturation | 0 a 100 % | 0 | le layer s'epaissit, puis se casse |
-| `l1_fin` | Fondu d'entree | 0 a 200 ms | 0 | l'attaque du layer s'adoucit |
-| `l1_fout` | Fondu de sortie | 0 a 1000 ms | 5 ms | la fin du layer s'eteint plus ou moins vite |
-| `l1_decal` | Decalage | 0 a 500 ms | 0 | le layer arrive plus tard dans le coup |
+| `l1_fin` | Fondu d'entree (visuel) | 0 a 200 ms | 0 | l'attaque du layer s'adoucit |
+| `l1_fout` | Fondu de sortie (visuel) | 0 a 1000 ms | 5 ms | la fin du layer s'eteint plus ou moins vite |
+| `l1_decal` | Decalage (visuel) | 0 a 500 ms | 0 | le layer arrive plus tard dans le coup |
 
 ## Cas limites
 
@@ -74,11 +84,12 @@ dans le visuel (glisser, clic droit).
 
 ## Qualite attendue
 
-- Repliement : saturation des layers et clipper sans surechantillonnage (latence nulle voulue), clipper en ADAA.
+- Repliement : saturation des layers et clipper sans surechantillonnage, clipper en ADAA.
   Lecture des samples par interpolation cubique.
 - Charge : vise 10 % d'un coeur avec 7 layers, tout le master allume, Queues et doubles croches a 180 BPM ; mesure
   9 a 14 % sur la machine de test (seuil d'alerte des tests communs : 25 %).
-- Latence nulle. Filtre au centre, saturation a 0, modules master eteints : le layer ressort tel quel.
+- Latence 1,5 ms (limiteur). Filtre au centre, saturation a 0, modules FX eteints : le layer ressort tel quel (a -40 dB
+  pres : l'EQ du CCB Rack colore a peine meme a plat).
 - La forme d'onde de l'ecran et l'export WAV sortent du meme moteur que le son, sans micro-variation.
 
 ## Comment on verifie
@@ -92,9 +103,10 @@ dans le visuel (glisser, clic droit).
   premier coup = coups suivants, blocs de 16 a 2048 identiques micro-variations allumees, etat rouvert sans le fichier
   d'origine, etat et preset illisibles, annuler / retablir (30 etapes et plus), A / B, preset enregistre et recharge a
   l'identique, des et verrous, aligner annulable, raccourcis clavier, export glisse (WAV 24 bits, sans silence au
-  debut), charge 7 layers + master.
+  debut), charge 7 layers + toute la chaine FX, chaque module FX s'entend et s'eteint, deplacer un module change le
+  son et s'annule, etat de la 0.1.0 converti, bouton Parts (roles poses, roles existants gardes).
 - Rendus : `DrozSnare_plugin_tests <dossier>` ecrit les trois exemples, sec et traite. Captures :
-  `DrozSnare_plugin_tests captures <dossier>` (3 tailles x 4 onglets).
+  `DrozSnare_plugin_tests captures <dossier>` (3 tailles x 5 onglets).
 
 ## Hors perimetre
 
