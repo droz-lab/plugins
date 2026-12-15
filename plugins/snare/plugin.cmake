@@ -25,6 +25,14 @@ juce_add_binary_data(${cible}_sons NAMESPACE SnareSons HEADER_NAME SnareSons.h S
 set_target_properties(${cible}_sons PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
 target_link_libraries(${cible} PRIVATE ${cible}_sons)
 
+# Banque d'usine : les snares et les bruits (rose, blanc) de yoy, faits par lui, verses au depot public avec son
+# accord (15/12/2026). Embarques : dossier "Usine Droz" de la Bibliotheque, que le hasard et Parts utilisent aussi.
+file(GLOB snare_usine CONFIGURE_DEPENDS "${dir}/sons-usine/*.wav")
+list(SORT snare_usine)
+juce_add_binary_data(${cible}_usine NAMESPACE SnareUsine HEADER_NAME SnareUsine.h SOURCES ${snare_usine})
+set_target_properties(${cible}_usine PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
+target_link_libraries(${cible} PRIVATE ${cible}_usine)
+
 # Tests du moteur, en C++ pur (sans JUCE) : zones, fondus, defilement, phase, SYNTH, clics, repetabilite.
 add_executable(${cible}_moteur_tests "${dir}/tests/moteur_tests.cpp" "${dir}/src/moteur/Moteur.cpp" "${dir}/src/moteur/Analyse.cpp")
 target_include_directories(${cible}_moteur_tests PRIVATE "${dir}/src")

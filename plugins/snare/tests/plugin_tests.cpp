@@ -451,6 +451,25 @@ int main (int argc, char** argv)
                   "compresseur allume et sortie repris, reverb eteinte laissee neutre");
     }
 
+    std::printf ("Banque d'usine embarquee : chaque son se lit\n");
+    {
+        auto p = nouveau (sr, 256);
+        const int n = snare::Bibliotheque::nbIntegres() - snare::Bibliotheque::nbTests();
+        int lus = 0, bruits = 0;
+        juce::String rates;
+        for (int i = snare::Bibliotheque::nbTests(); i < snare::Bibliotheque::nbIntegres(); ++i)
+        {
+            const auto c = snare::Bibliotheque::chargerIntegre (i, p->modele->decodeur);
+            if (c.ech != nullptr && c.ech->taille() > 0)
+                ++lus;
+            else
+                rates << snare::Bibliotheque::nomIntegre (i) << " ";
+            bruits += snare::Bibliotheque::nomIntegre (i).containsIgnoreCase ("noise") ? 1 : 0;
+        }
+        verifier (n >= 21 && lus == n && bruits == 2, "snares et bruits de yoy lus",
+                  juce::String (lus) + " / " + juce::String (n) + " " + rates);
+    }
+
     std::printf ("Bouton Parts : S1, S2, S3 deviennent Attaque, Corps, Queue\n");
     {
         auto p = nouveau (sr, 256);

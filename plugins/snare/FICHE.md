@@ -124,7 +124,8 @@ tempo, sequenceur, reconstruction par analyse, declenchement par un signal audio
 - SUPPOSE : verrou de phase de SYNTH = la phase de depart s'applique au point choisi au lieu du debut ; changer
   l'attaque avant ce point ne change pas la phase du corps.
 - SUPPOSE : les 8 sons de test fabriques par synthese sont embarques dans le plugin (dossier "Sons de test" de la
-  Bibliotheque) pour que les exemples et le hasard marchent avant la banque d'usine.
+  Bibliotheque) pour que les exemples marchent toujours. La banque d'usine (19 snares et 2 bruits de yoy, dossier
+  "Usine Droz") est embarquee aussi ; le hasard et Parts y piochent.
 - SUPPOSE : potards secondaires (resonance, micro-variations) sur la page Jeu ; les centiemes du pitch se reglent au
   clavier dans la valeur du potard Pitch (pas de 0,01 demi-ton).
 - SUPPOSE : la reverb du master tourne sans modulation : avec, le coup exporte et le coup joue different selon le

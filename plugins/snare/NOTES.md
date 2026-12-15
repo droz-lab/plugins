@@ -91,9 +91,10 @@ Rien n'est global : on peut avoir autant de snares que de pistes.
 - Ecoute de yoy dans Ableton (Windows) ; regler les exemples a l'oreille.
 - Banque d'usine : yoy depose ses samples dans `Documents/Droz/Snare/Usine/` (rien a recompiler). Aucun sample de
   yoy n'est dans le depot (public) sans son accord.
-- Bruits : pas de generateur interne. yoy prefere ses propres bruit rose et bruit blanc (2 s, stereo, 44,1 kHz),
-  qu'il a ecoutes et valides. Ils ne sont pas dans le depot : y entrer seulement avec son accord explicite.
+- Bruits : pas de generateur interne. yoy prefere ses propres bruit rose et bruit blanc (2 s, stereo, 44,1 kHz).
+- Banque d'usine (15/12/2026) : les 19 snares et les 2 bruits de yoy, faits par lui, sont verses au depot public
+  avec son accord ("Integre tous les samples au depot public") : `sons-usine/`, noms nettoyes (sans date),
+  embarques (4,3 Mo) dans le dossier "Usine Droz" de la Bibliotheque (Snares, Bruits). Cle d'etat "usine:<fichier>".
 - Potard Filtre : pas de PR `commun:` (abandonne par yoy). A la place, le Filtre de la page Layer est un peu plus
   gros que les autres (`Potard::gros`, page plus haute de 14 px), sans dessin hors de `droz::ui`.
-- Les snares de yoy (envoyes en conversation) ne sont pas dans le depot : seulement pour les essais, sans son accord.
 - Si la reverb manque de vie : proposer une modulation calee sur le coup (meme phase a chaque coup).

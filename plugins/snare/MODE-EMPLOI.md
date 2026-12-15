@@ -38,7 +38,9 @@ Laissez la souris une seconde sur n'importe quel bouton : une bulle explique ce 
   - sur le **visuel** : il va dans le premier layer vide (avec Parts allumé : celui du rôle de la zone où vous le lâchez).
 - **Bibliothèque** : un clic écoute, un double-clic charge dans le layer choisi, et on peut glisser une ligne sur une
   tuile. L'étoile = favori. **Ajouter un dossier** pour vos dossiers de samples.
-- **Vos samples d'usine** : mettez-les dans `Documents/Droz/Snare/Usine/` (sous-dossiers permis), puis **Relire**.
+- **Usine Droz** : 19 snares et 2 bruits (rose, blanc) livrés avec le plugin, dans la Bibliothèque (dossiers Snares
+  et Bruits). Le dé et le bouton Parts y piochent aussi.
+- **Vos samples à vous** : mettez-les dans `Documents/Droz/Snare/Usine/` (sous-dossiers permis), puis **Relire**.
 - Les flèches **< >** de la page Layer passent au sample voisin du même dossier.
 - Le projet Ableton garde une copie des samples : il se rouvre même si vous avez effacé ou déplacé les fichiers.
 

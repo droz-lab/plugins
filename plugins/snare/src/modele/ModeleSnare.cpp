@@ -922,9 +922,9 @@ bool ModeleSnare::depuisArbre (const juce::ValueTree& t, juce::String& erreur)
         juce::MemoryBlock flac;
         if (c.hasProperty ("flac") && flac.fromBase64Encoding (c.getProperty ("flac").toString()))
             ch = decodeur.depuisFlac (flac, nom, chemin, static_cast<double> (c.getProperty ("sr", 0.0)));
-        if (ch.ech == nullptr && chemin.startsWith ("test:"))
+        if (ch.ech == nullptr && (chemin.startsWith ("test:") || chemin.startsWith ("usine:")))
             for (int i = 0; i < Bibliotheque::nbIntegres(); ++i)
-                if ("test:" + Bibliotheque::nomIntegre (i) == chemin)
+                if (Bibliotheque::cleIntegre (i) == chemin)
                     ch = Bibliotheque::chargerIntegre (i, decodeur);
         if (ch.ech == nullptr && chemin.isNotEmpty() && juce::File::isAbsolutePath (chemin))
             ch = decodeur.depuisFichier (juce::File (chemin));

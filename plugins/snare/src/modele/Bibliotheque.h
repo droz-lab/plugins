@@ -1,5 +1,6 @@
 // Droz Snare : bibliotheque de samples. Trois sources :
 //   - "Sons de test" : 8 sons fabriques par synthese, embarques dans le plugin (outils/sons_test.py) ;
+//   - "Usine Droz" : snares et bruits de yoy (sons-usine/), embarques, ranges en "Snares" et "Bruits" ;
 //   - "Usine" : Documents/Droz/Snare/Usine/ (deposer un fichier suffit, sans recompiler) ;
 //   - les dossiers ajoutes par l'utilisateur.
 // Favoris et dossiers sont gardes dans Documents/Droz/Snare/reglages.xml. Fil de l'interface seulement.
@@ -39,9 +40,12 @@ public:
     const Entree* voisine (const juce::String& cle, int sens) const;
 
     Chargement charger (const Entree& e, Decodeur& d) const;
+    /** Sons embarques : d'abord les sons de test (0 a nbTests() - 1), puis la banque d'usine. */
     static Chargement chargerIntegre (int index, Decodeur& d);
     static int nbIntegres();
+    static int nbTests();
     static juce::String nomIntegre (int index);
+    static juce::String cleIntegre (int index);  // "test:<fichier>" ou "usine:<fichier>"
 
     bool estFavori (const juce::String& cle) const { return favoris.contains (cle); }
     void basculerFavori (const juce::String& cle);
