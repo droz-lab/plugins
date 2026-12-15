@@ -19,7 +19,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Master](plugins/master/FICHE.md)** | 0.1.0 | YoY | Chaine de mastering a modules reordonnables | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Master-Setup.exe) |
 | **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.3.0 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
-| **[Droz Snare](https://github.com/droz-lab/plugins/tree/yoy/snare-creation/plugins/snare)** | 0.1.0 essai | YoY | Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur | bientot |
+| **[Droz Snare](https://github.com/droz-lab/plugins/tree/yoy/snare-creation/plugins/snare)** | 0.1.0 essai | YoY | Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Snare-Setup.exe) |
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
 | **[Patafill](https://github.com/droz-lab/plugins/tree/ccr-3946a355-m8dlev/plugins/patafill)** | 0.1.0 essai | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
 
