@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 #include <droz/boson.h>
+#include <droz/pistes.h>
 #include <droz/mappeur.h>
 
 #include "Courbe.h"
@@ -80,6 +81,7 @@ public:
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
+    void updateTrackProperties (const TrackProperties&) override; // nom de piste -> Qui ecoute de Cosmogony
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
@@ -353,6 +355,14 @@ private:
     droz::boson::Etat cosmo {};
     uint64_t presenceMs = 0; // 0.11 : derniere presence envoyee a Cosmogony
     const uint64_t instanceBoson = (uint64_t) juce::Random::getSystemRandom().nextInt64();
+    // Nom de la piste de l'hote, pour « Qui ecoute » de Cosmogony (zone Pistes, 18/12). Libere a la destruction.
+    struct NomPiste
+    {
+        explicit NomPiste (uint64_t i) : instance (i) {}
+        ~NomPiste() { zone.quitter (instance); }
+        droz::boson::Pistes zone;
+        uint64_t instance;
+    } nomPiste { instanceBoson };
     droz::Smoother facteurCosmo;
     std::array<std::array<std::atomic<float>*, nombreChamps>, nombreOnglets> pOnglet {};
     float lire (int onglet, int champ) const noexcept { return pOnglet[static_cast<size_t> (onglet)][static_cast<size_t> (champ)]->load(); }
