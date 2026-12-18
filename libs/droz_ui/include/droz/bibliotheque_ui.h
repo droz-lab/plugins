@@ -12,6 +12,7 @@
 
 #include <array>
 #include <functional>
+#include <memory>
 #include <optional>
 
 namespace droz::ui
@@ -110,6 +111,8 @@ public:
 
         recherche.setTextToShowWhenEmpty (juce::String::fromUTF8 ("Chercher (nom, étiquette)"), colours::dim);
         recherche.onTextChange = [this] { rafraichir(); };
+        recherche.setFont (body (14.0f));
+        nom.setFont (body (14.0f));
         recherche.setTooltip (juce::String::fromUTF8 ("Cherche dans les noms et les étiquettes, sans accents ni majuscules."));
         addAndMakeVisible (recherche);
 
@@ -222,7 +225,7 @@ public:
         // Etiquettes proposees (sans perdre le choix courant).
         const auto choisie = etiquette.getText();
         etiquette.clear (juce::dontSendNotification);
-        etiquette.addItem ("Toutes les \xc3\xa9tiquettes", 1);
+        etiquette.addItem (juce::String::fromUTF8 ("Toutes les \xc3\xa9tiquettes"), 1);
         auto g = f;
         g.etiquettes.clear();
         int n = 2;
@@ -625,22 +628,24 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Bibliotheque)
 };
 
-/** Bouton "Bibliotheque" a poser a cote des memoires : ouvre le navigateur par-dessus l'editeur. */
+/** Le navigateur par-dessus l'editeur. Editeur mis a l'echelle (taille logique + transformation) : passer la zone
+    logique et la transformation des autres enfants. */
 class FenetreBibliotheque
 {
 public:
-    /** `hote` = l'editeur (le navigateur le recouvre, marge comprise). */
-    void ouvrir (juce::Component& hote, Bibliotheque::Client c, int onglet = 1, const std::string& sc = {})
+    void ouvrir (juce::Component& hote, Bibliotheque::Client c, int onglet = 1, const std::string& sc = {},
+                 juce::Rectangle<int> zone = {}, juce::AffineTransform t = {})
     {
         auto f = c.fermer;
         c.fermer = [this, f] {
             if (f)
                 f();
-            juce::MessageManager::callAsync ([this] { nav.reset(); });
+            std::weak_ptr<int> v = vivant;
+            juce::MessageManager::callAsync ([this, v] { if (! v.expired()) nav.reset(); });
         };
         nav = std::make_unique<Bibliotheque> (std::move (c));
         hote.addAndMakeVisible (*nav);
-        nav->setBounds (hote.getLocalBounds().reduced (juce::jmin (60, hote.getWidth() / 10), juce::jmin (40, hote.getHeight() / 12)));
+        suivre (zone.isEmpty() ? hote.getLocalBounds() : zone, t);
         nav->ouvrirSur (onglet, sc);
         nav->grabKeyboardFocus();
     }
@@ -649,14 +654,18 @@ public:
     bool ouverte() const noexcept { return nav != nullptr; }
     Bibliotheque* navigateur() noexcept { return nav.get(); }
 
-    /** A appeler dans resized() de l'editeur. */
-    void suivre (juce::Component& hote)
+    /** A appeler dans resized() de l'editeur (zone logique, transformation des enfants). */
+    void suivre (juce::Rectangle<int> zone, juce::AffineTransform t = {})
     {
-        if (nav != nullptr)
-            nav->setBounds (hote.getLocalBounds().reduced (juce::jmin (60, hote.getWidth() / 10), juce::jmin (40, hote.getHeight() / 12)));
+        if (nav == nullptr)
+            return;
+        nav->setBounds (zone.reduced (juce::jmin (60, zone.getWidth() / 10), juce::jmin (40, zone.getHeight() / 12)));
+        nav->setTransform (t);
+        nav->toFront (true);
     }
 
 private:
     std::unique_ptr<Bibliotheque> nav;
+    std::shared_ptr<int> vivant = std::make_shared<int> (0);
 };
 } // namespace droz::ui

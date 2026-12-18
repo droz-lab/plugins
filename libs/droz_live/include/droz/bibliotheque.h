@@ -170,6 +170,9 @@ std::vector<Preset> chercher (const Filtre& f);
 /** Les etiquettes deja utilisees (pour proposer des filtres), triees par frequence. */
 std::vector<std::string> etiquettesConnues (const Filtre& f = {});
 
+/** Ordre "naturel" des noms (2 avant 10), sans accents ni majuscules. */
+int comparerNoms (const std::string& a, const std::string& b);
+
 /** Minuscules sans accents (pour comparer et chercher). */
 std::string pli (const std::string& utf8);
 

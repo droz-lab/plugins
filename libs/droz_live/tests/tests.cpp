@@ -388,6 +388,7 @@ int main()
         bi::Filtre g;
         g.etiquettes = { "Dub Techno" };
         VERIFIE (bi::chercher (g).size() == 1);
+        VERIFIE (bi::comparerNoms ("2 · B", "10 · A") < 0 && bi::comparerNoms ("\xc3\x89t\xc3\xa9", "ete") == 0 && bi::comparerNoms ("a", "b") < 0);
         VERIFIE (bi::pli ("\xc3\x89volution \xc3\x80 C\xc5\x93ur") == "evolution a coeur");
 
         // A trier : capture, invisible hors de son onglet, puis rangee.

@@ -2,6 +2,7 @@
 #include <droz/univers.h>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <ctime>
 #include <cstdio>
@@ -716,6 +717,33 @@ std::string pli (const std::string& s)
     return r;
 }
 
+int comparerNoms (const std::string& a, const std::string& b)
+{
+    const auto x = pli (a), y = pli (b);
+    size_t i = 0, j = 0;
+    while (i < x.size() && j < y.size())
+    {
+        if (std::isdigit ((unsigned char) x[i]) && std::isdigit ((unsigned char) y[j]))
+        {
+            size_t i2 = i, j2 = j;
+            while (i2 < x.size() && std::isdigit ((unsigned char) x[i2])) ++i2;
+            while (j2 < y.size() && std::isdigit ((unsigned char) y[j2])) ++j2;
+            const auto nx = std::stoll (x.substr (i, std::min<size_t> (i2 - i, 17)));
+            const auto ny = std::stoll (y.substr (j, std::min<size_t> (j2 - j, 17)));
+            if (nx != ny)
+                return nx < ny ? -1 : 1;
+            i = i2;
+            j = j2;
+            continue;
+        }
+        if (x[i] != y[j])
+            return (unsigned char) x[i] < (unsigned char) y[j] ? -1 : 1;
+        ++i;
+        ++j;
+    }
+    return x.size() - i == y.size() - j ? 0 : (x.size() - i < y.size() - j ? -1 : 1);
+}
+
 bool correspond (const Preset& p, const Filtre& f)
 {
     if (f.aTrierSeulement && ! p.aTrier)
@@ -760,7 +788,7 @@ std::vector<Preset> chercher (const Filtre& f)
             return a.etoiles > b.etoiles;
         if (a.modifie != b.modifie)
             return a.modifie > b.modifie;
-        return pli (a.nom) < pli (b.nom);
+        return comparerNoms (a.nom, b.nom) < 0;
     });
     return r;
 }
