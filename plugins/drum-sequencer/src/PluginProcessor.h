@@ -323,6 +323,7 @@ public:
     std::atomic<int> banqueVue { 0 }; // banque affichee : les notes MIDI 36-51 rappellent ses 16 memoires
     /** Drop : arme une montee (a la mesure suivante, ou finissant avec l'arc s'il tourne) ; pendant une montee, l'annule. */
     void demanderDrop() noexcept { dropDemande.store (true); }
+    std::atomic<int> dropPhase { 0 }; // 0.16 : 0 rien, 1 montee, 2 respiration, 3 impact, 4 arme (pour le bouton anime)
     /** Vie : applique le curseur Vie et ses details aux reglages et aux calques (interface et audio). */
     static void appliquerVie (double vie, double vieFills, double vieCourbes, dds::Reglages& r, dds::Calques& cq, double& evolution) noexcept;
     std::array<std::atomic<uint32_t>, dds::maxPistes> coups {};

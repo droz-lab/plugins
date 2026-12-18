@@ -1999,17 +1999,27 @@ void PluginProcessor::rappelerMemoire (int i)
 {
     if (i < 0 || i >= nbMemoires || ! memoires[(size_t) i].pleine)
         return;
+    // 0.16 (bug Zomban) : une memoire ne touche pas aux sorties (note MIDI, sortie et CC de la hauteur) :
+    // sinon la note choisie dans l'engrenage revenait a l'ancienne au premier rappel
+    auto x = std::make_unique<dds::Instantane> (*memoires[(size_t) i].contenu);
+    for (int v = 0; v < dds::maxPistes; ++v)
+    {
+        x->ed.note[v] = editionsUI.note[v];
+        x->ed.sortiePitch[v] = editionsUI.sortiePitch[v];
+        x->ed.ccPitch[v] = editionsUI.ccPitch[v];
+        x->ed.ampPitch[v] = editionsUI.ampPitch[v];
+    }
     if (! hostPlaying.load())
     {
         pousserAnnulation();
-        appliquer (*memoires[(size_t) i].contenu);
+        appliquer (*x);
         memoireActive = i;
         memoireEnAttente = -1;
         return;
     }
     {
         const juce::SpinLock::ScopedLockType l (verrouPartage);
-        attentePartagee = *memoires[(size_t) i].contenu;
+        attentePartagee = *x;
     }
     memoireEnAttente = i;
     versionAttente.fetch_add (1, std::memory_order_release);
@@ -2753,6 +2763,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         wasPlaying = false;
         dropDemande.store (false);
         dropProgression.store (-1.0f);
+        dropPhase.store (0);
         avantActif = false;
         mesureJouee = -1;
         pasJoue = -1;
@@ -2923,6 +2934,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 if (pDropRotation->load() > 0.5f)
                     dropRotation.store (true); // l'interface passe a l'intensite suivante
             }
+        }
+        {
+            int ph = 0;
+            if (drop.actif && n0 < drop.debut)
+                ph = 4;
+            else if (drop.actif && n0 < drop.fin)
+            {
+                const int Rr = dds::drop::pasRespiration (dropDeCosmo ? respirationCosmo : juce::jlimit (0, 4, static_cast<int> (pDropRespiration->load())), N);
+                ph = (Rr > 0 && n0 >= drop.fin - Rr) ? 2 : 1;
+            }
+            else if (drop.fin > 0 && n0 >= drop.fin && n0 < drop.fin + N)
+                ph = 3;
+            dropPhase.store (ph);
         }
         dropProgression.store (! drop.actif ? -1.0f
                                             : (n0 < drop.debut ? 2.0f : static_cast<float> (n0 - drop.debut) / static_cast<float> (drop.fin - drop.debut)));
