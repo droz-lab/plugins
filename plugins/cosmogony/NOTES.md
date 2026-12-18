@@ -106,3 +106,6 @@
 - Ctrl+Z / Ctrl+Maj+Z : historique d'etats sur le fil de l'interface, boutons Defaire / Refaire (certains hotes
   mangent les raccourcis).
 - Tests : arc, style general, prise d'un reglage exterieur nommee par l'annuaire puis rejouee, Ctrl+Z.
+- 0.3.1 (2026-12-18) : bibliotheque de presets commune (PR commun #265). Menu du live : Bibliotheque de presets
+  (Harmonie = grille affichee, Trajectoire, Jeu) et Emporter (lit tous les fichiers du live, cherche les @id, copie).
+  Pas de bouton en facade pour ne pas croiser l'interface 0.4 (PR 263) ; la 263 pourra ajouter « mes presets » dans Choisir.
