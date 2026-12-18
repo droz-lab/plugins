@@ -1195,7 +1195,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         k.setScrollWheelEnabled (false);
         k.setColour (juce::Slider::rotarySliderFillColourId, palette::onglet (t));
         k.setTooltip (T ("Potard de la courbe ") + juce::String (t + 1)
-                      + T (" : il suit la courbe. Tourne-le : ta main remplace la courbe sur ce qu'elle pilote, jusqu'au lâcher. Courbe muette : il s'éteint. "
+                      + T (" : il suit la courbe. Tourne-le : ta main remplace la courbe sur ce qu'elle pilote, jusqu'au lâcher. Courbe muette : il ne suit plus la courbe, il pilote le réglage à la main et le laisse où tu le lâches (la courbe reprend au dé-mute). "
                            "Avec Rec allumé dans Cosmogony, le geste devient une prise qui boucle (n'importe quel réglage mappé, même d'un plugin externe)."));
         k.onDragStart = [this, t] { processor.tenirMain (t, true); };
         k.onValueChange = [this, t] { processor.bougerMain (t, (float) potards[static_cast<size_t> (t)].getValue()); };
@@ -2997,13 +2997,11 @@ void PluginEditor::timerCallback()
                               T (courbes::infoFamille (processor.getFamille (t)).nom));
         juce::ignoreUnused (dernier);
         auto& k = potards[static_cast<size_t> (t)];
-        // 0.12.1 : courbe muette : son potard s'eteint et ne pilote plus rien (il reprend au de-mute).
-        const bool active = processor.envoie (t);
-        if (k.isEnabled() != active && ! k.isMouseButtonDown())
-            k.setEnabled (active);
-        if (! k.isMouseButtonDown() && active)
-            k.setValue (juce::jlimit (0.0f, 1.0f, processor.valeurAffichee[static_cast<size_t> (t)].load()), juce::dontSendNotification);
-        k.setAlpha (! active ? 0.35f : processor.relaisActif (t) && ! k.isMouseButtonDown() ? 0.75f : 1.0f);
+        // 0.12.1 (choix Zomban) : courbe muette : le potard ne suit plus la courbe, il montre le reglage tenu et le pilote a la main.
+        const bool muette = ! processor.envoie (t);
+        if (! k.isMouseButtonDown())
+            k.setValue (juce::jlimit (0.0f, 1.0f, processor.valeurPotard (t)), juce::dontSendNotification);
+        k.setAlpha (muette && ! k.isMouseButtonDown() ? 0.6f : processor.relaisActif (t) && ! k.isMouseButtonDown() ? 0.75f : 1.0f);
     }
 
     majCalques();

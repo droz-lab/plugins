@@ -374,13 +374,18 @@ int main()
       const bool prise = s.p.relaisActif (0) && ! s.cc[0].empty() && s.cc[0].back() == 0;
       lignes.ecrire (251, 0, 0, 0.0f); s.jouer (0.1);
       verifie (prise && ! s.p.relaisActif (0), "potard : une prise de Cosmogony le rejoue, puis la courbe reprend"); }
-    // 0.12.1 : courbe muette : son potard ne prend pas la main (rien n'est ecrit sur « Sortie N », pas de relais).
+    // 0.12.1 (choix Zomban) : courbe muette : son potard devient manuel ; le reglage reste ou la main le lache, la courbe reprend au de-mute.
     { Session s; s.daw.joue = true; s.jouer (0.5);
-      auto* q = s.p.apvts.getParameter ("sortie_2"); const float avant = q->getValue();
-      s.p.tenirMain (1, true); s.p.bougerMain (1, avant < 0.5f ? 1.0f : 0.0f); s.jouer (0.2);
-      const bool rien = ! s.p.relaisActif (1) && std::abs (q->getValue() - avant) < 1.0e-6f;
-      s.p.tenirMain (1, false);
-      verifie (rien, "potard : une courbe muette ne pilote plus rien"); }
+      s.cc[1].clear(); s.jouer (0.3); const bool silence = s.cc[1].empty();
+      s.p.tenirMain (1, true); s.p.bougerMain (1, 1.0f); s.jouer (0.3); s.p.tenirMain (1, false);
+      s.cc[1].clear(); s.jouer (1.0);
+      const bool tenu = std::abs (s.p.valeurPotard (1) - 1.0f) < 0.01f && (s.cc[1].empty() || s.cc[1].back() == 127);
+      s.regleO (1, "mute", 0); s.cc[1].clear(); s.jouer (2.0);
+      bool reprend = false; for (int v : s.cc[1]) reprend = reprend || v != 127;
+      s.regleO (1, "mute", 1); s.jouer (0.5);
+      const float gele = s.p.valeurPotard (1); s.jouer (0.5);
+      verifie (silence && tenu && reprend && std::abs (s.p.valeurPotard (1) - gele) < 1.0e-6f,
+               "potard : courbe muette = potard manuel qui reste ou on le lache, la courbe reprend au de-mute"); }
     // 0.12.1 : l'apercu en pointilles part de la position du DAW (pas de l'horloge interne qui commence a 0).
     { Session s; s.regleO (0, "phase", 0); s.daw.joue = true; s.daw.ppq = 7.0;
       juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; s.p.processBlock (b, m);

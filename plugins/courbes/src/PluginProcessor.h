@@ -469,6 +469,19 @@ private:
     std::array<std::atomic<float>*, nombreOnglets> pSortieBrut {};
     std::array<int, nombreOnglets> indexSortie {};
     std::array<std::atomic<bool>, nombreOnglets> mainTenue {}, relais {};
+    // 0.12.1 (choix Zomban) : courbe muette = potard manuel. mainMuette : la main a pris le reglage pendant le mute,
+    // il reste ou elle l'a lache jusqu'au de-mute. valeurTenue : la derniere valeur envoyee (le potard d'une courbe
+    // muette la montre, et part d'elle a la prise : pas de saut).
+    std::array<std::atomic<bool>, nombreOnglets> mainMuette {};
+    std::array<std::atomic<float>, nombreOnglets> valeurTenue {};
+public:
+    /** Valeur que le potard doit montrer : la courbe quand elle joue, le reglage tenu quand elle est muette. */
+    float valeurPotard (int t) const noexcept
+    {
+        if (t < 0 || t >= nombreOnglets) return 0.0f;
+        return envoie (t) ? valeurAffichee[static_cast<size_t> (t)].load() : valeurTenue[static_cast<size_t> (t)].load();
+    }
+private:
     std::unique_ptr<droz::boson::Reglages> lignesCosmo = std::make_unique<droz::boson::Reglages>();
 
 public:

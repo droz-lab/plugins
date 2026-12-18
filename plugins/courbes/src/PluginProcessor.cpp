@@ -1086,7 +1086,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
         }
 
-        const bool envoi = envoie (t);
+        // 0.12.1 : courbe muette : elle ne pilote plus rien, sauf si la main a pris son potard (le reglage reste alors
+        // a la valeur de la main jusqu'au de-mute ; au de-mute la courbe reprend, en passant par le lissage).
+        const bool muette = ! envoie (t);
+        if (! muette)
+            mainMuette[static_cast<size_t> (t)].store (false, std::memory_order_relaxed);
+        const bool manuelMuet = muette && mainMuette[static_cast<size_t> (t)].load (std::memory_order_relaxed);
+        const bool envoi = ! muette || manuelMuet;
         const bool envoiCc = envoi && lire (t, sortieCc) > 0.5f;
         const bool cibleValide = cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed) >= 0;
         const bool modeNote = lire (t, depart) > 0.5f;
@@ -1193,7 +1199,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             // Cosmogony : energie 50 % = courbe telle quelle ; plus haut elle s'ouvre, plus bas elle se referme.
             brut = juce::jmin (1.0f, brut * (cosmoF0 + (cosmoF1 - cosmoF0) * static_cast<float> (i) / static_cast<float> (juce::jmax (1, numSamples))));
             const float lo = v.bas.next(), hi = v.haut.next();
-            v.sortie.setTarget (relais[static_cast<size_t> (t)].load (std::memory_order_relaxed)
+            v.sortie.setTarget ((manuelMuet || relais[static_cast<size_t> (t)].load (std::memory_order_relaxed))
                                     ? juce::jlimit (0.0f, 1.0f, pSortieBrut[static_cast<size_t> (t)]->load()) // la main ou la prise
                                     : lo + (hi - lo) * brut);
             v.valeur = v.sortie.next();
@@ -1237,6 +1243,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             position += pas;
         }
+        if (envoi)
+            valeurTenue[static_cast<size_t> (t)].store (v.valeur, std::memory_order_relaxed);
         if (! envoiCc)
             v.dernierCc = -1; // a la reprise (dé-mute), renvoyer la valeur tout de suite
         module[static_cast<size_t> (t)] = envoi && cibleValide;
@@ -2139,15 +2147,15 @@ void PluginProcessor::tenirMain (int t, bool oui)
     if (t < 0 || t >= nombreOnglets || pSorties[static_cast<size_t> (t)] == nullptr)
         return;
     auto* q = pSorties[static_cast<size_t> (t)];
-    // 0.12.1 : une courbe muette lache ce qu'elle pilote, son potard aussi : on ne prend pas la main dessus
-    // (sinon le geste ecrivait « Sortie N », l'hote le prenait pour une reprise en main et une prise Cosmogony bouclait).
-    if (oui && ! envoie (t))
-        return;
     if (! oui && ! mainTenue[static_cast<size_t> (t)].load())
         return;
     if (oui)
     {
-        q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, valeurAffichee[static_cast<size_t> (t)].load())); // pas de saut a la prise
+        // 0.12.1 : courbe muette : la main prend le reglage la ou il est reste, et l'y laisse au lacher (jusqu'au de-mute).
+        const bool muette = ! envoie (t);
+        if (muette)
+            mainMuette[static_cast<size_t> (t)] = true;
+        q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, valeurPotard (t))); // pas de saut a la prise
         mainTenue[static_cast<size_t> (t)] = true;
         q->beginChangeGesture();
     }
