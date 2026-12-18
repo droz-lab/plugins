@@ -146,6 +146,8 @@ public:
     std::atomic<int> arcMesuresVue { 0 };
     std::atomic<bool> recLooper { false };   // mode mapping : tout ce qu'on touche devient une prise
     std::atomic<double> positionVue { 0.0 }, debutPasVue { 0.0 }, mesureImpactVue { 0.0 }, noiresParMesureVue { 4.0 };
+    std::atomic<double> debutMonteeVue { 0.0 }; // bouton Drop anime : ou la montee a commence (noires)
+    std::atomic<bool> dropArmeVue { false };    // drop demande, attend la prochaine mesure
     std::atomic<bool> lectureVue { false };
     struct VuePrise
     {
@@ -181,6 +183,7 @@ public:
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
+    std::atomic<bool> generauxOuverts { true }; // en-tete des parametres generaux deplie (garde dans l'etat)
 
     ~PluginProcessor() override;
 

@@ -16,10 +16,8 @@ namespace
 juce::String fr (const char* s) { return juce::String::fromUTF8 (s); }
 
 constexpr int W = PluginProcessor::baseWidth, H = PluginProcessor::baseHeight;
-const juce::Rectangle<int> zoneEntete { 16, 92, 1248, 92 };
-const juce::Rectangle<int> zoneDeroule { 16, 196, 240, 404 };
-const juce::Rectangle<int> zoneGrille { 268, 196, 724, 404 };
-const juce::Rectangle<int> zoneScenes { 1004, 196, 260, 404 };
+// En-tete, grille vivante et scenes : leur place depend de l'en-tete replie ou non (Contenu::zoneEntete...).
+constexpr int basMilieu = 600;
 const juce::Rectangle<int> zoneJeu { 16, 612, 520, 216 };
 const juce::Rectangle<int> zoneEntrer { 548, 612, 300, 216 };
 const juce::Rectangle<int> zoneLooper { 860, 612, 404, 216 };
@@ -499,8 +497,19 @@ void Cadenas::paintButton (juce::Graphics& g, bool over, bool)
 
 PanneauJournal::PanneauJournal (PluginProcessor& p) : processor (p)
 {
+    vueDeroule.setButtonText (fr ("Déroulé"));
+    vueDeroule.setClickingTogglesState (true);
+    vueDeroule.setRadioGroupId (41);
+    vueDeroule.setToggleState (true, juce::dontSendNotification);
+    vueDeroule.setTooltip (fr ("Le déroulé : le live comme un sommaire, partie par partie (sa mesure, sa durée), avec ce qui y est tombé."));
+    vueDeroule.onClick = [this] { toutVoir = false; rafraichir(); };
+    vueTout.setButtonText ("Tout");
+    vueTout.setClickingTogglesState (true);
+    vueTout.setRadioGroupId (41);
+    vueTout.setTooltip (fr ("Le journal brut : une ligne par événement, dans l'ordre."));
+    vueTout.onClick = [this] { toutVoir = true; rafraichir(); };
     copier.setButtonText ("Copier");
-    copier.setTooltip (fr ("Copie tout le journal (une ligne par événement), pour le coller dans tes notes ou refaire le morceau."));
+    copier.setTooltip (fr ("Copie ce qui est affiché (déroulé ou journal), pour le coller dans tes notes ou refaire le morceau."));
     copier.onClick = [this] { juce::SystemClipboard::copyTextToClipboard (liste.getText()); };
     vider.setButtonText ("Vider");
     vider.setTooltip (fr ("Efface le journal (par exemple avant le live). Ce qui tombe ensuite s'y écrit de nouveau."));
@@ -511,16 +520,51 @@ PanneauJournal::PanneauJournal (PluginProcessor& p) : processor (p)
     liste.setReadOnly (true);
     liste.setScrollbarsShown (true);
     liste.setFont (droz::ui::body (13.0f));
-    for (auto* c : { (juce::Component*) &copier, (juce::Component*) &vider, (juce::Component*) &fermerB, (juce::Component*) &liste })
+    for (auto* c : { (juce::Component*) &vueDeroule, (juce::Component*) &vueTout, (juce::Component*) &copier, (juce::Component*) &vider,
+                     (juce::Component*) &fermerB, (juce::Component*) &liste })
         addAndMakeVisible (c);
 }
 
 void PanneauJournal::rafraichir()
 {
+    const auto j = processor.journal();
     juce::StringArray lignes;
-    for (const auto& e : processor.journal())
-        lignes.add (PluginProcessor::texteEntree (e));
-    liste.setText (lignes.isEmpty() ? fr ("Rien encore : les parties, drops, snapshots et changements de tonalité s'écrivent ici quand ils tombent.")
+    if (toutVoir)
+    {
+        for (const auto& e : j)
+            lignes.add (PluginProcessor::texteEntree (e));
+    }
+    else
+    {
+        // Deroule : une partie = un titre (sa mesure, sa duree jusqu'a la suivante), puis ce qui y est tombe
+        using Q = cosmo::Entree::Quoi;
+        for (size_t i = 0; i < j.size(); ++i)
+        {
+            const auto& e = j[i];
+            if (e.quoi == Q::partie)
+            {
+                int fin = -1;
+                for (size_t k = i + 1; k < j.size() && fin < 0; ++k)
+                    if (j[k].quoi == Q::partie)
+                        fin = (int) j[k].mesure;
+                juce::String t = PluginProcessor::texteEntree (e).fromFirstOccurrenceOf ("Partie : ", false, false);
+                juce::String l = fr ("▸ mes. ") + juce::String ((int) e.mesure) + "  " + t;
+                if (fin > (int) e.mesure)
+                    l << fr ("  (") << (fin - (int) e.mesure) << " mes.)";
+                else
+                    l << fr ("  (en cours)");
+                if (! lignes.isEmpty())
+                    lignes.add ({});
+                lignes.add (l);
+            }
+            else
+            {
+                lignes.add ("      " + PluginProcessor::texteEntree (e));
+            }
+        }
+    }
+    liste.setText (lignes.isEmpty() ? fr ("Rien encore : les parties, drops, scènes et changements de tonalité s'écrivent ici quand ils tombent. "
+                                          "Lance une partie (sous les scènes) pour commencer le déroulé.")
                                     : lignes.joinIntoString ("\n"), false);
     liste.moveCaretToEnd();
 }
@@ -536,26 +580,235 @@ void PanneauJournal::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
     g.setFont (droz::ui::caps (10.0f));
     g.setColour (colours::text);
-    g.drawText ("JOURNAL DU LIVE", 14, 10, 300, 20, juce::Justification::centredLeft);
+    g.drawText ("JOURNAL DU LIVE", 14, 10, 160, 20, juce::Justification::centredLeft);
 }
 
 void PanneauJournal::resized()
 {
+    vueDeroule.setBounds (170, 8, 90, metrics::row);
+    vueTout.setBounds (264, 8, 70, metrics::row);
     fermerB.setBounds (getWidth() - 14 - 80, 8, 80, metrics::row);
     vider.setBounds (fermerB.getX() - 8 - 80, 8, 80, metrics::row);
     copier.setBounds (vider.getX() - 8 - 80, 8, 80, metrics::row);
     liste.setBounds (getLocalBounds().reduced (14).withTrimmedTop (30));
 }
+
+//==== Bibliotheque de progressions (Choisir) =====================================================================
+PanneauChoisir::PanneauChoisir (PluginProcessor& p) : processor (p)
+{
+    fermerB.setButtonText ("Fermer");
+    fermerB.onClick = [this] { if (fermer) fermer(); };
+    famille.addItem (fr ("Familles : toutes"), 1);
+    for (int k = 0; k < cosmo::compostlien::nbFamilles(); ++k)
+        famille.addItem (fr (cosmo::compostlien::nomFamille (k)), k + 2);
+    famille.setSelectedId (1, juce::dontSendNotification);
+    famille.setTooltip (fr ("Montre seulement les progressions d'une famille de fonctions (cadences, andalouse, axe I V vi IV, emprunts...)."));
+    famille.onChange = [this] { filtrer(); };
+    recherche.setFont (droz::ui::body (13.0f));
+    recherche.setIndents (8, 5);
+    recherche.setTextToShowWhenEmpty (fr ("Chercher : ii V I"), colours::dim);
+    recherche.setTooltip (fr ("Des accords à la suite, séparés par des espaces (le dernier peut être un début : « ii V » trouve ii V7). "
+                              "Majuscules et minuscules comptent. Vide : toutes."));
+    recherche.onTextChange = [this] { filtrer(); };
+    recherche.onEscapeKey = [this] { recherche.clear(); filtrer(); };
+    boite.setRowHeight (26);
+    boite.setColour (juce::ListBox::backgroundColourId, colours::background);
+    boite.setColour (juce::ListBox::outlineColourId, colours::line);
+    boite.setOutlineThickness (1);
+    boite.setTooltip (fr ("Clic : la progression va dans la grille qui joue (Ctrl+Z pour revenir). Double-clic : et fermer."));
+    for (auto* c : { (juce::Component*) &fermerB, (juce::Component*) &famille, (juce::Component*) &recherche, (juce::Component*) &boite })
+        addAndMakeVisible (c);
+}
+
+PanneauChoisir::~PanneauChoisir()
+{
+    vivant->store (false);
+}
+
+void PanneauChoisir::ouvrir (int style, int mode, int nb, bool quatreSons, int dureeTicks)
+{
+    titre = fr ("Bibliothèque · ") + fr (cosmo::compostlien::nomsStyles[juce::jlimit (0, cosmo::compostlien::nbStyles - 1, style)])
+            + fr (" · ") + fr (droz::boson::gamme (mode).nom).toLowerCase() + fr (" · ") + juce::String (nb) + " accords"
+            + (quatreSons ? fr (" · septièmes") : juce::String());
+    message = fr ("Compost cherche les progressions du style…");
+    modeVu = mode;
+    biblio = {};
+    visibles.clear();
+    boite.updateContent();
+    repaint();
+    const int numero = ++demande;
+    std::thread ([this, vie = vivant, style, mode, nb, quatreSons, dureeTicks, numero]
+    {
+        auto b = cosmo::compostlien::bibliotheque (style, mode, nb, quatreSons, 300, dureeTicks);
+        juce::MessageManager::callAsync ([this, vie, b = std::move (b), numero]
+        {
+            if (! vie->load() || numero != demande)
+                return;
+            montrer (std::move (b));
+        });
+    }).detach();
+}
+
+void PanneauChoisir::montrer (cosmo::compostlien::Bibliotheque b)
+{
+    biblio = std::move (b);
+    message = biblio.erreur.empty() ? juce::String() : fr ("Compost : ") + juce::String::fromUTF8 (biblio.erreur.c_str());
+    filtrer();
+}
+
+void PanneauChoisir::filtrer()
+{
+    visibles.clear();
+    const int fam = famille.getSelectedId() - 2;
+    juce::StringArray cherche;
+    cherche.addTokens (recherche.getText().trim(), " ", "");
+    cherche.removeEmptyStrings();
+    for (int i = 0; i < (int) biblio.liste.size(); ++i)
+    {
+        const auto& pr = biblio.liste[(size_t) i];
+        if (fam >= 0 && (pr.familles & (1u << fam)) == 0)
+            continue;
+        if (! cherche.isEmpty())
+        {
+            const int n = (int) pr.chiffrages.size(), m = cherche.size();
+            bool trouve = false;
+            for (int d = 0; d + m <= n && ! trouve; ++d)
+            {
+                bool ok = true;
+                for (int k = 0; k < m && ok; ++k)
+                {
+                    const auto c = juce::String::fromUTF8 (pr.chiffrages[(size_t) (d + k)].c_str());
+                    ok = k == m - 1 ? c.startsWith (cherche[k]) : c == cherche[k];
+                }
+                trouve = ok;
+            }
+            if (! trouve)
+                continue;
+        }
+        visibles.push_back (i);
+    }
+    boite.updateContent();
+    boite.repaint();
+    repaint();
+}
+
+void PanneauChoisir::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
+{
+    if (row < 0 || row >= (int) visibles.size())
+        return;
+    const auto& pr = biblio.liste[(size_t) visibles[(size_t) row]];
+    if (selected)
+    {
+        g.setColour (colours::accent.withAlpha (0.25f));
+        g.fillRect (0, 0, w, h);
+    }
+    g.setColour (colours::dim);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText (juce::String (visibles[(size_t) row] + 1), 6, 0, 34, h, juce::Justification::centredLeft);
+    juce::StringArray noms;
+    for (const auto& c : pr.chiffrages)
+        noms.add (juce::String::fromUTF8 (c.c_str()));
+    g.setColour (colours::text);
+    g.setFont (droz::ui::body (14.0f));
+    g.drawText (noms.joinIntoString ("   "), 42, 0, w - 42 - 300, h, juce::Justification::centredLeft, true);
+    g.setColour (colours::accent);
+    g.setFont (droz::ui::body (11.0f));
+    g.drawText (juce::String (pr.part * 100.0, pr.part < 0.01 ? 2 : 1) + " %", w - 300, 0, 60, h, juce::Justification::centredRight);
+    g.setColour (colours::dim);
+    g.drawText (juce::String::fromUTF8 (cosmo::compostlien::nomsFamilles (pr.familles).c_str()), w - 230, 0, 224, h,
+                juce::Justification::centredLeft, true);
+}
+
+void PanneauChoisir::listBoxItemClicked (int row, const juce::MouseEvent&)
+{
+    if (row >= 0 && row < (int) visibles.size() && choisir)
+        choisir (biblio.liste[(size_t) visibles[(size_t) row]]);
+}
+
+void PanneauChoisir::listBoxItemDoubleClicked (int row, const juce::MouseEvent& e)
+{
+    listBoxItemClicked (row, e);
+    if (fermer)
+        fermer();
+}
+
+void PanneauChoisir::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.fillRoundedRectangle (r.translated (0.0f, 3.0f), 5.0f);
+    g.setColour (colours::panel);
+    g.fillRoundedRectangle (r, 5.0f);
+    g.setColour (pal::boutonOnLine);
+    g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+    g.setFont (droz::ui::caps (10.0f));
+    g.setColour (colours::text);
+    g.drawText (droz::ui::upper (titre), 14, 10, getWidth() - 120, 20, juce::Justification::centredLeft, true);
+    g.setFont (droz::ui::body (11.0f));
+    g.setColour (message.isNotEmpty() ? colours::accent : colours::dim);
+    juce::String bas = message;
+    if (bas.isEmpty())
+        bas = juce::String ((int) visibles.size()) + " / " + juce::String ((int) biblio.liste.size())
+              + fr (" progressions, de la plus courante à la plus rare · la liste couvre ") + juce::String (juce::roundToInt (biblio.masse * 100.0))
+              + fr (" % du style · moteur de Compost (Fx)");
+    g.drawText (bas, 14, getHeight() - 26, getWidth() - 28, 20, juce::Justification::centredLeft, true);
+}
+
+void PanneauChoisir::resized()
+{
+    fermerB.setBounds (getWidth() - 14 - 80, 8, 80, metrics::row);
+    famille.setBounds (14, 38, 220, metrics::row);
+    recherche.setBounds (242, 38, getWidth() - 256, metrics::row);
+    boite.setBounds (14, 70, getWidth() - 28, getHeight() - 70 - 30);
+}
+
 //==== Grille vivante =============================================================================================
 namespace
 {
-const char* nomsLignes[] = { "Accords", "Parties · drops", "Live", "Générateurs", "Courbes", "Boucles" };
+const char* nomsLignes[] = { "Accords", "Parties · drops", "Live", "Générateurs", "Notes", "Courbes", "Boucles" };
+// Hauteur de chaque ligne de la grille vivante, en parts : les notes des Orbiters prennent plus de place (piano roll).
+const float partsLignes[] = { 1.0f, 1.0f, 1.0f, 0.8f, 2.6f, 1.0f, 0.9f };
 } // namespace
+
+void VueLive::noterNote (const droz::boson::Evenement& e)
+{
+    const uint32_t inst = droz::boson::instanceNote (e);
+    if (e.valeur == 0)
+    {
+        // relache : la derniere note tenue de cette voix a cette hauteur
+        for (int k = 0; k < (int) notes.size(); ++k)
+        {
+            auto& n = notes[(size_t) ((teteNotes - 1 - k + (int) notes.size() * 2) % (int) notes.size())];
+            if (n.fin < 0.0 && n.instance == inst && n.note == e.note && n.velocite > 0)
+            {
+                n.fin = juce::jmax (n.debut, e.positionNoires);
+                return;
+            }
+        }
+        return;
+    }
+    auto& n = notes[(size_t) teteNotes];
+    n = { e.positionNoires, -1.0, inst, e.note, e.valeur };
+    teteNotes = (teteNotes + 1) % (int) notes.size();
+}
+
+int VueLive::couleurVoix (uint32_t instance) const
+{
+    for (size_t i = 0; i < voix.size(); ++i)
+        if (voix[i].first == instance)
+            return (int) i;
+    return (int) (instance % (uint32_t) colours::trackCount);
+}
 
 void VueLive::noterEvenement (const droz::boson::Evenement& e)
 {
     if (e.type == droz::boson::TypeEvenement::presence || e.type == droz::boson::TypeEvenement::aucun)
         return;
+    if (e.type == droz::boson::TypeEvenement::note)
+    {
+        noterNote (e);
+        return;
+    }
     auto& x = evs[(size_t) teteEv];
     x.pos = e.positionNoires;
     x.type = (uint8_t) e.type;
@@ -581,13 +834,22 @@ void VueLive::paint (juce::Graphics& g)
     g.setColour (colours::background.withAlpha (0.6f));
     g.fillRoundedRectangle (zone, metrics::corner);
     const float gauche = 96.0f, largeur = zone.getWidth() - gauche - 6.0f;
-    const int nbLignes = 6;
-    const float hL = (zone.getHeight() - 4.0f) / (float) nbLignes;
+    const int nbLignes = 7;
+    float totalParts = 0.0f;
+    for (float x : partsLignes)
+        totalParts += x;
+    const float hUnite = (zone.getHeight() - 4.0f) / totalParts;
     const double npm = juce::jmax (0.5, processor.noiresParMesureVue.load());
     const double maintenant = processor.positionVue.load();
     const double debutFenetre = maintenant - 2.0 * npm, longueurFenetre = 8.0 * npm;
     const auto X = [&] (double pos) { return gauche + (float) ((pos - debutFenetre) / longueurFenetre) * largeur; };
-    const auto ligne = [&] (int i) { return juce::Rectangle<float> (gauche, 2.0f + hL * (float) i, largeur, hL - 2.0f); };
+    const auto ligne = [&] (int i)
+    {
+        float y = 2.0f;
+        for (int k = 0; k < i; ++k)
+            y += partsLignes[k] * hUnite;
+        return juce::Rectangle<float> (gauche, y, largeur, partsLignes[i] * hUnite - 2.0f);
+    };
 
     // Fond des lignes, mesures, noms
     for (int i = 0; i < nbLignes; ++i)
@@ -771,9 +1033,79 @@ void VueLive::paint (juce::Graphics& g)
         }
     }
 
-    // 4. Courbes : energie, densite, complexite, symetrie effectives (le passe)
+    // 4. Notes : tout ce que jouent les Orbiters, en piano roll (une couleur par Orbiter, la hauteur sur la plage jouee)
     {
-        const auto r = ligne (4).reduced (0.0f, 2.0f);
+        const auto r = ligne (4).reduced (0.0f, 3.0f);
+        int bas = 127, haut = 0, vues = 0;
+        for (const auto& n : notes)
+        {
+            if (n.velocite == 0)
+                continue;
+            const double fin = n.fin < 0.0 ? maintenant : n.fin;
+            if (fin < debutFenetre || n.debut > debutFenetre + longueurFenetre)
+                continue;
+            bas = juce::jmin (bas, (int) n.note);
+            haut = juce::jmax (haut, (int) n.note);
+            ++vues;
+        }
+        if (vues > 0)
+        {
+            // au moins une octave visible, centree sur ce qui joue
+            if (haut - bas < 12)
+            {
+                const int milieu = (haut + bas) / 2;
+                bas = juce::jmax (0, milieu - 6);
+                haut = juce::jmin (127, bas + 12);
+            }
+            const float hn = juce::jmax (1.5f, juce::jmin (6.0f, r.getHeight() / (float) (haut - bas + 1)));
+            const auto Y = [&] (int note) { return r.getBottom() - (float) (note - bas + 1) / (float) (haut - bas + 1) * r.getHeight(); };
+            // reperes d'octave (les do)
+            g.setFont (droz::ui::body (8.5f));
+            for (int n = ((bas + 11) / 12) * 12; n <= haut; n += 12)
+            {
+                g.setColour (colours::line.withAlpha (0.5f));
+                g.drawHorizontalLine ((int) (Y (n) + hn), gauche, gauche + largeur);
+                g.setColour (colours::dim);
+                g.drawText ("Do" + juce::String (n / 12 - 2), (int) gauche - 30, (int) (Y (n) + hn - 6.0f), 28, 12, juce::Justification::centredRight);
+            }
+            for (const auto& n : notes)
+            {
+                if (n.velocite == 0)
+                    continue;
+                const double fin = n.fin < 0.0 ? maintenant : n.fin;
+                const float x0 = juce::jmax (gauche, X (n.debut)), x1 = juce::jmin (gauche + largeur, X (juce::jmax (fin, n.debut + 0.0625)));
+                if (x1 < gauche || x0 > gauche + largeur || x1 <= x0)
+                    continue;
+                const auto c = colours::track (couleurVoix (n.instance));
+                g.setColour (c.withAlpha (0.35f + 0.65f * (float) n.velocite / 127.0f));
+                g.fillRoundedRectangle (x0, Y (n.note), juce::jmax (2.0f, x1 - x0 - 1.0f), hn, 1.0f);
+            }
+        }
+        // legende : les Orbiters connus, dans leurs couleurs
+        g.setFont (droz::ui::body (10.0f));
+        if (voix.empty() && vues == 0)
+        {
+            g.setColour (colours::dim);
+            g.drawText (fr ("aucun Orbiter ne joue : leurs notes s'affichent ici, en direct"), r.withTrimmedLeft (6.0f), juce::Justification::centredLeft);
+        }
+        float xl = X (maintenant) + 6.0f;
+        for (size_t i = 0; i < voix.size(); ++i)
+        {
+            const auto t = voix[i].second;
+            const float w = juce::jmin (180.0f, (float) t.length() * 5.6f + 14.0f);
+            if (xl + w > gauche + largeur)
+                break;
+            g.setColour (colours::track ((int) i));
+            g.fillRect (xl, r.getY() + 4.0f, 8.0f, 3.0f);
+            g.setColour (colours::dim);
+            g.drawText (t, (int) xl + 11, (int) r.getY(), (int) w, 12, juce::Justification::centredLeft, true);
+            xl += w + 8.0f;
+        }
+    }
+
+    // 5. Courbes : energie, densite, complexite, symetrie effectives (le passe)
+    {
+        const auto r = ligne (5).reduced (0.0f, 2.0f);
         const int cibles[4] = { 0, 1, 2, 3 };
         for (int c = 0; c < 4; ++c)
         {
@@ -797,9 +1129,9 @@ void VueLive::paint (juce::Graphics& g)
         }
     }
 
-    // 5. Boucles du looper : chaque prise, repetee sur la fenetre
+    // 6. Boucles du looper : chaque prise, repetee sur la fenetre
     {
-        const auto r = ligne (5).reduced (0.0f, 2.0f);
+        const auto r = ligne (6).reduced (0.0f, 2.0f);
         int n = 0;
         for (int i = 0; i < cosmo::looper::nbPrises; ++i)
             n += processor.prisesVues[(size_t) i].utilisee.load() ? 1 : 0;
@@ -1125,13 +1457,13 @@ void ListePrises::mouseUp (const juce::MouseEvent& e)
 Contenu::Contenu (PluginProcessor& p)
     : processor (p),
       quantif (p, "quantification", { fr ("Immédiat"), "Temps", "Mesure", "Fin de grille", "Cycle" }, 0, false),
-      tonique (p, "tonique", { "Do", fr ("Do♯"), fr ("Ré"), fr ("Mi♭"), "Mi", "Fa", fr ("Fa♯"), "Sol", fr ("La♭"), "La", fr ("Si♭"), "Si" }, 0, false),
       intensite (p, "intensite", { "1", "2", "3", "4", "5" }, 1, true),
       padEnergie (p, "densite", "energie", "Densité", "Énergie"),
       padForme (p, "complexite", "symetrie", "Complexité", "Asymétrie"),
       prises (p),
       pads (p),
       panneauJournal (p),
+      panneauChoisir (p),
       choixGrilles (p),
       pasGrille (p),
       vue (p)
@@ -1181,8 +1513,15 @@ Contenu::Contenu (PluginProcessor& p)
     ajouter (liveB);
 
     // --- En-tete : parametres generaux ---
-    tonique.setTooltip (fr ("La tonique de tout le live. Le changement tombe à la quantification choisie en haut."));
+    tonique.addItemList ({ "Do", fr ("Do♯"), fr ("Ré"), fr ("Mi♭"), "Mi", "Fa", fr ("Fa♯"), "Sol", fr ("La♭"), "La", fr ("Si♭"), "Si" }, 1);
+    tonique.setTooltip (fr ("La fondamentale de tout le live. Le changement tombe à la quantification choisie en haut."));
+    toniqueA = std::make_unique<CA> (apvts, "tonique", tonique);
     ajouter (tonique);
+    generauxOuverts = processor.generauxOuverts.load();
+    replierB.setButtonText (generauxOuverts ? fr ("▾") : fr ("▸"));
+    replierB.setTooltip (fr ("Replier ou déplier les paramètres généraux. Replié : une ligne qui résume tout, et la grille vivante prend la place."));
+    replierB.onClick = [this] { basculerGeneraux(); };
+    ajouter (replierB);
     {
         juce::String famille;
         for (int r = 0; r < droz::boson::nbGammes; ++r)
@@ -1219,7 +1558,7 @@ Contenu::Contenu (PluginProcessor& p)
     tempoS.couleur = pal::bleu;
     tempoS.setTooltip (fr ("Le tempo demandé à Bitwig (40 à 240 BPM). Double-clic : 120. TouchOSC : /cosmo/tempo."));
     tempoSA = std::make_unique<SA> (apvts, "tempo", tempoS);
-    tempoS.onValueChange = [this] { repaint (zoneEntete); };
+    tempoS.onValueChange = [this] { repaint (zoneEntete()); };
     ajouter (tempoS);
     tempoRampe.addItemList ({ fr ("D'un coup"), "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 1);
     tempoRampe.setTooltip (fr ("Comment Bitwig rejoint le nouveau tempo : d'un coup, ou en glissant sur 1 à 16 mesures."));
@@ -1297,14 +1636,9 @@ Contenu::Contenu (PluginProcessor& p)
     arcCibleBox.setTooltip (fr ("Ce que l'arc bouge : seulement le geste Énergie, ou aussi le geste Forme (plus complexe et moins carré en montant)."));
     arcCibleA = std::make_unique<CA> (apvts, "arc_cible", arcCibleBox);
     ajouter (arcCibleBox);
-    arcDropB.setButtonText ("Fin en drop");
-    arcDropB.setClickingTogglesState (true);
-    arcDropB.setTooltip (fr ("L'arc finit en drop : la montée part pour que l'impact tombe sur la mesure 1 de l'arc suivant (quand l'hôte joue)."));
-    arcDropA = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, "arc_drop", arcDropB);
-    ajouter (arcDropB);
-    dropB.setButtonText ("Drop");
-    dropB.texteOff = dropB.bordOff = colours::accent;
-    dropB.setTooltip (fr ("Lance un drop : la montée part à la prochaine mesure, puis la respiration et l'impact (Nova). Note MIDI 36."));
+    dropB.setTooltip (fr ("Lance un drop : la montée part à la prochaine mesure, puis la respiration et l'impact (Nova). Note MIDI 36. "
+                          "Le bouton le montre : il clignote quand le drop attend la mesure, se remplit pendant la montée, s'éteint "
+                          "à la respiration et éclate à l'impact (le même que dans le Drum Sequencer)."));
     dropB.onClick = [this] { processor.envoyer ({ PluginProcessor::Ordre::drop }); };
     ajouter (dropB);
     annulerB.setButtonText ("Annuler");
@@ -1451,28 +1785,18 @@ Contenu::Contenu (PluginProcessor& p)
     nomPartie.setTooltip (fr ("Un nom libre (« Nuit », « retour du violon »...), gardé dans le déroulé."));
     ajouter (nomPartie);
     lancerPartie.setButtonText ("Lancer");
-    lancerPartie.setTooltip (fr ("La nouvelle partie tombe à la quantification, ou sur l'impact si un drop est en cours. OSC : /cosmo/partie i (0-7)."));
+    lancerPartie.setTooltip (fr ("La nouvelle partie tombe à la quantification, ou sur l'impact si un drop est en cours. OSC : /cosmo/partie i (0-7). "
+                                 "Maj+clic : donne seulement ce nom à la partie en cours, tout de suite (OSC : /cosmo/partie/nom s). "
+                                 "Le déroulé de toutes les parties est dans le Journal."));
     lancerPartie.onClick = [this]
     {
         processor.poserNomPartie (nomPartie.getText());
-        processor.envoyer ({ PluginProcessor::Ordre::armerPartie, (int8_t) juce::jmax (0, typePartie.getSelectedItemIndex()) });
+        if (juce::ModifierKeys::currentModifiers.isShiftDown())
+            processor.envoyer ({ PluginProcessor::Ordre::renommerPartie });
+        else
+            processor.envoyer ({ PluginProcessor::Ordre::armerPartie, (int8_t) juce::jmax (0, typePartie.getSelectedItemIndex()) });
     };
     ajouter (lancerPartie);
-    renommerB.setButtonText ("Renommer");
-    renommerB.setTooltip (fr ("Donne ce nom à la partie en cours, tout de suite. OSC : /cosmo/partie/nom s."));
-    renommerB.onClick = [this]
-    {
-        processor.poserNomPartie (nomPartie.getText());
-        processor.envoyer ({ PluginProcessor::Ordre::renommerPartie });
-    };
-    ajouter (renommerB);
-    deroule.setMultiLine (true);
-    deroule.setReadOnly (true);
-    deroule.setScrollbarsShown (true);
-    deroule.setCaretVisible (false);
-    deroule.setFont (droz::ui::body (12.0f));
-    deroule.setTooltip (fr ("Le déroulé du live, comme un sommaire : parties, drops, scènes, tonalités, mesure par mesure."));
-    ajouter (deroule);
 
     // --- Grille vivante ---
     choixGrilles.setTooltip (fr ("Les 8 grilles. Clic : elle jouera à la fin de la grille en cours (ou tout de suite si la grille en cours est vide, transport arrêté)."));
@@ -1523,15 +1847,27 @@ Contenu::Contenu (PluginProcessor& p)
                              "dans la grille qui joue. Rappuyer = une autre (nouvelle graine)."));
     genererB.onClick = [this] { generer(); };
     ajouter (genererB);
+    choisirB.setButtonText ("Choisir");
+    choisirB.setTooltip (fr ("La bibliothèque de progressions du style, comme dans Compost : de la plus commune à la plus rare, avec "
+                             "leurs familles (cadences, andalouse, axe I V vi IV...). Filtre par famille ou par accords, clic : dans la grille qui joue."));
+    choisirB.onClick = [this]
+    {
+        panneauChoisir.ouvrir (juce::jmax (0, styleCompost.getSelectedItemIndex()), processor.modeEntendu.load(), nbAccordsVoulus(),
+                               quatreSonsB.getToggleState(), processor.dureeSaisie.load());
+        panneauChoisir.setVisible (true);
+        panneauChoisir.toFront (true);
+    };
+    ajouter (choisirB);
     for (int k = 0; k < cosmo::compostlien::nbStyles; ++k)
         styleCompost.addItem (fr (cosmo::compostlien::nomsStyles[k]), k + 1);
     styleCompost.setSelectedId (8, juce::dontSendNotification); // Electro
     styleCompost.setTooltip (fr ("Le style dont le moteur de Compost a appris les enchaînements."));
     ajouter (styleCompost);
-    nbAccords.addItemList ({ "4 accords", "8 accords", "16 accords" }, 1);
-    nbAccords.setSelectedId (1, juce::dontSendNotification);
-    nbAccords.setTooltip (fr ("Combien d'accords (chacun dure la durée choisie pour la saisie)."));
-    ajouter (nbAccords);
+    nbMesures.addItemList ({ "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 1);
+    nbMesures.setSelectedId (3, juce::dontSendNotification);
+    nbMesures.setTooltip (fr ("Longueur de la grille générée ou choisie, en mesures. Le nombre d'accords suit la durée d'un accord "
+                              "(menu « accords de ... » : 4 mesures en accords d'une mesure = 4 accords)."));
+    ajouter (nbMesures);
     quatreSonsB.setButtonText (fr ("Septièmes"));
     quatreSonsB.setClickingTogglesState (true);
     quatreSonsB.setTooltip (fr ("Allumé : des accords de quatre sons (septièmes) quand le style en joue."));
@@ -1551,13 +1887,14 @@ Contenu::Contenu (PluginProcessor& p)
         "Le déroulé du live : lance une partie (type et nom), elle tombe à la quantification. Tout ce qui tombe s'écrit ici, comme un sommaire, "
         "pour rejouer une impro en morceau. Le bouton Journal en haut le montre en entier, à copier.",
         "La grille vivante : en haut la grille d'accords qui joue (en degrés, elle reste juste quand la tonalité change ; saisie au clavier, "
-        "à la souris ou générée par le moteur de Compost). En dessous, tout ce qui se joue maintenant, sur 8 mesures.",
-        "Scènes : une case = une scène. La garder range l'état de Cosmogony (énergie, verrous, jeu à la main, en option tonalité et partie) "
+        "à la souris, choisie dans la bibliothèque du style ou générée par le moteur de Compost). En dessous, tout ce qui se joue maintenant, "
+        "sur 8 mesures, dont toutes les notes des Orbiters qui écoutent (une couleur par Orbiter).",
+        "Scènes : une case = une scène. En bas, la partie à lancer (type et nom) ; le déroulé des parties est dans le Journal. La garder range l'état de Cosmogony (énergie, verrous, jeu à la main, en option tonalité et partie) "
         "et demande à chaque plugin qui écoute de ranger le sien dans la même case. La rappeler fait tout basculer ensemble. 16 scènes par Galaxy.",
         "Jeu à la main, comme dans le Drum Sequencer : pad Énergie (densité → / énergie ↑) et pad Forme (complexité → / asymétrie ↑) pour "
         "tout le live. L'arc les fait monter et descendre mesure par mesure (8, 16 ou 32 mesures, origine : mesure 1 du morceau) ; le Drum "
-        "Sequencer, Biocycles et Orbiter suivent ce même arc. « Fin en drop » : l'impact tombe sur le début de l'arc suivant. En bas, le drop "
-        "(montée, respiration, impact Nova). Ctrl+Z annule le dernier changement fait à la main.",
+        "Sequencer, Biocycles et Orbiter suivent ce même arc. En bas, le drop (montée, respiration, impact Nova) : le bouton Drop "
+        "s'anime comme celui du Drum Sequencer. Ctrl+Z annule le dernier changement fait à la main.",
         "Mode Entrer : choisis un bus pour régler sa séquence à elle ; il se verrouille et ne suit plus le live. Les cadenas montrent les bus "
         "verrouillés. Effets : 8 interrupteurs communs, gardés dans les scènes.",
         "Looper en mode mapping : allume Rec, il reste allumé. Chaque chose touchée devient une prise (une ligne) calée sur la grille, puis boucle : "
@@ -1574,9 +1911,27 @@ Contenu::Contenu (PluginProcessor& p)
 
     panneauJournal.fermer = [this] { panneauJournal.setVisible (false); };
     addChildComponent (panneauJournal);
+    panneauChoisir.fermer = [this] { panneauChoisir.setVisible (false); };
+    panneauChoisir.choisir = [this] (const cosmo::compostlien::Proposition& pr)
+    {
+        auto gs = processor.grilles();
+        auto& gr = gs[(size_t) juce::jlimit (0, cosmo::nbGrilles - 1, processor.grilleVue.load())];
+        gr = cosmo::Grille {};
+        for (const auto& a : pr.accords)
+            if (gr.nb < cosmo::maxPasGrille)
+                gr.pas[(size_t) gr.nb++] = a;
+        processor.poserGrilles (gs);
+        juce::StringArray noms;
+        for (const auto& c : pr.chiffrages)
+            noms.add (juce::String::fromUTF8 (c.c_str()));
+        messageCompost = fr ("Choisie : ") + noms.joinIntoString (" ");
+        repaint();
+    };
+    addChildComponent (panneauChoisir);
 
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
+    resized(); // en-tete replie : cacher ses controles (setSize en tete du constructeur est passe avant eux)
     timerCallback();
     setWantsKeyboardFocus (true);
     addMouseListener (this, true);
@@ -1587,8 +1942,7 @@ void Contenu::generer()
 {
     const int style = juce::jmax (0, styleCompost.getSelectedItemIndex());
     const int modeJoue = processor.modeEntendu.load();
-    static const int nbs[] = { 4, 8, 16 };
-    const int nb = nbs[juce::jlimit (0, 2, nbAccords.getSelectedItemIndex())];
+    const int nb = nbAccordsVoulus();
     const bool quatre = quatreSonsB.getToggleState();
     const double s = surprise.getValue() / 100.0;
     const uint64_t g = graine++;
@@ -1791,7 +2145,7 @@ void Contenu::montrerEcoutent()
     for (const auto& x : presences.liste)
         if (x.vuMs != 0)
         {
-            m.addItem (++n, fr (droz::boson::nomSource (x.source)) + " " + juce::String (x.majeur) + "." + juce::String (x.mineur) + "."
+            m.addItem (++n, nomEcouteur (x) + "   v" + juce::String (x.majeur) + "." + juce::String (x.mineur) + "."
                                 + juce::String (x.correctif), false, false);
         }
     if (n == 0)
@@ -1831,9 +2185,15 @@ void Contenu::timerCallback()
         }
         const int n = presences.nettoyer (ms);
         juce::StringArray noms;
+        vue.voix.clear();
         for (const auto& x : presences.liste)
             if (x.vuMs != 0)
-                noms.addIfNotAlreadyThere (fr (droz::boson::nomSource (x.source)));
+            {
+                const auto nom = nomEcouteur (x);
+                noms.add (nom);
+                if (x.source == droz::boson::Source::orbiter)
+                    vue.voix.push_back ({ (uint32_t) (x.instance & 0xffffffu), nom });
+            }
         texteEcoutent = noms.joinIntoString (", ");
         vue.ecoutent = noms;
         ecoutentB.setButtonText (fr ("Qui écoute · ") + juce::String (n));
@@ -1861,9 +2221,18 @@ void Contenu::timerCallback()
             entrer.setSelectedId (b + 2, juce::dontSendNotification);
     }
 
-    const int phase = processor.phaseDrop.load();
-    dropB.setToggleState (phase != 0, juce::dontSendNotification);
-    dropB.fondOn = phase == 3 ? colours::accent : pal::boutonOn;
+    {
+        // bouton Drop anime (commun avec le Drum Sequencer)
+        const int phase = processor.phaseDrop.load();
+        float prog = 0.0f;
+        if (phase == 1)
+        {
+            const double debut = processor.debutMonteeVue.load(), impact = processor.mesureImpactVue.load();
+            if (impact > debut)
+                prog = (float) ((processor.positionVue.load() - debut) / (impact - debut));
+        }
+        dropB.setEtat (phase, prog, processor.dropArmeVue.load());
+    }
     pads.repaint();
     {
         const auto g = processor.grilles();
@@ -1901,12 +2270,6 @@ void Contenu::timerCallback()
     if (const auto v = processor.versionJournalVue.load(); v != versionJournalVue)
     {
         versionJournalVue = v;
-        juce::StringArray lignes;
-        for (const auto& e : processor.journal())
-            lignes.add (PluginProcessor::texteEntree (e));
-        deroule.setText (lignes.isEmpty() ? fr ("Le déroulé s'écrit ici : parties, drops, scènes, tonalités, quand ils tombent.")
-                                          : lignes.joinIntoString ("\n"), false);
-        deroule.moveCaretToEnd();
         if (panneauJournal.isVisible())
             panneauJournal.rafraichir();
     }
@@ -1926,7 +2289,7 @@ void Contenu::timerCallback()
     if (messageCompost.isNotEmpty())
         s << "  ·  " << messageCompost;
     etat = s;
-    repaint (zoneEntete);
+    repaint (zoneEntete());
     repaint (zoneJeu);
     repaint (zoneEntrer);
     repaint (0, H - metrics::footer, W, metrics::footer);
@@ -1980,6 +2343,44 @@ void Contenu::mouseDown (const juce::MouseEvent& e)
         grabKeyboardFocus();
 }
 
+juce::Rectangle<int> Contenu::zoneEntete() const { return { 16, 92, 1248, generauxOuverts ? 92 : 28 }; }
+juce::Rectangle<int> Contenu::zoneGrille() const
+{
+    const int y = zoneEntete().getBottom() + 12;
+    return { 16, y, 976, basMilieu - y };
+}
+juce::Rectangle<int> Contenu::zoneScenes() const
+{
+    const int y = zoneEntete().getBottom() + 12;
+    return { 1004, y, 260, basMilieu - y };
+}
+
+void Contenu::basculerGeneraux()
+{
+    generauxOuverts = ! generauxOuverts;
+    processor.generauxOuverts = generauxOuverts;
+    replierB.setButtonText (generauxOuverts ? fr ("▾") : fr ("▸"));
+    resized();
+    repaint();
+}
+
+int Contenu::nbAccordsVoulus() const
+{
+    static const int mesures[] = { 1, 2, 4, 8, 16 };
+    const int m = mesures[juce::jlimit (0, 4, nbMesures.getSelectedItemIndex())];
+    const int duree = juce::jmax (1, processor.dureeSaisie.load());
+    return juce::jlimit (1, 16, (m * cosmo::ticksMesure) / duree);
+}
+
+juce::String Contenu::nomEcouteur (const droz::boson::Presences::Ecouteur& x)
+{
+    juce::String t = fr (droz::boson::nomSource (x.source));
+    char nom[droz::boson::tailleNomPiste];
+    if (pistes.lire (x.instance, nom))
+        t << fr (" · ") << juce::String::fromUTF8 (nom);
+    return t;
+}
+
 void Contenu::paint (juce::Graphics& g)
 {
     g.fillAll (colours::background);
@@ -1987,31 +2388,52 @@ void Contenu::paint (juce::Graphics& g)
     droz::ui::drawFooter (g, area, etat);
     legende (g, "Quantification", 16, 56, 120);
 
-    // En-tete : parametres generaux
-    const auto ze = zoneEntete;
+    // En-tete : parametres generaux (repliable)
+    const auto ze = zoneEntete();
     cadre (g, ze, fr ("Paramètres généraux"));
-    legende (g, "Gamme", ze.getX() + 384, ze.getY() + 30, 56);
-    legende (g, "Transpo.", ze.getX() + 672, ze.getY() + 30, 66);
+    if (generauxOuverts)
+    {
+        legende (g, "Fondamentale", ze.getX() + 12, ze.getY() + 30, 96);
+        legende (g, "Gamme", ze.getX() + 212, ze.getY() + 30, 50);
+        legende (g, "Transpo.", ze.getX() + 494, ze.getY() + 30, 66);
+        g.setColour (colours::text);
+        g.setFont (droz::ui::caps (10.0f));
+        g.drawText (juce::String (tempoS.getValue(), 1), ze.getX() + 944, ze.getY() + 30, 48, metrics::row, juce::Justification::centredLeft);
+        legende (g, "Swing", ze.getX() + 12, ze.getY() + 60, 50);
+        legende (g, "Humain", ze.getX() + 194, ze.getY() + 60, 56);
+        legende (g, "Groove", ze.getX() + 384, ze.getY() + 60, 54);
+        legende (g, "Style live", ze.getX() + 560, ze.getY() + 60, 74);
+        legende (g, "DS", ze.getX() + 806, ze.getY() + 60, 30);
+        legende (g, "Compost", ze.getX() + 996, ze.getY() + 60, 66);
+    }
+    else
+    {
+        // replie : une ligne qui resume tout
+        juce::String t = tonique.getText() + " " + mode.getText().toLowerCase();
+        if (transposition.getSelectedId() != 13)
+            t << "  " << transposition.getText();
+        t << fr ("  ·  ") << juce::String (tempoS.getValue(), 1) << " BPM" << (tempoB.getToggleState() ? fr (" (mène Bitwig)") : "");
+        t << fr ("  ·  ") << groove.getText() << fr (" · swing ") << juce::roundToInt (swing.getValue())
+          << fr (" · humain ") << juce::roundToInt (humain.getValue());
+        if (styleGeneral.getSelectedId() > 1)
+            t << fr ("  ·  style ") << styleGeneral.getText();
+        g.setColour (colours::text);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (t, ze.getX() + 190, ze.getY(), ze.getWidth() - 190 - 70, ze.getHeight(), juce::Justification::centredLeft, true);
+    }
     if (processor.tonaliteEnAttente.load())
     {
         g.setColour (colours::accent);
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (fr ("changement armé"), ze.getX() + 200, ze.getY() + 6, 130, 20, juce::Justification::centredLeft);
+        g.drawText (fr ("changement armé"), ze.getRight() - 200, ze.getY() + 6, 130, 16, juce::Justification::centredRight);
     }
-    g.setColour (colours::text);
-    g.setFont (droz::ui::caps (10.0f));
-    g.drawText (juce::String (tempoS.getValue(), 1), ze.getX() + 1070, ze.getY() + 30, 48, metrics::row, juce::Justification::centredLeft);
-    legende (g, "Swing", ze.getX() + 12, ze.getY() + 60, 50);
-    legende (g, "Humain", ze.getX() + 194, ze.getY() + 60, 56);
-    legende (g, "Groove", ze.getX() + 384, ze.getY() + 60, 54);
-    legende (g, "Style live", ze.getX() + 560, ze.getY() + 60, 74);
-    legende (g, "DS", ze.getX() + 806, ze.getY() + 60, 30);
-    legende (g, "Compost", ze.getX() + 996, ze.getY() + 60, 66);
 
-    cadre (g, zoneDeroule, fr ("Déroulé"));
-    cadre (g, zoneGrille, "Grille vivante");
-    legende (g, "Surprise", zoneGrille.getX() + 474, zoneGrille.getY() + 58, 60);
-    cadre (g, zoneScenes, fr ("Scènes"));
+    const auto zg = zoneGrille();
+    cadre (g, zg, "Grille vivante");
+    legende (g, "Surprise", zg.getX() + 640, zg.getY() + 58, 60);
+    const auto zs = zoneScenes();
+    cadre (g, zs, fr ("Scènes"));
+    legende (g, "Partie", zs.getX() + 12, zs.getY() + zs.getHeight() - 60, 60);
 
     // Jeu a la main
     const auto zj = zoneJeu;
@@ -2027,7 +2449,7 @@ void Contenu::paint (juce::Graphics& g)
             t = fr ("arc · mes. ") + juce::String (juce::roundToInt (processor.arcPhaseVue.load() * (float) arcL) + 1) + " / " + juce::String (arcL)
                 + fr (" · ") + (q > 0 ? "+" : "") + juce::String (q) + " %";
         }
-        g.drawText (droz::ui::upper (t), zj.getX() + 388, zj.getY() + 84, 120, metrics::row, juce::Justification::centredLeft);
+        g.drawText (droz::ui::upper (t), zj.getX() + 272, zj.getY() + 84, 236, metrics::row, juce::Justification::centredLeft);
         g.setColour (colours::text);
         g.drawText (droz::ui::upper (fr ("entendu : énergie ") + juce::String (juce::roundToInt (processor.energieEntendue.load() * 100.0f))
                                      + fr (" · densité ") + juce::String (juce::roundToInt (processor.densiteEntendue.load() * 100.0f))),
@@ -2064,20 +2486,25 @@ void Contenu::resized()
     const int r = metrics::row;
     quantif.setBounds (130, 54, 440, 28);
     liveB.setBounds (636, 56, 140, r);
-    ecoutentB.setBounds (784, 56, 120, r);
-    journalB.setBounds (912, 56, 90, r);
-    annulerToutB.setBounds (1008, 56, 66, r);
-    refaireB.setBounds (1078, 56, 66, r);
+    ecoutentB.setBounds (784, 56, 200, r);
+    journalB.setBounds (992, 56, 100, r);
+    annulerToutB.setBounds (1100, 56, 78, r);
+    refaireB.setBounds (1186, 56, 78, r);
     voyant.setBounds (W - 16 - 60 - 52, 8, 48, 28);
     infos[7].setBounds (578, 58, 20, 20);
 
-    const auto ze = zoneEntete;
-    tonique.setBounds (ze.getX() + 12, ze.getY() + 28, 360, 28);
-    mode.setBounds (ze.getX() + 440, ze.getY() + 30, 220, r);
-    transposition.setBounds (ze.getX() + 740, ze.getY() + 30, 100, r);
-    tempoB.setBounds (ze.getX() + 852, ze.getY() + 30, 70, r);
-    tempoS.setBounds (ze.getX() + 928, ze.getY() + 30, 138, r);
-    tempoRampe.setBounds (ze.getX() + 1120, ze.getY() + 30, 116, r);
+    // En-tete : les controles se cachent quand il est replie
+    const auto ze = zoneEntete();
+    replierB.setBounds (ze.getRight() - 62, ze.getY() + 4, 26, 20);
+    for (auto* c : std::initializer_list<juce::Component*> { &tonique, &mode, &transposition, &tempoB, &tempoS, &tempoRampe, &swing, &humain,
+                                                             &groove, &styleGeneral, &styleDS, &styleCompostLive })
+        c->setVisible (generauxOuverts);
+    tonique.setBounds (ze.getX() + 110, ze.getY() + 30, 90, r);
+    mode.setBounds (ze.getX() + 262, ze.getY() + 30, 220, r);
+    transposition.setBounds (ze.getX() + 560, ze.getY() + 30, 90, r);
+    tempoB.setBounds (ze.getX() + 662, ze.getY() + 30, 70, r);
+    tempoS.setBounds (ze.getX() + 738, ze.getY() + 30, 200, r);
+    tempoRampe.setBounds (ze.getX() + 1000, ze.getY() + 30, 236, r);
     swing.setBounds (ze.getX() + 62, ze.getY() + 60, 120, r);
     humain.setBounds (ze.getX() + 252, ze.getY() + 60, 120, r);
     groove.setBounds (ze.getX() + 440, ze.getY() + 60, 110, r);
@@ -2085,33 +2512,35 @@ void Contenu::resized()
     styleDS.setBounds (ze.getX() + 838, ze.getY() + 60, 150, r);
     styleCompostLive.setBounds (ze.getX() + 1066, ze.getY() + 60, 170, r);
 
-    const auto zd = zoneDeroule;
-    typePartie.setBounds (zd.getX() + 12, zd.getY() + 28, 100, r);
-    nomPartie.setBounds (zd.getX() + 120, zd.getY() + 28, zd.getWidth() - 132, r);
-    lancerPartie.setBounds (zd.getX() + 12, zd.getY() + 58, 104, r);
-    renommerB.setBounds (zd.getX() + 124, zd.getY() + 58, zd.getWidth() - 136, r);
-    deroule.setBounds (zd.getX() + 12, zd.getY() + 90, zd.getWidth() - 24, zd.getHeight() - 102);
-
-    const auto zg = zoneGrille;
+    // Grille vivante : grilles, saisie, puis Style // Choisir // Generer // mesures / 7e / surprise
+    const auto zg = zoneGrille();
     choixGrilles.setBounds (zg.getX() + 12, zg.getY() + 28, 200, r);
-    saisieB.setBounds (zg.getX() + 220, zg.getY() + 28, 110, r);
-    dureeSaisie.setBounds (zg.getX() + 338, zg.getY() + 28, 130, r);
-    sortieB.setBounds (zg.getX() + 476, zg.getY() + 28, 100, r);
-    effacerGrilleB.setBounds (zg.getX() + 584, zg.getY() + 28, zg.getWidth() - 596, r);
-    genererB.setBounds (zg.getX() + 12, zg.getY() + 58, 96, r);
-    styleCompost.setBounds (zg.getX() + 116, zg.getY() + 58, 130, r);
-    nbAccords.setBounds (zg.getX() + 254, zg.getY() + 58, 104, r);
-    quatreSonsB.setBounds (zg.getX() + 366, zg.getY() + 58, 100, r);
-    surprise.setBounds (zg.getX() + 534, zg.getY() + 58, zg.getWidth() - 546, r);
+    saisieB.setBounds (zg.getX() + 220, zg.getY() + 28, 130, r);
+    dureeSaisie.setBounds (zg.getX() + 358, zg.getY() + 28, 150, r);
+    sortieB.setBounds (zg.getX() + 516, zg.getY() + 28, 120, r);
+    effacerGrilleB.setBounds (zg.getX() + 644, zg.getY() + 28, 100, r);
+    styleCompost.setBounds (zg.getX() + 12, zg.getY() + 58, 140, r);
+    choisirB.setBounds (zg.getX() + 160, zg.getY() + 58, 96, r);
+    genererB.setBounds (zg.getX() + 264, zg.getY() + 58, 96, r);
+    nbMesures.setBounds (zg.getX() + 368, zg.getY() + 58, 120, r);
+    quatreSonsB.setBounds (zg.getX() + 496, zg.getY() + 58, 110, r);
+    surprise.setBounds (zg.getX() + 704, zg.getY() + 58, zg.getWidth() - 716, r);
     pasGrille.setBounds (zg.getX() + 12, zg.getY() + 88, zg.getWidth() - 24, 104);
     vue.setBounds (zg.getX() + 12, zg.getY() + 200, zg.getWidth() - 24, zg.getHeight() - 208);
 
-    const auto zs = zoneScenes;
+    // Scenes, puis la partie a lancer
+    const auto zs = zoneScenes();
     galaxyBox.setBounds (zs.getX() + 12, zs.getY() + 28, zs.getWidth() - 24, r);
-    pads.setBounds (zs.getX() + 12, zs.getY() + 60, zs.getWidth() - 24, 236);
-    fondu.setBounds (zs.getX() + 12, zs.getY() + 304, zs.getWidth() - 24, r);
-    avecTonalite.setBounds (zs.getX() + 12, zs.getY() + 336, (zs.getWidth() - 32) / 2, r);
-    avecPartie.setBounds (zs.getX() + 20 + (zs.getWidth() - 32) / 2, zs.getY() + 336, (zs.getWidth() - 32) / 2, r);
+    const int hPads = juce::jmax (160, zs.getHeight() - 60 - 132);
+    pads.setBounds (zs.getX() + 12, zs.getY() + 60, zs.getWidth() - 24, hPads);
+    const int yb = zs.getY() + 60 + hPads + 8;
+    fondu.setBounds (zs.getX() + 12, yb, zs.getWidth() - 24, r);
+    avecTonalite.setBounds (zs.getX() + 12, yb + 30, (zs.getWidth() - 32) / 2, r);
+    avecPartie.setBounds (zs.getX() + 20 + (zs.getWidth() - 32) / 2, yb + 30, (zs.getWidth() - 32) / 2, r);
+    const int yp = zs.getBottom() - 36;
+    typePartie.setBounds (zs.getX() + 12, yp, 86, r);
+    nomPartie.setBounds (zs.getX() + 104, yp, zs.getWidth() - 104 - 74, r);
+    lancerPartie.setBounds (zs.getRight() - 12 - 58, yp, 58, r);
 
     const auto zj = zoneJeu;
     padEnergie.setBounds (zj.getX() + 12, zj.getY() + 28, 120, 112);
@@ -2120,7 +2549,6 @@ void Contenu::resized()
     arcFormeBox.setBounds (zj.getX() + 388, zj.getY() + 28, 120, r);
     arcProfondeurBox.setBounds (zj.getX() + 272, zj.getY() + 56, 110, r);
     arcCibleBox.setBounds (zj.getX() + 388, zj.getY() + 56, 120, r);
-    arcDropB.setBounds (zj.getX() + 272, zj.getY() + 84, 110, r);
     dropB.setBounds (zj.getX() + 12, zj.getY() + 146, 90, r);
     annulerB.setBounds (zj.getX() + 110, zj.getY() + 146, 80, r);
     montee.setBounds (zj.getX() + 198, zj.getY() + 146, 130, r);
@@ -2145,12 +2573,14 @@ void Contenu::resized()
     filtreType.setBounds (zl.getX() + 282, zl.getY() + 28, zl.getWidth() - 294, r);
     prises.setBounds (zl.getX() + 12, zl.getY() + 58, zl.getWidth() - 24, zl.getHeight() - 64);
 
-    const juce::Rectangle<int> zones[] = { zoneEntete, zoneDeroule, zoneGrille, zoneScenes, zoneJeu, zoneEntrer, zoneLooper };
+    const juce::Rectangle<int> zones[] = { zoneEntete(), {}, zoneGrille(), zoneScenes(), zoneJeu, zoneEntrer, zoneLooper };
     for (size_t i = 0; i < 7; ++i)
-        infos[i].setBounds (zones[i].getRight() - 30, zones[i].getY() + 6, 20, 20);
+        infos[i].setBounds (zones[i].getRight() - 30, zones[i].getY() + 4, 20, 20);
+    infos[1].setVisible (false);
     infos[6].setBounds (zoneLooper.getRight() - 12 - 110 - 28, zoneLooper.getY() + 6, 20, 20);
 
-    panneauJournal.setBounds (340, 140, 600, 560);
+    panneauJournal.setBounds (300, 130, 680, 600);
+    panneauChoisir.setBounds (zoneGrille().getX() + 100, zoneGrille().getY() + 20, 760, juce::jmin (560, H - zoneGrille().getY() - 40));
 }
 
 //==============================================================================

@@ -77,3 +77,14 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 - Style : styleDS de Cosmogony, sinon styleGeneral (jeu.h). Arc : arc local memorise (arcAvantCosmo) puis mis a 0 pendant l'arc de Cosmogony.
 - Mappeur (libs/droz_ui droz/mappeur.h, PR commun 248) : gestes envoyes, lignes Reglages appliquees, instance dans l'etat (instance_mappage).
 - Les drops de Cosmogony ne se voient que quand l'hote joue (processBlock sort tot a l'arret).
+
+## 2026-12-18 : 0.16, retours de Zomban (liste du 18/12)
+- Editions : doseFill[9], doseVar[4] (0 = 100 %, sinon valeur + 1), mesuresCoupees (bit k = mesure k+1 coupee) pris dans `reserve`, taille inchangee : anciens etats relus tels quels.
+- Mes regles 128 basique, 256 deux mains (Types.h filtrerPas, aussi applique a la lecture : pas de deux-mains pendant la montee du drop, notes dessinees jamais retirees), 512 pas de percus avec le kick.
+- Drill UK : caisse et clap couche p2 deplaces sur les pas 7 et 14 (« 2.A et 4.3 » de Zomban lu comme 2e temps 4e double et 4e temps 3e double), kicks qui tombaient dessus avances d'un pas. Empreintes Drill mises a jour (le prototype n'a pas change : ecart voulu).
+- Psytrance : kickSurLesTemps() apres generer(), et caseJouee garde le kick de base pendant les fills (hors fillsPrototype, empreintes gardees).
+- gestesSurDessin() : les gestes agissent sur une grille dessinee (sourceGrille), neutres aux valeurs par defaut.
+- Fills : pitch / decay / Haas tires du hash de la graine du fill (sels 971-977) ; Boson (droz::boson::modulation, PR commun 262) ou MIDI (note + CC 72 / 76). L'export MIDI ne porte pas encore decay et Haas (note transposee seulement en mode MIDI).
+- Arc qui finit en drop : desactive dans tempsDe (`false &&`), parametre `arc_drop` garde pour l'etat.
+- Memoires : le rappel garde note, sortie de hauteur, CC et plage de la piste (bug « note MIDI pas deselectionnable »). A confirmer avec Zomban que c'etait bien ce bug.
+- Interface : RND quantifie par l'interface (rndArme, execute au changement de mesure ou sur le dernier pas), BoutonDrop commun (dropPhase 0-4), selection multipiste dans Grille (CasePas / ecrireCases, une annulation), croix des mesures dans Contenu (croixMesure).

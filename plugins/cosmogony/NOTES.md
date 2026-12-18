@@ -106,6 +106,18 @@
 - Ctrl+Z / Ctrl+Maj+Z : historique d'etats sur le fil de l'interface, boutons Defaire / Refaire (certains hotes
   mangent les raccourcis).
 - Tests : arc, style general, prise d'un reglage exterieur nommee par l'annuaire puis rejouee, Ctrl+Z.
-- 0.3.1 (2026-12-18) : bibliotheque de presets commune (PR commun #265). Menu du live : Bibliotheque de presets
+
+## 2026-12-18 : retours de Zomban sur l'interface (0.4.0)
+- PR commun (bouton Drop anime droz::ui::BoutonDrop, evenements Boson `note` et `modulation`, zone DrozBosonPistes1
+  pour le nom de piste). Le DS prend le meme bouton (fil du DS).
+- Fondamentale en menu, en-tete repliable (etat : generaux_ouverts, ignore par Ctrl+Z), deroule dans le Journal
+  (vues Deroule / Tout), partie sous les scenes, grille vivante sur toute la largeur.
+- Notes des Orbiters dans la grille vivante : Orbiter doit envoyer `noteJouee` (PR Orbiter a part) ; nom de piste dans
+  Qui ecoute : chaque plugin pose son nom de piste dans Pistes (Orbiter, Biocycles, DS).
+- Choisir : `compostlien::bibliotheque` lit compost::catalogue et compost::famillesDe sans rien changer au moteur de
+  Compost ; un seul calcul a la fois avec Generer (meme verrou).
+- Fin en drop : bouton retire, le parametre arc_drop n'agit plus (un vieux projet allume ne lance plus de drops).
+- Tests : bibliotheque triee avec familles, en-tete replie garde, drop en montee ; captures si COSMO_CAPTURES=<dossier>.
+- 0.4.1 (2026-12-18) : bibliotheque de presets commune (PR commun #265). Menu du live : Bibliotheque de presets
   (Harmonie = grille affichee, Trajectoire, Jeu) et Emporter (lit tous les fichiers du live, cherche les @id, copie).
-  Pas de bouton en facade pour ne pas croiser l'interface 0.4 (PR 263) ; la 263 pourra ajouter « mes presets » dans Choisir.
+  Pas de bouton en facade ; plus tard, « mes presets » dans Choisir.

@@ -98,6 +98,7 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 | Oui / non | `juce::ToggleButton` |
 | Action, ou choix A/B | `juce::TextButton` (allume = plein orange) |
 | Visuel anime | deriver `droz::ui::Visual` et dessiner dans `draw()` |
+| Lancer un drop | `droz::ui::BoutonDrop` (`droz/bouton_drop.h`) : meme bouton anime dans tous les plugins |
 
 - Un seul `droz::ui::LookAndFeel` par editeur, pose avec `setLookAndFeel` apres avoir ajoute les controles, retire dans le destructeur.
 - Info-bulle sur chaque controle (un `juce::TooltipWindow` dans l'editeur), double-clic = valeur par defaut.
@@ -129,6 +130,16 @@ l'etat (point, dosages, reglages, position en noires, forme d'onde). Le pad renv
 double-clic). Exemple : `plugins/derive/src/PluginEditor.cpp`.
 
 ![Pad Derive](pad-derive.png)
+
+## Bouton Drop
+
+`droz::ui::BoutonDrop` (`libs/droz_ui/include/droz/bouton_drop.h`), demande par zomban (2026-12-18) pour Cosmogony et
+le Drum Sequencer : le meme bouton, la meme animation partout ou on lance un drop. Le plugin lui donne a chaque tic de
+l'interface la phase (`droz::boson::PhaseDrop`, plus « arme » : attend la prochaine mesure) et l'avancement de la
+montee (0..1). Repos : contour orange. Arme : contour qui clignote. Montee : remplissage orange de gauche a droite,
+chevrons et battement de plus en plus rapides. Respiration : tout s'eteint, fin contour blanc qui tremble. Impact :
+eclair orange plein et onde depuis le centre, qui retombe en 0,7 s. Il ecarte une regle du visuel anime, et seulement
+lui : des traits de 1 a 1,5 pixel (chevrons, onde). Minuterie a l'arret au repos.
 
 ## Changer l'habillage
 

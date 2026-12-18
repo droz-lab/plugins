@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include <droz/boson.h>
+#include <droz/bouton_drop.h>
 
 #include <droz/ui.h>
 
@@ -9,7 +10,7 @@
 #include <memory>
 
 /** Ce qu'un glisser vertical regle sur une note (comme « Glisser » dans le prototype). */
-enum class ModeGlisser { vel, prob, ecart, roll, pitch, glisse, cond };
+enum class ModeGlisser { vel, prob, ecart, roll, pitch, glisse, cond, selection };
 
 /** La grille : en-tetes des pistes (couleur, nom, M, cadenas) et 12 pistes x 16 pas de la mesure affichee,
     avec ses calques (variation, fill) et la tete de lecture. Rendu calque sur le prototype.
@@ -38,6 +39,19 @@ public:
     bool modePitch = false; // bouton Pitch : glisser regle la hauteur (Alt : le roll glisse)
     int memVel = 100, memProb = 100; // valeurs des nouveaux pas (voyants Vel / Prob)
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
+    std::function<void (int)> surDeGroupe; // 0.16 : de d'un groupe (0 K+S, 1 hats, 2 percus), quantifie par l'interface
+
+    // 0.16 : selection multipiste (mode Sél.), copier / couper / coller / dupliquer
+    struct Selection
+    {
+        int v0 = -1, s0 = 0, v1 = -1, s1 = 0;
+        bool active() const noexcept { return v0 >= 0; }
+        int vMin() const noexcept { return std::min (v0, v1); }
+        int vMax() const noexcept { return std::max (v0, v1); }
+        int sMin() const noexcept { return std::min (s0, s1); }
+        int sMax() const noexcept { return std::max (s0, s1); }
+    } selection;
+    bool commandeClavier (const juce::KeyPress& k);
 
     int mesureVue() const;
     int partieVue() const;
@@ -57,6 +71,19 @@ private:
     void menuPiste (int v);
     void menuStyleGroupe (int g);
     juce::Rectangle<int> enTeteGroupe (juce::Rectangle<int> zone, int g) const;
+    juce::Rectangle<int> boutonGroupe (juce::Rectangle<int> zone, int g, int quoi) const; // 0.16 : quoi 0 de, 1 M, 2 S
+    int nbGroupes() const noexcept { return nbV > dds::nbPistes ? 4 : 3; }
+    void copierSelection();
+    void effacerSelection();
+    void collerA (int v0, int s0);
+    struct Presse
+    {
+        int dv, ds;
+        dds::Pas x;
+    };
+    std::vector<Presse> pressePapier;
+    int presseH = 0, presseW = 0;
+    bool selectionEnCours = false;
     const dds::Pas& base (int partie, int v, int s) const { return (partie == 1 ? b : a).pistes[v].pas[s]; }
     void modifierToutePiste (int v, int champ, int choix);
     void dessinerNote (juce::Graphics&, juce::Rectangle<float> c, const dds::Pas& x, juce::Colour col, float alpha, bool trait) const;
@@ -306,6 +333,10 @@ private:
     BoutonIcone verrouFill { BoutonIcone::cadenas }, precedentFill { BoutonIcone::precedent }, verrouVar { BoutonIcone::cadenas };
     Curseur doseGroove;
     BoutonIcone retirerGroove { BoutonIcone::croix };
+    Bouton dosageB; // 0.16 : doser les types de fill et de variation
+public:
+    std::function<void()> ouvrirDosage;
+private:
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String message;
     juce::Random alea;
@@ -363,6 +394,24 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauCourbes)
 };
 
+/** 0.16 (Zomban) : doser les types de fill et de variation (menu des parametres de Jeu). */
+class PanneauDosage final : public juce::Component
+{
+public:
+    explicit PanneauDosage (PluginProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void maj();
+    std::function<void()> fermer;
+
+private:
+    PluginProcessor& processor;
+    Bouton fermerB, toutB;
+    std::array<Curseur, 9> fills;
+    std::array<Curseur, 4> vars;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauDosage)
+};
+
 /** Preferences (engrenage) : sortie MIDI et son d'ecoute. */
 class PanneauPreferences final : public juce::Component
 {
@@ -371,10 +420,12 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     std::function<void()> fermer, revoirVisite;
+    std::function<void (int)> changerTaille; // 0.16 : la taille passe dans les preferences
 
 private:
     PluginProcessor& processor;
     Bouton fermerB, ecoute, visiteB;
+    juce::ComboBox tailleBox, modsFillsBox; // 0.16
     std::array<juce::ToggleButton, dds::regles::nb> regles;
     juce::ToggleButton suitCosmogony; // 0.13
     juce::ToggleButton vieCosmogony;  // 0.13
@@ -428,7 +479,7 @@ private:
 };
 
 /** Tout le contenu, dessine a sa taille de base puis mis a l'echelle d'un bloc par l'editeur. */
-class Contenu final : public juce::Component, private juce::Timer
+class Contenu final : public juce::Component, public juce::TooltipClient, private juce::Timer
 {
 public:
     explicit Contenu (PluginProcessor&);
@@ -451,6 +502,8 @@ private:
     void timerCallback() override;
     void choisirValeur (const char* id, int valeur);
     juce::Rectangle<int> caseMesure (int i) const;
+    juce::String getTooltip() override;
+    juce::Rectangle<int> croixMesure (int i) const { return caseMesure (i).withSize (14, 14).translated (38, 11); } // 0.16 : couper la mesure
     void majBoutons();
     void montrerOnglet (int onglet);
 
@@ -468,7 +521,7 @@ private:
     std::unique_ptr<ComboAttachment> arcFormeAttachment, arcProfondeurAttachment;
     std::array<std::unique_ptr<ButtonAttachment>, 4> varAttachments, fillAttachments;
 
-    std::array<Bouton, 5> modes;
+    std::array<Bouton, 6> modes;
     Bouton copierB, effacerB, suivreB, calqueVar, calqueFill;
     Bouton pitchB;
     juce::ComboBox gammeBox;
@@ -476,17 +529,25 @@ private:
     Grille grille;
     Voyants voyants { grille };
 
-    Echelle dose, intensite, dropIntensite;
-    Bouton muterBouton;
-    std::array<Bouton, 3> regenParties; // 0.13 : Regenerer seulement kick+snare, hats ou percus
+    Echelle dose, intensite, dropIntensite; // 0.16 : dose et intensite visee passent en curseurs (RND facon CCB) ; Echelle reste pour le drop
+    Bouton muterBouton; // 0.16 : « RND », quantifie a la mesure
+    Curseur amountC, intensiteC;
+    std::unique_ptr<SliderAttachment> amountAtt, intensiteAtt;
+    std::array<Bouton, 3> regenParties; // 0.13 ; 0.16 : retires (des par groupe dans la grille)
+    int rndArme = -2, rndMesure = -1; // 0.16 : RND / de de groupe en attente de la mesure suivante (-2 = rien, -1 = tout, 0..2 = groupe)
+    void lancerRnd (int groupe);
+    void executerRnd (int groupe);
+    Curseur swingC, humainC; // 0.16 : dans le bloc Memoires (gardes par chaque memoire)
+    std::unique_ptr<SliderAttachment> swingAtt, humainAtt;
     std::array<Bouton, 3> bascules;
-    std::array<PointInfo, 6> infos; // sequence, regeneration, memoires/jeu, gestes, grille, courbes
+    std::array<PointInfo, 7> infos; // sequence, regeneration, memoires, gestes, grille, courbes, jeu (0.16)
     // 0.12 : Drop et Freeze (panneau Regeneration), arc qui finit en drop
-    Bouton dropB, freezeB, rotationB, arcDropB;
+    droz::ui::BoutonDrop dropB { "Drop" }; // 0.16 : bouton anime commun (Cosmogony, Drum Sequencer)
+    Bouton freezeB, rotationB, arcDropB;
     float dropVu = -2.0f;
     bool sourceVue = false;
     juce::ComboBox dropMonteeBox, dropRespBox, freezeLongueurBox;
-    std::unique_ptr<ComboAttachment> dropMonteeAtt, dropRespAtt, freezeLongueurAtt;
+    std::unique_ptr<ComboAttachment> dropMonteeAtt, dropRespAtt; // 0.16 : boucle du freeze menee a la main (ordre ½ temps .. 4 mesures)
     std::unique_ptr<ButtonAttachment> freezeAtt, rotationAtt, arcDropAtt;
 
     Bouton ongletMemoires, ongletJeu;
@@ -500,6 +561,7 @@ private:
     PanneauCourbes courbesPanneau { processor };
     BoutonIcone prefsB { BoutonIcone::engrenage };
     PanneauPreferences panneauPrefs { processor };
+    PanneauDosage panneauDosage { processor };
 
     Bouton exportB, patternsB, ajouterPisteB, courbesVisB;
     void menuPatterns();

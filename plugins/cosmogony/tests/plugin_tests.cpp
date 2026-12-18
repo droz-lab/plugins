@@ -1,5 +1,6 @@
 // Tests du plugin entier : commandes MIDI, OSC (UDP local), etat (snapshots, bus, geste). ctest : cosmogony_plugin.
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 #include "LienCompost.h"
 
 #include <cstdio>
@@ -423,6 +424,103 @@ int main()
         blocs (q, 2);
         verifier ((q.snapshotsPleins.load() >> 2) & 1u, "etat : snapshot 3 retrouve");
         verifier (q.busVerrou[5].load() && std::abs (q.busValeur[5].load() - 0.8f) < 1e-4f, "etat : verrou du bus 6 retrouve");
+    }
+
+    { // 18/12 : bibliotheque de progressions (Choisir), de la plus courante a la plus rare
+        const auto b = cosmo::compostlien::bibliotheque (7, 1, 4, false, 50, 48);
+        bool ordre = ! b.liste.empty();
+        for (size_t i = 1; i < b.liste.size(); ++i)
+            ordre = ordre && b.liste[i - 1].part >= b.liste[i].part - 1e-12;
+        verifier (b.erreur.empty() && b.liste.size() >= 10 && ordre, "bibliotheque : Electro mineur, 4 accords, triee");
+        int familles = 0;
+        for (const auto& pr : b.liste)
+            familles += pr.familles != 0 ? 1 : 0;
+        verifier (familles > 0, "bibliotheque : familles de fonctions lues");
+    }
+    { // 18/12 : interface (en-tete replie garde, notes des Orbiters, drop anime, bibliotheque) ; captures si COSMO_CAPTURES
+        const auto dossier = juce::SystemStats::getEnvironmentVariable ("COSMO_CAPTURES", {});
+        const auto capturer = [&] (juce::Component& c, const char* nom)
+        {
+            if (dossier.isEmpty())
+                return;
+            const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 2.0f);
+            juce::File f = juce::File (dossier).getChildFile (nom);
+            f.deleteFile();
+            juce::FileOutputStream st (f);
+            juce::PNGImageFormat().writeImageToStream (img, st);
+        };
+        p.generauxOuverts = false;
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        auto q = std::make_unique<PluginProcessor>();
+        q->setStateInformation (etat.getData(), (int) etat.getSize());
+        verifier (! q->generauxOuverts.load(), "etat : en-tete replie retrouve");
+        p.generauxOuverts = true;
+
+        droz::boson::Lien lien;
+        const uint64_t inst = droz::boson::instance48 (0x5151515151ull), inst2 = droz::boson::instance48 (0x7272727272ull);
+        droz::boson::Pistes pistes;
+        pistes.poser (inst, droz::boson::Source::orbiter, "Basse acide", (uint64_t) juce::Time::getMillisecondCounter());
+        pistes.poser (inst2, droz::boson::Source::orbiter, "Arpège Virus", (uint64_t) juce::Time::getMillisecondCounter());
+        // une grille, pour que la ligne des accords montre quelque chose
+        {
+            const auto b = cosmo::compostlien::bibliotheque (7, 1, 4, false, 5, 48);
+            if (! b.liste.empty())
+            {
+                auto gs = p.grilles();
+                gs[0] = cosmo::Grille {};
+                for (const auto& a : b.liste[0].accords)
+                    gs[0].pas[(size_t) gs[0].nb++] = a;
+                p.poserGrilles (gs);
+            }
+        }
+        blocs (p, 400);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        auto* contenu = dynamic_cast<Contenu*> (ed->getChildComponent (0));
+        verifier (contenu != nullptr, "interface : contenu");
+        if (contenu != nullptr)
+        {
+            const double t0 = p.positionVue.load();
+            lien.envoyer (droz::boson::presence (droz::boson::Source::orbiter, inst, JucePlugin_VersionCode));
+            lien.envoyer (droz::boson::presence (droz::boson::Source::orbiter, inst2, JucePlugin_VersionCode));
+            juce::Random r (7);
+            for (int k = 0; k < 28; ++k)
+            {
+                const double d = t0 - 7.5 + k * 0.25;
+                const int n = 33 + (k % 4 == 0 ? 0 : (k % 3 == 0 ? 12 : (k % 5 == 0 ? 7 : 3)));
+                lien.envoyer (droz::boson::noteJouee (droz::boson::Source::orbiter, inst, n, 80 + r.nextInt (40), d));
+                lien.envoyer (droz::boson::noteJouee (droz::boson::Source::orbiter, inst, n, 0, d + 0.2));
+                if (k % 2 == 0)
+                {
+                    const int n2 = 57 + (k * 5) % 12;
+                    lien.envoyer (droz::boson::noteJouee (droz::boson::Source::orbiter, inst2, n2, 70, d));
+                    lien.envoyer (droz::boson::noteJouee (droz::boson::Source::orbiter, inst2, n2, 0, d + 0.45));
+                }
+            }
+            contenu->rafraichirMaintenant();
+            p.envoyer ({ PluginProcessor::Ordre::drop });
+            blocs (p, 60);
+            contenu->rafraichirMaintenant();
+            verifier (p.phaseDrop.load() == 1, "drop : montee en cours");
+            capturer (*ed, "cosmogony-0.4.png");
+            contenu->bibliotheque().ouvrir (7, 1, 4, false, 48);
+            contenu->bibliotheque().setVisible (true);
+            contenu->bibliotheque().montrer (cosmo::compostlien::bibliotheque (7, 1, 4, false, 300, 48)); // sans attendre le fil
+            capturer (*ed, "cosmogony-0.4-choisir.png");
+            contenu->bibliotheque().setVisible (false);
+            p.envoyer ({ PluginProcessor::Ordre::armerPartie, 2 });
+            blocs (p, 20);
+            contenu->journalVue().rafraichir();
+            contenu->journalVue().setVisible (true);
+            capturer (*ed, "cosmogony-0.4-journal.png");
+            contenu->journalVue().setVisible (false);
+        }
+        ed.reset();
+        p.generauxOuverts = false;
+        std::unique_ptr<juce::AudioProcessorEditor> ed2 (p.createEditor());
+        capturer (*ed2, "cosmogony-0.4-replie.png");
+        ed2.reset();
+        p.generauxOuverts = true;
     }
 
     std::printf ("%s\n", echecs == 0 ? "cosmogony plugin : tout passe" : "cosmogony plugin : ECHEC");
