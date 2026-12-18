@@ -8,6 +8,7 @@
 #include "moteur/Drop.h"
 
 #include <droz/boson.h>
+#include <droz/pistes.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
 
@@ -68,6 +69,7 @@ class PluginProcessor final : public juce::AudioProcessor
 {
 public:
     PluginProcessor();
+    ~PluginProcessor() override { pistesBoson.quitter (instanceBoson); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -138,6 +140,31 @@ public:
     juce::String completer();
     bool piste_muette (int v) const;
     void basculerMuet (int v);
+    // 0.16 (Zomban) : coupure et solo par groupe (0 kick + snare, 1 hats, 2 percus, 3 pistes ajoutees)
+    static int debutGroupe (int g) noexcept { return g * 4; }
+    int finGroupe (int g) const noexcept { return g < 3 ? g * 4 + 4 : nbPistesActives(); }
+    bool groupeMuet (int g) const;
+    bool groupeSolo (int g) const;
+    void basculerMuetGroupe (int g);
+    void basculerSoloGroupe (int g);
+    // 0.16 : mesures du cycle qui jouent (petites croix), dosages des fills et des variations
+    bool mesureCoupee (int k) const noexcept { return ((editionsUI.mesuresCoupees >> k) & 1) != 0; }
+    void basculerMesure (int k);
+    int doseFill (int t) const noexcept { return editionsUI.doseFill[t] == 0 ? 100 : editionsUI.doseFill[t] - 1; }
+    int doseVar (int i) const noexcept { return editionsUI.doseVar[i] == 0 ? 100 : editionsUI.doseVar[i] - 1; }
+    void doserFill (int t, int pourcent);
+    void doserVar (int i, int pourcent);
+    void dosagesParDefaut();
+    // 0.16 : coller un bloc de pas (selection multipiste, Ctrl+V / Ctrl+D / Ctrl+X), une seule annulation
+    struct CasePas
+    {
+        int v, s;
+        dds::Pas x;
+    };
+    void ecrireCases (int partie, const std::vector<CasePas>& cases);
+    // 0.16 : nom de la piste du DAW, pour « Qui ecoute » de Cosmogony (Boson)
+    void updateTrackProperties (const TrackProperties& proprietes) override;
+    void annoncerPiste();
     /** Pistes libres (12 a 15), hors styles : dessinees a la main ou tirees au de. */
     void ajouterPiste();
     void retirerPiste (int v);
@@ -210,7 +237,7 @@ public:
         int cc = -1, ccv = 0; // CC de hauteur envoye juste avant la note (sortie pitch = CC)
     };
     std::vector<NoteExport> notesExport (const OptionsExport&) const;
-    double longueurExport (const OptionsExport& o) const { return mesurePpq() * (o.partie >= 0 ? 1.0 : 4.0 * o.cycles) / facteurExport (o); }
+    double longueurExport (const OptionsExport& o) const { return mesurePpq() * (o.partie >= 0 ? 1.0 : dds::mesuresDuCycle (editionsUI.mesuresCoupees) * o.cycles) / facteurExport (o); }
     /** Pas par mesure et duree d'une mesure en noires (4/4 : 16 pas, 4 noires ; 12/8 : 12 triolets, 4 noires ; 7/8 : 14 pas, 3,5 noires). */
     int pasParMesure() const noexcept { return dds::pasDeMesure (apvts.getRawParameterValue ("mesure")->load()); }
     double mesurePpq() const noexcept { return pasParMesure() * dds::dureePas (pasParMesure()); }
@@ -270,6 +297,7 @@ public:
 
     static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
     std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
+    std::atomic<int> sortieModsFills { 0 };      // 0.16 : pitch / decay / Haas des fills : 0 Boson, 1 MIDI (CC 72 decay, CC 76 Haas), 2 aucune
     std::atomic<bool> suitCosmogony { true };     // 0.13 : le Drop se cale sur celui de Cosmogony (garde dans l'etat)
     std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
     std::atomic<bool> vieCosmogony { true };      // 0.13 : l'energie de Cosmogony (bus 1, 3, 4) pousse ou retient la Vie
@@ -322,6 +350,10 @@ private:
 
     // Fil de l'interface
     dds::Editions editionsUI {};
+    droz::boson::Pistes pistesBoson;
+    juce::SpinLock verrouNom;
+    juce::String nomPisteDaw;
+    juce::uint32 pisteAnnonceeMs = 0;
     uint32_t versionUI = 1;
     std::vector<dds::Instantane> annulations, retablissements;
     std::array<Memoire, nbMemoires> memoires {};
@@ -387,7 +419,11 @@ private:
         void timerCallback() override
         {
             if (p != nullptr)
+            {
                 p->synchroniser();
+                if (juce::Time::getMillisecondCounter() - p->pisteAnnonceeMs > 5000)
+                    p->annoncerPiste();
+            }
         }
     } synchro;
     bool wasPlaying = false;
@@ -400,9 +436,17 @@ private:
     /** Les coups d'un pas (comme a la lecture), pour la lecture et pour l'export. emit (piste, debut, fin, note, vel). */
     /** 0.12 : T (lecture seulement) = pas de contenu (cycle recale sur le dernier drop, boucle du freeze) et montee du drop ;
         nullptr = le pas n tel quel (export). */
+    /** 0.16 : pitch, decay et Haas d'un coup de fill (comme Patafill). */
+    struct ModFill
+    {
+        bool actif = false;
+        int pitch = 0;      // demi-tons
+        float decay = 0.5f; // 0..1
+        float haas = 0.0f;  // ms, -20..20
+    };
     template <typename Emettre>
     static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
-                            const dds::drop::Temps* T = nullptr, int decalTonal = 0) noexcept;
+                            const dds::drop::Temps* T = nullptr, int decalTonal = 0, int modsFills = -1) noexcept;
     /** Courbes CC au pas n : envoie (cc, valeur) quand la valeur change (dernier[128] garde ce qui est parti). */
     template <typename EmettreCC>
     static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
@@ -457,7 +501,9 @@ private:
         const char* son;
         float energie;
         int cc = -1, ccv = 0, pt = 0;
+        ModFill mf {};
     };
+    bool ccFillsPoses = false; // 0.16 : decay / Haas d'un fill partis en CC, a remettre au centre apres le fill
     static constexpr int maxEv = 2048;
     std::array<Ev, maxEv> evs {};
     int nbEv = 0;
@@ -518,6 +564,7 @@ private:
     std::array<std::atomic<float>*, dds::nbValeurs> pVal {};
     std::array<juce::RangedAudioParameter*, dds::nbValeurs> paramVal {};
 
+    JUCE_DECLARE_WEAK_REFERENCEABLE (PluginProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
 
