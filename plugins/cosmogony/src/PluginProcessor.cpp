@@ -923,7 +923,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             const float q = arcA (juce::roundToInt (pArcForme->load()), juce::roundToInt (pArcProfondeur->load()), arcL, dans);
             arcValeurCourante = q;
             arcPhaseCourante = (float) (dans / (double) arcL);
-            if (pArcDrop->load() > 0.5f && lecture)
+            // « Fin en drop » retire de l'interface (Zomban, 18/12) : le parametre arc_drop reste (identifiant stable)
+            // mais n'agit plus, pour qu'un ancien projet qui l'avait allume ne lance pas de drops tout seul.
+            if (constexpr bool arcFinitEnDrop = false; arcFinitEnDrop && pArcDrop->load() > 0.5f && lecture)
             {
                 const int montee = juce::jlimit (1, arcL - 1, reglages.montee);
                 const int arcNumero = (int) std::floor (mesure / (double) arcL);
@@ -1193,6 +1195,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     actif = true;
     meneur = estMeneur;
     phaseDrop = (int) moteur.phaseDrop();
+    dropArmeVue = moteur.dropEnAttente();
+    debutMonteeVue = moteur.debutMonteeNoires();
     snapshotArme = moteur.snapshotEnAttente();
     snapshotCourant = moteur.snapshotActuel();
     toniqueEntendue = moteur.toniqueCourante();
@@ -1250,6 +1254,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("version_etat", stateVersion, nullptr);
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
+    state.setProperty ("generaux_ouverts", generauxOuverts.load(), nullptr);
     state.setProperty ("launchpad", launchpad.load(), nullptr);
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
@@ -1378,7 +1383,7 @@ juce::ValueTree PluginProcessor::partieAnnulable (juce::ValueTree t)
 {
     if (! t.isValid())
         return t;
-    for (const char* id : { "largeur", "hauteur", "partie_type", "partie_nom" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom" })
         t.removeProperty (id, nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES" })
         t.removeChild (t.getChildWithName (enfant), nullptr);
@@ -1427,7 +1432,7 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     if (! cible.isValid() || ! courant.isValid())
         return;
     // ce qu'annuler ne touche pas : repris de l'etat courant
-    for (const char* id : { "largeur", "hauteur", "partie_type", "partie_nom" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom" })
         if (courant.hasProperty (id))
             cible.setProperty (id, courant.getProperty (id), nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES" })
@@ -1490,6 +1495,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     launchpad = false; // Launchpad mis de cote (Zomban, 12/12) : plus de bouton, l ancien etat est ignore
     editorWidth = juce::jlimit (320, 2000, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
+    generauxOuverts = (bool) state.getProperty ("generaux_ouverts", true);
 
     const auto liste = state.getChildWithName ("SNAPSHOTS");
     const auto snaps = lireSnapshots (liste);

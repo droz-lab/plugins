@@ -22,6 +22,29 @@ struct Resultat
     std::string erreur;
 };
 
+/** Une progression de la bibliotheque (bouton Choisir) : le catalogue de Compost, de la plus commune a la plus rare. */
+struct Proposition
+{
+    std::vector<droz::boson::Accord> accords; // cases egales voisines fusionnees (un accord tenu)
+    std::vector<std::string> chiffrages;      // un par case, tels que le moteur les ecrit
+    double part = 0.0;                        // part du style, 0..1
+    uint32_t familles = 0;                    // bit k = famille de fonctions k (cadence, andalouse...)
+};
+
+struct Bibliotheque
+{
+    std::vector<Proposition> liste;
+    double masse = 0.0; // part du style que la liste montre
+    std::string erreur;
+};
+
+/** Les k progressions de nb accords les plus courantes du style, dans le mode, avec leurs familles de fonctions.
+    Lecture seule du moteur de Compost (compost::catalogue, compost::famillesDe) : rien n'y est modifie. */
+Bibliotheque bibliotheque (int style, int mode, int nb, bool quatreSons, int k, int dureeDoubleCroches);
+int nbFamilles();
+const char* nomFamille (int k);      // pour le menu de filtre
+std::string nomsFamilles (uint32_t); // noms courts, separes par ", "
+
 /** Une progression de nb accords dans le mode (rang de droz::boson::Mode), au style choisi. Meme graine = memes accords. */
 Resultat generer (int style, int mode, int nb, bool quatreSons, double surprise, uint64_t graine, int dureeDoubleCroches);
 }
