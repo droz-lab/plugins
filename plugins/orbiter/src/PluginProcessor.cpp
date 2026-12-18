@@ -118,6 +118,45 @@ PluginProcessor::PluginProcessor()
     pSel = apvts.getRawParameterValue ("sel");
     pSelCc = apvts.getRawParameterValue ("sel_cc");
     pSelVal = apvts.getRawParameterValue ("sel_val");
+    const auto lien = [this] (const char* id) { return apvts.getRawParameterValue (id); };
+    pGrilleSource = lien ("grille_source");
+    pGrilleMacros = lien ("grille_macros");
+    pGrilleStyle = lien ("grille_style");
+    pGrilleTonique = lien ("grille_tonique");
+    pGrilleGamme = lien ("grille_gamme");
+    pGrilleMesures = lien ("grille_mesures");
+    pGrille7e = lien ("grille_7e");
+    pGrilleSurprise = lien ("grille_surprise");
+    pSubdivision = lien ("subdivision");
+    pApproche = lien ("approche");
+    pGlide = lien ("glide");
+    pNappeVoix = lien ("nappe_voix");
+    pNappeOuverture = lien ("nappe_ouverture");
+    pNappeRejeu = lien ("nappe_rejeu");
+    pNappePlace = lien ("nappe_place");
+    pAccSons = lien ("acc_sons");
+    pAccBasse = lien ("acc_basse");
+    pArpVitesse = lien ("arp_vitesse");
+    pArpOctaves = lien ("arp_octaves");
+    pArpGate = lien ("arp_gate");
+    pArpRedemarrage = lien ("arp_redemarrage");
+    pMelForme = lien ("mel_forme");
+    pMelPhrase = lien ("mel_phrase");
+    pMelAmbitus = lien ("mel_ambitus");
+    pMelOrnements = lien ("mel_ornements");
+    pMelPassage = lien ("mel_passage");
+    pMelLiees = lien ("mel_liees");
+    pContrePlace = lien ("contre_place");
+    pContreContraire = lien ("contre_contraire");
+    pVieSilences = lien ("vie_silences");
+    pVieOrnements = lien ("vie_ornements");
+    pVieTonales = lien ("vie_tonales");
+    pVieRythme = lien ("vie_rythme");
+    pVieVelocite = lien ("vie_velocite");
+    pVieHumain = lien ("vie_humain");
+    pVieLongueur = lien ("vie_longueur");
+    pVieEvolution = lien ("vie_evolution");
+    pVieMemoire = lien ("vie_memoire");
     for (int c = 0; c < nbCourbes; ++c)
     {
         const auto n = "c" + juce::String (c + 1) + "_";
@@ -154,7 +193,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "role", 1 }, fr ("Rôle"),
                                                          juce::StringArray { "Sub", "Basse", "Drone", "Pad", "Accords", fr ("Arpège"), "Lead", "Contrechant" }, 1));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "moteur", 1 }, "Moteur", juce::StringArray { "Compost", "Markov" }, 0));
-    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "jeu", 1 }, "Jeu", 0, 24, 4));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "jeu", 1 }, "Jeu", 0, 27, 4)); // 0.4 : 3 jeux de basse en doubles croches
     l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "vie", 1 }, "Vie", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 40.0f,
                                                         juce::AudioParameterFloatAttributes().withLabel ("%")));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "octave", 1 }, "Octave", -3, 3, 0));
@@ -183,6 +222,68 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "sel", 1 }, fr ("CC sélecteur"), false));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "sel_cc", 1 }, fr ("N° de CC"), 0, 127, 20));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "sel_val", 1 }, fr ("Valeur du CC"), 0, 127, 0));
+    // 0.4 : grille autonome (Orbiter maitre de sa grille), avec ou sans les macros de Cosmogony
+    const auto pourcent = [&] (const char* id, const juce::String& nom, float defaut) {
+        l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, nom, juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), defaut,
+                                                            juce::AudioParameterFloatAttributes().withLabel ("%")));
+    };
+    const auto choix = [&] (const char* id, const juce::String& nom, const juce::StringArray& c, int defaut) {
+        l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id, 1 }, nom, c, defaut));
+    };
+    const auto bascule = [&] (const char* id, const juce::String& nom, bool defaut) {
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { id, 1 }, nom, defaut));
+    };
+    choix ("grille_source", "Grille", { "Suit Cosmogony", "Autonome" }, 0);
+    bascule ("grille_macros", fr ("Reçoit les macros"), true);
+    {
+        juce::StringArray styles, toniques, gammes;
+        for (int i = 0; i < gen::nbStylesGrille; ++i)
+            styles.add (fr (gen::nomsStylesGrille[i]));
+        for (auto* t : { "Do", "Do#", "R\xC3\xA9", "Mib", "Mi", "Fa", "Fa#", "Sol", "Lab", "La", "Sib", "Si" })
+            toniques.add (fr (t));
+        for (const auto& gm : droz::boson::gammes())
+            gammes.add (fr (gm.nom));
+        choix ("grille_style", "Grille style", styles, 7);
+        choix ("grille_tonique", "Fondamentale", toniques, 9);
+        choix ("grille_gamme", "Mode", gammes, 1);
+    }
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "grille_mesures", 1 }, "Grille mesures", 1, 16, 4));
+    bascule ("grille_7e", "Grille 7e", false);
+    pourcent ("grille_surprise", "Grille surprises", 50.0f);
+    // 0.4 : reglages propres a chaque role (ceux de Compost). "Selon le jeu" garde ce que le jeu choisi pose.
+    const auto selon = fr ("Selon le jeu");
+    choix ("subdivision", "Subdivision", { selon, "Noires", "Croches", "Doubles croches", "Triolets" }, 0);
+    choix ("approche", "Approche", { selon, "Aucune", "Diatonique", "Chromatique" }, 0);
+    bascule ("glide", "Glide", false);
+    choix ("nappe_voix", "Voix", { selon, "3", "4", "5", "6" }, 0);
+    choix ("nappe_ouverture", "Ouverture", { selon, fr ("Serrée"), "Ouverte", "Large" }, 0);
+    choix ("nappe_rejeu", "Rejeu", { selon, "Tenue", "Par accord", "Par mesure" }, 0);
+    choix ("nappe_place", "Place", { "Autour", "Dessus" }, 0);
+    choix ("acc_sons", "Sons", { "3 sons", "4 sons (7e)" }, 0);
+    bascule ("acc_basse", "Avec la basse", false);
+    choix ("arp_vitesse", "Vitesse", { "1/4", "1/8", "1/8 triolet", "1/16", "1/16 triolet", "1/32" }, 3);
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "arp_octaves", 1 }, "Octaves", 1, 4, 2));
+    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "arp_gate", 1 }, "Gate", juce::NormalisableRange<float> (10.0f, 150.0f, 1.0f), 80.0f,
+                                                        juce::AudioParameterFloatAttributes().withLabel ("%")));
+    choix ("arp_redemarrage", fr ("Redémarrage"), { "Accord", "Mesure", "Continu", "Proche" }, 3);
+    choix ("mel_forme", "Forme", { selon, fr ("Égale"), "AB", "AABA", "ABAC", fr ("Période"), "Sentence", fr ("Mélangée") }, 0);
+    choix ("mel_phrase", "Phrase", { "La grille", "1 mesure", "2 mesures", "4 mesures", "8 mesures" }, 0);
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "mel_ambitus", 1 }, "Ambitus", 11, 24, 12));
+    pourcent ("mel_ornements", "Ornements", 20.0f);
+    pourcent ("mel_passage", "Notes de passage", 30.0f);
+    bascule ("mel_liees", fr ("Liées"), false);
+    choix ("contre_place", "Place du contrechant", { "Dessous", "Dessus" }, 0);
+    pourcent ("contre_contraire", "Mouvement contraire", 60.0f);
+    // 0.4 : detail de Vie (chaque dose est multipliee par le potard Vie)
+    pourcent ("vie_silences", "Vie silences", 50.0f);
+    pourcent ("vie_ornements", "Vie ornements", 30.0f);
+    pourcent ("vie_tonales", "Vie tonales", 50.0f);
+    pourcent ("vie_rythme", "Vie rythmiques", 20.0f);
+    pourcent ("vie_velocite", fr ("Vie vélocité"), 30.0f);
+    pourcent ("vie_humain", "Vie humain", 0.0f);
+    pourcent ("vie_longueur", "Vie longueur", 0.0f);
+    choix ("vie_evolution", fr ("Vie évolution"), { "Aucune", "2 cycles", "4 cycles", "8 cycles" }, 2);
+    pourcent ("vie_memoire", fr ("Vie mémoire"), 0.0f);
     // Courbes CC (moteur de Biocycles, droz::courbes) : 4 en facade comme macros, jusqu'a 8.
     juce::StringArray familles;
     for (int f = 0; f < droz::courbes::nombreFamilles; ++f)
@@ -455,6 +556,51 @@ void PluginProcessor::appliquerDes (uint32_t demandes)
 }
 
 //==============================================================================
+gen::ReglagesRole PluginProcessor::reglagesRole() const noexcept
+{
+    gen::ReglagesRole r;
+    const auto i = [] (std::atomic<float>* p) { return (int) p->load(); };
+    r.subdivision = i (pSubdivision);
+    r.approche = i (pApproche);
+    r.voix = i (pNappeVoix) > 0 ? i (pNappeVoix) + 2 : 0;
+    r.ouverture = i (pNappeOuverture);
+    r.rejeu = i (pNappeRejeu);
+    r.place = i (pNappePlace);
+    r.quatreSons = i (pAccSons) == 1;
+    r.avecBasse = pAccBasse->load() > 0.5f;
+    r.arpVitesse = i (pArpVitesse);
+    r.arpOctaves = i (pArpOctaves);
+    r.arpGate = pArpGate->load() / 100.0f;
+    r.arpRedemarrage = i (pArpRedemarrage);
+    r.melForme = i (pMelForme);
+    static constexpr int phrases[5] = { 0, 1, 2, 4, 8 };
+    r.melPhrase = phrases[juce::jlimit (0, 4, i (pMelPhrase))];
+    r.melAmbitus = i (pMelAmbitus);
+    r.melOrnements = pMelOrnements->load() / 100.0f;
+    r.melPassage = pMelPassage->load() / 100.0f;
+    r.melLiees = pMelLiees->load() > 0.5f;
+    r.contrePlace = i (pContrePlace);
+    r.contreContraire = pContreContraire->load() / 100.0f;
+    return r;
+}
+
+gen::ReglagesVie PluginProcessor::reglagesVie() const noexcept
+{
+    gen::ReglagesVie v;
+    v.silences = pVieSilences->load() / 100.0f;
+    v.ornements = pVieOrnements->load() / 100.0f;
+    v.tonales = pVieTonales->load() / 100.0f;
+    v.rythme = pVieRythme->load() / 100.0f;
+    v.velocite = pVieVelocite->load() / 100.0f;
+    v.humain = pVieHumain->load() / 100.0f;
+    v.longueur = pVieLongueur->load() / 100.0f;
+    static constexpr int evolutions[4] = { 0, 2, 4, 8 };
+    v.evolution = evolutions[juce::jlimit (0, 3, (int) pVieEvolution->load())];
+    v.memoire = pVieMemoire->load() / 100.0f;
+    return v;
+}
+
+//==============================================================================
 void PluginProcessor::composerMaintenant()
 {
     travailler();
@@ -479,6 +625,8 @@ void PluginProcessor::travailler()
         historique.push_back ({ graine.load(), mutation.load() });
         mutation = mutation.load() + 1;
     }
+    if (g & (1u << (int) Geste::grille))
+        graineGrille = gen::hacher (graineGrille.load() + 0x51ull);
     if ((g & (1u << (int) Geste::revenir)) && ! historique.empty())
     {
         graine = historique.back().first;
@@ -522,9 +670,55 @@ void PluginProcessor::travailler()
     // Boson
     droz::boson::Etat etat {};
     droz::boson::Jeu jeuBoson {};
-    const bool relie = boson.meneurVivant (maintenantMs()) && boson.lire (etat);
+    const bool vivant = boson.meneurVivant (maintenantMs()) && boson.lire (etat);
+    // Grille autonome : Orbiter ecrit sa grille (generateur de progressions de Compost) ; les macros de Cosmogony
+    // (energie, drops, arc, style, snapshots) restent suivies si la case est cochee.
+    const bool autonome = pGrilleSource->load() > 0.5f;
+    const bool macros = ! autonome || pGrilleMacros->load() > 0.5f;
+    ignorerMacros = ! macros;
+    autonomeVue = autonome;
+    if (autonome)
+    {
+        gen::DemandeGrille dg;
+        dg.style = (int) pGrilleStyle->load();
+        dg.tonique = (int) pGrilleTonique->load();
+        dg.rangGamme = (int) pGrilleGamme->load();
+        dg.mesures = (int) pGrilleMesures->load();
+        dg.septiemes = pGrille7e->load() > 0.5f;
+        dg.surprise = pGrilleSurprise->load() / 100.0f;
+        dg.graine = graineGrille.load();
+        uint64_t kg = 0xCBF29CE484222325ull;
+        kg = mel (kg, dg.style);
+        kg = mel (kg, dg.tonique);
+        kg = mel (kg, dg.rangGamme);
+        kg = mel (kg, dg.mesures);
+        kg = mel (kg, dg.septiemes);
+        kg = mel (kg, dg.surprise);
+        kg = mel (kg, dg.graine);
+        if (kg != cleGrille)
+        {
+            gen::Harmonie hg;
+            std::string erreur;
+            bool ok = false;
+            {
+                const gen::LocaleC localeC;
+                ok = gen::genererGrille (gen::base(), dg, hg, erreur);
+            }
+            if (ok)
+                grilleAutonome = hg;
+            else
+            {
+                grilleAutonome = gen::harmonieLocale (dg.tonique, dg.rangGamme);
+                const juce::SpinLock::ScopedLockType lm (verrouVue);
+                message = juce::String::fromUTF8 (erreur.c_str());
+            }
+            cleGrille = kg;
+        }
+    }
+    const bool relie = vivant && macros;
     const bool jeuOk = relie && bosonJeu.lire (jeuBoson);
-    const gen::Harmonie harmonie = relie ? gen::harmonieDe (etat, jeuOk ? &jeuBoson : nullptr) : gen::harmonieLocale();
+    const gen::Harmonie harmonie = autonome ? grilleAutonome
+                                            : (relie ? gen::harmonieDe (etat, jeuOk ? &jeuBoson : nullptr) : gen::harmonieLocale());
     int bus = (int) pBus->load();
     bus = bus <= 0 ? gen::busDefaut (role) : bus - 1;
     const int source = (int) pEnergieSource->load();
@@ -554,6 +748,10 @@ void PluginProcessor::travailler()
     k = mel (k, graine.load());
     k = mel (k, mutation.load());
     k = mel (k, mesures);
+    const auto rg = reglagesRole();
+    k = fnv (k, &rg, sizeof (rg));
+    if (autonome)
+        k = mel (k, cleGrille); // une nouvelle grille autonome reecrit l'idee (son mode et ses accords ont change)
     bool ideeNeuve = false;
     if (k != cleIdee)
     {
@@ -566,6 +764,7 @@ void PluginProcessor::travailler()
         const bool poly = ! gen::monophonique (role);
         d.graine = (poly && mutation.load() > 0) ? gen::hacher (graine.load() ^ mutation.load()) : graine.load();
         d.harmonie = harmonie;
+        d.reglages = rg;
         gen::Idee nouvelle;
         {
             const gen::LocaleC localeC;
@@ -593,6 +792,8 @@ void PluginProcessor::travailler()
     j.style = styleJoue;
     j.kick = (int) pKick->load();
     j.kicks = kicksDerniere.load();
+    j.detail = reglagesVie();
+    j.glide = pGlide->load() > 0.5f && (role == gen::Role::sub || role == gen::Role::basse || role == gen::Role::lead || role == gen::Role::contrechant);
 
     uint64_t contenu = cleHarmonie (harmonie);
     contenu = mel (contenu, cleIdee);
@@ -603,6 +804,8 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, j.kick);
     contenu = mel (contenu, (int) j.style);
     contenu = mel (contenu, j.kicks);
+    contenu = fnv (contenu, &j.detail, sizeof (j.detail));
+    contenu = mel (contenu, j.glide);
     const uint32_t cycleAudio = cycleCourant.load();
     const bool change = contenu != cleTable || ideeNeuve || rappel;
     static thread_local gen::Table calcul; // grosse table : pas sur la pile
@@ -648,6 +851,7 @@ void PluginProcessor::lireVue (Vue& v) const
     v.relie = relieVue.load();
     v.lecture = lectureVue.load();
     v.gele = geleVue.load();
+    v.autonome = autonomeVue.load();
     v.palier = palierVue.load();
     v.style = styleVue.load();
     v.arcMesures = arcVue.load();
@@ -746,7 +950,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 kicksMesure = (uint16_t) (kicksMesure.load() | (1u << gen::seizieme (ev.positionNoires)));
                 continue;
             }
-            if (ev.type != bo::TypeEvenement::commande || ev.source != bo::Source::cosmogony)
+            if (ev.type != bo::TypeEvenement::commande || ev.source != bo::Source::cosmogony || ignorerMacros.load())
                 continue;
             const int gx = ev.valeur, c = (int) ev.extra;
             if (gx < 0 || gx >= nbGalaxies || c < 0 || c >= nbCasesMemoire)
@@ -1040,6 +1244,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
     state.setProperty ("case_choisie", caseChoisie.load(), nullptr);
+    state.setProperty ("graine_grille", juce::String::toHexString ((juce::int64) graineGrille.load()), nullptr);
+    state.setProperty ("piano_gamme", pianoGamme.load(), nullptr);
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
     juce::ValueTree mems ("MEMOIRES");
     for (int i = 0; i < nbMemoires; ++i)
@@ -1078,7 +1284,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return;
     auto state = juce::ValueTree::fromXml (*xml);
     editorWidth = juce::jlimit (640, 2000, static_cast<int> (state.getProperty ("largeur", 1000)));
-    editorHeight = juce::jlimit (448, 1400, static_cast<int> (state.getProperty ("hauteur", 700)));
+    editorHeight = juce::jlimit (560, 1400, static_cast<int> (state.getProperty ("hauteur", 760)));
+    editorWidth = juce::jmax (760, editorWidth.load());
     const auto g = state.getProperty ("graine", juce::String()).toString();
     if (g.isNotEmpty())
         graine = (uint64_t) g.getHexValue64();
@@ -1090,6 +1297,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
     courbesVisibles = juce::jlimit (4, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
     caseChoisie = juce::jlimit (0, nbCasesMemoire - 1, static_cast<int> (state.getProperty ("case_choisie", 0)));
+    const auto gg = state.getProperty ("graine_grille", juce::String()).toString();
+    if (gg.isNotEmpty())
+        graineGrille = (uint64_t) gg.getHexValue64();
+    pianoGamme = static_cast<bool> (state.getProperty ("piano_gamme", true));
     for (int i = 0; i < nbMemoires; ++i)
         ecrireMemoire (i, Memoire {});
     const auto mems = state.getChildWithName ("MEMOIRES");
@@ -1101,7 +1312,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         Memoire m;
         m.pleine = true;
         m.role = juce::jlimit (0, gen::nbRoles - 1, (int) t.getProperty ("role", 1));
-        m.jeu = juce::jlimit (0, 24, (int) t.getProperty ("jeu", 0));
+        m.jeu = juce::jlimit (0, 27, (int) t.getProperty ("jeu", 0));
         m.moteur = juce::jlimit (0, 1, (int) t.getProperty ("moteur", 0));
         m.style = juce::jlimit (0, gen::nbStyles - 1, (int) t.getProperty ("style", 0));
         m.octave = juce::jlimit (-3, 3, (int) t.getProperty ("octave", 0));

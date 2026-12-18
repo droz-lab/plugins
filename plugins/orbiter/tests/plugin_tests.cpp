@@ -2,6 +2,9 @@
 #include "PluginProcessor.h"
 #include <droz/boson.h>
 #include "Base.h"
+#include "PluginEditor.h"
+#include "moteur/Grille.h"
+#include "moteur/Interprete.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -232,6 +235,105 @@ int main()
             std::printf ("  (un autre Cosmogony mene sur cette machine : test sauté)\n");
     }
 
+    // 0.4 : basse en doubles croches (Subdivision) et jeux 16e d'Orbiter
+    {
+        gen::Demande d;
+        d.role = gen::Role::basse;
+        d.jeu = 0; // tenue
+        d.harmonie = gen::harmonieLocale();
+        d.reglages.subdivision = 3;
+        const auto idee = gen::composer (gen::base(), d);
+        bool grille16 = ! idee.notes.empty();
+        for (const auto& n : idee.notes)
+            grille16 = grille16 && std::abs (n.debut * 4.0 - std::round (n.debut * 4.0)) < 1.0e-6;
+        verifier (grille16 && idee.notes.size() >= 32, "subdivision : la tenue rejouee en doubles croches");
+        for (int k = 0; k < 3; ++k)
+        {
+            d.reglages = {};
+            d.jeu = gen::premierJeuOrbiter + k;
+            const auto i16 = gen::composer (gen::base(), d);
+            int nb = 0;
+            bool surGrille = true;
+            for (const auto& n : i16.notes)
+            {
+                ++nb;
+                surGrille = surGrille && std::abs (n.debut * 4.0 - std::round (n.debut * 4.0)) < 1.0e-6;
+            }
+            char texte[96];
+            std::snprintf (texte, sizeof texte, "jeu 16e %d : %d notes sur la grille des doubles croches", k, nb);
+            verifier (surGrille && nb >= 32, texte);
+        }
+    }
+    // 0.4 : reglages de role (arpege a la croche : pas de note entre deux croches)
+    {
+        gen::Demande d;
+        d.role = gen::Role::arpege;
+        d.harmonie = gen::harmonieLocale();
+        d.reglages.arpVitesse = 1;
+        const auto idee = gen::composer (gen::base(), d);
+        bool croches = ! idee.notes.empty();
+        for (const auto& n : idee.notes)
+            croches = croches && std::abs (n.debut * 2.0 - std::round (n.debut * 2.0)) < 1.0e-6;
+        verifier (croches, "arpege : la vitesse 1/8 est suivie");
+    }
+    // 0.4 : grille autonome (generateur de progressions de Compost) et lecture des chiffrages
+    {
+        gen::Harmonie h = gen::harmonieLocale (9, 1);
+        droz::boson::Accord a;
+        verifier (gen::lireChiffrage (h, "VII", a) && a.degre == 7 && a.alteration == 0 && a.qualite == 1, "chiffrage : VII en mineur");
+        verifier (gen::lireChiffrage (h, "bVI", a) && a.degre == 6 && a.alteration == -1, "chiffrage : bVI lu dans le mode");
+        verifier (gen::lireChiffrage (h, "V7", a) && a.degre == 5 && a.qualite == 1 && (a.ajouts & 1), "chiffrage : V7 majeur en mineur");
+        verifier (gen::lireChiffrage (h, "iv", a) && a.degre == 4 && a.qualite == 2, "chiffrage : iv");
+        gen::DemandeGrille dg;
+        dg.mesures = 8;
+        dg.graine = 42;
+        gen::Harmonie g1, g2;
+        std::string e1, e2;
+        bool ok1 = false, ok2 = false;
+        {
+            const gen::LocaleC lc;
+            ok1 = gen::genererGrille (gen::base(), dg, g1, e1);
+            ok2 = gen::genererGrille (gen::base(), dg, g2, e2);
+        }
+        verifier (ok1 && g1.nbCases >= 2 && std::abs (g1.cycle - 32.0) < 1.0e-9, "grille autonome : 8 mesures ecrites");
+        bool pareil = ok2 && g1.nbCases == g2.nbCases;
+        for (int i = 0; pareil && i < g1.nbCases; ++i)
+            pareil = g1.cases[(size_t) i].accord.degre == g2.cases[(size_t) i].accord.degre;
+        verifier (pareil, "grille autonome : meme graine, meme grille");
+
+        PluginProcessor p;
+        p.prepareToPlay (48000.0, 512);
+        regler (p, "grille_source", 1.0f);
+        regler (p, "grille_mesures", 6.0f);
+        p.composerMaintenant();
+        auto v = std::make_unique<PluginProcessor::Vue>();
+        p.lireVue (*v);
+        verifier (v->autonome && std::abs (v->harmonie.cycle - 24.0) < 1.0e-9 && v->table.nb > 0, "grille autonome : Orbiter joue sur sa grille de 6 mesures");
+    }
+    // 0.4 : Vie a 0 = l'idee seule, quelles que soient les doses ; doses a 0 = l'idee seule aussi
+    {
+        gen::Demande d;
+        d.role = gen::Role::lead;
+        d.harmonie = gen::harmonieLocale();
+        const auto idee = gen::composer (gen::base(), d);
+        auto t1 = std::make_unique<gen::Table>(), t2 = std::make_unique<gen::Table>(), t3 = std::make_unique<gen::Table>();
+        gen::Jeu j;
+        j.role = gen::Role::lead;
+        j.energie = 0.9f;
+        j.vie = 0.0f;
+        gen::interpreter (idee, d.harmonie, j, 2, *t1);
+        j.detail.silences = j.detail.tonales = j.detail.rythme = j.detail.ornements = j.detail.velocite = 1.0f;
+        gen::interpreter (idee, d.harmonie, j, 2, *t2);
+        verifier (empreinte (*t1) == empreinte (*t2), "vie 0 : les doses ne changent rien");
+        j.vie = 1.0f;
+        gen::interpreter (idee, d.harmonie, j, 2, *t3);
+        verifier (empreinte (*t1) != empreinte (*t3), "vie 100 : la partie varie");
+        j.detail = {};
+        j.detail.silences = j.detail.tonales = j.detail.rythme = j.detail.ornements = j.detail.velocite = 0.0f;
+        gen::interpreter (idee, d.harmonie, j, 2, *t3);
+        verifier (empreinte (*t1) == empreinte (*t3), "doses a 0 : l'idee seule meme avec Vie a 100");
+    }
+
     // Captures des 4 onglets (ORBITER_CAPTURES=<dossier>) : pour la PR et pour Zomban
     if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
     {
@@ -248,13 +350,45 @@ int main()
                 regler (a, ("c" + juce::String (c + 1) + "_dose").toRawUTF8(), 30.0f + 10.0f * (float) c);
             a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
-            ed->setSize (1000, 700);
+            ed->setSize (1000, 760);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
             juce::File f (juce::String (dossier) + "/orbiter-" + nomsPages[page] + ".png");
             f.deleteFile();
             juce::FileOutputStream out (f);
             juce::PNGImageFormat().writeImageToStream (img, out);
             ed.reset();
+        }
+    }
+
+    if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
+    {
+        // 0.4 : roles, piano roll chromatique, tiroirs Vie et Grille
+        struct Vue04 { const char* nom; int role; bool chromatique; int tiroir; bool autonome; };
+        static const Vue04 vues[] = { { "lead-gamme", 6, false, 0, false }, { "basse-chromatique", 1, true, 0, false },
+                                      { "arpege", 5, false, 0, false }, { "pad", 3, true, 0, false },
+                                      { "tiroir-vie", 1, false, 1, false }, { "tiroir-grille", 4, false, 2, true } };
+        for (const auto& vu : vues)
+        {
+            PluginProcessor a;
+            a.prepareToPlay (48000.0, 512);
+            regler (a, "role", (float) vu.role);
+            regler (a, "grille_source", vu.autonome ? 1.0f : 0.0f);
+            if (vu.role == 1)
+            {
+                regler (a, "jeu", (float) gen::premierJeuOrbiter + 2.0f);
+                regler (a, "kick", 2.0f);
+            }
+            a.pianoGamme = ! vu.chromatique;
+            a.composerMaintenant();
+            std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
+            ed->setSize (1000, 760);
+            if (auto* pe = dynamic_cast<PluginEditor*> (ed.get()))
+                pe->ouvrirTiroir (vu.tiroir);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f (juce::String (dossier) + "/orbiter-04-" + vu.nom + ".png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
         }
     }
 
