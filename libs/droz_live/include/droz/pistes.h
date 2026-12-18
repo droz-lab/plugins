@@ -47,27 +47,34 @@ public:
     Pistes (const Pistes&) = delete;
     Pistes& operator= (const Pistes&) = delete;
 
-    /** Inscrit (ou renomme) la piste d'une instance. A refaire environ toutes les 5 s (une case muette depuis 30 s est
-        reprise). Nom coupe a 63 octets sans casser un caractere UTF-8. Faux si tout est plein. */
+    /** Inscrit (ou renomme) la piste d'une instance : au chargement et a chaque updateTrackProperties suffit. Case libre,
+        sinon la plus ancienne inscription est reprise. Nom coupe a 63 octets sans casser un caractere UTF-8. */
     bool poser (uint64_t instance, Source source, const char* nom, uint64_t maintenantMs) noexcept
     {
         instance &= 0xffffffffffffull;
         if (instance == 0)
             return false;
         CasePiste* c = trouver (instance);
-        if (c == nullptr)
+        // une case libre, sinon la plus ancienne inscription (un plugin qui a plante sans quitter)
+        for (int essai = 0; c == nullptr && essai < 4; ++essai)
+        {
+            CasePiste* vieille = nullptr;
             for (auto& x : seg->cases)
             {
-                const uint64_t vu = x.vuMs.load (std::memory_order_acquire);
-                uint64_t attendu = x.instance.load();
-                if (attendu != 0 && maintenantMs < vu + 30000)
-                    continue;
-                if (x.instance.compare_exchange_strong (attendu, instance, std::memory_order_acq_rel))
+                if (x.instance.load (std::memory_order_acquire) == 0)
                 {
-                    c = &x;
+                    vieille = &x;
                     break;
                 }
+                if (vieille == nullptr || x.vuMs.load() < vieille->vuMs.load())
+                    vieille = &x;
             }
+            if (vieille == nullptr)
+                break;
+            uint64_t attendu = vieille->instance.load();
+            if (vieille->instance.compare_exchange_strong (attendu, instance, std::memory_order_acq_rel))
+                c = vieille;
+        }
         if (c == nullptr)
             return false;
         const uint32_t n = c->seq.load (std::memory_order_relaxed);
