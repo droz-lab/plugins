@@ -193,6 +193,8 @@ Commandes MIDI : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snap
 Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat
 actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.
 
+- Bibliothèque de presets commune (0.4.1, menu du bouton du live) : « Bibliothèque de presets… » ouvre le navigateur commun des plugins Droz. Motifs › Harmonie = la grille affichée, en degrés (lisible par Orbiter) ; Réglages › Trajectoire (montée, respiration, intensité, quantification, arc) et Jeu (énergie, groove, styles, effet). « Emporter les presets dans ce live » copie dans `<live>/Bibliothèque` tous les presets cités par les fichiers du live (docs/BIBLIOTHEQUE.md).
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet (pas d'audio) ; l'etat reste publie.

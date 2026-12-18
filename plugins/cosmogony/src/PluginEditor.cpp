@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Presets.h"
 #include "StylesDS.h"
 
 #include <droz/univers.h>
@@ -2071,6 +2072,9 @@ void Contenu::menuLive()
     m.addSeparator();
     m.addItem (4, fr ("Choisir le dossier des lives (disque, clé USB)…"));
     m.addItem (5, fr ("Montrer le dossier du live"));
+    m.addSeparator();
+    m.addItem (6, fr ("Bibliothèque de presets…"));
+    m.addItem (7, fr ("Emporter les presets dans ce live"));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (liveB), [this, lives] (int r) {
         juce::String erreur;
         if (r == 1)
@@ -2108,10 +2112,30 @@ void Contenu::menuLive()
         }
         else if (r == 5)
             processor.dossierLiveCosmogony().getParentDirectory().revealToUser();
+        else if (r == 6)
+            ouvrirBibliotheque();
+        else if (r == 7)
+        {
+            processor.enregistrerLive (erreur);
+            etat = cosmo_presets::emporterLeLive();
+            repaint();
+        }
         if (erreur.isNotEmpty())
             etat = erreur;
         remplirGalaxies();
     });
+}
+
+void Contenu::ouvrirBibliotheque()
+{
+    juce::Component::SafePointer<Contenu> moi (this);
+    presetsDroz.ouvrir (*this, cosmo_presets::client (processor, [moi] (const juce::String& m) {
+                             if (moi == nullptr)
+                                 return;
+                             moi->etat = m;
+                             moi->repaint();
+                         }),
+                         1, droz::biblio::sc::harmonie);
 }
 
 void Contenu::montrerEcoutent()

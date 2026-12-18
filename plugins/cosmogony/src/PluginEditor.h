@@ -1,5 +1,7 @@
 #pragma once
 
+#include <droz/bibliotheque_ui.h>
+
 #include "PluginProcessor.h"
 
 #include <droz/bouton_drop.h>
@@ -278,6 +280,8 @@ private:
     // Barre du haut
     cosmoui::Cases quantif;
     Bouton liveB, ecoutentB, journalB, annulerToutB, refaireB;
+    droz::ui::FenetreBibliotheque presetsDroz; // bibliotheque de presets commune (Harmonie, Trajectoire, Jeu)
+    void ouvrirBibliotheque();
     droz::boson::Lien bosonUI;
     uint32_t curseurBoson = 0;
     droz::boson::Presences presences;

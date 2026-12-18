@@ -118,3 +118,6 @@
   Compost ; un seul calcul a la fois avec Generer (meme verrou).
 - Fin en drop : bouton retire, le parametre arc_drop n'agit plus (un vieux projet allume ne lance plus de drops).
 - Tests : bibliotheque triee avec familles, en-tete replie garde, drop en montee ; captures si COSMO_CAPTURES=<dossier>.
+- 0.4.1 (2026-12-18) : bibliotheque de presets commune (PR commun #265). Menu du live : Bibliotheque de presets
+  (Harmonie = grille affichee, Trajectoire, Jeu) et Emporter (lit tous les fichiers du live, cherche les @id, copie).
+  Pas de bouton en facade ; plus tard, « mes presets » dans Choisir.
