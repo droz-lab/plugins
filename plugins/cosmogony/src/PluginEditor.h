@@ -280,7 +280,7 @@ private:
     // Barre du haut
     cosmoui::Cases quantif;
     Bouton liveB, ecoutentB, journalB, annulerToutB, refaireB;
-    droz::ui::FenetreBibliotheque bibliotheque; // bibliotheque de presets commune (Harmonie, Trajectoire, Jeu)
+    droz::ui::FenetreBibliotheque presetsDroz; // bibliotheque de presets commune (Harmonie, Trajectoire, Jeu)
     void ouvrirBibliotheque();
     droz::boson::Lien bosonUI;
     uint32_t curseurBoson = 0;

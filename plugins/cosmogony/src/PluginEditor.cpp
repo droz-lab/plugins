@@ -2129,7 +2129,7 @@ void Contenu::menuLive()
 void Contenu::ouvrirBibliotheque()
 {
     juce::Component::SafePointer<Contenu> moi (this);
-    bibliotheque.ouvrir (*this, cosmo_presets::client (processor, [moi] (const juce::String& m) {
+    presetsDroz.ouvrir (*this, cosmo_presets::client (processor, [moi] (const juce::String& m) {
                              if (moi == nullptr)
                                  return;
                              moi->etat = m;
