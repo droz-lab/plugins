@@ -1,4 +1,5 @@
 // Tests de droz_live : aucun framework, un executable qui renvoie 0 si tout passe.
+#include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/courbes/courbe.h>
 #include <droz/jeu.h>
@@ -12,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <thread>
@@ -347,6 +349,154 @@ int main()
         b::Evenement e;
         l.envoyer (b::commandeSnapshot (b::Commande::snapshotGarde, 1, 4, 0.0));
         VERIFIE (l.recevoir (curseur, e) && e.note == (uint8_t) b::Commande::snapshotGarde && (int) e.extra == 4);
+    }
+
+
+    // --- Bibliotheque de presets ---
+    {
+        namespace bi = droz::biblio;
+        namespace fs = std::filesystem;
+        const auto tmp = fs::temp_directory_path() / ("droz_biblio_" + bi::nouvelId());
+        poserVariable ("DROZ_DONNEES", tmp.string());
+        VERIFIE (bi::racine() == tmp / "Bibliotheque");
+
+        // Texte : aller-retour, contenu multi-lignes garde tel quel.
+        bi::Preset p;
+        p.type = bi::Type::motifs;
+        p.sousCat = bi::sc::rythme;
+        p.nom = "Dub techno \xc3\xa9t\xc3\xa9 / 1";
+        p.plugin = "drum-sequencer";
+        p.format = bi::format::rythme;
+        p.etiquettes = { "dub techno", "kick,snare", " 4 mesures " };
+        p.etoiles = 5;
+        p.contenu = "ligne 1\n---\nligne 3\n";
+        auto t = bi::lireTexte (bi::ecrireTexte (p));
+        VERIFIE (! t); // pas d'id : refuse
+        VERIFIE (bi::enregistrer (p) && ! p.id.empty() && p.cree > 0 && fs::exists (p.fichier));
+        t = bi::lireTexte (bi::ecrireTexte (p));
+        VERIFIE (t && t->contenu == p.contenu && t->nom == p.nom && t->etoiles == 3 && t->etiquettes.size() == 3
+                 && t->etiquettes[1] == "kick snare" && t->etiquettes[2] == "4 mesures");
+        VERIFIE (p.fichier.parent_path() == tmp / "Bibliotheque" / "Motifs" / "Rythme");
+        VERIFIE (! bi::lireTexte ("n'importe quoi"));
+
+        // Recherche sans casse ni accents, filtre par type et etiquette.
+        bi::Filtre f;
+        f.texte = "ETE dub";
+        VERIFIE (bi::chercher (f).size() == 1);
+        f.type = bi::Type::reglages;
+        VERIFIE (bi::chercher (f).empty());
+        bi::Filtre g;
+        g.etiquettes = { "Dub Techno" };
+        VERIFIE (bi::chercher (g).size() == 1);
+        VERIFIE (bi::pli ("\xc3\x89volution \xc3\x80 C\xc5\x93ur") == "evolution a coeur");
+
+        // A trier : capture, invisible hors de son onglet, puis rangee.
+        auto c = bi::capturer (bi::Type::motifs, bi::sc::courbe, "courbes", bi::format::courbe, "points=0,0", { "jam" });
+        VERIFIE (c && c->aTrier && c->fichier.parent_path() == tmp / "Bibliotheque" / "A trier");
+        bi::Filtre tous;
+        VERIFIE (bi::chercher (tous).size() == 1);
+        bi::Filtre at;
+        at.aTrierSeulement = true;
+        VERIFIE (bi::chercher (at).size() == 1);
+        VERIFIE (bi::ranger (c->id));
+        VERIFIE (bi::chercher (at).empty() && bi::chercher (tous).size() == 2);
+        VERIFIE (bi::trouver (c->id)->fichier.parent_path() == tmp / "Bibliotheque" / "Motifs" / "Courbe");
+        VERIFIE (bi::renommer (c->id, "Respiration") && bi::trouver (c->id)->nom == "Respiration");
+        VERIFIE (bi::noter (c->id, 2) && bi::trouver (c->id)->etoiles == 2 && bi::chercher (tous).front().id == p.id); // les etoiles d abord (p : 3)
+
+        // Usine : lecture seule, prioritaire, jamais ecrite.
+        bi::Preset u;
+        u.id = "00000000000000aa";
+        u.type = bi::Type::reglages;
+        u.sousCat = bi::sc::jeu;
+        u.nom = "Usine";
+        bi::ajouterUsine (u);
+        VERIFIE (bi::trouver (u.id) && bi::trouver (u.id)->lectureSeule());
+        auto u2 = *bi::trouver (u.id);
+        VERIFIE (! bi::enregistrer (u2));
+
+        // Refs : lien, retouches, fige ; Emporter puis original supprime.
+        bi::Ref r;
+        r.id = p.id;
+        r.retouches = "swing=62|a@b\nc";
+        const auto ligne = bi::ecrireRef (r);
+        VERIFIE (ligne.find ('\n') == std::string::npos);
+        auto r2 = bi::lireRef (ligne);
+        VERIFIE (r2.id == p.id && r2.retouches == r.retouches && ! r2.fige);
+        auto rf = bi::figer (r);
+        auto rf2 = bi::lireRef (bi::ecrireRef (rf));
+        VERIFIE (rf2.fige && bi::resoudre (rf2) && bi::resoudre (rf2)->contenu == p.contenu);
+        VERIFIE (bi::idsCites ("etat " + bi::ecrireRef (r) + " et @" + c->id + " @123") == (std::vector<std::string> { p.id, c->id }));
+
+        bi::Kit k;
+        k.ids = { p.id, c->id };
+        k.plugin = "etat\n---\ncomplet";
+        bi::Preset kp;
+        kp.type = bi::Type::kit;
+        kp.sousCat = bi::sc::kit;
+        kp.nom = "Kit";
+        kp.contenu = bi::ecrireKit (k);
+        VERIFIE (bi::enregistrer (kp) && bi::lireKit (kp.contenu).ids.size() == 2 && bi::lireKit (kp.contenu).plugin == k.plugin);
+        const auto bilan = bi::emporter ({ kp.id, "ffffffffffffffff" });
+        VERIFIE (bilan.copies == 3 && bilan.manquants.size() == 1);
+        VERIFIE (bi::supprimer (p.id) && bi::trouver (p.id) && bi::trouver (p.id)->contenu == p.contenu); // copie du live
+        VERIFIE (bi::resoudre (r) && bi::resoudre (r)->contenu == p.contenu);
+
+        // Cadenas.
+        auto cad = bi::Cadenas::depuisTexte ("rMs");
+        VERIFIE (cad.bloque (bi::Type::motifs) && ! cad.bloque (bi::Type::reglages));
+        cad.basculer (bi::Type::sons);
+        VERIFIE (cad.texte() == "rMS");
+
+        // Contenus neutres.
+        droz::courbes::Courbe cb;
+        cb.ajouter (0.0f, 0.2f, 0.5f, droz::courbes::Segment::s);
+        cb.ajouter (0.5f, 0.9f);
+        cb.ajouter (0.75f, 0.1f, -0.3f, droz::courbes::Segment::marche);
+        droz::courbes::Courbe cb2;
+        double longueur = 0;
+        std::string fam;
+        VERIFIE (bi::lireCourbe (bi::ecrireCourbe (cb, 8.0, "Chaos"), cb2, longueur, &fam) && cb2.memeForme (cb) && longueur == 8.0 && fam == "Chaos");
+        VERIFIE (bi::lireFaisceau (bi::ecrireFaisceau ({ "points=0,1\n", "a|b" })).size() == 2);
+
+        bi::Rythme ry;
+        ry.pistes.push_back ({ "kick", 36, { 127, 0, 0, 0, 100, 0, 0, 0 }, {} });
+        ry.pistes.push_back ({ "hat", 42, { 0, 0, 80, 0 }, { 100, 100, 50, 100 } });
+        bi::Rythme ry2;
+        VERIFIE (bi::lireRythme (bi::ecrireRythme (ry), ry2) && ry2.pistes.size() == 2 && ry2.pistes[0].velocites == ry.pistes[0].velocites
+                 && ry2.pistes[1].probabilites[2] == 50 && ry2.pistes[0].probabilites.empty() && ry2.pistes[1].note == 42);
+
+        std::vector<droz::boson::Accord> gr (3);
+        gr[1].degre = 6;
+        gr[1].alteration = -1;
+        gr[1].ajouts = 1;
+        gr[2].tenu = 1;
+        gr[2].duree = 8;
+        std::vector<droz::boson::Accord> gr2;
+        VERIFIE (bi::lireHarmonie (bi::ecrireHarmonie (gr), gr2) && gr2.size() == 3 && gr2[1].degre == 6 && gr2[1].alteration == -1
+                 && gr2[2].tenu == 1 && gr2[2].duree == 8);
+
+        const auto ext = bi::avecExtension (bi::ecrireRythme (ry), "drum-sequencer", "AAAA=\nB|C");
+        VERIFIE (bi::lireExtension (ext, "drum-sequencer") == "AAAA=\nB|C" && bi::lireExtension (ext, "orbiter").empty()
+                 && bi::lireRythme (ext, ry2) && ry2.pistes.size() == 2);
+
+        bi::Phrase ph;
+        ph.longueur = 32;
+        ph.notes = { { 0, 2, 0, 100 }, { 4, 1, -5, 90 } };
+        ph.fonctions = "tierce;octave=0\n";
+        bi::Phrase ph2;
+        VERIFIE (bi::lirePhrase (bi::ecrirePhrase (ph), ph2) && ph2.notes.size() == 2 && ph2.notes[1].hauteur == -5 && ph2.fonctions == ph.fonctions);
+
+        bi::FicheSon fs1;
+        fs1.synthe = "Analog Lab V";
+        fs1.msb = 2;
+        fs1.programme = 17;
+        bi::FicheSon fs2;
+        VERIFIE (bi::lireFiche (bi::ecrireFiche (fs1), fs2) && fs2.synthe == "Analog Lab V" && fs2.msb == 2 && fs2.lsb == -1 && fs2.programme == 17);
+
+        bi::viderUsine();
+        std::error_code ec;
+        fs::remove_all (tmp, ec);
     }
 
     if (echecs == 0)
