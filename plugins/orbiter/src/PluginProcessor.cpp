@@ -142,6 +142,7 @@ PluginProcessor::PluginProcessor()
 
 PluginProcessor::~PluginProcessor()
 {
+    pistes.quitter (instance);
     atelier->stopThread (2000);
 }
 
@@ -654,6 +655,33 @@ void PluginProcessor::lireVue (Vue& v) const
 }
 
 //==============================================================================
+void PluginProcessor::publierNote (int note, int force, double positionNoires) noexcept
+{
+    // Cosmogony montre les notes de chaque Orbiter dans sa grille vivante (evenement Boson note, 18/12)
+    boson.envoyer (droz::boson::noteJouee (droz::boson::Source::orbiter, instance, note, force, positionNoires));
+}
+
+void PluginProcessor::updateTrackProperties (const TrackProperties& p)
+{
+    // Nom de la piste de l'hote : Qui ecoute de Cosmogony (zone Pistes). Hors fil audio.
+    {
+        const juce::SpinLock::ScopedLockType l (verrouNomPiste);
+        nomPiste = p.name.value_or (juce::String());
+    }
+    poserNomPiste();
+}
+
+void PluginProcessor::poserNomPiste()
+{
+    juce::String n;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouNomPiste);
+        n = nomPiste;
+    }
+    if (n.isNotEmpty())
+        pistes.poser (instance, droz::boson::Source::orbiter, n.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter());
+}
+
 void PluginProcessor::ecouteNote (int note, int force, bool on) noexcept
 {
     if (on)
@@ -780,6 +808,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             {
                 sortie.addEvent (juce::MidiMessage::noteOff (dernierCanal, k), pos);
                 ecouteNote (k, 0, false);
+                publierNote (k, 0, noiresBloc);
                 actives[(size_t) k] = {};
             }
     };
@@ -799,6 +828,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             lecture = pos->getIsPlaying();
             ppq = pos->getPpqPosition().orFallback (0.0);
+            noiresBloc = ppq;
             bpm = pos->getBpm().orFallback (120.0);
         }
     lectureVue = lecture;
@@ -855,6 +885,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 {
                     sortie.addEvent (juce::MidiMessage::noteOff (canal, k), echantillon (std::max (a, x.fin)));
                     ecouteNote (k, 0, false);
+                    publierNote (k, 0, std::max (a, x.fin));
                     x = {};
                 }
             }
@@ -883,9 +914,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                         {
                             sortie.addEvent (juce::MidiMessage::noteOff (canal, h), s);
                             ecouteNote (h, 0, false);
+                            publierNote (h, 0, tr);
                         }
                         sortie.addEvent (juce::MidiMessage::noteOn (canal, h, (juce::uint8) no.force), s);
                         ecouteNote (h, no.force, true);
+                        publierNote (h, no.force, tr);
                         x.note = (int8_t) h;
                         x.fin = tr + (no.fin - no.debut);
                     }
@@ -898,6 +931,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 {
                     sortie.addEvent (juce::MidiMessage::noteOff (canal, k), echantillon (std::max (a, x.fin)));
                     ecouteNote (k, 0, false);
+                    publierNote (k, 0, std::max (a, x.fin));
                     x = {};
                 }
             }
