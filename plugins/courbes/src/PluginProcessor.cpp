@@ -2394,6 +2394,13 @@ juce::AudioProcessorEditor* PluginProcessor::createEditor()
 }
 
 //==============================================================================
+void PluginProcessor::updateTrackProperties (const TrackProperties& p)
+{
+    // Hors fil audio (hote) : le nom de la piste pour Qui ecoute de Cosmogony
+    if (const auto nom = p.name.value_or (juce::String()); nom.isNotEmpty())
+        nomPiste.zone.poser (instanceBoson, droz::boson::Source::biocycles, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter());
+}
+
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto etat = ecrireEtat (false);
