@@ -7,6 +7,7 @@
 #include "moteur/Courbes.h"
 #include "moteur/Drop.h"
 
+#include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
 #include <droz/jeu.h>
@@ -116,23 +117,23 @@ public:
 
     /** Bibliotheque sur le poste (dossier Droz/Drum Sequencer) : mes styles (melanges) et mes patterns. */
     static juce::File dossierBibliotheque();
-    struct MonStyle
-    {
-        juce::String nom;
-        int style = 0, groupes[3] { -1, -1, -1 };
-    };
-    std::vector<MonStyle> mesStyles() const;
-    void enregistrerMonStyle (const juce::String& nom);
-    void appliquerMonStyle (const MonStyle& m);
-    void supprimerMonStyle (int i);
-    struct MonPattern
-    {
-        juce::String nom, date;
-    };
-    std::vector<MonPattern> mesPatterns() const;
-    void enregistrerPattern (const juce::String& nom); // meme nom : remplace
-    bool chargerPattern (int i);
-    void supprimerPattern (int i);
+    //== Bibliotheque de presets commune (src/Presets.cpp, docs/BIBLIOTHEQUE.md) ===========================
+    /** Le pattern complet (valeurs, pas ecrits, styles par groupe, courbes) en base64, sans les sons des pistes. */
+    std::string presetPattern() const;
+    /** Charge un pattern ; les sons des pistes (notes, sortie de la hauteur, solo) restent ceux de la piste. */
+    bool chargerPresetPattern (const std::string& base64);
+    /** Les sons des pistes : note MIDI, sortie de la hauteur (notes ou CC), CC et amplitude de hauteur. */
+    std::string presetSons() const;
+    bool chargerPresetSons (const std::string& texte);
+    /** Les pas de la partie A, a plat (velocite, probabilite), par note MIDI : le rythme neutre lisible par tous. */
+    droz::biblio::Rythme rythmeNeutre() const;
+    /** Cadenas R M S : un chargement ou une memoire ne change pas les types verrouilles. Garde dans le projet. */
+    droz::biblio::Cadenas cadenas;
+    /** Le dernier preset charge par type (refs "@id") : une memoire rangee les cite, et les emporte dans le live. */
+    std::array<std::string, droz::biblio::nombreTypes> refsCourantes;
+    void noterRef (const droz::biblio::Preset& p);
+    /** La memoire `cible` vue a travers les cadenas (ce qui est verrouille reste comme maintenant). */
+    dds::Instantane aTraversCadenas (const dds::Instantane& cible) const;
     /** Nouveau pattern : grille vide (pistes non verrouillees, A et B), a dessiner. */
     void grilleVide();
     /** Completer (completeGrid du prototype) : lit la grille, prend le style le plus proche, garde les pistes dessinees,
@@ -272,6 +273,7 @@ public:
         std::unique_ptr<dds::Instantane> contenu; // alloue au premier rangement (26 banques x 16 : on ne reserve que le necessaire)
         juce::String nom;  // par defaut : le style au moment du rangement
         int couleur = 0;   // rang dans la palette des memoires
+        std::string refs;  // presets de la bibliotheque cites (refs "@id" separees par des espaces)
     };
     static constexpr int nbBanques = 26, nbMemoires = 16 * nbBanques; // banques A a Z, 16 pads chacune
     std::atomic<int> banquesVisibles { 4 };                            // A a D au depart, bouton + jusqu'a Z

@@ -88,3 +88,5 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 - Arc qui finit en drop : desactive dans tempsDe (`false &&`), parametre `arc_drop` garde pour l'etat.
 - Memoires : le rappel garde note, sortie de hauteur, CC et plage de la piste (bug « note MIDI pas deselectionnable »). A confirmer avec Zomban que c'etait bien ce bug.
 - Interface : RND quantifie par l'interface (rndArme, execute au changement de mesure ou sur le dernier pas), BoutonDrop commun (dropPhase 0-4), selection multipiste dans Grille (CasePas / ecrireCases, une annulation), croix des mesures dans Contenu (croixMesure).
+
+0.17.0 (2026-12-18, fil presets) : Mes patterns et Mes styles remplacés par la bibliothèque commune (libs/droz_live bibliotheque.h, navigateur droz::ui::FenetreBibliotheque). src/Presets.h (ce que le DS écrit et lit) et src/Presets.cpp (pattern = Instantane en base64, rythme neutre tiré de l'export MIDI partie A, fiche son, cadenas). Zomban n'avait aucun preset enregistré : pas de conversion des anciens fichiers. Une mémoire garde les références des presets chargés (propriété refs). Test : testBibliotheque.

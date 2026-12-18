@@ -589,27 +589,22 @@ void testCourbes()
 
 void testBibliotheque()
 {
-    // Style par groupe, mes patterns, mes styles : enregistrer puis recharger rend exactement le meme jeu.
+    // Style par groupe et presets de la bibliotheque commune : un pattern enregistre puis recharge rend exactement
+    // le meme jeu ; il ne touche pas aux sons ; le cadenas des reglages les garde ; une fiche son revient.
     const int64_t mesure = 96000;
     Banc b;
     b.plugin->choisirStyle (3);
     b.plugin->reglerStyleGroupe (1, 10);
     verifier (b.plugin->styleGroupe (1) == 10 && b.plugin->styleGroupe (0) == -1, "groupes : style des hats change seul");
-    const auto nom = juce::String ("essai-") + juce::String (juce::Time::currentTimeMillis());
-    const auto nbAvant = b.plugin->mesPatterns().size();
-    b.plugin->enregistrerPattern (nom);
-    verifier (b.plugin->mesPatterns().size() == nbAvant + 1, "patterns : enregistre");
+    const auto pattern = b.plugin->presetPattern();
+    verifier (! pattern.empty(), "bibliotheque : pattern ecrit");
     b.jouer (mesure * 4);
     const auto ref = b.onsEntre (0, 4 * mesure);
     b.plugin->choisirStyle (7);
     b.plugin->muter();
-    int i = -1;
-    const auto pats = b.plugin->mesPatterns();
-    for (size_t k = 0; k < pats.size(); ++k)
-        if (pats[k].nom == nom)
-            i = (int) k;
-    verifier (i >= 0 && b.plugin->chargerPattern (i), "patterns : recharge");
-    verifier (b.plugin->styleGroupe (1) == 10, "patterns : le style des groupes revient");
+    verifier (b.plugin->chargerPresetPattern (pattern), "bibliotheque : pattern recharge");
+    verifier (b.plugin->styleGroupe (1) == 10, "bibliotheque : le style des groupes revient");
+    verifier (! b.plugin->chargerPresetPattern ("pas du base64 valable"), "bibliotheque : preset illisible refuse sans planter");
     b.plugin->synchroniser();
     Banc c;
     c.plugin->setStateInformation (nullptr, 0);
@@ -617,21 +612,36 @@ void testBibliotheque()
     b.plugin->getStateInformation (etat);
     c.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
     c.jouer (mesure * 4);
-    verifier (c.onsEntre (0, 4 * mesure) == ref, "patterns : le pattern recharge joue pareil");
-    b.plugin->supprimerPattern (i);
-    verifier (b.plugin->mesPatterns().size() == nbAvant, "patterns : supprime");
+    verifier (c.onsEntre (0, 4 * mesure) == ref, "bibliotheque : le pattern recharge joue pareil");
 
-    const auto nbS = b.plugin->mesStyles().size();
-    b.plugin->enregistrerMonStyle (nom);
-    b.plugin->reglerStyleGroupe (1, -1);
-    b.plugin->choisirStyle (0);
-    const auto st = b.plugin->mesStyles();
-    verifier (st.size() == nbS + 1 && st.back().style == 3 && st.back().groupes[1] == 10, "mes styles : enregistre");
-    b.plugin->appliquerMonStyle (st.back());
-    verifier (static_cast<int> (b.plugin->apvts.getRawParameterValue ("style")->load()) == 3 && b.plugin->styleGroupe (1) == 10,
-              "mes styles : applique");
-    b.plugin->supprimerMonStyle ((int) st.size() - 1);
-    verifier (b.plugin->mesStyles().size() == nbS, "mes styles : supprime");
+    // format neutre : des pistes et des pas
+    const auto r = b.plugin->rythmeNeutre();
+    verifier (! r.pistes.empty() && r.pasParTemps * r.tempsParMesure == (int) r.pistes.front().velocites.size(),
+              "bibliotheque : rythme neutre lisible par les autres plugins");
+    droz::biblio::Rythme relu;
+    verifier (droz::biblio::lireRythme (droz::biblio::ecrireRythme (r), relu) && relu.pistes.size() == r.pistes.size(),
+              "bibliotheque : rythme neutre relu");
+
+    // fiche son : les notes des pistes
+    const auto sons = b.plugin->presetSons();
+    auto* swing = b.plugin->apvts.getParameter ("swing");
+    Banc d;
+    verifier (d.plugin->chargerPresetSons (sons) && d.plugin->presetSons() == sons, "bibliotheque : fiche son rechargee");
+    verifier (! d.plugin->chargerPresetSons ("rien=1"), "bibliotheque : fiche son vide refusee");
+
+    // cadenas des reglages : le swing d'avant reste
+    if (swing != nullptr)
+    {
+        swing->setValueNotifyingHost (0.0f);
+        const auto sansSwing = b.plugin->presetPattern();
+        swing->setValueNotifyingHost (0.8f);
+        b.plugin->cadenas.reglages = true;
+        b.plugin->chargerPresetPattern (sansSwing);
+        verifier (swing->getValue() > 0.7f, "bibliotheque : cadenas R garde les reglages");
+        b.plugin->cadenas.reglages = false;
+        b.plugin->chargerPresetPattern (sansSwing);
+        verifier (swing->getValue() < 0.1f, "bibliotheque : sans cadenas, les reglages du preset reviennent");
+    }
 }
 
 void testPistesAjoutees()

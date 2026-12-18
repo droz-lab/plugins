@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Presets.h"
 #include "moteur/Courbes.h"
 
 namespace colours = droz::ui::colours;
@@ -3752,7 +3753,7 @@ Contenu::Contenu (PluginProcessor& p)
     };
     addAndMakeVisible (courbesVisB);
     patternsB.setButtonText ("Patterns");
-    patternsB.setTooltip (fr ("Mes patterns : enregistrer la grille (A et B, forme, mesure, fills, courbes, gestes) et la recharger. Ne touche pas aux sons. Mes styles : un mélange de styles par groupe."));
+    patternsB.setTooltip (fr ("Patterns : la bibliothèque de presets Droz (patterns, réglages de jeu, trajectoire, règles, sons, kits), la capture du jam dans « À trier », une grille vide ou complétée."));
     patternsB.onClick = [this] { menuPatterns(); };
     addAndMakeVisible (patternsB);
     exportB.setButtonText ("Export MIDI");
@@ -4353,38 +4354,17 @@ void Contenu::demanderNom (const juce::String& titre, std::function<void (juce::
 
 void Contenu::menuPatterns()
 {
-    const auto pats = processor.mesPatterns();
-    const auto sty = processor.mesStyles();
-    juce::PopupMenu m, supP, supS;
-    m.addSectionHeader (fr ("Mes patterns"));
+    juce::PopupMenu m;
+    m.addItem (1, fr ("Bibliothèque de presets…"));
+    m.addItem (2, fr ("Capturer ce pattern (« À trier »)"));
+    m.addSeparator();
     m.addItem (5, fr ("Nouveau pattern (grille vide, à dessiner)"));
     m.addItem (6, fr ("Compléter ma grille (garde mes pistes, complète dans le style le plus proche)"));
-    m.addSeparator();
-    m.addItem (1, fr ("Enregistrer ce pattern…"));
-    for (size_t i = 0; i < pats.size(); ++i)
-    {
-        m.addItem (1000 + (int) i, pats[i].nom);
-        supP.addItem (2000 + (int) i, pats[i].nom);
-    }
-    if (! pats.empty())
-        m.addSubMenu (fr ("Supprimer un pattern"), supP);
-    m.addSeparator();
-    m.addSectionHeader (fr ("Mes styles (un style par groupe)"));
-    m.addItem (2, fr ("Enregistrer ce mélange…"));
-    for (size_t i = 0; i < sty.size(); ++i)
-    {
-        m.addItem (3000 + (int) i, sty[i].nom);
-        supS.addItem (4000 + (int) i, sty[i].nom);
-    }
-    if (! sty.empty())
-        m.addSubMenu (fr ("Supprimer un style"), supS);
-    m.addSeparator();
-    m.addItem (3, fr ("Ouvrir le dossier"));
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&patternsB), [this, sty] (int r) {
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&patternsB), [this] (int r) {
         if (r == 1)
-            demanderNom (fr ("Enregistrer ce pattern"), [this] (juce::String n) { processor.enregistrerPattern (n); });
+            ouvrirBibliotheque();
         else if (r == 2)
-            demanderNom (fr ("Enregistrer ce mélange de styles"), [this] (juce::String n) { processor.enregistrerMonStyle (n); });
+            message (ds_presets::capturer (processor));
         else if (r == 5)
         {
             processor.grilleVide();
@@ -4396,20 +4376,23 @@ void Contenu::menuPatterns()
             message (lu.isEmpty() ? fr ("Dessine d'abord quelques notes, puis Compléter.")
                                   : fr ("Complété dans l'esprit de ") + lu + fr (". Tes pistes dessinées sont gardées ; B reprend tes pistes de A ; variations et fills tirés."));
         }
-        else if (r == 3)
-            { const auto d = PluginProcessor::dossierBibliotheque(); d.createDirectory(); d.startAsProcess(); }
-        else if (r >= 4000)
-            processor.supprimerMonStyle (r - 4000);
-        else if (r >= 3000)
-            processor.appliquerMonStyle (sty[(size_t) (r - 3000)]);
-        else if (r >= 2000)
-            processor.supprimerPattern (r - 2000);
-        else if (r >= 1000)
-            processor.chargerPattern (r - 1000);
         majBoutons();
         grille.repaint();
         repaint();
     });
+}
+
+void Contenu::ouvrirBibliotheque()
+{
+    juce::Component::SafePointer<Contenu> moi (this);
+    bibliotheque.ouvrir (*this, ds_presets::client (processor, [moi] (const juce::String& t) {
+                             if (moi == nullptr)
+                                 return;
+                             moi->message (t);
+                             moi->majBoutons();
+                             moi->grille.repaint();
+                         }),
+                         1, droz::biblio::sc::rythme);
 }
 
 void Contenu::resized()
