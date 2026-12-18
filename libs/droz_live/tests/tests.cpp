@@ -5,6 +5,7 @@
 #include <droz/mappage.h>
 #include <droz/courbes/ecosysteme.h>
 #include <droz/osc.h>
+#include <droz/pistes.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
 
@@ -39,6 +40,30 @@ static void poserVariable (const char* nom, const std::string& valeur)
 int main()
 {
     namespace b = droz::boson;
+
+    // --- Notes des generateurs et noms de piste (18/12) ---
+    {
+        const uint64_t inst = b::instance48 (0x1234567890ABCDEFull);
+        const auto n = b::noteJouee (b::Source::orbiter, inst, 200, 90, 12.5);
+        VERIFIE (n.type == b::TypeEvenement::note && n.note == 127 && n.valeur == 90 && n.positionNoires == 12.5);
+        VERIFIE (b::instanceNote (n) == (uint32_t) (inst & 0xffffff));
+        VERIFIE (b::noteJouee (b::Source::orbiter, inst, 60, -3, 0.0).valeur == 0);
+
+        auto pi = std::make_unique<b::Pistes>();
+        char nom[b::tailleNomPiste];
+        VERIFIE (! pi->lire (inst, nom));
+        VERIFIE (pi->poser (inst, b::Source::orbiter, "Basse acide", 1000));
+        VERIFIE (pi->lire (inst, nom) && std::strcmp (nom, "Basse acide") == 0);
+        VERIFIE (pi->poser (inst, b::Source::orbiter, "Lead \xc3\xa9", 2000));
+        VERIFIE (pi->lire (inst, nom) && std::strcmp (nom, "Lead \xc3\xa9") == 0);
+        std::string long_ (70, 'a');
+        long_ += "\xc3\xa9";
+        VERIFIE (pi->poser (inst + 1, b::Source::orbiter, long_.c_str(), 2000));
+        VERIFIE (pi->lire (inst + 1, nom) && std::strlen (nom) == (size_t) b::tailleNomPiste - 1);
+        pi->quitter (inst);
+        pi->quitter (inst + 1);
+        VERIFIE (! pi->lire (inst, nom));
+    }
 
     // --- Mappage (looper de Cosmogony) : geste, annuaire, reglages ---
     {
