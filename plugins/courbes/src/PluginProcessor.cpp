@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Presets.h"
 
 namespace
 {
@@ -250,6 +251,7 @@ PluginProcessor::PluginProcessor()
     for (int t = 0; t < nombreOnglets; ++t)
         reglerSortieParDefaut (t);
     etatInitial = ecrireEtat (true);
+    biocycles_presets::inscrireUsine(); // les 40 ensembles Droz dans la bibliotheque commune (lecture seule)
     startTimerHz (10);
 }
 
@@ -1909,46 +1911,6 @@ void PluginProcessor::chargerEnsemble (const juce::ValueTree& ensemble, const ju
     nomEnsemble = nom;
 }
 
-juce::File PluginProcessor::dossierEnsembles()
-{
-    return preferences::dossierEnsembles();
-}
-
-juce::Array<juce::File> PluginProcessor::listeEnsembles() const
-{
-    auto liste = dossierEnsembles().findChildFiles (juce::File::findFiles, false, "*.courbes");
-    std::sort (liste.begin(), liste.end(), [] (const juce::File& a, const juce::File& b)
-               { return a.getFileName().compareNatural (b.getFileName()) < 0; });
-    return liste;
-}
-
-bool PluginProcessor::enregistrerEnsemble (const juce::String& nom)
-{
-    const auto propre = juce::File::createLegalFileName (nom.trim());
-    if (propre.isEmpty())
-        return false;
-    auto dossier = dossierEnsembles();
-    if (! dossier.createDirectory())
-        return false;
-    auto etat = ecrireEtat (true);
-    etat.setProperty ("version_etat", stateVersion, nullptr);
-    const auto xml = etat.createXml();
-    if (xml == nullptr || ! xml->writeTo (dossier.getChildFile (propre + ".courbes")))
-        return false;
-    const juce::ScopedLock sl (verrouInterface);
-    nomEnsemble = nom.trim();
-    return true;
-}
-
-bool PluginProcessor::ouvrirEnsemble (const juce::File& f)
-{
-    const auto xml = juce::XmlDocument::parse (f);
-    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
-        return false; // fichier illisible : rien ne change
-    chargerEnsemble (juce::ValueTree::fromXml (*xml), f.getFileNameWithoutExtension());
-    return true;
-}
-
 // v1.0 : 40 ensembles de depart, en 5 groupes de 8. Les 7 premiers sont ceux de la 0.7 (memes numeros).
 namespace
 {
@@ -2118,9 +2080,9 @@ const juce::String PluginProcessor::getProgramName (int p)
     const int k = p - usine.size();
     if (juce::MessageManager::existsAndIsCurrentThread())
     {
-        const auto liste = listeEnsembles();
-        if (k >= 0 && k < liste.size())
-            return liste[k].getFileNameWithoutExtension();
+        const auto kits = biocycles_presets::mesKits();
+        if (k >= 0 && k < (int) kits.size())
+            return juce::String::fromUTF8 (kits[(size_t) k].nom.c_str());
     }
     return juce::String::fromUTF8 ("Mes ensembles ") + juce::String (k + 1);
 }
@@ -2133,10 +2095,11 @@ bool PluginProcessor::chargerProgramme (int p)
         chargerEnsembleUsine (p);
         return true;
     }
-    const auto liste = listeEnsembles();
+    const auto kits = biocycles_presets::mesKits();
     const int k = p - usine;
-    if (k < 0 || k >= liste.size() || ! ouvrirEnsemble (liste[k]))
+    if (k < 0 || k >= (int) kits.size())
         return false;
+    biocycles_presets::charger (*this, kits[(size_t) k]);
     programmeCourant = p;
     updateHostDisplay (ChangeDetails().withProgramChanged (true));
     return true;

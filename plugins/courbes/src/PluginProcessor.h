@@ -238,10 +238,6 @@ public:
     juce::ValueTree ecrireEtat (bool ensemble);
     /** Charge un ensemble : courbes et reglages, en gardant la chaine, les cibles et la sortie CC. */
     void chargerEnsemble (const juce::ValueTree& ensemble, const juce::String& nom);
-    static juce::File dossierEnsembles();
-    juce::Array<juce::File> listeEnsembles() const;
-    bool enregistrerEnsemble (const juce::String& nom);
-    bool ouvrirEnsemble (const juce::File&);
     static juce::StringArray nomsEnsemblesUsine();
     static juce::String groupeEnsembleUsine (int i); // v1.0 : 40 ensembles en 5 groupes
     void chargerEnsembleUsine (int i);
