@@ -44,7 +44,7 @@ Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare q
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
 | energie | Energie | 0 a 100 % | 50 % | Tous les generateurs ecoutants deviennent plus denses, plus ouverts, plus forts (sauf pistes verrouillees) |
-| tonique | Tonique | Do a Si | La | La tonalite de tout le live, a la quantification choisie |
+| tonique | Fondamentale (menu deroulant) | Do a Si | La | La tonalite de tout le live, a la quantification choisie |
 | mode | Gamme | les 25 gammes de Compost (modes, harmoniques, melodiques, pentatoniques, blues, exotiques) | mineur | La couleur de la gamme suivie par les generateurs (une gamme de 5 ou 8 notes publie sa parente a 7 notes dans Boson v1, la gamme exacte dans la zone de jeu) |
 | transposition | Transposition | -12 a +12 demi-tons | 0 | Tout le live monte ou descend d'un geste |
 | quantification | Quantification | immediat, temps, mesure, fin de grille, cycle | mesure | Quand un ordre arme tombe |
@@ -70,7 +70,7 @@ Jeu a la main et en-tete de partition (V2, 12/12), publies par Boson dans la zon
 | arc | Arc | off, 8, 16, 32 mesures | off | Energie et densite montent et descendent mesure par mesure pour tout le live (DS, Biocycles, Orbiter suivent) |
 | arc_forme | Forme de l'arc | montee, montee 2e moitie, vague, montee puis chute | montee | Le dessin de l'arc (meme formule que le DS) |
 | arc_profondeur | Profondeur de l'arc | +-10, 20, 35, 50 % | +-20 % | De combien l'arc pousse autour de la main |
-| arc_drop | Arc qui finit en drop | oui / non | non | La montee part pour que l'impact tombe au debut de l'arc suivant (hote qui joue) |
+| arc_drop | Arc qui finit en drop | oui / non | non | Retire de l'interface le 18/12 (Zomban) ; l'identifiant reste, sans effet |
 | arc_cible | Ce que l'arc bouge | energie et densite / + forme | energie et densite | Avec forme : plus complexe et moins carre en montant |
 | tempo_pilote | Cosmogony mene le tempo | oui / non | non | Allume : Bitwig suit le tempo de Cosmogony (script de controleur) |
 | tempo | Tempo | 40 a 240 BPM | 120 | Le tempo demande a Bitwig |
@@ -79,16 +79,26 @@ Jeu a la main et en-tete de partition (V2, 12/12), publies par Boson dans la zon
 
 Fenetre V2 (« la partition vivante », habillage du Drum Sequencer, un « i » par panneau ; 1280 x 860 de base, mise a
 l'echelle de 50 a 200 %, ratio garde) :
-- En-tete (en haut) : Live, Galaxy, quantification, tonique, gamme (menu par familles), transposition, Tempo (allume,
+- En-tete (en haut), repliable (18/12, garde dans l'etat ; replie = une ligne qui resume) : Live, Galaxy, quantification,
+  fondamentale (menu deroulant), gamme (menu par familles), transposition, Tempo (allume,
   BPM, rampe), swing, humain,
   groove, style du live, style DS, style Compost, Qui ecoute, voyant, Defaire / Refaire (Ctrl+Z, Ctrl+Maj+Z ou Ctrl+Y).
-- Deroule (gauche) : partie (type, nom, Lancer, Renommer) et journal qui se lit comme un sommaire.
-- Grille au centre : vue du live sur 8 mesures avec tete de lecture, 6 lignes (accords, parties et drops, journal,
-  evenements des generateurs par Boson, courbes actives, boucles du looper) ; dessous, l'editeur de grilles.
-- Scenes (droite) : Galaxy, 4 x 4 snapshots, fondu, avec tonalite, avec partie.
+- Deroule (18/12) : dans le Journal (vue Deroule = sommaire partie par partie avec sa duree ; vue Tout = journal brut).
+  La partie a lancer (type, nom, Lancer ; Maj+clic = renommer la partie en cours) est sous les scenes.
+- Grille vivante (toute la largeur gauche) : grilles, saisie, puis Style // Choisir // Generer // mesures / 7e / surprise ;
+  l'editeur de grilles ; la vue du live sur 8 mesures avec tete de lecture, 7 lignes (accords, parties et drops, journal,
+  evenements des generateurs par Boson, notes des Orbiters en piano roll (evenement Boson `note`, une couleur par
+  Orbiter, legende avec le nom de piste), courbes actives, boucles du looper).
+- Choisir (18/12) : bibliotheque de progressions du style choisi, dans la gamme du live, pour la longueur demandee, de
+  la plus courante a la plus rare (catalogue du moteur de Compost, lecture seule, 300 premieres), avec leur part et
+  leurs familles de fonctions ; filtre par famille et recherche d'accords ; clic = dans la grille qui joue.
+- Mesures (18/12) : la longueur de la grille generee ou choisie (1 a 16 mesures) ; nombre d'accords = mesures / duree
+  d'un accord.
+- Qui ecoute : nom du plugin et nom de sa piste dans l'hote (zone Boson DrozBosonPistes1).
+- Scenes (droite) : Galaxy, 4 x 4 snapshots, fondu, avec tonalite, avec partie, puis la partie a lancer.
 - Jeu (bas gauche) : pads XY comme le DS (Energie : densite / energie ; Forme : complexite / asymetrie), chemin de
-  l'arc en orange, point bleu = ce qui part vraiment ; arc (longueur, forme, profondeur, ce qu'il bouge, fin en drop) ;
-  Drop, Annuler, montee, respiration, intensite.
+  l'arc en orange, point bleu = ce qui part vraiment ; arc (longueur, forme, profondeur, ce qu'il bouge) ;
+  Drop (bouton anime commun avec le DS : droz::ui::BoutonDrop), Annuler, montee, respiration, intensite.
 - Entrer (bas milieu) : bus vise (ou tout le live), 8 cadenas, energie / densite / complexite / symetrie du bus (le
   toucher verrouille le bus), effets FX1 a FX8.
 - Looper (bas droite), mode mapping : Rec qui reste allume, longueur 1 a 16 mesures (2 par defaut), filtres par plugin

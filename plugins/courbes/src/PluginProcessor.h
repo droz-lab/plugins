@@ -292,6 +292,10 @@ public:
     std::array<std::atomic<int>, nombreOnglets> ccAffiche {};
     std::atomic<double> noiresParMesure { 4.0 };
     std::atomic<double> tempoAffiche { 120.0 };
+    // 0.12.1 : de quoi dessiner l'apercu en pointilles exactement comme l'audio va jouer.
+    std::array<std::atomic<double>, nombreOnglets> positionAffichee {}; // position lue (en cycles, decalage compris) au temps tempsAffiche
+    std::array<std::atomic<float>, nombreOnglets> decalageEcoAffiche {}; // decalage de lecture de l'ecosysteme (synchronisation)
+    std::atomic<float> densiteAffichee { 0.0f }, facteurCosmoAffiche { 1.0f };
     std::array<std::atomic<float>, nombreOnglets> energieAffichee {}; // v0.8 : energie de l'ecosysteme (0..1) // v0.8 : pour l'apercu du lissage dans l'editeur
 
 private:
@@ -475,6 +479,19 @@ private:
     std::array<std::atomic<float>*, nombreOnglets> pSortieBrut {};
     std::array<int, nombreOnglets> indexSortie {};
     std::array<std::atomic<bool>, nombreOnglets> mainTenue {}, relais {};
+    // 0.12.1 (choix Zomban) : courbe muette = potard manuel. mainMuette : la main a pris le reglage pendant le mute,
+    // il reste ou elle l'a lache jusqu'au de-mute. valeurTenue : la derniere valeur envoyee (le potard d'une courbe
+    // muette la montre, et part d'elle a la prise : pas de saut).
+    std::array<std::atomic<bool>, nombreOnglets> mainMuette {};
+    std::array<std::atomic<float>, nombreOnglets> valeurTenue {};
+public:
+    /** Valeur que le potard doit montrer : la courbe quand elle joue, le reglage tenu quand elle est muette. */
+    float valeurPotard (int t) const noexcept
+    {
+        if (t < 0 || t >= nombreOnglets) return 0.0f;
+        return envoie (t) ? valeurAffichee[static_cast<size_t> (t)].load() : valeurTenue[static_cast<size_t> (t)].load();
+    }
+private:
     std::unique_ptr<droz::boson::Reglages> lignesCosmo = std::make_unique<droz::boson::Reglages>();
 
 public:

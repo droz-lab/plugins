@@ -374,6 +374,27 @@ int main()
       const bool prise = s.p.relaisActif (0) && ! s.cc[0].empty() && s.cc[0].back() == 0;
       lignes.ecrire (251, 0, 0, 0.0f); s.jouer (0.1);
       verifie (prise && ! s.p.relaisActif (0), "potard : une prise de Cosmogony le rejoue, puis la courbe reprend"); }
+    // 0.12.1 (choix Zomban) : courbe muette : son potard devient manuel ; le reglage reste ou la main le lache, la courbe reprend au de-mute.
+    { Session s; s.daw.joue = true; s.jouer (0.5);
+      s.cc[1].clear(); s.jouer (0.3); const bool silence = s.cc[1].empty();
+      s.p.tenirMain (1, true); s.p.bougerMain (1, 1.0f); s.jouer (0.3); s.p.tenirMain (1, false);
+      s.cc[1].clear(); s.jouer (1.0);
+      const bool tenu = std::abs (s.p.valeurPotard (1) - 1.0f) < 0.01f && (s.cc[1].empty() || s.cc[1].back() == 127);
+      s.regleO (1, "mute", 0); s.cc[1].clear(); s.jouer (2.0);
+      bool reprend = false; for (int v : s.cc[1]) reprend = reprend || v != 127;
+      s.regleO (1, "mute", 1); s.jouer (0.5);
+      const float gele = s.p.valeurPotard (1); s.jouer (0.5);
+      verifie (silence && tenu && reprend && std::abs (s.p.valeurPotard (1) - gele) < 1.0e-6f,
+               "potard : courbe muette = potard manuel qui reste ou on le lache, la courbe reprend au de-mute"); }
+    // 0.12.1 : l'apercu en pointilles part de la position du DAW (pas de l'horloge interne qui commence a 0).
+    { Session s; s.regleO (0, "phase", 0); s.daw.joue = true; s.daw.ppq = 7.0;
+      juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; s.p.processBlock (b, m);
+      const double cycle = s.p.cycleNoires (0, 4.0);
+      const double pos = s.p.positionAffichee[0].load();
+      verifie (std::abs (pos - 7.0 / cycle) < 1.0e-6 && s.p.tempsAffiche.load() < 1.0e-9,
+               "apercu : la position affichee suit le DAW (lecture lancee a la noire 7)");
+      s.daw.joue = false; s.daw.ppq = 13.0; s.p.processBlock (b, m);
+      verifie (std::abs (s.p.positionAffichee[0].load() - 13.0 / cycle) < 1.0e-6, "apercu : a l'arret, il montre ce qui jouera a la reprise"); }
     // v0.7 : ALL EVOL.
     { Session s; s.p.evolutionPourTous (true); bool tous = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) tous = tous && s.p.valeur (t, "evolution") > 0.5f;
       s.p.evolutionPourTous (false); bool aucun = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) aucun = aucun && s.p.valeur (t, "evolution") < 0.5f;
