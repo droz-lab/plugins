@@ -48,3 +48,13 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Chaque note jouee (et son relache) part aussi en evenement Boson `note` (publierNote, a cote d'ecouteNote) : Cosmogony
   les montre dans sa grille vivante, une couleur par Orbiter.
 - updateTrackProperties pose le nom de la piste dans la zone Pistes (Qui ecoute de Cosmogony), quitter au destructeur.
+
+## 2026-12-18 : 0.4.0
+- Retours de Zomban du 18/12, propositions validées (fiche https://claude.ai/artifact/5NtkXWmSYECGqXwcnog7ZV).
+- Fait : grille autonome (moteur/Grille.cpp, generateur de progressions de Compost ; case « Reçoit les macros » qui
+  ignore aussi les snapshots), réglages propres à chaque rôle (repris de Compost, aucune modification de son moteur),
+  Subdivision + 3 jeux de basse 16e écrits par Orbiter, Vie en détail (9 doses, évolution, mémoire), glide, Kick montré
+  pour sub/basse, rouleau de piano Gamme/Chromatique avec les notes de l'accord teintées, tiroirs Vie et Grille.
+- maxNotes passe à 2048 (doubles croches + ornements). Le paramètre `jeu` va de 0 à 27.
+- Pas fait ici : lien Biocycles (0.5, il faut que Biocycles lise les Pistes), 16 patterns (fil Presets), Choisir.
+- Lecon : un chiffrage de Compost se lit relatif au mode (bVI en mineur = VI bémol, pas V) : garder le degré écrit.

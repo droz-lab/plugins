@@ -9,6 +9,7 @@
 #include <droz/courbes/courbe.h>
 
 #include "moteur/Compositeur.h"
+#include "moteur/Grille.h"
 #include "moteur/Interprete.h"
 
 #include <array>
@@ -51,11 +52,12 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     // Looper de Cosmogony en mode mapping : nos gestes partent par Boson, ses prises reglent nos parametres
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::orbiter, "Orbiter" };
-    std::atomic<int> editorWidth { 1000 }, editorHeight { 700 };
+    std::atomic<int> editorWidth { 1000 }, editorHeight { 760 };
     std::atomic<int> pageAffichee { 0 }; // l'onglet ouvert, garde dans l'etat
+    std::atomic<bool> pianoGamme { true }; // rouleau : seulement les notes de la gamme (sinon chromatique)
 
     // --- Gestes (interface, notes de commande) : traites par l'atelier, hors temps reel ---
-    enum class Geste : int { regenerer = 0, muter, revenir, garder };
+    enum class Geste : int { regenerer = 0, muter, revenir, garder, grille };
     void demander (Geste g) noexcept;
 
     // --- Ce que l'interface lit (copies sous verrou court, jamais depuis le fil audio) ---
@@ -66,6 +68,7 @@ public:
         double position = 0.0;  // en noires dans le cycle
         bool relie = false, lecture = false, gele = false;
         int palier = 0;
+        bool autonome = false;   // la grille est celle d'Orbiter
         int style = 0;           // le style joue (celui du live si Suit Cosmogony)
         float arcMesures = 0.0f, arcPhase = 0.0f;
         juce::String message;
@@ -171,6 +174,23 @@ private:
     std::atomic<float>* pCanal = nullptr;
     std::atomic<float>* pCanalCmd = nullptr;
     std::atomic<float>* pEcoute = nullptr;
+    std::atomic<float>* pGrilleSource = nullptr, *pGrilleMacros = nullptr, *pGrilleStyle = nullptr, *pGrilleTonique = nullptr,
+                       *pGrilleGamme = nullptr, *pGrilleMesures = nullptr, *pGrille7e = nullptr, *pGrilleSurprise = nullptr;
+    std::atomic<float>* pSubdivision = nullptr, *pApproche = nullptr, *pGlide = nullptr, *pNappeVoix = nullptr, *pNappeOuverture = nullptr,
+                       *pNappeRejeu = nullptr, *pNappePlace = nullptr, *pAccSons = nullptr, *pAccBasse = nullptr, *pArpVitesse = nullptr,
+                       *pArpOctaves = nullptr, *pArpGate = nullptr, *pArpRedemarrage = nullptr, *pMelForme = nullptr, *pMelPhrase = nullptr,
+                       *pMelAmbitus = nullptr, *pMelOrnements = nullptr, *pMelPassage = nullptr, *pMelLiees = nullptr,
+                       *pContrePlace = nullptr, *pContreContraire = nullptr;
+    std::atomic<float>* pVieSilences = nullptr, *pVieOrnements = nullptr, *pVieTonales = nullptr, *pVieRythme = nullptr,
+                       *pVieVelocite = nullptr, *pVieHumain = nullptr, *pVieLongueur = nullptr, *pVieEvolution = nullptr, *pVieMemoire = nullptr;
+    gen::ReglagesRole reglagesRole() const noexcept;
+    gen::ReglagesVie reglagesVie() const noexcept;
+
+    // Grille autonome (atelier) : la graine, la cle de ce qui l'a ecrite, la derniere ecrite
+    std::atomic<uint64_t> graineGrille { 0x6A1ull };
+    uint64_t cleGrille = 0;
+    gen::Harmonie grilleAutonome = gen::harmonieLocale();
+    std::atomic<bool> ignorerMacros { false }; // grille autonome sans les macros de Cosmogony (fil audio)
 
     // Idee : graine et mutation (gardees dans l'etat), historique pour Revenir
     std::atomic<uint64_t> graine { 0x5EEDull };
@@ -215,7 +235,7 @@ private:
     mutable juce::SpinLock verrouVue;
     gen::Harmonie harmonieVue;
     std::atomic<double> positionVue { 0.0 };
-    std::atomic<bool> lectureVue { false }, relieVue { false }, geleVue { false };
+    std::atomic<bool> lectureVue { false }, relieVue { false }, geleVue { false }, autonomeVue { false };
     std::atomic<int> palierVue { 0 }, styleVue { 0 };
     std::atomic<float> arcVue { 0.0f }, arcPhaseVue { 0.0f };
 
