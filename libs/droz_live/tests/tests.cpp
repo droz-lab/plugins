@@ -49,6 +49,9 @@ int main()
         VERIFIE (b::instanceNote (n) == (uint32_t) (inst & 0xffffff));
         VERIFIE (b::noteJouee (b::Source::orbiter, inst, 60, -3, 0.0).valeur == 0);
 
+        const auto m = b::modulation (b::Source::drumSequencer, 38, b::ParametreModulation::haas, -12.0f, 4.0);
+        VERIFIE (m.type == b::TypeEvenement::modulation && m.note == 38 && m.valeur == 2 && m.extra == -12.0f);
+
         auto pi = std::make_unique<b::Pistes>();
         char nom[b::tailleNomPiste];
         VERIFIE (! pi->lire (inst, nom));
