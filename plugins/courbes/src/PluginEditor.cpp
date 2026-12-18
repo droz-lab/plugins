@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Presets.h"
 
 namespace
 {
@@ -1352,9 +1353,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             addAndMakeVisible (galaxieChoix);
         }
     }
-    preparerBouton (boutonEnsembles, T ("Ensembles"), T ("Presets de tout Courbes : les courbes, leurs réglages, rôles et parties. "
-                                                         "La chaîne de plugins, les cibles et la sortie CC ne bougent pas. "
-                                                         "Le nombre de courbes ouvertes est gardé. Le numéro devant chaque ensemble est son Program Change MIDI."),
+    preparerBouton (boutonEnsembles, T ("Ensembles"), T ("Bibliothèque Droz : ensembles (kits de tout Biocycles), courbes et faisceaux (partagés avec les autres plugins Droz), "
+                                                         "réglages d'évolution, chaîne de plugins. Un ensemble garde la chaîne, les cibles et la sortie CC. "
+                                                         "Program Change : 1 à 40 les ensembles Droz, 41 à 128 mes ensembles (ordre alphabétique)."),
                     [this] { menuEnsembles(); });
     {
         static const char* aides[nombreInfos] = {
@@ -2264,85 +2265,15 @@ void PluginEditor::menuPartie (int p)
 
 void PluginEditor::menuEnsembles()
 {
-    juce::PopupMenu m;
-    m.addSectionHeader (T ("Points de départ Droz"));
-    const auto usine = PluginProcessor::nomsEnsemblesUsine();
-    {
-        // v1.0 : un sous-menu par groupe.
-        juce::String groupe;
-        juce::PopupMenu sous;
-        for (int i = 0; i <= usine.size(); ++i)
-        {
-            const auto g = i < usine.size() ? PluginProcessor::groupeEnsembleUsine (i) : juce::String();
-            if (g != groupe && groupe.isNotEmpty())
-            {
-                m.addSubMenu (groupe, sous);
-                sous = {};
-            }
-            groupe = g;
-            if (i < usine.size())
-                sous.addItem (1 + i, juce::String (i + 1) + T (" · ") + usine[i]); // numero = Program Change
-        }
-    }
-    const auto fichiers = processor.listeEnsembles();
-    m.addSectionHeader (T ("Mes ensembles"));
-    if (fichiers.isEmpty())
-        m.addItem (-1, T ("(aucun pour l'instant)"), false);
-    for (int i = 0; i < fichiers.size(); ++i)
-        m.addItem (100 + i, (usine.size() + i < PluginProcessor::nombreProgrammes ? juce::String (usine.size() + i + 1) + T (" · ") : juce::String())
-                                + fichiers[i].getFileNameWithoutExtension());
-    m.addSeparator();
-    m.addItem (1000, T ("Enregistrer l'ensemble..."));
-    m.addItem (1001, T ("Ouvrir le dossier des ensembles"));
+    // Bibliotheque commune : Kits (ensembles), Courbes, Faisceaux, Evolution, Chaine (fiche son).
     juce::Component::SafePointer<PluginEditor> moi (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&boutonEnsembles), [moi, usine, fichiers] (int choix)
-    {
-        if (moi == nullptr || choix <= 0)
+    auto c = biocycles_presets::client (processor, [moi] (const juce::String& m) {
+        if (moi == nullptr)
             return;
-        auto& proc = moi->processor;
-        if (choix == 1001)
-        {
-            PluginProcessor::dossierEnsembles().createDirectory();
-            PluginProcessor::dossierEnsembles().startAsProcess();
-            return;
-        }
-        if (choix == 1000)
-        {
-            auto* fenetre = new juce::AlertWindow (T ("Enregistrer l'ensemble"), T ("Nom de l'ensemble :"), juce::MessageBoxIconType::NoIcon, moi);
-            fenetre->setLookAndFeel (&moi->style);
-            const auto actuel = proc.getNomEnsemble();
-            fenetre->addTextEditor ("nom", actuel.isNotEmpty() ? actuel : T ("Ensemble ") + juce::String (fichiers.size() + 1));
-            fenetre->addButton (T ("Enregistrer"), 1, juce::KeyPress (juce::KeyPress::returnKey));
-            fenetre->addButton (T ("Annuler"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-            fenetre->enterModalState (true, juce::ModalCallbackFunction::create ([moi, fenetre] (int r)
-            {
-                if (moi == nullptr || r != 1)
-                    return;
-                const auto nom = fenetre->getTextEditorContents ("nom").trim();
-                if (nom.isEmpty())
-                    return;
-                if (moi->processor.enregistrerEnsemble (nom))
-                    moi->message (T ("Ensemble enregistré : ") + nom);
-                else
-                    moi->message (T ("Impossible d'enregistrer l'ensemble (dossier en lecture seule ?)."));
-                moi->majParties();
-            }), true);
-            return;
-        }
-        if (choix >= 100)
-        {
-            if (! proc.ouvrirEnsemble (fichiers[choix - 100]))
-            {
-                moi->message (T ("Ensemble illisible : rien n'a changé."));
-                return;
-            }
-            proc.programmeCourant = juce::jmin (PluginProcessor::nombreProgrammes - 1, usine.size() + choix - 100);
-        }
-        else
-            proc.chargerEnsembleUsine (choix - 1);
-        moi->apresAnnulation (T ("Ensemble : ") + proc.getNomEnsemble() + T (". Ctrl+Z pour revenir en arrière."));
+        moi->apresAnnulation (m);
         moi->majParties();
     });
+    bibliotheque.ouvrir (*this, std::move (c), 3, {}, zoneLogique, juce::AffineTransform::scale (zoom));
 }
 
 void PluginEditor::majTitreMembre()
@@ -3919,4 +3850,5 @@ void PluginEditor::resized()
     for (auto* c : getChildren())
         if (c != resizableCorner.get() && c != &infobulles)
             c->setTransform (echelle);
+    bibliotheque.suivre (logique, echelle);
 }

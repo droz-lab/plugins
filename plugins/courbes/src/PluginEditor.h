@@ -1,5 +1,7 @@
 #pragma once
 
+#include <droz/bibliotheque_ui.h>
+
 #include "PluginProcessor.h"
 #include "Specimens.h"
 #include "Panneaux.h"
@@ -442,6 +444,7 @@ private:
     std::array<BoutonPartie, PluginProcessor::nombreParties> boutonsParties; // 0.11 : 16 memoires de la Galaxie
     juce::ComboBox galaxieChoix; // 0.11 : Galaxie 1 a 16, comme Cosmogony
     juce::TextButton boutonEnsembles;
+    droz::ui::FenetreBibliotheque bibliotheque; // navigateur de la bibliotheque commune (Kits, Courbes, Evolution...)
     void majParties();
     void menuPartie (int p);
     void menuEnsembles();

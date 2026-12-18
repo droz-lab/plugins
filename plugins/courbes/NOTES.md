@@ -263,3 +263,9 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   Biocycles FX monte aussi en 0.11.0 (memes sources).
 - v0.12.0 (2026-12-12) : branché sur le looper de Cosmogony (droz::boson::Mappeur, PR commun 248) : gestes de la main envoyés, prises rejouées comme une automation, identifiant `instance_mappage` (hexa) gardé dans l'état du projet (pas dans les ensembles). 253 réglages : la limite commune est passée de 192 à 512 pour tout annoncer. Pas d'arc propre : arcPhase/styleGeneral non utilisés.
   Potard par courbe (demande Zomban 18h) : Slider sur chaque carte, `tenirMain`/`bougerMain` sur « Sortie N » (geste -> Mappeur), relais = main tenue OU ligne Reglages de Cosmogony sur l'index de sortie_N (lu dans processBlock, sans verrou) ; v.sortie.setTarget prend alors la valeur de Sortie N, et Sortie N n'est plus ecrite par la courbe.
+
+- 0.13.0 (2026-12-18) : bibliothèque de presets commune (fiche « Architecture des presets Droz », docs/BIBLIOTHEQUE.md).
+  Le bouton Ensembles ouvre le navigateur commun sur les Kits. Les 40 ensembles Droz sont des kits d'usine (lecture
+  seule, ids b10c...), les ensembles de l'utilisateur des Kits Biocycles (Program Change 41-128, ordre alphabétique).
+  Les fichiers .courbes et le menu Ensembles disparaissent (aucun ensemble enregistré chez Zomban : rien à convertir).
+  Courbe et Faisceau au format neutre droz-courbe-1, Évolution = paramètres p_/intensite/evol_/poids_/eco_, chaîne = Hote::versArbre.
