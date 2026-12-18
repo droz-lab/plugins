@@ -40,23 +40,23 @@ inline constexpr const char* s0_c_p3[] = { "..........6.....", "...6.......6..6.
 inline constexpr const char* s0_c_p4[] = { "................", "..............6." };
 inline constexpr KickSnare s0_ks[] = { { "x......x..x.....", "........x......." }, { "x.....x..x....x.", "........x......." } };
 inline constexpr Groove s1_grooves[] = {
-    { "Squelette", 1, { "x.....x...x.....", nullptr, "........x....x..", nullptr, "9..7..8.9..7..8.", nullptr, nullptr, nullptr, nullptr, "........9....8..", nullptr, "9..............." } },
-    { "Glisse", 2, { "x......x.x......", nullptr, "........x....x..", nullptr, "9..7..8.9..7..8r", nullptr, nullptr, nullptr, "..5.4..5..5.4..5", "........9....8..", nullptr, "9..............." } },
-    { "Sombre", 2, { "x.....x....x....", nullptr, "........x....x..", "...3............", "9..7..t.9..7..8.", nullptr, nullptr, nullptr, nullptr, "........9....8..", nullptr, nullptr } },
-    { "Marche", 3, { "x.x....x..x.....", nullptr, "........x....x..", "...3......3.....", "9..7.r8.9..7..t.", nullptr, nullptr, nullptr, "..4..5.5..4..5.5", "........9....8..", ".....6.......6..", nullptr } },
-    { "Tendu", 3, { "x......x.x....x.", nullptr, "........x....x..", "...3......3...3.", "9..7..8.9..R..8.", nullptr, "..............6.", nullptr, nullptr, "........9....8..", "..6.......6.....", "9.......6......." } },
-    { "Triolets", 4, { "x......x..x..x..", nullptr, "........x....x..", "...3......3.....", "9..7..8.t.t.9..8", nullptr, nullptr, nullptr, "..5.4..5..5.4..5", "........9....8..", ".....6.......6..", nullptr } },
-    { "Pressé", 4, { "x.....x.x..x....", nullptr, "........x....x..", "...3..3...3...3.", "9..7..t.9..7.rt.", nullptr, "......5.......6.", nullptr, "..5.4..5..5.4..5", "........9....8..", ".....6.......6..", nullptr } },
-    { "Assaut", 5, { "x.x...x..x.x..x.", nullptr, "........x....x..", "..3..3.3..3..3.3", "9r.7.r8.9..R.r8q", nullptr, "......5.......6.", nullptr, "..5.4.55..5.4.55", "........9....8..", "..6..6....6..6..", "9.......6......." } },
+    { "Squelette", 1, { "x.....x...x.....", nullptr, ".......x......x.", nullptr, "9..7..8.9..7..8.", nullptr, nullptr, nullptr, nullptr, ".......9......8.", nullptr, "9..............." } },
+    { "Glisse", 2, { "x.....x..x......", nullptr, ".......x......x.", nullptr, "9..7..8.9..7..8r", nullptr, nullptr, nullptr, "..5.4..5..5.4..5", ".......9......8.", nullptr, "9..............." } },
+    { "Sombre", 2, { "x.....x....x....", nullptr, ".......x......x.", "...3............", "9..7..t.9..7..8.", nullptr, nullptr, nullptr, nullptr, ".......9......8.", nullptr, nullptr } },
+    { "Marche", 3, { "x.x...x...x.....", nullptr, ".......x......x.", "...3......3.....", "9..7.r8.9..7..t.", nullptr, nullptr, nullptr, "..4..5.5..4..5.5", ".......9......8.", ".....6.......6..", nullptr } },
+    { "Tendu", 3, { "x.....x..x...x..", nullptr, ".......x......x.", "...3......3.....", "9..7..8.9..R..8.", nullptr, "..............6.", nullptr, nullptr, ".......9......8.", "..6.......6.....", "9.......6......." } },
+    { "Triolets", 4, { "x.....x...x..x..", nullptr, ".......x......x.", "...3......3.....", "9..7..8.t.t.9..8", nullptr, nullptr, nullptr, "..5.4..5..5.4..5", ".......9......8.", ".....6.......6..", nullptr } },
+    { "Pressé", 4, { "x.....x.x..x....", nullptr, ".......x......x.", "...3..3...3.....", "9..7..t.9..7.rt.", nullptr, "......5.......6.", nullptr, "..5.4..5..5.4..5", ".......9......8.", ".....6.......6..", nullptr } },
+    { "Assaut", 5, { "x.x...x..x.x.x..", nullptr, ".......x......x.", "..3..3....3..3.3", "9r.7.r8.9..R.r8q", nullptr, "......5.......6.", nullptr, "..5.4.55..5.4.55", ".......9......8.", "..6..6....6..6..", "9.......6......." } },
 };
-inline constexpr const char* s1_c_g[] = { "...3......3.....", "...3......3...3." };
+inline constexpr const char* s1_c_g[] = { "...3......3.....", "...3......3....." };
 inline constexpr const char* s1_c_h[] = { "9..7..8.9..7..8.", "9..7..t.9..7..8r", "9..7..8.9..R..8.", "9..7.r8.9..7..t." };
 inline constexpr const char* s1_c_o[] = { "..............6.", "......5.......6." };
 inline constexpr const char* s1_c_p1[] = { "..5.4..5..5.4..5", "..4..5.5..4..5.5" };
-inline constexpr const char* s1_c_p2[] = { "........9....8.." };
+inline constexpr const char* s1_c_p2[] = { ".......9......8." };
 inline constexpr const char* s1_c_p3[] = { ".....6.......6..", "..6.......6....." };
 inline constexpr const char* s1_c_p4[] = { "9...............", "9.......6......." };
-inline constexpr KickSnare s1_ks[] = { { "x.....x...x.....", "........x....x.." }, { "x......x.x......", "........x....x.." } };
+inline constexpr KickSnare s1_ks[] = { { "x.....x...x.....", ".......x......x." }, { "x.....x..x......", ".......x......x." } };
 inline constexpr Groove s2_grooves[] = {
     { "Nu", 1, { "x.........x.....", nullptr, "........x.......", nullptr, "9...9...9...9...", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "9..6..9........." } },
     { "Memphis", 1, { "x.....x...x.....", nullptr, "........x.......", nullptr, "9.7.9.7.9.7.9.7.", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },

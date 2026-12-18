@@ -11,6 +11,14 @@ namespace
 {
 int echecs = 0;
 
+/** Une empreinte qui differe : on l'ecrit (pour retrouver le reglage, ou reporter une difference voulue). */
+int ecart (const char* table, int k, uint32_t vu, uint32_t attendu)
+{
+    if (vu != attendu)
+        std::printf ("    %s[%d] = 0x%08xu (attendu 0x%08xu)\n", table, k, vu, attendu);
+    return vu != attendu ? 1 : 0;
+}
+
 void verifier (bool ok, const char* nom, const std::string& detail = {})
 {
     std::printf ("  %s  %s %s\n", ok ? "OK   " : "ECHEC", nom, detail.c_str());
@@ -22,7 +30,7 @@ void verifier (bool ok, const char* nom, const std::string& detail = {})
     8 mesures jouees, 12 pistes, velocite / roll de chaque pas. Le moteur C++ doit donner exactement la meme chose. */
 constexpr uint32_t empreintesPrototype[] = {
     0x1b026384u, // Trap
-    0x3a2738c0u, // Drill UK
+    0xe931590bu, // Drill UK (0.16 : caisse sur 2.4 et 4.3, demande de Zomban ; le prototype la met sur 3 et 4.2)
     0xbb0d24e7u, // Phonk
     0x941f5e54u, // Boom bap
     0x741b5d9cu, // Lo-fi
@@ -103,15 +111,15 @@ constexpr uint32_t empreintesJeu[] = { 0xc1a13d6du, 0x4a696c06u, 0x72a854c8u, 0x
 
 constexpr uint32_t empreintesMesures[] = { 0x4cfa1073u, 0x8e220e87u, 0x93a8ec12u, 0x2f23aebdu, 0xc23c04f8u, 0xd3b210d0u, 0x94d61b26u, 0x30e6a76bu, 0x47db9ee4u, 0xf05a4d1au, 0xa8d0a61eu, 0xe8cba5a7u, 0xa95200fcu, 0x53be6025u, 0x0617f54au, 0x80c03c4au, 0x01aa073cu, 0xe61c92edu, 0xb5a3c362u, 0x5a9fa824u, 0xeb009746u, 0x9a5f9134u, 0x8fe9c2b4u, 0x51f9d3abu, 0xf45b69e5u, 0x653de5b6u, 0x0f2e2583u, 0x26b1007au, 0xc533f3ceu, 0xf5644db8u, 0x4a0dd209u, 0xcddc06aeu, 0x4fc258a7u, 0x1445bcd4u, 0x778419e5u, 0x014c5c5du, 0xa837d3feu, 0x595dc9e0u, 0xd22c35a1u, 0x4c725ec8u, 0x32f2394bu, 0xf27eb8cdu, 0x10b3e739u, 0x35969b85u, 0x9c05ca08u, 0x0ea3ca4bu, 0x2beb663eu, 0x5c0c22b9u, 0x1f9cbc00u, 0xebbf2a64u, 0x81a4519du, 0x88ab5834u, 0xb744387au, 0x74db92dfu, 0xeffd5fd8u, 0x4c26aaf8u, 0xbf73cc92u, 0xb1a67193u, 0x3f04a5f4u, 0xc445d257u, 0x4e3ef40eu, 0x3df27d8eu, 0x91eacb9bu, 0xc0b6bad7u };
 
-constexpr uint32_t empreintesHauteur[] = { 0xdd8e75a5u, 0xdd8e75a5u, 0xdd8e75a5u, 0xdd8e75a5u, 0xaaba52fcu, 0xf9462664u, 0xb90b551au, 0x23eefeffu, 0xc651e2e0u, 0x8d0572f3u, 0x31c9a689u, 0x8d0572f3u, 0x0d9657c9u, 0xab7c62e8u, 0x1333e501u, 0x461cae49u, 0x7d18a987u, 0x3ae34c0bu, 0xf4a52de8u, 0x8a36c32eu, 0xa7b5b311u, 0xeb73014bu, 0xf9170715u, 0x302253ffu, 0xf36bd5f6u, 0x3566f8feu, 0xfc566ed5u, 0x3566f8feu, 0xa5878df0u, 0xb54a9acbu, 0x4fc4ebb7u, 0x171462c3u, 0xe7c84d07u, 0xc33484e5u, 0x4ab4101fu, 0xc33484e5u, 0xecb740fbu, 0xdf5aa683u, 0x3edcae17u, 0xd5975283u, 0x2296c6fau, 0x06fe35cau, 0x5bd2e90bu, 0x06fe35cau, 0xfa2e4429u, 0x00c2e66bu, 0xbf282812u, 0x21fc53cau, 0xf26f54ecu, 0x58d5f41bu, 0x393fe61bu, 0xf83b3369u, 0x3523f7a9u, 0xb0ccce4du, 0x114faa79u, 0xe2c7bc8au, 0xe82605ccu, 0x770c0cb1u, 0x2b2544bfu, 0x25287696u, 0xaee82699u, 0x77930734u, 0x35e8517eu, 0xb1a0850eu };
+constexpr uint32_t empreintesHauteur[] = { 0xdd8e75a5u, 0xdd8e75a5u, 0xdd8e75a5u, 0xdd8e75a5u, 0xaaba52fcu, 0xf9462664u, 0xb90b551au, 0x23eefeffu, 0x9a226c81u, 0xe6377f0au, 0x1cb76e74u, 0xe6377f0au, 0x845713bcu, 0x7cae1c17u, 0x254f2f37u, 0x0d358d64u, 0x7d18a987u, 0x3ae34c0bu, 0xf4a52de8u, 0x8a36c32eu, 0xa7b5b311u, 0xeb73014bu, 0xf9170715u, 0x302253ffu, 0xf36bd5f6u, 0x3566f8feu, 0xfc566ed5u, 0x3566f8feu, 0xa5878df0u, 0xb54a9acbu, 0x4fc4ebb7u, 0x171462c3u, 0xe7c84d07u, 0xc33484e5u, 0x4ab4101fu, 0xc33484e5u, 0xecb740fbu, 0xdf5aa683u, 0x3edcae17u, 0xd5975283u, 0x2296c6fau, 0x06fe35cau, 0x5bd2e90bu, 0x06fe35cau, 0xfa2e4429u, 0x00c2e66bu, 0xbf282812u, 0x21fc53cau, 0xf26f54ecu, 0x58d5f41bu, 0x393fe61bu, 0xf83b3369u, 0x3523f7a9u, 0xb0ccce4du, 0x114faa79u, 0xe2c7bc8au, 0xe82605ccu, 0x770c0cb1u, 0x2b2544bfu, 0x25287696u, 0xaee82699u, 0x77930734u, 0x35e8517eu, 0xb1a0850eu };
 
-constexpr uint32_t empreintesCourbes[] = { 0x987640d0u, 0x5f598513u, 0xb8bf4c4du, 0xc0911c64u, 0x78321623u, 0x91a483fbu, 0xa6430f8du, 0x4edec671u, 0x32a2855du, 0xc3c216f6u, 0xda6088a8u, 0x3c868d85u, 0x9d15d188u, 0x7a42380fu, 0xc97c7aacu, 0x0adde408u, 0x8b26561bu, 0x040a7c7bu, 0x6ae8dd5du, 0x01b6153eu, 0x106e5cc2u, 0xac245c2bu, 0x4c2f6fddu, 0x285b5476u, 0x561119bfu, 0xc642cdd3u, 0x11813e7bu, 0x941139a5u, 0x8aae34a5u, 0x424cd40fu };
+constexpr uint32_t empreintesCourbes[] = { 0x987640d0u, 0x5f598513u, 0xb8bf4c4du, 0x356aca9au, 0x1ffc9127u, 0xf501f941u, 0xa6430f8du, 0x4edec671u, 0x32a2855du, 0xc3c216f6u, 0xda6088a8u, 0x3c868d85u, 0x9d15d188u, 0x7a42380fu, 0xc97c7aacu, 0x0adde408u, 0x8b26561bu, 0x040a7c7bu, 0x6ae8dd5du, 0x01b6153eu, 0x106e5cc2u, 0xac245c2bu, 0x4c2f6fddu, 0x285b5476u, 0x561119bfu, 0xc642cdd3u, 0x11813e7bu, 0x941139a5u, 0x8aae34a5u, 0x424cd40fu };
 
 constexpr uint32_t empreintesEvolution[] = { 0x071cfc22u, 0x58ff7c92u, 0x9f0a37d7u, 0x1b71cdb3u, 0x67f1118eu, 0xf9ca55f9u, 0x84ea3ee7u, 0x6e5d09fcu, 0x3915abdfu, 0x521704f7u, 0xddde9731u, 0x6007d86cu };
 
-constexpr uint32_t empreintesGroupes[] = { 0xf6cae838u, 0x5955183du, 0x3224c18au, 0x4f30eec8u, 0xe40941a9u, 0xc414e68du, 0xa0e1bc93u, 0x379b954du, 0x473e6b9fu, 0xae449d63u, 0x1fb818fcu, 0xf8803044u };
+constexpr uint32_t empreintesGroupes[] = { 0xf6cae838u, 0x5955183du, 0x3224c18au, 0x4f30eec8u, 0xe40941a9u, 0xc414e68du, 0xbc2fb619u, 0x8414552du, 0x473e6b9fu, 0xae449d63u, 0x1fb818fcu, 0xf8803044u };
 
-constexpr uint32_t empreintesConditions[] = { 0x7c7432c8u, 0xba6d584fu, 0xdac59ad7u, 0xae92c9deu, 0x382a47afu, 0x6aadad12u, 0xaf574b20u, 0x55f05c86u, 0x895e60c5u, 0x7120ae68u, 0x5356d938u, 0x4ca4533au };
+constexpr uint32_t empreintesConditions[] = { 0x7c7432c8u, 0xba6d584fu, 0xdac59ad7u, 0xae92c9deu, 0x382a47afu, 0x6aadad12u, 0xbc767d64u, 0x88c30d8eu, 0x895e60c5u, 0x7120ae68u, 0x5356d938u, 0x4ca4533au };
 
 std::string jouerArc (const dds::Reglages& r, const dds::Calques& cq, int mesures)
 {
@@ -165,7 +173,7 @@ int main()
         r.style = i;
         r.graine = 77;
         r.variation = 0.5f;
-        if (fnv (jouer (r, {}, 8)) != empreintesPrototype[i])
+        if (ecart ("empreintesPrototype", i, fnv (jouer (r, {}, 8)), empreintesPrototype[i]) != 0)
         {
             ++differents;
             liste += std::string (dds::styleDuRang (i).nom) + " ";
@@ -280,7 +288,7 @@ int main()
                 cq.arcForme = formes[cfg];
                 cq.arcProfondeur = profondeurs[cfg];
                 cq.longueurFill = longueurs[cfg];
-                faux += fnv (jouerArc (r, cq, 16)) != empreintesArc[k];
+                faux += ecart ("empreintesArc", k, fnv (jouerArc (r, cq, 16)), empreintesArc[k]);
             }
         verifier (faux == 0, "arc identique au prototype", std::to_string (24 - faux) + " reglages sur 24");
     }
@@ -344,7 +352,7 @@ int main()
                     cq.fillSd = d.sd;
                     cq.fillTy = d.ty;
                 }
-                faux += fnv (jouerArc (r, cq, 12)) != empreintesJeu[k];
+                faux += ecart ("empreintesJeu", k, fnv (jouerArc (r, cq, 12)), empreintesJeu[k]);
             }
         verifier (faux == 0, "onglet Jeu identique au prototype", std::to_string (36 - faux) + " reglages sur 36");
     }
@@ -393,7 +401,7 @@ int main()
                         }
                         t += "\n";
                     }
-                faux += fnv (t) != empreintesMesures[k];
+                faux += ecart ("empreintesMesures", k, fnv (t), empreintesMesures[k]);
             }
         verifier (faux == 0, "mesures impaires, ternaire et polymetrie identiques au prototype", std::to_string (64 - faux) + " reglages sur 64");
     }
@@ -436,7 +444,7 @@ int main()
                         }
                         t += "\n";
                     }
-                faux += fnv (t) != empreintesHauteur[k];
+                faux += ecart ("empreintesHauteur", k, fnv (t), empreintesHauteur[k]);
             }
         verifier (faux == 0 && hauteurs > 100, "hauteurs (glisses, percus melodiques, gammes) identiques au prototype",
                   std::to_string (64 - faux) + " reglages sur 64, " + std::to_string (hauteurs) + " notes avec hauteur");
@@ -492,7 +500,7 @@ int main()
                         t += "\n";
                     }
                 }
-                faux += fnv (t) != empreintesCourbes[k];
+                faux += ecart ("empreintesCourbes", k, fnv (t), empreintesCourbes[k]);
             }
         verifier (faux == 0, "courbes CC (presets, valeurs, pitch) identiques au prototype", std::to_string (30 - faux) + " reglages sur 30");
     }
@@ -578,7 +586,7 @@ int main()
                         t += "\n";
                     }
                 }
-                faux += fnv (t) != empreintesEvolution[k];
+                faux += ecart ("empreintesEvolution", k, fnv (t), empreintesEvolution[k]);
             }
         verifier (faux == 0, "evolution cycle apres cycle identique au prototype", std::to_string (12 - faux) + " reglages sur 12");
     }
@@ -629,7 +637,7 @@ int main()
                 for (int v = 8; v < 12; ++v)
                     t += std::string (v > 8 ? "," : "") + kit.son[v] + ":" + std::to_string (kit.note[v]);
                 t += "\n";
-                faux += fnv (t) != empreintesGroupes[k];
+                faux += ecart ("empreintesGroupes", k, fnv (t), empreintesGroupes[k]);
             }
         verifier (faux == 0, "style par groupe identique au prototype", std::to_string (12 - faux) + " reglages sur 12");
     }
@@ -684,7 +692,7 @@ int main()
                 for (int v = 8; v < 12; ++v)
                     t += std::string (v > 8 ? "," : "") + kit.son[v] + ":" + std::to_string (kit.note[v]);
                 t += "\n";
-                faux += fnv (t) != empreintesConditions[k];
+                faux += ecart ("empreintesConditions", k, fnv (t), empreintesConditions[k]);
             }
         verifier (faux == 0, "conditions par pas identiques au prototype", std::to_string (12 - faux) + " reglages sur 12");
     }

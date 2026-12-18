@@ -384,6 +384,9 @@ inline Kit kitDe (const Reglages& r) noexcept
 //==============================================================================
 // Generation d'une partie (A ou B)
 
+/** 0.16 (Zomban) : styles dont le kick tombe sur tous les temps, quoi qu'il arrive (fills et variations compris). */
+inline bool kickChaqueTemps (const donnees::Style& st) noexcept { return std::strcmp (st.nom, "Psytrance") == 0; }
+
 class Generateur
 {
 public:
@@ -434,7 +437,9 @@ public:
         accentsHats();
         hauteurs();
         dialogue();
+        gestesSurDessin();
         mesRegles();
+        kickSurLesTemps();
     }
 
 private:
@@ -1205,12 +1210,188 @@ private:
         }
     }
 
+    // 0.16 (Zomban, bug) : sur une grille dessinee a la main (Nouveau pattern, Effacer, Completer), tous les pas sont
+    // « ecrits » : les passes du generateur ne les touchaient pas, et les gestes n'agissaient que sur les velocites a la
+    // lecture. Ici les gestes agissent sur le dessin lui-meme, autour de leurs valeurs par defaut (aux defauts : rien ne
+    // change). Densite : coups doux retires / charleys ajoutes ; Complexite : rolls, ghosts ; Symetrie : la 2e moitie
+    // reprend la 1re, ou s'en ecarte ; Energie : accents, open hat. Kick du 1 et backbeat gardes. Rendu deterministe.
+    void gestesSurDessin() noexcept
+    {
+        if (ed == nullptr || ed->sourceGrille == 0 || R.fillsPrototype)
+            return;
+        const int ab = isB ? 1 : 0;
+        const double dD = R.densite - 0.5, dC = R.complexite - 0.4, dS = R.symetrie - 0.6, dE = R.energie - 0.5;
+        if (std::abs (dD) < 1.0e-9 && std::abs (dC) < 1.0e-9 && std::abs (dS) < 1.0e-9 && std::abs (dE) < 1.0e-9)
+            return;
+        const auto dessine = [&] (int v, int s) { return s < lenV (v) && ! ed->verrou[v] && ed->def[ab][v][s] != 0; };
+        const auto H = [&] (int v, int s, int k) { return hash (seed, v, s, 1600 + k); };
+        const auto vel = [] (double a) { return vel127 (a); };
+        const int moitie = N / 2;
+        // Symetrie d'abord (elle recopie), puis le reste sur ce qui en sort
+        if (dS > 0.0 && N % 2 == 0)
+            for (int v = 4; v < nbPistes; ++v)
+                if (lenV (v) == N && H (v, 0, 1) < dS / 0.4)
+                    for (int s = moitie; s < N; ++s)
+                        if (dessine (v, s) && dessine (v, s - moitie))
+                            L (v)[s] = L (v)[s - moitie];
+        if (dS < 0.0)
+            for (int v = 4; v < nbPistes; ++v)
+                for (int s = moitie; s < lenV (v) - 1; ++s)
+                {
+                    Pas& x = L (v)[s];
+                    if (! x.on || s % bt == 0 || ! dessine (v, s) || ! dessine (v, s + 1) || L (v)[s + 1].on)
+                        continue;
+                    if (H (v, s, 2) < -dS / 0.6 * 0.6)
+                    {
+                        L (v)[s + 1] = x; // le coup glisse d'un pas : la 2e moitie ne rejoue plus la 1re
+                        x = Pas {};
+                        ++s;
+                    }
+                }
+        for (int v = 0; v < nbPistes; ++v)
+            for (int s = 0; s < lenV (v); ++s)
+            {
+                if (! dessine (v, s))
+                    continue;
+                Pas& x = L (v)[s];
+                const bool temps = s % bt == 0;
+                const bool garde = (v == 0 && s == 0) || (v == 2 && x.on && x.vel >= 80);
+                // Densite
+                if (dD < 0.0 && x.on && ! garde)
+                {
+                    const double faible = (1.0 - x.vel / 127.0) + (x.prob < 100 ? 0.3 : 0.0) + (temps ? 0.0 : 0.25)
+                                          + ((v == 1 || v == 3) ? 0.3 : 0.0) + (v >= 8 ? 0.15 : 0.0);
+                    if (H (v, s, 3) < -dD * 2.0 * faible)
+                        x = Pas {};
+                }
+                else if (dD > 0.0 && ! x.on && v == 4)
+                {
+                    bool piste = false;
+                    for (int q = 0; q < lenV (4); ++q)
+                        piste = piste || L (4)[q].on;
+                    if (piste && H (v, s, 4) < dD * 2.0 * (s % 2 == 0 ? 0.8 : 0.45))
+                    {
+                        x.on = true;
+                        x.vel = vel (V (4) * (s % 2 == 0 ? 0.75 : 0.55));
+                        x.prob = 100;
+                        x.ecart = 6;
+                        x.roll = 1;
+                    }
+                }
+                // Complexite
+                if (x.on && dC > 0.0 && v >= 4 && v < 8 && ! temps && x.roll <= 1 && H (v, s, 5) < dC * 0.9)
+                {
+                    x.roll = H (v, s, 6) < 0.6 ? 2 : 3;
+                    x.vel = vel (x.vel * 0.85);
+                }
+                if (x.on && dC < 0.0)
+                {
+                    if (x.roll > 1 && H (v, s, 7) < -dC * 2.5)
+                    {
+                        x.roll = 1;
+                        x.span = 1;
+                        x.gl = 0;
+                    }
+                    if ((v == 1 || v == 3) && H (v, s, 8) < -dC * 2.0)
+                        x = Pas {};
+                }
+                // Energie
+                if (x.on && dE != 0.0)
+                {
+                    const double acc = temps ? 1.0 + dE * 0.5 : 1.0 + dE * 0.15;
+                    x.vel = vel (x.vel * acc);
+                    if (dE < 0.0 && v == 6 && H (v, s, 9) < -dE * 2.0)
+                        x = Pas {};
+                }
+            }
+        // Complexite : ghost de caisse juste avant une caisse ; Energie : open hat sur le dernier contretemps
+        if (dC > 0.0)
+            for (int s = 1; s < N; ++s)
+                if (on (2, s) && dessine (3, s - 1) && ! on (3, s - 1) && ! on (2, s - 1) && H (3, s, 10) < dC * 1.2)
+                {
+                    Pas& g = L (3)[s - 1];
+                    g.on = true;
+                    g.vel = vel (V (3) > 0 ? V (3) : 38);
+                    g.prob = 100;
+                    g.ecart = 6;
+                    g.roll = 1;
+                }
+        if (dE > 0.25)
+        {
+            const int s = N - std::max (1, bt >> 1);
+            if (s >= 0 && dessine (6, s) && ! on (6, s) && H (6, s, 11) < (dE - 0.25) * 4.0)
+            {
+                Pas& o = L (6)[s];
+                o.on = true;
+                o.vel = vel ((V (6) > 0 ? V (6) : 100) * 0.9);
+                o.prob = 100;
+                o.ecart = 4;
+                o.roll = 1;
+                if (dessine (4, s))
+                    L (4)[s] = Pas {};
+            }
+        }
+    }
+
+    // 0.16 (Zomban) : en psytrance le kick tombe sur tous les temps, et seulement la (pas ce qui est dessine)
+    void kickSurLesTemps() noexcept
+    {
+        if (R.fillsPrototype || ! kickChaqueTemps (st) || verrou (0))
+            return;
+        for (int s = 0; s < lenV (0); ++s)
+            if (libre (0, s))
+            {
+                if (s % bt != 0)
+                    L (0)[s] = Pas {};
+                else if (! L (0)[s].on)
+                {
+                    Pas x;
+                    x.on = true;
+                    x.vel = vel127 (kit.vel[0] > 0 ? kit.vel[0] : 112);
+                    x.prob = 100;
+                    x.ecart = 4;
+                    x.roll = 1;
+                    L (0)[s] = x;
+                }
+            }
+    }
+
     // Mes regles (applyRules du prototype), apres le dialogue
     void mesRegles() noexcept
     {
         const uint32_t M = R.regles;
         if (M == 0)
             return;
+        if (M & regles::basique)
+        {
+            // 0.16 : pattern basique, seulement kick, snare et charley
+            for (int v = 0; v < nbPistes; ++v)
+                if (! regles::pisteBasique (v))
+                    for (int s = 0; s < lenV (v); ++s)
+                        if (libre (v, s))
+                            L (v)[s] = Pas {};
+        }
+        if (M & (regles::deuxMains | regles::pasKickPercus))
+        {
+            // 0.16 : deux mains comme un batteur, kick et percus jamais ensemble
+            for (int s = 0; s < N; ++s)
+            {
+                bool jouent[nbPistes] {}, garde[nbPistes] {};
+                uint8_t roll[nbPistes] {};
+                for (int v = 0; v < nbPistes; ++v)
+                {
+                    jouent[v] = on (v, s);
+                    garde[v] = ! libre (v, s);
+                    roll[v] = jouent[v] ? L (v)[s].roll : 1;
+                }
+                bool apres[nbPistes];
+                std::memcpy (apres, jouent, sizeof (apres));
+                regles::filtrerPas (M, apres, roll, garde, nbPistes);
+                for (int v = 0; v < nbPistes; ++v)
+                    if (jouent[v] && ! apres[v])
+                        L (v)[s] = Pas {};
+            }
+        }
         const auto ok = [&] (int v, int s) { return s < lenV (v) && libre (v, s); };
         const auto at = [&] (int v, int s) -> Pas* { return s < lenV (v) && on (v, s) ? &L (v)[s] : nullptr; };
         const auto hit = [&] (int v, int s) { const Pas* x = at (v, s); return x != nullptr && x->prob >= 50; };
@@ -1392,6 +1573,16 @@ struct Calques
     bool varChangent = true;                         // les variations changent a chaque cycle
     int varVerrou = -1;                              // cycle garde (-1 = aucun)
     bool fillsFixes = false;                         // 0.12 (Vie basse) : chaque fill rejoue le meme break d'un cycle a l'autre
+    // 0.16 (Zomban) : dosage des types de fill et de variation, 1 = tel quel (0 a 2)
+    double doseFill[9] { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    double doseVar[4] { 1, 1, 1, 1 }; // ajouts, trou d'un temps, rolls / retraits, hauteur
+    bool fillsDoses() const noexcept
+    {
+        for (double d : doseFill)
+            if (d != 1.0)
+                return true;
+        return false;
+    }
 };
 
 /** arcAt du prototype : -1..1 selon la mesure dans l'arc. */
@@ -1519,6 +1710,35 @@ inline int typeFill (const Reglages& r, const Kit& kit, const Calques& cq, int b
         const int64_t o = entier (hash (static_cast<int64_t> (r.graine), 805) * L);
         const int64_t q = L > 1 ? (j + o) % (2 * L - 2) : 0;
         ty = T[q < L ? q : 2 * L - 2 - q];
+    }
+    else if (cq.fillsDoses())
+    {
+        // 0.16 : dosage. Chaque type du style pese sa dose (0 a 200 %) ; au-dessus de 100 %, un type absent du style
+        // entre avec le surplus. Tout a 100 % : le tirage du prototype (plus bas).
+        double P[nbTypesFill] {};
+        for (int i = 0; i < n0; ++i)
+            P[T0[i]] += cq.doseFill[T0[i]];
+        for (int t = 0; t < nbTypesFill; ++t)
+            if (P[t] == 0.0 && cq.doseFill[t] > 1.0 && (t != 1 || kit.toms) && ! (r.fillsPrototype && t == 8))
+                P[t] = cq.doseFill[t] - 1.0;
+        double tot = 0.0;
+        for (double x : P)
+            tot += x;
+        if (tot <= 0.0)
+            ty = n0 > 0 ? T0[entier (hash (sd, 801) * n0)] : 0;
+        else
+        {
+            double h = hash (sd, 801) * tot;
+            ty = 0;
+            for (int t = 0; t < nbTypesFill; ++t)
+                if (P[t] > 0.0)
+                {
+                    ty = t;
+                    if (h < P[t])
+                        break;
+                    h -= P[t];
+                }
+        }
     }
     else
         ty = n0 > 0 ? T0[entier (hash (sd, 801) * n0)] : 0;
@@ -1741,6 +1961,8 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     Case out { b0, Origine::base };
     if (v >= nbPistes) // piste ajoutee : ni fill ni variation
         return out;
+    if ((r.regles & regles::basique) != 0 && ! regles::pisteBasique (v))
+        return out; // 0.16 : pattern basique, ni fill ni variation sur les autres pistes
     // fin d'arc : fill deux fois plus long (et sur 2 mesures quand le fill fait deja la mesure)
     const int FL0 = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);  // mesure, demi-mesure (N >> 1), un temps
     const bool ae = cq.arc > 0 && bar % cq.arc == cq.arc - 1;
@@ -1796,14 +2018,14 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         for (int q = 0; q < lenP; ++q)
             laneVide = laneVide && ! lane[q].on;
         const bool crash = std::strcmp (kit.son[v], "crash") == 0, clap = std::strcmp (kit.son[v], "clap") == 0;
-        if (! out.x.on && ! laneVide && ! crash && hash (VS, bc, v, s, 55) < vari * (v < 8 ? 0.3 : 0.2))
+        if (! out.x.on && ! laneVide && ! crash && hash (VS, bc, v, s, 55) < vari * (v < 8 ? 0.3 : 0.2) * cq.doseVar[0])
         {
             const int roll = hash (VS, bc, v, s, 56) < 0.35 ? (hash (VS, bc, v, s, 58) < 0.5 ? 2 : 3) : 1;
             out.x = note (kit.vel[v] * (0.45 + 0.3 * hash (VS, bc, v, s, 57)), 100, 8, static_cast<uint8_t> (roll));
             out.x.ajout = true;
             out.origine = Origine::variation;
         }
-        if (out.x.on && hash (VS, bc, 808) < vari * 1.6)
+        if (out.x.on && hash (VS, bc, 808) < vari * 1.6 * cq.doseVar[1])
         {
             const int gb = entier (hash (VS, bc, 809) * (N / double (bt)));
             if (s / bt == gb && ! clap && (v < 8 || hash (VS, bc, v, 810) < 0.7))
@@ -1812,7 +2034,7 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
                 out.origine = Origine::variation;
             }
         }
-        if (out.x.on && ! out.x.ajout && hash (VS, bc, v, s, 61) < vari * 0.22)
+        if (out.x.on && ! out.x.ajout && hash (VS, bc, v, s, 61) < vari * 0.22 * cq.doseVar[2])
         {
             const double h = hash (VS, bc, v, s, 62);
             if (h < 0.45)
@@ -1827,7 +2049,7 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         // variation de hauteur : percus deja melodiques ou rolls de hats (glisse), dans la gamme
         const char* sn = kit.son[v];
         const bool exclu = sn != nullptr && (std::strcmp (sn, "clap") == 0 || std::strcmp (sn, "crash") == 0 || std::strcmp (sn, "shk") == 0);
-        if (out.x.on && ! exclu && ((v >= 8 && out.x.aPt) || (v < 8 && out.x.roll > 1)) && hash (VS, bc, v, s, 64) < vari * 0.45)
+        if (out.x.on && ! exclu && ((v >= 8 && out.x.aPt) || (v < 8 && out.x.roll > 1)) && hash (VS, bc, v, s, 64) < vari * 0.45 * cq.doseVar[3])
         {
             const double h = hash (VS, bc, v, s, 65);
             static constexpr int G[] = { 3, 5, 7 }, P[] = { -5, -3, -2, 2, 3, 5, 7 };
@@ -1838,6 +2060,8 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
             out.origine = Origine::variation;
         }
     }
+    if (v == 0 && ! r.fillsPrototype && kickChaqueTemps (st))
+        out = { b0, Origine::base }; // 0.16 : psytrance, le kick ne bouge pas dans les fills
     if (! out.x.on && ! b0.on)
         out.origine = Origine::base; // rien avant, rien apres : pas un calque (k == '' du prototype)
     return out;

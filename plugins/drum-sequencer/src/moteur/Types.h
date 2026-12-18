@@ -207,9 +207,39 @@ struct Editions
     uint8_t muetLibre[maxPistes - nbPistes] {};
     uint8_t polyAuto[maxPistes] {};    // 0.12 : longueur posee par la polymetrie du style (polyPass), reprise a la mutation suivante
     uint8_t sourceGrille = 0;          // 0.12 : la Regeneration mute autour de la grille dessinee (Nouveau pattern / Completer)
-    uint8_t reserve[maxPistes * 4 - 9] {};
+    // 0.16 : pris dans la reserve (taille inchangee : les etats et memoires plus anciens se relisent, ces champs valent 0)
+    uint8_t doseFill[9] {};            // dosage des types de fill (NOMS_FILL) : 0 = 100 %, sinon (valeur - 1) % de 0 a 200
+    uint8_t doseVar[4] {};             // dosage des variations (ajouts, trou, rolls / retraits, hauteur) : meme codage
+    uint8_t mesuresCoupees = 0;        // bit k : la mesure k + 1 du cycle ne joue pas (petite croix) ; jamais les 4
+    uint8_t reserve[maxPistes * 4 - 9 - 14] {};
     Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
 };
+
+/** 0.16 (Zomban) : mesures du cycle qui jouent (petites croix). Nombre de mesures du cycle joue (1 a 4). */
+inline int mesuresDuCycle (uint8_t coupees) noexcept
+{
+    coupees &= 15;
+    if (coupees == 15)
+        return 4;
+    int n = 0;
+    for (int k = 0; k < 4; ++k)
+        n += ((coupees >> k) & 1) == 0 ? 1 : 0;
+    return n;
+}
+
+/** Pas de contenu m (cycle de L mesures jouees) -> pas du cycle de 4 (on saute les mesures coupees). */
+inline int64_t pasDesMesuresJouees (int64_t m, int N, uint8_t coupees) noexcept
+{
+    coupees &= 15;
+    if (coupees == 0 || coupees == 15 || N <= 0 || m < 0)
+        return m;
+    int idx[4], L = 0;
+    for (int k = 0; k < 4; ++k)
+        if (((coupees >> k) & 1) == 0)
+            idx[L++] = k;
+    const int64_t bar = m / N;
+    return ((bar / L) * 4 + idx[bar % L]) * N + m % N;
+}
 
 inline int nbActives (const Editions* ed) noexcept
 {
@@ -265,9 +295,39 @@ struct Reglages
 /** Mes regles (G7 du prototype) : pour tous les styles, sur les notes generees. Ce qui est dessine n'est jamais touche. */
 namespace regles
 {
-enum : uint32_t { kick1 = 1, pasKickSurCaisse = 2, pasHatSurKick = 4, pasGhostAvantCaisse = 8, openHatFin = 16, pasRollHats = 32, pasPercuSur1 = 64 };
-constexpr int nb = 7;
+enum : uint32_t { kick1 = 1, pasKickSurCaisse = 2, pasHatSurKick = 4, pasGhostAvantCaisse = 8, openHatFin = 16, pasRollHats = 32, pasPercuSur1 = 64,
+                  basique = 128, deuxMains = 256, pasKickPercus = 512 }; // 0.16 (Zomban)
+constexpr int nb = 10;
+
+/** 0.16 : pistes d'un pattern basique (kick, snare, charley). */
+inline bool pisteBasique (int v) noexcept { return v == 0 || v == 2 || v == 4; }
+
+/** 0.16 : regles qui portent sur tous les coups d'un meme pas (deux mains, kick + percus).
+    on[v] : la piste joue ; roll[v] : coups du roll ; garde[v] : intouchable (dessine a la main, verrouille).
+    Deux mains comme un batteur : les pieds jouent le kick, les mains au plus deux coups, par priorite
+    caisse > percus > hats ; un roll prend les deux mains (rien d'autre en meme temps). */
+inline void filtrerPas (uint32_t M, bool* on, const uint8_t* roll, const bool* garde, int nbV) noexcept
+{
+    if ((M & pasKickPercus) != 0 && nbV > 0 && on[0])
+        for (int v = 8; v < 12 && v < nbV; ++v)
+            if (! garde[v])
+                on[v] = false;
+    if ((M & deuxMains) == 0)
+        return;
+    static constexpr int ordre[] = { 2, 3, 8, 9, 10, 11, 4, 6, 7, 5 };
+    int mains = 0;
+    for (int v : ordre)
+    {
+        if (v >= nbV || ! on[v])
+            continue;
+        const int besoin = roll[v] > 1 ? 2 : 1;
+        if (mains + besoin <= 2 || garde[v])
+            mains += besoin;
+        else
+            on[v] = false;
+    }
 }
+} // namespace regles
 
 /** Editions 0.2-0.7 -> actuelles. */
 template <typename Ancien>

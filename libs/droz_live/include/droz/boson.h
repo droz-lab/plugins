@@ -74,7 +74,7 @@ enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles,
 
 /** Ce qui arrive a une date precise (une frappe de kick pour la basse, un fill pour les transitions...). */
 /** geste : un reglage touche a la main dans un plugin Droz (pour le looper de Cosmogony, voir mappage.h). */
-enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste };
+enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste, note, modulation };
 
 struct Evenement
 {
@@ -100,6 +100,40 @@ inline Evenement presence (Source source, uint64_t instance, int versionCode) no
     e.positionNoires = (double) (instance & 0xffffffffffffull); // exact en double (48 bits)
     return e;
 }
+
+/** Note jouee par un generateur (Orbiter...) : Cosmogony la montre dans sa grille vivante (18/12). Type a part de
+    « frappe » : un ancien plugin qui ecoute les frappes du Drum Sequencer (kick = 36) ne la prend pas pour un kick.
+    note = hauteur MIDI, valeur = velocite (0 = relachee), extra = les 24 bits bas de l'instance (exact en float),
+    positionNoires = ou elle tombe, en noires de l'hote. Depuis processBlock : rien d'alloue. */
+inline Evenement noteJouee (Source source, uint64_t instance, int note, int velocite, double positionNoires) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::note;
+    e.source = source;
+    e.note = (uint8_t) (note < 0 ? 0 : (note > 127 ? 127 : note));
+    e.valeur = (uint8_t) (velocite < 0 ? 0 : (velocite > 127 ? 127 : velocite));
+    e.extra = (float) (instance & 0xffffffull);
+    e.positionNoires = positionNoires;
+    return e;
+}
+/** Modulation d'un coup (Drum Sequencer, 18/12) : pitch, decay ou Haas qui varient dans les fills, envoyes en Boson
+    pour qu'un autre plugin (synthe, drum rack pilote) les applique. note = note MIDI de la piste, valeur = parametre,
+    extra = valeur (pitch en demi-tons -12..12, decay 0..1, Haas en ms -20..20), positionNoires = date du coup. */
+enum class ParametreModulation : uint8_t { pitch = 0, decay = 1, haas = 2 };
+inline Evenement modulation (Source source, int note, ParametreModulation p, float valeur, double positionNoires) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::modulation;
+    e.source = source;
+    e.note = (uint8_t) (note < 0 ? 0 : (note > 127 ? 127 : note));
+    e.valeur = (uint8_t) p;
+    e.extra = valeur;
+    e.positionNoires = positionNoires;
+    return e;
+}
+
+/** L'instance d'une note (24 bits bas) : la comparer a (instance de presence & 0xffffff). */
+inline uint32_t instanceNote (const Evenement& e) noexcept { return (uint32_t) e.extra; }
 
 /** Commandes de Cosmogony aux autres plugins (evenement `commande`, numero dans `note`). */
 enum class Commande : uint8_t { aucune = 0, snapshotArme, snapshotTombe, snapshotGarde };
