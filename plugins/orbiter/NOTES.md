@@ -58,3 +58,13 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - maxNotes passe à 2048 (doubles croches + ornements). Le paramètre `jeu` va de 0 à 27.
 - Pas fait ici : lien Biocycles (0.5, il faut que Biocycles lise les Pistes), 16 patterns (fil Presets), Choisir.
 - Lecon : un chiffrage de Compost se lit relatif au mode (bVI en mineur = VI bémol, pas V) : garder le degré écrit.
+
+## 0.4.1 (2026-12-18, fil presets)
+
+- Bibliothèque de presets commune (libs/droz_live bibliotheque.h, navigateur droz::ui::FenetreBibliotheque). src/Presets.h (ce
+  qu'Orbiter écrit et lit) et src/Presets.cpp (phrase = idée en fonctions sérialisée + réglages du rôle + graine).
+- Point d'entrée unique dans l'atelier : `ideeFixe` (travailler). Une phrase chargée remplace l'idée composée tant que
+  `cleIdeeFixe()` (rôle, graine, mutation, réglages du rôle) ne change pas ; le style du live peut changer sans la perdre.
+- Banque de 16 patterns dans l'état (PATTERNS), cadenas dans `cadenas_bibliotheque`.
+- Pas fait : charger une grille de la bibliothèque (Motifs › Harmonie) dans la grille autonome ; une mémoire ne garde
+  pas la phrase chargée (seulement sa graine) : passer par la banque de patterns.

@@ -97,6 +97,19 @@ Page Courbes : 4 courbes CC en façade (la dose de chacune est sa macro), bouton
 Page Mémoires : Galaxy (1 à 16) et ses 16 cases ; Garder ici, Effacer. Preset du synthé, gardé dans chaque case :
 `pc` (Program Change oui/non), `pc_msb` (Playlist d'Analog Lab V), `pc_lsb` (Song), `pc_prog` (Preset, 1-128),
 `sel` (CC de sélecteur oui/non), `sel_cc` (20), `sel_val` (0).
+Patterns (0.4.1, demande de Zomban) : 16 cases sous le Preset du synthé. Case vide : clic = ranger la phrase qui joue
+(aussi dans la bibliothèque, Motifs › Phrase) ; case pleine : clic = la rejouer, Maj + clic = ranger à la place,
+Alt + clic = vider. Gardées dans l'état du plugin (et donc dans le projet du DAW).
+
+Bibliothèque de presets commune (0.4.1, docs/BIBLIOTHEQUE.md), boutons Bibliothèque et Capturer à côté des onglets.
+Orbiter écrit et lit : Motifs › Phrase (l'idée en fonctions, qui se rejoue juste sur n'importe quelle grille, avec son
+rôle, les réglages du rôle et la graine ; plus les notes réalisées sur la grille du moment, lisibles par les autres
+plugins), Réglages › Rôle (les réglages propres au rôle), Réglages › Jeu (jeu, moteur, style, Vie et son détail,
+octave, énergie, quantification, freeze), Sons › Fiche son (Program Change et CC de sélecteur), Kits (les quatre).
+Capturer : la phrase part dans « À trier » (étiquette jam). Une phrase chargée reste jouée tant que le rôle, la
+graine et les réglages du rôle ne changent pas : Régénérer, Muter ou un autre rôle reviennent au moteur. Cadenas
+R M S : au rappel d'une mémoire, M garde l'idée (rôle, moteur, graine), R garde le jeu (jeu, style, octave, Vie),
+S garde le Preset du synthé.
 
 Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `freeze_mesures` (1 à 4), `ecoute` (non).
 

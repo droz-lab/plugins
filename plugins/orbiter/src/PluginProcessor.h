@@ -7,6 +7,7 @@
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
 #include <droz/courbes/courbe.h>
+#include <droz/bibliotheque.h>
 
 #include "moteur/Compositeur.h"
 #include "moteur/Grille.h"
@@ -108,6 +109,23 @@ public:
     enum class Groupe : int { rythme = 0, hauteurs, timbre, vie, tout };
     void lancerDe (Groupe, bool grand) noexcept;   // depuis l'interface ou une note (56-60), fait par l'atelier
 
+    // --- Bibliotheque de presets commune (docs/BIBLIOTHEQUE.md), voir Presets.cpp ---
+    /** Motifs > Phrase : l'idee qui joue (en fonctions), le role, ses reglages et la graine (fil de l'interface). */
+    std::string presetPhrase() const;
+    bool chargerPresetPhrase (const std::string& contenu);
+    /** La phrase realisee sur la grille du moment, en demi-tons depuis la tonique (lisible par les autres plugins). */
+    droz::biblio::Phrase phraseNeutre() const;
+    droz::biblio::Cadenas cadenas;
+
+    // Banque de 16 patterns (Motifs > Phrase rangees dans le plugin, gardees dans l'etat)
+    static constexpr int nbPatterns = 16;
+    void rangerPattern (int i, const juce::String& nom);
+    bool rappelerPattern (int i);
+    void viderPattern (int i);
+    juce::String nomPattern (int i) const;
+    bool patternPlein (int i) const;
+    std::atomic<int> patternJoue { -1 };
+
     /** Pour les tests : compose et interprete tout de suite (sans attendre l'atelier). */
     void composerMaintenant();
 
@@ -207,6 +225,15 @@ private:
     juce::String nomPiste;
     uint32_t curseurEvenements = 0;
     int compteurPresence = 0;
+
+    // Phrase imposee par la bibliotheque (interface -> atelier, sous verrouIdee)
+    mutable juce::CriticalSection verrouIdee;
+    gen::Idee ideeFixe, ideeVue;
+    bool ideeFixeNeuve = false, ideeFixeActive = false;
+    uint64_t cleFixe = 0;
+    uint64_t cleIdeeFixe() const noexcept;
+    std::array<std::string, nbPatterns> patterns;   // sous verrouMemoires
+    std::array<juce::String, nbPatterns> nomsPatterns;
 
     // Atelier (fil hors temps reel)
     std::unique_ptr<Atelier> atelier;

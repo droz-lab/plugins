@@ -392,6 +392,56 @@ int main()
         }
     }
 
+    // Bibliotheque : une phrase enregistree puis chargee ailleurs rejoue la meme partie ; banque de 16 patterns
+    {
+        PluginProcessor a, b;
+        a.prepareToPlay (48000.0, 256);
+        b.prepareToPlay (48000.0, 256);
+        regler (a, "role", 6.0f);
+        regler (a, "vie", 0.0f);
+        regler (b, "vie", 0.0f);
+        a.composerMaintenant();
+        const auto phrase = a.presetPhrase();
+        verifier (! phrase.empty(), "bibliotheque : phrase ecrite");
+        droz::biblio::Phrase neutre;
+        verifier (droz::biblio::lirePhrase (phrase, neutre) && ! neutre.notes.empty() && ! neutre.fonctions.empty(),
+                  "bibliotheque : phrase neutre lisible (notes et fonctions)");
+        verifier (b.chargerPresetPhrase (phrase), "bibliotheque : phrase chargee");
+        b.composerMaintenant();
+        b.composerMaintenant();
+        auto va = std::make_unique<PluginProcessor::Vue>(), vb = std::make_unique<PluginProcessor::Vue>();
+        a.lireVue (*va);
+        b.lireVue (*vb);
+        verifier ((int) b.apvts.getRawParameterValue ("role")->load() == 6, "bibliotheque : le role vient avec la phrase");
+        verifier (va->table.nb > 0 && empreinte (va->table) == empreinte (vb->table), "bibliotheque : meme partie dans une autre instance");
+        verifier (! b.chargerPresetPhrase ("longueur=16\nnotes=0,4,0,100\n"), "bibliotheque : phrase sans idee d'Orbiter refusee");
+        verifier (! b.chargerPresetPhrase ("n'importe quoi"), "bibliotheque : preset illisible sans plantage");
+
+        b.rangerPattern (3, "essai");
+        verifier (b.patternPlein (3) && ! b.patternPlein (4), "patterns : case 4 rangee");
+        juce::MemoryBlock etat;
+        b.getStateInformation (etat);
+        PluginProcessor c;
+        c.prepareToPlay (48000.0, 256);
+        c.setStateInformation (etat.getData(), (int) etat.getSize());
+        verifier (c.patternPlein (3) && c.nomPattern (3) == "essai", "patterns : gardes dans l'etat");
+        c.demander (PluginProcessor::Geste::regenerer);
+        c.composerMaintenant();
+        verifier (c.rappelerPattern (3), "patterns : rappel");
+        c.composerMaintenant();
+        c.composerMaintenant();
+        auto vc = std::make_unique<PluginProcessor::Vue>();
+        c.lireVue (*vc);
+        verifier (empreinte (vc->table) == empreinte (va->table), "patterns : le pattern rappele rejoue la phrase");
+        c.viderPattern (3);
+        verifier (! c.patternPlein (3), "patterns : vide");
+        b.demander (PluginProcessor::Geste::regenerer);
+        b.composerMaintenant();
+        b.composerMaintenant();
+        b.lireVue (*vb);
+        verifier (empreinte (va->table) != empreinte (vb->table), "bibliotheque : Regenerer quitte la phrase chargee");
+    }
+
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

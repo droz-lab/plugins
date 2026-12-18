@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Presets.h"
 
 namespace
 {
@@ -443,6 +444,33 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     };
     addAndMakeVisible (garderIci);
     addAndMakeVisible (effacer);
+
+    // Patterns (16 cases) et bibliotheque
+    for (int c = 0; c < PluginProcessor::nbPatterns; ++c)
+    {
+        auto& b = patternsB[(size_t) c];
+        b.onClick = [this, c]
+        {
+            const auto mods = juce::ModifierKeys::currentModifiers;
+            if (mods.isAltDown())
+            {
+                processor.viderPattern (c);
+                direBiblio (fr ("Pattern ") + juce::String (c + 1) + fr (" vidé."));
+            }
+            else if (mods.isShiftDown() || ! processor.patternPlein (c))
+                direBiblio (orbiter_presets::rangerPattern (processor, c));
+            else if (processor.rappelerPattern (c))
+                direBiblio (fr ("Pattern ") + juce::String (c + 1) + " : " + processor.nomPattern (c));
+            majPatterns();
+        };
+        addAndMakeVisible (b);
+    }
+    biblioB.setTooltip (fr ("La bibliothèque de presets Droz : phrases, réglages du rôle, jeu, fiche son, kits, et ce qui a été capturé (« À trier »)."));
+    biblioB.onClick = [this] { ouvrirBibliotheque(); };
+    addAndMakeVisible (biblioB);
+    capturerB.setTooltip (fr ("Capture la phrase qui joue dans « À trier » de la bibliothèque, avec ses étiquettes (rôle, style, jam)."));
+    capturerB.onClick = [this] { direBiblio (orbiter_presets::capturer (processor)); };
+    addAndMakeVisible (capturerB);
     pc.setTooltip (fr ("Envoie Bank MSB, Bank LSB puis le Program Change quand ils changent ou qu'une mémoire bascule. Analog Lab V les suit (pas Analog Lab Play)."));
     sel.setTooltip (fr ("Envoie un CC pour un sélecteur d'instruments de Bitwig : la solution pour Vital, qui ignore les Program Change."));
     addAndMakeVisible (pc);
@@ -707,6 +735,44 @@ void PluginEditor::majCases()
     }
 }
 
+void PluginEditor::majPatterns()
+{
+    const int joue = processor.patternJoue.load();
+    for (int c = 0; c < PluginProcessor::nbPatterns; ++c)
+    {
+        auto& b = patternsB[(size_t) c];
+        const bool plein = processor.patternPlein (c);
+        const auto texte = juce::String (c + 1);
+        if (b.getButtonText() != texte)
+            b.setButtonText (texte);
+        b.setToggleState (plein && c == joue, juce::dontSendNotification);
+        b.setAlpha (plein ? 1.0f : 0.45f);
+        const auto aide = (plein ? processor.nomPattern (c) + fr (" · clic : le jouer ; Maj + clic : ranger la phrase actuelle à la place ; Alt + clic : vider.")
+                                 : fr ("Case vide · clic : ranger la phrase qui joue (aussi dans la bibliothèque)."));
+        if (b.getTooltip() != aide)
+            b.setTooltip (aide);
+    }
+}
+
+void PluginEditor::direBiblio (const juce::String& t)
+{
+    messageBiblio = t;
+    messageBiblioDebut = juce::Time::getMillisecondCounter();
+    pied = {};
+}
+
+void PluginEditor::ouvrirBibliotheque()
+{
+    juce::Component::SafePointer<PluginEditor> moi (this);
+    bibliotheque.ouvrir (*this, orbiter_presets::client (processor, [moi] (const juce::String& t) {
+                             if (moi != nullptr)
+                                 moi->direBiblio (t);
+                         }),
+                         1, droz::biblio::sc::phrase);
+    if (auto* n = bibliotheque.navigateur())
+        n->poserCadenas (processor.cadenas);
+}
+
 void PluginEditor::montrerPage (int p)
 {
     page = p;
@@ -725,6 +791,8 @@ void PluginEditor::montrerPage (int p)
     for (juce::Component* c : std::initializer_list<juce::Component*> { &galaxie, &garderIci, &effacer, &pc, &sel, &pcMsb, &pcLsb, &pcProg, &selCc, &selVal })
         c->setVisible (page == 2);
     for (auto& b : cases)
+        b.setVisible (page == 2);
+    for (auto& b : patternsB)
         b.setVisible (page == 2);
     resized();
     for (juce::Component* c : std::initializer_list<juce::Component*> { &role, &jeu, &moteur, &style, &energieSource, &quantif, &boutonVie,
@@ -750,6 +818,7 @@ void PluginEditor::timerCallback()
         boutonGrille.setAlpha (autonome ? 1.0f : 0.5f);
     }
     majCases();
+    majPatterns();
     PluginProcessor::Vue v;
     processor.lireVue (v);
     const auto& h = v.harmonie;
@@ -766,6 +835,8 @@ void PluginEditor::timerCallback()
         texte += fr ("  ·  arc ") + juce::String (juce::roundToInt (v.arcPhase * 100.0f)) + " % de " + juce::String (juce::roundToInt (v.arcMesures)) + " mesures";
     if (v.message.isNotEmpty())
         texte += "  ·  " + v.message;
+    if (messageBiblio.isNotEmpty() && juce::Time::getMillisecondCounter() - messageBiblioDebut < 6000)
+        texte = messageBiblio;
     if (texte != pied)
     {
         pied = texte;
@@ -807,6 +878,12 @@ void PluginEditor::paint (juce::Graphics& g)
         bas.removeFromLeft (m::gap);
         droz::ui::drawPanel (g, gauche, fr ("Mémoires"));
         droz::ui::drawPanel (g, bas, fr ("Preset du synthé"));
+        if (! zonePatterns.isEmpty())
+        {
+            g.setColour (droz::ui::colours::dim);
+            g.setFont (droz::ui::caps (9.0f));
+            g.drawText (fr ("Patterns · clic vide = ranger, plein = jouer, Alt = vider"), zonePatterns.removeFromTop (16), juce::Justification::centredLeft);
+        }
     }
     else
     {
@@ -821,6 +898,7 @@ void PluginEditor::resized()
         processor.editorWidth = getWidth();
         processor.editorHeight = getHeight();
     }
+    bibliotheque.suivre (getLocalBounds());
 
     auto area = getLocalBounds();
     area.removeFromTop (m::header);
@@ -830,13 +908,18 @@ void PluginEditor::resized()
     // Onglets + voyant
     auto haut = area.removeFromTop (m::row);
     voyant.setBounds (haut.removeFromRight (60));
-    ongletJeu.setBounds (haut.removeFromLeft (110));
+    const int wo = juce::jmin (110, haut.getWidth() / 9); // fenetre etroite : les onglets se resserrent
+    ongletJeu.setBounds (haut.removeFromLeft (wo));
     haut.removeFromLeft (4);
-    ongletCourbes.setBounds (haut.removeFromLeft (110));
+    ongletCourbes.setBounds (haut.removeFromLeft (wo));
     haut.removeFromLeft (4);
-    ongletMemoires.setBounds (haut.removeFromLeft (110));
+    ongletMemoires.setBounds (haut.removeFromLeft (wo));
     haut.removeFromLeft (4);
-    ongletSortie.setBounds (haut.removeFromLeft (110));
+    ongletSortie.setBounds (haut.removeFromLeft (wo));
+    haut.removeFromLeft (m::gap);
+    biblioB.setBounds (haut.removeFromLeft (wo));
+    haut.removeFromLeft (4);
+    capturerB.setBounds (haut.removeFromLeft (juce::jmin (90, wo)));
     haut.removeFromLeft (m::gap);
     {
         const int place = haut.getWidth() - 8;
@@ -946,6 +1029,21 @@ void PluginEditor::resized()
                 r.removeFromLeft (6);
             }
             gauche.removeFromTop (6);
+        }
+        // Patterns : sous le Program Change, a droite
+        auto pat = droite.withTrimmedTop (m::row + 4 + m::knobHeight + m::gap + 18);
+        zonePatterns = pat.withTrimmedTop (-18);
+        const int hp = juce::jmin (m::row, (pat.getHeight() - 6) / 2);
+        for (int rangee = 0; rangee < 2; ++rangee)
+        {
+            auto r = pat.removeFromTop (hp);
+            const int wc = (r.getWidth() - 7 * 4) / 8;
+            for (int c = 0; c < 8; ++c)
+            {
+                patternsB[(size_t) (rangee * 8 + c)].setBounds (r.removeFromLeft (wc));
+                r.removeFromLeft (4);
+            }
+            pat.removeFromTop (4);
         }
         auto t = droite.removeFromTop (m::row);
         pc.setBounds (t.removeFromLeft (t.getWidth() * 3 / 5));
