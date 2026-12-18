@@ -4393,6 +4393,8 @@ void Contenu::ouvrirBibliotheque()
                              moi->grille.repaint();
                          }),
                          1, droz::biblio::sc::rythme);
+    if (auto* n = bibliotheque.navigateur())
+        n->poserCadenas (processor.cadenas);
 }
 
 void Contenu::resized()
