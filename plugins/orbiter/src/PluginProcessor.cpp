@@ -388,21 +388,31 @@ void PluginProcessor::appliquerMemoire (const Memoire& m)
         if (auto* p = apvts.getParameter (id))
             p->setValueNotifyingHost (p->convertTo0to1 (v));
     };
-    regler ("role", (float) m.role);
-    regler ("jeu", (float) m.jeu);
-    regler ("moteur", (float) m.moteur);
-    regler ("style", (float) m.style);
-    regler ("octave", (float) m.octave);
-    regler ("vie", m.vie);
-    regler ("pc", m.pc ? 1.0f : 0.0f);
-    regler ("pc_msb", (float) m.pcMsb);
-    regler ("pc_lsb", (float) m.pcLsb);
-    regler ("pc_prog", (float) m.pcProg);
-    regler ("sel", m.sel ? 1.0f : 0.0f);
-    regler ("sel_cc", (float) m.selCc);
-    regler ("sel_val", (float) m.selVal);
-    graine = m.graine;
-    mutation = m.mutation;
+    // Cadenas de la bibliotheque : M garde l'idee (role, moteur, graine), R garde le jeu, S garde le son du synthe
+    if (! cadenas.motifs)
+    {
+        regler ("role", (float) m.role);
+        regler ("moteur", (float) m.moteur);
+        graine = m.graine;
+        mutation = m.mutation;
+    }
+    if (! cadenas.reglages)
+    {
+        regler ("jeu", (float) m.jeu);
+        regler ("style", (float) m.style);
+        regler ("octave", (float) m.octave);
+        regler ("vie", m.vie);
+    }
+    if (! cadenas.sons)
+    {
+        regler ("pc", m.pc ? 1.0f : 0.0f);
+        regler ("pc_msb", (float) m.pcMsb);
+        regler ("pc_lsb", (float) m.pcLsb);
+        regler ("pc_prog", (float) m.pcProg);
+        regler ("sel", m.sel ? 1.0f : 0.0f);
+        regler ("sel_cc", (float) m.selCc);
+        regler ("sel_val", (float) m.selVal);
+    }
 }
 
 void PluginProcessor::ecrireMemoire (int index, const Memoire& m)
@@ -556,6 +566,16 @@ void PluginProcessor::appliquerDes (uint32_t demandes)
 }
 
 //==============================================================================
+uint64_t PluginProcessor::cleIdeeFixe() const noexcept
+{
+    uint64_t k = 0x84222325CBF29CE4ull;
+    k = mel (k, (int) pRole->load());
+    k = mel (k, graine.load());
+    k = mel (k, mutation.load());
+    const auto rg = reglagesRole();
+    return fnv (k, &rg, sizeof (rg));
+}
+
 gen::ReglagesRole PluginProcessor::reglagesRole() const noexcept
 {
     gen::ReglagesRole r;
@@ -753,7 +773,24 @@ void PluginProcessor::travailler()
     if (autonome)
         k = mel (k, cleGrille); // une nouvelle grille autonome reecrit l'idee (son mode et ses accords ont change)
     bool ideeNeuve = false;
-    if (k != cleIdee)
+    // Phrase chargee depuis la bibliotheque (Presets.cpp) : elle remplace l'idee composee, tant que le role, la graine
+    // et les reglages du role restent ceux du chargement (Regenerer, Muter ou un autre role reviennent au moteur)
+    {
+        const juce::ScopedLock li (verrouIdee);
+        const uint64_t kf = cleIdeeFixe();
+        if (ideeFixeNeuve)
+        {
+            idee = ideeFixe;
+            ideeFixeNeuve = false;
+            ideeFixeActive = true;
+            cleFixe = kf;
+            cleIdee = k;
+            ideeNeuve = true;
+        }
+        else if (ideeFixeActive && kf != cleFixe)
+            ideeFixeActive = false;
+    }
+    if (! ideeFixeActive && k != cleIdee)
     {
         cleIdee = k;
         gen::Demande d;
@@ -780,6 +817,12 @@ void PluginProcessor::travailler()
         }
         else
             { const juce::SpinLock::ScopedLockType lm (verrouVue); message = juce::String::fromUTF8 (nouvelle.erreur.c_str()); }
+    }
+
+    if (ideeNeuve)
+    {
+        const juce::ScopedLock li (verrouIdee);
+        ideeVue = idee;
     }
 
     gen::Jeu j;
@@ -1273,6 +1316,22 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         mems.appendChild (t, nullptr);
     }
     state.appendChild (mems, nullptr);
+    state.setProperty ("cadenas_bibliotheque", juce::String (cadenas.texte()), nullptr);
+    state.removeChild (state.getChildWithName ("PATTERNS"), nullptr);
+    juce::ValueTree pats ("PATTERNS");
+    {
+        const juce::ScopedLock sl (verrouMemoires);
+        for (int i = 0; i < nbPatterns; ++i)
+            if (! patterns[(size_t) i].empty())
+            {
+                juce::ValueTree t ("P");
+                t.setProperty ("i", i, nullptr);
+                t.setProperty ("nom", nomsPatterns[(size_t) i], nullptr);
+                t.setProperty ("contenu", juce::String::fromUTF8 (patterns[(size_t) i].c_str()), nullptr);
+                pats.appendChild (t, nullptr);
+            }
+    }
+    state.appendChild (pats, nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -1329,6 +1388,24 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         ecrireMemoire (i, m);
     }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
+    cadenas = droz::biblio::Cadenas::depuisTexte (state.getProperty ("cadenas_bibliotheque", "").toString().toStdString());
+    {
+        const juce::ScopedLock sl (verrouMemoires);
+        for (int i = 0; i < nbPatterns; ++i)
+        {
+            patterns[(size_t) i].clear();
+            nomsPatterns[(size_t) i] = {};
+        }
+        for (const auto& t : state.getChildWithName ("PATTERNS"))
+        {
+            const int i = t.getProperty ("i", -1);
+            if (i < 0 || i >= nbPatterns)
+                continue;
+            patterns[(size_t) i] = t.getProperty ("contenu", "").toString().toStdString();
+            nomsPatterns[(size_t) i] = t.getProperty ("nom", "").toString();
+        }
+    }
+    state.removeChild (state.getChildWithName ("PATTERNS"), nullptr);
     apvts.replaceState (state);
 }
 

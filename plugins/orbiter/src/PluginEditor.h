@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 
 #include <droz/ui.h>
+#include <droz/bibliotheque_ui.h>
 
 /** Le visuel : la grille en haut (chiffrages), la partie en rouleau de piano, la tete de lecture en orange. */
 class VuePartie final : public droz::ui::Visual
@@ -161,6 +162,17 @@ private:
     std::unique_ptr<Slider> aPcMsb, aPcLsb, aPcProg, aSelCc, aSelVal;
     std::unique_ptr<Bouton> aPc, aSel;
     void majCases();
+
+    // Banque de 16 patterns (Motifs > Phrase) et bibliotheque de presets commune
+    std::array<juce::TextButton, PluginProcessor::nbPatterns> patternsB;
+    juce::TextButton biblioB { juce::String::fromUTF8 ("Bibliothèque") }, capturerB { "Capturer" };
+    droz::ui::FenetreBibliotheque bibliotheque;
+    juce::String messageBiblio;
+    juce::uint32 messageBiblioDebut = 0;
+    juce::Rectangle<int> zonePatterns;
+    void majPatterns();
+    void ouvrirBibliotheque();
+    void direBiblio (const juce::String& t);
 
     // Page Sortie
     droz::ui::Knob canal { "Canal", juce::String::fromUTF8 ("Canal MIDI des notes jouées. Double-clic : 1.") };
