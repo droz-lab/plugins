@@ -263,3 +263,7 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   Biocycles FX monte aussi en 0.11.0 (memes sources).
 - v0.12.0 (2026-12-12) : branché sur le looper de Cosmogony (droz::boson::Mappeur, PR commun 248) : gestes de la main envoyés, prises rejouées comme une automation, identifiant `instance_mappage` (hexa) gardé dans l'état du projet (pas dans les ensembles). 253 réglages : la limite commune est passée de 192 à 512 pour tout annoncer. Pas d'arc propre : arcPhase/styleGeneral non utilisés.
   Potard par courbe (demande Zomban 18h) : Slider sur chaque carte, `tenirMain`/`bougerMain` sur « Sortie N » (geste -> Mappeur), relais = main tenue OU ligne Reglages de Cosmogony sur l'index de sortie_N (lu dans processBlock, sans verrou) ; v.sortie.setTarget prend alors la valeur de Sortie N, et Sortie N n'est plus ecrite par la courbe.
+
+## 2026-12-18 : nom de piste pour Cosmogony
+- updateTrackProperties pose le nom de la piste dans la zone Pistes (Qui ecoute de Cosmogony), libere a la destruction.
+- Alerte temps reel des tests communs (4 allocations, reglages en mouvement) : deja presente sur main, pas liee.
