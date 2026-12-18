@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/boson.h>
+#include <droz/pistes.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
@@ -43,6 +44,8 @@ public:
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
+    void updateTrackProperties (const TrackProperties&) override; // nom de piste -> Qui ecoute de Cosmogony
+    void poserNomPiste();
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
@@ -179,6 +182,9 @@ private:
     droz::boson::Lien boson;
     droz::boson::LienJeu bosonJeu;
     uint64_t instance = 0;
+    droz::boson::Pistes pistes; // nom de la piste de l'hote, pour Qui ecoute de Cosmogony
+    juce::SpinLock verrouNomPiste;
+    juce::String nomPiste;
     uint32_t curseurEvenements = 0;
     int compteurPresence = 0;
 
@@ -231,6 +237,8 @@ private:
     struct Voix { int note = -1; double phase = 0.0, inc = 0.0; float env = 0.0f; bool relache = true; float force = 0.0f; };
     std::array<Voix, 8> voix {};
     void ecouteNote (int note, int force, bool on) noexcept;
+    void publierNote (int note, int force, double positionNoires) noexcept;
+    double noiresBloc = 0.0; // position (noires) du debut du bloc, pour les notes coupees d'un coup
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
