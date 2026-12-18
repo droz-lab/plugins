@@ -873,10 +873,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (int k = 0; k < numSamples; ++k)
             facteurCosmo.next();
         cosmoF1 = facteurCosmo.current();
+        facteurCosmoAffiche.store (cosmoF1, std::memory_order_relaxed);
     }
 
     // Position dans le temps : celle du DAW. A l'arret, le plugin ne joue pas.
     double bpm = 120.0, ppq = 0.0, npm = 4.0;
+    double ppqHote = std::numeric_limits<double>::quiet_NaN();
     bool joue = false;
     juce::Optional<juce::AudioPlayHead::PositionInfo> positionBloc;
     if (auto* head = getPlayHead())
@@ -888,10 +890,14 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 bpm = juce::jlimit (10.0, 999.0, *b);
             if (const auto s = pos->getTimeSignature(); s && s->numerator > 0 && s->denominator > 0)
                 npm = 4.0 * static_cast<double> (s->numerator) / static_cast<double> (s->denominator);
-            if (const auto q = pos->getPpqPosition(); q && pos->getIsPlaying())
+            if (const auto q = pos->getPpqPosition(); q && std::isfinite (*q))
             {
-                ppq = *q;
-                joue = std::isfinite (ppq);
+                ppqHote = *q; // meme a l'arret : l'apercu montre ce qui jouera a la reprise
+                if (pos->getIsPlaying())
+                {
+                    ppq = *q;
+                    joue = true;
+                }
             }
         }
     }
@@ -927,6 +933,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (int t = 0; t < nombreOnglets; ++t)
         rangEco[static_cast<size_t> (t)] = (t < getNbCourbes() && lire (t, evolution) > 0.5f) ? nbEco++ : -1;
     const float densiteEco = typeEco != 0 ? pEcoDensite->load() * 0.01f : 0.0f;
+    densiteAffichee.store (densiteEco, std::memory_order_relaxed);
 
     // Memoire choisie (bouton, automation, ancien reglage "partie" A-D) : ses courbes deviennent la seed et la courbe jouee.
     {
@@ -1081,7 +1088,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
         }
 
-        const bool envoi = envoie (t);
+        // 0.12.1 : courbe muette : elle ne pilote plus rien, sauf si la main a pris son potard (le reglage reste alors
+        // a la valeur de la main jusqu'au de-mute ; au de-mute la courbe reprend, en passant par le lissage).
+        const bool muette = ! envoie (t);
+        if (! muette)
+            mainMuette[static_cast<size_t> (t)].store (false, std::memory_order_relaxed);
+        const bool manuelMuet = muette && mainMuette[static_cast<size_t> (t)].load (std::memory_order_relaxed);
+        const bool envoi = ! muette || manuelMuet;
         const bool envoiCc = envoi && lire (t, sortieCc) > 0.5f;
         const bool cibleValide = cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed) >= 0;
         const bool modeNote = lire (t, depart) > 0.5f;
@@ -1103,6 +1116,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             v.energie.setTarget (e.energie);
             v.decalageEco.setTarget (e.decalage);
             energieAffichee[static_cast<size_t> (t)].store (e.energie, std::memory_order_relaxed);
+        }
+        // Apercu : ou en est la lecture au debut du bloc (a l'arret : ou elle reprendra, si l'hote le dit).
+        {
+            const double ici = joue ? position : (std::isfinite (ppqHote) && ! modeNote ? ppqHote / cycle : position);
+            positionAffichee[static_cast<size_t> (t)].store (ici + static_cast<double> (v.decalage.current()), std::memory_order_relaxed);
+            decalageEcoAffiche[static_cast<size_t> (t)].store (v.decalageEco.current(), std::memory_order_relaxed);
         }
 
         const int numero = juce::jlimit (0, 127, juce::roundToInt (lire (t, cc)));
@@ -1182,7 +1201,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             // Cosmogony : energie 50 % = courbe telle quelle ; plus haut elle s'ouvre, plus bas elle se referme.
             brut = juce::jmin (1.0f, brut * (cosmoF0 + (cosmoF1 - cosmoF0) * static_cast<float> (i) / static_cast<float> (juce::jmax (1, numSamples))));
             const float lo = v.bas.next(), hi = v.haut.next();
-            v.sortie.setTarget (relais[static_cast<size_t> (t)].load (std::memory_order_relaxed)
+            v.sortie.setTarget ((manuelMuet || relais[static_cast<size_t> (t)].load (std::memory_order_relaxed))
                                     ? juce::jlimit (0.0f, 1.0f, pSortieBrut[static_cast<size_t> (t)]->load()) // la main ou la prise
                                     : lo + (hi - lo) * brut);
             v.valeur = v.sortie.next();
@@ -1226,6 +1245,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             position += pas;
         }
+        if (envoi)
+            valeurTenue[static_cast<size_t> (t)].store (v.valeur, std::memory_order_relaxed);
         if (! envoiCc)
             v.dernierCc = -1; // a la reprise (dé-mute), renvoyer la valeur tout de suite
         module[static_cast<size_t> (t)] = envoi && cibleValide;
@@ -1246,7 +1267,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // v1.0 : sorties automatisables : le DAW voit la valeur jouee de chaque courbe (a enregistrer en automation).
     if (joue && sortiesAutomatisables.load (std::memory_order_relaxed))
         for (int t = 0; t < nb; ++t)
-            if (auto* q = pSorties[static_cast<size_t> (t)]; q != nullptr && ! relais[static_cast<size_t> (t)].load (std::memory_order_relaxed))
+            if (auto* q = pSorties[static_cast<size_t> (t)]; q != nullptr && envoie (t) && ! relais[static_cast<size_t> (t)].load (std::memory_order_relaxed))
             {
                 const float v = juce::jlimit (0.0f, 1.0f, voix[static_cast<size_t> (t)].valeur);
                 if (std::abs (v - derniereSortie[static_cast<size_t> (t)]) > 1.0f / 512.0f)
@@ -2089,9 +2110,15 @@ void PluginProcessor::tenirMain (int t, bool oui)
     if (t < 0 || t >= nombreOnglets || pSorties[static_cast<size_t> (t)] == nullptr)
         return;
     auto* q = pSorties[static_cast<size_t> (t)];
+    if (! oui && ! mainTenue[static_cast<size_t> (t)].load())
+        return;
     if (oui)
     {
-        q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, valeurAffichee[static_cast<size_t> (t)].load())); // pas de saut a la prise
+        // 0.12.1 : courbe muette : la main prend le reglage la ou il est reste, et l'y laisse au lacher (jusqu'au de-mute).
+        const bool muette = ! envoie (t);
+        if (muette)
+            mainMuette[static_cast<size_t> (t)] = true;
+        q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, valeurPotard (t))); // pas de saut a la prise
         mainTenue[static_cast<size_t> (t)] = true;
         q->beginChangeGesture();
     }
@@ -2330,6 +2357,13 @@ juce::AudioProcessorEditor* PluginProcessor::createEditor()
 }
 
 //==============================================================================
+void PluginProcessor::updateTrackProperties (const TrackProperties& p)
+{
+    // Hors fil audio (hote) : le nom de la piste pour Qui ecoute de Cosmogony
+    if (const auto nom = p.name.value_or (juce::String()); nom.isNotEmpty())
+        nomPiste.zone.poser (instanceBoson, droz::boson::Source::biocycles, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter());
+}
+
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto etat = ecrireEtat (false);

@@ -43,3 +43,8 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Le run Sortie a plante (code 139) dans pluginval Linux, « Open plugin (cold) », environ 1 fois sur 5 : le
   constructeur chargeait la base de Compost et composait sur le fil des messages. Composer seulement dans l'atelier :
   0 plantage sur 20 essais en local.
+
+## 2026-12-18 : notes et nom de piste pour Cosmogony
+- Chaque note jouee (et son relache) part aussi en evenement Boson `note` (publierNote, a cote d'ecouteNote) : Cosmogony
+  les montre dans sa grille vivante, une couleur par Orbiter.
+- updateTrackProperties pose le nom de la piste dans la zone Pistes (Qui ecoute de Cosmogony), quitter au destructeur.

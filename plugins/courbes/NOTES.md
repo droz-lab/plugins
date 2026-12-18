@@ -264,6 +264,14 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 - v0.12.0 (2026-12-12) : branché sur le looper de Cosmogony (droz::boson::Mappeur, PR commun 248) : gestes de la main envoyés, prises rejouées comme une automation, identifiant `instance_mappage` (hexa) gardé dans l'état du projet (pas dans les ensembles). 253 réglages : la limite commune est passée de 192 à 512 pour tout annoncer. Pas d'arc propre : arcPhase/styleGeneral non utilisés.
   Potard par courbe (demande Zomban 18h) : Slider sur chaque carte, `tenirMain`/`bougerMain` sur « Sortie N » (geste -> Mappeur), relais = main tenue OU ligne Reglages de Cosmogony sur l'index de sortie_N (lu dans processBlock, sans verrou) ; v.sortie.setTarget prend alors la valeur de Sortie N, et Sortie N n'est plus ecrite par la courbe.
 
+## 2026-12-18 : nom de piste pour Cosmogony
+- updateTrackProperties pose le nom de la piste dans la zone Pistes (Qui ecoute de Cosmogony), libere a la destruction.
+- Alerte temps reel des tests communs (4 allocations, reglages en mouvement) : deja presente sur main, pas liee.
+
+## 2026-12-18 : 0.12.1, apercu en pointilles et courbe muette (retours Zomban)
+- Apercu pas synchro : l'editeur calculait la phase depuis `tempsAffiche` (horloge interne, partie de 0 a la premiere lecture, qui ne suit pas les sauts ni les boucles) alors que l'audio lit `ppq / cycle`. Il oubliait aussi swing, tilt, ecosysteme (energie, decalage, densite), energie Cosmogony, et repetait la courbe en cours apres le prochain changement. Le processeur publie maintenant `positionAffichee` (position lue au debut du bloc, decalage compris ; a l'arret, celle du DAW), `decalageEcoAffiche`, `densiteAffichee`, `facteurCosmoAffiche` ; l'apercu bascule sur `prochaine` au cycle floor(pos)+cyclesAvant, avec le fondu.
+- Courbe muette (choix Zomban : potard manuel) : avant, le potard d'une courbe muette suivait la courbe cachee et ne pilotait rien (module coupe), mais ecrivait Sortie N (hote : reprise en main, automation grisee ; Rec Cosmogony : prise qui boucle). Maintenant `mainMuette[t]` (pose par tenirMain pendant le mute, efface au de-mute) garde la sortie a la valeur de Sortie N et rouvre l'envoi (chaine, CC) ; `valeurTenue[t]` = derniere valeur envoyee, montree par le potard (`valeurPotard`) et point de depart de la prise (pas de saut). Sorties automatisables n'ecrit pas la sortie d'une courbe muette. Tests evolution.cpp : 745 (tests/CMakeLists.txt ne se configure toujours pas : cible ajoutee temporairement au build principal).
+
 - 0.13.0 (2026-12-18) : bibliothèque de presets commune (fiche « Architecture des presets Droz », docs/BIBLIOTHEQUE.md).
   Le bouton Ensembles ouvre le navigateur commun sur les Kits. Les 40 ensembles Droz sont des kits d'usine (lecture
   seule, ids b10c...), les ensembles de l'utilisateur des Kits Biocycles (Program Change 41-128, ordre alphabétique).

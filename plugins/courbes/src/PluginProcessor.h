@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 #include <droz/boson.h>
+#include <droz/pistes.h>
 #include <droz/mappeur.h>
 
 #include "Courbe.h"
@@ -80,6 +81,7 @@ public:
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
+    void updateTrackProperties (const TrackProperties&) override; // nom de piste -> Qui ecoute de Cosmogony
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
@@ -286,6 +288,10 @@ public:
     std::array<std::atomic<int>, nombreOnglets> ccAffiche {};
     std::atomic<double> noiresParMesure { 4.0 };
     std::atomic<double> tempoAffiche { 120.0 };
+    // 0.12.1 : de quoi dessiner l'apercu en pointilles exactement comme l'audio va jouer.
+    std::array<std::atomic<double>, nombreOnglets> positionAffichee {}; // position lue (en cycles, decalage compris) au temps tempsAffiche
+    std::array<std::atomic<float>, nombreOnglets> decalageEcoAffiche {}; // decalage de lecture de l'ecosysteme (synchronisation)
+    std::atomic<float> densiteAffichee { 0.0f }, facteurCosmoAffiche { 1.0f };
     std::array<std::atomic<float>, nombreOnglets> energieAffichee {}; // v0.8 : energie de l'ecosysteme (0..1) // v0.8 : pour l'apercu du lissage dans l'editeur
 
 private:
@@ -349,6 +355,14 @@ private:
     droz::boson::Etat cosmo {};
     uint64_t presenceMs = 0; // 0.11 : derniere presence envoyee a Cosmogony
     const uint64_t instanceBoson = (uint64_t) juce::Random::getSystemRandom().nextInt64();
+    // Nom de la piste de l'hote, pour « Qui ecoute » de Cosmogony (zone Pistes, 18/12). Libere a la destruction.
+    struct NomPiste
+    {
+        explicit NomPiste (uint64_t i) : instance (i) {}
+        ~NomPiste() { zone.quitter (instance); }
+        droz::boson::Pistes zone;
+        uint64_t instance;
+    } nomPiste { instanceBoson };
     droz::Smoother facteurCosmo;
     std::array<std::array<std::atomic<float>*, nombreChamps>, nombreOnglets> pOnglet {};
     float lire (int onglet, int champ) const noexcept { return pOnglet[static_cast<size_t> (onglet)][static_cast<size_t> (champ)]->load(); }
@@ -461,6 +475,19 @@ private:
     std::array<std::atomic<float>*, nombreOnglets> pSortieBrut {};
     std::array<int, nombreOnglets> indexSortie {};
     std::array<std::atomic<bool>, nombreOnglets> mainTenue {}, relais {};
+    // 0.12.1 (choix Zomban) : courbe muette = potard manuel. mainMuette : la main a pris le reglage pendant le mute,
+    // il reste ou elle l'a lache jusqu'au de-mute. valeurTenue : la derniere valeur envoyee (le potard d'une courbe
+    // muette la montre, et part d'elle a la prise : pas de saut).
+    std::array<std::atomic<bool>, nombreOnglets> mainMuette {};
+    std::array<std::atomic<float>, nombreOnglets> valeurTenue {};
+public:
+    /** Valeur que le potard doit montrer : la courbe quand elle joue, le reglage tenu quand elle est muette. */
+    float valeurPotard (int t) const noexcept
+    {
+        if (t < 0 || t >= nombreOnglets) return 0.0f;
+        return envoie (t) ? valeurAffichee[static_cast<size_t> (t)].load() : valeurTenue[static_cast<size_t> (t)].load();
+    }
+private:
     std::unique_ptr<droz::boson::Reglages> lignesCosmo = std::make_unique<droz::boson::Reglages>();
 
 public:

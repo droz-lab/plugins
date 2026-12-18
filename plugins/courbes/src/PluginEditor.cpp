@@ -1196,7 +1196,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         k.setScrollWheelEnabled (false);
         k.setColour (juce::Slider::rotarySliderFillColourId, palette::onglet (t));
         k.setTooltip (T ("Potard de la courbe ") + juce::String (t + 1)
-                      + T (" : il suit la courbe. Tourne-le : ta main remplace la courbe sur ce qu'elle pilote, jusqu'au lâcher. "
+                      + T (" : il suit la courbe. Tourne-le : ta main remplace la courbe sur ce qu'elle pilote, jusqu'au lâcher. Courbe muette : il ne suit plus la courbe, il pilote le réglage à la main et le laisse où tu le lâches (la courbe reprend au dé-mute). "
                            "Avec Rec allumé dans Cosmogony, le geste devient une prise qui boucle (n'importe quel réglage mappé, même d'un plugin externe)."));
         k.onDragStart = [this, t] { processor.tenirMain (t, true); };
         k.onValueChange = [this, t] { processor.bougerMain (t, (float) potards[static_cast<size_t> (t)].getValue()); };
@@ -2928,9 +2928,11 @@ void PluginEditor::timerCallback()
                               T (courbes::infoFamille (processor.getFamille (t)).nom));
         juce::ignoreUnused (dernier);
         auto& k = potards[static_cast<size_t> (t)];
+        // 0.12.1 (choix Zomban) : courbe muette : le potard ne suit plus la courbe, il montre le reglage tenu et le pilote a la main.
+        const bool muette = ! processor.envoie (t);
         if (! k.isMouseButtonDown())
-            k.setValue (juce::jlimit (0.0f, 1.0f, processor.valeurAffichee[static_cast<size_t> (t)].load()), juce::dontSendNotification);
-        k.setAlpha (processor.relaisActif (t) && ! k.isMouseButtonDown() ? 0.75f : 1.0f);
+            k.setValue (juce::jlimit (0.0f, 1.0f, processor.valeurPotard (t)), juce::dontSendNotification);
+        k.setAlpha (muette && ! k.isMouseButtonDown() ? 0.6f : processor.relaisActif (t) && ! k.isMouseButtonDown() ? 0.75f : 1.0f);
     }
 
     majCalques();
@@ -3344,12 +3346,31 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
                     juce::Rectangle<float> (zone.getX() + 14.0f, zone.getBottom() - 16.0f, 260.0f, 12.0f), juce::Justification::centredLeft);
     }
 
-    // Devant la tete de lecture : la suite prevue de la courbe en cours, en pointilles.
+    // Devant la tete de lecture : la suite prevue de la courbe, en pointilles.
+    // 0.12.1 : calculee comme l'audio la jouera (position du DAW, swing, tilt, densite et energie de l'ecosysteme,
+    // energie Cosmogony, courbe suivante au prochain changement, fondu), et plus a partir de l'horloge interne :
+    // avant, l'apercu se decalait des qu'on lancait la lecture ailleurs qu'au debut du morceau.
     PluginProcessor::Lecture l;
     processor.getLecture (t0, l);
     const double cycle = juce::jmax (1.0e-3, processor.cycleNoires (t0, npm));
+    const double cases = cycle / juce::jmax (1.0e-3, processor.caseNoires (t0));
     const float lo = processor.valeur (t0, "min") * 0.01f, hi = processor.valeur (t0, "max") * 0.01f;
-    const float decalage = processor.valeur (t0, "phase") * 0.01f;
+    const float swing = processor.valeur (t0, "swing") * 0.01f, tilt = processor.valeur (t0, "tilt") * 0.01f;
+    const float fonduPct = processor.valeur (t0, "fondu") * 0.01f;
+    const float energieEco = juce::jlimit (0.0f, 1.0f, processor.energieAffichee[static_cast<size_t> (t0)].load());
+    const double decalageEco = processor.decalageEcoAffiche[static_cast<size_t> (t0)].load();
+    const double tenue = processor.densiteAffichee.load() * (1.0f - energieEco) * 0.25;
+    const float cosmo = processor.facteurCosmoAffiche.load();
+    const double posMaintenant = processor.positionAffichee[static_cast<size_t> (t0)].load();
+    const bool modeNote = processor.valeur (t0, "depart") > 0.5f;
+    // Changement prevu : au debut du cycle numero `cycleChange` (la courbe suivante est deja tiree).
+    const bool change = l.prochaineValide && ! modeNote;
+    const double cycleChange = std::floor (posMaintenant) + static_cast<double> (juce::jmax (1, l.cyclesAvant));
+    const bool relais = processor.relaisActif (t0);
+    float valeurMain = 0.0f;
+    if (relais)
+        if (auto* q = processor.apvts.getRawParameterValue ("sortie_" + juce::String (t0 + 1)))
+            valeurMain = juce::jlimit (0.0f, 1.0f, q->load());
     const auto& pts = points[static_cast<size_t> (t0)];
     const double depart = pts.empty() ? maintenant : juce::jmax (maintenant, pts.back().temps);
     if (depart < fin)
@@ -3359,9 +3380,24 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
         for (int i = 0; i <= n; ++i)
         {
             const double temps = depart + (fin - depart) * static_cast<double> (i) / static_cast<double> (n);
-            double phase = temps / cycle + static_cast<double> (decalage);
-            phase -= std::floor (phase);
-            const float v = lo + (hi - lo) * l.jouee.valeur (static_cast<float> (juce::jmin (phase, 0.99999)));
+            const double p = posMaintenant + (temps - maintenant) / cycle;
+            double pLue = p + decalageEco;
+            if (tenue > 0.004)
+                pLue = std::floor (pLue / tenue) * tenue;
+            const float phase = courbes::swinguer (static_cast<float> (pLue - std::floor (pLue)), cases, swing);
+            float brut = l.jouee.valeur (phase);
+            if (change && p >= cycleChange)
+            {
+                brut = l.prochaine.valeur (phase);
+                const double w = fonduPct > 0.0f ? juce::jmin (1.0, (p - cycleChange) / static_cast<double> (fonduPct)) : 1.0;
+                if (w < 1.0)
+                {
+                    const auto ws = static_cast<float> (w * w * (3.0 - 2.0 * w));
+                    brut = l.jouee.valeur (phase) + (brut - l.jouee.valeur (phase)) * ws;
+                }
+            }
+            brut = juce::jmin (1.0f, courbes::tilter (brut, tilt) * energieEco * cosmo);
+            const float v = relais ? valeurMain : lo + (hi - lo) * brut;
             const juce::Point<float> e { xDe (temps), yDe (v) };
             if (i == 0)
                 suite.startNewSubPath (e);
