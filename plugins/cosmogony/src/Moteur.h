@@ -484,6 +484,8 @@ public:
     int modeCourant() const noexcept { return mode; }
     int transpositionCourante() const noexcept { return transposition; }
     b::PhaseDrop phaseDrop() const noexcept { return drop; }
+    bool dropEnAttente() const noexcept { return dropDemande; } // demande, attend la prochaine mesure
+    double debutMonteeNoires() const noexcept { return monteeDepart; }
     bool tonaliteEnAttente() const noexcept { return tonaliteArmee; }
     int snapshotEnAttente() const noexcept { return snapshotArme; }
     int snapshotActuel() const noexcept { return snapshotCourant; }
