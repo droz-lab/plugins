@@ -16,6 +16,43 @@ private:
     std::unique_ptr<PluginProcessor::Vue> vue = std::make_unique<PluginProcessor::Vue>();
 };
 
+/** Un reglage en facade : son nom en petites capitales, le controle dessous (menu, curseur ou bascule, selon le
+    parametre). Info-bulle sur le controle, double-clic = valeur par defaut. */
+class Cellule final : public juce::Component
+{
+public:
+    Cellule (juce::AudioProcessorValueTreeState&, const juce::String& id, const juce::String& nom, const juce::String& aide);
+    void resized() override;
+    void paint (juce::Graphics&) override;
+    const juce::String id;
+    static constexpr int hauteur = 14 + droz::ui::metrics::row;
+
+private:
+    juce::String nom;
+    std::unique_ptr<juce::ComboBox> menu;
+    std::unique_ptr<juce::Slider> curseur;
+    std::unique_ptr<juce::ToggleButton> bascule;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> aMenu;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> aCurseur;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> aBascule;
+};
+
+/** Un tiroir pose sur le rouleau : un cadre titre et ses reglages en grille (Vie en detail, Grille autonome). */
+class Tiroir final : public juce::Component
+{
+public:
+    explicit Tiroir (const juce::String& titre) : titre (titre) {}
+    void ajouter (juce::Component& c) { elements.push_back (&c); addAndMakeVisible (c); }
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    int colonnes = 4;
+    juce::String note; // une ligne d'explication sous les reglages
+
+private:
+    juce::String titre;
+    std::vector<juce::Component*> elements;
+};
+
 /** Une ligne de l'onglet Courbes : apercu anime, famille, forme, longueur, CC, base, dose. */
 class LigneCourbe final : public juce::Component
 {
@@ -53,6 +90,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void ouvrirTiroir (int t); // 0 aucun, 1 Vie, 2 Grille
 
 private:
     using Combo = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -61,6 +99,8 @@ private:
 
     void timerCallback() override;
     void remplirJeux();
+    void majRole();
+    void placerCellules (juce::Rectangle<int> zone, const std::vector<Cellule*>&, int colonnes);
     void montrerPage (int page);
     juce::Component* ajouterMenu (juce::ComboBox&, const juce::String& aide);
 
@@ -85,7 +125,21 @@ private:
 
     // Page Jeu : 4 menus, 4 potards
     juce::ComboBox role, jeu, moteur, style;
-    juce::ComboBox energieSource, quantif, kick;
+    juce::ComboBox energieSource, quantif;
+
+    // Reglages propres au role (affiches selon le role choisi) et tiroirs
+    std::vector<std::unique_ptr<Cellule>> cellulesRole;
+    std::vector<Cellule*> visiblesRole;
+    Cellule* cellule (const juce::String& id);
+    std::vector<std::unique_ptr<Cellule>> cellulesVie, cellulesGrille;
+    Tiroir tiroirVie { juce::String::fromUTF8 ("Vie en détail (chaque dose est multipliée par le potard Vie)") };
+    Tiroir tiroirGrille { juce::String::fromUTF8 ("Grille d'Orbiter") };
+    juce::TextButton boutonVie { juce::String::fromUTF8 ("Détail") }, boutonGrille { "Grille" }, genererGrille { juce::String::fromUTF8 ("Générer") };
+    juce::TextButton boutonGamme { "Gamme" };
+    juce::ComboBox grilleSource;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> aGrilleSource;
+    int tiroir = 0;
+    int roleCellules = -1;
     droz::ui::Knob vie { "Vie", juce::String::fromUTF8 ("Combien la partie bouge d'un cycle à l'autre : 0 = l'idée telle quelle, 100 = elle varie beaucoup (notes voisines, silences, octaves, notes fantômes). Double-clic : 40."), " %" };
     droz::ui::Knob octave { "Octave", juce::String::fromUTF8 ("Décale la partie d'octaves entières. Double-clic : 0.") };
     droz::ui::Knob energieFixe { juce::String::fromUTF8 ("Énergie"), juce::String::fromUTF8 ("Énergie utilisée quand la source est Fixe ou sans Cosmogony. Double-clic : 60."), " %" };
@@ -115,7 +169,7 @@ private:
     droz::ui::Knob freezeMesures { "Freeze", juce::String::fromUTF8 ("Longueur de la boucle figée par Freeze, en mesures. Double-clic : 1."), " mes." };
     juce::ToggleButton ecoute { juce::String::fromUTF8 ("Écoute") };
 
-    std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif, aKick;
+    std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif;
     std::unique_ptr<Slider> aVie, aOctave, aEnergieFixe, aCanal, aCanalCmd, aBus, aFreezeMesures;
     std::unique_ptr<Bouton> aFreeze, aEcoute;
 

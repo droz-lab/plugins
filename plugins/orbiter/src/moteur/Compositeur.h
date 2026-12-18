@@ -28,7 +28,11 @@ struct Demande
     int styleCosmogony = -1;        // Jeu::styleCompost si publie, sinon -1
     uint64_t graine = 1;
     Harmonie harmonie;
+    ReglagesRole reglages;
 };
+
+/** Les jeux de basse ecrits par Orbiter lui-meme (au bout de la liste des jeux de Compost). */
+constexpr int premierJeuOrbiter = 25;
 
 struct Idee
 {
@@ -40,6 +44,9 @@ struct Idee
 
 /** Ecrit l'idee (notes brutes du moteur, puis traduites en fonctions sur la grille qui a servi). */
 Idee composer (const compost::Base&, const Demande&);
+
+/** Rejoue chaque note sur sa duree en notes de `pas` noires (la meme hauteur). Sert a la Subdivision des basses. */
+void subdiviser (std::vector<Note>&, double pas);
 
 /** Traduit des notes en fonctions de la grille (voir NoteFonction). */
 std::vector<NoteFonction> enFonctions (const Harmonie&, const std::vector<Note>&);
