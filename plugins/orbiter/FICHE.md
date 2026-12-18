@@ -30,6 +30,9 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
   en degrés (32 pas, durées, tenu), pas courant, partie, énergie générale et du bus suivi, phase du drop, mesure
   d'impact, réglages de jeu globaux (densité, complexité, symétrie, verrous), frappes du Drum Sequencer, commandes
   snapshot armé / tombé / gardé. Sans Cosmogony vivant : tonalité et grille locales, voyant « orbites liées » éteint.
+- Grille (0.4) : `grille_source` Suit Cosmogony (la grille de Boson) ou Autonome : Orbiter écrit sa propre grille avec
+  le générateur de progressions de Compost (le même que Cosmogony), lié tel quel. `grille_macros` : en Autonome,
+  l'énergie, les drops, l'arc, le style et les snapshots de Cosmogony restent suivis (cochée) ou sont ignorés.
 - Idée : écrite par le moteur choisi (Compost en 0.1-0.3, Markov en 0.3) dans un fil hors temps réel, sur la longueur
   de la grille, gardée EN FONCTIONS (degré de l'accord ou de la gamme, octave, approche) : un changement de grille,
   de tonalité ou de mode la ré-réalise sur les nouveaux accords au plus court, sans la recomposer.
@@ -62,8 +65,29 @@ Page Jeu :
 | `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie (5 paliers : densité, vélocité, octave de l'arpège) |
 | `quantif` | Quantif | Temps, Mesure, Fin de grille | Mesure | quand tombent les changements |
 
+Réglages propres au rôle (0.4), montrés dans le cadre Idée selon le rôle (« Selon le jeu » garde ce que le jeu pose) :
+
+- Sub : `subdivision` (Selon le jeu, Noires, Croches, Doubles croches, Triolets), `glide`, `kick`
+- Basse : `subdivision`, `approche` (Selon le jeu, Aucune, Diatonique, Chromatique), `glide`, `kick`
+- Drone : `nappe_voix` (Selon le jeu, 3 à 6), `nappe_ouverture` (Serrée, Ouverte, Large), `nappe_place` (Autour, Dessus)
+- Pad : `nappe_voix`, `nappe_ouverture`, `nappe_rejeu` (Tenue, Par accord, Par mesure), `nappe_place`
+- Accords : `acc_sons` (3 sons, 4 sons), `acc_basse` (garder la voix grave)
+- Arpège : `arp_vitesse` (1/4 à 1/32, triolets ; 1/16), `arp_octaves` (1-4, 2), `arp_gate` (10-150 %, 80), `arp_redemarrage` (Accord, Mesure, Continu, Proche)
+- Lead : `mel_forme` (Selon le jeu, Égale, AB, AABA, ABAC, Période, Sentence, Mélangée), `mel_phrase` (La grille, 1, 2, 4, 8 mesures), `mel_ambitus` (11-24, 12), `mel_ornements` (20 %), `mel_passage` (30 %), `mel_liees`, `glide`
+- Contrechant : `contre_place` (Dessous, Dessus), `contre_contraire` (60 %), `mel_forme`, `mel_ambitus`, `mel_ornements`, `glide`
+
+Jeux de basse en doubles croches écrits par Orbiter (au bout de la liste) : Roulante 16e, Galop 16e, Off-beat 16e.
+
+Tiroir Vie (bouton Détail) : `vie_silences` (50 %), `vie_ornements` (30 %), `vie_tonales` (50 %), `vie_rythme` (20 %),
+`vie_velocite` (30 %), `vie_humain` (0), `vie_longueur` (0), `vie_evolution` (Aucune, 2, 4, 8 cycles ; 4), `vie_memoire`
+(0 : variations neuves ; haut : elles reviennent). Chaque dose est multipliée par le potard Vie.
+
+Tiroir Grille (en-tête, à côté de Grille : Suit Cosmogony / Autonome) : `grille_style` (12 styles de Compost, Electro),
+Générer, `grille_mesures` (1-16, 4), `grille_7e`, `grille_surprise` (50 %), `grille_tonique` (La), `grille_gamme` (25 modes,
+mineur), `grille_macros` (oui). Bouton Gamme / Chromatique : le rouleau montre les notes de la gamme ou les 12.
+
 Aussi sur la page Jeu : `energie_fixe` (énergie quand la source est Fixe ou sans Cosmogony, 60 %), `kick` (Ignore,
-Suit, Évite : sub et basse face au kick du Drum Sequencer), `freeze`. Boutons : Régénérer, Muter, Revenir (10
+Suit, Évite : sub et basse face au kick du Drum Sequencer, montré seulement pour eux), `freeze`. Boutons : Régénérer, Muter, Revenir (10
 niveaux), Garder, Freeze ; dés Rythme, Hauteurs, Timbre, Vie, Tout (clic = petite dose, Maj + clic = toute la plage).
 
 Page Courbes : 4 courbes CC en façade (la dose de chacune est sa macro), bouton + jusqu'à 8. Par courbe n (1 à 8) :
@@ -116,6 +140,11 @@ Notes de commande (canal des commandes) : 48 Régénérer, 49 Muter, 50 Revenir,
 
 ## Questions ouvertes
 
+- DÉCIDÉ (Zomban 18/12, « ok » sur la fiche de propositions 0.4) : grille autonome, piano roll, réglages par rôle,
+  basse en doubles croches, Vie détaillée, Kick seulement pour sub/basse. Lien Biocycles en 0.5. Les 16 patterns sont
+  faits par la bibliothèque de presets commune.
+- SUPPOSE : la grille autonome reste dans Orbiter (moteur/Grille.cpp, appelle compost::progression) ; la sortir dans
+  libs/ avec celle de Cosmogony plus tard.
 - DÉCIDÉ (Zomban 12/12) : un seul plugin à rôles.
 - DÉCIDÉ (Zomban 12/12) : nom « Droz Orbiter » ; les rôles gardent leurs noms classiques, un petit dessin reliera plus tard les noms stylés.
 - DÉCIDÉ (Zomban 12/12) : nouveaux moteurs dans libs/ ; le moteur de Compost est utilisé tel quel, toute modification est annoncée à Zomban avant.

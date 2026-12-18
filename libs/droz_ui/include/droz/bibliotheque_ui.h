@@ -261,6 +261,17 @@ public:
                     getLocalBounds().reduced (metrics::margin, 0).removeFromTop (36), juce::Justification::centredRight);
     }
 
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (! resultats.empty())
+            return;
+        g.setColour (colours::dim);
+        g.setFont (body (14.0f));
+        g.drawFittedText (juce::String::fromUTF8 (onglet == 4 ? "Rien à trier : les captures du jam arrivent ici."
+                                                              : "Aucun preset ici pour l'instant.\nRègle le plugin, tape un nom en bas, puis Enregistrer."),
+                          liste.getBounds().reduced (24), juce::Justification::centred, 3);
+    }
+
     void resized() override
     {
         auto r = getLocalBounds().reduced (metrics::margin, 0);
