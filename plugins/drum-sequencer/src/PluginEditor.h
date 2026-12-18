@@ -1,5 +1,7 @@
 #pragma once
 
+#include <droz/bibliotheque_ui.h>
+
 #include "PluginProcessor.h"
 #include <droz/boson.h>
 #include <droz/bouton_drop.h>
@@ -565,6 +567,7 @@ private:
 
     Bouton exportB, patternsB, ajouterPisteB, courbesVisB;
     void menuPatterns();
+    void ouvrirBibliotheque();
     juce::Rectangle<float> caseArc (int b, int Lb) const;
     void voirMesure (int bar);
     void sauterAuCalque (bool fill);
@@ -584,6 +587,7 @@ private:
     juce::uint32 messageDebut = 0;
     void demanderNom (const juce::String& titre, std::function<void (juce::String)> fait);
     std::unique_ptr<juce::AlertWindow> fenetreNom;
+    droz::ui::FenetreBibliotheque bibliotheque;
     std::array<Bouton, 3> vitesses;
     PanneauExport panneauExport { processor };
     int mesureTiree = -1;

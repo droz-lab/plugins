@@ -1593,141 +1593,6 @@ juce::File PluginProcessor::dossierBibliotheque()
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Droz").getChildFile ("Drum Sequencer");
 }
 
-namespace
-{
-std::unique_ptr<juce::XmlElement> lireXml (const juce::String& fichier, const juce::String& racine)
-{
-    auto f = PluginProcessor::dossierBibliotheque().getChildFile (fichier);
-    if (auto x = juce::XmlDocument::parse (f); x != nullptr && x->hasTagName (racine))
-        return x;
-    return std::make_unique<juce::XmlElement> (racine);
-}
-
-void ecrireXml (const juce::XmlElement& x, const juce::String& fichier)
-{
-    auto d = PluginProcessor::dossierBibliotheque();
-    d.createDirectory();
-    x.writeTo (d.getChildFile (fichier));
-}
-
-int rangDuNom (const juce::String& nom)
-{
-    return nom.isEmpty() ? -1 : ddsui::nomsStyles().indexOf (nom);
-}
-} // namespace
-
-std::vector<PluginProcessor::MonStyle> PluginProcessor::mesStyles() const
-{
-    std::vector<MonStyle> out;
-    auto x = lireXml ("mes-styles.xml", "STYLES");
-    for (auto* e : x->getChildIterator())
-    {
-        MonStyle m;
-        m.nom = e->getStringAttribute ("nom");
-        m.style = rangDuNom (e->getStringAttribute ("style"));
-        if (m.style < 0 || m.nom.isEmpty())
-            continue;
-        static const char* const cles[] = { "kick_snare", "hats", "percus" };
-        for (int g = 0; g < 3; ++g)
-            m.groupes[g] = rangDuNom (e->getStringAttribute (cles[g]));
-        out.push_back (m);
-    }
-    return out;
-}
-
-void PluginProcessor::enregistrerMonStyle (const juce::String& nom)
-{
-    const auto n = nom.trim().substring (0, 40);
-    if (n.isEmpty())
-        return;
-    auto x = lireXml ("mes-styles.xml", "STYLES");
-    for (auto* e : x->getChildIterator())
-        if (e->getStringAttribute ("nom") == n)
-        {
-            x->removeChildElement (e, true);
-            break;
-        }
-    auto* e = x->createNewChildElement ("S");
-    e->setAttribute ("nom", n);
-    e->setAttribute ("style", ddsui::nomsStyles()[static_cast<int> (pStyle->load())]);
-    static const char* const cles[] = { "kick_snare", "hats", "percus" };
-    for (int g = 0; g < 3; ++g)
-        if (styleGroupe (g) >= 0)
-            e->setAttribute (cles[g], ddsui::nomsStyles()[styleGroupe (g)]);
-    ecrireXml (*x, "mes-styles.xml");
-}
-
-void PluginProcessor::appliquerMonStyle (const MonStyle& m)
-{
-    choisirStyle (m.style);
-    for (int g = 0; g < 3; ++g)
-        editionsUI.styleGroupe[g] = static_cast<uint8_t> (m.groupes[g] >= 0 ? m.groupes[g] + 1 : 0);
-    publierEditions();
-}
-
-void PluginProcessor::supprimerMonStyle (int i)
-{
-    auto x = lireXml ("mes-styles.xml", "STYLES");
-    if (auto* e = x->getChildElement (i))
-    {
-        x->removeChildElement (e, true);
-        ecrireXml (*x, "mes-styles.xml");
-    }
-}
-
-std::vector<PluginProcessor::MonPattern> PluginProcessor::mesPatterns() const
-{
-    std::vector<MonPattern> out;
-    auto x = lireXml ("mes-patterns.xml", "PATTERNS");
-    for (auto* e : x->getChildIterator())
-        out.push_back ({ e->getStringAttribute ("nom"), e->getStringAttribute ("date") });
-    return out;
-}
-
-void PluginProcessor::enregistrerPattern (const juce::String& nom)
-{
-    const auto n = nom.trim().substring (0, 40);
-    if (n.isEmpty())
-        return;
-    auto x = lireXml ("mes-patterns.xml", "PATTERNS");
-    juce::XmlElement* e = nullptr;
-    for (auto* c : x->getChildIterator())
-        if (c->getStringAttribute ("nom") == n)
-            e = c;
-    if (e == nullptr)
-        e = x->createNewChildElement ("P");
-    const auto contenu = instantane();
-    e->setAttribute ("nom", n);
-    e->setAttribute ("date", juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H:%M"));
-    e->setAttribute ("version", 1);
-    e->setAttribute ("contenu", juce::MemoryBlock (&contenu, sizeof (contenu)).toBase64Encoding());
-    ecrireXml (*x, "mes-patterns.xml");
-}
-
-bool PluginProcessor::chargerPattern (int i)
-{
-    auto x = lireXml ("mes-patterns.xml", "PATTERNS");
-    auto* e = x->getChildElement (i);
-    juce::MemoryBlock mb;
-    if (e == nullptr || ! mb.fromBase64Encoding (e->getStringAttribute ("contenu")))
-        return false;
-    auto p = std::make_unique<dds::Instantane>();
-    if (! dds::lireInstantane (mb.getData(), mb.getSize(), *p))
-        return false;
-    // un pattern ne touche pas aux sons : notes, sortie de la hauteur, solo restent ceux de la piste
-    for (int v = 0; v < dds::maxPistes; ++v)
-    {
-        p->ed.note[v] = editionsUI.note[v];
-        p->ed.sortiePitch[v] = editionsUI.sortiePitch[v];
-        p->ed.ccPitch[v] = editionsUI.ccPitch[v];
-        p->ed.ampPitch[v] = editionsUI.ampPitch[v];
-        p->ed.solo[v] = editionsUI.solo[v];
-    }
-    pousserAnnulation();
-    appliquer (*p);
-    memoireActive = -1;
-    return true;
-}
 
 void PluginProcessor::grilleVide()
 {
@@ -1918,16 +1783,6 @@ juce::String PluginProcessor::completer()
     return ddsui::nomsStyles()[meilleur] + juce::String::fromUTF8 (" (lu à ") + juce::String (pct) + " %)";
 }
 
-void PluginProcessor::supprimerPattern (int i)
-{
-    auto x = lireXml ("mes-patterns.xml", "PATTERNS");
-    if (auto* e = x->getChildElement (i))
-    {
-        x->removeChildElement (e, true);
-        ecrireXml (*x, "mes-patterns.xml");
-    }
-}
-
 void PluginProcessor::rangerMemoire (int i)
 {
     if (i < 0 || i >= nbMemoires)
@@ -1942,6 +1797,17 @@ void PluginProcessor::rangerMemoire (int i)
     if (m.contenu == nullptr)
         m.contenu = std::make_unique<dds::Instantane>();
     *m.contenu = instantane();
+    // 0.17 : la memoire cite les presets de la bibliotheque qui l'ont faite, et les emporte dans le dossier de live.
+    m.refs.clear();
+    std::vector<std::string> ids;
+    for (const auto& r : refsCourantes)
+        if (! r.empty())
+        {
+            m.refs += (m.refs.empty() ? "" : " ") + r;
+            ids.push_back (droz::biblio::lireRef (r).id);
+        }
+    if (! ids.empty())
+        droz::biblio::emporter (ids);
     memoireActive = i;
 }
 
@@ -2001,14 +1867,8 @@ void PluginProcessor::rappelerMemoire (int i)
         return;
     // 0.16 (bug Zomban) : une memoire ne touche pas aux sorties (note MIDI, sortie et CC de la hauteur) :
     // sinon la note choisie dans l'engrenage revenait a l'ancienne au premier rappel
-    auto x = std::make_unique<dds::Instantane> (*memoires[(size_t) i].contenu);
-    for (int v = 0; v < dds::maxPistes; ++v)
-    {
-        x->ed.note[v] = editionsUI.note[v];
-        x->ed.sortiePitch[v] = editionsUI.sortiePitch[v];
-        x->ed.ccPitch[v] = editionsUI.ccPitch[v];
-        x->ed.ampPitch[v] = editionsUI.ampPitch[v];
-    }
+    // 0.17 : et les cadenas de la bibliotheque (Reglages, Motifs) gardent ce qui est verrouille.
+    auto x = std::make_unique<dds::Instantane> (aTraversCadenas (*memoires[(size_t) i].contenu));
     if (! hostPlaying.load())
     {
         pousserAnnulation();
@@ -3298,6 +3158,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("vie_cosmogony", vieCosmogony.load(), nullptr);
     state.setProperty ("tonalite_cosmogony", tonaliteCosmogony.load(), nullptr);
     state.setProperty ("snapshots_cosmogony", snapshotsCosmogony.load(), nullptr);
+    state.setProperty ("cadenas_bibliotheque", juce::String (cadenas.texte()), nullptr);
     state.setProperty ("jeu_cosmogony", jeuCosmogony.load(), nullptr);
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
@@ -3316,6 +3177,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             m.setProperty ("contenu", juce::MemoryBlock (memoires[(size_t) i].contenu.get(), sizeof (dds::Instantane)).toBase64Encoding(), nullptr);
             m.setProperty ("nom", memoires[(size_t) i].nom, nullptr);
             m.setProperty ("couleur", memoires[(size_t) i].couleur, nullptr);
+            if (! memoires[(size_t) i].refs.empty())
+                m.setProperty ("refs", juce::String::fromUTF8 (memoires[(size_t) i].refs.c_str()), nullptr);
             mems.appendChild (m, nullptr);
         }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
@@ -3341,6 +3204,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     vieCosmogony = static_cast<bool> (state.getProperty ("vie_cosmogony", true));
     tonaliteCosmogony = static_cast<bool> (state.getProperty ("tonalite_cosmogony", true));
     snapshotsCosmogony = static_cast<bool> (state.getProperty ("snapshots_cosmogony", true));
+    cadenas = droz::biblio::Cadenas::depuisTexte (state.getProperty ("cadenas_bibliotheque", "rms").toString().toStdString());
     jeuCosmogony = static_cast<bool> (state.getProperty ("jeu_cosmogony", true));
     if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
@@ -3387,6 +3251,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             memoires[(size_t) i].pleine = true;
             memoires[(size_t) i].nom = m.getProperty ("nom", "").toString();
             memoires[(size_t) i].couleur = juce::jlimit (0, nbCouleursMemoire - 1, static_cast<int> (m.getProperty ("couleur", i % nbCouleursMemoire)));
+            memoires[(size_t) i].refs = m.getProperty ("refs", "").toString().toStdString();
         }
     }
     {
