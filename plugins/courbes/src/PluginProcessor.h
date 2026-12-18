@@ -290,6 +290,10 @@ public:
     std::array<std::atomic<int>, nombreOnglets> ccAffiche {};
     std::atomic<double> noiresParMesure { 4.0 };
     std::atomic<double> tempoAffiche { 120.0 };
+    // 0.12.1 : de quoi dessiner l'apercu en pointilles exactement comme l'audio va jouer.
+    std::array<std::atomic<double>, nombreOnglets> positionAffichee {}; // position lue (en cycles, decalage compris) au temps tempsAffiche
+    std::array<std::atomic<float>, nombreOnglets> decalageEcoAffiche {}; // decalage de lecture de l'ecosysteme (synchronisation)
+    std::atomic<float> densiteAffichee { 0.0f }, facteurCosmoAffiche { 1.0f };
     std::array<std::atomic<float>, nombreOnglets> energieAffichee {}; // v0.8 : energie de l'ecosysteme (0..1) // v0.8 : pour l'apercu du lissage dans l'editeur
 
 private:
