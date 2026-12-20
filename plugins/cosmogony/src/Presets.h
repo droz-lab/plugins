@@ -67,7 +67,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.contenu = bi::ecrireHarmonie (v);
         const int mesures = juce::roundToInt (g.longueurMesures());
         p.etiquettes = { std::to_string (mesures) + " mesures", texteParam (proc, "mode").toLowerCase().toStdString() };
-        if (auto s = texteParam (proc, "style_general"); s.isNotEmpty())
+        if (auto s = texteParam (proc, "style_general"); s.isNotEmpty() && s != "Aucun")
             p.etiquettes.push_back (s.toLowerCase().toStdString());
         p.nom = ("Grille " + juce::String (i + 1) + " (" + texteParam (proc, "tonique") + " " + texteParam (proc, "mode") + ")").toStdString();
         return p;

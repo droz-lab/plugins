@@ -507,6 +507,15 @@ int main()
             contenu->bibliotheque().setVisible (true);
             contenu->bibliotheque().montrer (cosmo::compostlien::bibliotheque (7, 1, 4, false, 300, 48)); // sans attendre le fil
             capturer (*ed, "cosmogony-0.4-choisir.png");
+            { // Mes grilles : Garder met la grille qui joue dans la bibliotheque de presets (Motifs > Harmonie), Choisir la relit
+                auto& bib = contenu->bibliotheque();
+                verifier (bib.garderGrille(), "Choisir : Garder enregistre la grille");
+                bib.voirSource (cosmoui::PanneauChoisir::Source::mesGrilles);
+                verifier (bib.nbVisibles() >= 1, "Choisir : Mes grilles montre la grille gardee");
+                capturer (*ed, "cosmogony-0.5-mes-grilles.png");
+                bib.voirSource (cosmoui::PanneauChoisir::Source::compost);
+                verifier (bib.nbVisibles() > 0, "Choisir : retour au catalogue de Compost sans le recalculer");
+            }
             contenu->bibliotheque().setVisible (false);
             p.envoyer ({ PluginProcessor::Ordre::armerPartie, 2 });
             blocs (p, 20);

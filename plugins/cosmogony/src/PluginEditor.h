@@ -156,6 +156,13 @@ public:
     std::function<void()> fermer;
     std::function<void (const cosmo::compostlien::Proposition&)> choisir;
     void montrer (cosmo::compostlien::Bibliotheque b); // la liste calculee (aussi pour les tests)
+    /** Source de la liste : le catalogue de Compost ou les grilles de la bibliotheque de presets (Motifs > Harmonie). */
+    enum class Source { compost = 0, mesGrilles = 1 };
+    void voirSource (Source s);
+    Source source() const noexcept { return sourceVue; }
+    int nbVisibles() const noexcept { return (int) visibles.size(); }
+    /** Garde la grille qui joue dans la bibliotheque de presets (Motifs > Harmonie). Vrai si elle est enregistree. */
+    bool garderGrille();
 
 private:
     int getNumRows() override { return (int) visibles.size(); }
@@ -164,14 +171,19 @@ private:
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
     void filtrer();
     PluginProcessor& processor;
-    Bouton fermerB;
-    juce::ComboBox famille;
+    Bouton fermerB, garderB;
+    juce::ComboBox sourceMenu, famille;
     juce::TextEditor recherche;
     juce::ListBox boite { "progressions", this };
     cosmo::compostlien::Bibliotheque biblio;
     std::vector<int> visibles;
     juce::String titre, message;
     int modeVu = 0, demande = 0;
+    Source sourceVue = Source::compost;
+    bool calculEnCours = false;
+    cosmo::compostlien::Bibliotheque catalogue; // garde la liste de Compost pendant qu'on regarde ses grilles
+    juce::String titreCompost;
+    void lireMesGrilles();
     std::shared_ptr<std::atomic<bool>> vivant = std::make_shared<std::atomic<bool>> (true);
 };
 
