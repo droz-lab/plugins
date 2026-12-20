@@ -1893,6 +1893,8 @@ void PluginProcessor::suivreJeu()
     {
         jeuVuValide = false; // au retour de Cosmogony, tout est recopie une fois
         energieVueValide = false;
+        appliquerEffets (0); // Cosmogony parti : ce que ses effets avaient pose est rendu
+        groupeEntreCosmo = -1;
         return;
     }
     if (! jeuVuValide)
@@ -1981,8 +1983,93 @@ void PluginProcessor::suivreJeu()
             energieVueValide = true;
         }
     }
+    // 0.18 : effets FX1 a FX8 (chacun relie a une action du DS) et mode Entrer (groupe vise : bus 1, 3 ou 4)
+    appliquerEffets (j.effets);
+    groupeEntreCosmo = j.busEntre == 0 ? 0 : j.busEntre == 2 ? 1 : j.busEntre == 3 ? 2 : -1;
     jeuVu = j;
     jeuVuValide = true;
+}
+
+const char* PluginProcessor::nomActionEffet (int a) noexcept
+{
+    static const char* n[] = { "Rien", "Freeze", "Half-time", "Double-time", "Coupe kick + snare", "Coupe hats", "Coupe percus" };
+    return n[a < 0 || a >= (int) ActionEffet::nb ? 0 : a];
+}
+
+void PluginProcessor::appliquerEffets (uint8_t bits)
+{
+    effetsAllumes = bits;
+    bool freeze = false;
+    int vit = -1; // 0 half-time, 2 double-time
+    uint8_t coupes = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (((bits >> i) & 1u) == 0)
+            continue;
+        switch ((ActionEffet) actionsEffets[(size_t) i].load())
+        {
+            case ActionEffet::freeze: freeze = true; break;
+            case ActionEffet::halfTime: if (vit < 0) vit = 0; break;
+            case ActionEffet::doubleTime: vit = 2; break;
+            case ActionEffet::coupeKickSnare: coupes |= 1u; break;
+            case ActionEffet::coupeHats: coupes |= 2u; break;
+            case ActionEffet::coupePercus: coupes |= 4u; break;
+            case ActionEffet::rien: case ActionEffet::nb: break;
+        }
+    }
+    const auto poser = [this] (const char* id, float valeur) {
+        if (auto* prm = apvts.getParameter (id))
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 (valeur));
+            prm->endChangeGesture();
+        }
+    };
+    // Freeze : seulement s'il etait eteint ; rendu eteint quand l'effet tombe (un Freeze mis a la main reste)
+    if (freeze && ! freezeParCosmo && pFreeze->load() < 0.5f)
+    {
+        poser ("freeze", 1.0f);
+        freezeParCosmo = true;
+    }
+    else if (! freeze && freezeParCosmo)
+    {
+        if (pFreeze->load() > 0.5f)
+            poser ("freeze", 0.0f);
+        freezeParCosmo = false;
+    }
+    // Vitesse : la valeur d'avant est gardee et rendue
+    const int vitesseMain = static_cast<int> (pVitesse->load());
+    if (vit >= 0)
+    {
+        if (vitesseAvantCosmo < 0)
+            vitesseAvantCosmo = vitesseMain;
+        if (vitesseMain != vit)
+            poser ("vitesse", (float) vit);
+    }
+    else if (vitesseAvantCosmo >= 0)
+    {
+        poser ("vitesse", (float) vitesseAvantCosmo);
+        vitesseAvantCosmo = -1;
+    }
+    // Coupures de groupe : un groupe deja coupe a la main n'est pas rallume a la fin
+    for (int g = 0; g < 3; ++g)
+    {
+        const uint8_t b = (uint8_t) (1u << g);
+        if ((coupes & b) != 0 && (coupesParCosmo & b) == 0)
+        {
+            if (! groupeMuet (g))
+            {
+                basculerMuetGroupe (g);
+                coupesParCosmo |= b;
+            }
+        }
+        else if ((coupes & b) == 0 && (coupesParCosmo & b) != 0)
+        {
+            if (groupeMuet (g))
+                basculerMuetGroupe (g);
+            coupesParCosmo &= (uint8_t) ~b;
+        }
+    }
 }
 
 void PluginProcessor::synchroniser()
@@ -3160,6 +3247,12 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("snapshots_cosmogony", snapshotsCosmogony.load(), nullptr);
     state.setProperty ("cadenas_bibliotheque", juce::String (cadenas.texte()), nullptr);
     state.setProperty ("jeu_cosmogony", jeuCosmogony.load(), nullptr);
+    {
+        juce::String fx;
+        for (int i = 0; i < 8; ++i)
+            fx << (i > 0 ? " " : "") << (int) actionsEffets[(size_t) i].load();
+        state.setProperty ("effets_cosmogony", fx, nullptr);
+    }
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
@@ -3206,6 +3299,13 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     snapshotsCosmogony = static_cast<bool> (state.getProperty ("snapshots_cosmogony", true));
     cadenas = droz::biblio::Cadenas::depuisTexte (state.getProperty ("cadenas_bibliotheque", "rms").toString().toStdString());
     jeuCosmogony = static_cast<bool> (state.getProperty ("jeu_cosmogony", true));
+    if (const auto fx = state.getProperty ("effets_cosmogony").toString(); fx.isNotEmpty())
+    {
+        juce::StringArray t;
+        t.addTokens (fx, " ", "");
+        for (int i = 0; i < 8 && i < t.size(); ++i)
+            actionsEffets[(size_t) i] = (uint8_t) juce::jlimit (0, (int) ActionEffet::nb - 1, t[i].getIntValue());
+    }
     if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
     if (state.hasProperty ("mes_regles"))

@@ -993,9 +993,11 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     {
         // 0.16 (Zomban) : titre du groupe, puis son de (RND du groupe, quantifie), M et S alignes sur ceux des pistes
         const auto l = ligne (zone, std::min (k * 4, nbV - 1));
-        const auto titre = droz::ui::upper (fr (groupes[k]));
+        // 0.18 : le mode Entrer de Cosmogony vise ce groupe (bus 1, 3 ou 4) : titre en couleur
+        const bool entre = processor.groupeEntreCosmo.load() == k;
+        const auto titre = droz::ui::upper (fr (groupes[k]) + (entre ? fr (" · Cosmogony") : juce::String()));
         g.setFont (droz::ui::caps (9.5f));
-        g.setColour (colours::dim);
+        g.setColour (entre ? colours::accent : colours::dim);
         g.drawText (titre, l.getX() + 10, l.getY() - espaceGroupe + 2, boutonGroupe (zone, k, 0).getX() - l.getX() - 14, espaceGroupe - 2,
                     juce::Justification::centredLeft, true);
         const auto bd = boutonGroupe (zone, k, 0).toFloat(), bm = boutonGroupe (zone, k, 1).toFloat(), bs = boutonGroupe (zone, k, 2).toFloat();
@@ -3141,6 +3143,12 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     jeuCosmogony.setToggleState (processor.jeuCosmogony.load(), juce::dontSendNotification);
     jeuCosmogony.onClick = [this] { processor.jeuCosmogony = jeuCosmogony.getToggleState(); };
     addAndMakeVisible (jeuCosmogony);
+    effetsCosmoB.setButtonText (fr ("Effets FX1 à FX8 de Cosmogony…"));
+    effetsCosmoB.setTooltip (fr ("Chaque effet de Cosmogony (FX1 à FX8, zone Entrer) déclenche ici une action tant qu'il est allumé : "
+                                 "Freeze, Half-time, Double-time, ou couper un groupe. À l'extinction, tout revient comme avant "
+                                 "(un Freeze ou une coupure mis à la main reste). Gardé dans le projet."));
+    effetsCosmoB.onClick = [this] { menuEffets(); };
+    addAndMakeVisible (effetsCosmoB);
     tailleBox.addItemList ({ "75 %", "100 %", "125 %", "150 %" }, 1);
     tailleBox.setTooltip (fr ("Taille de la fenêtre (on peut aussi tirer le coin). Gardée dans le projet."));
     tailleBox.setTextWhenNothingSelected (fr ("Taille de la fenêtre"));
@@ -3165,6 +3173,26 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
             revoirVisite();
     };
     addAndMakeVisible (visiteB);
+}
+
+void PanneauPreferences::menuEffets()
+{
+    juce::PopupMenu m;
+    for (int i = 0; i < 8; ++i)
+    {
+        juce::PopupMenu sous;
+        const int actuelle = processor.actionsEffets[(size_t) i].load();
+        for (int a = 0; a < (int) PluginProcessor::ActionEffet::nb; ++a)
+            sous.addItem (1 + i * 16 + a, fr (PluginProcessor::nomActionEffet (a)), true, a == actuelle);
+        m.addSubMenu ("FX" + juce::String (i + 1) + fr (" : ") + fr (PluginProcessor::nomActionEffet (actuelle)), sous);
+    }
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&effetsCosmoB), [this] (int r) {
+        if (r <= 0)
+            return;
+        const int i = (r - 1) / 16, a = (r - 1) % 16;
+        if (i < 8 && a < (int) PluginProcessor::ActionEffet::nb)
+            processor.actionsEffets[(size_t) i] = (uint8_t) a;
+    });
 }
 
 void PanneauPreferences::paint (juce::Graphics& g)
@@ -3211,6 +3239,7 @@ void PanneauPreferences::resized()
     tonaliteCosmogony.setBounds (10, 584, getWidth() - 20, 22);
     snapshotsCosmogony.setBounds (10, 606, getWidth() - 20, 22);
     jeuCosmogony.setBounds (10, 628, getWidth() - 20, 22);
+    effetsCosmoB.setBounds (14, 656, getWidth() - 28, 24);
 }
 
 //==============================================================================
@@ -4408,7 +4437,7 @@ void Contenu::resized()
     mesureBox.setBounds (W - 16 - 30 - 8 - 130 - 8 - 92, 56, 92, metrics::row);
     prefsB.setBounds (W - 16 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 30 - 8 - 130, 56, 130, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 360, 86, 360, 662);
+    panneauPrefs.setBounds (W - 16 - 360, 86, 360, 692);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);
