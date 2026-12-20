@@ -24,3 +24,7 @@ Les preferences du poste (sorties, canaux, taille de fenetre) ne sont pas des pr
 - Cadenas R M S : un chargement ou une memoire ne touche pas a un type verrouille.
 - "A trier" : les captures du jam y tombent avec leurs etiquettes, on range apres le live.
 - Presets d'usine (Droz) : fournis par le plugin au demarrage (`ajouterUsine`), en lecture seule.
+- Pre-ecoute : `Client::preecouter = presets::preecoute (processeur, charger)`. Le preset choisi joue dans le plugin, l'etat
+  d'avant est garde ; Echap, Fermer ou un autre onglet le rendent ; Charger rend l'etat puis charge pour de bon.
+- Glisser une ligne hors du navigateur : Rythme et Phrase partent en `.mid` (une mesure, phrase sur do 60), le reste en `.droz`.
+  Deposer un `.droz` sur le navigateur ouvert d'un plugin Droz le range dans la bibliotheque et le charge s'il est lisible.
