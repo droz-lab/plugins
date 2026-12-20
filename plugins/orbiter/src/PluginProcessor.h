@@ -89,6 +89,7 @@ public:
         int pcMsb = 0, pcLsb = 0, pcProg = 1;
         bool sel = false;
         int selCc = 20, selVal = 0;
+        std::string phrase; // 0.4.2 : la phrase chargee de la bibliotheque (preset Motifs > Phrase), vide si l'idee est composee
     };
     void garderDans (int index);                   // range le jeu actuel (pas sur le fil audio)
     void effacer (int index);
@@ -116,6 +117,10 @@ public:
     /** La phrase realisee sur la grille du moment, en demi-tons depuis la tonique (lisible par les autres plugins). */
     droz::biblio::Phrase phraseNeutre() const;
     droz::biblio::Cadenas cadenas;
+    /** Motifs > Harmonie : la grille d'Orbiter prend cette grille (en degres) et passe en autonome ; Generer revient au generateur. */
+    bool chargerGrille (const std::vector<droz::boson::Accord>& grille);
+    /** La grille qui joue (celle d'Orbiter ou de Cosmogony), en degres, pour la ranger. */
+    std::vector<droz::boson::Accord> grilleActuelle() const;
 
     // Banque de 16 patterns (Motifs > Phrase rangees dans le plugin, gardees dans l'etat)
     static constexpr int nbPatterns = 16;
@@ -232,6 +237,9 @@ private:
     bool ideeFixeNeuve = false, ideeFixeActive = false;
     uint64_t cleFixe = 0;
     uint64_t cleIdeeFixe() const noexcept;
+    std::vector<droz::boson::Accord> grilleImposee;  // sous verrouIdee
+    bool grilleImposeeNeuve = false, grilleImposeeActive = false;
+    uint64_t graineImposee = 0;
     std::array<std::string, nbPatterns> patterns;   // sous verrouMemoires
     std::array<juce::String, nbPatterns> nomsPatterns;
 
