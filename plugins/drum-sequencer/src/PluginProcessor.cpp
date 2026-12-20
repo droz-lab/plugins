@@ -1983,7 +1983,7 @@ void PluginProcessor::suivreJeu()
             energieVueValide = true;
         }
     }
-    // 0.18 : effets FX1 a FX8 (chacun relie a une action du DS) et mode Entrer (groupe vise : bus 1, 3 ou 4)
+    // 0.19 : effets FX1 a FX8 (chacun relie a une action du DS) et mode Entrer (groupe vise : bus 1, 3 ou 4)
     appliquerEffets (j.effets);
     groupeEntreCosmo = j.busEntre == 0 ? 0 : j.busEntre == 2 ? 1 : j.busEntre == 3 ? 2 : -1;
     jeuVu = j;

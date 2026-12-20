@@ -1091,7 +1091,7 @@ void testCosmogony()
         lj.publier (j);
         s.plugin->synchroniser();
         verifier (std::abs (val ("densite") - 20.0f) < 0.6f, "densite des bus batterie verrouilles", juce::String (val ("densite")));
-        // 0.18 : effets FX1 a FX8 (FX1 Freeze, FX2 Half-time, FX5 Coupe hats par defaut) et mode Entrer
+        // 0.19 : effets FX1 a FX8 (FX1 Freeze, FX2 Half-time, FX5 Coupe hats par defaut) et mode Entrer
         {
             const float vit0 = val ("vitesse");
             j.effets = 0b10011; // FX1, FX2, FX5

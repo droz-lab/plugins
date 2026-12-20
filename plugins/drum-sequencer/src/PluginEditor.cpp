@@ -993,7 +993,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     {
         // 0.16 (Zomban) : titre du groupe, puis son de (RND du groupe, quantifie), M et S alignes sur ceux des pistes
         const auto l = ligne (zone, std::min (k * 4, nbV - 1));
-        // 0.18 : le mode Entrer de Cosmogony vise ce groupe (bus 1, 3 ou 4) : titre en couleur
+        // 0.19 : le mode Entrer de Cosmogony vise ce groupe (bus 1, 3 ou 4) : titre en couleur
         const bool entre = processor.groupeEntreCosmo.load() == k;
         const auto titre = droz::ui::upper (fr (groupes[k]) + (entre ? fr (" · Cosmogony") : juce::String()));
         g.setFont (droz::ui::caps (9.5f));

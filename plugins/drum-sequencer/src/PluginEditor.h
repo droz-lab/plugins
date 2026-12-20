@@ -434,7 +434,7 @@ private:
     juce::ToggleButton tonaliteCosmogony; // 0.13
     juce::ToggleButton snapshotsCosmogony; // 0.13
     juce::ToggleButton jeuCosmogony; // 0.14
-    Bouton effetsCosmoB; // 0.18 : FX1 a FX8 de Cosmogony -> actions du DS
+    Bouton effetsCosmoB; // 0.19 : FX1 a FX8 de Cosmogony -> actions du DS
     void menuEffets();
     juce::Slider canalCommandes { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> commandesAttachment;

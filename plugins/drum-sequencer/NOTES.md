@@ -68,7 +68,7 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 ## 2026-12-12 : 0.14, le jeu de Cosmogony
 - Zone Boson « jeu » (libs/droz_live jeu.h, segment DrozBosonJeu1, PR commun 245) lue par synchroniser() (fil de l'interface, 30 Hz) : les parametres sont regles comme par la main (setValueNotifyingHost), seulement quand la valeur de Cosmogony change. Premier contact compare aux defauts de Jeu{}.
 - Commande snapshotGarde (garder partout) : rangerMemoire(banque*16+case), banques visibles agrandies si besoin.
-- Effets et mode Entrer : lus depuis la 0.18 (voir plus bas).
+- Effets et mode Entrer : lus depuis la 0.19 (voir plus bas).
 
 
 ## 2026-12-12 : 0.15, retours de 14h38
@@ -91,6 +91,6 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.17.0 (2026-12-18, fil presets) : Mes patterns et Mes styles remplacés par la bibliothèque commune (libs/droz_live bibliotheque.h, navigateur droz::ui::FenetreBibliotheque). src/Presets.h (ce que le DS écrit et lit) et src/Presets.cpp (pattern = Instantane en base64, rythme neutre tiré de l'export MIDI partie A, fiche son, cadenas). Zomban n'avait aucun preset enregistré : pas de conversion des anciens fichiers. Une mémoire garde les références des presets chargés (propriété refs). Test : testBibliotheque.
 
-## 2026-12-21 : 0.18, effets et mode Entrer de Cosmogony
+## 2026-12-21 : 0.19, effets et mode Entrer de Cosmogony
 - suivreJeu -> appliquerEffets (j.effets) a chaque synchronisation (idempotent) : etat desire calcule depuis les bits allumes et actionsEffets (etat « effets_cosmogony », 8 nombres). Ce que Cosmogony a pose est memorise (freezeParCosmo, vitesseAvantCosmo, coupesParCosmo) et seulement cela est rendu ; Cosmogony parti = appliquerEffets (0).
 - Mode Entrer : groupeEntreCosmo (bus 1 -> K+S, 3 -> hats, 4 -> percus), titre du groupe en orange. Idee non faite : gestes par groupe quand un bus est verrouille (le DS n'a qu'un jeu de gestes).
