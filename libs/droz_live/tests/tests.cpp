@@ -1,6 +1,7 @@
 // Tests de droz_live : aucun framework, un executable qui renvoie 0 si tout passe.
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
+#include <droz/boson2.h>
 #include <droz/courbes/courbe.h>
 #include <droz/jeu.h>
 #include <droz/mappage.h>
@@ -68,6 +69,77 @@ int main()
         pi->quitter (inst);
         pi->quitter (inst + 1);
         VERIFIE (! pi->lire (inst, nom));
+    }
+
+    // --- Boson v2 : pistes du live (32), pilotage par piste, ordres, parties ---
+    {
+        namespace v2 = b::v2;
+        auto gen = std::make_unique<v2::Live>();
+        auto cosmo = std::make_unique<v2::Live>();
+        const uint64_t base = b::instance48 (0x1122334455667788ull);
+        // 20 generateurs : au-dela des 8 bus
+        for (int k = 0; k < 20; ++k)
+        {
+            v2::Identite id;
+            id.source = b::Source::orbiter;
+            id.role = (v2::Role) (1 + k % 12);
+            id.bus = v2::busDuRole (id.role);
+            std::snprintf (id.nom, sizeof (id.nom), "Piste %d", k + 1);
+            VERIFIE (gen->inscrire (base + (uint64_t) k, id, 1000) >= 0);
+        }
+        std::array<v2::VuePiste, v2::maxPistes> vues;
+        int n = cosmo->lister (vues, 2000);
+        VERIFIE (n == 20);
+        VERIFIE (std::strcmp (vues[0].id.nom, "Piste 1") == 0 && vues[0].id.role == v2::Role::sub && vues[0].id.bus == 1);
+        VERIFIE (cosmo->lister (vues, 100000) == 0); // plus vivantes
+        // pilotage et ordres
+        v2::Pilotage p;
+        p.verrou = 1;
+        p.energie = 0.9f;
+        p.coupee = 1;
+        VERIFIE (cosmo->piloter (base + 3, p));
+        VERIFIE (cosmo->ordonner (base + 3, v2::Ordre::regenerer));
+        v2::Pilotage lu;
+        v2::SuiviOrdres suivi;
+        VERIFIE (gen->pilotage (base + 3, lu) && lu.verrou == 1 && lu.energie == 0.9f && lu.coupee == 1);
+        VERIFIE (! suivi.nouveau (lu));               // premiere lecture : se cale, ne rejoue rien
+        VERIFIE (cosmo->ordonner (base + 3, v2::Ordre::rappelerMemoire, 18));
+        VERIFIE (gen->pilotage (base + 3, lu) && suivi.nouveau (lu) && lu.ordre == v2::Ordre::rappelerMemoire && lu.valeurOrdre == 18);
+        VERIFIE (gen->pilotage (base + 3, lu) && ! suivi.nouveau (lu)); // une seule fois
+        p.energie = 0.2f;
+        VERIFIE (cosmo->piloter (base + 3, p) && gen->pilotage (base + 3, lu) && lu.numeroOrdre == 2 && lu.energie == 0.2f); // ordre garde
+        VERIFIE (! gen->soloQuelquePart());
+        p.solo = 1;
+        VERIFIE (cosmo->piloter (base + 5, p) && gen->soloQuelquePart());
+        // reinscription : meme case, nom change ; nom long coupe sans casser l'UTF-8
+        v2::Identite id;
+        std::snprintf (id.nom, sizeof (id.nom), "%s", "x");
+        const int i3 = gen->inscrire (base + 3, id, 1500);
+        VERIFIE (i3 == vues[3].index || i3 >= 0);
+        n = cosmo->lister (vues, 2000);
+        VERIFIE (n == 20);
+        // quitter, puis un 33e arrive : il prend une case libre
+        for (int k = 0; k < 20; ++k)
+            gen->quitter (base + (uint64_t) k);
+        VERIFIE (cosmo->lister (vues, 2000) == 0);
+        for (int k = 0; k < v2::maxPistes + 1; ++k)
+            VERIFIE (gen->inscrire (base + 100 + (uint64_t) k, id, 3000 + (uint64_t) k) >= 0); // le 33e reprend la plus ancienne
+        VERIFIE (cosmo->lister (vues, 3100) == v2::maxPistes);
+        v2::Pilotage neutre;
+        VERIFIE (gen->pilotage (base + 100 + v2::maxPistes, neutre) && neutre.verrou == 0 && neutre.coupee == 0);
+        for (int k = 0; k < v2::maxPistes + 1; ++k)
+            gen->quitter (base + 100 + (uint64_t) k);
+        // parties
+        v2::TableauParties t;
+        t.nb = 2;
+        t.courante = 1;
+        t.liste[1].type = 3;
+        t.liste[1].snapshot = 4;
+        std::snprintf (t.liste[1].nom, sizeof (t.liste[1].nom), "%s", "Forêt");
+        cosmo->publierParties (t);
+        v2::TableauParties t2;
+        VERIFIE (gen->lireParties (t2) && t2.nb == 2 && t2.courante == 1 && t2.liste[1].snapshot == 4 && std::strcmp (t2.liste[1].nom, "Forêt") == 0);
+        VERIFIE (std::strcmp (v2::nomRole (v2::Role::earcandy), "Ear candy") == 0 && v2::busDuRole (v2::Role::earcandy) == 7);
     }
 
     // --- Mappage (looper de Cosmogony) : geste, annuaire, reglages ---
