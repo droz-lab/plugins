@@ -8,6 +8,7 @@
 #include <droz/courbes/ecosysteme.h>
 #include <droz/osc.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
 
@@ -69,6 +70,22 @@ int main()
         pi->quitter (inst);
         pi->quitter (inst + 1);
         VERIFIE (! pi->lire (inst, nom));
+
+        // Scenes : memoires publiees par instance (grille unique de Cosmogony)
+        auto sc = std::make_unique<b::Scenes>();
+        auto mp = std::make_unique<b::MemoiresPubliees>();
+        auto lu = std::make_unique<b::MemoiresPubliees>();
+        VERIFIE (! sc->lire (inst, *lu));
+        mp->poser (2, 5, true, "Drop \xc3\xa9norme qui ne tient pas");
+        mp->poser (2, 6, true, "Calme");
+        mp->poser (2, 6, false, nullptr);
+        mp->galaxie = 2;
+        mp->caseActive = 5;
+        VERIFIE (sc->publier (inst, b::Source::drumSequencer, *mp, 1000));
+        VERIFIE (sc->lire (inst, *lu) && lu->pleine (2, 5) && ! lu->pleine (2, 6) && ! lu->pleine (3, 5) && lu->caseActive == 5);
+        VERIFIE (std::strlen (lu->noms[2][5].data()) <= (size_t) b::tailleNomScene - 1 && std::strncmp (lu->noms[2][5].data(), "Drop ", 5) == 0);
+        sc->quitter (inst);
+        VERIFIE (! sc->lire (inst, *lu));
     }
 
     // --- Boson v2 : pistes du live (32), pilotage par piste, ordres, parties ---
@@ -587,6 +604,81 @@ int main()
         ph.fonctions = "tierce;octave=0\n";
         bi::Phrase ph2;
         VERIFIE (bi::lirePhrase (bi::ecrirePhrase (ph), ph2) && ph2.notes.size() == 2 && ph2.notes[1].hauteur == -5 && ph2.fonctions == ph.fonctions);
+
+        // Phrase en degres : contexte garde, lectures accord / gamme / fixe.
+        {
+            bi::Phrase pd;
+            pd.longueur = 32;
+            pd.aContexte = true;
+            pd.contexte.tonique = 0;          // do majeur, grille I (mesure 1) puis V (mesure 2)
+            pd.contexte.masque = 0x0AB5;
+            droz::boson::Accord i1, v5;
+            v5.degre = 5;
+            pd.contexte.grille = { i1, v5 };
+            pd.notes = { { 0, 4, 4, 100 },    // mi = tierce de I
+                         { 4, 2, 2, 90 },     // re = passage sur I (2e degre)
+                         { 16, 4, 11, 100 } };// si = tierce de V
+            bi::Phrase pl;
+            VERIFIE (bi::lirePhrase (bi::ecrirePhrase (pd), pl) && pl.aContexte && pl.contexte.grille.size() == 2
+                     && pl.contexte.grille[1].degre == 5 && pl.contexte.masque == 0x0AB5);
+
+            bi::Contexte la; // la mineur, grille i puis iv
+            la.tonique = 9;
+            la.masque = 0x05AD;
+            droz::boson::Accord a1, a4;
+            a4.degre = 4;
+            la.grille = { a1, a4 };
+            const auto acc = bi::rendre (pd, la, bi::Lecture::accord);
+            // mi (tierce de I) -> do (tierce de la mineur) = 3 demi-tons au-dessus de la tonique la
+            VERIFIE (acc.size() == 3 && acc[0].hauteur == 3);
+            // re (2e degre) -> si (2e degre de la mineur) = 2
+            VERIFIE (acc[1].hauteur == 2);
+            // si (tierce de V) -> fa (tierce de iv : re fa la) = 8
+            VERIFIE (acc[2].hauteur == 8);
+            const auto gam = bi::rendre (pd, la, bi::Lecture::gamme);
+            VERIFIE (gam[0].hauteur == 3 && gam[2].hauteur == 10);
+            const auto fix = bi::rendre (pd, la, bi::Lecture::fixe);
+            VERIFIE (fix[0].hauteur == 4 - 9);
+            VERIFIE (bi::tonsAccord (v5, 0, 0x0AB5) == std::vector<int> ({ 7, 11, 2 }));
+            VERIFIE (bi::accordA (pd.contexte.grille, 20).degre == 5 && bi::accordA (pd.contexte.grille, 33).degre == 1);
+            VERIFIE (bi::nomTonalite (9, 0x05AD) == "la mineur");
+            bi::Phrase lu;
+            VERIFIE (bi::lirePhrase (bi::avecLecture (bi::ecrirePhrase (pd), bi::Lecture::fixe), lu) && lu.lecture == bi::Lecture::fixe);
+        }
+
+        // Etiquettes communes, recents, hasard
+        {
+            bi::Preset e;
+            bi::Auto a;
+            a.style = "Dub Techno";
+            a.energie = 0.5f;
+            a.mesures = 4;
+            a.tonique = 9;
+            a.masque = 0x05AD;
+            bi::etiqueterAuto (e, a);
+            VERIFIE (bi::etiquette (e, bi::cle::energie) == "3" && bi::etiquette (e, bi::cle::style) == "dub techno"
+                     && bi::etiquette (e, bi::cle::tonalite) == "la mineur");
+            bi::poserEtiquette (e, bi::cle::energie, "5");
+            VERIFIE (bi::etiquette (e, bi::cle::energie) == "5" && e.etiquettes.size() == 4);
+            VERIFIE (bi::afficherEtiquette ("longueur:4") == "4 mesures" && bi::afficherEtiquette ("libre") == "libre");
+
+            for (int k = 0; k < 25; ++k)
+                bi::noterRecent ("id" + std::to_string (k));
+            bi::noterRecent ("id3");
+            const auto rc = bi::recents();
+            VERIFIE (rc.size() == 20 && rc[0] == "id3" && rc[1] == "id24");
+
+            std::vector<bi::Preset> cands (3);
+            cands[0].id = "a";
+            cands[1].id = "b";
+            cands[2].id = "c";
+            uint64_t g = 7;
+            bool jamaisA = true;
+            for (int k = 0; k < 30; ++k)
+                if (auto h = bi::auHasard (cands, "a", g); ! h || h->id == "a")
+                    jamaisA = false;
+            VERIFIE (jamaisA);
+        }
 
         bi::FicheSon fs1;
         fs1.synthe = "Analog Lab V";

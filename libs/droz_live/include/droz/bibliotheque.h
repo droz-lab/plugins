@@ -161,10 +161,43 @@ struct Filtre
     std::optional<Origine> origine;
     bool aTrierSeulement = false;
     bool inclureATrier = false; // sinon "A trier" n'apparait que dans son onglet
-    int etoilesMin = 0;
+    int etoilesMin = 0;         // 1 = favoris
+    bool recentsSeulement = false; // les 20 derniers charges, dans l'ordre
 };
 
 bool correspond (const Preset& p, const Filtre& f);
+
+/** Etiquettes communes "cle:valeur" (une seule par cle), posees automatiquement a l'enregistrement. */
+namespace cle
+{
+inline constexpr const char* style = "style";
+inline constexpr const char* energie = "energie";   // 1 a 5
+inline constexpr const char* role = "role";
+inline constexpr const char* longueur = "longueur"; // en mesures
+inline constexpr const char* tonalite = "ton";
+} // namespace cle
+void poserEtiquette (Preset& p, const std::string& cle, const std::string& valeur);
+std::string etiquette (const Preset& p, const std::string& cle);
+/** Texte affiche : "style:dub techno" -> "dub techno", "energie:3" -> "énergie 3", "longueur:4" -> "4 mesures". */
+std::string afficherEtiquette (const std::string& e);
+
+/** Ce que le plugin sait de son etat, pour etiqueter tout seul. Vide ou negatif = inconnu. */
+struct Auto
+{
+    std::string style, role;
+    float energie = -1.0f; // 0 a 1
+    int mesures = 0;
+    int tonique = -1;
+    uint16_t masque = 0;
+};
+void etiqueterAuto (Preset& p, const Auto& a);
+
+/** Recents : les 20 derniers presets charges (le plus recent d'abord). */
+void noterRecent (const std::string& id);
+std::vector<std::string> recents();
+
+/** Surprends-moi : un preset au hasard parmi les candidats, jamais `eviter` s'il y a un autre choix. */
+std::optional<Preset> auHasard (const std::vector<Preset>& candidats, const std::string& eviter, uint64_t& graine);
 /** Tries : etoiles, puis plus recents, puis nom. */
 std::vector<Preset> chercher (const Filtre& f);
 /** Les etiquettes deja utilisees (pour proposer des filtres), triees par frequence. */
@@ -273,6 +306,33 @@ bool lireRythme (const std::string& contenu, Rythme& r);
 std::string ecrireHarmonie (const std::vector<boson::Accord>& grille);
 bool lireHarmonie (const std::string& contenu, std::vector<boson::Accord>& grille);
 
+/** Harmonie dans laquelle une phrase a ete ecrite (ou sera jouee) : tonique, gamme (masque 12 notes, bit 0 = tonique)
+    et grille en degres (vide = l'accord de tonique). */
+struct Contexte
+{
+    int tonique = 0;          // 0 = do ... 11 = si
+    uint16_t masque = 0x0AB5; // majeur
+    std::vector<boson::Accord> grille;
+};
+
+/** Comment une phrase se lit dans une autre harmonie. */
+enum class Lecture : uint8_t
+{
+    accord = 0, // une note de l'accord reste la meme note de l'accord (tierce -> tierce), les autres suivent la gamme
+    gamme,      // chaque note garde son degre dans la gamme
+    fixe        // les notes telles qu'elles ont ete jouees
+};
+const char* idLecture (Lecture l) noexcept;
+const char* nomLecture (Lecture l) noexcept; // UTF-8
+Lecture lectureDepuisId (const std::string& id);
+
+/** Notes de l'accord (classes de hauteur 0-11 absolues, fondamentale d'abord). */
+std::vector<int> tonsAccord (const boson::Accord& a, int tonique, uint16_t masque);
+/** L'accord qui sonne a cet instant (en double-croches, la grille boucle). Pas vide ou tenu : l'accord d'avant. */
+boson::Accord accordA (const std::vector<boson::Accord>& grille, int seiziemes);
+/** "la mineur", "re dorien"... (UTF-8). */
+std::string nomTonalite (int tonique, uint16_t masque);
+
 /** Phrase : notes a plat (pour l'echange et l'export .mid) ; le plugin peut garder sa forme "en fonctions" a cote. */
 struct NotePhrase
 {
@@ -286,9 +346,16 @@ struct Phrase
     int longueur = 16; // en double-croches
     std::vector<NotePhrase> notes;
     std::string fonctions; // forme "en fonctions" propre au plugin (Orbiter), vide sinon
+    bool aContexte = false;
+    Contexte contexte;     // l'harmonie ou elle a ete ecrite (hauteurs relatives a contexte.tonique)
+    Lecture lecture = Lecture::accord; // choisie au chargement (le navigateur l'ecrit dans le contenu)
 };
 std::string ecrirePhrase (const Phrase& p);
 bool lirePhrase (const std::string& contenu, Phrase& p);
+/** Les notes de la phrase dans une autre harmonie (hauteurs relatives a cible.tonique). */
+std::vector<NotePhrase> rendre (const Phrase& p, const Contexte& cible, Lecture l);
+/** Remplace (ou ajoute) la lecture dans le contenu d'une phrase. */
+std::string avecLecture (const std::string& contenu, Lecture l);
 
 /** Fiche son : pointeur vers un son externe (rien du son lui-meme). */
 struct FicheSon
