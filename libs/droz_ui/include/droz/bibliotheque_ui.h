@@ -1,7 +1,8 @@
 // Navigateur de la bibliotheque de presets (droz/bibliotheque.h), le meme dans tous les plugins Droz.
 //   onglets Reglages / Motifs / Sons / Kits / A trier ; recherche ; sous-categorie ; etiquette ; ce plugin ou tous ;
 //   liste (etoiles, nom, sous-categorie, plugin, etiquettes) ; Charger, Pre-ecouter, Enregistrer, Ranger, Renommer,
-//   etoiles, Supprimer ; cadenas R M S.
+//   etoiles, Supprimer ; cadenas R M S ; pre-ecoute (presets::preecoute) ; glisser une ligne vers le DAW (.mid ou .droz),
+//   deposer un .droz (range puis charge).
 // Le plugin dit ce qu'il sait lire et ecrire (Client) ; le navigateur ne connait aucun format.
 // Le plugin doit lier droz::live. Acces fichiers sur le fil de l'interface seulement.
 #pragma once
@@ -72,9 +73,124 @@ inline juce::MemoryBlock debase64 (const std::string& texte)
     mb.fromBase64Encoding (juce::String (texte));
     return mb;
 }
+
+//==============================================================================
+// Pre-ecoute : le preset joue dans le plugin, l'etat d'avant est garde et revient a la fin (Echap, Fermer, Charger).
+class Preecoute
+{
+public:
+    void jouer (juce::AudioProcessor& proc, const droz::biblio::Preset& p, const std::function<void (const droz::biblio::Preset&)>& charger)
+    {
+        if (avant.getSize() == 0)
+            proc.getStateInformation (avant);
+        if (charger)
+            charger (p);
+    }
+    void revenir (juce::AudioProcessor& proc)
+    {
+        if (avant.getSize() == 0)
+            return;
+        juce::MemoryBlock m;
+        m.swapWith (avant);
+        proc.setStateInformation (m.getData(), (int) m.getSize());
+    }
+    bool enCours() const noexcept { return avant.getSize() > 0; }
+
+private:
+    juce::MemoryBlock avant;
+};
+
+/** Le Client::preecouter d'un plugin : charge le preset par-dessus, puis rend l'etat d'avant. */
+inline std::function<void (const std::optional<droz::biblio::Preset>&)> preecoute (juce::AudioProcessor& proc,
+                                                                                   std::function<void (const droz::biblio::Preset&)> charger)
+{
+    auto e = std::make_shared<Preecoute>();
+    return [&proc, e, charger] (const std::optional<droz::biblio::Preset>& p) {
+        if (p)
+            e->jouer (proc, *p, charger);
+        else
+            e->revenir (proc);
+    };
+}
+
+//==============================================================================
+// Glisser vers le DAW : les motifs en notes deviennent un .mid (une mesure de rythme, une phrase sur do), le reste
+// part en fichier .droz (a deposer dans le navigateur d'un autre plugin Droz).
+inline std::optional<juce::MidiFile> versMidi (const droz::biblio::Preset& p)
+{
+    constexpr int ppq = 960;
+    juce::MidiMessageSequence seq;
+    seq.addEvent (juce::MidiMessage::tempoMetaEvent (500000), 0.0);
+    double fin = 0.0;
+    if (p.format == droz::biblio::format::rythme)
+    {
+        droz::biblio::Rythme r;
+        if (! droz::biblio::lireRythme (p.contenu, r) || r.pistes.empty())
+            return std::nullopt;
+        seq.addEvent (juce::MidiMessage::timeSignatureMetaEvent (r.pasParTemps == 3 ? r.tempsParMesure * 3 : r.tempsParMesure,
+                                                                 r.pasParTemps == 3 ? 8 : 4), 0.0);
+        const double pas = (double) ppq / juce::jmax (1, r.pasParTemps);
+        for (const auto& t : r.pistes)
+        {
+            if (t.note < 0 || t.note > 127)
+                continue;
+            for (size_t k = 0; k < t.velocites.size(); ++k)
+                if (t.velocites[k] > 0)
+                {
+                    const double d = (double) k * pas;
+                    seq.addEvent (juce::MidiMessage::noteOn (1, t.note, (juce::uint8) juce::jlimit (1, 127, (int) t.velocites[k])), d);
+                    seq.addEvent (juce::MidiMessage::noteOff (1, t.note), d + pas * 0.5);
+                    fin = juce::jmax (fin, (double) t.velocites.size() * pas);
+                }
+        }
+    }
+    else if (p.format == droz::biblio::format::phrase)
+    {
+        droz::biblio::Phrase ph;
+        if (! droz::biblio::lirePhrase (p.contenu, ph) || ph.notes.empty())
+            return std::nullopt;
+        const double seize = ppq / 4.0;
+        for (const auto& n : ph.notes)
+        {
+            const int note = juce::jlimit (0, 127, 60 + n.hauteur);
+            seq.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) juce::jlimit (1, 127, n.velocite)), n.debut * seize);
+            seq.addEvent (juce::MidiMessage::noteOff (1, note), (n.debut + n.duree) * seize - 1.0);
+        }
+        fin = ph.longueur * seize;
+    }
+    else
+        return std::nullopt;
+    seq.updateMatchedPairs();
+    seq.addEvent (juce::MidiMessage::endOfTrack(), juce::jmax (fin, seq.getEndTime()));
+    juce::MidiFile f;
+    f.setTicksPerQuarterNote (ppq);
+    f.addTrack (seq);
+    return f;
+}
+
+/** Le fichier a glisser hors du plugin (.mid si le preset est en notes, sinon .droz), dans le dossier temporaire. */
+inline juce::File fichierAGlisser (const droz::biblio::Preset& p)
+{
+    auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Droz").getChildFile ("Glisser");
+    dossier.createDirectory();
+    auto nom = juce::File::createLegalFileName (juce::String::fromUTF8 (p.nom.c_str())).trim();
+    if (nom.isEmpty())
+        nom = "preset";
+    if (auto m = versMidi (p))
+    {
+        auto f = dossier.getChildFile (nom + ".mid");
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        if (out.openedOk() && m->writeTo (out))
+            return f;
+    }
+    auto f = dossier.getChildFile (nom + ".droz");
+    f.replaceWithText (juce::String::fromUTF8 (droz::biblio::ecrireTexte (p).c_str()), false, false, "\n");
+    return f;
+}
 } // namespace presets
 
-class Bibliotheque : public juce::Component, private juce::ListBoxModel, private juce::KeyListener
+class Bibliotheque : public juce::Component, public juce::FileDragAndDropTarget, private juce::ListBoxModel, private juce::KeyListener
 {
 public:
     using Preset = droz::biblio::Preset;
@@ -129,6 +245,7 @@ public:
         addAndMakeVisible (tousPlugins);
 
         liste.setModel (this);
+        liste.addMouseListener (this, true); // glisser une ligne hors du plugin
         liste.setRowHeight (34);
         liste.setColour (juce::ListBox::backgroundColourId, colours::background);
         liste.setColour (juce::ListBox::outlineColourId, colours::line);
@@ -398,12 +515,13 @@ private:
 
     void chargerChoisi()
     {
-        const auto* p = choisi();
+        const Preset* p = choisi();
         if (p == nullptr || ! lisible (*p) || cadenas.bloque (p->type) || client.charger == nullptr)
             return;
-        ecoute = false;
-        bEcouter.setToggleState (false, juce::dontSendNotification);
-        client.charger (*p);
+        const auto preset = *p; // la pre-ecoute rend l'etat d'avant, puis le chargement se fait pour de bon
+        arreterEcoute();
+        client.charger (preset);
+        p = &preset;
         if (p->type != Type::sons && p->type != Type::kit)
             nom.setText (juce::String::fromUTF8 (p->nom.c_str()), juce::dontSendNotification);
     }
@@ -618,6 +736,64 @@ private:
             return true;
         }
         return false;
+    }
+
+    //==========================================================================
+    // Glisser-deposer
+    bool glisse = false;
+
+    void mouseDown (const juce::MouseEvent&) override { glisse = false; }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (glisse || e.getDistanceFromDragStart() < 10 || ! liste.isParentOf (e.originalComponent))
+            return;
+        const auto* p = choisi();
+        if (p == nullptr)
+            return;
+        glisse = true;
+        const auto f = presets::fichierAGlisser (*p);
+        if (f.existsAsFile())
+            juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this);
+    }
+
+    bool isInterestedInFileDrag (const juce::StringArray& fichiers) override
+    {
+        for (const auto& f : fichiers)
+            if (f.endsWithIgnoreCase (".droz"))
+                return true;
+        return false;
+    }
+
+    /** Un preset depose (venu d'un autre plugin Droz ou d'un dossier) : range dans la bibliotheque, puis charge s'il est lisible ici. */
+    void filesDropped (const juce::StringArray& fichiers, int, int) override
+    {
+        std::string dernier;
+        for (const auto& chemin : fichiers)
+        {
+            if (! chemin.endsWithIgnoreCase (".droz"))
+                continue;
+            auto p = droz::biblio::lireTexte (juce::File (chemin).loadFileAsString().toStdString());
+            if (! p)
+                continue;
+            if (! droz::biblio::trouver (p->id))
+            {
+                p->origine = droz::biblio::Origine::mes;
+                p->fichier.clear();
+                if (! droz::biblio::enregistrer (*p))
+                    continue;
+            }
+            dernier = p->id;
+        }
+        if (dernier.empty())
+            return;
+        if (auto p = droz::biblio::trouver (dernier))
+        {
+            ouvrirSur (p->type == Type::kit ? 3 : (int) p->type, p->type == Type::kit ? std::string() : p->sousCat);
+            reselectionner (dernier);
+            if (lisible (*p) && ! cadenas.bloque (p->type))
+                chargerChoisi();
+        }
     }
 
     Client client;

@@ -355,6 +355,8 @@ public:
     void maj(); // appele par le minuteur : reconstruit si les courbes ou le pattern ont change
 
     static constexpr int maxAffichees = dds::Courbes::max;
+    /** Clic droit sur une carte : ranger la courbe dans la bibliotheque, ou la remplacer par une courbe de la bibliotheque. */
+    std::function<void (int)> rangerCourbe, chargerCourbe;
 
 private:
     struct Carte final : public juce::Component, public juce::SettableTooltipClient
@@ -567,7 +569,7 @@ private:
 
     Bouton exportB, patternsB, ajouterPisteB, courbesVisB;
     void menuPatterns();
-    void ouvrirBibliotheque();
+    void ouvrirBibliotheque (const std::string& sc = "rythme");
     juce::Rectangle<float> caseArc (int b, int Lb) const;
     void voirMesure (int bar);
     void sauterAuCalque (bool fill);

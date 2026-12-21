@@ -68,3 +68,11 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Banque de 16 patterns dans l'état (PATTERNS), cadenas dans `cadenas_bibliotheque`.
 - Pas fait : charger une grille de la bibliothèque (Motifs › Harmonie) dans la grille autonome ; une mémoire ne garde
   pas la phrase chargée (seulement sa graine) : passer par la banque de patterns.
+
+## 0.4.2 (2026-12-20, fil presets)
+
+- Memoire::phrase (texte du preset Phrase) remplie par capturer() quand ideeFixeActive ; appliquerMemoire la recharge
+  (chargerPresetPhrase) si le cadenas M est ouvert ; gardée dans l'état (propriété "phrase" des M).
+- Grille imposée (Presets.cpp chargerGrille) : grilleImposee sous verrouIdee, appliquée dans travailler() à la place du
+  générateur tant que graineGrille ne change pas (Générer) ; harmonieDe sur un Etat construit (tonique, gamme du tiroir).
+- Pré-écoute : presets::preecoute (commun #273).
