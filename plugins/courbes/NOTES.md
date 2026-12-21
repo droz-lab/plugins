@@ -207,6 +207,12 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   change (moins d'appels setValue). A confirmer par Zomban.
 - v0.10.0 (2026-12-11) : suit Cosmogony par Boson (ligne « Cosmogony » de la carte Sortie : énergie générale ou d'un bus, course des courbes x0,2 à x1,8, drop compris). Sans Cosmogony, rien ne change. Publiée sur le go de Zomban.
 
+- 21/12 : 0.14.2 (Biocycles + FX) : Zomban signale que dans Bitwig (Windows), Orbiter 0.5.1 + Biocycles 0.14.1 sur la
+  meme piste = aucune des deux fenetres ne s'ouvre, puis les plugins Droz plantent (chacun seul : OK). Pas reproduit
+  sous Linux ni sous Windows dans un hote d'essai qui charge les deux (lien trouve, fenetres ouvertes). En attendant :
+  « Suivre Orbiter » eteint par defaut (nouvelle cle `suit_orbiter_2`, l'ancienne est ignoree) et journal du lien
+  dans Documents/Droz/Journal/lien.txt (liaison, ouverture de la fenetre).
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.

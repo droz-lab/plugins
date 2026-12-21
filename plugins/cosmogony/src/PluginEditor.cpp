@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include <droz/icones.h>
 #include "Presets.h"
 #include "StylesDS.h"
 
@@ -112,19 +113,8 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
             break;
         }
         case Icone::engrenage:
-        {
-            juce::Path p;
-            for (int i = 0; i < 8; ++i)
-            {
-                p.addRectangle (-1.6f, -7.0f, 3.2f, 3.5f);
-                p.applyTransform (juce::AffineTransform::rotation (juce::MathConstants<float>::twoPi / 8.0f));
-            }
-            p.addEllipse (-4.8f, -4.8f, 9.6f, 9.6f);
-            g.fillPath (p, juce::AffineTransform::translation (ctr));
-            g.setColour (on ? fondOn : colours::panel.darker (0.25f));
-            g.fillEllipse (ctr.x - 2.0f, ctr.y - 2.0f, 4.0f, 4.0f);
+            droz::ui::dessinerEngrenage (g, c, col, on ? fondOn : colours::panel.darker (0.25f)); // icone commune (droz/icones.h)
             break;
-        }
         case Icone::agrandir:
         case Icone::reduire:
         {
