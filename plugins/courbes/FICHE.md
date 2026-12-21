@@ -66,7 +66,7 @@ Cosmogony dans le live (Boson), l'énergie choisie ouvre toutes les courbes au-d
 (facteur 0,2 à 1,8 sur la course, lissé) ; à 50 %, rien ne change. Gardé dans le projet, pas dans les ensembles. Sans
 Cosmogony qui publie, rien ne change. Voyant « orbites liees » dans l'en-tete, a gauche du « ? » : orange quand un Cosmogony mene (info-bulle : ce que Biocycles en suit), gris sinon. Biocycles se signale a Cosmogony chaque seconde (liste « Qui ecoute »).
 
-Même ligne, case « Suivre Orbiter » (0.14, cochée par défaut, gardée dans le projet, pas dans les ensembles) : avec un
+Même ligne, case « Suivre Orbiter » (0.14 ; décochée par défaut depuis la 0.14.2 après un plantage signalé dans Bitwig ; gardée dans le projet sous `suit_orbiter_2`, pas dans les ensembles) : avec un
 Orbiter posé sur la même piste de l'hôte (même nom de piste, zone partagée Liens de libs/droz_live), Biocycles le suit.
 Son énergie ouvre ou referme les courbes à la place de celle de Cosmogony (même facteur 0,2 à 1,8) ; l'évolution
 « toutes les N mesures » se cale sur la longueur de sa grille ; à l'impact d'un drop, toutes les courbes repartent de
