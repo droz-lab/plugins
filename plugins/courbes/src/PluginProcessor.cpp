@@ -1309,6 +1309,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     if (joue)
         tempsNoires += noiresParEchantillon * numSamples;
+    if (! std::isfinite (tempsNoires))
+        tempsNoires = 0.0; // 0.14.3 : jamais une horloge non finie (le dessin en dependait)
 
     // v1.0 : sorties automatisables : le DAW voit la valeur jouee de chaque courbe (a enregistrer en automation).
     if (joue && sortiesAutomatisables.load (std::memory_order_relaxed))

@@ -3175,11 +3175,31 @@ void PluginEditor::menuEmplacement (int e)
 }
 
 //== Grand visuel ================================================================
+namespace
+{
+// 0.14.3 : plantage chez Zomban (Bitwig, Windows : acces interdit dans juce::Path::lineTo, memoire epuisee). Un trace
+// en pointilles sur un chemin aux coordonnees non finies ou immenses fabrique des tirets sans fin. On ne dessine
+// en pointilles qu'un chemin sain : fini et pas plus de quelques ecrans de long.
+bool cheminSain (const juce::Path& p, juce::Rectangle<float> zone)
+{
+    const auto b = p.getBounds();
+    const auto fini = [] (float v) { return std::isfinite (v); };
+    if (! fini (b.getX()) || ! fini (b.getY()) || ! fini (b.getWidth()) || ! fini (b.getHeight()))
+        return false;
+    const float marge = 4.0f * juce::jmax (100.0f, zone.getWidth() + zone.getHeight());
+    return zone.expanded (marge).contains (b);
+}
+
+bool pointSain (juce::Point<float> e) { return std::isfinite (e.x) && std::isfinite (e.y) && std::abs (e.x) < 1.0e6f && std::abs (e.y) < 1.0e6f; }
+} // namespace
+
 VueGenerations::VueGenerations (PluginProcessor& p) : processor (p) {}
 
 void VueGenerations::lire()
 {
     const double maintenant = processor.tempsAffiche.load();
+    if (! std::isfinite (maintenant))
+        return;
     if (maintenant + 1.0e-6 < dernierTemps)
         for (auto& v : points)
             v.clear(); // la lecture est repartie de zero (seed a chaque lecture) : on repart d'une page blanche
@@ -3192,13 +3212,17 @@ void VueGenerations::lire()
         const double pas = fenetre / 3000.0; // ~3000 points sur la largeur : assez pour les gates, leger a dessiner
         const int n = processor.lireTrace (t, tampon.data(), static_cast<int> (tampon.size()));
         for (int i = 0; i < n; ++i)
-            if (v.empty() || tampon[static_cast<size_t> (i)].temps - v.back().temps >= pas || tampon[static_cast<size_t> (i)].temps < v.back().temps)
+            if (! std::isfinite (tampon[static_cast<size_t> (i)].temps) || ! std::isfinite (tampon[static_cast<size_t> (i)].valeur))
+                continue;
+            else if (v.empty() || tampon[static_cast<size_t> (i)].temps - v.back().temps >= pas || tampon[static_cast<size_t> (i)].temps < v.back().temps)
                 v.push_back (tampon[static_cast<size_t> (i)]);
         // On oublie ce qui est sorti de la fenetre.
         const double limite = maintenant - fenetre;
         size_t premier = 0;
         while (premier < v.size() && v[premier].temps < limite)
             ++premier;
+        if (v.size() > 12000) // 0.14.3 : jamais plus de quelques ecrans de points, meme si la fenetre ne glisse plus
+            premier = juce::jmax (premier, v.size() - 6000);
         if (premier > 0)
             v.erase (v.begin(), v.begin() + static_cast<long> (premier));
     }
@@ -3222,6 +3246,8 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
     }
     const double debut = debutEnCours - static_cast<double> (k - 1) * gen;
     const double fin = debutEnCours + gen;
+    if (! std::isfinite (debut) || ! std::isfinite (fin) || ! (fin > debut))
+        return; // 0.14.3 : temps illisible (hote sans position fiable) : rien plutot qu'un dessin sans fin
     auto z = zone.reduced (8.0f, 18.0f).withTrimmedBottom (-10.0f);
     const auto xDe = [&] (double temps) { return z.getX() + static_cast<float> ((temps - debut) / (fin - debut)) * z.getWidth(); };
     const auto yDe = [&] (float v) { return z.getBottom() - juce::jlimit (0.0f, 1.0f, v) * z.getHeight(); };
@@ -3280,6 +3306,8 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
                 if (q.temps < debut)
                     continue;
                 const juce::Point<float> e { xDe (q.temps), yDe (q.valeur) };
+                if (! pointSain (e))
+                    continue;
                 if (! commence || std::abs (q.energie - energieTroncon) > 0.06f)
                 {
                     tracer();
@@ -3331,6 +3359,8 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
                 chasse.startNewSubPath (tetes[b]);
                 chasse.lineTo (tetes[a]);
                 const float motif[] = { 2.0f, 4.0f };
+                if (! cheminSain (chasse, zone))
+                    continue;
                 juce::PathStrokeType (1.0f).createDashedStroke (tirets, chasse, motif, 2);
                 g.setColour (palette::onglet (t).withAlpha (0.6f));
                 g.fillPath (tirets);
@@ -3391,7 +3421,7 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
     if (depart < fin)
     {
         juce::Path suite;
-        const int n = juce::jmax (2, juce::roundToInt (xDe (fin) - xDe (depart)) / 2);
+        const int n = juce::jlimit (2, 4000, juce::roundToInt (juce::jlimit (0.0f, 20000.0f, xDe (fin) - xDe (depart))) / 2); // 0.14.3 : borne
         for (int i = 0; i <= n; ++i)
         {
             const double temps = depart + (fin - depart) * static_cast<double> (i) / static_cast<double> (n);
@@ -3414,14 +3444,17 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
             brut = juce::jmin (1.0f, courbes::tilter (brut, tilt) * energieEco * cosmo);
             const float v = relais ? valeurMain : lo + (hi - lo) * brut;
             const juce::Point<float> e { xDe (temps), yDe (v) };
-            if (i == 0)
+            if (! pointSain (e))
+                continue;
+            if (suite.isEmpty())
                 suite.startNewSubPath (e);
             else
                 suite.lineTo (e);
         }
         juce::Path pointilles;
         const float tirets[] = { 3.0f, 4.0f };
-        juce::PathStrokeType (1.2f).createDashedStroke (pointilles, suite, tirets, 2);
+        if (cheminSain (suite, zone))
+            juce::PathStrokeType (1.2f).createDashedStroke (pointilles, suite, tirets, 2);
         g.setColour (palette::onglet (t0).withAlpha (0.45f));
         g.fillPath (pointilles);
     }
