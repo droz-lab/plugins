@@ -75,6 +75,8 @@ private:
     juce::Rectangle<int> enTeteGroupe (juce::Rectangle<int> zone, int g) const;
     juce::Rectangle<int> boutonGroupe (juce::Rectangle<int> zone, int g, int quoi) const; // 0.16 : quoi 0 de, 1 M, 2 S
     int nbGroupes() const noexcept { return nbV > dds::nbPistes ? 4 : 3; }
+    juce::Rectangle<int> boutonSwingGroupe (juce::Rectangle<int> zone, int g) const; // 0.17
+    void menuSwingGroupe (int g);
     void copierSelection();
     void effacerSelection();
     void collerA (int v0, int s0);
@@ -336,6 +338,9 @@ private:
     Curseur doseGroove;
     BoutonIcone retirerGroove { BoutonIcone::croix };
     Bouton dosageB; // 0.16 : doser les types de fill et de variation
+    juce::ComboBox claveBox; // 0.17 : clave (du style ou un modele) et son influence
+    Curseur claveDoseC;
+    int claveVue = -1, claveStyleVu = -1;
 public:
     std::function<void()> ouvrirDosage;
 private:
@@ -436,6 +441,7 @@ private:
     juce::ToggleButton tonaliteCosmogony; // 0.13
     juce::ToggleButton snapshotsCosmogony; // 0.13
     juce::ToggleButton jeuCosmogony; // 0.14
+    juce::ToggleButton claveCosmogony; // 0.17
     Bouton effetsCosmoB; // 0.19 : FX1 a FX8 de Cosmogony -> actions du DS
     void menuEffets();
     juce::Slider canalCommandes { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };

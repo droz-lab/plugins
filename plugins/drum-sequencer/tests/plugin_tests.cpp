@@ -445,10 +445,10 @@ void rendreWav (const juce::File& dossier)
 {
     // Rendu d'ecoute (batterie d'esquisse) : 8 mesures a 140 BPM, Trap puis House.
     // 0.16 : aussi Drill UK (caisse sur 2.4 et 4.3) et Psytrance (kick sur tous les temps)
-    for (const auto& [rang, nom] : { std::pair<int, const char*> { 0, "trap" }, { 6, "house" }, { 1, "drill" }, { 21, "psytrance" } })
+    for (const auto& [rang, nom] : { std::pair<int, const char*> { 0, "trap" }, { 6, "house" }, { 1, "drill" }, { 21, "psytrance" }, { 34, "afro-house" } })
     {
         Banc b (512, 48000.0);
-        b.tete.bpm = rang == 0 ? 140.0 : (rang == 1 ? 142.0 : (rang == 21 ? 145.0 : 124.0));
+        b.tete.bpm = rang == 0 ? 140.0 : (rang == 1 ? 142.0 : (rang == 21 ? 145.0 : (rang == 34 ? 122.0 : 124.0)));
         b.regler ("style", (float) rang);
         b.regler ("ecoute", 1.0f);
         b.regler ("volume_ecoute", -6.0f);

@@ -52,6 +52,9 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - La sortie 0.8.0/0.8.1 etait rouge sous Windows (test « la partie editee revient avec le projet »). Cause : la cle des reglages du role hachait la structure `ReglagesRole` entiere, octets de bourrage compris (apres les bool), et ces octets sont indetermines sous MSVC. La cle changeait d'un appel a l'autre. L'idee pouvait se recomposer sans raison, et la partie imposee (bibliotheque, edition a la main, rechargement du projet) se perdait. La cle se fait maintenant champ par champ (`cleReglages`). Nouveau champ dans `ReglagesRole` = l'ajouter a `cleReglages`.
 - Au passage, la partie editee se recharge apres `apvts.replaceState` (l'atelier la prend avec les reglages du projet). Le test affiche un diagnostic s'il echoue.
 
+### 0.9.0 (21/12)
+- Clave du morceau (choix de Zomban « Tout : rôles, clave, swing, Boson », fil du DS ; PR commun 306 `droz/clave.h`). Réglage `clave` (50 %) pour sub, basse, arpège, acid et percs : la vélocité suit les accents, et au-delà de 50 % la basse se pose sur les accents libres voisins. Lu dans l'atelier (`claveDuMorceau`) ; le numéro de la clave et la dose entrent dans la clé de la table. Test : écart de vélocité accents/autres de 4 sans à 46 avec.
+
 ## Decisions et lecons
 
 - L'idée est gardée en fonctions (degré d'accord / de gamme, octave, approche) pour survivre aux changements de grille.

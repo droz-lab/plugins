@@ -98,3 +98,10 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 ## 2026-12-21 : 0.19, effets et mode Entrer de Cosmogony
 - suivreJeu -> appliquerEffets (j.effets) a chaque synchronisation (idempotent) : etat desire calcule depuis les bits allumes et actionsEffets (etat « effets_cosmogony », 8 nombres). Ce que Cosmogony a pose est memorise (freezeParCosmo, vitesseAvantCosmo, coupesParCosmo) et seulement cela est rendu ; Cosmogony parti = appliquerEffets (0).
 - Mode Entrer : groupeEntreCosmo (bus 1 -> K+S, 3 -> hats, 4 -> percus), titre du groupe en orange. Idee non faite : gestes par groupe quand un bus est verrouille (le DS n'a qu'un jeu de gestes).
+
+## 2026-12-21 : 0.21, roles et clave (Zomban)
+- moteur/Roles.h : roles (resoudre : timeline du style, sinon clave/rim/wood/bell/cab/log/conga porte la clave ; familles composites sans porteur), 12 modeles sur 16 pas (masque() ramene a N pas, seuls les pas qui tombent juste en mesure impaire), modeleDuStyle par famille et graine.
+- Generateur : snareSousLeClap() puis appliquerRoles() avant mesRegles ; caseJouee ne fait pas varier la piste Clave (influence >= 30 %). Tout est coupe en fillsPrototype : empreintes inchangees. Influence 0 = moteur d'avant (teste).
+- Editions : role[16], swingGroupe[4], placeGroupe[4], claveModele, claveDose (0 = 50 %), claveExtPas, claveExt[8] pris dans la reserve (taille 31480 inchangee, verifiee).
+- Boson : libs/droz_live clave.h (PR commun 306). publierClave() toutes les 400 ms (Synchro) : publie la clave (vide si influence 0), lit claveDuMorceau et recopie dans editions.claveExt seulement une clave imposee (impose = 1, Cosmogony).
+- Swing par groupe : dans coupsDuPas, delta par rapport au swing general sur les doubles paires + placement ms ; l'export suit.

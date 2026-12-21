@@ -349,6 +349,18 @@ Reglages reglagesDe (const float* val, const int32_t* dec, const Editions* ed) n
     r.graine = static_cast<uint32_t> (val[vGraine]);
     for (int v = 0; v < nbPistes; ++v)
         r.decalage[v] = dec[v];
+    if (ed != nullptr)
+    {
+        // 0.17 : roles et clave
+        r.claveDose = ed->claveDose == 0 ? 0.5 : juce::jlimit (0, 100, ed->claveDose - 1) / 100.0;
+        r.claveModele = ed->claveModele < roles::nbModeles ? ed->claveModele : 0;
+        for (int v = 0; v < maxPistes; ++v)
+            r.role[v] = ed->role[v] < roles::nbRoles ? ed->role[v] : 0;
+        if (ed->claveExtPas == static_cast<uint8_t> (r.pas))
+            for (int m = 0; m < 2; ++m)
+                r.claveExt[m] = static_cast<uint32_t> (ed->claveExt[m * 4]) | (static_cast<uint32_t> (ed->claveExt[m * 4 + 1]) << 8)
+                                | (static_cast<uint32_t> (ed->claveExt[m * 4 + 2]) << 16) | (static_cast<uint32_t> (ed->claveExt[m * 4 + 3]) << 24);
+    }
     return r;
 }
 
@@ -761,6 +773,128 @@ void PluginProcessor::updateTrackProperties (const TrackProperties& proprietes)
         if (sp != nullptr)
             annoncerPiste();
     });
+}
+
+//==============================================================================
+// 0.17 : roles, clave, swing par groupe
+int PluginProcessor::roleEffectif (int v) const
+{
+    const auto r = reglages();
+    const auto kit = dds::kitDe (r);
+    dds::roles::Role ro[dds::maxPistes];
+    dds::roles::resoudre (dds::styleDuRang (r.style), kit.son, r.role, ro);
+    return v >= 0 && v < dds::maxPistes ? ro[v] : 0;
+}
+
+void PluginProcessor::reglerRole (int v, int role)
+{
+    if (v < 0 || v >= dds::maxPistes || role < 0 || role >= dds::roles::nbRoles || editionsUI.role[v] == role)
+        return;
+    pousserAnnulation();
+    editionsUI.role[v] = static_cast<uint8_t> (role);
+    publierEditions();
+}
+
+int PluginProcessor::claveDuStyle() const
+{
+    const auto r = reglages();
+    return dds::roles::modeleDuStyle (dds::styleDuRang (r.style), r.graine);
+}
+
+void PluginProcessor::reglerClaveModele (int m)
+{
+    if (m < 0 || m >= dds::roles::nbModeles || editionsUI.claveModele == m)
+        return;
+    pousserAnnulation();
+    editionsUI.claveModele = static_cast<uint8_t> (m);
+    publierEditions();
+}
+
+void PluginProcessor::reglerClaveDose (int pourcent)
+{
+    const auto v = static_cast<uint8_t> (1 + juce::jlimit (0, 100, pourcent));
+    if (editionsUI.claveDose == v)
+        return;
+    editionsUI.claveDose = v; // l'annulation est posee par debutGeste au debut du glisser
+    publierEditions();
+}
+
+void PluginProcessor::reglerSwingGroupe (int g, int pourcent)
+{
+    if (g < 0 || g >= 4)
+        return;
+    const auto v = static_cast<uint8_t> (pourcent <= 0 ? 0 : 1 + juce::jlimit (50, 75, pourcent));
+    if (editionsUI.swingGroupe[g] == v)
+        return;
+    pousserAnnulation();
+    editionsUI.swingGroupe[g] = v;
+    publierEditions();
+}
+
+void PluginProcessor::reglerPlaceGroupe (int g, int ms)
+{
+    if (g < 0 || g >= 4)
+        return;
+    const auto v = static_cast<int8_t> (juce::jlimit (-20, 30, ms));
+    if (editionsUI.placeGroupe[g] == v)
+        return;
+    pousserAnnulation();
+    editionsUI.placeGroupe[g] = v;
+    publierEditions();
+}
+
+uint32_t PluginProcessor::claveJouee() const
+{
+    const auto r = reglages();
+    if (r.claveExt[0] != 0)
+        return r.claveExt[0];
+    return dds::roles::masque (r.claveModele > 0 ? r.claveModele : dds::roles::modeleDuStyle (dds::styleDuRang (r.style), r.graine), r.pas, 0);
+}
+
+void PluginProcessor::publierClave()
+{
+    namespace bo = droz::boson;
+    claveVueMs = juce::Time::getMillisecondCounter();
+    const uint64_t maintenant = (uint64_t) claveVueMs + 1;
+    const int N = dds::pasDeMesure (pVal[(size_t) dds::vMesure]->load());
+    // la clave imposee par Cosmogony, ramenee a notre mesure
+    bo::Clave k;
+    uint8_t ext[8] {}, extPas = 0;
+    if (suitClaveCosmogony.load() && clavesBoson.claveDuMorceau (k, maintenant, instanceBoson) && k.impose != 0)
+    {
+        extPas = static_cast<uint8_t> (N);
+        for (int m = 0; m < 2; ++m)
+        {
+            const uint32_t src = k.accents[m % std::max<int> (1, k.mesures)];
+            uint32_t dst = 0;
+            for (int s = 0; s < N; ++s)
+                if (((s * k.pas) % N) == 0 && ((src >> ((s * k.pas) / N)) & 1u) != 0)
+                    dst |= 1u << s;
+            for (int b = 0; b < 4; ++b)
+                ext[m * 4 + b] = static_cast<uint8_t> ((dst >> (8 * b)) & 0xff);
+        }
+    }
+    claveDeCosmogony = extPas != 0;
+    if (extPas != editionsUI.claveExtPas || std::memcmp (ext, editionsUI.claveExt, sizeof (ext)) != 0)
+    {
+        editionsUI.claveExtPas = extPas;
+        std::memcpy (editionsUI.claveExt, ext, sizeof (ext));
+        publierEditions();
+    }
+    // la notre, pour Orbiter, Biocycles et Cosmogony (vide si les roles sont coupes)
+    if (maCaseClave == nullptr)
+        maCaseClave = clavesBoson.prendre (instanceBoson, maintenant);
+    if (maCaseClave != nullptr)
+    {
+        bo::Clave c;
+        c.source = bo::Source::drumSequencer;
+        c.pas = static_cast<uint8_t> (N);
+        c.mesures = 1;
+        c.accents[0] = claveDose() > 0 ? claveJouee() : 0u;
+        c.noiresParMesure = N * dds::dureePas (N);
+        c.origineNoires = 0.0;
+        bo::Claves::ecrire (*maCaseClave, c, maintenant);
+    }
 }
 
 void PluginProcessor::annoncerPiste()
@@ -2347,7 +2481,12 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         const double vel0 = dds::borne ((x.vel * gv + (dds::hash (static_cast<int64_t> (R.graine), m, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
         const double hu = std::max (0.0, dds::hash (m, v, 43) * 2 - 1) * humainMs * st.humain / 1000.0;
         const double tc = (v < dds::nbPistes ? st.toucher[v] : 0.0) / 1000.0 * std::min (1.5, humainMs / 6.0);
-        const double t0 = stepPpq + (hu + tc) / secParPpq;
+        // 0.17 (Zomban) : swing et placement par groupe (K+S, hats, percus, ajoutees)
+        const int grp = v < 4 ? 0 : (v < 8 ? 1 : (v < 12 ? 2 : 3));
+        const int swG = J.x.ed.swingGroupe[grp];
+        const double swingG = (swG == 0 || dds::ternaire (N) || sReel % 2 == 0) ? 0.0 : ((swG - 1) / 100.0 * 2.0 - 1.0) * P - swing;
+        const double placeG = juce::jlimit (-20, 30, (int) J.x.ed.placeGroupe[grp]) / 1000.0 / secParPpq;
+        const double t0 = stepPpq + swingG + placeG + (hu + tc) / secParPpq;
         const int r = std::max<int> (1, x.roll);
         const double sub = P * std::max<int> (1, x.span) / r;
         const double gate = std::min (0.8 * sub, 0.06); // coups courts : jamais deux notes tenues ensemble sur la meme piste
@@ -3258,6 +3397,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
     state.setProperty ("mods_fills", sortieModsFills.load(), nullptr);
+    state.setProperty ("suit_clave_cosmo", suitClaveCosmogony.load(), nullptr);
     state.setProperty ("suit_cosmogony", suitCosmogony.load(), nullptr);
     state.setProperty ("vie_cosmogony", vieCosmogony.load(), nullptr);
     state.setProperty ("tonalite_cosmogony", tonaliteCosmogony.load(), nullptr);
@@ -3310,6 +3450,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
     sortieModsFills = juce::jlimit (0, 2, static_cast<int> (state.getProperty ("mods_fills", 0)));
+    suitClaveCosmogony = static_cast<bool> (state.getProperty ("suit_clave_cosmo", true));
     suitCosmogony = static_cast<bool> (state.getProperty ("suit_cosmogony", true));
     vieCosmogony = static_cast<bool> (state.getProperty ("vie_cosmogony", true));
     tonaliteCosmogony = static_cast<bool> (state.getProperty ("tonalite_cosmogony", true));

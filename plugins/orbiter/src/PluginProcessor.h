@@ -7,6 +7,7 @@
 #include <droz/liens.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
+#include <droz/clave.h>
 #include <droz/mappeur.h>
 #include <droz/courbes/courbe.h>
 #include <droz/bibliotheque.h>
@@ -138,6 +139,8 @@ public:
     /** 0.8 : la partie editee a la main dans la grille devient la phrase jouee (gardee avec le projet). */
     void imposerNotes (std::vector<gen::Note> notes, const gen::Harmonie& h, double cycle);
     /** 0.8 : une phrase imposee joue (bibliotheque ou grille editee a la main). */
+    /** Vrai si une clave du morceau (Drum Sequencer, Cosmogony) arrive et que le role la suit. */
+    bool suitUneClave() const noexcept { return claveSuivie.load(); }
     bool phraseImposee() const
     {
         const juce::ScopedLock li (verrouIdee);
@@ -235,7 +238,7 @@ private:
                        *pContrePlace = nullptr, *pContreContraire = nullptr;
     // 0.5 : acid, percs synthe, ear candy, transitions ; deux CC envoyes avec les attaques (selon le role)
     std::atomic<float>* pAcidSilences = nullptr, *pAcidSlides = nullptr, *pAcidAccents = nullptr, *pAcidLongueur = nullptr,
-                       *pPercCouleur = nullptr, *pPercEvite = nullptr, *pRarete = nullptr, *pTransFins = nullptr,
+                       *pPercCouleur = nullptr, *pPercEvite = nullptr, *pRarete = nullptr, *pTransFins = nullptr, *pClave = nullptr,
                        *pCcA = nullptr, *pCcB = nullptr;
     std::atomic<float>* pVieSilences = nullptr, *pVieOrnements = nullptr, *pVieTonales = nullptr, *pVieRythme = nullptr,
                        *pVieVelocite = nullptr, *pVieHumain = nullptr, *pVieLongueur = nullptr, *pVieEvolution = nullptr, *pVieMemoire = nullptr;
@@ -258,6 +261,8 @@ private:
     droz::boson::Lien boson;
     droz::boson::LienJeu bosonJeu;
     uint64_t instance = 0;
+    droz::boson::Claves claves; // 0.9 : la clave du morceau (Drum Sequencer ou Cosmogony)
+    std::atomic<bool> claveSuivie { false };
     droz::boson::Pistes pistes; // nom de la piste de l'hote, pour Qui ecoute de Cosmogony
     std::unique_ptr<droz::boson::Scenes> scenesBoson = std::make_unique<droz::boson::Scenes>(); // grille des scenes de Cosmogony
     uint64_t scenesMs = 0;
