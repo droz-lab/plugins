@@ -193,6 +193,7 @@ PluginProcessor::PluginProcessor()
     pPercCouleur = lien ("perc_couleur");
     pPercEvite = lien ("perc_evite");
     pRarete = lien ("rarete");
+    pClave = lien ("clave");
     pTransFins = lien ("trans_fins");
     pCcA = lien ("cc_a");
     pCcB = lien ("cc_b");
@@ -333,6 +334,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     choix ("perc_couleur", "Couleur", { "Pluck", "Bois et peau", "Noise" }, 0);
     bascule ("perc_evite", fr ("Évite les temps"), true);
     pourcent ("rarete", fr ("Rareté"), 60.0f);
+    pourcent ("clave", "Clave", 50.0f); // 0.9 : suit les accents de la clave du morceau (0 : l'ignore)
     bascule ("trans_fins", "Fins de grille", true);
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_a", 1 }, "CC timbre", 0, 127, 70));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_b", 1 }, "CC longueur", 0, 127, 72));
@@ -735,6 +737,76 @@ void PluginProcessor::composerMaintenant()
     travailler();
 }
 
+// 0.9 (21/12, Zomban) : la clave du morceau. Le Drum Sequencer (ou Cosmogony) publie ses accents forts ; la basse, le
+// sub, l'arpege, l'acid et les percs synthe s'y appuient. Dose 0 a 1 : jusqu'a 50 % on dose la velocite (notes sur un
+// accent plus fortes, les autres un peu plus douces) ; au-dela, les notes de basse et de sub voisines d'un accent libre
+// viennent s'y poser. Deterministe : meme table, meme clave, meme resultat.
+namespace
+{
+bool roleSuitClave (gen::Role r) noexcept
+{
+    return r == gen::Role::sub || r == gen::Role::basse || r == gen::Role::arpege || r == gen::Role::acid || r == gen::Role::percs;
+}
+
+void appliquerClave (gen::Table& t, uint32_t cycle, const droz::boson::Clave& k, float dose, gen::Role role) noexcept
+{
+    if (k.vide() || k.pas == 0 || dose <= 0.0f || t.nb <= 0 || t.cycle <= 0.0)
+        return;
+    const double pasNoires = k.noiresParMesure / (double) k.pas;
+    if (! (pasNoires > 1.0e-4))
+        return;
+    const double debutCycle = (double) cycle * t.cycle;
+    const auto pasDe = [&] (double noires) { return (noires + debutCycle - k.origineNoires) / pasNoires; };
+    const float velo = juce::jmin (1.0f, dose * 2.0f);
+    const float attire = juce::jlimit (0.0f, 1.0f, dose * 2.0f - 1.0f);
+    const bool grave = role == gen::Role::sub || role == gen::Role::basse || role == gen::Role::acid;
+    bool deplace = false;
+    for (int i = 0; i < t.nb; ++i)
+    {
+        auto& n = t.notes[(size_t) i];
+        if (n.hauteur < 0)
+            continue;
+        double s = pasDe (n.debut);
+        int64_t r = (int64_t) std::llround (s);
+        bool surPas = std::abs (s - (double) r) < 0.12;
+        // Attraction : une note de basse a un pas d'un accent libre s'y pose (selon la dose, note par note)
+        if (grave && attire > 0.0f && ! (surPas && k.accent (r)))
+        {
+            const uint32_t h = (uint32_t) (gen::hacher ((uint64_t) i * 0x9E3779B97F4A7C15ull + (uint64_t) cycle) >> 40);
+            if ((float) (h & 0xffff) / 65535.0f < attire)
+                for (const int64_t c : { r, r - 1, r + 1 })
+                {
+                    if (! k.accent (c) || std::abs (s - (double) c) > 1.05)
+                        continue;
+                    const double cible = (double) c * pasNoires + k.origineNoires - debutCycle;
+                    if (cible < 0.0 || cible >= t.cycle)
+                        continue;
+                    bool libre = true;
+                    for (int j = 0; j < t.nb && libre; ++j)
+                        libre = j == i || std::abs (t.notes[(size_t) j].debut - cible) > 1.0e-3;
+                    if (! libre)
+                        continue;
+                    const double duree = n.fin - n.debut;
+                    n.debut = cible;
+                    n.fin = cible + duree;
+                    s = (double) c;
+                    r = c;
+                    surPas = true;
+                    deplace = true;
+                    break;
+                }
+        }
+        if (! surPas)
+            continue;
+        const int f = (int) n.force;
+        const int nf = k.accent (r) ? f + (int) std::lround (28.0f * velo) : f - (int) std::lround (14.0f * velo);
+        n.force = (uint8_t) juce::jlimit (12, 127, nf);
+    }
+    if (deplace)
+        std::stable_sort (t.notes.begin(), t.notes.begin() + t.nb, [] (const gen::Note& a, const gen::Note& b) { return a.debut < b.debut; });
+}
+} // namespace
+
 void PluginProcessor::travailler()
 {
     static juce::CriticalSection verrouAtelier;
@@ -1009,6 +1081,13 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, j.rarete);
     const bool seulementGamme = pianoGamme.load() && harmonie.masque != 0; // 21/12 : mode Gamme = notes de la gamme
     contenu = mel (contenu, seulementGamme);
+    // 0.9 : la clave du morceau (son numero change a chaque nouvelle clave ; la dose aussi refait la table)
+    droz::boson::Clave clave;
+    const float doseClave = pClave->load() / 100.0f;
+    const bool avecClave = roleSuitClave (role) && doseClave > 0.0f && claves.claveDuMorceau (clave, maintenantMs());
+    claveSuivie = avecClave;
+    contenu = mel (contenu, avecClave ? clave.numero + 1u : 0u);
+    contenu = mel (contenu, avecClave ? doseClave : 0.0f);
     const uint32_t cycleAudio = cycleCourant.load();
     const bool change = contenu != cleTable || ideeNeuve || rappel;
     static thread_local gen::Table calcul; // grosse table : pas sur la pile
@@ -1016,6 +1095,8 @@ void PluginProcessor::travailler()
     {
         const uint32_t pour = change ? cycleAudio : cycleAudio + 1u;
         gen::interpreter (idee, harmonie, j, pour, calcul);
+        if (avecClave)
+            appliquerClave (calcul, pour, clave, doseClave, role);
         if (seulementGamme)
             gen::rangerDansLaGamme (calcul, harmonie);
         calcul.version = ++versionTable;

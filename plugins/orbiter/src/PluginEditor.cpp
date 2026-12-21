@@ -970,6 +970,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ajouterRole ("acid_longueur", "Longueur", "La ligne fait une ou deux mesures, puis se répète sur la grille.");
     ajouterRole ("perc_couleur", "Couleur", "Pluck : les notes de l'accord, en haut. Bois et peau : deux percussions accordées. Noise : trois touches fixes (60, 62, 64) pour un bruit.");
     ajouterRole ("perc_evite", "Évite", "Laisse les temps libres pour le kick et la caisse claire (le coup glisse d'une double croche).");
+    ajouterRole ("clave", "Clave", "Suit la clave du morceau (accents du Drum Sequencer, ou celle de Cosmogony). Jusqu'à 50 % : les notes sur un accent jouent plus fort, les autres un peu plus doux. Au-delà : les notes de basse voisines d'un accent viennent s'y poser. 0 : ignore la clave. Double-clic : 50 %.");
     ajouterRole ("rarete", "Rareté", "0 : environ un objet par mesure. 100 % : environ un toutes les 16 mesures. Un objet se tait si une autre piste joue à sa place. Double-clic : 60 %.");
     ajouterRole ("trans_fins", "Fins de grille", "Un petit passage à la fin de chaque grille (coup inverse, bruit montant). Les drops de Cosmogony jouent toujours leur montée et leur impact.");
     ajouterRole ("cc_a", "CC timbre", "Envoyé avec chaque attaque : l'accent (acid), le bruit (percs), la rafale (ear candy), la courbe de montée (transitions). 0 : aucun. Double-clic : 70.");
@@ -1113,16 +1114,16 @@ void PluginEditor::majRole()
         return;
     roleCellules = r;
     static const std::vector<std::vector<const char*>> parRole {
-        { "subdivision", "glide", "kick" },                                                         // sub
-        { "subdivision", "approche", "glide", "kick" },                                             // basse
+        { "subdivision", "glide", "kick", "clave" },                                                         // sub
+        { "subdivision", "approche", "glide", "kick", "clave" },                                             // basse
         { "nappe_voix", "nappe_ouverture", "nappe_place" },                                         // drone
         { "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place" },                          // pad
         { "acc_sons", "acc_basse" },                                                                // accords
-        { "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage" },                            // arpege
+        { "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage", "clave" },                            // arpege
         { "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "mel_passage", "mel_liees", "glide" }, // lead
         { "contre_place", "contre_contraire", "mel_forme", "mel_ambitus", "mel_ornements", "glide" }, // contrechant
-        { "acid_silences", "acid_slides", "acid_accents", "acid_longueur", "cc_a" },                // acid
-        { "perc_couleur", "perc_evite", "kick", "cc_a", "cc_b" },                                   // percs synthe
+        { "acid_silences", "acid_slides", "acid_accents", "acid_longueur", "cc_a", "clave" },                // acid
+        { "perc_couleur", "perc_evite", "kick", "cc_a", "cc_b", "clave" },                                   // percs synthe
         { "rarete", "cc_a" },                                                                       // ear candy
         { "trans_fins", "cc_a" }                                                                    // transitions
     };
