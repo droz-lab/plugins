@@ -59,6 +59,17 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Pas fait ici : lien Biocycles (0.5, il faut que Biocycles lise les Pistes), 16 patterns (fil Presets), Choisir.
 - Lecon : un chiffrage de Compost se lit relatif au mode (bVI en mineur = VI bémol, pas V) : garder le degré écrit.
 
+## 0.5.0 (2026-12-21) : lien Biocycles
+- Demande de Zomban du 18/12, point 1 du récap du 20/12 (go). PR commun : zone partagée `DrozBosonLiens1`
+  (libs/droz_live liens.h) + `Pistes::chercher`. Orbiter est le meneur : l'atelier (`entretenirLien`, toutes les
+  20 ms) tient sa case (énergie jouée, `harmonie.cycle`, phase du drop, `etat.mesureImpact` numéroté). Biocycles
+  retrouve l'Orbiter de sa piste par le nom de piste et signe dans la case ; signe de moins de 2 s = `biocyclesLie`.
+- Lié : `jouerCourbes` n'envoie rien (sauf `garder_courbes`), onglet Courbes caché, bouton « Biocycles lié » (menu :
+  Garder les courbes d'Orbiter). Tests : 7 vérifications « lien » dans plugin_tests (l'atelier entretient aussi le lien
+  en parallèle : le test attend que l'état se pose).
+- Vu en passant : « sub : 0 notes » échoue environ 1 fois sur 25 dans plugin_tests (déjà là, graine tirée au hasard).
+- Pas fait : inscription dans Boson v2 (PR commun #280 du fil Cosmogony, à brancher après sa fusion).
+
 ## 0.4.1 (2026-12-18, fil presets)
 
 - Bibliothèque de presets commune (libs/droz_live bibliotheque.h, navigateur droz::ui::FenetreBibliotheque). src/Presets.h (ce
@@ -69,7 +80,7 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Pas fait : charger une grille de la bibliothèque (Motifs › Harmonie) dans la grille autonome ; une mémoire ne garde
   pas la phrase chargée (seulement sa graine) : passer par la banque de patterns.
 
-## 0.4.3 (2026-12-21, fil presets)
+## 0.5.1 (2026-12-21, fil presets)
 
 - phraseNeutre() remplit le contexte (tonique transposée, masque, grille) ; contexteActuel() pour Client::contexte.
 - chargerPresetPhrase : sans fonctions, ou lecture gamme/fixe, rend la phrase (biblio::rendre) puis gen::enFonctions sur

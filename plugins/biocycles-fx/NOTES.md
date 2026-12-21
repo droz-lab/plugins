@@ -18,6 +18,8 @@ chargee dedans, pilotee par les courbes de Biocycles.
 - v0.12.0 (2026-12-12) : comme Biocycles 0.12 (looper de Cosmogony), se présente comme « Biocycles FX ».
   Potard par courbe (bouclable dans Cosmogony) inclus.
 
+- 0.14.0 (2026-12-21) : suit l'Orbiter de la même piste (code commun avec Biocycles, voir plugins/courbes/NOTES.md).
+
 ## Decisions et lecons
 
 - 2026-12-09/11 : Zomban choisit un deuxieme plugin plutot que de transformer Biocycles en effet : l'instrument garde

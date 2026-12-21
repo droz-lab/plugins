@@ -4,6 +4,7 @@
 #include <droz/boson.h>
 #include <droz/pistes.h>
 #include <droz/scenes.h>
+#include <droz/liens.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
@@ -105,6 +106,13 @@ public:
     // --- Courbes CC : 4 en facade, jusqu'a 8 ---
     static constexpr int nbCourbes = 8;
     std::atomic<int> courbesVisibles { 4 };
+
+    // 0.5 : lien avec un Biocycles pose sur la meme piste. Lie : l'onglet Courbes se cache et les courbes d'Orbiter
+    // n'envoient plus de CC (Biocycles fait mieux ce travail), sauf si l'on garde les courbes d'Orbiter.
+    std::atomic<bool> biocyclesLie { false };
+    std::atomic<bool> garderCourbes { false };
+    bool courbesCoupees() const noexcept { return biocyclesLie.load() && ! garderCourbes.load(); }
+    void entretenirLien() noexcept; // atelier (aussi appele par les tests)
     /** Valeur 0-127 envoyee par la courbe c (-1 : eteinte), pour l'interface. */
     int valeurCourbe (int c) const noexcept { return derniereCc[(size_t) c].load(); }
     /** Phase courante (0-1) de la courbe c, pour l'interface. */
@@ -234,6 +242,13 @@ private:
     droz::boson::Pistes pistes; // nom de la piste de l'hote, pour Qui ecoute de Cosmogony
     std::unique_ptr<droz::boson::Scenes> scenesBoson = std::make_unique<droz::boson::Scenes>(); // grille des scenes de Cosmogony
     uint64_t scenesMs = 0;
+    droz::boson::Liens liens;   // 0.5 : ce qu'Orbiter dit au Biocycles de sa piste (atelier seulement)
+    droz::boson::CaseLien* caseLien = nullptr;
+    std::atomic<float> energieLien { 0.5f };
+    std::atomic<int> dropLien { 0 };
+    std::atomic<double> impactLien { -1.0 };
+    std::atomic<float> cycleLien { 0.0f };
+    double impactSigne = -1.0;
     juce::SpinLock verrouNomPiste;
     juce::String nomPiste;
     uint32_t curseurEvenements = 0;
