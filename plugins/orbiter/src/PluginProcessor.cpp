@@ -1640,8 +1640,6 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             grilleImposeeActive = false;
         }
     }
-    if (const auto ph = state.getProperty ("phrase_jouee", juce::String()).toString(); ph.isNotEmpty())
-        chargerPresetPhrase (ph.toStdString());
     for (int i = 0; i < nbMemoires; ++i)
         ecrireMemoire (i, Memoire {});
     const auto mems = state.getChildWithName ("MEMOIRES");
@@ -1689,7 +1687,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
     }
     state.removeChild (state.getChildWithName ("PATTERNS"), nullptr);
+    const auto phraseJouee = state.getProperty ("phrase_jouee", juce::String()).toString();
     apvts.replaceState (state);
+    // La partie editee se pose APRES les reglages : l'atelier (autre fil) la prend avec la cle des reglages du projet.
+    // Posee avant, il pouvait la prendre avec les anciens reglages, puis la lacher au changement de cle (vu sous Windows).
+    if (phraseJouee.isNotEmpty())
+        chargerPresetPhrase (phraseJouee.toStdString());
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

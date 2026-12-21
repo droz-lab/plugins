@@ -48,6 +48,9 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 ### 0.8.1 (21/12)
 - Sortie 0.8.0 rouge sous Windows : le test « la partie editee revient avec le projet » suivait la grille de Cosmogony, qu'un autre test lance en parallele publiait. Le test regle maintenant la grille en Autonome. Rien ne change dans le plugin.
 
+### 0.8.2 (21/12)
+- La sortie 0.8.1 etait encore rouge sous Windows : la vraie cause etait une course. `setStateInformation` posait la partie editee AVANT `apvts.replaceState`. L'atelier (autre fil) pouvait la prendre avec les anciens reglages, puis la lacher quand la cle des reglages changeait. Dans un DAW sous Windows, la partie editee pouvait donc se perdre au rechargement du projet. Elle se pose maintenant apres les reglages. Le test affiche les notes trouvees s'il echoue.
+
 ## Decisions et lecons
 
 - L'idée est gardée en fonctions (degré d'accord / de gamme, octave, approche) pour survivre aux changements de grille.
