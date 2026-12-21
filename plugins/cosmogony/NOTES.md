@@ -155,3 +155,8 @@
 - Noms des effets : locaux a Cosmogony (pas encore envoyes au DS, il faudrait un champ dans Boson = PR commun).
 - Historique : decrire(avant, apres) nomme le premier parametre change, sinon grilles / scenes / prises.
 - Musiciens exclus : liste d'identifiants, ils comptent comme silence pour les propositions et le mix.
+
+## 2026-12-21 : 0.7.1, clave du morceau (go Zomban « Tout : roles, clave, swing, Boson », fil DS)
+- Zone commune DrozBosonClave1 = PR 306 (fil DS). Cosmogony ecrit sa case seulement quand un modele est choisi ; « Suivre le DS » = rien n'est ecrit, la case expire (2 s).
+- Modeles copies du DS (src/Clave.h, memes noms et ordre que plugins/drum-sequencer/src/moteur/Roles.h) : a deplacer dans libs/ si un 3e plugin en a besoin.
+- Scene : JeuSnap.clave (-1 = scene d'avant 0.7.1, ne change pas la clave), 7e valeur du champ « jeu ». Tient comme les effets : un geste sur le menu reprend la main.

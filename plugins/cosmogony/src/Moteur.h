@@ -79,6 +79,7 @@ struct JeuSnap
     bool plein = false;
     float densite = 0.5f, complexite = 0.5f, symetrie = 0.5f, swing = 0.0f, humain = 0.0f;
     uint8_t effets = 0;
+    int8_t clave = -1;          // 0.7.1 : clave du morceau gardee (-1 = scene d'avant, ne la change pas)
     bool operator== (const JeuSnap&) const = default;
 };
 

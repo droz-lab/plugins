@@ -434,6 +434,30 @@ int main()
         const auto h = p.historique();
         verifier (h.size() >= 1 && h[0].contains (juce::String::fromUTF8 ("Complexité")), "historique : le dernier changement est nomme");
     }
+    { // 0.7.1 (Zomban) : clave du morceau imposee, publiee par Boson, gardee par une scene
+        auto* c = p.apvts.getParameter ("clave_morceau");
+        c->setValueNotifyingHost (c->convertTo0to1 (6.0f)); // Son 3-2
+        blocs (p, 2);
+        p.publierClave();
+        droz::boson::Clave k;
+        verifier (p.claveDuMorceau (k) && k.impose == 1 && k.accents[0] == cosmo::clave::masque (6), "clave : Son 3-2 impose a tout le live");
+        p.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 9 });
+        blocs (p, 2);
+        c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
+        blocs (p, 2);
+        verifier (p.claveEffective.load() == 0, "clave : Suivre le DS, plus rien d'impose");
+        juce::MidiBuffer m;
+        m.addEvent (juce::MidiMessage::noteOn (1, 57, (juce::uint8) 100), 0); // note 48 + 9 = scene 10
+        blocs (p, 1, &m);
+        for (int i = 0; i < 600 && p.snapshotCourant.load() != 9; ++i)
+            blocs (p, 1); // la scene tombe a la quantification
+        blocs (p, 1);
+        verifier (p.snapshots()[9].jeu.clave == 6 && p.claveEffective.load() == 6, "clave : la scene 10 ramene sa clave");
+        c->setValueNotifyingHost (c->convertTo0to1 (1.0f));
+        blocs (p, 2);
+        c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
+        blocs (p, 2);
+    }
     { // 0.6.1 (Zomban) : verrouiller une piste garde ce qu'elle joue, au lieu de tout remettre a 50 %
         p.apvts.getParameter ("densite")->setValueNotifyingHost (0.8f);
         blocs (p, 20);
@@ -577,7 +601,12 @@ int main()
             }
             contenu->rafraichirMaintenant();
             p.envoyer ({ PluginProcessor::Ordre::drop });
+            {
+                auto* c = p.apvts.getParameter ("clave_morceau");
+                c->setValueNotifyingHost (c->convertTo0to1 (4.0f)); // Tresillo, pour la capture
+            }
             blocs (p, 60);
+            p.publierClave();
             contenu->rafraichirMaintenant();
             verifier (p.phaseDrop.load() == 1, "drop : montee en cours");
             capturer (*ed, "cosmogony-0.7.png");

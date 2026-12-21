@@ -42,7 +42,8 @@ juce::ValueTree ecrireSnapshots (const std::array<cosmo::Snapshot, cosmo::nbSnap
         {
             v.setProperty ("jeu", juce::String (s.jeu.densite, 4) + " " + juce::String (s.jeu.complexite, 4) + " "
                                       + juce::String (s.jeu.symetrie, 4) + " " + juce::String (s.jeu.swing, 4) + " "
-                                      + juce::String (s.jeu.humain, 4) + " " + juce::String ((int) s.jeu.effets), nullptr);
+                                      + juce::String (s.jeu.humain, 4) + " " + juce::String ((int) s.jeu.effets) + " "
+                                      + juce::String ((int) s.jeu.clave), nullptr);
         }
         liste.appendChild (v, nullptr);
     }
@@ -85,6 +86,7 @@ std::array<cosmo::Snapshot, cosmo::nbSnapshots> lireSnapshots (const juce::Value
             s.jeu.swing = juce::jlimit (0.0f, 1.0f, j[3].getFloatValue());
             s.jeu.humain = juce::jlimit (0.0f, 1.0f, j[4].getFloatValue());
             s.jeu.effets = (uint8_t) juce::jlimit (0, 255, j[5].getIntValue());
+            s.jeu.clave = (int8_t) (j.size() >= 7 ? juce::jlimit (-1, cosmo::clave::nbModeles - 1, j[6].getIntValue()) : -1);
         }
     }
     return snaps;
@@ -165,6 +167,7 @@ PluginProcessor::PluginProcessor()
         pEffets[(size_t) i] = apvts.getRawParameterValue ("effet" + juce::String (i + 1));
     pTempoPilote = apvts.getRawParameterValue ("tempo_pilote");
     pStyleGeneral = apvts.getRawParameterValue ("style_general");
+    pClave = apvts.getRawParameterValue ("clave_morceau");
     pArc = apvts.getRawParameterValue ("arc");
     pArcForme = apvts.getRawParameterValue ("arc_forme");
     pArcProfondeur = apvts.getRawParameterValue ("arc_profondeur");
@@ -326,6 +329,11 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
 
 void PluginProcessor::timerCallback()
 {
+    if (++ticksClave >= 10) // 500 ms
+    {
+        ticksClave = 0;
+        publierClave();
+    }
     if (++ticksMusiciens >= 4) // 200 ms
     {
         ticksMusiciens = 0;
@@ -339,6 +347,29 @@ void PluginProcessor::timerCallback()
         changerGalaxie (g);
     if (c >= 0)
         envoyer ({ Ordre::armerSnapshot, (int8_t) c });
+}
+
+/** 0.7.1 : la clave imposee, publiee dans Boson (le DS, Orbiter et les autres la suivent). « Suivre le DS » : rien n'est
+    ecrit, la case expire d'elle-meme. Fil de l'interface. */
+void PluginProcessor::publierClave() noexcept
+{
+    const int m = claveEffective.load (std::memory_order_relaxed);
+    if (m <= 0)
+        return;
+    const uint64_t maintenant = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+    if (maCaseClave == nullptr)
+        maCaseClave = claves.prendre (instance, maintenant);
+    if (maCaseClave == nullptr)
+        return;
+    droz::boson::Clave k;
+    k.source = droz::boson::Source::cosmogony;
+    k.pas = 16;
+    k.mesures = 1;
+    k.impose = 1;
+    k.accents[0] = cosmo::clave::masque (m);
+    k.noiresParMesure = juce::jmax (0.5, noiresParMesureVue.load());
+    k.origineNoires = 0.0;
+    droz::boson::Claves::ecrire (*maCaseClave, k, maintenant);
 }
 
 int PluginProcessor::musiciensVus (std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues) const noexcept
@@ -426,6 +457,7 @@ void PluginProcessor::ignorerProposition (int type)
 PluginProcessor::~PluginProcessor()
 {
     stopTimer();
+    claves.quitter (instance);
     recepteur.arreter();
     *vivant = false;
     lien.quitterMeneur (instance);
@@ -738,6 +770,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         auto l = nomsStylesDS();
         l.insert (0, u8 ("Aucun"));
         layout.add (std::make_unique<Choix> (juce::ParameterID { "style_general", 1 }, u8 ("Style du live"), l, 0));
+    }
+    // Clave du morceau (0.7.1, Zomban 21/12) : suivre le DS, ou imposer un modele a tout le live
+    {
+        juce::StringArray l;
+        for (const auto& m : cosmo::clave::modeles)
+            l.add (juce::String::fromUTF8 (m.nom));
+        layout.add (std::make_unique<Choix> (juce::ParameterID { "clave_morceau", 1 }, "Clave du morceau", l, 0));
     }
     // Arc (12/12, repris du Drum Sequencer) : energie et densite montent et descendent mesure par mesure, pour tous
     layout.add (std::make_unique<Choix> (juce::ParameterID { "arc", 1 }, "Arc", juce::StringArray { "Off", "8 mesures", "16 mesures", "32 mesures" }, 0));
@@ -1182,7 +1221,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             sceneTient = { true, true, true, true, true };
             effetsScene = sc.jeu.effets;
             effetsSceneTiennent = true;
+            if (sc.jeu.clave >= 0)
+            {
+                claveScene = sc.jeu.clave;
+                claveSceneTient = true;
+            }
         }
+    }
+    {
+        const int claveMain = juce::jlimit (0, cosmo::clave::nbModeles - 1, juce::roundToInt (pClave->load()));
+        if (clavePrecedente >= 0 && claveMain != clavePrecedente)
+            claveSceneTient = false;
+        clavePrecedente = claveMain;
+        claveEffective.store (claveSceneTient ? claveScene : claveMain, std::memory_order_relaxed);
     }
     uint8_t effetsMain = 0;
     for (int i = 0; i < droz::boson::nbEffets; ++i)
@@ -1200,6 +1251,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         j.swing = effectif[4];
         j.humain = effectif[5];
         j.effets = effets;
+        j.clave = (int8_t) claveEffective.load (std::memory_order_relaxed);
         moteur.poserJeu (j);
     }
 

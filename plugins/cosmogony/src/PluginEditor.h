@@ -501,8 +501,9 @@ private:
     juce::Rectangle<int> zoneGrille() const;
     juce::Rectangle<int> zoneScenes() const;
     void basculerGeneraux();
-    juce::ComboBox mode, transposition, groove, styleDS, styleCompostLive, styleGeneral;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA, grooveA, styleDSA, styleCompostLiveA, styleGeneralA;
+    juce::ComboBox mode, transposition, groove, styleDS, styleCompostLive, styleGeneral, claveMorceau;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA, grooveA, styleDSA, styleCompostLiveA, styleGeneralA,
+        claveMorceauA;
     cosmoui::Curseur swing, humain;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> swingA, humainA;
     Bouton tempoB;
