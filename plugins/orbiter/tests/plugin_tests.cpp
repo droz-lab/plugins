@@ -415,7 +415,25 @@ int main()
         b.lireVue (*vb);
         verifier ((int) b.apvts.getRawParameterValue ("role")->load() == 6, "bibliotheque : le role vient avec la phrase");
         verifier (va->table.nb > 0 && empreinte (va->table) == empreinte (vb->table), "bibliotheque : meme partie dans une autre instance");
-        verifier (! b.chargerPresetPhrase ("longueur=16\nnotes=0,4,0,100\n"), "bibliotheque : phrase sans idee d'Orbiter refusee");
+        verifier (neutre.aContexte && ! neutre.contexte.grille.empty(), "bibliotheque : la phrase garde son harmonie (en degres)");
+        {
+            // Une phrase venue d'ailleurs (un .mid, un autre plugin) : rendue dans l'harmonie qui joue, remise en fonctions.
+            PluginProcessor d;
+            d.prepareToPlay (48000.0, 256);
+            regler (d, "vie", 0.0f);
+            d.composerMaintenant();
+            verifier (d.chargerPresetPhrase ("longueur=16\nnotes=0,4,0,100;4,4,4,100;8,4,7,100\ntonique=0\ngamme=ab5\ngrille=1,0,0,0,16,0\n"),
+                      "bibliotheque : phrase sans idee d'Orbiter chargee (rendue dans l'harmonie)");
+            d.composerMaintenant();
+            d.composerMaintenant();
+            auto vd = std::make_unique<PluginProcessor::Vue>();
+            d.lireVue (*vd);
+            verifier (vd->table.nb > 0, "bibliotheque : la phrase venue d'ailleurs joue");
+            droz::biblio::Phrase relue;
+            verifier (droz::biblio::lirePhrase (d.presetPhrase(), relue) && ! relue.fonctions.empty(),
+                      "bibliotheque : la phrase venue d'ailleurs se range en fonctions");
+            verifier (! d.chargerPresetPhrase ("longueur=16\nnotes=\n"), "bibliotheque : phrase vide refusee");
+        }
         verifier (! b.chargerPresetPhrase ("n'importe quoi"), "bibliotheque : preset illisible sans plantage");
 
         b.rangerPattern (3, "essai");

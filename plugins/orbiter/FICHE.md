@@ -115,6 +115,11 @@ S garde le Preset du synthé.
 (`grille_source` passe en Autonome), en degrés, avec la tonique et la gamme du tiroir Grille ; Générer revient au
 générateur. Pré-écouter dans le navigateur : le preset joue, Échap rend l'état d'avant. Glisser une phrase du
 navigateur vers le DAW : un .mid ; déposer un .droz sur le navigateur ouvert le range et le charge.
+0.4.3 : une phrase garde l'harmonie où elle a été jouée (en degrés). Une phrase venue d'ailleurs (un .mid déposé sur
+le navigateur, un autre plugin) ou lue « Suit la gamme » / « Fixe » (menu Lecture du navigateur) est rendue dans
+l'harmonie qui joue, puis remise en fonctions : elle suit ensuite la grille comme une idée d'Orbiter. Glisser une phrase
+vers le DAW la rend dans la tonalité et sur la grille du moment. Étiquettes automatiques à l'enregistrement : rôle,
+style, énergie (si Fixe), longueur, ton.
 
 Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `freeze_mesures` (1 à 4), `ecoute` (non).
 

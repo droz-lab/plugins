@@ -116,6 +116,8 @@ public:
     bool chargerPresetPhrase (const std::string& contenu);
     /** La phrase realisee sur la grille du moment, en demi-tons depuis la tonique (lisible par les autres plugins). */
     droz::biblio::Phrase phraseNeutre() const;
+    /** L'harmonie qui joue (tonique transposee, gamme, grille) : pour la bibliotheque. Fil de l'interface. */
+    droz::biblio::Contexte contexteActuel() const;
     droz::biblio::Cadenas cadenas;
     /** Motifs > Harmonie : la grille d'Orbiter prend cette grille (en degres) et passe en autonome ; Generer revient au generateur. */
     bool chargerGrille (const std::vector<droz::boson::Accord>& grille);
