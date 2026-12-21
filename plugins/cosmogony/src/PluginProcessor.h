@@ -53,7 +53,8 @@ public:
     // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
     enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste,
                                  armerPartie, renommerPartie, viderJournal, armerGrille, choisirGrille,
-                                 nouvellePrise, finirPrise, supprimerPrise, muterPrise, toutSupprimerPrises, recLooper };
+                                 nouvellePrise, finirPrise, supprimerPrise, muterPrise, toutSupprimerPrises, recLooper,
+                                 optionsSnapshot }; // 0.7 : option bit 1 tonalite, bit 2 partie ; fondu en mesures
     struct Commande { Ordre ordre; int8_t index = 0; int8_t option = 0; uint8_t fondu = 0; float valeur = 0.0f; };
     /** Appelable depuis l'interface. Faux si la file est pleine (l'ordre est perdu, rien ne casse). */
     bool envoyer (const Commande& c) noexcept;
@@ -146,6 +147,8 @@ public:
     bool annuler();
     bool refaire();
     bool peutAnnuler() const { return ! pileAnnuler.empty(); }
+    /** 0.7 : les derniers changements, le plus recent en premier (pour revenir de plusieurs pas d'un coup). */
+    juce::StringArray historique() const;
     bool peutRefaire() const { return ! pileRefaire.empty(); }
     std::atomic<float> arcValeurVue { 0.0f }, arcPhaseVue { 0.0f };
     std::atomic<int> arcMesuresVue { 0 };
@@ -162,6 +165,10 @@ public:
     void validerProposition (int type);  // appliquee a la prochaine mesure (message thread)
     void ignorerProposition (int type);
     void suivreMusiciens(); // 5 fois par seconde (minuterie) ; public pour les tests
+    // 0.7 : un musicien exclu ne compte plus dans les propositions ni le mix (fil de l'interface)
+    bool musicienExclu (uint64_t instance) const;
+    void exclureMusicien (uint64_t instance, bool exclu);
+    std::vector<uint64_t> musiciensExclus;
     std::array<std::atomic<bool>, cosmo::Musiciens::nbTypes> propositionArmee {};
     struct VuePrise
     {
@@ -198,7 +205,9 @@ public:
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
     std::atomic<bool> generauxOuverts { true };
-    std::atomic<bool> grilleSeule { false };     // 0.6.1 : scenes et cadres du bas replies (garde dans l'etat) // en-tete des parametres generaux deplie (garde dans l'etat)
+    std::atomic<bool> grilleSeule { false };
+    std::atomic<uint32_t> lignesRepliees { 0 };
+    juce::StringArray nomsEffets; // 0.7 : nom court de chaque FX (message thread seulement, garde dans l'etat ; vide = defaut) // 0.7 : un bit par ligne de la vue du live (gardee dans l'etat)     // 0.6.1 : scenes et cadres du bas replies (garde dans l'etat) // en-tete des parametres generaux deplie (garde dans l'etat)
 
     ~PluginProcessor() override;
 
@@ -255,6 +264,8 @@ private:
     static juce::ValueTree partieAnnulable (juce::ValueTree complet);
     void restaurer (const juce::String& annulable);
     std::vector<juce::String> pileAnnuler, pileRefaire;
+    std::vector<juce::String> descAnnuler, descRefaire; // 0.7 : ce que chaque pas a change (pour la liste de l'historique)
+    juce::String decrire (const juce::String& avant, const juce::String& apres) const;
     juce::String etatStable, etatCandidat;
     juce::uint32 candidatDepuis = 0;
     void reglerDepuisOsc (const char* id, float valeurReelle);

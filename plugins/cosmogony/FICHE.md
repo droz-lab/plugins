@@ -219,6 +219,18 @@ suivante (tout de suite transport arrete) ; × = plus de proposition de ce genre
 OK, sauf le mix subtil : case Mix (parametre `mix_musiciens`, coupe par defaut), l'energie moyenne des musiciens pousse
 l'energie du live (generale et bus non verrouilles) de 10 % au plus, lissee sur 2 s.
 
+### Interface 0.7 (15 simplifications validees par Zomban le 21/12)
+- En-tete : bouton « Pistes · N » (remplace Qui ecoute, la liste des plugins relies est en bas du panneau), Journal, « ? » (aide en 9 etapes), fleches Defaire / Refaire (clic long ou clic droit sur Defaire : historique nomme), engrenage.
+- Parametres generaux : une seule ligne Groove (groove, swing, humain) + un seul menu Style. Forcer un style pour les DS ou pour Compost / Generer passe par l'engrenage (affiche en orange).
+- Grille : une rangee (grilles 1-8, clic droit : jouer, sortie MIDI, effacer ; clavier de saisie, clic droit : durees ; Choisir, Generer, mesures, 7e, Surprise). Bande Oreille seulement quand un musicien ou une proposition existe.
+- Grille vivante : 6 lignes (Accords, Parties · drops avec le journal, Notes avec les generateurs, Courbes, Boucles, Musiciens). Clic sur un nom de ligne = la replier (etat `lignes_repliees`). Clic sur un musicien : sa fiche + « compter dans les propositions et le mix ».
+- Scenes : clic droit sur une case = Garder ici, avec tonalite, avec partie, arrivee en fondu (N mesures), affiches sur la case.
+- Jeu a la main : un menu Arc (off ou ligne x forme) ; ce que l'arc bouge est dans l'engrenage.
+- Bus · effets : tableau des 8 bus (clic sur le numero = Entrer, barre = niveau, double-clic = rendre la main, cadenas). Effets FX1-8 a noms courts, clic droit = renommer (5 lettres, etat `noms_effets`).
+- Looper : Rec, duree, un bouton Filtres (plugin, type de reglage, canal MIDI) qui resume les filtres actifs.
+- Grille seule : DROP et Annuler restent visibles en haut a droite.
+- Raccourcis : D = Drop, Echap = annuler le drop, 1-8 = armer une grille, F1-F12 (Maj+F1-F4 = 13-16) = scenes, Ctrl+G = grille seule, ? = aide. Espace reste a l'hote (lecture).
+
 ## Cas limites
 
 - Musiciens silencieux ou Oreille fermee : plus de proposition, mix subtil revient a 0, la voie disparait au bout de 2 s.
