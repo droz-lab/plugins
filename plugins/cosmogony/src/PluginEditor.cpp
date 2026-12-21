@@ -794,6 +794,174 @@ juce::String PanneauPistes::getTooltip()
     return {};
 }
 
+//==== Scenes : grille unique ======================================================================================
+PanneauScenes::PanneauScenes (PluginProcessor& p) : processor (p)
+{
+    fermerB.setButtonText ("Fermer");
+    fermerB.setTooltip (fr ("Ferme la grille des scènes."));
+    fermerB.onClick = [this] { if (fermer) fermer(); };
+    addAndMakeVisible (fermerB);
+}
+
+juce::Rectangle<int> PanneauScenes::zoneGrille() const
+{
+    return getLocalBounds().reduced (14).withTrimmedTop (56).withTrimmedBottom (34);
+}
+
+std::pair<int, int> PanneauScenes::caseSous (juce::Point<int> pt) const
+{
+    const auto z = zoneGrille();
+    const int gauche = 190;
+    const int hLigne = juce::jlimit (22, 40, (z.getHeight() - 22) / juce::jmax (1, (int) lignes.size() + 1));
+    if (! z.contains (pt) || pt.x < z.getX() + gauche || pt.y < z.getY() + 22)
+        return { -1, -1 };
+    const float wCase = (float) (z.getWidth() - gauche) / droz::boson::nbCasesScenes;
+    const int c = juce::jlimit (0, droz::boson::nbCasesScenes - 1, (int) ((pt.x - z.getX() - gauche) / wCase));
+    const int l = (pt.y - z.getY() - 22) / hLigne;
+    if (l > (int) lignes.size())
+        return { -1, -1 };
+    return { l, c };
+}
+
+void PanneauScenes::rafraichir (std::vector<Ligne> l)
+{
+    lignes = std::move (l);
+    repaint();
+}
+
+void PanneauScenes::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.fillRoundedRectangle (r.translated (0.0f, 3.0f), 5.0f);
+    g.setColour (colours::panel);
+    g.fillRoundedRectangle (r, 5.0f);
+    g.setColour (pal::boutonOnLine);
+    g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+
+    const int gal = processor.galaxieCourante();
+    const auto noms = processor.nomsGalaxies();
+    g.setFont (droz::ui::caps (10.0f));
+    g.setColour (colours::text);
+    g.drawText (fr ("SCÈNES · ") + (gal >= 0 && gal < noms.size() ? noms[gal] : juce::String ("Galaxy ") + juce::String (gal + 1)).toUpperCase(),
+                14, 10, 420, 20, juce::Justification::centredLeft);
+    g.setFont (droz::ui::body (11.5f));
+    g.setColour (colours::dim);
+    g.drawText (fr ("Une ligne par plugin qui écoute, une colonne par case. Clic : la scène part partout, à la quantification."),
+                14, 30, getWidth() - 120, 18, juce::Justification::centredLeft);
+
+    const auto z = zoneGrille();
+    const int gauche = 190;
+    const int hLigne = juce::jlimit (22, 40, (z.getHeight() - 22) / juce::jmax (1, (int) lignes.size() + 1));
+    const float wCase = (float) (z.getWidth() - gauche) / droz::boson::nbCasesScenes;
+    const int active = processor.snapshotCourant.load(), armee = processor.snapshotArme.load();
+
+    // numeros des cases (colonne active et armee marquees)
+    g.setFont (droz::ui::caps (9.0f));
+    for (int c = 0; c < droz::boson::nbCasesScenes; ++c)
+    {
+        const auto cr = juce::Rectangle<float> (z.getX() + gauche + c * wCase, (float) z.getY(), wCase, 20.0f);
+        g.setColour (c == active ? colours::accent : c == armee ? colours::accent.withAlpha (0.6f) : colours::dim);
+        g.drawText (juce::String (c + 1), cr, juce::Justification::centred);
+    }
+
+    const auto ligne = [&] (int i, const juce::String& nom, juce::Colour couleur, auto pleine, auto nomCase, bool publie) {
+        const int y = z.getY() + 22 + i * hLigne;
+        g.setFont (droz::ui::body (12.5f));
+        g.setColour (publie ? colours::text : colours::dim);
+        g.drawText (nom, z.getX(), y, gauche - 10, hLigne, juce::Justification::centredLeft, true);
+        for (int c = 0; c < droz::boson::nbCasesScenes; ++c)
+        {
+            auto cr = juce::Rectangle<float> (z.getX() + gauche + c * wCase, (float) y, wCase, (float) hLigne).reduced (2.0f, 3.0f);
+            const bool p = pleine (c);
+            g.setColour (p ? couleur.withAlpha (survol == c ? 0.9f : 0.7f) : colours::background.withAlpha (survol == c ? 1.0f : 0.6f));
+            g.fillRoundedRectangle (cr, 3.0f);
+            if (c == active || c == armee)
+            {
+                g.setColour (colours::accent.withAlpha (c == active ? 1.0f : 0.55f));
+                g.drawRoundedRectangle (cr, 3.0f, c == active ? 1.6f : 1.0f);
+            }
+            const auto t = nomCase (c);
+            if (p && t.isNotEmpty() && wCase > 30.0f)
+            {
+                g.setFont (droz::ui::body (9.5f));
+                g.setColour (juce::Colours::white.withAlpha (0.92f));
+                g.drawFittedText (t, cr.toNearestInt().reduced (2, 0), juce::Justification::centred, 2, 0.8f);
+            }
+        }
+    };
+
+    const uint32_t pleinsCosmo = processor.snapshotsPleins.load();
+    ligne (0, "Cosmogony", colours::accent, [&] (int c) { return ((pleinsCosmo >> c) & 1u) != 0; }, [] (int) { return juce::String(); }, true);
+    for (size_t i = 0; i < lignes.size(); ++i)
+    {
+        const auto& l = lignes[i];
+        const auto couleur = colours::track ((int) i);
+        if (l.publie && l.m != nullptr)
+            ligne ((int) i + 1, l.nom, couleur, [&] (int c) { return l.m->pleine (gal, c); },
+                   [&] (int c) { return juce::String::fromUTF8 (l.m->noms[(size_t) juce::jlimit (0, 15, gal)][(size_t) c].data()); }, true);
+        else
+            ligne ((int) i + 1, l.nom + fr (" (à mettre à jour)"), couleur, [] (int) { return false; }, [] (int) { return juce::String(); }, false);
+    }
+    if (lignes.empty())
+    {
+        g.setFont (droz::ui::body (12.5f));
+        g.setColour (colours::dim);
+        g.drawText (fr ("Aucun plugin Droz n'écoute pour l'instant."), z.withTrimmedTop (22 + hLigne + 8).removeFromTop (24),
+                    juce::Justification::centred);
+    }
+
+    g.setFont (droz::ui::body (11.5f));
+    g.setColour (colours::dim);
+    g.drawText (fr ("Program Change sur l'entrée MIDI de Cosmogony : programme 1 à 16 = case, Bank Select (CC 0) 0 à 15 = Galaxy."),
+                getLocalBounds().reduced (14, 8).removeFromBottom (20), juce::Justification::centredLeft);
+}
+
+void PanneauScenes::resized()
+{
+    fermerB.setBounds (getWidth() - 14 - 80, 8, 80, metrics::row);
+}
+
+void PanneauScenes::mouseDown (const juce::MouseEvent& e)
+{
+    const auto [l, c] = caseSous (e.getPosition());
+    if (c < 0)
+        return;
+    processor.envoyer ({ PluginProcessor::Ordre::armerSnapshot, (int8_t) c });
+    repaint();
+}
+
+void PanneauScenes::mouseMove (const juce::MouseEvent& e)
+{
+    const auto [l, c] = caseSous (e.getPosition());
+    if (c != survol)
+    {
+        survol = c;
+        repaint();
+    }
+    juce::String t;
+    if (c >= 0)
+    {
+        t = fr ("Case ") + juce::String (c + 1) + fr (" : clic = rappeler cette scène partout.");
+        const int gal = processor.galaxieCourante();
+        if (l >= 1 && l - 1 < (int) lignes.size())
+        {
+            const auto& x = lignes[(size_t) (l - 1)];
+            if (x.publie && x.m != nullptr && x.m->pleine (gal, c))
+                t << "\n" << x.nom << " : " << juce::String::fromUTF8 (x.m->noms[(size_t) juce::jlimit (0, 15, gal)][(size_t) c].data());
+            else
+                t << "\n" << x.nom << fr (" : case vide, il continue ce qu'il joue.");
+        }
+    }
+    setTooltip (t);
+}
+
+void PanneauScenes::mouseExit (const juce::MouseEvent&)
+{
+    survol = -1;
+    repaint();
+}
+
 //==== Bibliotheque de progressions (Choisir) =====================================================================
 PanneauChoisir::PanneauChoisir (PluginProcessor& p) : processor (p)
 {
@@ -1769,6 +1937,7 @@ Contenu::Contenu (PluginProcessor& p)
       prises (p),
       pads (p),
       panneauJournal (p),
+      panneauScenes (p),
       panneauChoisir (p),
       choixGrilles (p),
       pasGrille (p),
@@ -2226,6 +2395,13 @@ Contenu::Contenu (PluginProcessor& p)
 
     panneauJournal.fermer = [this] { panneauJournal.setVisible (false); };
     addChildComponent (panneauJournal);
+    panneauScenes.fermer = [this] { panneauScenes.setVisible (false); };
+    addChildComponent (panneauScenes);
+    scenesB.setButtonText ("Grille");
+    scenesB.setTooltip (fr ("La grille des scènes : les mémoires de chaque plugin qui écoute, case par case, dans la Galaxy courante. "
+                            "Clic sur une case : la scène part partout."));
+    scenesB.onClick = [this] { rafraichirScenes(); panneauScenes.setVisible (! panneauScenes.isVisible()); panneauScenes.toFront (false); };
+    ajouter (scenesB);
     panneauPistes.fermer = [this] { panneauPistes.setVisible (false); };
     addChildComponent (panneauPistes);
     panneauChoisir.fermer = [this] { panneauChoisir.setVisible (false); };
@@ -2595,6 +2771,8 @@ void Contenu::timerCallback()
         versionJournalVue = v;
         if (panneauJournal.isVisible())
             panneauJournal.rafraichir();
+        if (panneauScenes.isVisible())
+            rafraichirScenes();
     }
 
     static const char* notes[] = { "Do", "Do♯", "Ré", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si" };
@@ -2693,6 +2871,23 @@ int Contenu::nbAccordsVoulus() const
     const int m = mesures[juce::jlimit (0, 4, nbMesures.getSelectedItemIndex())];
     const int duree = juce::jmax (1, processor.dureeSaisie.load());
     return juce::jlimit (1, 16, (m * cosmo::ticksMesure) / duree);
+}
+
+void Contenu::rafraichirScenes()
+{
+    std::vector<cosmoui::PanneauScenes::Ligne> l;
+    for (const auto& x : presences.liste)
+    {
+        if (x.vuMs == 0)
+            continue;
+        cosmoui::PanneauScenes::Ligne li;
+        li.nom = nomEcouteur (x);
+        li.source = x.source;
+        li.m = std::make_shared<droz::boson::MemoiresPubliees>();
+        li.publie = scenesZone->lire (x.instance, *li.m);
+        l.push_back (std::move (li));
+    }
+    panneauScenes.rafraichir (std::move (l));
 }
 
 juce::String Contenu::nomEcouteur (const droz::boson::Presences::Ecouteur& x)
@@ -2904,6 +3099,11 @@ void Contenu::resized()
     infos[6].setBounds (zoneLooper.getRight() - 12 - 110 - 28, zoneLooper.getY() + 6, 20, 20);
 
     panneauJournal.setBounds (300, 130, 680, 600);
+    panneauScenes.setBounds (60, 110, W - 120, juce::jmin (560, H - 150));
+    {
+        const auto zs = zoneScenes();
+        scenesB.setBounds (zs.getRight() - 12 - 64, zs.getY() + 2, 64, 22);
+    }
     panneauPistes.setBounds (180, 110, 880, 700);
     panneauChoisir.setBounds (zoneGrille().getX() + 100, zoneGrille().getY() + 20, 760, juce::jmin (560, H - zoneGrille().getY() - 40));
 }

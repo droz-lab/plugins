@@ -126,3 +126,9 @@
   #280, droz/boson2.h) : panneau Pistes (editeur, v2::Live, relu 2 fois/s) et publierParties (fil audio, seulement quand
   le tableau change). Le DS lit effets et mode Entrer : PR 279 (DS 0.19.0). Looper audio et Oreille : proposition a
   Zomban avant le code. Pre-ecoute des presets (fil Presets, #273) branchee dans client().
+
+## 2026-12-21 : 0.5.1 grille des scenes (fil presets)
+- PanneauScenes (PluginEditor) : lit Presences + droz::boson::Scenes (PR commun #288) ; clic = Ordre::armerSnapshot.
+- Program Change : CC 0 -> galaxiePC ; PC dans la meme Galaxy = armerSnapshot direct ; autre Galaxy = galaxieDemandee +
+  caseDemandee, traitees par le Timer du processeur (changerGalaxie puis Ordre::armerSnapshot).
+- La 0.5.0 est celle du fil Cosmogony (#281) : cette branche part de main, a fusionner apres.
