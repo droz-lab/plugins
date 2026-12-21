@@ -26,6 +26,9 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   hauteur (rafale de CC), groupe (objet d'ear candy) ; drop joué à part (tableDrop, date de l'impact de Boson).
   Sortie en 0.6.0 (0.5.0 = lien Biocycles, 0.5.1 = presets). Go de Zomban le 21/12.
 
+- 21/12 (Zomban : « fais les motifs maison, en prenant en compte la théorie des bons patterns acid ») : corpus acid de
+  188 motifs, 11 familles, règles de ligne (reglesAcid dans libs/droz_gen/acid.h). Monthly Acid Pattern : feuilles en
+  images seulement (groupe Facebook), Bandcamp « all rights reserved », non repris. Sortie 0.6.1.
 - 21/12 (retours de Zomban, fil « Faire évoluer Orbiter ») : mode Gamme = seulement les notes de la gamme
   (gen::rangerDansLaGamme apres l'interpretation) ; menu par case au-dessus du rouleau (accord, emprunts, couleur, 7e,
   demi-mesures, joindre) qui passe par chargerGrille, grille gardee dans l'etat (`grille_main`) ; Capturer dans le menu

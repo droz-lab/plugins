@@ -1061,6 +1061,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p)
 {
+    PluginProcessor::journalLien (juce::String ("fenetre : ouverture") + (p.orbiterLie.load() ? " (Orbiter lie)" : ""));
     setWantsKeyboardFocus (true);
     vue.setInsectes (false);
 
@@ -1674,7 +1675,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // 0.14 : un Orbiter sur la meme piste
     suitOrbiterB.setButtonText (T ("Suivre Orbiter"));
     suitOrbiterB.setToggleState (processor.suitOrbiter.load(), juce::dontSendNotification);
-    suitOrbiterB.setTooltip (T ("Avec un Orbiter sur la même piste : son énergie ouvre ou referme les courbes (à la place de Cosmogony), "
+    suitOrbiterB.setTooltip (T ("Éteint par défaut depuis la 0.14.2. Avec un Orbiter sur la même piste : son énergie ouvre ou referme les courbes (à la place de Cosmogony), "
                                 "l'évolution par mesures se cale sur la longueur de sa grille, et ses drops relancent les courbes "
                                 "à l'impact. Orbiter cache alors ses propres courbes. Gardé dans le projet."));
     suitOrbiterB.onClick = [this] { processor.suitOrbiter = suitOrbiterB.getToggleState(); };
@@ -1831,6 +1832,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         lancerTuto();
     timerCallback(); // premier affichage complet, sans attendre le minuteur
     startTimerHz (30);
+    PluginProcessor::journalLien ("fenetre : ouverte");
 }
 
 PluginEditor::~PluginEditor()
