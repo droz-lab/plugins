@@ -1,7 +1,9 @@
 #include <droz/bibliotheque.h>
 #include <droz/univers.h>
+#include <droz/jeu.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <chrono>
 #include <ctime>
@@ -762,6 +764,12 @@ bool correspond (const Preset& p, const Filtre& f)
         return false;
     if (p.etoiles < f.etoilesMin)
         return false;
+    if (f.recentsSeulement)
+    {
+        const auto r = recents();
+        if (std::find (r.begin(), r.end(), p.id) == r.end())
+            return false;
+    }
     for (const auto& e : f.etiquettes)
         if (! p.aEtiquette (e))
             return false;
@@ -790,6 +798,12 @@ std::vector<Preset> chercher (const Filtre& f)
             return a.modifie > b.modifie;
         return comparerNoms (a.nom, b.nom) < 0;
     });
+    if (f.recentsSeulement)
+    {
+        const auto ordre = recents();
+        auto rang = [&] (const Preset& p) { return std::find (ordre.begin(), ordre.end(), p.id) - ordre.begin(); };
+        std::stable_sort (r.begin(), r.end(), [&] (const Preset& a, const Preset& b) { return rang (a) < rang (b); });
+    }
     return r;
 }
 
@@ -1143,6 +1157,24 @@ std::string ecrirePhrase (const Phrase& p)
         s += std::to_string (n.debut) + "," + std::to_string (n.duree) + "," + std::to_string (n.hauteur) + "," + std::to_string (n.velocite);
     }
     s += "\n";
+    if (p.aContexte)
+    {
+        char m[8];
+        std::snprintf (m, sizeof (m), "%03x", (unsigned) (p.contexte.masque & 0xfff));
+        s += "tonique=" + std::to_string (((p.contexte.tonique % 12) + 12) % 12) + "\ngamme=" + m + "\n";
+        s += "grille=";
+        for (size_t i = 0; i < p.contexte.grille.size(); ++i)
+        {
+            const auto& a = p.contexte.grille[i];
+            if (i > 0)
+                s += ';';
+            s += std::to_string (a.degre) + "," + std::to_string (a.alteration) + "," + std::to_string (a.qualite) + ","
+                 + std::to_string (a.ajouts) + "," + std::to_string (a.duree) + "," + std::to_string (a.tenu);
+        }
+        s += "\n";
+    }
+    if (p.lecture != Lecture::accord)
+        s += std::string ("lecture=") + idLecture (p.lecture) + "\n";
     if (! p.fonctions.empty())
         s += "fonctions=" + pourcent (p.fonctions) + "\n";
     return s;
@@ -1170,6 +1202,31 @@ bool lirePhrase (const std::string& contenu, Phrase& p)
         }
     if (k.count ("fonctions"))
         n.fonctions = depourcent (k.at ("fonctions"));
+    if (k.count ("tonique"))
+    {
+        n.aContexte = true;
+        n.contexte.tonique = ((entier (k.at ("tonique"), 0) % 12) + 12) % 12;
+        unsigned m = 0;
+        if (k.count ("gamme") && std::sscanf (k.at ("gamme").c_str(), "%x", &m) == 1 && (m & 1u) != 0)
+            n.contexte.masque = (uint16_t) (m & 0xfff);
+        if (k.count ("grille") && ! k.at ("grille").empty())
+            for (const auto& x : couper (k.at ("grille"), ';'))
+            {
+                const auto v = couper (x, ',');
+                if (v.size() < 5 || n.contexte.grille.size() >= (size_t) boson::maxPas)
+                    continue;
+                boson::Accord a;
+                a.degre = (int8_t) std::clamp (entier (v[0], 1), 0, 7);
+                a.alteration = (int8_t) std::clamp (entier (v[1], 0), -1, 1);
+                a.qualite = (uint8_t) std::clamp (entier (v[2], 0), 0, 6);
+                a.ajouts = (uint8_t) std::clamp (entier (v[3], 0), 0, 15);
+                a.duree = (uint16_t) std::clamp (entier (v[4], 16), 1, 1024);
+                a.tenu = (uint8_t) (v.size() > 5 && entier (v[5], 0) != 0);
+                n.contexte.grille.push_back (a);
+            }
+    }
+    if (k.count ("lecture"))
+        n.lecture = lectureDepuisId (k.at ("lecture"));
     p = std::move (n);
     return true;
 }
@@ -1205,5 +1262,270 @@ bool lireFiche (const std::string& contenu, FicheSon& f)
     n.note = v ("note");
     f = std::move (n);
     return true;
+}
+
+//==============================================================================
+// Harmonie des phrases
+
+const char* idLecture (Lecture l) noexcept
+{
+    return l == Lecture::gamme ? "gamme" : l == Lecture::fixe ? "fixe" : "accord";
+}
+
+const char* nomLecture (Lecture l) noexcept
+{
+    return l == Lecture::gamme ? "Suit la gamme" : l == Lecture::fixe ? "Fixe" : "Suit l'accord";
+}
+
+Lecture lectureDepuisId (const std::string& id)
+{
+    return id == "gamme" ? Lecture::gamme : id == "fixe" ? Lecture::fixe : Lecture::accord;
+}
+
+namespace
+{
+std::vector<int> gammeDe (uint16_t masque)
+{
+    std::vector<int> g;
+    for (int i = 0; i < 12; ++i)
+        if ((masque >> i) & 1u)
+            g.push_back (i);
+    if (g.size() < 2)
+        g = { 0, 2, 4, 5, 7, 9, 11 };
+    return g;
+}
+
+int mod12 (int x) { return ((x % 12) + 12) % 12; }
+
+/** Degre (rang dans la gamme), octave et ecart en demi-tons d'une hauteur relative a la tonique. */
+struct Degre
+{
+    int rang = 0, octave = 0, ecart = 0;
+};
+Degre degreDe (int hauteur, const std::vector<int>& g)
+{
+    Degre d;
+    d.octave = (int) std::floor (hauteur / 12.0);
+    const int pc = hauteur - 12 * d.octave;
+    for (int i = 0; i < (int) g.size(); ++i)
+        if (g[(size_t) i] <= pc)
+            d.rang = i;
+    d.ecart = pc - g[(size_t) d.rang];
+    return d;
+}
+} // namespace
+
+std::vector<int> tonsAccord (const boson::Accord& a, int tonique, uint16_t masque)
+{
+    const auto g = gammeDe (masque);
+    const int n = (int) g.size();
+    const int d = std::clamp ((int) a.degre, 1, 7) - 1;
+    const auto noteGamme = [&] (int k) { return tonique + g[(size_t) (k % n)] + 12 * (k / n); };
+    const int racine = noteGamme (d) + a.alteration;
+    const bool septieme = (a.ajouts & 1u) != 0, neuvieme = (a.ajouts & 2u) != 0;
+    std::vector<int> t;
+    if (a.qualite == 0 && a.alteration == 0)
+    {
+        t = { noteGamme (d), noteGamme (d + 2), noteGamme (d + 4) };
+        if (septieme)
+            t.push_back (noteGamme (d + 6));
+    }
+    else
+    {
+        static const int intervalles[7][3] = { { 0, 4, 7 }, { 0, 4, 7 }, { 0, 3, 7 }, { 0, 3, 6 }, { 0, 4, 8 }, { 0, 2, 7 }, { 0, 5, 7 } };
+        const auto& iv = intervalles[std::clamp ((int) a.qualite, 0, 6)];
+        t = { racine + iv[0], racine + iv[1], racine + iv[2] };
+        if (septieme)
+            t.push_back (racine + (a.qualite == 3 ? 9 : 10));
+    }
+    if (neuvieme)
+        t.push_back (racine + 14);
+    for (auto& x : t)
+        x = mod12 (x);
+    return t;
+}
+
+boson::Accord accordA (const std::vector<boson::Accord>& grille, int seiziemes)
+{
+    boson::Accord tonique;
+    if (grille.empty())
+        return tonique;
+    int total = 0;
+    for (const auto& a : grille)
+        total += std::max (1, (int) a.duree);
+    int t = ((seiziemes % total) + total) % total;
+    int i = 0;
+    for (; i < (int) grille.size(); ++i)
+    {
+        const int d = std::max (1, (int) grille[(size_t) i].duree);
+        if (t < d)
+            break;
+        t -= d;
+    }
+    i = std::min (i, (int) grille.size() - 1);
+    while (i >= 0 && (grille[(size_t) i].degre == 0 || grille[(size_t) i].tenu))
+        --i;
+    return i >= 0 ? grille[(size_t) i] : tonique;
+}
+
+std::string nomTonalite (int tonique, uint16_t masque)
+{
+    static const char* noms[12] = { "do", "do#", "r\xc3\xa9", "mi\xe2\x99\xad", "mi", "fa", "fa#", "sol", "la\xe2\x99\xad", "la", "si\xe2\x99\xad", "si" };
+    std::string r = noms[mod12 (tonique)];
+    for (const auto& g : boson::gammes())
+        if (g.masque == (masque & 0xfff))
+        {
+            std::string n = g.nom;
+            // "Majeur (ionien)" -> "majeur", "Mineur (éolien)" -> "mineur"
+            if (const auto par = n.find (" ("); par != std::string::npos)
+                n = n.substr (0, par);
+            for (auto& c : n)
+                c = (char) std::tolower ((unsigned char) c);
+            return r + " " + n;
+        }
+    return r;
+}
+
+std::vector<NotePhrase> rendre (const Phrase& p, const Contexte& cible, Lecture l)
+{
+    const Contexte origine = p.aContexte ? p.contexte : Contexte {};
+    const auto gO = gammeDe (origine.masque), gC = gammeDe (cible.masque);
+    std::vector<NotePhrase> r;
+    r.reserve (p.notes.size());
+    const auto parGamme = [&] (int hauteur) {
+        const auto d = degreDe (hauteur, gO);
+        const int rangC = (int) gO.size() == (int) gC.size() ? d.rang : d.rang * (int) gC.size() / (int) gO.size();
+        return gC[(size_t) rangC] + 12 * d.octave + d.ecart;
+    };
+    for (auto n : p.notes)
+    {
+        if (l == Lecture::fixe)
+            n.hauteur += origine.tonique - cible.tonique;
+        else if (l == Lecture::gamme)
+            n.hauteur = parGamme (n.hauteur);
+        else
+        {
+            const auto tO = tonsAccord (accordA (origine.grille, n.debut), origine.tonique, origine.masque);
+            const int pc = mod12 (origine.tonique + n.hauteur);
+            const auto it = std::find (tO.begin(), tO.end(), pc);
+            if (it == tO.end())
+                n.hauteur = parGamme (n.hauteur);
+            else
+            {
+                const auto tC = tonsAccord (accordA (cible.grille, n.debut), cible.tonique, cible.masque);
+                const int k = std::min ((int) (it - tO.begin()), (int) tC.size() - 1);
+                int delta = mod12 (tC[(size_t) k] - cible.tonique - n.hauteur);
+                if (delta > 6)
+                    delta -= 12;
+                n.hauteur += delta;
+            }
+        }
+        n.hauteur = std::clamp (n.hauteur, -96, 96);
+        r.push_back (n);
+    }
+    return r;
+}
+
+std::string avecLecture (const std::string& contenu, Lecture l)
+{
+    std::string r;
+    for (const auto& li : lignes (contenu))
+        if (li.rfind ("lecture=", 0) != 0)
+            r += li + "\n";
+    if (l != Lecture::accord)
+        r += std::string ("lecture=") + idLecture (l) + "\n";
+    return r;
+}
+
+//==============================================================================
+// Etiquettes communes, recents, hasard
+
+void poserEtiquette (Preset& p, const std::string& c, const std::string& valeur)
+{
+    const auto prefixe = c + ":";
+    p.etiquettes.erase (std::remove_if (p.etiquettes.begin(), p.etiquettes.end(),
+                                        [&] (const std::string& e) { return e.rfind (prefixe, 0) == 0; }),
+                        p.etiquettes.end());
+    if (! valeur.empty())
+        p.etiquettes.push_back (prefixe + uneLigne (valeur));
+}
+
+std::string etiquette (const Preset& p, const std::string& c)
+{
+    const auto prefixe = c + ":";
+    for (const auto& e : p.etiquettes)
+        if (e.rfind (prefixe, 0) == 0)
+            return e.substr (prefixe.size());
+    return {};
+}
+
+std::string afficherEtiquette (const std::string& e)
+{
+    const auto dp = e.find (':');
+    if (dp == std::string::npos)
+        return e;
+    const auto c = e.substr (0, dp), v = e.substr (dp + 1);
+    if (c == cle::energie)
+        return "\xc3\xa9nergie " + v;
+    if (c == cle::longueur)
+        return v + (v == "1" ? " mesure" : " mesures");
+    if (c == cle::style || c == cle::role || c == cle::tonalite)
+        return v;
+    return e;
+}
+
+void etiqueterAuto (Preset& p, const Auto& a)
+{
+    if (! a.style.empty())
+        poserEtiquette (p, cle::style, pli (a.style));
+    if (! a.role.empty())
+        poserEtiquette (p, cle::role, pli (a.role));
+    if (a.energie >= 0.0f)
+        poserEtiquette (p, cle::energie, std::to_string (std::clamp ((int) std::lround (1.0f + std::clamp (a.energie, 0.0f, 1.0f) * 4.0f), 1, 5)));
+    if (a.mesures > 0)
+        poserEtiquette (p, cle::longueur, std::to_string (a.mesures));
+    if (a.tonique >= 0)
+        poserEtiquette (p, cle::tonalite, nomTonalite (a.tonique, a.masque != 0 ? a.masque : 0x0AB5));
+}
+
+namespace
+{
+std::mutex verrouRecents;
+fs::path fichierRecents() { return racine() / "recents.txt"; }
+} // namespace
+
+void noterRecent (const std::string& id)
+{
+    if (id.empty())
+        return;
+    const std::lock_guard<std::mutex> l (verrouRecents);
+    auto r = lignes (lireFichier (fichierRecents()));
+    r.erase (std::remove_if (r.begin(), r.end(), [&] (const std::string& x) { return x.empty() || x == id; }), r.end());
+    r.insert (r.begin(), id);
+    if (r.size() > 20)
+        r.resize (20);
+    std::error_code ec;
+    fs::create_directories (racine(), ec);
+    ecrireFichier (fichierRecents(), joindre (r, '\n') + "\n");
+}
+
+std::vector<std::string> recents()
+{
+    const std::lock_guard<std::mutex> l (verrouRecents);
+    auto r = lignes (lireFichier (fichierRecents()));
+    r.erase (std::remove_if (r.begin(), r.end(), [] (const std::string& x) { return x.empty(); }), r.end());
+    return r;
+}
+
+std::optional<Preset> auHasard (const std::vector<Preset>& candidats, const std::string& eviter, uint64_t& graine)
+{
+    std::vector<const Preset*> c;
+    for (const auto& p : candidats)
+        if (p.id != eviter)
+            c.push_back (&p);
+    if (c.empty())
+        return candidats.empty() ? std::nullopt : std::optional<Preset> (candidats.front());
+    graine = graine * 6364136223846793005ull + 1442695040888963407ull;
+    return *c[(size_t) ((graine >> 33) % c.size())];
 }
 } // namespace droz::biblio
