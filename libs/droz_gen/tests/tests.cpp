@@ -79,7 +79,22 @@ int main()
         VERIFIE (g::lireMotifAcid (e.pas, m));
     }
     for (int f = 0; f < g::nbFamillesAcid; ++f)
-        VERIFIE (g::statsAcid ((g::FamilleAcid) f).motifs >= 4);
+        VERIFIE (g::statsAcid ((g::FamilleAcid) f).motifs >= 14);
+    VERIFIE (g::tailleCorpusAcid >= 180);
+    {
+        // psy : le premier pas (le temps) reste au kick
+        int surTemps = 0;
+        for (uint64_t s = 1; s <= 50; ++s)
+        {
+            g::DemandeAcid x;
+            x.graine = s;
+            x.famille = g::FamilleAcid::psy;
+            const auto l = g::acid (x);
+            for (int k = 0; k < 16; k += 4)
+                surTemps += l[(size_t) k].note;
+        }
+        VERIFIE (surTemps < 40);
+    }
     {
         g::MotifAcid m;
         VERIFIE (! g::lireMotifAcid ("A0 0", m));
@@ -131,6 +146,35 @@ int main()
         const auto ev = g::evenementsAcid (l, 4);
         VERIFIE (! ev.empty() && ev.back().debut < 16.0);
     }
+
+    // Regles d'une bonne ligne : 3 a 4 accents par mesure, aucun sur les temps 2 3 4, la demi-mesure revient
+    for (int f = 0; f < g::nbFamillesAcid; ++f)
+        for (uint64_t s = 1; s <= 40; ++s)
+        {
+            g::DemandeAcid x;
+            x.graine = s;
+            x.famille = (g::FamilleAcid) f;
+            x.pas = 32;
+            const auto l = g::acid (x);
+            for (int m = 0; m < 2; ++m)
+            {
+                int acc = 0, pareils = 0, slides = 0;
+                for (int k = 0; k < 16; ++k)
+                {
+                    const auto& p = l[(size_t) (m * 16 + k)];
+                    acc += p.note && p.accent;
+                    slides += p.slide;
+                    if (k % 4 == 0 && k != 0)
+                        VERIFIE (! p.accent);
+                    if (p.slide)
+                        VERIFIE (l[(size_t) ((m * 16 + k + 1) % 32)].note);
+                }
+                for (int k = 0; k < 8; ++k)
+                    pareils += l[(size_t) (m * 16 + k)].note == l[(size_t) (m * 16 + k + 8)].note && l[(size_t) (m * 16 + k)].pas == l[(size_t) (m * 16 + k + 8)].pas;
+                VERIFIE (acc <= 5 && slides <= 4);
+                VERIFIE (pareils >= 6); // une note changee par demi-mesure
+            }
+        }
 
     // Ear candy
     {
