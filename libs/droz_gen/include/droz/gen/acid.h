@@ -203,12 +203,12 @@ inline std::vector<PasAcid> acid (const DemandeAcid& d)
         {
             const double appris = total > 0.0 ? ligne[(size_t) k] / total : 0.0;
             const double doux = (k == 7 ? 3.0 : 1.0) / (1.0 + std::abs (k - 7));
-            poids[(size_t) k] = 0.8 * appris + 0.2 * doux / 6.0;
+            poids[(size_t) k] = 0.9 * appris + 0.1 * doux / 6.0;
             somme += poids[(size_t) k];
         }
-        int v = 7;
+        int v = 7; // le premier pas est la fondamentale : la ligne se reconnait sur le temps
         double x = t (2) * somme;
-        for (int k = 0; k < 15; ++k)
+        for (int k = 0; k < 15 && s != 0; ++k)
         {
             x -= poids[(size_t) k];
             if (x <= 0.0) { v = k; break; }

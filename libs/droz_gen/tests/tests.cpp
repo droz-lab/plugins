@@ -90,7 +90,7 @@ int main()
         g::DemandeAcid d;
         d.graine = 99;
         const auto a = g::acid (d), b = g::acid (d);
-        VERIFIE (a.size() == 16 && a[0].note);
+        VERIFIE (a.size() == 16 && a[0].note && a[0].pas == 0);
         bool pareil = true;
         for (size_t i = 0; i < a.size(); ++i)
             pareil = pareil && a[i].note == b[i].note && a[i].pas == b[i].pas && a[i].accent == b[i].accent;
