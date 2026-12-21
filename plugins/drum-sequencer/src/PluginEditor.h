@@ -355,6 +355,8 @@ public:
     void maj(); // appele par le minuteur : reconstruit si les courbes ou le pattern ont change
 
     static constexpr int maxAffichees = dds::Courbes::max;
+    /** Clic droit sur une carte : ranger la courbe dans la bibliotheque, ou la remplacer par une courbe de la bibliotheque. */
+    std::function<void (int)> rangerCourbe, chargerCourbe;
 
 private:
     struct Carte final : public juce::Component, public juce::SettableTooltipClient
@@ -434,6 +436,8 @@ private:
     juce::ToggleButton tonaliteCosmogony; // 0.13
     juce::ToggleButton snapshotsCosmogony; // 0.13
     juce::ToggleButton jeuCosmogony; // 0.14
+    Bouton effetsCosmoB; // 0.19 : FX1 a FX8 de Cosmogony -> actions du DS
+    void menuEffets();
     juce::Slider canalCommandes { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> commandesAttachment;
     juce::Slider canal { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
@@ -567,7 +571,7 @@ private:
 
     Bouton exportB, patternsB, ajouterPisteB, courbesVisB;
     void menuPatterns();
-    void ouvrirBibliotheque();
+    void ouvrirBibliotheque (const std::string& sc = "rythme");
     juce::Rectangle<float> caseArc (int b, int Lb) const;
     void voirMesure (int bar);
     void sauterAuCalque (bool fill);

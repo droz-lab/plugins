@@ -255,6 +255,11 @@ public:
     void courbeAuDe (int i);
     /** La courbe passe en dessin : ses valeurs actuelles sur le cycle deviennent des points (ccSample du prototype). */
     void dessinerCourbe (int i);
+    /** Bibliotheque (Motifs > Courbe) : la courbe i echantillonnee sur le cycle (4 mesures, valeurs 0..1). */
+    std::vector<float> echantillonCourbe (int i);
+    /** Remplace la courbe i, ou l'ajoute si i depasse les courbes existantes (annulable). */
+    bool poserCourbe (int i, const dds::Courbe& c);
+    int courbeVisee = 0; // la derniere carte de courbe touchee (fil de l'interface) : c'est elle que la bibliotheque range ou remplace
     /** Reglages de piste (engrenage) : note MIDI, sortie de la hauteur, solo. */
     enum class ChampPiste { note, sortiePitch, ccPitch, ampPitch, solo, evolue };
     void reglerPiste (int v, ChampPiste champ, int valeur);
@@ -309,6 +314,12 @@ public:
     std::atomic<int> commandeMemoireCosmo { -1 };  // 0.13 : memoire a preparer (banque * 16 + case), pour synchroniser()
     std::atomic<int> commandeGardeCosmo { -1 };    // 0.14 : « garder partout » de Cosmogony : ranger l'etat dans cette case
     std::atomic<bool> jeuCosmogony { true };       // 0.14 : style, swing, humain, groove et gestes suivent le jeu de Cosmogony
+    /** 0.19 : les effets FX1 a FX8 de Cosmogony. Chacun declenche une action du DS tant qu'il est allume (garde dans l'etat). */
+    enum class ActionEffet : uint8_t { rien = 0, freeze, halfTime, doubleTime, coupeKickSnare, coupeHats, coupePercus, nb };
+    static const char* nomActionEffet (int a) noexcept;
+    std::array<std::atomic<uint8_t>, 8> actionsEffets { { 1, 2, 3, 4, 5, 6, 0, 0 } };
+    std::atomic<uint8_t> effetsAllumes { 0 };      // 0.19 : bits des effets de Cosmogony allumes (pour l'interface)
+    std::atomic<int> groupeEntreCosmo { -1 };      // 0.19 : groupe vise par le mode Entrer de Cosmogony (0 K+S, 1 hats, 2 percus), -1 aucun
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
@@ -476,6 +487,10 @@ private:
     bool energieVueValide = false;
     int arcAvantCosmo = 0;
     void suivreJeu();
+    void appliquerEffets (uint8_t bits); // 0.19 : fil de l'interface, depuis suivreJeu
+    bool freezeParCosmo = false;
+    int vitesseAvantCosmo = -1;
+    uint8_t coupesParCosmo = 0;
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
     int decalTonal = 0;
     uint64_t presenceMs = 0;           // 0.13 : derniere presence envoyee
