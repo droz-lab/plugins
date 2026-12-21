@@ -4,16 +4,26 @@
 
 #include <droz/ui.h>
 #include <droz/bibliotheque_ui.h>
+#include <droz/icones.h>
 
 /** Le visuel : la grille en haut (chiffrages), la partie en rouleau de piano, la tete de lecture en orange. */
-class VuePartie final : public droz::ui::Visual
+class VuePartie final : public droz::ui::Visual, public juce::TooltipClient
 {
 public:
     explicit VuePartie (PluginProcessor& p) : processor (p) {}
     void draw (juce::Graphics&, juce::Rectangle<float>, double) override;
+    void mouseDown (const juce::MouseEvent&) override; // 21/12 : clic sur une case de la grille = la changer a la main
+    void mouseMove (const juce::MouseEvent&) override;
 
 private:
     PluginProcessor& processor;
+    juce::Rectangle<float> zoneBande, zoneNotes; // poses par draw
+    int caseSurvolee = -1;
+    juce::String bulle;
+public:
+    juce::String getTooltip() override { return bulle; }
+private:
+    void menuCase (int i);
     std::unique_ptr<PluginProcessor::Vue> vue = std::make_unique<PluginProcessor::Vue>();
 };
 
@@ -43,15 +53,29 @@ class Tiroir final : public juce::Component
 {
 public:
     explicit Tiroir (const juce::String& titre) : titre (titre) {}
-    void ajouter (juce::Component& c) { elements.push_back (&c); addAndMakeVisible (c); }
+    /** resume : quelques mots ecrits sous le reglage (21/12, Vie plus claire). */
+    void ajouter (juce::Component& c, const juce::String& resume = {})
+    {
+        elements.push_back ({ &c, resume, sectionEnAttente, {} });
+        sectionEnAttente = {};
+        addAndMakeVisible (c);
+    }
+    /** Les reglages ajoutes ensuite forment un groupe, sur une nouvelle ligne, sous ce titre. */
+    void section (const juce::String& t) { sectionEnAttente = t; }
     void paint (juce::Graphics&) override;
     void resized() override;
     int colonnes = 4;
     juce::String note; // une ligne d'explication sous les reglages
 
 private:
-    juce::String titre;
-    std::vector<juce::Component*> elements;
+    struct Element
+    {
+        juce::Component* c;
+        juce::String resume, section;
+        juce::Rectangle<int> zoneSection;
+    };
+    juce::String titre, sectionEnAttente;
+    std::vector<Element> elements;
 };
 
 /** Une ligne de l'onglet Courbes : apercu anime, famille, forme, longueur, CC, base, dose. */
@@ -92,8 +116,16 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void ouvrirTiroir (int t); // 0 aucun, 1 Vie, 2 Grille
+    bool keyPressed (const juce::KeyPress&) override;
+    /** 21/12 : Ctrl+Z / Ctrl+Y. Rend vrai si quelque chose a ete annule (ou refait). */
+    bool annuler();
+    bool refaire();
 
 private:
+    // 21/12 : historique des reglages pour Ctrl+Z (une photo de l'etat des parametres a chaque geste fini, 64 au plus)
+    std::vector<juce::ValueTree> historique;
+    int positionHistorique = -1;
+    void noterHistorique();
     using Combo = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using Slider = juce::AudioProcessorValueTreeState::SliderAttachment;
     using Bouton = juce::AudioProcessorValueTreeState::ButtonAttachment;
@@ -125,7 +157,7 @@ private:
     juce::TextButton plusCourbe { "+ courbe" }, moinsCourbe { juce::String::fromUTF8 ("− courbe") };
 
     // Des (page Jeu) : clic = petite dose, Maj-clic = grande
-    std::array<juce::TextButton, 5> des;
+    std::array<droz::ui::BoutonIcone, 5> des; // 21/12 : le de commun de droz::ui sur tout ce qui tire au hasard
     int page = 0;
 
     // Page Jeu : 4 menus, 4 potards
@@ -137,9 +169,10 @@ private:
     std::vector<Cellule*> visiblesRole;
     Cellule* cellule (const juce::String& id);
     std::vector<std::unique_ptr<Cellule>> cellulesVie, cellulesGrille;
-    Tiroir tiroirVie { juce::String::fromUTF8 ("Vie en détail (chaque dose est multipliée par le potard Vie)") };
+    Tiroir tiroirVie { juce::String::fromUTF8 ("Vie en détail") };
     Tiroir tiroirGrille { juce::String::fromUTF8 ("Grille d'Orbiter") };
-    juce::TextButton boutonVie { juce::String::fromUTF8 ("Détail") }, boutonGrille { "Grille" }, genererGrille { juce::String::fromUTF8 ("Générer") };
+    juce::TextButton boutonVie { juce::String::fromUTF8 ("Détail") }, boutonGrille { "Grille" };
+    droz::ui::BoutonIcone genererGrille { droz::ui::BoutonIcone::Icone::de, juce::String::fromUTF8 ("Générer") };
     juce::TextButton boutonGamme { "Gamme" };
     juce::ComboBox grilleSource;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> aGrilleSource;
@@ -150,8 +183,11 @@ private:
     droz::ui::Knob energieFixe { juce::String::fromUTF8 ("Énergie"), juce::String::fromUTF8 ("Énergie utilisée quand la source est Fixe ou sans Cosmogony. Double-clic : 60."), " %" };
 
     // Gestes
-    juce::TextButton regenerer { juce::String::fromUTF8 ("Régénérer") }, muter { "Muter" }, revenir { "Revenir" }, garder { "Garder" };
-    juce::TextButton freeze { "Freeze" };
+    droz::ui::BoutonIcone regenerer { droz::ui::BoutonIcone::Icone::de, juce::String::fromUTF8 ("Régénérer") };
+    juce::TextButton muter { "Muter" }, revenir { "Revenir" }, garder { "Garder" };
+    droz::ui::BoutonIcone freeze { droz::ui::BoutonIcone::Icone::flocon, "Freeze" }; // 21/12 : flocon comme le Drum Sequencer
+    droz::ui::BoutonIcone reglagesB { droz::ui::BoutonIcone::Icone::engrenage }; // 21/12 : taille de la fenetre + Sortie et reglages
+    void menuReglages();
 
     // Page Memoires : la Galaxie, ses 16 cases ; Program Change et CC de selecteur (gardes dans chaque case)
     juce::ComboBox galaxie;
@@ -169,7 +205,7 @@ private:
 
     // Banque de 16 patterns (Motifs > Phrase) et bibliotheque de presets commune
     std::array<juce::TextButton, PluginProcessor::nbPatterns> patternsB;
-    juce::TextButton biblioB { juce::String::fromUTF8 ("Bibliothèque") }, capturerB { "Capturer" };
+    juce::TextButton biblioB { juce::String::fromUTF8 ("Bibliothèque") };
     droz::ui::FenetreBibliotheque bibliotheque;
     juce::String messageBiblio;
     juce::uint32 messageBiblioDebut = 0;

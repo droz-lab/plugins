@@ -971,6 +971,8 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, j.glide);
     contenu = mel (contenu, j.autres);
     contenu = mel (contenu, j.rarete);
+    const bool seulementGamme = pianoGamme.load() && harmonie.masque != 0; // 21/12 : mode Gamme = notes de la gamme
+    contenu = mel (contenu, seulementGamme);
     const uint32_t cycleAudio = cycleCourant.load();
     const bool change = contenu != cleTable || ideeNeuve || rappel;
     static thread_local gen::Table calcul; // grosse table : pas sur la pile
@@ -978,6 +980,8 @@ void PluginProcessor::travailler()
     {
         const uint32_t pour = change ? cycleAudio : cycleAudio + 1u;
         gen::interpreter (idee, harmonie, j, pour, calcul);
+        if (seulementGamme)
+            gen::rangerDansLaGamme (calcul, harmonie);
         calcul.version = ++versionTable;
         {
             const juce::SpinLock::ScopedLockType l (verrouTable);
@@ -1522,6 +1526,17 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("case_choisie", caseChoisie.load(), nullptr);
     state.setProperty ("graine_grille", juce::String::toHexString ((juce::int64) graineGrille.load()), nullptr);
     state.setProperty ("piano_gamme", pianoGamme.load(), nullptr);
+    {
+        // 21/12 : la grille imposee (bibliotheque ou retouchee a la main) revient avec le projet
+        const juce::ScopedLock li (verrouIdee);
+        if ((grilleImposeeActive || grilleImposeeNeuve) && ! grilleImposee.empty())
+        {
+            juce::MemoryBlock mb (grilleImposee.data(), grilleImposee.size() * sizeof (droz::boson::Accord));
+            state.setProperty ("grille_main", mb.toBase64Encoding(), nullptr);
+        }
+        else
+            state.removeProperty ("grille_main", nullptr);
+    }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
     juce::ValueTree mems ("MEMOIRES");
     for (int i = 0; i < nbMemoires; ++i)
@@ -1596,6 +1611,22 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (gg.isNotEmpty())
         graineGrille = (uint64_t) gg.getHexValue64();
     pianoGamme = static_cast<bool> (state.getProperty ("piano_gamme", true));
+    {
+        const auto gm = state.getProperty ("grille_main", juce::String()).toString();
+        juce::MemoryBlock mb;
+        const juce::ScopedLock li (verrouIdee);
+        if (gm.isNotEmpty() && mb.fromBase64Encoding (gm) && mb.getSize() > 0 && mb.getSize() % sizeof (droz::boson::Accord) == 0)
+        {
+            grilleImposee.resize (juce::jmin ((size_t) droz::boson::maxPas, mb.getSize() / sizeof (droz::boson::Accord)));
+            std::memcpy (grilleImposee.data(), mb.getData(), grilleImposee.size() * sizeof (droz::boson::Accord));
+            grilleImposeeNeuve = true;
+        }
+        else
+        {
+            grilleImposeeNeuve = false;
+            grilleImposeeActive = false;
+        }
+    }
     for (int i = 0; i < nbMemoires; ++i)
         ecrireMemoire (i, Memoire {});
     const auto mems = state.getChildWithName ("MEMOIRES");

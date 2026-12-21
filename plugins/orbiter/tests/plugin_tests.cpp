@@ -860,6 +860,68 @@ int main()
                   "harmonie : Generer revient au generateur");
     }
 
+    // 21/12 : mode Gamme = seulement les notes de la gamme ; grille changee a la main gardee dans l'etat ; Ctrl+Z
+    {
+        PluginProcessor g;
+        g.prepareToPlay (48000.0, 512);
+        regler (g, "role", 6.0f); // lead : passages chromatiques possibles
+        regler (g, "vie", 100.0f);
+        g.pianoGamme = true;
+        bool horsGamme = false, notes = false;
+        auto vg = std::make_unique<PluginProcessor::Vue>();
+        for (int k = 0; k < 6; ++k)
+        {
+            g.demander (PluginProcessor::Geste::regenerer);
+            g.composerMaintenant();
+            g.composerMaintenant();
+            g.lireVue (*vg);
+            for (int i = 0; i < vg->table.nb; ++i)
+                if (const int hn = vg->table.notes[(size_t) i].hauteur; hn >= 0)
+                {
+                    notes = true;
+                    horsGamme = horsGamme || ! vg->harmonie.dansGamme (hn % 12);
+                }
+        }
+        verifier (notes && ! horsGamme, "gamme : en mode Gamme, aucune note hors de la gamme");
+
+        std::vector<droz::boson::Accord> grille (3);
+        grille[0].degre = 1; grille[0].duree = 8; // une demi-mesure
+        grille[1].degre = 5; grille[1].duree = 8;
+        grille[2].degre = 6; grille[2].duree = 16;
+        g.chargerGrille (grille);
+        g.composerMaintenant();
+        g.composerMaintenant();
+        verifier (g.grilleALaMain(), "cases : la grille changee a la main est retenue");
+        juce::MemoryBlock etat;
+        g.getStateInformation (etat);
+        PluginProcessor g2;
+        g2.prepareToPlay (48000.0, 512);
+        g2.setStateInformation (etat.getData(), (int) etat.getSize());
+        g2.composerMaintenant();
+        g2.composerMaintenant();
+        g2.lireVue (*vg);
+        verifier (g2.grilleALaMain() && vg->harmonie.nbCases == 3 && vg->harmonie.cases[1].accord.degre == 5
+                      && std::abs (vg->harmonie.cases[0].duree - 2.0) < 1.0e-6,
+                  "cases : la grille a la main (demi-mesures comprises) revient avec le projet");
+        g2.oublierGrille();
+        g2.composerMaintenant();
+        g2.composerMaintenant();
+        verifier (! g2.grilleALaMain(), "cases : Revenir a la grille generee");
+
+        {
+            PluginEditor ed (g);
+            const float avant = g.apvts.getRawParameterValue ("vie")->load();
+            regler (g, "vie", 10.0f);
+            ed.keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0)); // note la photo, puis annule
+            const bool annule = std::abs (g.apvts.getRawParameterValue ("vie")->load() - avant) < 0.01f;
+            ed.keyPressed (juce::KeyPress ('y', juce::ModifierKeys::commandModifier, 0));
+            const bool refait = std::abs (g.apvts.getRawParameterValue ("vie")->load() - 10.0f) < 0.01f;
+            verifier (annule && refait, "ctrl+z : annule puis refait un reglage");
+        }
+        g.releaseResources();
+        g2.releaseResources();
+    }
+
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

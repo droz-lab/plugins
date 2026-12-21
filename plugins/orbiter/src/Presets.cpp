@@ -253,6 +253,20 @@ bool PluginProcessor::patternPlein (int i) const
 
 //==============================================================================
 // Motifs > Harmonie
+void PluginProcessor::oublierGrille()
+{
+    const juce::ScopedLock li (verrouIdee);
+    grilleImposeeNeuve = false;
+    grilleImposeeActive = false;
+    grilleImposee.clear();
+}
+
+bool PluginProcessor::grilleALaMain() const
+{
+    const juce::ScopedLock li (verrouIdee);
+    return grilleImposeeActive || grilleImposeeNeuve;
+}
+
 bool PluginProcessor::chargerGrille (const std::vector<droz::boson::Accord>& grille)
 {
     if (grille.empty())

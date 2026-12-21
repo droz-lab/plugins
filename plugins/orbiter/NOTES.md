@@ -26,6 +26,13 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   hauteur (rafale de CC), groupe (objet d'ear candy) ; drop joué à part (tableDrop, date de l'impact de Boson).
   Sortie en 0.6.0 (0.5.0 = lien Biocycles, 0.5.1 = presets). Go de Zomban le 21/12.
 
+- 21/12 (retours de Zomban, fil « Faire évoluer Orbiter ») : mode Gamme = seulement les notes de la gamme
+  (gen::rangerDansLaGamme apres l'interpretation) ; menu par case au-dessus du rouleau (accord, emprunts, couleur, 7e,
+  demi-mesures, joindre) qui passe par chargerGrille, grille gardee dans l'etat (`grille_main`) ; Capturer dans le menu
+  Bibliotheque ; engrenage = taille + page Sortie (onglet Sortie cache) ; Ctrl+Z/Ctrl+Y (photos de l'apvts prises par
+  l'editeur quand aucun bouton de souris n'est tenu, 64 au plus ; la grille a la main et la graine n'y sont pas) ;
+  icones communes (PR commun : droz/icones.h) ; tiroir Vie en 3 groupes avec une ligne sous chaque reglage, fond opaque.
+
 ## Decisions et lecons
 
 - L'idée est gardée en fonctions (degré d'accord / de gamme, octave, approche) pour survivre aux changements de grille.
