@@ -182,6 +182,17 @@ public:
         s.jeu.plein = true;
     }
 
+    /** 0.7 : les options d'une scene deja gardee (tonalite, partie, fondu), sans toucher a son contenu. */
+    void reglerSnapshot (int i, bool avecTonalite, int fondu, bool avecPartie) noexcept
+    {
+        if (i < 0 || i >= nbSnapshots || ! snapshots[(size_t) i].plein)
+            return;
+        auto& s = snapshots[(size_t) i];
+        s.avecTonalite = avecTonalite;
+        s.avecPartie = avecPartie;
+        s.fondu = (uint8_t) std::clamp (fondu, 0, 32);
+    }
+
     /** Ou tombe l'impact du drop en cours, en noires (0 = pas de drop). */
     double mesureImpactNoires() const noexcept { return drop == b::PhaseDrop::aucun ? 0.0 : impactPrevu; }
 

@@ -148,3 +148,10 @@
 - Grille seule (etat "grille_seule") : scenes + cadres du bas caches, la grille vivante prend 1248 x tout.
 - Menu Style de la grille retire : styleGrille() = style_compost force, sinon style_general traduit (compostDuStyleDS), sinon electro.
 - Retour complet et propositions de simplification : https://claude.ai/artifact/AUxm7NzpCpjd4ckCnPDtqB
+
+## 2026-12-21 : 0.7.0, les 15 simplifications (go Zomban)
+- Detail dans la fiche (« Interface 0.7 »). Rien de retire du moteur : les anciens menus (arc, arc_forme, styles forces, bus, filtres du looper) sont caches et pilotes par les nouveaux controles, les identifiants de parametres ne changent pas.
+- Espace NON utilise pour le Drop (il appartient a l'hote : lecture/arret) : D a la place.
+- Noms des effets : locaux a Cosmogony (pas encore envoyes au DS, il faudrait un champ dans Boson = PR commun).
+- Historique : decrire(avant, apres) nomme le premier parametre change, sinon grilles / scenes / prises.
+- Musiciens exclus : liste d'identifiants, ils comptent comme silence pour les propositions et le mix.
