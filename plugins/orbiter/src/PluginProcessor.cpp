@@ -380,6 +380,13 @@ PluginProcessor::Memoire PluginProcessor::capturer() const
     m.sel = pSel->load() > 0.5f;
     m.selCc = (int) pSelCc->load();
     m.selVal = (int) pSelVal->load();
+    bool fixe = false;
+    {
+        const juce::ScopedLock li (verrouIdee);
+        fixe = ideeFixeActive;
+    }
+    if (fixe)
+        m.phrase = presetPhrase();
     return m;
 }
 
@@ -397,6 +404,8 @@ void PluginProcessor::appliquerMemoire (const Memoire& m)
         regler ("moteur", (float) m.moteur);
         graine = m.graine;
         mutation = m.mutation;
+        if (! m.phrase.empty())
+            chargerPresetPhrase (m.phrase); // la phrase de la bibliotheque revient telle quelle
     }
     if (! cadenas.reglages)
     {
@@ -747,7 +756,47 @@ void PluginProcessor::travailler()
         kg = mel (kg, dg.septiemes);
         kg = mel (kg, dg.surprise);
         kg = mel (kg, dg.graine);
-        if (kg != cleGrille)
+        // Grille de la bibliotheque (Presets.cpp) : elle joue tant que Generer n'a pas tire une nouvelle grille ;
+        // la tonique et la gamme d'Orbiter s'y appliquent (elle est en degres).
+        bool imposee = false;
+        std::vector<droz::boson::Accord> copie;
+        {
+            const juce::ScopedLock li (verrouIdee);
+            if (grilleImposeeNeuve)
+            {
+                grilleImposeeNeuve = false;
+                grilleImposeeActive = true;
+                graineImposee = dg.graine;
+                cleGrille = 0;
+            }
+            if (grilleImposeeActive && dg.graine != graineImposee)
+                grilleImposeeActive = false;
+            imposee = grilleImposeeActive;
+            if (imposee)
+                copie = grilleImposee;
+        }
+        if (imposee)
+        {
+            uint64_t ki = 0x9E3779B97F4A7C15ull;
+            ki = mel (ki, dg.tonique);
+            ki = mel (ki, dg.rangGamme);
+            ki = fnv (ki, copie.data(), copie.size() * sizeof (droz::boson::Accord));
+            if (ki != cleGrille)
+            {
+                auto e = std::make_unique<droz::boson::Etat>();
+                auto jg = std::make_unique<droz::boson::Jeu>();
+                e->tonique = (int8_t) dg.tonique;
+                e->nbPas = (uint8_t) std::min<size_t> (copie.size(), (size_t) droz::boson::maxPas);
+                for (size_t i = 0; i < e->nbPas; ++i)
+                    e->grille[i] = copie[i];
+                jg->numero = 1;
+                jg->gamme = (uint8_t) juce::jlimit (0, droz::boson::nbGammes - 1, dg.rangGamme);
+                grilleAutonome = gen::harmonieDe (*e, jg.get());
+                grilleAutonome.deCosmogony = false;
+                cleGrille = ki;
+            }
+        }
+        else if (kg != cleGrille)
         {
             gen::Harmonie hg;
             std::string erreur;
@@ -1351,6 +1400,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         t.setProperty ("sel", m.sel, nullptr);
         t.setProperty ("sel_cc", m.selCc, nullptr);
         t.setProperty ("sel_val", m.selVal, nullptr);
+        if (! m.phrase.empty())
+            t.setProperty ("phrase", juce::String::fromUTF8 (m.phrase.c_str()), nullptr);
         mems.appendChild (t, nullptr);
     }
     state.appendChild (mems, nullptr);
@@ -1424,6 +1475,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         m.sel = (bool) t.getProperty ("sel", false);
         m.selCc = juce::jlimit (0, 127, (int) t.getProperty ("sel_cc", 20));
         m.selVal = juce::jlimit (0, 127, (int) t.getProperty ("sel_val", 0));
+        m.phrase = t.getProperty ("phrase", "").toString().toStdString();
         ecrireMemoire (i, m);
     }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);

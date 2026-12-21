@@ -115,6 +115,11 @@ Capturer : la phrase part dans « À trier » (étiquette jam). Une phrase charg
 graine et les réglages du rôle ne changent pas : Régénérer, Muter ou un autre rôle reviennent au moteur. Cadenas
 R M S : au rappel d'une mémoire, M garde l'idée (rôle, moteur, graine), R garde le jeu (jeu, style, octave, Vie),
 S garde le Preset du synthé.
+0.4.2 : une mémoire rangée pendant qu'une phrase de la bibliothèque joue la garde, et la rejoue telle quelle au rappel
+(sauf cadenas M). Motifs › Harmonie : la grille qui joue se range ; une grille chargée devient la grille d'Orbiter
+(`grille_source` passe en Autonome), en degrés, avec la tonique et la gamme du tiroir Grille ; Générer revient au
+générateur. Pré-écouter dans le navigateur : le preset joue, Échap rend l'état d'avant. Glisser une phrase du
+navigateur vers le DAW : un .mid ; déposer un .droz sur le navigateur ouvert le range et le charge.
 
 Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `freeze_mesures` (1 à 4), `ecoute` (non).
 
