@@ -207,8 +207,17 @@ une colonne par case de la Galaxy courante ; chaque case montre si le plugin y a
 la scene est rappelee partout a la quantification (comme un pad). Program Change sur l'entree MIDI : programme 1 a 16 =
 case, Bank Select (CC 0) 0 a 15 = Galaxy (une autre Galaxy est d'abord ouverte, puis la case armee).
 
+Musiciens (0.6, avec Droz Oreille, un par musicien sur la piste de sa sortie aux) : la grille vivante a une ligne
+Musiciens (une voie par Oreille : energie, attaques, note, tonalite entendue ; zone partagee `droz/ecoute.h`). En haut de
+la grille vivante, la bande Oreille propose ce qui dure plus de 8 s : changer de tonalite (re mineur…), de densite
+(attaques par temps des musiciens, 4 = 100 %) ou d'energie, quand l'ecart depasse 20 %. OK = applique a la mesure
+suivante (tout de suite transport arrete) ; × = plus de proposition de ce genre pendant une minute. Rien ne change sans
+OK, sauf le mix subtil : case Mix (parametre `mix_musiciens`, coupe par defaut), l'energie moyenne des musiciens pousse
+l'energie du live (generale et bus non verrouilles) de 10 % au plus, lissee sur 2 s.
+
 ## Cas limites
 
+- Musiciens silencieux ou Oreille fermee : plus de proposition, mix subtil revient a 0, la voie disparait au bout de 2 s.
 - Silence en entree, puis reprise du son : sans objet (pas d'audio) ; l'etat reste publie.
 - Niveau d'entree a 0 dBFS, reglages au maximum : sans objet ; energie a 100 % et intensite 5 restent bornees.
 - Transport arrete, boucle, saut de position, changement de tempo : un ordre arme attend la lecture ; au saut, la

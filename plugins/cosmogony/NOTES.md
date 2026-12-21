@@ -132,3 +132,11 @@
 - Program Change : CC 0 -> galaxiePC ; PC dans la meme Galaxy = armerSnapshot direct ; autre Galaxy = galaxieDemandee +
   caseDemandee, traitees par le Timer du processeur (changerGalaxie puis Ordre::armerSnapshot).
 - La 0.5.0 est celle du fil Cosmogony (#281) : cette branche part de main, a fusionner apres.
+
+## 2026-12-21 : 0.6.0 Oreilles (musiciens)
+- Go Zomban (« Tout ok puis 0.1 et 0.2 direct ») : Oreille 0.2 (plugin a part, PR #293) + zone commune ecoute (#291).
+- src/Musiciens.h : logique pure (moyennes ~4 s, propositions apres 8 s, ignorer 60 s, apres validation 20 s), testee dans moteur_tests.
+- Processeur : la minuterie (50 ms) appelle suivreMusiciens toutes les 200 ms ; validations armees a la mesure suivante via
+  reglerParametre (tonique - transposition ; gamme passee en ionien/eolien seulement si sa couleur ne va pas).
+- Mix subtil : decalage atomique, SmoothedValue 2 s dans processBlock, ajoute comme l'arc (energie generale + bus libres).
+- Percussifs ignores pour la tonalite, comptes pour la densite.
