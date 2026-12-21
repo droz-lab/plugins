@@ -45,6 +45,9 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   la partie éditée, vélocité à la souris, copier/coller une mesure, écoute au clic, familles d'autres rôles, zoom) :
   https://claude.ai/artifact/5sn7HbDkjHEUtDKzxg7kYL
 
+### 0.8.1 (21/12)
+- Sortie 0.8.0 rouge sous Windows : le test « la partie editee revient avec le projet » suivait la grille de Cosmogony, qu'un autre test lance en parallele publiait. Le test regle maintenant la grille en Autonome. Rien ne change dans le plugin.
+
 ## Decisions et lecons
 
 - L'idée est gardée en fonctions (degré d'accord / de gamme, octave, approche) pour survivre aux changements de grille.
