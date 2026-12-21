@@ -4,6 +4,7 @@
 #include <droz/dsp.h>
 #include <droz/boson.h>
 #include <droz/pulsar.h>
+#include <droz/boson2.h>
 #include <droz/jeu.h>
 #include <droz/mappage.h>
 #include <chrono>
@@ -195,6 +196,9 @@ private:
 
     droz::boson::Lien lien;
     droz::boson::LienJeu lienJeu;
+    droz::boson::v2::Live live2;                      // Boson v2 : tableau des parties (et pistes, lues par l'interface)
+    droz::boson::v2::TableauParties partiesPubliees {};
+    void publierParties() noexcept;
     cosmo::Moteur moteur;
     // Looper : prises d'automation (gestes enregistres, nom de l'univers : Pulsar) et MIDI, calees sur la mesure.
     cosmo::looper::Looper looper;

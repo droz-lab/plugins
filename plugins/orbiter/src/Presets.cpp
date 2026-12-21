@@ -182,3 +182,41 @@ bool PluginProcessor::patternPlein (int i) const
     const juce::ScopedLock sl (verrouMemoires);
     return ! patterns[(size_t) i].empty();
 }
+
+//==============================================================================
+// Motifs > Harmonie
+bool PluginProcessor::chargerGrille (const std::vector<droz::boson::Accord>& grille)
+{
+    if (grille.empty())
+        return false;
+    {
+        const juce::ScopedLock li (verrouIdee);
+        grilleImposee = grille;
+        if (grilleImposee.size() > (size_t) droz::boson::maxPas)
+            grilleImposee.resize ((size_t) droz::boson::maxPas);
+        grilleImposeeNeuve = true;
+    }
+    if (auto* p = apvts.getParameter ("grille_source"))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (1.0f); // la grille d'Orbiter (autonome)
+        p->endChangeGesture();
+    }
+    return true;
+}
+
+std::vector<droz::boson::Accord> PluginProcessor::grilleActuelle() const
+{
+    auto v = std::make_unique<Vue>();
+    lireVue (*v);
+    std::vector<droz::boson::Accord> g;
+    for (int i = 0; i < v->harmonie.nbCases; ++i)
+    {
+        const auto& c = v->harmonie.cases[(size_t) i];
+        auto a = c.accord;
+        a.duree = (uint16_t) juce::jlimit (1, 4096, (int) std::lround (c.duree * 4.0));
+        a.tenu = 0;
+        g.push_back (a);
+    }
+    return g;
+}

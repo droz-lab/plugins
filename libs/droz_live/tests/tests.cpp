@@ -9,6 +9,7 @@
 #include <droz/osc.h>
 #include <droz/pistes.h>
 #include <droz/scenes.h>
+#include <droz/liens.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
 
@@ -86,6 +87,35 @@ int main()
         VERIFIE (std::strlen (lu->noms[2][5].data()) <= (size_t) b::tailleNomScene - 1 && std::strncmp (lu->noms[2][5].data(), "Drop ", 5) == 0);
         sc->quitter (inst);
         VERIFIE (! sc->lire (inst, *lu));
+        // Liens (20/12) : Biocycles retrouve l'Orbiter de sa piste par le nom, et chacun voit l'autre vivant
+        const uint64_t orb = inst + 7, orb2 = inst + 8, bio = inst + 9;
+        VERIFIE (pi->poser (orb, b::Source::orbiter, "Basse", 1000));
+        VERIFIE (pi->poser (orb2, b::Source::orbiter, "Lead", 1000));
+        VERIFIE (pi->poser (bio, b::Source::biocycles, "Basse", 1000));
+        uint64_t trouves[4] {};
+        VERIFIE (pi->chercher (b::Source::orbiter, "Basse", trouves, 4) == 1 && trouves[0] == (orb & 0xffffffffffffull));
+        VERIFIE (pi->chercher (b::Source::biocycles, "Lead", trouves, 4) == 0);
+        VERIFIE (pi->chercher (b::Source::orbiter, "", trouves, 4) == 0);
+        auto li = std::make_unique<b::Liens>();
+        VERIFIE (li->meneurDeLaPiste (*pi, b::Source::orbiter, "Basse", 5000) == nullptr); // Orbiter sans case
+        auto* c = li->prendre (orb, 5000);
+        VERIFIE (c != nullptr && li->prendre (orb, 5100) == c && li->trouver (orb) == c);
+        c->energie.store (0.8f);
+        c->cycleNoires.store (32.0f);
+        VERIFIE (li->meneurDeLaPiste (*pi, b::Source::orbiter, "Basse", 5500) == c);
+        VERIFIE (li->meneurDeLaPiste (*pi, b::Source::orbiter, "Lead", 5500) == nullptr);
+        VERIFIE (li->meneurDeLaPiste (*pi, b::Source::orbiter, "Basse", 5000 + b::vivantLienMs + 1) == nullptr); // muet
+        c->suiveur.store (bio);
+        c->vuSuiveurMs.store (5500);
+        VERIFIE (b::vivant (c->vuSuiveurMs.load(), 6000) && ! b::vivant (c->vuSuiveurMs.load(), 9000));
+        auto* c2 = li->prendre (orb2, 5000 + b::vivantLienMs + 10); // une case morte peut etre reprise, remise a zero
+        VERIFIE (c2 != nullptr && c2->suiveur.load() == 0);
+        li->quitter (orb);
+        li->quitter (orb2);
+        VERIFIE (li->trouver (orb) == nullptr);
+        pi->quitter (orb);
+        pi->quitter (orb2);
+        pi->quitter (bio);
     }
 
     // --- Boson v2 : pistes du live (32), pilotage par piste, ordres, parties ---
