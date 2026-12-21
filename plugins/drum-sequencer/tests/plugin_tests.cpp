@@ -1157,6 +1157,34 @@ void testCosmogony()
         lj.publier (j);
         s.plugin->synchroniser();
         verifier (std::abs (val ("densite") - 20.0f) < 0.6f, "densite des bus batterie verrouilles", juce::String (val ("densite")));
+        // 0.19 : effets FX1 a FX8 (FX1 Freeze, FX2 Half-time, FX5 Coupe hats par defaut) et mode Entrer
+        {
+            const float vit0 = val ("vitesse");
+            j.effets = 0b10011; // FX1, FX2, FX5
+            j.busEntre = 2;     // bus 3 = hats
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (val ("freeze") > 0.5f && static_cast<int> (val ("vitesse")) == 0 && s.plugin->groupeMuet (1),
+                      "effets de Cosmogony : freeze, half-time, hats coupes");
+            verifier (s.plugin->groupeEntreCosmo.load() == 1, "mode Entrer : groupe hats vise");
+            j.effets = 0;
+            j.busEntre = droz::boson::aucunRang;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (val ("freeze") < 0.5f && val ("vitesse") == vit0 && ! s.plugin->groupeMuet (1) && s.plugin->groupeEntreCosmo.load() == -1,
+                      "effets eteints : tout revient comme avant");
+            s.plugin->basculerMuetGroupe (2); // percus coupees a la main
+            s.plugin->actionsEffets[0] = (uint8_t) PluginProcessor::ActionEffet::coupePercus;
+            j.effets = 1;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            j.effets = 0;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (s.plugin->groupeMuet (2), "une coupure mise a la main reste apres l'effet");
+            s.plugin->basculerMuetGroupe (2);
+            s.plugin->actionsEffets[0] = (uint8_t) PluginProcessor::ActionEffet::freeze;
+        }
         Banc sans;
         sans.plugin->jeuCosmogony = false;
         sans.plugin->synchroniser();

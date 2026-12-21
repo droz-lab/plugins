@@ -3,6 +3,7 @@
 #include <droz/boson.h>
 #include "Base.h"
 #include "PluginEditor.h"
+#include "Presets.h"
 #include "moteur/Grille.h"
 #include "moteur/Interprete.h"
 
@@ -440,6 +441,64 @@ int main()
         b.composerMaintenant();
         b.lireVue (*vb);
         verifier (empreinte (va->table) != empreinte (vb->table), "bibliotheque : Regenerer quitte la phrase chargee");
+    }
+
+    // Bibliotheque (0.4.2) : une memoire garde la phrase chargee ; une grille Harmonie devient la grille d'Orbiter
+    {
+        PluginProcessor a, b;
+        a.prepareToPlay (48000.0, 256);
+        b.prepareToPlay (48000.0, 256);
+        regler (a, "role", 6.0f);
+        a.composerMaintenant();
+        const auto phrase = a.presetPhrase();
+        droz::biblio::Phrase pa;
+        droz::biblio::lirePhrase (phrase, pa);
+        verifier (b.chargerPresetPhrase (phrase), "memoire phrase : phrase chargee");
+        b.composerMaintenant();
+        b.composerMaintenant();
+        b.garderDans (5);
+        juce::MemoryBlock etat;
+        b.getStateInformation (etat);
+        PluginProcessor c;
+        c.prepareToPlay (48000.0, 256);
+        c.setStateInformation (etat.getData(), (int) etat.getSize());
+        PluginProcessor::Memoire m;
+        verifier (c.lireMemoire (5, m) && ! m.phrase.empty(), "memoire phrase : gardee dans l'etat");
+        c.demander (PluginProcessor::Geste::regenerer);
+        c.composerMaintenant();
+        c.rappeler (5);
+        c.composerMaintenant();
+        c.composerMaintenant();
+        droz::biblio::Phrase pc;
+        droz::biblio::lirePhrase (c.presetPhrase(), pc);
+        verifier (! pa.fonctions.empty() && pc.fonctions == pa.fonctions, "memoire phrase : le rappel rejoue la phrase chargee");
+
+        // Harmonie
+        std::vector<droz::boson::Accord> g (3);
+        g[0].degre = 1; g[0].duree = 16;
+        g[1].degre = 6; g[1].duree = 16;
+        g[2].degre = 4; g[2].duree = 32;
+        droz::biblio::Preset h;
+        h.format = droz::biblio::format::harmonie;
+        h.contenu = droz::biblio::ecrireHarmonie (g);
+        orbiter_presets::charger (a, h);
+        a.composerMaintenant();
+        a.composerMaintenant();
+        auto va = std::make_unique<PluginProcessor::Vue>();
+        a.lireVue (*va);
+        verifier (va->autonome && va->harmonie.nbCases == 3 && std::abs (va->harmonie.cycle - 16.0) < 1.0e-6
+                      && va->harmonie.cases[1].accord.degre == 6,
+                  "harmonie : la grille chargee joue dans Orbiter (autonome)");
+        auto relue = orbiter_presets::fabriquer (a, droz::biblio::sc::harmonie);
+        std::vector<droz::boson::Accord> g2;
+        verifier (relue && droz::biblio::lireHarmonie (relue->contenu, g2) && g2.size() == 3 && g2[2].duree == 32,
+                  "harmonie : la grille d'Orbiter se range");
+        a.demander (PluginProcessor::Geste::grille);
+        a.composerMaintenant();
+        a.composerMaintenant();
+        a.lireVue (*va);
+        verifier (! (va->harmonie.nbCases == 3 && va->harmonie.cases[1].accord.degre == 6 && va->harmonie.cases[2].accord.degre == 4),
+                  "harmonie : Generer revient au generateur");
     }
 
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);

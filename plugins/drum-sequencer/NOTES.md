@@ -68,7 +68,7 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 ## 2026-12-12 : 0.14, le jeu de Cosmogony
 - Zone Boson « jeu » (libs/droz_live jeu.h, segment DrozBosonJeu1, PR commun 245) lue par synchroniser() (fil de l'interface, 30 Hz) : les parametres sont regles comme par la main (setValueNotifyingHost), seulement quand la valeur de Cosmogony change. Premier contact compare aux defauts de Jeu{}.
 - Commande snapshotGarde (garder partout) : rangerMemoire(banque*16+case), banques visibles agrandies si besoin.
-- Pas encore : effets (bits) et mode Entrer ne sont pas lus par le DS.
+- Effets et mode Entrer : lus depuis la 0.19 (voir plus bas).
 
 
 ## 2026-12-12 : 0.15, retours de 14h38
@@ -94,3 +94,7 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 0.20.0 (2026-12-21, fil presets) : étiquettes communes (autoDe dans Presets.h : style, énergie = densité, longueur) à la place des étiquettes libres ; Favoris, Récents, Surprends-moi viennent du navigateur commun (PR #285). La 0.19.0 est celle du fil Cosmogony (#279). publierScenes() (Minuterie 1 s, fil de l'interface) écrit les mémoires dans droz/scenes.h (PR commun #288).
 
 0.18.0 (2026-12-20, fil presets) : pré-écoute branchée (presets::preecoute : état gardé puis rendu), courbes en Motifs › Courbe (courbeVisee = dernière carte touchée, echantillonCourbe / poserCourbe ; extension = dds::Courbe en base64, sinon dessin échantillonné), menu clic droit sur les cartes. Glisser-déposer fourni par le navigateur commun (PR #273). Test : testBibliothequeCourbes.
+
+## 2026-12-21 : 0.19, effets et mode Entrer de Cosmogony
+- suivreJeu -> appliquerEffets (j.effets) a chaque synchronisation (idempotent) : etat desire calcule depuis les bits allumes et actionsEffets (etat « effets_cosmogony », 8 nombres). Ce que Cosmogony a pose est memorise (freezeParCosmo, vitesseAvantCosmo, coupesParCosmo) et seulement cela est rendu ; Cosmogony parti = appliquerEffets (0).
+- Mode Entrer : groupeEntreCosmo (bus 1 -> K+S, 3 -> hats, 4 -> percus), titre du groupe en orange. Idee non faite : gestes par groupe quand un bus est verrouille (le DS n'a qu'un jeu de gestes).
