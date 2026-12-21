@@ -5,6 +5,7 @@
 
 #include "Donnees.h"
 #include "Types.h"
+#include "Roles.h"
 
 #include <algorithm>
 #include <cmath>
@@ -438,9 +439,10 @@ public:
         hauteurs();
         dialogue();
         gestesSurDessin();
+        snareSousLeClap();
+        appliquerRoles();
         mesRegles();
         kickSurLesTemps();
-        snareSousLeClap();
     }
 
 private:
@@ -1342,23 +1344,129 @@ private:
     // la double sur les coups forts du clap, a peine en dessous, pour qu'elle ne disparaisse jamais.
     void snareSousLeClap() noexcept
     {
-        const int ci = kit.clap;
-        if (R.fillsPrototype || ci < 0 || verrou (2) || verrou (ci))
+        int ci = kit.clap;
+        for (int v = 8; v < nbPistes && ci < 0; ++v)
+            if (kit.son[v] != nullptr && std::strcmp (kit.son[v], "rim") == 0)
+                ci = v; // pas de clap (organic house...) : le rim
+        if (R.fillsPrototype || verrou (2))
             return;
         Pas* sn = L (2);
-        const Pas* cl = L (ci);
-        const int n = std::min (lenV (2), lenV (ci));
-        for (int s = 0; s < n; ++s)
+        for (int s = 0; s < lenV (2); ++s)
             if (sn[s].on)
                 return; // la snare joue deja : rien a faire
-        for (int s = 0; s < n; ++s)
-            if (cl[s].on && cl[s].vel >= 70 && libre (2, s))
+        bool posee = false;
+        if (ci >= 0 && ! verrou (ci))
+        {
+            const Pas* cl = L (ci);
+            const int n = std::min (lenV (2), lenV (ci));
+            for (int s = 0; s < n; ++s)
+                if (cl[s].on && cl[s].vel >= 50 && libre (2, s))
+                {
+                    Pas x = cl[s];
+                    x.vel = vel127 (cl[s].vel * 0.9);
+                    x.ajout = false;
+                    sn[s] = x;
+                    posee = true;
+                }
+        }
+        if (! posee) // ni clap ni rim : une snare douce sur les temps pairs
+            for (int s = bt; s < lenV (2); s += 2 * bt)
+                if (libre (2, s))
+                    sn[s] = note (V (2) * 0.75);
+    }
+
+    // 0.17 (Zomban) : la hierarchie des roles. La clave (modele du style ou choisi, ou imposee par Cosmogony) est
+    // jouee par sa piste ; la reponse s'ecarte de ses accents et repond juste apres ; l'accompagnement accentue avec
+    // elle ; kick et snare appuient ses accents. Sans piste « clave », le kick la porte avec la snare (composite).
+    uint32_t masqueClave() const noexcept
+    {
+        if ((R.claveExt[0] | R.claveExt[1]) != 0)
+            return isB && R.claveExt[1] != 0 ? R.claveExt[1] : R.claveExt[0];
+        const int m = R.claveModele > 0 ? R.claveModele : roles::modeleDuStyle (st, R.graine);
+        return roles::masque (m, N, isB ? 1 : 0);
+    }
+
+    void appliquerRoles() noexcept
+    {
+        const double k = R.claveDose;
+        if (R.fillsPrototype || k <= 0.0)
+            return;
+        const uint32_t M = masqueClave();
+        if (M == 0)
+            return;
+        roles::Role ro[maxPistes];
+        roles::resoudre (st, kit.son, R.role, ro);
+        const auto acc = [&] (int s) { return ((M >> (s % N)) & 1u) != 0; };
+        bool porteur = false;
+        for (int v = 0; v < nbPistes; ++v)
+            porteur = porteur || ro[v] == roles::clave;
+        for (int v = 0; v < nbPistes; ++v)
+        {
+            if (verrou (v))
+                continue;
+            Pas* l = L (v);
+            const int n = lenV (v);
+            switch (ro[v])
             {
-                Pas x = cl[s];
-                x.vel = vel127 (cl[s].vel * 0.9);
-                x.ajout = false;
-                sn[s] = x;
+                case roles::clave:
+                    for (int s = 0; s < n; ++s)
+                    {
+                        if (! libre (v, s))
+                            continue;
+                        if (acc (s))
+                        {
+                            if (! l[s].on && hash (seed, v, s, 901) < 0.35 + 0.65 * k)
+                                l[s] = note (V (v) * (0.95 + 0.1 * e));
+                            else if (l[s].on)
+                                l[s].vel = vel127 (std::max<double> (l[s].vel, V (v) * (0.9 + 0.15 * k)));
+                        }
+                        else if (l[s].on)
+                        {
+                            if (hash (seed, v, s, 902) < k)
+                                l[s] = Pas {};
+                            else
+                                l[s].vel = vel127 (l[s].vel * (1.0 - 0.4 * k));
+                        }
+                    }
+                    break;
+                case roles::reponse:
+                {
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on && acc (s) && hash (seed, v, s, 903) < 0.8 * k)
+                            l[s] = Pas {};
+                    for (int s = 0; s < n; ++s)
+                    {
+                        if (! acc (s))
+                            continue;
+                        const int r = acc (s + 2) ? s + 1 : s + 2; // juste apres l'accent, dans le trou
+                        if (r < n && ! acc (r) && libre (v, r) && ! l[r].on && hash (seed, v, s, 904) < 0.5 * k)
+                            l[r] = note (V (v) * (0.6 + 0.15 * e));
+                    }
+                    break;
+                }
+                case roles::accompagnement:
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on)
+                            l[s].vel = vel127 (l[s].vel * (acc (s) ? 1.0 + 0.18 * k : 1.0 - 0.1 * k));
+                    break;
+                case roles::pouls:
+                case roles::backbeat:
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on && acc (s))
+                            l[s].vel = vel127 (l[s].vel * (1.0 + 0.12 * k));
+                    if (ro[v] == roles::pouls && ! porteur)
+                    {
+                        // composite : le kick prend les accents de la clave qui ne tombent ni sur la snare ni a cote
+                        for (int s = 0; s < n; ++s)
+                            if (acc (s) && ! l[s].on && libre (v, s) && ! on (2, s) && ! on (2, s + 1) && ! on (2, s - 1)
+                                && hash (seed, v, s, 905) < 0.45 * k)
+                                l[s] = note (V (v) * 0.9);
+                    }
+                    break;
+                default:
+                    break;
             }
+        }
     }
 
     void kickSurLesTemps() noexcept
@@ -2035,7 +2143,15 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
                 out.origine = Origine::fill;
         }
     }
-    if (vOn && v >= 4 && v < 12)
+    // 0.17 : la piste qui porte la clave ne varie pas (elle tient la phrase), les autres varient autour
+    bool porteClave = false;
+    if (vOn && r.claveDose >= 0.3 && ! r.fillsPrototype && v >= 8)
+    {
+        roles::Role ro[maxPistes];
+        roles::resoudre (st, kit.son, r.role, ro);
+        porteClave = ro[v] == roles::clave;
+    }
+    if (vOn && v >= 4 && v < 12 && ! porteClave)
     {
         const int64_t VS = ! cq.varChangent ? static_cast<int64_t> (r.graine)
                                             : static_cast<int64_t> (r.graine) * 7919 + static_cast<int64_t> (cq.varVerrou >= 0 ? cq.varVerrou : bar / 4) * 131 + 17;

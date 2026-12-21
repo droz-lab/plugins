@@ -10,6 +10,7 @@
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
+#include <droz/clave.h>
 #include <droz/scenes.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
@@ -76,6 +77,7 @@ public:
         minuterieScenes.stopTimer();
         scenesBoson->quitter (instanceBoson);
         pistesBoson.quitter (instanceBoson);
+        clavesBoson.quitter (instanceBoson);
     }
     /** Grille des scenes de Cosmogony : publie les memoires (banques A a P = Galaxies 1 a 16). Fil de l'interface. */
     void publierScenes();
@@ -175,6 +177,23 @@ public:
     // 0.16 : nom de la piste du DAW, pour « Qui ecoute » de Cosmogony (Boson)
     void updateTrackProperties (const TrackProperties& proprietes) override;
     void annoncerPiste();
+    // 0.17 (Zomban) : roles des pistes, clave, swing et placement par groupe (gardes par les memoires)
+    int rolePiste (int v) const noexcept { return v >= 0 && v < dds::maxPistes ? editionsUI.role[v] : 0; }
+    int roleEffectif (int v) const;
+    void reglerRole (int v, int role);
+    int claveModele() const noexcept { return editionsUI.claveModele; }
+    int claveDuStyle() const;
+    void reglerClaveModele (int m);
+    int claveDose() const noexcept { return editionsUI.claveDose == 0 ? 50 : editionsUI.claveDose - 1; }
+    void reglerClaveDose (int pourcent);
+    int swingGroupe (int g) const noexcept { return g >= 0 && g < 4 && editionsUI.swingGroupe[g] != 0 ? editionsUI.swingGroupe[g] - 1 : 0; } // 0 = suit le general
+    void reglerSwingGroupe (int g, int pourcent);
+    int placeGroupe (int g) const noexcept { return g >= 0 && g < 4 ? editionsUI.placeGroupe[g] : 0; }
+    void reglerPlaceGroupe (int g, int ms);
+    uint32_t claveJouee() const; // accents de la mesure A, tels que le moteur les suit
+    bool claveSuivie() const noexcept { return claveDeCosmogony; }
+    void publierClave(); // fil de l'interface (Synchro)
+    std::atomic<bool> suitClaveCosmogony { true };
     /** Pistes libres (12 a 15), hors styles : dessinees a la main ou tirees au de. */
     void ajouterPiste();
     void retirerPiste (int v);
@@ -374,6 +393,10 @@ private:
     // Fil de l'interface
     dds::Editions editionsUI {};
     droz::boson::Pistes pistesBoson;
+    droz::boson::Claves clavesBoson; // 0.17
+    droz::boson::CaseClave* maCaseClave = nullptr;
+    bool claveDeCosmogony = false;
+    juce::uint32 claveVueMs = 0;
     std::unique_ptr<droz::boson::Scenes> scenesBoson = std::make_unique<droz::boson::Scenes>();
     struct Minuterie : juce::Timer
     {
@@ -453,6 +476,8 @@ private:
                 p->synchroniser();
                 if (juce::Time::getMillisecondCounter() - p->pisteAnnonceeMs > 5000)
                     p->annoncerPiste();
+                if (juce::Time::getMillisecondCounter() - p->claveVueMs > 400)
+                    p->publierClave();
             }
         }
     } synchro;
