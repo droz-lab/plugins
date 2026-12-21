@@ -99,6 +99,9 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 | Action, ou choix A/B | `juce::TextButton` (allume = plein orange) |
 | Visuel anime | deriver `droz::ui::Visual` et dessiner dans `draw()` |
 | Lancer un drop | `droz::ui::BoutonDrop` (`droz/bouton_drop.h`) : meme bouton anime dans tous les plugins |
+| Tirer au hasard (un pattern, une partie, un reglage) | `droz::ui::BoutonIcone` avec l'icone `de` (`droz/icones.h`) : le meme de partout, orange au survol |
+| Freeze | `droz::ui::BoutonIcone` avec l'icone `flocon` |
+| Reglages du plugin (taille de la fenetre, preferences) | `droz::ui::BoutonIcone` avec l'icone `engrenage`, en haut a droite |
 
 - Un seul `droz::ui::LookAndFeel` par editeur, pose avec `setLookAndFeel` apres avoir ajoute les controles, retire dans le destructeur.
 - Info-bulle sur chaque controle (un `juce::TooltipWindow` dans l'editeur), double-clic = valeur par defaut.
