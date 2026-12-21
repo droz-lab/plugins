@@ -1671,6 +1671,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                  "toutes les courbes. À 50 %, rien ne change. Gardé dans le projet."));
     suitCosmogony.onChange = [this] { processor.suitEnergie = suitCosmogony.getSelectedItemIndex(); };
     addAndMakeVisible (suitCosmogony);
+    // 0.14 : un Orbiter sur la meme piste
+    suitOrbiterB.setButtonText (T ("Suivre Orbiter"));
+    suitOrbiterB.setToggleState (processor.suitOrbiter.load(), juce::dontSendNotification);
+    suitOrbiterB.setTooltip (T ("Avec un Orbiter sur la même piste : son énergie ouvre ou referme les courbes (à la place de Cosmogony), "
+                                "l'évolution par mesures se cale sur la longueur de sa grille, et ses drops relancent les courbes "
+                                "à l'impact. Orbiter cache alors ses propres courbes. Gardé dans le projet."));
+    suitOrbiterB.onClick = [this] { processor.suitOrbiter = suitOrbiterB.getToggleState(); };
+    addAndMakeVisible (suitOrbiterB);
 
     // v1.0 : cle a molette et tuto.
     boutonReglages.setTooltip (T ("Réglages de Biocycles sur ce poste : affichage, dossiers, export, sortie MIDI."));
@@ -2767,9 +2775,14 @@ void PluginEditor::timerCallback()
         // 0.11 : voyant Boson. Cosmogony la, et ce que Biocycles en fait.
         const bool la = processor.cosmogonyPresent.load();
         const int se = processor.suitEnergie.load();
-        voyantBoson.setRelie (la, se == 0 ? T ("Biocycles ne suit pas son énergie (carte Sortie)")
-                                         : se == 1 ? T ("les courbes suivent l'énergie générale")
-                                                   : T ("les courbes suivent l'énergie du bus ") + juce::String (se - 1));
+        const bool orb = processor.orbiterLie.load();
+        voyantBoson.setRelie (la || orb, orb ? T ("les courbes suivent l'Orbiter de la piste (énergie, grille, drops)")
+                                       : se == 0 ? T ("Biocycles ne suit pas son énergie (carte Sortie)")
+                                       : se == 1 ? T ("les courbes suivent l'énergie générale")
+                                                 : T ("les courbes suivent l'énergie du bus ") + juce::String (se - 1));
+        const auto texteOrb = orb ? T ("Orbiter lié") : T ("Suivre Orbiter");
+        if (suitOrbiterB.getButtonText() != texteOrb)
+            suitOrbiterB.setButtonText (texteOrb);
     }
     // v0.5 : courbes ouvertes, chaine de plugins, Map, grand visuel.
     if (processor.getNbCourbes() != nbCourbesConnu)
@@ -3620,7 +3633,7 @@ void PluginEditor::resized()
                                               &maximum.nom, &maximum.slider, &tilt.nom, &tilt.slider, &lissage.nom, &lissage.slider };
         for (auto* c : forme)
             c->setVisible (tForme);
-        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony })
+        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony, &suitOrbiterB })
             c->setVisible (tSortie);
         for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                                  &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
@@ -3821,8 +3834,10 @@ void PluginEditor::resized()
             auto l2 = lignes.removeFromTop (30);
             nomCosmogony.setBounds (l2.removeFromLeft (90));
             suitCosmogony.setBounds (l2.removeFromLeft (200));
+            l2.removeFromLeft (12);
+            suitOrbiterB.setBounds (l2.removeFromLeft (150));
         }
-        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony })
+        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony, &suitOrbiterB })
             c->toFront (false);
         retirerMapping.setEnabled (processor.getCible (onglet).valide());
         nomDepart.setBounds (ligne.removeFromLeft (50));

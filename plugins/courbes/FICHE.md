@@ -66,6 +66,13 @@ Cosmogony dans le live (Boson), l'énergie choisie ouvre toutes les courbes au-d
 (facteur 0,2 à 1,8 sur la course, lissé) ; à 50 %, rien ne change. Gardé dans le projet, pas dans les ensembles. Sans
 Cosmogony qui publie, rien ne change. Voyant « orbites liees » dans l'en-tete, a gauche du « ? » : orange quand un Cosmogony mene (info-bulle : ce que Biocycles en suit), gris sinon. Biocycles se signale a Cosmogony chaque seconde (liste « Qui ecoute »).
 
+Même ligne, case « Suivre Orbiter » (0.14, cochée par défaut, gardée dans le projet, pas dans les ensembles) : avec un
+Orbiter posé sur la même piste de l'hôte (même nom de piste, zone partagée Liens de libs/droz_live), Biocycles le suit.
+Son énergie ouvre ou referme les courbes à la place de celle de Cosmogony (même facteur 0,2 à 1,8) ; l'évolution
+« toutes les N mesures » se cale sur la longueur de sa grille ; à l'impact d'un drop, toutes les courbes repartent de
+leur seed avec la nouvelle partie. La case devient « Orbiter lié » quand le lien est fait ; le voyant le dit aussi.
+Orbiter cache alors ses propres courbes.
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet pour Courbes ; la chaîne hébergée traite ses notes comme d'habitude.
@@ -90,6 +97,7 @@ Cosmogony qui publie, rien ne change. Voyant « orbites liees » dans l'en-tete,
 - Ancien « Droz Courbes.vst3 » encore installé à côté de « Droz Biocycles.vst3 » : même identifiant, le DAW peut en voir deux ; supprimer l'ancien.
 - Retirer un mapping : clic droit sur l'onglet de la courbe (« Retirer le mapping ») ou bouton « Retirer le mapping » de la carte Sortie CC ; la courbe garde sa forme et repasse en « Aucune cible : Map ». Grisé si la courbe n'a pas de cible.
 - Plugin hébergé chargé ou retiré pendant la lecture : la chaîne est échangée sans attendre côté audio ; au pire un bloc de silence.
+- Orbiter suivi qui disparaît (fermé, muet 2 s) : Biocycles reprend l'énergie de Cosmogony et son propre rythme d'évolution. Impact annoncé puis saut dans le morceau au-delà : la relance est oubliée.
 
 ## Qualite attendue
 
