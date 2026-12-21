@@ -255,6 +255,11 @@ public:
     void courbeAuDe (int i);
     /** La courbe passe en dessin : ses valeurs actuelles sur le cycle deviennent des points (ccSample du prototype). */
     void dessinerCourbe (int i);
+    /** Bibliotheque (Motifs > Courbe) : la courbe i echantillonnee sur le cycle (4 mesures, valeurs 0..1). */
+    std::vector<float> echantillonCourbe (int i);
+    /** Remplace la courbe i, ou l'ajoute si i depasse les courbes existantes (annulable). */
+    bool poserCourbe (int i, const dds::Courbe& c);
+    int courbeVisee = 0; // la derniere carte de courbe touchee (fil de l'interface) : c'est elle que la bibliotheque range ou remplace
     /** Reglages de piste (engrenage) : note MIDI, sortie de la hauteur, solo. */
     enum class ChampPiste { note, sortiePitch, ccPitch, ampPitch, solo, evolue };
     void reglerPiste (int v, ChampPiste champ, int valeur);
