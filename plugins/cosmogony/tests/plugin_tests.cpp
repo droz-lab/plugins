@@ -40,6 +40,22 @@ int main()
     p.prepareToPlay (48000.0, 512);
     blocs (p, 2);
 
+    { // Program Change : programme = case (meme Galaxy : armee tout de suite) ; Bank Select vers une autre Galaxy = demande
+        p.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 5 });
+        blocs (p, 1);
+        juce::MidiBuffer m;
+        m.addEvent (juce::MidiMessage::programChange (1, 5), 0);
+        blocs (p, 1, &m);
+        verifier (p.snapshotArme.load() == 5 || p.snapshotCourant.load() == 5, "program change : case 6 rappelee");
+        juce::MidiBuffer m2;
+        m2.addEvent (juce::MidiMessage::controllerEvent (1, 0, 3), 0);
+        m2.addEvent (juce::MidiMessage::programChange (1, 2), 1);
+        blocs (p, 1, &m2);
+        verifier (p.galaxieDemandee.load() == 3 && p.caseDemandee.load() == 2, "program change : Galaxy 4 demandee, case 3 en attente");
+        p.galaxieDemandee = -1;
+        p.caseDemandee = -1;
+        p.galaxiePC = -1;
+    }
     { // Note 36 = drop (transport arrete : la montee part tout de suite)
         juce::MidiBuffer m;
         m.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 0);
@@ -514,6 +530,26 @@ int main()
             contenu->journalVue().setVisible (true);
             capturer (*ed, "cosmogony-0.4-journal.png");
             contenu->journalVue().setVisible (false);
+
+            // 21/12 : grille des scenes (memoires publiees par les ecouteurs)
+            droz::boson::Scenes zone;
+            auto m1 = std::make_unique<droz::boson::MemoiresPubliees>();
+            const int gal = p.galaxieCourante();
+            m1->poser (gal, 0, true, "Intro");
+            m1->poser (gal, 1, true, "Montée");
+            m1->poser (gal, 4, true, "Drop");
+            auto m2 = std::make_unique<droz::boson::MemoiresPubliees>();
+            m2->poser (gal, 0, true, "Nappe");
+            m2->poser (gal, 4, true, "Arp vif");
+            zone.publier (inst, droz::boson::Source::orbiter, *m1, (uint64_t) juce::Time::getMillisecondCounter());
+            zone.publier (inst2, droz::boson::Source::orbiter, *m2, (uint64_t) juce::Time::getMillisecondCounter());
+            auto& ps = contenu->scenesVue();
+            ps.setVisible (true);
+            verifier (ps.caseSous ({ ps.getWidth() - 40, 110 }).second == 15, "scenes : la derniere colonne est la case 16");
+            capturer (*ed, "cosmogony-scenes.png");
+            ps.setVisible (false);
+            zone.quitter (inst);
+            zone.quitter (inst2);
         }
         ed.reset();
         p.generauxOuverts = false;

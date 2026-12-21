@@ -148,6 +148,7 @@ PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "ETAT", createLayout())
 {
+    startTimer (50); // Galaxy demandee par Program Change
     energie = apvts.getRawParameterValue ("energie");
     const char* ids[7] = { "tonique", "mode", "transposition", "quantification", "montee", "respiration", "intensite" };
     for (int i = 0; i < 7; ++i)
@@ -319,8 +320,21 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
         reglerDepuisOsc (nom.toRawUTF8(), (float) entier);
 }
 
+void PluginProcessor::timerCallback()
+{
+    const int g = galaxieDemandee.exchange (-1);
+    if (g < 0)
+        return;
+    const int c = caseDemandee.exchange (-1);
+    if (g < (int) galaxies.size() && g != galaxieActive.load())
+        changerGalaxie (g);
+    if (c >= 0)
+        envoyer ({ Ordre::armerSnapshot, (int8_t) c });
+}
+
 PluginProcessor::~PluginProcessor()
 {
+    stopTimer();
     recepteur.arreter();
     *vivant = false;
     lien.quitterMeneur (instance);
@@ -815,6 +829,28 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 }
                 classesSaisie = 0;
                 basseSaisie = 127;
+            }
+            continue;
+        }
+        // Scenes par Program Change : Bank Select (CC 0) = Galaxy, programme = case.
+        if (msg.isController() && msg.getControllerNumber() == 0)
+        {
+            galaxiePC.store (juce::jlimit (0, maxGalaxies - 1, msg.getControllerValue()));
+            continue;
+        }
+        if (msg.isProgramChange())
+        {
+            const int c = msg.getProgramChangeNumber() % cosmo::nbSnapshots;
+            const int g = galaxiePC.load();
+            if (g >= 0 && g != galaxieActive.load())
+            {
+                caseDemandee.store (c);
+                galaxieDemandee.store (g); // le fil de l'interface change de Galaxy, puis arme la case
+            }
+            else
+            {
+                moteur.armerSnapshot (c);
+                lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, galaxieActive.load(), c, 0.0));
             }
             continue;
         }
