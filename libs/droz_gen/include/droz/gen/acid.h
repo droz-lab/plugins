@@ -286,11 +286,13 @@ struct StatsAcid
     std::array<std::array<double, 15>, 15> suite {}; // pas precedent (-7..7) -> pas suivant (-7..7)
     std::array<double, 15> depart {};
     int motifs = 0;
+    bool octaveLibre = false; // Squelch, Acid trance : les sauts d'octave sont le style
 };
 
 inline StatsAcid statsAcid (FamilleAcid f)
 {
     StatsAcid st;
+    st.octaveLibre = f == FamilleAcid::squelch || f == FamilleAcid::acidTrance;
     int notes = 0;
     for (const auto& e : corpusAcid)
     {
@@ -342,6 +344,79 @@ struct DemandeAcid
     uint64_t graine = 1;
 };
 
+/** Les regles d'une bonne ligne acid (guides de production, voir la fiche d'Orbiter), appliquees apres le tirage :
+    1. une cellule qui revient : chaque demi-mesure (8 pas) reprend la premiere, une seule note changee, sur un pas faible ;
+    2. 3 a 4 accents par mesure, en contretemps, jamais sur les temps 2, 3 et 4 (la place du kick) ;
+    3. des slides la ou ils s'entendent (une quinte, une octave), 1 a 4 par mesure, jamais vers un silence ;
+    4. la ligne tient dans une octave environ : au plus 3 sauts d'octave par mesure (sauf Squelch et Acid trance, qui en
+       vivent). */
+inline void reglesAcid (std::vector<PasAcid>& r, const StatsAcid& st, uint64_t graine)
+{
+    const int n = (int) r.size();
+    const auto t = [&] (uint64_t a, uint64_t b) { return tirage (graine ^ 0xAC1Dull, a, b); };
+    (void) st;
+    // 1. la cellule : la 2e demi-mesure (et la 2e mesure) reprend la premiere, une note faible changee
+    for (int s = 8; s < n; ++s)
+        r[(size_t) s] = r[(size_t) (s % 8)];
+    for (int moitie = 1; moitie * 8 < n; ++moitie)
+    {
+        const int base = moitie * 8;
+        static constexpr int faibles[4] = { 3, 5, 6, 7 };
+        const int k = base + faibles[(int) (t (11, (uint64_t) moitie) * 4.0) % 4];
+        auto& p = r[(size_t) k];
+        const double x = t (12, (uint64_t) moitie);
+        if (! p.note) { p.note = true; p.pas = 0; }
+        else if (x < 0.4) p.pas += (t (13, (uint64_t) moitie) < 0.5 ? 2 : -1);
+        else if (x < 0.7) p.octave = p.octave == 0 ? 1 : 0;
+        else p.note = false;
+    }
+    for (int m = 0; m * 16 < n; ++m)
+    {
+        const int a = m * 16, b = std::min (n, a + 16);
+        // 2. accents : pas sur les temps 2, 3, 4 ; 3 a 4 par mesure, en contretemps
+        for (int s = a; s < b; ++s)
+            if (((s - a) % 4) == 0 && s != a)
+                r[(size_t) s].accent = false;
+        int accents = 0;
+        for (int s = a; s < b; ++s) accents += r[(size_t) s].note && r[(size_t) s].accent;
+        static constexpr int ordreRetrait[] = { 0, 6, 14, 10, 1, 5, 9, 13, 3, 7, 11, 15, 2 };
+        for (int i : ordreRetrait)
+            if (accents > 4 && a + i < b && r[(size_t) (a + i)].accent && i != 0) { r[(size_t) (a + i)].accent = false; --accents; }
+        static constexpr int ordreAjout[] = { 2, 10, 14, 6, 3, 11, 7, 15 };
+        for (int i : ordreAjout)
+            if (accents < 3 && a + i < b && r[(size_t) (a + i)].note && ! r[(size_t) (a + i)].accent) { r[(size_t) (a + i)].accent = true; ++accents; }
+        // 3. slides : vers une note, sur un intervalle qui s'entend, 1 a 4
+        int slides = 0;
+        for (int s = a; s < b; ++s)
+        {
+            auto& p = r[(size_t) s];
+            const auto& q = r[(size_t) ((s + 1) % n)];
+            if (! p.slide) continue;
+            const int ecart = std::abs ((q.pas + 7 * q.octave) - (p.pas + 7 * p.octave));
+            if (! q.note || (ecart < 3 && t (14, (uint64_t) s) < 0.7) || slides >= 4)
+                p.slide = false;
+            else
+                ++slides;
+        }
+        for (int s = a; s < b && slides == 0; ++s)
+        {
+            auto& p = r[(size_t) s];
+            const auto& q = r[(size_t) ((s + 1) % n)];
+            if (p.note && q.note && std::abs ((q.pas + 7 * q.octave) - (p.pas + 7 * p.octave)) >= 4) { p.slide = true; ++slides; }
+        }
+        // 4. une octave environ
+        int sauts = 0;
+        for (int s = a; s < b; ++s)
+        {
+            auto& p = r[(size_t) s];
+            if (! p.note) continue;
+            p.pas = std::clamp (p.pas, -4, 9);
+            if (p.octave != 0 && ++sauts > 3 && ! st.octaveLibre)
+                p.octave = 0;
+        }
+    }
+}
+
 /** Une ligne neuve qui ressemble au corpus. Le premier pas joue toujours (la ligne se reconnait sur le temps). */
 inline std::vector<PasAcid> acid (const DemandeAcid& d)
 {
@@ -352,11 +427,12 @@ inline std::vector<PasAcid> acid (const DemandeAcid& d)
     const double kS = dose (std::clamp (d.silences, 0.0, 1.0)), kA = dose (std::clamp (d.accents, 0.0, 1.0)),
                  kL = dose (std::clamp (d.slides, 0.0, 1.0));
     int prec = 7; // la fondamentale
+    const uint64_t graine = hacher (d.graine ^ (0xFA41ull * (uint64_t) (1 + (int) d.famille))); // chaque famille sa ligne
     for (int s = 0; s < n; ++s)
     {
         const int place = s % 16;
         auto& p = r[(size_t) s];
-        const auto t = [&] (uint64_t a) { return tirage (d.graine, (uint64_t) s, a); };
+        const auto t = [&] (uint64_t a) { return tirage (graine, (uint64_t) s, a); };
         const double pSilence = std::min (0.92, st.silence[(size_t) place] * kS + (kS > 1.0 ? (kS - 1.0) * 0.12 : 0.0));
         // le premier pas joue, sauf dans une famille qui laisse le temps au kick (psy : silence sur le temps)
         const bool premierJoue = st.silence[0] < 0.5;
@@ -390,10 +466,7 @@ inline std::vector<PasAcid> acid (const DemandeAcid& d)
         p.accent = t (4) < std::min (0.95, st.accent[(size_t) place] * kA) || (s == 0 && kA > 0.0);
         p.slide = t (5) < std::min (0.9, st.slide * kL);
     }
-    // un slide ne se lie qu'a une note qui suit tout de suite
-    for (int s = 0; s < n; ++s)
-        if (r[(size_t) s].slide && ! r[(size_t) ((s + 1) % n)].note)
-            r[(size_t) s].slide = false;
+    reglesAcid (r, st, graine);
     return r;
 }
 

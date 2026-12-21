@@ -147,6 +147,35 @@ int main()
         VERIFIE (! ev.empty() && ev.back().debut < 16.0);
     }
 
+    // Regles d'une bonne ligne : 3 a 4 accents par mesure, aucun sur les temps 2 3 4, la demi-mesure revient
+    for (int f = 0; f < g::nbFamillesAcid; ++f)
+        for (uint64_t s = 1; s <= 40; ++s)
+        {
+            g::DemandeAcid x;
+            x.graine = s;
+            x.famille = (g::FamilleAcid) f;
+            x.pas = 32;
+            const auto l = g::acid (x);
+            for (int m = 0; m < 2; ++m)
+            {
+                int acc = 0, pareils = 0, slides = 0;
+                for (int k = 0; k < 16; ++k)
+                {
+                    const auto& p = l[(size_t) (m * 16 + k)];
+                    acc += p.note && p.accent;
+                    slides += p.slide;
+                    if (k % 4 == 0 && k != 0)
+                        VERIFIE (! p.accent);
+                    if (p.slide)
+                        VERIFIE (l[(size_t) ((m * 16 + k + 1) % 32)].note);
+                }
+                for (int k = 0; k < 8; ++k)
+                    pareils += l[(size_t) (m * 16 + k)].note == l[(size_t) (m * 16 + k + 8)].note && l[(size_t) (m * 16 + k)].pas == l[(size_t) (m * 16 + k + 8)].pas;
+                VERIFIE (acc <= 5 && slides <= 4);
+                VERIFIE (pareils >= 6); // une note changee par demi-mesure
+            }
+        }
+
     // Ear candy
     {
         g::DemandeRare d;
