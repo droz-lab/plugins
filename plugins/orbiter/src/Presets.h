@@ -155,6 +155,22 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
+    if (sc == bi::sc::harmonie)
+    {
+        const auto g = proc.grilleActuelle();
+        if (g.empty())
+            return std::nullopt;
+        int seiziemes = 0;
+        for (const auto& a : g)
+            seiziemes += a.duree;
+        p.type = bi::Type::motifs;
+        p.format = bi::format::harmonie;
+        p.contenu = bi::ecrireHarmonie (g);
+        const int mesures = juce::jmax (1, juce::roundToInt (seiziemes / 16.0));
+        p.nom = ("Grille Orbiter " + juce::String (mesures) + " mesures").toStdString();
+        p.etiquettes = { std::to_string (mesures) + " mesures", texteParam (proc, "grille_gamme").toLowerCase().toStdString() };
+        return p;
+    }
     if (sc == bi::sc::role)
     {
         p.type = bi::Type::reglages;
