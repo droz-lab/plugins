@@ -41,3 +41,12 @@ add_test(NAME ${dossier}_plugin COMMAND ${cible}_plugin_tests)
 if(MSVC)
   target_link_options(${cible}_plugin_tests PRIVATE "/STACK:8388608")
 endif()
+
+# ESSAI TEMPORAIRE (21/12, branche de debug, ne pas fusionner) : Orbiter + Biocycles charges ensemble sur la meme piste.
+if(TARGET DrozCourbes)
+  add_executable(orbiter_hote_lien "${dir}/tests/hote_lien.cpp")
+  target_link_libraries(orbiter_hote_lien PRIVATE juce::juce_audio_processors juce::juce_gui_basics droz::live)
+  target_compile_definitions(orbiter_hote_lien PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+  add_test(NAME orbiter_hote_lien COMMAND orbiter_hote_lien "${CMAKE_BINARY_DIR}/Orbiter_artefacts/Release/VST3/Droz Orbiter.vst3" "${CMAKE_BINARY_DIR}/DrozCourbes_artefacts/Release/VST3/Droz Biocycles.vst3")
+  set_tests_properties(orbiter_hote_lien PROPERTIES TIMEOUT 120)
+endif()
