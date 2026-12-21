@@ -125,6 +125,33 @@ inline void markov (Idee& idee, uint64_t graine, double temperature = 0.6)
 }
 
 /** Remplit la table jouee pour le cycle numero `cycleNo` (l'evolution en depend : forme A A B A sur 4 cycles). */
+/** 21/12 (Zomban) : mode Gamme d'Orbiter : chaque note hors de la gamme (passage chromatique, accord emprunte,
+    ornement) descend ou monte vers la note de gamme la plus proche (a egalite : celle du dessous). */
+inline void rangerDansLaGamme (Table& t, const Harmonie& h) noexcept
+{
+    if (h.masque == 0)
+        return;
+    for (int i = 0; i < t.nb; ++i)
+    {
+        auto& n = t.notes[(size_t) i];
+        if (n.hauteur < 0 || h.dansGamme (((n.hauteur % 12) + 12) % 12))
+            continue;
+        for (int d = 1; d < 12; ++d)
+        {
+            if (n.hauteur - d >= 0 && h.dansGamme ((((n.hauteur - d) % 12) + 12) % 12))
+            {
+                n.hauteur = (int16_t) (n.hauteur - d);
+                break;
+            }
+            if (n.hauteur + d <= 127 && h.dansGamme ((((n.hauteur + d) % 12) + 12) % 12))
+            {
+                n.hauteur = (int16_t) (n.hauteur + d);
+                break;
+            }
+        }
+    }
+}
+
 inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint32_t cycleNo, Table& out) noexcept
 {
     out.nb = 0;

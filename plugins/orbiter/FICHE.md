@@ -69,6 +69,10 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
 ## Reglages en facade
 
 Quatre onglets (accord de Zomban, 12/12) : Jeu, Courbes, Mémoires, Sortie. Huit réglages au plus par page.
+21/12 (Zomban) : la page Sortie s'ouvre par l'engrenage en haut à droite, avec la taille de la fenêtre (75, 100,
+125, 150 %) ; Capturer est dans le menu du bouton Bibliothèque ; Ctrl+Z annule un réglage, Ctrl+Y (ou Ctrl+Maj+Z) le
+refait ; Freeze porte le flocon, et tout ce qui tire au hasard (dés, Régénérer, Générer) porte le dé commun
+(`droz/icones.h`).
 
 Page Jeu :
 
@@ -115,6 +119,12 @@ Tiroir Vie (bouton Détail) : `vie_silences` (50 %), `vie_ornements` (30 %), `vi
 Tiroir Grille (en-tête, à côté de Grille : Suit Cosmogony / Autonome) : `grille_style` (12 styles de Compost, Electro),
 Générer, `grille_mesures` (1-16, 4), `grille_7e`, `grille_surprise` (50 %), `grille_tonique` (La), `grille_gamme` (25 modes,
 mineur), `grille_macros` (oui). Bouton Gamme / Chromatique : le rouleau montre les notes de la gamme ou les 12.
+21/12 (Zomban) : en mode Gamme, Orbiter ne JOUE aussi que les notes de la gamme (locale ou de Cosmogony) : une note
+hors gamme (passage chromatique, emprunt, ornement) glisse vers la note de gamme la plus proche (celle du dessous à
+égalité). Chromatique : tout passe. Cases au-dessus du rouleau : clic = menu de la case (les 7 degrés, Emprunts bIII
+bVI bVII bII #IV, Couleur, Septième, Couper en deux en demi-mesures, Joindre à la suivante, Revenir à la grille
+générée). Une case changée à la main fait de la grille celle d'Orbiter (Autonome, dans la tonalité qui jouait) ; elle
+est gardée dans le projet (`grille_main` dans l'état).
 
 Aussi sur la page Jeu : `energie_fixe` (énergie quand la source est Fixe ou sans Cosmogony, 60 %), `kick` (Ignore,
 Suit, Évite : sub et basse face au kick du Drum Sequencer, montré seulement pour eux), `freeze`. Boutons : Régénérer, Muter, Revenir (10

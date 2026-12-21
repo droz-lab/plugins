@@ -133,6 +133,9 @@ public:
     droz::biblio::Cadenas cadenas;
     /** Motifs > Harmonie : la grille d'Orbiter prend cette grille (en degres) et passe en autonome ; Generer revient au generateur. */
     bool chargerGrille (const std::vector<droz::boson::Accord>& grille);
+    /** 21/12 : grille retouchee a la main (cases au-dessus du rouleau) ; Revenir = la grille generee. */
+    void oublierGrille();
+    bool grilleALaMain() const;
     /** La grille qui joue (celle d'Orbiter ou de Cosmogony), en degres, pour la ranger. */
     std::vector<droz::boson::Accord> grilleActuelle() const;
 
