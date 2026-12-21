@@ -45,7 +45,12 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
   Program Change et CC de sélecteur à la bascule d'une mémoire (Analog Lab V : Bank MSB = playlist, Bank LSB = song,
   Program = preset ; Vital : CC vers un sélecteur d'instruments de Bitwig).
 - Sortie audio : stéréo, silencieuse sauf Écoute (petite synthèse d'esquisse, saturation douce tanh).
-- Boson en retour : présence (Qui écoute). Ligne d'annuaire et partie jouée : zone pistes, PR commun à venir.
+- Boson en retour : présence (Qui écoute), nom de la piste (zone Pistes).
+- Lien Biocycles (0.5) : un Biocycles posé sur la même piste de l'hôte (même nom de piste) se lie tout seul. Orbiter
+  lui donne, par la zone partagée Liens (libs/droz_live liens.h), l'énergie qu'il joue, la longueur de sa grille et
+  ses drops (phase et position de l'impact). Lié : bouton « Biocycles lié » dans l'en-tête, l'onglet Courbes se
+  cache et les courbes d'Orbiter n'envoient plus de CC (Biocycles fait ce travail). Menu du bouton : « Garder les
+  courbes d'Orbiter » (onglet et CC reviennent, gardé dans le projet). Biocycles fermé ou muet depuis 2 s : délié.
 - Latence nulle. Calé au tempo : ne joue que quand l'hôte joue.
 
 ## Reglages en facade
@@ -128,6 +133,8 @@ Notes de commande (canal des commandes) : 48 Régénérer, 49 Muter, 50 Revenir,
 - Automation rapide de Vie ou d'Octave : appliquée au pas suivant, jamais au milieu d'une note.
 - 44,1 à 192 kHz, blocs de 16 à 2048 : mêmes notes aux mêmes dates.
 - Plusieurs générateurs sur le même rôle : chacun sa graine (identifiant d'instance), pas de doublon forcé.
+- Lien Biocycles : deux pistes au même nom se lient par erreur (renommer une piste suffit) ; hôte qui ne donne pas le
+  nom de piste (updateTrackProperties) : pas de lien, les courbes d'Orbiter jouent comme avant.
 
 ## Qualite attendue
 

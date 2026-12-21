@@ -213,6 +213,66 @@ int main()
         a.setPlayHead (nullptr);
     }
 
+    { // 0.5 : lien avec un Biocycles de la meme piste (zone Liens, retrouve par le nom de piste)
+        namespace bo = droz::boson;
+        auto p = std::make_unique<PluginProcessor>();
+        p->prepareToPlay (48000.0, 256);
+        const auto nom = "Essai lien " + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64());
+        juce::AudioProcessor::TrackProperties tp;
+        tp.name = nom;
+        p->updateTrackProperties (tp);
+        regler (*p, "energie_source", 2.0f); // Fixe
+        regler (*p, "energie_fixe", 80.0f);
+        regler (*p, "c1_dose", 50.0f);
+        p->composerMaintenant();
+        p->entretenirLien();
+        bo::Pistes pistes;
+        bo::Liens liens;
+        const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+        auto* c = liens.meneurDeLaPiste (pistes, bo::Source::orbiter, nom.toRawUTF8(), ms);
+        verifier (c != nullptr, "lien : Biocycles retrouve l'Orbiter de sa piste");
+        if (c != nullptr)
+        {
+            verifier (std::abs (c->energie.load() - 0.8f) < 1.0e-4f && c->cycleNoires.load() > 0.0f, "lien : energie et grille d'Orbiter publiees");
+            // l'atelier entretient aussi le lien en parallele : on laisse au lien le temps de se poser
+            const auto attendre = [&] (bool lie)
+            {
+                for (int k = 0; k < 100 && (p->biocyclesLie.load() != lie); ++k)
+                {
+                    p->entretenirLien();
+                    juce::Thread::sleep (10);
+                }
+                juce::Thread::sleep (60);
+                return p->biocyclesLie.load() == lie;
+            };
+            const auto compterCc = [&]
+            {
+                juce::AudioBuffer<float> buf (2, 256);
+                juce::MidiBuffer m;
+                int n = 0;
+                for (int k = 0; k < 4; ++k)
+                {
+                    m.clear();
+                    p->processBlock (buf, m);
+                    for (const auto ev : m)
+                        n += ev.getMessage().isController() ? 1 : 0;
+                }
+                return n;
+            };
+            verifier (! p->biocyclesLie.load() && compterCc() > 0, "lien : sans Biocycles, les courbes d'Orbiter envoient leurs CC");
+            c->suiveur.store (0xB10ull);
+            c->vuSuiveurMs.store ((uint64_t) juce::Time::getMillisecondCounter() + 1);
+            verifier (attendre (true) && p->courbesCoupees(), "lien : Biocycles qui signe = lie");
+            regler (*p, "c1_base", 30.0f); // une courbe qui bougerait
+            verifier (compterCc() == 0, "lien : courbes d'Orbiter muettes");
+            p->garderCourbes = true;
+            regler (*p, "c1_base", 90.0f);
+            verifier (compterCc() > 0, "lien : Garder les courbes d'Orbiter les rallume");
+            c->vuSuiveurMs.store (1);
+            verifier (attendre (false), "lien : Biocycles parti = delie");
+        }
+    }
+
     { // Cosmogony vu : son pouls est date avec getMillisecondCounter (+1) ; Orbiter doit lire la meme horloge
         droz::boson::Lien lien;
         const uint64_t instance = 0x0B17E2u;
@@ -386,6 +446,40 @@ int main()
                 pe->ouvrirTiroir (vu.tiroir);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
             juce::File f (juce::String (dossier) + "/orbiter-04-" + vu.nom + ".png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
+        }
+    }
+
+    if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
+    {
+        // 0.5 : Biocycles lie sur la piste (bouton dans l'en-tete, onglet Courbes cache)
+        namespace bo = droz::boson;
+        PluginProcessor a;
+        a.prepareToPlay (48000.0, 512);
+        const juce::String nom ("Capture lien");
+        juce::AudioProcessor::TrackProperties tp;
+        tp.name = nom;
+        a.updateTrackProperties (tp);
+        regler (a, "role", 1.0f);
+        a.composerMaintenant();
+        a.entretenirLien();
+        bo::Pistes pistes;
+        bo::Liens liens;
+        if (auto* c = liens.meneurDeLaPiste (pistes, bo::Source::orbiter, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter() + 1))
+        {
+            c->suiveur.store (0xB10ull);
+            c->vuSuiveurMs.store ((uint64_t) juce::Time::getMillisecondCounter() + 1);
+            for (int k = 0; k < 50 && ! a.biocyclesLie.load(); ++k)
+            {
+                a.entretenirLien();
+                juce::Thread::sleep (5);
+            }
+            std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
+            ed->setSize (1000, 760);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f (juce::String (dossier) + "/orbiter-05-biocycles-lie.png");
             f.deleteFile();
             juce::FileOutputStream out (f);
             juce::PNGImageFormat().writeImageToStream (img, out);
