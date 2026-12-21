@@ -122,6 +122,12 @@ Réglages propres au rôle (0.4), montrés dans le cadre Idée selon le rôle (�
 
 Jeux de basse en doubles croches écrits par Orbiter (au bout de la liste) : Roulante 16e, Galop 16e, Off-beat 16e.
 
+Clave (0.9, Zomban 21/12) : `clave` (50 %), dans les réglages du rôle pour le sub, la basse, l'arpège, l'acid et les percs
+synthé. Orbiter lit la clave du morceau publiée par Boson (zone DrozBosonClave1 : celle qu'impose Cosmogony, sinon
+celle du Drum Sequencer). Jusqu'à 50 % : les notes posées sur un accent de la clave jouent plus fort (jusqu'à +28 de
+vélocité), les autres un peu plus doux (jusqu'à -14). Au-delà de 50 % : les notes de sub, de basse et d'acid à un pas
+d'un accent libre viennent s'y poser, note par note, de façon déterministe (100 % : toutes). 0 : la clave est ignorée.
+
 Tiroir Vie (bouton Détail) : `vie_silences` (50 %), `vie_ornements` (30 %), `vie_tonales` (50 %), `vie_rythme` (20 %),
 `vie_velocite` (30 %), `vie_humain` (0), `vie_longueur` (0), `vie_evolution` (Aucune, 2, 4, 8 cycles ; 4), `vie_memoire`
 (0 : variations neuves ; haut : elles reviennent). Chaque dose est multipliée par le potard Vie.
@@ -180,6 +186,8 @@ Notes de commande (canal des commandes) : 48 Régénérer, 49 Muter, 50 Revenir,
 
 ## Cas limites
 
+- Pas de clave (aucun Drum Sequencer ni Cosmogony qui la publie, ou DS arrêté depuis plus de 2 s) : la partie
+  joue comme sans le réglage Clave.
 - Pas de Cosmogony : grille locale (I-VI-III-VII en la mineur, une mesure par accord), voyant éteint, tout joue.
 - Cosmogony change de grille ou de tonalité : l'idée est ré-réalisée, bascule à la quantification, notes off
   propres. Grille vide (0 pas) : le rôle tient l'accord de la tonique.

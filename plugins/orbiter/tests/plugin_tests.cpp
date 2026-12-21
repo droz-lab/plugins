@@ -972,6 +972,57 @@ int main()
         e2.releaseResources();
     }
 
+    // 0.9 : la clave du morceau (publiee par un Drum Sequencer) appuie les accents de la basse
+    {
+        droz::boson::Claves zone;
+        const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+        const uint64_t moi = 0xC1A7E0000000ull + (uint64_t) (ms & 0xffff);
+        auto* c = zone.prendre (moi, ms);
+        droz::boson::Clave k;
+        k.source = droz::boson::Source::drumSequencer;
+        k.pas = 16;
+        k.mesures = 1;
+        k.accents[0] = (1u << 0) | (1u << 3) | (1u << 6) | (1u << 10) | (1u << 12); // 3-3-4-2-4 (son)
+        if (c != nullptr)
+            droz::boson::Claves::ecrire (*c, k, ms);
+        const auto forces = [&] (float dose, int& surAccent, int& horsAccent, int& nbAccent, int& nbHors) {
+            PluginProcessor p;
+            p.prepareToPlay (48000.0, 512);
+            regler (p, "grille_source", 1.0f);
+            regler (p, "role", 1.0f); // basse
+            regler (p, "vie", 0.0f);
+            regler (p, "subdivision", 3.0f); // doubles croches : une note sur chaque pas
+            regler (p, "clave", dose);
+            p.composerMaintenant();
+            p.composerMaintenant();
+            auto v = std::make_unique<PluginProcessor::Vue>();
+            p.lireVue (*v);
+            surAccent = horsAccent = nbAccent = nbHors = 0;
+            for (int i = 0; i < v->table.nb; ++i)
+            {
+                const auto& n = v->table.notes[(size_t) i];
+                const double s = n.debut / 0.25;
+                const auto r = (int64_t) std::llround (s);
+                if (std::abs (s - (double) r) > 0.05 || n.hauteur < 0)
+                    continue;
+                if (k.accent (r)) { surAccent += n.force; ++nbAccent; }
+                else { horsAccent += n.force; ++nbHors; }
+            }
+            const bool suit = p.suitUneClave();
+            p.releaseResources();
+            return suit;
+        };
+        int sa0, ha0, na0, nh0, sa, ha, na, nh;
+        forces (0.0f, sa0, ha0, na0, nh0);
+        const bool suit = forces (50.0f, sa, ha, na, nh);
+        const double ecartSans = na0 > 0 && nh0 > 0 ? (double) sa0 / na0 - (double) ha0 / nh0 : 0.0;
+        const double ecartAvec = na > 0 && nh > 0 ? (double) sa / na - (double) ha / nh : 0.0;
+        std::printf ("     clave : ecart de velocite accents/autres %.1f sans, %.1f avec (%d/%d notes)\n", ecartSans, ecartAvec, na, nh);
+        verifier (c == nullptr || (suit && ecartAvec > ecartSans + 15.0), "clave : la basse appuie les accents de la clave du morceau");
+        if (c != nullptr)
+            zone.quitter (moi);
+    }
+
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
     return echecs == 0 ? 0 : 1;
 }
