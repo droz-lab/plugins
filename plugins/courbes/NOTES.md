@@ -278,4 +278,5 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   Les fichiers .courbes et le menu Ensembles disparaissent (aucun ensemble enregistré chez Zomban : rien à convertir).
   Courbe et Faisceau au format neutre droz-courbe-1, Évolution = paramètres p_/intensite/evol_/poids_/eco_, chaîne = Hote::versArbre.
 
+- 0.13.2 (2026-12-21, fil presets) : publierScenes() (minuteur, toutes les secondes) écrit les mémoires dans droz/scenes.h (PR commun #288) ; nom = nombre de courbes.
 - 0.13.1 (2026-12-20, fil presets) : pré-écoute branchée (presets::preecoute, commun #273), sauf Sons (chaîne hébergée trop lourde à recharger).

@@ -4,6 +4,7 @@
 #include <droz/dsp.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
 #include <droz/mappeur.h>
 
 #include "Courbe.h"
@@ -363,6 +364,19 @@ private:
         droz::boson::Pistes zone;
         uint64_t instance;
     } nomPiste { instanceBoson };
+    // Grille des scenes de Cosmogony (21/12) : les memoires publiees chaque seconde (minuteur). Liberees a la destruction.
+    struct ScenesPubliees
+    {
+        explicit ScenesPubliees (uint64_t i) : instance (i) {}
+        ~ScenesPubliees() { zone->quitter (instance); }
+        std::unique_ptr<droz::boson::Scenes> zone = std::make_unique<droz::boson::Scenes>();
+        uint64_t instance;
+    } scenesPubliees { instanceBoson };
+public:
+    /** Publie les memoires pour la grille des scenes de Cosmogony (fil de l'interface). */
+    void publierScenes();
+    uint64_t instancePresence() const noexcept { return instanceBoson; }
+private:
     droz::Smoother facteurCosmo;
     std::array<std::array<std::atomic<float>*, nombreChamps>, nombreOnglets> pOnglet {};
     float lire (int onglet, int champ) const noexcept { return pOnglet[static_cast<size_t> (onglet)][static_cast<size_t> (champ)]->load(); }
