@@ -16,9 +16,9 @@ const juce::Rectangle<int> zoneSequence { gaucheX, 92, gaucheW, 116 };
 const juce::Rectangle<int> zoneGrille { gaucheX, 250, gaucheW, 434 };
 // 0.16 (Zomban) : plus d'onglets. Colonne de droite : RND + Drop, Memoires (avec swing et humain), Jeu, Gestes.
 const juce::Rectangle<int> zoneMutation { droiteX, 92, droiteW, 176 };
-const juce::Rectangle<int> zoneMemoires { droiteX, 276, droiteW, 262 };
-const juce::Rectangle<int> zoneJeu { droiteX, 546, droiteW, 150 };
-const juce::Rectangle<int> zoneGestes { droiteX, 704, droiteW, 210 };
+const juce::Rectangle<int> zoneMemoires { droiteX, 276, droiteW, 248 };
+const juce::Rectangle<int> zoneJeu { droiteX, 532, droiteW, 178 };
+const juce::Rectangle<int> zoneGestes { droiteX, 718, droiteW, 196 };
 constexpr int barreY = 218;
 
 /** Couleurs du prototype (grille, calques, evolution). Hors de droz::ui pour l'instant : a proposer
@@ -220,6 +220,38 @@ juce::Rectangle<int> Grille::boutonGroupe (juce::Rectangle<int> zone, int g, int
     return { col.getX(), l.getY() - espaceGroupe + 3, col.getWidth(), espaceGroupe - 5 };
 }
 
+juce::Rectangle<int> Grille::boutonSwingGroupe (juce::Rectangle<int> zone, int g) const
+{
+    const auto l = ligne (zone, std::min (g * 4, nbV - 1));
+    return { zone.getRight() - 6 - 190, l.getY() - espaceGroupe + 2, 190, espaceGroupe - 2 };
+}
+
+void Grille::menuSwingGroupe (int g)
+{
+    // 0.17 (Zomban) : swing et placement propres au groupe (ex. snare en retard, kick et hats droits)
+    const int sw = processor.swingGroupe (g), pl = processor.placeGroupe (g);
+    juce::PopupMenu m, ms, mp;
+    ms.addItem (1, fr ("Comme le swing général"), true, sw == 0);
+    for (int p = 50; p <= 75; p += (p < 60 ? 2 : 5))
+        ms.addItem (p, juce::String (p) + (p == 50 ? fr (" % (droit)") : " %"), true, sw == p);
+    for (int ms2 : { -20, -15, -10, -5, 0, 5, 10, 15, 20, 30 })
+        mp.addItem (200 + ms2 + 20, (ms2 > 0 ? "+" : "") + juce::String (ms2) + (ms2 < 0 ? fr (" ms (en avant)") : ms2 > 0 ? fr (" ms (en arrière)") : " ms"), true, pl == ms2);
+    m.addSectionHeader (fr ("Swing et placement du groupe"));
+    m.addSubMenu ("Swing", ms);
+    m.addSubMenu ("Placement", mp);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [this, g] (int r) {
+        if (r == 1)
+            processor.reglerSwingGroupe (g, 0);
+        else if (r >= 50 && r <= 75)
+            processor.reglerSwingGroupe (g, r);
+        else if (r >= 200)
+            processor.reglerPlaceGroupe (g, r - 220);
+        else
+            return;
+        repaint();
+    });
+}
+
 void Grille::menuStyleGroupe (int g)
 {
     // G1 : un style par groupe (kick + snare, hats, percussions), sinon celui du style principal
@@ -305,6 +337,15 @@ void Grille::menuPiste (int v)
         m.addSubMenu (fr ("Toute la piste (A et B)"), tp);
         m.addSeparator();
     }
+    {
+        // 0.17 : role de la piste (pouls, backbeat, clave, reponse, accompagnement, libre)
+        juce::PopupMenu ro;
+        const int choisi = processor.rolePiste (v), effectif = processor.roleEffectif (v);
+        ro.addItem (10000, choisi == 0 ? fr ("Celui du style (") + fr (dds::roles::nomRole (effectif)) + ")" : fr ("Celui du style"), true, choisi == 0);
+        for (int k = 1; k < dds::roles::nbRoles; ++k)
+            ro.addItem (10000 + k, fr (dds::roles::nomRole (k)), true, choisi == k);
+        m.addSubMenu (fr ("Rôle : ") + fr (dds::roles::nomRole (effectif)), ro);
+    }
     m.addSubMenu (fr ("Longueur (polymétrie)"), lg);
     m.addSubMenu (fr ("Note MIDI"), no);
     m.addSeparator();
@@ -321,6 +362,13 @@ void Grille::menuPiste (int v)
                          localAreaToGlobal (boutonReglages (getLocalBounds().reduced (1), v))),
                      [this, v] (int r) {
                          using C2 = PluginProcessor::ChampPiste;
+                         if (r >= 10000)
+                         {
+                             processor.reglerRole (v, r - 10000);
+                             calculer();
+                             repaint();
+                             return;
+                         }
                          if (r >= 9000)
                          {
                              modifierToutePiste (v, (r - 9000) / 100, (r - 9000) % 100);
@@ -420,6 +468,9 @@ juce::String Grille::getTooltip()
             return fr ("Solo du groupe : seuls les groupes et pistes en solo jouent.");
         if (k < 3 && enTeteGroupe (zone, k).contains (p))
             return fr ("Style de ce groupe (sinon celui du style principal).");
+        if (boutonSwingGroupe (zone, k).contains (p))
+            return fr ("Swing et placement du groupe : son propre swing (sinon le général) et une avance ou un retard en ms "
+                       "(une snare 10 à 15 ms en retard = le « pocket »). Gardés par les mémoires.");
     }
     for (int v = 0; v < nbV; ++v)
     {
@@ -482,6 +533,11 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         if (k < 3 && enTeteGroupe (zone, k).contains (e.getPosition()))
         {
             menuStyleGroupe (k);
+            return;
+        }
+        if (boutonSwingGroupe (zone, k).contains (e.getPosition()))
+        {
+            menuSwingGroupe (k);
             return;
         }
         if (boutonGroupe (zone, k, 0).contains (e.getPosition()))
@@ -1016,6 +1072,18 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         for (auto o : { juce::Point<float> (-4.0f, -3.0f), juce::Point<float> (0.0f, 0.0f), juce::Point<float> (4.0f, 3.0f) })
             g.fillEllipse (c.x + o.x - 1.3f, c.y + o.y - 1.3f, 2.6f, 2.6f);
         g.drawRoundedRectangle (juce::Rectangle<float> (12.0f, 11.0f).withCentre (c), 2.0f, 0.9f);
+        {
+            // 0.17 : swing et placement du groupe, a droite de l'en-tete
+            const auto rs = boutonSwingGroupe (zone, k);
+            const int sw = processor.swingGroupe (k), pl = processor.placeGroupe (k);
+            const bool propre = sw != 0 || pl != 0;
+            juce::String t = sw != 0 ? fr ("swing ") + juce::String (sw) + " %" : fr ("swing général");
+            if (pl != 0)
+                t << fr (" · ") << (pl > 0 ? "+" : "") << juce::String (pl) << " ms";
+            g.setFont (droz::ui::body (11.0f));
+            g.setColour (propre ? colours::accent : (rs.contains (souris) ? colours::text : colours::dim.withAlpha (0.7f)));
+            g.drawText (t + fr (" ▾"), rs, juce::Justification::centredRight);
+        }
         if (k == 3)
         {
             g.setFont (droz::ui::caps (9.5f));
@@ -2266,6 +2334,27 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
                 l.de.onClick();
     };
     addChildComponent (deJeu); // 0.16 (Zomban) : plus de de pour la Vie ni le Jeu
+    // 0.17 (Zomban) : la clave du groove et l'influence des roles
+    claveBox.setTooltip (fr ("Clave : la phrase d'accents qui mène le groove (3-3-2, tresillo, son...). La piste « Clave » la joue, "
+                             "la réponse joue dans ses trous, kick, snare et hats l'appuient. Rôle de chaque piste : engrenage de la piste. "
+                             "Quand Cosmogony impose une clave, elle passe devant (⚙ > Cosmogony)."));
+    claveBox.onChange = [this] {
+        const int id = claveBox.getSelectedId();
+        if (id >= 1)
+            processor.reglerClaveModele (id - 1);
+    };
+    addAndMakeVisible (claveBox);
+    claveDoseC.couleur = pal::evolution;
+    claveDoseC.setRange (0.0, 100.0, 1.0);
+    claveDoseC.setDoubleClickReturnValue (true, 50.0);
+    claveDoseC.setTooltip (fr ("Influence des rôles : 0 % = le groove du style tel quel, 50 % = la clave mène, 100 % = tout tourne autour d'elle. "
+                               "Gardée par les mémoires. Double-clic : 50 %."));
+    claveDoseC.onDragStart = [this] { processor.debutGeste(); };
+    claveDoseC.onValueChange = [this] {
+        processor.reglerClaveDose (juce::roundToInt (claveDoseC.getValue()));
+        repaint();
+    };
+    addAndMakeVisible (claveDoseC);
     dosageB.setButtonText ("Dosage");
     dosageB.setTooltip (fr ("Dosage : la part de chaque type de fill (caisse, toms, hats, coupure, percus, unisson, silence, break, batteur) "
                             "et de variation (ajouts, trou d'un temps, rolls et retraits, hauteur). 100 % = selon le style."));
@@ -2422,6 +2511,22 @@ void PanneauJeu::maj()
     retirerGroove.setVisible (g && ! details);
     if (g && ! doseGroove.isMouseButtonDown())
         doseGroove.setValue (ed.grooveDose * 100.0, juce::dontSendNotification);
+    // 0.17 : clave
+    const int cs = processor.claveDuStyle(), cm = processor.claveModele();
+    if (cs != claveStyleVu || cm != claveVue)
+    {
+        claveStyleVu = cs;
+        claveVue = cm;
+        claveBox.clear (juce::dontSendNotification);
+        claveBox.addItem (fr ("Du style (") + fr (dds::roles::modeles[cs].nom) + ")", 1);
+        for (int k = 1; k < dds::roles::nbModeles; ++k)
+            claveBox.addItem (fr (dds::roles::modeles[k].nom), k + 1);
+        claveBox.setSelectedId (cm + 1, juce::dontSendNotification);
+    }
+    claveBox.setVisible (! details);
+    claveDoseC.setVisible (! details);
+    if (! claveDoseC.isMouseButtonDown())
+        claveDoseC.setValue (processor.claveDose(), juce::dontSendNotification);
 }
 
 void PanneauJeu::paint (juce::Graphics& g)
@@ -2452,6 +2557,18 @@ void PanneauJeu::paint (juce::Graphics& g)
     }
     lbl ("Variations", pal::variation, changent.getBounds());
     lbl ("Groove", colours::text.withAlpha (0.75f), importerB.getBounds());
+    lbl ("Clave", pal::evolution, claveBox.getBounds());
+    {
+        const auto b = claveDoseC.getBounds();
+        g.setColour (colours::text);
+        g.drawText (juce::String (juce::roundToInt (claveDoseC.getValue())) + " %", b.getRight() + 2, b.getY(), 38, b.getHeight(), juce::Justification::centredRight);
+        if (processor.claveSuivie())
+        {
+            g.setColour (colours::accent);
+            g.setFont (droz::ui::body (10.0f));
+            g.drawText (fr ("Cosmogony"), claveBox.getX(), claveBox.getBottom(), 120, 12, juce::Justification::centredLeft);
+        }
+    }
     if (processor.editions().groove != 0)
     {
         const auto b = doseGroove.getBounds();
@@ -2463,7 +2580,7 @@ void PanneauJeu::paint (juce::Graphics& g)
     {
         g.setColour (colours::dim);
         g.setFont (droz::ui::body (10.5f));
-        g.drawFittedText (message, 12, importerB.getBottom() + 4, getWidth() - 24, getHeight() - importerB.getBottom() - 6, juce::Justification::topLeft, 2);
+        g.drawFittedText (message, 12, claveBox.getBottom() + 4, getWidth() - 24, getHeight() - claveBox.getBottom() - 6, juce::Justification::topLeft, 2);
     }
 }
 
@@ -2490,6 +2607,8 @@ void PanneauJeu::resized()
         c->setVisible (! d);
     for (juce::Component* c : { (juce::Component*) &garderEvo, (juce::Component*) &retourBox })
         c->setVisible (d);
+    claveBox.setVisible (! d);
+    claveDoseC.setVisible (! d);
     if (d)
     {
         ligne (lignes[2], 0);
@@ -2521,6 +2640,9 @@ void PanneauJeu::resized()
     importerB.setBounds (92, y, w - 92 - 12, 24);
     doseGroove.setBounds (92 + (w - 104) / 2, y, (w - 104) / 2 - 26 - 44, 24);
     retirerGroove.setBounds (w - 12 - 24, y, 24, 24);
+    y += 28;
+    claveBox.setBounds (92, y, 120, 24);
+    claveDoseC.setBounds (92 + 124, y, w - 92 - 124 - 12 - 40, 24);
     maj();
 }
 
@@ -3159,6 +3281,15 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     jeuCosmogony.setToggleState (processor.jeuCosmogony.load(), juce::dontSendNotification);
     jeuCosmogony.onClick = [this] { processor.jeuCosmogony = jeuCosmogony.getToggleState(); };
     addAndMakeVisible (jeuCosmogony);
+    claveCosmogony.setButtonText (fr ("Suivre la clave imposée par Cosmogony"));
+    claveCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
+    claveCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
+    claveCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
+    claveCosmogony.setTooltip (fr ("Quand Cosmogony impose une clave au morceau, elle remplace celle du Drum Sequencer (Jeu > Clave affiche "
+                                   "« Cosmogony »). Le Drum Sequencer publie toujours la sienne pour Orbiter et les autres. Gardé dans le projet."));
+    claveCosmogony.setToggleState (processor.suitClaveCosmogony.load(), juce::dontSendNotification);
+    claveCosmogony.onClick = [this] { processor.suitClaveCosmogony = claveCosmogony.getToggleState(); };
+    addAndMakeVisible (claveCosmogony);
     effetsCosmoB.setButtonText (fr ("Effets FX1 à FX8 de Cosmogony…"));
     effetsCosmoB.setTooltip (fr ("Chaque effet de Cosmogony (FX1 à FX8, zone Entrer) déclenche ici une action tant qu'il est allumé : "
                                  "Freeze, Half-time, Double-time, ou couper un groupe. À l'extinction, tout revient comme avant "
@@ -3255,6 +3386,7 @@ void PanneauPreferences::resized()
     tonaliteCosmogony.setBounds (10, 584, getWidth() - 20, 22);
     snapshotsCosmogony.setBounds (10, 606, getWidth() - 20, 22);
     jeuCosmogony.setBounds (10, 628, getWidth() - 20, 22);
+    claveCosmogony.setBounds (10, 650, getWidth() - 20, 22);
     effetsCosmoB.setBounds (14, 656, getWidth() - 28, 24);
 }
 

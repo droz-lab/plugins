@@ -211,7 +211,15 @@ struct Editions
     uint8_t doseFill[9] {};            // dosage des types de fill (NOMS_FILL) : 0 = 100 %, sinon (valeur - 1) % de 0 a 200
     uint8_t doseVar[4] {};             // dosage des variations (ajouts, trou, rolls / retraits, hauteur) : meme codage
     uint8_t mesuresCoupees = 0;        // bit k : la mesure k + 1 du cycle ne joue pas (petite croix) ; jamais les 4
-    uint8_t reserve[maxPistes * 4 - 9 - 14] {};
+    // 0.17 (Zomban) : roles, clave, swing et placement par groupe (pris dans la reserve, taille inchangee)
+    uint8_t role[maxPistes] {};        // role de la piste (roles::Role) : 0 = celui du style
+    uint8_t swingGroupe[4] {};         // swing du groupe (K+S, hats, percus, ajoutees) : 0 = le swing general, sinon (valeur - 1) % de 50 a 75
+    int8_t placeGroupe[4] {};          // avance (-) ou retard (+) du groupe, en ms (-20 a +30)
+    uint8_t claveModele = 0;           // 0 = clave du style, k = modele k (roles::modeles)
+    uint8_t claveDose = 0;             // influence des roles : 0 = 50 %, sinon (valeur - 1) % de 0 a 100
+    uint8_t claveExtPas = 0;           // clave imposee par Cosmogony (0 = aucune) : pas par mesure
+    uint8_t claveExt[8] {};            // ses accents, 2 mesures x 32 bits, petit-boutiste
+    uint8_t reserve[maxPistes * 4 - 9 - 14 - 35] {};
     Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
 };
 
@@ -289,6 +297,11 @@ struct Reglages
     int decalage[maxPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
     double courbesVivantes = 0.0; // 0.12 : gestes et variations modulent les courbes CC (0 = courbes du prototype, 1 = normal, 2 = fort)
     uint32_t regles = 0; // 0.12 : Mes regles (G7), un bit par regle, voir regles::
+    // 0.17 : roles et clave (resolus depuis les editions par reglagesDe ; tous a 0 = moteur d'avant)
+    double claveDose = 0.0;      // 0 = pas de roles, 1 = la clave mene tout
+    int claveModele = 0;         // 0 = clave du style
+    uint8_t role[maxPistes] {};  // roles choisis a la main (0 = celui du style)
+    uint32_t claveExt[2] {};     // clave imposee par Cosmogony, deja ramenee a la mesure (0 = aucune)
     bool fillsPrototype = false; // 0.13 : vrai = les listes de fills du prototype (sans "batteur"), pour les tests d'empreintes
 };
 

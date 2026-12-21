@@ -836,6 +836,48 @@ int main()
                   std::to_string (fins[dds::drop::finRoulement]) + " roulements sur 199");
     }
 
+    // 0.17 : roles et clave ; la snare garde son backbeat (le clap ne la remplace plus)
+    {
+        bool claveJouee = true, backbeat = true, neutre = true, stable = true;
+        int snareSansBackbeat = 0;
+        for (int st = 0; st < dds::catalogue().nb; ++st)
+            for (uint32_t g = 1; g <= 12; ++g)
+            {
+                dds::Reglages r;
+                r.style = st;
+                r.graine = g * 11;
+                dds::Motif a0, b0, a1, b1, a2, b2;
+                dds::generer (r, a0, b0);
+                r.claveDose = 1.0;
+                dds::generer (r, a1, b1);
+                dds::generer (r, a2, b2);
+                stable = stable && std::memcmp (&a1, &a2, sizeof (a1)) == 0;
+                const auto kit = dds::kitDe (r);
+                dds::roles::Role ro[dds::maxPistes];
+                dds::roles::resoudre (dds::styleDuRang (st), kit.son, r.role, ro);
+                const uint32_t M = dds::roles::masque (dds::roles::modeleDuStyle (dds::styleDuRang (st), r.graine), 16, 0);
+                for (int v = 0; v < dds::nbPistes; ++v)
+                    if (ro[v] == dds::roles::clave)
+                        for (int s = 0; s < 16; ++s)
+                            if (((M >> s) & 1u) != 0)
+                                claveJouee = claveJouee && a1.pistes[v].pas[s].on; // dose 1 : chaque accent est joue
+                for (int s = 0; s < 16; ++s)
+                    backbeat = backbeat && (! a0.pistes[2].pas[s].on || a1.pistes[2].pas[s].on); // la snare n'est jamais retiree
+                bool sn = false;
+                for (int s = 0; s < 16; ++s)
+                    sn = sn || a1.pistes[2].pas[s].on;
+                snareSansBackbeat += sn ? 0 : 1;
+                r.claveDose = 0.0;
+                dds::generer (r, a2, b2);
+                neutre = neutre && std::memcmp (&a0, &a2, sizeof (a0)) == 0;
+            }
+        verifier (claveJouee, "roles : la piste Clave joue tous les accents de la clave a 100 %");
+        verifier (backbeat, "roles : la snare n'est jamais retiree");
+        verifier (snareSansBackbeat == 0, "snare : toujours presente (le clap ne la remplace plus)", std::to_string (snareSansBackbeat) + " patterns sans snare");
+        verifier (neutre, "roles : influence 0 = moteur d'avant");
+        verifier (stable, "roles : deterministe");
+    }
+
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
 }
