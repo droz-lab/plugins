@@ -7,6 +7,7 @@ Une entree par lecon : date, prenom, le piege, la parade. Ajout libre par PR, sa
 
 - 2026-11-27, Fx, verifie. JUCE 9 sous Linux demande aussi `libxi-dev`, `libxrender-dev` et `libxcomposite-dev`, absents des listes qu'on trouve partout. Sans eux : `X11/extensions/XInput2.h: No such file`. La liste complete est dans `compilation.yml`.
 - 2026-11-27, Fx, verifie. JUCE 9.0.6 ne produit pas de CLAP : aucune trace dans son CMake. Pour Bitwig en CLAP il faudra clap-juce-extensions, compatibilite JUCE 9 a verifier.
+- 2026-12-21, yoy (Claude), verifie. r8brain (`CDSPResampler.h`) inclut `windows.h` sous Windows : ses macros `min`/`max` cassent `std::min (...)` (MSVC C2589), alors que Linux compile. Ecrire `juce::jmin`/`juce::jmax`, ou definir `NOMINMAX` avant l'include (`apps/presilence/src/Moteur.cpp`).
 - 2026-11-27, Fx, verifie. Premiere compilation verte sur Linux, Windows et Mac (run 1, plugin modele), environ 12 minutes.
 - 2026-11-27, Fx, non verifie. `tools/installer.ps1` et `tools/installer.sh` n'ont pas encore tourne sur une vraie machine Windows ou Mac. Au premier souci : corriger et noter ici.
 - 2026-11-27, YoY, rapporte. Chez lui la compilation Mac n'avait jamais tourne non plus, seule la Windows etait eprouvee.

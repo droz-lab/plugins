@@ -1,5 +1,8 @@
 #include "Moteur.h"
 
+#if defined(_WIN32) && ! defined(NOMINMAX)
+ #define NOMINMAX // r8brain inclut windows.h : sans ca, ses macros min/max cassent std::min
+#endif
 #include <CDSPResampler.h>
 
 #include <cmath>
@@ -210,7 +213,7 @@ Resultat traiter (const juce::File& entree, const Reglages& reglages, const std:
         std::fill (c.begin(), c.end(), 0);
     for (auto reste = res.zeros; reste > 0;)
     {
-        const int n = (int) std::min<juce::int64> (reste, bloc);
+        const int n = (int) juce::jmin<juce::int64> (reste, bloc);
         if (! ecrivain->write (ptrSortie.data(), n))
             return abandonner (res.sortie.getFileName() + fr (" : écriture impossible (disque plein ?)"));
         reste -= n;
@@ -227,7 +230,7 @@ Resultat traiter (const juce::File& entree, const Reglages& reglages, const std:
         {
             if (arrete())
                 return abandonner (fr ("Arrêté : ") + entree.getFileName());
-            const int n = (int) std::min<juce::int64> (longueur - lus, bloc);
+            const int n = (int) juce::jmin<juce::int64> (longueur - lus, bloc);
             if (! lecteur->read (ptrBrut.data(), canaux, lus, n, false))
                 return abandonner (entree.getFileName() + fr (" : lecture interrompue"));
             if (s.flottant && ! e.flottant)
@@ -257,7 +260,7 @@ Resultat traiter (const juce::File& entree, const Reglages& reglages, const std:
             // Ecrit ce qui attend, par blocs, sans depasser la longueur de sortie.
             while (! attente[0].empty() && ecrits < longueurSortie)
             {
-                const int n = (int) std::min<juce::int64> ({ (juce::int64) attente[0].size(), (juce::int64) bloc, longueurSortie - ecrits });
+                const int n = (int) juce::jmin<juce::int64> ((juce::int64) attente[0].size(), (juce::int64) bloc, longueurSortie - ecrits);
                 if (n < bloc && ! tout)
                     return true;
                 for (int c = 0; c < canaux; ++c)
@@ -280,7 +283,7 @@ Resultat traiter (const juce::File& entree, const Reglages& reglages, const std:
         {
             if (arrete())
                 return abandonner (fr ("Arrêté : ") + entree.getFileName());
-            const int n = (int) std::min<juce::int64> (std::max<juce::int64> (longueur - lus, 0), bloc);
+            const int n = (int) juce::jmin<juce::int64> (juce::jmax<juce::int64> (longueur - lus, 0), bloc);
             if (n > 0 && ! lecteur->read (ptrBrut.data(), canaux, lus, n, false))
                 return abandonner (entree.getFileName() + fr (" : lecture interrompue"));
 
@@ -313,7 +316,7 @@ Resultat traiter (const juce::File& entree, const Reglages& reglages, const std:
             if (! reechantillonne && lus >= longueur)
                 break;
             if (progres)
-                progres ((float) std::min (1.0, (double) ecrits / (double) longueurSortie));
+                progres ((float) juce::jmin (1.0, (double) ecrits / (double) longueurSortie));
         }
         res.ecretes = quantifieur.ecretes;
     }
