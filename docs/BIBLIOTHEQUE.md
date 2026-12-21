@@ -37,3 +37,12 @@ Les preferences du poste (sorties, canaux, taille de fenetre) ne sont pas des pr
   `Client::etiquettesAuto` ; affichees sans la cle (`afficherEtiquette`).
 - Favoris = presets etoiles ; Recents = les 20 derniers charges (`recents.txt` a la racine) ; Surprends-moi = un preset au
   hasard dans la liste filtree, jamais deux fois le meme de suite, charge comme un chargement normal (cadenas, quantification).
+
+## Scenes (grille unique de Cosmogony)
+
+- Meme adresse partout : Galaxy (1 a 16) x case (1 a 16) dans Cosmogony, le Drum Sequencer, Orbiter et Biocycles.
+- Chaque plugin qui ecoute publie ses memoires dans la zone partagee `DrozBosonScenes1` (`droz/scenes.h` :
+  `Scenes::publier`, une fois par seconde ou a chaque changement, fil de l'interface) : pleine ou non, nom court, Galaxy
+  affichee, derniere case rappelee. Cosmogony les lit (`Scenes::lire`, cle = instance de presence) pour sa page Scenes.
+- Une memoire garde une copie de ce qui joue (rappel instantane, sans lecture de disque) et les refs `@id` des presets
+  charges (Emporter).
