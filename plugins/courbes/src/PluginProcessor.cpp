@@ -2205,13 +2205,24 @@ void PluginProcessor::publierScenes()
     scenesPubliees.zone->publier (instanceBoson, droz::boson::Source::biocycles, *m, (uint64_t) juce::Time::getMillisecondCounter());
 }
 
+void PluginProcessor::journalLien (const juce::String& ligne)
+{
+    // Quelques lignes, seulement aux changements : de quoi voir ou s'arrete un plantage chez Zomban (Bitwig, Windows).
+    auto f = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Droz").getChildFile ("Journal").getChildFile ("lien.txt");
+    if (! f.getParentDirectory().createDirectory())
+        return;
+    if (f.getSize() > 256 * 1024)
+        f.deleteFile();
+    f.appendText (juce::Time::getCurrentTime().toString (true, true, true, true) + "  Biocycles  " + ligne + "\n", false, false);
+}
+
 void PluginProcessor::chercherOrbiter()
 {
     // 0.14 : l'Orbiter de la meme piste (meme nom de piste dans la zone Pistes) ; on signe dans sa case pour qu'il
     // sache qu'un Biocycles le suit (il cache alors ses propres courbes).
     namespace bo = droz::boson;
     const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
-    char nom[bo::tailleNomPiste];
+    char nom[bo::tailleNomPiste] {};
     bo::CaseLien* c = nullptr;
     if (suitOrbiter.load() && nomPiste.zone.lire (instanceBoson, nom))
         c = liens.meneurDeLaPiste (nomPiste.zone, bo::Source::orbiter, nom, ms);
@@ -2223,6 +2234,9 @@ void PluginProcessor::chercherOrbiter()
         c->suiveur.store (instanceBoson & 0xffffffffffffull);
         c->vuSuiveurMs.store (ms, std::memory_order_release);
     }
+    if ((c != nullptr) != orbiterLie.load() || (c != nullptr && c != lienOrbiter.load()))
+        journalLien (c != nullptr ? "lie a l'Orbiter " + juce::String::toHexString ((juce::int64) c->meneur.load()) + " (piste " + juce::String::fromUTF8 (nom) + ")"
+                                  : juce::String ("delie"));
     lienOrbiter.store (c);
     orbiterLie.store (c != nullptr);
 }
@@ -2487,7 +2501,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
     state.setProperty ("suit_cosmogony", suitEnergie.load(), nullptr);
-    state.setProperty ("suit_orbiter", suitOrbiter.load(), nullptr);
+    state.setProperty ("suit_orbiter_2", suitOrbiter.load(), nullptr);
     state.setProperty ("tiroirs", tiroirs.load(), nullptr);
     {
         juce::String solos;
@@ -2512,6 +2526,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
         state.removeProperty ("sorties_auto", nullptr);
         state.removeProperty ("suit_cosmogony", nullptr);
         state.removeProperty ("suit_orbiter", nullptr);
+        state.removeProperty ("suit_orbiter_2", nullptr);
         state.removeProperty ("tiroirs", nullptr);
         for (int i = state.getNumChildren(); --i >= 0;)
             if (state.getChild (i).getProperty ("id").toString().startsWith ("sortie_"))
@@ -2707,7 +2722,7 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         insectes = static_cast<bool> (state.getProperty ("insectes", true));
         sortiesAutomatisables = static_cast<bool> (state.getProperty ("sorties_auto", false));
         suitEnergie = juce::jlimit (0, 9, static_cast<int> (state.getProperty ("suit_cosmogony", 0)));
-        suitOrbiter = static_cast<bool> (state.getProperty ("suit_orbiter", true));
+        suitOrbiter = static_cast<bool> (state.getProperty ("suit_orbiter_2", false)); // 0.14.2 : l'ancienne cle (allumee) est ignoree
         // 0.9.2 : la carte Sortie CC ne se rouvre pas toute seule avec le projet (elle s'ouvre par son icone).
         tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0100)) & ~0b0010;
         panneauEvolution = static_cast<bool> (state.getProperty ("panneau_evolution", true));

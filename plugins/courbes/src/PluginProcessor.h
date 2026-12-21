@@ -102,8 +102,12 @@ public:
     std::atomic<bool> cosmogonyPresent { false }; // 0.11 : un Cosmogony mene (pour le voyant), qu'on le suive ou non
     // 0.14 : un Orbiter pose sur la meme piste. Suivi (par defaut) : son energie ouvre les courbes (a la place de celle
     // de Cosmogony), l'evolution par mesures se cale sur sa grille, et ses drops relancent les courbes a l'impact.
-    std::atomic<bool> suitOrbiter { true };
+    // 0.14.2 : le lien avec Orbiter est coupe par defaut (plantage signale dans Bitwig avec les deux sur la meme piste,
+    // pas reproduit ailleurs) ; on l'allume a la main (case Suivre Orbiter). Nouvelle cle d'etat : suit_orbiter_2.
+    std::atomic<bool> suitOrbiter { false };
     std::atomic<bool> orbiterLie { false };
+    /** 0.14.2 : journal du lien (Documents/Droz/Journal/lien.txt), fil de l'interface seulement. */
+    static void journalLien (const juce::String& ligne);
     std::atomic<float> cycleOrbiter { 0.0f }; // longueur de la grille d'Orbiter suivie, en noires (0 : aucune)
     void chercherOrbiter(); // fil de l'interface (minuteur, aussi appele par les tests)
     std::atomic<bool> aimant { true };
