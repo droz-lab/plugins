@@ -187,6 +187,10 @@ private:
     std::atomic<uint16_t> kicksDerniere { 0 };
     int64_t mesureKicks = -1;    // fil audio
     std::atomic<float>* pKick = nullptr;
+    // Ear candy (0.5) : les doubles-croches ou les autres pistes ont attaque (notes des autres Orbiter, frappes du DS)
+    std::atomic<uint16_t> autresMesure { 0 };
+    std::atomic<uint16_t> autresDerniere { 0 };
+    int64_t mesureAutres = -1;   // fil audio
 
     // Des (demandes : bits groupe, bit 8 = grand)
     std::atomic<uint32_t> desDemandes { 0 };
@@ -218,6 +222,10 @@ private:
                        *pArpOctaves = nullptr, *pArpGate = nullptr, *pArpRedemarrage = nullptr, *pMelForme = nullptr, *pMelPhrase = nullptr,
                        *pMelAmbitus = nullptr, *pMelOrnements = nullptr, *pMelPassage = nullptr, *pMelLiees = nullptr,
                        *pContrePlace = nullptr, *pContreContraire = nullptr;
+    // 0.5 : acid, percs synthe, ear candy, transitions ; deux CC envoyes avec les attaques (selon le role)
+    std::atomic<float>* pAcidSilences = nullptr, *pAcidSlides = nullptr, *pAcidAccents = nullptr, *pAcidLongueur = nullptr,
+                       *pPercCouleur = nullptr, *pPercEvite = nullptr, *pRarete = nullptr, *pTransFins = nullptr,
+                       *pCcA = nullptr, *pCcB = nullptr;
     std::atomic<float>* pVieSilences = nullptr, *pVieOrnements = nullptr, *pVieTonales = nullptr, *pVieRythme = nullptr,
                        *pVieVelocite = nullptr, *pVieHumain = nullptr, *pVieLongueur = nullptr, *pVieEvolution = nullptr, *pVieMemoire = nullptr;
     gen::ReglagesRole reglagesRole() const noexcept;
@@ -283,6 +291,11 @@ private:
     int tableCase = -1;
     uint32_t cycleTablePubliee = 0;
     gen::Table tableJouee, tableAttente;
+    // Transitions (0.5) : la montee et l'impact du drop de Cosmogony, dates depuis l'impact ; joues a la date de l'impact
+    gen::Table tableDropPubliee, tableDropJouee;
+    double impactPublie = -1.0e300, impactJoue = -1.0e300;
+    uint32_t versionDropVue = 0;
+    uint64_t cleDrop = 0;              // atelier
     bool attente = false, attenteChange = false, attentePc = false;
     double attenteBord = -1.0;
     int attenteCase = -1;

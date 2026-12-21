@@ -17,8 +17,14 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Fait aussi : Source::orbiter, Mappeur (looper de Cosmogony en mode mapping), style général du live traduit
   (styles du DS vers les 6 d'Orbiter), arc de Cosmogony (déjà dans l'énergie publiée, affiché dans le pied).
 - 0.3.0 publiée le 12/12 (go de Zomban : « on finit orbiter »), collection JAM.
-- Après la 0.3 : cadenas des dés, plages des dés par style, ducking CC, zone pistes Boson, rôles Acid, Percs synthé,
-  Ear candy, Transitions, Capture.
+- Après la 0.3 : cadenas des dés, plages des dés par style, ducking CC, zone pistes Boson, Capture.
+
+- 20/12 (carte, Zomban : « Les 4 nouveaux rôles ») : Acid, Percs synthé, Ear candy FX, Transitions (index 8 à 11 du
+  paramètre `role`, même ordre que les rôles de Boson v2). Moteurs dans libs/droz_gen (PR commun 276) : euclide.h,
+  percs.h, acid.h (corpus de 24 motifs, statistiques seulement), rare.h. Transitions : compost::composerFx tel quel (pas
+  de modification du moteur de Compost). Nouveau dans la table : CC par attaque (ccA/ccB), hauteur fixe, notes sans
+  hauteur (rafale de CC), groupe (objet d'ear candy) ; drop joué à part (tableDrop, date de l'impact de Boson).
+  Sortie en 0.6.0 (0.5.0 = lien Biocycles, 0.5.1 = presets). Go de Zomban le 21/12.
 
 ## Decisions et lecons
 
