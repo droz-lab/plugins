@@ -10,6 +10,7 @@
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
 
@@ -70,7 +71,15 @@ class PluginProcessor final : public juce::AudioProcessor
 {
 public:
     PluginProcessor();
-    ~PluginProcessor() override { pistesBoson.quitter (instanceBoson); }
+    ~PluginProcessor() override
+    {
+        minuterieScenes.stopTimer();
+        scenesBoson->quitter (instanceBoson);
+        pistesBoson.quitter (instanceBoson);
+    }
+    /** Grille des scenes de Cosmogony : publie les memoires (banques A a P = Galaxies 1 a 16). Fil de l'interface. */
+    void publierScenes();
+    uint64_t instancePresence() const noexcept { return instanceBoson; }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -365,6 +374,13 @@ private:
     // Fil de l'interface
     dds::Editions editionsUI {};
     droz::boson::Pistes pistesBoson;
+    std::unique_ptr<droz::boson::Scenes> scenesBoson = std::make_unique<droz::boson::Scenes>();
+    struct Minuterie : juce::Timer
+    {
+        std::function<void()> f;
+        void timerCallback() override { if (f) f(); }
+    };
+    Minuterie minuterieScenes;
     juce::SpinLock verrouNom;
     juce::String nomPisteDaw;
     juce::uint32 pisteAnnonceeMs = 0;

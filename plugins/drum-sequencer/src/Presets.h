@@ -73,6 +73,28 @@ inline juce::String texteParam (PluginProcessor& proc, const char* id)
     return {};
 }
 
+/** Etiquettes communes : style, energie (la densite), longueur en mesures. */
+inline bi::Auto autoDe (PluginProcessor& proc, const std::string& sc)
+{
+    bi::Auto a;
+    a.style = texteParam (proc, "style").toStdString();
+    if (auto* d = proc.apvts.getParameter ("densite"))
+        a.energie = d->getValue();
+    if (sc == bi::sc::rythme || sc == bi::sc::kit)
+    {
+        const auto r = proc.rythmeNeutre();
+        size_t pas = 0;
+        for (const auto& t : r.pistes)
+            pas = std::max (pas, t.velocites.size());
+        a.mesures = juce::jmax (1, (int) pas / juce::jmax (1, r.pasParTemps * r.tempsParMesure));
+    }
+    else if (sc == bi::sc::courbe)
+        a.mesures = 4;
+    if (sc == bi::sc::fiche)
+        a.energie = -1.0f;
+    return a;
+}
+
 inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::string& sc)
 {
     bi::Preset p;
@@ -85,7 +107,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.type = bi::Type::motifs;
         p.format = bi::format::rythme;
         p.contenu = bi::avecExtension (bi::ecrireRythme (proc.rythmeNeutre()), plugin, proc.presetPattern());
-        p.etiquettes = { style.toLowerCase().toStdString(), texteParam (proc, "mesure").toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         p.nom = style.toStdString();
         return p;
     }
@@ -95,7 +117,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.format = formatJeu;
         p.contenu = droz::ui::presets::ecrireParams (proc.apvts, existants (proc, idsJeu()));
         p.nom = ("Jeu " + style).toStdString();
-        p.etiquettes = { style.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     if (sc == bi::sc::trajectoire)
@@ -138,7 +160,8 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         const auto cible = dc.cible < dds::courbes::nbGroupes ? juce::String::fromUTF8 (dds::courbes::NOMS_GROUPE[dc.cible])
                                                               : juce::String::fromUTF8 ("Piste ") + juce::String (dc.cible - dds::courbes::ciblePiste + 1);
         p.nom = (par + " \xc2\xb7 " + cible).toStdString();
-        p.etiquettes = { par.toLowerCase().toStdString(), style.toLowerCase().toStdString(), "4 mesures" };
+        p.etiquettes = { par.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     if (sc == bi::sc::fiche)
@@ -148,6 +171,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.contenu = proc.presetSons();
         p.nom = "Notes des pistes";
         p.etiquettes = { "notes" };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     if (sc == bi::sc::kit)
@@ -165,7 +189,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.format = formatKit;
         p.contenu = bi::ecrireKit (k);
         p.nom = style.toStdString();
-        p.etiquettes = { style.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     return std::nullopt;

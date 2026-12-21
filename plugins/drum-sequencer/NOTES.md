@@ -91,6 +91,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.17.0 (2026-12-18, fil presets) : Mes patterns et Mes styles remplacés par la bibliothèque commune (libs/droz_live bibliotheque.h, navigateur droz::ui::FenetreBibliotheque). src/Presets.h (ce que le DS écrit et lit) et src/Presets.cpp (pattern = Instantane en base64, rythme neutre tiré de l'export MIDI partie A, fiche son, cadenas). Zomban n'avait aucun preset enregistré : pas de conversion des anciens fichiers. Une mémoire garde les références des presets chargés (propriété refs). Test : testBibliotheque.
 
+0.20.0 (2026-12-21, fil presets) : étiquettes communes (autoDe dans Presets.h : style, énergie = densité, longueur) à la place des étiquettes libres ; Favoris, Récents, Surprends-moi viennent du navigateur commun (PR #285). La 0.19.0 est celle du fil Cosmogony (#279). publierScenes() (Minuterie 1 s, fil de l'interface) écrit les mémoires dans droz/scenes.h (PR commun #288).
+
 0.18.0 (2026-12-20, fil presets) : pré-écoute branchée (presets::preecoute : état gardé puis rendu), courbes en Motifs › Courbe (courbeVisee = dernière carte touchée, echantillonCourbe / poserCourbe ; extension = dds::Courbe en base64, sinon dessin échantillonné), menu clic droit sur les cartes. Glisser-déposer fourni par le navigateur commun (PR #273). Test : testBibliothequeCourbes.
 
 ## 2026-12-21 : 0.19, effets et mode Entrer de Cosmogony
