@@ -203,11 +203,21 @@ int main()
         m.jeu = ec::Jeu::melodique;
         VERIFIE (oreille->publier (inst, "Violon", m, 1000));
         std::array<ec::VueMusicien, ec::maxMusiciens> vues;
-        VERIFIE (cosmo->lister (vues, 1500) == 1 && std::strcmp (vues[0].nom, "Violon") == 0 && vues[0].m.note == 57
-                 && vues[0].m.energie == 0.7f && vues[0].m.jeu == ec::Jeu::melodique);
-        VERIFIE (cosmo->lister (vues, 9000) == 0);
+        // La zone est partagee par tout le systeme : d'autres tests (Oreille, Cosmogony) peuvent y publier en meme
+        // temps (ctest -j). On ne regarde que notre musicien.
+        const auto trouve = [&] (uint64_t maintenant) -> const ec::VueMusicien* {
+            const int n = cosmo->lister (vues, maintenant);
+            for (int i = 0; i < n; ++i)
+                if (vues[(size_t) i].instance == inst)
+                    return &vues[(size_t) i];
+            return nullptr;
+        };
+        const auto* v = trouve (1500);
+        VERIFIE (v != nullptr && std::strcmp (v->nom, "Violon") == 0 && v->m.note == 57
+                 && v->m.energie == 0.7f && v->m.jeu == ec::Jeu::melodique);
+        VERIFIE (trouve (9000) == nullptr);
         oreille->quitter (inst);
-        VERIFIE (cosmo->lister (vues, 1500) == 0);
+        VERIFIE (trouve (1500) == nullptr);
         // la mineur : la, do, mi forts, puis re, sol, si
         std::array<float, 12> c {};
         c[9] = 1.0f; c[0] = 0.8f; c[4] = 0.85f; c[2] = 0.4f; c[7] = 0.45f; c[11] = 0.3f; c[5] = 0.3f;
