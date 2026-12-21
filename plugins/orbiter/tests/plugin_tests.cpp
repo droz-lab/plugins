@@ -926,6 +926,7 @@ int main()
     {
         PluginProcessor e;
         e.prepareToPlay (48000.0, 512);
+        regler (e, "grille_source", 1.0f); // grille propre : un Cosmogony lance a cote (autre test) ne change pas l'harmonie
         regler (e, "role", 1.0f); // basse
         regler (e, "vie", 0.0f);
         regler (e, "octave", 1.0f);
