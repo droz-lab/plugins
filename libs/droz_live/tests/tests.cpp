@@ -8,6 +8,7 @@
 #include <droz/courbes/ecosysteme.h>
 #include <droz/osc.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
 
@@ -69,6 +70,22 @@ int main()
         pi->quitter (inst);
         pi->quitter (inst + 1);
         VERIFIE (! pi->lire (inst, nom));
+
+        // Scenes : memoires publiees par instance (grille unique de Cosmogony)
+        auto sc = std::make_unique<b::Scenes>();
+        auto mp = std::make_unique<b::MemoiresPubliees>();
+        auto lu = std::make_unique<b::MemoiresPubliees>();
+        VERIFIE (! sc->lire (inst, *lu));
+        mp->poser (2, 5, true, "Drop \xc3\xa9norme qui ne tient pas");
+        mp->poser (2, 6, true, "Calme");
+        mp->poser (2, 6, false, nullptr);
+        mp->galaxie = 2;
+        mp->caseActive = 5;
+        VERIFIE (sc->publier (inst, b::Source::drumSequencer, *mp, 1000));
+        VERIFIE (sc->lire (inst, *lu) && lu->pleine (2, 5) && ! lu->pleine (2, 6) && ! lu->pleine (3, 5) && lu->caseActive == 5);
+        VERIFIE (std::strlen (lu->noms[2][5].data()) <= (size_t) b::tailleNomScene - 1 && std::strncmp (lu->noms[2][5].data(), "Drop ", 5) == 0);
+        sc->quitter (inst);
+        VERIFIE (! sc->lire (inst, *lu));
     }
 
     // --- Boson v2 : pistes du live (32), pilotage par piste, ordres, parties ---
