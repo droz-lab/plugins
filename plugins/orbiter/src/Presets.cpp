@@ -195,6 +195,22 @@ bool PluginProcessor::chargerPresetPhrase (const std::string& contenu)
     return true;
 }
 
+void PluginProcessor::imposerNotes (std::vector<gen::Note> notes, const gen::Harmonie& h, double cycle)
+{
+    // 0.8 : la grille editee a la main. Les notes affichees ont deja l'octave du reglage Octave : on la retire, elle
+    // sera remise a l'interpretation. Puis en fonctions sur la grille qui jouait, comme une phrase de la bibliotheque.
+    const int oct = 12 * (int) pOctave->load();
+    for (auto& n : notes)
+        if (n.hauteur >= 0 && n.fixe == 0)
+            n.hauteur = (int16_t) juce::jlimit (0, 127, n.hauteur - oct);
+    gen::Idee idee;
+    idee.notes = gen::enFonctions (h, notes);
+    idee.cycle = juce::jmax (1.0, cycle);
+    const juce::ScopedLock li (verrouIdee);
+    ideeFixe = std::move (idee);
+    ideeFixeNeuve = true;
+}
+
 //==============================================================================
 // Banque de 16 patterns
 void PluginProcessor::rangerPattern (int i, const juce::String& nom)

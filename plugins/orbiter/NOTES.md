@@ -36,6 +36,15 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   l'editeur quand aucun bouton de souris n'est tenu, 64 au plus ; la grille a la main et la graine n'y sont pas) ;
   icones communes (PR commun : droz/icones.h) ; tiroir Vie en 3 groupes avec une ligne sous chaque reglage, fond opaque.
 
+- 21/12 (après-midi) : 0.8.0. Zomban : « édition complète dans la grille, onglets en bas avec la grille qui se resize
+  mais reste visible, choix des idées trop fouillis, fais un retour et des propositions, lance directement ». Édition :
+  VuePartie copie la table jouée, l'édite (geste deplacer / longueur), puis PluginProcessor::imposerNotes (octave du
+  réglage retirée, gen::enFonctions sur l'harmonie affichée, ideeFixe) ; la copie reste dessinée jusqu'à la nouvelle
+  version de la table. Phrase imposée gardée dans l'état (`phrase_jouee` via presetPhrase/chargerPresetPhrase).
+  Ctrl+Z : ordre commun entre l'historique des réglages et les éditions de notes. Retour et propositions (cadenas de
+  la partie éditée, vélocité à la souris, copier/coller une mesure, écoute au clic, familles d'autres rôles, zoom) :
+  https://claude.ai/artifact/5sn7HbDkjHEUtDKzxg7kYL
+
 ## Decisions et lecons
 
 - L'idée est gardée en fonctions (degré d'accord / de gamme, octave, approche) pour survivre aux changements de grille.
