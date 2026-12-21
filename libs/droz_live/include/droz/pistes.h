@@ -137,6 +137,29 @@ public:
         return false;
     }
 
+    /** (20/12) Les instances d'une source inscrites sous ce nom de piste (comparaison exacte), au plus max. Sert a lier
+        deux plugins poses sur la meme piste (liens.h). Rend le nombre trouve. */
+    int chercher (Source source, const char* nom, uint64_t* instances, int max) const noexcept
+    {
+        if (nom == nullptr || nom[0] == 0 || max <= 0)
+            return 0;
+        int n = 0;
+        char lu[tailleNomPiste];
+        for (const auto& x : seg->cases)
+        {
+            const uint64_t inst = x.instance.load (std::memory_order_acquire);
+            if (inst == 0 || x.source != source)
+                continue;
+            if (lire (inst, lu) && std::strncmp (lu, nom, tailleNomPiste - 1) == 0)
+            {
+                instances[n++] = inst;
+                if (n >= max)
+                    break;
+            }
+        }
+        return n;
+    }
+
     bool partage() const noexcept { return partage_; }
     static constexpr const char* nomSegment = "DrozBosonPistes1";
 
