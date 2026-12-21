@@ -428,6 +428,17 @@ int main()
         verifier (p.peutAnnuler() && p.annuler() && std::abs (prm->getValue() - avant) < 1e-4f, "Ctrl+Z : la complexite revient");
         verifier (p.peutRefaire() && p.refaire() && std::abs (prm->getValue() - 0.9f) < 1e-4f, "Ctrl+Maj+Z : elle repart");
     }
+    { // 0.6.1 (Zomban) : verrouiller une piste garde ce qu'elle joue, au lieu de tout remettre a 50 %
+        p.apvts.getParameter ("densite")->setValueNotifyingHost (0.8f);
+        blocs (p, 20);
+        const float e = p.energieEntendue.load(), d = p.densiteEntendue.load();
+        p.envoyer ({ PluginProcessor::Ordre::verrouBus, 3, 1, 0, -1.0f });
+        blocs (p, 2);
+        verifier (p.busVerrou[3].load() && std::abs (p.busValeur[3].load() - e) < 0.02f && std::abs (p.densiteBus[3].load() - d) < 0.02f
+                  && d > 0.7f, "verrou : le bus garde son energie et sa densite actuelles");
+        p.envoyer ({ PluginProcessor::Ordre::verrouBus, 3, 0, 0, -1.0f });
+        blocs (p, 2);
+    }
     { // Etat : snapshots, bus et verrous retrouves dans une autre instance
         p.envoyer ({ PluginProcessor::Ordre::verrouBus, 5, 1, 0, 0.8f });
         blocs (p, 2);
@@ -655,6 +666,14 @@ int main()
         p.generauxOuverts = false;
         std::unique_ptr<juce::AudioProcessorEditor> ed2 (p.createEditor());
         capturer (*ed2, "cosmogony-0.4-replie.png");
+        if (auto* c2 = dynamic_cast<Contenu*> (ed2->getChildComponent (0)))
+        { // 0.6.1 : grille seule (scenes et cadres du bas replies), gardee dans l'etat
+            c2->basculerGrilleSeule();
+            c2->rafraichirMaintenant();
+            capturer (*ed2, "cosmogony-0.6.1-grille-seule.png");
+            verifier (p.grilleSeule.load(), "interface : grille seule");
+            c2->basculerGrilleSeule();
+        }
         ed2.reset();
         p.generauxOuverts = true;
     }
