@@ -651,6 +651,13 @@ void testBibliothequeCourbes()
     // la pre-ecoute rend le pattern d'avant.
     Banc b;
     b.plugin->choisirStyle (3);
+    {
+        auto pr = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+        verifier (pr && ! droz::biblio::etiquette (*pr, droz::biblio::cle::style).empty()
+                      && ! droz::biblio::etiquette (*pr, droz::biblio::cle::energie).empty()
+                      && droz::biblio::etiquette (*pr, droz::biblio::cle::longueur) != "",
+                  "bibliotheque : etiquettes communes (style, energie, longueur)");
+    }
     if (b.plugin->courbes().nb == 0)
         b.plugin->ajouterCourbe();
     verifier (b.plugin->courbes().nb > 0, "courbes : au moins une courbe");
