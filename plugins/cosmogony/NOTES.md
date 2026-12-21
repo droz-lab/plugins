@@ -125,4 +125,4 @@
   inclureATrier) + Garder (cosmo_presets::fabriquer + enregistrer) ; etiquette « aucun » retiree. Boson v2 (PR commun
   #280, droz/boson2.h) : panneau Pistes (editeur, v2::Live, relu 2 fois/s) et publierParties (fil audio, seulement quand
   le tableau change). Le DS lit effets et mode Entrer : PR 279 (DS 0.19.0). Looper audio et Oreille : proposition a
-  Zomban avant le code. Pre-ecoute des presets : ligne du fil Presets a ajouter dans client() apres la fusion de #273.
+  Zomban avant le code. Pre-ecoute des presets (fil Presets, #273) branchee dans client().

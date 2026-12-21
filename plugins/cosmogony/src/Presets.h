@@ -158,6 +158,7 @@ inline droz::ui::Bibliotheque::Client client (PluginProcessor& proc, std::functi
         if (message)
             message (m);
     };
+    c.preecouter = droz::ui::presets::preecoute (proc, [&proc] (const bi::Preset& p) { charger (proc, p); });
     return c;
 }
 } // namespace cosmo_presets
