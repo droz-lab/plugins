@@ -213,6 +213,13 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   « Suivre Orbiter » eteint par defaut (nouvelle cle `suit_orbiter_2`, l'ancienne est ignoree) et journal du lien
   dans Documents/Droz/Journal/lien.txt (liaison, ouverture de la fenetre).
 
+- 21/12 : 0.14.3 (Biocycles + FX) : cause trouvee grace a l'Observateur d'evenements de Zomban : Biocycles SEUL
+  plante dans Bitwig (BitwigPluginHost, 0xc0000005 dans juce::Path::lineTo, memoire epuisee). Le grand visuel trace
+  en pointilles (createDashedStroke) : un chemin aux coordonnees non finies ou immenses fabrique des tirets sans fin.
+  Gardes : temps non fini = rien dessine, points non finis sautes, pointilles seulement sur un chemin sain, apercu borne
+  a 4000 points, 12000 points au plus par courbe, horloge commune remise a 0 si elle devient non finie. Le lien avec
+  Orbiter n'etait pas en cause (il reste eteint par defaut depuis la 0.14.2).
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.

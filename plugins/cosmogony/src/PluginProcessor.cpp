@@ -302,7 +302,7 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
         if (nom.startsWith ("bus/"))
             envoyer ({ Ordre::verrouBus, (int8_t) b, 1, 0, juce::jlimit (0.0f, 1.0f, valeur) });
         else
-            envoyer ({ Ordre::verrouBus, (int8_t) b, (int8_t) (appui ? 1 : 0), 0, busValeur[(size_t) b].load() });
+            envoyer ({ Ordre::verrouBus, (int8_t) b, (int8_t) (appui ? 1 : 0), 0, -1.0f });
     }
     else if (nom == "partie") { if (entier >= 0 && entier <= 7) envoyer ({ Ordre::armerPartie, (int8_t) entier }); }
     else if (nom == "energie") reglerDepuisOsc ("energie", juce::jlimit (0.0f, 1.0f, valeur) * 100.0f);
@@ -346,9 +346,24 @@ int PluginProcessor::musiciensVus (std::array<droz::boson::ecoute::VueMusicien, 
     return zoneEcoute != nullptr ? zoneEcoute->lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1) : 0;
 }
 
+bool PluginProcessor::musicienExclu (uint64_t instance) const
+{
+    return std::find (musiciensExclus.begin(), musiciensExclus.end(), instance) != musiciensExclus.end();
+}
+
+void PluginProcessor::exclureMusicien (uint64_t instance, bool exclu)
+{
+    musiciensExclus.erase (std::remove (musiciensExclus.begin(), musiciensExclus.end(), instance), musiciensExclus.end());
+    if (exclu)
+        musiciensExclus.push_back (instance);
+}
+
 void PluginProcessor::suivreMusiciens()
 {
     const int n = musiciensVus (vuesMusiciens);
+    for (int i = 0; i < n; ++i)
+        if (musicienExclu (vuesMusiciens[(size_t) i].instance))
+            vuesMusiciens[(size_t) i].m.silence = 1; // ne compte plus (ni propositions, ni mix)
     cosmo::Musiciens::Courant c;
     c.tonique = ((toniqueEntendue.load() + transpoEntendue.load()) % 12 + 12) % 12;
     c.mineur = cosmo::Musiciens::gammeMineure (modeEntendu.load());
@@ -363,7 +378,7 @@ void PluginProcessor::suivreMusiciens()
             propositionVue[(size_t) t] = musiciens.proposition (t);
 
     // Validations quantifiees : elles partent a la mesure suivante (tout de suite si l'hote ne joue pas)
-    const double npm = juce::jmax (0.5, noiresParMesureVue.load()), pos = positionVue.load();
+    const double pos = positionVue.load();
     for (int t = 0; t < cosmo::Musiciens::nbTypes; ++t)
     {
         if (! propositionArmee[(size_t) t] || (lectureVue.load() && pos < mesureArmee[(size_t) t]))
@@ -527,12 +542,36 @@ void PluginProcessor::executer (const Commande& c) noexcept
             // une case est une scene : chaque plugin qui ecoute range aussi son etat dans cette case (garder partout)
             lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotGarde, galaxieActive.load(), c.index, 0.0));
             break;
+        case Ordre::optionsSnapshot:
+            moteur.reglerSnapshot (c.index, (c.option & 1) != 0, c.fondu, (c.option & 2) != 0);
+            snapshotsAPublier = true;
+            break;
         case Ordre::armerSnapshot:
             moteur.armerSnapshot (c.index);
             // les ecouteurs (Drum Sequencer, Biocycles) preparent leur memoire tout de suite
             lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, galaxieActive.load(), c.index, 0.0));
             break;
-        case Ordre::verrouBus: moteur.verrouillerBus (c.index, c.option != 0, c.valeur); break;
+        case Ordre::verrouBus:
+        {
+            // valeur < 0 : verrouiller le bus tel qu'il joue maintenant (energie, densite, complexite, symetrie
+            // entendues), plutot que de le ramener a 50 % (retour Zomban 21/12)
+            float v = c.valeur;
+            if (c.option != 0 && v < 0.0f && c.index >= 0 && c.index < droz::boson::nbBus)
+            {
+                const auto b = (size_t) c.index;
+                if (! moteur.verrou (c.index))
+                {
+                    v = energieEntendue.load();
+                    densiteBus[b] = densiteEntendue.load();
+                    complexiteBus[b] = complexiteEntendue.load();
+                    symetrieBus[b] = symetrieEntendue.load();
+                }
+                else
+                    v = moteur.energieBus (c.index);
+            }
+            moteur.verrouillerBus (c.index, c.option != 0, juce::jmax (0.0f, v));
+            break;
+        }
         case Ordre::recGeste: recSur (cosmo::looper::Cible::energie, longueurPrise); break;
         case Ordre::effacerGeste: supprimerCible (cosmo::looper::Cible::energie); break;
         case Ordre::longueurGeste: longueurPrise = juce::jlimit (1, droz::pulsar::maxMesures, (int) c.index); break;
@@ -1375,6 +1414,9 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("generaux_ouverts", generauxOuverts.load(), nullptr);
+    state.setProperty ("grille_seule", grilleSeule.load(), nullptr);
+    state.setProperty ("lignes_repliees", (int) lignesRepliees.load(), nullptr);
+    state.setProperty ("noms_effets", nomsEffets.joinIntoString ("|"), nullptr);
     state.setProperty ("launchpad", launchpad.load(), nullptr);
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
@@ -1503,7 +1545,7 @@ juce::ValueTree PluginProcessor::partieAnnulable (juce::ValueTree t)
 {
     if (! t.isValid())
         return t;
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees" })
         t.removeProperty (id, nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES" })
         t.removeChild (t.getChildWithName (enfant), nullptr);
@@ -1539,9 +1581,14 @@ void PluginProcessor::suivreHistorique()
     if (maintenant - candidatDepuis < 400)
         return;
     pileAnnuler.push_back (etatStable);
+    descAnnuler.push_back (juce::Time::getCurrentTime().toString (false, true, false, true) + "  " + decrire (etatStable, s));
     if (pileAnnuler.size() > 64)
+    {
         pileAnnuler.erase (pileAnnuler.begin());
+        descAnnuler.erase (descAnnuler.begin());
+    }
     pileRefaire.clear();
+    descRefaire.clear();
     etatStable = s;
 }
 
@@ -1552,7 +1599,7 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     if (! cible.isValid() || ! courant.isValid())
         return;
     // ce qu'annuler ne touche pas : repris de l'etat courant
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees" })
         if (courant.hasProperty (id))
             cible.setProperty (id, courant.getProperty (id), nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES" })
@@ -1575,6 +1622,47 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     etatStable = etatCandidat = annulable;
 }
 
+juce::StringArray PluginProcessor::historique() const
+{
+    juce::StringArray l;
+    for (auto it = descAnnuler.rbegin(); it != descAnnuler.rend(); ++it)
+        l.add (*it);
+    return l;
+}
+
+juce::String PluginProcessor::decrire (const juce::String& avant, const juce::String& apres) const
+{
+    // le premier reglage (parametre) qui a change, avec son nom et ses deux valeurs ; sinon la partie de l'etat qui a bouge
+    const auto a = juce::ValueTree::fromXml (avant), b = juce::ValueTree::fromXml (apres);
+    if (! a.isValid() || ! b.isValid())
+        return juce::String::fromUTF8 ("changement");
+    for (int i = 0; i < b.getNumChildren(); ++i)
+    {
+        const auto pb = b.getChild (i);
+        if (! pb.hasProperty ("id") || ! pb.hasProperty ("value"))
+            continue;
+        const auto pa = a.getChildWithProperty ("id", pb["id"]);
+        if (pa.isValid() && pa["value"] != pb["value"])
+            if (auto* prm = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (pb["id"].toString())))
+                return prm->getName (40) + " : " + prm->getText (prm->convertTo0to1 ((float) pa["value"]), 20) + juce::String::fromUTF8 (" → ")
+                       + prm->getText (prm->convertTo0to1 ((float) pb["value"]), 20);
+    }
+    for (int i = 0; i < b.getNumChildren(); ++i)
+    {
+        const auto cb = b.getChild (i);
+        const auto ca = a.getChildWithName (cb.getType());
+        if (! ca.isValid() || ! ca.isEquivalentTo (cb))
+        {
+            const auto t = cb.getType().toString();
+            if (t == "GRILLES") return juce::String::fromUTF8 ("grilles");
+            if (t == "SNAPSHOTS") return juce::String::fromUTF8 ("scènes");
+            if (t == "LOOPER") return juce::String::fromUTF8 ("prises du looper");
+            return t.toLowerCase();
+        }
+    }
+    return juce::String::fromUTF8 ("réglages");
+}
+
 bool PluginProcessor::annuler()
 {
     if (pileAnnuler.empty())
@@ -1583,12 +1671,16 @@ bool PluginProcessor::annuler()
     if (etatCandidat.isNotEmpty() && etatCandidat != etatStable)
     {
         pileRefaire.push_back (etatCandidat);
+        descRefaire.push_back (decrire (etatStable, etatCandidat));
         restaurer (etatStable);
         return true;
     }
     pileRefaire.push_back (etatStable);
+    descRefaire.push_back (descAnnuler.empty() ? juce::String() : descAnnuler.back());
     const auto e = pileAnnuler.back();
     pileAnnuler.pop_back();
+    if (! descAnnuler.empty())
+        descAnnuler.pop_back();
     restaurer (e);
     return true;
 }
@@ -1598,8 +1690,11 @@ bool PluginProcessor::refaire()
     if (pileRefaire.empty())
         return false;
     pileAnnuler.push_back (etatStable);
+    descAnnuler.push_back (descRefaire.empty() ? juce::String() : descRefaire.back());
     const auto e = pileRefaire.back();
     pileRefaire.pop_back();
+    if (! descRefaire.empty())
+        descRefaire.pop_back();
     restaurer (e);
     return true;
 }
@@ -1616,6 +1711,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (320, 2000, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     generauxOuverts = (bool) state.getProperty ("generaux_ouverts", true);
+    grilleSeule = (bool) state.getProperty ("grille_seule", false);
+    lignesRepliees = (uint32_t) (int) state.getProperty ("lignes_repliees", 0);
+    nomsEffets = juce::StringArray::fromTokens (state.getProperty ("noms_effets", "").toString(), "|", "");
 
     const auto liste = state.getChildWithName ("SNAPSHOTS");
     const auto snaps = lireSnapshots (liste);

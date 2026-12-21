@@ -427,6 +427,23 @@ int main()
         p.suivreHistorique();
         verifier (p.peutAnnuler() && p.annuler() && std::abs (prm->getValue() - avant) < 1e-4f, "Ctrl+Z : la complexite revient");
         verifier (p.peutRefaire() && p.refaire() && std::abs (prm->getValue() - 0.9f) < 1e-4f, "Ctrl+Maj+Z : elle repart");
+        prm->setValueNotifyingHost (0.3f);
+        p.suivreHistorique();
+        juce::Thread::sleep (450);
+        p.suivreHistorique();
+        const auto h = p.historique();
+        verifier (h.size() >= 1 && h[0].contains (juce::String::fromUTF8 ("Complexité")), "historique : le dernier changement est nomme");
+    }
+    { // 0.6.1 (Zomban) : verrouiller une piste garde ce qu'elle joue, au lieu de tout remettre a 50 %
+        p.apvts.getParameter ("densite")->setValueNotifyingHost (0.8f);
+        blocs (p, 20);
+        const float e = p.energieEntendue.load(), d = p.densiteEntendue.load();
+        p.envoyer ({ PluginProcessor::Ordre::verrouBus, 3, 1, 0, -1.0f });
+        blocs (p, 2);
+        verifier (p.busVerrou[3].load() && std::abs (p.busValeur[3].load() - e) < 0.02f && std::abs (p.densiteBus[3].load() - d) < 0.02f
+                  && d > 0.7f, "verrou : le bus garde son energie et sa densite actuelles");
+        p.envoyer ({ PluginProcessor::Ordre::verrouBus, 3, 0, 0, -1.0f });
+        blocs (p, 2);
     }
     { // Etat : snapshots, bus et verrous retrouves dans une autre instance
         p.envoyer ({ PluginProcessor::Ordre::verrouBus, 5, 1, 0, 0.8f });
@@ -439,6 +456,11 @@ int main()
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (q, 2);
         verifier ((q.snapshotsPleins.load() >> 2) & 1u, "etat : snapshot 3 retrouve");
+        // 0.7 : options d'une scene gardee (clic droit) sans toucher a son contenu
+        p.envoyer ({ PluginProcessor::Ordre::optionsSnapshot, 2, 3, 4 });
+        blocs (p, 2);
+        const auto sn = p.snapshots();
+        verifier (sn[2].avecTonalite && sn[2].avecPartie && sn[2].fondu == 4, "scenes : options de la case 3 (tonalite, partie, glisse 4)");
         verifier (q.busVerrou[5].load() && std::abs (q.busValeur[5].load() - 0.8f) < 1e-4f, "etat : verrou du bus 6 retrouve");
     }
 
@@ -558,7 +580,7 @@ int main()
             blocs (p, 60);
             contenu->rafraichirMaintenant();
             verifier (p.phaseDrop.load() == 1, "drop : montee en cours");
-            capturer (*ed, "cosmogony-0.6-musiciens.png");
+            capturer (*ed, "cosmogony-0.7.png");
             for (int k = 0; k < 200 && p.propositionArmee[0].load(); ++k)
             {
                 blocs (p, 4);
@@ -655,6 +677,16 @@ int main()
         p.generauxOuverts = false;
         std::unique_ptr<juce::AudioProcessorEditor> ed2 (p.createEditor());
         capturer (*ed2, "cosmogony-0.4-replie.png");
+        if (auto* c2 = dynamic_cast<Contenu*> (ed2->getChildComponent (0)))
+        { // 0.6.1 : grille seule (scenes et cadres du bas replies), gardee dans l'etat
+            c2->basculerGrilleSeule();
+            c2->rafraichirMaintenant();
+            capturer (*ed2, "cosmogony-0.7-grille-seule.png");
+            verifier (p.grilleSeule.load(), "interface : grille seule");
+            c2->basculerGrilleSeule();
+            c2->montrerAideTest();
+            capturer (*ed2, "cosmogony-0.7-aide.png");
+        }
         ed2.reset();
         p.generauxOuverts = true;
     }

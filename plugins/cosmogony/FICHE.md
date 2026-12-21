@@ -82,10 +82,13 @@ l'echelle de 50 a 200 %, ratio garde) :
 - En-tete (en haut), repliable (18/12, garde dans l'etat ; replie = une ligne qui resume) : Live, Galaxy, quantification,
   fondamentale (menu deroulant), gamme (menu par familles), transposition, Tempo (allume,
   BPM, rampe), swing, humain,
-  groove, style du live, style DS, style Compost, Qui ecoute, voyant, Defaire / Refaire (Ctrl+Z, Ctrl+Maj+Z ou Ctrl+Y).
+  groove, style du live, style DS, style Compost, Qui ecoute, voyant, fleches Defaire / Refaire (Ctrl+Z, Ctrl+Maj+Z ou Ctrl+Y),
+  engrenage (taille de la fenetre 75 a 150 %, grille seule, parametres generaux, mix subtil).
 - Deroule (18/12) : dans le Journal (vue Deroule = sommaire partie par partie avec sa duree ; vue Tout = journal brut).
   La partie a lancer (type, nom, Lancer ; Maj+clic = renommer la partie en cours) est sous les scenes.
-- Grille vivante (toute la largeur gauche) : grilles, saisie, puis Style // Choisir // Generer // mesures / 7e / surprise ;
+- Grille vivante (toute la largeur gauche) : grilles, saisie, puis Choisir // Generer // mesures / 7e / surprise (0.6.1 : le
+  style est celui des parametres generaux, plus de menu Style dans la grille) ; bouton grille seule (scenes et cadres du bas
+  replies, garde dans l'etat) ;
   l'editeur de grilles ; la vue du live sur 8 mesures avec tete de lecture, 7 lignes (accords, parties et drops, journal,
   evenements des generateurs par Boson, notes des Orbiters en piano roll (evenement Boson `note`, une couleur par
   Orbiter, legende avec le nom de piste), courbes actives, boucles du looper).
@@ -106,7 +109,8 @@ l'echelle de 50 a 200 %, ratio garde) :
   l'arc en orange, point bleu = ce qui part vraiment ; arc (longueur, forme, profondeur, ce qu'il bouge) ;
   Drop (bouton anime commun avec le DS : droz::ui::BoutonDrop), Annuler, montee, respiration, intensite.
 - Entrer (bas milieu) : bus vise (ou tout le live), 8 cadenas, energie / densite / complexite / symetrie du bus (le
-  toucher verrouille le bus), effets FX1 a FX8.
+  toucher verrouille le bus), effets FX1 a FX8. Verrouiller (cadenas, OSC, curseur) garde ce que le bus jouait a
+  ce moment, au lieu de le remettre a 50 % (0.6.1).
 - Looper (bas droite), mode mapping : Rec qui reste allume, longueur 1 a 16 mesures (2 par defaut), filtres par plugin
   et par type, canal MIDI, Tout effacer ; liste qui defile, la plus recente en haut (nom plugin · reglage, heure,
   mesure, longueur, tags, forme, etat, M = muette, x = supprimer).
@@ -214,6 +218,18 @@ la grille vivante, la bande Oreille propose ce qui dure plus de 8 s : changer de
 suivante (tout de suite transport arrete) ; × = plus de proposition de ce genre pendant une minute. Rien ne change sans
 OK, sauf le mix subtil : case Mix (parametre `mix_musiciens`, coupe par defaut), l'energie moyenne des musiciens pousse
 l'energie du live (generale et bus non verrouilles) de 10 % au plus, lissee sur 2 s.
+
+### Interface 0.7 (15 simplifications validees par Zomban le 21/12)
+- En-tete : bouton « Pistes · N » (remplace Qui ecoute, la liste des plugins relies est en bas du panneau), Journal, « ? » (aide en 9 etapes), fleches Defaire / Refaire (clic long ou clic droit sur Defaire : historique nomme), engrenage.
+- Parametres generaux : une seule ligne Groove (groove, swing, humain) + un seul menu Style. Forcer un style pour les DS ou pour Compost / Generer passe par l'engrenage (affiche en orange).
+- Grille : une rangee (grilles 1-8, clic droit : jouer, sortie MIDI, effacer ; clavier de saisie, clic droit : durees ; Choisir, Generer, mesures, 7e, Surprise). Bande Oreille seulement quand un musicien ou une proposition existe.
+- Grille vivante : 6 lignes (Accords, Parties · drops avec le journal, Notes avec les generateurs, Courbes, Boucles, Musiciens). Clic sur un nom de ligne = la replier (etat `lignes_repliees`). Clic sur un musicien : sa fiche + « compter dans les propositions et le mix ».
+- Scenes : clic droit sur une case = Garder ici, avec tonalite, avec partie, arrivee en fondu (N mesures), affiches sur la case.
+- Jeu a la main : un menu Arc (off ou ligne x forme) ; ce que l'arc bouge est dans l'engrenage.
+- Bus · effets : tableau des 8 bus (clic sur le numero = Entrer, barre = niveau, double-clic = rendre la main, cadenas). Effets FX1-8 a noms courts, clic droit = renommer (5 lettres, etat `noms_effets`).
+- Looper : Rec, duree, un bouton Filtres (plugin, type de reglage, canal MIDI) qui resume les filtres actifs.
+- Grille seule : DROP et Annuler restent visibles en haut a droite.
+- Raccourcis : D = Drop, Echap = annuler le drop, 1-8 = armer une grille, F1-F12 (Maj+F1-F4 = 13-16) = scenes, Ctrl+G = grille seule, ? = aide. Espace reste a l'hote (lecture).
 
 ## Cas limites
 

@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include <droz/icones.h>
 #include "Presets.h"
 #include "StylesDS.h"
 
@@ -85,9 +86,75 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
     g.fillRoundedRectangle (r, metrics::corner);
     g.setColour (on ? bordOn : (over && actif ? pal::survol.brighter (0.3f) : bordOff));
     g.drawRoundedRectangle (r, metrics::corner, on ? 1.2f : 1.0f);
-    g.setFont (droz::ui::caps (9.5f));
-    g.setColour (! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff)));
-    g.drawText (droz::ui::upper (getButtonText()), getLocalBounds(), juce::Justification::centred, false);
+    const auto col = ! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff));
+    g.setColour (col);
+    if (icone == Icone::aucune)
+    {
+        g.setFont (droz::ui::caps (9.5f));
+        g.drawText (droz::ui::upper (getButtonText()), getLocalBounds(), juce::Justification::centred, false);
+        return;
+    }
+    const auto c = r.withSizeKeepingCentre (14.0f, 14.0f);
+    const auto ctr = c.getCentre();
+    switch (icone)
+    {
+        case Icone::defaire:
+        case Icone::refaire:
+        {
+            // fleche courbe : un arc puis une pointe (vers la gauche pour Defaire)
+            const float sens = icone == Icone::defaire ? 1.0f : -1.0f;
+            juce::Path arc;
+            arc.addCentredArc (ctr.x, ctr.y + 2.0f, 5.5f, 4.5f, 0.0f, -sens * juce::MathConstants<float>::halfPi, sens * juce::MathConstants<float>::halfPi * 0.9f, true);
+            g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            const juce::Point<float> q (ctr.x - sens * 5.5f, ctr.y + 2.0f);
+            juce::Path pointe;
+            pointe.addTriangle (q.x - sens * 3.5f, q.y, q.x + sens * 1.5f, q.y - 3.5f, q.x + sens * 1.5f, q.y + 3.5f);
+            g.fillPath (pointe);
+            break;
+        }
+        case Icone::engrenage:
+            droz::ui::dessinerEngrenage (g, c, col, on ? fondOn : colours::panel.darker (0.25f)); // icone commune (droz/icones.h)
+            break;
+        case Icone::agrandir:
+        case Icone::reduire:
+        {
+            // quatre coins : vers l'exterieur (agrandir) ou vers l'interieur (reduire)
+            const float a = 6.0f, b = 3.0f;
+            for (int k = 0; k < 4; ++k)
+            {
+                const float sx = (k & 1) ? 1.0f : -1.0f, sy = (k & 2) ? 1.0f : -1.0f;
+                const float coin = icone == Icone::agrandir ? a : a - b;
+                const float bout = icone == Icone::agrandir ? a - b : a;
+                juce::Path l;
+                l.startNewSubPath (ctr.x + sx * coin, ctr.y + sy * bout);
+                l.lineTo (ctr.x + sx * coin, ctr.y + sy * coin);
+                l.lineTo (ctr.x + sx * bout, ctr.y + sy * coin);
+                if (icone == Icone::reduire)
+                {
+                    l.clear();
+                    l.startNewSubPath (ctr.x + sx * bout, ctr.y + sy * (a - b));
+                    l.lineTo (ctr.x + sx * (a - b), ctr.y + sy * (a - b));
+                    l.lineTo (ctr.x + sx * (a - b), ctr.y + sy * bout);
+                }
+                g.strokePath (l, juce::PathStrokeType (1.5f));
+            }
+            break;
+        }
+        case Icone::clavier:
+        {
+            const auto k = r.withSizeKeepingCentre (18.0f, 12.0f);
+            g.drawRoundedRectangle (k, 1.5f, 1.2f);
+            for (int i = 1; i < 4; ++i)
+                g.drawVerticalLine ((int) (k.getX() + k.getWidth() * (float) i / 4.0f), k.getY() + 1.0f, k.getBottom() - 1.0f);
+            for (int i : { 0, 1, 2 })
+            {
+                const float x = k.getX() + k.getWidth() * ((float) i + 0.75f) / 4.0f;
+                g.fillRect (x - 1.5f, k.getY() + 1.0f, 3.0f, k.getHeight() * 0.55f);
+            }
+            break;
+        }
+        case Icone::aucune: break;
+    }
 }
 
 void Curseur::paint (juce::Graphics& g)
@@ -203,9 +270,9 @@ void PadsSnapshots::paint (juce::Graphics& g)
         if (s.plein)
         {
             sous = juce::String (juce::roundToInt (s.energie * 100.0f)) + " %";
-            if (s.avecTonalite) sous << fr (" · T");
+            if (s.avecTonalite) sous << fr (" · ♪");
             if (s.avecPartie) sous << fr (" · P");
-            if (s.fondu > 0) sous << fr (" · ") << (int) s.fondu << " m";
+            if (s.fondu > 0) sous << fr (" · ~") << (int) s.fondu;
         }
         g.setColour (s.plein ? colours::text.withAlpha (0.85f) : colours::dim);
         g.setFont (droz::ui::body (11.0f));
@@ -216,8 +283,13 @@ void PadsSnapshots::paint (juce::Graphics& g)
 void PadsSnapshots::mouseUp (const juce::MouseEvent& e)
 {
     for (int i = 0; i < cosmo::nbSnapshots; ++i)
-        if (pad (i).contains (e.position) && clic)
-            clic (i, e.mods.isShiftDown());
+        if (pad (i).contains (e.position))
+        {
+            if (e.mods.isPopupMenu() && menu)
+                menu (i);
+            else if (clic)
+                clic (i, e.mods.isShiftDown());
+        }
 }
 
 juce::Rectangle<float> ChoixGrilles::caseN (int i) const
@@ -251,7 +323,12 @@ void ChoixGrilles::mouseUp (const juce::MouseEvent& e)
 {
     for (int i = 0; i < cosmo::nbGrilles; ++i)
         if (caseN (i).contains (e.position))
-            processor.envoyer ({ PluginProcessor::Ordre::armerGrille, (int8_t) i });
+        {
+            if (e.mods.isPopupMenu() && menuGrille)
+                menuGrille (i);
+            else
+                processor.envoyer ({ PluginProcessor::Ordre::armerGrille, (int8_t) i });
+        }
 }
 
 juce::Rectangle<float> PasGrille::caseMesure (int b) const
@@ -672,6 +749,14 @@ void PanneauPistes::paint (juce::Graphics& g)
     for (int c = 0; c < 4; ++c)
         g.drawText (droz::ui::upper (fr (cols[c])), 300 + c * 92, haut - 20, 84, 16, juce::Justification::centredLeft);
     g.drawText (droz::ui::upper (fr ("Piste · rôle · bus")), 40, haut - 20, 240, 16, juce::Justification::centredLeft);
+    {
+        // 0.7 : en bas, tous les plugins relies (ceux sans reglages par piste aussi), qui remplace « Qui ecoute »
+        g.setFont (droz::ui::body (11.0f));
+        g.setColour (colours::dim);
+        const auto t = relies.isEmpty() ? fr ("Reliés : personne pour l'instant (un plugin Droz trop ancien ne se signale pas).")
+                                        : fr ("Reliés (") + juce::String (relies.size()) + fr (") : ") + relies.joinIntoString (fr (" · "));
+        g.drawFittedText (t, juce::Rectangle<int> (14, getHeight() - 30, getWidth() - 28, 26), juce::Justification::centredLeft, 2, 0.8f);
+    }
     if (nb == 0)
     {
         g.setFont (droz::ui::body (12.0f));
@@ -1239,9 +1324,12 @@ void PanneauChoisir::resized()
 //==== Grille vivante =============================================================================================
 namespace
 {
-const char* nomsLignes[] = { "Accords", "Parties · drops", "Live", "Générateurs", "Notes", "Courbes", "Boucles", "Musiciens" };
+// 0.7 : 6 lignes (le journal se lit sur la ligne des parties, les frappes des generateurs sous les notes) ; clic sur un nom = replier
+const char* nomsLignes[] = { "Accords", "Parties · drops", "Notes", "Courbes", "Boucles", "Musiciens" };
 // Hauteur de chaque ligne de la grille vivante, en parts : les notes des Orbiters prennent plus de place (piano roll).
-const float partsLignes[] = { 0.9f, 0.9f, 0.8f, 0.7f, 2.3f, 0.9f, 0.8f, 1.6f };
+const float partsLignes[] = { 0.9f, 1.4f, 2.8f, 0.9f, 0.8f, 1.6f };
+constexpr int nbLignesVue = 6;
+constexpr float partReplie = 0.32f;
 const char* nomsNotes[] = { "do", "do#", "ré", "mib", "mi", "fa", "fa#", "sol", "sol#", "la", "sib", "si" };
 } // namespace
 
@@ -1309,10 +1397,13 @@ void VueLive::paint (juce::Graphics& g)
     g.setColour (colours::background.withAlpha (0.6f));
     g.fillRoundedRectangle (zone, metrics::corner);
     const float gauche = 96.0f, largeur = zone.getWidth() - gauche - 6.0f;
-    const int nbLignes = 8;
+    const int nbLignes = nbLignesVue;
+    const uint32_t replies = processor.lignesRepliees.load();
+    const auto replie = [replies] (int i) { return ((replies >> i) & 1u) != 0; };
+    const auto part = [&] (int i) { return replie (i) ? partReplie : partsLignes[i]; };
     float totalParts = 0.0f;
-    for (float x : partsLignes)
-        totalParts += x;
+    for (int i = 0; i < nbLignes; ++i)
+        totalParts += part (i);
     const float hUnite = (zone.getHeight() - 4.0f) / totalParts;
     const double npm = juce::jmax (0.5, processor.noiresParMesureVue.load());
     const double maintenant = processor.positionVue.load();
@@ -1322,9 +1413,10 @@ void VueLive::paint (juce::Graphics& g)
     {
         float y = 2.0f;
         for (int k = 0; k < i; ++k)
-            y += partsLignes[k] * hUnite;
-        return juce::Rectangle<float> (gauche, y, largeur, partsLignes[i] * hUnite - 2.0f);
+            y += part (k) * hUnite;
+        return juce::Rectangle<float> (gauche, y, largeur, part (i) * hUnite - 2.0f);
     };
+    hauteurUnite = hUnite;
 
     // Fond des lignes, mesures, noms
     for (int i = 0; i < nbLignes; ++i)
@@ -1334,7 +1426,8 @@ void VueLive::paint (juce::Graphics& g)
         g.fillRect (r);
         g.setColour (colours::dim);
         g.setFont (droz::ui::caps (8.5f));
-        g.drawText (droz::ui::upper (fr (nomsLignes[i])), 6, (int) r.getY(), (int) gauche - 10, (int) r.getHeight(), juce::Justification::centredLeft);
+        g.drawText ((replie (i) ? fr ("▸ ") : fr ("")) + droz::ui::upper (fr (nomsLignes[i])), 6, (int) r.getY(), (int) gauche - 10,
+                    (int) juce::jmax (10.0f, r.getHeight()), juce::Justification::centredLeft);
     }
     {
         const double premiere = std::ceil (debutFenetre / npm) * npm;
@@ -1350,6 +1443,7 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 0. Accords : la grille qui joue, depuis le pas en cours (et les precedents), blocs a leur duree
+    if (! replie (0))
     {
         const auto r = ligne (0).reduced (0.0f, 3.0f);
         const int gi = juce::jlimit (0, cosmo::nbGrilles - 1, processor.grilleVue.load());
@@ -1403,8 +1497,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 1. Parties et drops : la partie en cours, celle qui est armee, la montee et l'impact (Nova)
+    if (! replie (1))
     {
-        const auto r = ligne (1).reduced (0.0f, 3.0f);
+        const auto r = ligne (1).withTrimmedBottom (ligne (1).getHeight() * 0.42f).reduced (0.0f, 3.0f);
         const auto vp = processor.vuePartie();
         juce::String cours = fr (typesPartie[juce::jlimit (0, 7, (int) vp.courante.type)]);
         if (vp.courante.nom[0] != 0)
@@ -1451,8 +1546,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 2. Live : ce qui est tombe (journal) et les snapshots armes
+    if (! replie (1))
     {
-        const auto r = ligne (2).reduced (0.0f, 3.0f);
+        const auto r = ligne (1).withTrimmedTop (ligne (1).getHeight() * 0.58f).reduced (0.0f, 3.0f);
         g.setFont (droz::ui::body (10.0f));
         for (const auto& e : processor.journal())
         {
@@ -1473,8 +1569,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 3. Generateurs : les frappes, fills et commandes des plugins qui ecoutent
+    if (! replie (2))
     {
-        const auto r = ligne (3).reduced (0.0f, 2.0f);
+        const auto r = ligne (2).withTrimmedTop (ligne (2).getHeight() - 12.0f).reduced (0.0f, 2.0f);
         for (int i = 0; i < nbEv; ++i)
         {
             const auto& e = evs[(size_t) i];
@@ -1509,8 +1606,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 4. Notes : tout ce que jouent les Orbiters, en piano roll (une couleur par Orbiter, la hauteur sur la plage jouee)
+    if (! replie (2))
     {
-        const auto r = ligne (4).reduced (0.0f, 3.0f);
+        const auto r = ligne (2).withTrimmedBottom (12.0f).reduced (0.0f, 3.0f);
         int bas = 127, haut = 0, vues = 0;
         for (const auto& n : notes)
         {
@@ -1579,8 +1677,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 5. Courbes : energie, densite, complexite, symetrie effectives (le passe)
+    if (! replie (3))
     {
-        const auto r = ligne (5).reduced (0.0f, 2.0f);
+        const auto r = ligne (3).reduced (0.0f, 2.0f);
         const int cibles[4] = { 0, 1, 2, 3 };
         for (int c = 0; c < 4; ++c)
         {
@@ -1605,8 +1704,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 6. Boucles du looper : chaque prise, repetee sur la fenetre
+    if (! replie (4))
     {
-        const auto r = ligne (6).reduced (0.0f, 2.0f);
+        const auto r = ligne (4).reduced (0.0f, 2.0f);
         int n = 0;
         for (int i = 0; i < cosmo::looper::nbPrises; ++i)
             n += processor.prisesVues[(size_t) i].utilisee.load() ? 1 : 0;
@@ -1642,8 +1742,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 7. Musiciens (Oreilles) : une voie par musicien, son energie, ses attaques, sa note et sa couleur harmonique
+    if (! replie (5))
     {
-        const auto r = ligne (7).reduced (0.0f, 2.0f);
+        const auto r = ligne (5).reduced (0.0f, 2.0f);
         int nbVoies = 0;
         for (const auto& mu : musiciensVus)
             if (mu.instance != 0)
@@ -1657,6 +1758,8 @@ void VueLive::paint (juce::Graphics& g)
         }
         const float hv = r.getHeight() / (float) juce::jmax (1, nbVoies);
         int voie = 0;
+        for (auto& vv : voiesVues)
+            vv = {};
         for (size_t i = 0; i < musiciensVus.size(); ++i)
         {
             const auto& mu = musiciensVus[i];
@@ -1664,6 +1767,7 @@ void VueLive::paint (juce::Graphics& g)
                 continue;
             const auto rv = juce::Rectangle<float> (r.getX(), r.getY() + (float) voie * hv, r.getWidth(), hv - 1.0f);
             const auto c = colours::track (6 - (int) i); // couleurs prises par la fin, loin de celles des Orbiters
+            voiesVues[(size_t) voie] = { rv, mu.instance };
             ++voie;
             if (voie > 1)
             {
@@ -1727,6 +1831,39 @@ void VueLive::paint (juce::Graphics& g)
     g.fillRect (X (maintenant) - 0.75f, 0.0f, 1.5f, zone.getHeight());
 }
 
+void VueLive::basculerLigne (int i)
+{
+    if (i >= 0 && i < nbLignesVue)
+        processor.lignesRepliees = processor.lignesRepliees.load() ^ (1u << i);
+    repaint();
+}
+
+void VueLive::mouseUp (const juce::MouseEvent& e)
+{
+    if (e.x > 96)
+    {
+        for (const auto& vv : voiesVues)
+            if (vv.instance != 0 && vv.zone.contains (e.position) && clicMusicien)
+            {
+                clicMusicien (vv.instance);
+                return;
+            }
+        return;
+    }
+    const uint32_t replies = processor.lignesRepliees.load();
+    float y = 2.0f;
+    for (int i = 0; i < nbLignesVue; ++i)
+    {
+        const float h = (((replies >> i) & 1u) != 0 ? partReplie : partsLignes[i]) * hauteurUnite;
+        if (e.position.y >= y && e.position.y < y + h)
+        {
+            basculerLigne (i);
+            return;
+        }
+        y += h;
+    }
+}
+
 void VueLive::noterMusiciens (double position, const std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues, int n)
 {
     ++ticMusiciens;
@@ -1760,6 +1897,113 @@ void VueLive::noterMusiciens (double position, const std::array<droz::boson::eco
     for (auto& x : musiciensVus)
         if (x.instance != 0 && ticMusiciens - x.vuTic > 40)
             x = Musicien {};
+}
+
+//==== Aide (0.7) =================================================================================================
+void CalqueAide::paint (juce::Graphics& g)
+{
+    if (etape < 0 || etape >= (int) etapes.size())
+        return;
+    const auto z = etapes[(size_t) etape].first.toFloat();
+    juce::Path voile;
+    voile.addRectangle (getLocalBounds().toFloat());
+    voile.addRoundedRectangle (z.expanded (4.0f), 6.0f);
+    voile.setUsingNonZeroWinding (false);
+    g.setColour (juce::Colours::black.withAlpha (0.72f));
+    g.fillPath (voile);
+    g.setColour (colours::accent);
+    g.drawRoundedRectangle (z.expanded (4.0f), 6.0f, 2.0f);
+    // la bulle : sous la zone si elle tient, sinon au-dessus
+    const float lb = 460.0f;
+    juce::AttributedString as;
+    as.append (etapes[(size_t) etape].second + "\n\n", droz::ui::body (14.0f), colours::text);
+    as.append (juce::String (etape + 1) + " / " + juce::String ((int) etapes.size()) + juce::String::fromUTF8 ("  ·  clic : suite, Échap : fermer"),
+               droz::ui::body (11.0f), colours::dim);
+    juce::TextLayout tl;
+    tl.createLayout (as, lb - 28.0f);
+    const float hb = tl.getHeight() + 24.0f;
+    float y = z.getBottom() + 14.0f;
+    if (y + hb > (float) getHeight() - 8.0f)
+        y = juce::jmax (8.0f, z.getY() - 14.0f - hb);
+    if (y + hb > (float) getHeight() - 8.0f) // zone trop grande : la bulle au centre
+        y = ((float) getHeight() - hb) * 0.5f;
+    const float x = juce::jlimit (8.0f, (float) getWidth() - lb - 8.0f, z.getCentreX() - lb * 0.5f);
+    const juce::Rectangle<float> bulle (x, y, lb, hb);
+    g.setColour (colours::panel);
+    g.fillRoundedRectangle (bulle, 6.0f);
+    g.setColour (colours::accent);
+    g.drawRoundedRectangle (bulle, 6.0f, 1.2f);
+    tl.draw (g, bulle.reduced (14.0f, 12.0f));
+}
+
+void CalqueAide::mouseUp (const juce::MouseEvent&)
+{
+    if (++etape >= (int) etapes.size())
+        setVisible (false);
+    repaint();
+}
+
+//==== Table des bus (0.7) ========================================================================================
+juce::Rectangle<float> TableBus::barre (int b) const
+{
+    return { (float) (b * colonne) + 3.0f, (float) yBarre, 16.0f, (float) getHeight() - (float) yBarre - 2.0f };
+}
+
+float TableBus::valeurA (float y) const
+{
+    const auto r = barre (0);
+    return juce::jlimit (0.0f, 1.0f, (r.getBottom() - y) / r.getHeight());
+}
+
+void TableBus::paint (juce::Graphics& g)
+{
+    const int entre = processor.busEntre.load();
+    for (int b = 0; b < droz::boson::nbBus; ++b)
+    {
+        const auto tete = juce::Rectangle<float> ((float) (b * colonne), 0.0f, 22.0f, (float) hautTete - 4.0f);
+        const bool choisi = b == entre;
+        g.setColour (choisi ? colours::accent : colours::panel.darker (0.25f));
+        g.fillRoundedRectangle (tete, 3.0f);
+        g.setColour (choisi ? juce::Colours::black : colours::text);
+        g.setFont (droz::ui::caps (10.0f));
+        g.drawText (juce::String (b + 1), tete, juce::Justification::centred);
+        const auto r = barre (b);
+        const bool verrou = processor.busVerrou[(size_t) b].load();
+        const float v = verrou ? processor.busValeur[(size_t) b].load() : processor.energieEntendue.load();
+        g.setColour (colours::line);
+        g.fillRoundedRectangle (r, 2.0f);
+        g.setColour (pal::bus[(size_t) b].withAlpha (verrou ? 1.0f : 0.35f));
+        g.fillRoundedRectangle (r.withTop (r.getBottom() - r.getHeight() * v), 2.0f);
+    }
+}
+
+void TableBus::mouseDown (const juce::MouseEvent& e)
+{
+    const int b = busA (e.position.x);
+    tire = -1;
+    if (e.position.y < (float) hautTete)
+    {
+        processor.busEntre = processor.busEntre.load() == b ? -1 : b; // mode Entrer
+        repaint();
+        return;
+    }
+    if (e.position.y >= (float) yBarre && regler)
+    {
+        tire = b;
+        regler (b, true, valeurA (e.position.y));
+    }
+}
+
+void TableBus::mouseDrag (const juce::MouseEvent& e)
+{
+    if (tire >= 0 && regler)
+        regler (tire, true, valeurA (e.position.y));
+}
+
+void TableBus::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (e.position.y >= (float) yBarre && regler)
+        regler (busA (e.position.x), false, -1.0f); // rejoint le live
 }
 
 //==== Bande des Oreilles =========================================================================================
@@ -2167,7 +2411,7 @@ Contenu::Contenu (PluginProcessor& p)
     journalB.onClick = [this] { panneauJournal.rafraichir(); panneauJournal.setVisible (! panneauJournal.isVisible()); panneauJournal.toFront (false); };
     ajouter (journalB);
     pistesB.setButtonText (fr ("Pistes"));
-    pistesB.setTooltip (fr ("Les pistes du live (Boson v2) : jusqu'à 32 générateurs, chacun avec son énergie, sa densité, sa complexité, "
+    pistesB.setTooltip (fr ("Tout ce qui est relié à Cosmogony (ancien « Qui écoute », en bas du panneau) et les pistes du live (Boson v2) : jusqu'à 32 générateurs, chacun avec son énergie, sa densité, sa complexité, "
                             "sa symétrie, et coupe, solo, figer, régénérer. Au-delà des 8 bus."));
     pistesB.onClick = [this] {
         panneauPistes.rafraichir ((uint64_t) juce::Time::getMillisecondCounter() + 1);
@@ -2175,8 +2419,24 @@ Contenu::Contenu (PluginProcessor& p)
         panneauPistes.toFront (false);
     };
     ajouter (pistesB);
+    annulerToutB.icone = Bouton::Icone::defaire;
+    annulerToutB.appuiLong = [this] { menuHistorique(); };
+    annulerToutB.clicDroit = [this] { menuHistorique(); };
+    refaireB.icone = Bouton::Icone::refaire;
+    aideB.setButtonText ("?");
+    aideB.setTooltip (fr ("Aide : présente chaque zone de Cosmogony, une par une, et les raccourcis clavier (touche ?)."));
+    aideB.onClick = [this] { montrerAide(); };
+    ajouter (aideB);
+    addChildComponent (calqueAide);
+    reglagesB.icone = Bouton::Icone::engrenage;
+    reglagesB.setTooltip (fr ("Réglages : taille de la fenêtre, grille seule, paramètres généraux, mix subtil des musiciens."));
+    reglagesB.onClick = [this] { menuReglages(); };
+    ajouter (reglagesB);
+    grilleSeuleB.setTooltip (fr ("Grille seule : replie les scènes et les cadres du bas, pour ne voir que la grille évoluer. Re-clic : tout revient."));
+    grilleSeuleB.onClick = [this] { basculerGrilleSeule(); };
+    ajouter (grilleSeuleB);
     annulerToutB.setButtonText (fr ("Défaire"));
-    annulerToutB.setTooltip (fr ("Annuler (Ctrl+Z) : le dernier changement fait à la main (réglages, grilles, scènes, prises du looper). "
+    annulerToutB.setTooltip (fr ("Annuler (Ctrl+Z ; appui long ou clic droit : la liste des derniers changements) : le dernier changement fait à la main (réglages, grilles, scènes, prises du looper). "
                                  "Le journal, les Galaxies et la partie en cours ne bougent pas."));
     annulerToutB.onClick = [this] { if (processor.annuler()) repaint(); };
     ajouter (annulerToutB);
@@ -2195,6 +2455,7 @@ Contenu::Contenu (PluginProcessor& p)
     toniqueA = std::make_unique<CA> (apvts, "tonique", tonique);
     ajouter (tonique);
     generauxOuverts = processor.generauxOuverts.load();
+    grilleSeule = processor.grilleSeule.load();
     replierB.setButtonText (generauxOuverts ? fr ("▾") : fr ("▸"));
     replierB.setTooltip (fr ("Replier ou déplier les paramètres généraux. Replié : une ligne qui résume tout, et la grille vivante prend la place."));
     replierB.onClick = [this] { basculerGeneraux(); };
@@ -2309,6 +2570,38 @@ Contenu::Contenu (PluginProcessor& p)
     arcProfondeurBox.setTooltip (fr ("De combien l'arc pousse autour de la main."));
     arcProfondeurA = std::make_unique<CA> (apvts, "arc_profondeur", arcProfondeurBox);
     ajouter (arcProfondeurBox);
+    {
+        // 0.7 : Arc = un seul menu ; id = 1 (off) ou 2 + longueur * 4 + forme
+        static const char* formes[] = { "Montée", "Montée 2e moitié", "Vague", "Montée puis chute" };
+        static const char* longueurs[] = { "8", "16", "32" };
+        arcChoix.addItem (fr ("Arc off"), 1);
+        for (int l = 0; l < 3; ++l)
+        {
+            arcChoix.addSectionHeading (fr ("Sur ") + longueurs[l] + fr (" mesures"));
+            for (int f = 0; f < 4; ++f)
+                arcChoix.addItem (fr (formes[f]) + fr (" · ") + longueurs[l], 2 + l * 4 + f);
+        }
+        arcChoix.setTooltip (fr ("L'arc : énergie et densité montent et descendent mesure par mesure pour tout le live. Off, ou une forme sur "
+                                 "8, 16 ou 32 mesures. Ce que l'arc bouge (énergie seule ou aussi la forme) : engrenage."));
+        arcChoix.onChange = [this]
+        {
+            const int id = arcChoix.getSelectedId();
+            const auto poser = [this] (const char* pid, int v)
+            {
+                if (auto* prm = dynamic_cast<juce::RangedAudioParameter*> (processor.apvts.getParameter (pid)))
+                    prm->setValueNotifyingHost (prm->convertTo0to1 ((float) v));
+            };
+            if (id <= 1)
+                poser ("arc", 0);
+            else
+            {
+                poser ("arc", 1 + (id - 2) / 4);
+                poser ("arc_forme", (id - 2) % 4);
+            }
+        };
+        ajouter (arcChoix);
+        synchroArc();
+    }
     arcCibleBox.addItemList ({ fr ("Bouge : énergie"), fr ("Bouge : énergie + forme") }, 1);
     arcCibleBox.setTooltip (fr ("Ce que l'arc bouge : seulement le geste Énergie, ou aussi le geste Forme (plus complexe et moins carré en montant)."));
     arcCibleA = std::make_unique<CA> (apvts, "arc_cible", arcCibleBox);
@@ -2342,6 +2635,42 @@ Contenu::Contenu (PluginProcessor& p)
     entrer.setTooltip (fr ("Mode Entrer : choisis un bus (une séquence) pour régler son énergie, sa densité, sa complexité et sa symétrie à lui. "
                            "Le toucher le verrouille : il ne suit plus les réglages de tout le live."));
     entrer.onChange = [this] { processor.busEntre = entrer.getSelectedId() - 2; };
+    tableBus.regler = [this] (int b, bool v, float x) { envoyerBus (b, v, x); };
+    vue.clicMusicien = [this] (uint64_t inst)
+    {
+        const int n = processor.musiciensVus (vuesMusiciens);
+        for (int i = 0; i < n; ++i)
+        {
+            const auto& v = vuesMusiciens[(size_t) i];
+            if (v.instance != inst)
+                continue;
+            static const char* notes[] = { "do", "do#", "ré", "mib", "mi", "fa", "fa#", "sol", "sol#", "la", "sib", "si" };
+            juce::PopupMenu m;
+            m.addSectionHeader (juce::String::fromUTF8 (v.nom, (int) strnlen (v.nom, sizeof (v.nom))));
+            const auto info = [&m] (const juce::String& t) { m.addItem (t, false, false, [] {}); };
+            juce::String ton = fr ("pas encore assez entendu");
+            if (v.m.certitudeChroma > 0.3f)
+            {
+                const auto t = droz::boson::ecoute::tonaliteDe (v.m.chroma);
+                ton = fr (notes[t.tonique]) + (t.mineur ? fr (" mineur") : fr (" majeur"));
+            }
+            info (fr ("Tonalité entendue : ") + ton);
+            info (fr ("Énergie : ") + juce::String (juce::roundToInt (v.m.energie * 100.0f)) + " %" + (v.m.silence ? fr (" (silence)") : fr ("")));
+            info (fr ("Densité : ") + juce::String (v.m.attaquesParTemps, 1) + fr (" attaques par temps"));
+            info (fr ("Placement : ") + (v.m.placementMs >= 0.0f ? "+" : "") + juce::String (juce::roundToInt (v.m.placementMs)) + fr (" ms (+ = en retard)"));
+            info (fr ("Jeu : ") + fr (droz::boson::ecoute::nomJeu (v.m.jeu == droz::boson::ecoute::Jeu::autoDetecte ? v.m.jeuDeduit : v.m.jeu)));
+            m.addSeparator();
+            const bool exclu = processor.musicienExclu (inst);
+            m.addItem (fr ("Compter dans les propositions et le mix"), true, ! exclu, [this, inst, exclu] { processor.exclureMusicien (inst, ! exclu); });
+            m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+            return;
+        }
+    };
+    tableBus.setTooltip (fr ("Les 8 bus. Numéro : mode Entrer sur ce bus (orange, il est visé par les plugins qui écoutent ; re-clic = tout le live). "
+                             "Barre : glisser = le bus se verrouille à cette énergie ; double-clic = il rejoint le live. Pâle : il suit le live. "
+                             "Densité, complexité, symétrie par piste : panneau Pistes."));
+    addAndMakeVisible (tableBus);
+    tableBus.toBack();
     ajouter (entrer);
     for (int b = 0; b < droz::boson::nbBus; ++b)
     {
@@ -2349,7 +2678,7 @@ Contenu::Contenu (PluginProcessor& p)
         v.setTooltip (fr ("Verrou du bus ") + juce::String (b + 1) + " (" + fr (nomsBus[b])
                       + fr (") : fermé, ce bus garde ses propres réglages et ne suit plus le live ni les drops."));
         v.setToggleState (processor.busVerrou[(size_t) b].load(), juce::dontSendNotification);
-        v.onClick = [this, b] { envoyerBus (b, verrous[(size_t) b].getToggleState(), processor.busValeur[(size_t) b].load()); };
+        v.onClick = [this, b] { envoyerBus (b, verrous[(size_t) b].getToggleState(), -1.0f); }; // garde l'etat actuel
         ajouter (v);
     }
     const auto curseurBus = [&] (cosmoui::Curseur& s, juce::Colour c, int quoi, const juce::String& aide)
@@ -2368,11 +2697,25 @@ Contenu::Contenu (PluginProcessor& p)
     for (int i = 0; i < droz::boson::nbEffets; ++i)
     {
         auto& b = effets[(size_t) i];
-        b.setButtonText ("FX" + juce::String (i + 1));
+        // 0.7 : chaque FX porte le nom de ce qu'il fait (par defaut, les actions d'usine du Drum Sequencer), renommable au clic droit
+        static const char* defauts[] = { "Frz", "1/2", "x2", "-KS", "-Hat", "-Prc", "FX7", "FX8" };
+        static const char* longs[] = { "Freeze", "Half-time", "Double-time", "Coupe kick + snare", "Coupe hats", "Coupe percus", "libre", "libre" };
+        const auto nom = i < processor.nomsEffets.size() && processor.nomsEffets[i].isNotEmpty() ? processor.nomsEffets[i] : fr (defauts[i]);
+        b.setButtonText (nom);
         b.setClickingTogglesState (true);
-        b.setTooltip (fr ("Effet ") + juce::String (i + 1) + fr (" : un interrupteur commun, que chaque plugin qui écoute relie à ce qu'il veut "
-                                                                 "(filtre, delay, glitch...). Gardé dans les scènes. TouchOSC : /cosmo/effet/")
+        b.setTooltip (fr ("FX") + juce::String (i + 1) + fr (" · ") + fr (longs[i]) + fr (" dans le Drum Sequencer (réglable dans son ⚙). Un interrupteur commun, "
+                      "que chaque plugin qui écoute relie à ce qu'il veut. Gardé dans les scènes. Clic droit : renommer. TouchOSC : /cosmo/effet/")
                       + juce::String (i + 1) + ".");
+        b.clicDroit = [this, i]
+        {
+            demanderNom (fr ("Nom court du FX") + juce::String (i + 1), effets[(size_t) i].getButtonText(), [this, i] (juce::String n)
+            {
+                while (processor.nomsEffets.size() < droz::boson::nbEffets)
+                    processor.nomsEffets.add ({});
+                processor.nomsEffets.set (i, n.trim().substring (0, 5));
+                effets[(size_t) i].setButtonText (n.trim().isEmpty() ? "FX" + juce::String (i + 1) : n.trim().substring (0, 5));
+            });
+        };
         effetsA[(size_t) i] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, "effet" + juce::String (i + 1), b);
         ajouter (b);
     }
@@ -2403,6 +2746,9 @@ Contenu::Contenu (PluginProcessor& p)
     toutEffacerB.setTooltip (fr ("Supprime toutes les prises du looper (Ctrl+Z pour revenir)."));
     toutEffacerB.onClick = [this] { processor.envoyer ({ PluginProcessor::Ordre::toutSupprimerPrises }); };
     ajouter (toutEffacerB);
+    filtresB.setTooltip (fr ("Filtrer la liste (un plugin, un type de réglage) et choisir le canal MIDI des prises MIDI."));
+    filtresB.onClick = [this] { menuFiltres(); };
+    ajouter (filtresB);
     filtrePlugin.setTooltip (fr ("Filtre : les prises d'un seul plugin."));
     filtrePlugin.onChange = [this]
     {
@@ -2435,10 +2781,36 @@ Contenu::Contenu (PluginProcessor& p)
     pads.setTooltip (fr ("16 scènes. Clic : rappel à la quantification (ou à l'impact pendant un drop), pour tous les plugins qui écoutent. "
                          "Case vide ou Maj+clic : garder partout (chaque plugin range son état dans la case). Notes MIDI 48 à 63."));
     pads.clic = [this] (int i, bool garder) { clicSnapshot (i, garder); };
+    pads.menu = [this] (int i)
+    {
+        const auto snaps = processor.snapshots();
+        const auto& s = snaps[(size_t) i];
+        juce::PopupMenu m;
+        m.addSectionHeader (fr ("Scène ") + juce::String (i + 1));
+        m.addItem (fr ("Garder ici (remplace)"), [this, i] { clicSnapshot (i, true); });
+        if (s.plein)
+        {
+            const auto regler = [this, i] (bool t, int f, bool pa)
+            { processor.envoyer ({ PluginProcessor::Ordre::optionsSnapshot, (int8_t) i, (int8_t) ((t ? 1 : 0) | (pa ? 2 : 0)), (uint8_t) f }); };
+            const bool t = s.avecTonalite, pa = s.avecPartie;
+            const int f = s.fondu;
+            m.addSeparator();
+            m.addItem (fr ("♪ Avec tonalité"), true, t, [regler, t, f, pa] { regler (! t, f, pa); });
+            m.addItem (fr ("P Avec partie"), true, pa, [regler, t, f, pa] { regler (t, f, ! pa); });
+            juce::PopupMenu fm;
+            for (int mm : { 0, 1, 2, 4, 8 })
+                fm.addItem (mm == 0 ? fr ("Bascule nette") : fr ("Glisse ") + juce::String (mm) + (mm > 1 ? fr (" mesures") : fr (" mesure")),
+                            true, f == mm, [regler, t, mm, pa] { regler (t, mm, pa); });
+            m.addSubMenu (fr ("~ Arrivée"), fm);
+        }
+        m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    };
     ajouter (pads);
     fondu.addItemList ({ "Bascule nette", "Glisse 1 mesure", "Glisse 2 mesures", "Glisse 4 mesures", "Glisse 8 mesures" }, 1);
     fondu.setSelectedId (1, juce::dontSendNotification);
     fondu.setTooltip (fr ("Comment les prochaines scènes gardées arrivent : d'un coup, ou en glissant sur quelques mesures."));
+    pads.setTooltip (fr ("Les 16 scènes de la Galaxy. Clic : rappeler (à la quantification) ou garder si vide. Maj+clic : garder ici. "
+                         "Clic droit : options de la scène (♪ avec tonalité, P avec partie, ~ arrivée en glissant)."));
     ajouter (fondu);
     avecTonalite.setButtonText (fr ("Avec tonalité"));
     avecTonalite.setClickingTogglesState (true);
@@ -2482,12 +2854,23 @@ Contenu::Contenu (PluginProcessor& p)
                               "Clic sur une case : accord, tenu, rejouer, vide, diviser la mesure en 2, 3 ou 4, insérer ou supprimer une mesure. Clic sur + : une mesure de plus. Molette : défiler."));
     ajouter (pasGrille);
     vue.setTooltip (fr ("Ce qui se joue maintenant, sur 8 mesures : accords, parties et drops (Nova), ce qui tombe, les générateurs qui écoutent, "
-                        "les courbes (énergie, densité, complexité, symétrie) et les boucles du looper. Le trait orange : maintenant."));
+                        "les courbes (énergie, densité, complexité, symétrie), les boucles du looper et les musiciens. Le trait orange : maintenant. "
+                        "Clic sur le nom d'une ligne : la replier ou la déplier."));
     ajouter (vue);
     saisieB.setButtonText ("Saisie clavier");
+    saisieB.icone = Bouton::Icone::clavier;
+    saisieB.clicDroit = [this]
+    {
+        juce::PopupMenu m;
+        m.addSectionHeader (fr ("Durée des accords saisis ou générés"));
+        for (int i = 0; i < dureeSaisie.getNumItems(); ++i)
+            m.addItem (dureeSaisie.getItemText (i), true, dureeSaisie.getSelectedItemIndex() == i,
+                       [this, i] { dureeSaisie.setSelectedItemIndex (i, juce::sendNotificationSync); });
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&saisieB));
+    };
     saisieB.setClickingTogglesState (true);
     saisieB.setToggleState (processor.saisieClavier.load(), juce::dontSendNotification);
-    saisieB.setTooltip (fr ("Allumé : joue un accord (ou une seule note) sur ton clavier, au relâché il s'ajoute à la grille, en degrés. "
+    saisieB.setTooltip (fr ("Saisie clavier (clic droit : durée des accords). Allumé : joue un accord (ou une seule note) sur ton clavier, au relâché il s'ajoute à la grille, en degrés. "
                             "Pendant la saisie, les notes ne commandent plus les drops ni les scènes."));
     saisieB.onClick = [this] { processor.saisieClavier = saisieB.getToggleState(); };
     ajouter (saisieB);
@@ -2509,6 +2892,20 @@ Contenu::Contenu (PluginProcessor& p)
     sortieB.setTooltip (fr ("Allumé : Cosmogony joue la grille en notes MIDI sur le canal 16 (accords serrés autour du do 3), pour l'entendre sur n'importe quel synthé."));
     sortieB.onClick = [this] { processor.sortieAccords = sortieB.getToggleState(); };
     ajouter (sortieB);
+    choixGrilles.menuGrille = [this] (int i)
+    {
+        juce::PopupMenu m;
+        m.addSectionHeader (fr ("Grille ") + juce::String (i + 1));
+        m.addItem (fr ("Jouer cette grille"), [this, i] { processor.envoyer ({ PluginProcessor::Ordre::armerGrille, (int8_t) i }); });
+        m.addItem (fr ("Sortie MIDI des accords (canal 16)"), true, processor.sortieAccords.load(), [this]
+        {
+            processor.sortieAccords = ! processor.sortieAccords.load();
+            sortieB.setToggleState (processor.sortieAccords.load(), juce::dontSendNotification);
+        });
+        m.addSeparator();
+        m.addItem (fr ("Effacer la grille qui joue"), [this] { effacerGrilleB.triggerClick(); });
+        m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    };
     effacerGrilleB.setButtonText ("Effacer");
     effacerGrilleB.setTooltip (fr ("Remet la grille qui joue à 4 mesures vides (les 7 autres ne bougent pas)."));
     effacerGrilleB.onClick = [this]
@@ -2520,7 +2917,7 @@ Contenu::Contenu (PluginProcessor& p)
     ajouter (effacerGrilleB);
     genererB.setButtonText (fr ("Générer"));
     genererB.texteOff = genererB.bordOff = colours::accent;
-    genererB.setTooltip (fr ("Le moteur de Compost (de Fx) compose une grille au style choisi, dans la gamme de Cosmogony, et la met "
+    genererB.setTooltip (fr ("Le moteur de Compost (de Fx) compose une grille au style du live (paramètres généraux : Compost, sinon Style live), dans la gamme de Cosmogony, et la met "
                              "dans la grille qui joue. Rappuyer = une autre (nouvelle graine)."));
     genererB.onClick = [this] { generer(); };
     ajouter (genererB);
@@ -2529,17 +2926,12 @@ Contenu::Contenu (PluginProcessor& p)
                              "leurs familles (cadences, andalouse, axe I V vi IV...). Filtre par famille ou par accords, clic : dans la grille qui joue."));
     choisirB.onClick = [this]
     {
-        panneauChoisir.ouvrir (juce::jmax (0, styleCompost.getSelectedItemIndex()), processor.modeEntendu.load(), nbAccordsVoulus(),
+        panneauChoisir.ouvrir (styleGrille(), processor.modeEntendu.load(), nbAccordsVoulus(),
                                quatreSonsB.getToggleState(), processor.dureeSaisie.load());
         panneauChoisir.setVisible (true);
         panneauChoisir.toFront (true);
     };
     ajouter (choisirB);
-    for (int k = 0; k < cosmo::compostlien::nbStyles; ++k)
-        styleCompost.addItem (fr (cosmo::compostlien::nomsStyles[k]), k + 1);
-    styleCompost.setSelectedId (8, juce::dontSendNotification); // Electro
-    styleCompost.setTooltip (fr ("Le style dont le moteur de Compost a appris les enchaînements."));
-    ajouter (styleCompost);
     nbMesures.addItemList ({ "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 1);
     nbMesures.setSelectedId (3, juce::dontSendNotification);
     nbMesures.setTooltip (fr ("Longueur de la grille générée ou choisie, en mesures. Le nombre d'accords suit la durée d'un accord "
@@ -2626,7 +3018,7 @@ Contenu::Contenu (PluginProcessor& p)
 
 void Contenu::generer()
 {
-    const int style = juce::jmax (0, styleCompost.getSelectedItemIndex());
+    const int style = styleGrille();
     const int modeJoue = processor.modeEntendu.load();
     const int nb = nbAccordsVoulus();
     const bool quatre = quatreSonsB.getToggleState();
@@ -2845,6 +3237,14 @@ void Contenu::reglerBus (int quoi, float valeur)
     if (b < 0 || b >= droz::boson::nbBus)
         return;
     valeur = juce::jlimit (0.0f, 1.0f, valeur);
+    const bool etaitLibre = ! processor.busVerrou[(size_t) b].load();
+    if (etaitLibre)
+    {
+        // le bus suivait le live : il garde ce qu'il jouait, seul le reglage touche change
+        processor.densiteBus[(size_t) b] = processor.densiteEntendue.load();
+        processor.complexiteBus[(size_t) b] = processor.complexiteEntendue.load();
+        processor.symetrieBus[(size_t) b] = processor.symetrieEntendue.load();
+    }
     switch (quoi)
     {
         case 1: processor.densiteBus[(size_t) b] = valeur; break;
@@ -2853,7 +3253,7 @@ void Contenu::reglerBus (int quoi, float valeur)
         default: break;
     }
     // toucher un reglage du bus le verrouille (son energie garde sa valeur, ou prend la nouvelle)
-    envoyerBus (b, true, quoi == 0 ? valeur : processor.busValeur[(size_t) b].load());
+    envoyerBus (b, true, quoi == 0 ? valeur : (etaitLibre ? processor.energieEntendue.load() : processor.busValeur[(size_t) b].load()));
 }
 
 void Contenu::timerCallback()
@@ -2881,20 +3281,37 @@ void Contenu::timerCallback()
                     vue.voix.push_back ({ (uint32_t) (x.instance & 0xffffffu), nom });
             }
         texteEcoutent = noms.joinIntoString (", ");
+        panneauPistes.relies.clearQuick();
+        for (const auto& x : presences.liste)
+            if (x.vuMs != 0)
+                panneauPistes.relies.add (nomEcouteur (x) + " v" + juce::String (x.majeur) + "." + juce::String (x.mineur) + "." + juce::String (x.correctif));
         vue.ecoutent = noms;
         ecoutentB.setButtonText (fr ("Qui écoute · ") + juce::String (n));
         // Boson v2 : pistes du live (deux fois par seconde)
         if ((tickPistes++ % 10) == 0)
         {
             const int np = panneauPistes.rafraichir (ms + 1);
-            pistesB.setButtonText (np > 0 ? fr ("Pistes ") + juce::String (np) : fr ("Pistes"));
+            pistesB.setButtonText (fr ("Pistes · ") + juce::String (juce::jmax (np, n)));
         }
         const bool mene = processor.actif.load() && processor.meneur.load();
         voyant.setRelie (mene, mene ? (n > 0 ? fr ("écoutent : ") + texteEcoutent : fr ("personne n'écoute encore")) : juce::String());
     }
     vue.noterMusiciens (processor.positionVue.load(), vuesMusiciens, processor.musiciensVus (vuesMusiciens));
     if (tickPistes % 5 == 0)
+    {
+        synchroArc();
         bandeOreille.rafraichir();
+        bool voir = processor.musiciensActifs.load() > 0;
+        for (const auto& pv : processor.propositionVue)
+            voir = voir || pv.load() != cosmo::Musiciens::aucune;
+        for (int i = 0, n = processor.musiciensVus (vuesMusiciens); i < n && ! voir; ++i)
+            voir = true;
+        if (voir != bandeVisible)
+        {
+            bandeVisible = voir;
+            resized();
+        }
+    }
     vue.noterCourbes (processor.positionVue.load(), processor.energieEntendue.load(), processor.densiteEntendue.load(),
                       processor.complexiteEntendue.load(), processor.symetrieEntendue.load());
 
@@ -2992,6 +3409,23 @@ void Contenu::timerCallback()
     repaint (0, H - metrics::footer, W, metrics::footer);
 }
 
+void Contenu::menuFiltres()
+{
+    const auto depuis = [] (juce::ComboBox& box)
+    {
+        juce::PopupMenu sm;
+        for (int i = 0; i < box.getNumItems(); ++i)
+            sm.addItem (box.getItemText (i), true, box.getSelectedItemIndex() == i,
+                        [&box, i] { box.setSelectedItemIndex (i, juce::sendNotificationSync); });
+        return sm;
+    };
+    juce::PopupMenu m;
+    m.addSubMenu (fr ("Plugin"), depuis (filtrePlugin));
+    m.addSubMenu (fr ("Type de réglage"), depuis (filtreType));
+    m.addSubMenu (fr ("Canal MIDI des prises MIDI"), depuis (canalLooper));
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&filtresB), [this] (int) { resized(); });
+}
+
 void Contenu::remplirFiltres()
 {
     const auto remplir = [] (juce::ComboBox& b, const juce::String& tous, const juce::StringArray& items, const juce::String& prefixe,
@@ -3019,8 +3453,34 @@ void Contenu::remplirFiltres()
 bool Contenu::keyPressed (const juce::KeyPress& k)
 {
     const auto m = k.getModifiers();
+    const int c = k.getKeyCode();
+    if (calqueAide.isVisible() && c == juce::KeyPress::escapeKey)
+    {
+        calqueAide.setVisible (false);
+        return true;
+    }
     if (! m.isCommandDown())
+    {
+        // 0.7 : raccourcis de jeu (D et pas Espace : Espace reste a l'hote, lecture / arret)
+        if (c == 'D' || c == 'd') { processor.envoyer ({ PluginProcessor::Ordre::drop }); return true; }
+        if (c == juce::KeyPress::escapeKey) { processor.envoyer ({ PluginProcessor::Ordre::annulerDrop }); return true; }
+        if (c >= '1' && c <= '8') { processor.envoyer ({ PluginProcessor::Ordre::armerGrille, (int8_t) (c - '1') }); return true; }
+        if (k.getTextCharacter() == '?') { montrerAide(); return true; }
+        for (int f = 0; f < 12; ++f)
+            if (c == juce::KeyPress::F1Key + f)
+            {
+                const int i = m.isShiftDown() ? 12 + f : f;
+                if (i < cosmo::nbSnapshots)
+                    clicSnapshot (i, false);
+                return true;
+            }
         return false;
+    }
+    if (c == 'g' || c == 'G')
+    {
+        basculerGrilleSeule();
+        return true;
+    }
     const int code = k.getKeyCode();
     const bool z = code == 'z' || code == 'Z', y = code == 'y' || code == 'Y';
     if (z && ! m.isShiftDown())
@@ -3044,7 +3504,140 @@ juce::Rectangle<int> Contenu::zoneEntete() const { return { 16, 92, 1248, genera
 juce::Rectangle<int> Contenu::zoneGrille() const
 {
     const int y = zoneEntete().getBottom() + 12;
+    if (grilleSeule)
+        return { 16, y, 1248, zoneJeu.getBottom() - y };
     return { 16, y, 976, basMilieu - y };
+}
+
+std::vector<juce::Component*> Contenu::composantsHorsGrille()
+{
+    std::vector<juce::Component*> v { &galaxyBox, &pads, &fondu, &avecTonalite, &avecPartie, &typePartie, &nomPartie, &lancerPartie, &scenesB,
+                                      &padEnergie, &padForme, &arcBox, &arcFormeBox, &arcProfondeurBox, &arcCibleBox, &dropB, &annulerB,
+                                      &montee, &respiration, &intensite, &entrer, &busEnergie, &busDensite, &busComplexite, &busSymetrie,
+                                      &canalLooper, &toutEffacerB, &recPrise, &longueurPrise, &filtrePlugin, &filtreType, &prises,
+                                      &infos[3], &infos[4], &infos[5], &infos[6], &tableBus, &arcChoix, &filtresB };
+    for (auto& x : verrous) v.push_back (&x);
+    for (auto& x : effets) v.push_back (&x);
+    return v;
+}
+
+void Contenu::basculerGrilleSeule()
+{
+    grilleSeule = ! grilleSeule;
+    processor.grilleSeule = grilleSeule;
+    resized();
+    repaint();
+}
+
+void Contenu::montrerAide()
+{
+    if (grilleSeule)
+        basculerGrilleSeule();
+    auto& e = calqueAide.etapes;
+    e.clear();
+    e.push_back ({ { 16, 50, 590, 40 }, fr ("Quantification : quand tombe ce que tu demandes (tonalité, grille, scène, partie). Immédiat, au temps, à la mesure, "
+                                            "à la fin de la grille ou du cycle.") });
+    e.push_back ({ { 630, 50, 640, 40 }, fr ("Live (dossier et Galaxy), Pistes (tout ce qui est relié, et les réglages de chaque piste), Journal "
+                                             "(le déroulé du live), flèches Défaire / Refaire (appui long : l'historique), engrenage (taille, grille seule, styles forcés).") });
+    e.push_back ({ zoneEntete(), fr ("Paramètres généraux : la tonalité de tout le live, le tempo, le groove et le style. Replier (▾) : une ligne qui résume tout.") });
+    e.push_back ({ zoneGrille(), fr ("Grille vivante : 8 grilles d'accords (clic droit : sortie MIDI, effacer), saisie au clavier, Choisir dans la bibliothèque, "
+                                     "Générer avec le moteur de Compost. Dessous, ce qui se joue sur 8 mesures : clic sur le nom d'une ligne pour la replier. "
+                                     "Le bouton en haut à droite garde seulement la grille.") });
+    e.push_back ({ zoneScenes(), fr ("Scènes : 16 cases par Galaxy. Clic : rappeler (à la quantification) ; Maj+clic : garder ici ; clic droit : options "
+                                     "(♪ tonalité, P partie, ~ arrivée). F1 à F12 au clavier.") });
+    e.push_back ({ zoneJeu, fr ("Jeu à la main : pads Énergie et Forme, l'arc (forme et longueur, profondeur), DROP (touche D), Annuler (Échap), "
+                                "montée, respiration, intensité.") });
+    e.push_back ({ zoneEntrer, fr ("Bus : numéro = mode Entrer sur ce bus, cadenas, barre d'énergie (glisser = verrouiller, double-clic = rejoindre le live). "
+                                   "FX1 à FX8 : interrupteurs communs (clic droit : renommer).") });
+    e.push_back ({ zoneLooper, fr ("Looper (mapping) : Rec, puis tout ce que tu touches devient une prise qui boucle. Filtres et canal MIDI dans le menu.") });
+    e.push_back ({ getLocalBounds().reduced (300, 300), fr ("Raccourcis : D = Drop · Échap = annuler le drop · 1 à 8 = grilles · F1 à F12 (Maj+F1 à F4 : 13 à 16) = scènes · "
+                                                             "Ctrl+G = grille seule · Ctrl+Z / Ctrl+Maj+Z = défaire / refaire · ? = cette aide.") });
+    calqueAide.etape = 0;
+    calqueAide.setBounds (getLocalBounds());
+    calqueAide.setVisible (true);
+    calqueAide.toFront (false);
+    calqueAide.repaint();
+}
+
+void Contenu::menuHistorique()
+{
+    const auto h = processor.historique();
+    juce::PopupMenu m;
+    m.addSectionHeader (fr ("Revenir à avant…"));
+    if (h.isEmpty())
+        m.addItem (fr ("Rien à défaire"), false, false, [] {});
+    for (int i = 0; i < juce::jmin (h.size(), 20); ++i)
+        m.addItem (h[i], [this, i]
+        {
+            for (int k = 0; k <= i; ++k)
+                if (! processor.annuler())
+                    break;
+            repaint();
+        });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&annulerToutB));
+}
+
+void Contenu::synchroArc()
+{
+    const int a = juce::roundToInt (processor.apvts.getRawParameterValue ("arc")->load());
+    const int f = juce::roundToInt (processor.apvts.getRawParameterValue ("arc_forme")->load());
+    const int id = a <= 0 ? 1 : 2 + (juce::jlimit (1, 3, a) - 1) * 4 + juce::jlimit (0, 3, f);
+    if (arcChoix.getSelectedId() != id)
+        arcChoix.setSelectedId (id, juce::dontSendNotification);
+}
+
+void Contenu::menuReglages()
+{
+    juce::PopupMenu taille;
+    const int actuel = juce::roundToInt (100.0 * processor.editorWidth.load() / W);
+    for (int pc : { 75, 100, 125, 150 })
+        taille.addItem (juce::String (pc) + " %", true, std::abs (actuel - pc) < 3, [this, pc]
+        {
+            if (auto* ed = findParentComponentOfClass<juce::AudioProcessorEditor>())
+                ed->setSize (W * pc / 100, H * pc / 100);
+        });
+    juce::PopupMenu m;
+    m.addSectionHeader (fr ("Réglages de Cosmogony"));
+    m.addSubMenu (fr ("Taille de la fenêtre"), taille);
+    m.addItem (fr ("Grille seule (replier scènes et cadres du bas)"), true, grilleSeule, [this] { basculerGrilleSeule(); });
+    m.addItem (fr ("Paramètres généraux dépliés"), true, generauxOuverts, [this] { basculerGeneraux(); });
+    // 0.7 : un seul Style en facade ; forcer un autre style pour un type de generateur est rare, il est ici
+    const auto menuStyle = [this] (juce::ComboBox& box, const char* id)
+    {
+        juce::PopupMenu sm;
+        for (int i = 0; i < box.getNumItems(); ++i)
+        {
+            const int idx = i;
+            sm.addItem (box.getItemText (i), true, box.getSelectedItemIndex() == i, [this, id, idx]
+            {
+                if (auto* prm = dynamic_cast<juce::RangedAudioParameter*> (processor.apvts.getParameter (id)))
+                    prm->setValueNotifyingHost (prm->convertTo0to1 ((float) idx));
+                repaint();
+            });
+        }
+        return sm;
+    };
+    {
+        const int cible = juce::roundToInt (processor.apvts.getRawParameterValue ("arc_cible")->load());
+        juce::PopupMenu am;
+        static const char* noms[] = { "Énergie seule", "Énergie + forme (plus complexe en montant)" };
+        for (int i = 0; i < 2; ++i)
+            am.addItem (fr (noms[i]), true, cible == i, [this, i]
+            {
+                if (auto* prm = dynamic_cast<juce::RangedAudioParameter*> (processor.apvts.getParameter ("arc_cible")))
+                    prm->setValueNotifyingHost (prm->convertTo0to1 ((float) i));
+            });
+        m.addSubMenu (fr ("Ce que l'arc bouge"), am);
+    }
+    m.addSubMenu (fr ("Forcer un style pour les Drum Sequencer"), menuStyle (styleDS, "style_ds"));
+    m.addSubMenu (fr ("Forcer un style pour Compost et Générer"), menuStyle (styleCompostLive, "style_compost"));
+    const bool mix = processor.apvts.getRawParameterValue ("mix_musiciens")->load() > 0.5f;
+    m.addItem (fr ("Mix subtil des musiciens (Oreille)"), true, mix, [this, mix]
+    {
+        if (auto* prm = processor.apvts.getParameter ("mix_musiciens"))
+            prm->setValueNotifyingHost (mix ? 0.0f : 1.0f);
+    });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&reglagesB));
 }
 juce::Rectangle<int> Contenu::zoneScenes() const
 {
@@ -3059,6 +3652,19 @@ void Contenu::basculerGeneraux()
     replierB.setButtonText (generauxOuverts ? fr ("▾") : fr ("▸"));
     resized();
     repaint();
+}
+
+int Contenu::styleGrille() const
+{
+    // 0.6.1 (Zomban) : plus de menu Style dans la grille, il doublait celui des parametres generaux.
+    // Compost impose (« Compost ») d'abord, sinon le style du live traduit, sinon Electro.
+    const int compost = juce::roundToInt (processor.apvts.getRawParameterValue ("style_compost")->load());
+    if (compost > 0)
+        return juce::jlimit (0, cosmo::compostlien::nbStyles - 1, compost - 1);
+    const int general = juce::roundToInt (processor.apvts.getRawParameterValue ("style_general")->load());
+    if (general > 0 && general <= cosmo::nbStylesDS)
+        return cosmo::compostDuStyleDS[general - 1];
+    return 7; // electro
 }
 
 int Contenu::nbAccordsVoulus() const
@@ -3113,12 +3719,23 @@ void Contenu::paint (juce::Graphics& g)
         g.setColour (colours::text);
         g.setFont (droz::ui::caps (10.0f));
         g.drawText (juce::String (tempoS.getValue(), 1), ze.getX() + 944, ze.getY() + 30, 48, metrics::row, juce::Justification::centredLeft);
-        legende (g, "Swing", ze.getX() + 12, ze.getY() + 60, 50);
-        legende (g, "Humain", ze.getX() + 194, ze.getY() + 60, 56);
-        legende (g, "Groove", ze.getX() + 384, ze.getY() + 60, 54);
-        legende (g, "Style live", ze.getX() + 560, ze.getY() + 60, 74);
-        legende (g, "DS", ze.getX() + 806, ze.getY() + 60, 30);
-        legende (g, "Compost", ze.getX() + 996, ze.getY() + 60, 66);
+        legende (g, "Groove", ze.getX() + 12, ze.getY() + 60, 64);
+        legende (g, "swing", ze.getX() + 210, ze.getY() + 60, 46);
+        legende (g, "humain", ze.getX() + 396, ze.getY() + 60, 54);
+        g.setColour (colours::line);
+        g.drawVerticalLine (ze.getX() + 596, (float) ze.getY() + 62.0f, (float) ze.getY() + 84.0f);
+        legende (g, "Style", ze.getX() + 612, ze.getY() + 60, 48);
+        juce::String forces;
+        if (styleDS.getSelectedItemIndex() > 0)
+            forces << fr ("DS : ") << styleDS.getText();
+        if (styleCompostLive.getSelectedItemIndex() > 0)
+            forces << (forces.isEmpty() ? "" : fr (" · ")) << fr ("Compost : ") << styleCompostLive.getText();
+        if (forces.isNotEmpty())
+        {
+            g.setColour (colours::accent);
+            g.setFont (droz::ui::body (11.0f));
+            g.drawText (fr ("forcé ") + forces, ze.getX() + 912, ze.getY() + 60, 320, metrics::row, juce::Justification::centredLeft, true);
+        }
     }
     else
     {
@@ -3144,7 +3761,9 @@ void Contenu::paint (juce::Graphics& g)
 
     const auto zg = zoneGrille();
     cadre (g, zg, "Grille vivante");
-    legende (g, "Surprise", zg.getX() + 640, zg.getY() + 58, 60);
+    legende (g, "Surprise", zg.getX() + 674, zg.getY() + 28, 60);
+    if (grilleSeule)
+        return; // scenes et cadres du bas replies
     const auto zs = zoneScenes();
     cadre (g, zs, fr ("Scènes"));
     legende (g, "Partie", zs.getX() + 12, zs.getY() + zs.getHeight() - 60, 60);
@@ -3163,11 +3782,8 @@ void Contenu::paint (juce::Graphics& g)
             t = fr ("arc · mes. ") + juce::String (juce::roundToInt (processor.arcPhaseVue.load() * (float) arcL) + 1) + " / " + juce::String (arcL)
                 + fr (" · ") + (q > 0 ? "+" : "") + juce::String (q) + " %";
         }
-        g.drawText (droz::ui::upper (t), zj.getX() + 272, zj.getY() + 84, 236, metrics::row, juce::Justification::centredLeft);
-        g.setColour (colours::text);
-        g.drawText (droz::ui::upper (fr ("entendu : énergie ") + juce::String (juce::roundToInt (processor.energieEntendue.load() * 100.0f))
-                                     + fr (" · densité ") + juce::String (juce::roundToInt (processor.densiteEntendue.load() * 100.0f))),
-                    zj.getX() + 272, zj.getY() + 114, 236, metrics::row, juce::Justification::centredLeft);
+        g.drawText (droz::ui::upper (t), zj.getX() + 272, zj.getY() + 90, 236, metrics::row, juce::Justification::centredLeft);
+
         legende (g, fr ("Intensité"), zj.getX() + 12, zj.getY() + 180, 80);
         static const char* phases[] = { "", "Montée…", "Respiration…", "Nova : impact" };
         const int phase = processor.phaseDrop.load();
@@ -3179,19 +3795,7 @@ void Contenu::paint (juce::Graphics& g)
 
     // Mode Entrer
     const auto zn = zoneEntrer;
-    cadre (g, zn, fr ("Entrer · effets"));
-    for (int b = 0; b < droz::boson::nbBus; ++b)
-    {
-        const int x = zn.getX() + 12 + b * 35;
-        g.setColour (pal::bus[b]);
-        g.fillRoundedRectangle ((float) x, (float) zn.getY() + 80.0f, 22.0f, 3.0f, 1.5f);
-    }
-    {
-        static const char* noms[] = { "Énergie", "Densité", "Complexité", "Symétrie" };
-        for (int i = 0; i < 4; ++i)
-            legende (g, fr (noms[i]), zn.getX() + 12, zn.getY() + 88 + i * 22, 76);
-    }
-
+    cadre (g, zn, fr ("Bus · effets"));
     cadre (g, zoneLooper, "Looper");
 }
 
@@ -3200,11 +3804,13 @@ void Contenu::resized()
     const int r = metrics::row;
     quantif.setBounds (130, 54, 440, 28);
     liveB.setBounds (636, 56, 140, r);
-    ecoutentB.setBounds (784, 56, 124, r);
-    pistesB.setBounds (914, 56, 72, r);
-    journalB.setBounds (992, 56, 100, r);
-    annulerToutB.setBounds (1100, 56, 78, r);
-    refaireB.setBounds (1186, 56, 78, r);
+    ecoutentB.setVisible (false); // 0.7 : « Qui ecoute » est dans le panneau Pistes
+    pistesB.setBounds (784, 56, 170, r);
+    journalB.setBounds (962, 56, 96, r);
+    aideB.setBounds (1066, 56, 30, r);
+    annulerToutB.setBounds (1102, 56, 48, r);
+    refaireB.setBounds (1156, 56, 48, r);
+    reglagesB.setBounds (1216, 56, 48, r);
     voyant.setBounds (W - 16 - 60 - 52, 8, 48, 28);
     infos[7].setBounds (578, 58, 20, 20);
 
@@ -3212,47 +3818,61 @@ void Contenu::resized()
     const auto ze = zoneEntete();
     replierB.setBounds (ze.getRight() - 62, ze.getY() + 4, 26, 20);
     for (auto* c : std::initializer_list<juce::Component*> { &tonique, &mode, &transposition, &tempoB, &tempoS, &tempoRampe, &swing, &humain,
-                                                             &groove, &styleGeneral, &styleDS, &styleCompostLive })
+                                                             &groove, &styleGeneral })
         c->setVisible (generauxOuverts);
+    styleDS.setVisible (false);          // 0.7 : forcer un style pour le DS / pour Compost = engrenage
+    styleCompostLive.setVisible (false);
     tonique.setBounds (ze.getX() + 110, ze.getY() + 30, 90, r);
     mode.setBounds (ze.getX() + 262, ze.getY() + 30, 220, r);
     transposition.setBounds (ze.getX() + 560, ze.getY() + 30, 90, r);
     tempoB.setBounds (ze.getX() + 662, ze.getY() + 30, 70, r);
     tempoS.setBounds (ze.getX() + 738, ze.getY() + 30, 200, r);
     tempoRampe.setBounds (ze.getX() + 1000, ze.getY() + 30, 236, r);
-    swing.setBounds (ze.getX() + 62, ze.getY() + 60, 120, r);
-    humain.setBounds (ze.getX() + 252, ze.getY() + 60, 120, r);
-    groove.setBounds (ze.getX() + 440, ze.getY() + 60, 110, r);
-    styleGeneral.setBounds (ze.getX() + 636, ze.getY() + 60, 160, r);
-    styleDS.setBounds (ze.getX() + 838, ze.getY() + 60, 150, r);
-    styleCompostLive.setBounds (ze.getX() + 1066, ze.getY() + 60, 170, r);
+    // 0.7 : un bloc Groove (placement + swing + humain), puis un seul Style
+    groove.setBounds (ze.getX() + 80, ze.getY() + 60, 120, r);
+    swing.setBounds (ze.getX() + 258, ze.getY() + 60, 130, r);
+    humain.setBounds (ze.getX() + 452, ze.getY() + 60, 130, r);
+    styleGeneral.setBounds (ze.getX() + 662, ze.getY() + 60, 240, r);
 
     // Grille vivante : grilles, saisie, puis Style // Choisir // Generer // mesures / 7e / surprise
     const auto zg = zoneGrille();
     choixGrilles.setBounds (zg.getX() + 12, zg.getY() + 28, 200, r);
-    saisieB.setBounds (zg.getX() + 220, zg.getY() + 28, 130, r);
-    dureeSaisie.setBounds (zg.getX() + 358, zg.getY() + 28, 150, r);
-    sortieB.setBounds (zg.getX() + 516, zg.getY() + 28, 120, r);
-    effacerGrilleB.setBounds (zg.getX() + 644, zg.getY() + 28, 100, r);
-    bandeOreille.setBounds (zg.getX() + 752, zg.getY() + 28, zg.getWidth() - 764, r);
-    styleCompost.setBounds (zg.getX() + 12, zg.getY() + 58, 140, r);
-    choisirB.setBounds (zg.getX() + 160, zg.getY() + 58, 96, r);
-    genererB.setBounds (zg.getX() + 264, zg.getY() + 58, 96, r);
-    nbMesures.setBounds (zg.getX() + 368, zg.getY() + 58, 120, r);
-    quatreSonsB.setBounds (zg.getX() + 496, zg.getY() + 58, 110, r);
-    surprise.setBounds (zg.getX() + 704, zg.getY() + 58, zg.getWidth() - 716, r);
-    pasGrille.setBounds (zg.getX() + 12, zg.getY() + 88, zg.getWidth() - 24, 104);
-    vue.setBounds (zg.getX() + 12, zg.getY() + 200, zg.getWidth() - 24, zg.getHeight() - 208);
+    // 0.7 : une seule rangee. Duree de saisie = clic droit sur le clavier ; sortie MIDI et Effacer = clic droit sur une grille
+    saisieB.setBounds (zg.getX() + 220, zg.getY() + 28, 36, r);
+    dureeSaisie.setVisible (false);
+    sortieB.setVisible (false);
+    effacerGrilleB.setVisible (false);
+    bandeOreille.setVisible (bandeVisible);
+    bandeOreille.setBounds (zg.getX() + 12, zg.getY() + 58, zg.getWidth() - 24, 22);
+    grilleSeuleB.icone = grilleSeule ? Bouton::Icone::reduire : Bouton::Icone::agrandir;
+    grilleSeuleB.setBounds (zg.getRight() - 62, zg.getY() + 4, 26, 20);
+    for (auto* c : composantsHorsGrille())
+        c->setVisible (! grilleSeule);
+    if (grilleSeule)
+    {
+        // 0.7 : en grille seule, DROP et Annuler restent la, en haut a droite de la grille
+        dropB.setVisible (true);
+        annulerB.setVisible (true);
+        dropB.setBounds (zg.getRight() - 12 - 80 - 8 - 90, zg.getY() + 28, 90, r);
+        annulerB.setBounds (zg.getRight() - 12 - 80, zg.getY() + 28, 80, r);
+    }
+    choisirB.setBounds (zg.getX() + 264, zg.getY() + 28, 86, r);
+    genererB.setBounds (zg.getX() + 356, zg.getY() + 28, 86, r);
+    nbMesures.setBounds (zg.getX() + 448, zg.getY() + 28, 112, r);
+    quatreSonsB.setBounds (zg.getX() + 566, zg.getY() + 28, 100, r);
+    surprise.setBounds (zg.getX() + 736, zg.getY() + 28, juce::jmin (zg.getWidth() - 800, 180), r);
+    const int yPas = zg.getY() + 58 + (bandeVisible ? 28 : 0);
+    pasGrille.setBounds (zg.getX() + 12, yPas, zg.getWidth() - 24, 104);
+    vue.setBounds (zg.getX() + 12, yPas + 112, zg.getWidth() - 24, zg.getBottom() - 8 - (yPas + 112));
 
     // Scenes, puis la partie a lancer
     const auto zs = zoneScenes();
     galaxyBox.setBounds (zs.getX() + 12, zs.getY() + 28, zs.getWidth() - 24, r);
-    const int hPads = juce::jmax (160, zs.getHeight() - 60 - 132);
+    // 0.7 : fondu, avec tonalite, avec partie = options de chaque scene (clic droit) ; les pads prennent la place
+    const int hPads = juce::jmax (160, zs.getHeight() - 60 - 70);
     pads.setBounds (zs.getX() + 12, zs.getY() + 60, zs.getWidth() - 24, hPads);
-    const int yb = zs.getY() + 60 + hPads + 8;
-    fondu.setBounds (zs.getX() + 12, yb, zs.getWidth() - 24, r);
-    avecTonalite.setBounds (zs.getX() + 12, yb + 30, (zs.getWidth() - 32) / 2, r);
-    avecPartie.setBounds (zs.getX() + 20 + (zs.getWidth() - 32) / 2, yb + 30, (zs.getWidth() - 32) / 2, r);
+    for (auto* c : std::initializer_list<juce::Component*> { &fondu, &avecTonalite, &avecPartie })
+        c->setBounds (0, 0, 0, 0);
     const int yp = zs.getBottom() - 36;
     typePartie.setBounds (zs.getX() + 12, yp, 86, r);
     nomPartie.setBounds (zs.getX() + 104, yp, zs.getWidth() - 104 - 74, r);
@@ -3261,39 +3881,51 @@ void Contenu::resized()
     const auto zj = zoneJeu;
     padEnergie.setBounds (zj.getX() + 12, zj.getY() + 28, 120, 112);
     padForme.setBounds (zj.getX() + 140, zj.getY() + 28, 120, 112);
-    arcBox.setBounds (zj.getX() + 272, zj.getY() + 28, 110, r);
-    arcFormeBox.setBounds (zj.getX() + 388, zj.getY() + 28, 120, r);
-    arcProfondeurBox.setBounds (zj.getX() + 272, zj.getY() + 56, 110, r);
-    arcCibleBox.setBounds (zj.getX() + 388, zj.getY() + 56, 120, r);
-    dropB.setBounds (zj.getX() + 12, zj.getY() + 146, 90, r);
-    annulerB.setBounds (zj.getX() + 110, zj.getY() + 146, 80, r);
+    arcChoix.setBounds (zj.getX() + 272, zj.getY() + 28, 236, r);
+    arcProfondeurBox.setBounds (zj.getX() + 272, zj.getY() + 56, 236, r);
+    for (auto* c : std::initializer_list<juce::Component*> { &arcBox, &arcFormeBox, &arcCibleBox })
+        c->setBounds (0, 0, 0, 0); // 0.7 : arc + forme = arcChoix ; ce qu'il bouge = engrenage
+    if (! grilleSeule)
+    {
+        dropB.setBounds (zj.getX() + 12, zj.getY() + 146, 90, r);
+        annulerB.setBounds (zj.getX() + 110, zj.getY() + 146, 80, r);
+    }
     montee.setBounds (zj.getX() + 198, zj.getY() + 146, 130, r);
     respiration.setBounds (zj.getX() + 336, zj.getY() + 146, 130, r);
     intensite.setBounds (zj.getX() + 92, zj.getY() + 178, 150, 28);
 
     const auto zn = zoneEntrer;
-    entrer.setBounds (zn.getX() + 12, zn.getY() + 26, zn.getWidth() - 24, r);
+    // 0.7 : table de bus (numero = mode Entrer, cadenas, barre d'energie) ; densite / complexite / symetrie fines = panneau Pistes
+    tableBus.setBounds (zn.getX() + 12, zn.getY() + 28, 8 * cosmoui::TableBus::colonne, 150);
     for (int b = 0; b < droz::boson::nbBus; ++b)
-        verrous[(size_t) b].setBounds (zn.getX() + 12 + b * 35, zn.getY() + 56, 22, 22);
-    cosmoui::Curseur* bus[] = { &busEnergie, &busDensite, &busComplexite, &busSymetrie };
-    for (int i = 0; i < 4; ++i)
-        bus[i]->setBounds (zn.getX() + 88, zn.getY() + 88 + i * 22, zn.getWidth() - 100, 22);
+        verrous[(size_t) b].setBounds (zn.getX() + 12 + b * 35, zn.getY() + 28 + cosmoui::TableBus::hautTete, 22, 22);
+    entrer.setBounds (0, 0, 0, 0);
+    for (auto* c : std::initializer_list<juce::Component*> { &busEnergie, &busDensite, &busComplexite, &busSymetrie })
+        c->setBounds (0, 0, 0, 0);
     for (int i = 0; i < droz::boson::nbEffets; ++i)
         effets[(size_t) i].setBounds (zn.getX() + 12 + i * 35, zn.getY() + 182, 31, r);
     const auto zl = zoneLooper;
-    canalLooper.setBounds (zl.getRight() - 12 - 110, zl.getY() + 6, 110, 20);
     toutEffacerB.setBounds (zl.getX() + 76, zl.getY() + 6, 90, 20);
     recPrise.setBounds (zl.getX() + 12, zl.getY() + 28, 60, r);
     longueurPrise.setBounds (zl.getX() + 78, zl.getY() + 28, 80, r);
-    filtrePlugin.setBounds (zl.getX() + 164, zl.getY() + 28, 112, r);
-    filtreType.setBounds (zl.getX() + 282, zl.getY() + 28, zl.getWidth() - 294, r);
+    filtresB.setBounds (zl.getX() + 164, zl.getY() + 28, zl.getWidth() - 176, r);
+    for (auto* c : std::initializer_list<juce::Component*> { &canalLooper, &filtrePlugin, &filtreType })
+        c->setBounds (0, 0, 0, 0);
+    {
+        juce::String t = fr ("Filtres · ");
+        t << (filtrePlugin.getSelectedId() > 1 ? filtrePlugin.getText() : fr ("tous"));
+        if (filtreType.getSelectedId() > 1)
+            t << fr (" · ") << filtreType.getText();
+        t << fr (" · ") << canalLooper.getText();
+        filtresB.setButtonText (t);
+    }
     prises.setBounds (zl.getX() + 12, zl.getY() + 58, zl.getWidth() - 24, zl.getHeight() - 64);
 
     const juce::Rectangle<int> zones[] = { zoneEntete(), {}, zoneGrille(), zoneScenes(), zoneJeu, zoneEntrer, zoneLooper };
     for (size_t i = 0; i < 7; ++i)
         infos[i].setBounds (zones[i].getRight() - 30, zones[i].getY() + 4, 20, 20);
     infos[1].setVisible (false);
-    infos[6].setBounds (zoneLooper.getRight() - 12 - 110 - 28, zoneLooper.getY() + 6, 20, 20);
+    infos[6].setBounds (zoneLooper.getRight() - 30, zoneLooper.getY() + 4, 20, 20);
 
     panneauJournal.setBounds (300, 130, 680, 600);
     panneauScenes.setBounds (60, 110, W - 120, juce::jmin (560, H - 150));

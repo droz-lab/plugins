@@ -39,6 +39,42 @@ uint64_t fnv (uint64_t h, const void* p, size_t n) noexcept
 template <typename T>
 uint64_t mel (uint64_t h, T v) noexcept { return fnv (h, &v, sizeof (T)); }
 
+// Cle des reglages du role, champ par champ : hacher la structure entiere lirait ses octets de bourrage (apres les
+// bool), indetermines sous MSVC. La cle changeait alors d'un appel a l'autre : l'idee se recomposait et la partie
+// imposee (bibliotheque, edition a la main) se perdait. (21/12, vu sous Windows seulement.)
+uint64_t cleReglages (uint64_t k, const gen::ReglagesRole& r) noexcept
+{
+    k = mel (k, r.subdivision);
+    k = mel (k, r.approche);
+    k = mel (k, r.voix);
+    k = mel (k, r.ouverture);
+    k = mel (k, r.rejeu);
+    k = mel (k, r.place);
+    k = mel (k, r.quatreSons);
+    k = mel (k, r.avecBasse);
+    k = mel (k, r.arpVitesse);
+    k = mel (k, r.arpOctaves);
+    k = mel (k, r.arpGate);
+    k = mel (k, r.arpRedemarrage);
+    k = mel (k, r.melForme);
+    k = mel (k, r.melPhrase);
+    k = mel (k, r.melAmbitus);
+    k = mel (k, r.melOrnements);
+    k = mel (k, r.melPassage);
+    k = mel (k, r.melLiees);
+    k = mel (k, r.contrePlace);
+    k = mel (k, r.contreContraire);
+    k = mel (k, r.acidSilences);
+    k = mel (k, r.acidSlides);
+    k = mel (k, r.acidAccents);
+    k = mel (k, r.acidLongueur);
+    k = mel (k, r.percCouleur);
+    k = mel (k, r.percEvite);
+    k = mel (k, r.rarete);
+    k = mel (k, r.transFins);
+    return k;
+}
+
 uint64_t cleHarmonie (const gen::Harmonie& h) noexcept
 {
     uint64_t k = 0xCBF29CE484222325ull;
@@ -638,7 +674,7 @@ uint64_t PluginProcessor::cleIdeeFixe() const noexcept
     k = mel (k, graine.load());
     k = mel (k, mutation.load());
     const auto rg = reglagesRole();
-    return fnv (k, &rg, sizeof (rg));
+    return cleReglages (k, rg);
 }
 
 gen::ReglagesRole PluginProcessor::reglagesRole() const noexcept
@@ -887,7 +923,7 @@ void PluginProcessor::travailler()
     k = mel (k, mutation.load());
     k = mel (k, mesures);
     const auto rg = reglagesRole();
-    k = fnv (k, &rg, sizeof (rg));
+    k = cleReglages (k, rg);
     if (autonome)
         k = mel (k, cleGrille); // une nouvelle grille autonome reecrit l'idee (son mode et ses accords ont change)
     bool ideeNeuve = false;
@@ -1537,6 +1573,19 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         else
             state.removeProperty ("grille_main", nullptr);
     }
+    {
+        // 0.8 : la phrase qui joue, si elle vient de la bibliotheque ou de la grille editee a la main, revient avec le projet
+        bool fixe = false;
+        {
+            const juce::ScopedLock li (verrouIdee);
+            fixe = ideeFixeActive;
+        }
+        const auto ph = fixe ? presetPhrase() : std::string();
+        if (! ph.empty())
+            state.setProperty ("phrase_jouee", juce::String::fromUTF8 (ph.c_str()), nullptr);
+        else
+            state.removeProperty ("phrase_jouee", nullptr);
+    }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
     juce::ValueTree mems ("MEMOIRES");
     for (int i = 0; i < nbMemoires; ++i)
@@ -1674,7 +1723,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
     }
     state.removeChild (state.getChildWithName ("PATTERNS"), nullptr);
+    const auto phraseJouee = state.getProperty ("phrase_jouee", juce::String()).toString();
     apvts.replaceState (state);
+    // La partie editee se pose APRES les reglages : l'atelier (autre fil) la prend avec la cle des reglages du projet.
+    // Posee avant, il pouvait la prendre avec les anciens reglages, puis la lacher au changement de cle (vu sous Windows).
+    if (phraseJouee.isNotEmpty())
+        chargerPresetPhrase (phraseJouee.toStdString());
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

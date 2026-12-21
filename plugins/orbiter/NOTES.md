@@ -36,6 +36,22 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   l'editeur quand aucun bouton de souris n'est tenu, 64 au plus ; la grille a la main et la graine n'y sont pas) ;
   icones communes (PR commun : droz/icones.h) ; tiroir Vie en 3 groupes avec une ligne sous chaque reglage, fond opaque.
 
+- 21/12 (après-midi) : 0.8.0. Zomban : « édition complète dans la grille, onglets en bas avec la grille qui se resize
+  mais reste visible, choix des idées trop fouillis, fais un retour et des propositions, lance directement ». Édition :
+  VuePartie copie la table jouée, l'édite (geste deplacer / longueur), puis PluginProcessor::imposerNotes (octave du
+  réglage retirée, gen::enFonctions sur l'harmonie affichée, ideeFixe) ; la copie reste dessinée jusqu'à la nouvelle
+  version de la table. Phrase imposée gardée dans l'état (`phrase_jouee` via presetPhrase/chargerPresetPhrase).
+  Ctrl+Z : ordre commun entre l'historique des réglages et les éditions de notes. Retour et propositions (cadenas de
+  la partie éditée, vélocité à la souris, copier/coller une mesure, écoute au clic, familles d'autres rôles, zoom) :
+  https://claude.ai/artifact/5sn7HbDkjHEUtDKzxg7kYL
+
+### 0.8.1 (21/12)
+- Sortie 0.8.0 rouge sous Windows : le test « la partie editee revient avec le projet » suivait la grille de Cosmogony, qu'un autre test lance en parallele publiait. Le test regle maintenant la grille en Autonome. Rien ne change dans le plugin.
+
+### 0.8.2 (21/12)
+- La sortie 0.8.0/0.8.1 etait rouge sous Windows (test « la partie editee revient avec le projet »). Cause : la cle des reglages du role hachait la structure `ReglagesRole` entiere, octets de bourrage compris (apres les bool), et ces octets sont indetermines sous MSVC. La cle changeait d'un appel a l'autre. L'idee pouvait se recomposer sans raison, et la partie imposee (bibliotheque, edition a la main, rechargement du projet) se perdait. La cle se fait maintenant champ par champ (`cleReglages`). Nouveau champ dans `ReglagesRole` = l'ajouter a `cleReglages`.
+- Au passage, la partie editee se recharge apres `apvts.replaceState` (l'atelier la prend avec les reglages du projet). Le test affiche un diagnostic s'il echoue.
+
 ## Decisions et lecons
 
 - L'idée est gardée en fonctions (degré d'accord / de gamme, octave, approche) pour survivre aux changements de grille.

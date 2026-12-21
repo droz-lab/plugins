@@ -135,6 +135,14 @@ public:
     bool chargerGrille (const std::vector<droz::boson::Accord>& grille);
     /** 21/12 : grille retouchee a la main (cases au-dessus du rouleau) ; Revenir = la grille generee. */
     void oublierGrille();
+    /** 0.8 : la partie editee a la main dans la grille devient la phrase jouee (gardee avec le projet). */
+    void imposerNotes (std::vector<gen::Note> notes, const gen::Harmonie& h, double cycle);
+    /** 0.8 : une phrase imposee joue (bibliotheque ou grille editee a la main). */
+    bool phraseImposee() const
+    {
+        const juce::ScopedLock li (verrouIdee);
+        return ideeFixeActive || ideeFixeNeuve;
+    }
     bool grilleALaMain() const;
     /** La grille qui joue (celle d'Orbiter ou de Cosmogony), en degres, pour la ranger. */
     std::vector<droz::boson::Accord> grilleActuelle() const;
