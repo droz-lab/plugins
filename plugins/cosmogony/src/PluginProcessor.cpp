@@ -148,8 +148,12 @@ PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "ETAT", createLayout())
 {
-    startTimer (50); // Galaxy demandee par Program Change
+    zoneEcoute = std::make_unique<droz::boson::ecoute::Zone>();
+    for (auto& pv : propositionVue)
+        pv = cosmo::Musiciens::aucune;
+    startTimer (50); // Galaxy demandee par Program Change, Oreilles
     energie = apvts.getRawParameterValue ("energie");
+    pMixMusiciens = apvts.getRawParameterValue ("mix_musiciens");
     const char* ids[7] = { "tonique", "mode", "transposition", "quantification", "montee", "respiration", "intensite" };
     for (int i = 0; i < 7; ++i)
         p[i] = apvts.getRawParameterValue (ids[i]);
@@ -322,6 +326,11 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
 
 void PluginProcessor::timerCallback()
 {
+    if (++ticksMusiciens >= 4) // 200 ms
+    {
+        ticksMusiciens = 0;
+        suivreMusiciens();
+    }
     const int g = galaxieDemandee.exchange (-1);
     if (g < 0)
         return;
@@ -330,6 +339,73 @@ void PluginProcessor::timerCallback()
         changerGalaxie (g);
     if (c >= 0)
         envoyer ({ Ordre::armerSnapshot, (int8_t) c });
+}
+
+int PluginProcessor::musiciensVus (std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues) const noexcept
+{
+    return zoneEcoute != nullptr ? zoneEcoute->lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1) : 0;
+}
+
+void PluginProcessor::suivreMusiciens()
+{
+    const int n = musiciensVus (vuesMusiciens);
+    cosmo::Musiciens::Courant c;
+    c.tonique = ((toniqueEntendue.load() + transpoEntendue.load()) % 12 + 12) % 12;
+    c.mineur = cosmo::Musiciens::gammeMineure (modeEntendu.load());
+    c.densite = pj[0]->load() * 0.01f;
+    c.energie = energie->load() * 0.01f;
+    musiciens.analyser (vuesMusiciens, n, c, 0.2);
+    musiciensActifs = musiciens.actifs();
+    decalageMusiciens = musiciens.decalageEnergie();
+    decalageMusiciensVu = pMixMusiciens->load() > 0.5f ? musiciens.decalageEnergie() : 0.0f;
+    for (int t = 0; t < cosmo::Musiciens::nbTypes; ++t)
+        if (! propositionArmee[(size_t) t])
+            propositionVue[(size_t) t] = musiciens.proposition (t);
+
+    // Validations quantifiees : elles partent a la mesure suivante (tout de suite si l'hote ne joue pas)
+    const double npm = juce::jmax (0.5, noiresParMesureVue.load()), pos = positionVue.load();
+    for (int t = 0; t < cosmo::Musiciens::nbTypes; ++t)
+    {
+        if (! propositionArmee[(size_t) t] || (lectureVue.load() && pos < mesureArmee[(size_t) t]))
+            continue;
+        const int v = valeurArmee[(size_t) t];
+        if (t == cosmo::Musiciens::tonalite)
+        {
+            const bool mineur = v >= 12;
+            const int tonique = ((v % 12) - transpoEntendue.load() + 24) % 12;
+            reglerParametre ("tonique", tonique);
+            // garder la gamme si elle a deja la bonne couleur, sinon majeur (ionien) / mineur (eolien)
+            if (cosmo::Musiciens::gammeMineure (juce::roundToInt (p[1]->load())) != mineur)
+                reglerParametre ("mode", mineur ? 1 : 0);
+        }
+        else
+            reglerParametre (t == cosmo::Musiciens::densite ? "densite" : "energie", v);
+        propositionArmee[(size_t) t] = false;
+        propositionVue[(size_t) t] = cosmo::Musiciens::aucune;
+    }
+}
+
+void PluginProcessor::validerProposition (int type)
+{
+    if (type < 0 || type >= cosmo::Musiciens::nbTypes || propositionArmee[(size_t) type])
+        return;
+    const int v = musiciens.proposition (type);
+    if (v == cosmo::Musiciens::aucune)
+        return;
+    const double npm = juce::jmax (0.5, noiresParMesureVue.load());
+    valeurArmee[(size_t) type] = v;
+    mesureArmee[(size_t) type] = (std::floor (positionVue.load() / npm + 1e-9) + 1.0) * npm;
+    musiciens.validee (type);
+    propositionArmee[(size_t) type] = true;
+}
+
+void PluginProcessor::ignorerProposition (int type)
+{
+    if (type < 0 || type >= cosmo::Musiciens::nbTypes)
+        return;
+    musiciens.ignorer (type);
+    propositionArmee[(size_t) type] = false;
+    propositionVue[(size_t) type] = cosmo::Musiciens::aucune;
 }
 
 PluginProcessor::~PluginProcessor()
@@ -634,6 +710,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<Choix> (juce::ParameterID { "arc_cible", 1 }, u8 ("Ce que l'arc bouge"),
         juce::StringArray { u8 ("Énergie et densité"), u8 ("Énergie, densité et forme") }, 0));
     // Tempo (12/12) : demande a l'hote par le script Bitwig « Droz Cosmogony » (OSC local, port 9102)
+    // 0.6 : mix subtil des Oreilles (l'energie des musiciens pousse celle du live de +/- 10 %), coupe par defaut
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "mix_musiciens", 1 }, u8 ("Mix subtil des musiciens"), false));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "tempo_pilote", 1 }, u8 ("Cosmogony mène le tempo"), false));
     layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "tempo", 1 }, "Tempo",
         juce::NormalisableRange<float> (40.0f, 240.0f, 0.1f), 120.0f, juce::AudioParameterFloatAttributes().withLabel ("BPM")));
@@ -774,6 +852,8 @@ void PluginProcessor::prepareToPlay (double rate, int)
     energieLissee.reset (sampleRate, 50.0f);
     launchpadPret = false;
     energieLissee.snap (energie->load() * 0.01f);
+    mixLisse.reset (sampleRate, 2.0);
+    mixLisse.setCurrentAndTargetValue (decalageMusiciens.load());
 }
 
 bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -1121,6 +1201,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     energieLissee.setTarget (moteur.energieEffective());
     for (int i = 0; i < n; ++i)
         energieLissee.next();
+    mixLisse.setTargetValue (pMixMusiciens->load() > 0.5f ? decalageMusiciens.load() : 0.0f);
+    mixLisse.skip (n);
+    const float mix = mixLisse.getCurrentValue();
 
     // 4. Boson : seul le meneur publie.
     const bool estMeneur = lien.devenirMeneur (instance, (uint64_t) juce::Time::getMillisecondCounter() + 1);
@@ -1128,10 +1211,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     {
         droz::boson::Etat e;
         moteur.remplir (e);
-        e.energie = juce::jlimit (0.0f, 1.0f, energieLissee.current() + arcValeurCourante);
+        e.energie = juce::jlimit (0.0f, 1.0f, energieLissee.current() + arcValeurCourante + mix);
         for (int b = 0; b < droz::boson::nbBus; ++b)
             if (! moteur.verrou (b))
-                e.energieBus[(size_t) b] = juce::jlimit (0.0f, 1.0f, e.energieBus[(size_t) b] + arcValeurCourante);
+                e.energieBus[(size_t) b] = juce::jlimit (0.0f, 1.0f, e.energieBus[(size_t) b] + arcValeurCourante + mix);
         lien.publier (e);
         droz::boson::Jeu j;
         j.densite = effectif[1];
@@ -1240,7 +1323,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     modeEntendu = moteur.modeCourant();
     transpoEntendue = moteur.transpositionCourante();
     tonaliteEnAttente = moteur.tonaliteEnAttente();
-    energieEntendue = juce::jlimit (0.0f, 1.0f, energieLissee.current() + arcValeurCourante);
+    energieEntendue = juce::jlimit (0.0f, 1.0f, energieLissee.current() + arcValeurCourante + mix);
     densiteEntendue = effectif[1];
     complexiteEntendue = effectif[2];
     symetrieEntendue = effectif[3];

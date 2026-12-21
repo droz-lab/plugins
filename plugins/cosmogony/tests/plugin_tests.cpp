@@ -513,12 +513,58 @@ int main()
                     lien.envoyer (droz::boson::noteJouee (droz::boson::Source::orbiter, inst2, n2, 0, d + 0.45));
                 }
             }
+            { // 0.6 : deux musiciens (Oreilles) dans la ligne Musiciens, et une proposition de tonalite
+                namespace ec = droz::boson::ecoute;
+                ec::Zone zone;
+                ec::Mesures voix, guitare;
+                voix.jeuDeduit = ec::Jeu::melodique;
+                guitare.jeuDeduit = ec::Jeu::harmonique;
+                for (int n : { 2, 5, 9 }) guitare.chroma[(size_t) n] = 1.0f; // re mineur
+                guitare.chroma[0] = guitare.chroma[4] = guitare.chroma[7] = 0.35f;
+                guitare.certitudeChroma = 1.0f;
+                for (int k = 0; k < 60; ++k)
+                {
+                    const auto ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+                    voix.numero = guitare.numero = (uint32_t) k;
+                    voix.silence = (k % 20) > 15 ? 1 : 0;
+                    voix.energie = 0.4f + 0.3f * std::sin ((float) k * 0.3f);
+                    voix.note = (uint8_t) (62 + (k / 4) % 5);
+                    voix.attaques = (uint32_t) (k / 3);
+                    voix.attaquesParTemps = 1.5f;
+                    guitare.silence = 0;
+                    guitare.energie = 0.75f + 0.1f * std::sin ((float) k * 0.7f);
+                    guitare.attaques = (uint32_t) k;
+                    guitare.attaquesParTemps = 2.0f;
+                    zone.publier (0x11aa, "Voix", voix, ms);
+                    zone.publier (0x22bb, "Guitare", guitare, ms);
+                    blocs (p, 4);
+                    p.suivreMusiciens();
+                    contenu->rafraichirMaintenant();
+                }
+                std::array<ec::VueMusicien, ec::maxMusiciens> vus {};
+                int nosMusiciens = 0; // la zone est partagee : d'autres tests peuvent y publier en meme temps
+                for (int i = 0, n = p.musiciensVus (vus); i < n; ++i)
+                    nosMusiciens += vus[(size_t) i].instance == 0x11aa || vus[(size_t) i].instance == 0x22bb;
+                verifier (nosMusiciens == 2 && p.musiciensActifs.load() >= 1, "Oreilles : deux musiciens vus");
+                verifier (p.propositionVue[0].load() == 2 + 12, "Oreilles : propose re mineur apres 8 s");
+                p.validerProposition (0);
+                zone.quitter (0x11aa);
+                zone.quitter (0x22bb);
+                verifier (p.propositionArmee[0].load(), "Oreilles : validee, attend la mesure");
+                contenu->rafraichirMaintenant();
+            }
             contenu->rafraichirMaintenant();
             p.envoyer ({ PluginProcessor::Ordre::drop });
             blocs (p, 60);
             contenu->rafraichirMaintenant();
             verifier (p.phaseDrop.load() == 1, "drop : montee en cours");
-            capturer (*ed, "cosmogony-0.4.png");
+            capturer (*ed, "cosmogony-0.6-musiciens.png");
+            for (int k = 0; k < 200 && p.propositionArmee[0].load(); ++k)
+            {
+                blocs (p, 4);
+                p.suivreMusiciens();
+            }
+            verifier (juce::roundToInt (p.apvts.getRawParameterValue ("tonique")->load()) == 2, "Oreilles : la tonalite validee tombe (re)");
             contenu->bibliotheque().ouvrir (7, 1, 4, false, 48);
             contenu->bibliotheque().setVisible (true);
             contenu->bibliotheque().montrer (cosmo::compostlien::bibliotheque (7, 1, 4, false, 300, 48)); // sans attendre le fil

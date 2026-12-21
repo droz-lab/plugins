@@ -1239,9 +1239,10 @@ void PanneauChoisir::resized()
 //==== Grille vivante =============================================================================================
 namespace
 {
-const char* nomsLignes[] = { "Accords", "Parties · drops", "Live", "Générateurs", "Notes", "Courbes", "Boucles" };
+const char* nomsLignes[] = { "Accords", "Parties · drops", "Live", "Générateurs", "Notes", "Courbes", "Boucles", "Musiciens" };
 // Hauteur de chaque ligne de la grille vivante, en parts : les notes des Orbiters prennent plus de place (piano roll).
-const float partsLignes[] = { 1.0f, 1.0f, 1.0f, 0.8f, 2.6f, 1.0f, 0.9f };
+const float partsLignes[] = { 0.9f, 0.9f, 0.8f, 0.7f, 2.3f, 0.9f, 0.8f, 1.6f };
+const char* nomsNotes[] = { "do", "do#", "ré", "mib", "mi", "fa", "fa#", "sol", "sol#", "la", "sib", "si" };
 } // namespace
 
 void VueLive::noterNote (const droz::boson::Evenement& e)
@@ -1308,7 +1309,7 @@ void VueLive::paint (juce::Graphics& g)
     g.setColour (colours::background.withAlpha (0.6f));
     g.fillRoundedRectangle (zone, metrics::corner);
     const float gauche = 96.0f, largeur = zone.getWidth() - gauche - 6.0f;
-    const int nbLignes = 7;
+    const int nbLignes = 8;
     float totalParts = 0.0f;
     for (float x : partsLignes)
         totalParts += x;
@@ -1640,9 +1641,199 @@ void VueLive::paint (juce::Graphics& g)
         }
     }
 
+    // 7. Musiciens (Oreilles) : une voie par musicien, son energie, ses attaques, sa note et sa couleur harmonique
+    {
+        const auto r = ligne (7).reduced (0.0f, 2.0f);
+        int nbVoies = 0;
+        for (const auto& mu : musiciensVus)
+            if (mu.instance != 0)
+                ++nbVoies;
+        if (nbVoies == 0)
+        {
+            g.setColour (colours::dim);
+            g.setFont (droz::ui::body (10.0f));
+            g.drawText (fr ("aucun musicien : mets un Droz Oreille sur la piste de chaque musicien"), r.withTrimmedLeft (6.0f),
+                        juce::Justification::centredLeft);
+        }
+        const float hv = r.getHeight() / (float) juce::jmax (1, nbVoies);
+        int voie = 0;
+        for (size_t i = 0; i < musiciensVus.size(); ++i)
+        {
+            const auto& mu = musiciensVus[i];
+            if (mu.instance == 0)
+                continue;
+            const auto rv = juce::Rectangle<float> (r.getX(), r.getY() + (float) voie * hv, r.getWidth(), hv - 1.0f);
+            const auto c = colours::track (6 - (int) i); // couleurs prises par la fin, loin de celles des Orbiters
+            ++voie;
+            if (voie > 1)
+            {
+                g.setColour (colours::line.withAlpha (0.4f));
+                g.drawHorizontalLine ((int) rv.getY(), gauche, gauche + largeur);
+            }
+            // energie (aire), attaques (traits)
+            juce::Path aire;
+            bool ouvert = false;
+            float dernierX = gauche;
+            for (int k = 0; k < mu.nb; ++k)
+            {
+                const auto& pt = mu.pts[(size_t) ((mu.tete - mu.nb + k + (int) mu.pts.size()) % (int) mu.pts.size())];
+                const float x = X (pt.pos);
+                if (x < gauche || x > X (maintenant) + 1.0f)
+                    continue;
+                const float y = rv.getBottom() - (pt.silence ? 0.0f : pt.energie) * rv.getHeight();
+                if (! ouvert) { aire.startNewSubPath (x, rv.getBottom()); ouvert = true; }
+                aire.lineTo (x, y);
+                dernierX = x;
+                if (pt.attaque)
+                {
+                    g.setColour (c);
+                    g.fillRect (x - 0.5f, rv.getY() + 1.0f, 1.5f, juce::jmin (6.0f, rv.getHeight() * 0.3f));
+                }
+            }
+            if (ouvert)
+            {
+                aire.lineTo (dernierX, rv.getBottom());
+                aire.closeSubPath();
+                g.setColour (c.withAlpha (0.35f));
+                g.fillPath (aire);
+            }
+            // a droite de la tete de lecture : nom, note, tonalite entendue
+            juce::String t = mu.nom;
+            if (mu.m.silence)
+                t << fr (" · silence");
+            else
+            {
+                if (mu.m.note != droz::boson::ecoute::pasDeNote)
+                    t << fr (" · ") << fr (nomsNotes[mu.m.note % 12]) << juce::String ((int) mu.m.note / 12 - 1);
+                t << fr (" · ") << juce::String (mu.m.attaquesParTemps, 1) << fr (" att./temps");
+            }
+            if (mu.m.certitudeChroma > 0.3f)
+            {
+                const auto ton = droz::boson::ecoute::tonaliteDe (mu.m.chroma);
+                if (ton.avance > 0.03f)
+                    t << fr (" · ") << fr (nomsNotes[ton.tonique]) << (ton.mineur ? fr (" mineur") : fr (" majeur"));
+            }
+            g.setColour (c);
+            g.fillRect (X (maintenant) + 6.0f, rv.getCentreY() - 1.5f, 8.0f, 3.0f);
+            g.setColour (colours::text.withAlpha (0.85f));
+            g.setFont (droz::ui::body (juce::jmin (10.5f, juce::jmax (8.0f, hv - 3.0f))));
+            g.drawText (t, juce::Rectangle<float> (X (maintenant) + 17.0f, rv.getY(), gauche + largeur - X (maintenant) - 19.0f, rv.getHeight()),
+                        juce::Justification::centredLeft, true);
+        }
+    }
+
     // Tete de lecture
     g.setColour (colours::accent);
     g.fillRect (X (maintenant) - 0.75f, 0.0f, 1.5f, zone.getHeight());
+}
+
+void VueLive::noterMusiciens (double position, const std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues, int n)
+{
+    ++ticMusiciens;
+    for (int i = 0; i < n; ++i)
+    {
+        const auto& v = vues[(size_t) i];
+        Musicien* mu = nullptr;
+        for (auto& x : musiciensVus)
+            if (x.instance == v.instance) { mu = &x; break; }
+        if (mu == nullptr)
+            for (auto& x : musiciensVus)
+                if (x.instance == 0) { mu = &x; *mu = Musicien {}; mu->instance = v.instance; mu->attaquesVues = v.m.attaques; break; }
+        if (mu == nullptr)
+            continue; // plus de 6 musiciens : les suivants ne sont pas dessines
+        mu->vuTic = ticMusiciens;
+        mu->nom = juce::String::fromUTF8 (v.nom, (int) strnlen (v.nom, sizeof (v.nom)));
+        if (mu->nom.isEmpty())
+            mu->nom = fr ("Musicien");
+        mu->m = v.m;
+        auto& pt = mu->pts[(size_t) mu->tete];
+        pt.pos = position;
+        pt.energie = v.m.energie;
+        pt.note = v.m.note;
+        pt.silence = v.m.silence != 0;
+        pt.attaque = v.m.attaques != mu->attaquesVues;
+        mu->attaquesVues = v.m.attaques;
+        mu->tete = (mu->tete + 1) % (int) mu->pts.size();
+        mu->nb = juce::jmin (mu->nb + 1, (int) mu->pts.size());
+    }
+    // un musicien parti (Oreille fermee ou coupee) laisse sa voie au bout de 2 s
+    for (auto& x : musiciensVus)
+        if (x.instance != 0 && ticMusiciens - x.vuTic > 40)
+            x = Musicien {};
+}
+
+//==== Bande des Oreilles =========================================================================================
+BandeOreille::BandeOreille (PluginProcessor& p) : processor (p)
+{
+    for (auto* b : { &validerB, &ignorerB, &mixB })
+        addAndMakeVisible (*b);
+    validerB.setButtonText (fr ("OK"));
+    ignorerB.setButtonText (fr ("×"));
+    mixB.setButtonText (fr ("Mix"));
+    mixB.setClickingTogglesState (true);
+    mixA = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (processor.apvts, "mix_musiciens", mixB);
+    validerB.setTooltip (fr ("Valider : la proposition part à la mesure suivante."));
+    ignorerB.setTooltip (fr ("Ignorer : plus de proposition de ce genre pendant une minute."));
+    mixB.setTooltip (fr ("Mix subtil : l'énergie des musiciens pousse celle du live, de 10 % au plus. Coupé par défaut."));
+    setTooltip (fr ("Ce que proposent les Oreilles (un Droz Oreille par musicien). Rien ne change sans ton OK, sauf le mix subtil s'il est allumé."));
+    validerB.onClick = [this] { if (typeMontre >= 0) processor.validerProposition (typeMontre); rafraichir(); };
+    ignorerB.onClick = [this] { if (typeMontre >= 0) processor.ignorerProposition (typeMontre); rafraichir(); };
+    rafraichir();
+}
+
+juce::String BandeOreille::texteProposition (int type, int v)
+{
+    if (type == cosmo::Musiciens::tonalite)
+        return fr ("passer en ") + fr (nomsNotes[v % 12]) + (v >= 12 ? fr (" mineur") : fr (" majeur"));
+    if (type == cosmo::Musiciens::densite)
+        return fr ("densité ") + juce::String (v) + " %";
+    return fr ("énergie ") + juce::String (v) + " %";
+}
+
+void BandeOreille::rafraichir()
+{
+    typeMontre = -1;
+    armee = false;
+    for (int t = 0; t < cosmo::Musiciens::nbTypes && typeMontre < 0; ++t)
+        if (processor.propositionVue[(size_t) t].load() != cosmo::Musiciens::aucune)
+            typeMontre = t;
+    const int n = processor.musiciensActifs.load();
+    if (typeMontre >= 0)
+    {
+        armee = processor.propositionArmee[(size_t) typeMontre].load();
+        texte = texteProposition (typeMontre, processor.propositionVue[(size_t) typeMontre].load()) + (armee ? fr (" · à la mesure") : fr (" ?"));
+    }
+    else if (n > 0)
+    {
+        texte = fr ("Oreille · ") + juce::String (n) + (n > 1 ? fr (" musiciens") : fr (" musicien"));
+        if (const float d = processor.decalageMusiciensVu.load(); std::abs (d) > 0.005f)
+            texte << fr (" · énergie ") << (d > 0 ? "+" : "") << juce::String (juce::roundToInt (d * 100.0f)) << " %";
+    }
+    else
+        texte = fr ("Oreille · personne");
+    validerB.setVisible (typeMontre >= 0 && ! armee);
+    ignorerB.setVisible (typeMontre >= 0);
+    repaint();
+}
+
+void BandeOreille::resized()
+{
+    const int h = getHeight();
+    mixB.setBounds (getWidth() - 42, 0, 42, h);
+    ignorerB.setBounds (getWidth() - 42 - 4 - 24, 0, 24, h);
+    validerB.setBounds (getWidth() - 42 - 4 - 24 - 4 - 32, 0, 32, h);
+}
+
+void BandeOreille::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    const bool prop = typeMontre >= 0;
+    g.setColour (prop ? colours::accent.withAlpha (armee ? 0.12f : 0.22f) : colours::panel.brighter (0.04f));
+    g.fillRoundedRectangle (r, 4.0f);
+    const float droite = prop && ! armee ? 42.0f + 4.0f + 24.0f + 4.0f + 32.0f + 4.0f : (prop ? 42.0f + 4.0f + 24.0f + 4.0f : 46.0f);
+    g.setColour (prop ? colours::text : colours::dim);
+    g.setFont (droz::ui::body (11.0f));
+    g.drawFittedText (texte, r.withTrimmedLeft (6.0f).withTrimmedRight (droite).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
 }
 
 //==== Pads XY (repris du Drum Sequencer) =========================================================================
@@ -1941,9 +2132,11 @@ Contenu::Contenu (PluginProcessor& p)
       panneauChoisir (p),
       choixGrilles (p),
       pasGrille (p),
-      vue (p)
+      vue (p),
+      bandeOreille (p)
 {
     setSize (W, H);
+    addAndMakeVisible (bandeOreille);
     auto& apvts = processor.apvts;
     using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
     using CA = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -2699,6 +2892,9 @@ void Contenu::timerCallback()
         const bool mene = processor.actif.load() && processor.meneur.load();
         voyant.setRelie (mene, mene ? (n > 0 ? fr ("écoutent : ") + texteEcoutent : fr ("personne n'écoute encore")) : juce::String());
     }
+    vue.noterMusiciens (processor.positionVue.load(), vuesMusiciens, processor.musiciensVus (vuesMusiciens));
+    if (tickPistes % 5 == 0)
+        bandeOreille.rafraichir();
     vue.noterCourbes (processor.positionVue.load(), processor.energieEntendue.load(), processor.densiteEntendue.load(),
                       processor.complexiteEntendue.load(), processor.symetrieEntendue.load());
 
@@ -3038,6 +3234,7 @@ void Contenu::resized()
     dureeSaisie.setBounds (zg.getX() + 358, zg.getY() + 28, 150, r);
     sortieB.setBounds (zg.getX() + 516, zg.getY() + 28, 120, r);
     effacerGrilleB.setBounds (zg.getX() + 644, zg.getY() + 28, 100, r);
+    bandeOreille.setBounds (zg.getX() + 752, zg.getY() + 28, zg.getWidth() - 764, r);
     styleCompost.setBounds (zg.getX() + 12, zg.getY() + 58, 140, r);
     choisirB.setBounds (zg.getX() + 160, zg.getY() + 58, 96, r);
     genererB.setBounds (zg.getX() + 264, zg.getY() + 58, 96, r);

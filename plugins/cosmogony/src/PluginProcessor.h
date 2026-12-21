@@ -14,6 +14,7 @@
 #include "Recepteur.h"
 #include "Launchpad.h"
 #include "Looper.h"
+#include "Musiciens.h"
 
 #include <atomic>
 #include <vector>
@@ -153,6 +154,15 @@ public:
     std::atomic<double> debutMonteeVue { 0.0 }; // bouton Drop anime : ou la montee a commence (noires)
     std::atomic<bool> dropArmeVue { false };    // drop demande, attend la prochaine mesure
     std::atomic<bool> lectureVue { false };
+    // Oreilles (Droz Oreille, un par musicien) : propositions a valider et mix subtil
+    int musiciensVus (std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues) const noexcept;
+    std::array<std::atomic<int>, cosmo::Musiciens::nbTypes> propositionVue {};
+    std::atomic<int> musiciensActifs { 0 };
+    std::atomic<float> decalageMusiciensVu { 0.0f };
+    void validerProposition (int type);  // appliquee a la prochaine mesure (message thread)
+    void ignorerProposition (int type);
+    void suivreMusiciens(); // 5 fois par seconde (minuterie) ; public pour les tests
+    std::array<std::atomic<bool>, cosmo::Musiciens::nbTypes> propositionArmee {};
     struct VuePrise
     {
         std::atomic<bool> utilisee { false }, muette { false };
@@ -328,6 +338,15 @@ private:
     std::atomic<float>* pArcCible = nullptr;
     int arcMesuresCourant = 0, arcDropFait = -1;
     float arcValeurCourante = 0.0f, arcPhaseCourante = 0.0f;
+    std::unique_ptr<droz::boson::ecoute::Zone> zoneEcoute;
+    std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens> vuesMusiciens {};
+    cosmo::Musiciens musiciens;
+    int ticksMusiciens = 0;
+    std::array<int, cosmo::Musiciens::nbTypes> valeurArmee {};
+    std::array<double, cosmo::Musiciens::nbTypes> mesureArmee {};
+    std::atomic<float> decalageMusiciens { 0.0f };
+    juce::SmoothedValue<float> mixLisse;
+    std::atomic<float>* pMixMusiciens = nullptr;
     std::array<std::atomic<float>*, droz::boson::nbEffets> pEffets {};
     droz::Smoother energieLissee;
 

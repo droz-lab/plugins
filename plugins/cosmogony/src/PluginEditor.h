@@ -274,9 +274,24 @@ public:
     juce::StringArray ecoutent;
     /** Les Orbiters (et autres generateurs de notes) connus : instance (24 bits bas) -> nom affiche, dans l'ordre des couleurs. */
     std::vector<std::pair<uint32_t, juce::String>> voix;
+    /** Les Oreilles (un musicien chacune) : a chaque tic de l'interface. */
+    void noterMusiciens (double position, const std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues, int n);
 
 private:
     PluginProcessor& processor;
+    struct PointMusicien { double pos = 0.0; float energie = 0.0f; uint8_t note = 255; bool attaque = false, silence = true; };
+    struct Musicien
+    {
+        uint64_t instance = 0;
+        juce::String nom;
+        uint32_t attaquesVues = 0;
+        uint32_t vuTic = 0;
+        std::array<PointMusicien, 400> pts {};
+        int tete = 0, nb = 0;
+        droz::boson::ecoute::Mesures m {};
+    };
+    std::array<Musicien, 6> musiciensVus {};
+    uint32_t ticMusiciens = 0;
     // Notes jouees par les generateurs (evenement Boson note) : un tampon tournant de notes, chacune tenue jusqu'a son relache
     struct NoteVue { double debut = 0.0, fin = -1.0; uint32_t instance = 0; uint8_t note = 0, velocite = 0; };
     std::array<NoteVue, 1024> notes {};
@@ -289,6 +304,26 @@ private:
     struct Point { double pos = 0.0; float v[4] {}; };
     std::array<Point, 600> hist {};
     int nbHist = 0, teteHist = 0;
+};
+
+/** Bande des Oreilles, en haut de la grille vivante : ce que proposent les musiciens (tonalite, densite, energie),
+    avec Valider (a la mesure suivante) et Ignorer (une minute), et la case du mix subtil. */
+class BandeOreille final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit BandeOreille (PluginProcessor& p);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void rafraichir(); // 4 fois par seconde
+    static juce::String texteProposition (int type, int valeur);
+
+private:
+    PluginProcessor& processor;
+    Bouton validerB, ignorerB, mixB;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> mixA;
+    int typeMontre = -1;
+    juce::String texte;
+    bool armee = false;
 };
 
 /** Pad XY des gestes, comme dans le Drum Sequencer : deux reglages a la fois (Energie : Densite / Energie ;
@@ -455,6 +490,8 @@ private:
     cosmoui::ChoixGrilles choixGrilles;
     cosmoui::PasGrille pasGrille;
     cosmoui::VueLive vue;
+    cosmoui::BandeOreille bandeOreille;
+    std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens> vuesMusiciens {};
     Bouton saisieB, sortieB, effacerGrilleB;
     juce::ComboBox dureeSaisie;
     Bouton genererB, choisirB, quatreSonsB;
