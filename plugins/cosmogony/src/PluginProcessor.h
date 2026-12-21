@@ -7,10 +7,12 @@
 #include <droz/boson2.h>
 #include <droz/jeu.h>
 #include <droz/mappage.h>
+#include <droz/clave.h>
 #include <chrono>
 
 #include "Moteur.h"
 #include "Harmonie.h"
+#include "Clave.h"
 #include "Recepteur.h"
 #include "Launchpad.h"
 #include "Looper.h"
@@ -207,6 +209,13 @@ public:
     std::atomic<bool> generauxOuverts { true };
     std::atomic<bool> grilleSeule { false };
     std::atomic<uint32_t> lignesRepliees { 0 };
+    /** 0.7.1 : la clave que tout le live suit (imposee par un Cosmogony, sinon celle d'un DS). Tout fil. */
+    bool claveDuMorceau (droz::boson::Clave& k) const noexcept
+    {
+        return claves.claveDuMorceau (k, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    }
+    void publierClave() noexcept; // fil de l'interface (minuterie), public pour les tests
+    std::atomic<int> claveEffective { 0 }; // 0 = suivre le DS, sinon modele impose (reglage ou scene rappelee)
     juce::StringArray nomsEffets; // 0.7 : nom court de chaque FX (message thread seulement, garde dans l'etat ; vide = defaut) // 0.7 : un bit par ligne de la vue du live (gardee dans l'etat)     // 0.6.1 : scenes et cadres du bas replies (garde dans l'etat) // en-tete des parametres generaux deplie (garde dans l'etat)
 
     ~PluginProcessor() override;
@@ -237,6 +246,11 @@ private:
     std::array<bool, 5> sceneTient { false, false, false, false, false };
     uint8_t effetsScene = 0;
     bool effetsSceneTiennent = false;
+    int claveScene = 0, clavePrecedente = -1; // 0.7.1 : clave d'une scene rappelee, tient jusqu'au prochain geste
+    bool claveSceneTient = false;
+    droz::boson::Claves claves;
+    droz::boson::CaseClave* maCaseClave = nullptr;
+    int ticksClave = 0;
     uint8_t effetsPrecedents = 0;
     // MIDI recu sur le canal du looper, renvoye tel quel en sortie (on entend ce qu'on joue)
     struct NoteRecue { int offset; bool on; int note; int force; };
@@ -343,6 +357,7 @@ private:
     // densite, complexite, symetrie, swing, humain (0-100), groove, style_ds, style_compost
     std::atomic<float>* pj[8] {};
     std::atomic<float>* pStyleGeneral = nullptr;
+    std::atomic<float>* pClave = nullptr;
     std::atomic<float>* pArc = nullptr;
     std::atomic<float>* pArcForme = nullptr;
     std::atomic<float>* pArcProfondeur = nullptr;

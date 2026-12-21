@@ -1496,6 +1496,36 @@ void VueLive::paint (juce::Graphics& g)
         }
     }
 
+    // 0.7.1 : la clave du morceau, en petits accents au pied de la ligne Accords (orange si Cosmogony l'impose)
+    if (! replie (0))
+    {
+        droz::boson::Clave k;
+        if (processor.claveDuMorceau (k) && k.pas >= 2)
+        {
+            const auto r = ligne (0);
+            const double npmK = k.noiresParMesure > 0.0 ? k.noiresParMesure : npm;
+            const double dureePas = npmK / k.pas;
+            const auto couleur = k.impose != 0 ? colours::accent : colours::text.withAlpha (0.7f);
+            const float larg = juce::jmax (2.0f, (float) (dureePas / longueurFenetre) * largeur * 0.7f);
+            const int64_t premier = (int64_t) std::floor ((debutFenetre - k.origineNoires) / dureePas);
+            g.setColour (couleur);
+            for (int64_t p = premier; p < premier + 512; ++p)
+            {
+                const double pos = k.origineNoires + (double) p * dureePas;
+                if (pos > debutFenetre + longueurFenetre)
+                    break;
+                if (pos >= debutFenetre && k.accent (p))
+                    g.fillRect (X (pos), r.getBottom() - 6.0f, larg, 4.0f);
+            }
+            const int m = k.mesures == 1 && k.pas == 16 ? cosmo::clave::reconnaitre (k.accents[0]) : 0;
+            juce::String t = fr ("clave ") + (m > 0 ? fr (cosmo::clave::modeles[m].nom) : fr ("du DS"));
+            if (k.impose != 0)
+                t << fr (" · imposée");
+            g.setFont (droz::ui::body (9.5f));
+            g.drawText (t, (int) (r.getRight() - 214.0f), (int) r.getY() + 1, 186, 12, juce::Justification::centredRight);
+        }
+    }
+
     // 1. Parties et drops : la partie en cours, celle qui est armee, la montee et l'impact (Nova)
     if (! replie (1))
     {
@@ -2539,6 +2569,12 @@ Contenu::Contenu (PluginProcessor& p)
                                  "le plus proche. Le style DS et le style Compost, s'ils sont choisis, passent devant."));
     styleGeneralA = std::make_unique<CA> (apvts, "style_general", styleGeneral);
     ajouter (styleGeneral);
+    for (int m = 0; m < cosmo::clave::nbModeles; ++m)
+        claveMorceau.addItem (fr (cosmo::clave::modeles[m].nom), m + 1);
+    claveMorceau.setTooltip (fr ("La clave du morceau : la phrase d'accents que tout le live suit. « Suivre le DS » : c'est le Drum Sequencer "
+                                 "qui la donne. Un modèle : Cosmogony l'impose au DS, à Orbiter et aux autres. Une scène la garde."));
+    claveMorceauA = std::make_unique<CA> (apvts, "clave_morceau", claveMorceau);
+    ajouter (claveMorceau);
     styleCompostLive.addItem (fr ("Chacun le sien"), 1);
     for (int k = 0; k < cosmo::compostlien::nbStyles; ++k)
         styleCompostLive.addItem (fr (cosmo::compostlien::nomsStyles[k]), k + 2);
@@ -3725,6 +3761,7 @@ void Contenu::paint (juce::Graphics& g)
         g.setColour (colours::line);
         g.drawVerticalLine (ze.getX() + 596, (float) ze.getY() + 62.0f, (float) ze.getY() + 84.0f);
         legende (g, "Style", ze.getX() + 612, ze.getY() + 60, 48);
+        legende (g, "Clave", ze.getX() + 872, ze.getY() + 60, 44);
         juce::String forces;
         if (styleDS.getSelectedItemIndex() > 0)
             forces << fr ("DS : ") << styleDS.getText();
@@ -3734,7 +3771,7 @@ void Contenu::paint (juce::Graphics& g)
         {
             g.setColour (colours::accent);
             g.setFont (droz::ui::body (11.0f));
-            g.drawText (fr ("forcé ") + forces, ze.getX() + 912, ze.getY() + 60, 320, metrics::row, juce::Justification::centredLeft, true);
+            g.drawText (fr ("forcé ") + forces, ze.getX() + 1088, ze.getY() + 60, 150, metrics::row, juce::Justification::centredLeft, true);
         }
     }
     else
@@ -3748,6 +3785,8 @@ void Contenu::paint (juce::Graphics& g)
           << fr (" · humain ") << juce::roundToInt (humain.getValue());
         if (styleGeneral.getSelectedId() > 1)
             t << fr ("  ·  style ") << styleGeneral.getText();
+        if (claveMorceau.getSelectedId() > 1)
+            t << fr ("  ·  clave ") << claveMorceau.getText();
         g.setColour (colours::text);
         g.setFont (droz::ui::body (12.0f));
         g.drawText (t, ze.getX() + 190, ze.getY(), ze.getWidth() - 190 - 70, ze.getHeight(), juce::Justification::centredLeft, true);
@@ -3818,7 +3857,7 @@ void Contenu::resized()
     const auto ze = zoneEntete();
     replierB.setBounds (ze.getRight() - 62, ze.getY() + 4, 26, 20);
     for (auto* c : std::initializer_list<juce::Component*> { &tonique, &mode, &transposition, &tempoB, &tempoS, &tempoRampe, &swing, &humain,
-                                                             &groove, &styleGeneral })
+                                                             &groove, &styleGeneral, &claveMorceau })
         c->setVisible (generauxOuverts);
     styleDS.setVisible (false);          // 0.7 : forcer un style pour le DS / pour Compost = engrenage
     styleCompostLive.setVisible (false);
@@ -3832,7 +3871,8 @@ void Contenu::resized()
     groove.setBounds (ze.getX() + 80, ze.getY() + 60, 120, r);
     swing.setBounds (ze.getX() + 258, ze.getY() + 60, 130, r);
     humain.setBounds (ze.getX() + 452, ze.getY() + 60, 130, r);
-    styleGeneral.setBounds (ze.getX() + 662, ze.getY() + 60, 240, r);
+    styleGeneral.setBounds (ze.getX() + 662, ze.getY() + 60, 200, r);
+    claveMorceau.setBounds (ze.getX() + 918, ze.getY() + 60, 160, r);
 
     // Grille vivante : grilles, saisie, puis Style // Choisir // Generer // mesures / 7e / surprise
     const auto zg = zoneGrille();

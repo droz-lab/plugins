@@ -219,6 +219,12 @@ suivante (tout de suite transport arrete) ; × = plus de proposition de ce genre
 OK, sauf le mix subtil : case Mix (parametre `mix_musiciens`, coupe par defaut), l'energie moyenne des musiciens pousse
 l'energie du live (generale et bus non verrouilles) de 10 % au plus, lissee sur 2 s.
 
+### Clave du morceau (0.7.1, Zomban 21/12)
+- Menu « Clave » a cote du Style (id `clave_morceau`) : « Suivre le DS » (defaut, rien n'est impose : le Drum Sequencer donne la clave) ou un des 12 modeles du DS (quatre temps, contretemps, backbeat, tresillo 3-3-2, 3-3-3-3-2-2, son 3-2, rumba 3-2, bossa, two-step, skip garage, trap, cloche afro).
+- Un modele choisi est impose a tout le live par la zone Boson `droz/clave.h` (DrozBosonClave1, `impose = 1`, 16 pas, origine = mesure 1 de l'hote), republiee toutes les 500 ms. Le DS, Orbiter et les autres la suivent.
+- Une scene garde la clave du moment et la ramene a son rappel (jusqu'au prochain geste sur le menu). Galaxy = ses 16 scenes.
+- Grille vivante : les accents de la clave du morceau au pied de la ligne Accords, orange si imposee, avec son nom.
+
 ### Interface 0.7 (15 simplifications validees par Zomban le 21/12)
 - En-tete : bouton « Pistes · N » (remplace Qui ecoute, la liste des plugins relies est en bas du panneau), Journal, « ? » (aide en 9 etapes), fleches Defaire / Refaire (clic long ou clic droit sur Defaire : historique nomme), engrenage.
 - Parametres generaux : une seule ligne Groove (groove, swing, humain) + un seul menu Style. Forcer un style pour les DS ou pour Compost / Generer passe par l'engrenage (affiche en orange).
