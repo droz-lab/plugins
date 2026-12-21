@@ -114,6 +114,37 @@ droz::biblio::Rythme PluginProcessor::rythmeNeutre() const
     return r;
 }
 
+std::vector<float> PluginProcessor::echantillonCourbe (int i)
+{
+    if (i < 0 || i >= editionsUI.courbes.nb)
+        return {};
+    auto J = std::make_unique<Jeu>();
+    J->x = instantane();
+    reglerVie (*J);
+    J->calculer();
+    auto c = editionsUI.courbes.c[i];
+    dds::courbes::echantillonner (c, J->r, J->kit, J->cq, J->a, J->b);
+    return std::vector<float> (c.pts, c.pts + c.nbPts);
+}
+
+bool PluginProcessor::poserCourbe (int i, const dds::Courbe& c)
+{
+    auto& cs = editionsUI.courbes;
+    if (i >= 0 && i < cs.nb)
+    {
+        modifierCourbe (i, c);
+        return true;
+    }
+    if (cs.nb >= dds::Courbes::max)
+        return false;
+    pousserAnnulation();
+    cs.c[cs.nb++] = c;
+    cs.pretes = 1;
+    dds::courbes::assainir (cs);
+    publierEditions();
+    return true;
+}
+
 void PluginProcessor::noterRef (const droz::biblio::Preset& p)
 {
     droz::biblio::Ref r;

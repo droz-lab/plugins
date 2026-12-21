@@ -2627,7 +2627,7 @@ PanneauCourbes::Carte::Carte (PanneauCourbes& p, int indice) : panneau (p), i (i
     on.setButtonText ("On");
     on.setTooltip (fr ("Allumer ou éteindre la courbe (éteinte : rien n'est envoyé)."));
     on.setClickingTogglesState (true);
-    setTooltip (fr ("Crayon : glisser sur la courbe pour la dessiner. Maj : une ligne droite. Alt : une valeur par temps."));
+    setTooltip (fr ("Crayon : glisser sur la courbe pour la dessiner. Maj : une ligne droite. Alt : une valeur par temps. Clic droit : ranger ou charger dans la bibliothèque."));
     for (auto* cb : { &cible, &param, &forme })
         addAndMakeVisible (*cb);
     for (juce::Button* b : { (juce::Button*) &verrou, (juce::Button*) &de, (juce::Button*) &croix, (juce::Button*) &on })
@@ -2844,6 +2844,22 @@ void PanneauCourbes::Carte::peindre (int k, float v)
 
 void PanneauCourbes::Carte::mouseDown (const juce::MouseEvent& e)
 {
+    panneau.processor.courbeVisee = i;
+    if (e.mods.isPopupMenu())
+    {
+        juce::PopupMenu m;
+        m.addItem (1, fr ("Ranger cette courbe dans la bibliothèque"), (bool) panneau.rangerCourbe);
+        m.addItem (2, fr ("Remplacer par une courbe de la bibliothèque…"), (bool) panneau.chargerCourbe);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp = juce::Component::SafePointer<Carte> (this)] (int r) {
+            if (sp == nullptr)
+                return;
+            if (r == 1 && sp->panneau.rangerCourbe)
+                sp->panneau.rangerCourbe (sp->i);
+            else if (r == 2 && sp->panneau.chargerCourbe)
+                sp->panneau.chargerCourbe (sp->i);
+        });
+        return;
+    }
     if (zoneNombre().contains (e.getPosition()))
     {
         const auto& c = panneau.processor.courbes().c[i];
@@ -3660,6 +3676,16 @@ Contenu::Contenu (PluginProcessor& p)
     panneauDosage.fermer = [this] { panneauDosage.setVisible (false); };
     addChildComponent (panneauDosage);
     addAndMakeVisible (courbesPanneau);
+    courbesPanneau.rangerCourbe = [this] (int i) {
+        processor.courbeVisee = i;
+        auto c = ds_presets::fabriquer (processor, droz::biblio::sc::courbe);
+        message (c && droz::biblio::enregistrer (*c) ? fr ("Courbe rangée dans la bibliothèque (Motifs › Courbe) : ") + juce::String::fromUTF8 (c->nom.c_str())
+                                                     : fr ("Impossible de ranger la courbe."));
+    };
+    courbesPanneau.chargerCourbe = [this] (int i) {
+        processor.courbeVisee = i;
+        ouvrirBibliotheque (droz::biblio::sc::courbe);
+    };
 
     // gestes
     forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus asymétrique. En bas à gauche : basique ; en haut à droite : le plus complexe et asymétrique. Double-clic : défaut."));
@@ -4411,7 +4437,7 @@ void Contenu::menuPatterns()
     });
 }
 
-void Contenu::ouvrirBibliotheque()
+void Contenu::ouvrirBibliotheque (const std::string& sc)
 {
     juce::Component::SafePointer<Contenu> moi (this);
     bibliotheque.ouvrir (*this, ds_presets::client (processor, [moi] (const juce::String& t) {
@@ -4421,7 +4447,7 @@ void Contenu::ouvrirBibliotheque()
                              moi->majBoutons();
                              moi->grille.repaint();
                          }),
-                         1, droz::biblio::sc::rythme);
+                         1, sc);
     if (auto* n = bibliotheque.navigateur())
         n->poserCadenas (processor.cadenas);
 }

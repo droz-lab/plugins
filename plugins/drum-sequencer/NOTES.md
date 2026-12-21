@@ -91,6 +91,8 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 0.17.0 (2026-12-18, fil presets) : Mes patterns et Mes styles remplacés par la bibliothèque commune (libs/droz_live bibliotheque.h, navigateur droz::ui::FenetreBibliotheque). src/Presets.h (ce que le DS écrit et lit) et src/Presets.cpp (pattern = Instantane en base64, rythme neutre tiré de l'export MIDI partie A, fiche son, cadenas). Zomban n'avait aucun preset enregistré : pas de conversion des anciens fichiers. Une mémoire garde les références des presets chargés (propriété refs). Test : testBibliotheque.
 
+0.18.0 (2026-12-20, fil presets) : pré-écoute branchée (presets::preecoute : état gardé puis rendu), courbes en Motifs › Courbe (courbeVisee = dernière carte touchée, echantillonCourbe / poserCourbe ; extension = dds::Courbe en base64, sinon dessin échantillonné), menu clic droit sur les cartes. Glisser-déposer fourni par le navigateur commun (PR #273). Test : testBibliothequeCourbes.
+
 ## 2026-12-21 : 0.19, effets et mode Entrer de Cosmogony
 - suivreJeu -> appliquerEffets (j.effets) a chaque synchronisation (idempotent) : etat desire calcule depuis les bits allumes et actionsEffets (etat « effets_cosmogony », 8 nombres). Ce que Cosmogony a pose est memorise (freezeParCosmo, vitesseAvantCosmo, coupesParCosmo) et seulement cela est rendu ; Cosmogony parti = appliquerEffets (0).
 - Mode Entrer : groupeEntreCosmo (bus 1 -> K+S, 3 -> hats, 4 -> percus), titre du groupe en orange. Idee non faite : gestes par groupe quand un bus est verrouille (le DS n'a qu'un jeu de gestes).

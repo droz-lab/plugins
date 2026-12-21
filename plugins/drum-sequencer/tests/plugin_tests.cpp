@@ -1,6 +1,7 @@
 // Tests du plugin entier (synchro hote, note-off, boucle, reproductibilite, rendu WAV d'ecoute).
 // Lances par ctest sous le nom drum-sequencer_plugin. Argument facultatif : dossier ou ecrire les WAV.
 #include "PluginProcessor.h"
+#include "Presets.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -644,6 +645,54 @@ void testBibliotheque()
     }
 }
 
+void testBibliothequeCourbes()
+{
+    // Motifs > Courbe : la courbe du DS revient a l'identique ; une courbe d'un autre plugin devient un dessin ;
+    // la pre-ecoute rend le pattern d'avant.
+    Banc b;
+    b.plugin->choisirStyle (3);
+    if (b.plugin->courbes().nb == 0)
+        b.plugin->ajouterCourbe();
+    verifier (b.plugin->courbes().nb > 0, "courbes : au moins une courbe");
+    b.plugin->courbeVisee = 0;
+    const auto avant = b.plugin->courbes().c[0];
+    auto p = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::courbe);
+    verifier (p.has_value() && p->format == droz::biblio::format::courbe, "courbes : preset ecrit");
+    droz::courbes::Courbe neutre;
+    double longueur = 0.0;
+    verifier (p && droz::biblio::lireCourbe (p->contenu, neutre, longueur) && neutre.taille() > 0 && longueur > 0.0,
+              "courbes : format neutre lisible (Biocycles)");
+    b.plugin->courbeAuDe (0);
+    if (p)
+        ds_presets::charger (*b.plugin, *p);
+    const auto apres = b.plugin->courbes().c[0];
+    verifier (std::memcmp (&avant, &apres, sizeof (avant)) == 0, "courbes : la courbe revient a l'identique");
+
+    droz::biblio::Preset autre;
+    autre.format = droz::biblio::format::courbe;
+    droz::courbes::Courbe c;
+    c.ajouter (0.0f, 0.0f);
+    c.ajouter (0.5f, 1.0f);
+    autre.contenu = droz::biblio::ecrireCourbe (c, 16.0);
+    ds_presets::charger (*b.plugin, autre);
+    verifier (b.plugin->courbes().c[0].forme == dds::courbes::dessin && b.plugin->courbes().c[0].nbPts > 0,
+              "courbes : une courbe de Biocycles devient un dessin");
+
+    const auto pattern = b.plugin->presetPattern();
+    auto pe = droz::ui::presets::preecoute (*b.plugin, [&b] (const droz::biblio::Preset& x) { ds_presets::charger (*b.plugin, x); });
+    auto rythme = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+    b.plugin->choisirStyle (9);
+    auto autreRythme = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+    b.plugin->chargerPresetPattern (pattern);
+    const auto ref = b.plugin->presetPattern();
+    if (autreRythme)
+        pe (*autreRythme);
+    verifier (b.plugin->presetPattern() != ref, "pre-ecoute : le preset joue");
+    pe (std::nullopt);
+    verifier (b.plugin->presetPattern() == ref, "pre-ecoute : le pattern d'avant revient");
+    juce::ignoreUnused (rythme);
+}
+
 void testPistesAjoutees()
 {
     // Pistes libres : jouees telles qu'ecrites, coupables, retirables, gardees dans l'etat et exportees.
@@ -1213,6 +1262,7 @@ int main (int argc, char** argv)
     testHauteur();
     testCourbes();
     testBibliotheque();
+    testBibliothequeCourbes();
     testPistesAjoutees();
     testBanques();
     testConditions();
