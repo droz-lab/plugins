@@ -92,6 +92,12 @@ l'echelle de 50 a 200 %, ratio garde) :
 - Choisir (18/12) : bibliotheque de progressions du style choisi, dans la gamme du live, pour la longueur demandee, de
   la plus courante a la plus rare (catalogue du moteur de Compost, lecture seule, 300 premieres), avec leur part et
   leurs familles de fonctions ; filtre par famille et recherche d'accords ; clic = dans la grille qui joue.
+  0.5 : menu Source = Catalogue de Compost ou Mes grilles (bibliotheque de presets, Motifs > Harmonie, grilles gardees
+  par Cosmogony ou Orbiter, recherche aussi par nom et etiquettes) ; bouton Garder = la grille qui joue part dans Mes grilles.
+- Pistes (0.5, Boson v2, zone DrozBosonLive2) : jusqu'a 32 generateurs inscrits, au-dela des 8 bus. Une ligne par piste
+  (nom de la piste, role, bus) : energie, densite, complexite, symetrie propres (glisser = la piste se verrouille et joue sa
+  valeur ; V la rend a son bus ; double-clic = 50 %), M coupe, S solo, F fige, R regenere. Cosmogony publie aussi le
+  tableau des parties (snapshots de la Galaxy « avec partie » + partie en cours), lisible par tous les plugins.
 - Mesures (18/12) : la longueur de la grille generee ou choisie (1 a 16 mesures) ; nombre d'accords = mesures / duree
   d'un accord.
 - Qui ecoute : nom du plugin et nom de sa piste dans l'hote (zone Boson DrozBosonPistes1).
@@ -195,6 +201,12 @@ actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 
 
 - Bibliothèque de presets commune (0.4.1, menu du bouton du live) : « Bibliothèque de presets… » ouvre le navigateur commun des plugins Droz. Motifs › Harmonie = la grille affichée, en degrés (lisible par Orbiter) ; Réglages › Trajectoire (montée, respiration, intensité, quantification, arc) et Jeu (énergie, groove, styles, effet). « Emporter les presets dans ce live » copie dans `<live>/Bibliothèque` tous les presets cités par les fichiers du live (docs/BIBLIOTHEQUE.md).
 
+Grille des scenes (0.5.1, bouton Grille du cadre des scenes) : une ligne par plugin Droz qui ecoute (nom de sa piste),
+une colonne par case de la Galaxy courante ; chaque case montre si le plugin y a une memoire et son nom (zone partagee
+`droz/scenes.h`, publiee par chaque plugin ; un plugin trop ancien s'affiche « a mettre a jour »). Clic sur une case :
+la scene est rappelee partout a la quantification (comme un pad). Program Change sur l'entree MIDI : programme 1 a 16 =
+case, Bank Select (CC 0) 0 a 15 = Galaxy (une autre Galaxy est d'abord ouverte, puis la case armee).
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet (pas d'audio) ; l'etat reste publie.
@@ -228,6 +240,7 @@ plugins tiers par leur nom (extension Bitwig, plus tard).
 
 - SUPPOSE : le moteur harmonique de Compost passe dans une brique commune `libs/` avec l'accord de Fx (Zomban s'en
   occupe) ; sans accord, les grilles se saisissent pas a pas seulement.
+- SUPPOSE : une case vide pour un plugin = il continue ce qu'il joue.
 - SUPPOSE : livraison d'un coup avec les mises a jour du Drum Sequencer, de Biocycles et de Compost.
 - SUPPOSE : port Boson 9100 en reception, 9101 vers TouchOSC.
 - SUPPOSE : plus de pistes que les 8 bus (jusqu'a 32) arrivent avec l'annuaire des pistes de Boson v2 (fil des generateurs).

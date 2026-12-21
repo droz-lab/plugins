@@ -4,6 +4,7 @@
 #include <droz/dsp.h>
 #include <droz/boson.h>
 #include <droz/pulsar.h>
+#include <droz/boson2.h>
 #include <droz/jeu.h>
 #include <droz/mappage.h>
 #include <chrono>
@@ -17,7 +18,7 @@
 #include <atomic>
 #include <vector>
 
-class PluginProcessor final : public juce::AudioProcessor
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     PluginProcessor();
@@ -101,6 +102,9 @@ public:
 
     // --- Ce que l'interface affiche (ecrit par le fil audio) ---
     std::atomic<int> phaseDrop { 0 }, snapshotArme { -1 }, snapshotCourant { -1 };
+    /** Program Change (entree MIDI) : programme 1 a 16 = case, Bank Select (CC 0) 0 a 15 = Galaxy. Une autre Galaxy
+        passe par le fil de l'interface (timerCallback), puis la case est armee. */
+    std::atomic<int> galaxiePC { -1 }, galaxieDemandee { -1 }, caseDemandee { -1 };
     std::atomic<int> toniqueEntendue { 9 }, modeEntendu { 1 }, transpoEntendue { 0 };
     std::atomic<bool> launchpad { false }; // notes = page master du Launchpad Mini (sinon 36 drop, 48-63 snapshots)
     std::atomic<bool> actif { false }, meneur { false }, tonaliteEnAttente { false };
@@ -188,6 +192,7 @@ public:
     ~PluginProcessor() override;
 
 private:
+    void timerCallback() override; // Galaxy demandee par Program Change
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     cosmo::Reglages lireReglages() const noexcept;
     void executer (const Commande& c) noexcept;
@@ -195,6 +200,9 @@ private:
 
     droz::boson::Lien lien;
     droz::boson::LienJeu lienJeu;
+    droz::boson::v2::Live live2;                      // Boson v2 : tableau des parties (et pistes, lues par l'interface)
+    droz::boson::v2::TableauParties partiesPubliees {};
+    void publierParties() noexcept;
     cosmo::Moteur moteur;
     // Looper : prises d'automation (gestes enregistres, nom de l'univers : Pulsar) et MIDI, calees sur la mesure.
     cosmo::looper::Looper looper;

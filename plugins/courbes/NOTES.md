@@ -272,8 +272,19 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 - Apercu pas synchro : l'editeur calculait la phase depuis `tempsAffiche` (horloge interne, partie de 0 a la premiere lecture, qui ne suit pas les sauts ni les boucles) alors que l'audio lit `ppq / cycle`. Il oubliait aussi swing, tilt, ecosysteme (energie, decalage, densite), energie Cosmogony, et repetait la courbe en cours apres le prochain changement. Le processeur publie maintenant `positionAffichee` (position lue au debut du bloc, decalage compris ; a l'arret, celle du DAW), `decalageEcoAffiche`, `densiteAffichee`, `facteurCosmoAffiche` ; l'apercu bascule sur `prochaine` au cycle floor(pos)+cyclesAvant, avec le fondu.
 - Courbe muette (choix Zomban : potard manuel) : avant, le potard d'une courbe muette suivait la courbe cachee et ne pilotait rien (module coupe), mais ecrivait Sortie N (hote : reprise en main, automation grisee ; Rec Cosmogony : prise qui boucle). Maintenant `mainMuette[t]` (pose par tenirMain pendant le mute, efface au de-mute) garde la sortie a la valeur de Sortie N et rouvre l'envoi (chaine, CC) ; `valeurTenue[t]` = derniere valeur envoyee, montree par le potard (`valeurPotard`) et point de depart de la prise (pas de saut). Sorties automatisables n'ecrit pas la sortie d'une courbe muette. Tests evolution.cpp : 745 (tests/CMakeLists.txt ne se configure toujours pas : cible ajoutee temporairement au build principal).
 
+- 0.14.0 (2026-12-21) : lien avec l'Orbiter de la même piste (demande Zomban du 18/12, go du 20/12). Zone partagée
+  Liens (libs/droz_live liens.h, PR commun) : `chercherOrbiter` (minuteur 10 Hz du processeur, fil de l'interface)
+  retrouve l'Orbiter vivant dont le nom de piste est le nôtre (`Pistes::chercher`), signe dans sa case (Orbiter cache
+  alors ses courbes) et publie le pointeur au fil audio (`lienOrbiter`). processBlock : énergie d'Orbiter à la place
+  de Cosmogony, `cycleOrbiter` remplace « Évolution tous les N mesures » (processBlock, preparerProchaine,
+  dureeGeneration), impact numéroté = repartirDeLaSeed de toutes les courbes au bloc qui contient l'impact. Case
+  « Suivre Orbiter » (`suit_orbiter`, défaut oui). Test : tests/orbiter.cpp (cible ajoutée temporairement au build
+  principal, comme les autres). Alerte « 4 allocations » des tests communs : toujours la même, déjà sur main.
 - 0.13.0 (2026-12-18) : bibliothèque de presets commune (fiche « Architecture des presets Droz », docs/BIBLIOTHEQUE.md).
   Le bouton Ensembles ouvre le navigateur commun sur les Kits. Les 40 ensembles Droz sont des kits d'usine (lecture
   seule, ids b10c...), les ensembles de l'utilisateur des Kits Biocycles (Program Change 41-128, ordre alphabétique).
   Les fichiers .courbes et le menu Ensembles disparaissent (aucun ensemble enregistré chez Zomban : rien à convertir).
   Courbe et Faisceau au format neutre droz-courbe-1, Évolution = paramètres p_/intensite/evol_/poids_/eco_, chaîne = Hote::versArbre.
+
+- 0.14.1 (2026-12-21, fil presets) : publierScenes() (minuteur, toutes les secondes) écrit les mémoires dans droz/scenes.h (PR commun #288) ; nom = nombre de courbes.
+- 0.13.1 (2026-12-20, fil presets) : pré-écoute branchée (presets::preecoute, commun #273), sauf Sons (chaîne hébergée trop lourde à recharger).

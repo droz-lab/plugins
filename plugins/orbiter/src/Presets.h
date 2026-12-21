@@ -1,5 +1,6 @@
 // Orbiter et la bibliotheque de presets commune (docs/BIBLIOTHEQUE.md) : ce que le navigateur sait faire.
 //   Motifs  > Phrase   : l'idee qui joue (en fonctions), son role, les reglages du role et la graine
+//   Motifs  > Harmonie : la grille qui joue ; une grille chargee devient la grille d'Orbiter (autonome) jusqu'a Generer
 //   Reglages > Role    : les reglages propres au role (ceux qui s'affichent quand on choisit le role)
 //   Reglages > Jeu     : jeu, style, vie et son detail, octave, energie, quantification, freeze
 //   Sons    > Fiche son : Program Change et CC de selecteur (format neutre droz-fiche-son-1)
@@ -92,6 +93,33 @@ inline void chargerFiche (PluginProcessor& proc, const bi::FicheSon& f)
     }
 }
 
+/** Etiquettes communes (style, role, energie, longueur, ton) d'un preset de la sous-categorie sc. */
+inline bi::Auto autoDe (PluginProcessor& proc, const std::string& sc)
+{
+    bi::Auto a;
+    a.role = texteParam (proc, "role").toStdString();
+    if (valeurParam (proc, "style") != 0)
+        a.style = texteParam (proc, "style").toStdString();
+    if (valeurParam (proc, "energie_source") == 2)
+        a.energie = (float) proc.apvts.getParameter ("energie_fixe")->getValue();
+    const auto ctx = proc.contexteActuel();
+    if (sc == bi::sc::phrase || sc == bi::sc::harmonie || sc == bi::sc::kit)
+    {
+        a.tonique = ctx.tonique;
+        a.masque = ctx.masque;
+        int seiziemes = 0;
+        if (sc == bi::sc::harmonie)
+            for (const auto& x : ctx.grille)
+                seiziemes += x.duree;
+        else
+            seiziemes = proc.phraseNeutre().longueur;
+        a.mesures = juce::jmax (1, juce::roundToInt (seiziemes / 16.0));
+    }
+    if (sc == bi::sc::harmonie)
+        a.role.clear();
+    return a;
+}
+
 inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::string& sc)
 {
     bi::Preset p;
@@ -108,9 +136,39 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         if (p.contenu.empty())
             return std::nullopt;
         p.nom = (role + " " + style).trim().toStdString();
-        p.etiquettes = { role.toLowerCase().toStdString() };
-        if (style.isNotEmpty())
-            p.etiquettes.push_back (style.toLowerCase().toStdString());
+        bi::etiqueterAuto (p, autoDe (proc, sc));
+        return p;
+    }
+    if (sc == bi::sc::harmonie)
+    {
+        const auto g = proc.grilleActuelle();
+        if (g.empty())
+            return std::nullopt;
+        int seiziemes = 0;
+        for (const auto& a : g)
+            seiziemes += a.duree;
+        p.type = bi::Type::motifs;
+        p.format = bi::format::harmonie;
+        p.contenu = bi::ecrireHarmonie (g);
+        const int mesures = juce::jmax (1, juce::roundToInt (seiziemes / 16.0));
+        p.nom = ("Grille Orbiter " + juce::String (mesures) + " mesures").toStdString();
+        bi::etiqueterAuto (p, autoDe (proc, sc));
+        return p;
+    }
+    if (sc == bi::sc::harmonie)
+    {
+        const auto g = proc.grilleActuelle();
+        if (g.empty())
+            return std::nullopt;
+        int seiziemes = 0;
+        for (const auto& a : g)
+            seiziemes += a.duree;
+        p.type = bi::Type::motifs;
+        p.format = bi::format::harmonie;
+        p.contenu = bi::ecrireHarmonie (g);
+        const int mesures = juce::jmax (1, juce::roundToInt (seiziemes / 16.0));
+        p.nom = ("Grille Orbiter " + juce::String (mesures) + " mesures").toStdString();
+        p.etiquettes = { std::to_string (mesures) + " mesures", texteParam (proc, "grille_gamme").toLowerCase().toStdString() };
         return p;
     }
     if (sc == bi::sc::role)
@@ -119,7 +177,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.format = formatRole;
         p.contenu = droz::ui::presets::ecrireParams (proc.apvts, idsRole());
         p.nom = role.toStdString();
-        p.etiquettes = { role.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     if (sc == bi::sc::jeu)
@@ -128,7 +186,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.format = formatJeu;
         p.contenu = droz::ui::presets::ecrireParams (proc.apvts, idsJeu());
         p.nom = ("Jeu " + texteParam (proc, "jeu")).toStdString();
-        p.etiquettes = { role.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     if (sc == bi::sc::fiche)
@@ -137,7 +195,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.format = bi::format::fiche;
         p.contenu = bi::ecrireFiche (ficheSon (proc));
         p.nom = ("Son " + role).toStdString();
-        p.etiquettes = { role.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     if (sc == bi::sc::kit)
@@ -154,7 +212,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.format = formatKit;
         p.contenu = bi::ecrireKit (k);
         p.nom = (role + " " + style).trim().toStdString();
-        p.etiquettes = { role.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     return std::nullopt;
@@ -168,6 +226,13 @@ inline juce::String charger (PluginProcessor& proc, const bi::Preset& p)
         if (! proc.chargerPresetPhrase (p.contenu))
             return juce::String::fromUTF8 ("Cette phrase n'a pas d'idée d'Orbiter : rien n'a changé.");
         return juce::String::fromUTF8 ("Phrase : ") + nom;
+    }
+    if (p.format == bi::format::harmonie)
+    {
+        std::vector<droz::boson::Accord> g;
+        if (! bi::lireHarmonie (p.contenu, g) || ! proc.chargerGrille (g))
+            return juce::String::fromUTF8 ("Grille illisible : rien n'a changé.");
+        return juce::String::fromUTF8 ("Grille d'Orbiter : ") + nom + juce::String::fromUTF8 (" (Générer revient au générateur)");
     }
     if (p.format == formatRole || p.format == formatJeu)
     {
@@ -224,15 +289,17 @@ inline droz::ui::Bibliotheque::Client client (PluginProcessor& proc, std::functi
 {
     droz::ui::Bibliotheque::Client c;
     c.plugin = plugin;
-    c.formatsLus = { bi::format::phrase, formatRole, formatJeu, bi::format::fiche, formatKit };
-    c.sousCatsEcrites = { bi::sc::phrase, bi::sc::role, bi::sc::jeu, bi::sc::fiche, bi::sc::kit };
+    c.formatsLus = { bi::format::phrase, bi::format::harmonie, formatRole, formatJeu, bi::format::fiche, formatKit };
+    c.sousCatsEcrites = { bi::sc::phrase, bi::sc::harmonie, bi::sc::role, bi::sc::jeu, bi::sc::fiche, bi::sc::kit };
     c.fabriquer = [&proc] (const std::string& sc) { return fabriquer (proc, sc); };
     c.charger = [&proc, message] (const bi::Preset& p) {
         const auto m = charger (proc, p);
         if (message)
             message (m);
     };
+    c.preecouter = droz::ui::presets::preecoute (proc, [&proc] (const bi::Preset& p) { charger (proc, p); });
     c.cadenasChange = [&proc] (const bi::Cadenas& k) { proc.cadenas = k; };
+    c.contexte = [&proc] { return proc.contexteActuel(); };
     return c;
 }
 } // namespace orbiter_presets

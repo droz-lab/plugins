@@ -1,7 +1,8 @@
 // Navigateur de la bibliotheque de presets (droz/bibliotheque.h), le meme dans tous les plugins Droz.
 //   onglets Reglages / Motifs / Sons / Kits / A trier ; recherche ; sous-categorie ; etiquette ; ce plugin ou tous ;
 //   liste (etoiles, nom, sous-categorie, plugin, etiquettes) ; Charger, Pre-ecouter, Enregistrer, Ranger, Renommer,
-//   etoiles, Supprimer ; cadenas R M S.
+//   etoiles, Supprimer ; cadenas R M S ; pre-ecoute (presets::preecoute) ; glisser une ligne vers le DAW (.mid ou .droz),
+//   deposer un .droz (range puis charge).
 // Le plugin dit ce qu'il sait lire et ecrire (Client) ; le navigateur ne connait aucun format.
 // Le plugin doit lier droz::live. Acces fichiers sur le fil de l'interface seulement.
 #pragma once
@@ -72,9 +73,175 @@ inline juce::MemoryBlock debase64 (const std::string& texte)
     mb.fromBase64Encoding (juce::String (texte));
     return mb;
 }
+
+//==============================================================================
+// Pre-ecoute : le preset joue dans le plugin, l'etat d'avant est garde et revient a la fin (Echap, Fermer, Charger).
+class Preecoute
+{
+public:
+    void jouer (juce::AudioProcessor& proc, const droz::biblio::Preset& p, const std::function<void (const droz::biblio::Preset&)>& charger)
+    {
+        if (avant.getSize() == 0)
+            proc.getStateInformation (avant);
+        if (charger)
+            charger (p);
+    }
+    void revenir (juce::AudioProcessor& proc)
+    {
+        if (avant.getSize() == 0)
+            return;
+        juce::MemoryBlock m;
+        m.swapWith (avant);
+        proc.setStateInformation (m.getData(), (int) m.getSize());
+    }
+    bool enCours() const noexcept { return avant.getSize() > 0; }
+
+private:
+    juce::MemoryBlock avant;
+};
+
+/** Le Client::preecouter d'un plugin : charge le preset par-dessus, puis rend l'etat d'avant. */
+inline std::function<void (const std::optional<droz::biblio::Preset>&)> preecoute (juce::AudioProcessor& proc,
+                                                                                   std::function<void (const droz::biblio::Preset&)> charger)
+{
+    auto e = std::make_shared<Preecoute>();
+    return [&proc, e, charger] (const std::optional<droz::biblio::Preset>& p) {
+        if (p)
+            e->jouer (proc, *p, charger);
+        else
+            e->revenir (proc);
+    };
+}
+
+//==============================================================================
+// Glisser vers le DAW : les motifs en notes deviennent un .mid (une mesure de rythme ; une phrase rendue dans
+// l'harmonie du moment, sur do sans contexte), le reste part en fichier .droz (a deposer dans un autre plugin Droz).
+inline std::optional<juce::MidiFile> versMidi (const droz::biblio::Preset& p, const std::optional<droz::biblio::Contexte>& ctx = std::nullopt)
+{
+    constexpr int ppq = 960;
+    juce::MidiMessageSequence seq;
+    seq.addEvent (juce::MidiMessage::tempoMetaEvent (500000), 0.0);
+    double fin = 0.0;
+    if (p.format == droz::biblio::format::rythme)
+    {
+        droz::biblio::Rythme r;
+        if (! droz::biblio::lireRythme (p.contenu, r) || r.pistes.empty())
+            return std::nullopt;
+        seq.addEvent (juce::MidiMessage::timeSignatureMetaEvent (r.pasParTemps == 3 ? r.tempsParMesure * 3 : r.tempsParMesure,
+                                                                 r.pasParTemps == 3 ? 8 : 4), 0.0);
+        const double pas = (double) ppq / juce::jmax (1, r.pasParTemps);
+        for (const auto& t : r.pistes)
+        {
+            if (t.note < 0 || t.note > 127)
+                continue;
+            for (size_t k = 0; k < t.velocites.size(); ++k)
+                if (t.velocites[k] > 0)
+                {
+                    const double d = (double) k * pas;
+                    seq.addEvent (juce::MidiMessage::noteOn (1, t.note, (juce::uint8) juce::jlimit (1, 127, (int) t.velocites[k])), d);
+                    seq.addEvent (juce::MidiMessage::noteOff (1, t.note), d + pas * 0.5);
+                    fin = juce::jmax (fin, (double) t.velocites.size() * pas);
+                }
+        }
+    }
+    else if (p.format == droz::biblio::format::phrase)
+    {
+        droz::biblio::Phrase ph;
+        if (! droz::biblio::lirePhrase (p.contenu, ph) || ph.notes.empty())
+            return std::nullopt;
+        const double seize = ppq / 4.0;
+        const auto notes = ctx ? droz::biblio::rendre (ph, *ctx, ph.lecture) : ph.notes;
+        const int base = 60 + (ctx ? ctx->tonique : (ph.aContexte ? ph.contexte.tonique : 0));
+        for (const auto& n : notes)
+        {
+            const int note = juce::jlimit (0, 127, base + n.hauteur);
+            seq.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) juce::jlimit (1, 127, n.velocite)), n.debut * seize);
+            seq.addEvent (juce::MidiMessage::noteOff (1, note), (n.debut + n.duree) * seize - 1.0);
+        }
+        fin = ph.longueur * seize;
+    }
+    else
+        return std::nullopt;
+    seq.updateMatchedPairs();
+    seq.addEvent (juce::MidiMessage::endOfTrack(), juce::jmax (fin, seq.getEndTime()));
+    juce::MidiFile f;
+    f.setTicksPerQuarterNote (ppq);
+    f.addTrack (seq);
+    return f;
+}
+
+/** Le fichier a glisser hors du plugin (.mid si le preset est en notes, sinon .droz), dans le dossier temporaire. */
+inline juce::File fichierAGlisser (const droz::biblio::Preset& p, const std::optional<droz::biblio::Contexte>& ctx = std::nullopt)
+{
+    auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Droz").getChildFile ("Glisser");
+    dossier.createDirectory();
+    auto nom = juce::File::createLegalFileName (juce::String::fromUTF8 (p.nom.c_str())).trim();
+    if (nom.isEmpty())
+        nom = "preset";
+    if (auto m = versMidi (p, ctx))
+    {
+        auto f = dossier.getChildFile (nom + ".mid");
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        if (out.openedOk() && m->writeTo (out))
+            return f;
+    }
+    auto f = dossier.getChildFile (nom + ".droz");
+    f.replaceWithText (juce::String::fromUTF8 (droz::biblio::ecrireTexte (p).c_str()), false, false, "\n");
+    return f;
+}
+/** Un .mid depose : la piste la plus fournie devient une phrase (double-croches), rangee dans l'harmonie du moment. */
+inline std::optional<droz::biblio::Phrase> depuisMidi (const juce::File& f, const droz::biblio::Contexte& ctx)
+{
+    juce::FileInputStream in (f);
+    juce::MidiFile mf;
+    if (! in.openedOk() || ! mf.readFrom (in))
+        return std::nullopt;
+    const int ppq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960;
+    const juce::MidiMessageSequence* meilleure = nullptr;
+    int plus = 0;
+    for (int t = 0; t < mf.getNumTracks(); ++t)
+    {
+        int n = 0;
+        for (const auto* e : *mf.getTrack (t))
+            n += e->message.isNoteOn() ? 1 : 0;
+        if (n > plus)
+        {
+            plus = n;
+            meilleure = mf.getTrack (t);
+        }
+    }
+    if (meilleure == nullptr)
+        return std::nullopt;
+    juce::MidiMessageSequence seq (*meilleure);
+    seq.updateMatchedPairs();
+    droz::biblio::Phrase ph;
+    ph.aContexte = true;
+    ph.contexte = ctx;
+    const double seize = ppq / 4.0;
+    int fin = 0;
+    for (int i = 0; i < seq.getNumEvents() && ph.notes.size() < 512; ++i)
+    {
+        const auto* e = seq.getEventPointer (i);
+        if (! e->message.isNoteOn())
+            continue;
+        droz::biblio::NotePhrase n;
+        n.debut = juce::jmax (0, (int) std::lround (e->message.getTimeStamp() / seize));
+        const double off = e->noteOffObject != nullptr ? e->noteOffObject->message.getTimeStamp() : e->message.getTimeStamp() + seize;
+        n.duree = juce::jmax (1, (int) std::lround ((off - e->message.getTimeStamp()) / seize));
+        n.hauteur = juce::jlimit (-96, 96, e->message.getNoteNumber() - 60 - ctx.tonique);
+        n.velocite = juce::jlimit (1, 127, (int) e->message.getVelocity());
+        fin = juce::jmax (fin, n.debut + n.duree);
+        ph.notes.push_back (n);
+    }
+    if (ph.notes.empty())
+        return std::nullopt;
+    ph.longueur = juce::jlimit (16, 1024, ((fin + 15) / 16) * 16);
+    return ph;
+}
 } // namespace presets
 
-class Bibliotheque : public juce::Component, private juce::ListBoxModel, private juce::KeyListener
+class Bibliotheque : public juce::Component, public juce::FileDragAndDropTarget, private juce::ListBoxModel, private juce::KeyListener
 {
 public:
     using Preset = droz::biblio::Preset;
@@ -93,6 +260,10 @@ public:
         std::function<void (const std::optional<Preset>&)> preecouter;
         std::function<void (const droz::biblio::Cadenas&)> cadenasChange;
         std::function<void()> fermer;
+        /** L'harmonie du moment (tonalite, gamme, grille) : phrases glissees vers le DAW, .mid deposes. */
+        std::function<droz::biblio::Contexte()> contexte;
+        /** Ce que le plugin sait de son etat (style, role, energie, longueur, tonalite) : etiquettes posees a l'enregistrement. */
+        std::function<droz::biblio::Auto()> etiquettesAuto;
     };
 
     explicit Bibliotheque (Client c) : client (std::move (c))
@@ -128,7 +299,27 @@ public:
         tousPlugins.onClick = [this] { rafraichir(); };
         addAndMakeVisible (tousPlugins);
 
+        bFavoris.setButtonText (juce::String::fromUTF8 ("\xe2\x98\x85"));
+        bFavoris.setTooltip (juce::String::fromUTF8 ("Favoris : seulement les presets étoilés."));
+        bFavoris.setClickingTogglesState (true);
+        bFavoris.onClick = [this] { rafraichir(); };
+        addAndMakeVisible (bFavoris);
+        bRecents.setButtonText (juce::String::fromUTF8 ("Récents"));
+        bRecents.setTooltip (juce::String::fromUTF8 ("Les 20 derniers presets chargés, le plus récent en haut."));
+        bRecents.setClickingTogglesState (true);
+        bRecents.onClick = [this] { rafraichir(); };
+        addAndMakeVisible (bRecents);
+
+        lecture.addItem (juce::String::fromUTF8 (droz::biblio::nomLecture (droz::biblio::Lecture::accord)), 1);
+        lecture.addItem (juce::String::fromUTF8 (droz::biblio::nomLecture (droz::biblio::Lecture::gamme)), 2);
+        lecture.addItem (juce::String::fromUTF8 (droz::biblio::nomLecture (droz::biblio::Lecture::fixe)), 3);
+        lecture.setSelectedId (1, juce::dontSendNotification);
+        lecture.setTooltip (juce::String::fromUTF8 ("Comment une phrase se cale sur l'harmonie du moment. Suit l'accord : une tierce reste une tierce. "
+                                                     "Suit la gamme : chaque note garde son degré. Fixe : les notes telles quelles."));
+        addAndMakeVisible (lecture);
+
         liste.setModel (this);
+        liste.addMouseListener (this, true); // glisser une ligne hors du plugin
         liste.setRowHeight (34);
         liste.setColour (juce::ListBox::backgroundColourId, colours::background);
         liste.setColour (juce::ListBox::outlineColourId, colours::line);
@@ -144,6 +335,8 @@ public:
         bouton (bCharger, "Charger", "Charge le preset choisi (double-clic ou Entrée). Respecte les cadenas.", [this] { chargerChoisi(); });
         bouton (bEcouter, "Pré-écouter", "Joue le preset choisi sans rien enregistrer. Entrée = le garder, Échap = revenir.", [this] { basculerEcoute(); });
         bEcouter.setClickingTogglesState (true);
+        bouton (bHasard, "Surprends-moi", "Charge un preset au hasard parmi ceux de la liste (jamais deux fois le même de suite). Respecte les cadenas.",
+                [this] { surprendre(); });
         bouton (bEnregistrer, "Enregistrer", "Enregistre l'état actuel dans la sous-catégorie choisie, sous le nom tapé.", [this] { enregistrer(); });
         bouton (bRanger, "Ranger", "Sort le preset de « À trier » et le range dans sa sous-catégorie.", [this] { ranger(); });
         bouton (bRenommer, "Renommer", "Donne au preset choisi le nom tapé à gauche.", [this] { renommer(); });
@@ -210,8 +403,10 @@ public:
         if (id > 1 && id - 2 < (int) scs.size())
             f.sousCat = scs[(size_t) (id - 2)];
         f.texte = recherche.getText().toStdString();
-        if (etiquette.getSelectedId() > 1)
-            f.etiquettes = { etiquette.getText().toStdString() };
+        if (const int e = etiquette.getSelectedId(); e > 1 && e - 2 < (int) etiquettesBrutes.size())
+            f.etiquettes = { etiquettesBrutes[(size_t) (e - 2)] };
+        f.etoilesMin = bFavoris.getToggleState() ? 1 : 0;
+        f.recentsSeulement = bRecents.getToggleState();
 
         auto tous = droz::biblio::chercher (f);
         resultats.clear();
@@ -223,27 +418,23 @@ public:
         majBoutons();
 
         // Etiquettes proposees (sans perdre le choix courant).
-        const auto choisie = etiquette.getText();
+        const auto choisie = f.etiquettes.empty() ? std::string() : f.etiquettes.front();
         etiquette.clear (juce::dontSendNotification);
+        etiquettesBrutes.clear();
         etiquette.addItem (juce::String::fromUTF8 ("Toutes les \xc3\xa9tiquettes"), 1);
         auto g = f;
         g.etiquettes.clear();
-        int n = 2;
         for (const auto& e : droz::biblio::etiquettesConnues (g))
         {
-            if (n > 40)
+            if (etiquettesBrutes.size() >= 40)
                 break;
-            etiquette.addItem (juce::String::fromUTF8 (e.c_str()), n++);
+            etiquettesBrutes.push_back (e);
+            etiquette.addItem (juce::String::fromUTF8 (droz::biblio::afficherEtiquette (e).c_str()), (int) etiquettesBrutes.size() + 1);
         }
-        bool trouve = false;
-        for (int i = 0; i < etiquette.getNumItems(); ++i)
-            if (etiquette.getItemText (i) == choisie)
-            {
-                etiquette.setSelectedItemIndex (i, juce::dontSendNotification);
-                trouve = true;
-            }
-        if (! trouve)
-            etiquette.setSelectedId (1, juce::dontSendNotification);
+        etiquette.setSelectedId (1, juce::dontSendNotification);
+        for (size_t i = 0; i < etiquettesBrutes.size(); ++i)
+            if (etiquettesBrutes[i] == choisie)
+                etiquette.setSelectedId ((int) i + 2, juce::dontSendNotification);
     }
 
     void paint (juce::Graphics& g) override
@@ -284,6 +475,10 @@ public:
         auto filtres = r.removeFromTop (metrics::row);
         tousPlugins.setBounds (filtres.removeFromRight (130));
         filtres.removeFromRight (8);
+        bRecents.setBounds (filtres.removeFromRight (80));
+        filtres.removeFromRight (4);
+        bFavoris.setBounds (filtres.removeFromRight (32));
+        filtres.removeFromRight (8);
         etiquette.setBounds (filtres.removeFromRight (juce::jmin (150, filtres.getWidth() / 4)));
         filtres.removeFromRight (8);
         sousCat.setBounds (filtres.removeFromRight (juce::jmin (140, filtres.getWidth() / 3)));
@@ -307,6 +502,8 @@ public:
         bas1.removeFromLeft (6);
         bEcouter.setBounds (bas1.removeFromLeft (110));
         bas1.removeFromLeft (6);
+        bHasard.setBounds (bas1.removeFromLeft (124));
+        bas1.removeFromLeft (6);
         bRanger.setBounds (bas1.removeFromLeft (80));
         bas1.removeFromLeft (6);
         bEtoile.setBounds (bas1.removeFromLeft (36));
@@ -319,6 +516,8 @@ public:
         bas2.removeFromRight (6);
         bEnregistrer.setBounds (bas2.removeFromRight (110));
         bas2.removeFromRight (8);
+        lecture.setBounds (bas2.removeFromLeft (150));
+        bas2.removeFromLeft (8);
         nom.setBounds (bas2);
     }
 
@@ -363,6 +562,8 @@ private:
         const bool ok = p != nullptr && lisible (*p) && ! cadenas.bloque (p->type);
         bCharger.setEnabled (ok);
         bEcouter.setEnabled (ok && client.preecouter != nullptr);
+        bHasard.setEnabled (! candidatsHasard().empty() && client.charger != nullptr);
+        lecture.setEnabled (p != nullptr && p->format == droz::biblio::format::phrase);
         bRanger.setVisible (onglet == 4);
         bRanger.setEnabled (p != nullptr && p->aTrier);
         bRenommer.setEnabled (p != nullptr && ! p->lectureSeule());
@@ -398,12 +599,14 @@ private:
 
     void chargerChoisi()
     {
-        const auto* p = choisi();
+        const Preset* p = choisi();
         if (p == nullptr || ! lisible (*p) || cadenas.bloque (p->type) || client.charger == nullptr)
             return;
-        ecoute = false;
-        bEcouter.setToggleState (false, juce::dontSendNotification);
-        client.charger (*p);
+        const auto preset = avecLectureChoisie (*p); // la pre-ecoute rend l'etat d'avant, puis le chargement se fait pour de bon
+        arreterEcoute();
+        client.charger (preset);
+        droz::biblio::noterRecent (preset.id);
+        p = &preset;
         if (p->type != Type::sons && p->type != Type::kit)
             nom.setText (juce::String::fromUTF8 (p->nom.c_str()), juce::dontSendNotification);
     }
@@ -418,7 +621,7 @@ private:
         if (const auto* p = choisi(); p != nullptr && client.preecouter != nullptr)
         {
             ecoute = true;
-            client.preecouter (*p);
+            client.preecouter (avecLectureChoisie (*p));
         }
         else
             bEcouter.setToggleState (false, juce::dontSendNotification);
@@ -447,6 +650,8 @@ private:
             p->plugin = client.plugin;
             if (nom.getText().isNotEmpty())
                 p->nom = nom.getText().toStdString();
+            if (client.etiquettesAuto)
+                droz::biblio::etiqueterAuto (*p, client.etiquettesAuto());
             if (droz::biblio::enregistrer (*p))
             {
                 const auto* d = droz::biblio::sousCategorie (sc);
@@ -473,6 +678,46 @@ private:
             if (moi != nullptr && r > 0 && r <= (int) possibles.size())
                 faire (possibles[(size_t) r - 1]);
         });
+    }
+
+    droz::biblio::Lecture lectureChoisie() const
+    {
+        const int i = lecture.getSelectedId();
+        return i == 2 ? droz::biblio::Lecture::gamme : i == 3 ? droz::biblio::Lecture::fixe : droz::biblio::Lecture::accord;
+    }
+
+    Preset avecLectureChoisie (Preset p) const
+    {
+        if (p.format == droz::biblio::format::phrase)
+            p.contenu = droz::biblio::avecLecture (p.contenu, lectureChoisie());
+        return p;
+    }
+
+    std::vector<Preset> candidatsHasard() const
+    {
+        std::vector<Preset> c;
+        for (const auto& p : resultats)
+            if (lisible (p) && ! cadenas.bloque (p.type))
+                c.push_back (p);
+        return c;
+    }
+
+    /** Surprends-moi : un preset de la liste au hasard, charge (la bascule suit la quantification du plugin). */
+    void surprendre()
+    {
+        const auto c = candidatsHasard();
+        if (c.empty())
+            return;
+        if (graineHasard == 0)
+            graineHasard = (uint64_t) juce::Time::currentTimeMillis() | 1u;
+        const auto courant = choisi() != nullptr ? choisi()->id : std::string();
+        if (auto h = droz::biblio::auHasard (c, courant, graineHasard))
+        {
+            for (int i = 0; i < (int) resultats.size(); ++i)
+                if (resultats[(size_t) i].id == h->id)
+                    liste.selectRow (i);
+            chargerChoisi();
+        }
     }
 
     void ranger()
@@ -571,7 +816,7 @@ private:
             detail << juce::String::fromUTF8 (d->nom);
         detail << "  \xc2\xb7  " << (p.origine == droz::biblio::Origine::droz ? juce::String ("Droz") : juce::String (p.plugin));
         for (const auto& x : p.etiquettes)
-            detail << "  \xc2\xb7  " << juce::String::fromUTF8 (x.c_str());
+            detail << "  \xc2\xb7  " << juce::String::fromUTF8 (droz::biblio::afficherEtiquette (x).c_str());
         if (! lisibleIci)
             detail << juce::String::fromUTF8 ("  \xc2\xb7  non lisible ici");
         g.setFont (body (11.5f));
@@ -586,7 +831,7 @@ private:
         if (ecoute)
         {
             if (const auto* p = choisi(); p != nullptr && lisible (*p) && client.preecouter != nullptr)
-                client.preecouter (*p);
+                client.preecouter (avecLectureChoisie (*p));
         }
         if (const auto* p = choisi())
             nom.setText (juce::String::fromUTF8 (p->nom.c_str()), juce::dontSendNotification);
@@ -620,6 +865,86 @@ private:
         return false;
     }
 
+    //==========================================================================
+    // Glisser-deposer
+    bool glisse = false;
+
+    void mouseDown (const juce::MouseEvent&) override { glisse = false; }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (glisse || e.getDistanceFromDragStart() < 10 || ! liste.isParentOf (e.originalComponent))
+            return;
+        const auto* p = choisi();
+        if (p == nullptr)
+            return;
+        glisse = true;
+        const auto f = presets::fichierAGlisser (*p, client.contexte ? std::optional<droz::biblio::Contexte> (client.contexte()) : std::nullopt);
+        if (f.existsAsFile())
+            juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this);
+    }
+
+    bool isInterestedInFileDrag (const juce::StringArray& fichiers) override
+    {
+        for (const auto& f : fichiers)
+            if (f.endsWithIgnoreCase (".droz") || f.endsWithIgnoreCase (".mid") || f.endsWithIgnoreCase (".midi"))
+                return true;
+        return false;
+    }
+
+    /** Un preset depose (venu d'un autre plugin Droz ou d'un dossier) : range dans la bibliotheque, puis charge s'il est lisible ici. */
+    void filesDropped (const juce::StringArray& fichiers, int, int) override
+    {
+        std::string dernier;
+        for (const auto& chemin : fichiers)
+        {
+            if (chemin.endsWithIgnoreCase (".mid") || chemin.endsWithIgnoreCase (".midi"))
+            {
+                const auto ctx = client.contexte ? client.contexte() : droz::biblio::Contexte {};
+                if (auto ph = presets::depuisMidi (juce::File (chemin), ctx))
+                {
+                    Preset p;
+                    p.type = Type::motifs;
+                    p.sousCat = droz::biblio::sc::phrase;
+                    p.format = droz::biblio::format::phrase;
+                    p.plugin = "midi";
+                    p.nom = juce::File (chemin).getFileNameWithoutExtension().toStdString();
+                    p.contenu = droz::biblio::ecrirePhrase (*ph);
+                    droz::biblio::Auto a;
+                    a.mesures = ph->longueur / 16;
+                    a.tonique = ctx.tonique;
+                    a.masque = ctx.masque;
+                    droz::biblio::etiqueterAuto (p, a);
+                    if (droz::biblio::enregistrer (p))
+                        dernier = p.id;
+                }
+                continue;
+            }
+            if (! chemin.endsWithIgnoreCase (".droz"))
+                continue;
+            auto p = droz::biblio::lireTexte (juce::File (chemin).loadFileAsString().toStdString());
+            if (! p)
+                continue;
+            if (! droz::biblio::trouver (p->id))
+            {
+                p->origine = droz::biblio::Origine::mes;
+                p->fichier.clear();
+                if (! droz::biblio::enregistrer (*p))
+                    continue;
+            }
+            dernier = p->id;
+        }
+        if (dernier.empty())
+            return;
+        if (auto p = droz::biblio::trouver (dernier))
+        {
+            ouvrirSur (p->type == Type::kit ? 3 : (int) p->type, p->type == Type::kit ? std::string() : p->sousCat);
+            reselectionner (dernier);
+            if (lisible (*p) && ! cadenas.bloque (p->type))
+                chargerChoisi();
+        }
+    }
+
     Client client;
     droz::biblio::Cadenas cadenas;
     int onglet = 1;
@@ -633,6 +958,10 @@ private:
     juce::ComboBox sousCat, etiquette;
     juce::ToggleButton tousPlugins;
     juce::ListBox liste;
+    std::vector<std::string> etiquettesBrutes;
+    juce::TextButton bFavoris, bRecents, bHasard;
+    juce::ComboBox lecture;
+    uint64_t graineHasard = 0;
     juce::TextButton bCharger, bEcouter, bEnregistrer, bRanger, bRenommer, bEtoile, bSupprimer, bFermer;
     std::array<juce::TextButton, 3> cadenasB;
 

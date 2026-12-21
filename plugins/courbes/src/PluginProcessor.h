@@ -4,6 +4,8 @@
 #include <droz/dsp.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
+#include <droz/liens.h>
 #include <droz/mappeur.h>
 
 #include "Courbe.h"
@@ -98,6 +100,12 @@ public:
     std::atomic<int> suitEnergie { 0 };
     std::atomic<bool> cosmogonyEntendu { false };
     std::atomic<bool> cosmogonyPresent { false }; // 0.11 : un Cosmogony mene (pour le voyant), qu'on le suive ou non
+    // 0.14 : un Orbiter pose sur la meme piste. Suivi (par defaut) : son energie ouvre les courbes (a la place de celle
+    // de Cosmogony), l'evolution par mesures se cale sur sa grille, et ses drops relancent les courbes a l'impact.
+    std::atomic<bool> suitOrbiter { true };
+    std::atomic<bool> orbiterLie { false };
+    std::atomic<float> cycleOrbiter { 0.0f }; // longueur de la grille d'Orbiter suivie, en noires (0 : aucune)
+    void chercherOrbiter(); // fil de l'interface (minuteur, aussi appele par les tests)
     std::atomic<bool> aimant { true };
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
@@ -363,6 +371,23 @@ private:
         droz::boson::Pistes zone;
         uint64_t instance;
     } nomPiste { instanceBoson };
+    // Grille des scenes de Cosmogony (21/12) : les memoires publiees chaque seconde (minuteur). Liberees a la destruction.
+    struct ScenesPubliees
+    {
+        explicit ScenesPubliees (uint64_t i) : instance (i) {}
+        ~ScenesPubliees() { zone->quitter (instance); }
+        std::unique_ptr<droz::boson::Scenes> zone = std::make_unique<droz::boson::Scenes>();
+        uint64_t instance;
+    } scenesPubliees { instanceBoson };
+public:
+    /** Publie les memoires pour la grille des scenes de Cosmogony (fil de l'interface). */
+    void publierScenes();
+    uint64_t instancePresence() const noexcept { return instanceBoson; }
+private:
+    droz::boson::Liens liens;                                  // 0.14 : l'Orbiter de la piste
+    std::atomic<droz::boson::CaseLien*> lienOrbiter { nullptr }; // fil de l'interface -> fil audio
+    uint32_t impactVu = 0;                                     // fil audio
+    double impactAttendu = -1.0;
     droz::Smoother facteurCosmo;
     std::array<std::array<std::atomic<float>*, nombreChamps>, nombreOnglets> pOnglet {};
     float lire (int onglet, int champ) const noexcept { return pOnglet[static_cast<size_t> (onglet)][static_cast<size_t> (champ)]->load(); }

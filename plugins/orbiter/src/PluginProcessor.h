@@ -3,6 +3,8 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
+#include <droz/liens.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
@@ -89,17 +91,28 @@ public:
         int pcMsb = 0, pcLsb = 0, pcProg = 1;
         bool sel = false;
         int selCc = 20, selVal = 0;
+        std::string phrase; // 0.4.2 : la phrase chargee de la bibliotheque (preset Motifs > Phrase), vide si l'idee est composee
     };
     void garderDans (int index);                   // range le jeu actuel (pas sur le fil audio)
     void effacer (int index);
     void rappeler (int index) noexcept;            // a la quantif
     bool lireMemoire (int index, Memoire&) const;
     bool estPleine (int index) const noexcept;
+    /** Publie les memoires pour la grille des scenes de Cosmogony (atelier : une fois par seconde ; forcer = tout de suite). */
+    void publierScenes (bool forcer = false);
+    uint64_t instancePresence() const noexcept { return instance; }
     std::atomic<int> galaxie { 0 }, caseChoisie { 0 }, caseJouee { -1 };
 
     // --- Courbes CC : 4 en facade, jusqu'a 8 ---
     static constexpr int nbCourbes = 8;
     std::atomic<int> courbesVisibles { 4 };
+
+    // 0.5 : lien avec un Biocycles pose sur la meme piste. Lie : l'onglet Courbes se cache et les courbes d'Orbiter
+    // n'envoient plus de CC (Biocycles fait mieux ce travail), sauf si l'on garde les courbes d'Orbiter.
+    std::atomic<bool> biocyclesLie { false };
+    std::atomic<bool> garderCourbes { false };
+    bool courbesCoupees() const noexcept { return biocyclesLie.load() && ! garderCourbes.load(); }
+    void entretenirLien() noexcept; // atelier (aussi appele par les tests)
     /** Valeur 0-127 envoyee par la courbe c (-1 : eteinte), pour l'interface. */
     int valeurCourbe (int c) const noexcept { return derniereCc[(size_t) c].load(); }
     /** Phase courante (0-1) de la courbe c, pour l'interface. */
@@ -115,7 +128,13 @@ public:
     bool chargerPresetPhrase (const std::string& contenu);
     /** La phrase realisee sur la grille du moment, en demi-tons depuis la tonique (lisible par les autres plugins). */
     droz::biblio::Phrase phraseNeutre() const;
+    /** L'harmonie qui joue (tonique transposee, gamme, grille) : pour la bibliotheque. Fil de l'interface. */
+    droz::biblio::Contexte contexteActuel() const;
     droz::biblio::Cadenas cadenas;
+    /** Motifs > Harmonie : la grille d'Orbiter prend cette grille (en degres) et passe en autonome ; Generer revient au generateur. */
+    bool chargerGrille (const std::vector<droz::boson::Accord>& grille);
+    /** La grille qui joue (celle d'Orbiter ou de Cosmogony), en degres, pour la ranger. */
+    std::vector<droz::boson::Accord> grilleActuelle() const;
 
     // Banque de 16 patterns (Motifs > Phrase rangees dans le plugin, gardees dans l'etat)
     static constexpr int nbPatterns = 16;
@@ -229,6 +248,15 @@ private:
     droz::boson::LienJeu bosonJeu;
     uint64_t instance = 0;
     droz::boson::Pistes pistes; // nom de la piste de l'hote, pour Qui ecoute de Cosmogony
+    std::unique_ptr<droz::boson::Scenes> scenesBoson = std::make_unique<droz::boson::Scenes>(); // grille des scenes de Cosmogony
+    uint64_t scenesMs = 0;
+    droz::boson::Liens liens;   // 0.5 : ce qu'Orbiter dit au Biocycles de sa piste (atelier seulement)
+    droz::boson::CaseLien* caseLien = nullptr;
+    std::atomic<float> energieLien { 0.5f };
+    std::atomic<int> dropLien { 0 };
+    std::atomic<double> impactLien { -1.0 };
+    std::atomic<float> cycleLien { 0.0f };
+    double impactSigne = -1.0;
     juce::SpinLock verrouNomPiste;
     juce::String nomPiste;
     uint32_t curseurEvenements = 0;
@@ -240,6 +268,9 @@ private:
     bool ideeFixeNeuve = false, ideeFixeActive = false;
     uint64_t cleFixe = 0;
     uint64_t cleIdeeFixe() const noexcept;
+    std::vector<droz::boson::Accord> grilleImposee;  // sous verrouIdee
+    bool grilleImposeeNeuve = false, grilleImposeeActive = false;
+    uint64_t graineImposee = 0;
     std::array<std::string, nbPatterns> patterns;   // sous verrouMemoires
     std::array<juce::String, nbPatterns> nomsPatterns;
 

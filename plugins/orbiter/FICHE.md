@@ -58,7 +58,12 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
   Program Change et CC de sélecteur à la bascule d'une mémoire (Analog Lab V : Bank MSB = playlist, Bank LSB = song,
   Program = preset ; Vital : CC vers un sélecteur d'instruments de Bitwig).
 - Sortie audio : stéréo, silencieuse sauf Écoute (petite synthèse d'esquisse, saturation douce tanh).
-- Boson en retour : présence (Qui écoute). Ligne d'annuaire et partie jouée : zone pistes, PR commun à venir.
+- Boson en retour : présence (Qui écoute), nom de la piste (zone Pistes).
+- Lien Biocycles (0.5) : un Biocycles posé sur la même piste de l'hôte (même nom de piste) se lie tout seul. Orbiter
+  lui donne, par la zone partagée Liens (libs/droz_live liens.h), l'énergie qu'il joue, la longueur de sa grille et
+  ses drops (phase et position de l'impact). Lié : bouton « Biocycles lié » dans l'en-tête, l'onglet Courbes se
+  cache et les courbes d'Orbiter n'envoient plus de CC (Biocycles fait ce travail). Menu du bouton : « Garder les
+  courbes d'Orbiter » (onglet et CC reviennent, gardé dans le projet). Biocycles fermé ou muet depuis 2 s : délié.
 - Latence nulle. Calé au tempo : ne joue que quand l'hôte joue.
 
 ## Reglages en facade
@@ -133,6 +138,18 @@ Capturer : la phrase part dans « À trier » (étiquette jam). Une phrase charg
 graine et les réglages du rôle ne changent pas : Régénérer, Muter ou un autre rôle reviennent au moteur. Cadenas
 R M S : au rappel d'une mémoire, M garde l'idée (rôle, moteur, graine), R garde le jeu (jeu, style, octave, Vie),
 S garde le Preset du synthé.
+0.4.2 : une mémoire rangée pendant qu'une phrase de la bibliothèque joue la garde, et la rejoue telle quelle au rappel
+(sauf cadenas M). Motifs › Harmonie : la grille qui joue se range ; une grille chargée devient la grille d'Orbiter
+(`grille_source` passe en Autonome), en degrés, avec la tonique et la gamme du tiroir Grille ; Générer revient au
+générateur. Pré-écouter dans le navigateur : le preset joue, Échap rend l'état d'avant. Glisser une phrase du
+navigateur vers le DAW : un .mid ; déposer un .droz sur le navigateur ouvert le range et le charge.
+0.5.1 : une phrase garde l'harmonie où elle a été jouée (en degrés). Une phrase venue d'ailleurs (un .mid déposé sur
+le navigateur, un autre plugin) ou lue « Suit la gamme » / « Fixe » (menu Lecture du navigateur) est rendue dans
+l'harmonie qui joue, puis remise en fonctions : elle suit ensuite la grille comme une idée d'Orbiter. Glisser une phrase
+vers le DAW la rend dans la tonalité et sur la grille du moment. Étiquettes automatiques à l'enregistrement : rôle,
+style, énergie (si Fixe), longueur, ton.
+Grille des scènes : les mémoires (16 Galaxies × 16 cases) sont publiées chaque seconde pour la grille des scènes de
+Cosmogony (le nom du rôle, « * » si la mémoire garde une phrase de la bibliothèque).
 
 Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `freeze_mesures` (1 à 4), `ecoute` (non).
 
@@ -151,6 +168,8 @@ Notes de commande (canal des commandes) : 48 Régénérer, 49 Muter, 50 Revenir,
 - Automation rapide de Vie ou d'Octave : appliquée au pas suivant, jamais au milieu d'une note.
 - 44,1 à 192 kHz, blocs de 16 à 2048 : mêmes notes aux mêmes dates.
 - Plusieurs générateurs sur le même rôle : chacun sa graine (identifiant d'instance), pas de doublon forcé.
+- Lien Biocycles : deux pistes au même nom se lient par erreur (renommer une piste suffit) ; hôte qui ne donne pas le
+  nom de piste (updateTrackProperties) : pas de lien, les courbes d'Orbiter jouent comme avant.
 
 ## Qualite attendue
 

@@ -392,6 +392,25 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ongletJeu.onClick = [this] { montrerPage (0); };
     ongletCourbes.setTooltip (fr ("Les courbes CC : 4 macros, jusqu'à 8, avec les formes de Biocycles."));
     ongletCourbes.onClick = [this] { montrerPage (3); };
+    addChildComponent (boutonBiocycles);
+    boutonBiocycles.setClickingTogglesState (false);
+    boutonBiocycles.setToggleState (true, juce::dontSendNotification);
+    boutonBiocycles.setTooltip (fr ("Un Biocycles est posé sur la même piste : il fait les courbes, il suit l'énergie, la grille "
+                                    "et les drops d'Orbiter. Les courbes d'Orbiter se taisent et leur onglet se cache. "
+                                    "Clic : garder quand même les courbes d'Orbiter."));
+    boutonBiocycles.onClick = [this]
+    {
+        juce::PopupMenu menu;
+        menu.addItem (1, fr ("Garder les courbes d'Orbiter (elles envoient leurs CC en plus de Biocycles)"), true, processor.garderCourbes.load());
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&boutonBiocycles), [this] (int r)
+        {
+            if (r == 1)
+            {
+                processor.garderCourbes = ! processor.garderCourbes.load();
+                majLienBiocycles();
+            }
+        });
+    };
     for (int c = 0; c < PluginProcessor::nbCourbes; ++c)
     {
         lignes.push_back (std::make_unique<LigneCourbe> (processor, c));
@@ -824,8 +843,28 @@ void PluginEditor::montrerPage (int p)
     repaint();
 }
 
+void PluginEditor::majLienBiocycles()
+{
+    const bool lie = processor.biocyclesLie.load();
+    if (lie != boutonBiocycles.isVisible())
+    {
+        boutonBiocycles.setVisible (lie);
+        resized();
+    }
+    boutonBiocycles.setAlpha (processor.garderCourbes.load() ? 0.6f : 1.0f);
+    const bool cachees = processor.courbesCoupees();
+    if (cachees == courbesCachees)
+        return;
+    courbesCachees = cachees;
+    ongletCourbes.setVisible (! cachees);
+    resized();
+    if (cachees && page == 3)
+        montrerPage (0);
+}
+
 void PluginEditor::timerCallback()
 {
+    majLienBiocycles();
     remplirJeux();
     majRole();
     {
@@ -926,11 +965,19 @@ void PluginEditor::resized()
     // Onglets + voyant
     auto haut = area.removeFromTop (m::row);
     voyant.setBounds (haut.removeFromRight (60));
+    if (boutonBiocycles.isVisible())
+    {
+        boutonBiocycles.setBounds (haut.removeFromRight (100));
+        haut.removeFromRight (4);
+    }
     const int wo = juce::jmin (110, haut.getWidth() / 9); // fenetre etroite : les onglets se resserrent
     ongletJeu.setBounds (haut.removeFromLeft (wo));
     haut.removeFromLeft (4);
-    ongletCourbes.setBounds (haut.removeFromLeft (wo));
-    haut.removeFromLeft (4);
+    if (ongletCourbes.isVisible()) // 0.5 : cache quand un Biocycles lie fait les courbes
+    {
+        ongletCourbes.setBounds (haut.removeFromLeft (wo));
+        haut.removeFromLeft (4);
+    }
     ongletMemoires.setBounds (haut.removeFromLeft (wo));
     haut.removeFromLeft (4);
     ongletSortie.setBounds (haut.removeFromLeft (wo));

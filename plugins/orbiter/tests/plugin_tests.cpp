@@ -3,6 +3,7 @@
 #include <droz/boson.h>
 #include "Base.h"
 #include "PluginEditor.h"
+#include "Presets.h"
 #include "moteur/Grille.h"
 #include "moteur/Interprete.h"
 
@@ -205,6 +206,14 @@ int main()
         verifier ((int) a.apvts.getRawParameterValue ("role")->load() == 1, "memoire : le role revient");
         verifier (pcVus == 1, "memoire : un Program Change (playlist 2, song 3, preset 4) a la bascule");
         verifier (a.caseJouee.load() == 3, "memoire : case jouee affichee");
+        {
+            // Grille des scenes de Cosmogony : la memoire gardee est publiee, avec le nom de son role
+            a.publierScenes (true);
+            droz::boson::Scenes zone;
+            auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+            verifier (zone.lire (a.instancePresence(), *m) && m->pleine (0, 3) && ! m->pleine (0, 4) && m->noms[0][3][0] != 0,
+                      "scenes : memoires publiees pour Cosmogony");
+        }
         verifier (noteOns > 0, "lecture : des notes sortent");
         juce::MemoryBlock etat;
         a.getStateInformation (etat);
@@ -213,6 +222,66 @@ int main()
         PluginProcessor::Memoire m;
         verifier (b.lireMemoire (3, m) && m.pcProg == 4 && m.role == 1, "memoire : relue avec l'etat");
         a.setPlayHead (nullptr);
+    }
+
+    { // 0.5 : lien avec un Biocycles de la meme piste (zone Liens, retrouve par le nom de piste)
+        namespace bo = droz::boson;
+        auto p = std::make_unique<PluginProcessor>();
+        p->prepareToPlay (48000.0, 256);
+        const auto nom = "Essai lien " + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64());
+        juce::AudioProcessor::TrackProperties tp;
+        tp.name = nom;
+        p->updateTrackProperties (tp);
+        regler (*p, "energie_source", 2.0f); // Fixe
+        regler (*p, "energie_fixe", 80.0f);
+        regler (*p, "c1_dose", 50.0f);
+        p->composerMaintenant();
+        p->entretenirLien();
+        bo::Pistes pistes;
+        bo::Liens liens;
+        const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+        auto* c = liens.meneurDeLaPiste (pistes, bo::Source::orbiter, nom.toRawUTF8(), ms);
+        verifier (c != nullptr, "lien : Biocycles retrouve l'Orbiter de sa piste");
+        if (c != nullptr)
+        {
+            verifier (std::abs (c->energie.load() - 0.8f) < 1.0e-4f && c->cycleNoires.load() > 0.0f, "lien : energie et grille d'Orbiter publiees");
+            // l'atelier entretient aussi le lien en parallele : on laisse au lien le temps de se poser
+            const auto attendre = [&] (bool lie)
+            {
+                for (int k = 0; k < 100 && (p->biocyclesLie.load() != lie); ++k)
+                {
+                    p->entretenirLien();
+                    juce::Thread::sleep (10);
+                }
+                juce::Thread::sleep (60);
+                return p->biocyclesLie.load() == lie;
+            };
+            const auto compterCc = [&]
+            {
+                juce::AudioBuffer<float> buf (2, 256);
+                juce::MidiBuffer m;
+                int n = 0;
+                for (int k = 0; k < 4; ++k)
+                {
+                    m.clear();
+                    p->processBlock (buf, m);
+                    for (const auto ev : m)
+                        n += ev.getMessage().isController() ? 1 : 0;
+                }
+                return n;
+            };
+            verifier (! p->biocyclesLie.load() && compterCc() > 0, "lien : sans Biocycles, les courbes d'Orbiter envoient leurs CC");
+            c->suiveur.store (0xB10ull);
+            c->vuSuiveurMs.store ((uint64_t) juce::Time::getMillisecondCounter() + 1);
+            verifier (attendre (true) && p->courbesCoupees(), "lien : Biocycles qui signe = lie");
+            regler (*p, "c1_base", 30.0f); // une courbe qui bougerait
+            verifier (compterCc() == 0, "lien : courbes d'Orbiter muettes");
+            p->garderCourbes = true;
+            regler (*p, "c1_base", 90.0f);
+            verifier (compterCc() > 0, "lien : Garder les courbes d'Orbiter les rallume");
+            c->vuSuiveurMs.store (1);
+            verifier (attendre (false), "lien : Biocycles parti = delie");
+        }
     }
 
     { // Cosmogony vu : son pouls est date avec getMillisecondCounter (+1) ; Orbiter doit lire la meme horloge
@@ -398,6 +467,40 @@ int main()
         }
     }
 
+    if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
+    {
+        // 0.5 : Biocycles lie sur la piste (bouton dans l'en-tete, onglet Courbes cache)
+        namespace bo = droz::boson;
+        PluginProcessor a;
+        a.prepareToPlay (48000.0, 512);
+        const juce::String nom ("Capture lien");
+        juce::AudioProcessor::TrackProperties tp;
+        tp.name = nom;
+        a.updateTrackProperties (tp);
+        regler (a, "role", 1.0f);
+        a.composerMaintenant();
+        a.entretenirLien();
+        bo::Pistes pistes;
+        bo::Liens liens;
+        if (auto* c = liens.meneurDeLaPiste (pistes, bo::Source::orbiter, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter() + 1))
+        {
+            c->suiveur.store (0xB10ull);
+            c->vuSuiveurMs.store ((uint64_t) juce::Time::getMillisecondCounter() + 1);
+            for (int k = 0; k < 50 && ! a.biocyclesLie.load(); ++k)
+            {
+                a.entretenirLien();
+                juce::Thread::sleep (5);
+            }
+            std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
+            ed->setSize (1000, 760);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f (juce::String (dossier) + "/orbiter-05-biocycles-lie.png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
+        }
+    }
+
     // Bibliotheque : une phrase enregistree puis chargee ailleurs rejoue la meme partie ; banque de 16 patterns
     {
         PluginProcessor a, b;
@@ -420,7 +523,25 @@ int main()
         b.lireVue (*vb);
         verifier ((int) b.apvts.getRawParameterValue ("role")->load() == 6, "bibliotheque : le role vient avec la phrase");
         verifier (va->table.nb > 0 && empreinte (va->table) == empreinte (vb->table), "bibliotheque : meme partie dans une autre instance");
-        verifier (! b.chargerPresetPhrase ("longueur=16\nnotes=0,4,0,100\n"), "bibliotheque : phrase sans idee d'Orbiter refusee");
+        verifier (neutre.aContexte && ! neutre.contexte.grille.empty(), "bibliotheque : la phrase garde son harmonie (en degres)");
+        {
+            // Une phrase venue d'ailleurs (un .mid, un autre plugin) : rendue dans l'harmonie qui joue, remise en fonctions.
+            PluginProcessor d;
+            d.prepareToPlay (48000.0, 256);
+            regler (d, "vie", 0.0f);
+            d.composerMaintenant();
+            verifier (d.chargerPresetPhrase ("longueur=16\nnotes=0,4,0,100;4,4,4,100;8,4,7,100\ntonique=0\ngamme=ab5\ngrille=1,0,0,0,16,0\n"),
+                      "bibliotheque : phrase sans idee d'Orbiter chargee (rendue dans l'harmonie)");
+            d.composerMaintenant();
+            d.composerMaintenant();
+            auto vd = std::make_unique<PluginProcessor::Vue>();
+            d.lireVue (*vd);
+            verifier (vd->table.nb > 0, "bibliotheque : la phrase venue d'ailleurs joue");
+            droz::biblio::Phrase relue;
+            verifier (droz::biblio::lirePhrase (d.presetPhrase(), relue) && ! relue.fonctions.empty(),
+                      "bibliotheque : la phrase venue d'ailleurs se range en fonctions");
+            verifier (! d.chargerPresetPhrase ("longueur=16\nnotes=\n"), "bibliotheque : phrase vide refusee");
+        }
         verifier (! b.chargerPresetPhrase ("n'importe quoi"), "bibliotheque : preset illisible sans plantage");
 
         b.rangerPattern (3, "essai");
@@ -679,6 +800,64 @@ int main()
         if (auto os = fm.createOutputStream())
             mf.writeTo (*os);
         verifier (fm.existsAsFile(), "rendus ecrits");
+    }
+
+    // Bibliotheque (0.4.2) : une memoire garde la phrase chargee ; une grille Harmonie devient la grille d'Orbiter
+    {
+        PluginProcessor a, b;
+        a.prepareToPlay (48000.0, 256);
+        b.prepareToPlay (48000.0, 256);
+        regler (a, "role", 6.0f);
+        a.composerMaintenant();
+        const auto phrase = a.presetPhrase();
+        droz::biblio::Phrase pa;
+        droz::biblio::lirePhrase (phrase, pa);
+        verifier (b.chargerPresetPhrase (phrase), "memoire phrase : phrase chargee");
+        b.composerMaintenant();
+        b.composerMaintenant();
+        b.garderDans (5);
+        juce::MemoryBlock etat;
+        b.getStateInformation (etat);
+        PluginProcessor c;
+        c.prepareToPlay (48000.0, 256);
+        c.setStateInformation (etat.getData(), (int) etat.getSize());
+        PluginProcessor::Memoire m;
+        verifier (c.lireMemoire (5, m) && ! m.phrase.empty(), "memoire phrase : gardee dans l'etat");
+        c.demander (PluginProcessor::Geste::regenerer);
+        c.composerMaintenant();
+        c.rappeler (5);
+        c.composerMaintenant();
+        c.composerMaintenant();
+        droz::biblio::Phrase pc;
+        droz::biblio::lirePhrase (c.presetPhrase(), pc);
+        verifier (! pa.fonctions.empty() && pc.fonctions == pa.fonctions, "memoire phrase : le rappel rejoue la phrase chargee");
+
+        // Harmonie
+        std::vector<droz::boson::Accord> g (3);
+        g[0].degre = 1; g[0].duree = 16;
+        g[1].degre = 6; g[1].duree = 16;
+        g[2].degre = 4; g[2].duree = 32;
+        droz::biblio::Preset h;
+        h.format = droz::biblio::format::harmonie;
+        h.contenu = droz::biblio::ecrireHarmonie (g);
+        orbiter_presets::charger (a, h);
+        a.composerMaintenant();
+        a.composerMaintenant();
+        auto va = std::make_unique<PluginProcessor::Vue>();
+        a.lireVue (*va);
+        verifier (va->autonome && va->harmonie.nbCases == 3 && std::abs (va->harmonie.cycle - 16.0) < 1.0e-6
+                      && va->harmonie.cases[1].accord.degre == 6,
+                  "harmonie : la grille chargee joue dans Orbiter (autonome)");
+        auto relue = orbiter_presets::fabriquer (a, droz::biblio::sc::harmonie);
+        std::vector<droz::boson::Accord> g2;
+        verifier (relue && droz::biblio::lireHarmonie (relue->contenu, g2) && g2.size() == 3 && g2[2].duree == 32,
+                  "harmonie : la grille d'Orbiter se range");
+        a.demander (PluginProcessor::Geste::grille);
+        a.composerMaintenant();
+        a.composerMaintenant();
+        a.lireVue (*va);
+        verifier (! (va->harmonie.nbCases == 3 && va->harmonie.cases[1].accord.degre == 6 && va->harmonie.cases[2].accord.degre == 4),
+                  "harmonie : Generer revient au generateur");
     }
 
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);

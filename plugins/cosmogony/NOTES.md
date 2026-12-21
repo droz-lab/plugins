@@ -121,3 +121,14 @@
 - 0.4.1 (2026-12-18) : bibliotheque de presets commune (PR commun #265). Menu du live : Bibliotheque de presets
   (Harmonie = grille affichee, Trajectoire, Jeu) et Emporter (lit tous les fichiers du live, cherche les @id, copie).
   Pas de bouton en facade ; plus tard, « mes presets » dans Choisir.
+- 0.5.0 (2026-12-21, point 4 du recap du 20/12) : Choisir lit Mes grilles (droz::biblio::chercher Motifs > Harmonie,
+  inclureATrier) + Garder (cosmo_presets::fabriquer + enregistrer) ; etiquette « aucun » retiree. Boson v2 (PR commun
+  #280, droz/boson2.h) : panneau Pistes (editeur, v2::Live, relu 2 fois/s) et publierParties (fil audio, seulement quand
+  le tableau change). Le DS lit effets et mode Entrer : PR 279 (DS 0.19.0). Looper audio et Oreille : proposition a
+  Zomban avant le code. Pre-ecoute des presets (fil Presets, #273) branchee dans client().
+
+## 2026-12-21 : 0.5.1 grille des scenes (fil presets)
+- PanneauScenes (PluginEditor) : lit Presences + droz::boson::Scenes (PR commun #288) ; clic = Ordre::armerSnapshot.
+- Program Change : CC 0 -> galaxiePC ; PC dans la meme Galaxy = armerSnapshot direct ; autre Galaxy = galaxieDemandee +
+  caseDemandee, traitees par le Timer du processeur (changerGalaxie puis Ordre::armerSnapshot).
+- La 0.5.0 est celle du fil Cosmogony (#281) : cette branche part de main, a fusionner apres.

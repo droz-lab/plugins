@@ -148,6 +148,7 @@ PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "ETAT", createLayout())
 {
+    startTimer (50); // Galaxy demandee par Program Change
     energie = apvts.getRawParameterValue ("energie");
     const char* ids[7] = { "tonique", "mode", "transposition", "quantification", "montee", "respiration", "intensite" };
     for (int i = 0; i < 7; ++i)
@@ -319,8 +320,21 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
         reglerDepuisOsc (nom.toRawUTF8(), (float) entier);
 }
 
+void PluginProcessor::timerCallback()
+{
+    const int g = galaxieDemandee.exchange (-1);
+    if (g < 0)
+        return;
+    const int c = caseDemandee.exchange (-1);
+    if (g < (int) galaxies.size() && g != galaxieActive.load())
+        changerGalaxie (g);
+    if (c >= 0)
+        envoyer ({ Ordre::armerSnapshot, (int8_t) c });
+}
+
 PluginProcessor::~PluginProcessor()
 {
+    stopTimer();
     recepteur.arreter();
     *vivant = false;
     lien.quitterMeneur (instance);
@@ -818,6 +832,28 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             continue;
         }
+        // Scenes par Program Change : Bank Select (CC 0) = Galaxy, programme = case.
+        if (msg.isController() && msg.getControllerNumber() == 0)
+        {
+            galaxiePC.store (juce::jlimit (0, maxGalaxies - 1, msg.getControllerValue()));
+            continue;
+        }
+        if (msg.isProgramChange())
+        {
+            const int c = msg.getProgramChangeNumber() % cosmo::nbSnapshots;
+            const int g = galaxiePC.load();
+            if (g >= 0 && g != galaxieActive.load())
+            {
+                caseDemandee.store (c);
+                galaxieDemandee.store (g); // le fil de l'interface change de Galaxy, puis arme la case
+            }
+            else
+            {
+                moteur.armerSnapshot (c);
+                lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, galaxieActive.load(), c, 0.0));
+            }
+            continue;
+        }
         if (! msg.isNoteOn())
             continue;
         const int note = msg.getNoteNumber();
@@ -1134,6 +1170,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             j.rampeMesures = rampeEnMesures (juce::roundToInt (pTempoRampe->load()));
         }
         lienJeu.publier (j);
+        publierParties();
         if (sortie.impact)
         {
             droz::boson::Evenement ev;
@@ -1915,4 +1952,51 @@ bool PluginProcessor::enregistrerLiveSous (const juce::String& nom, juce::String
     }
     ++versionGalaxies;
     return enregistrerLive (erreur);
+}
+
+void PluginProcessor::publierParties() noexcept
+{
+    // Boson v2 : les parties preparees (snapshots de la Galaxy avec « avec partie ») et la partie en cours.
+    // Fil audio : copie de taille fixe, publiee seulement quand elle change.
+    namespace v2 = droz::boson::v2;
+    v2::TableauParties t {};
+    const auto ecrireNom = [] (char* dst, const char* src) {
+        std::memset (dst, 0, sizeof (v2::Partie::nom));
+        int k = 0;
+        while (k < (int) sizeof (v2::Partie::nom) - 1 && src[k] != 0)
+            ++k;
+        if (src[k] != 0)
+            while (k > 0 && (((unsigned char) src[k]) & 0xC0) == 0x80)
+                --k;
+        std::memcpy (dst, src, (size_t) k);
+    };
+    const auto& sn = moteur.tousSnapshots();
+    const auto& pc = moteur.partieCourante();
+    const auto g = (uint8_t) juce::jlimit (0, 255, galaxieActive.load());
+    for (int k = 0; k < cosmo::nbSnapshots && t.nb < v2::maxParties; ++k)
+    {
+        if (! sn[(size_t) k].plein || ! sn[(size_t) k].avecPartie)
+            continue;
+        auto& p = t.liste[(size_t) t.nb];
+        p.type = sn[(size_t) k].partie.type;
+        p.galaxie = g;
+        p.snapshot = (int8_t) k;
+        ecrireNom (p.nom, sn[(size_t) k].partie.nom);
+        if (t.courante < 0 && sn[(size_t) k].partie == pc)
+            t.courante = (int16_t) t.nb;
+        ++t.nb;
+    }
+    if (t.courante < 0 && (pc.type != 0 || pc.nom[0] != 0) && t.nb < v2::maxParties)
+    {
+        auto& p = t.liste[(size_t) t.nb];
+        p.type = pc.type;
+        p.galaxie = g;
+        ecrireNom (p.nom, pc.nom);
+        t.courante = (int16_t) t.nb++;
+    }
+    if (std::memcmp (&t, &partiesPubliees, sizeof (t)) != 0)
+    {
+        partiesPubliees = t;
+        live2.publierParties (t);
+    }
 }

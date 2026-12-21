@@ -1,12 +1,15 @@
 // Tests de droz_live : aucun framework, un executable qui renvoie 0 si tout passe.
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
+#include <droz/boson2.h>
 #include <droz/courbes/courbe.h>
 #include <droz/jeu.h>
 #include <droz/mappage.h>
 #include <droz/courbes/ecosysteme.h>
 #include <droz/osc.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
+#include <droz/liens.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
 
@@ -68,6 +71,122 @@ int main()
         pi->quitter (inst);
         pi->quitter (inst + 1);
         VERIFIE (! pi->lire (inst, nom));
+
+        // Scenes : memoires publiees par instance (grille unique de Cosmogony)
+        auto sc = std::make_unique<b::Scenes>();
+        auto mp = std::make_unique<b::MemoiresPubliees>();
+        auto lu = std::make_unique<b::MemoiresPubliees>();
+        VERIFIE (! sc->lire (inst, *lu));
+        mp->poser (2, 5, true, "Drop \xc3\xa9norme qui ne tient pas");
+        mp->poser (2, 6, true, "Calme");
+        mp->poser (2, 6, false, nullptr);
+        mp->galaxie = 2;
+        mp->caseActive = 5;
+        VERIFIE (sc->publier (inst, b::Source::drumSequencer, *mp, 1000));
+        VERIFIE (sc->lire (inst, *lu) && lu->pleine (2, 5) && ! lu->pleine (2, 6) && ! lu->pleine (3, 5) && lu->caseActive == 5);
+        VERIFIE (std::strlen (lu->noms[2][5].data()) <= (size_t) b::tailleNomScene - 1 && std::strncmp (lu->noms[2][5].data(), "Drop ", 5) == 0);
+        sc->quitter (inst);
+        VERIFIE (! sc->lire (inst, *lu));
+        // Liens (20/12) : Biocycles retrouve l'Orbiter de sa piste par le nom, et chacun voit l'autre vivant
+        const uint64_t orb = inst + 7, orb2 = inst + 8, bio = inst + 9;
+        VERIFIE (pi->poser (orb, b::Source::orbiter, "Basse", 1000));
+        VERIFIE (pi->poser (orb2, b::Source::orbiter, "Lead", 1000));
+        VERIFIE (pi->poser (bio, b::Source::biocycles, "Basse", 1000));
+        uint64_t trouves[4] {};
+        VERIFIE (pi->chercher (b::Source::orbiter, "Basse", trouves, 4) == 1 && trouves[0] == (orb & 0xffffffffffffull));
+        VERIFIE (pi->chercher (b::Source::biocycles, "Lead", trouves, 4) == 0);
+        VERIFIE (pi->chercher (b::Source::orbiter, "", trouves, 4) == 0);
+        auto li = std::make_unique<b::Liens>();
+        VERIFIE (li->meneurDeLaPiste (*pi, b::Source::orbiter, "Basse", 5000) == nullptr); // Orbiter sans case
+        auto* c = li->prendre (orb, 5000);
+        VERIFIE (c != nullptr && li->prendre (orb, 5100) == c && li->trouver (orb) == c);
+        c->energie.store (0.8f);
+        c->cycleNoires.store (32.0f);
+        VERIFIE (li->meneurDeLaPiste (*pi, b::Source::orbiter, "Basse", 5500) == c);
+        VERIFIE (li->meneurDeLaPiste (*pi, b::Source::orbiter, "Lead", 5500) == nullptr);
+        VERIFIE (li->meneurDeLaPiste (*pi, b::Source::orbiter, "Basse", 5000 + b::vivantLienMs + 1) == nullptr); // muet
+        c->suiveur.store (bio);
+        c->vuSuiveurMs.store (5500);
+        VERIFIE (b::vivant (c->vuSuiveurMs.load(), 6000) && ! b::vivant (c->vuSuiveurMs.load(), 9000));
+        auto* c2 = li->prendre (orb2, 5000 + b::vivantLienMs + 10); // une case morte peut etre reprise, remise a zero
+        VERIFIE (c2 != nullptr && c2->suiveur.load() == 0);
+        li->quitter (orb);
+        li->quitter (orb2);
+        VERIFIE (li->trouver (orb) == nullptr);
+        pi->quitter (orb);
+        pi->quitter (orb2);
+        pi->quitter (bio);
+    }
+
+    // --- Boson v2 : pistes du live (32), pilotage par piste, ordres, parties ---
+    {
+        namespace v2 = b::v2;
+        auto gen = std::make_unique<v2::Live>();
+        auto cosmo = std::make_unique<v2::Live>();
+        const uint64_t base = b::instance48 (0x1122334455667788ull);
+        // 20 generateurs : au-dela des 8 bus
+        for (int k = 0; k < 20; ++k)
+        {
+            v2::Identite id;
+            id.source = b::Source::orbiter;
+            id.role = (v2::Role) (1 + k % 12);
+            id.bus = v2::busDuRole (id.role);
+            std::snprintf (id.nom, sizeof (id.nom), "Piste %d", k + 1);
+            VERIFIE (gen->inscrire (base + (uint64_t) k, id, 1000) >= 0);
+        }
+        std::array<v2::VuePiste, v2::maxPistes> vues;
+        int n = cosmo->lister (vues, 2000);
+        VERIFIE (n == 20);
+        VERIFIE (std::strcmp (vues[0].id.nom, "Piste 1") == 0 && vues[0].id.role == v2::Role::sub && vues[0].id.bus == 1);
+        VERIFIE (cosmo->lister (vues, 100000) == 0); // plus vivantes
+        // pilotage et ordres
+        v2::Pilotage p;
+        p.verrou = 1;
+        p.energie = 0.9f;
+        p.coupee = 1;
+        VERIFIE (cosmo->piloter (base + 3, p));
+        VERIFIE (cosmo->ordonner (base + 3, v2::Ordre::regenerer));
+        v2::Pilotage lu;
+        v2::SuiviOrdres suivi;
+        VERIFIE (gen->pilotage (base + 3, lu) && lu.verrou == 1 && lu.energie == 0.9f && lu.coupee == 1);
+        VERIFIE (! suivi.nouveau (lu));               // premiere lecture : se cale, ne rejoue rien
+        VERIFIE (cosmo->ordonner (base + 3, v2::Ordre::rappelerMemoire, 18));
+        VERIFIE (gen->pilotage (base + 3, lu) && suivi.nouveau (lu) && lu.ordre == v2::Ordre::rappelerMemoire && lu.valeurOrdre == 18);
+        VERIFIE (gen->pilotage (base + 3, lu) && ! suivi.nouveau (lu)); // une seule fois
+        p.energie = 0.2f;
+        VERIFIE (cosmo->piloter (base + 3, p) && gen->pilotage (base + 3, lu) && lu.numeroOrdre == 2 && lu.energie == 0.2f); // ordre garde
+        VERIFIE (! gen->soloQuelquePart());
+        p.solo = 1;
+        VERIFIE (cosmo->piloter (base + 5, p) && gen->soloQuelquePart());
+        // reinscription : meme case, nom change ; nom long coupe sans casser l'UTF-8
+        v2::Identite id;
+        std::snprintf (id.nom, sizeof (id.nom), "%s", "x");
+        const int i3 = gen->inscrire (base + 3, id, 1500);
+        VERIFIE (i3 == vues[3].index || i3 >= 0);
+        n = cosmo->lister (vues, 2000);
+        VERIFIE (n == 20);
+        // quitter, puis un 33e arrive : il prend une case libre
+        for (int k = 0; k < 20; ++k)
+            gen->quitter (base + (uint64_t) k);
+        VERIFIE (cosmo->lister (vues, 2000) == 0);
+        for (int k = 0; k < v2::maxPistes + 1; ++k)
+            VERIFIE (gen->inscrire (base + 100 + (uint64_t) k, id, 3000 + (uint64_t) k) >= 0); // le 33e reprend la plus ancienne
+        VERIFIE (cosmo->lister (vues, 3100) == v2::maxPistes);
+        v2::Pilotage neutre;
+        VERIFIE (gen->pilotage (base + 100 + v2::maxPistes, neutre) && neutre.verrou == 0 && neutre.coupee == 0);
+        for (int k = 0; k < v2::maxPistes + 1; ++k)
+            gen->quitter (base + 100 + (uint64_t) k);
+        // parties
+        v2::TableauParties t;
+        t.nb = 2;
+        t.courante = 1;
+        t.liste[1].type = 3;
+        t.liste[1].snapshot = 4;
+        std::snprintf (t.liste[1].nom, sizeof (t.liste[1].nom), "%s", "Forêt");
+        cosmo->publierParties (t);
+        v2::TableauParties t2;
+        VERIFIE (gen->lireParties (t2) && t2.nb == 2 && t2.courante == 1 && t2.liste[1].snapshot == 4 && std::strcmp (t2.liste[1].nom, "Forêt") == 0);
+        VERIFIE (std::strcmp (v2::nomRole (v2::Role::earcandy), "Ear candy") == 0 && v2::busDuRole (v2::Role::earcandy) == 7);
     }
 
     // --- Mappage (looper de Cosmogony) : geste, annuaire, reglages ---
@@ -515,6 +634,81 @@ int main()
         ph.fonctions = "tierce;octave=0\n";
         bi::Phrase ph2;
         VERIFIE (bi::lirePhrase (bi::ecrirePhrase (ph), ph2) && ph2.notes.size() == 2 && ph2.notes[1].hauteur == -5 && ph2.fonctions == ph.fonctions);
+
+        // Phrase en degres : contexte garde, lectures accord / gamme / fixe.
+        {
+            bi::Phrase pd;
+            pd.longueur = 32;
+            pd.aContexte = true;
+            pd.contexte.tonique = 0;          // do majeur, grille I (mesure 1) puis V (mesure 2)
+            pd.contexte.masque = 0x0AB5;
+            droz::boson::Accord i1, v5;
+            v5.degre = 5;
+            pd.contexte.grille = { i1, v5 };
+            pd.notes = { { 0, 4, 4, 100 },    // mi = tierce de I
+                         { 4, 2, 2, 90 },     // re = passage sur I (2e degre)
+                         { 16, 4, 11, 100 } };// si = tierce de V
+            bi::Phrase pl;
+            VERIFIE (bi::lirePhrase (bi::ecrirePhrase (pd), pl) && pl.aContexte && pl.contexte.grille.size() == 2
+                     && pl.contexte.grille[1].degre == 5 && pl.contexte.masque == 0x0AB5);
+
+            bi::Contexte la; // la mineur, grille i puis iv
+            la.tonique = 9;
+            la.masque = 0x05AD;
+            droz::boson::Accord a1, a4;
+            a4.degre = 4;
+            la.grille = { a1, a4 };
+            const auto acc = bi::rendre (pd, la, bi::Lecture::accord);
+            // mi (tierce de I) -> do (tierce de la mineur) = 3 demi-tons au-dessus de la tonique la
+            VERIFIE (acc.size() == 3 && acc[0].hauteur == 3);
+            // re (2e degre) -> si (2e degre de la mineur) = 2
+            VERIFIE (acc[1].hauteur == 2);
+            // si (tierce de V) -> fa (tierce de iv : re fa la) = 8
+            VERIFIE (acc[2].hauteur == 8);
+            const auto gam = bi::rendre (pd, la, bi::Lecture::gamme);
+            VERIFIE (gam[0].hauteur == 3 && gam[2].hauteur == 10);
+            const auto fix = bi::rendre (pd, la, bi::Lecture::fixe);
+            VERIFIE (fix[0].hauteur == 4 - 9);
+            VERIFIE (bi::tonsAccord (v5, 0, 0x0AB5) == std::vector<int> ({ 7, 11, 2 }));
+            VERIFIE (bi::accordA (pd.contexte.grille, 20).degre == 5 && bi::accordA (pd.contexte.grille, 33).degre == 1);
+            VERIFIE (bi::nomTonalite (9, 0x05AD) == "la mineur");
+            bi::Phrase lu;
+            VERIFIE (bi::lirePhrase (bi::avecLecture (bi::ecrirePhrase (pd), bi::Lecture::fixe), lu) && lu.lecture == bi::Lecture::fixe);
+        }
+
+        // Etiquettes communes, recents, hasard
+        {
+            bi::Preset e;
+            bi::Auto a;
+            a.style = "Dub Techno";
+            a.energie = 0.5f;
+            a.mesures = 4;
+            a.tonique = 9;
+            a.masque = 0x05AD;
+            bi::etiqueterAuto (e, a);
+            VERIFIE (bi::etiquette (e, bi::cle::energie) == "3" && bi::etiquette (e, bi::cle::style) == "dub techno"
+                     && bi::etiquette (e, bi::cle::tonalite) == "la mineur");
+            bi::poserEtiquette (e, bi::cle::energie, "5");
+            VERIFIE (bi::etiquette (e, bi::cle::energie) == "5" && e.etiquettes.size() == 4);
+            VERIFIE (bi::afficherEtiquette ("longueur:4") == "4 mesures" && bi::afficherEtiquette ("libre") == "libre");
+
+            for (int k = 0; k < 25; ++k)
+                bi::noterRecent ("id" + std::to_string (k));
+            bi::noterRecent ("id3");
+            const auto rc = bi::recents();
+            VERIFIE (rc.size() == 20 && rc[0] == "id3" && rc[1] == "id24");
+
+            std::vector<bi::Preset> cands (3);
+            cands[0].id = "a";
+            cands[1].id = "b";
+            cands[2].id = "c";
+            uint64_t g = 7;
+            bool jamaisA = true;
+            for (int k = 0; k < 30; ++k)
+                if (auto h = bi::auHasard (cands, "a", g); ! h || h->id == "a")
+                    jamaisA = false;
+            VERIFIE (jamaisA);
+        }
 
         bi::FicheSon fs1;
         fs1.synthe = "Analog Lab V";

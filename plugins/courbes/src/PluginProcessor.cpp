@@ -542,7 +542,8 @@ void PluginProcessor::preparerProchaine (int t, double cycle, double npm, double
     {
         const auto& liste = mesuresEvolution();
         const int index = juce::jlimit (0, static_cast<int> (liste.size()) - 1, juce::roundToInt (pMesures->load()));
-        const double bloc = liste[static_cast<size_t> (index)].second;
+        const float co = cycleOrbiter.load (std::memory_order_relaxed); // 0.14 : calee sur la grille de l'Orbiter suivi
+        const double bloc = co > 0.0f ? juce::jmax (0.25, (double) co / npm) : liste[static_cast<size_t> (index)].second;
         const double reste = bloc - std::fmod (juce::jmax (0.0, positionMesures), bloc);
         noiresAvant = reste * npm;
         v.cyclesAvant = juce::jmax (1, static_cast<int> (std::ceil (noiresAvant / cycle - 1.0e-6)));
@@ -856,16 +857,29 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (meta.getMessage().isNoteOn() && nbNotes < static_cast<int> (notes.size()))
             notes[static_cast<size_t> (nbNotes++)] = meta.samplePosition;
 
+    // 0.14 : l'Orbiter de la meme piste, s'il est suivi et vivant
+    droz::boson::CaseLien* orbiter = nullptr;
+    if (auto* c = lienOrbiter.load(); c != nullptr && suitOrbiter.load()
+        && droz::boson::vivant (c->vuMeneurMs.load(), (uint64_t) juce::Time::getMillisecondCounter() + 1))
+        orbiter = c;
+    cycleOrbiter.store (orbiter != nullptr ? juce::jmax (0.0f, orbiter->cycleNoires.load()) : 0.0f, std::memory_order_relaxed);
+
     // Cosmogony (Boson) : facteur d'ouverture des courbes, lisse sur le bloc (rampe de cosmoF0 a cosmoF1).
+    // 0.14 : un Orbiter suivi sur la piste donne l'energie a la place de Cosmogony (il suit deja son bus).
     float cosmoF0 = 1.0f, cosmoF1 = 1.0f;
     {
         const int s = suitEnergie.load();
-        const bool entendu = s > 0 && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (cosmo);
+        const bool entendu = orbiter == nullptr && s > 0 && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (cosmo);
         cosmogonyEntendu = entendu;
         float cible = 1.0f;
         if (entendu)
         {
             const float e = s == 1 ? cosmo.energie : cosmo.energieBus[static_cast<size_t> (juce::jlimit (0, droz::boson::nbBus - 1, s - 2))];
+            cible = std::isfinite (e) ? juce::jlimit (0.2f, 1.8f, 0.2f + 1.6f * e) : 1.0f;
+        }
+        else if (orbiter != nullptr)
+        {
+            const float e = orbiter->energie.load();
             cible = std::isfinite (e) ? juce::jlimit (0.2f, 1.8f, 0.2f + 1.6f * e) : 1.0f;
         }
         facteurCosmo.setTarget (cible);
@@ -906,6 +920,35 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const int ongletEcoute = juce::jlimit (0, nombreOnglets - 1, ongletAffiche.load (std::memory_order_relaxed));
     ecoute.setTarget (pEcoute->load() > 0.5f ? 1.0f : 0.0f);
 
+    // 0.14 : drop de l'Orbiter suivi : a l'impact, les courbes repartent de leur seed avec la nouvelle partie.
+    bool relancer = false;
+    if (orbiter != nullptr)
+    {
+        const uint32_t n = orbiter->numeroImpact.load (std::memory_order_acquire);
+        if (n != impactVu)
+        {
+            impactVu = n;
+            impactAttendu = orbiter->impactNoires.load();
+        }
+    }
+    if (impactAttendu >= 0.0 && joue)
+    {
+        const double finBloc = ppq + numSamples * bpm / 60.0 / sr;
+        if (finBloc > impactAttendu && ppq <= impactAttendu + 1.0)
+        {
+            relancer = true;
+            impactAttendu = -1.0;
+        }
+        else if (ppq > impactAttendu + 1.0)
+            impactAttendu = -1.0; // trop tard (saut dans le morceau) : on oublie
+    }
+    if (relancer)
+    {
+        tempsNoires = 0.0;
+        for (int t = 0; t < nombreOnglets; ++t)
+            repartirDeLaSeed (t);
+    }
+
     // Debut de lecture : option "repartir de la seed a chaque lecture".
     if (joue && ! etaitEnLecture && pSeedDepart->load() > 0.5f)
     {
@@ -918,6 +961,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     {
         const auto& liste = mesuresEvolution();
         blocMesures = liste[static_cast<size_t> (juce::jlimit (0, static_cast<int> (liste.size()) - 1, juce::roundToInt (pMesures->load())))].second;
+        // 0.14 : l'evolution par mesures se cale sur la grille de l'Orbiter suivi
+        if (const float co = cycleOrbiter.load (std::memory_order_relaxed); co > 0.0f)
+            blocMesures = juce::jmax (0.25, (double) co / npm);
     }
     etaitEnLecture = joue;
     const double noiresParEchantillon = bpm / 60.0 / sr;
@@ -1338,6 +1384,8 @@ double PluginProcessor::dureeGeneration (int t) const
     const double npm = noiresParMesure.load();
     if (pRythme->load() > 0.5f)
     {
+        if (const float co = cycleOrbiter.load (std::memory_order_relaxed); co > 0.0f)
+            return (double) co; // 0.14 : calee sur la grille de l'Orbiter suivi
         const auto& liste = mesuresEvolution();
         const int index = juce::jlimit (0, static_cast<int> (liste.size()) - 1, juce::roundToInt (pMesures->load()));
         return liste[static_cast<size_t> (index)].second * npm;
@@ -2135,8 +2183,53 @@ void PluginProcessor::bougerMain (int t, float v)
         pSorties[static_cast<size_t> (t)]->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
 }
 
+void PluginProcessor::publierScenes()
+{
+    auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+    {
+        const juce::ScopedLock sl (verrouInterface);
+        for (int g = 0; g < nombreGalaxies; ++g)
+            for (int c = 0; c < nombreParties; ++c)
+            {
+                const auto& pa = partiesInterface[(size_t) (g * nombreParties + c)];
+                int n = 0;
+                for (const auto& x : pa.courbes)
+                    n += x.courbe.taille() > 0 ? 1 : 0;
+                const auto nom = juce::String (n) + (n > 1 ? " courbes" : " courbe");
+                m->poser (g, c, pa.valide, nom.toRawUTF8());
+            }
+    }
+    m->galaxie = (int8_t) juce::jlimit (0, nombreGalaxies - 1, galaxie.load());
+    const int p = getPartie();
+    m->caseActive = (int8_t) (p >= 0 && p < nombreParties ? p : -1);
+    scenesPubliees.zone->publier (instanceBoson, droz::boson::Source::biocycles, *m, (uint64_t) juce::Time::getMillisecondCounter());
+}
+
+void PluginProcessor::chercherOrbiter()
+{
+    // 0.14 : l'Orbiter de la meme piste (meme nom de piste dans la zone Pistes) ; on signe dans sa case pour qu'il
+    // sache qu'un Biocycles le suit (il cache alors ses propres courbes).
+    namespace bo = droz::boson;
+    const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+    char nom[bo::tailleNomPiste];
+    bo::CaseLien* c = nullptr;
+    if (suitOrbiter.load() && nomPiste.zone.lire (instanceBoson, nom))
+        c = liens.meneurDeLaPiste (nomPiste.zone, bo::Source::orbiter, nom, ms);
+    if (auto* ancien = lienOrbiter.load(); ancien != nullptr && ancien != c
+        && ancien->suiveur.load() == (instanceBoson & 0xffffffffffffull))
+        ancien->vuSuiveurMs.store (0);
+    if (c != nullptr)
+    {
+        c->suiveur.store (instanceBoson & 0xffffffffffffull);
+        c->vuSuiveurMs.store (ms, std::memory_order_release);
+    }
+    lienOrbiter.store (c);
+    orbiterLie.store (c != nullptr);
+}
+
 void PluginProcessor::timerCallback()
 {
+    chercherOrbiter();
     if (const int p = programmeDemande.exchange (-1); p >= 0)
         chargerProgramme (p);
 
@@ -2145,6 +2238,8 @@ void PluginProcessor::timerCallback()
         noterPourAnnuler();
 
     demandesDuFilAudio();
+    if (tictac % 10 == 0)
+        publierScenes();
     // Une partie appliquee par le fil audio (automation, bouton) : les copies de l'interface la suivent.
     const int vues = partiesAppliquees.load();
     if (vues == partiesVuesInterface)
@@ -2392,6 +2487,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
     state.setProperty ("suit_cosmogony", suitEnergie.load(), nullptr);
+    state.setProperty ("suit_orbiter", suitOrbiter.load(), nullptr);
     state.setProperty ("tiroirs", tiroirs.load(), nullptr);
     {
         juce::String solos;
@@ -2415,6 +2511,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
         // Les sorties automatisables bougent toutes seules pendant la lecture : ni dans un ensemble, ni dans l'annulation.
         state.removeProperty ("sorties_auto", nullptr);
         state.removeProperty ("suit_cosmogony", nullptr);
+        state.removeProperty ("suit_orbiter", nullptr);
         state.removeProperty ("tiroirs", nullptr);
         for (int i = state.getNumChildren(); --i >= 0;)
             if (state.getChild (i).getProperty ("id").toString().startsWith ("sortie_"))
@@ -2610,6 +2707,7 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         insectes = static_cast<bool> (state.getProperty ("insectes", true));
         sortiesAutomatisables = static_cast<bool> (state.getProperty ("sorties_auto", false));
         suitEnergie = juce::jlimit (0, 9, static_cast<int> (state.getProperty ("suit_cosmogony", 0)));
+        suitOrbiter = static_cast<bool> (state.getProperty ("suit_orbiter", true));
         // 0.9.2 : la carte Sortie CC ne se rouvre pas toute seule avec le projet (elle s'ouvre par son icone).
         tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0100)) & ~0b0010;
         panneauEvolution = static_cast<bool> (state.getProperty ("panneau_evolution", true));

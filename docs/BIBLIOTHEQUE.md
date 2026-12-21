@@ -24,3 +24,25 @@ Les preferences du poste (sorties, canaux, taille de fenetre) ne sont pas des pr
 - Cadenas R M S : un chargement ou une memoire ne touche pas a un type verrouille.
 - "A trier" : les captures du jam y tombent avec leurs etiquettes, on range apres le live.
 - Presets d'usine (Droz) : fournis par le plugin au demarrage (`ajouterUsine`), en lecture seule.
+- Pre-ecoute : `Client::preecouter = presets::preecoute (processeur, charger)`. Le preset choisi joue dans le plugin, l'etat
+  d'avant est garde ; Echap, Fermer ou un autre onglet le rendent ; Charger rend l'etat puis charge pour de bon.
+- Glisser une ligne hors du navigateur : Rythme et Phrase partent en `.mid` (une mesure ; la phrase est rendue dans l'harmonie
+  du moment si le plugin donne `Client::contexte`, sinon dans sa tonalite d'origine), le reste en `.droz`.
+  Deposer un `.droz` sur le navigateur ouvert d'un plugin Droz le range dans la bibliotheque et le charge s'il est lisible.
+  Deposer un `.mid` : la piste la plus fournie devient une Phrase, rangee dans l'harmonie du moment (`Client::contexte`).
+- Phrases en degres : une phrase garde l'harmonie ou elle a ete ecrite (`tonique`, `gamme`, `grille`). `rendre (phrase, cible,
+  lecture)` la recale : Suit l'accord (une tierce reste une tierce, les autres notes gardent leur degre), Suit la gamme, Fixe.
+  Le menu Lecture du navigateur ecrit la lecture choisie dans le contenu (`lecture=`) avant de charger.
+- Etiquettes communes `cle:valeur` (style, energie 1-5, role, longueur en mesures, ton), posees a l'enregistrement par
+  `Client::etiquettesAuto` ; affichees sans la cle (`afficherEtiquette`).
+- Favoris = presets etoiles ; Recents = les 20 derniers charges (`recents.txt` a la racine) ; Surprends-moi = un preset au
+  hasard dans la liste filtree, jamais deux fois le meme de suite, charge comme un chargement normal (cadenas, quantification).
+
+## Scenes (grille unique de Cosmogony)
+
+- Meme adresse partout : Galaxy (1 a 16) x case (1 a 16) dans Cosmogony, le Drum Sequencer, Orbiter et Biocycles.
+- Chaque plugin qui ecoute publie ses memoires dans la zone partagee `DrozBosonScenes1` (`droz/scenes.h` :
+  `Scenes::publier`, une fois par seconde ou a chaque changement, fil de l'interface) : pleine ou non, nom court, Galaxy
+  affichee, derniere case rappelee. Cosmogony les lit (`Scenes::lire`, cle = instance de presence) pour sa page Scenes.
+- Une memoire garde une copie de ce qui joue (rappel instantane, sans lecture de disque) et les refs `@id` des presets
+  charges (Emporter).

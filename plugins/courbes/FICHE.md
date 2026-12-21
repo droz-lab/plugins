@@ -66,6 +66,13 @@ Cosmogony dans le live (Boson), l'énergie choisie ouvre toutes les courbes au-d
 (facteur 0,2 à 1,8 sur la course, lissé) ; à 50 %, rien ne change. Gardé dans le projet, pas dans les ensembles. Sans
 Cosmogony qui publie, rien ne change. Voyant « orbites liees » dans l'en-tete, a gauche du « ? » : orange quand un Cosmogony mene (info-bulle : ce que Biocycles en suit), gris sinon. Biocycles se signale a Cosmogony chaque seconde (liste « Qui ecoute »).
 
+Même ligne, case « Suivre Orbiter » (0.14, cochée par défaut, gardée dans le projet, pas dans les ensembles) : avec un
+Orbiter posé sur la même piste de l'hôte (même nom de piste, zone partagée Liens de libs/droz_live), Biocycles le suit.
+Son énergie ouvre ou referme les courbes à la place de celle de Cosmogony (même facteur 0,2 à 1,8) ; l'évolution
+« toutes les N mesures » se cale sur la longueur de sa grille ; à l'impact d'un drop, toutes les courbes repartent de
+leur seed avec la nouvelle partie. La case devient « Orbiter lié » quand le lien est fait ; le voyant le dit aussi.
+Orbiter cache alors ses propres courbes.
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet pour Courbes ; la chaîne hébergée traite ses notes comme d'habitude.
@@ -78,7 +85,7 @@ Cosmogony qui publie, rien ne change. Voyant « orbites liees » dans l'en-tete,
 - « Oublier » vide la mémoire et les motifs épinglés de la courbe ; « Revenir » ramène alors à la courbe de départ.
 - Fichier `.vst3` ou preset `.vstpreset` glissé sur Courbes : le plugin se charge dans le premier emplacement libre de la chaîne (avec les réglages du preset). Preset d'un plugin introuvable ou chaîne pleine : message, rien ne change.
 - Partie vide choisie (automation, bouton) : rien ne change. Partie enregistrée avec moins de courbes ouvertes qu'aujourd'hui : les courbes en plus continuent leur route.
-- Bibliothèque (0.13, bouton Ensembles) : le navigateur commun des plugins Droz. Kits = ensembles ; Motifs › Courbe (la courbe affichée, lisible par les autres plugins Droz) et Faisceau (toutes les courbes ouvertes) ; Réglages › Évolution (modes, chances, poids des familles, écosystème) ; Sons › Fiche son (la chaîne hébergée). Une courbe chargée devient la courbe et la seed de l'onglet affiché.
+- Bibliothèque (0.13, bouton Ensembles) : le navigateur commun des plugins Droz. Kits = ensembles ; Motifs › Courbe (la courbe affichée, lisible par les autres plugins Droz) et Faisceau (toutes les courbes ouvertes) ; Réglages › Évolution (modes, chances, poids des familles, écosystème) ; Sons › Fiche son (la chaîne hébergée). Une courbe chargée devient la courbe et la seed de l'onglet affiché. Pré-écouter (0.13.1) : formes, évolution et kits jouent tout de suite, Échap rend l'état d'avant (une chaîne hébergée ne se pré-écoute pas). Une courbe du Drum Sequencer ou d'Orbiter se charge ici ; déposer un fichier .droz sur le navigateur ouvert le range et le charge. Grille des scènes (0.14.1) : les mémoires (16 Galaxies × 16 cases) sont publiées chaque seconde pour la grille des scènes de Cosmogony (case pleine, nombre de courbes).
 - Ensemble (preset de tout Courbes) : courbes, seeds, réglages, rôles, parties, motifs épinglés. La chaîne hébergée, les cibles Map, la Sortie CC, le numéro et le canal de CC ne bougent pas. Fichier illisible : message, rien ne change.
 - Annuler / Rétablir (Ctrl+Z, Ctrl+Maj+Z) : 60 pas, pour les courbes et tous les réglages, gardés quand on ferme la fenêtre (pas avec le projet). La chaîne hébergée n'est pas concernée. Une modification d'automation par le DAW compte aussi comme un pas.
 - VST3 installés hors du dossier standard : Courbes cherche aussi dans le dossier choisi dans le Droz Software Center et dans les dossiers ajoutés à la main (menu d'un emplacement > Dossiers de recherche), retenus pour tous les projets. « Chercher à nouveau » relit les dossiers après une installation. Les appareils natifs du DAW (Bitwig, Ableton) ne sont pas des VST3 : ils n'apparaissent jamais.
@@ -90,6 +97,7 @@ Cosmogony qui publie, rien ne change. Voyant « orbites liees » dans l'en-tete,
 - Ancien « Droz Courbes.vst3 » encore installé à côté de « Droz Biocycles.vst3 » : même identifiant, le DAW peut en voir deux ; supprimer l'ancien.
 - Retirer un mapping : clic droit sur l'onglet de la courbe (« Retirer le mapping ») ou bouton « Retirer le mapping » de la carte Sortie CC ; la courbe garde sa forme et repasse en « Aucune cible : Map ». Grisé si la courbe n'a pas de cible.
 - Plugin hébergé chargé ou retiré pendant la lecture : la chaîne est échangée sans attendre côté audio ; au pire un bloc de silence.
+- Orbiter suivi qui disparaît (fermé, muet 2 s) : Biocycles reprend l'énergie de Cosmogony et son propre rythme d'évolution. Impact annoncé puis saut dans le morceau au-delà : la relance est oubliée.
 
 ## Qualite attendue
 

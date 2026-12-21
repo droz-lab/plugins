@@ -1,6 +1,7 @@
 // Tests du plugin entier (synchro hote, note-off, boucle, reproductibilite, rendu WAV d'ecoute).
 // Lances par ctest sous le nom drum-sequencer_plugin. Argument facultatif : dossier ou ecrire les WAV.
 #include "PluginProcessor.h"
+#include "Presets.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -644,6 +645,71 @@ void testBibliotheque()
     }
 }
 
+void testBibliothequeCourbes()
+{
+    // Motifs > Courbe : la courbe du DS revient a l'identique ; une courbe d'un autre plugin devient un dessin ;
+    // la pre-ecoute rend le pattern d'avant.
+    Banc b;
+    b.plugin->choisirStyle (3);
+    {
+        auto pr = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+        verifier (pr && ! droz::biblio::etiquette (*pr, droz::biblio::cle::style).empty()
+                      && ! droz::biblio::etiquette (*pr, droz::biblio::cle::energie).empty()
+                      && droz::biblio::etiquette (*pr, droz::biblio::cle::longueur) != "",
+                  "bibliotheque : etiquettes communes (style, energie, longueur)");
+    }
+    {
+        // Grille des scenes de Cosmogony : la memoire rangee est publiee (banque A = Galaxy 1)
+        b.plugin->rangerMemoire (3);
+        b.plugin->publierScenes();
+        droz::boson::Scenes zone;
+        auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+        verifier (zone.lire (b.plugin->instancePresence(), *m) && m->pleine (0, 3) && ! m->pleine (0, 4),
+                  "scenes : memoires publiees pour Cosmogony");
+        b.plugin->viderMemoire (3);
+    }
+    if (b.plugin->courbes().nb == 0)
+        b.plugin->ajouterCourbe();
+    verifier (b.plugin->courbes().nb > 0, "courbes : au moins une courbe");
+    b.plugin->courbeVisee = 0;
+    const auto avant = b.plugin->courbes().c[0];
+    auto p = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::courbe);
+    verifier (p.has_value() && p->format == droz::biblio::format::courbe, "courbes : preset ecrit");
+    droz::courbes::Courbe neutre;
+    double longueur = 0.0;
+    verifier (p && droz::biblio::lireCourbe (p->contenu, neutre, longueur) && neutre.taille() > 0 && longueur > 0.0,
+              "courbes : format neutre lisible (Biocycles)");
+    b.plugin->courbeAuDe (0);
+    if (p)
+        ds_presets::charger (*b.plugin, *p);
+    const auto apres = b.plugin->courbes().c[0];
+    verifier (std::memcmp (&avant, &apres, sizeof (avant)) == 0, "courbes : la courbe revient a l'identique");
+
+    droz::biblio::Preset autre;
+    autre.format = droz::biblio::format::courbe;
+    droz::courbes::Courbe c;
+    c.ajouter (0.0f, 0.0f);
+    c.ajouter (0.5f, 1.0f);
+    autre.contenu = droz::biblio::ecrireCourbe (c, 16.0);
+    ds_presets::charger (*b.plugin, autre);
+    verifier (b.plugin->courbes().c[0].forme == dds::courbes::dessin && b.plugin->courbes().c[0].nbPts > 0,
+              "courbes : une courbe de Biocycles devient un dessin");
+
+    const auto pattern = b.plugin->presetPattern();
+    auto pe = droz::ui::presets::preecoute (*b.plugin, [&b] (const droz::biblio::Preset& x) { ds_presets::charger (*b.plugin, x); });
+    auto rythme = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+    b.plugin->choisirStyle (9);
+    auto autreRythme = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+    b.plugin->chargerPresetPattern (pattern);
+    const auto ref = b.plugin->presetPattern();
+    if (autreRythme)
+        pe (*autreRythme);
+    verifier (b.plugin->presetPattern() != ref, "pre-ecoute : le preset joue");
+    pe (std::nullopt);
+    verifier (b.plugin->presetPattern() == ref, "pre-ecoute : le pattern d'avant revient");
+    juce::ignoreUnused (rythme);
+}
+
 void testPistesAjoutees()
 {
     // Pistes libres : jouees telles qu'ecrites, coupables, retirables, gardees dans l'etat et exportees.
@@ -1091,6 +1157,34 @@ void testCosmogony()
         lj.publier (j);
         s.plugin->synchroniser();
         verifier (std::abs (val ("densite") - 20.0f) < 0.6f, "densite des bus batterie verrouilles", juce::String (val ("densite")));
+        // 0.19 : effets FX1 a FX8 (FX1 Freeze, FX2 Half-time, FX5 Coupe hats par defaut) et mode Entrer
+        {
+            const float vit0 = val ("vitesse");
+            j.effets = 0b10011; // FX1, FX2, FX5
+            j.busEntre = 2;     // bus 3 = hats
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (val ("freeze") > 0.5f && static_cast<int> (val ("vitesse")) == 0 && s.plugin->groupeMuet (1),
+                      "effets de Cosmogony : freeze, half-time, hats coupes");
+            verifier (s.plugin->groupeEntreCosmo.load() == 1, "mode Entrer : groupe hats vise");
+            j.effets = 0;
+            j.busEntre = droz::boson::aucunRang;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (val ("freeze") < 0.5f && val ("vitesse") == vit0 && ! s.plugin->groupeMuet (1) && s.plugin->groupeEntreCosmo.load() == -1,
+                      "effets eteints : tout revient comme avant");
+            s.plugin->basculerMuetGroupe (2); // percus coupees a la main
+            s.plugin->actionsEffets[0] = (uint8_t) PluginProcessor::ActionEffet::coupePercus;
+            j.effets = 1;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            j.effets = 0;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (s.plugin->groupeMuet (2), "une coupure mise a la main reste apres l'effet");
+            s.plugin->basculerMuetGroupe (2);
+            s.plugin->actionsEffets[0] = (uint8_t) PluginProcessor::ActionEffet::freeze;
+        }
         Banc sans;
         sans.plugin->jeuCosmogony = false;
         sans.plugin->synchroniser();
@@ -1185,6 +1279,7 @@ int main (int argc, char** argv)
     testHauteur();
     testCourbes();
     testBibliotheque();
+    testBibliothequeCourbes();
     testPistesAjoutees();
     testBanques();
     testConditions();

@@ -4,6 +4,7 @@
 //   Reglages > Jeu        : energie, variation, swing, humain, fills et variations (types et dosage), evolution, freeze
 //   Reglages > Trajectoire : arc, drop (montee, respiration, intensite)
 //   Reglages > Regles     : Mes regles
+//   Motifs  > Courbe      : la carte de courbe touchee en dernier (neutre : points sur 4 mesures ; la courbe du DS en extension)
 //   Sons    > Fiche son   : les notes et la sortie de hauteur des pistes
 //   Kits    : tout a la fois (les presets ci-dessus, cites)
 // Fil de l'interface seulement.
@@ -12,6 +13,8 @@
 #include "PluginProcessor.h"
 
 #include <droz/bibliotheque_ui.h>
+
+#include <cstring>
 
 namespace ds_presets
 {
@@ -70,6 +73,28 @@ inline juce::String texteParam (PluginProcessor& proc, const char* id)
     return {};
 }
 
+/** Etiquettes communes : style, energie (la densite), longueur en mesures. */
+inline bi::Auto autoDe (PluginProcessor& proc, const std::string& sc)
+{
+    bi::Auto a;
+    a.style = texteParam (proc, "style").toStdString();
+    if (auto* d = proc.apvts.getParameter ("densite"))
+        a.energie = d->getValue();
+    if (sc == bi::sc::rythme || sc == bi::sc::kit)
+    {
+        const auto r = proc.rythmeNeutre();
+        size_t pas = 0;
+        for (const auto& t : r.pistes)
+            pas = std::max (pas, t.velocites.size());
+        a.mesures = juce::jmax (1, (int) pas / juce::jmax (1, r.pasParTemps * r.tempsParMesure));
+    }
+    else if (sc == bi::sc::courbe)
+        a.mesures = 4;
+    if (sc == bi::sc::fiche)
+        a.energie = -1.0f;
+    return a;
+}
+
 inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::string& sc)
 {
     bi::Preset p;
@@ -82,7 +107,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.type = bi::Type::motifs;
         p.format = bi::format::rythme;
         p.contenu = bi::avecExtension (bi::ecrireRythme (proc.rythmeNeutre()), plugin, proc.presetPattern());
-        p.etiquettes = { style.toLowerCase().toStdString(), texteParam (proc, "mesure").toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         p.nom = style.toStdString();
         return p;
     }
@@ -92,7 +117,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.format = formatJeu;
         p.contenu = droz::ui::presets::ecrireParams (proc.apvts, existants (proc, idsJeu()));
         p.nom = ("Jeu " + style).toStdString();
-        p.etiquettes = { style.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     if (sc == bi::sc::trajectoire)
@@ -111,6 +136,34 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.nom = "Mes r\xc3\xa8gles";
         return p;
     }
+    if (sc == bi::sc::courbe)
+    {
+        // La courbe visee, echantillonnee sur le cycle (format neutre, lisible par Biocycles et Orbiter) ; la courbe
+        // du DS elle-meme voyage en extension (forme, cible, parametre, graine) et revient a l'identique ici.
+        const int i = juce::jlimit (0, juce::jmax (0, proc.courbes().nb - 1), proc.courbeVisee);
+        if (proc.courbes().nb == 0)
+            return std::nullopt;
+        const auto v = proc.echantillonCourbe (i);
+        if (v.empty())
+            return std::nullopt;
+        droz::courbes::Courbe c;
+        for (size_t k = 0; k < v.size(); ++k)
+            c.ajouter ((float) k / (float) v.size(), v[k], 0.0f, droz::courbes::Segment::marche);
+        c.trier();
+        const auto& dc = proc.courbes().c[i];
+        const int N = juce::jmax (1, (int) v.size() / 4); // pas par mesure
+        const double longueur = 4.0 * (double) N / (double) juce::jmax (1, dds::pasParTemps (N)); // 4 mesures, en temps
+        p.type = bi::Type::motifs;
+        p.format = bi::format::courbe;
+        p.contenu = bi::avecExtension (bi::ecrireCourbe (c, longueur), plugin, droz::ui::presets::base64 (&dc, sizeof (dc)));
+        const auto par = juce::String::fromUTF8 (dds::courbes::NOMS_PARAM[juce::jlimit (0, (int) dds::courbes::nbParams - 1, (int) dc.par)]);
+        const auto cible = dc.cible < dds::courbes::nbGroupes ? juce::String::fromUTF8 (dds::courbes::NOMS_GROUPE[dc.cible])
+                                                              : juce::String::fromUTF8 ("Piste ") + juce::String (dc.cible - dds::courbes::ciblePiste + 1);
+        p.nom = (par + " \xc2\xb7 " + cible).toStdString();
+        p.etiquettes = { par.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
+        return p;
+    }
     if (sc == bi::sc::fiche)
     {
         p.type = bi::Type::sons;
@@ -118,6 +171,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.contenu = proc.presetSons();
         p.nom = "Notes des pistes";
         p.etiquettes = { "notes" };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     if (sc == bi::sc::kit)
@@ -135,7 +189,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         p.format = formatKit;
         p.contenu = bi::ecrireKit (k);
         p.nom = style.toStdString();
-        p.etiquettes = { style.toLowerCase().toStdString() };
+        bi::etiqueterAuto (p, autoDe (proc, sc));
         return p;
     }
     return std::nullopt;
@@ -162,6 +216,35 @@ inline juce::String charger (PluginProcessor& proc, const bi::Preset& p)
     {
         proc.reglerRegles ((uint32_t) droz::ui::presets::valeur (p.contenu, "regles").getLargeIntValue());
         return juce::String::fromUTF8 ("Règles : ") + nom;
+    }
+    if (p.format == bi::format::courbe)
+    {
+        const int i = juce::jmax (0, proc.courbeVisee);
+        dds::Courbe dc;
+        const auto blob = droz::ui::presets::debase64 (bi::lireExtension (p.contenu, plugin));
+        if (blob.getSize() == sizeof (dds::Courbe))
+            std::memcpy (&dc, blob.getData(), sizeof (dc));
+        else
+        {
+            // Une courbe d'un autre plugin (Biocycles...) : elle devient un dessin sur le cycle de la courbe visee
+            droz::courbes::Courbe c;
+            double longueur = 16.0;
+            if (! bi::lireCourbe (p.contenu, c, longueur) || c.taille() == 0)
+                return juce::String::fromUTF8 ("Courbe illisible : rien n'a changé.");
+            if (i < proc.courbes().nb)
+                dc = proc.courbes().c[i];
+            else
+                dc = dds::courbes::nouvelle (dds::courbes::filtre, dds::courbes::gTout, 1);
+            const auto v = proc.echantillonCourbe (juce::jmin (i, proc.courbes().nb - 1));
+            const int nb = juce::jlimit (16, 4 * dds::maxPas, v.empty() ? 64 : (int) v.size());
+            for (int k = 0; k < nb; ++k)
+                dc.pts[k] = c.valeur ((float) k / (float) nb);
+            dc.nbPts = (uint8_t) nb;
+            dc.forme = dds::courbes::dessin;
+        }
+        if (! proc.poserCourbe (i, dc))
+            return juce::String::fromUTF8 ("Déjà 6 courbes : choisis-en une à remplacer.");
+        return juce::String::fromUTF8 ("Courbe ") + juce::String (juce::jmin (i, proc.courbes().nb - 1) + 1) + " : " + nom;
     }
     if (p.format == formatSons)
     {
@@ -201,14 +284,15 @@ inline droz::ui::Bibliotheque::Client client (PluginProcessor& proc, std::functi
 {
     droz::ui::Bibliotheque::Client c;
     c.plugin = plugin;
-    c.formatsLus = { bi::format::rythme, formatJeu, formatTrajectoire, formatRegles, formatSons, formatKit };
-    c.sousCatsEcrites = { bi::sc::rythme, bi::sc::jeu, bi::sc::trajectoire, bi::sc::regles, bi::sc::fiche, bi::sc::kit };
+    c.formatsLus = { bi::format::rythme, bi::format::courbe, formatJeu, formatTrajectoire, formatRegles, formatSons, formatKit };
+    c.sousCatsEcrites = { bi::sc::rythme, bi::sc::courbe, bi::sc::jeu, bi::sc::trajectoire, bi::sc::regles, bi::sc::fiche, bi::sc::kit };
     c.fabriquer = [&proc] (const std::string& sc) { return fabriquer (proc, sc); };
     c.charger = [&proc, message] (const bi::Preset& p) {
         const auto m = charger (proc, p);
         if (message)
             message (m);
     };
+    c.preecouter = droz::ui::presets::preecoute (proc, [&proc] (const bi::Preset& p) { charger (proc, p); });
     c.cadenasChange = [&proc] (const bi::Cadenas& k) { proc.cadenas = k; };
     return c;
 }

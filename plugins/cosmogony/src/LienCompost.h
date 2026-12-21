@@ -29,6 +29,9 @@ struct Proposition
     std::vector<std::string> chiffrages;      // un par case, tels que le moteur les ecrit
     double part = 0.0;                        // part du style, 0..1
     uint32_t familles = 0;                    // bit k = famille de fonctions k (cadence, andalouse...)
+    // Grille de la bibliotheque de presets (Motifs > Harmonie) : vide pour le catalogue de Compost
+    std::string id, nom, etiquettes;          // etiquettes separees par ", "
+    int etoiles = 0;
 };
 
 struct Bibliotheque

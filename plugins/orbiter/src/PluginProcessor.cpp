@@ -84,6 +84,8 @@ struct PluginProcessor::Atelier final : public juce::Thread
         while (! threadShouldExit())
         {
             owner.travailler();
+            owner.entretenirLien();
+            owner.publierScenes();
             wait (20);
         }
     }
@@ -191,8 +193,10 @@ PluginProcessor::PluginProcessor()
 
 PluginProcessor::~PluginProcessor()
 {
+    atelier->stopThread (2000); // avant de quitter les zones : l'atelier y publie
+    scenesBoson->quitter (instance);
+    liens.quitter (instance);
     pistes.quitter (instance);
-    atelier->stopThread (2000);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -400,6 +404,13 @@ PluginProcessor::Memoire PluginProcessor::capturer() const
     m.sel = pSel->load() > 0.5f;
     m.selCc = (int) pSelCc->load();
     m.selVal = (int) pSelVal->load();
+    bool fixe = false;
+    {
+        const juce::ScopedLock li (verrouIdee);
+        fixe = ideeFixeActive;
+    }
+    if (fixe)
+        m.phrase = presetPhrase();
     return m;
 }
 
@@ -417,6 +428,8 @@ void PluginProcessor::appliquerMemoire (const Memoire& m)
         regler ("moteur", (float) m.moteur);
         graine = m.graine;
         mutation = m.mutation;
+        if (! m.phrase.empty())
+            chargerPresetPhrase (m.phrase); // la phrase de la bibliotheque revient telle quelle
     }
     if (! cadenas.reglages)
     {
@@ -495,11 +508,41 @@ void PluginProcessor::envoyerPc (juce::MidiBuffer& midi, int position, int canal
 }
 
 //==============================================================================
+// 0.5 : lien avec le Biocycles de la meme piste (atelier). Orbiter tient sa case de la zone Liens : son energie, sa
+// grille, ses drops ; Biocycles l'y retrouve par le nom de piste et y signe. Signe de Biocycles recent = lie.
+void PluginProcessor::entretenirLien() noexcept
+{
+    namespace bo = droz::boson;
+    const uint64_t ms = maintenantMs();
+    if (caseLien == nullptr || caseLien->meneur.load() != (instance & 0xffffffffffffull))
+        caseLien = liens.prendre (instance, ms);
+    if (caseLien == nullptr)
+    {
+        biocyclesLie = false;
+        return;
+    }
+    auto& c = *caseLien;
+    c.energie.store (juce::jlimit (0.0f, 1.0f, energieLien.load()));
+    c.cycleNoires.store (cycleLien.load());
+    const double impact = impactLien.load();
+    if (impact >= 0.0 && impact != impactSigne)
+    {
+        c.impactNoires.store (impact);
+        c.numeroImpact.fetch_add (1);
+    }
+    impactSigne = impact;
+    c.phaseDrop.store ((uint32_t) dropLien.load());
+    c.vuMeneurMs.store (ms, std::memory_order_release);
+    biocyclesLie = c.suiveur.load() != 0 && bo::vivant (c.vuSuiveurMs.load(), ms);
+}
+
+//==============================================================================
 // Courbes CC
 void PluginProcessor::jouerCourbes (int position, double positionNoires, bool lecture) noexcept
 {
     const int canal = (int) pCanal->load();
-    const int visibles = juce::jlimit (0, nbCourbes, courbesVisibles.load());
+    // 0.5 : un Biocycles lie sur la piste fait les courbes ; celles d'Orbiter se taisent (sauf si on les garde)
+    const int visibles = courbesCoupees() ? 0 : juce::jlimit (0, nbCourbes, courbesVisibles.load());
     for (int c = 0; c < nbCourbes; ++c)
     {
         const auto& p = pCourbes[(size_t) c];
@@ -745,7 +788,47 @@ void PluginProcessor::travailler()
         kg = mel (kg, dg.septiemes);
         kg = mel (kg, dg.surprise);
         kg = mel (kg, dg.graine);
-        if (kg != cleGrille)
+        // Grille de la bibliotheque (Presets.cpp) : elle joue tant que Generer n'a pas tire une nouvelle grille ;
+        // la tonique et la gamme d'Orbiter s'y appliquent (elle est en degres).
+        bool imposee = false;
+        std::vector<droz::boson::Accord> copie;
+        {
+            const juce::ScopedLock li (verrouIdee);
+            if (grilleImposeeNeuve)
+            {
+                grilleImposeeNeuve = false;
+                grilleImposeeActive = true;
+                graineImposee = dg.graine;
+                cleGrille = 0;
+            }
+            if (grilleImposeeActive && dg.graine != graineImposee)
+                grilleImposeeActive = false;
+            imposee = grilleImposeeActive;
+            if (imposee)
+                copie = grilleImposee;
+        }
+        if (imposee)
+        {
+            uint64_t ki = 0x9E3779B97F4A7C15ull;
+            ki = mel (ki, dg.tonique);
+            ki = mel (ki, dg.rangGamme);
+            ki = fnv (ki, copie.data(), copie.size() * sizeof (droz::boson::Accord));
+            if (ki != cleGrille)
+            {
+                auto e = std::make_unique<droz::boson::Etat>();
+                auto jg = std::make_unique<droz::boson::Jeu>();
+                e->tonique = (int8_t) dg.tonique;
+                e->nbPas = (uint8_t) std::min<size_t> (copie.size(), (size_t) droz::boson::maxPas);
+                for (size_t i = 0; i < e->nbPas; ++i)
+                    e->grille[i] = copie[i];
+                jg->numero = 1;
+                jg->gamme = (uint8_t) juce::jlimit (0, droz::boson::nbGammes - 1, dg.rangGamme);
+                grilleAutonome = gen::harmonieDe (*e, jg.get());
+                grilleAutonome.deCosmogony = false;
+                cleGrille = ki;
+            }
+        }
+        else if (kg != cleGrille)
         {
             gen::Harmonie hg;
             std::string erreur;
@@ -778,6 +861,10 @@ void PluginProcessor::travailler()
     else if (relie && source == 1)
         energie = etat.energie;
     const auto drop = relie ? etat.drop : droz::boson::PhaseDrop::aucun;
+    // 0.5 : ce que le Biocycles de la piste suit
+    energieLien = energie;
+    dropLien = (int) drop;
+    impactLien = drop != droz::boson::PhaseDrop::aucun ? etat.mesureImpact : -1.0;
     const int styleCompost = jeuOk && jeuBoson.styleCompost != droz::boson::aucunRang ? (int) jeuBoson.styleCompost : -1;
     // Style : celui choisi ici ; sinon (Suit Cosmogony) le style du live publie par Cosmogony, traduit
     gen::Style styleJoue = style;
@@ -788,6 +875,7 @@ void PluginProcessor::travailler()
     styleVue = (int) styleJoue;
 
     // Idee : recomposee seulement si ce qui l'ecrit change (une nouvelle grille la re-realise, sans la recomposer)
+    cycleLien = (float) harmonie.cycle;
     const int mesures = std::max (1, (int) std::ceil (harmonie.cycle / 4.0 - 1.0e-9));
     uint64_t k = 0xCBF29CE484222325ull;
     k = mel (k, (int) role);
@@ -989,6 +1077,33 @@ void PluginProcessor::updateTrackProperties (const TrackProperties& p)
         nomPiste = p.name.value_or (juce::String());
     }
     poserNomPiste();
+}
+
+void PluginProcessor::publierScenes (bool forcer)
+{
+    // Grille des scenes de Cosmogony : les memoires (16 Galaxies x 16 cases), une fois par seconde.
+    const auto ms = (uint64_t) juce::Time::getMillisecondCounter();
+    if (! forcer && ms < scenesMs + 1000 && ms >= scenesMs)
+        return;
+    scenesMs = ms;
+    auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+    const auto roles = apvts.getParameter ("role")->getAllValueStrings();
+    Memoire x;
+    for (int g = 0; g < nbGalaxies; ++g)
+        for (int c = 0; c < nbCasesMemoire; ++c)
+        {
+            const int i = g * nbCasesMemoire + c;
+            if (! estPleine (i) || ! lireMemoire (i, x))
+                continue;
+            auto nom = juce::isPositiveAndBelow (x.role, roles.size()) ? roles[x.role] : juce::String ("Orbiter");
+            if (! x.phrase.empty())
+                nom << " *";
+            m->poser (g, c, true, nom.toRawUTF8());
+        }
+    m->galaxie = (int8_t) juce::jlimit (0, nbGalaxies - 1, galaxie.load());
+    const int j = caseJouee.load();
+    m->caseActive = (int8_t) (j >= 0 && j / nbCasesMemoire == m->galaxie ? j % nbCasesMemoire : -1);
+    scenesBoson->publier (instance, droz::boson::Source::orbiter, *m, ms);
 }
 
 void PluginProcessor::poserNomPiste()
@@ -1403,6 +1518,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("page", pageAffichee.load(), nullptr);
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
+    state.setProperty ("garder_courbes", garderCourbes.load(), nullptr);
     state.setProperty ("case_choisie", caseChoisie.load(), nullptr);
     state.setProperty ("graine_grille", juce::String::toHexString ((juce::int64) graineGrille.load()), nullptr);
     state.setProperty ("piano_gamme", pianoGamme.load(), nullptr);
@@ -1430,6 +1546,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         t.setProperty ("sel", m.sel, nullptr);
         t.setProperty ("sel_cc", m.selCc, nullptr);
         t.setProperty ("sel_val", m.selVal, nullptr);
+        if (! m.phrase.empty())
+            t.setProperty ("phrase", juce::String::fromUTF8 (m.phrase.c_str()), nullptr);
         mems.appendChild (t, nullptr);
     }
     state.appendChild (mems, nullptr);
@@ -1472,6 +1590,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
     courbesVisibles = juce::jlimit (4, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
+    garderCourbes = static_cast<bool> (state.getProperty ("garder_courbes", false));
     caseChoisie = juce::jlimit (0, nbCasesMemoire - 1, static_cast<int> (state.getProperty ("case_choisie", 0)));
     const auto gg = state.getProperty ("graine_grille", juce::String()).toString();
     if (gg.isNotEmpty())
@@ -1502,6 +1621,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         m.sel = (bool) t.getProperty ("sel", false);
         m.selCc = juce::jlimit (0, 127, (int) t.getProperty ("sel_cc", 20));
         m.selVal = juce::jlimit (0, 127, (int) t.getProperty ("sel_val", 0));
+        m.phrase = t.getProperty ("phrase", "").toString().toStdString();
         ecrireMemoire (i, m);
     }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);

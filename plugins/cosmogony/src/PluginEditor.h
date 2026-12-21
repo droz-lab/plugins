@@ -4,8 +4,10 @@
 
 #include "PluginProcessor.h"
 
+#include <droz/boson2.h>
 #include <droz/bouton_drop.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
 #include <droz/ui.h>
 
 #include "LienCompost.h"
@@ -141,6 +143,77 @@ private:
     bool toutVoir = false; // faux : le deroule (sommaire par partie) ; vrai : le journal brut
 };
 
+/** Les pistes du live (Boson v2, jusqu'a 32 generateurs, au-dela des 8 bus). Une ligne par piste : nom de la piste,
+    role, bus ; energie, densite, complexite, symetrie propres (les toucher verrouille la piste, V les rend au bus) ;
+    M coupe, S solo, F fige, R regenere. */
+class PanneauPistes final : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit PanneauPistes (droz::boson::v2::Live& l) : live (l) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override { glisse = -1; }
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override { repaint(); }
+    juce::String getTooltip() override;
+    /** Relit la liste (fil de l'interface, quelques fois par seconde). Rend le nombre de pistes. */
+    int rafraichir (uint64_t maintenantMs);
+    int nombre() const noexcept { return nb; }
+    std::function<void()> fermer;
+    // pour les tests
+    const droz::boson::v2::VuePiste& vue (int i) const noexcept { return vues[(size_t) i]; }
+    void toucher (int ligne, int colonne, float valeur); // colonne 0-3 : energie, densite, complexite, symetrie
+    void basculer (int ligne, int bouton);                // 0 V, 1 M, 2 S, 3 F, 4 R
+
+private:
+    droz::boson::v2::Live& live;
+    std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues {};
+    int nb = 0;
+    int glisse = -1, glisseLigne = -1;
+    static constexpr int haut = 64;
+    /** 30 px par ligne, resserre pour que 32 pistes tiennent sans defilement. */
+    int hautLigne() const noexcept { return nb <= 0 ? 30 : juce::jlimit (18, 30, (getHeight() - haut - 32) / nb); }
+    juce::Rectangle<int> zoneLigne (int i) const { return { 14, haut + i * hautLigne(), getWidth() - 28, hautLigne() - 2 }; }
+    juce::Rectangle<int> zoneBarre (int i, int c) const { return zoneLigne (i).withX (300 + c * 92).withWidth (84).reduced (0, hautLigne() > 24 ? 7 : 3); }
+    juce::Rectangle<int> zoneBouton (int i, int b) const { return zoneLigne (i).withX (676 + b * 30).withWidth (26).reduced (0, hautLigne() > 24 ? 4 : 1); }
+    juce::Rectangle<int> zoneFermer() const { return { getWidth() - 14 - 80, 8, 80, 26 }; }
+    float& valeur (droz::boson::v2::Pilotage& p, int c) noexcept;
+    void ecrire (int ligne);
+};
+
+/** La grille de scenes unique (21/12) : une ligne par plugin qui ecoute (ses memoires publiees dans droz/scenes.h),
+    une colonne par case de la Galaxy courante. Clic sur une case : la scene est rappelee partout, a la quantification. */
+class PanneauScenes final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    struct Ligne
+    {
+        juce::String nom;
+        droz::boson::Source source = droz::boson::Source::inconnue;
+        bool publie = false; // faux : plugin trop ancien pour publier ses memoires
+        std::shared_ptr<droz::boson::MemoiresPubliees> m;
+    };
+    explicit PanneauScenes (PluginProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void rafraichir (std::vector<Ligne> l);
+    std::function<void()> fermer;
+
+    /** Ligne et colonne sous un point (-1 hors de la grille ; ligne 0 = Cosmogony). */
+    std::pair<int, int> caseSous (juce::Point<int>) const;
+
+private:
+    juce::Rectangle<int> zoneGrille() const;
+    PluginProcessor& processor;
+    Bouton fermerB;
+    std::vector<Ligne> lignes;
+    int survol = -1;
+};
+
 /** La bibliotheque de progressions (bouton Choisir), comme la banque de Compost : celles du style, de la plus commune
     a la plus rare, avec leurs familles de fonctions. Filtres : famille, recherche d'accords. Clic : dans la grille qui
     joue ; double-clic : dans la grille et fermer. */
@@ -156,6 +229,13 @@ public:
     std::function<void()> fermer;
     std::function<void (const cosmo::compostlien::Proposition&)> choisir;
     void montrer (cosmo::compostlien::Bibliotheque b); // la liste calculee (aussi pour les tests)
+    /** Source de la liste : le catalogue de Compost ou les grilles de la bibliotheque de presets (Motifs > Harmonie). */
+    enum class Source { compost = 0, mesGrilles = 1 };
+    void voirSource (Source s);
+    Source source() const noexcept { return sourceVue; }
+    int nbVisibles() const noexcept { return (int) visibles.size(); }
+    /** Garde la grille qui joue dans la bibliotheque de presets (Motifs > Harmonie). Vrai si elle est enregistree. */
+    bool garderGrille();
 
 private:
     int getNumRows() override { return (int) visibles.size(); }
@@ -164,14 +244,19 @@ private:
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
     void filtrer();
     PluginProcessor& processor;
-    Bouton fermerB;
-    juce::ComboBox famille;
+    Bouton fermerB, garderB;
+    juce::ComboBox sourceMenu, famille;
     juce::TextEditor recherche;
     juce::ListBox boite { "progressions", this };
     cosmo::compostlien::Bibliotheque biblio;
     std::vector<int> visibles;
     juce::String titre, message;
     int modeVu = 0, demande = 0;
+    Source sourceVue = Source::compost;
+    bool calculEnCours = false;
+    cosmo::compostlien::Bibliotheque catalogue; // garde la liste de Compost pendant qu'on regarde ses grilles
+    juce::String titreCompost;
+    void lireMesGrilles();
     std::shared_ptr<std::atomic<bool>> vivant = std::make_shared<std::atomic<bool>> (true);
 };
 
@@ -268,7 +353,9 @@ public:
     ~Contenu() override;
     void rafraichirMaintenant() { timerCallback(); } // tests et captures : un tic de l'interface tout de suite
     cosmoui::PanneauChoisir& bibliotheque() noexcept { return panneauChoisir; }
+    cosmoui::PanneauPistes& pistesVue() noexcept { return panneauPistes; }
     cosmoui::PanneauJournal& journalVue() noexcept { return panneauJournal; }
+    cosmoui::PanneauScenes& scenesVue() noexcept { rafraichirScenes(); return panneauScenes; }
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -279,7 +366,7 @@ private:
 
     // Barre du haut
     cosmoui::Cases quantif;
-    Bouton liveB, ecoutentB, journalB, annulerToutB, refaireB;
+    Bouton liveB, ecoutentB, pistesB, journalB, annulerToutB, refaireB;
     droz::ui::FenetreBibliotheque presetsDroz; // bibliotheque de presets commune (Harmonie, Trajectoire, Jeu)
     void ouvrirBibliotheque();
     droz::boson::Lien bosonUI;
@@ -354,6 +441,13 @@ private:
     juce::TextEditor nomPartie;
     Bouton lancerPartie;
     cosmoui::PanneauJournal panneauJournal;
+    cosmoui::PanneauScenes panneauScenes;
+    std::unique_ptr<droz::boson::Scenes> scenesZone = std::make_unique<droz::boson::Scenes>(); // memoires publiees par les ecouteurs
+    Bouton scenesB;
+    void rafraichirScenes();
+    droz::boson::v2::Live live2; // Boson v2 : pistes du live au-dela des 8 bus
+    cosmoui::PanneauPistes panneauPistes { live2 };
+    uint32_t tickPistes = 0;
     cosmoui::PanneauChoisir panneauChoisir;
     droz::boson::Pistes pistes; // noms des pistes des plugins qui ecoutent (Qui ecoute)
 

@@ -24,7 +24,7 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   percs.h, acid.h (corpus de 24 motifs, statistiques seulement), rare.h. Transitions : compost::composerFx tel quel (pas
   de modification du moteur de Compost). Nouveau dans la table : CC par attaque (ccA/ccB), hauteur fixe, notes sans
   hauteur (rafale de CC), groupe (objet d'ear candy) ; drop joué à part (tableDrop, date de l'impact de Boson).
-  Version 0.5.0 partagée avec le fil « lien Biocycles » : le premier qui fusionne garde 0.5.0.
+  Sortie en 0.6.0 (0.5.0 = lien Biocycles, 0.5.1 = presets). Go de Zomban le 21/12.
 
 ## Decisions et lecons
 
@@ -65,6 +65,17 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Pas fait ici : lien Biocycles (0.5, il faut que Biocycles lise les Pistes), 16 patterns (fil Presets), Choisir.
 - Lecon : un chiffrage de Compost se lit relatif au mode (bVI en mineur = VI bémol, pas V) : garder le degré écrit.
 
+## 0.5.0 (2026-12-21) : lien Biocycles
+- Demande de Zomban du 18/12, point 1 du récap du 20/12 (go). PR commun : zone partagée `DrozBosonLiens1`
+  (libs/droz_live liens.h) + `Pistes::chercher`. Orbiter est le meneur : l'atelier (`entretenirLien`, toutes les
+  20 ms) tient sa case (énergie jouée, `harmonie.cycle`, phase du drop, `etat.mesureImpact` numéroté). Biocycles
+  retrouve l'Orbiter de sa piste par le nom de piste et signe dans la case ; signe de moins de 2 s = `biocyclesLie`.
+- Lié : `jouerCourbes` n'envoie rien (sauf `garder_courbes`), onglet Courbes caché, bouton « Biocycles lié » (menu :
+  Garder les courbes d'Orbiter). Tests : 7 vérifications « lien » dans plugin_tests (l'atelier entretient aussi le lien
+  en parallèle : le test attend que l'état se pose).
+- Vu en passant : « sub : 0 notes » échoue environ 1 fois sur 25 dans plugin_tests (déjà là, graine tirée au hasard).
+- Pas fait : inscription dans Boson v2 (PR commun #280 du fil Cosmogony, à brancher après sa fusion).
+
 ## 0.4.1 (2026-12-18, fil presets)
 
 - Bibliothèque de presets commune (libs/droz_live bibliotheque.h, navigateur droz::ui::FenetreBibliotheque). src/Presets.h (ce
@@ -74,3 +85,19 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Banque de 16 patterns dans l'état (PATTERNS), cadenas dans `cadenas_bibliotheque`.
 - Pas fait : charger une grille de la bibliothèque (Motifs › Harmonie) dans la grille autonome ; une mémoire ne garde
   pas la phrase chargée (seulement sa graine) : passer par la banque de patterns.
+
+## 0.5.1 (2026-12-21, fil presets)
+
+- phraseNeutre() remplit le contexte (tonique transposée, masque, grille) ; contexteActuel() pour Client::contexte.
+- chargerPresetPhrase : sans fonctions, ou lecture gamme/fixe, rend la phrase (biblio::rendre) puis gen::enFonctions sur
+  l'harmonie qui joue. Une phrase sans fonctions n'est plus refusée (test mis à jour).
+- publierScenes() : appelée par l'atelier (1 fois par seconde), écrit les mémoires dans droz/scenes.h (PR commun #288).
+- Étiquettes : autoDe() (rôle, style, énergie si source Fixe, longueur, ton) remplace les étiquettes libres.
+
+## 0.4.2 (2026-12-20, fil presets)
+
+- Memoire::phrase (texte du preset Phrase) remplie par capturer() quand ideeFixeActive ; appliquerMemoire la recharge
+  (chargerPresetPhrase) si le cadenas M est ouvert ; gardée dans l'état (propriété "phrase" des M).
+- Grille imposée (Presets.cpp chargerGrille) : grilleImposee sous verrouIdee, appliquée dans travailler() à la place du
+  générateur tant que graineGrille ne change pas (Générer) ; harmonieDe sur un Etat construit (tonique, gamme du tiroir).
+- Pré-écoute : presets::preecoute (commun #273).

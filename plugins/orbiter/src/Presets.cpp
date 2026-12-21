@@ -83,13 +83,35 @@ bool lireIdee (const std::string& texte, gen::Idee& idee)
 }
 } // namespace
 
+namespace
+{
+std::vector<droz::boson::Accord> grilleDe (const gen::Harmonie& h)
+{
+    std::vector<droz::boson::Accord> g;
+    for (int i = 0; i < h.nbCases; ++i)
+    {
+        const auto& c = h.cases[(size_t) i];
+        auto a = c.accord;
+        a.duree = (uint16_t) juce::jlimit (1, 4096, (int) std::lround (c.duree * 4.0));
+        a.tenu = 0;
+        g.push_back (a);
+    }
+    return g;
+}
+} // namespace
+
 droz::biblio::Phrase PluginProcessor::phraseNeutre() const
 {
     droz::biblio::Phrase p;
     auto v = std::make_unique<Vue>();
     lireVue (*v);
     p.longueur = juce::jlimit (1, 1024, (int) std::lround (v->table.cycle * 4.0));
-    const int base = 60 + v->harmonie.tonique;
+    const int tonique = ((v->harmonie.tonique + v->harmonie.transposition) % 12 + 12) % 12;
+    const int base = 60 + tonique;
+    p.aContexte = true;
+    p.contexte.tonique = tonique;
+    p.contexte.masque = v->harmonie.masque != 0 ? v->harmonie.masque : (uint16_t) 0x0AB5;
+    p.contexte.grille = grilleDe (v->harmonie);
     for (int i = 0; i < v->table.nb; ++i)
     {
         const auto& n = v->table.notes[(size_t) i];
@@ -126,8 +148,38 @@ bool PluginProcessor::chargerPresetPhrase (const std::string& contenu)
 {
     droz::biblio::Phrase p;
     gen::Idee idee;
-    if (! droz::biblio::lirePhrase (contenu, p) || ! lireIdee (p.fonctions, idee))
+    if (! droz::biblio::lirePhrase (contenu, p))
         return false;
+    // La forme en fonctions d'Orbiter suit deja l'accord. Une phrase venue d'ailleurs (un .mid, un autre plugin), ou lue
+    // « suit la gamme » / « fixe » : on la rend dans l'harmonie qui joue, puis on la remet en fonctions sur cette grille.
+    if (p.fonctions.empty() || p.lecture != droz::biblio::Lecture::accord || ! lireIdee (p.fonctions, idee))
+    {
+        if (p.notes.empty())
+            return false;
+        auto v = std::make_unique<Vue>();
+        lireVue (*v);
+        const auto ctx = contexteActuel();
+        std::vector<gen::Note> notes;
+        for (const auto& n : droz::biblio::rendre (p, ctx, p.lecture))
+        {
+            gen::Note x;
+            x.debut = n.debut / 4.0;
+            x.fin = (n.debut + n.duree) / 4.0;
+            x.hauteur = (int16_t) juce::jlimit (0, 127, 60 + ctx.tonique + n.hauteur);
+            x.force = (uint8_t) juce::jlimit (1, 127, n.velocite);
+            notes.push_back (x);
+        }
+        idee = gen::Idee {};
+        idee.notes = gen::enFonctions (v->harmonie, notes);
+        idee.cycle = juce::jmax (1.0, p.longueur / 4.0);
+        if (p.fonctions.empty())
+        {
+            const juce::ScopedLock li (verrouIdee);
+            ideeFixe = std::move (idee);
+            ideeFixeNeuve = true;
+            return true;
+        }
+    }
     // Le role et ses reglages ecrivent l'idee : ils viennent avec elle. La graine aussi (Muter repart de la phrase).
     const auto ext = droz::biblio::lireExtension (contenu, cleOrbiter);
     droz::ui::presets::appliquerParams (apvts, ext);
@@ -197,4 +249,44 @@ bool PluginProcessor::patternPlein (int i) const
         return false;
     const juce::ScopedLock sl (verrouMemoires);
     return ! patterns[(size_t) i].empty();
+}
+
+//==============================================================================
+// Motifs > Harmonie
+bool PluginProcessor::chargerGrille (const std::vector<droz::boson::Accord>& grille)
+{
+    if (grille.empty())
+        return false;
+    {
+        const juce::ScopedLock li (verrouIdee);
+        grilleImposee = grille;
+        if (grilleImposee.size() > (size_t) droz::boson::maxPas)
+            grilleImposee.resize ((size_t) droz::boson::maxPas);
+        grilleImposeeNeuve = true;
+    }
+    if (auto* p = apvts.getParameter ("grille_source"))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (1.0f); // la grille d'Orbiter (autonome)
+        p->endChangeGesture();
+    }
+    return true;
+}
+
+std::vector<droz::boson::Accord> PluginProcessor::grilleActuelle() const
+{
+    auto v = std::make_unique<Vue>();
+    lireVue (*v);
+    return grilleDe (v->harmonie);
+}
+
+droz::biblio::Contexte PluginProcessor::contexteActuel() const
+{
+    auto v = std::make_unique<Vue>();
+    lireVue (*v);
+    droz::biblio::Contexte c;
+    c.tonique = ((v->harmonie.tonique + v->harmonie.transposition) % 12 + 12) % 12;
+    c.masque = v->harmonie.masque != 0 ? v->harmonie.masque : (uint16_t) 0x0AB5;
+    c.grille = grilleDe (v->harmonie);
+    return c;
 }
