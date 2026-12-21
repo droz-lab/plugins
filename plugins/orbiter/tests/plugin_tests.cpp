@@ -922,6 +922,47 @@ int main()
         g2.releaseResources();
     }
 
+    // 0.8 : la grille editee a la main devient la phrase jouee, et revient avec le projet
+    {
+        PluginProcessor e;
+        e.prepareToPlay (48000.0, 512);
+        regler (e, "role", 1.0f); // basse
+        regler (e, "vie", 0.0f);
+        regler (e, "octave", 1.0f);
+        e.composerMaintenant();
+        e.composerMaintenant();
+        auto ve = std::make_unique<PluginProcessor::Vue>();
+        e.lireVue (*ve);
+        std::vector<gen::Note> notes;
+        gen::Note n1; n1.debut = 0.0; n1.fin = 1.0; n1.hauteur = (int16_t) (57 + 12); n1.force = 100; // la2 + l'octave reglee
+        gen::Note n2; n2.debut = 2.5; n2.fin = 3.0; n2.hauteur = (int16_t) (64 + 12); n2.force = 100;
+        notes.push_back (n1);
+        notes.push_back (n2);
+        e.imposerNotes (notes, ve->harmonie, ve->table.cycle);
+        e.composerMaintenant();
+        e.composerMaintenant();
+        e.lireVue (*ve);
+        const auto trouve = [&] (const PluginProcessor::Vue& v, double debut, int hauteur) {
+            for (int i = 0; i < v.table.nb; ++i)
+                if (std::abs (v.table.notes[(size_t) i].debut - debut) < 1.0e-6 && v.table.notes[(size_t) i].hauteur == hauteur)
+                    return true;
+            return false;
+        };
+        verifier (trouve (*ve, 0.0, 69) && trouve (*ve, 2.5, 76), "edition : les notes posees a la main jouent (octave comprise)");
+        juce::MemoryBlock etat;
+        e.getStateInformation (etat);
+        PluginProcessor e2;
+        e2.prepareToPlay (48000.0, 512);
+        e2.setStateInformation (etat.getData(), (int) etat.getSize());
+        e2.composerMaintenant();
+        e2.composerMaintenant();
+        auto ve2 = std::make_unique<PluginProcessor::Vue>();
+        e2.lireVue (*ve2);
+        verifier (trouve (*ve2, 2.5, 76), "edition : la partie editee revient avec le projet");
+        e.releaseResources();
+        e2.releaseResources();
+    }
+
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
     return echecs == 0 ? 0 : 1;
 }
