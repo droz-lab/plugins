@@ -33,13 +33,13 @@ constexpr int tailleNom = 48;
 enum class Role : uint8_t
 {
     autre = 0, sub, basse, drone, pad, accords, arpege, lead, contrechant, acid, percsSynthe, earcandy, transitions,
-    batterie, courbes, nb
+    batterie, courbes, musicien, nb
 };
 
 inline const char* nomRole (Role r) noexcept
 {
     static const char* n[] = { "Autre", "Sub", "Basse", "Drone", "Pad", "Accords", "Arpège", "Lead", "Contrechant", "Acid",
-                               "Percs synthé", "Ear candy", "Transitions", "Batterie", "Courbes" };
+                               "Percs synthé", "Ear candy", "Transitions", "Batterie", "Courbes", "Musicien" };
     const int i = (int) r;
     return n[i < 0 || i >= (int) Role::nb ? 0 : i];
 }
@@ -57,7 +57,7 @@ inline uint8_t busDuRole (Role r) noexcept
         case Role::percsSynthe: return 3;
         case Role::earcandy: case Role::transitions: return 7;
         case Role::batterie: return 0;
-        case Role::autre: case Role::courbes: case Role::nb: break;
+        case Role::autre: case Role::courbes: case Role::musicien: case Role::nb: break;
     }
     return aucunRang;
 }

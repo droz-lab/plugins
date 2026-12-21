@@ -70,7 +70,7 @@ struct Etat
 static_assert (std::is_trivially_copyable_v<Etat>);
 
 /** Qui parle. */
-enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc, orbiter };
+enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc, orbiter, oreille };
 
 /** Ce qui arrive a une date precise (une frappe de kick pour la basse, un fill pour les transitions...). */
 /** geste : un reglage touche a la main dans un plugin Droz (pour le looper de Cosmogony, voir mappage.h). */
@@ -225,6 +225,7 @@ inline const char* nomSource (Source s) noexcept
         case Source::compost: return "Compost";
         case Source::touchosc: return "TouchOSC";
         case Source::orbiter: return "Orbiter";
+        case Source::oreille: return "Oreille";
         case Source::inconnue: break;
     }
     return "Plugin Droz";
