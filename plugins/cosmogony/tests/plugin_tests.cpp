@@ -584,7 +584,9 @@ int main()
             contenu->journalVue().setVisible (false);
 
             // 21/12 : grille des scenes (memoires publiees par les ecouteurs)
-            droz::boson::Scenes zone;
+            // Sur le tas : une zone Scenes garde une copie locale de 260 Ko (pile de 1 Mo sous Windows).
+            auto zonePtr = std::make_unique<droz::boson::Scenes>();
+            auto& zone = *zonePtr;
             auto m1 = std::make_unique<droz::boson::MemoiresPubliees>();
             const int gal = p.galaxieCourante();
             m1->poser (gal, 0, true, "Intro");
