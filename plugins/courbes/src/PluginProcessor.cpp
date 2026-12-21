@@ -2183,6 +2183,28 @@ void PluginProcessor::bougerMain (int t, float v)
         pSorties[static_cast<size_t> (t)]->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
 }
 
+void PluginProcessor::publierScenes()
+{
+    auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+    {
+        const juce::ScopedLock sl (verrouInterface);
+        for (int g = 0; g < nombreGalaxies; ++g)
+            for (int c = 0; c < nombreParties; ++c)
+            {
+                const auto& pa = partiesInterface[(size_t) (g * nombreParties + c)];
+                int n = 0;
+                for (const auto& x : pa.courbes)
+                    n += x.courbe.taille() > 0 ? 1 : 0;
+                const auto nom = juce::String (n) + (n > 1 ? " courbes" : " courbe");
+                m->poser (g, c, pa.valide, nom.toRawUTF8());
+            }
+    }
+    m->galaxie = (int8_t) juce::jlimit (0, nombreGalaxies - 1, galaxie.load());
+    const int p = getPartie();
+    m->caseActive = (int8_t) (p >= 0 && p < nombreParties ? p : -1);
+    scenesPubliees.zone->publier (instanceBoson, droz::boson::Source::biocycles, *m, (uint64_t) juce::Time::getMillisecondCounter());
+}
+
 void PluginProcessor::chercherOrbiter()
 {
     // 0.14 : l'Orbiter de la meme piste (meme nom de piste dans la zone Pistes) ; on signe dans sa case pour qu'il
@@ -2216,6 +2238,8 @@ void PluginProcessor::timerCallback()
         noterPourAnnuler();
 
     demandesDuFilAudio();
+    if (tictac % 10 == 0)
+        publierScenes();
     // Une partie appliquee par le fil audio (automation, bouton) : les copies de l'interface la suivent.
     const int vues = partiesAppliquees.load();
     if (vues == partiesVuesInterface)

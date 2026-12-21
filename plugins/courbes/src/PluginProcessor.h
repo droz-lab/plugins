@@ -4,6 +4,7 @@
 #include <droz/dsp.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
 #include <droz/liens.h>
 #include <droz/mappeur.h>
 
@@ -370,6 +371,19 @@ private:
         droz::boson::Pistes zone;
         uint64_t instance;
     } nomPiste { instanceBoson };
+    // Grille des scenes de Cosmogony (21/12) : les memoires publiees chaque seconde (minuteur). Liberees a la destruction.
+    struct ScenesPubliees
+    {
+        explicit ScenesPubliees (uint64_t i) : instance (i) {}
+        ~ScenesPubliees() { zone->quitter (instance); }
+        std::unique_ptr<droz::boson::Scenes> zone = std::make_unique<droz::boson::Scenes>();
+        uint64_t instance;
+    } scenesPubliees { instanceBoson };
+public:
+    /** Publie les memoires pour la grille des scenes de Cosmogony (fil de l'interface). */
+    void publierScenes();
+    uint64_t instancePresence() const noexcept { return instanceBoson; }
+private:
     droz::boson::Liens liens;                                  // 0.14 : l'Orbiter de la piste
     std::atomic<droz::boson::CaseLien*> lienOrbiter { nullptr }; // fil de l'interface -> fil audio
     uint32_t impactVu = 0;                                     // fil audio
