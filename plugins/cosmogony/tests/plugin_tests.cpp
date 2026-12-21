@@ -542,9 +542,14 @@ int main()
                     contenu->rafraichirMaintenant();
                 }
                 std::array<ec::VueMusicien, ec::maxMusiciens> vus {};
-                verifier (p.musiciensVus (vus) == 2 && p.musiciensActifs.load() >= 1, "Oreilles : deux musiciens vus");
+                int nosMusiciens = 0; // la zone est partagee : d'autres tests peuvent y publier en meme temps
+                for (int i = 0, n = p.musiciensVus (vus); i < n; ++i)
+                    nosMusiciens += vus[(size_t) i].instance == 0x11aa || vus[(size_t) i].instance == 0x22bb;
+                verifier (nosMusiciens == 2 && p.musiciensActifs.load() >= 1, "Oreilles : deux musiciens vus");
                 verifier (p.propositionVue[0].load() == 2 + 12, "Oreilles : propose re mineur apres 8 s");
                 p.validerProposition (0);
+                zone.quitter (0x11aa);
+                zone.quitter (0x22bb);
                 verifier (p.propositionArmee[0].load(), "Oreilles : validee, attend la mesure");
                 contenu->rafraichirMaintenant();
             }
