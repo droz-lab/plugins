@@ -112,6 +112,10 @@ private:
 
     VuePartie visuel { processor };
     droz::ui::VoyantBoson voyant;
+    // 0.5 : Biocycles lie sur la meme piste (visible seulement lie) ; son menu garde ou non les courbes d'Orbiter
+    juce::TextButton boutonBiocycles { juce::String::fromUTF8 ("Biocycles lié") };
+    bool courbesCachees = false;
+    void majLienBiocycles();
 
     // Onglets
     juce::TextButton ongletJeu { "Jeu" }, ongletCourbes { "Courbes" }, ongletMemoires { juce::String::fromUTF8 ("Mémoires") }, ongletSortie { "Sortie" };

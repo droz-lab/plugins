@@ -508,6 +508,7 @@ private:
     juce::TextButton sortiesAuto, boutonEcoAide, retirerMapping;
     juce::Label nomCosmogony;
     juce::ComboBox suitCosmogony; // Cosmogony : quelle energie ouvre les courbes
+    juce::ToggleButton suitOrbiterB; // 0.14 : suivre l'Orbiter de la meme piste
     void menuCourbe (int t);
     Reglette ecoDensite;
     juce::Label nomPas;
