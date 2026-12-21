@@ -121,3 +121,8 @@
 - 0.4.1 (2026-12-18) : bibliotheque de presets commune (PR commun #265). Menu du live : Bibliotheque de presets
   (Harmonie = grille affichee, Trajectoire, Jeu) et Emporter (lit tous les fichiers du live, cherche les @id, copie).
   Pas de bouton en facade ; plus tard, « mes presets » dans Choisir.
+- 0.5.0 (2026-12-21, point 4 du recap du 20/12) : Choisir lit Mes grilles (droz::biblio::chercher Motifs > Harmonie,
+  inclureATrier) + Garder (cosmo_presets::fabriquer + enregistrer) ; etiquette « aucun » retiree. Boson v2 (PR commun
+  #280, droz/boson2.h) : panneau Pistes (editeur, v2::Live, relu 2 fois/s) et publierParties (fil audio, seulement quand
+  le tableau change). Le DS lit effets et mode Entrer : PR 279 (DS 0.19.0). Looper audio et Oreille : proposition a
+  Zomban avant le code. Pre-ecoute des presets : ligne du fil Presets a ajouter dans client() apres la fusion de #273.

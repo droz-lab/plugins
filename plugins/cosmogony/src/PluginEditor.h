@@ -4,6 +4,7 @@
 
 #include "PluginProcessor.h"
 
+#include <droz/boson2.h>
 #include <droz/bouton_drop.h>
 #include <droz/pistes.h>
 #include <droz/ui.h>
@@ -139,6 +140,45 @@ private:
     Bouton vueDeroule, vueTout, copier, vider, fermerB;
     juce::TextEditor liste;
     bool toutVoir = false; // faux : le deroule (sommaire par partie) ; vrai : le journal brut
+};
+
+/** Les pistes du live (Boson v2, jusqu'a 32 generateurs, au-dela des 8 bus). Une ligne par piste : nom de la piste,
+    role, bus ; energie, densite, complexite, symetrie propres (les toucher verrouille la piste, V les rend au bus) ;
+    M coupe, S solo, F fige, R regenere. */
+class PanneauPistes final : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit PanneauPistes (droz::boson::v2::Live& l) : live (l) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override { glisse = -1; }
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override { repaint(); }
+    juce::String getTooltip() override;
+    /** Relit la liste (fil de l'interface, quelques fois par seconde). Rend le nombre de pistes. */
+    int rafraichir (uint64_t maintenantMs);
+    int nombre() const noexcept { return nb; }
+    std::function<void()> fermer;
+    // pour les tests
+    const droz::boson::v2::VuePiste& vue (int i) const noexcept { return vues[(size_t) i]; }
+    void toucher (int ligne, int colonne, float valeur); // colonne 0-3 : energie, densite, complexite, symetrie
+    void basculer (int ligne, int bouton);                // 0 V, 1 M, 2 S, 3 F, 4 R
+
+private:
+    droz::boson::v2::Live& live;
+    std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues {};
+    int nb = 0;
+    int glisse = -1, glisseLigne = -1;
+    static constexpr int haut = 64;
+    /** 30 px par ligne, resserre pour que 32 pistes tiennent sans defilement. */
+    int hautLigne() const noexcept { return nb <= 0 ? 30 : juce::jlimit (18, 30, (getHeight() - haut - 32) / nb); }
+    juce::Rectangle<int> zoneLigne (int i) const { return { 14, haut + i * hautLigne(), getWidth() - 28, hautLigne() - 2 }; }
+    juce::Rectangle<int> zoneBarre (int i, int c) const { return zoneLigne (i).withX (300 + c * 92).withWidth (84).reduced (0, hautLigne() > 24 ? 7 : 3); }
+    juce::Rectangle<int> zoneBouton (int i, int b) const { return zoneLigne (i).withX (676 + b * 30).withWidth (26).reduced (0, hautLigne() > 24 ? 4 : 1); }
+    juce::Rectangle<int> zoneFermer() const { return { getWidth() - 14 - 80, 8, 80, 26 }; }
+    float& valeur (droz::boson::v2::Pilotage& p, int c) noexcept;
+    void ecrire (int ligne);
 };
 
 /** La bibliotheque de progressions (bouton Choisir), comme la banque de Compost : celles du style, de la plus commune
@@ -280,6 +320,7 @@ public:
     ~Contenu() override;
     void rafraichirMaintenant() { timerCallback(); } // tests et captures : un tic de l'interface tout de suite
     cosmoui::PanneauChoisir& bibliotheque() noexcept { return panneauChoisir; }
+    cosmoui::PanneauPistes& pistesVue() noexcept { return panneauPistes; }
     cosmoui::PanneauJournal& journalVue() noexcept { return panneauJournal; }
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -291,7 +332,7 @@ private:
 
     // Barre du haut
     cosmoui::Cases quantif;
-    Bouton liveB, ecoutentB, journalB, annulerToutB, refaireB;
+    Bouton liveB, ecoutentB, pistesB, journalB, annulerToutB, refaireB;
     droz::ui::FenetreBibliotheque presetsDroz; // bibliotheque de presets commune (Harmonie, Trajectoire, Jeu)
     void ouvrirBibliotheque();
     droz::boson::Lien bosonUI;
@@ -366,6 +407,9 @@ private:
     juce::TextEditor nomPartie;
     Bouton lancerPartie;
     cosmoui::PanneauJournal panneauJournal;
+    droz::boson::v2::Live live2; // Boson v2 : pistes du live au-dela des 8 bus
+    cosmoui::PanneauPistes panneauPistes { live2 };
+    uint32_t tickPistes = 0;
     cosmoui::PanneauChoisir panneauChoisir;
     droz::boson::Pistes pistes; // noms des pistes des plugins qui ecoutent (Qui ecoute)
 

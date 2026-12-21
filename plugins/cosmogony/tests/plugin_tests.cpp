@@ -517,6 +517,49 @@ int main()
                 verifier (bib.nbVisibles() > 0, "Choisir : retour au catalogue de Compost sans le recalculer");
             }
             contenu->bibliotheque().setVisible (false);
+            { // Boson v2 : 12 generateurs inscrits (au-dela des 8 bus), pilotes depuis le panneau Pistes
+                namespace v2 = droz::boson::v2;
+                auto gen = std::make_unique<v2::Live>();
+                const uint64_t base = droz::boson::instance48 (0x5151515151515151ull);
+                const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+                static const char* noms[] = { "Sub", "Basse acide", "Drone", "Pad Forêt", "Accords", "Arpège Virus", "Lead", "Contrechant",
+                                              "Acid 303", "Percs synthé", "Ear candy", "Transitions" };
+                for (int k = 0; k < 12; ++k)
+                {
+                    v2::Identite id;
+                    id.source = droz::boson::Source::orbiter;
+                    id.role = (v2::Role) (k + 1);
+                    id.bus = v2::busDuRole (id.role);
+                    std::snprintf (id.nom, sizeof (id.nom), "%s", noms[k]);
+                    gen->inscrire (base + (uint64_t) k, id, ms);
+                }
+                auto& pv = contenu->pistesVue();
+                pv.setVisible (true);
+                verifier (pv.rafraichir (ms + 10) >= 12, "Pistes : 12 generateurs vus (au-dela des 8 bus)");
+                int ligne = -1;
+                for (int i = 0; i < pv.nombre(); ++i)
+                    if (pv.vue (i).instance == base + 1)
+                        ligne = i;
+                verifier (ligne >= 0, "Pistes : la basse est listee");
+                pv.toucher (ligne, 0, 0.85f);
+                pv.basculer (ligne, 2);
+                v2::Pilotage lu;
+                verifier (gen->pilotage (base + 1, lu) && lu.verrou == 1 && std::abs (lu.energie - 0.85f) < 1.0e-4f && lu.solo == 1,
+                          "Pistes : energie propre et solo envoyes a la piste");
+                v2::SuiviOrdres suivi;
+                suivi.nouveau (lu);
+                pv.basculer (ligne, 4);
+                verifier (gen->pilotage (base + 1, lu) && suivi.nouveau (lu) && lu.ordre == v2::Ordre::regenerer, "Pistes : R regenere la piste");
+                pv.basculer (ligne + 2 < pv.nombre() ? ligne + 2 : 0, 1);
+                pv.rafraichir (ms + 20);
+                capturer (*ed, "cosmogony-0.5-pistes.png");
+                pv.basculer (ligne, 2);
+                pv.setVisible (false);
+                for (int k = 0; k < 12; ++k)
+                    gen->quitter (base + (uint64_t) k);
+                v2::TableauParties tp;
+                verifier (gen->lireParties (tp), "Parties : tableau lisible");
+            }
             p.envoyer ({ PluginProcessor::Ordre::armerPartie, 2 });
             blocs (p, 20);
             contenu->journalVue().rafraichir();
