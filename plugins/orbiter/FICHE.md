@@ -120,6 +120,8 @@ le navigateur, un autre plugin) ou lue « Suit la gamme » / « Fixe » (menu Le
 l'harmonie qui joue, puis remise en fonctions : elle suit ensuite la grille comme une idée d'Orbiter. Glisser une phrase
 vers le DAW la rend dans la tonalité et sur la grille du moment. Étiquettes automatiques à l'enregistrement : rôle,
 style, énergie (si Fixe), longueur, ton.
+Grille des scènes : les mémoires (16 Galaxies × 16 cases) sont publiées chaque seconde pour la grille des scènes de
+Cosmogony (le nom du rôle, « * » si la mémoire garde une phrase de la bibliothèque).
 
 Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `freeze_mesures` (1 à 4), `ecoute` (non).
 

@@ -204,6 +204,14 @@ int main()
         verifier ((int) a.apvts.getRawParameterValue ("role")->load() == 1, "memoire : le role revient");
         verifier (pcVus == 1, "memoire : un Program Change (playlist 2, song 3, preset 4) a la bascule");
         verifier (a.caseJouee.load() == 3, "memoire : case jouee affichee");
+        {
+            // Grille des scenes de Cosmogony : la memoire gardee est publiee, avec le nom de son role
+            a.publierScenes (true);
+            droz::boson::Scenes zone;
+            auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+            verifier (zone.lire (a.instancePresence(), *m) && m->pleine (0, 3) && ! m->pleine (0, 4) && m->noms[0][3][0] != 0,
+                      "scenes : memoires publiees pour Cosmogony");
+        }
         verifier (noteOns > 0, "lecture : des notes sortent");
         juce::MemoryBlock etat;
         a.getStateInformation (etat);

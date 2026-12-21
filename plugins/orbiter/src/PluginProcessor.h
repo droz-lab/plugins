@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
+#include <droz/scenes.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
@@ -96,6 +97,9 @@ public:
     void rappeler (int index) noexcept;            // a la quantif
     bool lireMemoire (int index, Memoire&) const;
     bool estPleine (int index) const noexcept;
+    /** Publie les memoires pour la grille des scenes de Cosmogony (atelier : une fois par seconde ; forcer = tout de suite). */
+    void publierScenes (bool forcer = false);
+    uint64_t instancePresence() const noexcept { return instance; }
     std::atomic<int> galaxie { 0 }, caseChoisie { 0 }, caseJouee { -1 };
 
     // --- Courbes CC : 4 en facade, jusqu'a 8 ---
@@ -228,6 +232,8 @@ private:
     droz::boson::LienJeu bosonJeu;
     uint64_t instance = 0;
     droz::boson::Pistes pistes; // nom de la piste de l'hote, pour Qui ecoute de Cosmogony
+    std::unique_ptr<droz::boson::Scenes> scenesBoson = std::make_unique<droz::boson::Scenes>(); // grille des scenes de Cosmogony
+    uint64_t scenesMs = 0;
     juce::SpinLock verrouNomPiste;
     juce::String nomPiste;
     uint32_t curseurEvenements = 0;
