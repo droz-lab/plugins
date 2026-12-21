@@ -128,6 +128,8 @@ PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "ETAT", createLayout())
 {
+    minuterieScenes.f = [this] { publierScenes(); };
+    minuterieScenes.startTimer (1000);
     const auto raw = [this] (const juce::String& id) { return apvts.getRawParameterValue (id); };
     pStyle = raw ("style");
     pIntensite = raw ("intensite");
@@ -772,6 +774,21 @@ void PluginProcessor::annoncerPiste()
         nom = "Drum Sequencer";
     pisteAnnonceeMs = juce::Time::getMillisecondCounter();
     pistesBoson.poser (instanceBoson, droz::boson::Source::drumSequencer, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter() + 1);
+}
+
+void PluginProcessor::publierScenes()
+{
+    auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+    for (int g = 0; g < droz::boson::nbGalaxiesScenes && g < nbBanques; ++g)
+        for (int c = 0; c < 16; ++c)
+        {
+            const auto& mem = memoire (g * 16 + c);
+            m->poser (g, c, mem.pleine, mem.nom.toRawUTF8());
+        }
+    m->galaxie = (int8_t) juce::jlimit (0, 15, banqueVue.load());
+    const int a = memoireActive.load();
+    m->caseActive = (int8_t) (a >= 0 && a / 16 == m->galaxie ? a % 16 : -1);
+    scenesBoson->publier (instanceBoson, droz::boson::Source::drumSequencer, *m, (uint64_t) juce::Time::getMillisecondCounter());
 }
 
 void PluginProcessor::ajouterPiste()

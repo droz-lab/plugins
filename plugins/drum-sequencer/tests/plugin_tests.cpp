@@ -658,6 +658,16 @@ void testBibliothequeCourbes()
                       && droz::biblio::etiquette (*pr, droz::biblio::cle::longueur) != "",
                   "bibliotheque : etiquettes communes (style, energie, longueur)");
     }
+    {
+        // Grille des scenes de Cosmogony : la memoire rangee est publiee (banque A = Galaxy 1)
+        b.plugin->rangerMemoire (3);
+        b.plugin->publierScenes();
+        droz::boson::Scenes zone;
+        auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+        verifier (zone.lire (b.plugin->instancePresence(), *m) && m->pleine (0, 3) && ! m->pleine (0, 4),
+                  "scenes : memoires publiees pour Cosmogony");
+        b.plugin->viderMemoire (3);
+    }
     if (b.plugin->courbes().nb == 0)
         b.plugin->ajouterCourbe();
     verifier (b.plugin->courbes().nb > 0, "courbes : au moins une courbe");
