@@ -92,6 +92,12 @@ l'echelle de 50 a 200 %, ratio garde) :
 - Choisir (18/12) : bibliotheque de progressions du style choisi, dans la gamme du live, pour la longueur demandee, de
   la plus courante a la plus rare (catalogue du moteur de Compost, lecture seule, 300 premieres), avec leur part et
   leurs familles de fonctions ; filtre par famille et recherche d'accords ; clic = dans la grille qui joue.
+  0.5 : menu Source = Catalogue de Compost ou Mes grilles (bibliotheque de presets, Motifs > Harmonie, grilles gardees
+  par Cosmogony ou Orbiter, recherche aussi par nom et etiquettes) ; bouton Garder = la grille qui joue part dans Mes grilles.
+- Pistes (0.5, Boson v2, zone DrozBosonLive2) : jusqu'a 32 generateurs inscrits, au-dela des 8 bus. Une ligne par piste
+  (nom de la piste, role, bus) : energie, densite, complexite, symetrie propres (glisser = la piste se verrouille et joue sa
+  valeur ; V la rend a son bus ; double-clic = 50 %), M coupe, S solo, F fige, R regenere. Cosmogony publie aussi le
+  tableau des parties (snapshots de la Galaxy « avec partie » + partie en cours), lisible par tous les plugins.
 - Mesures (18/12) : la longueur de la grille generee ou choisie (1 a 16 mesures) ; nombre d'accords = mesures / duree
   d'un accord.
 - Qui ecoute : nom du plugin et nom de sa piste dans l'hote (zone Boson DrozBosonPistes1).
