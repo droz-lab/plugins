@@ -36,6 +36,8 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
     int bas = 127, haut = 0;
     for (int i = 0; i < t.nb; ++i)
     {
+        if (t.notes[(size_t) i].hauteur < 0)
+            continue; // CC seuls
         bas = juce::jmin (bas, (int) t.notes[(size_t) i].hauteur);
         haut = juce::jmax (haut, (int) t.notes[(size_t) i].hauteur);
     }
@@ -143,6 +145,8 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
     for (int i = 0; i < t.nb; ++i)
     {
         const auto& n = t.notes[(size_t) i];
+        if (n.hauteur < 0)
+            continue; // CC seuls (rafale d'ear candy, courbe de transitions)
         const float x0 = x (n.debut), x1 = juce::jmax (x0 + 2.0f, x (n.fin));
         const bool sonne = v.lecture && v.position >= n.debut && v.position < n.fin;
         const auto teinte = (sonne ? c::accent : c::text).withAlpha (0.35f + 0.65f * (float) n.force / 127.0f);
@@ -515,7 +519,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     remplir (style, "style");
     remplir (energieSource, "energie_source");
     remplir (quantif, "quantif");
-    ajouterMenu (role, fr ("Le rôle joué : sub, basse, drone, pad, accords, arpège, lead ou contrechant."));
+    ajouterMenu (role, fr ("Le rôle joué : sub, basse, drone, pad, accords, arpège, lead, contrechant, acid, percs synthé, ear candy FX ou transitions."));
     ajouterMenu (jeu, fr ("La façon de jouer le rôle (les jeux de Compost)."));
     ajouterMenu (moteur, fr ("Compost : écrit d'après la grille. Markov : réécrit les intervalles de l'idée (rôles à une voix)."));
     ajouterMenu (style, fr ("Le style d'écriture. Suit Cosmogony : prend le style choisi là-bas."));
@@ -589,6 +593,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ajouterRole ("mel_liees", "Liées", "Deux mêmes notes qui se suivent n'en font qu'une.");
     ajouterRole ("contre_place", "Place", "Sous la mélodie (comme un cor sous le chant) ou au-dessus (un descant).");
     ajouterRole ("contre_contraire", "Contraire", "Poids du mouvement contraire face à la mélodie. Double-clic : 60 %.");
+    ajouterRole ("acid_silences", "Silences", "Les trous de la ligne : 0 elle roule, 50 % elle respire comme le corpus, 100 % pleine de silences. Double-clic : 50 %.");
+    ajouterRole ("acid_slides", "Slides", "Notes liées à la suivante (portamento du synthé en legato). 50 % : comme le corpus. Double-clic : 50 %.");
+    ajouterRole ("acid_accents", "Accents", "Notes accentuées (vélocité haute, CC timbre à 110). 50 % : comme le corpus. Double-clic : 50 %.");
+    ajouterRole ("acid_longueur", "Longueur", "La ligne fait une ou deux mesures, puis se répète sur la grille.");
+    ajouterRole ("perc_couleur", "Couleur", "Pluck : les notes de l'accord, en haut. Bois et peau : deux percussions accordées. Noise : trois touches fixes (60, 62, 64) pour un bruit.");
+    ajouterRole ("perc_evite", "Évite", "Laisse les temps libres pour le kick et la caisse claire (le coup glisse d'une double croche).");
+    ajouterRole ("rarete", "Rareté", "0 : environ un objet par mesure. 100 % : environ un toutes les 16 mesures. Un objet se tait si une autre piste joue à sa place. Double-clic : 60 %.");
+    ajouterRole ("trans_fins", "Fins de grille", "Un petit passage à la fin de chaque grille (coup inverse, bruit montant). Les drops de Cosmogony jouent toujours leur montée et leur impact.");
+    ajouterRole ("cc_a", "CC timbre", "Envoyé avec chaque attaque : l'accent (acid), le bruit (percs), la rafale (ear candy), la courbe de montée (transitions). 0 : aucun. Double-clic : 70.");
+    ajouterRole ("cc_b", "CC longueur", "Percs : la longueur de chaque coup (haut = court). 0 : aucun. Double-clic : 72.");
 
     // Tiroir Vie
     const auto ajouterVie = [&] (const char* id, const char* nom, const char* aide) {
@@ -702,7 +716,11 @@ void PluginEditor::majRole()
         { "acc_sons", "acc_basse" },                                                                // accords
         { "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage" },                            // arpege
         { "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "mel_passage", "mel_liees", "glide" }, // lead
-        { "contre_place", "contre_contraire", "mel_forme", "mel_ambitus", "mel_ornements", "glide" } // contrechant
+        { "contre_place", "contre_contraire", "mel_forme", "mel_ambitus", "mel_ornements", "glide" }, // contrechant
+        { "acid_silences", "acid_slides", "acid_accents", "acid_longueur", "cc_a" },                // acid
+        { "perc_couleur", "perc_evite", "kick", "cc_a", "cc_b" },                                   // percs synthe
+        { "rarete", "cc_a" },                                                                       // ear candy
+        { "trans_fins", "cc_a" }                                                                    // transitions
     };
     visiblesRole.clear();
     for (auto* id : parRole[(size_t) juce::jlimit (0, (int) parRole.size() - 1, r)])

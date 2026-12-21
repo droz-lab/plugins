@@ -1,9 +1,14 @@
 #include "Compositeur.h"
 
+#include "compost/fx.h"
 #include "compost/lignes.h"
 #include "compost/motifs.h"
 #include "compost/recette.h"
 #include "compost/savoir.h"
+
+#include <droz/gen/acid.h>
+#include <droz/gen/percs.h>
+#include <droz/gen/rare.h>
 
 #include <algorithm>
 #include <cmath>
@@ -171,8 +176,16 @@ const std::vector<const char*>& jeux (Role r)
                                                    "Convergent", "Divergent", "Pivot grave", "Pivot aigu", "Alberti", "M\xC3\xA9" "lang\xC3\xA9" };
     static const std::vector<const char*> lead { "Rondes", "Blanches", "Noires", "Croches", "P\xC3\xA9" "riode", "Sentence" };
     static const std::vector<const char*> contre { "Notes longues", "Compl\xC3\xA9" "mentaire", "R\xC3\xA9" "ponse" };
+    static const std::vector<const char*> acidJ (std::begin (droz::gen::nomsFamillesAcid), std::end (droz::gen::nomsFamillesAcid));
+    static const std::vector<const char*> percsJ (std::begin (droz::gen::nomsJeuxPercs), std::end (droz::gen::nomsJeuxPercs));
+    static const std::vector<const char*> rareJ (std::begin (droz::gen::nomsSortesRare), std::end (droz::gen::nomsSortesRare));
+    static const std::vector<const char*> transJ { "Discret", "Transitions", "Plein" };
     switch (r)
     {
+        case Role::acid: return acidJ;
+        case Role::percs: return percsJ;
+        case Role::earcandy: return rareJ;
+        case Role::transitions: return transJ;
         case Role::sub: return sub;
         case Role::basse: return basse;
         case Role::drone: return drone;
@@ -197,6 +210,10 @@ int jeuDefaut (Role r)
         case Role::arpege: return 0;
         case Role::lead: return 3;
         case Role::contrechant: return 1;
+        case Role::acid: return 1;
+        case Role::percs: return 1;
+        case Role::earcandy: return 0;
+        case Role::transitions: return 1;
     }
     return 0;
 }
@@ -214,8 +231,13 @@ std::vector<NoteFonction> enFonctions (const Harmonie& h, const std::vector<Note
         x.fin = n.fin;
         x.force = n.force;
         x.hauteurOrigine = n.hauteur;
+        x.ccA = n.ccA;
+        x.ccB = n.ccB;
+        x.fixe = n.fixe;
+        x.groupe = n.groupe;
         int pas = 0, reste = 0;
-        h.distance (racine, n.hauteur, pas, reste);
+        if (! n.fixe)
+            h.distance (racine, n.hauteur, pas, reste);
         x.pas = (int16_t) pas;
         x.reste = (int8_t) reste;
         // structure : sur un temps, ou l'attaque d'un accord ; ornement sinon
@@ -226,8 +248,220 @@ std::vector<NoteFonction> enFonctions (const Harmonie& h, const std::vector<Note
     return f;
 }
 
+namespace
+{
+/** La hauteur a `pas` notes de gamme au-dessus de la fondamentale de l'accord sous t, la fondamentale prise au plus
+    pres de `centre`, plus `octave` octaves. */
+int realiser (const Harmonie& h, double t, int pas, int octave, int centre)
+{
+    const int c = h.caseA (t + 1.0e-6);
+    int r = h.fondamentale (h.cases[(size_t) std::max (0, c)].accord);
+    while (r < centre - 6) r += 12;
+    while (r >= centre + 6) r -= 12;
+    return h.hauteur (r, pas, 0) + 12 * octave;
+}
+
+Note noteDe (double debut, double fin, int hauteur, int force) noexcept
+{
+    Note n;
+    n.debut = debut;
+    n.fin = fin;
+    n.hauteur = (int16_t) std::clamp (hauteur, 0, 127);
+    n.force = (uint8_t) std::clamp (force, 1, 127);
+    return n;
+}
+
+int8_t cc7 (int v) noexcept { return (int8_t) (v < 0 ? -1 : std::min (v, 127)); }
+
+/** Le poids d'une note qui vient d'un moteur de libs/droz_gen (0 a 3). */
+uint8_t poidsDe (int p) noexcept { return (uint8_t) std::clamp (p, 0, 3); }
+} // namespace
+
+Idee composerNouveau (const Demande& d)
+{
+    Idee idee;
+    const auto& h = d.harmonie;
+    const int mesures = std::max (1, (int) std::ceil (h.cycle / 4.0 - 1.0e-9));
+    const double cycle = mesures * 4.0;
+    const auto& rg = d.reglages;
+    const int jeu = std::max (0, d.jeu);
+    std::vector<Note> notes;
+    std::vector<uint8_t> poids;
+    const auto ajouter = [&] (const Note& n, int p) { notes.push_back (n); poids.push_back (poidsDe (p)); };
+    switch (d.role)
+    {
+        case Role::acid:
+        {
+            droz::gen::DemandeAcid a;
+            a.famille = (droz::gen::FamilleAcid) std::clamp (jeu, 0, droz::gen::nbFamillesAcid - 1);
+            a.pas = rg.acidLongueur > 0 ? 32 : 16;
+            a.silences = rg.acidSilences;
+            a.slides = rg.acidSlides;
+            a.accents = rg.acidAccents;
+            a.graine = d.graine;
+            for (const auto& e : droz::gen::evenementsAcid (droz::gen::acid (a), mesures))
+            {
+                auto n = noteDe (e.debut, e.fin, realiser (h, e.debut, e.pas, e.octave, 45), e.force);
+                n.ccA = cc7 (e.cc);
+                ajouter (n, e.poids);
+            }
+            break;
+        }
+        case Role::percs:
+        {
+            droz::gen::DemandePercs p;
+            p.jeu = std::clamp (jeu, 0, droz::gen::nbJeuxPercs - 1);
+            p.mesures = mesures;
+            p.couleur = (droz::gen::CouleurPercs) std::clamp (rg.percCouleur, 0, 2);
+            p.evite = rg.percEvite;
+            p.graine = d.graine;
+            int rang = 0;
+            for (const auto& e : droz::gen::percs (p))
+            {
+                Note n;
+                if (p.couleur == droz::gen::CouleurPercs::bruit)
+                {
+                    // bruits : trois touches fixes (un Drum Rack ou un synthe de bruit), la hauteur ne suit pas la grille
+                    n = noteDe (e.debut, e.fin, 60 + 2 * e.voix, e.force);
+                    n.fixe = 1;
+                }
+                else if (p.couleur == droz::gen::CouleurPercs::pluck)
+                {
+                    // plucks : les sons de l'accord en tournant, haut (centre 72) ; l'appoint une octave au-dessus
+                    static constexpr int tour[4] = { 0, 2, 4, 2 };
+                    const int pas = e.voix == 0 ? tour[(rang++) % 4] : (e.voix == 1 ? 4 : 2);
+                    n = noteDe (e.debut, e.fin, realiser (h, e.debut, pas, e.voix == 1 ? 1 : 0, 72), e.force);
+                }
+                else
+                {
+                    // bois et peau : deux percussions accordees (fondamentale, quinte), registre medium
+                    n = noteDe (e.debut, e.fin, realiser (h, e.debut, e.voix == 1 ? 4 : 0, e.voix == 2 ? 1 : 0, 60), e.force);
+                }
+                n.ccA = cc7 (e.cc);
+                n.ccB = cc7 (e.cc2);
+                ajouter (n, e.poids);
+            }
+            break;
+        }
+        case Role::earcandy:
+        {
+            droz::gen::DemandeRare r;
+            r.sorte = (droz::gen::SorteRare) std::clamp (jeu, 0, droz::gen::nbSortesRare - 1);
+            r.mesures = mesures;
+            r.graine = d.graine;
+            for (const auto& e : droz::gen::rare (r))
+            {
+                Note n;
+                if (e.note)
+                    n = noteDe (e.debut, e.fin, realiser (h, e.debut, e.pas, e.octave, 60), e.force); // octave +1 du moteur : autour de do5-do6
+                else
+                {
+                    n = noteDe (e.debut, e.fin, 0, 1);
+                    n.hauteur = -1;
+                    n.fixe = 1;
+                }
+                n.ccA = cc7 (e.cc);
+                n.groupe = (uint16_t) e.groupe;
+                ajouter (n, e.poids);
+            }
+            break;
+        }
+        case Role::transitions:
+        {
+            // dans la boucle : le passage d'une grille a elle-meme (coup inverse, bruit montant), si demande ; les
+            // drops de Cosmogony sont ecrits a part (composerDrop) et joues a leur date
+            if (! rg.transFins)
+                break;
+            compost::ContexteFx c;
+            c.sections.push_back ({ 0.0, cycle, "boucle", 0.5 });
+            c.precedente = c.suivante = "boucle";
+            c.energiePrecedente = c.energieSuivante = 0.5;
+            compost::ReglagesFx rf;
+            static const compost::JeuFx jeux[3] = { compost::JeuFx::discret, compost::JeuFx::transitions, compost::JeuFx::plein };
+            rf.jeu = jeux[std::clamp (jeu, 0, 2)];
+            rf.montee = 1;
+            rf.numero = 0;
+            const auto res = compost::composerFx (c, rf);
+            for (const auto& n : res.ligne.notes)
+            {
+                auto x = noteDe (n.debut, n.fin, n.hauteur, n.force);
+                x.fixe = 1;
+                ajouter (x, 1);
+            }
+            break;
+        }
+        case Role::sub: case Role::basse: case Role::drone: case Role::pad: case Role::accords: case Role::arpege:
+        case Role::lead: case Role::contrechant: break;
+    }
+    // tri par date (stable : les rafales restent dans leur ordre)
+    std::vector<size_t> ordre (notes.size());
+    for (size_t i = 0; i < ordre.size(); ++i) ordre[i] = i;
+    std::stable_sort (ordre.begin(), ordre.end(), [&] (size_t a, size_t b) { return notes[a].debut < notes[b].debut; });
+    std::vector<Note> triees;
+    std::vector<uint8_t> poidsTries;
+    for (auto i : ordre)
+        if (notes[i].debut < cycle - 1.0e-9)
+        {
+            auto n = notes[i];
+            n.fin = std::min (n.fin, cycle);
+            triees.push_back (n);
+            poidsTries.push_back (poids[i]);
+        }
+    idee.cycle = cycle;
+    idee.notes = enFonctions (h, triees);
+    for (size_t i = 0; i < idee.notes.size(); ++i)
+        idee.notes[i].poids = poidsTries[i];
+    if (idee.notes.empty() && d.role != Role::transitions)
+        idee.erreur = "le moteur n'a rien \xC3\xA9" "crit pour ce r\xC3\xB4le";
+    return idee;
+}
+
+std::vector<Note> composerDrop (int jeu, int monteeMesures, int intensite)
+{
+    std::vector<Note> r;
+    const int m = std::clamp (monteeMesures, 1, 32);
+    const double debutDrop = m * 4.0;
+    compost::ContexteFx c;
+    c.sections.push_back ({ 0.0, debutDrop, "montee", 0.35 });
+    c.sections.push_back ({ debutDrop, debutDrop + 16.0, "drop", std::clamp (0.45 + 0.11 * intensite, 0.5, 1.0) });
+    c.precedente = "couplet";
+    c.energiePrecedente = 0.35;
+    compost::ReglagesFx rf;
+    static const compost::JeuFx jeux[3] = { compost::JeuFx::discret, compost::JeuFx::transitions, compost::JeuFx::plein };
+    rf.jeu = jeux[std::clamp (jeu, 0, 2)];
+    rf.montee = std::min (m, 8);
+    rf.numero = 1; // seulement pour que la courbe existe ; le numero joue est `cc_a`
+    const auto res = compost::composerFx (c, rf);
+    if (! res)
+        return r;
+    for (const auto& n : res.ligne.notes)
+    {
+        auto x = noteDe (n.debut - debutDrop, n.fin - debutDrop, n.hauteur, n.force);
+        x.fixe = 1;
+        r.push_back (x);
+    }
+    // la courbe : un CC (sans note) a chaque changement, en doubles croches
+    for (const auto& msg : compost::messagesFx (res.rampes, debutDrop + 16.0, 0.25))
+    {
+        Note x;
+        x.debut = msg.date - debutDrop;
+        x.fin = x.debut + 0.01;
+        x.hauteur = -1;
+        x.force = 1;
+        x.fixe = 1;
+        x.ccA = (int8_t) std::clamp (msg.valeur, 0, 127);
+        r.push_back (x);
+    }
+    std::stable_sort (r.begin(), r.end(), [] (const Note& a, const Note& b) { return a.debut < b.debut; });
+    if ((int) r.size() > maxNotes)
+        r.resize ((size_t) maxNotes);
+    return r;
+}
+
 Idee composer (const compost::Base& base, const Demande& d)
 {
+    if (d.role == Role::acid || d.role == Role::percs || d.role == Role::earcandy || d.role == Role::transitions)
+        return composerNouveau (d);
     Idee idee;
     const auto& h = d.harmonie;
     compost::Recette r;
@@ -366,6 +600,7 @@ Idee composer (const compost::Base& base, const Demande& d)
             }
             break;
         }
+        case Role::acid: case Role::percs: case Role::earcandy: case Role::transitions: break; // composerNouveau
     }
 
     const auto comp = compost::composer (base, r);
@@ -388,6 +623,7 @@ Idee composer (const compost::Base& base, const Demande& d)
         case Role::arpege: prendre (comp.arpege); break;
         case Role::lead: prendre (comp.melodie); break;
         case Role::contrechant: prendre (comp.contrechant); break;
+        case Role::acid: case Role::percs: case Role::earcandy: case Role::transitions: break;
         case Role::accords:
         {
             auto hauteurs = comp.realisation.hauteurs;
