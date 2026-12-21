@@ -197,7 +197,8 @@ public:
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
-    std::atomic<bool> generauxOuverts { true }; // en-tete des parametres generaux deplie (garde dans l'etat)
+    std::atomic<bool> generauxOuverts { true };
+    std::atomic<bool> grilleSeule { false };     // 0.6.1 : scenes et cadres du bas replies (garde dans l'etat) // en-tete des parametres generaux deplie (garde dans l'etat)
 
     ~PluginProcessor() override;
 
