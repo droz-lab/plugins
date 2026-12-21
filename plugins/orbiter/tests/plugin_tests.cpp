@@ -952,6 +952,13 @@ int main()
         verifier (trouve (*ve, 0.0, 69) && trouve (*ve, 2.5, 76), "edition : les notes posees a la main jouent (octave comprise)");
         juce::MemoryBlock etat;
         e.getStateInformation (etat);
+        if (auto x = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize()); x == nullptr)
+            std::printf ("[diag] etat illisible\n");
+        else if (! x->hasAttribute ("phrase_jouee"))
+            std::printf ("[diag] pas de phrase_jouee dans l'etat\n");
+        else
+            std::printf ("[diag] phrase_jouee (%d car.) : %s\n", x->getStringAttribute ("phrase_jouee").length(),
+                         x->getStringAttribute ("phrase_jouee").substring (0, 400).replace ("\n", " | ").toRawUTF8());
         PluginProcessor e2;
         e2.prepareToPlay (48000.0, 512);
         e2.setStateInformation (etat.getData(), (int) etat.getSize());
@@ -961,7 +968,8 @@ int main()
         e2.lireVue (*ve2);
         if (! trouve (*ve2, 2.5, 76))
         {
-            std::printf ("[diag] e2 imposee=%d nb=%d :", (int) e2.phraseImposee(), ve2->table.nb);
+            std::printf ("[diag] e2 imposee=%d nb=%d octave=%.1f etat=%d :", (int) e2.phraseImposee(), ve2->table.nb,
+                         e2.apvts.getRawParameterValue ("octave")->load(), (int) etat.getSize());
             for (int i = 0; i < ve2->table.nb && i < 12; ++i)
                 std::printf (" %.2f/%d", ve2->table.notes[(size_t) i].debut, (int) ve2->table.notes[(size_t) i].hauteur);
             std::printf ("\n");
