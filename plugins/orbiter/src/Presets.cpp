@@ -32,6 +32,11 @@ std::string ecrireIdee (const gen::Idee& idee)
         std::snprintf (b, sizeof (b), ";%.6g,%.6g,%d,%d,%d,%d,%d", n.debut, n.fin, (int) n.pas, (int) n.reste, (int) n.force,
                        (int) n.hauteurOrigine, (int) n.poids);
         s += b;
+        // 0.5 : CC des attaques, hauteur fixe, objet (ear candy) ; seulement s'il y en a (les anciennes phrases restent pareilles)
+        if (n.ccA < 0 && n.ccB < 0 && ! n.fixe && n.groupe == 0)
+            continue;
+        std::snprintf (b, sizeof (b), ",%d,%d,%d,%d", (int) n.ccA, (int) n.ccB, (int) n.fixe, (int) n.groupe);
+        s += b;
     }
     return s;
 }
@@ -58,8 +63,17 @@ bool lireIdee (const std::string& texte, gen::Idee& idee)
         n.pas = (int16_t) juce::jlimit (-64, 64, v[2].getIntValue());
         n.reste = (int8_t) juce::jlimit (-11, 11, v[3].getIntValue());
         n.force = (uint8_t) juce::jlimit (1, 127, v[4].getIntValue());
-        n.hauteurOrigine = (int16_t) juce::jlimit (0, 127, v[5].getIntValue());
+        n.hauteurOrigine = (int16_t) juce::jlimit (-1, 127, v[5].getIntValue());
         n.poids = (uint8_t) juce::jlimit (0, 255, v[6].getIntValue());
+        if (v.size() >= 11)
+        {
+            n.ccA = (int8_t) juce::jlimit (-1, 127, v[7].getIntValue());
+            n.ccB = (int8_t) juce::jlimit (-1, 127, v[8].getIntValue());
+            n.fixe = (uint8_t) (v[9].getIntValue() != 0 ? 1 : 0);
+            n.groupe = (uint16_t) juce::jlimit (0, 63, v[10].getIntValue());
+        }
+        if (n.hauteurOrigine < 0 && ! n.fixe)
+            continue;
         r.notes.push_back (n);
     }
     if (r.notes.empty())
@@ -101,6 +115,8 @@ droz::biblio::Phrase PluginProcessor::phraseNeutre() const
     for (int i = 0; i < v->table.nb; ++i)
     {
         const auto& n = v->table.notes[(size_t) i];
+        if (n.hauteur < 0)
+            continue; // CC seuls (rafale) : pas une note de la phrase
         droz::biblio::NotePhrase np;
         np.debut = juce::jmax (0, (int) std::lround (n.debut * 4.0));
         np.duree = juce::jmax (1, (int) std::lround ((n.fin - n.debut) * 4.0));

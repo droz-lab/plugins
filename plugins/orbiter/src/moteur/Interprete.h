@@ -6,6 +6,8 @@
 #include "Harmonie.h"
 #include "Types.h"
 
+#include <droz/gen/rare.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -40,6 +42,8 @@ struct Jeu
     uint16_t kicks = 0;         // les doubles-croches de la mesure ou le kick a frappe (bit n = n-ieme double-croche)
     ReglagesVie detail;         // les doses de Vie par sorte de variation
     bool glide = false;         // deux notes qui se suivent se chevauchent (portamento d'un synthe mono en legato)
+    uint16_t autres = 0;        // ear candy : doubles-croches de la derniere mesure prises par les autres pistes (Boson)
+    float rarete = 0.6f;        // ear candy : 0 un objet par mesure, 1 un toutes les 16 mesures
 };
 
 /** La double-croche (0-15) d'une position, dans sa mesure de 4 noires. */
@@ -54,7 +58,7 @@ inline int palier (float energie) noexcept { return std::clamp ((int) std::floor
 
 inline bool monophonique (Role r) noexcept
 {
-    return r == Role::sub || r == Role::basse || r == Role::arpege || r == Role::lead || r == Role::contrechant;
+    return r == Role::sub || r == Role::basse || r == Role::arpege || r == Role::lead || r == Role::contrechant || r == Role::acid;
 }
 
 /** Markov d'ordre 1 sur les intervalles (en pas de gamme) d'une ligne monophonique : meme rythme, autres hauteurs,
@@ -129,8 +133,11 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
         return;
     using droz::boson::PhaseDrop;
     const Role r = j.role;
-    // Drops : la respiration fait taire tout sauf le drone ; la montee fait taire le sub
-    if (j.drop == PhaseDrop::respiration && r != Role::drone)
+    // Drops : la respiration fait taire tout sauf le drone et l'ear candy ; la montee fait taire le sub. Les transitions
+    // jouent la montee et l'impact a part (composerDrop, a la date de l'impact) : la boucle se tait pendant le drop.
+    if (j.drop == PhaseDrop::respiration && r != Role::drone && r != Role::earcandy)
+        return;
+    if (j.drop != PhaseDrop::aucun && r == Role::transitions)
         return;
     if (j.drop == PhaseDrop::montee && r == Role::sub)
         return;
@@ -164,12 +171,35 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
     const uint64_t g = hacher (j.graine ^ (0xA5A5ull + groupe * 0x9E37ull + (B ? 0x51ull : 0ull)));
     const double vie = std::clamp ((double) j.vie, 0.0, 1.0) * (B ? 1.5 : 1.0) * (j.style == Style::idm ? 1.5 : (j.style == Style::ambient ? 0.6 : 1.0));
     const int octaveRole = (r == Role::arpege && p == 4) ? 12 : 0;
+    // Ear candy : chaque objet joue ou se tait en entier, selon la Rarete (tire a chaque tour) et selon que sa place
+    // est prise par une autre piste dans la derniere mesure
+    int objets = 0;
+    for (const auto& nf : idee.notes)
+        objets = std::max<int> (objets, nf.groupe);
+    uint64_t objetDecide = 0, objetTait = 0;
+    const int mesuresIdee = std::max (1, (int) std::lround (idee.cycle / 4.0));
+    const double chance = droz::gen::chanceObjet (j.rarete, mesuresIdee, std::max (1, objets));
 
     for (double base = 0.0; base < out.cycle - 1.0e-9; base += idee.cycle)
     {
         for (size_t i = 0; i < idee.notes.size() && out.nb < maxNotes; ++i)
         {
             const auto& nf = idee.notes[i];
+            if (nf.groupe > 0 && nf.groupe < 64)
+            {
+                const uint64_t bit = 1ull << nf.groupe;
+                if ((objetDecide & bit) == 0)
+                {
+                    objetDecide |= bit;
+                    const bool joue = tirage (j.graine ^ 0xCA4DBull, nf.groupe, (uint64_t) cycleNo * 64u + (uint64_t) (base / std::max (1.0, idee.cycle)))
+                                      < chance;
+                    const bool prise = (j.autres >> (unsigned) seizieme (nf.debut) & 1u) != 0u;
+                    if (! joue || prise)
+                        objetTait |= bit;
+                }
+                if ((objetTait & bit) != 0)
+                    continue;
+            }
             if (nf.poids > permis)
                 continue;
             double debut = base + nf.debut;
@@ -178,6 +208,23 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             double fin = std::min (base + nf.fin, out.cycle);
             int pas = nf.pas;
             int force = (int) std::lround (nf.force * vel);
+            if (nf.fixe)
+            {
+                // hauteur fixe (frappes, bruits) ou CC seuls (rafale) : ni variation tonale, ni octave
+                if (nf.hauteurOrigine >= 0 && r == Role::percs && j.kick != 0 && j.kicks != 0 && surKick (j.kicks, debut))
+                    continue;
+                auto& n = out.notes[(size_t) out.nb++];
+                n = {};
+                n.debut = debut;
+                n.fin = std::max (fin, debut + 0.01);
+                n.hauteur = nf.hauteurOrigine < 0 ? (int16_t) -1 : nf.hauteurOrigine;
+                n.force = (uint8_t) std::clamp (force, 1, 127);
+                n.ccA = nf.ccA;
+                n.ccB = nf.ccB;
+                n.fixe = 1;
+                n.groupe = nf.groupe;
+                continue;
+            }
             // Vie : chaque sorte de variation a sa dose (detail), le potard Vie les dose toutes. Ornements et notes de
             // passage bougent plus que la structure. Pas de variation de hauteur sur les tenues polyphoniques.
             const bool mono = monophonique (r);
@@ -229,6 +276,9 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             // Kick du Drum Sequencer (sub et basse) : suivre = la structure et les frappes ; eviter = laisser la place
             const bool basse = r == Role::basse || r == Role::sub;
             double debutJoue = debut;
+            // Percs synthe : un kick du Drum Sequencer prend toujours la place (Suit ou Evite)
+            if (r == Role::percs && j.kick != 0 && j.kicks != 0 && surKick (j.kicks, debut))
+                continue;
             if (basse && j.kick != 0 && j.kicks != 0)
             {
                 const bool sur = surKick (j.kicks, debut);
@@ -261,6 +311,7 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             if (ornement != 0 && out.nb < maxNotes - 1)
             {
                 auto& o = out.notes[(size_t) out.nb++];
+                o = {};
                 const double avant = ornement == 2 ? 0.25 : 0.125;
                 o.debut = std::max (0.0, debutJoue - avant);
                 o.fin = debutJoue - 0.01;
@@ -272,11 +323,17 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             {
                 const double milieu = debutJoue + (finJouee - debutJoue) * 0.5;
                 auto& a = out.notes[(size_t) out.nb++];
+                a = {};
+                a.ccA = nf.ccA;
+                a.ccB = nf.ccB;
                 a.debut = debutJoue;
                 a.fin = milieu - 0.01;
                 a.hauteur = (int16_t) hauteur;
                 a.force = (uint8_t) std::clamp (force, 1, 127);
                 auto& b2 = out.notes[(size_t) out.nb++];
+                b2 = {};
+                b2.ccA = nf.ccA;
+                b2.ccB = nf.ccB;
                 b2.debut = milieu;
                 b2.fin = finJouee;
                 b2.hauteur = (int16_t) hauteur;
@@ -284,6 +341,10 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
                 continue;
             }
             auto& n = out.notes[(size_t) out.nb++];
+            n = {};
+            n.ccA = nf.ccA;
+            n.ccB = nf.ccB;
+            n.groupe = nf.groupe;
             n.debut = debutJoue;
             n.fin = finJouee;
             n.hauteur = (int16_t) hauteur;
@@ -332,6 +393,7 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             if (hauteur < 0 || hauteur > 127)
                 continue;
             auto& n = out.notes[(size_t) out.nb++];
+            n = {};
             n.debut = t;
             n.fin = t + 0.5;
             n.hauteur = (int16_t) hauteur;

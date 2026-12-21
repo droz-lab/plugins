@@ -6,9 +6,10 @@
 
 namespace gen
 {
-/** Les roles de la 0.3 (l'ordre est celui du parametre `role` : ne jamais le changer, ajouter au bout). */
-enum class Role : int { sub = 0, basse, drone, pad, accords, arpege, lead, contrechant };
-constexpr int nbRoles = 8;
+/** Les roles (l'ordre est celui du parametre `role` : ne jamais le changer, ajouter au bout). 0.3 : les 8 premiers ;
+    0.5 : acid, percs synthe, ear candy FX, transitions (moteurs de libs/droz_gen et FX de Compost). */
+enum class Role : int { sub = 0, basse, drone, pad, accords, arpege, lead, contrechant, acid, percs, earcandy, transitions };
+constexpr int nbRoles = 12;
 
 /** Le bus de Cosmogony suivi par defaut (0 = bus 1). */
 constexpr int busDefaut (Role r) noexcept
@@ -18,7 +19,9 @@ constexpr int busDefaut (Role r) noexcept
         case Role::sub: case Role::basse: return 1;
         case Role::drone: case Role::pad: return 4;
         case Role::accords: case Role::arpege: return 5;
-        case Role::lead: case Role::contrechant: return 6;
+        case Role::lead: case Role::contrechant: case Role::acid: return 6;
+        case Role::percs: return 3;
+        case Role::earcandy: case Role::transitions: return 7;
     }
     return 1;
 }
@@ -30,12 +33,17 @@ enum class Moteur : int { compost = 0, markov };
 enum class Style : int { suit = 0, ambient, dubTechno, tech, dubstep, idm, folktronica };
 constexpr int nbStyles = 7;
 
-/** Une note brute (hauteur MIDI absolue), en noires depuis le debut du cycle. */
+/** Une note brute (hauteur MIDI absolue), en noires depuis le debut du cycle. hauteur -1 : pas de note, seulement les
+    CC (une rafale). ccA, ccB : valeur (0-127) envoyee avec l'attaque sur les CC `cc_a` et `cc_b`, -1 aucune. fixe : la
+    hauteur ne suit pas la grille (frappes de transitions, bruits). groupe : l'objet (ear candy) dont elle fait partie. */
 struct Note
 {
     double debut = 0.0, fin = 0.0;
     int16_t hauteur = 60;
     uint8_t force = 90;
+    int8_t ccA = -1, ccB = -1;
+    uint8_t fixe = 0;
+    uint16_t groupe = 0;
 };
 
 /** Une note de l'idee, ecrite en fonction de l'accord sous elle : `pas` notes de gamme au-dessus de la fondamentale
@@ -48,6 +56,9 @@ struct NoteFonction
     uint8_t force = 90;
     int16_t hauteurOrigine = 60;   // pour garder le registre a la re-realisation
     uint8_t poids = 0;             // 0 = note de structure (temps fort, accord), plus = ornement (part la premiere)
+    int8_t ccA = -1, ccB = -1;     // CC avec l'attaque (voir Note)
+    uint8_t fixe = 0;              // hauteur absolue (hauteurOrigine), -1 = CC seuls
+    uint16_t groupe = 0;           // objet d'ear candy (0 = aucun)
 };
 
 constexpr int maxNotes = 2048;
@@ -81,6 +92,18 @@ struct ReglagesRole
     // Contrechant
     int contrePlace = 0;      // 0 dessous, 1 dessus
     float contreContraire = 0.6f;
+    // Acid (0.5)
+    float acidSilences = 0.5f; // 0 roule, 0,5 comme le corpus, 1 plein de trous
+    float acidSlides = 0.5f;
+    float acidAccents = 0.5f;
+    int acidLongueur = 0;      // 0 une mesure, 1 deux mesures
+    // Percs synthe (0.5)
+    int percCouleur = 0;       // 0 pluck, 1 bois et peau, 2 bruit
+    bool percEvite = true;     // laisse les temps (kick, caisse claire)
+    // Ear candy (0.5)
+    float rarete = 0.6f;       // 0 un objet par mesure, 1 un toutes les 16 mesures
+    // Transitions (0.5)
+    bool transFins = true;     // un petit passage en fin de grille (coup inverse, bruit montant)
 };
 
 /** Le detail de Vie : une dose par sorte de variation (0 a 1), multipliee par le potard Vie. */
