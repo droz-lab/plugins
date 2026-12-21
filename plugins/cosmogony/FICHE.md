@@ -82,10 +82,13 @@ l'echelle de 50 a 200 %, ratio garde) :
 - En-tete (en haut), repliable (18/12, garde dans l'etat ; replie = une ligne qui resume) : Live, Galaxy, quantification,
   fondamentale (menu deroulant), gamme (menu par familles), transposition, Tempo (allume,
   BPM, rampe), swing, humain,
-  groove, style du live, style DS, style Compost, Qui ecoute, voyant, Defaire / Refaire (Ctrl+Z, Ctrl+Maj+Z ou Ctrl+Y).
+  groove, style du live, style DS, style Compost, Qui ecoute, voyant, fleches Defaire / Refaire (Ctrl+Z, Ctrl+Maj+Z ou Ctrl+Y),
+  engrenage (taille de la fenetre 75 a 150 %, grille seule, parametres generaux, mix subtil).
 - Deroule (18/12) : dans le Journal (vue Deroule = sommaire partie par partie avec sa duree ; vue Tout = journal brut).
   La partie a lancer (type, nom, Lancer ; Maj+clic = renommer la partie en cours) est sous les scenes.
-- Grille vivante (toute la largeur gauche) : grilles, saisie, puis Style // Choisir // Generer // mesures / 7e / surprise ;
+- Grille vivante (toute la largeur gauche) : grilles, saisie, puis Choisir // Generer // mesures / 7e / surprise (0.6.1 : le
+  style est celui des parametres generaux, plus de menu Style dans la grille) ; bouton grille seule (scenes et cadres du bas
+  replies, garde dans l'etat) ;
   l'editeur de grilles ; la vue du live sur 8 mesures avec tete de lecture, 7 lignes (accords, parties et drops, journal,
   evenements des generateurs par Boson, notes des Orbiters en piano roll (evenement Boson `note`, une couleur par
   Orbiter, legende avec le nom de piste), courbes actives, boucles du looper).
@@ -106,7 +109,8 @@ l'echelle de 50 a 200 %, ratio garde) :
   l'arc en orange, point bleu = ce qui part vraiment ; arc (longueur, forme, profondeur, ce qu'il bouge) ;
   Drop (bouton anime commun avec le DS : droz::ui::BoutonDrop), Annuler, montee, respiration, intensite.
 - Entrer (bas milieu) : bus vise (ou tout le live), 8 cadenas, energie / densite / complexite / symetrie du bus (le
-  toucher verrouille le bus), effets FX1 a FX8.
+  toucher verrouille le bus), effets FX1 a FX8. Verrouiller (cadenas, OSC, curseur) garde ce que le bus jouait a
+  ce moment, au lieu de le remettre a 50 % (0.6.1).
 - Looper (bas droite), mode mapping : Rec qui reste allume, longueur 1 a 16 mesures (2 par defaut), filtres par plugin
   et par type, canal MIDI, Tout effacer ; liste qui defile, la plus recente en haut (nom plugin · reglage, heure,
   mesure, longueur, tags, forme, etat, M = muette, x = supprimer).

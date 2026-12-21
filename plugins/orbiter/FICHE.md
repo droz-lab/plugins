@@ -73,6 +73,16 @@ Quatre onglets (accord de Zomban, 12/12) : Jeu, Courbes, Mémoires, Sortie. Huit
 125, 150 %) ; Capturer est dans le menu du bouton Bibliothèque ; Ctrl+Z annule un réglage, Ctrl+Y (ou Ctrl+Maj+Z) le
 refait ; Freeze porte le flocon, et tout ce qui tire au hasard (dés, Régénérer, Générer) porte le dé commun
 (`droz/icones.h`).
+0.8 (Zomban, 21/12) : les onglets passent EN BAS, la grille reste visible sur toutes les pages et prend la place qui
+reste au-dessus (elle rétrécit quand la page en demande plus). En haut : Bibliothèque, source de la grille, Grille,
+Gamme, engrenage. Édition complète dans la grille : clic dans le vide = une croche à la double croche la plus proche
+(à la hauteur de la rangée ; en mode Gamme, seulement des notes de la gamme), glisser une note = la déplacer (temps et
+hauteur, pas de la double croche), son bord droit = sa longueur, double-clic ou clic droit = l'effacer. La partie
+éditée devient la phrase jouée (en fonctions sur la grille qui jouait, Vie et énergie s'y appliquent encore), gardée
+dans le projet (`phrase_jouee`, aussi pour une phrase chargée de la bibliothèque) ; Ctrl+Z annule une édition ;
+Régénérer revient au moteur ; un texte orange au-dessus de la grille dit qu'une partie imposée joue. Jeux de basse
+rangés par familles dans le menu (Posées, Électro, Doubles croches, Groove, Du monde, Arpégées) ; cadre Idée : rôle et
+jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Quand (`quantif`) en tête.
 
 Page Jeu :
 

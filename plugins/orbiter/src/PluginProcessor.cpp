@@ -1537,6 +1537,19 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         else
             state.removeProperty ("grille_main", nullptr);
     }
+    {
+        // 0.8 : la phrase qui joue, si elle vient de la bibliotheque ou de la grille editee a la main, revient avec le projet
+        bool fixe = false;
+        {
+            const juce::ScopedLock li (verrouIdee);
+            fixe = ideeFixeActive;
+        }
+        const auto ph = fixe ? presetPhrase() : std::string();
+        if (! ph.empty())
+            state.setProperty ("phrase_jouee", juce::String::fromUTF8 (ph.c_str()), nullptr);
+        else
+            state.removeProperty ("phrase_jouee", nullptr);
+    }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
     juce::ValueTree mems ("MEMOIRES");
     for (int i = 0; i < nbMemoires; ++i)
@@ -1627,6 +1640,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             grilleImposeeActive = false;
         }
     }
+    if (const auto ph = state.getProperty ("phrase_jouee", juce::String()).toString(); ph.isNotEmpty())
+        chargerPresetPhrase (ph.toStdString());
     for (int i = 0; i < nbMemoires; ++i)
         ecrireMemoire (i, Memoire {});
     const auto mems = state.getChildWithName ("MEMOIRES");

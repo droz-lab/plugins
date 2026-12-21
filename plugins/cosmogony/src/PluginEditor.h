@@ -26,6 +26,9 @@ class Bouton : public juce::TextButton
 {
 public:
     void paintButton (juce::Graphics&, bool over, bool down) override;
+    /** Bouton a icone (sans texte) : fleches Defaire / Refaire, engrenage, grille seule. */
+    enum class Icone { aucune, defaire, refaire, engrenage, agrandir, reduire };
+    Icone icone = Icone::aucune;
     juce::Colour fondOn { 0xff4a525b }, bordOn { 0xffc9ced3 }, texteOn { juce::Colours::white };
     juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
 };
@@ -386,6 +389,7 @@ class Contenu final : public juce::Component, private juce::Timer
 public:
     explicit Contenu (PluginProcessor&);
     ~Contenu() override;
+    void basculerGrilleSeule(); // aussi pour les tests et captures
     void rafraichirMaintenant() { timerCallback(); } // tests et captures : un tic de l'interface tout de suite
     cosmoui::PanneauChoisir& bibliotheque() noexcept { return panneauChoisir; }
     cosmoui::PanneauPistes& pistesVue() noexcept { return panneauPistes; }
@@ -401,7 +405,10 @@ private:
 
     // Barre du haut
     cosmoui::Cases quantif;
-    Bouton liveB, ecoutentB, pistesB, journalB, annulerToutB, refaireB;
+    Bouton liveB, ecoutentB, pistesB, journalB, annulerToutB, refaireB, reglagesB, grilleSeuleB;
+    bool grilleSeule = false; // scenes et cadres du bas replies : la grille vivante prend toute la fenetre
+    void menuReglages();
+    std::vector<juce::Component*> composantsHorsGrille();
     droz::ui::FenetreBibliotheque presetsDroz; // bibliotheque de presets commune (Harmonie, Trajectoire, Jeu)
     void ouvrirBibliotheque();
     droz::boson::Lien bosonUI;
@@ -495,7 +502,8 @@ private:
     Bouton saisieB, sortieB, effacerGrilleB;
     juce::ComboBox dureeSaisie;
     Bouton genererB, choisirB, quatreSonsB;
-    juce::ComboBox styleCompost, nbMesures;
+    juce::ComboBox nbMesures;
+    int styleGrille() const; // le style des grilles generees / choisies : celui des parametres generaux
     int nbAccordsVoulus() const;
     cosmoui::Curseur surprise;
     juce::String messageCompost;

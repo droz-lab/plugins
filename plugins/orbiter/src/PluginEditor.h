@@ -14,6 +14,8 @@ public:
     void draw (juce::Graphics&, juce::Rectangle<float>, double) override;
     void mouseDown (const juce::MouseEvent&) override; // 21/12 : clic sur une case de la grille = la changer a la main
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override; // 0.8 : edition des notes dans la grille
+    void mouseUp (const juce::MouseEvent&) override;
 
 private:
     PluginProcessor& processor;
@@ -25,6 +27,44 @@ public:
 private:
     void menuCase (int i);
     std::unique_ptr<PluginProcessor::Vue> vue = std::make_unique<PluginProcessor::Vue>();
+
+    // 0.8 (Zomban) : edition complete dans la grille. Pendant un geste, la vue dessine la copie editee ; au lacher,
+    // la copie devient la phrase jouee (PluginProcessor::imposerNotes).
+    enum class Geste { aucun, deplacer, longueur };
+    std::vector<gen::Note> edition;
+    std::unique_ptr<gen::Table> tableEdition = std::make_unique<gen::Table>();
+    gen::Harmonie harmonieEdition;
+    double cycleEdition = 16.0;
+    bool enEdition = false, attente = false;
+    uint32_t versionAvant = 0;
+    int attenteTics = 0;
+    int noteTenue = -1;
+    Geste geste = Geste::aucun;
+    double decalage = 0.0;
+    // la mise en page du dernier dessin (registre et rangees), pour retrouver une note sous la souris
+    int basDessin = 45, hautDessin = 64, nbRangees = 1;
+    double cycleDessin = 16.0;
+    std::array<int, 128> rangeeDe {}, noteDeRangee {};
+    double tempsA (float x) const;
+    int hauteurA (float y) const;
+    juce::Rectangle<float> rectNote (const gen::Note&) const;
+    int noteSous (juce::Point<float>) const;
+    void commencerEdition();
+    void validerEdition();
+    std::vector<gen::Note> avantEdition;
+    struct Annulation
+    {
+        uint32_t ordre = 0;
+        std::vector<gen::Note> notes;
+        gen::Harmonie harmonie;
+        double cycle = 16.0;
+    };
+    std::vector<Annulation> annulations;
+public:
+    std::function<uint32_t()> nouvelOrdre; // ordre commun avec l'historique des reglages (Ctrl+Z)
+    uint32_t dernierOrdre() const { return annulations.empty() ? 0u : annulations.back().ordre; }
+    bool annulerEdition();
+private:
 };
 
 /** Un reglage en facade : son nom en petites capitales, le controle dessous (menu, curseur ou bascule, selon le
@@ -124,6 +164,8 @@ public:
 private:
     // 21/12 : historique des reglages pour Ctrl+Z (une photo de l'etat des parametres a chaque geste fini, 64 au plus)
     std::vector<juce::ValueTree> historique;
+    std::vector<uint32_t> ordres; // 0.8 : l'ordre de chaque photo, pour annuler aussi les notes editees dans la grille
+    uint32_t ordreCompteur = 0;
     int positionHistorique = -1;
     void noterHistorique();
     using Combo = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -188,6 +230,8 @@ private:
     droz::ui::BoutonIcone freeze { droz::ui::BoutonIcone::Icone::flocon, "Freeze" }; // 21/12 : flocon comme le Drum Sequencer
     droz::ui::BoutonIcone reglagesB { droz::ui::BoutonIcone::Icone::engrenage }; // 21/12 : taille de la fenetre + Sortie et reglages
     void menuReglages();
+    bool phraseMain = false;
+    juce::Rectangle<int> aideEdition, varierZone; // 0.8 : ligne d'aide de la grille, libelle « Varier »
 
     // Page Memoires : la Galaxie, ses 16 cases ; Program Change et CC de selecteur (gardes dans chaque case)
     juce::ComboBox galaxie;

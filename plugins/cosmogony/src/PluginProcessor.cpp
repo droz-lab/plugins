@@ -302,7 +302,7 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
         if (nom.startsWith ("bus/"))
             envoyer ({ Ordre::verrouBus, (int8_t) b, 1, 0, juce::jlimit (0.0f, 1.0f, valeur) });
         else
-            envoyer ({ Ordre::verrouBus, (int8_t) b, (int8_t) (appui ? 1 : 0), 0, busValeur[(size_t) b].load() });
+            envoyer ({ Ordre::verrouBus, (int8_t) b, (int8_t) (appui ? 1 : 0), 0, -1.0f });
     }
     else if (nom == "partie") { if (entier >= 0 && entier <= 7) envoyer ({ Ordre::armerPartie, (int8_t) entier }); }
     else if (nom == "energie") reglerDepuisOsc ("energie", juce::jlimit (0.0f, 1.0f, valeur) * 100.0f);
@@ -532,7 +532,27 @@ void PluginProcessor::executer (const Commande& c) noexcept
             // les ecouteurs (Drum Sequencer, Biocycles) preparent leur memoire tout de suite
             lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, galaxieActive.load(), c.index, 0.0));
             break;
-        case Ordre::verrouBus: moteur.verrouillerBus (c.index, c.option != 0, c.valeur); break;
+        case Ordre::verrouBus:
+        {
+            // valeur < 0 : verrouiller le bus tel qu'il joue maintenant (energie, densite, complexite, symetrie
+            // entendues), plutot que de le ramener a 50 % (retour Zomban 21/12)
+            float v = c.valeur;
+            if (c.option != 0 && v < 0.0f && c.index >= 0 && c.index < droz::boson::nbBus)
+            {
+                const auto b = (size_t) c.index;
+                if (! moteur.verrou (c.index))
+                {
+                    v = energieEntendue.load();
+                    densiteBus[b] = densiteEntendue.load();
+                    complexiteBus[b] = complexiteEntendue.load();
+                    symetrieBus[b] = symetrieEntendue.load();
+                }
+                else
+                    v = moteur.energieBus (c.index);
+            }
+            moteur.verrouillerBus (c.index, c.option != 0, juce::jmax (0.0f, v));
+            break;
+        }
         case Ordre::recGeste: recSur (cosmo::looper::Cible::energie, longueurPrise); break;
         case Ordre::effacerGeste: supprimerCible (cosmo::looper::Cible::energie); break;
         case Ordre::longueurGeste: longueurPrise = juce::jlimit (1, droz::pulsar::maxMesures, (int) c.index); break;
@@ -1375,6 +1395,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("generaux_ouverts", generauxOuverts.load(), nullptr);
+    state.setProperty ("grille_seule", grilleSeule.load(), nullptr);
     state.setProperty ("launchpad", launchpad.load(), nullptr);
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
@@ -1616,6 +1637,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (320, 2000, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     generauxOuverts = (bool) state.getProperty ("generaux_ouverts", true);
+    grilleSeule = (bool) state.getProperty ("grille_seule", false);
 
     const auto liste = state.getChildWithName ("SNAPSHOTS");
     const auto snaps = lireSnapshots (liste);
