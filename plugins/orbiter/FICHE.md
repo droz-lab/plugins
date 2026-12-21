@@ -93,7 +93,9 @@ Réglages propres au rôle (0.4), montrés dans le cadre Idée selon le rôle (�
 - Arpège : `arp_vitesse` (1/4 à 1/32, triolets ; 1/16), `arp_octaves` (1-4, 2), `arp_gate` (10-150 %, 80), `arp_redemarrage` (Accord, Mesure, Continu, Proche)
 - Lead : `mel_forme` (Selon le jeu, Égale, AB, AABA, ABAC, Période, Sentence, Mélangée), `mel_phrase` (La grille, 1, 2, 4, 8 mesures), `mel_ambitus` (11-24, 12), `mel_ornements` (20 %), `mel_passage` (30 %), `mel_liees`, `glide`
 - Contrechant : `contre_place` (Dessous, Dessus), `contre_contraire` (60 %), `mel_forme`, `mel_ambitus`, `mel_ornements`, `glide`
-- Acid (0.5) : jeux = familles du corpus (Tout le corpus, Classique, Roulant, Minimal, Squelch, Mélodique, Hypnotique) ;
+- Acid (0.5, corpus agrandi en 0.6.1) : jeux = familles du corpus de 188 motifs (Tout le corpus, Classique, Roulant,
+  Minimal, Squelch, Mélodique, Hypnotique, Acid techno, Acid trance, Dub acid, Psy, Electro), avec les règles d'une bonne
+  ligne (cellule qui revient, 3-4 accents en contretemps hors des temps du kick, slides audibles, une octave environ) ;
   `acid_silences` (50 % = comme le corpus, 0 roule, 100 % plein de trous), `acid_slides` (50 %), `acid_accents` (50 %),
   `acid_longueur` (1 ou 2 mesures), `cc_a` (CC de l'accent, 70)
 - Percs synthé (0.5) : jeux Euclide 3/8, 5/16, 7/16, Tresillo, Contretemps, Cellules, Polymétrie 3, Polymétrie 5 ;
