@@ -440,6 +440,7 @@ public:
         gestesSurDessin();
         mesRegles();
         kickSurLesTemps();
+        snareSousLeClap();
     }
 
 private:
@@ -784,10 +785,13 @@ private:
             return;
         const double r = hash (seed, isB && hash (seed, 707) < 0.35 ? 1 : 0, 701);
         const char mode = r < 0.28 ? 's' : r < 0.56 ? 'c' : (r < 0.86 || np < 2) ? 'b' : 'a';
+        // 0.17 (Zomban) : la snare garde son backbeat (c'est elle qui declenche Cosmogony) ; le clap s'y ajoute
+        // (seul, ou un coup sur deux) au lieu de la remplacer. Le prototype la remplacait (empreintes gardees).
+        const bool snareGardee = ! R.fillsPrototype;
         for (int j = 0; j < np; ++j)
         {
             const int s = P[j];
-            const bool ns = mode == 's' || mode == 'b' || (mode == 'a' && j % 2 == 0);
+            const bool ns = snareGardee || mode == 's' || mode == 'b' || (mode == 'a' && j % 2 == 0);
             const bool nc = mode == 'c' || mode == 'b' || (mode == 'a' && j % 2 == 1);
             sn[s] = ns ? note (V (2) * (0.85 + 0.2 * e)) : Pas {};
             cl[s] = nc ? note (V (ci) * (0.85 + 0.2 * e)) : Pas {};
@@ -1334,6 +1338,29 @@ private:
     }
 
     // 0.16 (Zomban) : en psytrance le kick tombe sur tous les temps, et seulement la (pas ce qui est dessine)
+    // 0.17 (Zomban) : la snare declenche Cosmogony ; un style ecrit seulement au clap (dub techno, dembow...)
+    // la double sur les coups forts du clap, a peine en dessous, pour qu'elle ne disparaisse jamais.
+    void snareSousLeClap() noexcept
+    {
+        const int ci = kit.clap;
+        if (R.fillsPrototype || ci < 0 || verrou (2) || verrou (ci))
+            return;
+        Pas* sn = L (2);
+        const Pas* cl = L (ci);
+        const int n = std::min (lenV (2), lenV (ci));
+        for (int s = 0; s < n; ++s)
+            if (sn[s].on)
+                return; // la snare joue deja : rien a faire
+        for (int s = 0; s < n; ++s)
+            if (cl[s].on && cl[s].vel >= 70 && libre (2, s))
+            {
+                Pas x = cl[s];
+                x.vel = vel127 (cl[s].vel * 0.9);
+                x.ajout = false;
+                sn[s] = x;
+            }
+    }
+
     void kickSurLesTemps() noexcept
     {
         if (R.fillsPrototype || ! kickChaqueTemps (st) || verrou (0))
