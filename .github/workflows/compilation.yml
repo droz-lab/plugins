@@ -2,6 +2,7 @@ name: Compilation
 
 # Compile, teste et valide les plugins touches, sur Linux et Windows.
 # Compile et essaye aussi le Droz Software Center (apps/centre) quand lui ou ce dont il depend a change.
+# Idem pour Droz Pre-Silence (apps/presilence), l'appli annexe de yoy : l'exe est dans les Artifacts du run.
 # Mac : seulement a la demande (Run workflow, case "mac") et a chaque publication (sortie.yml).
 # Les zips sont dans l'onglet Actions > le run > Artifacts (30 jours). Versions durables : voir sortie.yml.
 
@@ -62,6 +63,7 @@ jobs:
       liste: ${{ steps.choix.outputs.liste }}
       matrice: ${{ steps.choix.outputs.matrice }}
       centre: ${{ steps.choix.outputs.centre }}
+      presilence: ${{ steps.choix.outputs.presilence }}
       paquet: ${{ steps.choix.outputs.paquet }}
     steps:
       - uses: actions/checkout@v4
@@ -99,12 +101,15 @@ jobs:
             # Changement sans code (demande "aucun") : registre et tests de libs/ suffisent.
             liste=""
             centre=non
+            presilence=non
           elif [ -n "$DEMANDE" ]; then
             liste=$(echo "$DEMANDE" | tr ',' ';' | tr -d ' ')
             centre=non
+            presilence=non
           else
             liste=$(python3 tools/droz.py modifies "$base" | python3 -c "import json,sys; print(';'.join(json.load(sys.stdin)))")
             centre=$(python3 tools/droz.py centre-touche "$base")
+            presilence=$(python3 tools/droz.py presilence-touche "$base")
           fi
           if [ "$CENTRE" = "true" ]; then centre=oui; fi
           # Nom du telechargement : celui du plugin s'il est seul (Patafill-Windows), sinon plugins-Windows.
@@ -116,6 +121,8 @@ jobs:
           echo "paquet=$paquet" >> "$GITHUB_OUTPUT"
           echo "liste=$liste" >> "$GITHUB_OUTPUT"
           echo "centre=$centre" >> "$GITHUB_OUTPUT"
+          echo "presilence=$presilence" >> "$GITHUB_OUTPUT"
+          echo "Droz Pre-Silence : $presilence" >> "$GITHUB_STEP_SUMMARY"
           echo "Plugins a compiler : ${liste:-aucun}" >> "$GITHUB_STEP_SUMMARY"
           echo "Droz Software Center : $centre" >> "$GITHUB_STEP_SUMMARY"
 
@@ -483,10 +490,56 @@ jobs:
             essai/journal.txt
           retention-days: 30
 
+  presilence:
+    name: Droz Pre-Silence
+    # Appli annexe de yoy (apps/presilence) : ajoute un silence avant l'audio d'un WAV. Hors Droz Software Center.
+    # Compilee, essayee sans fenetre (ctest), capturee ; l'exe est dans les Artifacts (Droz-Pre-Silence-Windows).
+    needs: preparer
+    if: needs.preparer.outputs.presilence == 'oui'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilation
+        shell: bash
+        run: |
+          cmake -S . -B build -DDROZ_PRESILENCE=ON "-DDROZ_PLUGINS=_modele"
+          cmake --build build --config Release --parallel 4 --target DrozPreSilence presilence_essai
+
+      - name: Essai sans fenetre (silence exact, audio identique au bit pres, conversion, dither, refus)
+        shell: bash
+        run: ctest --test-dir build -C Release -R presilence --output-on-failure
+
+      - name: Captures de la fenetre (a comparer a docs/habillage.png)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem build -Recurse -File -Filter DrozPreSilence.exe | Select-Object -First 1
+          if (-not $exe) { Write-Host "DrozPreSilence.exe pas produit"; exit 1 }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $exe.FullName dist\DrozPreSilence.exe
+          $p = Start-Process $exe.FullName -ArgumentList "--capture", "apercu-presilence" -Wait -PassThru
+          foreach ($image in "presilence.png", "presilence-fichier.png") {
+            if (-not (Test-Path "apercu-presilence\$image")) { Write-Host "capture absente : $image"; exit 1 }
+          }
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Droz-Pre-Silence-Windows
+          path: dist/DrozPreSilence.exe
+          retention-days: 30
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apercu-presilence
+          path: apercu-presilence/*.png
+          retention-days: 30
+
   verdict:
     name: Verdict
     # Un seul controle a exiger dans la protection de la branche main.
-    needs: [preparer, plugins, centre]
+    needs: [preparer, plugins, centre, presilence]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -494,8 +547,10 @@ jobs:
           PREPARER: ${{ needs.preparer.result }}
           PLUGINS: ${{ needs.plugins.result }}
           CENTRE: ${{ needs.centre.result }}
+          PRESILENCE: ${{ needs.presilence.result }}
         run: |
-          echo "preparer=$PREPARER plugins=$PLUGINS centre=$CENTRE"
+          echo "preparer=$PREPARER plugins=$PLUGINS centre=$CENTRE presilence=$PRESILENCE"
           [ "$PREPARER" = "success" ] || exit 1
           [ "$PLUGINS" = "success" ] || [ "$PLUGINS" = "skipped" ] || exit 1
           [ "$CENTRE" = "success" ] || [ "$CENTRE" = "skipped" ] || exit 1
+          [ "$PRESILENCE" = "success" ] || [ "$PRESILENCE" = "skipped" ] || exit 1
