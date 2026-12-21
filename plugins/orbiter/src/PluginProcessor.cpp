@@ -148,6 +148,16 @@ PluginProcessor::PluginProcessor()
     pMelLiees = lien ("mel_liees");
     pContrePlace = lien ("contre_place");
     pContreContraire = lien ("contre_contraire");
+    pAcidSilences = lien ("acid_silences");
+    pAcidSlides = lien ("acid_slides");
+    pAcidAccents = lien ("acid_accents");
+    pAcidLongueur = lien ("acid_longueur");
+    pPercCouleur = lien ("perc_couleur");
+    pPercEvite = lien ("perc_evite");
+    pRarete = lien ("rarete");
+    pTransFins = lien ("trans_fins");
+    pCcA = lien ("cc_a");
+    pCcB = lien ("cc_b");
     pVieSilences = lien ("vie_silences");
     pVieOrnements = lien ("vie_ornements");
     pVieTonales = lien ("vie_tonales");
@@ -191,7 +201,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     const auto fr = [] (const char* s) { return juce::String::fromUTF8 (s); };
     // Identifiants stables a vie apres la premiere sortie (CLAUDE.md).
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "role", 1 }, fr ("Rôle"),
-                                                         juce::StringArray { "Sub", "Basse", "Drone", "Pad", "Accords", fr ("Arpège"), "Lead", "Contrechant" }, 1));
+                                                         juce::StringArray { "Sub", "Basse", "Drone", "Pad", "Accords", fr ("Arpège"), "Lead", "Contrechant",
+                                                                            "Acid", fr ("Percs synthé"), "Ear candy FX", "Transitions" }, 1));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "moteur", 1 }, "Moteur", juce::StringArray { "Compost", "Markov" }, 0));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "jeu", 1 }, "Jeu", 0, 27, 4)); // 0.4 : 3 jeux de basse en doubles croches
     l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "vie", 1 }, "Vie", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 40.0f,
@@ -274,6 +285,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     bascule ("mel_liees", fr ("Liées"), false);
     choix ("contre_place", "Place du contrechant", { "Dessous", "Dessus" }, 0);
     pourcent ("contre_contraire", "Mouvement contraire", 60.0f);
+    // 0.5 : reglages des nouveaux roles (moteurs de libs/droz_gen, FX de Compost)
+    pourcent ("acid_silences", "Acid silences", 50.0f);
+    pourcent ("acid_slides", "Acid slides", 50.0f);
+    pourcent ("acid_accents", "Acid accents", 50.0f);
+    choix ("acid_longueur", "Acid longueur", { "1 mesure", "2 mesures" }, 0);
+    choix ("perc_couleur", "Couleur", { "Pluck", "Bois et peau", "Noise" }, 0);
+    bascule ("perc_evite", fr ("Évite les temps"), true);
+    pourcent ("rarete", fr ("Rareté"), 60.0f);
+    bascule ("trans_fins", "Fins de grille", true);
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_a", 1 }, "CC timbre", 0, 127, 70));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_b", 1 }, "CC longueur", 0, 127, 72));
     // 0.4 : detail de Vie (chaque dose est multipliee par le potard Vie)
     pourcent ("vie_silences", "Vie silences", 50.0f);
     pourcent ("vie_ornements", "Vie ornements", 30.0f);
@@ -601,6 +623,14 @@ gen::ReglagesRole PluginProcessor::reglagesRole() const noexcept
     r.melLiees = pMelLiees->load() > 0.5f;
     r.contrePlace = i (pContrePlace);
     r.contreContraire = pContreContraire->load() / 100.0f;
+    r.acidSilences = pAcidSilences->load() / 100.0f;
+    r.acidSlides = pAcidSlides->load() / 100.0f;
+    r.acidAccents = pAcidAccents->load() / 100.0f;
+    r.acidLongueur = i (pAcidLongueur);
+    r.percCouleur = i (pPercCouleur);
+    r.percEvite = pPercEvite->load() > 0.5f;
+    r.rarete = pRarete->load() / 100.0f;
+    r.transFins = pTransFins->load() > 0.5f;
     return r;
 }
 
@@ -837,6 +867,8 @@ void PluginProcessor::travailler()
     j.kicks = kicksDerniere.load();
     j.detail = reglagesVie();
     j.glide = pGlide->load() > 0.5f && (role == gen::Role::sub || role == gen::Role::basse || role == gen::Role::lead || role == gen::Role::contrechant);
+    j.rarete = rg.rarete;
+    j.autres = role == gen::Role::earcandy ? autresDerniere.load() : (uint16_t) 0; // seulement l'ear candy en depend
 
     uint64_t contenu = cleHarmonie (harmonie);
     contenu = mel (contenu, cleIdee);
@@ -849,6 +881,8 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, j.kicks);
     contenu = fnv (contenu, &j.detail, sizeof (j.detail));
     contenu = mel (contenu, j.glide);
+    contenu = mel (contenu, j.autres);
+    contenu = mel (contenu, j.rarete);
     const uint32_t cycleAudio = cycleCourant.load();
     const bool change = contenu != cleTable || ideeNeuve || rappel;
     static thread_local gen::Table calcul; // grosse table : pas sur la pile
@@ -870,6 +904,45 @@ void PluginProcessor::travailler()
     }
     if (rappel)
         rappelEnCours = false; // la table de la memoire est publiee : le Program Change part avec sa bascule
+
+    // Transitions : la montee et l'impact du drop annonce par Cosmogony, ecrits une fois par drop, joues a sa date
+    {
+        const bool dropAnnonce = role == gen::Role::transitions && relie
+                                 && (drop == droz::boson::PhaseDrop::montee || drop == droz::boson::PhaseDrop::respiration);
+        uint64_t kd = 0x9E37ull;
+        if (dropAnnonce)
+        {
+            kd = mel (kd, etat.mesureImpact);
+            kd = mel (kd, (int) etat.monteeMesures);
+            kd = mel (kd, (int) etat.intensite);
+            kd = mel (kd, jeu);
+        }
+        // un drop annule avant son impact : la table se vide ; apres l'impact, elle finit de jouer (bruit descendant)
+        const bool annule = ! dropAnnonce && role == gen::Role::transitions && relie && drop == droz::boson::PhaseDrop::aucun
+                            && etat.positionNoires < impactPublie - 0.5;
+        if ((dropAnnonce && kd != cleDrop) || annule || (role != gen::Role::transitions && impactPublie > -1.0e299))
+        {
+            static thread_local gen::Table calculDrop;
+            calculDrop.nb = 0;
+            calculDrop.cycle = 0.0;
+            double impact = -1.0e300;
+            if (dropAnnonce)
+            {
+                const auto notes = gen::composerDrop (jeu, etat.monteeMesures, etat.intensite);
+                for (const auto& x : notes)
+                    if (calculDrop.nb < gen::maxNotes)
+                        calculDrop.notes[(size_t) calculDrop.nb++] = x;
+                impact = etat.mesureImpact;
+            }
+            calculDrop.version = ++versionTable;
+            {
+                const juce::SpinLock::ScopedLockType l (verrouTable);
+                tableDropPubliee = calculDrop;
+                impactPublie = impact;
+            }
+            cleDrop = dropAnnonce ? kd : 0;
+        }
+    }
 
     {
         const juce::SpinLock::ScopedLockType l (verrouVue);
@@ -979,9 +1052,24 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         bo::Evenement ev;
         for (int k = 0; k < 256 && boson.recevoir (curseurEvenements, ev); ++k)
         {
+            // Ear candy : ou les autres pistes attaquent (notes des autres Orbiter, frappes du Drum Sequencer)
+            if ((ev.type == bo::TypeEvenement::note && ev.valeur > 0 && bo::instanceNote (ev) != (uint32_t) (instance & 0xffffffull))
+                || ev.type == bo::TypeEvenement::frappe)
+            {
+                const auto mesure = (int64_t) std::floor (ev.positionNoires / 4.0);
+                if (mesure != mesureAutres)
+                {
+                    if (mesureAutres >= 0 && mesure == mesureAutres + 1)
+                        autresDerniere = autresMesure.load();
+                    autresMesure = 0;
+                    mesureAutres = mesure;
+                }
+                autresMesure = (uint16_t) (autresMesure.load() | (1u << gen::seizieme (ev.positionNoires)));
+                if (ev.type == bo::TypeEvenement::note)
+                    continue;
+            }
             if (ev.type == bo::TypeEvenement::frappe && ev.note == 36)
             {
-                // kick : sa double-croche dans sa mesure ; la mesure finie est publiee pour l'atelier
                 const auto mesure = (int64_t) std::floor (ev.positionNoires / 4.0);
                 if (mesure != mesureKicks)
                 {
@@ -1045,6 +1133,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 attenteCase = tableCase;
             }
             versionVue = tablePubliee.version;
+        }
+    }
+    {
+        const juce::SpinLock::ScopedTryLockType l (verrouTable);
+        if (l.isLocked() && tableDropPubliee.version != versionDropVue)
+        {
+            tableDropJouee = tableDropPubliee;
+            impactJoue = impactPublie;
+            versionDropVue = tableDropPubliee.version;
         }
     }
 
@@ -1118,6 +1215,31 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const double longueurGel = 4.0 * juce::jlimit (1, 4, (int) pFreezeMesures->load());
         const auto vers = [&] (double t) { return gel ? freezeDebut + std::fmod (t - freezeDebut, longueurGel) : t; };
 
+        // Une attaque : ses CC d'abord (cc_a, cc_b ; 0 = aucun), puis la note (hauteur -1 : seulement les CC)
+        const int numA = (int) pCcA->load(), numB = (int) pCcB->load();
+        const auto attaquer = [&] (const gen::Note& no, double tr) {
+            const int s = echantillon (tr);
+            if (no.ccA >= 0 && numA > 0)
+                sortie.addEvent (juce::MidiMessage::controllerEvent (canal, numA, no.ccA), s);
+            if (no.ccB >= 0 && numB > 0)
+                sortie.addEvent (juce::MidiMessage::controllerEvent (canal, numB, no.ccB), s);
+            const int h = no.hauteur;
+            if (h < 0 || h > 127)
+                return;
+            auto& x = actives[(size_t) h];
+            if (x.note >= 0)
+            {
+                sortie.addEvent (juce::MidiMessage::noteOff (canal, h), s);
+                ecouteNote (h, 0, false);
+                publierNote (h, 0, tr);
+            }
+            sortie.addEvent (juce::MidiMessage::noteOn (canal, h, (juce::uint8) no.force), s);
+            ecouteNote (h, no.force, true);
+            publierNote (h, no.force, tr);
+            x.note = (int8_t) h;
+            x.fin = tr + (no.fin - no.debut);
+        };
+
         // Joue [a, b) du temps reel ; aM = position lue dans la table (decalee par le freeze)
         const auto jouer = [&] (double a, double b) {
             if (b <= a)
@@ -1153,24 +1275,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                         const double tm = kc * c + no.debut;
                         if (tm < rm - 1.0e-12 || tm >= bm - 1.0e-12)
                             continue;
-                        const double tr = r + (tm - rm);
-                        const int h = no.hauteur;
-                        auto& x = actives[(size_t) h];
-                        const int s = echantillon (tr);
-                        if (x.note >= 0)
-                        {
-                            sortie.addEvent (juce::MidiMessage::noteOff (canal, h), s);
-                            ecouteNote (h, 0, false);
-                            publierNote (h, 0, tr);
-                        }
-                        sortie.addEvent (juce::MidiMessage::noteOn (canal, h, (juce::uint8) no.force), s);
-                        ecouteNote (h, no.force, true);
-                        publierNote (h, no.force, tr);
-                        x.note = (int8_t) h;
-                        x.fin = tr + (no.fin - no.debut);
+                        attaquer (no, r + (tm - rm));
                     }
                 r += std::max (pas, 1.0e-9);
             }
+            // Transitions : la montee et l'impact du drop, a leur date reelle (le freeze ne les decale pas)
+            if (impactJoue > -1.0e299)
+                for (int i = 0; i < tableDropJouee.nb; ++i)
+                {
+                    const auto& no = tableDropJouee.notes[(size_t) i];
+                    const double tr = impactJoue + no.debut;
+                    if (tr >= a - 1.0e-12 && tr < b - 1.0e-12)
+                        attaquer (no, tr);
+                }
             for (int k = 0; k < 128; ++k)
             {
                 auto& x = actives[(size_t) k];

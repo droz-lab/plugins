@@ -9,7 +9,7 @@ Première sortie visée : 0.3 (choix de Zomban du 12/12), avec les paliers 0.1 �
 ## Intention
 
 Un générateur MIDI pour le live, un par piste : on lui donne un rôle (sub, basse, drone, pad, accords, arpège, lead,
-contrechant ; acid, percs synthé, ear candy et transitions après la 0.3), il écrit une partie juste sur l'harmonie que
+contrechant ; acid, percs synthé, ear candy FX et transitions depuis la 0.5), il écrit une partie juste sur l'harmonie que
 Cosmogony publie par Boson (tonalité, grille en degrés, partie, énergie du bus, drops) et la fait vivre : une idée
 stable, des variations et un jeu dans les drops écrits par le générateur, que Zomban active et dose. Pour jouer en
 live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennuyeux sauf si on fige (Freeze).
@@ -41,7 +41,20 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
   ouverture des CC) et un comportement par rôle pour montée, respiration et impact.
 - Table publiée sous `juce::SpinLock`, le fil audio fait `ScopedTryLock` et garde l'ancienne ; bascule à la
   quantification (temps, mesure, fin de grille). Base `savoir/` de Compost chargée une fois par processus.
-- Sortie MIDI : un canal (1 par défaut), notes du rôle ; 4 courbes CC (moteur droz::courbes, bouton + jusqu'à 8) ;
+- Rôles de la 0.5 (moteurs de libs/droz_gen, demande de Zomban du 20/12) :
+  - Acid (bus 7) : une ligne façon 303 écrite d'après les statistiques d'un corpus de 24 motifs en degrés (6 familles),
+    jamais un motif rejoué ; accents (vélocité + CC timbre à 110), slides (la note se lie à la suivante), octaves.
+  - Percs synthé (bus 4) : deux couches euclidiennes ou des cellules A A B A, qui évitent les temps (kick, caisse claire)
+    et le kick réel du Drum Sequencer ; chaque coup envoie un CC de bruit (timbre) et un CC de longueur.
+  - Ear candy FX (bus 8) : des objets rares (gouttes, bulle, grain, cloche, glitch), notes et rafales de CC, posés dans
+    les trous des autres pistes (notes des autres Orbiter et frappes du DS lues par Boson) ; la Rareté règle leur chance
+    de jouer à chaque tour, un objet dont la place est prise se tait en entier.
+  - Transitions (bus 8) : la voix FX de Compost (frappes 36 à 41 d'un Drum Rack : impact, coup inverse, roulement,
+    montée, bruit montant, bruit descendant). Dans la boucle : un petit passage en fin de grille. À chaque drop de
+    Cosmogony : la montée (longueur et intensité du drop) et l'impact, joués à la date de l'impact, plus la courbe de
+    montée sur le CC timbre.
+- Sortie MIDI : un canal (1 par défaut), notes du rôle ; deux CC envoyés avec les attaques selon le rôle (`cc_a` timbre,
+  `cc_b` longueur) ; 4 courbes CC (moteur droz::courbes, bouton + jusqu'à 8) ;
   Program Change et CC de sélecteur à la bascule d'une mémoire (Analog Lab V : Bank MSB = playlist, Bank LSB = song,
   Program = preset ; Vital : CC vers un sélecteur d'instruments de Bitwig).
 - Sortie audio : stéréo, silencieuse sauf Écoute (petite synthèse d'esquisse, saturation douce tanh).
@@ -56,7 +69,7 @@ Page Jeu :
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
-| `role` | Rôle | Sub, Basse, Drone, Pad, Accords, Arpège, Lead, Contrechant | Basse | toute la partie change de fonction et de registre |
+| `role` | Rôle | Sub, Basse, Drone, Pad, Accords, Arpège, Lead, Contrechant, Acid, Percs synthé, Ear candy FX, Transitions | Basse | toute la partie change de fonction et de registre |
 | `jeu` | Jeu | selon le rôle : jeux de basse, motifs d'accords, ouvertures de nappe, 10 ordres d'arpège... | 4 | le dessin principal de la partie |
 | `moteur` | Moteur | Compost, Markov (Markov : rôles à une voix) | Compost | une autre façon d'écrire l'idée |
 | `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica | Suit Cosmogony | la couleur : ambient aéré et doux, tech qui tient le pouls, dubstep qui laisse de l'air, IDM plus vivant ; Suit Cosmogony prend le style du live |
@@ -75,6 +88,16 @@ Réglages propres au rôle (0.4), montrés dans le cadre Idée selon le rôle (�
 - Arpège : `arp_vitesse` (1/4 à 1/32, triolets ; 1/16), `arp_octaves` (1-4, 2), `arp_gate` (10-150 %, 80), `arp_redemarrage` (Accord, Mesure, Continu, Proche)
 - Lead : `mel_forme` (Selon le jeu, Égale, AB, AABA, ABAC, Période, Sentence, Mélangée), `mel_phrase` (La grille, 1, 2, 4, 8 mesures), `mel_ambitus` (11-24, 12), `mel_ornements` (20 %), `mel_passage` (30 %), `mel_liees`, `glide`
 - Contrechant : `contre_place` (Dessous, Dessus), `contre_contraire` (60 %), `mel_forme`, `mel_ambitus`, `mel_ornements`, `glide`
+- Acid (0.5) : jeux = familles du corpus (Tout le corpus, Classique, Roulant, Minimal, Squelch, Mélodique, Hypnotique) ;
+  `acid_silences` (50 % = comme le corpus, 0 roule, 100 % plein de trous), `acid_slides` (50 %), `acid_accents` (50 %),
+  `acid_longueur` (1 ou 2 mesures), `cc_a` (CC de l'accent, 70)
+- Percs synthé (0.5) : jeux Euclide 3/8, 5/16, 7/16, Tresillo, Contretemps, Cellules, Polymétrie 3, Polymétrie 5 ;
+  `perc_couleur` (Pluck : les notes de l'accord en haut ; Bois et peau : deux percussions accordées ; Noise : touches
+  fixes 60, 62, 64), `perc_evite` (oui), `kick`, `cc_a` (bruit, 70), `cc_b` (longueur, haut = court, 72)
+- Ear candy FX (0.5) : jeux Mélange, Gouttes, Bulles, Grain, Cloches, Glitch ; `rarete` (60 % ; 0 environ un objet par
+  mesure, 100 % un toutes les 16 mesures), `cc_a` (rafale, 70)
+- Transitions (0.5) : jeux Discret, Transitions, Plein (ceux de Compost) ; `trans_fins` (passage en fin de grille, oui),
+  `cc_a` (courbe de montée, 70). Hauteurs fixes : la note d'octave ne les déplace pas.
 
 Jeux de basse en doubles croches écrits par Orbiter (au bout de la liste) : Roulante 16e, Galop 16e, Off-beat 16e.
 
@@ -146,12 +169,19 @@ Notes de commande (canal des commandes) : 48 Régénérer, 49 Muter, 50 Revenir,
 
 ## Hors perimetre
 
-- Avant la 0.3 : rôles Acid, Percs synthé, Ear candy, Transitions ; moteurs Acid, Euclide, Drone, Capture ;
-  écoute des musiciens par l'audio ; TouchOSC.
+- Moteurs Drone et Capture ; écoute des musiciens par l'audio ; TouchOSC.
+- Corpus acid tiré de bases de données publiques (Elektronauts, Matrixsynth...) : pas fait, le corpus est écrit pour
+  Droz ; on pourra l'enrichir de motifs que Zomban fournit.
 - Zone pistes de Boson (annuaire, tableau des parties, commandes par piste) : PR commun à part.
 - Hébergement d'un synthé dans le plugin (façon Biocycles) : plus tard si besoin.
 
 ## Questions ouvertes
+
+- DÉCIDÉ (Zomban 20/12, carte) : les 4 nouveaux rôles livrés ensemble (acid, percs synthé, ear candy FX, transitions).
+- SUPPOSE : les CC par attaque sont 70 (timbre) et 72 (longueur, release time GM) par défaut ; 0 les coupe.
+- SUPPOSE : les transitions lisent la longueur de montée et l'intensité du drop de Cosmogony ; sans Cosmogony, seulement
+  les fins de grille.
+- SUPPOSE : l'ear candy se tait pendant le drop sauf pendant la respiration, où il peut jouer (un son dans le vide).
 
 - DÉCIDÉ (Zomban 18/12, « ok » sur la fiche de propositions 0.4) : grille autonome, piano roll, réglages par rôle,
   basse en doubles croches, Vie détaillée, Kick seulement pour sub/basse. Lien Biocycles en 0.5. Les 16 patterns sont

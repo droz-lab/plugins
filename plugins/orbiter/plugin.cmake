@@ -10,7 +10,7 @@ if(NOT TARGET compost_moteur)
   add_subdirectory("${compost_dir}/moteur" "${CMAKE_BINARY_DIR}/compost_moteur")
   set_target_properties(compost_moteur PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()
-target_link_libraries(${cible} PRIVATE compost::moteur)
+target_link_libraries(${cible} PRIVATE compost::moteur droz::gen)
 
 # La base savoir/ de Compost, embarquee comme Compost le fait (meme table de noms relatifs).
 file(GLOB_RECURSE orbiter_savoir CONFIGURE_DEPENDS "${compost_dir}/savoir/*.json")
