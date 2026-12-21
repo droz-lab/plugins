@@ -2,6 +2,7 @@
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/boson2.h>
+#include <droz/ecoute.h>
 #include <droz/courbes/courbe.h>
 #include <droz/jeu.h>
 #include <droz/mappage.h>
@@ -187,6 +188,37 @@ int main()
         v2::TableauParties t2;
         VERIFIE (gen->lireParties (t2) && t2.nb == 2 && t2.courante == 1 && t2.liste[1].snapshot == 4 && std::strcmp (t2.liste[1].nom, "Forêt") == 0);
         VERIFIE (std::strcmp (v2::nomRole (v2::Role::earcandy), "Ear candy") == 0 && v2::busDuRole (v2::Role::earcandy) == 7);
+    }
+
+    // --- Ecoute : les Oreilles publient, Cosmogony lit ; tonalite d'un chroma ---
+    {
+        namespace ec = b::ecoute;
+        auto oreille = std::make_unique<ec::Zone>();
+        auto cosmo = std::make_unique<ec::Zone>();
+        const uint64_t inst = b::instance48 (0x0EE0EE0EE0EE0EEull);
+        ec::Mesures m;
+        m.numero = 1;
+        m.energie = 0.7f;
+        m.note = 57;
+        m.jeu = ec::Jeu::melodique;
+        VERIFIE (oreille->publier (inst, "Violon", m, 1000));
+        std::array<ec::VueMusicien, ec::maxMusiciens> vues;
+        VERIFIE (cosmo->lister (vues, 1500) == 1 && std::strcmp (vues[0].nom, "Violon") == 0 && vues[0].m.note == 57
+                 && vues[0].m.energie == 0.7f && vues[0].m.jeu == ec::Jeu::melodique);
+        VERIFIE (cosmo->lister (vues, 9000) == 0);
+        oreille->quitter (inst);
+        VERIFIE (cosmo->lister (vues, 1500) == 0);
+        // la mineur : la, do, mi forts, puis re, sol, si
+        std::array<float, 12> c {};
+        c[9] = 1.0f; c[0] = 0.8f; c[4] = 0.85f; c[2] = 0.4f; c[7] = 0.45f; c[11] = 0.3f; c[5] = 0.3f;
+        const auto t = ec::tonaliteDe (c);
+        VERIFIE (t.tonique == 9 && t.mineur);
+        std::array<float, 12> d {};
+        d[2] = 1.0f; d[6] = 0.8f; d[9] = 0.85f; d[7] = 0.4f; d[4] = 0.4f; d[1] = 0.3f; d[11] = 0.35f;
+        const auto t2 = ec::tonaliteDe (d);
+        VERIFIE (t2.tonique == 2 && ! t2.mineur);
+        VERIFIE (std::strcmp (b::v2::nomRole (b::v2::Role::musicien), "Musicien") == 0);
+        VERIFIE (std::strcmp (b::nomSource (b::Source::oreille), "Oreille") == 0);
     }
 
     // --- Mappage (looper de Cosmogony) : geste, annuaire, reglages ---
