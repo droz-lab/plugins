@@ -259,6 +259,11 @@ inline droz::ui::Bibliotheque::Client client (PluginProcessor& proc, std::functi
         if (message)
             message (m);
     };
+    // Pre-ecoute : formes, evolution et kits ; une chaine hebergee (Sons) ne se pre-ecoute pas (trop lourde a recharger)
+    c.preecouter = droz::ui::presets::preecoute (proc, [&proc] (const bi::Preset& p) {
+        if (p.type != bi::Type::sons)
+            charger (proc, p);
+    });
     return c;
 }
 } // namespace biocycles_presets
