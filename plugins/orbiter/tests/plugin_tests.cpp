@@ -959,6 +959,14 @@ int main()
         e2.composerMaintenant();
         auto ve2 = std::make_unique<PluginProcessor::Vue>();
         e2.lireVue (*ve2);
+        if (! trouve (*ve2, 2.5, 76))
+        {
+            std::printf ("[diag] e2 imposee=%d nb=%d octave=%.1f etat=%d :", (int) e2.phraseImposee(), ve2->table.nb,
+                         e2.apvts.getRawParameterValue ("octave")->load(), (int) etat.getSize());
+            for (int i = 0; i < ve2->table.nb && i < 12; ++i)
+                std::printf (" %.2f/%d", ve2->table.notes[(size_t) i].debut, (int) ve2->table.notes[(size_t) i].hauteur);
+            std::printf ("\n");
+        }
         verifier (trouve (*ve2, 2.5, 76), "edition : la partie editee revient avec le projet");
         e.releaseResources();
         e2.releaseResources();

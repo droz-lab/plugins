@@ -48,6 +48,10 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 ### 0.8.1 (21/12)
 - Sortie 0.8.0 rouge sous Windows : le test « la partie editee revient avec le projet » suivait la grille de Cosmogony, qu'un autre test lance en parallele publiait. Le test regle maintenant la grille en Autonome. Rien ne change dans le plugin.
 
+### 0.8.2 (21/12)
+- La sortie 0.8.0/0.8.1 etait rouge sous Windows (test « la partie editee revient avec le projet »). Cause : la cle des reglages du role hachait la structure `ReglagesRole` entiere, octets de bourrage compris (apres les bool), et ces octets sont indetermines sous MSVC. La cle changeait d'un appel a l'autre. L'idee pouvait se recomposer sans raison, et la partie imposee (bibliotheque, edition a la main, rechargement du projet) se perdait. La cle se fait maintenant champ par champ (`cleReglages`). Nouveau champ dans `ReglagesRole` = l'ajouter a `cleReglages`.
+- Au passage, la partie editee se recharge apres `apvts.replaceState` (l'atelier la prend avec les reglages du projet). Le test affiche un diagnostic s'il echoue.
+
 ## Decisions et lecons
 
 - L'idée est gardée en fonctions (degré d'accord / de gamme, octave, approche) pour survivre aux changements de grille.
