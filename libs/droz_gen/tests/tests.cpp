@@ -79,7 +79,22 @@ int main()
         VERIFIE (g::lireMotifAcid (e.pas, m));
     }
     for (int f = 0; f < g::nbFamillesAcid; ++f)
-        VERIFIE (g::statsAcid ((g::FamilleAcid) f).motifs >= 4);
+        VERIFIE (g::statsAcid ((g::FamilleAcid) f).motifs >= 14);
+    VERIFIE (g::tailleCorpusAcid >= 180);
+    {
+        // psy : le premier pas (le temps) reste au kick
+        int surTemps = 0;
+        for (uint64_t s = 1; s <= 50; ++s)
+        {
+            g::DemandeAcid x;
+            x.graine = s;
+            x.famille = g::FamilleAcid::psy;
+            const auto l = g::acid (x);
+            for (int k = 0; k < 16; k += 4)
+                surTemps += l[(size_t) k].note;
+        }
+        VERIFIE (surTemps < 40);
+    }
     {
         g::MotifAcid m;
         VERIFIE (! g::lireMotifAcid ("A0 0", m));

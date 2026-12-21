@@ -3,7 +3,7 @@
 // quelle note) et on ecrit une ligne neuve qui leur ressemble. Les SILENCES sont un reglage a part (demande de Zomban) :
 // a 0 la ligne roule, au milieu elle respire comme le corpus, en haut elle est pleine de trous.
 //
-// Le corpus est ecrit pour Droz (motifs originaux, dans l'esprit des lignes acid house et acid techno : pedale sur la
+// Le corpus (188 motifs, 11 familles) est ecrit pour Droz (motifs originaux, dans l'esprit des lignes acid house et acid techno : pedale sur la
 // fondamentale, octaves, accents en contretemps, slides vers la note suivante). Une famille = un caractere.
 //
 // Ecriture d'un pas : "." silence ; sinon [A]<pas>[^|v][~] : A accent, pas de gamme depuis la fondamentale de l'accord
@@ -31,10 +31,13 @@ struct PasAcid
 
 using MotifAcid = std::array<PasAcid, 16>;
 
-enum class FamilleAcid : int { tout = 0, classique, roulant, minimal, squelch, melodique, hypnotique };
-inline constexpr int nbFamillesAcid = 7;
+// L'ordre est celui des jeux du role Acid d'Orbiter : ne jamais le changer, ajouter au bout.
+enum class FamilleAcid : int { tout = 0, classique, roulant, minimal, squelch, melodique, hypnotique,
+                               acidTechno, acidTrance, dubAcid, psy, electro };
+inline constexpr int nbFamillesAcid = 12;
 inline constexpr const char* nomsFamillesAcid[nbFamillesAcid] = { "Tout le corpus", "Classique", "Roulant", "Minimal", "Squelch",
-                                                                   "M\xC3\xA9lodique", "Hypnotique" };
+                                                                   "M\xC3\xA9lodique", "Hypnotique", "Acid techno", "Acid trance",
+                                                                   "Dub acid", "Psy", "Electro" };
 
 struct EntreeCorpus
 {
@@ -67,6 +70,171 @@ inline constexpr EntreeCorpus corpusAcid[] = {
     { FamilleAcid::hypnotique, "A0 . 0 1~ 0 . A0 . 0 . 0 1~ A0 . 0 ." },
     { FamilleAcid::hypnotique, "A0 0~ 0^ . A0 0~ 0^ . A0 0~ 0^ . A0 0 -1 ." },
     { FamilleAcid::hypnotique, "A0 . A0 . 0^ . A0 . 0 . A0 0^ . 0 A0 ." },
+    // 21/12 : corpus agrandi (demande de Zomban), toujours ecrit pour Droz, et cinq familles de plus
+    { FamilleAcid::classique, "A0 0 . 0 0^ . A0 0 . 2 0 . A0^ 0 -1 0" },
+    { FamilleAcid::classique, "A0 . 0^ 0 . A0 . 0 0~ 2 . 0 A0 . 0^ ." },
+    { FamilleAcid::classique, "A0 0 2~ 0 . A0 0^ . 0 . A4 2 0 . 0 -2" },
+    { FamilleAcid::classique, "0 A0 . 0 0^~ 0 . A0 0 . 0 2 A0 . 0 0^" },
+    { FamilleAcid::classique, "A0 . . 0 0 A0^ . 0 . 0 A2~ 0 . 0 0^ 0" },
+    { FamilleAcid::classique, "A0 0 0^ . A2 0 . 0 A0 . 0^ 0 . A4~ 2 0" },
+    { FamilleAcid::classique, "A0 . 0 0 A0^~ 0 . 0 A0 . -1 0 . 0^ A0 ." },
+    { FamilleAcid::classique, "A0 0~ 0^ 0 . 0 A0 . 2 0 . A0 0 0^ . -2" },
+    { FamilleAcid::classique, "A0 . 4 . A0 . 2 . A0^ 0 . 0 A-1 . 0 ." },
+    { FamilleAcid::classique, "A0 0 . A0^ . 0 2 . A0 0 . A0^ . 0 4~ 2" },
+    { FamilleAcid::classique, "0 0 A0 . 0^ 0 A0 . 0 0 A2 . 0^ 0 A0 ." },
+    { FamilleAcid::classique, "A0 . 0 2 0 . A0^ 0 . 0 2~ 3 A0 . 0 ." },
+    { FamilleAcid::classique, "A0 0^ . 0 0 . A0 0^ . 0 A-2 . 0 0^ . 0" },
+    { FamilleAcid::classique, "A0 . 0~ 0^ 0 . A0 . 0 0 . A4 2 0 . 0" },
+    { FamilleAcid::roulant, "A0 0 0 0 A0^ 0 0 0 A0 0 0 0 A0^ 0 2 0" },
+    { FamilleAcid::roulant, "A0 0 0^ 0 0 0 A0 0 0^ 0 0 0 A0 0 0^~ 0" },
+    { FamilleAcid::roulant, "0 A0 0 0 0 A0^ 0 0 0 A0 0 0 0 A2 0 0" },
+    { FamilleAcid::roulant, "A0 0 2 0 0 0 A0 2 0 0 A0^ 0 2 0 0 -1" },
+    { FamilleAcid::roulant, "A0 0 0 0^~ 0 0 A0 0 0 0 0^~ 0 A0 0 0 -2" },
+    { FamilleAcid::roulant, "A0 0^ 0 0^ A0 0^ 0 0^ A0 0^ 0 0^ A0 0^ 2 0^" },
+    { FamilleAcid::roulant, "0 0 A0 0 0 0 A0 0 0 0 A0^ 0 0 0 A0 0" },
+    { FamilleAcid::roulant, "A0 0 0 -1 A0 0 0 -1 A0 0 0 -2 A0 0 2 0" },
+    { FamilleAcid::roulant, "A0 0 0 0 0 0^ A0 0 0 0 0 0^ A0 0 4~ 2" },
+    { FamilleAcid::roulant, "A0 2 0 0 A0 2 0 0 A0 3 0 0 A0 2~ 0 0" },
+    { FamilleAcid::roulant, "A0 0 0 0 A0 0 0^ 0 A0 0 0 0 A0 0 0^~ 0v" },
+    { FamilleAcid::roulant, "0 A0 0^ 0 0 A0 0^ 0 0 A0 0^ 0 0 A0 0^ 2" },
+    { FamilleAcid::roulant, "A0 0 0 0 A2 0 0 0 A0 0 0 0 A-1 0 0 0" },
+    { FamilleAcid::roulant, "A0 0~ 0 0 A0 0~ 0 0 A0 0~ 0 0 A0 0 0^ 0" },
+    { FamilleAcid::minimal, "A0 . . . . . 0 . . . . . A0 . . ." },
+    { FamilleAcid::minimal, ". . . A0 . . . . . . . A0 . . . ." },
+    { FamilleAcid::minimal, "A0 . . 0^ . . . . A0 . . . . . 0 ." },
+    { FamilleAcid::minimal, "A0 . . . . 0~ 0^ . . . A0 . . . . ." },
+    { FamilleAcid::minimal, ". . A0 . . . . . . . A0^ . . . . ." },
+    { FamilleAcid::minimal, "A0 . . . A0 . . . . . . 0 . . . ." },
+    { FamilleAcid::minimal, "A0 . . . . . . . 0 . . . . 0^ . ." },
+    { FamilleAcid::minimal, ". A0 . . . A0 . . . A0 . . . . . ." },
+    { FamilleAcid::minimal, "A0 . . . . . . 0 . . . . . . -1 ." },
+    { FamilleAcid::minimal, "A0 . . 0 . . . . . . . . A0^ . . ." },
+    { FamilleAcid::minimal, ". . . . A0 . . . . . . . A0 . 0 ." },
+    { FamilleAcid::minimal, "A0 . . . 0~ 2 . . . . . . . . . ." },
+    { FamilleAcid::minimal, "A0 . . . . . . . A0^ . . . . . . ." },
+    { FamilleAcid::minimal, ". . A0 . . 0 . . . . A0 . . 0 . ." },
+    { FamilleAcid::squelch, "A0^ 0v A0^ 0v . A0^ 0v 0 A0^ . 0v~ 0^ A0 0v . 0^" },
+    { FamilleAcid::squelch, "A0v 0^ . A0v~ 0^ 0 . A0^ 0v . A0 0^~ 0v . A0^ ." },
+    { FamilleAcid::squelch, "0v A0^~ 0 0v . A0^ 0v 0^ . A0v~ 0^ . A0^ 0v 0 ." },
+    { FamilleAcid::squelch, "A0^ . A0v~ 0^ . 0 A0^ 0v . A0^~ 0v . 0^ A0 . 0v" },
+    { FamilleAcid::squelch, "A0 0^ 0v A0^~ 0 . 0v A0^ . 0 0^~ 0v A0 . 0^ 0v" },
+    { FamilleAcid::squelch, "A0v~ 0^ 0v A0^ . A0v 0^~ 0 . A0^ 0v . A0v~ 0^ . 0" },
+    { FamilleAcid::squelch, "A0^~ 0v 0^ . A0^ 0v . A0^~ 0 0v . A0^ . 0v 0^ ." },
+    { FamilleAcid::squelch, "A0 . A0^ 0v~ 0^ . A0 0v 0^ . A0^~ 0v 0 . A0^ 0v" },
+    { FamilleAcid::squelch, "0^ A0v . 0^~ 0v A0^ . 0 0v~ 0^ A0 . 0v A0^ . 0" },
+    { FamilleAcid::squelch, "A0^ 0 0v . A0^~ 0v 0^ . A0^ 0 0v . A2^~ 0v 0 ." },
+    { FamilleAcid::squelch, "A0v 0 0^ A0^~ 0v . A0 0^ 0v A0^~ 0 . A0v 0^ . 0^" },
+    { FamilleAcid::squelch, "A0^ 0v . A0^ 0v . A0^~ 0v 0^ . A0 0v . A0^ 0v ." },
+    { FamilleAcid::squelch, "0 A0^~ 0v 0 A0^ . 0v~ 0^ 0 A0^~ 0v . 0 A0^ 0v ." },
+    { FamilleAcid::squelch, "A0^ . 0v A0^~ 0 0v . A0^ . 0v~ 0^ A0 . 0v 0^ ." },
+    { FamilleAcid::melodique, "A0 2 3 4 . A2 0 . A4 5 4~ 2 . A0 -1 0" },
+    { FamilleAcid::melodique, "A0 . 2 . A4 . 5 4~ 2 . A0 . -1 0 2 ." },
+    { FamilleAcid::melodique, "A0 4 2 . A5 4 2 0 . A-1 0 2 A4~ 5 4 ." },
+    { FamilleAcid::melodique, "A0 2 4 6 A4 2 0 . A2 4 6 7 A6~ 4 2 0" },
+    { FamilleAcid::melodique, "A0 . -1 0 A2 . 0 2 A3~ 2 0 . A-2 . 0 ." },
+    { FamilleAcid::melodique, "A0 4 . 3 A2 . 0 . A4 . 6 5~ 4 . A2 ." },
+    { FamilleAcid::melodique, "A2 0 -1 0 A2 . 4 . A3 2 0 . A-1 0 . 2" },
+    { FamilleAcid::melodique, "A0 2 0 4 A2 . 5 4 A2 0 . -1 A0~ 2 . ." },
+    { FamilleAcid::melodique, "A4 2 0 2 A4 . 7 . A6 4 2 . A0 . 2~ 4" },
+    { FamilleAcid::melodique, "A0 . 3 2 A0 . -2 0 A3 . 5 4~ 3 . A0 ." },
+    { FamilleAcid::melodique, "A0 2 4 . A5~ 4 2 . A0 2 4 . A7~ 6 4 2" },
+    { FamilleAcid::melodique, "A0 -1 0 2 A3 2 0 . A0 -1 -3 . A-1~ 0 . ." },
+    { FamilleAcid::melodique, "A2 4 2 0 . A0 2 . A4 5 4 2 . A0 . -1" },
+    { FamilleAcid::melodique, "A0 . 4 3~ 2 . A0 . 5 4~ 2 . A0 . -1 0" },
+    { FamilleAcid::hypnotique, "A0 0 1 0 A0 0 1 0 A0 0 1 0 A0 0 1~ 0" },
+    { FamilleAcid::hypnotique, "A0 . 0^ . A0 . 0^ . A0 . 0^ . A0 . 0^ 1" },
+    { FamilleAcid::hypnotique, "A0 0~ 0^ 0 A0 0~ 0^ 0 A0 0~ 0^ 0 A0 0 -1 0" },
+    { FamilleAcid::hypnotique, "A0 . 0 0 A0 . 0 0 A0 . 0 0 A0 . 1 0" },
+    { FamilleAcid::hypnotique, "0 A0 0^ . 0 A0 0^ . 0 A0 0^ . 0 A0 0^ ." },
+    { FamilleAcid::hypnotique, "A0 1 0 . A0 1 0 . A0 1 0 . A0 -1 0 ." },
+    { FamilleAcid::hypnotique, "A0 0 0 0^ A0 0 0 0^ A0 0 0 0^ A0 0 0 1" },
+    { FamilleAcid::hypnotique, "A0 . 0 . 0^ . A0 . 0 . 0^ . A0 . 0 ." },
+    { FamilleAcid::hypnotique, "A0 0^~ 0 . A0 0^~ 0 . A0 0^~ 0 . A0 0^~ 1 ." },
+    { FamilleAcid::hypnotique, "A0 . . 0 A0 . . 0 A0 . . 0 A0 . 1 0" },
+    { FamilleAcid::hypnotique, "A0 0 -1 0 A0 0 -1 0 A0 0 -1 0 A0 0 -2 0" },
+    { FamilleAcid::hypnotique, "0^ A0 0 0^ A0 0 0^ A0 0 0^ A0 0 0^ A0 0 ." },
+    { FamilleAcid::hypnotique, "A0 0~ 1 0 A0 0~ 1 0 A0 0~ 1 0 A0 . 0 ." },
+    { FamilleAcid::hypnotique, "A0 . 0^ 0 . A0 . 0^ 0 . A0 . 0^ 0 . 0" },
+    { FamilleAcid::acidTechno, "A0 0 0^ 0 A0 0 . 0 A0 0 0^ 0 A0 . 0 2" },
+    { FamilleAcid::acidTechno, "A0 0 . 0^ A0 0 . 0 A0 2 . 0 A0^ 0 . -1" },
+    { FamilleAcid::acidTechno, "A0 0^ 0 0 . A0 0 0^ 0 . A0 0 0^ 0 . 0" },
+    { FamilleAcid::acidTechno, "0 A0 0 0^~ 0 A0 0 . 0 A0 0 0^~ 0 A0 2 ." },
+    { FamilleAcid::acidTechno, "A0 0 0 0 A0^ 0 . 0 A0 0 0 0 A2~ 0 . 0" },
+    { FamilleAcid::acidTechno, "A0 . 0 0^ A0 . 0 0 A0 . 0 0^ A0 . -2 0" },
+    { FamilleAcid::acidTechno, "A0 0 0^~ 0v A0 0 . 0 A0 0 0^~ 0v A0 0 2 0" },
+    { FamilleAcid::acidTechno, "A0 0 -1 0 A0^ 0 . 0 A0 0 -1 0 A0^ 0 0 ." },
+    { FamilleAcid::acidTechno, "A0 0 . A0 0 . A0 0 . A0 0 . A0^ 0 2 ." },
+    { FamilleAcid::acidTechno, "A0 0^ . 0 A0 0^ . 0 A0 0^ . 2 A0 0^ . 0" },
+    { FamilleAcid::acidTechno, "0 0 A0 0 0 0 A0^ 0 0 0 A0 0 0 0 A0~ 2" },
+    { FamilleAcid::acidTechno, "A0 0 0 0^ . 0 A0 0 0 0^ . 0 A0 0 4~ 2" },
+    { FamilleAcid::acidTechno, "A0 . 0 A0 . 0 A0 . 0 A0 . 0 A0^ . 0 ." },
+    { FamilleAcid::acidTechno, "A0 0~ 0 0^ A0 0~ 0 0^ A0 0~ 0 2 A0 0 0^ 0" },
+    { FamilleAcid::acidTechno, "A0 0 0 . A0^ 0 0 . A0 0 0 . A-1 0 0 ." },
+    { FamilleAcid::acidTechno, "A0 0^ 0 0 A0 0^ 0 0 A0 2^ 0 0 A0 0^~ 0 0" },
+    { FamilleAcid::acidTrance, "A0 0^ 2 0^ A4 0^ 2 0^ A0 0^ 2 0^ A5 0^ 4 0^" },
+    { FamilleAcid::acidTrance, "A0 2 4 0^ A0 2 4 0^ A-1 2 4 0^ A0 2 4~ 7" },
+    { FamilleAcid::acidTrance, "A0 0^ 4 0^ A2 0^ 4 0^ A0 0^ 5 0^ A4~ 2 0 ." },
+    { FamilleAcid::acidTrance, "A0 4 0^ 4 A0 4 0^ 4 A2 4 0^ 4 A0 4~ 5 4" },
+    { FamilleAcid::acidTrance, "A0 . 0^ 4 A2 . 0^ 4 A0 . 0^ 5 A4~ 2 0 ." },
+    { FamilleAcid::acidTrance, "A0 0^ 0 4 A0 0^ 0 4 A0 0^ 0 5 A0 0^ 0 2" },
+    { FamilleAcid::acidTrance, "A0 2 4 7 A4 2 0 . A0 2 4 7 A9~ 7 4 2" },
+    { FamilleAcid::acidTrance, "A0 0^ 2^ 0^ A4 0^ 2^ 0^ A0 0^ 2^ 4^ A2^~ 0^ 0 ." },
+    { FamilleAcid::acidTrance, "A0 4 2 0^ A0 4 2 0^ A0 5 4 0^ A0 4~ 2 0" },
+    { FamilleAcid::acidTrance, "A0 0^ 4 0^ 2 0^ A0 0^ 4 0^ 2 0^ A5 4 2 0" },
+    { FamilleAcid::acidTrance, "A0 2 0^ 2 A4 2 0^ 2 A0 2 0^ 2 A5~ 4 2 0" },
+    { FamilleAcid::acidTrance, "A0 . 4 0^ A0 . 4 0^ A0 . 5 0^ A0 . 4~ 2" },
+    { FamilleAcid::acidTrance, "A0 0^ 4 2 A0 0^ 4 2 A0 0^ 5 4 A0 0^ 7~ 5" },
+    { FamilleAcid::acidTrance, "A2 0^ 4 0^ A2 0^ 4 0^ A0 0^ 4 0^ A-1 0^ 2 0^" },
+    { FamilleAcid::acidTrance, "A0 4 7 4 A0 4 7 4 A0 5 7 5 A0 4~ 2 0" },
+    { FamilleAcid::acidTrance, "A0 0^ 0 0^ A2 2^ 2 2^ A4 4^ 4 4^ A2~ 0 0^ ." },
+    { FamilleAcid::dubAcid, "A0v . . 0 . . 0v~ 0 . . A0v . . . 0 ." },
+    { FamilleAcid::dubAcid, "A0 . . . 0v . . 0 . . . A0 . . -2 ." },
+    { FamilleAcid::dubAcid, "A0v . 0 . . . 0v . . A0 . . . 0v~ 0 ." },
+    { FamilleAcid::dubAcid, ". . A0v . . 0 . . . . A0v . . 0 . ." },
+    { FamilleAcid::dubAcid, "A0v~ 0 . . . . 0v . A0 . . . . 0v . ." },
+    { FamilleAcid::dubAcid, "A0 . . 0v . . . . A0 . . 0v . . -1 ." },
+    { FamilleAcid::dubAcid, "A0v . . . . 0 . 0v . . . . A0 . . ." },
+    { FamilleAcid::dubAcid, "A0 . 0v . . . 0 . . 0v . . A0 . . ." },
+    { FamilleAcid::dubAcid, ". A0v . . . . 0~ 0v . . . A0 . . . ." },
+    { FamilleAcid::dubAcid, "A0v . . . A0 . . . . . 0v . . . 0 ." },
+    { FamilleAcid::dubAcid, "A0 . . . . . 0v . . A0 . . . . 2 ." },
+    { FamilleAcid::dubAcid, "A0v . . 0 . 0v . . A0 . . . 0v . . ." },
+    { FamilleAcid::dubAcid, "A0 . 0v~ 0 . . . . A0v . . . . . 0 ." },
+    { FamilleAcid::dubAcid, ". . . A0v . . . 0 . . . A0v . . . ." },
+    { FamilleAcid::dubAcid, "A0v . . . . . . . A0 . . 0v . . . ." },
+    { FamilleAcid::dubAcid, "A0 . . . 0v . 0 . . . A0v . . 0 . ." },
+    { FamilleAcid::psy, ". A0 0 0 . A0 0 0 . A0 0 0 . A0 0 0" },
+    { FamilleAcid::psy, ". A0 0^ 0 . A0 0 0^ . A0 0^ 0 . A0 0 2" },
+    { FamilleAcid::psy, ". A0 0 0 . A0 0 -1 . A0 0 0 . A0 2 0" },
+    { FamilleAcid::psy, ". 0 A0 0 . 0 A0 0 . 0 A0 0^ . 0 A0 0" },
+    { FamilleAcid::psy, ". A0 0 0^ . A0 0 0 . A0 0 0^ . A2 0 0" },
+    { FamilleAcid::psy, ". A0 0 0 . A0^ 0 0 . A0 0 0 . A-1 0 0" },
+    { FamilleAcid::psy, ". A0 0~ 0^ . A0 0 0 . A0 0~ 0^ . A0 0 0" },
+    { FamilleAcid::psy, ". A0 1 0 . A0 1 0 . A0 1 0 . A0 -1 0" },
+    { FamilleAcid::psy, ". A0 0 0 . A0 0 0 . A0 0 0 . A0 0^ 0^" },
+    { FamilleAcid::psy, ". A0 0^ 0^ . A0 0 0 . A0 0^ 0^ . A0 0 -2" },
+    { FamilleAcid::psy, ". A0 0 2 . A0 0 2 . A0 0 3 . A0 0 2" },
+    { FamilleAcid::psy, ". 0 A0 0^ . 0 A0 0 . 0 A0 0^ . 0 A2 0" },
+    { FamilleAcid::psy, ". A0 0 0 . A0 0 0 . A2 2 2 . A0 0 0" },
+    { FamilleAcid::psy, ". A0~ 0 0 . A0~ 0 0 . A0~ 0 0 . A0 0^ 0" },
+    { FamilleAcid::psy, ". A0 0v 0 . A0 0v 0 . A0 0v 0 . A0 0 0^" },
+    { FamilleAcid::psy, ". A0 0 0 . A0 0 0 . A-1 -1 -1 . A0 0 0" },
+    { FamilleAcid::electro, "A0 . . 0 . . A0 . . 0 . A0 . . 0^ ." },
+    { FamilleAcid::electro, "A0 . 0 . . A0^ . 0 . . A0 . 0 . 2 ." },
+    { FamilleAcid::electro, "A0 . . A0 . . 0 . A0^ . . 0 . . A-1 ." },
+    { FamilleAcid::electro, ". . A0 . . A0 . . 0^ . A0 . . 0 . ." },
+    { FamilleAcid::electro, "A0 . . 0^~ 0 . A0 . . . A0 . 0 . . -2" },
+    { FamilleAcid::electro, "A0 0 . . A0 . . 0 . A0^ . . 0 . A2 ." },
+    { FamilleAcid::electro, "A0 . . 0 A0 . . . 0^ . A0 . . 2~ 0 ." },
+    { FamilleAcid::electro, "A0 . 0^ . . A0 . . 0 . . A0 . 0^ . ." },
+    { FamilleAcid::electro, ". A0 . . 0 . . A0 . . 0^ . A0 . . 0" },
+    { FamilleAcid::electro, "A0 . . 0 . A0 . . 0 . . A0^ . 0 . ." },
+    { FamilleAcid::electro, "A0 . . . A0 . 0 . . A0 . . 0~ 0^ . ." },
+    { FamilleAcid::electro, "A0 0 . A0 . . 0 . . A0 . 0 . . A-1 ." },
+    { FamilleAcid::electro, "A0 . . 0^ . . A0 . 0 . . A0 . 4~ 2 ." },
+    { FamilleAcid::electro, ". . A0 . 0 . . A0 . . 0 . A0^ . . ." },
+    { FamilleAcid::electro, "A0 . 0 . . A0 . . A0^ . 0 . . A0 . ." },
+    { FamilleAcid::electro, "A0 . . A0 . . A0 . . A0 . . 0 . 0^ ." },
 };
 inline constexpr int tailleCorpusAcid = (int) (sizeof (corpusAcid) / sizeof (corpusAcid[0]));
 
@@ -190,7 +358,9 @@ inline std::vector<PasAcid> acid (const DemandeAcid& d)
         auto& p = r[(size_t) s];
         const auto t = [&] (uint64_t a) { return tirage (d.graine, (uint64_t) s, a); };
         const double pSilence = std::min (0.92, st.silence[(size_t) place] * kS + (kS > 1.0 ? (kS - 1.0) * 0.12 : 0.0));
-        if (s != 0 && t (1) < pSilence)
+        // le premier pas joue, sauf dans une famille qui laisse le temps au kick (psy : silence sur le temps)
+        const bool premierJoue = st.silence[0] < 0.5;
+        if ((s != 0 || ! premierJoue) && t (1) < pSilence)
             continue;
         p.note = true;
         // la note : la suite apprise, adoucie vers les petits pas (temperature)
@@ -208,7 +378,7 @@ inline std::vector<PasAcid> acid (const DemandeAcid& d)
         }
         int v = 7; // le premier pas est la fondamentale : la ligne se reconnait sur le temps
         double x = t (2) * somme;
-        for (int k = 0; k < 15 && s != 0; ++k)
+        for (int k = 0; k < 15 && (s != 0 || ! premierJoue); ++k)
         {
             x -= poids[(size_t) k];
             if (x <= 0.0) { v = k; break; }
