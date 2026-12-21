@@ -85,6 +85,7 @@ struct PluginProcessor::Atelier final : public juce::Thread
         {
             owner.travailler();
             owner.entretenirLien();
+            owner.publierScenes();
             wait (20);
         }
     }
@@ -182,7 +183,8 @@ PluginProcessor::PluginProcessor()
 
 PluginProcessor::~PluginProcessor()
 {
-    atelier->stopThread (2000);
+    atelier->stopThread (2000); // avant de quitter les zones : l'atelier y publie
+    scenesBoson->quitter (instance);
     liens.quitter (instance);
     pistes.quitter (instance);
 }
@@ -1002,6 +1004,33 @@ void PluginProcessor::updateTrackProperties (const TrackProperties& p)
         nomPiste = p.name.value_or (juce::String());
     }
     poserNomPiste();
+}
+
+void PluginProcessor::publierScenes (bool forcer)
+{
+    // Grille des scenes de Cosmogony : les memoires (16 Galaxies x 16 cases), une fois par seconde.
+    const auto ms = (uint64_t) juce::Time::getMillisecondCounter();
+    if (! forcer && ms < scenesMs + 1000 && ms >= scenesMs)
+        return;
+    scenesMs = ms;
+    auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+    const auto roles = apvts.getParameter ("role")->getAllValueStrings();
+    Memoire x;
+    for (int g = 0; g < nbGalaxies; ++g)
+        for (int c = 0; c < nbCasesMemoire; ++c)
+        {
+            const int i = g * nbCasesMemoire + c;
+            if (! estPleine (i) || ! lireMemoire (i, x))
+                continue;
+            auto nom = juce::isPositiveAndBelow (x.role, roles.size()) ? roles[x.role] : juce::String ("Orbiter");
+            if (! x.phrase.empty())
+                nom << " *";
+            m->poser (g, c, true, nom.toRawUTF8());
+        }
+    m->galaxie = (int8_t) juce::jlimit (0, nbGalaxies - 1, galaxie.load());
+    const int j = caseJouee.load();
+    m->caseActive = (int8_t) (j >= 0 && j / nbCasesMemoire == m->galaxie ? j % nbCasesMemoire : -1);
+    scenesBoson->publier (instance, droz::boson::Source::orbiter, *m, ms);
 }
 
 void PluginProcessor::poserNomPiste()

@@ -80,6 +80,14 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Pas fait : charger une grille de la bibliothèque (Motifs › Harmonie) dans la grille autonome ; une mémoire ne garde
   pas la phrase chargée (seulement sa graine) : passer par la banque de patterns.
 
+## 0.5.1 (2026-12-21, fil presets)
+
+- phraseNeutre() remplit le contexte (tonique transposée, masque, grille) ; contexteActuel() pour Client::contexte.
+- chargerPresetPhrase : sans fonctions, ou lecture gamme/fixe, rend la phrase (biblio::rendre) puis gen::enFonctions sur
+  l'harmonie qui joue. Une phrase sans fonctions n'est plus refusée (test mis à jour).
+- publierScenes() : appelée par l'atelier (1 fois par seconde), écrit les mémoires dans droz/scenes.h (PR commun #288).
+- Étiquettes : autoDe() (rôle, style, énergie si source Fixe, longueur, ton) remplace les étiquettes libres.
+
 ## 0.4.2 (2026-12-20, fil presets)
 
 - Memoire::phrase (texte du preset Phrase) remplie par capturer() quand ideeFixeActive ; appliquerMemoire la recharge
