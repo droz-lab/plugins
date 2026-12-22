@@ -700,7 +700,7 @@ int main()
             }
             contenu->rafraichirMaintenant();
             verifier (p.phaseDrop.load() == 1, "drop : montee en cours");
-            capturer (*ed, "cosmogony-0.7.png");
+            capturer (*ed, "cosmogony-0.8.png");
             for (int k = 0; k < 200 && p.propositionArmee[0].load(); ++k)
             {
                 blocs (p, 4);
@@ -801,11 +801,11 @@ int main()
         { // 0.6.1 : grille seule (scenes et cadres du bas replies), gardee dans l'etat
             c2->basculerGrilleSeule();
             c2->rafraichirMaintenant();
-            capturer (*ed2, "cosmogony-0.7-grille-seule.png");
+            capturer (*ed2, "cosmogony-0.8-grille-seule.png");
             verifier (p.grilleSeule.load(), "interface : grille seule");
             c2->basculerGrilleSeule();
             c2->montrerAideTest();
-            capturer (*ed2, "cosmogony-0.7-aide.png");
+            capturer (*ed2, "cosmogony-0.8-aide.png");
         }
         ed2.reset();
         p.generauxOuverts = true;

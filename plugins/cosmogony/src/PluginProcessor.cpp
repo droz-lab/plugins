@@ -1883,6 +1883,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("lignes_repliees", (int) lignesRepliees.load(), nullptr);
     state.setProperty ("lignes_vue", 7, nullptr); // 0.7.2 : 7 lignes (Batterie en 4e)
     state.setProperty ("noms_effets", nomsEffets.joinIntoString ("|"), nullptr);
+    state.setProperty ("pads_main", juce::String (paireA.load()) + " " + juce::String (paireB.load()), nullptr);
+    state.appendChild (preparationsGardees.createCopy(), nullptr);
     state.setProperty ("launchpad", launchpad.load(), nullptr);
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
@@ -2011,9 +2013,9 @@ juce::ValueTree PluginProcessor::partieAnnulable (juce::ValueTree t)
 {
     if (! t.isValid())
         return t;
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main" })
         t.removeProperty (id, nullptr);
-    for (const char* enfant : { "JOURNAL", "GALAXIES" })
+    for (const char* enfant : { "JOURNAL", "GALAXIES", "PREPARATIONS" })
         t.removeChild (t.getChildWithName (enfant), nullptr);
     auto g = t.getChildWithName ("GRILLES");
     if (g.isValid())
@@ -2065,10 +2067,10 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     if (! cible.isValid() || ! courant.isValid())
         return;
     // ce qu'annuler ne touche pas : repris de l'etat courant
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main" })
         if (courant.hasProperty (id))
             cible.setProperty (id, courant.getProperty (id), nullptr);
-    for (const char* enfant : { "JOURNAL", "GALAXIES" })
+    for (const char* enfant : { "JOURNAL", "GALAXIES", "PREPARATIONS" })
     {
         cible.removeChild (cible.getChildWithName (enfant), nullptr);
         const auto c = courant.getChildWithName (enfant);
@@ -2185,6 +2187,15 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         lignesRepliees = l;
     }
     nomsEffets = juce::StringArray::fromTokens (state.getProperty ("noms_effets", "").toString(), "|", "");
+    {
+        const auto pm = juce::StringArray::fromTokens (state.getProperty ("pads_main", "0 1").toString(), " ", "");
+        paireA = juce::jlimit (0, 6, pm[0].getIntValue());
+        paireB = juce::jlimit (0, 6, pm.size() > 1 ? pm[1].getIntValue() : 1);
+        const auto pg = state.getChildWithName ("PREPARATIONS");
+        preparationsGardees = pg.isValid() ? pg.createCopy() : juce::ValueTree ("PREPARATIONS");
+        if (pg.isValid())
+            state.removeChild (pg, nullptr);
+    }
 
     const auto liste = state.getChildWithName ("SNAPSHOTS");
     const auto snaps = lireSnapshots (liste);
@@ -2360,6 +2371,15 @@ void PluginProcessor::poserSnapshots (const std::array<cosmo::Snapshot, cosmo::n
     snapshotsEntrants = sn;
     copieSnapshots = sn;
     snapshotsArrives = true;
+}
+
+void PluginProcessor::renommerIdee (int i, const juce::String& nom)
+{
+    if (i < 0 || i >= cosmo::nbSnapshots)
+        return;
+    auto sn = snapshots();
+    sn[(size_t) i].partie.nommer (nom.toRawUTF8());
+    poserSnapshots (sn);
 }
 
 void PluginProcessor::reglerParametre (const char* id, int valeur)

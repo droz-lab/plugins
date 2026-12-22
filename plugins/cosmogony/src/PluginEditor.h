@@ -99,6 +99,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     std::function<void (int, bool garder)> clic;
     std::function<void (int)> menu; // 0.7 : clic droit = options de la scene
+    int colonnes = 8;               // 0.8 : cartes Idees en 2 rangees de 8
 
 private:
     juce::Rectangle<float> pad (int i) const;
@@ -405,6 +406,13 @@ class PadXY final : public juce::Component, public juce::SettableTooltipClient
 public:
     PadXY (PluginProcessor& p, const char* idX, const char* idY, const char* nomX, const char* nomY)
         : processor (p), px (idX), py (idY), nx (nomX), ny (nomY) {}
+    /** 0.8 : la paire d'axes du pad (selecteur de la Main). */
+    void choisir (const char* idX, const char* idY, const char* nomX, const char* nomY, bool inverser, bool forme, bool arc)
+    {
+        px = idX; py = idY; nx = nomX; ny = nomY; inverserY = inverser; estForme = forme; avecArc = arc;
+        repaint();
+    }
+    bool avecArc = true;
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -446,6 +454,58 @@ private:
     std::array<juce::StringArray, cosmo::looper::nbPrises> tags;
     std::vector<int> visibles; // indices des prises affichees, dans l'ordre
     int premiere = 0;          // defilement
+};
+
+/** 0.8 : « Avant » : les 8 dernieres bascules en vignettes (energie, densite, complexite, symetrie). Clic = la reprendre. */
+class VignettesAvant final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit VignettesAvant (PluginProcessor& p) : processor (p) {}
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+private:
+    juce::Rectangle<float> caseN (int i) const;
+    PluginProcessor& processor;
+};
+
+/** 0.8 : « Qui mene dans cette idee » : une ligne par piste du live (Boson v2). Rang (clic : libre, 1 lead ... 5 suiveur),
+    facon de jouer avec le lead et fin de phrase (menus). Ecrit dans le pilotage de la piste ; garde par l'idee. */
+class ListeRangs final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit ListeRangs (droz::boson::v2::Live& l) : live (l) {}
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void rafraichir();
+    static juce::Colour couleurRang (int rang);
+private:
+    static constexpr int hauteurLigne = 22;
+    droz::boson::v2::Live& live;
+    std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues {};
+    int nb = 0;
+};
+
+/** 0.8 : « Preparer la suite » : ce qui change (pastilles), puis quand ca tombe. Clic sur une pastille = la retirer. */
+class PanneauPreparer final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit PanneauPreparer (PluginProcessor& p);
+    ~PanneauPreparer() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void rafraichir(); // 10 fois par seconde
+    int nbPastilles() const { return (int) pastilles.size(); }
+private:
+    struct Pastille { juce::String texte; int locale = -1, distante = -1, extra = -1; juce::Colour couleur; juce::Rectangle<float> zone; };
+    PluginProcessor& processor;
+    Bouton preparerB, lancerB, garderB, raccourcisB;
+    Cases quand;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> preparerA, garderA;
+    std::vector<Pastille> pastilles;
+    juce::String signature;
+    juce::Rectangle<int> zonePastilles() const;
+    void menuRaccourcis();
 };
 
 } // namespace cosmoui
@@ -521,8 +581,21 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> tempoSA;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> tempoRampeA;
 
-    // Jeu a la main : pads XY et arc
+    // Jeu a la main : pads XY et arc. 0.8 : la Main, avec un choix de paire par pad
     cosmoui::PadXY padEnergie, padForme;
+    juce::ComboBox choixPadA, choixPadB;
+    void choisirPad (int lequel, int paire);
+    // 0.8 : Idees, gestes, Avant, Qui mene, Preparer (onglets du bas : Preparer / Bus / Looper)
+    Bouton garderIdeeB, varierB, developperB, contrasterB, depouillerB;
+    cosmoui::VignettesAvant avantV { processor };
+    Bouton ongletPrepB, ongletBusB, ongletLooperB;
+    int ongletBas = 0;
+    int tickRangs = 0;
+    void choisirOnglet (int o);
+    juce::Rectangle<int> zoneIdees() const;
+    juce::Rectangle<int> zoneGestes() const;
+    juce::Rectangle<int> zoneMain() const;
+    juce::Rectangle<int> zoneBas() const;
     juce::ComboBox arcBox, arcFormeBox, arcProfondeurBox, arcCibleBox;
     juce::ComboBox arcChoix; // 0.7 : un seul menu (off, ou forme + longueur), qui regle arc et arc_forme
     void synchroArc();
@@ -570,6 +643,8 @@ private:
     uint32_t tickPistes = 0;
     cosmoui::PanneauChoisir panneauChoisir;
     droz::boson::Pistes pistes; // noms des pistes des plugins qui ecoutent (Qui ecoute)
+    cosmoui::ListeRangs rangs { live2 };
+    cosmoui::PanneauPreparer preparer { processor };
 
     // Grille vivante
     cosmoui::ChoixGrilles choixGrilles;

@@ -255,6 +255,8 @@ public:
     juce::StringArray mesPreparations() const;
     void reprendrePreparation (int i);
     juce::ValueTree preparationsGardees { "PREPARATIONS" };
+    void renommerIdee (int i, const juce::String& nom);
+    std::atomic<int> paireA { 0 }, paireB { 1 }; // paires d'axes des deux pads de la Main (gardees dans l'etat)
     std::atomic<float> conduiteEntendue[cosmo::nbConduite] {};
 
     ~PluginProcessor() override;

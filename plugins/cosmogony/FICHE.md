@@ -244,6 +244,21 @@ l'energie du live (generale et bus non verrouilles) de 10 % au plus, lissee sur 
 - Grille seule : DROP et Annuler restent visibles en haut a droite.
 - Raccourcis : D = Drop, Echap = annuler le drop, 1-8 = armer une grille, F1-F12 (Maj+F1-F4 = 13-16) = scenes, Ctrl+G = grille seule, ? = aide. Espace reste a l'hote (lecture).
 
+### Flow creatif 0.8 (Zomban 22/12, doc « Cosmogony : le flow creatif »)
+Ecran de haut en bas : Socle (parametres generaux), Idees (16 cartes = scene + grille + conduite + rangs), Developper (Varier, Developper, Contraster, Depouiller + vignettes « Avant » des 8 dernieres bascules), grille vivante, et en bas trois onglets : Preparer la suite / Bus / Looper. A droite, la Main : deux pads XY au choix (Jeu, Forme, Lumiere, Conduite, Groove, Batterie, Tension), DROP, montee, respiration, intensite, 8 effets, « Qui mene » (rang 1 lead a 5 suiveur, facon de jouer, fin de phrase par piste).
+
+| id | Nom | Plage | Defaut | Ce qu'on entend |
+|---|---|---|---|---|
+| preparer | Preparer | non / oui | non | Tant qu'il est allume, ce qu'on touche (potards, pads, potards du DS ou d'un Orbiter, automation de l'hote) est note au lieu de jouer |
+| prepa_quand | Quand | cycle, mesure, drop, fondu | mesure | Moment ou tout ce qui est prepare bascule d'un bloc (fondu = mesure + glissement de 2 mesures) |
+| prepa_garder | Garder a la bascule | non / oui | non | La bascule range aussi le resultat dans la premiere carte Idee vide |
+| registre, brillance | Lumiere | 0 a 100 % | 50 % | Registre grave/aigu et brillance publies aux generateurs (zone Conduite) |
+| groupe, dialogue | Conduite | 0 a 100 % | 50 % | Jeu ensemble vs chacun ; reponses entre pistes |
+| dissonance, mouvement | Tension | 0 a 100 % | 50 % | Notes hors accord permises ; vitesse des changements |
+| batt_hats, batt_ks | Batterie | 0 a 100 % | 50 % | Densite des hats/percs, force kick+snare (decalage d'energie des bus 1, 3, 4) |
+
+Limite connue : un potard d'un autre plugin bouge pendant la capture revient a sa valeur de depart au relache, puis prend la valeur preparee a la bascule. Les plugins non recompiles avec le nouveau Mappeur (PR 315) ne sont pas captes.
+
 ## Cas limites
 
 - Musiciens silencieux ou Oreille fermee : plus de proposition, mix subtil revient a 0, la voie disparait au bout de 2 s.
