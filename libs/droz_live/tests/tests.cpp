@@ -1,4 +1,5 @@
 // Tests de droz_live : aucun framework, un executable qui renvoie 0 si tout passe.
+#include <droz/courbe_phrase.h>
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/boson2.h>
@@ -820,6 +821,68 @@ int main()
         bi::viderUsine();
         std::error_code ec;
         fs::remove_all (tmp, ec);
+    }
+
+    // Courbe de phrase : accents qui s'ouvrent et retombent, repetition avec la phrase, drop, developpement, deterministe
+    {
+        namespace ph = droz::phrase;
+        ph::Evenement ev[2];
+        ev[0] = { 0.0, 1.0, 1.0f, 0.2f };
+        ev[1] = { 8.0, 8.5, 0.5f, 0.9f };
+        ph::Reglages r;
+        r.forme = ph::Forme::accents;
+        ph::Contexte c;
+        c.periode = 16.0;
+        c.tour = 0;
+        c.position = 0.0;
+        const float attaque = ph::forme (r, c, ev, 2);
+        c.position = 4.0;
+        const float apres = ph::forme (r, c, ev, 2);
+        c.position = 16.0; // tour suivant : meme valeur qu'au debut
+        const float repete = ph::forme (r, c, ev, 2);
+        VERIFIE (attaque > 0.9f && apres < attaque - 0.3f && std::abs (repete - attaque) < 1.0e-5f);
+        c.position = 8.0;
+        VERIFIE (ph::forme (r, c, ev, 2) < attaque); // attaque plus faible = moins ouvert
+
+        r.forme = ph::Forme::contour;
+        c.position = 2.0;
+        const float bas = ph::forme (r, c, ev, 2);
+        c.position = 9.0;
+        VERIFIE (ph::forme (r, c, ev, 2) > bas + 0.4f);
+
+        r.forme = ph::Forme::creux;
+        c.position = 0.0;
+        VERIFIE (ph::forme (r, c, ev, 2) < 0.1f);
+
+        // drop : fermee en fin de respiration, grande ouverte a l'impact
+        r.forme = ph::Forme::ouverture;
+        c.position = 7.9;
+        c.respirationDebut = 6.0;
+        c.respirationFin = 8.0;
+        c.impact = 8.0;
+        const float resp = ph::valeur (r, c, ev, 2);
+        c.position = 8.0;
+        VERIFIE (resp < 0.25f && ph::valeur (r, c, ev, 2) > 0.95f);
+
+        // developpement : le tour B (index 2 sur 4) est plus ouvert en fin de phrase que le tour A
+        ph::Contexte a;
+        a.periode = 16.0;
+        a.position = 14.0;
+        a.tour = 0;
+        ph::Contexte b = a;
+        b.tour = 2;
+        b.position = 2.0 * 16.0 + 14.0;
+        r.forme = ph::Forme::accents;
+        VERIFIE (ph::valeur (r, b, ev, 2) > ph::valeur (r, a, ev, 2) + 0.05f);
+
+        // jamais hors de 0..1, meme avec des entrees absurdes
+        ph::Contexte f;
+        f.periode = 0.0;
+        f.energie = 7.0f;
+        f.position = std::nan ("");
+        const float v = ph::valeur (r, f, ev, 2);
+        VERIFIE (v >= 0.0f && v <= 1.0f);
+        VERIFIE (ph::versCc (1.0f, 64, 1.0f) == 127 && ph::versCc (0.0f, 64, 1.0f) <= 1 && ph::versCc (0.5f, 64, 1.0f) == 64);
     }
 
     if (echecs == 0)
