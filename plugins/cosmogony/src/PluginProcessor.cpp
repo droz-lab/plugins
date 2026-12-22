@@ -1468,6 +1468,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("generaux_ouverts", generauxOuverts.load(), nullptr);
     state.setProperty ("grille_seule", grilleSeule.load(), nullptr);
     state.setProperty ("lignes_repliees", (int) lignesRepliees.load(), nullptr);
+    state.setProperty ("lignes_vue", 7, nullptr); // 0.7.2 : 7 lignes (Batterie en 4e)
     state.setProperty ("noms_effets", nomsEffets.joinIntoString ("|"), nullptr);
     state.setProperty ("launchpad", launchpad.load(), nullptr);
 
@@ -1597,7 +1598,7 @@ juce::ValueTree PluginProcessor::partieAnnulable (juce::ValueTree t)
 {
     if (! t.isValid())
         return t;
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue" })
         t.removeProperty (id, nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES" })
         t.removeChild (t.getChildWithName (enfant), nullptr);
@@ -1651,7 +1652,7 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     if (! cible.isValid() || ! courant.isValid())
         return;
     // ce qu'annuler ne touche pas : repris de l'etat courant
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue" })
         if (courant.hasProperty (id))
             cible.setProperty (id, courant.getProperty (id), nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES" })
@@ -1764,7 +1765,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     generauxOuverts = (bool) state.getProperty ("generaux_ouverts", true);
     grilleSeule = (bool) state.getProperty ("grille_seule", false);
-    lignesRepliees = (uint32_t) (int) state.getProperty ("lignes_repliees", 0);
+    {
+        auto l = (uint32_t) (int) state.getProperty ("lignes_repliees", 0);
+        if ((int) state.getProperty ("lignes_vue", 6) < 7) // etat 0.7 : 6 lignes, Batterie inseree en 4e
+            l = (l & 0x7u) | ((l & ~0x7u) << 1);
+        lignesRepliees = l;
+    }
     nomsEffets = juce::StringArray::fromTokens (state.getProperty ("noms_effets", "").toString(), "|", "");
 
     const auto liste = state.getChildWithName ("SNAPSHOTS");

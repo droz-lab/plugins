@@ -1325,16 +1325,25 @@ void PanneauChoisir::resized()
 namespace
 {
 // 0.7 : 6 lignes (le journal se lit sur la ligne des parties, les frappes des generateurs sous les notes) ; clic sur un nom = replier
-const char* nomsLignes[] = { "Accords", "Parties · drops", "Notes", "Courbes", "Boucles", "Musiciens" };
+const char* nomsLignes[] = { "Accords", "Parties · drops", "Notes", "Batterie", "Courbes", "Boucles", "Musiciens" };
 // Hauteur de chaque ligne de la grille vivante, en parts : les notes des Orbiters prennent plus de place (piano roll).
-const float partsLignes[] = { 0.9f, 1.4f, 2.8f, 0.9f, 0.8f, 1.6f };
-constexpr int nbLignesVue = 6;
+const float partsLignes[] = { 0.9f, 1.4f, 2.2f, 1.3f, 0.9f, 0.8f, 1.5f };
+constexpr int nbLignesVue = 7; // 0.7.2 : + Batterie
 constexpr float partReplie = 0.32f;
 const char* nomsNotes[] = { "do", "do#", "ré", "mib", "mi", "fa", "fa#", "sol", "sol#", "la", "sib", "si" };
 } // namespace
 
 void VueLive::noterNote (const droz::boson::Evenement& e)
 {
+    if (e.source == droz::boson::Source::drumSequencer)
+    {
+        if (e.valeur > 0)
+        {
+            coups[(size_t) teteCoups] = { e.positionNoires, e.note, e.valeur };
+            teteCoups = (teteCoups + 1) % (int) coups.size();
+        }
+        return;
+    }
     const uint32_t inst = droz::boson::instanceNote (e);
     if (e.valeur == 0)
     {
@@ -1407,7 +1416,8 @@ void VueLive::paint (juce::Graphics& g)
     const float hUnite = (zone.getHeight() - 4.0f) / totalParts;
     const double npm = juce::jmax (0.5, processor.noiresParMesureVue.load());
     const double maintenant = processor.positionVue.load();
-    const double debutFenetre = maintenant - 2.0 * npm, longueurFenetre = 8.0 * npm;
+    const double mesuresVues = zoom <= 0 ? 4.0 : (zoom == 1 ? 8.0 : 16.0); // 0.7.2 : molette = zoom
+    const double debutFenetre = maintenant - mesuresVues / 4.0 * npm, longueurFenetre = mesuresVues * npm;
     const auto X = [&] (double pos) { return gauche + (float) ((pos - debutFenetre) / longueurFenetre) * largeur; };
     const auto ligne = [&] (int i)
     {
@@ -1522,7 +1532,7 @@ void VueLive::paint (juce::Graphics& g)
             if (k.impose != 0)
                 t << fr (" · imposée");
             g.setFont (droz::ui::body (9.5f));
-            g.drawText (t, (int) (r.getRight() - 214.0f), (int) r.getY() + 1, 186, 12, juce::Justification::centredRight);
+            g.drawText (t, (int) (r.getRight() - 214.0f), (int) (r.getBottom() - 20.0f), 186, 12, juce::Justification::centredRight);
         }
     }
 
@@ -1598,10 +1608,34 @@ void VueLive::paint (juce::Graphics& g)
         }
     }
 
-    // 3. Generateurs : les frappes, fills et commandes des plugins qui ecoutent
-    if (! replie (2))
+    // 3. Batterie (0.7.2) : les coups du Drum Sequencer en 4 rangs (K, S, HH, Percs) + les commandes des generateurs
+    if (! replie (3))
     {
-        const auto r = ligne (2).withTrimmedTop (ligne (2).getHeight() - 12.0f).reduced (0.0f, 2.0f);
+        const auto r = ligne (3).reduced (0.0f, 1.0f);
+        const float hr = r.getHeight() / 4.0f;
+        const auto rang = [] (int note) { return note <= 36 ? 0 : (note <= 40 ? 1 : ((note == 42 || note == 44 || note == 46) ? 2 : 3)); };
+        static const char* nomsRangs[] = { "K", "S", "HH", "P" };
+        g.setFont (droz::ui::caps (7.5f));
+        for (int k = 0; k < 4; ++k)
+        {
+            g.setColour (colours::dim.withAlpha (0.8f));
+            g.drawText (nomsRangs[k], (int) gauche - 20, (int) (r.getY() + k * hr), 16, (int) hr, juce::Justification::centredRight);
+            g.setColour (colours::line.withAlpha (0.25f));
+            g.drawHorizontalLine ((int) (r.getY() + (k + 1) * hr), gauche, gauche + largeur);
+        }
+        int vusDS = 0;
+        for (const auto& c : coups)
+        {
+            const float x = X (c.pos);
+            if (c.velocite == 0 || x < gauche || x > gauche + largeur)
+                continue;
+            ++vusDS;
+            const int k = rang (c.note);
+            // la snare declenche Cosmogony : en orange ; le kick plein ; hats et percs plus discrets
+            const auto col = k == 1 ? colours::accent : (k == 0 ? colours::text : pal::bus[(size_t) (k == 2 ? 2 : 3)]);
+            g.setColour (col.withAlpha (0.35f + 0.65f * c.velocite / 127.0f));
+            g.fillRect (x - 1.0f, r.getY() + k * hr + 1.0f, 2.5f, hr - 2.0f);
+        }
         for (int i = 0; i < nbEv; ++i)
         {
             const auto& e = evs[(size_t) i];
@@ -1610,39 +1644,38 @@ void VueLive::paint (juce::Graphics& g)
             const float x = X (e.pos);
             if (x < gauche || x > gauche + largeur)
                 continue;
-            const auto c = pal::bus[(size_t) juce::jlimit (0, 7, (int) e.source)];
-            g.setColour (c);
             if (e.type == (uint8_t) droz::boson::TypeEvenement::frappe)
             {
-                const float h = r.getHeight() * (e.note == 36 ? 1.0f : 0.55f);
-                g.fillRect (x - 1.0f, r.getBottom() - h, 2.0f, h);
+                if (vusDS > 0)
+                    continue; // le DS envoie deja tous ses coups
+                const int k = e.note == 36 ? 0 : (e.note == 38 ? 1 : (e.note == 42 ? 2 : 3));
+                g.setColour ((k == 1 ? colours::accent : colours::text).withAlpha (0.8f));
+                g.fillRect (x - 1.0f, r.getY() + k * hr + 1.0f, 2.5f, hr - 2.0f);
             }
             else
-                g.fillEllipse (x - 3.0f, r.getY() + 1.0f, 6.0f, 6.0f);
+            {
+                g.setColour (pal::bus[(size_t) juce::jlimit (0, 7, (int) e.source)]);
+                g.fillEllipse (x - 2.5f, r.getY() + 3 * hr + hr * 0.5f - 2.5f, 5.0f, 5.0f);
+            }
         }
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (10.0f));
         if (ecoutent.isEmpty())
-        {
-            g.setColour (colours::dim);
-            g.setFont (droz::ui::body (10.0f));
             g.drawText (fr ("aucun générateur n'écoute"), r.withTrimmedLeft (6.0f), juce::Justification::centredLeft);
-        }
-        else
-        {
-            g.setColour (colours::dim);
-            g.setFont (droz::ui::body (10.0f));
-            g.drawText (ecoutent.joinIntoString (" · "), juce::Rectangle<float> (X (maintenant) + 6.0f, r.getY(), largeur * 0.7f, 12.0f),
-                        juce::Justification::centredLeft, true);
-        }
     }
 
     // 4. Notes : tout ce que jouent les Orbiters, en piano roll (une couleur par Orbiter, la hauteur sur la plage jouee)
     if (! replie (2))
     {
-        const auto r = ligne (2).withTrimmedBottom (12.0f).reduced (0.0f, 3.0f);
+        const auto r = ligne (2).reduced (0.0f, 3.0f);
         int bas = 127, haut = 0, vues = 0;
+        bool focusVu = false;
+        for (const auto& n : notes)
+            focusVu = focusVu || (voixFocus != 0 && n.instance == voixFocus && n.velocite > 0);
+        const uint32_t focus = focusVu ? voixFocus : 0u;
         for (const auto& n : notes)
         {
-            if (n.velocite == 0)
+            if (n.velocite == 0 || (focus != 0 && n.instance != focus))
                 continue;
             const double fin = n.fin < 0.0 ? maintenant : n.fin;
             if (fin < debutFenetre || n.debut > debutFenetre + longueurFenetre)
@@ -1679,8 +1712,11 @@ void VueLive::paint (juce::Graphics& g)
                 const float x0 = juce::jmax (gauche, X (n.debut)), x1 = juce::jmin (gauche + largeur, X (juce::jmax (fin, n.debut + 0.0625)));
                 if (x1 < gauche || x0 > gauche + largeur || x1 <= x0)
                     continue;
+                if (n.note < bas || n.note > haut)
+                    continue;
                 const auto c = colours::track (couleurVoix (n.instance));
-                g.setColour (c.withAlpha (0.35f + 0.65f * (float) n.velocite / 127.0f));
+                const float a = focus != 0 && n.instance != focus ? 0.12f : 0.35f + 0.65f * (float) n.velocite / 127.0f;
+                g.setColour (c.withAlpha (a));
                 g.fillRoundedRectangle (x0, Y (n.note), juce::jmax (2.0f, x1 - x0 - 1.0f), hn, 1.0f);
             }
         }
@@ -1691,25 +1727,35 @@ void VueLive::paint (juce::Graphics& g)
             g.setColour (colours::dim);
             g.drawText (fr ("aucun Orbiter ne joue : leurs notes s'affichent ici, en direct"), r.withTrimmedLeft (6.0f), juce::Justification::centredLeft);
         }
+        // 0.7.2 : clic sur un nom = la ligne se cale sur cet Orbiter (les autres en fond) ; re-clic = tous
         float xl = X (maintenant) + 6.0f;
+        legendesVues.clear();
         for (size_t i = 0; i < voix.size(); ++i)
         {
             const auto t = voix[i].second;
             const float w = juce::jmin (180.0f, (float) t.length() * 5.6f + 14.0f);
             if (xl + w > gauche + largeur)
                 break;
-            g.setColour (colours::track ((int) i));
+            const bool choisi = focus != 0 && voix[i].first == focus;
+            g.setColour (colours::track ((int) i).withAlpha (focus == 0 || choisi ? 1.0f : 0.35f));
             g.fillRect (xl, r.getY() + 4.0f, 8.0f, 3.0f);
-            g.setColour (colours::dim);
+            g.setColour (choisi ? colours::text : colours::dim);
             g.drawText (t, (int) xl + 11, (int) r.getY(), (int) w, 12, juce::Justification::centredLeft, true);
+            legendesVues.push_back ({ { xl, r.getY() - 1.0f, w + 11.0f, 14.0f }, voix[i].first });
             xl += w + 8.0f;
+        }
+        if (focus != 0)
+        {
+            g.setColour (colours::accent);
+            g.drawText (fr ("zoom sur une piste · clic sur son nom : toutes"), (int) (gauche + largeur - 260.0f), (int) r.getY(), 254, 12,
+                        juce::Justification::centredRight, true);
         }
     }
 
     // 5. Courbes : energie, densite, complexite, symetrie effectives (le passe)
-    if (! replie (3))
+    if (! replie (4))
     {
-        const auto r = ligne (3).reduced (0.0f, 2.0f);
+        const auto r = ligne (4).reduced (0.0f, 2.0f);
         const int cibles[4] = { 0, 1, 2, 3 };
         for (int c = 0; c < 4; ++c)
         {
@@ -1734,9 +1780,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 6. Boucles du looper : chaque prise, repetee sur la fenetre
-    if (! replie (4))
+    if (! replie (5))
     {
-        const auto r = ligne (4).reduced (0.0f, 2.0f);
+        const auto r = ligne (5).reduced (0.0f, 2.0f);
         int n = 0;
         for (int i = 0; i < cosmo::looper::nbPrises; ++i)
             n += processor.prisesVues[(size_t) i].utilisee.load() ? 1 : 0;
@@ -1772,9 +1818,9 @@ void VueLive::paint (juce::Graphics& g)
     }
 
     // 7. Musiciens (Oreilles) : une voie par musicien, son energie, ses attaques, sa note et sa couleur harmonique
-    if (! replie (5))
+    if (! replie (6))
     {
-        const auto r = ligne (5).reduced (0.0f, 2.0f);
+        const auto r = ligne (6).reduced (0.0f, 2.0f);
         int nbVoies = 0;
         for (const auto& mu : musiciensVus)
             if (mu.instance != 0)
@@ -1868,10 +1914,27 @@ void VueLive::basculerLigne (int i)
     repaint();
 }
 
+void VueLive::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    const int z = juce::jlimit (0, 2, zoom + (w.deltaY > 0.0f ? -1 : (w.deltaY < 0.0f ? 1 : 0)));
+    if (z != zoom)
+    {
+        zoom = z;
+        repaint();
+    }
+}
+
 void VueLive::mouseUp (const juce::MouseEvent& e)
 {
     if (e.x > 96)
     {
+        for (const auto& l : legendesVues)
+            if (l.first.contains (e.position))
+            {
+                voixFocus = voixFocus == l.second ? 0u : l.second;
+                repaint();
+                return;
+            }
         for (const auto& vv : voiesVues)
             if (vv.instance != 0 && vv.zone.contains (e.position) && clicMusicien)
             {
@@ -2889,8 +2952,9 @@ Contenu::Contenu (PluginProcessor& p)
     pasGrille.setTooltip (fr ("La grille qui joue, une case par mesure. Un accord de 2 mesures est un seul bloc (tenu) ; rejoué à chaque mesure, il fait deux blocs. "
                               "Clic sur une case : accord, tenu, rejouer, vide, diviser la mesure en 2, 3 ou 4, insérer ou supprimer une mesure. Clic sur + : une mesure de plus. Molette : défiler."));
     ajouter (pasGrille);
-    vue.setTooltip (fr ("Ce qui se joue maintenant, sur 8 mesures : accords, parties et drops (Nova), ce qui tombe, les générateurs qui écoutent, "
-                        "les courbes (énergie, densité, complexité, symétrie), les boucles du looper et les musiciens. Le trait orange : maintenant. "
+    vue.setTooltip (fr ("Ce qui se joue maintenant : accords, parties et drops (Nova), les notes des Orbiters, la batterie du Drum Sequencer "
+                        "(K, S, HH, percus), les courbes (énergie, densité, complexité, symétrie), les boucles du looper et les musiciens. "
+                        "Le trait orange : maintenant. Molette : 4, 8 ou 16 mesures. Clic sur le nom d'un Orbiter : la ligne Notes se cale sur lui. "
                         "Clic sur le nom d'une ligne : la replier ou la déplier."));
     ajouter (vue);
     saisieB.setButtonText ("Saisie clavier");
@@ -3165,9 +3229,16 @@ void Contenu::demanderNom (const juce::String& titre, const juce::String& defaut
     auto* f = fenetreNom.get();
     f->enterModalState (true, juce::ModalCallbackFunction::create ([this, f, suite] (int r) {
         const auto n = f->getTextEditorContents ("nom").trim();
+        // 0.7.2 (bug Zomban) : la fenetre restait affichee apres OK / Annuler. On la cache tout de suite, puis on la
+        // detruit hors de son propre rappel.
+        f->setVisible (false);
         if (r == 1 && n.isNotEmpty())
             suite (n);
         remplirGalaxies();
+        juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<Contenu> (this), f] {
+            if (sp != nullptr && sp->fenetreNom.get() == f)
+                sp->fenetreNom.reset();
+        });
     }), false);
 }
 

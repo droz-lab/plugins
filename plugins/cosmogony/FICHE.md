@@ -225,6 +225,13 @@ l'energie du live (generale et bus non verrouilles) de 10 % au plus, lissee sur 
 - Une scene garde la clave du moment et la ramene a son rappel (jusqu'au prochain geste sur le menu). Galaxy = ses 16 scenes.
 - Grille vivante : les accents de la clave du morceau au pied de la ligne Accords, orange si imposee, avec son nom.
 
+### Grille vivante 0.7.2 (Zomban 22/12)
+- 7 lignes : Accords, Parties · drops, Notes, **Batterie** (nouvelle), Courbes, Boucles, Musiciens.
+- Batterie : tous les coups du Drum Sequencer (evenement Boson note, source drumSequencer) en 4 rangs K, S (orange : la snare declenche Cosmogony), HH, P (percus), d'apres la note GM. Avant le DS 0.21.1 : seulement ses frappes kick/snare.
+- Notes : seulement les Orbiters. Clic sur le nom d'un Orbiter = la ligne se cale sur sa plage, les autres en fond ; re-clic = tous.
+- Molette sur la grille vivante : 4, 8 (defaut) ou 16 mesures.
+- Les fenetres de nom (FX, Galaxy, live) se ferment bien apres OK / Annuler.
+
 ### Interface 0.7 (15 simplifications validees par Zomban le 21/12)
 - En-tete : bouton « Pistes · N » (remplace Qui ecoute, la liste des plugins relies est en bas du panneau), Journal, « ? » (aide en 9 etapes), fleches Defaire / Refaire (clic long ou clic droit sur Defaire : historique nomme), engrenage.
 - Parametres generaux : une seule ligne Groove (groove, swing, humain) + un seul menu Style. Forcer un style pour les DS ou pour Compost / Generer passe par l'engrenage (affiche en orange).

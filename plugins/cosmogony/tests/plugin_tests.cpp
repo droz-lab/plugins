@@ -607,6 +607,20 @@ int main()
             }
             blocs (p, 60);
             p.publierClave();
+            { // 0.7.2 : la batterie du Drum Sequencer (kick, snare, hats, percus) dans la ligne Batterie
+                const auto ds = droz::boson::Source::drumSequencer;
+                const double fin = std::floor (p.positionVue.load() * 4.0) / 4.0;
+                for (int k = 0; k < 40; ++k)
+                {
+                    const double d = fin - 10.0 + k * 0.25;
+                    const int pas = k % 16;
+                    if (pas % 4 == 0) lien.envoyer (droz::boson::noteJouee (ds, 0x0D5, 36, 110, d));
+                    if (pas == 4 || pas == 12) lien.envoyer (droz::boson::noteJouee (ds, 0x0D5, 38, 100, d));
+                    lien.envoyer (droz::boson::noteJouee (ds, 0x0D5, 42, pas % 2 == 0 ? 90 : 50, d));
+                    if (pas == 3 || pas == 10 || pas == 14) lien.envoyer (droz::boson::noteJouee (ds, 0x0D5, 75, 80, d));
+                }
+                blocs (p, 2);
+            }
             contenu->rafraichirMaintenant();
             verifier (p.phaseDrop.load() == 1, "drop : montee en cours");
             capturer (*ed, "cosmogony-0.7.png");

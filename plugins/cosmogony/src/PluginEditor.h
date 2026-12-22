@@ -303,6 +303,9 @@ public:
     /** Les Oreilles (un musicien chacune) : a chaque tic de l'interface. */
     void noterMusiciens (double position, const std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues, int n);
     void mouseUp (const juce::MouseEvent&) override; // 0.7 : clic sur le nom d'une ligne = la replier / deplier
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override; // 0.7.2 : zoom 4 / 8 / 16 mesures
+    int zoom = 1;               // 0.7.2 : 0 = 4 mesures, 1 = 8, 2 = 16
+    uint32_t voixFocus = 0;     // 0.7.2 : un Orbiter choisi (clic sur son nom) : la ligne Notes se cale sur lui
     std::function<void (uint64_t instance)> clicMusicien; // 0.7 : clic sur la voie d'un musicien = sa fiche
     void basculerLigne (int i);
 
@@ -328,6 +331,11 @@ private:
     struct NoteVue { double debut = 0.0, fin = -1.0; uint32_t instance = 0; uint8_t note = 0, velocite = 0; };
     std::array<NoteVue, 1024> notes {};
     int teteNotes = 0;
+    // 0.7.2 : les coups du Drum Sequencer (toutes ses pistes), a part : la ligne Batterie (kick, snare, hats, percs)
+    struct CoupVue { double pos = -1.0e9; uint8_t note = 0, velocite = 0; };
+    std::array<CoupVue, 1024> coups {};
+    int teteCoups = 0;
+    std::vector<std::pair<juce::Rectangle<float>, uint32_t>> legendesVues;
     void noterNote (const droz::boson::Evenement& e);
     int couleurVoix (uint32_t instance) const;
     struct Ev { double pos = 0.0; uint8_t type = 0, source = 0, note = 0, valeur = 0; };
