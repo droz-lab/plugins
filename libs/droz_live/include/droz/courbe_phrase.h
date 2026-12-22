@@ -90,7 +90,7 @@ inline float forme (const Reglages& r, const Contexte& c, const Evenement* ev, i
                 double dt = t - e.debut;
                 if (dt < 0.0)
                     dt += p; // une note de la fin de phrase sonne encore au debut du tour suivant
-                const double duree = std::max (0.25, e.fin - e.debut);
+                const double duree = std::max (0.2, std::min (0.5, e.fin - e.debut) * 0.6);
                 if (dt < 0.0 || dt > duree * 3.0)
                     continue;
                 m = std::max (m, std::clamp (e.poids, 0.0f, 1.0f) * (float) std::exp (-dt / duree));
