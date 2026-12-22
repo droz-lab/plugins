@@ -879,6 +879,37 @@ void testCarteNotes()
               juce::String (n42) + " / " + juce::String (n49));
 }
 
+
+void testFillsOrchestres()
+{
+    // 0.25 (Zomban) : un fill de batteur se joue sur plusieurs pistes, orchestre par les roles : la Reponse (rim,
+    // percu) prend des accents, la caisse est la piste Backbeat
+    int reponse = 0, caisse = 0, essais = 0;
+    for (int g = 1; g <= 24; ++g)
+    {
+        Banc b;
+        b.regler ("type_fill", 10.0f); // Batteur
+        b.regler ("graine", (float) g);
+        const uint32_t rep = b.plugin->pistesDuRole (dds::roles::reponse);
+        if (rep == 0)
+            continue;
+        ++essais;
+        PluginProcessor::OptionsExport o;
+        o.cycles = 4;
+        o.courbes = false;
+        for (const auto& n : b.plugin->notesExport (o))
+        {
+            const double pos = std::fmod (n.debut, 4.0); // dans la mesure (4/4)
+            if (pos < 2.0)
+                continue; // les fills sont en fin de mesure
+            reponse += ((rep >> n.piste) & 1u) != 0;
+            caisse += n.piste == 2;
+        }
+    }
+    verifier (essais > 0 && reponse > 0 && caisse > 0, "fills : la Reponse et la caisse jouent dans les fills de batteur",
+              juce::String (reponse) + " reponse, " + juce::String (caisse) + " caisse sur " + juce::String (essais) + " graines");
+}
+
 void testBibliothequeVisuelle()
 {
     // 0.24 (Zomban) : choisir dans la bibliotheque au lieu du de : poser une phrase sur un role, garder, revenir
@@ -1419,6 +1450,7 @@ int main (int argc, char** argv)
     testCosmogony();
     testBibliothequeVisuelle();
     testCarteNotes();
+    testFillsOrchestres();
     testGlisserNom();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");

@@ -24,6 +24,11 @@ struct Voix
     int percus[6] {};
     int nPercus = 0;
     int clap = -1, crash = -1;
+    // 0.25 (Zomban) : orchestration par les roles. La caisse du fill = la piste Backbeat, le hat = l'Accompagnement,
+    // les percus = d'abord la Reponse (un accent sur une rim plutot qu'un tom, comme un batteur).
+    int caisse = 2, hat = 4;
+    int reponse[4] {};
+    int nReponse = 0;
 };
 
 inline bool sonEst (const Kit& kit, int v, const char* s) noexcept { return kit.son[v] != nullptr && std::strcmp (kit.son[v], s) == 0; }
@@ -54,6 +59,29 @@ inline Voix voixDu (const Kit& kit) noexcept
     return V;
 }
 
+/** 0.25 : les voix du fill selon les roles des pistes (roles::resoudre) : Backbeat, Accompagnement, Reponse. */
+inline Voix voixDesRoles (const Reglages& r, const Kit& kit) noexcept
+{
+    Voix V = voixDu (kit);
+    roles::Role ro[maxPistes];
+    roles::resoudre (styleDuRang (r.style), kit.son, r.role, ro);
+    for (int v = 0; v < nbPistes; ++v)
+        if (ro[v] == roles::backbeat && sonEst (kit, v, "snare") && v != 3)
+        {
+            V.caisse = v;
+            break;
+        }
+    for (int v = 4; v < nbPistes; ++v)
+        if (ro[v] == roles::accompagnement && (sonEst (kit, v, "ch") || sonEst (kit, v, "ch2")))
+        {
+            V.hat = v;
+            break;
+        }
+    for (int v = 0; v < nbPistes && V.nReponse < 4; ++v)
+        if (ro[v] == roles::reponse && v != V.clap && v != V.crash)
+            V.reponse[V.nReponse++] = v;
+    return V;
+}
 } // namespace dds::batteur
 #include "Jeux.h"
 namespace dds::batteur
@@ -90,10 +118,15 @@ inline Coup coup (const Reglages& r, const Voix& V, int64_t sd, int N, int s, in
     const int bt = pasParTemps (N);
     const int t = s - (N - FL);
     const double cx = borne (r.complexite, 0.0, 1.0);
-    const auto H = [&] (int a, int b) { return hash (sd, a, b); };
+    // 0.25 (Zomban) : une phrase qui se repete. Six fois sur dix (fill d'au moins deux temps), la premiere cellule
+    // (un temps, ou deux quand le fill est long) revient a chaque temps et seul le dernier temps se developpe.
+    const int cellule = FL >= 4 * bt ? 2 * bt : bt;
+    const bool repete = FL >= 2 * bt && hash (sd, 0, 95) < 0.6 && t < FL - bt;
+    const int sh = repete ? (N - FL) + t % cellule : s; // position qui sert aux tirages (le poids metrique reste le vrai)
+    const auto H = [&] (int a, int b) { return hash (sd, a == s ? sh : a, b); };
 
     // subdivision du temps (grille mixte de Patafill) : noires, croches ou doubles, plus fines vers la fin
-    const int temps = s / bt;
+    const int temps = sh / bt;
     int sub = 1;
     {
         const double u = H (temps, 11), fin = 0.5 * fr + 0.3 * cx + 0.2 * force;
@@ -135,9 +168,9 @@ inline Coup coup (const Reglages& r, const Voix& V, int64_t sd, int N, int s, in
     const double wc = 0.55 + 0.9 * std::sin (3.14159265358979 * fr);
     const double wt = V.nToms > 0 ? 0.25 + 1.5 * fr : 0.0;
     const double wh = 0.9 * (1.0 - fr) + (V.nToms == 0 && V.nPercus == 0 ? 0.3 : 0.0);
-    const double wp = V.nPercus > 0 ? 0.15 + 0.7 * cx : 0.0;
+    const double wp = (V.nPercus > 0 || V.nReponse > 0) ? 0.15 + 0.7 * cx + (V.nReponse > 0 ? 0.25 : 0.0) : 0.0;
     const double somme = wk + wc + wt + wh + wp;
-    double u = H (s / bloc, 21) * somme;
+    double u = hash (sd, sh / bloc, 21) * somme;
     if ((u -= wk) < 0.0)
         c.role = kick;
     else if ((u -= wc) < 0.0)
@@ -152,7 +185,7 @@ inline Coup coup (const Reglages& r, const Voix& V, int64_t sd, int N, int s, in
     switch (c.role)
     {
         case kick: c.piste = 0; break;
-        case caisse: c.piste = 2; break;
+        case caisse: c.piste = V.caisse; break;
         case tom:
         {
             // de l'aigu au grave avec la progression ; parfois en aller-retour
@@ -167,11 +200,18 @@ inline Coup coup (const Reglages& r, const Voix& V, int64_t sd, int N, int s, in
         {
             static constexpr int hats[] = { 4, 4, 5, 7 }; // le plus souvent le charley ferme, parfois le 2e ou la ride
             c.piste = hats[static_cast<int> (H (0, 43) * 4) & 3];
+            if (c.piste == 4)
+                c.piste = V.hat;
             break;
         }
         case percu:
         {
-            // deux percus par fill au plus (kit limite, restreindre de Patafill)
+            // 0.25 : la Reponse d'abord (accent sur sa rim ou sa percu), sinon deux percus par fill au plus (restreindre de Patafill)
+            if (V.nReponse > 0 && (V.nPercus == 0 || H (0, 54) < 0.7))
+            {
+                c.piste = V.reponse[static_cast<int> (H (s, 55) * V.nReponse) % V.nReponse];
+                break;
+            }
             const int a = V.percus[static_cast<int> (H (0, 51) * V.nPercus) % V.nPercus];
             const int b = V.percus[static_cast<int> (H (0, 52) * V.nPercus) % V.nPercus];
             c.piste = H (s, 53) < 0.6 ? a : b;
@@ -224,7 +264,7 @@ inline int jouer (const Reglages& r, const Kit& kit, int64_t sd, int v, int s, i
         FL = N - debut;
         fr = (s - debut) / static_cast<double> (FL);
     }
-    const Voix V = voixDu (kit);
+    const Voix V = voixDesRoles (r, kit);
     // 0.13 (Zomban) : six fois sur dix, le break enchaine des jeux de batteur (Jeux.h) ; sinon, coup par coup a la Patafill
     if (hash (sd, 0, 92) < 0.6)
     {
