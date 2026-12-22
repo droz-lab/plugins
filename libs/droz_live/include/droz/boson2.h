@@ -75,6 +75,21 @@ struct Identite
 /** Commande ponctuelle de Cosmogony a une piste. */
 enum class Ordre : uint8_t { aucun = 0, regenerer, garderMemoire, rappelerMemoire };
 
+/** 22/12 : comment une piste joue avec le lead (rang 1). Ajouter en fin seulement. */
+enum class Facon : uint8_t { libre = 0, unisson, harmonise, memeRythme, reponse, echo, contrechant, pedale, nb };
+inline const char* nomFacon (Facon f) noexcept
+{
+    static const char* n[] = { "Libre", "Unisson", "Harmonise", "Meme rythme", "Reponse", "Echo", "Contrechant", "Pedale" };
+    return (int) f < (int) Facon::nb ? n[(int) f] : "Libre";
+}
+/** 22/12 : ce que fait une piste en fin de phrase. Ajouter en fin seulement. */
+enum class FinPhrase : uint8_t { continue_ = 0, simplifie, seTait, ornemente, repond, varie, nb };
+inline const char* nomFinPhrase (FinPhrase f) noexcept
+{
+    static const char* n[] = { "Continue", "Simplifie", "Se tait", "Ornemente", "Repond", "Varie" };
+    return (int) f < (int) FinPhrase::nb ? n[(int) f] : "Continue";
+}
+
 /** Ce que Cosmogony ecrit dans la case d'une piste. */
 struct Pilotage
 {
@@ -87,7 +102,10 @@ struct Pilotage
     // Commande ponctuelle : executee une fois quand numeroOrdre change
     uint32_t numeroOrdre = 0;
     Ordre ordre = Ordre::aucun;
-    uint8_t reserve[3] {};
+    // 22/12 : qui mene (rangs lead -> suiveur). rang 0 = libre (le generateur fait comme avant), 1 = lead ... 5 = suiveur.
+    uint8_t rang = 0;
+    uint8_t facon = 0;         // Facon : comment la piste joue avec le lead
+    uint8_t finPhrase = 0;     // FinPhrase : ce qu'elle fait en fin de phrase
     int32_t valeurOrdre = 0;   // case de memoire pour garder / rappeler (banque * 16 + case)
 };
 

@@ -3,7 +3,9 @@
 //  - ce que Cosmogony rejoue (zone Reglages, lignes de cette instance) regle les parametres, comme une automation ;
 //  - le plugin s'inscrit dans l'annuaire (son nom, les noms de ses parametres).
 // A declarer dans le processeur APRES l'APVTS. Garder instance() dans l'etat et la rendre avec poserInstance().
-// Rien ici ne tourne sur le fil audio, sauf parameterValueChanged quand l'hote automatise (on n'envoie alors rien).
+// Rien ici ne tourne sur le fil audio, sauf parameterValueChanged quand l'hote automatise (on n'envoie alors rien,
+// sauf pendant « Preparer la suite » de Cosmogony : un controleur mappe dans l'hote doit aussi etre note).
+// 22/12 : le debut d'un geste part aussi (avec la valeur de depart), pour que Cosmogony sache ou revenir.
 #pragma once
 
 #include <droz/mappage.h>
@@ -11,6 +13,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -29,9 +32,12 @@ public:
         const auto& ps = proc.getParameters();
         nb = juce::jmin ((int) ps.size(), maxParamsAnnonces);
         tenus = std::make_unique<std::atomic<bool>[]> ((size_t) juce::jmax (1, nb));
+        envoyes = std::make_unique<std::atomic<float>[]> ((size_t) juce::jmax (1, nb));
+        lienJeu = std::make_unique<LienJeu>();
         for (int i = 0; i < nb; ++i)
         {
             tenus[(size_t) i] = false;
+            envoyes[(size_t) i] = -1.0f;
             ps[i]->addListener (this);
         }
         versions.fill (0);
@@ -89,15 +95,22 @@ private:
         if (i < 0 || i >= nb)
             return;
         tenus[(size_t) i] = debut;
-        if (! debut && lien->meneurVivant (maintenant()))
-            lien->envoyer (geste (source, instance_.load(), i, proc.getParameters()[i]->getValue(), true));
+        if (lien->meneurVivant (maintenant()))
+            lien->envoyer (geste (source, instance_.load(), i, proc.getParameters()[i]->getValue(), ! debut));
     }
 
     void parameterValueChanged (int i, float v) override
     {
-        // seulement la main (un geste d'interface est en cours), jamais l'automation de l'hote ni ce que l'on rejoue
-        if (i < 0 || i >= nb || ! tenus[(size_t) i].load() || enApplication)
+        // seulement la main (un geste d'interface est en cours), jamais ce que l'on rejoue ; l'automation de l'hote
+        // seulement pendant que Cosmogony prepare (un controleur mappe dans l'hote), au plus tous les 1/256
+        if (i < 0 || i >= nb || enApplication)
             return;
+        if (! tenus[(size_t) i].load())
+        {
+            if (! prepare.load (std::memory_order_relaxed) || std::abs (envoyes[(size_t) i].load (std::memory_order_relaxed) - v) < 1.0f / 256.0f)
+                return;
+            envoyes[(size_t) i].store (v, std::memory_order_relaxed);
+        }
         if (lien->meneurVivant (maintenant()))
             lien->envoyer (geste (source, instance_.load(), i, v, false));
     }
@@ -113,6 +126,14 @@ private:
             else
                 inscrire(); // case reprise par un autre (ou annuaire neuf)
             inscritMs = ms;
+        }
+        {
+            Jeu j;
+            const bool p = lienJeu->lire (j) && lien->meneurVivant (ms) && j.preparer > 0.5f && j.preparer < 1.5f;
+            if (p && ! prepare.load())
+                for (int i = 0; i < nb; ++i)
+                    envoyes[(size_t) i] = proc.getParameters()[i]->getValue(); // n'envoyer que ce qui bouge ensuite
+            prepare = p;
         }
         const auto& ps = proc.getParameters();
         const uint64_t moi = instance_.load();
@@ -140,6 +161,9 @@ private:
     std::atomic<uint64_t> instance_;
     int nb = 0;
     std::unique_ptr<std::atomic<bool>[]> tenus;
+    std::unique_ptr<std::atomic<float>[]> envoyes; // derniere valeur d'automation envoyee pendant Preparer
+    std::unique_ptr<LienJeu> lienJeu;
+    std::atomic<bool> prepare { false };
     std::array<uint32_t, maxReglages> versions {};
     std::unique_ptr<Lien> lien;
     std::unique_ptr<Annuaire> annuaire;
