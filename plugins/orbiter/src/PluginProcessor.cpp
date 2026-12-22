@@ -1286,7 +1286,9 @@ void PluginProcessor::travailler()
         const auto mk = mesureSources[(size_t) k].load();
         frappes[(size_t) k] = (mk >= 0 && mesureHote - mk <= 1) ? sourcesDerniere[(size_t) k].load() : (uint16_t) 0;
         relations[(size_t) k] = (int) pRelation[(size_t) k]->load();
-        doses[(size_t) k] = pDose[(size_t) k]->load() / 100.0f;
+        // 0.11 (Zomban : « les dosages d'interaction sont inutiles ») : la relation suffit. Évite laisse toute la place,
+        // Suit joue avec la source sans la recopier. Les parametres *_dose restent (projets), sans effet ici.
+        doses[(size_t) k] = relations[(size_t) k] == 2 ? 1.0f : 0.6f;
         if (k == 0 && kickModeRole)
             relations[0] = 0; // deja joue par l'interpretation
         contenu = mel (contenu, frappes[(size_t) k]);

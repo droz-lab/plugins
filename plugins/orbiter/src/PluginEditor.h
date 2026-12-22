@@ -223,6 +223,9 @@ private:
     droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" };
     juce::ComboBox cibleVarier;
     juce::TextButton boutonAvance { juce::String::fromUTF8 ("Avancé") };
+    PadXY padEnergieVie { processor, "energie_fixe", "vie", juce::String::fromUTF8 ("Énergie"), "Vie" };
+    PadXY padRegistreClave { processor, "octave", "clave", "Registre", "Clave" };
+    std::array<juce::Rectangle<int>, 3> zonesVie;
     Tiroir tiroirAvance { juce::String::fromUTF8 ("Avancé") };
     std::vector<std::unique_ptr<Cellule>> cellulesAvance;
     std::array<juce::TextButton, 3> outils; // Selection, Crayon, Gomme
