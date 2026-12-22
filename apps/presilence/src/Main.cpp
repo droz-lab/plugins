@@ -1,7 +1,7 @@
 // Droz Pre-Silence : ajoute un silence avant l'audio d'un WAV. Fiche : apps/presilence/FICHE.md.
 //   DrozPreSilence                         la fenetre
-//   DrozPreSilence fichier.wav ...          la fenetre, avec ces fichiers deja traites (glisser sur l'icone)
-//   DrozPreSilence --capture <dossier>      images de la fenetre, sans ecran (vide, puis avec un fichier traite)
+//   DrozPreSilence fichier.wav ...          la fenetre, avec ces fichiers dans la liste (glisser sur l'icone), a ecrire par Print
+//   DrozPreSilence --capture <dossier>      images de la fenetre, sans ecran (vide, fichier en attente, apres Print)
 
 #define DROZ_PRESILENCE_VERSION_TEXTE DROZ_PRESILENCE_VERSION
 #include "Interface.h"
@@ -45,6 +45,11 @@ int capturer (const juce::File& sortie)
     presilence::Fenetre fenetre (o);
     bool ok = ecrire (fenetre.capture (2.0f), sortie.getChildFile ("presilence.png"));
     fenetre.ajouter (fauxMaster (sortie));
+    ok = ecrire (fenetre.capture (2.0f), sortie.getChildFile ("presilence-attente.png")) && ok;
+    ok = fenetre.nombreEnAttente() == 1 && ok; // glisser ne doit rien ecrire
+    ok = ! sortie.getChildFile ("master_pre200ms.wav").exists() && ok;
+    fenetre.imprimer();
+    ok = sortie.getChildFile ("master_pre200ms.wav").existsAsFile() && ok;
     ok = ecrire (fenetre.capture (2.0f), sortie.getChildFile ("presilence-fichier.png")) && ok;
     return ok ? 0 : 1;
 }

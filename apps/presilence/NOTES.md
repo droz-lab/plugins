@@ -14,6 +14,11 @@ premier lancement (appli non signee) : "Informations complementaires" > "Execute
 
 ## Etat
 
+- v0.2.0 (22/12/2026, demande de yoy apres essai de la 0.1.0 : "ca marche nickel") : glisser ou Choisir range les
+  fichiers dans une liste d'attente (panneau Fichiers, "en attente"), rien n'est ecrit. Bouton **Print** (plein
+  orange quand la liste n'est pas vide, ou touche Entree) : ecrit toute la liste avec les reglages du moment.
+  Bouton Vider. Fichiers glisses sur l'icone de l'exe : dans la liste aussi. La capture verifie que glisser
+  n'ecrit rien et que Print ecrit (`presilence-attente.png` en plus).
 - v0.1.0 (21/12/2026, demande de yoy) : silence 0-2000 ms, resolution (original, 16, 24, 32 flottant), frequence
   (original, 44,1, 48, 88,2, 96 kHz, r8brain 6.5), dither TPDF on/off, glisser-deposer ou bouton Choisir,
   plusieurs fichiers a la suite en tache de fond, apercu du debut du fichier ecrit, reglages et taille gardes

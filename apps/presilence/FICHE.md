@@ -39,7 +39,9 @@ Hors ligne, pas de latence, pas de tempo. Traitement en tache de fond : la fenet
 | `frequence` | Frequence | Comme l'original, 44,1, 48, 88,2, 96 kHz | Comme l'original | frequence du fichier ecrit (reechantillonnage) |
 | `dither` | Dither | oui / non | oui | bruit de dither TPDF quand le fichier est rearrondi ; sans effet sinon |
 
-On glisse un ou plusieurs WAV dans la fenetre (ou bouton "Choisir"). Reglages gardes d'une ouverture a l'autre.
+On glisse un ou plusieurs WAV dans la fenetre (ou bouton "Choisir") : ils se rangent dans une liste d'attente,
+rien n'est ecrit. On regle, puis le bouton **Print** (ou Entree) ecrit tous les fichiers de la liste avec les reglages
+du moment. "Vider" retire la liste sans rien ecrire. Reglages gardes d'une ouverture a l'autre.
 
 ## Cas limites
 
@@ -74,6 +76,7 @@ On glisse un ou plusieurs WAV dans la fenetre (ou bouton "Choisir"). Reglages ga
 
 ## Questions ouvertes
 
+- Decide (yoy, 22/12/2026) : glisser ne lance rien, un bouton Print valide l'ecriture.
 - Decide (yoy, 21/12/2026) : habillage Droz ; dither = interrupteur ; silence en champ libre 0-2000 ms ; copie a cote
   de l'original. Hors Software Center.
 - SUPPOSE : nom "Droz Pre-Silence", dossier `apps/presilence`.

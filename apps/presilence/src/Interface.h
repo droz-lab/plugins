@@ -52,6 +52,7 @@ class Visuel final : public droz::ui::Visual
 public:
     void montrer (Apercu a) { apercu = std::move (a); }
     void survol (bool s) { survole = s; }
+    void prets (int n) { enAttente = n; }
     void avancement (float p, const juce::String& nom)
     {
         progres = p;
@@ -80,7 +81,9 @@ public:
             g.fillPath (pointilles);
             g.setColour (survole ? colours::text : colours::dim);
             g.setFont (caps (10.0f));
-            g.drawText (upper (fr ("Glisse tes WAV ici")), z, juce::Justification::centred);
+            g.drawText (upper (enAttente > 0 ? juce::String (enAttente) + fr (enAttente > 1 ? " fichiers prêts · règle puis Print" : " fichier prêt · règle puis Print")
+                                             : fr ("Glisse tes WAV ici")),
+                        z, juce::Justification::centred);
         }
         else
         {
@@ -133,6 +136,7 @@ public:
 private:
     Apercu apercu;
     bool survole = false;
+    int enAttente = 0;
     float progres = 0.0f;
     juce::String enCours;
 };
@@ -200,9 +204,21 @@ public:
         addAndMakeVisible (dither);
 
         choisir.setButtonText (fr ("Choisir…"));
-        choisir.setTooltip (fr ("Choisir un ou plusieurs WAV. Les fichiers écrits vont à côté des originaux, qui ne sont jamais modifiés."));
+        choisir.setTooltip (fr ("Ajouter un ou plusieurs WAV à la liste. Les fichiers écrits vont à côté des originaux, qui ne sont jamais modifiés."));
         choisir.onClick = [this] { ouvrirSelecteur(); };
         addAndMakeVisible (choisir);
+
+        print.setButtonText ("Print");
+        print.setTooltip (fr ("Écrit les fichiers de la liste avec les réglages du moment (Entrée). Rien n'est écrit avant."));
+        print.onClick = [this] { imprimer(); };
+        addAndMakeVisible (print);
+
+        vider.setButtonText ("Vider");
+        vider.setTooltip (fr ("Retire tous les fichiers de la liste, sans rien écrire."));
+        vider.onClick = [this] { aImprimer.clear(); majBoutons(); repaint(); };
+        addAndMakeVisible (vider);
+        majBoutons();
+        setWantsKeyboardFocus (true);
 
         silence.slider.setTooltip (fr ("Silence ajouté avant l'audio, en millisecondes. Double-clic : 200 ms."));
 
@@ -237,10 +253,20 @@ public:
         const auto interieur = drawPanel (g, zoneJournal, "Fichiers");
         g.setFont (body (13.0f));
         auto ligne = interieur.withHeight (20);
-        if (journal.isEmpty())
+        if (journal.isEmpty() && aImprimer.isEmpty())
         {
             g.setColour (colours::dim);
-            g.drawText (fr ("Rien encore. Les fichiers écrits apparaissent ici."), ligne, juce::Justification::centredLeft, true);
+            g.drawText (fr ("Rien encore. Glisse des WAV : ils attendent ici, puis Print les écrit."), ligne, juce::Justification::centredLeft, true);
+        }
+        for (auto& f : aImprimer)
+        {
+            if (ligne.getBottom() > interieur.getBottom())
+                break;
+            g.setColour (colours::text);
+            g.drawText (f.getFileName(), ligne, juce::Justification::centredLeft, true);
+            g.setColour (colours::dim);
+            g.drawText (fr ("en attente"), ligne, juce::Justification::centredRight, true);
+            ligne.translate (0, 20);
         }
         for (int i = journal.size(); --i >= 0;)
         {
@@ -277,7 +303,10 @@ public:
         resolution.setBounds (rang.getX(), yMenu, largeurMenu, metrics::row);
         frequence.setBounds (rang.getX() + largeurMenu + metrics::gap, yMenu, largeurMenu, metrics::row);
         dither.setBounds (frequence.getRight() + metrics::gap, yMenu, 100, metrics::row);
-        choisir.setBounds (rang.getRight() - 110, yMenu + metrics::row + metrics::gap, 110, metrics::row);
+        const int y2 = yMenu + metrics::row + metrics::gap * 2;
+        print.setBounds (rang.getRight() - 120, y2, 120, metrics::row + 8);
+        choisir.setBounds (print.getX() - metrics::gap - 110, y2 + 4, 110, metrics::row);
+        vider.setBounds (choisir.getX() - metrics::gap - 90, y2 + 4, 90, metrics::row);
     }
 
     bool isInterestedInFileDrag (const juce::StringArray& fichiers) override
@@ -296,8 +325,47 @@ public:
             ajouter (juce::File (f));
     }
 
-    // Traite un fichier (file d'attente, un a la fois). En mode synchrone (captures) : sur place.
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        if (k == juce::KeyPress::returnKey)
+        {
+            imprimer();
+            return true;
+        }
+        return false;
+    }
+
+    // Met un fichier dans la liste d'attente. Rien n'est ecrit avant Print.
     void ajouter (const juce::File& fichier)
+    {
+        if (! fichier.hasFileExtension ("wav;wave"))
+        {
+            journal.add ("-" + fichier.getFileName() + fr (" : pas un fichier WAV, ignoré"));
+            repaint();
+            return;
+        }
+        aImprimer.addIfNotAlreadyThere (fichier);
+        pied = juce::String (aImprimer.size()) + fr (" fichier(s) en attente. Règle, puis Print (ou Entrée).");
+        majBoutons();
+        repaint();
+    }
+
+    // Print : ecrit tous les fichiers de la liste, avec les reglages du moment.
+    void imprimer()
+    {
+        const auto liste = aImprimer;
+        aImprimer.clear();
+        majBoutons();
+        for (auto& f : liste)
+            lancer (f);
+        repaint();
+    }
+
+    int nombreEnAttente() const { return aImprimer.size(); }
+
+private:
+    // Traite un fichier (file d'attente, un a la fois). En mode synchrone (captures) : sur place.
+    void lancer (const juce::File& fichier)
     {
         const auto r = reglages;
         if (options.synchrone)
@@ -328,10 +396,20 @@ public:
         });
     }
 
+public:
     bool occupee() const { return enAttente > 0; }
     juce::Image capture (float echelle) { return createComponentSnapshot (getLocalBounds(), true, echelle); }
 
 private:
+    void majBoutons()
+    {
+        const bool prets = ! aImprimer.isEmpty();
+        print.setEnabled (prets);
+        print.setToggleState (prets, juce::dontSendNotification); // plein orange quand il y a quelque chose a ecrire
+        vider.setEnabled (prets);
+        visuel.prets (aImprimer.size());
+    }
+
     void fini (const Resultat& res, const Apercu& apercu)
     {
         journal.add ((res.ok ? "+" : "-") + res.message);
@@ -377,13 +455,14 @@ private:
     droz::ui::Knob silence { "Silence", {}, " ms" };
     juce::ComboBox resolution, frequence;
     juce::ToggleButton dither;
-    juce::TextButton choisir;
+    juce::TextButton choisir, print, vider;
+    juce::Array<juce::File> aImprimer;
     std::unique_ptr<juce::TooltipWindow> tooltips;
     std::unique_ptr<juce::FileChooser> selecteur;
 
     juce::Rectangle<int> zoneJournal;
     juce::StringArray journal;
-    juce::String pied = fr ("Glisse un ou plusieurs WAV. Les originaux ne sont jamais modifiés.");
+    juce::String pied = fr ("Glisse un ou plusieurs WAV, règle, puis Print. Les originaux ne sont jamais modifiés.");
 
     juce::ThreadPool pool { juce::ThreadPoolOptions {}.withNumberOfThreads (1).withThreadName ("presilence") };
     std::atomic<bool> stop { false };
