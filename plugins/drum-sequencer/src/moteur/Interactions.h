@@ -31,7 +31,28 @@ struct Structure
     uint8_t reserve1[1] {};
     uint32_t lien[5] {};    // piste du live (hash de son nom) avec qui le role joue : 0 = aucune
     char lienNom[5][32] {}; // son nom, pour l'affichage
+    // pads de jeu (0.22) : densite des hats et des percus (50 = telle quelle), son des coups (hauteur, decay)
+    uint8_t densHats = 50, densPercs = 50;
+    int8_t sonPitch = 0;    // demi-tons, -12..12
+    uint8_t sonDecay = 50;  // 0..100, 50 = tel quel
+    uint8_t padA = 0, padB = 1; // pads affiches (0 forme, 1 energie, 2 rolls, 3 densite, 4 groove, 5 son, 6 clave)
 };
+
+/** Densite d'un groupe (pad Densite) : en dessous de 50, les coups hors des temps s'en vont ; au-dessus, des coups doux
+    s'ajoutent sur la premiere piste du groupe. */
+inline Pas densifier (Pas x, int dens, int v, int s, int bt, int bar, uint32_t graine, bool premiere) noexcept
+{
+    const double d = std::clamp (dens, 0, 100) / 100.0;
+    const double h = hash (static_cast<int64_t> (graine), bar * 64 + s, v, 4420);
+    if (d < 0.5 && x.on && bt > 0 && s % bt != 0 && h < (0.5 - d) * 2.0)
+        x.on = false;
+    else if (d > 0.5 && ! x.on && premiere && h < (d - 0.5) * 1.6)
+    {
+        x = note (50 + 20 * hash (static_cast<int64_t> (graine), bar * 64 + s, v, 4421));
+        x.ajout = true;
+    }
+    return x;
+}
 
 namespace inter
 {

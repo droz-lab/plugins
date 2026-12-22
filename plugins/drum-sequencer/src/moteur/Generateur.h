@@ -1454,7 +1454,7 @@ private:
                     for (int s = 0; s < n; ++s)
                         if (libre (v, s) && l[s].on && acc (s))
                             l[s].vel = vel127 (l[s].vel * (1.0 + 0.12 * k));
-                    if (ro[v] == roles::pouls && ! porteur)
+                    if (v == 0 && ! porteur) // le kick seul (pas le ghost kick)
                     {
                         // composite : le kick prend les accents de la clave qui ne tombent ni sur la snare ni a cote
                         for (int s = 0; s < n; ++s)

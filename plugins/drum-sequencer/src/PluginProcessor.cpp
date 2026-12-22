@@ -1514,15 +1514,93 @@ bool PluginProcessor::retablir()
     return true;
 }
 
-void PluginProcessor::muter (int groupe)
+void PluginProcessor::muterRole (int role)
+{
+    uint32_t m = 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+        if (roleEffectif (v) == role)
+            m |= 1u << v;
+    if (m != 0)
+        muter (0, m);
+    for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : tirees au hasard
+        if (roleEffectif (v) == role)
+            tirerPiste (v);
+}
+
+bool PluginProcessor::roleMuet (int role) const
+{
+    bool une = false;
+    for (int v = 0; v < nbPistesActives(); ++v)
+        if (roleEffectif (v) == role)
+        {
+            une = true;
+            if (! piste_muette (v))
+                return false;
+        }
+    return une;
+}
+
+bool PluginProcessor::roleSolo (int role) const
+{
+    bool une = false;
+    for (int v = 0; v < nbPistesActives(); ++v)
+        if (roleEffectif (v) == role)
+        {
+            une = true;
+            if (editionsUI.solo[v] == 0)
+                return false;
+        }
+    return une;
+}
+
+void PluginProcessor::basculerMuetRole (int role)
+{
+    const bool couper = ! roleMuet (role);
+    for (int v = 0; v < nbPistesActives(); ++v)
+        if (roleEffectif (v) == role && piste_muette (v) != couper)
+            basculerMuet (v);
+}
+
+void PluginProcessor::basculerSoloRole (int role)
 {
     pousserAnnulation();
+    const uint8_t sv = roleSolo (role) ? 0 : 1;
+    for (int v = 0; v < nbPistesActives(); ++v)
+        if (roleEffectif (v) == role)
+            editionsUI.solo[v] = sv;
+    publierEditions();
+}
+
+void PluginProcessor::noterIdee()
+{
+    // 0.22 : « Avant » garde les 8 dernieres idees (avant un RND ou un style)
+    auto x = std::make_unique<dds::Instantane> (instantane());
+    idees.push_back (std::move (x));
+    if (idees.size() > 8)
+        idees.erase (idees.begin());
+    ++versionIdees;
+}
+
+void PluginProcessor::rappelerIdee (int i)
+{
+    if (i < 0 || i >= (int) idees.size())
+        return;
+    pousserAnnulation();
+    const auto x = *idees[(size_t) i];
+    appliquer (x);
+}
+
+void PluginProcessor::muter (int groupe, uint32_t masque)
+{
+    pousserAnnulation();
+    noterIdee();
     const int dose = static_cast<int> (pDose->load());
     const int intensiteAvant = static_cast<int> (pVal[(size_t) dds::vIntensite]->load());
     // 0.13 (Zomban) : regenerer une partie seulement. Chaque piste a sa propre graine (decalage) : on ne touche qu'a
     // celles du groupe ; l'intensite visee, la forme, la graine generale et les courbes ne bougent pas.
-    const bool partiel = groupe >= 0 && groupe <= 2;
-    const auto dansGroupe = [&] (int v) { return ! partiel || (v >= groupe * 4 && v < groupe * 4 + 4); };
+    const bool partiel = masque != 0 || (groupe >= 0 && groupe <= 2);
+    // 0.22 : un masque de pistes (le de d'un role) passe avant le groupe
+    const auto dansGroupe = [&] (int v) { return ! partiel || (masque != 0 ? v < 32 && ((masque >> v) & 1u) != 0 : (v >= groupe * 4 && v < groupe * 4 + 4)); };
     if (partiel)
     {
         auto r = reglages();
@@ -1563,11 +1641,17 @@ void PluginProcessor::muter (int groupe)
         }
         // dose 1-2 : une ou deux pistes du groupe changent de cellules ; 3-4 : les quatre ; 5 : nouveaux grooves pour le groupe.
         // Si rien n'a change (piste vide tiree, style a un seul groove), on recommence, un peu plus fort a chaque essai.
-        const int v0 = groupe * 4;
+        // 0.22 : les pistes visees (le groupe, ou celles d'un role)
+        int liste[dds::nbPistes], nl = 0;
+        for (int v = 0; v < dds::nbPistes; ++v)
+            if (dansGroupe (v))
+                liste[nl++] = v;
+        if (nl == 0)
+            return;
         static dds::Motif a0, b0, a1, b1; // fil de l'interface seulement
         dds::generer (r, a0, b0, &editionsUI);
-        for (int v = v0; v < v0 + 4; ++v)
-            if (! editionsUI.verrou[v])
+        for (int k = 0; k < nl; ++k)
+            if (const int v = liste[k]; ! editionsUI.verrou[v])
                 for (int ab = 0; ab < 2; ++ab)
                     for (int s = 0; s < dds::maxPas; ++s)
                         editionsUI.def[ab][v][s] = 0;
@@ -1578,29 +1662,28 @@ void PluginProcessor::muter (int groupe)
             const auto al = static_cast<int64_t> (alea) + essai * 7919;
             const int d = juce::jmin (5, dose + essai / 2);
             if (d >= 5)
-                for (int v = v0; v < v0 + 4; ++v)
-                    r.decalage[v] += static_cast<int> (1 + dds::hash (al, v, 991) * 997);
+                for (int k = 0; k < nl; ++k)
+                    r.decalage[liste[k]] += static_cast<int> (1 + dds::hash (al, liste[k], 991) * 997);
             else if (d >= 3)
-                for (int v = v0; v < v0 + 4; ++v)
-                    r.decalage[v] += 1 + essai;
+                for (int k = 0; k < nl; ++k)
+                    r.decalage[liste[k]] += 1 + essai;
             else
                 for (int j = 0; j < juce::jmax (1, d); ++j)
-                    r.decalage[v0 + static_cast<int> (dds::hash (al, j, 992) * 4) % 4] += 1 + essai;
+                    r.decalage[liste[static_cast<int> (dds::hash (al, j, 992) * nl) % nl]] += 1 + essai;
             dds::generer (r, a1, b1, &editionsUI);
             bool change = false;
-            for (int v = v0; v < v0 + 4 && ! change; ++v)
+            for (int k = 0; k < nl && ! change; ++k)
                 for (int s = 0; s < dds::maxPas && ! change; ++s)
-                    change = a0.pistes[v].pas[s].on != a1.pistes[v].pas[s].on || b0.pistes[v].pas[s].on != b1.pistes[v].pas[s].on;
+                    change = a0.pistes[liste[k]].pas[s].on != a1.pistes[liste[k]].pas[s].on || b0.pistes[liste[k]].pas[s].on != b1.pistes[liste[k]].pas[s].on;
             if (change)
                 break;
         }
-        if (groupe == 2)
-            for (int v = v0; v < v0 + 4; ++v)
-                if (editionsUI.polyAuto[v] && ! editionsUI.verrou[v])
-                {
-                    editionsUI.longueur[v] = 0;
-                    editionsUI.polyAuto[v] = 0;
-                }
+        for (int k = 0; k < nl; ++k)
+            if (const int v = liste[k]; v >= 8 && editionsUI.polyAuto[v] && ! editionsUI.verrou[v])
+            {
+                editionsUI.longueur[v] = 0;
+                editionsUI.polyAuto[v] = 0;
+            }
         publierEditions();
         for (int v = 0; v < dds::nbPistes; ++v)
             decalage[(size_t) v] = r.decalage[v];
@@ -1768,6 +1851,7 @@ void PluginProcessor::choisirStyle (int rang)
     if (enApplication)
         return;
     pousserAnnulation();
+    noterIdee();
     for (int v = 0; v < dds::nbPistes; ++v)
         if (! editionsUI.verrou[v])
             for (int ab = 0; ab < 2; ++ab)
@@ -2554,6 +2638,27 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             Xs[v] = x;
             joueV[v] = x.on;
         }
+        // pads de jeu : densite des hats (pistes 5 a 8) et des percus (9 a 12), rolls tenus sur le premier hat
+        for (int v = 4; v < std::min (nbV, (int) dds::nbPistes); ++v)
+        {
+            if (! actifV[v])
+                continue;
+            const int dens = v < 8 ? J.st.densHats : J.st.densPercs;
+            if (dens != 50)
+            {
+                Xs[v] = dds::densifier (joueV[v] ? Xs[v] : dds::Pas {}, dens, v, s, bt, bar, static_cast<uint32_t> (R.graine), v == 4 || v == 8);
+                joueV[v] = Xs[v].on;
+            }
+        }
+        if (T != nullptr && J.rollX >= 0.0f && nbV > 4 && actifV[4])
+        {
+            const double f = s / static_cast<double> (std::max (1, N - 1));
+            const double rampe = J.rollY >= 0.5f ? f : 1.0 - f;
+            dds::Pas x = dds::note (55 + 65 * (0.3 + 0.7 * rampe * std::abs (J.rollY * 2.0f - 1.0f)));
+            x.roll = static_cast<uint8_t> (2 + juce::roundToInt (J.rollX * 4.0f));
+            Xs[4] = x;
+            joueV[4] = true;
+        }
     }
     if ((R.regles & (dds::regles::deuxMains | dds::regles::pasKickPercus)) != 0 && (T == nullptr || T->montee < 0.0))
     {
@@ -2585,6 +2690,14 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             mf.pitch = juce::jlimit (-12, 12, static_cast<int> (std::floor (sens * ampli * fr + (dds::hash (sdF, m, v, 973) * 2.0 - 1.0) + 0.5)));
             mf.decay = static_cast<float> (dds::borne (0.5 + (dds::hash (sdF, 974) < 0.5 ? -0.4 : 0.4) * fr + (dds::hash (sdF, m, v, 975) - 0.5) * 0.25, 0.0, 1.0));
             mf.haas = dds::hash (sdF, 977) < 0.65 ? static_cast<float> (((m + v) % 2 == 0 ? -1.0 : 1.0) * (3.0 + 12.0 * dds::hash (sdF, m, v, 976))) : 0.0f;
+        }
+        if (modsFills >= 0 && v < dds::nbPistes && (J.st.sonPitch != 0 || J.st.sonDecay != 50))
+        {
+            // 0.22 : pad Son, hauteur et decay de tous les coups (en plus des fills)
+            if (! mf.actif)
+                mf.decay = J.st.sonDecay / 100.0f;
+            mf.actif = true;
+            mf.pitch = juce::jlimit (-12, 12, mf.pitch + J.st.sonPitch);
         }
         const double vel0 = dds::borne ((x.vel * gv + (dds::hash (static_cast<int64_t> (R.graine), m, v, 41) * 2 - 1) * x.ecart) * gainEnergie, 1, 127);
         const double hu = std::max (0.0, dds::hash (m, v, 43) * 2 - 1) * humainMs * st.humain / 1000.0;
@@ -2930,6 +3043,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             std::memcpy (vieVue, vies, sizeof (vies));
             aGenerer = true;
+        }
+        for (auto& j : jeux)
+        {
+            j.rollX = padRollX.load (std::memory_order_relaxed);
+            j.rollY = padRollY.load (std::memory_order_relaxed);
         }
         const uint32_t ve = versionEditions.load (std::memory_order_acquire);
         if (ve != versionEditionsLue)

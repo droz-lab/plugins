@@ -119,7 +119,18 @@ public:
         des pistes non verrouillees sont effaces (comme dans le prototype). */
     /** Regenerer. groupe -1 = tout ; 0 = kick+snare (pistes 1-4), 1 = hats (5-8), 2 = percus (9-12) : les autres pistes
         gardent exactement ce qu'elles jouent (0.13, Zomban). */
-    void muter (int groupe = -1);
+    void muter (int groupe = -1, uint32_t masque = 0);
+    // 0.22 : par role (de, coupure, solo des tuiles)
+    void muterRole (int role);
+    bool roleMuet (int role) const;
+    bool roleSolo (int role) const;
+    void basculerMuetRole (int role);
+    void basculerSoloRole (int role);
+    // 0.22 : « Avant », les 8 dernieres idees (fil de l'interface)
+    int nbIdees() const noexcept { return (int) idees.size(); }
+    const dds::Instantane& idee (int i) const { return *idees[(size_t) i]; }
+    void rappelerIdee (int i);
+    uint32_t versionIdees = 0;
     /** Charger un style : remet le swing du style et efface les pas ecrits des pistes non verrouillees. */
     void choisirStyle (int rang);
     bool enApplication = false;
@@ -425,6 +436,8 @@ private:
     juce::uint32 pisteAnnonceeMs = 0;
     uint32_t versionUI = 1;
     std::vector<dds::Instantane> annulations, retablissements;
+    std::vector<std::unique_ptr<dds::Instantane>> idees;
+    void noterIdee();
     std::array<Memoire, nbMemoires> memoires {};
 
     // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
@@ -434,7 +447,10 @@ private:
     // 0.22 : pistes liees aux roles (instance Boson, 24 bits) et ce qu'elles ont joue (attaques par pas, mesure d'avant)
     std::array<std::atomic<uint32_t>, 5> lienInstance {};
     std::array<std::atomic<uint32_t>, 5> lienVuMs {};
-    std::array<std::atomic<uint64_t>, 32> instancesVues {}; // autres plugins Droz entendus (presence), pour « Joue avec »
+    std::array<std::atomic<uint64_t>, 32> instancesVues {};
+public:
+    std::atomic<float> padRollX { -1.0f }, padRollY { 0.5f }; // 0.22 : pad Rolls (fil de l'interface -> audio)
+private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
     dds::Instantane attentePartagee {};
     std::atomic<uint32_t> versionAttente { 0 };
@@ -468,6 +484,7 @@ private:
         dds::Evolution evo; // evolution cycle apres cycle (0.9)
         dds::Structure st;  // 0.22 : structure dessinee et interactions (copie de l'interface)
         const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
+        float rollX = -1.0f, rollY = 0.5f;  // 0.22 : pad Rolls tenu (x = vitesse, y = montee de velocite), -1 = relache
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires
