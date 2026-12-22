@@ -9,6 +9,19 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## Etat
 
+- 22/12, 0.11.0 (Zomban : « fais toutes les modifs d'Orbiter pour demain ») : touches 1, 2, 3 pour les outils, force
+  écrite dans chaque note, pads XY (Facade.h PadXY : Énergie/Vie, Registre/Clave ; les potards restent cachés pour
+  garder leurs attaches), Vie en entier dans la page Jeu (cellulesVie enfants de l'éditeur, tiroirVie plus ouvert),
+  doses des Interactions retirées (doses fixes : Évite 100 %, Suit 60 %).
+- 22/12, 0.10.0 (go de Zomban, « envoi direct SC ») : nouvelle façade d'après la maquette
+  /mnt/project-files/orbiter/maquette-0.10/ (tuiles des rôles, vignettes des jeux, Varier + cible, bande Avant,
+  4 potards + tiroir Avancé, onglets en colonne), onglet Interactions (Kick, Snare, Hats, Clave, Orbiter A/B ; moteur
+  appliquerSource dans PluginProcessor.cpp), outils Sélection / Crayon / Gomme, force à la souris, copier/coller de
+  mesure par le presse-papiers. Correction du décalage son / image : lireVue montre la table dont la version = celle
+  qui joue (anneau des 3 dernières tables publiées). Vignettes : l'atelier compose 3 jeux par tour (graine fixe), pas
+  de travail dans le fil audio. Hats : le DS les publie en note 42 à partir de sa 0.21.1 (fil DS). Décision : le kick à
+  100 % sur sub/basse/percs garde l'ancien chemin (kick posé dans l'idée) pour ne pas changer les projets existants.
+
 - 12/12 : plugin créé, renommé Droz Orbiter (choix de Zomban ; dossier orbiter, code Orb1). Sortie visée : 0.3
   complète avec 8 rôles (carte de décision du 12/12).
 - Fait (12/12) : socle (moteur de Compost lié, harmonie Boson, idée en fonctions, 8 rôles, Vie, 5 paliers, drops,
@@ -44,6 +57,16 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   Ctrl+Z : ordre commun entre l'historique des réglages et les éditions de notes. Retour et propositions (cadenas de
   la partie éditée, vélocité à la souris, copier/coller une mesure, écoute au clic, familles d'autres rôles, zoom) :
   https://claude.ai/artifact/5sn7HbDkjHEUtDKzxg7kYL
+
+### 0.8.1 (21/12)
+- Sortie 0.8.0 rouge sous Windows : le test « la partie editee revient avec le projet » suivait la grille de Cosmogony, qu'un autre test lance en parallele publiait. Le test regle maintenant la grille en Autonome. Rien ne change dans le plugin.
+
+### 0.8.2 (21/12)
+- La sortie 0.8.0/0.8.1 etait rouge sous Windows (test « la partie editee revient avec le projet »). Cause : la cle des reglages du role hachait la structure `ReglagesRole` entiere, octets de bourrage compris (apres les bool), et ces octets sont indetermines sous MSVC. La cle changeait d'un appel a l'autre. L'idee pouvait se recomposer sans raison, et la partie imposee (bibliotheque, edition a la main, rechargement du projet) se perdait. La cle se fait maintenant champ par champ (`cleReglages`). Nouveau champ dans `ReglagesRole` = l'ajouter a `cleReglages`.
+- Au passage, la partie editee se recharge apres `apvts.replaceState` (l'atelier la prend avec les reglages du projet). Le test affiche un diagnostic s'il echoue.
+
+### 0.9.0 (21/12)
+- Clave du morceau (choix de Zomban « Tout : rôles, clave, swing, Boson », fil du DS ; PR commun 306 `droz/clave.h`). Réglage `clave` (50 %) pour sub, basse, arpège, acid et percs : la vélocité suit les accents, et au-delà de 50 % la basse se pose sur les accents libres voisins. Lu dans l'atelier (`claveDuMorceau`) ; le numéro de la clave et la dose entrent dans la clé de la table. Test : écart de vélocité accents/autres de 4 sans à 46 avec.
 
 ## Decisions et lecons
 
@@ -120,3 +143,10 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Grille imposée (Presets.cpp chargerGrille) : grilleImposee sous verrouIdee, appliquée dans travailler() à la place du
   générateur tant que graineGrille ne change pas (Générer) ; harmonieDe sur un Etat construit (tonique, gamme du tiroir).
 - Pré-écoute : presets::preecoute (commun #273).
+
+## 2026-12-22 : 0.11.0 (repris de la PR 311), silence du drop au bon endroit (Zomban)
+- Bug : Orbiter se taisait une mesure APRES l'impact. La respiration vidait la table, qui basculait a la quantif (mesure
+  suivante = celle de l'impact), et la table de l'impact, publiee quelques ms apres l'impact, attendait la mesure d'apres.
+- Correction : fenetre respirationDebut/Fin jouee dans processBlock (notes coupees, attaques sautees) ; pendant la
+  respiration et la derniere mesure de montee, la table est interpretee comme a l'impact et publiee avec bord = mesureImpact.
+- Test « drop » : Cosmogony simule qui annonce l'impact 1/4 de temps en retard (echouait avant, passe maintenant).

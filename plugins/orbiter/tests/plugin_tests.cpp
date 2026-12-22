@@ -306,6 +306,78 @@ int main()
             std::printf ("  (un autre Cosmogony mene sur cette machine : test sauté)\n");
     }
 
+    { // 0.9.1 (Zomban 22/12) : le silence du drop tombe AVANT l'impact (respiration), Orbiter rejoue sur l'impact
+        droz::boson::Lien lien;
+        const uint64_t instance = 0x0B17E3u;
+        if (lien.devenirMeneur (instance, (uint64_t) juce::Time::getMillisecondCounter() + 1))
+        {
+            struct Tete final : juce::AudioPlayHead
+            {
+                double ppq = 0.0;
+                juce::Optional<PositionInfo> getPosition() const override
+                {
+                    PositionInfo p;
+                    p.setIsPlaying (true);
+                    p.setPpqPosition (ppq);
+                    p.setBpm (120.0);
+                    return p;
+                }
+            } tete;
+            droz::boson::Etat e;
+            e.lecture = 1;
+            e.drop = droz::boson::PhaseDrop::montee;
+            e.monteeMesures = 4;
+            e.respiration = 3; // deux temps
+            e.mesureImpact = 32.0;
+            e.positionNoires = 24.0;
+            lien.publier (e);
+            auto p = std::make_unique<PluginProcessor>();
+            p->prepareToPlay (48000.0, 512);
+            p->setPlayHead (&tete);
+            regler (*p, "role", 5.0f);  // arpege : une note a chaque pas
+            regler (*p, "jeu", 0.0f);
+            regler (*p, "energie_source", 2.0f);
+            regler (*p, "energie_fixe", 90.0f);
+            tete.ppq = 24.0;
+            juce::AudioBuffer<float> buf (2, 512);
+            juce::MidiBuffer m;
+            p->processBlock (buf, m);
+            p->composerMaintenant();
+            int avant = 0, pendant = 0, apres = 0;
+            const double pasBloc = 512.0 / 48000.0 * 2.0;
+            for (; tete.ppq < 40.0; tete.ppq += pasBloc)
+            {
+                const auto phase = tete.ppq < 30.0 ? droz::boson::PhaseDrop::montee
+                                   : (tete.ppq < 32.25 ? droz::boson::PhaseDrop::respiration : droz::boson::PhaseDrop::impact);
+                // (Cosmogony annonce l'impact un peu apres qu'il tombe, l'atelier d'Orbiter tourne a son rythme)
+                if (phase != e.drop || std::floor (tete.ppq) != std::floor (e.positionNoires))
+                {
+                    e.drop = phase;
+                    e.positionNoires = tete.ppq;
+                    lien.publier (e);
+                    p->composerMaintenant();
+                }
+                m.clear();
+                p->processBlock (buf, m);
+                for (const auto x : m)
+                    if (x.getMessage().isNoteOn())
+                    {
+                        const double t = tete.ppq + x.samplePosition / 48000.0 * 2.0;
+                        if (t < 30.0) ++avant;
+                        else if (t < 32.0) ++pendant;
+                        else if (t < 35.5) ++apres;
+                    }
+            }
+            std::printf ("  (drop : %d notes avant, %d dans la respiration, %d dans la mesure de l'impact)\n", avant, pendant, apres);
+            verifier (avant > 0 && pendant == 0, "drop : silence pendant la respiration (2 temps avant l'impact)");
+            verifier (apres > 0, "drop : Orbiter rejoue des la mesure de l'impact");
+            p->setPlayHead (nullptr);
+            lien.quitterMeneur (instance);
+        }
+        else
+            std::printf ("  (un autre Cosmogony mene sur cette machine : test sauté)\n");
+    }
+
     // 0.4 : basse en doubles croches (Subdivision) et jeux 16e d'Orbiter
     {
         gen::Demande d;
@@ -408,8 +480,8 @@ int main()
     // Captures des 4 onglets (ORBITER_CAPTURES=<dossier>) : pour la PR et pour Zomban
     if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
     {
-        static const char* nomsPages[4] = { "jeu", "sortie", "memoires", "courbes" };
-        for (int page = 0; page < 4; ++page)
+        static const char* nomsPages[5] = { "jeu", "sortie", "memoires", "courbes", "interactions" };
+        for (int page = 0; page < 5; ++page)
         {
             PluginProcessor a;
             a.prepareToPlay (48000.0, 512);
@@ -419,9 +491,18 @@ int main()
             a.caseJouee = 2;
             for (int c = 0; c < 4; ++c)
                 regler (a, ("c" + juce::String (c + 1) + "_dose").toRawUTF8(), 30.0f + 10.0f * (float) c);
-            a.composerMaintenant();
+            if (page == 4)
+            {
+                regler (a, "kick", 2.0f);
+                regler (a, "snare", 1.0f);
+                regler (a, "kick_dose", 80.0f);
+                regler (a, "snare_dose", 40.0f);
+                regler (a, "clave", 70.0f);
+            }
+            for (int k = 0; k < 12; ++k) // 0.10 : quelques tours d'atelier pour les vignettes des jeux
+                a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
-            ed->setSize (1000, 760);
+            ed->setSize (1080, 860);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
             juce::File f (juce::String (dossier) + "/orbiter-" + nomsPages[page] + ".png");
             f.deleteFile();
@@ -439,7 +520,8 @@ int main()
                                       { "arpege", 5, false, 0, false }, { "pad", 3, true, 0, false },
                                       { "tiroir-vie", 1, false, 1, false }, { "tiroir-grille", 4, false, 2, true },
                                       { "05-acid", 8, false, 0, false }, { "05-percs", 9, true, 0, false },
-                                      { "05-earcandy", 10, false, 0, false }, { "05-transitions", 11, true, 0, false } };
+                                      { "05-earcandy", 10, false, 0, false }, { "05-transitions", 11, true, 0, false },
+                                      { "10-avance", 1, false, 3, false } };
         for (const auto& vu : vues)
         {
             PluginProcessor a;
@@ -454,13 +536,14 @@ int main()
             if (vu.role == 10)
                 regler (a, "rarete", 0.0f);
             a.pianoGamme = ! vu.chromatique;
-            a.composerMaintenant();
+            for (int k = 0; k < 12; ++k)
+                a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
-            ed->setSize (1000, 760);
+            ed->setSize (1080, 860);
             if (auto* pe = dynamic_cast<PluginEditor*> (ed.get()))
                 pe->ouvrirTiroir (vu.tiroir);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
-            juce::File f (juce::String (dossier) + (vu.role >= 8 ? "/orbiter-" : "/orbiter-04-") + vu.nom + ".png");
+            juce::File f (juce::String (dossier) + (vu.role >= 8 || vu.tiroir == 3 ? "/orbiter-" : "/orbiter-04-") + vu.nom + ".png");
             f.deleteFile();
             juce::FileOutputStream out (f);
             juce::PNGImageFormat().writeImageToStream (img, out);
@@ -926,6 +1009,7 @@ int main()
     {
         PluginProcessor e;
         e.prepareToPlay (48000.0, 512);
+        regler (e, "grille_source", 1.0f); // grille propre : un Cosmogony lance a cote (autre test) ne change pas l'harmonie
         regler (e, "role", 1.0f); // basse
         regler (e, "vie", 0.0f);
         regler (e, "octave", 1.0f);
@@ -958,9 +1042,106 @@ int main()
         e2.composerMaintenant();
         auto ve2 = std::make_unique<PluginProcessor::Vue>();
         e2.lireVue (*ve2);
+        if (! trouve (*ve2, 2.5, 76))
+        {
+            std::printf ("[diag] e2 imposee=%d nb=%d octave=%.1f etat=%d :", (int) e2.phraseImposee(), ve2->table.nb,
+                         e2.apvts.getRawParameterValue ("octave")->load(), (int) etat.getSize());
+            for (int i = 0; i < ve2->table.nb && i < 12; ++i)
+                std::printf (" %.2f/%d", ve2->table.notes[(size_t) i].debut, (int) ve2->table.notes[(size_t) i].hauteur);
+            std::printf ("\n");
+        }
         verifier (trouve (*ve2, 2.5, 76), "edition : la partie editee revient avec le projet");
         e.releaseResources();
         e2.releaseResources();
+    }
+
+    // 0.9 : la clave du morceau (publiee par un Drum Sequencer) appuie les accents de la basse
+    {
+        droz::boson::Claves zone;
+        const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+        const uint64_t moi = 0xC1A7E0000000ull + (uint64_t) (ms & 0xffff);
+        auto* c = zone.prendre (moi, ms);
+        droz::boson::Clave k;
+        k.source = droz::boson::Source::drumSequencer;
+        k.pas = 16;
+        k.mesures = 1;
+        k.accents[0] = (1u << 0) | (1u << 3) | (1u << 6) | (1u << 10) | (1u << 12); // 3-3-4-2-4 (son)
+        if (c != nullptr)
+            droz::boson::Claves::ecrire (*c, k, ms);
+        const auto forces = [&] (float dose, int& surAccent, int& horsAccent, int& nbAccent, int& nbHors) {
+            PluginProcessor p;
+            p.prepareToPlay (48000.0, 512);
+            regler (p, "grille_source", 1.0f);
+            regler (p, "role", 1.0f); // basse
+            regler (p, "vie", 0.0f);
+            regler (p, "subdivision", 3.0f); // doubles croches : une note sur chaque pas
+            regler (p, "clave", dose);
+            p.composerMaintenant();
+            p.composerMaintenant();
+            auto v = std::make_unique<PluginProcessor::Vue>();
+            p.lireVue (*v);
+            surAccent = horsAccent = nbAccent = nbHors = 0;
+            for (int i = 0; i < v->table.nb; ++i)
+            {
+                const auto& n = v->table.notes[(size_t) i];
+                const double s = n.debut / 0.25;
+                const auto r = (int64_t) std::llround (s);
+                if (std::abs (s - (double) r) > 0.05 || n.hauteur < 0)
+                    continue;
+                if (k.accent (r)) { surAccent += n.force; ++nbAccent; }
+                else { horsAccent += n.force; ++nbHors; }
+            }
+            const bool suit = p.suitUneClave();
+            p.releaseResources();
+            return suit;
+        };
+        int sa0, ha0, na0, nh0, sa, ha, na, nh;
+        forces (0.0f, sa0, ha0, na0, nh0);
+        const bool suit = forces (50.0f, sa, ha, na, nh);
+        const double ecartSans = na0 > 0 && nh0 > 0 ? (double) sa0 / na0 - (double) ha0 / nh0 : 0.0;
+        const double ecartAvec = na > 0 && nh > 0 ? (double) sa / na - (double) ha / nh : 0.0;
+        std::printf ("     clave : ecart de velocite accents/autres %.1f sans, %.1f avec (%d/%d notes)\n", ecartSans, ecartAvec, na, nh);
+        verifier (c == nullptr || (suit && ecartAvec > ecartSans + 15.0), "clave : la basse appuie les accents de la clave du morceau");
+        if (c != nullptr)
+            zone.quitter (moi);
+    }
+
+    // 0.10 Interactions : la basse evite la snare (plus aucune attaque sur ses frappes) ; suit un autre Orbiter
+    {
+        const auto attaques = [&] (const char* rel, float valRel, uint16_t frappes, int source, int& sur, int& hors) {
+            PluginProcessor p;
+            p.prepareToPlay (48000.0, 512);
+            regler (p, "grille_source", 1.0f);
+            regler (p, "role", 1.0f);
+            regler (p, "vie", 0.0f);
+            regler (p, "subdivision", 3.0f);
+            regler (p, "clave", 0.0f);
+            regler (p, rel, valRel);
+            regler (p, "snare_dose", 100.0f);
+            regler (p, "orb1_dose", 100.0f);
+            p.poserFrappesPourTest (source, frappes);
+            p.composerMaintenant();
+            p.composerMaintenant();
+            auto v = std::make_unique<PluginProcessor::Vue>();
+            p.lireVue (*v);
+            sur = hors = 0;
+            for (int i = 0; i < v->table.nb; ++i)
+            {
+                const auto& n = v->table.notes[(size_t) i];
+                const int pas = (int) std::lround (std::fmod (n.debut, 4.0) * 4.0) % 16;
+                ((frappes >> pas) & 1u) ? ++sur : ++hors;
+            }
+            p.releaseResources();
+        };
+        const uint16_t snare = (1u << 4) | (1u << 12);
+        int sur0, hors0, sur1, hors1;
+        attaques ("snare", 0.0f, snare, 1, sur0, hors0);
+        attaques ("snare", 2.0f, snare, 1, sur1, hors1);
+        std::printf ("     interactions : snare ignoree %d/%d, evitee %d/%d (attaques sur / hors frappes)\n", sur0, hors0, sur1, hors1);
+        verifier (sur0 > 0 && sur1 == 0 && hors1 >= hors0 - 2, "interactions : la basse evite la snare");
+        attaques ("orb1", 1.0f, (uint16_t) 0x1111, 3, sur1, hors1);
+        std::printf ("     interactions : suit l'Orbiter A %d/%d\n", sur1, hors1);
+        verifier (sur1 > 0 && hors1 < hors0, "interactions : suit un autre Orbiter (moins de notes hors de ses attaques)");
     }
 
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);

@@ -11,6 +11,9 @@
 #include <droz/pistes.h>
 #include <droz/scenes.h>
 #include <droz/liens.h>
+#include <droz/clave.h>
+#include <droz/conduite.h>
+#include <droz/boson2.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
 
@@ -301,6 +304,61 @@ int main()
         const char mauvais[] = "pas/osc";
         droz::osc::Lecteur x (mauvais, (int) sizeof (mauvais));
         VERIFIE (! x.valide());
+    }
+
+    // --- Conduite (22/12) : pads de la Main publies par Cosmogony, rangs par piste, etat de Preparer ---
+    {
+        b::LienConduite ecrivain, lecteur;
+        b::Conduite c;
+        c.registre = 0.8f;
+        c.dissonance = 0.2f;
+        c.hats = 0.9f;
+        ecrivain.publier (c);
+        b::Conduite lu;
+        VERIFIE (lecteur.lire (lu) && lu.registre == 0.8f && lu.dissonance == 0.2f && lu.hats == 0.9f && lu.groupe == 0.5f && lu.numero > 0);
+        b::Jeu j;
+        VERIFIE (j.preparer == 0.0f && sizeof (b::Jeu) == sizeof (float) * 5 + offsetof (b::Jeu, looperRec)); // forme inchangee
+        b::v2::Pilotage pl;
+        VERIFIE (pl.rang == 0 && pl.facon == 0 && pl.finPhrase == 0 && sizeof (b::v2::Pilotage) == 32);
+        VERIFIE (std::string (b::v2::nomFacon (b::v2::Facon::reponse)) == "Reponse" && std::string (b::v2::nomFinPhrase (b::v2::FinPhrase::seTait)) == "Se tait");
+    }
+
+    // --- Clave : le Drum Sequencer publie, un autre plugin lit ; Cosmogony impose la sienne ---
+    {
+        b::Claves ds, orbiter, cosmo;
+        auto* c = ds.prendre (501, 1000);
+        VERIFIE (c != nullptr);
+        b::Clave k;
+        k.source = b::Source::drumSequencer;
+        k.pas = 16;
+        k.mesures = 2;
+        k.accents[0] = (1u << 0) | (1u << 3) | (1u << 6); // 3-3-2 sur la 1re mesure
+        k.accents[1] = (1u << 2) | (1u << 4);
+        k.origineNoires = 8.0;
+        b::Claves::ecrire (*c, k, 1000);
+        b::Clave lu;
+        VERIFIE (b::Claves::lire (*c, lu) && lu.accents[0] == k.accents[0] && lu.mesures == 2 && lu.origineNoires == 8.0);
+        VERIFIE (lu.accent (3) && ! lu.accent (4) && lu.accent (16 + 4) && lu.accent (32 + 6) && lu.accent (-32));
+        const uint32_t n1 = lu.numero;
+        b::Claves::ecrire (*c, k, 1200); // meme clave : meme numero
+        VERIFIE (b::Claves::lire (*c, lu) && lu.numero == n1);
+        if (orbiter.partage())
+        {
+            VERIFIE (orbiter.claveDuMorceau (lu, 1300) && lu.accents[1] == k.accents[1]);
+            VERIFIE (! orbiter.claveDuMorceau (lu, 1300, 501)); // sa propre clave ne compte pas
+            VERIFIE (! orbiter.claveDuMorceau (lu, 5000));      // plus de signe depuis 2 s
+            b::Claves::ecrire (*c, k, 5000);
+            auto* ci = cosmo.prendre (777, 5000);
+            b::Clave ki;
+            ki.source = b::Source::cosmogony;
+            ki.impose = 1;
+            ki.accents[0] = 0x1111u;
+            b::Claves::ecrire (*ci, ki, 5000);
+            VERIFIE (orbiter.claveDuMorceau (lu, 5100) && lu.impose == 1 && lu.accents[0] == 0x1111u); // l'imposee passe devant
+            cosmo.quitter (777);
+            VERIFIE (orbiter.claveDuMorceau (lu, 5100) && lu.source == b::Source::drumSequencer);
+        }
+        ds.quitter (501);
     }
 
     // --- Boson : partage de l'etat entre deux liens (comme deux plugins) ---

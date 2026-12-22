@@ -427,6 +427,113 @@ int main()
         p.suivreHistorique();
         verifier (p.peutAnnuler() && p.annuler() && std::abs (prm->getValue() - avant) < 1e-4f, "Ctrl+Z : la complexite revient");
         verifier (p.peutRefaire() && p.refaire() && std::abs (prm->getValue() - 0.9f) < 1e-4f, "Ctrl+Maj+Z : elle repart");
+        prm->setValueNotifyingHost (0.3f);
+        p.suivreHistorique();
+        juce::Thread::sleep (450);
+        p.suivreHistorique();
+        const auto h = p.historique();
+        verifier (h.size() >= 1 && h[0].contains (juce::String::fromUTF8 ("Complexité")), "historique : le dernier changement est nomme");
+    }
+    { // 0.7.1 (Zomban) : clave du morceau imposee, publiee par Boson, gardee par une scene
+        auto* c = p.apvts.getParameter ("clave_morceau");
+        c->setValueNotifyingHost (c->convertTo0to1 (6.0f)); // Son 3-2
+        blocs (p, 2);
+        p.publierClave();
+        droz::boson::Clave k;
+        verifier (p.claveDuMorceau (k) && k.impose == 1 && k.accents[0] == cosmo::clave::masque (6), "clave : Son 3-2 impose a tout le live");
+        p.envoyer ({ PluginProcessor::Ordre::sauverSnapshot, 9 });
+        blocs (p, 2);
+        c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
+        blocs (p, 2);
+        verifier (p.claveEffective.load() == 0, "clave : Suivre le DS, plus rien d'impose");
+        juce::MidiBuffer m;
+        m.addEvent (juce::MidiMessage::noteOn (1, 57, (juce::uint8) 100), 0); // note 48 + 9 = scene 10
+        blocs (p, 1, &m);
+        for (int i = 0; i < 600 && p.snapshotCourant.load() != 9; ++i)
+            blocs (p, 1); // la scene tombe a la quantification
+        blocs (p, 1);
+        verifier (p.snapshots()[9].jeu.clave == 6 && p.claveEffective.load() == 6, "clave : la scene 10 ramene sa clave");
+        c->setValueNotifyingHost (c->convertTo0to1 (1.0f));
+        blocs (p, 2);
+        c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
+        blocs (p, 2);
+    }
+    { // 0.8 (Zomban, 22/12) : Preparer la suite. Ce qu'on touche ne joue pas, puis tout bascule d'un bloc.
+        auto* prep = p.apvts.getParameter ("preparer");
+        auto* dens = p.apvts.getParameter ("densite");
+        dens->setValueNotifyingHost (0.3f);
+        blocs (p, 3);
+        const float avant = p.densiteEntendue.load();
+        prep->setValueNotifyingHost (1.0f);
+        blocs (p, 2);
+        dens->setValueNotifyingHost (0.9f);
+        // un autre plugin Droz (Drum Sequencer) touche un reglage pendant la preparation
+        droz::boson::Lien autre;
+        const uint64_t instDS = 0x123456789aull;
+        autre.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, instDS, 7, 0.20f, false)); // debut du geste
+        autre.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, instDS, 7, 0.75f, false));
+        autre.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, instDS, 7, 0.80f, true));
+        blocs (p, 4);
+        auto& pr = p.preparation();
+        verifier (pr.etat() == cosmo::prepa::Etat::capture && std::abs (p.densiteEntendue.load() - avant) < 1e-3f,
+                  "preparer : la densite touchee ne joue pas encore");
+        const int kd = p.idsPrepa.indexOf ("densite");
+        verifier (kd >= 0 && pr.differe (kd), "preparer : la densite devient une pastille");
+        verifier (pr.distants[0].instance.load() == instDS && pr.distants[0].depart.load() == 0.20f && pr.distants[0].cible.load() == 0.80f,
+                  "preparer : le reglage du DS est note (depart 20 %, voulu 80 %)");
+        droz::boson::Reglages lignes;
+        uint64_t li = 0; int ln = 0; float lv = 0.0f; uint32_t ver = 0;
+        verifier (lignes.lire (cosmo::prepa::premiereLigne, li, ln, lv, ver) && li == instDS && ln == 7 && std::abs (lv - 0.20f) < 1e-5f,
+                  "preparer : au relache, le DS est remis a son depart");
+        p.apvts.getParameter ("prepa_garder")->setValueNotifyingHost (1.0f);
+        const int bascules = p.basculesVues.load();
+        prep->setValueNotifyingHost (0.0f); // transport arrete : la suite tombe tout de suite
+        blocs (p, 3);
+        verifier (p.basculesVues.load() == bascules + 1 && pr.etat() == cosmo::prepa::Etat::aucun && std::abs (p.densiteEntendue.load() - 0.9f) < 1e-3f,
+                  "preparer : au relache, tout bascule (la densite joue)");
+        verifier (lignes.lire (cosmo::prepa::premiereLigne, li, ln, lv, ver) && li == instDS && std::abs (lv - 0.80f) < 1e-5f,
+                  "preparer : a la bascule, le DS recoit sa valeur voulue");
+        verifier (p.avantsPleins.load() >= 1, "preparer : la bascule entre dans Avant");
+        const auto sn = p.snapshots();
+        int idee = -1;
+        for (int i = 0; i < cosmo::nbSnapshots; ++i)
+            if (sn[(size_t) i].plein && sn[(size_t) i].conduitePleine && std::abs (sn[(size_t) i].jeu.densite - 0.9f) < 0.01f)
+                idee = i;
+        verifier (idee >= 0 && sn[(size_t) idee].grille >= 0, "preparer : Garder range la suite en carte Idee (avec sa grille)");
+        p.apvts.getParameter ("prepa_garder")->setValueNotifyingHost (0.0f);
+
+        // Gestes : Developper monte d'un cran et arme tout seul
+        const float e0 = p.apvts.getRawParameterValue ("energie")->load();
+        p.gesteDeveloppement (1);
+        blocs (p, 3);
+        verifier (p.apvts.getRawParameterValue ("energie")->load() > e0 + 10.0f && p.basculesVues.load() == bascules + 2,
+                  "geste : Developper prepare +15 % d'energie et bascule");
+        // Avant : revenir a la bascule d'avant
+        p.reprendreAvant (1);
+        blocs (p, 3);
+        verifier (std::abs (p.apvts.getRawParameterValue ("energie")->load() - e0) < 0.5f, "Avant : la bascule d'avant revient");
+
+        // Mes preparations : un ecart garde, puis repris
+        prep->setValueNotifyingHost (1.0f);
+        blocs (p, 2);
+        auto* reg = p.apvts.getParameter ("registre");
+        reg->setValueNotifyingHost (reg->convertTo0to1 (70.0f));
+        blocs (p, 1);
+        p.garderPreparation ("Plus aigu");
+        p.retirerPastille (p.idsPrepa.indexOf ("registre"));
+        blocs (p, 1);
+        verifier (std::abs (p.apvts.getRawParameterValue ("registre")->load() - 50.0f) < 0.5f, "pastille retiree : le registre revient");
+        p.reprendrePreparation (0);
+        verifier (p.mesPreparations().size() == 1 && std::abs (p.apvts.getRawParameterValue ("registre")->load() - 70.0f) < 0.5f,
+                  "Mes preparations : +20 de registre repris");
+        prep->setValueNotifyingHost (0.0f);
+        blocs (p, 3);
+        droz::boson::LienConduite lc;
+        droz::boson::Conduite c;
+        verifier (lc.lire (c) && std::abs (c.registre - 0.7f) < 0.01f, "conduite : le registre part par Boson");
+        reg->setValueNotifyingHost (reg->convertTo0to1 (50.0f));
+        dens->setValueNotifyingHost (0.5f);
+        blocs (p, 3);
     }
     { // 0.6.1 (Zomban) : verrouiller une piste garde ce qu'elle joue, au lieu de tout remettre a 50 %
         p.apvts.getParameter ("densite")->setValueNotifyingHost (0.8f);
@@ -450,6 +557,11 @@ int main()
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         blocs (q, 2);
         verifier ((q.snapshotsPleins.load() >> 2) & 1u, "etat : snapshot 3 retrouve");
+        // 0.7 : options d'une scene gardee (clic droit) sans toucher a son contenu
+        p.envoyer ({ PluginProcessor::Ordre::optionsSnapshot, 2, 3, 4 });
+        blocs (p, 2);
+        const auto sn = p.snapshots();
+        verifier (sn[2].avecTonalite && sn[2].avecPartie && sn[2].fondu == 4, "scenes : options de la case 3 (tonalite, partie, glisse 4)");
         verifier (q.busVerrou[5].load() && std::abs (q.busValeur[5].load() - 0.8f) < 1e-4f, "etat : verrou du bus 6 retrouve");
     }
 
@@ -566,10 +678,29 @@ int main()
             }
             contenu->rafraichirMaintenant();
             p.envoyer ({ PluginProcessor::Ordre::drop });
+            {
+                auto* c = p.apvts.getParameter ("clave_morceau");
+                c->setValueNotifyingHost (c->convertTo0to1 (4.0f)); // Tresillo, pour la capture
+            }
             blocs (p, 60);
+            p.publierClave();
+            { // 0.7.2 : la batterie du Drum Sequencer (kick, snare, hats, percus) dans la ligne Batterie
+                const auto ds = droz::boson::Source::drumSequencer;
+                const double fin = std::floor (p.positionVue.load() * 4.0) / 4.0;
+                for (int k = 0; k < 40; ++k)
+                {
+                    const double d = fin - 10.0 + k * 0.25;
+                    const int pas = k % 16;
+                    if (pas % 4 == 0) lien.envoyer (droz::boson::noteJouee (ds, 0x0D5, 36, 110, d));
+                    if (pas == 4 || pas == 12) lien.envoyer (droz::boson::noteJouee (ds, 0x0D5, 38, 100, d));
+                    lien.envoyer (droz::boson::noteJouee (ds, 0x0D5, 42, pas % 2 == 0 ? 90 : 50, d));
+                    if (pas == 3 || pas == 10 || pas == 14) lien.envoyer (droz::boson::noteJouee (ds, 0x0D5, 75, 80, d));
+                }
+                blocs (p, 2);
+            }
             contenu->rafraichirMaintenant();
             verifier (p.phaseDrop.load() == 1, "drop : montee en cours");
-            capturer (*ed, "cosmogony-0.6-musiciens.png");
+            capturer (*ed, "cosmogony-0.8.png");
             for (int k = 0; k < 200 && p.propositionArmee[0].load(); ++k)
             {
                 blocs (p, 4);
@@ -670,9 +801,11 @@ int main()
         { // 0.6.1 : grille seule (scenes et cadres du bas replies), gardee dans l'etat
             c2->basculerGrilleSeule();
             c2->rafraichirMaintenant();
-            capturer (*ed2, "cosmogony-0.6.1-grille-seule.png");
+            capturer (*ed2, "cosmogony-0.8-grille-seule.png");
             verifier (p.grilleSeule.load(), "interface : grille seule");
             c2->basculerGrilleSeule();
+            c2->montrerAideTest();
+            capturer (*ed2, "cosmogony-0.8-aide.png");
         }
         ed2.reset();
         p.generauxOuverts = true;

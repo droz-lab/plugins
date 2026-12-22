@@ -27,8 +27,27 @@ class Bouton : public juce::TextButton
 public:
     void paintButton (juce::Graphics&, bool over, bool down) override;
     /** Bouton a icone (sans texte) : fleches Defaire / Refaire, engrenage, grille seule. */
-    enum class Icone { aucune, defaire, refaire, engrenage, agrandir, reduire };
+    enum class Icone { aucune, defaire, refaire, engrenage, agrandir, reduire, clavier };
     Icone icone = Icone::aucune;
+    /** 0.7 : clic droit (ou Ctrl+clic) = un menu a part, sans basculer le bouton. */
+    std::function<void()> clicDroit;
+    /** 0.7 : appui long (plus d'une demi-seconde) = autre chose qu'un clic (ex. l'historique sur Defaire). */
+    std::function<void()> appuiLong;
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (clicDroit && e.mods.isPopupMenu()) { clicDroit(); return; }
+        juce::TextButton::mouseDown (e);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (appuiLong && e.getLengthOfMousePress() > 500 && ! e.mods.isPopupMenu())
+        {
+            setState (juce::Button::buttonNormal);
+            appuiLong();
+            return;
+        }
+        juce::TextButton::mouseUp (e);
+    }
     juce::Colour fondOn { 0xff4a525b }, bordOn { 0xffc9ced3 }, texteOn { juce::Colours::white };
     juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
 };
@@ -79,6 +98,8 @@ public:
     void paint (juce::Graphics&) override;
     void mouseUp (const juce::MouseEvent&) override;
     std::function<void (int, bool garder)> clic;
+    std::function<void (int)> menu; // 0.7 : clic droit = options de la scene
+    int colonnes = 8;               // 0.8 : cartes Idees en 2 rangees de 8
 
 private:
     juce::Rectangle<float> pad (int i) const;
@@ -93,6 +114,7 @@ public:
     void paint (juce::Graphics&) override;
     void mouseUp (const juce::MouseEvent&) override;
     std::array<cosmo::Grille, cosmo::nbGrilles> grilles {};
+    std::function<void (int)> menuGrille; // 0.7 : clic droit sur une grille (sortie MIDI, effacer)
 
 private:
     juce::Rectangle<float> caseN (int i) const;
@@ -164,6 +186,8 @@ public:
     int rafraichir (uint64_t maintenantMs);
     int nombre() const noexcept { return nb; }
     std::function<void()> fermer;
+    /** 0.7 : tous les plugins Droz relies (ancien « Qui ecoute »), avec piste et version, en bas du panneau. */
+    juce::StringArray relies;
     // pour les tests
     const droz::boson::v2::VuePiste& vue (int i) const noexcept { return vues[(size_t) i]; }
     void toucher (int ligne, int colonne, float valeur); // colonne 0-3 : energie, densite, complexite, symetrie
@@ -279,6 +303,12 @@ public:
     std::vector<std::pair<uint32_t, juce::String>> voix;
     /** Les Oreilles (un musicien chacune) : a chaque tic de l'interface. */
     void noterMusiciens (double position, const std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues, int n);
+    void mouseUp (const juce::MouseEvent&) override; // 0.7 : clic sur le nom d'une ligne = la replier / deplier
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override; // 0.7.2 : zoom 4 / 8 / 16 mesures
+    int zoom = 1;               // 0.7.2 : 0 = 4 mesures, 1 = 8, 2 = 16
+    uint32_t voixFocus = 0;     // 0.7.2 : un Orbiter choisi (clic sur son nom) : la ligne Notes se cale sur lui
+    std::function<void (uint64_t instance)> clicMusicien; // 0.7 : clic sur la voie d'un musicien = sa fiche
+    void basculerLigne (int i);
 
 private:
     PluginProcessor& processor;
@@ -294,11 +324,19 @@ private:
         droz::boson::ecoute::Mesures m {};
     };
     std::array<Musicien, 6> musiciensVus {};
+    float hauteurUnite = 10.0f;
+    struct VoieVue { juce::Rectangle<float> zone; uint64_t instance = 0; };
+    std::array<VoieVue, 6> voiesVues {};
     uint32_t ticMusiciens = 0;
     // Notes jouees par les generateurs (evenement Boson note) : un tampon tournant de notes, chacune tenue jusqu'a son relache
     struct NoteVue { double debut = 0.0, fin = -1.0; uint32_t instance = 0; uint8_t note = 0, velocite = 0; };
     std::array<NoteVue, 1024> notes {};
     int teteNotes = 0;
+    // 0.7.2 : les coups du Drum Sequencer (toutes ses pistes), a part : la ligne Batterie (kick, snare, hats, percs)
+    struct CoupVue { double pos = -1.0e9; uint8_t note = 0, velocite = 0; };
+    std::array<CoupVue, 1024> coups {};
+    int teteCoups = 0;
+    std::vector<std::pair<juce::Rectangle<float>, uint32_t>> legendesVues;
     void noterNote (const droz::boson::Evenement& e);
     int couleurVoix (uint32_t instance) const;
     struct Ev { double pos = 0.0; uint8_t type = 0, source = 0, note = 0, valeur = 0; };
@@ -307,6 +345,38 @@ private:
     struct Point { double pos = 0.0; float v[4] {}; };
     std::array<Point, 600> hist {};
     int nbHist = 0, teteHist = 0;
+};
+
+/** 0.7 : les 8 bus comme une table de mixage. En haut le numero (clic = mode Entrer sur ce bus, re-clic = tout le live),
+    en dessous (cadenas a part), une barre d'energie par bus : glisser = le bus se verrouille a cette energie ; double-clic =
+    il rejoint le live. Barre pleine = verrouille, barre pale = il suit le live. */
+class TableBus final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit TableBus (PluginProcessor& p) : processor (p) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    std::function<void (int bus, bool verrou, float valeur)> regler;
+    static constexpr int colonne = 35, hautTete = 24, yBarre = 62;
+
+private:
+    int busA (float x) const noexcept { return juce::jlimit (0, droz::boson::nbBus - 1, (int) (x / (float) colonne)); }
+    juce::Rectangle<float> barre (int b) const;
+    float valeurA (float y) const;
+    PluginProcessor& processor;
+    int tire = -1;
+};
+
+/** 0.7 : l'aide unique (bouton « ? ») : la fenetre s'assombrit sauf une zone, avec son explication ; clic = la suivante. */
+class CalqueAide final : public juce::Component
+{
+public:
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    std::vector<std::pair<juce::Rectangle<int>, juce::String>> etapes;
+    int etape = 0;
 };
 
 /** Bande des Oreilles, en haut de la grille vivante : ce que proposent les musiciens (tonalite, densite, energie),
@@ -336,6 +406,13 @@ class PadXY final : public juce::Component, public juce::SettableTooltipClient
 public:
     PadXY (PluginProcessor& p, const char* idX, const char* idY, const char* nomX, const char* nomY)
         : processor (p), px (idX), py (idY), nx (nomX), ny (nomY) {}
+    /** 0.8 : la paire d'axes du pad (selecteur de la Main). */
+    void choisir (const char* idX, const char* idY, const char* nomX, const char* nomY, bool inverser, bool forme, bool arc)
+    {
+        px = idX; py = idY; nx = nomX; ny = nomY; inverserY = inverser; estForme = forme; avecArc = arc;
+        repaint();
+    }
+    bool avecArc = true;
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -379,6 +456,58 @@ private:
     int premiere = 0;          // defilement
 };
 
+/** 0.8 : « Avant » : les 8 dernieres bascules en vignettes (energie, densite, complexite, symetrie). Clic = la reprendre. */
+class VignettesAvant final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit VignettesAvant (PluginProcessor& p) : processor (p) {}
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+private:
+    juce::Rectangle<float> caseN (int i) const;
+    PluginProcessor& processor;
+};
+
+/** 0.8 : « Qui mene dans cette idee » : une ligne par piste du live (Boson v2). Rang (clic : libre, 1 lead ... 5 suiveur),
+    facon de jouer avec le lead et fin de phrase (menus). Ecrit dans le pilotage de la piste ; garde par l'idee. */
+class ListeRangs final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit ListeRangs (droz::boson::v2::Live& l) : live (l) {}
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void rafraichir();
+    static juce::Colour couleurRang (int rang);
+private:
+    static constexpr int hauteurLigne = 22;
+    droz::boson::v2::Live& live;
+    std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues {};
+    int nb = 0;
+};
+
+/** 0.8 : « Preparer la suite » : ce qui change (pastilles), puis quand ca tombe. Clic sur une pastille = la retirer. */
+class PanneauPreparer final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit PanneauPreparer (PluginProcessor& p);
+    ~PanneauPreparer() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void rafraichir(); // 10 fois par seconde
+    int nbPastilles() const { return (int) pastilles.size(); }
+private:
+    struct Pastille { juce::String texte; int locale = -1, distante = -1, extra = -1; juce::Colour couleur; juce::Rectangle<float> zone; };
+    PluginProcessor& processor;
+    Bouton preparerB, lancerB, garderB, raccourcisB;
+    Cases quand;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> preparerA, garderA;
+    std::vector<Pastille> pastilles;
+    juce::String signature;
+    juce::Rectangle<int> zonePastilles() const;
+    void menuRaccourcis();
+};
+
 } // namespace cosmoui
 
 /** Tout le contenu, dessine a la taille de base et mis a l'echelle par l'editeur. Cosmogony V2 (12/12) : en-tete des
@@ -390,6 +519,7 @@ public:
     explicit Contenu (PluginProcessor&);
     ~Contenu() override;
     void basculerGrilleSeule(); // aussi pour les tests et captures
+    void montrerAideTest() { montrerAide(); calqueAide.etape = 3; }
     void rafraichirMaintenant() { timerCallback(); } // tests et captures : un tic de l'interface tout de suite
     cosmoui::PanneauChoisir& bibliotheque() noexcept { return panneauChoisir; }
     cosmoui::PanneauPistes& pistesVue() noexcept { return panneauPistes; }
@@ -405,9 +535,12 @@ private:
 
     // Barre du haut
     cosmoui::Cases quantif;
-    Bouton liveB, ecoutentB, pistesB, journalB, annulerToutB, refaireB, reglagesB, grilleSeuleB;
+    Bouton liveB, ecoutentB, pistesB, journalB, annulerToutB, refaireB, reglagesB, grilleSeuleB, aideB;
     bool grilleSeule = false; // scenes et cadres du bas replies : la grille vivante prend toute la fenetre
     void menuReglages();
+    void menuHistorique();
+    void montrerAide(); // 0.7 : aide unique (bouton « ? ») qui presente les zones une par une
+    cosmoui::CalqueAide calqueAide;
     std::vector<juce::Component*> composantsHorsGrille();
     droz::ui::FenetreBibliotheque presetsDroz; // bibliotheque de presets commune (Harmonie, Trajectoire, Jeu)
     void ouvrirBibliotheque();
@@ -436,8 +569,9 @@ private:
     juce::Rectangle<int> zoneGrille() const;
     juce::Rectangle<int> zoneScenes() const;
     void basculerGeneraux();
-    juce::ComboBox mode, transposition, groove, styleDS, styleCompostLive, styleGeneral;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA, grooveA, styleDSA, styleCompostLiveA, styleGeneralA;
+    juce::ComboBox mode, transposition, groove, styleDS, styleCompostLive, styleGeneral, claveMorceau;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeA, transpoA, grooveA, styleDSA, styleCompostLiveA, styleGeneralA,
+        claveMorceauA;
     cosmoui::Curseur swing, humain;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> swingA, humainA;
     Bouton tempoB;
@@ -447,9 +581,24 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> tempoSA;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> tempoRampeA;
 
-    // Jeu a la main : pads XY et arc
+    // Jeu a la main : pads XY et arc. 0.8 : la Main, avec un choix de paire par pad
     cosmoui::PadXY padEnergie, padForme;
+    juce::ComboBox choixPadA, choixPadB;
+    void choisirPad (int lequel, int paire);
+    // 0.8 : Idees, gestes, Avant, Qui mene, Preparer (onglets du bas : Preparer / Bus / Looper)
+    Bouton garderIdeeB, varierB, developperB, contrasterB, depouillerB;
+    cosmoui::VignettesAvant avantV { processor };
+    Bouton ongletPrepB, ongletBusB, ongletLooperB;
+    int ongletBas = 0;
+    int tickRangs = 0;
+    void choisirOnglet (int o);
+    juce::Rectangle<int> zoneIdees() const;
+    juce::Rectangle<int> zoneGestes() const;
+    juce::Rectangle<int> zoneMain() const;
+    juce::Rectangle<int> zoneBas() const;
     juce::ComboBox arcBox, arcFormeBox, arcProfondeurBox, arcCibleBox;
+    juce::ComboBox arcChoix; // 0.7 : un seul menu (off, ou forme + longueur), qui regle arc et arc_forme
+    void synchroArc();
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> arcA, arcFormeA, arcProfondeurA, arcCibleA;
     droz::ui::BoutonDrop dropB { "Drop" };
     Bouton annulerB;
@@ -461,6 +610,7 @@ private:
     juce::ComboBox entrer;
     std::array<cosmoui::Cadenas, droz::boson::nbBus> verrous;
     cosmoui::Curseur busEnergie, busDensite, busComplexite, busSymetrie;
+    cosmoui::TableBus tableBus { processor };
     std::array<Bouton, droz::boson::nbEffets> effets;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, droz::boson::nbEffets> effetsA;
     void envoyerBus (int b, bool verrou, float valeur);
@@ -468,7 +618,8 @@ private:
 
     // Looper
     juce::ComboBox longueurPrise, canalLooper, filtrePlugin, filtreType;
-    Bouton recPrise, toutEffacerB;
+    Bouton recPrise, toutEffacerB, filtresB; // 0.7 : filtres et canal MIDI dans un seul menu
+    void menuFiltres();
     void remplirFiltres();
     cosmoui::ListePrises prises;
     uint32_t versionLooperVue = 0xffffffffu;
@@ -492,12 +643,15 @@ private:
     uint32_t tickPistes = 0;
     cosmoui::PanneauChoisir panneauChoisir;
     droz::boson::Pistes pistes; // noms des pistes des plugins qui ecoutent (Qui ecoute)
+    cosmoui::ListeRangs rangs { live2 };
+    cosmoui::PanneauPreparer preparer { processor };
 
     // Grille vivante
     cosmoui::ChoixGrilles choixGrilles;
     cosmoui::PasGrille pasGrille;
     cosmoui::VueLive vue;
     cosmoui::BandeOreille bandeOreille;
+    bool bandeVisible = false; // 0.7 : la bande Oreille n'apparait que s'il y a un musicien ou une proposition
     std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens> vuesMusiciens {};
     Bouton saisieB, sortieB, effacerGrilleB;
     juce::ComboBox dureeSaisie;

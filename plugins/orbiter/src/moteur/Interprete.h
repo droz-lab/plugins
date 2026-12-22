@@ -162,6 +162,7 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
     const Role r = j.role;
     // Drops : la respiration fait taire tout sauf le drone et l'ear candy ; la montee fait taire le sub. Les transitions
     // jouent la montee et l'impact a part (composerDrop, a la date de l'impact) : la boucle se tait pendant le drop.
+    // 0.9.1 : la respiration n'est plus jouee ici (le processeur la joue a la note pres) ; gardee pour les anciens appels
     if (j.drop == PhaseDrop::respiration && r != Role::drone && r != Role::earcandy)
         return;
     if (j.drop != PhaseDrop::aucun && r == Role::transitions)

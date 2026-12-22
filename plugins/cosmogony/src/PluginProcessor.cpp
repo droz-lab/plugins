@@ -42,7 +42,28 @@ juce::ValueTree ecrireSnapshots (const std::array<cosmo::Snapshot, cosmo::nbSnap
         {
             v.setProperty ("jeu", juce::String (s.jeu.densite, 4) + " " + juce::String (s.jeu.complexite, 4) + " "
                                       + juce::String (s.jeu.symetrie, 4) + " " + juce::String (s.jeu.swing, 4) + " "
-                                      + juce::String (s.jeu.humain, 4) + " " + juce::String ((int) s.jeu.effets), nullptr);
+                                      + juce::String (s.jeu.humain, 4) + " " + juce::String ((int) s.jeu.effets) + " "
+                                      + juce::String ((int) s.jeu.clave), nullptr);
+        }
+        // 0.8 : la carte Idee (grille, pads de la Main, rangs des pistes)
+        if (s.grille >= 0)
+            v.setProperty ("grille", (int) s.grille, nullptr);
+        if (s.conduitePleine)
+        {
+            juce::String c;
+            for (int k = 0; k < cosmo::nbConduite; ++k)
+                c << juce::String (s.conduite[(size_t) k], 4) << (k < cosmo::nbConduite - 1 ? " " : "");
+            v.setProperty ("conduite", c, nullptr);
+        }
+        if (s.nbRangs > 0)
+        {
+            juce::String r;
+            for (int k = 0; k < juce::jmin ((int) s.nbRangs, cosmo::maxRangsIdee); ++k)
+            {
+                const auto& x = s.rangs[(size_t) k];
+                r << juce::String::toHexString ((juce::int64) x.instance) << ":" << (int) x.rang << ":" << (int) x.facon << ":" << (int) x.fin << " ";
+            }
+            v.setProperty ("rangs", r.trim(), nullptr);
         }
         liste.appendChild (v, nullptr);
     }
@@ -85,6 +106,25 @@ std::array<cosmo::Snapshot, cosmo::nbSnapshots> lireSnapshots (const juce::Value
             s.jeu.swing = juce::jlimit (0.0f, 1.0f, j[3].getFloatValue());
             s.jeu.humain = juce::jlimit (0.0f, 1.0f, j[4].getFloatValue());
             s.jeu.effets = (uint8_t) juce::jlimit (0, 255, j[5].getIntValue());
+            s.jeu.clave = (int8_t) (j.size() >= 7 ? juce::jlimit (-1, cosmo::clave::nbModeles - 1, j[6].getIntValue()) : -1);
+        }
+        s.grille = (int8_t) juce::jlimit (-1, cosmo::nbGrilles - 1, (int) v.getProperty ("grille", -1));
+        const auto c = juce::StringArray::fromTokens (v.getProperty ("conduite").toString(), " ", "");
+        s.conduitePleine = c.size() == cosmo::nbConduite;
+        for (int k = 0; k < cosmo::nbConduite; ++k)
+            s.conduite[(size_t) k] = s.conduitePleine ? juce::jlimit (0.0f, 1.0f, c[k].getFloatValue()) : 0.5f;
+        const auto rs = juce::StringArray::fromTokens (v.getProperty ("rangs").toString(), " ", "");
+        s.nbRangs = 0;
+        for (const auto& r : rs)
+        {
+            const auto t = juce::StringArray::fromTokens (r, ":", "");
+            if (t.size() != 4 || s.nbRangs >= cosmo::maxRangsIdee)
+                continue;
+            auto& x = s.rangs[(size_t) s.nbRangs++];
+            x.instance = (uint64_t) t[0].getHexValue64() & 0xffffffffffffull;
+            x.rang = (uint8_t) juce::jlimit (0, 5, t[1].getIntValue());
+            x.facon = (uint8_t) juce::jlimit (0, (int) droz::boson::v2::Facon::nb - 1, t[2].getIntValue());
+            x.fin = (uint8_t) juce::jlimit (0, (int) droz::boson::v2::FinPhrase::nb - 1, t[3].getIntValue());
         }
     }
     return snaps;
@@ -152,22 +192,35 @@ PluginProcessor::PluginProcessor()
     for (auto& pv : propositionVue)
         pv = cosmo::Musiciens::aucune;
     startTimer (50); // Galaxy demandee par Program Change, Oreilles
-    energie = apvts.getRawParameterValue ("energie");
+    // 0.8 : le moteur lit les reglages preparables par Preparer (figes pendant qu'on prepare la suite)
+    const auto lier = [this] (const juce::String& id, bool continu)
+    {
+        const int k = idsPrepa.size();
+        idsPrepa.add (id);
+        return prepa.lier (k, apvts.getRawParameterValue (id), continu);
+    };
+    energie = lier ("energie", true);
     pMixMusiciens = apvts.getRawParameterValue ("mix_musiciens");
     const char* ids[7] = { "tonique", "mode", "transposition", "quantification", "montee", "respiration", "intensite" };
     for (int i = 0; i < 7; ++i)
-        p[i] = apvts.getRawParameterValue (ids[i]);
+        p[i] = i < 3 ? lier (ids[i], false) : apvts.getRawParameterValue (ids[i]);
 
     const char* idsJeu[8] = { "densite", "complexite", "symetrie", "swing", "humain", "groove", "style_ds", "style_compost" };
     for (int i = 0; i < 8; ++i)
-        pj[i] = apvts.getRawParameterValue (idsJeu[i]);
+        pj[i] = lier (idsJeu[i], i < 5);
     for (int i = 0; i < droz::boson::nbEffets; ++i)
-        pEffets[(size_t) i] = apvts.getRawParameterValue ("effet" + juce::String (i + 1));
+        pEffets[(size_t) i] = lier ("effet" + juce::String (i + 1), false);
     pTempoPilote = apvts.getRawParameterValue ("tempo_pilote");
-    pStyleGeneral = apvts.getRawParameterValue ("style_general");
-    pArc = apvts.getRawParameterValue ("arc");
-    pArcForme = apvts.getRawParameterValue ("arc_forme");
-    pArcProfondeur = apvts.getRawParameterValue ("arc_profondeur");
+    pStyleGeneral = lier ("style_general", false);
+    pClave = lier ("clave_morceau", false);
+    for (int i = 0; i < cosmo::nbConduite; ++i)
+        pConduite[(size_t) i] = lier (idsConduite[i], true);
+    pPreparer = apvts.getRawParameterValue ("preparer");
+    pQuand = apvts.getRawParameterValue ("prepa_quand");
+    pGarderPrepa = apvts.getRawParameterValue ("prepa_garder");
+    pArc = lier ("arc", false);
+    pArcForme = lier ("arc_forme", false);
+    pArcProfondeur = lier ("arc_profondeur", false);
     pArcDrop = apvts.getRawParameterValue ("arc_drop");
     pArcCible = apvts.getRawParameterValue ("arc_cible");
     pTempo = apvts.getRawParameterValue ("tempo");
@@ -185,6 +238,224 @@ PluginProcessor::PluginProcessor()
 
     // OSC : un seul Cosmogony peut ecouter le port ; les autres restent pilotables par MIDI et a l'ecran.
     recepteur.ecouter (portOscDefaut);
+}
+
+// --- 0.8 : idees et Preparer la suite ---
+
+void PluginProcessor::completerIdee (int i) noexcept
+{
+    auto* s = moteur.snapshotModifiable (i);
+    if (s == nullptr)
+        return;
+    s->grille = (int8_t) moteur.grilleQuiJoue();
+    s->conduitePleine = true;
+    for (int k = 0; k < cosmo::nbConduite; ++k)
+        s->conduite[(size_t) k] = conduiteEntendue[k].load (std::memory_order_relaxed);
+    if (! s->avecPartie)
+    {
+        char nom[droz::boson::tailleNom] {};
+        std::snprintf (nom, sizeof (nom), "%s %d", "Id\xc3\xa9" "e", i + 1);
+        s->partie.nommer (nom);
+    }
+    // Les rangs des pistes du live (Boson v2) au moment ou l'idee est gardee
+    std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues;
+    const int nb = live2.lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    s->nbRangs = 0;
+    for (int k = 0; k < nb && s->nbRangs < cosmo::maxRangsIdee; ++k)
+    {
+        const auto& pl = vues[(size_t) k].pilote;
+        if (pl.rang == 0 && pl.facon == 0 && pl.finPhrase == 0)
+            continue;
+        s->rangs[(size_t) s->nbRangs++] = { vues[(size_t) k].instance, pl.rang, pl.facon, pl.finPhrase };
+    }
+}
+
+void PluginProcessor::appliquerRangs (const cosmo::Snapshot& s) noexcept
+{
+    std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues;
+    const int nb = live2.lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    for (int k = 0; k < nb; ++k)
+    {
+        auto pl = vues[(size_t) k].pilote;
+        uint8_t r = 0, f = 0, e = 0; // une piste absente de l'idee redevient libre
+        for (int x = 0; x < juce::jmin ((int) s.nbRangs, cosmo::maxRangsIdee); ++x)
+            if (s.rangs[(size_t) x].instance == vues[(size_t) k].instance)
+            {
+                r = s.rangs[(size_t) x].rang;
+                f = s.rangs[(size_t) x].facon;
+                e = s.rangs[(size_t) x].fin;
+            }
+        if (pl.rang == r && pl.facon == f && pl.finPhrase == e)
+            continue;
+        pl.rang = r;
+        pl.facon = f;
+        pl.finPhrase = e;
+        live2.piloter (vues[(size_t) k].instance, pl);
+    }
+}
+
+void PluginProcessor::reglerValeur (const juce::String& id, float valeurReelle)
+{
+    if (auto* param = apvts.getParameter (id))
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->convertTo0to1 (valeurReelle));
+        param->endChangeGesture();
+    }
+}
+
+void PluginProcessor::commencerPreparation()
+{
+    if (pPreparer->load() < 0.5f)
+        reglerValeur ("preparer", 1.0f);
+}
+
+void PluginProcessor::armerPreparation()
+{
+    if (pPreparer->load() > 0.5f)
+        reglerValeur ("preparer", 0.0f);
+}
+
+void PluginProcessor::retirerPastille (int k)
+{
+    if (k >= 0 && k < idsPrepa.size())
+        reglerValeur (idsPrepa[k], prepa.valeurJouee (k));
+}
+
+void PluginProcessor::gesteDeveloppement (int geste)
+{
+    const bool dejaEnCours = pPreparer->load() > 0.5f; // on prepare deja a la main : le geste s'ajoute, sans armer
+    if (! dejaEnCours)
+        prepa.figerUI();
+    // les valeurs qui jouent (pas celles deja preparees) servent de depart
+    const auto jouee = [this] (const char* id) { return prepa.valeurJouee (idsPrepa.indexOf (id)); };
+    const auto decaler = [&] (const char* id, float d) { reglerValeur (id, juce::jlimit (0.0f, 100.0f, jouee (id) + d)); };
+    auto& r = juce::Random::getSystemRandom();
+    switch (geste)
+    {
+        case 0: // Varier : la meme idee, autrement (chaque piste refait sa phrase, la forme bouge un peu)
+            prepa.regenerer = true;
+            decaler ("complexite", (r.nextFloat() - 0.5f) * 20.0f);
+            decaler ("symetrie", (r.nextFloat() - 0.5f) * 20.0f);
+            break;
+        case 1: // Developper : un cran plus haut
+            decaler ("energie", 15.0f);
+            decaler ("densite", 15.0f);
+            decaler ("complexite", 10.0f);
+            decaler ("registre", 8.0f);
+            break;
+        case 2: // Contraster : l'idee B (autre grille si on en a une, energie et forme opposees, autre clave)
+        {
+            const auto gs = grilles();
+            const int gj = moteur.grilleQuiJoue();
+            for (int k = 1; k < cosmo::nbGrilles; ++k)
+            {
+                const int g = (gj + k) % cosmo::nbGrilles;
+                if (gs[(size_t) g].nb > 0 && gs[(size_t) g].longueurMesures() > 0 && ! (gs[(size_t) g].nb == 1 && gs[(size_t) g].pas[0].degre == 0))
+                {
+                    prepa.grillePreparee = g;
+                    break;
+                }
+            }
+            reglerValeur ("energie", 100.0f - jouee ("energie"));
+            reglerValeur ("symetrie", 100.0f - jouee ("symetrie"));
+            decaler ("densite", jouee ("densite") > 50.0f ? -25.0f : 25.0f);
+            const int cl = juce::roundToInt (jouee ("clave_morceau"));
+            if (cl > 0)
+                reglerValeur ("clave_morceau", (float) (1 + cl % (cosmo::clave::nbModeles - 1)));
+            break;
+        }
+        case 3: // Depouiller : l'essentiel seulement (breakdown)
+            decaler ("densite", -35.0f);
+            decaler ("energie", -25.0f);
+            decaler ("complexite", -20.0f);
+            decaler ("groupe", -30.0f);
+            break;
+        default: break;
+    }
+    if (! dejaEnCours)
+        prepa.armerUI();
+}
+
+void PluginProcessor::raccourciPrepa (int r)
+{
+    commencerPreparation();
+    const auto jouee = [this] (const char* id) { return prepa.valeurJouee (idsPrepa.indexOf (id)); };
+    const auto decaler = [&] (const char* id, float d) { reglerValeur (id, juce::jlimit (0.0f, 100.0f, jouee (id) + d)); };
+    switch (r)
+    {
+        case 0: // Apres le drop : plus de tout, hats en avant, tombe a l'impact
+            decaler ("energie", 20.0f);
+            decaler ("densite", 15.0f);
+            decaler ("batt_hats", 20.0f);
+            decaler ("brillance", 10.0f);
+            reglerValeur ("prepa_quand", 2.0f);
+            break;
+        case 1: // Breakdown : on retire le kick et la snare, tout respire
+            decaler ("energie", -35.0f);
+            decaler ("densite", -40.0f);
+            reglerValeur ("effet4", 1.0f); // -KS
+            decaler ("groupe", -30.0f);
+            break;
+        case 2: // Nouveau style : le suivant de la liste
+        {
+            const int sg = juce::roundToInt (jouee ("style_general"));
+            reglerValeur ("style_general", (float) (sg % cosmo::nbStylesDS + 1));
+            break;
+        }
+        default: break;
+    }
+}
+
+void PluginProcessor::reprendreAvant (int i)
+{
+    if (i < 0 || i >= avantsPleins.load())
+        return;
+    const int a = ((teteAvants.load() - 1 - i) % nbAvants + nbAvants) % nbAvants; // 0 = la plus recente
+    const bool dejaEnCours = pPreparer->load() > 0.5f;
+    if (! dejaEnCours)
+        prepa.figerUI();
+    for (int k = 0; k < idsPrepa.size(); ++k)
+        if (std::abs (avants[(size_t) a].v[(size_t) k].load() - prepa.valeurJouee (k)) > 1.0e-4f)
+            reglerValeur (idsPrepa[k], avants[(size_t) a].v[(size_t) k].load());
+    const int g = avants[(size_t) a].grille.load();
+    if (g >= 0 && g != moteur.grilleQuiJoue())
+        prepa.grillePreparee = g;
+    if (! dejaEnCours)
+        prepa.armerUI();
+}
+
+void PluginProcessor::garderPreparation (const juce::String& nom)
+{
+    juce::ValueTree v ("PREPARATION");
+    v.setProperty ("nom", nom, nullptr);
+    for (int k = 0; k < idsPrepa.size(); ++k)
+        if (prepa.differe (k))
+            v.setProperty (idsPrepa[k], prepa.valeurVoulue (k) - prepa.valeurJouee (k), nullptr); // un ecart, pas une valeur
+    preparationsGardees.appendChild (v, nullptr);
+}
+
+juce::StringArray PluginProcessor::mesPreparations() const
+{
+    juce::StringArray n;
+    for (const auto& v : preparationsGardees)
+        n.add (v.getProperty ("nom").toString());
+    return n;
+}
+
+void PluginProcessor::reprendrePreparation (int i)
+{
+    const auto v = preparationsGardees.getChild (i);
+    if (! v.isValid())
+        return;
+    commencerPreparation();
+    for (int k = 0; k < idsPrepa.size(); ++k)
+        if (v.hasProperty (idsPrepa[k]))
+        {
+            const auto* param = apvts.getParameter (idsPrepa[k]);
+            const auto r = param != nullptr ? param->getNormalisableRange() : juce::NormalisableRange<float> (0.0f, 100.0f);
+            reglerValeur (idsPrepa[k], juce::jlimit (r.start, r.end, prepa.valeurJouee (k) + (float) v.getProperty (idsPrepa[k])));
+        }
 }
 
 void PluginProcessor::reglerDepuisOsc (const char* id, float valeurReelle)
@@ -326,6 +597,11 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
 
 void PluginProcessor::timerCallback()
 {
+    if (++ticksClave >= 10) // 500 ms
+    {
+        ticksClave = 0;
+        publierClave();
+    }
     if (++ticksMusiciens >= 4) // 200 ms
     {
         ticksMusiciens = 0;
@@ -341,14 +617,52 @@ void PluginProcessor::timerCallback()
         envoyer ({ Ordre::armerSnapshot, (int8_t) c });
 }
 
+/** 0.7.1 : la clave imposee, publiee dans Boson (le DS, Orbiter et les autres la suivent). « Suivre le DS » : rien n'est
+    ecrit, la case expire d'elle-meme. Fil de l'interface. */
+void PluginProcessor::publierClave() noexcept
+{
+    const int m = claveEffective.load (std::memory_order_relaxed);
+    if (m <= 0)
+        return;
+    const uint64_t maintenant = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+    if (maCaseClave == nullptr)
+        maCaseClave = claves.prendre (instance, maintenant);
+    if (maCaseClave == nullptr)
+        return;
+    droz::boson::Clave k;
+    k.source = droz::boson::Source::cosmogony;
+    k.pas = 16;
+    k.mesures = 1;
+    k.impose = 1;
+    k.accents[0] = cosmo::clave::masque (m);
+    k.noiresParMesure = juce::jmax (0.5, noiresParMesureVue.load());
+    k.origineNoires = 0.0;
+    droz::boson::Claves::ecrire (*maCaseClave, k, maintenant);
+}
+
 int PluginProcessor::musiciensVus (std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens>& vues) const noexcept
 {
     return zoneEcoute != nullptr ? zoneEcoute->lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1) : 0;
 }
 
+bool PluginProcessor::musicienExclu (uint64_t instance) const
+{
+    return std::find (musiciensExclus.begin(), musiciensExclus.end(), instance) != musiciensExclus.end();
+}
+
+void PluginProcessor::exclureMusicien (uint64_t instance, bool exclu)
+{
+    musiciensExclus.erase (std::remove (musiciensExclus.begin(), musiciensExclus.end(), instance), musiciensExclus.end());
+    if (exclu)
+        musiciensExclus.push_back (instance);
+}
+
 void PluginProcessor::suivreMusiciens()
 {
     const int n = musiciensVus (vuesMusiciens);
+    for (int i = 0; i < n; ++i)
+        if (musicienExclu (vuesMusiciens[(size_t) i].instance))
+            vuesMusiciens[(size_t) i].m.silence = 1; // ne compte plus (ni propositions, ni mix)
     cosmo::Musiciens::Courant c;
     c.tonique = ((toniqueEntendue.load() + transpoEntendue.load()) % 12 + 12) % 12;
     c.mineur = cosmo::Musiciens::gammeMineure (modeEntendu.load());
@@ -363,7 +677,7 @@ void PluginProcessor::suivreMusiciens()
             propositionVue[(size_t) t] = musiciens.proposition (t);
 
     // Validations quantifiees : elles partent a la mesure suivante (tout de suite si l'hote ne joue pas)
-    const double npm = juce::jmax (0.5, noiresParMesureVue.load()), pos = positionVue.load();
+    const double pos = positionVue.load();
     for (int t = 0; t < cosmo::Musiciens::nbTypes; ++t)
     {
         if (! propositionArmee[(size_t) t] || (lectureVue.load() && pos < mesureArmee[(size_t) t]))
@@ -411,6 +725,7 @@ void PluginProcessor::ignorerProposition (int type)
 PluginProcessor::~PluginProcessor()
 {
     stopTimer();
+    claves.quitter (instance);
     recepteur.arreter();
     *vivant = false;
     lien.quitterMeneur (instance);
@@ -523,9 +838,14 @@ void PluginProcessor::executer (const Commande& c) noexcept
         case Ordre::annulerDrop: moteur.annulerDrop(); break;
         case Ordre::sauverSnapshot:
             moteur.sauverSnapshot (c.index, (c.option & 1) != 0, c.fondu, (c.option & 2) != 0);
+            completerIdee (c.index);
             snapshotsAPublier = true;
             // une case est une scene : chaque plugin qui ecoute range aussi son etat dans cette case (garder partout)
             lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotGarde, galaxieActive.load(), c.index, 0.0));
+            break;
+        case Ordre::optionsSnapshot:
+            moteur.reglerSnapshot (c.index, (c.option & 1) != 0, c.fondu, (c.option & 2) != 0);
+            snapshotsAPublier = true;
             break;
         case Ordre::armerSnapshot:
             moteur.armerSnapshot (c.index);
@@ -720,6 +1040,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         l.insert (0, u8 ("Aucun"));
         layout.add (std::make_unique<Choix> (juce::ParameterID { "style_general", 1 }, u8 ("Style du live"), l, 0));
     }
+    // Clave du morceau (0.7.1, Zomban 21/12) : suivre le DS, ou imposer un modele a tout le live
+    {
+        juce::StringArray l;
+        for (const auto& m : cosmo::clave::modeles)
+            l.add (juce::String::fromUTF8 (m.nom));
+        layout.add (std::make_unique<Choix> (juce::ParameterID { "clave_morceau", 1 }, "Clave du morceau", l, 0));
+    }
     // Arc (12/12, repris du Drum Sequencer) : energie et densite montent et descendent mesure par mesure, pour tous
     layout.add (std::make_unique<Choix> (juce::ParameterID { "arc", 1 }, "Arc", juce::StringArray { "Off", "8 mesures", "16 mesures", "32 mesures" }, 0));
     layout.add (std::make_unique<Choix> (juce::ParameterID { "arc_forme", 1 }, "Forme de l'arc",
@@ -737,6 +1064,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::NormalisableRange<float> (40.0f, 240.0f, 0.1f), 120.0f, juce::AudioParameterFloatAttributes().withLabel ("BPM")));
     layout.add (std::make_unique<Choix> (juce::ParameterID { "tempo_rampe", 1 }, u8 ("Rampe de tempo"),
         juce::StringArray { u8 ("D'un coup"), "1 mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 0));
+
+    // 0.8 (22/12) : Preparer la suite. Le bouton se mappe a un controleur dans l'hote (maintenu ou bascule).
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "preparer", 1 }, u8 ("Préparer la suite"), false));
+    layout.add (std::make_unique<Choix> (juce::ParameterID { "prepa_quand", 1 }, u8 ("Quand la suite tombe"),
+        juce::StringArray { "Cycle", "Mesure", "Drop", "Fondu" }, 1));
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "prepa_garder", 1 }, u8 ("Garder la suite en idée"), false));
+    // 0.8 : pads de la Main au-dela du jeu (droz/conduite.h), 50 = neutre
+    pourcent ("registre", "Registre", 50.0f);
+    pourcent ("brillance", "Brillance", 50.0f);
+    pourcent ("groupe", "Lead seul / groupe", 50.0f);
+    pourcent ("dialogue", "Unisson / dialogue", 50.0f);
+    pourcent ("dissonance", "Dissonance", 50.0f);
+    pourcent ("mouvement", "Mouvement harmonique", 50.0f);
+    pourcent ("batt_hats", "Hats et percs", 50.0f);
+    pourcent ("batt_ks", "Kick et snare", 50.0f);
 
     return layout;
 }
@@ -964,7 +1306,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             switch (a.action)
             {
                 case A::snapshot: moteur.armerSnapshot (a.index); break;
-                case A::garder: moteur.sauverSnapshot (a.index, false, 0); snapshotsAPublier = true; break;
+                case A::garder: moteur.sauverSnapshot (a.index, false, 0); completerIdee (a.index); snapshotsAPublier = true; break;
                 case A::verrou: moteur.verrouillerBus (a.index, ! moteur.verrou (a.index), moteur.energieBus (a.index)); break;
                 case A::drop: moteur.declencherDrop(); break;
                 case A::annuler: moteur.annulerDrop(); break;
@@ -1010,6 +1352,72 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const double fin = debut + n * dernierTempo / (60.0 * sampleRate);
     horloge = fin;
     mesureCourante = (int) std::floor (debut / juce::jmax (0.25, noiresParMesure) + 1.0e-9) + 1;
+
+    // 2 bis. Preparer la suite (0.8) : les reglages preparables restent figes tant qu'on prepare, puis tout bascule au
+    // moment choisi (cycle = fin de grille, mesure, impact du drop, ou mesure + fondu de 2 mesures).
+    const int blocsCalme = juce::jmax (1, juce::roundToInt (0.4 * sampleRate / juce::jmax (1, n)));
+    {
+        const double npm = juce::jmax (0.25, noiresParMesure);
+        prepa.quand.store (juce::jlimit (0, 3, juce::roundToInt (pQuand->load())), std::memory_order_relaxed);
+        prepa.reglerLongueurFondu (npm * cosmo::prepa::mesuresFondu);
+        const auto ecrireLigne = [this, n] (int ligne, uint64_t inst, int num, float v)
+        {
+            reglagesBoson->ecrire (ligne, inst, num, v);
+            blocsLignePrepa[(size_t) (ligne - cosmo::prepa::premiereLigne)] = juce::roundToInt (2.0 * sampleRate / juce::jmax (1, n)) + 1;
+        };
+        prepa.appliquerRetraits (ecrireLigne);
+        const auto bascule = prepa.debutBloc (pPreparer->load() > 0.5f, debut, fin, [&] (double d, double f, double& t)
+        {
+            using Q = cosmo::prepa::Quand;
+            switch ((Q) prepa.quand.load (std::memory_order_relaxed))
+            {
+                case Q::cycle: return moteur.tombeA (d, f, droz::boson::Quantif::finGrille, t);
+                case Q::drop:
+                {
+                    const double imp = moteur.mesureImpactNoires();
+                    if (imp > 0.0 && imp < f)
+                    {
+                        t = juce::jmax (d, imp);
+                        return true;
+                    }
+                    return false;
+                }
+                case Q::mesure: case Q::fondu: break;
+            }
+            return moteur.tombeA (d, f, droz::boson::Quantif::mesure, t);
+        });
+        if (bascule.tombe)
+        {
+            prepa.imposerDistants (ecrireLigne);
+            const int g = prepa.grillePreparee.exchange (-1);
+            if (g >= 0)
+                moteur.lancerGrille (g, bascule.position);
+            const int idee = prepa.ideePreparee.exchange (-1);
+            if (idee >= 0)
+                moteur.armerSnapshot (idee, true);
+            if (prepa.regenerer.exchange (false))
+            {
+                // Varier : chaque piste du live refait sa phrase (Boson v2)
+                std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues;
+                const int nb = live2.lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+                for (int i = 0; i < nb; ++i)
+                    live2.ordonner (vues[(size_t) i].instance, droz::boson::v2::Ordre::regenerer);
+            }
+            // Avant : l'etat juste apres la bascule
+            const int a = teteAvants.load();
+            for (int k = 0; k < prepa.nombre(); ++k)
+                avants[(size_t) a].v[(size_t) k].store (prepa.valeurVoulue (k), std::memory_order_relaxed);
+            avants[(size_t) a].grille.store (g >= 0 ? g : moteur.grilleQuiJoue());
+            teteAvants.store ((a + 1) % nbAvants);
+            avantsPleins.store (juce::jmin (nbAvants, avantsPleins.load() + 1));
+            garderALaBascule = pGarderPrepa->load() > 0.5f;
+            basculesVues.fetch_add (1);
+        }
+        prepa.rendreDistants (blocsCalme, ecrireLigne);
+        for (int i = 0; i < cosmo::prepa::maxDistants; ++i)
+            if (blocsLignePrepa[(size_t) i] > 0 && --blocsLignePrepa[(size_t) i] == 0 && prepa.distants[(size_t) i].instance.load() == 0)
+                reglagesBoson->ecrire (cosmo::prepa::premiereLigne + i, 0, 0, 0.0f); // ligne liberee 2 s apres
+    }
 
     // 3. Moteur
     auto reglages = lireReglages();
@@ -1106,6 +1514,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             const auto inst = droz::boson::instanceGeste (ev);
             const int num = droz::boson::numeroGeste (ev);
             const bool finG = droz::boson::finGeste (ev);
+            if (prepa.geste (inst, num, (int) ev.source, ev.extra, finG))
+                continue; // on prepare : noté, il ne joue pas (et le looper ne l'enregistre pas)
             looper.geste (inst, num, ev.extra, finG);
             if (! finG && recLooper.load() && looper.enCours (lp_::Cible::externe, inst, num) < 0)
                 looper.couperAutres (looper.nouvelleExterne (inst, num, (uint8_t) ev.source, ev.extra, longueurPrise, heureMs(), mesureCourante));
@@ -1163,7 +1573,46 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             sceneTient = { true, true, true, true, true };
             effetsScene = sc.jeu.effets;
             effetsSceneTiennent = true;
+            if (sc.jeu.clave >= 0)
+            {
+                claveScene = sc.jeu.clave;
+                claveSceneTient = true;
+            }
         }
+        // 0.8 : la carte Idee ramene aussi sa grille, ses pads de la Main et les rangs des pistes
+        if (sc.grille >= 0 && sc.grille != moteur.grilleQuiJoue())
+            moteur.lancerGrille (sc.grille, sortie.positionSnapshot);
+        if (sc.conduitePleine)
+        {
+            conduiteScene = sc.conduite;
+            conduiteTient = true;
+        }
+        appliquerRangs (sc);
+    }
+    // Pads de la Main (0.8) : la valeur de l'idee rappelee tient jusqu'a ce que la main touche un de ces pads.
+    std::array<float, cosmo::nbConduite> conduite {};
+    {
+        bool bouge = false;
+        for (int k = 0; k < cosmo::nbConduite; ++k)
+        {
+            const float v = pConduite[(size_t) k]->load() * 0.01f;
+            bouge = bouge || std::abs (v - conduitePrecedente[(size_t) k]) > 1.0e-5f;
+            conduitePrecedente[(size_t) k] = v;
+            conduite[(size_t) k] = v;
+        }
+        if (bouge)
+            conduiteTient = false;
+        if (conduiteTient)
+            conduite = conduiteScene;
+        for (int k = 0; k < cosmo::nbConduite; ++k)
+            conduiteEntendue[k].store (conduite[(size_t) k], std::memory_order_relaxed);
+    }
+    {
+        const int claveMain = juce::jlimit (0, cosmo::clave::nbModeles - 1, juce::roundToInt (pClave->load()));
+        if (clavePrecedente >= 0 && claveMain != clavePrecedente)
+            claveSceneTient = false;
+        clavePrecedente = claveMain;
+        claveEffective.store (claveSceneTient ? claveScene : claveMain, std::memory_order_relaxed);
     }
     uint8_t effetsMain = 0;
     for (int i = 0; i < droz::boson::nbEffets; ++i)
@@ -1181,7 +1630,21 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         j.swing = effectif[4];
         j.humain = effectif[5];
         j.effets = effets;
+        j.clave = (int8_t) claveEffective.load (std::memory_order_relaxed);
         moteur.poserJeu (j);
+    }
+    // 0.8 : « Garder » dans Preparer : la suite qui vient de tomber devient une carte Idee (premiere case vide)
+    if (garderALaBascule)
+    {
+        garderALaBascule = false;
+        const int i = moteur.premiereCaseVide();
+        if (i >= 0)
+        {
+            moteur.sauverSnapshot (i, false, 0);
+            completerIdee (i);
+            snapshotsAPublier = true;
+            lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotGarde, galaxieActive.load(), i, 0.0));
+        }
     }
 
     // Grille jouee en notes MIDI (canal 16), pour l'entendre avec n'importe quel synthe.
@@ -1235,8 +1698,29 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (int b = 0; b < droz::boson::nbBus; ++b)
             if (! moteur.verrou (b))
                 e.energieBus[(size_t) b] = juce::jlimit (0.0f, 1.0f, e.energieBus[(size_t) b] + arcValeurCourante + mix);
+        // Pad Batterie (0.8) : hats et percs (bus 3 et 4), kick et snare (bus 1), +-30 % autour de l'energie
+        {
+            const float hats = (conduite[6] - 0.5f) * 0.6f, ks = (conduite[7] - 0.5f) * 0.6f;
+            const std::pair<int, float> decal[] = { { 0, ks }, { 2, hats }, { 3, hats } };
+            for (const auto& [b, d] : decal)
+                if (! moteur.verrou (b))
+                    e.energieBus[(size_t) b] = juce::jlimit (0.0f, 1.0f, e.energieBus[(size_t) b] + d);
+        }
         lien.publier (e);
+        {
+            droz::boson::Conduite c;
+            c.registre = conduite[0];
+            c.brillance = conduite[1];
+            c.groupe = conduite[2];
+            c.dialogue = conduite[3];
+            c.dissonance = conduite[4];
+            c.mouvement = conduite[5];
+            c.hats = conduite[6];
+            c.kickSnare = conduite[7];
+            lienConduite.publier (c);
+        }
         droz::boson::Jeu j;
+        j.preparer = (float) (int) prepa.etat();
         j.densite = effectif[1];
         j.complexite = effectif[2];
         j.symetrie = effectif[3];
@@ -1396,6 +1880,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("generaux_ouverts", generauxOuverts.load(), nullptr);
     state.setProperty ("grille_seule", grilleSeule.load(), nullptr);
+    state.setProperty ("lignes_repliees", (int) lignesRepliees.load(), nullptr);
+    state.setProperty ("lignes_vue", 7, nullptr); // 0.7.2 : 7 lignes (Batterie en 4e)
+    state.setProperty ("noms_effets", nomsEffets.joinIntoString ("|"), nullptr);
+    state.setProperty ("pads_main", juce::String (paireA.load()) + " " + juce::String (paireB.load()), nullptr);
+    state.appendChild (preparationsGardees.createCopy(), nullptr);
     state.setProperty ("launchpad", launchpad.load(), nullptr);
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
@@ -1524,9 +2013,9 @@ juce::ValueTree PluginProcessor::partieAnnulable (juce::ValueTree t)
 {
     if (! t.isValid())
         return t;
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main" })
         t.removeProperty (id, nullptr);
-    for (const char* enfant : { "JOURNAL", "GALAXIES" })
+    for (const char* enfant : { "JOURNAL", "GALAXIES", "PREPARATIONS" })
         t.removeChild (t.getChildWithName (enfant), nullptr);
     auto g = t.getChildWithName ("GRILLES");
     if (g.isValid())
@@ -1560,9 +2049,14 @@ void PluginProcessor::suivreHistorique()
     if (maintenant - candidatDepuis < 400)
         return;
     pileAnnuler.push_back (etatStable);
+    descAnnuler.push_back (juce::Time::getCurrentTime().toString (false, true, false, true) + "  " + decrire (etatStable, s));
     if (pileAnnuler.size() > 64)
+    {
         pileAnnuler.erase (pileAnnuler.begin());
+        descAnnuler.erase (descAnnuler.begin());
+    }
     pileRefaire.clear();
+    descRefaire.clear();
     etatStable = s;
 }
 
@@ -1573,10 +2067,10 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     if (! cible.isValid() || ! courant.isValid())
         return;
     // ce qu'annuler ne touche pas : repris de l'etat courant
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main" })
         if (courant.hasProperty (id))
             cible.setProperty (id, courant.getProperty (id), nullptr);
-    for (const char* enfant : { "JOURNAL", "GALAXIES" })
+    for (const char* enfant : { "JOURNAL", "GALAXIES", "PREPARATIONS" })
     {
         cible.removeChild (cible.getChildWithName (enfant), nullptr);
         const auto c = courant.getChildWithName (enfant);
@@ -1596,6 +2090,47 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     etatStable = etatCandidat = annulable;
 }
 
+juce::StringArray PluginProcessor::historique() const
+{
+    juce::StringArray l;
+    for (auto it = descAnnuler.rbegin(); it != descAnnuler.rend(); ++it)
+        l.add (*it);
+    return l;
+}
+
+juce::String PluginProcessor::decrire (const juce::String& avant, const juce::String& apres) const
+{
+    // le premier reglage (parametre) qui a change, avec son nom et ses deux valeurs ; sinon la partie de l'etat qui a bouge
+    const auto a = juce::ValueTree::fromXml (avant), b = juce::ValueTree::fromXml (apres);
+    if (! a.isValid() || ! b.isValid())
+        return juce::String::fromUTF8 ("changement");
+    for (int i = 0; i < b.getNumChildren(); ++i)
+    {
+        const auto pb = b.getChild (i);
+        if (! pb.hasProperty ("id") || ! pb.hasProperty ("value"))
+            continue;
+        const auto pa = a.getChildWithProperty ("id", pb["id"]);
+        if (pa.isValid() && pa["value"] != pb["value"])
+            if (auto* prm = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (pb["id"].toString())))
+                return prm->getName (40) + " : " + prm->getText (prm->convertTo0to1 ((float) pa["value"]), 20) + juce::String::fromUTF8 (" → ")
+                       + prm->getText (prm->convertTo0to1 ((float) pb["value"]), 20);
+    }
+    for (int i = 0; i < b.getNumChildren(); ++i)
+    {
+        const auto cb = b.getChild (i);
+        const auto ca = a.getChildWithName (cb.getType());
+        if (! ca.isValid() || ! ca.isEquivalentTo (cb))
+        {
+            const auto t = cb.getType().toString();
+            if (t == "GRILLES") return juce::String::fromUTF8 ("grilles");
+            if (t == "SNAPSHOTS") return juce::String::fromUTF8 ("scènes");
+            if (t == "LOOPER") return juce::String::fromUTF8 ("prises du looper");
+            return t.toLowerCase();
+        }
+    }
+    return juce::String::fromUTF8 ("réglages");
+}
+
 bool PluginProcessor::annuler()
 {
     if (pileAnnuler.empty())
@@ -1604,12 +2139,16 @@ bool PluginProcessor::annuler()
     if (etatCandidat.isNotEmpty() && etatCandidat != etatStable)
     {
         pileRefaire.push_back (etatCandidat);
+        descRefaire.push_back (decrire (etatStable, etatCandidat));
         restaurer (etatStable);
         return true;
     }
     pileRefaire.push_back (etatStable);
+    descRefaire.push_back (descAnnuler.empty() ? juce::String() : descAnnuler.back());
     const auto e = pileAnnuler.back();
     pileAnnuler.pop_back();
+    if (! descAnnuler.empty())
+        descAnnuler.pop_back();
     restaurer (e);
     return true;
 }
@@ -1619,8 +2158,11 @@ bool PluginProcessor::refaire()
     if (pileRefaire.empty())
         return false;
     pileAnnuler.push_back (etatStable);
+    descAnnuler.push_back (descRefaire.empty() ? juce::String() : descRefaire.back());
     const auto e = pileRefaire.back();
     pileRefaire.pop_back();
+    if (! descRefaire.empty())
+        descRefaire.pop_back();
     restaurer (e);
     return true;
 }
@@ -1638,6 +2180,22 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     generauxOuverts = (bool) state.getProperty ("generaux_ouverts", true);
     grilleSeule = (bool) state.getProperty ("grille_seule", false);
+    {
+        auto l = (uint32_t) (int) state.getProperty ("lignes_repliees", 0);
+        if ((int) state.getProperty ("lignes_vue", 6) < 7) // etat 0.7 : 6 lignes, Batterie inseree en 4e
+            l = (l & 0x7u) | ((l & ~0x7u) << 1);
+        lignesRepliees = l;
+    }
+    nomsEffets = juce::StringArray::fromTokens (state.getProperty ("noms_effets", "").toString(), "|", "");
+    {
+        const auto pm = juce::StringArray::fromTokens (state.getProperty ("pads_main", "0 1").toString(), " ", "");
+        paireA = juce::jlimit (0, 6, pm[0].getIntValue());
+        paireB = juce::jlimit (0, 6, pm.size() > 1 ? pm[1].getIntValue() : 1);
+        const auto pg = state.getChildWithName ("PREPARATIONS");
+        preparationsGardees = pg.isValid() ? pg.createCopy() : juce::ValueTree ("PREPARATIONS");
+        if (pg.isValid())
+            state.removeChild (pg, nullptr);
+    }
 
     const auto liste = state.getChildWithName ("SNAPSHOTS");
     const auto snaps = lireSnapshots (liste);
@@ -1813,6 +2371,15 @@ void PluginProcessor::poserSnapshots (const std::array<cosmo::Snapshot, cosmo::n
     snapshotsEntrants = sn;
     copieSnapshots = sn;
     snapshotsArrives = true;
+}
+
+void PluginProcessor::renommerIdee (int i, const juce::String& nom)
+{
+    if (i < 0 || i >= cosmo::nbSnapshots)
+        return;
+    auto sn = snapshots();
+    sn[(size_t) i].partie.nommer (nom.toRawUTF8());
+    poserSnapshots (sn);
 }
 
 void PluginProcessor::reglerParametre (const char* id, int valeur)

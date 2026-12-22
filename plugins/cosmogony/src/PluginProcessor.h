@@ -7,14 +7,18 @@
 #include <droz/boson2.h>
 #include <droz/jeu.h>
 #include <droz/mappage.h>
+#include <droz/clave.h>
 #include <chrono>
 
 #include "Moteur.h"
 #include "Harmonie.h"
+#include "Clave.h"
 #include "Recepteur.h"
 #include "Launchpad.h"
 #include "Looper.h"
 #include "Musiciens.h"
+#include "Preparer.h"
+#include <droz/conduite.h>
 
 #include <atomic>
 #include <vector>
@@ -53,7 +57,8 @@ public:
     // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
     enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste,
                                  armerPartie, renommerPartie, viderJournal, armerGrille, choisirGrille,
-                                 nouvellePrise, finirPrise, supprimerPrise, muterPrise, toutSupprimerPrises, recLooper };
+                                 nouvellePrise, finirPrise, supprimerPrise, muterPrise, toutSupprimerPrises, recLooper,
+                                 optionsSnapshot }; // 0.7 : option bit 1 tonalite, bit 2 partie ; fondu en mesures
     struct Commande { Ordre ordre; int8_t index = 0; int8_t option = 0; uint8_t fondu = 0; float valeur = 0.0f; };
     /** Appelable depuis l'interface. Faux si la file est pleine (l'ordre est perdu, rien ne casse). */
     bool envoyer (const Commande& c) noexcept;
@@ -146,6 +151,8 @@ public:
     bool annuler();
     bool refaire();
     bool peutAnnuler() const { return ! pileAnnuler.empty(); }
+    /** 0.7 : les derniers changements, le plus recent en premier (pour revenir de plusieurs pas d'un coup). */
+    juce::StringArray historique() const;
     bool peutRefaire() const { return ! pileRefaire.empty(); }
     std::atomic<float> arcValeurVue { 0.0f }, arcPhaseVue { 0.0f };
     std::atomic<int> arcMesuresVue { 0 };
@@ -162,6 +169,10 @@ public:
     void validerProposition (int type);  // appliquee a la prochaine mesure (message thread)
     void ignorerProposition (int type);
     void suivreMusiciens(); // 5 fois par seconde (minuterie) ; public pour les tests
+    // 0.7 : un musicien exclu ne compte plus dans les propositions ni le mix (fil de l'interface)
+    bool musicienExclu (uint64_t instance) const;
+    void exclureMusicien (uint64_t instance, bool exclu);
+    std::vector<uint64_t> musiciensExclus;
     std::array<std::atomic<bool>, cosmo::Musiciens::nbTypes> propositionArmee {};
     struct VuePrise
     {
@@ -198,11 +209,71 @@ public:
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
     std::atomic<bool> generauxOuverts { true };
-    std::atomic<bool> grilleSeule { false };     // 0.6.1 : scenes et cadres du bas replies (garde dans l'etat) // en-tete des parametres generaux deplie (garde dans l'etat)
+    std::atomic<bool> grilleSeule { false };
+    std::atomic<uint32_t> lignesRepliees { 0 };
+    /** 0.7.1 : la clave que tout le live suit (imposee par un Cosmogony, sinon celle d'un DS). Tout fil. */
+    bool claveDuMorceau (droz::boson::Clave& k) const noexcept
+    {
+        return claves.claveDuMorceau (k, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    }
+    void publierClave() noexcept; // fil de l'interface (minuterie), public pour les tests
+    std::atomic<int> claveEffective { 0 }; // 0 = suivre le DS, sinon modele impose (reglage ou scene rappelee)
+    juce::StringArray nomsEffets; // 0.7 : nom court de chaque FX (message thread seulement, garde dans l'etat ; vide = defaut) // 0.7 : un bit par ligne de la vue du live (gardee dans l'etat)     // 0.6.1 : scenes et cadres du bas replies (garde dans l'etat) // en-tete des parametres generaux deplie (garde dans l'etat)
+
+    // --- 0.8 : Preparer la suite ---
+    cosmo::prepa::Preparer& preparation() noexcept { return prepa; }
+    /** Identifiant APVTS du reglage preparable k (meme ordre que Preparer). */
+    juce::StringArray idsPrepa;
+    static constexpr const char* idsConduite[cosmo::nbConduite] = { "registre", "brillance", "groupe", "dialogue",
+                                                                    "dissonance", "mouvement", "batt_hats", "batt_ks" };
+    /** Les 8 dernieres bascules (« Avant ») : les valeurs des reglages preparables juste apres. Ecrit par le fil audio. */
+    struct Avant
+    {
+        std::array<std::atomic<float>, cosmo::prepa::maxLocaux> v {};
+        std::atomic<int> grille { -1 };
+    };
+    static constexpr int nbAvants = 8;
+    std::array<Avant, nbAvants> avants;
+    std::atomic<int> avantsPleins { 0 }, teteAvants { 0 }, basculesVues { 0 };
+    /** Reprendre une bascule d'avant : ses valeurs sont preparees (et armees). Fil de l'interface. */
+    void reprendreAvant (int i);
+    /** Les gestes de developpement (0.8) : remplissent Preparer et arment la suite. Fil de l'interface.
+        0 Varier, 1 Developper, 2 Contraster, 3 Depouiller. */
+    void gesteDeveloppement (int geste);
+    /** Raccourcis de preparation : 0 Apres le drop, 1 Breakdown, 2 Nouveau style. Fil de l'interface. */
+    void raccourciPrepa (int r);
+    /** Regle un reglage depuis l'interface (comme une souris : l'hote le voit). */
+    void reglerValeur (const juce::String& id, float valeurReelle);
+    /** Allume le mode Preparer s'il ne l'est pas (fil de l'interface). */
+    void commencerPreparation();
+    /** Arme ce qui est prepare (relache le bouton Preparer). */
+    void armerPreparation();
+    /** Retire la pastille locale k : le reglage revient a la valeur qui joue. */
+    void retirerPastille (int k);
+    /** Mes preparations : enregistrer les pastilles locales sous un nom, et les reprendre (gardees dans l'etat). */
+    void garderPreparation (const juce::String& nom);
+    juce::StringArray mesPreparations() const;
+    void reprendrePreparation (int i);
+    juce::ValueTree preparationsGardees { "PREPARATIONS" };
+    void renommerIdee (int i, const juce::String& nom);
+    std::atomic<int> paireA { 0 }, paireB { 1 }; // paires d'axes des deux pads de la Main (gardees dans l'etat)
+    std::atomic<float> conduiteEntendue[cosmo::nbConduite] {};
 
     ~PluginProcessor() override;
 
 private:
+    cosmo::prepa::Preparer prepa;
+    std::array<std::atomic<float>*, cosmo::nbConduite> pConduite {};
+    std::atomic<float>* pPreparer = nullptr;
+    std::atomic<float>* pQuand = nullptr;
+    std::atomic<float>* pGarderPrepa = nullptr;
+    droz::boson::LienConduite lienConduite;
+    std::array<int, cosmo::prepa::maxDistants> blocsLignePrepa {};
+    std::array<float, cosmo::nbConduite> conduiteScene {}, conduitePrecedente {};
+    bool conduiteTient = false;
+    bool garderALaBascule = false;
+    void appliquerRangs (const cosmo::Snapshot& s) noexcept;
+    void completerIdee (int i) noexcept;
     void timerCallback() override; // Galaxy demandee par Program Change
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     cosmo::Reglages lireReglages() const noexcept;
@@ -228,6 +299,11 @@ private:
     std::array<bool, 5> sceneTient { false, false, false, false, false };
     uint8_t effetsScene = 0;
     bool effetsSceneTiennent = false;
+    int claveScene = 0, clavePrecedente = -1; // 0.7.1 : clave d'une scene rappelee, tient jusqu'au prochain geste
+    bool claveSceneTient = false;
+    droz::boson::Claves claves;
+    droz::boson::CaseClave* maCaseClave = nullptr;
+    int ticksClave = 0;
     uint8_t effetsPrecedents = 0;
     // MIDI recu sur le canal du looper, renvoye tel quel en sortie (on entend ce qu'on joue)
     struct NoteRecue { int offset; bool on; int note; int force; };
@@ -255,6 +331,8 @@ private:
     static juce::ValueTree partieAnnulable (juce::ValueTree complet);
     void restaurer (const juce::String& annulable);
     std::vector<juce::String> pileAnnuler, pileRefaire;
+    std::vector<juce::String> descAnnuler, descRefaire; // 0.7 : ce que chaque pas a change (pour la liste de l'historique)
+    juce::String decrire (const juce::String& avant, const juce::String& apres) const;
     juce::String etatStable, etatCandidat;
     juce::uint32 candidatDepuis = 0;
     void reglerDepuisOsc (const char* id, float valeurReelle);
@@ -332,6 +410,7 @@ private:
     // densite, complexite, symetrie, swing, humain (0-100), groove, style_ds, style_compost
     std::atomic<float>* pj[8] {};
     std::atomic<float>* pStyleGeneral = nullptr;
+    std::atomic<float>* pClave = nullptr;
     std::atomic<float>* pArc = nullptr;
     std::atomic<float>* pArcForme = nullptr;
     std::atomic<float>* pArcProfondeur = nullptr;

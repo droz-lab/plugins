@@ -5,6 +5,7 @@
 #include <droz/ui.h>
 #include <droz/bibliotheque_ui.h>
 #include <droz/icones.h>
+#include "Facade.h"
 
 /** Le visuel : la grille en haut (chiffrages), la partie en rouleau de piano, la tete de lecture en orange. */
 class VuePartie final : public droz::ui::Visual, public juce::TooltipClient
@@ -30,7 +31,7 @@ private:
 
     // 0.8 (Zomban) : edition complete dans la grille. Pendant un geste, la vue dessine la copie editee ; au lacher,
     // la copie devient la phrase jouee (PluginProcessor::imposerNotes).
-    enum class Geste { aucun, deplacer, longueur };
+    enum class Geste { aucun, deplacer, longueur, velocite, gommer };
     std::vector<gen::Note> edition;
     std::unique_ptr<gen::Table> tableEdition = std::make_unique<gen::Table>();
     gen::Harmonie harmonieEdition;
@@ -41,6 +42,17 @@ private:
     int noteTenue = -1;
     Geste geste = Geste::aucun;
     double decalage = 0.0;
+    // 0.10 (Zomban : « un menu d'édition plus poussé, crayon… ») : outils, sélection, vélocité, copier/coller de mesure
+    std::vector<std::pair<double, int>> choix; // notes choisies : (début, hauteur)
+    struct Origine { int i; double debut, fin; int rangee; int force; };
+    std::vector<Origine> origines;             // pendant un déplacement ou une vélocité : où étaient les notes
+    double tempsDepart = 0.0;
+    float yDepart = 0.0f;
+    int rangeeDepart = 0;
+    int mesureSurvolee = -1;
+    bool estChoisie (const gen::Note&) const;
+    void choisirSeulement (const gen::Note&);
+    int rangeeA (float y) const;
     // la mise en page du dernier dessin (registre et rangees), pour retrouver une note sous la souris
     int basDessin = 45, hautDessin = 64, nbRangees = 1;
     double cycleDessin = 16.0;
@@ -64,6 +76,15 @@ public:
     std::function<uint32_t()> nouvelOrdre; // ordre commun avec l'historique des reglages (Ctrl+Z)
     uint32_t dernierOrdre() const { return annulations.empty() ? 0u : annulations.back().ordre; }
     bool annulerEdition();
+    enum class Outil { selection, crayon, gomme };
+    Outil outil = Outil::crayon;
+    std::function<void()> surOutil; // l'editeur suit l'outil (ses boutons)
+    /** Raccourcis de la grille : Ctrl+C / Ctrl+V (la mesure sous la souris, entre Orbiter aussi), Ctrl+A, Suppr. */
+    bool touche (const juce::KeyPress&);
+    void copierMesure (int mesure);
+    void collerMesure (int mesure);
+    void effacerChoix();
+    void toutChoisir();
 private:
 };
 
@@ -155,7 +176,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void ouvrirTiroir (int t); // 0 aucun, 1 Vie, 2 Grille
+    void ouvrirTiroir (int t); // 0 aucun, 1 Vie, 2 Grille, 3 Avance
     bool keyPressed (const juce::KeyPress&) override;
     /** 21/12 : Ctrl+Z / Ctrl+Y. Rend vrai si quelque chose a ete annule (ou refait). */
     bool annuler();
@@ -193,6 +214,25 @@ private:
 
     // Onglets
     juce::TextButton ongletJeu { "Jeu" }, ongletCourbes { "Courbes" }, ongletMemoires { juce::String::fromUTF8 ("Mémoires") }, ongletSortie { "Sortie" };
+    juce::TextButton ongletInteractions { "Interactions" };
+
+    // 0.10 : nouvelle facade (maquette « chemin créatif »)
+    TuilesRoles tuiles { processor };
+    GalerieJeux galerie { processor };
+    BandeAvant avant { processor };
+    droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" };
+    juce::ComboBox cibleVarier;
+    juce::TextButton boutonAvance { juce::String::fromUTF8 ("Avancé") };
+    PadXY padEnergieVie { processor, "energie_fixe", "vie", juce::String::fromUTF8 ("Énergie"), "Vie" };
+    PadXY padRegistreClave { processor, "octave", "clave", "Registre", "Clave" };
+    std::array<juce::Rectangle<int>, 3> zonesVie;
+    Tiroir tiroirAvance { juce::String::fromUTF8 ("Avancé") };
+    std::vector<std::unique_ptr<Cellule>> cellulesAvance;
+    std::array<juce::TextButton, 3> outils; // Selection, Crayon, Gomme
+    void majOutils();
+    juce::Rectangle<int> zoneQuoi, zoneAvant, zoneResumeAvance;
+    std::vector<std::unique_ptr<LigneInteraction>> interactions;
+    juce::TextButton interactionsUsine { juce::String::fromUTF8 ("Valeurs d'usine") };
 
     // Page Courbes
     std::vector<std::unique_ptr<LigneCourbe>> lignes;
@@ -221,7 +261,8 @@ private:
     int tiroir = 0;
     int roleCellules = -1;
     droz::ui::Knob vie { "Vie", juce::String::fromUTF8 ("Combien la partie bouge d'un cycle à l'autre : 0 = l'idée telle quelle, 100 = elle varie beaucoup (notes voisines, silences, octaves, notes fantômes). Double-clic : 40."), " %" };
-    droz::ui::Knob octave { "Octave", juce::String::fromUTF8 ("Décale la partie d'octaves entières. Double-clic : 0.") };
+    droz::ui::Knob octave { "Registre", juce::String::fromUTF8 ("Monte ou descend la partie d'octaves entières. Double-clic : 0.") };
+    droz::ui::Knob claveK { "Clave", juce::String::fromUTF8 ("Suit la clave du morceau (accents du Drum Sequencer, ou celle de Cosmogony). Jusqu'à 50 % : les notes sur un accent jouent plus fort. Au-delà : les notes voisines d'un accent viennent s'y poser. 0 : ignore la clave. Le détail (Suit ou Évite) est dans l'onglet Interactions. Double-clic : 50 %."), " %" };
     droz::ui::Knob energieFixe { juce::String::fromUTF8 ("Énergie"), juce::String::fromUTF8 ("Énergie utilisée quand la source est Fixe ou sans Cosmogony. Double-clic : 60."), " %" };
 
     // Gestes
@@ -266,6 +307,7 @@ private:
     juce::ToggleButton ecoute { juce::String::fromUTF8 ("Écoute") };
 
     std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif;
+    std::unique_ptr<Slider> aClave;
     std::unique_ptr<Slider> aVie, aOctave, aEnergieFixe, aCanal, aCanalCmd, aBus, aFreezeMesures;
     std::unique_ptr<Bouton> aFreeze, aEcoute;
 

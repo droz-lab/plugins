@@ -1,6 +1,7 @@
 // Tests du moteur (C++ pur). Lances par ctest sous le nom drum-sequencer_moteur.
 #include "moteur/Courbes.h"
 #include "moteur/Drop.h"
+#include "moteur/Interactions.h"
 #include <memory>
 
 #include <cstdio>
@@ -836,6 +837,85 @@ int main()
                   std::to_string (fins[dds::drop::finRoulement]) + " roulements sur 199");
     }
 
+    // 0.17 : roles et clave ; la snare garde son backbeat (le clap ne la remplace plus)
+    {
+        bool claveJouee = true, backbeat = true, neutre = true, stable = true;
+        int snareSansBackbeat = 0;
+        for (int st = 0; st < dds::catalogue().nb; ++st)
+            for (uint32_t g = 1; g <= 12; ++g)
+            {
+                dds::Reglages r;
+                r.style = st;
+                r.graine = g * 11;
+                dds::Motif a0, b0, a1, b1, a2, b2;
+                dds::generer (r, a0, b0);
+                r.claveDose = 1.0;
+                dds::generer (r, a1, b1);
+                dds::generer (r, a2, b2);
+                stable = stable && std::memcmp (&a1, &a2, sizeof (a1)) == 0;
+                const auto kit = dds::kitDe (r);
+                dds::roles::Role ro[dds::maxPistes];
+                dds::roles::resoudre (dds::styleDuRang (st), kit.son, r.role, ro);
+                const uint32_t M = dds::roles::masque (dds::roles::modeleDuStyle (dds::styleDuRang (st), r.graine), 16, 0);
+                for (int v = 0; v < dds::nbPistes; ++v)
+                    if (ro[v] == dds::roles::clave)
+                        for (int s = 0; s < 16; ++s)
+                            if (((M >> s) & 1u) != 0)
+                                claveJouee = claveJouee && a1.pistes[v].pas[s].on; // dose 1 : chaque accent est joue
+                for (int s = 0; s < 16; ++s)
+                    backbeat = backbeat && (! a0.pistes[2].pas[s].on || a1.pistes[2].pas[s].on); // la snare n'est jamais retiree
+                bool sn = false;
+                for (int s = 0; s < 16; ++s)
+                    sn = sn || a1.pistes[2].pas[s].on;
+                snareSansBackbeat += sn ? 0 : 1;
+                r.claveDose = 0.0;
+                dds::generer (r, a2, b2);
+                neutre = neutre && std::memcmp (&a0, &a2, sizeof (a0)) == 0;
+            }
+        verifier (claveJouee, "roles : la piste Clave joue tous les accents de la clave a 100 %");
+        verifier (backbeat, "roles : la snare n'est jamais retiree");
+        verifier (snareSansBackbeat == 0, "snare : toujours presente (le clap ne la remplace plus)", std::to_string (snareSansBackbeat) + " patterns sans snare");
+        verifier (neutre, "roles : influence 0 = moteur d'avant");
+        verifier (stable, "roles : deterministe");
+    }
+
+    {
+        // 0.22 : structure dessinee (arc et fills au crayon) et interactions
+        using namespace dds;
+        Structure st;
+        inter::poserForme (st, 0, 16, 8, true);
+        verifier (st.main == 1 && st.arc[0] < 0 && st.arc[15] > 0 && st.fill[7] == 9 && st.fill[15] == 2 && st.fill[3] == 0,
+                  "structure", "forme Montee : arc qui monte, fill batteur en fin de phrase, toms a la fin de l'arc");
+        Calques cq;
+        cq.arc = 16;
+        cq.main = true;
+        std::memcpy (cq.arcMain, st.arc, sizeof (cq.arcMain));
+        std::memcpy (cq.fillMain, st.fill, sizeof (cq.fillMain));
+        verifier (fillA (cq, 7) && ! fillA (cq, 3) && fillA (cq, 23) && arcA (cq, 0) < -0.7 && arcA (cq, 15) > 0.7,
+                  "structure lue", "les fills et l'arc suivent le dessin, mesure par mesure");
+        Pas x = note (100), vide;
+        Structure si;
+        si.lien[roles::accompagnement - 1] = 123;
+        si.relation[roles::accompagnement - 1] = inter::evite;
+        const uint64_t m = 1u << 5;
+        si.phrase = 8;
+        const bool evite = ! inter::appliquer (si, x, x, false, 4, roles::accompagnement, 5, 16, 4, 0, 1, m, false, true).on;
+        si.relation[roles::accompagnement - 1] = inter::unisson;
+        const bool unis = inter::appliquer (si, vide, vide, false, 4, roles::accompagnement, 6, 16, 4, 0, 1, 1u << 6, false, true).on;
+        Structure sf;
+        sf.fin[roles::accompagnement - 1] = 1 + inter::taire;
+        const bool tait = ! inter::appliquer (sf, x, x, false, 4, roles::accompagnement, 14, 16, 4, 7, 1, 0, false, true).on
+                          && inter::appliquer (sf, x, x, false, 4, roles::accompagnement, 14, 16, 4, 6, 1, 0, false, true).on;
+        const bool ancre = inter::appliquer (sf, x, x, false, 2, roles::backbeat, 12, 16, 4, 7, 1, 0, false, true).on;
+        int gardes = 0;
+        Structure sr;
+        sr.rang[roles::accompagnement - 1] = 5;
+        for (int s = 0; s < 16; ++s)
+            for (int b = 0; b < 8; ++b)
+                gardes += inter::appliquer (sr, x, vide, true, 4, roles::accompagnement, s, 16, 4, b * 8, 1, 0, false, true).on;
+        verifier (evite && unis && tait && ancre && gardes > 10 && gardes < 60, "interactions",
+                  "Evite retire, Unisson ajoute, Se tait en fin de phrase (pas la snare du 4), rang 5 : " + std::to_string (gardes) + " ornements sur 128");
+    }
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
 }

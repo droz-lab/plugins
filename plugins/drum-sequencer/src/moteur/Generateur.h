@@ -5,6 +5,7 @@
 
 #include "Donnees.h"
 #include "Types.h"
+#include "Roles.h"
 
 #include <algorithm>
 #include <cmath>
@@ -438,6 +439,8 @@ public:
         hauteurs();
         dialogue();
         gestesSurDessin();
+        snareSousLeClap();
+        appliquerRoles();
         mesRegles();
         kickSurLesTemps();
     }
@@ -784,10 +787,13 @@ private:
             return;
         const double r = hash (seed, isB && hash (seed, 707) < 0.35 ? 1 : 0, 701);
         const char mode = r < 0.28 ? 's' : r < 0.56 ? 'c' : (r < 0.86 || np < 2) ? 'b' : 'a';
+        // 0.17 (Zomban) : la snare garde son backbeat (c'est elle qui declenche Cosmogony) ; le clap s'y ajoute
+        // (seul, ou un coup sur deux) au lieu de la remplacer. Le prototype la remplacait (empreintes gardees).
+        const bool snareGardee = ! R.fillsPrototype;
         for (int j = 0; j < np; ++j)
         {
             const int s = P[j];
-            const bool ns = mode == 's' || mode == 'b' || (mode == 'a' && j % 2 == 0);
+            const bool ns = snareGardee || mode == 's' || mode == 'b' || (mode == 'a' && j % 2 == 0);
             const bool nc = mode == 'c' || mode == 'b' || (mode == 'a' && j % 2 == 1);
             sn[s] = ns ? note (V (2) * (0.85 + 0.2 * e)) : Pas {};
             cl[s] = nc ? note (V (ci) * (0.85 + 0.2 * e)) : Pas {};
@@ -1334,6 +1340,135 @@ private:
     }
 
     // 0.16 (Zomban) : en psytrance le kick tombe sur tous les temps, et seulement la (pas ce qui est dessine)
+    // 0.17 (Zomban) : la snare declenche Cosmogony ; un style ecrit seulement au clap (dub techno, dembow...)
+    // la double sur les coups forts du clap, a peine en dessous, pour qu'elle ne disparaisse jamais.
+    void snareSousLeClap() noexcept
+    {
+        int ci = kit.clap;
+        for (int v = 8; v < nbPistes && ci < 0; ++v)
+            if (kit.son[v] != nullptr && std::strcmp (kit.son[v], "rim") == 0)
+                ci = v; // pas de clap (organic house...) : le rim
+        if (R.fillsPrototype || verrou (2))
+            return;
+        Pas* sn = L (2);
+        for (int s = 0; s < lenV (2); ++s)
+            if (sn[s].on)
+                return; // la snare joue deja : rien a faire
+        bool posee = false;
+        if (ci >= 0 && ! verrou (ci))
+        {
+            const Pas* cl = L (ci);
+            const int n = std::min (lenV (2), lenV (ci));
+            for (int s = 0; s < n; ++s)
+                if (cl[s].on && cl[s].vel >= 50 && libre (2, s))
+                {
+                    Pas x = cl[s];
+                    x.vel = vel127 (cl[s].vel * 0.9);
+                    x.ajout = false;
+                    sn[s] = x;
+                    posee = true;
+                }
+        }
+        if (! posee) // ni clap ni rim : une snare douce sur les temps pairs
+            for (int s = bt; s < lenV (2); s += 2 * bt)
+                if (libre (2, s))
+                    sn[s] = note (V (2) * 0.75);
+    }
+
+    // 0.17 (Zomban) : la hierarchie des roles. La clave (modele du style ou choisi, ou imposee par Cosmogony) est
+    // jouee par sa piste ; la reponse s'ecarte de ses accents et repond juste apres ; l'accompagnement accentue avec
+    // elle ; kick et snare appuient ses accents. Sans piste « clave », le kick la porte avec la snare (composite).
+    uint32_t masqueClave() const noexcept
+    {
+        if ((R.claveExt[0] | R.claveExt[1]) != 0)
+            return isB && R.claveExt[1] != 0 ? R.claveExt[1] : R.claveExt[0];
+        const int m = R.claveModele > 0 ? R.claveModele : roles::modeleDuStyle (st, R.graine);
+        return roles::masque (m, N, isB ? 1 : 0);
+    }
+
+    void appliquerRoles() noexcept
+    {
+        const double k = R.claveDose;
+        if (R.fillsPrototype || k <= 0.0)
+            return;
+        const uint32_t M = masqueClave();
+        if (M == 0)
+            return;
+        roles::Role ro[maxPistes];
+        roles::resoudre (st, kit.son, R.role, ro);
+        const auto acc = [&] (int s) { return ((M >> (s % N)) & 1u) != 0; };
+        bool porteur = false;
+        for (int v = 0; v < nbPistes; ++v)
+            porteur = porteur || ro[v] == roles::clave;
+        for (int v = 0; v < nbPistes; ++v)
+        {
+            if (verrou (v))
+                continue;
+            Pas* l = L (v);
+            const int n = lenV (v);
+            switch (ro[v])
+            {
+                case roles::clave:
+                    for (int s = 0; s < n; ++s)
+                    {
+                        if (! libre (v, s))
+                            continue;
+                        if (acc (s))
+                        {
+                            if (! l[s].on && hash (seed, v, s, 901) < 0.35 + 0.65 * k)
+                                l[s] = note (V (v) * (0.95 + 0.1 * e));
+                            else if (l[s].on)
+                                l[s].vel = vel127 (std::max<double> (l[s].vel, V (v) * (0.9 + 0.15 * k)));
+                        }
+                        else if (l[s].on)
+                        {
+                            if (hash (seed, v, s, 902) < k)
+                                l[s] = Pas {};
+                            else
+                                l[s].vel = vel127 (l[s].vel * (1.0 - 0.4 * k));
+                        }
+                    }
+                    break;
+                case roles::reponse:
+                {
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on && acc (s) && hash (seed, v, s, 903) < 0.8 * k)
+                            l[s] = Pas {};
+                    for (int s = 0; s < n; ++s)
+                    {
+                        if (! acc (s))
+                            continue;
+                        const int r = acc (s + 2) ? s + 1 : s + 2; // juste apres l'accent, dans le trou
+                        if (r < n && ! acc (r) && libre (v, r) && ! l[r].on && hash (seed, v, s, 904) < 0.5 * k)
+                            l[r] = note (V (v) * (0.6 + 0.15 * e));
+                    }
+                    break;
+                }
+                case roles::accompagnement:
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on)
+                            l[s].vel = vel127 (l[s].vel * (acc (s) ? 1.0 + 0.18 * k : 1.0 - 0.1 * k));
+                    break;
+                case roles::pouls:
+                case roles::backbeat:
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on && acc (s))
+                            l[s].vel = vel127 (l[s].vel * (1.0 + 0.12 * k));
+                    if (v == 0 && ! porteur) // le kick seul (pas le ghost kick)
+                    {
+                        // composite : le kick prend les accents de la clave qui ne tombent ni sur la snare ni a cote
+                        for (int s = 0; s < n; ++s)
+                            if (acc (s) && ! l[s].on && libre (v, s) && ! on (2, s) && ! on (2, s + 1) && ! on (2, s - 1)
+                                && hash (seed, v, s, 905) < 0.45 * k)
+                                l[s] = note (V (v) * 0.9);
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
     void kickSurLesTemps() noexcept
     {
         if (R.fillsPrototype || ! kickChaqueTemps (st) || verrou (0))
@@ -1576,6 +1711,11 @@ struct Calques
     // 0.16 (Zomban) : dosage des types de fill et de variation, 1 = tel quel (0 a 2)
     double doseFill[9] { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     double doseVar[4] { 1, 1, 1, 1 }; // ajouts, trou d'un temps, rolls / retraits, hauteur
+    // 0.22 (Zomban) : structure dessinee au crayon (onglet Structure). Quand main est vrai et l'arc actif,
+    // l'arc suit arcMain (-100..100) et les fills tombent la ou fillMain les pose (type t + 1), plus de fill automatique.
+    bool main = false;
+    int8_t arcMain[32] {};
+    uint8_t fillMain[32] {};
     bool fillsDoses() const noexcept
     {
         for (double d : doseFill)
@@ -1590,6 +1730,8 @@ inline double arcA (const Calques& cq, int bar) noexcept
 {
     if (cq.arc <= 1)
         return 0.0;
+    if (cq.main)
+        return std::clamp (cq.arcMain[((bar % cq.arc) + cq.arc) % cq.arc % 32] / 100.0, -1.0, 1.0);
     const double p = (bar % cq.arc) / double (cq.arc - 1);
     switch (cq.arcForme)
     {
@@ -1640,6 +1782,14 @@ struct CacheArc
         outB = &b[i];
     }
 };
+
+/** 0.22 : la mesure bar finit-elle par un fill ? Structure dessinee (arc actif) : fillMain ; sinon les cases Fill du cycle. */
+inline bool fillA (const Calques& cq, int bar) noexcept
+{
+    if (cq.main && cq.arc > 0)
+        return cq.fillMain[((bar % cq.arc) + cq.arc) % cq.arc % 32] != 0;
+    return cq.fill[((bar % 4) + 4) % 4];
+}
 
 enum class Origine : uint8_t { base, variation, fill };
 
@@ -1757,6 +1907,9 @@ inline DescFill descFill (const Reglages& r, const Kit& kit, const Calques& cq, 
 {
     if (cq.fillVerrou)
         return { cq.fillSd, cq.fillTy };
+    if (cq.main && cq.arc > 0)
+        if (const int t = cq.fillMain[((bar % cq.arc) + cq.arc) % cq.arc % 32]; t > 0) // 0.22 : type pose a la main
+            return { graineFill (r, cq.fillsFixes ? bar % cq.arc : bar), std::min (t - 1, nbTypesFill - 1) };
     const int b = cq.fillsFixes ? ((bar % 4) + 4) % 4 : bar;
     const int64_t sd = graineFill (r, b);
     return { sd, typeFill (r, kit, cq, b, sd) };
@@ -1965,12 +2118,12 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         return out; // 0.16 : pattern basique, ni fill ni variation sur les autres pistes
     // fin d'arc : fill deux fois plus long (et sur 2 mesures quand le fill fait deja la mesure)
     const int FL0 = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);  // mesure, demi-mesure (N >> 1), un temps
-    const bool ae = cq.arc > 0 && bar % cq.arc == cq.arc - 1;
-    const bool ap = cq.arc > 0 && FL0 == N && bar % cq.arc == cq.arc - 2;
+    const bool ae = ! cq.main && cq.arc > 0 && bar % cq.arc == cq.arc - 1; // 0.22 : structure dessinee, pas de fill de fin d'arc
+    const bool ap = ! cq.main && cq.arc > 0 && FL0 == N && bar % cq.arc == cq.arc - 2;
     const int FL = ae ? std::min (N, FL0 * 2) : (ap ? N : FL0);
     const int f0 = N - FL;
     const double fr = ap ? 0.5 * s / N : ((ae && FL0 == N) ? 0.5 + 0.5 * s / N : (s - f0) / double (FL));
-    const bool fOn = fills && s >= f0 && (cq.fill[bc] || ae || ap);
+    const bool fOn = fills && s >= f0 && (fillA (cq, bar) || ae || ap);
     const bool vOn = variations && cq.variation[bc];
     if (fOn)
     {
@@ -1985,7 +2138,7 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     }
     const auto& st = styleDuRang (r.style);
     // apres un fill : crash, ou open hat sur le 1 dans les styles a kick 4 temps
-    if (fills && s == 0 && bar > 0 && cq.fill[(bc + 3) % 4] && ! out.x.on)
+    if (fills && s == 0 && bar > 0 && fillA (cq, bar - 1) && ! out.x.on)
     {
         if (std::strcmp (kit.son[v], "crash") == 0 || (! kit.toms && v == 6 && st.quatre))
         {
@@ -2008,7 +2161,15 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
                 out.origine = Origine::fill;
         }
     }
-    if (vOn && v >= 4 && v < 12)
+    // 0.17 : la piste qui porte la clave ne varie pas (elle tient la phrase), les autres varient autour
+    bool porteClave = false;
+    if (vOn && r.claveDose >= 0.3 && ! r.fillsPrototype && v >= 8)
+    {
+        roles::Role ro[maxPistes];
+        roles::resoudre (st, kit.son, r.role, ro);
+        porteClave = ro[v] == roles::clave;
+    }
+    if (vOn && v >= 4 && v < 12 && ! porteClave)
     {
         const int64_t VS = ! cq.varChangent ? static_cast<int64_t> (r.graine)
                                             : static_cast<int64_t> (r.graine) * 7919 + static_cast<int64_t> (cq.varVerrou >= 0 ? cq.varVerrou : bar / 4) * 131 + 17;

@@ -46,9 +46,21 @@ void VuePartie::mouseMove (const juce::MouseEvent& e)
         }
         if (! enEdition)
             edition = copie;
-        setMouseCursor (n < 0 ? juce::MouseCursor::CrosshairCursor : (bord ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::DraggingHandCursor));
-        bulle = fr ("Clic : poser une note · glisser une note : la déplacer · son bord droit : la longueur · double-clic ou clic droit : l'effacer. "
-                    "La partie éditée devient la phrase jouée (Vie et énergie s'y appliquent encore) et reste dans le projet. Régénérer revient au moteur.");
+        mesureSurvolee = (int) std::floor (tempsA (e.position.x) / 4.0);
+        if (outil == Outil::gomme)
+            setMouseCursor (juce::MouseCursor::CrosshairCursor);
+        else if (n >= 0)
+            setMouseCursor (e.mods.isAltDown() ? juce::MouseCursor::UpDownResizeCursor
+                                               : (bord ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::DraggingHandCursor));
+        else
+            setMouseCursor (outil == Outil::crayon ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
+        static const char* aides[3] = {
+            "Sélection : clic = choisir une note (Ctrl : en ajouter), glisser = déplacer les notes choisies, bord droit = longueur. Ctrl+A : tout.",
+            "Crayon : clic = poser une note et tirer pour l'allonger ; sur une note : la déplacer, son bord droit = la longueur.",
+            "Gomme : clic ou glisser sur les notes pour les effacer." };
+        bulle = fr (aides[(int) outil])
+                + fr (" Alt + glisser haut/bas sur une note : sa force. Clic droit ou double-clic : effacer. Ctrl+C / Ctrl+V : copier / coller la mesure "
+                      "sous la souris (aussi d'un Orbiter à un autre). Suppr : effacer les notes choisies. La partie éditée devient la phrase jouée et reste dans le projet.");
         caseSurvolee = -1;
         return;
     }
@@ -130,29 +142,91 @@ bool VuePartie::annulerEdition()
     return true;
 }
 
+bool VuePartie::estChoisie (const gen::Note& n) const
+{
+    for (const auto& [d, h] : choix)
+        if (std::abs (d - n.debut) < 1.0e-6 && h == n.hauteur)
+            return true;
+    return false;
+}
+
+void VuePartie::choisirSeulement (const gen::Note& n)
+{
+    choix.clear();
+    choix.push_back ({ n.debut, n.hauteur });
+}
+
+int VuePartie::rangeeA (float py) const
+{
+    const float hl = zoneNotes.getHeight() / (float) juce::jmax (1, nbRangees);
+    return juce::jlimit (0, nbRangees - 1, (int) std::floor ((zoneNotes.getBottom() - py) / juce::jmax (1.0f, hl)));
+}
+
 void VuePartie::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! enEdition || attente || noteTenue < 0 || noteTenue >= (int) edition.size())
+    if (! enEdition || attente)
         return;
     constexpr double pas = 0.25; // la double croche
-    auto& n = edition[(size_t) noteTenue];
     const double t = tempsA (e.position.x);
+    if (geste == Geste::gommer)
+    {
+        const int i = noteSous (e.position);
+        if (i >= 0)
+        {
+            edition.erase (edition.begin() + i);
+            repaint();
+        }
+        return;
+    }
+    if (geste == Geste::velocite)
+    {
+        const int delta = juce::roundToInt ((yDepart - e.position.y) * 0.8f);
+        for (const auto& o : origines)
+            if (o.i >= 0 && o.i < (int) edition.size())
+                edition[(size_t) o.i].force = (uint8_t) juce::jlimit (1, 127, o.force + delta);
+        repaint();
+        return;
+    }
+    if (noteTenue < 0 || noteTenue >= (int) edition.size())
+        return;
     if (geste == Geste::deplacer)
     {
-        const double longueur = n.fin - n.debut;
-        n.debut = juce::jlimit (0.0, juce::jmax (0.0, cycleEdition - longueur), std::round ((t - decalage) / pas) * pas);
-        n.fin = n.debut + longueur;
-        n.hauteur = (int16_t) hauteurA (e.position.y);
+        // toutes les notes choisies bougent ensemble : du meme temps (a la double croche) et des memes rangees
+        const double dt = std::round ((t - tempsDepart) / pas) * pas;
+        const int dr = rangeeA (e.position.y) - rangeeDepart;
+        choix.clear();
+        for (const auto& o : origines)
+        {
+            if (o.i < 0 || o.i >= (int) edition.size())
+                continue;
+            auto& n = edition[(size_t) o.i];
+            const double longueur = o.fin - o.debut;
+            n.debut = juce::jlimit (0.0, juce::jmax (0.0, cycleEdition - longueur), o.debut + dt);
+            n.fin = n.debut + longueur;
+            n.hauteur = (int16_t) noteDeRangee[(size_t) juce::jlimit (0, nbRangees - 1, o.rangee + dr)];
+            choix.push_back ({ n.debut, n.hauteur });
+        }
     }
     else if (geste == Geste::longueur)
+    {
+        auto& n = edition[(size_t) noteTenue];
         n.fin = juce::jlimit (n.debut + pas, cycleEdition, std::round (t / pas) * pas);
+    }
     repaint();
 }
 
 void VuePartie::mouseUp (const juce::MouseEvent&)
 {
     if (enEdition && ! attente && geste != Geste::aucun)
+    {
+        if (geste == Geste::gommer && edition.size() == avantEdition.size())
+        {
+            enEdition = false; // rien d'efface
+            geste = Geste::aucun;
+            return;
+        }
         validerEdition();
+    }
 }
 
 void VuePartie::mouseDown (const juce::MouseEvent& e)
@@ -163,6 +237,14 @@ void VuePartie::mouseDown (const juce::MouseEvent& e)
             return; // la partie d'avant n'est pas encore revenue
         commencerEdition();
         const int i = noteSous (e.position);
+        origines.clear();
+        tempsDepart = tempsA (e.position.x);
+        yDepart = e.position.y;
+        rangeeDepart = rangeeA (e.position.y);
+        auto origine = [this] (int k) {
+            const auto& n = edition[(size_t) k];
+            origines.push_back ({ k, n.debut, n.fin, rangeeDe[(size_t) juce::jlimit (basDessin, hautDessin, (int) n.hauteur)], (int) n.force });
+        };
         if (e.mods.isPopupMenu() || e.getNumberOfClicks() >= 2)
         {
             if (i >= 0)
@@ -174,14 +256,55 @@ void VuePartie::mouseDown (const juce::MouseEvent& e)
                 enEdition = false;
             return;
         }
+        if (outil == Outil::gomme)
+        {
+            geste = Geste::gommer;
+            if (i >= 0)
+                edition.erase (edition.begin() + i);
+            repaint();
+            return;
+        }
+        if (i >= 0 && e.mods.isAltDown())
+        {
+            // la force : celle de la note, ou de toutes les notes choisies si elle en fait partie
+            geste = Geste::velocite;
+            noteTenue = i;
+            if (estChoisie (edition[(size_t) i]))
+            {
+                for (int k = 0; k < (int) edition.size(); ++k)
+                    if (estChoisie (edition[(size_t) k]))
+                        origine (k);
+            }
+            else
+                origine (i);
+            return;
+        }
         if (i >= 0)
         {
             noteTenue = i;
             const auto r = rectNote (edition[(size_t) i]);
-            geste = e.position.x > r.getRight() - juce::jmin (8.0f, r.getWidth() * 0.4f) ? Geste::longueur : Geste::deplacer;
-            decalage = tempsA (e.position.x) - edition[(size_t) i].debut;
+            const bool bord = e.position.x > r.getRight() - juce::jmin (8.0f, r.getWidth() * 0.4f);
+            if (outil == Outil::selection && e.mods.isCommandDown())
+            {
+                // Ctrl : ajouter ou retirer la note du choix, sans la bouger
+                const auto& n = edition[(size_t) i];
+                if (estChoisie (n))
+                    choix.erase (std::remove_if (choix.begin(), choix.end(), [&] (const auto& x) { return std::abs (x.first - n.debut) < 1.0e-6 && x.second == n.hauteur; }), choix.end());
+                else
+                    choix.push_back ({ n.debut, n.hauteur });
+                enEdition = false;
+                repaint();
+                return;
+            }
+            if (! estChoisie (edition[(size_t) i]))
+                choisirSeulement (edition[(size_t) i]);
+            geste = bord ? Geste::longueur : Geste::deplacer;
+            for (int k = 0; k < (int) edition.size(); ++k)
+                if (k == i || (geste == Geste::deplacer && estChoisie (edition[(size_t) k])))
+                    origine (k);
+            decalage = tempsDepart - edition[(size_t) i].debut;
         }
-        else
+        else if (outil == Outil::crayon)
         {
             // une note neuve : une croche a la double croche la plus proche, a la hauteur de la rangee ; on tire pour l'allonger
             constexpr double pas = 0.25;
@@ -192,7 +315,13 @@ void VuePartie::mouseDown (const juce::MouseEvent& e)
             n.force = 100;
             edition.push_back (n);
             noteTenue = (int) edition.size() - 1;
+            choisirSeulement (n);
             geste = Geste::longueur;
+        }
+        else
+        {
+            choix.clear(); // Selection : clic dans le vide = plus rien de choisi
+            enEdition = false;
         }
         repaint();
         return;
@@ -204,6 +333,120 @@ void VuePartie::mouseDown (const juce::MouseEvent& e)
     const int i = vue->harmonie.caseA (t);
     if (i >= 0)
         menuCase (i);
+}
+
+// 0.10 : copier / coller une mesure par le presse-papiers (texte), donc aussi d'un Orbiter a un autre
+static const char* enteteMesure = "DROZ-ORBITER-MESURE 1";
+
+void VuePartie::copierMesure (int mesure)
+{
+    processor.lireVue (*vue);
+    const auto& t = vue->table;
+    if (mesure < 0 || (double) mesure * 4.0 >= t.cycle)
+        return;
+    const double d0 = mesure * 4.0, d1 = d0 + 4.0;
+    juce::String texte (enteteMesure);
+    for (int k = 0; k < t.nb; ++k)
+    {
+        const auto& n = t.notes[(size_t) k];
+        if (n.hauteur < 0 || n.debut < d0 || n.debut >= d1)
+            continue;
+        texte << "\n" << juce::String (n.debut - d0, 4) << " " << juce::String (juce::jmin (n.fin, d0 + 8.0) - d0, 4) << " " << (int) n.hauteur << " " << (int) n.force;
+    }
+    juce::SystemClipboard::copyTextToClipboard (texte);
+}
+
+void VuePartie::collerMesure (int mesure)
+{
+    const auto texte = juce::SystemClipboard::getTextFromClipboard();
+    auto lignes = juce::StringArray::fromLines (texte);
+    if (lignes.isEmpty() || lignes[0].trim() != enteteMesure || attente)
+        return;
+    commencerEdition();
+    if (mesure < 0 || (double) mesure * 4.0 >= cycleEdition)
+    {
+        enEdition = false;
+        return;
+    }
+    const double d0 = mesure * 4.0, d1 = d0 + 4.0;
+    edition.erase (std::remove_if (edition.begin(), edition.end(), [&] (const gen::Note& n) { return n.hauteur >= 0 && n.debut >= d0 && n.debut < d1; }),
+                   edition.end());
+    choix.clear();
+    for (int k = 1; k < lignes.size(); ++k)
+    {
+        auto mots = juce::StringArray::fromTokens (lignes[k], " ", {});
+        if (mots.size() < 4)
+            continue;
+        gen::Note n;
+        n.debut = d0 + juce::jlimit (0.0, 3.99, mots[0].getDoubleValue());
+        n.fin = juce::jlimit (n.debut + 0.0625, cycleEdition, d0 + mots[1].getDoubleValue());
+        n.hauteur = (int16_t) juce::jlimit (0, 127, mots[2].getIntValue());
+        n.force = (uint8_t) juce::jlimit (1, 127, mots[3].getIntValue());
+        edition.push_back (n);
+        choix.push_back ({ n.debut, n.hauteur });
+    }
+    validerEdition();
+}
+
+void VuePartie::effacerChoix()
+{
+    if (choix.empty() || attente)
+        return;
+    commencerEdition();
+    const auto avant = edition.size();
+    edition.erase (std::remove_if (edition.begin(), edition.end(), [this] (const gen::Note& n) { return estChoisie (n); }), edition.end());
+    choix.clear();
+    if (edition.size() == avant)
+    {
+        enEdition = false;
+        return;
+    }
+    validerEdition();
+}
+
+void VuePartie::toutChoisir()
+{
+    processor.lireVue (*vue);
+    choix.clear();
+    for (int k = 0; k < vue->table.nb; ++k)
+        if (vue->table.notes[(size_t) k].hauteur >= 0)
+            choix.push_back ({ vue->table.notes[(size_t) k].debut, vue->table.notes[(size_t) k].hauteur });
+    repaint();
+}
+
+bool VuePartie::touche (const juce::KeyPress& k)
+{
+    const auto mods = k.getModifiers();
+    const int c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
+    if (mods.isCommandDown() && c == 'c')
+    {
+        copierMesure (juce::jmax (0, mesureSurvolee));
+        return true;
+    }
+    if (mods.isCommandDown() && c == 'v')
+    {
+        collerMesure (juce::jmax (0, mesureSurvolee));
+        return true;
+    }
+    if (mods.isCommandDown() && c == 'a')
+    {
+        toutChoisir();
+        return true;
+    }
+    if (! mods.isAnyModifierKeyDown() && (k.getKeyCode() == juce::KeyPress::deleteKey || k.getKeyCode() == juce::KeyPress::backspaceKey))
+    {
+        effacerChoix();
+        return true;
+    }
+    if (! mods.isAnyModifierKeyDown() && (c == 'v' || c == 'b' || c == 'e' || c == '1' || c == '2' || c == '3'))
+    {
+        // 0.11 (Zomban) : 1, 2, 3 comme dans Bitwig ; V, B, E restent
+        outil = (c == 'v' || c == '1') ? Outil::selection : ((c == 'b' || c == '2') ? Outil::crayon : Outil::gomme);
+        if (surOutil)
+            surOutil();
+        return true;
+    }
+    return false;
 }
 
 void VuePartie::menuCase (int i)
@@ -473,6 +716,20 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
             g.drawRoundedRectangle (r, 1.5f, 1.0f);
         else
             g.fillRoundedRectangle (r, 1.5f);
+        // 0.11 (Zomban, comme l'ancien DS) : la force ecrite dans la note quand elle a la place, sinon juste au-dessus
+        if (r.getWidth() >= 16.0f)
+        {
+            const bool dedans = r.getHeight() >= 9.0f && ! (gamme && ! h.dansGamme (((n.hauteur % 12) + 12) % 12));
+            g.setFont (droz::ui::body (juce::jlimit (8.5f, 11.0f, r.getHeight() - 1.0f)));
+            g.setColour (dedans ? c::background : c::dim);
+            g.drawText (juce::String ((int) n.force), dedans ? r.withTrimmedLeft (2.0f) : r.translated (0.0f, -11.0f).withHeight (11.0f),
+                        juce::Justification::centredLeft, false);
+        }
+        if (! choix.empty() && estChoisie (n)) // 0.10 : les notes choisies (outil Selection)
+        {
+            g.setColour (c::accent);
+            g.drawRoundedRectangle (r.expanded (1.0f), 2.0f, 1.5f);
+        }
     }
 
     // Tete de lecture
@@ -568,7 +825,7 @@ void Tiroir::paint (juce::Graphics& g)
     g.drawText (droz::ui::upper (titre), ligneTitre, juce::Justification::centredLeft);
     for (const auto& e : elements)
     {
-        if (e.section.isNotEmpty())
+        if (e.section.isNotEmpty() && ! e.zoneSection.isEmpty())
         {
             g.setColour (droz::ui::colours::accent);
             g.setFont (droz::ui::caps (9.0f));
@@ -588,21 +845,32 @@ void Tiroir::paint (juce::Graphics& g)
 
 void Tiroir::resized()
 {
+    // 0.10 : un reglage cache (selon le role) ne laisse pas de trou ; son titre de groupe passe au suivant
     auto r = getLocalBounds().reduced (droz::ui::metrics::gap);
     r.removeFromTop (14 + 8);
     const int cols = juce::jmax (1, colonnes);
     const int w = (r.getWidth() - (cols - 1) * droz::ui::metrics::gap) / cols;
     int c = 0, y = r.getY();
     bool ligneResume = false;
+    Element* titreEnAttente = nullptr;
     for (auto& e : elements)
     {
-        if (e.section.isNotEmpty())
+        e.zoneSection = {};
+        if (! e.c->isVisible())
+        {
+            if (e.section.isNotEmpty())
+                titreEnAttente = &e;
+            continue;
+        }
+        Element* titre = e.section.isNotEmpty() ? &e : titreEnAttente;
+        titreEnAttente = nullptr;
+        if (titre != nullptr)
         {
             if (c > 0)
                 y += Cellule::hauteur + (ligneResume ? 16 : 0) + 6;
             c = 0;
             ligneResume = false;
-            e.zoneSection = { r.getX(), y, r.getWidth(), 20 };
+            titre->zoneSection = { r.getX(), y, r.getWidth(), 20 };
             y += 22;
         }
         else if (c >= cols)
@@ -616,6 +884,7 @@ void Tiroir::resized()
         ligneResume = ligneResume || e.resume.isNotEmpty();
         ++c;
     }
+    repaint();
 }
 
 //==============================================================================
@@ -735,7 +1004,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (visuel);
     addAndMakeVisible (voyant);
 
-    for (auto* o : { &ongletJeu, &ongletCourbes, &ongletMemoires, &ongletSortie })
+    for (auto* o : { &ongletJeu, &ongletCourbes, &ongletMemoires, &ongletSortie, &ongletInteractions })
     {
         o->setClickingTogglesState (false);
         addAndMakeVisible (*o);
@@ -749,6 +1018,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ongletSortie.setTooltip (fr ("La sortie : canaux MIDI, bus suivi, freeze, écoute."));
     ongletMemoires.setTooltip (fr ("Les mémoires : 16 cases par Galaxie, rappelées par Cosmogony ou au clic, avec leur Program Change."));
     ongletJeu.onClick = [this] { montrerPage (0); };
+    ongletInteractions.setTooltip (fr ("Interactions : ce que la partie fait face au kick, à la snare, aux hats, à la clave et à deux autres Orbiter (Ignore, Suit, Évite, et la dose)."));
+    ongletInteractions.onClick = [this] { montrerPage (4); };
     ongletCourbes.setTooltip (fr ("Les courbes CC : 4 macros, jusqu'à 8, avec les formes de Biocycles."));
     ongletCourbes.onClick = [this] { montrerPage (3); };
     addChildComponent (boutonBiocycles);
@@ -796,6 +1067,78 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (b);
     }
     ongletMemoires.onClick = [this] { montrerPage (2); };
+
+    // 0.10 : la facade de la maquette
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &tuiles, &galerie, &avant })
+        addAndMakeVisible (*c);
+    varier.setTooltip (fr ("Varier : tire au hasard ce que vise le menu à côté. Tout : une grande variation. Rythme, Hauteurs, Timbre, Vie : "
+                           "une petite dose (Maj-clic : grande). Nouvelle idée : une idée neuve (note 48). La bande « Avant » garde les idées d'avant."));
+    cibleVarier.addItemList ({ "Tout", "Rythme", "Hauteurs", "Timbre", "Vie", fr ("Nouvelle idée") }, 1);
+    cibleVarier.setSelectedId (1, juce::dontSendNotification);
+    cibleVarier.setTooltip (fr ("Ce que Varier change."));
+    varier.onClick = [this]
+    {
+        const int c = cibleVarier.getSelectedId() - 1;
+        if (c == 5)
+            processor.demander (PluginProcessor::Geste::regenerer);
+        else if (c == 0)
+            processor.lancerDe (PluginProcessor::Groupe::tout, true);
+        else
+            processor.lancerDe ((PluginProcessor::Groupe) (c - 1), juce::ModifierKeys::getCurrentModifiers().isShiftDown());
+    };
+    addAndMakeVisible (varier);
+    addAndMakeVisible (cibleVarier);
+    {
+        static const char* noms[3] = { "1 · Sélection", "2 · Crayon", "3 · Gomme" };
+        static const char* aides[3] = { "Sélection (touche 1 ou V) : choisir des notes (Ctrl : en ajouter), les déplacer ensemble, Alt + glisser = leur force, Suppr = les effacer.",
+                                        "Crayon (touche 2 ou B) : clic = poser une note et tirer pour l'allonger.",
+                                        "Gomme (touche 3 ou E) : clic ou glisser sur les notes pour les effacer." };
+        for (int k = 0; k < 3; ++k)
+        {
+            auto& b = outils[(size_t) k];
+            b.setButtonText (fr (noms[k]));
+            b.setClickingTogglesState (false);
+            b.setTooltip (fr (aides[k]) + fr (" Ctrl+C / Ctrl+V : copier / coller la mesure sous la souris, aussi d'un Orbiter à un autre."));
+            b.onClick = [this, k] { visuel.outil = (VuePartie::Outil) k; majOutils(); };
+            addAndMakeVisible (b);
+        }
+        visuel.surOutil = [this] { majOutils(); };
+    }
+    boutonAvance.setTooltip (fr ("Avancé : moteur, style, source de l'énergie et réglages du rôle."));
+    addAndMakeVisible (padEnergieVie);
+    addAndMakeVisible (padRegistreClave);
+    padEnergieVie.setTooltip (fr ("Pad XY. Gauche-droite : l'énergie (utilisée quand la source est Fixe ou sans Cosmogony). Bas-haut : la Vie, combien la partie bouge d'un tour à l'autre. Double-clic : valeurs d'usine."));
+    padRegistreClave.setTooltip (fr ("Pad XY. Gauche-droite : le registre, en octaves entières. Bas-haut : combien la partie suit la clave du morceau. Double-clic : valeurs d'usine."));
+    boutonAvance.onClick = [this] { ouvrirTiroir (tiroir == 3 ? 0 : 3); };
+    addAndMakeVisible (boutonAvance);
+    addAndMakeVisible (claveK);
+    aClave = std::make_unique<Slider> (s, "clave", claveK.slider);
+
+    // Interactions (onglet) : une ligne par source
+    {
+        const auto ligne = [&] (const char* nom, const char* origine, const char* rel, const char* dose, int orb, const char* aide) {
+            interactions.push_back (std::make_unique<LigneInteraction> (processor, fr (nom), fr (origine), rel, dose, orb, fr (aide)));
+            addChildComponent (*interactions.back());
+        };
+        ligne ("Kick", "Drum Sequencer", "kick", "kick_dose", -1, "Les frappes de kick (note 36) du Drum Sequencer.");
+        ligne ("Snare", "Drum Sequencer", "snare", "snare_dose", -1, "Les frappes de snare (note 38) du Drum Sequencer.");
+        ligne ("Hats", "Drum Sequencer", "hats", "hats_dose", -1, "Les frappes de hats (note 42) du Drum Sequencer, dès sa version qui les publie.");
+        ligne ("Clave", "Drum Sequencer / Cosmogony", "clave_rel", "clave", -1, "Les accents de la clave du morceau. Le potard Clave de la page Jeu est la même dose.");
+        ligne ("Orbiter A", "", "orb1", "orb1_dose", 0, "Les notes d'un autre Orbiter, choisi par sa piste.");
+        ligne ("Orbiter B", "", "orb2", "orb2_dose", 1, "Les notes d'un autre Orbiter, choisi par sa piste.");
+    }
+    interactionsUsine.setTooltip (fr ("Remet les relations et les doses des interactions à leurs valeurs d'usine."));
+    interactionsUsine.onClick = [this]
+    {
+        for (auto* id : { "kick", "snare", "hats", "clave_rel", "orb1", "orb2", "kick_dose", "snare_dose", "hats_dose", "clave", "orb1_dose", "orb2_dose" })
+            if (auto* prm = processor.apvts.getParameter (id))
+            {
+                prm->beginChangeGesture();
+                prm->setValueNotifyingHost (prm->getDefaultValue());
+                prm->endChangeGesture();
+            }
+    };
+    addChildComponent (interactionsUsine);
     ongletSortie.onClick = [this] { montrerPage (1); };
 
     // Memoires
@@ -938,11 +1281,20 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     aFreeze = std::make_unique<Bouton> (s, "freeze", freeze);
 
     // Reglages propres a chaque role (montres selon le role)
+    // 0.10 : dans le tiroir Avance ; le kick et la clave passent dans l'onglet Interactions (et le potard Clave)
+    const auto ajouterAvance = [&] (const char* id, const char* nom, const char* aide) {
+        cellulesAvance.push_back (std::make_unique<Cellule> (s, id, fr (nom), fr (aide)));
+        tiroirAvance.ajouter (*cellulesAvance.back());
+    };
+    tiroirAvance.section (fr ("Le moteur"));
+    ajouterAvance ("moteur", "Moteur", "Compost : écrit d'après la grille. Markov : réécrit les intervalles de l'idée (rôles à une voix).");
+    ajouterAvance ("style", "Style", "Le style d'écriture. Suit Cosmogony : prend le style choisi là-bas.");
+    ajouterAvance ("energie_source", "Énergie", "D'où vient l'énergie : le bus de Cosmogony, l'énergie générale, ou la valeur fixe (potard Énergie).");
+    tiroirAvance.section (fr ("Le rôle"));
     const auto ajouterRole = [&] (const char* id, const char* nom, const char* aide) {
         cellulesRole.push_back (std::make_unique<Cellule> (s, id, fr (nom), fr (aide)));
-        addChildComponent (*cellulesRole.back());
+        tiroirAvance.ajouter (*cellulesRole.back());
     };
-    ajouterRole ("kick", "Kick", "Face au kick du Drum Sequencer : Ignore, Suit (joue avec les frappes) ou Évite (laisse la place).");
     ajouterRole ("subdivision", "Subdivision", "Rejoue chaque note sur sa durée en noires, croches, doubles croches ou triolets. Selon le jeu : comme le jeu l'écrit.");
     ajouterRole ("approche", "Approche", "Comment la basse arrive sur l'accord suivant : note de gamme voisine (diatonique) ou demi-ton (chromatique).");
     ajouterRole ("glide", "Glide", "Les notes se chevauchent un peu : le portamento d'un synthé mono en mode legato.");
@@ -978,7 +1330,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Tiroir Vie
     const auto ajouterVie = [&] (const char* id, const char* nom, const char* aide, const char* resume) {
         cellulesVie.push_back (std::make_unique<Cellule> (s, id, fr (nom), fr (aide)));
-        tiroirVie.ajouter (*cellulesVie.back(), fr (resume));
+        addChildComponent (*cellulesVie.back()); // 0.11 (Zomban) : la Vie se lit dans la fenetre, plus dans un tiroir
+        juce::ignoreUnused (resume);
     };
     // 21/12 (Zomban : plus clair) : trois groupes, et quelques mots sous chaque reglage
     tiroirVie.section (fr ("Les notes : ce qui change d'un tour à l'autre"));
@@ -997,7 +1350,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addChildComponent (tiroirVie);
     boutonVie.setTooltip (fr ("Ouvre le détail de Vie : silences, ornements, variations tonales et rythmiques, vélocité, humain, longueur, évolution, mémoire."));
     boutonVie.onClick = [this] { ouvrirTiroir (tiroir == 1 ? 0 : 1); };
-    addAndMakeVisible (boutonVie);
+    boutonVie.setButtonText (fr ("Vie en détail…"));
+    tiroirAvance.note = fr ("Les réglages qui changent moins souvent.");
+    addChildComponent (tiroirAvance);
 
     // Grille : suit Cosmogony ou autonome, son tiroir
     remplir (grilleSource, "grille_source");
@@ -1039,7 +1394,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Lire la taille gardee AVANT setResizeLimits (docs/PIEGES.md).
     const int width = processor.editorWidth.load(), height = processor.editorHeight.load();
     setResizable (true, true);
-    setResizeLimits (760, 640, 2000, 1400); // 0.8 : la grille garde de la place au-dessus des onglets
+    setResizeLimits (900, 720, 2200, 1500); // 0.10 : tuiles, vignettes et barre Decider autour de la grille
     setSize (width, height);
     setWantsKeyboardFocus (true); // 21/12 : Ctrl+Z / Ctrl+Y
     visuel.nouvelOrdre = [this] { return ++ordreCompteur; };
@@ -1113,8 +1468,8 @@ void PluginEditor::majRole()
         return;
     roleCellules = r;
     static const std::vector<std::vector<const char*>> parRole {
-        { "subdivision", "glide", "kick" },                                                         // sub
-        { "subdivision", "approche", "glide", "kick" },                                             // basse
+        { "subdivision", "glide" },                                                         // sub
+        { "subdivision", "approche", "glide" },                                             // basse
         { "nappe_voix", "nappe_ouverture", "nappe_place" },                                         // drone
         { "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place" },                          // pad
         { "acc_sons", "acc_basse" },                                                                // accords
@@ -1122,7 +1477,7 @@ void PluginEditor::majRole()
         { "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "mel_passage", "mel_liees", "glide" }, // lead
         { "contre_place", "contre_contraire", "mel_forme", "mel_ambitus", "mel_ornements", "glide" }, // contrechant
         { "acid_silences", "acid_slides", "acid_accents", "acid_longueur", "cc_a" },                // acid
-        { "perc_couleur", "perc_evite", "kick", "cc_a", "cc_b" },                                   // percs synthe
+        { "perc_couleur", "perc_evite", "cc_a", "cc_b" },                                   // percs synthe
         { "rarete", "cc_a" },                                                                       // ear candy
         { "trans_fins", "cc_a" }                                                                    // transitions
     };
@@ -1131,7 +1486,8 @@ void PluginEditor::majRole()
         if (auto* c = cellule (id))
             visiblesRole.push_back (c);
     for (auto& c : cellulesRole)
-        c->setVisible (page == 0 && std::find (visiblesRole.begin(), visiblesRole.end(), c.get()) != visiblesRole.end());
+        c->setVisible (std::find (visiblesRole.begin(), visiblesRole.end(), c.get()) != visiblesRole.end());
+    tiroirAvance.resized();
     resized();
 }
 
@@ -1148,11 +1504,19 @@ void PluginEditor::placerCellules (juce::Rectangle<int> zone, const std::vector<
 void PluginEditor::ouvrirTiroir (int t)
 {
     tiroir = t;
-    tiroirVie.setVisible (t == 1 && page == 0);
-    tiroirGrille.setVisible (t == 2 && page == 0);
+    tiroirVie.setVisible (t == 1);
+    tiroirGrille.setVisible (t == 2);
+    tiroirAvance.setVisible (t == 3);
     boutonVie.setToggleState (t == 1, juce::dontSendNotification);
     boutonGrille.setToggleState (t == 2, juce::dontSendNotification);
+    boutonAvance.setToggleState (t == 3 || t == 1, juce::dontSendNotification);
     resized();
+}
+
+void PluginEditor::majOutils()
+{
+    for (int k = 0; k < 3; ++k)
+        outils[(size_t) k].setToggleState ((int) visuel.outil == k, juce::dontSendNotification);
 }
 
 void PluginEditor::majCases()
@@ -1247,6 +1611,8 @@ bool PluginEditor::refaire()
 
 bool PluginEditor::keyPressed (const juce::KeyPress& k)
 {
+    if (visuel.touche (k)) // 0.10 : outils et copier/coller de la grille
+        return true;
     const auto mods = k.getModifiers();
     if (! mods.isCommandDown())
         return false;
@@ -1261,9 +1627,9 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
 void PluginEditor::menuReglages()
 {
     juce::PopupMenu mr, taille;
-    static const int pourcents[] = { 75, 100, 125, 150 };
+    static const int pourcents[] = { 90, 100, 125, 150 };
     for (int i = 0; i < 4; ++i)
-        taille.addItem (10 + i, juce::String (pourcents[i]) + " %", true, std::abs (getWidth() - 1000 * pourcents[i] / 100) < 4);
+        taille.addItem (10 + i, juce::String (pourcents[i]) + " %", true, std::abs (getWidth() - 1080 * pourcents[i] / 100) < 4);
     mr.addSubMenu (fr ("Taille de la fenêtre"), taille);
     mr.addItem (1, fr ("Sortie et réglages du VST (canaux, bus, freeze, écoute)"), true, page == 1);
     juce::Component::SafePointer<PluginEditor> moi (this);
@@ -1271,7 +1637,7 @@ void PluginEditor::menuReglages()
         if (moi == nullptr)
             return;
         if (r >= 10 && r < 14)
-            moi->setSize (1000 * pourcents[r - 10] / 100, 760 * pourcents[r - 10] / 100);
+            moi->setSize (1080 * pourcents[r - 10] / 100, 860 * pourcents[r - 10] / 100);
         else if (r == 1)
             moi->montrerPage (moi->page == 1 ? 0 : 1);
     });
@@ -1298,28 +1664,38 @@ void PluginEditor::montrerPage (int p)
     reglagesB.setToggleState (page == 1, juce::dontSendNotification);
     ongletMemoires.setToggleState (page == 2, juce::dontSendNotification);
     ongletCourbes.setToggleState (page == 3, juce::dontSendNotification);
+    ongletInteractions.setToggleState (page == 4, juce::dontSendNotification);
     visuel.setVisible (true); // 0.8 (Zomban) : la grille reste visible sur toutes les pages
     for (int c = 0; c < (int) lignes.size(); ++c)
         lignes[(size_t) c]->setVisible (page == 3 && c < processor.courbesVisibles.load());
     plusCourbe.setVisible (page == 3);
     moinsCourbe.setVisible (page == 3);
     for (auto& b : des)
-        b.setVisible (page == 0);
+        b.setVisible (false); // 0.10 : Varier et sa cible remplacent les 5 des
     for (juce::Component* c : std::initializer_list<juce::Component*> { &galaxie, &garderIci, &effacer, &pc, &sel, &pcMsb, &pcLsb, &pcProg, &selCc, &selVal })
         c->setVisible (page == 2);
     for (auto& b : cases)
         b.setVisible (page == 2);
     for (auto& b : patternsB)
         b.setVisible (page == 2);
-    resized();
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &role, &jeu, &moteur, &style, &energieSource, &quantif, &boutonVie,
-                                                                         &vie, &octave, &energieFixe, &regenerer, &muter, &revenir, &garder, &freeze })
+    // 0.10 : role et jeu passent en tuiles et vignettes ; moteur, style et source de l'energie dans Avance ; Revenir dans la bande Avant
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &role, &jeu, &moteur, &style, &energieSource, &revenir, &regenerer })
+        c->setVisible (false);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &vie, &octave, &energieFixe, &claveK })
+        c->setVisible (false); // 0.11 : les deux pads XY les remplacent (attaches gardees)
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &padEnergieVie, &padRegistreClave, &boutonAvance })
         c->setVisible (page == 0);
+    for (auto& cv : cellulesVie)
+        cv->setVisible (page == 0);
+    for (auto& l : interactions)
+        l->setVisible (page == 4);
+    interactionsUsine.setVisible (page == 4);
     roleCellules = -1;
     majRole();
-    ouvrirTiroir (page == 0 ? tiroir : 0);
     for (juce::Component* c : std::initializer_list<juce::Component*> { &canal, &canalCmd, &bus, &freezeMesures, &ecoute })
         c->setVisible (page == 1);
+    majOutils();
+    resized();
     repaint();
 }
 
@@ -1344,6 +1720,8 @@ void PluginEditor::majLienBiocycles()
 
 void PluginEditor::timerCallback()
 {
+    padEnergieVie.suivre();
+    padRegistreClave.suivre();
     noterHistorique();
     if (const bool pm = processor.phraseImposee(); pm != phraseMain)
     {
@@ -1353,6 +1731,12 @@ void PluginEditor::timerCallback()
     majLienBiocycles();
     remplirJeux();
     majRole();
+    tuiles.suivre();
+    galerie.suivre();
+    avant.suivre();
+    if (page == 4)
+        for (auto& l : interactions)
+            l->suivre();
     {
         const auto t = processor.pianoGamme.load() ? fr ("Gamme") : fr ("Chromatique");
         if (boutonGamme.getButtonText() != t)
@@ -1388,13 +1772,20 @@ void PluginEditor::timerCallback()
 }
 
 static int hauteurBas() { return 18 + 3 * (m::row + 8) + 2 * (Cellule::hauteur + 6) + m::row + 2 * m::gap + 4; }
-// 0.8 : hauteur du cadre de la page, sous les onglets (la grille prend le reste au-dessus)
+// 0.10 : hauteur du cadre de la page, en bas (la grille prend le reste au-dessus)
 static int hauteurPage (int page, int courbes)
 {
     if (page == 3)
-        return 18 + courbes * 40 + m::gap + m::row + 2 * m::gap;
-    return hauteurBas();
+        return juce::jmax (150, 18 + courbes * 40 + m::gap + m::row + 2 * m::gap);
+    if (page == 2)
+        return hauteurBas();
+    if (page == 4)
+        return 18 + 22 + 6 * LigneInteraction::hauteur + 8 + m::row + 2 * m::gap;
+    if (page == 0)
+        return 18 + 10 + 2 * (Cellule::hauteur + 18) + 22 + 2 * m::gap; // 0.11 : pads XY + Vie en entier
+    return 18 + 14 + m::knobHeight + 2 * m::gap; // Sortie
 }
+static constexpr int largeurOnglets = 150;
 
 void PluginEditor::paint (juce::Graphics& g)
 {
@@ -1404,38 +1795,62 @@ void PluginEditor::paint (juce::Graphics& g)
         name = name.substring (5);
     auto area = droz::ui::drawHeader (g, getLocalBounds(), name, JucePlugin_VersionString);
     droz::ui::drawFooter (g, area, pied);
-    if (! aideEdition.isEmpty())
+    if (! aideEdition.isEmpty() && phraseMain)
     {
-        g.setColour (droz::ui::colours::dim);
+        g.setColour (c::accent);
         g.setFont (droz::ui::body (11.5f));
-        if (phraseMain)
-        {
-            g.setColour (c::accent);
-            g.drawFittedText (fr ("Partie imposée (éditée ou chargée) : Vie et énergie la font encore bouger · Régénérer revient au moteur · Ctrl+Z annule"),
-                              aideEdition, juce::Justification::centredLeft, 2, 0.8f);
-        }
-        else
-            g.drawFittedText (fr ("Grille : clic = poser une note · glisser = déplacer · bord droit = longueur · double-clic ou clic droit = effacer"),
-                              aideEdition, juce::Justification::centredLeft, 2, 0.8f);
+        g.drawFittedText (fr ("Partie imposée (éditée ou chargée) · Varier > Nouvelle idée revient au moteur · Ctrl+Z annule"),
+                          aideEdition, juce::Justification::centredLeft, 2, 0.8f);
     }
+    g.setColour (c::dim);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText (droz::ui::upper (fr ("1 · Qu'est-ce qui joue")), zoneQuoi, juce::Justification::centredLeft);
+    g.drawText (droz::ui::upper (fr ("Avant")), zoneAvant, juce::Justification::centredRight);
 
-    // Cadres de la page
+    // Cadre de la page
     area.removeFromBottom (m::footer);
+    auto bas = area.reduced (m::margin).removeFromBottom (hauteurPage (page, processor.courbesVisibles.load()));
+    bas.removeFromRight (largeurOnglets + m::gap);
     if (page == 3)
+        droz::ui::drawPanel (g, bas, fr ("Courbes CC (dose = macro)"));
+    else if (page == 0)
     {
-        droz::ui::drawPanel (g, area.reduced (m::margin).removeFromBottom (hauteurPage (3, processor.courbesVisibles.load())), fr ("Courbes CC (dose = macro)"));
-        return;
-    }
-    auto bas = area.reduced (m::margin).removeFromBottom (hauteurBas());
-    if (page == 0)
-    {
-        auto gauche = bas.removeFromLeft (bas.getWidth() * 3 / 5);
-        bas.removeFromLeft (m::gap);
-        droz::ui::drawPanel (g, gauche, fr ("Idée"));
-        droz::ui::drawPanel (g, bas, fr ("Vie et énergie"));
-        g.setColour (droz::ui::colours::dim);
-        g.setFont (droz::ui::caps (9.0f));
-        g.drawText (fr ("Varier"), varierZone, juce::Justification::centredLeft);
+        droz::ui::drawPanel (g, bas, fr ("2 · Quel caractère"));
+        static const char* titres[3] = { "Vie · les notes", "Vie · le toucher", "Vie · dans le temps" };
+        static const char* resumes[9] = { "des notes se taisent", "petites notes juste avant", "une note voisine, une octave", "en avance, en retard, doublée",
+                                          "les forces bougent", "décalages de quelques ms", "notes plus courtes ou liées",
+                                          "A A B A : un tour varie plus", "les variations reviennent" };
+        for (int gI = 0; gI < 3; ++gI)
+        {
+            const auto zt = zonesVie[(size_t) gI];
+            if (zt.isEmpty())
+                continue;
+            g.setColour (c::accent);
+            g.setFont (droz::ui::caps (9.0f));
+            g.drawText (droz::ui::upper (fr (titres[gI])), zt, juce::Justification::centredLeft);
+            g.setColour (c::line);
+            g.fillRect (zt.getX(), zt.getBottom() - 2, zt.getWidth(), 1);
+        }
+        g.setFont (droz::ui::body (11.0f));
+        g.setColour (c::dim);
+        for (size_t i = 0; i < cellulesVie.size() && i < 9; ++i)
+        {
+            const auto b = cellulesVie[i]->getBounds();
+            if (cellulesVie[i]->isVisible())
+                g.drawFittedText (fr (resumes[i]), b.getX(), b.getBottom() + 1, b.getWidth(), 15, juce::Justification::centredLeft, 1, 0.85f);
+        }
+        if (! zoneResumeAvance.isEmpty())
+        {
+            juce::StringArray noms { "moteur", "style", fr ("énergie") };
+            const int r = (int) processor.apvts.getRawParameterValue ("role")->load();
+            juce::ignoreUnused (r);
+            for (auto* c : visiblesRole)
+                if (auto* prm = processor.apvts.getParameter (c->id))
+                    noms.add (prm->getName (40).toLowerCase());
+            g.setColour (c::dim);
+            g.setFont (droz::ui::body (12.0f));
+            g.drawFittedText (noms.joinIntoString (", "), zoneResumeAvance, juce::Justification::topLeft, 3, 0.85f);
+        }
     }
     else if (page == 2)
     {
@@ -1450,10 +1865,21 @@ void PluginEditor::paint (juce::Graphics& g)
             g.drawText (fr ("Patterns · clic vide = ranger, plein = jouer, Alt = vider"), zonePatterns.removeFromTop (16), juce::Justification::centredLeft);
         }
     }
-    else
+    else if (page == 4)
     {
-        droz::ui::drawPanel (g, bas, fr ("Sortie MIDI"));
+        droz::ui::drawPanel (g, bas, fr ("Interactions"));
+        auto z = bas.reduced (m::gap);
+        z.removeFromTop (18);
+        juce::String nomRole;
+        if (auto* ch = dynamic_cast<juce::AudioParameterChoice*> (processor.apvts.getParameter ("role")))
+            nomRole = ch->getCurrentChoiceName().toLowerCase();
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (12.5f));
+        g.drawFittedText (fr ("Ce que la partie (") + nomRole + fr (") fait face aux autres pistes. Suit : joue avec leurs coups. Évite : leur laisse la place."),
+                          z.removeFromTop (20), juce::Justification::centredLeft, 1, 0.8f);
     }
+    else
+        droz::ui::drawPanel (g, bas, fr ("Sortie MIDI"));
 }
 
 void PluginEditor::resized()
@@ -1470,8 +1896,7 @@ void PluginEditor::resized()
     area.removeFromBottom (m::footer);
     area = area.reduced (m::margin);
 
-    // 0.8 (Zomban) : en haut, les reglages de la grille ; la grille au milieu, toujours visible, prend la place qui
-    // reste ; les onglets EN BAS, juste au-dessus de la page.
+    // 0.10 (maquette « chemin créatif ») : de haut en bas, la ligne d'outils, les roles, les jeux, la grille, Decider, la page.
     auto haut = area.removeFromTop (m::row);
     voyant.setBounds (haut.removeFromRight (60));
     haut.removeFromRight (4);
@@ -1484,7 +1909,7 @@ void PluginEditor::resized()
     }
     {
         const int place = haut.getWidth() - 8;
-        const int wg = juce::jmin (100, place / 5), ws = juce::jmin (170, place / 3);
+        const int wg = juce::jmin (100, place / 6), ws = juce::jmin (170, place / 4);
         boutonGamme.setBounds (haut.removeFromRight (wg));
         haut.removeFromRight (8);
         boutonGrille.setBounds (haut.removeFromRight (wg));
@@ -1493,28 +1918,64 @@ void PluginEditor::resized()
         haut.removeFromRight (m::gap);
         biblioB.setBounds (haut.removeFromLeft (juce::jmin (130, haut.getWidth())));
         haut.removeFromLeft (m::gap);
-        aideEdition = haut; // une ligne d'aide pour editer la grille
-    }
-    area.removeFromTop (m::gap);
-
-    auto bas = area.removeFromBottom (hauteurPage (page, processor.courbesVisibles.load()));
-    area.removeFromBottom (m::gap);
-    auto onglets = area.removeFromBottom (m::row);
-    area.removeFromBottom (6);
-    {
-        const int wo = juce::jmin (130, onglets.getWidth() / 6);
-        ongletJeu.setBounds (onglets.removeFromLeft (wo));
-        onglets.removeFromLeft (4);
-        if (ongletCourbes.isVisible()) // 0.5 : cache quand un Biocycles lie fait les courbes
+        const int wOutil = juce::jmin (136, (haut.getWidth() - 12) / 4);
+        for (auto& b : outils)
         {
-            ongletCourbes.setBounds (onglets.removeFromLeft (wo));
-            onglets.removeFromLeft (4);
+            b.setBounds (haut.removeFromLeft (wOutil));
+            haut.removeFromLeft (4);
         }
-        ongletMemoires.setBounds (onglets.removeFromLeft (wo));
+        haut.removeFromLeft (m::gap - 4);
+        aideEdition = haut;
     }
+    area.removeFromTop (8);
+    zoneQuoi = area.removeFromTop (14);
+    area.removeFromTop (4);
+    tuiles.setBounds (area.removeFromTop (46));
+    area.removeFromTop (8);
+    galerie.setBounds (area.removeFromTop (18 + 6 + 54));
+    area.removeFromTop (10);
+
+    // La page en bas, ses onglets a droite (en colonne, comme la maquette)
+    auto bas = area.removeFromBottom (hauteurPage (page, processor.courbesVisibles.load()));
+    area.removeFromBottom (10);
+    {
+        auto col = bas.removeFromRight (largeurOnglets);
+        bas.removeFromRight (m::gap);
+        const int ho = juce::jmin (32, (col.getHeight() - 3 * 6) / 4);
+        for (auto* o : { &ongletJeu, &ongletCourbes, &ongletMemoires, &ongletInteractions })
+        {
+            if (! o->isVisible())
+                continue; // Courbes : cache quand un Biocycles lie fait les courbes
+            o->setBounds (col.removeFromTop (ho));
+            col.removeFromTop (6);
+        }
+    }
+
+    // Decider : Varier et sa cible, Muter, Garder, Freeze, la quantification, les idees d'avant
+    {
+        auto d = area.removeFromBottom (36);
+        area.removeFromBottom (10);
+        varier.setBounds (d.removeFromLeft (150));
+        d.removeFromLeft (6);
+        cibleVarier.setBounds (d.removeFromLeft (130).withSizeKeepingCentre (130, m::row + 4));
+        d.removeFromLeft (8);
+        const int wb = juce::jmin (100, juce::jmax (70, d.getWidth() / 9));
+        for (juce::Component* b : std::initializer_list<juce::Component*> { &muter, &garder, &freeze })
+        {
+            b->setBounds (d.removeFromLeft (wb));
+            d.removeFromLeft (6);
+        }
+        quantif.setBounds (d.removeFromLeft (120).withSizeKeepingCentre (120, m::row + 4));
+        d.removeFromLeft (8);
+        zoneAvant = d.removeFromLeft (52);
+        d.removeFromLeft (8);
+        avant.setBounds (d);
+    }
+
     visuel.setBounds (area);
-    tiroirVie.setBounds (area.reduced (m::gap).withTrimmedTop (22));
-    tiroirGrille.setBounds (area.reduced (m::gap).withTrimmedTop (22));
+    tiroirVie.setBounds (area.reduced (m::gap));
+    tiroirGrille.setBounds (area.reduced (m::gap));
+    tiroirAvance.setBounds (area.reduced (m::gap));
 
     if (page == 3)
     {
@@ -1532,59 +1993,43 @@ void PluginEditor::resized()
 
     if (page == 0)
     {
-        auto gauche = bas.removeFromLeft (bas.getWidth() * 3 / 5).reduced (m::gap);
-        bas.removeFromLeft (m::gap);
-        auto droite = bas.reduced (m::gap);
-        gauche.removeFromTop (18);
-        droite.removeFromTop (18);
-
-        // Idee : 4 menus en 2 rangees, puis les gestes
-        auto r1 = gauche.removeFromTop (m::row);
-        const int w = (r1.getWidth() - m::gap) / 2;
-        role.setBounds (r1.removeFromLeft (w));
-        r1.removeFromLeft (m::gap);
-        jeu.setBounds (r1);
-        gauche.removeFromTop (8);
-        auto r2 = gauche.removeFromTop (m::row);
-        moteur.setBounds (r2.removeFromLeft (w));
-        r2.removeFromLeft (m::gap);
-        style.setBounds (r2);
-        gauche.removeFromTop (8);
-        // 0.8 (Zomban : « trop fouillis ») : les reglages du role, puis une rangee « varier » (les des), puis les gestes
-        // avec Quand (la quantification des changements) en tete
-        gauche.removeFromTop (8);
-        placerCellules (gauche.removeFromTop (2 * Cellule::hauteur + 6), visiblesRole, 4);
-        auto gestes = gauche.removeFromBottom (m::row);
-        gauche.removeFromBottom (8);
-        auto r3 = gauche.removeFromBottom (m::row);
-        varierZone = r3.removeFromLeft (64);
-        const int wd = (r3.getWidth() - 4 * 4) / 5;
-        for (auto& b : des)
+        auto z = bas.reduced (m::gap);
+        boutonAvance.setBounds (z.removeFromTop (18).removeFromRight (110).withSizeKeepingCentre (110, 20));
+        z.removeFromTop (10);
+        // Deux pads XY carres-ish a gauche, la Vie en trois groupes a droite
+        const int cote = juce::jmin (z.getHeight(), 190);
+        padEnergieVie.setBounds (z.removeFromLeft (cote + 20).withHeight (cote));
+        z.removeFromLeft (m::gap);
+        padRegistreClave.setBounds (z.removeFromLeft (cote + 20).withHeight (cote));
+        z.removeFromLeft (m::gap * 2);
+        static const int groupes[3][2] = { { 0, 4 }, { 4, 3 }, { 7, 2 } }; // notes, toucher, plusieurs tours
+        static const int poids[3] = { 2, 2, 1 };
+        const int large = z.getWidth() - 2 * m::gap;
+        for (int gI = 0; gI < 3; ++gI)
         {
-            b.setBounds (r3.removeFromLeft (wd));
-            r3.removeFromLeft (4);
+            auto colonne = z.removeFromLeft (gI == 2 ? z.getWidth() : large * poids[gI] / 5);
+            z.removeFromLeft (m::gap);
+            zonesVie[(size_t) gI] = colonne.removeFromTop (18);
+            colonne.removeFromTop (4);
+            const int cols = gI == 2 ? 1 : 2;
+            const int w = (colonne.getWidth() - (cols - 1) * 8) / cols;
+            for (int k = 0; k < groupes[gI][1]; ++k)
+            {
+                const size_t idx = (size_t) (groupes[gI][0] + k);
+                if (idx < cellulesVie.size())
+                    cellulesVie[idx]->setBounds (colonne.getX() + (k % cols) * (w + 8), colonne.getY() + (k / cols) * (Cellule::hauteur + 18), w, Cellule::hauteur);
+            }
         }
-        quantif.setBounds (gestes.removeFromLeft (juce::jmin (130, gestes.getWidth() / 6)));
-        gestes.removeFromLeft (m::gap);
-        const int wb = (gestes.getWidth() - 4 * 6) / 5;
-        for (juce::TextButton* b : std::initializer_list<juce::TextButton*> { &regenerer, &muter, &revenir, &garder, &freeze })
-        {
-            b->setBounds (gestes.removeFromLeft (wb));
-            gestes.removeFromLeft (6);
-        }
-
-        // Vie et energie : 3 potards + la source
-        auto knobs = droite.removeFromTop (m::knobHeight);
-        for (auto* k : { &vie, &octave, &energieFixe })
-        {
-            k->setBounds (knobs.removeFromLeft (m::knobWidth));
-            knobs.removeFromLeft (m::gap);
-        }
-        droite.removeFromTop (8);
-        auto rs = droite.removeFromTop (m::row);
-        energieSource.setBounds (rs.removeFromLeft (juce::jmin (200, rs.getWidth() / 2 - 4)));
-        rs.removeFromLeft (8);
-        boutonVie.setBounds (rs.withWidth (juce::jmin (140, rs.getWidth())));
+        zoneResumeAvance = {};
+    }
+    else if (page == 4)
+    {
+        auto z = bas.reduced (m::gap);
+        z.removeFromTop (18 + 22);
+        for (auto& l : interactions)
+            l->setBounds (z.removeFromTop (LigneInteraction::hauteur));
+        z.removeFromTop (8);
+        interactionsUsine.setBounds (z.removeFromTop (m::row).removeFromRight (180));
     }
     else if (page == 2)
     {
@@ -1642,7 +2087,7 @@ void PluginEditor::resized()
     else
     {
         auto z = bas.reduced (m::gap);
-        z.removeFromTop (18);
+        z.removeFromTop (18 + 14);
         auto knobs = z.removeFromTop (m::knobHeight);
         for (auto* k : { &canal, &canalCmd, &bus, &freezeMesures })
         {

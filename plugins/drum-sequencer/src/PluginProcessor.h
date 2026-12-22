@@ -6,10 +6,12 @@
 #include "moteur/Generateur.h"
 #include "moteur/Courbes.h"
 #include "moteur/Drop.h"
+#include "moteur/Interactions.h"
 
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
+#include <droz/clave.h>
 #include <droz/scenes.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
@@ -76,6 +78,7 @@ public:
         minuterieScenes.stopTimer();
         scenesBoson->quitter (instanceBoson);
         pistesBoson.quitter (instanceBoson);
+        clavesBoson.quitter (instanceBoson);
     }
     /** Grille des scenes de Cosmogony : publie les memoires (banques A a P = Galaxies 1 a 16). Fil de l'interface. */
     void publierScenes();
@@ -116,7 +119,18 @@ public:
         des pistes non verrouillees sont effaces (comme dans le prototype). */
     /** Regenerer. groupe -1 = tout ; 0 = kick+snare (pistes 1-4), 1 = hats (5-8), 2 = percus (9-12) : les autres pistes
         gardent exactement ce qu'elles jouent (0.13, Zomban). */
-    void muter (int groupe = -1);
+    void muter (int groupe = -1, uint32_t masque = 0);
+    // 0.22 : par role (de, coupure, solo des tuiles)
+    void muterRole (int role);
+    bool roleMuet (int role) const;
+    bool roleSolo (int role) const;
+    void basculerMuetRole (int role);
+    void basculerSoloRole (int role);
+    // 0.22 : « Avant », les 8 dernieres idees (fil de l'interface)
+    int nbIdees() const noexcept { return (int) idees.size(); }
+    const dds::Instantane& idee (int i) const { return *idees[(size_t) i]; }
+    void rappelerIdee (int i);
+    uint32_t versionIdees = 0;
     /** Charger un style : remet le swing du style et efface les pas ecrits des pistes non verrouillees. */
     void choisirStyle (int rang);
     bool enApplication = false;
@@ -175,6 +189,37 @@ public:
     // 0.16 : nom de la piste du DAW, pour « Qui ecoute » de Cosmogony (Boson)
     void updateTrackProperties (const TrackProperties& proprietes) override;
     void annoncerPiste();
+    // 0.17 (Zomban) : roles des pistes, clave, swing et placement par groupe (gardes par les memoires)
+    int rolePiste (int v) const noexcept { return v >= 0 && v < dds::maxPistes ? editionsUI.role[v] : 0; }
+    int roleEffectif (int v) const;
+    void reglerRole (int v, int role);
+    int claveModele() const noexcept { return editionsUI.claveModele; }
+    int claveDuStyle() const;
+    void reglerClaveModele (int m);
+    int claveDose() const noexcept { return editionsUI.claveDose == 0 ? 50 : editionsUI.claveDose - 1; }
+    void reglerClaveDose (int pourcent);
+    int swingGroupe (int g) const noexcept { return g >= 0 && g < 4 && editionsUI.swingGroupe[g] != 0 ? editionsUI.swingGroupe[g] - 1 : 0; } // 0 = suit le general
+    void reglerSwingGroupe (int g, int pourcent);
+    int placeGroupe (int g) const noexcept { return g >= 0 && g < 4 ? editionsUI.placeGroupe[g] : 0; }
+    void reglerPlaceGroupe (int g, int ms);
+    uint32_t claveJouee() const; // accents de la mesure A, tels que le moteur les suit
+    bool claveSuivie() const noexcept { return claveDeCosmogony; }
+    // 0.22 (Zomban) : onglets Structure (arc et fills au crayon, drop pose) et Interactions (rang, lien, relation, fin de phrase).
+    // Garde dans l'etat du plugin, pas dans les memoires : c'est le morceau, pas le pattern.
+    const dds::Structure& structure() const noexcept { return structureUI; }
+    /** Modifie la structure (fil de l'interface) puis la publie a l'audio. annulable : pousse l'etat dans l'historique. */
+    void modifierStructure (const std::function<void (dds::Structure&)>& f);
+    /** Longueur de l'arc en mesures (0, 8, 16 ou 32). */
+    int longueurArc() const noexcept;
+    /** Pistes du live inscrites dans Boson (hors Drum Sequencer) : noms, pour le menu « Joue avec ». */
+    juce::StringArray pistesDuLive() const;
+    /** Vrai si la piste liee au role (1..5) a ete entendue dans les 2 dernieres secondes. */
+    bool lienEntendu (int role) const noexcept;
+    /** Role effectif (1..6) de chaque piste, et la premiere piste d'un role (-1 = aucune). */
+    int premierePisteDuRole (int role) const;
+    void publierClave(); // fil de l'interface (Synchro)
+    void resoudreLiens(); // 0.22 : noms des pistes liees -> instances Boson (fil de l'interface, Synchro)
+    std::atomic<bool> suitClaveCosmogony { true };
     /** Pistes libres (12 a 15), hors styles : dessinees a la main ou tirees au de. */
     void ajouterPiste();
     void retirerPiste (int v);
@@ -373,7 +418,12 @@ private:
 
     // Fil de l'interface
     dds::Editions editionsUI {};
+    dds::Structure structureUI {};
     droz::boson::Pistes pistesBoson;
+    droz::boson::Claves clavesBoson; // 0.17
+    droz::boson::CaseClave* maCaseClave = nullptr;
+    bool claveDeCosmogony = false;
+    juce::uint32 claveVueMs = 0;
     std::unique_ptr<droz::boson::Scenes> scenesBoson = std::make_unique<droz::boson::Scenes>();
     struct Minuterie : juce::Timer
     {
@@ -386,11 +436,21 @@ private:
     juce::uint32 pisteAnnonceeMs = 0;
     uint32_t versionUI = 1;
     std::vector<dds::Instantane> annulations, retablissements;
+    std::vector<std::unique_ptr<dds::Instantane>> idees;
+    void noterIdee();
     std::array<Memoire, nbMemoires> memoires {};
 
     // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
     juce::SpinLock verrouPartage;
     dds::Editions editionsPartagees {};
+    dds::Structure structurePartagee {};
+    // 0.22 : pistes liees aux roles (instance Boson, 24 bits) et ce qu'elles ont joue (attaques par pas, mesure d'avant)
+    std::array<std::atomic<uint32_t>, 5> lienInstance {};
+    std::array<std::atomic<uint32_t>, 5> lienVuMs {};
+    std::array<std::atomic<uint64_t>, 32> instancesVues {};
+public:
+    std::atomic<float> padRollX { -1.0f }, padRollY { 0.5f }; // 0.22 : pad Rolls (fil de l'interface -> audio)
+private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
     dds::Instantane attentePartagee {};
     std::atomic<uint32_t> versionAttente { 0 };
@@ -405,6 +465,13 @@ private:
     std::vector<dds::DescFill> historiqueFills;
     int positionHistorique = -1, dernierFillLu = -1;
 
+    struct MasqueLien
+    {
+        int64_t bar = -1, barPrec = -1;
+        uint64_t m = 0, prec = 0;
+        uint64_t pour (int64_t b) const noexcept { return bar == b - 1 ? m : (barPrec == b - 1 ? prec : 0); }
+    };
+    std::array<MasqueLien, 5> masquesLiens {};
     // Fil audio : le pattern qui joue (jeu), celui d'avant une bascule (avant) et celui qui attend (prochain).
     struct Jeu
     {
@@ -415,6 +482,9 @@ private:
         dds::Motif a, b;
         dds::CacheArc arc; // motifs deplaces par l'arc, calcules a la demande
         dds::Evolution evo; // evolution cycle apres cycle (0.9)
+        dds::Structure st;  // 0.22 : structure dessinee et interactions (copie de l'interface)
+        const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
+        float rollX = -1.0f, rollY = 0.5f;  // 0.22 : pad Rolls tenu (x = vitesse, y = montee de velocite), -1 = relache
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires
@@ -453,6 +523,11 @@ private:
                 p->synchroniser();
                 if (juce::Time::getMillisecondCounter() - p->pisteAnnonceeMs > 5000)
                     p->annoncerPiste();
+                if (juce::Time::getMillisecondCounter() - p->claveVueMs > 400)
+                {
+                    p->publierClave();
+                    p->resoudreLiens();
+                }
             }
         }
     } synchro;

@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Diagnostic.h"
 #include "Presets.h"
 
 namespace
@@ -1061,6 +1062,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p)
 {
+    diagnostic::battement(); // 0.14.4 : un blocage pendant la construction se voit aussi
+
     PluginProcessor::journalLien (juce::String ("fenetre : ouverture") + (p.orbiterLie.load() ? " (Orbiter lie)" : ""));
     setWantsKeyboardFocus (true);
     vue.setInsectes (false);
@@ -1837,6 +1840,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
 PluginEditor::~PluginEditor()
 {
+    diagnostic::interfaceFermee();
     stopTimer();
     setLookAndFeel (nullptr);
 }
@@ -2773,6 +2777,7 @@ void PluginEditor::majEvolution (bool forcer)
 //== Minuteur ====================================================================
 void PluginEditor::timerCallback()
 {
+    diagnostic::battement();
     {
         // 0.11 : voyant Boson. Cosmogony la, et ce que Biocycles en fait.
         const bool la = processor.cosmogonyPresent.load();
@@ -2823,7 +2828,8 @@ void PluginEditor::timerCallback()
     }
     suivreTuto();
     {
-        const double temps = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        // 0.14.5 : un temps d'animation qui reste petit (une heure, puis il recommence), quel que soit l'age du PC
+        const double temps = std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.001, 3600.0);
         emblemeEco.type = juce::roundToInt (processor.apvts.getRawParameterValue ("eco_type")->load());
         emblemeCycle.valeur = processor.apvts.getRawParameterValue ("eco_cycle")->load();
         emblemeVie.valeur = processor.apvts.getRawParameterValue ("eco_vie")->load() * 0.01f;
@@ -3337,7 +3343,7 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
     if (specimensVisibles)
     {
         const int typeEco = juce::roundToInt (processor.apvts.getRawParameterValue ("eco_type")->load());
-        const auto horloge = static_cast<float> (juce::Time::getMillisecondCounterHiRes() * 0.001);
+        const auto horloge = static_cast<float> (std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.001, 3600.0)); // 0.14.5
         // Liens : ressort (fil elastique entre voisines), proie-predateur (la predatrice vise sa proie).
         for (int t = 1; t < nb; ++t)
         {
