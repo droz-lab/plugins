@@ -5,6 +5,7 @@
 #include <droz/boson.h>
 #include <droz/pistes.h>
 #include <droz/scenes.h>
+#include "Diagnostic.h"
 #include <droz/liens.h>
 #include <droz/mappeur.h>
 
@@ -375,6 +376,7 @@ private:
         droz::boson::Pistes zone;
         uint64_t instance;
     } nomPiste { instanceBoson };
+    diagnostic::Gardien gardienDiagnostic; // 0.14.4 : journal du plantage chez Zomban (Windows)
     // Grille des scenes de Cosmogony (21/12) : les memoires publiees chaque seconde (minuteur). Liberees a la destruction.
     struct ScenesPubliees
     {

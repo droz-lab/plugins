@@ -220,6 +220,19 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   a 4000 points, 12000 points au plus par courbe, horloge commune remise a 0 si elle devient non finie. Le lien avec
   Orbiter n'etait pas en cause (il reste eteint par defaut depuis la 0.14.2).
 
+- 22/12 : la 0.14.3 plante encore chez Zomban, meme decalage (0x144285, juce::Path::lineTo, code 0xc000041d). Un
+  Biocycles NEUF (et un Biocycles FX) plante dans un projet vide, sans ouvrir ni jouer, processeur a 100 % : la cause
+  n'est donc ni l'etat d'un projet ni le grand visuel seul. La CI Windows (tests, pluginval) passe. 0.14.4 = journal de
+  diagnostic (src/Diagnostic.cpp, Windows seulement) : a un plantage dans le module, et quand le fil de l'interface ne
+  bat plus depuis 4 s, la pile (module + decalage) va dans Documents/Droz/Journal/plantage.txt. Les decalages se lisent
+  en desassemblant le .vst3 de la release courbes-v0.14.4 (objdump), cf. memoire du projet.
+- 22/12 : CAUSE TROUVEE grace au journal de la 0.14.4 (interface bloquee, pile -> juce::Path::addCentredArc appele
+  par l'embleme Cycle). L'angle de l'embleme valait t x vitesse x 2 pi avec t = secondes depuis le demarrage du PC
+  (getMillisecondCounterHiRes). Apres quelques jours sans redemarrer, cet angle en float est si grand qu'y ajouter le pas
+  de 0,05 d'addCentredArc ne le change plus : boucle sans fin, processeur a 100 %, chemin qui epuise la memoire. La CI
+  (machines neuves) ne pouvait pas le voir. 0.14.5 : angle ramene dans un tour (fmod en double), temps d'animation
+  modulo une heure partout. Le journal (Diagnostic.cpp) reste en place : a retirer quand Zomban confirme.
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.

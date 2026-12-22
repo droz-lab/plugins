@@ -38,7 +38,8 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
   de tonalité ou de mode la ré-réalise sur les nouveaux accords au plus court, sans la recomposer.
 - Vie : variation par tour (part réglable), évolution fonction du numéro de cycle (déterministe), fantômes,
   passages, silences, ornements. Trajectoire : l'énergie du bus en 5 paliers (densité, octave, voix, vélocité,
-  ouverture des CC) et un comportement par rôle pour montée, respiration et impact.
+  ouverture des CC) et un comportement par rôle pour montée, respiration et impact. La respiration est un silence joué à la
+  note près, juste avant l'impact (drone et ear candy continuent) ; la table de l'impact bascule pile sur l'impact (0.10.1).
 - Table publiée sous `juce::SpinLock`, le fil audio fait `ScopedTryLock` et garde l'ancienne ; bascule à la
   quantification (temps, mesure, fin de grille). Base `savoir/` de Compost chargée une fois par processus.
 - Rôles de la 0.5 (moteurs de libs/droz_gen, demande de Zomban du 20/12) :
@@ -84,6 +85,55 @@ Régénérer revient au moteur ; un texte orange au-dessus de la grille dit qu'u
 rangés par familles dans le menu (Posées, Électro, Doubles croches, Groove, Du monde, Arpégées) ; cadre Idée : rôle et
 jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Quand (`quantif`) en tête.
 
+0.10 (Zomban, 22/12, maquette « chemin créatif ») : la façade se lit de haut en bas.
+- En haut : Bibliothèque, les outils de la grille (Sélection, Crayon, Gomme), source de la grille, Grille, Gamme,
+  engrenage (taille 90, 100, 125, 150 % de 1080 × 860).
+- « 1 · Qu'est-ce qui joue » : les 12 rôles en tuiles dessinées (clic = `role`), puis les jeux du rôle en vignettes qui
+  montrent leur motif (calculé par l'atelier sur la grille du moment), rangés par familles pour la basse ; flèches
+  quand ils ne tiennent pas sur une ligne (clic = `jeu`).
+- La grille au centre (rouleau), toujours visible.
+- Décider : Varier (dé) et sa cible (Tout = grande variation ; Rythme, Hauteurs, Timbre, Vie = petite dose, Maj + clic
+  grande ; Nouvelle idée = Régénérer), Muter, Garder, Freeze, la quantification, puis « Avant » : les 8 dernières idées
+  en vignettes, la plus récente à droite ; un clic y revient (les plus récentes partent). Revenir (note 50) marche
+  toujours.
+- En bas, la page et ses onglets en colonne à droite : Jeu, Courbes, Mémoires, Interactions. Page Jeu = « 2 · Quel
+  caractère » : Énergie (`energie_fixe`), Vie, Registre (`octave`), Clave (`clave`), bouton Avancé : un tiroir sur la
+  grille avec moteur, style, source de l'énergie, les réglages du rôle et « Vie en détail ».
+- Outils de la grille : Sélection (V) choisit des notes (Ctrl + clic en ajoute), les déplace ensemble, Suppr les efface,
+  Ctrl+A choisit tout ; Crayon (B) pose une note et la tire en longueur ; Gomme (E) efface au clic ou en glissant.
+  Alt + glisser haut/bas sur une note : sa force (toutes les notes choisies si elle en fait partie). Les notes sont
+  dessinées plus ou moins opaques selon leur force. Ctrl+C / Ctrl+V : copier / coller la mesure sous la souris par le
+  presse-papiers (texte « DROZ-ORBITER-MESURE 1 »), donc aussi d'un Orbiter à un autre ; la mesure collée remplace
+  celle d'arrivée.
+- Correction : la grille montre la table qui JOUE (avant, elle montrait parfois déjà le tour suivant, d'où un décalage
+  entre ce qu'on voyait et ce qu'on entendait au changement d'idée).
+
+0.11 (Zomban, 22/12) :
+- Outils de la grille aussi sur les touches 1, 2, 3 (comme Bitwig), V, B, E restent ; les boutons portent leur numéro.
+- La force (vélocité) de chaque note est écrite dans la note, comme l'ancien DS (au-dessus quand la note est trop basse).
+- Page Jeu : deux pads XY à la place des quatre potards : Énergie (gauche-droite) / Vie (bas-haut), Registre / Clave.
+  Double-clic : valeurs d'usine. Les valeurs sont écrites dans le pad.
+- La Vie s'affiche en entier dans la page Jeu, en trois groupes (les notes, le toucher, dans le temps), plus de tiroir.
+  Avancé garde moteur, style, source de l'énergie et réglages du rôle.
+- Interactions sans dose : Ignore / Suit / Évite suffit (les paramètres `*_dose` restent pour les projets, sans effet,
+  sauf `kick_dose` à 100 % qui garde l'écriture d'avant pour sub, basse et percs).
+
+Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite (la dose
+de 0.10 est retirée en 0.11).
+
+- `kick` (Ignore, Suit, Évite ; Ignore) et `kick_dose` (100 %) : les frappes de kick du DS (35-36)
+- `snare` (Ignore) et `snare_dose` (60 %) : les frappes de snare du DS (37-40)
+- `hats` (Ignore) et `hats_dose` (60 %) : les hats du DS (42, 44, 46 ; DS à partir de sa version qui les publie)
+- `clave_rel` (Suit) et `clave` (50 %, aussi le potard Clave de la page Jeu) : la clave du morceau (Cosmogony ou DS)
+- `orb1` / `orb2` (Ignore) et `orb1_dose` / `orb2_dose` (60 %) : les notes d'un autre Orbiter, choisi par son nom de
+  piste (gardé dans le projet)
+
+Suit : une note sur un coup de la source joue plus fort (jusqu'à +24), une note hors de ses coups plus doux (jusqu'à
+-12) et se tait parfois (dose fixe 60 % depuis 0.11). Évite : une note qui tombe sur un coup se tait toujours (0.11) ; une note longue (plus d'une croche) se décale d'une double croche à la place. Tirages
+déterministes. On lit la dernière mesure de la source ; une source muette depuis plus d'une mesure ne compte plus. Sub,
+basse et percs avec le kick à 100 % gardent l'écriture d'avant (le kick posé dans l'idée). Clave : Suit = la clave
+d'avant (0.9), Évite = les notes sur les accents se taisent. « Valeurs d'usine » remet les relations et les doses.
+
 Page Jeu :
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
@@ -93,11 +143,12 @@ Page Jeu :
 | `moteur` | Moteur | Compost, Markov (Markov : rôles à une voix) | Compost | une autre façon d'écrire l'idée |
 | `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica | Suit Cosmogony | la couleur : ambient aéré et doux, tech qui tient le pouls, dubstep qui laisse de l'air, IDM plus vivant ; Suit Cosmogony prend le style du live |
 | `vie` | Vie | 0 à 100 % | 40 | 0 : l'idée seule à chaque tour ; haut : elle varie (voisines, silences, octaves, fantômes) |
-| `octave` | Octave | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
+| `octave` | Registre | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
 | `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie (5 paliers : densité, vélocité, octave de l'arpège) |
 | `quantif` | Quantif | Temps, Mesure, Fin de grille | Mesure | quand tombent les changements |
 
-Réglages propres au rôle (0.4), montrés dans le cadre Idée selon le rôle (« Selon le jeu » garde ce que le jeu pose) :
+Réglages propres au rôle (0.4), montrés selon le rôle (0.10 : dans le tiroir Avancé ; `kick` et `clave` passent dans
+l'onglet Interactions) (« Selon le jeu » garde ce que le jeu pose) :
 
 - Sub : `subdivision` (Selon le jeu, Noires, Croches, Doubles croches, Triolets), `glide`, `kick`
 - Basse : `subdivision`, `approche` (Selon le jeu, Aucune, Diatonique, Chromatique), `glide`, `kick`

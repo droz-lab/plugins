@@ -128,6 +128,87 @@ struct PluginProcessor::Atelier final : public juce::Thread
     PluginProcessor& owner;
 };
 
+void PluginProcessor::demanderTravail()
+{
+    if (atelier != nullptr)
+        atelier->notify();
+}
+
+PluginProcessor::Apercu PluginProcessor::apercuDe (const gen::Idee& idee)
+{
+    Apercu a;
+    if (idee.notes.empty() || idee.cycle <= 0.0)
+        return a;
+    int bas = 127, haut = 0;
+    for (const auto& n : idee.notes)
+    {
+        if (n.fixe == 255)
+            continue; // CC seuls
+        const int h = n.hauteurOrigine >= 0 ? n.hauteurOrigine : 60;
+        bas = juce::jmin (bas, h);
+        haut = juce::jmax (haut, h);
+    }
+    const float etendue = (float) juce::jmax (6, haut - bas);
+    for (const auto& n : idee.notes)
+    {
+        if (a.nb >= (int) a.x.size())
+            break;
+        if (n.fixe == 255)
+            continue;
+        const int h = n.hauteurOrigine >= 0 ? n.hauteurOrigine : 60;
+        a.x[(size_t) a.nb] = (float) (n.debut / idee.cycle);
+        a.l[(size_t) a.nb] = (float) juce::jmax (0.004, (n.fin - n.debut) / idee.cycle);
+        a.y[(size_t) a.nb] = (float) (h - bas) / etendue * 0.8f + 0.1f;
+        ++a.nb;
+    }
+    return a;
+}
+
+void PluginProcessor::pousserHistorique()
+{
+    historique.push_back ({ graine.load(), mutation.load() });
+    Apercu a;
+    {
+        const juce::ScopedLock li (verrouIdee);
+        a = apercuDe (ideeVue);
+    }
+    const juce::SpinLock::ScopedLockType l (verrouApercus);
+    apercusHistorique.push_back (a);
+}
+
+void PluginProcessor::calculerApercus (gen::Role role, const gen::Harmonie& harmonie)
+{
+    // 0.10 : les vignettes des jeux du role, quelques-unes par tour d'atelier (le role reste reactif)
+    const int nbJeux = juce::jmin (maxApercusJeux, (int) gen::jeux (role).size());
+    {
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        if (roleApercus != (int) role)
+        {
+            roleApercus = (int) role;
+            for (auto& x : *apercusJeux)
+                x.first = false;
+            apercuSuivant = 0;
+        }
+    }
+    for (int k = 0; k < 3 && apercuSuivant < nbJeux; ++k, ++apercuSuivant)
+    {
+        gen::Demande d;
+        d.role = role;
+        d.jeu = apercuSuivant;
+        d.graine = 0x5EEDull + 7919ull * (uint64_t) apercuSuivant;
+        d.harmonie = harmonie;
+        d.reglages = reglagesRole();
+        gen::Idee i;
+        {
+            const gen::LocaleC localeC;
+            i = gen::composer (gen::base(), d);
+        }
+        const auto a = apercuDe (i);
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        (*apercusJeux)[(size_t) apercuSuivant] = { true, a };
+    }
+}
+
 //==============================================================================
 PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
@@ -194,6 +275,10 @@ PluginProcessor::PluginProcessor()
     pPercEvite = lien ("perc_evite");
     pRarete = lien ("rarete");
     pClave = lien ("clave");
+    pKickDose = lien ("kick_dose");
+    pClaveRel = lien ("clave_rel");
+    pRelation = { lien ("kick"), lien ("snare"), lien ("hats"), lien ("orb1"), lien ("orb2") };
+    pDose = { lien ("kick_dose"), lien ("snare_dose"), lien ("hats_dose"), lien ("orb1_dose"), lien ("orb2_dose") };
     pTransFins = lien ("trans_fins");
     pCcA = lien ("cc_a");
     pCcB = lien ("cc_b");
@@ -335,6 +420,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     bascule ("perc_evite", fr ("Évite les temps"), true);
     pourcent ("rarete", fr ("Rareté"), 60.0f);
     pourcent ("clave", "Clave", 50.0f); // 0.9 : suit les accents de la clave du morceau (0 : l'ignore)
+    // 0.10 Interactions : chaque source a sa relation (Ignore, Suit, Evite) et sa dose. Le kick garde son identifiant.
+    pourcent ("kick_dose", "Kick dose", 100.0f);
+    {
+        const juce::StringArray rel { "Ignore", "Suit", fr ("Évite") };
+        l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "snare", 1 }, "Snare", rel, 0));
+        l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "hats", 1 }, "Hats", rel, 0));
+        l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "orb1", 1 }, "Orbiter A", rel, 0));
+        l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "orb2", 1 }, "Orbiter B", rel, 0));
+        l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "clave_rel", 1 }, "Clave relation", rel, 1));
+    }
+    pourcent ("snare_dose", "Snare dose", 60.0f);
+    pourcent ("hats_dose", "Hats dose", 60.0f);
+    pourcent ("orb1_dose", "Orbiter A dose", 60.0f);
+    pourcent ("orb2_dose", "Orbiter B dose", 60.0f);
     bascule ("trans_fins", "Fins de grille", true);
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_a", 1 }, "CC timbre", 0, 127, 70));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_b", 1 }, "CC longueur", 0, 127, 72));
@@ -643,7 +742,7 @@ void PluginProcessor::appliquerDes (uint32_t demandes)
         tirer ("jeu", 0.0f, (float) (gen::jeux (role).size() - 1), 2.0f);
     if (veut (Groupe::hauteurs))
     {
-        historique.push_back ({ graine.load(), mutation.load() });
+        pousserHistorique();
         if (grand)
         {
             graine = gen::hacher (graine.load() + 0x9E37ull + compteurDes);
@@ -745,7 +844,8 @@ namespace
 {
 bool roleSuitClave (gen::Role r) noexcept
 {
-    return r == gen::Role::sub || r == gen::Role::basse || r == gen::Role::arpege || r == gen::Role::acid || r == gen::Role::percs;
+    // 0.10 : tous les roles (Interactions), sauf l'ear candy et les transitions qui ont leur propre placement
+    return r != gen::Role::earcandy && r != gen::Role::transitions;
 }
 
 void appliquerClave (gen::Table& t, uint32_t cycle, const droz::boson::Clave& k, float dose, gen::Role role) noexcept
@@ -805,6 +905,54 @@ void appliquerClave (gen::Table& t, uint32_t cycle, const droz::boson::Clave& k,
     if (deplace)
         std::stable_sort (t.notes.begin(), t.notes.begin() + t.nb, [] (const gen::Note& a, const gen::Note& b) { return a.debut < b.debut; });
 }
+
+// 0.10 Interactions (Zomban 22/12) : face a une source (kick, snare, hats, un autre Orbiter), le role Suit (joue avec ses
+// frappes : plus fort dessus, plus doux et plus rare ailleurs) ou Evite (laisse la place : les notes qui tombent sur une
+// frappe partent, une note longue part juste apres). frappes = la derniere mesure de la source, bit = double-croche,
+// rejouee a chaque mesure. Dose 0 a 1. Deterministe (hachage de la note, du tour et de la source).
+void appliquerSource (gen::Table& t, uint32_t cycle, uint16_t frappes, int relation, float dose, int source) noexcept
+{
+    if (frappes == 0 || relation == 0 || dose <= 0.0f || t.nb <= 0)
+        return;
+    const auto hasard = [&] (int i) {
+        const uint64_t h = gen::hacher ((uint64_t) i * 0x9E3779B97F4A7C15ull + (uint64_t) cycle * 0x632BE59BD9B4E019ull + (uint64_t) source * 0x94D049BB133111EBull);
+        return (float) ((h >> 40) & 0xffff) / 65535.0f;
+    };
+    int ecrit = 0;
+    for (int i = 0; i < t.nb; ++i)
+    {
+        auto n = t.notes[(size_t) i];
+        bool garder = true;
+        if (n.hauteur >= 0)
+        {
+            const double m = std::fmod (std::max (0.0, n.debut), 4.0) * 4.0;
+            const auto pas = (int) std::lround (m) % 16;
+            const bool surPas = std::abs (m - std::round (m)) < 0.25;
+            const bool frappe = surPas && ((frappes >> pas) & 1u) != 0;
+            if (relation == 1)
+            {
+                if (frappe)
+                    n.force = (uint8_t) juce::jlimit (1, 127, (int) n.force + (int) std::lround (24.0f * dose));
+                else
+                {
+                    n.force = (uint8_t) juce::jlimit (12, 127, (int) n.force - (int) std::lround (12.0f * dose));
+                    garder = hasard (i) >= 0.5f * dose; // la moitie des notes hors frappe partent a 100 %
+                }
+            }
+            else if (frappe && hasard (i) < dose)
+            {
+                // Evite : une note longue part une double-croche apres la frappe, une courte laisse la place
+                if (n.fin - n.debut > 0.5 + 1.0e-9)
+                    n.debut += 0.25;
+                else
+                    garder = false;
+            }
+        }
+        if (garder)
+            t.notes[(size_t) ecrit++] = n;
+    }
+    t.nb = ecrit;
+}
 } // namespace
 
 void PluginProcessor::travailler()
@@ -817,13 +965,13 @@ void PluginProcessor::travailler()
     const uint32_t g = gestes.exchange (0);
     if (g & (1u << (int) Geste::regenerer))
     {
-        historique.push_back ({ graine.load(), mutation.load() });
+        pousserHistorique();
         graine = gen::hacher (graine.load() + 0x9E37ull);
         mutation = 0;
     }
     if (g & (1u << (int) Geste::muter))
     {
-        historique.push_back ({ graine.load(), mutation.load() });
+        pousserHistorique();
         mutation = mutation.load() + 1;
     }
     if (g & (1u << (int) Geste::grille))
@@ -833,9 +981,26 @@ void PluginProcessor::travailler()
         graine = historique.back().first;
         mutation = historique.back().second;
         historique.pop_back();
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        if (! apercusHistorique.empty())
+            apercusHistorique.pop_back();
     }
-    while (historique.size() > 10)
+    // 0.10 : clic sur une vignette de la bande « Avant » : on revient a cette idee (les plus recentes partent)
+    if (const int k = revenirIndex.exchange (-1); k >= 0 && k < (int) historique.size())
+    {
+        graine = historique[(size_t) k].first;
+        mutation = historique[(size_t) k].second;
+        historique.resize ((size_t) k);
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        apercusHistorique.resize (juce::jmin (apercusHistorique.size(), (size_t) k));
+    }
+    while (historique.size() > 8)
+    {
         historique.erase (historique.begin());
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        if (! apercusHistorique.empty())
+            apercusHistorique.erase (apercusHistorique.begin());
+    }
     if (g & (1u << (int) Geste::garder))
     {
         const int c = galaxie.load() * nbCasesMemoire + juce::jlimit (0, nbCasesMemoire - 1, caseChoisie.load());
@@ -973,6 +1138,28 @@ void PluginProcessor::travailler()
     energieLien = energie;
     dropLien = (int) drop;
     impactLien = drop != droz::boson::PhaseDrop::aucun ? etat.mesureImpact : -1.0;
+    // 0.9.1 (Zomban 22/12) : avant, la respiration vidait la table, qui basculait a la mesure suivante (= la mesure de
+    // l'impact) : Orbiter se taisait une mesure APRES le drop. Maintenant : le silence est une fenetre jouee a la note pres,
+    // et la table de l'impact est preparee pendant la derniere mesure de la montee pour basculer pile sur l'impact.
+    double bordImpact = -1.0;
+    auto dropTable = drop;
+    if ((drop == droz::boson::PhaseDrop::montee || drop == droz::boson::PhaseDrop::respiration) && etat.mesureImpact > 0.0)
+    {
+        static constexpr double durees[] = { 0.0, 0.5, 1.0, 2.0, 4.0 };
+        const double d = durees[std::min<int> (4, etat.respiration)];
+        respirationDebut = d > 0.0 ? etat.mesureImpact - d : -1.0;
+        respirationFin = d > 0.0 ? etat.mesureImpact : -1.0;
+        if (drop == droz::boson::PhaseDrop::respiration || etat.positionNoires >= etat.mesureImpact - 4.0)
+        {
+            dropTable = droz::boson::PhaseDrop::impact;
+            bordImpact = etat.mesureImpact;
+        }
+    }
+    else if (drop != droz::boson::PhaseDrop::impact)
+    {
+        respirationDebut = -1.0;
+        respirationFin = -1.0;
+    }
     const int styleCompost = jeuOk && jeuBoson.styleCompost != droz::boson::aucunRang ? (int) jeuBoson.styleCompost : -1;
     // Style : celui choisi ici ; sinon (Suit Cosmogony) le style du live publie par Cosmogony, traduit
     gen::Style styleJoue = style;
@@ -1050,16 +1237,19 @@ void PluginProcessor::travailler()
         const juce::ScopedLock li (verrouIdee);
         ideeVue = idee;
     }
+    calculerApercus (role, harmonie);
 
     gen::Jeu j;
     j.role = role;
     j.vie = pVie->load() / 100.0f;
     j.octave = (int) pOctave->load();
     j.energie = energie;
-    j.drop = drop;
+    j.drop = dropTable;
     j.graine = graine.load();
     j.style = styleJoue;
-    j.kick = (int) pKick->load();
+    // 0.10 : le kick a dose pleine sur sub, basse et percs garde son jeu d'origine (Interprete.h) ; sinon Interactions
+    const bool kickModeRole = (role == gen::Role::sub || role == gen::Role::basse || role == gen::Role::percs) && pKickDose->load() >= 99.5f;
+    j.kick = kickModeRole ? (int) pKick->load() : 0;
     j.kicks = kicksDerniere.load();
     j.detail = reglagesVie();
     j.glide = pGlide->load() > 0.5f && (role == gen::Role::sub || role == gen::Role::basse || role == gen::Role::lead || role == gen::Role::contrechant);
@@ -1071,7 +1261,7 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, j.vie);
     contenu = mel (contenu, j.octave);
     contenu = mel (contenu, gen::palier (energie));
-    contenu = mel (contenu, (int) drop);
+    contenu = mel (contenu, (int) dropTable);
     contenu = mel (contenu, j.kick);
     contenu = mel (contenu, (int) j.style);
     contenu = mel (contenu, j.kicks);
@@ -1084,10 +1274,51 @@ void PluginProcessor::travailler()
     // 0.9 : la clave du morceau (son numero change a chaque nouvelle clave ; la dose aussi refait la table)
     droz::boson::Clave clave;
     const float doseClave = pClave->load() / 100.0f;
-    const bool avecClave = roleSuitClave (role) && doseClave > 0.0f && claves.claveDuMorceau (clave, maintenantMs());
+    const bool avecClave = roleSuitClave (role) && doseClave > 0.0f && (int) pClaveRel->load() != 0
+                           && claves.claveDuMorceau (clave, maintenantMs());
     claveSuivie = avecClave;
     contenu = mel (contenu, avecClave ? clave.numero + 1u : 0u);
     contenu = mel (contenu, avecClave ? doseClave : 0.0f);
+    // 0.10 Interactions : la derniere mesure de chaque source (vieille de plus d'une mesure : la source s'est tue)
+    {
+        static char nom[droz::boson::tailleNomPiste];
+        for (int o = 0; o < 2; ++o)
+        {
+            const auto p = pisteSuivie (o);
+            uint32_t qui = 0;
+            if (p.isNotEmpty())
+            {
+                uint64_t trouves[4] {};
+                juce::zeromem (nom, sizeof (nom));
+                p.copyToUTF8 (nom, sizeof (nom) - 1);
+                const int nb = pistes.chercher (droz::boson::Source::orbiter, nom, trouves, 4);
+                for (int x = 0; x < nb && qui == 0; ++x)
+                    if ((trouves[x] & 0xffffffffffffull) != (instance & 0xffffffffffffull))
+                        qui = (uint32_t) (trouves[x] & 0xffffffull);
+            }
+            orbiterSuivi[(size_t) o] = qui;
+        }
+    }
+    const auto mesureHote = (int64_t) std::floor (positionVue.load() / 4.0);
+    std::array<uint16_t, nbSources> frappes {};
+    std::array<int, nbSources> relations {};
+    std::array<float, nbSources> doses {};
+    for (int k = 0; k < nbSources; ++k)
+    {
+        const auto mk = mesureSources[(size_t) k].load();
+        frappes[(size_t) k] = (mk >= 0 && mesureHote - mk <= 1) ? sourcesDerniere[(size_t) k].load() : (uint16_t) 0;
+        relations[(size_t) k] = (int) pRelation[(size_t) k]->load();
+        // 0.11 (Zomban : « les dosages d'interaction sont inutiles ») : la relation suffit. Évite laisse toute la place,
+        // Suit joue avec la source sans la recopier. Les parametres *_dose restent (projets), sans effet ici.
+        doses[(size_t) k] = relations[(size_t) k] == 2 ? 1.0f : 0.6f;
+        if (k == 0 && kickModeRole)
+            relations[0] = 0; // deja joue par l'interpretation
+        contenu = mel (contenu, frappes[(size_t) k]);
+        contenu = mel (contenu, relations[(size_t) k]);
+        contenu = mel (contenu, relations[(size_t) k] != 0 ? doses[(size_t) k] : 0.0f);
+    }
+    const int relationClave = (int) pClaveRel->load();
+    contenu = mel (contenu, relationClave);
     const uint32_t cycleAudio = cycleCourant.load();
     const bool change = contenu != cleTable || ideeNeuve || rappel;
     static thread_local gen::Table calcul; // grosse table : pas sur la pile
@@ -1095,16 +1326,34 @@ void PluginProcessor::travailler()
     {
         const uint32_t pour = change ? cycleAudio : cycleAudio + 1u;
         gen::interpreter (idee, harmonie, j, pour, calcul);
-        if (avecClave)
+        if (avecClave && relationClave == 1)
             appliquerClave (calcul, pour, clave, doseClave, role);
+        if (avecClave && relationClave == 2)
+        {
+            // Evite la clave : on joue dans ses trous
+            uint16_t m = 0;
+            const double pasN = clave.noiresParMesure / (double) juce::jmax (1, (int) clave.pas);
+            for (int s16 = 0; s16 < 16; ++s16)
+            {
+                const double tN = (double) pour * calcul.cycle + s16 * 0.25;
+                const auto r = (int64_t) std::llround ((tN - clave.origineNoires) / pasN);
+                if (std::abs ((tN - clave.origineNoires) / pasN - (double) r) < 0.2 && clave.accent (r))
+                    m = (uint16_t) (m | (1u << s16));
+            }
+            appliquerSource (calcul, pour, m, 2, doseClave, 9);
+        }
+        for (int k = 0; k < nbSources; ++k)
+            appliquerSource (calcul, pour, frappes[(size_t) k], relations[(size_t) k], doses[(size_t) k], k);
         if (seulementGamme)
             gen::rangerDansLaGamme (calcul, harmonie);
         calcul.version = ++versionTable;
         {
             const juce::SpinLock::ScopedLockType l (verrouTable);
             tablePubliee = calcul;
+            tableRecente = (tableRecente + 1) % (int) tablesRecentes->size();
+            (*tablesRecentes)[(size_t) tableRecente] = calcul;
             tableChange = change;
-            tableBord = rappel ? bordRappel : -1.0;
+            tableBord = rappel ? bordRappel : (change && bordImpact > 0.0 ? bordImpact : -1.0);
             tablePc = rappel;
             tableCase = caseRappel;
             cycleTablePubliee = change ? cycleAudio + 1u : pour; // une fois le changement pris, on prepare le suivant
@@ -1165,7 +1414,12 @@ void PluginProcessor::lireVue (Vue& v) const
 {
     {
         const juce::SpinLock::ScopedLockType l (verrouTable);
-        v.table = tablePubliee;
+        const uint32_t vj = versionJouee.load();
+        const gen::Table* t = &tablePubliee;
+        for (const auto& r : *tablesRecentes)
+            if (r.version != 0 && r.version == vj)
+                t = &r;
+        v.table = *t;
     }
     {
         const juce::SpinLock::ScopedLockType l (verrouVue);
@@ -1258,6 +1512,23 @@ void PluginProcessor::ecouteNote (int note, int force, bool on) noexcept
                 x.relache = true;
 }
 
+void PluginProcessor::noterFrappe (int source, double positionNoires) noexcept
+{
+    const auto k = (size_t) source;
+    const auto mesure = (int64_t) std::floor (positionNoires / 4.0);
+    if (mesure != mesureSources[k].load (std::memory_order_relaxed))
+    {
+        const int64_t avant = mesureSources[k].load (std::memory_order_relaxed);
+        if (avant >= 0 && mesure == avant + 1)
+            sourcesDerniere[k] = sourcesMesure[k].load();
+        else
+            sourcesDerniere[k] = 0;
+        sourcesMesure[k] = 0;
+        mesureSources[k] = mesure;
+    }
+    sourcesMesure[k] = (uint16_t) (sourcesMesure[k].load() | (1u << gen::seizieme (positionNoires)));
+}
+
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -1288,6 +1559,41 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         bo::Evenement ev;
         for (int k = 0; k < 256 && boson.recevoir (curseurEvenements, ev); ++k)
         {
+            // 0.10 Interactions : frappes du DS par famille, notes des Orbiter suivis, Orbiter presents
+            if (ev.type == bo::TypeEvenement::frappe && ev.valeur > 0)
+            {
+                if (ev.note == 36 || ev.note == 35)
+                    noterFrappe (0, ev.positionNoires);
+                else if (ev.note >= 37 && ev.note <= 40)
+                    noterFrappe (1, ev.positionNoires);
+                else if (ev.note == 42 || ev.note == 44 || ev.note == 46)
+                    noterFrappe (2, ev.positionNoires);
+            }
+            else if (ev.type == bo::TypeEvenement::note && ev.valeur > 0)
+            {
+                const uint32_t qui = bo::instanceNote (ev);
+                for (int o = 0; o < 2; ++o)
+                    if (qui != 0 && qui == orbiterSuivi[(size_t) o].load (std::memory_order_relaxed))
+                        noterFrappe (3 + o, ev.positionNoires);
+            }
+            else if (ev.type == bo::TypeEvenement::presence && ev.source == bo::Source::orbiter)
+            {
+                const auto qui = (uint64_t) ev.positionNoires & 0xffffffffffffull;
+                if (qui != 0 && qui != (instance & 0xffffffffffffull))
+                {
+                    int libre = -1;
+                    bool deja = false;
+                    for (int v = 0; v < nbAutresVus && ! deja; ++v)
+                    {
+                        const auto x = autresVus[(size_t) v].load (std::memory_order_relaxed);
+                        deja = x == qui;
+                        if (x == 0 && libre < 0)
+                            libre = v;
+                    }
+                    if (! deja && libre >= 0)
+                        autresVus[(size_t) libre].store (qui, std::memory_order_relaxed);
+                }
+            }
             // Ear candy : ou les autres pistes attaquent (notes des autres Orbiter, frappes du Drum Sequencer)
             if ((ev.type == bo::TypeEvenement::note && ev.valeur > 0 && bo::instanceNote (ev) != (uint32_t) (instance & 0xffffffull))
                 || ev.type == bo::TypeEvenement::frappe)
@@ -1422,6 +1728,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (attente && (tableJouee.nb == 0 || attenteChange))
         {
             tableJouee = tableAttente;
+            versionJouee = tableJouee.version;
             attente = false;
             if (attentePc)
             {
@@ -1476,10 +1783,28 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             x.fin = tr + (no.fin - no.debut);
         };
 
+        // 0.9.1 : la respiration avant l'impact (drone et ear candy continuent)
+        const double respA = respirationDebut.load(), respB = respirationFin.load();
+        const auto roleJoue = (gen::Role) juce::jlimit (0, gen::nbRoles - 1, (int) pRole->load());
+        const bool respire = respA >= 0.0 && respB > respA && roleJoue != gen::Role::drone && roleJoue != gen::Role::earcandy;
+        const auto enRespiration = [&] (double t) { return respire && t >= respA - 1.0e-9 && t < respB - 1.0e-9; };
+
         // Joue [a, b) du temps reel ; aM = position lue dans la table (decalee par le freeze)
         const auto jouer = [&] (double a, double b) {
             if (b <= a)
                 return;
+            if (respire && respA < b && respB > a) // le vide commence ici : on coupe ce qui sonne
+                for (int k = 0; k < 128; ++k)
+                {
+                    auto& x = actives[(size_t) k];
+                    if (x.note >= 0 && x.fin > respA)
+                    {
+                        sortie.addEvent (juce::MidiMessage::noteOff (canal, k), echantillon (std::max (a, respA)));
+                        ecouteNote (k, 0, false);
+                        publierNote (k, 0, std::max (a, respA));
+                        x = {};
+                    }
+                }
             const auto& t = tableJouee;
             const double c = t.cycle > 0.0 ? t.cycle : 16.0;
             // fins
@@ -1509,7 +1834,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     {
                         const auto& no = t.notes[(size_t) i];
                         const double tm = kc * c + no.debut;
-                        if (tm < rm - 1.0e-12 || tm >= bm - 1.0e-12)
+                        if (tm < rm - 1.0e-12 || tm >= bm - 1.0e-12 || enRespiration (r + (tm - rm)))
                             continue;
                         attaquer (no, r + (tm - rm));
                     }
@@ -1568,6 +1893,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             jouer (ppq, coupe);
             tableJouee = tableAttente;
+            versionJouee = tableJouee.version;
             attente = false;
             if (attentePc)
             {
@@ -1641,6 +1967,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
     state.setProperty ("garder_courbes", garderCourbes.load(), nullptr);
     state.setProperty ("case_choisie", caseChoisie.load(), nullptr);
+    state.setProperty ("orb1_piste", pisteSuivie (0), nullptr);
+    state.setProperty ("orb2_piste", pisteSuivie (1), nullptr);
     state.setProperty ("graine_grille", juce::String::toHexString ((juce::int64) graineGrille.load()), nullptr);
     state.setProperty ("piano_gamme", pianoGamme.load(), nullptr);
     {
@@ -1741,6 +2069,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (gg.isNotEmpty())
         graineGrille = (uint64_t) gg.getHexValue64();
     pianoGamme = static_cast<bool> (state.getProperty ("piano_gamme", true));
+    suivrePiste (0, state.getProperty ("orb1_piste", "").toString());
+    suivrePiste (1, state.getProperty ("orb2_piste", "").toString());
     {
         const auto gm = state.getProperty ("grille_main", juce::String()).toString();
         juce::MemoryBlock mb;
