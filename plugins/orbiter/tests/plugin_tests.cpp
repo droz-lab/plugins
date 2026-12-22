@@ -1144,6 +1144,79 @@ int main()
         verifier (sur1 > 0 && hors1 < hors0, "interactions : suit un autre Orbiter (moins de notes hors de ses attaques)");
     }
 
+    // 0.12 Courbe de phrase : CC 74 ecrit avec les notes (basse : s'ouvre sur les attaques), eteinte a 0, courbe dessinee
+    {
+        struct Tete final : juce::AudioPlayHead
+        {
+            double ppq = 0.0;
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo p;
+                p.setIsPlaying (true);
+                p.setPpqPosition (ppq);
+                p.setBpm (120.0);
+                return p;
+            }
+        };
+        const auto lire = [&] (float cc, bool dessinee, int& nb, int& mini, int& maxi) {
+            Tete tete;
+            PluginProcessor a;
+            a.prepareToPlay (48000.0, 512);
+            a.setPlayHead (&tete);
+            regler (a, "role", 1.0f);
+            regler (a, "phrase_cc", cc);
+            if (dessinee)
+            {
+                for (int k = 0; k < PluginProcessor::pointsPhrase; ++k)
+                    a.phraseMain[(size_t) k] = k < PluginProcessor::pointsPhrase / 2 ? 0.1f : 0.9f;
+                a.phraseDessinee = true;
+            }
+            a.composerMaintenant();
+            juce::AudioBuffer<float> buf (2, 512);
+            juce::MidiBuffer midi;
+            nb = 0;
+            mini = 127;
+            maxi = 0;
+            for (int i = 0; i < 400; ++i)
+            {
+                midi.clear();
+                a.processBlock (buf, midi);
+                for (const auto m : midi)
+                {
+                    const auto msg = m.getMessage();
+                    if (msg.isController() && msg.getControllerNumber() == 74)
+                    {
+                        ++nb;
+                        mini = std::min (mini, msg.getControllerValue());
+                        maxi = std::max (maxi, msg.getControllerValue());
+                    }
+                }
+                tete.ppq += 512.0 / 48000.0 * 2.0;
+            }
+            a.setPlayHead (nullptr);
+            a.releaseResources();
+        };
+        int nb, mini, maxi;
+        lire (74.0f, false, nb, mini, maxi);
+        std::printf ("     courbe de phrase : %d CC 74, de %d a %d\n", nb, mini, maxi);
+        verifier (nb > 20 && maxi - mini >= 15, "courbe de phrase : la basse envoie un CC 74 qui bouge avec ses notes");
+        lire (0.0f, false, nb, mini, maxi);
+        verifier (nb == 0, "courbe de phrase : eteinte a 0");
+        lire (74.0f, true, nb, mini, maxi);
+        std::printf ("     courbe dessinee : %d CC 74, de %d a %d\n", nb, mini, maxi);
+        verifier (nb > 2 && mini < 50 && maxi > 78, "courbe de phrase : la courbe dessinee au crayon est jouee");
+        // etat : la courbe dessinee revient au rechargement
+        PluginProcessor a;
+        for (int k = 0; k < PluginProcessor::pointsPhrase; ++k)
+            a.phraseMain[(size_t) k] = (float) k / (PluginProcessor::pointsPhrase - 1);
+        a.phraseDessinee = true;
+        juce::MemoryBlock mb;
+        a.getStateInformation (mb);
+        PluginProcessor b;
+        b.setStateInformation (mb.getData(), (int) mb.getSize());
+        verifier (b.phraseDessinee.load() && std::abs (b.phraseMain[40].load() - 40.0f / 63.0f) < 0.01f, "courbe de phrase : la courbe dessinee est gardee dans le projet");
+    }
+
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

@@ -118,6 +118,19 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
 - Interactions sans dose : Ignore / Suit / Évite suffit (les paramètres `*_dose` restent pour les projets, sans effet,
   sauf `kick_dose` à 100 % qui garde l'écriture d'avant pour sub, basse et percs).
 
+0.12 (Zomban, 22/12 : « les courbes peuvent aussi être pensées et intégrées aux générateurs ») : courbe de phrase.
+- Une courbe CC écrite avec les notes (brique commune `droz/courbe_phrase.h`, la même que le DS). Sa forme dépend du
+  rôle : basse et acid s'ouvrent sur les attaques (forces ramenées à l'étendue de la partie) ; lead, contrechant et
+  arpège suivent la hauteur ; pad, drone, accords et sub s'ouvrent lentement sur la grille ; percs = la longueur des
+  coups ; ear candy sur ses attaques ; transitions sans forme (énergie et drop seulement).
+- Elle se répète avec la phrase, s'écarte sur le tour B du groupe (Vie évolution), suit l'énergie, se ferme pendant la
+  respiration d'un drop et s'ouvre en grand à l'impact. Kick en « Évite » (Interactions) : elle se creuse sur ses coups.
+- Réglages en tête de l'onglet Courbes : `phrase_cc` (0-127, 74 ; 0 = éteinte), `phrase_dose` (0-100 %, 60),
+  `phrase_base` (0-127, 64). Une courbe libre réglée sur le même CC s'ajoute à la phrase au lieu de l'envoyer en double.
+- Elle joue aussi quand Biocycles est lié (les deux ensemble).
+- Affichée sous les notes ; le crayon la redessine (64 points par tour, gardés dans le projet, clé `phrase_main`) ;
+  la gomme ou un double-clic revient à la courbe de la phrase.
+
 Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite (la dose
 de 0.10 est retirée en 0.11).
 
