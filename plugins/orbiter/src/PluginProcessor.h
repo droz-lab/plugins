@@ -56,7 +56,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     // Looper de Cosmogony en mode mapping : nos gestes partent par Boson, ses prises reglent nos parametres
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::orbiter, "Orbiter" };
-    std::atomic<int> editorWidth { 1000 }, editorHeight { 760 };
+    std::atomic<int> editorWidth { 1080 }, editorHeight { 860 };
     std::atomic<int> pageAffichee { 0 }; // l'onglet ouvert, garde dans l'etat
     std::atomic<bool> pianoGamme { true }; // rouleau : seulement les notes de la gamme (sinon chromatique)
 
@@ -206,6 +206,85 @@ private:
     std::atomic<uint16_t> autresDerniere { 0 };
     int64_t mesureAutres = -1;   // fil audio
 
+    // 0.10 Nouvel ecran : apercus (vignettes) des jeux du role et des idees passees (bande « Avant »)
+public:
+    struct Apercu
+    {
+        int nb = 0;
+        std::array<float, 48> x {}, y {}, l {}; // debut et longueur en part du cycle, hauteur de 0 (bas) a 1 (haut)
+    };
+    static constexpr int maxApercusJeux = 32;
+    /** Vignette du jeu j du role affiche (faux tant qu'elle n'est pas calculee). */
+    bool lireApercuJeu (int role, int j, Apercu& a) const
+    {
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        if (role != roleApercus || j < 0 || j >= maxApercusJeux || ! (*apercusJeux)[(size_t) j].first)
+            return false;
+        a = (*apercusJeux)[(size_t) j].second;
+        return true;
+    }
+    /** Les idees passees, la plus recente en dernier. */
+    int nbIdeesPassees() const { const juce::SpinLock::ScopedLockType l (verrouApercus); return (int) apercusHistorique.size(); }
+    bool lireIdeePassee (int k, Apercu& a) const
+    {
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        if (k < 0 || k >= (int) apercusHistorique.size())
+            return false;
+        a = apercusHistorique[(size_t) k];
+        return true;
+    }
+    /** Revient a l'idee passee k (0 = la plus ancienne). */
+    void revenirA (int k) { revenirIndex = k; demanderTravail(); }
+    void demanderTravail();
+private:
+    mutable juce::SpinLock verrouApercus;
+    std::unique_ptr<std::array<std::pair<bool, Apercu>, maxApercusJeux>> apercusJeux = std::make_unique<std::array<std::pair<bool, Apercu>, maxApercusJeux>>();
+    int roleApercus = -1;       // ecrit sous verrouApercus par l'atelier
+    int apercuSuivant = 0;      // atelier
+    std::vector<Apercu> apercusHistorique; // parallele a historique, sous verrouApercus
+    std::atomic<int> revenirIndex { -1 };
+    static Apercu apercuDe (const gen::Idee&);
+    void pousserHistorique();
+    void calculerApercus (gen::Role role, const gen::Harmonie& harmonie);
+
+    // 0.10 Interactions : une mesure de frappes (bit = double-croche) par source, la mesure en cours et la derniere finie.
+    // Sources : 0 kick, 1 snare, 2 hats (frappes du DS), 3 et 4 les Orbiter choisis (par nom de piste).
+public:
+    static constexpr int nbSources = 5;
+    static constexpr int nbAutresVus = 8;
+    /** Les autres Orbiter vus (presence Boson) : instance 48 bits, 0 = case vide. Lu par l'interface. */
+    std::array<std::atomic<uint64_t>, nbAutresVus> autresVus {};
+    /** Nom de piste de l'Orbiter suivi par la source 3 ou 4 (vide = aucun). Ecrit et lu hors fil audio. */
+    juce::String pisteSuivie (int k) const { const juce::ScopedLock l (verrouPistesSuivies); return pistesSuivies[(size_t) juce::jlimit (0, 1, k)]; }
+    /** Les noms de piste des autres Orbiter vus sur le Boson (interface). */
+    juce::StringArray autresOrbiters() const
+    {
+        juce::StringArray noms;
+        char nom[droz::boson::tailleNomPiste];
+        for (const auto& a : autresVus)
+            if (const auto q = a.load (std::memory_order_relaxed); q != 0 && pistes.lire (q, nom) && nom[0] != 0)
+                noms.addIfNotAlreadyThere (juce::String::fromUTF8 (nom));
+        noms.sort (true);
+        return noms;
+    }
+    void suivrePiste (int k, const juce::String& nom) { const juce::ScopedLock l (verrouPistesSuivies); pistesSuivies[(size_t) juce::jlimit (0, 1, k)] = nom; }
+    /** Ecrit par l'atelier : la source k a frappe dans la derniere mesure (pour l'interface). */
+    /** Tests : pose la derniere mesure d'une source comme si elle venait de jouer (mesure 0 de l'hote). */
+    void poserFrappesPourTest (int k, uint16_t m) noexcept { sourcesDerniere[(size_t) k] = m; mesureSources[(size_t) k] = 0; }
+    uint16_t frappesSource (int k) const noexcept { return sourcesDerniere[(size_t) juce::jlimit (0, nbSources - 1, k)].load(); }
+private:
+    std::array<std::atomic<uint16_t>, nbSources> sourcesMesure {};
+    std::array<std::atomic<uint16_t>, nbSources> sourcesDerniere {};
+    std::array<std::atomic<int64_t>, nbSources> mesureSources { -1, -1, -1, -1, -1 }; // ecrit par le fil audio
+    std::array<std::atomic<uint32_t>, 2> orbiterSuivi {}; // instance 24 bits de l'Orbiter suivi (0 = aucun), ecrit par l'atelier
+    std::array<juce::String, 2> pistesSuivies;
+    juce::CriticalSection verrouPistesSuivies;
+    std::atomic<float>* pKickDose = nullptr;
+    std::array<std::atomic<float>*, nbSources> pRelation {};
+    std::array<std::atomic<float>*, nbSources> pDose {};
+    std::atomic<float>* pClaveRel = nullptr;
+    void noterFrappe (int source, double positionNoires) noexcept;
+
     // Des (demandes : bits groupe, bit 8 = grand)
     std::atomic<uint32_t> desDemandes { 0 };
     uint32_t compteurDes = 0;
@@ -301,6 +380,10 @@ private:
     // Table publiee (atelier -> audio) et table jouee
     juce::SpinLock verrouTable;
     gen::Table tablePubliee;
+    // 0.10 : ce que la grille montre = la table que le fil audio JOUE (pas celle preparee pour le tour suivant)
+    std::unique_ptr<std::array<gen::Table, 3>> tablesRecentes = std::make_unique<std::array<gen::Table, 3>>();
+    int tableRecente = 0;
+    std::atomic<uint32_t> versionJouee { 0 };
     bool tableChange = false;          // vrai : un changement de contenu (quantifie), faux : l'evolution d'un cycle
     double tableBord = -1.0;           // changement venu d'une memoire : position de la bascule (-1 : quantif)
     bool tablePc = false;              // changement venu d'une memoire : envoyer le Program Change a la bascule

@@ -9,6 +9,15 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## Etat
 
+- 22/12, 0.10.0 (go de Zomban, « envoi direct SC ») : nouvelle façade d'après la maquette
+  /mnt/project-files/orbiter/maquette-0.10/ (tuiles des rôles, vignettes des jeux, Varier + cible, bande Avant,
+  4 potards + tiroir Avancé, onglets en colonne), onglet Interactions (Kick, Snare, Hats, Clave, Orbiter A/B ; moteur
+  appliquerSource dans PluginProcessor.cpp), outils Sélection / Crayon / Gomme, force à la souris, copier/coller de
+  mesure par le presse-papiers. Correction du décalage son / image : lireVue montre la table dont la version = celle
+  qui joue (anneau des 3 dernières tables publiées). Vignettes : l'atelier compose 3 jeux par tour (graine fixe), pas
+  de travail dans le fil audio. Hats : le DS les publie en note 42 à partir de sa 0.21.1 (fil DS). Décision : le kick à
+  100 % sur sub/basse/percs garde l'ancien chemin (kick posé dans l'idée) pour ne pas changer les projets existants.
+
 - 12/12 : plugin créé, renommé Droz Orbiter (choix de Zomban ; dossier orbiter, code Orb1). Sortie visée : 0.3
   complète avec 8 rôles (carte de décision du 12/12).
 - Fait (12/12) : socle (moteur de Compost lié, harmonie Boson, idée en fonctions, 8 rôles, Vie, 5 paliers, drops,
