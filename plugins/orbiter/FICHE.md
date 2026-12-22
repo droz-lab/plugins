@@ -109,20 +109,12 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
 
 Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite et une dose.
 
-| id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
-|---|---|---|---|---|
-| `kick` | Kick | Ignore, Suit, Évite | Ignore | face aux frappes de kick du DS (35-36) |
-| `kick_dose` | Kick dose | 0 à 100 % | 100 | la force du lien au kick |
-| `snare` | Snare | Ignore, Suit, Évite | Ignore | face aux frappes de snare du DS (37-40) |
-| `snare_dose` | Snare dose | 0 à 100 % | 60 | la force du lien à la snare |
-| `hats` | Hats | Ignore, Suit, Évite | Ignore | face aux hats du DS (42, 44, 46 ; DS à partir de sa version qui les publie) |
-| `hats_dose` | Hats dose | 0 à 100 % | 60 | la force du lien aux hats |
-| `clave_rel` | Clave relation | Ignore, Suit, Évite | Suit | face aux accents de la clave du morceau (Cosmogony ou DS) |
-| `clave` | Clave | 0 à 100 % | 50 | la dose de la clave (aussi le potard Clave de la page Jeu) |
-| `orb1` | Orbiter A | Ignore, Suit, Évite | Ignore | face aux notes d'un autre Orbiter, choisi par son nom de piste (gardé dans le projet) |
-| `orb1_dose` | Orbiter A dose | 0 à 100 % | 60 | la force du lien |
-| `orb2` | Orbiter B | Ignore, Suit, Évite | Ignore | un second Orbiter |
-| `orb2_dose` | Orbiter B dose | 0 à 100 % | 60 | la force du lien |
+- `kick` (Ignore, Suit, Évite ; Ignore) et `kick_dose` (100 %) : les frappes de kick du DS (35-36)
+- `snare` (Ignore) et `snare_dose` (60 %) : les frappes de snare du DS (37-40)
+- `hats` (Ignore) et `hats_dose` (60 %) : les hats du DS (42, 44, 46 ; DS à partir de sa version qui les publie)
+- `clave_rel` (Suit) et `clave` (50 %, aussi le potard Clave de la page Jeu) : la clave du morceau (Cosmogony ou DS)
+- `orb1` / `orb2` (Ignore) et `orb1_dose` / `orb2_dose` (60 %) : les notes d'un autre Orbiter, choisi par son nom de
+  piste (gardé dans le projet)
 
 Suit : une note sur un coup de la source joue plus fort (jusqu'à +24), une note hors de ses coups plus doux (jusqu'à
 -12) et, à forte dose, se tait parfois (jusqu'à une sur deux à 100 %). Évite : une note qui tombe sur un coup se tait
