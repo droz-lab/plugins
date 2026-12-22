@@ -21,7 +21,7 @@ struct Structure
     uint8_t arc32 = 0;      // 1 = arc de 32 mesures (le reglage « arc » dit 16)
     int8_t drop = -1;       // mesure de l'arc ou tombe l'impact d'un drop (-1 = aucune)
     uint8_t forme = 0;      // derniere forme posee (0 montee, 1 vague, 2 plateau, 3 descente, 4 escalier)
-    uint8_t reserve0[2] {};
+    uint8_t padC = 0, padD = 0; // 0.23 : pads 3 et 4 (0 = defaut, sinon mode + 1) ; etaient reserve0[2]
     int8_t arc[32] {};      // energie de chaque mesure de l'arc, -100..100
     uint8_t fill[32] {};    // fill en fin de mesure : 0 = aucun, t + 1 = type t (NOMS_FILL)
     // interactions, par role 1..5 (indice role - 1)

@@ -2934,7 +2934,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // tombe : elle bascule a la position annoncee par Cosmogony (pas a notre propre bascule).
         namespace bo = droz::boson;
         bo::Evenement ev;
-        for (int k = 0; k < 64 && boson.recevoir (curseurBoson, ev); ++k)
+        for (int k = 0; k < 1024 && boson.recevoir (curseurBoson, ev); ++k) // 0.23 : 64 ne suffisait plus (les notes de toutes les pistes passent par Boson)
         {
             if (ev.type == bo::TypeEvenement::presence && ev.source != bo::Source::drumSequencer)
             {
@@ -3693,6 +3693,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
+    state.setProperty ("compo_repliee", compoRepliee.load(), nullptr);
     state.setProperty ("mods_fills", sortieModsFills.load(), nullptr);
     state.setProperty ("suit_clave_cosmo", suitClaveCosmogony.load(), nullptr);
     state.setProperty ("suit_cosmogony", suitCosmogony.load(), nullptr);
@@ -3747,6 +3748,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (baseWidth / 2, baseWidth * 2, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
+    compoRepliee = static_cast<bool> (state.getProperty ("compo_repliee", false));
     sortieModsFills = juce::jlimit (0, 2, static_cast<int> (state.getProperty ("mods_fills", 0)));
     suitClaveCosmogony = static_cast<bool> (state.getProperty ("suit_clave_cosmo", true));
     suitCosmogony = static_cast<bool> (state.getProperty ("suit_cosmogony", true));
