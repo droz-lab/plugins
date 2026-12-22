@@ -17,6 +17,8 @@
 #include "Launchpad.h"
 #include "Looper.h"
 #include "Musiciens.h"
+#include "Preparer.h"
+#include <droz/conduite.h>
 
 #include <atomic>
 #include <vector>
@@ -218,9 +220,60 @@ public:
     std::atomic<int> claveEffective { 0 }; // 0 = suivre le DS, sinon modele impose (reglage ou scene rappelee)
     juce::StringArray nomsEffets; // 0.7 : nom court de chaque FX (message thread seulement, garde dans l'etat ; vide = defaut) // 0.7 : un bit par ligne de la vue du live (gardee dans l'etat)     // 0.6.1 : scenes et cadres du bas replies (garde dans l'etat) // en-tete des parametres generaux deplie (garde dans l'etat)
 
+    // --- 0.8 : Preparer la suite ---
+    cosmo::prepa::Preparer& preparation() noexcept { return prepa; }
+    /** Identifiant APVTS du reglage preparable k (meme ordre que Preparer). */
+    juce::StringArray idsPrepa;
+    static constexpr const char* idsConduite[cosmo::nbConduite] = { "registre", "brillance", "groupe", "dialogue",
+                                                                    "dissonance", "mouvement", "batt_hats", "batt_ks" };
+    /** Les 8 dernieres bascules (« Avant ») : les valeurs des reglages preparables juste apres. Ecrit par le fil audio. */
+    struct Avant
+    {
+        std::array<std::atomic<float>, cosmo::prepa::maxLocaux> v {};
+        std::atomic<int> grille { -1 };
+    };
+    static constexpr int nbAvants = 8;
+    std::array<Avant, nbAvants> avants;
+    std::atomic<int> avantsPleins { 0 }, teteAvants { 0 }, basculesVues { 0 };
+    /** Reprendre une bascule d'avant : ses valeurs sont preparees (et armees). Fil de l'interface. */
+    void reprendreAvant (int i);
+    /** Les gestes de developpement (0.8) : remplissent Preparer et arment la suite. Fil de l'interface.
+        0 Varier, 1 Developper, 2 Contraster, 3 Depouiller. */
+    void gesteDeveloppement (int geste);
+    /** Raccourcis de preparation : 0 Apres le drop, 1 Breakdown, 2 Nouveau style. Fil de l'interface. */
+    void raccourciPrepa (int r);
+    /** Regle un reglage depuis l'interface (comme une souris : l'hote le voit). */
+    void reglerValeur (const juce::String& id, float valeurReelle);
+    /** Allume le mode Preparer s'il ne l'est pas (fil de l'interface). */
+    void commencerPreparation();
+    /** Arme ce qui est prepare (relache le bouton Preparer). */
+    void armerPreparation();
+    /** Retire la pastille locale k : le reglage revient a la valeur qui joue. */
+    void retirerPastille (int k);
+    /** Mes preparations : enregistrer les pastilles locales sous un nom, et les reprendre (gardees dans l'etat). */
+    void garderPreparation (const juce::String& nom);
+    juce::StringArray mesPreparations() const;
+    void reprendrePreparation (int i);
+    juce::ValueTree preparationsGardees { "PREPARATIONS" };
+    void renommerIdee (int i, const juce::String& nom);
+    std::atomic<int> paireA { 0 }, paireB { 1 }; // paires d'axes des deux pads de la Main (gardees dans l'etat)
+    std::atomic<float> conduiteEntendue[cosmo::nbConduite] {};
+
     ~PluginProcessor() override;
 
 private:
+    cosmo::prepa::Preparer prepa;
+    std::array<std::atomic<float>*, cosmo::nbConduite> pConduite {};
+    std::atomic<float>* pPreparer = nullptr;
+    std::atomic<float>* pQuand = nullptr;
+    std::atomic<float>* pGarderPrepa = nullptr;
+    droz::boson::LienConduite lienConduite;
+    std::array<int, cosmo::prepa::maxDistants> blocsLignePrepa {};
+    std::array<float, cosmo::nbConduite> conduiteScene {}, conduitePrecedente {};
+    bool conduiteTient = false;
+    bool garderALaBascule = false;
+    void appliquerRangs (const cosmo::Snapshot& s) noexcept;
+    void completerIdee (int i) noexcept;
     void timerCallback() override; // Galaxy demandee par Program Change
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     cosmo::Reglages lireReglages() const noexcept;

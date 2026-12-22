@@ -160,3 +160,17 @@
 - Zone commune DrozBosonClave1 = PR 306 (fil DS). Cosmogony ecrit sa case seulement quand un modele est choisi ; « Suivre le DS » = rien n'est ecrit, la case expire (2 s).
 - Modeles copies du DS (src/Clave.h, memes noms et ordre que plugins/drum-sequencer/src/moteur/Roles.h) : a deplacer dans libs/ si un 3e plugin en a besoin.
 - Scene : JeuSnap.clave (-1 = scene d'avant 0.7.1, ne change pas la clave), 7e valeur du champ « jeu ». Tient comme les effets : un geste sur le menu reprend la main.
+
+## 2026-12-22 : 0.7.2, batterie, zoom, fenetre de nom (Zomban)
+- Bug fenetre de nom : AlertWindow en enterModalState sans auto-suppression reste visible apres OK ; on la cache dans le rappel et on la detruit en async.
+- Batterie : le DS 0.21.1 (fil DS, branche zomban/drum-sequencer-hats-boson) envoie noteJouee pour toutes ses pistes ; Cosmogony les range a part (coups[]), pas dans le piano roll.
+- lignes_repliees : etat 0.7 a 6 lignes converti (bits >= 3 decales d'un cran), cle « lignes_vue » = 7.
+- Role des pistes du DS (pouls, backbeat, clave) pas encore transmis : il faudra un champ Boson (PR commun) si on veut l'afficher.
+
+## 2026-12-22 : 0.8.0, flow creatif (go Zomban « tu peux tout coder »)
+- Depend de la PR commune 315 (Jeu.preparer, rang/facon/finPhrase dans Pilotage v2, zone DrozBosonConduite1, Mappeur qui envoie le debut des gestes et l'automation pendant Preparer) et contient la 0.7.2 (PR 312).
+- Moteur : src/Preparer.h. Le moteur lit joue[k] (atomiques) ; pendant la capture ils restent figes et les valeurs APVTS bougent ; la difference = pastilles. Plugins distants : ligne Reglages 224+i remet la valeur de depart, la cible est imposee a la bascule, ligne liberee 2 s apres.
+- Idee = scene enrichie (grille, conduite, rangs) : les cartes remplacent les pads de scenes, identifiants et format des scenes inchanges (champs ajoutes, lecture tolerante).
+- Revenir retire (Zomban) ; Recit remplace par Preparer la suite ; respiration/coupure retires des passages.
+- L'arc passe dans l'engrenage ; type/nom/lancer de partie caches (la partie suit le nom de l'idee).
+- A faire : noms accentues des facons/fins de phrase dans « Qui mene » ; Orbiter et DS doivent lire rang/facon/finPhrase et Conduite (fils Orbiter et DS).
