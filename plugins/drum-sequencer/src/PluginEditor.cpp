@@ -105,6 +105,15 @@ void dessinerCadenas (juce::Graphics& g, juce::Rectangle<float> r, bool ferme, j
 }
 
 /** Bouton d'en-tete de piste (M, cadenas) au style du prototype. */
+void dessinerIconeBiblio (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    // 0.24 : la bibliotheque = quatre petites cartes (choisir parmi des apercus)
+    g.setColour (c);
+    const float w = r.getWidth() / 2.0f - 1.0f, h = r.getHeight() / 2.0f - 1.0f;
+    for (int k = 0; k < 4; ++k)
+        g.drawRoundedRectangle (r.getX() + (k % 2) * (w + 2.0f), r.getY() + (k / 2) * (h + 2.0f), w, h, 1.0f, 1.1f);
+}
+
 void fondBouton (juce::Graphics& g, juce::Rectangle<float> r, bool on, bool survol)
 {
     g.setColour (on ? pal::boutonOn : juce::Colours::transparentBlack);
@@ -237,9 +246,14 @@ juce::Rectangle<int> Grille::boutonDe (juce::Rectangle<int> zone, int v) const
     return boutonVerrou (zone, v).translated (-76, 0);
 }
 
+juce::Rectangle<int> Grille::boutonChoix (juce::Rectangle<int> zone, int v) const
+{
+    return boutonVerrou (zone, v).translated (-102, 0); // 0.24 : bibliotheque, a cote du de
+}
+
 juce::Rectangle<int> Grille::boutonReglages (juce::Rectangle<int> zone, int v) const
 {
-    return boutonVerrou (zone, v).translated (-104, 0);
+    return boutonVerrou (zone, v).translated (-128, 0);
 }
 
 juce::Rectangle<int> Grille::enTeteGroupe (juce::Rectangle<int> zone, int g) const
@@ -324,7 +338,7 @@ void Grille::menuPiste (int v)
 
     const auto nomNote = [] (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 3) + " (" + juce::String (n) + ")"; };
     const int note = processor.reglagePiste (v, C::note);
-    no.addItem (2000, fr ("Celle du kit : ") + nomNote (kit.note[v]), true, note == 0);
+    no.addItem (2000, fr ("Celle du kit : ") + nomNote (dds::noteCarte (static_cast<dds::Carte> (processor.carteNotes.load()), v, kit.son[v], kit.note[v])), true, note == 0);
     for (int o = 0; o < 11; ++o)
     {
         juce::PopupMenu oc;
@@ -517,10 +531,13 @@ juce::String Grille::getTooltip()
             return fr ("Solo : seules les pistes en solo jouent (plusieurs possibles).");
         if (boutonReglages (zone, v).contains (p))
             return fr ("Réglages de la piste : longueur (polymétrie), note MIDI, sortie de la hauteur (notes ou CC), évolution (point orange), solo.");
+        if (boutonChoix (zone, v).contains (p))
+            return fr ("Bibliothèque de la piste : choisir parmi des aperçus (idées Droz ou mes phrases), au lieu du dé. "
+                       "Si la piste est dans la sélection (Sél. 6), toute la sélection.");
         if (boutonDe (zone, v).contains (p))
             return v >= dds::nbPistes ? fr ("Tirer cette piste au dé : des coups au hasard, selon la densité.")
                                       : fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
-        if (ligne (zone, v).withWidth (largeurNoms - 142).contains (p))
+        if (ligne (zone, v).withWidth (largeurNoms - 166).contains (p))
             return fr ("Glisser le nom vers le haut ou le bas : tous les pas de la piste bougent ensemble, selon le mode Glisser "
                        "(Vél, Prob, Écart, Roll, Pitch). Maj : probabilité. Alt : écart.");
         if (boutonVerrou (zone, v).contains (p))
@@ -628,6 +645,28 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         if (boutonReglages (zone, v).contains (e.getPosition()))
         {
             menuPiste (v);
+            return;
+        }
+        if (boutonChoix (zone, v).contains (e.getPosition()))
+        {
+            if (surChoix)
+            {
+                uint32_t m = 1u << v;
+                juce::String t = ddsui::nomPiste (dds::kitDe (processor.reglages()), v);
+                if (selection.active())
+                {
+                    uint32_t ms = 0;
+                    for (int row = selection.vMin(); row <= selection.vMax(); ++row)
+                        if (row >= 0 && row < nbV)
+                            ms |= 1u << ordre[row];
+                    if ((ms >> v) & 1u)
+                    {
+                        m = ms;
+                        t = fr ("la sélection (") + juce::String (__builtin_popcount (ms)) + fr (" pistes)");
+                    }
+                }
+                surChoix (m, t);
+            }
             return;
         }
         if (boutonDe (zone, v).contains (e.getPosition()))
@@ -1185,6 +1224,13 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             const float k = d.getWidth() / 4.0f;
             for (const auto pt : { juce::Point<float> (1, 1), juce::Point<float> (3, 1), juce::Point<float> (2, 2), juce::Point<float> (1, 3), juce::Point<float> (3, 3) })
                 g.fillEllipse (d.getX() + pt.x * k - 1.0f, d.getY() + pt.y * k - 1.0f, 2.0f, 2.0f);
+        }
+        {
+            // 0.24 : bibliotheque (trois cartes empilees), a cote du de
+            const auto bc = boutonChoix (zone, v).toFloat();
+            if (bc.contains (souris.toFloat()))
+                fondBouton (g, bc, false, true);
+            dessinerIconeBiblio (g, bc.withSizeKeepingCentre (12.0f, 12.0f), colours::dim);
         }
         dessinerCadenas (g, bv.withSizeKeepingCentre (12.0f, 12.0f), verrou, verrou ? juce::Colours::white : colours::dim);
 
@@ -3347,6 +3393,14 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
                                  "le decay part sur le CC 72 et le Haas sur le CC 76 (64 = au centre), remis à 64 après le fill. Gardé dans le projet."));
     modsFillsBox.onChange = [this] { processor.sortieModsFills = modsFillsBox.getSelectedItemIndex(); };
     addAndMakeVisible (modsFillsBox);
+    // 0.24 (Zomban) : carte de notes pour un kit qui ne range pas ses sons en GM (Addictive Drums 2...)
+    for (int c = 0; c < (int) dds::Carte::nb; ++c)
+        carteBox.addItem (fr (dds::nomCarte (static_cast<dds::Carte> (c))), c + 1);
+    carteBox.setSelectedId (processor.carteNotes.load() + 1, juce::dontSendNotification);
+    carteBox.setTooltip (fr ("Carte de notes : les notes de toutes les pistes pour ce kit (GM par défaut, ou Addictive Drums 2). "
+                             "La note choisie à la main dans l'engrenage d'une piste passe devant."));
+    carteBox.onChange = [this] { processor.carteNotes = juce::jmax (0, carteBox.getSelectedId() - 1); };
+    addAndMakeVisible (carteBox);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -3395,11 +3449,12 @@ void PanneauPreferences::paint (juce::Graphics& g)
     g.drawText ("Canal", 14, 58, 56, 24, juce::Justification::centredLeft);
     g.drawText ("Commandes", 14, 86, 70, 24, juce::Justification::centredLeft);
     g.drawText ("Fills", 14, 114, 70, 24, juce::Justification::centredLeft);
+    g.drawText ("Kit", 14, 142, 70, 24, juce::Justification::centredLeft);
     g.setFont (droz::ui::caps (9.0f));
-    g.drawText (fr ("SON D'ÉCOUTE"), 14, 148, 200, 14, juce::Justification::centredLeft);
-    g.drawText (fr ("FENÊTRE"), 14, 200, 200, 14, juce::Justification::centredLeft);
-    g.drawText (fr ("MES RÈGLES"), 14, 280, 200, 14, juce::Justification::centredLeft);
-    g.drawText ("COSMOGONY", 14, 524, 200, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("SON D'ÉCOUTE"), 14, 176, 200, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("FENÊTRE"), 14, 228, 200, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("MES RÈGLES"), 14, 308, 200, 14, juce::Justification::centredLeft);
+    g.drawText ("COSMOGONY", 14, 552, 200, 14, juce::Justification::centredLeft);
     g.setFont (droz::ui::body (10.0f));
     g.drawText (fr ("tous les styles, notes générées seulement"), 100, 280, getWidth() - 114, 14, juce::Justification::centredLeft);
 }
@@ -3409,19 +3464,20 @@ void PanneauPreferences::resized()
     canal.setBounds (86, 58, getWidth() - 100, 24);
     canalCommandes.setBounds (86, 86, getWidth() - 100, 24);
     modsFillsBox.setBounds (86, 114, getWidth() - 100, 24);
-    ecoute.setBounds (14, 166, 80, 24);
-    volume.setBounds (102, 166, getWidth() - 116, 24);
-    tailleBox.setBounds (14, 218, getWidth() - 28, 24);
-    visiteB.setBounds (14, 248, getWidth() - 28, 24);
+    carteBox.setBounds (86, 142, getWidth() - 100, 24);
+    ecoute.setBounds (14, 194, 80, 24);
+    volume.setBounds (102, 194, getWidth() - 116, 24);
+    tailleBox.setBounds (14, 246, getWidth() - 28, 24);
+    visiteB.setBounds (14, 276, getWidth() - 28, 24);
     for (int i = 0; i < dds::regles::nb; ++i)
-        regles[(size_t) i].setBounds (10, 298 + i * 22, getWidth() - 20, 22);
-    suitCosmogony.setBounds (10, 540, getWidth() - 20, 22);
-    vieCosmogony.setBounds (10, 562, getWidth() - 20, 22);
-    tonaliteCosmogony.setBounds (10, 584, getWidth() - 20, 22);
-    snapshotsCosmogony.setBounds (10, 606, getWidth() - 20, 22);
-    jeuCosmogony.setBounds (10, 628, getWidth() - 20, 22);
-    claveCosmogony.setBounds (10, 650, getWidth() - 20, 22);
-    effetsCosmoB.setBounds (14, 656, getWidth() - 28, 24);
+        regles[(size_t) i].setBounds (10, 326 + i * 22, getWidth() - 20, 22);
+    suitCosmogony.setBounds (10, 568, getWidth() - 20, 22);
+    vieCosmogony.setBounds (10, 590, getWidth() - 20, 22);
+    tonaliteCosmogony.setBounds (10, 612, getWidth() - 20, 22);
+    snapshotsCosmogony.setBounds (10, 634, getWidth() - 20, 22);
+    jeuCosmogony.setBounds (10, 656, getWidth() - 20, 22);
+    claveCosmogony.setBounds (10, 678, getWidth() - 20, 22);
+    effetsCosmoB.setBounds (14, 684, getWidth() - 28, 24);
 }
 
 //==============================================================================
@@ -3577,8 +3633,9 @@ juce::Rectangle<int> TuilesRoles::rect (int i, Zone z) const
         case Zone::solo: return { t.getRight() - 16, y, 16, 16 };
         case Zone::muet: return { t.getRight() - 34, y, 16, 16 };
         case Zone::de: return { t.getRight() - 52, y, 16, 16 };
-        case Zone::reglages: return { t.getRight() - 70, y, 16, 16 };
-        case Zone::rang: return { t.getRight() - 96, y, 24, 16 };
+        case Zone::reglages: return { t.getRight() - 88, y, 16, 16 };
+        case Zone::choix: return { t.getRight() - 70, y, 16, 16 }; // 0.24 : bibliotheque, a cote du de
+        case Zone::rang: return { t.getRight() - 114, y, 24, 16 };
         case Zone::style: return { t.getX(), t.getBottom() - 18, std::min (110, t.getWidth() / 2), 18 };
         case Zone::lien: return { t.getX() + t.getWidth() / 2 + 4, t.getBottom() - 18, t.getWidth() / 2 - 4, 18 };
         case Zone::clave: return { t.getX(), y + 20, t.getWidth(), 18 };
@@ -3591,7 +3648,7 @@ TuilesRoles::Zone TuilesRoles::sous (juce::Point<int> p, int& i) const
     for (i = 0; i < 5; ++i)
         if (tuile (i).contains (p))
         {
-            for (auto z : { Zone::rang, Zone::reglages, Zone::de, Zone::muet, Zone::solo, Zone::style, Zone::lien })
+            for (auto z : { Zone::rang, Zone::reglages, Zone::de, Zone::choix, Zone::muet, Zone::solo, Zone::style, Zone::lien })
                 if (rect (i, z).contains (p))
                     return z;
             if (i == 2 && rect (i, Zone::clave).contains (p))
@@ -3632,7 +3689,7 @@ void TuilesRoles::paint (juce::Graphics& g)
         const auto in = tuile (i).reduced (8, 6);
         g.setColour (col);
         g.setFont (droz::ui::caps (9.5f));
-        g.drawText (droz::ui::upper (fr (nomCourtRole (ro))), in.getX(), in.getY(), in.getWidth() - 100, 16, juce::Justification::centredLeft, true);
+        g.drawText (droz::ui::upper (fr (nomCourtRole (ro))), in.getX(), in.getY(), in.getWidth() - 118, 16, juce::Justification::centredLeft, true);
         // rang, ⚙, de, M, S
         {
             const auto rr = rect (i, Zone::rang).toFloat();
@@ -3653,6 +3710,8 @@ void TuilesRoles::paint (juce::Graphics& g)
             ic (Zone::solo, "S", solo, colours::accent);
             ic (Zone::reglages, {}, false, colours::dim);
             ic (Zone::de, {}, false, colours::dim);
+            ic (Zone::choix, {}, false, colours::dim);
+            dessinerIconeBiblio (g, rect (i, Zone::choix).toFloat().withSizeKeepingCentre (11.0f, 11.0f), colours::dim);
             // engrenage et de dessines
             const auto cr = rect (i, Zone::reglages).toFloat().getCentre();
             g.setColour (colours::dim);
@@ -3731,6 +3790,7 @@ juce::String TuilesRoles::getTooltip()
         case Zone::rang: return fr ("Rang du rôle : 1 = il mène (tous ses ornements), 5 = il suit (le plus simple). Clic : choisir.");
         case Zone::reglages: return fr ("Réglages du rôle : swing et placement, rang, fin de phrase.");
         case Zone::de: return fr ("Dé du rôle : nouvelles cellules pour ses pistes seulement, quantifié à la mesure suivante.");
+        case Zone::choix: return fr ("Bibliothèque du rôle : choisir sa phrase parmi des aperçus (idées Droz ou mes phrases), au lieu du dé.");
         case Zone::muet: return fr ("Couper toutes les pistes du rôle.");
         case Zone::solo: return fr ("Solo du rôle : les autres se taisent.");
         case Zone::style: return fr ("Style de génération du rôle (partagé avec son groupe : kick + snare, hats, percus).");
@@ -3756,6 +3816,10 @@ void TuilesRoles::mouseUp (const juce::MouseEvent& e)
         case Zone::de:
             if (lancerDe)
                 lancerDe (ro);
+            break;
+        case Zone::choix:
+            if (ouvrirChoix)
+                ouvrirChoix (ro);
             break;
         case Zone::rang:
         {
@@ -4850,6 +4914,27 @@ Contenu::Contenu (PluginProcessor& p)
         lancerVisite();
     };
     addChildComponent (panneauPrefs);
+    // 0.24 (Zomban) : bibliotheque visuelle, a cote de chaque de
+    addChildComponent (choix);
+    choix.surMessage = [this] (const juce::String& t) { message (t); };
+    choix.surChange = [this] {
+        majBoutons();
+        grille.repaint();
+        tuiles.repaint();
+        repaint();
+    };
+    grille.surChoix = [this] (uint32_t m, const juce::String& t) { ouvrirChoix (m, t); };
+    tuiles.ouvrirChoix = [this] (int ro) { ouvrirChoix (processor.pistesDuRole (ro), fr ("le rôle ") + fr (nomCourtRole (ro))); };
+    choixRnd.setButtonText ({});
+    choixRnd.setTooltip (fr ("Bibliothèque : choisir au lieu de tirer au dé. Cible du RND : tout le groove (des grooves complets) ou un rôle."));
+    choixRnd.onClick = [this] {
+        const int c = rndCible.getSelectedId() - 1;
+        if (c <= 0)
+            ouvrirChoix (0, fr ("tout le groove"));
+        else
+            ouvrirChoix (processor.pistesDuRole (c), fr ("le rôle ") + fr (nomCourtRole (c)));
+    };
+    addAndMakeVisible (choixRnd);
     {
         const char* aides[] = {
             "Séquence : la forme du cycle (AABA, ABAB…). Chaque case est une mesure : clic = la voir et l'éditer. "
@@ -5015,7 +5100,7 @@ Contenu::Contenu (PluginProcessor& p)
     // Apres avoir ajoute les controles : ils reprennent l'habillage.
     setLookAndFeel (&look);
     setWantsKeyboardFocus (true);
-montrerOnglet (0);
+    montrerOnglet (0);
     majBoutons();
     setSize (W, H); // en dernier : resized() a besoin de tous les controles
     startTimerHz (20);
@@ -5090,6 +5175,12 @@ void Contenu::majBoutons()
 
 bool Contenu::keyPressed (const juce::KeyPress& k)
 {
+    if (k == juce::KeyPress::escapeKey && choix.isVisible())
+    {
+        choix.setVisible (false); // 0.24
+        repaint();
+        return true;
+    }
     if (grille.commandeClavier (k)) // 0.16 : selection multipiste (copier, coller, dupliquer, effacer)
         return true;
     const auto m = k.getModifiers();
@@ -5711,7 +5802,7 @@ void Contenu::resized()
     mesureBox.setBounds (W - 16 - 30 - 8 - 130 - 8 - 92, 56, 92, metrics::row);
     prefsB.setBounds (W - 16 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 30 - 8 - 130, 56, 130, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 360, 86, 360, 692);
+    panneauPrefs.setBounds (W - 16 - 360, 86, 360, 720);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);
@@ -5766,7 +5857,8 @@ void Contenu::resized()
     {
         const int y = zoneMutation.getY();
         muterBouton.setBounds (gaucheX, y, 84, 54);
-        rndCible.setBounds (gaucheX + 90, y + 15, 92, metrics::row);
+        rndCible.setBounds (gaucheX + 90, y + 15, 68, metrics::row);
+        choixRnd.setBounds (gaucheX + 162, y + 15, 30, metrics::row); // 0.24 : bibliotheque de la cible du RND
         amountC.setBounds (gaucheX + 262, y + 3, 110, 20);
         intensiteC.setBounds (gaucheX + 262, y + 31, 110, 20);
         dose.setBounds (0, 0, 0, 0);
@@ -5866,4 +5958,394 @@ void PluginEditor::resized()
     // Le contenu est dessine a sa taille de base et mis a l'echelle d'un bloc (ratio garde).
     const float s = juce::jmin (getWidth() / static_cast<float> (W), getHeight() / static_cast<float> (H));
     contenu.setTransform (juce::AffineTransform::scale (s));
+}
+
+//------------------------------------------------------------------------------ ChoixPhrases (0.24)
+namespace
+{
+constexpr int nbCartes = 12;
+
+std::string ecrirePhraseKit (const PluginProcessor::PhraseKit& k)
+{
+    return droz::ui::presets::base64 (&k, sizeof (k));
+}
+
+bool lirePhraseKit (const std::string& b64, PluginProcessor::PhraseKit& k)
+{
+    const auto mb = droz::ui::presets::debase64 (b64);
+    if (mb.getSize() != sizeof (k))
+        return false;
+    std::memcpy (&k, mb.getData(), sizeof (k));
+    k.pas = juce::jlimit (2, dds::maxPas, k.pas);
+    return true;
+}
+} // namespace
+
+ChoixPhrases::ChoixPhrases (PluginProcessor& p) : processor (p)
+{
+    setRepaintsOnMouseActivity (true);
+    styleBox.addItemList (ddsui::nomsStyles(), 1);
+    styleBox.setTooltip (fr ("Style des idées Droz (par défaut, celui du groove)."));
+    styleBox.onChange = [this] {
+        page = 0;
+        remplir();
+    };
+    addAndMakeVisible (styleBox);
+    droz.setButtonText (fr ("Idées Droz"));
+    droz.setTooltip (fr ("Des idées du générateur, dans le style choisi : chaque carte est un aperçu, un clic la pose."));
+    droz.onClick = [this] {
+        source = 0;
+        page = 0;
+        remplir();
+    };
+    mes.setButtonText (fr ("Mes phrases"));
+    mes.setTooltip (fr ("Ce que tu as gardé (bouton Garder), rangé dans la bibliothèque commune (Motifs › Rythme)."));
+    mes.onClick = [this] {
+        source = 1;
+        page = 0;
+        remplir();
+    };
+    autres.setButtonText (fr ("Autres idées ↻"));
+    autres.setTooltip (fr ("Douze nouvelles cartes."));
+    autres.onClick = [this] {
+        ++page;
+        remplir();
+    };
+    garderB.setButtonText (fr ("Garder"));
+    garderB.setTooltip (fr ("Ranger ce que jouent maintenant ces pistes dans Mes phrases."));
+    garderB.onClick = [this] { garder(); };
+    fermer.setButtonText (fr ("×"));
+    fermer.setTooltip (fr ("Fermer (Échap). « Avant » ramène les idées d'avant."));
+    fermer.onClick = [this] {
+        setVisible (false);
+        if (auto* pc = getParentComponent())
+            pc->repaint();
+    };
+    for (auto* b : { &droz, &mes, &autres, &garderB, &fermer })
+        addAndMakeVisible (*b);
+    for (int i = 0; i < 6; ++i)
+    {
+        auto& b = intensites[(size_t) i];
+        b.setButtonText (i == 0 ? fr ("Toutes") : juce::String (i));
+        b.setTooltip (fr ("Intensité des idées Droz (1 très léger … 5 très chargé)."));
+        b.onClick = [this, i] {
+            intensiteFiltre = i;
+            page = 0;
+            remplir();
+        };
+        addAndMakeVisible (b);
+    }
+}
+
+void ChoixPhrases::ouvrir (uint32_t c, const juce::String& t)
+{
+    cibles = c;
+    titre = t;
+    page = 0;
+    choisie = -1;
+    styleBox.setSelectedId (1 + static_cast<int> (processor.apvts.getRawParameterValue ("style")->load()), juce::dontSendNotification);
+    remplir();
+    setVisible (true);
+    toFront (true);
+}
+
+void ChoixPhrases::remplir()
+{
+    cartes.clear();
+    choisie = -1;
+    droz.setToggleState (source == 0, juce::dontSendNotification);
+    mes.setToggleState (source == 1, juce::dontSendNotification);
+    styleBox.setVisible (source == 0);
+    autres.setVisible (source == 0);
+    for (int i = 0; i < 6; ++i)
+    {
+        intensites[(size_t) i].setVisible (source == 0);
+        intensites[(size_t) i].setToggleState (intensiteFiltre == i, juce::dontSendNotification);
+    }
+    garderB.setVisible (cibles != 0);
+    if (source == 0)
+    {
+        const int style = juce::jmax (0, styleBox.getSelectedId() - 1);
+        for (int i = 0; i < nbCartes; ++i)
+        {
+            Carte c;
+            c.style = style;
+            const int k = page * nbCartes + i;
+            c.graine = static_cast<uint32_t> (1 + (k * 7919 + 101) % 9999);
+            c.intensite = intensiteFiltre > 0 ? intensiteFiltre : 1 + (k % 5);
+            c.kit = processor.phraseDroz (c.style, c.graine, c.intensite);
+            c.nom = ddsui::nomsStyles()[style];
+            c.detail = fr ("idée ") + juce::String (k + 1) + fr (" · intensité ") + juce::String (c.intensite);
+            cartes.push_back (std::move (c));
+        }
+    }
+    else
+    {
+        droz::biblio::Filtre f;
+        f.type = droz::biblio::Type::motifs;
+        f.sousCat = droz::biblio::sc::rythme;
+        f.plugin = ds_presets::plugin;
+        for (const auto& p : droz::biblio::chercher (f))
+        {
+            Carte c;
+            c.presetId = p.id;
+            c.nom = juce::String::fromUTF8 (p.nom.c_str());
+            if (p.format == ds_presets::formatPhrase)
+            {
+                if (! lirePhraseKit (droz::biblio::lireExtension (p.contenu, ds_presets::plugin), c.kit))
+                    continue;
+                juce::StringArray et;
+                for (const auto& e : p.etiquettes)
+                    et.add (juce::String::fromUTF8 (e.c_str()));
+                c.detail = et.joinIntoString (fr (" · "));
+            }
+            else if (cibles == 0)
+            {
+                // ancien pattern complet : seulement pour tout le groove, sans apercu
+                c.patternBlob = droz::biblio::lireExtension (p.contenu, ds_presets::plugin);
+                if (c.patternBlob.empty())
+                    continue;
+                c.detail = fr ("pattern complet");
+            }
+            else
+                continue;
+            cartes.push_back (std::move (c));
+            if ((int) cartes.size() >= 48)
+                break;
+        }
+    }
+    repaint();
+}
+
+juce::Rectangle<int> ChoixPhrases::rectCarte (int i) const
+{
+    const auto zone = getLocalBounds().reduced (12).withTrimmedTop (64);
+    const int cols = 4, rows = 3;
+    const int w = (zone.getWidth() - (cols - 1) * 8) / cols, h = (zone.getHeight() - (rows - 1) * 8) / rows;
+    const int k = i - (source == 1 ? page * nbCartes : 0);
+    if (k < 0 || k >= cols * rows)
+        return {};
+    return { zone.getX() + (k % cols) * (w + 8), zone.getY() + (k / cols) * (h + 8), w, h };
+}
+
+void ChoixPhrases::dessinerApercu (juce::Graphics& g, juce::Rectangle<float> r, const Carte& c) const
+{
+    if (! c.patternBlob.empty())
+    {
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (fr ("pattern complet"), r, juce::Justification::centred);
+        return;
+    }
+    // lignes : les pistes visees (ou toutes celles de la phrase pour tout le groove)
+    std::vector<int> lignes;
+    const uint32_t m = cibles != 0 ? cibles : c.kit.pistes;
+    for (int v = 0; v < dds::maxPistes; ++v)
+        if (((m >> v) & 1u) != 0)
+            lignes.push_back (v);
+    if (lignes.empty())
+        return;
+    // pour une cible qui n'est pas dans la phrase, la source est la premiere piste du meme role (comme a la pose)
+    const auto source = [&] (int v) {
+        if (((c.kit.pistes >> v) & 1u) != 0)
+            return v;
+        const int ro = processor.roleEffectif (v);
+        for (int w = 0; w < dds::maxPistes; ++w)
+            if (((c.kit.pistes >> w) & 1u) != 0 && c.kit.role[w] == ro)
+                return w;
+        for (int w = 0; w < dds::maxPistes; ++w)
+            if (((c.kit.pistes >> w) & 1u) != 0)
+                return w;
+        return -1;
+    };
+    const int N = juce::jlimit (2, dds::maxPas, c.kit.pas);
+    const float hL = r.getHeight() / (float) lignes.size(), wP = r.getWidth() / (float) N;
+    for (size_t li = 0; li < lignes.size(); ++li)
+    {
+        const int v = lignes[li], w = source (v);
+        const auto col = pal::couleurRole (w >= 0 ? c.kit.role[w] : processor.roleEffectif (v));
+        for (int s = 0; s < N; ++s)
+        {
+            const auto cell = juce::Rectangle<float> (r.getX() + s * wP, r.getY() + li * hL, wP, hL).reduced (0.8f, hL > 6.0f ? 1.0f : 0.3f);
+            g.setColour (((s / dds::pasParTemps (N)) % 2 == 0 ? pal::cellQ : pal::cell).brighter (0.12f));
+            g.fillRect (cell);
+            if (w >= 0 && c.kit.a[w][s].on)
+            {
+                const float hv = juce::jmax (1.5f, cell.getHeight() * c.kit.a[w][s].vel / 127.0f);
+                g.setColour (col.withAlpha (0.35f + 0.65f * c.kit.a[w][s].prob / 100.0f));
+                g.fillRect (cell.withTop (cell.getBottom() - hv));
+            }
+        }
+    }
+}
+
+void ChoixPhrases::paint (juce::Graphics& g)
+{
+    g.setColour (colours::background.withAlpha (0.97f));
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+    g.setColour (colours::accent);
+    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+    g.setColour (colours::text);
+    g.setFont (droz::ui::caps (10.5f));
+    g.drawText (droz::ui::upper (fr ("Bibliothèque · ") + titre), 14, 8, 420, 18, juce::Justification::centredLeft, true);
+    const auto souris = getMouseXYRelative();
+    const int premier = source == 1 ? page * nbCartes : 0;
+    if (cartes.empty())
+    {
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawFittedText (source == 1 ? fr ("Rien de gardé pour l'instant. Choisis ou dessine une phrase, puis Garder.")
+                                      : fr ("Aucune idée pour ce style."),
+                          getLocalBounds().reduced (40), juce::Justification::centred, 3);
+    }
+    for (int i = premier; i < (int) cartes.size() && i < premier + nbCartes; ++i)
+    {
+        const auto rc = rectCarte (i);
+        if (rc.isEmpty())
+            continue;
+        const auto rf = rc.toFloat();
+        const bool survol = rc.contains (souris);
+        g.setColour (colours::panel);
+        g.fillRoundedRectangle (rf, 4.0f);
+        g.setColour (i == choisie ? colours::accent : (survol ? colours::text.withAlpha (0.6f) : colours::line));
+        g.drawRoundedRectangle (rf.reduced (0.5f), 4.0f, i == choisie ? 1.6f : 1.0f);
+        dessinerApercu (g, rf.reduced (8.0f, 8.0f).withTrimmedBottom (30.0f), cartes[(size_t) i]);
+        g.setColour (colours::text);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (cartes[(size_t) i].nom, rc.getX() + 8, rc.getBottom() - 34, rc.getWidth() - 16, 16, juce::Justification::centredLeft, true);
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (10.5f));
+        g.drawText (cartes[(size_t) i].detail, rc.getX() + 8, rc.getBottom() - 18, rc.getWidth() - 16, 14, juce::Justification::centredLeft, true);
+    }
+    if (source == 1 && (int) cartes.size() > nbCartes)
+    {
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (fr ("page ") + juce::String (page + 1) + " / " + juce::String ((cartes.size() + nbCartes - 1) / nbCartes) + fr (" · molette ou clic droit : page suivante"),
+                    getLocalBounds().removeFromBottom (14).withTrimmedLeft (14), juce::Justification::centredLeft);
+    }
+}
+
+void ChoixPhrases::resized()
+{
+    const int w = getWidth();
+    fermer.setBounds (w - 12 - 26, 6, 26, 22);
+    garderB.setBounds (w - 12 - 26 - 8 - 80, 6, 80, 22);
+    droz.setBounds (12, 34, 100, 24);
+    mes.setBounds (116, 34, 100, 24);
+    styleBox.setBounds (228, 34, 180, 24);
+    for (int i = 0; i < 6; ++i)
+        intensites[(size_t) i].setBounds (416 + (i == 0 ? 0 : 56 + (i - 1) * 30), 34, i == 0 ? 52 : 26, 24);
+    autres.setBounds (w - 12 - 130, 34, 130, 24);
+}
+
+void ChoixPhrases::mouseUp (const juce::MouseEvent& e)
+{
+    if (source == 1 && e.mods.isPopupMenu() && (int) cartes.size() > nbCartes)
+    {
+        page = (page + 1) % (int) ((cartes.size() + nbCartes - 1) / nbCartes);
+        repaint();
+        return;
+    }
+    const int premier = source == 1 ? page * nbCartes : 0;
+    for (int i = premier; i < (int) cartes.size() && i < premier + nbCartes; ++i)
+        if (rectCarte (i).contains (e.getPosition()))
+        {
+            const auto& c = cartes[(size_t) i];
+            juce::String msg;
+            if (! c.patternBlob.empty())
+                msg = processor.chargerPresetPattern (c.patternBlob) ? fr ("Pattern : ") + c.nom : fr ("Ce pattern est illisible : rien n'a changé.");
+            else if (cibles == 0 && c.presetId.empty())
+            {
+                processor.choisirGroove (c.style, c.graine, c.intensite);
+                msg = fr ("Groove : ") + c.nom + fr (" · ") + c.detail + fr (" (« Avant » ramène le précédent)");
+            }
+            else
+            {
+                processor.appliquerPhrase (cibles != 0 ? cibles : c.kit.pistes, c.kit);
+                msg = fr ("Posé sur ") + titre + fr (" : ") + c.nom + fr (" · ") + c.detail + fr (" (« Avant » ramène le précédent)");
+            }
+            choisie = i;
+            if (surMessage)
+                surMessage (msg);
+            if (surChange)
+                surChange();
+            repaint();
+            return;
+        }
+}
+
+juce::String ChoixPhrases::getTooltip()
+{
+    const auto p = getMouseXYRelative();
+    const int premier = source == 1 ? page * nbCartes : 0;
+    for (int i = premier; i < (int) cartes.size() && i < premier + nbCartes; ++i)
+        if (rectCarte (i).contains (p))
+            return cibles == 0 ? fr ("Clic : ce groove devient le tien (style, idée, intensité). Il reste vivant : variations et fills continuent.")
+                               : fr ("Clic : pose cette phrase sur ") + titre + fr (" (pas écrits en A et B). Une autre carte, un autre essai ; « Avant » revient en arrière.");
+    return {};
+}
+
+void ChoixPhrases::garder()
+{
+    if (cibles == 0)
+        return;
+    const auto k = processor.phraseActuelle (cibles);
+    droz::biblio::Preset p;
+    p.plugin = ds_presets::plugin;
+    p.version = JucePlugin_VersionString;
+    p.type = droz::biblio::Type::motifs;
+    p.sousCat = droz::biblio::sc::rythme;
+    p.format = ds_presets::formatPhrase;
+    // version neutre (lisible par les autres plugins) + la phrase complete du DS en extension
+    droz::biblio::Rythme r;
+    const int N = juce::jlimit (2, dds::maxPas, k.pas);
+    r.pasParTemps = dds::pasParTemps (N);
+    r.tempsParMesure = juce::jmax (1, N / juce::jmax (1, r.pasParTemps));
+    const auto kit = dds::kitDe (processor.reglages());
+    juce::StringArray roles;
+    for (int v = 0; v < dds::maxPistes; ++v)
+        if (((k.pistes >> v) & 1u) != 0)
+        {
+            droz::biblio::PisteRythme t;
+            t.role = ddsui::nomPiste (kit, v).toLowerCase().toStdString();
+            {
+                const int n = processor.reglagePiste (v, PluginProcessor::ChampPiste::note);
+                t.note = n > 0 ? n : -1;
+            }
+            for (int s = 0; s < N; ++s)
+            {
+                t.velocites.push_back (k.a[v][s].on ? k.a[v][s].vel : 0);
+                t.probabilites.push_back (k.a[v][s].prob);
+            }
+            r.pistes.push_back (std::move (t));
+            const auto nr = juce::String (fr (nomCourtRole (k.role[v]))).toLowerCase();
+            if (! roles.contains (nr))
+                roles.add (nr);
+        }
+    p.contenu = droz::biblio::avecExtension (droz::biblio::ecrireRythme (r), ds_presets::plugin, ecrirePhraseKit (k));
+    const auto style = ddsui::nomsStyles()[static_cast<int> (processor.apvts.getRawParameterValue ("style")->load())];
+    p.nom = (style + fr (" · ") + titre).toStdString();
+    p.etiquettes.push_back (style.toLowerCase().toStdString());
+    for (const auto& ro : roles)
+        p.etiquettes.push_back (ro.toStdString());
+    p.etiquettes.push_back (__builtin_popcount (cibles) == 1 ? "piste" : "phrase");
+    const bool ok = droz::biblio::enregistrer (p);
+    if (surMessage)
+        surMessage (ok ? fr ("Gardé dans Mes phrases : ") + juce::String::fromUTF8 (p.nom.c_str()) : fr ("Impossible d'écrire dans la bibliothèque."));
+    if (ok && source == 1)
+        remplir();
+}
+
+void Contenu::ouvrirChoix (uint32_t c, const juce::String& t)
+{
+    choix.setBounds (zoneGrille.getX() + 40, juce::jmax (90, zoneGrille.getY() - 40), zoneGrille.getWidth() - 80, 470);
+    choix.ouvrir (c, t);
+}
+
+void Contenu::paintOverChildren (juce::Graphics& g)
+{
+    // 0.24 : icone de la bibliotheque sur son bouton, a cote du RND
+    if (choixRnd.isVisible() && ! choixRnd.getBounds().isEmpty() && ! choix.isVisible())
+        dessinerIconeBiblio (g, choixRnd.getBounds().toFloat().withSizeKeepingCentre (13.0f, 13.0f), colours::text);
 }
