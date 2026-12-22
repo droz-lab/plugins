@@ -58,7 +58,7 @@ void ecrire (const char* texte)
     SYSTEMTIME t;
     GetLocalTime (&t);
     char entete[64];
-    const int n = std::snprintf (entete, sizeof (entete), "%04d-%02d-%02d %02d:%02d:%02d  Biocycles 0.14.4  ", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    const int n = std::snprintf (entete, sizeof (entete), "%04d-%02d-%02d %02d:%02d:%02d  Biocycles  ", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
     DWORD ecrit = 0;
     WriteFile (h, entete, (DWORD) n, &ecrit, nullptr);
     WriteFile (h, texte, (DWORD) std::strlen (texte), &ecrit, nullptr);

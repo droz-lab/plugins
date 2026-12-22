@@ -9,6 +9,10 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## Etat
 
+- 22/12, 0.11.0 (Zomban : « fais toutes les modifs d'Orbiter pour demain ») : touches 1, 2, 3 pour les outils, force
+  écrite dans chaque note, pads XY (Facade.h PadXY : Énergie/Vie, Registre/Clave ; les potards restent cachés pour
+  garder leurs attaches), Vie en entier dans la page Jeu (cellulesVie enfants de l'éditeur, tiroirVie plus ouvert),
+  doses des Interactions retirées (doses fixes : Évite 100 %, Suit 60 %).
 - 22/12, 0.10.0 (go de Zomban, « envoi direct SC ») : nouvelle façade d'après la maquette
   /mnt/project-files/orbiter/maquette-0.10/ (tuiles des rôles, vignettes des jeux, Varier + cible, bande Avant,
   4 potards + tiroir Avancé, onglets en colonne), onglet Interactions (Kick, Snare, Hats, Clave, Orbiter A/B ; moteur
@@ -139,3 +143,10 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Grille imposée (Presets.cpp chargerGrille) : grilleImposee sous verrouIdee, appliquée dans travailler() à la place du
   générateur tant que graineGrille ne change pas (Générer) ; harmonieDe sur un Etat construit (tonique, gamme du tiroir).
 - Pré-écoute : presets::preecoute (commun #273).
+
+## 2026-12-22 : 0.11.0 (repris de la PR 311), silence du drop au bon endroit (Zomban)
+- Bug : Orbiter se taisait une mesure APRES l'impact. La respiration vidait la table, qui basculait a la quantif (mesure
+  suivante = celle de l'impact), et la table de l'impact, publiee quelques ms apres l'impact, attendait la mesure d'apres.
+- Correction : fenetre respirationDebut/Fin jouee dans processBlock (notes coupees, attaques sautees) ; pendant la
+  respiration et la derniere mesure de montee, la table est interpretee comme a l'impact et publiee avec bord = mesureImpact.
+- Test « drop » : Cosmogony simule qui annonce l'impact 1/4 de temps en retard (echouait avant, passe maintenant).

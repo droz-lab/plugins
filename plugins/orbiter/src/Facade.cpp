@@ -484,8 +484,8 @@ LigneInteraction::LigneInteraction (PluginProcessor& p, const juce::String& n, c
     relation = p.apvts.getParameter (idRelation);
     static const char* noms[3] = { "Ignore", "Suit", "Évite" };
     static const char* aides[3] = { "Ignore : la partie ne s'en occupe pas.",
-                                    "Suit : les notes sur ses coups jouent plus fort, les autres plus doux ; à forte dose, des notes hors de ses coups se taisent.",
-                                    "Évite : les notes qui tombent sur ses coups se taisent (une note longue se décale d'une double croche)." };
+                                    "Suit : les notes sur ses coups jouent plus fort, les autres plus doux, et quelques notes hors de ses coups se taisent.",
+                                    "Évite : les notes qui tombent sur ses coups se taisent toutes (une note longue se décale d'une double croche)." };
     for (int k = 0; k < 3; ++k)
     {
         auto& b = choix[(size_t) k];
@@ -503,13 +503,11 @@ LigneInteraction::LigneInteraction (PluginProcessor& p, const juce::String& n, c
         };
         addAndMakeVisible (b);
     }
+    juce::ignoreUnused (idDose); // 0.11 (Zomban) : plus de dose a regler, la relation suffit
     dose.setTextBoxStyle (juce::Slider::TextBoxRight, false, 56, m::row);
     dose.setTextValueSuffix (" %");
     dose.setTooltip (fr ("La force du lien. Double-clic : valeur d'usine."));
-    addAndMakeVisible (dose);
-    aDose = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (p.apvts, idDose, dose);
-    if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (idDose)))
-        dose.setDoubleClickReturnValue (true, r->convertFrom0to1 (r->getDefaultValue()));
+
     if (orbiter >= 0)
     {
         pistes.setTooltip (fr ("La piste de l'autre Orbiter à suivre ou à éviter (son nom de piste dans le DAW). Gardée avec le projet."));
@@ -527,8 +525,6 @@ void LigneInteraction::suivre()
     const int v = relation != nullptr ? juce::roundToInt (relation->convertFrom0to1 (relation->getValue())) : 0;
     for (int k = 0; k < 3; ++k)
         choix[(size_t) k].setToggleState (k == v, juce::dontSendNotification);
-    dose.setEnabled (v != 0);
-    dose.setAlpha (v != 0 ? 1.0f : 0.5f);
     if (orbiter < 0)
         return;
     auto noms = processor.autresOrbiters();
@@ -569,12 +565,108 @@ void LigneInteraction::resized()
     auto o = r.removeFromLeft (170);
     if (orbiter >= 0)
         pistes.setBounds (o.withSizeKeepingCentre (o.getWidth() - 12, m::row).withX (o.getX()));
-    const int wb = juce::jmin (88, (r.getWidth() - 200) / 3);
+    const int wb = juce::jmin (110, (r.getWidth() - 24) / 3);
     for (auto& b : choix)
     {
         b.setBounds (r.removeFromLeft (wb).withSizeKeepingCentre (wb, m::row));
         r.removeFromLeft (6);
     }
-    r.removeFromLeft (10);
-    dose.setBounds (r.withSizeKeepingCentre (r.getWidth(), m::row));
+}
+
+//==============================================================================
+PadXY::PadXY (PluginProcessor& p, const char* idX, const char* idY, const juce::String& nomX, const juce::String& nomY)
+    : processor (p), nx (nomX), ny (nomY)
+{
+    px = p.apvts.getParameter (idX);
+    py = p.apvts.getParameter (idY);
+}
+
+void PadXY::paint (juce::Graphics& g)
+{
+    const auto z = zone();
+    g.setColour (c::background);
+    g.fillRoundedRectangle (z, m::corner);
+    g.setColour (c::line.withAlpha (0.6f));
+    for (int k = 1; k < 4; ++k)
+    {
+        g.drawVerticalLine (juce::roundToInt (z.getX() + z.getWidth() * (float) k / 4.0f), z.getY(), z.getBottom());
+        g.drawHorizontalLine (juce::roundToInt (z.getY() + z.getHeight() * (float) k / 4.0f), z.getX(), z.getRight());
+    }
+    g.setColour (c::line);
+    g.drawRoundedRectangle (z.reduced (0.5f), m::corner, 1.0f);
+    if (px == nullptr || py == nullptr)
+        return;
+    const float vx = px->getValue(), vy = py->getValue();
+    vuX = vx;
+    vuY = vy;
+    g.setColour (c::dim);
+    g.setFont (droz::ui::body (11.5f));
+    auto t = z.reduced (6.0f, 4.0f);
+    const auto texte = [] (juce::RangedAudioParameter* prm) {
+        const float v = prm->convertFrom0to1 (prm->getValue());
+        if (dynamic_cast<juce::AudioParameterInt*> (prm) != nullptr)
+            return (v > 0.0f ? "+" : "") + juce::String (juce::roundToInt (v)) + " oct";
+        return juce::String (juce::roundToInt (v)) + " %";
+    };
+    g.drawText (fr ("↑ ") + ny + "  " + texte (py), t.removeFromTop (14.0f), juce::Justification::centredLeft);
+    g.drawText (nx + "  " + texte (px) + fr (" →"), t.removeFromBottom (14.0f), juce::Justification::centredRight);
+    const juce::Point<float> p (z.getX() + 10.0f + vx * (z.getWidth() - 20.0f), z.getBottom() - 10.0f - vy * (z.getHeight() - 20.0f));
+    g.setColour (c::accent.withAlpha (tire ? 0.35f : 0.2f));
+    g.fillEllipse (juce::Rectangle<float> (24.0f, 24.0f).withCentre (p));
+    g.setColour (c::accent);
+    g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (p));
+}
+
+void PadXY::regler (juce::Point<float> p)
+{
+    const auto z = zone();
+    if (px == nullptr || py == nullptr)
+        return;
+    px->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (p.x - z.getX() - 10.0f) / juce::jmax (1.0f, z.getWidth() - 20.0f)));
+    py->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (z.getBottom() - 10.0f - p.y) / juce::jmax (1.0f, z.getHeight() - 20.0f)));
+    repaint();
+}
+
+void PadXY::mouseDown (const juce::MouseEvent& e)
+{
+    if (px == nullptr || py == nullptr)
+        return;
+    tire = true;
+    px->beginChangeGesture();
+    py->beginChangeGesture();
+    regler (e.position);
+}
+
+void PadXY::mouseDrag (const juce::MouseEvent& e)
+{
+    if (tire)
+        regler (e.position);
+}
+
+void PadXY::mouseUp (const juce::MouseEvent&)
+{
+    if (! tire)
+        return;
+    tire = false;
+    px->endChangeGesture();
+    py->endChangeGesture();
+    repaint();
+}
+
+void PadXY::mouseDoubleClick (const juce::MouseEvent&)
+{
+    for (auto* prm : { px, py })
+        if (prm != nullptr)
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->getDefaultValue());
+            prm->endChangeGesture();
+        }
+    repaint();
+}
+
+void PadXY::suivre()
+{
+    if (px != nullptr && py != nullptr && (px->getValue() != vuX || py->getValue() != vuY))
+        repaint();
 }

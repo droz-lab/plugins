@@ -438,9 +438,10 @@ bool VuePartie::touche (const juce::KeyPress& k)
         effacerChoix();
         return true;
     }
-    if (! mods.isAnyModifierKeyDown() && (c == 'v' || c == 'b' || c == 'e'))
+    if (! mods.isAnyModifierKeyDown() && (c == 'v' || c == 'b' || c == 'e' || c == '1' || c == '2' || c == '3'))
     {
-        outil = c == 'v' ? Outil::selection : (c == 'b' ? Outil::crayon : Outil::gomme); // raccourcis des DAW
+        // 0.11 (Zomban) : 1, 2, 3 comme dans Bitwig ; V, B, E restent
+        outil = (c == 'v' || c == '1') ? Outil::selection : ((c == 'b' || c == '2') ? Outil::crayon : Outil::gomme);
         if (surOutil)
             surOutil();
         return true;
@@ -715,6 +716,15 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
             g.drawRoundedRectangle (r, 1.5f, 1.0f);
         else
             g.fillRoundedRectangle (r, 1.5f);
+        // 0.11 (Zomban, comme l'ancien DS) : la force ecrite dans la note quand elle a la place, sinon juste au-dessus
+        if (r.getWidth() >= 16.0f)
+        {
+            const bool dedans = r.getHeight() >= 9.0f && ! (gamme && ! h.dansGamme (((n.hauteur % 12) + 12) % 12));
+            g.setFont (droz::ui::body (juce::jlimit (8.5f, 11.0f, r.getHeight() - 1.0f)));
+            g.setColour (dedans ? c::background : c::dim);
+            g.drawText (juce::String ((int) n.force), dedans ? r.withTrimmedLeft (2.0f) : r.translated (0.0f, -11.0f).withHeight (11.0f),
+                        juce::Justification::centredLeft, false);
+        }
         if (! choix.empty() && estChoisie (n)) // 0.10 : les notes choisies (outil Selection)
         {
             g.setColour (c::accent);
@@ -1079,10 +1089,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (varier);
     addAndMakeVisible (cibleVarier);
     {
-        static const char* noms[3] = { "Sélection", "Crayon", "Gomme" };
-        static const char* aides[3] = { "Sélection (touche V) : choisir des notes (Ctrl : en ajouter), les déplacer ensemble, Alt + glisser = leur force, Suppr = les effacer.",
-                                        "Crayon (touche B) : clic = poser une note et tirer pour l'allonger.",
-                                        "Gomme (touche E) : clic ou glisser sur les notes pour les effacer." };
+        static const char* noms[3] = { "1 · Sélection", "2 · Crayon", "3 · Gomme" };
+        static const char* aides[3] = { "Sélection (touche 1 ou V) : choisir des notes (Ctrl : en ajouter), les déplacer ensemble, Alt + glisser = leur force, Suppr = les effacer.",
+                                        "Crayon (touche 2 ou B) : clic = poser une note et tirer pour l'allonger.",
+                                        "Gomme (touche 3 ou E) : clic ou glisser sur les notes pour les effacer." };
         for (int k = 0; k < 3; ++k)
         {
             auto& b = outils[(size_t) k];
@@ -1094,7 +1104,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
         visuel.surOutil = [this] { majOutils(); };
     }
-    boutonAvance.setTooltip (fr ("Avancé : moteur, style, source de l'énergie, réglages du rôle et Vie en détail."));
+    boutonAvance.setTooltip (fr ("Avancé : moteur, style, source de l'énergie et réglages du rôle."));
+    addAndMakeVisible (padEnergieVie);
+    addAndMakeVisible (padRegistreClave);
+    padEnergieVie.setTooltip (fr ("Pad XY. Gauche-droite : l'énergie (utilisée quand la source est Fixe ou sans Cosmogony). Bas-haut : la Vie, combien la partie bouge d'un tour à l'autre. Double-clic : valeurs d'usine."));
+    padRegistreClave.setTooltip (fr ("Pad XY. Gauche-droite : le registre, en octaves entières. Bas-haut : combien la partie suit la clave du morceau. Double-clic : valeurs d'usine."));
     boutonAvance.onClick = [this] { ouvrirTiroir (tiroir == 3 ? 0 : 3); };
     addAndMakeVisible (boutonAvance);
     addAndMakeVisible (claveK);
@@ -1316,7 +1330,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Tiroir Vie
     const auto ajouterVie = [&] (const char* id, const char* nom, const char* aide, const char* resume) {
         cellulesVie.push_back (std::make_unique<Cellule> (s, id, fr (nom), fr (aide)));
-        tiroirVie.ajouter (*cellulesVie.back(), fr (resume));
+        addChildComponent (*cellulesVie.back()); // 0.11 (Zomban) : la Vie se lit dans la fenetre, plus dans un tiroir
+        juce::ignoreUnused (resume);
     };
     // 21/12 (Zomban : plus clair) : trois groupes, et quelques mots sous chaque reglage
     tiroirVie.section (fr ("Les notes : ce qui change d'un tour à l'autre"));
@@ -1336,8 +1351,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     boutonVie.setTooltip (fr ("Ouvre le détail de Vie : silences, ornements, variations tonales et rythmiques, vélocité, humain, longueur, évolution, mémoire."));
     boutonVie.onClick = [this] { ouvrirTiroir (tiroir == 1 ? 0 : 1); };
     boutonVie.setButtonText (fr ("Vie en détail…"));
-    tiroirAvance.section (fr ("La vie"));
-    tiroirAvance.ajouter (boutonVie);
     tiroirAvance.note = fr ("Les réglages qui changent moins souvent.");
     addChildComponent (tiroirAvance);
 
@@ -1668,8 +1681,12 @@ void PluginEditor::montrerPage (int p)
     // 0.10 : role et jeu passent en tuiles et vignettes ; moteur, style et source de l'energie dans Avance ; Revenir dans la bande Avant
     for (juce::Component* c : std::initializer_list<juce::Component*> { &role, &jeu, &moteur, &style, &energieSource, &revenir, &regenerer })
         c->setVisible (false);
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &vie, &octave, &energieFixe, &claveK, &boutonAvance })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &vie, &octave, &energieFixe, &claveK })
+        c->setVisible (false); // 0.11 : les deux pads XY les remplacent (attaches gardees)
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &padEnergieVie, &padRegistreClave, &boutonAvance })
         c->setVisible (page == 0);
+    for (auto& cv : cellulesVie)
+        cv->setVisible (page == 0);
     for (auto& l : interactions)
         l->setVisible (page == 4);
     interactionsUsine.setVisible (page == 4);
@@ -1703,6 +1720,8 @@ void PluginEditor::majLienBiocycles()
 
 void PluginEditor::timerCallback()
 {
+    padEnergieVie.suivre();
+    padRegistreClave.suivre();
     noterHistorique();
     if (const bool pm = processor.phraseImposee(); pm != phraseMain)
     {
@@ -1762,7 +1781,9 @@ static int hauteurPage (int page, int courbes)
         return hauteurBas();
     if (page == 4)
         return 18 + 22 + 6 * LigneInteraction::hauteur + 8 + m::row + 2 * m::gap;
-    return 18 + 14 + m::knobHeight + 2 * m::gap; // Jeu et Sortie
+    if (page == 0)
+        return 18 + 10 + 2 * (Cellule::hauteur + 18) + 22 + 2 * m::gap; // 0.11 : pads XY + Vie en entier
+    return 18 + 14 + m::knobHeight + 2 * m::gap; // Sortie
 }
 static constexpr int largeurOnglets = 150;
 
@@ -1795,6 +1816,29 @@ void PluginEditor::paint (juce::Graphics& g)
     else if (page == 0)
     {
         droz::ui::drawPanel (g, bas, fr ("2 · Quel caractère"));
+        static const char* titres[3] = { "Vie · les notes", "Vie · le toucher", "Vie · dans le temps" };
+        static const char* resumes[9] = { "des notes se taisent", "petites notes juste avant", "une note voisine, une octave", "en avance, en retard, doublée",
+                                          "les forces bougent", "décalages de quelques ms", "notes plus courtes ou liées",
+                                          "A A B A : un tour varie plus", "les variations reviennent" };
+        for (int gI = 0; gI < 3; ++gI)
+        {
+            const auto zt = zonesVie[(size_t) gI];
+            if (zt.isEmpty())
+                continue;
+            g.setColour (c::accent);
+            g.setFont (droz::ui::caps (9.0f));
+            g.drawText (droz::ui::upper (fr (titres[gI])), zt, juce::Justification::centredLeft);
+            g.setColour (c::line);
+            g.fillRect (zt.getX(), zt.getBottom() - 2, zt.getWidth(), 1);
+        }
+        g.setFont (droz::ui::body (11.0f));
+        g.setColour (c::dim);
+        for (size_t i = 0; i < cellulesVie.size() && i < 9; ++i)
+        {
+            const auto b = cellulesVie[i]->getBounds();
+            if (cellulesVie[i]->isVisible())
+                g.drawFittedText (fr (resumes[i]), b.getX(), b.getBottom() + 1, b.getWidth(), 15, juce::Justification::centredLeft, 1, 0.85f);
+        }
         if (! zoneResumeAvance.isEmpty())
         {
             juce::StringArray noms { "moteur", "style", fr ("énergie") };
@@ -1831,7 +1875,7 @@ void PluginEditor::paint (juce::Graphics& g)
             nomRole = ch->getCurrentChoiceName().toLowerCase();
         g.setColour (c::dim);
         g.setFont (droz::ui::body (12.5f));
-        g.drawFittedText (fr ("Ce que la partie (") + nomRole + fr (") fait face aux autres pistes. Suit : joue avec leurs coups. Évite : leur laisse la place. Dose : la force du lien."),
+        g.drawFittedText (fr ("Ce que la partie (") + nomRole + fr (") fait face aux autres pistes. Suit : joue avec leurs coups. Évite : leur laisse la place."),
                           z.removeFromTop (20), juce::Justification::centredLeft, 1, 0.8f);
     }
     else
@@ -1874,9 +1918,10 @@ void PluginEditor::resized()
         haut.removeFromRight (m::gap);
         biblioB.setBounds (haut.removeFromLeft (juce::jmin (130, haut.getWidth())));
         haut.removeFromLeft (m::gap);
+        const int wOutil = juce::jmin (136, (haut.getWidth() - 12) / 4);
         for (auto& b : outils)
         {
-            b.setBounds (haut.removeFromLeft (juce::jmin (112, haut.getWidth() / 4)));
+            b.setBounds (haut.removeFromLeft (wOutil));
             haut.removeFromLeft (4);
         }
         haut.removeFromLeft (m::gap - 4);
@@ -1949,18 +1994,33 @@ void PluginEditor::resized()
     if (page == 0)
     {
         auto z = bas.reduced (m::gap);
-        z.removeFromTop (18 + 14);
-        auto knobs = z.removeFromLeft (4 * m::knobWidth + 3 * m::gap);
-        for (auto* k : { &energieFixe, &vie, &octave, &claveK })
+        boutonAvance.setBounds (z.removeFromTop (18).removeFromRight (110).withSizeKeepingCentre (110, 20));
+        z.removeFromTop (10);
+        // Deux pads XY carres-ish a gauche, la Vie en trois groupes a droite
+        const int cote = juce::jmin (z.getHeight(), 190);
+        padEnergieVie.setBounds (z.removeFromLeft (cote + 20).withHeight (cote));
+        z.removeFromLeft (m::gap);
+        padRegistreClave.setBounds (z.removeFromLeft (cote + 20).withHeight (cote));
+        z.removeFromLeft (m::gap * 2);
+        static const int groupes[3][2] = { { 0, 4 }, { 4, 3 }, { 7, 2 } }; // notes, toucher, plusieurs tours
+        static const int poids[3] = { 2, 2, 1 };
+        const int large = z.getWidth() - 2 * m::gap;
+        for (int gI = 0; gI < 3; ++gI)
         {
-            k->setBounds (knobs.removeFromLeft (m::knobWidth));
-            knobs.removeFromLeft (m::gap);
+            auto colonne = z.removeFromLeft (gI == 2 ? z.getWidth() : large * poids[gI] / 5);
+            z.removeFromLeft (m::gap);
+            zonesVie[(size_t) gI] = colonne.removeFromTop (18);
+            colonne.removeFromTop (4);
+            const int cols = gI == 2 ? 1 : 2;
+            const int w = (colonne.getWidth() - (cols - 1) * 8) / cols;
+            for (int k = 0; k < groupes[gI][1]; ++k)
+            {
+                const size_t idx = (size_t) (groupes[gI][0] + k);
+                if (idx < cellulesVie.size())
+                    cellulesVie[idx]->setBounds (colonne.getX() + (k % cols) * (w + 8), colonne.getY() + (k / cols) * (Cellule::hauteur + 18), w, Cellule::hauteur);
+            }
         }
-        z.removeFromLeft (m::gap * 3);
-        auto a = z.removeFromLeft (juce::jmin (320, z.getWidth()));
-        boutonAvance.setBounds (a.removeFromTop (m::row + 10).withTrimmedTop (6).withWidth (juce::jmin (200, a.getWidth())));
-        a.removeFromTop (8);
-        zoneResumeAvance = a;
+        zoneResumeAvance = {};
     }
     else if (page == 4)
     {

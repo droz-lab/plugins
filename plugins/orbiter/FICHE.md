@@ -38,7 +38,8 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
   de tonalité ou de mode la ré-réalise sur les nouveaux accords au plus court, sans la recomposer.
 - Vie : variation par tour (part réglable), évolution fonction du numéro de cycle (déterministe), fantômes,
   passages, silences, ornements. Trajectoire : l'énergie du bus en 5 paliers (densité, octave, voix, vélocité,
-  ouverture des CC) et un comportement par rôle pour montée, respiration et impact.
+  ouverture des CC) et un comportement par rôle pour montée, respiration et impact. La respiration est un silence joué à la
+  note près, juste avant l'impact (drone et ear candy continuent) ; la table de l'impact bascule pile sur l'impact (0.10.1).
 - Table publiée sous `juce::SpinLock`, le fil audio fait `ScopedTryLock` et garde l'ancienne ; bascule à la
   quantification (temps, mesure, fin de grille). Base `savoir/` de Compost chargée une fois par processus.
 - Rôles de la 0.5 (moteurs de libs/droz_gen, demande de Zomban du 20/12) :
@@ -107,7 +108,18 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
 - Correction : la grille montre la table qui JOUE (avant, elle montrait parfois déjà le tour suivant, d'où un décalage
   entre ce qu'on voyait et ce qu'on entendait au changement d'idée).
 
-Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite et une dose.
+0.11 (Zomban, 22/12) :
+- Outils de la grille aussi sur les touches 1, 2, 3 (comme Bitwig), V, B, E restent ; les boutons portent leur numéro.
+- La force (vélocité) de chaque note est écrite dans la note, comme l'ancien DS (au-dessus quand la note est trop basse).
+- Page Jeu : deux pads XY à la place des quatre potards : Énergie (gauche-droite) / Vie (bas-haut), Registre / Clave.
+  Double-clic : valeurs d'usine. Les valeurs sont écrites dans le pad.
+- La Vie s'affiche en entier dans la page Jeu, en trois groupes (les notes, le toucher, dans le temps), plus de tiroir.
+  Avancé garde moteur, style, source de l'énergie et réglages du rôle.
+- Interactions sans dose : Ignore / Suit / Évite suffit (les paramètres `*_dose` restent pour les projets, sans effet,
+  sauf `kick_dose` à 100 % qui garde l'écriture d'avant pour sub, basse et percs).
+
+Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite (la dose
+de 0.10 est retirée en 0.11).
 
 - `kick` (Ignore, Suit, Évite ; Ignore) et `kick_dose` (100 %) : les frappes de kick du DS (35-36)
 - `snare` (Ignore) et `snare_dose` (60 %) : les frappes de snare du DS (37-40)
@@ -117,8 +129,7 @@ Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par s
   piste (gardé dans le projet)
 
 Suit : une note sur un coup de la source joue plus fort (jusqu'à +24), une note hors de ses coups plus doux (jusqu'à
--12) et, à forte dose, se tait parfois (jusqu'à une sur deux à 100 %). Évite : une note qui tombe sur un coup se tait
-(probabilité = la dose) ; une note longue (plus d'une croche) se décale d'une double croche à la place. Tirages
+-12) et se tait parfois (dose fixe 60 % depuis 0.11). Évite : une note qui tombe sur un coup se tait toujours (0.11) ; une note longue (plus d'une croche) se décale d'une double croche à la place. Tirages
 déterministes. On lit la dernière mesure de la source ; une source muette depuis plus d'une mesure ne compte plus. Sub,
 basse et percs avec le kick à 100 % gardent l'écriture d'avant (le kick posé dans l'idée). Clave : Suit = la clave
 d'avant (0.9), Évite = les notes sur les accents se taisent. « Valeurs d'usine » remet les relations et les doses.
