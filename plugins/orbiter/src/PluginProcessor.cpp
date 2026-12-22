@@ -973,6 +973,28 @@ void PluginProcessor::travailler()
     energieLien = energie;
     dropLien = (int) drop;
     impactLien = drop != droz::boson::PhaseDrop::aucun ? etat.mesureImpact : -1.0;
+    // 0.9.1 (Zomban 22/12) : avant, la respiration vidait la table, qui basculait a la mesure suivante (= la mesure de
+    // l'impact) : Orbiter se taisait une mesure APRES le drop. Maintenant : le silence est une fenetre jouee a la note pres,
+    // et la table de l'impact est preparee pendant la derniere mesure de la montee pour basculer pile sur l'impact.
+    double bordImpact = -1.0;
+    auto dropTable = drop;
+    if ((drop == droz::boson::PhaseDrop::montee || drop == droz::boson::PhaseDrop::respiration) && etat.mesureImpact > 0.0)
+    {
+        static constexpr double durees[] = { 0.0, 0.5, 1.0, 2.0, 4.0 };
+        const double d = durees[std::min<int> (4, etat.respiration)];
+        respirationDebut = d > 0.0 ? etat.mesureImpact - d : -1.0;
+        respirationFin = d > 0.0 ? etat.mesureImpact : -1.0;
+        if (drop == droz::boson::PhaseDrop::respiration || etat.positionNoires >= etat.mesureImpact - 4.0)
+        {
+            dropTable = droz::boson::PhaseDrop::impact;
+            bordImpact = etat.mesureImpact;
+        }
+    }
+    else if (drop != droz::boson::PhaseDrop::impact)
+    {
+        respirationDebut = -1.0;
+        respirationFin = -1.0;
+    }
     const int styleCompost = jeuOk && jeuBoson.styleCompost != droz::boson::aucunRang ? (int) jeuBoson.styleCompost : -1;
     // Style : celui choisi ici ; sinon (Suit Cosmogony) le style du live publie par Cosmogony, traduit
     gen::Style styleJoue = style;
@@ -1056,7 +1078,7 @@ void PluginProcessor::travailler()
     j.vie = pVie->load() / 100.0f;
     j.octave = (int) pOctave->load();
     j.energie = energie;
-    j.drop = drop;
+    j.drop = dropTable;
     j.graine = graine.load();
     j.style = styleJoue;
     j.kick = (int) pKick->load();
@@ -1071,7 +1093,7 @@ void PluginProcessor::travailler()
     contenu = mel (contenu, j.vie);
     contenu = mel (contenu, j.octave);
     contenu = mel (contenu, gen::palier (energie));
-    contenu = mel (contenu, (int) drop);
+    contenu = mel (contenu, (int) dropTable);
     contenu = mel (contenu, j.kick);
     contenu = mel (contenu, (int) j.style);
     contenu = mel (contenu, j.kicks);
@@ -1104,7 +1126,7 @@ void PluginProcessor::travailler()
             const juce::SpinLock::ScopedLockType l (verrouTable);
             tablePubliee = calcul;
             tableChange = change;
-            tableBord = rappel ? bordRappel : -1.0;
+            tableBord = rappel ? bordRappel : (change && bordImpact > 0.0 ? bordImpact : -1.0);
             tablePc = rappel;
             tableCase = caseRappel;
             cycleTablePubliee = change ? cycleAudio + 1u : pour; // une fois le changement pris, on prepare le suivant
@@ -1476,10 +1498,28 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             x.fin = tr + (no.fin - no.debut);
         };
 
+        // 0.9.1 : la respiration avant l'impact (drone et ear candy continuent)
+        const double respA = respirationDebut.load(), respB = respirationFin.load();
+        const auto roleJoue = (gen::Role) juce::jlimit (0, gen::nbRoles - 1, (int) pRole->load());
+        const bool respire = respA >= 0.0 && respB > respA && roleJoue != gen::Role::drone && roleJoue != gen::Role::earcandy;
+        const auto enRespiration = [&] (double t) { return respire && t >= respA - 1.0e-9 && t < respB - 1.0e-9; };
+
         // Joue [a, b) du temps reel ; aM = position lue dans la table (decalee par le freeze)
         const auto jouer = [&] (double a, double b) {
             if (b <= a)
                 return;
+            if (respire && respA < b && respB > a) // le vide commence ici : on coupe ce qui sonne
+                for (int k = 0; k < 128; ++k)
+                {
+                    auto& x = actives[(size_t) k];
+                    if (x.note >= 0 && x.fin > respA)
+                    {
+                        sortie.addEvent (juce::MidiMessage::noteOff (canal, k), echantillon (std::max (a, respA)));
+                        ecouteNote (k, 0, false);
+                        publierNote (k, 0, std::max (a, respA));
+                        x = {};
+                    }
+                }
             const auto& t = tableJouee;
             const double c = t.cycle > 0.0 ? t.cycle : 16.0;
             // fins
@@ -1509,7 +1549,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     {
                         const auto& no = t.notes[(size_t) i];
                         const double tm = kc * c + no.debut;
-                        if (tm < rm - 1.0e-12 || tm >= bm - 1.0e-12)
+                        if (tm < rm - 1.0e-12 || tm >= bm - 1.0e-12 || enRespiration (r + (tm - rm)))
                             continue;
                         attaquer (no, r + (tm - rm));
                     }

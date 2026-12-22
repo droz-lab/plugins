@@ -306,6 +306,78 @@ int main()
             std::printf ("  (un autre Cosmogony mene sur cette machine : test sauté)\n");
     }
 
+    { // 0.9.1 (Zomban 22/12) : le silence du drop tombe AVANT l'impact (respiration), Orbiter rejoue sur l'impact
+        droz::boson::Lien lien;
+        const uint64_t instance = 0x0B17E3u;
+        if (lien.devenirMeneur (instance, (uint64_t) juce::Time::getMillisecondCounter() + 1))
+        {
+            struct Tete final : juce::AudioPlayHead
+            {
+                double ppq = 0.0;
+                juce::Optional<PositionInfo> getPosition() const override
+                {
+                    PositionInfo p;
+                    p.setIsPlaying (true);
+                    p.setPpqPosition (ppq);
+                    p.setBpm (120.0);
+                    return p;
+                }
+            } tete;
+            droz::boson::Etat e;
+            e.lecture = 1;
+            e.drop = droz::boson::PhaseDrop::montee;
+            e.monteeMesures = 4;
+            e.respiration = 3; // deux temps
+            e.mesureImpact = 32.0;
+            e.positionNoires = 24.0;
+            lien.publier (e);
+            auto p = std::make_unique<PluginProcessor>();
+            p->prepareToPlay (48000.0, 512);
+            p->setPlayHead (&tete);
+            regler (*p, "role", 5.0f);  // arpege : une note a chaque pas
+            regler (*p, "jeu", 0.0f);
+            regler (*p, "energie_source", 2.0f);
+            regler (*p, "energie_fixe", 90.0f);
+            tete.ppq = 24.0;
+            juce::AudioBuffer<float> buf (2, 512);
+            juce::MidiBuffer m;
+            p->processBlock (buf, m);
+            p->composerMaintenant();
+            int avant = 0, pendant = 0, apres = 0;
+            const double pasBloc = 512.0 / 48000.0 * 2.0;
+            for (; tete.ppq < 40.0; tete.ppq += pasBloc)
+            {
+                const auto phase = tete.ppq < 30.0 ? droz::boson::PhaseDrop::montee
+                                   : (tete.ppq < 32.25 ? droz::boson::PhaseDrop::respiration : droz::boson::PhaseDrop::impact);
+                // (Cosmogony annonce l'impact un peu apres qu'il tombe, l'atelier d'Orbiter tourne a son rythme)
+                if (phase != e.drop || std::floor (tete.ppq) != std::floor (e.positionNoires))
+                {
+                    e.drop = phase;
+                    e.positionNoires = tete.ppq;
+                    lien.publier (e);
+                    p->composerMaintenant();
+                }
+                m.clear();
+                p->processBlock (buf, m);
+                for (const auto x : m)
+                    if (x.getMessage().isNoteOn())
+                    {
+                        const double t = tete.ppq + x.samplePosition / 48000.0 * 2.0;
+                        if (t < 30.0) ++avant;
+                        else if (t < 32.0) ++pendant;
+                        else if (t < 35.5) ++apres;
+                    }
+            }
+            std::printf ("  (drop : %d notes avant, %d dans la respiration, %d dans la mesure de l'impact)\n", avant, pendant, apres);
+            verifier (avant > 0 && pendant == 0, "drop : silence pendant la respiration (2 temps avant l'impact)");
+            verifier (apres > 0, "drop : Orbiter rejoue des la mesure de l'impact");
+            p->setPlayHead (nullptr);
+            lien.quitterMeneur (instance);
+        }
+        else
+            std::printf ("  (un autre Cosmogony mene sur cette machine : test sauté)\n");
+    }
+
     // 0.4 : basse en doubles croches (Subdivision) et jeux 16e d'Orbiter
     {
         gen::Demande d;
