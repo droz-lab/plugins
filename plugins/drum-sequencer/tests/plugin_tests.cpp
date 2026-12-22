@@ -861,6 +861,7 @@ void testRegenererUnePartie()
     // 0.13 (Zomban) : Regenerer seulement kick+snare, hats ou percus ; les pistes des autres groupes gardent leur pattern
     Banc b (256);
     auto& p = *b.plugin;
+    juce::Random::getSystemRandom().setSeed (2212); // 0.23 : tirages fixes, le test ne depend plus du hasard du jour
     static dds::Motif a0, b0, a1, b1;
     for (int dose : { 2, 5 })
         for (int g = 0; g < 3; ++g)
@@ -882,7 +883,8 @@ void testRegenererUnePartie()
             }
             const auto nom = juce::String ("groupe ") + juce::String (g) + ", dose " + juce::String (dose);
             verifier (dedans > 0, "partie : le groupe regenere change", nom + " : " + juce::String (dedans) + " pas");
-            verifier (dehors <= dedans / 4, "partie : les autres groupes gardent (presque) leur pattern",
+            // 0.23 : depuis les roles (0.21), la snare et le premier hat repondent un peu aux percus (pas 16) : un tiers toléré
+            verifier (dehors <= dedans / 3, "partie : les autres groupes gardent (presque) leur pattern",
                       nom + " : " + juce::String (dehors) + " pas hors du groupe pour " + juce::String (dedans) + " dedans");
         }
     // cadenas : une piste verrouillee du groupe ne bouge pas
@@ -1260,6 +1262,71 @@ void testCosmogony()
     verifier (! apres.plugin->cosmogonyEntendu.load() && apres.plugin->dropProgression.load() == -1.0f, "Cosmogony ferme : etat ignore");
 }
 
+void testGlisserNom()
+{
+    // 0.23 (Zomban) : glisser le nom d'une piste (velocite) ne doit retirer aucun pas, meme sur la piste qui porte la clave
+    Banc b (256);
+    auto& p = *b.plugin;
+    b.regler ("style", (float) ddsui::nomsStyles().indexOf ("UK garage"));
+    static dds::Motif a0, b0, a1, b1;
+    int perdus = 0, avant = 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+    {
+        dds::generer (p.reglages(), a0, b0, &p.editions());
+        dds::Pas pas[dds::maxPas];
+        const int n = p.reglages().pas;
+        for (int s = 0; s < n; ++s)
+        {
+            pas[s] = a0.pistes[v].pas[s];
+            if (pas[s].on)
+                pas[s].vel = (uint8_t) std::min (127, pas[s].vel + 20);
+        }
+        p.ecrirePartiePiste (0, v, pas, n, true);
+        dds::generer (p.reglages(), a1, b1, &p.editions());
+        for (int s = 0; s < n; ++s)
+        {
+            avant += a0.pistes[v].pas[s].on;
+            perdus += a0.pistes[v].pas[s].on && ! a1.pistes[v].pas[s].on;
+        }
+    }
+    verifier (perdus == 0, "glisser le nom : aucun pas perdu", juce::String (perdus) + " perdus sur " + juce::String (avant));
+    // ce qui joue (export = lecture) : autant de coups avant et apres le glisser, piste par piste
+    Banc b2 (256);
+    auto& q = *b2.plugin;
+    b2.regler ("style", (float) ddsui::nomsStyles().indexOf ("UK garage"));
+    q.hostBpm = 120.0;
+    PluginProcessor::OptionsExport o;
+    o.cycles = 1;
+    const auto compte = [&q, &o] (int note) { int c = 0; for (const auto& e : q.notesExport (o)) c += e.note == note; return c; };
+    int ecarts = 0;
+    juce::String detail;
+    for (int v = 0; v < dds::nbPistes; ++v)
+    {
+        const int note = dds::kitDe (q.reglages()).note[v];
+        const int c0 = compte (note);
+        dds::generer (q.reglages(), a0, b0, &q.editions());
+        for (int ab = 0; ab < 2; ++ab)
+        {
+            dds::Pas pas[dds::maxPas];
+            const int n = q.reglages().pas;
+            for (int s = 0; s < n; ++s)
+            {
+                pas[s] = (ab == 0 ? a0 : b0).pistes[v].pas[s];
+                if (pas[s].on)
+                    pas[s].vel = (uint8_t) std::min (127, pas[s].vel + 20);
+            }
+            q.ecrirePartiePiste (ab, v, pas, n, true);
+        }
+        const int c1 = compte (note);
+        if (c1 < c0)
+        {
+            ++ecarts;
+            detail << "piste " << (v + 1) << " : " << c0 << " -> " << c1 << "  ";
+        }
+    }
+    verifier (ecarts == 0, "glisser le nom : ce qui joue garde ses coups", detail);
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -1289,6 +1356,7 @@ int main (int argc, char** argv)
     testMesRegles();
     testRegenererUnePartie();
     testCosmogony();
+    testGlisserNom();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

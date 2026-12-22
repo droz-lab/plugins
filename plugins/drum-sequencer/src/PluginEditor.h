@@ -616,8 +616,8 @@ public:
     void maj();
 
 private:
-    juce::Rectangle<int> ligne (int i) const { return { 16, 70 + i * 50, getWidth() - 32, 40 }; }
-    juce::Rectangle<int> puceRang (int i, int k) const { return { 150 + k * 32, ligne (i).getY() + 6, 28, 28 }; }
+    juce::Rectangle<int> ligne (int i) const { return { 16, 22 + i * 38, getWidth() - 32, 32 }; }
+    juce::Rectangle<int> puceRang (int i, int k) const { return { 150 + k * 32, ligne (i).getY() + 3, 28, 26 }; }
     juce::Rectangle<int> puceRelation (int i, int k) const;
     PluginProcessor& processor;
     std::array<juce::ComboBox, 5> avec, fins;
@@ -749,7 +749,15 @@ private:
     std::unique_ptr<SliderAttachment> vieAtt;
     juce::ComboBox rndCible;
     Bouton crayonB, gommeB, avanceB, resumeSeqB;
-    std::array<Bouton, 5> onglets;
+    std::array<Bouton, 6> onglets; // 0.23 : Jeu, Structure, Interactions, Courbes, Memoires, Avance (dans le bas)
+    PadJeu padC { processor, 2 }, padD { processor, 3 };
+    // 0.23 : zones de la facade, recalculees par placerZones() (bandeau Compo Groove ouvert ou replie)
+    juce::Rectangle<int> zoneTuiles { 16, 96, 1088, 86 }, zoneSequence { 16, 186, 1088, 66 }, zoneGrille { 16, 290, 1088, 284 },
+        zoneMutation { 16, 606, 1088, 54 }, zoneJeu { 16, 668, 1088, 250 }, zoneOnglet { 16, 694, 1088, 224 };
+    juce::Rectangle<int> zoneMemoires = zoneOnglet, zoneGestes = zoneOnglet;
+    int barreY = 258;
+    void placerZones();
+    juce::Rectangle<int> enTeteCompo() const { return { 16, 82, 260, 14 }; }
     int versionIdeesVue = 0;
     int compteur = 0;
 
