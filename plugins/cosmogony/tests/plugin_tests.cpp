@@ -458,6 +458,83 @@ int main()
         c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
         blocs (p, 2);
     }
+    { // 0.8 (Zomban, 22/12) : Preparer la suite. Ce qu'on touche ne joue pas, puis tout bascule d'un bloc.
+        auto* prep = p.apvts.getParameter ("preparer");
+        auto* dens = p.apvts.getParameter ("densite");
+        dens->setValueNotifyingHost (0.3f);
+        blocs (p, 3);
+        const float avant = p.densiteEntendue.load();
+        prep->setValueNotifyingHost (1.0f);
+        blocs (p, 2);
+        dens->setValueNotifyingHost (0.9f);
+        // un autre plugin Droz (Drum Sequencer) touche un reglage pendant la preparation
+        droz::boson::Lien autre;
+        const uint64_t instDS = 0x123456789aull;
+        autre.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, instDS, 7, 0.20f, false)); // debut du geste
+        autre.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, instDS, 7, 0.75f, false));
+        autre.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, instDS, 7, 0.80f, true));
+        blocs (p, 4);
+        auto& pr = p.preparation();
+        verifier (pr.etat() == cosmo::prepa::Etat::capture && std::abs (p.densiteEntendue.load() - avant) < 1e-3f,
+                  "preparer : la densite touchee ne joue pas encore");
+        const int kd = p.idsPrepa.indexOf ("densite");
+        verifier (kd >= 0 && pr.differe (kd), "preparer : la densite devient une pastille");
+        verifier (pr.distants[0].instance.load() == instDS && pr.distants[0].depart.load() == 0.20f && pr.distants[0].cible.load() == 0.80f,
+                  "preparer : le reglage du DS est note (depart 20 %, voulu 80 %)");
+        droz::boson::Reglages lignes;
+        uint64_t li = 0; int ln = 0; float lv = 0.0f; uint32_t ver = 0;
+        verifier (lignes.lire (cosmo::prepa::premiereLigne, li, ln, lv, ver) && li == instDS && ln == 7 && std::abs (lv - 0.20f) < 1e-5f,
+                  "preparer : au relache, le DS est remis a son depart");
+        p.apvts.getParameter ("prepa_garder")->setValueNotifyingHost (1.0f);
+        const int bascules = p.basculesVues.load();
+        prep->setValueNotifyingHost (0.0f); // transport arrete : la suite tombe tout de suite
+        blocs (p, 3);
+        verifier (p.basculesVues.load() == bascules + 1 && pr.etat() == cosmo::prepa::Etat::aucun && std::abs (p.densiteEntendue.load() - 0.9f) < 1e-3f,
+                  "preparer : au relache, tout bascule (la densite joue)");
+        verifier (lignes.lire (cosmo::prepa::premiereLigne, li, ln, lv, ver) && li == instDS && std::abs (lv - 0.80f) < 1e-5f,
+                  "preparer : a la bascule, le DS recoit sa valeur voulue");
+        verifier (p.avantsPleins.load() >= 1, "preparer : la bascule entre dans Avant");
+        const auto sn = p.snapshots();
+        int idee = -1;
+        for (int i = 0; i < cosmo::nbSnapshots; ++i)
+            if (sn[(size_t) i].plein && sn[(size_t) i].conduitePleine && std::abs (sn[(size_t) i].jeu.densite - 0.9f) < 0.01f)
+                idee = i;
+        verifier (idee >= 0 && sn[(size_t) idee].grille >= 0, "preparer : Garder range la suite en carte Idee (avec sa grille)");
+        p.apvts.getParameter ("prepa_garder")->setValueNotifyingHost (0.0f);
+
+        // Gestes : Developper monte d'un cran et arme tout seul
+        const float e0 = p.apvts.getRawParameterValue ("energie")->load();
+        p.gesteDeveloppement (1);
+        blocs (p, 3);
+        verifier (p.apvts.getRawParameterValue ("energie")->load() > e0 + 10.0f && p.basculesVues.load() == bascules + 2,
+                  "geste : Developper prepare +15 % d'energie et bascule");
+        // Avant : revenir a la bascule d'avant
+        p.reprendreAvant (1);
+        blocs (p, 3);
+        verifier (std::abs (p.apvts.getRawParameterValue ("energie")->load() - e0) < 0.5f, "Avant : la bascule d'avant revient");
+
+        // Mes preparations : un ecart garde, puis repris
+        prep->setValueNotifyingHost (1.0f);
+        blocs (p, 2);
+        auto* reg = p.apvts.getParameter ("registre");
+        reg->setValueNotifyingHost (reg->convertTo0to1 (70.0f));
+        blocs (p, 1);
+        p.garderPreparation ("Plus aigu");
+        p.retirerPastille (p.idsPrepa.indexOf ("registre"));
+        blocs (p, 1);
+        verifier (std::abs (p.apvts.getRawParameterValue ("registre")->load() - 50.0f) < 0.5f, "pastille retiree : le registre revient");
+        p.reprendrePreparation (0);
+        verifier (p.mesPreparations().size() == 1 && std::abs (p.apvts.getRawParameterValue ("registre")->load() - 70.0f) < 0.5f,
+                  "Mes preparations : +20 de registre repris");
+        prep->setValueNotifyingHost (0.0f);
+        blocs (p, 3);
+        droz::boson::LienConduite lc;
+        droz::boson::Conduite c;
+        verifier (lc.lire (c) && std::abs (c.registre - 0.7f) < 0.01f, "conduite : le registre part par Boson");
+        reg->setValueNotifyingHost (reg->convertTo0to1 (50.0f));
+        dens->setValueNotifyingHost (0.5f);
+        blocs (p, 3);
+    }
     { // 0.6.1 (Zomban) : verrouiller une piste garde ce qu'elle joue, au lieu de tout remettre a 50 %
         p.apvts.getParameter ("densite")->setValueNotifyingHost (0.8f);
         blocs (p, 20);

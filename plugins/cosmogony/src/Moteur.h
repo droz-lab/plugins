@@ -83,7 +83,17 @@ struct JeuSnap
     bool operator== (const JeuSnap&) const = default;
 };
 
-/** Une photo du live (nom de l'univers : Constellation). */
+/** 0.8 : le rang d'une piste dans une idee (qui mene, comment, et ce qu'elle fait en fin de phrase). */
+struct RangIdee
+{
+    uint64_t instance = 0; // instance de presence (48 bits) de la piste
+    uint8_t rang = 0, facon = 0, fin = 0;
+    bool operator== (const RangIdee&) const = default;
+};
+constexpr int maxRangsIdee = 16;
+constexpr int nbConduite = 8; // pads de la Main au-dela du jeu (droz/conduite.h)
+
+/** Une photo du live (nom de l'univers : Constellation). 0.8 : une Idee (carte) = sa grille, son jeu, ses rangs. */
 struct Snapshot
 {
     JeuSnap jeu {};             // densite, complexite, symetrie, swing, humanisation, effets
@@ -97,7 +107,12 @@ struct Snapshot
     int8_t transposition = 0;
     uint8_t fondu = 0;          // 0 = bascule nette ; sinon glisse sur N mesures
     bool avecPartie = false;    // option : le snapshot change aussi la partie
-    Partie partie {};
+    Partie partie {};           // 0.8 : partie.nom = le nom de la carte Idee
+    int8_t grille = -1;         // 0.8 : la grille de l'idee (-1 = ne change pas la grille)
+    bool conduitePleine = false;
+    std::array<float, nbConduite> conduite { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
+    uint8_t nbRangs = 0;
+    std::array<RangIdee, maxRangsIdee> rangs {};
 };
 
 /** Ce que le moteur a fait pendant le bloc, pour l'hote ou les tests. */
@@ -261,12 +276,37 @@ public:
     int pasQuiJoue() const noexcept { return pasCourant; }
     void choisirGrilleSansAttendre (int i) noexcept { if (i >= 0 && i < nbGrilles) { grilleActive = i; grilleArmee = -1; } }
 
-    /** Arme le rappel de la case i : il tombe a la quantification, ou a l'impact si un drop est en cours. */
-    void armerSnapshot (int i) noexcept
+    /** Arme le rappel de la case i : il tombe a la quantification, ou a l'impact si un drop est en cours.
+        0.8 : tout de suite = au prochain avancer (la bascule de Preparer a deja attendu son moment). */
+    void armerSnapshot (int i, bool toutDeSuite = false) noexcept
     {
         if (i >= 0 && i < nbSnapshots && snapshots[(size_t) i].plein)
+        {
             snapshotArme = i;
+            snapshotImmediat = toutDeSuite;
+        }
     }
+    /** 0.8 : la case i, a completer (grille, rangs, pads) juste apres sauverSnapshot. Fil audio. */
+    Snapshot* snapshotModifiable (int i) noexcept { return i >= 0 && i < nbSnapshots ? &snapshots[(size_t) i] : nullptr; }
+    /** 0.8 : la premiere case vide, -1 si les 16 sont pleines. */
+    int premiereCaseVide() const noexcept
+    {
+        for (int i = 0; i < nbSnapshots; ++i)
+            if (! snapshots[(size_t) i].plein)
+                return i;
+        return -1;
+    }
+    /** 0.8 : la grille i joue a partir de t (sa premiere mesure tombe en t). */
+    void lancerGrille (int i, double t) noexcept
+    {
+        if (i < 0 || i >= nbGrilles)
+            return;
+        grilleActive = i;
+        grilleArmee = -1;
+        grilleDepart = t;
+    }
+    /** 0.8 : une frontiere (quantification q) tombe-t-elle dans [debut, fin) ? Transport arrete : tout de suite. */
+    bool tombeA (double debut, double fin, b::Quantif q, double& t) const noexcept { return frontiere (debut, fin, q, t); }
 
     void verrouillerBus (int bus, bool verrou, float valeur) noexcept
     {
@@ -399,8 +439,9 @@ public:
         if (snapshotArme >= 0 && drop == b::PhaseDrop::aucun && ! dropDemande)
         {
             double t = 0.0;
-            if (frontiere (debut, fin, (b::Quantif) courant.quantif, t))
+            if (frontiere (debut, fin, snapshotImmediat ? b::Quantif::immediat : (b::Quantif) courant.quantif, t))
             {
+                snapshotImmediat = false;
                 rappeler (snapshotArme, t);
                 out.snapshotRappele = snapshotArme;
                 out.positionSnapshot = t;
@@ -646,6 +687,7 @@ private:
 
     b::PhaseDrop drop = b::PhaseDrop::aucun;
     bool dropDemande = false;
+    bool snapshotImmediat = false;
     double impactPrevu = 0.0, monteeDepart = 0.0, finImpact = 0.0;
     uint8_t monteeMesures = 4;
     int respirationFigee = 2, intensiteFigee = 3;
