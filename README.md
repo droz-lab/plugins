@@ -17,7 +17,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
 | **[Markov](plugins/markov/FICHE.md)** | 0.1.0 | YoY | Générateur MIDI markovien sur 8 pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Markov-Setup.exe) |
 | **[Droz Master](plugins/master/FICHE.md)** | 0.1.0 | YoY | Chaine de mastering a modules reordonnables | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Master-Setup.exe) |
-| **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.9.0 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
+| **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.10.0 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
 | **[Droz Oreille](plugins/oreille/FICHE.md)** | 0.2.0 | Zomban | Ecoute un musicien du live (energie | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Oreille-Setup.exe) |
 | **[Patafill](plugins/patafill/FICHE.md)** | 0.1.0 | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
