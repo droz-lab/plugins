@@ -1,6 +1,7 @@
 // Tests du moteur (C++ pur). Lances par ctest sous le nom drum-sequencer_moteur.
 #include "moteur/Courbes.h"
 #include "moteur/Drop.h"
+#include "moteur/Interactions.h"
 #include <memory>
 
 #include <cstdio>
@@ -878,6 +879,43 @@ int main()
         verifier (stable, "roles : deterministe");
     }
 
+    {
+        // 0.22 : structure dessinee (arc et fills au crayon) et interactions
+        using namespace dds;
+        Structure st;
+        inter::poserForme (st, 0, 16, 8, true);
+        verifier (st.main == 1 && st.arc[0] < 0 && st.arc[15] > 0 && st.fill[7] == 9 && st.fill[15] == 2 && st.fill[3] == 0,
+                  "structure", "forme Montee : arc qui monte, fill batteur en fin de phrase, toms a la fin de l'arc");
+        Calques cq;
+        cq.arc = 16;
+        cq.main = true;
+        std::memcpy (cq.arcMain, st.arc, sizeof (cq.arcMain));
+        std::memcpy (cq.fillMain, st.fill, sizeof (cq.fillMain));
+        verifier (fillA (cq, 7) && ! fillA (cq, 3) && fillA (cq, 23) && arcA (cq, 0) < -0.7 && arcA (cq, 15) > 0.7,
+                  "structure lue", "les fills et l'arc suivent le dessin, mesure par mesure");
+        Pas x = note (100), vide;
+        Structure si;
+        si.lien[roles::accompagnement - 1] = 123;
+        si.relation[roles::accompagnement - 1] = inter::evite;
+        const uint64_t m = 1u << 5;
+        si.phrase = 8;
+        const bool evite = ! inter::appliquer (si, x, x, false, 4, roles::accompagnement, 5, 16, 4, 0, 1, m, false, true).on;
+        si.relation[roles::accompagnement - 1] = inter::unisson;
+        const bool unis = inter::appliquer (si, vide, vide, false, 4, roles::accompagnement, 6, 16, 4, 0, 1, 1u << 6, false, true).on;
+        Structure sf;
+        sf.fin[roles::accompagnement - 1] = 1 + inter::taire;
+        const bool tait = ! inter::appliquer (sf, x, x, false, 4, roles::accompagnement, 14, 16, 4, 7, 1, 0, false, true).on
+                          && inter::appliquer (sf, x, x, false, 4, roles::accompagnement, 14, 16, 4, 6, 1, 0, false, true).on;
+        const bool ancre = inter::appliquer (sf, x, x, false, 2, roles::backbeat, 12, 16, 4, 7, 1, 0, false, true).on;
+        int gardes = 0;
+        Structure sr;
+        sr.rang[roles::accompagnement - 1] = 5;
+        for (int s = 0; s < 16; ++s)
+            for (int b = 0; b < 8; ++b)
+                gardes += inter::appliquer (sr, x, vide, true, 4, roles::accompagnement, s, 16, 4, b * 8, 1, 0, false, true).on;
+        verifier (evite && unis && tait && ancre && gardes > 10 && gardes < 60, "interactions",
+                  "Evite retire, Unisson ajoute, Se tait en fin de phrase (pas la snare du 4), rang 5 : " + std::to_string (gardes) + " ornements sur 128");
+    }
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
 }

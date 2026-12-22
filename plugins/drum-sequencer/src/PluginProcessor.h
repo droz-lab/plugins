@@ -6,6 +6,7 @@
 #include "moteur/Generateur.h"
 #include "moteur/Courbes.h"
 #include "moteur/Drop.h"
+#include "moteur/Interactions.h"
 
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
@@ -192,7 +193,21 @@ public:
     void reglerPlaceGroupe (int g, int ms);
     uint32_t claveJouee() const; // accents de la mesure A, tels que le moteur les suit
     bool claveSuivie() const noexcept { return claveDeCosmogony; }
+    // 0.22 (Zomban) : onglets Structure (arc et fills au crayon, drop pose) et Interactions (rang, lien, relation, fin de phrase).
+    // Garde dans l'etat du plugin, pas dans les memoires : c'est le morceau, pas le pattern.
+    const dds::Structure& structure() const noexcept { return structureUI; }
+    /** Modifie la structure (fil de l'interface) puis la publie a l'audio. annulable : pousse l'etat dans l'historique. */
+    void modifierStructure (const std::function<void (dds::Structure&)>& f);
+    /** Longueur de l'arc en mesures (0, 8, 16 ou 32). */
+    int longueurArc() const noexcept;
+    /** Pistes du live inscrites dans Boson (hors Drum Sequencer) : noms, pour le menu « Joue avec ». */
+    juce::StringArray pistesDuLive() const;
+    /** Vrai si la piste liee au role (1..5) a ete entendue dans les 2 dernieres secondes. */
+    bool lienEntendu (int role) const noexcept;
+    /** Role effectif (1..6) de chaque piste, et la premiere piste d'un role (-1 = aucune). */
+    int premierePisteDuRole (int role) const;
     void publierClave(); // fil de l'interface (Synchro)
+    void resoudreLiens(); // 0.22 : noms des pistes liees -> instances Boson (fil de l'interface, Synchro)
     std::atomic<bool> suitClaveCosmogony { true };
     /** Pistes libres (12 a 15), hors styles : dessinees a la main ou tirees au de. */
     void ajouterPiste();
@@ -392,6 +407,7 @@ private:
 
     // Fil de l'interface
     dds::Editions editionsUI {};
+    dds::Structure structureUI {};
     droz::boson::Pistes pistesBoson;
     droz::boson::Claves clavesBoson; // 0.17
     droz::boson::CaseClave* maCaseClave = nullptr;
@@ -414,6 +430,11 @@ private:
     // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
     juce::SpinLock verrouPartage;
     dds::Editions editionsPartagees {};
+    dds::Structure structurePartagee {};
+    // 0.22 : pistes liees aux roles (instance Boson, 24 bits) et ce qu'elles ont joue (attaques par pas, mesure d'avant)
+    std::array<std::atomic<uint32_t>, 5> lienInstance {};
+    std::array<std::atomic<uint32_t>, 5> lienVuMs {};
+    std::array<std::atomic<uint64_t>, 32> instancesVues {}; // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
     dds::Instantane attentePartagee {};
     std::atomic<uint32_t> versionAttente { 0 };
@@ -428,6 +449,13 @@ private:
     std::vector<dds::DescFill> historiqueFills;
     int positionHistorique = -1, dernierFillLu = -1;
 
+    struct MasqueLien
+    {
+        int64_t bar = -1, barPrec = -1;
+        uint64_t m = 0, prec = 0;
+        uint64_t pour (int64_t b) const noexcept { return bar == b - 1 ? m : (barPrec == b - 1 ? prec : 0); }
+    };
+    std::array<MasqueLien, 5> masquesLiens {};
     // Fil audio : le pattern qui joue (jeu), celui d'avant une bascule (avant) et celui qui attend (prochain).
     struct Jeu
     {
@@ -438,6 +466,8 @@ private:
         dds::Motif a, b;
         dds::CacheArc arc; // motifs deplaces par l'arc, calcules a la demande
         dds::Evolution evo; // evolution cycle apres cycle (0.9)
+        dds::Structure st;  // 0.22 : structure dessinee et interactions (copie de l'interface)
+        const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires
@@ -477,7 +507,10 @@ private:
                 if (juce::Time::getMillisecondCounter() - p->pisteAnnonceeMs > 5000)
                     p->annoncerPiste();
                 if (juce::Time::getMillisecondCounter() - p->claveVueMs > 400)
+                {
                     p->publierClave();
+                    p->resoudreLiens();
+                }
             }
         }
     } synchro;
