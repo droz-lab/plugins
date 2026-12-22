@@ -1454,7 +1454,7 @@ private:
                     for (int s = 0; s < n; ++s)
                         if (libre (v, s) && l[s].on && acc (s))
                             l[s].vel = vel127 (l[s].vel * (1.0 + 0.12 * k));
-                    if (ro[v] == roles::pouls && ! porteur)
+                    if (v == 0 && ! porteur) // le kick seul (pas le ghost kick)
                     {
                         // composite : le kick prend les accents de la clave qui ne tombent ni sur la snare ni a cote
                         for (int s = 0; s < n; ++s)
@@ -1711,6 +1711,11 @@ struct Calques
     // 0.16 (Zomban) : dosage des types de fill et de variation, 1 = tel quel (0 a 2)
     double doseFill[9] { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     double doseVar[4] { 1, 1, 1, 1 }; // ajouts, trou d'un temps, rolls / retraits, hauteur
+    // 0.22 (Zomban) : structure dessinee au crayon (onglet Structure). Quand main est vrai et l'arc actif,
+    // l'arc suit arcMain (-100..100) et les fills tombent la ou fillMain les pose (type t + 1), plus de fill automatique.
+    bool main = false;
+    int8_t arcMain[32] {};
+    uint8_t fillMain[32] {};
     bool fillsDoses() const noexcept
     {
         for (double d : doseFill)
@@ -1725,6 +1730,8 @@ inline double arcA (const Calques& cq, int bar) noexcept
 {
     if (cq.arc <= 1)
         return 0.0;
+    if (cq.main)
+        return std::clamp (cq.arcMain[((bar % cq.arc) + cq.arc) % cq.arc % 32] / 100.0, -1.0, 1.0);
     const double p = (bar % cq.arc) / double (cq.arc - 1);
     switch (cq.arcForme)
     {
@@ -1775,6 +1782,14 @@ struct CacheArc
         outB = &b[i];
     }
 };
+
+/** 0.22 : la mesure bar finit-elle par un fill ? Structure dessinee (arc actif) : fillMain ; sinon les cases Fill du cycle. */
+inline bool fillA (const Calques& cq, int bar) noexcept
+{
+    if (cq.main && cq.arc > 0)
+        return cq.fillMain[((bar % cq.arc) + cq.arc) % cq.arc % 32] != 0;
+    return cq.fill[((bar % 4) + 4) % 4];
+}
 
 enum class Origine : uint8_t { base, variation, fill };
 
@@ -1892,6 +1907,9 @@ inline DescFill descFill (const Reglages& r, const Kit& kit, const Calques& cq, 
 {
     if (cq.fillVerrou)
         return { cq.fillSd, cq.fillTy };
+    if (cq.main && cq.arc > 0)
+        if (const int t = cq.fillMain[((bar % cq.arc) + cq.arc) % cq.arc % 32]; t > 0) // 0.22 : type pose a la main
+            return { graineFill (r, cq.fillsFixes ? bar % cq.arc : bar), std::min (t - 1, nbTypesFill - 1) };
     const int b = cq.fillsFixes ? ((bar % 4) + 4) % 4 : bar;
     const int64_t sd = graineFill (r, b);
     return { sd, typeFill (r, kit, cq, b, sd) };
@@ -2100,12 +2118,12 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         return out; // 0.16 : pattern basique, ni fill ni variation sur les autres pistes
     // fin d'arc : fill deux fois plus long (et sur 2 mesures quand le fill fait deja la mesure)
     const int FL0 = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);  // mesure, demi-mesure (N >> 1), un temps
-    const bool ae = cq.arc > 0 && bar % cq.arc == cq.arc - 1;
-    const bool ap = cq.arc > 0 && FL0 == N && bar % cq.arc == cq.arc - 2;
+    const bool ae = ! cq.main && cq.arc > 0 && bar % cq.arc == cq.arc - 1; // 0.22 : structure dessinee, pas de fill de fin d'arc
+    const bool ap = ! cq.main && cq.arc > 0 && FL0 == N && bar % cq.arc == cq.arc - 2;
     const int FL = ae ? std::min (N, FL0 * 2) : (ap ? N : FL0);
     const int f0 = N - FL;
     const double fr = ap ? 0.5 * s / N : ((ae && FL0 == N) ? 0.5 + 0.5 * s / N : (s - f0) / double (FL));
-    const bool fOn = fills && s >= f0 && (cq.fill[bc] || ae || ap);
+    const bool fOn = fills && s >= f0 && (fillA (cq, bar) || ae || ap);
     const bool vOn = variations && cq.variation[bc];
     if (fOn)
     {
@@ -2120,7 +2138,7 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     }
     const auto& st = styleDuRang (r.style);
     // apres un fill : crash, ou open hat sur le 1 dans les styles a kick 4 temps
-    if (fills && s == 0 && bar > 0 && cq.fill[(bc + 3) % 4] && ! out.x.on)
+    if (fills && s == 0 && bar > 0 && fillA (cq, bar - 1) && ! out.x.on)
     {
         if (std::strcmp (kit.son[v], "crash") == 0 || (! kit.toms && v == 6 && st.quatre))
         {

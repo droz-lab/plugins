@@ -123,7 +123,9 @@ inline void resoudre (const donnees::Style& st, const char* const* sons, const u
             repond = v;
     for (int v = 0; v < maxPistes; ++v)
     {
-        Role r = v == 0 ? pouls : v == 2 ? backbeat : v >= nbPistes ? libre : (v == porteur ? clave : (v == repond ? reponse : accompagnement));
+        // 0.22 : le ghost kick suit le pouls, le clap pose sur le backbeat (ce que dit l'interface depuis la 0.21)
+        Role r = (v == 0 || v == 1) ? pouls : v == 2 ? backbeat : v >= nbPistes ? libre
+               : (v == porteur ? clave : (v == repond ? reponse : (v >= 8 && estSon (sons[v], { "clap" }) ? backbeat : accompagnement)));
         if (choix != nullptr && choix[v] > 0 && choix[v] < nbRoles)
             r = static_cast<Role> (choix[v]);
         out[v] = r;
