@@ -1023,6 +1023,44 @@ int main()
             zone.quitter (moi);
     }
 
+    // 0.10 Interactions : la basse evite la snare (plus aucune attaque sur ses frappes) ; suit un autre Orbiter
+    {
+        const auto attaques = [&] (const char* rel, float valRel, uint16_t frappes, int source, int& sur, int& hors) {
+            PluginProcessor p;
+            p.prepareToPlay (48000.0, 512);
+            regler (p, "grille_source", 1.0f);
+            regler (p, "role", 1.0f);
+            regler (p, "vie", 0.0f);
+            regler (p, "subdivision", 3.0f);
+            regler (p, "clave", 0.0f);
+            regler (p, rel, valRel);
+            regler (p, "snare_dose", 100.0f);
+            regler (p, "orb1_dose", 100.0f);
+            p.poserFrappesPourTest (source, frappes);
+            p.composerMaintenant();
+            p.composerMaintenant();
+            auto v = std::make_unique<PluginProcessor::Vue>();
+            p.lireVue (*v);
+            sur = hors = 0;
+            for (int i = 0; i < v->table.nb; ++i)
+            {
+                const auto& n = v->table.notes[(size_t) i];
+                const int pas = (int) std::lround (std::fmod (n.debut, 4.0) * 4.0) % 16;
+                ((frappes >> pas) & 1u) ? ++sur : ++hors;
+            }
+            p.releaseResources();
+        };
+        const uint16_t snare = (1u << 4) | (1u << 12);
+        int sur0, hors0, sur1, hors1;
+        attaques ("snare", 0.0f, snare, 1, sur0, hors0);
+        attaques ("snare", 2.0f, snare, 1, sur1, hors1);
+        std::printf ("     interactions : snare ignoree %d/%d, evitee %d/%d (attaques sur / hors frappes)\n", sur0, hors0, sur1, hors1);
+        verifier (sur0 > 0 && sur1 == 0 && hors1 >= hors0 - 2, "interactions : la basse evite la snare");
+        attaques ("orb1", 1.0f, (uint16_t) 0x1111, 3, sur1, hors1);
+        std::printf ("     interactions : suit l'Orbiter A %d/%d\n", sur1, hors1);
+        verifier (sur1 > 0 && hors1 < hors0, "interactions : suit un autre Orbiter (moins de notes hors de ses attaques)");
+    }
+
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
     return echecs == 0 ? 0 : 1;
 }
