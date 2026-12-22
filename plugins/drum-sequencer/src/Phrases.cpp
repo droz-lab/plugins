@@ -1,6 +1,8 @@
 // 0.24 (Zomban) : bibliotheque visuelle a cote des des. Une phrase = les pas A et B de quelques pistes.
 #include "PluginProcessor.h"
 
+#include <bit>
+
 namespace
 {
 void regler (juce::AudioProcessorValueTreeState& apvts, const char* id, float valeur)
@@ -114,7 +116,7 @@ void PluginProcessor::appliquerPhrase (uint32_t cibles, const PhraseKit& p)
                 }
         }
     // une phrase d'une seule piste se pose sur chaque cible restante
-    if (__builtin_popcount (p.pistes) == 1)
+    if (std::popcount (p.pistes) == 1)
     {
         int w = 0;
         while (((p.pistes >> w) & 1u) == 0)

@@ -1,5 +1,7 @@
 #include "PluginEditor.h"
 #include "Presets.h"
+
+#include <bit>
 #include "moteur/Courbes.h"
 
 namespace colours = droz::ui::colours;
@@ -662,7 +664,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
                     if ((ms >> v) & 1u)
                     {
                         m = ms;
-                        t = fr ("la sélection (") + juce::String (__builtin_popcount (ms)) + fr (" pistes)");
+                        t = fr ("la sélection (") + juce::String (std::popcount (ms)) + fr (" pistes)");
                     }
                 }
                 surChoix (m, t);
@@ -6329,7 +6331,7 @@ void ChoixPhrases::garder()
     p.etiquettes.push_back (style.toLowerCase().toStdString());
     for (const auto& ro : roles)
         p.etiquettes.push_back (ro.toStdString());
-    p.etiquettes.push_back (__builtin_popcount (cibles) == 1 ? "piste" : "phrase");
+    p.etiquettes.push_back (std::popcount (cibles) == 1 ? "piste" : "phrase");
     const bool ok = droz::biblio::enregistrer (p);
     if (surMessage)
         surMessage (ok ? fr ("Gardé dans Mes phrases : ") + juce::String::fromUTF8 (p.nom.c_str()) : fr ("Impossible d'écrire dans la bibliothèque."));
