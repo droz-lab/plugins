@@ -128,6 +128,87 @@ struct PluginProcessor::Atelier final : public juce::Thread
     PluginProcessor& owner;
 };
 
+void PluginProcessor::demanderTravail()
+{
+    if (atelier != nullptr)
+        atelier->notify();
+}
+
+PluginProcessor::Apercu PluginProcessor::apercuDe (const gen::Idee& idee)
+{
+    Apercu a;
+    if (idee.notes.empty() || idee.cycle <= 0.0)
+        return a;
+    int bas = 127, haut = 0;
+    for (const auto& n : idee.notes)
+    {
+        if (n.fixe == 255)
+            continue; // CC seuls
+        const int h = n.hauteurOrigine >= 0 ? n.hauteurOrigine : 60;
+        bas = juce::jmin (bas, h);
+        haut = juce::jmax (haut, h);
+    }
+    const float etendue = (float) juce::jmax (6, haut - bas);
+    for (const auto& n : idee.notes)
+    {
+        if (a.nb >= (int) a.x.size())
+            break;
+        if (n.fixe == 255)
+            continue;
+        const int h = n.hauteurOrigine >= 0 ? n.hauteurOrigine : 60;
+        a.x[(size_t) a.nb] = (float) (n.debut / idee.cycle);
+        a.l[(size_t) a.nb] = (float) juce::jmax (0.004, (n.fin - n.debut) / idee.cycle);
+        a.y[(size_t) a.nb] = (float) (h - bas) / etendue * 0.8f + 0.1f;
+        ++a.nb;
+    }
+    return a;
+}
+
+void PluginProcessor::pousserHistorique()
+{
+    historique.push_back ({ graine.load(), mutation.load() });
+    Apercu a;
+    {
+        const juce::ScopedLock li (verrouIdee);
+        a = apercuDe (ideeVue);
+    }
+    const juce::SpinLock::ScopedLockType l (verrouApercus);
+    apercusHistorique.push_back (a);
+}
+
+void PluginProcessor::calculerApercus (gen::Role role, const gen::Harmonie& harmonie)
+{
+    // 0.10 : les vignettes des jeux du role, quelques-unes par tour d'atelier (le role reste reactif)
+    const int nbJeux = juce::jmin (maxApercusJeux, (int) gen::jeux (role).size());
+    {
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        if (roleApercus != (int) role)
+        {
+            roleApercus = (int) role;
+            for (auto& x : *apercusJeux)
+                x.first = false;
+            apercuSuivant = 0;
+        }
+    }
+    for (int k = 0; k < 3 && apercuSuivant < nbJeux; ++k, ++apercuSuivant)
+    {
+        gen::Demande d;
+        d.role = role;
+        d.jeu = apercuSuivant;
+        d.graine = 0x5EEDull + 7919ull * (uint64_t) apercuSuivant;
+        d.harmonie = harmonie;
+        d.reglages = reglagesRole();
+        gen::Idee i;
+        {
+            const gen::LocaleC localeC;
+            i = gen::composer (gen::base(), d);
+        }
+        const auto a = apercuDe (i);
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        (*apercusJeux)[(size_t) apercuSuivant] = { true, a };
+    }
+}
+
 //==============================================================================
 PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
@@ -661,7 +742,7 @@ void PluginProcessor::appliquerDes (uint32_t demandes)
         tirer ("jeu", 0.0f, (float) (gen::jeux (role).size() - 1), 2.0f);
     if (veut (Groupe::hauteurs))
     {
-        historique.push_back ({ graine.load(), mutation.load() });
+        pousserHistorique();
         if (grand)
         {
             graine = gen::hacher (graine.load() + 0x9E37ull + compteurDes);
@@ -884,13 +965,13 @@ void PluginProcessor::travailler()
     const uint32_t g = gestes.exchange (0);
     if (g & (1u << (int) Geste::regenerer))
     {
-        historique.push_back ({ graine.load(), mutation.load() });
+        pousserHistorique();
         graine = gen::hacher (graine.load() + 0x9E37ull);
         mutation = 0;
     }
     if (g & (1u << (int) Geste::muter))
     {
-        historique.push_back ({ graine.load(), mutation.load() });
+        pousserHistorique();
         mutation = mutation.load() + 1;
     }
     if (g & (1u << (int) Geste::grille))
@@ -900,9 +981,26 @@ void PluginProcessor::travailler()
         graine = historique.back().first;
         mutation = historique.back().second;
         historique.pop_back();
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        if (! apercusHistorique.empty())
+            apercusHistorique.pop_back();
     }
-    while (historique.size() > 10)
+    // 0.10 : clic sur une vignette de la bande « Avant » : on revient a cette idee (les plus recentes partent)
+    if (const int k = revenirIndex.exchange (-1); k >= 0 && k < (int) historique.size())
+    {
+        graine = historique[(size_t) k].first;
+        mutation = historique[(size_t) k].second;
+        historique.resize ((size_t) k);
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        apercusHistorique.resize (juce::jmin (apercusHistorique.size(), (size_t) k));
+    }
+    while (historique.size() > 8)
+    {
         historique.erase (historique.begin());
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        if (! apercusHistorique.empty())
+            apercusHistorique.erase (apercusHistorique.begin());
+    }
     if (g & (1u << (int) Geste::garder))
     {
         const int c = galaxie.load() * nbCasesMemoire + juce::jlimit (0, nbCasesMemoire - 1, caseChoisie.load());
@@ -1117,6 +1215,7 @@ void PluginProcessor::travailler()
         const juce::ScopedLock li (verrouIdee);
         ideeVue = idee;
     }
+    calculerApercus (role, harmonie);
 
     gen::Jeu j;
     j.role = role;

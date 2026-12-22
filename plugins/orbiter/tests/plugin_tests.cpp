@@ -408,8 +408,8 @@ int main()
     // Captures des 4 onglets (ORBITER_CAPTURES=<dossier>) : pour la PR et pour Zomban
     if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
     {
-        static const char* nomsPages[4] = { "jeu", "sortie", "memoires", "courbes" };
-        for (int page = 0; page < 4; ++page)
+        static const char* nomsPages[5] = { "jeu", "sortie", "memoires", "courbes", "interactions" };
+        for (int page = 0; page < 5; ++page)
         {
             PluginProcessor a;
             a.prepareToPlay (48000.0, 512);
@@ -419,9 +419,18 @@ int main()
             a.caseJouee = 2;
             for (int c = 0; c < 4; ++c)
                 regler (a, ("c" + juce::String (c + 1) + "_dose").toRawUTF8(), 30.0f + 10.0f * (float) c);
-            a.composerMaintenant();
+            if (page == 4)
+            {
+                regler (a, "kick", 2.0f);
+                regler (a, "snare", 1.0f);
+                regler (a, "kick_dose", 80.0f);
+                regler (a, "snare_dose", 40.0f);
+                regler (a, "clave", 70.0f);
+            }
+            for (int k = 0; k < 12; ++k) // 0.10 : quelques tours d'atelier pour les vignettes des jeux
+                a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
-            ed->setSize (1000, 760);
+            ed->setSize (1080, 860);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
             juce::File f (juce::String (dossier) + "/orbiter-" + nomsPages[page] + ".png");
             f.deleteFile();
@@ -439,7 +448,8 @@ int main()
                                       { "arpege", 5, false, 0, false }, { "pad", 3, true, 0, false },
                                       { "tiroir-vie", 1, false, 1, false }, { "tiroir-grille", 4, false, 2, true },
                                       { "05-acid", 8, false, 0, false }, { "05-percs", 9, true, 0, false },
-                                      { "05-earcandy", 10, false, 0, false }, { "05-transitions", 11, true, 0, false } };
+                                      { "05-earcandy", 10, false, 0, false }, { "05-transitions", 11, true, 0, false },
+                                      { "10-avance", 1, false, 3, false } };
         for (const auto& vu : vues)
         {
             PluginProcessor a;
@@ -454,13 +464,14 @@ int main()
             if (vu.role == 10)
                 regler (a, "rarete", 0.0f);
             a.pianoGamme = ! vu.chromatique;
-            a.composerMaintenant();
+            for (int k = 0; k < 12; ++k)
+                a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
-            ed->setSize (1000, 760);
+            ed->setSize (1080, 860);
             if (auto* pe = dynamic_cast<PluginEditor*> (ed.get()))
                 pe->ouvrirTiroir (vu.tiroir);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
-            juce::File f (juce::String (dossier) + (vu.role >= 8 ? "/orbiter-" : "/orbiter-04-") + vu.nom + ".png");
+            juce::File f (juce::String (dossier) + (vu.role >= 8 || vu.tiroir == 3 ? "/orbiter-" : "/orbiter-04-") + vu.nom + ".png");
             f.deleteFile();
             juce::FileOutputStream out (f);
             juce::PNGImageFormat().writeImageToStream (img, out);
