@@ -76,7 +76,8 @@ Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Pr
 d'hôte). Quand Cosmogony lance un drop (par Boson), le Drum Sequencer fait le sien avec la montée, la respiration et
 l'intensité de Cosmogony, impact sur la même noire ; Cosmogony annule, le drop suivi s'arrête. Sans Cosmogony qui
 publie (ou fermé depuis plus de 2 s), rien ne change. Le Drum Sequencer envoie aussi ses frappes de kick (piste 1) et de
-caisse (piste 3) par Boson, datées en noires, pour la basse qui suit et le ducking.
+caisse (piste 3) par Boson, datées en noires, pour la basse qui suit et le ducking, et depuis la 0.21.1 celles des
+hats (pistes 5 à 8, note 42) pour les Interactions d'Orbiter.
 ⚙ Préférences > Cosmogony : « L'énergie de Cosmogony règle la Vie » (oui par défaut, gardé dans le projet). La moyenne
 de l'énergie des bus 1, 3 et 4 de Cosmogony multiplie la Vie par paliers de 25 % (énergie 0 = Vie x0,5, milieu = Vie telle
 quelle, 1 = Vie x1,5, plafond 100 %), seulement au début d'une mesure, avec une marge pour ne pas osciller sur une

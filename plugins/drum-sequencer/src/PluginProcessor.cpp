@@ -3205,12 +3205,14 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             tenue[(size_t) note] = true;
             sortie.addEvent (juce::MidiMessage::noteOn (canal, note, static_cast<juce::uint8> (e.vel)), e.sample);
             // 0.13 : frappes de kick (piste 1) et de snare (piste 3) pour les autres plugins Droz (basse qui suit, ducking)
-            if (e.piste == 0 || e.piste == 2)
+            // 0.21.1 : frappes des hats (pistes 5 a 8, note 42) pour les Interactions d'Orbiter
+            const bool hat = e.piste >= 4 && e.piste <= 7;
+            if (e.piste == 0 || e.piste == 2 || hat)
             {
                 droz::boson::Evenement fr;
                 fr.type = droz::boson::TypeEvenement::frappe;
                 fr.source = droz::boson::Source::drumSequencer;
-                fr.note = e.piste == 0 ? 36 : 38;
+                fr.note = e.piste == 0 ? 36 : (hat ? 42 : 38);
                 fr.valeur = static_cast<uint8_t> (juce::jlimit (0, 127, e.vel));
                 fr.positionNoires = (ppq0 + e.sample / samplesPerPpq) / vitesse();
                 boson.envoyer (fr);

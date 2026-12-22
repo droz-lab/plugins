@@ -105,3 +105,7 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 - Editions : role[16], swingGroupe[4], placeGroupe[4], claveModele, claveDose (0 = 50 %), claveExtPas, claveExt[8] pris dans la reserve (taille 31480 inchangee, verifiee).
 - Boson : libs/droz_live clave.h (PR commun 306). publierClave() toutes les 400 ms (Synchro) : publie la clave (vide si influence 0), lit claveDuMorceau et recopie dans editions.claveExt seulement une clave imposee (impose = 1, Cosmogony).
 - Swing par groupe : dans coupsDuPas, delta par rapport au swing general sur les doubles paires + placement ms ; l'export suit.
+
+## 2026-12-22 : 0.21.1, hats par Boson
+
+Les frappes des hats (pistes 5 a 8) partent par Boson en note 42, en plus du kick (36) et de la snare (38), pour les Interactions d'Orbiter 0.10 (une source Hats que l'Orbiter suit ou evite). Maquette de simplification (tuiles par role) envoyee a Zomban, en attente de son go : /mnt/project-files/top-drums/maquette-0.22/.
