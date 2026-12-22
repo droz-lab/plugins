@@ -125,3 +125,9 @@ Pas reproduit : décalage MIDI avec Addictive Drums (questions posées à Zomban
 Bibliothèque : `src/Phrases.cpp` (PhraseKit = pas A/B de quelques pistes + rôles ; phraseActuelle, phraseDroz, appliquerPhrase, choisirGroove, pistesDuRole), `ChoixPhrases` dans PluginEditor (12 cartes, Idées Droz / Mes phrases, Garder). Le PhraseKit est écrit tel quel en base64 dans l'extension du preset : sa taille sert de contrôle de format (changer la struct = nouveau format). Idées Droz : graine = 1 + (k*7919 + 101) % 9999, intensité = k % 5 + 1 (ou le filtre).
 Carte de notes : `src/moteur/Cartes.h`, appliquée au kit du Jeu (lecture et export, notes off comprises) ; `carte_notes` dans l'état. Positions ouvertes du hat AD2 et toms : lues dans un résumé de la carte XLN (site non joignable d'ici), à vérifier à l'oreille par Zomban.
 Suite prévue (0.25) : phrases de kit (fills et variations répartis sur plusieurs pistes, selon les rôles) et courbes écrites avec les phrases via la brique commune `droz/courbe_phrase.h` (PR 321 du fil Orbiter).
+
+## 2026-12-22 (nuit) : 0.25.0, phrases de kit et courbes de phrase
+
+Batteur.h : `voixDesRoles` (caisse = piste Backbeat avec son snare, hat = Accompagnement ch/ch2, reponse[] = pistes Réponse) ; dans `coup`, position de tirage `sh` = cellule répétée (60 %, hash 95) sauf le dernier temps. Jeux.h : S/R/C sur V.caisse, H/Q sur V.hat, P d'abord sur la Réponse. Drop.h garde `voixDu` (kit seul) : les montées ne changent pas. Les empreintes du prototype ne bougent pas (le batteur n'existe pas dans le prototype).
+Courbes : `courbesDuPas` passe chaque valeur dans `droz::phrase::moduler` (période = une mesure, tour = mesure, groupe de 4, énergie = geste Énergie ; 0.5 = neutre). Dépend de la PR commune 321.
+Piège Windows : `__builtin_popcount` n'existe pas sous MSVC (0.24 rouge une fois) → `std::popcount` (<bit>).
