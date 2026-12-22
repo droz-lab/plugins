@@ -10,7 +10,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[CCB Shaper](plugins/CCB/ccb-shaper/FICHE.md)** | 0.1.0 | YoY | Shaper de volume rythmique cale au tempo, avec un generateur de patterns musicaux. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Shaper-Setup.exe) |
 | **[Droz Biocycles FX](plugins/biocycles-fx/FICHE.md)** | 0.14.5 | Zomban | Biocycles en effet | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-FX-Setup.exe) |
 | **[Compost](plugins/compost/FICHE.md)** | 0.1.50 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
-| **[Droz Cosmogony](plugins/cosmogony/FICHE.md)** | 0.7.1 | Zomban | Chef du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Cosmogony-Setup.exe) |
+| **[Droz Cosmogony](plugins/cosmogony/FICHE.md)** | 0.8.0 | Zomban | Chef du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Cosmogony-Setup.exe) |
 | **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.14.5 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
 | **[Derive](plugins/derive/FICHE.md)** | 0.3.0 | YoY | Pad XY geant de glitch | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Derive-Setup.exe) |
 | **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.22.0 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
