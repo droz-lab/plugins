@@ -9,6 +9,9 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## Etat
 
+- 22/12 (0.12.0) : le test instable « sub : 0 notes » était un vrai bug : les silences de la Vie pouvaient vider
+  une idée de 1 à 3 notes (environ une graine sur 30). Les notes de structure d'une idée de 3 notes ou moins ne
+  tombent plus aux silences. Test : 60 graines, aucun sub muet.
 - 22/12, 0.12.0 (Zomban : « lance tout et je teste demain ») : courbe de phrase (PR commune 321
   droz/courbe_phrase.h, même brique que le DS). jouerPhrase() après jouerCourbes (évènements recalculés seulement quand
   la table ou le rôle change, tableau sur le tas), dessin sous les notes (VuePartie, 256 points pour le trait, 64 pour

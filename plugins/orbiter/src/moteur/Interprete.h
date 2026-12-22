@@ -187,6 +187,12 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
     for (const auto& n : idee.notes)
         minPoids = std::min<int> (minPoids, n.poids);
     const int permis = std::max (p, minPoids);
+    // 22/12 : une idee de 3 notes ou moins (sub, nappes) ne perd pas ses notes de structure aux silences de la Vie :
+    // sinon une instance sur trente se taisait tout un tour (tirages qui tombent tous sur « silence »)
+    int notesJouables = 0;
+    for (const auto& n : idee.notes)
+        notesJouables += (n.poids <= permis && n.groupe == 0) ? 1 : 0;
+    const bool silencesStructure = notesJouables > 3;
     const double vel = (0.72 + 0.1 * p) * (j.style == Style::ambient ? 0.85 : 1.0);
     // Evolution : un groupe de L cycles (4 par defaut : A A B A) ; le cycle du milieu est B. Memoire : les variations
     // d'un groupe reviennent tous les P groupes (P = 1 : les memes a chaque groupe).
@@ -262,7 +268,7 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             if (vie > 0.0)
             {
                 const bool structure = nf.poids == 0;
-                if ((mono || r == Role::accords) && t (1) < vie * dv.silences * (structure ? 0.12 : 0.45))
+                if ((mono || r == Role::accords) && (! structure || silencesStructure) && t (1) < vie * dv.silences * (structure ? 0.12 : 0.45))
                     continue;                                                  // un silence
                 if (mono && t (2) < vie * dv.tonales * (structure ? 0.1 : 0.35))
                 {

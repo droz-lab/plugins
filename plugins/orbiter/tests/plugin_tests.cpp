@@ -61,6 +61,21 @@ int main()
             verifier (pareil, texte);
         }
     }
+    // 22/12 : un sub ne se tait jamais tout un tour a cause des silences de la Vie (1 instance sur 30 avant)
+    {
+        int muets = 0;
+        for (int k = 0; k < 60; ++k)
+        {
+            PluginProcessor a;
+            a.prepareToPlay (48000.0, 256);
+            regler (a, "role", 0.0f);
+            a.composerMaintenant();
+            auto va = std::make_unique<PluginProcessor::Vue>();
+            a.lireVue (*va);
+            muets += va->table.nb == 0 ? 1 : 0;
+        }
+        verifier (muets == 0, "sub : jamais muet tout un tour (60 graines)");
+    }
     static const char* noms[] = { "sub", "basse", "drone", "pad", "accords", "arpege", "lead", "contrechant", "acid", "percs", "earcandy", "transitions" };
     static_assert (sizeof (noms) / sizeof (noms[0]) == gen::nbRoles);
 
