@@ -350,6 +350,8 @@ private:
     std::atomic<float> energieLien { 0.5f };
     std::atomic<int> dropLien { 0 };
     std::atomic<double> impactLien { -1.0 };
+    // 0.9.1 : le silence avant l'impact se joue a la note pres (la table ne se vide plus : elle basculait une mesure trop tard)
+    std::atomic<double> respirationDebut { -1.0 }, respirationFin { -1.0 };
     std::atomic<float> cycleLien { 0.0f };
     double impactSigne = -1.0;
     juce::SpinLock verrouNomPiste;

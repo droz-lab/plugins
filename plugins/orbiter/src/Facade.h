@@ -74,6 +74,29 @@ private:
     juce::Rectangle<float> place (int k) const;
 };
 
+/** 0.11 (Zomban : « j'aime les pads XY pour tout ce qui est du jeu ») : deux reglages a la fois sous le doigt.
+    Double-clic : les valeurs d'usine. Les valeurs sont ecrites dans le pad. */
+class PadXY final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PadXY (PluginProcessor&, const char* idX, const char* idY, const juce::String& nomX, const juce::String& nomY);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void suivre();
+
+private:
+    juce::Rectangle<float> zone() const { return getLocalBounds().toFloat().reduced (1.0f); }
+    void regler (juce::Point<float>);
+    PluginProcessor& processor;
+    juce::RangedAudioParameter *px = nullptr, *py = nullptr;
+    juce::String nx, ny;
+    bool tire = false;
+    float vuX = -1.0f, vuY = -1.0f;
+};
+
 /** Une ligne de l'onglet Interactions : la source, d'où elle vient, Ignore / Suit / Évite, la dose. */
 class LigneInteraction final : public juce::Component
 {
