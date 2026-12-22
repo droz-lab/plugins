@@ -47,6 +47,7 @@ public:
     int memVel = 100, memProb = 100; // valeurs des nouveaux pas (voyants Vel / Prob)
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
     std::function<void (int)> surDeGroupe; // 0.16 : de d'un groupe (0 K+S, 1 hats, 2 percus), quantifie par l'interface
+    std::function<void (uint32_t, const juce::String&)> surChoix; // 0.24 : bibliotheque d'une piste (ou de la selection)
 
     // 0.16 : selection multipiste (mode Sél.), copier / couper / coller / dupliquer
     struct Selection
@@ -76,6 +77,7 @@ private:
     juce::Rectangle<int> boutonSolo (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonVerrou (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonDe (juce::Rectangle<int> zone, int v) const;
+    juce::Rectangle<int> boutonChoix (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonReglages (juce::Rectangle<int> zone, int v) const;
     void menuPiste (int v);
     juce::Rectangle<int> enTeteGroupe (juce::Rectangle<int> zone, int g) const;
@@ -440,6 +442,7 @@ private:
     PluginProcessor& processor;
     Bouton fermerB, ecoute, visiteB;
     juce::ComboBox tailleBox, modsFillsBox; // 0.16
+    juce::ComboBox carteBox; // 0.24 : carte de notes
     std::array<juce::ToggleButton, dds::regles::nb> regles;
     juce::ToggleButton suitCosmogony; // 0.13
     juce::ToggleButton vieCosmogony;  // 0.13
@@ -505,9 +508,10 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     juce::String getTooltip() override;
     std::function<void (int)> lancerDe;       // role 1..5
+    std::function<void (int)> ouvrirChoix;    // 0.24 : bibliotheque du role 1..5
     std::function<void()> ouvrirInteractions;
 
-    enum class Zone { aucune, rang, reglages, de, muet, solo, style, clave, lien };
+    enum class Zone { aucune, rang, reglages, de, muet, solo, style, clave, lien, choix };
 
 private:
     juce::Rectangle<int> tuile (int i) const;
@@ -626,6 +630,48 @@ private:
 };
 
 /** Tout le contenu, dessine a sa taille de base puis mis a l'echelle d'un bloc par l'editeur. */
+/** 0.24 (Zomban) : bibliotheque visuelle a cote des des. Deux manieres d'explorer : le de (hasard) ou choisir ici,
+    parmi des apercus (idees du generateur, ou mes phrases rangees). Portee : une piste, un role, la selection ou tout. */
+class ChoixPhrases final : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit ChoixPhrases (PluginProcessor& p);
+    /** cibles = pistes visees (0 = tout le groove) ; titre = la portee, en clair. */
+    void ouvrir (uint32_t cibles, const juce::String& titre);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override { repaint(); }
+    juce::String getTooltip() override;
+    std::function<void (const juce::String&)> surMessage;
+    std::function<void()> surChange;
+
+private:
+    struct Carte
+    {
+        juce::String nom, detail;
+        PluginProcessor::PhraseKit kit;
+        int style = 0, intensite = 3;
+        uint32_t graine = 1;
+        std::string presetId; // vide = idee Droz
+        std::string patternBlob; // pattern complet (ancien format rythme), seulement pour « tout »
+    };
+    void remplir();
+    juce::Rectangle<int> rectCarte (int i) const;
+    void dessinerApercu (juce::Graphics&, juce::Rectangle<float>, const Carte&) const;
+    void garder();
+    PluginProcessor& processor;
+    uint32_t cibles = 0;
+    juce::String titre;
+    int source = 0; // 0 = idees Droz, 1 = mes phrases
+    int page = 0, intensiteFiltre = 0, choisie = -1;
+    std::vector<Carte> cartes;
+    juce::ComboBox styleBox;
+    Bouton droz, mes, autres, garderB, fermer;
+    std::array<Bouton, 6> intensites;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChoixPhrases)
+};
+
 class Contenu final : public juce::Component, public juce::TooltipClient, private juce::Timer
 {
 public:
@@ -708,6 +754,10 @@ private:
     PanneauCourbes courbesPanneau { processor };
     BoutonIcone prefsB { BoutonIcone::engrenage };
     PanneauPreferences panneauPrefs { processor };
+    ChoixPhrases choix { processor }; // 0.24 : bibliotheque visuelle
+    void ouvrirChoix (uint32_t cibles, const juce::String& titre);
+    void paintOverChildren (juce::Graphics&) override;
+    Bouton choixRnd; // 0.24 : bibliotheque a cote du RND
     PanneauDosage panneauDosage { processor };
 
     Bouton exportB, patternsB, ajouterPisteB, courbesVisB;

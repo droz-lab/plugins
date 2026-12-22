@@ -1,5 +1,7 @@
 #pragma once
 
+
+#include "moteur/Cartes.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 
@@ -126,6 +128,24 @@ public:
     bool roleSolo (int role) const;
     void basculerMuetRole (int role);
     void basculerSoloRole (int role);
+    // 0.24 (Zomban) : bibliotheque visuelle a cote des des (piste, role, selection, tout). Une phrase = les pas A et B
+    // de quelques pistes ; on la pose sur d'autres pistes comme des pas ecrits (une annulation, gardee dans « Avant »).
+    struct PhraseKit
+    {
+        uint32_t pistes = 0; // bit v : la piste v est dans la phrase
+        int pas = 16;
+        uint8_t role[dds::maxPistes] {};
+        dds::Pas a[dds::maxPistes][dds::maxPas] {}, b[dds::maxPistes][dds::maxPas] {};
+    };
+    /** Ce que jouent ces pistes maintenant (A et B, sans calques). */
+    PhraseKit phraseActuelle (uint32_t pistes) const;
+    /** Une idee du generateur : style, graine et intensite donnes, sans mes pas ecrits. */
+    PhraseKit phraseDroz (int style, uint32_t graine, int intensite) const;
+    /** Pose la phrase sur les pistes cibles (non verrouillees) : meme piste si elle y est, sinon meme role, sinon dans l'ordre. */
+    void appliquerPhrase (uint32_t cibles, const PhraseKit& p);
+    /** Tout le groove : style + graine + intensite (le groove reste vivant, rien n'est ecrit a la main). */
+    void choisirGroove (int style, uint32_t graine, int intensite);
+    uint32_t pistesDuRole (int role) const;
     // 0.22 : « Avant », les 8 dernieres idees (fil de l'interface)
     int nbIdees() const noexcept { return (int) idees.size(); }
     const dds::Instantane& idee (int i) const { return *idees[(size_t) i]; }
@@ -376,6 +396,8 @@ public:
     std::atomic<int> groupeEntreCosmo { -1 };      // 0.19 : groupe vise par le mode Entrer de Cosmogony (0 K+S, 1 hats, 2 percus), -1 aucun
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> compoRepliee { false }; // 0.23 : bandeau Compo Groove replie (garde dans l'etat)
+    std::atomic<int> carteNotes { 0 }; // 0.24 : carte de notes (dds::Carte : GM, Addictive Drums 2), gardee dans l'etat
+    uint32_t carteVue = 0;
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
     uint32_t mesRegles() const noexcept { return reglesActives.load(); }
@@ -494,6 +516,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         double vie = 1.0, vieFills = 1.0, vieCourbes = 1.0;
         int retour = 0;
         uint32_t regles = 0; // Mes regles (G7)
+        int carte = 0;       // 0.24 : carte de notes
         void calculer() noexcept;
         /** Motifs joues a la mesure bar : evolution du cycle, puis arc. */
         void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;

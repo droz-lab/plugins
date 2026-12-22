@@ -856,6 +856,67 @@ void testAutourDeMaGrille()
     verifier (p.editions().sourceGrille == 0, "ma grille : rechoisir un style revient au style");
 }
 
+
+
+void testCarteNotes()
+{
+    // 0.24 (Zomban) : Addictive Drums 2 ne range pas ses sons en GM (42 = sidestick) : la carte change les notes de sortie
+    Banc b;
+    PluginProcessor::OptionsExport o;
+    const auto gm = b.plugin->notesExport (o);
+    b.plugin->carteNotes = (int) dds::Carte::addictiveDrums2;
+    const auto ad = b.plugin->notesExport (o);
+    int n42 = 0, n49 = 0, hats42 = 0;
+    for (const auto& n : gm)
+        n42 += n.piste == 4 && n.note == 42;
+    for (const auto& n : ad)
+    {
+        n49 += n.piste == 4 && n.note == 49;
+        hats42 += n.piste == 4 && n.note == 42;
+    }
+    verifier (hats42 == 0, "carte AD2 : le hat ferme ne sort plus en 42 (sidestick)");
+    verifier (gm.size() == ad.size() && n42 > 0 && n49 >= n42, "carte AD2 : le hat ferme sort en 49 (closed tip)",
+              juce::String (n42) + " / " + juce::String (n49));
+}
+
+void testBibliothequeVisuelle()
+{
+    // 0.24 (Zomban) : choisir dans la bibliotheque au lieu du de : poser une phrase sur un role, garder, revenir
+    Banc b (256);
+    auto& p = *b.plugin;
+    const uint32_t accomp = p.pistesDuRole (dds::roles::accompagnement);
+    verifier (accomp != 0, "bibliotheque : le role Accompagnement a des pistes");
+    const auto idee = p.phraseDroz (static_cast<int> (p.apvts.getRawParameterValue ("style")->load()), 4321, 5);
+    const auto avant = p.phraseActuelle (~0u);
+    const int idees0 = p.nbIdees();
+    p.appliquerPhrase (accomp, idee);
+    const auto apres = p.phraseActuelle (~0u);
+    int egaux = 0, total = 0, horsRole = 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+        for (int s = 0; s < 16; ++s)
+        {
+            if ((accomp >> v) & 1u)
+            {
+                ++total;
+                egaux += apres.a[v][s].on == idee.a[v][s].on;
+            }
+            else
+                horsRole += apres.a[v][s].on != avant.a[v][s].on;
+        }
+    verifier (egaux == total, "bibliotheque : la phrase choisie joue sur le role", juce::String (egaux) + " / " + juce::String (total));
+    verifier (horsRole == 0, "bibliotheque : les autres roles ne bougent pas", juce::String (horsRole) + " pas changes");
+    verifier (p.nbIdees() == idees0 + 1, "bibliotheque : l'idee d'avant est gardee (Avant)");
+    p.annuler();
+    const auto annule = p.phraseActuelle (~0u);
+    int diff = 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+        for (int s = 0; s < 16; ++s)
+            diff += annule.a[v][s].on != avant.a[v][s].on;
+    verifier (diff == 0, "bibliotheque : Annuler revient en arriere");
+    p.choisirGroove (static_cast<int> (p.apvts.getRawParameterValue ("style")->load()), 777, 2);
+    verifier (static_cast<int> (p.apvts.getRawParameterValue ("graine")->load()) == 777, "bibliotheque : un groove complet regle la graine");
+}
+
 void testRegenererUnePartie()
 {
     // 0.13 (Zomban) : Regenerer seulement kick+snare, hats ou percus ; les pistes des autres groupes gardent leur pattern
@@ -1356,6 +1417,8 @@ int main (int argc, char** argv)
     testMesRegles();
     testRegenererUnePartie();
     testCosmogony();
+    testBibliothequeVisuelle();
+    testCarteNotes();
     testGlisserNom();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
