@@ -141,7 +141,10 @@ public:
                 // Une boucle avec une fleche ; plus le cycle est court, plus elle tourne vite.
                 const float rayon = h * 0.36f;
                 const float vitesse = 2.4f / juce::jmax (1.0f, valeur);
-                const float a0 = t * vitesse * 2.0f * pi;
+                // 0.14.5 : l'angle reste dans un tour. Avant, t (secondes depuis le demarrage du PC) le rendait immense
+                // apres quelques jours : addCentredArc avance par pas de 0,05 qu'un float aussi grand ne sait plus
+                // ajouter, la boucle ne finissait jamais et le chemin epuisait la memoire (plantage Bitwig de Zomban).
+                const float a0 = static_cast<float> (std::fmod (temps * static_cast<double> (vitesse), 1.0)) * 2.0f * pi;
                 p.addCentredArc (cx, cy, rayon, rayon, 0.0f, a0, a0 + 1.6f * pi, true);
                 g.setColour (texte);
                 g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
@@ -929,7 +932,7 @@ public:
 private:
     void timerCallback() override
     {
-        const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        const double t = std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.001, 3600.0); // 0.14.5 : reste petit
         for (auto* e : emblemes)
         {
             e->temps = t;
