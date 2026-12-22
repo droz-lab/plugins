@@ -480,8 +480,8 @@ int main()
     // Captures des 4 onglets (ORBITER_CAPTURES=<dossier>) : pour la PR et pour Zomban
     if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
     {
-        static const char* nomsPages[4] = { "jeu", "sortie", "memoires", "courbes" };
-        for (int page = 0; page < 4; ++page)
+        static const char* nomsPages[5] = { "jeu", "sortie", "memoires", "courbes", "interactions" };
+        for (int page = 0; page < 5; ++page)
         {
             PluginProcessor a;
             a.prepareToPlay (48000.0, 512);
@@ -491,9 +491,18 @@ int main()
             a.caseJouee = 2;
             for (int c = 0; c < 4; ++c)
                 regler (a, ("c" + juce::String (c + 1) + "_dose").toRawUTF8(), 30.0f + 10.0f * (float) c);
-            a.composerMaintenant();
+            if (page == 4)
+            {
+                regler (a, "kick", 2.0f);
+                regler (a, "snare", 1.0f);
+                regler (a, "kick_dose", 80.0f);
+                regler (a, "snare_dose", 40.0f);
+                regler (a, "clave", 70.0f);
+            }
+            for (int k = 0; k < 12; ++k) // 0.10 : quelques tours d'atelier pour les vignettes des jeux
+                a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
-            ed->setSize (1000, 760);
+            ed->setSize (1080, 860);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
             juce::File f (juce::String (dossier) + "/orbiter-" + nomsPages[page] + ".png");
             f.deleteFile();
@@ -511,7 +520,8 @@ int main()
                                       { "arpege", 5, false, 0, false }, { "pad", 3, true, 0, false },
                                       { "tiroir-vie", 1, false, 1, false }, { "tiroir-grille", 4, false, 2, true },
                                       { "05-acid", 8, false, 0, false }, { "05-percs", 9, true, 0, false },
-                                      { "05-earcandy", 10, false, 0, false }, { "05-transitions", 11, true, 0, false } };
+                                      { "05-earcandy", 10, false, 0, false }, { "05-transitions", 11, true, 0, false },
+                                      { "10-avance", 1, false, 3, false } };
         for (const auto& vu : vues)
         {
             PluginProcessor a;
@@ -526,13 +536,14 @@ int main()
             if (vu.role == 10)
                 regler (a, "rarete", 0.0f);
             a.pianoGamme = ! vu.chromatique;
-            a.composerMaintenant();
+            for (int k = 0; k < 12; ++k)
+                a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
-            ed->setSize (1000, 760);
+            ed->setSize (1080, 860);
             if (auto* pe = dynamic_cast<PluginEditor*> (ed.get()))
                 pe->ouvrirTiroir (vu.tiroir);
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
-            juce::File f (juce::String (dossier) + (vu.role >= 8 ? "/orbiter-" : "/orbiter-04-") + vu.nom + ".png");
+            juce::File f (juce::String (dossier) + (vu.role >= 8 || vu.tiroir == 3 ? "/orbiter-" : "/orbiter-04-") + vu.nom + ".png");
             f.deleteFile();
             juce::FileOutputStream out (f);
             juce::PNGImageFormat().writeImageToStream (img, out);
@@ -1093,6 +1104,44 @@ int main()
         verifier (c == nullptr || (suit && ecartAvec > ecartSans + 15.0), "clave : la basse appuie les accents de la clave du morceau");
         if (c != nullptr)
             zone.quitter (moi);
+    }
+
+    // 0.10 Interactions : la basse evite la snare (plus aucune attaque sur ses frappes) ; suit un autre Orbiter
+    {
+        const auto attaques = [&] (const char* rel, float valRel, uint16_t frappes, int source, int& sur, int& hors) {
+            PluginProcessor p;
+            p.prepareToPlay (48000.0, 512);
+            regler (p, "grille_source", 1.0f);
+            regler (p, "role", 1.0f);
+            regler (p, "vie", 0.0f);
+            regler (p, "subdivision", 3.0f);
+            regler (p, "clave", 0.0f);
+            regler (p, rel, valRel);
+            regler (p, "snare_dose", 100.0f);
+            regler (p, "orb1_dose", 100.0f);
+            p.poserFrappesPourTest (source, frappes);
+            p.composerMaintenant();
+            p.composerMaintenant();
+            auto v = std::make_unique<PluginProcessor::Vue>();
+            p.lireVue (*v);
+            sur = hors = 0;
+            for (int i = 0; i < v->table.nb; ++i)
+            {
+                const auto& n = v->table.notes[(size_t) i];
+                const int pas = (int) std::lround (std::fmod (n.debut, 4.0) * 4.0) % 16;
+                ((frappes >> pas) & 1u) ? ++sur : ++hors;
+            }
+            p.releaseResources();
+        };
+        const uint16_t snare = (1u << 4) | (1u << 12);
+        int sur0, hors0, sur1, hors1;
+        attaques ("snare", 0.0f, snare, 1, sur0, hors0);
+        attaques ("snare", 2.0f, snare, 1, sur1, hors1);
+        std::printf ("     interactions : snare ignoree %d/%d, evitee %d/%d (attaques sur / hors frappes)\n", sur0, hors0, sur1, hors1);
+        verifier (sur0 > 0 && sur1 == 0 && hors1 >= hors0 - 2, "interactions : la basse evite la snare");
+        attaques ("orb1", 1.0f, (uint16_t) 0x1111, 3, sur1, hors1);
+        std::printf ("     interactions : suit l'Orbiter A %d/%d\n", sur1, hors1);
+        verifier (sur1 > 0 && hors1 < hors0, "interactions : suit un autre Orbiter (moins de notes hors de ses attaques)");
     }
 
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
