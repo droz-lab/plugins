@@ -562,6 +562,7 @@ void PluginProcessor::reglerVie (Jeu& J) const noexcept
     static constexpr int R[] = { 0, 4, 8, 16 };
     J.retour = R[juce::jlimit (0, 3, static_cast<int> (pRetour->load()))];
     J.regles = reglesActives.load();
+    J.carte = carteNotes.load();
 }
 
 void PluginProcessor::reglerRegles (uint32_t m)
@@ -587,6 +588,7 @@ void PluginProcessor::Jeu::calculer() noexcept
     dds::calquesEditions (cq, x.ed);
     dds::calquesStructure (cq, st);
     kit = dds::kitDe (r);
+    dds::appliquerCarte (kit, static_cast<dds::Carte> (carte));
     evolution = x.val[dds::vEvolution] / 100.0;
     {
         dds::Reglages rv = r;
@@ -2934,7 +2936,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // tombe : elle bascule a la position annoncee par Cosmogony (pas a notre propre bascule).
         namespace bo = droz::boson;
         bo::Evenement ev;
-        for (int k = 0; k < 64 && boson.recevoir (curseurBoson, ev); ++k)
+        for (int k = 0; k < 1024 && boson.recevoir (curseurBoson, ev); ++k) // 0.23 : 64 ne suffisait plus (les notes de toutes les pistes passent par Boson)
         {
             if (ev.type == bo::TypeEvenement::presence && ev.source != bo::Source::drumSequencer)
             {
@@ -3037,6 +3039,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (const uint32_t rg = reglesActives.load (std::memory_order_relaxed); rg != reglesVues)
         {
             reglesVues = rg;
+            aGenerer = true;
+        }
+        if (const auto ct = static_cast<uint32_t> (carteNotes.load (std::memory_order_relaxed)); ct != carteVue)
+        {
+            carteVue = ct; // 0.24 : nouvelle carte de notes (les notes tenues sont coupees par le changement de kit)
             aGenerer = true;
         }
         if (std::memcmp (vies, vieVue, sizeof (vies)) != 0)
@@ -3693,6 +3700,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
+    state.setProperty ("compo_repliee", compoRepliee.load(), nullptr);
+    state.setProperty ("carte_notes", carteNotes.load(), nullptr);
     state.setProperty ("mods_fills", sortieModsFills.load(), nullptr);
     state.setProperty ("suit_clave_cosmo", suitClaveCosmogony.load(), nullptr);
     state.setProperty ("suit_cosmogony", suitCosmogony.load(), nullptr);
@@ -3747,6 +3756,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (baseWidth / 2, baseWidth * 2, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
+    compoRepliee = static_cast<bool> (state.getProperty ("compo_repliee", false));
+    carteNotes = juce::jlimit (0, (int) dds::Carte::nb - 1, static_cast<int> (state.getProperty ("carte_notes", 0)));
     sortieModsFills = juce::jlimit (0, 2, static_cast<int> (state.getProperty ("mods_fills", 0)));
     suitClaveCosmogony = static_cast<bool> (state.getProperty ("suit_clave_cosmo", true));
     suitCosmogony = static_cast<bool> (state.getProperty ("suit_cosmogony", true));
