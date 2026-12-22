@@ -143,3 +143,10 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Grille imposée (Presets.cpp chargerGrille) : grilleImposee sous verrouIdee, appliquée dans travailler() à la place du
   générateur tant que graineGrille ne change pas (Générer) ; harmonieDe sur un Etat construit (tonique, gamme du tiroir).
 - Pré-écoute : presets::preecoute (commun #273).
+
+## 2026-12-22 : 0.11.0 (repris de la PR 311), silence du drop au bon endroit (Zomban)
+- Bug : Orbiter se taisait une mesure APRES l'impact. La respiration vidait la table, qui basculait a la quantif (mesure
+  suivante = celle de l'impact), et la table de l'impact, publiee quelques ms apres l'impact, attendait la mesure d'apres.
+- Correction : fenetre respirationDebut/Fin jouee dans processBlock (notes coupees, attaques sautees) ; pendant la
+  respiration et la derniere mesure de montee, la table est interpretee comme a l'impact et publiee avec bord = mesureImpact.
+- Test « drop » : Cosmogony simule qui annonce l'impact 1/4 de temps en retard (echouait avant, passe maintenant).

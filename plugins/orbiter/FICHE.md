@@ -38,7 +38,8 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
   de tonalité ou de mode la ré-réalise sur les nouveaux accords au plus court, sans la recomposer.
 - Vie : variation par tour (part réglable), évolution fonction du numéro de cycle (déterministe), fantômes,
   passages, silences, ornements. Trajectoire : l'énergie du bus en 5 paliers (densité, octave, voix, vélocité,
-  ouverture des CC) et un comportement par rôle pour montée, respiration et impact.
+  ouverture des CC) et un comportement par rôle pour montée, respiration et impact. La respiration est un silence joué à la
+  note près, juste avant l'impact (drone et ear candy continuent) ; la table de l'impact bascule pile sur l'impact (0.10.1).
 - Table publiée sous `juce::SpinLock`, le fil audio fait `ScopedTryLock` et garde l'ancienne ; bascule à la
   quantification (temps, mesure, fin de grille). Base `savoir/` de Compost chargée une fois par processus.
 - Rôles de la 0.5 (moteurs de libs/droz_gen, demande de Zomban du 20/12) :
