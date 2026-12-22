@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include <droz/courbe_phrase.h>
 #include "moteur/Courbes.h"
 #include "moteur/Autour.h"
 
@@ -2760,7 +2761,26 @@ void PluginProcessor::courbesDuPas (Jeu& J, int64_t n, bool variations, bool fil
         const auto& c = cs.c[i];
         if (! c.on || c.par == dds::courbes::pitch)
             continue;
-        const int v = juce::jlimit (0, 127, dds::drop::courbe (dds::courbes::valeur (c, J.r, J.kit, cq, *motifA, *motifB, bar, s, fillsOn), montee, intensiteDrop));
+        int cv = dds::courbes::valeur (c, J.r, J.kit, cq, *motifA, *motifB, bar, s, fillsOn);
+        {
+            // 0.25 (Zomban) : la courbe vit avec la phrase (brique commune avec Orbiter, droz/courbe_phrase.h) : elle
+            // s'ouvre avec l'energie et se developpe sur la mesure B du groupe A A B A, sur sa seconde moitie.
+            const int lo = std::min<int> (c.lo, c.hi), hi = std::max<int> (c.lo, c.hi);
+            if (hi > lo)
+            {
+                droz::phrase::Reglages pr;
+                pr.developpement = 0.5f;
+                droz::phrase::Contexte pc;
+                pc.periode = static_cast<double> (J.N);
+                pc.position = static_cast<double> (bar) * J.N + s;
+                pc.tour = bar;
+                pc.tailleGroupe = 4;
+                pc.energie = static_cast<float> (J.r.energie);
+                const float x = static_cast<float> (cv - lo) / static_cast<float> (hi - lo);
+                cv = lo + juce::roundToInt (droz::phrase::moduler (juce::jlimit (0.0f, 1.0f, x), pr, pc) * (float) (hi - lo));
+            }
+        }
+        const int v = juce::jlimit (0, 127, dds::drop::courbe (cv, montee, intensiteDrop));
         if (dernier[c.cc & 127] != v)
         {
             dernier[c.cc & 127] = v;

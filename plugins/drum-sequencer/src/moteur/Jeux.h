@@ -105,15 +105,17 @@ inline Frappe frapper (char c, const batteur::Voix& V, double f, int64_t graine,
     const int nt = V.nToms > 0 ? V.nToms : V.nPercus;
     const auto tomA = [&] (int i) { return V.nToms > 0 ? V.toms[std::clamp (i, 0, V.nToms - 1)] : (V.nPercus > 0 ? V.percus[std::clamp (i, 0, V.nPercus - 1)] : 2); };
     const int haut = tomA (0), bas = tomA (nt - 1), milieu = tomA (nt / 2);
-    const int p1 = V.nPercus > 0 ? V.percus[static_cast<int> (hash (graine, 1711) * V.nPercus) % V.nPercus] : 2;
+    // 0.25 (Zomban) : la Reponse d'abord pour les percus (accent sur une rim plutot qu'un tom), caisse = Backbeat, hat = Accompagnement
+    const int p1 = V.nReponse > 0 ? V.reponse[static_cast<int> (hash (graine, 1714) * V.nReponse) % V.nReponse]
+                                  : (V.nPercus > 0 ? V.percus[static_cast<int> (hash (graine, 1711) * V.nPercus) % V.nPercus] : V.caisse);
     const int p2 = V.nPercus > 0 ? V.percus[static_cast<int> (hash (graine, 1712) * V.nPercus) % V.nPercus] : 2;
     switch (c)
     {
         case 'K': F.ajouter (0, base + 10); break;
-        case 'S': F.ajouter (2, base + 8); break;
+        case 'S': F.ajouter (V.caisse, base + 8); break;
         case 's': F.ajouter (3, 34 + 10 * f); break;
-        case 'R': F.ajouter (2, base, 2); break;
-        case 'C': F.ajouter (2, base + 6); F.ajouter (V.clap, base); break;
+        case 'R': F.ajouter (V.caisse, base, 2); break;
+        case 'C': F.ajouter (V.caisse, base + 6); F.ajouter (V.clap, base); break;
         case 'T': F.ajouter (tomA (static_cast<int> (std::floor (f * nt + 0.15 * (t % 2)))), base + 4); break;
         case 'A': F.ajouter (haut, base + 4); break;
         case 'M': F.ajouter (milieu, base + 4); break;
@@ -122,9 +124,9 @@ inline Frappe frapper (char c, const batteur::Voix& V, double f, int64_t graine,
         case 'G': F.ajouter (bas, base + 8, 2); break;
         case '+': F.ajouter (0, base + 14); F.ajouter (V.nToms > 0 ? bas : 2, base + 12); break;
         case '*': F.ajouter (0, base + 14); F.ajouter (crash, 110); break;
-        case 'H': F.ajouter (4, base - 8); break;
+        case 'H': F.ajouter (V.hat, base - 8); break;
         case 'h': F.ajouter (6, base); break;
-        case 'Q': F.ajouter (4, base - 4, 3); break;
+        case 'Q': F.ajouter (V.hat, base - 4, 3); break;
         case 'P': F.ajouter (t % 4 < 2 ? p1 : p2, base - 4); break;
         case 'B': F.ajouter (V.nPercus > 0 && hash (graine, 1713) < 0.4 ? p1 : 7, base - 6); break;
         default: break;
