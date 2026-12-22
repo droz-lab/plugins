@@ -12,6 +12,8 @@
 #include <droz/scenes.h>
 #include <droz/liens.h>
 #include <droz/clave.h>
+#include <droz/conduite.h>
+#include <droz/boson2.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
 
@@ -302,6 +304,23 @@ int main()
         const char mauvais[] = "pas/osc";
         droz::osc::Lecteur x (mauvais, (int) sizeof (mauvais));
         VERIFIE (! x.valide());
+    }
+
+    // --- Conduite (22/12) : pads de la Main publies par Cosmogony, rangs par piste, etat de Preparer ---
+    {
+        b::LienConduite ecrivain, lecteur;
+        b::Conduite c;
+        c.registre = 0.8f;
+        c.dissonance = 0.2f;
+        c.hats = 0.9f;
+        ecrivain.publier (c);
+        b::Conduite lu;
+        VERIFIE (lecteur.lire (lu) && lu.registre == 0.8f && lu.dissonance == 0.2f && lu.hats == 0.9f && lu.groupe == 0.5f && lu.numero > 0);
+        b::Jeu j;
+        VERIFIE (j.preparer == 0.0f && sizeof (b::Jeu) == sizeof (float) * 5 + offsetof (b::Jeu, looperRec)); // forme inchangee
+        b::v2::Pilotage pl;
+        VERIFIE (pl.rang == 0 && pl.facon == 0 && pl.finPhrase == 0 && sizeof (b::v2::Pilotage) == 32);
+        VERIFIE (std::string (b::v2::nomFacon (b::v2::Facon::reponse)) == "Reponse" && std::string (b::v2::nomFinPhrase (b::v2::FinPhrase::seTait)) == "Se tait");
     }
 
     // --- Clave : le Drum Sequencer publie, un autre plugin lit ; Cosmogony impose la sienne ---

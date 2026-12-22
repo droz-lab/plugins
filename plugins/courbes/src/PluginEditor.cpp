@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Diagnostic.h"
 #include "Presets.h"
 
 namespace
@@ -1061,6 +1062,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p)
 {
+    diagnostic::battement(); // 0.14.4 : un blocage pendant la construction se voit aussi
+
     PluginProcessor::journalLien (juce::String ("fenetre : ouverture") + (p.orbiterLie.load() ? " (Orbiter lie)" : ""));
     setWantsKeyboardFocus (true);
     vue.setInsectes (false);
@@ -1837,6 +1840,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
 PluginEditor::~PluginEditor()
 {
+    diagnostic::interfaceFermee();
     stopTimer();
     setLookAndFeel (nullptr);
 }
@@ -2773,6 +2777,7 @@ void PluginEditor::majEvolution (bool forcer)
 //== Minuteur ====================================================================
 void PluginEditor::timerCallback()
 {
+    diagnostic::battement();
     {
         // 0.11 : voyant Boson. Cosmogony la, et ce que Biocycles en fait.
         const bool la = processor.cosmogonyPresent.load();
