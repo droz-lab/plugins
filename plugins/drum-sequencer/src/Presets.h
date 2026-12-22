@@ -26,6 +26,7 @@ inline constexpr const char* formatTrajectoire = "drum-sequencer-trajectoire-1";
 inline constexpr const char* formatRegles = "drum-sequencer-regles-1";
 inline constexpr const char* formatSons = "drum-sequencer-sons-1";
 inline constexpr const char* formatKit = "drum-sequencer-kit-1";
+inline constexpr const char* formatPhrase = "drum-sequencer-phrase-1"; // 0.24 : pas A et B de quelques pistes (bibliotheque visuelle)
 
 /** Valeurs du pattern qui sont des reglages (jeu et trajectoire) : les cadenas les separent du motif. */
 inline const std::vector<int>& valeursReglages()

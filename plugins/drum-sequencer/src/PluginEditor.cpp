@@ -1,5 +1,7 @@
 #include "PluginEditor.h"
 #include "Presets.h"
+
+#include <bit>
 #include "moteur/Courbes.h"
 
 namespace colours = droz::ui::colours;
@@ -12,17 +14,8 @@ juce::String fr (const char* s) { return juce::String::fromUTF8 (s); }
 constexpr int W = PluginProcessor::baseWidth, H = PluginProcessor::baseHeight;
 constexpr int gaucheX = 16, gaucheW = 1088;
 constexpr int droiteX = 792, droiteW = 312;
-// 0.22 (Zomban, maquettes 4 et 5) : de haut en bas, les tuiles des roles, la sequence, l'onglet (grille par defaut),
-// la barre de decision (RND, Drop, Freeze, Avant), puis « Quel caractere » (Vie, Clave, deux pads, Avance, onglets).
-const juce::Rectangle<int> zoneTuiles { gaucheX, 96, gaucheW, 86 };
-const juce::Rectangle<int> zoneSequence { gaucheX, 186, gaucheW, 66 };
-const juce::Rectangle<int> zoneOnglet { gaucheX, 258, gaucheW, 458 };
-const juce::Rectangle<int> zoneGrille { gaucheX, 290, gaucheW, 398 };
-const juce::Rectangle<int> zoneMutation { gaucheX, 726, gaucheW, 54 };
-const juce::Rectangle<int> zoneMemoires = zoneOnglet;
-const juce::Rectangle<int> zoneJeu { gaucheX, 788, gaucheW, 130 };
-const juce::Rectangle<int> zoneGestes { 240, 788, 400, 130 };
-constexpr int barreY = 258;
+// 0.23 : les zones de la facade sont des membres de Contenu (le bandeau Compo Groove se replie)
+
 
 /** Couleurs du prototype (grille, calques, evolution). Hors de droz::ui pour l'instant : a proposer
     dans l'habillage commun (PR commun:) quand la V1 sera figee. */
@@ -114,6 +107,15 @@ void dessinerCadenas (juce::Graphics& g, juce::Rectangle<float> r, bool ferme, j
 }
 
 /** Bouton d'en-tete de piste (M, cadenas) au style du prototype. */
+void dessinerIconeBiblio (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    // 0.24 : la bibliotheque = quatre petites cartes (choisir parmi des apercus)
+    g.setColour (c);
+    const float w = r.getWidth() / 2.0f - 1.0f, h = r.getHeight() / 2.0f - 1.0f;
+    for (int k = 0; k < 4; ++k)
+        g.drawRoundedRectangle (r.getX() + (k % 2) * (w + 2.0f), r.getY() + (k / 2) * (h + 2.0f), w, h, 1.0f, 1.1f);
+}
+
 void fondBouton (juce::Graphics& g, juce::Rectangle<float> r, bool on, bool survol)
 {
     g.setColour (on ? pal::boutonOn : juce::Colours::transparentBlack);
@@ -246,9 +248,14 @@ juce::Rectangle<int> Grille::boutonDe (juce::Rectangle<int> zone, int v) const
     return boutonVerrou (zone, v).translated (-76, 0);
 }
 
+juce::Rectangle<int> Grille::boutonChoix (juce::Rectangle<int> zone, int v) const
+{
+    return boutonVerrou (zone, v).translated (-102, 0); // 0.24 : bibliotheque, a cote du de
+}
+
 juce::Rectangle<int> Grille::boutonReglages (juce::Rectangle<int> zone, int v) const
 {
-    return boutonVerrou (zone, v).translated (-104, 0);
+    return boutonVerrou (zone, v).translated (-128, 0);
 }
 
 juce::Rectangle<int> Grille::enTeteGroupe (juce::Rectangle<int> zone, int g) const
@@ -333,7 +340,7 @@ void Grille::menuPiste (int v)
 
     const auto nomNote = [] (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 3) + " (" + juce::String (n) + ")"; };
     const int note = processor.reglagePiste (v, C::note);
-    no.addItem (2000, fr ("Celle du kit : ") + nomNote (kit.note[v]), true, note == 0);
+    no.addItem (2000, fr ("Celle du kit : ") + nomNote (dds::noteCarte (static_cast<dds::Carte> (processor.carteNotes.load()), v, kit.son[v], kit.note[v])), true, note == 0);
     for (int o = 0; o < 11; ++o)
     {
         juce::PopupMenu oc;
@@ -526,10 +533,13 @@ juce::String Grille::getTooltip()
             return fr ("Solo : seules les pistes en solo jouent (plusieurs possibles).");
         if (boutonReglages (zone, v).contains (p))
             return fr ("Réglages de la piste : longueur (polymétrie), note MIDI, sortie de la hauteur (notes ou CC), évolution (point orange), solo.");
+        if (boutonChoix (zone, v).contains (p))
+            return fr ("Bibliothèque de la piste : choisir parmi des aperçus (idées Droz ou mes phrases), au lieu du dé. "
+                       "Si la piste est dans la sélection (Sél. 6), toute la sélection.");
         if (boutonDe (zone, v).contains (p))
             return v >= dds::nbPistes ? fr ("Tirer cette piste au dé : des coups au hasard, selon la densité.")
                                       : fr ("Tirer cette piste au dé : elle change seule, dans l'esprit du style (ses notes écrites en A sont effacées).");
-        if (ligne (zone, v).withWidth (largeurNoms - 142).contains (p))
+        if (ligne (zone, v).withWidth (largeurNoms - 166).contains (p))
             return fr ("Glisser le nom vers le haut ou le bas : tous les pas de la piste bougent ensemble, selon le mode Glisser "
                        "(Vél, Prob, Écart, Roll, Pitch). Maj : probabilité. Alt : écart.");
         if (boutonVerrou (zone, v).contains (p))
@@ -637,6 +647,28 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         if (boutonReglages (zone, v).contains (e.getPosition()))
         {
             menuPiste (v);
+            return;
+        }
+        if (boutonChoix (zone, v).contains (e.getPosition()))
+        {
+            if (surChoix)
+            {
+                uint32_t m = 1u << v;
+                juce::String t = ddsui::nomPiste (dds::kitDe (processor.reglages()), v);
+                if (selection.active())
+                {
+                    uint32_t ms = 0;
+                    for (int row = selection.vMin(); row <= selection.vMax(); ++row)
+                        if (row >= 0 && row < nbV)
+                            ms |= 1u << ordre[row];
+                    if ((ms >> v) & 1u)
+                    {
+                        m = ms;
+                        t = fr ("la sélection (") + juce::String (std::popcount (ms)) + fr (" pistes)");
+                    }
+                }
+                surChoix (m, t);
+            }
             return;
         }
         if (boutonDe (zone, v).contains (e.getPosition()))
@@ -1195,6 +1227,13 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             for (const auto pt : { juce::Point<float> (1, 1), juce::Point<float> (3, 1), juce::Point<float> (2, 2), juce::Point<float> (1, 3), juce::Point<float> (3, 3) })
                 g.fillEllipse (d.getX() + pt.x * k - 1.0f, d.getY() + pt.y * k - 1.0f, 2.0f, 2.0f);
         }
+        {
+            // 0.24 : bibliotheque (trois cartes empilees), a cote du de
+            const auto bc = boutonChoix (zone, v).toFloat();
+            if (bc.contains (souris.toFloat()))
+                fondBouton (g, bc, false, true);
+            dessinerIconeBiblio (g, bc.withSizeKeepingCentre (12.0f, 12.0f), colours::dim);
+        }
         dessinerCadenas (g, bv.withSizeKeepingCentre (12.0f, 12.0f), verrou, verrou ? juce::Colours::white : colours::dim);
 
         const float alphaPiste = muet ? 0.35f : 1.0f;
@@ -1222,9 +1261,31 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             dds::Case cs { b0, dds::Origine::base };
             if (aMesure)
                 cs = dds::caseJouee (r, kit, cq, *A, *B, bar, s, v, ! verrou, fillsOn && ! verrou);
-            const bool calque = cs.origine != dds::Origine::base
-                                && ((cs.origine == dds::Origine::variation && voirVariations) || (cs.origine == dds::Origine::fill && voirFills));
-            const auto colCalque = cs.origine == dds::Origine::fill ? pal::fill : pal::variation;
+            bool calque = cs.origine != dds::Origine::base
+                          && ((cs.origine == dds::Origine::variation && voirVariations) || (cs.origine == dds::Origine::fill && voirFills));
+            auto colCalque = cs.origine == dds::Origine::fill ? pal::fill : pal::variation;
+            if (aMesure && v >= 4 && v < dds::nbPistes && ! verrou)
+            {
+                // 0.23 (Zomban) : ce que font les pads de jeu se voit dans la grille (densite des hats et percus,
+                // rolls tenus sur le premier hat), en pointilles orange, comme a la lecture
+                const auto& stj = processor.structure();
+                const int dens = v < 8 ? stj.densHats : stj.densPercs;
+                dds::Pas gx = cs.x;
+                if (dens != 50)
+                    gx = dds::densifier (gx, dens, v, s, bt, bar, static_cast<uint32_t> (r.graine), v == 4 || v == 8);
+                const float rx = processor.padRollX.load();
+                if (v == 4 && rx >= 0.0f)
+                {
+                    gx = dds::note (100);
+                    gx.roll = static_cast<uint8_t> (2 + juce::roundToInt (rx * 4.0f));
+                }
+                if (gx.on != cs.x.on || gx.roll != cs.x.roll)
+                {
+                    cs.x = gx;
+                    calque = true;
+                    colCalque = colours::accent;
+                }
+            }
             const bool tete = aMesure ? (memeMesure && s == pj)
                                       : (joue && mj >= 0 && pj >= 0 && s == static_cast<int> ((static_cast<int64_t> (mj) * N + pj) % lenP));
 
@@ -2398,7 +2459,7 @@ PanneauJeu::PanneauJeu (PluginProcessor& p) : processor (p)
         resized();
         repaint();
     };
-    addAndMakeVisible (detailsB);
+    addChildComponent (detailsB); // 0.23 (Zomban) : plus de sous-fenetre Details, tout est visible dans Avance
     retourBox.addItemList ({ "jamais", "tous les 4 cycles", "tous les 8 cycles", "tous les 16 cycles" }, 1);
     retourBox.setTooltip (fr ("Retour à l'idée : l'évolution repart du pattern de départ tous les N cycles, au lieu de dériver pour toujours."));
     retourAttachment = std::make_unique<ComboAttachment> (apvts, "evolution_retour", retourBox);
@@ -2558,32 +2619,36 @@ void PanneauJeu::maj()
 
 void PanneauJeu::paint (juce::Graphics& g)
 {
-    g.setFont (droz::ui::body (14.0f)); // 0.12 (Zomban) : noms plus grands
+    const int w = getWidth();
+    const int cw = (w - 24 - 2 * 20) / 3;
+    g.setColour (colours::dim);
+    g.setFont (droz::ui::caps (8.5f));
+    g.drawText (fr ("VIE"), 12, 2, cw, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("FILLS ET VARIATIONS"), 12 + cw + 20, 2, cw, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("GROOVE ET CLAVE"), 12 + 2 * (cw + 20), 2, cw, 14, juce::Justification::centredLeft);
+    g.setColour (colours::line);
+    for (int k = 1; k < 3; ++k)
+        g.drawVerticalLine (12 + k * (cw + 20) - 10, 4.0f, (float) getHeight() - 4.0f);
     for (const auto& l : lignes)
     {
         if (! l.curseur.isVisible())
             continue;
         const auto b = l.curseur.getBounds();
-        const bool court = b.getX() != 106; // 0.16 : Details, Fills et Courbes sur une meme ligne
-        g.setColour (l.id == "swing" || l.id == "humain" ? colours::text.withAlpha (0.75f) : l.couleur);
-        g.setFont (droz::ui::body (court ? 12.0f : 14.0f));
-        g.drawText (l.nom, court ? b.getX() - 58 : 12, b.getY(), court ? 56 : 92, b.getHeight(), juce::Justification::centredLeft);
+        g.setColour (l.id == "swing" || l.id == "humain" ? colours::text.withAlpha (0.8f) : l.couleur);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawText (l.nom, b.getX() - 84, b.getY(), 82, b.getHeight(), juce::Justification::centredLeft);
         g.setColour (colours::text);
         const auto txt = l.id == "humain" ? juce::String (juce::roundToInt (l.curseur.getValue())) + " ms" : juce::String (juce::roundToInt (l.curseur.getValue())) + " %";
-        g.drawText (txt, b.getRight() + 2, b.getY(), court ? 30 : 44, b.getHeight(), juce::Justification::centredRight);
-        g.setFont (droz::ui::body (14.0f));
+        g.drawText (txt, b.getRight() + 2, b.getY(), 42, b.getHeight(), juce::Justification::centredRight);
     }
     const auto lbl = [&] (const juce::String& t, juce::Colour c, juce::Rectangle<int> r) {
         g.setColour (c);
-        g.drawText (t, 12, r.getY(), 92, r.getHeight(), juce::Justification::centredLeft);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawText (t, r.getX() - 84, r.getY(), 82, r.getHeight(), juce::Justification::centredLeft);
     };
-    if (details)
-    {
-        lbl ("Retour", pal::evolution, retourBox.getBounds());
-        return;
-    }
+    lbl ("Retour", pal::evolution, retourBox.getBounds());
     lbl ("Variations", pal::variation, changent.getBounds());
-    lbl ("Groove", colours::text.withAlpha (0.75f), importerB.getBounds());
+    lbl ("Groove", colours::text.withAlpha (0.8f), importerB.getBounds());
     lbl ("Clave", pal::evolution, claveBox.getBounds());
     {
         const auto b = claveDoseC.getBounds();
@@ -2600,76 +2665,66 @@ void PanneauJeu::paint (juce::Graphics& g)
     {
         const auto b = doseGroove.getBounds();
         g.setColour (colours::text);
-        g.drawFittedText (juce::String::fromUTF8 (processor.editions().grooveNom), 106, b.getY(), b.getX() - 110, b.getHeight(), juce::Justification::centredLeft, 1);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawFittedText (juce::String::fromUTF8 (processor.editions().grooveNom), importerB.getX(), b.getY(), b.getX() - importerB.getX() - 4, b.getHeight(), juce::Justification::centredLeft, 1);
         g.drawText (juce::String (juce::roundToInt (doseGroove.getValue())) + " %", b.getRight() + 2, b.getY(), 40, b.getHeight(), juce::Justification::centredRight);
     }
     if (message.isNotEmpty())
     {
         g.setColour (colours::dim);
         g.setFont (droz::ui::body (10.5f));
-        g.drawFittedText (message, 12, claveBox.getBottom() + 4, getWidth() - 24, getHeight() - claveBox.getBottom() - 6, juce::Justification::topLeft, 2);
+        g.drawFittedText (message, 12, getHeight() - 30, getWidth() - 24, 28, juce::Justification::topLeft, 2);
     }
 }
 
 void PanneauJeu::resized()
 {
-    // 0.16 : la Vie en tete ; puis Fill, Variations + Dosage, Groove. « Détails » montre les parts de la Vie a la place.
-    // Swing et Humain sont passes dans le bloc Memoires (Contenu).
+    // 0.23 (Zomban) : onglet Avance sur toute la largeur, trois colonnes, plus de « Details » :
+    // Vie (vie, evolution et son retour, ornements) · Fills et variations · Groove et clave (swing, humain, groove, clave)
+    details = false;
     const int w = getWidth();
-    int y = 4;
-    const auto ligne = [&] (Ligne& l, int reserveDroite) {
+    const int cw = (w - 24 - 2 * 20) / 3;
+    const int x0 = 12, x1 = x0 + cw + 20, x2 = x1 + cw + 20;
+    constexpr int lbl = 84, rh = 28, y0 = 22;
+    const auto curseur = [&] (int i, int x, int y, int reserve) {
+        auto& l = lignes[(size_t) i];
         l.curseur.setVisible (true);
-        l.curseur.setBounds (106, y, w - 106 - 12 - 48 - reserveDroite, 24);
-        y += 27;
+        l.curseur.setBounds (x + lbl, y, cw - lbl - 44 - reserve, 24);
     };
-    for (auto& l : lignes)
-        l.curseur.setVisible (false);
-    detailsB.setBounds (w - 12 - 64, y, 64, 24);
-    ligne (lignes[0], 64 + 4);
-    y += 3;
-    const bool d = details;
-    for (juce::Component* c : { (juce::Component*) &fills, (juce::Component*) &typeFill, (juce::Component*) &longueurFill, (juce::Component*) &verrouFill,
-                                (juce::Component*) &precedentFill, (juce::Component*) &importerB, (juce::Component*) &changent,
-                                (juce::Component*) &verrouVar, (juce::Component*) &dosageB })
-        c->setVisible (! d);
-    for (juce::Component* c : { (juce::Component*) &garderEvo, (juce::Component*) &retourBox })
-        c->setVisible (d);
-    claveBox.setVisible (! d);
-    claveDoseC.setVisible (! d);
-    if (d)
+    // colonne 1 : la Vie
+    curseur (0, x0, y0, 0);
+    curseur (1, x0, y0 + rh, 28);
+    garderEvo.setBounds (x0 + cw - 44 - 24, y0 + rh, 24, 24);
+    retourBox.setBounds (x0 + lbl, y0 + 2 * rh, cw - lbl - 44, 24);
+    curseur (2, x0, y0 + 3 * rh, 0);
+    // colonne 2 : fills et variations
+    fills.setBounds (x1, y0, 44, 24);
     {
-        ligne (lignes[2], 0);
-        ligne (lignes[1], 28);
-        garderEvo.setBounds (w - 12 - 24, y - 27, 24, 24);
-        retourBox.setBounds (106, y, w - 106 - 12, 24);
-        y += 27;
-        // Fills et Courbes sur une meme ligne (moitie chacun)
-        const int hw = (w - 24 - 8) / 2;
-        lignes[3].curseur.setVisible (true);
-        lignes[3].curseur.setBounds (12 + 50, y, hw - 50 - 30, 24);
-        lignes[4].curseur.setVisible (true);
-        lignes[4].curseur.setBounds (12 + hw + 8 + 60, y, hw - 60 - 30, 24);
-        doseGroove.setVisible (false);
-        retirerGroove.setVisible (false);
-        return;
+        const int reste = cw - 48 - 2 * 28;
+        typeFill.setBounds (x1 + 48, y0, reste * 58 / 100, 24);
+        longueurFill.setBounds (x1 + 48 + reste * 58 / 100 + 4, y0, reste - reste * 58 / 100 - 4, 24);
+        verrouFill.setBounds (x1 + cw - 2 * 28 + 4, y0, 24, 24);
+        precedentFill.setBounds (x1 + cw - 24, y0, 24, 24);
     }
-    fills.setBounds (12, y, 44, 24);
-    const int reste = w - 12 - 2 * 28 - 4 - 60;
-    typeFill.setBounds (60, y, reste * 55 / 100, 24);
-    longueurFill.setBounds (60 + reste * 55 / 100 + 4, y, reste - reste * 55 / 100 - 4, 24);
-    verrouFill.setBounds (w - 12 - 2 * 28 + 4, y, 24, 24);
-    precedentFill.setBounds (w - 12 - 24, y, 24, 24);
-    y += 28;
-    changent.setBounds (92, y, 80, 24);
-    verrouVar.setBounds (92 + 84, y, 24, 24);
-    dosageB.setBounds (w - 12 - 84, y, 84, 24);
-    y += 28;
-    importerB.setBounds (92, y, w - 92 - 12, 24);
-    doseGroove.setBounds (92 + (w - 104) / 2, y, (w - 104) / 2 - 26 - 44, 24);
-    retirerGroove.setBounds (w - 12 - 24, y, 24, 24);
-    y += 28;
-    claveBox.setBounds (92, y, 120, 24);
-    claveDoseC.setBounds (92 + 124, y, w - 92 - 124 - 12 - 40, 24);
+    curseur (3, x1, y0 + rh, 0);
+    changent.setBounds (x1 + lbl, y0 + 2 * rh, 80, 24);
+    verrouVar.setBounds (x1 + lbl + 84, y0 + 2 * rh, 24, 24);
+    dosageB.setBounds (x1 + cw - 84, y0 + 2 * rh, 84, 24);
+    curseur (4, x1, y0 + 3 * rh, 0);
+    // colonne 3 : groove et clave
+    curseur (5, x2, y0, 0);
+    curseur (6, x2, y0 + rh, 0);
+    importerB.setBounds (x2 + lbl, y0 + 2 * rh, cw - lbl, 24);
+    doseGroove.setBounds (x2 + lbl + (cw - lbl) / 2, y0 + 2 * rh, (cw - lbl) / 2 - 26 - 44, 24);
+    retirerGroove.setBounds (x2 + cw - 24, y0 + 2 * rh, 24, 24);
+    claveBox.setBounds (x2 + lbl, y0 + 3 * rh, 128, 24);
+    claveDoseC.setBounds (x2 + lbl + 132, y0 + 3 * rh, cw - lbl - 132 - 40, 24);
+    detailsB.setBounds (0, 0, 0, 0);
+    deJeu.setBounds (w - 12 - 24, 0, 22, 20);
+    for (juce::Component* c : { (juce::Component*) &fills, (juce::Component*) &typeFill, (juce::Component*) &longueurFill, (juce::Component*) &verrouFill,
+                                (juce::Component*) &precedentFill, (juce::Component*) &changent, (juce::Component*) &verrouVar, (juce::Component*) &dosageB,
+                                (juce::Component*) &garderEvo, (juce::Component*) &retourBox, (juce::Component*) &claveBox, (juce::Component*) &claveDoseC })
+        c->setVisible (true);
     maj();
 }
 
@@ -3340,6 +3395,14 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
                                  "le decay part sur le CC 72 et le Haas sur le CC 76 (64 = au centre), remis à 64 après le fill. Gardé dans le projet."));
     modsFillsBox.onChange = [this] { processor.sortieModsFills = modsFillsBox.getSelectedItemIndex(); };
     addAndMakeVisible (modsFillsBox);
+    // 0.24 (Zomban) : carte de notes pour un kit qui ne range pas ses sons en GM (Addictive Drums 2...)
+    for (int c = 0; c < (int) dds::Carte::nb; ++c)
+        carteBox.addItem (fr (dds::nomCarte (static_cast<dds::Carte> (c))), c + 1);
+    carteBox.setSelectedId (processor.carteNotes.load() + 1, juce::dontSendNotification);
+    carteBox.setTooltip (fr ("Carte de notes : les notes de toutes les pistes pour ce kit (GM par défaut, ou Addictive Drums 2). "
+                             "La note choisie à la main dans l'engrenage d'une piste passe devant."));
+    carteBox.onChange = [this] { processor.carteNotes = juce::jmax (0, carteBox.getSelectedId() - 1); };
+    addAndMakeVisible (carteBox);
     visiteB.setButtonText (fr ("Revoir la visite guidée"));
     visiteB.setTooltip (fr ("Les 6 premiers gestes : choisir, écouter, régénérer, jouer, ranger, glisser."));
     visiteB.onClick = [this] {
@@ -3388,11 +3451,12 @@ void PanneauPreferences::paint (juce::Graphics& g)
     g.drawText ("Canal", 14, 58, 56, 24, juce::Justification::centredLeft);
     g.drawText ("Commandes", 14, 86, 70, 24, juce::Justification::centredLeft);
     g.drawText ("Fills", 14, 114, 70, 24, juce::Justification::centredLeft);
+    g.drawText ("Kit", 14, 142, 70, 24, juce::Justification::centredLeft);
     g.setFont (droz::ui::caps (9.0f));
-    g.drawText (fr ("SON D'ÉCOUTE"), 14, 148, 200, 14, juce::Justification::centredLeft);
-    g.drawText (fr ("FENÊTRE"), 14, 200, 200, 14, juce::Justification::centredLeft);
-    g.drawText (fr ("MES RÈGLES"), 14, 280, 200, 14, juce::Justification::centredLeft);
-    g.drawText ("COSMOGONY", 14, 524, 200, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("SON D'ÉCOUTE"), 14, 176, 200, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("FENÊTRE"), 14, 228, 200, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("MES RÈGLES"), 14, 308, 200, 14, juce::Justification::centredLeft);
+    g.drawText ("COSMOGONY", 14, 552, 200, 14, juce::Justification::centredLeft);
     g.setFont (droz::ui::body (10.0f));
     g.drawText (fr ("tous les styles, notes générées seulement"), 100, 280, getWidth() - 114, 14, juce::Justification::centredLeft);
 }
@@ -3402,19 +3466,20 @@ void PanneauPreferences::resized()
     canal.setBounds (86, 58, getWidth() - 100, 24);
     canalCommandes.setBounds (86, 86, getWidth() - 100, 24);
     modsFillsBox.setBounds (86, 114, getWidth() - 100, 24);
-    ecoute.setBounds (14, 166, 80, 24);
-    volume.setBounds (102, 166, getWidth() - 116, 24);
-    tailleBox.setBounds (14, 218, getWidth() - 28, 24);
-    visiteB.setBounds (14, 248, getWidth() - 28, 24);
+    carteBox.setBounds (86, 142, getWidth() - 100, 24);
+    ecoute.setBounds (14, 194, 80, 24);
+    volume.setBounds (102, 194, getWidth() - 116, 24);
+    tailleBox.setBounds (14, 246, getWidth() - 28, 24);
+    visiteB.setBounds (14, 276, getWidth() - 28, 24);
     for (int i = 0; i < dds::regles::nb; ++i)
-        regles[(size_t) i].setBounds (10, 298 + i * 22, getWidth() - 20, 22);
-    suitCosmogony.setBounds (10, 540, getWidth() - 20, 22);
-    vieCosmogony.setBounds (10, 562, getWidth() - 20, 22);
-    tonaliteCosmogony.setBounds (10, 584, getWidth() - 20, 22);
-    snapshotsCosmogony.setBounds (10, 606, getWidth() - 20, 22);
-    jeuCosmogony.setBounds (10, 628, getWidth() - 20, 22);
-    claveCosmogony.setBounds (10, 650, getWidth() - 20, 22);
-    effetsCosmoB.setBounds (14, 656, getWidth() - 28, 24);
+        regles[(size_t) i].setBounds (10, 326 + i * 22, getWidth() - 20, 22);
+    suitCosmogony.setBounds (10, 568, getWidth() - 20, 22);
+    vieCosmogony.setBounds (10, 590, getWidth() - 20, 22);
+    tonaliteCosmogony.setBounds (10, 612, getWidth() - 20, 22);
+    snapshotsCosmogony.setBounds (10, 634, getWidth() - 20, 22);
+    jeuCosmogony.setBounds (10, 656, getWidth() - 20, 22);
+    claveCosmogony.setBounds (10, 678, getWidth() - 20, 22);
+    effetsCosmoB.setBounds (14, 684, getWidth() - 28, 24);
 }
 
 //==============================================================================
@@ -3570,8 +3635,9 @@ juce::Rectangle<int> TuilesRoles::rect (int i, Zone z) const
         case Zone::solo: return { t.getRight() - 16, y, 16, 16 };
         case Zone::muet: return { t.getRight() - 34, y, 16, 16 };
         case Zone::de: return { t.getRight() - 52, y, 16, 16 };
-        case Zone::reglages: return { t.getRight() - 70, y, 16, 16 };
-        case Zone::rang: return { t.getRight() - 96, y, 24, 16 };
+        case Zone::reglages: return { t.getRight() - 88, y, 16, 16 };
+        case Zone::choix: return { t.getRight() - 70, y, 16, 16 }; // 0.24 : bibliotheque, a cote du de
+        case Zone::rang: return { t.getRight() - 114, y, 24, 16 };
         case Zone::style: return { t.getX(), t.getBottom() - 18, std::min (110, t.getWidth() / 2), 18 };
         case Zone::lien: return { t.getX() + t.getWidth() / 2 + 4, t.getBottom() - 18, t.getWidth() / 2 - 4, 18 };
         case Zone::clave: return { t.getX(), y + 20, t.getWidth(), 18 };
@@ -3584,7 +3650,7 @@ TuilesRoles::Zone TuilesRoles::sous (juce::Point<int> p, int& i) const
     for (i = 0; i < 5; ++i)
         if (tuile (i).contains (p))
         {
-            for (auto z : { Zone::rang, Zone::reglages, Zone::de, Zone::muet, Zone::solo, Zone::style, Zone::lien })
+            for (auto z : { Zone::rang, Zone::reglages, Zone::de, Zone::choix, Zone::muet, Zone::solo, Zone::style, Zone::lien })
                 if (rect (i, z).contains (p))
                     return z;
             if (i == 2 && rect (i, Zone::clave).contains (p))
@@ -3625,7 +3691,7 @@ void TuilesRoles::paint (juce::Graphics& g)
         const auto in = tuile (i).reduced (8, 6);
         g.setColour (col);
         g.setFont (droz::ui::caps (9.5f));
-        g.drawText (droz::ui::upper (fr (nomCourtRole (ro))), in.getX(), in.getY(), in.getWidth() - 100, 16, juce::Justification::centredLeft, true);
+        g.drawText (droz::ui::upper (fr (nomCourtRole (ro))), in.getX(), in.getY(), in.getWidth() - 118, 16, juce::Justification::centredLeft, true);
         // rang, ⚙, de, M, S
         {
             const auto rr = rect (i, Zone::rang).toFloat();
@@ -3646,6 +3712,8 @@ void TuilesRoles::paint (juce::Graphics& g)
             ic (Zone::solo, "S", solo, colours::accent);
             ic (Zone::reglages, {}, false, colours::dim);
             ic (Zone::de, {}, false, colours::dim);
+            ic (Zone::choix, {}, false, colours::dim);
+            dessinerIconeBiblio (g, rect (i, Zone::choix).toFloat().withSizeKeepingCentre (11.0f, 11.0f), colours::dim);
             // engrenage et de dessines
             const auto cr = rect (i, Zone::reglages).toFloat().getCentre();
             g.setColour (colours::dim);
@@ -3724,6 +3792,7 @@ juce::String TuilesRoles::getTooltip()
         case Zone::rang: return fr ("Rang du rôle : 1 = il mène (tous ses ornements), 5 = il suit (le plus simple). Clic : choisir.");
         case Zone::reglages: return fr ("Réglages du rôle : swing et placement, rang, fin de phrase.");
         case Zone::de: return fr ("Dé du rôle : nouvelles cellules pour ses pistes seulement, quantifié à la mesure suivante.");
+        case Zone::choix: return fr ("Bibliothèque du rôle : choisir sa phrase parmi des aperçus (idées Droz ou mes phrases), au lieu du dé.");
         case Zone::muet: return fr ("Couper toutes les pistes du rôle.");
         case Zone::solo: return fr ("Solo du rôle : les autres se taisent.");
         case Zone::style: return fr ("Style de génération du rôle (partagé avec son groupe : kick + snare, hats, percus).");
@@ -3749,6 +3818,10 @@ void TuilesRoles::mouseUp (const juce::MouseEvent& e)
         case Zone::de:
             if (lancerDe)
                 lancerDe (ro);
+            break;
+        case Zone::choix:
+            if (ouvrirChoix)
+                ouvrirChoix (ro);
             break;
         case Zone::rang:
         {
@@ -3826,7 +3899,14 @@ PadJeu::PadJeu (PluginProcessor& p, int emplacement) : processor (p), place (emp
     choix.onChange = [this] {
         const int k = choix.getSelectedId() - 1;
         if (k >= 0 && k != mode())
-            processor.modifierStructure ([this, k] (dds::Structure& s) { (place == 0 ? s.padA : s.padB) = (uint8_t) k; });
+            processor.modifierStructure ([this, k] (dds::Structure& s) {
+                if (place == 0)
+                    s.padA = (uint8_t) k;
+                else if (place == 1)
+                    s.padB = (uint8_t) k;
+                else
+                    (place == 2 ? s.padC : s.padD) = (uint8_t) (k + 1);
+            });
         repaint();
     };
     addAndMakeVisible (choix);
@@ -3836,6 +3916,12 @@ PadJeu::PadJeu (PluginProcessor& p, int emplacement) : processor (p), place (emp
 int PadJeu::mode() const noexcept
 {
     const auto& s = processor.structure();
+    if (place >= 2)
+    {
+        // 0.23 : pads 3 et 4 (0 = defaut : Rolls, puis Groove)
+        const int m = place == 2 ? s.padC : s.padD;
+        return m == 0 ? (place == 2 ? 2 : 4) : juce::jlimit (0, nbModes - 1, m - 1);
+    }
     return juce::jlimit (0, nbModes - 1, (int) (place == 0 ? s.padA : s.padB));
 }
 
@@ -4063,34 +4149,35 @@ int PanneauStructure::longueur() const
 std::vector<PanneauStructure::Puce> PanneauStructure::puces() const
 {
     // quoi : 0 forme du cycle, 1 phrase, 2 arc, 3 forme d'arc, 4 outil
+    // 0.23 : dans le bas de la fenetre (environ 220 px de haut) : deux rangees de puces, puis l'arc
     std::vector<Puce> v;
     int x = 110;
     for (int k = 0; k < ddsui::nomsFormes().size(); ++k)
     {
         const auto t = k == 4 ? fr ("A seule") : ddsui::nomsFormes()[k];
-        v.push_back ({ { x, 34, k == 4 ? 70 : 56, 24 }, t, 0, k });
+        v.push_back ({ { x, 6, k == 4 ? 70 : 56, 24 }, t, 0, k });
         x += (k == 4 ? 70 : 56) + 4;
     }
     x = getWidth() - 16 - 4 * 54;
     static const int phrases[] = { 0, 4, 8, 16 };
     for (int k = 0; k < 4; ++k)
-        v.push_back ({ { x + k * 54, 34, 50, 24 }, k == 0 ? fr ("Grille") : juce::String (phrases[k]), 1, phrases[k] });
+        v.push_back ({ { x + k * 54, 6, 50, 24 }, k == 0 ? fr ("Grille") : juce::String (phrases[k]), 1, phrases[k] });
     static const char* arcs[] = { "Off", "8", "16", "32" };
     for (int k = 0; k < 4; ++k)
-        v.push_back ({ { 16, 106 + k * 30, 50, 24 }, arcs[k], 2, k });
+        v.push_back ({ { 60 + k * 50, 34, 46, 24 }, arcs[k], 2, k });
     static const char* formes[] = { "Montée", "Vague", "Plateau", "Descente", "Escalier" };
-    x = 110;
+    x = 424;
     for (int k = 0; k < 5; ++k)
     {
-        v.push_back ({ { x, 66, 76, 22 }, fr (formes[k]), 3, k });
+        v.push_back ({ { x, 35, 76, 22 }, fr (formes[k]), 3, k });
         x += 80;
     }
-    v.push_back ({ { getWidth() - 16 - 160, 66, 78, 22 }, fr ("✎ Crayon"), 4, 0 });
-    v.push_back ({ { getWidth() - 16 - 78, 66, 78, 22 }, fr ("Gomme"), 4, 1 });
+    v.push_back ({ { getWidth() - 16 - 160, 35, 78, 22 }, fr ("✎ Crayon"), 4, 0 });
+    v.push_back ({ { getWidth() - 16 - 78, 35, 78, 22 }, fr ("Gomme"), 4, 1 });
     return v;
 }
 
-juce::Rectangle<float> PanneauStructure::zoneBarres() const { return { 110.0f, 100.0f, (float) getWidth() - 126.0f, (float) getHeight() - 100.0f - 74.0f }; }
+juce::Rectangle<float> PanneauStructure::zoneBarres() const { return { 110.0f, 66.0f, (float) getWidth() - 126.0f, (float) getHeight() - 66.0f - 50.0f }; }
 
 juce::Rectangle<float> PanneauStructure::barre (int b) const
 {
@@ -4103,7 +4190,7 @@ juce::Rectangle<float> PanneauStructure::barre (int b) const
 juce::Rectangle<float> PanneauStructure::caseFill (int b) const
 {
     const auto r = barre (b);
-    return { r.getX(), r.getBottom() + 22.0f, r.getWidth(), 18.0f };
+    return { r.getX(), r.getBottom() + 20.0f, r.getWidth(), 16.0f };
 }
 
 void PanneauStructure::passerEnMain()
@@ -4245,15 +4332,13 @@ void PanneauStructure::mouseUp (const juce::MouseEvent&) { dessine = false; }
 
 void PanneauStructure::paint (juce::Graphics& g)
 {
-    g.setColour (colours::panel);
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 4.0f);
+    // 0.23 : le fond et le titre sont dessines par la fenetre (onglet du bas)
     g.setColour (colours::dim);
     g.setFont (droz::ui::caps (9.0f));
-    g.drawText (fr ("STRUCTURE · PHRASES ET ARC"), 16, 8, 400, 16, juce::Justification::centredLeft);
-    g.drawText (fr ("SÉQUENCE"), 16, 34, 90, 24, juce::Justification::centredLeft);
-    g.drawText (fr ("PHRASE"), getWidth() - 16 - 4 * 54 - 70, 34, 66, 24, juce::Justification::centredLeft);
-    g.drawText (fr ("FORMES"), 16, 66, 90, 22, juce::Justification::centredLeft);
-    g.drawText (fr ("ARC"), 16, 90, 50, 14, juce::Justification::centredLeft);
+    g.drawText (fr ("SÉQUENCE"), 16, 6, 90, 24, juce::Justification::centredLeft);
+    g.drawText (fr ("PHRASE"), getWidth() - 16 - 4 * 54 - 70, 6, 66, 24, juce::Justification::centredLeft);
+    g.drawText (fr ("ARC"), 16, 34, 40, 24, juce::Justification::centredLeft);
+    g.drawText (fr ("FORMES"), 360, 35, 60, 22, juce::Justification::centredLeft);
     const auto& st = processor.structure();
     const auto cq = processor.calques();
     const int forme = static_cast<int> (processor.apvts.getRawParameterValue ("forme")->load());
@@ -4314,10 +4399,10 @@ void PanneauStructure::paint (juce::Graphics& g)
         }
     }
     g.setColour (colours::dim);
-    g.setFont (droz::ui::body (11.0f));
-    const juce::String aide = arc ? fr ("Crayon : glisser sur les barres pour dessiner l'arc · clic sous une mesure : poser un fill (type au choix) ou le drop · clic droit : l'enlever · clic sur la lettre : voir la mesure")
-                                  : fr ("Arc éteint : les 4 mesures du cycle et leurs fills (clic sous la mesure). Choisis 8, 16 ou 32 mesures, ou une forme, pour dessiner l'énergie.");
-    g.drawText (aide, 110, getHeight() - 26, getWidth() - 126, 18, juce::Justification::centredLeft, true);
+    g.setFont (droz::ui::body (10.5f));
+    const juce::String aide = arc ? fr ("Crayon : glisser sur les barres. Clic sous une mesure : fill ou drop. Clic droit : l'enlever. Clic sur la lettre : voir la mesure.")
+                                  : fr ("Arc éteint : les 4 mesures du cycle et leurs fills (clic sous la mesure). Choisis 8, 16 ou 32, ou une forme.");
+    g.drawFittedText (aide, 12, 68, 92, getHeight() - 68 - 8, juce::Justification::topLeft, 10);
 }
 
 //------------------------------------------------------------------------------ PanneauInteractions
@@ -4358,7 +4443,7 @@ PanneauInteractions::PanneauInteractions (PluginProcessor& p) : processor (p)
 juce::Rectangle<int> PanneauInteractions::puceRelation (int i, int k) const
 {
     const int x0 = getWidth() - 16 - 150 - 12 - 5 * 74;
-    return { x0 + k * 74, ligne (i).getY() + 6, 70, 28 };
+    return { x0 + k * 74, ligne (i).getY() + 3, 70, 26 };
 }
 
 void PanneauInteractions::resized()
@@ -4366,8 +4451,8 @@ void PanneauInteractions::resized()
     for (int i = 0; i < 5; ++i)
     {
         const auto l = ligne (i);
-        avec[(size_t) i].setBounds (330, l.getY() + 6, puceRelation (i, 0).getX() - 330 - 12, 28);
-        fins[(size_t) i].setBounds (getWidth() - 16 - 150, l.getY() + 6, 150, 28);
+        avec[(size_t) i].setBounds (330, l.getY() + 3, puceRelation (i, 0).getX() - 330 - 12, 26);
+        fins[(size_t) i].setBounds (getWidth() - 16 - 150, l.getY() + 3, 150, 26);
     }
 }
 
@@ -4402,18 +4487,13 @@ void PanneauInteractions::maj()
 
 void PanneauInteractions::paint (juce::Graphics& g)
 {
-    g.setColour (colours::panel);
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 4.0f);
+    // 0.23 : fond et titre dessines par la fenetre (onglet du bas)
     g.setColour (colours::dim);
-    g.setFont (droz::ui::caps (9.0f));
-    g.drawText (fr ("INTERACTIONS · RANGS ET LIENS"), 16, 8, 400, 16, juce::Justification::centredLeft);
-    g.setFont (droz::ui::body (11.0f));
-    g.drawText (fr ("Quand Cosmogony mène, ses rangs passent devant."), getWidth() - 16 - 400, 8, 400, 16, juce::Justification::centredRight);
     g.setFont (droz::ui::caps (8.5f));
-    g.drawText ("RANG", 150, 48, 100, 14, juce::Justification::centredLeft);
-    g.drawText ("JOUE AVEC", 330, 48, 100, 14, juce::Justification::centredLeft);
-    g.drawText ("COMMENT", puceRelation (0, 0).getX(), 48, 100, 14, juce::Justification::centredLeft);
-    g.drawText ("FIN DE PHRASE", getWidth() - 16 - 150, 48, 150, 14, juce::Justification::centredLeft);
+    g.drawText ("RANG", 150, 4, 100, 14, juce::Justification::centredLeft);
+    g.drawText ("JOUE AVEC", 330, 4, 100, 14, juce::Justification::centredLeft);
+    g.drawText ("COMMENT", puceRelation (0, 0).getX(), 4, 100, 14, juce::Justification::centredLeft);
+    g.drawText ("FIN DE PHRASE", getWidth() - 16 - 150, 4, 150, 14, juce::Justification::centredLeft);
     const auto& s = processor.structure();
     const auto souris = getMouseXYRelative();
     for (int i = 0; i < 5; ++i)
@@ -4446,11 +4526,6 @@ void PanneauInteractions::paint (juce::Graphics& g)
             puce (g, puceRelation (i, k).toFloat(), fr (dds::inter::nomRelation (k)), rel == k && (s.lien[i] != 0 || k == 0),
                   puceRelation (i, k).contains (souris));
     }
-    g.setColour (colours::dim);
-    g.setFont (droz::ui::body (11.0f));
-    g.drawText (fr ("Suit : joue avec ses attaques · Évite : se retire où elle joue · Unisson : double ses appuis · Réponse : joue juste après elle. "
-                    "Le Drum Sequencer publie aussi chaque instrument par Boson (Cosmogony, Orbiter)."),
-                16, getHeight() - 30, getWidth() - 32, 18, juce::Justification::centredLeft, true);
 }
 
 void PanneauInteractions::mouseUp (const juce::MouseEvent& e)
@@ -4748,12 +4823,12 @@ Contenu::Contenu (PluginProcessor& p)
             addChildComponent (b); // 0.16 (Zomban) : remplaces par les des de groupe, dans la grille
         }
     }
-    static const char* nomsBascule[] = { "Mesure", "Cycle", "Temps" };
+    static const char* nomsBascule[] = { "Mesure", "Séquence", "Temps" }; // 0.23 (Zomban) : Cycle -> Sequence
     static const int valeursBascule[] = { 1, 2, 0 };
     for (int i = 0; i < 3; ++i)
     {
         auto& bb = bascules[(size_t) i];
-        bb.setButtonText (nomsBascule[i]);
+        bb.setButtonText (fr (nomsBascule[i]));
         bb.setTooltip (fr ("Bascule : pendant la lecture, une mémoire rappelée part à la prochaine mesure, au début du cycle ou au prochain temps."));
         bb.onClick = [this, i] { choisirValeur ("bascule", valeursBascule[i]); };
         addAndMakeVisible (bb);
@@ -4841,6 +4916,27 @@ Contenu::Contenu (PluginProcessor& p)
         lancerVisite();
     };
     addChildComponent (panneauPrefs);
+    // 0.24 (Zomban) : bibliotheque visuelle, a cote de chaque de
+    addChildComponent (choix);
+    choix.surMessage = [this] (const juce::String& t) { message (t); };
+    choix.surChange = [this] {
+        majBoutons();
+        grille.repaint();
+        tuiles.repaint();
+        repaint();
+    };
+    grille.surChoix = [this] (uint32_t m, const juce::String& t) { ouvrirChoix (m, t); };
+    tuiles.ouvrirChoix = [this] (int ro) { ouvrirChoix (processor.pistesDuRole (ro), fr ("le rôle ") + fr (nomCourtRole (ro))); };
+    choixRnd.setButtonText ({});
+    choixRnd.setTooltip (fr ("Bibliothèque : choisir au lieu de tirer au dé. Cible du RND : tout le groove (des grooves complets) ou un rôle."));
+    choixRnd.onClick = [this] {
+        const int c = rndCible.getSelectedId() - 1;
+        if (c <= 0)
+            ouvrirChoix (0, fr ("tout le groove"));
+        else
+            ouvrirChoix (processor.pistesDuRole (c), fr ("le rôle ") + fr (nomCourtRole (c)));
+    };
+    addAndMakeVisible (choixRnd);
     {
         const char* aides[] = {
             "Séquence : la forme du cycle (AABA, ABAB…). Chaque case est une mesure : clic = la voir et l'éditer. "
@@ -4947,8 +5043,8 @@ Contenu::Contenu (PluginProcessor& p)
     }
     crayonB.onClick = [this] { grille.outil = crayonB.getToggleState() ? 1 : 0; grille.selection = {}; grille.repaint(); };
     gommeB.onClick = [this] { grille.outil = gommeB.getToggleState() ? 2 : 0; grille.selection = {}; grille.repaint(); };
-    addAndMakeVisible (padA);
-    addAndMakeVisible (padB);
+    for (auto* pj : { &padA, &padB, &padC, &padD })
+        addAndMakeVisible (*pj);
     addAndMakeVisible (historique);
     addChildComponent (panneauStructure);
     panneauStructure.voirMesure = [this] (int b) {
@@ -4959,24 +5055,25 @@ Contenu::Contenu (PluginProcessor& p)
     vieK.slider.setRange (0.0, 100.0, 1.0);
     vieAtt = std::make_unique<SliderAttachment> (apvts, "vie", vieK.slider);
     vieK.slider.setDoubleClickReturnValue (true, 50.0);
-    addAndMakeVisible (vieK);
+    addChildComponent (vieK); // 0.23 (Zomban) : Vie et Clave dans Avance
     claveK.slider.setRange (0.0, 100.0, 1.0);
     claveK.slider.setValue (processor.claveDose(), juce::dontSendNotification);
     claveK.slider.setDoubleClickReturnValue (true, 50.0);
     claveK.slider.onValueChange = [this] { processor.reglerClaveDose (juce::roundToInt (claveK.slider.getValue())); };
-    addAndMakeVisible (claveK);
+    addChildComponent (claveK);
     avanceB.setButtonText (fr ("Avancé  ›"));
     avanceB.setTooltip (fr ("Avancé : variations, fills, évolution, groove, dosage, la clave en détail."));
     avanceB.onClick = [this] { montrerOnglet (onglet == 5 ? 0 : 5); };
-    addAndMakeVisible (avanceB);
+    addChildComponent (avanceB); // 0.23 : Avance est un onglet du bas
     {
-        static const char* noms[] = { "Grille", "Structure", "Interactions", "Courbes", "Mémoires" };
-        static const char* aides[] = { "La grille des pistes, rangée par rôle, et ses outils d'édition.",
+        static const char* noms[] = { "Jeu", "Structure", "Interactions", "Courbes", "Mémoires", "Avancé" };
+        static const char* aides[] = { "Jouer à la main : quatre pads au choix (Forme, Énergie, Rolls, Densité, Groove, Son, Clave).",
                                        "Les phrases et l'arc : séquence, longueur, formes, arc et fills dessinés au crayon, drop.",
                                        "Les rangs (qui mène), avec qui chaque rôle joue dans le live, et ce qu'il fait en fin de phrase.",
                                        "Les courbes CC (modulations) qui jouent avec le groove.",
-                                       "Les mémoires (16 cases par banque), la bascule, le swing et l'humain." };
-        for (int k = 0; k < 5; ++k)
+                                       "Les mémoires (16 cases par banque) et la bascule.",
+                                       "Vie, évolution, ornements, fills, variations, swing, humain, groove, clave." };
+        for (int k = 0; k < 6; ++k)
         {
             auto& b = onglets[(size_t) k];
             b.setButtonText (fr (noms[k]));
@@ -5019,16 +5116,11 @@ Contenu::~Contenu()
 
 void Contenu::montrerOnglet (int o)
 {
-    // 0.22 : 0 Grille, 1 Structure, 2 Interactions, 3 Courbes, 4 Memoires, 5 Avance (les reglages de Jeu)
+    // 0.23 (Zomban) : la grille reste toujours visible ; le bas montre Jeu (4 pads), Structure, Interactions,
+    // Courbes, Memoires ou Avance, l'un par-dessus l'autre
     onglet = juce::jlimit (0, 5, o);
-    const bool gr = onglet == 0;
-    for (auto& m : modes)
-        m.setVisible (gr);
-    for (juce::Component* c : { (juce::Component*) &pitchB, (juce::Component*) &gammeBox, (juce::Component*) &copierB, (juce::Component*) &effacerB,
-                                (juce::Component*) &voyants, (juce::Component*) &crayonB, (juce::Component*) &gommeB, (juce::Component*) &grille,
-                                (juce::Component*) &calqueVar, (juce::Component*) &calqueFill, (juce::Component*) &suivreB, (juce::Component*) &ajouterPisteB,
-                                (juce::Component*) &infos[4] })
-        c->setVisible (gr);
+    for (auto* pj : { &padA, &padB, &padC, &padD })
+        pj->setVisible (onglet == 0);
     panneauStructure.setVisible (onglet == 1);
     arcProfondeurBox.setVisible (onglet == 1);
     if (onglet == 1)
@@ -5041,16 +5133,15 @@ void Contenu::montrerOnglet (int o)
     pads.setVisible (onglet == 4);
     for (auto& bb : bascules)
         bb.setVisible (onglet == 4);
-    swingC.setVisible (onglet == 4);
-    humainC.setVisible (onglet == 4);
-    infos[2].setVisible (onglet == 4);
+    swingC.setVisible (false);
+    humainC.setVisible (false);
+    infos[2].setVisible (false);
     jeu.setVisible (onglet == 5);
-    infos[6].setVisible (onglet == 5);
+    infos[6].setVisible (false);
     if (onglet == 5)
         jeu.maj();
-    for (int k = 0; k < 5; ++k)
+    for (int k = 0; k < 6; ++k)
         onglets[(size_t) k].setToggleState (k == onglet, juce::dontSendNotification);
-    avanceB.setToggleState (onglet == 5, juce::dontSendNotification);
     if (getWidth() > 0)
         resized();
     repaint();
@@ -5086,10 +5177,16 @@ void Contenu::majBoutons()
 
 bool Contenu::keyPressed (const juce::KeyPress& k)
 {
+    if (k == juce::KeyPress::escapeKey && choix.isVisible())
+    {
+        choix.setVisible (false); // 0.24
+        repaint();
+        return true;
+    }
     if (grille.commandeClavier (k)) // 0.16 : selection multipiste (copier, coller, dupliquer, effacer)
         return true;
     const auto m = k.getModifiers();
-    if (! m.isCommandDown() && ! m.isAltDown() && onglet == 0)
+    if (! m.isCommandDown() && ! m.isAltDown())
     {
         // 0.22 (Zomban) : les outils au clavier, comme dans Bitwig
         const int c = k.getKeyCode();
@@ -5178,6 +5275,7 @@ void Contenu::timerCallback()
     {
         derniereMesure = mj;
         repaint (zoneSequence);
+        repaint (juce::Rectangle<int> (gaucheX + 220, zoneGrille.getBottom(), 380, 30)); // 0.23 : mini-arc
         repaint (getLocalBounds().removeFromBottom (metrics::footer));
     }
     if (const auto tc = cosmoTexte(); tc != texteCosmo)
@@ -5206,11 +5304,9 @@ void Contenu::timerCallback()
     ++compteur;
     if (compteur % 4 == 0)
         tuiles.repaint();
-    if (compteur % 2 == 0)
-    {
-        padA.repaint();
-        padB.repaint();
-    }
+    if (compteur % 2 == 0 && onglet == 0)
+        for (auto* pj : { &padA, &padB, &padC, &padD })
+            pj->repaint();
     if (const int vi = (int) processor.versionIdees; vi != versionIdeesVue)
     {
         versionIdeesVue = vi;
@@ -5222,9 +5318,8 @@ void Contenu::timerCallback()
         panneauInteractions.maj();
     if (compteur % 10 == 0)
     {
-        if (padA.mode() + 1 != 0)
-            padA.majChoix();
-        padB.majChoix();
+        for (auto* pj : { &padA, &padB, &padC, &padD })
+            pj->majChoix();
         if (! claveK.slider.isMouseButtonDown())
             claveK.slider.setValue (processor.claveDose(), juce::dontSendNotification);
     }
@@ -5334,6 +5429,13 @@ void Contenu::mouseUp (const juce::MouseEvent& e)
 {
     if (tirageFait)
         return;
+    if (enTeteCompo().contains (e.getPosition()))
+    {
+        processor.compoRepliee = ! processor.compoRepliee.load(); // 0.23 : replier / deplier Compo Groove
+        resized();
+        repaint();
+        return;
+    }
     for (int i = 0; i < 4; ++i)
         if (croixMesure (i).expanded (3).contains (e.getPosition()))
         {
@@ -5377,9 +5479,16 @@ void Contenu::paint (juce::Graphics& g)
     // 1 · qui mene le groove (les tuiles se dessinent elles-memes)
     g.setColour (colours::dim);
     g.setFont (droz::ui::caps (9.0f));
-    g.drawText (fr ("1 · QUI MÈNE LE GROOVE"), gaucheX, zoneTuiles.getY() - 14, 300, 12, juce::Justification::centredLeft);
-    g.setFont (droz::ui::body (11.0f));
-    g.drawText (fr ("rôle d'une piste : son engrenage > Rôle"), gaucheX + gaucheW - 300, zoneTuiles.getY() - 14, 300, 12, juce::Justification::centredRight);
+    {
+        // 0.23 (Zomban) : « Compo Groove », repliable d'un clic
+        const bool replie = processor.compoRepliee.load();
+        g.setColour (enTeteCompo().contains (getMouseXYRelative()) ? colours::text : colours::dim);
+        g.drawText (fr (replie ? "▸ COMPO GROOVE" : "▾ COMPO GROOVE"), enTeteCompo(), juce::Justification::centredLeft);
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (11.0f));
+        if (! replie)
+            g.drawText (fr ("rôle d'une piste : son engrenage > Rôle"), gaucheX + gaucheW - 300, enTeteCompo().getY(), 300, 14, juce::Justification::centredRight);
+    }
 
     // Sequence : la forme, le resume (bouton vers Structure) et les 4 mesures du cycle
     g.setColour (colours::dim);
@@ -5441,35 +5550,57 @@ void Contenu::paint (juce::Graphics& g)
         }
     }
 
-    if (onglet == 0)
+    g.setColour (colours::dim);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText (fr ("ÉDITION"), gaucheX, barreY, 60, metrics::row, juce::Justification::centredLeft);
     {
-        g.setColour (colours::dim);
-        g.setFont (droz::ui::caps (9.0f));
-        g.drawText (fr ("ÉDITION"), gaucheX, barreY, 60, metrics::row, juce::Justification::centredLeft);
-    }
-    else if (onglet >= 3)
-    {
-        g.setColour (colours::panel);
-        g.fillRoundedRectangle (zoneOnglet.toFloat(), 4.0f);
-        g.setColour (colours::dim);
-        g.setFont (droz::ui::caps (9.0f));
-        static const char* titres[] = { "", "", "", "COURBES", "MÉMOIRES", "AVANCÉ · JEU" };
-        if (onglet == 5)
-            g.drawText (fr (titres[onglet]), zoneOnglet.getX() + 16, zoneOnglet.getY() + 12, 200, 14, juce::Justification::centredLeft);
-        if (onglet == 4)
+        // 0.23 (Zomban) : mini-arc a cote des calques, pour voir ou on en est dans l'arc
+        const auto cq = processor.calques();
+        const int L = cq.arc;
+        const int mjA = processor.mesureJouee.load();
+        const bool jA = processor.hostPlaying.load() && mjA >= 0;
+        const auto zr = juce::Rectangle<float> ((float) gaucheX + 230.0f, (float) zoneGrille.getBottom() + 5.0f, 360.0f, 20.0f);
+        if (L > 0)
         {
-            g.drawText ("BASCULE", zoneOnglet.getX() + 16, bascules[0].getY(), 70, metrics::row, juce::Justification::centredLeft);
-            g.setFont (droz::ui::body (12.0f));
-            g.setColour (colours::text.withAlpha (0.8f));
-            g.drawText ("Swing", zoneOnglet.getX() + 16, swingC.getY(), 40, swingC.getHeight(), juce::Justification::centredLeft);
-            g.drawText ("Humain", humainC.getX() - 54, humainC.getY(), 54, humainC.getHeight(), juce::Justification::centredLeft);
-            g.setColour (colours::text);
-            g.drawText (juce::String (juce::roundToInt (swingC.getValue())) + " %", swingC.getRight() + 2, swingC.getY(), 36, swingC.getHeight(), juce::Justification::centredRight);
-            g.drawText (juce::String (juce::roundToInt (humainC.getValue())) + " ms", humainC.getRight() + 2, humainC.getY(), 40, humainC.getHeight(), juce::Justification::centredRight);
+            const float bw = (zr.getWidth() - 70.0f) / (float) L;
+            const auto& st = processor.structure();
+            for (int b = 0; b < L; ++b)
+            {
+                const double av = dds::arcA (cq, b);
+                const float h = 3.0f + 15.0f * (float) ((av + 1.0) / 2.0);
+                const bool ici = jA && mjA % L == b;
+                const bool vue = ! jA && grille.mesureAffichee % L == b;
+                g.setColour (ici ? colours::accent : (vue ? pal::boutonOnLine : juce::Colour (0xff4a525b)));
+                g.fillRect (zr.getX() + b * bw + 0.5f, zr.getBottom() - h, std::max (1.0f, bw - 1.5f), h);
+                if (st.main && st.drop == b)
+                {
+                    g.setColour (colours::accent);
+                    g.fillRect (zr.getX() + b * bw + 0.5f, zr.getY() - 1.0f, std::max (1.0f, bw - 1.5f), 2.0f);
+                }
+            }
             g.setColour (colours::dim);
             g.setFont (droz::ui::body (11.0f));
-            g.drawText (fr ("Le swing par rôle : engrenage d'une tuile > Swing et placement."), zoneOnglet.getX() + 600, zoneOnglet.getBottom() - 34, 460, 16, juce::Justification::centredLeft);
+            g.drawText (jA ? juce::String (mjA % L + 1) + " / " + juce::String (L) : juce::String (L) + fr (" mes."), zr.withTrimmedLeft (zr.getWidth() - 64.0f).toNearestInt(),
+                        juce::Justification::centredRight);
         }
+        else
+        {
+            g.setColour (pal::sombre);
+            g.setFont (droz::ui::body (11.0f));
+            g.drawText (fr ("arc éteint (onglet Structure)"), zr.toNearestInt(), juce::Justification::centredLeft);
+        }
+    }
+
+    // le bas : fond, titre de l'onglet
+    {
+        g.setColour (colours::panel);
+        g.fillRoundedRectangle (zoneJeu.toFloat(), 4.0f);
+        static const char* titres[] = { "JEU · À LA MAIN", "STRUCTURE · PHRASES ET ARC", "INTERACTIONS · RANGS ET LIENS", "COURBES", "", "AVANCÉ" };
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText (fr (titres[onglet]), zoneJeu.getX() + 14, zoneJeu.getY() + 6, 300, 16, juce::Justification::centredLeft);
+        if (onglet == 4)
+            g.drawText ("BASCULE", zoneOnglet.getX() + 12, bascules[0].getY(), 70, metrics::row, juce::Justification::centredLeft);
     }
 
     // barre de decision
@@ -5501,16 +5632,6 @@ void Contenu::paint (juce::Graphics& g)
             g.drawText (fr ("autour de ma grille"), rndCible.getX(), rndCible.getBottom() + 1, 120, 12, juce::Justification::centredLeft);
         }
     }
-
-    // 2 · quel caractere
-    g.setColour (colours::panel);
-    g.fillRoundedRectangle (zoneJeu.toFloat(), 4.0f);
-    g.setColour (colours::dim);
-    g.setFont (droz::ui::caps (9.0f));
-    g.drawText (fr ("2 · QUEL CARACTÈRE"), zoneJeu.getX() + 14, zoneJeu.getY() + 6, 200, 12, juce::Justification::centredLeft);
-    g.setFont (droz::ui::body (11.0f));
-    g.drawText (fr ("variations, fills, évolution, groove, dosage, règles"), avanceB.getX(), avanceB.getBottom() + 6, avanceB.getWidth(), 28,
-                juce::Justification::centredLeft, true);
 
     const int graine = static_cast<int> (processor.apvts.getRawParameterValue ("graine")->load());
     juce::String pied = ddsui::nomsStyles()[static_cast<int> (processor.apvts.getRawParameterValue ("style")->load())]
@@ -5655,8 +5776,24 @@ void Contenu::ouvrirBibliotheque (const std::string& sc)
         n->poserCadenas (processor.cadenas);
 }
 
+void Contenu::placerZones()
+{
+    // 0.23 (Zomban) : Compo Groove repliable ; le bas (Jeu et ses onglets) a une hauteur fixe
+    const bool replie = processor.compoRepliee.load();
+    zoneTuiles = { gaucheX, 96, gaucheW, replie ? 0 : 86 };
+    zoneSequence = { gaucheX, replie ? 100 : 186, gaucheW, 66 };
+    barreY = zoneSequence.getBottom() + 6;
+    zoneJeu = { gaucheX, 668, gaucheW, 250 };
+    zoneOnglet = zoneJeu.withTrimmedTop (28).reduced (0, 0);
+    zoneMemoires = zoneOnglet;
+    zoneGestes = zoneOnglet;
+    zoneMutation = { gaucheX, zoneJeu.getY() - 62, gaucheW, 54 };
+    zoneGrille = { gaucheX, barreY + 32, gaucheW, zoneMutation.getY() - 34 - (barreY + 32) };
+}
+
 void Contenu::resized()
 {
+    placerZones();
     // en-tete : bibliotheque, style, tempo ; a droite Cosmogony, export, reglages
     styleBox.setBounds (gaucheX + 48, 56, 200, metrics::row);
     patternsB.setBounds (gaucheX + 252, 56, 80, metrics::row);
@@ -5667,13 +5804,14 @@ void Contenu::resized()
     mesureBox.setBounds (W - 16 - 30 - 8 - 130 - 8 - 92, 56, 92, metrics::row);
     prefsB.setBounds (W - 16 - 30, 56, 30, metrics::row);
     exportB.setBounds (W - 16 - 30 - 8 - 130, 56, 130, metrics::row);
-    panneauPrefs.setBounds (W - 16 - 360, 86, 360, 692);
+    panneauPrefs.setBounds (W - 16 - 360, 86, 360, 720);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
         vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);
     panneauExport.setBounds (W - 16 - 440, 86, 440, 600);
 
-    // 1 · qui mene le groove : les tuiles des roles
+    // Compo Groove : les tuiles des roles (repliables)
+    tuiles.setVisible (zoneTuiles.getHeight() > 0);
     tuiles.setBounds (zoneTuiles);
 
     // sequence : la forme, un resume (vers l'onglet Structure), puis les 4 mesures du cycle
@@ -5690,7 +5828,7 @@ void Contenu::resized()
         varBoutons[(size_t) i].setBounds (c.getRight() - 28 - 48 - 4 - 48, c.getY() + 9, 48, 22);
     }
 
-    // onglet Grille : barre d'edition (raccourcis 1 a 6, B, E), grille rangee par role, calques
+    // barre d'edition (raccourcis 1 a 6, B, E), grille rangee par role, calques et mini-arc
     {
         int x = gaucheX + 58;
         for (int i = 0; i < 6; ++i)
@@ -5717,34 +5855,12 @@ void Contenu::resized()
     ajouterPisteB.setBounds (gaucheX + gaucheW - 74, zoneGrille.getBottom() + 4, 74, 22);
     courbesVisB.setBounds (0, 0, 0, 0);
 
-    // les autres onglets prennent la place de la grille
-    const auto zo = zoneOnglet;
-    panneauStructure.setBounds (zo);
-    arcProfondeurBox.setBounds (zo.getX() + 16, zo.getY() + 230, 80, 22);
-    panneauInteractions.setBounds (zo);
-    courbesPanneau.setBounds (zo.reduced (12, 12));
-    {
-        // Memoires : banques et pads, bascule, puis swing et humain (gardes par chaque memoire)
-        const auto zm = zo.reduced (16, 14).withWidth (560);
-        const int yH = zm.getBottom() - 22, yB = yH - 6 - metrics::row;
-        const int bbw = (zm.getWidth() - 70 - 2 * 4) / 3;
-        for (int i = 0; i < 3; ++i)
-            bascules[(size_t) i].setBounds (zm.getX() + 70 + i * (bbw + 4), yB, bbw, metrics::row);
-        const int hw = (zm.getWidth() - 12) / 2;
-        swingC.setBounds (zm.getX() + 46, yH, hw - 46 - 50, 22);
-        humainC.setBounds (zm.getX() + hw + 12 + 54, yH, hw - 54 - 40, 22);
-        pads.setBounds (zm.withBottom (yB - 8));
-    }
-    jeu.setBounds (zo.getX() + 16, zo.getY() + 36, 420, zo.getHeight() - 52);
-    panneauDosage.setBounds (zo.getX() + 452, zo.getY() + 16, 330, 432);
-    ongletMemoires.setBounds (0, 0, 0, 0);
-    ongletJeu.setBounds (0, 0, 0, 0);
-
     // barre de decision : RND (cible, Amount, Intensite), Drop, Freeze, Avant
     {
         const int y = zoneMutation.getY();
         muterBouton.setBounds (gaucheX, y, 84, 54);
-        rndCible.setBounds (gaucheX + 90, y + 15, 92, metrics::row);
+        rndCible.setBounds (gaucheX + 90, y + 15, 68, metrics::row);
+        choixRnd.setBounds (gaucheX + 162, y + 15, 30, metrics::row); // 0.24 : bibliotheque de la cible du RND
         amountC.setBounds (gaucheX + 262, y + 3, 110, 20);
         intensiteC.setBounds (gaucheX + 262, y + 31, 110, 20);
         dose.setBounds (0, 0, 0, 0);
@@ -5761,24 +5877,48 @@ void Contenu::resized()
         historique.setBounds (gaucheX + gaucheW - 96, y + 1, 96, 52);
     }
 
-    // 2 · quel caractere : Vie, Clave, deux pads au choix, Avance, onglets
+    // le bas : onglets (Jeu, Structure, Interactions, Courbes, Memoires, Avance), puis leur contenu
     {
-        const int y = zoneJeu.getY();
-        vieK.setBounds (gaucheX + 14, y + 22, 92, 104);
-        claveK.setBounds (gaucheX + 112, y + 22, 92, 104);
-        padA.setBounds (gaucheX + 228, y + 8, 200, 116);
-        padB.setBounds (gaucheX + 440, y + 8, 200, 116);
-        avanceB.setBounds (gaucheX + 664, y + 26, 196, 40);
-        for (int k = 0; k < 5; ++k)
-            onglets[(size_t) k].setBounds (gaucheX + gaucheW - 210, y + 4 + k * 25, 210, 22);
+        const int y = zoneJeu.getY() + 4;
+        const int tw = 112;
+        for (int k = 0; k < 6; ++k)
+            onglets[(size_t) k].setBounds (gaucheX + gaucheW - 8 - (6 - k) * (tw + 4) + 4, y, tw, 20);
+        avanceB.setBounds (0, 0, 0, 0);
+        vieK.setBounds (0, 0, 0, 0);
+        claveK.setBounds (0, 0, 0, 0);
     }
+    const auto zo = zoneOnglet;
+    {
+        // Jeu : quatre pads
+        const int pw = (zo.getWidth() - 16 - 3 * 12) / 4;
+        PadJeu* pj[] = { &padA, &padB, &padC, &padD };
+        for (int k = 0; k < 4; ++k)
+            pj[k]->setBounds (zo.getX() + 8 + k * (pw + 12), zo.getY() + 2, pw, zo.getHeight() - 8);
+    }
+    panneauStructure.setBounds (zo);
+    arcProfondeurBox.setBounds (zo.getX() + 264, zo.getY() + 34, 80, 24);
+    panneauInteractions.setBounds (zo);
+    courbesPanneau.setBounds (zo.reduced (8, 4));
+    {
+        // Memoires : banques et pads, bascule (0.23 : plus de swing ni d'humain ici)
+        const auto zm = zo.reduced (12, 6);
+        const int yB = zm.getBottom() - metrics::row;
+        const int bbw = 120;
+        for (int i = 0; i < 3; ++i)
+            bascules[(size_t) i].setBounds (zm.getX() + 70 + i * (bbw + 4), yB, bbw, metrics::row);
+        pads.setBounds (zm.withBottom (yB - 6));
+        swingC.setBounds (0, 0, 0, 0);
+        humainC.setBounds (0, 0, 0, 0);
+    }
+    jeu.setBounds (zo.reduced (4, 2));
+    panneauDosage.setBounds (W - 16 - 340, zoneJeu.getY() - 440, 330, 432);
+    ongletMemoires.setBounds (0, 0, 0, 0);
+    ongletJeu.setBounds (0, 0, 0, 0);
     {
         constexpr int t = 16;
-        infos[2].setBounds (zo.getX() + 16 + 72, zo.getY() + 17, t, t);
         infos[4].setBounds (gaucheX + gaucheW - 150 - 8 - t, barreY + (metrics::row - t) / 2, t, t);
         infos[5].setBounds (courbesPanneau.getRight() - 12 - 84 - 8 - t, courbesPanneau.getY() + 6, t, t);
-        infos[6].setBounds (zo.getX() + 16 + 70, zo.getY() + 13, t, t);
-        for (int i : { 0, 1, 3 })
+        for (int i : { 0, 1, 2, 3, 6 })
             infos[(size_t) i].setBounds (0, 0, 0, 0);
     }
     forme.setBounds (0, 0, 0, 0);
@@ -5820,4 +5960,394 @@ void PluginEditor::resized()
     // Le contenu est dessine a sa taille de base et mis a l'echelle d'un bloc (ratio garde).
     const float s = juce::jmin (getWidth() / static_cast<float> (W), getHeight() / static_cast<float> (H));
     contenu.setTransform (juce::AffineTransform::scale (s));
+}
+
+//------------------------------------------------------------------------------ ChoixPhrases (0.24)
+namespace
+{
+constexpr int nbCartes = 12;
+
+std::string ecrirePhraseKit (const PluginProcessor::PhraseKit& k)
+{
+    return droz::ui::presets::base64 (&k, sizeof (k));
+}
+
+bool lirePhraseKit (const std::string& b64, PluginProcessor::PhraseKit& k)
+{
+    const auto mb = droz::ui::presets::debase64 (b64);
+    if (mb.getSize() != sizeof (k))
+        return false;
+    std::memcpy (&k, mb.getData(), sizeof (k));
+    k.pas = juce::jlimit (2, dds::maxPas, k.pas);
+    return true;
+}
+} // namespace
+
+ChoixPhrases::ChoixPhrases (PluginProcessor& p) : processor (p)
+{
+    setRepaintsOnMouseActivity (true);
+    styleBox.addItemList (ddsui::nomsStyles(), 1);
+    styleBox.setTooltip (fr ("Style des idées Droz (par défaut, celui du groove)."));
+    styleBox.onChange = [this] {
+        page = 0;
+        remplir();
+    };
+    addAndMakeVisible (styleBox);
+    droz.setButtonText (fr ("Idées Droz"));
+    droz.setTooltip (fr ("Des idées du générateur, dans le style choisi : chaque carte est un aperçu, un clic la pose."));
+    droz.onClick = [this] {
+        source = 0;
+        page = 0;
+        remplir();
+    };
+    mes.setButtonText (fr ("Mes phrases"));
+    mes.setTooltip (fr ("Ce que tu as gardé (bouton Garder), rangé dans la bibliothèque commune (Motifs › Rythme)."));
+    mes.onClick = [this] {
+        source = 1;
+        page = 0;
+        remplir();
+    };
+    autres.setButtonText (fr ("Autres idées ↻"));
+    autres.setTooltip (fr ("Douze nouvelles cartes."));
+    autres.onClick = [this] {
+        ++page;
+        remplir();
+    };
+    garderB.setButtonText (fr ("Garder"));
+    garderB.setTooltip (fr ("Ranger ce que jouent maintenant ces pistes dans Mes phrases."));
+    garderB.onClick = [this] { garder(); };
+    fermer.setButtonText (fr ("×"));
+    fermer.setTooltip (fr ("Fermer (Échap). « Avant » ramène les idées d'avant."));
+    fermer.onClick = [this] {
+        setVisible (false);
+        if (auto* pc = getParentComponent())
+            pc->repaint();
+    };
+    for (auto* b : { &droz, &mes, &autres, &garderB, &fermer })
+        addAndMakeVisible (*b);
+    for (int i = 0; i < 6; ++i)
+    {
+        auto& b = intensites[(size_t) i];
+        b.setButtonText (i == 0 ? fr ("Toutes") : juce::String (i));
+        b.setTooltip (fr ("Intensité des idées Droz (1 très léger … 5 très chargé)."));
+        b.onClick = [this, i] {
+            intensiteFiltre = i;
+            page = 0;
+            remplir();
+        };
+        addAndMakeVisible (b);
+    }
+}
+
+void ChoixPhrases::ouvrir (uint32_t c, const juce::String& t)
+{
+    cibles = c;
+    titre = t;
+    page = 0;
+    choisie = -1;
+    styleBox.setSelectedId (1 + static_cast<int> (processor.apvts.getRawParameterValue ("style")->load()), juce::dontSendNotification);
+    remplir();
+    setVisible (true);
+    toFront (true);
+}
+
+void ChoixPhrases::remplir()
+{
+    cartes.clear();
+    choisie = -1;
+    droz.setToggleState (source == 0, juce::dontSendNotification);
+    mes.setToggleState (source == 1, juce::dontSendNotification);
+    styleBox.setVisible (source == 0);
+    autres.setVisible (source == 0);
+    for (int i = 0; i < 6; ++i)
+    {
+        intensites[(size_t) i].setVisible (source == 0);
+        intensites[(size_t) i].setToggleState (intensiteFiltre == i, juce::dontSendNotification);
+    }
+    garderB.setVisible (cibles != 0);
+    if (source == 0)
+    {
+        const int style = juce::jmax (0, styleBox.getSelectedId() - 1);
+        for (int i = 0; i < nbCartes; ++i)
+        {
+            Carte c;
+            c.style = style;
+            const int k = page * nbCartes + i;
+            c.graine = static_cast<uint32_t> (1 + (k * 7919 + 101) % 9999);
+            c.intensite = intensiteFiltre > 0 ? intensiteFiltre : 1 + (k % 5);
+            c.kit = processor.phraseDroz (c.style, c.graine, c.intensite);
+            c.nom = ddsui::nomsStyles()[style];
+            c.detail = fr ("idée ") + juce::String (k + 1) + fr (" · intensité ") + juce::String (c.intensite);
+            cartes.push_back (std::move (c));
+        }
+    }
+    else
+    {
+        droz::biblio::Filtre f;
+        f.type = droz::biblio::Type::motifs;
+        f.sousCat = droz::biblio::sc::rythme;
+        f.plugin = ds_presets::plugin;
+        for (const auto& p : droz::biblio::chercher (f))
+        {
+            Carte c;
+            c.presetId = p.id;
+            c.nom = juce::String::fromUTF8 (p.nom.c_str());
+            if (p.format == ds_presets::formatPhrase)
+            {
+                if (! lirePhraseKit (droz::biblio::lireExtension (p.contenu, ds_presets::plugin), c.kit))
+                    continue;
+                juce::StringArray et;
+                for (const auto& e : p.etiquettes)
+                    et.add (juce::String::fromUTF8 (e.c_str()));
+                c.detail = et.joinIntoString (fr (" · "));
+            }
+            else if (cibles == 0)
+            {
+                // ancien pattern complet : seulement pour tout le groove, sans apercu
+                c.patternBlob = droz::biblio::lireExtension (p.contenu, ds_presets::plugin);
+                if (c.patternBlob.empty())
+                    continue;
+                c.detail = fr ("pattern complet");
+            }
+            else
+                continue;
+            cartes.push_back (std::move (c));
+            if ((int) cartes.size() >= 48)
+                break;
+        }
+    }
+    repaint();
+}
+
+juce::Rectangle<int> ChoixPhrases::rectCarte (int i) const
+{
+    const auto zone = getLocalBounds().reduced (12).withTrimmedTop (64);
+    const int cols = 4, rows = 3;
+    const int w = (zone.getWidth() - (cols - 1) * 8) / cols, h = (zone.getHeight() - (rows - 1) * 8) / rows;
+    const int k = i - (source == 1 ? page * nbCartes : 0);
+    if (k < 0 || k >= cols * rows)
+        return {};
+    return { zone.getX() + (k % cols) * (w + 8), zone.getY() + (k / cols) * (h + 8), w, h };
+}
+
+void ChoixPhrases::dessinerApercu (juce::Graphics& g, juce::Rectangle<float> r, const Carte& c) const
+{
+    if (! c.patternBlob.empty())
+    {
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (fr ("pattern complet"), r, juce::Justification::centred);
+        return;
+    }
+    // lignes : les pistes visees (ou toutes celles de la phrase pour tout le groove)
+    std::vector<int> lignes;
+    const uint32_t m = cibles != 0 ? cibles : c.kit.pistes;
+    for (int v = 0; v < dds::maxPistes; ++v)
+        if (((m >> v) & 1u) != 0)
+            lignes.push_back (v);
+    if (lignes.empty())
+        return;
+    // pour une cible qui n'est pas dans la phrase, la source est la premiere piste du meme role (comme a la pose)
+    const auto source = [&] (int v) {
+        if (((c.kit.pistes >> v) & 1u) != 0)
+            return v;
+        const int ro = processor.roleEffectif (v);
+        for (int w = 0; w < dds::maxPistes; ++w)
+            if (((c.kit.pistes >> w) & 1u) != 0 && c.kit.role[w] == ro)
+                return w;
+        for (int w = 0; w < dds::maxPistes; ++w)
+            if (((c.kit.pistes >> w) & 1u) != 0)
+                return w;
+        return -1;
+    };
+    const int N = juce::jlimit (2, dds::maxPas, c.kit.pas);
+    const float hL = r.getHeight() / (float) lignes.size(), wP = r.getWidth() / (float) N;
+    for (size_t li = 0; li < lignes.size(); ++li)
+    {
+        const int v = lignes[li], w = source (v);
+        const auto col = pal::couleurRole (w >= 0 ? c.kit.role[w] : processor.roleEffectif (v));
+        for (int s = 0; s < N; ++s)
+        {
+            const auto cell = juce::Rectangle<float> (r.getX() + s * wP, r.getY() + li * hL, wP, hL).reduced (0.8f, hL > 6.0f ? 1.0f : 0.3f);
+            g.setColour (((s / dds::pasParTemps (N)) % 2 == 0 ? pal::cellQ : pal::cell).brighter (0.12f));
+            g.fillRect (cell);
+            if (w >= 0 && c.kit.a[w][s].on)
+            {
+                const float hv = juce::jmax (1.5f, cell.getHeight() * c.kit.a[w][s].vel / 127.0f);
+                g.setColour (col.withAlpha (0.35f + 0.65f * c.kit.a[w][s].prob / 100.0f));
+                g.fillRect (cell.withTop (cell.getBottom() - hv));
+            }
+        }
+    }
+}
+
+void ChoixPhrases::paint (juce::Graphics& g)
+{
+    g.setColour (colours::background.withAlpha (0.97f));
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+    g.setColour (colours::accent);
+    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+    g.setColour (colours::text);
+    g.setFont (droz::ui::caps (10.5f));
+    g.drawText (droz::ui::upper (fr ("Bibliothèque · ") + titre), 14, 8, 420, 18, juce::Justification::centredLeft, true);
+    const auto souris = getMouseXYRelative();
+    const int premier = source == 1 ? page * nbCartes : 0;
+    if (cartes.empty())
+    {
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawFittedText (source == 1 ? fr ("Rien de gardé pour l'instant. Choisis ou dessine une phrase, puis Garder.")
+                                      : fr ("Aucune idée pour ce style."),
+                          getLocalBounds().reduced (40), juce::Justification::centred, 3);
+    }
+    for (int i = premier; i < (int) cartes.size() && i < premier + nbCartes; ++i)
+    {
+        const auto rc = rectCarte (i);
+        if (rc.isEmpty())
+            continue;
+        const auto rf = rc.toFloat();
+        const bool survol = rc.contains (souris);
+        g.setColour (colours::panel);
+        g.fillRoundedRectangle (rf, 4.0f);
+        g.setColour (i == choisie ? colours::accent : (survol ? colours::text.withAlpha (0.6f) : colours::line));
+        g.drawRoundedRectangle (rf.reduced (0.5f), 4.0f, i == choisie ? 1.6f : 1.0f);
+        dessinerApercu (g, rf.reduced (8.0f, 8.0f).withTrimmedBottom (30.0f), cartes[(size_t) i]);
+        g.setColour (colours::text);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (cartes[(size_t) i].nom, rc.getX() + 8, rc.getBottom() - 34, rc.getWidth() - 16, 16, juce::Justification::centredLeft, true);
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (10.5f));
+        g.drawText (cartes[(size_t) i].detail, rc.getX() + 8, rc.getBottom() - 18, rc.getWidth() - 16, 14, juce::Justification::centredLeft, true);
+    }
+    if (source == 1 && (int) cartes.size() > nbCartes)
+    {
+        g.setColour (colours::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (fr ("page ") + juce::String (page + 1) + " / " + juce::String ((cartes.size() + nbCartes - 1) / nbCartes) + fr (" · molette ou clic droit : page suivante"),
+                    getLocalBounds().removeFromBottom (14).withTrimmedLeft (14), juce::Justification::centredLeft);
+    }
+}
+
+void ChoixPhrases::resized()
+{
+    const int w = getWidth();
+    fermer.setBounds (w - 12 - 26, 6, 26, 22);
+    garderB.setBounds (w - 12 - 26 - 8 - 80, 6, 80, 22);
+    droz.setBounds (12, 34, 100, 24);
+    mes.setBounds (116, 34, 100, 24);
+    styleBox.setBounds (228, 34, 180, 24);
+    for (int i = 0; i < 6; ++i)
+        intensites[(size_t) i].setBounds (416 + (i == 0 ? 0 : 56 + (i - 1) * 30), 34, i == 0 ? 52 : 26, 24);
+    autres.setBounds (w - 12 - 130, 34, 130, 24);
+}
+
+void ChoixPhrases::mouseUp (const juce::MouseEvent& e)
+{
+    if (source == 1 && e.mods.isPopupMenu() && (int) cartes.size() > nbCartes)
+    {
+        page = (page + 1) % (int) ((cartes.size() + nbCartes - 1) / nbCartes);
+        repaint();
+        return;
+    }
+    const int premier = source == 1 ? page * nbCartes : 0;
+    for (int i = premier; i < (int) cartes.size() && i < premier + nbCartes; ++i)
+        if (rectCarte (i).contains (e.getPosition()))
+        {
+            const auto& c = cartes[(size_t) i];
+            juce::String msg;
+            if (! c.patternBlob.empty())
+                msg = processor.chargerPresetPattern (c.patternBlob) ? fr ("Pattern : ") + c.nom : fr ("Ce pattern est illisible : rien n'a changé.");
+            else if (cibles == 0 && c.presetId.empty())
+            {
+                processor.choisirGroove (c.style, c.graine, c.intensite);
+                msg = fr ("Groove : ") + c.nom + fr (" · ") + c.detail + fr (" (« Avant » ramène le précédent)");
+            }
+            else
+            {
+                processor.appliquerPhrase (cibles != 0 ? cibles : c.kit.pistes, c.kit);
+                msg = fr ("Posé sur ") + titre + fr (" : ") + c.nom + fr (" · ") + c.detail + fr (" (« Avant » ramène le précédent)");
+            }
+            choisie = i;
+            if (surMessage)
+                surMessage (msg);
+            if (surChange)
+                surChange();
+            repaint();
+            return;
+        }
+}
+
+juce::String ChoixPhrases::getTooltip()
+{
+    const auto p = getMouseXYRelative();
+    const int premier = source == 1 ? page * nbCartes : 0;
+    for (int i = premier; i < (int) cartes.size() && i < premier + nbCartes; ++i)
+        if (rectCarte (i).contains (p))
+            return cibles == 0 ? fr ("Clic : ce groove devient le tien (style, idée, intensité). Il reste vivant : variations et fills continuent.")
+                               : fr ("Clic : pose cette phrase sur ") + titre + fr (" (pas écrits en A et B). Une autre carte, un autre essai ; « Avant » revient en arrière.");
+    return {};
+}
+
+void ChoixPhrases::garder()
+{
+    if (cibles == 0)
+        return;
+    const auto k = processor.phraseActuelle (cibles);
+    droz::biblio::Preset p;
+    p.plugin = ds_presets::plugin;
+    p.version = JucePlugin_VersionString;
+    p.type = droz::biblio::Type::motifs;
+    p.sousCat = droz::biblio::sc::rythme;
+    p.format = ds_presets::formatPhrase;
+    // version neutre (lisible par les autres plugins) + la phrase complete du DS en extension
+    droz::biblio::Rythme r;
+    const int N = juce::jlimit (2, dds::maxPas, k.pas);
+    r.pasParTemps = dds::pasParTemps (N);
+    r.tempsParMesure = juce::jmax (1, N / juce::jmax (1, r.pasParTemps));
+    const auto kit = dds::kitDe (processor.reglages());
+    juce::StringArray roles;
+    for (int v = 0; v < dds::maxPistes; ++v)
+        if (((k.pistes >> v) & 1u) != 0)
+        {
+            droz::biblio::PisteRythme t;
+            t.role = ddsui::nomPiste (kit, v).toLowerCase().toStdString();
+            {
+                const int n = processor.reglagePiste (v, PluginProcessor::ChampPiste::note);
+                t.note = n > 0 ? n : -1;
+            }
+            for (int s = 0; s < N; ++s)
+            {
+                t.velocites.push_back (k.a[v][s].on ? k.a[v][s].vel : 0);
+                t.probabilites.push_back (k.a[v][s].prob);
+            }
+            r.pistes.push_back (std::move (t));
+            const auto nr = juce::String (fr (nomCourtRole (k.role[v]))).toLowerCase();
+            if (! roles.contains (nr))
+                roles.add (nr);
+        }
+    p.contenu = droz::biblio::avecExtension (droz::biblio::ecrireRythme (r), ds_presets::plugin, ecrirePhraseKit (k));
+    const auto style = ddsui::nomsStyles()[static_cast<int> (processor.apvts.getRawParameterValue ("style")->load())];
+    p.nom = (style + fr (" · ") + titre).toStdString();
+    p.etiquettes.push_back (style.toLowerCase().toStdString());
+    for (const auto& ro : roles)
+        p.etiquettes.push_back (ro.toStdString());
+    p.etiquettes.push_back (std::popcount (cibles) == 1 ? "piste" : "phrase");
+    const bool ok = droz::biblio::enregistrer (p);
+    if (surMessage)
+        surMessage (ok ? fr ("Gardé dans Mes phrases : ") + juce::String::fromUTF8 (p.nom.c_str()) : fr ("Impossible d'écrire dans la bibliothèque."));
+    if (ok && source == 1)
+        remplir();
+}
+
+void Contenu::ouvrirChoix (uint32_t c, const juce::String& t)
+{
+    choix.setBounds (zoneGrille.getX() + 40, juce::jmax (90, zoneGrille.getY() - 40), zoneGrille.getWidth() - 80, 470);
+    choix.ouvrir (c, t);
+}
+
+void Contenu::paintOverChildren (juce::Graphics& g)
+{
+    // 0.24 : icone de la bibliotheque sur son bouton, a cote du RND
+    if (choixRnd.isVisible() && ! choixRnd.getBounds().isEmpty() && ! choix.isVisible())
+        dessinerIconeBiblio (g, choixRnd.getBounds().toFloat().withSizeKeepingCentre (13.0f, 13.0f), colours::text);
 }
