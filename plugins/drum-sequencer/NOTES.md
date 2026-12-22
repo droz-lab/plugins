@@ -108,4 +108,4 @@ Verifie le 2026-12-09 : tests communs 0 echec 0 alerte, tests moteur et plugin O
 
 ## 2026-12-22 : 0.21.1, hats par Boson
 
-Les frappes des hats (pistes 5 a 8) partent par Boson en note 42, en plus du kick (36) et de la snare (38), pour les Interactions d'Orbiter 0.10 (une source Hats que l'Orbiter suit ou evite). Maquette de simplification (tuiles par role) envoyee a Zomban, en attente de son go : /mnt/project-files/top-drums/maquette-0.22/.
+Les frappes des hats (pistes 5 a 8) partent par Boson en note 42, en plus du kick (36) et de la snare (38), pour les Interactions d'Orbiter 0.10 (une source Hats que l'Orbiter suit ou evite). Chaque note jouee part aussi en noteJouee (note de sortie, vel 0 au relache) pour la ligne Batterie de la grille vivante de Cosmogony 0.7.2. Le role de la piste n'y est pas : l'evenement n'a plus de champ libre (extra = instance) ; a faire par une PR commune si besoin. Maquette de simplification (tuiles par role) envoyee a Zomban, en attente de son go : /mnt/project-files/top-drums/maquette-0.22/.

@@ -3204,6 +3204,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 sortie.addEvent (juce::MidiMessage::noteOff (canal, note), e.sample);
             tenue[(size_t) note] = true;
             sortie.addEvent (juce::MidiMessage::noteOn (canal, note, static_cast<juce::uint8> (e.vel)), e.sample);
+            // 0.21.1 : chaque note jouee part aussi par Boson (grille vivante de Cosmogony), relachee a vel 0
+            boson.envoyer (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, e.vel,
+                                                   (ppq0 + e.sample / samplesPerPpq) / vitesse()));
             // 0.13 : frappes de kick (piste 1) et de snare (piste 3) pour les autres plugins Droz (basse qui suit, ducking)
             // 0.21.1 : frappes des hats (pistes 5 a 8, note 42) pour les Interactions d'Orbiter
             const bool hat = e.piste >= 4 && e.piste <= 7;
@@ -3224,6 +3227,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 continue; // deja coupee par une relance
             tenue[(size_t) note] = false;
             sortie.addEvent (juce::MidiMessage::noteOff (canal, note), e.sample);
+            boson.envoyer (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, 0,
+                                                   (ppq0 + e.sample / samplesPerPpq) / vitesse()));
         }
     }
 
