@@ -9,7 +9,7 @@
 //   <cible>_outil rendu - out.wav --notes 57,60,64 --duree 4     (instruments)
 //   <cible>_outil capture ui.png [--echelle 2]                   image de l'interface
 //
-// Ce fichier est partage : toute modification passe par une PR relue, elle touche tous les plugins.
+// Ce fichier est partage : toute modification passe par une PR `commun:`, elle touche tous les plugins.
 
 #include <juce_audio_utils/juce_audio_utils.h>
 

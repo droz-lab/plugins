@@ -2,7 +2,7 @@ name: Compilation
 
 # Compile, teste et valide les plugins touches, sur Linux et Windows.
 # Compile et essaye aussi le Droz Software Center (apps/centre) quand lui ou ce dont il depend a change.
-# Mac : seulement a la demande (Run workflow, case "mac") et a chaque publication (sortie.yml).
+# Mac : seulement a la demande (Run workflow, case "mac"), ni sur les PR ni a la sortie.
 # Les zips sont dans l'onglet Actions > le run > Artifacts (30 jours). Versions durables : voir sortie.yml.
 
 # Se lance a chaque push, sur toutes les branches : une branche n'a pas besoin de PR pour avoir son Verdict,
@@ -124,9 +124,9 @@ jobs:
     needs: preparer
     if: needs.preparer.outputs.liste != ''
     runs-on: ${{ matrix.os }}
-    # Le collectif travaille sous Windows : le Mac est compile quand on le demande et a chaque sortie, mais
+    # Le collectif travaille sous Windows : le Mac est compile seulement quand on le demande, et
     # il ne bloque rien. S'il echoue (ou si aucune machine Mac n'est libre), le job reste rouge dans la liste,
-    # le Verdict passe quand meme, et la sortie part sans le zip Mac.
+    # le Verdict passe quand meme.
     continue-on-error: ${{ matrix.nom == 'Mac' }}
     strategy:
       fail-fast: false

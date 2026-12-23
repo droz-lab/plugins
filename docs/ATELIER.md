@@ -31,7 +31,7 @@ Cree-le avec tools/droz.py, ouvre une PR, et dis-moi quoi ecouter.
 
 Une phrase suffit aussi ("fais-moi un gate rythmique qui respire") : l'assistant doit alors remplir la fiche du plugin (`FICHE.md`) lui-meme, te poser trois questions au plus, et te la resumer avant de coder. C'est la [methode](METHODE.md), et le controle Verdict refuse un plugin sans fiche.
 
-3. L'assistant cree `plugins/<dossier>/`, pousse une branche et ouvre une PR. GitHub compile pour Windows (et Linux pour les tests). La version Mac se compile a la demande (Actions > Compilation > Run workflow, case "mac") et a chaque publication.
+3. L'assistant cree `plugins/<dossier>/`, pousse une branche et ouvre une PR. GitHub compile pour Windows (et Linux pour les tests). La version Mac se compile a la demande (Actions > Compilation > Run workflow, case "mac"), pas a la publication.
 4. Recupere le plugin : des que le controle Verdict de ta branche est vert, il apparait "a l'essai" dans le Droz Software Center, chez toi comme chez les autres. Rien a faire de ton cote. Mac : onglet **Actions** > le dernier run > **Artifacts** > `<Nom>-Mac` (le `.vst3` seul ; `plugins-Mac` si plusieurs plugins ont ete compiles ensemble). L'artifact `apercu` contient la capture de l'interface et les rendus WAV.
 
 ## Essayer le plugin d'un autre
@@ -44,20 +44,20 @@ Ferme le DAW ou retire le plugin des pistes avant de mettre a jour : Windows ver
 | Dossier | Role | Qui modifie |
 |---|---|---|
 | `plugins/<dossier>/` (ou `plugins/<categorie>/<dossier>/`, ex. `plugins/CCB/`) | Un plugin : `plugin.json` (identite), `FICHE.md` (ce qu'il doit faire, ecrite avant le code), `src/`, `NOTES.md` (memoire du plugin), `boucles/` (WAV courts pour les rendus) | Son responsable |
-| `plugins/_modele/` | Le point de depart, compile a chaque changement commun | PR relue |
-| `libs/droz_dsp/` | Briques DSP partagees, C++ pur, testees | PR relue |
-| `libs/droz_ui/` | Habillage commun des interfaces, regle dans `docs/HABILLAGE.md` | PR relue |
+| `plugins/_modele/` | Le point de depart, compile a chaque changement commun | PR `commun:` |
+| `libs/droz_dsp/` | Briques DSP partagees, C++ pur, testees | PR `commun:` |
+| `libs/droz_ui/` | Habillage commun des interfaces, regle dans `docs/HABILLAGE.md` | PR `commun:` |
 | `carnet/<prenom>/` | Reflexions et idees de chacun, et `PROFIL.md` : ton contexte (niveau en code, DAW, systeme, ecoute, references), pour que l'assistant ne te le redemande pas | Chacun chez soi |
-| `apps/centre/` | Le Droz Software Center : l'appli Windows qui installe les plugins. Memoire dans `apps/centre/NOTES.md` | PR relue |
-| `tools/droz.py` | Creer un plugin, verifier le registre, ecrire le catalogue lu par l'appli | PR relue |
-| `tools/outil/` | Tests communs, rendu WAV et capture d'interface sans DAW | PR relue |
-| `.github/workflows/` | Compilation, sorties, essais des chantiers, catalogue | PR relue |
-| `CLAUDE.md`, `docs/METHODE.md`, `docs/PIEGES.md` | Regles, methode et lecons communes | PR relue (PIEGES : ajout libre) |
+| `apps/centre/` | Le Droz Software Center : l'appli Windows qui installe les plugins. Memoire dans `apps/centre/NOTES.md` | PR `commun:` |
+| `tools/droz.py` | Creer un plugin, verifier le registre, ecrire le catalogue lu par l'appli | PR `commun:` |
+| `tools/outil/` | Tests communs, rendu WAV et capture d'interface sans DAW | PR `commun:` |
+| `.github/workflows/` | Compilation, sorties, essais des chantiers, catalogue | PR `commun:` |
+| `CLAUDE.md`, `docs/METHODE.md`, `docs/PIEGES.md` | Regles, methode et lecons communes | PR `commun:` (PIEGES : ajout libre) |
 
 ## Regles du jeu
 
 1. Personne ne pousse sur `main`. Une branche par sujet (`<prenom>/<dossier>-<sujet>`), une PR, le controle **Verdict** au vert.
-2. Chacun est chez lui dans son dossier de plugin. Tout ce qui est commun passe par une PR relue par un autre membre.
+2. Chacun est chez lui dans son dossier de plugin. Tout ce qui est commun passe par une PR `commun:`. Les autres sont prevenus, leur relecture est bienvenue mais pas obligatoire : elle part des que le Verdict est vert.
 3. L'identite d'un plugin sorti ne change plus : `code`, `cible`, identifiants des parametres. Sinon les projets des autres cassent.
 4. Une lecon qui servira aux autres : une ligne dans `docs/PIEGES.md`. Une idee ou un souci : onglet **Issues**.
 5. Tous les plugins portent l'habillage Droz (`docs/HABILLAGE.md`), a la creation comme a chaque mise a jour. Une envie differente se propose pour tout le monde, pas pour un seul plugin.
@@ -69,7 +69,7 @@ Ferme le DAW ou retire le plugin des pistes avant de mettre a jour : Windows ver
 Une seule facon de faire, pour tous les plugins et toutes les versions :
 
 1. Monter `version` dans `plugins/<dossier>/plugin.json`.
-2. Fusionner la PR. La version part toute seule : installeur Windows, zips Mac et Linux.
+2. Fusionner la PR. La version part toute seule : installeur Windows, zips Windows et Linux. Pas de Mac : il se compile a la demande.
 3. Le Droz Software Center la propose a tout le monde : "mise a jour" chez ceux qui avaient l'ancienne. Un seul fichier par plugin sur la page fixe `dernier` : l'installeur Windows (`<Nom>-Setup.exe`). Les zips restent sur la Release de la version.
 
 Le Droz Software Center se publie pareil : monter `version` dans `apps/centre/app.json` et fusionner. L'appli previent ses utilisateurs qu'une nouvelle version existe.
@@ -92,5 +92,4 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## A decider ensemble
 
-- Licence. JUCE est gratuit sous AGPLv3 (code ouvert) ou payant sous licence commerciale : a trancher avant de distribuer hors du collectif.
 - Format CLAP pour Bitwig : pas dans JUCE 9.0.6, possible via clap-juce-extensions (a verifier avec JUCE 9).

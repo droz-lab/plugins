@@ -20,6 +20,8 @@ Etat de l'art releve le 27/11/2026. Chaque choix technique dit ce qu'on a retenu
 
 Le son passe avant l'interface : un plugin qui sonne avec trois potards bruts vaut mieux qu'une belle fenetre sur un traitement pas fini. Une fonction a la fois, finie.
 
+Interface nouvelle ou refaite en grand : une maquette cliquable d'abord (une page HTML suffit), avec les vrais noms et les vraies listes. Le responsable l'essaie et l'annote, puis on code. Une retouche n'en a pas besoin. Decide sur Compost (03/12/2026), ou l'interface a ete refaite d'apres une maquette annotee.
+
 ### Avant l'etape 1 : le bilan
 
 `python tools/droz.py bilan` ouvre chaque session. Il ne modifie rien. Il dit a l'assistant :
@@ -175,6 +177,7 @@ Nos premiers plugins sont cales au tempo. Regles a suivre, a ecrire dans la sect
 ### 5.7 Etat et automation
 
 - Apres une sortie, on ajoute des parametres en fin de liste et on n'en retire pas : beaucoup d'hotes rangent l'automation par position, et retirer un parametre perd celle des projets existants. https://forum.juce.com/t/daws-not-remembering-parameter-automation-properly/62520
+- Changer le nombre de choix d'un `AudioParameterChoice` decale l'automation deja dessinee : l'hote range une valeur de 0 a 1, et le meme 0,33 ne tombe plus sur le meme choix. Libre en 0.x. Avant une 1.0.0 : liste figee, ou places reservees des le depart. Constate sur Compost (02/12/2026).
 - Un parametre ajoute prend, pour un ancien projet, une valeur qui ne change pas le son.
 - L'hote peut lire ou ecrire l'etat pendant que le son tourne, depuis un autre fil.
 
@@ -191,16 +194,19 @@ Nos premiers plugins sont cales au tempo. Regles a suivre, a ecrire dans la sect
 - Pamplejuce (MIT) est le gabarit le plus suivi : JUCE 9, tests Catch2 et mesures de performance, pluginval niveau 10, signature Windows et notarisation Mac, installeurs. On ne le copie pas, notre chaine fait deja l'essentiel ; on s'y compare a chaque evolution. https://github.com/sudara/pamplejuce
 - Ce qu'il a et qu'on n'a pas : signature, notarisation, mesures de performance en integration continue, format CLAP.
 
-### 5.10 Licence (a trancher ensemble)
+### 5.10 Licence : AGPLv3
 
-- Le depot est public. JUCE est gratuit sous AGPLv3 (code ouvert), ou sous son palier Starter (code ferme, revenus annuels sous 20 000 $). Au-dela : 40 $ par mois et par poste. https://juce.com/get-juce/
-- AGPLv3 est le choix coherent avec un depot public, et il autorise les modules GPLv3 (une partie de chowdsp_utils). Starter les interdit. https://github.com/Chowdhury-DSP/chowdsp_utils
-- Tant que ce n'est pas tranche : aucun module GPLv3 dans le depot.
+- Tranche le 07/12/2026, avec l'accord des trois membres : le depot est sous AGPLv3 (`LICENSE`). C'est la voie gratuite de JUCE pour du code ouvert. https://juce.com/get-juce/
+- Ecarte : le palier Starter de JUCE (code ferme, revenus annuels sous 20 000 $), inutile pour un depot public.
+- Les modules GPLv3 sont donc permis (une partie de chowdsp_utils), figes a une version et leur licence notee dans la PR. https://github.com/Chowdhury-DSP/chowdsp_utils
+- Une partie du depot peut porter une licence plus souple si elle le dit elle-meme et ne depend pas de JUCE. Un plugin compile, lui, est distribue sous AGPLv3.
+- Point ouvert : les donnees embarquees dans un plugin doivent aller avec cette licence. Les tables Chordonomicon de Compost sont en CC BY-NC (pas d'usage commercial), ce qui semble ne pas aller avec l'AGPLv3 : a retirer ou a remplacer dans une PR Compost.
 
-### 5.11 Signature (a chiffrer, pas commencee)
+### 5.11 Signature (rien n'est signe, a rouvrir)
 
+- Etat au 08/12/2026 : SignPath Foundation a refuse la candidature, le projet n'est pas encore assez connu publiquement. On peut recandidater plus tard. Le branchement reste en place, inactif (`docs/SIGNATURE.md`). En attendant, Windows signale un editeur inconnu.
 - Windows : Azure Artifact Signing, a partir de 9,99 $ par mois. En Europe il n'accepte que les organisations. Une association loi 1901 est une personne morale, mais le cas n'est documente nulle part : a tenter au nom de Droz RecordZ, avec SIREN, site et adresse mail sur son domaine. https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart
-- Windows, sinon : SignPath Foundation, gratuit pour un projet a licence libre (l'editeur affiche est SignPath Foundation), ou Certum Open Source, 49 EUR au nom d'une personne. https://signpath.org/terms et https://shop.certum.eu/open-source-code-signing-on-simplysign.html
+- Windows, sinon : SignPath Foundation, gratuit pour un projet a licence libre et deja visible (l'editeur affiche est SignPath Foundation), ou Certum Open Source, 49 EUR au nom d'une personne. https://signpath.org/terms et https://shop.certum.eu/open-source-code-signing-on-simplysign.html
 - Mac : compte developpeur Apple, 99 USD par an, avec un numero D-U-N-S pour une organisation. Une exemption existe pour certains organismes sans but lucratif, sans garantie pour une association simplement declaree. https://developer.apple.com/help/account/membership/program-enrollment/
 
 ### 5.12 Travailler avec un assistant de code
@@ -208,6 +214,8 @@ Nos premiers plugins sont cales au tempo. Regles a suivre, a ecrire dans la sect
 - Ce que les projets de reference ecrivent dans leurs regles : lire avant de modifier, faire valider le plan avant un gros changement, changements minimaux, ne rien affirmer sur du code non lu. https://raw.githubusercontent.com/Tracktion/pluginval/develop/CLAUDE.md
 - Pieges rapportes par ceux qui l'ont fait : architecture qui part en spaghetti, traitement du signal naif qui "marche" mais sonne mal, premier diagnostic de l'assistant faux. La parade commune : des tests ecrits, et la comparaison a une reference sur de vrais fichiers. https://forum.juce.com/t/how-can-i-best-use-ai-to-co-develop-my-plugin-with-juce/67558
 - Chez nous : la fiche avant le code, le Verdict, et l'ecoute des rendus WAV par un humain.
+- Avant d'ouvrir la PR, un second agent qui n'a pas ecrit le code relit le diff (`CLAUDE.md`). Sur Compost, cette relecture a trouve un defaut bloquant avant la fusion (01/12/2026).
+- Relire le plugin d'un autre en 0.x : d'abord l'idee et les fonctions (bien pense, mal pense, en double, manquant, a ameliorer). La technique vient ensuite, quand le plugin se stabilise. Un plantage ou un projet abime se signale tout de suite.
 
 ## 6. Ce qui reste a brancher
 
@@ -228,5 +236,5 @@ Par ordre de rendement. Chaque point est une PR `commun:`.
 ## 7. Faire evoluer la methode
 
 - Une lecon : une ligne dans `docs/PIEGES.md`, tout de suite.
-- Une regle ou un controle : PR `commun:`, relue par un autre membre.
+- Une regle ou un controle : PR `commun:`. La relecture d'un autre membre est bienvenue, pas obligatoire.
 - Un choix de la partie 5 se rouvre avec une source datee, pas avec une impression.
