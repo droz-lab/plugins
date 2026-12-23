@@ -214,7 +214,7 @@ Nos premiers plugins sont cales au tempo. Regles a suivre, a ecrire dans la sect
 - Ecarte : le palier Starter de JUCE (code ferme, revenus annuels sous 20 000 $), inutile pour un depot public.
 - Les modules GPLv3 sont donc permis (une partie de chowdsp_utils), figes a une version et leur licence notee dans la PR. https://github.com/Chowdhury-DSP/chowdsp_utils
 - Une partie du depot peut porter une licence plus souple si elle le dit elle-meme et ne depend pas de JUCE. Un plugin compile, lui, est distribue sous AGPLv3.
-- Point ouvert : les donnees embarquees dans un plugin doivent aller avec cette licence. Les tables Chordonomicon de Compost sont en CC BY-NC (pas d'usage commercial), ce qui semble ne pas aller avec l'AGPLv3 : a retirer ou a remplacer dans une PR Compost.
+- Les donnees embarquees dans un plugin gardent la licence de leur source, notee a cote d'elles. Exception connue : les tables Chordonomicon de Compost sont en CC BY-NC (pas d'usage commercial). L'AGPLv3, elle, permet a qui reprend le code d'en faire un usage commercial : les deux s'accordent mal. Fx les garde (23/12/2026), Compost est gratuit et aucun usage commercial n'est prevu. A rouvrir si Compost devient payant, passe en 1.0.0 ou si un auteur le demande. Qui reprend Compost pour un usage commercial retire ces tables (`plugins/compost/savoir/tables/NOTICE.md`).
 
 ### 5.11 Signature (rien n'est signe, a rouvrir)
 
