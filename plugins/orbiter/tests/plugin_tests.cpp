@@ -61,18 +61,20 @@ int main()
             verifier (pareil, texte);
         }
     }
-    // 22/12 : un sub ne se tait jamais tout un tour a cause des silences de la Vie (1 instance sur 30 avant)
+    // 22/12 : un sub ne se tait jamais tout un tour a cause des silences de la Vie (1 instance sur 30 avant).
+    // Instances sur le tas : la pile de main est limitee a 1 Mo sous Windows.
     {
         int muets = 0;
         for (int k = 0; k < 60; ++k)
         {
-            PluginProcessor a;
-            a.prepareToPlay (48000.0, 256);
-            regler (a, "role", 0.0f);
-            a.composerMaintenant();
+            auto a = std::make_unique<PluginProcessor>();
+            a->prepareToPlay (48000.0, 256);
+            regler (*a, "role", 0.0f);
+            a->composerMaintenant();
             auto va = std::make_unique<PluginProcessor::Vue>();
-            a.lireVue (*va);
+            a->lireVue (*va);
             muets += va->table.nb == 0 ? 1 : 0;
+            a->releaseResources();
         }
         verifier (muets == 0, "sub : jamais muet tout un tour (60 graines)");
     }
@@ -82,7 +84,10 @@ int main()
     for (int r = 0; r < gen::nbRoles; ++r)
     {
         // Chaque instance tire sa graine (deux basses sur deux pistes different) ; meme etat = meme partie.
-        PluginProcessor a, b;
+        auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& a = *tas_a;
+        auto tas_b = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& b = *tas_b;
         a.prepareToPlay (48000.0, 256);
         regler (a, "role", (float) r);
         juce::MemoryBlock etatA;
@@ -112,7 +117,8 @@ int main()
 
     // Etat : la graine et les reglages reviennent
     {
-        PluginProcessor a;
+        auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& a = *tas_a;
         a.prepareToPlay (48000.0, 256);
         regler (a, "role", 5.0f);
         regler (a, "vie", 77.0f);
@@ -120,7 +126,8 @@ int main()
         a.composerMaintenant();
         juce::MemoryBlock etat;
         a.getStateInformation (etat);
-        PluginProcessor b;
+        auto tas_b = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& b = *tas_b;
         b.prepareToPlay (48000.0, 256);
         b.setStateInformation (etat.getData(), (int) etat.getSize());
         b.composerMaintenant();
@@ -180,7 +187,8 @@ int main()
                 return p;
             }
         } tete;
-        PluginProcessor a;
+        auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& a = *tas_a;
         a.prepareToPlay (48000.0, 512);
         a.setPlayHead (&tete);
         regler (a, "role", 1.0f);
@@ -232,7 +240,8 @@ int main()
         verifier (noteOns > 0, "lecture : des notes sortent");
         juce::MemoryBlock etat;
         a.getStateInformation (etat);
-        PluginProcessor b;
+        auto tas_b = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& b = *tas_b;
         b.setStateInformation (etat.getData(), (int) etat.getSize());
         PluginProcessor::Memoire m;
         verifier (b.lireMemoire (3, m) && m.pcProg == 4 && m.role == 1, "memoire : relue avec l'etat");
@@ -459,7 +468,8 @@ int main()
             pareil = g1.cases[(size_t) i].accord.degre == g2.cases[(size_t) i].accord.degre;
         verifier (pareil, "grille autonome : meme graine, meme grille");
 
-        PluginProcessor p;
+        auto tas_p = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& p = *tas_p;
         p.prepareToPlay (48000.0, 512);
         regler (p, "grille_source", 1.0f);
         regler (p, "grille_mesures", 6.0f);
@@ -498,7 +508,8 @@ int main()
         static const char* nomsPages[5] = { "jeu", "sortie", "memoires", "courbes", "interactions" };
         for (int page = 0; page < 5; ++page)
         {
-            PluginProcessor a;
+            auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+            auto& a = *tas_a;
             a.prepareToPlay (48000.0, 512);
             a.pageAffichee = page;
             a.garderDans (0);
@@ -539,7 +550,8 @@ int main()
                                       { "10-avance", 1, false, 3, false } };
         for (const auto& vu : vues)
         {
-            PluginProcessor a;
+            auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+            auto& a = *tas_a;
             a.prepareToPlay (48000.0, 512);
             regler (a, "role", (float) vu.role);
             regler (a, "grille_source", vu.autonome ? 1.0f : 0.0f);
@@ -569,7 +581,8 @@ int main()
     {
         // 0.5 : Biocycles lie sur la piste (bouton dans l'en-tete, onglet Courbes cache)
         namespace bo = droz::boson;
-        PluginProcessor a;
+        auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& a = *tas_a;
         a.prepareToPlay (48000.0, 512);
         const juce::String nom ("Capture lien");
         juce::AudioProcessor::TrackProperties tp;
@@ -601,7 +614,10 @@ int main()
 
     // Bibliotheque : une phrase enregistree puis chargee ailleurs rejoue la meme partie ; banque de 16 patterns
     {
-        PluginProcessor a, b;
+        auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& a = *tas_a;
+        auto tas_b = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& b = *tas_b;
         a.prepareToPlay (48000.0, 256);
         b.prepareToPlay (48000.0, 256);
         regler (a, "role", 6.0f);
@@ -624,7 +640,8 @@ int main()
         verifier (neutre.aContexte && ! neutre.contexte.grille.empty(), "bibliotheque : la phrase garde son harmonie (en degres)");
         {
             // Une phrase venue d'ailleurs (un .mid, un autre plugin) : rendue dans l'harmonie qui joue, remise en fonctions.
-            PluginProcessor d;
+            auto tas_d = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+            auto& d = *tas_d;
             d.prepareToPlay (48000.0, 256);
             regler (d, "vie", 0.0f);
             d.composerMaintenant();
@@ -646,7 +663,8 @@ int main()
         verifier (b.patternPlein (3) && ! b.patternPlein (4), "patterns : case 4 rangee");
         juce::MemoryBlock etat;
         b.getStateInformation (etat);
-        PluginProcessor c;
+        auto tas_c = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& c = *tas_c;
         c.prepareToPlay (48000.0, 256);
         c.setStateInformation (etat.getData(), (int) etat.getSize());
         verifier (c.patternPlein (3) && c.nomPattern (3) == "essai", "patterns : gardes dans l'etat");
@@ -776,7 +794,8 @@ int main()
                 return p;
             }
         } tete;
-        PluginProcessor a;
+        auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& a = *tas_a;
         a.prepareToPlay (48000.0, 512);
         a.setPlayHead (&tete);
         regler (a, "role", 9.0f);
@@ -828,7 +847,8 @@ int main()
         for (const auto& r : rendus)
         {
             Tete tete;
-            PluginProcessor a;
+            auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+            auto& a = *tas_a;
             a.prepareToPlay (48000.0, 512);
             a.setPlayHead (&tete);
             regler (a, "role", (float) r.role);
@@ -902,7 +922,10 @@ int main()
 
     // Bibliotheque (0.4.2) : une memoire garde la phrase chargee ; une grille Harmonie devient la grille d'Orbiter
     {
-        PluginProcessor a, b;
+        auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& a = *tas_a;
+        auto tas_b = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& b = *tas_b;
         a.prepareToPlay (48000.0, 256);
         b.prepareToPlay (48000.0, 256);
         regler (a, "role", 6.0f);
@@ -916,7 +939,8 @@ int main()
         b.garderDans (5);
         juce::MemoryBlock etat;
         b.getStateInformation (etat);
-        PluginProcessor c;
+        auto tas_c = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& c = *tas_c;
         c.prepareToPlay (48000.0, 256);
         c.setStateInformation (etat.getData(), (int) etat.getSize());
         PluginProcessor::Memoire m;
@@ -960,7 +984,8 @@ int main()
 
     // 21/12 : mode Gamme = seulement les notes de la gamme ; grille changee a la main gardee dans l'etat ; Ctrl+Z
     {
-        PluginProcessor g;
+        auto tas_g = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& g = *tas_g;
         g.prepareToPlay (48000.0, 512);
         regler (g, "role", 6.0f); // lead : passages chromatiques possibles
         regler (g, "vie", 100.0f);
@@ -992,7 +1017,8 @@ int main()
         verifier (g.grilleALaMain(), "cases : la grille changee a la main est retenue");
         juce::MemoryBlock etat;
         g.getStateInformation (etat);
-        PluginProcessor g2;
+        auto tas_g2 = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& g2 = *tas_g2;
         g2.prepareToPlay (48000.0, 512);
         g2.setStateInformation (etat.getData(), (int) etat.getSize());
         g2.composerMaintenant();
@@ -1022,7 +1048,8 @@ int main()
 
     // 0.8 : la grille editee a la main devient la phrase jouee, et revient avec le projet
     {
-        PluginProcessor e;
+        auto tas_e = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& e = *tas_e;
         e.prepareToPlay (48000.0, 512);
         regler (e, "grille_source", 1.0f); // grille propre : un Cosmogony lance a cote (autre test) ne change pas l'harmonie
         regler (e, "role", 1.0f); // basse
@@ -1050,7 +1077,8 @@ int main()
         verifier (trouve (*ve, 0.0, 69) && trouve (*ve, 2.5, 76), "edition : les notes posees a la main jouent (octave comprise)");
         juce::MemoryBlock etat;
         e.getStateInformation (etat);
-        PluginProcessor e2;
+        auto tas_e2 = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+        auto& e2 = *tas_e2;
         e2.prepareToPlay (48000.0, 512);
         e2.setStateInformation (etat.getData(), (int) etat.getSize());
         e2.composerMaintenant();
@@ -1084,7 +1112,8 @@ int main()
         if (c != nullptr)
             droz::boson::Claves::ecrire (*c, k, ms);
         const auto forces = [&] (float dose, int& surAccent, int& horsAccent, int& nbAccent, int& nbHors) {
-            PluginProcessor p;
+            auto tas_p = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+            auto& p = *tas_p;
             p.prepareToPlay (48000.0, 512);
             regler (p, "grille_source", 1.0f);
             regler (p, "role", 1.0f); // basse
@@ -1124,7 +1153,8 @@ int main()
     // 0.10 Interactions : la basse evite la snare (plus aucune attaque sur ses frappes) ; suit un autre Orbiter
     {
         const auto attaques = [&] (const char* rel, float valRel, uint16_t frappes, int source, int& sur, int& hors) {
-            PluginProcessor p;
+            auto tas_p = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
+            auto& p = *tas_p;
             p.prepareToPlay (48000.0, 512);
             regler (p, "grille_source", 1.0f);
             regler (p, "role", 1.0f);
@@ -1175,7 +1205,8 @@ int main()
         };
         const auto lire = [&] (float cc, bool dessinee, int& nb, int& mini, int& maxi) {
             Tete tete;
-            PluginProcessor a;
+            auto pa = std::make_unique<PluginProcessor>();
+            auto& a = *pa;
             a.prepareToPlay (48000.0, 512);
             a.setPlayHead (&tete);
             regler (a, "role", 1.0f);
@@ -1221,15 +1252,14 @@ int main()
         std::printf ("     courbe dessinee : %d CC 74, de %d a %d\n", nb, mini, maxi);
         verifier (nb > 2 && mini < 50 && maxi > 78, "courbe de phrase : la courbe dessinee au crayon est jouee");
         // etat : la courbe dessinee revient au rechargement
-        PluginProcessor a;
+        auto pa = std::make_unique<PluginProcessor>(), pb = std::make_unique<PluginProcessor>();
         for (int k = 0; k < PluginProcessor::pointsPhrase; ++k)
-            a.phraseMain[(size_t) k] = (float) k / (PluginProcessor::pointsPhrase - 1);
-        a.phraseDessinee = true;
+            pa->phraseMain[(size_t) k] = (float) k / (PluginProcessor::pointsPhrase - 1);
+        pa->phraseDessinee = true;
         juce::MemoryBlock mb;
-        a.getStateInformation (mb);
-        PluginProcessor b;
-        b.setStateInformation (mb.getData(), (int) mb.getSize());
-        verifier (b.phraseDessinee.load() && std::abs (b.phraseMain[40].load() - 40.0f / 63.0f) < 0.01f, "courbe de phrase : la courbe dessinee est gardee dans le projet");
+        pa->getStateInformation (mb);
+        pb->setStateInformation (mb.getData(), (int) mb.getSize());
+        verifier (pb->phraseDessinee.load() && std::abs (pb->phraseMain[40].load() - 40.0f / 63.0f) < 0.01f, "courbe de phrase : la courbe dessinee est gardee dans le projet");
     }
 
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);
