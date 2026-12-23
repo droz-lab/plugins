@@ -38,6 +38,7 @@ Instrument : le modele est un effet. Premiere chose a faire dans `PluginProcesso
 - Tu modifies `plugins/<dossier>/` du plugin en cours, rien d'autre.
 - Besoin de changer du commun (`libs/`, `cmake/`, `tools/`, `.github/`, `CMakeLists.txt`, ce fichier) : PR separee, titre commencant par `commun:`, et dis-le clairement a la personne. Les autres membres sont prevenus (CODEOWNERS) ; leur relecture est bienvenue, pas obligatoire pour fusionner.
 - Une brique DSP utile a plusieurs plugins va dans `libs/droz_dsp/` avec son test, pas en copie dans chaque plugin.
+- Le moteur d'un plugin sert a d'autres (Compost, Biocycles, CCB Rack) : avant d'y toucher, lis la partie 4.1 de `docs/METHODE.md`. `python tools/droz.py verifier` dit qui l'utilise.
 
 ## Branches et PR
 

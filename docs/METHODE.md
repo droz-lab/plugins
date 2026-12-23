@@ -125,6 +125,20 @@ Elles sont dans `CLAUDE.md` (section "Regles de code") et ne sont pas recopiees 
 2. Ce qu'un projet enregistre ne casse jamais : identifiants de parametres, `code` et `cible` sont figes a la premiere sortie, l'etat est versionne et les anciens formats sont convertis.
 3. L'export sonne comme l'ecoute : rendu deterministe, independant de la taille de bloc, latence annoncee.
 
+### 4.1 Moteurs partages
+
+Decide par Fx le 23/12/2026, sur une demande de Zomban. On partage les moteurs (harmonie, generateurs, Boson, presets), pas les plugins : l'interface, la facon de jouer et le choix des styles restent a chacun.
+
+1. Un responsable par moteur : la personne qui l'a ecrit. Elle tranche. Le moteur de Compost (`plugins/compost/moteur`, `plugins/compost/savoir`) est a Fx ; `libs/droz_live` (Boson) et `libs/droz_gen` sont a Zomban.
+2. Toucher un moteur relance les tests de tous les plugins qui l'utilisent. C'est automatique : `python tools/droz.py modifies` lit les chemins dans leur `plugin.cmake`, et `python tools/droz.py verifier` affiche qui utilise quoi, pour les moteurs restes dans un plugin (un changement dans `libs/` relance tout le monde). On utilise le moteur d'un autre par son chemin, pas en copie : une copie echappe a ce controle. Copies qui existent deja : les dossiers `shared/` des trois plugins CCB, et `Clave.h` et `StylesDS.h` de Cosmogony, repris du Drum Sequencer.
+3. Un changement du resultat musical doit se voir avant la fusion : grilles et melodies temoins, comparees note a note (a brancher, partie 6). D'ici la, la PR dit en clair si, a reglages egaux, le moteur joue autre chose qu'avant.
+4. Un nouveau comportement arrive en option, l'ancien reste le defaut. Sinon, prevenir avant la fusion les responsables des plugins qui l'utilisent.
+5. Chaque plugin marche seul. Suivre un autre plugin (Cosmogony, Boson) est une option, jamais une condition.
+
+Une correction du moteur n'arrive chez les gens qu'a la prochaine version de chaque plugin qui l'utilise : son responsable monte sa `version`.
+
+Un moteur qui bouge encore beaucoup reste dans le dossier de son plugin. Il passe dans `libs/` une fois stable : la, chaque retouche recompile tous les plugins.
+
 ## 5. Choix techniques et sources
 
 ### 5.1 Framework : JUCE 9, on reste
@@ -232,6 +246,7 @@ Par ordre de rendement. Chaque point est une PR `commun:`.
 9. Format CLAP sur le modele, valide par clap-validator.
 10. Signature Windows, puis notarisation Mac.
 11. Presets : format commun et presets d'usine embarques, dans `libs/`.
+12. Temoins musicaux des moteurs partages : des recettes figees (graine, style, mode) et leurs notes attendues, gardees dans le depot. Un accord ou une note qui change fait rougir la PR, sauf si les temoins sont refaits expres dans la meme PR (partie 4.1).
 
 ## 7. Faire evoluer la methode
 
