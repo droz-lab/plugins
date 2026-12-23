@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import stat
 from pathlib import Path
 
@@ -73,13 +74,17 @@ def main() -> int:
     sortie = Path(a.sortie)
     sortie.mkdir(parents=True, exist_ok=True)
 
+    # Des images du depot servent de captures d'exemple : a cote du catalogue, en chemin relatif.
+    for nom in ("pad-derive.png", "habillage.png"):
+        shutil.copyfile(Path(__file__).resolve().parents[3] / "docs" / nom, sortie / nom)
+
     v1, v2 = a.v1, a.v2
     if a.faux and os.name != "nt":
         v1 = faux_installeur(sortie / "v1" / "installeur.sh", a.nom, "0.0.1", "essai01")
         v2 = faux_installeur(sortie / "v2" / "installeur.sh", a.nom, "0.0.2", "essai02")
     if v1 and v2:
-        ecrire(sortie / "a.json", catalogue([plugin(a.nom, "0.0.1", "essai01", str(Path(v1).resolve()))]))
-        ecrire(sortie / "b.json", catalogue([plugin(a.nom, "0.0.2", "essai02", str(Path(v2).resolve()))]))
+        ecrire(sortie / "a.json", catalogue([plugin(a.nom, "0.0.1", "essai01", str(Path(v1).resolve()), image="pad-derive.png")]))
+        ecrire(sortie / "b.json", catalogue([plugin(a.nom, "0.0.2", "essai02", str(Path(v2).resolve()), image="pad-derive.png")]))
         print(f"ecrit : {sortie / 'a.json'} et {sortie / 'b.json'}")
     elif not a.faux:
         p.error("donner --v1 et --v2, ou --faux")
@@ -91,13 +96,13 @@ def main() -> int:
             [plugin("Droz Exemple Un", "1.2.0", "", "absent.exe", auteur="Fx", famille="effet audio", collections=["Live"], description="Exemple.",
                     description_complete="Exemple : la description entière du plugin.json, montrée en bulle au survol de la carte, même quand elle est trop longue pour la carte.",
                     fiche="Exemple : plugin publié, installé et à jour. La fiche dit en deux phrases ce que fait le plugin et à quel moment il sert.",
-                    reglages=["Temps", "Forme", "Profondeur", "Mélange"]),
+                    reglages=["Temps", "Forme", "Profondeur", "Mélange"], image="pad-derive.png"),
              plugin("Droz Exemple Deux", "0.4.0", "", "absent.exe", auteur="Zomban", famille="instrument", collections=["Live"], description="Exemple.",
                     fiche="Exemple : plugin publié, une version plus récente existe. Un clic sur Mettre à jour suffit.",
-                    reglages=["Seuil", "Relâchement", "Sortie"]),
+                    reglages=["Seuil", "Relâchement", "Sortie"], image="habillage.png"),
              plugin("Droz Exemple Trois", "0.2.0", "", "absent.exe", auteur="YoY", famille="effet audio", collections=["CCB"], description="Exemple : plugin publié, pas encore installé, sans fiche : sa description courte s'affiche."),
              plugin("Droz Exemple Quatre", "0.1.0", "a1b2c3d", "absent.exe", auteur="YoY", famille="effet audio", etat="essai", description="Exemple.",
-                    fiche="Exemple : chantier à l'essai, installé, et une compilation plus récente existe.", reglages=["Grain", "Taille"]),
+                    fiche="Exemple : chantier à l'essai, installé, et une compilation plus récente existe.", reglages=["Grain", "Taille"], image="pad-derive.png"),
              plugin("Droz Exemple Cinq", "0.1.0", "e4f5a6b", "absent.exe", auteur="Zomban", famille="generateur MIDI", etat="essai", description="Exemple : chantier à l'essai, pas encore installé.")],
             centre="9.9.9")
         ecrire(sortie / "exemple.json", exemple)

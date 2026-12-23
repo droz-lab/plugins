@@ -144,6 +144,7 @@ bool Moteur::analyser (const juce::String& texte)
         p.build = v["build"].toString();
         p.installeur = v["installeur"].toString();
         p.page = v["page"].toString();
+        p.image = v["image"].toString();
         p.essai = v["etat"].toString() == "essai";
         p.dansCatalogue = true;
         if (p.nom.isNotEmpty() && trouver (p.nom) == nullptr)
@@ -287,14 +288,31 @@ void Moteur::relireInstalles()
 }
 
 //==============================================================================
+// Chemin de fichier dans un catalogue d'essai : absolu, ou relatif au catalogue.
+static juce::File fichierLocal (const juce::String& source, const juce::String& chemin)
+{
+    const auto ici = juce::File::getCurrentWorkingDirectory();
+    return (estUneAdresse (source) ? ici : ici.getChildFile (source).getParentDirectory()).getChildFile (chemin);
+}
+
+bool lireContenu (const juce::String& source, const juce::String& adresse, juce::MemoryBlock& contenu)
+{
+    contenu.reset();
+    if (adresse.isEmpty())
+        return false;
+    if (! estUneAdresse (adresse))
+        return fichierLocal (source, adresse).loadFileAsData (contenu);
+    juce::String erreur;
+    const auto flux = ouvrir (adresse, erreur);
+    constexpr juce::int64 limite = 20 * 1024 * 1024; // une capture pese moins de 1 Mo
+    return flux != nullptr && flux->readIntoMemoryBlock (contenu, (juce::pointer_sized_int) limite) > 0;
+}
+
 bool Moteur::obtenirInstalleur (const Plugin& p, juce::File& fichier, juce::String& erreur)
 {
     if (! estUneAdresse (p.installeur))
     {
-        // Chemin de fichier (essais) : absolu, ou relatif au catalogue.
-        const auto base = estUneAdresse (source) ? juce::File::getCurrentWorkingDirectory()
-                                                 : juce::File::getCurrentWorkingDirectory().getChildFile (source).getParentDirectory();
-        fichier = base.getChildFile (p.installeur);
+        fichier = fichierLocal (source, p.installeur);
         if (! fichier.existsAsFile())
             erreur = "fichier introuvable : " + fichier.getFullPathName();
         return fichier.existsAsFile();
