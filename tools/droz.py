@@ -18,7 +18,7 @@
   python tools/droz.py catalogue [--essais essais.json]   ecrit catalogue.json, lu par le Droz Software Center
   python tools/droz.py essais <commit> <branche> <dossier> <essais.json>   range les installeurs d'essai d'un run vert
   python tools/droz.py centre-touche <base>   "oui" si le Droz Software Center doit etre recompile depuis <base>
-  python tools/droz.py modifies <base>     plugins touches depuis <base> (pour la compilation auto)
+  python tools/droz.py modifies <base>     plugins touches depuis <base>, et ceux qui utilisent leur moteur (compilation auto)
   python tools/droz.py depassees <fichier> parmi les etiquettes publiees du fichier, celles a retirer
 """
 from __future__ import annotations
@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -101,6 +102,65 @@ def dossier_de_fichier(f: str, plugins: dict[str, dict]) -> str | None:
         if f.startswith(m["_chemin"] + "/"):
             return dossier
     return None
+
+
+# --- Moteurs partages : un plugin peut utiliser le code d'un autre (Orbiter et Cosmogony lient le moteur de Compost,
+# Biocycles FX compile les sources de Biocycles). Lu dans son plugin.cmake et ses #include : rien a declarer. ---
+
+def emprunts(dossier: str) -> set[str]:
+    """Chemins (depuis la racine du depot) que ce plugin prend chez d'autres plugins, ex. {"plugins/compost/moteur"}."""
+    plugins = metas()
+    ici = plugins[dossier]["_chemin"]
+    trouves: set[str] = set()
+
+    def noter(ref: str) -> None:
+        # Le debut fixe du chemin : "plugins/compost/savoir/*.json" -> "plugins/compost/savoir".
+        fixe = re.split(r"[*?\[]|\$[{<]", ref)[0]
+        if fixe != ref and not fixe.endswith("/"):
+            fixe = fixe.rsplit("/", 1)[0]
+        f = posixpath.normpath(fixe)
+        chez = dossier_de_fichier(f + "/", plugins)
+        if chez and chez != dossier:
+            trouves.add(f)
+
+    fichier = RACINE / ici / "plugin.cmake"
+    if fichier.exists():
+        texte = re.sub(r"(?m)#.*$", "", fichier.read_text(encoding="utf-8", errors="replace"))
+        # Variables du fichier (set, get_filename_component), une valeur chacune : assez pour des chemins.
+        variables = {"dir": ici, "dossier": dossier, "CMAKE_SOURCE_DIR": ".", "PROJECT_SOURCE_DIR": ".", "CMAKE_CURRENT_LIST_DIR": ici}
+
+        def resoudre(t: str) -> str:
+            for _ in range(8):
+                suivant = re.sub(r"\$\{(\w+)\}", lambda m: variables.get(m[1], m[0]), t)
+                if suivant == t:
+                    break
+                t = suivant
+            return t
+
+        definition = re.compile(r"\b(?:set|get_filename_component)\s*\(\s*(\w+)\s+\"?([^\s\")]+)\"?(?:\s+(?:ABSOLUTE|REALPATH))?\s*\)")
+        for m in definition.finditer(texte):
+            if m[1] not in variables:
+                variables[m[1]] = resoudre(m[2])
+        # Les definitions seules ne comptent pas : c'est l'usage qui dit quel sous-dossier est pris.
+        for morceau in re.findall(r"[^\s\"();]+", definition.sub(" ", texte)):
+            noter(resoudre(morceau))
+    for f in (RACINE / ici).rglob("*"):
+        if f.suffix in (".h", ".hpp", ".cpp") and f.is_file():
+            la = f.parent.relative_to(RACINE).as_posix()
+            for inclus in re.findall(r'(?m)^\s*#\s*include\s+"(\.\./[^"]+)"', f.read_text(encoding="utf-8", errors="replace")):
+                noter(f"{la}/{inclus}")
+    return {c for c in trouves if not any(c.startswith(autre + "/") for autre in trouves)}
+
+
+def emprunteurs(f: str) -> set[str]:
+    """Les plugins qui utilisent ce fichier d'un autre plugin."""
+    global _EMPRUNTS
+    if _EMPRUNTS is None:
+        _EMPRUNTS = {d: emprunts(d) for d in metas()}
+    return {d for d, chemins in _EMPRUNTS.items() if any(f == c or f.startswith(c + "/") for c in chemins)}
+
+
+_EMPRUNTS = None
 
 
 def importe(meta: dict) -> bool:
@@ -275,6 +335,9 @@ def cmd_verifier(_) -> int:
         print("ERREUR", e)
     if not err:
         print(f"registre : {len(metas())} plugin(s), aucun conflit")
+    for dossier in sorted(metas()):
+        for c in sorted(emprunts(dossier)):
+            print(f"moteur partage : {dossier} utilise {c} (teste avec lui)")
     fiches = erreurs_fiches()
     for e in fiches:
         print("ERREUR fiche :", e)
@@ -995,14 +1058,17 @@ def cmd_modifies(a) -> int:
     plugins = metas()
     tous = sorted(plugins)
     try:
-        diff = subprocess.run(["git", "diff", "--name-only", f"{a.base}...HEAD"], cwd=RACINE,
-                              capture_output=True, text=True, check=True).stdout.split()
+        diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", f"{a.base}...HEAD"], cwd=RACINE,
+                              capture_output=True, text=True, check=True).stdout.split()  # renomme : l'ancien chemin compte aussi
     except subprocess.CalledProcessError:
         diff = None  # base introuvable : dans le doute, tout
     if diff is None or any(f.startswith(COMMUN) for f in diff):
         choisis = tous
     else:
         touches = {dossier_de_fichier(f, plugins) for f in diff}
+        # Un moteur partage touche ses utilisateurs aussi : leurs tests tournent avec le nouveau code.
+        for f in diff:
+            touches |= emprunteurs(f)
         choisis = [d for d in tous if d in touches]
     print(json.dumps(choisis))
     return 0
