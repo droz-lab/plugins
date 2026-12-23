@@ -25,6 +25,6 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
 
 Windows signale un editeur inconnu : "Informations complementaires" puis "Executer quand meme".<br>
-[Participer](docs/ATELIER.md) · [Ou en est l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier) · [Proposer une idee](https://github.com/droz-lab/plugins/issues/new?template=idee-de-plugin.yml) · [Signaler un souci](https://github.com/droz-lab/plugins/issues/new?template=souci.yml) · [Mac, Linux, zips](https://github.com/droz-lab/plugins/releases)
+[Participer](docs/ATELIER.md) · [Ou en est l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier) · [Proposer une idee](https://github.com/droz-lab/plugins/issues/new?template=idee-de-plugin.yml) · [Signaler un souci](https://github.com/droz-lab/plugins/issues/new?template=souci.yml) · [Zips Windows et Linux](https://github.com/droz-lab/plugins/releases)
 
-<sub>Signature : SignPath.io, certificat SignPath Foundation ([Code signing policy](docs/SIGNATURE.md)).</sub>
+<sub>Installeurs pas encore signes : [ou on en est](docs/SIGNATURE.md). Licence : [AGPLv3](LICENSE).</sub>
