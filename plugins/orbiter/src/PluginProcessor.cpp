@@ -281,6 +281,9 @@ PluginProcessor::PluginProcessor()
     pDose = { lien ("kick_dose"), lien ("snare_dose"), lien ("hats_dose"), lien ("orb1_dose"), lien ("orb2_dose") };
     pTransFins = lien ("trans_fins");
     pCcA = lien ("cc_a");
+    pPhraseCc = lien ("phrase_cc");
+    pPhraseDose = lien ("phrase_dose");
+    pPhraseBase = lien ("phrase_base");
     pCcB = lien ("cc_b");
     pVieSilences = lien ("vie_silences");
     pVieOrnements = lien ("vie_ornements");
@@ -436,6 +439,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     pourcent ("orb2_dose", "Orbiter B dose", 60.0f);
     bascule ("trans_fins", "Fins de grille", true);
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_a", 1 }, "CC timbre", 0, 127, 70));
+    // 0.12 : courbe de phrase (CC 74 par defaut, 0 = eteinte)
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "phrase_cc", 1 }, "CC phrase", 0, 127, 74));
+    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "phrase_dose", 1 }, "Dose phrase",
+                                                         juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 60.0f,
+                                                         juce::AudioParameterFloatAttributes().withLabel ("%")));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "phrase_base", 1 }, "Base phrase", 0, 127, 64));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_b", 1 }, "CC longueur", 0, 127, 72));
     // 0.4 : detail de Vie (chaque dose est multipliee par le potard Vie)
     pourcent ("vie_silences", "Vie silences", 50.0f);
@@ -684,11 +693,15 @@ void PluginProcessor::jouerCourbes (int position, double positionNoires, bool le
     {
         const auto& p = pCourbes[(size_t) c];
         const float dose = p.dose->load() / 100.0f;
+        if (c == 0)
+            decalagePhrase = 0.0f;
         if (c >= visibles || dose <= 0.0f)
         {
             derniereCc[(size_t) c] = -1;
             continue;
         }
+        // 0.12 : une courbe sur le CC de la phrase ne l'envoie pas en double : elle s'ajoute a la phrase
+        const bool surPhrase = lecture && (int) p.cc->load() == (int) pPhraseCc->load() && pPhraseCc->load() > 0.5f && pPhraseDose->load() > 0.0f;
         const int famille = (int) p.famille->load(), forme = juce::jlimit (1, droz::courbes::membresParFamille, (int) p.forme->load());
         const int cle = famille * 16 + forme;
         auto& courbe = courbes[(size_t) c];
@@ -702,12 +715,144 @@ void PluginProcessor::jouerCourbes (int position, double positionNoires, bool le
         const double ph = lecture ? std::fmod (std::max (0.0, positionNoires), longueur) / longueur : (double) phaseCc[(size_t) c].load();
         phaseCc[(size_t) c] = (float) ph;
         const float y = courbe.valeur ((float) ph);
+        if (surPhrase)
+        {
+            decalagePhrase += dose * (y - 0.5f);
+            derniereCc[(size_t) c] = -1;
+            continue;
+        }
         const int v = juce::jlimit (0, 127, (int) std::lround (p.base->load() + dose * 127.0f * (y - 0.5f)));
         if (v != derniereCc[(size_t) c].load())
         {
             sortie.addEvent (juce::MidiMessage::controllerEvent (canal, juce::jlimit (0, 127, (int) p.cc->load()), v), position);
             derniereCc[(size_t) c] = v;
         }
+    }
+}
+
+//==============================================================================
+// 0.12 Courbe de phrase : ecrite avec les notes, une forme par role (droz/courbe_phrase.h)
+droz::phrase::Reglages PluginProcessor::reglagesPhrase (int role) noexcept
+{
+    namespace ph = droz::phrase;
+    ph::Reglages r;
+    switch ((gen::Role) juce::jlimit (0, gen::nbRoles - 1, role))
+    {
+        case gen::Role::sub:         r.forme = ph::Forme::ouverture; r.profondeur = 0.4f; break;
+        case gen::Role::basse:       r.forme = ph::Forme::accents; r.profondeur = 0.8f; break;
+        case gen::Role::acid:        r.forme = ph::Forme::accents; r.profondeur = 1.0f; r.developpement = 0.7f; break;
+        case gen::Role::drone:
+        case gen::Role::pad:
+        case gen::Role::accords:     r.forme = ph::Forme::ouverture; r.profondeur = 0.8f; break;
+        case gen::Role::arpege:
+        case gen::Role::lead:
+        case gen::Role::contrechant: r.forme = ph::Forme::contour; r.profondeur = 0.8f; break;
+        case gen::Role::percs:       r.forme = ph::Forme::paliers; r.profondeur = 0.9f; break;
+        case gen::Role::earcandy:    r.forme = ph::Forme::accents; r.profondeur = 1.0f; break;
+        case gen::Role::transitions: r.forme = ph::Forme::plate; break;
+    }
+    return r;
+}
+
+int PluginProcessor::evenementsPhrase (const gen::Table& t, int role, droz::phrase::Evenement* out, int max) noexcept
+{
+    int bas = 127, haut = 0;
+    for (int i = 0; i < t.nb; ++i)
+        if (t.notes[(size_t) i].hauteur >= 0)
+        {
+            bas = std::min (bas, (int) t.notes[(size_t) i].hauteur);
+            haut = std::max (haut, (int) t.notes[(size_t) i].hauteur);
+        }
+    const float ecart = (float) std::max (1, haut - bas);
+    const bool percs = role == (int) gen::Role::percs;
+    // les forces de la partie, ramenees a leur etendue : les accents ressortent meme quand tout joue a 85-95
+    int fBas = 127, fHaut = 0;
+    for (int i = 0; i < t.nb; ++i)
+        if (t.notes[(size_t) i].hauteur >= 0)
+        {
+            fBas = std::min (fBas, (int) t.notes[(size_t) i].force);
+            fHaut = std::max (fHaut, (int) t.notes[(size_t) i].force);
+        }
+    const auto poidsForce = [&] (int f) {
+        return fHaut - fBas >= 4 ? 0.25f + 0.75f * (float) (f - fBas) / (float) (fHaut - fBas) : 0.7f;
+    };
+    int n = 0;
+    for (int i = 0; i < t.nb && n < max; ++i)
+    {
+        const auto& no = t.notes[(size_t) i];
+        if (no.hauteur < 0)
+            continue;
+        auto& e = out[n++];
+        e.debut = no.debut;
+        e.fin = no.fin;
+        // percs : la longueur du coup (court = haut, comme le CC longueur)
+        e.poids = percs ? 1.0f - juce::jlimit (0.0f, 1.0f, (float) (no.fin - no.debut)) : poidsForce (no.force);
+        e.hauteur = ((float) no.hauteur - (float) bas) / ecart;
+    }
+    std::sort (out, out + n, [] (const droz::phrase::Evenement& a, const droz::phrase::Evenement& b) { return a.debut < b.debut; });
+    return n;
+}
+
+void PluginProcessor::jouerPhrase (int position, double positionNoires) noexcept
+{
+    namespace ph = droz::phrase;
+    const int cc = (int) pPhraseCc->load();
+    const float dose = pPhraseDose->load() / 100.0f;
+    if (cc <= 0 || dose <= 0.0f)
+    {
+        derniereCcPhrase = -1;
+        return;
+    }
+    const int role = (int) pRole->load();
+    if (tableJouee.version != versionEvPhrase || role != roleEvPhrase)
+    {
+        nbEvPhrase = evenementsPhrase (tableJouee, role, evPhrase->data(), gen::maxNotes);
+        versionEvPhrase = tableJouee.version;
+        roleEvPhrase = role;
+    }
+    const auto r = reglagesPhrase (role);
+    ph::Contexte c;
+    c.position = positionNoires;
+    c.periode = tableJouee.cycle > 0.0 ? tableJouee.cycle : 16.0;
+    c.tour = (int) std::max (0.0, std::floor (positionNoires / c.periode));
+    static constexpr int evolutions[4] = { 0, 2, 4, 8 };
+    c.tailleGroupe = evolutions[juce::jlimit (0, 3, (int) pVieEvolution->load())];
+    c.energie = juce::jlimit (0.0f, 1.0f, energieLien.load());
+    c.respirationDebut = respirationDebut.load();
+    c.respirationFin = respirationFin.load();
+    c.impact = c.respirationFin >= 0.0 ? c.respirationFin : (impactJoue > -1.0e299 ? impactJoue : -1.0);
+    float v;
+    if (phraseDessinee.load())
+    {
+        const double x = std::fmod (std::max (0.0, positionNoires), c.periode) / c.periode * pointsPhrase;
+        const int i0 = juce::jlimit (0, pointsPhrase - 1, (int) x), i1 = (i0 + 1) % pointsPhrase;
+        const float f = (float) (x - std::floor (x));
+        v = ph::moduler (phraseMain[(size_t) i0].load() * (1.0f - f) + phraseMain[(size_t) i1].load() * f, r, c);
+    }
+    else
+        v = ph::valeur (r, c, evPhrase->data(), nbEvPhrase);
+    // Interactions : la courbe se creuse sur le kick quand la partie l'evite (sidechain)
+    if ((int) pRelation[0]->load() == 2)
+    {
+        const uint16_t m = frappesSource (0);
+        ph::Evenement ev[16];
+        int nb = 0;
+        for (int k = 0; k < 16; ++k)
+            if ((m >> k) & 1u)
+                ev[nb++] = { k * 0.25, k * 0.25 + 0.5, 1.0f, 0.5f };
+        ph::Reglages rc;
+        rc.forme = ph::Forme::creux;
+        rc.profondeur = 0.6f;
+        ph::Contexte cb;
+        cb.position = positionNoires;
+        cb.periode = 4.0;
+        v *= ph::forme (rc, cb, ev, nb);
+    }
+    const int val = ph::versCc (juce::jlimit (0.0f, 1.0f, v + decalagePhrase), (int) pPhraseBase->load(), dose);
+    if (val != derniereCcPhrase)
+    {
+        sortie.addEvent (juce::MidiMessage::controllerEvent ((int) pCanal->load(), juce::jlimit (1, 127, cc), val), position);
+        derniereCcPhrase = val;
     }
 }
 
@@ -1910,6 +2055,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         cycleCourant = (uint32_t) std::max (0.0, std::floor (vers (ppq) / c));
         positionVue = std::fmod (std::max (0.0, vers (ppq)), c);
         jouerCourbes (0, vers (ppq), true);
+        jouerPhrase (0, vers (ppq)); // 0.12 : joue aussi quand Biocycles est lie (Zomban : les deux ensemble)
         jouait = true;
         dernierPpq = fin;
     }
@@ -1966,6 +2112,15 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
     state.setProperty ("garder_courbes", garderCourbes.load(), nullptr);
+    if (phraseDessinee.load()) // 0.12 : la courbe de phrase redessinee au crayon (64 valeurs 0-127)
+    {
+        juce::String pts;
+        for (int k = 0; k < pointsPhrase; ++k)
+            pts << juce::String (juce::roundToInt (phraseMain[(size_t) k].load() * 127.0f)) << (k + 1 < pointsPhrase ? " " : "");
+        state.setProperty ("phrase_main", pts, nullptr);
+    }
+    else
+        state.removeProperty ("phrase_main", nullptr);
     state.setProperty ("case_choisie", caseChoisie.load(), nullptr);
     state.setProperty ("orb1_piste", pisteSuivie (0), nullptr);
     state.setProperty ("orb2_piste", pisteSuivie (1), nullptr);
@@ -2064,6 +2219,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
     courbesVisibles = juce::jlimit (4, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
     garderCourbes = static_cast<bool> (state.getProperty ("garder_courbes", false));
+    {
+        juce::StringArray pts;
+        pts.addTokens (state.getProperty ("phrase_main", juce::String()).toString(), " ", "");
+        const bool ok = pts.size() == pointsPhrase;
+        for (int k = 0; ok && k < pointsPhrase; ++k)
+            phraseMain[(size_t) k] = juce::jlimit (0.0f, 1.0f, (float) pts[k].getIntValue() / 127.0f);
+        phraseDessinee = ok;
+    }
     caseChoisie = juce::jlimit (0, nbCasesMemoire - 1, static_cast<int> (state.getProperty ("case_choisie", 0)));
     const auto gg = state.getProperty ("graine_grille", juce::String()).toString();
     if (gg.isNotEmpty())

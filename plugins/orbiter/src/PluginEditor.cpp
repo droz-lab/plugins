@@ -18,8 +18,34 @@ juce::String nomNote (int h)
 //==============================================================================
 // 21/12 (Zomban) : les cases au-dessus du rouleau se changent a la main (accord de la mesure ou de la demi-mesure).
 // La grille retouchee devient la grille d'Orbiter (Autonome), gardee avec le projet ; Revenir = la grille generee.
+void VuePartie::tracerCourbe (juce::Point<float> p)
+{
+    constexpr int n = PluginProcessor::pointsPhrase;
+    const int i = juce::jlimit (0, n - 1, (int) ((p.x - zoneCourbe.getX()) / juce::jmax (1.0f, zoneCourbe.getWidth()) * n));
+    const float v = juce::jlimit (0.0f, 1.0f, 1.0f - (p.y - zoneCourbe.getY()) / juce::jmax (1.0f, zoneCourbe.getHeight()));
+    const int a = dernierPointCourbe < 0 ? i : dernierPointCourbe;
+    const float va = dernierPointCourbe < 0 ? v : processor.phraseMain[(size_t) a].load();
+    const int pas = i >= a ? 1 : -1;
+    for (int k = a; ; k += pas)
+    {
+        const float f = i == a ? 1.0f : (float) (k - a) / (float) (i - a);
+        processor.phraseMain[(size_t) k] = va + (v - va) * f;
+        if (k == i)
+            break;
+    }
+    dernierPointCourbe = i;
+    repaint();
+}
+
 void VuePartie::mouseMove (const juce::MouseEvent& e)
 {
+    if (zoneCourbe.contains (e.position))
+    {
+        bulle = fr ("La courbe de la phrase (CC envoyé avec les notes, réglé dans l'onglet Courbes). Elle naît des notes selon le rôle, "
+                    "suit l'énergie et le drop. Crayon : la redessiner. Gomme ou double-clic : revenir à la courbe de la phrase.");
+        setMouseCursor (outil == Outil::gomme || outil == Outil::crayon ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
+        return;
+    }
     int i = -1;
     if (zoneBande.contains (e.position))
     {
@@ -164,6 +190,11 @@ int VuePartie::rangeeA (float py) const
 
 void VuePartie::mouseDrag (const juce::MouseEvent& e)
 {
+    if (traceCourbe)
+    {
+        tracerCourbe (e.position);
+        return;
+    }
     if (! enEdition || attente)
         return;
     constexpr double pas = 0.25; // la double croche
@@ -217,6 +248,12 @@ void VuePartie::mouseDrag (const juce::MouseEvent& e)
 
 void VuePartie::mouseUp (const juce::MouseEvent&)
 {
+    if (traceCourbe)
+    {
+        traceCourbe = false;
+        dernierPointCourbe = -1;
+        return;
+    }
     if (enEdition && ! attente && geste != Geste::aucun)
     {
         if (geste == Geste::gommer && edition.size() == avantEdition.size())
@@ -231,6 +268,23 @@ void VuePartie::mouseUp (const juce::MouseEvent&)
 
 void VuePartie::mouseDown (const juce::MouseEvent& e)
 {
+    if (zoneCourbe.contains (e.position))
+    {
+        if (outil == Outil::gomme || e.getNumberOfClicks() >= 2 || e.mods.isPopupMenu())
+            processor.effacerPhraseMain();
+        else
+        {
+            if (! processor.phraseDessinee.load()) // on part de la courbe de la phrase
+                for (int k = 0; k < PluginProcessor::pointsPhrase; ++k)
+                    processor.phraseMain[(size_t) k] = formeVue[(size_t) k];
+            processor.phraseDessinee = true;
+            traceCourbe = true;
+            dernierPointCourbe = -1;
+            tracerCourbe (e.position);
+        }
+        repaint();
+        return;
+    }
     if (zoneNotes.contains (e.position) && ! zoneBande.contains (e.position))
     {
         if (attente)
@@ -575,6 +629,11 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
     auto z = zone.reduced (8.0f);
     auto bandeGrille = z.removeFromTop (22.0f);
     z.removeFromTop (4.0f);
+    auto bandeCourbe = z.removeFromBottom (z.getHeight() > 240.0f ? 44.0f : 28.0f); // 0.12 : la courbe de phrase
+    z.removeFromBottom (4.0f);
+    const auto etiquetteCourbe = bandeCourbe.removeFromLeft (46.0f);
+    bandeCourbe.removeFromLeft (2.0f);
+    zoneCourbe = bandeCourbe;
     auto clavier = z.removeFromLeft (46.0f);
     z.removeFromLeft (2.0f);
     zoneBande = bandeGrille.withX (z.getX()).withWidth (z.getWidth());
@@ -730,6 +789,58 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
             g.setColour (c::accent);
             g.drawRoundedRectangle (r.expanded (1.0f), 2.0f, 1.5f);
         }
+    }
+
+    // 0.12 : la courbe de phrase (sa forme, sans l'énergie ni le drop), ou celle redessinee au crayon
+    {
+        constexpr int np = PluginProcessor::pointsPhrase;
+        const int ccP = (int) processor.apvts.getRawParameterValue ("phrase_cc")->load();
+        const bool dessinee = processor.phraseDessinee.load();
+        constexpr int nl = 256; // le trait : plus fin que les 64 points pour montrer chaque attaque
+        std::array<float, nl> ligne {};
+        if (! dessinee)
+        {
+            const int role = (int) processor.apvts.getRawParameterValue ("role")->load();
+            const int nbEv = PluginProcessor::evenementsPhrase (t, role, evVue->data(), gen::maxNotes);
+            const auto r = PluginProcessor::reglagesPhrase (role);
+            droz::phrase::Contexte cx;
+            cx.periode = cycle;
+            for (int k = 0; k < np; ++k)
+            {
+                cx.position = cycle * (k + 0.5) / np;
+                formeVue[(size_t) k] = droz::phrase::forme (r, cx, evVue->data(), nbEv);
+            }
+            for (int k = 0; k < nl; ++k)
+            {
+                cx.position = cycle * (k + 0.5) / nl;
+                ligne[(size_t) k] = droz::phrase::forme (r, cx, evVue->data(), nbEv);
+            }
+        }
+        g.setColour (c::background);
+        g.fillRoundedRectangle (zoneCourbe, 2.0f);
+        g.setColour (c::line);
+        g.drawRoundedRectangle (zoneCourbe.reduced (0.5f), 2.0f, 1.0f);
+        g.setColour (c::dim);
+        g.setFont (droz::ui::caps (8.5f));
+        g.drawFittedText (ccP > 0 ? "CC " + juce::String (ccP) : juce::String ("CC OFF"), etiquetteCourbe.toNearestInt(), juce::Justification::centred, 2);
+        const auto zc = zoneCourbe.reduced (1.0f, 3.0f);
+        g.setColour (c::dim.withAlpha (0.7f));
+        g.setFont (droz::ui::body (10.0f));
+        g.drawText (dessinee ? fr ("redessinée · gomme : revenir à la phrase") : fr ("courbe de la phrase · crayon : la redessiner"),
+                    zc.reduced (6.0f, 0.0f), juce::Justification::bottomRight, false);
+        juce::Path p;
+        const int nPts = dessinee ? np : nl;
+        for (int k = 0; k < nPts; ++k)
+        {
+            const float val = dessinee ? processor.phraseMain[(size_t) k].load() : ligne[(size_t) k];
+            const juce::Point<float> pt (zc.getX() + zc.getWidth() * (k + 0.5f) / (float) nPts, zc.getBottom() - zc.getHeight() * juce::jlimit (0.0f, 1.0f, val));
+            if (k == 0)
+                p.startNewSubPath (pt);
+            else
+                p.lineTo (pt);
+        }
+        g.setColour ((dessinee ? c::accent : c::text).withAlpha (ccP > 0 ? 0.9f : 0.3f));
+        g.strokePath (p, juce::PathStrokeType (1.5f));
     }
 
     // Tete de lecture
@@ -1327,6 +1438,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ajouterRole ("cc_a", "CC timbre", "Envoyé avec chaque attaque : l'accent (acid), le bruit (percs), la rafale (ear candy), la courbe de montée (transitions). 0 : aucun. Double-clic : 70.");
     ajouterRole ("cc_b", "CC longueur", "Percs : la longueur de chaque coup (haut = court). 0 : aucun. Double-clic : 72.");
 
+    // 0.12 : la courbe de phrase, en tete de l'onglet Courbes
+    cellulesPhrase.push_back (std::make_unique<Cellule> (s, "phrase_cc", fr ("CC de la phrase"), fr ("Le CC de la courbe écrite avec les notes (sa forme dépend du rôle). 0 : éteinte. Double-clic : 74.")));
+    cellulesPhrase.push_back (std::make_unique<Cellule> (s, "phrase_dose", fr ("Dose"), fr ("Combien la courbe de phrase bouge autour de sa base. Double-clic : 60 %.")));
+    cellulesPhrase.push_back (std::make_unique<Cellule> (s, "phrase_base", fr ("Base"), fr ("La valeur du CC au repos. Double-clic : 64.")));
+    for (auto& cp : cellulesPhrase)
+        addChildComponent (*cp);
+
     // Tiroir Vie
     const auto ajouterVie = [&] (const char* id, const char* nom, const char* aide, const char* resume) {
         cellulesVie.push_back (std::make_unique<Cellule> (s, id, fr (nom), fr (aide)));
@@ -1669,6 +1787,8 @@ void PluginEditor::montrerPage (int p)
     for (int c = 0; c < (int) lignes.size(); ++c)
         lignes[(size_t) c]->setVisible (page == 3 && c < processor.courbesVisibles.load());
     plusCourbe.setVisible (page == 3);
+    for (auto& cp : cellulesPhrase)
+        cp->setVisible (page == 3);
     moinsCourbe.setVisible (page == 3);
     for (auto& b : des)
         b.setVisible (false); // 0.10 : Varier et sa cible remplacent les 5 des
@@ -1776,7 +1896,7 @@ static int hauteurBas() { return 18 + 3 * (m::row + 8) + 2 * (Cellule::hauteur +
 static int hauteurPage (int page, int courbes)
 {
     if (page == 3)
-        return juce::jmax (150, 18 + courbes * 40 + m::gap + m::row + 2 * m::gap);
+        return juce::jmax (150, 18 + Cellule::hauteur + 10 + courbes * 40 + m::gap + m::row + 2 * m::gap);
     if (page == 2)
         return hauteurBas();
     if (page == 4)
@@ -1812,11 +1932,20 @@ void PluginEditor::paint (juce::Graphics& g)
     auto bas = area.reduced (m::margin).removeFromBottom (hauteurPage (page, processor.courbesVisibles.load()));
     bas.removeFromRight (largeurOnglets + m::gap);
     if (page == 3)
+    {
         droz::ui::drawPanel (g, bas, fr ("Courbes CC (dose = macro)"));
+        g.setColour (c::accent);
+        g.setFont (droz::ui::caps (9.0f));
+        const auto zt = bas.reduced (m::gap).withTrimmedTop (18).withHeight (Cellule::hauteur).withWidth (140);
+        g.drawFittedText (droz::ui::upper (fr ("Courbe de phrase")), zt, juce::Justification::centredLeft, 1);
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (10.5f));
+        g.drawFittedText (fr ("écrite avec les notes"), zt.withTrimmedTop (16), juce::Justification::centredLeft, 1);
+    }
     else if (page == 0)
     {
         droz::ui::drawPanel (g, bas, fr ("2 · Quel caractère"));
-        static const char* titres[3] = { "Vie · les notes", "Vie · le toucher", "Vie · dans le temps" };
+        static const char* titres[3] = { "Vie · les notes", "Vie · le toucher", "Vie · le temps" };
         static const char* resumes[9] = { "des notes se taisent", "petites notes juste avant", "une note voisine, une octave", "en avance, en retard, doublée",
                                           "les forces bougent", "décalages de quelques ms", "notes plus courtes ou liées",
                                           "A A B A : un tour varie plus", "les variations reviennent" };
@@ -1981,6 +2110,16 @@ void PluginEditor::resized()
     {
         auto z = bas.reduced (m::gap);
         z.removeFromTop (18);
+        {
+            auto lp = z.removeFromTop (Cellule::hauteur);
+            lp.removeFromLeft (150); // le titre « Courbe de phrase »
+            for (auto& cp : cellulesPhrase)
+            {
+                cp->setBounds (lp.removeFromLeft (150));
+                lp.removeFromLeft (m::gap);
+            }
+            z.removeFromTop (10);
+        }
         auto boutons = z.removeFromBottom (m::row);
         moinsCourbe.setBounds (boutons.removeFromRight (110));
         boutons.removeFromRight (6);

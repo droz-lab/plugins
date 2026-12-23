@@ -10,6 +10,7 @@
 #include <droz/clave.h>
 #include <droz/mappeur.h>
 #include <droz/courbes/courbe.h>
+#include <droz/courbe_phrase.h>
 #include <droz/bibliotheque.h>
 
 #include "moteur/Compositeur.h"
@@ -65,6 +66,16 @@ public:
     void demander (Geste g) noexcept;
 
     // --- Ce que l'interface lit (copies sous verrou court, jamais depuis le fil audio) ---
+    // 0.12 (Zomban 22/12 : « les courbes peuvent aussi être pensées et intégrées aux générateurs ») : une courbe CC
+    // écrite avec les notes (droz/courbe_phrase.h, commune avec le DS). Sa forme dépend du rôle ; on peut la redessiner
+    // au crayon sous la grille (64 points par tour, gardés dans le projet).
+    static constexpr int pointsPhrase = 64;
+    static droz::phrase::Reglages reglagesPhrase (int role) noexcept;
+    static int evenementsPhrase (const gen::Table&, int role, droz::phrase::Evenement* out, int max) noexcept;
+    std::array<std::atomic<float>, pointsPhrase> phraseMain {};
+    std::atomic<bool> phraseDessinee { false };
+    void effacerPhraseMain() noexcept { phraseDessinee = false; }
+
     struct Vue
     {
         gen::Table table;
@@ -195,6 +206,14 @@ private:
     std::array<std::atomic<int>, nbCourbes> derniereCc {};
     std::array<std::atomic<float>, nbCourbes> phaseCc {};
     void jouerCourbes (int position, double positionNoires, bool lecture) noexcept;
+    void jouerPhrase (int position, double positionNoires) noexcept;
+    std::unique_ptr<std::array<droz::phrase::Evenement, gen::maxNotes>> evPhrase = std::make_unique<std::array<droz::phrase::Evenement, gen::maxNotes>>();
+    int nbEvPhrase = 0, roleEvPhrase = -1, derniereCcPhrase = -1;
+    float decalagePhrase = 0.0f; // les courbes libres sur le meme CC, ajoutees a la phrase
+    uint32_t versionEvPhrase = 0xffffffffu;
+    std::atomic<float>* pPhraseCc = nullptr;
+    std::atomic<float>* pPhraseDose = nullptr;
+    std::atomic<float>* pPhraseBase = nullptr;
 
     // Kick du Drum Sequencer : les doubles-croches frappees dans la mesure en cours, et celles de la mesure finie
     std::atomic<uint16_t> kicksMesure { 0 };

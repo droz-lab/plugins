@@ -21,6 +21,13 @@ public:
 private:
     PluginProcessor& processor;
     juce::Rectangle<float> zoneBande, zoneNotes; // poses par draw
+    // 0.12 : la courbe de phrase sous les notes, redessinable au crayon
+    juce::Rectangle<float> zoneCourbe;
+    std::unique_ptr<std::array<droz::phrase::Evenement, gen::maxNotes>> evVue = std::make_unique<std::array<droz::phrase::Evenement, gen::maxNotes>>();
+    std::array<float, PluginProcessor::pointsPhrase> formeVue {};
+    bool traceCourbe = false;
+    int dernierPointCourbe = -1;
+    void tracerCourbe (juce::Point<float>);
     int caseSurvolee = -1;
     juce::String bulle;
 public:
@@ -250,7 +257,7 @@ private:
     std::vector<std::unique_ptr<Cellule>> cellulesRole;
     std::vector<Cellule*> visiblesRole;
     Cellule* cellule (const juce::String& id);
-    std::vector<std::unique_ptr<Cellule>> cellulesVie, cellulesGrille;
+    std::vector<std::unique_ptr<Cellule>> cellulesVie, cellulesGrille, cellulesPhrase;
     Tiroir tiroirVie { juce::String::fromUTF8 ("Vie en détail") };
     Tiroir tiroirGrille { juce::String::fromUTF8 ("Grille d'Orbiter") };
     juce::TextButton boutonVie { juce::String::fromUTF8 ("Détail") }, boutonGrille { "Grille" };
