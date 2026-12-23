@@ -1,0 +1,7 @@
+{
+  "nom": "Droz Pre-Silence",
+  "cible": "DrozPreSilence",
+  "version": "0.2.0",
+  "auteur": "yoy",
+  "description": "Ajoute un silence numerique avant l'audio d'un export WAV, avec conversion de resolution et de frequence au choix."
+}

@@ -39,7 +39,7 @@ MODELE = PLUGINS / "_modele"
 COMMUN = ("CMakeLists.txt", "cmake/", "libs/", "tools/outil/", ".github/workflows/")
 # Le Droz Software Center (apps/centre) : recompile et reessaye quand un de ces chemins change.
 CENTRE = RACINE / "apps" / "centre"
-CENTRE_DEPEND = ("apps/", "libs/droz_ui/", "CMakeLists.txt", "cmake/", "tools/centre.iss", "tools/installeur.iss", ".github/workflows/")
+CENTRE_DEPEND = ("apps/centre/", "libs/droz_ui/", "CMakeLists.txt", "cmake/", "tools/centre.iss", "tools/installeur.iss", ".github/workflows/")
 # Noms de dossier pris par autre chose qu'un plugin (etiquettes centre-v<version>, page "dernier", essais).
 RESERVES = ("centre", "dernier", "essais")
 # Cibles de plugins retires du depot : une vieille branche qui les contient encore ne les fait pas revenir
@@ -812,6 +812,24 @@ def cmd_centre_touche(a) -> int:
     return 0
 
 
+# Droz Pre-Silence (apps/presilence), appli annexe de yoy : recompilee et essayee quand un de ces chemins change.
+PRESILENCE_DEPEND = ("apps/presilence/", "libs/droz_ui/", "CMakeLists.txt", ".github/workflows/compilation.yml")
+
+
+def cmd_presilence_touche(a) -> int:
+    """ "oui" si Droz Pre-Silence doit etre recompilee et essayee depuis <base>. Dans le doute : oui."""
+    try:
+        diff = subprocess.run(["git", "diff", "--name-only", f"{a.base}...HEAD"], cwd=RACINE,
+                              capture_output=True, text=True, check=True).stdout.split()
+    except subprocess.CalledProcessError:
+        diff = None
+    if not (RACINE / "apps" / "presilence" / "app.json").exists():
+        print("non")
+    else:
+        print("oui" if diff is None or any(f.startswith(PRESILENCE_DEPEND) for f in diff) else "non")
+    return 0
+
+
 def cmd_palier(a) -> int:
     m = metas().get(a.dossier)
     if m is None:
@@ -1043,6 +1061,9 @@ def main() -> int:
     ct = sub.add_parser("centre-touche")
     ct.add_argument("base")
     ct.set_defaults(f=cmd_centre_touche)
+    pt = sub.add_parser("presilence-touche")
+    pt.add_argument("base")
+    pt.set_defaults(f=cmd_presilence_touche)
     m = sub.add_parser("modifies")
     m.add_argument("base")
     m.set_defaults(f=cmd_modifies)
