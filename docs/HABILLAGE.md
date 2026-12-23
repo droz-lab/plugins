@@ -86,6 +86,9 @@ De haut en bas :
 4. Reglages secondaires dans un cadre : `drawPanel (g, zone, titre)`.
 5. Pied : `drawFooter (g, zone, texte)`. Une ligne : etat, aide ou tempo.
 
+Conseil, pas une regle : regarder l'interface a 75, 100 et 150 % de sa taille de base avant de la livrer. Rien ne se
+chevauche, pas de grand vide, et elle se lit de loin (ecran de scene, ordinateur pose a un metre).
+
 Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scaleFor` et la lecon "ratio fixe" de `docs/PIEGES.md`.
 
 ## Controles
@@ -146,7 +149,7 @@ lui : des traits de 1 a 1,5 pixel (chevrons, onde). Minuterie a l'arret au repos
 
 ## Changer l'habillage
 
-PR `commun:`, relue par un autre membre, avec la planche refaite :
+PR `commun:` (relecture bienvenue, pas obligatoire), avec la planche refaite :
 
 ```
 cmake -S . -B build -DDROZ_PLANCHE=ON

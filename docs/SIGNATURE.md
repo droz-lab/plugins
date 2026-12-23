@@ -1,10 +1,10 @@
 # Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Statut : rien n'est signe aujourd'hui, Windows signale un editeur inconnu. SignPath Foundation a refuse la demande le 08/12/2026 (projet pas encore assez visible publiquement). On pourra recandidater. La signature est deja branchee dans les workflows, inactive tant que `SIGNPATH_ORGANIZATION_ID` n'est pas pose.
 
-Statut : demande en cours aupres de SignPath Foundation. Tant qu'elle n'est pas acceptee, les installeurs ne sont pas signes et Windows signale un editeur inconnu.
+Ce qui suit est la politique qui s'appliquera si une demande est acceptee. La page d'accueil devra alors porter la mention : "Free code signing provided by SignPath.io, certificate by SignPath Foundation".
 
-## Ce qui est signe
+## Ce qui sera signe
 
 - `Droz-Software-Center-Setup.exe` (installeur du Droz Software Center) et `DrozSoftwareCenter.exe` (l'appli installee).
 - Plus tard, si le rythme d'approbation le permet : les installeurs Windows des plugins (`<Nom>-Setup.exe`).
@@ -15,7 +15,7 @@ Rien d'autre n'est signe avec ce certificat. Les binaires tiers ne sont jamais s
 
 - Uniquement du depot public [droz-lab/plugins](https://github.com/droz-lab/plugins), branche `main`.
 - Compiles par GitHub Actions sur des machines hebergees par GitHub (workflows `sortie.yml` et `compilation.yml`), jamais sur un poste perso.
-- Les scripts de compilation et les workflows font partie du code source : toute modification passe par une PR relue.
+- Les scripts de compilation et les workflows font partie du code source : toute modification passe par une PR et le controle Verdict. La relecture d'un autre membre est bienvenue, pas obligatoire.
 
 ## Roles
 
@@ -25,7 +25,7 @@ Rien d'autre n'est signe avec ce certificat. Les binaires tiers ne sont jamais s
 | Relecteurs (toute contribution exterieure est relue avant fusion) | [@fx-jam](https://github.com/fx-jam), [@YoY-coder](https://github.com/YoY-coder), [@Zomban000](https://github.com/Zomban000) |
 | Approbateur (valide chaque demande de signature dans SignPath) | [@fx-jam](https://github.com/fx-jam) |
 
-- `main` est protegee : pas de push direct, PR et controle "Verdict" obligatoires.
+- `main` est protegee : pas de push direct (sauf le README, refait par le robot), PR et controle "Verdict" obligatoires.
 - Double authentification (MFA) obligatoire pour tous les membres, sur GitHub et sur SignPath.
 - Chaque version est approuvee a la main avant signature.
 

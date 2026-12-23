@@ -42,9 +42,11 @@ Instrument : le modele est un effet. Premiere chose a faire dans `PluginProcesso
 ## Branches et PR
 
 - Jamais de push sur `main`. Branche `<prenom>/<dossier>-<sujet>`, PR vers `main`.
+- Du code a change : fais relire le diff par un second agent avant d'ouvrir la PR (voir "Avant de dire c'est fait"), la fusion peut partir sans attendre.
 - A l'ouverture de la PR, active la fusion automatique (auto-merge) : elle part seule des que le Verdict est vert. Une PR qui a besoin d'une autre PR (souvent une `commun:`) le dit en tete de description, `Depend de #N`, et n'active l'auto-merge qu'une fois #N fusionnee.
 - La PR est prete quand le controle **Verdict** est vert. S'il est rouge : lis le journal du job en echec et corrige toi-meme, y compris sur Mac ou Windows. Ne demande de l'aide qu'apres deux essais.
 - Ne desactive jamais un test pour faire passer une PR. Si un test commun est faux pour ton plugin, propose sa correction dans une PR `commun:`.
+- Une seule session a la fois par plugin. Juste avant d'ouvrir la PR, relis la `version` de `main` et prends le numero suivant : deux PR ouvertes en parallele peuvent sortir sous le meme numero, et la seconde n'est jamais publiee.
 
 ## Avant de dire "c'est fait"
 
@@ -52,6 +54,7 @@ Instrument : le modele est un effet. Premiere chose a faire dans `PluginProcesso
 2. pluginval passe : niveau 5 en chantier (version 0.x), niveau 10 au palier pro (1.0.0 et plus), ou toute alerte des tests communs bloque aussi. Passer en 1.0.0 se decide avec la liste de `docs/METHODE.md`.
 3. Tu as produit une capture de l'interface (regarde-la toi-meme, compare-la a `docs/habillage.png`, puis envoie-la : la personne est peut-etre sur son telephone) et au moins un rendu WAV sec + traite, et tu dis quoi ecouter et ou le telecharger.
 4. `plugins/<dossier>/FICHE.md` decrit le plugin tel qu'il est, `NOTES.md` est a jour. Publier = monter `version` dans `plugin.json` et fusionner : la sortie part toute seule et le Droz Software Center la propose, rien d'autre a faire ni a proposer.
+5. Du code a change : un second agent, qui n'a pas ecrit ce code, a relu le diff avant l'ouverture de la PR. Corrige ce qui est faux ou bloquant, note dans `NOTES.md` ce que tu laisses. Pas de second agent disponible : dis-le dans la PR. C'est la relecture par un autre membre qui est facultative, pas celle-ci.
 
 ## Regles de code
 

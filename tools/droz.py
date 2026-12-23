@@ -684,7 +684,6 @@ def cmd_centre(a) -> int:
         out += ["## Le plus simple : le Droz Software Center", "",
                 f"**[Telecharger le Droz Software Center]({DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE})** (Windows). "
                 "Une seule appli pour installer, mettre a jour et desinstaller tous les plugins Droz, chantiers compris. "
-                f"Signature : SignPath.io, certificat SignPath Foundation ([Code signing policy]({DEPOT}/blob/main/docs/SIGNATURE.md)). "
                 "Windows signale un editeur inconnu : \"Informations complementaires\" puis \"Executer quand meme\".", ""]
     out += ["## Plugins", "",
             "Sans l'appli : clique sur \"Installer\", double-clique sur le fichier, choisis ton dossier VST3. "
@@ -700,7 +699,7 @@ def cmd_centre(a) -> int:
                    f"{fiche}[notes]({BLOB}/{rel(dossier)}/NOTES.md) |")
     if not lignes:
         out.append("| - | - | aucun plugin publie pour l'instant : voir les chantiers ci-dessous | - | - | - |")
-    out += ["", f"Mac et Linux : zips sur la page de chaque version ([Releases]({DEPOT}/releases)), marche a suivre dans le [README]({DEPOT}#readme).", "",
+    out += ["", f"Linux : zip sur la page de chaque version ([Releases]({DEPOT}/releases)).", "",
             "## En chantier", "",
             "Les plugins en cours, pas encore dans la version commune. A chaque push, des que le controle Verdict de la branche est vert, "
             "son plugin est installable \"a l'essai\", ici et dans le Droz Software Center.", "",
@@ -735,7 +734,7 @@ def cmd_centre(a) -> int:
             taches.append(f"[PR {d['numero']}]({d['url']}) ({d['auteur']}) : Verdict vert. Lire les commentaires de la PR, puis son auteur peut la fusionner.")
     out += [f"- {t}" for t in taches] or ["- Rien en attente."]
     out += ["", "## Regles du jeu, en quatre lignes", "",
-            "1. Chacun est chez lui dans son dossier de plugin. Ce qui est commun passe par une PR relue.",
+            "1. Chacun est chez lui dans son dossier de plugin. Ce qui est commun passe par une PR `commun:`.",
             "2. Un plugin a sa fiche avant son code : le son voulu, les reglages, les cas limites.",
             "3. Version 0.x : on cherche, on publie vite, la methode guide sans bloquer. Version 1.0.0 : palier pro, tout est verifie.",
             "4. Le controle Verdict dit si c'est bon. Vert : on fusionne, et la version part toute seule.", ""]
@@ -782,8 +781,8 @@ def cmd_accueil(a) -> int:
             "Windows signale un editeur inconnu : \"Informations complementaires\" puis \"Executer quand meme\".<br>",
             f"[Participer](docs/ATELIER.md) · [Ou en est l'atelier]({DEPOT}/releases/tag/dernier) · "
             f"[Proposer une idee]({DEPOT}/issues/new?template=idee-de-plugin.yml) · [Signaler un souci]({DEPOT}/issues/new?template=souci.yml) · "
-            f"[Mac, Linux, zips]({DEPOT}/releases)", "",
-            "<sub>Signature : SignPath.io, certificat SignPath Foundation ([Code signing policy](docs/SIGNATURE.md)).</sub>"]
+            f"[Zips Windows et Linux]({DEPOT}/releases)", "",
+            "<sub>Installeurs pas encore signes : [ou on en est](docs/SIGNATURE.md). Licence : [AGPLv3](LICENSE).</sub>"]
     print("\n".join(out))
     return 0
 
