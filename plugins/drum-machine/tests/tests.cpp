@@ -1,0 +1,483 @@
+// Tests de la Drum Machine entiere, et rendus d'ecoute : chaque kit joue un groove de son style.
+#include "PluginEditor.h"
+#include "PluginProcessor.h"
+
+#include <chrono>
+#include <cstdio>
+
+using namespace ddm;
+
+namespace
+{
+int echecs = 0;
+void verifier (bool ok, const juce::String& quoi)
+{
+    std::printf ("%s %s\n", ok ? "ok   " : "ECHEC", quoi.toRawUTF8());
+    if (! ok)
+        ++echecs;
+}
+
+struct Coup { double noire; int note; float force; };
+
+struct Tete : juce::AudioPlayHead
+{
+    double ppq = 0.0, bpm = 120.0;
+    int num = 4, den = 4;
+    bool joue = true;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setPpqPosition (ppq);
+        p.setBpm (bpm);
+        p.setTimeSignature (TimeSignature { num, den });
+        p.setIsPlaying (joue);
+        return p;
+    }
+};
+
+juce::AudioBuffer<float> rendre (PluginProcessor& p, const std::vector<Coup>& coups, double bpm, double secondes, double sr = 48000.0, int bloc = 256, int num = 4, int den = 4)
+{
+    p.setRateAndBufferSizeDetails (sr, bloc);
+    p.prepareToPlay (sr, bloc);
+    Tete t;
+    t.bpm = bpm;
+    t.num = num;
+    t.den = den;
+    p.setPlayHead (&t);
+    const int n = (int) (secondes * sr), canaux = std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels());
+    juce::AudioBuffer<float> tout (canaux, n), b (canaux, bloc);
+    tout.clear();
+    for (int i = 0; i < n; i += bloc)
+    {
+        const int m = std::min (bloc, n - i);
+        b.setSize (canaux, m, false, false, true);
+        b.clear();
+        juce::MidiBuffer midi;
+        for (const auto& c : coups)
+        {
+            const int e = (int) std::llround (c.noire * 60.0 / bpm * sr);
+            if (e >= i && e < i + m)
+                midi.addEvent (juce::MidiMessage::noteOn (10, c.note, c.force), e - i);
+        }
+        t.ppq = i / sr * bpm / 60.0;
+        p.processBlock (b, midi);
+        for (int c = 0; c < canaux; ++c)
+            tout.copyFrom (c, i, b, c, 0, m);
+    }
+    p.setPlayHead (nullptr);
+    return tout;
+}
+
+float crete (const juce::AudioBuffer<float>& b, int de = 0, int n = -1) { return b.getMagnitude (de, n < 0 ? b.getNumSamples() - de : n); }
+
+const usine::Kit& kitPar (const char* id) { return *usine::trouverKit (id); }
+
+void regler (PluginProcessor& p, const juce::String& ident, float v)
+{
+    auto* q = p.apvts.getParameter (ident);
+    q->setValueNotifyingHost (q->convertTo0to1 (v));
+}
+
+//==============================================================================
+// Grooves : seize pas par mesure, un caractere par pas. x fort, o moyen, . faible, espace rien.
+struct Ligne { int note; const char* pas; };
+struct Groove { double bpm; int num, den; double swing; std::vector<Ligne> l; };
+
+Groove groove (const juce::String& famille, const juce::String& id)
+{
+    if (id == "ressort" || id == "vieux-break")
+        return { id == "ressort" ? 174.0 : 165.0, 4, 4, 0.0,
+                 { { 36, "x         x     x  x      x     " }, { 38, "    x       x       x       x   " }, { 40, "       . .    .        . .     .." },
+                   { 42, "x o x o x o x o x o x o x o x o " }, { 46, "              o                 " }, { 51, "                x   x   x   x   " }, { 49, "x                               " } } };
+    if (famille == "Bass music" || famille == "Trap / Drill")
+        return { 140.0, 4, 4, 0.0,
+                 { { 36, "x     x         x  x      x     " }, { 35, "          .              .      " }, { 38, "        x               x       " }, { 40, "   .       .  .    .       .   ." },
+                   { 42, "o . o . o . o . o .oo . o .o.ooo" }, { 46, "      o               o         " }, { 70, ". o . o . o . o . o . o . o . o " }, { 37, "             o         o     o  " },
+                   { 63, "   o      o         o     o     " }, { 45, "                            x o " }, { 49, "x                               " } } };
+    if (famille == "Hip-hop" || famille == "Downtempo" || famille == "Funk / Soul")
+        return { famille == "Funk / Soul" ? 104.0 : famille == "Hip-hop" ? 90.0 : 84.0, 4, 4, 0.16,
+                 { { 36, "x      ox x     x  x   o  x     " }, { 38, "    x       x       x       x   " }, { 40, "       .     .  .      . .     ." }, { 42, "x o x o x o x o x o x o x o x   " },
+                   { 46, "                              o " }, { 70, ". . o . . . o . . . o . . . o . " }, { 37, "              o                 " }, { 63, "  o     o  o      o     o  o    " }, { 56, "            .           .       " }, { 49, "x                               " } } };
+    if (famille == "Rock / Métal")
+        return { 132.0, 4, 4, 0.0,
+                 { { 36, "x   ..  x x     x x     x xxxx  " }, { 38, "    x       x       x       x x " }, { 42, "x x x x x x x x                 " }, { 51, "                x x x x x x x x " }, { 45, "                              x " }, { 49, "x               o               " } } };
+    if (famille == "Doum-tek" || famille == "Syncopes")
+        return { 108.0, 4, 4, 0.06,
+                 { { 36, "x       x       x     x x       " }, { 38, "      x     x         x     x   " }, { 40, "   . .   .     .   . .   .    .." }, { 63, "x  o  x   o x . x  o  x   o x o " }, { 60, "  .  o   .  o   . o   .  o   .  " },
+                   { 45, "        x               x       " }, { 56, "x  o  o   o o   x  o  o   o o   " }, { 70, "o . o . o . o . o . o . o . o . " }, { 42, "  o   o   o   o   o   o   o   o " } } };
+    if (famille == "Aksak (boiteux)")
+        return { 126.0, 7, 8, 0.0, { { 36, "x       o     x       x     " }, { 38, "    x       x     x       x " }, { 42, "o . o . o . o o . o . o . o " }, { 63, "  o   o  o      o   o  o   o" }, { 56, "x   o   o     x   o   o     " } } };
+    if (famille == "Ternaire")
+        return { 120.0, 6, 8, 0.0, { { 36, "x     o     x  o        " }, { 38, "      x           x     " }, { 40, "    .    .  .   .    .  " }, { 42, "o . o . o . o . o . o . " }, { 63, "  o  o    o   o  o    o " }, { 56, "x   o o   o x   o o   o " } } };
+    const bool garage = id == "ruelle";
+    return { famille == "Techno" ? 134.0 : famille == "Trance / Psy" ? 143.0 : 126.0, 4, 4, garage ? 0.14 : 0.03,
+             { { 36, garage ? "x         x     x         x   o " : "x   x   x   x   x   x   x   x   " }, { 39, "    x       x       x       x   " }, { 38, garage ? "    x       x       x       x  ." : "                            o  x" },
+               { 42, "o . o . o . o . o . o . o . o . " }, { 46, "  x   x   x   x   x   x   x   x " }, { 70, "oo.ooo.ooo.ooo.ooo.ooo.ooo.ooo.o" }, { 37, "   o  o    o       o  o    o  o " }, { 63, "      o    o  o       o    o    " },
+               { 56, "          o               o     " }, { 67, "             o    o             " }, { 49, "x                               " } } };
+}
+
+std::vector<Coup> coupsDe (const Groove& g, int tours)
+{
+    std::vector<Coup> c;
+    juce::Random r (5);
+    for (int t = 0; t < tours; ++t)
+        for (const auto& l : g.l)
+        {
+            const int n = (int) std::strlen (l.pas);
+            for (int i = 0; i < n; ++i)
+                if (l.pas[i] != ' ' && ! (l.note == 49 && t > 0))
+                {
+                    const float f = l.pas[i] == 'x' ? 0.86f : l.pas[i] == 'o' ? 0.62f : 0.36f;
+                    c.push_back ({ t * n * 0.25 + i * 0.25 + ((i & 1) != 0 ? g.swing * 0.25 : 0.0), l.note, juce::jlimit (0.05f, 1.0f, f + (r.nextFloat() - 0.5f) * 0.07f) });
+                }
+        }
+    return c;
+}
+
+/** Niveau ressenti (LUFS integre, approche : ponderation K, porte a -70 puis -10). */
+double lufs (const juce::AudioBuffer<float>& b, double sr)
+{
+    Svf pl[2], ba[2];
+    std::vector<double> e;
+    const int saut = (int) (0.1 * sr);
+    double s = 0.0;
+    for (int c = 0; c < 2; ++c) { pl[c].regle ((float) sr, 1500.0f, 0.7f); ba[c].regle ((float) sr, 38.0f, 0.5f); }
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        for (int c = 0; c < 2; ++c)
+        {
+            ba[c].traite (b.getSample (c, i));
+            pl[c].traite (ba[c].haut);
+            const double y = ba[c].haut + 0.58 * pl[c].haut;
+            s += y * y;
+        }
+        if ((i + 1) % saut == 0) { e.push_back (s / saut); s = 0.0; }
+    }
+    std::vector<double> f;
+    for (size_t i = 0; i + 4 <= e.size(); ++i)
+        if (const double m = (e[i] + e[i + 1] + e[i + 2] + e[i + 3]) / 4.0; m > 1.0e-7)
+            f.push_back (m);
+    auto moyenne = [&f] (double seuil) { double t = 0; int n = 0; for (double x : f) if (x >= seuil) { t += x; ++n; } return n > 0 ? t / n : 1.0e-12; };
+    return -0.691 + 10.0 * std::log10 (moyenne (moyenne (0.0) * 0.1));
+}
+
+void ecrireWav (const juce::File& f, const juce::AudioBuffer<float>& b, double sr)
+{
+    f.deleteFile();
+    std::unique_ptr<juce::OutputStream> flux (f.createOutputStream());
+    juce::WavAudioFormat w;
+    if (auto e = w.createWriterFor (flux, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (24)))
+        e->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+}
+
+int rendus (const juce::File& dossier, const juce::String& seul)
+{
+    dossier.createDirectory();
+    std::printf ("%-12s %6s %6s %6s | part de chaque groupe (dB sous le tout)\n", "kit", "LUFS", "crete", "charge");
+    for (const auto& k : usine::kits())
+    {
+        if (seul.isNotEmpty() && seul != k.id)
+            continue;
+        auto p = std::make_unique<PluginProcessor>();
+        p->chargerKit (k);
+        const auto g = groove (juce::String::fromUTF8 (k.famille), k.id);
+        const int tours = g.bpm < 120 ? 2 : 3;
+        const double duree = (double) std::strlen (g.l[0].pas) * 0.25 * tours * 60.0 / g.bpm + 1.5;
+        const auto coups = coupsDe (g, tours);
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto b = rendre (*p, coups, g.bpm, duree, 48000.0, 256, g.num, g.den);
+        const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+        ecrireWav (dossier.getChildFile (juce::String (k.id) + ".wav"), b, 48000.0);
+        const double total = lufs (b, 48000.0);
+        std::printf ("%-12s %6.1f %6.1f %5.1f%% |", k.id, total, juce::Decibels::gainToDecibels (crete (b)), 100.0 * s / duree);
+        const auto m = p->modele();
+        for (int gr = 0; gr < 6; ++gr)
+        {
+            for (int i = 0; i < nbPistes; ++i)
+                regler (*p, PluginProcessor::id (i, "solo"), m.r.pistes[(size_t) i].groupe == gr ? 1.0f : 0.0f);
+            std::printf (" %s %5.1f", droz::kit::nomGroupe (gr), lufs (rendre (*p, coups, g.bpm, duree, 48000.0, 256, g.num, g.den), 48000.0) - total);
+        }
+        std::printf ("\n");
+    }
+    return 0;
+}
+
+//==============================================================================
+void testSons()
+{
+    int mauvais = 0;
+    for (const auto& s : usine::sons())
+    {
+        Piste p, mere;
+        const auto m = usine::poserSon (p, s, false);
+        const auto* origine = usine::trouverSon (s.machine == Machine::snareFantome ? "s-boombap" : "k-deep");
+        const auto mm = usine::poserSon (mere, *origine, false);
+        for (double sr : { 44100.0, 96000.0 })
+        {
+            std::vector<float> g, d;
+            usine::rendreCoup (p, m, &mere, &mm, sr, g, d, 0.5f);
+            float c = 0.0f;
+            bool fini = true;
+            for (size_t i = 0; i < g.size(); ++i)
+            {
+                fini = fini && std::isfinite (g[i]) && std::isfinite (d[i]);
+                c = std::max ({ c, std::abs (g[i]), std::abs (d[i]) });
+            }
+            if (! fini || c < 0.01f || c > 8.0f)
+            {
+                ++mauvais;
+                std::printf ("      %s a %.0f Hz : crete %.3f\n", s.id, sr, (double) c);
+            }
+        }
+    }
+    verifier (mauvais == 0, juce::String ((int) usine::sons().size()) + " sons d'usine finis et audibles");
+}
+
+void testKits()
+{
+    int absents = 0, doubles = 0, muets = 0;
+    for (const auto& k : usine::kits())
+    {
+        for (const auto* s : k.sons)
+            if (s != nullptr && usine::trouverSon (s) == nullptr)
+            {
+                ++absents;
+                std::printf ("      %s : son inconnu %s\n", k.id, s);
+            }
+        const auto q = preparerKit (k);
+        std::array<int, 128> notes {};
+        for (const auto& p : q.r.pistes)
+            if (p.active != 0 && ++notes[p.note] > 1)
+            {
+                ++doubles;
+                std::printf ("      %s : note %d deux fois\n", k.id, (int) p.note);
+            }
+        PluginProcessor p;
+        p.chargerKit (k);
+        for (int n : { 35, 36, 37, 38, 39, 40, 42, 44, 46, 49, 51, 70 }) // les notes du Drum Sequencer
+            if (crete (rendre (p, { { 0.0, n, 0.8f } }, 120.0, 0.2)) < 0.003f)
+            {
+                ++muets;
+                std::printf ("      %s : note %d muette\n", k.id, n);
+            }
+    }
+    verifier (absents == 0, "tous les sons des kits existent");
+    verifier (doubles == 0, "une note par piste dans chaque kit");
+    verifier (muets == 0, "chaque kit repond aux notes du Drum Sequencer");
+}
+
+void testBlocs()
+{
+    PluginProcessor a, b;
+    for (auto* p : { &a, &b })
+    {
+        p->chargerKit (kitPar ("bristol"));
+        for (const char* m : { "kit_disto", "kit_clipper", "kit_punch", "kit_sale", "kit_loin", "kit_grave", "kit_basse", "kit_court" })
+            regler (*p, m, 35.0f);
+        regler (*p, "kit_filtre", -30.0f);
+    }
+    const auto g = groove ("Hip-hop", "");
+    const auto c = coupsDe (g, 1);
+    const auto x = rendre (a, c, g.bpm, 4.0, 48000.0, 37), y = rendre (b, c, g.bpm, 4.0, 48000.0, 1024);
+    float ecart = 0.0f;
+    for (int i = 0; i < x.getNumSamples(); ++i)
+        ecart = std::max (ecart, std::abs (x.getSample (0, i) - y.getSample (0, i)));
+    verifier (ecart < 1.0e-5f, "blocs de 37 et de 1024, macros du kit allumees : meme son (ecart " + juce::String (ecart, 7) + ")");
+}
+
+void testSilence()
+{
+    PluginProcessor p;
+    for (const char* m : { "kit_disto", "kit_clipper", "kit_punch", "kit_grave", "kit_sale", "kit_loin" })
+        regler (p, m, 100.0f);
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        regler (p, PluginProcessor::id (i, "delai"), 100.0f);
+        regler (p, PluginProcessor::id (i, "niveau"), 12.0f);
+    }
+    regler (p, "delai_retour", 60.0f);
+    regler (p, "volume", 6.0f);
+    std::vector<Coup> c;
+    for (int n = 35; n < 82; ++n)
+        for (int k = 0; k < 4; ++k)
+            c.push_back ({ k * 0.5, n, 1.0f });
+    const auto b = rendre (p, c, 120.0, 40.0);
+    verifier (crete (b) < 1.0f && crete (b) > 0.3f, "tout au maximum : crete " + juce::String (crete (b), 3));
+    verifier (juce::exactlyEqual (crete (b, b.getNumSamples() - 48000), 0.0f), "silence exact une fois les queues eteintes");
+}
+
+void testNotes()
+{
+    PluginProcessor p;
+    rendre (p, {}, 120.0, 0.05);
+    auto piste = [&p] (int note) { float t = 0.0f; return p.moteur.pisteDeNote (note, t); };
+    verifier (piste (36) == 0 && piste (35) == 1 && piste (38) == 2 && piste (42) == 4 && piste (46) == 6, "notes exactes");
+    p.modifier ([] (Modele& m) { m.r.pistes[4].note = 100; });
+    rendre (p, {}, 120.0, 0.05);
+    verifier (piste (42) == 4 && piste (100) == 4, "note deplacee : le meme son repond encore a sa note GM");
+    float t = 0.0f;
+    const int tom = p.moteur.pisteDeNote (50, t);
+    verifier (tom >= 0 && t > 0.0f, "un tom aigu joue le tom, plus haut");
+    verifier (piste (3) == -1, "une note hors batterie ne joue rien");
+    p.retirerPiste (0);
+    rendre (p, {}, 120.0, 0.05);
+    verifier (p.modele().r.pistes[1].varianteDe == -1 && piste (36) == 1, "kick retire : le fantome prend sa note et perd son lien");
+}
+
+void testLien()
+{
+    // Toucher le kick change son fantome, et pas l'inverse.
+    PluginProcessor p;
+    const auto avant = rendre (p, { { 0.0, 35, 0.8f } }, 120.0, 0.4);
+    regler (p, "p1_m1", 85.0f);
+    const auto apres = rendre (p, { { 0.0, 35, 0.8f } }, 120.0, 0.4);
+    float e = 0.0f;
+    for (int i = 0; i < avant.getNumSamples(); ++i)
+        e = std::max (e, std::abs (avant.getSample (0, i) - apres.getSample (0, i)));
+    verifier (e > 0.02f, "le kick fantome suit la hauteur du kick");
+    regler (p, "p1_m1", 40.0f);
+    const auto k1 = rendre (p, { { 0.0, 36, 0.8f } }, 120.0, 0.4);
+    regler (p, "p2_m1", 90.0f);
+    const auto k2 = rendre (p, { { 0.0, 36, 0.8f } }, 120.0, 0.4);
+    e = 0.0f;
+    for (int i = 0; i < k1.getNumSamples(); ++i)
+        e = std::max (e, std::abs (k1.getSample (0, i) - k2.getSample (0, i)));
+    verifier (juce::exactlyEqual (e, 0.0f), "toucher le fantome ne change pas le kick");
+}
+
+void testChoke()
+{
+    PluginProcessor p;
+    p.chargerKit (kitPar ("trottoir"));
+    for (int i = 0; i < nbPistes; ++i)
+        regler (p, PluginProcessor::id (i, "reverb"), 0.0f);
+    regler (p, "p7_m2", 90.0f);
+    regler (p, "p5_niveau", -60.0f);
+    const auto libre = rendre (p, { { 0.0, 46, 0.9f } }, 120.0, 0.5), coupe = rendre (p, { { 0.0, 46, 0.9f }, { 0.25, 42, 0.9f } }, 120.0, 0.5);
+    verifier (crete (libre, 9600, 4800) > 0.003f && crete (coupe, 9600, 4800) < 1.0e-4f, "le hat ferme coupe l'ouvert");
+}
+
+void testSorties()
+{
+    PluginProcessor p;
+    auto l = p.getBusesLayout();
+    for (int b = 1; b <= 3; ++b)
+        l.outputBuses.getReference (b) = juce::AudioChannelSet::stereo();
+    l.inputBuses.getReference (0) = juce::AudioChannelSet::stereo();
+    verifier (p.setBusesLayout (l), "trois sorties separees et l'entree Basse acceptees");
+    p.repartirSorties (true);
+    for (int i = 0; i < nbPistes; ++i)
+        regler (p, PluginProcessor::id (i, "reverb"), 0.0f);
+    const auto b = rendre (p, { { 0.0, 36, 0.9f } }, 120.0, 0.3);
+    verifier (b.getMagnitude (2, 0, b.getNumSamples()) > 0.1f && b.getMagnitude (0, 0, b.getNumSamples()) < 1.0e-6f, "le kick sort par la sortie 1, plus par la principale");
+    PluginProcessor q;
+    q.repartirSorties (true);
+    verifier (crete (rendre (q, { { 0.0, 36, 0.9f } }, 120.0, 0.3)) > 0.1f, "sortie separee eteinte dans l'hote : la piste reste dans la principale");
+}
+
+void testEtat()
+{
+    PluginProcessor a, b;
+    a.chargerKit (kitPar ("racines"));
+    a.modifier ([] (Modele& m) {
+        m.r.pistes[0].kick.hauteur.p[1] = { 0.4f, 0.5f, -0.3f };
+        m.r.pistes[0].kick.couches[2].decalageMs = 4.5f;
+        m.r.pistes[0].kick.suitTonalite = 1;
+        m.r.pistes[5].groupe = 7;
+        m.r.groupes[7].actif = 1;
+        droz::kit::copierNom (m.r.groupes[7].nom, "Forêt");
+        m.r.pistes[9].sortie = 3;
+    });
+    a.retirerPiste (15);
+    regler (a, "p3_m5", 77.0f);
+    juce::MemoryBlock etat;
+    a.getStateInformation (etat);
+    b.setStateInformation (etat.getData(), (int) etat.getSize());
+    const auto x = a.modele(), y = b.modele();
+    for (int i = 0; i < a.getParameters().size(); ++i)
+        if (const float u = a.getParameters()[i]->getValue(), v = b.getParameters()[i]->getValue(); std::abs (u - v) > 1.0e-5f)
+            std::printf ("      %s : %f / %f\n", a.getParameters()[i]->getName (40).toRawUTF8(), (double) u, (double) v);
+    verifier (x.versXml()->toString() == y.versXml()->toString(), "etat complet garde et relu");
+    verifier (y.nomGroupe (7) == juce::String::fromUTF8 ("Forêt") && y.r.pistes[15].active == 0 && y.nomKit == "Racines", "groupe nomme, piste retiree et nom du kit gardes");
+    const auto g = coupsDe (groove ("Downtempo", ""), 1);
+    const auto s = rendre (a, g, 90.0, 3.0), t = rendre (b, g, 90.0, 3.0);
+    float e = 0.0f;
+    for (int i = 0; i < s.getNumSamples(); ++i)
+        e = std::max (e, std::abs (s.getSample (0, i) - t.getSample (0, i)));
+    if (e >= 1.0e-3f)
+        for (const auto& pi : x.r.pistes)
+        {
+            const auto u = rendre (a, { { 0.0, pi.note, 0.8f } }, 90.0, 0.5), v = rendre (b, { { 0.0, pi.note, 0.8f } }, 90.0, 0.5);
+            float d = 0.0f;
+            for (int i = 0; i < u.getNumSamples(); ++i)
+                d = std::max (d, std::abs (u.getSample (0, i) - v.getSample (0, i)));
+            std::printf ("      %s : %f\n", pi.nom, (double) d);
+        }
+    verifier (e < 1.0e-3f, "le projet rouvert sonne pareil (ecart " + juce::String (e, 6) + ")");
+
+    // Un etat abime ne fait pas planter
+    juce::XmlElement casse ("KIT");
+    auto* p = casse.createNewChildElement ("PISTE");
+    p->setAttribute ("numero", 400);
+    p->setAttribute ("note", -50);
+    p->setAttribute ("de", 99);
+    p->setAttribute ("poids", "nan");
+    auto* k = p->createNewChildElement ("KICK");
+    k->setAttribute ("hauteur", "0 1 0;nan nan 9;0.2;1 0 0");
+    k->setAttribute ("passe_bas", "inf");
+    b.modifier ([&casse] (Modele& m) { m.depuisXml (casse); });
+    const auto u = rendre (b, { { 0.0, 0, 1.0f }, { 0.1, 36, 1.0f } }, 120.0, 0.5);
+    verifier (std::isfinite (crete (u)) && crete (u) < 1.0f, "un etat abime est ramene dans ses bornes");
+}
+
+void testSample()
+{
+    const auto f = juce::File::createTempFile (".wav");
+    juce::AudioBuffer<float> s (1, 22050);
+    for (int i = 0; i < s.getNumSamples(); ++i)
+        s.setSample (0, i, 0.5f * std::sin ((float) i * 0.1f));
+    {
+        std::unique_ptr<juce::OutputStream> flux (f.createOutputStream());
+        juce::WavAudioFormat w;
+        if (auto e = w.createWriterFor (flux, juce::AudioFormatWriterOptions{}.withSampleRate (44100.0).withNumChannels (1).withBitsPerSample (16)))
+            e->writeFromAudioSampleBuffer (s, 0, s.getNumSamples());
+    }
+    PluginProcessor p;
+    verifier (p.chargerSample (4, f), "un sample se charge sur une piste");
+    verifier (! p.chargerSample (4, juce::File ("/nulle/part.wav")), "un fichier absent est refuse");
+    const auto b = rendre (p, { { 0.0, 42, 0.9f } }, 120.0, 0.6);
+    verifier (crete (b, 14400, 4800) > 0.02f, "le sample sonne sous le hat");
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    f.deleteFile();
+    PluginProcessor q;
+    q.setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (q.modele().extra[4].audio == nullptr && q.modele().extra[4].sample.isNotEmpty(), "sample absent a l'ouverture : son chemin reste, le reste joue");
+    verifier (crete (rendre (q, { { 0.0, 42, 0.9f } }, 120.0, 0.2)) > 0.01f, "la synthese joue sans son sample");
+}
+
+void testTonalite()
+{
+    verifier (std::abs (queueSurTonique (48.0f, 9) - 55.0f) < 0.01f && std::abs (queueSurTonique (48.0f, 7) - 48.9994f) < 0.01f, "la queue va sur la tonique la plus proche");
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI juceVivant;
+    if (argc >= 3 && juce::String (argv[1]) == "rendus")
+        return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
+    testSons();
+    testKits();
+    testBlocs();
+    testSilence();
+    testNotes();
+    testLien();
+    testChoke();
+    testSorties();
+    testEtat();
+    testSample();
+    testTonalite();
+    std::printf ("%d echec(s)\n", echecs);
+    return echecs == 0 ? 0 : 1;
+}

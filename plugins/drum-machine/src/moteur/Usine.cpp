@@ -249,10 +249,10 @@ const std::vector<Kit>& kits()
           { 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0, -1, 0, 0, 0, -3 }, 0.12f, 0.08f, 0.36f, 0.34f },
         { "bitume", "Bitume", "Trap / Drill", "lourd,claquant,froid,synthèse,trap", 3,
           { "k-808", "kf-tape", "s-trap", "sf-lie", "h-808", "h-8082", "h-808o", "y-machine", "g-machine", "c-sec", "p-bongo", "l-cowbell", "sf-rimsec", "l-wood", "y-crash", "l-triangle" },
-          { 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.08f, 0.06f, 0.36f, 0.4f },
+          { 0, -2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.08f, 0.06f, 0.36f, 0.4f },
         { "phonk", "Asphalte brûlé", "Trap / Drill", "massif,sale,synthèse,phonk,drill", 5,
           { "k-phonk", "kf-lie", "s-drill", "sf-lie", "h-808", "h-lofi", "h-808o", "y-machine", "g-machine", "c-ecrase", "p-tomtech", "l-cowbell", "sf-rimsec", "l-wood", "y-crash", "f-radio" },
-          { 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, -2 }, 0.08f, 0.05f, 0.32f, 0.34f },
+          { 0, -2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, -2 }, 0.08f, 0.05f, 0.32f, 0.34f },
         { "trottoir", "Trottoir", "Hip-hop", "claquant,sale,acoustique,boom bap", 3,
           { "k-boombap", "kf-lie", "s-boombap", "sf-lie", "h-laiton", "h-laiton2", "h-laitono", "y-ride", "g-graines", "c-mains", "p-conga", "l-cloche", "sf-rim", "l-wood", "y-crash", "g-tambourin" },
           { 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, -1, 0, 0, 0, 0 }, 0.09f, 0.04f, 0.28f, 0.32f },
@@ -384,24 +384,24 @@ float poidsVise (droz::kit::Son son, Machine m) noexcept
     using S = droz::kit::Son;
     switch ((int) son)
     {
-        case (int) S::kick: return -13.0f;
-        case (int) S::kickFantome: return -21.0f;
-        case (int) S::snare: return -14.5f;
-        case (int) S::snareFantome: return -22.0f;
-        case (int) S::rim: return -20.0f;
-        case (int) S::clap: return -17.0f;
+        case (int) S::kick: return -14.5f;
+        case (int) S::kickFantome: return -22.5f;
+        case (int) S::snare: return -16.0f;
+        case (int) S::snareFantome: return -23.5f;
+        case (int) S::rim: return -21.5f;
+        case (int) S::clap: return -18.5f;
         case (int) S::hatFerme: return -24.0f;
         case (int) S::hatPedale: return -25.5f;
-        case (int) S::hatOuvert: return -23.0f;
+        case (int) S::hatOuvert: return -23.5f;
         case (int) S::shaker: case (int) S::cabasa: case (int) S::tambourin: return -26.0f;
-        case (int) S::ride: case (int) S::clocheRide: return -25.0f;
-        case (int) S::crash: return -20.0f;
-        case (int) S::tomAigu: case (int) S::tom: case (int) S::tomBasse: return -17.5f;
-        case (int) S::triangle: return -26.0f;
-        case (int) S::glitch: return -23.0f;
+        case (int) S::ride: case (int) S::clocheRide: return -26.5f;
+        case (int) S::crash: return -23.5f;
+        case (int) S::tomAigu: case (int) S::tom: case (int) S::tomBasse: return -19.0f;
+        case (int) S::triangle: return -27.5f;
+        case (int) S::glitch: return -24.5f;
         default: break;
     }
-    return m == Machine::tole ? -18.5f : m == Machine::peau ? -18.5f : -21.0f;
+    return m == Machine::tole ? -20.0f : m == Machine::peau ? -20.0f : -22.5f;
 }
 
 float poids (const float* g, const float* d, int n, double sr) noexcept

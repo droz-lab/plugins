@@ -216,8 +216,8 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
             const auto& q = p.kick.couches[(size_t) c];
             k->setAttribute (cleCouche[c], nombre (q.decalageMs) + " " + nombre (q.phase) + " " + nombre (q.niveauDb) + " " + juce::String ((int) q.muette));
         }
-        k->setAttribute ("click", (int) p.kick.typeClick);
-        k->setAttribute ("drive", (int) p.kick.typeDrive);
+        k->setAttribute ("type_click", (int) p.kick.typeClick);
+        k->setAttribute ("type_drive", (int) p.kick.typeDrive);
         k->setAttribute ("passe_bas", nombre (p.kick.passeBas));
         k->setAttribute ("passe_haut", nombre (p.kick.passeHaut));
         k->setAttribute ("resonance", nombre (p.kick.resonance));
@@ -280,8 +280,8 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
             q.niveauDb = juce::jlimit (-60.0f, 12.0f, v[2].getFloatValue());
             q.muette = v[3].getIntValue() != 0 ? 1 : 0;
         }
-        p.kick.typeClick = (uint8_t) entier (*k, "click", 0, 0, 3);
-        p.kick.typeDrive = (uint8_t) entier (*k, "drive", 0, 0, (int) Drive::nb - 1);
+        p.kick.typeClick = (uint8_t) entier (*k, "type_click", 0, 0, 3);
+        p.kick.typeDrive = (uint8_t) entier (*k, "type_drive", 0, 0, (int) Drive::nb - 1);
         p.kick.passeBas = reel (*k, "passe_bas", 20000.0f, 60.0f, 20000.0f);
         p.kick.passeHaut = reel (*k, "passe_haut", 20.0f, 10.0f, 1000.0f);
         p.kick.resonance = reel (*k, "resonance", 0.0f, 0.0f, 1.0f);
