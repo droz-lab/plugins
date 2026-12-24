@@ -1012,7 +1012,7 @@ void ChoixIdees::garder()
 //============================================================================== 0.14 BoutonForce
 BoutonForce::BoutonForce (PluginProcessor& p) : prm (p.apvts.getParameter ("force_globale"))
 {
-    setTooltip (fr ("Force de toutes les notes : glisser vers la droite (ou le haut) pour jouer plus fort, double-clic = 100 % (les forces telles qu'écrites)."));
+    setTooltip (fr ("Vélocité de toutes les notes : glisser vers la droite (ou le haut) pour jouer plus fort, molette = 5 %, Maj = réglage fin, double-clic = 100 % (les vélocités telles qu'écrites)."));
     setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
 }
 
@@ -1041,7 +1041,7 @@ void BoutonForce::paint (juce::Graphics& g)
     g.drawRoundedRectangle (z, m::corner, 1.0f);
     g.setColour (c::text);
     g.setFont (droz::ui::caps (10.5f));
-    g.drawText (fr ("FORCE ") + juce::String (juce::roundToInt (v)) + " %", z, juce::Justification::centred);
+    g.drawText (fr ("VÉLOCITÉ ") + juce::String (juce::roundToInt (v)) + " %", z, juce::Justification::centred);
 }
 
 void BoutonForce::mouseDown (const juce::MouseEvent&)
@@ -1084,4 +1084,53 @@ void BoutonForce::suivre()
 {
     if (prm != nullptr && std::abs (prm->convertFrom0to1 (prm->getValue()) - vu) > 0.25f)
         repaint();
+}
+
+void BoutonOutil::paintButton (juce::Graphics& g, bool survol, bool appui)
+{
+    auto r = getLocalBounds().toFloat().reduced (0.5f);
+    const bool on = getToggleState();
+    g.setColour (on ? c::accent : c::background.brighter (appui ? 0.02f : 0.08f));
+    g.fillRoundedRectangle (r, m::corner);
+    g.setColour (on ? c::accent : (survol ? c::accent : c::line));
+    g.drawRoundedRectangle (r, m::corner, 1.0f);
+    const auto encre = on ? c::background : (isEnabled() ? c::text : c::dim);
+    auto icone = r;
+    if (touche.isNotEmpty())
+    {
+        g.setColour (on ? c::background.withAlpha (0.75f) : c::dim);
+        g.setFont (droz::ui::caps (8.5f));
+        g.drawText (touche, r.reduced (4.0f, 2.0f).removeFromTop (10.0f), juce::Justification::topLeft);
+    }
+    const float s = juce::jmin (icone.getHeight(), icone.getWidth()) * 0.62f / 24.0f;
+    const auto place = juce::AffineTransform::translation (-12.0f, -12.0f).scaled (s).translated (icone.getCentreX(), icone.getCentreY());
+    const juce::PathStrokeType trait (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+    g.setColour (encre);
+    switch (sorte)
+    {
+        case 0: // fleche de selection (comme Biocycles)
+            g.fillPath (juce::Drawable::parseSVGPath ("M5.5 3l13 8-6 1.5L9.5 19z"), place);
+            break;
+        case 1: // crayon (comme Biocycles)
+            g.strokePath (juce::Drawable::parseSVGPath ("M4 20l1.2-4.8L15.8 4.6a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L8.8 18.8zM14 6.4l3.6 3.6"), trait, place);
+            break;
+        case 2: // gomme : un bloc penche, sa pointe pleine, la ligne effacee dessous
+            g.strokePath (juce::Drawable::parseSVGPath ("M9 19l-4.2-4.2a1.6 1.6 0 0 1 0-2.3L13 4.3a1.6 1.6 0 0 1 2.3 0l4.4 4.4a1.6 1.6 0 0 1 0 2.3L12 19zM9 19h11"), trait, place);
+            g.fillPath (juce::Drawable::parseSVGPath ("M4.8 14.8a1.6 1.6 0 0 1 0-2.3L8.6 8.7l6.7 6.7L11.6 19H9z"), place);
+            break;
+        case 3: // annuler : fleche courbe vers la gauche
+        case 4: // retablir : la meme, retournee
+        {
+            auto p = juce::Drawable::parseSVGPath ("M9 7L4.5 11.5 9 16M5 11.5h9.5a5 5 0 0 1 0 10H12");
+            const auto t = sorte == 4 ? juce::AffineTransform::scale (-1.0f, 1.0f, 12.0f, 12.0f).followedBy (place) : place;
+            g.strokePath (p, trait, t);
+            break;
+        }
+        case 5: // copier : deux feuilles
+            g.strokePath (juce::Drawable::parseSVGPath ("M9 8h9.5a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 19V9.5A1.5 1.5 0 0 1 9 8zM4 15.5V5a1.5 1.5 0 0 1 1.5-1.5H15"), trait, place);
+            break;
+        default: // coller : la planchette et sa feuille
+            g.strokePath (juce::Drawable::parseSVGPath ("M8.5 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5h-2M9 3.5h6v3H9zM8.5 11.5h7M8.5 15.5h5"), trait, place);
+            break;
+    }
 }

@@ -141,7 +141,7 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
   Clic = poser la carte (jeu, graine, mutation ; l'idée d'avant part dans « Avant »), double-clic = poser et fermer,
   clic en dehors ou Échap = fermer. Garder range la phrase qui joue dans la bibliothèque (étiquette « gardé »).
   Changer de rôle ferme la fenêtre.
-- `force_globale` (25-200 %, 100) : bouton FORCE de la ligne d'outils. Glisser à droite ou en haut = plus fort
+- `force_globale` (25-200 %, 100) : bouton VÉLOCITÉ de la barre d'édition de la grille (nommé « Vélocité » depuis 0.16). Glisser à droite ou en haut = plus fort
   (Maj = fin), molette = 5 %, double-clic = 100 %. Toutes les notes sortent à force × réglage (1 à 127), la grille
   affiche la force qui sort.
 
@@ -158,6 +158,12 @@ que le DS et Cosmogony, pièce commune `droz/panneaux.h`) :
   grille prend la place. Par défaut : Jeu en bas, Mémoires à droite. Gardé dans le projet (`disposition`).
 - À droite (étroit), chaque page se range sur une colonne ; ce qui ne tient pas se cache et un mot le dit (replier le
   bas, ou ouvrir la page en bas). Sortie (engrenage) s'ouvre toujours en bas.
+- (Zomban 24/12, après la première capture) Ligne du haut : Bibliothèque, puis Varier et sa cible, Muter, Garder,
+  Freeze (le flocon seul), la quantification ; à droite la grille d'harmonie et l'engrenage. Il n'y a plus de ligne
+  Décider sous la grille.
+- Barre d'édition dans le cadre de la grille (dessins comme dans Biocycles) : Sélection, Crayon, Gomme (touches 1 2 3,
+  V B E), Annuler, Rétablir, Copier, Coller (la mesure survolée en dernier), Vélocité de toutes les notes, et à droite
+  Gamme / Chromatique.
 - « Avant » (les 8 dernières idées) passe dans la page Mémoires, comme le DS.
 - Le bouton Bibliothèque porte le logo commun (dé, bibliothèque, flocon partout).
 

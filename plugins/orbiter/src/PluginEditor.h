@@ -90,6 +90,7 @@ public:
     /** Raccourcis de la grille : Ctrl+C / Ctrl+V (la mesure sous la souris, entre Orbiter aussi), Ctrl+A, Suppr. */
     bool touche (const juce::KeyPress&);
     void copierMesure (int mesure);
+    int derniereMesure() const { return juce::jmax (0, mesureSurvolee); } // la mesure survolee en dernier
     void collerMesure (int mesure);
     void effacerChoix();
     void toutChoisir();
@@ -267,7 +268,9 @@ private:
     std::array<juce::Rectangle<int>, 3> zonesVie;
     Tiroir tiroirAvance { juce::String::fromUTF8 ("Avancé") };
     std::vector<std::unique_ptr<Cellule>> cellulesAvance;
-    std::array<juce::TextButton, 3> outils; // Selection, Crayon, Gomme
+    std::array<BoutonOutil, 3> outils; // Selection, Crayon, Gomme (0.16 : dessines, dans la grille)
+    std::array<BoutonOutil, 4> actionsGrille; // 0.16 : Annuler, Retablir, Copier, Coller la mesure
+    juce::Rectangle<int> zoneGrille, barreEdition; // 0.16 : la grille et sa barre d'edition, dans un meme cadre
     void majOutils();
     juce::Rectangle<int> zoneQuoi, zoneAvant, zoneResumeAvance;
     std::vector<std::unique_ptr<LigneInteraction>> interactions;
@@ -307,7 +310,7 @@ private:
     // Gestes
     droz::ui::BoutonIcone regenerer { droz::ui::BoutonIcone::Icone::de, juce::String::fromUTF8 ("Régénérer") };
     juce::TextButton muter { "Muter" }, revenir { "Revenir" }, garder { "Garder" };
-    droz::ui::BoutonIcone freeze { droz::ui::BoutonIcone::Icone::flocon, "Freeze" }; // 21/12 : flocon comme le Drum Sequencer
+    droz::ui::BoutonIcone freeze { droz::ui::BoutonIcone::Icone::flocon }; // 0.16 : le flocon seul (Freeze dans la bulle) // 21/12 : flocon comme le Drum Sequencer
     droz::ui::BoutonIcone reglagesB { droz::ui::BoutonIcone::Icone::engrenage }; // 21/12 : taille de la fenetre + Sortie et reglages
     void menuReglages();
     bool phraseMain = false;

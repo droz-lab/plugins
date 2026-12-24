@@ -542,7 +542,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                          juce::AudioParameterFloatAttributes().withLabel ("%")));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "phrase_base", 1 }, "Base phrase", 0, 127, 64));
     // 0.14 (Zomban : « changer la velocite de toutes les notes facilement ») : force de toutes les notes, 100 % = telle quelle
-    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "force_globale", 1 }, "Force",
+    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "force_globale", 1 }, juce::String::fromUTF8 ("Vélocité"),
                                                          juce::NormalisableRange<float> (25.0f, 200.0f, 1.0f), 100.0f,
                                                          juce::AudioParameterFloatAttributes().withLabel ("%")));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_b", 1 }, "CC longueur", 0, 127, 72));

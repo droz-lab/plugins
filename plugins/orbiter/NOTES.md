@@ -196,3 +196,8 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   cachesParDebord (sinon tout restait caché).
 - processor.disposition (int, -1 = défaut) : bas | droite << 4 | 256 bas replié | 512 droite repliée, propriété « disposition ».
 - Corrigé au passage : le texte « Patterns » descendait à chaque repeint (paint modifiait zonePatterns).
+- Retour Zomban sur la première capture : la force « c'est juste de la vélocité » et doit être près de la grille ;
+  les outils n'ont rien à faire en haut. Fait : BoutonOutil (Facade.h, dessins Sélection/Crayon/Gomme/Annuler/
+  Rétablir/Copier/Coller), barre d'édition = première ligne du cadre de la grille (zoneGrille, barreEdition peints par
+  l'éditeur), Gamme dans la barre, Varier/Muter/Garder/Freeze/quantification sur la ligne de la Bibliothèque.
+  Copier/Coller par bouton : la mesure survolée en dernier (VuePartie::derniereMesure).

@@ -1222,20 +1222,36 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (varier);
     addAndMakeVisible (cibleVarier);
     {
-        static const char* noms[3] = { "1 · Sélection", "2 · Crayon", "3 · Gomme" };
         static const char* aides[3] = { "Sélection (touche 1 ou V) : choisir des notes (Ctrl : en ajouter), les déplacer ensemble, Alt + glisser = leur force, Suppr = les effacer.",
                                         "Crayon (touche 2 ou B) : clic = poser une note et tirer pour l'allonger.",
                                         "Gomme (touche 3 ou E) : clic ou glisser sur les notes pour les effacer." };
         for (int k = 0; k < 3; ++k)
         {
             auto& b = outils[(size_t) k];
-            b.setButtonText (fr (noms[k]));
+            b.sorte = k;
+            b.touche = juce::String (k + 1);
             b.setClickingTogglesState (false);
             b.setTooltip (fr (aides[k]) + fr (" Ctrl+C / Ctrl+V : copier / coller la mesure sous la souris, aussi d'un Orbiter à un autre."));
             b.onClick = [this, k] { visuel.outil = (VuePartie::Outil) k; majOutils(); };
             addAndMakeVisible (b);
         }
         visuel.surOutil = [this] { majOutils(); };
+        // 0.16 : les actions de la grille, dessinees comme dans Biocycles
+        static const char* aidesActions[4] = { "Annuler (Ctrl+Z) : la dernière édition ou le dernier réglage.",
+                                               "Rétablir (Ctrl+Y).",
+                                               "Copier la mesure survolée en dernier (Ctrl+C sous la souris), aussi vers un autre Orbiter.",
+                                               "Coller sur la mesure survolée en dernier (Ctrl+V sous la souris)." };
+        for (int k = 0; k < 4; ++k)
+        {
+            auto& b = actionsGrille[(size_t) k];
+            b.sorte = 3 + k;
+            b.setTooltip (fr (aidesActions[k]));
+            addAndMakeVisible (b);
+        }
+        actionsGrille[0].onClick = [this] { annuler(); };
+        actionsGrille[1].onClick = [this] { refaire(); };
+        actionsGrille[2].onClick = [this] { visuel.copierMesure (visuel.derniereMesure()); };
+        actionsGrille[3].onClick = [this] { visuel.collerMesure (visuel.derniereMesure()); };
     }
     boutonAvance.setTooltip (fr ("Avancé : moteur, style, source de l'énergie et réglages du rôle."));
     addAndMakeVisible (padEnergieVie);
@@ -1403,7 +1419,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     muter.setTooltip (fr ("Fait évoluer l'idée sans la jeter (note 49)."));
     revenir.setTooltip (fr ("Revient à l'idée d'avant (note 50), jusqu'à 10 pas."));
     garder.setTooltip (fr ("Garde l'idée dans la mémoire armée (note 53)."));
-    freeze.setTooltip (fr ("Fige la partie et la boucle (note 51). La grille continue derrière."));
+    freeze.setTooltip (fr ("Freeze : fige la partie et la boucle (note 51). La grille continue derrière."));
     regenerer.onClick = [this] { processor.demander (PluginProcessor::Geste::regenerer); };
     muter.onClick = [this] { processor.demander (PluginProcessor::Geste::muter); };
     revenir.onClick = [this] { processor.demander (PluginProcessor::Geste::revenir); };
@@ -2082,6 +2098,13 @@ void PluginEditor::paint (juce::Graphics& g)
         name = name.substring (5);
     auto area = droz::ui::drawHeader (g, getLocalBounds(), name, JucePlugin_VersionString);
     droz::ui::drawFooter (g, area, pied);
+    if (! zoneGrille.isEmpty())
+    {
+        g.setColour (c::panel);
+        g.fillRoundedRectangle (zoneGrille.toFloat(), m::corner);
+        g.setColour (c::line);
+        g.drawHorizontalLine (barreEdition.getBottom() + 3, (float) zoneGrille.getX() + 6.0f, (float) zoneGrille.getRight() - 6.0f);
+    }
     if (! aideEdition.isEmpty() && phraseMain)
     {
         g.setColour (c::accent);
@@ -2228,25 +2251,27 @@ void PluginEditor::resized()
     }
     {
         const int place = haut.getWidth() - 8;
-        const int wg = juce::jmin (100, place / 6), ws = juce::jmin (170, place / 4);
-        boutonGamme.setBounds (haut.removeFromRight (wg));
-        haut.removeFromRight (8);
+        const int wg = juce::jmin (100, place / 6), ws = juce::jmin (150, place / 4);
         boutonGrille.setBounds (haut.removeFromRight (wg));
         haut.removeFromRight (4);
         grilleSource.setBounds (haut.removeFromRight (ws));
         haut.removeFromRight (m::gap);
+        // 0.16 (Zomban 24/12 : « la ligne Varier va avec la ligne de biblio ») : Bibliotheque, Varier et sa cible,
+        // Muter, Garder, Freeze, la quantification
         biblioB.setBounds (haut.removeFromLeft (juce::jmin (130, haut.getWidth())));
-        haut.removeFromLeft (m::gap);
-        const int wOutil = juce::jmin (136, (haut.getWidth() - 12) / 4);
-        for (auto& b : outils)
+        haut.removeFromLeft (6);
+        varier.setBounds (haut.removeFromLeft (juce::jmin (120, haut.getWidth())));
+        haut.removeFromLeft (6);
+        cibleVarier.setBounds (haut.removeFromLeft (juce::jmin (100, haut.getWidth())));
+        haut.removeFromLeft (8);
+        for (juce::Component* b : std::initializer_list<juce::Component*> { &muter, &garder })
         {
-            b.setBounds (haut.removeFromLeft (wOutil));
-            haut.removeFromLeft (4);
+            b->setBounds (haut.removeFromLeft (juce::jmin (76, haut.getWidth())));
+            haut.removeFromLeft (6);
         }
-        haut.removeFromLeft (m::gap - 4);
-        force.setBounds (haut.removeFromLeft (juce::jmin (130, haut.getWidth())));
-        haut.removeFromLeft (m::gap);
-        aideEdition = haut;
+        freeze.setBounds (haut.removeFromLeft (juce::jmin (m::row + 10, haut.getWidth()))); // le flocon seul, comme le DS
+        haut.removeFromLeft (6);
+        quantif.setBounds (haut.removeFromLeft (juce::jmin (100, haut.getWidth())));
     }
     area.removeFromTop (8);
     zoneQuoi = area.removeFromTop (14);
@@ -2289,22 +2314,31 @@ void PluginEditor::resized()
         }
     }
 
-    // Decider : Varier et sa cible, Muter, Garder, Freeze, la quantification, les idees d'avant
+    // 0.16 (Zomban 24/12 : « mets les modes d'édition dans la grille, avec les images comme dans Biocycles ») : la
+    // barre d'edition est la premiere ligne du cadre de la grille : les outils, Annuler / Retablir, Copier / Coller,
+    // la velocite de toutes les notes (pres des notes), puis l'aide.
+    zoneGrille = area;
     {
-        auto d = area.removeFromBottom (36);
-        area.removeFromBottom (10);
-        varier.setBounds (d.removeFromLeft (150));
-        d.removeFromLeft (6);
-        cibleVarier.setBounds (d.removeFromLeft (130).withSizeKeepingCentre (130, m::row + 4));
-        d.removeFromLeft (8);
-        const int wb = juce::jmin (100, juce::jmax (70, d.getWidth() / 9));
-        for (juce::Component* b : std::initializer_list<juce::Component*> { &muter, &garder, &freeze })
+        auto b = area.removeFromTop (34).reduced (6, 4);
+        barreEdition = b;
+        const int h = b.getHeight();
+        for (auto& o : outils)
         {
-            b->setBounds (d.removeFromLeft (wb));
-            d.removeFromLeft (6);
+            o.setBounds (b.removeFromLeft (h + 8));
+            b.removeFromLeft (3);
         }
-        quantif.setBounds (d.removeFromLeft (120).withSizeKeepingCentre (120, m::row + 4));
-        // 0.16 (comme le DS) : les idees d'avant passent dans la page Memoires
+        b.removeFromLeft (m::gap);
+        for (int k = 0; k < 4; ++k)
+        {
+            actionsGrille[(size_t) k].setBounds (b.removeFromLeft (h + 4));
+            b.removeFromLeft (k == 1 ? m::gap : 3);
+        }
+        b.removeFromLeft (m::gap - 3);
+        force.setBounds (b.removeFromLeft (juce::jmin (150, b.getWidth())));
+        b.removeFromLeft (m::gap);
+        boutonGamme.setBounds (b.removeFromRight (juce::jmin (110, b.getWidth()))); // 0.16 : l'affichage des hauteurs, avec la grille
+        b.removeFromRight (m::gap);
+        aideEdition = b;
     }
 
     visuel.setBounds (area);
