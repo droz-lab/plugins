@@ -64,6 +64,7 @@ uint64_t cleReglages (uint64_t k, const gen::ReglagesRole& r) noexcept
     k = mel (k, r.melLiees);
     k = mel (k, r.contrePlace);
     k = mel (k, r.contreContraire);
+    k = mel (k, r.reponseMax);
     k = mel (k, r.acidSilences);
     k = mel (k, r.acidSlides);
     k = mel (k, r.acidAccents);
@@ -122,6 +123,7 @@ struct PluginProcessor::Atelier final : public juce::Thread
             owner.travailler();
             owner.entretenirLien();
             owner.publierScenes();
+            owner.inscrireLive();
             wait (20);
         }
     }
@@ -253,6 +255,7 @@ PluginProcessor::PluginProcessor()
     pNappeOuverture = lien ("nappe_ouverture");
     pNappeRejeu = lien ("nappe_rejeu");
     pNappePlace = lien ("nappe_place");
+    pNappeEvite = lien ("nappe_evite");
     pAccSons = lien ("acc_sons");
     pAccBasse = lien ("acc_basse");
     pArpVitesse = lien ("arp_vitesse");
@@ -322,6 +325,7 @@ PluginProcessor::~PluginProcessor()
     scenesBoson->quitter (instance);
     liens.quitter (instance);
     pistes.quitter (instance);
+    live2->quitter (instance);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -399,6 +403,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     choix ("nappe_ouverture", "Ouverture", { selon, fr ("Serrée"), "Ouverte", "Large" }, 0);
     choix ("nappe_rejeu", "Rejeu", { selon, "Tenue", "Par accord", "Par mesure" }, 0);
     choix ("nappe_place", "Place", { "Autour", "Dessus" }, 0);
+    bascule ("nappe_evite", fr ("Évite le lead"), true); // 0.13
     choix ("acc_sons", "Sons", { "3 sons", "4 sons (7e)" }, 0);
     bascule ("acc_basse", "Avec la basse", false);
     choix ("arp_vitesse", "Vitesse", { "1/4", "1/8", "1/8 triolet", "1/16", "1/16 triolet", "1/32" }, 3);
@@ -933,6 +938,7 @@ gen::ReglagesRole PluginProcessor::reglagesRole() const noexcept
     r.ouverture = i (pNappeOuverture);
     r.rejeu = i (pNappeRejeu);
     r.place = i (pNappePlace);
+    r.reponseMax = reponseAvant.load() ? 8 : 4;
     r.quatreSons = i (pAccSons) == 1;
     r.avecBasse = pAccBasse->load() > 0.5f;
     r.arpVitesse = i (pArpVitesse);
@@ -1399,7 +1405,7 @@ void PluginProcessor::travailler()
     j.detail = reglagesVie();
     j.glide = pGlide->load() > 0.5f && (role == gen::Role::sub || role == gen::Role::basse || role == gen::Role::lead || role == gen::Role::contrechant);
     j.rarete = rg.rarete;
-    j.autres = role == gen::Role::earcandy ? autresDerniere.load() : (uint16_t) 0; // seulement l'ear candy en depend
+    j.autres = role == gen::Role::earcandy ? placesPrises() : (uint16_t) 0; // seulement l'ear candy en depend
 
     uint64_t contenu = cleHarmonie (harmonie);
     contenu = mel (contenu, cleIdee);
@@ -1465,9 +1471,19 @@ void PluginProcessor::travailler()
     const int relationClave = (int) pClaveRel->load();
     contenu = mel (contenu, relationClave);
     const uint32_t cycleAudio = cycleCourant.load();
+    // 0.13 : la nappe evite le lead. Hors de la cle : les notes du lead changent a chaque tour, elles ne doivent pas
+    // faire basculer la nappe en cours, seulement servir au tour suivant (relu pendant sa derniere mesure).
+    const bool eviteLead = role == gen::Role::pad && pNappeEvite->load() > 0.5f && ! ideeFixeActive;
+    contenu = mel (contenu, eviteLead);
+    if (eviteLead)
+        chercherMelodiques();
     const bool change = contenu != cleTable || ideeNeuve || rappel;
     static thread_local gen::Table calcul; // grosse table : pas sur la pile
-    if (change || cycleTablePubliee != cycleAudio + 1u)
+    const bool relire = eviteLead && ! change && ! (tableChange && versionJouee.load() != tablePubliee.version) && rafraichiPour != (int64_t) cycleAudio + 1
+                        && positionVue.load() >= tablePubliee.cycle - 4.0 && tablePubliee.cycle > 4.0;
+    if (relire)
+        rafraichiPour = (int64_t) cycleAudio + 1;
+    if (change || relire || cycleTablePubliee != cycleAudio + 1u)
     {
         const uint32_t pour = change ? cycleAudio : cycleAudio + 1u;
         gen::interpreter (idee, harmonie, j, pour, calcul);
@@ -1491,6 +1507,8 @@ void PluginProcessor::travailler()
             appliquerSource (calcul, pour, frappes[(size_t) k], relations[(size_t) k], doses[(size_t) k], k);
         if (seulementGamme)
             gen::rangerDansLaGamme (calcul, harmonie);
+        if (eviteLead)
+            eviterMelodie (calcul, pour);
         calcul.version = ++versionTable;
         {
             const juce::SpinLock::ScopedLockType l (verrouTable);
@@ -1626,6 +1644,131 @@ void PluginProcessor::publierScenes (bool forcer)
     scenesBoson->publier (instance, droz::boson::Source::orbiter, *m, ms);
 }
 
+void PluginProcessor::inscrireLive()
+{
+    const auto ms = maintenantMs();
+    if (ms < inscritMs + 1000 && ms >= inscritMs)
+        return;
+    inscritMs = ms;
+    droz::boson::v2::Identite id;
+    id.source = droz::boson::Source::orbiter;
+    const int role = juce::jlimit (0, gen::nbRoles - 1, (int) pRole->load());
+    id.role = (droz::boson::v2::Role) (role + 1); // meme ordre, « autre » en tete
+    const int bus = (int) pBus->load();
+    id.bus = (uint8_t) (bus <= 0 ? gen::busDefaut ((gen::Role) role) : bus - 1);
+    juce::String n;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouNomPiste);
+        n = nomPiste;
+    }
+    if (n.isEmpty())
+        n = apvts.getParameter ("role")->getCurrentValueAsText();
+    droz::boson::v2::detail::copierNom (id.nom, n.toRawUTF8());
+    live2->inscrire (instance, id, ms);
+}
+
+uint16_t PluginProcessor::placesPrises() const noexcept
+{
+    const uint16_t tout = autresDerniere.load();
+    int prises = 0;
+    for (int s = 0; s < 16; ++s)
+        prises += (tout >> s) & 1;
+    if (prises < 12)
+        return tout;
+    const auto fraiche = [&] (size_t k) { // un kick qui s'est tu ne garde pas sa place
+        return mesureAutres.load() - mesureSources[k].load() <= 1 ? (int) sourcesDerniere[k].load() : 0;
+    };
+    // Un shaker ou un arpege en doubles croches occupe tout : l'ear candy se tairait tout le temps. On ne laisse alors
+    // la place qu'au kick et a la snare.
+    const uint16_t frappes = (uint16_t) (fraiche (0) | fraiche (1));
+    return frappes == 0xffffu ? (uint16_t) 0 : frappes;
+}
+
+void PluginProcessor::noterMelodie (int hauteur, double positionNoires) noexcept
+{
+    if (hauteur <= 0 || hauteur > 127 || ! (positionNoires >= 0.0))
+        return;
+    const auto pas = (uint64_t) std::floor (positionNoires * 4.0 + 0.25) & 0xfffffull;
+    auto& c = (*melodie)[(size_t) (pas % nbCasesMelodie)];
+    uint64_t v = c.load (std::memory_order_relaxed);
+    const uint64_t entete = (pas << 43) | ((uint64_t) passageMelodie << 35);
+    if ((v >> 35) != (entete >> 35) || v == 0)
+        v = entete;
+    for (int k = 0; k < 5; ++k)
+    {
+        const auto h = (int) ((v >> (7 * k)) & 0x7f);
+        if (h == hauteur)
+            return;
+        if (h == 0)
+        {
+            c.store (v | ((uint64_t) hauteur << (7 * k)), std::memory_order_relaxed);
+            return;
+        }
+    }
+}
+
+void PluginProcessor::chercherMelodiques() noexcept
+{
+    using R = droz::boson::v2::Role;
+    std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues;
+    const int nb = live2->lister (vues, maintenantMs());
+    size_t n = 0;
+    for (int k = 0; k < nb && n < melodiques.size(); ++k)
+    {
+        const auto& v = vues[(size_t) k];
+        const bool chante = v.id.role == R::lead || v.id.role == R::contrechant || v.id.role == R::arpege || v.id.role == R::acid;
+        if (chante && v.instance != (instance & 0xffffffffffffull))
+            melodiques[n++] = (uint32_t) (v.instance & 0xffffffull);
+    }
+    for (; n < melodiques.size(); ++n)
+        melodiques[n] = 0;
+}
+
+void PluginProcessor::eviterMelodie (gen::Table& t, uint32_t cycle) const noexcept
+{
+    // Une note tenue a un demi-ton d'une note du lead (a la meme place, au tour d'avant) monte ou descend d'une octave.
+    if (t.cycle <= 0.0)
+        return;
+    const auto parTour = (int64_t) std::llround (t.cycle * 4.0);
+    const auto frotte = [&] (int h, double debut, double fin) {
+        const auto a = (int64_t) std::floor (debut * 4.0 + 0.25);
+        const auto b = std::max (a + 1, (int64_t) std::ceil (fin * 4.0 - 0.25));
+        for (int64_t s = a; s < b; ++s)
+            for (int tour = 0; tour < 3; ++tour)
+            {
+                const int64_t pas = (int64_t) cycle * parTour + s - tour * parTour;
+                if (pas < 0)
+                    break;
+                const uint64_t v = (*melodie)[(size_t) (pas % nbCasesMelodie)].load (std::memory_order_relaxed);
+                if (v == 0 || (v >> 43) != ((uint64_t) pas & 0xfffffull))
+                    continue; // rien a cette place a ce tour : on regarde le tour d'avant
+                for (int k = 0; k < 5; ++k)
+                    if (const int m = (int) ((v >> (7 * k)) & 0x7f); m != 0 && std::abs (m - h) == 1)
+                        return true;
+                break;
+            }
+        return false;
+    };
+    for (int i = 0; i < t.nb; ++i)
+    {
+        auto& n = t.notes[(size_t) i];
+        if (n.fixe != 0 || n.hauteur < 0 || ! frotte (n.hauteur, n.debut, n.fin))
+            continue;
+        for (const int d : { -12, 12 })
+        {
+            const int h = n.hauteur + d;
+            bool libre = h >= 36 && h <= 96 && ! frotte (h, n.debut, n.fin);
+            for (int k = 0; libre && k < t.nb; ++k)
+                libre = k == i || t.notes[(size_t) k].hauteur != h || t.notes[(size_t) k].fin <= n.debut || t.notes[(size_t) k].debut >= n.fin;
+            if (libre)
+            {
+                n.hauteur = (int16_t) h;
+                break;
+            }
+        }
+    }
+}
+
 void PluginProcessor::poserNomPiste()
 {
     juce::String n;
@@ -1720,6 +1863,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 for (int o = 0; o < 2; ++o)
                     if (qui != 0 && qui == orbiterSuivi[(size_t) o].load (std::memory_order_relaxed))
                         noterFrappe (3 + o, ev.positionNoires);
+                for (const auto& m : melodiques) // 0.13 : ce que la nappe evite
+                    if (qui != 0 && qui == m.load (std::memory_order_relaxed))
+                    {
+                        noterMelodie (ev.note, ev.positionNoires);
+                        break;
+                    }
             }
             else if (ev.type == bo::TypeEvenement::presence && ev.source == bo::Source::orbiter)
             {
@@ -1849,6 +1998,14 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         dernierCanal = canal;
     }
 
+    // 0.13 : panneau Pistes de Cosmogony (couper, solo, figer, regenerer)
+    pilotage.lire (*live2, instance, ! ignorerMacros.load() && boson.meneurVivant (maintenantMs()), maintenantMs());
+    if (pilotage.regenerer)
+        gestes.fetch_or (1u << (int) Geste::regenerer);
+    if (pilotage.muette && ! etaitMuette)
+        toutCouper (0);
+    etaitMuette = pilotage.muette;
+
     if (! (attente && attentePc) && ! rappelEnCours.load())
         envoyerPc (sortie, 0, canal, false);
 
@@ -1866,7 +2023,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (! lecture)
     {
         if (jouait)
+        {
             toutCouper (0);
+            ++passageMelodie;
+        }
         jouait = false;
         dernierPpq = -1.0;
         jouerCourbes (0, 0.0, false);
@@ -1887,11 +2047,14 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const double noiresParEch = bpm / 60.0 / sr;
         const double fin = ppq + n * noiresParEch;
         if (dernierPpq >= 0.0 && std::abs (ppq - dernierPpq) > 1.0e-3)
+        {
             toutCouper (0); // saut, boucle
+            ++passageMelodie;
+        }
         const auto echantillon = [&] (double t) { return juce::jlimit (0, n - 1, (int) std::floor ((t - ppq) / noiresParEch)); };
 
         // Freeze : la lecture boucle sur 1 a 4 mesures, la timeline continue derriere
-        const bool gel = pFreeze->load() > 0.5f;
+        const bool gel = pFreeze->load() > 0.5f || pilotage.p.figee != 0;
         if (gel && freezeDebut < 0.0)
             freezeDebut = std::floor (ppq / 4.0) * 4.0;
         if (! gel && freezeDebut >= 0.0)
@@ -1912,7 +2075,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (no.ccB >= 0 && numB > 0)
                 sortie.addEvent (juce::MidiMessage::controllerEvent (canal, numB, no.ccB), s);
             const int h = no.hauteur;
-            if (h < 0 || h > 127)
+            if (h < 0 || h > 127 || pilotage.muette)
                 return;
             auto& x = actives[(size_t) h];
             if (x.note >= 0)
@@ -2126,6 +2289,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("orb2_piste", pisteSuivie (1), nullptr);
     state.setProperty ("graine_grille", juce::String::toHexString ((juce::int64) graineGrille.load()), nullptr);
     state.setProperty ("piano_gamme", pianoGamme.load(), nullptr);
+    state.setProperty ("reponse_8", reponseAvant.load(), nullptr);
     {
         // 21/12 : la grille imposee (bibliotheque ou retouchee a la main) revient avec le projet
         const juce::ScopedLock li (verrouIdee);
@@ -2232,6 +2396,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (gg.isNotEmpty())
         graineGrille = (uint64_t) gg.getHexValue64();
     pianoGamme = static_cast<bool> (state.getProperty ("piano_gamme", true));
+    reponseAvant = static_cast<bool> (state.getProperty ("reponse_8", true)); // 0.13 : absent = projet d'avant
     suivrePiste (0, state.getProperty ("orb1_piste", "").toString());
     suivrePiste (1, state.getProperty ("orb2_piste", "").toString());
     {
@@ -2298,7 +2463,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
     state.removeChild (state.getChildWithName ("PATTERNS"), nullptr);
     const auto phraseJouee = state.getProperty ("phrase_jouee", juce::String()).toString();
+    // 0.13 : un projet d'avant garde sa nappe telle quelle (le reglage est allume seulement sur les nouvelles pistes)
+    const bool avantEvite = ! state.getChildWithProperty ("id", "nappe_evite").isValid();
     apvts.replaceState (state);
+    if (avantEvite)
+        if (auto* evite = apvts.getParameter ("nappe_evite"))
+            evite->setValueNotifyingHost (0.0f);
     // La partie editee se pose APRES les reglages : l'atelier (autre fil) la prend avec la cle des reglages du projet.
     // Posee avant, il pouvait la prendre avec les anciens reglages, puis la lacher au changement de cle (vu sous Windows).
     if (phraseJouee.isNotEmpty())

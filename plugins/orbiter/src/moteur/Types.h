@@ -92,6 +92,7 @@ struct ReglagesRole
     // Contrechant
     int contrePlace = 0;      // 0 dessous, 1 dessus
     float contreContraire = 0.6f;
+    int reponseMax = 4;       // jeu Reponse, phrase « la grille » : mesures au plus (8 dans un projet d'avant la 0.13)
     // Acid (0.5)
     float acidSilences = 0.5f; // 0 roule, 0,5 comme le corpus, 1 plein de trous
     float acidSlides = 0.5f;

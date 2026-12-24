@@ -547,7 +547,7 @@ int main()
                                       { "tiroir-vie", 1, false, 1, false }, { "tiroir-grille", 4, false, 2, true },
                                       { "05-acid", 8, false, 0, false }, { "05-percs", 9, true, 0, false },
                                       { "05-earcandy", 10, false, 0, false }, { "05-transitions", 11, true, 0, false },
-                                      { "10-avance", 1, false, 3, false } };
+                                      { "10-avance", 1, false, 3, false }, { "13-pad-avance", 3, false, 3, false } };
         for (const auto& vu : vues)
         {
             auto tas_a = std::make_unique<PluginProcessor>(); // sur le tas : 300 Ko, pile de 1 Mo sous Windows
@@ -974,6 +974,14 @@ int main()
         std::vector<droz::boson::Accord> g2;
         verifier (relue && droz::biblio::lireHarmonie (relue->contenu, g2) && g2.size() == 3 && g2[2].duree == 32,
                   "harmonie : la grille d'Orbiter se range");
+        // Grille rangee par Cosmogony 0.8 (durees en ticks, 48 par mesure) : une mesure reste une mesure
+        h.plugin = "cosmogony";
+        h.contenu = "pas=1,0,0,0,48,0;6,0,0,0,48,0;4,0,0,0,96,0\n";
+        orbiter_presets::charger (a, h);
+        a.composerMaintenant();
+        a.composerMaintenant();
+        a.lireVue (*va);
+        verifier (va->harmonie.nbCases == 3 && std::abs (va->harmonie.cycle - 16.0) < 1.0e-6, "harmonie : une grille de Cosmogony garde ses durees");
         a.demander (PluginProcessor::Geste::grille);
         a.composerMaintenant();
         a.composerMaintenant();
@@ -1260,6 +1268,171 @@ int main()
         pa->getStateInformation (mb);
         pb->setStateInformation (mb.getData(), (int) mb.getSize());
         verifier (pb->phraseDessinee.load() && std::abs (pb->phraseMain[40].load() - 40.0f / 63.0f) < 0.01f, "courbe de phrase : la courbe dessinee est gardee dans le projet");
+    }
+
+    // 0.13 : Reponse, ear candy derriere un shaker, nappe qui evite le lead, piste coupee depuis Cosmogony
+    {
+        int mini = 99;
+        for (uint64_t g = 1; g <= 12; ++g)
+        {
+            gen::Demande d;
+            d.role = gen::Role::contrechant;
+            d.jeu = 2;
+            d.graine = g;
+            droz::boson::Etat e;
+            e.nbPas = 8;
+            for (int k = 0; k < 8; ++k)
+                e.grille[(size_t) k].degre = (int8_t) (k % 2 == 0 ? 1 : 5);
+            d.harmonie = gen::harmonieDe (e, nullptr);
+            const auto idee = gen::composer (gen::base(), d);
+            int demies = 0; // bit 0 : des notes dans les 4 premieres mesures, bit 1 : dans les 4 dernieres
+            for (const auto& n : idee.notes)
+                demies |= n.debut < 16.0 - 1.0e-6 ? 1 : 2;
+            mini = std::min (mini, (demies & 1) + (demies >> 1));
+        }
+        verifier (mini == 2, "contrechant Reponse : repond dans chaque moitie d'une grille de 8 mesures (12 graines)");
+    }
+    {
+        droz::boson::Lien lien;
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        a.prepareToPlay (48000.0, 256);
+        juce::AudioBuffer<float> buf (2, 256);
+        juce::MidiBuffer midi;
+        for (int m = 100; m < 103; ++m)
+        {
+            for (int s = 0; s < 16; ++s)
+                lien.envoyer (droz::boson::noteJouee (droz::boson::Source::drumSequencer, 0x777777ull, 70, 90, m * 4.0 + s * 0.25));
+            for (int s = 0; s < 16; s += 4)
+            {
+                droz::boson::Evenement k;
+                k.type = droz::boson::TypeEvenement::frappe;
+                k.source = droz::boson::Source::drumSequencer;
+                k.note = 36;
+                k.valeur = 100;
+                k.positionNoires = m * 4.0 + s * 0.25;
+                lien.envoyer (k);
+            }
+            midi.clear();
+            a.processBlock (buf, midi);
+        }
+        verifier (a.placesPrises() == 0x1111, "ear candy : derriere un shaker en doubles croches, seul le kick garde sa place");
+
+        // Nappe : do 60 tenu sur 4 temps ; le lead a joue si 59 sur le 3e temps du tour d'avant
+        auto t = std::make_unique<gen::Table>();
+        t->cycle = 16.0;
+        t->nb = 2;
+        t->notes[0].debut = 0.0; t->notes[0].fin = 4.0; t->notes[0].hauteur = 60; t->notes[0].force = 90;
+        t->notes[1].debut = 4.0; t->notes[1].fin = 8.0; t->notes[1].hauteur = 60; t->notes[1].force = 90;
+        a.noterMelodie (59, 4 * 16.0 + 2.0);
+        a.eviterMelodie (*t, 5);
+        verifier (t->notes[0].hauteur == 48 && t->notes[1].hauteur == 60, "nappe : la note a un demi-ton du lead change d'octave, pas les autres");
+        t->notes[0].hauteur = 60;
+        a.eviterMelodie (*t, 40);
+        verifier (t->notes[0].hauteur == 60, "nappe : un lead d'il y a longtemps ne compte plus");
+
+        // Un projet d'avant la 0.13 garde sa nappe telle quelle
+        juce::MemoryBlock mb;
+        a.getStateInformation (mb);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        if (auto* x = xml->getChildByAttribute ("id", "nappe_evite"))
+            xml->removeChildElement (x, true);
+        xml->removeAttribute ("reponse_8");
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+        auto pb = std::make_unique<PluginProcessor>();
+        verifier (pb->apvts.getRawParameterValue ("nappe_evite")->load() > 0.5f, "nappe : Evite le lead allume sur une piste neuve");
+        const auto rangee = [&] { // l'etat garde le choix : reponse_8 vrai dans un projet d'avant, faux sinon
+            juce::MemoryBlock m2;
+            pb->getStateInformation (m2);
+            return juce::AudioProcessor::getXmlFromBinary (m2.getData(), (int) m2.getSize())->getBoolAttribute ("reponse_8");
+        };
+        const bool neuve = rangee();
+        pb->setStateInformation (vieux.getData(), (int) vieux.getSize());
+        verifier (! neuve && rangee(), "contrechant Reponse : phrases de 4 mesures sur une piste neuve, de 8 dans un projet d'avant");
+        verifier (pb->apvts.getRawParameterValue ("nappe_evite")->load() < 0.5f, "nappe : Evite le lead eteint dans un projet d'avant");
+        pb->setStateInformation (mb.getData(), (int) mb.getSize());
+        verifier (pb->apvts.getRawParameterValue ("nappe_evite")->load() > 0.5f, "nappe : le reglage est garde dans le projet");
+        a.releaseResources();
+    }
+    {
+        namespace v2 = droz::boson::v2;
+        struct Tete final : juce::AudioPlayHead
+        {
+            double ppq = 0.0;
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo p;
+                p.setIsPlaying (true);
+                p.setPpqPosition (ppq);
+                p.setBpm (120.0);
+                return p;
+            }
+        } tete;
+        const auto ms = [] { return (uint64_t) juce::Time::getMillisecondCounter() + 1; };
+        const uint64_t cosmogony = 0xC05A07ull;
+        droz::boson::Lien lien;
+        auto live = std::make_unique<v2::Live>();
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        regler (a, "role", 3.0f); // pad : des notes tenues
+        a.prepareToPlay (48000.0, 512);
+        a.setPlayHead (&tete);
+        juce::AudioProcessor::TrackProperties tp;
+        tp.name = "Pad des Bois";
+        a.updateTrackProperties (tp);
+        std::array<v2::VuePiste, v2::maxPistes> vues;
+        uint64_t moi = 0;
+        for (int essai = 0; essai < 40 && moi == 0; ++essai) // l'atelier inscrit chaque seconde
+        {
+            juce::Thread::sleep (50);
+            for (int i = 0, nb = live->lister (vues, ms()); i < nb; ++i)
+                if (juce::String::fromUTF8 (vues[(size_t) i].id.nom) == "Pad des Bois" && vues[(size_t) i].id.role == v2::Role::pad)
+                    moi = vues[(size_t) i].instance;
+        }
+        verifier (moi != 0, "Pistes : Orbiter inscrit sous le nom de sa piste, avec son role");
+        if (lien.devenirMeneur (cosmogony, ms()))
+        {
+            droz::boson::Etat e;
+            e.lecture = 1;
+            lien.publier (e);
+            a.composerMaintenant();
+            int ons = 0, offs = 0, tenues = 0;
+            juce::AudioBuffer<float> buf (2, 512);
+            juce::MidiBuffer midi;
+            const auto jouer = [&] {
+                ons = offs = 0;
+                lien.devenirMeneur (cosmogony, ms());
+                a.composerMaintenant();
+                for (int i = 0; i < 800; ++i)
+                {
+                    midi.clear();
+                    a.processBlock (buf, midi);
+                    for (const auto m : midi)
+                    {
+                        ons += m.getMessage().isNoteOn() ? 1 : 0;
+                        offs += m.getMessage().isNoteOff() ? 1 : 0;
+                    }
+                    tete.ppq += 512.0 / 48000.0 * 2.0;
+                }
+                tenues += ons - offs;
+            };
+            jouer();
+            const int avant = ons;
+            v2::Pilotage pl;
+            pl.coupee = 1;
+            live->piloter (moi, pl);
+            jouer();
+            verifier (avant > 0 && ons == 0 && tenues == 0, "Pistes : Orbiter coupe se tait et relache ses notes");
+            live->piloter (moi, {});
+            jouer();
+            verifier (ons > 0, "Pistes : Orbiter remis rejoue");
+            lien.quitterMeneur (cosmogony);
+        }
+        else
+            std::printf ("  (un autre Cosmogony mene sur cette machine : test sauté)\n");
+        a.setPlayHead (nullptr);
+        a.releaseResources();
     }
 
     std::printf (echecs == 0 ? "Tout passe.\n" : "%d echec(s).\n", echecs);

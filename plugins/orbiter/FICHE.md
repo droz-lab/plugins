@@ -47,7 +47,8 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
     jamais un motif rejoué ; accents (vélocité + CC timbre à 110), slides (la note se lie à la suivante), octaves.
   - Percs synthé (bus 4) : deux couches euclidiennes ou des cellules A A B A, qui évitent les temps (kick, caisse claire)
     et le kick réel du Drum Sequencer ; chaque coup envoie un CC de bruit (timbre) et un CC de longueur.
-  - Ear candy FX (bus 8) : des objets rares (gouttes, bulle, grain, cloche, glitch), notes et rafales de CC, posés dans
+  - Ear candy FX (bus 8) (0.13 : quand un shaker ou un arpège remplit la mesure, il laisse la place au kick et à la snare
+    seulement, au lieu de se taire) : des objets rares (gouttes, bulle, grain, cloche, glitch), notes et rafales de CC, posés dans
     les trous des autres pistes (notes des autres Orbiter et frappes du DS lues par Boson) ; la Rareté règle leur chance
     de jouer à chaque tour, un objet dont la place est prise se tait en entier.
   - Transitions (bus 8) : la voix FX de Compost (frappes 36 à 41 d'un Drum Rack : impact, coup inverse, roulement,
@@ -59,7 +60,8 @@ live seul ou avec des musiciens, de l'ambient à la tech, sans jamais être ennu
   Program Change et CC de sélecteur à la bascule d'une mémoire (Analog Lab V : Bank MSB = playlist, Bank LSB = song,
   Program = preset ; Vital : CC vers un sélecteur d'instruments de Bitwig).
 - Sortie audio : stéréo, silencieuse sauf Écoute (petite synthèse d'esquisse, saturation douce tanh).
-- Boson en retour : présence (Qui écoute), nom de la piste (zone Pistes).
+- Boson en retour : présence (Qui écoute), nom de la piste (zone Pistes). Depuis la 0.13, inscrit au panneau Pistes de
+  Cosmogony (nom, rôle, bus) : couper, solo, figer et régénérer agissent sur Orbiter. Sans Cosmogony, rien n'est imposé.
 - Lien Biocycles (0.5) : un Biocycles posé sur la même piste de l'hôte (même nom de piste) se lie tout seul. Orbiter
   lui donne, par la zone partagée Liens (libs/droz_live liens.h), l'énergie qu'il joue, la longueur de sa grille et
   ses drops (phase et position de l'impact). Lié : bouton « Biocycles lié » dans l'en-tête, l'onglet Courbes se
@@ -166,11 +168,11 @@ l'onglet Interactions) (« Selon le jeu » garde ce que le jeu pose) :
 - Sub : `subdivision` (Selon le jeu, Noires, Croches, Doubles croches, Triolets), `glide`, `kick`
 - Basse : `subdivision`, `approche` (Selon le jeu, Aucune, Diatonique, Chromatique), `glide`, `kick`
 - Drone : `nappe_voix` (Selon le jeu, 3 à 6), `nappe_ouverture` (Serrée, Ouverte, Large), `nappe_place` (Autour, Dessus)
-- Pad : `nappe_voix`, `nappe_ouverture`, `nappe_rejeu` (Tenue, Par accord, Par mesure), `nappe_place`
+- Pad : `nappe_voix`, `nappe_ouverture`, `nappe_rejeu` (Tenue, Par accord, Par mesure), `nappe_place`, `nappe_evite` (0.13, « Évite le lead », allumé ; éteint dans un projet d'avant : une note tenue à un demi-ton d'une note d'un autre Orbiter lead, contrechant, arpège ou acid change d'octave au tour suivant)
 - Accords : `acc_sons` (3 sons, 4 sons), `acc_basse` (garder la voix grave)
 - Arpège : `arp_vitesse` (1/4 à 1/32, triolets ; 1/16), `arp_octaves` (1-4, 2), `arp_gate` (10-150 %, 80), `arp_redemarrage` (Accord, Mesure, Continu, Proche)
 - Lead : `mel_forme` (Selon le jeu, Égale, AB, AABA, ABAC, Période, Sentence, Mélangée), `mel_phrase` (La grille, 1, 2, 4, 8 mesures), `mel_ambitus` (11-24, 12), `mel_ornements` (20 %), `mel_passage` (30 %), `mel_liees`, `glide`
-- Contrechant : `contre_place` (Dessous, Dessus), `contre_contraire` (60 %), `mel_forme`, `mel_ambitus`, `mel_ornements`, `glide`
+- Contrechant : `contre_place` (Dessous, Dessus), `contre_contraire` (60 %), `mel_forme`, `mel_phrase` (0.13 ; « La grille » = 4 mesures au plus pour le jeu Réponse, 8 dans un projet d'avant), `mel_ambitus`, `mel_ornements`, `glide`
 - Acid (0.5, corpus agrandi en 0.6.1) : jeux = familles du corpus de 188 motifs (Tout le corpus, Classique, Roulant,
   Minimal, Squelch, Mélodique, Hypnotique, Acid techno, Acid trance, Dub acid, Psy, Electro), avec les règles d'une bonne
   ligne (cellule qui revient, 3-4 accents en contretemps hors des temps du kick, slides audibles, une octave environ) ;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <droz/boson2.h>
 #include <droz/boson.h>
 #include <droz/pistes.h>
 #include <droz/scenes.h>
@@ -52,6 +53,7 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void updateTrackProperties (const TrackProperties&) override; // nom de piste -> Qui ecoute de Cosmogony
     void poserNomPiste();
+    void inscrireLive(); // 0.13 : liste des pistes de Cosmogony (Boson v2), chaque seconde
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
@@ -223,7 +225,29 @@ private:
     // Ear candy (0.5) : les doubles-croches ou les autres pistes ont attaque (notes des autres Orbiter, frappes du DS)
     std::atomic<uint16_t> autresMesure { 0 };
     std::atomic<uint16_t> autresDerniere { 0 };
-    int64_t mesureAutres = -1;   // fil audio
+    std::atomic<int64_t> mesureAutres { -1 }; // ecrit par le fil audio
+
+    // 0.13 Nappe : evite le lead. Les notes des autres Orbiter melodiques, une case par double croche absolue
+    // (20 bits de position, 8 bits de passage, 5 hauteurs de 7 bits), ecrites par le fil audio, lues par l'atelier.
+public:
+    uint16_t placesPrises() const noexcept; // ce que l'ear candy evite (0.13)
+    static constexpr int nbCasesMelodie = 1024; // 64 mesures
+    void noterMelodie (int hauteur, double positionNoires) noexcept;
+    void eviterMelodie (gen::Table& t, uint32_t cycle) const noexcept;
+private:
+    std::unique_ptr<std::array<std::atomic<uint64_t>, nbCasesMelodie>> melodie = std::make_unique<std::array<std::atomic<uint64_t>, nbCasesMelodie>>();
+    std::array<std::atomic<uint32_t>, 16> melodiques {}; // instances 24 bits des Orbiter lead, contrechant, arpege, acid
+    uint8_t passageMelodie = 0; // fil audio : avance a chaque arret, saut ou boucle (les notes d'avant sont remplacees)
+    void chercherMelodiques() noexcept;
+    std::atomic<float>* pNappeEvite = nullptr;
+    int64_t rafraichiPour = -1; // atelier : tour deja relu avec les dernieres notes
+
+    // 0.13 : panneau Pistes de Cosmogony (couper, solo, figer, regenerer)
+    std::unique_ptr<droz::boson::v2::Live> live2 = std::make_unique<droz::boson::v2::Live>();
+    droz::boson::v2::SuiviPilotage pilotage; // fil audio
+    bool etaitMuette = false;
+    uint64_t inscritMs = 0; // atelier
+    std::atomic<bool> reponseAvant { false }; // projet d'avant la 0.13 : le contrechant Reponse garde ses phrases de 8 mesures
 
     // 0.10 Nouvel ecran : apercus (vignettes) des jeux du role et des idees passees (bande « Avant »)
 public:

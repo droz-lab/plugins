@@ -23,7 +23,7 @@ inline constexpr const char* formatKit = "orbiter-kit-1";
 
 inline std::vector<const char*> idsRole()
 {
-    return { "role", "subdivision", "approche", "glide", "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place", "acc_sons",
+    return { "role", "subdivision", "approche", "glide", "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place", "nappe_evite", "acc_sons",
              "acc_basse", "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage", "mel_forme", "mel_phrase", "mel_ambitus",
              "mel_ornements", "mel_passage", "mel_liees", "contre_place", "contre_contraire" };
 }
@@ -230,7 +230,7 @@ inline juce::String charger (PluginProcessor& proc, const bi::Preset& p)
     if (p.format == bi::format::harmonie)
     {
         std::vector<droz::boson::Accord> g;
-        if (! bi::lireHarmonie (p.contenu, g) || ! proc.chargerGrille (g))
+        if (! bi::lireHarmoniePreset (p, g) || ! proc.chargerGrille (g))
             return juce::String::fromUTF8 ("Grille illisible : rien n'a changé.");
         return juce::String::fromUTF8 ("Grille d'Orbiter : ") + nom + juce::String::fromUTF8 (" (Générer revient au générateur)");
     }
