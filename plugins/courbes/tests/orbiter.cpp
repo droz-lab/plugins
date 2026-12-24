@@ -67,6 +67,7 @@ int main()
         c->vuMeneurMs.store (ms());
         PluginProcessor p; Tete t; p.setPlayHead (&t); p.prepareToPlay (48000.0, 512);
         juce::AudioProcessor::TrackProperties tp; tp.name = nom; p.updateTrackProperties (tp);
+        p.suitOrbiter = true; // eteint par defaut depuis la 0.14.2
         p.chercherOrbiter();
         auto* r = p.apvts.getParameter ("evol_rythme");
         r->setValueNotifyingHost (1.0f);
