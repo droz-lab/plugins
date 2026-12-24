@@ -539,7 +539,8 @@ private:
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
 
     // Barre du haut
-    cosmoui::Cases quantif;
+    juce::ComboBox quantif; // 24/12 (Zomban) : un menu dans les parametres generaux
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> quantifA;
     Bouton liveB, ecoutentB, pistesB, journalB, annulerToutB, refaireB, reglagesB, grilleSeuleB, aideB;
     bool grilleSeule = false; // scenes et cadres du bas replies : la grille vivante prend toute la fenetre
     void menuReglages();

@@ -2920,7 +2920,6 @@ void ListePrises::mouseUp (const juce::MouseEvent& e)
 //==============================================================================
 Contenu::Contenu (PluginProcessor& p)
     : processor (p),
-      quantif (p, "quantification", { fr ("Immédiat"), "Temps", "Mesure", "Fin de grille", "Cycle" }, 0, false),
       intensite (p, "intensite", { "1", "2", "3", "4", "5" }, 1, true),
       padEnergie (p, "densite", "energie", "Densité", "Énergie"),
       padForme (p, "complexite", "symetrie", "Complexité", "Asymétrie"),
@@ -2952,6 +2951,8 @@ Contenu::Contenu (PluginProcessor& p)
     };
 
     // --- Barre du haut ---
+    quantif.addItemList ({ fr ("Immédiat"), "Temps", "Mesure", "Fin de grille", "Cycle" }, 1);
+    quantifA = std::make_unique<CA> (apvts, "quantification", quantif);
     quantif.setTooltip (fr ("Quand un ordre armé tombe (tonalité, partie, scène) : tout de suite, au temps, à la mesure, en fin de grille ou de cycle (8 mesures)."));
     ajouter (quantif);
     ecoutentB.setButtonText (fr ("Qui écoute · 0"));
@@ -4331,7 +4332,7 @@ void Contenu::montrerAide()
         basculerGrilleSeule();
     auto& e = calqueAide.etapes;
     e.clear();
-    e.push_back ({ { 16, 50, 590, 40 }, fr ("Quantification : quand tombe ce que tu demandes (tonalité, grille, scène, partie). Immédiat, au temps, à la mesure, "
+    e.push_back ({ { 16 + 618, 92 + 26, 256, 32 }, fr ("Quantification : quand tombe ce que tu demandes (tonalité, grille, scène, partie). Immédiat, au temps, à la mesure, "
                                             "à la fin de la grille ou du cycle.") });
     e.push_back ({ { 630, 50, 640, 40 }, fr ("Live (dossier et Galaxy), Pistes (tout ce qui est relié, et les réglages de chaque piste), Journal "
                                              "(le déroulé du live), flèches Défaire / Refaire (appui long : l'historique), engrenage (taille, grille seule, styles forcés).") });
@@ -4515,7 +4516,7 @@ void Contenu::paint (juce::Graphics& g)
     g.fillAll (colours::background);
     auto area = droz::ui::drawHeader (g, getLocalBounds(), "Cosmogony", JucePlugin_VersionString);
     droz::ui::drawFooter (g, area, etat);
-    legende (g, "Quantification", 16, 56, 120);
+    legende (g, "Surprise", 472, 56, 60);
 
     // En-tete : parametres generaux (repliable)
     const auto ze = zoneEntete();
@@ -4524,10 +4525,11 @@ void Contenu::paint (juce::Graphics& g)
     {
         legende (g, "Fondamentale", ze.getX() + 12, ze.getY() + 30, 96);
         legende (g, "Gamme", ze.getX() + 212, ze.getY() + 30, 50);
-        legende (g, "Transpo.", ze.getX() + 494, ze.getY() + 30, 66);
+        legende (g, "Transpo.", ze.getX() + 464, ze.getY() + 30, 66);
+        legende (g, "Quantif.", ze.getX() + 622, ze.getY() + 30, 90);
         g.setColour (colours::text);
         g.setFont (droz::ui::caps (10.0f));
-        g.drawText (juce::String (tempoS.getValue(), 1), ze.getX() + 944, ze.getY() + 30, 48, metrics::row, juce::Justification::centredLeft);
+        g.drawText (juce::String (tempoS.getValue(), 1), ze.getX() + 1080, ze.getY() + 30, 44, metrics::row, juce::Justification::centredLeft);
         legende (g, "Groove", ze.getX() + 12, ze.getY() + 60, 64);
         legende (g, "swing", ze.getX() + 210, ze.getY() + 60, 46);
         legende (g, "humain", ze.getX() + 396, ze.getY() + 60, 54);
@@ -4573,7 +4575,6 @@ void Contenu::paint (juce::Graphics& g)
 
     const auto zg = zoneGrille();
     cadre (g, zg, "Grille vivante");
-    legende (g, "Surprise", zg.getX() + 674, zg.getY() + 28, 60);
     if (grilleSeule)
         return; // scenes et cadres du bas replies
 
@@ -4599,7 +4600,6 @@ void Contenu::paint (juce::Graphics& g)
 void Contenu::resized()
 {
     const int r = metrics::row;
-    quantif.setBounds (130, 54, 440, 28);
     liveB.setBounds (636, 56, 140, r);
     ecoutentB.setVisible (false); // 0.7 : « Qui ecoute » est dans le panneau Pistes
     pistesB.setBounds (784, 56, 170, r);
@@ -4609,22 +4609,23 @@ void Contenu::resized()
     refaireB.setBounds (1156, 56, 48, r);
     reglagesB.setBounds (1216, 56, 48, r);
     voyant.setBounds (W - 16 - 60 - 52, 8, 48, 28);
-    infos[7].setBounds (578, 58, 20, 20);
 
     // En-tete (le Socle) : les controles se cachent quand il est replie
     const auto ze = zoneEntete();
     replierB.setBounds (ze.getRight() - 62, ze.getY() + 4, 26, 20);
-    for (auto* c : std::initializer_list<juce::Component*> { &tonique, &mode, &transposition, &tempoB, &tempoS, &tempoRampe, &swing, &humain,
+    for (auto* c : std::initializer_list<juce::Component*> { &tonique, &mode, &transposition, &quantif, &tempoB, &tempoS, &tempoRampe, &swing, &humain,
                                                              &groove, &styleGeneral, &claveMorceau })
         c->setVisible (generauxOuverts);
     styleDS.setVisible (false);          // 0.7 : forcer un style pour le DS / pour Compost = engrenage
     styleCompostLive.setVisible (false);
     tonique.setBounds (ze.getX() + 110, ze.getY() + 30, 90, r);
-    mode.setBounds (ze.getX() + 262, ze.getY() + 30, 220, r);
-    transposition.setBounds (ze.getX() + 560, ze.getY() + 30, 90, r);
-    tempoB.setBounds (ze.getX() + 662, ze.getY() + 30, 70, r);
-    tempoS.setBounds (ze.getX() + 738, ze.getY() + 30, 200, r);
-    tempoRampe.setBounds (ze.getX() + 1000, ze.getY() + 30, 236, r);
+    mode.setBounds (ze.getX() + 262, ze.getY() + 30, 190, r);
+    transposition.setBounds (ze.getX() + 530, ze.getY() + 30, 80, r);
+    quantif.setBounds (ze.getX() + 714, ze.getY() + 30, 130, r);
+    infos[7].setBounds (ze.getX() + 848, ze.getY() + 32, 20, 20);
+    tempoB.setBounds (ze.getX() + 878, ze.getY() + 30, 64, r);
+    tempoS.setBounds (ze.getX() + 946, ze.getY() + 30, 130, r);
+    tempoRampe.setBounds (ze.getX() + 1126, ze.getY() + 30, 110, r);
     groove.setBounds (ze.getX() + 80, ze.getY() + 60, 120, r);
     swing.setBounds (ze.getX() + 258, ze.getY() + 60, 130, r);
     humain.setBounds (ze.getX() + 452, ze.getY() + 60, 130, r);
@@ -4635,6 +4636,7 @@ void Contenu::resized()
 
     for (auto* c : composantsHorsGrille())
         c->setVisible (! grilleSeule);
+    infos[7].setVisible (generauxOuverts); // aide de la quantification, dans les parametres generaux
 
     // Grille vivante : grilles, saisie, Choisir // Generer // mesures / 7e / surprise, puis la grille et la vue du live
     const auto zg = zoneGrille();
@@ -4647,11 +4649,12 @@ void Contenu::resized()
     bandeOreille.setBounds (zg.getX() + 12, zg.getY() + 58, zg.getWidth() - 24, 22);
     grilleSeuleB.icone = grilleSeule ? Bouton::Icone::reduire : Bouton::Icone::agrandir;
     grilleSeuleB.setBounds (zg.getRight() - 62, zg.getY() + 4, 26, 20);
-    choisirB.setBounds (zg.getX() + 264, zg.getY() + 28, 86, r);
-    genererB.setBounds (zg.getX() + 356, zg.getY() + 28, 86, r);
-    nbMesures.setBounds (zg.getX() + 448, zg.getY() + 28, 112, r);
-    quatreSonsB.setBounds (zg.getX() + 566, zg.getY() + 28, 100, r);
-    surprise.setBounds (zg.getX() + 736, zg.getY() + 28, juce::jmin (zg.getWidth() - 760, 150), r);
+    // 24/12 (Zomban) : Choisir et Generer a gauche de la ligne du haut, comme la bibliotheque et le de du DS
+    choisirB.setBounds (16, 54, 110, 28);
+    genererB.setBounds (132, 54, 110, 28);
+    nbMesures.setBounds (250, 54, 112, 28);
+    quatreSonsB.setBounds (368, 54, 96, 28);
+    surprise.setBounds (536, 56, 90, r);
     const int yPas = zg.getY() + 58 + (bandeVisible ? 28 : 0);
     const int hPas = grilleSeule ? 104 : 52;
     pasGrille.setBounds (zg.getX() + 12, yPas, zg.getWidth() - 24, hPas);
