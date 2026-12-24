@@ -206,3 +206,10 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   notes en barres de hauteur ; BoutonIcone et dessinerPage de la PR commune 339 (fil DS, mêmes dessins partout ;
   le BoutonOutil local est retiré) ; gesteDeveloppement (1, 2, 3) dans le processeur, param energie_decalage.
   force_globale reste (identifiant gardé), rangé dans Avancé.
+- Réponse de Zomban au doc d'homogénéisation (24/12, « fonce et publie », projets tests seulement) : notes de commande
+  à la carte commune (ancienne carte : 48 Régénérer, 49 Muter, 50 Revenir, 51 Freeze, 53 Garder, 54/55 octave,
+  56-60 dés) ; quantif à 5 choix et freeze_longueur, état version 2 converti (test « etat 0.15 ») ; clics des mémoires
+  (CaseMemoire pour le clic droit) ; gestes dans l'ordre de Cosmogony puis Muter ; voyant de liaison dans l'en-tête.
+  Pas fait : « Suit Cosmogony » dans la quantif (Cosmogony ne publie pas la sienne dans Boson), Ctrl+Z après Alt+clic
+  sur une mémoire, page de droite qui défile, les contrôles communs (curseur, pad, case, aide) : ils viennent de la
+  pièce commune du fil d'homogénéisation.

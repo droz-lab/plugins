@@ -1312,6 +1312,36 @@ int main()
         verifier (pc->disposition.load() == -1, "fenetres : un projet neuf prend la disposition par defaut");
     }
 
+    // 0.16 Homogeneisation : notes de commande de la carte commune, et un projet d'avant converti
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        const auto val = [&] (const char* id) { auto* p = a.apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
+        a.appliquerNote (54);
+        verifier (val ("freeze") > 0.5f, "commandes : la note 54 allume Freeze");
+        a.appliquerNote (54);
+        a.appliquerNote (65);
+        verifier (std::abs (val ("octave") - 1.0f) < 0.1f, "commandes : la note 65 monte d'une octave");
+        a.appliquerNote (40);
+        verifier (a.caseChoisie.load() == 4, "commandes : la note 40 choisit la memoire 5");
+        // un etat 0.15 (version_etat 1) : quantif « Fin de grille » (2) et freeze sur 2 mesures
+        juce::MemoryBlock mb;
+        a.getStateInformation (mb);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        auto vt = juce::ValueTree::fromXml (*xml);
+        vt.setProperty ("version_etat", 1, nullptr);
+        vt.getChildWithProperty ("id", "quantif").setProperty ("value", 2, nullptr);
+        vt.getChildWithProperty ("id", "freeze_mesures").setProperty ("value", 2, nullptr);
+        vt.removeChild (vt.getChildWithProperty ("id", "freeze_longueur"), nullptr);
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*vt.createXml(), vieux);
+        auto pb = std::make_unique<PluginProcessor>();
+        pb->setStateInformation (vieux.getData(), (int) vieux.getSize());
+        const auto valB = [&] (const char* id) { auto* p = pb->apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
+        verifier (std::lround (valB ("quantif")) == 3, "etat 0.15 : Fin de grille reste Fin de grille");
+        verifier (std::lround (valB ("freeze_longueur")) == 4, "etat 0.15 : freeze 2 mesures reste 2 mesures");
+    }
+
     // 0.14 Force de toutes les notes : 50 % divise les forces par deux, 100 % les laisse
     {
         struct Tete final : juce::AudioPlayHead

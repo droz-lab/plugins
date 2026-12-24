@@ -184,7 +184,11 @@ private:
     struct Atelier;
     friend struct Atelier;
     void travailler();       // un tour de l'atelier
+
+public:
+    /** Une note de commande (canal des commandes), carte commune Droz ; publique pour les tests. */
     void appliquerNote (int note) noexcept;
+private:
 
     // Memoires (atelier et interface sous verrou ; le fil audio n'a que les bits "pleine" et les demandes)
     mutable juce::CriticalSection verrouMemoires;
@@ -367,7 +371,7 @@ private:
     // Des (demandes : bits groupe, bit 8 = grand)
     std::atomic<uint32_t> desDemandes { 0 };
     uint32_t compteurDes = 0;
-    uint32_t compteurGestes = 0; // 0.16 : fil de l'interface seulement
+    std::atomic<uint32_t> compteurGestes { 0 }; // 0.16 : interface ou atelier (notes 61-63)
     void appliquerDes (uint32_t demandes);
 
     // Parametres
@@ -416,6 +420,7 @@ private:
     std::atomic<uint32_t> mutation { 0 };
     std::vector<std::pair<uint64_t, uint32_t>> historique; // atelier seulement
     std::atomic<uint32_t> gestes { 0 };                    // bits : Geste demandes
+    std::atomic<uint32_t> gestesNotes { 0 };               // 0.16 : bits 1-3, Developper / Contraster / Depouiller par note
 
     // Boson
     droz::boson::Lien boson;

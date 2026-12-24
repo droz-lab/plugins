@@ -1231,7 +1231,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     galerie.surIdees = [this] (int j) { choixIdees.ouvrir (j); };
     choixIdees.surMessage = [this] (const juce::String& t) { direBiblio (t); };
     varier.setTooltip (fr ("Varier : tire au hasard ce que vise le menu à côté. Tout : une grande variation. Rythme, Hauteurs, Timbre, Vie : "
-                           "une petite dose (Maj-clic : grande). Nouvelle idée : une idée neuve (note 48). La bande « Avant » garde les idées d'avant."));
+                           "une petite dose (Maj-clic : grande). Nouvelle idée : une idée neuve (note 52). La bande « Avant » garde les idées d'avant."));
     cibleVarier.addItemList ({ "Tout", "Rythme", "Hauteurs", "Timbre", "Vie", fr ("Nouvelle idée") }, 1);
     cibleVarier.setSelectedId (1, juce::dontSendNotification);
     cibleVarier.setTooltip (fr ("Ce que Varier change."));
@@ -1335,16 +1335,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     for (int c = 0; c < PluginProcessor::nbCasesMemoire; ++c)
     {
         auto& b = cases[(size_t) c];
-        b.setTooltip (fr ("Clic : choisir cette case et la rappeler si elle est pleine (à la quantif). Cosmogony la rappelle au snapshot de la même case."));
-        b.onClick = [this, c]
-        {
-            processor.caseChoisie = c;
-            processor.rappeler (processor.galaxie.load() * PluginProcessor::nbCasesMemoire + c);
-            majCases();
-        };
+        // 0.16 (regle commune avec le DS, Cosmogony et Biocycles) : vide = ranger, pleine = rappeler, Maj = remplacer,
+        // Alt = vider, clic droit = menu
+        b.setTooltip (fr ("Case vide : clic = y ranger le jeu actuel. Case pleine : clic = la rappeler (à la quantif). Maj + clic : remplacer. "
+                          "Alt + clic : vider. Clic droit : menu. Note ") + juce::String (36 + c) + fr (" : la rappeler. Cosmogony la rappelle au snapshot de la même case."));
+        b.onClick = [this, c] { clicCase (c, juce::ModifierKeys::currentModifiers.withoutMouseButtons()); };
+        b.surMenu = [this, c] { clicCase (c, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier)); };
         addAndMakeVisible (b);
     }
-    garderIci.setTooltip (fr ("Range le jeu actuel (rôle, idée, vie, Program Change) dans la case choisie (note 53)."));
+    garderIci.setTooltip (fr ("Range le jeu actuel (rôle, idée, vie, Program Change) dans la case choisie (note 58)."));
     garderIci.onClick = [this] { processor.demander (PluginProcessor::Geste::garder); };
     effacer.setTooltip (fr ("Vide la case choisie."));
     effacer.onClick = [this]
@@ -1417,13 +1416,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     remplir (moteur, "moteur");
     remplir (style, "style");
     remplir (energieSource, "energie_source");
+    remplir (freezeLongueur, "freeze_longueur");
     remplir (quantif, "quantif");
     ajouterMenu (role, fr ("Le rôle joué : sub, basse, drone, pad, accords, arpège, lead, contrechant, acid, percs synthé, ear candy FX ou transitions."));
     ajouterMenu (jeu, fr ("La façon de jouer le rôle (les jeux de Compost)."));
     ajouterMenu (moteur, fr ("Compost : écrit d'après la grille. Markov : réécrit les intervalles de l'idée (rôles à une voix)."));
     ajouterMenu (style, fr ("Le style d'écriture. Suit Cosmogony : prend le style choisi là-bas."));
     ajouterMenu (energieSource, fr ("D'où vient l'énergie : le bus de Cosmogony, l'énergie générale, ou la valeur fixe."));
-    ajouterMenu (quantif, fr ("Quand un changement d'idée prend effet : au temps, à la mesure, ou en fin de grille."));
+    ajouterMenu (quantif, fr ("Quand un changement d'idée, un geste ou une mémoire prend effet : tout de suite, au temps, à la mesure, en fin de grille, ou au cycle (4 tours)."));
+    ajouterMenu (freezeLongueur, fr ("Longueur de la boucle figée par Freeze : de ½ temps à 4 mesures."));
+    aFreezeLongueur = std::make_unique<Combo> (s, "freeze_longueur", freezeLongueur);
     aRole = std::make_unique<Combo> (s, "role", role);
     aMoteur = std::make_unique<Combo> (s, "moteur", moteur);
     aStyle = std::make_unique<Combo> (s, "style", style);
@@ -1451,17 +1453,17 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     aBus = std::make_unique<Slider> (s, "bus", bus.slider);
     aFreezeMesures = std::make_unique<Slider> (s, "freeze_mesures", freezeMesures.slider);
 
-    regenerer.setTooltip (fr ("Nouvelle idée (note 48). Revenir la défait."));
-    muter.setTooltip (fr ("Fait évoluer l'idée sans la jeter (note 49)."));
-    revenir.setTooltip (fr ("Revient à l'idée d'avant (note 50), jusqu'à 10 pas."));
-    garder.setTooltip (fr ("Garde l'idée dans la mémoire armée (note 53)."));
-    freeze.setTooltip (fr ("Freeze : fige la partie et la boucle (note 51). La grille continue derrière."));
+    regenerer.setTooltip (fr ("Nouvelle idée (note 52). Revenir la défait."));
+    muter.setTooltip (fr ("Muter : fait évoluer l'idée sans la jeter (note 59)."));
+    revenir.setTooltip (fr ("Revient à l'idée d'avant (note 60), jusqu'à 10 pas."));
+    garder.setTooltip (fr ("Garder : range l'idée dans la mémoire choisie (note 58)."));
+    freeze.setTooltip (fr ("Freeze : fige la partie et la boucle sur la longueur choisie à côté (note 54). La grille continue derrière."));
     regenerer.onClick = [this] { processor.demander (PluginProcessor::Geste::regenerer); };
     muter.onClick = [this] { processor.demander (PluginProcessor::Geste::muter); };
     // 0.16 (Zomban 24/12 : « en plus de muter, tous les modes comme dans Cosmogony ») ; Ctrl+Z annule
-    developper.setTooltip (fr ("Développer : un cran plus haut. L'énergie monte (+15), la Vie et les ornements aussi, l'idée évolue. Ctrl+Z annule."));
-    contraster.setTooltip (fr ("Contraster : l'idée B. Un autre jeu du rôle, l'autre registre, l'énergie de l'autre côté. Ctrl+Z annule."));
-    depouiller.setTooltip (fr ("Dépouiller : l'essentiel seulement. Moins d'énergie (-25), moins de Vie, plus de silences. Ctrl+Z annule."));
+    developper.setTooltip (fr ("Développer : un cran plus haut. L'énergie monte (+15), la Vie et les ornements aussi, l'idée évolue (note 61). Ctrl+Z annule."));
+    contraster.setTooltip (fr ("Contraster : l'idée B. Un autre jeu du rôle, l'autre registre, l'énergie de l'autre côté (note 62). Ctrl+Z annule."));
+    depouiller.setTooltip (fr ("Dépouiller : l'essentiel seulement. Moins d'énergie (-25), moins de Vie, plus de silences (note 63). Ctrl+Z annule."));
     developper.onClick = [this] { processor.gesteDeveloppement (1); };
     contraster.onClick = [this] { processor.gesteDeveloppement (2); };
     depouiller.onClick = [this] { processor.gesteDeveloppement (3); };
@@ -1780,6 +1782,49 @@ void PluginEditor::majOutils()
         outils[(size_t) k].setToggleState ((int) visuel.outil == k, juce::dontSendNotification);
 }
 
+void PluginEditor::clicCase (int c, juce::ModifierKeys mods)
+{
+    const int idx = processor.galaxie.load() * PluginProcessor::nbCasesMemoire + c;
+    const bool pleine = processor.estPleine (idx);
+    const auto ranger = [this, c] { processor.caseChoisie = c; processor.demander (PluginProcessor::Geste::garder); };
+    if (mods.isPopupMenu())
+    {
+        juce::PopupMenu m;
+        m.addItem (1, pleine ? fr ("Remplacer par le jeu actuel") : fr ("Garder ici"));
+        m.addItem (2, fr ("Rappeler"), pleine);
+        m.addItem (3, fr ("Vider"), pleine);
+        juce::Component::SafePointer<PluginEditor> moi (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&cases[(size_t) c]), [moi, c, idx, ranger] (int r) {
+            if (moi == nullptr)
+                return;
+            if (r == 1)
+                ranger();
+            else if (r == 2)
+            {
+                moi->processor.caseChoisie = c;
+                moi->processor.rappeler (idx);
+            }
+            else if (r == 3)
+                moi->processor.effacer (idx);
+            moi->majCases();
+        });
+        return;
+    }
+    if (mods.isAltDown())
+    {
+        if (pleine)
+            processor.effacer (idx);
+    }
+    else if (mods.isShiftDown() || ! pleine)
+        ranger();
+    else
+    {
+        processor.caseChoisie = c;
+        processor.rappeler (idx);
+    }
+    majCases();
+}
+
 void PluginEditor::majCases()
 {
     const int gx = processor.galaxie.load();
@@ -2052,7 +2097,8 @@ void PluginEditor::majPages()
     interactionsUsine.setVisible (affichee (4));
     roleCellules = -1;
     majRole();
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &canal, &canalCmd, &bus, &freezeMesures, &ecoute })
+    freezeMesures.setVisible (false); // 0.16 : remplace par le menu de longueur a cote du flocon
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &canal, &canalCmd, &bus, &ecoute })
         c->setVisible (affichee (1));
     majOutils();
     resized();
@@ -2306,8 +2352,8 @@ void PluginEditor::resized()
 
     // 0.10 (maquette « chemin créatif ») : de haut en bas, la ligne d'outils, les roles, les jeux, la grille, Decider, la page.
     auto haut = area.removeFromTop (m::row);
-    voyant.setBounds (haut.removeFromRight (60));
-    haut.removeFromRight (4);
+    // 0.16 : le voyant de liaison dans l'en-tete, comme les autres plugins (a gauche du numero de version)
+    voyant.setBounds (getWidth() - m::margin - 70 - 60, (m::header - m::row) / 2, 60, m::row);
     reglagesB.setBounds (haut.removeFromRight (m::row + 6));
     haut.removeFromRight (4);
     if (boutonBiocycles.isVisible())
@@ -2318,24 +2364,25 @@ void PluginEditor::resized()
     {
         // 0.16 (Zomban 24/12 : « la ligne Varier va avec la ligne de biblio ») : Bibliotheque, Varier et sa cible,
         // Muter, Garder, Freeze, la quantification
-        biblioB.setBounds (haut.removeFromLeft (juce::jmin (130, haut.getWidth())));
+        biblioB.setBounds (haut.removeFromLeft (juce::jmin (124, haut.getWidth())));
         haut.removeFromLeft (6);
         varier.setBounds (haut.removeFromLeft (juce::jmin (100, haut.getWidth())));
         haut.removeFromLeft (6);
         cibleVarier.setBounds (haut.removeFromLeft (juce::jmin (90, haut.getWidth())));
         haut.removeFromLeft (8);
         // 0.16 : les gestes de Cosmogony a cote de Muter
-        const int wg = juce::jlimit (60, 112, (haut.getWidth() - 6 * 6 - (m::row + 10) - 90 - 2 * 66) / 3);
-        for (juce::Component* b : std::initializer_list<juce::Component*> { &muter, &developper, &contraster, &depouiller })
+        // 0.16 (doc d'homogeneisation) : Varier, Developper, Contraster, Depouiller dans l'ordre de Cosmogony, puis Muter
+        const int wg = juce::jlimit (60, 112, (haut.getWidth() - 8 * 6 - (m::row + 10) - 76 - 84 - 2 * 64) / 3);
+        for (juce::Component* b : std::initializer_list<juce::Component*> { &developper, &contraster, &depouiller, &muter, &garder })
         {
-            b->setBounds (haut.removeFromLeft (juce::jmin (b == &muter ? 66 : wg, haut.getWidth())));
+            b->setBounds (haut.removeFromLeft (juce::jmin (b == &muter || b == &garder ? 64 : wg, haut.getWidth())));
             haut.removeFromLeft (6);
         }
-        garder.setBounds (haut.removeFromLeft (juce::jmin (66, haut.getWidth())));
+        freeze.setBounds (haut.removeFromLeft (juce::jmin (m::row + 10, haut.getWidth()))); // le flocon, puis sa longueur (comme le DS)
+        haut.removeFromLeft (4);
+        freezeLongueur.setBounds (haut.removeFromLeft (juce::jmin (76, haut.getWidth())));
         haut.removeFromLeft (6);
-        freeze.setBounds (haut.removeFromLeft (juce::jmin (m::row + 10, haut.getWidth()))); // le flocon seul, comme le DS
-        haut.removeFromLeft (6);
-        quantif.setBounds (haut.removeFromLeft (juce::jmin (90, haut.getWidth())));
+        quantif.setBounds (haut.removeFromLeft (juce::jmin (84, haut.getWidth())));
     }
     area.removeFromTop (8);
     zoneQuoi = area.removeFromTop (14);
@@ -2469,7 +2516,7 @@ std::vector<juce::Component*> PluginEditor::composantsPage (int p)
         v.push_back (&interactionsUsine);
     }
     else
-        v = { &canal, &canalCmd, &bus, &freezeMesures, &ecoute };
+        v = { &canal, &canalCmd, &bus, &ecoute };
     return v;
 }
 
@@ -2658,7 +2705,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
         auto z = bas.reduced (m::gap);
         z.removeFromTop (18 + 14);
         auto knobs = z.removeFromTop (m::knobHeight);
-        for (auto* k : { &canal, &canalCmd, &bus, &freezeMesures })
+        for (auto* k : { &canal, &canalCmd, &bus })
         {
             k->setBounds (knobs.removeFromLeft (m::knobWidth));
             knobs.removeFromLeft (m::gap);

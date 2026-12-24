@@ -293,7 +293,7 @@ private:
 
     // Page Jeu : 4 menus, 4 potards
     juce::ComboBox role, jeu, moteur, style;
-    juce::ComboBox energieSource, quantif;
+    juce::ComboBox energieSource, quantif, freezeLongueur; // 0.16 : la longueur du freeze, a cote du flocon
 
     // Reglages propres au role (affiches selon le role choisi) et tiroirs
     std::vector<std::unique_ptr<Cellule>> cellulesRole;
@@ -325,7 +325,19 @@ private:
 
     // Page Memoires : la Galaxie, ses 16 cases ; Program Change et CC de selecteur (gardes dans chaque case)
     juce::ComboBox galaxie;
-    std::array<juce::TextButton, PluginProcessor::nbCasesMemoire> cases;
+    /** 0.16 : une case de memoire ; le clic droit ouvre son menu (un TextButton ne le donne pas a onClick). */
+    struct CaseMemoire final : public juce::TextButton
+    {
+        std::function<void()> surMenu;
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && surMenu)
+                surMenu();
+            else
+                juce::TextButton::mouseDown (e);
+        }
+    };
+    std::array<CaseMemoire, PluginProcessor::nbCasesMemoire> cases;
     juce::TextButton garderIci { juce::String::fromUTF8 ("Garder ici") }, effacer { "Effacer" };
     juce::ToggleButton pc { "Program Change" }, sel { juce::String::fromUTF8 ("CC sélecteur") };
     droz::ui::Knob pcMsb { "Playlist", juce::String::fromUTF8 ("Bank MSB envoyé avant le Program Change. Analog Lab V : le numéro de la playlist. Double-clic : 0.") };
@@ -336,6 +348,7 @@ private:
     std::unique_ptr<Slider> aPcMsb, aPcLsb, aPcProg, aSelCc, aSelVal;
     std::unique_ptr<Bouton> aPc, aSel;
     void majCases();
+    void clicCase (int c, juce::ModifierKeys mods); // 0.16 : la regle commune des memoires
 
     // Banque de 16 patterns (Motifs > Phrase) et bibliotheque de presets commune
     std::array<juce::TextButton, PluginProcessor::nbPatterns> patternsB;
@@ -350,12 +363,12 @@ private:
 
     // Page Sortie
     droz::ui::Knob canal { "Canal", juce::String::fromUTF8 ("Canal MIDI des notes jouées. Double-clic : 1.") };
-    droz::ui::Knob canalCmd { "Commandes", juce::String::fromUTF8 ("Canal MIDI des notes de commande (48 Régénérer, 49 Muter, 50 Revenir, 51 Freeze, 53 Garder, 54/55 octave). Double-clic : 16.") };
+    droz::ui::Knob canalCmd { "Commandes", juce::String::fromUTF8 ("Canal MIDI des notes de commande (carte commune Droz : 36-51 mémoires 1-16, 52 Régénérer, 54 Freeze, 58 Garder, 59 Muter, 60 Revenir, 61 Développer, 62 Contraster, 63 Dépouiller, 64/65 octave, 66-70 dés). Double-clic : 16.") };
     droz::ui::Knob bus { "Bus suivi", juce::String::fromUTF8 ("Bus de Cosmogony dont l'énergie est suivie. 0 = celui du rôle. Double-clic : 0.") };
     droz::ui::Knob freezeMesures { "Freeze", juce::String::fromUTF8 ("Longueur de la boucle figée par Freeze, en mesures. Double-clic : 1."), " mes." };
     juce::ToggleButton ecoute { juce::String::fromUTF8 ("Écoute") };
 
-    std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif;
+    std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif, aFreezeLongueur;
     std::unique_ptr<Slider> aClave;
     std::unique_ptr<Slider> aVie, aOctave, aEnergieFixe, aCanal, aCanalCmd, aBus, aFreezeMesures;
     std::unique_ptr<Bouton> aFreeze, aEcoute;
