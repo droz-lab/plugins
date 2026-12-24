@@ -54,7 +54,7 @@ struct Etat
     TypePartie partie = TypePartie::libre;
     uint8_t nbPas = 0;                   // grille active : 0 = aucune
     uint8_t pasCourant = 0;
-    uint8_t reserve0 = 0;
+    uint8_t quantif = 0;      // 24/12 : quand tombent les changements (droz::gestes::Quand) ; 0 = pas dit (lire Mesure)
     char nomPartie[tailleNom] {};
     std::array<Accord, maxPas> grille {};
     PhaseDrop drop = PhaseDrop::aucun;

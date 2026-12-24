@@ -33,13 +33,14 @@ enum class Grand : uint8_t
     role,       // role d'un Orbiter (basse, lead...)
     jeu,        // jeu / motif (arpege, phrase...)
     registre,
+    ecosysteme, // Biocycles : l'ecosysteme qui relie les courbes
     nb
 };
 
 inline const char* nomGrand (Grand g) noexcept
 {
     static const char* noms[] = { "Autre", "Style", "Clave", "Energie", "Densite", "Complexite", "Symetrie", "Vie",
-                                  "Swing", "Humain", "Role", "Jeu", "Registre" };
+                                  "Swing", "Humain", "Role", "Jeu", "Registre", "Ecosysteme" };
     const auto i = (size_t) g;
     return i < sizeof (noms) / sizeof (noms[0]) ? noms[i] : "Autre";
 }
