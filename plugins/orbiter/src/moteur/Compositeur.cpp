@@ -578,7 +578,10 @@ Idee composer (const compost::Base& base, const Demande& d)
             const int k = d.role == Role::lead ? std::min (jeu, 5) : 3;
             m.densite = dens[k];
             m.forme = formes[k];
-            m.phrase = rg.melPhrase > 0 ? rg.melPhrase : std::clamp (mesures, 1, 8);
+            // Reponse : elle joue dans le trou de fin de phrase, donc une phrase de 4 mesures au plus (sur 8 mesures, on
+            // n'entendait qu'une mesure sur 8)
+            const int phraseMax = d.role == Role::contrechant && jeu == 2 ? std::clamp (rg.reponseMax, 1, 8) : 8;
+            m.phrase = rg.melPhrase > 0 ? rg.melPhrase : std::clamp (mesures, 1, phraseMax);
             m.passage = std::clamp ((double) rg.melPassage, 0.0, 1.0);
             m.ornements = std::clamp ((double) rg.melOrnements, 0.0, 1.0);
             m.ambitus = std::clamp (rg.melAmbitus, 11, 24);

@@ -1413,6 +1413,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ajouterRole ("nappe_ouverture", "Ouverture", "Serrée : les voix dans une octave. Ouverte (drop 2), Large (drop 2 et 4) : plus d'air.");
     ajouterRole ("nappe_rejeu", "Rejeu", "Tenue : les notes communes restent liées. Par accord ou par mesure : tout est rejoué (l'enveloppe repart).");
     ajouterRole ("nappe_place", "Place", "Autour : dans le registre des accords. Dessus : une octave plus haut.");
+    ajouterRole ("nappe_evite", "Évite le lead", "Une note tenue à un demi-ton d'une note d'un autre Orbiter (lead, contrechant, arpège, acid) change d'octave au tour suivant.");
     ajouterRole ("acc_sons", "Sons", "Triades ou accords de quatre sons (septièmes).");
     ajouterRole ("acc_basse", "Avec la basse", "Garde la voix grave dans les accords (sinon le rôle Basse la joue).");
     ajouterRole ("arp_vitesse", "Vitesse", "La durée d'un pas de l'arpège.");
@@ -1420,7 +1421,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ajouterRole ("arp_gate", "Gate", "Part du pas que dure la note : court = détaché, plus de 100 % = lié. Double-clic : 80 %.");
     ajouterRole ("arp_redemarrage", "Redémarrage", "Quand le motif repart : à chaque accord, à chaque mesure, jamais (continu), ou de la note la plus proche.");
     ajouterRole ("mel_forme", "Forme", "La forme rythmique de la phrase : AABA, période, sentence... Selon le jeu : celle du jeu.");
-    ajouterRole ("mel_phrase", "Phrase", "Longueur d'une phrase en mesures. La grille : toute la grille.");
+    ajouterRole ("mel_phrase", "Phrase", "Longueur d'une phrase en mesures. La grille : toute la grille (4 mesures au plus pour le jeu Réponse, qui joue en fin de phrase).");
     ajouterRole ("mel_ambitus", "Ambitus", "Écart entre la note la plus grave et la plus aiguë, en demi-tons. Double-clic : 12.");
     ajouterRole ("mel_ornements", "Ornements", "Appoggiatures et retards écrits dans l'idée. Double-clic : 20 %.");
     ajouterRole ("mel_passage", "Passage", "Notes de passage qui remplissent les tierces et les quartes. Double-clic : 30 %.");
@@ -1589,11 +1590,11 @@ void PluginEditor::majRole()
         { "subdivision", "glide" },                                                         // sub
         { "subdivision", "approche", "glide" },                                             // basse
         { "nappe_voix", "nappe_ouverture", "nappe_place" },                                         // drone
-        { "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place" },                          // pad
+        { "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place", "nappe_evite" },                          // pad
         { "acc_sons", "acc_basse" },                                                                // accords
         { "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage" },                            // arpege
         { "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "mel_passage", "mel_liees", "glide" }, // lead
-        { "contre_place", "contre_contraire", "mel_forme", "mel_ambitus", "mel_ornements", "glide" }, // contrechant
+        { "contre_place", "contre_contraire", "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "glide" }, // contrechant
         { "acid_silences", "acid_slides", "acid_accents", "acid_longueur", "cc_a" },                // acid
         { "perc_couleur", "perc_evite", "cc_a", "cc_b" },                                   // percs synthe
         { "rarete", "cc_a" },                                                                       // ear candy

@@ -9,6 +9,16 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## Etat
 
+- 24/12, 0.13.0 (retours de l'agent qui a joué le live, « reprend toutes les propositions » de Zomban) :
+  - Ear candy : `placesPrises` ; à partir de 12 doubles croches occupées sur 16, seuls le kick et la snare gardent leur place.
+  - Nappe : `nappe_evite`. Le fil audio note les attaques des Orbiter mélodiques (`melodie`, 1024 cases atomiques),
+    l'atelier déplace d'une octave les notes à un demi-ton (`eviterMelodie`) et relit pendant la dernière mesure du tour.
+    Hors de la clé de table, sinon la nappe basculerait sans arrêt. Mesuré sur deux sets du live : 9 % et 6 % du temps en
+    frottement avant, 0 % après. La nappe suit ce que le lead a joué au tour d'avant : un lead tout neuf peut frotter un tour.
+  - Réponse : phrases de 4 mesures au plus (une réponse sur 8 mesures avant). `reponse_8` dans l'état garde les anciens projets.
+  - Boson v2 : `inscrireLive`, `SuiviPilotage` (couper, solo, figer, régénérer). Pas encore lus : valeurs propres (V), rang,
+    façon, fin de phrase.
+  - Laissé : `cycleCourant` et `positionVue` sont lus séparément par l'atelier, la relecture de la nappe peut sauter un tour (rare).
 - 22/12 (0.12.0) : le test instable « sub : 0 notes » était un vrai bug : les silences de la Vie pouvaient vider
   une idée de 1 à 3 notes (environ une graine sur 30). Les notes de structure d'une idée de 3 notes ou moins ne
   tombent plus aux silences. Test : 60 graines, aucun sub muet.
