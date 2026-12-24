@@ -227,6 +227,12 @@ private:
     TuilesRoles tuiles { processor };
     GalerieJeux galerie { processor };
     BandeAvant avant { processor };
+public:
+    /** 0.14 : ouvre le selecteur d'idees (jeu, -1 tous ; -2 le ferme). */
+    void ouvrirIdees (int jeu) { if (jeu == -2) choixIdees.fermer(); else choixIdees.ouvrir (jeu); }
+private:
+    BoutonForce force { processor };     // 0.14 force de toutes les notes
+    ChoixIdees choixIdees { processor }; // 0.14 selecteur d'idees (pose au-dessus de tout)
     droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" };
     juce::ComboBox cibleVarier;
     juce::TextButton boutonAvance { juce::String::fromUTF8 ("Avancé") };

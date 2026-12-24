@@ -1,4 +1,5 @@
 #include "Facade.h"
+#include "Presets.h"
 
 namespace
 {
@@ -309,6 +310,13 @@ void GalerieJeux::paint (juce::Graphics& g)
             g.setColour ((int) f == famille ? c::accent : c::dim);
             g.drawText (familles[f].titre, o, juce::Justification::centredLeft);
         }
+    // 0.14 : le selecteur d'idees (douze aperçus du jeu choisi, ou de tous les jeux)
+    g.setFont (droz::ui::body (12.5f));
+    lienIdees = haut.removeFromRight (128.0f);
+    g.setColour (survol == -2 ? c::accent : c::text);
+    g.drawText (fr ("Plus d'idées ▸"), lienIdees, juce::Justification::centredRight);
+    haut.removeFromRight (8.0f);
+    g.setFont (droz::ui::body (13.0f));
     const auto& liste = familles.empty() ? std::vector<int> {} : familles[(size_t) juce::jlimit (0, (int) familles.size() - 1, famille)].jeux;
     const int pp = parPage();
     debut = juce::jlimit (0, juce::jmax (0, (int) liste.size() - pp), debut);
@@ -373,10 +381,20 @@ void GalerieJeux::mouseDown (const juce::MouseEvent& e)
         repaint();
         return;
     }
+    if (lienIdees.contains (e.position))
+    {
+        if (surIdees)
+            surIdees (valeur (processor.apvts, "jeu"));
+        return;
+    }
     for (const auto& [jeu, v] : vignettes)
         if (v.contains (e.position))
         {
-            poser (processor.apvts, "jeu", (float) jeu);
+            // 0.14 (comme le DS) : un clic sur le jeu deja choisi ouvre ses idees
+            if (jeu == valeur (processor.apvts, "jeu") && surIdees)
+                surIdees (jeu);
+            else
+                poser (processor.apvts, "jeu", (float) jeu);
             repaint();
             return;
         }
@@ -388,7 +406,9 @@ void GalerieJeux::mouseMove (const juce::MouseEvent& e)
     for (const auto& [jeu, v] : vignettes)
         if (v.contains (e.position))
             s = jeu;
-    bool main = s >= 0 || flecheG.contains (e.position) || flecheD.contains (e.position);
+    if (lienIdees.contains (e.position))
+        s = -2;
+    bool main = s != -1 || flecheG.contains (e.position) || flecheD.contains (e.position);
     for (const auto& o : onglets)
         main = main || o.contains (e.position);
     setMouseCursor (main ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
@@ -668,5 +688,396 @@ void PadXY::mouseDoubleClick (const juce::MouseEvent&)
 void PadXY::suivre()
 {
     if (px != nullptr && py != nullptr && (px->getValue() != vuX || py->getValue() != vuY))
+        repaint();
+}
+
+//============================================================================== 0.14 ChoixIdees
+ChoixIdees::ChoixIdees (PluginProcessor& p) : processor (p)
+{
+    setWantsKeyboardFocus (true);
+    droz.setButtonText (fr ("Idées Droz"));
+    droz.setTooltip (fr ("Des idées du générateur pour ce rôle : chaque carte est un aperçu, un clic la pose."));
+    droz.onClick = [this] { source = 0; page = 0; remplir(); };
+    mes.setButtonText (fr ("Mes phrases"));
+    mes.setTooltip (fr ("Les phrases de la bibliothèque commune (Motifs › Phrase) : ce que tu as gardé, rangé ou capturé."));
+    mes.onClick = [this] { source = 1; page = 0; remplir(); };
+    autres.setButtonText (fr ("Autres idées ↻"));
+    autres.setTooltip (fr ("Douze nouvelles cartes."));
+    autres.onClick = [this] { ++page; remplir(); };
+    garderB.setButtonText (fr ("Garder"));
+    garderB.setTooltip (fr ("Ranger la phrase qui joue dans Mes phrases (bibliothèque commune)."));
+    garderB.onClick = [this] { garder(); };
+    fermerB.setButtonText (fr ("×"));
+    fermerB.setTooltip (fr ("Fermer (Échap, ou un clic en dehors). « Avant » ramène les idées d'avant."));
+    fermerB.onClick = [this] { fermer(); };
+    jeux.setTooltip (fr ("Les idées d'un seul jeu, ou de tous les jeux du rôle."));
+    jeux.onChange = [this] { jeu = jeux.getSelectedId() - 2; page = 0; remplir(); };
+    for (juce::Component* b : std::initializer_list<juce::Component*> { &droz, &mes, &autres, &garderB, &fermerB, &jeux })
+        addAndMakeVisible (*b);
+    droz.setClickingTogglesState (false);
+    mes.setClickingTogglesState (false);
+}
+
+juce::Rectangle<int> ChoixIdees::fenetre() const
+{
+    const int w = juce::jmin (getWidth() - 40, 880), h = juce::jmin (getHeight() - 40, 520);
+    return juce::Rectangle<int> (w, h).withCentre (getLocalBounds().getCentre());
+}
+
+void ChoixIdees::ouvrir (int j)
+{
+    jeu = j;
+    page = 0;
+    choisie = -1;
+    role = valeur (processor.apvts, "role");
+    jeux.clear (juce::dontSendNotification);
+    jeux.addItem (fr ("Tous les jeux"), 1);
+    const auto& noms = gen::jeux ((gen::Role) role);
+    for (int k = 0; k < (int) noms.size(); ++k)
+        jeux.addItem (fr (noms[(size_t) k]), k + 2);
+    jeux.setSelectedId (jeu + 2, juce::dontSendNotification);
+    remplir();
+    setVisible (true);
+    toFront (true);
+    grabKeyboardFocus();
+    startTimerHz (20);
+}
+
+void ChoixIdees::fermer()
+{
+    stopTimer();
+    setVisible (false);
+}
+
+void ChoixIdees::remplir()
+{
+    choisie = -1;
+    droz.setToggleState (source == 0, juce::dontSendNotification);
+    mes.setToggleState (source == 1, juce::dontSendNotification);
+    jeux.setVisible (source == 0);
+    autres.setButtonText (source == 0 ? fr ("Autres idées ↻") : fr ("Page suivante ↻"));
+    phrases.clear();
+    if (source == 0)
+        processor.demanderCartes (jeu, page);
+    else
+    {
+        namespace bi = droz::biblio;
+        bi::Filtre f;
+        f.type = bi::Type::motifs;
+        f.sousCat = bi::sc::phrase;
+        f.inclureATrier = true;
+        for (const auto& p : bi::chercher (f))
+        {
+            bi::Phrase ph;
+            if (! bi::lirePhrase (p.contenu, ph))
+                continue;
+            Phrase x;
+            x.id = p.id;
+            x.nom = juce::String::fromUTF8 (p.nom.c_str());
+            juce::StringArray et;
+            for (const auto& e : p.etiquettes)
+                et.add (juce::String::fromUTF8 (e.c_str()));
+            x.detail = et.joinIntoString (fr (" · "));
+            int bas = 127, haut = -127;
+            for (const auto& n : ph.notes)
+            {
+                bas = juce::jmin (bas, n.hauteur);
+                haut = juce::jmax (haut, n.hauteur);
+            }
+            const float etendue = (float) juce::jmax (6, haut - bas), lg = (float) juce::jmax (1, ph.longueur);
+            for (const auto& n : ph.notes)
+            {
+                auto& a = x.apercu;
+                if (a.nb >= (int) a.x.size())
+                    break;
+                a.x[(size_t) a.nb] = (float) n.debut / lg;
+                a.l[(size_t) a.nb] = juce::jmax (0.004f, (float) n.duree / lg);
+                a.y[(size_t) a.nb] = (float) (n.hauteur - bas) / etendue * 0.8f + 0.1f;
+                ++a.nb;
+            }
+            phrases.push_back (std::move (x));
+        }
+        if (page * PluginProcessor::nbCartes >= (int) phrases.size())
+            page = 0;
+    }
+    repaint();
+}
+
+void ChoixIdees::timerCallback()
+{
+    if (valeur (processor.apvts, "role") != role)
+    {
+        fermer(); // un autre role : ses idees ne sont plus les memes
+        return;
+    }
+    if (source == 0)
+        repaint (fenetre());
+}
+
+void ChoixIdees::resized()
+{
+    auto f = fenetre().reduced (16);
+    auto h = f.removeFromTop (m::row + 4);
+    fermerB.setBounds (h.removeFromRight (m::row + 4));
+    h.removeFromRight (8);
+    garderB.setBounds (h.removeFromRight (90));
+    h.removeFromRight (8);
+    autres.setBounds (h.removeFromRight (150));
+    h.removeFromRight (8);
+    h.removeFromLeft (230); // titre
+    droz.setBounds (h.removeFromLeft (110));
+    h.removeFromLeft (4);
+    mes.setBounds (h.removeFromLeft (120));
+    h.removeFromLeft (8);
+    jeux.setBounds (h.removeFromLeft (juce::jmin (200, h.getWidth())));
+}
+
+juce::Rectangle<float> ChoixIdees::carte (int k) const
+{
+    auto f = fenetre().reduced (16).toFloat();
+    f.removeFromTop ((float) m::row + 4.0f + 12.0f);
+    const float gap = 10.0f, w = (f.getWidth() - 3.0f * gap) / 4.0f, h = (f.getHeight() - 2.0f * gap) / 3.0f;
+    return { f.getX() + (float) (k % 4) * (w + gap), f.getY() + (float) (k / 4) * (h + gap), w, h };
+}
+
+int ChoixIdees::carteA (juce::Point<float> p) const
+{
+    for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+        if (carte (k).contains (p))
+            return k;
+    return -1;
+}
+
+void ChoixIdees::paint (juce::Graphics& g)
+{
+    g.fillAll (c::background.withAlpha (0.6f)); // le fond : un clic ferme
+    const auto f = fenetre().toFloat();
+    g.setColour (c::panel);
+    g.fillRoundedRectangle (f, m::corner);
+    g.setColour (c::line);
+    g.drawRoundedRectangle (f.reduced (0.5f), m::corner, 1.0f);
+    const auto& noms = gen::jeux ((gen::Role) juce::jmax (0, role));
+    {
+        auto t = f.reduced (16.0f).removeFromTop ((float) m::row + 4.0f).removeFromLeft (222.0f);
+        g.setColour (c::text);
+        g.setFont (droz::ui::caps (11.0f));
+        g.drawText (fr ("CHOISIR UNE IDÉE · ") + droz::ui::upper (processor.apvts.getParameter ("role")->getCurrentValueAsText()), t, juce::Justification::centredLeft);
+    }
+    for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+    {
+        const auto r = carte (k);
+        juce::String nom, detail;
+        PluginProcessor::Apercu a;
+        bool pret = false;
+        if (source == 0)
+        {
+            PluginProcessor::Carte x;
+            if (processor.lireCarte (k, x))
+            {
+                pret = true;
+                a = x.apercu;
+                nom = x.jeu < (int) noms.size() ? fr (noms[(size_t) x.jeu]) : juce::String();
+                detail = fr ("idée ") + juce::String (page * PluginProcessor::nbCartes + k + 1);
+            }
+        }
+        else
+        {
+            const int i = page * PluginProcessor::nbCartes + k;
+            if (i >= (int) phrases.size())
+                continue;
+            pret = true;
+            a = phrases[(size_t) i].apercu;
+            nom = phrases[(size_t) i].nom;
+            detail = phrases[(size_t) i].detail;
+        }
+        const bool choix = k == choisie;
+        g.setColour (c::background);
+        g.fillRoundedRectangle (r, m::corner);
+        g.setColour (choix ? c::accent : (k == survol ? c::dim : c::line));
+        g.drawRoundedRectangle (r.reduced (0.5f), m::corner, choix ? 1.5f : 1.0f);
+        auto in = r.reduced (10.0f, 8.0f);
+        auto bas = in.removeFromBottom (30.0f);
+        if (pret)
+            dessinerApercu (g, a, in.reduced (0.0f, 4.0f), choix ? c::accent : c::text.withAlpha (0.8f));
+        else
+        {
+            g.setColour (c::line);
+            g.drawText (juce::String::fromUTF8 ("…"), in, juce::Justification::centred);
+        }
+        g.setColour (choix ? c::text : c::text.withAlpha (0.85f));
+        g.setFont (droz::ui::body (12.5f));
+        g.drawFittedText (nom, bas.removeFromTop (15.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawFittedText (detail, bas.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+    }
+    if (source == 1 && phrases.empty())
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawFittedText (fr ("Pas encore de phrase dans la bibliothèque : « Garder » range celle qui joue."),
+                          f.reduced (40.0f).toNearestInt(), juce::Justification::centred, 2);
+    }
+}
+
+void ChoixIdees::poser (int k)
+{
+    if (source == 0)
+    {
+        PluginProcessor::Carte x;
+        if (! processor.lireCarte (k, x))
+            return;
+        processor.choisirCarte (x.jeu, x.graine, x.mutation);
+        choisie = k;
+    }
+    else
+    {
+        const int i = page * PluginProcessor::nbCartes + k;
+        if (i >= (int) phrases.size())
+            return;
+        if (auto p = droz::biblio::trouver (phrases[(size_t) i].id))
+        {
+            const auto m = orbiter_presets::charger (processor, *p);
+            if (surMessage)
+                surMessage (m);
+            choisie = k;
+        }
+    }
+    repaint();
+}
+
+void ChoixIdees::mouseDown (const juce::MouseEvent& e)
+{
+    if (! fenetre().contains (e.getPosition()))
+    {
+        fermer();
+        return;
+    }
+    if (const int k = carteA (e.position); k >= 0)
+        poser (k);
+}
+
+void ChoixIdees::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (carteA (e.position) >= 0) // le premier clic l'a deja posee
+        fermer();
+}
+
+void ChoixIdees::mouseMove (const juce::MouseEvent& e)
+{
+    const int k = carteA (e.position);
+    setMouseCursor (k >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    if (k != survol)
+    {
+        survol = k;
+        repaint (fenetre());
+    }
+}
+
+bool ChoixIdees::keyPressed (const juce::KeyPress& k)
+{
+    if (k == juce::KeyPress::escapeKey)
+    {
+        fermer();
+        return true;
+    }
+    return false;
+}
+
+void ChoixIdees::garder()
+{
+    namespace bi = droz::biblio;
+    auto p = orbiter_presets::fabriquer (processor, bi::sc::phrase);
+    juce::String m;
+    if (! p)
+        m = fr ("Rien à garder : l'idée n'est pas encore écrite.");
+    else
+    {
+        p->etiquettes.push_back ("gardé");
+        m = bi::enregistrer (*p) ? fr ("Gardé dans Mes phrases : ") + juce::String::fromUTF8 (p->nom.c_str())
+                                 : fr ("Impossible d'écrire dans la bibliothèque.");
+    }
+    if (surMessage)
+        surMessage (m);
+    if (source == 1)
+        remplir();
+}
+
+//============================================================================== 0.14 BoutonForce
+BoutonForce::BoutonForce (PluginProcessor& p) : prm (p.apvts.getParameter ("force_globale"))
+{
+    setTooltip (fr ("Force de toutes les notes : glisser vers la droite (ou le haut) pour jouer plus fort, double-clic = 100 % (les forces telles qu'écrites)."));
+    setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+}
+
+void BoutonForce::regler (float v)
+{
+    if (prm != nullptr)
+        prm->setValueNotifyingHost (prm->convertTo0to1 (juce::jlimit (25.0f, 200.0f, std::round (v))));
+    repaint();
+}
+
+void BoutonForce::paint (juce::Graphics& g)
+{
+    const auto z = getLocalBounds().toFloat().reduced (0.5f);
+    g.setColour (c::panel);
+    g.fillRoundedRectangle (z, m::corner);
+    if (prm == nullptr)
+        return;
+    const float v = prm->convertFrom0to1 (prm->getValue());
+    vu = v;
+    g.setColour (c::accent.withAlpha (0.35f));
+    g.fillRoundedRectangle (z.withWidth (z.getWidth() * (v - 25.0f) / 175.0f), m::corner);
+    // le repere des 100 % : un petit trait en bas
+    g.setColour (c::dim);
+    g.drawVerticalLine (juce::roundToInt (z.getX() + z.getWidth() * 75.0f / 175.0f), z.getBottom() - 5.0f, z.getBottom() - 1.0f);
+    g.setColour (std::abs (v - 100.0f) < 0.5f ? c::line : c::accent);
+    g.drawRoundedRectangle (z, m::corner, 1.0f);
+    g.setColour (c::text);
+    g.setFont (droz::ui::caps (10.5f));
+    g.drawText (fr ("FORCE ") + juce::String (juce::roundToInt (v)) + " %", z, juce::Justification::centred);
+}
+
+void BoutonForce::mouseDown (const juce::MouseEvent&)
+{
+    if (prm == nullptr)
+        return;
+    depart = prm->convertFrom0to1 (prm->getValue());
+    prm->beginChangeGesture();
+}
+
+void BoutonForce::mouseDrag (const juce::MouseEvent& e)
+{
+    const float d = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY());
+    regler (depart + d * (e.mods.isShiftDown() ? 0.2f : 1.0f));
+}
+
+void BoutonForce::mouseUp (const juce::MouseEvent&)
+{
+    if (prm != nullptr)
+        prm->endChangeGesture();
+}
+
+void BoutonForce::mouseDoubleClick (const juce::MouseEvent&)
+{
+    if (prm == nullptr)
+        return;
+    prm->beginChangeGesture();
+    regler (100.0f);
+    prm->endChangeGesture();
+}
+
+void BoutonForce::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    if (prm == nullptr || w.deltaY == 0.0f)
+        return;
+    prm->beginChangeGesture();
+    regler (prm->convertFrom0to1 (prm->getValue()) + (w.deltaY > 0.0f ? 5.0f : -5.0f));
+    prm->endChangeGesture();
+}
+
+void BoutonForce::suivre()
+{
+    if (prm != nullptr && std::abs (prm->convertFrom0to1 (prm->getValue()) - vu) > 0.25f)
         repaint();
 }

@@ -9,6 +9,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 
 namespace
 {
@@ -529,6 +530,20 @@ int main()
                 a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
             ed->setSize (1080, 860);
+            if (page == 0) // 0.14 : le selecteur d'idees ouvert, puis la page Jeu seule
+            {
+                regler (a, "force_globale", 80.0f);
+                auto* pe = dynamic_cast<PluginEditor*> (ed.get());
+                pe->ouvrirIdees ((int) a.apvts.getRawParameterValue ("jeu")->load());
+                for (int k = 0; k < 8; ++k)
+                    a.composerMaintenant();
+                const auto im = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+                juce::File fi (juce::String (dossier) + "/orbiter-idees.png");
+                fi.deleteFile();
+                juce::FileOutputStream oi (fi);
+                juce::PNGImageFormat().writeImageToStream (im, oi);
+                pe->ouvrirIdees (-2);
+            }
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
             juce::File f (juce::String (dossier) + "/orbiter-" + nomsPages[page] + ".png");
             f.deleteFile();
@@ -1195,6 +1210,105 @@ int main()
         attaques ("orb1", 1.0f, (uint16_t) 0x1111, 3, sur1, hors1);
         std::printf ("     interactions : suit l'Orbiter A %d/%d\n", sur1, hors1);
         verifier (sur1 > 0 && hors1 < hors0, "interactions : suit un autre Orbiter (moins de notes hors de ses attaques)");
+    }
+
+    // 0.14 Selecteur d'idees : 12 cartes du role, d'un jeu ou de tous ; poser une carte = son jeu et sa graine
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        a.prepareToPlay (48000.0, 512);
+        regler (a, "role", 1.0f);
+        a.composerMaintenant();
+        a.demanderCartes (2, 0);
+        for (int k = 0; k < 8; ++k)
+            a.composerMaintenant();
+        int pretes = 0, avecNotes = 0, duJeu = 0;
+        std::set<uint64_t> graines, dessins;
+        PluginProcessor::Carte c3;
+        for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+        {
+            PluginProcessor::Carte c;
+            if (! a.lireCarte (k, c))
+                continue;
+            ++pretes;
+            avecNotes += c.apercu.nb > 0 ? 1 : 0;
+            duJeu += c.jeu == 2 ? 1 : 0;
+            graines.insert (c.graine);
+            uint64_t h = 1469598103934665603ull;
+            for (int n = 0; n < c.apercu.nb; ++n)
+                h = (h ^ (uint64_t) std::lround (c.apercu.y[(size_t) n] * 1000.0f + c.apercu.x[(size_t) n] * 100000.0f)) * 1099511628211ull;
+            dessins.insert (h);
+            if (k == 3)
+                c3 = c;
+        }
+        verifier (pretes == 12 && avecNotes == 12 && duJeu == 12 && graines.size() == 12, "idees : 12 cartes du jeu choisi, toutes differentes");
+        std::printf ("     idees : %d dessins differents sur 12\n", (int) dessins.size());
+        verifier (dessins.size() >= 6, "idees : les cartes montrent des idees differentes");
+        a.demanderCartes (-1, 0);
+        for (int k = 0; k < 8; ++k)
+            a.composerMaintenant();
+        std::set<int> jeux;
+        for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+            if (PluginProcessor::Carte c; a.lireCarte (k, c))
+                jeux.insert (c.jeu);
+        verifier (jeux.size() > 4, "idees : tous les jeux melanges");
+        a.choisirCarte (c3.jeu, c3.graine, c3.mutation);
+        a.composerMaintenant();
+        const auto txt = juce::String (a.presetPhrase());
+        verifier ((int) a.apvts.getRawParameterValue ("jeu")->load() == c3.jeu
+                      && txt.contains ("graine=" + juce::String::toHexString ((juce::int64) c3.graine))
+                      && txt.contains ("mutation=" + juce::String ((int) c3.mutation)),
+                  "idees : poser une carte prend son jeu et sa graine");
+        verifier (a.nbIdeesPassees() >= 1, "idees : l'idee d'avant part dans Avant");
+    }
+
+    // 0.14 Force de toutes les notes : 50 % divise les forces par deux, 100 % les laisse
+    {
+        struct Tete final : juce::AudioPlayHead
+        {
+            double ppq = 0.0;
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo p;
+                p.setIsPlaying (true);
+                p.setPpqPosition (ppq);
+                p.setBpm (120.0);
+                return p;
+            }
+        };
+        const auto forces = [&] (float f) {
+            Tete tete;
+            auto pa = std::make_unique<PluginProcessor>();
+            auto& a = *pa;
+            a.prepareToPlay (48000.0, 512);
+            a.setPlayHead (&tete);
+            regler (a, "role", 1.0f);
+            regler (a, "vie", 0.0f);
+            regler (a, "force_globale", f);
+            a.composerMaintenant();
+            juce::AudioBuffer<float> buf (2, 512);
+            juce::MidiBuffer midi;
+            std::vector<int> v;
+            for (int i = 0; i < 300; ++i)
+            {
+                midi.clear();
+                a.processBlock (buf, midi);
+                for (const auto m : midi)
+                    if (m.getMessage().isNoteOn())
+                        v.push_back (m.getMessage().getVelocity());
+                tete.ppq += 512.0 / 48000.0 * 2.0;
+            }
+            return v;
+        };
+        const auto v100 = forces (100.0f), v50 = forces (50.0f), v200 = forces (200.0f);
+        bool moitie = ! v100.empty() && v100.size() == v50.size();
+        for (size_t i = 0; moitie && i < v100.size(); ++i)
+            moitie = std::abs (v50[i] - (int) std::lround (v100[i] * 0.5)) <= 1;
+        bool fort = v200.size() == v100.size();
+        for (size_t i = 0; fort && i < v100.size(); ++i)
+            fort = v200[i] >= v100[i] && v200[i] <= 127;
+        verifier (moitie, "force : 50 % divise les forces par deux");
+        verifier (fort, "force : 200 % joue plus fort sans depasser 127");
     }
 
     // 0.12 Courbe de phrase : CC 74 ecrit avec les notes (basse : s'ouvre sur les attaques), eteinte a 0, courbe dessinee

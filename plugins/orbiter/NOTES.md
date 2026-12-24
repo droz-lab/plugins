@@ -168,3 +168,14 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Correction : fenetre respirationDebut/Fin jouee dans processBlock (notes coupees, attaques sautees) ; pendant la
   respiration et la derniere mesure de montee, la table est interpretee comme a l'impact et publiee avec bord = mesureImpact.
 - Test « drop » : Cosmogony simule qui annonce l'impact 1/4 de temps en retard (echouait avant, passe maintenant).
+
+## 2026-12-24 : 0.14.0, sélecteur d'idées et force de toutes les notes (retours Zomban du 24/12)
+- Cartes calculées par l'atelier (calculerCartes, 4 par tour) : graine = hacher(0xC4A7 + 7919 i + 131 jeu), mutation
+  0 pour la première carte puis 1 + i % 3 (markov comme Muter, monophonique seulement ; sans mutation, les cartes d'un
+  jeu comme Croches se ressemblaient toutes). Lues par l'interface sous verrouApercus.
+- choisirCarte : le paramètre `jeu` posé depuis l'interface, graine et mutation par l'atelier (pousserHistorique).
+- Mes phrases : aperçu fait depuis les notes neutres du preset (pas besoin du compositeur), chargé par orbiter_presets::charger.
+- Force : forceSortie() appliquée à l'attaque (sortie, écoute, noteJouee Boson) et à l'affichage de la grille. Les forces
+  écrites (édition, mémoires, presets) ne changent pas.
+- Reste des retours du 24/12 : panneaux droite/bas repliables avec onglets au choix (pièce commune `droz/panneaux.h`,
+  PR 332 du fil DS) ; lien des grands paramètres avec Cosmogony (fil Cosmogony).

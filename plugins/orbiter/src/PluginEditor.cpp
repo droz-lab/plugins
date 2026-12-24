@@ -768,7 +768,7 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
             continue; // CC seuls (rafale d'ear candy, courbe de transitions)
         const float x0 = x (n.debut), x1 = juce::jmax (x0 + 2.0f, x (n.fin));
         const bool sonne = v.lecture && v.position >= n.debut && v.position < n.fin;
-        const auto teinte = (sonne ? c::accent : c::text).withAlpha (0.35f + 0.65f * (float) n.force / 127.0f);
+        const auto teinte = (sonne ? c::accent : c::text).withAlpha (0.35f + 0.65f * (float) processor.forceSortie (n.force) / 127.0f);
         const juce::Rectangle<float> r (x0, y (n.hauteur) + 1.0f, x1 - x0 - 1.0f, juce::jmax (2.0f, hl - 2.0f));
         g.setColour (teinte);
         if (gamme && ! h.dansGamme (((n.hauteur % 12) + 12) % 12))
@@ -781,7 +781,7 @@ void VuePartie::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
             const bool dedans = r.getHeight() >= 9.0f && ! (gamme && ! h.dansGamme (((n.hauteur % 12) + 12) % 12));
             g.setFont (droz::ui::body (juce::jlimit (8.5f, 11.0f, r.getHeight() - 1.0f)));
             g.setColour (dedans ? c::background : c::dim);
-            g.drawText (juce::String ((int) n.force), dedans ? r.withTrimmedLeft (2.0f) : r.translated (0.0f, -11.0f).withHeight (11.0f),
+            g.drawText (juce::String (processor.forceSortie (n.force)), dedans ? r.withTrimmedLeft (2.0f) : r.translated (0.0f, -11.0f).withHeight (11.0f),
                         juce::Justification::centredLeft, false);
         }
         if (! choix.empty() && estChoisie (n)) // 0.10 : les notes choisies (outil Selection)
@@ -1180,8 +1180,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ongletMemoires.onClick = [this] { montrerPage (2); };
 
     // 0.10 : la facade de la maquette
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &tuiles, &galerie, &avant })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &tuiles, &galerie, &avant, &force })
         addAndMakeVisible (*c);
+    addChildComponent (choixIdees);
+    galerie.surIdees = [this] (int j) { choixIdees.ouvrir (j); };
+    choixIdees.surMessage = [this] (const juce::String& t) { direBiblio (t); };
     varier.setTooltip (fr ("Varier : tire au hasard ce que vise le menu à côté. Tout : une grande variation. Rythme, Hauteurs, Timbre, Vie : "
                            "une petite dose (Maj-clic : grande). Nouvelle idée : une idée neuve (note 48). La bande « Avant » garde les idées d'avant."));
     cibleVarier.addItemList ({ "Tout", "Rythme", "Hauteurs", "Timbre", "Vie", fr ("Nouvelle idée") }, 1);
@@ -1855,6 +1858,7 @@ void PluginEditor::timerCallback()
     tuiles.suivre();
     galerie.suivre();
     avant.suivre();
+    force.suivre();
     if (page == 4)
         for (auto& l : interactions)
             l->suivre();
@@ -2014,6 +2018,7 @@ void PluginEditor::paint (juce::Graphics& g)
 
 void PluginEditor::resized()
 {
+    choixIdees.setBounds (getLocalBounds());
     if (ready)
     {
         processor.editorWidth = getWidth();
@@ -2055,6 +2060,8 @@ void PluginEditor::resized()
             haut.removeFromLeft (4);
         }
         haut.removeFromLeft (m::gap - 4);
+        force.setBounds (haut.removeFromLeft (juce::jmin (130, haut.getWidth())));
+        haut.removeFromLeft (m::gap);
         aideEdition = haut;
     }
     area.removeFromTop (8);

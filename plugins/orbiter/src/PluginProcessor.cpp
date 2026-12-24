@@ -178,8 +178,91 @@ void PluginProcessor::pousserHistorique()
     apercusHistorique.push_back (a);
 }
 
+uint64_t PluginProcessor::graineCarte (int jeu, int index) noexcept
+{
+    return gen::hacher (0xC4A7ull + 7919ull * (uint64_t) index + 131ull * (uint64_t) jeu);
+}
+
+void PluginProcessor::demanderCartes (int jeu, int page)
+{
+    cartesJeu = jeu;
+    cartesPage = juce::jmax (0, page);
+    ++cartesDemande;
+    demanderTravail();
+}
+
+bool PluginProcessor::lireCarte (int k, Carte& c) const
+{
+    const juce::SpinLock::ScopedLockType l (verrouApercus);
+    if (k < 0 || k >= nbCartes || ! (*cartes)[(size_t) k].prete)
+        return false;
+    c = (*cartes)[(size_t) k];
+    return true;
+}
+
+void PluginProcessor::choisirCarte (int jeu, uint64_t g, uint32_t mut)
+{
+    carteMutation = mut;
+    if (auto* p = apvts.getParameter ("jeu"))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 ((float) jeu));
+        p->endChangeGesture();
+    }
+    carteGraine = g;
+    carteChoisie = true;
+    demanderTravail();
+}
+
+void PluginProcessor::calculerCartes (gen::Role role, const gen::Harmonie& harmonie)
+{
+    // 0.14 : les 12 cartes du selecteur d'idees (comme le Drum Sequencer), quatre par tour d'atelier
+    const int nbJeux = juce::jmax (1, (int) gen::jeux (role).size());
+    const uint32_t v = cartesDemande.load();
+    if (v != cartesVue || (int) role != roleCartes)
+    {
+        cartesVue = v;
+        roleCartes = (int) role;
+        carteSuivante = 0;
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        for (auto& c : *cartes)
+            c.prete = false;
+    }
+    if (v == 0)
+        return; // le selecteur n'a jamais ete ouvert
+    const int filtre = cartesJeu.load(), page = cartesPage.load();
+    for (int n = 0; n < 4 && carteSuivante < nbCartes; ++n, ++carteSuivante)
+    {
+        const int i = page * nbCartes + carteSuivante;
+        Carte c;
+        c.jeu = filtre >= 0 && filtre < nbJeux ? filtre : i % nbJeux;
+        c.graine = graineCarte (c.jeu, filtre >= 0 ? i : i / nbJeux);
+        gen::Demande d;
+        d.role = role;
+        d.jeu = c.jeu;
+        d.graine = c.graine;
+        d.harmonie = harmonie;
+        d.reglages = reglagesRole();
+        // la premiere carte est l'idee du jeu telle quelle, les autres sont mutees (comme Muter), sauf en polyphonie
+        const bool poly = ! gen::monophonique (role);
+        c.mutation = poly || i == 0 ? 0u : 1u + (uint32_t) (i % 3);
+        gen::Idee idee;
+        {
+            const gen::LocaleC localeC;
+            idee = gen::composer (gen::base(), d);
+        }
+        if (idee && ! poly && ((gen::Moteur) (int) pMoteur->load() == gen::Moteur::markov || c.mutation > 0))
+            gen::markov (idee, gen::hacher (c.graine + 31ull * c.mutation));
+        c.apercu = apercuDe (idee);
+        c.prete = true;
+        const juce::SpinLock::ScopedLockType l (verrouApercus);
+        (*cartes)[(size_t) carteSuivante] = c;
+    }
+}
+
 void PluginProcessor::calculerApercus (gen::Role role, const gen::Harmonie& harmonie)
 {
+    calculerCartes (role, harmonie);
     // 0.10 : les vignettes des jeux du role, quelques-unes par tour d'atelier (le role reste reactif)
     const int nbJeux = juce::jmin (maxApercusJeux, (int) gen::jeux (role).size());
     {
@@ -287,6 +370,7 @@ PluginProcessor::PluginProcessor()
     pPhraseCc = lien ("phrase_cc");
     pPhraseDose = lien ("phrase_dose");
     pPhraseBase = lien ("phrase_base");
+    pForce = lien ("force_globale");
     pCcB = lien ("cc_b");
     pVieSilences = lien ("vie_silences");
     pVieOrnements = lien ("vie_ornements");
@@ -450,6 +534,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                          juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 60.0f,
                                                          juce::AudioParameterFloatAttributes().withLabel ("%")));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "phrase_base", 1 }, "Base phrase", 0, 127, 64));
+    // 0.14 (Zomban : « changer la velocite de toutes les notes facilement ») : force de toutes les notes, 100 % = telle quelle
+    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "force_globale", 1 }, "Force",
+                                                         juce::NormalisableRange<float> (25.0f, 200.0f, 1.0f), 100.0f,
+                                                         juce::AudioParameterFloatAttributes().withLabel ("%")));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_b", 1 }, "CC longueur", 0, 127, 72));
     // 0.4 : detail de Vie (chaque dose est multipliee par le potard Vie)
     pourcent ("vie_silences", "Vie silences", 50.0f);
@@ -1119,6 +1207,12 @@ void PluginProcessor::travailler()
         pousserHistorique();
         graine = gen::hacher (graine.load() + 0x9E37ull);
         mutation = 0;
+    }
+    if (carteChoisie.exchange (false)) // 0.14 : une carte du selecteur d'idees
+    {
+        pousserHistorique();
+        graine = carteGraine.load();
+        mutation = carteMutation.load();
     }
     if (g & (1u << (int) Geste::muter))
     {
@@ -2084,9 +2178,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 ecouteNote (h, 0, false);
                 publierNote (h, 0, tr);
             }
-            sortie.addEvent (juce::MidiMessage::noteOn (canal, h, (juce::uint8) no.force), s);
-            ecouteNote (h, no.force, true);
-            publierNote (h, no.force, tr);
+            const int force = forceSortie (no.force);
+            sortie.addEvent (juce::MidiMessage::noteOn (canal, h, (juce::uint8) force), s);
+            ecouteNote (h, force, true);
+            publierNote (h, force, tr);
             x.note = (int8_t) h;
             x.fin = tr + (no.fin - no.debut);
         };

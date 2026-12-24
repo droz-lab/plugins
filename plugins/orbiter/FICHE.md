@@ -133,6 +133,18 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
 - Affichée sous les notes ; le crayon la redessine (64 points par tour, gardés dans le projet, clé `phrase_main`) ;
   la gomme ou un double-clic revient à la courbe de la phrase.
 
+0.14 (Zomban, 24/12 : « sélecteur de patterns comme dans DS », « changer la vélocité de toutes les notes facilement ») :
+- Sélecteur d'idées : « Plus d'idées ▸ » au bout de la ligne des jeux, ou un clic sur le jeu déjà choisi, ouvre une
+  fenêtre de 12 aperçus pour le rôle. Idées Droz : un jeu (menu) ou tous les jeux ; la première carte est l'idée du
+  jeu telle quelle, les autres sont des graines et des mutations (comme Muter, sauf en polyphonie) ; « Autres idées ↻ »
+  en donne 12 de plus. Mes phrases : les phrases de la bibliothèque commune (Motifs › Phrase, « À trier » compris).
+  Clic = poser la carte (jeu, graine, mutation ; l'idée d'avant part dans « Avant »), double-clic = poser et fermer,
+  clic en dehors ou Échap = fermer. Garder range la phrase qui joue dans la bibliothèque (étiquette « gardé »).
+  Changer de rôle ferme la fenêtre.
+- `force_globale` (25-200 %, 100) : bouton FORCE de la ligne d'outils. Glisser à droite ou en haut = plus fort
+  (Maj = fin), molette = 5 %, double-clic = 100 %. Toutes les notes sortent à force × réglage (1 à 127), la grille
+  affiche la force qui sort.
+
 Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite (la dose
 de 0.10 est retirée en 0.11).
 

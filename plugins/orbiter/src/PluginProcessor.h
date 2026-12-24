@@ -216,6 +216,15 @@ private:
     std::atomic<float>* pPhraseCc = nullptr;
     std::atomic<float>* pPhraseDose = nullptr;
     std::atomic<float>* pPhraseBase = nullptr;
+    std::atomic<float>* pForce = nullptr; // 0.14 force de toutes les notes (%)
+public:
+    /** 0.14 : la force qui sort (et qu'affiche la grille) pour une note de force f. */
+    int forceSortie (int f) const noexcept
+    {
+        const float k = pForce != nullptr ? pForce->load() / 100.0f : 1.0f;
+        return juce::jlimit (1, 127, (int) std::lround ((float) f * k));
+    }
+private:
 
     // Kick du Drum Sequencer : les doubles-croches frappees dans la mesure en cours, et celles de la mesure finie
     std::atomic<uint16_t> kicksMesure { 0 };
@@ -276,6 +285,21 @@ public:
         a = apercusHistorique[(size_t) k];
         return true;
     }
+    /** 0.14 Selecteur d'idees (comme le Drum Sequencer) : 12 cartes du role affiche, d'un jeu (jeu >= 0) ou de tous. */
+    static constexpr int nbCartes = 12;
+    struct Carte
+    {
+        bool prete = false;
+        int jeu = 0;
+        uint64_t graine = 0;
+        uint32_t mutation = 0;
+        Apercu apercu;
+    };
+    void demanderCartes (int jeu, int page);
+    bool lireCarte (int k, Carte&) const;
+    /** Pose la carte : le jeu et sa graine (l'idee d'avant part dans « Avant »). */
+    void choisirCarte (int jeu, uint64_t graine, uint32_t mutation = 0);
+    static uint64_t graineCarte (int jeu, int index) noexcept;
     /** Revient a l'idee passee k (0 = la plus ancienne). */
     void revenirA (int k) { revenirIndex = k; demanderTravail(); }
     void demanderTravail();
@@ -287,6 +311,15 @@ private:
     std::vector<Apercu> apercusHistorique; // parallele a historique, sous verrouApercus
     std::atomic<int> revenirIndex { -1 };
     static Apercu apercuDe (const gen::Idee&);
+    std::unique_ptr<std::array<Carte, nbCartes>> cartes = std::make_unique<std::array<Carte, nbCartes>>();
+    std::atomic<int> cartesJeu { -1 }, cartesPage { 0 };
+    std::atomic<uint32_t> cartesDemande { 0 };
+    uint32_t cartesVue = 0;  // atelier
+    int roleCartes = -1, carteSuivante = 0; // atelier
+    std::atomic<bool> carteChoisie { false };
+    std::atomic<uint64_t> carteGraine { 0 };
+    std::atomic<uint32_t> carteMutation { 0 };
+    void calculerCartes (gen::Role role, const gen::Harmonie& harmonie);
     void pousserHistorique();
     void calculerApercus (gen::Role role, const gen::Harmonie& harmonie);
 
