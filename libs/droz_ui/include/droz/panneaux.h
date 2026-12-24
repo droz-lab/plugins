@@ -100,6 +100,11 @@ public:
     std::function<void (int)> onChoix;   // une page a ete choisie ici
     std::function<void (bool)> onReplie; // replier (true) ou deplier (false)
 
+    /** Facultatif (24/12, Zomban : « comme les tiroirs de Biocycles ») : un petit dessin, anime ou non, devant le nom
+        de chaque page. t = secondes ; le plugin avance `temps` depuis sa minuterie et appelle repaint(). */
+    std::function<void (juce::Graphics&, juce::Rectangle<float> zone, int page, juce::Colour encre, double t)> dessinerIcone;
+    double temps = 0.0;
+
     void paint (juce::Graphics& g) override
     {
         const auto souris = getMouseXYRelative();
@@ -136,7 +141,14 @@ public:
             g.fillRoundedRectangle (r.toFloat(), metrics::corner);
             g.setColour (juce::Colour (0xff111111));
             const auto nom = page >= 0 && page < noms.size() ? upper (noms[page]) : juce::String();
-            g.drawText (nom, r.reduced (8, 0).withTrimmedRight (14), juce::Justification::centredLeft);
+            auto zt = r.reduced (8, 0).withTrimmedRight (14);
+            if (dessinerIcone && page >= 0)
+            {
+                dessinerIcone (g, zt.removeFromLeft (18).toFloat().withSizeKeepingCentre (16.0f, 14.0f), page, juce::Colour (0xff111111), temps);
+                zt.removeFromLeft (4);
+            }
+            g.setColour (juce::Colour (0xff111111));
+            g.drawText (nom, zt, juce::Justification::centredLeft);
             juce::Path t;
             const float x = (float) r.getRight() - 14.0f, y = (float) r.getCentreY();
             t.addTriangle (x - 4.0f, y - 2.0f, x + 4.0f, y - 2.0f, x, y + 3.0f);
@@ -162,8 +174,21 @@ public:
                 g.setColour (sur ? colours::dim : colours::line);
                 g.drawRoundedRectangle (r.toFloat().reduced (0.5f), metrics::corner, 1.0f);
             }
-            g.setColour (on ? juce::Colour (0xff111111) : (sur ? colours::text : colours::dim));
-            g.drawFittedText (upper (noms[k]), r.reduced (4, 0), juce::Justification::centred, 1);
+            const auto encre = on ? juce::Colour (0xff111111) : (sur ? colours::text : colours::dim);
+            auto zt = r.reduced (4, 0);
+            if (dessinerIcone)
+            {
+                // le dessin et le nom, centres ensemble
+                g.setFont (caps (11.0f));
+                const int lt = juce::jmin (zt.getWidth() - 22, juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), upper (noms[k])));
+                const int x0 = zt.getCentreX() - (lt + 22) / 2;
+                // anime seulement sur la page montree ou au survol : le reste reste calme
+                dessinerIcone (g, juce::Rectangle<float> ((float) x0, (float) zt.getY(), 16.0f, (float) zt.getHeight()).withSizeKeepingCentre (16.0f, 12.0f), k,
+                               on ? encre : (sur ? colours::accent : encre), on || sur ? temps : 0.0);
+                zt = { x0 + 22, zt.getY(), lt + 2, zt.getHeight() };
+            }
+            g.setColour (encre);
+            g.drawFittedText (upper (noms[k]), zt, juce::Justification::centred, 1);
             if (k == autre && ! on)
             {
                 // cette page est dans l'autre fenetre : un petit point
@@ -229,7 +254,7 @@ public:
         if (enMenu() || k < 0 || k >= noms.size())
             return {};
         const auto zone = getLocalBounds().withTrimmedRight (largeurBouton + 4);
-        const int w = juce::jmin (largeurOngletMax, (zone.getWidth() - (noms.size() - 1) * 4) / juce::jmax (1, noms.size()));
+        const int w = juce::jmin (dessinerIcone ? largeurOngletMax + 24 : largeurOngletMax, (zone.getWidth() - (noms.size() - 1) * 4) / juce::jmax (1, noms.size()));
         const int x0 = zone.getRight() - noms.size() * w - (noms.size() - 1) * 4; // onglets cales a droite, pres du chevron
         return { x0 + k * (w + 4), 0, w, juce::jmin (getHeight(), hauteur) };
     }
