@@ -2375,6 +2375,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("mutation", (int) mutation.load(), nullptr);
     state.setProperty ("galaxie", galaxie.load(), nullptr);
     state.setProperty ("page", pageAffichee.load(), nullptr);
+    state.setProperty ("disposition", disposition.load(), nullptr);
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
     state.setProperty ("garder_courbes", garderCourbes.load(), nullptr);
@@ -2480,7 +2481,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         graine = (uint64_t) g.getHexValue64();
     mutation = (uint32_t) juce::jmax (0, static_cast<int> (state.getProperty ("mutation", 0)));
     galaxie = juce::jlimit (0, nbGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
-    pageAffichee = juce::jlimit (0, 3, static_cast<int> (state.getProperty ("page", 0)));
+    pageAffichee = juce::jlimit (0, 4, static_cast<int> (state.getProperty ("page", 0)));
+    disposition = juce::jlimit (-1, 1023, static_cast<int> (state.getProperty ("disposition", -1)));
     const auto im = state.getProperty ("instance_mappage", juce::String()).toString();
     if (im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());

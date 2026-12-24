@@ -186,3 +186,13 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 ## 2026-12-24 : 0.15.0, façade pour Cosmogony (PR commune 333 du fil Cosmogony)
 - mappeur.declarerGrands dans le constructeur (style, role, jeu, vie, clave), mappeur.nommer dans updateTrackProperties.
   Le Mappeur publie (toutes les 250 ms) et applique les lignes Reglages tout seul. Test : 5 grands, rôle lu « Basse ».
+
+## 2026-12-24 : 0.16.0, fenêtres bas et droite (droz/panneaux.h, PR commune 332)
+- majPages() : Disposition (ids de page 0, 2, 3, 4 ; Sortie = 1 hors onglets, sortieOuverte), en-têtes, visibilité
+  (affichee(p)), puis resized. resized : bas pleine largeur d'abord, puis la colonne de droite, puis Décider et la grille.
+  placerPage / peindrePage par page ; etroit = largeur < 600.
+- Débordement : composantsPage(p) ; ce qui dépasse est caché (cachesParDebord, rendus visibles au resized suivant),
+  pagesTronquees affiche le mot d'aide. Piège : le premier resized arrive avant setSize (fenêtre minuscule), d'où
+  cachesParDebord (sinon tout restait caché).
+- processor.disposition (int, -1 = défaut) : bas | droite << 4 | 256 bas replié | 512 droite repliée, propriété « disposition ».
+- Corrigé au passage : le texte « Patterns » descendait à chaque repeint (paint modifiait zonePatterns).

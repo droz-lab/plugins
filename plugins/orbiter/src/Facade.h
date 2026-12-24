@@ -168,6 +168,7 @@ public:
     void resized() override;
     void suivre();
     static constexpr int hauteur = 34;
+    bool suitUnOrbiter() const noexcept { return orbiter >= 0; } // 0.16 : a droite, sa ligne prend deux rangs
 
 private:
     PluginProcessor& processor;

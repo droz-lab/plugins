@@ -555,6 +555,28 @@ int main()
 
     if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
     {
+        // 0.16 : fenetres bas et droite (page de droite etroite), et repliees
+        struct Dispo16 { const char* nom; int code; };
+        static const Dispo16 dispos[] = { { "16-droite-jeu", 2 | (0 << 4) }, { "16-droite-interactions", 3 | (4 << 4) },
+                                          { "16-droite-courbes", 0 | (3 << 4) }, { "16-replie", 0 | (2 << 4) | 256 | 512 } };
+        for (const auto& dsp : dispos)
+        {
+            auto tas_a = std::make_unique<PluginProcessor>();
+            auto& a = *tas_a;
+            a.prepareToPlay (48000.0, 512);
+            a.disposition = dsp.code;
+            for (int k = 0; k < 12; ++k)
+                a.composerMaintenant();
+            std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
+            ed->setSize (1080, 860);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f (juce::String (dossier) + "/orbiter-" + dsp.nom + ".png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
+            verifier (a.disposition.load() == dsp.code || dsp.code == (0 | (2 << 4) | 256 | 512), "fenetres : la disposition est gardee");
+        }
+
         // 0.4 : roles, piano roll chromatique, tiroirs Vie et Grille
         struct Vue04 { const char* nom; int role; bool chromatique; int tiroir; bool autonome; };
         static const Vue04 vues[] = { { "lead-gamme", 6, false, 0, false }, { "basse-chromatique", 1, true, 0, false },
@@ -1275,6 +1297,19 @@ int main()
         verifier (lu && f->nbGrands == 5 && r != nullptr && r->nbChoix == 12 && juce::String::fromUTF8 (r->texte) == "Pad"
                       && juce::String::fromUTF8 (f->nom) == "Piste test",
                   "facade : style, role, jeu, vie et clave publies pour Cosmogony");
+    }
+
+    // 0.16 Fenetres bas et droite : la disposition est gardee dans le projet
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        pa->disposition = 3 | (4 << 4) | 512;
+        juce::MemoryBlock mb;
+        pa->getStateInformation (mb);
+        auto pb = std::make_unique<PluginProcessor>();
+        pb->setStateInformation (mb.getData(), (int) mb.getSize());
+        verifier (pb->disposition.load() == (3 | (4 << 4) | 512), "fenetres : la disposition est relue");
+        auto pc = std::make_unique<PluginProcessor>();
+        verifier (pc->disposition.load() == -1, "fenetres : un projet neuf prend la disposition par defaut");
     }
 
     // 0.14 Force de toutes les notes : 50 % divise les forces par deux, 100 % les laisse

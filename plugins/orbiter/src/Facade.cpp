@@ -567,10 +567,12 @@ void LigneInteraction::suivre()
 void LigneInteraction::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds();
+    if (getHeight() >= 2 * hauteur - 4) // 0.16 : fenetre etroite (a droite), sur deux lignes
+        r = r.removeFromTop (getHeight() / 2);
     g.setColour (c::text);
     g.setFont (droz::ui::body (14.0f));
     g.drawText (nom, r.removeFromLeft (110), juce::Justification::centredLeft);
-    if (orbiter < 0)
+    if (orbiter < 0 && getWidth() >= 450) // a droite (etroit) : pas la place pour d'ou vient la source
     {
         g.setColour (c::dim);
         g.setFont (droz::ui::body (12.5f));
@@ -581,11 +583,15 @@ void LigneInteraction::paint (juce::Graphics& g)
 void LigneInteraction::resized()
 {
     auto r = getLocalBounds();
-    r.removeFromLeft (110);
-    auto o = r.removeFromLeft (170);
+    const bool deuxLignes = getHeight() >= 2 * hauteur - 4; // 0.16 : fenetre etroite (a droite)
+    auto haut = deuxLignes ? r.removeFromTop (getHeight() / 2) : r;
+    haut.removeFromLeft (110);
+    auto o = haut.removeFromLeft (orbiter < 0 && getWidth() < 450 ? 0 : juce::jmin (170, haut.getWidth()));
     if (orbiter >= 0)
         pistes.setBounds (o.withSizeKeepingCentre (o.getWidth() - 12, m::row).withX (o.getX()));
-    const int wb = juce::jmin (110, (r.getWidth() - 24) / 3);
+    if (! deuxLignes)
+        r = haut;
+    const int wb = juce::jmin (110, (r.getWidth() - 12) / 3);
     for (auto& b : choix)
     {
         b.setBounds (r.removeFromLeft (wb).withSizeKeepingCentre (wb, m::row));

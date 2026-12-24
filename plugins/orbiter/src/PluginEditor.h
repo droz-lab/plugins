@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 
 #include <droz/ui.h>
+#include <droz/panneaux.h>
 #include <droz/bibliotheque_ui.h>
 #include <droz/icones.h>
 #include "Facade.h"
@@ -205,6 +206,31 @@ private:
     void majRole();
     void placerCellules (juce::Rectangle<int> zone, const std::vector<Cellule*>&, int colonnes);
     void montrerPage (int page);
+    // 0.16 (Zomban 24/12, comme le DS) : fenetre du bas et fenetre de droite, chacune avec sa page, repliables
+    void majPages();
+    std::vector<int> pagesDispo() const;
+    static juce::String nomPage (int);
+    static juce::String aidePage (int);
+    static int codeDispo (const droz::ui::Disposition&);
+    int pageBas() const { return sortieOuverte ? 1 : dispo.bas; }
+    int pageDroite() const { return dispo.droite; }
+    bool affichee (int p) const
+    {
+        return p == 1 ? sortieOuverte
+                      : ((p == pageBas() && ! dispo.basReplie) || (p == dispo.droite && ! dispo.droiteReplie));
+    }
+    void placerPage (int p, juce::Rectangle<int>);
+    void peindrePage (juce::Graphics&, int p, juce::Rectangle<int>);
+    droz::ui::EnteteOnglets enteteBas { false }, enteteDroite { true };
+    droz::ui::Disposition dispo;
+    bool sortieOuverte = false;
+    std::array<juce::Rectangle<int>, 5> zonesPage;
+    juce::Rectangle<int> zoneMemGauche, zoneMemDroite;
+    std::array<bool, 5> pagesTronquees {};
+    std::vector<juce::Component*> cachesParDebord;
+    std::vector<juce::Component*> composantsPage (int p);
+    static constexpr int largeurDroite = 330;
+    static constexpr int hauteurAvant = 16 + 4 + 38; // la bande « Avant » de la page Memoires
     juce::Component* ajouterMenu (juce::ComboBox&, const juce::String& aide);
 
     PluginProcessor& processor;
@@ -303,7 +329,7 @@ private:
 
     // Banque de 16 patterns (Motifs > Phrase) et bibliotheque de presets commune
     std::array<juce::TextButton, PluginProcessor::nbPatterns> patternsB;
-    juce::TextButton biblioB { juce::String::fromUTF8 ("Bibliothèque") };
+    droz::ui::BoutonIcone biblioB { droz::ui::BoutonIcone::Icone::bibliotheque, juce::String::fromUTF8 ("Bibliothèque") }; // 0.16 : le logo commun
     droz::ui::FenetreBibliotheque bibliotheque;
     juce::String messageBiblio;
     juce::uint32 messageBiblioDebut = 0;

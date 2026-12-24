@@ -61,6 +61,7 @@ public:
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::orbiter, "Orbiter" };
     std::atomic<int> editorWidth { 1080 }, editorHeight { 860 };
     std::atomic<int> pageAffichee { 0 }; // l'onglet ouvert, garde dans l'etat
+    std::atomic<int> disposition { -1 };  // 0.16 : pages des fenetres bas et droite, replis (-1 : par defaut)
     std::atomic<bool> pianoGamme { true }; // rouleau : seulement les notes de la gamme (sinon chromatique)
 
     // --- Gestes (interface, notes de commande) : traites par l'atelier, hors temps reel ---

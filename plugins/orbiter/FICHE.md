@@ -150,6 +150,17 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
 Générateurs de Cosmogony les montre et les change comme une automation ; un changement fait dans Orbiter s'y voit.
 Sur « Suit Cosmogony », le style n'est pas touché.
 
+0.16 (Zomban, 24/12 : « panneau à droite comme dans le nouveau DS, on choisit l'onglet, tout repliable », même règle
+que le DS et Cosmogony, pièce commune `droz/panneaux.h`) :
+- Deux fenêtres : en bas (toute la largeur) et à droite (le long de la grille et de Décider, 8 px au-dessus du bas).
+  Chacune choisit sa page dans son en-tête : Jeu, Courbes, Mémoires, Interactions. Une page n'est jamais dans les deux :
+  la choisir d'un côté l'échange. Le chevron replie : le bas devient une bande de 24 px, la droite de 28 px, et la
+  grille prend la place. Par défaut : Jeu en bas, Mémoires à droite. Gardé dans le projet (`disposition`).
+- À droite (étroit), chaque page se range sur une colonne ; ce qui ne tient pas se cache et un mot le dit (replier le
+  bas, ou ouvrir la page en bas). Sortie (engrenage) s'ouvre toujours en bas.
+- « Avant » (les 8 dernières idées) passe dans la page Mémoires, comme le DS.
+- Le bouton Bibliothèque porte le logo commun (dé, bibliothèque, flocon partout).
+
 Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite (la dose
 de 0.10 est retirée en 0.11).
 
