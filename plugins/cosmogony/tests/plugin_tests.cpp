@@ -507,9 +507,11 @@ int main()
         blocs (p, 2);
     }
     { // 0.10 (Zomban, 24/12) : style lu et change dans les deux sens, journal des actions
-        PluginProcessor p;
+        auto pTas10 = std::make_unique<PluginProcessor>(); // sur le tas : ~400 Ko, la pile Windows fait 1 Mo
+        auto& p = *pTas10;
         p.prepareToPlay (48000.0, 512);
-        FauxGenerateur gen;
+        auto genTas = std::make_unique<FauxGenerateur>();
+        auto& gen = *genTas;
         droz::boson::Mappeur m (gen, droz::boson::Source::drumSequencer, "Drum Sequencer");
         m.declarerGrands ({ { "style", droz::boson::Grand::style }, { "energie", droz::boson::Grand::energie }, { "inconnu", droz::boson::Grand::vie } });
         m.nommer ("Batterie");
