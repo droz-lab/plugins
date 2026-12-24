@@ -1018,7 +1018,11 @@ void PluginProcessor::retirerPiste (int v)
         e.ampPitch[w] = e.ampPitch[w + 1];
         e.solo[w] = e.solo[w + 1];
         e.muetLibre[w - dds::nbPistes] = e.muetLibre[w + 1 - dds::nbPistes];
+        kitPerso.son[w] = kitPerso.son[w + 1]; // 0.28 : le son et le groupe suivent leur piste
+        kitPerso.groupe[w] = kitPerso.groupe[w + 1];
     }
+    kitPerso.son[n - 1] = kitPerso.groupe[n - 1] = -1;
+    ++versionKit;
     --e.ajoutees;
     // courbes qui visaient cette piste : elles passent a "Tout" ; les suivantes suivent leur piste
     for (int i = 0; i < e.courbes.nb; ++i)
@@ -4093,11 +4097,9 @@ droz::kit::Son PluginProcessor::sonDe (int v) const
 {
     if (sonChoisi (v))
         return (droz::kit::Son) kitPerso.son[v];
-    if (v == 1)
-        return droz::kit::Son::kickFantome;
-    if (v == 3)
-        return droz::kit::Son::snareFantome;
     const auto kit = dds::kitDe (reglages());
+    if (v == 1 || v == 3) // ghost kick, ghost snare (le style ne change pas ces deux places)
+        return v == 1 ? droz::kit::Son::kickFantome : droz::kit::Son::snareFantome;
     droz::kit::Son s = droz::kit::Son::peau;
     if (v >= 0 && v < dds::maxPistes && droz::kit::sonDeNote (kit.note[v], s))
         return s;
@@ -4230,7 +4232,7 @@ droz::kit::Kit PluginProcessor::kitPublie() const
         p.role = (droz::kit::Role) juce::jlimit (0, 6, roleEffectif (v));
         const int nn = reglagePiste (v, ChampPiste::note);
         p.note = (uint8_t) juce::jlimit (0, 127, nn > 0 ? nn : dds::noteCarte (carte, v, kit.son[v], kit.note[v]));
-        p.varianteDe = (int8_t) (v == 1 ? 0 : v == 3 ? 2 : -1);
+        p.varianteDe = (int8_t) (p.son == droz::kit::Son::kickFantome ? 0 : p.son == droz::kit::Son::snareFantome ? 2 : -1);
         p.coupee = piste_muette (v) ? 1 : 0;
         droz::kit::copierNom (p.nom, nomPiste (v).toRawUTF8());
     }

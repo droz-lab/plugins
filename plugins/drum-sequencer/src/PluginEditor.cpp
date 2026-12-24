@@ -135,7 +135,7 @@ juce::Rectangle<int> Grille::ligne (juce::Rectangle<int> zone, int v) const
 
 void Grille::rangerParRole()
 {
-    // 0.28 (24/12) : rangee par groupes, comme la boite a rythme (Kick, Snare, Hats, Cymbales, Percs 1, Percs 2...) ;
+    // 0.28 (24/12) : rangee par groupes, comme la boite a rythme (par roles avant : voir la 0.27) (Kick, Snare, Hats, Cymbales, Percs 1, Percs 2...) ;
     // le role reste sur chaque piste (couleur de ses notes) et dans les tuiles du haut
     {
         int row = 0, g = -1;
@@ -165,33 +165,6 @@ void Grille::rangerParRole()
             }
         }
         versionKitVue = processor.versionKit.load();
-        return;
-    }
-    static const int ordreRoles[] = { dds::roles::pouls, dds::roles::backbeat, dds::roles::clave, dds::roles::reponse, dds::roles::accompagnement, dds::roles::libre };
-    int row = 0, g = -1;
-    nbRoles = 0;
-    for (int ro : ordreRoles)
-    {
-        bool vu1 = false;
-        for (int v = 0; v < nbV; ++v)
-        {
-            int r = processor.roleEffectif (v);
-            if (r < dds::roles::pouls || r > dds::roles::libre)
-                r = dds::roles::libre;
-            if (r != ro)
-                continue;
-            if (! vu1)
-            {
-                vu1 = true;
-                ++g;
-                ++nbRoles;
-            }
-            ordre[row] = v;
-            rangLigne[v] = row;
-            roleV[v] = ro;
-            groupeLigne[row] = g;
-            ++row;
-        }
     }
 }
 
@@ -2369,7 +2342,8 @@ void PanneauExport::rafraichir()
         auto& t = *pistes[(size_t) v];
         if (v < processor.nbPistesActives() && ! processor.piste_muette (v) && ! processor.notesExport (o).empty())
         {
-            t.regler (o, processor.nomPiste (v), "note " + juce::String (kit.note[v]));
+            t.regler (o, processor.nomPiste (v), "note " + juce::String (processor.reglagePiste (v, PluginProcessor::ChampPiste::note) > 0
+                                                                              ? processor.reglagePiste (v, PluginProcessor::ChampPiste::note) : kit.note[v]));
             t.setVisible (true);
             t.getProperties().set ("rang", nbPistesVisibles++);
         }
