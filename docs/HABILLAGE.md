@@ -105,7 +105,11 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 | Tirer au hasard (un pattern, une partie, un reglage) | `droz::ui::BoutonIcone` avec l'icone `de` (`droz/icones.h`) : le meme de partout, orange au survol |
 | Choisir dans une bibliotheque (patterns, phrases, grilles, presets) | `droz::ui::BoutonIcone` avec l'icone `bibliotheque` (quatre petites cartes) |
 | Freeze, geler | `droz::ui::BoutonIcone` avec l'icone `flocon` |
+<<<<<<< HEAD
 | Fenetres a onglets (bas et droite), repliables, ou l'on choisit la page montree | `droz::ui::EnteteOnglets` + `droz::ui::Disposition` (`droz/panneaux.h`) ; la disposition se garde dans l'etat |
+=======
+| Fenetres a onglets (bas et droite), repliables, ou l'on choisit la page montree | `droz::ui::EnteteOnglets` + `droz::ui::Disposition` (`droz/panneaux.h`) ; la disposition se garde dans l'etat ; chaque onglet peut porter un petit dessin anime devant son nom (`dessinerIcone`, comme les tiroirs de Biocycles), anime seulement sur la page montree ou au survol. Placement (Zomban 24/12) : la fenetre de droite longe la zone de travail et s'arrete au-dessus de celle du bas, qui prend toute la largeur |
+>>>>>>> zomban/commun-onglets-animes
 | Reglages du plugin (taille de la fenetre, preferences) | `droz::ui::BoutonIcone` avec l'icone `engrenage`, en haut a droite |
 
 - De, bibliotheque et flocon sont les trois reperes de tous les plugins Droz (Zomban, 24/12) : un bouton qui tire au hasard, qui ouvre un choix ou qui gele porte ce dessin, quel que soit son texte (« RND », « Generer », « Choisir », « Freeze »).
