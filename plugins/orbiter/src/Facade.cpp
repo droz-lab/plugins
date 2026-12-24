@@ -925,15 +925,15 @@ void ChoixIdees::poser (int k)
     if (source == 0)
     {
         PluginProcessor::Carte x;
-        if (! processor.lireCarte (k, x))
-            return;
+        if (k == choisie || ! processor.lireCarte (k, x))
+            return; // un double-clic ne pose pas deux fois
         processor.choisirCarte (x.jeu, x.graine, x.mutation);
         choisie = k;
     }
     else
     {
         const int i = page * PluginProcessor::nbCartes + k;
-        if (i >= (int) phrases.size())
+        if (k == choisie || i >= (int) phrases.size())
             return;
         if (auto p = droz::biblio::trouver (phrases[(size_t) i].id))
         {
@@ -1062,9 +1062,7 @@ void BoutonForce::mouseDoubleClick (const juce::MouseEvent&)
 {
     if (prm == nullptr)
         return;
-    prm->beginChangeGesture();
-    regler (100.0f);
-    prm->endChangeGesture();
+    regler (100.0f); // le geste ouvert par mouseDown est ferme par mouseUp
 }
 
 void BoutonForce::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)

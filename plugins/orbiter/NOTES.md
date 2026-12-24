@@ -179,3 +179,6 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   écrites (édition, mémoires, presets) ne changent pas.
 - Reste des retours du 24/12 : panneaux droite/bas repliables avec onglets au choix (pièce commune `droz/panneaux.h`,
   PR 332 du fil DS) ; lien des grands paramètres avec Cosmogony (fil Cosmogony).
+- Relecture par un second agent : corrigés le double geste du double-clic sur FORCE, la carte posée deux fois au
+  double-clic, l'ordre graine puis jeu dans choisirCarte, les cartes d'une demande passée (champ version). Laissé :
+  « Avant » ne garde que graine et mutation (pas le jeu), comme avant la 0.14.

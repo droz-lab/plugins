@@ -292,7 +292,7 @@ public:
         bool prete = false;
         int jeu = 0;
         uint64_t graine = 0;
-        uint32_t mutation = 0;
+        uint32_t mutation = 0, version = 0;
         Apercu apercu;
     };
     void demanderCartes (int jeu, int page);

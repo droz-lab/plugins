@@ -194,7 +194,7 @@ void PluginProcessor::demanderCartes (int jeu, int page)
 bool PluginProcessor::lireCarte (int k, Carte& c) const
 {
     const juce::SpinLock::ScopedLockType l (verrouApercus);
-    if (k < 0 || k >= nbCartes || ! (*cartes)[(size_t) k].prete)
+    if (k < 0 || k >= nbCartes || ! (*cartes)[(size_t) k].prete || (*cartes)[(size_t) k].version != cartesDemande.load())
         return false;
     c = (*cartes)[(size_t) k];
     return true;
@@ -202,15 +202,16 @@ bool PluginProcessor::lireCarte (int k, Carte& c) const
 
 void PluginProcessor::choisirCarte (int jeu, uint64_t g, uint32_t mut)
 {
+    // graine et mutation d'abord : l'atelier ne compose pas le nouveau jeu avec l'ancienne graine
     carteMutation = mut;
+    carteGraine = g;
+    carteChoisie = true;
     if (auto* p = apvts.getParameter ("jeu"))
     {
         p->beginChangeGesture();
         p->setValueNotifyingHost (p->convertTo0to1 ((float) jeu));
         p->endChangeGesture();
     }
-    carteGraine = g;
-    carteChoisie = true;
     demanderTravail();
 }
 
@@ -255,6 +256,7 @@ void PluginProcessor::calculerCartes (gen::Role role, const gen::Harmonie& harmo
             gen::markov (idee, gen::hacher (c.graine + 31ull * c.mutation));
         c.apercu = apercuDe (idee);
         c.prete = true;
+        c.version = v; // une carte d'une demande passee n'est plus lue
         const juce::SpinLock::ScopedLockType l (verrouApercus);
         (*cartes)[(size_t) carteSuivante] = c;
     }
