@@ -69,6 +69,8 @@ struct Modele
     static void pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace);
 
     /** La piste d'origine d'un fantome, ou nullptr. */
+    /** Chaque fantome suit un kick ou une snare qui existe ; les autres pistes ne suivent personne. */
+    void relierVariantes() noexcept;
     const Piste* mere (int i) const noexcept
     {
         const int m = r.pistes[(size_t) i].varianteDe;

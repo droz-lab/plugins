@@ -36,6 +36,7 @@ void menuPiste (Contexte& c, int piste, juce::Component* cible)
     menu.addSubMenu (fr ("Coupée par"), coupe);
     menu.addSeparator();
     menu.addItem (3, "Retirer la piste", c.m.nbActives() > 1);
+    menu.setLookAndFeel (&cible->getLookAndFeel());
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (cible), [&c, piste, garde = juce::Component::SafePointer<juce::Component> (cible)] (int r) {
         if (r == 0 || garde == nullptr)
             return;
@@ -387,9 +388,10 @@ void PageKit::menuGroupe (int groupe)
     }
     m.addSectionHeader (c.m.nomGroupe (groupe));
     m.addSubMenu ("Couleur", teintes);
-    m.addItem (1, "Renommer…");
+    m.addItem (1, fr ("Renommer…"));
     m.addItem (2, "Muet : tout le groupe");
     m.addItem (3, "Solo : tout le groupe");
+    m.setLookAndFeel (&getLookAndFeel());
     m.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [this, groupe, garde = juce::Component::SafePointer<PageKit> (this)] (int r) {
         if (garde == nullptr || r == 0)
             return;
@@ -453,6 +455,7 @@ void PageKit::menuAjout()
     m.addSectionHeader (fr ("Ajouter une piste"));
     for (int i = 0; i < (int) std::size (t); ++i)
         m.addItem (i + 1, fr (t[i].nom));
+    m.setLookAndFeel (&getLookAndFeel());
     m.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [this, libre, garde = juce::Component::SafePointer<PageKit> (this)] (int r) {
         if (garde == nullptr || r == 0)
             return;

@@ -104,6 +104,7 @@ void PluginEditor::menuTaille()
     m.addSectionHeader (fr ("Taille de la fenêtre"));
     for (int t : { 75, 100, 125, 150, 200 })
         m.addItem (t, juce::String (t) + " %", true, getWidth() == largeurBase * t / 100);
+    m.setLookAndFeel (&look);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bTaille), [garde = juce::Component::SafePointer<PluginEditor> (this)] (int r) {
         if (garde != nullptr && r > 0)
             garde->setSize (largeurBase * r / 100, hauteurBase * r / 100);

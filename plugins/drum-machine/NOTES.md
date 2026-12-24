@@ -32,3 +32,5 @@ La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, 
 - Les six macros d'un son sont lues a chaque coup, pas en continu : un coup qui sonne ne bouge pas, et rien a lisser.
 - Etat : ne jamais donner la meme cle XML a une couche et a son type (`click` et `type_click`) : le decalage du click se perdait au rechargement.
 - Aucun sample dans le depot. Un sample ajoute reste sur le disque : le projet garde son chemin.
+- Relecture du 24/12 par un second agent : douze points, tous corriges. A retenir : les attaches de parametres se declarent APRES les potards ; un `nan` dans un projet passe a travers `jlimit` et reste dans un lisseur ; un menu JUCE ne reprend pas l'habillage tout seul (`setLookAndFeel` avant `showMenuAsync`).
+- Le delai ne vide pas son tampon en s'endormant : il retient combien d'echantillons comptent depuis le reveil.

@@ -129,11 +129,11 @@ private:
     GrandVisuel visuel;
     std::array<std::unique_ptr<CarteCouche>, nbCouches> cartes;
     std::array<std::unique_ptr<droz::ui::Knob>, nbMacros> macros;
-    std::vector<std::unique_ptr<AttacheSlider>> liens;
     juce::ComboBox typeClick, typeDrive;
     juce::ToggleButton tonalite { fr ("La queue suit la tonalité") }, inverse { fr ("Phase inversée") };
     std::vector<std::unique_ptr<KnobModele>> knobsKick, knobsSample;
     std::array<std::unique_ptr<droz::ui::Knob>, 4> mix; // niveau, pan, delai, reverb
+    std::vector<std::unique_ptr<AttacheSlider>> liens; // apres les potards : detruites avant eux
     Onde ondeFantome;
     uint64_t fantomeVu = 0;
     int pisteReliee = -1;

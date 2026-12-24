@@ -170,7 +170,7 @@ void PluginProcessor::modifier (const std::function<void (Modele&)>& f)
 
 void PluginProcessor::poser (const char* identifiant, float valeur)
 {
-    if (auto* p = apvts.getParameter (identifiant))
+    if (auto* p = apvts.getParameter (identifiant); p != nullptr && std::isfinite (valeur))
         p->setValueNotifyingHost (p->convertTo0to1 (valeur));
 }
 
@@ -225,16 +225,7 @@ void PluginProcessor::chargerSon (int piste, const usine::Son& s)
         auto& p = k.r.pistes[(size_t) piste];
         auto& e = k.extra[(size_t) piste];
         m = usine::poserSon (p, s, true);
-        const bool fantome = s.machine == Machine::kickFantome || s.machine == Machine::snareFantome;
-        if (! fantome)
-            p.varianteDe = -1;
-        else if (k.mere (piste) == nullptr || k.mere (piste)->machine != (s.machine == Machine::kickFantome ? Machine::kick : Machine::snare))
-        {
-            p.varianteDe = -1;
-            for (int j = 0; j < nbPistes && p.varianteDe < 0; ++j)
-                if (j != piste && k.r.pistes[(size_t) j].active != 0 && k.r.pistes[(size_t) j].machine == (s.machine == Machine::kickFantome ? Machine::kick : Machine::snare))
-                    p.varianteDe = (int8_t) j;
-        }
+        k.relierVariantes();
         e = {};
         e.son = s.id;
         e.macros = m;
@@ -280,6 +271,9 @@ void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, c
     });
     chargerSon (piste, s);
     poserParams (piste, macros (piste), 0.0f, 0.0f, envoiReverb (son, 0.1f));
+    for (const char* suffixe : { "pan", "coupe", "solo" }) // la piste d'avant a pu les laisser regles
+        if (auto* q = parametre (piste, suffixe))
+            q->setValueNotifyingHost (q->getDefaultValue());
 }
 
 void PluginProcessor::retirerPiste (int piste)
@@ -296,6 +290,7 @@ void PluginProcessor::retirerPiste (int piste)
             if (p.coupePar == piste)
                 p.coupePar = -1;
         }
+        k.relierVariantes();
     });
 }
 
@@ -341,7 +336,7 @@ void PluginProcessor::remettre (const juce::XmlElement& x)
     modifier ([&x] (Modele& m) { m.depuisXml (x); });
     for (int i = 0; i < nbPistes; ++i)
         for (const char* s : { "m1", "m2", "m3", "m4", "m5", "m6", "niveau", "pan", "delai", "reverb" })
-            if (auto* p = parametre (i, s); p != nullptr && x.hasAttribute (id (i, s)))
+            if (auto* p = parametre (i, s); p != nullptr && std::isfinite (x.getDoubleAttribute (id (i, s), std::numeric_limits<double>::quiet_NaN())))
                 p->setValueNotifyingHost (p->convertTo0to1 ((float) x.getDoubleAttribute (id (i, s))));
     for (const char* s : { "reverb_taille", "reverb_ton" })
         if (x.hasAttribute (s))
@@ -399,6 +394,7 @@ void PluginProcessor::chargerPreset (const droz::biblio::Preset& p, int piste)
         Macros m {};
         modifier ([&] (Modele& k) {
             Modele::pisteDepuisXml (*x, k.r.pistes[(size_t) piste], k.extra[(size_t) piste], false);
+            k.relierVariantes();
             m = k.extra[(size_t) piste].macros;
         });
         for (int i = 0; i < nbMacros; ++i)
@@ -741,6 +737,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         modifier ([k] (Modele& m) { m.depuisXml (*k); });
         xml->deleteAllChildElementsWithTagName ("KIT");
+    }
+    // Une valeur illisible (nan, infini) : on retire la ligne, le parametre reprend son defaut.
+    for (auto* e = xml->getFirstChildElement(); e != nullptr;)
+    {
+        auto* suivant = e->getNextElement();
+        if (e->hasAttribute ("value") && ! std::isfinite (e->getDoubleAttribute ("value")))
+            xml->removeChildElement (e, true);
+        e = suivant;
     }
     editorWidth = juce::jlimit (825, 2200, xml->getIntAttribute ("largeur", 1100));
     editorHeight = juce::jlimit (600, 1600, xml->getIntAttribute ("hauteur", 800));

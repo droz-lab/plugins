@@ -129,7 +129,7 @@ void Moteur::jouer (int i, float force, float demiTons, float duree, int coucheS
 void Moteur::controler() noexcept
 {
     const float a = pose ? lisse : 1.0f;
-    auto va = [a] (float& x, float cible) { x += a * (cible - x); if (std::abs (x - cible) < 1.0e-4f) x = cible; };
+    auto va = [a] (float& x, float cible) { if (! std::isfinite (cible)) return; if (! std::isfinite (x)) x = cible; x += a * (cible - x); if (std::abs (x - cible) < 1.0e-4f) x = cible; };
     va (k.filtre, kit.filtre);
     va (k.disto, kit.disto);
     va (k.clipper, kit.clipper);
@@ -179,6 +179,10 @@ void Moteur::controler() noexcept
         const float cE = muette ? 0.0f : p.niveau * p.delai * p.delai;
         const float b = e.pose ? lisse : 1.0f;
         auto vers = [b] (float& x, float& avant, float cible) {
+            if (! std::isfinite (cible))
+                cible = 0.0f;
+            if (! std::isfinite (x))
+                x = cible;
             avant = b >= 1.0f ? cible : x;
             x += b * (cible - x);
             if (std::abs (x - cible) < 1.0e-5f)

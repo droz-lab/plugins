@@ -44,6 +44,12 @@ juce::String ecrireCourbe (const Courbe& c)
     return t.joinIntoString (";");
 }
 
+float nombre (const juce::String& t, float defaut, float a, float b)
+{
+    const auto v = t.getFloatValue();
+    return std::isfinite (v) ? juce::jlimit (a, b, v) : defaut;
+}
+
 void lireCourbe (const juce::String& t, Courbe& c)
 {
     Courbe r;
@@ -52,7 +58,7 @@ void lireCourbe (const juce::String& t, Courbe& c)
         const auto v = juce::StringArray::fromTokens (m, " ", {});
         if (v.size() != 3 || r.n >= Courbe::maxPoints)
             continue;
-        r.p[(size_t) r.n++] = { v[0].getFloatValue(), v[1].getFloatValue(), v[2].getFloatValue() };
+        r.p[(size_t) r.n++] = { nombre (v[0], 0.0f, 0.0f, 1.0f), nombre (v[1], 0.0f, 0.0f, 1.0f), nombre (v[2], 0.0f, -1.0f, 1.0f) };
     }
     if (r.n < 2)
         return;
@@ -251,7 +257,7 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
     e.son = x.getStringAttribute ("usine");
     const auto m = juce::StringArray::fromTokens (x.getStringAttribute ("origine"), " ", {});
     for (int i = 0; i < nbMacros; ++i)
-        e.macros[(size_t) i] = i < m.size() ? juce::jlimit (0.0f, 1.0f, m[i].getFloatValue()) : 0.5f;
+        e.macros[(size_t) i] = i < m.size() ? nombre (m[i], 0.5f, 0.0f, 1.0f) : 0.5f;
     p.sample.niveauDb = reel (x, "s_niveau", -6.0f, -60.0f, 12.0f);
     p.sample.decalageMs = reel (x, "s_decalage", 0.0f, -10.0f, 30.0f);
     p.sample.demiTons = reel (x, "s_tons", 0.0f, -24.0f, 24.0f);
@@ -268,16 +274,16 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
         p.kick.etendue = reel (*k, "etendue", 46.0f, 0.0f, 72.0f);
         const auto h = juce::StringArray::fromTokens (k->getStringAttribute ("harmoniques"), " ", {});
         for (int i = 0; i < (int) p.kick.harmoniques.size() && i < h.size(); ++i)
-            p.kick.harmoniques[(size_t) i] = juce::jlimit (0.0f, 1.0f, h[i].getFloatValue());
+            p.kick.harmoniques[(size_t) i] = nombre (h[i], 0.0f, 0.0f, 1.0f);
         for (int c = 0; c < nbCouches; ++c)
         {
             const auto v = juce::StringArray::fromTokens (k->getStringAttribute (cleCouche[c]), " ", {});
             if (v.size() != 4)
                 continue;
             auto& q = p.kick.couches[(size_t) c];
-            q.decalageMs = juce::jlimit (-10.0f, 30.0f, v[0].getFloatValue());
-            q.phase = juce::jlimit (-180.0f, 180.0f, v[1].getFloatValue());
-            q.niveauDb = juce::jlimit (-60.0f, 12.0f, v[2].getFloatValue());
+            q.decalageMs = nombre (v[0], 0.0f, -10.0f, 30.0f);
+            q.phase = nombre (v[1], 0.0f, -180.0f, 180.0f);
+            q.niveauDb = nombre (v[2], 0.0f, -60.0f, 12.0f);
             q.muette = v[3].getIntValue() != 0 ? 1 : 0;
         }
         p.kick.typeClick = (uint8_t) entier (*k, "type_click", 0, 0, 3);
@@ -287,6 +293,27 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
         p.kick.resonance = reel (*k, "resonance", 0.0f, 0.0f, 1.0f);
         p.kick.plafondDb = reel (*k, "plafond", 0.0f, -18.0f, 0.0f);
         p.kick.suitTonalite = (uint8_t) entier (*k, "tonalite", 0, 0, 1);
+    }
+}
+
+void Modele::relierVariantes() noexcept
+{
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        auto& p = r.pistes[(size_t) i];
+        const bool kick = p.machine == Machine::kickFantome;
+        if (p.active == 0 || (! kick && p.machine != Machine::snareFantome))
+        {
+            p.varianteDe = -1;
+            continue;
+        }
+        const auto voulue = kick ? Machine::kick : Machine::snare;
+        if (const auto* m = mere (i); m != nullptr && m->machine == voulue)
+            continue;
+        p.varianteDe = -1;
+        for (int j = 0; j < nbPistes && p.varianteDe < 0; ++j)
+            if (j != i && r.pistes[(size_t) j].active != 0 && r.pistes[(size_t) j].machine == voulue)
+                p.varianteDe = (int8_t) j;
     }
 }
 

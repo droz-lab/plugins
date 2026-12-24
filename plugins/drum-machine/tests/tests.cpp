@@ -508,6 +508,56 @@ void testSample()
     verifier (crete (rendre (q, { { 0.0, 42, 0.9f } }, 120.0, 0.2)) > 0.01f, "la synthese joue sans son sample");
 }
 
+void testRobustesse()
+{
+    // Un projet abime : valeurs illisibles dans les parametres et dans le kit
+    PluginProcessor a;
+    a.chargerKit (kitPar ("racines"));
+    juce::MemoryBlock etat;
+    a.getStateInformation (etat);
+    auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize());
+    for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
+        if (const auto i = e->getStringAttribute ("id"); i == "kit_disto" || i == "p1_m1" || i == "p1_pan" || i == "volume")
+            e->setAttribute ("value", "nan");
+    for (auto* e : xml->getChildByName ("KIT")->getChildWithTagNameIterator ("PISTE"))
+        if (auto* k = e->getChildByName ("KICK"))
+        {
+            k->setAttribute ("corps", "0 nan 0 0");
+            k->setAttribute ("sub", "nan 0 inf 0");
+        }
+    juce::MemoryBlock abime;
+    juce::AudioProcessor::copyXmlToBinary (*xml, abime);
+    PluginProcessor b;
+    b.setStateInformation (abime.getData(), (int) abime.getSize());
+    verifier (crete (rendre (b, { { 0.0, 36, 0.9f } }, 120.0, 0.3)) > 0.1f, "un projet abime (nan) joue quand meme");
+
+    // Une piste retiree muette puis rajoutee s'entend
+    regler (a, "p5_coupe", 1.0f);
+    a.retirerPiste (4);
+    a.ajouterPiste (4, droz::kit::Son::hatFerme, 2, *usine::trouverSon ("h-aes"));
+    const int note = a.modele().r.pistes[4].note;
+    verifier (crete (rendre (a, { { 0.0, note, 0.9f } }, 120.0, 0.3)) > 0.01f, "une piste rajoutee n'est plus muette");
+
+    // Les liens des fantomes suivent les sons charges
+    a.chargerSon (0, *usine::trouverSon ("t-tole"));
+    verifier (a.modele().r.pistes[1].varianteDe == -1, "le kick fantome lache un kick devenu tole");
+    a.chargerSon (0, *usine::trouverSon ("k-deep"));
+    verifier (a.modele().r.pistes[1].varianteDe == 0, "et le retrouve quand le kick revient");
+
+    // Un sample s'entend aussi sur un kick fantome
+    const int n = a.modele().r.pistes[1].note;
+    const auto sans = rendre (a, { { 0.0, n, 0.9f } }, 120.0, 0.3);
+    const auto f = juce::File::createTempFile (".wav");
+    ecrireWav (f, rendre (a, { { 0.0, 38, 0.9f } }, 120.0, 0.3), 48000.0);
+    a.chargerSample (1, f);
+    const auto avec = rendre (a, { { 0.0, n, 0.9f } }, 120.0, 0.3);
+    float ecart = 0.0f;
+    for (int i = 0; i < sans.getNumSamples(); ++i)
+        ecart = std::max (ecart, std::abs (sans.getSample (0, i) - avec.getSample (0, i)));
+    verifier (ecart > 0.01f, "le sample d'un kick fantome s'entend");
+    f.deleteFile();
+}
+
 void testTonalite()
 {
     verifier (std::abs (queueSurTonique (48.0f, 9) - 55.0f) < 0.01f && std::abs (queueSurTonique (48.0f, 7) - 48.9994f) < 0.01f, "la queue va sur la tonique la plus proche");
@@ -532,6 +582,7 @@ int main (int argc, char** argv)
     testEtat();
     testSample();
     testTonalite();
+    testRobustesse();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

@@ -25,7 +25,7 @@ PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), filtres (*this), 
         familles.clear();
         tags.clear();
         energies.clear();
-        filtrer();
+        relirePresets();
     };
     bKits.onClick = bascule;
     bSons.onClick = bascule;
@@ -68,7 +68,7 @@ void PageBiblio::visibilityChanged()
     if (isVisible())
     {
         garderAvant();
-        filtrer();
+        relirePresets();
     }
     else
         ecoute = -1;
@@ -84,8 +84,18 @@ void PageBiblio::montrerSons (int piste)
     energies.clear();
     familles = { info (c.m.r.pistes[(size_t) piste].machine).id };
     recherche.setText ({}, false);
-    filtrer();
+    relirePresets();
     vue.setViewPosition (0, 0);
+}
+
+void PageBiblio::relirePresets()
+{
+    droz::biblio::Filtre f;
+    f.plugin = "drum-machine";
+    f.format = sons ? PluginProcessor::formatSon : PluginProcessor::formatKit;
+    f.inclureATrier = true;
+    presets = droz::biblio::chercher (f);
+    filtrer();
 }
 
 void PageBiblio::filtrer()
@@ -103,11 +113,7 @@ void PageBiblio::filtrer()
                 return false;
         return texte.empty() || droz::biblio::pli ((i.nom + " " + i.etiquettes + " " + famille).toStdString()).find (texte) != std::string::npos;
     };
-    droz::biblio::Filtre f;
-    f.plugin = "drum-machine";
-    f.format = sons ? PluginProcessor::formatSon : PluginProcessor::formatKit;
-    f.inclureATrier = true;
-    for (auto& p : droz::biblio::chercher (f))
+    for (const auto& p : presets)
     {
         Item i;
         i.nom = juce::String::fromUTF8 (p.nom.c_str());
@@ -116,7 +122,7 @@ void PageBiblio::filtrer()
         if (sons)
             if (const auto x = juce::parseXML (juce::String::fromUTF8 (p.contenu.c_str())))
                 famille = x->getStringAttribute ("machine");
-        i.preset = std::move (p);
+        i.preset = p;
         if (passe (i, famille))
             items.push_back (std::move (i));
     }
@@ -183,7 +189,7 @@ void PageBiblio::enregistrer()
     const bool ok = sons ? c.p.enregistrerSon (c.piste, t) : c.p.enregistrerKit (t);
     c.dire (ok ? fr ("Enregistré : ") + t : fr ("L'enregistrement a échoué."));
     nom.clear();
-    filtrer();
+    relirePresets();
 }
 
 void PageBiblio::rafraichir() { repaint(); }
@@ -337,6 +343,7 @@ void PageBiblio::Liste::mouseUp (const juce::MouseEvent& e)
     m.addSectionHeader (it.nom);
     m.addItem (1, fr ("Renommer avec le nom tapé à gauche"), b.nom.getText().trim().isNotEmpty());
     m.addItem (2, "Supprimer");
+    m.setLookAndFeel (&getLookAndFeel());
     m.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [&page = b, id = it.preset.id, garde = juce::Component::SafePointer<Liste> (this)] (int r) {
         if (garde == nullptr || r == 0)
             return;
@@ -344,7 +351,7 @@ void PageBiblio::Liste::mouseUp (const juce::MouseEvent& e)
             droz::biblio::renommer (id, page.nom.getText().trim().toStdString());
         else
             droz::biblio::supprimer (id);
-        page.filtrer();
+        page.relirePresets();
     });
 }
 

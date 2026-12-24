@@ -602,6 +602,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
         juce::PopupMenu m;
         for (int i : c.ordre())
             m.addColouredItem (i + 1, fr (droz::kit::info (c.m.r.pistes[(size_t) i].son).nom) + fr (" · ") + c.m.nom (i), couleurGroupe (c.m.r, c.m.r.pistes[(size_t) i].groupe), true, i == c.piste);
+        m.setLookAndFeel (&getLookAndFeel());
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (choixPiste), [this, garde = juce::Component::SafePointer<PageSon> (this)] (int r) {
             if (garde != nullptr && r > 0)
                 c.choisir (r - 1);
@@ -717,7 +718,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
     };
     deSample ("Sample", "Niveau du sample", " dB", -60, 12, -6, -12, 1, &ReglageSample::niveauDb);
     deSample ("Accord", "Hauteur du sample", " dt", -24, 24, 0, 0, 1, &ReglageSample::demiTons);
-    deSample ("Décalage", "Place du sample dans le temps", " ms", -10, 30, 0, 0, 1, &ReglageSample::decalageMs);
+    deSample ("Décalage", "Place du sample dans le temps", " ms", 0, 30, 0, 8, 1, &ReglageSample::decalageMs);
     deSample ("Synthèse", "Niveau du son de synthèse à côté du sample", " %", 0, 100, 100, 0, 0, &ReglageSample::synthese, 100.0);
 
     relier();
@@ -993,6 +994,8 @@ void PageSon::alignerPhases()
             q.decalageMs = std::max (0.0f, q.decalageMs);
     k.couches[(size_t) Couche::corps].decalageMs = std::max (0.0f, k.couches[(size_t) Couche::corps].decalageMs);
     const auto corps = rendre ((int) Couche::corps);
+    if (std::none_of (corps.begin(), corps.end(), [] (float x) { return std::abs (x) > 1.0e-4f; }))
+        return c.dire (fr ("Aligner les phases se fait sur le corps du kick : il est muet."));
     auto accord = [&corps] (const std::vector<float>& x, int saut, size_t n) {
         double s = 0.0;
         for (size_t i = 0; i < n; ++i)

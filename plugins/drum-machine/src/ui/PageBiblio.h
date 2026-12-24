@@ -67,7 +67,9 @@ private:
     void garderAvant();
 
     bool sons = false;
+    void relirePresets();
     std::vector<Item> items;
+    std::vector<droz::biblio::Preset> presets; // relus a l'ouverture de la page et apres un changement, pas a chaque lettre
     std::set<juce::String> familles, tags, energies;
     juce::TextButton bKits { "Kits" }, bSons { "Sons" }, bAvant { "Revenir au kit d'avant" }, bEnregistrer { "Enregistrer" };
     juce::TextEditor recherche, nom;

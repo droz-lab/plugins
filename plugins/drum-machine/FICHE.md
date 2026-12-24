@@ -44,8 +44,8 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : six mac
 | `kit_largeur` | Largeur | 0 à 200 % | 100 | du mono au très large |
 | `kit_basse` | Basse libre | 0 à 100 % | 0 | la queue du kick raccourcit et les autres sons quittent le grave |
 | `volume` | Volume | -60 à 6 dB | 0 | niveau général |
-| `reverb_taille` | Taille | 0 à 100 % | 40 | d'une petite pièce sombre à un grand espace |
-| `reverb_ton` | Ton | 0 à 100 % | 35 | reverb sombre ou claire |
+| `reverb_taille` | Taille | 0 à 100 % | 55 | d'une petite pièce sombre à un grand espace |
+| `reverb_ton` | Ton | 0 à 100 % | 22 | reverb sombre ou claire |
 | `delai_temps` | Délai | 1/16 à 1/4 | 1/8 pointé | écart des répétitions |
 | `delai_retour` | Retour | 0 à 90 % | 35 | nombre de répétitions |
 

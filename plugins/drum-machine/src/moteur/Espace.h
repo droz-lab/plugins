@@ -149,6 +149,7 @@ public:
             bas[c] = haut[c] = 0.0f;
         pos = 0;
         eveil = 0;
+        ecrits = 0;
         retard = 0.0;
     }
 
@@ -176,7 +177,7 @@ public:
         for (int c = 0; c < 2; ++c)
         {
             const auto& t = tampon[c];
-            const float v = t[(size_t) ((pos - r) & masque)] * (1.0f - f) + t[(size_t) ((pos - r - 1) & masque)] * f;
+            const float v = r + 1 > ecrits ? 0.0f : t[(size_t) ((pos - r) & masque)] * (1.0f - f) + t[(size_t) ((pos - r - 1) & masque)] * f;
             bas[c] += a * (v - bas[c]);
             haut[c] += h * (bas[c] - haut[c]);
             o[c] = bas[c] - haut[c];
@@ -184,12 +185,18 @@ public:
         tampon[0][(size_t) pos] = eg + o[1] * gain;
         tampon[1][(size_t) pos] = ed + o[0] * gain;
         pos = (pos + 1) & masque;
+        ecrits = std::min (ecrits + 1, masque);
         sg += o[0];
         sd += o[1];
         if (std::abs (o[0]) + std::abs (o[1]) > 2.0e-5f)
             eveil = (int) (vise * 1.2) + 64;
         else if (--eveil <= 0)
-            reset();
+        {
+            ecrits = 0;
+            retard = 0.0;
+            for (int c = 0; c < 2; ++c)
+                bas[c] = haut[c] = 0.0f;
+        }
     }
 
 private:
@@ -199,5 +206,6 @@ private:
     std::vector<float> tampon[2];
     float bas[2] {}, haut[2] {};
     int masque = 0, pos = 0, eveil = 0;
+    int ecrits = 0; // depuis le reveil : plus vieux, le tampon ne compte pas (l'effacer couterait trop sur le fil audio)
 };
 } // namespace ddm

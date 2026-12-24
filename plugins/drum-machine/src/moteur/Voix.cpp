@@ -130,8 +130,11 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             gSub *= niveau (Couche::sub);
             gCorps = niveau (Couche::corps) * 0.9f;
             gClick *= niveau (Couche::click) * signe (Couche::click);
-            gainSon = s2.n > 1 && machine == Machine::kick ? niveau (Couche::matiere) * signe (Couche::matiere) : 0.0f;
-            departSon = depart[(size_t) Couche::matiere];
+            if (machine == Machine::kick) // le fantome garde les reglages de son propre sample
+            {
+                gainSon = s2.n > 1 ? niveau (Couche::matiere) * signe (Couche::matiere) : 0.0f;
+                departSon = depart[(size_t) Couche::matiere];
+            }
             phCorps = kick.couches[(size_t) Couche::corps].phase / 360.0;
             phSub = kick.couches[(size_t) Couche::sub].phase / 360.0;
 
@@ -159,7 +162,8 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             f7 = f5;
             f8 = f6;
             plafond = kick.plafondDb < -0.05f ? dbGain (kick.plafondDb) : 0.0f;
-            gainSynthe = 1.0f;
+            if (machine == Machine::kick)
+                gainSynthe = 1.0f;
             if ((Drive) kick.typeDrive == Drive::lampe)
                 for (auto* q : { &satG, &satD })
                     q->amorcerTanh (0.35);
