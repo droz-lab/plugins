@@ -225,6 +225,7 @@ private:
             ps[numero]->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
             enApplication = false;
             ++nbAppliques;
+            facadeMs = 0; // republier la facade au prochain passage : Cosmogony voit la nouvelle valeur tout de suite
         }
     }
 
