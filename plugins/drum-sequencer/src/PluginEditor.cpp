@@ -5991,13 +5991,15 @@ void Contenu::placerZones()
     zoneTuiles = { gaucheX, 162, gaucheW, replie ? 0 : 86 };
     zoneSequence = { gaucheX, replie ? 166 : 252, gaucheW, 66 };
     barreY = zoneSequence.getBottom() + 6;
-    zoneJeu = dispo.basReplie ? juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - 24, gaucheW, 24 } : juce::Rectangle<int> { gaucheX, 668, gaucheW, 250 };
+    // 24/12 (Zomban) : la fenetre de droite s'arrete au-dessus de celle du bas, qui prend toute la largeur
+    const int basW = W - 2 * gaucheX;
+    zoneJeu = dispo.basReplie ? juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - 24, basW, 24 } : juce::Rectangle<int> { gaucheX, 668, basW, 250 };
     zoneOnglet = zoneJeu.withTrimmedTop (28);
     zoneMemoires = zoneOnglet;
     zoneGestes = zoneOnglet;
     const int haut = barreY + (processor.editionRepliee.load() ? 18 : 32);
     zoneGrille = { gaucheX, haut, gaucheW, zoneJeu.getY() - 30 - haut };
-    zoneDroite = { W - gaucheX - dw, 146, dw, H - metrics::footer - 8 - 146 };
+    zoneDroite = { W - gaucheX - dw, 146, dw, zoneJeu.getY() - 8 - 146 };
     zonePageDroite = zoneDroite.withTrimmedTop (28);
     zoneMiniArc = { zoneSequence.getX() + 760, zoneSequence.getY() + 1, juce::jmax (40, zoneSequence.getWidth() - 760), 20 };
 }
