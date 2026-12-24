@@ -13,6 +13,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Cosmogony](plugins/cosmogony/FICHE.md)** | 0.9.0 | Zomban | Chef du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Cosmogony-Setup.exe) |
 | **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.14.5 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
 | **[Derive](plugins/derive/FICHE.md)** | 0.3.0 | YoY | Pad XY geant de glitch | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Derive-Setup.exe) |
+| **[Droz Drum Machine](plugins/drum-machine/FICHE.md)** | 0.1.0 | Zomban | La boite a rythme du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Machine-Setup.exe) |
 | **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.26.0 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
 | **[Markov](plugins/markov/FICHE.md)** | 0.1.0 | YoY | Générateur MIDI markovien sur 8 pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Markov-Setup.exe) |
@@ -21,7 +22,6 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Oreille](plugins/oreille/FICHE.md)** | 0.2.0 | Zomban | Ecoute un musicien du live (energie | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Oreille-Setup.exe) |
 | **[Patafill](plugins/patafill/FICHE.md)** | 0.1.0 | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
-| **[Droz Drum Machine](https://github.com/droz-lab/plugins/tree/zomban/drum-machine-0.1/plugins/drum-machine)** | 0.1.0 essai | Zomban | La boite a rythme du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Machine-Setup.exe) |
 | **[Droz Snare](https://github.com/droz-lab/plugins/tree/yoy/snare-creation/plugins/snare)** | 0.1.0 essai | YoY | Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Snare-Setup.exe) |
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
 
