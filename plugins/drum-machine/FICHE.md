@@ -37,7 +37,7 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : six mac
 | `kit_sale` | Sale | 0 à 100 % | 0 | grain numérique, comme un vieux sampler |
 | `kit_loin` | Loin | 0 à 100 % | 0 | le kit recule dans la reverb |
 
-Autres pages de reglages :
+## Autres pages de reglages
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
