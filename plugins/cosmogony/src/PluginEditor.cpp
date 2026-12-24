@@ -4359,8 +4359,12 @@ void Contenu::montrerAide()
 {
     if (grilleSeule)
         basculerGrilleSeule();
+    if (! generauxOuverts)
+        basculerGeneraux(); // la quantification est dans les parametres generaux
     auto& e = calqueAide.etapes;
     e.clear();
+    e.push_back ({ { 12, 50, 618, 36 }, fr ("Choisir (la bibliothèque des progressions du style) et Générer (le dé : une grille neuve), "
+                                          "avec le nombre de mesures, les septièmes et la dose de surprise.") });
     e.push_back ({ { 16 + 618, 92 + 26, 256, 32 }, fr ("Quantification : quand tombe ce que tu demandes (tonalité, grille, scène, partie). Immédiat, au temps, à la mesure, "
                                             "à la fin de la grille ou du cycle.") });
     e.push_back ({ { 630, 50, 640, 40 }, fr ("Live (dossier et Galaxy), Pistes (tout ce qui est relié, et les réglages de chaque piste), Journal "
