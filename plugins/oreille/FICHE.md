@@ -37,7 +37,8 @@ Pour le live seulement.
 | jeu | Type de jeu | Auto, Mélodique, Harmonique, Percussif | Auto | Rien : dit à Cosmogony quelles mesures croire (note pour une voix, chroma pour un clavier, attaques pour un handpan) |
 
 L'interface montre : niveau, attaques qui défilent, placement (en avance, en retard), note et sa justesse, les 12
-notes du chroma, brillance, état de la liaison avec Cosmogony.
+notes du chroma, brillance, état de la liaison avec Cosmogony. En haut à droite : « ? » (à quoi sert Oreille et comment
+la régler, aussi touche ?) et engrenage (taille de la fenêtre). Un « i » explique le visuel.
 
 ## Cas limites
 

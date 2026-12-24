@@ -127,7 +127,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     jeu.setTooltip (fr ("Ce que le musicien joue surtout : Mélodique (voix, violon : la note compte), Harmonique (clavier, guitare "
                         "en accords : la couleur compte), Percussif (handpan, batterie : les attaques comptent). Auto : Oreille le déduit."));
     voyant.setRelie (false);
-    for (auto* c : { (juce::Component*) &vue, (juce::Component*) &voyant, (juce::Component*) &seuil, (juce::Component*) &ecoute,
+    aide.setTooltip (fr ("Aide : à quoi sert Oreille, et comment l'installer (touche ?)."));
+    aide.onClick = [this] { ouvrirAide(); };
+    engrenage.setTooltip (fr ("Réglages : taille de la fenêtre."));
+    engrenage.onClick = [this] { menuReglages(); };
+    info.setTooltip (fr ("Ce qu'Oreille entend. À gauche : le niveau, la note et sa justesse. Au milieu : la couleur harmonique des "
+                         "8 dernières secondes. À droite : le placement, en avance (vers le haut) ou en retard. En bas : les attaques."));
+    setWantsKeyboardFocus (true);
+    look.curseursPoint = true;
+    for (auto* c : { (juce::Component*) &vue, (juce::Component*) &voyant, (juce::Component*) &aide, (juce::Component*) &engrenage, (juce::Component*) &info, (juce::Component*) &seuil, (juce::Component*) &ecoute,
                      (juce::Component*) &jeu })
         addAndMakeVisible (c);
 
@@ -145,6 +153,46 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 PluginEditor::~PluginEditor()
 {
     setLookAndFeel (nullptr);
+}
+
+void PluginEditor::ouvrirAide()
+{
+    if (bulleAide != nullptr)
+        return;
+    auto texte = std::make_unique<juce::Label> (juce::String(), fr (
+        "OREILLE écoute un musicien et le raconte à Cosmogony. Le son passe tel quel.\n\n"
+        "1. Pose une Oreille sur la piste de chaque musicien.\n"
+        "2. Il ne joue pas : monte Seuil jusqu'à ce que le niveau reste gris.\n"
+        "3. Il joue : la note, les attaques et la couleur s'allument.\n"
+        "4. « Écouter pour Cosmogony » allumé : il apparaît dans ses pistes du live, sous le nom de la piste.\n\n"
+        "JEU : laisse Auto, ou dis ce qui compte (la note, les accords, les attaques)."));
+    texte->setFont (droz::ui::body (13.0f));
+    texte->setColour (juce::Label::textColourId, droz::ui::colours::text);
+    texte->setJustificationType (juce::Justification::topLeft);
+    texte->setSize (380, 210);
+    bulleAide = texte.get();
+    juce::CallOutBox::launchAsynchronously (std::move (texte), aide.getBounds(), this);
+}
+
+void PluginEditor::menuReglages()
+{
+    juce::PopupMenu m, taille;
+    juce::Component::SafePointer<PluginEditor> moi (this);
+    for (const int p : { 75, 100, 125, 150, 200 })
+        taille.addItem (juce::String (p) + " %", true, std::abs (getWidth() - 560 * p / 100) < 4, [moi, p]
+                        { if (moi != nullptr) moi->setSize (560 * p / 100, juce::jmax (300, 380 * p / 100)); });
+    m.addSubMenu (fr ("Taille de la fenêtre"), taille);
+    m.setLookAndFeel (&look);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&engrenage));
+}
+
+bool PluginEditor::keyPressed (const juce::KeyPress& k)
+{
+    int numero = 0;
+    if (droz::ui::lireTouche (k, numero) != droz::ui::Raccourci::aide)
+        return false;
+    ouvrirAide();
+    return true;
 }
 
 void PluginEditor::timerCallback()
@@ -177,13 +225,16 @@ void PluginEditor::resized()
     }
     namespace m = droz::ui::metrics;
     auto area = getLocalBounds();
-    voyant.setBounds (getWidth() - 140, 12, 36, 20);
+    engrenage.setBounds (getWidth() - 88, 10, 26, 24);
+    aide.setBounds (getWidth() - 118, 10, 26, 24);
+    voyant.setBounds (getWidth() - 164, 12, 36, 20);
     area.removeFromTop (m::header);
     area.removeFromBottom (m::footer);
     area.reduce (m::margin, m::margin / 2);
     auto bas = area.removeFromBottom (m::knobHeight);
     area.removeFromBottom (m::gap);
     vue.setBounds (area);
+    info.setBounds (area.getRight() - 24, area.getY() + 8, 16, 16);
     seuil.setBounds (bas.removeFromLeft (m::knobWidth));
     bas.removeFromLeft (m::gap * 2);
     auto col = bas.withSizeKeepingCentre (bas.getWidth(), m::row * 2 + m::gap);
