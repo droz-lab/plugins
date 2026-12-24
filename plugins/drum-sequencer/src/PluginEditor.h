@@ -220,6 +220,10 @@ public:
     juce::Colour pastille { juce::Colours::transparentBlack }; // petit carre de couleur avant le texte (calques)
     enum class Icone { aucune, flocon, cycle, de, bibliotheque };
     Icone icone = Icone::aucune; // Freeze : flocon ; Tournent : fleches en cycle (a la place du texte)
+    // 24/12 (Zomban : « les petites icones d'edition comme dans Biocycles ») : un dessin commun (droz/icones.h) a la
+    // place du texte, et le raccourci clavier en petit dans le coin
+    std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> dessin;
+    juce::String touche;
 };
 
 /** Clips MIDI : fichier temporaire, glisser vers le DAW, ou enregistrer. */

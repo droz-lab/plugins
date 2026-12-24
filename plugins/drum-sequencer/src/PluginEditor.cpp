@@ -2054,6 +2054,19 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
     }
     const auto couleurTexte = ! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff));
     g.setColour (couleurTexte);
+    if (dessin)
+    {
+        const float t = std::min (r.getHeight() - 9.0f, 14.0f);
+        const auto place = r.withSizeKeepingCentre (t, t).translated (touche.isEmpty() ? 0.0f : -3.0f, 0.0f);
+        dessin (g, place, on ? couleurTexte : (over && actif ? colours::text : texteOff.withAlpha (0.85f)));
+        if (touche.isNotEmpty())
+        {
+            g.setFont (droz::ui::caps (7.5f));
+            g.setColour (on ? couleurTexte.withAlpha (0.75f) : colours::dim);
+            g.drawText (touche, getLocalBounds().reduced (3, 2), juce::Justification::bottomRight);
+        }
+        return;
+    }
     if (icone == Icone::flocon)
     {
         // 24/12 : le flocon commun de droz::ui
@@ -4787,7 +4800,14 @@ Contenu::Contenu (PluginProcessor& p)
     {
         auto& m = modes[(size_t) i];
         m.setButtonText (fr (nomsModes[i]) + " " + juce::String (i + 1)); // 0.22 : raccourci 1 a 6
-        m.setTooltip (fr (aidesModes[i]));
+        static const char* nomsLongs[] = { "Vélocité", "Probabilité", "Écart", "Roll", "Condition", "Sélection" };
+        m.setTooltip (fr (nomsLongs[i]) + " (" + juce::String (i + 1) + ") : " + fr (aidesModes[i]));
+        // 24/12 : les dessins communs (droz/icones.h), le raccourci dans le coin
+        using D = void (*) (juce::Graphics&, juce::Rectangle<float>, juce::Colour);
+        static const D dessins[] = { droz::ui::dessinerVelocite, droz::ui::dessinerProbabilite, droz::ui::dessinerEcart,
+                                     droz::ui::dessinerRoll, droz::ui::dessinerCondition, droz::ui::dessinerSelection };
+        m.dessin = dessins[i];
+        m.touche = juce::String (i + 1);
         m.setClickingTogglesState (true);
         m.setRadioGroupId (41);
         m.onClick = [this, i] {
@@ -4803,11 +4823,12 @@ Contenu::Contenu (PluginProcessor& p)
     modes[0].setToggleState (true, juce::dontSendNotification);
 
     pitchB.setButtonText ("Pitch");
+    pitchB.dessin = droz::ui::dessinerPitch;
     pitchB.fondOn = pal::pitch.withAlpha (0.25f);
     pitchB.bordOn = pal::pitch;
     pitchB.texteOn = pal::pitch;
     pitchB.setClickingTogglesState (true);
-    pitchB.setTooltip (fr ("Mode Pitch : glisser une note vers le haut ou le bas règle sa hauteur (−12 à +12 demi-tons). "
+    pitchB.setTooltip (fr ("Pitch. Mode Pitch : glisser une note vers le haut ou le bas règle sa hauteur (−12 à +12 demi-tons). "
                            "Alt + glisser sur un roll : le roll glisse (monte ou descend). Sans ce mode : Ctrl + Alt + glisser. "
                            "Un simple clic sur une note remet son pitch à 0."));
     pitchB.onClick = [this] { grille.modePitch = pitchB.getToggleState(); };
@@ -4823,7 +4844,8 @@ Contenu::Contenu (PluginProcessor& p)
     };
     addAndMakeVisible (copierB);
     effacerB.setButtonText ("Effacer");
-    effacerB.setTooltip (fr ("Vide toute la grille (A et B, pistes non verrouillées) pour dessiner. Régénérer refait un groove."));
+    effacerB.dessin = droz::ui::dessinerEffacer;
+    effacerB.setTooltip (fr ("Effacer : vide toute la grille (A et B, pistes non verrouillées) pour dessiner. Régénérer refait un groove."));
     effacerB.onClick = [this] { processor.grilleVide(); grille.repaint(); };
     addAndMakeVisible (effacerB);
 
@@ -5137,8 +5159,12 @@ Contenu::Contenu (PluginProcessor& p)
     rndCible.setTooltip (fr ("Ce que change le RND : tout, ou un seul rôle (les autres ne bougent pas)."));
     addAndMakeVisible (rndCible);
     crayonB.setButtonText ("Crayon B");
+    crayonB.dessin = droz::ui::dessinerCrayon;
+    crayonB.touche = "B";
     crayonB.setTooltip (fr ("Crayon (B) : clic ou glisser sur les cases pour poser des notes, sans en effacer."));
     gommeB.setButtonText ("Gomme E");
+    gommeB.dessin = droz::ui::dessinerGomme;
+    gommeB.touche = "E";
     gommeB.setTooltip (fr ("Gomme (E) : clic ou glisser sur les cases pour effacer des notes."));
     for (auto* b : { &crayonB, &gommeB })
     {
@@ -5207,6 +5233,10 @@ Contenu::Contenu (PluginProcessor& p)
         for (auto* en : { &enteteBas, &enteteDroite })
         {
             en->setPages (noms, aides);
+            // 24/12 : un petit dessin anime par page (l'ordre des pages est celui de droz::ui::Page)
+            en->dessinerIcone = [] (juce::Graphics& g, juce::Rectangle<float> z, int page, juce::Colour c, double t) {
+                droz::ui::dessinerPage (g, z, static_cast<droz::ui::Page> (juce::jlimit (0, 5, page)), c, t);
+            };
             const bool d = en == &enteteDroite;
             en->onChoix = [this, d] (int k) {
                 dispo.choisir (d, k);
@@ -5400,6 +5430,16 @@ bool Contenu::keyPressed (const juce::KeyPress& k)
 void Contenu::timerCallback()
 {
     majBoutons();
+    {
+        // 24/12 (Zomban : « des animations des menus comme dans Biocycles ») : les dessins des onglets vivent
+        const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        for (auto* en : { &enteteBas, &enteteDroite })
+            if (en->isShowing())
+            {
+                en->temps = std::fmod (t, 3600.0);
+                en->repaint();
+            }
+    }
     {
         // 0.16 : bouton Drop anime (arme, montee, respiration, impact)
         using Ph = droz::ui::BoutonDrop::Phase;
@@ -6192,22 +6232,23 @@ void Contenu::resized()
                                 (juce::Component*) &voyants, (juce::Component*) &infos[4] })
         c->setVisible (editionVue);
     {
-        int x = gaucheX + 58;
+        // 24/12 : des icones (comme Biocycles) au lieu des mots, raccourci dans le coin
+        constexpr int bi = 36;
+        int x = gaucheX + 74;
         for (int i = 0; i < 6; ++i)
         {
-            const int w = i == 2 ? 66 : 58;
-            modes[(size_t) i].setBounds (x, barreY, w, metrics::row);
-            x += w + 3;
+            modes[(size_t) i].setBounds (x, barreY, bi, metrics::row);
+            x += bi + 3;
         }
-        x += 8;
-        crayonB.setBounds (x, barreY, 74, metrics::row);
-        gommeB.setBounds (x + 77, barreY, 72, metrics::row);
-        x += 157;
-        pitchB.setBounds (x, barreY, 48, metrics::row);
-        gammeBox.setBounds (x + 50, barreY, 108, metrics::row);
-        x += 166;
+        x += 10;
+        crayonB.setBounds (x, barreY, bi, metrics::row);
+        gommeB.setBounds (x + bi + 3, barreY, bi, metrics::row);
+        x += 2 * bi + 3 + 10;
+        pitchB.setBounds (x, barreY, bi, metrics::row);
+        gammeBox.setBounds (x + bi + 3, barreY, 120, metrics::row);
+        x += bi + 3 + 120 + 10;
         copierB.setBounds (x, barreY, 46, metrics::row);
-        effacerB.setBounds (x + 48, barreY, 60, metrics::row);
+        effacerB.setBounds (x + 49, barreY, bi, metrics::row);
         voyants.setBounds (gaucheX + gaucheW - 150, barreY, 150, metrics::row);
     }
     grille.setBounds (zoneGrille);
