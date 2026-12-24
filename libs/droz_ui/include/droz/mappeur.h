@@ -9,6 +9,7 @@
 #pragma once
 
 #include <droz/mappage.h>
+#include <droz/facade.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <array>
@@ -52,6 +53,39 @@ public:
         for (int i = 0; i < nb && i < (int) ps.size(); ++i)
             ps[i]->removeListener (this);
         annuaire->quitter (instance_);
+        if (facade != nullptr)
+            facade->quitter (instance_);
+    }
+
+    /** Facade (24/12) : les grands reglages que Cosmogony affiche et change (style, clave, energie...). A appeler une
+        fois, apres la creation des parametres. Un identifiant inconnu est ignore. */
+    /** Le nom que Cosmogony affiche pour ce plugin dans la facade (nom de la piste de l'hote). Fil de l'interface. */
+    void nommer (const juce::String& n)
+    {
+        if (n.isEmpty() || n == nomFacade)
+            return;
+        nomFacade = n;
+        publierFacade (maintenant());
+    }
+
+    void declarerGrands (std::initializer_list<std::pair<const char*, Grand>> liste)
+    {
+        grands.clear();
+        const auto& ps = proc.getParameters();
+        for (const auto& [id, role] : liste)
+            for (int i = 0; i < nb; ++i)
+                if (auto* w = dynamic_cast<juce::AudioProcessorParameterWithID*> (ps[i]); w != nullptr && w->paramID == id)
+                {
+                    if ((int) grands.size() < maxGrands)
+                        grands.push_back ({ i, role });
+                    break;
+                }
+        if (! grands.empty() && facade == nullptr)
+        {
+            facade = std::make_unique<LienFacade>();
+            tampon = std::make_unique<std::array<GrandReglage, maxGrands>>();
+        }
+        publierFacade (maintenant());
     }
 
     uint64_t instance() const noexcept { return instance_.load(); }
@@ -63,8 +97,11 @@ public:
         if (i == instance_.load())
             return;
         annuaire->quitter (instance_.load());
+        if (facade != nullptr)
+            facade->quitter (instance_.load());
         instance_ = i;
         inscrire();
+        publierFacade (maintenant());
     }
 
     /** Lignes de Cosmogony appliquees depuis l'ouverture (pour les tests). */
@@ -88,6 +125,40 @@ private:
             ptrs.push_back (s.c_str());
         annuaire->inscrire (instance_.load(), source, nom.toRawUTF8(), ptrs.data(), nb, maintenant());
         inscritMs = maintenant();
+    }
+
+    void publierFacade (uint64_t ms)
+    {
+        if (facade == nullptr || tampon == nullptr)
+            return;
+        const auto& ps = proc.getParameters();
+        auto& t = *tampon;
+        int n = 0;
+        for (const auto& [i, role] : grands)
+        {
+            auto& g = t[(size_t) n];
+            g = GrandReglage {};
+            g.numero = (int16_t) i;
+            g.role = role;
+            g.valeur = ps[i]->getValue();
+            std::strncpy (g.nom, ps[i]->getName (tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
+            std::strncpy (g.texte, ps[i]->getCurrentValueAsText().substring (0, tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
+            if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (ps[i]))
+            {
+                g.nbChoix = (uint8_t) juce::jmin (c->choices.size(), maxChoixGrand);
+                for (int k = 0; k < g.nbChoix; ++k)
+                    std::strncpy (g.choix[k], c->choices[k].substring (0, tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
+            }
+            else if (auto* b = dynamic_cast<juce::AudioParameterBool*> (ps[i]))
+            {
+                g.nbChoix = 2;
+                std::strncpy (g.choix[0], static_cast<juce::AudioProcessorParameter*> (b)->getText (0.0f, tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
+                std::strncpy (g.choix[1], static_cast<juce::AudioProcessorParameter*> (b)->getText (1.0f, tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
+            }
+            ++n;
+        }
+        facade->publier (instance_.load(), source, (nomFacade.isNotEmpty() ? nomFacade : nom).toRawUTF8(), t.data(), n, ms);
+        facadeMs = ms;
     }
 
     void parameterGestureChanged (int i, bool debut) override
@@ -127,6 +198,8 @@ private:
                 inscrire(); // case reprise par un autre (ou annuaire neuf)
             inscritMs = ms;
         }
+        if (facade != nullptr && (ms > facadeMs + 250 || ms < facadeMs))
+            publierFacade (ms);
         {
             Jeu j;
             const bool p = lienJeu->lire (j) && lien->meneurVivant (ms) && j.preparer > 0.5f && j.preparer < 1.5f;
@@ -169,6 +242,11 @@ private:
     std::unique_ptr<Annuaire> annuaire;
     std::unique_ptr<Reglages> reglages;
     uint64_t inscritMs = 0;
+    std::vector<std::pair<int, Grand>> grands;
+    std::unique_ptr<LienFacade> facade;
+    std::unique_ptr<std::array<GrandReglage, maxGrands>> tampon;
+    uint64_t facadeMs = 0;
+    juce::String nomFacade;
     bool enApplication = false;
     int nbAppliques = 0;
 };
