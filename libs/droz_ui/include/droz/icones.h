@@ -166,15 +166,13 @@ inline void dessinerEcart (juce::Graphics& g, juce::Rectangle<float> r, juce::Co
     g.strokePath (p, detail::trait (r));
 }
 
-/** Roll : des coups rapproches qui montent. */
+/** Roll : un coup, puis ses repetitions serrees, de meme hauteur. */
 inline void dessinerRoll (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
 {
     g.setColour (c);
+    g.fillRoundedRectangle (r.getX() + 0.04f * r.getWidth(), r.getY() + 0.1f * r.getHeight(), r.getWidth() * 0.2f, 0.9f * r.getHeight(), 1.0f);
     for (int k = 0; k < 4; ++k)
-    {
-        const float h = 0.35f + k * 0.2f;
-        g.fillRoundedRectangle (r.getX() + (0.08f + k * 0.24f) * r.getWidth(), r.getY() + (1.0f - h) * r.getHeight(), r.getWidth() * 0.13f, h * r.getHeight(), 1.0f);
-    }
+        g.fillRect (r.getX() + (0.38f + k * 0.16f) * r.getWidth(), r.getY() + 0.45f * r.getHeight(), r.getWidth() * 0.08f, 0.55f * r.getHeight());
 }
 
 /** Condition : un losange (un choix), avec son point. */
