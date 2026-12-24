@@ -52,14 +52,20 @@ struct Disposition
         for (const auto& morceau : juce::StringArray::fromTokens (t, ";", {}))
         {
             const auto cle = morceau.upToFirstOccurrenceOf ("=", false, false).trim();
-            const int v = morceau.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue();
+            const auto valeur = morceau.fromFirstOccurrenceOf ("=", false, false).trim();
+            if (valeur.isEmpty() || ! valeur.containsOnly ("0123456789"))
+                continue; // illisible : on garde la valeur actuelle
+            const int v = valeur.getIntValue();
             if (cle == "b" && v >= 0 && v < nbPages) bas = v;
             else if (cle == "d" && v >= 0 && v < nbPages) droite = v;
             else if (cle == "rb") basReplie = v != 0;
             else if (cle == "rd") droiteReplie = v != 0;
         }
-        if (nbPages > 1 && bas == droite)
-            droite = (bas + 1) % nbPages;
+        const int n = juce::jmax (1, nbPages);
+        bas = juce::jlimit (0, n - 1, bas);
+        droite = juce::jlimit (0, n - 1, droite);
+        if (n > 1 && bas == droite)
+            droite = (bas + 1) % n;
     }
 };
 
@@ -166,6 +172,8 @@ public:
             }
         }
     }
+
+    void mouseMove (const juce::MouseEvent&) override { repaint(); } // le survol suit la souris d'un onglet a l'autre
 
     void mouseUp (const juce::MouseEvent& e) override
     {
