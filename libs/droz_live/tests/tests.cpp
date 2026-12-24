@@ -15,6 +15,7 @@
 #include <droz/clave.h>
 #include <droz/conduite.h>
 #include <droz/facade.h>
+#include <droz/gestes.h>
 #include <droz/boson2.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
@@ -322,7 +323,7 @@ int main()
         VERIFIE (j.preparer == 0.0f && sizeof (b::Jeu) == sizeof (float) * 5 + offsetof (b::Jeu, looperRec)); // forme inchangee
         b::v2::Pilotage pl;
         VERIFIE (pl.rang == 0 && pl.facon == 0 && pl.finPhrase == 0 && sizeof (b::v2::Pilotage) == 32);
-        VERIFIE (std::string (b::v2::nomFacon (b::v2::Facon::reponse)) == "Reponse" && std::string (b::v2::nomFinPhrase (b::v2::FinPhrase::seTait)) == "Se tait");
+        VERIFIE (std::string (b::v2::nomFacon (b::v2::Facon::reponse)) == "Réponse" && std::string (b::v2::nomFinPhrase (b::v2::FinPhrase::seTait)) == "Se tait");
     }
 
     // --- Facade (24/12) : un generateur publie ses grands reglages, Cosmogony les lit ---
@@ -945,6 +946,30 @@ int main()
         const float v = ph::valeur (r, f, ev, 2);
         VERIFIE (v >= 0.0f && v <= 1.0f);
         VERIFIE (ph::versCc (1.0f, 64, 1.0f) == 127 && ph::versCc (0.0f, 64, 1.0f) <= 1 && ph::versCc (0.5f, 64, 1.0f) == 64);
+    }
+
+    // gestes.h : une note = une commande, jamais deux ; les noms et les longueurs tiennent aux bornes
+    {
+        namespace ge = droz::gestes;
+        int vues[14] {};
+        for (int n = -1; n < 129; ++n)
+        {
+            const auto l = ge::lireNote (n);
+            ++vues[(int) l.commande];
+            VERIFIE ((n >= 36 && n <= 65) == (l.commande != ge::Commande::aucune));
+        }
+        VERIFIE (vues[(int) ge::Commande::memoire] == 16 && vues[(int) ge::Commande::varierPartie] == 3);
+        for (int c = 1; c < 14; ++c)
+            if (c != (int) ge::Commande::memoire && c != (int) ge::Commande::varierPartie)
+                VERIFIE (vues[c] == 1);
+        VERIFIE (ge::lireNote (51).numero == 15 && ge::lireNote (53).commande == ge::Commande::drop && ge::lireNote (57).numero == 2);
+        VERIFIE (ge::quandEffectif (ge::Quand::suitCosmogony, false, ge::Quand::cycle) == ge::Quand::mesure);
+        VERIFIE (ge::quandEffectif (ge::Quand::suitCosmogony, true, ge::Quand::cycle) == ge::Quand::cycle);
+        VERIFIE (ge::quandEffectif (ge::Quand::temps, true, ge::Quand::cycle) == ge::Quand::temps);
+        VERIFIE (ge::noiresFreeze (3, 3.0) == 1.5 && ge::noiresFreeze (6, 4.0) == 16.0 && ge::noiresFreeze (99, 0.0) == 4.0);
+        VERIFIE (std::string (ge::nomLongueurFreeze (-1)) == "1 mesure" && std::string (ge::nomQuand (ge::Quand::nb)) == "Suit Cosmogony");
+        VERIFIE (ge::relationDe (b::v2::Facon::echo) == ge::Relation::reponse && ge::relationDe (b::v2::Facon::libre) == ge::Relation::ignore);
+        VERIFIE (std::string (b::nomGrand (b::Grand::ecosysteme)) == "Ecosysteme" && std::string (b::nomGrand (b::Grand::registre)) == "Registre");
     }
 
     if (echecs == 0)
