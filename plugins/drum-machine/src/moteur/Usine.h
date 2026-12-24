@@ -1,7 +1,7 @@
 // Sons et kits d'usine. Un son = une machine, sa variante, six macros (et la page Kick pour les kicks).
 #pragma once
 
-#include "Types.h"
+#include "Voix.h"
 
 #include <vector>
 
@@ -51,5 +51,5 @@ float poids (const float* g, const float* d, int n, double sr) noexcept;
 /** Regle trimDb pour que le son pese ce qu'il doit. Rend un coup complet : fil de l'interface seulement. */
 void peser (Piste& p, const Macros& m, const Piste* mere, const Macros* mMere);
 /** Rend un coup seul (interface, mesures). */
-void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, double sr, std::vector<float>& g, std::vector<float>& d, float secondes, int coucheSeule = -1, float force = 0.8f);
+void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, double sr, std::vector<float>& g, std::vector<float>& d, float secondes, int coucheSeule = -1, float force = 0.8f, Son2 sample = {});
 } // namespace ddm::usine

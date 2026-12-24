@@ -35,7 +35,7 @@ struct Tete : juce::AudioPlayHead
     }
 };
 
-juce::AudioBuffer<float> rendre (PluginProcessor& p, const std::vector<Coup>& coups, double bpm, double secondes, double sr = 48000.0, int bloc = 256, int num = 4, int den = 4)
+juce::AudioBuffer<float> rendre (PluginProcessor& p, const std::vector<Coup>& coups, double bpm, double secondes, double sr = 48000.0, int bloc = 256, int num = 4, int den = 4, float basse = 0.0f)
 {
     p.setRateAndBufferSizeDetails (sr, bloc);
     p.prepareToPlay (sr, bloc);
@@ -52,6 +52,9 @@ juce::AudioBuffer<float> rendre (PluginProcessor& p, const std::vector<Coup>& co
         const int m = std::min (bloc, n - i);
         b.setSize (canaux, m, false, false, true);
         b.clear();
+        for (int k = 0; basse > 0.0f && k < m; ++k)
+            for (int ch = 0; ch < 2; ++ch)
+                b.setSample (ch, k, basse * (float) std::sin (juce::MathConstants<double>::twoPi * 46.25 * (double) (i + k) / sr));
         juce::MidiBuffer midi;
         for (const auto& c : coups)
         {
@@ -199,6 +202,55 @@ int rendus (const juce::File& dossier, const juce::String& seul)
         }
         std::printf ("\n");
     }
+    return 0;
+}
+
+/** Une image de chaque page, apres quelques mesures jouees. */
+int captures (const juce::File& dossier, const juce::String& idKit)
+{
+    dossier.createDirectory();
+    PluginProcessor p;
+    for (const auto& k : usine::kits())
+        if (idKit.isEmpty() ? &k == &usine::kits().front() : idKit == k.id)
+        {
+            p.chargerKit (k);
+            const auto g = groove (juce::String::fromUTF8 (k.famille), k.id);
+            rendre (p, coupsDe (g, 2), g.bpm, (double) std::strlen (g.l[0].pas) * 0.25 * 1.7 * 60.0 / g.bpm, 48000.0, 256, g.num, g.den);
+        }
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* e = dynamic_cast<PluginEditor*> (ed.get());
+    struct Vue { const char* nom; int onglet, piste; };
+    const auto image = [&] (const juce::String& nom) {
+        for (int i = 0; i < 90; ++i)
+            e->battre();
+        const auto f = dossier.getChildFile (nom + ".png");
+        f.deleteFile();
+        juce::FileOutputStream flux (f);
+        juce::PNGImageFormat().writeImageToStream (e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f), flux);
+    };
+    for (const auto& v : { Vue { "1-kit", PluginEditor::kit, 0 }, { "2-son-kick", PluginEditor::son, 0 }, { "3-son-snare", PluginEditor::son, 2 }, { "4-son-hat", PluginEditor::son, 4 },
+                           { "5-son-kick-fantome", PluginEditor::son, 1 }, { "6-mix", PluginEditor::mix, 0 }, { "7-bibliotheque", PluginEditor::bibliotheque, 0 } })
+    {
+        e->choisirPiste (v.piste);
+        e->montrer (v.onglet);
+        image (v.nom);
+    }
+    // Le kick avec un sample en plus et la basse branchee, puis les sons proposes pour une piste
+    const auto wav = juce::File::createTempFile (".wav");
+    ecrireWav (wav, rendre (p, { { 0.0, 38, 0.9f } }, 120.0, 0.3), 48000.0);
+    p.chargerSample (0, wav);
+    p.chargerSample (2, wav);
+    p.getBus (true, 0)->enable (true);
+    rendre (p, { { 0.0, 36, 0.9f }, { 1.0, 36, 0.9f } }, 120.0, 1.4, 48000.0, 256, 4, 4, 0.3f);
+    e->choisirPiste (0);
+    e->montrer (PluginEditor::son);
+    image ("8-son-kick-sample-basse");
+    e->choisirPiste (2);
+    image ("9-son-snare-sample");
+    e->montrerSons (2);
+    image ("10-sons");
+    p.editorBeingDeleted (e);
+    wav.deleteFile();
     return 0;
 }
 
@@ -467,6 +519,8 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI juceVivant;
     if (argc >= 3 && juce::String (argv[1]) == "rendus")
         return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
+    if (argc >= 3 && juce::String (argv[1]) == "captures")
+        return captures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
     testSons();
     testKits();
     testBlocs();

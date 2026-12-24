@@ -432,7 +432,7 @@ float poids (const float* g, const float* d, int n, double sr) noexcept
     return (float) (10.0 * std::log10 (std::max (1.0e-12, plus / (2.0 * fen))));
 }
 
-void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, double sr, std::vector<float>& g, std::vector<float>& d, float secondes, int coucheSeule, float force)
+void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, double sr, std::vector<float>& g, std::vector<float>& d, float secondes, int coucheSeule, float force, Son2 sample)
 {
     const int n = std::max (16, (int) (secondes * sr));
     g.assign ((size_t) n, 0.0f);
@@ -443,7 +443,7 @@ void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macro
     Frappe f;
     f.force = force;
     f.graine = 7;
-    v->lancer (p, m, mere, mMere, f, {});
+    v->lancer (p, m, mere, mMere, f, sample);
     v->rendre (g.data(), d.data(), n);
 }
 

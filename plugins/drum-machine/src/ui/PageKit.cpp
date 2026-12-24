@@ -1,0 +1,465 @@
+#include "PageKit.h"
+
+namespace ddm::ui
+{
+void menuPiste (Contexte& c, int piste, juce::Component* cible)
+{
+    const auto p = c.m.r.pistes[(size_t) piste];
+    if (p.active == 0)
+        return;
+    juce::PopupMenu menu, groupes, sons, notes, sorties, coupe;
+    for (int g = 0; g < droz::kit::maxGroupes; ++g)
+        groupes.addItem (100 + g, c.m.r.groupes[(size_t) g].actif != 0 ? c.m.nomGroupe (g) : fr ("Nouveau groupe ") + juce::String (g + 1), true, p.groupe == g);
+    for (int s = 0; s < droz::kit::nbSons; ++s)
+        sons.addItem (200 + s, fr (droz::kit::info ((droz::kit::Son) s).nom) + "  (" + juce::String ((int) droz::kit::info ((droz::kit::Son) s).note) + ")", true, (int) p.son == s);
+    for (int o = 0; o < 128; o += 12)
+    {
+        juce::PopupMenu octave;
+        for (int n = o; n < std::min (128, o + 12); ++n)
+            octave.addItem (300 + n, juce::String (n) + "  " + juce::MidiMessage::getMidiNoteName (n, true, true, 3), true, p.note == n);
+        notes.addSubMenu (juce::String (o) + fr (" à ") + juce::String (std::min (127, o + 11)), octave, true, nullptr, p.note / 12 == o / 12);
+    }
+    sorties.addItem (500, "Principale", true, p.sortie == 0);
+    for (int s = 1; s <= nbSortiesSeparees; ++s)
+        sorties.addItem (500 + s, "Sortie " + juce::String (s), true, p.sortie == s);
+    coupe.addItem (600, fr ("Personne"), true, p.coupePar < 0);
+    for (int i : c.ordre())
+        if (i != piste)
+            coupe.addItem (601 + i, c.m.nom (i), true, p.coupePar == i);
+    menu.addItem (1, fr ("Ouvrir la page Son"));
+    menu.addItem (2, fr ("Choisir un son…"));
+    menu.addSeparator();
+    menu.addSubMenu ("Groupe", groupes);
+    menu.addSubMenu (fr ("Rôle du son"), sons);
+    menu.addSubMenu ("Note MIDI (" + juce::String ((int) p.note) + ")", notes);
+    menu.addSubMenu ("Sortie", sorties);
+    menu.addSubMenu (fr ("Coupée par"), coupe);
+    menu.addSeparator();
+    menu.addItem (3, "Retirer la piste", c.m.nbActives() > 1);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (cible), [&c, piste, garde = juce::Component::SafePointer<juce::Component> (cible)] (int r) {
+        if (r == 0 || garde == nullptr)
+            return;
+        auto change = [&c, piste] (const std::function<void (Piste&, Modele&)>& f) { c.p.modifier ([&] (Modele& m) { f (m.r.pistes[(size_t) piste], m); }); };
+        if (r == 1) c.allerSon (piste);
+        else if (r == 2) c.choisirSonPour (piste);
+        else if (r == 3) c.p.retirerPiste (piste);
+        else if (r >= 600) change ([r] (Piste& q, Modele&) { q.coupePar = (int8_t) (r - 601); });
+        else if (r >= 500) change ([r] (Piste& q, Modele&) { q.sortie = (uint8_t) (r - 500); });
+        else if (r >= 300) change ([r] (Piste& q, Modele&) { q.note = (uint8_t) (r - 300); });
+        else if (r >= 200) change ([r] (Piste& q, Modele&) { q.son = (droz::kit::Son) (r - 200); q.note = droz::kit::info (q.son).note; });
+        else if (r >= 100)
+            change ([r] (Piste& q, Modele& m) {
+                q.groupe = (uint8_t) (r - 100);
+                auto& g = m.r.groupes[q.groupe];
+                if (g.actif == 0)
+                {
+                    g.actif = 1;
+                    g.couleur = q.groupe;
+                    droz::kit::copierNom (g.nom, droz::kit::nomGroupe (q.groupe));
+                }
+            });
+    });
+}
+
+//==============================================================================
+Tuile::Tuile (Contexte& contexte, int numero) : piste (numero), c (contexte)
+{
+    auto& etat = c.p.apvts;
+    addAndMakeVisible (muet);
+    addAndMakeVisible (solo);
+    addAndMakeVisible (son);
+    son.setTooltip (fr ("Flèches : son suivant ou précédent. Clic sur le nom : choisir dans la bibliothèque."));
+    son.onPas = [this] (int s) { c.choisir (piste); sonVoisin (c, piste, s); };
+    son.onNom = [this] { c.choisirSonPour (piste); };
+    for (int i = 0; i < nbMacros; ++i)
+    {
+        auto& k = potards[(size_t) i];
+        addAndMakeVisible (k);
+        liens.push_back (std::make_unique<AttacheSlider> (etat, PluginProcessor::id (piste, "m") + juce::String (i + 1), k.slider));
+    }
+    addAndMakeVisible (niveau);
+    niveau.setTooltip (fr ("Niveau de la piste. Double-clic : 0 dB."));
+    niveau.setSkewFactorFromMidPoint (-12.0);
+    liens.push_back (std::make_unique<AttacheSlider> (etat, PluginProcessor::id (piste, "niveau"), niveau));
+    niveau.setDoubleClickReturnValue (true, 0.0);
+    lienMuet = std::make_unique<AttacheBouton> (etat, PluginProcessor::id (piste, "coupe"), muet);
+    lienSolo = std::make_unique<AttacheBouton> (etat, PluginProcessor::id (piste, "solo"), solo);
+    setTooltip (fr ("Clic sur l'onde : écouter. Double-clic : page Son. Glisser le nom sur un autre groupe pour ranger la piste. Clic droit : note, sortie, groupe."));
+}
+
+void Tuile::rafraichir()
+{
+    const auto& p = c.m.r.pistes[(size_t) piste];
+    const auto& inf = info (p.machine);
+    for (int i = 0; i < nbMacros; ++i)
+    {
+        potards[(size_t) i].decrire (fr (inf.macros[i]), fr (inf.aides[i]) + fr (". Double-clic : valeur du son."));
+        potards[(size_t) i].slider.setDoubleClickReturnValue (true, c.m.extra[(size_t) piste].macros[(size_t) i] * 100.0f);
+    }
+    juce::String sous = c.m.nom (piste);
+    if (c.m.mere (piste) != nullptr)
+        sous << fr (" · lié");
+    son.setTexte (sous);
+    repaint();
+}
+
+bool Tuile::majOnde()
+{
+    const auto h = c.empreinte (piste);
+    if (h == vue)
+        return false;
+    vue = h;
+    std::vector<float> g, d;
+    const auto m = c.m.r.pistes[(size_t) piste].machine;
+    c.rendreCoup (piste, g, d, m == Machine::hat || m == Machine::lame || m == Machine::fm ? 0.18f : m == Machine::cymbale ? 1.2f : 0.4f);
+    onde = reduire (g, d, 110);
+    repaint (zoneOnde());
+    return true;
+}
+
+void Tuile::tic()
+{
+    const auto f = c.p.moteur.vues.frappes[(size_t) piste].load();
+    const int pas = c.p.pasCourant.load();
+    if (f != frappesVues)
+    {
+        frappesVues = f;
+        eclat = 1.0f;
+    }
+    if (eclat > 0.0f || pas != pasVu)
+    {
+        eclat = eclat > 0.05f ? eclat * 0.8f : 0.0f;
+        pasVu = pas;
+        repaint (0, 0, getWidth(), 96);
+    }
+}
+
+void Tuile::paint (juce::Graphics& g)
+{
+    const auto& p = c.m.r.pistes[(size_t) piste];
+    const auto teinte = couleurGroupe (c.m.r, p.groupe);
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (couleurs::panel);
+    g.fillRoundedRectangle (r, droz::ui::metrics::corner);
+    if (c.piste == piste)
+    {
+        g.setColour (couleurs::accent);
+        g.drawRoundedRectangle (r.reduced (0.75f), droz::ui::metrics::corner, 1.5f);
+    }
+    const bool muette = muet.getToggleState();
+    g.setColour (couleurs::text.withMultipliedAlpha (muette ? 0.4f : 1.0f));
+    g.setFont (droz::ui::body (13.0f));
+    g.drawText (fr (droz::kit::info (p.son).nom), 8, 7, getWidth() - 48, 18, juce::Justification::centredLeft, true);
+
+    dessinerOnde (g, zoneOnde().toFloat(), onde, teinte.withMultipliedAlpha (muette ? 0.3f : 0.75f + 0.25f * eclat));
+
+    // Ce que joue le Drum Sequencer
+    const int n = juce::jmax (1, c.p.nbPas.load()), courant = c.p.pasCourant.load();
+    const auto z = zonePas().toFloat();
+    const float w = z.getWidth() / (float) n;
+    for (int i = 0; i < n; ++i)
+    {
+        const float f = c.p.pasJoues[(size_t) piste][(size_t) i].load();
+        const auto cx = z.getX() + (float) i * w;
+        if (f > 0.0f)
+        {
+            const float h = 2.0f + 8.0f * f;
+            g.setColour (i == courant ? couleurs::text : teinte);
+            g.fillRect (cx + 0.5f, z.getBottom() - h, std::max (1.5f, w - 1.5f), h);
+        }
+        else
+        {
+            g.setColour (i == courant ? couleurs::text : couleurs::line);
+            g.fillRect (cx + 0.5f, z.getBottom() - 1.5f, std::max (1.5f, w - 1.5f), 1.5f);
+        }
+    }
+}
+
+void Tuile::resized()
+{
+    const int w = getWidth();
+    solo.setBounds (w - 24, 6, 18, 20);
+    muet.setBounds (w - 42, 6, 18, 20);
+    son.setBounds (2, 26, w - 4, 18);
+    const int l = (w - 6) / 3;
+    for (int i = 0; i < nbMacros; ++i)
+        potards[(size_t) i].setBounds (3 + (i % 3) * l, 97 + (i / 3) * 59, l, 57);
+    niveau.setBounds (4, getHeight() - 26, w - 8, 20);
+}
+
+void Tuile::mouseDown (const juce::MouseEvent& e)
+{
+    c.choisir (piste);
+    glisse = false;
+    if (e.mods.isPopupMenu())
+        menuPiste (c, piste, this);
+    else if (zoneOnde().getUnion (zonePas()).contains (e.getPosition()))
+        c.p.ecouter (piste);
+}
+
+void Tuile::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu() || e.mouseDownPosition.y > 28.0f || (! glisse && e.getDistanceFromDragStart() < 6))
+        return;
+    glisse = true;
+    if (onGlisse)
+        onGlisse (piste, e.getEventRelativeTo (getParentComponent()).getPosition(), false);
+}
+
+void Tuile::mouseUp (const juce::MouseEvent& e)
+{
+    if (glisse && onGlisse)
+        onGlisse (piste, e.getEventRelativeTo (getParentComponent()).getPosition(), true);
+    else if (e.getNumberOfClicks() == 2 && ! e.mods.isPopupMenu())
+        c.allerSon (piste);
+    glisse = false;
+}
+
+//==============================================================================
+const std::array<PageKit::Macro, 10>& PageKit::macros()
+{
+    static const std::array<Macro, 10> t { {
+        { "kit_filtre", "Filtre", "À gauche tout s'étouffe, à droite il ne reste que l'aigu." },
+        { "kit_disto", "Disto", "De la chaleur, puis une saturation franche." },
+        { "kit_clipper", "Clipper", "Les crêtes s'écrasent, le kit devient dense et claquant." },
+        { "kit_punch", "Punch", "Attaques adoucies à gauche, plus pointues à droite." },
+        { "kit_grave", "Grave", "Le bas s'allège ou s'épaissit." },
+        { "kit_court", "Court", "Tous les sons raccourcissent, le kit devient sec." },
+        { "kit_sale", "Sale", "Grain numérique, comme un vieux sampler." },
+        { "kit_loin", "Loin", "Le kit recule dans la reverb." },
+        { "kit_largeur", "Largeur", "Du mono au très large." },
+        { "kit_basse", "Basse libre", "La queue du kick raccourcit et les autres sons quittent le grave." },
+    } };
+    return t;
+}
+
+PageKit::PageKit (Contexte& contexte) : Page (contexte)
+{
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        auto& t = tuiles[(size_t) i];
+        t = std::make_unique<Tuile> (c, i);
+        t->onGlisse = [this] (int p, juce::Point<int> ou, bool lache) {
+            glissee = p;
+            cible = -1;
+            for (const auto& q : places)
+                if (q.piste >= 0 && q.r.expanded (4, 26).contains (ou))
+                    cible = c.m.r.pistes[(size_t) q.piste].groupe;
+            if (lache)
+            {
+                if (cible >= 0 && cible != c.m.r.pistes[(size_t) p].groupe)
+                    c.p.modifier ([p, g = cible] (Modele& m) { m.r.pistes[(size_t) p].groupe = (uint8_t) g; });
+                glissee = cible = -1;
+            }
+            repaint();
+        };
+        addChildComponent (*t);
+    }
+    for (size_t i = 0; i < knobs.size(); ++i)
+    {
+        const auto& m = macros()[i];
+        knobs[i] = std::make_unique<droz::ui::Knob> (fr (m.nom), fr (m.aide) + fr (" Double-clic : neutre."), " %");
+        addAndMakeVisible (*knobs[i]);
+        liens.push_back (std::make_unique<AttacheSlider> (c.p.apvts, m.id, knobs[i]->slider));
+    }
+}
+
+juce::Rectangle<int> PageKit::caseN (int n) const
+{
+    const int ecart = 6, l = (getWidth() - 7 * ecart) / 8;
+    return { (n % 8) * (l + ecart), 22 + (n / 8) * 272, l, 244 };
+}
+
+void PageKit::placer()
+{
+    places.clear();
+    bandeaux.clear();
+    int n = 0, avant = -1;
+    for (auto& t : tuiles)
+        t->setVisible (false);
+    for (int i : c.ordre())
+    {
+        const auto r = caseN (n);
+        const int g = c.m.r.pistes[(size_t) i].groupe;
+        if (g != avant || n % 8 == 0)
+            bandeaux.push_back ({ g, r.withY (r.getY() - 22).withHeight (22), g == avant });
+        else
+            bandeaux.back().r.setRight (r.getRight());
+        avant = g;
+        places.push_back ({ i, r });
+        tuiles[(size_t) i]->setBounds (r);
+        tuiles[(size_t) i]->setVisible (true);
+        ++n;
+    }
+    if (n < nbPistes)
+        places.push_back ({ -1, caseN (n) });
+    const int y = 22 + 2 * 272 + 2, x0 = 118, l = (getWidth() - x0 - 8) / 10;
+    for (size_t i = 0; i < knobs.size(); ++i)
+        knobs[i]->setBounds (x0 + (int) i * l, y + 8, l, 100);
+}
+
+void PageKit::rafraichir()
+{
+    placer();
+    for (auto& t : tuiles)
+        t->rafraichir();
+    repaint();
+}
+
+void PageKit::tic()
+{
+    int refaites = 0;
+    for (int k = 0; k < nbPistes; ++k)
+    {
+        auto& t = *tuiles[(size_t) ((tour + k) % nbPistes)];
+        if (! t.isVisible())
+            continue;
+        t.tic();
+        if (refaites < 3 && t.majOnde())
+            ++refaites;
+    }
+    ++tour;
+}
+
+void PageKit::paint (juce::Graphics& g)
+{
+    for (const auto& b : bandeaux)
+    {
+        const auto teinte = couleurGroupe (c.m.r, b.groupe);
+        g.setColour (teinte);
+        g.fillRect (b.r.withHeight (2));
+        if (! b.suite)
+        {
+            g.setFont (droz::ui::caps (10.0f));
+            g.drawText (droz::ui::upper (c.m.nomGroupe (b.groupe)), b.r.withTrimmedTop (4), juce::Justification::centredLeft, true);
+        }
+    }
+    for (const auto& q : places)
+        if (q.piste < 0)
+        {
+            g.setColour (couleurs::line);
+            g.drawRoundedRectangle (q.r.toFloat().reduced (0.5f), droz::ui::metrics::corner, 1.0f);
+            g.setColour (couleurs::dim);
+            g.setFont (droz::ui::body (22.0f));
+            g.drawText ("+", q.r.withTrimmedBottom (50), juce::Justification::centred);
+            g.setFont (droz::ui::body (11.0f));
+            g.drawFittedText (fr ("Ajouter un son\n") + juce::String (c.m.nbActives()) + " / 16 pistes", q.r.withTrimmedTop (60), juce::Justification::centred, 2);
+        }
+    const int y = 22 + 2 * 272 + 2;
+    auto barre = juce::Rectangle<int> (0, y, getWidth(), getHeight() - y);
+    g.setColour (couleurs::panel);
+    g.fillRoundedRectangle (barre.toFloat(), droz::ui::metrics::corner);
+    g.setColour (couleurs::dim);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText ("MACROS DU KIT", barre.getX() + 12, y + 10, 104, 14, juce::Justification::centredLeft);
+    g.setFont (droz::ui::body (11.0f));
+    g.drawFittedText (fr ("effets de live, sur tout le kit"), barre.getX() + 12, y + 28, 96, 30, juce::Justification::topLeft, 2);
+}
+
+void PageKit::paintOverChildren (juce::Graphics& g)
+{
+    if (glissee < 0)
+        return;
+    for (const auto& q : places)
+        if (q.piste >= 0 && cible >= 0 && c.m.r.pistes[(size_t) q.piste].groupe == cible)
+        {
+            g.setColour (couleurs::accent);
+            g.drawRoundedRectangle (q.r.toFloat().reduced (1.0f), droz::ui::metrics::corner, 2.0f);
+        }
+}
+
+void PageKit::mouseUp (const juce::MouseEvent& e)
+{
+    for (const auto& b : bandeaux)
+        if (b.r.contains (e.getPosition()))
+            return menuGroupe (b.groupe);
+    if (! places.empty() && places.back().piste < 0 && places.back().r.contains (e.getPosition()))
+        menuAjout();
+}
+
+void PageKit::menuGroupe (int groupe)
+{
+    juce::PopupMenu m, teintes;
+    for (int i = 0; i < couleurs::trackCount; ++i)
+    {
+        static constexpr const char* noms[] = { "Orange", "Bleu", "Vert", "Jaune", "Violet", "Turquoise", "Rose", "Lavande" };
+        teintes.addColouredItem (100 + i, noms[i], couleurs::track (i), true, c.m.r.groupes[(size_t) groupe].couleur == i);
+    }
+    m.addSectionHeader (c.m.nomGroupe (groupe));
+    m.addSubMenu ("Couleur", teintes);
+    m.addItem (1, "Renommer…");
+    m.addItem (2, "Muet : tout le groupe");
+    m.addItem (3, "Solo : tout le groupe");
+    m.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [this, groupe, garde = juce::Component::SafePointer<PageKit> (this)] (int r) {
+        if (garde == nullptr || r == 0)
+            return;
+        if (r >= 100)
+            c.p.modifier ([=] (Modele& k) { k.r.groupes[(size_t) groupe].couleur = (uint8_t) (r - 100); });
+        else if (r == 1)
+        {
+            auto* champ = new juce::TextEditor(); // detruit par la bulle
+            champ->setText (c.m.nomGroupe (groupe), false);
+            champ->setSize (170, 24);
+            champ->setInputRestrictions (droz::kit::tailleNom - 1);
+            champ->selectAll();
+            auto valide = [this, champ, groupe, garde] {
+                if (garde != nullptr)
+                {
+                    const auto t = champ->getText().trim();
+                    if (t.isNotEmpty())
+                        c.p.modifier ([&] (Modele& k) { droz::kit::copierNom (k.r.groupes[(size_t) groupe].nom, t.toRawUTF8()); });
+                }
+                if (auto* b = champ->findParentComponentOfClass<juce::CallOutBox>())
+                    b->dismiss();
+            };
+            champ->onReturnKey = valide;
+            juce::Rectangle<int> ou;
+            for (const auto& b : bandeaux)
+                if (b.groupe == groupe)
+                    ou = b.r.withWidth (80);
+            juce::CallOutBox::launchAsynchronously (std::unique_ptr<juce::Component> (champ), getTopLevelComponent()->getLocalArea (this, ou), getTopLevelComponent());
+        }
+        else
+        {
+            const char* s = r == 2 ? "coupe" : "solo";
+            bool tous = true;
+            for (int i : c.ordre())
+                if (c.m.r.pistes[(size_t) i].groupe == groupe)
+                    tous = tous && c.p.parametre (i, s)->getValue() > 0.5f;
+            for (int i : c.ordre())
+                if (c.m.r.pistes[(size_t) i].groupe == groupe)
+                    c.p.parametre (i, s)->setValueNotifyingHost (tous ? 0.0f : 1.0f);
+        }
+    });
+}
+
+void PageKit::menuAjout()
+{
+    int libre = -1;
+    for (int i = nbPistes - 1; i >= 0; --i)
+        if (c.m.r.pistes[(size_t) i].active == 0)
+            libre = i;
+    if (libre < 0)
+        return;
+    struct Ajout { const char* nom; droz::kit::Son son; const char* depart; };
+    using S = droz::kit::Son;
+    static const Ajout t[] = {
+        { "Kick", S::kick, "k-house" }, { "Snare", S::snare, "s-boombap" }, { "Clap", S::clap, "c-mains" }, { "Rim", S::rim, "sf-rimsec" },
+        { "Hat fermé", S::hatFerme, "h-aes" }, { "Hat ouvert", S::hatOuvert, "h-aeso" }, { "Shaker", S::shaker, "g-sable" }, { "Tambourin", S::tambourin, "g-tambourin" },
+        { "Ride", S::ride, "y-ride" }, { "Crash", S::crash, "y-voile" }, { "Tom", S::tom, "p-tom" }, { "Peau", S::peau, "p-djembe" }, { "Conga", S::conga, "p-conga" },
+        { "Bois", S::woodblock, "l-wood" }, { "Cloche", S::cloche, "l-cloche" }, { "Glitch", S::glitch, "f-insecte" }, { "Tôle", S::metal, "t-tole" },
+    };
+    juce::PopupMenu m;
+    m.addSectionHeader (fr ("Ajouter une piste"));
+    for (int i = 0; i < (int) std::size (t); ++i)
+        m.addItem (i + 1, fr (t[i].nom));
+    m.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [this, libre, garde = juce::Component::SafePointer<PageKit> (this)] (int r) {
+        if (garde == nullptr || r == 0)
+            return;
+        const auto& a = t[r - 1];
+        c.p.ajouterPiste (libre, a.son, droz::kit::groupeParDefaut (a.son), *usine::trouverSon (a.depart));
+        c.choisir (libre);
+        c.p.ecouter (libre);
+    });
+}
+} // namespace ddm::ui
