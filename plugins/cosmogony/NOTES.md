@@ -174,3 +174,9 @@
 - Revenir retire (Zomban) ; Recit remplace par Preparer la suite ; respiration/coupure retires des passages.
 - L'arc passe dans l'engrenage ; type/nom/lancer de partie caches (la partie suit le nom de l'idee).
 - A faire : noms accentues des facons/fins de phrase dans « Qui mene » ; Orbiter et DS doivent lire rang/facon/finPhrase et Conduite (fils Orbiter et DS).
+
+## 2026-12-24 : 0.9.0, retours de l'agent qui a joue le live (go Zomban « reprend toutes les propositions »)
+- Presets de grille : les durees etaient ecrites en ticks (48 par mesure) dans un format en doubles croches (16) : une grille gardee ici jouait trois fois trop lentement dans Orbiter, et une grille d'Orbiter trois fois trop vite ici. Corrige dans la brique commune (`lireHarmoniePreset`), les grilles deja gardees sont converties a la lecture.
+- OSC : partie/suivante (partie/nom renomme tout de suite, elle attend), grille, piste/coupe, solo, fige, regenerer par nom de piste ou par ligne. Le pilotage passe par le fil de l'interface, comme le panneau Pistes.
+- Constat : avant Orbiter 0.13 et le Drum Sequencer 0.26, aucun generateur ne lisait le panneau Pistes (M, S, F, R sans effet).
+- Reste : valeurs propres (V) et rangs, a lire par les generateurs.

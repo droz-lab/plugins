@@ -530,6 +530,10 @@ void PluginProcessor::envoyerRetours (juce::DatagramSocket& s, const juce::Strin
     /cosmo/respiration i (0-4), /cosmo/intensite i (1-5), /cosmo/quantification i (0-4),
     /cosmo/densite f, /cosmo/complexite f, /cosmo/symetrie f, /cosmo/swing f, /cosmo/humain f (0-1), /cosmo/groove i (0-4),
     /cosmo/gamme i (0-24, les gammes de Compost), /cosmo/effet/N i (1-8, 0/1),
+    /cosmo/partie i (0-7, armee), /cosmo/partie/nom s (renomme tout de suite), /cosmo/partie/suivante s [i] (nom et type, armee),
+    /cosmo/grille i (1-8, prend la suite de celle qui joue),
+    /cosmo/piste/coupe s i, /cosmo/piste/solo s i, /cosmo/piste/fige s i, /cosmo/piste/regenerer s (s = nom de la piste), ou
+    /cosmo/piste/N/coupe i... (N = ligne du panneau Pistes),
     /cosmo/tempo f (BPM), /cosmo/tempo/pilote i (0/1), /cosmo/tempo/rampe i (0-5).
     Un bouton TouchOSC envoie 1 a l'appui et 0 au relache : seul l'appui compte. */
 void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
@@ -543,6 +547,46 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
     {
         poserNomPartie (juce::String::fromUTF8 (l.texte()));
         envoyer ({ Ordre::renommerPartie });
+        return;
+    }
+    if (nom == "partie/suivante" && types.startsWith ("s"))
+    {
+        // 0.9 : la partie prend ce nom quand elle tombe (quantification, ou impact pendant un drop), pas tout de suite
+        const auto texte = juce::String::fromUTF8 (l.texte());
+        float type = -1.0f; // le type de la partie en cours
+        if (types.startsWith ("si")) type = (float) l.entier();
+        else if (types.startsWith ("sf")) type = l.flottant();
+        if (! std::isfinite (type) || type < -1.0f || type > 7.0f)
+            return;
+        poserNomPartie (texte);
+        envoyer ({ Ordre::armerPartie, (int8_t) juce::roundToInt (type) });
+        return;
+    }
+    if (nom.startsWith ("piste/"))
+    {
+        // 0.9 : /cosmo/piste/coupe s i (par nom de piste) ou /cosmo/piste/N/coupe i (N = ligne du panneau Pistes)
+        juce::String qui, action = nom.substring (6);
+        int ligne = -1;
+        juce::String reste = types;
+        if (action.containsChar ('/'))
+        {
+            ligne = action.upToFirstOccurrenceOf ("/", false, false).getIntValue() - 1;
+            action = action.fromFirstOccurrenceOf ("/", false, false);
+            if (ligne < 0)
+                return;
+        }
+        else
+        {
+            if (! types.startsWith ("s"))
+                return;
+            qui = juce::String::fromUTF8 (l.texte());
+            if (qui.trim().isEmpty())
+                return;
+            reste = types.substring (1);
+        }
+        const float v = reste.startsWith ("f") ? l.flottant() : (reste.startsWith ("i") ? (float) l.entier() : 1.0f);
+        if (std::isfinite (v))
+            juce::MessageManager::callAsync ([this, vie = vivant, ligne, qui, action, oui = v > 0.5f] { if (vie->load()) piloterPiste (ligne, qui, action, oui); });
         return;
     }
     float valeur = 1.0f;
@@ -576,6 +620,7 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
             envoyer ({ Ordre::verrouBus, (int8_t) b, (int8_t) (appui ? 1 : 0), 0, -1.0f });
     }
     else if (nom == "partie") { if (entier >= 0 && entier <= 7) envoyer ({ Ordre::armerPartie, (int8_t) entier }); }
+    else if (nom == "grille") { if (entier >= 1 && entier <= cosmo::nbGrilles) envoyer ({ Ordre::armerGrille, (int8_t) (entier - 1) }); }
     else if (nom == "energie") reglerDepuisOsc ("energie", juce::jlimit (0.0f, 1.0f, valeur) * 100.0f);
     else if (nom == "densite" || nom == "complexite" || nom == "symetrie" || nom == "swing" || nom == "humain")
         reglerDepuisOsc (nom.toRawUTF8(), juce::jlimit (0.0f, 1.0f, valeur) * 100.0f);
@@ -741,6 +786,34 @@ bool PluginProcessor::envoyer (const Commande& c) noexcept
     return true;
 }
 
+int PluginProcessor::piloterPiste (int ligne, const juce::String& nom, const juce::String& action, bool oui)
+{
+    std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues;
+    const int nb = live2.lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    int touchees = 0;
+    for (int k = 0; k < nb; ++k)
+    {
+        const auto& v = vues[(size_t) k];
+        if (ligne >= 0 ? k != ligne : ! juce::String::fromUTF8 (v.id.nom).trim().equalsIgnoreCase (nom.trim()))
+            continue;
+        auto p = v.pilote;
+        if (action == "regenerer")
+        {
+            if (oui)
+                live2.ordonner (v.instance, droz::boson::v2::Ordre::regenerer);
+        }
+        else if (action == "coupe" || action == "solo" || action == "fige")
+        {
+            (action == "coupe" ? p.coupee : (action == "solo" ? p.solo : p.figee)) = oui ? 1 : 0;
+            live2.piloter (v.instance, p);
+        }
+        else
+            return 0;
+        ++touchees;
+    }
+    return touchees;
+}
+
 void PluginProcessor::poserNomPartie (const juce::String& nom)
 {
     const juce::SpinLock::ScopedLockType verrou (verrouSnapshots);
@@ -889,7 +962,7 @@ void PluginProcessor::executer (const Commande& c) noexcept
             if (c.index == 0)
                 looper.finirTout(); // Rec eteint : ce qui enregistre boucle, ce qui attendait disparait
             break;
-        case Ordre::armerPartie: moteur.armerPartie (c.index, nomAudio); break;
+        case Ordre::armerPartie: moteur.armerPartie (c.index < 0 ? (int) moteur.partieCourante().type : c.index, nomAudio); break;
         case Ordre::renommerPartie: moteur.renommerPartie (nomAudio); break;
         case Ordre::viderJournal: moteur.viderJournal(); break;
         case Ordre::armerGrille: moteur.armerGrille (c.index); break;

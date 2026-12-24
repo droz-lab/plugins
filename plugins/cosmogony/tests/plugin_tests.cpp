@@ -287,6 +287,24 @@ int main()
             verifier (p.phaseDrop.load() != 0, "OSC /cosmo/drop");
             verifier (p.busVerrou[1].load() && std::abs (p.busValeur[1].load() - 0.25f) < 1e-6f, "OSC /cosmo/bus/2 0.25 : bus verrouille");
 
+            { // 0.9 : grille et partie suivante, armees (rien ne change avant la quantification)
+                const int recus = (int) p.messagesOsc();
+                const auto avant = p.vuePartie();
+                droz::osc::Message suite ("/cosmo/partie/suivante");
+                suite.s ("Pont").i (3);
+                s.write ("127.0.0.1", p.portOsc(), suite.donnees(), suite.tailleOctets());
+                droz::osc::Message grille ("/cosmo/grille");
+                grille.i (3);
+                s.write ("127.0.0.1", p.portOsc(), grille.donnees(), grille.tailleOctets());
+                for (int i = 0; i < 100 && (int) p.messagesOsc() < recus + 2; ++i)
+                    juce::Thread::sleep (10);
+                blocs (p, 2); // le deuxieme bloc recopie la partie armee pour l'interface
+                const auto vp = p.vuePartie();
+                const bool armee = vp.enAttente && std::strcmp (vp.armee.nom, "Pont") == 0 && vp.armee.type == 3 && vp.courante == avant.courante;
+                verifier (armee || (std::strcmp (vp.courante.nom, "Pont") == 0 && vp.courante.type == 3), "OSC /cosmo/partie/suivante : nom et type armes");
+                verifier (p.grilleArmeeVue.load() == 2 || p.grilleVue.load() == 2, "OSC /cosmo/grille 3 : la grille 3 est armee");
+            }
+
             // Retours vers la tablette (port 9101 de la machine qui a parle)
             juce::DatagramSocket tablette;
             if (tablette.bindToPort (Recepteur::portRetour))
@@ -754,6 +772,15 @@ int main()
                 suivi.nouveau (lu);
                 pv.basculer (ligne, 4);
                 verifier (gen->pilotage (base + 1, lu) && suivi.nouveau (lu) && lu.ordre == v2::Ordre::regenerer, "Pistes : R regenere la piste");
+                // 0.9 OSC : par nom de piste (casse ignoree) ou par ligne du panneau
+                verifier (p.piloterPiste (-1, juce::String::fromUTF8 ("pad forêt"), "coupe", true) == 1 && gen->pilotage (base + 3, lu) && lu.coupee == 1,
+                          "OSC piste/coupe : par nom");
+                verifier (p.piloterPiste (-1, juce::String::fromUTF8 ("Pad Forêt"), "coupe", false) == 1 && gen->pilotage (base + 3, lu) && lu.coupee == 0,
+                          "OSC piste/coupe 0 : la piste revient");
+                verifier (p.piloterPiste (ligne, {}, "fige", true) == 1 && gen->pilotage (base + 1, lu) && lu.figee == 1 && lu.solo == 1,
+                          "OSC piste/N/fige : par ligne, sans toucher au reste");
+                verifier (p.piloterPiste (-1, "Inconnue", "coupe", true) == 0 && p.piloterPiste (ligne, {}, "nimporte", true) == 0, "OSC piste : nom ou action inconnus ignores");
+                pv.rafraichir (ms + 15);
                 pv.basculer (ligne + 2 < pv.nombre() ? ligne + 2 : 0, 1);
                 pv.rafraichir (ms + 20);
                 capturer (*ed, "cosmogony-0.5-pistes.png");
