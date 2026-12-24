@@ -311,8 +311,8 @@ public:
         g.drawRoundedRectangle (r, metrics::corner, 1.0f);
 
         const auto texte = r.reduced (7.0f, 4.0f);
-        axe (g, texte, juce::String::fromUTF8 ("↑ ") + ny, py, juce::Justification::topLeft);
-        axe (g, texte, nx + juce::String::fromUTF8 (" →"), px, juce::Justification::bottomRight);
+        axe (g, texte, juce::String::fromUTF8 ("↑ ") + ny, py, inverse, juce::Justification::topLeft);
+        axe (g, texte, nx + juce::String::fromUTF8 (" →"), px, false, juce::Justification::bottomRight);
         dessinerPoint (g, placeDe (lire (px, false), lire (py, inverse)), couleur, isEnabled() ? 1.0f : 0.35f, tire || isMouseOver(), 14.0f);
     }
 
@@ -341,13 +341,14 @@ private:
     static constexpr float marge = 9.0f;
     static float lire (const juce::RangedAudioParameter* p, bool inv) { return p == nullptr ? 0.5f : inv ? 1.0f - p->getValue() : p->getValue(); }
 
-    void axe (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& nom, const juce::RangedAudioParameter* p, juce::Justification j) const
+    void axe (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& nom, const juce::RangedAudioParameter* p, bool inv, juce::Justification j) const
     {
         if (p == nullptr)
             return;
         juce::AttributedString as;
         as.append (nom + "  ", caps (9.0f), colours::dim);
-        as.append (p->getCurrentValueAsText() + (p->getLabel().isEmpty() ? juce::String() : " " + p->getLabel()), body (12.0f), colours::text);
+        // axe inverse : la valeur affichee est celle du nom ecrit (« Asymetrie »), pas celle du parametre
+        as.append (p->getText (lire (p, inv), 128) + (p->getLabel().isEmpty() ? juce::String() : " " + p->getLabel()), body (12.0f), colours::text);
         as.setWordWrap (juce::AttributedString::none);
         as.setJustification (j);
         as.draw (g, r);
@@ -428,6 +429,11 @@ inline void dessinerMemoire (juce::Graphics& g, juce::Rectangle<float> r, int nu
     const auto num = juce::String (numero);
     g.setFont (caps (reduite ? 9.0f : 10.5f));
     g.setColour (m.active ? colours::accent : m.pleine ? colours::text : colours::dim);
+    if (reduite && r.getWidth() < 60.0f) // tres etroite : le numero seul (le nom est dans l'info-bulle ou le menu)
+    {
+        g.drawText (num, r.withTrimmedLeft (3.0f), juce::Justification::centred, false);
+        return;
+    }
     if (reduite)
         g.drawText (num, t.removeFromLeft (17.0f), juce::Justification::centredLeft, false);
     else

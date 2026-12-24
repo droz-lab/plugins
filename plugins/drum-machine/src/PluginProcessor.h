@@ -1,0 +1,148 @@
+#pragma once
+
+#include "Modele.h"
+#include "moteur/Moteur.h"
+
+#include <droz/bibliotheque.h>
+#include <droz/boson.h>
+#include <droz/dsp.h>
+#include <juce_audio_utils/juce_audio_utils.h>
+
+#include <atomic>
+#include <functional>
+
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
+{
+public:
+    PluginProcessor();
+    ~PluginProcessor() override;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 8.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    juce::AudioProcessorValueTreeState apvts;
+    std::atomic<int> editorWidth { 1100 }, editorHeight { 800 };
+
+    //==========================================================================
+    // Le kit, cote interface (fil des messages). Lire : modele(). Changer : modifier(), qui l'envoie a l'audio.
+    ddm::Modele modele() const
+    {
+        const juce::ScopedLock l (verrou);
+        return kit;
+    }
+    void modifier (const std::function<void (ddm::Modele&)>& f);
+    /** Augmente a chaque changement du kit : l'interface relit alors le modele. */
+    std::atomic<uint32_t> revision { 0 };
+
+    void chargerKit (const ddm::usine::Kit& k);
+    /** Charge un son d'usine sur une piste ; une piste vide prend le son et le groupe donnes. */
+    void chargerSon (int piste, const ddm::usine::Son& s);
+    void ajouterPiste (int piste, droz::kit::Son son, int groupe, const ddm::usine::Son& s);
+    void retirerPiste (int piste);
+    bool chargerSample (int piste, const juce::File& f);
+    /** 0 : tout dans la principale. 1 : trois bus (kick et snare, hats et cymbales, le reste). */
+    void repartirSorties (bool troisBus);
+
+    // Presets de la bibliotheque commune
+    static constexpr const char* formatKit = "drum-machine-kit-1";
+    static constexpr const char* formatSon = "drum-machine-son-1";
+    bool enregistrerKit (const juce::String& nom);
+    bool enregistrerSon (int piste, const juce::String& nom);
+    void chargerPreset (const droz::biblio::Preset& p, int piste);
+    /** Etat du kit (sans les macros du kit) : pour revenir a celui d'avant. */
+    std::unique_ptr<juce::XmlElement> photo() const;
+    void remettre (const juce::XmlElement& x);
+
+    /** Joue une piste depuis l'interface. couche : -1 = toutes. */
+    void ecouter (int piste, float force = 0.8f, int couche = -1) noexcept
+    {
+        if (piste >= 0 && piste < ddm::nbPistes)
+            ecoutes[(size_t) piste].store ((uint32_t) (juce::jlimit (1, 255, juce::roundToInt (force * 255.0f)) | ((couche + 2) << 8)));
+    }
+
+    ddm::Macros macros (int piste) const noexcept;
+    /** Les reglages de mixage d'une piste tels que le moteur les lit. */
+    juce::RangedAudioParameter* parametre (int piste, const char* suffixe) const { return apvts.getParameter (id (piste, suffixe)); }
+    static juce::String id (int piste, const char* suffixe) { return "p" + juce::String (piste + 1) + "_" + suffixe; }
+
+    ddm::Moteur moteur;
+
+    // Les derniers pas joues, pour l'affichage : ce que le Drum Sequencer envoie.
+    static constexpr int maxPas = 32;
+    std::array<std::array<std::atomic<float>, maxPas>, ddm::nbPistes> pasJoues {};
+    std::atomic<int> nbPas { 16 }, pasCourant { -1 };
+    std::atomic<bool> cosmogonyVivant { false }, sequenceurVivant { false }, basseBranchee { false };
+    std::atomic<int> tonique { -1 };
+    std::atomic<double> frequence { 48000.0 };
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    void timerCallback() override;
+    void pousser();       // verrou deja pris : envoie le kit a l'audio
+    void publierKit();
+    void poserParams (int piste, const ddm::Macros& m, float niveauDb, float delai, float reverb);
+    void poser (const char* identifiant, float valeur);
+    void lireParametres() noexcept;
+    void lireBoson (double positionNoires, bool joue) noexcept;
+    void jouerNote (int note, float force, double position, bool joue) noexcept;
+
+    // Kit
+    juce::CriticalSection verrou; // interface, hote (etat) : jamais l'audio
+    ddm::Modele kit;
+    juce::SpinLock verrouAudio;   // protege aEnvoyer ; l'audio essaie, sinon garde l'ancien
+    struct Envoi { ddm::Reglages r; ddm::Moteur::Samples s {}; uint32_t generation = 0; bool neuf = false; } aEnvoyer;
+    uint32_t generation = 0;
+    struct Retire { ddm::SamplePtr s; uint32_t generation; };
+    std::vector<Retire> retires;                                       // samples enleves, liberes quand plus rien ne les lit
+    std::array<ddm::SamplePtr, ddm::nbPistes> envoyes {};
+
+    // Parametres
+    struct Liens
+    {
+        std::array<std::atomic<float>*, ddm::nbMacros> m {};
+        std::atomic<float>*niveau = nullptr, *pan = nullptr, *delai = nullptr, *reverb = nullptr, *coupe = nullptr, *solo = nullptr;
+    };
+    std::array<Liens, ddm::nbPistes> liens {};
+    std::atomic<float>*pFiltre, *pDisto, *pClipper, *pPunch, *pGrave, *pCourt, *pSale, *pLoin, *pLargeur, *pBasse, *pVolume, *pTaille, *pTon, *pTemps, *pRetour;
+
+    // Audio
+    std::array<std::atomic<uint32_t>, ddm::nbPistes> ecoutes {};
+    std::vector<float> basse;
+    double tempo = 120.0;
+    bool jouait = false;
+    std::array<std::array<int64_t, maxPas>, ddm::nbPistes> datePas {};
+    int64_t dernierPas = -1;
+
+    // Boson
+    droz::boson::Lien boson;
+    droz::kit::Kits kits;
+    uint64_t instance = 0;
+    uint32_t curseur = 0;
+    double depuisPresence = 0.0;
+    std::atomic<uint64_t> vuSequenceur { 0 };
+    struct Modulation { float tons = 0.0f, decay = 0.5f; double position = -1.0e9; };
+    std::array<Modulation, 128> modulations {};
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
+};
