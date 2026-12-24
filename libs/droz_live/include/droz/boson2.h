@@ -275,12 +275,15 @@ public:
         return i >= 0 && detail::lire (seg->cases[(size_t) i].seqPilote, seg->cases[(size_t) i].pilote, p);
     }
 
-    /** Une piste du live au moins est-elle en solo ? (un generateur sans solo se tait alors) */
-    bool soloQuelquePart() const noexcept
+    /** Une piste du live au moins est-elle en solo ? (un generateur sans solo se tait alors) Avec l'heure, une piste
+        en solo qui ne donne plus signe de vie depuis vieMs (plugin plante) ne fait plus taire les autres. */
+    bool soloQuelquePart (uint64_t maintenantMs = 0, uint64_t vieMs = 10000) const noexcept
     {
         for (const auto& c : seg->cases)
         {
             if (c.instance.load (std::memory_order_acquire) == 0)
+                continue;
+            if (maintenantMs != 0 && maintenantMs > c.vuMs.load (std::memory_order_acquire) + vieMs)
                 continue;
             Pilotage p;
             if (detail::lire (c.seqPilote, c.pilote, p) && p.solo != 0)
@@ -385,5 +388,34 @@ struct SuiviOrdres
         vu = p.numeroOrdre;
         return p.ordre != Ordre::aucun;
     }
+};
+
+/** Ce que Cosmogony impose a un generateur, relu a chaque bloc (fil audio, sans allocation). Sans Cosmogony vivant,
+    rien n'est impose : une piste coupee ne le reste pas quand on ferme Cosmogony. */
+struct SuiviPilotage
+{
+    Pilotage p {};
+    bool muette = false;    // coupee, ou une autre piste est en solo
+    bool regenerer = false; // vrai pour ce bloc seulement
+    void lire (const Live& live, uint64_t instance, bool cosmogonyVivant, uint64_t maintenantMs) noexcept
+    {
+        regenerer = false;
+        if (! cosmogonyVivant)
+        {
+            p = {};
+            muette = false;
+            return;
+        }
+        Pilotage lu;
+        if (live.pilotage (instance, lu)) // sinon : ecriture en cours, on garde ce qu'on savait
+        {
+            regenerer = ordres.nouveau (lu) && lu.ordre == Ordre::regenerer && lu.figee == 0; // une piste figee garde ce qu'elle joue
+            p = lu;
+        }
+        muette = p.coupee != 0 || (p.solo == 0 && live.soloQuelquePart (maintenantMs));
+    }
+
+private:
+    SuiviOrdres ordres;
 };
 } // namespace droz::boson::v2

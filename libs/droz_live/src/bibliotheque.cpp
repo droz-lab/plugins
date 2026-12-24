@@ -1105,23 +1105,29 @@ bool lireRythme (const std::string& contenu, Rythme& r)
     return true;
 }
 
-std::string ecrireHarmonie (const std::vector<boson::Accord>& g)
+namespace
 {
-    std::string s = "pas=";
-    for (size_t i = 0; i < g.size(); ++i)
+constexpr int ticksHarmonie = 48; // par mesure : triolets de doubles croches compris
+constexpr int dureeMaxHarmonie = 256; // doubles croches (16 mesures), borne contre un fichier abime
+
+/** Durees d'une unite a l'autre, en arrondissant les positions et non chaque duree : trois tiers de mesure font
+    5 + 6 + 5 = 16 doubles croches, la grille garde sa longueur. */
+std::vector<int> convertirDurees (const std::vector<int>& d, int de, int vers)
+{
+    std::vector<int> r;
+    int t = 0, ecrit = 0;
+    for (const int x : d)
     {
-        const auto& a = g[i];
-        if (i > 0)
-            s += ';';
-        s += std::to_string ((int) a.degre) + "," + std::to_string ((int) a.alteration) + "," + std::to_string ((int) a.qualite) + ","
-           + std::to_string ((int) a.ajouts) + "," + std::to_string ((int) a.duree) + "," + std::to_string ((int) a.tenu);
+        t += x;
+        const int n = std::max (1, (t * vers + de / 2) / de - ecrit);
+        ecrit += n;
+        r.push_back (n);
     }
-    return s + "\n";
+    return r;
 }
 
-bool lireHarmonie (const std::string& contenu, std::vector<boson::Accord>& g)
+bool lirePas (const std::map<std::string, std::string>& k, std::vector<boson::Accord>& g, int dureeMax)
 {
-    const auto k = cles (contenu);
     const auto it = k.find ("pas");
     if (it == k.end() || it->second.empty())
         return false;
@@ -1136,12 +1142,63 @@ bool lireHarmonie (const std::string& contenu, std::vector<boson::Accord>& g)
         a.alteration = (int8_t) std::clamp (entier (v[1], 0), -1, 1);
         a.qualite = (uint8_t) std::clamp (entier (v[2], 0), 0, 6);
         a.ajouts = (uint8_t) std::clamp (entier (v[3], 0), 0, 15);
-        a.duree = (uint16_t) std::clamp (entier (v[4], 16), 1, 256);
+        a.duree = (uint16_t) std::clamp (entier (v[4], 16), 1, dureeMax);
         a.tenu = (uint8_t) (v.size() > 5 && entier (v[5], 0) != 0 ? 1 : 0);
         n.push_back (a);
     }
     if (n.empty())
         return false;
+    g = std::move (n);
+    return true;
+}
+} // namespace
+
+std::string ecrireHarmonie (const std::vector<boson::Accord>& g, int parMesure)
+{
+    std::vector<int> durees;
+    for (const auto& a : g)
+        durees.push_back (a.duree);
+    const auto seiziemes = convertirDurees (durees, parMesure, 16), exactes = convertirDurees (durees, parMesure, ticksHarmonie);
+    std::string s = "pas=", ticks;
+    for (size_t i = 0; i < g.size(); ++i)
+    {
+        const auto& a = g[i];
+        if (i > 0)
+        {
+            s += ';';
+            ticks += ',';
+        }
+        s += std::to_string ((int) a.degre) + "," + std::to_string ((int) a.alteration) + "," + std::to_string ((int) a.qualite) + ","
+           + std::to_string ((int) a.ajouts) + "," + std::to_string (seiziemes[i]) + "," + std::to_string ((int) a.tenu);
+        ticks += std::to_string (exactes[i]);
+    }
+    s += "\n";
+    if (parMesure != 16)
+        s += "ticks=" + ticks + "\n";
+    return s;
+}
+
+bool lireHarmonie (const std::string& contenu, std::vector<boson::Accord>& g)
+{
+    return lirePas (cles (contenu), g, dureeMaxHarmonie);
+}
+
+bool lireHarmoniePreset (const Preset& p, std::vector<boson::Accord>& g, int parMesure)
+{
+    const auto k = cles (p.contenu);
+    const auto it = k.find ("ticks");
+    const bool enTicks = it == k.end() && p.plugin == "cosmogony"; // Cosmogony 0.8 et avant
+    std::vector<boson::Accord> n;
+    if (! lirePas (k, n, enTicks ? 3 * dureeMaxHarmonie : dureeMaxHarmonie))
+        return false;
+    const auto exacts = it != k.end() ? couper (it->second, ',') : std::vector<std::string>();
+    const bool exact = exacts.size() == n.size();
+    std::vector<int> durees;
+    for (size_t i = 0; i < n.size(); ++i)
+        durees.push_back (exact ? std::clamp (entier (exacts[i], ticksHarmonie), 1, 3 * dureeMaxHarmonie) : (int) n[i].duree);
+    durees = convertirDurees (durees, exact || enTicks ? ticksHarmonie : 16, parMesure);
+    for (size_t i = 0; i < n.size(); ++i)
+        n[i].duree = (uint16_t) durees[i];
     g = std::move (n);
     return true;
 }

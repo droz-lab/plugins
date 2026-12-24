@@ -724,6 +724,35 @@ int main()
         std::vector<droz::boson::Accord> gr2;
         VERIFIE (bi::lireHarmonie (bi::ecrireHarmonie (gr), gr2) && gr2.size() == 3 && gr2[1].degre == 6 && gr2[1].alteration == -1
                  && gr2[2].tenu == 1 && gr2[2].duree == 8);
+        {
+            // Durees : doubles croches dans le fichier, quelle que soit l'unite du plugin qui ecrit ou qui lit.
+            std::vector<droz::boson::Accord> tk (3);
+            tk[0].duree = 48;  // une mesure
+            tk[1].duree = 16;  // un tiers de mesure : n'existe pas en doubles croches
+            tk[2].duree = 384; // huit mesures
+            bi::Preset pc;
+            pc.plugin = "cosmogony";
+            pc.contenu = bi::ecrireHarmonie (tk, 48);
+            VERIFIE (bi::lireHarmoniePreset (pc, gr2) && gr2.size() == 3 && gr2[0].duree == 16 && gr2[1].duree == 5 && gr2[2].duree == 128);
+            VERIFIE (bi::lireHarmoniePreset (pc, gr2, 48) && gr2[0].duree == 48 && gr2[1].duree == 16 && gr2[2].duree == 384);
+            VERIFIE (bi::lireHarmonie (pc.contenu, gr2) && gr2[0].duree == 16); // un plugin d'avant lit juste aussi
+            {
+                std::vector<droz::boson::Accord> tiers (3);
+                for (auto& a : tiers)
+                    a.duree = 16;
+                bi::Preset pt;
+                pt.contenu = bi::ecrireHarmonie (tiers, 48);
+                VERIFIE (bi::lireHarmoniePreset (pt, gr2) && gr2[0].duree + gr2[1].duree + gr2[2].duree == 16); // la grille garde sa longueur
+                VERIFIE (bi::lireHarmoniePreset (pt, gr2, 48) && gr2[1].duree == 16);
+            }
+            pc.contenu = "pas=1,0,0,0,48,0;4,0,0,0,384,0\n"; // Cosmogony 0.8 : ticks bruts
+            VERIFIE (bi::lireHarmoniePreset (pc, gr2) && gr2[0].duree == 16 && gr2[1].duree == 128);
+            VERIFIE (bi::lireHarmoniePreset (pc, gr2, 48) && gr2[0].duree == 48 && gr2[1].duree == 384);
+            pc.plugin = "orbiter";
+            pc.contenu = bi::ecrireHarmonie (gr);
+            VERIFIE (bi::lireHarmoniePreset (pc, gr2) && gr2[2].duree == 8);
+            VERIFIE (bi::lireHarmoniePreset (pc, gr2, 48) && gr2[2].duree == 24);
+        }
 
         const auto ext = bi::avecExtension (bi::ecrireRythme (ry), "drum-sequencer", "AAAA=\nB|C");
         VERIFIE (bi::lireExtension (ext, "drum-sequencer") == "AAAA=\nB|C" && bi::lireExtension (ext, "orbiter").empty()
