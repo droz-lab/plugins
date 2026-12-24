@@ -831,11 +831,12 @@ int PluginProcessor::claveDuStyle() const
     return dds::roles::modeleDuStyle (dds::styleDuRang (r.style), r.graine);
 }
 
-void PluginProcessor::reglerClaveModele (int m)
+void PluginProcessor::reglerClaveModele (int m, bool annulable)
 {
     if (m < 0 || m >= dds::roles::nbModeles || editionsUI.claveModele == m)
         return;
-    pousserAnnulation();
+    if (annulable)
+        pousserAnnulation();
     editionsUI.claveModele = static_cast<uint8_t> (m);
     publierEditions();
 }
@@ -2419,26 +2420,33 @@ void PluginProcessor::synchroClave()
     auto* pc = apvts.getParameter ("clave_modele");
     if (pc == nullptr)
         return;
+    const auto ecrireParam = [pc] (int v) {
+        pc->beginChangeGesture();
+        pc->setValueNotifyingHost (pc->convertTo0to1 ((float) v));
+        pc->endChangeGesture();
+    };
     const int vp = juce::jlimit (0, dds::roles::nbModeles - 1, juce::roundToInt (pc->convertFrom0to1 (pc->getValue())));
-    if (claveParamVu < 0)
-        claveParamVu = vp == (int) editionsUI.claveModele ? vp : -2; // au depart, les editions (l'etat lu) font foi
-    if (claveParamVu == -2)
+    const int ve = (int) editionsUI.claveModele;
+    int vu = claveParamVu.load();
+    if (vu < 0)
     {
-        claveParamVu = (int) editionsUI.claveModele;
-        pc->setValueNotifyingHost (pc->convertTo0to1 ((float) claveParamVu));
+        // au depart ou apres un etat charge : les editions (l'etat lu) font foi
+        claveParamVu = ve;
+        if (vp != ve)
+            ecrireParam (ve);
         return;
     }
-    if (vp != claveParamVu)
+    if (vp != vu)
     {
-        claveParamVu = vp;
-        if (vp != (int) editionsUI.claveModele)
-            reglerClaveModele (vp);
+        claveParamVu = vp; // l'hote ou Cosmogony a change la clave
+        if (vp != ve)
+            reglerClaveModele (vp, false); // une automation n'empile pas d'annulations
         return;
     }
-    if ((int) editionsUI.claveModele != vp)
+    if (ve != vp)
     {
-        claveParamVu = (int) editionsUI.claveModele;
-        pc->setValueNotifyingHost (pc->convertTo0to1 ((float) claveParamVu));
+        claveParamVu = ve; // changee dans l'interface ou par une annulation
+        ecrireParam (ve);
     }
 }
 
@@ -3846,6 +3854,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return; // etat illisible : on garde les reglages actuels plutot que de planter
+    claveParamVu = -1; // la clave de l'etat lu fera foi au prochain tic
 
     auto state = juce::ValueTree::fromXml (*xml);
     // version_etat 1 = premier format. Convertir ici les anciens formats quand il y en aura.

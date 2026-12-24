@@ -842,7 +842,7 @@ private:
     bool pageVisible (int k) const { return (dispo.bas == k && ! dispo.basReplie) || (dispo.droite == k && ! dispo.droiteReplie); }
     void appliquerDisposition();
     void placerPage (int k, juce::Rectangle<int> r);
-    juce::Rectangle<int> zoneLettre (int i) const { return caseMesure (i).withWidth (46); } // clic : A <-> B
+    juce::Rectangle<int> zoneLettre (int i) const { return caseMesure (i).withWidth (42); } // clic : A <-> B
     juce::Rectangle<int> enTeteEdition() const { return { 16, barreY, 70, 16 }; }       // replier la barre d'edition
     juce::Rectangle<int> zoneMiniArc;
     Bouton reinitB; // 24/12 : remettre les roles, swing, placement, styles par role selon le style
@@ -854,6 +854,7 @@ private:
         Contenu& contenu;
     };
     FermeurDehors fermeur { *this };
+    bool choixVientDOuvrir = false;
     void fermerDehors (const juce::MouseEvent& e);
     void menuReinitialiser();
     int versionIdeesVue = 0;

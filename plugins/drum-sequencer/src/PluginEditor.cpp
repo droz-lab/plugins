@@ -5540,6 +5540,11 @@ juce::String Contenu::getTooltip()
     for (int i = 0; i < 4; ++i)
         if (croixMesure (i).expanded (3).contains (p))
             return fr ("Couper cette mesure : le cycle ne joue que les autres (1, 2 ou 3 mesures). Recliquer : elle revient.");
+    for (int i = 0; i < 4; ++i)
+        if (zoneLettre (i).contains (p))
+            return fr ("Clic : passer cette mesure de A à B (ou de B à A). La séquence se lit dans les lettres.");
+    if (enTeteEdition().contains (p))
+        return fr ("Replier ou déplier la barre d'édition : la grille garde sa taille.");
     return {};
 }
 
@@ -6005,7 +6010,9 @@ void Contenu::fermerDehors (const juce::MouseEvent& e)
         c.setVisible (false);
         repaint();
     };
-    if (choix.isVisible() && ! dedans (choix))
+    if (choixVientDOuvrir)
+        return; // le clic qui vient d'ouvrir la bibliotheque (grille, tuile) ne la referme pas
+    if (choix.isVisible() && ! dedans (choix) && ! dedans (choixRnd))
         fermer (choix);
     if (panneauPrefs.isVisible() && ! dedans (panneauPrefs) && ! dedans (prefsB))
         fermer (panneauPrefs);
@@ -6682,6 +6689,11 @@ void Contenu::ouvrirChoix (uint32_t c, const juce::String& t)
 {
     choix.setBounds (zoneGrille.getX() + 40, juce::jmax (90, zoneGrille.getY() - 40), zoneGrille.getWidth() - 80, 470);
     choix.ouvrir (c, t);
+    choixVientDOuvrir = true;
+    juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<Contenu> (this)] {
+        if (sp != nullptr)
+            sp->choixVientDOuvrir = false;
+    });
 }
 
 void Contenu::paintOverChildren (juce::Graphics& g)

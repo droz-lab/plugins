@@ -218,7 +218,7 @@ public:
     void reglerRole (int v, int role);
     int claveModele() const noexcept { return editionsUI.claveModele; }
     int claveDuStyle() const;
-    void reglerClaveModele (int m);
+    void reglerClaveModele (int m, bool annulable = true);
     int claveDose() const noexcept { return editionsUI.claveDose == 0 ? 50 : editionsUI.claveDose - 1; }
     void reglerClaveDose (int pourcent);
     int swingGroupe (int g) const noexcept { return g >= 0 && g < 4 && editionsUI.swingGroupe[g] != 0 ? editionsUI.swingGroupe[g] - 1 : 0; } // 0 = suit le general
@@ -380,7 +380,7 @@ public:
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumSequencer, "Drum Sequencer" };
 
     static constexpr int baseWidth = 1460, baseHeight = 950; // 0.12 : grille plus grande ; 24/12 : fenetre de droite
-    std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
+    std::atomic<int> editorWidth { baseWidth }, editorHeight { 950 };
     std::atomic<int> sortieModsFills { 0 };      // 0.16 : pitch / decay / Haas des fills : 0 Boson, 1 MIDI (CC 72 decay, CC 76 Haas), 2 aucune
     std::atomic<bool> suitCosmogony { true };     // 0.13 : le Drop se cale sur celui de Cosmogony (garde dans l'etat)
     std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
@@ -468,7 +468,7 @@ private:
     std::vector<std::unique_ptr<dds::Instantane>> idees;
     void noterIdee();
     void synchroClave();
-    int claveParamVu = -1;
+    std::atomic<int> claveParamVu { -1 }; // -1 : relire (apres un etat charge, les editions font foi)
     std::array<Memoire, nbMemoires> memoires {};
 
     // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
