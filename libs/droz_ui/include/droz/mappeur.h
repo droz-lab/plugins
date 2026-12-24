@@ -141,19 +141,19 @@ private:
             g.numero = (int16_t) i;
             g.role = role;
             g.valeur = ps[i]->getValue();
-            std::strncpy (g.nom, ps[i]->getName (tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
-            std::strncpy (g.texte, ps[i]->getCurrentValueAsText().substring (0, tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
+            copierUtf8 (g.nom, ps[i]->getName (64).toRawUTF8(), tailleChoix);
+            copierUtf8 (g.texte, ps[i]->getCurrentValueAsText().toRawUTF8(), tailleChoix);
             if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (ps[i]))
             {
                 g.nbChoix = (uint8_t) juce::jmin (c->choices.size(), maxChoixGrand);
                 for (int k = 0; k < g.nbChoix; ++k)
-                    std::strncpy (g.choix[k], c->choices[k].substring (0, tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
+                    copierUtf8 (g.choix[k], c->choices[k].toRawUTF8(), tailleChoix);
             }
             else if (auto* b = dynamic_cast<juce::AudioParameterBool*> (ps[i]))
             {
                 g.nbChoix = 2;
-                std::strncpy (g.choix[0], static_cast<juce::AudioProcessorParameter*> (b)->getText (0.0f, tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
-                std::strncpy (g.choix[1], static_cast<juce::AudioProcessorParameter*> (b)->getText (1.0f, tailleChoix - 1).toRawUTF8(), tailleChoix - 1);
+                copierUtf8 (g.choix[0], static_cast<juce::AudioProcessorParameter*> (b)->getText (0.0f, 64).toRawUTF8(), tailleChoix);
+                copierUtf8 (g.choix[1], static_cast<juce::AudioProcessorParameter*> (b)->getText (1.0f, 64).toRawUTF8(), tailleChoix);
             }
             ++n;
         }

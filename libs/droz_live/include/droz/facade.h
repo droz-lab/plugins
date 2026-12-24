@@ -44,6 +44,21 @@ inline const char* nomGrand (Grand g) noexcept
     return i < sizeof (noms) / sizeof (noms[0]) ? noms[i] : "Autre";
 }
 
+/** Copie au plus taille-1 octets sans couper un caractere UTF-8 ; dest est toujours terminee. */
+inline void copierUtf8 (char* dest, const char* src, int taille) noexcept
+{
+    std::memset (dest, 0, (size_t) taille);
+    if (src == nullptr)
+        return;
+    int n = 0;
+    while (n < taille - 1 && src[n] != 0)
+        ++n;
+    if (src[n] != 0)
+        while (n > 0 && (((unsigned char) src[n]) & 0xC0) == 0x80)
+            --n;
+    std::memcpy (dest, src, (size_t) n);
+}
+
 constexpr int maxGrands = 16;
 constexpr int maxChoixGrand = 48;
 constexpr int tailleChoix = 24;
@@ -121,10 +136,12 @@ public:
         if (c == nullptr)
             for (auto& x : seg->cases)
             {
-                const uint64_t vu = x.vuMs.load (std::memory_order_acquire);
-                uint64_t attendu = x.instance.load();
+                uint64_t attendu = x.instance.load (std::memory_order_acquire);
+                uint64_t vu = x.vuMs.load (std::memory_order_acquire);
                 if (attendu != 0 && maintenantMs < vu + 10000)
                     continue;
+                if (attendu != 0 && ! x.vuMs.compare_exchange_strong (vu, maintenantMs, std::memory_order_acq_rel))
+                    continue; // un autre la reprend en meme temps
                 if (x.instance.compare_exchange_strong (attendu, instance, std::memory_order_acq_rel))
                 {
                     c = &x;
@@ -134,7 +151,9 @@ public:
         if (c == nullptr)
             return false;
         const int n = nbGrands < 0 ? 0 : (nbGrands > maxGrands ? maxGrands : nbGrands);
-        const bool pareil = c->source == source && c->nbGrands == n && std::strncmp (c->nom, nom != nullptr ? nom : "", tailleNom) == 0
+        char nomCopie[tailleNom];
+        copierUtf8 (nomCopie, nom, tailleNom);
+        const bool pareil = c->source == source && c->nbGrands == n && std::memcmp (c->nom, nomCopie, tailleNom) == 0
                             && std::memcmp (c->grands.data(), grands, sizeof (GrandReglage) * (size_t) n) == 0;
         if (! pareil)
         {
@@ -142,9 +161,7 @@ public:
             c->seq.store (s | 1u, std::memory_order_relaxed);
             std::atomic_thread_fence (std::memory_order_release);
             c->source = source;
-            std::memset (c->nom, 0, sizeof (c->nom));
-            if (nom != nullptr)
-                std::strncpy (c->nom, nom, tailleNom - 1);
+            copierUtf8 (c->nom, nom, tailleNom);
             c->nbGrands = (uint8_t) n;
             for (int i = 0; i < maxGrands; ++i)
                 c->grands[(size_t) i] = i < n ? grands[i] : GrandReglage {};
