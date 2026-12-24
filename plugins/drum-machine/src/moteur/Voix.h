@@ -173,18 +173,18 @@ constexpr int nbLames = (int) (sizeof (lames) / sizeof (lames[0]));
 /** Noms des variantes d'une machine (interface et presets). */
 inline int nbVariantes (Machine m) noexcept
 {
-    switch (m)
+    switch ((int) m)
     {
-        case Machine::kick: return 3;
-        case Machine::snare: return 5;
-        case Machine::clap: return 3;
-        case Machine::hat: return 5;
-        case Machine::grains: return 5;
-        case Machine::cymbale: return 4;
-        case Machine::peau: return nbPeaux;
-        case Machine::lame: return nbLames;
-        case Machine::fm: return 4;
-        case Machine::tole: return 3;
+        case (int) Machine::kick: return 3;
+        case (int) Machine::snare: return 5;
+        case (int) Machine::clap: return 3;
+        case (int) Machine::hat: return 5;
+        case (int) Machine::grains: return 5;
+        case (int) Machine::cymbale: return 4;
+        case (int) Machine::peau: return nbPeaux;
+        case (int) Machine::lame: return nbLames;
+        case (int) Machine::fm: return 4;
+        case (int) Machine::tole: return 3;
         default: return 1;
     }
 }
@@ -199,18 +199,18 @@ inline const char* nomVariante (Machine m, int v) noexcept
     static constexpr const char* cymbale[] = { "Ride", "Crash", "China", "Gong" };
     static constexpr const char* fm[] = { "Insecte", "Goutte", "Clic", "Fréquence" };
     static constexpr const char* tole[] = { "Tôle", "Fût", "Chaîne" };
-    switch (m)
+    switch ((int) m)
     {
-        case Machine::kick: return kick[v];
-        case Machine::snare: return snare[v];
-        case Machine::clap: return clap[v];
-        case Machine::hat: return hat[v];
-        case Machine::grains: return grains[v];
-        case Machine::cymbale: return cymbale[v];
-        case Machine::peau: return peaux[v].nom;
-        case Machine::lame: return lames[v].nom;
-        case Machine::fm: return fm[v];
-        case Machine::tole: return tole[v];
+        case (int) Machine::kick: return kick[v];
+        case (int) Machine::snare: return snare[v];
+        case (int) Machine::clap: return clap[v];
+        case (int) Machine::hat: return hat[v];
+        case (int) Machine::grains: return grains[v];
+        case (int) Machine::cymbale: return cymbale[v];
+        case (int) Machine::peau: return peaux[v].nom;
+        case (int) Machine::lame: return lames[v].nom;
+        case (int) Machine::fm: return fm[v];
+        case (int) Machine::tole: return tole[v];
         default: return "Liée";
     }
 }
@@ -224,6 +224,8 @@ public:
     void prepare (double frequence) noexcept { sr = (float) frequence; arreter(); }
     void arreter() noexcept { vivante = false; }
     bool active() const noexcept { return vivante; }
+    /** Le sample que ce coup lit, nullptr sinon (pour savoir quand le liberer). */
+    const float* sample() const noexcept { return vivante ? son.g : nullptr; }
     /** Couche entendue seule (interface), -1 = toutes. */
     int coucheSeule = -1;
 
@@ -280,23 +282,23 @@ private:
     void echantillon (float& l, float& r) noexcept;
     void finirKick (float& l, float& r) noexcept;
     void lancerModes (const Matiere& mat, float f0, float duree, float amorti, float dur, float largeur) noexcept;
-    void poserMode (Mode& m, float hz) noexcept
+    void poserMode (Mode& mo, float hz) noexcept
     {
         const float w = deuxPi * std::min (hz, sr * 0.45f) / sr;
-        m.c = std::cos (w);
-        m.s = std::sin (w);
+        mo.c = std::cos (w);
+        mo.s = std::sin (w);
     }
     void passerModes (float& l, float& r) noexcept
     {
         for (int i = 0; i < nbModes; ++i)
         {
-            auto& m = modes[(size_t) i];
-            const float x = m.r * (m.c * m.x - m.s * m.y);
-            const float y = m.r * (m.s * m.x + m.c * m.y);
-            m.x = x;
-            m.y = y;
-            l += y * m.g;
-            r += y * m.d;
+            auto& mo = modes[(size_t) i];
+            const float x = mo.r * (mo.c * mo.x - mo.s * mo.y);
+            const float y = mo.r * (mo.s * mo.x + mo.c * mo.y);
+            mo.x = x;
+            mo.y = y;
+            l += y * mo.g;
+            r += y * mo.d;
         }
     }
     void metal (float base) noexcept // six carres inharmoniques, comme la 808
@@ -323,9 +325,9 @@ private:
             return x;
         return s.tanh (x * driveGain) * driveComp;
     }
-    void reglerDrive (float m) noexcept
+    void reglerDrive (float dose) noexcept
     {
-        driveGain = m <= 0.005f ? 1.0f : dbGain (m * 30.0f);
+        driveGain = dose <= 0.005f ? 1.0f : dbGain (dose * 30.0f);
         driveComp = std::pow (driveGain, -0.62f);
     }
 

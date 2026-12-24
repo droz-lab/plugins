@@ -1,0 +1,87 @@
+// Ce que le plugin garde en plus des parametres automatisables : quel son sur quelle piste, les groupes, la page Kick,
+// les samples. Lecture et ecriture en XML, tolerantes : une valeur abimee revient dans ses bornes.
+#pragma once
+
+#include "moteur/Usine.h"
+#include "moteur/Voix.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <memory>
+
+namespace ddm
+{
+/** Un sample charge. Jamais modifie apres sa creation. */
+struct Sample
+{
+    juce::AudioBuffer<float> audio;
+    double frequence = 48000.0;
+
+    Son2 vue() const noexcept
+    {
+        return { audio.getReadPointer (0), audio.getReadPointer (audio.getNumChannels() > 1 ? 1 : 0), audio.getNumSamples(), frequence };
+    }
+};
+using SamplePtr = std::shared_ptr<const Sample>;
+
+constexpr double secondesSample = 12.0;
+/** Lit un fichier audio (12 s au plus). nullptr s'il est illisible. Jamais dans processBlock. */
+SamplePtr lireSample (const juce::File& f);
+
+/** Un kit d'usine pret a poser : pistes placees et pesees, macros, mixage de depart. */
+struct KitPret
+{
+    Reglages r;
+    std::array<Macros, nbPistes> macros {};
+    std::array<float, nbPistes> niveaux {}, delais {}, reverbs {}; // dB, puis 0 a 1 (valeurs des parametres)
+};
+KitPret preparerKit (const usine::Kit& k);
+/** Le kit qui s'ouvre avec le plugin. Prepare une fois. */
+const usine::Kit& kitDeDepart();
+const KitPret& kitDeDepartPret();
+/** Envois de depart d'un son (0 a 1), pour une piece et un delai de cette force. */
+float envoiReverb (droz::kit::Son s, float force) noexcept;
+float envoiDelai (droz::kit::Son s, float force) noexcept;
+/** Pese un son d'usine, en gardant le resultat (la mesure rend un coup complet). */
+float poidsSon (const Piste& p, const Macros& m, const juce::String& cle, const Piste* mere, const Macros* mMere);
+
+struct Modele
+{
+    struct Extra
+    {
+        juce::String son;        // id du son d'usine de depart ("" = son personnel)
+        juce::String sample;     // chemin du fichier, vide = pas de sample
+        SamplePtr audio;         // nullptr si le fichier manque
+        Macros macros {};        // valeurs d'origine du son : retour au double-clic
+    };
+
+    Reglages r;
+    std::array<Extra, nbPistes> extra {};
+    juce::String kit, nomKit;    // id du kit d'usine (ou de la bibliotheque) et nom affiche
+
+    /** Etat complet, hors parametres. */
+    std::unique_ptr<juce::XmlElement> versXml() const;
+    /** Remplace tout. Charge les samples (fichiers) : jamais dans processBlock. */
+    void depuisXml (const juce::XmlElement& x);
+
+    /** Une seule piste (presets de son) : le son, pas sa place dans le kit. */
+    static std::unique_ptr<juce::XmlElement> pisteVersXml (const Piste& p, const Extra& e);
+    static void pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace);
+
+    /** La piste d'origine d'un fantome, ou nullptr. */
+    const Piste* mere (int i) const noexcept
+    {
+        const int m = r.pistes[(size_t) i].varianteDe;
+        return m >= 0 && m < nbPistes && m != i && r.pistes[(size_t) m].active != 0 ? &r.pistes[(size_t) m] : nullptr;
+    }
+    juce::String nom (int i) const { return juce::String::fromUTF8 (r.pistes[(size_t) i].nom); }
+    juce::String nomGroupe (int g) const { return juce::String::fromUTF8 (r.groupes[(size_t) g].nom); }
+    int nbActives() const noexcept
+    {
+        int n = 0;
+        for (const auto& p : r.pistes)
+            n += p.active != 0 ? 1 : 0;
+        return n;
+    }
+};
+} // namespace ddm

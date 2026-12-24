@@ -335,23 +335,23 @@ droz::kit::Son roleSon (int piste, const Son* s) noexcept
     // Les percussions disent elles-memes ce qu'elles sont.
     const auto a = [s] (const char* e) { return std::strstr (s->etiquettes, e) != nullptr; };
     const auto est = [s] (const char* e) { return std::strcmp (s->id, e) == 0; };
-    switch (s->machine)
+    switch ((int) s->machine)
     {
-        case Machine::kick: return S::tomBasse;
-        case Machine::snareFantome: return S::rim;
-        case Machine::cymbale: return s->variante == 0 ? S::clocheRide : piste == 14 ? S::crash : S::metal;
-        case Machine::grains: return a ("tambourin") ? S::tambourin : S::cabasa;
-        case Machine::peau:
+        case (int) Machine::kick: return S::tomBasse;
+        case (int) Machine::snareFantome: return S::rim;
+        case (int) Machine::cymbale: return s->variante == 0 ? S::clocheRide : piste == 14 ? S::crash : S::metal;
+        case (int) Machine::grains: return a ("tambourin") ? S::tambourin : S::cabasa;
+        case (int) Machine::peau:
             if (a ("tom"))
                 return est ("p-tombas") && piste == 15 ? S::tomBasse : S::tom;
             return piste == 10 ? S::conga : piste == 13 ? S::tom : S::peau;
-        case Machine::lame:
+        case (int) Machine::lame:
             if (est ("l-clave")) return S::clave;
             if (est ("l-triangle") || (est ("l-verre") && piste == 15) || est ("l-sagates")) return piste == 11 && ! est ("l-triangle") ? S::cloche : S::triangle;
             if (est ("l-rim") || est ("l-os")) return S::rim;
             return piste == 11 ? S::cloche : S::woodblock;
-        case Machine::fm: return S::glitch;
-        case Machine::tole: return piste == 11 ? S::cloche : piste == 10 ? S::conga : piste == 13 ? S::tom : S::metal;
+        case (int) Machine::fm: return S::glitch;
+        case (int) Machine::tole: return piste == 11 ? S::cloche : piste == 10 ? S::conga : piste == 13 ? S::tom : S::metal;
         default: return d;
     }
 }
@@ -382,23 +382,23 @@ Macros poserSon (Piste& p, const Son& s, bool garderPlace) noexcept
 float poidsVise (droz::kit::Son son, Machine m) noexcept
 {
     using S = droz::kit::Son;
-    switch (son)
+    switch ((int) son)
     {
-        case S::kick: return -13.0f;
-        case S::kickFantome: return -21.0f;
-        case S::snare: return -14.5f;
-        case S::snareFantome: return -22.0f;
-        case S::rim: return -20.0f;
-        case S::clap: return -17.0f;
-        case S::hatFerme: return -24.0f;
-        case S::hatPedale: return -25.5f;
-        case S::hatOuvert: return -23.0f;
-        case S::shaker: case S::cabasa: case S::tambourin: return -26.0f;
-        case S::ride: case S::clocheRide: return -25.0f;
-        case S::crash: return -20.0f;
-        case S::tomAigu: case S::tom: case S::tomBasse: return -17.5f;
-        case S::triangle: return -26.0f;
-        case S::glitch: return -23.0f;
+        case (int) S::kick: return -13.0f;
+        case (int) S::kickFantome: return -21.0f;
+        case (int) S::snare: return -14.5f;
+        case (int) S::snareFantome: return -22.0f;
+        case (int) S::rim: return -20.0f;
+        case (int) S::clap: return -17.0f;
+        case (int) S::hatFerme: return -24.0f;
+        case (int) S::hatPedale: return -25.5f;
+        case (int) S::hatOuvert: return -23.0f;
+        case (int) S::shaker: case (int) S::cabasa: case (int) S::tambourin: return -26.0f;
+        case (int) S::ride: case (int) S::clocheRide: return -25.0f;
+        case (int) S::crash: return -20.0f;
+        case (int) S::tomAigu: case (int) S::tom: case (int) S::tomBasse: return -17.5f;
+        case (int) S::triangle: return -26.0f;
+        case (int) S::glitch: return -23.0f;
         default: break;
     }
     return m == Machine::tole ? -18.5f : m == Machine::peau ? -18.5f : -21.0f;

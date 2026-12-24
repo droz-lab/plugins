@@ -203,4 +203,10 @@ inline float dbGain (float db) noexcept { return std::pow (10.0f, db * 0.05f); }
 inline float hauteurKick (float m) noexcept { return expo (28.0f, 98.0f, m); }          // Hz
 inline float chuteKick (float m) noexcept { return expo (0.012f, 0.4f, m); }            // s
 inline float longueurKick (float m) noexcept { return expo (0.08f, 2.5f, m); }          // s
+/** La tonique la plus proche de la queue d'un kick, a l'octave pres. */
+inline float queueSurTonique (float hz, int tonique) noexcept
+{
+    const float n = 69.0f + 12.0f * std::log2 (hz / 440.0f);
+    return 440.0f * std::pow (2.0f, ((float) tonique + 12.0f * std::round ((n - (float) tonique) / 12.0f) - 69.0f) / 12.0f);
+}
 } // namespace ddm

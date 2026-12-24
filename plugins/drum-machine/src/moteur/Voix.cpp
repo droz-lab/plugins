@@ -531,7 +531,7 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
     }
 
     fin = (int) (std::max (0.02f, total * duree60) * sr) + fondu;
-    if (gainSon != 0.0f && pasSon > 0.0)
+    if (std::abs (gainSon) > 0.0f && pasSon > 0.0)
         fin = std::max (fin, std::min ((int) (20.0f * sr), departSon + (int) ((double) son.n / pasSon) + 2));
     vivante = true;
 }
@@ -550,7 +550,7 @@ void Voix::controler() noexcept
         volB = tc >= tLong ? 0.0f : kick.volume.valeur (tc / tLong);
         return;
     }
-    if (glisseDt != 0.0f && t < glisseT * 8.0f)
+    if (std::abs (glisseDt) > 0.0f && t < glisseT * 8.0f)
     {
         const float g = std::pow (2.0f, glisseDt * std::exp (-t / glisseT) / 12.0f);
         const int n = machine == Machine::snareFantome ? std::min (nbModes, 6) : nbModes;
@@ -565,11 +565,11 @@ void Voix::finirKick (float& l, float& r) noexcept
 {
     auto cote = [this] (float x, Satur& s, Satur& s2, Svf& bas, Svf& haut, Svf& etouffe) {
         if (driveGain > 1.001f)
-            switch ((Drive) kick.typeDrive)
+            switch ((int) kick.typeDrive)
             {
-                case Drive::lampe: x = (s.tanh (x * driveGain * 0.8f + 0.35f) - 0.3364f) * driveComp * 1.15f; break;
-                case Drive::clipper: x = s.clip (x * driveGain) * driveComp; break;
-                case Drive::repli: x = std::sin (std::clamp (x * std::sqrt (driveGain) * 1.3f, -9.0f, 9.0f)) * std::sqrt (driveComp); break;
+                case (int) Drive::lampe: x = (s.tanh (x * driveGain * 0.8f + 0.35f) - 0.3364f) * driveComp * 1.15f; break;
+                case (int) Drive::clipper: x = s.clip (x * driveGain) * driveComp; break;
+                case (int) Drive::repli: x = std::sin (std::clamp (x * std::sqrt (driveGain) * 1.3f, -9.0f, 9.0f)) * std::sqrt (driveComp); break;
                 default: x = s.tanh (x * driveGain) * driveComp; break;
             }
         if (plafond > 0.0f)
@@ -622,7 +622,7 @@ void Voix::echantillon (float& l, float& r) noexcept
                 phSub += pasSub;
                 phSub -= std::floor (phSub);
             }
-            if (gClick != 0.0f && age >= depart[(size_t) Couche::click])
+            if (std::abs (gClick) > 0.0f && age >= depart[(size_t) Couche::click])
             {
                 const float b = kick.typeClick == 2 ? (age - depart[(size_t) Couche::click] < 3 ? 2.5f : 0.0f)
                               : kick.typeClick == 3 ? (rng.uni() < 0.08f ? rng.bi() * 2.4f : 0.0f) : rng.bi();
@@ -813,7 +813,7 @@ void Voix::echantillon (float& l, float& r) noexcept
             }
             --compteur;
             e2.suivant();
-            phFm += pasFm * (glisseDt != 0.0f && a4 > 0.0f ? a4 : 1.0f);
+            phFm += pasFm * (std::abs (glisseDt) > 0.0f && a4 > 0.0f ? a4 : 1.0f);
             phFm -= std::floor (phFm);
             phMod += pasMod;
             phMod -= std::floor (phMod);
@@ -846,7 +846,7 @@ void Voix::echantillon (float& l, float& r) noexcept
     const float synth = gainSynthe;
     l *= synth;
     r *= synth;
-    if (gainSon != 0.0f && age >= departSon)
+    if (std::abs (gainSon) > 0.0f && age >= departSon)
     {
         const int i = (int) posSon;
         if (i + 1 < son.n)

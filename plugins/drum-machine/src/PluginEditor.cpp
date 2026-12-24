@@ -3,7 +3,7 @@
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p),
-      gainAttachment (p.apvts, "gain", gain.slider)
+      gainAttachment (p.apvts, "volume", gain.slider)
 {
     addAndMakeVisible (gain);
 
