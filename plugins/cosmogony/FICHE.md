@@ -48,7 +48,7 @@ Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare q
 | mode | Gamme | les 25 gammes de Compost (modes, harmoniques, melodiques, pentatoniques, blues, exotiques) | mineur | La couleur de la gamme suivie par les generateurs (une gamme de 5 ou 8 notes publie sa parente a 7 notes dans Boson v1, la gamme exacte dans la zone de jeu) |
 | transposition | Transposition | -12 a +12 demi-tons | 0 | Tout le live monte ou descend d'un geste |
 | quantification | Quantification | immediat, temps, mesure, fin de grille, cycle | mesure | Quand un ordre arme tombe |
-| montee | Montee | 1 a 32 mesures | 4 | La longueur de la montee avant l'impact d'un drop |
+| montee | Montee | 1 a 32 mesures | 2 | La longueur de la montee avant l'impact d'un drop |
 | respiration | Respiration | aucune, croche, temps, 2 temps, mesure | temps | Le vide juste avant l'impact |
 | intensite | Intensite | 1 a 5 | 3 | La force du drop, de tres leger a abuse |
 
@@ -203,7 +203,7 @@ ecoute · N » en haut (clic = la liste avec les versions), noms dans le pied de
 l'en-tete (orange : Cosmogony mene et publie ; gris : un autre Cosmogony mene, ou l'audio n'a pas demarre). Le meme
 voyant est dans chaque plugin qui ecoute.
 
-Commandes MIDI : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
+Commandes MIDI (carte commune DS / Orbiter / Cosmogony, 24/12), sur le canal des commandes (16 par defaut, engrenage) : 36 a 51 = scenes 1 a 16, 52 = Varier, 53 = Drop (second appui = annuler), 58 = Garder la scene qui joue, 59 / 60 / 61 = Developper / Contraster / Depouiller, 62 = annuler le drop.
 Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat
 actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.
 

@@ -595,9 +595,11 @@ private:
     Bouton garderIdeeB, varierB, developperB, contrasterB, depouillerB;
     cosmoui::VignettesAvant avantV { processor };
     // 0.10 : fenetres du bas et de droite, pages au choix, repliables
-    static constexpr int pageIdees = 0, pageMain = 1, pagePreparer = 2, pageBus = 3, pageLooper = 4, nbPages = 5;
+    // 24/12 (homogeneisation) : ordre commun au DS et a Orbiter, Jeu d'abord, Memoires en dernier
+    static constexpr int pageMain = 0, pagePreparer = 1, pageBus = 2, pageLooper = 3, pageIdees = 4, nbPages = 5;
     droz::ui::Disposition dispo;
     droz::ui::EnteteOnglets enteteBas { false }, enteteDroite { true };
+    juce::Rectangle<int> legAvant; // 24/12 : legende « Avant » dans la page Memoires
     juce::Rectangle<int> legIntensite, legPhase, legQuiMene;
     void appliquerDisposition();
     juce::Rectangle<int> zoneDroite() const;

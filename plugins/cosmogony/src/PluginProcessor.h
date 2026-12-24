@@ -125,6 +125,11 @@ public:
     // Jeu a la main par bus (mode Entrer) : un bus verrouille garde les siens, sinon il suit les valeurs globales.
     std::array<std::atomic<float>, droz::boson::nbBus> densiteBus {}, complexiteBus {}, symetrieBus {};
     std::atomic<int> busEntre { -1 };            // bus vise par le mode Entrer, -1 = tout le live
+    /** 24/12 (homogeneisation, Zomban) : notes de commande communes au DS et a Orbiter, sur un seul canal (16 par defaut).
+        36-51 scenes, 52 Varier, 53 Drop (second appui = annuler), 58 Garder la scene qui joue, 59 Developper, 60 Contraster,
+        61 Depouiller, 62 Annuler le drop. */
+    std::atomic<int> canalCommandes { 16 };
+    std::atomic<int> gesteMidi { -1 }; // geste demande par note, joue par la minuterie (fil de l'interface)
     std::atomic<int> canalLooper { 2 };          // canal MIDI des prises MIDI du looper (entree et sortie)
     // Valeurs effectives (apres looper et scenes), pour l'interface et TouchOSC
     std::atomic<float> densiteEntendue { 0.5f }, complexiteEntendue { 0.5f }, symetrieEntendue { 0.5f },

@@ -86,15 +86,24 @@ int main()
         p.caseDemandee = -1;
         p.galaxiePC = -1;
     }
-    { // Note 36 = drop (transport arrete : la montee part tout de suite)
+    { // 24/12 : carte commune, canal 16. Note 53 = drop, second appui = annuler ; un autre canal ne lance rien
+        juce::MidiBuffer x;
+        x.addEvent (juce::MidiMessage::noteOn (1, 53, (juce::uint8) 100), 0);
+        blocs (p, 1, &x);
+        verifier (p.phaseDrop.load() == 0, "note 53 sur le canal 1 : ignoree (canal des commandes = 16)");
         juce::MidiBuffer m;
-        m.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 100), 0);
+        m.addEvent (juce::MidiMessage::noteOn (16, 53, (juce::uint8) 100), 0);
         blocs (p, 1, &m);
-        verifier (p.phaseDrop.load() != 0, "note 36 : drop lance");
+        verifier (p.phaseDrop.load() != 0, "note 53 : drop lance");
         juce::MidiBuffer a;
-        a.addEvent (juce::MidiMessage::noteOn (1, 37, (juce::uint8) 100), 0);
+        a.addEvent (juce::MidiMessage::noteOn (16, 53, (juce::uint8) 100), 0);
         blocs (p, 1, &a);
-        verifier (p.phaseDrop.load() == 0, "note 37 : drop annule");
+        verifier (p.phaseDrop.load() == 0, "note 53 encore : drop annule");
+        juce::MidiBuffer v;
+        v.addEvent (juce::MidiMessage::noteOn (16, 52, (juce::uint8) 100), 0);
+        blocs (p, 1, &v);
+        verifier (p.gesteMidi.load() == 0, "note 52 : Varier demande (joue par la minuterie)");
+        p.gesteMidi = -1;
     }
     { // Partie lancee depuis l'interface (transport arrete : elle tombe tout de suite), journal, etat recharge
         p.poserNomPartie (juce::String::fromUTF8 ("Forêt"));
@@ -290,9 +299,9 @@ int main()
         droz::boson::Lien ecoute;
         uint32_t curseur = ecoute.teteActuelle();
         juce::MidiBuffer m;
-        m.addEvent (juce::MidiMessage::noteOn (1, 50, (juce::uint8) 100), 0);
+        m.addEvent (juce::MidiMessage::noteOn (16, 38, (juce::uint8) 100), 0);
         blocs (p, 1, &m);
-        verifier (p.snapshotCourant.load() == 2, "note 50 : snapshot 3 rappele");
+        verifier (p.snapshotCourant.load() == 2, "note 38 : snapshot 3 rappele");
         bool arme = false, tombe = false;
         droz::boson::Evenement e;
         while (ecoute.recevoir (curseur, e))
@@ -495,7 +504,7 @@ int main()
         blocs (p, 2);
         verifier (p.claveEffective.load() == 0, "clave : Suivre le DS, plus rien d'impose");
         juce::MidiBuffer m;
-        m.addEvent (juce::MidiMessage::noteOn (1, 57, (juce::uint8) 100), 0); // note 48 + 9 = scene 10
+        m.addEvent (juce::MidiMessage::noteOn (16, 45, (juce::uint8) 100), 0); // note 36 + 9 = scene 10, canal 16
         blocs (p, 1, &m);
         for (int i = 0; i < 600 && p.snapshotCourant.load() != 9; ++i)
             blocs (p, 1); // la scene tombe a la quantification
@@ -927,12 +936,12 @@ int main()
         }
         ed2.reset();
         p.generauxOuverts = true;
-        { // 0.10 : fenetres au choix. Preparer a droite, la Main en bas ; puis tout replie ; garde dans l'etat
-            p.poserDisposition ("b=1;d=2;rb=0;rd=0");
+        { // 0.10 : fenetres au choix. Preparer a droite, Jeu en bas ; puis tout replie ; garde dans l'etat
+            p.poserDisposition ("b=0;d=1;rb=0;rd=0"); // Jeu en bas, Preparer a droite
             std::unique_ptr<juce::AudioProcessorEditor> ed3 (p.createEditor());
             capturer (*ed3, "cosmogony-0.10-preparer-droite.png");
             ed3.reset();
-            p.poserDisposition ("b=0;d=1;rb=1;rd=1");
+            p.poserDisposition ("b=4;d=0;rb=1;rd=1");
             ed3.reset (p.createEditor());
             capturer (*ed3, "cosmogony-0.10-replie.png");
             ed3.reset();
@@ -940,8 +949,8 @@ int main()
             p.getStateInformation (etat);
             p.poserDisposition (juce::String());
             p.setStateInformation (etat.getData(), (int) etat.getSize());
-            verifier (p.disposition() == "b=0;d=1;rb=1;rd=1", "fenetres : la disposition est gardee dans l'etat");
-            p.poserDisposition ("b=0;d=1;rb=0;rd=0");
+            verifier (p.disposition() == "b=4;d=0;rb=1;rd=1", "fenetres : la disposition est gardee dans l'etat");
+            p.poserDisposition ("b=4;d=0;rb=0;rd=0"); // par defaut : Memoires en bas, Jeu a droite
             ed3.reset (p.createEditor());
             capturer (*ed3, "cosmogony-0.10.png");
         }

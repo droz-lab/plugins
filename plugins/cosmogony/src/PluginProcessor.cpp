@@ -693,6 +693,8 @@ void PluginProcessor::recevoirOsc (droz::osc::Lecteur& l)
 
 void PluginProcessor::timerCallback()
 {
+    if (const int g = gesteMidi.exchange (-1); g >= 0)
+        gesteDeveloppement (g); // demande par une note MIDI (fil audio)
     if (++ticksClave >= 10) // 500 ms
     {
         ticksClave = 0;
@@ -966,7 +968,10 @@ void PluginProcessor::executer (const Commande& c) noexcept
 {
     switch (c.ordre)
     {
-        case Ordre::drop: moteur.declencherDrop(); break;
+        case Ordre::drop: // 24/12 : comme dans le DS, un second appui pendant l'attente ou la montee annule
+            if (moteur.dropEnAttente() || moteur.phaseDrop() == droz::boson::PhaseDrop::montee) moteur.annulerDrop();
+            else moteur.declencherDrop();
+            break;
         case Ordre::annulerDrop: moteur.annulerDrop(); break;
         case Ordre::sauverSnapshot:
             moteur.sauverSnapshot (c.index, (c.option & 1) != 0, c.fondu, (c.option & 2) != 0);
@@ -1134,7 +1139,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::AudioParameterIntAttributes().withLabel ("dt")));
     layout.add (std::make_unique<Choix> (juce::ParameterID { "quantification", 1 }, "Quantification",
         juce::StringArray { u8 ("Immédiat"), "Temps", "Mesure", "Fin de grille", "Cycle" }, 2));
-    layout.add (std::make_unique<Entier> (juce::ParameterID { "montee", 1 }, u8 ("Montée"), 1, 32, 4,
+    layout.add (std::make_unique<Entier> (juce::ParameterID { "montee", 1 }, u8 ("Montée"), 1, 32, 2,
         juce::AudioParameterIntAttributes().withLabel ("mes")));
     layout.add (std::make_unique<Choix> (juce::ParameterID { "respiration", 1 }, "Respiration",
         juce::StringArray { "Aucune", "Croche", "Temps", "2 temps", "Mesure" }, 2));
@@ -1448,13 +1453,33 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             continue;
         }
-        if (note == 36) moteur.declencherDrop();
-        else if (note == 37) moteur.annulerDrop();
-        else if (note >= 48 && note < 48 + cosmo::nbSnapshots)
+        // Carte commune DS / Orbiter / Cosmogony, sur le canal des commandes seulement (un clavier mal route ne lance rien)
+        if (msg.getChannel() != juce::jlimit (1, 16, canalCommandes.load()))
+            continue;
+        if (note >= 36 && note < 36 + cosmo::nbSnapshots)
         {
-            moteur.armerSnapshot (note - 48);
-            lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, galaxieActive.load(), note - 48, 0.0));
+            moteur.armerSnapshot (note - 36);
+            lien.envoyer (droz::boson::commandeSnapshot (droz::boson::Commande::snapshotArme, galaxieActive.load(), note - 36, 0.0));
         }
+        else if (note == 52) gesteMidi.store (0); // Varier
+        else if (note == 53)
+        {
+            // Drop ; un second appui pendant l'attente ou la montee l'annule
+            if (moteur.dropEnAttente() || moteur.phaseDrop() == droz::boson::PhaseDrop::montee) moteur.annulerDrop();
+            else moteur.declencherDrop();
+        }
+        else if (note == 58)
+        {
+            const int c = moteur.snapshotActuel();
+            if (c >= 0)
+            {
+                moteur.sauverSnapshot (c, false, 0);
+                completerIdee (c);
+                snapshotsAPublier = true;
+            }
+        }
+        else if (note >= 59 && note <= 61) gesteMidi.store (note - 58); // Developper, Contraster, Depouiller
+        else if (note == 62) moteur.annulerDrop();
     }
     midi.clear();
     echangerSnapshots(); // avant les commandes : le nom de partie tape arrive avec son ordre
@@ -2040,6 +2065,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.setProperty ("complexite_bus", c.trimEnd(), nullptr);
         state.setProperty ("symetrie_bus", sy.trimEnd(), nullptr);
         state.setProperty ("canal_looper", canalLooper.load(), nullptr);
+        state.setProperty ("canal_commandes", canalCommandes.load(), nullptr);
     }
     {
         juce::String bus, verrous;
@@ -2438,6 +2464,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         lireBus ("complexite_bus", complexiteBus);
         lireBus ("symetrie_bus", symetrieBus);
         canalLooper = juce::jlimit (1, 16, (int) state.getProperty ("canal_looper", 2));
+        canalCommandes = juce::jlimit (1, 16, (int) state.getProperty ("canal_commandes", 16));
     }
 
     // Energie et verrous par bus : renvoyes au fil audio par la file de commandes.
