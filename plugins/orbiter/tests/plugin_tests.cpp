@@ -574,7 +574,7 @@ int main()
             f.deleteFile();
             juce::FileOutputStream out (f);
             juce::PNGImageFormat().writeImageToStream (img, out);
-            verifier (a.disposition.load() == dsp.code || dsp.code == (0 | (2 << 4) | 256 | 512), "fenetres : la disposition est gardee");
+            verifier (a.disposition.load() == dsp.code, "fenetres : la disposition est gardee");
         }
 
         // 0.4 : roles, piano roll chromatique, tiroirs Vie et Grille

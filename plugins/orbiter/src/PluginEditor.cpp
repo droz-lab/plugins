@@ -2407,9 +2407,11 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
         for (int c = 0; c < (int) lignes.size(); ++c)
         {
             auto& l = *lignes[(size_t) c];
-            if (z.getHeight() < hl && c < processor.courbesVisibles.load())
-                l.setVisible (false); // plus de place : elle reste dans la fenetre du bas
-            l.setBounds (z.removeFromTop (hl).reduced (0, 3));
+            // plus de place : posee sous la fenetre, la boucle de debord de resized() la cache (et la rend ensuite)
+            if (z.getHeight() < hl)
+                l.setBounds (z.getX(), bas.getBottom() + 4, z.getWidth(), hl);
+            else
+                l.setBounds (z.removeFromTop (hl).reduced (0, 3));
         }
         return;
     }
