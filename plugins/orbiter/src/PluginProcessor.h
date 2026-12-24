@@ -367,6 +367,7 @@ private:
     // Des (demandes : bits groupe, bit 8 = grand)
     std::atomic<uint32_t> desDemandes { 0 };
     uint32_t compteurDes = 0;
+    uint32_t compteurGestes = 0; // 0.16 : fil de l'interface seulement
     void appliquerDes (uint32_t demandes);
 
     // Parametres

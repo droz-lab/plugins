@@ -984,7 +984,7 @@ void PluginProcessor::gesteDeveloppement (int geste)
         }
     };
     const auto decaler = [&] (const char* id, float d) { regler (id, valeur (id) + d); };
-    droz::courbes::Hasard h ((uint32_t) (graine.load() ^ (graine.load() >> 32)) + 104729u * ++compteurDes);
+    droz::courbes::Hasard h ((uint32_t) (graine.load() ^ (graine.load() >> 32)) + 104729u * ++compteurGestes); // le sien : compteurDes est au fil de travail
     const auto role = (gen::Role) juce::jlimit (0, gen::nbRoles - 1, (int) pRole->load());
     switch (geste)
     {

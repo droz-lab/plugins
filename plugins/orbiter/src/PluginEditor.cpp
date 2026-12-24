@@ -263,6 +263,16 @@ void VuePartie::mouseUp (const juce::MouseEvent&)
     }
     if (enEdition && ! attente && geste != Geste::aucun)
     {
+        // 0.16 : toucher une note avec l'outil Velocite sans la tirer ne valide rien (pas d'annulation vide)
+        const bool velociteInchangee = geste == Geste::velocite
+            && std::all_of (origines.begin(), origines.end(), [this] (const Origine& o) {
+                   return o.i < 0 || o.i >= (int) edition.size() || (int) edition[(size_t) o.i].force == o.force; });
+        if (velociteInchangee)
+        {
+            enEdition = false;
+            geste = Geste::aucun;
+            return;
+        }
         if (geste == Geste::gommer && edition.size() == avantEdition.size())
         {
             enEdition = false; // rien d'efface
@@ -2073,7 +2083,7 @@ void PluginEditor::timerCallback()
         // 0.16 : l'animation des dessins d'onglets (le temps reste petit : pas d'angle enorme, voir PIEGES)
         const double t = std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.001, 3600.0);
         for (auto* e : { &enteteBas, &enteteDroite })
-            if (e->isShowing())
+            if (e->isShowing() && e->getHeight() <= droz::ui::EnteteOnglets::hauteur) // replie a droite : pas de dessin
             {
                 e->temps = t;
                 e->repaint();
