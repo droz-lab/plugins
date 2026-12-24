@@ -19,6 +19,7 @@
 #include "Musiciens.h"
 #include "Preparer.h"
 #include <droz/conduite.h>
+#include <droz/facade.h>
 
 #include <atomic>
 #include <vector>
@@ -212,6 +213,7 @@ public:
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
     std::atomic<bool> generauxOuverts { true };
+    juce::String disposition; // 0.10 : fenetres du bas et de droite (droz::ui::Disposition), fil de l'interface
     std::atomic<bool> grilleSeule { false };
     std::atomic<uint32_t> lignesRepliees { 0 };
     /** 0.7.1 : la clave que tout le live suit (imposee par un Cosmogony, sinon celle d'un DS). Tout fil. */
@@ -243,6 +245,33 @@ public:
     /** Les gestes de developpement (0.8) : remplissent Preparer et arment la suite. Fil de l'interface.
         0 Varier, 1 Developper, 2 Contraster, 3 Depouiller. */
     void gesteDeveloppement (int geste);
+    // --- 0.10 : les generateurs (DS, Orbiter...) et leurs grands reglages, lus et changes dans les deux sens ---
+    struct GenerateurVu
+    {
+        uint64_t instance = 0;
+        droz::boson::Source source = droz::boson::Source::inconnue;
+        juce::String nom; // nom de la piste (ou du plugin)
+        std::vector<droz::boson::GrandReglage> grands;
+    };
+    /** Copie de ce que les generateurs publient (fil de l'interface). */
+    std::vector<GenerateurVu> generateurs() const;
+    /** Change un grand reglage d'un generateur (valeur 0-1, comme l'hote). Fil de l'interface. */
+    void reglerGenerateur (uint64_t instance, int numero, float valeur, const juce::String& quoi = {});
+    /** Relit les generateurs et relie style et clave dans les deux sens (minuterie, 4 fois par seconde ; public pour
+        les tests). */
+    void suivreGenerateurs();
+    /** Le style de Cosmogony en texte (nom du style du DS), vide pour « Aucun ». */
+    juce::String nomStyleCosmo (int index) const;
+
+    // --- 0.10 : journal des actions (ce que font Varier, Developper, Generer, Regenerer...). Fil de l'interface. ---
+    struct Action { int mesure = 0; juce::String texte; };
+    std::vector<Action> actions() const;
+    void noterAction (const juce::String& texte);
+    juce::StringArray textesPrepa() const;
+    juce::String differencesPrepa (const juce::StringArray& avant) const;
+    std::atomic<uint32_t> versionActions { 0 };
+    std::atomic<int> mesureVue { 1 };
+
     /** Raccourcis de preparation : 0 Apres le drop, 1 Breakdown, 2 Nouveau style. Fil de l'interface. */
     void raccourciPrepa (int r);
     /** Regle un reglage depuis l'interface (comme une souris : l'hote le voit). */
@@ -319,6 +348,21 @@ private:
     struct LigneEcrite { bool actif = false; uint64_t instance = 0; int numero = 0; float valeur = 0.0f; };
     std::array<LigneEcrite, cosmo::looper::nbPrises> lignesEcrites {};
     int mesureCourante = 1;
+    // 0.10 : generateurs (facade)
+    std::unique_ptr<droz::boson::LienFacade> facades = std::make_unique<droz::boson::LienFacade>();
+    std::unique_ptr<droz::boson::Facade> facadeLue = std::make_unique<droz::boson::Facade>();
+    mutable juce::CriticalSection verrouGenerateurs;
+    std::vector<GenerateurVu> vusGenerateurs;
+    static constexpr int premiereLigneGen = 192, nbLignesGen = 32; // lignes de Reglages ecrites par le fil de l'interface
+    struct LigneGen { uint64_t instance = 0; int numero = -1; uint32_t ms = 0; };
+    std::array<LigneGen, nbLignesGen> lignesGen {};
+    struct Suivi { uint64_t instance = 0; int style = -1, clave = -1; };
+    std::vector<Suivi> suivis;
+    int styleSuivi = -1, claveSuivie = -1, ticksGenerateurs = 0, basculesNotees = 0;
+    void ecrireGenerateur (uint64_t instance, int numero, float valeur);
+    void relier (droz::boson::Grand role, const char* idCosmo, std::vector<GenerateurVu>& vus);
+    mutable juce::CriticalSection verrouActions;
+    std::vector<Action> journalActions;
     static int64_t heureMs() noexcept
     {
         return (int64_t) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();

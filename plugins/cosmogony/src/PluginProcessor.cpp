@@ -331,6 +331,8 @@ void PluginProcessor::gesteDeveloppement (int geste)
     const auto jouee = [this] (const char* id) { return prepa.valeurJouee (idsPrepa.indexOf (id)); };
     const auto decaler = [&] (const char* id, float d) { reglerValeur (id, juce::jlimit (0.0f, 100.0f, jouee (id) + d)); };
     auto& r = juce::Random::getSystemRandom();
+    const auto avant = textesPrepa();
+    const int grilleAvant = prepa.grillePreparee.load();
     switch (geste)
     {
         case 0: // Varier : la meme idee, autrement (chaque piste refait sa phrase, la forme bouge un peu)
@@ -375,13 +377,62 @@ void PluginProcessor::gesteDeveloppement (int geste)
     }
     if (! dejaEnCours)
         prepa.armerUI();
+    static const char* noms[] = { "Varier", "Développer", "Contraster", "Dépouiller" };
+    juce::String t = juce::String::fromUTF8 (noms[juce::jlimit (0, 3, geste)]) + " · ";
+    juce::StringArray quoi;
+    if (geste == 0)
+        quoi.add (juce::String::fromUTF8 ("chaque piste refait sa phrase"));
+    const int gp = prepa.grillePreparee.load();
+    if (gp >= 0 && gp != grilleAvant)
+        quoi.add ("grille " + juce::String (gp + 1));
+    const auto d = differencesPrepa (avant);
+    if (d.isNotEmpty())
+        quoi.add (d);
+    t << (quoi.isEmpty() ? juce::String::fromUTF8 ("rien ne change") : quoi.joinIntoString (", "));
+    if (auto* q = apvts.getParameter ("prepa_quand"))
+        t << juce::String::fromUTF8 (" · tombe : ") << q->getCurrentValueAsText().toLowerCase();
+    noterAction (t);
+}
+
+juce::StringArray PluginProcessor::textesPrepa() const
+{
+    juce::StringArray t;
+    for (const auto& id : idsPrepa)
+        if (auto* p = apvts.getParameter (id))
+            t.add (p->getCurrentValueAsText());
+        else
+            t.add ({});
+    return t;
+}
+
+juce::String PluginProcessor::differencesPrepa (const juce::StringArray& avant) const
+{
+    const auto apres = textesPrepa();
+    juce::StringArray d;
+    for (int k = 0; k < idsPrepa.size() && k < avant.size(); ++k)
+        if (avant[k] != apres[k])
+            if (auto* p = apvts.getParameter (idsPrepa[k]))
+                d.add (p->getName (40).toLowerCase() + " " + avant[k] + juce::String::fromUTF8 (" → ") + apres[k]);
+    return d.joinIntoString (", ");
 }
 
 void PluginProcessor::raccourciPrepa (int r)
 {
     commencerPreparation();
+    const auto avant = textesPrepa();
     const auto jouee = [this] (const char* id) { return prepa.valeurJouee (idsPrepa.indexOf (id)); };
     const auto decaler = [&] (const char* id, float d) { reglerValeur (id, juce::jlimit (0.0f, 100.0f, jouee (id) + d)); };
+    struct Fin
+    {
+        std::function<void()> f;
+        ~Fin() { f(); }
+    } fin { [this, r, avant]
+    {
+        static const char* noms[] = { "Après le drop", "Breakdown", "Nouveau style" };
+        const auto d = differencesPrepa (avant);
+        noterAction (juce::String::fromUTF8 ("Raccourci ") + juce::String::fromUTF8 (noms[juce::jlimit (0, 2, r)]) + " · "
+                     + (d.isEmpty() ? juce::String::fromUTF8 ("rien ne change") : d));
+    } };
     switch (r)
     {
         case 0: // Apres le drop : plus de tout, hats en avant, tombe a l'impact
@@ -647,6 +698,11 @@ void PluginProcessor::timerCallback()
         ticksClave = 0;
         publierClave();
     }
+    if (++ticksGenerateurs >= 5) // 250 ms
+    {
+        ticksGenerateurs = 0;
+        suivreGenerateurs();
+    }
     if (++ticksMusiciens >= 4) // 200 ms
     {
         ticksMusiciens = 0;
@@ -800,7 +856,10 @@ int PluginProcessor::piloterPiste (int ligne, const juce::String& nom, const juc
         if (action == "regenerer")
         {
             if (oui)
+            {
                 live2.ordonner (v.instance, droz::boson::v2::Ordre::regenerer);
+                noterAction (juce::String::fromUTF8 ("Régénérer · ") + juce::String::fromUTF8 (v.id.nom) + juce::String::fromUTF8 (" refait sa phrase"));
+            }
         }
         else if (action == "coupe" || action == "solo" || action == "fige")
         {
@@ -1425,6 +1484,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const double fin = debut + n * dernierTempo / (60.0 * sampleRate);
     horloge = fin;
     mesureCourante = (int) std::floor (debut / juce::jmax (0.25, noiresParMesure) + 1.0e-9) + 1;
+    mesureVue.store (mesureCourante, std::memory_order_relaxed);
 
     // 2 bis. Preparer la suite (0.8) : les reglages preparables restent figes tant qu'on prepare, puis tout bascule au
     // moment choisi (cycle = fin de grille, mesure, impact du drop, ou mesure + fondu de 2 mesures).
@@ -1952,6 +2012,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("generaux_ouverts", generauxOuverts.load(), nullptr);
+    state.setProperty ("disposition", disposition, nullptr);
     state.setProperty ("grille_seule", grilleSeule.load(), nullptr);
     state.setProperty ("lignes_repliees", (int) lignesRepliees.load(), nullptr);
     state.setProperty ("lignes_vue", 7, nullptr); // 0.7.2 : 7 lignes (Batterie en 4e)
@@ -2086,7 +2147,7 @@ juce::ValueTree PluginProcessor::partieAnnulable (juce::ValueTree t)
 {
     if (! t.isValid())
         return t;
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main", "disposition" })
         t.removeProperty (id, nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES", "PREPARATIONS" })
         t.removeChild (t.getChildWithName (enfant), nullptr);
@@ -2140,7 +2201,7 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     if (! cible.isValid() || ! courant.isValid())
         return;
     // ce qu'annuler ne touche pas : repris de l'etat courant
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main", "disposition" })
         if (courant.hasProperty (id))
             cible.setProperty (id, courant.getProperty (id), nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES", "PREPARATIONS" })
@@ -2252,6 +2313,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (320, 2000, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     generauxOuverts = (bool) state.getProperty ("generaux_ouverts", true);
+    disposition = state.getProperty ("disposition", "").toString();
     grilleSeule = (bool) state.getProperty ("grille_seule", false);
     {
         auto l = (uint32_t) (int) state.getProperty ("lignes_repliees", 0);
@@ -2744,4 +2806,226 @@ void PluginProcessor::publierParties() noexcept
         partiesPubliees = t;
         live2.publierParties (t);
     }
+}
+
+//==============================================================================
+// 0.10 : les generateurs et leurs grands reglages (zone Facade), journal des actions
+
+std::vector<PluginProcessor::GenerateurVu> PluginProcessor::generateurs() const
+{
+    const juce::ScopedLock l (verrouGenerateurs);
+    return vusGenerateurs;
+}
+
+juce::String PluginProcessor::nomStyleCosmo (int index) const
+{
+    const auto noms = nomsStylesDS();
+    return index >= 1 && index <= noms.size() ? noms[index - 1] : juce::String();
+}
+
+void PluginProcessor::ecrireGenerateur (uint64_t inst, int numero, float valeur)
+{
+    // une ligne par (instance, reglage) : la meme est reprise, sinon la plus ancienne ; liberee 3 s plus tard
+    const uint32_t ms = juce::Time::getMillisecondCounter() + 1;
+    int choisie = -1;
+    for (int i = 0; i < nbLignesGen && choisie < 0; ++i)
+        if (lignesGen[(size_t) i].instance == inst && lignesGen[(size_t) i].numero == numero)
+            choisie = i;
+    for (int i = 0; i < nbLignesGen && choisie < 0; ++i)
+        if (lignesGen[(size_t) i].instance == 0)
+            choisie = i;
+    if (choisie < 0)
+    {
+        choisie = 0;
+        for (int i = 1; i < nbLignesGen; ++i)
+            if (lignesGen[(size_t) i].ms < lignesGen[(size_t) choisie].ms)
+                choisie = i;
+    }
+    lignesGen[(size_t) choisie] = { inst, numero, ms };
+    reglagesBoson->ecrire (premiereLigneGen + choisie, inst, numero, juce::jlimit (0.0f, 1.0f, valeur));
+}
+
+void PluginProcessor::reglerGenerateur (uint64_t inst, int numero, float valeur, const juce::String& quoi)
+{
+    ecrireGenerateur (inst, numero, valeur);
+    if (quoi.isNotEmpty())
+        noterAction (quoi);
+}
+
+namespace
+{
+juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
+bool estSuivre (const char* nom) noexcept
+{
+    return std::strncmp (nom, "Suit", 4) == 0 || std::strncmp (nom, "Suivre", 6) == 0 || std::strncmp (nom, "Aucun", 5) == 0;
+}
+/** Styles d'Orbiter (6, comme Compost live) et styles du DS : les noms qui ne sont pas les memes. */
+const char* aliasStyle (const juce::String& nom)
+{
+    static const char* paires[][2] = { { "Ambient", "Downtempo" }, { "Tech", "Techno" }, { "IDM", "Breakbeat" } };
+    for (const auto& p : paires)
+    {
+        if (nom.equalsIgnoreCase (p[0])) return p[1];
+        if (nom.equalsIgnoreCase (p[1])) return p[0];
+    }
+    return nullptr;
+}
+} // namespace
+
+void PluginProcessor::relier (droz::boson::Grand role, const char* idCosmo, std::vector<GenerateurVu>& vus)
+{
+    namespace b = droz::boson;
+    auto* prm = dynamic_cast<juce::AudioParameterChoice*> (apvts.getParameter (idCosmo));
+    if (prm == nullptr)
+        return;
+    const bool style = role == b::Grand::style;
+    int cur = prm->getIndex();
+    int& vu = style ? styleSuivi : claveSuivie;
+    const bool cosmoChange = vu >= 0 && cur != vu;
+    vu = cur;
+    // nom du choix c de Cosmogony -> choix du generateur (-1 : on ne touche pas)
+    const auto versGen = [&] (const b::GrandReglage& g, int c) -> int
+    {
+        if (c <= 0 || g.nbChoix == 0)
+            return -1;
+        const int actuel = b::choixDeValeur (g.valeur, g.nbChoix);
+        if (estSuivre (g.choix[actuel]))
+            return -1; // le generateur suit deja Cosmogony : il traduit lui-meme
+        int k = b::choixDuNom (g, prm->choices[c].toRawUTF8());
+        if (k < 0 && style)
+            if (const char* a = aliasStyle (prm->choices[c]))
+                k = b::choixDuNom (g, a);
+        return k;
+    };
+    // choix k du generateur -> choix de Cosmogony (-1 : rien)
+    const auto versCosmo = [&] (const b::GrandReglage& g, int k) -> int
+    {
+        if (k < 0 || k >= g.nbChoix || estSuivre (g.choix[k]))
+            return -1;
+        const auto nom = juce::String::fromUTF8 (g.choix[k]);
+        int c = prm->choices.indexOf (nom, true);
+        if (c < 0 && style)
+            if (const char* a = aliasStyle (nom))
+                c = prm->choices.indexOf (juce::String::fromUTF8 (a), true);
+        return c > 0 ? c : -1;
+    };
+    const auto pousser = [&] (uint64_t sauf)
+    {
+        for (auto& v : vus)
+        {
+            if (v.instance == sauf)
+                continue;
+            for (auto& g : v.grands)
+                if (g.role == role)
+                {
+                    const int t = versGen (g, cur);
+                    if (t >= 0 && t != b::choixDeValeur (g.valeur, g.nbChoix))
+                    {
+                        ecrireGenerateur (v.instance, g.numero, b::valeurDuChoix (t, g.nbChoix));
+                        g.valeur = b::valeurDuChoix (t, g.nbChoix);
+                    }
+                }
+        }
+    };
+    if (cosmoChange)
+        pousser (0);
+    for (auto& v : vus)
+        for (const auto& g : v.grands)
+        {
+            if (g.role != role || g.nbChoix == 0)
+                continue;
+            auto it = std::find_if (suivis.begin(), suivis.end(), [&] (const Suivi& s) { return s.instance == v.instance; });
+            if (it == suivis.end())
+                it = suivis.insert (suivis.end(), Suivi { v.instance });
+            int& s = style ? it->style : it->clave;
+            const int k = b::choixDeValeur (g.valeur, g.nbChoix);
+            if (s < 0 || cosmoChange)
+            {
+                // nouveau venu : il prend le choix de Cosmogony s'il en a un
+                s = k;
+                if (! cosmoChange && cur > 0)
+                {
+                    const int t = versGen (g, cur);
+                    if (t >= 0 && t != k)
+                    {
+                        ecrireGenerateur (v.instance, g.numero, b::valeurDuChoix (t, g.nbChoix));
+                        s = t;
+                    }
+                }
+                continue;
+            }
+            if (k == s)
+                continue;
+            s = k; // change dans le generateur : Cosmogony suit, puis les autres
+            const int c = versCosmo (g, k);
+            if (c <= 0 || c == cur || (! style && cur == 0))
+                continue; // clave : « Suivre le DS » reste tel quel (le DS mene deja)
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 ((float) c));
+            prm->endChangeGesture();
+            cur = c;
+            vu = c;
+            noterAction ((style ? fr ("Style : ") : fr ("Clave : ")) + prm->choices[c] + fr (" (changé dans ") + v.nom + ")");
+            pousser (v.instance);
+        }
+}
+
+void PluginProcessor::suivreGenerateurs()
+{
+    namespace b = droz::boson;
+    const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+    std::vector<GenerateurVu> vus;
+    for (int i = 0; i < b::maxFacades; ++i)
+    {
+        if (! facades->lire (i, *facadeLue, ms) || facadeLue->source == b::Source::cosmogony)
+            continue;
+        GenerateurVu v;
+        v.instance = facadeLue->instance;
+        v.source = facadeLue->source;
+        v.nom = juce::String::fromUTF8 (facadeLue->nom);
+        for (int k = 0; k < facadeLue->nbGrands; ++k)
+            v.grands.push_back (facadeLue->grands[(size_t) k]);
+        vus.push_back (std::move (v));
+    }
+    suivis.erase (std::remove_if (suivis.begin(), suivis.end(), [&] (const Suivi& s)
+    {
+        return std::none_of (vus.begin(), vus.end(), [&] (const GenerateurVu& v) { return v.instance == s.instance; });
+    }), suivis.end());
+    relier (b::Grand::style, "style_general", vus);
+    relier (b::Grand::clave, "clave_morceau", vus);
+    // lignes ecrites il y a plus de 3 s : liberees (un generateur rouvert ne les rejoue pas)
+    const uint32_t m = (uint32_t) ms;
+    for (int i = 0; i < nbLignesGen; ++i)
+        if (lignesGen[(size_t) i].instance != 0 && m - lignesGen[(size_t) i].ms > 3000)
+        {
+            reglagesBoson->ecrire (premiereLigneGen + i, 0, 0, 0.0f);
+            lignesGen[(size_t) i] = {};
+        }
+    // la suite preparee vient de tomber : une ligne au journal
+    const int bv = basculesVues.load();
+    if (bv != basculesNotees)
+    {
+        if (basculesNotees >= 0 && bv > basculesNotees)
+            noterAction (fr ("La suite préparée tombe"));
+        basculesNotees = bv;
+    }
+    const juce::ScopedLock l (verrouGenerateurs);
+    vusGenerateurs = std::move (vus);
+}
+
+std::vector<PluginProcessor::Action> PluginProcessor::actions() const
+{
+    const juce::ScopedLock l (verrouActions);
+    return journalActions;
+}
+
+void PluginProcessor::noterAction (const juce::String& texte)
+{
+    {
+        const juce::ScopedLock l (verrouActions);
+        journalActions.push_back ({ mesureVue.load(), texte });
+        if (journalActions.size() > 300)
+            journalActions.erase (journalActions.begin(), journalActions.begin() + 50);
+    }
+    versionActions.fetch_add (1);
 }

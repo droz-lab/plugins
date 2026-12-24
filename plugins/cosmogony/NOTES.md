@@ -180,3 +180,11 @@
 - OSC : partie/suivante (partie/nom renomme tout de suite, elle attend), grille, piste/coupe, solo, fige, regenerer par nom de piste ou par ligne. Le pilotage passe par le fil de l'interface, comme le panneau Pistes.
 - Constat : avant Orbiter 0.13 et le Drum Sequencer 0.26, aucun generateur ne lisait le panneau Pistes (M, S, F, R sans effet).
 - Reste : valeurs propres (V) et rangs, a lire par les generateurs.
+
+## 2026-12-24 : 0.10.0, fenetres a onglets, generateurs, journal des actions (retours Zomban du 24/12)
+- Depend de #332 (panneaux.h, fil DS) et #333 (facade.h : zone DrozBosonFacade1, Mappeur::declarerGrands / nommer).
+- Ecriture vers les generateurs : lignes Reglages 192 a 223 (fil de l'interface), une par (instance, reglage), liberees 3 s apres (sinon un generateur rouvert les rejouerait). Le looper garde 0-127, Preparer 224-247.
+- Lien style/clave : suivreGenerateurs() toutes les 250 ms (minuterie). Un etat « vu » par generateur evite le ping-pong ; un nouveau venu prend le style de Cosmogony s'il en a un.
+- « Replier a gauche » (Zomban) : lu comme « tout peut se replier » (chevron de chaque fenetre) ; a confirmer.
+- Le DS et Orbiter doivent appeler declarerGrands / nommer (fils DS et Orbiter prevenus) ; avant ca, le menu Generateurs est vide.
+- Relecture du diff par un second agent : voir la PR.

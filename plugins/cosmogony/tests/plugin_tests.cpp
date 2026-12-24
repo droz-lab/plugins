@@ -2,6 +2,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "LienCompost.h"
+#include <droz/mappeur.h>
+#include <thread>
 
 #include <cstdio>
 #include <cstdlib>
@@ -28,6 +30,34 @@ void blocs (PluginProcessor& p, int n, juce::MidiBuffer* midi = nullptr)
     }
 }
 } // namespace
+
+/** 0.10 : un faux generateur (comme le DS) qui publie son style par la facade. */
+struct FauxGenerateur final : public juce::AudioProcessor
+{
+    FauxGenerateur()
+    {
+        addParameter (style = new juce::AudioParameterChoice (juce::ParameterID { "style", 1 }, "Style", juce::StringArray { "House", "Techno", "Drill UK" }, 0));
+        addParameter (energie = new juce::AudioParameterFloat (juce::ParameterID { "energie", 1 }, "Energie", 0.0f, 100.0f, 50.0f));
+    }
+    juce::AudioParameterChoice* style = nullptr;
+    juce::AudioParameterFloat* energie = nullptr;
+    const juce::String getName() const override { return "Faux"; }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
 
 int main()
 {
@@ -476,6 +506,48 @@ int main()
         c->setValueNotifyingHost (c->convertTo0to1 (0.0f));
         blocs (p, 2);
     }
+    { // 0.10 (Zomban, 24/12) : style lu et change dans les deux sens, journal des actions
+        PluginProcessor p;
+        p.prepareToPlay (48000.0, 512);
+        FauxGenerateur gen;
+        droz::boson::Mappeur m (gen, droz::boson::Source::drumSequencer, "Drum Sequencer");
+        m.declarerGrands ({ { "style", droz::boson::Grand::style }, { "energie", droz::boson::Grand::energie }, { "inconnu", droz::boson::Grand::vie } });
+        m.nommer ("Batterie");
+        p.suivreGenerateurs();
+        const auto gs = p.generateurs();
+        const auto it = std::find_if (gs.begin(), gs.end(), [&] (const auto& g) { return g.instance == m.instance(); });
+        verifier (it != gs.end() && it->nom == "Batterie" && it->grands.size() == 2 && it->grands[0].nbChoix == 3
+                  && juce::String (it->grands[0].choix[1]) == "Techno", "facade : le generateur, ses 2 grands reglages et les choix du style");
+        const int techno = PluginProcessor::nomsStylesDS().indexOf ("Techno") + 1;
+        p.reglerValeur ("style_general", (float) techno);
+        p.suivreGenerateurs();
+        m.traiter();
+        verifier (gen.style->getIndex() == 1, "facade : un style choisi dans Cosmogony passe au generateur");
+        std::this_thread::sleep_for (std::chrono::milliseconds (300));
+        m.traiter(); // le generateur republie
+        p.suivreGenerateurs(); // rien ne bouge : pas de ping-pong
+        gen.style->beginChangeGesture();
+        *gen.style = 0; // House, change dans le generateur
+        gen.style->endChangeGesture();
+        std::this_thread::sleep_for (std::chrono::milliseconds (300));
+        m.traiter();
+        p.suivreGenerateurs();
+        const int house = PluginProcessor::nomsStylesDS().indexOf ("House") + 1;
+        const int sg = juce::roundToInt (p.apvts.getRawParameterValue ("style_general")->load());
+        verifier (sg == house, "facade : un style change dans le generateur passe dans Cosmogony");
+        const auto as = p.actions();
+        verifier (! as.empty() && as.back().texte.contains ("House") && as.back().texte.contains ("Batterie"), "journal des actions : le style venu de la Batterie");
+        const auto e = it->grands[1];
+        p.reglerGenerateur (m.instance(), e.numero, 0.8f, "Energie de la Batterie");
+        m.traiter();
+        verifier (std::abs (gen.energie->get() - 80.0f) < 0.5f, "facade : Cosmogony regle un grand reglage du generateur");
+        p.gesteDeveloppement (1);
+        const auto as2 = p.actions();
+        verifier (! as2.empty() && as2.back().texte.startsWith (juce::String::fromUTF8 ("Développer")) && as2.back().texte.contains (juce::String::fromUTF8 ("→")),
+                  "journal des actions : Developper dit ce qu'il change");
+        p.releaseResources();
+    }
+
     { // 0.8 (Zomban, 22/12) : Preparer la suite. Ce qu'on touche ne joue pas, puis tout bascule d'un bloc.
         auto* prep = p.apvts.getParameter ("preparer");
         auto* dens = p.apvts.getParameter ("densite");
@@ -836,6 +908,24 @@ int main()
         }
         ed2.reset();
         p.generauxOuverts = true;
+        { // 0.10 : fenetres au choix. Preparer a droite, la Main en bas ; puis tout replie ; garde dans l'etat
+            p.disposition = "b=1;d=2;rb=0;rd=0";
+            std::unique_ptr<juce::AudioProcessorEditor> ed3 (p.createEditor());
+            capturer (*ed3, "cosmogony-0.10-preparer-droite.png");
+            ed3.reset();
+            p.disposition = "b=0;d=1;rb=1;rd=1";
+            ed3.reset (p.createEditor());
+            capturer (*ed3, "cosmogony-0.10-replie.png");
+            ed3.reset();
+            juce::MemoryBlock etat;
+            p.getStateInformation (etat);
+            p.disposition = {};
+            p.setStateInformation (etat.getData(), (int) etat.getSize());
+            verifier (p.disposition == "b=0;d=1;rb=1;rd=1", "fenetres : la disposition est gardee dans l'etat");
+            p.disposition = "b=0;d=1;rb=0;rd=0";
+            ed3.reset (p.createEditor());
+            capturer (*ed3, "cosmogony-0.10.png");
+        }
     }
 
     std::printf ("%s\n", echecs == 0 ? "cosmogony plugin : tout passe" : "cosmogony plugin : ECHEC");

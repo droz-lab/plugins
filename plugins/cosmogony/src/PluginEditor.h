@@ -9,6 +9,7 @@
 #include <droz/pistes.h>
 #include <droz/scenes.h>
 #include <droz/ui.h>
+#include <droz/panneaux.h>
 
 #include "LienCompost.h"
 
@@ -163,9 +164,10 @@ public:
 
 private:
     PluginProcessor& processor;
-    Bouton vueDeroule, vueTout, copier, vider, fermerB;
+    Bouton vueDeroule, vueTout, vueActions, copier, vider, fermerB;
     juce::TextEditor liste;
     bool toutVoir = false; // faux : le deroule (sommaire par partie) ; vrai : le journal brut
+    bool actionsVoir = false; // 0.10 : ce que chaque geste a fait
 };
 
 /** Les pistes du live (Boson v2, jusqu'a 32 generateurs, au-dela des 8 bus). Une ligne par piste : nom de la piste,
@@ -186,6 +188,7 @@ public:
     int rafraichir (uint64_t maintenantMs);
     int nombre() const noexcept { return nb; }
     std::function<void()> fermer;
+    std::function<void (const juce::String&)> action; // 0.10 : une ligne au journal des actions
     /** 0.7 : tous les plugins Droz relies (ancien « Qui ecoute »), avec piste et version, en bas du panneau. */
     juce::StringArray relies;
     // pour les tests
@@ -504,6 +507,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> preparerA, garderA;
     std::vector<Pastille> pastilles;
     juce::String signature;
+    bool etroit() const noexcept;
     juce::Rectangle<int> zonePastilles() const;
     void menuRaccourcis();
 };
@@ -588,10 +592,18 @@ private:
     // 0.8 : Idees, gestes, Avant, Qui mene, Preparer (onglets du bas : Preparer / Bus / Looper)
     Bouton garderIdeeB, varierB, developperB, contrasterB, depouillerB;
     cosmoui::VignettesAvant avantV { processor };
-    Bouton ongletPrepB, ongletBusB, ongletLooperB;
-    int ongletBas = 0;
+    // 0.10 : fenetres du bas et de droite, pages au choix, repliables
+    static constexpr int pageIdees = 0, pageMain = 1, pagePreparer = 2, pageBus = 3, pageLooper = 4, nbPages = 5;
+    droz::ui::Disposition dispo;
+    droz::ui::EnteteOnglets enteteBas { false }, enteteDroite { true };
+    juce::Rectangle<int> legIntensite, legPhase, legQuiMene;
+    void appliquerDisposition();
+    juce::Rectangle<int> zoneDroite() const;
+    juce::Rectangle<int> zonePage (int page) const;
+    Bouton generateursB; // 0.10 : grands reglages des generateurs
+    void menuGenerateurs();
     int tickRangs = 0;
-    void choisirOnglet (int o);
+    uint32_t versionActionsVue = 0;
     juce::Rectangle<int> zoneIdees() const;
     juce::Rectangle<int> zoneGestes() const;
     juce::Rectangle<int> zoneMain() const;

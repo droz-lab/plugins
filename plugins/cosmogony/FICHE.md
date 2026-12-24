@@ -263,6 +263,13 @@ Ecran de haut en bas : Socle (parametres generaux), Idees (16 cartes = scene + g
 
 Limite connue : un potard d'un autre plugin bouge pendant la capture revient a sa valeur de depart au relache, puis prend la valeur preparee a la bascule. Les plugins non recompiles avec le nouveau Mappeur (PR 315) ne sont pas captes.
 
+### Fenetres, generateurs, journal des actions (0.10, Zomban 24/12)
+- Deux fenetres a onglets : en bas et a droite. Chacune montre la page choisie (Idees, La main, Preparer la suite, Bus, Looper) ; une page choisie d'un cote quitte l'autre ; chaque fenetre se replie (chevron). Disposition gardee dans l'etat (« disposition »). Par defaut : Idees en bas, La main a droite. Piece commune droz/panneaux.h (fil DS).
+- Idees devient un onglet (16 cartes : 2 rangees en bas, 2 colonnes a droite). Les gestes (Varier, Developper, Contraster, Depouiller, Avant) restent au-dessus de la grille.
+- Generateurs (Socle, « Generateurs ▾ ») : les grands reglages que chaque generateur publie (zone Facade, PR commune 333) : style, clave, energie, vie, role… Un menu par generateur (nom de sa piste) pour les changer d'ici.
+- Style et clave relies dans les deux sens : le style choisi dans Cosmogony passe aux generateurs (par le nom du choix ; Ambient = Downtempo, Tech = Techno, IDM = Breakbeat) ; un style change dans un generateur passe dans Cosmogony puis aux autres. Un generateur sur « Suit Cosmogony » n'est pas touche. Clave : sur « Suivre le DS », Cosmogony ne change pas (le DS mene) ; sur un modele impose, un changement dans le DS devient la clave du morceau.
+- Journal, vue « Actions » : ce que fait chaque geste (Varier, Developper, Contraster, Depouiller, raccourcis : les reglages qui changent, avant → apres, et quand ca tombe), Generer, Choisir, Regenerer une piste, un style venu d'un generateur, la suite preparee qui tombe.
+
 ## Cas limites
 
 - Musiciens silencieux ou Oreille fermee : plus de proposition, mix subtil revient a 0, la voie disparait au bout de 2 s.
