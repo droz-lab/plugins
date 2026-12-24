@@ -19,12 +19,13 @@ target_link_libraries(droz_ui INTERFACE droz_ui_polices)
 # Planche de tous les controles, pour regler l'habillage sans ouvrir de DAW :
 #   cmake -S . -B build -DDROZ_PLANCHE=ON && cmake --build build --target droz_ui_planche
 #   xvfb-run -a build/.../droz_ui_planche docs/habillage.png     (xvfb-run : Linux seulement)
+#   xvfb-run -a build/.../droz_ui_planche docs/habillage-serie.png --serie   (controles de la serie du live)
 option(DROZ_PLANCHE "Compiler la planche de l'habillage (droz_ui_planche)" OFF)
 if(DROZ_PLANCHE)
   juce_add_console_app(droz_ui_planche PRODUCT_NAME "droz_ui_planche")
   target_sources(droz_ui_planche PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/planche/planche.cpp")
   target_compile_definitions(droz_ui_planche PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-  target_link_libraries(droz_ui_planche PRIVATE droz::ui juce::juce_gui_basics
+  target_link_libraries(droz_ui_planche PRIVATE droz::ui juce::juce_gui_basics juce::juce_audio_processors
     PUBLIC juce::juce_recommended_config_flags)
   set_target_properties(droz_ui_planche PROPERTIES FOLDER "libs")
 endif()
