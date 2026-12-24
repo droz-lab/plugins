@@ -190,3 +190,4 @@
 - Relecture du diff par un second agent : voir la PR.
 - 0.10.0 : logos communs Droz (droz/icones.h) : de devant Générer, bibliothèque devant Choisir (demande Zomban 24/12 : mêmes logos dans tous les VST).
 - 0.10.0 : placement des fenetres = regle commune DS/Cosmogony/Orbiter (Zomban 24/12) : bas pleine largeur, droite jusqu'a 8 px au-dessus du bas ; repliees 24 px en bas, 28 px a droite.
+- 0.10.0 (24/12 suite) : Choisir/Generer/mesures/7e/surprise a gauche de la ligne du haut (comme le DS) ; Quantification = menu dans les parametres generaux ; icones des menus (live, pistes, journal, aide) et pages animees des onglets via droz/icones.h (PR commune icones des menus).

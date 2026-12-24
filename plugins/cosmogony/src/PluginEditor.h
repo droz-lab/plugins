@@ -28,7 +28,7 @@ class Bouton : public juce::TextButton
 public:
     void paintButton (juce::Graphics&, bool over, bool down) override;
     /** Bouton a icone (sans texte) : fleches Defaire / Refaire, engrenage, grille seule. */
-    enum class Icone { aucune, defaire, refaire, engrenage, agrandir, reduire, clavier, de, bibliotheque, flocon };
+    enum class Icone { aucune, defaire, refaire, engrenage, agrandir, reduire, clavier, de, bibliotheque, flocon, aide, journal, live, pistes };
     /** 0.10 : icones communes (droz/icones.h) devant le texte : de = hasard, bibliotheque = choisir, flocon = geler. */
     Icone icone = Icone::aucune;
     /** 0.7 : clic droit (ou Ctrl+clic) = un menu a part, sans basculer le bouton. */

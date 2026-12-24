@@ -85,7 +85,8 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
     g.drawRoundedRectangle (r, metrics::corner, on ? 1.2f : 1.0f);
     const auto col = ! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff));
     g.setColour (col);
-    if (icone == Icone::de || icone == Icone::bibliotheque || icone == Icone::flocon)
+    if (icone == Icone::de || icone == Icone::bibliotheque || icone == Icone::flocon || icone == Icone::aide
+        || icone == Icone::journal || icone == Icone::live || icone == Icone::pistes)
     {
         // icone commune devant le texte, en orange au survol pour ce qui tire au hasard ou ouvre la bibliotheque
         const auto texte = droz::ui::upper (getButtonText());
@@ -94,11 +95,19 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
         const float lt = texte.isEmpty() ? 0.0f : (float) juce::GlyphArrangement::getStringWidthInt (police, texte);
         const float x0 = juce::jmax (r.getX() + 4.0f, r.getCentreX() - (t + (texte.isEmpty() ? 0.0f : 5.0f + lt)) * 0.5f);
         const juce::Rectangle<float> place (x0, r.getCentreY() - t * 0.5f, t, t);
-        const auto couleurIcone = (over && actif && icone != Icone::flocon) ? colours::accent
+        const auto couleurIcone = (over && actif && (icone == Icone::de || icone == Icone::bibliotheque)) ? colours::accent
                                 : (icone == Icone::flocon && on ? colours::accent : col);
-        if (icone == Icone::de) droz::ui::dessinerDe (g, place, couleurIcone);
-        else if (icone == Icone::bibliotheque) droz::ui::dessinerBibliotheque (g, place, couleurIcone);
-        else droz::ui::dessinerFlocon (g, place, couleurIcone);
+        switch (icone)
+        {
+            case Icone::de: droz::ui::dessinerDe (g, place, couleurIcone); break;
+            case Icone::bibliotheque: droz::ui::dessinerBibliotheque (g, place, couleurIcone); break;
+            case Icone::flocon: droz::ui::dessinerFlocon (g, place, couleurIcone); break;
+            case Icone::aide: droz::ui::dessinerAide (g, place, couleurIcone); break;
+            case Icone::journal: droz::ui::dessinerJournal (g, place, couleurIcone); break;
+            case Icone::live: droz::ui::dessinerLive (g, place, couleurIcone); break;
+            case Icone::pistes: droz::ui::dessinerPistes (g, place, couleurIcone); break;
+            default: break;
+        }
         if (texte.isNotEmpty())
         {
             g.setColour (col);
@@ -173,7 +182,8 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
             }
             break;
         }
-        case Icone::aucune: case Icone::de: case Icone::bibliotheque: case Icone::flocon: break;
+        case Icone::aucune: case Icone::de: case Icone::bibliotheque: case Icone::flocon:
+        case Icone::aide: case Icone::journal: case Icone::live: case Icone::pistes: break;
     }
 }
 
@@ -2963,10 +2973,12 @@ Contenu::Contenu (PluginProcessor& p)
     curseurBoson = bosonUI.teteActuelle();
     addAndMakeVisible (voyant);
     journalB.setButtonText ("Journal");
+    journalB.icone = Bouton::Icone::journal; // icones des menus (24/12), comme dans Biocycles
     journalB.setTooltip (fr ("Le journal complet du live, à copier pour refaire le morceau."));
     journalB.onClick = [this] { panneauJournal.rafraichir(); panneauJournal.setVisible (! panneauJournal.isVisible()); panneauJournal.toFront (false); };
     ajouter (journalB);
     pistesB.setButtonText (fr ("Pistes"));
+    pistesB.icone = Bouton::Icone::pistes;
     pistesB.setTooltip (fr ("Tout ce qui est relié à Cosmogony (ancien « Qui écoute », en bas du panneau) et les pistes du live (Boson v2) : jusqu'à 32 générateurs, chacun avec son énergie, sa densité, sa complexité, "
                             "sa symétrie, et coupe, solo, figer, régénérer. Au-delà des 8 bus."));
     pistesB.onClick = [this] {
@@ -2979,7 +2991,8 @@ Contenu::Contenu (PluginProcessor& p)
     annulerToutB.appuiLong = [this] { menuHistorique(); };
     annulerToutB.clicDroit = [this] { menuHistorique(); };
     refaireB.icone = Bouton::Icone::refaire;
-    aideB.setButtonText ("?");
+    aideB.setButtonText ({});
+    aideB.icone = Bouton::Icone::aide;
     aideB.setTooltip (fr ("Aide : présente chaque zone de Cosmogony, une par une, et les raccourcis clavier (touche ?)."));
     aideB.onClick = [this] { montrerAide(); };
     ajouter (aideB);
@@ -3000,6 +3013,7 @@ Contenu::Contenu (PluginProcessor& p)
     refaireB.setTooltip (fr ("Refaire (Ctrl+Maj+Z ou Ctrl+Y)."));
     refaireB.onClick = [this] { if (processor.refaire()) repaint(); };
     ajouter (refaireB);
+    liveB.icone = Bouton::Icone::live;
     liveB.setTooltip (fr ("Le dossier de live, commun à tous les plugins Droz : Cosmogony y range ses Galaxies et le journal. "
                           "Enregistrer, ouvrir un autre live, en créer un, l'enregistrer sous un autre nom (« Live du 9 juin »)."));
     liveB.onClick = [this] { menuLive(); };
@@ -3638,6 +3652,15 @@ Contenu::Contenu (PluginProcessor& p)
         dispo.bas = pageIdees;
         dispo.droite = pageMain;
         dispo.lire (processor.disposition(), nbPages);
+        // 24/12 (Zomban) : un petit dessin anime devant chaque onglet, comme les tiroirs de Biocycles
+        for (auto* e : { &enteteBas, &enteteDroite })
+            e->dessinerIcone = [] (juce::Graphics& g, juce::Rectangle<float> z, int page, juce::Colour encre, double t)
+            {
+                static const droz::ui::Page dessins[] = { droz::ui::Page::idees, droz::ui::Page::main, droz::ui::Page::preparer,
+                                                          droz::ui::Page::bus, droz::ui::Page::looper };
+                if (page >= 0 && page < (int) std::size (dessins))
+                    droz::ui::dessinerPage (g, z, dessins[page], encre, t);
+            };
         enteteBas.onChoix = [this] (int p) { dispo.choisir (false, p); dispo.replier (false, false); appliquerDisposition(); };
         enteteDroite.onChoix = [this] (int p) { dispo.choisir (true, p); dispo.replier (true, false); appliquerDisposition(); };
         enteteBas.onReplie = [this] (bool r) { dispo.replier (false, r); appliquerDisposition(); };
@@ -3925,6 +3948,12 @@ void Contenu::reglerBus (int quoi, float valeur)
 
 void Contenu::timerCallback()
 {
+    if (! grilleSeule)
+        for (auto* e : { &enteteBas, &enteteDroite })
+        {
+            e->temps += 1.0 / 20.0; // la minuterie tourne a 20 Hz
+            e->repaint();
+        }
     if (processor.versionGalaxies.load() != versionGalaxiesVue)
         remplirGalaxies();
     {
