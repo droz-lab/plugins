@@ -24,6 +24,26 @@ inline const juce::Colour dim { 0xff8e979f };        // libelles, texte secondai
 inline const juce::Colour accent { 0xffff5b1f };     // orange du site : la seule couleur vive
 inline const juce::Colour ok { 0xff9ccf63 };         // vert d'etat : "c'est en place" (installe, a jour). Un trait, un texte, jamais en fond
 
+// La serie du live (24/12, Zomban : « ne met pas tout en orange, on a fait des changements de couleurs car c'etait
+// necessaire »). Chaque couleur a un sens, le meme dans tous les plugins : docs/HABILLAGE.md.
+inline const juce::Colour variation { 0xff3fc1d9 };   // cyan : ce qui varie, ornemente, ou vient d'ailleurs (valeur entendue)
+inline const juce::Colour evolution { 0xffffa43a };   // ambre : ce qui change avec le temps (vie, evolution, arc)
+inline const juce::Colour fill { 0xffb07cf2 };        // violet : fills et ruptures
+inline const juce::Colour hauteur { 0xff9be7c4 };     // vert d'eau : hauteurs, pitch, courbes
+inline const juce::Colour enregistre { 0xfff2262e };  // rouge : une prise s'enregistre, ou une erreur. Rien d'autre
+inline const juce::Colour surAccent { 0xff111111 };   // texte ou dessin pose sur un fond de couleur vive
+
+/** Couleurs que l'on donne a une memoire (menu Couleur), dans le meme ordre partout. */
+inline constexpr int nbCouleursMemoire = 8;
+inline juce::Colour memoire (int i)
+{
+    static const juce::Colour c[nbCouleursMemoire] = {
+        juce::Colour (0xfff2262e), juce::Colour (0xffff7a1a), juce::Colour (0xfff2c94c), juce::Colour (0xffb08560),
+        juce::Colour (0xff62b57a), juce::Colour (0xff4fa3d9), juce::Colour (0xff8c93e0), juce::Colour (0xffb48cf2),
+    };
+    return c[((i % nbCouleursMemoire) + nbCouleursMemoire) % nbCouleursMemoire];
+}
+
 // Couleurs de pistes : seulement pour distinguer plusieurs courbes ou pistes superposees dans un meme visuel
 // (ex. les 8 courbes de Courbes). Jamais en fond, jamais en decoration. La piste 1 est l'orange du site ;
 // les autres sont de meme clarte, pour rester lisibles sur `panel` sans voler la vedette a l'orange.
@@ -250,9 +270,48 @@ private:
     juce::String texte;
 };
 
+/** Le point lumineux (24/12, choix de Zomban) : la poignee des curseurs et des pads XY. */
+inline void dessinerPoint (juce::Graphics& g, juce::Point<float> centre, juce::Colour couleur, float alpha = 1.0f, bool vif = false, float diametre = 12.0f)
+{
+    const float halo = diametre * (vif ? 1.65f : 1.35f);
+    g.setColour (couleur.withMultipliedAlpha ((vif ? 0.35f : 0.25f) * alpha));
+    g.fillEllipse (juce::Rectangle<float> (halo, halo).withCentre (centre));
+    g.setColour (couleur.withMultipliedAlpha (alpha));
+    g.fillEllipse (juce::Rectangle<float> (diametre, diametre).withCentre (centre));
+}
+
+/** Piste arrondie, valeur dans la couleur du reglage, point lumineux. position : 0..1 (vertical : 0 en bas). */
+inline void dessinerCurseur (juce::Graphics& g, juce::Rectangle<float> zone, float position, juce::Colour couleur, bool actif = true, bool vif = false,
+                             bool vertical = false)
+{
+    const float a = actif ? 1.0f : 0.35f, p = juce::jlimit (0.0f, 1.0f, position);
+    constexpr float e = 4.0f, marge = 8.0f; // la marge laisse la place du halo aux deux bouts
+    const auto r = vertical ? zone.reduced (0.0f, marge) : zone.reduced (marge, 0.0f);
+    const float x = vertical ? r.getCentreX() : r.getX() + p * r.getWidth();
+    const float y = vertical ? r.getBottom() - p * r.getHeight() : r.getCentreY();
+    const auto piste = vertical ? r.withSizeKeepingCentre (e, r.getHeight()) : r.withSizeKeepingCentre (r.getWidth(), e);
+    g.setColour (colours::line.withMultipliedAlpha (a));
+    g.fillRoundedRectangle (piste, e * 0.5f);
+    g.setColour (couleur.withMultipliedAlpha (a));
+    g.fillRoundedRectangle (vertical ? piste.withTop (y) : piste.withRight (x), e * 0.5f);
+    dessinerPoint (g, { x, y }, couleur, a, vif);
+}
+
+/** La couleur d'un juce::Slider dessine en style « point ». Sans elle : LookAndFeel::couleurCurseurs. */
+inline void colorerCurseur (juce::Slider& s, juce::Colour c)
+{
+    s.getProperties().set ("drozCouleur", (int) c.getARGB());
+    s.repaint();
+}
+
 class LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
+    /** 24/12 : la serie du live (Cosmogony, Drum Sequencer, Orbiter, Biocycles, Oreille et les suivants) met des points
+        lumineux sur tous ses curseurs. Les autres plugins gardent le trait blanc tant qu'ils ne l'allument pas. */
+    bool curseursPoint = false;
+    juce::Colour couleurCurseurs { colours::accent };
+
     LookAndFeel()
     {
         using namespace juce;
@@ -316,6 +375,17 @@ public:
     }
 
     // Curseur droit : piste fine, valeur en orange, poignee = un trait blanc.
+    /** droz::ui::Curseur dit par « drozGauche » la place de son dessin : sa course commence apres, avec la marge du halo. */
+    juce::Slider::SliderLayout getSliderLayout (juce::Slider& s) override
+    {
+        const auto& props = s.getProperties();
+        if (! props.contains ("drozGauche"))
+            return LookAndFeel_V4::getSliderLayout (s);
+        juce::Slider::SliderLayout l;
+        l.sliderBounds = s.getLocalBounds().withTrimmedLeft ((int) props["drozGauche"]).reduced (8, 0);
+        return l;
+    }
+
     void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos, float minSliderPos,
                            float maxSliderPos, juce::Slider::SliderStyle style, juce::Slider& slider) override
     {
@@ -323,6 +393,17 @@ public:
         if (! horizontal && style != juce::Slider::LinearVertical)
         {
             juce::LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, sliderPos, minSliderPos, maxSliderPos, style, slider);
+            return;
+        }
+
+        if (curseursPoint)
+        {
+            const auto& props = slider.getProperties();
+            const auto c = props.contains ("drozCouleur") ? juce::Colour ((juce::uint32) (int) props["drozCouleur"]) : couleurCurseurs;
+            const float pos = (float) slider.valueToProportionOfLength (slider.getValue());
+            // la piste occupe la course du curseur, avec la marge du halo : le point reste sous la souris
+            const auto zone = juce::Rectangle<int> (x, y, width, height).toFloat().expanded (horizontal ? 8.0f : 0.0f, horizontal ? 0.0f : 8.0f);
+            dessinerCurseur (g, zone, pos, c, slider.isEnabled(), slider.isMouseOverOrDragging(), ! horizontal);
             return;
         }
 

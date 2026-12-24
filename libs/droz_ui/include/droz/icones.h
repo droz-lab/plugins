@@ -264,9 +264,65 @@ inline void dessinerAnnuler (juce::Graphics& g, juce::Rectangle<float> r, juce::
 inline void dessinerRetablir (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c) { dessinerAnnuler (g, r, c, true); }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// 24/12 (Zomban : « des icones des menus comme dans Biocycles ») : les boutons de la ligne du haut.
+/** Aide : un « ? » dans un rond (le bouton ? de Biocycles). */
+inline void dessinerAide (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    g.setColour (c);
+    const auto q = r.withSizeKeepingCentre (juce::jmin (r.getWidth(), r.getHeight()), juce::jmin (r.getWidth(), r.getHeight())).reduced (0.7f);
+    g.drawEllipse (q, detail::trait (r).getStrokeThickness() * 0.85f);
+    g.setFont (caps (q.getHeight() * 0.72f));
+    g.drawText ("?", q, juce::Justification::centred, false);
+}
+/** Journal : une page et ses lignes. */
+inline void dessinerJournal (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    g.setColour (c);
+    g.strokePath (juce::Drawable::parseSVGPath ("M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14.5h7M9 18h4"),
+                  juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), detail::boite24 (r));
+}
+/** Live : un dossier (le dossier de live, ses Galaxies). */
+inline void dessinerLive (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    g.setColour (c);
+    g.strokePath (juce::Drawable::parseSVGPath ("M3 7a1.5 1.5 0 0 1 1.5-1.5h4.5l2 2h8.5A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"),
+                  juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), detail::boite24 (r));
+}
+/** Pistes : trois lignes de piste avec leur curseur. */
+inline void dessinerPistes (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    using detail::en;
+    g.setColour (c);
+    const float e = detail::trait (r).getStrokeThickness();
+    const float xs[3] = { 0.3f, 0.7f, 0.5f };
+    for (int k = 0; k < 3; ++k)
+    {
+        const float y = 0.2f + k * 0.3f;
+        g.drawLine ({ en (r, 0.05f, y), en (r, 0.95f, y) }, e * 0.8f);
+        g.fillEllipse (juce::Rectangle<float> (r.getHeight() * 0.26f, r.getHeight() * 0.26f).withCentre (en (r, xs[k], y)));
+    }
+}
+/** Sortie MIDI : la prise a cinq broches (la sortie CC de Biocycles). */
+inline void dessinerSortieMidi (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    g.setColour (c);
+    const auto q = r.withSizeKeepingCentre (juce::jmin (r.getWidth(), r.getHeight()), juce::jmin (r.getWidth(), r.getHeight())).reduced (0.7f);
+    g.drawEllipse (q, detail::trait (r).getStrokeThickness() * 0.85f);
+    const auto c0 = q.getCentre();
+    const float rr = q.getWidth() * 0.3f, d = juce::jmax (1.6f, q.getWidth() * 0.13f);
+    for (int k = 0; k < 5; ++k)
+    {
+        const float a = juce::MathConstants<float>::pi * (0.75f + 0.25f * static_cast<float> (k)) + juce::MathConstants<float>::halfPi;
+        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (c0 + juce::Point<float> (std::cos (a), std::sin (a)) * rr));
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // 24/12 (Zomban : « des animations des menus comme dans Biocycles ») : un petit dessin par page des fenetres a onglets,
 // anime avec t (secondes ; t = 0 : le dessin au repos). Pour droz::ui::EnteteOnglets::dessinerIcone.
-enum class Page { jeu, structure, interactions, courbes, memoires, avance };
+enum class Page { jeu, structure, interactions, courbes, memoires, avance,
+                  // Cosmogony (24/12) : ajoutees a la fin, les valeurs du dessus ne bougent pas
+                  idees, main, preparer, bus, looper };
 
 inline void dessinerPage (juce::Graphics& g, juce::Rectangle<float> r, Page page, juce::Colour c, double temps)
 {
@@ -335,6 +391,76 @@ inline void dessinerPage (juce::Graphics& g, juce::Rectangle<float> r, Page page
             }
             break;
         }
+        case Page::idees:
+        {
+            // huit cartes ; l'idee qui joue passe de l'une a l'autre (cartes Idees de Cosmogony)
+            const int allumee = static_cast<int> (t * 1.2f) % 8;
+            const float w = r.getWidth() * 0.2f, h = r.getHeight() * 0.42f;
+            for (int k = 0; k < 8; ++k)
+            {
+                const juce::Rectangle<float> q (r.getX() + (k % 4) * r.getWidth() * 0.27f, r.getY() + (k / 4) * r.getHeight() * 0.58f, w, h);
+                if (k == allumee)
+                    g.fillRoundedRectangle (q, 1.0f);
+                else
+                    g.drawRoundedRectangle (q.reduced (0.4f), 1.0f, e * 0.6f);
+            }
+            break;
+        }
+        case Page::main:
+        {
+            // la main du live : un bouton Drop qui se remplit puis eclate
+            const float m = t > 0.0f ? std::fmod (t * 0.6f, 1.0f) : 0.6f;
+            const auto q = r.reduced (0.5f);
+            g.drawRoundedRectangle (q, 2.0f, e * 0.8f);
+            if (m < 0.85f)
+                g.fillRoundedRectangle (q.withWidth (q.getWidth() * m / 0.85f).reduced (1.5f), 1.5f);
+            else
+                for (int k = 0; k < 6; ++k)
+                {
+                    const float a = k * pi / 3.0f, l = r.getHeight() * (0.2f + (m - 0.85f) * 2.0f);
+                    const auto c0 = q.getCentre();
+                    g.drawLine ({ c0, c0 + juce::Point<float> (std::cos (a), std::sin (a)) * l }, e * 0.7f);
+                }
+            break;
+        }
+        case Page::preparer:
+        {
+            // trois pastilles qui s'allument tour a tour, puis tombent ensemble
+            const float m = t > 0.0f ? std::fmod (t * 0.5f, 1.0f) : 0.5f;
+            for (int k = 0; k < 3; ++k)
+            {
+                const bool on = m > 0.2f + k * 0.22f;
+                const float y = m > 0.86f ? 0.72f : 0.32f;
+                const juce::Rectangle<float> q (r.getX() + k * r.getWidth() * 0.36f, r.getY() + (y - 0.2f) * r.getHeight(), r.getWidth() * 0.28f, r.getHeight() * 0.4f);
+                if (on)
+                    g.fillRoundedRectangle (q, q.getHeight() * 0.5f);
+                else
+                    g.drawRoundedRectangle (q.reduced (0.4f), q.getHeight() * 0.5f, e * 0.6f);
+            }
+            break;
+        }
+        case Page::bus:
+        {
+            // des vu-metres de bus qui bougent
+            for (int k = 0; k < 4; ++k)
+            {
+                const float h = t > 0.0f ? 0.25f + 0.7f * (0.5f + 0.5f * std::sin (t * (2.3f + k * 0.7f) + k)) : 0.35f + 0.15f * (k % 3);
+                g.drawRoundedRectangle (r.getX() + k * r.getWidth() * 0.26f, r.getY(), r.getWidth() * 0.18f, r.getHeight(), 1.0f, e * 0.5f);
+                g.fillRoundedRectangle (r.getX() + k * r.getWidth() * 0.26f, r.getBottom() - h * r.getHeight(), r.getWidth() * 0.18f, h * r.getHeight(), 1.0f);
+            }
+            break;
+        }
+        case Page::looper:
+        {
+            // une boucle et sa tete de lecture qui tourne
+            const auto c0 = r.getCentre();
+            const float rr = juce::jmin (r.getWidth(), r.getHeight()) * 0.42f;
+            g.drawEllipse (juce::Rectangle<float> (rr * 2.0f, rr * 2.0f).withCentre (c0), e * 0.8f);
+            const float a = t * 2.4f - pi * 0.5f;
+            const float d = r.getHeight() * 0.34f;
+            g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (c0 + juce::Point<float> (std::cos (a), std::sin (a)) * rr));
+            break;
+        }
         case Page::avance:
         {
             // deux curseurs qui se reglent
@@ -357,7 +483,8 @@ class BoutonIcone : public juce::TextButton
 {
 public:
     enum class Icone { de, flocon, engrenage, bibliotheque, selection, crayon, gomme, velocite, probabilite, ecart, roll, condition,
-                       pitch, copier, coller, effacer, annuler, retablir };
+                       pitch, copier, coller, effacer, annuler, retablir,
+                       aide, journal, live, pistes, sortieMidi }; // 24/12 : icones des menus (a la fin)
 
     explicit BoutonIcone (Icone i = Icone::de, const juce::String& texte = {}) : juce::TextButton (texte), icone (i) {}
 
@@ -410,6 +537,11 @@ public:
             case Icone::effacer: dessinerEffacer (g, place, couleurIcone); break;
             case Icone::annuler: dessinerAnnuler (g, place, couleurIcone); break;
             case Icone::retablir: dessinerRetablir (g, place, couleurIcone); break;
+            case Icone::aide: dessinerAide (g, place, couleurIcone); break;
+            case Icone::journal: dessinerJournal (g, place, couleurIcone); break;
+            case Icone::live: dessinerLive (g, place, couleurIcone); break;
+            case Icone::pistes: dessinerPistes (g, place, couleurIcone); break;
+            case Icone::sortieMidi: dessinerSortieMidi (g, place, couleurIcone); break;
         }
         if (touche.isNotEmpty())
         {

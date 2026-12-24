@@ -41,10 +41,14 @@ Donc : fond presque noir, texte blanc casse, traits fins, et l'orange du site co
 | `accent` | #FF5B1F | valeur d'un controle, etat allume, tete de lecture |
 | `ok` | #9CCF63 | etat "en place" (installe, a jour) : un texte ou un filet, jamais en fond. Ajoute pour le Droz Software Center (11/12/2026, Zomban) |
 
+Ces couleurs suffisent a un effet simple. Un plugin qui montre beaucoup de choses a la fois (les generateurs du live) a en
+plus des couleurs **par sens**, voir « La serie du live » : Zomban, 24/12, « ne met pas tout en orange, on a fait des
+changements de couleurs car c'etait necessaire ».
+
 Couleurs de pistes : `colours::track (i)`, 8 teintes (la 1 est l'orange). Seulement pour distinguer plusieurs courbes ou pistes superposees dans un meme visuel (ex. les courbes de Courbes) : un trait, un point, une pastille. Jamais en fond ni en decoration.
 
 - Aucune autre couleur dans un plugin, aucune couleur ecrite en dur. Un besoin qui revient s'ajoute dans `ui.h` par une PR `commun:`.
-- L'orange veut dire "ca joue" ou "c'est regle ici". Jamais en decoration, jamais en fond.
+- L'orange veut dire "ca joue" ou "c'est regle ici". Jamais en decoration ; en fond, seulement un choix ou un bouton allume.
 - Controle desactive : meme dessin a 35 % d'opacite.
 
 ## Polices et logo
@@ -96,7 +100,7 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 | Besoin | Brique |
 |---|---|
 | Reglage continu | `droz::ui::Knob` (libelle, valeur, info-bulle), a relier par un `SliderAttachment` sur `.slider` |
-| Reglage continu en ligne | `juce::Slider` en `LinearHorizontal` ou `LinearVertical` |
+| Reglage continu en ligne | `juce::Slider` en `LinearHorizontal` ou `LinearVertical` ; dans la serie du live, `droz::ui::Curseur` (point lumineux, petit dessin) |
 | Choix dans une liste | `juce::ComboBox` |
 | Oui / non | `juce::ToggleButton` |
 | Action, ou choix A/B | `juce::TextButton` (allume = plein orange) |
@@ -106,13 +110,120 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 | Choisir dans une bibliotheque (patterns, phrases, grilles, presets) | `droz::ui::BoutonIcone` avec l'icone `bibliotheque` (quatre petites cartes) |
 | Freeze, geler | `droz::ui::BoutonIcone` avec l'icone `flocon` |
 | Outils d'edition (selection, crayon, gomme, velocite, probabilite, ecart, roll, condition, pitch, copier, coller, effacer, annuler, retablir) | `droz::ui::BoutonIcone` avec l'icone de l'outil (`droz/icones.h`), raccourci clavier en petit dans le coin (`touche`) ; ou les fonctions `dessinerX` dans un bouton du plugin |
-| Fenetres a onglets (bas et droite), repliables, ou l'on choisit la page montree | `droz::ui::EnteteOnglets` + `droz::ui::Disposition` (`droz/panneaux.h`) ; la disposition se garde dans l'etat ; chaque onglet peut porter un petit dessin anime devant son nom (`dessinerIcone`, comme les tiroirs de Biocycles), anime seulement sur la page montree ou au survol. Placement (Zomban 24/12) : la fenetre de droite longe la zone de travail et s'arrete au-dessus de celle du bas, qui prend toute la largeur |
+| Fenetres a onglets (bas et droite), repliables, ou l'on choisit la page montree | `droz::ui::EnteteOnglets` + `droz::ui::Disposition` (`droz/panneaux.h`) ; la disposition se garde dans l'etat ; chaque onglet peut porter un petit dessin anime devant son nom (`dessinerIcone` + `droz::ui::dessinerPage`, pages `jeu` a `avance` pour le DS et Orbiter, `idees`, `main`, `preparer`, `bus`, `looper` pour Cosmogony ; comme les tiroirs de Biocycles), anime seulement sur la page montree ou au survol. Placement (Zomban 24/12) : la fenetre de droite longe la zone de travail et s'arrete au-dessus de celle du bas, qui prend toute la largeur |
+| Boutons de la ligne du haut (aide, journal, dossier de live, pistes, sortie MIDI) | `droz::ui::BoutonIcone` avec l'icone `aide`, `journal`, `live`, `pistes` ou `sortieMidi` (`droz/icones.h`), seule ou devant son texte, comme les boutons cle / ? / prise MIDI de Biocycles |
 | Reglages du plugin (taille de la fenetre, preferences) | `droz::ui::BoutonIcone` avec l'icone `engrenage`, en haut a droite |
 
 - De, bibliotheque et flocon sont les trois reperes de tous les plugins Droz (Zomban, 24/12) : un bouton qui tire au hasard, qui ouvre un choix ou qui gele porte ce dessin, quel que soit son texte (« RND », « Generer », « Choisir », « Freeze »).
 - Un seul `droz::ui::LookAndFeel` par editeur, pose avec `setLookAndFeel` apres avoir ajoute les controles, retire dans le destructeur.
 - Info-bulle sur chaque controle (un `juce::TooltipWindow` dans l'editeur), double-clic = valeur par defaut.
 - `plugins/_modele` montre le montage minimal.
+
+## La serie du live
+
+Cosmogony, Drum Sequencer, Orbiter, Biocycles (et FX), Oreille, la boite a rythme, et les prochains plugins qui se jouent
+avec eux. Ils s'ouvrent cote a cote sur scene : ce qu'on apprend dans l'un doit marcher dans les autres. Decide par Zomban
+le 24/12/2026. Controles : `libs/droz_ui/include/droz/controles.h`. Notes MIDI et regles de jeu, sans JUCE :
+`libs/droz_live/include/droz/gestes.h`.
+
+![Controles de la serie du live](habillage-serie.png)
+
+### Une couleur, un sens
+
+| Couleur | Nom | Ce qu'elle veut dire |
+|---|---|---|
+| orange | `accent` | ca joue, c'est regle ici, c'est allume |
+| cyan | `variation` | ce qui varie ou ornemente ; ce qui vient d'ailleurs (valeur entendue, autre plugin) |
+| ambre | `evolution` | ce qui change avec le temps : vie, evolution, cycle, arc |
+| violet | `fill` | fills, drops en preparation, ruptures |
+| vert d'eau | `hauteur` | hauteurs, registre, courbes |
+| rouge | `enregistre` | une prise s'enregistre, ou une erreur. Rien d'autre |
+| vert | `ok` | lie, en place |
+
+- Un reglage garde sa couleur partout : curseur, dessin, voyant, trait dans la grille.
+- Roles, pistes et groupes ont leurs propres couleurs (`track`, ou la palette du plugin si le sens est musical). Memes groupes, memes couleurs entre le Drum Sequencer et la boite a rythme.
+- Memoires : `colours::memoire (i)`, 8 couleurs, dans le meme ordre partout.
+- Texte sur un fond de couleur vive : `surAccent`, jamais du blanc.
+- Pas plus de trois couleurs vives dans une meme zone, en dehors des roles et des pistes.
+
+### Controles
+
+| Besoin | Brique | Regle |
+|---|---|---|
+| Curseur | `Curseur (couleur, Reglage::x)`, ou `look.curseursPoint = true` puis `colorerCurseur` pour les `juce::Slider` du plugin | le point un peu lumineux, jamais le trait blanc ; un petit dessin a gauche des que le reglage en a un |
+| Petit dessin d'un reglage | `dessinerReglage` | le dessin suit la valeur, et s'anime seulement au survol ou quand ca joue |
+| Choix entre 2 a 5 valeurs | des `juce::TextButton` cote a cote | l'allume est plein orange, texte sombre (comme Biocycles). Au-dela de 5 : un menu |
+| Allume, dans une zone deja pleine d'orange | contour clair ou couleur du role | le contexte prime : une grille doit rester lisible |
+| Pad XY | `PadXY` | nom et valeur ecrits sur chaque axe ; ce que le plugin ajoute passe dessous |
+| Memoires | `GrilleMemoires` | 16 cases, grandes ou reduites selon la place ; bande de couleur, cadre orange = active, clignotant = attend |
+| Aide d'un panneau | `PointInfo` | un « i » par panneau, au bout de son titre |
+| De, bibliotheque, flocon, annuler, retablir, engrenage, aide | `BoutonIcone` (`droz/icones.h`) | jamais redessines dans un plugin |
+
+### Place des choses
+
+1. En-tete Droz, avec le voyant Boson (lie ou non a Cosmogony).
+2. Premiere ligne : ce qu'on joue. Bibliotheque et Varier, les gestes, Drop, Freeze. A droite, toujours dans cet ordre : annuler, retablir, `?`, engrenage.
+3. La zone de travail (grille, courbes, deroule), la plus grande.
+4. Les fenetres a onglets, repliables : celle du bas sur toute la largeur, celle de droite au-dessus. Ordre des pages : Jeu, Structure, Interactions, Courbes, Memoires, Avance. Une page absente se saute, l'ordre ne change pas.
+5. « Avant » (revenir a l'idee precedente) est dans la page Memoires.
+
+Fenetre a 100 % : tout tient sans defilement. Un reglage dont on se sert en jouant est visible ; un reglage que l'on regle une fois va dans Avance ou derriere l'engrenage.
+
+### Memes gestes
+
+| Geste | Effet |
+|---|---|
+| Case de memoire vide | ranger ce qui joue |
+| Case pleine | la rappeler, a la quantification choisie |
+| Maj + clic / Alt + clic | ecraser / vider |
+| Double-clic / clic droit sur une memoire | renommer / menu |
+| Double-clic sur un reglage | valeur par defaut |
+| Second appui sur Drop | annuler la montee (le bouton Annuler et Echap le font aussi) |
+
+Clavier, par `lireTouche` : `1` `2` `3` (ou `V` `B` `E`) selection, crayon, gomme, puis les outils du plugin dans l'ordre ; `D` drop, `Echap` annule le drop, `?` aide, Ctrl+Z, Ctrl+Maj+Z ou Ctrl+Y, Ctrl+C, Ctrl+V, Suppr. Espace reste a l'hote.
+
+Notes MIDI, canal 16 par defaut, reglable, « aucun » possible (`droz::gestes::lireNote`, do central = 60). Un plugin ignore une note qui n'a pas de sens pour lui, il ne lui en donne jamais un autre :
+
+| Note | Effet | Note | Effet |
+|---|---|---|---|
+| 36 a 51 | memoires 1 a 16 | 59, 60, 61 | Developper, Contraster, Depouiller |
+| 52 | Varier | 62 | Avant (revenir) |
+| 53 | Drop, second appui = annuler | 63 | annuler le drop |
+| 54 | Freeze | 64, 65 | octave plus bas, plus haut |
+| 55, 56, 57 | varier une partie | | |
+| 58 | Garder | 66 | Muter (Orbiter) ; 67 et plus : gestes propres a un plugin |
+
+Quand tombe un changement (`Quand`, toujours dans cet ordre) : Suit Cosmogony, Immediat, Temps, Mesure, Fin de grille, Cycle. Les gestes (Developper, Contraster, Depouiller) le respectent aussi. Freeze : sa longueur est ecrite a cote du flocon (`nomLongueurFreeze`, 1 mesure par defaut). Drop : montee de 2 mesures par defaut.
+
+### Memes mots
+
+| On ecrit | Pas |
+|---|---|
+| Varier (avec le de) | Regenerer, RND, Generer |
+| Bibliotheque | Choisir, Presets, Mes idees |
+| Garder | Sauver, Stocker |
+| Memoire (une case), Galaxy (les 16) | Snapshot, Banque |
+| Energie (ce qui joue), Intensite (d'un drop) | l'un pour l'autre |
+| Avant | Retour, Precedent |
+| Suit, Evite, Unisson, Reponse, Ignore | d'autres noms pour les memes relations |
+
+### Reliure avec Cosmogony
+
+- Les grands reglages se declarent (`Mappeur::declarerGrands`) : Cosmogony les montre et les bouge.
+- Le nom de piste vient de l'hote et se publie (`droz/pistes.h`).
+- Un generateur lit son rang, sa facon et sa fin de phrase (`droz/boson2.h`, `relationDe`).
+
+### Avant de sortir un nouveau plugin de la serie
+
+- [ ] `curseursPoint` allume, aucun curseur, pad, de ou engrenage dessine dans le plugin
+- [ ] chaque couleur vive a un sens de la table, un role ou une piste
+- [ ] premiere ligne, fenetres et ordre des pages comme ci-dessus
+- [ ] memoires, clavier et notes MIDI communs
+- [ ] mots de la table
+- [ ] « i » par panneau, info-bulle par controle, `?` en haut
+- [ ] grands reglages declares a Cosmogony
+- [ ] animations : temps ramene par `fmod`, a l'arret quand la fenetre est cachee ou que rien ne bouge
+- [ ] capture regardee a cote de celle des autres plugins de la serie, a 75, 100 et 150 %
 
 ## Visuel anime
 
@@ -159,6 +270,7 @@ PR `commun:` (relecture bienvenue, pas obligatoire), avec la planche refaite :
 cmake -S . -B build -DDROZ_PLANCHE=ON
 cmake --build build --target droz_ui_planche
 xvfb-run -a <chemin>/droz_ui_planche docs/habillage.png
+xvfb-run -a <chemin>/droz_ui_planche docs/habillage-serie.png --serie
 ```
 
 `xvfb-run` : Linux seulement. Sur Windows et Mac, lancer le programme directement.

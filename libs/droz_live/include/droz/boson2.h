@@ -79,14 +79,14 @@ enum class Ordre : uint8_t { aucun = 0, regenerer, garderMemoire, rappelerMemoir
 enum class Facon : uint8_t { libre = 0, unisson, harmonise, memeRythme, reponse, echo, contrechant, pedale, nb };
 inline const char* nomFacon (Facon f) noexcept
 {
-    static const char* n[] = { "Libre", "Unisson", "Harmonise", "Meme rythme", "Reponse", "Echo", "Contrechant", "Pedale" };
+    static const char* n[] = { "Libre", "Unisson", "Harmonise", "Même rythme", "Réponse", "Écho", "Contrechant", "Pédale" };
     return (int) f < (int) Facon::nb ? n[(int) f] : "Libre";
 }
 /** 22/12 : ce que fait une piste en fin de phrase. Ajouter en fin seulement. */
 enum class FinPhrase : uint8_t { continue_ = 0, simplifie, seTait, ornemente, repond, varie, nb };
 inline const char* nomFinPhrase (FinPhrase f) noexcept
 {
-    static const char* n[] = { "Continue", "Simplifie", "Se tait", "Ornemente", "Repond", "Varie" };
+    static const char* n[] = { "Continue", "Simplifie", "Se tait", "Ornemente", "Répond", "Varie" };
     return (int) f < (int) FinPhrase::nb ? n[(int) f] : "Continue";
 }
 
