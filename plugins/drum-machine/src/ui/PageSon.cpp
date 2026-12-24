@@ -1,0 +1,1051 @@
+#include "PageSon.h"
+
+#include <juce_dsp/juce_dsp.h>
+
+namespace ddm::ui
+{
+namespace
+{
+const juce::Colour& couleurCouche (int i)
+{
+    static const juce::Colour t[] = { couleurs::dim, couleurs::text, couleurs::track (3), couleurs::track (4) };
+    return t[i];
+}
+constexpr const char* nomsCouches[] = { "Sub", "Corps", "Click", "Matière" };
+constexpr const char* naturesCouches[] = { "synthèse", "synthèse", "synthèse", "sample" };
+juce::String virgule (double v, int d) { return juce::String (v, d).replaceCharacter ('.', ','); }
+} // namespace
+
+//==============================================================================
+double GrandVisuel::dureeCourbe() const
+{
+    const auto m = c.p.macros (c.piste);
+    return 1000.0 * (vue == volume ? longueurKick (m[2]) : chuteKick (m[1]));
+}
+
+double GrandVisuel::departCourbe() const
+{
+    float tot = 0.0f;
+    for (const auto& q : c.laPiste().kick.couches)
+        tot = std::min (tot, q.decalageMs);
+    return c.laPiste().kick.couches[(size_t) Couche::corps].decalageMs - tot;
+}
+
+juce::Point<float> GrandVisuel::placeDe (const Point& q) const
+{
+    const auto z = zone().reduced (0.0f, 14.0f);
+    return { xDe (departCourbe() + q.x * dureeCourbe()), z.getBottom() - q.y * z.getHeight() };
+}
+
+int GrandVisuel::pointSous (juce::Point<float> p) const
+{
+    const auto& k = courbe();
+    int mieux = -1;
+    float d = 12.0f;
+    for (int i = 0; i < k.n; ++i)
+        if (const float e = placeDe (k.p[(size_t) i]).getDistanceFrom (p); e < d)
+        {
+            d = e;
+            mieux = i;
+        }
+    return mieux;
+}
+
+void GrandVisuel::changerCourbe (const std::function<void (Courbe&)>& f)
+{
+    c.p.modifier ([&] (Modele& m) {
+        auto& k = m.r.pistes[(size_t) c.piste].kick;
+        auto& x = vue == volume ? k.volume : k.hauteur;
+        f (x);
+        x.ranger();
+    });
+}
+
+void GrandVisuel::tic()
+{
+    const auto h = c.empreinte (c.piste);
+    if (h != empreinteVue || std::abs (ms - msVus) > 0.01)
+    {
+        empreinteVue = h;
+        msVus = ms;
+        std::vector<float> d;
+        const auto s = (float) (ms * 0.001);
+        c.rendreCoup (c.piste, total, d, std::max (s, 0.35f));
+        if (estKick())
+        {
+            for (int i = 0; i < nbCouches; ++i)
+                c.rendreCoup (c.piste, ondes[(size_t) i], d, s, i);
+            constexpr int ordre = 14, n = 1 << ordre;
+            juce::dsp::FFT fft (ordre);
+            std::vector<float> t ((size_t) n * 2, 0.0f);
+            std::copy_n (total.begin(), std::min ((size_t) n, total.size()), t.begin());
+            fft.performFrequencyOnlyForwardTransform (t.data());
+            t.resize ((size_t) n / 2);
+            spectre = std::move (t);
+        }
+        repaint();
+    }
+    if (estKick() && basse && c.p.moteur.vues.basseVue.load())
+    {
+        basseVue.resize (Vues::nbBasse);
+        for (size_t i = 0; i < basseVue.size(); ++i)
+            basseVue[i] = c.p.moteur.vues.basse[i].load (std::memory_order_relaxed);
+        repaint();
+    }
+    else if (! basseVue.empty())
+    {
+        basseVue.clear();
+        repaint();
+    }
+}
+
+void GrandVisuel::trace (juce::Graphics& g, const std::vector<float>& x, double frequence, juce::Colour couleur, float epaisseur, float echelle) const
+{
+    const auto z = zone();
+    const double parPixel = ms * 0.001 * frequence / z.getWidth();
+    g.setColour (couleur);
+    if (parPixel < 1.0) // moins d'un point par pixel : une ligne
+    {
+        juce::Path p;
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const float px = xDe ((double) i * 1000.0 / frequence);
+            if (px > z.getRight())
+                break;
+            const float y = z.getCentreY() - x[i] * echelle;
+            i == 0 ? p.startNewSubPath (px, y) : p.lineTo (px, y);
+        }
+        g.strokePath (p, juce::PathStrokeType (epaisseur));
+        return;
+    }
+    juce::RectangleList<float> r;
+    r.ensureStorageAllocated ((int) z.getWidth() + 2);
+    float avant = 0.0f;
+    for (int px = 0; px < (int) z.getWidth(); ++px)
+    {
+        const auto a = (size_t) (px * parPixel), b = std::min (x.size(), (size_t) ((px + 1) * parPixel) + 1);
+        if (a >= x.size())
+            break;
+        float bas = avant, haut = avant;
+        for (size_t i = a; i < b; ++i)
+        {
+            bas = std::min (bas, x[i]);
+            haut = std::max (haut, x[i]);
+        }
+        avant = x[b - 1];
+        r.addWithoutMerging ({ z.getX() + (float) px, z.getCentreY() - haut * echelle - epaisseur * 0.5f, 1.0f, (haut - bas) * echelle + epaisseur });
+    }
+    g.fillRectList (r);
+}
+
+void GrandVisuel::paint (juce::Graphics& g)
+{
+    g.setColour (couleurs::panel);
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), droz::ui::metrics::corner);
+    const auto z = zone();
+    if (estKick() && vue == harmoniques)
+        return peindreHarmoniques (g);
+    if (estKick() && vue == drive)
+        return peindreDrive (g);
+
+    // Temps
+    const double pas = ms <= 60 ? 10 : ms <= 150 ? 20 : ms <= 500 ? 50 : ms <= 1000 ? 100 : 250;
+    g.setFont (droz::ui::body (11.0f));
+    for (double t = 0; t < ms; t += pas)
+    {
+        g.setColour (couleurs::line.withAlpha (0.6f));
+        g.fillRect (xDe (t), z.getY(), 1.0f, z.getHeight());
+        g.setColour (couleurs::dim);
+        g.drawText (juce::String ((int) t) + " ms", juce::Rectangle<float> (xDe (t) + 3.0f, z.getBottom() + 2.0f, 60.0f, 14.0f), juce::Justification::centredLeft);
+    }
+
+    float plus = 0.05f;
+    for (float x : total)
+        plus = std::max (plus, std::abs (x));
+    const float e = z.getHeight() * 0.46f / plus;
+    if (! estKick())
+    {
+        trace (g, total, 48000.0, couleurGroupe (c.m.r, c.laPiste().groupe), 1.5f, e);
+        g.setColour (couleurs::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (fr ("clic : écouter · molette : zoom"), z.reduced (10.0f, 4.0f), juce::Justification::topRight);
+        return;
+    }
+    g.saveState();
+    g.reduceClipRegion (z.toNearestInt());
+    if (basse && ! basseVue.empty())
+    {
+        float cb = 1.0e-3f;
+        for (float x : basseVue)
+            cb = std::max (cb, std::abs (x));
+        trace (g, basseVue, 6000.0, couleurs::track (1), 1.5f, z.getHeight() * 0.3f / cb);
+        // Conflits : kick et basse forts en meme temps et de signe oppose, ils s'annulent
+        g.setColour (couleurs::accent);
+        const auto& corps = total;
+        for (float x = z.getX(); x < z.getRight(); x += 3.0f)
+        {
+            const double t = tempsDe (x) * 0.001;
+            const auto a = (size_t) (t * 48000.0), b = (size_t) (t * 6000.0);
+            if (a < corps.size() && b < basseVue.size() && corps[a] * basseVue[b] < 0.0f && std::abs (corps[a]) > plus * 0.2f && std::abs (basseVue[b]) > cb * 0.3f)
+                g.fillRect (x, z.getBottom() - 5.0f, 3.0f, 5.0f);
+        }
+    }
+    if (somme || ! couches)
+        trace (g, total, 48000.0, couleurs::text.withAlpha (couches ? 0.45f : 0.9f), 1.5f, e);
+    if (couches)
+        for (int i : { 0, 3, 1, 2 })
+            if (c.laPiste().kick.couches[(size_t) i].muette == 0)
+                trace (g, ondes[(size_t) i], 48000.0, couleurCouche (i).withAlpha (i == 1 ? 0.85f : 0.6f), 1.5f, e);
+    peindreCourbe (g);
+    g.restoreState();
+
+    // Legende
+    float x = z.getRight() - 10.0f;
+    auto legende = [&] (const juce::String& t, juce::Colour couleur) {
+        g.setFont (droz::ui::body (11.0f));
+        const float l = juce::GlyphArrangement::getStringWidth (droz::ui::body (11.0f), t) + 18.0f;
+        x -= l;
+        g.setColour (couleur);
+        g.fillEllipse (x, z.getY() + 9.0f, 7.0f, 7.0f);
+        g.setColour (couleurs::text);
+        g.drawText (t, juce::Rectangle<float> (x + 11.0f, z.getY() + 4.0f, l, 16.0f), juce::Justification::centredLeft);
+    };
+    if (basse && ! basseVue.empty())
+    {
+        legende ("Conflit (en bas)", couleurs::accent);
+        legende ("Basse", couleurs::track (1));
+    }
+    if (couches)
+        for (int i = nbCouches - 1; i >= 0; --i)
+            if (i != 3 || c.m.extra[(size_t) c.piste].audio != nullptr)
+                legende (fr (nomsCouches[i]), couleurCouche (i));
+    if (basse && ! c.p.basseBranchee.load())
+    {
+        g.setColour (couleurs::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (fr ("Pour voir la basse : choisis sa piste comme entrée latérale (sidechain) du plugin."), z.reduced (10.0f, 30.0f), juce::Justification::topRight);
+    }
+}
+
+void GrandVisuel::peindreCourbe (juce::Graphics& g)
+{
+    const auto& k = courbe();
+    const auto z = zone();
+    juce::Path p;
+    bool debut = true;
+    const double t0 = departCourbe(), duree = dureeCourbe();
+    const auto cadre = z.reduced (0.0f, 14.0f);
+    for (float x = xDe (t0); x <= z.getRight(); x += 1.5f)
+    {
+        const double u = (tempsDe (x) - t0) / duree;
+        if (u > 1.0 && vue == volume)
+            break;
+        const float y = cadre.getBottom() - k.valeur ((float) u) * cadre.getHeight();
+        debut ? p.startNewSubPath (x, y) : p.lineTo (x, y);
+        debut = false;
+    }
+    g.setColour (couleurs::accent);
+    g.strokePath (p, juce::PathStrokeType (droz::ui::metrics::stroke));
+    for (int i = 0; i < k.n; ++i)
+    {
+        const auto q = placeDe (k.p[(size_t) i]);
+        const float r = i == survol || i == point ? 6.0f : 4.5f;
+        g.setColour (couleurs::background);
+        g.fillEllipse (q.x - r, q.y - r, 2 * r, 2 * r);
+        g.setColour (couleurs::accent);
+        g.drawEllipse (q.x - r, q.y - r, 2 * r, 2 * r, 2.0f);
+    }
+    const int montre = point >= 0 ? point : survol;
+    if (montre >= 0 && montre < k.n)
+    {
+        const auto& q = k.p[(size_t) montre];
+        const auto m = c.p.macros (c.piste);
+        const auto t = (vue == volume ? virgule (droz::gainToDb (q.y, -60.0f), 1) + " dB"
+                                      : juce::String (juce::roundToInt (hauteurKick (m[0]) * std::pow (2.0f, c.laPiste().kick.etendue * q.y / 12.0f))) + " Hz")
+                       + fr (" · ") + juce::String (juce::roundToInt (q.x * duree)) + " ms";
+        auto r = juce::Rectangle<float> (placeDe (q).translated (12.0f, -24.0f), placeDe (q).translated (122.0f, -4.0f));
+        r = r.constrainedWithin (z);
+        g.setColour (couleurs::background);
+        g.fillRoundedRectangle (r, droz::ui::metrics::corner);
+        g.setColour (couleurs::text);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (t, r, juce::Justification::centred);
+    }
+}
+
+juce::Rectangle<float> GrandVisuel::barre (int h) const
+{
+    const auto z = zone().reduced (60.0f, 20.0f);
+    const float l = z.getWidth() / 7.0f;
+    return { z.getX() + (float) h * l + l * 0.3f, z.getY(), l * 0.4f, z.getHeight() - 8.0f };
+}
+
+void GrandVisuel::peindreHarmoniques (juce::Graphics& g)
+{
+    static constexpr const char* noms[] = { "octave", "quinte", "2 octaves", "tierce", "quinte haute", "septième", "3 octaves" };
+    for (int h = 0; h < 7; ++h)
+    {
+        const auto b = barre (h);
+        const float v = c.laPiste().kick.harmoniques[(size_t) h];
+        g.setColour (couleurs::line);
+        g.fillRoundedRectangle (b, droz::ui::metrics::corner);
+        g.setColour (couleurs::accent);
+        g.fillRoundedRectangle (b.withTop (b.getBottom() - std::max (2.0f, v * b.getHeight())), droz::ui::metrics::corner);
+        g.setColour (couleurs::dim);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText ("x" + juce::String (h + 2) + "  " + fr (noms[h]), b.expanded (40.0f, 0.0f).withY (b.getBottom() + 4.0f).withHeight (16.0f), juce::Justification::centred);
+        g.setColour (couleurs::text);
+        g.drawText (juce::String (juce::roundToInt (v * 100.0f)) + " %", b.expanded (20.0f, 0.0f).withY (b.getY() - 18.0f).withHeight (16.0f), juce::Justification::centred);
+    }
+}
+
+void GrandVisuel::peindreDrive (juce::Graphics& g)
+{
+    // A gauche ce que la saturation fait a l'onde, a droite le spectre du kick
+    auto z = zone().reduced (10.0f, 6.0f);
+    auto carre = z.removeFromLeft (z.getHeight());
+    z.removeFromLeft (30.0f);
+    const auto& k = c.laPiste().kick;
+    const float dose = c.p.macros (c.piste)[5], gain = dose <= 0.005f ? 1.0f : dbGain (dose * 30.0f), comp = std::pow (gain, -0.62f);
+    const float plafond = k.plafondDb < -0.05f ? dbGain (k.plafondDb) : 0.0f;
+    g.setColour (couleurs::line);
+    g.drawRect (carre, 1.0f);
+    g.drawLine (carre.getX(), carre.getCentreY(), carre.getRight(), carre.getCentreY());
+    g.drawLine (carre.getCentreX(), carre.getY(), carre.getCentreX(), carre.getBottom());
+    juce::Path p;
+    for (int i = 0; i <= 160; ++i)
+    {
+        const float e = (float) i / 80.0f - 1.0f;
+        float x = e;
+        if (gain > 1.001f)
+            switch ((int) k.typeDrive)
+            {
+                case (int) Drive::lampe: x = (std::tanh (x * gain * 0.8f + 0.35f) - 0.3364f) * comp * 1.15f; break;
+                case (int) Drive::clipper: x = std::clamp (x * gain, -1.0f, 1.0f) * comp; break;
+                case (int) Drive::repli: x = std::sin (std::clamp (x * std::sqrt (gain) * 1.3f, -9.0f, 9.0f)) * std::sqrt (comp); break;
+                default: x = std::tanh (x * gain) * comp; break;
+            }
+        if (plafond > 0.0f)
+            x = std::clamp (x, -plafond, plafond) / std::sqrt (plafond);
+        const juce::Point<float> q (carre.getX() + (e + 1.0f) * 0.5f * carre.getWidth(), carre.getCentreY() - std::clamp (x, -1.0f, 1.0f) * carre.getHeight() * 0.48f);
+        i == 0 ? p.startNewSubPath (q) : p.lineTo (q);
+    }
+    g.setColour (couleurs::accent);
+    g.strokePath (p, juce::PathStrokeType (2.0f));
+
+    auto xHz = [&z] (float hz) { return z.getX() + z.getWidth() * std::log (hz / 25.0f) / std::log (20000.0f / 25.0f); };
+    g.setFont (droz::ui::body (11.0f));
+    for (float hz : { 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f })
+    {
+        g.setColour (couleurs::line.withAlpha (0.6f));
+        g.fillRect (xHz (hz), z.getY(), 1.0f, z.getHeight());
+        g.setColour (couleurs::dim);
+        g.drawText (hz >= 1000.0f ? juce::String ((int) hz / 1000) + " kHz" : juce::String ((int) hz) + " Hz", juce::Rectangle<float> (xHz (hz) + 3.0f, z.getBottom() - 4.0f, 50.0f, 16.0f), juce::Justification::centredLeft);
+    }
+    if (spectre.empty())
+        return;
+    const float pasHz = 48000.0f / (float) (spectre.size() * 2);
+    float plus = 1.0e-6f;
+    for (float x : spectre)
+        plus = std::max (plus, x);
+    juce::Path s;
+    bool debut = true;
+    for (float px = z.getX(); px <= z.getRight(); px += 2.0f)
+    {
+        const float a = 25.0f * std::pow (20000.0f / 25.0f, (px - z.getX()) / z.getWidth()), b = a * std::pow (800.0f, 2.0f / z.getWidth());
+        float v = 0.0f;
+        const auto i0 = (size_t) (a / pasHz), i1 = std::min (spectre.size() - 1, std::max (i0, (size_t) (b / pasHz)));
+        for (size_t i = i0; i <= i1; ++i)
+            v = std::max (v, spectre[i]);
+        const float y = z.getY() - z.getHeight() * std::clamp (droz::gainToDb (v / plus, -72.0f) / 72.0f, -1.0f, 0.0f);
+        debut ? s.startNewSubPath (px, y) : s.lineTo (px, y);
+        debut = false;
+    }
+    g.setColour (couleurs::text);
+    g.strokePath (s, juce::PathStrokeType (1.5f));
+}
+
+void GrandVisuel::mouseMove (const juce::MouseEvent& e)
+{
+    const int s = estKick() && vue <= volume ? pointSous (e.position) : -1;
+    if (s != survol)
+    {
+        survol = s;
+        repaint();
+    }
+}
+
+void GrandVisuel::mouseDown (const juce::MouseEvent& e)
+{
+    point = segment = -1;
+    if (! estKick())
+        return c.p.ecouter (c.piste);
+    if (vue == harmoniques)
+        return mouseDrag (e);
+    if (vue == drive)
+        return c.p.ecouter (c.piste);
+    point = pointSous (e.position);
+    if (point >= 0)
+        return;
+    const auto& k = courbe();
+    const double u = (tempsDe (e.position.x) - departCourbe()) / dureeCourbe();
+    if (e.mods.isAltDown())
+    {
+        for (int i = 0; i + 1 < k.n; ++i)
+            if (u >= k.p[(size_t) i].x && u < k.p[(size_t) i + 1].x)
+            {
+                segment = i;
+                courbureDepart = k.p[(size_t) i].courbure;
+            }
+    }
+    else
+        c.p.ecouter (c.piste);
+}
+
+void GrandVisuel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! estKick())
+        return;
+    if (vue == harmoniques)
+    {
+        for (int h = 0; h < 7; ++h)
+            if (const auto b = barre (h); e.position.x >= b.getX() - 12.0f && e.position.x <= b.getRight() + 12.0f)
+                c.p.modifier ([&] (Modele& m) { m.r.pistes[(size_t) c.piste].kick.harmoniques[(size_t) h] = std::clamp ((b.getBottom() - e.position.y) / b.getHeight(), 0.0f, 1.0f); });
+        return;
+    }
+    if (segment >= 0)
+        return changerCourbe ([this, &e] (Courbe& k) { k.p[(size_t) segment].courbure = courbureDepart + (float) e.getDistanceFromDragStartY() * 0.01f; });
+    if (point < 0)
+        return;
+    const auto z = zone().reduced (0.0f, 14.0f);
+    const float y = std::clamp ((z.getBottom() - e.position.y) / z.getHeight(), 0.0f, 1.0f);
+    const auto& k = courbe();
+    if (point == k.n - 1) // le dernier point porte la duree : c'est la macro Chute ou Longueur
+    {
+        const double t = std::max (1.0, tempsDe (e.position.x) - departCourbe()) * 0.001;
+        const double v = vue == volume ? std::log (t / 0.08) / std::log (2.5 / 0.08) : std::log (t / 0.012) / std::log (0.4 / 0.012);
+        if (auto* p = c.p.parametre (c.piste, vue == volume ? "m3" : "m2"))
+            p->setValueNotifyingHost ((float) std::clamp (v, 0.0, 1.0));
+    }
+    const float u = (float) ((tempsDe (e.position.x) - departCourbe()) / dureeCourbe());
+    changerCourbe ([&] (Courbe& q) {
+        auto& a = q.p[(size_t) point];
+        if (point > 0 && point < q.n - 1)
+            a.x = std::clamp (u, q.p[(size_t) point - 1].x + 0.002f, q.p[(size_t) point + 1].x - 0.002f);
+        if (point < q.n - 1 || vue == hauteur)
+            a.y = y;
+    });
+}
+
+void GrandVisuel::mouseUp (const juce::MouseEvent& e)
+{
+    if (estKick() && (point >= 0 || segment >= 0 || vue == harmoniques) && e.getNumberOfClicks() < 2)
+        c.p.ecouter (c.piste); // on entend ce qu'on vient de changer
+    point = segment = -1;
+    repaint();
+}
+
+void GrandVisuel::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (! estKick())
+        return;
+    if (vue == harmoniques)
+        return c.p.modifier ([this] (Modele& m) { m.r.pistes[(size_t) c.piste].kick.harmoniques.fill (0.0f); });
+    if (vue == drive)
+        return;
+    const int i = pointSous (e.position);
+    if (i > 0 && i < courbe().n - 1)
+        changerCourbe ([i] (Courbe& k) {
+            for (int j = i; j + 1 < k.n; ++j)
+                k.p[(size_t) j] = k.p[(size_t) j + 1];
+            --k.n;
+        });
+    else if (i < 0 && courbe().n < Courbe::maxPoints)
+    {
+        const auto u = (float) ((tempsDe (e.position.x) - departCourbe()) / dureeCourbe());
+        if (u <= 0.0f || u >= 1.0f)
+            return;
+        const auto z = zone().reduced (0.0f, 14.0f);
+        const float y = std::clamp ((z.getBottom() - e.position.y) / z.getHeight(), 0.0f, 1.0f);
+        changerCourbe ([u, y] (Courbe& k) {
+            int j = 1;
+            while (j < k.n - 1 && k.p[(size_t) j].x < u)
+                ++j;
+            for (int l = k.n; l > j; --l)
+                k.p[(size_t) l] = k.p[(size_t) l - 1];
+            k.p[(size_t) j] = { u, y, 0.3f };
+            ++k.n;
+        });
+    }
+    survol = point = -1;
+}
+
+void GrandVisuel::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    ms = std::clamp (ms * std::pow (2.0, -(double) w.deltaY * 1.5), 25.0, 2500.0);
+    repaint();
+}
+
+//==============================================================================
+CarteCouche::CarteCouche (Contexte& contexte, Couche laCouche) : c (contexte), couche (laCouche)
+{
+    addAndMakeVisible (muette);
+    muette.onClick = [this] { changer ([this] (ReglageCouche& q) { q.muette = muette.getToggleState() ? 1 : 0; }); };
+    addAndMakeVisible (niveau);
+    niveau.setRange (-60.0, 12.0, 0.1);
+    niveau.setSkewFactorFromMidPoint (-10.0);
+    niveau.setDoubleClickReturnValue (true, 0.0);
+    niveau.setTooltip (fr ("Niveau de la couche. Double-clic : 0 dB."));
+    niveau.onValueChange = [this] { changer ([this] (ReglageCouche& q) { q.niveauDb = (float) niveau.getValue(); }); };
+    setTooltip (fr ("Clic : écouter la couche seule. Glisser : la décaler dans le temps. Alt + glisser : tourner sa phase. Double-clic : remettre à zéro."));
+}
+
+void CarteCouche::changer (const std::function<void (ReglageCouche&)>& f)
+{
+    c.p.modifier ([&] (Modele& m) { f (m.r.pistes[(size_t) c.piste].kick.couches[(size_t) couche]); });
+}
+
+void CarteCouche::rafraichir()
+{
+    const auto& q = c.laPiste().kick.couches[(size_t) couche];
+    muette.setToggleState (q.muette != 0, juce::dontSendNotification);
+    if (! niveau.isMouseButtonDown())
+        niveau.setValue (q.niveauDb, juce::dontSendNotification);
+    repaint();
+}
+
+void CarteCouche::majOnde()
+{
+    std::vector<float> g, d;
+    c.rendreCoup (c.piste, g, d, couche == Couche::click ? 0.05f : 0.3f, (int) couche);
+    onde = reduire (g, d, 120);
+    repaint();
+}
+
+void CarteCouche::paint (juce::Graphics& g)
+{
+    const auto& q = c.laPiste().kick.couches[(size_t) couche];
+    g.setColour (couleurs::panel);
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), droz::ui::metrics::corner);
+    g.setColour (couleurs::text);
+    g.setFont (droz::ui::body (13.0f));
+    const auto nom = fr (nomsCouches[(int) couche]);
+    g.drawText (nom, 10, 8, 80, 18, juce::Justification::centredLeft);
+    g.setColour (couleurs::dim);
+    g.setFont (droz::ui::body (11.0f));
+    g.drawText (fr (naturesCouches[(int) couche]), 14 + juce::GlyphArrangement::getStringWidthInt (droz::ui::body (13.0f), nom), 8, 60, 18, juce::Justification::centredLeft);
+    const bool absent = couche == Couche::matiere && c.m.extra[(size_t) c.piste].audio == nullptr;
+    const juce::Rectangle<int> z (10, 32, getWidth() - 20, 46);
+    if (absent)
+    {
+        g.setFont (droz::ui::body (11.0f));
+        const auto manque = c.m.extra[(size_t) c.piste].sample;
+        g.drawFittedText (manque.isEmpty() ? fr ("Glisse un sample ici,\nou « Importer »") : fr ("Fichier absent :\n") + juce::File::createFileWithoutCheckingPath (manque).getFileName(), z, juce::Justification::centred, 2);
+    }
+    else
+        dessinerOnde (g, z.toFloat(), onde, couleurCouche ((int) couche).withAlpha (q.muette != 0 ? 0.3f : 1.0f));
+    g.setFont (droz::ui::body (11.0f));
+    g.setColour (couleurs::dim);
+    g.drawText (fr ("Décalage"), 10, 84, 70, 16, juce::Justification::centredLeft);
+    g.drawText ("Phase", 10, 102, 70, 16, juce::Justification::centredLeft);
+    g.setColour (couleurs::text);
+    g.drawText (virgule (q.decalageMs, 1) + " ms", getWidth() - 80, 84, 70, 16, juce::Justification::centredRight);
+    const bool polarite = couche == Couche::click || couche == Couche::matiere;
+    g.drawText (polarite ? (std::abs (q.phase) > 90.0f ? fr ("inversée") : juce::String ("normale")) : juce::String (juce::roundToInt (q.phase)) + fr ("°"), getWidth() - 80, 102, 70, 16, juce::Justification::centredRight);
+}
+
+void CarteCouche::resized()
+{
+    muette.setBounds (getWidth() - 26, 7, 18, 20);
+    niveau.setBounds (6, getHeight() - 30, getWidth() - 12, 20);
+}
+
+void CarteCouche::mouseDown (const juce::MouseEvent&) { depart = c.laPiste().kick.couches[(size_t) couche]; }
+
+void CarteCouche::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.getDistanceFromDragStart() < 3)
+        return;
+    const auto dx = (float) e.getDistanceFromDragStartX();
+    if (e.mods.isAltDown())
+    {
+        const bool polarite = couche == Couche::click || couche == Couche::matiere;
+        const float p = polarite ? (dx > 20.0f ? 180.0f : dx < -20.0f ? 0.0f : depart.phase) : std::remainder (depart.phase + dx * 1.5f, 360.0f);
+        changer ([p] (ReglageCouche& q) { q.phase = p; });
+    }
+    else
+        changer ([&] (ReglageCouche& q) { q.decalageMs = std::clamp (depart.decalageMs + std::round (dx) * 0.1f, -10.0f, 30.0f); });
+}
+
+void CarteCouche::mouseUp (const juce::MouseEvent& e) { c.p.ecouter (c.piste, 0.8f, e.mouseWasClicked() ? (int) couche : -1); }
+
+void CarteCouche::mouseDoubleClick (const juce::MouseEvent&)
+{
+    changer ([] (ReglageCouche& q) { q.decalageMs = 0.0f; q.phase = 0.0f; });
+}
+
+//==============================================================================
+PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
+{
+    choixPiste.cadre = choixSon.cadre = true;
+    choixPiste.setTooltip (fr ("La piste affichée. Flèches : piste suivante ou précédente."));
+    choixPiste.onPas = [this] (int s) {
+        const auto o = c.ordre();
+        if (o.empty())
+            return;
+        const auto it = std::find (o.begin(), o.end(), c.piste);
+        const int k = it == o.end() ? 0 : (int) (it - o.begin()), n = (int) o.size();
+        c.choisir (o[(size_t) (((k + s) % n + n) % n)]);
+        c.p.ecouter (c.piste);
+    };
+    choixPiste.onNom = [this] {
+        juce::PopupMenu m;
+        for (int i : c.ordre())
+            m.addColouredItem (i + 1, fr (droz::kit::info (c.m.r.pistes[(size_t) i].son).nom) + fr (" · ") + c.m.nom (i), couleurGroupe (c.m.r, c.m.r.pistes[(size_t) i].groupe), true, i == c.piste);
+        m.setLookAndFeel (&getLookAndFeel());
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (choixPiste), [this, garde = juce::Component::SafePointer<PageSon> (this)] (int r) {
+            if (garde != nullptr && r > 0)
+                c.choisir (r - 1);
+        });
+    };
+    choixSon.setTooltip (fr ("Le son de la piste. Flèches : son suivant ou précédent. Clic : bibliothèque."));
+    choixSon.onPas = [this] (int s) { sonVoisin (c, c.piste, s); };
+    choixSon.onNom = [this] { c.choisirSonPour (c.piste); };
+    biblio.setTooltip (fr ("Choisir un son dans la bibliothèque"));
+    biblio.onClick = [this] { c.choisirSonPour (c.piste); };
+    ecouter.setTooltip ("Joue la piste");
+    ecouter.onClick = [this] { c.p.ecouter (c.piste); };
+    reglages.setTooltip (fr ("Groupe, note MIDI, sortie, coupure"));
+    reglages.onClick = [this] { menuPiste (c, c.piste, &reglages); };
+    importe.setTooltip (fr ("Ajoute un fichier audio à cette piste. Il reste sur ton ordinateur : le projet garde son chemin."));
+    importe.onClick = [this] { importer(); };
+    retireSample.setTooltip ("Retire le sample de cette piste");
+    retireSample.onClick = [this] {
+        c.p.modifier ([this] (Modele& m) {
+            m.extra[(size_t) c.piste].sample = {};
+            m.extra[(size_t) c.piste].audio = nullptr;
+            m.r.pistes[(size_t) c.piste].sample = {};
+        });
+    };
+    aligner.setTooltip (fr ("Cherche la phase et le décalage où les couches se renforcent au lieu de s'annuler."));
+    aligner.onClick = [this] { alignerPhases(); };
+    variante.setTooltip (fr ("Le modèle de départ de la synthèse"));
+    variante.onChange = [this] {
+        const int v = variante.getSelectedId() - 1;
+        if (v >= 0 && v != c.laPiste().variante)
+        {
+            c.p.modifier ([this, v] (Modele& m) { m.r.pistes[(size_t) c.piste].variante = (uint8_t) v; });
+            c.p.ecouter (c.piste);
+        }
+    };
+    for (auto* b : std::initializer_list<juce::Component*> { &choixPiste, &choixSon, &biblio, &ecouter, &reglages, &importe, &retireSample, &aligner, &variante, &visuel })
+        addAndMakeVisible (*b);
+
+    static constexpr const char* noms[] = { "Hauteur", "Volume", "Harmoniques", "Drive" };
+    static constexpr const char* aides[] = { "La hauteur du kick dans le temps. Double-clic : ajouter ou retirer un point. Alt + glisser entre deux points : plier la courbe.",
+                                             "Le volume du kick dans le temps. Mêmes gestes que la hauteur.", "Les harmoniques du corps : il s'entend mieux sur de petites enceintes. Double-clic : tout à zéro.",
+                                             "La saturation et le spectre du kick" };
+    for (int i = 0; i < 4; ++i)
+    {
+        auto& b = vues[(size_t) i];
+        b.setButtonText (noms[i]);
+        b.setTooltip (fr (aides[i]));
+        b.setClickingTogglesState (true);
+        b.setRadioGroupId (41);
+        b.onClick = [this, i] { visuel.vue = (GrandVisuel::Vue) i; visuel.setTooltip (vues[(size_t) i].getTooltip()); visuel.repaint(); };
+        addAndMakeVisible (b);
+    }
+    vues[0].setToggleState (true, juce::dontSendNotification);
+    visuel.setTooltip (vues[0].getTooltip());
+    auto voir = [this] (juce::TextButton& b, bool& quoi, const char* aide) {
+        b.setClickingTogglesState (true);
+        b.setToggleState (quoi, juce::dontSendNotification);
+        b.setTooltip (fr (aide));
+        b.onClick = [this, &b, &quoi] { quoi = b.getToggleState(); visuel.repaint(); };
+        addAndMakeVisible (b);
+    };
+    voir (voirCouches, visuel.couches, "Montre chaque couche");
+    voir (voirSomme, visuel.somme, "Montre le kick entier");
+    voir (voirBasse, visuel.basse, "Montre la basse qui arrive par l'entrée latérale, et où elle annule le kick");
+
+    for (int i = 0; i < nbCouches; ++i)
+    {
+        cartes[(size_t) i] = std::make_unique<CarteCouche> (c, (Couche) i);
+        addAndMakeVisible (*cartes[(size_t) i]);
+    }
+
+    auto choixKick = [this] (juce::ComboBox& b, std::initializer_list<const char*> items, const char* aide, uint8_t Kick::*champ) {
+        int k = 1;
+        for (const char* t : items)
+            b.addItem (fr (t), k++);
+        b.setTooltip (fr (aide));
+        b.onChange = [this, &b, champ] {
+            const int v = b.getSelectedId() - 1;
+            if (v >= 0 && v != c.laPiste().kick.*champ)
+            {
+                c.p.modifier ([this, v, champ] (Modele& m) { m.r.pistes[(size_t) c.piste].kick.*champ = (uint8_t) v; });
+                c.p.ecouter (c.piste);
+            }
+        };
+        addAndMakeVisible (b);
+    };
+    choixKick (typeClick, { "Click : souffle", "Click : mailloche", "Click : tic", "Click : grain" }, "La matière du click", &Kick::typeClick);
+    choixKick (typeDrive, { "Drive : bande", "Drive : lampe", "Drive : clipper", "Drive : repli" }, "Le caractère de la saturation", &Kick::typeDrive);
+    tonalite.setTooltip (fr ("La fin du kick se pose sur la tonique donnée par Cosmogony, l'attaque ne bouge pas."));
+    tonalite.onClick = [this] { c.p.modifier ([this] (Modele& m) { m.r.pistes[(size_t) c.piste].kick.suitTonalite = tonalite.getToggleState() ? 1 : 0; }); };
+    addAndMakeVisible (tonalite);
+    inverse.setTooltip (fr ("Inverse la phase du sample"));
+    inverse.onClick = [this] { c.p.modifier ([this] (Modele& m) { m.r.pistes[(size_t) c.piste].sample.inverse = inverse.getToggleState() ? 1 : 0; }); };
+    addAndMakeVisible (inverse);
+
+    auto deKick = [this] (const char* nom, const char* aide, const char* unite, double a, double b, double defaut, double milieu, int dec, float Kick::*champ, double facteur = 1.0) {
+        knobsKick.push_back (std::make_unique<KnobModele> (
+            c, fr (nom), fr (aide), unite, a, b, defaut, milieu, dec, [champ, facteur] (const Modele& m, int p) { return (double) (m.r.pistes[(size_t) p].kick.*champ) * facteur; },
+            [champ, facteur] (Modele& m, int p, double v) { m.r.pistes[(size_t) p].kick.*champ = (float) (v / facteur); }));
+        addAndMakeVisible (*knobsKick.back());
+    };
+    deKick ("Étendue", "De combien de demi-tons le kick tombe", " dt", 0, 72, 46, 0, 0, &Kick::etendue);
+    deKick ("Clipper", "Plafond du kick : plus bas, plus dense. 0 : éteint.", " dB", -18, 0, 0, 0, 1, &Kick::plafondDb);
+    deKick ("Passe-bas", "Coupe les aigus du kick", " Hz", 60, 20000, 20000, 1500, 0, &Kick::passeBas);
+    deKick ("Résonance", "Accent à la coupure du passe-bas", " %", 0, 100, 0, 0, 0, &Kick::resonance, 100.0);
+    deKick ("Passe-haut", "Coupe l'extrême grave", " Hz", 10, 400, 20, 60, 0, &Kick::passeHaut);
+
+    auto deSample = [this] (const char* nom, const char* aide, const char* unite, double a, double b, double defaut, double milieu, int dec, float ReglageSample::*champ, double facteur = 1.0) {
+        knobsSample.push_back (std::make_unique<KnobModele> (
+            c, fr (nom), fr (aide), unite, a, b, defaut, milieu, dec, [champ, facteur] (const Modele& m, int p) { return (double) (m.r.pistes[(size_t) p].sample.*champ) * facteur; },
+            [champ, facteur] (Modele& m, int p, double v) { m.r.pistes[(size_t) p].sample.*champ = (float) (v / facteur); }));
+        addAndMakeVisible (*knobsSample.back());
+    };
+    deSample ("Sample", "Niveau du sample", " dB", -60, 12, -6, -12, 1, &ReglageSample::niveauDb);
+    deSample ("Accord", "Hauteur du sample", " dt", -24, 24, 0, 0, 1, &ReglageSample::demiTons);
+    deSample ("Décalage", "Place du sample dans le temps", " ms", 0, 30, 0, 8, 1, &ReglageSample::decalageMs);
+    deSample ("Synthèse", "Niveau du son de synthèse à côté du sample", " %", 0, 100, 100, 0, 0, &ReglageSample::synthese, 100.0);
+
+    relier();
+}
+
+int PageSon::pisteFantome() const
+{
+    for (int i = 0; i < nbPistes; ++i)
+        if (c.m.r.pistes[(size_t) i].active != 0 && c.m.r.pistes[(size_t) i].varianteDe == c.piste && c.m.r.pistes[(size_t) i].machine == Machine::kickFantome)
+            return i;
+    return -1;
+}
+
+void PageSon::relier()
+{
+    const auto machine = c.laPiste().machine;
+    liens.clear();
+    const auto& inf = info (machine);
+    for (int i = 0; i < nbMacros; ++i)
+    {
+        auto& k = macros[(size_t) i];
+        if (k != nullptr)
+            removeChildComponent (k.get());
+        k = std::make_unique<droz::ui::Knob> (fr (inf.macros[i]), fr (inf.aides[i]) + fr (". Double-clic : valeur du son."), " %");
+        addAndMakeVisible (*k);
+        liens.push_back (std::make_unique<AttacheSlider> (c.p.apvts, PluginProcessor::id (c.piste, "m") + juce::String (i + 1), k->slider));
+    }
+    static constexpr const char* ids[] = { "niveau", "pan", "delai", "reverb" };
+    static constexpr const char* noms[] = { "Niveau", "Pan", "Délai", "Reverb" };
+    static constexpr const char* aides[] = { "Niveau de la piste", "Gauche ou droite", "Envoi vers le délai", "Envoi vers la reverb" };
+    static constexpr const char* unites[] = { " dB", " %", " %", " %" };
+    for (int i = 0; i < 4; ++i)
+    {
+        auto& k = mix[(size_t) i];
+        if (k != nullptr)
+            removeChildComponent (k.get());
+        k = std::make_unique<droz::ui::Knob> (fr (noms[i]), fr (aides[i]), unites[i]);
+        addAndMakeVisible (*k);
+        liens.push_back (std::make_unique<AttacheSlider> (c.p.apvts, PluginProcessor::id (c.piste, ids[i]), k->slider));
+        k->slider.setNumDecimalPlacesToDisplay (i == 0 ? 1 : 0);
+    }
+    for (auto& k : macros)
+        k->slider.setNumDecimalPlacesToDisplay (0);
+    mix[0]->slider.setDoubleClickReturnValue (true, 0.0);
+    pisteReliee = c.piste;
+    machineReliee = machine;
+    // Les controles neufs reprennent l'habillage de l'editeur
+    for (auto& k : macros)
+        k->sendLookAndFeelChange();
+    for (auto& k : mix)
+        k->sendLookAndFeelChange();
+}
+
+void PageSon::rafraichir()
+{
+    if (c.laPiste().active == 0)
+        if (const auto o = c.ordre(); ! o.empty())
+            c.piste = o.front();
+    const auto& p = c.laPiste();
+    if (pisteReliee != c.piste || machineReliee != p.machine)
+        relier();
+    choixPiste.setTexte (fr (droz::kit::info (p.son).nom));
+    choixSon.setTexte (c.m.nom (c.piste));
+    variante.clear (juce::dontSendNotification);
+    for (int v = 0; v < nbVariantes (p.machine); ++v)
+        variante.addItem (fr (nomVariante (p.machine, v)), v + 1);
+    variante.setSelectedId (p.variante + 1, juce::dontSendNotification);
+    for (int i = 0; i < nbMacros; ++i)
+        macros[(size_t) i]->slider.setDoubleClickReturnValue (true, c.m.extra[(size_t) c.piste].macros[(size_t) i] * 100.0f);
+
+    const bool k = kick(), s = c.m.extra[(size_t) c.piste].sample.isNotEmpty();
+    for (auto& v : vues) v.setVisible (k);
+    for (auto* b : std::initializer_list<juce::Component*> { &voirCouches, &voirSomme, &voirBasse, &aligner, &typeClick, &typeDrive, &tonalite })
+        b->setVisible (k);
+    for (auto& carte : cartes)
+    {
+        carte->setVisible (k);
+        carte->rafraichir();
+    }
+    for (auto& q : knobsKick) { q->setVisible (k); q->rafraichir(); }
+    for (auto& q : knobsSample) { q->setVisible (! k && s); q->rafraichir(); }
+    for (auto& q : mix) q->setVisible (! k);
+    inverse.setVisible (! k && s);
+    inverse.setToggleState (p.sample.inverse != 0, juce::dontSendNotification);
+    retireSample.setVisible (s);
+    typeClick.setSelectedId (p.kick.typeClick + 1, juce::dontSendNotification);
+    typeDrive.setSelectedId (p.kick.typeDrive + 1, juce::dontSendNotification);
+    tonalite.setToggleState (p.kick.suitTonalite != 0, juce::dontSendNotification);
+    visuel.oublier();
+    fantomeVu = 0;
+    resized();
+    repaint();
+}
+
+void PageSon::tic()
+{
+    visuel.tic();
+    if (kick())
+    {
+        const auto h = c.empreinte (c.piste);
+        const int f = pisteFantome();
+        const auto hf = h ^ (f >= 0 ? c.empreinte (f) : 1ull);
+        if (hf != fantomeVu)
+        {
+            fantomeVu = hf;
+            for (auto& carte : cartes)
+                carte->majOnde();
+            if (f >= 0)
+            {
+                std::vector<float> g, d;
+                c.rendreCoup (f, g, d, 0.4f);
+                ondeFantome = reduire (g, d, 120);
+            }
+            repaint (rFantome);
+        }
+    }
+}
+
+void PageSon::resized()
+{
+    const int w = getWidth();
+    choixPiste.setBounds (0, 0, 170, 28);
+    choixSon.setBounds (178, 0, 210, 28);
+    biblio.setBounds (394, 0, 30, 28);
+    variante.setBounds (432, 0, 130, 28);
+    ecouter.setBounds (570, 0, 90, 28);
+    retireSample.setBounds (668, 0, 80, 28);
+    importe.setBounds (756, 0, w - 164 - 8 - 756, 28);
+    reglages.setBounds (w - 164, 0, 164, 28);
+    if (kick())
+    {
+        int x = 0;
+        for (auto& b : vues)
+        {
+            const int l = 34 + juce::GlyphArrangement::getStringWidthInt (droz::ui::caps (10.0f), droz::ui::upper (b.getButtonText()));
+            b.setBounds (x, 38, l, 24);
+            x += l + 6;
+        }
+        x += 60;
+        for (auto* b : { &voirCouches, &voirSomme, &voirBasse })
+        {
+            b->setBounds (x, 38, 84, 24);
+            x += 90;
+        }
+        aligner.setBounds (w - 180, 38, 180, 24);
+        visuel.setBounds (0, 70, w, 268);
+        const int lc = 146;
+        for (int i = 0; i < nbCouches; ++i)
+            cartes[(size_t) i]->setBounds (i * (lc + 8), 366, lc, 156);
+        const int xm = nbCouches * (lc + 8);
+        rMacros = { xm, 366, w - xm, 156 };
+        const int lk = (rMacros.getWidth() - 16) / nbMacros;
+        for (int i = 0; i < nbMacros; ++i)
+            macros[(size_t) i]->setBounds (xm + 8 + i * lk, 366 + 34, lk, 108);
+        rFantome = { 0, 532, 300, getHeight() - 532 };
+        rForme = { 308, 532, w - 308, getHeight() - 532 };
+        typeClick.setBounds (rForme.getX() + 14, 562, 168, 24);
+        typeDrive.setBounds (rForme.getX() + 14, 592, 168, 24);
+        tonalite.setBounds (rForme.getX() + 14, 624, 200, 24);
+        for (size_t i = 0; i < knobsKick.size(); ++i)
+            knobsKick[i]->setBounds (rForme.getX() + 236 + (int) i * 100, 552, 90, 110);
+        rSample = rMix = {};
+    }
+    else
+    {
+        visuel.setBounds (0, 38, w, 330);
+        rMacros = { 0, 380, w, 140 };
+        const int lk = (w - 40) / nbMacros;
+        for (int i = 0; i < nbMacros; ++i)
+            macros[(size_t) i]->setBounds (20 + i * lk, 408, lk, 108);
+        rSample = { 0, 530, 632, getHeight() - 530 };
+        rMix = { 640, 530, w - 640, getHeight() - 530 };
+        for (size_t i = 0; i < knobsSample.size(); ++i)
+            knobsSample[i]->setBounds (10 + (int) i * 100, 562, 90, 108);
+        inverse.setBounds (440, 596, 170, 24);
+        for (int i = 0; i < 4; ++i)
+            mix[(size_t) i]->setBounds (rMix.getX() + 10 + i * 102, 562, 96, 108);
+        rForme = rFantome = {};
+    }
+}
+
+void PageSon::paint (juce::Graphics& g)
+{
+    if (kick())
+    {
+        g.setColour (couleurs::dim);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText ("VOIR", voirCouches.getX() - 48, 38, 42, 24, juce::Justification::centredRight);
+        g.drawText ("COUCHES", 0, 344, 80, 18, juce::Justification::centredLeft);
+        g.setFont (droz::ui::body (11.0f));
+        g.drawText (fr ("glisser l'onde pour décaler, Alt pour tourner la phase, clic pour écouter la couche seule"), 78, 344, 600, 18, juce::Justification::centredLeft);
+        droz::ui::drawPanel (g, rMacros, "Macros du kick");
+        droz::ui::drawPanel (g, rForme, fr ("Matière et filtres"));
+        const auto z = droz::ui::drawPanel (g, rFantome, fr ("Kick fantôme"));
+        const int f = pisteFantome();
+        g.setFont (droz::ui::body (11.0f));
+        if (f >= 0)
+        {
+            dessinerOnde (g, z.withWidth (130).withTrimmedBottom (10).toFloat(), ondeFantome, couleurGroupe (c.m.r, c.m.r.pistes[(size_t) f].groupe));
+            g.setColour (couleurs::dim);
+            g.drawFittedText (fr ("Toute retouche du kick le change aussi. Clic : ouvrir sa page (douceur, longueur, lien)."), z.withTrimmedLeft (144), juce::Justification::centredLeft, 5);
+        }
+        else
+        {
+            g.setColour (couleurs::dim);
+            g.drawFittedText (fr ("Pas de kick fantôme lié à ce kick."), z, juce::Justification::centredLeft, 2);
+        }
+        return;
+    }
+    droz::ui::drawPanel (g, rMacros, "Macros");
+    droz::ui::drawPanel (g, rSample, "Couche de sample");
+    droz::ui::drawPanel (g, rMix, "Mixage");
+    const auto& e = c.m.extra[(size_t) c.piste];
+    if (e.sample.isEmpty() || e.audio == nullptr)
+    {
+        g.setColour (couleurs::dim);
+        g.setFont (droz::ui::body (12.0f));
+        if (e.sample.isEmpty())
+            g.drawFittedText (fr ("Glisse un fichier audio sur cette page pour l'ajouter au son de synthèse."), rSample.reduced (14), juce::Justification::centred, 2);
+        else
+            g.drawText (fr ("Fichier absent : ") + juce::File::createFileWithoutCheckingPath (e.sample).getFileName(), rSample.getX() + 430, 560, 190, 18, juce::Justification::centredLeft, true);
+    }
+}
+
+void PageSon::mouseUp (const juce::MouseEvent& e)
+{
+    if (kick() && rFantome.contains (e.getPosition()))
+        if (const int f = pisteFantome(); f >= 0)
+        {
+            c.choisir (f);
+            c.p.ecouter (f);
+        }
+}
+
+bool PageSon::isInterestedInFileDrag (const juce::StringArray& f)
+{
+    return f.size() == 1 && juce::File (f[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3");
+}
+
+void PageSon::filesDropped (const juce::StringArray& f, int, int)
+{
+    if (c.p.chargerSample (c.piste, juce::File (f[0])))
+        c.p.ecouter (c.piste);
+    else
+        c.dire (fr ("Ce fichier ne se lit pas : ") + juce::File (f[0]).getFileName());
+}
+
+void PageSon::importer()
+{
+    choix = std::make_unique<juce::FileChooser> ("Importer un sample", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    choix->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [garde = juce::Component::SafePointer<PageSon> (this)] (const juce::FileChooser& f) {
+        if (garde != nullptr && f.getResult().existsAsFile())
+            garde->filesDropped ({ f.getResult().getFullPathName() }, 0, 0);
+    });
+}
+
+void PageSon::alignerPhases()
+{
+    // Reference : le corps. Chaque couche cherche la place ou elle s'ajoute le mieux a lui sur ses 60 premieres ms.
+    if (! kick())
+        return;
+    auto essai = c.m;
+    auto& k = essai.r.pistes[(size_t) c.piste].kick;
+    const auto mac = c.p.macros (c.piste);
+    const auto audio = c.m.extra[(size_t) c.piste].audio;
+    auto rendre = [&] (int couche) {
+        std::vector<float> g, d;
+        usine::rendreCoup (essai.r.pistes[(size_t) c.piste], mac, nullptr, nullptr, 48000.0, g, d, 0.12f, couche, 0.8f, audio != nullptr ? audio->vue() : Son2 {});
+        return g;
+    };
+    for (auto& q : k.couches)
+        if (&q != &k.couches[(size_t) Couche::corps])
+            q.decalageMs = std::max (0.0f, q.decalageMs);
+    k.couches[(size_t) Couche::corps].decalageMs = std::max (0.0f, k.couches[(size_t) Couche::corps].decalageMs);
+    const auto corps = rendre ((int) Couche::corps);
+    if (std::none_of (corps.begin(), corps.end(), [] (float x) { return std::abs (x) > 1.0e-4f; }))
+        return c.dire (fr ("Aligner les phases se fait sur le corps du kick : il est muet."));
+    auto accord = [&corps] (const std::vector<float>& x, int saut, size_t n) {
+        double s = 0.0;
+        for (size_t i = 0; i < n; ++i)
+            if (const auto j = (long) i - saut; j >= 0 && j < (long) x.size())
+                s += (double) corps[i] * x[(size_t) j];
+        return s;
+    };
+    {
+        auto& sub = k.couches[(size_t) Couche::sub];
+        double mieux = -1.0e30;
+        float garde = sub.phase;
+        for (int a = -180; a < 180; a += 10)
+        {
+            sub.phase = (float) a;
+            if (const double s = accord (rendre ((int) Couche::sub), 0, corps.size()); s > mieux)
+            {
+                mieux = s;
+                garde = (float) a;
+            }
+        }
+        sub.phase = garde;
+    }
+    for (auto couche : { Couche::click, Couche::matiere })
+    {
+        if (couche == Couche::matiere && audio == nullptr)
+            continue;
+        auto& q = k.couches[(size_t) couche];
+        const auto x = rendre ((int) couche);
+        double mieux = 0.0;
+        float decalage = q.decalageMs;
+        bool retourne = false;
+        for (int s = -96; s <= 96; s += 4) // deux millisecondes de chaque cote
+        {
+            const float nouveau = q.decalageMs + (float) s / 48.0f;
+            if (nouveau < 0.0f)
+                continue;
+            const double a = accord (x, s, 2880);
+            if (std::abs (a) > mieux * 1.02)
+            {
+                mieux = std::abs (a);
+                decalage = nouveau;
+                retourne = a < 0.0;
+            }
+        }
+        q.decalageMs = std::round (decalage * 10.0f) * 0.1f;
+        if (retourne)
+            q.phase = std::abs (q.phase) > 90.0f ? 0.0f : 180.0f;
+    }
+    c.p.modifier ([&] (Modele& m) { m.r.pistes[(size_t) c.piste].kick.couches = k.couches; });
+    c.p.ecouter (c.piste);
+    c.dire (fr ("Phases alignées : sub ") + juce::String (juce::roundToInt (k.couches[0].phase)) + fr ("°, click ") + virgule (k.couches[2].decalageMs, 1) + " ms");
+}
+} // namespace ddm::ui

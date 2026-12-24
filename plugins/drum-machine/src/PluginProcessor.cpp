@@ -1,0 +1,758 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+using namespace ddm;
+
+namespace
+{
+// Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
+constexpr int stateVersion = 1;
+
+juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
+
+/** Horloge commune a tous les plugins Droz (boson.h) : depuis le demarrage, jamais une date. */
+uint64_t maintenantMs() noexcept { return (uint64_t) juce::Time::getMillisecondCounter() + 1; }
+
+constexpr double noiresDelai[] = { 0.25, 0.375, 0.5, 1.0 / 3.0, 0.75, 1.0 };
+} // namespace
+
+PluginProcessor::PluginProcessor()
+    : AudioProcessor ([] {
+          BusesProperties b;
+          b = b.withInput ("Basse", juce::AudioChannelSet::stereo(), false).withOutput ("Principale", juce::AudioChannelSet::stereo(), true);
+          for (int i = 1; i <= nbSortiesSeparees; ++i)
+              b = b.withOutput ("Sortie " + juce::String (i), juce::AudioChannelSet::stereo(), false);
+          return b;
+      }()),
+      apvts (*this, nullptr, "ETAT", createLayout())
+{
+    auto lien = [this] (const juce::String& nom) { return apvts.getRawParameterValue (nom); };
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        auto& l = liens[(size_t) i];
+        for (int m = 0; m < nbMacros; ++m)
+            l.m[(size_t) m] = lien (id (i, "m") + juce::String (m + 1));
+        l.niveau = lien (id (i, "niveau"));
+        l.pan = lien (id (i, "pan"));
+        l.delai = lien (id (i, "delai"));
+        l.reverb = lien (id (i, "reverb"));
+        l.coupe = lien (id (i, "coupe"));
+        l.solo = lien (id (i, "solo"));
+    }
+    pFiltre = lien ("kit_filtre");
+    pDisto = lien ("kit_disto");
+    pClipper = lien ("kit_clipper");
+    pPunch = lien ("kit_punch");
+    pGrave = lien ("kit_grave");
+    pCourt = lien ("kit_court");
+    pSale = lien ("kit_sale");
+    pLoin = lien ("kit_loin");
+    pLargeur = lien ("kit_largeur");
+    pBasse = lien ("kit_basse");
+    pVolume = lien ("volume");
+    pTaille = lien ("reverb_taille");
+    pTon = lien ("reverb_ton");
+    pTemps = lien ("delai_temps");
+    pRetour = lien ("delai_retour");
+
+    do
+        instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
+    while (instance == 0);
+    curseur = boson.teteActuelle();
+
+    // Le kit de depart : ses valeurs sont aussi les valeurs par defaut des parametres.
+    const auto& pret = kitDeDepartPret();
+    kit.r = pret.r;
+    kit.kit = kitDeDepart().id;
+    kit.nomKit = fr (kitDeDepart().nom);
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        kit.extra[(size_t) i].son = kitDeDepart().sons[i];
+        kit.extra[(size_t) i].macros = pret.macros[(size_t) i];
+    }
+    {
+        const juce::ScopedLock l (verrou);
+        pousser();
+    }
+    startTimer (500);
+}
+
+PluginProcessor::~PluginProcessor()
+{
+    stopTimer();
+    kits.quitter (instance);
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
+{
+    // Les identifiants et leur numero de version ne changent JAMAIS apres une sortie.
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    auto reel = [] (const juce::String& ident, const juce::String& nom, float a, float b, float defaut, const char* unite) {
+        return std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { ident, 1 }, nom, juce::NormalisableRange<float> (a, b, 0.01f), defaut,
+                                                            juce::AudioParameterFloatAttributes().withLabel (unite).withStringFromValueFunction ([b] (float v, int) {
+                                                                return juce::String (v, b <= 24.0f ? 1 : 0);
+                                                            }));
+    };
+    auto choix = [] (const juce::String& ident, const juce::String& nom, const juce::StringArray& c, int defaut) {
+        return std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ident, 1 }, nom, c, defaut);
+    };
+
+    layout.add (reel ("kit_filtre", "Kit : Filtre", -100, 100, 0, "%"));
+    layout.add (reel ("kit_disto", "Kit : Disto", 0, 100, 0, "%"));
+    layout.add (reel ("kit_clipper", "Kit : Clipper", 0, 100, 0, "%"));
+    layout.add (reel ("kit_punch", "Kit : Punch", -100, 100, 0, "%"));
+    layout.add (reel ("kit_grave", "Kit : Grave", -100, 100, 0, "%"));
+    layout.add (reel ("kit_court", "Kit : Court", 0, 100, 0, "%"));
+    layout.add (reel ("kit_sale", "Kit : Sale", 0, 100, 0, "%"));
+    layout.add (reel ("kit_loin", "Kit : Loin", 0, 100, 0, "%"));
+    layout.add (reel ("kit_largeur", "Kit : Largeur", 0, 200, 100, "%"));
+    layout.add (reel ("kit_basse", "Kit : Basse libre", 0, 100, 0, "%"));
+    layout.add (reel ("volume", "Volume", -60, 6, 0, "dB"));
+    layout.add (reel ("reverb_taille", "Reverb : Taille", 0, 100, juce::roundToInt (kitDeDepart().taille * 100.0f), "%"));
+    layout.add (reel ("reverb_ton", "Reverb : Ton", 0, 100, juce::roundToInt (kitDeDepart().ton * 100.0f), "%"));
+    layout.add (choix ("delai_temps", fr ("Délai : Temps"), { "1/16", fr ("1/16 pointé"), "1/8", "1/4 triolet", fr ("1/8 pointé"), "1/4" }, 4));
+    layout.add (reel ("delai_retour", fr ("Délai : Retour"), 0, 90, 35, "%"));
+
+    const auto& pret = kitDeDepartPret();
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto k = (size_t) i;
+        const juce::String nom = "Piste " + juce::String (i + 1) + " : ";
+        auto groupe = std::make_unique<juce::AudioProcessorParameterGroup> ("piste" + juce::String (i + 1), "Piste " + juce::String (i + 1), " | ");
+        for (int m = 0; m < nbMacros; ++m)
+            groupe->addChild (reel (id (i, "m") + juce::String (m + 1), nom + "Macro " + juce::String (m + 1), 0, 100, juce::roundToInt (pret.macros[k][(size_t) m] * 100.0f), "%"));
+        groupe->addChild (reel (id (i, "niveau"), nom + "Niveau", -60, 12, pret.niveaux[k], "dB"));
+        groupe->addChild (reel (id (i, "pan"), nom + "Panoramique", -100, 100, 0, "%"));
+        groupe->addChild (reel (id (i, "delai"), nom + fr ("Délai"), 0, 100, juce::roundToInt (pret.delais[k] * 100.0f), "%"));
+        groupe->addChild (reel (id (i, "reverb"), nom + "Reverb", 0, 100, juce::roundToInt (pret.reverbs[k] * 100.0f), "%"));
+        groupe->addChild (choix (id (i, "coupe"), nom + "Muet", { "Non", "Oui" }, 0));
+        groupe->addChild (choix (id (i, "solo"), nom + "Solo", { "Non", "Oui" }, 0));
+        layout.add (std::move (groupe));
+    }
+    return layout;
+}
+
+//==============================================================================
+// Kit (fil des messages, ou celui de l'hote pour l'etat)
+
+void PluginProcessor::pousser()
+{
+    ++generation;
+    Moteur::Samples vues {};
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto k = (size_t) i;
+        if (envoyes[k] != kit.extra[k].audio)
+        {
+            if (envoyes[k] != nullptr)
+                retires.push_back ({ envoyes[k], generation });
+            envoyes[k] = kit.extra[k].audio;
+        }
+        if (envoyes[k] != nullptr)
+            vues[k] = envoyes[k]->vue();
+    }
+    {
+        const juce::SpinLock::ScopedLockType l (verrouAudio);
+        aEnvoyer.r = kit.r;
+        aEnvoyer.s = vues;
+        aEnvoyer.generation = generation;
+        aEnvoyer.neuf = true;
+    }
+    revision.fetch_add (1);
+}
+
+void PluginProcessor::modifier (const std::function<void (Modele&)>& f)
+{
+    const juce::ScopedLock l (verrou);
+    f (kit);
+    pousser();
+}
+
+void PluginProcessor::poser (const char* identifiant, float valeur)
+{
+    if (auto* p = apvts.getParameter (identifiant); p != nullptr && std::isfinite (valeur))
+        p->setValueNotifyingHost (p->convertTo0to1 (valeur));
+}
+
+void PluginProcessor::poserParams (int piste, const Macros& m, float niveauDb, float delai, float reverb)
+{
+    auto met = [this, piste] (const juce::String& suffixe, float v) {
+        if (auto* p = parametre (piste, suffixe.toRawUTF8()))
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+    };
+    for (int i = 0; i < nbMacros; ++i)
+        met ("m" + juce::String (i + 1), m[(size_t) i] * 100.0f);
+    met ("niveau", niveauDb);
+    met ("delai", (float) juce::roundToInt (delai * 100.0f));
+    met ("reverb", (float) juce::roundToInt (reverb * 100.0f));
+}
+
+void PluginProcessor::chargerKit (const usine::Kit& k)
+{
+    const auto pret = preparerKit (k);
+    modifier ([&] (Modele& m) {
+        // Les sorties choisies restent : elles vont avec le projet, pas avec le kit.
+        std::array<uint8_t, nbPistes> sorties {};
+        for (int i = 0; i < nbPistes; ++i)
+            sorties[(size_t) i] = m.r.pistes[(size_t) i].sortie;
+        m.r = pret.r;
+        m.kit = k.id;
+        m.nomKit = fr (k.nom);
+        for (int i = 0; i < nbPistes; ++i)
+        {
+            m.r.pistes[(size_t) i].sortie = sorties[(size_t) i];
+            m.extra[(size_t) i] = {};
+            m.extra[(size_t) i].son = k.sons[i];
+            m.extra[(size_t) i].macros = pret.macros[(size_t) i];
+        }
+    });
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        poserParams (i, pret.macros[(size_t) i], pret.niveaux[(size_t) i], pret.delais[(size_t) i], pret.reverbs[(size_t) i]);
+        if (auto* p = parametre (i, "pan"))
+            p->setValueNotifyingHost (p->getDefaultValue());
+    }
+    poser ("reverb_taille", k.taille * 100.0f);
+    poser ("reverb_ton", k.ton * 100.0f);
+}
+
+void PluginProcessor::chargerSon (int piste, const usine::Son& s)
+{
+    if (piste < 0 || piste >= nbPistes)
+        return;
+    Macros m {};
+    modifier ([&] (Modele& k) {
+        auto& p = k.r.pistes[(size_t) piste];
+        auto& e = k.extra[(size_t) piste];
+        m = usine::poserSon (p, s, true);
+        k.relierVariantes();
+        e = {};
+        e.son = s.id;
+        e.macros = m;
+        const auto* mere = k.mere (piste);
+        const auto mm = mere != nullptr ? macros (p.varianteDe) : Macros {};
+        if (mere != nullptr)
+            usine::peser (p, m, mere, &mm); // depend des reglages du moment de la piste d'origine
+        else
+            p.trimDb = poidsSon (p, m, s.id, nullptr, nullptr);
+    });
+    for (int i = 0; i < nbMacros; ++i)
+        if (auto* p = apvts.getParameter (id (piste, "m") + juce::String (i + 1)))
+            p->setValueNotifyingHost (m[(size_t) i]);
+}
+
+void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, const usine::Son& s)
+{
+    if (piste < 0 || piste >= nbPistes)
+        return;
+    modifier ([&] (Modele& k) {
+        auto& p = k.r.pistes[(size_t) piste];
+        p = {};
+        p.active = 1;
+        p.son = son;
+        p.groupe = (uint8_t) juce::jlimit (0, droz::kit::maxGroupes - 1, groupe);
+        int note = droz::kit::info (son).note;
+        auto prise = [&] (int n) {
+            for (int j = 0; j < nbPistes; ++j)
+                if (j != piste && k.r.pistes[(size_t) j].active != 0 && k.r.pistes[(size_t) j].note == n)
+                    return true;
+            return false;
+        };
+        for (int essai = 60; prise (note) && essai < 100; ++essai)
+            note = essai;
+        p.note = (uint8_t) note;
+        auto& g = k.r.groupes[p.groupe];
+        if (g.actif == 0)
+        {
+            g.actif = 1;
+            g.couleur = p.groupe;
+            droz::kit::copierNom (g.nom, droz::kit::nomGroupe (p.groupe));
+        }
+    });
+    chargerSon (piste, s);
+    poserParams (piste, macros (piste), 0.0f, 0.0f, envoiReverb (son, 0.1f));
+    for (const char* suffixe : { "pan", "coupe", "solo" }) // la piste d'avant a pu les laisser regles
+        if (auto* q = parametre (piste, suffixe))
+            q->setValueNotifyingHost (q->getDefaultValue());
+}
+
+void PluginProcessor::retirerPiste (int piste)
+{
+    if (piste < 0 || piste >= nbPistes)
+        return;
+    modifier ([piste] (Modele& k) {
+        k.r.pistes[(size_t) piste] = {};
+        k.extra[(size_t) piste] = {};
+        for (auto& p : k.r.pistes)
+        {
+            if (p.varianteDe == piste)
+                p.varianteDe = -1;
+            if (p.coupePar == piste)
+                p.coupePar = -1;
+        }
+        k.relierVariantes();
+    });
+}
+
+bool PluginProcessor::chargerSample (int piste, const juce::File& f)
+{
+    if (piste < 0 || piste >= nbPistes)
+        return false;
+    const auto s = lireSample (f);
+    if (s == nullptr)
+        return false;
+    modifier ([&] (Modele& k) {
+        k.extra[(size_t) piste].sample = f.getFullPathName();
+        k.extra[(size_t) piste].audio = s;
+    });
+    return true;
+}
+
+void PluginProcessor::repartirSorties (bool troisBus)
+{
+    modifier ([troisBus] (Modele& k) {
+        for (auto& p : k.r.pistes)
+            p.sortie = (uint8_t) (! troisBus ? 0 : p.groupe <= droz::kit::gSnare ? 1 : p.groupe <= droz::kit::gCymbales ? 2 : 3);
+    });
+}
+
+std::unique_ptr<juce::XmlElement> PluginProcessor::photo() const
+{
+    auto x = modele().versXml();
+    for (int i = 0; i < nbPistes; ++i)
+        for (const char* s : { "m1", "m2", "m3", "m4", "m5", "m6", "niveau", "pan", "delai", "reverb" })
+            if (auto* p = parametre (i, s))
+                x->setAttribute (id (i, s), juce::String (p->convertFrom0to1 (p->getValue()), 3));
+    for (const char* s : { "reverb_taille", "reverb_ton" })
+        if (auto* p = apvts.getParameter (s))
+            x->setAttribute (s, juce::String (p->convertFrom0to1 (p->getValue()), 3));
+    return x;
+}
+
+void PluginProcessor::remettre (const juce::XmlElement& x)
+{
+    if (! x.hasTagName ("KIT"))
+        return;
+    modifier ([&x] (Modele& m) { m.depuisXml (x); });
+    for (int i = 0; i < nbPistes; ++i)
+        for (const char* s : { "m1", "m2", "m3", "m4", "m5", "m6", "niveau", "pan", "delai", "reverb" })
+            if (auto* p = parametre (i, s); p != nullptr && std::isfinite (x.getDoubleAttribute (id (i, s), std::numeric_limits<double>::quiet_NaN())))
+                p->setValueNotifyingHost (p->convertTo0to1 ((float) x.getDoubleAttribute (id (i, s))));
+    for (const char* s : { "reverb_taille", "reverb_ton" })
+        if (x.hasAttribute (s))
+            poser (s, (float) x.getDoubleAttribute (s));
+}
+
+bool PluginProcessor::enregistrerKit (const juce::String& nom)
+{
+    modifier ([&nom] (Modele& m) { m.nomKit = nom; m.kit = {}; });
+    droz::biblio::Preset p;
+    p.type = droz::biblio::Type::kit;
+    p.sousCat = droz::biblio::sc::kit;
+    p.nom = nom.toStdString();
+    p.plugin = "drum-machine";
+    p.format = formatKit;
+    p.version = JucePlugin_VersionString;
+    p.contenu = photo()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader()).toStdString();
+    return droz::biblio::enregistrer (p);
+}
+
+bool PluginProcessor::enregistrerSon (int piste, const juce::String& nom)
+{
+    const auto m = modele();
+    if (piste < 0 || piste >= nbPistes || m.r.pistes[(size_t) piste].active == 0)
+        return false;
+    auto e = m.extra[(size_t) piste];
+    auto q = m.r.pistes[(size_t) piste];
+    e.macros = macros (piste);
+    e.son = {};
+    droz::kit::copierNom (q.nom, nom.toRawUTF8());
+    droz::biblio::Preset p;
+    p.type = droz::biblio::Type::sons;
+    p.sousCat = droz::biblio::sc::son;
+    p.nom = nom.toStdString();
+    p.plugin = "drum-machine";
+    p.format = formatSon;
+    p.version = JucePlugin_VersionString;
+    p.etiquettes = { juce::String (droz::kit::info (q.son).id).toStdString() };
+    p.contenu = Modele::pisteVersXml (q, e)->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader()).toStdString();
+    if (! droz::biblio::enregistrer (p))
+        return false;
+    modifier ([&] (Modele& k) { droz::kit::copierNom (k.r.pistes[(size_t) piste].nom, nom.toRawUTF8()); });
+    return true;
+}
+
+void PluginProcessor::chargerPreset (const droz::biblio::Preset& p, int piste)
+{
+    const auto x = juce::parseXML (juce::String::fromUTF8 (p.contenu.c_str()));
+    if (x == nullptr)
+        return;
+    if (p.format == formatKit)
+        remettre (*x);
+    else if (p.format == formatSon && x->hasTagName ("PISTE") && piste >= 0 && piste < nbPistes)
+    {
+        Macros m {};
+        modifier ([&] (Modele& k) {
+            Modele::pisteDepuisXml (*x, k.r.pistes[(size_t) piste], k.extra[(size_t) piste], false);
+            k.relierVariantes();
+            m = k.extra[(size_t) piste].macros;
+        });
+        for (int i = 0; i < nbMacros; ++i)
+            if (auto* q = apvts.getParameter (id (piste, "m") + juce::String (i + 1)))
+                q->setValueNotifyingHost (m[(size_t) i]);
+    }
+}
+
+Macros PluginProcessor::macros (int piste) const noexcept
+{
+    Macros m {};
+    for (int i = 0; i < nbMacros; ++i)
+        m[(size_t) i] = liens[(size_t) piste].m[(size_t) i]->load() * 0.01f;
+    return m;
+}
+
+void PluginProcessor::publierKit()
+{
+    const auto m = modele();
+    droz::kit::Kit k;
+    k.groupes = m.r.groupes;
+    droz::kit::copierNom (k.nom, m.nomKit.toRawUTF8());
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto& p = m.r.pistes[(size_t) i];
+        auto& q = k.pistes[(size_t) i];
+        q.active = p.active;
+        q.son = p.son;
+        q.groupe = p.groupe;
+        q.role = p.role;
+        q.note = p.note;
+        q.varianteDe = p.varianteDe;
+        q.coupee = liens[(size_t) i].coupe->load() > 0.5f ? 1 : 0;
+        droz::kit::copierNom (q.nom, p.nom);
+    }
+    kits.publier (instance, droz::boson::Source::drumMachine, k, maintenantMs());
+}
+
+void PluginProcessor::timerCallback()
+{
+    publierKit();
+    const auto t = maintenantMs();
+    const auto vu = vuSequenceur.load();
+    sequenceurVivant = vu != 0 && t < vu + 3000;
+    cosmogonyVivant = boson.meneurVivant (t);
+
+    // Libere les samples que plus aucun coup ne lit
+    const juce::ScopedLock l (verrou);
+    const auto propre = moteur.generationPropre.load (std::memory_order_acquire);
+    std::erase_if (retires, [propre] (const Retire& r) { return r.generation <= propre; });
+}
+
+//==============================================================================
+// Audio
+
+void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    frequence = sampleRate;
+    basse.assign ((size_t) juce::jmax (samplesPerBlock, 8192), 0.0f);
+    moteur.prepare (sampleRate);
+    jouait = false;
+    dernierPas = -1;
+    for (auto& p : datePas)
+        p.fill (-1);
+}
+
+bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+        return false;
+    for (int b = 1; b < layouts.outputBuses.size(); ++b)
+        if (const auto& c = layouts.outputBuses.getReference (b); ! c.isDisabled() && c != juce::AudioChannelSet::stereo())
+            return false;
+    for (const auto& c : layouts.inputBuses)
+        if (! c.isDisabled() && c != juce::AudioChannelSet::stereo() && c != juce::AudioChannelSet::mono())
+            return false;
+    return true;
+}
+
+void PluginProcessor::lireParametres() noexcept
+{
+    std::array<ParamsPiste, nbPistes> p {};
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto& l = liens[(size_t) i];
+        auto& q = p[(size_t) i];
+        for (int m = 0; m < nbMacros; ++m)
+            q.macros[(size_t) m] = l.m[(size_t) m]->load() * 0.01f;
+        q.niveau = droz::dbToGain (l.niveau->load(), -59.9f);
+        q.pan = l.pan->load() * 0.01f;
+        q.delai = l.delai->load() * 0.01f;
+        q.reverb = l.reverb->load() * 0.01f;
+        q.muette = l.coupe->load() > 0.5f;
+        q.solo = l.solo->load() > 0.5f;
+    }
+    ParamsKit k;
+    k.filtre = pFiltre->load() * 0.01f;
+    k.disto = pDisto->load() * 0.01f;
+    k.clipper = pClipper->load() * 0.01f;
+    k.punch = pPunch->load() * 0.01f;
+    k.grave = pGrave->load() * 0.01f;
+    k.court = pCourt->load() * 0.01f;
+    k.sale = pSale->load() * 0.01f;
+    k.loin = pLoin->load() * 0.01f;
+    k.largeur = pLargeur->load() * 0.01f;
+    k.basse = pBasse->load() * 0.01f;
+    k.volume = droz::dbToGain (pVolume->load(), -59.9f);
+    k.taille = pTaille->load() * 0.01f;
+    k.ton = pTon->load() * 0.01f;
+    k.retour = pRetour->load() * 0.01f;
+    k.secondesDelai = noiresDelai[juce::jlimit (0, 5, juce::roundToInt (pTemps->load()))] * 60.0 / tempo;
+    k.tonique = tonique.load();
+    moteur.regler (p, k);
+}
+
+void PluginProcessor::lireBoson (double positionNoires, bool joue) noexcept
+{
+    juce::ignoreUnused (positionNoires, joue);
+    droz::boson::Evenement e;
+    for (int n = 0; n < 512 && boson.recevoir (curseur, e); ++n)
+    {
+        if (e.source != droz::boson::Source::drumSequencer)
+            continue;
+        vuSequenceur = maintenantMs();
+        if (e.type == droz::boson::TypeEvenement::modulation && e.note < 128 && std::isfinite (e.extra))
+        {
+            auto& m = modulations[e.note];
+            if (std::abs (m.position - e.positionNoires) > 1.0e-6)
+                m = { 0.0f, 0.5f, e.positionNoires };
+            if (e.valeur == (uint8_t) droz::boson::ParametreModulation::pitch)
+                m.tons = juce::jlimit (-24.0f, 24.0f, e.extra);
+            else if (e.valeur == (uint8_t) droz::boson::ParametreModulation::decay)
+                m.decay = juce::jlimit (0.0f, 1.0f, e.extra);
+        }
+    }
+    droz::boson::Etat etat;
+    if (boson.meneurVivant (maintenantMs()))
+    {
+        if (boson.lire (etat))
+            tonique = (((int) etat.tonique + (int) etat.transposition) % 12 + 12) % 12;
+    }
+    else
+        tonique = -1;
+}
+
+void PluginProcessor::jouerNote (int note, float force, double position, bool joue) noexcept
+{
+    float tons = 0.0f, duree = 1.0f;
+    if (joue)
+    {
+        auto& m = modulations[(size_t) note];
+        if (std::abs (m.position - position) < 0.03) // la modulation de ce coup, envoyee par le Drum Sequencer
+        {
+            tons = m.tons;
+            duree = std::pow (2.0f, (m.decay - 0.5f) * 3.0f);
+        }
+        float t = 0.0f;
+        if (const int piste = moteur.pisteDeNote (note, t); piste >= 0)
+        {
+            const int n = nbPas.load();
+            const auto g = (int64_t) std::floor (position * 4.0 + 0.5);
+            const auto c = (size_t) (((g % n) + n) % n);
+            pasJoues[(size_t) piste][c] = force;
+            datePas[(size_t) piste][c] = g;
+        }
+    }
+    moteur.note (note, force, tons, duree);
+}
+
+void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+
+    // L'entree partage la memoire de la sortie : on la copie avant d'effacer.
+    const float* entree = nullptr;
+    if (auto* bus = getBus (true, 0); bus != nullptr && bus->isEnabled() && n <= (int) basse.size())
+    {
+        const auto e = getBusBuffer (buffer, true, 0);
+        if (e.getNumChannels() > 0)
+        {
+            const float g = 1.0f / (float) e.getNumChannels();
+            juce::FloatVectorOperations::copyWithMultiply (basse.data(), e.getReadPointer (0), g, n);
+            for (int c = 1; c < e.getNumChannels(); ++c)
+                juce::FloatVectorOperations::addWithMultiply (basse.data(), e.getReadPointer (c), g, n);
+            entree = basse.data();
+        }
+    }
+    basseBranchee = entree != nullptr;
+    buffer.clear();
+
+    // Transport
+    double ppq = 0.0, parMesure = 4.0, debutMesure = 0.0;
+    bool joue = false;
+    if (auto* tete = getPlayHead())
+        if (const auto pos = tete->getPosition())
+        {
+            if (const auto b = pos->getBpm(); b && *b > 10.0 && *b < 1000.0)
+                tempo = *b;
+            if (const auto s = pos->getTimeSignature(); s && s->numerator > 0 && s->denominator > 0)
+                parMesure = juce::jlimit (0.5, 16.0, 4.0 * s->numerator / s->denominator);
+            if (const auto q = pos->getPpqPosition(); q && std::isfinite (*q))
+            {
+                ppq = *q;
+                joue = pos->getIsPlaying();
+            }
+            debutMesure = std::floor (ppq / parMesure) * parMesure;
+            if (const auto d = pos->getPpqPositionOfLastBarStart(); d && std::isfinite (*d) && *d <= ppq + 1.0e-6 && ppq - *d < parMesure + 1.0e-6)
+                debutMesure = *d;
+        }
+    const double noiresParEch = tempo / (60.0 * getSampleRate());
+    if (joue && ! jouait)
+        moteur.recommencer();
+    jouait = joue;
+
+    lireBoson (ppq, joue);
+    if ((depuisPresence += n / getSampleRate()) >= 1.0)
+    {
+        depuisPresence = 0.0;
+        boson.envoyer (droz::boson::presence (droz::boson::Source::drumMachine, instance, JucePlugin_VersionCode));
+    }
+
+    {
+        const juce::SpinLock::ScopedTryLockType l (verrouAudio);
+        if (l.isLocked() && aEnvoyer.neuf)
+        {
+            moteur.configurer (aEnvoyer.r, aEnvoyer.s, aEnvoyer.generation);
+            aEnvoyer.neuf = false;
+        }
+    }
+    lireParametres();
+
+    // Pas affiches : une case que la tete depasse sans coup s'eteint
+    const int np = juce::jlimit (4, maxPas, juce::roundToInt (parMesure * 4.0));
+    if (np != nbPas.load())
+    {
+        nbPas = np;
+        for (int i = 0; i < nbPistes; ++i)
+            for (int c = 0; c < maxPas; ++c)
+                pasJoues[(size_t) i][(size_t) c] = 0.0f;
+    }
+    if (joue)
+    {
+        const auto g = (int64_t) std::floor (ppq * 4.0 - 0.6);
+        const auto c = (size_t) (((g % np) + np) % np);
+        if (g != dernierPas)
+        {
+            dernierPas = g;
+            for (int i = 0; i < nbPistes; ++i)
+                if (datePas[(size_t) i][c] != g)
+                    pasJoues[(size_t) i][c] = 0.0f;
+        }
+        const auto v = (int64_t) std::floor (ppq * 4.0);
+        pasCourant = (int) (((v % np) + np) % np);
+    }
+    else
+        pasCourant = -1;
+
+    for (int i = 0; i < nbPistes; ++i)
+        if (const auto e = ecoutes[(size_t) i].exchange (0); e != 0)
+            moteur.jouer (i, (float) (e & 255u) / 255.0f, 0.0f, 1.0f, (int) (e >> 8) - 2);
+
+    // Sorties : une sortie eteinte rend ses pistes a la principale
+    float* sorties[Moteur::nbBus][2] {};
+    for (int b = 0; b < Moteur::nbBus; ++b)
+        if (auto* bus = getBus (false, b); bus != nullptr && bus->isEnabled())
+        {
+            auto t = getBusBuffer (buffer, false, b);
+            if (t.getNumChannels() >= 2)
+            {
+                sorties[b][0] = t.getWritePointer (0);
+                sorties[b][1] = t.getWritePointer (1);
+            }
+        }
+    if (sorties[0][0] == nullptr)
+        return;
+
+    auto rendre = [&] (int de, int a) {
+        if (a <= de)
+            return;
+        float* s[Moteur::nbBus][2];
+        for (int b = 0; b < Moteur::nbBus; ++b)
+            for (int c = 0; c < 2; ++c)
+                s[b][c] = sorties[b][c] != nullptr ? sorties[b][c] + de : nullptr;
+        moteur.rendre (s, a - de, entree != nullptr ? entree + de : nullptr,
+                       joue ? (ppq + de * noiresParEch - debutMesure) / parMesure : -1.0, noiresParEch / parMesure);
+    };
+    int fait = 0;
+    for (const auto meta : midi)
+    {
+        const int quand = juce::jlimit (0, n, meta.samplePosition);
+        const auto* o = meta.data;
+        if (meta.numBytes < 3)
+            continue;
+        const int statut = o[0] & 0xf0;
+        if (statut == 0x90 && o[2] > 0)
+        {
+            rendre (fait, quand);
+            fait = juce::jmax (fait, quand);
+            jouerNote (o[1] & 127, (float) o[2] / 127.0f, ppq + quand * noiresParEch, joue);
+        }
+        else if (statut == 0xb0 && (o[1] == 120 || o[1] == 123))
+        {
+            rendre (fait, quand);
+            fait = juce::jmax (fait, quand);
+            moteur.toutCouper();
+        }
+    }
+    rendre (fait, n);
+}
+
+//==============================================================================
+juce::AudioProcessorEditor* PluginProcessor::createEditor()
+{
+    return new PluginEditor (*this);
+}
+
+void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    auto state = apvts.copyState();
+    state.setProperty ("version_etat", stateVersion, nullptr);
+    state.setProperty ("largeur", editorWidth.load(), nullptr);
+    state.setProperty ("hauteur", editorHeight.load(), nullptr);
+
+    if (auto xml = state.createXml())
+    {
+        xml->deleteAllChildElementsWithTagName ("KIT");
+        xml->addChildElement (modele().versXml().release());
+        copyXmlToBinary (*xml, destData);
+    }
+}
+
+void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    const auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
+        return; // etat illisible : on garde les reglages courants plutot que de planter
+
+    if (const auto* k = xml->getChildByName ("KIT"))
+    {
+        modifier ([k] (Modele& m) { m.depuisXml (*k); });
+        xml->deleteAllChildElementsWithTagName ("KIT");
+    }
+    // Une valeur illisible (nan, infini) : on retire la ligne, le parametre reprend son defaut.
+    for (auto* e = xml->getFirstChildElement(); e != nullptr;)
+    {
+        auto* suivant = e->getNextElement();
+        if (e->hasAttribute ("value") && ! std::isfinite (e->getDoubleAttribute ("value")))
+            xml->removeChildElement (e, true);
+        e = suivant;
+    }
+    editorWidth = juce::jlimit (825, 2200, xml->getIntAttribute ("largeur", 1100));
+    editorHeight = juce::jlimit (600, 1600, xml->getIntAttribute ("hauteur", 800));
+    apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    revision.fetch_add (1);
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new PluginProcessor();
+}
