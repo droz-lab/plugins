@@ -322,7 +322,7 @@ inline void dessinerSortieMidi (juce::Graphics& g, juce::Rectangle<float> r, juc
 // anime avec t (secondes ; t = 0 : le dessin au repos). Pour droz::ui::EnteteOnglets::dessinerIcone.
 enum class Page { jeu, structure, interactions, courbes, memoires, avance,
                   // Cosmogony (24/12) : ajoutees a la fin, les valeurs du dessus ne bougent pas
-                  idees, main, preparer, bus, looper };
+                  preparer, bus, looper };
 
 inline void dessinerPage (juce::Graphics& g, juce::Rectangle<float> r, Page page, juce::Colour c, double temps)
 {
@@ -389,38 +389,6 @@ inline void dessinerPage (juce::Graphics& g, juce::Rectangle<float> r, Page page
                 else
                     g.drawRoundedRectangle (q.reduced (0.5f), 1.5f, e * 0.7f);
             }
-            break;
-        }
-        case Page::idees:
-        {
-            // huit cartes ; l'idee qui joue passe de l'une a l'autre (cartes Idees de Cosmogony)
-            const int allumee = static_cast<int> (t * 1.2f) % 8;
-            const float w = r.getWidth() * 0.2f, h = r.getHeight() * 0.42f;
-            for (int k = 0; k < 8; ++k)
-            {
-                const juce::Rectangle<float> q (r.getX() + (k % 4) * r.getWidth() * 0.27f, r.getY() + (k / 4) * r.getHeight() * 0.58f, w, h);
-                if (k == allumee)
-                    g.fillRoundedRectangle (q, 1.0f);
-                else
-                    g.drawRoundedRectangle (q.reduced (0.4f), 1.0f, e * 0.6f);
-            }
-            break;
-        }
-        case Page::main:
-        {
-            // la main du live : un bouton Drop qui se remplit puis eclate
-            const float m = t > 0.0f ? std::fmod (t * 0.6f, 1.0f) : 0.6f;
-            const auto q = r.reduced (0.5f);
-            g.drawRoundedRectangle (q, 2.0f, e * 0.8f);
-            if (m < 0.85f)
-                g.fillRoundedRectangle (q.withWidth (q.getWidth() * m / 0.85f).reduced (1.5f), 1.5f);
-            else
-                for (int k = 0; k < 6; ++k)
-                {
-                    const float a = k * pi / 3.0f, l = r.getHeight() * (0.2f + (m - 0.85f) * 2.0f);
-                    const auto c0 = q.getCentre();
-                    g.drawLine ({ c0, c0 + juce::Point<float> (std::cos (a), std::sin (a)) * l }, e * 0.7f);
-                }
             break;
         }
         case Page::preparer:
