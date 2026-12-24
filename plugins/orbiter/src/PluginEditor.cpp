@@ -498,38 +498,29 @@ void VuePartie::toutChoisir()
 
 bool VuePartie::touche (const juce::KeyPress& k)
 {
+    // Les raccourcis communs (droz::ui::lireTouche) : 1 2 3 (ou V B E) selection, crayon, gomme, 4 Velocite ; Ctrl+C / V ;
+    // Suppr. En plus : Ctrl+A choisit toutes les notes.
     const auto mods = k.getModifiers();
-    const int c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
-    if (mods.isCommandDown() && c == 'c')
-    {
-        copierMesure (juce::jmax (0, mesureSurvolee));
-        return true;
-    }
-    if (mods.isCommandDown() && c == 'v')
-    {
-        collerMesure (juce::jmax (0, mesureSurvolee));
-        return true;
-    }
-    if (mods.isCommandDown() && c == 'a')
+    if (mods.isCommandDown() && ! mods.isShiftDown() && juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode()) == 'a')
     {
         toutChoisir();
         return true;
     }
-    if (! mods.isAnyModifierKeyDown() && (k.getKeyCode() == juce::KeyPress::deleteKey || k.getKeyCode() == juce::KeyPress::backspaceKey))
+    int n = 0;
+    switch (droz::ui::lireTouche (k, n))
     {
-        effacerChoix();
-        return true;
+        case droz::ui::Raccourci::copier: copierMesure (juce::jmax (0, mesureSurvolee)); return true;
+        case droz::ui::Raccourci::coller: collerMesure (juce::jmax (0, mesureSurvolee)); return true;
+        case droz::ui::Raccourci::effacer: effacerChoix(); return true;
+        case droz::ui::Raccourci::outil:
+            if (n > 3)
+                return false;
+            outil = n == 0 ? Outil::selection : (n == 1 ? Outil::crayon : (n == 2 ? Outil::gomme : Outil::velocite));
+            if (surOutil)
+                surOutil();
+            return true;
+        default: return false;
     }
-    if (! mods.isAnyModifierKeyDown() && (c == 'v' || c == 'b' || c == 'e' || c == '1' || c == '2' || c == '3' || c == '4'))
-    {
-        // 0.11 (Zomban) : 1, 2, 3 comme dans Bitwig ; V, B, E restent ; 0.16 : 4 = Velocite (comme le mode Vel du DS)
-        outil = (c == 'v' || c == '1') ? Outil::selection
-              : ((c == 'b' || c == '2') ? Outil::crayon : (c == '4' ? Outil::velocite : Outil::gomme));
-        if (surOutil)
-            surOutil();
-        return true;
-    }
-    return false;
 }
 
 void VuePartie::menuCase (int i)
@@ -909,6 +900,12 @@ Cellule::Cellule (juce::AudioProcessorValueTreeState& s, const juce::String& i, 
         curseur = std::make_unique<juce::Slider> (juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight);
         curseur->setTooltip (aide);
         curseur->setTextBoxStyle (juce::Slider::TextBoxRight, false, 52, droz::ui::metrics::row);
+        // une couleur par sens (docs/HABILLAGE.md) : la Vie et l'evolution en ambre, les hauteurs en vert d'eau,
+        // les ornements et variations en cyan, le reste en orange
+        namespace co = droz::ui::colours;
+        droz::ui::colorerCurseur (*curseur, id.startsWith ("vie") || id.contains ("evolution") ? co::evolution
+                                            : (id == "octave" || id.contains ("registre") || id.contains ("hauteur") ? co::hauteur
+                                            : (id.startsWith ("mel_") || id.contains ("variation") ? co::variation : co::accent)));
         addAndMakeVisible (*curseur);
         aCurseur = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, id, *curseur);
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (p))
@@ -1170,6 +1167,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     reglagesB.setTooltip (fr ("Réglages : taille de la fenêtre (on peut aussi tirer le coin), Sortie et réglages du VST (canaux MIDI, bus suivi, freeze, écoute)."));
     reglagesB.onClick = [this] { menuReglages(); };
     addAndMakeVisible (reglagesB);
+    aideB.setTooltip (fr ("Aide : les touches et les notes MIDI de commande (touche ?)."));
+    aideB.onClick = [this] { montrerAide(); };
+    addAndMakeVisible (aideB);
+    for (auto* i : { &infoBas, &infoDroite })
+        addChildComponent (*i);
     ongletJeu.setTooltip (fr ("Le jeu : rôle, idée, vie, énergie, gestes."));
     ongletSortie.setTooltip (fr ("La sortie : canaux MIDI, bus suivi, freeze, écoute."));
     ongletMemoires.setTooltip (fr ("Les mémoires : 16 cases par Galaxie, rappelées par Cosmogony ou au clic, avec leur Program Change."));
@@ -1214,7 +1216,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     {
         auto& b = des[(size_t) d];
         b.setButtonText (fr (nomsDes[d]));
-        b.setTooltip (fr ("Dé : clic = petite dose (on bouge autour), Maj-clic = grande dose (on tire dans toute la plage). Notes 56 à 60. Revenir annule les hauteurs."));
+        b.setTooltip (fr ("Dé : clic = petite dose (on bouge autour), Maj-clic = grande dose (on tire dans toute la plage). Notes 55 (rythme), 56 (hauteurs), 57 (timbre), 67 (vie), 68 (tout). Avant annule les hauteurs."));
         b.onClick = [this, d]
         {
             const bool grand = juce::ModifierKeys::getCurrentModifiers().isShiftDown() || d == 4;
@@ -1290,6 +1292,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         actionsGrille[3].onClick = [this] { visuel.collerMesure (visuel.derniereMesure()); };
     }
     boutonAvance.setTooltip (fr ("Avancé : moteur, style, source de l'énergie et réglages du rôle."));
+    // les pads communs : nom et valeur sur chaque axe, double-clic = valeurs d'usine
+    padEnergieVie.setAxes (processor.apvts.getParameter ("energie_fixe"), fr ("Énergie"), processor.apvts.getParameter ("vie"), "Vie");
+    padEnergieVie.couleur = droz::ui::colours::evolution;
+    padRegistreClave.setAxes (processor.apvts.getParameter ("octave"), "Registre", processor.apvts.getParameter ("clave"), "Clave");
+    padRegistreClave.couleur = droz::ui::colours::hauteur;
     addAndMakeVisible (padEnergieVie);
     addAndMakeVisible (padRegistreClave);
     padEnergieVie.setTooltip (fr ("Pad XY. Gauche-droite : l'énergie (utilisée quand la source est Fixe ou sans Cosmogony). Bas-haut : la Vie, combien la partie bouge d'un tour à l'autre. Double-clic : valeurs d'usine."));
@@ -1332,17 +1339,29 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     galaxie.setTooltip (fr ("La Galaxie dont on voit les 16 cases. Cosmogony la choisit quand il arme un snapshot."));
     galaxie.onChange = [this] { processor.galaxie = galaxie.getSelectedItemIndex(); majCases(); };
     addAndMakeVisible (galaxie);
-    for (int c = 0; c < PluginProcessor::nbCasesMemoire; ++c)
+    // Les 16 cases communes : vide = ranger, pleine = rappeler (a la quantif), Maj = ecraser, Alt = vider, clic droit = menu
+    grilleMem.lire = [this] (int c)
     {
-        auto& b = cases[(size_t) c];
-        // 0.16 (regle commune avec le DS, Cosmogony et Biocycles) : vide = ranger, pleine = rappeler, Maj = remplacer,
-        // Alt = vider, clic droit = menu
-        b.setTooltip (fr ("Case vide : clic = y ranger le jeu actuel. Case pleine : clic = la rappeler (à la quantif). Maj + clic : remplacer. "
-                          "Alt + clic : vider. Clic droit : menu. Note ") + juce::String (36 + c) + fr (" : la rappeler. Cosmogony la rappelle au snapshot de la même case."));
-        b.onClick = [this, c] { clicCase (c, juce::ModifierKeys::currentModifiers.withoutMouseButtons()); };
-        b.surMenu = [this, c] { clicCase (c, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier)); };
-        addAndMakeVisible (b);
-    }
+        droz::ui::CaseMemoire m;
+        const int idx = processor.galaxie.load() * PluginProcessor::nbCasesMemoire + c;
+        m.pleine = processor.estPleine (idx);
+        m.active = idx == processor.caseJouee.load();
+        m.attente = idx == processor.caseEnAttente.load() && ! m.active;
+        if (c == processor.caseChoisie.load())
+            m.couleur = droz::ui::colours::text; // la case ou Garder (bouton du haut, note 58) range
+        return m;
+    };
+    grilleMem.ranger = [this] (int c) { processor.caseChoisie = c; processor.demander (PluginProcessor::Geste::garder); };
+    grilleMem.rappeler = [this] (int c)
+    {
+        processor.caseChoisie = c;
+        processor.rappeler (processor.galaxie.load() * PluginProcessor::nbCasesMemoire + c);
+    };
+    grilleMem.vider = [this] (int c) { processor.effacer (processor.galaxie.load() * PluginProcessor::nbCasesMemoire + c); };
+    grilleMem.setTooltip (fr ("Case vide : range ce qui joue. Case pleine : la rappelle (à la quantif). Maj + clic : écrase. Alt + clic : vide. "
+                              "Clic droit : menu. La bande claire : la case où Garder range. Notes 36 à 51 : les rappeler. "
+                              "Cosmogony les rappelle au snapshot de la même case."));
+    addAndMakeVisible (grilleMem);
     garderIci.setTooltip (fr ("Range le jeu actuel (rôle, idée, vie, Program Change) dans la case choisie (note 58)."));
     garderIci.onClick = [this] { processor.demander (PluginProcessor::Geste::garder); };
     effacer.setTooltip (fr ("Vide la case choisie."));
@@ -1351,8 +1370,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         processor.effacer (processor.galaxie.load() * PluginProcessor::nbCasesMemoire + processor.caseChoisie.load());
         majCases();
     };
-    addAndMakeVisible (garderIci);
-    addAndMakeVisible (effacer);
 
     // Patterns (16 cases) et bibliotheque
     for (int c = 0; c < PluginProcessor::nbPatterns; ++c)
@@ -1423,7 +1440,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ajouterMenu (moteur, fr ("Compost : écrit d'après la grille. Markov : réécrit les intervalles de l'idée (rôles à une voix)."));
     ajouterMenu (style, fr ("Le style d'écriture. Suit Cosmogony : prend le style choisi là-bas."));
     ajouterMenu (energieSource, fr ("D'où vient l'énergie : le bus de Cosmogony, l'énergie générale, ou la valeur fixe."));
-    ajouterMenu (quantif, fr ("Quand un changement d'idée, un geste ou une mémoire prend effet : tout de suite, au temps, à la mesure, en fin de grille, ou au cycle (4 tours)."));
+    ajouterMenu (quantif, fr ("Quand un changement d'idée, un geste ou une mémoire prend effet : comme Cosmogony (à la mesure sans lui), tout de suite, au temps, à la mesure, en fin de grille, ou au cycle (4 tours)."));
     ajouterMenu (freezeLongueur, fr ("Longueur de la boucle figée par Freeze : de ½ temps à 4 mesures."));
     aFreezeLongueur = std::make_unique<Combo> (s, "freeze_longueur", freezeLongueur);
     aRole = std::make_unique<Combo> (s, "role", role);
@@ -1453,17 +1470,17 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     aBus = std::make_unique<Slider> (s, "bus", bus.slider);
     aFreezeMesures = std::make_unique<Slider> (s, "freeze_mesures", freezeMesures.slider);
 
-    regenerer.setTooltip (fr ("Nouvelle idée (note 52). Revenir la défait."));
-    muter.setTooltip (fr ("Muter : fait évoluer l'idée sans la jeter (note 59)."));
-    revenir.setTooltip (fr ("Revient à l'idée d'avant (note 60), jusqu'à 10 pas."));
+    regenerer.setTooltip (fr ("Varier : une nouvelle idée (note 52). Avant la défait."));
+    muter.setTooltip (fr ("Muter : fait évoluer l'idée sans la jeter (note 66)."));
+    revenir.setTooltip (fr ("Avant : revient à l'idée d'avant (note 62), jusqu'à 10 pas."));
     garder.setTooltip (fr ("Garder : range l'idée dans la mémoire choisie (note 58)."));
     freeze.setTooltip (fr ("Freeze : fige la partie et la boucle sur la longueur choisie à côté (note 54). La grille continue derrière."));
     regenerer.onClick = [this] { processor.demander (PluginProcessor::Geste::regenerer); };
     muter.onClick = [this] { processor.demander (PluginProcessor::Geste::muter); };
     // 0.16 (Zomban 24/12 : « en plus de muter, tous les modes comme dans Cosmogony ») ; Ctrl+Z annule
-    developper.setTooltip (fr ("Développer : un cran plus haut. L'énergie monte (+15), la Vie et les ornements aussi, l'idée évolue (note 61). Ctrl+Z annule."));
-    contraster.setTooltip (fr ("Contraster : l'idée B. Un autre jeu du rôle, l'autre registre, l'énergie de l'autre côté (note 62). Ctrl+Z annule."));
-    depouiller.setTooltip (fr ("Dépouiller : l'essentiel seulement. Moins d'énergie (-25), moins de Vie, plus de silences (note 63). Ctrl+Z annule."));
+    developper.setTooltip (fr ("Développer : un cran plus haut. L'énergie monte (+15), la Vie et les ornements aussi, l'idée évolue (note 59). Ctrl+Z annule."));
+    contraster.setTooltip (fr ("Contraster : l'idée B. Un autre jeu du rôle, l'autre registre, l'énergie de l'autre côté (note 60). Ctrl+Z annule."));
+    depouiller.setTooltip (fr ("Dépouiller : l'essentiel seulement. Moins d'énergie (-25), moins de Vie, plus de silences (note 61). Ctrl+Z annule."));
     developper.onClick = [this] { processor.gesteDeveloppement (1); };
     contraster.onClick = [this] { processor.gesteDeveloppement (2); };
     depouiller.onClick = [this] { processor.gesteDeveloppement (3); };
@@ -1652,6 +1669,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     majPages();
 
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
+    look.curseursPoint = true; // la serie du live : le point lumineux sur tous les curseurs
     setLookAndFeel (&look);
 
     // Lire la taille gardee AVANT setResizeLimits (docs/PIEGES.md).
@@ -1782,68 +1800,12 @@ void PluginEditor::majOutils()
         outils[(size_t) k].setToggleState ((int) visuel.outil == k, juce::dontSendNotification);
 }
 
-void PluginEditor::clicCase (int c, juce::ModifierKeys mods)
-{
-    const int idx = processor.galaxie.load() * PluginProcessor::nbCasesMemoire + c;
-    const bool pleine = processor.estPleine (idx);
-    const auto ranger = [this, c] { processor.caseChoisie = c; processor.demander (PluginProcessor::Geste::garder); };
-    if (mods.isPopupMenu())
-    {
-        juce::PopupMenu m;
-        m.addItem (1, pleine ? fr ("Remplacer par le jeu actuel") : fr ("Garder ici"));
-        m.addItem (2, fr ("Rappeler"), pleine);
-        m.addItem (3, fr ("Vider"), pleine);
-        juce::Component::SafePointer<PluginEditor> moi (this);
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&cases[(size_t) c]), [moi, c, idx, ranger] (int r) {
-            if (moi == nullptr)
-                return;
-            if (r == 1)
-                ranger();
-            else if (r == 2)
-            {
-                moi->processor.caseChoisie = c;
-                moi->processor.rappeler (idx);
-            }
-            else if (r == 3)
-                moi->processor.effacer (idx);
-            moi->majCases();
-        });
-        return;
-    }
-    if (mods.isAltDown())
-    {
-        if (pleine)
-            processor.effacer (idx);
-    }
-    else if (mods.isShiftDown() || ! pleine)
-        ranger();
-    else
-    {
-        processor.caseChoisie = c;
-        processor.rappeler (idx);
-    }
-    majCases();
-}
-
 void PluginEditor::majCases()
 {
     const int gx = processor.galaxie.load();
     if (galaxie.getSelectedItemIndex() != gx)
         galaxie.setSelectedItemIndex (gx, juce::dontSendNotification);
-    const int choisie = processor.caseChoisie.load(), jouee = processor.caseJouee.load();
-    for (int c = 0; c < PluginProcessor::nbCasesMemoire; ++c)
-    {
-        const int idx = gx * PluginProcessor::nbCasesMemoire + c;
-        auto& b = cases[(size_t) c];
-        const bool pleine = processor.estPleine (idx);
-        auto texte = juce::String (c + 1);
-        if (c == choisie)
-            texte = "[ " + texte + " ]";
-        if (b.getButtonText() != texte)
-            b.setButtonText (texte);
-        b.setToggleState (idx == jouee, juce::dontSendNotification);
-        b.setAlpha (pleine || c == choisie ? 1.0f : 0.45f);
-    }
+    grilleMem.suivre();
 }
 
 void PluginEditor::majPatterns()
@@ -1917,17 +1879,36 @@ bool PluginEditor::refaire()
 
 bool PluginEditor::keyPressed (const juce::KeyPress& k)
 {
-    if (visuel.touche (k)) // 0.10 : outils et copier/coller de la grille
+    if (visuel.touche (k)) // outils et copier / coller de la grille
         return true;
-    const auto mods = k.getModifiers();
-    if (! mods.isCommandDown())
-        return false;
-    const int c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
-    if (c == 'z' && ! mods.isShiftDown())
-        return annuler() || true;
-    if (c == 'y' || (c == 'z' && mods.isShiftDown()))
-        return refaire() || true;
-    return false;
+    int n = 0;
+    switch (droz::ui::lireTouche (k, n))
+    {
+        case droz::ui::Raccourci::annuler: annuler(); return true;
+        case droz::ui::Raccourci::retablir: refaire(); return true;
+        case droz::ui::Raccourci::aide: montrerAide(); return true;
+        default: return false; // pas de drop local : D et Echap repartent a l'hote
+    }
+}
+
+void PluginEditor::montrerAide()
+{
+    const auto texte = fr ("Touches : 1 2 3 4 (ou V B E) sélection, crayon, gomme, vélocité. Ctrl+Z annule, Ctrl+Maj+Z ou Ctrl+Y rétablit. "
+                           "Ctrl+C / Ctrl+V copie ou colle la mesure survolée, Ctrl+A choisit toutes les notes, Suppr les efface. ?: cette aide.\n\n"
+                           "Notes MIDI de commande (canal réglé derrière l'engrenage, 16 par défaut) : 36 à 51 mémoires 1 à 16, 52 Varier, "
+                           "54 Freeze, 55 56 57 varier le rythme, les hauteurs, le timbre, 58 Garder, 59 Développer, 60 Contraster, "
+                           "61 Dépouiller, 62 Avant, 64 / 65 octave plus bas / plus haut, 66 Muter, 67 dé de la Vie, 68 dé de tout.");
+    const auto f = droz::ui::body (13.0f);
+    auto l = std::make_unique<juce::Label> (juce::String(), texte);
+    l->setFont (f);
+    l->setColour (juce::Label::textColourId, droz::ui::colours::text);
+    l->setJustificationType (juce::Justification::topLeft);
+    juce::AttributedString as;
+    as.append (texte, f);
+    juce::TextLayout tl;
+    tl.createLayout (as, 400.0f);
+    l->setSize (420, (int) tl.getHeight() + 20);
+    juce::CallOutBox::launchAsynchronously (std::move (l), aideB.getBounds(), this);
 }
 
 void PluginEditor::menuReglages()
@@ -2052,6 +2033,9 @@ void PluginEditor::majPages()
         pagesEntete = l;
         enteteBas.setPages (noms, aides);
         enteteDroite.setPages (noms, aides);
+        infoBas.setTooltip (aidePage (pageBas()));
+        infoDroite.setTooltip (aidePage (pageDroite()));
+        infoDroite.setVisible (! dispo.droiteReplie);
         enteteBas.setEtat (sortieOuverte ? -1 : kBas, kDroite, dispo.basReplie && ! sortieOuverte);
         enteteDroite.setEtat (kDroite, sortieOuverte ? -1 : kBas, dispo.droiteReplie);
     }
@@ -2076,10 +2060,8 @@ void PluginEditor::majPages()
     moinsCourbe.setVisible (affichee (3));
     for (auto& b : des)
         b.setVisible (false); // 0.10 : Varier et sa cible remplacent les 5 des
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &galaxie, &garderIci, &effacer, &pc, &sel, &pcMsb, &pcLsb, &pcProg, &selCc, &selVal })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &galaxie, &grilleMem, &pc, &sel, &pcMsb, &pcLsb, &pcProg, &selCc, &selVal })
         c->setVisible (affichee (2));
-    for (auto& b : cases)
-        b.setVisible (affichee (2));
     for (auto& b : patternsB)
         b.setVisible (affichee (2));
     avant.setVisible (affichee (2));
@@ -2356,6 +2338,8 @@ void PluginEditor::resized()
     voyant.setBounds (getWidth() - m::margin - 70 - 60, (m::header - m::row) / 2, 60, m::row);
     reglagesB.setBounds (haut.removeFromRight (m::row + 6));
     haut.removeFromRight (4);
+    aideB.setBounds (haut.removeFromRight (m::row + 6)); // dans l'ordre commun : ?, puis l'engrenage
+    haut.removeFromRight (4);
     if (boutonBiocycles.isVisible())
     {
         boutonBiocycles.setBounds (haut.removeFromRight (100));
@@ -2368,21 +2352,22 @@ void PluginEditor::resized()
         haut.removeFromLeft (6);
         varier.setBounds (haut.removeFromLeft (juce::jmin (100, haut.getWidth())));
         haut.removeFromLeft (6);
-        cibleVarier.setBounds (haut.removeFromLeft (juce::jmin (90, haut.getWidth())));
+        cibleVarier.setBounds (haut.removeFromLeft (juce::jmin (76, haut.getWidth())));
         haut.removeFromLeft (8);
         // 0.16 : les gestes de Cosmogony a cote de Muter
         // 0.16 (doc d'homogeneisation) : Varier, Developper, Contraster, Depouiller dans l'ordre de Cosmogony, puis Muter
-        const int wg = juce::jlimit (60, 112, (haut.getWidth() - 8 * 6 - (m::row + 10) - 76 - 84 - 2 * 64) / 3);
+        const int wg = juce::jlimit (60, 112, (haut.getWidth() - 8 * 6 - (m::row + 10) - 76 - 116 - 2 * 60) / 3);
         for (juce::Component* b : std::initializer_list<juce::Component*> { &developper, &contraster, &depouiller, &muter, &garder })
         {
-            b->setBounds (haut.removeFromLeft (juce::jmin (b == &muter || b == &garder ? 64 : wg, haut.getWidth())));
+            const int l = b == &muter || b == &garder ? 60 : wg;
+            b->setBounds (haut.removeFromLeft (juce::jmin (l, haut.getWidth())));
             haut.removeFromLeft (6);
         }
         freeze.setBounds (haut.removeFromLeft (juce::jmin (m::row + 10, haut.getWidth()))); // le flocon, puis sa longueur (comme le DS)
         haut.removeFromLeft (4);
         freezeLongueur.setBounds (haut.removeFromLeft (juce::jmin (76, haut.getWidth())));
         haut.removeFromLeft (6);
-        quantif.setBounds (haut.removeFromLeft (juce::jmin (84, haut.getWidth())));
+        quantif.setBounds (haut.removeFromLeft (juce::jmin (116, haut.getWidth()))); // « Suit Cosmogony » en entier
     }
     area.removeFromTop (8);
     zoneQuoi = area.removeFromTop (14);
@@ -2406,10 +2391,13 @@ void PluginEditor::resized()
         auto bas = area.removeFromBottom (hb);
         area.removeFromBottom (8);
         enteteBas.setBounds (bas.removeFromTop (droz::ui::EnteteOnglets::hauteur));
+        infoBas.setVisible (! basFerme);
         if (! basFerme)
         {
             bas.removeFromTop (6);
             zonesPage[(size_t) pageBas()] = bas;
+            infoBas.setBounds (bas.getRight() - 22, bas.getY() + 5, 16, 16); // le « i » au bout du titre du panneau
+            infoBas.toFront (false);
         }
     }
     {
@@ -2422,6 +2410,8 @@ void PluginEditor::resized()
             enteteDroite.setBounds (col.removeFromTop (droz::ui::EnteteOnglets::hauteur));
             col.removeFromTop (6);
             zonesPage[(size_t) pageDroite()] = col;
+            infoDroite.setBounds (col.getRight() - 22, col.getY() + 5, 16, 16);
+            infoDroite.toFront (false);
         }
     }
 
@@ -2495,9 +2485,7 @@ std::vector<juce::Component*> PluginEditor::composantsPage (int p)
     }
     else if (p == 2)
     {
-        v = { &galaxie, &garderIci, &effacer, &avant, &pc, &sel, &pcMsb, &pcLsb, &pcProg, &selCc, &selVal };
-        for (auto& b : cases)
-            v.push_back (&b);
+        v = { &galaxie, &grilleMem, &avant, &pc, &sel, &pcMsb, &pcLsb, &pcProg, &selCc, &selVal };
         for (auto& b : patternsB)
             v.push_back (&b);
     }
@@ -2569,7 +2557,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
     if (pageIci == 0)
     {
         auto z = bas.reduced (m::gap);
-        boutonAvance.setBounds (z.removeFromTop (18).removeFromRight (110).withSizeKeepingCentre (110, 20));
+        boutonAvance.setBounds (z.removeFromTop (18).withTrimmedRight (26).removeFromRight (110).withSizeKeepingCentre (110, 20)); // le « i » a sa droite
         z.removeFromTop (10);
         if (etroit)
         {
@@ -2654,24 +2642,9 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
         droite.removeFromTop (18);
         auto r1 = gauche.removeFromTop (m::row);
         galaxie.setBounds (r1.removeFromLeft (etroit ? 112 : 160));
-        r1.removeFromLeft (m::gap);
-        effacer.setBounds (r1.removeFromRight (etroit ? 76 : 100));
-        r1.removeFromRight (6);
-        garderIci.setBounds (r1.removeFromRight (etroit ? 92 : 120));
         gauche.removeFromTop (m::gap);
         const int rangees = 16 / colonnes;
-        const int hc = juce::jmin (m::row + 8, (gauche.getHeight() - 6 * (rangees - 1)) / rangees);
-        for (int rangee = 0; rangee < rangees; ++rangee)
-        {
-            auto r = gauche.removeFromTop (hc);
-            const int wc = (r.getWidth() - (colonnes - 1) * 6) / colonnes;
-            for (int c = 0; c < colonnes; ++c)
-            {
-                cases[(size_t) (rangee * colonnes + c)].setBounds (r.removeFromLeft (wc));
-                r.removeFromLeft (6);
-            }
-            gauche.removeFromTop (6);
-        }
+        grilleMem.setBounds (gauche.withHeight (juce::jmin (gauche.getHeight(), rangees * 40 + (rangees - 1) * 6)));
         // Patterns : sous le Program Change, a droite
         const int hk = etroit ? m::knobHeight - 24 : m::knobHeight; // a droite : des potards un peu plus bas, des patterns lisibles
         auto pat = droite.withTrimmedTop (m::row + 4 + hk + m::gap + 18);

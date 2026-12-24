@@ -7,7 +7,7 @@
 
 namespace
 {
-constexpr int stateVersion = 2; // 2 (0.16) : quantif a 5 choix, freeze_longueur
+constexpr int stateVersion = 3; // 2 (0.16) : quantif a 5 choix, freeze_longueur ; 3 : listes communes (droz/gestes.h)
 
 /** Le style du live (rang dans les styles du Drum Sequencer, publie par Cosmogony) traduit dans les styles d'Orbiter.
     Ordre des 39 styles du DS : voir plugins/cosmogony/src/StylesDS.h. */
@@ -420,6 +420,25 @@ PluginProcessor::~PluginProcessor()
     live2->quitter (instance);
 }
 
+namespace
+{
+juce::StringArray listeQuand()
+{
+    juce::StringArray l;
+    for (int i = 0; i < (int) droz::gestes::Quand::nb; ++i)
+        l.add (juce::String::fromUTF8 (droz::gestes::nomQuand ((droz::gestes::Quand) i)));
+    return l;
+}
+
+juce::StringArray listeFreeze()
+{
+    juce::StringArray l;
+    for (int i = 0; i < droz::gestes::nbLongueursFreeze; ++i)
+        l.add (juce::String::fromUTF8 (droz::gestes::nomLongueurFreeze (i)));
+    return l;
+}
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout l;
@@ -441,12 +460,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "style", 1 }, "Style",
                                                          juce::StringArray { "Suit Cosmogony", "Ambient", "Dub techno", "Tech", "Dubstep", "IDM", "Folktronica" }, 0));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "quantif", 1 }, "Quantif",
-                                                         juce::StringArray { juce::String::fromUTF8 ("Immédiat"), "Temps", "Mesure", "Fin de grille", "Cycle" }, 2)); // 0.16 : la liste de Cosmogony
+                                                         listeQuand(), 0)); // la liste commune (droz::gestes::Quand)
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "freeze", 1 }, "Freeze", false));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "freeze_mesures", 1 }, "Freeze mesures", 1, 4, 1)); // avant 0.16, relu a l'ouverture
     // 0.16 (comme le DS) : la longueur de la boucle figee, de 1/2 temps a 4 mesures, a cote du flocon
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "freeze_longueur", 1 }, "Freeze longueur",
-                                                         juce::StringArray { juce::String::fromUTF8 ("½ temps"), "1 temps", "2 temps", "1 mes.", "2 mes.", "4 mes." }, 3));
+                                                         listeFreeze(), droz::gestes::longueurFreezeParDefaut));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "bus", 1 }, "Bus suivi", 0, 8, 0));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "canal", 1 }, "Canal MIDI", 1, 16, 1));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "canal_cmd", 1 }, "Canal des commandes", 1, 16, 16));
@@ -610,42 +629,46 @@ void PluginProcessor::demander (Geste g) noexcept
 
 void PluginProcessor::appliquerNote (int note) noexcept
 {
-    // 0.16 (carte commune au DS et a Cosmogony) : 36-51 memoires 1-16 de la Galaxy, 52 Regenerer, 54 Freeze,
-    // 58 Garder ; ensuite les gestes propres : 59 Muter, 60 Revenir, 61 Developper, 62 Contraster, 63 Depouiller,
-    // 64 / 65 octave - / +, 66-70 des (rythme, hauteurs, timbre, vie, tout)
-    if (note >= 36 && note <= 51)
+    // La carte commune (droz::gestes::lireNote, docs/HABILLAGE.md) : 36-51 memoires, 52 Varier, 54 Freeze, 55-57 varier
+    // une partie (rythme, hauteurs, timbre), 58 Garder, 59-61 Developper / Contraster / Depouiller, 62 Avant,
+    // 64 / 65 octave, 66 Muter. Pas de drop local : 53 et 63 sont ignorees. Gestes propres : 67 de Vie, 68 de Tout.
+    using droz::gestes::Commande;
+    if (note == 67) { lancerDe (Groupe::vie, false); return; }
+    if (note == 68) { lancerDe (Groupe::tout, true); return; }
+    const auto lue = droz::gestes::lireNote (note);
+    switch (lue.commande)
     {
-        const int idx = galaxie.load() * nbCasesMemoire + (note - 36);
-        caseChoisie = note - 36;
-        if (estPleine (idx))
-            rappeler (idx);
-        return;
-    }
-    switch (note)
-    {
-        case 52: demander (Geste::regenerer); break;
-        case 54:
+        case Commande::memoire:
+        {
+            const int idx = galaxie.load() * nbCasesMemoire + lue.numero;
+            caseChoisie = lue.numero;
+            if (estPleine (idx))
+                rappeler (idx);
+            break;
+        }
+        case Commande::varier: demander (Geste::regenerer); break;
+        case Commande::freeze:
             if (auto* p = apvts.getParameter ("freeze"))
                 p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f);
             break;
-        case 58: demander (Geste::garder); break;
-        case 59: demander (Geste::muter); break;
-        case 60: demander (Geste::revenir); break;
-        case 61: case 62: case 63: gestesNotes.fetch_or (1u << (note - 60)); break; // faits hors du fil audio
-        case 64:
-        case 65:
+        case Commande::varierPartie:
+            lancerDe (lue.numero == 0 ? Groupe::rythme : (lue.numero == 1 ? Groupe::hauteurs : Groupe::timbre), false);
+            break;
+        case Commande::garder: demander (Geste::garder); break;
+        case Commande::developper: gestesNotes.fetch_or (1u << 1); break; // faits hors du fil audio
+        case Commande::contraster: gestesNotes.fetch_or (1u << 2); break;
+        case Commande::depouiller: gestesNotes.fetch_or (1u << 3); break;
+        case Commande::revenir: demander (Geste::revenir); break;
+        case Commande::octaveBas:
+        case Commande::octaveHaut:
             if (auto* p = apvts.getParameter ("octave"))
             {
-                const int o = juce::jlimit (-3, 3, (int) pOctave->load() + (note == 65 ? 1 : -1));
+                const int o = juce::jlimit (-3, 3, (int) pOctave->load() + (lue.commande == Commande::octaveHaut ? 1 : -1));
                 p->setValueNotifyingHost (p->convertTo0to1 ((float) o));
             }
             break;
-        case 66: lancerDe (Groupe::rythme, false); break;
-        case 67: lancerDe (Groupe::hauteurs, false); break;
-        case 68: lancerDe (Groupe::timbre, false); break;
-        case 69: lancerDe (Groupe::vie, false); break;
-        case 70: lancerDe (Groupe::tout, true); break;
-        default: break;
+        case Commande::muter: demander (Geste::muter); break;
+        default: break; // drop, annulerDrop : Orbiter n'a pas de drop local
     }
 }
 
@@ -1274,7 +1297,7 @@ void PluginProcessor::travailler()
     const juce::ScopedLock sl (verrouAtelier);
 
 
-    // 0.16 : Developper, Contraster, Depouiller demandes par note (61-63)
+    // 0.16 : Developper, Contraster, Depouiller demandes par note (59-61)
     if (const uint32_t gn = gestesNotes.exchange (0); gn != 0u)
         for (int k = 1; k <= 3; ++k)
             if ((gn & (1u << k)) != 0u)
@@ -1362,6 +1385,7 @@ void PluginProcessor::travailler()
     droz::boson::Etat etat {};
     droz::boson::Jeu jeuBoson {};
     const bool vivant = boson.meneurVivant (maintenantMs()) && boson.lire (etat);
+    quantifCosmogony.store (vivant && etat.quantif < (uint8_t) droz::gestes::Quand::nb ? etat.quantif : (uint8_t) 0);
     // Grille autonome : Orbiter ecrit sa grille (generateur de progressions de Compost) ; les macros de Cosmogony
     // (energie, drops, arc, style, snapshots) restent suivies si la case est cochee.
     const bool autonome = pGrilleSource->load() > 0.5f;
@@ -2143,6 +2167,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 attenteBord = tableBord;
                 attentePc = tablePc;
                 attenteCase = tableCase;
+                caseEnAttente = attentePc ? attenteCase : -1;
             }
             versionVue = tablePubliee.version;
         }
@@ -2215,6 +2240,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             {
                 envoyerPc (sortie, 0, canal, false);
                 caseJouee = attenteCase;
+                caseEnAttente = -1;
             }
         }
     }
@@ -2239,8 +2265,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             toutCouper (0);
         }
         geleVue = gel;
-        static constexpr double longueursGel[6] = { 0.5, 1.0, 2.0, 4.0, 8.0, 16.0 }; // en noires
-        const double longueurGel = longueursGel[(size_t) juce::jlimit (0, 5, (int) pFreezeMesures->load())];
+        const double longueurGel = droz::gestes::noiresFreeze ((int) pFreezeMesures->load(), 4.0); // en noires (mesure de 4 noires, comme la quantif)
         const auto vers = [&] (double t) { return gel ? freezeDebut + std::fmod (t - freezeDebut, longueurGel) : t; };
 
         // Une attaque : ses CC d'abord (cc_a, cc_b ; 0 = aucun), puis la note (hauteur -1 : seulement les CC)
@@ -2364,13 +2389,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             else if (attenteChange)
             {
-                // 0.16 : Immediat, Temps, Mesure, Fin de grille, Cycle (4 tours, le A A B A)
-                const int q = (int) pQuantif->load();
-                if (q == 0)
+                // Liste commune : Suit Cosmogony, Immediat, Temps, Mesure, Fin de grille, Cycle (4 tours, le A A B A)
+                using droz::gestes::Quand;
+                const auto q = droz::gestes::quandEffectif ((Quand) juce::jlimit (0, (int) Quand::nb - 1, (int) pQuantif->load()),
+                                                            quantifCosmogony.load() != 0, (Quand) quantifCosmogony.load());
+                if (q == Quand::immediat)
                     coupe = ppq;
                 else
                 {
-                    const double pasQ = q == 1 ? 1.0 : (q == 2 ? 4.0 : (q == 3 ? cJ : 4.0 * cJ));
+                    const double pasQ = q == Quand::temps ? 1.0 : (q == Quand::mesure ? 4.0 : (q == Quand::finDeGrille ? cJ : 4.0 * cJ));
                     const double bord = std::ceil (ppq / pasQ - 1.0e-9) * pasQ;
                     coupe = bord < fin ? bord : fin + 1.0;
                 }
@@ -2391,6 +2418,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             {
                 envoyerPc (sortie, echantillon (coupe), canal, false);
                 caseJouee = attenteCase;
+                caseEnAttente = -1;
                 chuteForcee = -1.0;
             }
             jouer (coupe, fin);
@@ -2653,11 +2681,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const bool avantEvite = ! state.getChildWithProperty ("id", "nappe_evite").isValid();
     // 0.16 (version_etat 2) : la quantification gagne Immediat devant et Cycle derriere ; la longueur du freeze
     // passe de 1-4 mesures a une liste (1/2 temps a 4 mesures)
-    if ((int) state.getProperty ("version_etat", 1) < 2)
+    const int versionLue = (int) state.getProperty ("version_etat", 1);
+    if (versionLue < 2)
     {
         auto q = state.getChildWithProperty ("id", "quantif");
         if (q.isValid())
-            q.setProperty ("value", juce::jlimit (0, 2, (int) std::lround ((double) q.getProperty ("value", 1))) + 1, nullptr);
+            q.setProperty ("value", juce::jlimit (0, 2, (int) std::lround ((double) q.getProperty ("value", 1))) + 2, nullptr);
         auto fm = state.getChildWithProperty ("id", "freeze_mesures");
         const int m = fm.isValid() ? (int) std::lround ((double) fm.getProperty ("value", 1)) : 1;
         auto fl = state.getChildWithProperty ("id", "freeze_longueur");
@@ -2667,7 +2696,20 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             fl.setProperty ("id", "freeze_longueur", nullptr);
             state.appendChild (fl, nullptr);
         }
-        fl.setProperty ("value", m <= 1 ? 3 : (m == 2 ? 4 : 5), nullptr);
+        fl.setProperty ("value", m <= 1 ? 4 : (m == 2 ? 5 : 6), nullptr);
+    }
+    else if (versionLue == 2)
+    {
+        // 0.16 en chantier : Suit Cosmogony devant la quantification, ½ mesure dans la liste du freeze
+        auto q = state.getChildWithProperty ("id", "quantif");
+        if (q.isValid())
+            q.setProperty ("value", juce::jlimit (0, 4, (int) std::lround ((double) q.getProperty ("value", 2))) + 1, nullptr);
+        auto fl = state.getChildWithProperty ("id", "freeze_longueur");
+        if (fl.isValid())
+        {
+            const int v = juce::jlimit (0, 5, (int) std::lround ((double) fl.getProperty ("value", 3)));
+            fl.setProperty ("value", v >= 3 ? v + 1 : v, nullptr);
+        }
     }
     apvts.replaceState (state);
     if (avantEvite)

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <droz/gestes.h>
+
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/boson2.h>
 #include <droz/boson.h>
@@ -117,6 +119,7 @@ public:
     void publierScenes (bool forcer = false);
     uint64_t instancePresence() const noexcept { return instance; }
     std::atomic<int> galaxie { 0 }, caseChoisie { 0 }, caseJouee { -1 };
+    std::atomic<int> caseEnAttente { -1 }; // rappelee, tombera a la quantification (la case clignote)
 
     // --- Courbes CC : 4 en facade, jusqu'a 8 ---
     static constexpr int nbCourbes = 8;
@@ -137,6 +140,7 @@ public:
     enum class Groupe : int { rythme = 0, hauteurs, timbre, vie, tout };
     /** 0.16 (comme les gestes de Cosmogony) : 1 Developper, 2 Contraster, 3 Depouiller. Fil de l'interface. */
     void gesteDeveloppement (int geste);
+    uint32_t gestesDemandesParNote() const noexcept { return gestesNotes.load(); } // pour les tests
     void lancerDe (Groupe, bool grand) noexcept;   // depuis l'interface ou une note (56-60), fait par l'atelier
 
     // --- Bibliotheque de presets commune (docs/BIBLIOTHEQUE.md), voir Presets.cpp ---
@@ -387,6 +391,7 @@ private:
     std::atomic<float>* pEnergieDecalage = nullptr;
     std::atomic<float>* pStyle = nullptr;
     std::atomic<float>* pQuantif = nullptr;
+    std::atomic<uint8_t> quantifCosmogony { 0 }; // la quantification que Cosmogony publie (droz::gestes::Quand), 0 = pas dit
     std::atomic<float>* pFreeze = nullptr;
     std::atomic<float>* pFreezeMesures = nullptr;
     std::atomic<float>* pBus = nullptr;

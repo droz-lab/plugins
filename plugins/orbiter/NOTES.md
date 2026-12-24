@@ -213,3 +213,12 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   Pas fait : « Suit Cosmogony » dans la quantif (Cosmogony ne publie pas la sienne dans Boson), Ctrl+Z après Alt+clic
   sur une mémoire, page de droite qui défile, les contrôles communs (curseur, pad, case, aide) : ils viennent de la
   pièce commune du fil d'homogénéisation.
+- Pièce commune PR 343 (droz/gestes.h, droz/controles.h, contient la 340) fusionnée dans la branche. Carte corrigée
+  par `lireNote` (59-61 gestes, 62 Avant, 66 Muter, 55-57 dés de partie ; 67 / 68 dés Vie / Tout ; 53 et 63 ignorées).
+  Quantif : « Suit Cosmogony » en tête (Etat::quantif de Boson, `quandEffectif`, Mesure sans Cosmogony), par défaut.
+  Freeze : liste commune à 7 longueurs (½ mesure ajoutée). version_etat 3 : conversion des états 2 (0.16 en chantier)
+  et 1. Contrôles : curseursPoint + colorerCurseur dans Cellule, PadXY commun (le local est retiré de Facade),
+  GrilleMemoires (garderIci / effacer ne sont plus montrés ; caseEnAttente atomique pour le clignotement),
+  PointInfo par fenêtre (en haut à droite de la page ; Avancé décalé de 26 px), bouton `?` (montrerAide) et touche ?,
+  lireTouche dans VuePartie::touche et keyPressed. Ligne du haut : cible de Varier 76, Muter / Garder 60, quantif 116
+  pour que « Contraster » et « Suit Cosmogony » tiennent à 100 %.

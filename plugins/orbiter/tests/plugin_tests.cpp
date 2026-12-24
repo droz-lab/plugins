@@ -1324,6 +1324,19 @@ int main()
         verifier (std::abs (val ("octave") - 1.0f) < 0.1f, "commandes : la note 65 monte d'une octave");
         a.appliquerNote (40);
         verifier (a.caseChoisie.load() == 4, "commandes : la note 40 choisit la memoire 5");
+        // carte commune : 59 Developper (energie +15), 53 / 63 (drop) ignorees
+        {
+            using droz::gestes::Commande;
+            verifier (droz::gestes::lireNote (59).commande == Commande::developper && droz::gestes::lireNote (61).commande == Commande::depouiller
+                          && droz::gestes::lireNote (66).commande == Commande::muter && droz::gestes::lireNote (56).numero == 1,
+                      "commandes : la carte commune (59 Developper, 61 Depouiller, 66 Muter, 56 hauteurs)");
+            const float f = val ("freeze"), o = val ("octave");
+            a.appliquerNote (53); // pas de drop local : rien ne bouge
+            a.appliquerNote (63);
+            verifier (std::abs (val ("freeze") - f) < 1.0e-6f && std::abs (val ("octave") - o) < 1.0e-6f, "commandes : 53 et 63 (drop) ignorees");
+        }
+        verifier (std::lround (val ("quantif")) == 0, "quantif : Suit Cosmogony par defaut");
+        verifier (std::lround (val ("freeze_longueur")) == 4, "freeze : 1 mesure par defaut");
         // un etat 0.15 (version_etat 1) : quantif « Fin de grille » (2) et freeze sur 2 mesures
         juce::MemoryBlock mb;
         a.getStateInformation (mb);
@@ -1338,8 +1351,8 @@ int main()
         auto pb = std::make_unique<PluginProcessor>();
         pb->setStateInformation (vieux.getData(), (int) vieux.getSize());
         const auto valB = [&] (const char* id) { auto* p = pb->apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
-        verifier (std::lround (valB ("quantif")) == 3, "etat 0.15 : Fin de grille reste Fin de grille");
-        verifier (std::lround (valB ("freeze_longueur")) == 4, "etat 0.15 : freeze 2 mesures reste 2 mesures");
+        verifier (std::lround (valB ("quantif")) == 4, "etat 0.15 : Fin de grille reste Fin de grille");
+        verifier (std::lround (valB ("freeze_longueur")) == 5, "etat 0.15 : freeze 2 mesures reste 2 mesures");
     }
 
     // 0.14 Force de toutes les notes : 50 % divise les forces par deux, 100 % les laisse

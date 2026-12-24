@@ -160,7 +160,7 @@ que le DS et Cosmogony, pièce commune `droz/panneaux.h`) :
   bas, ou ouvrir la page en bas). Sortie (engrenage) s'ouvre toujours en bas.
 - (Zomban 24/12, après la première capture) Ligne du haut : Bibliothèque, puis Varier et sa cible, Muter, les gestes
   de Cosmogony (Développer, Contraster, Dépouiller), Garder, Freeze (le flocon seul), la quantification ; à droite
-  l'engrenage. Il n'y a plus de ligne Décider sous la grille.
+  `?` et l'engrenage. Il n'y a plus de ligne Décider sous la grille.
   - Développer : `energie_decalage` +15, Vie +10, ornements +10, et Muter.
   - Contraster : un autre jeu du rôle, l'autre registre (0 ↔ ±1 octave), l'énergie décalée de l'autre côté (±20 si nulle).
   - Dépouiller : `energie_decalage` −25, Vie −15, silences de la Vie +25, et Muter. Ctrl+Z annule chacun.
@@ -203,7 +203,7 @@ Page Jeu :
 | `vie` | Vie | 0 à 100 % | 40 | 0 : l'idée seule à chaque tour ; haut : elle varie (voisines, silences, octaves, fantômes) |
 | `octave` | Registre | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
 | `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie (5 paliers : densité, vélocité, octave de l'arpège) |
-| `quantif` | Quantif | Immédiat, Temps, Mesure, Fin de grille, Cycle (0.16, la liste de Cosmogony) | Mesure | quand tombent les changements, gestes et mémoires |
+| `quantif` | Quantif | Suit Cosmogony, Immédiat, Temps, Mesure, Fin de grille, Cycle (liste commune `droz::gestes::Quand`) | Suit Cosmogony (Mesure sans lui) | quand tombent les changements, gestes et mémoires |
 
 Réglages propres au rôle (0.4), montrés selon le rôle (0.10 : dans le tiroir Avancé ; `kick` et `clave` passent dans
 l'onglet Interactions) (« Selon le jeu » garde ce que le jeu pose) :
@@ -288,17 +288,21 @@ style, énergie (si Fixe), longueur, ton.
 Grille des scènes : les mémoires (16 Galaxies × 16 cases) sont publiées chaque seconde pour la grille des scènes de
 Cosmogony (le nom du rôle, « * » si la mémoire garde une phrase de la bibliothèque).
 
-Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `ecoute` (non). `freeze_longueur` (½ temps,
-1 temps, 2 temps, 1 mes., 2 mes., 4 mes. ; 1 mes.) est à côté du flocon depuis 0.16 ; `freeze_mesures` (1 à 4) n'est
+Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `ecoute` (non). `freeze_longueur` (liste
+commune : ½ temps, 1 temps, 2 temps, ½ mesure, 1 mesure, 2 mesures, 4 mesures ; 1 mesure) est à côté du flocon depuis 0.16 ; `freeze_mesures` (1 à 4) n'est
 plus montré, il sert seulement à convertir les projets d'avant (version_etat 1).
 
-Notes de commande (canal des commandes), carte commune Droz depuis 0.16 (comme le DS et Cosmogony) : 36 à 51
-mémoires 1 à 16 de la Galaxy, 52 Régénérer, 54 Freeze, 58 Garder ; gestes propres : 59 Muter, 60 Revenir,
-61 Développer, 62 Contraster, 63 Dépouiller, 64/65 octave -/+, 66 à 69 dés Rythme, Hauteurs, Timbre, Vie (petite
-dose), 70 dé Tout. (Avant 0.16 : 48 à 60, voir NOTES.)
+Notes de commande (canal des commandes), carte commune `droz::gestes::lireNote` depuis 0.16 (comme le DS et
+Cosmogony) : 36 à 51 mémoires 1 à 16 de la Galaxy, 52 Varier, 54 Freeze, 55 / 56 / 57 dés Rythme, Hauteurs, Timbre
+(petite dose), 58 Garder, 59 Développer, 60 Contraster, 61 Dépouiller, 62 Avant, 64/65 octave -/+, 66 Muter. Pas de
+drop local : 53 et 63 sont ignorées. Gestes propres : 67 dé Vie, 68 dé Tout. (Avant 0.16 : 48 à 60, voir NOTES.)
 
-Mémoires (règle commune, 0.16) : case vide, clic = ranger ; case pleine, clic = rappeler à la quantif ; Maj + clic =
-remplacer ; Alt + clic = vider ; clic droit = menu (garder ou remplacer, rappeler, vider).
+Contrôles communs (`droz/controles.h`) : curseurs au point lumineux (couleur par sens : Vie en ambre, hauteurs en vert
+d'eau, ornements en cyan), pads XY Énergie / Vie et Registre / Clave, grille des 16 mémoires, un « i » par fenêtre,
+`?` en haut à droite (touches et notes), raccourcis par `lireTouche`.
+
+Mémoires (règle commune, `GrilleMemoires`) : case vide, clic = ranger ; case pleine, clic = rappeler à la quantif (elle
+clignote en attendant) ; Maj + clic = écraser ; Alt + clic = vider ; clic droit = menu.
 
 ## Cas limites
 

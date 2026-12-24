@@ -6,6 +6,7 @@
 #include <droz/panneaux.h>
 #include <droz/bibliotheque_ui.h>
 #include <droz/icones.h>
+#include <droz/controles.h>
 #include "Facade.h"
 
 /** Le visuel : la grille en haut (chiffrages), la partie en rouleau de piano, la tete de lecture en orange. */
@@ -266,8 +267,7 @@ private:
     droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" };
     juce::ComboBox cibleVarier;
     juce::TextButton boutonAvance { juce::String::fromUTF8 ("Avancé") };
-    PadXY padEnergieVie { processor, "energie_fixe", "vie", juce::String::fromUTF8 ("Énergie"), "Vie" };
-    PadXY padRegistreClave { processor, "octave", "clave", "Registre", "Clave" };
+    droz::ui::PadXY padEnergieVie, padRegistreClave; // les pads communs (droz/controles.h)
     std::array<juce::Rectangle<int>, 3> zonesVie;
     Tiroir tiroirAvance { juce::String::fromUTF8 ("Avancé") };
     std::vector<std::unique_ptr<Cellule>> cellulesAvance;
@@ -320,24 +320,15 @@ private:
     droz::ui::BoutonIcone freeze { droz::ui::BoutonIcone::Icone::flocon }; // 0.16 : le flocon seul (Freeze dans la bulle) // 21/12 : flocon comme le Drum Sequencer
     droz::ui::BoutonIcone reglagesB { droz::ui::BoutonIcone::Icone::engrenage }; // 21/12 : taille de la fenetre + Sortie et reglages
     void menuReglages();
+    void montrerAide();
+    droz::ui::BoutonIcone aideB { droz::ui::BoutonIcone::Icone::aide }; // « ? » : touches et notes de commande
+    droz::ui::PointInfo infoBas, infoDroite; // le « i » de chaque fenetre : l'aide de la page affichee
     bool phraseMain = false;
     juce::Rectangle<int> aideEdition, varierZone; // 0.8 : ligne d'aide de la grille, libelle « Varier »
 
     // Page Memoires : la Galaxie, ses 16 cases ; Program Change et CC de selecteur (gardes dans chaque case)
     juce::ComboBox galaxie;
-    /** 0.16 : une case de memoire ; le clic droit ouvre son menu (un TextButton ne le donne pas a onClick). */
-    struct CaseMemoire final : public juce::TextButton
-    {
-        std::function<void()> surMenu;
-        void mouseDown (const juce::MouseEvent& e) override
-        {
-            if (e.mods.isPopupMenu() && surMenu)
-                surMenu();
-            else
-                juce::TextButton::mouseDown (e);
-        }
-    };
-    std::array<CaseMemoire, PluginProcessor::nbCasesMemoire> cases;
+    droz::ui::GrilleMemoires grilleMem; // les 16 cases communes : memes clics que le DS, Cosmogony et Biocycles
     juce::TextButton garderIci { juce::String::fromUTF8 ("Garder ici") }, effacer { "Effacer" };
     juce::ToggleButton pc { "Program Change" }, sel { juce::String::fromUTF8 ("CC sélecteur") };
     droz::ui::Knob pcMsb { "Playlist", juce::String::fromUTF8 ("Bank MSB envoyé avant le Program Change. Analog Lab V : le numéro de la playlist. Double-clic : 0.") };
@@ -348,7 +339,6 @@ private:
     std::unique_ptr<Slider> aPcMsb, aPcLsb, aPcProg, aSelCc, aSelVal;
     std::unique_ptr<Bouton> aPc, aSel;
     void majCases();
-    void clicCase (int c, juce::ModifierKeys mods); // 0.16 : la regle commune des memoires
 
     // Banque de 16 patterns (Motifs > Phrase) et bibliotheque de presets commune
     std::array<juce::TextButton, PluginProcessor::nbPatterns> patternsB;
