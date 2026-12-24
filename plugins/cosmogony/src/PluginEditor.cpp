@@ -803,7 +803,7 @@ void PanneauPistes::paint (juce::Graphics& g)
     if (nb == 0)
     {
         g.setFont (droz::ui::body (12.0f));
-        g.drawFittedText (fr ("Aucun générateur inscrit. Les plugins Droz compatibles Boson v2 (Orbiter à venir) apparaissent ici, "
+        g.drawFittedText (fr ("Aucun générateur inscrit. Orbiter, le Drum Sequencer et l'Oreille apparaissent ici, "
                               "jusqu'à 32 pistes, chacune avec son jeu propre."), getLocalBounds().reduced (30).withTrimmedTop (haut),
                           juce::Justification::centredTop, 3);
         return;
@@ -1195,7 +1195,7 @@ void PanneauChoisir::lireMesGrilles()
     for (const auto& p : bi::chercher (f))
     {
         cosmo::compostlien::Proposition pr;
-        if (! bi::lireHarmonie (p.contenu, pr.accords) || pr.accords.empty())
+        if (! bi::lireHarmoniePreset (p, pr.accords, cosmo::ticksMesure) || pr.accords.empty())
             continue;
         char buf[24];
         for (const auto& a : pr.accords)

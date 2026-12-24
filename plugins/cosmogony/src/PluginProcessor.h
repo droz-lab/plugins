@@ -64,6 +64,9 @@ public:
     bool envoyer (const Commande& c) noexcept;
     /** Le nom tape pour la partie (interface ou OSC) : a poser AVANT d'envoyer armerPartie ou renommerPartie. */
     void poserNomPartie (const juce::String& nom);
+    /** 0.9 : couper, solo, fige ou regenerer une piste du live (ligne du panneau Pistes a partir de 0, sinon par nom de
+        piste). Fil de l'interface. Rend le nombre de pistes touchees. */
+    int piloterPiste (int ligne, const juce::String& nom, const juce::String& action, bool oui);
 
     // --- Parties et journal, lus par l'interface (copies sous verrouSnapshots) ---
     struct VuePartie { cosmo::Partie courante, armee; bool enAttente = false; };

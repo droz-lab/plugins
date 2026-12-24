@@ -99,7 +99,8 @@ l'echelle de 50 a 200 %, ratio garde) :
   par Cosmogony ou Orbiter, recherche aussi par nom et etiquettes) ; bouton Garder = la grille qui joue part dans Mes grilles.
 - Pistes (0.5, Boson v2, zone DrozBosonLive2) : jusqu'a 32 generateurs inscrits, au-dela des 8 bus. Une ligne par piste
   (nom de la piste, role, bus) : energie, densite, complexite, symetrie propres (glisser = la piste se verrouille et joue sa
-  valeur ; V la rend a son bus ; double-clic = 50 %), M coupe, S solo, F fige, R regenere. Cosmogony publie aussi le
+  valeur ; V la rend a son bus ; double-clic = 50 %), M coupe, S solo, F fige, R regenere (suivis par Orbiter 0.13 et le Drum
+  Sequencer 0.26 ; les valeurs propres ne le sont pas encore). Cosmogony publie aussi le
   tableau des parties (snapshots de la Galaxy « avec partie » + partie en cours), lisible par tous les plugins.
 - Mesures (18/12) : la longueur de la grille generee ou choisie (1 a 16 mesures) ; nombre d'accords = mesures / duree
   d'un accord.
@@ -186,6 +187,9 @@ OSC (TouchOSC), port UDP 9100 (un seul Cosmogony ecoute) : /cosmo/drop, /cosmo/a
 /cosmo/garder i, /cosmo/rec, /cosmo/effacer, /cosmo/bus/N f (0-1, verrouille le bus), /cosmo/verrou/N 0|1,
 /cosmo/energie f (0-1), /cosmo/tonique, /cosmo/mode, /cosmo/transposition, /cosmo/montee, /cosmo/respiration,
 /cosmo/intensite, /cosmo/quantification (entiers), /cosmo/partie i (0-7, armee), /cosmo/partie/nom s (renomme),
+/cosmo/partie/suivante s [type 0-7] (0.9 : nom et type de la prochaine partie, armee), /cosmo/grille i (0.9 : 1-8, armee),
+/cosmo/piste/coupe s i, /cosmo/piste/solo s i, /cosmo/piste/fige s i, /cosmo/piste/regenerer s (0.9 : s = nom de la piste,
+i = 0|1) ou /cosmo/piste/N/coupe i (N = ligne du panneau Pistes),
 /cosmo/densite, /cosmo/complexite, /cosmo/symetrie, /cosmo/swing, /cosmo/humain f (0-1), /cosmo/groove i, /cosmo/gamme i,
 /cosmo/effet/N 0|1. Un bouton qui envoie 1 puis 0 : seul l'appui compte.
 Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins,

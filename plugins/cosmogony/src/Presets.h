@@ -64,7 +64,7 @@ inline std::optional<bi::Preset> fabriquer (PluginProcessor& proc, const std::st
         std::vector<droz::boson::Accord> v (g.pas.begin(), g.pas.begin() + g.nb);
         p.type = bi::Type::motifs;
         p.format = bi::format::harmonie;
-        p.contenu = bi::ecrireHarmonie (v);
+        p.contenu = bi::ecrireHarmonie (v, cosmo::ticksMesure);
         const int mesures = juce::roundToInt (g.longueurMesures());
         p.etiquettes = { std::to_string (mesures) + " mesures", texteParam (proc, "mode").toLowerCase().toStdString() };
         if (auto s = texteParam (proc, "style_general"); s.isNotEmpty() && s != "Aucun")
@@ -97,7 +97,7 @@ inline juce::String charger (PluginProcessor& proc, const bi::Preset& p)
     if (p.format == bi::format::harmonie)
     {
         std::vector<droz::boson::Accord> v;
-        if (! bi::lireHarmonie (p.contenu, v))
+        if (! bi::lireHarmoniePreset (p, v, cosmo::ticksMesure))
             return juce::String::fromUTF8 ("Grille illisible : rien n'a changé.");
         auto gs = proc.grilles();
         const int i = juce::jlimit (0, cosmo::nbGrilles - 1, proc.grilleVue.load());
