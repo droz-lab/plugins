@@ -139,8 +139,8 @@ private:
     std::array<std::atomic<uint32_t>, ddm::nbPistes> ecoutes {};
     static constexpr uint32_t drapeauElan = 1u << 20;
     std::array<ddm::Devin, ddm::nbPistes> devins {};
-    struct Depart { int piste, quand, duree; float force; };
-    std::array<Depart, ddm::nbPistes> departs {};
+    struct Depart { int piste, quand, duree; float force; uint32_t graine; };
+    std::array<Depart, 64> departs {};
     int nbDeparts = 0;
     double ppqAttendu = 0.0;
     std::vector<float> basse;

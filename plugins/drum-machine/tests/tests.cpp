@@ -621,6 +621,73 @@ void testElan()
         verifier (creux < 0.012f, nom + " : silence juste avant le coup (" + juce::String (creux, 4) + ")");
         verifier (ecart < 2.0e-4f, nom + " : meme son a toute taille de bloc (" + juce::String (ecart, 6) + ")");
     }
+    // Coups aussi serres que l'elan : il monte entre chaque
+    for (int t = 1; t < types; ++t)
+    {
+        PluginProcessor a, b;
+        for (auto* p : { &a, &b })
+        {
+            p->chargerKit (kitPar ("fumee"));
+            p->modifier ([t] (Modele& m) { m.r.pistes[0].elan = { (uint8_t) t, 6, 5, 255, 0.0f, 0.6f, 5.0f }; });
+        }
+        std::vector<Coup> c;
+        for (int i = 0; i < 12; ++i)
+            c.push_back ({ (double) i, 36, 0.9f });
+        const auto x = rendre (a, c, 133.0, 5.6, 48000.0, 37), y = rendre (b, c, 133.0, 5.6, 48000.0, 1024);
+        b.modifier ([] (Modele& m) { m.r.pistes[0].elan.type = 0; });
+        const auto z = rendre (b, c, 133.0, 5.6, 48000.0, 1024);
+        float ecart = 0.0f, apport = 0.0f;
+        const int de = (int) (6.75 * 60.0 / 133.0 * 48000.0);
+        for (int i = 0; i < x.getNumSamples(); ++i)
+        {
+            ecart = std::max (ecart, std::abs (x.getSample (0, i) - y.getSample (0, i)));
+            if (i > de && i < de + 4000)
+                apport = std::max (apport, std::abs (y.getSample (0, i) - z.getSample (0, i)));
+        }
+        verifier (apport > 0.01f && ecart < 2.0e-4f, "elan " + juce::String (t) + " : un kick par temps, elan d'un temps (" + juce::String (apport, 3) + ", blocs " + juce::String (ecart, 6) + ")");
+    }
+    // Coupe en pleine montee : elle s'eteint, sans sursaut
+    for (int t = 1; t < types; ++t)
+    {
+        Moteur m;
+        m.prepare (48000.0);
+        auto pret = preparerKit (kitPar ("fumee"));
+        for (auto& q : pret.r.pistes)
+            q.elan = {};
+        pret.r.pistes[2].elan = { (uint8_t) t, 6, 4, 255, 0.0f, 0.6f, 0.0f };
+        std::array<ParamsPiste, nbPistes> pp {};
+        for (int i = 0; i < nbPistes; ++i)
+            pp[(size_t) i].macros = pret.macros[(size_t) i];
+        m.configurer (pret.r, {}, 1);
+        m.regler (pp, {});
+        std::vector<float> g (96000), d (96000);
+        auto avance = [&] (int de, int n) {
+            float* s[Moteur::nbBus][2] {};
+            s[0][0] = g.data() + de;
+            s[0][1] = d.data() + de;
+            m.rendre (s, n, nullptr, -1.0, 0.0);
+        };
+        m.jouer (2, 0.9f, 0.0f, 1.0f);
+        avance (0, 47000);
+        m.elan (2, 24000, 0.9f);
+        avance (47000, 12000);
+        const float avant = juce::FloatVectorOperations::findMaximum (g.data() + 55000, 4000);
+        m.toutCouper();
+        avance (59000, 20000);
+        float pendant = 0.0f, apres = 0.0f;
+        for (int i = 59000; i < 79000; ++i)
+            (i < 60000 ? pendant : apres) = std::max (i < 60000 ? pendant : apres, std::abs (g[(size_t) i]));
+        verifier (avant > 1.0e-3f && pendant < avant * 1.5f && apres < 1.0e-4f, "elan " + juce::String (t) + " : coupe en pleine montee sans sursaut (" + juce::String (avant, 3) + ", " + juce::String (pendant, 3) + ", " + juce::String (apres, 5) + ")");
+        // Le son change : l'elan a l'envers ne ressort pas l'ancien
+        if (t == (int) TypeElan::aspire)
+        {
+            usine::poserSon (pret.r.pistes[2], *usine::trouverSon ("s-fil"), true);
+            m.configurer (pret.r, {}, 2);
+            m.elan (2, 12000, 0.9f);
+            avance (79000, 12000);
+            verifier (std::abs (juce::FloatVectorOperations::findMaximum (g.data() + 79000, 12000)) < 1.0e-4f, "apres un changement de son, l'ancien ne revient pas a l'envers");
+        }
+    }
     // Une note le declenche, et il survit a l'etat
     PluginProcessor a, b;
     a.chargerKit (kitPar ("aes"));

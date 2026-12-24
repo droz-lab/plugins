@@ -547,30 +547,43 @@ void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesu
 {
     nbDeparts = 0;
     if (! joue)
-        return;
-    const double saut = ppq - ppqAttendu;
-    ppqAttendu = ppq + n * noiresParEch;
-    for (int i = 0; i < nbPistes; ++i)
     {
-        auto& d = devins[(size_t) i];
+        moteur.couperElans(); // le coup annonce ne viendra pas
+        return;
+    }
+    const double saut = ppq - ppqAttendu;
+    bool perdu = demarre;
+    ppqAttendu = ppq + n * noiresParEch;
+    for (auto& d : devins)
         if (demarre)
             d.oublier();
         else if (std::abs (saut) > 0.05)
-            d.sauter (saut);
+            perdu = ! d.sauter (saut) || perdu;
+    if (perdu)
+        moteur.couperElans();
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        auto& d = devins[(size_t) i];
         d.depuis (ppq);
         const auto& e = moteur.elanDe (i);
         if (! moteur.elanPret (i) || e.note != 255)
             continue;
         const double l = (double) longueursElan[std::min ((int) e.longueur, nbLongueursElan - 1)];
-        double date = 0.0;
-        float force = 0.0f;
-        if (d.attendu (ppq + l, ppq + l + n * noiresParEch, ppq, mesure, l, date, force))
+        // Une double croche a la fois : la prevision ne depend pas de la taille du bloc
+        const double fin = ppq + n * noiresParEch;
+        for (double de = ppq; de < fin && nbDeparts < (int) departs.size();)
         {
-            const int quand = juce::jlimit (0, juce::jmax (0, n - 1), (int) std::ceil ((date - l - ppq) / noiresParEch - 1.0e-6));
+            const double a = std::min (fin, (std::floor (de * 4.0) + 1.0) * 0.25), depuis = de;
+            de = a;
+            double date = 0.0;
+            float force = 0.0f;
+            if (! d.attendu (depuis + l, a + l, depuis, mesure, l, date, force))
+                continue;
+            const int quand = juce::jlimit (0, juce::jmax (0, n - 1), (int) std::floor ((date - l - ppq) / noiresParEch + 1.0e-4));
             int k = nbDeparts++;
             for (; k > 0 && departs[(size_t) k - 1].quand > quand; --k)
                 departs[(size_t) k] = departs[(size_t) k - 1];
-            departs[(size_t) k] = { i, quand, (int) std::lround (l / noiresParEch), force };
+            departs[(size_t) k] = { i, quand, (int) std::lround (l / noiresParEch), force, (uint32_t) (int64_t) std::llround (date * 48.0) };
         }
     }
 }
@@ -729,12 +742,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     };
     int fait = 0, depart = 0;
     auto avancer = [&] (int quand) { // rend jusque-la, en lancant les elans en chemin
-        for (; depart < nbDeparts && departs[(size_t) depart].quand <= quand; ++depart)
+        for (; depart < nbDeparts && departs[(size_t) depart].quand < quand; ++depart) // apres les notes du meme echantillon : un coup ne coupe pas l'elan du suivant
         {
             const auto& d = departs[(size_t) depart];
             rendre (fait, d.quand);
             fait = juce::jmax (fait, d.quand);
-            moteur.elan (d.piste, d.duree, d.force);
+            moteur.elan (d.piste, d.duree, d.force, false, true, d.graine);
         }
         rendre (fait, quand);
         fait = juce::jmax (fait, quand);

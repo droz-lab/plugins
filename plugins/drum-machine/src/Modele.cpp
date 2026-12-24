@@ -278,8 +278,9 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
     e.sample = x.getStringAttribute ("sample");
     e.audio = e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample) ? lireSample (juce::File (e.sample)) : nullptr;
 
-    p.elan = {};
-    if (const auto* a = x.getChildByName ("ELAN"))
+    if (avecPlace)
+        p.elan = {}; // un son seul laisse l'elan de la piste, comme un son d'usine
+    if (const auto* a = x.getChildByName ("ELAN"); a != nullptr && avecPlace)
     {
         p.elan.type = (uint8_t) entier (*a, "type", 0, 0, (int) TypeElan::nb - 1);
         p.elan.longueur = (uint8_t) entier (*a, "longueur", 4, 0, nbLongueursElan - 1);

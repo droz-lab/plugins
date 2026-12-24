@@ -859,6 +859,16 @@ void PageSon::rafraichir()
     typeElan.setVisible (elan);
     typeElan.setSelectedId (p.elan.type + 1, juce::dontSendNotification);
     longueurElan.setSelectedId (p.elan.longueur + 1, juce::dontSendNotification);
+    for (int n = 0; n < 128; ++n) // une note qui joue deja une piste, ou l'elan d'une autre, n'est pas libre
+    {
+        bool libre = true;
+        for (int i = 0; i < nbPistes; ++i)
+        {
+            const auto& q = c.m.r.pistes[(size_t) i];
+            libre = libre && (q.active == 0 || (q.note != n && (i == c.piste || q.elan.type == 0 || q.elan.note != n)));
+        }
+        noteElan.setItemEnabled (n + 2, libre || n == p.elan.note);
+    }
     noteElan.setSelectedId (p.elan.note > 127 ? 1 : p.elan.note + 2, juce::dontSendNotification);
     for (auto* b : std::initializer_list<juce::Component*> { &longueurElan, &noteElan, &ecouterElan })
         b->setVisible (elan && actif);
