@@ -21,6 +21,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Oreille](plugins/oreille/FICHE.md)** | 0.2.0 | Zomban | Ecoute un musicien du live (energie | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Oreille-Setup.exe) |
 | **[Patafill](plugins/patafill/FICHE.md)** | 0.1.0 | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
+| **[Droz Drum Machine](https://github.com/droz-lab/plugins/tree/zomban/drum-machine-0.1/plugins/drum-machine)** | 0.1.0 essai | Zomban | La boite a rythme du live | bientot |
 | **[Droz Snare](https://github.com/droz-lab/plugins/tree/yoy/snare-creation/plugins/snare)** | 0.1.0 essai | YoY | Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Snare-Setup.exe) |
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
 
