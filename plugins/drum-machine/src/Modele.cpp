@@ -1,0 +1,373 @@
+#include "Modele.h"
+
+#include <map>
+
+namespace ddm
+{
+SamplePtr lireSample (const juce::File& f)
+{
+    if (! f.existsAsFile())
+        return nullptr;
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const std::unique_ptr<juce::AudioFormatReader> lecteur (formats.createReaderFor (f));
+    if (lecteur == nullptr || lecteur->sampleRate < 8000.0 || lecteur->sampleRate > 400000.0 || lecteur->lengthInSamples < 2 || lecteur->numChannels < 1)
+        return nullptr;
+    const int n = (int) std::min<juce::int64> (lecteur->lengthInSamples, (juce::int64) (secondesSample * lecteur->sampleRate));
+    auto s = std::make_shared<Sample>();
+    s->frequence = lecteur->sampleRate;
+    s->audio.setSize (juce::jmin (2, (int) lecteur->numChannels), n);
+    if (! lecteur->read (&s->audio, 0, n, 0, true, true))
+        return nullptr;
+    for (int c = 0; c < s->audio.getNumChannels(); ++c)
+    {
+        auto* x = s->audio.getWritePointer (c);
+        for (int i = 0; i < n; ++i)
+            if (! std::isfinite (x[i]))
+                x[i] = 0.0f;
+        const int fondu = juce::jmin (64, n); // un fichier coupe net ne claque pas
+        for (int i = 0; i < fondu; ++i)
+            x[n - 1 - i] *= (float) i / (float) fondu;
+    }
+    return s;
+}
+
+namespace
+{
+juce::String nombre (float x) { return juce::String (x, 5); }
+
+juce::String ecrireCourbe (const Courbe& c)
+{
+    juce::StringArray t;
+    for (int i = 0; i < c.n; ++i)
+        t.add (nombre (c.p[(size_t) i].x) + " " + nombre (c.p[(size_t) i].y) + " " + nombre (c.p[(size_t) i].courbure));
+    return t.joinIntoString (";");
+}
+
+float nombre (const juce::String& t, float defaut, float a, float b)
+{
+    const auto v = t.getFloatValue();
+    return std::isfinite (v) ? juce::jlimit (a, b, v) : defaut;
+}
+
+void lireCourbe (const juce::String& t, Courbe& c)
+{
+    Courbe r;
+    for (const auto& m : juce::StringArray::fromTokens (t, ";", {}))
+    {
+        const auto v = juce::StringArray::fromTokens (m, " ", {});
+        if (v.size() != 3 || r.n >= Courbe::maxPoints)
+            continue;
+        r.p[(size_t) r.n++] = { nombre (v[0], 0.0f, 0.0f, 1.0f), nombre (v[1], 0.0f, 0.0f, 1.0f), nombre (v[2], 0.0f, -1.0f, 1.0f) };
+    }
+    if (r.n < 2)
+        return;
+    r.ranger();
+    c = r;
+}
+
+float reel (const juce::XmlElement& x, const char* cle, float defaut, float a, float b)
+{
+    const auto v = (float) x.getDoubleAttribute (cle, defaut);
+    return std::isfinite (v) ? juce::jlimit (a, b, v) : defaut;
+}
+int entier (const juce::XmlElement& x, const char* cle, int defaut, int a, int b) { return juce::jlimit (a, b, x.getIntAttribute (cle, defaut)); }
+
+const char* cleCouche[nbCouches] = { "sub", "corps", "click", "matiere" };
+} // namespace
+
+float poidsSon (const Piste& p, const Macros& m, const juce::String& cle, const Piste* mere, const Macros* mMere)
+{
+    static juce::CriticalSection verrou;
+    static std::map<juce::String, float> connus;
+    const auto c = cle + "/" + droz::kit::info (p.son).id;
+    const juce::ScopedLock l (verrou);
+    if (const auto it = connus.find (c); it != connus.end())
+        return it->second;
+    Piste q = p;
+    usine::peser (q, m, mere, mMere);
+    return connus[c] = q.trimDb;
+}
+
+float envoiReverb (droz::kit::Son s, float force) noexcept
+{
+    using S = droz::kit::Son;
+    float f = 0.7f;
+    switch ((int) s)
+    {
+        case (int) S::kick: case (int) S::kickFantome: return 0.0f;
+        case (int) S::snare: case (int) S::clap: case (int) S::glitch: f = 1.0f; break;
+        case (int) S::rim: f = 0.85f; break;
+        case (int) S::snareFantome: case (int) S::crash: case (int) S::peau: f = 0.55f; break;
+        case (int) S::hatFerme: case (int) S::hatPedale: case (int) S::hatOuvert: case (int) S::ride: f = 0.25f; break;
+        case (int) S::shaker: case (int) S::cabasa: case (int) S::tambourin: case (int) S::tom: case (int) S::tomBasse: case (int) S::tomAigu: f = 0.4f; break;
+        default: break;
+    }
+    return std::sqrt (std::clamp (force * f, 0.0f, 1.0f));
+}
+
+float envoiDelai (droz::kit::Son s, float force) noexcept
+{
+    using S = droz::kit::Son;
+    float f = 0.5f;
+    switch ((int) s)
+    {
+        case (int) S::kick: case (int) S::kickFantome: case (int) S::crash: case (int) S::ride: case (int) S::hatPedale: case (int) S::hatOuvert: case (int) S::tomBasse: return 0.0f;
+        case (int) S::rim: case (int) S::glitch: f = 1.0f; break;
+        case (int) S::snare: case (int) S::snareFantome: case (int) S::hatFerme: case (int) S::peau: f = 0.25f; break;
+        default: break;
+    }
+    return std::sqrt (std::clamp (force * f, 0.0f, 1.0f));
+}
+
+KitPret preparerKit (const usine::Kit& k)
+{
+    KitPret q;
+    droz::kit::Kit depart;
+    droz::kit::groupesDeDepart (depart);
+    q.r.groupes = depart.groupes;
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto* s = usine::trouverSon (k.sons[i]);
+        if (s == nullptr)
+            continue;
+        auto& p = q.r.pistes[(size_t) i];
+        p.son = usine::roleSon (i, s);
+        q.macros[(size_t) i] = usine::poserSon (p, *s, false);
+        for (int j = 0; j < i; ++j) // deux pistes du meme son : la seconde prend une note libre
+            if (q.r.pistes[(size_t) j].active != 0 && q.r.pistes[(size_t) j].note == p.note)
+            {
+                static constexpr uint8_t libres[] = { 62, 64, 65, 66, 68, 71, 72, 73, 74, 77, 78, 79, 82, 83, 84 };
+                for (uint8_t n : libres)
+                {
+                    bool prise = false;
+                    for (int l = 0; l < i; ++l)
+                        prise = prise || (q.r.pistes[(size_t) l].active != 0 && q.r.pistes[(size_t) l].note == n);
+                    if (! prise) { p.note = n; break; }
+                }
+            }
+        q.niveaux[(size_t) i] = k.niveaux[i];
+        q.reverbs[(size_t) i] = envoiReverb (p.son, k.reverb);
+        q.delais[(size_t) i] = envoiDelai (p.son, k.delai);
+    }
+    auto lier = [&q] (int piste, int origine, Machine m) {
+        auto& p = q.r.pistes[(size_t) piste];
+        if (p.active != 0 && p.machine == m && q.r.pistes[(size_t) origine].active != 0)
+            p.varianteDe = (int8_t) origine;
+    };
+    lier (1, 0, Machine::kickFantome);
+    lier (3, 2, Machine::snareFantome);
+    lier (12, 2, Machine::snareFantome);
+    if (q.r.pistes[6].active != 0 && q.r.pistes[4].active != 0)
+        q.r.pistes[6].coupePar = 4;
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        auto& p = q.r.pistes[(size_t) i];
+        if (p.active == 0)
+            continue;
+        const int m = p.varianteDe;
+        const juce::String cle = juce::String (k.sons[i]) + (m >= 0 ? "+" + juce::String (k.sons[m]) : juce::String());
+        p.trimDb = poidsSon (p, q.macros[(size_t) i], cle, m >= 0 ? &q.r.pistes[(size_t) m] : nullptr, m >= 0 ? &q.macros[(size_t) m] : nullptr);
+    }
+    return q;
+}
+
+const usine::Kit& kitDeDepart() { return usine::kits().front(); }
+const KitPret& kitDeDepartPret()
+{
+    static const KitPret k = preparerKit (kitDeDepart());
+    return k;
+}
+
+std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Extra& e)
+{
+    auto x = std::make_unique<juce::XmlElement> ("PISTE");
+    x->setAttribute ("nom", juce::String::fromUTF8 (p.nom));
+    x->setAttribute ("son", droz::kit::info (p.son).id);
+    x->setAttribute ("machine", info (p.machine).id);
+    x->setAttribute ("variante", (int) p.variante);
+    x->setAttribute ("groupe", (int) p.groupe);
+    x->setAttribute ("role", (int) p.role);
+    x->setAttribute ("note", (int) p.note);
+    x->setAttribute ("de", (int) p.varianteDe);
+    x->setAttribute ("coupee_par", (int) p.coupePar);
+    x->setAttribute ("sortie", (int) p.sortie);
+    x->setAttribute ("poids", nombre (p.trimDb));
+    x->setAttribute ("usine", e.son);
+    juce::StringArray m;
+    for (float v : e.macros)
+        m.add (nombre (v));
+    x->setAttribute ("origine", m.joinIntoString (" "));
+    if (e.sample.isNotEmpty())
+    {
+        x->setAttribute ("sample", e.sample);
+        x->setAttribute ("s_niveau", nombre (p.sample.niveauDb));
+        x->setAttribute ("s_decalage", nombre (p.sample.decalageMs));
+        x->setAttribute ("s_tons", nombre (p.sample.demiTons));
+        x->setAttribute ("s_synthese", nombre (p.sample.synthese));
+        x->setAttribute ("s_inverse", (int) p.sample.inverse);
+    }
+    if (p.machine == Machine::kick)
+    {
+        auto* k = x->createNewChildElement ("KICK");
+        k->setAttribute ("hauteur", ecrireCourbe (p.kick.hauteur));
+        k->setAttribute ("volume", ecrireCourbe (p.kick.volume));
+        k->setAttribute ("etendue", nombre (p.kick.etendue));
+        juce::StringArray h;
+        for (float v : p.kick.harmoniques)
+            h.add (nombre (v));
+        k->setAttribute ("harmoniques", h.joinIntoString (" "));
+        for (int c = 0; c < nbCouches; ++c)
+        {
+            const auto& q = p.kick.couches[(size_t) c];
+            k->setAttribute (cleCouche[c], nombre (q.decalageMs) + " " + nombre (q.phase) + " " + nombre (q.niveauDb) + " " + juce::String ((int) q.muette));
+        }
+        k->setAttribute ("type_click", (int) p.kick.typeClick);
+        k->setAttribute ("type_drive", (int) p.kick.typeDrive);
+        k->setAttribute ("passe_bas", nombre (p.kick.passeBas));
+        k->setAttribute ("passe_haut", nombre (p.kick.passeHaut));
+        k->setAttribute ("resonance", nombre (p.kick.resonance));
+        k->setAttribute ("plafond", nombre (p.kick.plafondDb));
+        k->setAttribute ("tonalite", (int) p.kick.suitTonalite);
+    }
+    return x;
+}
+
+void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace)
+{
+    p.active = 1;
+    for (int i = 0; i < nbMachines; ++i)
+        if (x.getStringAttribute ("machine") == info ((Machine) i).id)
+            p.machine = (Machine) i;
+    p.variante = (uint8_t) entier (x, "variante", 0, 0, nbVariantes (p.machine) - 1);
+    droz::kit::copierNom (p.nom, x.getStringAttribute ("nom", "Son").toRawUTF8());
+    if (avecPlace)
+    {
+        for (int i = 0; i < droz::kit::nbSons; ++i)
+            if (x.getStringAttribute ("son") == droz::kit::info ((droz::kit::Son) i).id)
+                p.son = (droz::kit::Son) i;
+        p.groupe = (uint8_t) entier (x, "groupe", 0, 0, droz::kit::maxGroupes - 1);
+        p.role = (droz::kit::Role) entier (x, "role", 0, 0, 6);
+        p.note = (uint8_t) entier (x, "note", 36, 0, 127);
+        p.varianteDe = (int8_t) entier (x, "de", -1, -1, nbPistes - 1);
+        p.coupePar = (int8_t) entier (x, "coupee_par", -1, -1, nbPistes - 1);
+        p.sortie = (uint8_t) entier (x, "sortie", 0, 0, nbSortiesSeparees);
+    }
+    p.trimDb = reel (x, "poids", 0.0f, -40.0f, 24.0f);
+    e.son = x.getStringAttribute ("usine");
+    const auto m = juce::StringArray::fromTokens (x.getStringAttribute ("origine"), " ", {});
+    for (int i = 0; i < nbMacros; ++i)
+        e.macros[(size_t) i] = i < m.size() ? nombre (m[i], 0.5f, 0.0f, 1.0f) : 0.5f;
+    p.sample.niveauDb = reel (x, "s_niveau", -6.0f, -60.0f, 12.0f);
+    p.sample.decalageMs = reel (x, "s_decalage", 0.0f, -10.0f, 30.0f);
+    p.sample.demiTons = reel (x, "s_tons", 0.0f, -24.0f, 24.0f);
+    p.sample.synthese = reel (x, "s_synthese", 1.0f, 0.0f, 1.0f);
+    p.sample.inverse = (uint8_t) entier (x, "s_inverse", 0, 0, 1);
+    e.sample = x.getStringAttribute ("sample");
+    e.audio = e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample) ? lireSample (juce::File (e.sample)) : nullptr;
+
+    p.kick = Kick {};
+    if (const auto* k = x.getChildByName ("KICK"))
+    {
+        lireCourbe (k->getStringAttribute ("hauteur"), p.kick.hauteur);
+        lireCourbe (k->getStringAttribute ("volume"), p.kick.volume);
+        p.kick.etendue = reel (*k, "etendue", 46.0f, 0.0f, 72.0f);
+        const auto h = juce::StringArray::fromTokens (k->getStringAttribute ("harmoniques"), " ", {});
+        for (int i = 0; i < (int) p.kick.harmoniques.size() && i < h.size(); ++i)
+            p.kick.harmoniques[(size_t) i] = nombre (h[i], 0.0f, 0.0f, 1.0f);
+        for (int c = 0; c < nbCouches; ++c)
+        {
+            const auto v = juce::StringArray::fromTokens (k->getStringAttribute (cleCouche[c]), " ", {});
+            if (v.size() != 4)
+                continue;
+            auto& q = p.kick.couches[(size_t) c];
+            q.decalageMs = nombre (v[0], 0.0f, -10.0f, 30.0f);
+            q.phase = nombre (v[1], 0.0f, -180.0f, 180.0f);
+            q.niveauDb = nombre (v[2], 0.0f, -60.0f, 12.0f);
+            q.muette = v[3].getIntValue() != 0 ? 1 : 0;
+        }
+        p.kick.typeClick = (uint8_t) entier (*k, "type_click", 0, 0, 3);
+        p.kick.typeDrive = (uint8_t) entier (*k, "type_drive", 0, 0, (int) Drive::nb - 1);
+        p.kick.passeBas = reel (*k, "passe_bas", 20000.0f, 60.0f, 20000.0f);
+        p.kick.passeHaut = reel (*k, "passe_haut", 20.0f, 10.0f, 1000.0f);
+        p.kick.resonance = reel (*k, "resonance", 0.0f, 0.0f, 1.0f);
+        p.kick.plafondDb = reel (*k, "plafond", 0.0f, -18.0f, 0.0f);
+        p.kick.suitTonalite = (uint8_t) entier (*k, "tonalite", 0, 0, 1);
+    }
+}
+
+void Modele::relierVariantes() noexcept
+{
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        auto& p = r.pistes[(size_t) i];
+        const bool kick = p.machine == Machine::kickFantome;
+        if (p.active == 0 || (! kick && p.machine != Machine::snareFantome))
+        {
+            p.varianteDe = -1;
+            continue;
+        }
+        const auto voulue = kick ? Machine::kick : Machine::snare;
+        if (const auto* m = mere (i); m != nullptr && m->machine == voulue)
+            continue;
+        p.varianteDe = -1;
+        for (int j = 0; j < nbPistes && p.varianteDe < 0; ++j)
+            if (j != i && r.pistes[(size_t) j].active != 0 && r.pistes[(size_t) j].machine == voulue)
+                p.varianteDe = (int8_t) j;
+    }
+}
+
+std::unique_ptr<juce::XmlElement> Modele::versXml() const
+{
+    auto x = std::make_unique<juce::XmlElement> ("KIT");
+    x->setAttribute ("version", 1);
+    x->setAttribute ("id", kit);
+    x->setAttribute ("nom", nomKit);
+    for (int g = 0; g < droz::kit::maxGroupes; ++g)
+    {
+        const auto& q = r.groupes[(size_t) g];
+        if (q.actif == 0)
+            continue;
+        auto* e = x->createNewChildElement ("GROUPE");
+        e->setAttribute ("numero", g);
+        e->setAttribute ("nom", juce::String::fromUTF8 (q.nom));
+        e->setAttribute ("couleur", (int) q.couleur);
+    }
+    for (int i = 0; i < nbPistes; ++i)
+        if (r.pistes[(size_t) i].active != 0)
+        {
+            auto e = pisteVersXml (r.pistes[(size_t) i], extra[(size_t) i]);
+            e->setAttribute ("numero", i);
+            x->addChildElement (e.release());
+        }
+    return x;
+}
+
+void Modele::depuisXml (const juce::XmlElement& x)
+{
+    Modele m;
+    m.kit = x.getStringAttribute ("id");
+    m.nomKit = x.getStringAttribute ("nom", "Kit");
+    for (const auto* e : x.getChildWithTagNameIterator ("GROUPE"))
+    {
+        auto& g = m.r.groupes[(size_t) entier (*e, "numero", 0, 0, droz::kit::maxGroupes - 1)];
+        g.actif = 1;
+        g.couleur = (uint8_t) entier (*e, "couleur", 0, 0, 7);
+        droz::kit::copierNom (g.nom, e->getStringAttribute ("nom", "Groupe").toRawUTF8());
+    }
+    for (const auto* e : x.getChildWithTagNameIterator ("PISTE"))
+    {
+        const auto i = (size_t) entier (*e, "numero", 0, 0, nbPistes - 1);
+        pisteDepuisXml (*e, m.r.pistes[i], m.extra[i], true);
+    }
+    for (auto& p : m.r.pistes) // une piste a toujours un groupe qui existe
+        if (p.active != 0 && m.r.groupes[p.groupe].actif == 0)
+        {
+            auto& g = m.r.groupes[p.groupe];
+            g.actif = 1;
+            g.couleur = p.groupe;
+            droz::kit::copierNom (g.nom, droz::kit::nomGroupe (p.groupe));
+        }
+    *this = std::move (m);
+}
+} // namespace ddm
