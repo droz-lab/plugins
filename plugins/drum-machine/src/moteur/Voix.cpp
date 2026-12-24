@@ -59,6 +59,9 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
     a1 = a2 = a3 = a4 = 0.0f;
     e1 = e2 = e3 = e4 = {};
     grainEnv = 0.0f;
+    bandePart = bourdon = pasHachure = souffleLent = gModes = 0.0f;
+    retardTimbre = reprises = 0;
+    modesPeau = 0;
     driveGain = driveComp = 1.0f;
     for (auto* q : { &f1, &f2, &f3, &f4, &f5, &f6, &f7, &f8 })
         q->reset();
@@ -186,7 +189,7 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
                 const float lien = m[5];
                 for (int i = 0; i < nbMacros; ++i)
                     k[(size_t) i] = melange (neutre[(size_t) i], mMere != nullptr ? (*mMere)[(size_t) i] : neutre[(size_t) i], lien);
-                variante = mere != nullptr ? std::clamp ((int) mere->variante, 0, 4) : 0;
+                variante = mere != nullptr && mere->machine == Machine::snare ? std::clamp ((int) mere->variante, 0, nbSnares - 1) : 0;
                 douceur = m[0];
                 rim = 1.0f - m[1];
                 k[2] *= 0.5f;
@@ -195,19 +198,19 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             }
             const float f0 = expo (130.0f, 520.0f, k[0]) * haut;
             const float tq = expo (0.09f, 1.7f, k[4]) * dureeF;
-            const float tc = expo (0.10f, 0.34f, k[1]) * (variante == 1 ? 0.8f : 1.0f) * std::sqrt (dureeF);
-            static constexpr Matiere peauS { "", 0, 0, 0.6f, 0, 1, 0, 6, { 1, 1.593f, 2.136f, 2.296f, 2.92f, 3.6f }, { 1, .55f, .3f, .26f, .14f, .09f } };
-            static constexpr Matiere machineS { "", 0, 0, 0.35f, 0, 1, 0, 2, { 1, 1.74f }, { 1, .6f } };
+            const auto& type = snares[variante];
+            const float tc = expo (0.10f, 0.34f, k[1]) * type.corpsDuree * std::sqrt (dureeF);
             if (rim < 0.98f)
             {
-                glisseDt = variante == 1 ? 9.0f : 4.0f;
-                glisseT = 0.012f;
-                lancerModes (variante == 1 ? machineS : peauS, f0, tc, variante == 1 ? 0.35f : 0.6f, 0.45f + 0.5f * force, 0.12f);
+                glisseDt = type.glisse;
+                glisseT = type.glisseT;
+                lancerModes (type.peau, f0, tc, type.peau.amorti, 0.45f + 0.5f * force, 0.12f);
+                modesPeau = nbModes;
             }
-            a1 = (0.12f + 0.75f * k[1]) * (variante == 4 ? 0.35f : 1.0f) * (1.0f - rim);   // corps
-            a2 = (variante == 4 ? 1.9f : 1.25f + 0.9f * k[3]) * (1.0f - rim) * (0.55f + 0.45f * force);  // timbre
+            a1 = (0.12f + 0.75f * k[1]) * type.corps * (1.0f - rim);   // corps
+            a2 = (variante == 4 ? 1.9f : 1.25f + 0.9f * k[3]) * type.timbre * (1.0f - rim) * (0.55f + 0.45f * force);  // timbre
             a3 = k[2] * 2.2f * (1.0f - 0.8f * douceur) * (1.0f - rim);                       // claque
-            a4 = variante == 2 ? 0.7f : variante == 3 ? 0.8f : 0.0f;                        // piece
+            a4 = type.piece;                                                                 // piece
             a4 *= 1.0f - rim;
             const float clair = k[3];
             f1.regle (sr, expo (260.0f, 1500.0f, clair), 0.7f);     // passe-haut du bruit
@@ -218,12 +221,23 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             f6 = f5;
             for (auto* q : { &f1, &f2, &f3, &f4, &f5, &f6 })
                 q->reset();
+            bandePart = type.bande;
+            bandeHz = expo (700.0f, 5200.0f, clair);
+            bandeQ = type.bandeQ;
+            pasHachure = type.hachure * expo (0.6f, 1.9f, clair) / sr;
+            phHachure = 1.0f;
+            bourdon = type.bourdon;
+            phBourdon = 0.0f;
+            pasBourdon = 0.5f * f0 / sr;
+            retardTimbre = (int) (type.retard * sr);
+            reprises = type.reprises;
+            ecartReprise = std::max (1, (int) (0.0105f * sr));
             e1.lance (sr, tq);
             e2.lance (sr, 0.009f);
             e3.lance (sr, std::max (tq * 1.7f, 0.25f * dureeF));
             attaque = 1.0f / (sr * (variante == 4 ? 0.014f : 0.0006f + 0.008f * douceur));
             larg = 0.32f;
-            reglerDrive (std::min (1.0f, k[5] + (variante == 3 ? 0.35f : 0.0f)));
+            reglerDrive (std::min (1.0f, k[5] + type.drive));
             gain *= 1.0f - 0.45f * douceur;
             total = std::max (tc, a4 > 0.0f ? std::max (tq * 1.7f, 0.25f * dureeF) : tq);
             if (rim > 0.02f) // le bois du rim : deux modes de plus, a cote de la peau
@@ -305,11 +319,13 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
                 q->reset();
             e1.lance (sr, t);          // metal
             e2.lance (sr, t * (variante == 2 ? 1.0f : 0.75f)); // souffle
-            e3.lance (sr, 0.004f);     // frappe
+            e3.lance (sr, variante == 5 ? 0.0012f : 0.004f); // frappe
             a1 = m[2] * (variante == 2 ? 0.45f : 1.0f);
             a2 = m[3] * (variante == 1 ? 0.8f : 1.0f);
-            a3 = 0.35f;
-            static constexpr float largeurs[] = { 0.45f, 0.9f, 0.95f, 1.0f, 0.7f };
+            static constexpr float tics[] = { 0.35f, 0.18f, 0.05f, 0.25f, 0.3f, 0.35f, 0.0f, 0.12f };
+            a3 = tics[variante];
+            gModes = 0.35f * a1;
+            static constexpr float largeurs[] = { 0.45f, 0.9f, 0.95f, 1.0f, 0.7f, 0.8f, 0.9f, 0.6f };
             larg = largeurs[variante];
             if (variante == 3) // papier : le souffle se dechire en grains
                 grainProba = 900.0f / sr;
@@ -318,7 +334,47 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
                 static constexpr Matiere anneau { "", 0, 0, 0.3f, 0, 1, 0, 7, { 1, 1.18f, 1.43f, 1.79f, 2.07f, 2.51f, 2.96f }, { .5f, .45f, .4f, .32f, .3f, .22f, .16f } };
                 lancerModes (anneau, base * 7.0f, t * 1.2f, 0.4f, 1.0f, 0.8f);
             }
-            total = std::max (t, 0.02f) * (variante == 4 ? 1.2f : 1.0f);
+            if (variante == 5) // soie : beaucoup de partiels aigus et fins, chacun avec sa duree
+            {
+                droz::Rng plaque;
+                plaque.seed (6151u);
+                nbModes = 20;
+                const float bas = fc * 0.85f, sommet = std::min (17500.0f, sr * 0.42f);
+                for (int i = 0; i < nbModes; ++i)
+                {
+                    auto& q = modes[(size_t) i];
+                    q = {};
+                    q.hz = std::min (sommet, bas * std::pow (sommet / bas, ((float) i + 0.8f * plaque.uni()) / (float) nbModes) * vHaut);
+                    q.r = std::exp (-6.9078f / (std::max (0.004f, t * (0.45f + 1.1f * plaque.uni())) * sr));
+                    const float cote = plaque.bi() * larg, niveau = 0.24f * (0.4f + 0.6f * plaque.uni());
+                    q.g = niveau * (1.0f - cote);
+                    q.d = niveau * (1.0f + cote);
+                    const float ph = deuxPi * plaque.uni();
+                    q.x = std::cos (ph);
+                    q.y = std::sin (ph) * 0.3f;
+                    poserMode (q, q.hz);
+                }
+                gModes = 0.35f + 0.9f * m[2];
+                a1 = 0.0f;
+                a2 *= 0.55f;
+                e2.lance (sr, t * 0.5f);
+            }
+            if (variante == 6) // plume : un souffle qui frissonne, sans attaque seche
+            {
+                a1 *= 0.15f;
+                souffleLent = 0.7f;
+            }
+            if (variante == 7) // givre : les carres se multiplient, une bande etroite et haute
+            {
+                metal (base * 2.9f);
+                f1.regle (sr, std::min (15000.0f, fc * 1.35f), 3.2f);
+                f2.regle (sr, std::min (15600.0f, fc * 1.47f), 3.2f);
+                f1.reset();
+                f2.reset();
+                a1 *= 2.2f;
+                a2 *= 0.35f;
+            }
+            total = std::max (t, 0.02f) * (variante == 4 ? 1.2f : variante == 5 ? 1.55f : 1.0f);
             break;
         }
 
@@ -554,10 +610,15 @@ void Voix::controler() noexcept
         volB = tc >= tLong ? 0.0f : kick.volume.valeur (tc / tLong);
         return;
     }
+    if (bandePart > 0.0f) // la bande du timbre descend d'une octave et demie
+    {
+        f7.regle (sr, bandeHz * (1.0f + 1.9f * std::exp (-t / 0.045f)), bandeQ);
+        f8.regle (sr, bandeHz * 1.06f * (1.0f + 1.9f * std::exp (-t / 0.045f)), bandeQ);
+    }
     if (std::abs (glisseDt) > 0.0f && t < glisseT * 8.0f)
     {
         const float g = std::pow (2.0f, glisseDt * std::exp (-t / glisseT) / 12.0f);
-        const int n = machine == Machine::snareFantome ? std::min (nbModes, 6) : nbModes;
+        const int n = machine == Machine::snareFantome ? std::min (nbModes, modesPeau) : nbModes;
         for (int i = 0; i < n; ++i)
             poserMode (modes[(size_t) i], modes[(size_t) i].hz * g);
         a4 = machine == Machine::fm ? g : a4;
@@ -642,12 +703,49 @@ void Voix::echantillon (float& l, float& r) noexcept
         {
             float ml = 0.0f, mr = 0.0f;
             passerModes (ml, mr);
-            const float bg = rng.bi(), bd = melange (bg, rngD.bi(), larg);
+            float bg = rng.bi(), bd = melange (bg, rngD.bi(), larg);
+            if (pasHachure > 0.0f)
+            {
+                if ((phHachure += pasHachure) >= 1.0f)
+                {
+                    phHachure -= 1.0f;
+                    tenuG = bg;
+                    tenuD = bd;
+                }
+                bg = tenuG;
+                bd = tenuD;
+            }
             f1.traite (bg);
             f2.traite (bd);
-            f3.traite (f1.haut);
-            f4.traite (f2.haut);
-            const float en = e1.suivant() * montee * a2, ec = e2.suivant() * a3;
+            float hg = f1.haut, hd = f2.haut;
+            if (bandePart > 0.0f)
+            {
+                f7.traite (bg);
+                f8.traite (bd);
+                hg = melange (hg, f7.bande * 2.4f, bandePart);
+                hd = melange (hd, f8.bande * 2.4f, bandePart);
+            }
+            f3.traite (hg);
+            f4.traite (hd);
+            if (reprises > 0 && age == ecartReprise)
+            {
+                --reprises;
+                ecartReprise += (int) (0.0125f * sr);
+                e1.v = e2.v = 1.0f;
+            }
+            float en = 0.0f, ec = 0.0f;
+            if (age >= retardTimbre)
+            {
+                en = e1.suivant() * std::min (1.0f, (float) (age - retardTimbre + 1) * attaque) * a2;
+                ec = e2.suivant() * a3;
+            }
+            if (bourdon > 0.0f)
+            {
+                phBourdon += pasBourdon;
+                phBourdon -= std::floor (phBourdon);
+                const float b = std::sin (deuxPi * phBourdon);
+                en *= 1.0f - bourdon + bourdon * 2.2f * b * b * b * b;
+            }
             l = ml * a1 * montee + f3.bas * en + f1.haut * ec;
             r = mr * a1 * montee + f4.bas * en + f2.haut * ec;
             if (a4 > 0.0f)
@@ -693,7 +791,10 @@ void Voix::echantillon (float& l, float& r) noexcept
 
         case Machine::hat:
         {
-            const float met = passerMetal() * 2.2f * a1 * e1.suivant();
+            float met = passerMetal();
+            if (variante == 7)
+                met = met * met * met * 6.0f - met * 0.5f;
+            met *= 2.2f * a1 * e1.suivant();
             float bg = rng.bi(), bd = melange (bg, rngD.bi(), larg);
             if (variante == 3)
             {
@@ -703,7 +804,12 @@ void Voix::echantillon (float& l, float& r) noexcept
                 bg *= grainEnv * 1.8f;
                 bd *= grainEnv * 1.8f;
             }
-            const float env = e2.suivant() * a2 + e3.suivant() * a3;
+            float env = e2.suivant() * a2 + e3.suivant() * a3;
+            if (souffleLent > 0.0f)
+            {
+                grainEnv += 0.012f * (48000.0f / sr) * (rngD.bi() * 9.0f - grainEnv);
+                env *= std::min (1.0f, (float) (age + 1) / (0.0025f * sr)) * std::clamp (1.0f + souffleLent * grainEnv, 0.1f, 2.0f);
+            }
             f1.traite (met + bg * env);
             f2.traite (met * (1.0f - 0.35f * larg) + bd * env);
             f3.traite (f1.bande + 0.5f * f1.haut);
@@ -716,8 +822,8 @@ void Voix::echantillon (float& l, float& r) noexcept
             {
                 float ml = 0.0f, mr = 0.0f;
                 passerModes (ml, mr);
-                l += ml * a1 * 0.35f;
-                r += mr * a1 * 0.35f;
+                l += ml * gModes;
+                r += mr * gModes;
             }
             break;
         }

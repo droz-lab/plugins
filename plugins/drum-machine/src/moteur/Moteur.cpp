@@ -1,4 +1,5 @@
 #include "Moteur.h"
+#include "Usine.h"
 
 namespace ddm
 {
@@ -13,6 +14,8 @@ void Moteur::reset() noexcept
     {
         for (auto& v : e.voix)
             v.arreter();
+        e.elan.reset();
+        e.attente = 0;
         reposer (e);
         e.coups = 0;
         e.queue = 0;
@@ -45,6 +48,9 @@ void Moteur::configurer (const Reglages& r, const Samples& s, uint32_t gen) noex
         for (auto& v : etats[(size_t) i].voix)
             if ((v.sample() != nullptr && v.sample() != s[(size_t) i].g) || (r.pistes[(size_t) i].active == 0 && v.active()))
                 v.couper (4.0f);
+    for (int i = 0; i < nbPistes; ++i)
+        if (auto& e = etats[(size_t) i].elan; e.sample() != nullptr && e.sample() != s[(size_t) i].g)
+            e.lacher (4.0f);
     reglages = r;
     samples = s;
     generation = gen;
@@ -109,6 +115,7 @@ void Moteur::jouer (int i, float force, float demiTons, float duree, int coucheS
     e.voix[(size_t) (1 - e.prochaine)].couper (3.0f);
     auto& v = e.voix[(size_t) e.prochaine];
     e.prochaine = 1 - e.prochaine;
+    e.elan.frappe (coucheSeule < 0 ? force : 0.0f);
     v.coucheSeule = coucheSeule;
     const int m = p.varianteDe;
     const Piste* mere = m >= 0 && m < nbPistes && m != i && reglages.pistes[(size_t) m].active != 0 ? &reglages.pistes[(size_t) m] : nullptr;
@@ -124,6 +131,35 @@ void Moteur::jouer (int i, float force, float demiTons, float duree, int coucheS
         comptBasse = 0;
         sommeBasse = 0.0f;
     }
+}
+
+int Moteur::elanDeNote (int note) const noexcept
+{
+    for (int i = 0; i < nbPistes; ++i)
+        if (elanPret (i) && elanDe (i).note == note)
+            return i;
+    return -1;
+}
+
+void Moteur::elan (int i, int echantillons, float force, bool frapper) noexcept
+{
+    if (i < 0 || i >= nbPistes || ! elanPret (i))
+        return;
+    const auto& p = reglages.pistes[(size_t) i];
+    auto& e = etats[(size_t) i];
+    const auto& m = params[(size_t) i].macros;
+    float hz = 220.0f; // la note vers laquelle glisse le type Montee
+    if (p.machine == Machine::kick || p.machine == Machine::kickFantome)
+        hz = kit.tonique >= 0 && p.kick.suitTonalite != 0 ? queueSurTonique (hauteurKick (m[0]), kit.tonique) : hauteurKick (m[0]);
+    else if (p.machine == Machine::snare)
+        hz = expo (130.0f, 520.0f, m[0]);
+    else if (p.machine == Machine::peau)
+        hz = expo (peaux[p.variante % nbPeaux].hzMin, peaux[p.variante % nbPeaux].hzMax, m[0]);
+    else if (p.machine == Machine::lame)
+        hz = expo (lames[p.variante % nbLames].hzMin, lames[p.variante % nbLames].hzMax, m[0]);
+    e.elan.lancer (p.elan, echantillons, force, dbGain (usine::poidsVise (p.son, p.machine)), hz, (uint32_t) (i + 1) * 2654435761u ^ (e.coups * 40503u + 31u));
+    e.attente = frapper ? std::max (1, echantillons) : 0;
+    e.forceAttente = force;
 }
 
 void Moteur::controler() noexcept
@@ -290,7 +326,12 @@ void Moteur::rendre (float* const (*sorties)[2], int n, const float* basse, doub
         for (int i = 0; i < nbPistes; ++i)
         {
             auto& e = etats[(size_t) i];
-            const bool sonne = e.voix[0].active() || e.voix[1].active();
+            if (e.attente > 0 && (e.attente -= bloc) <= 0)
+            {
+                e.attente = 0;
+                jouer (i, e.forceAttente, 0.0f, 1.0f);
+            }
+            const bool sonne = e.voix[0].active() || e.voix[1].active() || e.elan.active();
             if (! sonne && e.queue <= 0)
             {
                 e.crete *= 0.99f;
@@ -300,6 +341,17 @@ void Moteur::rendre (float* const (*sorties)[2], int n, const float* basse, doub
             for (auto& v : e.voix)
                 v.rendre (g, d, bloc);
             const auto& p = reglages.pistes[(size_t) i];
+            if (p.elan.type != 0 || e.elan.active())
+            {
+                e.elan.retenir (g, d, bloc);
+                if (const float f = e.elan.frappeDue(); f > 0.0f)
+                {
+                    const int m = p.varianteDe;
+                    const bool lie = m >= 0 && m < nbPistes && m != i && reglages.pistes[(size_t) m].active != 0;
+                    e.elan.lancerFrappe (p, params[(size_t) i].macros, lie ? &reglages.pistes[(size_t) m] : nullptr, lie ? &params[(size_t) m].macros : nullptr, f, samples[(size_t) i], e.coups * 131u + (uint32_t) i);
+                }
+                e.elan.rendre (g, d, bloc);
+            }
             traiter (e, p.groupe == droz::kit::gKick, g, d, bloc);
             if (sonne)
                 e.queue = (int) (0.12f * sr);
@@ -413,6 +465,9 @@ void Moteur::rendre (float* const (*sorties)[2], int n, const float* basse, doub
     for (int i = 0; i < nbPistes; ++i)
         for (auto& v : etats[(size_t) i].voix)
             propre = propre && (v.sample() == nullptr || v.sample() == samples[(size_t) i].g);
+    for (int i = 0; i < nbPistes; ++i)
+        if (const auto* s = etats[(size_t) i].elan.sample(); s != nullptr && s != samples[(size_t) i].g)
+            propre = false;
     if (propre)
         generationPropre.store (generation, std::memory_order_release);
 }

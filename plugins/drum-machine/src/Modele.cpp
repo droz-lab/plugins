@@ -146,6 +146,7 @@ KitPret preparerKit (const usine::Kit& k)
                     if (! prise) { p.note = n; break; }
                 }
             }
+        p.elan = usine::elanDuKit (k.id, i);
         q.niveaux[(size_t) i] = k.niveaux[i];
         q.reverbs[(size_t) i] = envoiReverb (p.son, k.reverb);
         q.delais[(size_t) i] = envoiDelai (p.son, k.delai);
@@ -207,6 +208,17 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
         x->setAttribute ("s_synthese", nombre (p.sample.synthese));
         x->setAttribute ("s_inverse", (int) p.sample.inverse);
     }
+    if (p.elan.type != 0)
+    {
+        auto* a = x->createNewChildElement ("ELAN");
+        a->setAttribute ("type", (int) p.elan.type);
+        a->setAttribute ("longueur", (int) p.elan.longueur);
+        a->setAttribute ("coups", (int) p.elan.coups);
+        a->setAttribute ("note", (int) p.elan.note);
+        a->setAttribute ("niveau", nombre (p.elan.niveauDb));
+        a->setAttribute ("timbre", nombre (p.elan.timbre));
+        a->setAttribute ("creux", nombre (p.elan.creuxMs));
+    }
     if (p.machine == Machine::kick)
     {
         auto* k = x->createNewChildElement ("KICK");
@@ -265,6 +277,20 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
     p.sample.inverse = (uint8_t) entier (x, "s_inverse", 0, 0, 1);
     e.sample = x.getStringAttribute ("sample");
     e.audio = e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample) ? lireSample (juce::File (e.sample)) : nullptr;
+
+    p.elan = {};
+    if (const auto* a = x.getChildByName ("ELAN"))
+    {
+        p.elan.type = (uint8_t) entier (*a, "type", 0, 0, (int) TypeElan::nb - 1);
+        p.elan.longueur = (uint8_t) entier (*a, "longueur", 4, 0, nbLongueursElan - 1);
+        p.elan.coups = (uint8_t) entier (*a, "coups", 2, 1, 6);
+        p.elan.note = (uint8_t) entier (*a, "note", 255, 0, 255);
+        if (p.elan.note > 127)
+            p.elan.note = 255;
+        p.elan.niveauDb = reel (*a, "niveau", -6.0f, -30.0f, 6.0f);
+        p.elan.timbre = reel (*a, "timbre", 0.5f, 0.0f, 1.0f);
+        p.elan.creuxMs = reel (*a, "creux", 10.0f, 0.0f, 80.0f);
+    }
 
     p.kick = Kick {};
     if (const auto* k = x.getChildByName ("KICK"))

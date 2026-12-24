@@ -457,6 +457,9 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     moteur.prepare (sampleRate);
     jouait = false;
     dernierPas = -1;
+    nbDeparts = 0;
+    for (auto& d : devins)
+        d.oublier();
     for (auto& p : datePas)
         p.fill (-1);
 }
@@ -540,6 +543,38 @@ void PluginProcessor::lireBoson (double positionNoires, bool joue) noexcept
         tonique = -1;
 }
 
+void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesure, int n, bool joue, bool demarre) noexcept
+{
+    nbDeparts = 0;
+    if (! joue)
+        return;
+    const double saut = ppq - ppqAttendu;
+    ppqAttendu = ppq + n * noiresParEch;
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        auto& d = devins[(size_t) i];
+        if (demarre)
+            d.oublier();
+        else if (std::abs (saut) > 0.05)
+            d.sauter (saut);
+        d.depuis (ppq);
+        const auto& e = moteur.elanDe (i);
+        if (! moteur.elanPret (i) || e.note != 255)
+            continue;
+        const double l = (double) longueursElan[std::min ((int) e.longueur, nbLongueursElan - 1)];
+        double date = 0.0;
+        float force = 0.0f;
+        if (d.attendu (ppq + l, ppq + l + n * noiresParEch, ppq, mesure, l, date, force))
+        {
+            const int quand = juce::jlimit (0, juce::jmax (0, n - 1), (int) std::ceil ((date - l - ppq) / noiresParEch - 1.0e-6));
+            int k = nbDeparts++;
+            for (; k > 0 && departs[(size_t) k - 1].quand > quand; --k)
+                departs[(size_t) k] = departs[(size_t) k - 1];
+            departs[(size_t) k] = { i, quand, (int) std::lround (l / noiresParEch), force };
+        }
+    }
+}
+
 void PluginProcessor::jouerNote (int note, float force, double position, bool joue) noexcept
 {
     float tons = 0.0f, duree = 1.0f;
@@ -554,6 +589,7 @@ void PluginProcessor::jouerNote (int note, float force, double position, bool jo
         float t = 0.0f;
         if (const int piste = moteur.pisteDeNote (note, t); piste >= 0)
         {
+            devins[(size_t) piste].noter (position, force);
             const int n = nbPas.load();
             const auto g = (int64_t) std::floor (position * 4.0 + 0.5);
             const auto c = (size_t) (((g % n) + n) % n);
@@ -606,7 +642,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 debutMesure = *d;
         }
     const double noiresParEch = tempo / (60.0 * getSampleRate());
-    if (joue && ! jouait)
+    const bool demarre = joue && ! jouait;
+    if (demarre)
         moteur.recommencer();
     jouait = joue;
 
@@ -626,6 +663,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
     lireParametres();
+
+    prevoirElans (ppq, noiresParEch, parMesure, n, joue, demarre);
 
     // Pas affiches : une case que la tete depasse sans coup s'eteint
     const int np = juce::jlimit (4, maxPas, juce::roundToInt (parMesure * 4.0));
@@ -653,9 +692,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     else
         pasCourant = -1;
 
+    auto dureeElan = [&] (int piste) { return (double) longueursElan[std::min ((int) moteur.elanDe (piste).longueur, nbLongueursElan - 1)] / noiresParEch; };
     for (int i = 0; i < nbPistes; ++i)
         if (const auto e = ecoutes[(size_t) i].exchange (0); e != 0)
-            moteur.jouer (i, (float) (e & 255u) / 255.0f, 0.0f, 1.0f, (int) (e >> 8) - 2);
+        {
+            if ((e & drapeauElan) != 0 && moteur.elanPret (i))
+                moteur.elan (i, juce::roundToInt (dureeElan (i)), (float) (e & 255u) / 255.0f, true);
+            else
+                moteur.jouer (i, (float) (e & 255u) / 255.0f, 0.0f, 1.0f, (e & drapeauElan) != 0 ? -1 : (int) (e >> 8) - 2);
+        }
 
     // Sorties : une sortie eteinte rend ses pistes a la principale
     float* sorties[Moteur::nbBus][2] {};
@@ -682,7 +727,18 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         moteur.rendre (s, a - de, entree != nullptr ? entree + de : nullptr,
                        joue ? (ppq + de * noiresParEch - debutMesure) / parMesure : -1.0, noiresParEch / parMesure);
     };
-    int fait = 0;
+    int fait = 0, depart = 0;
+    auto avancer = [&] (int quand) { // rend jusque-la, en lancant les elans en chemin
+        for (; depart < nbDeparts && departs[(size_t) depart].quand <= quand; ++depart)
+        {
+            const auto& d = departs[(size_t) depart];
+            rendre (fait, d.quand);
+            fait = juce::jmax (fait, d.quand);
+            moteur.elan (d.piste, d.duree, d.force);
+        }
+        rendre (fait, quand);
+        fait = juce::jmax (fait, quand);
+    };
     for (const auto meta : midi)
     {
         const int quand = juce::jlimit (0, n, meta.samplePosition);
@@ -692,18 +748,19 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const int statut = o[0] & 0xf0;
         if (statut == 0x90 && o[2] > 0)
         {
-            rendre (fait, quand);
-            fait = juce::jmax (fait, quand);
-            jouerNote (o[1] & 127, (float) o[2] / 127.0f, ppq + quand * noiresParEch, joue);
+            avancer (quand);
+            if (const int e = moteur.elanDeNote (o[1] & 127); e >= 0)
+                moteur.elan (e, juce::roundToInt (dureeElan (e)), (float) o[2] / 127.0f);
+            else
+                jouerNote (o[1] & 127, (float) o[2] / 127.0f, ppq + quand * noiresParEch, joue);
         }
         else if (statut == 0xb0 && (o[1] == 120 || o[1] == 123))
         {
-            rendre (fait, quand);
-            fait = juce::jmax (fait, quand);
+            avancer (quand);
             moteur.toutCouper();
         }
     }
-    rendre (fait, n);
+    avancer (n);
 }
 
 //==============================================================================
