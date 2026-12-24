@@ -13,6 +13,7 @@
 #include <droz/scenes.h>
 #include <droz/liens.h>
 #include <droz/clave.h>
+#include <droz/kit.h>
 #include <droz/conduite.h>
 #include <droz/boson2.h>
 #include <droz/pulsar.h>
@@ -360,6 +361,41 @@ int main()
             VERIFIE (orbiter.claveDuMorceau (lu, 5100) && lu.source == b::Source::drumSequencer);
         }
         ds.quitter (501);
+    }
+
+    // --- Kit : modele de pistes commun au Drum Sequencer et a la Drum Machine (24/12) ---
+    {
+        namespace k = droz::kit;
+        k::Son s = k::Son::nb;
+        for (int i = 0; i < k::nbSons; ++i) // chaque son retrouve sa note, et aucune note ne sert deux fois
+            VERIFIE (k::sonDeNote (k::info ((k::Son) i).note, s) && s == (k::Son) i);
+        VERIFIE (k::groupeParDefaut (k::Son::clap) == k::gSnare && k::groupeParDefaut (k::Son::shaker) == k::gHats
+                 && k::groupeParDefaut (k::Son::crash) == k::gCymbales);
+        VERIFIE (! k::sonDeNote (20, s));
+        VERIFIE (std::strcmp (b::nomSource (b::Source::drumMachine), "Drum Machine") == 0);
+
+        char nom[k::tailleNom];
+        k::copierNom (nom, "abcdefghijklmnopqr\xc3\xa9"); // le caractere accentue ne tient pas : il part entier
+        VERIFIE (std::strcmp (nom, "abcdefghijklmnopqr") == 0);
+
+        auto machine = std::make_unique<k::Kits>();
+        auto ds = std::make_unique<k::Kits>();
+        k::Kit a, lu;
+        k::groupesDeDepart (a);
+        a.pistes[5].active = 1;
+        a.pistes[5].son = k::Son::clap;
+        a.pistes[5].groupe = k::gPercs1; // deplace a la main : le son et le role ne bougent pas
+        a.pistes[5].role = k::Role::backbeat;
+        VERIFIE (machine->publier (901, b::Source::drumMachine, a, 1000));
+        if (machine->partage() && ds->partage())
+        {
+            VERIFIE (ds->lire (b::Source::drumMachine, lu, 1500) == 901);
+            VERIFIE (std::memcmp (&lu, &a, sizeof (a)) == 0);
+            VERIFIE (ds->lire (b::Source::drumSequencer, lu, 1500) == 0);
+            VERIFIE (ds->lire (b::Source::drumMachine, lu, 9000) == 0); // plus de signe depuis 3 s
+        }
+        machine->quitter (901);
+        VERIFIE (machine->lire (b::Source::drumMachine, lu, 1500) == 0);
     }
 
     // --- Boson : partage de l'etat entre deux liens (comme deux plugins) ---
