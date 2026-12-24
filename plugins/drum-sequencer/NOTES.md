@@ -137,3 +137,10 @@ Piège Windows : `__builtin_popcount` n'existe pas sous MSVC (0.24 rouge une foi
 Tonalité : `coupsDuPas` retirait 3 au numéro de note en la (kick 36 → 33), donc un autre élément dans Addictive Drums ou un drum rack. Le décalage part maintenant en CC de hauteur (`tonalEnCC`, à partir du premier décalage ; 64 au retour en do). Un son qui n'écoute pas ce CC ne s'accorde plus : relier le CC de la piste à son pitch. L'écoute interne suit toujours.
 Panneau Pistes de Cosmogony : `inscrireLive` chaque seconde, `SuiviPilotage` lu à chaque bloc, même à l'arrêt.
 Fausse alerte du même agent : Densité et Complexité marchent bien quand Cosmogony mène (vérifié, 37 → 11 coups par mesure).
+
+## 2026-12-24 : 0.27.0, interface (retours Zomban)
+
+Fenêtre 1460 × 950 (une taille gardée à l'ancien format garde sa hauteur). `gaucheW` n'est plus constant : il suit la fenêtre de droite (`placerZones`). Les pages se placent avec `placerPage (k, rect)` ; chaque page a une mise en page étroite (< 640 px : Structure en rangées, Interactions sur 3 lignes par rôle, Courbes et Avancé en une colonne, Jeu en 2 × 2, Mémoires avec Avant dessous). `onglet` ne sert plus qu'au titre du bas ; `pageVisible (k)` remplace les tests `onglet == k`. Disposition et barre d'édition dans l'état (`disposition_ui` packé, `edition_repliee`).
+Séquence : le paramètre `forme` a 16 choix (les 5 d'origine d'abord, puis les autres suites de 4 lettres) ; le dosage de B (fB) reste celui d'AABA pour les nouvelles. Les hôtes qui automatisaient `forme` verront la plage normalisée changer (0.x, accepté).
+Clave : paramètre `clave_modele` synchronisé avec `editionsUI.claveModele` par la minuterie (au départ, l'état lu fait foi). Grands réglages déclarés au Mappeur (PR commune 333), nom de piste passé par `mappeur.nommer`.
+Clic droit sur le nom : le son choisit seulement la note (pas le générateur) ; la boîte à rythme reprendra ce choix.

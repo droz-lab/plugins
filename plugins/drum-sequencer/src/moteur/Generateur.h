@@ -396,7 +396,7 @@ public:
     {
         // B un peu plus dense et plus complexe que A, selon la forme (fB du prototype).
         static constexpr double fB[5][2] = { { 0.10, 0.15 }, { 0.15, 0.25 }, { 0.05, 0.10 }, { 0.12, 0.20 }, { 0.08, 0.15 } };
-        const int f = (r.forme < 0 || r.forme > 4) ? 0 : r.forme;
+        const int f = (r.forme < 0 || r.forme > 4) ? 0 : r.forme; // formes libres (24/12) : le dosage de AABA
         sym = r.symetrie;
         e = r.energie;
         d = isB ? std::fmin (1.0, r.densite + fB[f][0]) : r.densite;

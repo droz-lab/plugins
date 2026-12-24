@@ -56,6 +56,23 @@ inline int noteCarte (Carte c, int v, const char* son, int noteGm) noexcept
     return noteGm;
 }
 
+/** 24/12 (Zomban) : les sons qu'on peut donner a une piste (clic droit sur son nom). Pour l'instant le son choisit
+    la note MIDI de la piste (dans la carte de notes) ; la boite a rythme jouera ce son. */
+struct SonKit
+{
+    const char* nom;
+    const char* son;
+    int gm;
+};
+inline constexpr SonKit sonsDuKit[] = {
+    { "Kick", "kick", 36 },        { "Snare", "snare", 38 },     { "Clap", "clap", 39 },        { "Rim", "rim", 37 },
+    { "Closed hat", "ch", 42 },    { "Pedal hat", "ch2", 44 },   { "Open hat", "oh", 46 },      { "Ride", "ride", 51 },
+    { "Ride bell", "bell", 53 },   { "Crash", "crash", 49 },     { "Tom aigu", "tomh", 50 },    { "Tom", "tom", 47 },
+    { "Tom basse", "toml", 43 },   { "Shaker", "shk", 70 },      { "Tambourin", "tamb", 54 },   { "Cabasa", "cab", 69 },
+    { "Conga", "conga", 63 },      { "Clave", "clave", 75 },     { "Wood block", "wood", 76 },  { "Triangle", "tri", 81 },
+};
+inline constexpr int nbSonsKit = (int) (sizeof (sonsDuKit) / sizeof (sonsDuKit[0]));
+
 inline void appliquerCarte (Kit& k, Carte c) noexcept
 {
     if (c == Carte::gm)

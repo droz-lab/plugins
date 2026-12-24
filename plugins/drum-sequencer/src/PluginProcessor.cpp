@@ -93,7 +93,7 @@ void ajouterStylesParFamille (juce::PopupMenu& m, int base, int coche)
 
 const juce::StringArray& nomsFormes()
 {
-    static const juce::StringArray noms { "AABA", "AAAB", "ABAB", "AABB", "AAAA" };
+    static const juce::StringArray noms { "AABA", "AAAB", "ABAB", "AABB", "AAAA", "ABAA", "ABBA", "ABBB", "BAAA", "BAAB", "BABA", "BABB", "BBAA", "BBAB", "BBBA", "BBBB" };
     return noms;
 }
 
@@ -191,6 +191,11 @@ PluginProcessor::PluginProcessor()
             paramVal[(size_t) i] = apvts.getParameter (ids[i]);
         }
     }
+    // 24/12 : les grands reglages que Cosmogony affiche et change (facade, droz/facade.h)
+    mappeur.declarerGrands ({ { "style", droz::boson::Grand::style }, { "clave_modele", droz::boson::Grand::clave },
+                              { "energie", droz::boson::Grand::energie }, { "densite", droz::boson::Grand::densite },
+                              { "complexite", droz::boson::Grand::complexite }, { "symetrie", droz::boson::Grand::symetrie },
+                              { "vie", droz::boson::Grand::vie }, { "swing", droz::boson::Grand::swing }, { "humain", droz::boson::Grand::humain } });
     synchro.p = this;
     synchro.startTimerHz (30);
     for (auto& d : decalage)
@@ -291,6 +296,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterFloat> (ParameterID { "volume_ecoute", 1 }, fr ("Volume écoute"),
                                                              juce::NormalisableRange<float> (-40.0f, 0.0f, 0.1f), -12.0f,
                                                              juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    {
+        // 24/12 (Zomban, lien avec Cosmogony) : le modele de clave devient un parametre choix, lu et change par la
+        // facade de Cosmogony (par le nom des choix, ceux de Roles.h ; « Du style » = ne rien imposer)
+        juce::StringArray noms;
+        for (int k = 0; k < dds::roles::nbModeles; ++k)
+            noms.add (juce::String::fromUTF8 (dds::roles::modeles[k].nom));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "clave_modele", 1 }, "Clave", noms, 0));
+    }
     return layout;
 }
 
@@ -347,7 +360,7 @@ Reglages reglagesDe (const float* val, const int32_t* dec, const Editions* ed) n
     r.energie = val[vEnergie] / 100.0;
     r.variation = val[vVariation] / 100.0;
     r.dialogue = 0.4; // 0.12 : reglage retire de l'interface (doublon avec le geste de forme) ; dosage fixe du prototype
-    r.forme = juce::jlimit (0, 4, static_cast<int> (val[vForme]));
+    r.forme = juce::jlimit (0, dds::nbFormesCycle - 1, static_cast<int> (val[vForme]));
     r.courbesVivantes = 1.0;
     r.graine = static_cast<uint32_t> (val[vGraine]);
     for (int v = 0; v < nbPistes; ++v)
@@ -924,6 +937,7 @@ void PluginProcessor::annoncerPiste()
     if (nom.isEmpty())
         nom = "Drum Sequencer";
     pisteAnnonceeMs = juce::Time::getMillisecondCounter();
+    mappeur.nommer (nom); // 24/12 : le nom de la piste dans la facade de Cosmogony
     pistesBoson.poser (instanceBoson, droz::boson::Source::drumSequencer, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter() + 1);
 }
 
@@ -1638,7 +1652,7 @@ void PluginProcessor::muter (int groupe, uint32_t masque)
             const auto kit = dds::kitDe (r);
             const juce::String fam = juce::String::fromUTF8 (dds::styleDuRang (r.style).famille);
             const bool rolls = fam == "Trap / Drill" || fam == "Bass music" || fam == "Hip-hop";
-            const bool aB = static_cast<int> (apvts.getRawParameterValue ("forme")->load()) != 4;
+            const bool aB = juce::String (dds::formeTexte (static_cast<int> (apvts.getRawParameterValue ("forme")->load()))).containsChar ('B');
             A = a;
             B = b;
             dds::autour::muterAutour (A, r.pas, Mg[juce::jlimit (0, 5, dose)], 0, 1 + alea, kit, fige, rolls);
@@ -2396,6 +2410,35 @@ void PluginProcessor::appliquerEffets (uint8_t bits)
                 basculerMuetGroupe (g);
             coupesParCosmo &= (uint8_t) ~b;
         }
+    }
+}
+
+void PluginProcessor::synchroClave()
+{
+    // 24/12 : le parametre « Clave » (Cosmogony, automation) et le modele de clave des editions restent d'accord
+    auto* pc = apvts.getParameter ("clave_modele");
+    if (pc == nullptr)
+        return;
+    const int vp = juce::jlimit (0, dds::roles::nbModeles - 1, juce::roundToInt (pc->convertFrom0to1 (pc->getValue())));
+    if (claveParamVu < 0)
+        claveParamVu = vp == (int) editionsUI.claveModele ? vp : -2; // au depart, les editions (l'etat lu) font foi
+    if (claveParamVu == -2)
+    {
+        claveParamVu = (int) editionsUI.claveModele;
+        pc->setValueNotifyingHost (pc->convertTo0to1 ((float) claveParamVu));
+        return;
+    }
+    if (vp != claveParamVu)
+    {
+        claveParamVu = vp;
+        if (vp != (int) editionsUI.claveModele)
+            reglerClaveModele (vp);
+        return;
+    }
+    if ((int) editionsUI.claveModele != vp)
+    {
+        claveParamVu = (int) editionsUI.claveModele;
+        pc->setValueNotifyingHost (pc->convertTo0to1 ((float) claveParamVu));
     }
 }
 
@@ -3752,6 +3795,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
     state.setProperty ("compo_repliee", compoRepliee.load(), nullptr);
+    state.setProperty ("disposition_ui", dispositionUI.load(), nullptr);
+    state.setProperty ("edition_repliee", editionRepliee.load(), nullptr);
     state.setProperty ("carte_notes", carteNotes.load(), nullptr);
     state.setProperty ("mods_fills", sortieModsFills.load(), nullptr);
     state.setProperty ("suit_clave_cosmo", suitClaveCosmogony.load(), nullptr);
@@ -3808,6 +3853,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
     compoRepliee = static_cast<bool> (state.getProperty ("compo_repliee", false));
+    dispositionUI = juce::jlimit (-1, 1023, static_cast<int> (state.getProperty ("disposition_ui", -1)));
+    editionRepliee = static_cast<bool> (state.getProperty ("edition_repliee", false));
     carteNotes = juce::jlimit (0, (int) dds::Carte::nb - 1, static_cast<int> (state.getProperty ("carte_notes", 0)));
     sortieModsFills = juce::jlimit (0, 2, static_cast<int> (state.getProperty ("mods_fills", 0)));
     suitClaveCosmogony = static_cast<bool> (state.getProperty ("suit_clave_cosmo", true));

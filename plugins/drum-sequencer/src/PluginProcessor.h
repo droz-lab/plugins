@@ -379,7 +379,7 @@ public:
     // 0.15 : ce que la main touche part vers le looper de Cosmogony, ce qu'il rejoue revient ici (apres l'APVTS)
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumSequencer, "Drum Sequencer" };
 
-    static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
+    static constexpr int baseWidth = 1460, baseHeight = 950; // 0.12 : grille plus grande ; 24/12 : fenetre de droite
     std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
     std::atomic<int> sortieModsFills { 0 };      // 0.16 : pitch / decay / Haas des fills : 0 Boson, 1 MIDI (CC 72 decay, CC 76 Haas), 2 aucune
     std::atomic<bool> suitCosmogony { true };     // 0.13 : le Drop se cale sur celui de Cosmogony (garde dans l'etat)
@@ -399,6 +399,9 @@ public:
     std::atomic<int> groupeEntreCosmo { -1 };      // 0.19 : groupe vise par le mode Entrer de Cosmogony (0 K+S, 1 hats, 2 percus), -1 aucun
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> compoRepliee { false }; // 0.23 : bandeau Compo Groove replie (garde dans l'etat)
+    // 24/12 : fenetres du bas et de droite (droz::ui::Disposition, texte court) et barre d'edition repliee, gardees dans l'etat
+    std::atomic<int> dispositionUI { -1 }; // bas | droite << 4 | basReplie << 8 | droiteReplie << 9 ; -1 = par defaut
+    std::atomic<bool> editionRepliee { false };
     std::atomic<int> carteNotes { 0 }; // 0.24 : carte de notes (dds::Carte : GM, Addictive Drums 2), gardee dans l'etat
     uint32_t carteVue = 0;
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
@@ -464,6 +467,8 @@ private:
     std::vector<dds::Instantane> annulations, retablissements;
     std::vector<std::unique_ptr<dds::Instantane>> idees;
     void noterIdee();
+    void synchroClave();
+    int claveParamVu = -1;
     std::array<Memoire, nbMemoires> memoires {};
 
     // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
@@ -548,6 +553,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
             if (p != nullptr)
             {
                 p->synchroniser();
+                p->synchroClave();
                 if (juce::Time::getMillisecondCounter() - p->pisteAnnonceeMs > 5000)
                     p->annoncerPiste();
                 if (juce::Time::getMillisecondCounter() - p->inscritMs > 1000)
