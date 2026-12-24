@@ -10,6 +10,7 @@
 #include <droz/scenes.h>
 #include <droz/ui.h>
 #include <droz/panneaux.h>
+#include <droz/controles.h>
 
 #include "LienCompost.h"
 
@@ -54,23 +55,9 @@ public:
     juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
 };
 
-/** Curseur du Drum Sequencer : piste epaisse, valeur en couleur, poignee ronde. */
-class Curseur final : public juce::Slider
-{
-public:
-    Curseur() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
-    void paint (juce::Graphics&) override;
-    juce::Colour couleur { 0xffff5b1f };
-};
-
-/** Point « i » d'un panneau : son aide au survol, ou dans une bulle au clic. */
-class PointInfo final : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    PointInfo() { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-    void paint (juce::Graphics&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-};
+/** 24/12 (homogeneisation) : curseur et point « i » communs a la serie du live (droz/controles.h). */
+using Curseur = droz::ui::Curseur;
+using PointInfo = droz::ui::PointInfo;
 
 /** Rangee de cases (tonique, quantification, intensite...) liee a un parametre : clic = choisir. */
 class Cases final : public juce::Component, public juce::SettableTooltipClient
@@ -81,7 +68,7 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     int valeur() const;
-    juce::Colour couleur { 0xffffa43a };
+    juce::Colour couleur { droz::ui::colours::accent }; // 24/12 : choix allume = orange plein, texte sombre (comme Biocycles)
 
 private:
     juce::Rectangle<float> caseN (int i) const;
@@ -90,22 +77,6 @@ private:
     juce::StringArray libelles;
     int base;
     bool enEscalier;
-};
-
-/** Les 16 snapshots en 4 x 4, comme les memoires du Drum Sequencer. */
-class PadsSnapshots final : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    explicit PadsSnapshots (PluginProcessor& p) : processor (p) {}
-    void paint (juce::Graphics&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    std::function<void (int, bool garder)> clic;
-    std::function<void (int)> menu; // 0.7 : clic droit = options de la scene
-    int colonnes = 8;               // 0.8 : cartes Idees en 2 rangees de 8
-
-private:
-    juce::Rectangle<float> pad (int i) const;
-    PluginProcessor& processor;
 };
 
 /** Les 8 grilles : clic = celle qui jouera (a la fin de la grille en cours). */
@@ -405,33 +376,23 @@ private:
 
 /** Pad XY des gestes, comme dans le Drum Sequencer : deux reglages a la fois (Energie : Densite / Energie ;
     Forme : Complexite / Asymetrie). Ligne orange : le chemin de l'arc autour du point, cercle blanc : ou il en est. */
-class PadXY final : public juce::Component, public juce::SettableTooltipClient
+class PadXY final : public droz::ui::PadXY
 {
 public:
-    PadXY (PluginProcessor& p, const char* idX, const char* idY, const char* nomX, const char* nomY)
-        : processor (p), px (idX), py (idY), nx (nomX), ny (nomY) {}
+    /** 24/12 (homogeneisation) : le pad commun (droz/controles.h) ; Cosmogony y ajoute le chemin de l'arc et ce qui part
+        vraiment (point bleu). */
+    PadXY (PluginProcessor& p, const char* idX, const char* idY, const char* nomX, const char* nomY);
     /** 0.8 : la paire d'axes du pad (selecteur de la Main). */
-    void choisir (const char* idX, const char* idY, const char* nomX, const char* nomY, bool inverser, bool forme, bool arc)
-    {
-        px = idX; py = idY; nx = nomX; ny = nomY; inverserY = inverser; estForme = forme; avecArc = arc;
-        repaint();
-    }
+    void choisir (const char* idX, const char* idY, const char* nomX, const char* nomY, bool inverser, bool forme, bool arc);
     bool avecArc = true;
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
     bool inverserY = false; // pad Forme : l'axe vertical montre l'asymetrie (1 - symetrie)
     bool estForme = false;  // l'arc ne s'y dessine que s'il bouge aussi la forme
     float entenduX = -1.0f, entenduY = -1.0f; // ce qui part vraiment (main + arc + looper), -1 = rien
 
 private:
-    juce::Rectangle<float> zone() const { return getLocalBounds().toFloat().reduced (1.0f); }
-    void regler (juce::Point<float> p);
+    void dessous (juce::Graphics&);
     PluginProcessor& processor;
-    const char *px, *py, *nx, *ny;
-    bool tire = false;
+    const char *px, *py;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PadXY)
 };
 
@@ -641,7 +602,7 @@ private:
     uint32_t versionLooperVue = 0xffffffffu;
 
     // Scenes
-    cosmoui::PadsSnapshots pads;
+    droz::ui::GrilleMemoires pads; // 24/12 : grille de memoires commune (droz/controles.h)
     juce::ComboBox fondu;
     Bouton avecTonalite, avecPartie;
 

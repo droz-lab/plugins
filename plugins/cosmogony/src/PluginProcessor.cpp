@@ -216,6 +216,7 @@ PluginProcessor::PluginProcessor()
     for (int i = 0; i < cosmo::nbConduite; ++i)
         pConduite[(size_t) i] = lier (idsConduite[i], true);
     pPreparer = apvts.getRawParameterValue ("preparer");
+    pQuantif = apvts.getRawParameterValue ("quantification");
     pQuand = apvts.getRawParameterValue ("prepa_quand");
     pGarderPrepa = apvts.getRawParameterValue ("prepa_garder");
     pArc = lier ("arc", false);
@@ -1864,6 +1865,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 if (! moteur.verrou (b))
                     e.energieBus[(size_t) b] = juce::jlimit (0.0f, 1.0f, e.energieBus[(size_t) b] + d);
         }
+        // 24/12 (homogeneisation) : la quantification, pour les plugins reglés sur « Suit Cosmogony » (droz::gestes::Quand :
+        // 0 = suit, donc Immediat..Cycle = parametre 0..4 + 1)
+        e.quantif = (uint8_t) (juce::jlimit (0, 4, juce::roundToInt (pQuantif->load())) + 1);
         lien.publier (e);
         {
             droz::boson::Conduite c;

@@ -304,6 +304,7 @@ private:
     cosmo::prepa::Preparer prepa;
     std::array<std::atomic<float>*, cosmo::nbConduite> pConduite {};
     std::atomic<float>* pPreparer = nullptr;
+    std::atomic<float>* pQuantif = nullptr; // 24/12 : publiee dans Boson (Etat::quantif)
     std::atomic<float>* pQuand = nullptr;
     std::atomic<float>* pGarderPrepa = nullptr;
     droz::boson::LienConduite lienConduite;
