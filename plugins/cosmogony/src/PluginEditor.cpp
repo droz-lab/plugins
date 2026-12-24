@@ -85,6 +85,29 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
     g.drawRoundedRectangle (r, metrics::corner, on ? 1.2f : 1.0f);
     const auto col = ! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff));
     g.setColour (col);
+    if (icone == Icone::de || icone == Icone::bibliotheque || icone == Icone::flocon)
+    {
+        // icone commune devant le texte, en orange au survol pour ce qui tire au hasard ou ouvre la bibliotheque
+        const auto texte = droz::ui::upper (getButtonText());
+        const auto police = droz::ui::caps (9.5f);
+        const float t = juce::jmin (r.getHeight() - 6.0f, 14.0f);
+        const float lt = texte.isEmpty() ? 0.0f : (float) juce::GlyphArrangement::getStringWidthInt (police, texte);
+        const float x0 = juce::jmax (r.getX() + 4.0f, r.getCentreX() - (t + (texte.isEmpty() ? 0.0f : 5.0f + lt)) * 0.5f);
+        const juce::Rectangle<float> place (x0, r.getCentreY() - t * 0.5f, t, t);
+        const auto couleurIcone = (over && actif && icone != Icone::flocon) ? colours::accent
+                                : (icone == Icone::flocon && on ? colours::accent : col);
+        if (icone == Icone::de) droz::ui::dessinerDe (g, place, couleurIcone);
+        else if (icone == Icone::bibliotheque) droz::ui::dessinerBibliotheque (g, place, couleurIcone);
+        else droz::ui::dessinerFlocon (g, place, couleurIcone);
+        if (texte.isNotEmpty())
+        {
+            g.setColour (col);
+            g.setFont (police);
+            g.drawText (texte, juce::Rectangle<float> (place.getRight() + 5.0f, r.getY(), r.getRight() - place.getRight() - 5.0f, r.getHeight()),
+                        juce::Justification::centredLeft, false);
+        }
+        return;
+    }
     if (icone == Icone::aucune)
     {
         g.setFont (droz::ui::caps (9.5f));
@@ -150,7 +173,7 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
             }
             break;
         }
-        case Icone::aucune: break;
+        case Icone::aucune: case Icone::de: case Icone::bibliotheque: case Icone::flocon: break;
     }
 }
 
@@ -3466,12 +3489,14 @@ Contenu::Contenu (PluginProcessor& p)
     };
     ajouter (effacerGrilleB);
     genererB.setButtonText (fr ("Générer"));
+    genererB.icone = Bouton::Icone::de; // logos communs Droz (24/12) : de = hasard
     genererB.texteOff = genererB.bordOff = colours::accent;
     genererB.setTooltip (fr ("Le moteur de Compost (de Fx) compose une grille au style du live (paramètres généraux : Compost, sinon Style live), dans la gamme de Cosmogony, et la met "
                              "dans la grille qui joue. Rappuyer = une autre (nouvelle graine)."));
     genererB.onClick = [this] { generer(); };
     ajouter (genererB);
     choisirB.setButtonText ("Choisir");
+    choisirB.icone = Bouton::Icone::bibliotheque; // logos communs Droz (24/12) : bibliotheque = choisir
     choisirB.setTooltip (fr ("La bibliothèque de progressions du style, comme dans Compost : de la plus commune à la plus rare, avec "
                              "leurs familles (cadences, andalouse, axe I V vi IV...). Filtre par famille ou par accords, clic : dans la grille qui joue."));
     choisirB.onClick = [this]

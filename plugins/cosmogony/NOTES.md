@@ -188,3 +188,4 @@
 - « Replier a gauche » (Zomban) : lu comme « tout peut se replier » (chevron de chaque fenetre) ; a confirmer.
 - Le DS et Orbiter doivent appeler declarerGrands / nommer (fils DS et Orbiter prevenus) ; avant ca, le menu Generateurs est vide.
 - Relecture du diff par un second agent : voir la PR.
+- 0.10.0 : logos communs Droz (droz/icones.h) : de devant Générer, bibliothèque devant Choisir (demande Zomban 24/12 : mêmes logos dans tous les VST).
