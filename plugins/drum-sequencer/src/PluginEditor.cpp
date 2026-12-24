@@ -3335,9 +3335,9 @@ PanneauPreferences::PanneauPreferences (PluginProcessor& p) : processor (p)
     tonaliteCosmogony.setColour (juce::ToggleButton::textColourId, colours::text);
     tonaliteCosmogony.setColour (juce::ToggleButton::tickColourId, colours::accent);
     tonaliteCosmogony.setColour (juce::ToggleButton::tickDisabledColourId, colours::dim);
-    tonaliteCosmogony.setTooltip (fr ("Les notes du kick, de la snare et des percussions sont transposées sur la tonique de Cosmogony "
-                                      "(tes sons sont supposés accordés en do : en la, ils descendent de 3 demi-tons, au plus ±6). "
-                                      "Les hats ne bougent pas. Avec la sortie « note fixe + CC », c'est le CC de hauteur qui bouge. "
+    tonaliteCosmogony.setTooltip (fr ("Le kick, la snare et les percussions s'accordent sur la tonique de Cosmogony par leur CC de hauteur "
+                                      "(102 et plus, réglable par piste ; 64 = pas de changement). La note MIDI ne bouge jamais : elle choisit "
+                                      "l'élément du kit. Sons supposés accordés en do, au plus ±6 demi-tons. Les hats ne bougent pas. "
                                       "Gardé dans le projet."));
     tonaliteCosmogony.setToggleState (processor.tonaliteCosmogony.load(), juce::dontSendNotification);
     tonaliteCosmogony.onClick = [this] { processor.tonaliteCosmogony = tonaliteCosmogony.getToggleState(); };

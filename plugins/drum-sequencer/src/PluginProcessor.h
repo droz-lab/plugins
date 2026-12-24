@@ -3,6 +3,7 @@
 
 #include "moteur/Cartes.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <droz/boson2.h>
 #include <droz/dsp.h>
 
 #include "moteur/Generateur.h"
@@ -80,6 +81,7 @@ public:
         minuterieScenes.stopTimer();
         scenesBoson->quitter (instanceBoson);
         pistesBoson.quitter (instanceBoson);
+        live2->quitter (instanceBoson);
         clavesBoson.quitter (instanceBoson);
     }
     /** Grille des scenes de Cosmogony : publie les memoires (banques A a P = Galaxies 1 a 16). Fil de l'interface. */
@@ -209,6 +211,7 @@ public:
     // 0.16 : nom de la piste du DAW, pour « Qui ecoute » de Cosmogony (Boson)
     void updateTrackProperties (const TrackProperties& proprietes) override;
     void annoncerPiste();
+    void inscrireLive(); // 0.26 : liste des pistes de Cosmogony, chaque seconde
     // 0.17 (Zomban) : roles des pistes, clave, swing et placement par groupe (gardes par les memoires)
     int rolePiste (int v) const noexcept { return v >= 0 && v < dds::maxPistes ? editionsUI.role[v] : 0; }
     int roleEffectif (int v) const;
@@ -383,7 +386,7 @@ public:
     std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
     std::atomic<bool> vieCosmogony { true };      // 0.13 : l'energie de Cosmogony (bus 1, 3, 4) pousse ou retient la Vie
     std::atomic<int> paliersVieCosmo { 0 };       // 0.13 : -2..+2, ce que l'energie fait a la Vie (pour l'interface)
-    std::atomic<bool> tonaliteCosmogony { true }; // 0.13 : kick, snare et percus suivent la tonalite de Cosmogony
+    std::atomic<bool> tonaliteCosmogony { true }; // 0.13 : kick, snare et percus suivent la tonalite de Cosmogony (0.26 : par CC, jamais en changeant la note)
     std::atomic<bool> snapshotsCosmogony { true }; // 0.13 : un snapshot de Cosmogony rappelle la meme case (banque = Galaxy)
     std::atomic<int> commandeMemoireCosmo { -1 };  // 0.13 : memoire a preparer (banque * 16 + case), pour synchroniser()
     std::atomic<int> commandeGardeCosmo { -1 };    // 0.14 : « garder partout » de Cosmogony : ranger l'etat dans cette case
@@ -547,6 +550,8 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
                 p->synchroniser();
                 if (juce::Time::getMillisecondCounter() - p->pisteAnnonceeMs > 5000)
                     p->annoncerPiste();
+                if (juce::Time::getMillisecondCounter() - p->inscritMs > 1000)
+                    p->inscrireLive();
                 if (juce::Time::getMillisecondCounter() - p->claveVueMs > 400)
                 {
                     p->publierClave();
@@ -575,7 +580,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     };
     template <typename Emettre>
     static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
-                            const dds::drop::Temps* T = nullptr, int decalTonal = 0, int modsFills = -1) noexcept;
+                            const dds::drop::Temps* T = nullptr, int decalTonal = 0, int modsFills = -1, bool tonalEnCC = false) noexcept;
     /** Courbes CC au pas n : envoie (cc, valeur) quand la valeur change (dernier[128] garde ce qui est parti). */
     template <typename EmettreCC>
     static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
@@ -608,6 +613,11 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     uint8_t coupesParCosmo = 0;
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
     int decalTonal = 0;
+    bool tonalEnvoye = false;          // 0.26 : un CC de hauteur est parti pour la tonalite : on continue (0 = 64) pour ne pas laisser l'ancien
+    // 0.26 : panneau Pistes de Cosmogony (Boson v2) : couper, solo, figer, regenerer
+    std::unique_ptr<droz::boson::v2::Live> live2 = std::make_unique<droz::boson::v2::Live>();
+    droz::boson::v2::SuiviPilotage pilotage; // fil audio
+    uint32_t inscritMs = 0;            // 0.26 : fil de l'interface
     uint64_t presenceMs = 0;           // 0.13 : derniere presence envoyee
     uint32_t curseurBoson = 0;         // 0.13 : evenements Boson lus
     bool attenteCosmo = false;         // 0.13 : une memoire rappelee par Cosmogony attend sa position

@@ -96,6 +96,8 @@ struct Banc
                 desordre = true;
             dernier = meta.samplePosition;
             if (m.isController())
+                dernierCC[(size_t) m.getControllerNumber()] = m.getControllerValue();
+            if (m.isController())
                 ccs.push_back ({ position + meta.samplePosition, m.getControllerNumber() });
             if (! m.isNoteOnOrOff())
                 continue;
@@ -113,6 +115,8 @@ struct Banc
         }
         position += n;
     }
+
+    std::array<int, 128> dernierCC {}; // derniere valeur recue par numero de CC
 
     std::vector<Ev> onsEntre (int64_t de, int64_t a) const
     {
@@ -1167,10 +1171,20 @@ void testCosmogony()
         lien.publier (t);
         Banc k;
         k.jouer (4 * 24000);
-        bool kick33 = false;
+        bool k36t = false, k33 = false;
         for (const auto& ev : k.onsEntre (0, 4 * 24000))
-            kick33 = kick33 || ev.note == 33; // (36 peut venir du clap, 39 - 3)
-        verifier (kick33 && k.plugin->decalTonalVu.load() == -3, "tonalite la : kick en 33 (36 - 3)", "d=" + juce::String (k.plugin->decalTonalVu.load()));
+        {
+            k36t = k36t || ev.note == 36;
+            k33 = k33 || ev.note == 33;
+        }
+        verifier (k36t && ! k33 && k.plugin->decalTonalVu.load() == -3, "tonalite la : le kick reste en 36", "d=" + juce::String (k.plugin->decalTonalVu.load()));
+        verifier (k.dernierCC[102] == 48, "tonalite la : hauteur du kick par CC 102 (64 - 3 x 64 / 12)", juce::String (k.dernierCC[102]));
+        t.tonique = 0; // retour en do : le CC revient a 64, il ne reste pas sur l'ancienne hauteur
+        lien.publier (t);
+        k.jouer (4 * 24000);
+        verifier (k.dernierCC[102] == 64, "retour en do : CC 102 a 64", juce::String (k.dernierCC[102]));
+        t.tonique = 9;
+        lien.publier (t);
         Banc ks;
         ks.plugin->tonaliteCosmogony = false;
         ks.jouer (4 * 24000);
@@ -1178,6 +1192,62 @@ void testCosmogony()
         for (const auto& ev : ks.onsEntre (0, 4 * 24000))
             k36 = k36 || ev.note == 36;
         verifier (k36, "tonalite coupee : kick en 36");
+        lien.publier (e);
+    }
+
+    // 0.26 : panneau Pistes de Cosmogony. Couper = plus une note ; une autre piste en solo aussi ; Cosmogony ferme = rien d'impose
+    {
+        namespace v2 = droz::boson::v2;
+        auto t = e;
+        t.drop = droz::boson::PhaseDrop::aucun;
+        t.mesureImpact = 0.0;
+        lien.publier (t);
+        const auto ms = [] { return (uint64_t) juce::Time::getMillisecondCounter() + 1; };
+        const uint64_t voisin = 0x515151ull;
+        auto live = std::make_unique<v2::Live>();
+        Banc b;
+        b.plugin->inscrireLive();
+        std::array<v2::VuePiste, v2::maxPistes> vues;
+        uint64_t moi = 0;
+        for (int i = 0, nb = live->lister (vues, ms()); i < nb; ++i)
+            if (vues[(size_t) i].id.role == v2::Role::batterie && (vues[(size_t) i].instance & 0xffffffffffffull) == (b.plugin->instancePresence() & 0xffffffffffffull))
+                moi = vues[(size_t) i].instance;
+        verifier (moi != 0, "Pistes : le Drum Sequencer est inscrit");
+        int64_t pos = 0;
+        const auto notes = [&] {
+            lien.devenirMeneur (instance, ms());
+            const int64_t de = pos;
+            b.jouer (2 * 96000);
+            pos += 2 * 96000;
+            return (int) b.onsEntre (de, pos).size();
+        };
+        const int avant = notes();
+        v2::Pilotage pl;
+        pl.coupee = 1;
+        live->piloter (moi, pl);
+        const int coupee = notes();
+        live->piloter (moi, {});
+        const int remise = notes();
+        v2::Identite id;
+        id.role = v2::Role::lead;
+        live->inscrire (voisin, id, ms());
+        pl = {};
+        pl.solo = 1;
+        live->piloter (voisin, pl);
+        const int soloAilleurs = notes();
+        live->piloter (moi, pl);
+        const int soloAussi = notes();
+        live->piloter (moi, {});
+        lien.quitterMeneur (instance);
+        const int64_t de = pos;
+        b.jouer (2 * 96000);
+        const int sans = (int) b.onsEntre (de, de + 2 * 96000).size();
+        live->quitter (voisin);
+        lien.devenirMeneur (instance, ms());
+        verifier (avant > 0 && coupee == 0 && remise > 0, "Pistes : couper le Drum Sequencer, puis le remettre",
+                  juce::String (avant) + " " + juce::String (coupee) + " " + juce::String (remise));
+        verifier (soloAilleurs == 0 && soloAussi > 0, "Pistes : solo d'une autre piste, puis le sien");
+        verifier (sans > 0, "Pistes : sans Cosmogony, rien n'est impose");
         lien.publier (e);
     }
 
