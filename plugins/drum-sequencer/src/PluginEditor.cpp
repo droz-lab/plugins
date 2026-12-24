@@ -1668,9 +1668,11 @@ juce::Rectangle<float> PadsMemoire::boutonBanque (int k) const
 
 juce::Rectangle<float> PadsMemoire::pad (int i) const
 {
+    // 24/12 : 4 x 4 dans la fenetre de droite, 8 x 2 dans celle du bas (plus large que haute)
     const float gapp = 6.0f, haut = 32.0f;
-    const float w = (getWidth() - 3 * gapp) / 4.0f, h = (getHeight() - haut - 3 * gapp) / 4.0f;
-    return { (i % 4) * (w + gapp), haut + (i / 4) * (h + gapp), w, h };
+    const int nc = getWidth() > 3 * getHeight() ? 8 : 4, nl = 16 / nc;
+    const float w = (getWidth() - (nc - 1) * gapp) / nc, h = (getHeight() - haut - (nl - 1) * gapp) / nl;
+    return { (i % nc) * (w + gapp), haut + (i / nc) * (h + gapp), w, h };
 }
 
 void PadsMemoire::paint (juce::Graphics& g)
@@ -4527,7 +4529,7 @@ juce::Rectangle<int> PanneauInteractions::puceRelation (int i, int k) const
         return { 8 + k * (w + 4), ligne (i).getY() + 66, w, 26 };
     }
     const int x0 = getWidth() - 16 - 150 - 12 - 5 * 74;
-    return { x0 + k * 74, ligne (i).getY() + 3, 70, 26 };
+    return { x0 + k * 74, ligne (i).getCentreY() - hPuce() / 2, 70, hPuce() };
 }
 
 void PanneauInteractions::resized()
@@ -4542,8 +4544,8 @@ void PanneauInteractions::resized()
             fins[(size_t) i].setBounds (l.getX() + wa + 6, l.getY() + 34, l.getWidth() - wa - 6, 26);
             continue;
         }
-        avec[(size_t) i].setBounds (330, l.getY() + 3, puceRelation (i, 0).getX() - 330 - 12, 26);
-        fins[(size_t) i].setBounds (getWidth() - 16 - 150, l.getY() + 3, 150, 26);
+        avec[(size_t) i].setBounds (330, l.getCentreY() - hPuce() / 2, puceRelation (i, 0).getX() - 330 - 12, hPuce());
+        fins[(size_t) i].setBounds (getWidth() - 16 - 150, l.getCentreY() - hPuce() / 2, 150, hPuce());
     }
 }
 
@@ -5551,7 +5553,7 @@ juce::String Contenu::getTooltip()
 juce::Rectangle<int> Contenu::caseMesure (int i) const
 {
     const int w = (zoneSequence.getWidth() - 3 * 8) / 4;
-    return { zoneSequence.getX() + i * (w + 8), zoneSequence.getY() + 26, w, 40 }; // 0.22 : une rangee, le type du fill a cote de la lettre
+    return { zoneSequence.getX() + i * (w + 8), zoneSequence.getY() + 24, w, 32 }; // 24/12 : plus basse, la grille d'abord ; 0.22 : une rangee, le type du fill a cote de la lettre
 }
 
 void Contenu::mouseDown (const juce::MouseEvent& e)
@@ -5729,7 +5731,7 @@ void Contenu::paint (juce::Graphics& g)
         }
         const bool coupee = processor.mesureCoupee (i);
         g.setColour (coupee ? colours::dim.withAlpha (0.4f) : (i == vue ? colours::text : colours::dim));
-        g.setFont (droz::ui::caps (22.0f));
+        g.setFont (droz::ui::caps (20.0f));
         g.drawText (juce::String::charToString (dds::partieDe (formeCycle, i)), c.withTrimmedLeft (12).toNearestInt(), juce::Justification::centredLeft);
         {
             // 0.16 (Zomban) : petite croix = cette mesure ne joue pas (le cycle se raccourcit a 1, 2 ou 3 mesures)
@@ -5989,11 +5991,11 @@ void Contenu::placerZones()
     gaucheW = W - 2 * gaucheX - dw - 12;
     zoneMutation = { gaucheX, 88, W - 2 * gaucheX, 54 };
     zoneTuiles = { gaucheX, 162, gaucheW, replie ? 0 : 86 };
-    zoneSequence = { gaucheX, replie ? 166 : 252, gaucheW, 66 };
+    zoneSequence = { gaucheX, replie ? 166 : 252, gaucheW, 56 };
     barreY = zoneSequence.getBottom() + 6;
     // 24/12 (Zomban) : la fenetre de droite s'arrete au-dessus de celle du bas, qui prend toute la largeur
     const int basW = W - 2 * gaucheX;
-    zoneJeu = dispo.basReplie ? juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - 24, basW, 24 } : juce::Rectangle<int> { gaucheX, 668, basW, 250 };
+    zoneJeu = dispo.basReplie ? juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - 24, basW, 24 } : juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - hauteurBas, basW, hauteurBas };
     zoneOnglet = zoneJeu.withTrimmedTop (28);
     zoneMemoires = zoneOnglet;
     zoneGestes = zoneOnglet;
@@ -6082,9 +6084,12 @@ void Contenu::placerPage (int k, juce::Rectangle<int> zo)
             }
             else
             {
-                const int pw = (zo.getWidth() - 16 - 3 * 12) / 4;
+                // 24/12 (Zomban : « pads immenses ») : pads a peu pres carres, la rangee centree
+                const int ph = zo.getHeight() - 8;
+                const int pw = juce::jmin ((zo.getWidth() - 16 - 3 * 12) / 4, ph + 110);
+                const int x0 = zo.getCentreX() - (4 * pw + 3 * 12) / 2;
                 for (int i = 0; i < 4; ++i)
-                    pj[i]->setBounds (zo.getX() + 8 + i * (pw + 12), zo.getY() + 2, pw, zo.getHeight() - 8);
+                    pj[i]->setBounds (x0 + i * (pw + 12), zo.getY() + 2, pw, ph);
             }
             break;
         }
@@ -6170,8 +6175,8 @@ void Contenu::resized()
     for (int i = 0; i < 4; ++i)
     {
         const auto c = caseMesure (i);
-        fillBoutons[(size_t) i].setBounds (c.getRight() - 28 - 48, c.getY() + 9, 48, 22);
-        varBoutons[(size_t) i].setBounds (c.getRight() - 28 - 48 - 4 - 48, c.getY() + 9, 48, 22);
+        fillBoutons[(size_t) i].setBounds (c.getRight() - 28 - 48, c.getY() + 5, 48, 22);
+        varBoutons[(size_t) i].setBounds (c.getRight() - 28 - 48 - 4 - 48, c.getY() + 5, 48, 22);
     }
 
     // barre d'edition (raccourcis 1 a 6, B, E), repliable (24/12), puis la grille rangee par role

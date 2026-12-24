@@ -641,10 +641,12 @@ public:
 private:
     // 24/12 : la page se lit aussi dans la fenetre de droite (etroite) : trois lignes par role
     bool etroit() const { return getWidth() < 640; }
-    juce::Rectangle<int> ligne (int i) const { return etroit() ? juce::Rectangle<int> { 8, 8 + i * 104, getWidth() - 16, 32 } : juce::Rectangle<int> { 16, 22 + i * 38, getWidth() - 32, 32 }; }
+    juce::Rectangle<int> ligne (int i) const { return etroit() ? juce::Rectangle<int> { 8, 8 + i * 104, getWidth() - 16, 32 } : juce::Rectangle<int> { 16, 22 + i * pasLigne(), getWidth() - 32, pasLigne() - 4 }; }
+    int pasLigne() const { return juce::jlimit (22, 38, (getHeight() - 24) / 5); } // 24/12 : 5 roles dans la fenetre du bas, plus basse
+    int hPuce() const { return etroit() ? 26 : juce::jmin (26, pasLigne() - 6); }
     juce::Rectangle<int> puceRang (int i, int k) const
     {
-        return etroit() ? juce::Rectangle<int> { getWidth() - 8 - (5 - k) * 32 + 4, ligne (i).getY() + 3, 28, 26 } : juce::Rectangle<int> { 150 + k * 32, ligne (i).getY() + 3, 28, 26 };
+        return etroit() ? juce::Rectangle<int> { getWidth() - 8 - (5 - k) * 32 + 4, ligne (i).getY() + 3, 28, 26 } : juce::Rectangle<int> { 150 + k * 32, ligne (i).getCentreY() - hPuce() / 2, 28, hPuce() };
     }
     juce::Rectangle<int> puceRelation (int i, int k) const;
     PluginProcessor& processor;
@@ -721,7 +723,7 @@ private:
     void choisirValeur (const char* id, int valeur);
     juce::Rectangle<int> caseMesure (int i) const;
     juce::String getTooltip() override;
-    juce::Rectangle<int> croixMesure (int i) const { return caseMesure (i).withSize (14, 14).translated (46, 11); } // 0.16 : couper la mesure
+    juce::Rectangle<int> croixMesure (int i) const { return caseMesure (i).withSize (14, 14).translated (46, 9); } // 0.16 : couper la mesure
     void majBoutons();
     void montrerOnglet (int onglet);
 
@@ -854,6 +856,7 @@ private:
         Contenu& contenu;
     };
     FermeurDehors fermeur { *this };
+    static constexpr int hauteurBas = 172; // 24/12 : la grille d'abord, la fenetre du bas plus basse
     bool choixVientDOuvrir = false;
     void fermerDehors (const juce::MouseEvent& e);
     void menuReinitialiser();
