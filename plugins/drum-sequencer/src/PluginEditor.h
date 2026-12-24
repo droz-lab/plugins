@@ -754,7 +754,9 @@ private:
     Voyants voyants { grille };
 
     Echelle dose, intensite, dropIntensite; // 0.16 : dose et intensite visee passent en curseurs (RND facon CCB) ; Echelle reste pour le drop
-    Bouton muterBouton; // 0.16 : « RND », quantifie a la mesure
+    Bouton muterBouton; // 0.16 : « RND », quantifie a la mesure ; 24/12 : « Varier »
+    Bouton developperB, contrasterB, depouillerB; // 24/12 : les gestes communs
+    void geste (int g);
     Curseur amountC, intensiteC;
     std::unique_ptr<SliderAttachment> amountAtt, intensiteAtt;
     std::array<Bouton, 3> regenParties; // 0.13 ; 0.16 : retires (des par groupe dans la grille)

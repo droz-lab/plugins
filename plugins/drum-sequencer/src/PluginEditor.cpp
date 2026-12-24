@@ -1219,7 +1219,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         // en-tete : nom (le role et son trait sont a gauche), M, S, cadenas
         g.setColour (muet ? colours::dim : colours::text);
         g.setFont (droz::ui::body (13.0f));
-        g.drawText (ddsui::nomPiste (kit, v), l.getX() + 92, l.getY(), largeurNoms - 92 - 142, l.getHeight(), juce::Justification::centredLeft, true);
+        g.drawFittedText (ddsui::nomPiste (kit, v), l.getX() + 92, l.getY(), largeurNoms - 92 - 146, l.getHeight(), juce::Justification::centredLeft, 1, 0.7f); // 24/12 : un nom long se serre au lieu de passer sous l engrenage
         const auto bm = boutonMuet (zone, v).toFloat(), bv = boutonVerrou (zone, v).toFloat();
         const bool solo = processor.reglagePiste (v, PluginProcessor::ChampPiste::solo) != 0;
         fondBouton (g, bm, muet, bm.contains (souris.toFloat()));
@@ -4199,7 +4199,7 @@ void Historique::mouseUp (const juce::MouseEvent& e)
 
 juce::String Historique::getTooltip()
 {
-    return fr ("Avant : les 8 dernières idées (avant chaque RND ou changement de style). Clic : la ramener (Ctrl+Z pour revenir).");
+    return fr ("Avant : les 8 dernières idées (avant chaque Varier ou changement de style). Clic : la ramener (Ctrl+Z pour revenir).");
 }
 
 //------------------------------------------------------------------------------ PanneauStructure
@@ -4894,9 +4894,9 @@ Contenu::Contenu (PluginProcessor& p)
     intensite.setTooltip (fr ("Vers l'intensité : 1 = nu, 5 = sommet. Choisir ne change rien : elle s'applique au clic sur Régénérer (le groove est alors choisi parmi ceux de ce niveau). Liseré blanc = l'intensité qui joue."));
     addChildComponent (dose); // 0.16 : remplaces par les curseurs Amount et Intensite (RND facon CCB Rack)
     addChildComponent (intensite);
-    muterBouton.setButtonText ("RND");
+    muterBouton.setButtonText ("Varier");
     muterBouton.icone = Bouton::Icone::de; // 24/12 (Zomban) : le de commun a la place du texte
-    muterBouton.setTooltip (fr ("RND : règle Amount (combien ça change) et Intensité (vers quel niveau), puis appuie. Quantifié : "
+    muterBouton.setTooltip (fr ("Varier : règle Amount (combien ça change) et Énergie (vers quel niveau), puis appuie. Quantifié : "
                                 "pendant la lecture, le nouveau groove part à la mesure suivante (le bouton clignote en attendant). "
                                 "Note MIDI 52 sur le canal des commandes."));
     muterBouton.texteOff = muterBouton.bordOff = pal::evolution;
@@ -4905,15 +4905,48 @@ Contenu::Contenu (PluginProcessor& p)
         lancerRnd (c <= 0 ? -1 : 10 + c);
     };
     addAndMakeVisible (muterBouton);
+    {
+        // 24/12 (homogeneisation, Zomban : « fonce ») : les gestes de Cosmogony et d'Orbiter, dans le meme ordre
+        using F = std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)>;
+        const auto fleche = [] (float ax, float ay, float bx, float by) -> F {
+            return [=] (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c) {
+                juce::Path p;
+                droz::ui::detail::fleche (p, droz::ui::detail::en (r, ax, ay), droz::ui::detail::en (r, bx, by), r.getWidth() * 0.3f);
+                g.setColour (c);
+                g.strokePath (p, droz::ui::detail::trait (r));
+            };
+        };
+        struct G { Bouton* b; int g; const char* nom; const char* aide; F d; };
+        const G gs[] = {
+            { &developperB, 1, "Développer", "Développer : un cran plus haut (énergie, densité, complexité). Part avec la mesure suivante.", fleche (0.1f, 0.9f, 0.9f, 0.1f) },
+            { &contrasterB, 2, "Contraster", "Contraster : l'autre idée (énergie et symétrie opposées, densité inversée, autre clave).",
+              [] (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c) {
+                  juce::Path p;
+                  droz::ui::detail::fleche (p, droz::ui::detail::en (r, 0.05f, 0.3f), droz::ui::detail::en (r, 0.95f, 0.3f), r.getWidth() * 0.25f);
+                  droz::ui::detail::fleche (p, droz::ui::detail::en (r, 0.95f, 0.72f), droz::ui::detail::en (r, 0.05f, 0.72f), r.getWidth() * 0.25f);
+                  g.setColour (c);
+                  g.strokePath (p, droz::ui::detail::trait (r));
+              } },
+            { &depouillerB, 3, "Dépouiller", "Dépouiller : l'essentiel seulement, pour un breakdown (moins dense, moins d'énergie, plus simple).", fleche (0.1f, 0.1f, 0.9f, 0.9f) } };
+        for (const auto& x : gs)
+        {
+            x.b->setButtonText (fr (x.nom));
+            x.b->setTooltip (fr (x.aide));
+            x.b->dessin = x.d;
+            const int ge = x.g;
+            x.b->onClick = [this, ge] { geste (ge); };
+            addAndMakeVisible (*x.b);
+        }
+    }
     for (auto* c : { &amountC, &intensiteC })
     {
         c->couleur = pal::evolution;
         addAndMakeVisible (*c);
     }
-    amountC.setTooltip (fr ("Amount : combien le RND change le groove. 1 = quelques pistes bougent à peine, 5 = tout est recréé. "
+    amountC.setTooltip (fr ("Amount : combien Varier change le groove. 1 = quelques pistes bougent à peine, 5 = tout est recréé. "
                             "Courbes CC : de 1 à 3 elles bougent un peu, à 4 une sur deux change de forme, à 5 toutes changent (sauf cadenas). "
                             "Double-clic : 2."));
-    intensiteC.setTooltip (fr ("Intensité : vers quel niveau va le RND, de 1 (groove nu) à 5 (sommet). Ne change rien tant qu'on n'appuie pas sur RND. "
+    intensiteC.setTooltip (fr ("Énergie : vers quel niveau va Varier, de 1 (groove nu) à 5 (sommet). Ne change rien tant qu'on n'appuie pas sur Varier. "
                                "Double-clic : 3."));
     amountAtt = std::make_unique<SliderAttachment> (apvts, "dose", amountC);
     intensiteAtt = std::make_unique<SliderAttachment> (apvts, "intensite_visee", intensiteC);
@@ -5055,7 +5088,7 @@ Contenu::Contenu (PluginProcessor& p)
     tuiles.ouvrirChoix = [this] (int ro) { ouvrirChoix (processor.pistesDuRole (ro), fr ("le rôle ") + fr (nomCourtRole (ro))); };
     choixRnd.setButtonText (fr ("Bibliothèque"));
     choixRnd.icone = Bouton::Icone::bibliotheque; // 24/12 : aussi gros que le de, a sa gauche
-    choixRnd.setTooltip (fr ("Bibliothèque : choisir au lieu de tirer au dé. Cible du RND : tout le groove (des grooves complets) ou un rôle."));
+    choixRnd.setTooltip (fr ("Bibliothèque : choisir au lieu de tirer au dé. Cible de Varier : tout le groove (des grooves complets) ou un rôle."));
     choixRnd.onClick = [this] {
         const int c = rndCible.getSelectedId() - 1;
         if (c <= 0)
@@ -5069,8 +5102,8 @@ Contenu::Contenu (PluginProcessor& p)
             "Séquence : la forme du cycle (AABA, ABAB…). Chaque case est une mesure : clic = la voir et l'éditer. "
             "Var et Fill allument une variation ou un fill sur cette mesure.\nArc : sur 8 ou 16 mesures, l'énergie monte et "
             "redescend toute seule ; « Drop » le fait finir en drop.",
-            "RND : Amount dit combien le groove change (1 = il bouge à peine, 5 = tout neuf, courbes comprises), Intensité vers quel niveau. "
-            "Règle les deux, puis RND : le nouveau groove part à la mesure suivante. Pour un seul groupe : le dé de son en-tête, dans la grille.\n"
+            "Varier : Amount dit combien le groove change (1 = il bouge à peine, 5 = tout neuf, courbes comprises), Énergie vers quel niveau. "
+            "Règle les deux, puis Varier : le nouveau groove part à la mesure suivante. Pour un seul groupe : le dé de son en-tête, dans la grille.\n"
             "Drop : une montée (1 à 32 mesures) jouée comme un batteur (phrases sur 2 ou 4 mesures, fin variée), "
             "une respiration au choix, puis un impact qui relance le cycle. Si un arc tourne, l'impact tombe à sa fin. Intensité 1 léger, 3 normal, 5 abusé ; « Tournent » les fait monter d'un drop à l'autre.\n"
             "Freeze : fige et boucle la ou les dernières mesures ; le morceau continue derrière et reprend à sa place.",
@@ -5084,7 +5117,7 @@ Contenu::Contenu (PluginProcessor& p)
             "Clic : poser ou retirer un coup. Clic droit : retirer. Ctrl : roll. Maj : probabilité. Alt : écart. Maj+Alt : condition.\n"
             "Glisse le nom d'une piste vers le haut ou le bas : tous ses pas bougent ensemble (mode Glisser, Maj, Alt). L'export MIDI est dans le menu Export.",
             "Courbes : des CC (ou le pitch d'une piste) qui suivent le groove. Cible, paramètre, forme ; le crayon dessine. "
-            "Elles bougent avec les gestes, les variations et le curseur Vie ; le RND les change à partir d'Amount 4.",
+            "Elles bougent avec les gestes, les variations et le curseur Vie ; Varier les change à partir d'Amount 4.",
             "Jeu : Vie règle d'un geste à quel point la batterie bouge (0 = figée, 50 = normal, 100 = très vivante). "
             "« Détails » ouvre ses parts : ornements, évolution, fills, courbes.\nFill : type, longueur, cadenas, retour. "
             "Variations : changent ou fixes. Dosage : la part de chaque type de fill et de variation.\nGroove : un toucher pris d'un clip MIDI.",
@@ -5156,7 +5189,7 @@ Contenu::Contenu (PluginProcessor& p)
     tuiles.ouvrirInteractions = [this] { montrerOnglet (2); };
     rndCible.addItemList ({ "Tout", "Pouls", "Backbeat", "Clave", fr ("Réponse"), fr ("Accomp.") }, 1);
     rndCible.setSelectedId (1, juce::dontSendNotification);
-    rndCible.setTooltip (fr ("Ce que change le RND : tout, ou un seul rôle (les autres ne bougent pas)."));
+    rndCible.setTooltip (fr ("Ce que change Varier : tout, ou un seul rôle (les autres ne bougent pas)."));
     addAndMakeVisible (rndCible);
     crayonB.setButtonText ("Crayon B");
     crayonB.dessin = droz::ui::dessinerCrayon;
@@ -5407,6 +5440,22 @@ bool Contenu::keyPressed (const juce::KeyPress& k)
             crayonB.triggerClick();
             return true;
         }
+        // 24/12 (homogeneisation) : D lance le drop, Echap l'annule, ? ouvre l'aide (la visite)
+        if (c == 'D' || c == 'd')
+        {
+            dropB.triggerClick();
+            return true;
+        }
+        if (k == juce::KeyPress::escapeKey && processor.dropPhase.load() != 0)
+        {
+            dropB.triggerClick(); // un second appui annule
+            return true;
+        }
+        if (k.getTextCharacter() == '?')
+        {
+            lancerVisite();
+            return true;
+        }
         if (c == 'E' || c == 'e')
         {
             gommeB.triggerClick();
@@ -5552,12 +5601,12 @@ void Contenu::lancerRnd (int groupe)
     if (rndArme == groupe)
     {
         rndArme = -2; // second appui avant la mesure : on renonce
-        message (fr ("RND annulé."));
+        message (fr ("Varier annulé."));
         return;
     }
     rndArme = groupe;
     rndMesure = processor.mesureJouee.load();
-    message (groupe < 0 ? fr ("RND armé : le nouveau groove part à la mesure suivante.")
+    message (groupe < 0 ? fr ("Varier armé : le nouveau groove part à la mesure suivante.")
                         : (groupe >= 10 ? fr ("Dé du rôle armé : il part à la mesure suivante.") : fr ("Dé du groupe armé : il part à la mesure suivante.")));
 }
 
@@ -5859,8 +5908,8 @@ void Contenu::paint (juce::Graphics& g)
         const int iv = juce::jlimit (1, 5, juce::roundToInt (intensiteC.getValue()));
         g.setFont (droz::ui::caps (8.5f));
         g.setColour (colours::dim);
-        g.drawText ("AMOUNT", amountC.getX() - 72, amountC.getY(), 68, amountC.getHeight(), juce::Justification::centredLeft);
-        g.drawText (fr ("INTENSITÉ"), intensiteC.getX() - 72, intensiteC.getY(), 68, intensiteC.getHeight(), juce::Justification::centredLeft);
+        g.drawText ("AMOUNT", amountC.getX() - 62, amountC.getY(), 58, amountC.getHeight(), juce::Justification::centredLeft);
+        g.drawText (fr ("ÉNERGIE"), intensiteC.getX() - 62, intensiteC.getY(), 58, intensiteC.getHeight(), juce::Justification::centredLeft);
         g.setColour (colours::text);
         g.setFont (droz::ui::body (12.0f));
         g.drawText (juce::String (d), amountC.getRight() + 2, amountC.getY(), 20, amountC.getHeight(), juce::Justification::centredRight);
@@ -5940,8 +5989,8 @@ void Contenu::lancerVisite()
                    fr ("Choisis un style, ou pars d'une grille vide : Patterns > Nouveau pattern, puis Compléter ma grille."), nullptr });
     e.push_back ({ grille.getBounds().withHeight (120), fr ("2 · ÉCOUTER"),
                    fr ("Lance la lecture dans le DAW : le plugin suit son transport. Pour l'entendre sans drum rack : ⚙ > Écoute."), nullptr });
-    e.push_back ({ zoneMutation.withHeight (88), fr ("3 · RND"),
-                   fr ("Règle Amount (1 à 5) et Intensité, puis RND : le nouveau groove part à la mesure suivante. "
+    e.push_back ({ zoneMutation.withHeight (88), fr ("3 · Varier"),
+                   fr ("Règle Amount (1 à 5) et Énergie, puis Varier : le nouveau groove part à la mesure suivante. "
                        "Chaque groupe de la grille a aussi son dé."), nullptr });
     e.push_back ({ dropB.getBounds().getUnion (freezeLongueurBox.getBounds()).getUnion (rotationB.getBounds()).expanded (6), fr ("4 · JOUER"),
                    fr ("Drop : une montée puis un impact, au moment voulu. Freeze : fige et boucle la mesure, le morceau continue derrière."), nullptr });
@@ -6067,6 +6116,42 @@ void Contenu::fermerDehors (const juce::MouseEvent& e)
         fermer (panneauDosage);
 }
 
+void Contenu::geste (int ge)
+{
+    // les memes gestes que Cosmogony (Developper, Contraster, Depouiller) : des reglages qui bougent ensemble ;
+    // le groove change a la mesure suivante (la generation suit les reglages mesure par mesure)
+    auto& ap = processor.apvts;
+    const auto val = [&ap] (const char* id) { return ap.getRawParameterValue (id)->load(); };
+    const auto decaler = [&] (const char* id, float d) { regler (processor, id, juce::jlimit (0.0f, 100.0f, val (id) + d)); };
+    switch (ge)
+    {
+        case 1:
+            decaler ("energie", 15.0f);
+            decaler ("densite", 15.0f);
+            decaler ("complexite", 10.0f);
+            message (fr ("Développer : un cran plus haut."));
+            break;
+        case 2:
+        {
+            regler (processor, "energie", 100.0f - val ("energie"));
+            regler (processor, "symetrie", 100.0f - val ("symetrie"));
+            decaler ("densite", val ("densite") > 50.0f ? -25.0f : 25.0f);
+            const int cl = processor.claveModele();
+            processor.reglerClaveModele (1 + cl % (dds::roles::nbModeles - 1));
+            message (fr ("Contraster : l'autre idée."));
+            break;
+        }
+        case 3:
+            decaler ("densite", -35.0f);
+            decaler ("energie", -25.0f);
+            decaler ("complexite", -20.0f);
+            message (fr ("Dépouiller : l'essentiel seulement."));
+            break;
+        default: break;
+    }
+    repaint();
+}
+
 void Contenu::menuReinitialiser()
 {
     // 24/12 (Zomban) : remettre ce que le style decide : roles, swing et placement des groupes, style de chaque role, clave
@@ -6185,15 +6270,16 @@ void Contenu::resized()
     placerZones();
     // en-tete : bibliotheque, style, tempo ; a droite Cosmogony, export, reglages
     // 24/12 : a gauche de la ligne de decision, sur deux rangs : style, patterns, annuler ; vitesse et tempo
-    styleBox.setBounds (gaucheX, 52, 190, metrics::row);
-    patternsB.setBounds (gaucheX + 194, 52, 76, metrics::row);
-    annulerB.setBounds (gaucheX + 274, 52, 28, metrics::row);
-    retablirB.setBounds (gaucheX + 306, 52, 28, metrics::row);
+    styleBox.setBounds (gaucheX, 52, 220, metrics::row);
+    patternsB.setBounds (gaucheX + 224, 52, 84, metrics::row);
+    // 24/12 (homogeneisation) : annuler / retablir juste avant l'engrenage
+    annulerB.setBounds (W - 16 - 30 - 8 - 2 * 30 - 4, 52, 30, metrics::row);
+    retablirB.setBounds (W - 16 - 30 - 8 - 30, 52, 30, metrics::row);
     tailleBox.setBounds (0, 0, 0, 0); // 0.16 : dans le menu ⚙
     voyantBoson.setBounds (W - 16 - 60 - 52, 8, 48, 28);
-    mesureBox.setBounds (W - 16 - 148, 82, 148, metrics::row);
+    mesureBox.setBounds (W - 16 - 64, 82, 64, metrics::row);
     prefsB.setBounds (W - 16 - 30, 52, 30, metrics::row);
-    exportB.setBounds (W - 16 - 148, 52, 110, metrics::row);
+    exportB.setBounds (W - 16 - 64 - 6 - 70, 82, 70, metrics::row);
     panneauPrefs.setBounds (W - 16 - 360, 86, 360, 720);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
@@ -6257,23 +6343,27 @@ void Contenu::resized()
     // 24/12 (Zomban) : la ligne de decision sous le style : Bibliotheque, le de (RND), cible, Amount, Intensite, Drop, Freeze
     {
         const int y = zoneMutation.getY();
-        const int x0 = gaucheX + 350;
-        choixRnd.setBounds (x0, y, 64, 54);
-        muterBouton.setBounds (x0 + 68, y, 64, 54);
-        rndCible.setBounds (x0 + 138, y + 15, 86, metrics::row);
-        amountC.setBounds (x0 + 304, y + 3, 104, 20);
-        intensiteC.setBounds (x0 + 304, y + 31, 104, 20);
+        // 24/12 (homogeneisation) : Varier, Developper, Contraster, Depouiller sur la meme ligne, dans cet ordre
+        const int x0 = gaucheX + 330;
+        choixRnd.setBounds (x0, y, 58, 54);
+        muterBouton.setBounds (x0 + 62, y, 58, 54);
+        developperB.setBounds (x0 + 124, y, 40, 54);
+        contrasterB.setBounds (x0 + 167, y, 40, 54);
+        depouillerB.setBounds (x0 + 210, y, 40, 54);
+        rndCible.setBounds (x0 + 256, y + 15, 80, metrics::row);
+        amountC.setBounds (x0 + 402, y + 3, 88, 20);
+        intensiteC.setBounds (x0 + 402, y + 31, 88, 20);
         dose.setBounds (0, 0, 0, 0);
         intensite.setBounds (0, 0, 0, 0);
         for (auto& rb : regenParties)
             rb.setBounds (0, 0, 0, 0);
-        dropB.setBounds (x0 + 444, y, 64, 54);
-        dropMonteeBox.setBounds (x0 + 514, y, 118, metrics::row);
-        dropRespBox.setBounds (x0 + 514, y + 30, 118, metrics::row);
-        dropIntensite.setBounds (x0 + 638, y, 112, metrics::row);
-        rotationB.setBounds (x0 + 638, y + 30, 112, metrics::row);
-        freezeB.setBounds (x0 + 762, y, 64, 54);
-        freezeLongueurBox.setBounds (x0 + 832, y + 15, 86, metrics::row);
+        dropB.setBounds (x0 + 520, y, 58, 54);
+        dropMonteeBox.setBounds (x0 + 584, y, 104, metrics::row);
+        dropRespBox.setBounds (x0 + 584, y + 30, 104, metrics::row);
+        dropIntensite.setBounds (x0 + 694, y, 96, metrics::row);
+        rotationB.setBounds (x0 + 694, y + 30, 96, metrics::row);
+        freezeB.setBounds (x0 + 798, y, 58, 54);
+        freezeLongueurBox.setBounds (x0 + 862, y + 15, 86, metrics::row);
     }
 
     // 24/12 : le bas et la droite, chacun avec sa page (et son en-tete)
