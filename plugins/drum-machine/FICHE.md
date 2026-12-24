@@ -1,0 +1,78 @@
+# Fiche : Droz Drum Machine
+
+<!-- Signe Zomban & Opus. Decisions de Zomban du 24/12/2026, maquette 2 validee. Mesures de reference : NOTES.md. -->
+
+## Intention
+
+La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le son de son choix, jouées par le Droz Drum Sequencer, des pads ou un clip. Chaque son sort déjà mixé, prêt à jouer : lourd sans être agressif (deep dubstep), acoustique et électronique mêlés (trip-hop), claquant (industriel), organique (folktronica). On joue sur une façade simple, on ouvre la page Son pour aller loin, surtout sur le kick.
+
+## References d'ecoute
+
+- Kick 3 (Sonic Academy) : on prend les courbes de hauteur et de volume à points, les couches décalées et leur phase, la vue de la basse derrière le kick. On veut des effets plus forts (filtre, distorsion, clipper). On ne prend pas encore la reconstruction d'un kick depuis un sample.
+- XLN (Addictive Drums 2, XO, Life) : on prend le kit en emplacements et la bibliothèque à étiquettes. Pas la batterie multi-échantillonnée ni la carte des sons dans cette version.
+- Pack glitch de YoY, mesuré : kicks courts qui se posent vers 46 Hz, snares au corps vers 310 Hz, hats minuscules et très larges. Repère de goût, aucun sample repris. Hats à la Aes Dana : fins, soufflés, texturés.
+
+## Signal
+
+- Entrée : MIDI (une note par piste). Entrée audio latérale facultative « Basse » : affichée derrière le kick, jamais entendue.
+- Note -> piste : la note exacte, sinon le même son, sinon une piste du même groupe. Une batterie GM joue donc toujours.
+- Voix de synthèse par piste (deux par piste, fondu à la redéclenche) : kick, snare, clap, hat, grains, cymbale, peau, lame, FM, tôle. Plus une couche de sample facultative.
+- Kick fantôme et snare fantôme : variantes liées, elles reprennent les réglages de la piste d'origine.
+- Traitement par piste : macros du kit (filtre, disto, clipper, punch, grave, sale, largeur), niveau, panoramique, envois délai et reverb.
+- Sortie : Principale (stéréo) ou une des huit sorties séparées, au choix par piste. Délai et reverb dans la principale. Clipper doux de sécurité sur chaque sortie.
+- Latence nulle. Le délai suit le tempo de l'hôte. Tonalité : la queue du kick peut suivre la tonique de Cosmogony, l'attaque ne bouge pas.
+
+## Reglages en facade
+
+Les macros du kit, communes à toutes les pistes. Derrière, par piste : six macros propres au son, niveau, panoramique, envois, muet, solo.
+
+| id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
+|---|---|---|---|---|
+| `kit_filtre` | Filtre | -100 à 100 % | 0 | à gauche tout s'étouffe, à droite il ne reste que l'aigu |
+| `kit_disto` | Disto | 0 à 100 % | 0 | de la chaleur, puis une saturation franche |
+| `kit_clipper` | Clipper | 0 à 100 % | 0 | les crêtes s'écrasent, le kit devient dense et claquant |
+| `kit_punch` | Punch | -100 à 100 % | 0 | attaques adoucies, ou plus pointues |
+| `kit_grave` | Grave | -100 à 100 % | 0 | le bas s'allège ou s'épaissit |
+| `kit_court` | Court | 0 à 100 % | 0 | tous les sons raccourcissent, le kit devient sec |
+| `kit_sale` | Sale | 0 à 100 % | 0 | grain numérique, comme un vieux sampler |
+| `kit_loin` | Loin | 0 à 100 % | 0 | le kit recule dans la reverb |
+
+## Autres pages de reglages
+
+| id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
+|---|---|---|---|---|
+| `kit_largeur` | Largeur | 0 à 200 % | 100 | du mono au très large |
+| `kit_basse` | Basse libre | 0 à 100 % | 0 | la queue du kick raccourcit et les autres sons quittent le grave |
+| `volume` | Volume | -60 à 6 dB | 0 | niveau général |
+| `reverb_taille` | Taille | 0 à 100 % | 55 | d'une petite pièce sombre à un grand espace |
+| `reverb_ton` | Ton | 0 à 100 % | 22 | reverb sombre ou claire |
+| `delai_temps` | Délai | 1/16 à 1/4 | 1/8 pointé | écart des répétitions |
+| `delai_retour` | Retour | 0 à 90 % | 35 | nombre de répétitions |
+
+## Cas limites
+
+- Silence en entrée, puis reprise du son : sans note, sortie exactement nulle une fois les queues éteintes.
+- Niveau d'entrée à 0 dBFS, réglages au maximum : l'entrée audio n'est que mesurée. Réglages au maximum : clipper de sécurité, crête sous 0 dBFS, aucune valeur non finie.
+- Transport arrêté, boucle, saut de position, changement de tempo : les notes jouent toujours, l'affichage des pas s'arrête avec le transport, le délai glisse vers son nouveau temps.
+- Automation rapide d'un réglage : macros du kit, niveaux et envois lissés. Les six macros d'un son sont lues à chaque coup : un coup qui sonne ne change pas en route.
+- 44,1 à 192 kHz, blocs de 16 à 2048 échantillons, mono : même son. Sortie principale stéréo seulement.
+
+## Qualite attendue
+
+Saturations par intégrale (ADAA), carrés corrigés (polyBLEP) : repliement discret sur les hats aigus. Moins de 15 % d'un cœur avec seize pistes jouées. Latence nulle. Macros du kit au repos : aucun traitement.
+
+## Comment on verifie
+
+- Chaque kit joue le même groove de deux mesures : rendus dans `/mnt/project-files/boite-a-rythme/rendus-0.1/`. On écoute le poids du kick, la place de la snare, les hats derrière.
+- Mesure de chaque son d'usine : hauteur de la queue, durée utile, centroïde, crête, comparés aux repères de NOTES.md.
+- Tests : tous les sons finis et audibles, retour au silence, même son à toute taille de bloc, note vers piste, variante liée, sorties séparées, état complet.
+
+## Hors perimetre
+
+Sons proches, dé, carte des sons et moteur de snare de YoY (0.2). Effets par groupe, mémoires liées à Cosmogony, hats et percussions approfondis (0.3). Batterie échantillonnée et kit tiré d'un enregistrement : plus tard.
+
+## Questions ouvertes
+
+- SUPPOSE : tout sort par défaut dans la sortie principale, un bouton répartit les groupes sur trois bus (kick et snare, hats et cymbales, percussions).
+- SUPPOSE : un décalage de couche négatif retarde les autres couches du kick au lieu d'ajouter de la latence.
+- SUPPOSE : la queue du kick suit la tonalité seulement si on l'allume.

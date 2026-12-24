@@ -1,0 +1,146 @@
+// Page Son : tout ce qui fait le son d'une piste. Le kick a sa propre vue (courbes, couches, phases, basse).
+#pragma once
+
+#include "Outils.h"
+
+namespace ddm::ui
+{
+/** Potard relie au modele (pas a un parametre) : lit et ecrit une valeur du kit. */
+class KnobModele : public droz::ui::Knob
+{
+public:
+    KnobModele (Contexte& contexte, const juce::String& nom, const juce::String& aide, const juce::String& unite, double a, double b, double defaut, double milieu, int decimales,
+                std::function<double (const Modele&, int)> lecture, std::function<void (Modele&, int, double)> ecriture)
+        : droz::ui::Knob (nom, aide, unite), c (contexte), lire (std::move (lecture)), ecrire (std::move (ecriture))
+    {
+        slider.setRange (a, b, decimales == 0 ? 1.0 : decimales == 1 ? 0.1 : 0.01);
+        slider.setNumDecimalPlacesToDisplay (decimales);
+        if (milieu > a)
+            slider.setSkewFactorFromMidPoint (milieu);
+        slider.setDoubleClickReturnValue (true, defaut);
+        slider.onValueChange = [this] { c.p.modifier ([this] (Modele& m) { ecrire (m, c.piste, slider.getValue()); }); };
+    }
+    void rafraichir()
+    {
+        if (! slider.isMouseButtonDown())
+            slider.setValue (lire (c.m, c.piste), juce::dontSendNotification);
+    }
+
+private:
+    Contexte& c;
+    std::function<double (const Modele&, int)> lire;
+    std::function<void (Modele&, int, double)> ecrire;
+};
+
+/** Le grand visuel : onde des couches, courbe a points par-dessus, basse derriere. Pour les autres sons : l'onde seule. */
+class GrandVisuel : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    enum Vue { hauteur = 0, volume, harmoniques, drive };
+    explicit GrandVisuel (Contexte& contexte) : c (contexte) {}
+
+    Vue vue = hauteur;
+    bool couches = true, somme = false, basse = true;
+    void tic();
+    void oublier() { empreinteVue = 0; }
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override { survol = -1; repaint(); }
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    double ms = 400.0; // largeur de la fenetre
+
+private:
+    bool estKick() const { return c.laPiste().machine == Machine::kick; }
+    juce::Rectangle<float> zone() const { return getLocalBounds().toFloat().reduced (1.0f).withTrimmedBottom (18.0f).withTrimmedTop (6.0f); }
+    float xDe (double millis) const { return zone().getX() + (float) (millis / ms) * zone().getWidth(); }
+    double tempsDe (float x) const { return (x - zone().getX()) / zone().getWidth() * ms; }
+    const Courbe& courbe() const { return vue == volume ? c.laPiste().kick.volume : c.laPiste().kick.hauteur; }
+    void changerCourbe (const std::function<void (Courbe&)>& f);
+    double dureeCourbe() const; // ms couverts par la courbe
+    double departCourbe() const; // decalage du corps, ms
+    juce::Point<float> placeDe (const Point& q) const;
+    int pointSous (juce::Point<float> p) const;
+    void trace (juce::Graphics& g, const std::vector<float>& x, double frequence, juce::Colour couleur, float epaisseur, float echelle) const;
+    void peindreCourbe (juce::Graphics&);
+    void peindreHarmoniques (juce::Graphics&);
+    void peindreDrive (juce::Graphics&);
+    juce::Rectangle<float> barre (int h) const;
+
+    Contexte& c;
+    uint64_t empreinteVue = 0;
+    std::array<std::vector<float>, nbCouches> ondes;
+    std::vector<float> total, basseVue, spectre;
+    int point = -1, survol = -1, segment = -1;
+    float courbureDepart = 0.0f;
+    double msVus = 0.0;
+};
+
+/** Une couche du kick : son onde a glisser, son decalage, sa phase, son niveau. */
+class CarteCouche : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    CarteCouche (Contexte&, Couche);
+    void rafraichir();
+    void majOnde();
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+
+private:
+    void changer (const std::function<void (ReglageCouche&)>& f);
+    Contexte& c;
+    const Couche couche;
+    Onde onde;
+    ReglageCouche depart;
+    Lettre muette { "M", fr ("Couche muette") };
+    juce::Slider niveau { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+};
+
+class PageSon : public Page, public juce::FileDragAndDropTarget
+{
+public:
+    explicit PageSon (Contexte&);
+    void rafraichir() override;
+    void tic() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    bool isInterestedInFileDrag (const juce::StringArray& f) override;
+    void filesDropped (const juce::StringArray& f, int, int) override;
+
+private:
+    void relier();
+    void importer();
+    void alignerPhases();
+    bool kick() const { return c.laPiste().machine == Machine::kick; }
+
+    Defileur choixPiste, choixSon;
+    droz::ui::BoutonIcone biblio { droz::ui::BoutonIcone::Icone::bibliotheque };
+    juce::TextButton ecouter { fr ("Écouter") }, reglages { fr ("Réglages de piste") }, importe { "Importer un sample" }, retireSample { "Retirer" }, aligner { "Aligner les phases" };
+    juce::ComboBox variante;
+    std::array<juce::TextButton, 4> vues;
+    juce::TextButton voirCouches { "Couches" }, voirSomme { "Somme" }, voirBasse { "Basse" };
+    GrandVisuel visuel;
+    std::array<std::unique_ptr<CarteCouche>, nbCouches> cartes;
+    std::array<std::unique_ptr<droz::ui::Knob>, nbMacros> macros;
+    juce::ComboBox typeClick, typeDrive;
+    juce::ToggleButton tonalite { fr ("La queue suit la tonalité") }, inverse { fr ("Phase inversée") };
+    std::vector<std::unique_ptr<KnobModele>> knobsKick, knobsSample;
+    std::array<std::unique_ptr<droz::ui::Knob>, 4> mix; // niveau, pan, delai, reverb
+    std::vector<std::unique_ptr<AttacheSlider>> liens; // apres les potards : detruites avant eux
+    Onde ondeFantome;
+    uint64_t fantomeVu = 0;
+    int pisteReliee = -1;
+    Machine machineReliee = Machine::nb;
+    std::unique_ptr<juce::FileChooser> choix;
+    juce::Rectangle<int> rMacros, rSample, rMix, rForme, rFantome;
+    int pisteFantome() const;
+    void mouseUp (const juce::MouseEvent&) override;
+};
+} // namespace ddm::ui
