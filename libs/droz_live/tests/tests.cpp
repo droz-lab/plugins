@@ -14,6 +14,7 @@
 #include <droz/liens.h>
 #include <droz/clave.h>
 #include <droz/conduite.h>
+#include <droz/facade.h>
 #include <droz/boson2.h>
 #include <droz/pulsar.h>
 #include <droz/univers.h>
@@ -322,6 +323,38 @@ int main()
         b::v2::Pilotage pl;
         VERIFIE (pl.rang == 0 && pl.facon == 0 && pl.finPhrase == 0 && sizeof (b::v2::Pilotage) == 32);
         VERIFIE (std::string (b::v2::nomFacon (b::v2::Facon::reponse)) == "Reponse" && std::string (b::v2::nomFinPhrase (b::v2::FinPhrase::seTait)) == "Se tait");
+    }
+
+    // --- Facade (24/12) : un generateur publie ses grands reglages, Cosmogony les lit ---
+    {
+        auto ds = std::make_unique<b::LienFacade>();
+        auto cosmo = std::make_unique<b::LienFacade>();
+        auto g = std::make_unique<std::array<b::GrandReglage, b::maxGrands>>();
+        auto& gs = *g;
+        gs[0].numero = 12;
+        gs[0].role = b::Grand::style;
+        gs[0].nbChoix = 3;
+        std::strcpy (gs[0].choix[0], "House");
+        std::strcpy (gs[0].choix[1], "Techno");
+        std::strcpy (gs[0].choix[2], "Drill");
+        gs[0].valeur = b::valeurDuChoix (1, 3);
+        std::strcpy (gs[0].texte, "Techno");
+        gs[1].numero = 3;
+        gs[1].role = b::Grand::energie;
+        gs[1].valeur = 0.62f;
+        VERIFIE (ds->publier (0x5151, b::Source::drumSequencer, "Drum Sequencer", gs.data(), 2, 1000));
+        auto f = std::make_unique<b::Facade>();
+        VERIFIE (cosmo->lireInstance (0x5151, *f, 1500) && f->nbGrands == 2 && f->source == b::Source::drumSequencer);
+        const auto* st = f->trouver (b::Grand::style);
+        VERIFIE (st != nullptr && st->numero == 12 && b::choixDeValeur (st->valeur, st->nbChoix) == 1 && b::choixDuNom (*st, "drill") == 2);
+        VERIFIE (f->trouver (b::Grand::clave) == nullptr);
+        const uint32_t v = f->version;
+        VERIFIE (ds->publier (0x5151, b::Source::drumSequencer, "Drum Sequencer", gs.data(), 2, 1200) && cosmo->lireInstance (0x5151, *f, 1300) && f->version == v);
+        gs[1].valeur = 0.7f;
+        VERIFIE (ds->publier (0x5151, b::Source::drumSequencer, "Drum Sequencer", gs.data(), 2, 1300) && cosmo->lireInstance (0x5151, *f, 1300) && f->version == v + 1);
+        VERIFIE (! cosmo->lireInstance (0x5151, *f, 9000)); // muet depuis plus de 3 s
+        ds->quitter (0x5151);
+        VERIFIE (! cosmo->lireInstance (0x5151, *f, 1400));
     }
 
     // --- Clave : le Drum Sequencer publie, un autre plugin lit ; Cosmogony impose la sienne ---
