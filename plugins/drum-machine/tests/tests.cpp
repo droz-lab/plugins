@@ -568,6 +568,7 @@ void testRobustesse()
 
 void testElan()
 {
+    // Sur le tas : Windows ne donne qu'un Mo de pile, et ces objets pesent des centaines de Ko.
     // La prevision : boucle de l'hote, puis motif d'une et de deux mesures
     {
         Devin d;
@@ -598,7 +599,8 @@ void testElan()
     const int types = (int) TypeElan::nb;
     for (int t = 0; t < types; ++t)
     {
-        PluginProcessor a, b;
+        const auto pa = std::make_unique<PluginProcessor>(), pb = std::make_unique<PluginProcessor>();
+        auto &a = *pa, &b = *pb;
         for (auto* p : { &a, &b })
         {
             p->chargerKit (kitPar ("aes"));
@@ -624,7 +626,8 @@ void testElan()
     // Coups aussi serres que l'elan : il monte entre chaque
     for (int t = 1; t < types; ++t)
     {
-        PluginProcessor a, b;
+        const auto pa = std::make_unique<PluginProcessor>(), pb = std::make_unique<PluginProcessor>();
+        auto &a = *pa, &b = *pb;
         for (auto* p : { &a, &b })
         {
             p->chargerKit (kitPar ("fumee"));
@@ -649,7 +652,8 @@ void testElan()
     // Coupe en pleine montee : elle s'eteint, sans sursaut
     for (int t = 1; t < types; ++t)
     {
-        Moteur m;
+        const auto pm = std::make_unique<Moteur>();
+        auto& m = *pm;
         m.prepare (48000.0);
         auto pret = preparerKit (kitPar ("fumee"));
         for (auto& q : pret.r.pistes)
@@ -689,7 +693,8 @@ void testElan()
         }
     }
     // Une note le declenche, et il survit a l'etat
-    PluginProcessor a, b;
+    const auto pa = std::make_unique<PluginProcessor>(), pb = std::make_unique<PluginProcessor>();
+    auto &a = *pa, &b = *pb;
     a.chargerKit (kitPar ("aes"));
     a.modifier ([] (Modele& m) { m.r.pistes[2].elan = { (uint8_t) TypeElan::souffle, 4, 2, 24, 0.0f, 0.7f, 0.0f }; });
     juce::MemoryBlock etat;
