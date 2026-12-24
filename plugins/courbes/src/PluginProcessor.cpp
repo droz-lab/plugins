@@ -203,6 +203,9 @@ PluginProcessor::PluginProcessor()
     pEcoCycle = apvts.getRawParameterValue ("eco_cycle");
     pEcoVie = apvts.getRawParameterValue ("eco_vie");
     pEcoDensite = apvts.getRawParameterValue ("eco_densite");
+    // 0.15 : les grands reglages lus et changes par Cosmogony (droz/facade.h)
+    mappeur.declarerGrands ({ { "eco_type", droz::boson::Grand::ecosysteme }, { "eco_vie", droz::boson::Grand::vie },
+                              { "eco_densite", droz::boson::Grand::densite } });
     courbes::ecosysteme::TableLotkaVolterra::get(); // calculees ici, pas dans le fil audio
     courbes::ecosysteme::TableLorenz::get();
     // v1.0 : taille de fenetre des nouvelles instances = reglage "Taille" du poste (un projet garde la sienne).
@@ -816,6 +819,44 @@ void PluginProcessor::publier (int t) noexcept
     versionLecture[static_cast<size_t> (t)].fetch_add (1, std::memory_order_release);
 }
 
+/** 0.15 : un appui sur une note de la carte commune, sur le canal des commandes, qui a un sens ici. */
+bool PluginProcessor::estCommande (const juce::MidiMessage& m) const noexcept
+{
+    using droz::gestes::Commande;
+    if (! m.isNoteOn() || m.getChannel() != canalCommandes.load())
+        return false;
+    const auto c = droz::gestes::lireNote (m.getNoteNumber()).commande;
+    return c == Commande::memoire || c == Commande::varier || c == Commande::garder;
+}
+
+/** Fil audio : releve la commande d'une note. Vrai si la note est une commande : elle ne va pas a la chaine, mais ressort
+    du plugin (un autre VST de la serie, place apres, peut la lire). Une relache n'est prise que si son appui l'a ete :
+    changer de canal pendant qu'une note est tenue ne la laisse pas coincee dans la chaine. */
+bool PluginProcessor::commandeNote (const juce::MidiMessage& m) noexcept
+{
+    using droz::gestes::Commande;
+    if (! m.isNoteOnOrOff())
+        return false;
+    const auto place = static_cast<size_t> ((m.getChannel() - 1) * 128 + m.getNoteNumber());
+    if (! m.isNoteOn())
+    {
+        const bool prise = notesCommande.test (place);
+        notesCommande.reset (place);
+        return prise;
+    }
+    if (! estCommande (m))
+        return false;
+    notesCommande.set (place);
+    const auto l = droz::gestes::lireNote (m.getNoteNumber());
+    if (l.commande == Commande::memoire)
+        memoireCommandee = l.numero;
+    else if (l.commande == Commande::varier)
+        varierDemande.store (true);
+    else
+        garderDemande.store (true);
+    return true;
+}
+
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -840,6 +881,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (const auto meta : midi)
     {
         const auto msg = meta.getMessage();
+        if (commandeNote (msg))
+            continue;
         if (msg.isProgramChange())
         {
             const int p = msg.getProgramChangeNumber();
@@ -854,7 +897,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     std::array<int, 64> notes {};
     int nbNotes = 0;
     for (const auto meta : midi)
-        if (meta.getMessage().isNoteOn() && nbNotes < static_cast<int> (notes.size()))
+        if (const auto msg = meta.getMessage(); msg.isNoteOn() && ! estCommande (msg) && nbNotes < static_cast<int> (notes.size()))
             notes[static_cast<size_t> (nbNotes++)] = meta.samplePosition;
 
     // 0.14 : l'Orbiter de la meme piste, s'il est suivi et vivant
@@ -996,6 +1039,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             partieVue = pa; // ancien projet : A-D = memoires 1 a 4 de la Galaxie affichee
             if (pa > 0 && appliquerPartieAudio (pa - 1))
                 memoireAAfficher.store (pa - 1);
+        }
+        if (memoireCommandee >= 0) // 0.15 : note de commande
+        {
+            bool libre = false; // verrou pris par l'interface : on reessaie au bloc suivant
+            {
+                const juce::SpinLock::ScopedTryLockType essai (verrouPartage);
+                libre = essai.isLocked();
+            }
+            if (libre)
+            {
+                const int c = std::exchange (memoireCommandee, -1);
+                if (appliquerPartieAudio (c))
+                    memoireAAfficher.store (c);
+            }
         }
     }
     // 0.11 : snapshots de Cosmogony. Arme : on prepare la Galaxie ; tombe : la memoire de la meme case bascule a la
@@ -1732,6 +1789,39 @@ void PluginProcessor::demandesDuFilAudio()
         setGalaxie (g);
     if (const int gc = gardeDemandee.exchange (-1); gc >= 0)
         enregistrerDans (gc / nombreParties, gc % nombreParties);
+    // 0.15 : notes de commande. Varier = le bouton Varier sur la courbe affichee. Garder = dans la memoire choisie, sinon
+    // la premiere case vide.
+    if (varierDemande.exchange (false))
+    {
+        const int t = juce::jlimit (0, juce::jmax (0, getNbCourbes() - 1), ongletAffiche.load());
+        noterPourAnnuler();
+        auto& hasard = juce::Random::getSystemRandom();
+        const int f = getFamille (t);
+        auto reg = getReglage (t);
+        reg.graine = static_cast<uint32_t> (hasard.nextInt (1 << 30)) + 1u;
+        for (auto& v : reg.v)
+            v = hasard.nextFloat();
+        courbes::Courbe c;
+        courbes::generer (f, reg, c);
+        setCourbe (t, c, f, -1, reg);
+        if (valeur (t, "evolution") <= 0.5f) // evolution eteinte : la seed suit la courbe (comme l'editeur)
+        {
+            Seed sd;
+            sd.courbe = c;
+            sd.famille = f;
+            sd.reglage = reg;
+            setSeed (t, sd);
+        }
+    }
+    if (garderDemande.exchange (false))
+    {
+        int p = getPartie();
+        for (int k = 0; p < 0 && k < nombreParties; ++k)
+            if (! partieValide (k))
+                p = k;
+        if (p >= 0)
+            enregistrerPartie (p);
+    }
     // 0.11 : memoire appliquee par le fil audio (Cosmogony, ancien reglage "partie") : le reglage "memoire" la suit.
     if (const int m = memoireAAfficher.exchange (-1); m >= 0 && m != getPartie())
     {
@@ -2499,6 +2589,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("programme", programmeCourant.load(), nullptr);
     state.setProperty ("galaxie", galaxie.load(), nullptr);
     state.setProperty ("suivre_snapshots", suivreSnapshots.load(), nullptr);
+    state.setProperty ("canal_commandes", canalCommandes.load(), nullptr);
     state.setProperty ("mode_evolution", modeEvolution.load(), nullptr);
     state.setProperty ("iterations_visibles", iterationsVisibles.load(), nullptr);
     state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
@@ -2684,7 +2775,11 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
     nbCourbes = juce::jlimit (1, nombreOnglets, static_cast<int> (state.getProperty ("nb_courbes", 1)));
     galaxie = juce::jlimit (0, nombreGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
     if (! garderRoutage)
+    {
         suivreSnapshots = static_cast<bool> (state.getProperty ("suivre_snapshots", true));
+        // projet d'avant la 0.15 : aucune, pour que ses notes du canal 16 continuent d'aller au synthe
+        canalCommandes = juce::jlimit (0, 16, static_cast<int> (state.getProperty ("canal_commandes", 0)));
+    }
     if (! garderRoutage && state.hasProperty ("programme"))
         programmeCourant = juce::jlimit (0, nombreProgrammes - 1, static_cast<int> (state.getProperty ("programme")));
     modeEvolution = juce::jlimit (-1, 8, static_cast<int> (state.getProperty ("mode_evolution", -1)));

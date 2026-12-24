@@ -314,3 +314,11 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 
 - 0.14.1 (2026-12-21, fil presets) : publierScenes() (minuteur, toutes les secondes) écrit les mémoires dans droz/scenes.h (PR commun #288) ; nom = nombre de courbes.
 - 0.13.1 (2026-12-20, fil presets) : pré-écoute branchée (presets::preecoute, commun #273), sauf Sons (chaîne hébergée trop lourde à recharger).
+
+- 0.15.0 (2026-12-24) : homogénéisation de la série du live (choix de Zomban : point lumineux, choix allumé façon Biocycles, mémoires façon DS
+  en réduit, dessin annuler / rétablir d'Orbiter, PR commune #343). BoutonFleche, BoutonPartie, BoutonTiroir, PointInfo et BoutonIcone locaux
+  remplacés par droz::ui (icones.h, controles.h, panneaux.h). « Générer » s'appelle « Varier », « Ensembles » « Bibliothèque », « Legacy »
+  « Interactions ». Une seule page du bas ouverte à la fois (Alt + clic pour tout ouvrir retiré). Notes de commande : `commandeNote` (fil
+  audio) relève, `demandesDuFilAudio` (minuteur) fait Varier et Garder. Diagnostic.cpp/.h retirés (le plantage est trouvé depuis la 0.14.5).
+  tests/evolution.cpp : partie « fichiers d'ensembles » retirée (ces fonctions n'existent plus depuis la 0.13, le test ne compilait plus).
+  Reste : tests/orbiter.cpp a 2 échecs (grille d'Orbiter, drop d'Orbiter), les mêmes sur main avant cette version, à chercher.

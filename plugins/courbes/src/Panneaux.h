@@ -13,86 +13,6 @@ namespace panneaux
 {
 inline juce::String T (const char* utf8) { return juce::String::fromUTF8 (utf8); }
 
-/** Bouton icone de l'en-tete : cle a molette (Reglages) ou point d'interrogation (tuto). */
-/** 0.9.2 : point « i » d'un panneau, comme dans Drum Sequencer : son aide au survol, ou dans une bulle au clic. */
-class PointInfo final : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    PointInfo() { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-    void paint (juce::Graphics& g) override
-    {
-        const auto r = getLocalBounds().toFloat().reduced (1.0f);
-        g.setColour (isMouseOver() ? droz::ui::colours::text : droz::ui::colours::dim);
-        g.drawEllipse (r, 1.2f);
-        g.setFont (droz::ui::caps (9.0f));
-        g.drawText ("i", r, juce::Justification::centred, false);
-    }
-    void mouseUp (const juce::MouseEvent&) override
-    {
-        const auto f = droz::ui::body (13.0f);
-        auto* texte = new juce::Label ({}, getTooltip());
-        texte->setFont (f);
-        texte->setColour (juce::Label::textColourId, droz::ui::colours::text);
-        texte->setJustificationType (juce::Justification::topLeft);
-        juce::AttributedString as;
-        as.append (getTooltip(), f);
-        juce::TextLayout tl;
-        tl.createLayout (as, 320.0f);
-        texte->setSize (340, static_cast<int> (tl.getHeight()) + 16);
-        auto* haut = getTopLevelComponent();
-        juce::CallOutBox::launchAsynchronously (std::unique_ptr<juce::Component> (texte), haut->getLocalArea (this, getLocalBounds()), haut);
-    }
-};
-
-class BoutonIcone final : public juce::Button
-{
-public:
-    enum Icone { cle, aide, sortie };
-    explicit BoutonIcone (Icone i) : juce::Button (i == cle ? "Reglages" : i == aide ? "Aide" : "Sortie"), icone (i) {}
-
-    void paintButton (juce::Graphics& g, bool survol, bool appui) override
-    {
-        auto r = getLocalBounds().toFloat().reduced (0.5f);
-        g.setColour (appui ? droz::ui::colours::panel.darker (0.2f) : droz::ui::colours::panel);
-        g.fillRoundedRectangle (r, droz::ui::metrics::corner);
-        g.setColour (survol || getToggleState() ? droz::ui::colours::accent : droz::ui::colours::line);
-        g.drawRoundedRectangle (r, droz::ui::metrics::corner, 1.0f);
-        const auto c = survol || getToggleState() ? droz::ui::colours::accent : droz::ui::colours::text;
-        g.setColour (c);
-        if (icone == aide)
-        {
-            g.setFont (droz::ui::caps (12.0f));
-            g.drawText ("?", getLocalBounds(), juce::Justification::centred);
-            return;
-        }
-        if (icone == sortie)
-        {
-            // Prise MIDI (cercle a 5 broches) et "CC" : la sortie CC des courbes.
-            auto zone = r.reduced (5.0f);
-            auto rond = zone.removeFromLeft (zone.getHeight()).reduced (1.0f);
-            g.drawEllipse (rond, 1.4f);
-            const auto c0 = rond.getCentre();
-            const float rr = rond.getWidth() * 0.3f;
-            for (int k = 0; k < 5; ++k)
-            {
-                const float a = juce::MathConstants<float>::pi * (0.75f + 0.25f * static_cast<float> (k)) + juce::MathConstants<float>::halfPi;
-                g.fillEllipse (juce::Rectangle<float> (2.4f, 2.4f).withCentre (c0 + juce::Point<float> (std::cos (a), std::sin (a)) * rr));
-            }
-            g.setFont (droz::ui::caps (10.0f));
-            g.drawText ("CC", zone.withTrimmedLeft (4.0f), juce::Justification::centredLeft);
-            return;
-        }
-        // Cle a molette (24 x 24), traits fins.
-        const auto p = juce::Drawable::parseSVGPath ("M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.6-.6-.6-2.6z");
-        const float s = juce::jmin (r.getWidth(), r.getHeight()) * 0.7f / 24.0f;
-        g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
-                      juce::AffineTransform::translation (-12.0f, -12.0f).scaled (s).translated (r.getCentreX(), r.getCentreY()));
-    }
-
-private:
-    Icone icone;
-};
-
 /** Fond opaque d'un panneau flottant (carte Sortie CC). */
 class FondPanneau final : public juce::Component
 {
@@ -149,7 +69,7 @@ public:
                 g.setColour (texte);
                 g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
                 const auto bout = juce::Point<float> (cx + rayon * std::sin (a0 + 1.6f * pi), cy - rayon * std::cos (a0 + 1.6f * pi));
-                g.setColour (droz::ui::colours::accent);
+                g.setColour (droz::ui::colours::evolution);
                 g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre (bout));
                 return;
             }
@@ -163,7 +83,7 @@ public:
                     const float y = cy - a * std::sin (static_cast<float> (k) / 40.0f * 2.0f * pi * 1.5f + t * 3.0f);
                     k == 0 ? p.startNewSubPath (x, y) : p.lineTo (x, y);
                 }
-                g.setColour (droz::ui::colours::accent);
+                g.setColour (droz::ui::colours::evolution);
                 g.strokePath (p, juce::PathStrokeType (1.6f));
                 return;
             }
@@ -346,66 +266,56 @@ public:
     }
 };
 
-/** Bouton de tiroir avec un petit dessin anime : Forme (une onde qui change de forme), Evolution (une lignee qui
-    se ramifie), Memoire (une boucle qui revient). */
-class BoutonTiroir final : public juce::TextButton
+/** Petit dessin anime d'un onglet du bas : Forme (une onde qui change de forme), Evolution (une lignee qui se ramifie),
+    Interactions (une boucle qui revient). page : 0, 1, 2. */
+inline void dessinerOnglet (juce::Graphics& g, juce::Rectangle<float> zone, int page, juce::Colour couleur, double temps)
 {
-public:
-    int sorte = 0; // 0 forme, 2 evolution, 3 memoire (meme numeros que les tiroirs)
-    double temps = 0.0;
-    void paintButton (juce::Graphics& g, bool survol, bool appui) override
+    const float t = static_cast<float> (temps), cx = zone.getCentreX(), cy = zone.getCentreY(), w = zone.getWidth(), h = zone.getHeight();
+    constexpr float pi = juce::MathConstants<float>::pi;
+    g.setColour (couleur);
+    juce::Path p;
+    if (page == 0)
     {
-        juce::TextButton::paintButton (g, survol, appui);
-        const bool on = getToggleState();
-        const auto couleur = on ? droz::ui::colours::background : droz::ui::colours::accent;
-        auto zone = getLocalBounds().toFloat().reduced (10.0f, 6.0f).removeFromLeft (34.0f);
-        const float t = static_cast<float> (temps), cx = zone.getCentreX(), cy = zone.getCentreY(), w = zone.getWidth(), h = zone.getHeight();
-        constexpr float pi = juce::MathConstants<float>::pi;
-        g.setColour (couleur);
-        juce::Path p;
-        if (sorte == 0)
+        const float m = 0.5f + 0.5f * std::sin (t * 1.3f); // du sinus vers le carre
+        for (int k = 0; k <= 24; ++k)
         {
-            const float m = 0.5f + 0.5f * std::sin (t * 1.3f); // du sinus vers le carre
-            for (int k = 0; k <= 24; ++k)
-            {
-                const float u = static_cast<float> (k) / 24.0f;
-                const float sn = std::sin (u * 2.0f * pi);
-                const float y = cy - h * 0.4f * (sn * (1.0f - m) + (sn >= 0.0f ? 1.0f : -1.0f) * m);
-                k == 0 ? p.startNewSubPath (zone.getX() + w * u, y) : p.lineTo (zone.getX() + w * u, y);
-            }
-            g.strokePath (p, juce::PathStrokeType (1.4f));
+            const float u = static_cast<float> (k) / 24.0f;
+            const float sn = std::sin (u * 2.0f * pi);
+            const float y = cy - h * 0.4f * (sn * (1.0f - m) + (sn >= 0.0f ? 1.0f : -1.0f) * m);
+            k == 0 ? p.startNewSubPath (zone.getX() + w * u, y) : p.lineTo (zone.getX() + w * u, y);
         }
-        else if (sorte == 2)
-        {
-            // Une lignee : un tronc puis des branches qui poussent l'une apres l'autre.
-            const float pousse = std::fmod (t * 0.6f, 1.0f);
-            const juce::Point<float> base (zone.getX(), cy);
-            const juce::Point<float> noeud (zone.getX() + w * 0.4f, cy);
-            p.startNewSubPath (base);
-            p.lineTo (noeud);
-            const float bouts[3] = { -0.42f, 0.0f, 0.42f };
-            for (int k = 0; k < 3; ++k)
-            {
-                const float f = juce::jlimit (0.0f, 1.0f, pousse * 3.0f - static_cast<float> (k) * 0.6f);
-                const juce::Point<float> fin (noeud.x + w * 0.6f * f, cy + h * bouts[k] * f);
-                p.startNewSubPath (noeud);
-                p.lineTo (fin);
-                if (f > 0.99f)
-                    g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre (fin));
-            }
-            g.strokePath (p, juce::PathStrokeType (1.4f));
-        }
-        else
-        {
-            // Une boucle et un point qui revient a son point de depart.
-            const float rayon = h * 0.38f;
-            p.addCentredArc (cx, cy, rayon, rayon, 0.0f, 0.3f, 2.0f * pi - 0.3f, true);
-            g.strokePath (p, juce::PathStrokeType (1.4f));
-            const float a = t * 2.0f;
-            g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ cx + rayon * std::sin (a), cy - rayon * std::cos (a) }));
-        }
+        g.strokePath (p, juce::PathStrokeType (1.4f));
     }
-};
+    else if (page == 1)
+    {
+        // Une lignee : un tronc puis des branches qui poussent l'une apres l'autre.
+        const float pousse = std::fmod (t * 0.6f, 1.0f);
+        const juce::Point<float> base (zone.getX(), cy);
+        const juce::Point<float> noeud (zone.getX() + w * 0.4f, cy);
+        p.startNewSubPath (base);
+        p.lineTo (noeud);
+        const float bouts[3] = { -0.42f, 0.0f, 0.42f };
+        for (int k = 0; k < 3; ++k)
+        {
+            const float f = juce::jlimit (0.0f, 1.0f, pousse * 3.0f - static_cast<float> (k) * 0.6f);
+            const juce::Point<float> fin (noeud.x + w * 0.6f * f, cy + h * bouts[k] * f);
+            p.startNewSubPath (noeud);
+            p.lineTo (fin);
+            if (f > 0.99f)
+                g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre (fin));
+        }
+        g.strokePath (p, juce::PathStrokeType (1.4f));
+    }
+    else
+    {
+        // Une boucle et un point qui revient a son point de depart.
+        const float rayon = h * 0.38f;
+        p.addCentredArc (cx, cy, rayon, rayon, 0.0f, 0.3f, 2.0f * pi - 0.3f, true);
+        g.strokePath (p, juce::PathStrokeType (1.4f));
+        const float a = t * 2.0f;
+        g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ cx + rayon * std::sin (a), cy - rayon * std::cos (a) }));
+    }
+}
 
 /** Bouton Map : plein orange, bien visible ; clair quand il attend un reglage. */
 class BoutonMap final : public juce::TextButton

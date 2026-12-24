@@ -5,8 +5,8 @@
 #include <droz/boson.h>
 #include <droz/pistes.h>
 #include <droz/scenes.h>
-#include "Diagnostic.h"
 #include <droz/liens.h>
+#include <droz/gestes.h>
 #include <droz/mappeur.h>
 
 #include "Courbe.h"
@@ -18,6 +18,7 @@
 
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <limits>
 #include <vector>
 
@@ -232,10 +233,15 @@ public:
     int getGalaxie() const noexcept { return galaxie.load(); }
     /** 0.11 : un snapshot de Cosmogony rappelle la meme memoire (Galaxie et case) au meme moment. Garde dans l'etat. */
     std::atomic<bool> suivreSnapshots { true };
+    /** 0.15 : canal des notes de commande communes (droz/gestes.h) : 36 a 51 memoires, 52 Varier, 58 Garder. 0 = aucune.
+        Garde dans le projet. Ces notes ne vont pas a la chaine et ne relancent pas les courbes. */
+    std::atomic<int> canalCommandes { droz::gestes::canalParDefaut };
     /** 0.11 : range les courbes jouees dans la memoire `p` de la Galaxie `g` (sans la choisir). */
     void enregistrerDans (int g, int p);
     /** Fil de l'interface (minuteur) : Galaxie a preparer, snapshot a garder, memoire a afficher, demandes du fil audio. */
     void demandesDuFilAudio();
+    bool estCommande (const juce::MidiMessage&) const noexcept;
+    bool commandeNote (const juce::MidiMessage&) noexcept;
     /** Avance chaque fois que le fil audio a applique une partie. */
     std::atomic<int> partiesAppliquees { 0 };
     /** v0.8 : modes d'evolution : chances, memoire et roles de toutes les courbes ouvertes d'un coup. */
@@ -376,7 +382,6 @@ private:
         droz::boson::Pistes zone;
         uint64_t instance;
     } nomPiste { instanceBoson };
-    diagnostic::Gardien gardienDiagnostic; // 0.14.4 : journal du plantage chez Zomban (Windows)
     // Grille des scenes de Cosmogony (21/12) : les memoires publiees chaque seconde (minuteur). Liberees a la destruction.
     struct ScenesPubliees
     {
@@ -472,6 +477,9 @@ private:
     double cibleCosmo = -1.0;
     int galaxieCosmo = 0, caseCosmo = 0;
     std::atomic<int> galaxieDemandee { -1 }; // le fil audio demande a l'interface de partager cette Galaxie
+    std::atomic<bool> varierDemande { false }, garderDemande { false }; // 0.15 : notes de commande, faites par le minuteur
+    std::bitset<16 * 128> notesCommande; // 0.15 : fil audio, notes d'appui prises comme commandes (leur relache aussi)
+    int memoireCommandee = -1; // 0.15 : fil audio, case demandee par une note dans ce bloc
     std::atomic<int> gardeDemandee { -1 };   // 0.11 : Cosmogony "garder partout" : Galaxie * 16 + case a remplir
     bool appliquerPartieAudio (int c) noexcept; // memoire `c` de la Galaxie partagee (sous verrouPartage tente)
     std::atomic<float>* pEco = nullptr, *pEcoCycle = nullptr, *pEcoVie = nullptr, *pEcoDensite = nullptr;
