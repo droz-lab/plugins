@@ -3682,11 +3682,12 @@ juce::Rectangle<int> TuilesRoles::rect (int i, Zone z) const
         case Zone::muet: return { t.getRight() - 34, y, 16, 16 };
         case Zone::de: return { t.getRight() - 52, y, 16, 16 };
         case Zone::reglages: return { t.getRight() - 88, y, 16, 16 };
-        case Zone::choix: return { t.getX(), y + 40, t.getWidth(), juce::jmax (8, t.getHeight() - 40 - 20) }; // 24/12 : la miniature ouvre la bibliotheque
+        case Zone::choix: return { t.getX(), y + 38, t.getWidth(), juce::jmax (8, t.getHeight() - 38) }; // 24/12 : la miniature ouvre la bibliotheque
         case Zone::rang: return { t.getRight() - 114, y, 24, 16 };
-        case Zone::style: return { t.getX(), t.getBottom() - 18, std::min (110, t.getWidth() / 2), 18 };
-        case Zone::lien: return { t.getX() + t.getWidth() / 2 + 4, t.getBottom() - 18, t.getWidth() / 2 - 4, 18 };
-        case Zone::clave: return { t.getX(), y + 20, t.getWidth(), 18 };
+        // 24/12 (Zomban : gagner de la place) : tuile compacte, style et lien sur la ligne des pistes
+        case Zone::style: return { t.getRight() - 112, y + 19, 66, 17 };
+        case Zone::lien: return { t.getRight() - 42, y + 19, 42, 17 };
+        case Zone::clave: return { t.getX(), y + 19, t.getWidth() - 116, 17 };
         default: return {};
     }
 }
@@ -3804,10 +3805,10 @@ void TuilesRoles::paint (juce::Graphics& g)
         }
         g.setColour (noms.isEmpty() ? colours::dim : colours::text);
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (ligne2, in.getX(), in.getY() + 20, in.getWidth(), 18, juce::Justification::centredLeft, true);
+        g.drawText (ligne2, in.getX(), in.getY() + 19, in.getWidth() - 116, 17, juce::Justification::centredLeft, true);
         // mini-ligne des coups (mesure A)
         {
-            const float y0 = (float) in.getY() + 40.0f, h = 10.0f, w = (float) in.getWidth() / N;
+            const float y0 = (float) in.getY() + 40.0f, h = 8.0f, w = (float) in.getWidth() / N;
             for (int s = 0; s < N; ++s)
             {
                 g.setColour (masque[s] ? col : colours::line);
@@ -5658,20 +5659,20 @@ void Contenu::paint (juce::Graphics& g)
 
     g.setColour (colours::dim);
     g.setFont (droz::ui::caps (9.0f));
-    g.drawText ("STYLE", gaucheX, 56, 60, 24, juce::Justification::centredLeft);
     {
         const double bpm = processor.hostBpm.load();
         const auto usuel = ddsui::tempoUsuel (static_cast<int> (processor.apvts.getRawParameterValue ("style")->load()));
         g.setFont (droz::ui::body (13.0f));
         g.setColour (colours::dim);
-        g.drawText (bpm > 1.0 ? fr ("Tempo DAW ") + juce::String (bpm, 1) : fr ("Tempo du DAW"), 418, 56, 140, 24, juce::Justification::centredLeft);
+        g.setFont (droz::ui::body (11.5f));
+        g.drawText (bpm > 1.0 ? fr ("DAW ") + juce::String (bpm, 1) : fr ("Tempo du DAW"), gaucheX + 112, 82, 100, 24, juce::Justification::centredLeft);
         if (usuel.first > 0)
         {
             const double effectif = bpm * processor.vitesse();
             const bool dehors = bpm > 1.0 && (effectif < usuel.first - 0.5 || effectif > usuel.second + 0.5);
             g.setColour (dehors ? colours::accent : colours::dim);
-            g.setFont (droz::ui::body (12.0f));
-            g.drawText (fr ("usuel ") + juce::String (usuel.first) + "-" + juce::String (usuel.second), 556, 56, 110, 24, juce::Justification::centredLeft);
+            g.setFont (droz::ui::body (11.5f));
+            g.drawText (fr ("usuel ") + juce::String (usuel.first) + "-" + juce::String (usuel.second), gaucheX + 212, 82, 122, 24, juce::Justification::centredLeft);
         }
     }
 
@@ -5685,8 +5686,7 @@ void Contenu::paint (juce::Graphics& g)
         g.drawText (fr (replie ? "▸ COMPO GROOVE" : "▾ COMPO GROOVE"), enTeteCompo(), juce::Justification::centredLeft);
         g.setColour (colours::dim);
         g.setFont (droz::ui::body (11.0f));
-        if (! replie)
-            g.drawText (fr ("rôle d'une piste : son engrenage > Rôle"), gaucheX + gaucheW - 300 - 144, enTeteCompo().getY(), 300, 14, juce::Justification::centredRight);
+
     }
 
     // Sequence : la forme, le resume (bouton vers Structure) et les 4 mesures du cycle
@@ -5989,9 +5989,10 @@ void Contenu::placerZones()
     const bool replie = processor.compoRepliee.load();
     const int dw = dispo.droiteReplie ? droz::ui::EnteteOnglets::largeurRepliee : 340;
     gaucheW = W - 2 * gaucheX - dw - 12;
-    zoneMutation = { gaucheX, 88, W - 2 * gaucheX, 54 };
-    zoneTuiles = { gaucheX, 162, gaucheW, replie ? 0 : 86 };
-    zoneSequence = { gaucheX, replie ? 166 : 252, gaucheW, 56 };
+    // 24/12 (Zomban : « optimise ») : style et decision sur une seule ligne, tuiles compactes
+    zoneMutation = { gaucheX, 52, W - 2 * gaucheX, 54 };
+    zoneTuiles = { gaucheX, 128, gaucheW, replie ? 0 : 60 };
+    zoneSequence = { gaucheX, replie ? 130 : 194, gaucheW, 56 };
     barreY = zoneSequence.getBottom() + 6;
     // 24/12 (Zomban) : la fenetre de droite s'arrete au-dessus de celle du bas, qui prend toute la largeur
     const int basW = W - 2 * gaucheX;
@@ -6000,8 +6001,8 @@ void Contenu::placerZones()
     zoneMemoires = zoneOnglet;
     zoneGestes = zoneOnglet;
     const int haut = barreY + (processor.editionRepliee.load() ? 18 : 32);
-    zoneGrille = { gaucheX, haut, gaucheW, zoneJeu.getY() - 30 - haut };
-    zoneDroite = { W - gaucheX - dw, 146, dw, zoneJeu.getY() - 8 - 146 };
+    zoneGrille = { gaucheX, haut, gaucheW, zoneJeu.getY() - 8 - haut }; // « + Piste » est dans l'en-tete Compo Groove
+    zoneDroite = { W - gaucheX - dw, 112, dw, zoneJeu.getY() - 8 - 112 };
     zonePageDroite = zoneDroite.withTrimmedTop (28);
     zoneMiniArc = { zoneSequence.getX() + 760, zoneSequence.getY() + 1, juce::jmax (40, zoneSequence.getWidth() - 760), 20 };
 }
@@ -6078,7 +6079,8 @@ void Contenu::placerPage (int k, juce::Rectangle<int> zo)
             PadJeu* pj[] = { &padA, &padB, &padC, &padD };
             if (etroit)
             {
-                const int pw = (zo.getWidth() - 16 - 12) / 2, ph = (zo.getHeight() - 8 - 12) / 2;
+                // 24/12 : pas plus hauts que larges (+ le menu), le reste de la fenetre reste libre
+                const int pw = (zo.getWidth() - 16 - 12) / 2, ph = juce::jmin ((zo.getHeight() - 8 - 12) / 2, pw + 40);
                 for (int i = 0; i < 4; ++i)
                     pj[i]->setBounds (zo.getX() + 8 + (i % 2) * (pw + 12), zo.getY() + 2 + (i / 2) * (ph + 12), pw, ph);
             }
@@ -6112,13 +6114,14 @@ void Contenu::placerPage (int k, juce::Rectangle<int> zo)
             const int bbw = etroit ? (zm.getWidth() - 70 - 8) / 3 : 120;
             if (etroit)
             {
-                const int hH = 96;
-                const int yH = zm.getBottom() - hH;
-                historique.setBounds (zm.getX(), yH, zm.getWidth(), hH);
-                const int yB = yH - 22 - metrics::row;
+                // 24/12 : des cases de memoire plus basses (58 px), Avant prend le reste
+                const int hp = juce::jmin (32 + 4 * 58 + 3 * 6, zm.getHeight() - 96 - 22 - metrics::row - 8);
+                pads.setBounds (zm.withHeight (hp));
+                const int yB = pads.getBottom() + 8;
                 for (int i = 0; i < 3; ++i)
                     bascules[(size_t) i].setBounds (zm.getX() + 70 + i * (bbw + 4), yB, bbw, metrics::row);
-                pads.setBounds (zm.withBottom (yB - 8));
+                const int yH = yB + metrics::row + 22;
+                historique.setBounds (zm.getX(), yH, zm.getWidth(), juce::jmin (zm.getBottom() - yH, 136));
             }
             else
             {
@@ -6141,25 +6144,27 @@ void Contenu::resized()
 {
     placerZones();
     // en-tete : bibliotheque, style, tempo ; a droite Cosmogony, export, reglages
-    styleBox.setBounds (gaucheX + 48, 56, 200, metrics::row);
-    patternsB.setBounds (gaucheX + 252, 56, 80, metrics::row);
-    annulerB.setBounds (gaucheX + 338, 56, 30, metrics::row);
-    retablirB.setBounds (gaucheX + 372, 56, 30, metrics::row);
+    // 24/12 : a gauche de la ligne de decision, sur deux rangs : style, patterns, annuler ; vitesse et tempo
+    styleBox.setBounds (gaucheX, 52, 190, metrics::row);
+    patternsB.setBounds (gaucheX + 194, 52, 76, metrics::row);
+    annulerB.setBounds (gaucheX + 274, 52, 28, metrics::row);
+    retablirB.setBounds (gaucheX + 306, 52, 28, metrics::row);
     tailleBox.setBounds (0, 0, 0, 0); // 0.16 : dans le menu ⚙
     voyantBoson.setBounds (W - 16 - 60 - 52, 8, 48, 28);
-    mesureBox.setBounds (W - 16 - 30 - 8 - 130 - 8 - 92, 56, 92, metrics::row);
-    prefsB.setBounds (W - 16 - 30, 56, 30, metrics::row);
-    exportB.setBounds (W - 16 - 30 - 8 - 130, 56, 130, metrics::row);
+    mesureBox.setBounds (W - 16 - 148, 82, 148, metrics::row);
+    prefsB.setBounds (W - 16 - 30, 52, 30, metrics::row);
+    exportB.setBounds (W - 16 - 148, 52, 110, metrics::row);
     panneauPrefs.setBounds (W - 16 - 360, 86, 360, 720);
     visite.setBounds (getLocalBounds());
     for (int i = 0; i < 3; ++i)
-        vitesses[(size_t) i].setBounds (668 + i * 38, 56, 34, metrics::row);
+        vitesses[(size_t) i].setBounds (gaucheX + i * 36, 82, 32, metrics::row);
     panneauExport.setBounds (W - 16 - 440, 86, 440, 600);
 
     // Compo Groove : les tuiles des roles (repliables)
     tuiles.setVisible (zoneTuiles.getHeight() > 0);
     tuiles.setBounds (zoneTuiles);
     reinitB.setBounds (gaucheX + gaucheW - 132, enTeteCompo().getY() - 4, 132, 18);
+    ajouterPisteB.setBounds (reinitB.getX() - 8 - 74, enTeteCompo().getY() - 4, 74, 18);
 
     // sequence : la forme, un resume (vers l'onglet Structure), puis les 4 mesures du cycle
     formeBox.setBounds (0, 0, 0, 0);
@@ -6206,28 +6211,28 @@ void Contenu::resized()
         voyants.setBounds (gaucheX + gaucheW - 150, barreY, 150, metrics::row);
     }
     grille.setBounds (zoneGrille);
-    ajouterPisteB.setBounds (gaucheX + gaucheW - 74, zoneGrille.getBottom() + 4, 74, 22);
     courbesVisB.setBounds (0, 0, 0, 0);
 
     // 24/12 (Zomban) : la ligne de decision sous le style : Bibliotheque, le de (RND), cible, Amount, Intensite, Drop, Freeze
     {
         const int y = zoneMutation.getY();
-        choixRnd.setBounds (gaucheX, y, 84, 54);
-        muterBouton.setBounds (gaucheX + 90, y, 84, 54);
-        rndCible.setBounds (gaucheX + 180, y + 15, 100, metrics::row);
-        amountC.setBounds (gaucheX + 360, y + 3, 120, 20);
-        intensiteC.setBounds (gaucheX + 360, y + 31, 120, 20);
+        const int x0 = gaucheX + 350;
+        choixRnd.setBounds (x0, y, 64, 54);
+        muterBouton.setBounds (x0 + 68, y, 64, 54);
+        rndCible.setBounds (x0 + 138, y + 15, 86, metrics::row);
+        amountC.setBounds (x0 + 304, y + 3, 104, 20);
+        intensiteC.setBounds (x0 + 304, y + 31, 104, 20);
         dose.setBounds (0, 0, 0, 0);
         intensite.setBounds (0, 0, 0, 0);
         for (auto& rb : regenParties)
             rb.setBounds (0, 0, 0, 0);
-        dropB.setBounds (gaucheX + 530, y, 84, 54);
-        dropMonteeBox.setBounds (gaucheX + 620, y, 128, metrics::row);
-        dropRespBox.setBounds (gaucheX + 620, y + 30, 128, metrics::row);
-        dropIntensite.setBounds (gaucheX + 754, y, 112, metrics::row);
-        rotationB.setBounds (gaucheX + 754, y + 30, 112, metrics::row);
-        freezeB.setBounds (gaucheX + 890, y, 84, 54);
-        freezeLongueurBox.setBounds (gaucheX + 980, y + 15, 100, metrics::row);
+        dropB.setBounds (x0 + 444, y, 64, 54);
+        dropMonteeBox.setBounds (x0 + 514, y, 118, metrics::row);
+        dropRespBox.setBounds (x0 + 514, y + 30, 118, metrics::row);
+        dropIntensite.setBounds (x0 + 638, y, 112, metrics::row);
+        rotationB.setBounds (x0 + 638, y + 30, 112, metrics::row);
+        freezeB.setBounds (x0 + 762, y, 64, 54);
+        freezeLongueurBox.setBounds (x0 + 832, y + 15, 86, metrics::row);
     }
 
     // 24/12 : le bas et la droite, chacun avec sa page (et son en-tete)

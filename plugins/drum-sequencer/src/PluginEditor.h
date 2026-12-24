@@ -834,7 +834,7 @@ private:
     juce::Rectangle<int> zoneMemoires = zoneOnglet, zoneGestes = zoneOnglet;
     int barreY = 258;
     void placerZones();
-    juce::Rectangle<int> enTeteCompo() const { return { 16, 146, 260, 14 }; }
+    juce::Rectangle<int> enTeteCompo() const { return { 16, 112, 260, 14 }; }
     // 24/12 (Zomban) : une fenetre en bas et une a droite ; chacune montre la page choisie (Jeu, Structure,
     // Interactions, Courbes, Memoires, Avance) et se replie. Disposition gardee dans l'etat du plugin.
     droz::ui::Disposition dispo;
