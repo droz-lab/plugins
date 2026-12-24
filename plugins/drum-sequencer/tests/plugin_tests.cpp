@@ -883,6 +883,25 @@ void testCarteNotes()
               juce::String (n42) + " / " + juce::String (n49));
 }
 
+void testInterface2412()
+{
+    // 24/12 (Zomban) : lettre A/B cliquable (16 sequences), disposition des fenetres et clave gardees dans l'etat
+    verifier (dds::formeBasculee (0, 2) == dds::formeDeTexte ("AAAA") && dds::formeBasculee (4, 0) == dds::formeDeTexte ("BAAA")
+                  && std::string (dds::formeTexte (dds::formeBasculee (dds::formeBasculee (2, 3), 3))) == "ABAB",
+              "lettre A/B : bascule d'une mesure, aller et retour");
+    Banc b;
+    b.regler ("forme", (float) dds::formeDeTexte ("BBAB"));
+    b.plugin->dispositionUI = 3 | (1 << 4) | (1 << 9);
+    b.plugin->editionRepliee = true;
+    b.plugin->reglerClaveModele (3);
+    juce::MemoryBlock mb;
+    b.plugin->getStateInformation (mb);
+    Banc c;
+    c.plugin->setStateInformation (mb.getData(), (int) mb.getSize());
+    verifier (c.plugin->dispositionUI.load() == (3 | (1 << 4) | (1 << 9)) && c.plugin->editionRepliee.load(), "fenetres bas/droite et barre d'edition gardees");
+    verifier (std::string (dds::formeTexte (c.plugin->reglages().forme)) == "BBAB", "sequence libre (BBAB) gardee");
+    verifier (c.plugin->claveModele() == 3, "clave gardee");
+}
 
 void testFillsOrchestres()
 {
@@ -1522,6 +1541,7 @@ int main (int argc, char** argv)
     testCarteNotes();
     testFillsOrchestres();
     testGlisserNom();
+    testInterface2412();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

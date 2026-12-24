@@ -382,9 +382,35 @@ inline void convertir (const Editions07& a, Editions& b) noexcept
         b.longueur[v] = a.longueur[v];
 }
 
+inline constexpr int nbFormesCycle = 16;
+
 inline const char* formeTexte (int f) noexcept
 {
-    static const char* const F[] = { "AABA", "AAAB", "ABAB", "AABB", "AAAA" };
-    return F[(f < 0 || f > 4) ? 0 : f];
+    // 0..4 : les formes nommees (prototype). 5..15 (24/12, Zomban : un clic sur une lettre la passe de A a B) :
+    // toutes les autres suites de 4 lettres.
+    static const char* const F[nbFormesCycle] = { "AABA", "AAAB", "ABAB", "AABB", "AAAA", "ABAA", "ABBA", "ABBB",
+                                                  "BAAA", "BAAB", "BABA", "BABB", "BBAA", "BBAB", "BBBA", "BBBB" };
+    return F[(f < 0 || f >= nbFormesCycle) ? 0 : f];
+}
+
+/** La forme dont les 4 lettres sont `t` (0 si inconnue). */
+inline int formeDeTexte (const char* t) noexcept
+{
+    for (int f = 0; f < nbFormesCycle; ++f)
+    {
+        const char* x = formeTexte (f);
+        if (x[0] == t[0] && x[1] == t[1] && x[2] == t[2] && x[3] == t[3])
+            return f;
+    }
+    return 0;
+}
+
+/** La forme qu'on obtient en passant la mesure i (0..3) de A a B, ou de B a A. */
+inline int formeBasculee (int f, int i) noexcept
+{
+    const char* x = formeTexte (f);
+    char t[4] = { x[0], x[1], x[2], x[3] };
+    t[i & 3] = t[i & 3] == 'A' ? 'B' : 'A';
+    return formeDeTexte (t);
 }
 } // namespace dds

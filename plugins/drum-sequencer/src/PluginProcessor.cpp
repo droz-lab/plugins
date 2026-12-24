@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include <droz/courbe_phrase.h>
+#include <droz/gestes.h>
 #include "moteur/Courbes.h"
 #include "moteur/Autour.h"
 
@@ -93,7 +94,7 @@ void ajouterStylesParFamille (juce::PopupMenu& m, int base, int coche)
 
 const juce::StringArray& nomsFormes()
 {
-    static const juce::StringArray noms { "AABA", "AAAB", "ABAB", "AABB", "AAAA" };
+    static const juce::StringArray noms { "AABA", "AAAB", "ABAB", "AABB", "AAAA", "ABAA", "ABBA", "ABBB", "BAAA", "BAAB", "BABA", "BABB", "BBAA", "BBAB", "BBBA", "BBBB" };
     return noms;
 }
 
@@ -191,6 +192,11 @@ PluginProcessor::PluginProcessor()
             paramVal[(size_t) i] = apvts.getParameter (ids[i]);
         }
     }
+    // 24/12 : les grands reglages que Cosmogony affiche et change (facade, droz/facade.h)
+    mappeur.declarerGrands ({ { "style", droz::boson::Grand::style }, { "clave_modele", droz::boson::Grand::clave },
+                              { "energie", droz::boson::Grand::energie }, { "densite", droz::boson::Grand::densite },
+                              { "complexite", droz::boson::Grand::complexite }, { "symetrie", droz::boson::Grand::symetrie },
+                              { "vie", droz::boson::Grand::vie }, { "swing", droz::boson::Grand::swing }, { "humain", droz::boson::Grand::humain } });
     synchro.p = this;
     synchro.startTimerHz (30);
     for (auto& d : decalage)
@@ -248,7 +254,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         layout.add (onOff ("muet_" + juce::String (v + 1), fr (dds::donnees::pistesBase[v].nom) + " coupée", false));
     layout.add (std::make_unique<juce::AudioParameterInt> (ParameterID { "canal", 1 }, "Canal MIDI", 1, 16, 10));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "bascule", 1 }, "Bascule",
-                                                              juce::StringArray { "Temps", "Mesure", "Cycle" }, 2));
+                                                              juce::StringArray { "Temps", "Mesure", "Cycle", "Suit Cosmogony" }, 3)); // 24/12 : Suit Cosmogony (droz::gestes::Quand)
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "arc", 1 }, "Arc", juce::StringArray { "Off", "8 mesures", "16 mesures" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "arc_forme", 1 }, "Forme de l'arc",
                                                               juce::StringArray { fr ("Montée"), fr ("Montée sur la 2e moitié"), "Vague", fr ("Montée puis chute") }, 0));
@@ -291,6 +297,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterFloat> (ParameterID { "volume_ecoute", 1 }, fr ("Volume écoute"),
                                                              juce::NormalisableRange<float> (-40.0f, 0.0f, 0.1f), -12.0f,
                                                              juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    {
+        // 24/12 (Zomban, lien avec Cosmogony) : le modele de clave devient un parametre choix, lu et change par la
+        // facade de Cosmogony (par le nom des choix, ceux de Roles.h ; « Du style » = ne rien imposer)
+        juce::StringArray noms;
+        for (int k = 0; k < dds::roles::nbModeles; ++k)
+            noms.add (juce::String::fromUTF8 (dds::roles::modeles[k].nom));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "clave_modele", 1 }, "Clave", noms, 0));
+    }
     return layout;
 }
 
@@ -347,7 +361,7 @@ Reglages reglagesDe (const float* val, const int32_t* dec, const Editions* ed) n
     r.energie = val[vEnergie] / 100.0;
     r.variation = val[vVariation] / 100.0;
     r.dialogue = 0.4; // 0.12 : reglage retire de l'interface (doublon avec le geste de forme) ; dosage fixe du prototype
-    r.forme = juce::jlimit (0, 4, static_cast<int> (val[vForme]));
+    r.forme = juce::jlimit (0, dds::nbFormesCycle - 1, static_cast<int> (val[vForme]));
     r.courbesVivantes = 1.0;
     r.graine = static_cast<uint32_t> (val[vGraine]);
     for (int v = 0; v < nbPistes; ++v)
@@ -818,11 +832,12 @@ int PluginProcessor::claveDuStyle() const
     return dds::roles::modeleDuStyle (dds::styleDuRang (r.style), r.graine);
 }
 
-void PluginProcessor::reglerClaveModele (int m)
+void PluginProcessor::reglerClaveModele (int m, bool annulable)
 {
     if (m < 0 || m >= dds::roles::nbModeles || editionsUI.claveModele == m)
         return;
-    pousserAnnulation();
+    if (annulable)
+        pousserAnnulation();
     editionsUI.claveModele = static_cast<uint8_t> (m);
     publierEditions();
 }
@@ -924,6 +939,7 @@ void PluginProcessor::annoncerPiste()
     if (nom.isEmpty())
         nom = "Drum Sequencer";
     pisteAnnonceeMs = juce::Time::getMillisecondCounter();
+    mappeur.nommer (nom); // 24/12 : le nom de la piste dans la facade de Cosmogony
     pistesBoson.poser (instanceBoson, droz::boson::Source::drumSequencer, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter() + 1);
 }
 
@@ -1638,7 +1654,7 @@ void PluginProcessor::muter (int groupe, uint32_t masque)
             const auto kit = dds::kitDe (r);
             const juce::String fam = juce::String::fromUTF8 (dds::styleDuRang (r.style).famille);
             const bool rolls = fam == "Trap / Drill" || fam == "Bass music" || fam == "Hip-hop";
-            const bool aB = static_cast<int> (apvts.getRawParameterValue ("forme")->load()) != 4;
+            const bool aB = juce::String (dds::formeTexte (static_cast<int> (apvts.getRawParameterValue ("forme")->load()))).containsChar ('B');
             A = a;
             B = b;
             dds::autour::muterAutour (A, r.pas, Mg[juce::jlimit (0, 5, dose)], 0, 1 + alea, kit, fige, rolls);
@@ -2399,6 +2415,42 @@ void PluginProcessor::appliquerEffets (uint8_t bits)
     }
 }
 
+void PluginProcessor::synchroClave()
+{
+    // 24/12 : le parametre « Clave » (Cosmogony, automation) et le modele de clave des editions restent d'accord
+    auto* pc = apvts.getParameter ("clave_modele");
+    if (pc == nullptr)
+        return;
+    const auto ecrireParam = [pc] (int v) {
+        pc->beginChangeGesture();
+        pc->setValueNotifyingHost (pc->convertTo0to1 ((float) v));
+        pc->endChangeGesture();
+    };
+    const int vp = juce::jlimit (0, dds::roles::nbModeles - 1, juce::roundToInt (pc->convertFrom0to1 (pc->getValue())));
+    const int ve = (int) editionsUI.claveModele;
+    int vu = claveParamVu.load();
+    if (vu < 0)
+    {
+        // au depart ou apres un etat charge : les editions (l'etat lu) font foi
+        claveParamVu = ve;
+        if (vp != ve)
+            ecrireParam (ve);
+        return;
+    }
+    if (vp != vu)
+    {
+        claveParamVu = vp; // l'hote ou Cosmogony a change la clave
+        if (vp != ve)
+            reglerClaveModele (vp, false); // une automation n'empile pas d'annulations
+        return;
+    }
+    if (ve != vp)
+    {
+        claveParamVu = ve; // changee dans l'interface ou par une annulation
+        ecrireParam (ve);
+    }
+}
+
 void PluginProcessor::synchroniser()
 {
     // historique des breaks : chaque nouveau fill joue (16 au plus)
@@ -2417,6 +2469,26 @@ void PluginProcessor::synchroniser()
     // 0.12 : commandes venues du fil audio (notes MIDI, fin d'un drop)
     if (const int cr = commandeRegenerer.exchange (0); cr > 0)
         muter (cr - 2);
+    if (const int cg = commandeGeste.exchange (0); cg > 0)
+    {
+        if (cg <= 3)
+            geste (cg);
+        else if (cg == 4)
+        {
+            // Garder : la memoire active, sinon la premiere case vide de la banque affichee
+            const int b = juce::jlimit (0, nbBanques - 1, banqueVue.load());
+            int i = memoireActive.load();
+            if (i < b * 16 || i >= b * 16 + 16)
+            {
+                i = b * 16;
+                for (int k = 0; k < 16; ++k)
+                    if (! memoire (b * 16 + k).pleine) { i = b * 16 + k; break; }
+            }
+            rangerMemoire (i);
+        }
+        else if (cg == 5 && nbIdees() > 0)
+            rappelerIdee (nbIdees() - 1);
+    }
     if (commandeFreeze.exchange (false))
         if (auto* prm = apvts.getParameter ("freeze"))
         {
@@ -3041,8 +3113,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
     {
-        // 0.12 : commandes par notes MIDI entrantes (canal choisi, 0 = coupe) : 36-51 = les 16 memoires de la banque affichee,
-        // 52 = Regenerer, 53 = Drop, 54 = Freeze, 55-57 = Regenerer kick+snare / hats / percus. Rien d'autre de l'entree n'est utilise.
+        // 0.12 : commandes par notes MIDI entrantes (canal choisi, 0 = coupe). 24/12 : la carte commune droz/gestes.h
+        // (36-51 memoires, 52 Varier, 53 Drop, 54 Freeze, 55-57 parties, 58 Garder, 59-61 gestes, 62 Avant, 63 annuler le drop).
         const int cc = static_cast<int> (pCanalCommandes->load());
         if (cc >= 1 && cc <= 16)
             for (const auto meta : midi)
@@ -3050,17 +3122,23 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const auto msg = meta.getMessage();
                 if (! msg.isNoteOn() || msg.getChannel() != cc)
                     continue;
-                const int note = msg.getNoteNumber();
-                if (note >= 36 && note <= 51)
-                    commandeMemoire.store (note - 36);
-                else if (note == 52)
-                    commandeRegenerer.store (1);
-                else if (note >= 55 && note <= 57) // 0.13 : Regenerer kick+snare, hats, percus
-                    commandeRegenerer.store (note - 53);
-                else if (note == 53)
-                    dropDemande.store (true);
-                else if (note == 54)
-                    commandeFreeze.store (true);
+                using C = droz::gestes::Commande;
+                const auto lu = droz::gestes::lireNote (msg.getNoteNumber());
+                switch (lu.commande)
+                {
+                    case C::memoire: commandeMemoire.store (lu.numero); break;
+                    case C::varier: commandeRegenerer.store (1); break;
+                    case C::varierPartie: commandeRegenerer.store (2 + lu.numero); break;
+                    case C::drop: dropDemande.store (true); break;
+                    case C::annulerDrop: if (drop.actif) dropDemande.store (true); break;
+                    case C::freeze: commandeFreeze.store (true); break;
+                    case C::developper: commandeGeste.store (1); break;
+                    case C::contraster: commandeGeste.store (2); break;
+                    case C::depouiller: commandeGeste.store (3); break;
+                    case C::garder: commandeGeste.store (4); break;
+                    case C::revenir: commandeGeste.store (5); break;
+                    default: break;
+                }
             }
     }
     midi.clear();
@@ -3248,6 +3326,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const bool entendu = (suitCosmogony.load() || vieCosmogony.load() || tonaliteCosmogony.load()) && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
                              && boson.lire (cosmo);
         cosmogonyEntendu.store (entendu);
+        // 24/12 (gestes communs) : la quantification de Cosmogony, pour « Suit Cosmogony »
+        if (static_cast<int> (pBascule->load()) == 3)
+        {
+            if (entendu)
+                quantifCosmo = cosmo.quantif;
+            else if (droz::boson::Etat ec; boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (ec))
+                quantifCosmo = ec.quantif;
+            else
+                quantifCosmo = 0;
+        }
         // 0.13 : tonalite. Les sons sont supposes en do : en la, kick, snare et percus descendent de 3 demi-tons.
         {
             int d = 0;
@@ -3404,8 +3492,23 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     {
         // bascule quantisee : prochain temps, prochaine mesure ou prochain cycle de 4 mesures (de la mesure qui joue),
         // sur la grille recalee par le dernier drop
-        const int b = juce::jlimit (0, 2, static_cast<int> (pBascule->load()));
-        const double q = b == 0 ? 1.0 : (b == 1 ? jeu->N * jeu->p : dds::mesuresDuCycle (jeu->x.ed.mesuresCoupees) * jeu->N * jeu->p);
+        // 24/12 : 3 = Suit Cosmogony (sa quantification, ou Mesure sans lui), droz::gestes::quandEffectif
+        int b = juce::jlimit (0, 3, static_cast<int> (pBascule->load()));
+        double q = 0.0;
+        if (b == 3)
+        {
+            using Q = droz::gestes::Quand;
+            const auto dc = static_cast<Q> (quantifCosmo < (int) Q::nb ? quantifCosmo : 0);
+            switch (droz::gestes::quandEffectif (Q::suitCosmogony, quantifCosmo != 0, dc))
+            {
+                case Q::immediat: q = 0.25; break; // le pas suivant
+                case Q::temps: b = 0; break;
+                case Q::finDeGrille: case Q::cycle: b = 2; break;
+                default: b = 1; break;
+            }
+        }
+        if (q <= 0.0)
+            q = b == 0 ? 1.0 : (b == 1 ? jeu->N * jeu->p : dds::mesuresDuCycle (jeu->x.ed.mesuresCoupees) * jeu->N * jeu->p);
         const double off = static_cast<double> (decalageDe (static_cast<int64_t> (std::floor (ppq0 / jeu->p + 1.0e-9)))) * jeu->p;
         ppqBascule = std::max (0.0, std::ceil ((ppq0 - off) / q - 1.0e-6) * q + off);
     }
@@ -3752,6 +3855,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
     state.setProperty ("compo_repliee", compoRepliee.load(), nullptr);
+    state.setProperty ("disposition_ui", dispositionUI.load(), nullptr);
+    state.setProperty ("edition_repliee", editionRepliee.load(), nullptr);
     state.setProperty ("carte_notes", carteNotes.load(), nullptr);
     state.setProperty ("mods_fills", sortieModsFills.load(), nullptr);
     state.setProperty ("suit_clave_cosmo", suitClaveCosmogony.load(), nullptr);
@@ -3801,6 +3906,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return; // etat illisible : on garde les reglages actuels plutot que de planter
+    claveParamVu = -1; // la clave de l'etat lu fera foi au prochain tic
 
     auto state = juce::ValueTree::fromXml (*xml);
     // version_etat 1 = premier format. Convertir ici les anciens formats quand il y en aura.
@@ -3808,6 +3914,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorHeight = juce::jlimit (baseHeight / 2, baseHeight * 2, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
     compoRepliee = static_cast<bool> (state.getProperty ("compo_repliee", false));
+    dispositionUI = juce::jlimit (-1, 1023, static_cast<int> (state.getProperty ("disposition_ui", -1)));
+    editionRepliee = static_cast<bool> (state.getProperty ("edition_repliee", false));
     carteNotes = juce::jlimit (0, (int) dds::Carte::nb - 1, static_cast<int> (state.getProperty ("carte_notes", 0)));
     sortieModsFills = juce::jlimit (0, 2, static_cast<int> (state.getProperty ("mods_fills", 0)));
     suitClaveCosmogony = static_cast<bool> (state.getProperty ("suit_clave_cosmo", true));
@@ -3913,4 +4021,41 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new PluginProcessor();
+}
+
+//==============================================================================
+// 24/12 (homogeneisation) : les memes gestes que Cosmogony et Orbiter. Des reglages qui bougent ensemble ; le groove
+// suit a la mesure suivante (la generation lit les reglages mesure par mesure). Fil de l'interface.
+void PluginProcessor::geste (int g)
+{
+    const auto val = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
+    const auto poser = [this] (const char* id, float v) {
+        if (auto* prm = apvts.getParameter (id))
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 (juce::jlimit (0.0f, 100.0f, v)));
+            prm->endChangeGesture();
+        }
+    };
+    const auto decaler = [&] (const char* id, float d) { poser (id, val (id) + d); };
+    switch (g)
+    {
+        case 1:
+            decaler ("energie", 15.0f);
+            decaler ("densite", 15.0f);
+            decaler ("complexite", 10.0f);
+            break;
+        case 2:
+            poser ("energie", 100.0f - val ("energie"));
+            poser ("symetrie", 100.0f - val ("symetrie"));
+            decaler ("densite", val ("densite") > 50.0f ? -25.0f : 25.0f);
+            reglerClaveModele (1 + claveModele() % (dds::roles::nbModeles - 1));
+            break;
+        case 3:
+            decaler ("densite", -35.0f);
+            decaler ("energie", -25.0f);
+            decaler ("complexite", -20.0f);
+            break;
+        default: break;
+    }
 }

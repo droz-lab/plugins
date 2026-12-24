@@ -1,10 +1,13 @@
 #pragma once
+#include <droz/controles.h>
 
 #include <droz/bibliotheque_ui.h>
 
 #include "PluginProcessor.h"
 #include <droz/boson.h>
 #include <droz/bouton_drop.h>
+#include <droz/icones.h>
+#include <droz/panneaux.h>
 
 #include <droz/ui.h>
 
@@ -78,6 +81,7 @@ private:
     juce::Rectangle<int> boutonVerrou (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonDe (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonChoix (juce::Rectangle<int> zone, int v) const;
+    void menuSon (int v);
     juce::Rectangle<int> boutonReglages (juce::Rectangle<int> zone, int v) const;
     void menuPiste (int v);
     juce::Rectangle<int> enTeteGroupe (juce::Rectangle<int> zone, int g) const;
@@ -212,11 +216,16 @@ class Bouton : public juce::TextButton
 {
 public:
     void paintButton (juce::Graphics&, bool over, bool down) override;
-    juce::Colour fondOn { 0xff4a525b }, bordOn { 0xffc9ced3 }, texteOn { juce::Colours::white };
+    // 24/12 (homogeneisation) : un choix allume est plein orange, texte sombre, sauf couleur donnee par le contexte
+    juce::Colour fondOn { droz::ui::colours::accent }, bordOn { droz::ui::colours::accent }, texteOn { droz::ui::colours::background };
     juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
     juce::Colour pastille { juce::Colours::transparentBlack }; // petit carre de couleur avant le texte (calques)
-    enum class Icone { aucune, flocon, cycle };
+    enum class Icone { aucune, flocon, cycle, de, bibliotheque };
     Icone icone = Icone::aucune; // Freeze : flocon ; Tournent : fleches en cycle (a la place du texte)
+    // 24/12 (Zomban : « les petites icones d'edition comme dans Biocycles ») : un dessin commun (droz/icones.h) a la
+    // place du texte, et le raccourci clavier en petit dans le coin
+    std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> dessin;
+    juce::String touche;
 };
 
 /** Clips MIDI : fichier temporaire, glisser vers le DAW, ou enregistrer. */
@@ -271,13 +280,11 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauExport)
 };
 
-/** Curseur du prototype : piste epaisse, valeur en couleur, poignee ronde. */
-class Curseur final : public juce::Slider
+/** 24/12 (homogeneisation) : le curseur commun (point lumineux, petit dessin du reglage a gauche), droz/controles.h. */
+class Curseur final : public droz::ui::Curseur
 {
 public:
-    Curseur() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
-    void paint (juce::Graphics&) override;
-    juce::Colour couleur { 0xffff5b1f };
+    Curseur() : droz::ui::Curseur (droz::ui::colours::accent) {}
 };
 
 /** Menu des styles : rangés par familles, avec une recherche (taper quelques lettres, Entrée = le premier). */
@@ -287,14 +294,8 @@ public:
     void showPopup() override;
 };
 
-/** Point « i » d'un panneau : son aide au survol, ou dans une bulle au clic. */
-class PointInfo final : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    PointInfo() { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-    void paint (juce::Graphics&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-};
+/** Point « i » d'un panneau : le commun (droz/controles.h). */
+using PointInfo = droz::ui::PointInfo;
 
 /** Bouton icone : cadenas, fleche ◀, de, engrenage, croix. */
 class BoutonIcone final : public juce::Button
@@ -316,6 +317,21 @@ public:
     void maj(); // etat des boutons (appele par le minuteur de l'interface)
     bool isInterestedInFileDrag (const juce::StringArray& f) override;
     void filesDropped (const juce::StringArray& f, int, int) override;
+
+    struct Colonnes
+    {
+        bool etroit;
+        int cw, x[3], y[3];
+    };
+    /** 24/12 : trois colonnes cote a cote (fenetre du bas), ou l'une sous l'autre (fenetre de droite). */
+    Colonnes colonnes() const
+    {
+        const int w = getWidth();
+        if (w < 640)
+            return { true, w - 24, { 12, 12, 12 }, { 0, 4 * 28 + 30, 8 * 28 + 60 } };
+        const int cw = (w - 24 - 2 * 20) / 3;
+        return { false, cw, { 12, 12 + cw + 20, 12 + 2 * (cw + 20) }, { 0, 0, 0 } };
+    }
 
 private:
     void importer (const juce::File& f);
@@ -595,6 +611,7 @@ private:
     };
     std::vector<Puce> puces() const;
     int longueur() const;
+    bool etroit() const { return getWidth() < 640; } // 24/12 : la page dans la fenetre de droite
     juce::Rectangle<float> zoneBarres() const;
     juce::Rectangle<float> barre (int b) const;
     juce::Rectangle<float> caseFill (int b) const;
@@ -620,8 +637,15 @@ public:
     void maj();
 
 private:
-    juce::Rectangle<int> ligne (int i) const { return { 16, 22 + i * 38, getWidth() - 32, 32 }; }
-    juce::Rectangle<int> puceRang (int i, int k) const { return { 150 + k * 32, ligne (i).getY() + 3, 28, 26 }; }
+    // 24/12 : la page se lit aussi dans la fenetre de droite (etroite) : trois lignes par role
+    bool etroit() const { return getWidth() < 640; }
+    juce::Rectangle<int> ligne (int i) const { return etroit() ? juce::Rectangle<int> { 8, 8 + i * 104, getWidth() - 16, 32 } : juce::Rectangle<int> { 16, 22 + i * pasLigne(), getWidth() - 32, pasLigne() - 4 }; }
+    int pasLigne() const { return juce::jlimit (22, 38, (getHeight() - 24) / 5); } // 24/12 : 5 roles dans la fenetre du bas, plus basse
+    int hPuce() const { return etroit() ? 26 : juce::jmin (26, pasLigne() - 6); }
+    juce::Rectangle<int> puceRang (int i, int k) const
+    {
+        return etroit() ? juce::Rectangle<int> { getWidth() - 8 - (5 - k) * 32 + 4, ligne (i).getY() + 3, 28, 26 } : juce::Rectangle<int> { 150 + k * 32, ligne (i).getCentreY() - hPuce() / 2, 28, hPuce() };
+    }
     juce::Rectangle<int> puceRelation (int i, int k) const;
     PluginProcessor& processor;
     std::array<juce::ComboBox, 5> avec, fins;
@@ -640,6 +664,7 @@ public:
     void ouvrir (uint32_t cibles, const juce::String& titre);
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseDoubleClick (const juce::MouseEvent&) override; // 24/12 : double-clic sur une carte = la poser et fermer
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override { repaint(); }
     juce::String getTooltip() override;
@@ -696,7 +721,7 @@ private:
     void choisirValeur (const char* id, int valeur);
     juce::Rectangle<int> caseMesure (int i) const;
     juce::String getTooltip() override;
-    juce::Rectangle<int> croixMesure (int i) const { return caseMesure (i).withSize (14, 14).translated (38, 11); } // 0.16 : couper la mesure
+    juce::Rectangle<int> croixMesure (int i) const { return caseMesure (i).withSize (14, 14).translated (46, 9); } // 0.16 : couper la mesure
     void majBoutons();
     void montrerOnglet (int onglet);
 
@@ -723,7 +748,9 @@ private:
     Voyants voyants { grille };
 
     Echelle dose, intensite, dropIntensite; // 0.16 : dose et intensite visee passent en curseurs (RND facon CCB) ; Echelle reste pour le drop
-    Bouton muterBouton; // 0.16 : « RND », quantifie a la mesure
+    Bouton muterBouton; // 0.16 : « RND », quantifie a la mesure ; 24/12 : « Varier »
+    Bouton developperB, contrasterB, depouillerB; // 24/12 : les gestes communs
+    void geste (int g);
     Curseur amountC, intensiteC;
     std::unique_ptr<SliderAttachment> amountAtt, intensiteAtt;
     std::array<Bouton, 3> regenParties; // 0.13 ; 0.16 : retires (des par groupe dans la grille)
@@ -732,7 +759,7 @@ private:
     void executerRnd (int groupe);
     Curseur swingC, humainC; // 0.16 : dans le bloc Memoires (gardes par chaque memoire)
     std::unique_ptr<SliderAttachment> swingAtt, humainAtt;
-    std::array<Bouton, 3> bascules;
+    std::array<Bouton, 4> bascules;
     std::array<PointInfo, 7> infos; // sequence, regeneration, memoires, gestes, grille, courbes, jeu (0.16)
     // 0.12 : Drop et Freeze (panneau Regeneration), arc qui finit en drop
     droz::ui::BoutonDrop dropB { "Drop" }; // 0.16 : bouton anime commun (Cosmogony, Drum Sequencer)
@@ -807,7 +834,32 @@ private:
     juce::Rectangle<int> zoneMemoires = zoneOnglet, zoneGestes = zoneOnglet;
     int barreY = 258;
     void placerZones();
-    juce::Rectangle<int> enTeteCompo() const { return { 16, 82, 260, 14 }; }
+    juce::Rectangle<int> enTeteCompo() const { return { 16, 112, 260, 14 }; }
+    // 24/12 (Zomban) : une fenetre en bas et une a droite ; chacune montre la page choisie (Jeu, Structure,
+    // Interactions, Courbes, Memoires, Avance) et se replie. Disposition gardee dans l'etat du plugin.
+    droz::ui::Disposition dispo;
+    droz::ui::EnteteOnglets enteteBas { false }, enteteDroite { true };
+    int gaucheW = 1076;
+    juce::Rectangle<int> zoneDroite, zonePageDroite;
+    bool pageVisible (int k) const { return (dispo.bas == k && ! dispo.basReplie) || (dispo.droite == k && ! dispo.droiteReplie); }
+    void appliquerDisposition();
+    void placerPage (int k, juce::Rectangle<int> r);
+    juce::Rectangle<int> zoneLettre (int i) const { return caseMesure (i).withWidth (42); } // clic : A <-> B
+    juce::Rectangle<int> enTeteEdition() const { return { 16, barreY, 70, 16 }; }       // replier la barre d'edition
+    juce::Rectangle<int> zoneMiniArc;
+    Bouton reinitB; // 24/12 : remettre les roles, swing, placement, styles par role selon le style
+    // 24/12 (Zomban) : un clic hors d'une fenetre ouverte (bibliotheque, reglages, export, dosage) la ferme
+    struct FermeurDehors final : public juce::MouseListener
+    {
+        explicit FermeurDehors (Contenu& c) : contenu (c) {}
+        void mouseDown (const juce::MouseEvent& e) override { contenu.fermerDehors (e); }
+        Contenu& contenu;
+    };
+    FermeurDehors fermeur { *this };
+    static constexpr int hauteurBas = 172; // 24/12 : la grille d'abord, la fenetre du bas plus basse
+    bool choixVientDOuvrir = false;
+    void fermerDehors (const juce::MouseEvent& e);
+    void menuReinitialiser();
     int versionIdeesVue = 0;
     int compteur = 0;
 

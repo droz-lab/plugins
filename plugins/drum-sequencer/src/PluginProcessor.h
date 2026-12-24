@@ -218,7 +218,7 @@ public:
     void reglerRole (int v, int role);
     int claveModele() const noexcept { return editionsUI.claveModele; }
     int claveDuStyle() const;
-    void reglerClaveModele (int m);
+    void reglerClaveModele (int m, bool annulable = true);
     int claveDose() const noexcept { return editionsUI.claveDose == 0 ? 50 : editionsUI.claveDose - 1; }
     void reglerClaveDose (int pourcent);
     int swingGroupe (int g) const noexcept { return g >= 0 && g < 4 && editionsUI.swingGroupe[g] != 0 ? editionsUI.swingGroupe[g] - 1 : 0; } // 0 = suit le general
@@ -379,8 +379,8 @@ public:
     // 0.15 : ce que la main touche part vers le looper de Cosmogony, ce qu'il rejoue revient ici (apres l'APVTS)
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumSequencer, "Drum Sequencer" };
 
-    static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
-    std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
+    static constexpr int baseWidth = 1460, baseHeight = 950; // 0.12 : grille plus grande ; 24/12 : fenetre de droite
+    std::atomic<int> editorWidth { baseWidth }, editorHeight { 950 };
     std::atomic<int> sortieModsFills { 0 };      // 0.16 : pitch / decay / Haas des fills : 0 Boson, 1 MIDI (CC 72 decay, CC 76 Haas), 2 aucune
     std::atomic<bool> suitCosmogony { true };     // 0.13 : le Drop se cale sur celui de Cosmogony (garde dans l'etat)
     std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
@@ -399,6 +399,9 @@ public:
     std::atomic<int> groupeEntreCosmo { -1 };      // 0.19 : groupe vise par le mode Entrer de Cosmogony (0 K+S, 1 hats, 2 percus), -1 aucun
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> compoRepliee { false }; // 0.23 : bandeau Compo Groove replie (garde dans l'etat)
+    // 24/12 : fenetres du bas et de droite (droz::ui::Disposition, texte court) et barre d'edition repliee, gardees dans l'etat
+    std::atomic<int> dispositionUI { -1 }; // bas | droite << 4 | basReplie << 8 | droiteReplie << 9 ; -1 = par defaut
+    std::atomic<bool> editionRepliee { false };
     std::atomic<int> carteNotes { 0 }; // 0.24 : carte de notes (dds::Carte : GM, Addictive Drums 2), gardee dans l'etat
     uint32_t carteVue = 0;
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
@@ -416,6 +419,10 @@ public:
     std::atomic<int> banqueVue { 0 }; // banque affichee : les notes MIDI 36-51 rappellent ses 16 memoires
     /** Drop : arme une montee (a la mesure suivante, ou finissant avec l'arc s'il tourne) ; pendant une montee, l'annule. */
     void demanderDrop() noexcept { dropDemande.store (true); }
+    /** 24/12 (gestes communs) : 1 Developper, 2 Contraster, 3 Depouiller. Fil de l'interface. */
+    void geste (int g);
+    int quantifCosmo = 0; // 24/12 : fil audio, Etat::quantif de Cosmogony (0 = pas dit)
+    std::atomic<int> commandeGeste { 0 }; // 24/12 : 1-3 gestes, 4 Garder, 5 Avant (notes 58-62, depuis le fil audio)
     std::atomic<int> dropPhase { 0 }; // 0.16 : 0 rien, 1 montee, 2 respiration, 3 impact, 4 arme (pour le bouton anime)
     /** Vie : applique le curseur Vie et ses details aux reglages et aux calques (interface et audio). */
     static void appliquerVie (double vie, double vieFills, double vieCourbes, dds::Reglages& r, dds::Calques& cq, double& evolution) noexcept;
@@ -464,6 +471,8 @@ private:
     std::vector<dds::Instantane> annulations, retablissements;
     std::vector<std::unique_ptr<dds::Instantane>> idees;
     void noterIdee();
+    void synchroClave();
+    std::atomic<int> claveParamVu { -1 }; // -1 : relire (apres un etat charge, les editions font foi)
     std::array<Memoire, nbMemoires> memoires {};
 
     // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
@@ -548,6 +557,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
             if (p != nullptr)
             {
                 p->synchroniser();
+                p->synchroClave();
                 if (juce::Time::getMillisecondCounter() - p->pisteAnnonceeMs > 5000)
                     p->annoncerPiste();
                 if (juce::Time::getMillisecondCounter() - p->inscritMs > 1000)
