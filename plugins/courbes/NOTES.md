@@ -321,4 +321,5 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   « Interactions ». Une seule page du bas ouverte à la fois (Alt + clic pour tout ouvrir retiré). Notes de commande : `commandeNote` (fil
   audio) relève, `demandesDuFilAudio` (minuteur) fait Varier et Garder. Diagnostic.cpp/.h retirés (le plantage est trouvé depuis la 0.14.5).
   tests/evolution.cpp : partie « fichiers d'ensembles » retirée (ces fonctions n'existent plus depuis la 0.13, le test ne compilait plus).
-  Reste : tests/orbiter.cpp a 2 échecs (grille d'Orbiter, drop d'Orbiter), les mêmes sur main avant cette version, à chercher.
+  Les 2 échecs de tests/orbiter.cpp (grille d'Orbiter, drop d'Orbiter) venaient du test, pas du plugin (25/12) : il n'allumait pas
+  « Suivre Orbiter », éteint par défaut depuis la 0.14.2. Test corrigé, tout passe ; le code du plugin n'a pas changé.
