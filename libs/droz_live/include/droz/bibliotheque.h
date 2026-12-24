@@ -302,9 +302,15 @@ struct Rythme
 std::string ecrireRythme (const Rythme& r);
 bool lireRythme (const std::string& contenu, Rythme& r);
 
-/** Harmonie : grille en degres (memes champs que boson::Accord). */
-std::string ecrireHarmonie (const std::vector<boson::Accord>& grille);
+/** Harmonie : grille en degres (memes champs que boson::Accord). Dans le fichier, les durees sont en doubles croches
+    (16 par mesure). parMesure = l'unite des durees de l'appelant : 16, ou 48 pour Cosmogony (triolets) ; la ligne
+    « ticks= » garde alors aussi la duree exacte. */
+std::string ecrireHarmonie (const std::vector<boson::Accord>& grille, int parMesure = 16);
+/** Le contenu seul (durees en doubles croches). Pour un preset de la bibliotheque, prendre lireHarmoniePreset. */
 bool lireHarmonie (const std::string& contenu, std::vector<boson::Accord>& grille);
+/** La grille d'un preset, durees dans l'unite demandee. Lit aussi les grilles rangees par Cosmogony jusqu'a la 0.8,
+    qui ecrivait ses ticks (48 par mesure) a la place des doubles croches. */
+bool lireHarmoniePreset (const Preset& p, std::vector<boson::Accord>& grille, int parMesure = 16);
 
 /** Harmonie dans laquelle une phrase a ete ecrite (ou sera jouee) : tonique, gamme (masque 12 notes, bit 0 = tonique)
     et grille en degres (vide = l'accord de tonique). */

@@ -19,6 +19,9 @@ Les preferences du poste (sorties, canaux, taille de fenetre) ne sont pas des pr
 - Un fichier texte par preset (`.droz`) : en-tete `cle=valeur`, ligne `---`, contenu. Dossier : `Documents/Droz/Bibliotheque/<Type>/<Sous-categorie>/`.
 - Contenus neutres (`droz-courbe-1`, `droz-rythme-1`, `droz-harmonie-1`, `droz-phrase-1`, `droz-fiche-son-1`) : lisibles par tous
   les plugins. La forme propre d'un plugin voyage a cote, en extension (`x.<plugin>=...`), ignoree par les autres.
+- `droz-harmonie-1` : la ligne `pas=` a ses durees en doubles croches (16 par mesure), pour tous. Cosmogony y ajoute `ticks=`
+  (durees exactes, 48 par mesure, triolets compris). Lire une grille de la bibliotheque avec `lireHarmoniePreset`, qui
+  convertit aussi les grilles de Cosmogony 0.8 et avant (ticks ecrits a la place des doubles croches).
 - Une memoire (scene) pointe vers des presets (`Ref`, ecrite `@<id>`), elle ne les recopie pas. Les presets cites sont copies
   dans `<live>/Bibliotheque/` (Emporter) : le dossier de live marche seul sur une cle USB.
 - Cadenas R M S : un chargement ou une memoire ne touche pas a un type verrouille.
