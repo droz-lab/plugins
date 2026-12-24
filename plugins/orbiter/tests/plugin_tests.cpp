@@ -1266,15 +1266,14 @@ int main()
     {
         auto pa = std::make_unique<PluginProcessor>();
         auto& a = *pa;
-        regler (a, "role", 1.0f);
-        a.mappeur.declarerGrands ({ { "style", droz::boson::Grand::style }, { "role", droz::boson::Grand::role },
-                                    { "jeu", droz::boson::Grand::jeu }, { "vie", droz::boson::Grand::vie },
-                                    { "clave", droz::boson::Grand::clave } }); // republie avec le role pose
+        regler (a, "role", 3.0f);
+        a.mappeur.nommer ("Piste test"); // republie, avec le role pose (declare par le constructeur)
         droz::boson::LienFacade lien;
         auto f = std::make_unique<droz::boson::Facade>();
         const bool lu = lien.partage() && lien.lireInstance (a.mappeur.instance(), *f, (uint64_t) juce::Time::getMillisecondCounter());
         const auto* r = lu ? f->trouver (droz::boson::Grand::role) : nullptr;
-        verifier (lu && f->nbGrands == 5 && r != nullptr && r->nbChoix == 12 && juce::String::fromUTF8 (r->texte) == "Basse",
+        verifier (lu && f->nbGrands == 5 && r != nullptr && r->nbChoix == 12 && juce::String::fromUTF8 (r->texte) == "Pad"
+                      && juce::String::fromUTF8 (f->nom) == "Piste test",
                   "facade : style, role, jeu, vie et clave publies pour Cosmogony");
     }
 
