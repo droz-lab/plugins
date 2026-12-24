@@ -135,6 +135,8 @@ public:
 
     // --- Des : un par groupe (Rythme, Hauteurs, Timbre, Vie, Tout), petite ou grande dose ---
     enum class Groupe : int { rythme = 0, hauteurs, timbre, vie, tout };
+    /** 0.16 (comme les gestes de Cosmogony) : 1 Developper, 2 Contraster, 3 Depouiller. Fil de l'interface. */
+    void gesteDeveloppement (int geste);
     void lancerDe (Groupe, bool grand) noexcept;   // depuis l'interface ou une note (56-60), fait par l'atelier
 
     // --- Bibliotheque de presets commune (docs/BIBLIOTHEQUE.md), voir Presets.cpp ---
@@ -377,6 +379,7 @@ private:
     std::atomic<float>* pOctave = nullptr;
     std::atomic<float>* pEnergieSource = nullptr;
     std::atomic<float>* pEnergieFixe = nullptr;
+    std::atomic<float>* pEnergieDecalage = nullptr;
     std::atomic<float>* pStyle = nullptr;
     std::atomic<float>* pQuantif = nullptr;
     std::atomic<float>* pFreeze = nullptr;

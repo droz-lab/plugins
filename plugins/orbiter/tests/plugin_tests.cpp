@@ -1361,6 +1361,21 @@ int main()
         verifier (fort, "force : 200 % joue plus fort sans depasser 127");
     }
 
+    // 0.16 Gestes de Cosmogony : Developper monte l'energie decalee, Depouiller la baisse, Contraster change de jeu
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        const auto val = [&] (const char* id) { auto* p = a.apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
+        regler (a, "role", 1.0f);
+        const float jeu0 = val ("jeu");
+        a.gesteDeveloppement (1);
+        verifier (std::abs (val ("energie_decalage") - 15.0f) < 0.5f, "gestes : Developper monte l'energie de 15");
+        a.gesteDeveloppement (3);
+        verifier (std::abs (val ("energie_decalage") + 10.0f) < 0.5f, "gestes : Depouiller la baisse de 25");
+        a.gesteDeveloppement (2);
+        verifier (std::abs (val ("jeu") - jeu0) > 0.5f && std::abs (val ("energie_decalage") - 10.0f) < 0.5f, "gestes : Contraster change de jeu et retourne l'energie");
+    }
+
     // 0.12 Courbe de phrase : CC 74 ecrit avec les notes (basse : s'ouvre sur les attaques), eteinte a 0, courbe dessinee
     {
         struct Tete final : juce::AudioPlayHead

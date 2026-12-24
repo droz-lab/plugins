@@ -129,6 +129,23 @@ public:
     void paintButton (juce::Graphics&, bool survol, bool appui) override;
 };
 
+/** 0.16 (comme les voyants du DS) : « VÉL 100 », la velocite des notes posees au crayon. Glisser haut/bas ou
+    molette ; il reprend la valeur de la note qu'on touche ; double-clic = 100. */
+class VoyantVel final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    std::function<int()> lire;
+    std::function<void (int)> regler;
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    int depart = 100;
+};
+
 /** Bande « Avant » : les idées passées en vignettes ; un clic y revient. */
 class BandeAvant final : public juce::Component, public juce::TooltipClient
 {

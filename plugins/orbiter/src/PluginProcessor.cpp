@@ -313,6 +313,7 @@ PluginProcessor::PluginProcessor()
     pOctave = apvts.getRawParameterValue ("octave");
     pEnergieSource = apvts.getRawParameterValue ("energie_source");
     pEnergieFixe = apvts.getRawParameterValue ("energie_fixe");
+    pEnergieDecalage = apvts.getRawParameterValue ("energie_decalage");
     pStyle = apvts.getRawParameterValue ("style");
     pQuantif = apvts.getRawParameterValue ("quantif");
     pFreeze = apvts.getRawParameterValue ("freeze");
@@ -546,6 +547,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                          juce::NormalisableRange<float> (25.0f, 200.0f, 1.0f), 100.0f,
                                                          juce::AudioParameterFloatAttributes().withLabel ("%")));
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "cc_b", 1 }, "CC longueur", 0, 127, 72));
+    // 0.16 (Zomban 24/12 : « tous les modes comme dans Cosmogony ») : Developper / Depouiller poussent l'energie suivie
+    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "energie_decalage", 1 }, juce::String::fromUTF8 ("Énergie décalée"),
+                                                         juce::NormalisableRange<float> (-50.0f, 50.0f, 1.0f), 0.0f,
+                                                         juce::AudioParameterFloatAttributes().withLabel ("%")));
     // 0.4 : detail de Vie (chaque dose est multipliee par le potard Vie)
     pourcent ("vie_silences", "Vie silences", 50.0f);
     pourcent ("vie_ornements", "Vie ornements", 30.0f);
@@ -962,6 +967,53 @@ void PluginProcessor::jouerPhrase (int position, double positionNoires) noexcept
 void PluginProcessor::lancerDe (Groupe g, bool grand) noexcept
 {
     desDemandes.fetch_or ((1u << (int) g) | (grand ? 0x100u : 0u));
+}
+
+void PluginProcessor::gesteDeveloppement (int geste)
+{
+    const auto valeur = [this] (const char* id) {
+        auto* p = apvts.getParameter (id);
+        return p != nullptr ? p->convertFrom0to1 (p->getValue()) : 0.0f;
+    };
+    const auto regler = [this] (const char* id, float v) {
+        if (auto* p = apvts.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (p->getNormalisableRange().snapToLegalValue (v)));
+            p->endChangeGesture();
+        }
+    };
+    const auto decaler = [&] (const char* id, float d) { regler (id, valeur (id) + d); };
+    droz::courbes::Hasard h ((uint32_t) (graine.load() ^ (graine.load() >> 32)) + 104729u * ++compteurDes);
+    const auto role = (gen::Role) juce::jlimit (0, gen::nbRoles - 1, (int) pRole->load());
+    switch (geste)
+    {
+        case 1: // Developper : un cran plus haut, et l'idee evolue
+            decaler ("energie_decalage", 15.0f);
+            decaler ("vie", 10.0f);
+            decaler ("mel_ornements", 10.0f);
+            demander (Geste::muter);
+            break;
+        case 2: // Contraster : un autre jeu du role, l'autre registre, l'energie de l'autre cote
+        {
+            const int n = (int) gen::jeux (role).size();
+            const int actuel = juce::roundToInt (valeur ("jeu"));
+            if (n > 1)
+                regler ("jeu", (float) ((actuel + 1 + (int) (h.suivant() * (float) (n - 1))) % n));
+            const float oct = valeur ("octave");
+            regler ("octave", std::abs (oct) > 0.5f ? 0.0f : (h.suivant() < 0.5f ? -1.0f : 1.0f));
+            const float d = valeur ("energie_decalage");
+            regler ("energie_decalage", std::abs (d) < 5.0f ? (h.suivant() < 0.5f ? -20.0f : 20.0f) : -d);
+            break;
+        }
+        case 3: // Depouiller : l'essentiel seulement (moins d'energie, plus de silences, moins de vie)
+            decaler ("energie_decalage", -25.0f);
+            decaler ("vie", -15.0f);
+            decaler ("vie_silences", 25.0f);
+            demander (Geste::muter);
+            break;
+        default: break;
+    }
 }
 
 void PluginProcessor::appliquerDes (uint32_t demandes)
@@ -1385,6 +1437,7 @@ void PluginProcessor::travailler()
         energie = etat.energieBus[(size_t) juce::jlimit (0, droz::boson::nbBus - 1, bus)];
     else if (relie && source == 1)
         energie = etat.energie;
+    energie = juce::jlimit (0.0f, 1.0f, energie + pEnergieDecalage->load() / 100.0f); // 0.16 : Developper, Depouiller
     const auto drop = relie ? etat.drop : droz::boson::PhaseDrop::aucun;
     // 0.5 : ce que le Biocycles de la piste suit
     energieLien = energie;

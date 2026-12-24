@@ -1129,8 +1129,54 @@ void BoutonOutil::paintButton (juce::Graphics& g, bool survol, bool appui)
         case 5: // copier : deux feuilles
             g.strokePath (juce::Drawable::parseSVGPath ("M9 8h9.5a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 19V9.5A1.5 1.5 0 0 1 9 8zM4 15.5V5a1.5 1.5 0 0 1 1.5-1.5H15"), trait, place);
             break;
+        case 7: // velocite : trois barres de hauteurs differentes, comme les notes de la grille
+            g.fillRoundedRectangle (juce::Rectangle<float> (5.0f, 13.0f, 3.2f, 7.0f).transformedBy (place), 1.0f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (10.4f, 6.0f, 3.2f, 14.0f).transformedBy (place), 1.0f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (15.8f, 10.0f, 3.2f, 10.0f).transformedBy (place), 1.0f);
+            break;
         default: // coller : la planchette et sa feuille
             g.strokePath (juce::Drawable::parseSVGPath ("M8.5 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5h-2M9 3.5h6v3H9zM8.5 11.5h7M8.5 15.5h5"), trait, place);
             break;
     }
+}
+
+void VoyantVel::paint (juce::Graphics& g)
+{
+    const int v = lire ? lire() : 100;
+    auto z = getLocalBounds().toFloat();
+    g.setFont (droz::ui::caps (10.5f));
+    g.setColour (isMouseOverOrDragging() ? c::text : c::dim);
+    const auto mot = fr ("VÉL");
+    const float lm = (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), mot) + 8.0f;
+    g.drawText (mot, z.removeFromLeft (lm), juce::Justification::centredLeft);
+    // la valeur, et sa barre comme les notes de la grille
+    auto barre = z.removeFromRight (8.0f).reduced (1.0f, 4.0f);
+    g.setColour (c::line);
+    g.fillRoundedRectangle (barre, 1.0f);
+    g.setColour (c::text);
+    g.fillRoundedRectangle (barre.withTop (barre.getBottom() - barre.getHeight() * (float) v / 127.0f), 1.0f);
+    g.drawText (juce::String (v), z.withTrimmedRight (4.0f), juce::Justification::centredRight);
+}
+
+void VoyantVel::mouseDown (const juce::MouseEvent&) { depart = lire ? lire() : 100; }
+
+void VoyantVel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (regler)
+        regler (juce::jlimit (1, 127, depart - juce::roundToInt ((float) e.getDistanceFromDragStartY() * (e.mods.isShiftDown() ? 0.2f : 0.8f))));
+    repaint();
+}
+
+void VoyantVel::mouseDoubleClick (const juce::MouseEvent&)
+{
+    if (regler)
+        regler (100);
+    repaint();
+}
+
+void VoyantVel::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    if (regler && lire)
+        regler (juce::jlimit (1, 127, lire() + (w.deltaY > 0 ? 5 : -5)));
+    repaint();
 }

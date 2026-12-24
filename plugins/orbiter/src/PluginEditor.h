@@ -84,7 +84,10 @@ public:
     std::function<uint32_t()> nouvelOrdre; // ordre commun avec l'historique des reglages (Ctrl+Z)
     uint32_t dernierOrdre() const { return annulations.empty() ? 0u : annulations.back().ordre; }
     bool annulerEdition();
-    enum class Outil { selection, crayon, gomme };
+    enum class Outil { selection, crayon, gomme, velocite };
+    /** 0.16 (comme le DS) : la velocite des notes posees au crayon ; elle reprend celle de la note qu'on touche. */
+    int velNouvelle = 100;
+    std::function<void()> surVelocite;
     Outil outil = Outil::crayon;
     std::function<void()> surOutil; // l'editeur suit l'outil (ses boutons)
     /** Raccourcis de la grille : Ctrl+C / Ctrl+V (la mesure sous la souris, entre Orbiter aussi), Ctrl+A, Suppr. */
@@ -258,7 +261,7 @@ public:
     /** 0.14 : ouvre le selecteur d'idees (jeu, -1 tous ; -2 le ferme). */
     void ouvrirIdees (int jeu) { if (jeu == -2) choixIdees.fermer(); else choixIdees.ouvrir (jeu); }
 private:
-    BoutonForce force { processor };     // 0.14 force de toutes les notes
+    // 0.16 : la velocite generale (force_globale, 0.14) passe dans le tiroir Avance ; la barre a le voyant VEL
     ChoixIdees choixIdees { processor }; // 0.14 selecteur d'idees (pose au-dessus de tout)
     droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" };
     juce::ComboBox cibleVarier;
@@ -268,7 +271,10 @@ private:
     std::array<juce::Rectangle<int>, 3> zonesVie;
     Tiroir tiroirAvance { juce::String::fromUTF8 ("Avancé") };
     std::vector<std::unique_ptr<Cellule>> cellulesAvance;
-    std::array<BoutonOutil, 3> outils; // Selection, Crayon, Gomme (0.16 : dessines, dans la grille)
+    std::array<BoutonOutil, 4> outils; // Selection, Crayon, Gomme, Velocite (0.16 : dessines, dans la grille)
+    VoyantVel voyantVel;               // 0.16 : la velocite des notes posees, comme les voyants du DS
+    juce::TextButton developper { juce::String::fromUTF8 ("Développer ↗") }, contraster { juce::String::fromUTF8 ("Contraster ⇄") },
+                     depouiller { juce::String::fromUTF8 ("Dépouiller ↘") }; // 0.16 : les gestes de Cosmogony
     std::array<BoutonOutil, 4> actionsGrille; // 0.16 : Annuler, Retablir, Copier, Coller la mesure
     juce::Rectangle<int> zoneGrille, barreEdition; // 0.16 : la grille et sa barre d'edition, dans un meme cadre
     void majOutils();
