@@ -157,6 +157,8 @@ PluginEditor::~PluginEditor()
 
 void PluginEditor::ouvrirAide()
 {
+    if (bulleAide != nullptr)
+        return;
     auto texte = std::make_unique<juce::Label> (juce::String(), fr (
         "OREILLE écoute un musicien et le raconte à Cosmogony. Le son passe tel quel.\n\n"
         "1. Pose une Oreille sur la piste de chaque musicien.\n"
@@ -168,6 +170,7 @@ void PluginEditor::ouvrirAide()
     texte->setColour (juce::Label::textColourId, droz::ui::colours::text);
     texte->setJustificationType (juce::Justification::topLeft);
     texte->setSize (380, 210);
+    bulleAide = texte.get();
     juce::CallOutBox::launchAsynchronously (std::move (texte), aide.getBounds(), this);
 }
 
@@ -177,7 +180,7 @@ void PluginEditor::menuReglages()
     juce::Component::SafePointer<PluginEditor> moi (this);
     for (const int p : { 75, 100, 125, 150, 200 })
         taille.addItem (juce::String (p) + " %", true, std::abs (getWidth() - 560 * p / 100) < 4, [moi, p]
-                        { if (moi != nullptr) moi->setSize (560 * p / 100, 380 * p / 100); });
+                        { if (moi != nullptr) moi->setSize (560 * p / 100, juce::jmax (300, 380 * p / 100)); });
     m.addSubMenu (fr ("Taille de la fenêtre"), taille);
     m.setLookAndFeel (&look);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&engrenage));

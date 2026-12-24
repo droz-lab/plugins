@@ -45,6 +45,7 @@ private:
     // 0.3 : comme les autres plugins de la serie du live, « ? » puis l'engrenage en haut a droite.
     droz::ui::BoutonIcone aide { droz::ui::BoutonIcone::Icone::aide }, engrenage { droz::ui::BoutonIcone::Icone::engrenage };
     droz::ui::PointInfo info;
+    juce::Component::SafePointer<juce::Component> bulleAide; // une seule bulle a la fois
     droz::ui::Knob seuil { juce::String::fromUTF8 ("Seuil"),
                            juce::String::fromUTF8 ("Seuil de silence : en dessous, le musicien est vu comme silencieux (pas de note, pas "
                                                    "d'attaque). Le son n'est jamais touché. Double-clic : -50 dB."), " dB" };
