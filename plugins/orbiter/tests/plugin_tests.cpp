@@ -9,6 +9,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 
 namespace
 {
@@ -529,6 +530,20 @@ int main()
                 a.composerMaintenant();
             std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
             ed->setSize (1080, 860);
+            if (page == 0) // 0.14 : le selecteur d'idees ouvert, puis la page Jeu seule
+            {
+                regler (a, "force_globale", 80.0f);
+                auto* pe = dynamic_cast<PluginEditor*> (ed.get());
+                pe->ouvrirIdees ((int) a.apvts.getRawParameterValue ("jeu")->load());
+                for (int k = 0; k < 8; ++k)
+                    a.composerMaintenant();
+                const auto im = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+                juce::File fi (juce::String (dossier) + "/orbiter-idees.png");
+                fi.deleteFile();
+                juce::FileOutputStream oi (fi);
+                juce::PNGImageFormat().writeImageToStream (im, oi);
+                pe->ouvrirIdees (-2);
+            }
             const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
             juce::File f (juce::String (dossier) + "/orbiter-" + nomsPages[page] + ".png");
             f.deleteFile();
@@ -540,6 +555,28 @@ int main()
 
     if (const char* dossier = std::getenv ("ORBITER_CAPTURES"))
     {
+        // 0.16 : fenetres bas et droite (page de droite etroite), et repliees
+        struct Dispo16 { const char* nom; int code; };
+        static const Dispo16 dispos[] = { { "16-droite-jeu", 2 | (0 << 4) }, { "16-droite-interactions", 3 | (4 << 4) },
+                                          { "16-droite-courbes", 0 | (3 << 4) }, { "16-replie", 0 | (2 << 4) | 256 | 512 } };
+        for (const auto& dsp : dispos)
+        {
+            auto tas_a = std::make_unique<PluginProcessor>();
+            auto& a = *tas_a;
+            a.prepareToPlay (48000.0, 512);
+            a.disposition = dsp.code;
+            for (int k = 0; k < 12; ++k)
+                a.composerMaintenant();
+            std::unique_ptr<juce::AudioProcessorEditor> ed (a.createEditor());
+            ed->setSize (1080, 860);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+            juce::File f (juce::String (dossier) + "/orbiter-" + dsp.nom + ".png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (img, out);
+            verifier (a.disposition.load() == dsp.code, "fenetres : la disposition est gardee");
+        }
+
         // 0.4 : roles, piano roll chromatique, tiroirs Vie et Grille
         struct Vue04 { const char* nom; int role; bool chromatique; int tiroir; bool autonome; };
         static const Vue04 vues[] = { { "lead-gamme", 6, false, 0, false }, { "basse-chromatique", 1, true, 0, false },
@@ -1195,6 +1232,191 @@ int main()
         attaques ("orb1", 1.0f, (uint16_t) 0x1111, 3, sur1, hors1);
         std::printf ("     interactions : suit l'Orbiter A %d/%d\n", sur1, hors1);
         verifier (sur1 > 0 && hors1 < hors0, "interactions : suit un autre Orbiter (moins de notes hors de ses attaques)");
+    }
+
+    // 0.14 Selecteur d'idees : 12 cartes du role, d'un jeu ou de tous ; poser une carte = son jeu et sa graine
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        a.prepareToPlay (48000.0, 512);
+        regler (a, "role", 1.0f);
+        a.composerMaintenant();
+        a.demanderCartes (2, 0);
+        for (int k = 0; k < 8; ++k)
+            a.composerMaintenant();
+        int pretes = 0, avecNotes = 0, duJeu = 0;
+        std::set<uint64_t> graines, dessins;
+        PluginProcessor::Carte c3;
+        for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+        {
+            PluginProcessor::Carte c;
+            if (! a.lireCarte (k, c))
+                continue;
+            ++pretes;
+            avecNotes += c.apercu.nb > 0 ? 1 : 0;
+            duJeu += c.jeu == 2 ? 1 : 0;
+            graines.insert (c.graine);
+            uint64_t h = 1469598103934665603ull;
+            for (int n = 0; n < c.apercu.nb; ++n)
+                h = (h ^ (uint64_t) std::lround (c.apercu.y[(size_t) n] * 1000.0f + c.apercu.x[(size_t) n] * 100000.0f)) * 1099511628211ull;
+            dessins.insert (h);
+            if (k == 3)
+                c3 = c;
+        }
+        verifier (pretes == 12 && avecNotes == 12 && duJeu == 12 && graines.size() == 12, "idees : 12 cartes du jeu choisi, toutes differentes");
+        std::printf ("     idees : %d dessins differents sur 12\n", (int) dessins.size());
+        verifier (dessins.size() >= 6, "idees : les cartes montrent des idees differentes");
+        a.demanderCartes (-1, 0);
+        for (int k = 0; k < 8; ++k)
+            a.composerMaintenant();
+        std::set<int> jeux;
+        for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+            if (PluginProcessor::Carte c; a.lireCarte (k, c))
+                jeux.insert (c.jeu);
+        verifier (jeux.size() > 4, "idees : tous les jeux melanges");
+        a.choisirCarte (c3.jeu, c3.graine, c3.mutation);
+        a.composerMaintenant();
+        const auto txt = juce::String (a.presetPhrase());
+        verifier ((int) a.apvts.getRawParameterValue ("jeu")->load() == c3.jeu
+                      && txt.contains ("graine=" + juce::String::toHexString ((juce::int64) c3.graine))
+                      && txt.contains ("mutation=" + juce::String ((int) c3.mutation)),
+                  "idees : poser une carte prend son jeu et sa graine");
+        verifier (a.nbIdeesPassees() >= 1, "idees : l'idee d'avant part dans Avant");
+    }
+
+    // 0.15 Facade : les grands reglages publies pour Cosmogony (style, role, jeu, vie, clave)
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        regler (a, "role", 3.0f);
+        a.mappeur.nommer ("Piste test"); // republie, avec le role pose (declare par le constructeur)
+        droz::boson::LienFacade lien;
+        auto f = std::make_unique<droz::boson::Facade>();
+        const bool lu = lien.partage() && lien.lireInstance (a.mappeur.instance(), *f, (uint64_t) juce::Time::getMillisecondCounter());
+        const auto* r = lu ? f->trouver (droz::boson::Grand::role) : nullptr;
+        verifier (lu && f->nbGrands == 5 && r != nullptr && r->nbChoix == 12 && juce::String::fromUTF8 (r->texte) == "Pad"
+                      && juce::String::fromUTF8 (f->nom) == "Piste test",
+                  "facade : style, role, jeu, vie et clave publies pour Cosmogony");
+    }
+
+    // 0.16 Fenetres bas et droite : la disposition est gardee dans le projet
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        pa->disposition = 3 | (4 << 4) | 512;
+        juce::MemoryBlock mb;
+        pa->getStateInformation (mb);
+        auto pb = std::make_unique<PluginProcessor>();
+        pb->setStateInformation (mb.getData(), (int) mb.getSize());
+        verifier (pb->disposition.load() == (3 | (4 << 4) | 512), "fenetres : la disposition est relue");
+        auto pc = std::make_unique<PluginProcessor>();
+        verifier (pc->disposition.load() == -1, "fenetres : un projet neuf prend la disposition par defaut");
+    }
+
+    // 0.16 Homogeneisation : notes de commande de la carte commune, et un projet d'avant converti
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        const auto val = [&] (const char* id) { auto* p = a.apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
+        a.appliquerNote (54);
+        verifier (val ("freeze") > 0.5f, "commandes : la note 54 allume Freeze");
+        a.appliquerNote (54);
+        a.appliquerNote (65);
+        verifier (std::abs (val ("octave") - 1.0f) < 0.1f, "commandes : la note 65 monte d'une octave");
+        a.appliquerNote (40);
+        verifier (a.caseChoisie.load() == 4, "commandes : la note 40 choisit la memoire 5");
+        // carte commune : 59 Developper (energie +15), 53 / 63 (drop) ignorees
+        {
+            using droz::gestes::Commande;
+            verifier (droz::gestes::lireNote (59).commande == Commande::developper && droz::gestes::lireNote (61).commande == Commande::depouiller
+                          && droz::gestes::lireNote (66).commande == Commande::muter && droz::gestes::lireNote (56).numero == 1,
+                      "commandes : la carte commune (59 Developper, 61 Depouiller, 66 Muter, 56 hauteurs)");
+            const float f = val ("freeze"), o = val ("octave");
+            a.appliquerNote (53); // pas de drop local : rien ne bouge
+            a.appliquerNote (63);
+            verifier (std::abs (val ("freeze") - f) < 1.0e-6f && std::abs (val ("octave") - o) < 1.0e-6f, "commandes : 53 et 63 (drop) ignorees");
+        }
+        verifier (std::lround (val ("quantif")) == 0, "quantif : Suit Cosmogony par defaut");
+        verifier (std::lround (val ("freeze_longueur")) == 4, "freeze : 1 mesure par defaut");
+        // un etat 0.15 (version_etat 1) : quantif « Fin de grille » (2) et freeze sur 2 mesures
+        juce::MemoryBlock mb;
+        a.getStateInformation (mb);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        auto vt = juce::ValueTree::fromXml (*xml);
+        vt.setProperty ("version_etat", 1, nullptr);
+        vt.getChildWithProperty ("id", "quantif").setProperty ("value", 2, nullptr);
+        vt.getChildWithProperty ("id", "freeze_mesures").setProperty ("value", 2, nullptr);
+        vt.removeChild (vt.getChildWithProperty ("id", "freeze_longueur"), nullptr);
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*vt.createXml(), vieux);
+        auto pb = std::make_unique<PluginProcessor>();
+        pb->setStateInformation (vieux.getData(), (int) vieux.getSize());
+        const auto valB = [&] (const char* id) { auto* p = pb->apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
+        verifier (std::lround (valB ("quantif")) == 4, "etat 0.15 : Fin de grille reste Fin de grille");
+        verifier (std::lround (valB ("freeze_longueur")) == 5, "etat 0.15 : freeze 2 mesures reste 2 mesures");
+    }
+
+    // 0.14 Force de toutes les notes : 50 % divise les forces par deux, 100 % les laisse
+    {
+        struct Tete final : juce::AudioPlayHead
+        {
+            double ppq = 0.0;
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo p;
+                p.setIsPlaying (true);
+                p.setPpqPosition (ppq);
+                p.setBpm (120.0);
+                return p;
+            }
+        };
+        const auto forces = [&] (float f) {
+            Tete tete;
+            auto pa = std::make_unique<PluginProcessor>();
+            auto& a = *pa;
+            a.prepareToPlay (48000.0, 512);
+            a.setPlayHead (&tete);
+            regler (a, "role", 1.0f);
+            regler (a, "vie", 0.0f);
+            regler (a, "force_globale", f);
+            a.composerMaintenant();
+            juce::AudioBuffer<float> buf (2, 512);
+            juce::MidiBuffer midi;
+            std::vector<int> v;
+            for (int i = 0; i < 300; ++i)
+            {
+                midi.clear();
+                a.processBlock (buf, midi);
+                for (const auto m : midi)
+                    if (m.getMessage().isNoteOn())
+                        v.push_back (m.getMessage().getVelocity());
+                tete.ppq += 512.0 / 48000.0 * 2.0;
+            }
+            return v;
+        };
+        const auto v100 = forces (100.0f), v50 = forces (50.0f), v200 = forces (200.0f);
+        bool moitie = ! v100.empty() && v100.size() == v50.size();
+        for (size_t i = 0; moitie && i < v100.size(); ++i)
+            moitie = std::abs (v50[i] - (int) std::lround (v100[i] * 0.5)) <= 1;
+        bool fort = v200.size() == v100.size();
+        for (size_t i = 0; fort && i < v100.size(); ++i)
+            fort = v200[i] >= v100[i] && v200[i] <= 127;
+        verifier (moitie, "force : 50 % divise les forces par deux");
+        verifier (fort, "force : 200 % joue plus fort sans depasser 127");
+    }
+
+    // 0.16 Gestes de Cosmogony : Developper monte l'energie decalee, Depouiller la baisse, Contraster change de jeu
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        const auto val = [&] (const char* id) { auto* p = a.apvts.getParameter (id); return p->convertFrom0to1 (p->getValue()); };
+        regler (a, "role", 1.0f);
+        const float jeu0 = val ("jeu");
+        a.gesteDeveloppement (1);
+        verifier (std::abs (val ("energie_decalage") - 15.0f) < 0.5f, "gestes : Developper monte l'energie de 15");
+        a.gesteDeveloppement (3);
+        verifier (std::abs (val ("energie_decalage") + 10.0f) < 0.5f, "gestes : Depouiller la baisse de 25");
+        a.gesteDeveloppement (2);
+        verifier (std::abs (val ("jeu") - jeu0) > 0.5f && std::abs (val ("energie_decalage") - 10.0f) < 0.5f, "gestes : Contraster change de jeu et retourne l'energie");
     }
 
     // 0.12 Courbe de phrase : CC 74 ecrit avec les notes (basse : s'ouvre sur les attaques), eteinte a 0, courbe dessinee

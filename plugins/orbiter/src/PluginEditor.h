@@ -3,8 +3,10 @@
 #include "PluginProcessor.h"
 
 #include <droz/ui.h>
+#include <droz/panneaux.h>
 #include <droz/bibliotheque_ui.h>
 #include <droz/icones.h>
+#include <droz/controles.h>
 #include "Facade.h"
 
 /** Le visuel : la grille en haut (chiffrages), la partie en rouleau de piano, la tete de lecture en orange. */
@@ -83,12 +85,16 @@ public:
     std::function<uint32_t()> nouvelOrdre; // ordre commun avec l'historique des reglages (Ctrl+Z)
     uint32_t dernierOrdre() const { return annulations.empty() ? 0u : annulations.back().ordre; }
     bool annulerEdition();
-    enum class Outil { selection, crayon, gomme };
+    enum class Outil { selection, crayon, gomme, velocite };
+    /** 0.16 (comme le DS) : la velocite des notes posees au crayon ; elle reprend celle de la note qu'on touche. */
+    int velNouvelle = 100;
+    std::function<void()> surVelocite;
     Outil outil = Outil::crayon;
     std::function<void()> surOutil; // l'editeur suit l'outil (ses boutons)
     /** Raccourcis de la grille : Ctrl+C / Ctrl+V (la mesure sous la souris, entre Orbiter aussi), Ctrl+A, Suppr. */
     bool touche (const juce::KeyPress&);
     void copierMesure (int mesure);
+    int derniereMesure() const { return juce::jmax (0, mesureSurvolee); } // la mesure survolee en dernier
     void collerMesure (int mesure);
     void effacerChoix();
     void toutChoisir();
@@ -205,6 +211,31 @@ private:
     void majRole();
     void placerCellules (juce::Rectangle<int> zone, const std::vector<Cellule*>&, int colonnes);
     void montrerPage (int page);
+    // 0.16 (Zomban 24/12, comme le DS) : fenetre du bas et fenetre de droite, chacune avec sa page, repliables
+    void majPages();
+    std::vector<int> pagesDispo() const;
+    static juce::String nomPage (int);
+    static juce::String aidePage (int);
+    static int codeDispo (const droz::ui::Disposition&);
+    int pageBas() const { return sortieOuverte ? 1 : dispo.bas; }
+    int pageDroite() const { return dispo.droite; }
+    bool affichee (int p) const
+    {
+        return p == 1 ? sortieOuverte
+                      : ((p == pageBas() && ! dispo.basReplie) || (p == dispo.droite && ! dispo.droiteReplie));
+    }
+    void placerPage (int p, juce::Rectangle<int>);
+    void peindrePage (juce::Graphics&, int p, juce::Rectangle<int>);
+    droz::ui::EnteteOnglets enteteBas { false }, enteteDroite { true };
+    droz::ui::Disposition dispo;
+    bool sortieOuverte = false;
+    std::array<juce::Rectangle<int>, 5> zonesPage;
+    juce::Rectangle<int> zoneMemGauche, zoneMemDroite;
+    std::array<bool, 5> pagesTronquees {};
+    std::vector<juce::Component*> cachesParDebord;
+    std::vector<juce::Component*> composantsPage (int p);
+    static constexpr int largeurDroite = 330;
+    static constexpr int hauteurAvant = 16 + 4 + 38; // la bande « Avant » de la page Memoires
     juce::Component* ajouterMenu (juce::ComboBox&, const juce::String& aide);
 
     PluginProcessor& processor;
@@ -227,15 +258,26 @@ private:
     TuilesRoles tuiles { processor };
     GalerieJeux galerie { processor };
     BandeAvant avant { processor };
+public:
+    /** 0.14 : ouvre le selecteur d'idees (jeu, -1 tous ; -2 le ferme). */
+    void ouvrirIdees (int jeu) { if (jeu == -2) choixIdees.fermer(); else choixIdees.ouvrir (jeu); }
+private:
+    // 0.16 : la velocite generale (force_globale, 0.14) passe dans le tiroir Avance ; la barre a le voyant VEL
+    ChoixIdees choixIdees { processor }; // 0.14 selecteur d'idees (pose au-dessus de tout)
     droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" };
     juce::ComboBox cibleVarier;
     juce::TextButton boutonAvance { juce::String::fromUTF8 ("Avancé") };
-    PadXY padEnergieVie { processor, "energie_fixe", "vie", juce::String::fromUTF8 ("Énergie"), "Vie" };
-    PadXY padRegistreClave { processor, "octave", "clave", "Registre", "Clave" };
+    droz::ui::PadXY padEnergieVie, padRegistreClave; // les pads communs (droz/controles.h)
     std::array<juce::Rectangle<int>, 3> zonesVie;
     Tiroir tiroirAvance { juce::String::fromUTF8 ("Avancé") };
     std::vector<std::unique_ptr<Cellule>> cellulesAvance;
-    std::array<juce::TextButton, 3> outils; // Selection, Crayon, Gomme
+    std::array<droz::ui::BoutonIcone, 4> outils; // Selection, Crayon, Gomme, Velocite (0.16 : dessins communs, dans la grille)
+    std::vector<int> pagesEntete; // 0.16 : les pages des en-tetes, dans l'ordre (pour leurs dessins)
+    VoyantVel voyantVel;               // 0.16 : la velocite des notes posees, comme les voyants du DS
+    juce::TextButton developper { juce::String::fromUTF8 ("Développer") }, contraster { "Contraster" },
+                     depouiller { juce::String::fromUTF8 ("Dépouiller") }; // 0.16 : les gestes de Cosmogony
+    std::array<droz::ui::BoutonIcone, 4> actionsGrille; // 0.16 : Annuler, Retablir, Copier, Coller la mesure
+    juce::Rectangle<int> zoneGrille, barreEdition; // 0.16 : la grille et sa barre d'edition, dans un meme cadre
     void majOutils();
     juce::Rectangle<int> zoneQuoi, zoneAvant, zoneResumeAvance;
     std::vector<std::unique_ptr<LigneInteraction>> interactions;
@@ -251,7 +293,7 @@ private:
 
     // Page Jeu : 4 menus, 4 potards
     juce::ComboBox role, jeu, moteur, style;
-    juce::ComboBox energieSource, quantif;
+    juce::ComboBox energieSource, quantif, freezeLongueur; // 0.16 : la longueur du freeze, a cote du flocon
 
     // Reglages propres au role (affiches selon le role choisi) et tiroirs
     std::vector<std::unique_ptr<Cellule>> cellulesRole;
@@ -275,15 +317,18 @@ private:
     // Gestes
     droz::ui::BoutonIcone regenerer { droz::ui::BoutonIcone::Icone::de, juce::String::fromUTF8 ("Régénérer") };
     juce::TextButton muter { "Muter" }, revenir { "Revenir" }, garder { "Garder" };
-    droz::ui::BoutonIcone freeze { droz::ui::BoutonIcone::Icone::flocon, "Freeze" }; // 21/12 : flocon comme le Drum Sequencer
+    droz::ui::BoutonIcone freeze { droz::ui::BoutonIcone::Icone::flocon }; // 0.16 : le flocon seul (Freeze dans la bulle) // 21/12 : flocon comme le Drum Sequencer
     droz::ui::BoutonIcone reglagesB { droz::ui::BoutonIcone::Icone::engrenage }; // 21/12 : taille de la fenetre + Sortie et reglages
     void menuReglages();
+    void montrerAide();
+    droz::ui::BoutonIcone aideB { droz::ui::BoutonIcone::Icone::aide }; // « ? » : touches et notes de commande
+    droz::ui::PointInfo infoBas, infoDroite; // le « i » de chaque fenetre : l'aide de la page affichee
     bool phraseMain = false;
     juce::Rectangle<int> aideEdition, varierZone; // 0.8 : ligne d'aide de la grille, libelle « Varier »
 
     // Page Memoires : la Galaxie, ses 16 cases ; Program Change et CC de selecteur (gardes dans chaque case)
     juce::ComboBox galaxie;
-    std::array<juce::TextButton, PluginProcessor::nbCasesMemoire> cases;
+    droz::ui::GrilleMemoires grilleMem; // les 16 cases communes : memes clics que le DS, Cosmogony et Biocycles
     juce::TextButton garderIci { juce::String::fromUTF8 ("Garder ici") }, effacer { "Effacer" };
     juce::ToggleButton pc { "Program Change" }, sel { juce::String::fromUTF8 ("CC sélecteur") };
     droz::ui::Knob pcMsb { "Playlist", juce::String::fromUTF8 ("Bank MSB envoyé avant le Program Change. Analog Lab V : le numéro de la playlist. Double-clic : 0.") };
@@ -297,7 +342,7 @@ private:
 
     // Banque de 16 patterns (Motifs > Phrase) et bibliotheque de presets commune
     std::array<juce::TextButton, PluginProcessor::nbPatterns> patternsB;
-    juce::TextButton biblioB { juce::String::fromUTF8 ("Bibliothèque") };
+    droz::ui::BoutonIcone biblioB { droz::ui::BoutonIcone::Icone::bibliotheque, juce::String::fromUTF8 ("Bibliothèque") }; // 0.16 : le logo commun
     droz::ui::FenetreBibliotheque bibliotheque;
     juce::String messageBiblio;
     juce::uint32 messageBiblioDebut = 0;
@@ -308,12 +353,12 @@ private:
 
     // Page Sortie
     droz::ui::Knob canal { "Canal", juce::String::fromUTF8 ("Canal MIDI des notes jouées. Double-clic : 1.") };
-    droz::ui::Knob canalCmd { "Commandes", juce::String::fromUTF8 ("Canal MIDI des notes de commande (48 Régénérer, 49 Muter, 50 Revenir, 51 Freeze, 53 Garder, 54/55 octave). Double-clic : 16.") };
+    droz::ui::Knob canalCmd { "Commandes", juce::String::fromUTF8 ("Canal MIDI des notes de commande (carte commune Droz : 36-51 mémoires 1-16, 52 Régénérer, 54 Freeze, 58 Garder, 59 Muter, 60 Revenir, 61 Développer, 62 Contraster, 63 Dépouiller, 64/65 octave, 66-70 dés). Double-clic : 16.") };
     droz::ui::Knob bus { "Bus suivi", juce::String::fromUTF8 ("Bus de Cosmogony dont l'énergie est suivie. 0 = celui du rôle. Double-clic : 0.") };
     droz::ui::Knob freezeMesures { "Freeze", juce::String::fromUTF8 ("Longueur de la boucle figée par Freeze, en mesures. Double-clic : 1."), " mes." };
     juce::ToggleButton ecoute { juce::String::fromUTF8 ("Écoute") };
 
-    std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif;
+    std::unique_ptr<Combo> aRole, aMoteur, aStyle, aEnergieSource, aQuantif, aFreezeLongueur;
     std::unique_ptr<Slider> aClave;
     std::unique_ptr<Slider> aVie, aOctave, aEnergieFixe, aCanal, aCanalCmd, aBus, aFreezeMesures;
     std::unique_ptr<Bouton> aFreeze, aEcoute;

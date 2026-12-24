@@ -168,3 +168,57 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Correction : fenetre respirationDebut/Fin jouee dans processBlock (notes coupees, attaques sautees) ; pendant la
   respiration et la derniere mesure de montee, la table est interpretee comme a l'impact et publiee avec bord = mesureImpact.
 - Test « drop » : Cosmogony simule qui annonce l'impact 1/4 de temps en retard (echouait avant, passe maintenant).
+
+## 2026-12-24 : 0.14.0, sélecteur d'idées et force de toutes les notes (retours Zomban du 24/12)
+- Cartes calculées par l'atelier (calculerCartes, 4 par tour) : graine = hacher(0xC4A7 + 7919 i + 131 jeu), mutation
+  0 pour la première carte puis 1 + i % 3 (markov comme Muter, monophonique seulement ; sans mutation, les cartes d'un
+  jeu comme Croches se ressemblaient toutes). Lues par l'interface sous verrouApercus.
+- choisirCarte : le paramètre `jeu` posé depuis l'interface, graine et mutation par l'atelier (pousserHistorique).
+- Mes phrases : aperçu fait depuis les notes neutres du preset (pas besoin du compositeur), chargé par orbiter_presets::charger.
+- Force : forceSortie() appliquée à l'attaque (sortie, écoute, noteJouee Boson) et à l'affichage de la grille. Les forces
+  écrites (édition, mémoires, presets) ne changent pas.
+- Reste des retours du 24/12 : panneaux droite/bas repliables avec onglets au choix (pièce commune `droz/panneaux.h`,
+  PR 332 du fil DS) ; lien des grands paramètres avec Cosmogony (fil Cosmogony).
+- Relecture par un second agent : corrigés le double geste du double-clic sur FORCE, la carte posée deux fois au
+  double-clic, l'ordre graine puis jeu dans choisirCarte, les cartes d'une demande passée (champ version). Laissé :
+  « Avant » ne garde que graine et mutation (pas le jeu), comme avant la 0.14.
+
+## 2026-12-24 : 0.15.0, façade pour Cosmogony (PR commune 333 du fil Cosmogony)
+- mappeur.declarerGrands dans le constructeur (style, role, jeu, vie, clave), mappeur.nommer dans updateTrackProperties.
+  Le Mappeur publie (toutes les 250 ms) et applique les lignes Reglages tout seul. Test : 5 grands, rôle lu « Basse ».
+
+## 2026-12-24 : 0.16.0, fenêtres bas et droite (droz/panneaux.h, PR commune 332)
+- majPages() : Disposition (ids de page 0, 2, 3, 4 ; Sortie = 1 hors onglets, sortieOuverte), en-têtes, visibilité
+  (affichee(p)), puis resized. resized : bas pleine largeur d'abord, puis la colonne de droite, puis Décider et la grille.
+  placerPage / peindrePage par page ; etroit = largeur < 600.
+- Débordement : composantsPage(p) ; ce qui dépasse est caché (cachesParDebord, rendus visibles au resized suivant),
+  pagesTronquees affiche le mot d'aide. Piège : le premier resized arrive avant setSize (fenêtre minuscule), d'où
+  cachesParDebord (sinon tout restait caché).
+- processor.disposition (int, -1 = défaut) : bas | droite << 4 | 256 bas replié | 512 droite repliée, propriété « disposition ».
+- Corrigé au passage : le texte « Patterns » descendait à chaque repeint (paint modifiait zonePatterns).
+- Retour Zomban sur la première capture : la force « c'est juste de la vélocité » et doit être près de la grille ;
+  les outils n'ont rien à faire en haut. Fait : BoutonOutil (Facade.h, dessins Sélection/Crayon/Gomme/Annuler/
+  Rétablir/Copier/Coller), barre d'édition = première ligne du cadre de la grille (zoneGrille, barreEdition peints par
+  l'éditeur), Gamme dans la barre, Varier/Muter/Garder/Freeze/quantification sur la ligne de la Bibliothèque.
+  Copier/Coller par bouton : la mesure survolée en dernier (VuePartie::derniereMesure).
+- Second retour : « vélocité de l'édition comme dans DS », « affichage comme dans DS », « icônes comme Biocycles »,
+  « tous les modes comme dans Cosmogony ». Fait : Outil::velocite (touche 4), velNouvelle + VoyantVel (Facade),
+  notes en barres de hauteur ; BoutonIcone et dessinerPage de la PR commune 339 (fil DS, mêmes dessins partout ;
+  le BoutonOutil local est retiré) ; gesteDeveloppement (1, 2, 3) dans le processeur, param energie_decalage.
+  force_globale reste (identifiant gardé), rangé dans Avancé.
+- Réponse de Zomban au doc d'homogénéisation (24/12, « fonce et publie », projets tests seulement) : notes de commande
+  à la carte commune (ancienne carte : 48 Régénérer, 49 Muter, 50 Revenir, 51 Freeze, 53 Garder, 54/55 octave,
+  56-60 dés) ; quantif à 5 choix et freeze_longueur, état version 2 converti (test « etat 0.15 ») ; clics des mémoires
+  (CaseMemoire pour le clic droit) ; gestes dans l'ordre de Cosmogony puis Muter ; voyant de liaison dans l'en-tête.
+  Pas fait : « Suit Cosmogony » dans la quantif (Cosmogony ne publie pas la sienne dans Boson), Ctrl+Z après Alt+clic
+  sur une mémoire, page de droite qui défile, les contrôles communs (curseur, pad, case, aide) : ils viennent de la
+  pièce commune du fil d'homogénéisation.
+- Pièce commune PR 343 (droz/gestes.h, droz/controles.h, contient la 340) fusionnée dans la branche. Carte corrigée
+  par `lireNote` (59-61 gestes, 62 Avant, 66 Muter, 55-57 dés de partie ; 67 / 68 dés Vie / Tout ; 53 et 63 ignorées).
+  Quantif : « Suit Cosmogony » en tête (Etat::quantif de Boson, `quandEffectif`, Mesure sans Cosmogony), par défaut.
+  Freeze : liste commune à 7 longueurs (½ mesure ajoutée). version_etat 3 : conversion des états 2 (0.16 en chantier)
+  et 1. Contrôles : curseursPoint + colorerCurseur dans Cellule, PadXY commun (le local est retiré de Facade),
+  GrilleMemoires (garderIci / effacer ne sont plus montrés ; caseEnAttente atomique pour le clignotement),
+  PointInfo par fenêtre (en haut à droite de la page ; Avancé décalé de 26 px), bouton `?` (montrerAide) et touche ?,
+  lireTouche dans VuePartie::touche et keyPressed. Ligne du haut : cible de Varier 76, Muter / Garder 60, quantif 116
+  pour que « Contraster » et « Suit Cosmogony » tiennent à 100 %.

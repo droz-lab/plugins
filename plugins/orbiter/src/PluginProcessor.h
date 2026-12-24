@@ -1,5 +1,7 @@
 #pragma once
 
+#include <droz/gestes.h>
+
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/boson2.h>
 #include <droz/boson.h>
@@ -61,6 +63,7 @@ public:
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::orbiter, "Orbiter" };
     std::atomic<int> editorWidth { 1080 }, editorHeight { 860 };
     std::atomic<int> pageAffichee { 0 }; // l'onglet ouvert, garde dans l'etat
+    std::atomic<int> disposition { -1 };  // 0.16 : pages des fenetres bas et droite, replis (-1 : par defaut)
     std::atomic<bool> pianoGamme { true }; // rouleau : seulement les notes de la gamme (sinon chromatique)
 
     // --- Gestes (interface, notes de commande) : traites par l'atelier, hors temps reel ---
@@ -116,6 +119,7 @@ public:
     void publierScenes (bool forcer = false);
     uint64_t instancePresence() const noexcept { return instance; }
     std::atomic<int> galaxie { 0 }, caseChoisie { 0 }, caseJouee { -1 };
+    std::atomic<int> caseEnAttente { -1 }; // rappelee, tombera a la quantification (la case clignote)
 
     // --- Courbes CC : 4 en facade, jusqu'a 8 ---
     static constexpr int nbCourbes = 8;
@@ -134,6 +138,9 @@ public:
 
     // --- Des : un par groupe (Rythme, Hauteurs, Timbre, Vie, Tout), petite ou grande dose ---
     enum class Groupe : int { rythme = 0, hauteurs, timbre, vie, tout };
+    /** 0.16 (comme les gestes de Cosmogony) : 1 Developper, 2 Contraster, 3 Depouiller. Fil de l'interface. */
+    void gesteDeveloppement (int geste);
+    uint32_t gestesDemandesParNote() const noexcept { return gestesNotes.load(); } // pour les tests
     void lancerDe (Groupe, bool grand) noexcept;   // depuis l'interface ou une note (56-60), fait par l'atelier
 
     // --- Bibliotheque de presets commune (docs/BIBLIOTHEQUE.md), voir Presets.cpp ---
@@ -181,7 +188,11 @@ private:
     struct Atelier;
     friend struct Atelier;
     void travailler();       // un tour de l'atelier
+
+public:
+    /** Une note de commande (canal des commandes), carte commune Droz ; publique pour les tests. */
     void appliquerNote (int note) noexcept;
+private:
 
     // Memoires (atelier et interface sous verrou ; le fil audio n'a que les bits "pleine" et les demandes)
     mutable juce::CriticalSection verrouMemoires;
@@ -216,6 +227,15 @@ private:
     std::atomic<float>* pPhraseCc = nullptr;
     std::atomic<float>* pPhraseDose = nullptr;
     std::atomic<float>* pPhraseBase = nullptr;
+    std::atomic<float>* pForce = nullptr; // 0.14 force de toutes les notes (%)
+public:
+    /** 0.14 : la force qui sort (et qu'affiche la grille) pour une note de force f. */
+    int forceSortie (int f) const noexcept
+    {
+        const float k = pForce != nullptr ? pForce->load() / 100.0f : 1.0f;
+        return juce::jlimit (1, 127, (int) std::lround ((float) f * k));
+    }
+private:
 
     // Kick du Drum Sequencer : les doubles-croches frappees dans la mesure en cours, et celles de la mesure finie
     std::atomic<uint16_t> kicksMesure { 0 };
@@ -276,6 +296,21 @@ public:
         a = apercusHistorique[(size_t) k];
         return true;
     }
+    /** 0.14 Selecteur d'idees (comme le Drum Sequencer) : 12 cartes du role affiche, d'un jeu (jeu >= 0) ou de tous. */
+    static constexpr int nbCartes = 12;
+    struct Carte
+    {
+        bool prete = false;
+        int jeu = 0;
+        uint64_t graine = 0;
+        uint32_t mutation = 0, version = 0;
+        Apercu apercu;
+    };
+    void demanderCartes (int jeu, int page);
+    bool lireCarte (int k, Carte&) const;
+    /** Pose la carte : le jeu et sa graine (l'idee d'avant part dans « Avant »). */
+    void choisirCarte (int jeu, uint64_t graine, uint32_t mutation = 0);
+    static uint64_t graineCarte (int jeu, int index) noexcept;
     /** Revient a l'idee passee k (0 = la plus ancienne). */
     void revenirA (int k) { revenirIndex = k; demanderTravail(); }
     void demanderTravail();
@@ -287,6 +322,15 @@ private:
     std::vector<Apercu> apercusHistorique; // parallele a historique, sous verrouApercus
     std::atomic<int> revenirIndex { -1 };
     static Apercu apercuDe (const gen::Idee&);
+    std::unique_ptr<std::array<Carte, nbCartes>> cartes = std::make_unique<std::array<Carte, nbCartes>>();
+    std::atomic<int> cartesJeu { -1 }, cartesPage { 0 };
+    std::atomic<uint32_t> cartesDemande { 0 };
+    uint32_t cartesVue = 0;  // atelier
+    int roleCartes = -1, carteSuivante = 0; // atelier
+    std::atomic<bool> carteChoisie { false };
+    std::atomic<uint64_t> carteGraine { 0 };
+    std::atomic<uint32_t> carteMutation { 0 };
+    void calculerCartes (gen::Role role, const gen::Harmonie& harmonie);
     void pousserHistorique();
     void calculerApercus (gen::Role role, const gen::Harmonie& harmonie);
 
@@ -331,6 +375,7 @@ private:
     // Des (demandes : bits groupe, bit 8 = grand)
     std::atomic<uint32_t> desDemandes { 0 };
     uint32_t compteurDes = 0;
+    std::atomic<uint32_t> compteurGestes { 0 }; // 0.16 : interface ou atelier (notes 61-63)
     void appliquerDes (uint32_t demandes);
 
     // Parametres
@@ -343,8 +388,10 @@ private:
     std::atomic<float>* pOctave = nullptr;
     std::atomic<float>* pEnergieSource = nullptr;
     std::atomic<float>* pEnergieFixe = nullptr;
+    std::atomic<float>* pEnergieDecalage = nullptr;
     std::atomic<float>* pStyle = nullptr;
     std::atomic<float>* pQuantif = nullptr;
+    std::atomic<uint8_t> quantifCosmogony { 0 }; // la quantification que Cosmogony publie (droz::gestes::Quand), 0 = pas dit
     std::atomic<float>* pFreeze = nullptr;
     std::atomic<float>* pFreezeMesures = nullptr;
     std::atomic<float>* pBus = nullptr;
@@ -378,6 +425,7 @@ private:
     std::atomic<uint32_t> mutation { 0 };
     std::vector<std::pair<uint64_t, uint32_t>> historique; // atelier seulement
     std::atomic<uint32_t> gestes { 0 };                    // bits : Geste demandes
+    std::atomic<uint32_t> gestesNotes { 0 };               // 0.16 : bits 1-3, Developper / Contraster / Depouiller par note
 
     // Boson
     droz::boson::Lien boson;

@@ -133,6 +133,49 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
 - Affichée sous les notes ; le crayon la redessine (64 points par tour, gardés dans le projet, clé `phrase_main`) ;
   la gomme ou un double-clic revient à la courbe de la phrase.
 
+0.14 (Zomban, 24/12 : « sélecteur de patterns comme dans DS », « changer la vélocité de toutes les notes facilement ») :
+- Sélecteur d'idées : « Plus d'idées ▸ » au bout de la ligne des jeux, ou un clic sur le jeu déjà choisi, ouvre une
+  fenêtre de 12 aperçus pour le rôle. Idées Droz : un jeu (menu) ou tous les jeux ; la première carte est l'idée du
+  jeu telle quelle, les autres sont des graines et des mutations (comme Muter, sauf en polyphonie) ; « Autres idées ↻ »
+  en donne 12 de plus. Mes phrases : les phrases de la bibliothèque commune (Motifs › Phrase, « À trier » compris).
+  Clic = poser la carte (jeu, graine, mutation ; l'idée d'avant part dans « Avant »), double-clic = poser et fermer,
+  clic en dehors ou Échap = fermer. Garder range la phrase qui joue dans la bibliothèque (étiquette « gardé »).
+  Changer de rôle ferme la fenêtre.
+- `force_globale` (25-200 %, 100) : bouton VÉLOCITÉ de la barre d'édition de la grille (nommé « Vélocité » depuis 0.16). Glisser à droite ou en haut = plus fort
+  (Maj = fin), molette = 5 %, double-clic = 100 %. Toutes les notes sortent à force × réglage (1 à 127), la grille
+  affiche la force qui sort.
+
+0.15 (Zomban, 24/12 : les grands paramètres lus et changés dans les deux sens avec Cosmogony) : Orbiter publie
+`style`, `role`, `jeu`, `vie` et `clave` dans la zone Facade (`droz/facade.h`), sous le nom de sa piste. Le menu
+Générateurs de Cosmogony les montre et les change comme une automation ; un changement fait dans Orbiter s'y voit.
+Sur « Suit Cosmogony », le style n'est pas touché.
+
+0.16 (Zomban, 24/12 : « panneau à droite comme dans le nouveau DS, on choisit l'onglet, tout repliable », même règle
+que le DS et Cosmogony, pièce commune `droz/panneaux.h`) :
+- Deux fenêtres : en bas (toute la largeur) et à droite (le long de la grille et de Décider, 8 px au-dessus du bas).
+  Chacune choisit sa page dans son en-tête : Jeu, Courbes, Mémoires, Interactions. Une page n'est jamais dans les deux :
+  la choisir d'un côté l'échange. Le chevron replie : le bas devient une bande de 24 px, la droite de 28 px, et la
+  grille prend la place. Par défaut : Jeu en bas, Mémoires à droite. Gardé dans le projet (`disposition`).
+- À droite (étroit), chaque page se range sur une colonne ; ce qui ne tient pas se cache et un mot le dit (replier le
+  bas, ou ouvrir la page en bas). Sortie (engrenage) s'ouvre toujours en bas.
+- (Zomban 24/12, après la première capture) Ligne du haut : Bibliothèque, puis Varier et sa cible, Muter, les gestes
+  de Cosmogony (Développer, Contraster, Dépouiller), Garder, Freeze (le flocon seul), la quantification ; à droite
+  `?` et l'engrenage. Il n'y a plus de ligne Décider sous la grille.
+  - Développer : `energie_decalage` +15, Vie +10, ornements +10, et Muter.
+  - Contraster : un autre jeu du rôle, l'autre registre (0 ↔ ±1 octave), l'énergie décalée de l'autre côté (±20 si nulle).
+  - Dépouiller : `energie_decalage` −25, Vie −15, silences de la Vie +25, et Muter. Ctrl+Z annule chacun.
+- Barre d'édition dans le cadre de la grille (dessins communs `droz/icones.h`, comme Biocycles et le DS) : Sélection,
+  Crayon, Gomme, Vélocité (touches 1 2 3 4 ; V B E), Annuler, Rétablir, Copier, Coller (la mesure survolée en dernier),
+  le voyant VÉL (vélocité des notes posées, reprend la note touchée, double-clic 100), et à droite la source de la
+  grille, son tiroir Grille et Gamme / Chromatique.
+- Comme le DS : la vélocité se voit en hauteur de barre dans chaque note (la case en fond). Mode Vélocité : glisser
+  haut/bas sur une note (sur une note choisie, toutes les choisies ; Ctrl+A puis glisser = toutes).
+- Les onglets ont un dessin animé par page (`droz::ui::dessinerPage`), comme les tiroirs de Biocycles.
+- `energie_decalage` (−50 à +50, 0) : ajoutée à l'énergie suivie ; dans le tiroir Avancé avec `force_globale`
+  (Vélocité générale).
+- « Avant » (les 8 dernières idées) passe dans la page Mémoires, comme le DS.
+- Le bouton Bibliothèque porte le logo commun (dé, bibliothèque, flocon partout).
+
 Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite (la dose
 de 0.10 est retirée en 0.11).
 
@@ -160,7 +203,7 @@ Page Jeu :
 | `vie` | Vie | 0 à 100 % | 40 | 0 : l'idée seule à chaque tour ; haut : elle varie (voisines, silences, octaves, fantômes) |
 | `octave` | Registre | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
 | `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie (5 paliers : densité, vélocité, octave de l'arpège) |
-| `quantif` | Quantif | Temps, Mesure, Fin de grille | Mesure | quand tombent les changements |
+| `quantif` | Quantif | Suit Cosmogony, Immédiat, Temps, Mesure, Fin de grille, Cycle (liste commune `droz::gestes::Quand`) | Suit Cosmogony (Mesure sans lui) | quand tombent les changements, gestes et mémoires |
 
 Réglages propres au rôle (0.4), montrés selon le rôle (0.10 : dans le tiroir Avancé ; `kick` et `clave` passent dans
 l'onglet Interactions) (« Selon le jeu » garde ce que le jeu pose) :
@@ -245,10 +288,21 @@ style, énergie (si Fixe), longueur, ton.
 Grille des scènes : les mémoires (16 Galaxies × 16 cases) sont publiées chaque seconde pour la grille des scènes de
 Cosmogony (le nom du rôle, « * » si la mémoire garde une phrase de la bibliothèque).
 
-Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `freeze_mesures` (1 à 4), `ecoute` (non).
+Page Sortie : `canal` (1), `canal_cmd` (16), `bus` (0 = celui du rôle), `ecoute` (non). `freeze_longueur` (liste
+commune : ½ temps, 1 temps, 2 temps, ½ mesure, 1 mesure, 2 mesures, 4 mesures ; 1 mesure) est à côté du flocon depuis 0.16 ; `freeze_mesures` (1 à 4) n'est
+plus montré, il sert seulement à convertir les projets d'avant (version_etat 1).
 
-Notes de commande (canal des commandes) : 48 Régénérer, 49 Muter, 50 Revenir, 51 Freeze, 53 Garder, 54/55 octave
--/+, 56 à 59 dés Rythme, Hauteurs, Timbre, Vie (petite dose), 60 dé Tout. 52 Capture : plus tard.
+Notes de commande (canal des commandes), carte commune `droz::gestes::lireNote` depuis 0.16 (comme le DS et
+Cosmogony) : 36 à 51 mémoires 1 à 16 de la Galaxy, 52 Varier, 54 Freeze, 55 / 56 / 57 dés Rythme, Hauteurs, Timbre
+(petite dose), 58 Garder, 59 Développer, 60 Contraster, 61 Dépouiller, 62 Avant, 64/65 octave -/+, 66 Muter. Pas de
+drop local : 53 et 63 sont ignorées. Gestes propres : 67 dé Vie, 68 dé Tout. (Avant 0.16 : 48 à 60, voir NOTES.)
+
+Contrôles communs (`droz/controles.h`) : curseurs au point lumineux (couleur par sens : Vie en ambre, hauteurs en vert
+d'eau, ornements en cyan), pads XY Énergie / Vie et Registre / Clave, grille des 16 mémoires, un « i » par fenêtre,
+`?` en haut à droite (touches et notes), raccourcis par `lireTouche`.
+
+Mémoires (règle commune, `GrilleMemoires`) : case vide, clic = ranger ; case pleine, clic = rappeler à la quantif (elle
+clignote en attendant) ; Maj + clic = écraser ; Alt + clic = vider ; clic droit = menu.
 
 ## Cas limites
 
