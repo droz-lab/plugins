@@ -419,6 +419,10 @@ public:
     std::atomic<int> banqueVue { 0 }; // banque affichee : les notes MIDI 36-51 rappellent ses 16 memoires
     /** Drop : arme une montee (a la mesure suivante, ou finissant avec l'arc s'il tourne) ; pendant une montee, l'annule. */
     void demanderDrop() noexcept { dropDemande.store (true); }
+    /** 24/12 (gestes communs) : 1 Developper, 2 Contraster, 3 Depouiller. Fil de l'interface. */
+    void geste (int g);
+    int quantifCosmo = 0; // 24/12 : fil audio, Etat::quantif de Cosmogony (0 = pas dit)
+    std::atomic<int> commandeGeste { 0 }; // 24/12 : 1-3 gestes, 4 Garder, 5 Avant (notes 58-62, depuis le fil audio)
     std::atomic<int> dropPhase { 0 }; // 0.16 : 0 rien, 1 montee, 2 respiration, 3 impact, 4 arme (pour le bouton anime)
     /** Vie : applique le curseur Vie et ses details aux reglages et aux calques (interface et audio). */
     static void appliquerVie (double vie, double vieFills, double vieCourbes, dds::Reglages& r, dds::Calques& cq, double& evolution) noexcept;

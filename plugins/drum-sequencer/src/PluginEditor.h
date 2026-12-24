@@ -1,4 +1,5 @@
 #pragma once
+#include <droz/controles.h>
 
 #include <droz/bibliotheque_ui.h>
 
@@ -215,7 +216,8 @@ class Bouton : public juce::TextButton
 {
 public:
     void paintButton (juce::Graphics&, bool over, bool down) override;
-    juce::Colour fondOn { 0xff4a525b }, bordOn { 0xffc9ced3 }, texteOn { juce::Colours::white };
+    // 24/12 (homogeneisation) : un choix allume est plein orange, texte sombre, sauf couleur donnee par le contexte
+    juce::Colour fondOn { droz::ui::colours::accent }, bordOn { droz::ui::colours::accent }, texteOn { droz::ui::colours::background };
     juce::Colour texteOff { 0xffeceff1 }, bordOff { 0xff3a4047 };
     juce::Colour pastille { juce::Colours::transparentBlack }; // petit carre de couleur avant le texte (calques)
     enum class Icone { aucune, flocon, cycle, de, bibliotheque };
@@ -278,13 +280,11 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauExport)
 };
 
-/** Curseur du prototype : piste epaisse, valeur en couleur, poignee ronde. */
-class Curseur final : public juce::Slider
+/** 24/12 (homogeneisation) : le curseur commun (point lumineux, petit dessin du reglage a gauche), droz/controles.h. */
+class Curseur final : public droz::ui::Curseur
 {
 public:
-    Curseur() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
-    void paint (juce::Graphics&) override;
-    juce::Colour couleur { 0xffff5b1f };
+    Curseur() : droz::ui::Curseur (droz::ui::colours::accent) {}
 };
 
 /** Menu des styles : rangés par familles, avec une recherche (taper quelques lettres, Entrée = le premier). */
@@ -294,14 +294,8 @@ public:
     void showPopup() override;
 };
 
-/** Point « i » d'un panneau : son aide au survol, ou dans une bulle au clic. */
-class PointInfo final : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    PointInfo() { setRepaintsOnMouseActivity (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-    void paint (juce::Graphics&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-};
+/** Point « i » d'un panneau : le commun (droz/controles.h). */
+using PointInfo = droz::ui::PointInfo;
 
 /** Bouton icone : cadenas, fleche ◀, de, engrenage, croix. */
 class BoutonIcone final : public juce::Button
@@ -765,7 +759,7 @@ private:
     void executerRnd (int groupe);
     Curseur swingC, humainC; // 0.16 : dans le bloc Memoires (gardes par chaque memoire)
     std::unique_ptr<SliderAttachment> swingAtt, humainAtt;
-    std::array<Bouton, 3> bascules;
+    std::array<Bouton, 4> bascules;
     std::array<PointInfo, 7> infos; // sequence, regeneration, memoires, gestes, grille, courbes, jeu (0.16)
     // 0.12 : Drop et Freeze (panneau Regeneration), arc qui finit en drop
     droz::ui::BoutonDrop dropB { "Drop" }; // 0.16 : bouton anime commun (Cosmogony, Drum Sequencer)
