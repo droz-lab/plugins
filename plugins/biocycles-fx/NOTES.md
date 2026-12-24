@@ -20,6 +20,8 @@ chargee dedans, pilotee par les courbes de Biocycles.
 
 - 0.14.0 (2026-12-21) : suit l'Orbiter de la même piste (code commun avec Biocycles, voir plugins/courbes/NOTES.md).
 
+- 0.15.0 (2026-12-24) : suit Biocycles 0.15.0 (interface de la série du live, notes de commande, grands réglages vus par Cosmogony).
+
 ## Decisions et lecons
 
 - 2026-12-09/11 : Zomban choisit un deuxieme plugin plutot que de transformer Biocycles en effet : l'instrument garde

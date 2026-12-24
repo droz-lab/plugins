@@ -6,6 +6,9 @@
 #include "Specimens.h"
 #include "Panneaux.h"
 
+#include <droz/controles.h>
+#include <droz/icones.h>
+#include <droz/panneaux.h>
 #include <droz/ui.h>
 
 #include <functional>
@@ -65,17 +68,6 @@ private:
     bool sortieCc = false;
 };
 
-/** Fleche Annuler (gauche) ou Retablir (droite), dessinee. */
-class BoutonFleche final : public juce::Button
-{
-public:
-    explicit BoutonFleche (bool versLaDroite);
-    void paintButton (juce::Graphics&, bool survol, bool appui) override;
-
-private:
-    bool droite;
-};
-
 /** Bouton "ALL ..." : le texte est barre quand ce n'est pas le cas pour toutes les courbes. */
 class BoutonTous final : public juce::TextButton
 {
@@ -92,25 +84,6 @@ public:
 
 private:
     bool barre = true;
-};
-
-/** Bouton de partie (A a D) : clic = enregistrer ou rappeler, clic droit = menu. */
-class BoutonPartie final : public juce::TextButton
-{
-public:
-    std::function<void()> onMenu;
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        if (e.mods.isPopupMenu() && onMenu != nullptr)
-            onMenu();
-        else
-            juce::TextButton::mouseDown (e);
-    }
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        if (! e.mods.isPopupMenu())
-            juce::TextButton::mouseUp (e);
-    }
 };
 
 /** v1.0 : Export MIDI : un clic ecrit le clip dans le dossier Exports, un glisser le depose sur une piste du DAW. */
@@ -391,12 +364,13 @@ private:
 
     // Formes et familles.
     juce::ComboBox familles;
-    juce::TextButton precedent { "<" }, suivant { ">" }, relancer, boutonGenerer, mesCourbes;
+    juce::TextButton precedent { "<" }, suivant { ">" }, relancer;
+    droz::ui::BoutonIcone boutonGenerer { droz::ui::BoutonIcone::Icone::de }, mesCourbes { droz::ui::BoutonIcone::Icone::bibliotheque };
     juce::Label nomMembre;
     std::array<Reglette, courbes::nombreReglages> reglagesFamille;
 
     // Outils.
-    BoutonFleche boutonAnnuler { false }, boutonRetablir { true };
+    droz::ui::BoutonIcone boutonAnnuler { droz::ui::BoutonIcone::Icone::annuler }, boutonRetablir { droz::ui::BoutonIcone::Icone::retablir };
     panneaux::BoutonCrayon boutonCrayon;
     juce::TextButton boutonInsectes, boutonPanneau, boutonInverser, boutonRetourner, boutonDoubler, boutonMoitie,
         boutonCopier, boutonColler;
@@ -418,7 +392,8 @@ private:
     void message (const juce::String& texte);
     std::array<panneaux::BoutonEmplacement, Hote::maxPlugins> emplacements;
     panneaux::BoutonMap boutonMap;
-    juce::TextButton boutonAjouter, autreFamille, sortieCc;
+    juce::TextButton boutonAjouter, sortieCc;
+    droz::ui::BoutonIcone autreFamille { droz::ui::BoutonIcone::Icone::de };
     std::array<juce::TextButton, nombreOnglets> boutonsFermer;
     std::unique_ptr<AttacheBouton> attacheSortieCc;
     VueGenerations generations { processor };
@@ -441,12 +416,11 @@ private:
     void majEpingles();
 
     // v0.7 : parties A a D, ensembles, tilt, variations sur la fin.
-    std::array<BoutonPartie, PluginProcessor::nombreParties> boutonsParties; // 0.11 : 16 memoires de la Galaxie
-    juce::ComboBox galaxieChoix; // 0.11 : Galaxie 1 a 16, comme Cosmogony
-    juce::TextButton boutonEnsembles;
+    droz::ui::GrilleMemoires memoires; // 0.15 : les 16 memoires de la Galaxy, version reduite des cases communes
+    juce::ComboBox galaxieChoix; // 0.11 : Galaxy 1 a 16, comme Cosmogony
+    droz::ui::BoutonIcone boutonEnsembles { droz::ui::BoutonIcone::Icone::bibliotheque };
     droz::ui::FenetreBibliotheque bibliotheque; // navigateur de la bibliotheque commune (Kits, Courbes, Evolution...)
     void majParties();
-    void menuPartie (int p);
     void menuEnsembles();
     int partiesConnues = -1;
     Reglette tilt;
@@ -502,7 +476,10 @@ private:
     static constexpr int nombreTiroirs = 5;
     bool tiroirOuvert (Tiroir i) const noexcept { return (processor.tiroirs.load() >> static_cast<int> (i)) & 1; }
     void ouvrirTiroir (Tiroir i, bool ouvert = true);
-    std::array<panneaux::BoutonTiroir, nombreTiroirs> boutonsTiroirs;
+    // 0.15 : l'en-tete a onglets commun (droz/panneaux.h) remplace les trois boutons de tiroir.
+    droz::ui::EnteteOnglets enteteBas { false };
+    static constexpr std::array<Tiroir, 3> pagesBas { Tiroir::forme, Tiroir::evolution, Tiroir::memoire };
+    int pageBas = 1; // derniere page ouverte : c'est elle qui revient quand on deplie
     void majTiroirs();
     BoutonExport boutonExporter;
     juce::TextButton sortiesAuto, boutonEcoAide, retirerMapping;
@@ -512,14 +489,14 @@ private:
     void menuCourbe (int t);
     Reglette ecoDensite;
     juce::Label nomPas;
-    // v1.0 : cle a molette (reglages du poste) et tuto de premier lancement.
-    panneaux::BoutonIcone boutonReglages { panneaux::BoutonIcone::cle }, boutonTuto { panneaux::BoutonIcone::aide };
+    // v1.0 : engrenage (reglages du poste) et tuto de premier lancement.
+    droz::ui::BoutonIcone boutonReglages { droz::ui::BoutonIcone::Icone::engrenage }, boutonTuto { droz::ui::BoutonIcone::Icone::aide };
     droz::ui::VoyantBoson voyantBoson; // 0.11 : orbites liees, allumees quand Cosmogony mene
     // Retouches : Sortie CC dans une carte ouverte par une icone en bas a droite ; schemas de l'ecosysteme.
-    panneaux::BoutonIcone boutonSortie { panneaux::BoutonIcone::sortie };
+    droz::ui::BoutonIcone boutonSortie { droz::ui::BoutonIcone::Icone::sortieMidi, "CC" };
     /** 0.9.2 : points « i » : chaine, ecosysteme, generations, famille, editeur, tiroir ouvert, carte Sortie CC. */
     enum Info { infoChaine, infoEco, infoGenerations, infoFamille, infoEditeur, infoTiroir, infoSortie, nombreInfos };
-    std::array<panneaux::PointInfo, nombreInfos> infos;
+    std::array<droz::ui::PointInfo, nombreInfos> infos;
     panneaux::FondPanneau fondSortie;
     panneaux::EmblemeEco emblemeEco { panneaux::EmblemeEco::ecosysteme }, emblemeCycle { panneaux::EmblemeEco::cycle },
         emblemeVie { panneaux::EmblemeEco::vie }, emblemeDensite { panneaux::EmblemeEco::densite };

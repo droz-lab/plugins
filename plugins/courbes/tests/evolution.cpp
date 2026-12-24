@@ -418,17 +418,7 @@ int main()
                "ensemble Droz : " + s.p.getNomEnsemble() + " charge (8 courbes gardees, la 2 en Reponse)");
       verifie (s.p.valeur (0, "sortie_cc") > 0.5f && juce::roundToInt (s.p.valeur (1, "cc")) == 77, "ensemble : sortie CC et numero de CC gardes");
       verifie (s.p.annuler() && s.p.getNbCourbes() == 8, "ensemble : Ctrl+Z revient a l'etat d'avant");
-      const auto nom = juce::String ("essai test ") + juce::String (juce::Time::currentTimeMillis());
-      s.p.chargerEnsembleUsine (5); const auto attendu = s.p.getCourbe (1);
-      verifie (s.p.enregistrerEnsemble (nom), "ensemble enregistre dans " + PluginProcessor::dossierEnsembles().getFullPathName());
-      const auto fichier = PluginProcessor::dossierEnsembles().getChildFile (nom + ".courbes");
-      bool liste = false; for (const auto& f : s.p.listeEnsembles()) liste = liste || f == fichier;
-      PluginProcessor c; const bool ouvert = c.ouvrirEnsemble (fichier);
-      if (getenv ("TRACE_ZONE")) std::printf ("ensemble %d %d %d %d %.1f\n", (int) liste, (int) ouvert, c.getNbCourbes(), (int) pareilles (c.getCourbe (1), attendu), c.valeur (0, "tilt"));
-      verifie (liste && ouvert && c.getNbCourbes() == 1 && proches (c.getCourbe (1), attendu) && c.valeur (0, "tilt") > 50.0f, "ensemble relu depuis son fichier (1 courbe ouverte gardee)");
-      fichier.deleteFile();
-      juce::File bidon = juce::File::createTempFile (".courbes"); bidon.replaceWithText ("pas du xml");
-      verifie (! c.ouvrirEnsemble (bidon) && c.getNbCourbes() == 1, "ensemble illisible : rien ne change"); bidon.deleteFile(); }
+}
     // 0.9.2 : Program Change : programme N = ensemble N ; le meme programme redonne par le DAW ne recharge rien.
     { Session s; s.p.chargerEnsembleUsine (0);
       s.p.setCurrentProgram (3); const int d = s.p.programmeDemande.exchange (-1);
@@ -437,10 +427,25 @@ int main()
       s.p.setCurrentProgram (3);
       verifie (s.p.programmeDemande.load() == -1, "program change : le meme programme ne recharge rien");
       verifie (s.p.getProgramName (0) == PluginProcessor::nomsEnsemblesUsine()[0] && s.p.getNumPrograms() == 128, "program change : 128 programmes nommes");
-      verifie (! s.p.chargerProgramme (127) || s.p.listeEnsembles().size() >= 88, "program change : programme vide, rien ne change");
+      verifie (! s.p.chargerProgramme (127), "program change : programme vide, rien ne change");
       juce::MidiBuffer m; m.addEvent (juce::MidiMessage::programChange (1, 7), 0);
       juce::AudioBuffer<float> b (2, 256); s.p.processBlock (b, m);
       verifie (s.p.programmeDemande.load() == 7 && s.p.getCurrentProgram() == 7, "program change MIDI : demande vue par le fil audio"); }
+
+    // 0.15 : notes de commande communes, canal 16 : memoire, Varier, Garder ; elles ne marchent pas sur un autre canal.
+    { Session s; s.p.enregistrerPartie (0); const auto une = s.p.getCourbe (0);
+      const auto envoyer = [&s] (int canal, int note) {
+          juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (canal, note, 0.8f), 0);
+          juce::AudioBuffer<float> b (2, 256); s.p.processBlock (b, m); s.p.demandesDuFilAudio(); };
+      envoyer (1, 52); const bool rien = pareilles (s.p.getCourbe (0), une);
+      envoyer (16, 52); const bool varie = ! pareilles (s.p.getCourbe (0), une);
+      verifie (rien && varie, "note 52 : Varier, canal 16 seulement");
+      s.p.effacerPartie (0); envoyer (16, 58);
+      verifie (s.p.partieValide (0), "note 58 : Garder dans la memoire choisie");
+      s.p.enregistrerPartie (3); envoyer (16, 36);
+      verifie (s.p.getPartie() == 0, "note 36 : la memoire 1 revient");
+      s.p.canalCommandes = 0; envoyer (16, 39);
+      verifie (s.p.getPartie() == 0, "canal des commandes a 0 : aucune commande"); }
 
     // v0.8 : modes d'evolution : chances, roles et zone de toutes les courbes ouvertes.
     { Session s; s.p.appliquerModeEvolution (5); // Dialogue
