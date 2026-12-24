@@ -2012,7 +2012,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("generaux_ouverts", generauxOuverts.load(), nullptr);
-    state.setProperty ("disposition", disposition, nullptr);
+    state.setProperty ("disposition", disposition(), nullptr);
     state.setProperty ("grille_seule", grilleSeule.load(), nullptr);
     state.setProperty ("lignes_repliees", (int) lignesRepliees.load(), nullptr);
     state.setProperty ("lignes_vue", 7, nullptr); // 0.7.2 : 7 lignes (Batterie en 4e)
@@ -2313,7 +2313,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (320, 2000, static_cast<int> (state.getProperty ("largeur", baseWidth)));
     editorHeight = juce::jlimit (200, 1400, static_cast<int> (state.getProperty ("hauteur", baseHeight)));
     generauxOuverts = (bool) state.getProperty ("generaux_ouverts", true);
-    disposition = state.getProperty ("disposition", "").toString();
+    poserDisposition (state.getProperty ("disposition", "").toString());
     grilleSeule = (bool) state.getProperty ("grille_seule", false);
     {
         auto l = (uint32_t) (int) state.getProperty ("lignes_repliees", 0);
@@ -2909,6 +2909,16 @@ void PluginProcessor::relier (droz::boson::Grand role, const char* idCosmo, std:
                 c = prm->choices.indexOf (juce::String::fromUTF8 (a), true);
         return c > 0 ? c : -1;
     };
+    const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+    // ce qu'on vient d'envoyer a un generateur : sa facade peut montrer l'ancienne valeur pendant un moment
+    const auto attendre = [&] (uint64_t inst, int t)
+    {
+        auto it = std::find_if (suivis.begin(), suivis.end(), [&] (const Suivi& s) { return s.instance == inst; });
+        if (it == suivis.end())
+            it = suivis.insert (suivis.end(), Suivi { inst });
+        (style ? it->style : it->clave) = t;
+        (style ? it->attenteStyle : it->attenteClave) = ms + 1500;
+    };
     const auto pousser = [&] (uint64_t sauf)
     {
         for (auto& v : vus)
@@ -2922,7 +2932,7 @@ void PluginProcessor::relier (droz::boson::Grand role, const char* idCosmo, std:
                     if (t >= 0 && t != b::choixDeValeur (g.valeur, g.nbChoix))
                     {
                         ecrireGenerateur (v.instance, g.numero, b::valeurDuChoix (t, g.nbChoix));
-                        g.valeur = b::valeurDuChoix (t, g.nbChoix);
+                        attendre (v.instance, t);
                     }
                 }
         }
@@ -2938,18 +2948,26 @@ void PluginProcessor::relier (droz::boson::Grand role, const char* idCosmo, std:
             if (it == suivis.end())
                 it = suivis.insert (suivis.end(), Suivi { v.instance });
             int& s = style ? it->style : it->clave;
+            uint64_t& attente = style ? it->attenteStyle : it->attenteClave;
             const int k = b::choixDeValeur (g.valeur, g.nbChoix);
-            if (s < 0 || cosmoChange)
+            if (cosmoChange)
+                continue; // pousser() a deja note ce qui est attendu
+            if (k == s)
+                attente = 0; // la valeur envoyee est arrivee
+            else if (s >= 0 && ms < attente)
+                continue; // la valeur envoyee n'est pas encore revenue : pas de ping-pong
+            if (s < 0)
             {
                 // nouveau venu : il prend le choix de Cosmogony s'il en a un
                 s = k;
-                if (! cosmoChange && cur > 0)
+                if (cur > 0)
                 {
                     const int t = versGen (g, cur);
                     if (t >= 0 && t != k)
                     {
                         ecrireGenerateur (v.instance, g.numero, b::valeurDuChoix (t, g.nbChoix));
                         s = t;
+                        (style ? it->attenteStyle : it->attenteClave) = ms + 1500;
                     }
                 }
                 continue;
@@ -2991,8 +3009,11 @@ void PluginProcessor::suivreGenerateurs()
     {
         return std::none_of (vus.begin(), vus.end(), [&] (const GenerateurVu& v) { return v.instance == s.instance; });
     }), suivis.end());
-    relier (b::Grand::style, "style_general", vus);
-    relier (b::Grand::clave, "clave_morceau", vus);
+    if (meneur.load()) // deux Cosmogony : seul le meneur relie (et ecrit les lignes 192-223)
+    {
+        relier (b::Grand::style, "style_general", vus);
+        relier (b::Grand::clave, "clave_morceau", vus);
+    }
     // lignes ecrites il y a plus de 3 s : liberees (un generateur rouvert ne les rejoue pas)
     const uint32_t m = (uint32_t) ms;
     for (int i = 0; i < nbLignesGen; ++i)

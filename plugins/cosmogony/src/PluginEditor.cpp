@@ -2532,6 +2532,7 @@ juce::Rectangle<int> PanneauPreparer::zonePastilles() const
 
 void PanneauPreparer::resized()
 {
+    signature.clear(); // la place des pastilles depend de la largeur : on les recalcule
     if (etroit())
     {
         const int w = getWidth();
@@ -3610,7 +3611,7 @@ Contenu::Contenu (PluginProcessor& p)
         }
         dispo.bas = pageIdees;
         dispo.droite = pageMain;
-        dispo.lire (processor.disposition, nbPages);
+        dispo.lire (processor.disposition(), nbPages);
         enteteBas.onChoix = [this] (int p) { dispo.choisir (false, p); dispo.replier (false, false); appliquerDisposition(); };
         enteteDroite.onChoix = [this] (int p) { dispo.choisir (true, p); dispo.replier (true, false); appliquerDisposition(); };
         enteteBas.onReplie = [this] (bool r) { dispo.replier (false, r); appliquerDisposition(); };
@@ -4269,7 +4270,7 @@ void Contenu::menuGenerateurs()
 
 void Contenu::appliquerDisposition()
 {
-    processor.disposition = dispo.ecrire();
+    processor.poserDisposition (dispo.ecrire());
     resized();
     repaint();
 }
@@ -4282,7 +4283,7 @@ std::vector<juce::Component*> Contenu::composantsHorsGrille()
                                       &canalLooper, &toutEffacerB, &recPrise, &longueurPrise, &filtrePlugin, &filtreType, &prises,
                                       &infos[3], &infos[4], &infos[5], &infos[6], &tableBus, &arcChoix, &filtresB,
                                       &garderIdeeB, &varierB, &developperB, &contrasterB, &depouillerB, &avantV, &choixPadA, &choixPadB,
-                                      &rangs, &preparer, &generateursB };
+                                      &rangs, &preparer };
     for (auto& x : verrous) v.push_back (&x);
     for (auto& x : effets) v.push_back (&x);
     return v;
@@ -4601,7 +4602,7 @@ void Contenu::resized()
     humain.setBounds (ze.getX() + 452, ze.getY() + 60, 130, r);
     styleGeneral.setBounds (ze.getX() + 662, ze.getY() + 60, 200, r);
     claveMorceau.setBounds (ze.getX() + 918, ze.getY() + 60, 160, r);
-    generateursB.setVisible (generauxOuverts);
+    generateursB.setVisible (generauxOuverts && ! grilleSeule);
     generateursB.setBounds (ze.getX() + 1086, ze.getY() + 60, 150, r);
 
     for (auto* c : composantsHorsGrille())

@@ -213,7 +213,9 @@ public:
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { baseWidth }, editorHeight { baseHeight };
     std::atomic<bool> generauxOuverts { true };
-    juce::String disposition; // 0.10 : fenetres du bas et de droite (droz::ui::Disposition), fil de l'interface
+    // 0.10 : fenetres du bas et de droite (droz::ui::Disposition) ; l'hote peut lire l'etat hors du fil de l'interface
+    juce::String disposition() const { const juce::SpinLock::ScopedLockType l (verrouDisposition); return dispositionTexte; }
+    void poserDisposition (const juce::String& t) { const juce::SpinLock::ScopedLockType l (verrouDisposition); dispositionTexte = t; }
     std::atomic<bool> grilleSeule { false };
     std::atomic<uint32_t> lignesRepliees { 0 };
     /** 0.7.1 : la clave que tout le live suit (imposee par un Cosmogony, sinon celle d'un DS). Tout fil. */
@@ -356,7 +358,9 @@ private:
     static constexpr int premiereLigneGen = 192, nbLignesGen = 32; // lignes de Reglages ecrites par le fil de l'interface
     struct LigneGen { uint64_t instance = 0; int numero = -1; uint32_t ms = 0; };
     std::array<LigneGen, nbLignesGen> lignesGen {};
-    struct Suivi { uint64_t instance = 0; int style = -1, clave = -1; };
+    struct Suivi { uint64_t instance = 0; int style = -1, clave = -1; uint64_t attenteStyle = 0, attenteClave = 0; };
+    mutable juce::SpinLock verrouDisposition;
+    juce::String dispositionTexte;
     std::vector<Suivi> suivis;
     int styleSuivi = -1, claveSuivie = -1, ticksGenerateurs = 0, basculesNotees = 0;
     void ecrireGenerateur (uint64_t instance, int numero, float valeur);

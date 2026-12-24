@@ -513,9 +513,17 @@ int main()
         droz::boson::Mappeur m (gen, droz::boson::Source::drumSequencer, "Drum Sequencer");
         m.declarerGrands ({ { "style", droz::boson::Grand::style }, { "energie", droz::boson::Grand::energie }, { "inconnu", droz::boson::Grand::vie } });
         m.nommer ("Batterie");
+        // Cosmogony devient meneur (lui seul relie les generateurs) ; un Cosmogony d'un test precedent peut l'etre encore
+        for (int essai = 0; essai < 40 && ! p.meneur.load(); ++essai)
+        {
+            blocs (p, 4);
+            if (! p.meneur.load())
+                std::this_thread::sleep_for (std::chrono::milliseconds (100));
+        }
         p.suivreGenerateurs();
         const auto gs = p.generateurs();
         const auto it = std::find_if (gs.begin(), gs.end(), [&] (const auto& g) { return g.instance == m.instance(); });
+        verifier (p.meneur.load(), "facade : Cosmogony meneur");
         verifier (it != gs.end() && it->nom == "Batterie" && it->grands.size() == 2 && it->grands[0].nbChoix == 3
                   && juce::String (it->grands[0].choix[1]) == "Techno", "facade : le generateur, ses 2 grands reglages et les choix du style");
         const int techno = PluginProcessor::nomsStylesDS().indexOf ("Techno") + 1;
@@ -537,6 +545,15 @@ int main()
         verifier (sg == house, "facade : un style change dans le generateur passe dans Cosmogony");
         const auto as = p.actions();
         verifier (! as.empty() && as.back().texte.contains ("House") && as.back().texte.contains ("Batterie"), "journal des actions : le style venu de la Batterie");
+        { // le generateur n'a pas encore applique : sa facade montre l'ancien style, Cosmogony ne revient pas en arriere
+            const int drill = PluginProcessor::nomsStylesDS().indexOf ("Drill UK") + 1;
+            p.reglerValeur ("style_general", (float) drill);
+            p.suivreGenerateurs();
+            p.suivreGenerateurs();
+            verifier (juce::roundToInt (p.apvts.getRawParameterValue ("style_general")->load()) == drill, "facade : pas de ping-pong avant que le generateur applique");
+            m.traiter();
+            verifier (gen.style->getIndex() == 2, "facade : puis le generateur prend Drill UK");
+        }
         const auto e = it->grands[1];
         p.reglerGenerateur (m.instance(), e.numero, 0.8f, "Energie de la Batterie");
         m.traiter();
@@ -909,20 +926,20 @@ int main()
         ed2.reset();
         p.generauxOuverts = true;
         { // 0.10 : fenetres au choix. Preparer a droite, la Main en bas ; puis tout replie ; garde dans l'etat
-            p.disposition = "b=1;d=2;rb=0;rd=0";
+            p.poserDisposition ("b=1;d=2;rb=0;rd=0");
             std::unique_ptr<juce::AudioProcessorEditor> ed3 (p.createEditor());
             capturer (*ed3, "cosmogony-0.10-preparer-droite.png");
             ed3.reset();
-            p.disposition = "b=0;d=1;rb=1;rd=1";
+            p.poserDisposition ("b=0;d=1;rb=1;rd=1");
             ed3.reset (p.createEditor());
             capturer (*ed3, "cosmogony-0.10-replie.png");
             ed3.reset();
             juce::MemoryBlock etat;
             p.getStateInformation (etat);
-            p.disposition = {};
+            p.poserDisposition (juce::String());
             p.setStateInformation (etat.getData(), (int) etat.getSize());
-            verifier (p.disposition == "b=0;d=1;rb=1;rd=1", "fenetres : la disposition est gardee dans l'etat");
-            p.disposition = "b=0;d=1;rb=0;rd=0";
+            verifier (p.disposition() == "b=0;d=1;rb=1;rd=1", "fenetres : la disposition est gardee dans l'etat");
+            p.poserDisposition ("b=0;d=1;rb=0;rd=0");
             ed3.reset (p.createEditor());
             capturer (*ed3, "cosmogony-0.10.png");
         }
