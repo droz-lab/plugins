@@ -166,6 +166,19 @@ struct ReglageSample
     uint8_t inverse = 0;
 };
 
+/** L'elan : ce qui monte avant un coup (presnare, prekick, preperc). */
+enum class TypeElan : uint8_t { aucun = 0, aspire, souffle, frappes, montee, nb };
+constexpr float longueursElan[] = { 0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f }; // noires
+constexpr int nbLongueursElan = (int) (sizeof (longueursElan) / sizeof (longueursElan[0]));
+struct Elan
+{
+    uint8_t type = 0;      // TypeElan
+    uint8_t longueur = 4;  // dans longueursElan
+    uint8_t coups = 2;     // type Frappes : 1 a 6
+    uint8_t note = 255;    // note MIDI qui le lance, 255 = aucune
+    float niveauDb = -6.0f, timbre = 0.5f, creuxMs = 10.0f; // creux : silence juste avant le coup
+};
+
 /** Une piste, hors reglages automatisables (macros, niveau, panoramique, envois). */
 struct Piste
 {
@@ -182,6 +195,7 @@ struct Piste
     float trimDb = 0.0f;     // met tous les sons d'usine au meme poids
     char nom[droz::kit::tailleNom] {};
     ReglageSample sample;
+    Elan elan;
     Kick kick;
 };
 

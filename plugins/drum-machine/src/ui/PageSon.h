@@ -132,6 +132,11 @@ private:
     juce::ComboBox typeClick, typeDrive;
     juce::ToggleButton tonalite { fr ("La queue suit la tonalité") }, inverse { fr ("Phase inversée") };
     std::vector<std::unique_ptr<KnobModele>> knobsKick, knobsSample;
+    // Le panneau du bas a deux faces : la matiere (sample, ou filtres du kick) et l'elan avant le coup
+    juce::TextButton faceMatiere, faceElan, ecouterElan { fr ("Écouter") };
+    bool elanVisible = false;
+    juce::ComboBox typeElan, longueurElan, noteElan;
+    std::vector<std::unique_ptr<KnobModele>> knobsElan; // niveau, timbre, creux, coups
     std::array<std::unique_ptr<droz::ui::Knob>, 4> mix; // niveau, pan, delai, reverb
     std::vector<std::unique_ptr<AttacheSlider>> liens; // apres les potards : detruites avant eux
     Onde ondeFantome;
@@ -141,6 +146,13 @@ private:
     std::unique_ptr<juce::FileChooser> choix;
     juce::Rectangle<int> rMacros, rSample, rMix, rForme, rFantome;
     int pisteFantome() const;
+    void changerElan (const std::function<void (Elan&)>& f);
+
+public:
+    /** Montre la face "avant le coup" du panneau du bas. */
+    void montrerElan (bool oui) { elanVisible = oui; rafraichir(); }
+
+private:
     void mouseUp (const juce::MouseEvent&) override;
 };
 } // namespace ddm::ui

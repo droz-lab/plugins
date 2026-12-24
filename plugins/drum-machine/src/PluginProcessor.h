@@ -81,6 +81,13 @@ public:
             ecoutes[(size_t) piste].store ((uint32_t) (juce::jlimit (1, 255, juce::roundToInt (force * 255.0f)) | ((couche + 2) << 8)));
     }
 
+    /** Joue l'elan d'une piste, puis son coup, comme dans le morceau. */
+    void ecouterElan (int piste) noexcept
+    {
+        if (piste >= 0 && piste < ddm::nbPistes)
+            ecoutes[(size_t) piste].store (204u | drapeauElan);
+    }
+
     ddm::Macros macros (int piste) const noexcept;
     /** Les reglages de mixage d'une piste tels que le moteur les lit. */
     juce::RangedAudioParameter* parametre (int piste, const char* suffixe) const { return apvts.getParameter (id (piste, suffixe)); }
@@ -105,6 +112,8 @@ private:
     void poser (const char* identifiant, float valeur);
     void lireParametres() noexcept;
     void lireBoson (double positionNoires, bool joue) noexcept;
+    /** Cherche les elans a lancer dans ce bloc, d'apres les mesures deja jouees. */
+    void prevoirElans (double ppq, double noiresParEch, double mesure, int n, bool joue, bool demarre) noexcept;
     void jouerNote (int note, float force, double position, bool joue) noexcept;
 
     // Kit
@@ -128,6 +137,12 @@ private:
 
     // Audio
     std::array<std::atomic<uint32_t>, ddm::nbPistes> ecoutes {};
+    static constexpr uint32_t drapeauElan = 1u << 20;
+    std::array<ddm::Devin, ddm::nbPistes> devins {};
+    struct Depart { int piste, quand, duree; float force; uint32_t graine; };
+    std::array<Depart, 64> departs {};
+    int nbDeparts = 0;
+    double ppqAttendu = 0.0;
     std::vector<float> basse;
     double tempo = 120.0;
     bool jouait = false;

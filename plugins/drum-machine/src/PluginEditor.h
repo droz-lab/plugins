@@ -20,6 +20,7 @@ public:
     void montrer (int onglet);
     void choisirPiste (int piste) { c.choisir (piste); }
     void montrerSons (int piste) { c.choisirSonPour (piste); }
+    void montrerElan (bool oui) { pageSon.montrerElan (oui); }
     /** Ce que fait l'horloge de l'interface, 30 fois par seconde (public pour les captures). */
     void battre();
 

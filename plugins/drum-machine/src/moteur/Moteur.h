@@ -2,6 +2,7 @@
 // apres prepare. Le rendu ne depend pas de la taille des blocs : tout se regle toutes les 16 echantillons.
 #pragma once
 
+#include "Elan.h"
 #include "Espace.h"
 
 #include <atomic>
@@ -50,6 +51,8 @@ public:
         for (auto& e : etats)
             for (auto& v : e.voix)
                 v.prepare (frequence);
+        for (auto& e : etats)
+            e.elan.prepare (frequence);
         reverb.prepare (frequence);
         delai.prepare (frequence);
         lisse = 1.0f - std::exp (-(float) pas / (0.012f * sr));
@@ -68,8 +71,22 @@ public:
     void note (int note, float force, float demiTons, float duree) noexcept;
     /** Joue une piste (ecoute a la souris). coucheSeule : -1 = toutes. */
     void jouer (int piste, float force, float demiTons, float duree, int coucheSeule = -1) noexcept;
+    /** Lance l'elan d'une piste ; le coup est attendu dans `echantillons`. frapper : le coup part tout seul (ecoute). */
+    void elan (int piste, int echantillons, float force, bool frapper = false, bool annonce = false, uint32_t graine = 0) noexcept;
+    /** Coupe les elans que l'annonce a lances (pas ceux d'une note ni de l'ecoute). */
+    void couperElans() noexcept;
+    const Elan& elanDe (int piste) const noexcept { return reglages.pistes[(size_t) piste].elan; }
+    bool elanPret (int piste) const noexcept { return reglages.pistes[(size_t) piste].active != 0 && reglages.pistes[(size_t) piste].elan.type != 0; }
+    /** Piste dont l'elan repond a cette note, -1 si aucune. */
+    int elanDeNote (int note) const noexcept;
+
     void toutCouper() noexcept
     {
+        for (auto& e : etats)
+        {
+            e.elan.couper();
+            e.attente = 0;
+        }
         for (auto& e : etats)
             for (auto& v : e.voix)
                 v.couper (6.0f);
@@ -91,9 +108,15 @@ public:
     Vues vues;
 
 private:
+    /** Hauteur imposee a la queue d'un kick par la tonalite, 0 = libre. */
+    float queueImposee (int piste) const noexcept;
     struct Etat
     {
         std::array<Voix, 2> voix {};
+        VoixElan elan;
+        bool annonce = false;      // l'elan vient de l'annonce, pas d'une note
+        int attente = 0;           // echantillons avant le coup d'ecoute, 0 = aucun
+        float forceAttente = 0.0f;
         int prochaine = 0;
         uint32_t coups = 0;
         int queue = 0; // echantillons de traitement restants apres le dernier coup
