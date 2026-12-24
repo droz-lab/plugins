@@ -131,3 +131,9 @@ Suite prévue (0.25) : phrases de kit (fills et variations répartis sur plusieu
 Batteur.h : `voixDesRoles` (caisse = piste Backbeat avec son snare, hat = Accompagnement ch/ch2, reponse[] = pistes Réponse) ; dans `coup`, position de tirage `sh` = cellule répétée (60 %, hash 95) sauf le dernier temps. Jeux.h : S/R/C sur V.caisse, H/Q sur V.hat, P d'abord sur la Réponse. Drop.h garde `voixDu` (kit seul) : les montées ne changent pas. Les empreintes du prototype ne bougent pas (le batteur n'existe pas dans le prototype).
 Courbes : `courbesDuPas` passe chaque valeur dans `droz::phrase::moduler` (période = une mesure, tour = mesure, groupe de 4, énergie = geste Énergie ; 0.5 = neutre). Dépend de la PR commune 321.
 Piège Windows : `__builtin_popcount` n'existe pas sous MSVC (0.24 rouge une fois) → `std::popcount` (<bit>).
+
+## 2026-12-24 : 0.26.0, retours de l'agent qui a joué le live (go Zomban « reprend toutes les propositions »)
+
+Tonalité : `coupsDuPas` retirait 3 au numéro de note en la (kick 36 → 33), donc un autre élément dans Addictive Drums ou un drum rack. Le décalage part maintenant en CC de hauteur (`tonalEnCC`, à partir du premier décalage ; 64 au retour en do). Un son qui n'écoute pas ce CC ne s'accorde plus : relier le CC de la piste à son pitch. L'écoute interne suit toujours.
+Panneau Pistes de Cosmogony : `inscrireLive` chaque seconde, `SuiviPilotage` lu à chaque bloc, même à l'arrêt.
+Fausse alerte du même agent : Densité et Complexité marchent bien quand Cosmogony mène (vérifié, 37 → 11 coups par mesure).

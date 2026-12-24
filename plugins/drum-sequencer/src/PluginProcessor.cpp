@@ -927,6 +927,24 @@ void PluginProcessor::annoncerPiste()
     pistesBoson.poser (instanceBoson, droz::boson::Source::drumSequencer, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter() + 1);
 }
 
+void PluginProcessor::inscrireLive()
+{
+    inscritMs = juce::Time::getMillisecondCounter();
+    juce::String nom;
+    {
+        const juce::SpinLock::ScopedLockType l (verrouNom);
+        nom = nomPisteDaw;
+    }
+    if (nom.isEmpty())
+        nom = "Drum Sequencer";
+    droz::boson::v2::Identite id;
+    id.source = droz::boson::Source::drumSequencer;
+    id.role = droz::boson::v2::Role::batterie;
+    id.bus = droz::boson::v2::busDuRole (id.role);
+    droz::boson::v2::detail::copierNom (id.nom, nom.toRawUTF8());
+    live2->inscrire (instanceBoson, id, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+}
+
 void PluginProcessor::publierScenes()
 {
     auto m = std::make_unique<droz::boson::MemoiresPubliees>();
@@ -2490,7 +2508,7 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
 
 template <typename Emettre>
 void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
-                                  const dds::drop::Temps* T, int decalTonal, int modsFills) noexcept
+                                  const dds::drop::Temps* T, int decalTonal, int modsFills, bool tonalEnCC) noexcept
 {
     const auto& R = J.r;
     const auto& K = J.kit;
@@ -2722,9 +2740,12 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         const int amp = ed.ampPitch[v] > 0 ? ed.ampPitch[v] : 12;
         // courbes de pitch (pCurve du prototype) : sur le cycle joue, pas sur une partie seule
         const int pc = partieForcee >= 0 ? 0 : dds::courbes::pitchDe (ed.courbes, R, K, J.cq, *motifA, *motifB, bar, s, v, fillsOn);
-        const int dt = (v < 4 || (v >= 8 && v < dds::nbPistes)) ? decalTonal : 0; // pas les hats
+        // La tonalite part toujours en CC de hauteur : la note choisit l'element du kit, elle ne bouge pas (0.26, avant :
+        // en la, le kick 36 sortait en 33, un autre element dans Addictive Drums ou un drum rack).
+        const bool suitTon = v < 4 || (v >= 8 && v < dds::nbPistes); // pas les hats
+        const int dt = suitTon ? decalTonal : 0;
         const int pm = mf.actif && modsFills == 1 ? mf.pitch : 0; // MIDI : le pitch du fill change la note ; Boson : la note reste
-        const bool hauteur = x.aPt || x.pt != 0 || x.gl != 0 || pc != 0 || dt != 0 || pm != 0;
+        const bool hauteur = x.aPt || x.pt != 0 || x.gl != 0 || pc != 0 || (suitTon && tonalEnCC) || pm != 0;
         for (int j = 0; j < r; ++j)
         {
             const double on = t0 + j * sub;
@@ -2733,7 +2754,8 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             if (parCC)
                 emit (v, on, on + gate, noteBase, vel, hauteur ? numCC : -1, juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (pt * 64.0 / amp + 0.5))), pt, mf);
             else
-                emit (v, on, on + gate, juce::jlimit (0, 127, noteBase + pt), vel, -1, 0, pt, mf);
+                emit (v, on, on + gate, juce::jlimit (0, 127, noteBase + pt - dt), vel, suitTon && tonalEnCC ? numCC : -1,
+                      juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (dt * 64.0 / amp + 0.5))), pt, mf);
         }
     }
 }
@@ -3153,6 +3175,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         bpm *= f;
     }
 
+    // 0.26 : panneau Pistes de Cosmogony (couper, solo, figer, regenerer)
+    const auto msLive = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+    pilotage.lire (*live2, instanceBoson, boson.meneurVivant (msLive), msLive);
+    if (pilotage.regenerer)
+        commandeRegenerer.store (1);
+
     if (! playing || numSamples == 0)
     {
         if (wasPlaying)
@@ -3192,7 +3220,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // 0.12 : Freeze et Drop
         const int N = jeu->N;
         const auto n0 = static_cast<int64_t> (std::floor (ppq0 / jeu->p + 1.0e-9));
-        const bool gelVoulu = pFreeze->load() > 0.5f;
+        const bool gelVoulu = pFreeze->load() > 0.5f || pilotage.p.figee != 0;
         // 0.16 (Zomban) : jusqu'a 1/2 temps (choix ajoutes a la fin : identifiants et anciens projets intacts)
         const int bt = dds::pasParTemps (N);
         const int64_t Lg[7] = { std::max (1, N / 2), N, 2 * N, 4 * N, std::max (1, bt / 2), bt, 2 * bt };
@@ -3230,6 +3258,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             decalTonal = d;
             decalTonalVu.store (d);
+            tonalEnvoye = tonalEnvoye || d != 0;
         }
         // 0.13 : l'energie des bus batterie (1 kick+caisse, 3 hats, 4 percs) pousse ou retient la Vie, par paliers,
         // seulement en debut de mesure : changer la Vie relit le pattern, jamais au milieu d'une mesure.
@@ -3444,7 +3473,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const auto oOff = offsetOf (off);
                 if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
                     evs[(size_t) nbEv++] = { (int) oOff, v, note, 0, K.son[v], energie, -1, 0, 0, {} };
-            }, &T, decalTonal, sortieModsFills.load() <= 1 ? sortieModsFills.load() : -1);
+            }, &T, decalTonal, sortieModsFills.load() <= 1 ? sortieModsFills.load() : -1, tonalEnvoye);
         }
     }
     // La bascule est passee : le pattern rappele devient le pattern qui joue.
@@ -3484,6 +3513,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             sortie.addEvent (juce::MidiMessage::controllerEvent (canal, juce::jlimit (0, 127, e.cc), juce::jlimit (0, 127, e.ccv)), e.sample);
             continue;
         }
+        if (pilotage.muette && e.vel > 0)
+            continue; // coupee depuis Cosmogony : les note-off passent
         const int note = juce::jlimit (0, 127, e.note);
         if (e.vel > 0 && e.cc >= 0)
             sortie.addEvent (juce::MidiMessage::controllerEvent (canal, juce::jlimit (0, 127, e.cc), juce::jlimit (0, 127, e.ccv)), e.sample);
