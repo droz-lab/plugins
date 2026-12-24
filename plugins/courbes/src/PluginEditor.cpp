@@ -2008,6 +2008,8 @@ void PluginEditor::majCalques()
 
 bool PluginEditor::keyPressed (const juce::KeyPress& k)
 {
+    if (panneauReglages != nullptr || fiches != nullptr || bibliotheque.ouverte())
+        return false; // rien ne change derriere un panneau ouvert
     // 0.15 : raccourcis communs (droz::ui::lireTouche). Pas de drop ici : D et Echap repartent a l'hote.
     using R = droz::ui::Raccourci;
     int numero = 0;
@@ -2294,9 +2296,7 @@ void PluginEditor::ouvrirTiroir (Tiroir i, bool ouvert)
     int apres = ouvert ? (bit | (avant & sortieBit)) : (avant & ~bit);
     if (i == Tiroir::sortie) // la carte Sortie CC ne ferme pas le tiroir ouvert
         apres = ouvert ? (avant | bit) : (avant & ~bit);
-    if (apres == avant)
-        return;
-    processor.tiroirs = apres;
+    processor.tiroirs = apres; // meme sans changement : un etat recharge a pu ouvrir une autre page que celle montree
     majTiroirs();
 }
 

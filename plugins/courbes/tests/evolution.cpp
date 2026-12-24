@@ -445,7 +445,10 @@ int main()
       s.p.enregistrerPartie (3); envoyer (16, 36);
       verifie (s.p.getPartie() == 0, "note 36 : la memoire 1 revient");
       s.p.canalCommandes = 0; envoyer (16, 39);
-      verifie (s.p.getPartie() == 0, "canal des commandes a 0 : aucune commande"); }
+      verifie (s.p.getPartie() == 0, "canal des commandes a 0 : aucune commande");
+      PluginProcessor vieux; juce::MemoryBlock mb; s.p.getStateInformation (mb);
+      vieux.setStateInformation (mb.getData(), static_cast<int> (mb.getSize()));
+      verifie (vieux.canalCommandes.load() == 0, "canal des commandes garde dans le projet"); }
 
     // v0.8 : modes d'evolution : chances, roles et zone de toutes les courbes ouvertes.
     { Session s; s.p.appliquerModeEvolution (5); // Dialogue

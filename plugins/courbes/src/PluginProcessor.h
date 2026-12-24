@@ -18,6 +18,7 @@
 
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <limits>
 #include <vector>
 
@@ -477,6 +478,7 @@ private:
     int galaxieCosmo = 0, caseCosmo = 0;
     std::atomic<int> galaxieDemandee { -1 }; // le fil audio demande a l'interface de partager cette Galaxie
     std::atomic<bool> varierDemande { false }, garderDemande { false }; // 0.15 : notes de commande, faites par le minuteur
+    std::bitset<16 * 128> notesCommande; // 0.15 : fil audio, notes d'appui prises comme commandes (leur relache aussi)
     int memoireCommandee = -1; // 0.15 : fil audio, case demandee par une note dans ce bloc
     std::atomic<int> gardeDemandee { -1 };   // 0.11 : Cosmogony "garder partout" : Galaxie * 16 + case a remplir
     bool appliquerPartieAudio (int c) noexcept; // memoire `c` de la Galaxie partagee (sous verrouPartage tente)
