@@ -158,12 +158,21 @@ que le DS et Cosmogony, pièce commune `droz/panneaux.h`) :
   grille prend la place. Par défaut : Jeu en bas, Mémoires à droite. Gardé dans le projet (`disposition`).
 - À droite (étroit), chaque page se range sur une colonne ; ce qui ne tient pas se cache et un mot le dit (replier le
   bas, ou ouvrir la page en bas). Sortie (engrenage) s'ouvre toujours en bas.
-- (Zomban 24/12, après la première capture) Ligne du haut : Bibliothèque, puis Varier et sa cible, Muter, Garder,
-  Freeze (le flocon seul), la quantification ; à droite la grille d'harmonie et l'engrenage. Il n'y a plus de ligne
-  Décider sous la grille.
-- Barre d'édition dans le cadre de la grille (dessins comme dans Biocycles) : Sélection, Crayon, Gomme (touches 1 2 3,
-  V B E), Annuler, Rétablir, Copier, Coller (la mesure survolée en dernier), Vélocité de toutes les notes, et à droite
-  Gamme / Chromatique.
+- (Zomban 24/12, après la première capture) Ligne du haut : Bibliothèque, puis Varier et sa cible, Muter, les gestes
+  de Cosmogony (Développer, Contraster, Dépouiller), Garder, Freeze (le flocon seul), la quantification ; à droite
+  l'engrenage. Il n'y a plus de ligne Décider sous la grille.
+  - Développer : `energie_decalage` +15, Vie +10, ornements +10, et Muter.
+  - Contraster : un autre jeu du rôle, l'autre registre (0 ↔ ±1 octave), l'énergie décalée de l'autre côté (±20 si nulle).
+  - Dépouiller : `energie_decalage` −25, Vie −15, silences de la Vie +25, et Muter. Ctrl+Z annule chacun.
+- Barre d'édition dans le cadre de la grille (dessins communs `droz/icones.h`, comme Biocycles et le DS) : Sélection,
+  Crayon, Gomme, Vélocité (touches 1 2 3 4 ; V B E), Annuler, Rétablir, Copier, Coller (la mesure survolée en dernier),
+  le voyant VÉL (vélocité des notes posées, reprend la note touchée, double-clic 100), et à droite la source de la
+  grille, son tiroir Grille et Gamme / Chromatique.
+- Comme le DS : la vélocité se voit en hauteur de barre dans chaque note (la case en fond). Mode Vélocité : glisser
+  haut/bas sur une note (sur une note choisie, toutes les choisies ; Ctrl+A puis glisser = toutes).
+- Les onglets ont un dessin animé par page (`droz::ui::dessinerPage`), comme les tiroirs de Biocycles.
+- `energie_decalage` (−50 à +50, 0) : ajoutée à l'énergie suivie ; dans le tiroir Avancé avec `force_globale`
+  (Vélocité générale).
 - « Avant » (les 8 dernières idées) passe dans la page Mémoires, comme le DS.
 - Le bouton Bibliothèque porte le logo commun (dé, bibliothèque, flocon partout).
 

@@ -271,11 +271,12 @@ private:
     std::array<juce::Rectangle<int>, 3> zonesVie;
     Tiroir tiroirAvance { juce::String::fromUTF8 ("Avancé") };
     std::vector<std::unique_ptr<Cellule>> cellulesAvance;
-    std::array<BoutonOutil, 4> outils; // Selection, Crayon, Gomme, Velocite (0.16 : dessines, dans la grille)
+    std::array<droz::ui::BoutonIcone, 4> outils; // Selection, Crayon, Gomme, Velocite (0.16 : dessins communs, dans la grille)
+    std::vector<int> pagesEntete; // 0.16 : les pages des en-tetes, dans l'ordre (pour leurs dessins)
     VoyantVel voyantVel;               // 0.16 : la velocite des notes posees, comme les voyants du DS
-    juce::TextButton developper { juce::String::fromUTF8 ("Développer ↗") }, contraster { juce::String::fromUTF8 ("Contraster ⇄") },
-                     depouiller { juce::String::fromUTF8 ("Dépouiller ↘") }; // 0.16 : les gestes de Cosmogony
-    std::array<BoutonOutil, 4> actionsGrille; // 0.16 : Annuler, Retablir, Copier, Coller la mesure
+    juce::TextButton developper { juce::String::fromUTF8 ("Développer") }, contraster { "Contraster" },
+                     depouiller { juce::String::fromUTF8 ("Dépouiller") }; // 0.16 : les gestes de Cosmogony
+    std::array<droz::ui::BoutonIcone, 4> actionsGrille; // 0.16 : Annuler, Retablir, Copier, Coller la mesure
     juce::Rectangle<int> zoneGrille, barreEdition; // 0.16 : la grille et sa barre d'edition, dans un meme cadre
     void majOutils();
     juce::Rectangle<int> zoneQuoi, zoneAvant, zoneResumeAvance;

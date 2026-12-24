@@ -117,18 +117,6 @@ private:
     void regler (float v);
 };
 
-/** 0.16 (Zomban : « les modes d'édition dans la grille, avec les images comme dans Biocycles ») : un outil ou
-    une action de la grille, dessine. 0 Selection (fleche), 1 Crayon, 2 Gomme, 3 Annuler, 4 Retablir,
-    5 Copier, 6 Coller. Les outils portent leur touche (1, 2, 3) dans le coin ; allume = case orange. */
-class BoutonOutil final : public juce::Button
-{
-public:
-    BoutonOutil() : juce::Button ({}) {}
-    int sorte = 0;
-    juce::String touche;
-    void paintButton (juce::Graphics&, bool survol, bool appui) override;
-};
-
 /** 0.16 (comme les voyants du DS) : « VÉL 100 », la velocite des notes posees au crayon. Glisser haut/bas ou
     molette ; il reprend la valeur de la note qu'on touche ; double-clic = 100. */
 class VoyantVel final : public juce::Component, public juce::SettableTooltipClient

@@ -1245,7 +1245,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         for (int k = 0; k < 4; ++k)
         {
             auto& b = outils[(size_t) k];
-            b.sorte = k == 3 ? 7 : k;
+            using I = droz::ui::BoutonIcone::Icone;
+            static const I icones[4] = { I::selection, I::crayon, I::gomme, I::velocite };
+            b.icone = icones[k];
             b.touche = juce::String (k + 1);
             b.setClickingTogglesState (false);
             b.setTooltip (fr (aides[k]) + fr (" Ctrl+C / Ctrl+V : copier / coller la mesure sous la souris, aussi d'un Orbiter à un autre."));
@@ -1266,7 +1268,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         for (int k = 0; k < 4; ++k)
         {
             auto& b = actionsGrille[(size_t) k];
-            b.sorte = 3 + k;
+            using I = droz::ui::BoutonIcone::Icone;
+            static const I icones[4] = { I::annuler, I::retablir, I::copier, I::coller };
+            b.icone = icones[k];
             b.setTooltip (fr (aidesActions[k]));
             addAndMakeVisible (b);
         }
@@ -1579,6 +1583,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // 0.16 : les deux fenetres a onglets (bas et droite), comme le DS
     for (auto* e : { &enteteBas, &enteteDroite })
         addAndMakeVisible (*e);
+    // 0.16 : les dessins communs des pages (comme les tiroirs de Biocycles), animes sur la page choisie ou au survol
+    for (auto* e : { &enteteBas, &enteteDroite })
+        e->dessinerIcone = [this] (juce::Graphics& g, juce::Rectangle<float> z, int k, juce::Colour encre, double t) {
+            if (k < 0 || k >= (int) pagesEntete.size())
+                return;
+            using P = droz::ui::Page;
+            const int p = pagesEntete[(size_t) k];
+            droz::ui::dessinerPage (g, z, p == 0 ? P::jeu : (p == 2 ? P::memoires : (p == 3 ? P::courbes : P::interactions)), encre, t);
+        };
     enteteBas.onChoix = [this] (int k) {
         const auto l = pagesDispo();
         if (k < 0 || k >= (int) l.size())
@@ -1981,6 +1994,7 @@ void PluginEditor::majPages()
             if (l[k] == dispo.droite)
                 kDroite = (int) k;
         }
+        pagesEntete = l;
         enteteBas.setPages (noms, aides);
         enteteDroite.setPages (noms, aides);
         enteteBas.setEtat (sortieOuverte ? -1 : kBas, kDroite, dispo.basReplie && ! sortieOuverte);
@@ -2055,6 +2069,16 @@ void PluginEditor::majLienBiocycles()
 
 void PluginEditor::timerCallback()
 {
+    {
+        // 0.16 : l'animation des dessins d'onglets (le temps reste petit : pas d'angle enorme, voir PIEGES)
+        const double t = std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.001, 3600.0);
+        for (auto* e : { &enteteBas, &enteteDroite })
+            if (e->isShowing())
+            {
+                e->temps = t;
+                e->repaint();
+            }
+    }
     padEnergieVie.suivre();
     padRegistreClave.suivre();
     noterHistorique();
@@ -2286,22 +2310,22 @@ void PluginEditor::resized()
         // Muter, Garder, Freeze, la quantification
         biblioB.setBounds (haut.removeFromLeft (juce::jmin (130, haut.getWidth())));
         haut.removeFromLeft (6);
-        varier.setBounds (haut.removeFromLeft (juce::jmin (110, haut.getWidth())));
+        varier.setBounds (haut.removeFromLeft (juce::jmin (100, haut.getWidth())));
         haut.removeFromLeft (6);
-        cibleVarier.setBounds (haut.removeFromLeft (juce::jmin (100, haut.getWidth())));
+        cibleVarier.setBounds (haut.removeFromLeft (juce::jmin (90, haut.getWidth())));
         haut.removeFromLeft (8);
         // 0.16 : les gestes de Cosmogony a cote de Muter
-        const int wg = juce::jlimit (60, 118, (haut.getWidth() - 6 * 6 - (m::row + 10) - 100 - 72) / 4);
+        const int wg = juce::jlimit (60, 112, (haut.getWidth() - 6 * 6 - (m::row + 10) - 90 - 2 * 66) / 3);
         for (juce::Component* b : std::initializer_list<juce::Component*> { &muter, &developper, &contraster, &depouiller })
         {
-            b->setBounds (haut.removeFromLeft (juce::jmin (b == &muter ? 72 : wg, haut.getWidth())));
+            b->setBounds (haut.removeFromLeft (juce::jmin (b == &muter ? 66 : wg, haut.getWidth())));
             haut.removeFromLeft (6);
         }
-        garder.setBounds (haut.removeFromLeft (juce::jmin (72, haut.getWidth())));
+        garder.setBounds (haut.removeFromLeft (juce::jmin (66, haut.getWidth())));
         haut.removeFromLeft (6);
         freeze.setBounds (haut.removeFromLeft (juce::jmin (m::row + 10, haut.getWidth()))); // le flocon seul, comme le DS
         haut.removeFromLeft (6);
-        quantif.setBounds (haut.removeFromLeft (juce::jmin (100, haut.getWidth())));
+        quantif.setBounds (haut.removeFromLeft (juce::jmin (90, haut.getWidth())));
     }
     area.removeFromTop (8);
     zoneQuoi = area.removeFromTop (14);

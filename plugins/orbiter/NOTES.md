@@ -201,3 +201,8 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   Rétablir/Copier/Coller), barre d'édition = première ligne du cadre de la grille (zoneGrille, barreEdition peints par
   l'éditeur), Gamme dans la barre, Varier/Muter/Garder/Freeze/quantification sur la ligne de la Bibliothèque.
   Copier/Coller par bouton : la mesure survolée en dernier (VuePartie::derniereMesure).
+- Second retour : « vélocité de l'édition comme dans DS », « affichage comme dans DS », « icônes comme Biocycles »,
+  « tous les modes comme dans Cosmogony ». Fait : Outil::velocite (touche 4), velNouvelle + VoyantVel (Facade),
+  notes en barres de hauteur ; BoutonIcone et dessinerPage de la PR commune 339 (fil DS, mêmes dessins partout ;
+  le BoutonOutil local est retiré) ; gesteDeveloppement (1, 2, 3) dans le processeur, param energie_decalage.
+  force_globale reste (identifiant gardé), rangé dans Avancé.
