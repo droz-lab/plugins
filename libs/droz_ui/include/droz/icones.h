@@ -2,6 +2,9 @@
 //  - de : tout bouton qui tire au hasard (un pattern, une partie, un reglage) porte ce de, dans tous les plugins.
 //  - flocon : Freeze (geler ce qui joue).
 //  - engrenage : reglages du plugin (taille de la fenetre, preferences).
+//  - bibliotheque : tout bouton qui ouvre un choix parmi des apercus (patterns, phrases, grilles, presets).
+//    24/12 (Zomban) : de, bibliotheque et flocon sont les trois reperes de tous les plugins Droz (Cosmogony, Orbiter,
+//    Drum Sequencer, Biocycles et les suivants) : « Random », « Generer », « Choisir », « Geler »… portent ces dessins.
 // Dessins seuls (dessinerDe, dessinerFlocon, dessinerEngrenage) et un bouton qui les porte (BoutonIcone), avec ou
 // sans texte. Couleurs de droz::ui::colours seulement ; le fond du bouton vient du LookAndFeel Droz.
 #pragma once
@@ -45,6 +48,17 @@ inline void dessinerFlocon (juce::Graphics& g, juce::Rectangle<float> r, juce::C
     g.strokePath (f, juce::PathStrokeType (juce::jmax (1.2f, R * 0.17f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
+/** La bibliotheque : quatre petites cartes (choisir parmi des apercus). */
+inline void dessinerBibliotheque (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    const float t = juce::jmin (r.getWidth(), r.getHeight());
+    const auto d = r.withSizeKeepingCentre (t, t).reduced (0.5f);
+    const float e = juce::jmax (1.5f, t * 0.14f), w = (d.getWidth() - e) * 0.5f;
+    g.setColour (c);
+    for (int k = 0; k < 4; ++k)
+        g.drawRoundedRectangle (d.getX() + (float) (k % 2) * (w + e), d.getY() + (float) (k / 2) * (w + e), w, w, t * 0.08f, juce::jmax (1.0f, t * 0.08f));
+}
+
 /** L'engrenage : huit dents, un trou au centre (de la couleur du fond, trou). */
 inline void dessinerEngrenage (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, juce::Colour trou)
 {
@@ -68,7 +82,7 @@ inline void dessinerEngrenage (juce::Graphics& g, juce::Rectangle<float> r, juce
 class BoutonIcone : public juce::TextButton
 {
 public:
-    enum class Icone { de, flocon, engrenage };
+    enum class Icone { de, flocon, engrenage, bibliotheque };
 
     explicit BoutonIcone (Icone i = Icone::de, const juce::String& texte = {}) : juce::TextButton (texte), icone (i) {}
 
@@ -98,12 +112,13 @@ public:
             g.drawFittedText (texte, juce::Rectangle<float> (place.getRight() + 5.0f, zone.getY(), zone.getRight() - place.getRight() - 5.0f, zone.getHeight()).toNearestInt(),
                               juce::Justification::centredLeft, 1);
         }
-        const auto couleurIcone = (survol && actif && icone == Icone::de) ? colours::accent : couleurTexte;
+        const auto couleurIcone = (survol && actif && (icone == Icone::de || icone == Icone::bibliotheque)) ? colours::accent : couleurTexte;
         switch (icone)
         {
             case Icone::de: dessinerDe (g, place, couleurIcone); break;
             case Icone::flocon: dessinerFlocon (g, place, getToggleState() ? colours::accent : couleurIcone); break;
             case Icone::engrenage: dessinerEngrenage (g, place, couleurIcone, fond); break;
+            case Icone::bibliotheque: dessinerBibliotheque (g, place, couleurIcone); break;
         }
     }
 };
