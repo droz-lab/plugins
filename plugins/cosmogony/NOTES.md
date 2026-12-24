@@ -180,3 +180,16 @@
 - OSC : partie/suivante (partie/nom renomme tout de suite, elle attend), grille, piste/coupe, solo, fige, regenerer par nom de piste ou par ligne. Le pilotage passe par le fil de l'interface, comme le panneau Pistes.
 - Constat : avant Orbiter 0.13 et le Drum Sequencer 0.26, aucun generateur ne lisait le panneau Pistes (M, S, F, R sans effet).
 - Reste : valeurs propres (V) et rangs, a lire par les generateurs.
+
+## 2026-12-24 : 0.10.0, fenetres a onglets, generateurs, journal des actions (retours Zomban du 24/12)
+- Depend de #332 (panneaux.h, fil DS) et #333 (facade.h : zone DrozBosonFacade1, Mappeur::declarerGrands / nommer).
+- Ecriture vers les generateurs : lignes Reglages 192 a 223 (fil de l'interface), une par (instance, reglage), liberees 3 s apres (sinon un generateur rouvert les rejouerait). Le looper garde 0-127, Preparer 224-247.
+- Lien style/clave : suivreGenerateurs() toutes les 250 ms (minuterie). Un etat « vu » par generateur evite le ping-pong ; un nouveau venu prend le style de Cosmogony s'il en a un.
+- « Replier a gauche » (Zomban) : lu comme « tout peut se replier » (chevron de chaque fenetre) ; a confirmer.
+- Le DS et Orbiter doivent appeler declarerGrands / nommer (fils DS et Orbiter prevenus) ; avant ca, le menu Generateurs est vide.
+- Relecture du diff par un second agent : voir la PR.
+- 0.10.0 : logos communs Droz (droz/icones.h) : de devant Générer, bibliothèque devant Choisir (demande Zomban 24/12 : mêmes logos dans tous les VST).
+- 0.10.0 : placement des fenetres = regle commune DS/Cosmogony/Orbiter (Zomban 24/12) : bas pleine largeur, droite jusqu'a 8 px au-dessus du bas ; repliees 24 px en bas, 28 px a droite.
+- 0.10.0 (24/12 suite) : Choisir/Generer/mesures/7e/surprise a gauche de la ligne du haut (comme le DS) ; Quantification = menu dans les parametres generaux ; icones des menus (live, pistes, journal, aide) et pages animees des onglets via droz/icones.h (PR commune icones des menus).
+- 0.10.0 homogeneisation (doc https://claude.ai/artifact/SWGmNJdpU3Wog3EVMQWK7o, go Zomban 24/12) : notes de commande communes sur le canal 16 (engrenage), 36-51 scenes, 52 Varier, 53 Drop (2e appui annule), 58 Garder, 59-61 gestes, 62 annuler ; Drop du bouton et de D : 2e appui annule ; montee 2 mesures par defaut ; onglets dans l'ordre commun Jeu, Preparer, Bus, Looper, Memoires (ex-Idees, avec Avant) ; Varier avec le de ; Choisir devient Bibliotheque ; fenetre du bas au-dessus du pied ; textes du journal coupes avant le point suivant. Attend les controles communs (curseur, choix allume, case memoire) du fil homogeneisation.
+- 0.10.0 controles communs (PR 343, droz/controles.h) : curseurs (point lumineux + dessin du reglage), PadXY commun (arc et point entendu par dessinerDessous), GrilleMemoires pour les 16 idees (menu complete : preparer, avec tonalite, avec partie, arrivee ; pas de « Vider » faute d'ordre), PointInfo commun, fleches Annuler / Retablir communes, choix allume orange plein. Quantification publiee dans Boson (Etat::quantif = parametre + 1). Reste : axe du pad Forme (asymetrie) ecrit la valeur de symetrie (PadXY commun n'inverse pas le texte).

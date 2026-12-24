@@ -85,6 +85,38 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
     g.drawRoundedRectangle (r, metrics::corner, on ? 1.2f : 1.0f);
     const auto col = ! actif ? colours::line : (on ? texteOn : (over ? colours::text : texteOff));
     g.setColour (col);
+    if (icone == Icone::de || icone == Icone::bibliotheque || icone == Icone::flocon || icone == Icone::aide
+        || icone == Icone::journal || icone == Icone::live || icone == Icone::pistes)
+    {
+        // icone commune devant le texte, en orange au survol pour ce qui tire au hasard ou ouvre la bibliotheque
+        const auto texte = droz::ui::upper (getButtonText());
+        const auto police = droz::ui::caps (9.5f);
+        const float t = juce::jmin (r.getHeight() - 6.0f, 14.0f);
+        const float lt = texte.isEmpty() ? 0.0f : (float) juce::GlyphArrangement::getStringWidthInt (police, texte);
+        const float x0 = juce::jmax (r.getX() + 4.0f, r.getCentreX() - (t + (texte.isEmpty() ? 0.0f : 5.0f + lt)) * 0.5f);
+        const juce::Rectangle<float> place (x0, r.getCentreY() - t * 0.5f, t, t);
+        const auto couleurIcone = (over && actif && (icone == Icone::de || icone == Icone::bibliotheque)) ? colours::accent
+                                : (icone == Icone::flocon && on ? colours::accent : col);
+        switch (icone)
+        {
+            case Icone::de: droz::ui::dessinerDe (g, place, couleurIcone); break;
+            case Icone::bibliotheque: droz::ui::dessinerBibliotheque (g, place, couleurIcone); break;
+            case Icone::flocon: droz::ui::dessinerFlocon (g, place, couleurIcone); break;
+            case Icone::aide: droz::ui::dessinerAide (g, place, couleurIcone); break;
+            case Icone::journal: droz::ui::dessinerJournal (g, place, couleurIcone); break;
+            case Icone::live: droz::ui::dessinerLive (g, place, couleurIcone); break;
+            case Icone::pistes: droz::ui::dessinerPistes (g, place, couleurIcone); break;
+            default: break;
+        }
+        if (texte.isNotEmpty())
+        {
+            g.setColour (col);
+            g.setFont (police);
+            g.drawText (texte, juce::Rectangle<float> (place.getRight() + 5.0f, r.getY(), r.getRight() - place.getRight() - 5.0f, r.getHeight()),
+                        juce::Justification::centredLeft, false);
+        }
+        return;
+    }
     if (icone == Icone::aucune)
     {
         g.setFont (droz::ui::caps (9.5f));
@@ -95,20 +127,12 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
     const auto ctr = c.getCentre();
     switch (icone)
     {
-        case Icone::defaire:
-        case Icone::refaire:
-        {
-            // fleche courbe : un arc puis une pointe (vers la gauche pour Defaire)
-            const float sens = icone == Icone::defaire ? 1.0f : -1.0f;
-            juce::Path arc;
-            arc.addCentredArc (ctr.x, ctr.y + 2.0f, 5.5f, 4.5f, 0.0f, -sens * juce::MathConstants<float>::halfPi, sens * juce::MathConstants<float>::halfPi * 0.9f, true);
-            g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            const juce::Point<float> q (ctr.x - sens * 5.5f, ctr.y + 2.0f);
-            juce::Path pointe;
-            pointe.addTriangle (q.x - sens * 3.5f, q.y, q.x + sens * 1.5f, q.y - 3.5f, q.x + sens * 1.5f, q.y + 3.5f);
-            g.fillPath (pointe);
+        case Icone::defaire: // 24/12 : les fleches communes (droz/icones.h)
+            droz::ui::dessinerAnnuler (g, r.withSizeKeepingCentre (16.0f, 16.0f), col);
             break;
-        }
+        case Icone::refaire:
+            droz::ui::dessinerRetablir (g, r.withSizeKeepingCentre (16.0f, 16.0f), col);
+            break;
         case Icone::engrenage:
             droz::ui::dessinerEngrenage (g, c, col, on ? fondOn : colours::panel.darker (0.25f)); // icone commune (droz/icones.h)
             break;
@@ -150,48 +174,9 @@ void Bouton::paintButton (juce::Graphics& g, bool over, bool down)
             }
             break;
         }
-        case Icone::aucune: break;
+        case Icone::aucune: case Icone::de: case Icone::bibliotheque: case Icone::flocon:
+        case Icone::aide: case Icone::journal: case Icone::live: case Icone::pistes: break;
     }
-}
-
-void Curseur::paint (juce::Graphics& g)
-{
-    const auto r = getLocalBounds().toFloat().reduced (8.0f, 0.0f);
-    const float cy = r.getCentreY();
-    const float p = r.getX() + r.getWidth() * static_cast<float> (valueToProportionOfLength (getValue()));
-    const float a = isEnabled() ? 1.0f : 0.35f;
-    g.setColour (juce::Colour (0xff3a4047).withMultipliedAlpha (a));
-    g.fillRoundedRectangle (r.getX(), cy - 2.0f, r.getWidth(), 4.0f, 2.0f);
-    g.setColour (couleur.withMultipliedAlpha (a));
-    g.fillRoundedRectangle (r.getX(), cy - 2.0f, p - r.getX(), 4.0f, 2.0f);
-    g.setColour (couleur.withAlpha (0.25f * a));
-    g.fillEllipse (p - 8.0f, cy - 8.0f, 16.0f, 16.0f);
-    g.setColour (couleur.withMultipliedAlpha (a));
-    g.fillEllipse (p - 6.0f, cy - 6.0f, 12.0f, 12.0f);
-}
-
-void PointInfo::paint (juce::Graphics& g)
-{
-    const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    g.setColour (isMouseOver() ? colours::text : colours::dim);
-    g.drawEllipse (r, 1.2f);
-    g.setFont (droz::ui::caps (9.0f));
-    g.drawText ("i", r, juce::Justification::centred, false);
-}
-
-void PointInfo::mouseUp (const juce::MouseEvent&)
-{
-    auto* texte = new juce::Label ({}, getTooltip());
-    texte->setFont (droz::ui::body (13.0f));
-    texte->setColour (juce::Label::textColourId, colours::text);
-    texte->setJustificationType (juce::Justification::topLeft);
-    juce::AttributedString as;
-    as.append (getTooltip(), droz::ui::body (13.0f));
-    juce::TextLayout tl;
-    tl.createLayout (as, 320.0f);
-    texte->setSize (340, (int) tl.getHeight() + 16);
-    auto* haut = getTopLevelComponent();
-    juce::CallOutBox::launchAsynchronously (std::unique_ptr<juce::Component> (texte), haut->getLocalArea (this, getLocalBounds()), haut);
 }
 
 int Cases::valeur() const
@@ -228,108 +213,6 @@ void Cases::mouseDown (const juce::MouseEvent& e)
         {
             regler (processor, parametre, (float) (i + base));
             repaint();
-        }
-}
-
-juce::Rectangle<float> PadsSnapshots::pad (int i) const
-{
-    const int col = juce::jlimit (1, 16, colonnes), rangs = (cosmo::nbSnapshots + col - 1) / col;
-    const float l = ((float) getWidth() - (float) (col - 1) * 6.0f) / (float) col;
-    const float h = ((float) getHeight() - (float) (rangs - 1) * 6.0f) / (float) rangs;
-    return { (float) (i % col) * (l + 6.0f), (float) (i / col) * (h + 6.0f), l, h };
-}
-
-void PadsSnapshots::paint (juce::Graphics& g)
-{
-    // 0.8 : une carte par Idee : numero et nom, degres de sa grille, petite barre d'energie, couleur du lead
-    const auto snaps = processor.snapshots();
-    const auto grilles = processor.grilles();
-    const int courant = processor.snapshotCourant.load(), arme = processor.snapshotArme.load();
-    const int preparee = processor.preparation().ideePreparee.load();
-    const bool clignote = (juce::Time::getMillisecondCounter() / 250) % 2 == 0;
-    for (int i = 0; i < cosmo::nbSnapshots; ++i)
-    {
-        const auto c = pad (i);
-        const auto& s = snaps[(size_t) i];
-        if (s.plein)
-        {
-            g.setColour (pal::padPlein);
-            g.fillRoundedRectangle (c, 3.0f);
-        }
-        else
-        {
-            g.setColour (colours::line);
-            const float dash[] = { 3.0f, 3.0f };
-            juce::Path p;
-            p.addRoundedRectangle (c.reduced (0.5f), 3.0f);
-            juce::Path pointille;
-            juce::PathStrokeType (1.0f).createDashedStroke (pointille, p, dash, 2);
-            g.fillPath (pointille);
-        }
-        if (i == courant)
-        {
-            g.setColour (colours::accent);
-            g.drawRoundedRectangle (c.reduced (1.0f), 3.0f, 2.0f);
-        }
-        else if (i == arme || i == preparee)
-        {
-            g.setColour (clignote ? colours::accent : colours::dim);
-            g.drawRoundedRectangle (c.reduced (1.0f), 3.0f, 1.5f);
-        }
-        auto txt = c.reduced (7.0f, 5.0f);
-        g.setColour (colours::dim);
-        g.setFont (droz::ui::caps (9.0f));
-        g.drawText (juce::String (i + 1), txt.removeFromTop (12.0f), juce::Justification::centredLeft);
-        if (! s.plein)
-            continue;
-        const auto nom = juce::String::fromUTF8 (s.partie.nom, (int) strnlen (s.partie.nom, sizeof (s.partie.nom)));
-        g.setColour (colours::text);
-        g.setFont (droz::ui::body (11.5f));
-        g.drawText (nom.isNotEmpty() ? nom : fr ("Idée ") + juce::String (i + 1), txt.removeFromTop (15.0f), juce::Justification::centredLeft, true);
-        // degres de la grille de l'idee
-        juce::String degres;
-        if (s.grille >= 0)
-        {
-            const auto& gr = grilles[(size_t) s.grille];
-            for (int k = 0, n = 0; k < gr.nb && n < 5; ++k)
-                if (gr.pas[(size_t) k].degre != 0 && ! gr.pas[(size_t) k].tenu)
-                {
-                    char nm[16] {};
-                    cosmo::harmonie::nom (gr.pas[(size_t) k], processor.modeEntendu.load(), nm, (int) sizeof (nm));
-                    degres << juce::String::fromUTF8 (nm) << " ";
-                    ++n;
-                }
-        }
-        g.setColour (colours::dim);
-        g.setFont (droz::ui::body (10.0f));
-        g.drawText (degres.trim(), txt.removeFromBottom (13.0f).withTrimmedRight (12.0f), juce::Justification::centredLeft, true);
-        // energie (barre) et couleur du lead
-        const auto barre = juce::Rectangle<float> (c.getRight() - 40.0f, c.getY() + 7.0f, 32.0f, 3.0f);
-        g.setColour (colours::line);
-        g.fillRect (barre);
-        g.setColour (i == courant ? colours::accent : colours::text.withAlpha (0.7f));
-        g.fillRect (barre.withWidth (barre.getWidth() * s.energie));
-        int lead = 0;
-        for (int k = 0; k < juce::jmin ((int) s.nbRangs, cosmo::maxRangsIdee); ++k)
-            if (s.rangs[(size_t) k].rang == 1)
-                lead = 1;
-        if (lead > 0)
-        {
-            g.setColour (ListeRangs::couleurRang (1));
-            g.fillEllipse (c.getRight() - 12.0f, c.getBottom() - 12.0f, 6.0f, 6.0f);
-        }
-    }
-}
-
-void PadsSnapshots::mouseUp (const juce::MouseEvent& e)
-{
-    for (int i = 0; i < cosmo::nbSnapshots; ++i)
-        if (pad (i).contains (e.position))
-        {
-            if (e.mods.isPopupMenu() && menu)
-                menu (i);
-            else if (clic)
-                clic (i, e.mods.isShiftDown());
         }
 }
 
@@ -622,12 +505,18 @@ PanneauJournal::PanneauJournal (PluginProcessor& p) : processor (p)
     vueDeroule.setRadioGroupId (41);
     vueDeroule.setToggleState (true, juce::dontSendNotification);
     vueDeroule.setTooltip (fr ("Le déroulé : le live comme un sommaire, partie par partie (sa mesure, sa durée), avec ce qui y est tombé."));
-    vueDeroule.onClick = [this] { toutVoir = false; rafraichir(); };
+    vueDeroule.onClick = [this] { toutVoir = false; actionsVoir = false; rafraichir(); };
     vueTout.setButtonText ("Tout");
     vueTout.setClickingTogglesState (true);
     vueTout.setRadioGroupId (41);
     vueTout.setTooltip (fr ("Le journal brut : une ligne par événement, dans l'ordre."));
-    vueTout.onClick = [this] { toutVoir = true; rafraichir(); };
+    vueTout.onClick = [this] { toutVoir = true; actionsVoir = false; rafraichir(); };
+    vueActions.setButtonText ("Actions");
+    vueActions.setClickingTogglesState (true);
+    vueActions.setRadioGroupId (41);
+    vueActions.setTooltip (fr ("Ce que Cosmogony a fait à chaque geste : Varier, Développer, Contraster, Dépouiller, Générer, Choisir, "
+                               "Régénérer une piste, un raccourci, un style changé dans un générateur… avec la mesure où c'est arrivé."));
+    vueActions.onClick = [this] { actionsVoir = true; rafraichir(); };
     copier.setButtonText ("Copier");
     copier.setTooltip (fr ("Copie ce qui est affiché (déroulé ou journal), pour le coller dans tes notes ou refaire le morceau."));
     copier.onClick = [this] { juce::SystemClipboard::copyTextToClipboard (liste.getText()); };
@@ -640,7 +529,7 @@ PanneauJournal::PanneauJournal (PluginProcessor& p) : processor (p)
     liste.setReadOnly (true);
     liste.setScrollbarsShown (true);
     liste.setFont (droz::ui::body (13.0f));
-    for (auto* c : { (juce::Component*) &vueDeroule, (juce::Component*) &vueTout, (juce::Component*) &copier, (juce::Component*) &vider,
+    for (auto* c : { (juce::Component*) &vueDeroule, (juce::Component*) &vueTout, (juce::Component*) &vueActions, (juce::Component*) &copier, (juce::Component*) &vider,
                      (juce::Component*) &fermerB, (juce::Component*) &liste })
         addAndMakeVisible (c);
 }
@@ -649,6 +538,15 @@ void PanneauJournal::rafraichir()
 {
     const auto j = processor.journal();
     juce::StringArray lignes;
+    if (actionsVoir)
+    {
+        for (const auto& a : processor.actions())
+            lignes.add (fr ("mes. ") + juce::String (a.mesure) + "  " + a.texte);
+        liste.setText (lignes.isEmpty() ? fr ("Rien encore : chaque geste (Varier, Développer, Générer, Régénérer…) écrit ici ce qu'il a changé.")
+                                        : lignes.joinIntoString ("\n"), false);
+        liste.moveCaretToEnd();
+        return;
+    }
     if (toutVoir)
     {
         for (const auto& e : j)
@@ -707,6 +605,7 @@ void PanneauJournal::resized()
 {
     vueDeroule.setBounds (170, 8, 90, metrics::row);
     vueTout.setBounds (264, 8, 70, metrics::row);
+    vueActions.setBounds (338, 8, 90, metrics::row);
     fermerB.setBounds (getWidth() - 14 - 80, 8, 80, metrics::row);
     vider.setBounds (fermerB.getX() - 8 - 80, 8, 80, metrics::row);
     copier.setBounds (vider.getX() - 8 - 80, 8, 80, metrics::row);
@@ -753,7 +652,12 @@ void PanneauPistes::basculer (int ligne, int bouton)
         case 1: p.coupee = p.coupee ? 0 : 1; break;
         case 2: p.solo = p.solo ? 0 : 1; break;
         case 3: p.figee = p.figee ? 0 : 1; break;
-        case 4: live.ordonner (vues[(size_t) ligne].instance, droz::boson::v2::Ordre::regenerer); repaint(); return;
+        case 4:
+            live.ordonner (vues[(size_t) ligne].instance, droz::boson::v2::Ordre::regenerer);
+            if (action)
+                action (fr ("Régénérer · ") + juce::String::fromUTF8 (vues[(size_t) ligne].id.nom) + fr (" refait sa phrase"));
+            repaint();
+            return;
         default: return;
     }
     ecrire (ligne);
@@ -1633,15 +1537,23 @@ void VueLive::paint (juce::Graphics& g)
     {
         const auto r = ligne (1).withTrimmedTop (ligne (1).getHeight() * 0.58f).reduced (0.0f, 3.0f);
         g.setFont (droz::ui::body (10.0f));
+        // 24/12 : chaque texte s'arrete avant le point suivant (deux evenements proches ne se superposent plus)
+        std::vector<std::pair<float, juce::String>> vus;
         for (const auto& e : processor.journal())
         {
             const float x = X (e.position);
-            if (x < gauche || x > gauche + largeur)
-                continue;
+            if (x >= gauche && x <= gauche + largeur)
+                vus.push_back ({ x, PluginProcessor::texteEntree (e).fromFirstOccurrenceOf ("  ", false, false) });
+        }
+        std::sort (vus.begin(), vus.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+        for (size_t k = 0; k < vus.size(); ++k)
+        {
+            const float x = vus[k].first;
             g.setColour (pal::boutonOnLine);
             g.fillEllipse (x - 3.0f, r.getCentreY() - 3.0f, 6.0f, 6.0f);
-            juce::String t = PluginProcessor::texteEntree (e).fromFirstOccurrenceOf ("  ", false, false);
-            g.drawText (t, (int) x + 5, (int) r.getY(), 120, (int) r.getHeight(), juce::Justification::centredLeft, true);
+            const float place = k + 1 < vus.size() ? vus[k + 1].first - x - 10.0f : 120.0f;
+            if (place >= 24.0f)
+                g.drawText (vus[k].second, (int) x + 5, (int) r.getY(), (int) juce::jmin (120.0f, place), (int) r.getHeight(), juce::Justification::centredLeft, true);
         }
         if (const int arme = processor.snapshotArme.load(); arme >= 0)
         {
@@ -2217,35 +2129,25 @@ void BandeOreille::paint (juce::Graphics& g)
 }
 
 //==== Pads XY (repris du Drum Sequencer) =========================================================================
-void PadXY::paint (juce::Graphics& g)
+PadXY::PadXY (PluginProcessor& p, const char* idX, const char* idY, const char* nomX, const char* nomY)
+    : processor (p), px (idX), py (idY)
 {
-    const auto z = zone();
-    g.setColour (pal::padPlein);
-    g.fillRoundedRectangle (z, 3.0f);
-    g.setColour (colours::line.withAlpha (0.5f));
-    for (int k = 1; k < 4; ++k)
-    {
-        g.drawVerticalLine (juce::roundToInt (z.getX() + z.getWidth() * k / 4.0f), z.getY(), z.getBottom());
-        g.drawHorizontalLine (juce::roundToInt (z.getY() + z.getHeight() * k / 4.0f), z.getX(), z.getRight());
-    }
-    g.setColour (colours::line);
-    g.drawRoundedRectangle (z.reduced (0.5f), 3.0f, 1.0f);
-    g.setColour (colours::dim);
-    g.setFont (droz::ui::body (10.5f));
-    g.drawText (fr ("↑ ") + fr (ny), z.reduced (5.0f, 3.0f).removeFromTop (14.0f), juce::Justification::centredLeft);
-    g.drawText (fr (nx) + fr (" →"), z.reduced (5.0f, 3.0f).removeFromBottom (14.0f), juce::Justification::centredLeft);
+    couleur = colours::accent;
+    dessinerDessous = [this] (juce::Graphics& g, juce::Rectangle<float>) { dessous (g); };
+    setAxes (processor.apvts.getParameter (idX), fr (nomX), processor.apvts.getParameter (idY), fr (nomY), false);
+}
 
+void PadXY::choisir (const char* idX, const char* idY, const char* nomX, const char* nomY, bool inverser, bool forme, bool arc)
+{
+    px = idX; py = idY; inverserY = inverser; estForme = forme; avecArc = arc;
+    setAxes (processor.apvts.getParameter (idX), fr (nomX), processor.apvts.getParameter (idY), fr (nomY), inverser);
+    repaint();
+}
+
+void PadXY::dessous (juce::Graphics& g)
+{
     const float vx = processor.apvts.getParameter (px)->getValue(), vyBrut = processor.apvts.getParameter (py)->getValue();
     const float vy = inverserY ? 1.0f - vyBrut : vyBrut;
-    const auto point = [&z] (float x, float y)
-    { return juce::Point<float> (z.getX() + 8.0f + x * (z.getWidth() - 16.0f), z.getBottom() - 8.0f - y * (z.getHeight() - 16.0f)); };
-    const juce::Point<float> p = point (vx, vy);
-    // valeurs de la main, en %
-    g.setColour (colours::text.withAlpha (0.8f));
-    g.setFont (droz::ui::caps (9.0f));
-    g.drawText (juce::String (juce::roundToInt (vx * 100.0f)) + " / " + juce::String (juce::roundToInt (vyBrut * 100.0f)),
-                z.reduced (5.0f, 3.0f).removeFromTop (14.0f), juce::Justification::centredRight);
-
     // l'arc : son chemin autour du point, et ou il en est
     auto* pa = processor.apvts.getRawParameterValue ("arc");
     static constexpr int L[] = { 0, 8, 16, 32 };
@@ -2260,7 +2162,7 @@ void PadXY::paint (juce::Graphics& g)
         for (int b = 0; b < arcL; ++b)
         {
             const float q = PluginProcessor::arcA (forme, prof, arcL, b);
-            const auto pt = point (juce::jlimit (0.0f, 1.0f, vx + q), juce::jlimit (0.0f, 1.0f, vy + q));
+            const auto pt = placeDe (juce::jlimit (0.0f, 1.0f, vx + q), juce::jlimit (0.0f, 1.0f, vy + q));
             if (b == 0)
                 chemin.startNewSubPath (pt);
             else
@@ -2270,59 +2172,15 @@ void PadXY::paint (juce::Graphics& g)
         g.strokePath (chemin, juce::PathStrokeType (1.5f));
         const float q = processor.arcValeurVue.load();
         g.setColour (colours::text);
-        g.drawEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre (point (juce::jlimit (0.0f, 1.0f, vx + q), juce::jlimit (0.0f, 1.0f, vy + q))), 1.5f);
+        g.drawEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre (placeDe (juce::jlimit (0.0f, 1.0f, vx + q), juce::jlimit (0.0f, 1.0f, vy + q))), 1.5f);
     }
-    // ce qui part vraiment (looper compris), en petit point bleu
+    // ce qui part vraiment (looper compris), en petit point cyan (la valeur entendue)
     if (entenduX >= 0.0f && entenduY >= 0.0f)
     {
         const float ey = inverserY ? 1.0f - entenduY : entenduY;
-        g.setColour (pal::bleu.withAlpha (0.8f));
-        g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (point (entenduX, ey)));
+        g.setColour (colours::variation.withAlpha (0.8f));
+        g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (placeDe (entenduX, ey)));
     }
-    g.setColour (colours::accent.withAlpha (tire ? 0.35f : 0.2f));
-    g.fillEllipse (juce::Rectangle<float> (22.0f, 22.0f).withCentre (p));
-    g.setColour (colours::accent);
-    g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (p));
-}
-
-void PadXY::regler (juce::Point<float> p)
-{
-    const auto z = zone();
-    const float vx = juce::jlimit (0.0f, 1.0f, (p.x - z.getX() - 8.0f) / (z.getWidth() - 16.0f));
-    const float vy = juce::jlimit (0.0f, 1.0f, (z.getBottom() - 8.0f - p.y) / (z.getHeight() - 16.0f));
-    processor.apvts.getParameter (px)->setValueNotifyingHost (vx);
-    processor.apvts.getParameter (py)->setValueNotifyingHost (inverserY ? 1.0f - vy : vy);
-    repaint();
-}
-
-void PadXY::mouseDown (const juce::MouseEvent& e)
-{
-    tire = true;
-    processor.apvts.getParameter (px)->beginChangeGesture();
-    processor.apvts.getParameter (py)->beginChangeGesture();
-    regler (e.position);
-}
-
-void PadXY::mouseDrag (const juce::MouseEvent& e) { regler (e.position); }
-
-void PadXY::mouseUp (const juce::MouseEvent&)
-{
-    tire = false;
-    processor.apvts.getParameter (px)->endChangeGesture();
-    processor.apvts.getParameter (py)->endChangeGesture();
-    repaint();
-}
-
-void PadXY::mouseDoubleClick (const juce::MouseEvent&)
-{
-    for (auto* id : { px, py })
-    {
-        auto* prm = processor.apvts.getParameter (id);
-        prm->beginChangeGesture();
-        prm->setValueNotifyingHost (prm->getDefaultValue());
-        prm->endChangeGesture();
-    }
-    repaint();
 }
 
 //==== 0.8 : Avant, Qui mene, Preparer la suite ========================================================================
@@ -2500,10 +2358,28 @@ PanneauPreparer::PanneauPreparer (PluginProcessor& p)
 
 PanneauPreparer::~PanneauPreparer() = default;
 
-juce::Rectangle<int> PanneauPreparer::zonePastilles() const { return getLocalBounds().withTrimmedLeft (130).withTrimmedRight (300); }
+// 0.10 : la page peut etre dans la fenetre du bas (large) ou de droite (etroite)
+bool PanneauPreparer::etroit() const noexcept { return getWidth() < 640; }
+juce::Rectangle<int> PanneauPreparer::zonePastilles() const
+{
+    if (etroit())
+        return getLocalBounds().withTrimmedTop (150);
+    return getLocalBounds().withTrimmedLeft (130).withTrimmedRight (300);
+}
 
 void PanneauPreparer::resized()
 {
+    signature.clear(); // la place des pastilles depend de la largeur : on les recalcule
+    if (etroit())
+    {
+        const int w = getWidth();
+        preparerB.setBounds (0, 0, w / 2 - 4, 36);
+        lancerB.setBounds (w / 2 + 4, 0, w - w / 2 - 4, 36);
+        quand.setBounds (0, 60, w, 26);
+        garderB.setBounds (0, 96, 90, metrics::row);
+        raccourcisB.setBounds (98, 96, w - 98, metrics::row);
+        return;
+    }
     preparerB.setBounds (0, 0, 118, 40);
     lancerB.setBounds (0, 48, 118, metrics::row);
     const int x = getWidth() - 290;
@@ -2632,7 +2508,10 @@ void PanneauPreparer::paint (juce::Graphics& g)
         t = fr ("allume Préparer, ou un geste (Varier, Développer…), ou un raccourci");
     g.drawText (droz::ui::upper (t), z.getX(), z.getY(), z.getWidth(), 16, juce::Justification::centredLeft, true);
     g.setColour (colours::dim);
-    g.drawText (droz::ui::upper (fr ("Quand")), getWidth() - 290, 0, 100, 14, juce::Justification::centredLeft);
+    if (etroit())
+        g.drawText (droz::ui::upper (fr ("Quand")), 0, 44, 100, 14, juce::Justification::centredLeft);
+    else
+        g.drawText (droz::ui::upper (fr ("Quand")), getWidth() - 290, 0, 100, 14, juce::Justification::centredLeft);
     const juce::Font f = droz::ui::body (11.0f);
     g.setFont (f);
     for (const auto& p : pastilles)
@@ -2855,12 +2734,10 @@ void ListePrises::mouseUp (const juce::MouseEvent& e)
 //==============================================================================
 Contenu::Contenu (PluginProcessor& p)
     : processor (p),
-      quantif (p, "quantification", { fr ("Immédiat"), "Temps", "Mesure", "Fin de grille", "Cycle" }, 0, false),
       intensite (p, "intensite", { "1", "2", "3", "4", "5" }, 1, true),
       padEnergie (p, "densite", "energie", "Densité", "Énergie"),
       padForme (p, "complexite", "symetrie", "Complexité", "Asymétrie"),
       prises (p),
-      pads (p),
       panneauJournal (p),
       panneauScenes (p),
       panneauChoisir (p),
@@ -2887,6 +2764,8 @@ Contenu::Contenu (PluginProcessor& p)
     };
 
     // --- Barre du haut ---
+    quantif.addItemList ({ fr ("Immédiat"), "Temps", "Mesure", "Fin de grille", "Cycle" }, 1);
+    quantifA = std::make_unique<CA> (apvts, "quantification", quantif);
     quantif.setTooltip (fr ("Quand un ordre armé tombe (tonalité, partie, scène) : tout de suite, au temps, à la mesure, en fin de grille ou de cycle (8 mesures)."));
     ajouter (quantif);
     ecoutentB.setButtonText (fr ("Qui écoute · 0"));
@@ -2897,10 +2776,12 @@ Contenu::Contenu (PluginProcessor& p)
     curseurBoson = bosonUI.teteActuelle();
     addAndMakeVisible (voyant);
     journalB.setButtonText ("Journal");
+    journalB.icone = Bouton::Icone::journal; // icones des menus (24/12), comme dans Biocycles
     journalB.setTooltip (fr ("Le journal complet du live, à copier pour refaire le morceau."));
     journalB.onClick = [this] { panneauJournal.rafraichir(); panneauJournal.setVisible (! panneauJournal.isVisible()); panneauJournal.toFront (false); };
     ajouter (journalB);
     pistesB.setButtonText (fr ("Pistes"));
+    pistesB.icone = Bouton::Icone::pistes;
     pistesB.setTooltip (fr ("Tout ce qui est relié à Cosmogony (ancien « Qui écoute », en bas du panneau) et les pistes du live (Boson v2) : jusqu'à 32 générateurs, chacun avec son énergie, sa densité, sa complexité, "
                             "sa symétrie, et coupe, solo, figer, régénérer. Au-delà des 8 bus."));
     pistesB.onClick = [this] {
@@ -2913,7 +2794,8 @@ Contenu::Contenu (PluginProcessor& p)
     annulerToutB.appuiLong = [this] { menuHistorique(); };
     annulerToutB.clicDroit = [this] { menuHistorique(); };
     refaireB.icone = Bouton::Icone::refaire;
-    aideB.setButtonText ("?");
+    aideB.setButtonText ({});
+    aideB.icone = Bouton::Icone::aide;
     aideB.setTooltip (fr ("Aide : présente chaque zone de Cosmogony, une par une, et les raccourcis clavier (touche ?)."));
     aideB.onClick = [this] { montrerAide(); };
     ajouter (aideB);
@@ -2934,6 +2816,7 @@ Contenu::Contenu (PluginProcessor& p)
     refaireB.setTooltip (fr ("Refaire (Ctrl+Maj+Z ou Ctrl+Y)."));
     refaireB.onClick = [this] { if (processor.refaire()) repaint(); };
     ajouter (refaireB);
+    liveB.icone = Bouton::Icone::live;
     liveB.setTooltip (fr ("Le dossier de live, commun à tous les plugins Droz : Cosmogony y range ses Galaxies et le journal. "
                           "Enregistrer, ouvrir un autre live, en créer un, l'enregistrer sous un autre nom (« Live du 9 juin »)."));
     liveB.onClick = [this] { menuLive(); };
@@ -3102,13 +2985,13 @@ Contenu::Contenu (PluginProcessor& p)
     arcCibleBox.setTooltip (fr ("Ce que l'arc bouge : seulement le geste Énergie, ou aussi le geste Forme (plus complexe et moins carré en montant)."));
     arcCibleA = std::make_unique<CA> (apvts, "arc_cible", arcCibleBox);
     ajouter (arcCibleBox);
-    dropB.setTooltip (fr ("Lance un drop : la montée part à la prochaine mesure, puis la respiration et l'impact (Nova). Note MIDI 36. "
+    dropB.setTooltip (fr ("Lance un drop : la montée part à la prochaine mesure, puis la respiration et l'impact (Nova). Note MIDI 53 (canal des commandes), un second appui annule ; touche D. "
                           "Le bouton le montre : il clignote quand le drop attend la mesure, se remplit pendant la montée, s'éteint "
                           "à la respiration et éclate à l'impact (le même que dans le Drum Sequencer)."));
     dropB.onClick = [this] { processor.envoyer ({ PluginProcessor::Ordre::drop }); };
     ajouter (dropB);
     annulerB.setButtonText ("Annuler");
-    annulerB.setTooltip (fr ("Annule le drop avant l'impact. Note MIDI 37."));
+    annulerB.setTooltip (fr ("Annule le drop avant l'impact. Note MIDI 62 ou second appui sur 53 ; touche Échap."));
     annulerB.onClick = [this] { processor.envoyer ({ PluginProcessor::Ordre::annulerDrop }); };
     ajouter (annulerB);
     for (int m = 1; m <= 32; ++m)
@@ -3274,50 +3157,54 @@ Contenu::Contenu (PluginProcessor& p)
                               "garde la courante et charge l'autre (la tonalité tombe à la quantification). TouchOSC : /cosmo/galaxie i."));
     galaxyBox.onChange = [this] { choixGalaxy(); };
     ajouter (galaxyBox);
-    pads.setTooltip (fr ("16 scènes. Clic : rappel à la quantification (ou à l'impact pendant un drop), pour tous les plugins qui écoutent. "
-                         "Case vide ou Maj+clic : garder partout (chaque plugin range son état dans la case). Notes MIDI 48 à 63."));
-    pads.clic = [this] (int i, bool garder) { clicSnapshot (i, garder); };
-    pads.menu = [this] (int i)
+    // 24/12 (homogeneisation) : la grille de memoires commune (memes clics que le DS, Orbiter, Biocycles)
+    pads.lire = [this] (int i)
+    {
+        droz::ui::CaseMemoire m;
+        const auto snaps = processor.snapshots();
+        const auto& s = snaps[(size_t) i];
+        m.pleine = s.plein;
+        m.active = processor.snapshotCourant.load() == i;
+        m.attente = processor.snapshotArme.load() == i || processor.preparation().ideePreparee.load() == i;
+        const auto nom = juce::String::fromUTF8 (s.partie.nom, (int) strnlen (s.partie.nom, sizeof (s.partie.nom)));
+        m.nom = nom.isNotEmpty() ? nom : fr ("Idée ") + juce::String (i + 1);
+        m.couleur = colours::memoire (i % 8);
+        return m;
+    };
+    pads.ranger = [this] (int i) { clicSnapshot (i, true); };
+    pads.rappeler = [this] (int i) { clicSnapshot (i, false); };
+    pads.renommer = [this] (int i, const juce::String& nom) { processor.renommerIdee (i, nom); };
+    pads.completerMenu = [this] (int i, juce::PopupMenu& m)
     {
         const auto snaps = processor.snapshots();
         const auto& s = snaps[(size_t) i];
-        juce::PopupMenu m;
-        m.addSectionHeader (fr ("Scène ") + juce::String (i + 1));
-        m.addItem (fr ("Garder ici (remplace)"), [this, i] { clicSnapshot (i, true); });
-        if (s.plein)
+        if (! s.plein)
+            return;
+        m.addSeparator();
+        m.addItem (fr ("Préparer cette idée (tombe avec la suite)"), [this, i]
         {
-            m.addItem (fr ("Renommer…"), [this, i]
-            {
-                const auto sn = processor.snapshots();
-                demanderNom (fr ("Renommer l'idée"), juce::String::fromUTF8 (sn[(size_t) i].partie.nom), [this, i] (juce::String nom)
-                { processor.renommerIdee (i, nom); });
-            });
-            m.addItem (fr ("Préparer cette idée (tombe avec la suite)"), [this, i]
-            {
-                processor.commencerPreparation();
-                processor.preparation().ideePreparee = i;
-            });
-            const auto regler = [this, i] (bool t, int f, bool pa)
-            { processor.envoyer ({ PluginProcessor::Ordre::optionsSnapshot, (int8_t) i, (int8_t) ((t ? 1 : 0) | (pa ? 2 : 0)), (uint8_t) f }); };
-            const bool t = s.avecTonalite, pa = s.avecPartie;
-            const int f = s.fondu;
-            m.addSeparator();
-            m.addItem (fr ("♪ Avec tonalité"), true, t, [regler, t, f, pa] { regler (! t, f, pa); });
-            m.addItem (fr ("P Avec partie"), true, pa, [regler, t, f, pa] { regler (t, f, ! pa); });
-            juce::PopupMenu fm;
-            for (int mm : { 0, 1, 2, 4, 8 })
-                fm.addItem (mm == 0 ? fr ("Bascule nette") : fr ("Glisse ") + juce::String (mm) + (mm > 1 ? fr (" mesures") : fr (" mesure")),
-                            true, f == mm, [regler, t, mm, pa] { regler (t, mm, pa); });
-            m.addSubMenu (fr ("~ Arrivée"), fm);
-        }
-        m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+            processor.commencerPreparation();
+            processor.preparation().ideePreparee = i;
+        });
+        const auto regler = [this, i] (bool t, int f, bool pa)
+        { processor.envoyer ({ PluginProcessor::Ordre::optionsSnapshot, (int8_t) i, (int8_t) ((t ? 1 : 0) | (pa ? 2 : 0)), (uint8_t) f }); };
+        const bool t = s.avecTonalite, pa = s.avecPartie;
+        const int f = s.fondu;
+        m.addItem (fr ("♪ Avec tonalité"), true, t, [regler, t, f, pa] { regler (! t, f, pa); });
+        m.addItem (fr ("P Avec partie"), true, pa, [regler, t, f, pa] { regler (t, f, ! pa); });
+        juce::PopupMenu fm;
+        for (int mm : { 0, 1, 2, 4, 8 })
+            fm.addItem (mm == 0 ? fr ("Bascule nette") : fr ("Glisse ") + juce::String (mm) + (mm > 1 ? fr (" mesures") : fr (" mesure")),
+                        true, f == mm, [regler, t, mm, pa] { regler (t, mm, pa); });
+        m.addSubMenu (fr ("~ Arrivée"), fm);
     };
     ajouter (pads);
     fondu.addItemList ({ "Bascule nette", "Glisse 1 mesure", "Glisse 2 mesures", "Glisse 4 mesures", "Glisse 8 mesures" }, 1);
     fondu.setSelectedId (1, juce::dontSendNotification);
     fondu.setTooltip (fr ("Comment les prochaines scènes gardées arrivent : d'un coup, ou en glissant sur quelques mesures."));
-    pads.setTooltip (fr ("Les 16 scènes de la Galaxy. Clic : rappeler (à la quantification) ou garder si vide. Maj+clic : garder ici. "
-                         "Clic droit : options de la scène (♪ avec tonalité, P avec partie, ~ arrivée en glissant)."));
+    pads.setTooltip (fr ("Les 16 mémoires (idées) de la Galaxy. Case vide : ranger ce qui joue. Case pleine : la rappeler (à la quantification). "
+                         "Maj+clic : écraser. Double-clic : renommer. Clic droit : menu (préparer, ♪ avec tonalité, P avec partie, ~ arrivée). "
+                         "Notes MIDI 36 à 51."));
     ajouter (fondu);
     avecTonalite.setButtonText (fr ("Avec tonalité"));
     avecTonalite.setClickingTogglesState (true);
@@ -3424,12 +3311,14 @@ Contenu::Contenu (PluginProcessor& p)
     };
     ajouter (effacerGrilleB);
     genererB.setButtonText (fr ("Générer"));
+    genererB.icone = Bouton::Icone::de; // logos communs Droz (24/12) : de = hasard
     genererB.texteOff = genererB.bordOff = colours::accent;
     genererB.setTooltip (fr ("Le moteur de Compost (de Fx) compose une grille au style du live (paramètres généraux : Compost, sinon Style live), dans la gamme de Cosmogony, et la met "
                              "dans la grille qui joue. Rappuyer = une autre (nouvelle graine)."));
     genererB.onClick = [this] { generer(); };
     ajouter (genererB);
-    choisirB.setButtonText ("Choisir");
+    choisirB.setButtonText (fr ("Bibliothèque")); // 24/12 : un seul mot partout, avec le meme logo
+    choisirB.icone = Bouton::Icone::bibliotheque; // logos communs Droz (24/12) : bibliotheque = choisir
     choisirB.setTooltip (fr ("La bibliothèque de progressions du style, comme dans Compost : de la plus commune à la plus rare, avec "
                              "leurs familles (cadences, andalouse, axe I V vi IV...). Filtre par famille ou par accords, clic : dans la grille qui joue."));
     choisirB.onClick = [this]
@@ -3453,6 +3342,15 @@ Contenu::Contenu (PluginProcessor& p)
     surprise.setValue (50.0, juce::dontSendNotification);
     surprise.setDoubleClickReturnValue (true, 50.0);
     surprise.couleur = pal::bleu;
+    // 24/12 (homogeneisation) : curseurs communs, avec le petit dessin du reglage
+    swing.setDessin (droz::ui::Reglage::swing);
+    humain.setDessin (droz::ui::Reglage::humain);
+    tempoS.setDessin (droz::ui::Reglage::tempo);
+    surprise.setDessin (droz::ui::Reglage::surprise);
+    busEnergie.setDessin (droz::ui::Reglage::energie);
+    busDensite.setDessin (droz::ui::Reglage::densite);
+    busComplexite.setDessin (droz::ui::Reglage::complexite);
+    busSymetrie.setDessin (droz::ui::Reglage::symetrie);
     surprise.setTooltip (fr ("Surprise : 0 = l'enchaînement le plus attendu du style, 50 = le style tel qu'il est, 100 = tout ce que la gamme permet. Double-clic : 50."));
     ajouter (surprise);
 
@@ -3496,6 +3394,7 @@ Contenu::Contenu (PluginProcessor& p)
     scenesB.onClick = [this] { rafraichirScenes(); panneauScenes.setVisible (! panneauScenes.isVisible()); panneauScenes.toFront (false); };
     ajouter (scenesB);
     panneauPistes.fermer = [this] { panneauPistes.setVisible (false); };
+    panneauPistes.action = [this] (const juce::String& t) { processor.noterAction (t); };
     addChildComponent (panneauPistes);
     panneauChoisir.fermer = [this] { panneauChoisir.setVisible (false); };
     panneauChoisir.choisir = [this] (const cosmo::compostlien::Proposition& pr)
@@ -3511,6 +3410,7 @@ Contenu::Contenu (PluginProcessor& p)
         for (const auto& c : pr.chiffrages)
             noms.add (juce::String::fromUTF8 (c.c_str()));
         messageCompost = fr ("Choisie : ") + noms.joinIntoString (" ");
+        processor.noterAction (fr ("Choisir · grille ") + juce::String (processor.grilleVue.load() + 1) + fr (" : ") + noms.joinIntoString (" "));
         repaint();
     };
     addChildComponent (panneauChoisir);
@@ -3543,6 +3443,7 @@ Contenu::Contenu (PluginProcessor& p)
         gestes[k].first->onClick = [this, k] { processor.gesteDeveloppement (k); };
         ajouter (*gestes[k].first);
     }
+    varierB.icone = Bouton::Icone::de; // 24/12 : le de, comme RND / Varier dans le DS et Orbiter
     varierB.setColour (juce::TextButton::buttonColourId, colours::accent);
     varierB.setColour (juce::TextButton::textColourOffId, juce::Colour (0xff111111));
     avantV.setTooltip (fr ("Avant : les 8 dernières suites tombées (énergie, densité, complexité, symétrie). Clic : y revenir (au moment choisi dans Quand)."));
@@ -3551,14 +3452,42 @@ Contenu::Contenu (PluginProcessor& p)
                           "et fin de phrase. L'idée gardée retient les rangs."));
     ajouter (rangs);
     ajouter (preparer);
-    const std::pair<Bouton*, const char*> onglets[] = { { &ongletPrepB, "Préparer la suite" }, { &ongletBusB, "Bus" }, { &ongletLooperB, "Looper" } };
-    for (int k = 0; k < 3; ++k)
     {
-        onglets[k].first->setButtonText (fr (onglets[k].second));
-        onglets[k].first->setClickingTogglesState (false);
-        onglets[k].first->onClick = [this, k] { choisirOnglet (k); };
-        ajouter (*onglets[k].first);
+        const juce::StringArray pages { "Jeu", fr ("Préparer la suite"), fr ("Bus"), fr ("Looper"), fr ("Mémoires") };
+        const juce::StringArray aides {
+            fr ("Jeu : deux pads XY au choix, DROP (touche D), Annuler (Échap), montée, respiration, intensité, effets, et qui mène."),
+            fr ("Préparer la suite : ce que tu touches est noté, puis tombe d'un bloc au moment choisi (cycle, mesure, drop, fondu)."),
+            fr ("Bus : énergie et cadenas des 8 bus, mode Entrer."),
+            fr ("Looper : Rec, puis tout ce que tu touches devient une prise qui boucle."),
+            fr ("Mémoires : les 16 idées de la Galaxy : clic = la jouer au moment choisi, Garder = ranger ce qui joue, clic droit = renommer, préparer… Avant : les 8 dernières suites.") };
+        for (auto* e : { &enteteBas, &enteteDroite })
+        {
+            e->setPages (pages, aides);
+            e->setTooltip (fr ("Choisis la page de cette fenêtre (une page choisie ici quitte l'autre fenêtre). Le chevron replie la fenêtre."));
+            ajouter (*e);
+        }
+        dispo.bas = pageIdees;
+        dispo.droite = pageMain;
+        dispo.lire (processor.disposition(), nbPages);
+        // 24/12 (Zomban) : un petit dessin anime devant chaque onglet, comme les tiroirs de Biocycles
+        for (auto* e : { &enteteBas, &enteteDroite })
+            e->dessinerIcone = [] (juce::Graphics& g, juce::Rectangle<float> z, int page, juce::Colour encre, double t)
+            {
+                static const droz::ui::Page dessins[] = { droz::ui::Page::jeu, droz::ui::Page::preparer, droz::ui::Page::bus,
+                                                          droz::ui::Page::looper, droz::ui::Page::memoires };
+                if (page >= 0 && page < (int) std::size (dessins))
+                    droz::ui::dessinerPage (g, z, dessins[page], encre, t);
+            };
+        enteteBas.onChoix = [this] (int p) { dispo.choisir (false, p); dispo.replier (false, false); appliquerDisposition(); };
+        enteteDroite.onChoix = [this] (int p) { dispo.choisir (true, p); dispo.replier (true, false); appliquerDisposition(); };
+        enteteBas.onReplie = [this] (bool r) { dispo.replier (false, r); appliquerDisposition(); };
+        enteteDroite.onReplie = [this] (bool r) { dispo.replier (true, r); appliquerDisposition(); };
     }
+    generateursB.setButtonText (fr ("Générateurs ▾"));
+    generateursB.setTooltip (fr ("Les grands réglages de chaque générateur (Drum Sequencer, Orbiter…) : style, clave, énergie, vie… "
+                                 "Les changer ici ou dans le générateur, c'est pareil : chacun lit l'autre."));
+    generateursB.onClick = [this] { menuGenerateurs(); };
+    ajouter (generateursB);
     for (auto* c : { &choixPadA, &choixPadB })
     {
         c->addItemList ({ fr ("Jeu"), fr ("Forme"), fr ("Lumière"), fr ("Conduite"), fr ("Groove"), fr ("Batterie"), fr ("Tension") }, 1);
@@ -3571,7 +3500,6 @@ Contenu::Contenu (PluginProcessor& p)
     choixPadB.onChange = [this] { choisirPad (1, choixPadB.getSelectedItemIndex()); };
     choixPadA.setSelectedItemIndex (juce::jlimit (0, 6, processor.paireA.load()), juce::sendNotificationSync);
     choixPadB.setSelectedItemIndex (juce::jlimit (0, 6, processor.paireB.load()), juce::sendNotificationSync);
-    choisirOnglet (0);
 
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
@@ -3621,6 +3549,7 @@ void Contenu::generer()
             for (const auto& c : r.chiffrages)
                 noms.add (juce::String::fromUTF8 (c.c_str()));
             messageCompost = fr (cosmo::compostlien::nomsStyles[style]) + fr (" : ") + noms.joinIntoString (" ");
+            processor.noterAction (fr ("Générer · grille ") + juce::String (grille + 1) + fr (", ") + messageCompost);
             repaint();
         });
     }).detach();
@@ -3836,6 +3765,12 @@ void Contenu::reglerBus (int quoi, float valeur)
 
 void Contenu::timerCallback()
 {
+    if (! grilleSeule)
+        for (auto* e : { &enteteBas, &enteteDroite })
+        {
+            e->temps += 1.0 / 20.0; // la minuterie tourne a 20 Hz
+            e->repaint();
+        }
     if (processor.versionGalaxies.load() != versionGalaxiesVue)
         remplirGalaxies();
     {
@@ -3923,7 +3858,7 @@ void Contenu::timerCallback()
         }
         dropB.setEtat (phase, prog, processor.dropArmeVue.load());
     }
-    pads.repaint();
+    pads.suivre();
     {
         const auto g = processor.grilles();
         choixGrilles.grilles = g;
@@ -3977,6 +3912,12 @@ void Contenu::timerCallback()
         processor.suivreHistorique();
     annulerToutB.setEnabled (processor.peutAnnuler());
     refaireB.setEnabled (processor.peutRefaire());
+    if (const auto v = processor.versionActions.load(); v != versionActionsVue)
+    {
+        versionActionsVue = v;
+        if (panneauJournal.isVisible())
+            panneauJournal.rafraichir();
+    }
     if (const auto v = processor.versionJournalVue.load(); v != versionJournalVue)
     {
         versionJournalVue = v;
@@ -4099,25 +4040,43 @@ void Contenu::mouseDown (const juce::MouseEvent& e)
 }
 
 juce::Rectangle<int> Contenu::zoneEntete() const { return { 16, 92, 1248, generauxOuverts ? 92 : 28 }; }
-// 0.8 (flow creatif) : a gauche Idees, gestes, grille vivante ; a droite la Main ; en bas Preparer la suite (onglets Bus, Looper)
+// 0.10 (Zomban 24/12) : une fenetre a droite et une en bas, chacune montre la page qu'on choisit (Idees, La main,
+// Preparer la suite, Bus, Looper), et chacune se replie. Au-dessus de la fenetre du bas : gestes puis grille vivante.
 constexpr int hautBas = 168, largeurMain = 316;
-juce::Rectangle<int> Contenu::zoneBas() const { return { 16, H - 16 - hautBas, 1248, hautBas }; }
-juce::Rectangle<int> Contenu::zoneIdees() const { return { 16, zoneEntete().getBottom() + 8, 1248 - largeurMain - 12, 130 }; }
-juce::Rectangle<int> Contenu::zoneGestes() const { return { 16, zoneIdees().getBottom() + 6, zoneIdees().getWidth(), 32 }; }
-juce::Rectangle<int> Contenu::zoneMain() const
+// Regle commune DS / Cosmogony / Orbiter (validee avec Zomban 24/12) : la fenetre du bas prend toute la largeur ;
+// celle de droite va du haut de la zone de travail jusqu'a 8 px au-dessus de celle du bas. Repliees : bande de 24 px
+// en bas, de 28 px a droite, et la zone de travail prend la place.
+juce::Rectangle<int> Contenu::zoneBas() const
+{
+    const int h = dispo.basReplie ? droz::ui::EnteteOnglets::hauteur : hautBas;
+    return { 16, H - metrics::footer - 6 - h, 1248, h }; // au-dessus du pied de page
+}
+juce::Rectangle<int> Contenu::zoneDroite() const
 {
     const int y = zoneEntete().getBottom() + 8;
-    return { 1264 - largeurMain, y, largeurMain, zoneBas().getY() - 8 - y };
+    const int w = dispo.droiteReplie ? droz::ui::EnteteOnglets::largeurRepliee : largeurMain;
+    return { 1264 - w, y, w, zoneBas().getY() - 8 - y };
 }
+juce::Rectangle<int> Contenu::zonePage (int page) const
+{
+    if (dispo.bas == page && ! dispo.basReplie)
+        return zoneBas().withTrimmedTop (droz::ui::EnteteOnglets::hauteur + 10).reduced (12, 0).withTrimmedBottom (8);
+    if (dispo.droite == page && ! dispo.droiteReplie)
+        return zoneDroite().withTrimmedTop (droz::ui::EnteteOnglets::hauteur + 10).reduced (12, 0).withTrimmedBottom (8);
+    return {};
+}
+juce::Rectangle<int> Contenu::zoneIdees() const { return zonePage (pageIdees); }
+juce::Rectangle<int> Contenu::zoneGestes() const { return { 16, zoneEntete().getBottom() + 8, zoneDroite().getX() - 12 - 16, 32 }; }
+juce::Rectangle<int> Contenu::zoneMain() const { return zonePage (pageMain); }
 juce::Rectangle<int> Contenu::zoneGrille() const
 {
     if (grilleSeule)
     {
         const int y = zoneEntete().getBottom() + 12;
-        return { 16, y, 1248, H - 16 - y };
+        return { 16, y, 1248, H - metrics::footer - 6 - y };
     }
     const int y = zoneGestes().getBottom() + 8;
-    return { 16, y, zoneIdees().getWidth(), zoneBas().getY() - 8 - y };
+    return { 16, y, zoneDroite().getX() - 12 - 16, zoneBas().getY() - 8 - y };
 }
 
 void Contenu::choisirPad (int lequel, int paire)
@@ -4137,12 +4096,56 @@ void Contenu::choisirPad (int lequel, int paire)
     (lequel == 0 ? processor.paireA : processor.paireB) = juce::jlimit (0, 6, paire);
 }
 
-void Contenu::choisirOnglet (int o)
+void Contenu::menuGenerateurs()
 {
-    ongletBas = juce::jlimit (0, 2, o);
-    ongletPrepB.setToggleState (ongletBas == 0, juce::dontSendNotification);
-    ongletBusB.setToggleState (ongletBas == 1, juce::dontSendNotification);
-    ongletLooperB.setToggleState (ongletBas == 2, juce::dontSendNotification);
+    namespace b = droz::boson;
+    const auto gens = processor.generateurs();
+    juce::PopupMenu m;
+    m.addSectionHeader (fr ("Grands réglages des générateurs"));
+    if (gens.empty())
+        m.addItem (fr ("Aucun générateur ne publie encore ses réglages (Drum Sequencer, Orbiter à jour)"), false, false, [] {});
+    for (const auto& g : gens)
+    {
+        juce::PopupMenu sous;
+        for (const auto& r : g.grands)
+        {
+            const auto nom = juce::String::fromUTF8 (r.nom) + " : " + juce::String::fromUTF8 (r.texte);
+            juce::PopupMenu choix;
+            const auto inst = g.instance;
+            const int num = r.numero;
+            const auto quoi = juce::String::fromUTF8 (r.nom) + fr (" de ") + g.nom;
+            if (r.nbChoix > 0)
+            {
+                const int actuel = b::choixDeValeur (r.valeur, r.nbChoix);
+                for (int k = 0; k < r.nbChoix; ++k)
+                {
+                    const auto t = juce::String::fromUTF8 (r.choix[k]);
+                    choix.addItem (t, true, k == actuel, [this, inst, num, k, n = (int) r.nbChoix, quoi, t]
+                    {
+                        processor.reglerGenerateur (inst, num, b::valeurDuChoix (k, n), quoi + fr (" : ") + t);
+                    });
+                }
+            }
+            else
+            {
+                for (int pc : { 0, 25, 50, 75, 100 })
+                    choix.addItem (juce::String (pc) + " %", true, std::abs (r.valeur * 100.0f - (float) pc) < 12.5f, [this, inst, num, pc, quoi]
+                    {
+                        processor.reglerGenerateur (inst, num, (float) pc / 100.0f, quoi + fr (" : ") + juce::String (pc) + " %");
+                    });
+            }
+            sous.addSubMenu (nom, choix);
+        }
+        if (g.grands.empty())
+            sous.addItem (fr ("(rien de publié)"), false, false, [] {});
+        m.addSubMenu (g.nom, sous);
+    }
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&generateursB));
+}
+
+void Contenu::appliquerDisposition()
+{
+    processor.poserDisposition (dispo.ecrire());
     resized();
     repaint();
 }
@@ -4155,7 +4158,7 @@ std::vector<juce::Component*> Contenu::composantsHorsGrille()
                                       &canalLooper, &toutEffacerB, &recPrise, &longueurPrise, &filtrePlugin, &filtreType, &prises,
                                       &infos[3], &infos[4], &infos[5], &infos[6], &tableBus, &arcChoix, &filtresB,
                                       &garderIdeeB, &varierB, &developperB, &contrasterB, &depouillerB, &avantV, &choixPadA, &choixPadB,
-                                      &rangs, &preparer, &ongletPrepB, &ongletBusB, &ongletLooperB };
+                                      &rangs, &preparer };
     for (auto& x : verrous) v.push_back (&x);
     for (auto& x : effets) v.push_back (&x);
     return v;
@@ -4173,9 +4176,13 @@ void Contenu::montrerAide()
 {
     if (grilleSeule)
         basculerGrilleSeule();
+    if (! generauxOuverts)
+        basculerGeneraux(); // la quantification est dans les parametres generaux
     auto& e = calqueAide.etapes;
     e.clear();
-    e.push_back ({ { 16, 50, 590, 40 }, fr ("Quantification : quand tombe ce que tu demandes (tonalité, grille, scène, partie). Immédiat, au temps, à la mesure, "
+    e.push_back ({ { 12, 50, 618, 36 }, fr ("Choisir (la bibliothèque des progressions du style) et Générer (le dé : une grille neuve), "
+                                          "avec le nombre de mesures, les septièmes et la dose de surprise.") });
+    e.push_back ({ { 16 + 618, 92 + 26, 256, 32 }, fr ("Quantification : quand tombe ce que tu demandes (tonalité, grille, scène, partie). Immédiat, au temps, à la mesure, "
                                             "à la fin de la grille ou du cycle.") });
     e.push_back ({ { 630, 50, 640, 40 }, fr ("Live (dossier et Galaxy), Pistes (tout ce qui est relié, et les réglages de chaque piste), Journal "
                                              "(le déroulé du live), flèches Défaire / Refaire (appui long : l'historique), engrenage (taille, grille seule, styles forcés).") });
@@ -4239,6 +4246,14 @@ void Contenu::menuReglages()
     juce::PopupMenu m;
     m.addSectionHeader (fr ("Réglages de Cosmogony"));
     m.addSubMenu (fr ("Taille de la fenêtre"), taille);
+    {
+        // 24/12 : les notes de commande, communes au DS et a Orbiter, sur un seul canal
+        juce::PopupMenu canal;
+        canal.addSectionHeader (fr ("Notes : 36-51 scènes · 52 Varier · 53 Drop · 58 Garder · 59-61 gestes · 62 annuler"));
+        for (int c = 1; c <= 16; ++c)
+            canal.addItem (fr ("Canal ") + juce::String (c), true, processor.canalCommandes.load() == c, [this, c] { processor.canalCommandes = c; });
+        m.addSubMenu (fr ("Canal des notes de commande"), canal);
+    }
     {
         // 0.8 : l'arc (forme + longueur, profondeur) quitte la Main
         juce::PopupMenu arc, prof;
@@ -4359,7 +4374,7 @@ void Contenu::paint (juce::Graphics& g)
     g.fillAll (colours::background);
     auto area = droz::ui::drawHeader (g, getLocalBounds(), "Cosmogony", JucePlugin_VersionString);
     droz::ui::drawFooter (g, area, etat);
-    legende (g, "Quantification", 16, 56, 120);
+    legende (g, "Surprise", 472, 56, 60);
 
     // En-tete : parametres generaux (repliable)
     const auto ze = zoneEntete();
@@ -4368,10 +4383,11 @@ void Contenu::paint (juce::Graphics& g)
     {
         legende (g, "Fondamentale", ze.getX() + 12, ze.getY() + 30, 96);
         legende (g, "Gamme", ze.getX() + 212, ze.getY() + 30, 50);
-        legende (g, "Transpo.", ze.getX() + 494, ze.getY() + 30, 66);
+        legende (g, "Transpo.", ze.getX() + 464, ze.getY() + 30, 66);
+        legende (g, "Quantif.", ze.getX() + 622, ze.getY() + 30, 90);
         g.setColour (colours::text);
         g.setFont (droz::ui::caps (10.0f));
-        g.drawText (juce::String (tempoS.getValue(), 1), ze.getX() + 944, ze.getY() + 30, 48, metrics::row, juce::Justification::centredLeft);
+        g.drawText (juce::String (tempoS.getValue(), 1), ze.getX() + 1080, ze.getY() + 30, 44, metrics::row, juce::Justification::centredLeft);
         legende (g, "Groove", ze.getX() + 12, ze.getY() + 60, 64);
         legende (g, "swing", ze.getX() + 210, ze.getY() + 60, 46);
         legende (g, "humain", ze.getX() + 396, ze.getY() + 60, 54);
@@ -4417,36 +4433,29 @@ void Contenu::paint (juce::Graphics& g)
 
     const auto zg = zoneGrille();
     cadre (g, zg, "Grille vivante");
-    legende (g, "Surprise", zg.getX() + 674, zg.getY() + 28, 60);
     if (grilleSeule)
         return; // scenes et cadres du bas replies
 
-    // 0.8 : Idees, gestes, la Main, le bas (Preparer / Bus / Looper)
-    cadre (g, zoneIdees(), fr ("Idées"));
-    {
-        const auto zx = zoneGestes();
-        legende (g, fr ("Avant"), zx.getX() + 4 * 132 + 14, zx.getY() + 8, 50);
-    }
-    const auto zj = zoneMain();
-    cadre (g, zj, fr ("La main"));
+    // 0.10 : gestes, puis les deux fenetres a onglets (les en-tetes se dessinent seuls)
+    cadre (g, zoneBas(), juce::String());
+    cadre (g, zoneDroite(), juce::String());
+    if (! legAvant.isEmpty()) // Avant, dans la page Memoires
+        legende (g, fr ("Avant"), legAvant.getX(), legAvant.getY() + (legAvant.getHeight() - 16) / 2, legAvant.getWidth());
+    if (! legIntensite.isEmpty())
     {
         static const char* phases[] = { "", "Montée…", "Respiration…", "Nova : impact" };
         const int phase = processor.phaseDrop.load();
-        legende (g, fr ("Intensité"), zj.getX() + 12, zj.getY() + 256, 74);
+        legende (g, fr ("Intensité"), legIntensite.getX(), legIntensite.getY(), 74);
         g.setColour (phase == 3 ? colours::accent : colours::text);
         g.setFont (droz::ui::caps (10.0f));
-        g.drawText (phase > 0 && phase < 4 ? droz::ui::upper (fr (phases[phase])) : juce::String(),
-                    zj.getX() + 12, zj.getY() + 316, zj.getWidth() - 24, 14, juce::Justification::centredRight);
-        legende (g, fr ("Qui mène dans cette idée"), zj.getX() + 12, zj.getY() + 364, 220);
+        g.drawText (phase > 0 && phase < 4 ? droz::ui::upper (fr (phases[phase])) : juce::String(), legPhase, juce::Justification::centredRight);
+        legende (g, fr ("Qui mène dans cette idée"), legQuiMene.getX(), legQuiMene.getY(), 220);
     }
-    const auto zb = zoneBas();
-    cadre (g, zb, juce::String());
 }
 
 void Contenu::resized()
 {
     const int r = metrics::row;
-    quantif.setBounds (130, 54, 440, 28);
     liveB.setBounds (636, 56, 140, r);
     ecoutentB.setVisible (false); // 0.7 : « Qui ecoute » est dans le panneau Pistes
     pistesB.setBounds (784, 56, 170, r);
@@ -4456,30 +4465,34 @@ void Contenu::resized()
     refaireB.setBounds (1156, 56, 48, r);
     reglagesB.setBounds (1216, 56, 48, r);
     voyant.setBounds (W - 16 - 60 - 52, 8, 48, 28);
-    infos[7].setBounds (578, 58, 20, 20);
 
     // En-tete (le Socle) : les controles se cachent quand il est replie
     const auto ze = zoneEntete();
     replierB.setBounds (ze.getRight() - 62, ze.getY() + 4, 26, 20);
-    for (auto* c : std::initializer_list<juce::Component*> { &tonique, &mode, &transposition, &tempoB, &tempoS, &tempoRampe, &swing, &humain,
+    for (auto* c : std::initializer_list<juce::Component*> { &tonique, &mode, &transposition, &quantif, &tempoB, &tempoS, &tempoRampe, &swing, &humain,
                                                              &groove, &styleGeneral, &claveMorceau })
         c->setVisible (generauxOuverts);
     styleDS.setVisible (false);          // 0.7 : forcer un style pour le DS / pour Compost = engrenage
     styleCompostLive.setVisible (false);
     tonique.setBounds (ze.getX() + 110, ze.getY() + 30, 90, r);
-    mode.setBounds (ze.getX() + 262, ze.getY() + 30, 220, r);
-    transposition.setBounds (ze.getX() + 560, ze.getY() + 30, 90, r);
-    tempoB.setBounds (ze.getX() + 662, ze.getY() + 30, 70, r);
-    tempoS.setBounds (ze.getX() + 738, ze.getY() + 30, 200, r);
-    tempoRampe.setBounds (ze.getX() + 1000, ze.getY() + 30, 236, r);
+    mode.setBounds (ze.getX() + 262, ze.getY() + 30, 190, r);
+    transposition.setBounds (ze.getX() + 530, ze.getY() + 30, 80, r);
+    quantif.setBounds (ze.getX() + 714, ze.getY() + 30, 130, r);
+    infos[7].setBounds (ze.getX() + 848, ze.getY() + 32, 20, 20);
+    tempoB.setBounds (ze.getX() + 878, ze.getY() + 30, 64, r);
+    tempoS.setBounds (ze.getX() + 946, ze.getY() + 30, 130, r);
+    tempoRampe.setBounds (ze.getX() + 1126, ze.getY() + 30, 110, r);
     groove.setBounds (ze.getX() + 80, ze.getY() + 60, 120, r);
     swing.setBounds (ze.getX() + 258, ze.getY() + 60, 130, r);
     humain.setBounds (ze.getX() + 452, ze.getY() + 60, 130, r);
     styleGeneral.setBounds (ze.getX() + 662, ze.getY() + 60, 200, r);
     claveMorceau.setBounds (ze.getX() + 918, ze.getY() + 60, 160, r);
+    generateursB.setVisible (generauxOuverts && ! grilleSeule);
+    generateursB.setBounds (ze.getX() + 1086, ze.getY() + 60, 150, r);
 
     for (auto* c : composantsHorsGrille())
         c->setVisible (! grilleSeule);
+    infos[7].setVisible (generauxOuverts); // aide de la quantification, dans les parametres generaux
 
     // Grille vivante : grilles, saisie, Choisir // Generer // mesures / 7e / surprise, puis la grille et la vue du live
     const auto zg = zoneGrille();
@@ -4492,23 +4505,17 @@ void Contenu::resized()
     bandeOreille.setBounds (zg.getX() + 12, zg.getY() + 58, zg.getWidth() - 24, 22);
     grilleSeuleB.icone = grilleSeule ? Bouton::Icone::reduire : Bouton::Icone::agrandir;
     grilleSeuleB.setBounds (zg.getRight() - 62, zg.getY() + 4, 26, 20);
-    choisirB.setBounds (zg.getX() + 264, zg.getY() + 28, 86, r);
-    genererB.setBounds (zg.getX() + 356, zg.getY() + 28, 86, r);
-    nbMesures.setBounds (zg.getX() + 448, zg.getY() + 28, 112, r);
-    quatreSonsB.setBounds (zg.getX() + 566, zg.getY() + 28, 100, r);
-    surprise.setBounds (zg.getX() + 736, zg.getY() + 28, juce::jmin (zg.getWidth() - 760, 150), r);
+    // 24/12 (Zomban) : Choisir et Generer a gauche de la ligne du haut, comme la bibliotheque et le de du DS
+    choisirB.setBounds (16, 54, 128, 28);
+    genererB.setBounds (150, 54, 104, 28);
+    nbMesures.setBounds (260, 54, 108, 28);
+    quatreSonsB.setBounds (374, 54, 92, 28);
+    surprise.setBounds (536, 56, 90, r);
     const int yPas = zg.getY() + 58 + (bandeVisible ? 28 : 0);
     const int hPas = grilleSeule ? 104 : 52;
     pasGrille.setBounds (zg.getX() + 12, yPas, zg.getWidth() - 24, hPas);
     vue.setBounds (zg.getX() + 12, yPas + hPas + 8, zg.getWidth() - 24, zg.getBottom() - 8 - (yPas + hPas + 8));
 
-    // Idees : Galaxy, Garder, grille des scenes de tous les plugins, puis 16 cartes en 2 rangees
-    const auto zi = zoneIdees();
-    galaxyBox.setBounds (zi.getX() + 80, zi.getY() + 3, 200, 22);
-    garderIdeeB.setBounds (zi.getRight() - 12 - 64 - 8 - 90, zi.getY() + 3, 90, 22);
-    scenesB.setBounds (zi.getRight() - 12 - 64, zi.getY() + 3, 64, 22);
-    pads.colonnes = 8;
-    pads.setBounds (zi.getX() + 12, zi.getY() + 30, zi.getWidth() - 24, zi.getHeight() - 38);
     for (auto* c : std::initializer_list<juce::Component*> { &fondu, &avecTonalite, &avecPartie, &typePartie, &nomPartie, &lancerPartie })
         c->setBounds (0, 0, 0, 0); // 0.8 : options d'une idee = clic droit ; la partie suit l'idee
 
@@ -4517,66 +4524,152 @@ void Contenu::resized()
     int x = zx.getX();
     for (auto* b : { &varierB, &developperB, &contrasterB, &depouillerB })
     {
-        b->setBounds (x, zx.getY(), 126, zx.getHeight());
-        x += 132;
+        b->setBounds (x, zx.getY(), (zx.getWidth() - 3 * 8) / 4, zx.getHeight());
+        x += (zx.getWidth() - 3 * 8) / 4 + 8;
     }
-    avantV.setBounds (x + 60, zx.getY(), zx.getRight() - x - 60, zx.getHeight());
 
-    // La Main : deux pads (paire au choix), DROP, montee, respiration, intensite, effets, arc, puis Qui mene
-    const auto zj = zoneMain();
-    const int lp = (zj.getWidth() - 24 - 8) / 2;
-    choixPadA.setBounds (zj.getX() + 12, zj.getY() + 26, lp, 22);
-    choixPadB.setBounds (zj.getX() + 12 + lp + 8, zj.getY() + 26, lp, 22);
-    padEnergie.setBounds (zj.getX() + 12, zj.getY() + 52, lp, 130);
-    padForme.setBounds (zj.getX() + 12 + lp + 8, zj.getY() + 52, lp, 130);
-    if (! grilleSeule)
+    // 0.10 : les deux fenetres a onglets
     {
-        dropB.setBounds (zj.getX() + 12, zj.getY() + 190, 170, 30);
-        annulerB.setBounds (zj.getX() + 190, zj.getY() + 190, zj.getWidth() - 202, 30);
+        const auto zb = zoneBas(), zd = zoneDroite();
+        enteteBas.setEtat (dispo.bas, dispo.droite, dispo.basReplie);
+        enteteDroite.setEtat (dispo.droite, dispo.bas, dispo.droiteReplie);
+        if (dispo.basReplie)
+            enteteBas.setBounds (zb.reduced (4, 0)); // bande de 24 px
+        else
+            enteteBas.setBounds (zb.getX() + 4, zb.getY() + 4, zb.getWidth() - 8, droz::ui::EnteteOnglets::hauteur);
+        if (dispo.droiteReplie)
+            enteteDroite.setBounds (zd.reduced (0, 4));
+        else
+            enteteDroite.setBounds (zd.getX() + 4, zd.getY() + 4, zd.getWidth() - 8, droz::ui::EnteteOnglets::hauteur);
+        enteteBas.setVisible (! grilleSeule);
+        enteteDroite.setVisible (! grilleSeule);
     }
-    else
+    const auto montrer = [this] (std::initializer_list<juce::Component*> cs, bool v) { for (auto* c : cs) c->setVisible (v && ! grilleSeule); };
+    legIntensite = legPhase = legQuiMene = {};
+
+    // Idees : Galaxy, Garder, grille des scenes, puis les 16 cartes (2 rangees en bas, 2 colonnes a droite)
     {
-        dropB.setVisible (true);
-        annulerB.setVisible (true);
-        dropB.setBounds (zg.getRight() - 12 - 80 - 8 - 90, zg.getY() + 28, 90, r);
-        annulerB.setBounds (zg.getRight() - 12 - 80, zg.getY() + 28, 80, r);
+        const auto zi = zonePage (pageIdees);
+        montrer ({ &galaxyBox, &garderIdeeB, &scenesB, &pads, &avantV }, ! zi.isEmpty());
+        legAvant = {};
+        if (! zi.isEmpty())
+        {
+            const bool large = zi.getWidth() > 600;
+            galaxyBox.setBounds (zi.getX(), zi.getY(), large ? 200 : zi.getWidth() - 8 - 64, 22);
+            scenesB.setBounds (zi.getRight() - 64, large ? zi.getY() : zi.getY() + 28, 64, 22);
+            garderIdeeB.setBounds (large ? zi.getRight() - 64 - 8 - 90 : zi.getX(), large ? zi.getY() : zi.getY() + 28, 90, 22);
+            // 24/12 : Avant (les 8 dernieres suites) dans la page Memoires, comme dans le DS et Orbiter
+            if (large)
+                avantV.setBounds (zi.getX() + 208 + 54, zi.getY(), garderIdeeB.getX() - 12 - (zi.getX() + 208 + 54), 22);
+            else
+                avantV.setBounds (zi.getX() + 54, zi.getY() + 56, zi.getWidth() - 54, 28);
+            legAvant = { avantV.getX() - 54, avantV.getY(), 50, avantV.getHeight() };
+            const int y0 = zi.getY() + (large ? 28 : 92);
+            pads.setBounds (zi.getX(), y0, zi.getWidth(), juce::jmin (zi.getBottom() - y0, large ? 200 : 8 * 66));
+        }
     }
-    montee.setBounds (zj.getX() + 12, zj.getY() + 226, lp, r);
-    respiration.setBounds (zj.getX() + 12 + lp + 8, zj.getY() + 226, lp, r);
-    intensite.setBounds (zj.getX() + 92, zj.getY() + 254, zj.getWidth() - 104, 26);
-    for (int i = 0; i < droz::boson::nbEffets; ++i)
-        effets[(size_t) i].setBounds (zj.getX() + 12 + (i % 4) * ((zj.getWidth() - 24 + 4) / 4), zj.getY() + 286 + (i / 4) * 28,
-                                      (zj.getWidth() - 24 + 4) / 4 - 4, 24);
-    arcChoix.setBounds (zj.getX() + 12, zj.getY() + 344, lp, 0); // 0.8 : l'arc passe dans l'engrenage
+
+    // La main : deux pads (paire au choix), DROP, montee, respiration, intensite, effets, puis Qui mene
+    {
+        const auto zm = zonePage (pageMain);
+        const bool v = ! zm.isEmpty();
+        montrer ({ &choixPadA, &choixPadB, &padEnergie, &padForme, &montee, &respiration, &intensite, &rangs }, v);
+        for (auto& e : effets)
+            e.setVisible (v && ! grilleSeule);
+        if (! grilleSeule)
+        {
+            dropB.setVisible (v);
+            annulerB.setVisible (v);
+        }
+        if (v && zm.getWidth() < 2 * zm.getHeight())
+        {
+            // en colonne (fenetre de droite)
+            const int lp = (zm.getWidth() - 8) / 2, X = zm.getX(), Y = zm.getY();
+            choixPadA.setBounds (X, Y, lp, 22);
+            choixPadB.setBounds (X + lp + 8, Y, lp, 22);
+            padEnergie.setBounds (X, Y + 26, lp, 130);
+            padForme.setBounds (X + lp + 8, Y + 26, lp, 130);
+            dropB.setBounds (X, Y + 164, 170, 30);
+            annulerB.setBounds (X + 178, Y + 164, zm.getWidth() - 178, 30);
+            montee.setBounds (X, Y + 200, lp, r);
+            respiration.setBounds (X + lp + 8, Y + 200, lp, r);
+            legIntensite = { X, Y + 232, 74, 14 };
+            intensite.setBounds (X + 80, Y + 228, zm.getWidth() - 80, 26);
+            const int we = (zm.getWidth() + 4) / 4;
+            for (int i = 0; i < droz::boson::nbEffets; ++i)
+                effets[(size_t) i].setBounds (X + (i % 4) * we, Y + 260 + (i / 4) * 28, we - 4, 24);
+            legPhase = { X, Y + 318, zm.getWidth(), 14 };
+            legQuiMene = { X, Y + 340, 220, 14 };
+            rangs.setBounds (X, Y + 358, zm.getWidth(), juce::jmax (0, zm.getBottom() - (Y + 358)));
+        }
+        else if (v)
+        {
+            // en ligne (fenetre du bas) : pads, drop, effets, qui mene
+            const int X = zm.getX(), Y = zm.getY(), hp = zm.getHeight() - 26;
+            choixPadA.setBounds (X, Y, 150, 22);
+            choixPadB.setBounds (X + 158, Y, 150, 22);
+            padEnergie.setBounds (X, Y + 26, 150, hp);
+            padForme.setBounds (X + 158, Y + 26, 150, hp);
+            const int x2 = X + 324;
+            dropB.setBounds (x2, Y, 150, 28);
+            annulerB.setBounds (x2 + 156, Y, 90, 28);
+            montee.setBounds (x2, Y + 34, 120, r);
+            respiration.setBounds (x2 + 126, Y + 34, 120, r);
+            legIntensite = { x2, Y + 70, 74, 14 };
+            intensite.setBounds (x2 + 80, Y + 66, 166, 26);
+            legPhase = { x2, Y + 100, 246, 14 };
+            const int x3 = x2 + 262, we = 64;
+            for (int i = 0; i < droz::boson::nbEffets; ++i)
+                effets[(size_t) i].setBounds (x3 + (i % 4) * we, Y + (i / 4) * 28, we - 4, 24);
+            const int x4 = x3 + 4 * we + 12;
+            legQuiMene = { x4, Y, 220, 14 };
+            rangs.setBounds (x4, Y + 18, juce::jmax (0, zm.getRight() - x4), zm.getHeight() - 18);
+        }
+        if (grilleSeule)
+        {
+            dropB.setVisible (true);
+            annulerB.setVisible (true);
+            dropB.setBounds (zg.getRight() - 12 - 80 - 8 - 90, zg.getY() + 28, 90, r);
+            annulerB.setBounds (zg.getRight() - 12 - 80, zg.getY() + 28, 80, r);
+        }
+    }
+    arcChoix.setBounds (0, 0, 0, 0); // 0.8 : l'arc passe dans l'engrenage
     for (auto* c : std::initializer_list<juce::Component*> { &arcBox, &arcFormeBox, &arcCibleBox, &arcChoix, &arcProfondeurBox })
         c->setBounds (0, 0, 0, 0);
-    rangs.setBounds (zj.getX() + 12, zj.getY() + 384, zj.getWidth() - 24, zj.getBottom() - 8 - (zj.getY() + 384));
 
-    // Le bas : onglets Preparer la suite / Bus / Looper
-    const auto zb = zoneBas();
-    ongletPrepB.setBounds (zb.getX() + 12, zb.getY() + 4, 150, 20);
-    ongletBusB.setBounds (zb.getX() + 166, zb.getY() + 4, 60, 20);
-    ongletLooperB.setBounds (zb.getX() + 230, zb.getY() + 4, 70, 20);
-    const auto dedans = zb.reduced (12, 0).withTrimmedTop (30).withTrimmedBottom (8);
-    const bool vb = ! grilleSeule;
-    preparer.setVisible (vb && ongletBas == 0);
-    preparer.setBounds (dedans);
-    for (auto* c : std::initializer_list<juce::Component*> { &tableBus })
-        c->setVisible (vb && ongletBas == 1);
-    for (auto& v : verrous)
-        v.setVisible (vb && ongletBas == 1);
-    for (auto* c : std::initializer_list<juce::Component*> { &recPrise, &toutEffacerB, &longueurPrise, &filtresB, &prises })
-        c->setVisible (vb && ongletBas == 2);
-    tableBus.setBounds (dedans.getX(), dedans.getY(), 8 * cosmoui::TableBus::colonne, dedans.getHeight());
-    for (int b = 0; b < droz::boson::nbBus; ++b)
-        verrous[(size_t) b].setBounds (dedans.getX() + b * 35, dedans.getY() + cosmoui::TableBus::hautTete, 22, 22);
+    // Preparer la suite
+    {
+        const auto zp = zonePage (pagePreparer);
+        preparer.setVisible (! zp.isEmpty() && ! grilleSeule);
+        preparer.setBounds (zp);
+    }
+    // Bus
+    {
+        const auto zbu = zonePage (pageBus);
+        tableBus.setVisible (! zbu.isEmpty() && ! grilleSeule);
+        for (auto& v : verrous)
+            v.setVisible (! zbu.isEmpty() && ! grilleSeule);
+        tableBus.setBounds (zbu.getX(), zbu.getY(), juce::jmin (zbu.getWidth(), 8 * cosmoui::TableBus::colonne), zbu.getHeight());
+        for (int b = 0; b < droz::boson::nbBus; ++b)
+            verrous[(size_t) b].setBounds (zbu.getX() + b * 35, zbu.getY() + cosmoui::TableBus::hautTete, 22, 22);
+    }
     entrer.setBounds (0, 0, 0, 0);
     for (auto* c : std::initializer_list<juce::Component*> { &busEnergie, &busDensite, &busComplexite, &busSymetrie })
         c->setBounds (0, 0, 0, 0);
-    recPrise.setBounds (dedans.getX(), dedans.getY(), 60, r);
-    longueurPrise.setBounds (dedans.getX() + 66, dedans.getY(), 80, r);
-    toutEffacerB.setBounds (dedans.getX() + 152, dedans.getY(), 100, r);
-    filtresB.setBounds (dedans.getX() + 258, dedans.getY(), 360, r);
+    // Looper
+    {
+        const auto zl = zonePage (pageLooper);
+        montrer ({ &recPrise, &toutEffacerB, &longueurPrise, &filtresB, &prises }, ! zl.isEmpty());
+        const bool large = zl.getWidth() > 640;
+        recPrise.setBounds (zl.getX(), zl.getY(), 60, r);
+        longueurPrise.setBounds (zl.getX() + 66, zl.getY(), 80, r);
+        toutEffacerB.setBounds (zl.getX() + 152, zl.getY(), juce::jmin (100, zl.getWidth() - 152), r);
+        filtresB.setBounds (large ? zl.getX() + 258 : zl.getX(), large ? zl.getY() : zl.getY() + r + 6, large ? 360 : zl.getWidth(), r);
+        if (large)
+            prises.setBounds (zl.getX() + 630, zl.getY(), zl.getWidth() - 630, zl.getHeight());
+        else
+            prises.setBounds (zl.getX(), zl.getY() + 2 * (r + 6), zl.getWidth(), juce::jmax (0, zl.getHeight() - 2 * (r + 6)));
+    }
     for (auto* c : std::initializer_list<juce::Component*> { &canalLooper, &filtrePlugin, &filtreType })
         c->setBounds (0, 0, 0, 0);
     {
@@ -4587,14 +4680,11 @@ void Contenu::resized()
         t << fr (" · ") << canalLooper.getText();
         filtresB.setButtonText (t);
     }
-    prises.setBounds (dedans.getX() + 630, dedans.getY(), dedans.getWidth() - 630, dedans.getHeight());
 
-    const juce::Rectangle<int> zones[] = { zoneEntete(), {}, zoneGrille(), zoneIdees(), zoneMain(), zoneBas(), zoneBas() };
-    for (size_t i = 0; i < 7; ++i)
-        infos[i].setBounds (zones[i].getRight() - 30, zones[i].getY() + 4, 20, 20);
-    infos[1].setVisible (false);
-    infos[6].setVisible (false);
-    infos[3].setBounds (zoneIdees().getRight() - 12 - 64 - 8 - 90 - 28, zoneIdees().getY() + 4, 20, 20);
+    infos[0].setBounds (zoneEntete().getRight() - 30, zoneEntete().getY() + 4, 20, 20);
+    infos[2].setBounds (zoneGrille().getRight() - 30, zoneGrille().getY() + 4, 20, 20);
+    for (int i : { 1, 3, 4, 5, 6 })
+        infos[(size_t) i].setVisible (false); // 0.10 : l'aide des fenetres est dans l'info-bulle de leur en-tete et dans « ? »
 
     panneauJournal.setBounds (300, 130, 680, 600);
     panneauScenes.setBounds (60, 110, W - 120, juce::jmin (560, H - 150));

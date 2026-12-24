@@ -48,7 +48,7 @@ Pour le live, seul ou avec des musiciens, apres une repetition ou l'on prepare q
 | mode | Gamme | les 25 gammes de Compost (modes, harmoniques, melodiques, pentatoniques, blues, exotiques) | mineur | La couleur de la gamme suivie par les generateurs (une gamme de 5 ou 8 notes publie sa parente a 7 notes dans Boson v1, la gamme exacte dans la zone de jeu) |
 | transposition | Transposition | -12 a +12 demi-tons | 0 | Tout le live monte ou descend d'un geste |
 | quantification | Quantification | immediat, temps, mesure, fin de grille, cycle | mesure | Quand un ordre arme tombe |
-| montee | Montee | 1 a 32 mesures | 4 | La longueur de la montee avant l'impact d'un drop |
+| montee | Montee | 1 a 32 mesures | 2 | La longueur de la montee avant l'impact d'un drop |
 | respiration | Respiration | aucune, croche, temps, 2 temps, mesure | temps | Le vide juste avant l'impact |
 | intensite | Intensite | 1 a 5 | 3 | La force du drop, de tres leger a abuse |
 
@@ -203,7 +203,7 @@ ecoute · N » en haut (clic = la liste avec les versions), noms dans le pied de
 l'en-tete (orange : Cosmogony mene et publie ; gris : un autre Cosmogony mene, ou l'audio n'a pas demarre). Le meme
 voyant est dans chaque plugin qui ecoute.
 
-Commandes MIDI : note 36 = drop, 37 = annuler le drop, 48 a 63 = rappel des snapshots 1 a 16.
+Commandes MIDI (carte commune DS / Orbiter / Cosmogony, 24/12), sur le canal des commandes (16 par defaut, engrenage) : 36 a 51 = scenes 1 a 16, 52 = Varier, 53 = Drop (second appui = annuler), 58 = Garder la scene qui joue, 59 / 60 / 61 = Developper / Contraster / Depouiller, 62 = annuler le drop.
 Snapshots a l'ecran : clic = rappel (a la quantification, ou a l'impact pendant un drop), case vide ou Maj+clic = garder l'etat
 actuel ; "Avec tonalite", "Avec partie" et "Fondu" (bascule nette ou glisse 1 a 8 mesures) s'appliquent aux snapshots gardes ensuite.
 
@@ -262,6 +262,13 @@ Ecran de haut en bas : Socle (parametres generaux), Idees (16 cartes = scene + g
 | batt_hats, batt_ks | Batterie | 0 a 100 % | 50 % | Densite des hats/percs, force kick+snare (decalage d'energie des bus 1, 3, 4) |
 
 Limite connue : un potard d'un autre plugin bouge pendant la capture revient a sa valeur de depart au relache, puis prend la valeur preparee a la bascule. Les plugins non recompiles avec le nouveau Mappeur (PR 315) ne sont pas captes.
+
+### Fenetres, generateurs, journal des actions (0.10, Zomban 24/12)
+- Deux fenetres a onglets : en bas et a droite. Chacune montre la page choisie (Idees, La main, Preparer la suite, Bus, Looper) ; une page choisie d'un cote quitte l'autre ; chaque fenetre se replie (chevron). Disposition gardee dans l'etat (« disposition »). Par defaut : Idees en bas, La main a droite. Piece commune droz/panneaux.h (fil DS).
+- Idees devient un onglet (16 cartes : 2 rangees en bas, 2 colonnes a droite). Les gestes (Varier, Developper, Contraster, Depouiller, Avant) restent au-dessus de la grille.
+- Generateurs (Socle, « Generateurs ▾ ») : les grands reglages que chaque generateur publie (zone Facade, PR commune 333) : style, clave, energie, vie, role… Un menu par generateur (nom de sa piste) pour les changer d'ici.
+- Style et clave relies dans les deux sens : le style choisi dans Cosmogony passe aux generateurs (par le nom du choix ; Ambient = Downtempo, Tech = Techno, IDM = Breakbeat) ; un style change dans un generateur passe dans Cosmogony puis aux autres. Un generateur sur « Suit Cosmogony » n'est pas touche. Clave : sur « Suivre le DS », Cosmogony ne change pas (le DS mene) ; sur un modele impose, un changement dans le DS devient la clave du morceau.
+- Journal, vue « Actions » : ce que fait chaque geste (Varier, Developper, Contraster, Depouiller, raccourcis : les reglages qui changent, avant → apres, et quand ca tombe), Generer, Choisir, Regenerer une piste, un style venu d'un generateur, la suite preparee qui tombe.
 
 ## Cas limites
 
