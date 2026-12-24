@@ -903,6 +903,35 @@ void testInterface2412()
     verifier (c.plugin->claveModele() == 3, "clave gardee");
 }
 
+void testKitVariable()
+{
+    // 0.28 (Zomban) : sons et groupes variables, le modele commun avec la boite a rythme (droz/kit.h)
+    namespace K = droz::kit;
+    Banc b;
+    verifier (b.plugin->groupeDe (0) == K::gKick && b.plugin->groupeDe (2) == K::gSnare && b.plugin->groupeDe (4) == K::gHats,
+              "kit : groupes de depart (kick, snare, hats)");
+    b.plugin->choisirSon (4, (int) K::Son::crash);
+    verifier (b.plugin->groupeDe (4) == K::gCymbales && b.plugin->nomPiste (4) == "Crash" && b.plugin->reglagePiste (4, PluginProcessor::ChampPiste::note) == 49,
+              "kit : un crash va dans Cymbales, note 49");
+    b.plugin->choisirSon (5, (int) K::Son::shaker);
+    verifier (b.plugin->groupeDe (5) == K::gHats, "kit : un shaker va dans Hats");
+    const int g = b.plugin->ajouterGroupe();
+    b.plugin->choisirGroupe (5, g);
+    b.plugin->renommerGroupe (g, juce::String::fromUTF8 ("Bruits"));
+    const auto k = b.plugin->kitPublie();
+    verifier (k.pistes[4].son == K::Son::crash && k.pistes[5].groupe == g && k.pistes[1].varianteDe == 0 && k.groupes[(size_t) g].actif,
+              "kit : publie pour la boite a rythme (son, groupe, variante)");
+    juce::MemoryBlock mb;
+    b.plugin->getStateInformation (mb);
+    Banc c;
+    c.plugin->setStateInformation (mb.getData(), (int) mb.getSize());
+    verifier (c.plugin->sonDe (4) == K::Son::crash && c.plugin->groupeDe (5) == g && c.plugin->nomGroupe (g) == juce::String::fromUTF8 ("Bruits"),
+              "kit : sons et groupes gardes dans l'etat");
+    c.plugin->choisirSon (4, -1);
+    verifier (! c.plugin->sonChoisi (4) && c.plugin->groupeDe (4) == K::gHats && c.plugin->reglagePiste (4, PluginProcessor::ChampPiste::note) == 0,
+              "kit : retour au son du style");
+}
+
 void testFillsOrchestres()
 {
     // 0.25 (Zomban) : un fill de batteur se joue sur plusieurs pistes, orchestre par les roles : la Reponse (rim,
@@ -1542,6 +1571,7 @@ int main (int argc, char** argv)
     testFillsOrchestres();
     testGlisserNom();
     testInterface2412();
+    testKitVariable();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

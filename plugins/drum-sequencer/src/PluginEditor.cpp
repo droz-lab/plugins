@@ -135,6 +135,38 @@ juce::Rectangle<int> Grille::ligne (juce::Rectangle<int> zone, int v) const
 
 void Grille::rangerParRole()
 {
+    // 0.28 (24/12) : rangee par groupes, comme la boite a rythme (Kick, Snare, Hats, Cymbales, Percs 1, Percs 2...) ;
+    // le role reste sur chaque piste (couleur de ses notes) et dans les tuiles du haut
+    {
+        int row = 0, g = -1;
+        nbRoles = 0;
+        for (int gr = 0; gr < droz::kit::maxGroupes; ++gr)
+        {
+            bool vu1 = false;
+            for (int v = 0; v < nbV; ++v)
+            {
+                if (processor.groupeDe (v) != gr)
+                    continue;
+                if (! vu1)
+                {
+                    vu1 = true;
+                    ++g;
+                    ++nbRoles;
+                }
+                int r = processor.roleEffectif (v);
+                if (r < dds::roles::pouls || r > dds::roles::libre)
+                    r = dds::roles::libre;
+                ordre[row] = v;
+                rangLigne[v] = row;
+                roleV[v] = r;
+                groupeV[v] = gr;
+                groupeLigne[row] = g;
+                ++row;
+            }
+        }
+        versionKitVue = processor.versionKit.load();
+        return;
+    }
     static const int ordreRoles[] = { dds::roles::pouls, dds::roles::backbeat, dds::roles::clave, dds::roles::reponse, dds::roles::accompagnement, dds::roles::libre };
     int row = 0, g = -1;
     nbRoles = 0;
@@ -363,7 +395,7 @@ void Grille::menuPiste (int v)
     for (int n : { 2, 5, 7, 12, 24 })
         amp.addItem (5000 + n, fr ("±") + juce::String (n) + fr (" demi-tons"), true, (a == 0 ? 12 : a) == n);
 
-    m.addSectionHeader (ddsui::nomPiste (kit, v));
+    m.addSectionHeader (processor.nomPiste (v));
     {
         // toute la piste (A et B) : velocite, probabilite, ecart, roll, hauteur
         juce::PopupMenu tp, tv, tpr, te, tr;
@@ -449,47 +481,103 @@ void Grille::menuPiste (int v)
 
 void Grille::menuSon (int v)
 {
-    // 24/12 (Zomban) : le son de la piste. Il donne sa note MIDI (dans la carte de notes du ⚙) ; quand la boite a rythme
-    // aura sa synthese, il donnera aussi le son joue. Recliquer le son coche : retour a la note du kit.
-    using C = PluginProcessor::ChampPiste;
-    const auto kit = dds::kitDe (processor.reglages());
-    const auto carte = static_cast<dds::Carte> (processor.carteNotes.load());
-    const int note = processor.reglagePiste (v, C::note);
-    const int noteKit = dds::noteCarte (carte, v, kit.son[v], kit.note[v]);
+    // 0.28 : le son de la piste parmi les sons communs avec la boite a rythme (droz/kit.h), ranges par groupe de depart ;
+    // il donne la note MIDI (carte de notes du ⚙) et le groupe (un crash va dans Cymbales). Puis le groupe, au choix.
+    namespace K = droz::kit;
+    const int actuel = processor.sonChoisi (v) ? (int) processor.sonDe (v) : -1;
     juce::PopupMenu m;
-    m.addSectionHeader (ddsui::nomPiste (kit, v) + fr (" : son de la piste"));
-    m.addItem (1, fr ("Celui du kit (note ") + juce::String (noteKit) + ")", true, note == 0);
+    m.addSectionHeader (processor.nomPiste (v) + fr (" : son de la piste"));
+    m.addItem (1, fr ("Celui du style"), true, actuel < 0);
     m.addSeparator();
-    for (int k = 0; k < dds::nbSonsKit; ++k)
+    for (int g = 0; g < K::nbGroupesDepart; ++g)
     {
-        const auto& sk = dds::sonsDuKit[k];
-        const int n = dds::noteCarte (carte, v, sk.son, sk.gm);
-        m.addItem (100 + k, fr (sk.nom) + fr ("  ·  note ") + juce::String (n), true, note == n);
+        juce::PopupMenu sm;
+        bool coche = false;
+        for (int k = 0; k < K::nbSons; ++k)
+            if (K::groupeParDefaut ((K::Son) k) == g)
+            {
+                sm.addItem (100 + k, fr (K::info ((K::Son) k).nom) + fr ("  ·  note ") + juce::String (K::info ((K::Son) k).note), true, k == actuel);
+                coche = coche || k == actuel;
+            }
+        m.addSubMenu (fr (K::nomGroupe (g)), sm, true, nullptr, coche);
     }
     m.addSeparator();
+    {
+        juce::PopupMenu gm;
+        const int ga = processor.groupeDe (v);
+        for (int g = 0; g < K::maxGroupes; ++g)
+            if (processor.kitPerso.groupes[g].actif)
+                gm.addItem (300 + g, processor.nomGroupe (g), true, g == ga);
+        gm.addSeparator();
+        gm.addItem (3, fr ("Nouveau groupe"), processor.ajouterGroupeLibre());
+        gm.addItem (4, fr ("Celui du son"), processor.kitPerso.groupe[v] >= 0);
+        m.addSubMenu (fr ("Groupe"), gm);
+    }
     m.addItem (2, fr ("Autres réglages (note, longueur, rôle…)"));
     const auto cible = ligne (getLocalBounds().reduced (1), v).withWidth (largeurNoms - 142);
     juce::Component::SafePointer<Grille> moi (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (cible)), [moi, v, carte] (int r) {
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (cible)), [moi, v] (int r) {
         if (moi == nullptr || r <= 0)
             return;
-        using C2 = PluginProcessor::ChampPiste;
+        auto& p = moi->processor;
         if (r == 2)
         {
             moi->menuPiste (v);
             return;
         }
-        int n = 0;
-        if (r >= 100)
-        {
-            const auto& sk = dds::sonsDuKit[juce::jlimit (0, dds::nbSonsKit - 1, r - 100)];
-            n = juce::jmax (1, dds::noteCarte (carte, v, sk.son, sk.gm));
-            if (n == moi->processor.reglagePiste (v, C2::note))
-                n = 0;
-        }
-        moi->processor.reglerPiste (v, C2::note, n);
+        if (r == 1)
+            p.choisirSon (v, -1);
+        else if (r == 3)
+            p.choisirGroupe (v, p.ajouterGroupe());
+        else if (r == 4)
+            p.choisirGroupe (v, -1);
+        else if (r >= 300)
+            p.choisirGroupe (v, r - 300);
+        else if (r >= 100)
+            p.choisirSon (v, r - 100);
         moi->calculer();
         moi->repaint();
+    });
+}
+
+void Grille::menuGroupe (int g)
+{
+    // 0.28 : renommer un groupe, sa couleur (les memes groupes que la boite a rythme)
+    juce::PopupMenu m;
+    m.addSectionHeader (fr ("Groupe ") + processor.nomGroupe (g));
+    m.addItem (1, fr ("Renommer…"));
+    juce::PopupMenu cm;
+    for (int c = 0; c < droz::ui::colours::trackCount; ++c)
+    {
+        juce::PopupMenu::Item it (fr ("Couleur ") + juce::String (c + 1));
+        it.itemID = 10 + c;
+        it.colour = droz::ui::colours::track (c);
+        it.isTicked = processor.kitPerso.groupes[g].couleur == c;
+        cm.addItem (it);
+    }
+    m.addSubMenu (fr ("Couleur"), cm);
+    juce::Component::SafePointer<Grille> moi (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [moi, g] (int r) {
+        if (moi == nullptr || r <= 0)
+            return;
+        if (r >= 10)
+        {
+            moi->processor.colorerGroupe (g, r - 10);
+            moi->repaint();
+            return;
+        }
+        auto* f = new juce::AlertWindow (fr ("Renommer le groupe"), {}, juce::MessageBoxIconType::NoIcon, moi.getComponent());
+        f->addTextEditor ("nom", moi->processor.nomGroupe (g));
+        f->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        f->addButton ("Annuler", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        f->enterModalState (true, juce::ModalCallbackFunction::create ([moi, f, g] (int ok) {
+                                if (moi != nullptr && ok == 1)
+                                {
+                                    moi->processor.renommerGroupe (g, f->getTextEditorContents ("nom"));
+                                    moi->repaint();
+                                }
+                            }),
+                            true);
     });
 }
 
@@ -697,7 +785,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
             if (surChoix)
             {
                 uint32_t m = 1u << v;
-                juce::String t = ddsui::nomPiste (dds::kitDe (processor.reglages()), v);
+                juce::String t = processor.nomPiste (v);
                 if (selection.active())
                 {
                     uint32_t ms = 0;
@@ -736,7 +824,12 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         for (int pv = 0; pv < nbV; ++pv)
             if (ligne (zone, pv).withWidth (largeurNoms - 142).contains (e.getPosition()))
             {
-                menuSon (pv); // 24/12 (Zomban) : clic droit sur le nom = le son de la piste (donc sa note MIDI)
+                // 0.28 : sur le nom du groupe (premiere ligne du groupe, a gauche), le menu du groupe
+                const int row = rangLigne[pv];
+                if (e.x < ligne (zone, pv).getX() + 92 && (row == 0 || groupeV[ordre[row - 1]] != groupeV[pv]))
+                    menuGroupe (groupeV[pv]);
+                else
+                    menuSon (pv); // 24/12 (Zomban) : clic droit sur le nom = le son de la piste (donc sa note MIDI)
                 return;
             }
     for (int pv = 0; pv < nbV; ++pv)
@@ -1175,7 +1268,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     const double evo = processor.apvts.getRawParameterValue ("evolution")->load() / 100.0;
     const int mjE = processor.mesureJouee.load();
     const int cycleE = (evo > 0.0 && processor.hostPlaying.load() && mjE >= 4) ? std::min (mjE / 4, dds::Evolution::maxCycles) : 0;
-    if (aCalculer || versionVue != processor.versionEditionsUI() || std::memcmp (&r, &vu, sizeof (dds::Reglages)) != 0 || cycleE != cycleVu || evo != evoVue)
+    if (aCalculer || versionVue != processor.versionEditionsUI() || versionKitVue != processor.versionKit.load() || std::memcmp (&r, &vu, sizeof (dds::Reglages)) != 0 || cycleE != cycleVu || evo != evoVue)
         calculer();
     const auto cq = processor.calques();
     const bool joue = processor.hostPlaying.load();
@@ -1191,21 +1284,21 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 
     const auto zone = area.toNearestInt();
     {
-        // 0.22 : le role a gauche de ses pistes (nom en capitales et trait de couleur sur toute la hauteur du groupe)
+        // 0.28 : le groupe a gauche de ses pistes (nom en capitales et trait de sa couleur sur toute sa hauteur) ;
+        // clic droit sur le nom du groupe : le renommer, sa couleur
         int row = 0;
         while (row < nbV)
         {
-            const int ro = roleV[ordre[row]];
+            const int gr = groupeV[ordre[row]];
             int fin = row;
-            while (fin + 1 < nbV && roleV[ordre[fin + 1]] == ro)
+            while (fin + 1 < nbV && groupeV[ordre[fin + 1]] == gr)
                 ++fin;
             const auto l0 = ligne (zone, ordre[row]), l1 = ligne (zone, ordre[fin]);
-            const auto col = pal::couleurRole (ro);
+            const auto col = colours::track (processor.kitPerso.groupes[gr].couleur);
             g.setColour (col);
             g.fillRoundedRectangle ((float) l0.getX() + 6, (float) l0.getY() + 3, 3.0f, (float) (l1.getBottom() - l0.getY() - 6), 1.5f);
-            static const char* noms[] = { "", "Pouls", "Backbeat", "Clave", "Réponse", "Accomp.", "Libre" };
             g.setFont (droz::ui::caps (8.5f));
-            g.drawText (droz::ui::upper (fr (noms[ro])), l0.getX() + 14, l0.getY(), 76, l0.getHeight(), juce::Justification::centredLeft, true);
+            g.drawText (droz::ui::upper (processor.nomGroupe (gr)), l0.getX() + 14, l0.getY(), 76, l0.getHeight(), juce::Justification::centredLeft, true);
             row = fin + 1;
         }
     }
@@ -1223,7 +1316,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         {
             // 24/12 : un nom long se serre (puis se coupe) avant l'engrenage, au lieu de passer dessous
             const int x0 = l.getX() + 92, x1 = boutonReglages (zone, v).getX() - 4;
-            g.drawFittedText (ddsui::nomPiste (kit, v), x0, l.getY(), juce::jmax (10, x1 - x0), l.getHeight(), juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (processor.nomPiste (v), x0, l.getY(), juce::jmax (10, x1 - x0), l.getHeight(), juce::Justification::centredLeft, 1, 0.8f);
         }
         const auto bm = boutonMuet (zone, v).toFloat(), bv = boutonVerrou (zone, v).toFloat();
         const bool solo = processor.reglagePiste (v, PluginProcessor::ChampPiste::solo) != 0;
@@ -2276,7 +2369,7 @@ void PanneauExport::rafraichir()
         auto& t = *pistes[(size_t) v];
         if (v < processor.nbPistesActives() && ! processor.piste_muette (v) && ! processor.notesExport (o).empty())
         {
-            t.regler (o, ddsui::nomPiste (kit, v), "note " + juce::String (kit.note[v]));
+            t.regler (o, processor.nomPiste (v), "note " + juce::String (kit.note[v]));
             t.setVisible (true);
             t.getProperties().set ("rang", nbPistesVisibles++);
         }
@@ -2946,7 +3039,7 @@ void PanneauCourbes::Carte::majControles()
         cible.addItem (fr (NOMS_GROUPE[k]), k + 1);
     cible.addSectionHeading (fr ("Pistes"));
     for (int v = 0; v < panneau.processor.nbPistesActives(); ++v)
-        cible.addItem (ddsui::nomPiste (panneau.kit, v), ciblePiste + v + 1);
+        cible.addItem (panneau.processor.nomPiste (v), ciblePiste + v + 1);
     cible.setSelectedId (c.cible + 1, juce::dontSendNotification);
     param.setSelectedId (c.par + 1, juce::dontSendNotification);
     forme.setSelectedId (c.forme + 1, juce::dontSendNotification);
@@ -3771,7 +3864,7 @@ void TuilesRoles::paint (juce::Graphics& g)
         for (int v = 0; v < nbV; ++v)
             if (processor.roleEffectif (v) == ro)
             {
-                noms.add (ddsui::nomPiste (kit, v));
+                noms.add (processor.nomPiste (v));
                 for (int s = 0; s < N; ++s)
                     masque[s] = masque[s] || a.pistes[v].pas[s].on;
             }
@@ -6740,7 +6833,7 @@ void ChoixPhrases::garder()
         if (((k.pistes >> v) & 1u) != 0)
         {
             droz::biblio::PisteRythme t;
-            t.role = ddsui::nomPiste (kit, v).toLowerCase().toStdString();
+            t.role = processor.nomPiste (v).toLowerCase().toStdString();
             {
                 const int n = processor.reglagePiste (v, PluginProcessor::ChampPiste::note);
                 t.note = n > 0 ? n : -1;

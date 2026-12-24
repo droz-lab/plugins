@@ -39,6 +39,8 @@ public:
     static constexpr int largeurNoms = 320, hauteurLigne = 31, espaceGroupe = 8;
     // 0.22 : lignes rangees par role (Pouls, Backbeat, Clave, Reponse, Accompagnement, Libre)
     int ordre[dds::maxPistes] {}, rangLigne[dds::maxPistes] {}, roleV[dds::maxPistes] {}, groupeLigne[dds::maxPistes] {};
+    int groupeV[dds::maxPistes] {}; // 0.28 : groupe de la piste (droz/kit.h)
+    uint32_t versionKitVue = 0;
     int nbRoles = 0;
     void rangerParRole();
 
@@ -82,6 +84,7 @@ private:
     juce::Rectangle<int> boutonDe (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonChoix (juce::Rectangle<int> zone, int v) const;
     void menuSon (int v);
+    void menuGroupe (int g);
     juce::Rectangle<int> boutonReglages (juce::Rectangle<int> zone, int v) const;
     void menuPiste (int v);
     juce::Rectangle<int> enTeteGroupe (juce::Rectangle<int> zone, int g) const;
