@@ -189,3 +189,4 @@
 - Le DS et Orbiter doivent appeler declarerGrands / nommer (fils DS et Orbiter prevenus) ; avant ca, le menu Generateurs est vide.
 - Relecture du diff par un second agent : voir la PR.
 - 0.10.0 : logos communs Droz (droz/icones.h) : de devant Générer, bibliothèque devant Choisir (demande Zomban 24/12 : mêmes logos dans tous les VST).
+- 0.10.0 : placement des fenetres = regle commune DS/Cosmogony/Orbiter (Zomban 24/12) : bas pleine largeur, droite jusqu'a 8 px au-dessus du bas ; repliees 24 px en bas, 28 px a droite.

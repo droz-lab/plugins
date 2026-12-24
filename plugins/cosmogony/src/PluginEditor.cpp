@@ -4196,16 +4196,19 @@ juce::Rectangle<int> Contenu::zoneEntete() const { return { 16, 92, 1248, genera
 // 0.10 (Zomban 24/12) : une fenetre a droite et une en bas, chacune montre la page qu'on choisit (Idees, La main,
 // Preparer la suite, Bus, Looper), et chacune se replie. Au-dessus de la fenetre du bas : gestes puis grille vivante.
 constexpr int hautBas = 168, largeurMain = 316;
+// Regle commune DS / Cosmogony / Orbiter (validee avec Zomban 24/12) : la fenetre du bas prend toute la largeur ;
+// celle de droite va du haut de la zone de travail jusqu'a 8 px au-dessus de celle du bas. Repliees : bande de 24 px
+// en bas, de 28 px a droite, et la zone de travail prend la place.
+juce::Rectangle<int> Contenu::zoneBas() const
+{
+    const int h = dispo.basReplie ? droz::ui::EnteteOnglets::hauteur : hautBas;
+    return { 16, H - 16 - h, 1248, h };
+}
 juce::Rectangle<int> Contenu::zoneDroite() const
 {
     const int y = zoneEntete().getBottom() + 8;
     const int w = dispo.droiteReplie ? droz::ui::EnteteOnglets::largeurRepliee : largeurMain;
-    return { 1264 - w, y, w, H - 16 - y };
-}
-juce::Rectangle<int> Contenu::zoneBas() const
-{
-    const int h = dispo.basReplie ? droz::ui::EnteteOnglets::hauteur + 8 : hautBas;
-    return { 16, H - 16 - h, zoneDroite().getX() - 12 - 16, h };
+    return { 1264 - w, y, w, zoneBas().getY() - 8 - y };
 }
 juce::Rectangle<int> Contenu::zonePage (int page) const
 {
@@ -4216,7 +4219,7 @@ juce::Rectangle<int> Contenu::zonePage (int page) const
     return {};
 }
 juce::Rectangle<int> Contenu::zoneIdees() const { return zonePage (pageIdees); }
-juce::Rectangle<int> Contenu::zoneGestes() const { return { 16, zoneEntete().getBottom() + 8, zoneBas().getWidth(), 32 }; }
+juce::Rectangle<int> Contenu::zoneGestes() const { return { 16, zoneEntete().getBottom() + 8, zoneDroite().getX() - 12 - 16, 32 }; }
 juce::Rectangle<int> Contenu::zoneMain() const { return zonePage (pageMain); }
 juce::Rectangle<int> Contenu::zoneGrille() const
 {
@@ -4226,7 +4229,7 @@ juce::Rectangle<int> Contenu::zoneGrille() const
         return { 16, y, 1248, H - 16 - y };
     }
     const int y = zoneGestes().getBottom() + 8;
-    return { 16, y, zoneBas().getWidth(), zoneBas().getY() - 8 - y };
+    return { 16, y, zoneDroite().getX() - 12 - 16, zoneBas().getY() - 8 - y };
 }
 
 void Contenu::choisirPad (int lequel, int paire)
@@ -4672,7 +4675,10 @@ void Contenu::resized()
         const auto zb = zoneBas(), zd = zoneDroite();
         enteteBas.setEtat (dispo.bas, dispo.droite, dispo.basReplie);
         enteteDroite.setEtat (dispo.droite, dispo.bas, dispo.droiteReplie);
-        enteteBas.setBounds (zb.getX() + 4, zb.getY() + 4, zb.getWidth() - 8, droz::ui::EnteteOnglets::hauteur);
+        if (dispo.basReplie)
+            enteteBas.setBounds (zb.reduced (4, 0)); // bande de 24 px
+        else
+            enteteBas.setBounds (zb.getX() + 4, zb.getY() + 4, zb.getWidth() - 8, droz::ui::EnteteOnglets::hauteur);
         if (dispo.droiteReplie)
             enteteDroite.setBounds (zd.reduced (0, 4));
         else
