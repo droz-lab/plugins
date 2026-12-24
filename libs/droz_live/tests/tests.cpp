@@ -951,15 +951,15 @@ int main()
     // gestes.h : une note = une commande, jamais deux ; les noms et les longueurs tiennent aux bornes
     {
         namespace ge = droz::gestes;
-        int vues[14] {};
+        int vues[15] {};
         for (int n = -1; n < 129; ++n)
         {
             const auto l = ge::lireNote (n);
             ++vues[(int) l.commande];
-            VERIFIE ((n >= 36 && n <= 65) == (l.commande != ge::Commande::aucune));
+            VERIFIE ((n >= 36 && n <= 66) == (l.commande != ge::Commande::aucune));
         }
         VERIFIE (vues[(int) ge::Commande::memoire] == 16 && vues[(int) ge::Commande::varierPartie] == 3);
-        for (int c = 1; c < 14; ++c)
+        for (int c = 1; c < 15; ++c)
             if (c != (int) ge::Commande::memoire && c != (int) ge::Commande::varierPartie)
                 VERIFIE (vues[c] == 1);
         VERIFIE (ge::lireNote (51).numero == 15 && ge::lireNote (53).commande == ge::Commande::drop && ge::lireNote (57).numero == 2);

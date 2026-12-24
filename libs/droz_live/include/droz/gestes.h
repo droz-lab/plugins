@@ -32,7 +32,8 @@ enum class Commande : uint8_t
     revenir,        // a l'idee d'avant
     annulerDrop,
     octaveBas,
-    octaveHaut
+    octaveHaut,
+    muter           // Orbiter : changer un peu l'idee. 67 et au-dela : libres pour les gestes propres a un plugin
 };
 
 struct Lue
@@ -43,7 +44,7 @@ struct Lue
 
 constexpr int notePremiereMemoire = 36, noteVarier = 52, noteDrop = 53, noteFreeze = 54, notePremierePartie = 55, noteGarder = 58,
               noteDevelopper = 59, noteContraster = 60, noteDepouiller = 61, noteRevenir = 62, noteAnnulerDrop = 63,
-              noteOctaveBas = 64, noteOctaveHaut = 65;
+              noteOctaveBas = 64, noteOctaveHaut = 65, noteMuter = 66;
 /** Canal d'ecoute par defaut. Reglable dans chaque plugin ; 0 = aucune commande. */
 constexpr int canalParDefaut = 16;
 
@@ -66,6 +67,7 @@ inline Lue lireNote (int note) noexcept
         case noteAnnulerDrop: return { Commande::annulerDrop, 0 };
         case noteOctaveBas: return { Commande::octaveBas, 0 };
         case noteOctaveHaut: return { Commande::octaveHaut, 0 };
+        case noteMuter: return { Commande::muter, 0 };
         default: return {};
     }
 }
@@ -81,7 +83,7 @@ inline const char* nomQuand (Quand q) noexcept
     return (int) q < (int) Quand::nb ? n[(int) q] : n[0];
 }
 
-/** « Suit Cosmogony » devient la quantification de Cosmogony, ou Mesure quand il n'y en a pas. */
+/** « Suit Cosmogony » devient la quantification de Cosmogony (champ `quantif` de l'Etat de Boson), ou Mesure quand il n'y en a pas. */
 inline Quand quandEffectif (Quand choisi, bool cosmogonyPresent, Quand deCosmogony) noexcept
 {
     if (choisi != Quand::suitCosmogony)

@@ -191,7 +191,7 @@ Notes MIDI, canal 16 par defaut, reglable, « aucun » possible (`droz::gestes::
 | 53 | Drop, second appui = annuler | 63 | annuler le drop |
 | 54 | Freeze | 64, 65 | octave plus bas, plus haut |
 | 55, 56, 57 | varier une partie | | |
-| 58 | Garder | | |
+| 58 | Garder | 66 | Muter (Orbiter) ; 67 et plus : gestes propres a un plugin |
 
 Quand tombe un changement (`Quand`, toujours dans cet ordre) : Suit Cosmogony, Immediat, Temps, Mesure, Fin de grille, Cycle. Les gestes (Developper, Contraster, Depouiller) le respectent aussi. Freeze : sa longueur est ecrite a cote du flocon (`nomLongueurFreeze`, 1 mesure par defaut). Drop : montee de 2 mesures par defaut.
 

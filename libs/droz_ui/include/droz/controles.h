@@ -232,7 +232,10 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override
     {
-        auto* haut = getTopLevelComponent();
+        // l'editeur, pas l'enveloppe de l'hote : la bulle prend ainsi l'habillage Droz
+        juce::Component* haut = findParentComponentOfClass<juce::AudioProcessorEditor>();
+        if (haut == nullptr)
+            haut = getTopLevelComponent();
         if (haut == nullptr || getTooltip().isEmpty())
             return;
         const auto f = body (13.0f);
@@ -262,7 +265,7 @@ public:
     void setAxes (juce::RangedAudioParameter* x, const juce::String& nomX, juce::RangedAudioParameter* y, const juce::String& nomY, bool inverserY = false)
     {
         finir();
-        px = x; py = y; nx = nomX; ny = nomY; inverse = inverserY;
+        px = x; py = y == x ? nullptr : y; nx = nomX; ny = nomY; inverse = inverserY;
         vuX = vuY = -1.0f;
         suivre();
     }
@@ -315,16 +318,16 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (e.mods.isPopupMenu() || ! isEnabled())
+        if (! e.mods.isLeftButtonDown() || e.mods.isPopupMenu() || ! isEnabled())
             return;
         commencer();
         regler (e.position);
     }
     void mouseDrag (const juce::MouseEvent& e) override { if (tire) regler (e.position); }
     void mouseUp (const juce::MouseEvent&) override { finir(); repaint(); }
-    void mouseDoubleClick (const juce::MouseEvent&) override
+    void mouseDoubleClick (const juce::MouseEvent& e) override
     {
-        if (! isEnabled())
+        if (! isEnabled() || ! e.mods.isLeftButtonDown() || e.mods.isPopupMenu())
             return;
         commencer();
         for (auto* p : { px, py })
@@ -446,6 +449,7 @@ public:
         setTooltip (juce::String::fromUTF8 ("Case vide : range ce qui joue. Case pleine : la rappelle. Maj + clic : écrase. Alt + clic : vide. "
                                             "Double-clic : renomme. Clic droit : menu."));
     }
+    ~GrilleMemoires() override { delete fenetreNom.getComponent(); } // sinon la fenetre modale survivrait a l'editeur
 
     std::function<CaseMemoire (int)> lire;
     std::function<void (int)> ranger, rappeler, vider;
@@ -491,9 +495,10 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        appuyee = caseA (e.position);
-        if (appuyee >= 0 && e.mods.isPopupMenu())
-            menu (std::exchange (appuyee, -1));
+        const int i = caseA (e.position);
+        appuyee = e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu() ? i : -1;
+        if (i >= 0 && e.mods.isPopupMenu())
+            menu (i);
     }
 
     void mouseUp (const juce::MouseEvent& e) override
@@ -512,7 +517,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
         const int i = caseA (e.position);
-        if (i >= 0 && ! e.mods.isAnyModifierKeyDown() && lire && lire (i).pleine)
+        if (i >= 0 && e.mods.isLeftButtonDown() && ! e.mods.isAnyModifierKeyDown() && lire && lire (i).pleine)
             demanderNom (i);
     }
 
@@ -567,14 +572,14 @@ private:
             m.addItem ("Vider", pleine, false, action (&GrilleMemoires::vider));
         if (completerMenu)
             completerMenu (i, m);
+        m.setLookAndFeel (&getLookAndFeel());
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
     }
 
     void demanderNom (int i)
     {
-        if (! renommer)
+        if (! renommer || fenetreNom != nullptr)
             return;
-        // AlertWindow prend le LookAndFeel de la grille ; elle se detruit seule a la fermeture
         auto* f = new juce::AlertWindow (juce::String::fromUTF8 ("Renommer la mémoire"), {}, juce::MessageBoxIconType::NoIcon, this);
         f->setLookAndFeel (&getLookAndFeel());
         f->addTextEditor ("nom", lire (i).nom);
@@ -582,6 +587,7 @@ private:
         f->addButton ("Annuler", 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<GrilleMemoires> moi (this);
         juce::Component::SafePointer<juce::AlertWindow> fen (f);
+        fenetreNom = f;
         f->enterModalState (true, juce::ModalCallbackFunction::create ([moi, fen, i] (int r) {
                                 if (moi != nullptr && fen != nullptr && r == 1 && moi->renommer)
                                 {
@@ -592,6 +598,7 @@ private:
                             true);
     }
 
+    juce::Component::SafePointer<juce::AlertWindow> fenetreNom;
     std::array<CaseMemoire, 16> vues;
     bool allume = true;
     int survolee = -1, appuyee = -1;
@@ -606,7 +613,9 @@ inline Raccourci lireTouche (const juce::KeyPress& k, int& numero)
 {
     numero = 0;
     const auto m = k.getModifiers();
-    const auto c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
+    // les touches speciales (F7...) ont un code au-dela de 16 bits, que Windows couperait en une lettre
+    const int code = k.getKeyCode();
+    const auto c = code > 0 && code < 256 ? juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code) : (juce::juce_wchar) 0;
     if (m.isCommandDown())
     {
         if (c == 'z')
@@ -622,12 +631,17 @@ inline Raccourci lireTouche (const juce::KeyPress& k, int& numero)
     if (k.isKeyCode (juce::KeyPress::deleteKey) || k.isKeyCode (juce::KeyPress::backspaceKey))
         return Raccourci::effacer;
     const auto outil = [&numero] (int n) { numero = n; return Raccourci::outil; };
-    // rangee des chiffres : le code de la touche (un clavier francais tape « & » sans Maj) ou le caractere
     const auto t = k.getTextCharacter();
-    static constexpr juce::juce_wchar azerty[] = { '&', 0xe9, '"', '\'', '(', '-', 0xe8, '_', 0xe7 };
     for (int n = 0; n < 9; ++n)
-        if (c == (juce::juce_wchar) ('1' + n) || t == (juce::juce_wchar) ('1' + n) || t == azerty[n])
+        if (c == (juce::juce_wchar) ('1' + n) || t == (juce::juce_wchar) ('1' + n))
             return outil (n);
+    // clavier francais : la rangee des chiffres sans Maj. L'apostrophe et le tiret (4 et 6) manquent expres : ce sont de
+    // vraies touches sur un clavier anglais ; le code de la touche les couvre la ou le systeme le donne.
+    static constexpr juce::juce_wchar azerty[] = { '&', 0xe9, '"', 0, '(', 0, 0xe8, '_', 0xe7 };
+    if (! m.isShiftDown())
+        for (int n = 0; n < 9; ++n)
+            if (azerty[n] != 0 && t == azerty[n])
+                return outil (n);
     switch (c)
     {
         case 'v': return outil (0);
