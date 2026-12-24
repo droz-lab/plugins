@@ -145,6 +145,11 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
   (Maj = fin), molette = 5 %, double-clic = 100 %. Toutes les notes sortent à force × réglage (1 à 127), la grille
   affiche la force qui sort.
 
+0.15 (Zomban, 24/12 : les grands paramètres lus et changés dans les deux sens avec Cosmogony) : Orbiter publie
+`style`, `role`, `jeu`, `vie` et `clave` dans la zone Facade (`droz/facade.h`), sous le nom de sa piste. Le menu
+Générateurs de Cosmogony les montre et les change comme une automation ; un changement fait dans Orbiter s'y voit.
+Sur « Suit Cosmogony », le style n'est pas touché.
+
 Onglet Interactions (0.10, Zomban 22/12) : pour tous les rôles, une ligne par source, Ignore / Suit / Évite (la dose
 de 0.10 est retirée en 0.11).
 

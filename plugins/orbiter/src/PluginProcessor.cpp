@@ -301,6 +301,11 @@ PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "ETAT", createLayout())
 {
+    // 0.15 (Zomban 24/12) : les grands reglages lus et changes par Cosmogony (zone Facade, droz/facade.h)
+    {
+        using G = droz::boson::Grand;
+        mappeur.declarerGrands ({ { "style", G::style }, { "role", G::role }, { "jeu", G::jeu }, { "vie", G::vie }, { "clave", G::clave } });
+    }
     pRole = apvts.getRawParameterValue ("role");
     pMoteur = apvts.getRawParameterValue ("moteur");
     pJeu = apvts.getRawParameterValue ("jeu");
@@ -1711,6 +1716,7 @@ void PluginProcessor::updateTrackProperties (const TrackProperties& p)
         nomPiste = p.name.value_or (juce::String());
     }
     poserNomPiste();
+    mappeur.nommer (p.name.value_or (juce::String())); // le nom que Cosmogony montre dans son menu Generateurs
 }
 
 void PluginProcessor::publierScenes (bool forcer)

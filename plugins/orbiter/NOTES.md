@@ -182,3 +182,7 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 - Relecture par un second agent : corrigés le double geste du double-clic sur FORCE, la carte posée deux fois au
   double-clic, l'ordre graine puis jeu dans choisirCarte, les cartes d'une demande passée (champ version). Laissé :
   « Avant » ne garde que graine et mutation (pas le jeu), comme avant la 0.14.
+
+## 2026-12-24 : 0.15.0, façade pour Cosmogony (PR commune 333 du fil Cosmogony)
+- mappeur.declarerGrands dans le constructeur (style, role, jeu, vie, clave), mappeur.nommer dans updateTrackProperties.
+  Le Mappeur publie (toutes les 250 ms) et applique les lignes Reglages tout seul. Test : 5 grands, rôle lu « Basse ».

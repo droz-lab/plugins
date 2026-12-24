@@ -1262,6 +1262,22 @@ int main()
         verifier (a.nbIdeesPassees() >= 1, "idees : l'idee d'avant part dans Avant");
     }
 
+    // 0.15 Facade : les grands reglages publies pour Cosmogony (style, role, jeu, vie, clave)
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        regler (a, "role", 1.0f);
+        a.mappeur.declarerGrands ({ { "style", droz::boson::Grand::style }, { "role", droz::boson::Grand::role },
+                                    { "jeu", droz::boson::Grand::jeu }, { "vie", droz::boson::Grand::vie },
+                                    { "clave", droz::boson::Grand::clave } }); // republie avec le role pose
+        droz::boson::LienFacade lien;
+        auto f = std::make_unique<droz::boson::Facade>();
+        const bool lu = lien.partage() && lien.lireInstance (a.mappeur.instance(), *f, (uint64_t) juce::Time::getMillisecondCounter());
+        const auto* r = lu ? f->trouver (droz::boson::Grand::role) : nullptr;
+        verifier (lu && f->nbGrands == 5 && r != nullptr && r->nbChoix == 12 && juce::String::fromUTF8 (r->texte) == "Basse",
+                  "facade : style, role, jeu, vie et clave publies pour Cosmogony");
+    }
+
     // 0.14 Force de toutes les notes : 50 % divise les forces par deux, 100 % les laisse
     {
         struct Tete final : juce::AudioPlayHead
