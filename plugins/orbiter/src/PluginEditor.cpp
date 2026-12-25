@@ -1119,6 +1119,12 @@ LigneCourbe::LigneCourbe (PluginProcessor& p, int i) : processor (p), index (i),
     auto& s = processor.apvts;
     const auto n = "c" + juce::String (index + 1) + "_";
     addAndMakeVisible (apercu);
+    muette.setButtonText ("M");
+    muette.setClickingTogglesState (true);
+    muette.setTooltip (juce::String::fromUTF8 ("Muter la courbe ") + juce::String (index + 1) + juce::String::fromUTF8 (" (allumé : elle ne sort plus). Encore un clic : elle reprend."));
+    aMuette = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (s, n + "muette", muette);
+    muette.onStateChange = [this] { repaint(); };
+    addAndMakeVisible (muette);
     for (int f = 0; f < droz::courbes::nombreFamilles; ++f)
         famille.addItem (juce::String::fromUTF8 (droz::courbes::nomFamille (f)), f + 1);
     for (int m = 1; m <= droz::courbes::membresParFamille; ++m)
@@ -1156,16 +1162,20 @@ LigneCourbe::LigneCourbe (PluginProcessor& p, int i) : processor (p), index (i),
 
 void LigneCourbe::paint (juce::Graphics& g)
 {
-    g.setColour (droz::ui::colours::dim);
-    g.setFont (droz::ui::caps (9.0f));
-    g.drawText (juce::String (index + 1), getLocalBounds().removeFromLeft (20), juce::Justification::centred);
+    if (muette.getToggleState())
+    {
+        // muette : la ligne s'efface un peu
+        g.setColour (droz::ui::colours::background.withAlpha (0.45f));
+        g.fillRect (getLocalBounds().withTrimmedLeft (34));
+    }
 }
 
 void LigneCourbe::resized()
 {
     auto r = getLocalBounds();
-    r.removeFromLeft (24);
     const int h = droz::ui::metrics::row;
+    muette.setBounds (r.removeFromLeft (28).withSizeKeepingCentre (26, juce::jmin (h, 22)));
+    r.removeFromLeft (6);
     if (getHeight() >= 2 * h + 8) // 0.16 : fenetre etroite (a droite), sur deux lignes
     {
         auto l1 = r.removeFromTop (getHeight() / 2).withSizeKeepingCentre (r.getWidth(), h);
@@ -1272,6 +1282,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     muterCourbes.setTooltip (fr ("Muter : coupe toutes les courbes d'un coup, la courbe de phrase comprise. Encore un clic : elles reprennent."));
     aMuterCourbes = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (processor.apvts, "courbes_muettes", muterCourbes);
     addChildComponent (muterCourbes);
+    muterPhrase.setButtonText ("M");
+    muterPhrase.setClickingTogglesState (true);
+    muterPhrase.setTooltip (fr ("Muter la courbe de phrase seule (allumé : elle ne sort plus). Encore un clic : elle reprend."));
+    aMuterPhrase = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (processor.apvts, "phrase_muette", muterPhrase);
+    addChildComponent (muterPhrase);
     addChildComponent (plusCourbe);
     addChildComponent (moinsCourbe);
 
@@ -2131,6 +2146,7 @@ void PluginEditor::majPages()
         lignes[(size_t) c]->setVisible (affichee (3) && c < processor.courbesVisibles.load());
     plusCourbe.setVisible (affichee (3));
     muterCourbes.setVisible (affichee (3));
+    muterPhrase.setVisible (affichee (3));
     for (auto& cp : cellulesPhrase)
         cp->setVisible (affichee (3));
     moinsCourbe.setVisible (affichee (3));
@@ -2577,7 +2593,7 @@ std::vector<juce::Component*> PluginEditor::composantsPage (int p)
     }
     else if (p == 3)
     {
-        v = { &muterCourbes, &plusCourbe, &moinsCourbe };
+        v = { &muterCourbes, &muterPhrase, &plusCourbe, &moinsCourbe };
         for (auto& c : cellulesPhrase)
             v.push_back (c.get());
         for (auto& l : lignes)
@@ -2605,7 +2621,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
         if (etroit)
         {
             // 0.16 : a droite, le titre sur sa ligne, les trois reglages de la phrase sur deux lignes
-            z.removeFromTop (30);
+            muterPhrase.setBounds (z.removeFromTop (30).removeFromRight (26).withSizeKeepingCentre (26, 22));
             const int wc = (z.getWidth() - m::gap) / 2;
             for (size_t k = 0; k < cellulesPhrase.size(); ++k)
                 cellulesPhrase[k]->setBounds (z.getX() + (int) (k % 2) * (wc + m::gap), z.getY() + (int) (k / 2) * (Cellule::hauteur + 4), wc, Cellule::hauteur);
@@ -2620,6 +2636,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
                 cp->setBounds (lp.removeFromLeft (150));
                 lp.removeFromLeft (m::gap);
             }
+            muterPhrase.setBounds (lp.removeFromLeft (26).withSizeKeepingCentre (26, 22));
             z.removeFromTop (10);
         }
         auto boutons = z.removeFromBottom (m::row);

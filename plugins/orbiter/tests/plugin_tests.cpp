@@ -567,6 +567,8 @@ int main()
             a.caseJouee = 2;
             for (int c = 0; c < 4; ++c)
                 regler (a, ("c" + juce::String (c + 1) + "_dose").toRawUTF8(), 30.0f + 10.0f * (float) c);
+            if (page == 3)
+                regler (a, "c2_muette", 1.0f); // 0.20 : une courbe muette (M allume)
             if (page == 4)
             {
                 regler (a, "kick", 2.0f);
@@ -1342,6 +1344,93 @@ int main()
                   "idees : poser une carte prend son jeu et sa graine");
         verifier (a.nbIdeesPassees() >= 1, "idees : l'idee d'avant part dans Avant");
     }
+
+    // 0.20 Bibliotheque facon DS : cartes d'un autre role, d'un style, d'une intensite ; poser change role, style, energie
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        a.prepareToPlay (48000.0, 512);
+        regler (a, "role", 1.0f); // basse
+        a.composerMaintenant();
+        // tout melange : styles et intensites varies, role de la piste
+        a.demanderCartes (-1, 0);
+        for (int k = 0; k < 8; ++k)
+            a.composerMaintenant();
+        std::set<int> styles, intensites;
+        int roleOk = 0;
+        for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+            if (PluginProcessor::Carte c; a.lireCarte (k, c))
+            {
+                styles.insert (c.style);
+                intensites.insert (c.intensite);
+                roleOk += c.role == 1 ? 1 : 0;
+            }
+        verifier (roleOk == 12 && styles.size() >= 5 && intensites.size() >= 3 && *styles.begin() >= 1,
+                  "bibliotheque : 12 cartes du role de la piste, styles et intensites melanges");
+        // filtres : role lead (5), style psytrance, intensite 1 puis 5 : moins de notes a 1 qu'a 5
+        const int psy = (int) gen::Style::downtempo; // un style ou les notes tiennent dans la vignette (48 au plus)
+        int notes1 = 0, notes5 = 0, filtreOk = 0;
+        PluginProcessor::Carte choisie;
+        for (int inten : { 1, 5 })
+        {
+            a.demanderCartes (-1, 0, 5, psy, inten);
+            for (int k = 0; k < 8; ++k)
+                a.composerMaintenant();
+            for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+                if (PluginProcessor::Carte c; a.lireCarte (k, c))
+                {
+                    filtreOk += (c.role == 5 && c.style == psy && c.intensite == inten) ? 1 : 0;
+                    (inten == 1 ? notes1 : notes5) += c.apercu.nb;
+                    if (k == 2 && inten == 5)
+                        choisie = c;
+                }
+        }
+        std::printf ("     bibliotheque : %d notes a l'intensite 1, %d a l'intensite 5\n", notes1, notes5);
+        verifier (filtreOk == 24, "bibliotheque : les filtres role, style et intensite sont respectes");
+        verifier (notes1 < notes5, "bibliotheque : l'apercu montre l'intensite (moins de notes a 1 qu'a 5)");
+        a.choisirCarte (choisie);
+        a.composerMaintenant();
+        verifier ((int) a.apvts.getRawParameterValue ("role")->load() == 5 && (int) a.apvts.getRawParameterValue ("style")->load() == psy
+                      && std::abs (a.apvts.getRawParameterValue ("energie_fixe")->load() - 90.0f) < 0.6f
+                      && (int) a.apvts.getRawParameterValue ("jeu")->load() == choisie.jeu,
+                  "bibliotheque : poser la carte d'un autre role prend role, style, intensite et jeu");
+        // la pre-ecoute est gardee dans le projet
+        a.biblioPreecoute = true;
+        juce::MemoryBlock mb;
+        a.getStateInformation (mb);
+        auto pb = std::make_unique<PluginProcessor>();
+        pb->setStateInformation (mb.getData(), (int) mb.getSize());
+        verifier (pb->biblioPreecoute.load(), "bibliotheque : la case pre-ecoute est gardee");
+    }
+    // 0.20 : muter une seule courbe (son M) ; les autres sortent toujours
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        a.prepareToPlay (48000.0, 512);
+        regler (a, "c1_dose", 80.0f);
+        regler (a, "c2_dose", 80.0f);
+        regler (a, "c1_cc", 21.0f);
+        regler (a, "c2_cc", 22.0f);
+        regler (a, "c1_muette", 1.0f);
+        regler (a, "phrase_muette", 1.0f);
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        std::set<int> ccs;
+        for (int b = 0; b < 400; ++b)
+        {
+            midi.clear();
+            buf.clear();
+            a.processBlock (buf, midi);
+            for (const auto md : midi)
+                if (md.getMessage().isController())
+                    ccs.insert (md.getMessage().getControllerNumber());
+        }
+        verifier (ccs.count (22) == 1 && ccs.count (21) == 0 && ccs.count (74) == 0, "courbes : M coupe une seule courbe (et la phrase seule)");
+    }
+    // 0.20 : les 4 styles du DS 0.34 (rangs 39 a 42) ont leur style d'Orbiter
+    verifier (PluginProcessor::styleDuLiveDe (39) == gen::Style::deepDubstep && PluginProcessor::styleDuLiveDe (40) == gen::Style::tripHop
+                  && PluginProcessor::styleDuLiveDe (41) == gen::Style::electro && PluginProcessor::styleDuLiveDe (42) == gen::Style::idm && PluginProcessor::styleDuLiveDe (43) == gen::Style::suit,
+              "styles du DS 0.34 traduits");
 
     // 0.15 Facade : les grands reglages publies pour Cosmogony (style, role, jeu, vie, clave)
     {

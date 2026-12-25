@@ -140,7 +140,7 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
   en donne 12 de plus. Mes phrases : les phrases de la bibliothèque commune (Motifs › Phrase, « À trier » compris).
   Clic = poser la carte (jeu, graine, mutation ; l'idée d'avant part dans « Avant »), double-clic = poser et fermer,
   clic en dehors ou Échap = fermer. Garder range la phrase qui joue dans la bibliothèque (étiquette « gardé »).
-  Changer de rôle ferme la fenêtre.
+  Changer de rôle ferme la fenêtre (0.20 : la fenêtre suit le rôle, voir plus bas).
 - `force_globale` (25-200 %, 100) : bouton VÉLOCITÉ de la barre d'édition de la grille (nommé « Vélocité » depuis 0.16). Glisser à droite ou en haut = plus fort
   (Maj = fin), molette = 5 %, double-clic = 100 %. Toutes les notes sortent à force × réglage (1 à 127), la grille
   affiche la force qui sort.
@@ -327,6 +327,24 @@ Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogon
   traduisent vers les nouveaux : Lo-fi, Boom bap, Hip-hop → Lo-fi hip-hop ; Downtempo ; Organic → Organic house ;
   UK garage → Future garage ; UK bass et Mid-tempo → UK bass ; Psytrance ; Riddim ; Halftime, Drum & bass, Liquid,
   Jungle → Drum & bass / halftime ; Afro house et Amapiano → Afro house.
+
+0.20 (Zomban, 25/12 : « bibliothèque de presets comme dans DS », réponses au doc de proposition ; « muter chaque courbe facilement ») :
+- La fenêtre « Choisir une idée » devient la **Bibliothèque** (même bouton, même place). Filtres : Rôle (s'ouvre sur
+  celui de la piste), Style (tous ou un des 20), Intensité (toutes ou 1 à 5), Jeu (Idées Droz) ou Chercher (Mes phrases).
+- Idées Droz = les presets d'usine : chaque carte porte un rôle, un jeu, un style et une intensité (tirés de son numéro
+  quand le filtre est « tous » : toujours les mêmes cartes). L'aperçu montre l'idée jouée à son intensité et dans son
+  style. Cinq points sous la carte = l'intensité. Rien n'est stocké : les cartes sont recalculées (rôle × 20 styles × 5
+  intensités × jeux × pages).
+- Poser une carte : son jeu, sa graine, son style, l'énergie fixe de son intensité (10, 30, 50, 70, 90 %) et, si c'est
+  la carte d'un autre rôle, ce rôle. `energie_source` ne change pas : en Bus ou Générale, l'intensité ne joue qu'en Fixe.
+- Pré-écoute (case gardée dans le projet, décochée par défaut) : cochée, un clic pose la carte et la fait jouer ;
+  décochée, un clic choisit seulement la carte, double-clic, Entrée ou « Poser » la pose. Jamais au survol.
+- Mes phrases : les filtres lisent les étiquettes communes (role:, style:, energie:). Garder ajoute rôle, style,
+  intensité (si l'énergie est fixe) et jeu.
+- Le rôle de la piste change ailleurs (tuiles, Cosmogony) : la fenêtre suit au lieu de se fermer.
+- Courbes : bouton M au bout de chaque ligne (`c1_muette` … `c8_muette`) et à côté de la courbe de phrase
+  (`phrase_muette`) : coupe cette courbe seule. « Muter les courbes » coupe toujours tout.
+- Styles du DS 0.34 traduits : Deep dubstep, Trip-hop, Électro, IDM / Glitch (→ IDM).
 
 ## Cas limites
 

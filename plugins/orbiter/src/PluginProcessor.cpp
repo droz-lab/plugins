@@ -11,11 +11,11 @@ namespace
 constexpr int stateVersion = 3; // 2 (0.16) : quantif a 5 choix, freeze_longueur ; 3 : listes communes (droz/gestes.h)
 
 /** Le style du live (rang dans les styles du Drum Sequencer, publie par Cosmogony) traduit dans les styles d'Orbiter.
-    Ordre des 39 styles du DS : voir plugins/cosmogony/src/StylesDS.h. */
+    Ordre des 43 styles du DS : voir plugins/cosmogony/src/StylesDS.h. */
 gen::Style styleDuLive (int rangDS) noexcept
 {
     using S = gen::Style;
-    static constexpr S table[39] = {
+    static constexpr S table[43] = {
         S::dubstep, S::dubstep, S::dubstep,                         // Trap, Drill UK, Phonk
         S::lofi, S::lofi, S::lofi,                                  // Boom bap, Lo-fi, Hip-hop (0.19)
         S::downtempo, S::folktronica,                               // Downtempo (0.19), Folktronica
@@ -25,9 +25,10 @@ gen::Style styleDuLive (int rangDS) noexcept
         S::dubstep, S::riddim, S::drumBass, S::ukBass,              // Dubstep, Riddim, Halftime, Mid-tempo
         S::drumBass, S::drumBass, S::drumBass, S::idm,              // Drum & bass, Liquid, Jungle, Breakbeat
         S::tech, S::tech, S::folktronica,                           // Rock, Metal, Funk
-        S::afroHouse, S::afroHouse, S::dubstep, S::folktronica, S::dubTechno // Afro house, Amapiano, Dembow, Afrobeat, Reggae
+        S::afroHouse, S::afroHouse, S::dubstep, S::folktronica, S::dubTechno, // Afro house, Amapiano, Dembow, Afrobeat, Reggae
+        S::deepDubstep, S::tripHop, S::electro, S::idm               // 0.20 (DS 0.34) : Deep dubstep, Trip-hop, Électro, IDM / Glitch
     };
-    return rangDS >= 0 && rangDS < 39 ? table[rangDS] : S::suit;
+    return rangDS >= 0 && rangDS < 43 ? table[rangDS] : S::suit;
 }
 
 /** 0.19 : les noms des styles (menu « Style »), dans l'ordre de gen::Style. */
@@ -176,6 +177,44 @@ PluginProcessor::Apercu PluginProcessor::apercuDe (const gen::Idee& idee)
     return a;
 }
 
+PluginProcessor::Apercu PluginProcessor::apercuCarte (const gen::Idee& idee, const gen::Harmonie& h, const Carte& c)
+{
+    // 0.20 : la vignette d'une carte montre l'idee jouee a son intensite et dans son style (sans la Vie)
+    if (! idee || idee.notes.empty())
+        return apercuDe (idee);
+    gen::Jeu j;
+    j.role = (gen::Role) c.role;
+    j.style = (gen::Style) c.style;
+    j.energie = energieIntensite (c.intensite) / 100.0f;
+    j.vie = 0.0f;
+    j.graine = c.graine;
+    static thread_local gen::Table t; // grosse table : pas sur la pile
+    gen::interpreter (idee, h, j, 0u, t);
+    if (t.nb <= 0 || t.cycle <= 0.0)
+        return apercuDe (idee);
+    Apercu a;
+    int bas = 127, haut = 0;
+    for (int k = 0; k < t.nb; ++k)
+    {
+        if (t.notes[(size_t) k].hauteur < 0)
+            continue;
+        bas = juce::jmin (bas, (int) t.notes[(size_t) k].hauteur);
+        haut = juce::jmax (haut, (int) t.notes[(size_t) k].hauteur);
+    }
+    const float etendue = (float) juce::jmax (6, haut - bas);
+    for (int k = 0; k < t.nb && a.nb < (int) a.x.size(); ++k)
+    {
+        const auto& n = t.notes[(size_t) k];
+        if (n.hauteur < 0)
+            continue;
+        a.x[(size_t) a.nb] = (float) juce::jlimit (0.0, 1.0, n.debut / t.cycle);
+        a.l[(size_t) a.nb] = (float) juce::jmax (0.004, (n.fin - n.debut) / t.cycle);
+        a.y[(size_t) a.nb] = (float) (n.hauteur - bas) / etendue * 0.8f + 0.1f;
+        ++a.nb;
+    }
+    return a;
+}
+
 void PluginProcessor::pousserHistorique()
 {
     historique.push_back ({ graine.load(), mutation.load() });
@@ -188,15 +227,20 @@ void PluginProcessor::pousserHistorique()
     apercusHistorique.push_back (a);
 }
 
+gen::Style PluginProcessor::styleDuLiveDe (int rangDS) noexcept { return styleDuLive (rangDS); }
+
 uint64_t PluginProcessor::graineCarte (int jeu, int index) noexcept
 {
     return gen::hacher (0xC4A7ull + 7919ull * (uint64_t) index + 131ull * (uint64_t) jeu);
 }
 
-void PluginProcessor::demanderCartes (int jeu, int page)
+void PluginProcessor::demanderCartes (int jeu, int page, int role, int style, int intensite)
 {
     cartesJeu = jeu;
     cartesPage = juce::jmax (0, page);
+    cartesRole = role;
+    cartesStyle = style;
+    cartesIntensite = juce::jlimit (0, 5, intensite);
     ++cartesDemande;
     demanderTravail();
 }
@@ -225,8 +269,30 @@ void PluginProcessor::choisirCarte (int jeu, uint64_t g, uint32_t mut)
     demanderTravail();
 }
 
-void PluginProcessor::calculerCartes (gen::Role role, const gen::Harmonie& harmonie)
+void PluginProcessor::choisirCarte (const Carte& c)
 {
+    const auto regler = [this] (const char* id, float v)
+    {
+        if (auto* p = apvts.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+    };
+    if (c.role != (int) pRole->load())
+        regler ("role", (float) c.role); // seulement si on choisit la carte d'un autre role (Zomban 25/12)
+    if (c.style > 0)
+        regler ("style", (float) c.style);
+    if (c.intensite > 0)
+        regler ("energie_fixe", energieIntensite (c.intensite));
+    choisirCarte (c.jeu, c.graine, c.mutation);
+}
+
+void PluginProcessor::calculerCartes (gen::Role roleDeLaPiste, const gen::Harmonie& harmonie)
+{
+    const int roleDemande = cartesRole.load();
+    const auto role = roleDemande >= 0 && roleDemande < gen::nbRoles ? (gen::Role) roleDemande : roleDeLaPiste;
     // 0.14 : les 12 cartes du selecteur d'idees (comme le Drum Sequencer), quatre par tour d'atelier
     const int nbJeux = juce::jmax (1, (int) gen::jeux (role).size());
     const uint32_t v = cartesDemande.load();
@@ -241,19 +307,31 @@ void PluginProcessor::calculerCartes (gen::Role role, const gen::Harmonie& harmo
     }
     if (v == 0)
         return; // le selecteur n'a jamais ete ouvert
-    const int filtre = cartesJeu.load(), page = cartesPage.load();
+    const int filtre = cartesJeu.load(), page = cartesPage.load(), filtreStyle = cartesStyle.load(), filtreIntensite = cartesIntensite.load();
     for (int n = 0; n < 4 && carteSuivante < nbCartes; ++n, ++carteSuivante)
     {
         const int i = page * nbCartes + carteSuivante;
         Carte c;
+        c.role = (int) role;
         c.jeu = filtre >= 0 && filtre < nbJeux ? filtre : i % nbJeux;
         c.graine = graineCarte (c.jeu, filtre >= 0 ? i : i / nbJeux);
+        // 0.20 : chaque carte porte un style et une intensite (filtres, ou tires de son numero : deterministe)
+        c.style = filtreStyle > 0 && filtreStyle < gen::nbStyles ? filtreStyle
+                                                                 : 1 + (int) (gen::hacher (0x57ull + 977ull * (uint64_t) i) % (uint64_t) (gen::nbStyles - 1));
+        c.intensite = filtreIntensite > 0 ? filtreIntensite : 1 + (int) (gen::hacher (0x1Dull + 613ull * (uint64_t) i) % 5ull);
+        if (filtreStyle > 0 || filtreIntensite > 0)
+            c.graine = gen::hacher (c.graine + 131ull * (uint64_t) c.style + 17ull * (uint64_t) c.intensite);
         gen::Demande d;
         d.role = role;
         d.jeu = c.jeu;
+        d.style = (gen::Style) c.style;
         d.graine = c.graine;
         d.harmonie = harmonie;
         d.reglages = reglagesRole();
+        if (role != roleDeLaPiste)
+            d.reglages = gen::ReglagesRole {}; // les reglages de la piste sont ceux de son role
+        if (role == gen::Role::basse && d.reglages.subdivision == 0)
+            d.reglages.subdivision = gen::profilStyle (d.style).subdivisionBasse;
         // la premiere carte est l'idee du jeu telle quelle, les autres sont mutees (comme Muter), sauf en polyphonie
         const bool poly = ! gen::monophonique (role);
         c.mutation = poly || i == 0 ? 0u : 1u + (uint32_t) (i % 3);
@@ -264,7 +342,7 @@ void PluginProcessor::calculerCartes (gen::Role role, const gen::Harmonie& harmo
         }
         if (idee && ! poly && ((gen::Moteur) (int) pMoteur->load() == gen::Moteur::markov || c.mutation > 0))
             gen::markov (idee, gen::hacher (c.graine + 31ull * c.mutation));
-        c.apercu = apercuDe (idee);
+        c.apercu = apercuCarte (idee, harmonie, c);
         c.prete = true;
         c.version = v; // une carte d'une demande passee n'est plus lue
         const juce::SpinLock::ScopedLockType l (verrouApercus);
@@ -410,6 +488,7 @@ PluginProcessor::PluginProcessor()
     pCcA = lien ("cc_a");
     pPhraseCc = lien ("phrase_cc");
     pPhraseDose = lien ("phrase_dose");
+    pPhraseMuette = lien ("phrase_muette");
     pCourbesMuettes = lien ("courbes_muettes");
     pPhraseBase = lien ("phrase_base");
     pForce = lien ("force_globale");
@@ -433,6 +512,7 @@ PluginProcessor::PluginProcessor()
         pc.mesures = apvts.getRawParameterValue (n + "mesures");
         pc.base = apvts.getRawParameterValue (n + "base");
         pc.dose = apvts.getRawParameterValue (n + "dose");
+        pc.muette = apvts.getRawParameterValue (n + "muette");
         courbeCle[(size_t) c] = -1;
         derniereCc[(size_t) c] = -1;
     }
@@ -635,6 +715,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     }
     // 25/12 (Zomban) : muter toutes les courbes en un clic (la courbe de phrase comprise)
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "courbes_muettes", 1 }, "Courbes muettes", false));
+    // 0.20 (Zomban 25/12) : muter chaque courbe facilement (bouton M de sa ligne), et la courbe de phrase seule
+    for (int c = 0; c < nbCourbes; ++c)
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "c" + juce::String (c + 1) + "_muette", 1 },
+                                                           "Courbe " + juce::String (c + 1) + " muette", false));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "phrase_muette", 1 }, fr ("Courbe de phrase muette"), false));
     return l;
 }
 
@@ -873,13 +958,14 @@ void PluginProcessor::jouerCourbes (int position, double positionNoires, bool le
         const float dose = p.dose->load() / 100.0f;
         if (c == 0)
             decalagePhrase = 0.0f;
-        if (c >= visibles || dose <= 0.0f)
+        if (c >= visibles || dose <= 0.0f || p.muette->load() > 0.5f)
         {
             derniereCc[(size_t) c] = -1;
             continue;
         }
         // 0.12 : une courbe sur le CC de la phrase ne l'envoie pas en double : elle s'ajoute a la phrase
-        const bool surPhrase = lecture && (int) p.cc->load() == (int) pPhraseCc->load() && pPhraseCc->load() > 0.5f && pPhraseDose->load() > 0.0f;
+        const bool surPhrase = lecture && (int) p.cc->load() == (int) pPhraseCc->load() && pPhraseCc->load() > 0.5f && pPhraseDose->load() > 0.0f
+                               && pPhraseMuette->load() < 0.5f; // phrase muette : la courbe libre sort seule
         const int famille = (int) p.famille->load(), forme = juce::jlimit (1, droz::courbes::membresParFamille, (int) p.forme->load());
         const int cle = famille * 16 + forme;
         auto& courbe = courbes[(size_t) c];
@@ -976,7 +1062,7 @@ void PluginProcessor::jouerPhrase (int position, double positionNoires) noexcept
     namespace ph = droz::phrase;
     const int cc = (int) pPhraseCc->load();
     const float dose = pPhraseDose->load() / 100.0f;
-    if (cc <= 0 || dose <= 0.0f || pCourbesMuettes->load() > 0.5f)
+    if (cc <= 0 || dose <= 0.0f || pCourbesMuettes->load() > 0.5f || pPhraseMuette->load() > 0.5f)
     {
         derniereCcPhrase = -1;
         return;
@@ -2523,6 +2609,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("galaxie", galaxie.load(), nullptr);
     state.setProperty ("page", pageAffichee.load(), nullptr);
     state.setProperty ("disposition", disposition.load(), nullptr);
+    state.setProperty ("biblio_preecoute", biblioPreecoute.load(), nullptr);
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
     state.setProperty ("garder_courbes", garderCourbes.load(), nullptr);
@@ -2630,6 +2717,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     galaxie = juce::jlimit (0, nbGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
     pageAffichee = juce::jlimit (0, 4, static_cast<int> (state.getProperty ("page", 0)));
     disposition = juce::jlimit (-1, 1023, static_cast<int> (state.getProperty ("disposition", -1)));
+    biblioPreecoute = static_cast<bool> (state.getProperty ("biblio_preecoute", false));
     const auto im = state.getProperty ("instance_mappage", juce::String()).toString();
     if (im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());

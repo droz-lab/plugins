@@ -182,6 +182,8 @@ private:
     juce::Slider dose { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> aFamille, aMesures;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> aCc, aBase, aDose;
+    juce::TextButton muette; // 0.20 : M = muter cette courbe
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> aMuette;
 };
 
 class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
@@ -291,6 +293,8 @@ private:
     std::vector<std::unique_ptr<LigneCourbe>> lignes;
     juce::TextButton muterCourbes { "Muter les courbes" }; // 25/12 : toutes les courbes (phrase comprise) en un clic
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> aMuterCourbes;
+    juce::TextButton muterPhrase; // 0.20 : la courbe de phrase seule
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> aMuterPhrase;
     juce::TextButton plusCourbe { "+ courbe" }, moinsCourbe { juce::String::fromUTF8 ("− courbe") };
 
     // Des (page Jeu) : clic = petite dose, Maj-clic = grande
