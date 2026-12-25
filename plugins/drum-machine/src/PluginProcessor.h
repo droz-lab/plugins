@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Affichage.h"
 #include "Chargeur.h"
 #include "Fil.h"
 #include "Modele.h"
@@ -76,6 +77,15 @@ public:
     struct Avant { ddm::Modele kit; int piste = -1; /* la seule rendue */ ddm::Macros macros {}; };
     Avant garder (int piste) const { return { modele(), piste, macros (piste) }; }
     void rendre (const Avant& a);
+    /** Les macros que montrent les pages (Affichage.h). Fil des messages, ou celui de l'hote pour l'etat. */
+    ddm::Affichage affichage() const
+    {
+        const juce::ScopedLock l (verrou);
+        return vueMacros;
+    }
+    void changerAffichage (const std::function<void (ddm::Affichage&)>& f);
+    /** A l'ouverture de l'interface : un projet sans choix prend celui garde sur l'ordinateur. */
+    void ouvrirAffichage();
     /** Les derniers sons essayes : temporaire, jamais dans le projet. */
     ddm::Fil fil;
     /** Les dossiers de samples, communs a toutes les Drum Machine ouvertes. */
@@ -153,6 +163,8 @@ private:
     void timerCallback() override;
     void parameterValueChanged (int, float) override {} // peut venir du fil audio (automation) : ce n'est pas un geste
     void parameterGestureChanged (int, bool debut) override;
+    ddm::Affichage vueMacros; // sous verrou
+    bool affichageConnu = false;
     void pousser();       // verrou deja pris : envoie le kit a l'audio
     void publierKit();
     void poserParams (int piste, const ddm::Macros& m, float niveauDb, float delai, float reverb);

@@ -254,7 +254,7 @@ void GrandVisuel::peindreCourbe (juce::Graphics& g)
     if (vue == hauteur)
     {
         // Les notes a droite : la queue, puis chaque do au-dessus
-        const double queue = queueHz(), haut = queue * std::pow (2.0, c.laPiste().kick.etendue / 12.0);
+        const double queue = queueHz(), haut = queue * std::pow (2.0, kickJoue (c.laPiste().kick, c.p.macros (c.piste)).etendue / 12.0);
         g.setFont (droz::ui::body (11.0f));
         const auto repere = [&] (double hz, juce::Colour couleur, const juce::String& texte) {
             const float y = haut > queue ? cadre.getBottom() - (float) (std::log (hz / queue) / std::log (haut / queue)) * cadre.getHeight() : cadre.getBottom();
@@ -296,7 +296,7 @@ void GrandVisuel::peindreCourbe (juce::Graphics& g)
     if (montre >= 0 && montre < k.n)
     {
         const auto& q = k.p[(size_t) montre];
-        const double hz = queueHz() * std::pow (2.0, c.laPiste().kick.etendue * q.y / 12.0);
+        const double hz = queueHz() * std::pow (2.0, kickJoue (c.laPiste().kick, c.p.macros (c.piste)).etendue * q.y / 12.0);
         const auto t = (vue == volume ? virgule (droz::gainToDb (q.y, -60.0f), 1) + " dB" : nomNote (hz) + fr (" · ") + juce::String (juce::roundToInt (hz)) + " Hz")
                        + fr (" · ") + juce::String (juce::roundToInt (q.x * duree)) + " ms";
         auto r = juce::Rectangle<float> (placeDe (q).translated (12.0f, -24.0f), placeDe (q).translated (vue == volume ? 122.0f : 162.0f, -4.0f));
@@ -341,7 +341,7 @@ void GrandVisuel::peindreDrive (juce::Graphics& g)
     auto z = zone().reduced (10.0f, 6.0f);
     auto carre = z.removeFromLeft (z.getHeight());
     z.removeFromLeft (30.0f);
-    const auto& k = c.laPiste().kick;
+    const auto k = kickJoue (c.laPiste().kick, c.p.macros (c.piste));
     const float dose = c.p.macros (c.piste)[5], gain = dose <= 0.005f ? 1.0f : dbGain (dose * 30.0f), comp = std::pow (gain, -0.62f);
     const float plafond = k.plafondDb < -0.05f ? dbGain (k.plafondDb) : 0.0f;
     g.setColour (couleurs::line);
@@ -657,7 +657,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
     de.onClick = [this] { c.varier (c.piste); };
     bProches.setTooltip (fr ("Les sons d'usine qui ressemblent le plus à celui-ci"));
     bProches.onClick = [this] { c.sonsProches (c.piste); };
-    infoMacros.setTooltip (fr ("Les six réglages de ce type de son. Ils sont lus à chaque coup : le changement s'entend au coup suivant. Double-clic : valeur du son d'origine."));
+    infoMacros.setTooltip (fr ("Les réglages propres à ce type de son. Les six premiers le fabriquent, les six autres le transforment et ne font rien au départ. Ils sont lus à chaque coup : le changement s'entend au coup suivant. Double-clic : valeur du son d'origine. La page Kit en montre six : clique le nom d'une macro là-bas pour en montrer une autre."));
     ecouter.setTooltip ("Joue la piste");
     ecouter.onClick = [this] { c.p.ecouter (c.piste); };
     reglages.setTooltip (fr ("Groupe, note MIDI, sortie, coupure"));
@@ -766,12 +766,33 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
     deSample ("Décalage", "Place du sample dans le temps", " ms", 0, 30, 0, 8, 1, &ReglageSample::decalageMs);
     deSample ("Synthèse", "Niveau du son de synthèse à côté du sample", " %", 0, 100, 100, 0, 0, &ReglageSample::synthese, 100.0);
 
+    for (int i = 0; i < 2; ++i)
+    {
+        addAndMakeVisible (pads[(size_t) i]);
+        pads[(size_t) i].setTooltip (fr ("Glisser : les deux macros à la fois. Double-clic : valeurs du son."));
+        pads[(size_t) i].onNeutre = [this, i] {
+            const auto q = c.p.affichage().de (c.laPiste().machine).pads[(size_t) i];
+            for (int k : { (int) q.x, (int) q.y })
+                if (auto* a = c.p.apvts.getParameter (PluginProcessor::id (c.piste, "m") + juce::String (k + 1)))
+                {
+                    a->beginChangeGesture();
+                    a->setValueNotifyingHost (c.m.extra[(size_t) c.piste].macros[(size_t) k]);
+                    a->endChangeGesture();
+                }
+        };
+        axes[(size_t) i].setTooltip (fr ("Choisir les deux macros de ce pad"));
+        axes[(size_t) i].onClick = [this, i] { menuAxes (i); };
+        addAndMakeVisible (axes[(size_t) i]);
+    }
+    facePlus.setTooltip (fr ("Six macros de plus, neutres au départ : elles transforment le kick"));
+    facePads.setTooltip (fr ("Deux macros à la fois, sous le doigt"));
+
     // Avant le coup
-    for (auto* b : { &faceMatiere, &faceElan })
+    for (auto* b : { &faceMatiere, &faceElan, &facePlus, &facePads })
     {
         b->setClickingTogglesState (true);
         b->setRadioGroupId (42);
-        b->onClick = [this] { montrerElan (faceElan.getToggleState()); };
+        b->onClick = [this, b] { montrerFace (b == &faceElan ? elanF : b == &facePlus ? plusF : b == &facePads ? padsF : matiereF); };
         addAndMakeVisible (*b);
     }
     faceElan.setTooltip (fr ("Un son qui monte juste avant le coup et le rend plus massif. Il s'annonce tout seul dès que le motif s'est répété une fois."));
@@ -852,6 +873,49 @@ juce::Rectangle<int> PageSon::ligneLiee (int k) const
     return { rLiees.getX() + 8, rLiees.getY() + 30 + k * h, rLiees.getWidth() - 16, h - 4 };
 }
 
+void PageSon::accorderPads()
+{
+    const auto machine = c.laPiste().machine;
+    const auto& inf = info (machine);
+    const auto choisis = c.p.affichage().de (machine).pads;
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto q = choisis[(size_t) i];
+        auto param = [this] (int k) { return c.p.apvts.getParameter (PluginProcessor::id (c.piste, "m") + juce::String (k + 1)); };
+        pads[(size_t) i].couleur = couleurGroupe (c.m.r, c.laPiste().groupe);
+        pads[(size_t) i].setAxes (param (q.x), fr (inf.macros[q.x]), param (q.y), fr (inf.macros[q.y]));
+        axes[(size_t) i].setButtonText (fr (inf.macros[q.x]) + " x " + fr (inf.macros[q.y]));
+    }
+}
+
+void PageSon::menuAxes (int pad)
+{
+    const auto machine = c.laPiste().machine;
+    const auto& inf = info (machine);
+    const auto q = c.p.affichage().de (machine).pads[(size_t) pad];
+    juce::PopupMenu m, x, y;
+    for (int i = 0; i < nbMacros; ++i)
+    {
+        x.addItem (1 + i, fr (inf.macros[i]), true, q.x == i);
+        y.addItem (101 + i, fr (inf.macros[i]), true, q.y == i);
+    }
+    m.addSectionHeader (fr ("Pour chaque piste ") + fr (inf.nom));
+    m.addSubMenu ("Gauche-droite : " + fr (inf.macros[q.x]), x);
+    m.addSubMenu ("Bas-haut : " + fr (inf.macros[q.y]), y);
+    m.addItem (200, fr ("Remettre le pad de départ"));
+    m.setLookAndFeel (&getLookAndFeel());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&axes[(size_t) pad]), [this, pad, machine, garde = juce::Component::SafePointer<PageSon> (this)] (int r) {
+        if (garde == nullptr || r == 0)
+            return;
+        c.p.changerAffichage ([&] (Affichage& a) {
+            if (r == 200)
+                a.m[(size_t) machine].pads[(size_t) pad] = info (machine).pads[pad];
+            else
+                a.axe (machine, pad, r > 100, (r - 1) % 100);
+        });
+    });
+}
+
 void PageSon::relier()
 {
     const auto machine = c.laPiste().machine;
@@ -914,7 +978,9 @@ void PageSon::rafraichir()
     for (auto& v : vues) v.setVisible (k);
     for (auto* b : std::initializer_list<juce::Component*> { &voirCouches, &voirSomme, &voirBasse, &aligner })
         b->setVisible (k);
-    const bool matiere = ! elanVisible, elan = elanVisible, actif = p.elan.type != 0;
+    if (! k && face > elanF)
+        face = matiereF;
+    const bool matiere = face == matiereF, elan = face == elanF, actif = p.elan.type != 0;
     for (auto* b : std::initializer_list<juce::Component*> { &typeClick, &typeDrive, &tonalite })
         b->setVisible (k && matiere);
     faceMatiere.setButtonText (k ? fr ("Matière et filtres") : fr ("Couche de sample"));
@@ -923,8 +989,22 @@ void PageSon::rafraichir()
     const auto g = p.groupe == droz::kit::gKick ? "Prékick" : p.groupe == droz::kit::gSnare ? "Présnare" : "Préperc";
     faceElan.setButtonText (fr (g) + (actif ? fr (" ·") : juce::String()));
     faceElan.setToggleState (elan, juce::dontSendNotification);
+    facePlus.setToggleState (face == plusF, juce::dontSendNotification);
+    facePads.setToggleState (face == padsF, juce::dontSendNotification);
+    facePlus.setVisible (k);
+    facePads.setVisible (k);
+    for (int i = nbBase; i < nbMacros; ++i)
+        macros[(size_t) i]->setVisible (! k || face == plusF);
+    for (int i = 0; i < 2; ++i)
+    {
+        pads[(size_t) i].setVisible (! k || face == padsF);
+        axes[(size_t) i].setVisible (! k || face == padsF);
+    }
+    accorderPads();
     typeElan.setVisible (elan);
     infoBas.setTooltip (elan ? fr ("Un son qui monte juste avant le coup et le rend plus massif. La machine l'apprend du motif déjà joué : il part dès la deuxième mesure. Présence : à gauche il ne marque que les fins de phrase, à droite il joue devant chaque coup. Le dé n'y touche pas.")
+                             : k && face == plusF ? facePlus.getTooltip()
+                             : k && face == padsF ? fr ("Chaque pad règle deux macros qui jouent l'une contre l'autre. Le bouton au-dessus en choisit d'autres.")
                              : k ? fr ("La matière de l'attaque, la saturation et les filtres du kick.") : fr ("Un fichier audio joué avec la synthèse. Il reste sur ton ordinateur : le projet garde son chemin. Le dé le laisse en place."));
     typeElan.setSelectedId (p.elan.type + 1, juce::dontSendNotification);
     longueurElan.setSelectedId (p.elan.longueur + 1, juce::dontSendNotification);
@@ -971,6 +1051,8 @@ void PageSon::rafraichir()
 void PageSon::tic()
 {
     visuel.tic();
+    for (auto& q : pads)
+        q.suivre();
     if (! liees.empty())
     {
         uint64_t h = 1;
@@ -1038,31 +1120,46 @@ void PageSon::resized()
             x += 90;
         }
         aligner.setBounds (w - 180, 38, 180, 24);
-        visuel.setBounds (0, 70, w, 268);
+        visuel.setBounds (0, 70, w, 222);
         const int lc = 146;
         for (int i = 0; i < nbCouches; ++i)
-            cartes[(size_t) i]->setBounds (i * (lc + 8), 366, lc, 156);
-        const int xm = nbCouches * (lc + 8);
-        rMacros = { xm, 366, w - xm, 156 };
-        const int lk = (rMacros.getWidth() - 16) / nbMacros;
-        for (int i = 0; i < nbMacros; ++i)
-            macros[(size_t) i]->setBounds (xm + 8 + i * lk, 366 + 34, lk, 108);
-        rFantome = { 0, 532, 300, getHeight() - 532 };
-        rForme = { 308, 532, w - 308, getHeight() - 532 };
-        typeClick.setBounds (rForme.getX() + 14, 562, 168, 24);
-        typeDrive.setBounds (rForme.getX() + 14, 592, 168, 24);
-        tonalite.setBounds (rForme.getX() + 14, 624, 200, 24);
+            cartes[(size_t) i]->setBounds (i * (lc + 8), 320, lc, 156);
+        const int xm = nbCouches * (lc + 8), bas = 486;
+        rMacros = { xm, 320, w - xm, 156 };
+        const int lk = (rMacros.getWidth() - 16) / nbBase;
+        for (int i = 0; i < nbBase; ++i)
+            macros[(size_t) i]->setBounds (xm + 8 + i * lk, rMacros.getY() + 34, lk, 108);
+        rFantome = { 0, bas, 300, getHeight() - bas };
+        rForme = { 308, bas, w - 308, getHeight() - bas };
+        typeClick.setBounds (rForme.getX() + 14, bas + 48, 168, 24);
+        typeDrive.setBounds (rForme.getX() + 14, bas + 80, 168, 24);
+        tonalite.setBounds (rForme.getX() + 14, bas + 114, 200, 24);
         for (size_t i = 0; i < knobsKick.size(); ++i)
-            knobsKick[i]->setBounds (rForme.getX() + 236 + (int) i * 100, 552, 90, 110);
+            knobsKick[i]->setBounds (rForme.getX() + 236 + (int) i * 100, bas + 46, 90, 116);
+        const int lp = (rForme.getWidth() - 28) / nbBase;
+        for (int i = nbBase; i < nbMacros; ++i)
+            macros[(size_t) i]->setBounds (rForme.getX() + 14 + (i - nbBase) * lp, bas + 46, lp, 116);
+        const int la = (rForme.getWidth() - 36) / 2;
+        for (int i = 0; i < 2; ++i)
+        {
+            const int x0 = rForme.getX() + 14 + i * (la + 8);
+            axes[(size_t) i].setBounds (x0, bas + 36, la, 20);
+            pads[(size_t) i].setBounds (x0, bas + 60, la, rForme.getHeight() - 70);
+        }
         rSample = rMix = rLiees = {};
     }
     else
     {
-        visuel.setBounds (0, 38, w, 330);
-        rMacros = { 0, 380, w, 140 };
-        const int lk = (w - 40) / nbMacros;
+        visuel.setBounds (0, 38, w, 216);
+        rMacros = { 0, 262, w, 260 };
+        const int lk = 104, x0 = 14 + lk * nbBase + 18, la = (w - x0 - 20) / 2;
         for (int i = 0; i < nbMacros; ++i)
-            macros[(size_t) i]->setBounds (20 + i * lk, 408, lk, 108);
+            macros[(size_t) i]->setBounds (14 + (i % nbBase) * lk, 288 + (i / nbBase) * 116, lk, 108);
+        for (int i = 0; i < 2; ++i)
+        {
+            axes[(size_t) i].setBounds (x0 + i * (la + 8), 290, la, 20);
+            pads[(size_t) i].setBounds (x0 + i * (la + 8), 314, la, 196);
+        }
         // Une piste liee a d'autres (fantome, rim) montre a gauche le chemin vers elles, comme la page Kick
         const int decale = liees.empty() ? 0 : 158;
         rLiees = { 0, 530, liees.empty() ? 0 : 150, getHeight() - 530 };
@@ -1081,9 +1178,11 @@ void PageSon::resized()
     auto large = [] (const juce::TextButton& b) { return 26 + juce::GlyphArrangement::getStringWidthInt (droz::ui::caps (10.0f), droz::ui::upper (b.getButtonText())); };
     faceMatiere.setBounds (r.getX() + 8, r.getY() + 6, large (faceMatiere), 22);
     faceElan.setBounds (faceMatiere.getRight() + 6, r.getY() + 6, large (faceElan), 22);
+    facePlus.setBounds (faceElan.getRight() + 6, r.getY() + 6, large (facePlus), 22);
+    facePads.setBounds (facePlus.getRight() + 6, r.getY() + 6, large (facePads), 22);
     ecouterElan.setBounds (r.getRight() - 98, r.getY() + 6, 90, 22);
     typeElan.setBounds (r.getX() + 14, r.getY() + 38, 190, 24);
-    infoBas.setBounds (faceElan.getRight() + 10, r.getY() + 9, 16, 16);
+    infoBas.setBounds ((kick() ? facePads : faceElan).getRight() + 10, r.getY() + 9, 16, 16);
     longueurElan.setBounds (r.getX() + 14, r.getY() + 68, 190, 24);
     noteElan.setBounds (r.getX() + 14, r.getY() + 98, 190, 24);
     for (size_t i = 0; i < knobsElan.size(); ++i)
@@ -1104,12 +1203,12 @@ void PageSon::paint (juce::Graphics& g)
         g.setColour (couleurs::dim);
         g.setFont (droz::ui::caps (9.0f));
         g.drawText ("VOIR", voirCouches.getX() - 48, 38, 42, 24, juce::Justification::centredRight);
-        g.drawText ("COUCHES", 0, 344, 80, 18, juce::Justification::centredLeft);
+        g.drawText ("COUCHES", 0, 298, 80, 18, juce::Justification::centredLeft);
         g.setFont (droz::ui::body (11.0f));
-        g.drawText (fr ("glisser l'onde pour décaler, Alt pour tourner la phase, clic pour écouter la couche seule"), 78, 344, 600, 18, juce::Justification::centredLeft);
+        g.drawText (fr ("glisser l'onde pour décaler, Alt pour tourner la phase, clic pour écouter la couche seule"), 78, 298, 600, 18, juce::Justification::centredLeft);
         droz::ui::drawPanel (g, rMacros, "Macros du kick");
         droz::ui::drawPanel (g, rForme, {});
-        if (elanVisible && c.laPiste().elan.type == 0)
+        if ((face == elanF) && c.laPiste().elan.type == 0)
             dessinerAideElan (g, rForme);
         const auto z = droz::ui::drawPanel (g, rFantome, fr ("Kick fantôme"));
         const int f = pisteFantome();
@@ -1147,7 +1246,7 @@ void PageSon::paint (juce::Graphics& g)
             g.drawText ((fantome && (int) k == 0 ? fr ("‹ ") : juce::String()) + fr (droz::kit::info (q.son).nom), l.reduced (8, 3).withHeight (17), juce::Justification::centredLeft, true);
         }
     }
-    if (elanVisible)
+    if ((face == elanF))
     {
         if (c.laPiste().elan.type == 0)
             dessinerAideElan (g, rSample);

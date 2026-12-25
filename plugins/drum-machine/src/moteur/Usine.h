@@ -13,7 +13,7 @@ struct Son
     const char* nom;    // UTF-8
     Machine machine;
     uint8_t variante;
-    std::array<uint8_t, nbMacros> macros; // en %
+    std::array<uint8_t, nbBase> macros;   // en % ; les autres macros sont neutres
     const char* etiquettes;               // separees par des virgules
     int forme = -1;                       // kicks : forme de la page Kick
 };

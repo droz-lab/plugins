@@ -190,6 +190,31 @@ void PluginProcessor::modifier (const std::function<void (Modele&)>& f)
     sale = true;
 }
 
+static juce::File fichierAffichage() { return Dossiers::dossierDonnees().getChildFile ("macros.txt"); }
+
+void PluginProcessor::changerAffichage (const std::function<void (Affichage&)>& f)
+{
+    juce::String texte;
+    {
+        const juce::ScopedLock l (verrou);
+        f (vueMacros);
+        affichageConnu = true;
+        texte = vueMacros.versTexte();
+    }
+    fichierAffichage().getParentDirectory().createDirectory();
+    fichierAffichage().replaceWithText (texte);
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+    revision.fetch_add (1);
+}
+
+void PluginProcessor::ouvrirAffichage()
+{
+    const juce::ScopedLock l (verrou);
+    if (std::exchange (affichageConnu, true))
+        return;
+    vueMacros = Affichage::depuisTexte (fichierAffichage().loadFileAsString());
+}
+
 void PluginProcessor::poser (const char* identifiant, float valeur)
 {
     if (auto* p = apvts.getParameter (identifiant); p != nullptr && std::isfinite (valeur))
@@ -580,8 +605,8 @@ void PluginProcessor::etiqueterTablette()
                     son = fr (s.nom);
         mappeur.etiqueter (i, la ? m.nom (i).isNotEmpty() ? m.nom (i) : fr (droz::kit::info (p.son).nom) : juce::String());
         mappeur.etiqueter (16 + i, la ? son : juce::String());
-        for (int k = 0; k < nbMacros; ++k)
-            mappeur.etiqueter (32 + i * nbMacros + k, la ? fr (info (p.machine).macros[k]) : juce::String());
+        for (int k = 0; k < nbBase; ++k)
+            mappeur.etiqueter (32 + i * nbBase + k, la ? fr (info (p.machine).macros[k]) : juce::String());
     }
     mappeur.etiqueter (128, m.nomKit);
     const auto cases = m.cases();
@@ -1116,6 +1141,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("version_etat", stateVersion, nullptr);
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
+    {
+        const juce::ScopedLock l (verrou);
+        if (affichageConnu)
+            state.setProperty ("macros_montrees", vueMacros.versTexte(), nullptr);
+    }
     state.setProperty ("canal_commandes", canalCommandes.load(), nullptr);
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
 
@@ -1150,6 +1180,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorHeight = juce::jlimit (600, 1600, xml->getIntAttribute ("hauteur", 800));
     // Un projet d'avant la 0.3 a pu jouer ses notes sur le canal 16 : il garde ses notes, sans commandes
     canalCommandes = juce::jlimit (0, 16, xml->getIntAttribute ("canal_commandes", 0));
+    {
+        const juce::ScopedLock l (verrou);
+        affichageConnu = xml->hasAttribute ("macros_montrees"); // sinon, au choix garde sur l'ordinateur
+        vueMacros = Affichage::depuisTexte (xml->getStringAttribute ("macros_montrees"));
+    }
     if (const auto im = xml->getStringAttribute ("instance_mappage"); im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
     apvts.replaceState (juce::ValueTree::fromXml (*xml));

@@ -27,6 +27,10 @@ La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le so
 - Bibliothèque de sons : sous la liste ou la carte, les seize pistes (les huit principales, puis les huit autres). On y glisse un son, depuis la liste, la carte ou les derniers sons ; une case vide ajoute une piste. Cliquer une piste la choisit.
 - Carte : molette pour zoomer sous le curseur, glisser le vide pour se déplacer. De près, les noms s'affichent. Les samples se lisent en arrière-plan : la carte ne se fige pas, et seul le dernier point visé se charge.
 - Derniers sons : chaque son essayé entre tout seul dans une bande sous la carte, le plus récent d'abord (60 au plus), et son trajet se voit sur la carte. On réécoute d'un clic, on recule et on avance avec les flèches, on en épingle, on en glisse un sur une piste. Rien n'est enregistré : tout s'efface quand le plugin se ferme.
+- Macros d'un son : douze par machine. Les six premières font le son lui-même ; les six autres (`p1_m7` à `p16_m12`) le transforment et sont neutres au départ, donc les sons d'usine ne changent pas. Selon la machine : Glissé, Couleur, Largeur, Nuance, Attaque, Drive, Tube, Tremblé, Étouffé, Grain, et pour le kick Plongeon, Harmoniques, Écrasé, Rondeur, pour la snare Fils et Pièce. Elles agissent aussi sur un sample.
+- La page Son montre les douze. La page Kit en montre six par piste, au choix : un clic sur le nom d'une macro la remplace. Le choix vaut pour toutes les pistes de la même machine (tous les hats, par exemple), dans tous les kits ; il est gardé dans le projet et sert de départ aux suivants. Il ne change jamais le son.
+- Pads XY, page Son : deux par machine, chacun sur deux macros qui jouent l'une contre l'autre (Drive et Écrasé du kick, Métal et Souffle du hat). Les axes se choisissent.
+- Le dé tire les six premières macros. Il ne retouche les six autres que si elles servent déjà.
 - Favoris : une étoile sur les sons, les samples et les kits, gardée sur l'ordinateur et commune à tous les projets. Un bouton ne montre qu'eux.
 - Filtre par style, pour les kits et les sons. Style d'un son d'usine : ses étiquettes et les kits qui l'emploient. Style d'un sample : les noms de son fichier et de ses dossiers, sinon celui du son d'usine qui lui ressemble le plus.
 - Notes de commande communes à la série (canal 16 par défaut, réglable ou aucun) : 52 varier le kit, 55 kick et snare, 56 hats et cymbales, 57 percussions, 62 annuler. Une note de commande ne joue aucun son. En lecture, la même note au même endroit tire la même chose. Le changement tombe quelques centièmes de seconde après la note : pour un export exact, garder le kit voulu plutôt que la note. Un projet d'avant la 0.3 s'ouvre sans canal de commande.
@@ -37,7 +41,7 @@ La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le so
 
 ## Reglages en facade
 
-Les macros du kit, communes à toutes les pistes. Derrière, par piste : six macros propres au son, niveau, panoramique, envois, muet, solo.
+Les macros du kit, communes à toutes les pistes. Derrière, par piste : douze macros propres au son, niveau, panoramique, envois, muet, solo.
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|

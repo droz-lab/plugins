@@ -552,7 +552,7 @@ Macros poserSon (Piste& p, const Son& s, bool garderPlace) noexcept
     }
     Macros m;
     for (int i = 0; i < nbMacros; ++i)
-        m[(size_t) i] = (float) s.macros[(size_t) i] * 0.01f;
+        m[(size_t) i] = i < nbBase ? (float) s.macros[(size_t) i] * 0.01f : neutreMacro (i);
     return m;
 }
 

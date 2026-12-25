@@ -12,7 +12,8 @@
 namespace ddm
 {
 constexpr int nbPistes = droz::kit::maxPistes;
-constexpr int nbMacros = 6;
+constexpr int nbBase = 6;    // les macros qui font le son
+constexpr int nbMacros = 12; // avec les six qui le transforment, neutres au depart
 constexpr int nbSortiesSeparees = 8;
 constexpr float pi = 3.14159265358979f;
 constexpr float deuxPi = 2.0f * pi;
@@ -21,41 +22,73 @@ constexpr float deuxPi = 2.0f * pi;
 enum class Machine : uint8_t { kick = 0, kickFantome, snare, snareFantome, clap, hat, grains, cymbale, peau, lame, fm, tole, nb };
 constexpr int nbMachines = (int) Machine::nb;
 
+/** Ce que fait une macro de 7 a 12. Les deux premieres sont a double sens (neutre au milieu), les autres partent de zero. */
+enum class Effet : uint8_t { propre = 0 /* fait par la machine */, glisse, couleur, largeur, nuance, attaque, drive, grain, tube, tremble, etouffe };
+
+struct Pad { uint8_t x, y; }; // deux macros
+
 struct InfoMachine
 {
     const char* id;
     const char* nom;
     const char* macros[nbMacros];
     const char* aides[nbMacros];
+    Effet effets[nbMacros - nbBase];
+    Pad pads[2];
 };
+inline constexpr float neutreMacro (int i) noexcept { return i == nbBase || i == nbBase + 1 ? 0.5f : 0.0f; }
 
 inline const InfoMachine& info (Machine m) noexcept
 {
     static constexpr InfoMachine t[] = {
-        { "kick", "Kick", { "Hauteur", "Chute", "Longueur", "Click", "Sub", "Drive" },
-          { "Note où le kick se pose", "Temps que met la hauteur à descendre", "Durée du corps", "Attaque ajoutée au début", "Grave pur sous le corps", "Saturation du kick" } },
-        { "kick-fantome", "Kick fantôme", { "Douceur", "Longueur", "Filtre", "Click", "Hauteur", "Lien" },
-          { "Plus doux et plus discret", "Durée, par rapport au kick", "Étouffe les aigus", "Garde plus ou moins le click du kick", "Plus haut que le kick", "À fond, toute retouche du kick le change aussi" } },
-        { "snare", "Snare", { "Hauteur", "Corps", "Claque", "Timbre", "Queue", "Drive" },
-          { "Hauteur de la peau", "Présence de la peau", "Attaque sèche", "Bruit sombre ou clair", "Durée du bruit", "Saturation" } },
-        { "snare-fantome", "Rim / fantôme", { "Douceur", "Mélange", "Bois", "Timbre", "Queue", "Lien" },
-          { "Plus doux et plus discret", "Du rim à la snare effleurée", "Hauteur et dureté du bois", "Bruit sombre ou clair", "Durée", "À fond, toute retouche de la snare la change aussi" } },
-        { "clap", "Clap", { "Mains", "Écart", "Corps", "Queue", "Filtre", "Drive" },
-          { "Nombre de mains", "Temps entre les mains", "Épaisseur du médium", "Durée de la pièce", "Sombre ou clair", "Saturation" } },
-        { "hat", "Hat", { "Hauteur", "Longueur", "Métal", "Souffle", "Filtre", "Humain" },
-          { "Hauteur du métal", "Durée", "Part de métal", "Part de souffle", "Sombre ou fin et brillant", "Petites différences d'un coup à l'autre" } },
-        { "grains", "Shaker", { "Grain", "Longueur", "Souffle", "Filtre", "Humain", "Largeur" },
-          { "Grains fins ou gros", "Durée du geste", "Part de souffle", "Sombre ou clair", "Petites différences d'un coup à l'autre", "Du mono au très large" } },
-        { "cymbale", "Cymbale", { "Hauteur", "Cloche", "Brillance", "Longueur", "Frappe", "Largeur" },
-          { "Taille de la cymbale", "Part de la cloche", "Sombre ou claire", "Durée", "Attaque de la baguette", "Du mono au très large" } },
-        { "peau", "Peau", { "Hauteur", "Peau", "Glissé", "Longueur", "Frappe", "Drive" },
-          { "Note de la peau", "Étouffée ou résonante", "La hauteur glisse après la frappe", "Durée", "Main douce ou claquée", "Saturation" } },
-        { "lame", "Bois et métal", { "Hauteur", "Matière", "Résonance", "Longueur", "Frappe", "Largeur" },
-          { "Note de l'objet", "Du bois au métal", "Présence des harmoniques", "Durée", "Mailloche douce ou dure", "Du mono au très large" } },
-        { "fm", "Glitch FM", { "Ratio", "Index", "Chute", "Longueur", "Bits", "Hasard" },
-          { "Rapport entre les deux oscillateurs", "Force de la modulation", "Vitesse de la chute", "Durée", "Grain numérique", "Change de forme à chaque coup" } },
-        { "tole", "Tôle", { "Hauteur", "Métal", "Résonance", "Longueur", "Frappe", "Drive" },
-          { "Taille de la plaque", "Rouillée ou claire", "Présence des modes aigus", "Durée", "Choc plus ou moins dur", "Saturation" } },
+        { "kick", "Kick", { "Hauteur", "Chute", "Longueur", "Click", "Sub", "Drive", "Plongeon", "Couleur", "Harmoniques", "Écrasé", "Rondeur", "Grain" },
+          { "Note où le kick se pose", "Temps que met la hauteur à descendre", "Durée du corps", "Attaque ajoutée au début", "Grave pur sous le corps", "Saturation du kick",
+            "De quelle hauteur le kick tombe", "Plus sombre à gauche, plus clair à droite", "Le corps s'entend sur de petites enceintes", "Écrête le kick : plus dense, plus fort", "Attaque adoucie, le coup devient rond", "Grain numérique, comme un vieux sampler" },
+          { Effet::propre, Effet::couleur, Effet::propre, Effet::propre, Effet::attaque, Effet::grain }, { { 1, 6 }, { 5, 9 } } },
+        { "kick-fantome", "Kick fantôme", { "Douceur", "Longueur", "Filtre", "Click", "Hauteur", "Lien", "Glissé", "Nuance", "Rondeur", "Drive", "Grain", "Étouffé" },
+          { "Plus doux et plus discret", "Durée, par rapport au kick", "Étouffe les aigus", "Garde plus ou moins le click du kick", "Plus haut que le kick", "À fond, toute retouche du kick le change aussi",
+            "La hauteur tombe après la frappe, ou monte (à gauche)", "Différence entre coup doux et coup fort", "Attaque adoucie, le coup devient rond", "Saturation", "Grain numérique, comme un vieux sampler", "Une main posée sur le son : il s'arrête plus tôt" },
+          { Effet::glisse, Effet::nuance, Effet::attaque, Effet::drive, Effet::grain, Effet::etouffe }, { { 0, 2 }, { 1, 4 } } },
+        { "snare", "Snare", { "Hauteur", "Corps", "Claque", "Timbre", "Queue", "Drive", "Glissé", "Largeur", "Fils", "Pièce", "Tube", "Grain" },
+          { "Hauteur de la peau", "Présence de la peau", "Attaque sèche", "Bruit sombre ou clair", "Durée du bruit", "Saturation",
+            "La hauteur tombe après la frappe, ou monte (à gauche)", "Du mono au très large", "Les fils de la snare vibrent avec la peau", "La salle autour du coup", "Le son résonne dans un tuyau", "Grain numérique, comme un vieux sampler" },
+          { Effet::glisse, Effet::largeur, Effet::propre, Effet::propre, Effet::tube, Effet::grain }, { { 1, 2 }, { 3, 4 } } },
+        { "snare-fantome", "Rim / fantôme", { "Douceur", "Mélange", "Bois", "Timbre", "Queue", "Lien", "Glissé", "Largeur", "Pièce", "Drive", "Tube", "Grain" },
+          { "Plus doux et plus discret", "Du rim à la snare effleurée", "Hauteur et dureté du bois", "Bruit sombre ou clair", "Durée", "À fond, toute retouche de la snare la change aussi",
+            "La hauteur tombe après la frappe, ou monte (à gauche)", "Du mono au très large", "La salle autour du coup", "Saturation", "Le son résonne dans un tuyau", "Grain numérique, comme un vieux sampler" },
+          { Effet::glisse, Effet::largeur, Effet::propre, Effet::drive, Effet::tube, Effet::grain }, { { 1, 2 }, { 3, 4 } } },
+        { "clap", "Clap", { "Mains", "Écart", "Corps", "Queue", "Filtre", "Drive", "Couleur", "Largeur", "Attaque", "Tube", "Grain", "Étouffé" },
+          { "Nombre de mains", "Temps entre les mains", "Épaisseur du médium", "Durée de la pièce", "Sombre ou clair", "Saturation",
+            "Plus sombre à gauche, plus clair à droite", "Du mono au très large", "Le son entre plus doucement", "Le son résonne dans un tuyau", "Grain numérique, comme un vieux sampler", "Une main posée sur le son : il s'arrête plus tôt" },
+          { Effet::couleur, Effet::largeur, Effet::attaque, Effet::tube, Effet::grain, Effet::etouffe }, { { 0, 1 }, { 3, 4 } } },
+        { "hat", "Hat", { "Hauteur", "Longueur", "Métal", "Souffle", "Filtre", "Humain", "Glissé", "Largeur", "Attaque", "Drive", "Tremblé", "Grain" },
+          { "Hauteur du métal", "Durée", "Part de métal", "Part de souffle", "Sombre ou fin et brillant", "Petites différences d'un coup à l'autre",
+            "La hauteur tombe après la frappe, ou monte (à gauche)", "Du mono au très large", "Le son entre plus doucement", "Saturation", "Le volume tremble, de plus en plus vite", "Grain numérique, comme un vieux sampler" },
+          { Effet::glisse, Effet::largeur, Effet::attaque, Effet::drive, Effet::tremble, Effet::grain }, { { 2, 3 }, { 1, 4 } } },
+        { "grains", "Shaker", { "Grain", "Longueur", "Souffle", "Filtre", "Humain", "Largeur", "Couleur", "Nuance", "Drive", "Tube", "Tremblé", "Grain" },
+          { "Grains fins ou gros", "Durée du geste", "Part de souffle", "Sombre ou clair", "Petites différences d'un coup à l'autre", "Du mono au très large",
+            "Plus sombre à gauche, plus clair à droite", "Différence entre coup doux et coup fort", "Saturation", "Le son résonne dans un tuyau", "Le volume tremble, de plus en plus vite", "Grain numérique, comme un vieux sampler" },
+          { Effet::couleur, Effet::nuance, Effet::drive, Effet::tube, Effet::tremble, Effet::grain }, { { 0, 1 }, { 2, 3 } } },
+        { "cymbale", "Cymbale", { "Hauteur", "Cloche", "Brillance", "Longueur", "Frappe", "Largeur", "Glissé", "Couleur", "Attaque", "Drive", "Tremblé", "Étouffé" },
+          { "Taille de la cymbale", "Part de la cloche", "Sombre ou claire", "Durée", "Attaque de la baguette", "Du mono au très large",
+            "La hauteur tombe après la frappe, ou monte (à gauche)", "Plus sombre à gauche, plus clair à droite", "Le son entre plus doucement", "Saturation", "Le volume tremble, de plus en plus vite", "Une main posée sur le son : il s'arrête plus tôt" },
+          { Effet::glisse, Effet::couleur, Effet::attaque, Effet::drive, Effet::tremble, Effet::etouffe }, { { 1, 2 }, { 3, 4 } } },
+        { "peau", "Peau", { "Hauteur", "Peau", "Glissé", "Longueur", "Frappe", "Drive", "Couleur", "Largeur", "Tube", "Tremblé", "Étouffé", "Grain" },
+          { "Note de la peau", "Étouffée ou résonante", "La hauteur glisse après la frappe", "Durée", "Main douce ou claquée", "Saturation",
+            "Plus sombre à gauche, plus clair à droite", "Du mono au très large", "Le son résonne dans un tuyau", "Le volume tremble, de plus en plus vite", "Une main posée sur le son : il s'arrête plus tôt", "Grain numérique, comme un vieux sampler" },
+          { Effet::couleur, Effet::largeur, Effet::tube, Effet::tremble, Effet::etouffe, Effet::grain }, { { 1, 3 }, { 2, 4 } } },
+        { "lame", "Bois et métal", { "Hauteur", "Matière", "Résonance", "Longueur", "Frappe", "Largeur", "Glissé", "Couleur", "Drive", "Tube", "Tremblé", "Étouffé" },
+          { "Note de l'objet", "Du bois au métal", "Présence des harmoniques", "Durée", "Mailloche douce ou dure", "Du mono au très large",
+            "La hauteur tombe après la frappe, ou monte (à gauche)", "Plus sombre à gauche, plus clair à droite", "Saturation", "Le son résonne dans un tuyau", "Le volume tremble, de plus en plus vite", "Une main posée sur le son : il s'arrête plus tôt" },
+          { Effet::glisse, Effet::couleur, Effet::drive, Effet::tube, Effet::tremble, Effet::etouffe }, { { 1, 2 }, { 3, 4 } } },
+        { "fm", "Glitch FM", { "Ratio", "Index", "Chute", "Longueur", "Bits", "Hasard", "Glissé", "Couleur", "Attaque", "Drive", "Tube", "Étouffé" },
+          { "Rapport entre les deux oscillateurs", "Force de la modulation", "Vitesse de la chute", "Durée", "Grain numérique", "Change de forme à chaque coup",
+            "La hauteur tombe après la frappe, ou monte (à gauche)", "Plus sombre à gauche, plus clair à droite", "Le son entre plus doucement", "Saturation", "Le son résonne dans un tuyau", "Une main posée sur le son : il s'arrête plus tôt" },
+          { Effet::glisse, Effet::couleur, Effet::attaque, Effet::drive, Effet::tube, Effet::etouffe }, { { 0, 1 }, { 2, 3 } } },
+        { "tole", "Tôle", { "Hauteur", "Métal", "Résonance", "Longueur", "Frappe", "Drive", "Glissé", "Largeur", "Attaque", "Tube", "Tremblé", "Grain" },
+          { "Taille de la plaque", "Rouillée ou claire", "Présence des modes aigus", "Durée", "Choc plus ou moins dur", "Saturation",
+            "La hauteur tombe après la frappe, ou monte (à gauche)", "Du mono au très large", "Le son entre plus doucement", "Le son résonne dans un tuyau", "Le volume tremble, de plus en plus vite", "Grain numérique, comme un vieux sampler" },
+          { Effet::glisse, Effet::largeur, Effet::attaque, Effet::tube, Effet::tremble, Effet::grain }, { { 1, 2 }, { 3, 4 } } },
     };
     static_assert (sizeof (t) / sizeof (t[0]) == (size_t) Machine::nb);
     return t[(int) m < nbMachines ? (int) m : 0];
@@ -208,6 +241,14 @@ struct Reglages
 static_assert (std::is_trivially_copyable_v<Reglages>);
 
 using Macros = std::array<float, nbMacros>;
+/** Six macros de base, les autres neutres. */
+inline constexpr Macros macrosDeBase (float a, float b, float c, float d, float e, float f) noexcept
+{
+    Macros m { a, b, c, d, e, f };
+    for (int i = nbBase; i < nbMacros; ++i)
+        m[(size_t) i] = neutreMacro (i);
+    return m;
+}
 
 inline float melange (float a, float b, float t) noexcept { return a + (b - a) * t; }
 /** a a b en progression geometrique (hauteurs, durees). */
@@ -218,6 +259,21 @@ inline float dbGain (float db) noexcept { return std::pow (10.0f, db * 0.05f); }
 inline float hauteurKick (float m) noexcept { return expo (28.0f, 98.0f, m); }          // Hz
 inline float chuteKick (float m) noexcept { return expo (0.012f, 0.4f, m); }            // s
 inline float longueurKick (float m) noexcept { return expo (0.08f, 2.5f, m); }          // s
+/** Le kick tel qu'il joue : sa page, plus les macros Plongeon, Harmoniques et Ecrase. */
+inline Kick kickJoue (Kick k, const Macros& m) noexcept
+{
+    if (std::abs (m[6] - 0.5f) > 0.004f)
+        k.etendue = std::min (84.0f, k.etendue * std::pow (2.0f, (m[6] - 0.5f) * 2.0f));
+    if (m[8] > 0.004f)
+    {
+        static constexpr float part[] = { 0.9f, 0.6f, 0.38f, 0.26f, 0.16f, 0.1f, 0.06f };
+        for (size_t i = 0; i < k.harmoniques.size(); ++i)
+            k.harmoniques[i] = std::min (1.0f, k.harmoniques[i] + m[8] * part[i]);
+    }
+    if (m[9] > 0.004f)
+        k.plafondDb = std::max (-20.0f, k.plafondDb - 16.0f * m[9]);
+    return k;
+}
 /** La tonique la plus proche de la queue d'un kick, a l'octave pres. */
 inline float queueSurTonique (float hz, int tonique) noexcept
 {

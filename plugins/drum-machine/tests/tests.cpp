@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdio>
 #include <numeric>
+#include <set>
 
 using namespace ddm;
 
@@ -709,6 +710,18 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         e->montrer (v.onglet);
         image (v.nom);
     }
+    e->choisirPiste (0);
+    e->montrer (PluginEditor::son);
+    e->montrerFace (2);
+    image ("23-kick-transformer");
+    e->montrerFace (3);
+    image ("24-kick-pads");
+    e->montrerFace (0);
+    p.changerAffichage ([] (Affichage& a) { a.montrer (Machine::hat, 5, 10); a.montrer (Machine::kick, 1, 9); a.montrer (Machine::snare, 0, 9); });
+    e->choisirPiste (4);
+    e->montrer (PluginEditor::kit);
+    image ("25-kit-macros-choisies");
+    p.changerAffichage ([] (Affichage& a) { a = {}; });
     e->montrerElan (true);
     for (const auto& v : { Vue { "11-prekick", PluginEditor::son, 0 }, { "12-presnare", PluginEditor::son, 2 }, { "13-preperc", PluginEditor::son, 10 } })
     {
@@ -806,6 +819,110 @@ void testSons()
         }
     }
     verifier (mauvais == 0, juce::String ((int) usine::sons().size()) + " sons d'usine finis et audibles");
+}
+
+/** Les macros 7 a 12 : chacune s'entend, reste finie, garde un niveau jouable, et ne fait rien au neutre. */
+void testMacros (bool dire)
+{
+    int sourdes = 0, folles = 0;
+    for (int k = 0; k < nbMachines; ++k)
+    {
+        const usine::Son* s = nullptr;
+        for (const auto& q : usine::sons())
+            if (s == nullptr && q.machine == (Machine) k)
+                s = &q;
+        if (s == nullptr)
+            continue;
+        Piste p, mere;
+        const auto m = usine::poserSon (p, *s, false);
+        const auto mm = usine::poserSon (mere, *usine::trouverSon (s->machine == Machine::snareFantome ? "s-boombap" : "k-deep"), false);
+        usine::peser (p, m, &mere, &mm);
+        for (double sr : { 48000.0, 192000.0 })
+        {
+            std::vector<float> g, d;
+            usine::rendreCoup (p, m, &mere, &mm, sr, g, d, 0.8f, -1, 0.55f);
+            const float ref = usine::poids (g.data(), d.data(), (int) g.size(), sr);
+            for (int i = nbBase; i < nbMacros; ++i)
+                for (float v : { 0.0f, 0.5f, 1.0f })
+                {
+                    if (std::abs (v - neutreMacro (i)) < 0.01f || (i >= nbBase + 2 && v < 0.1f))
+                        continue;
+                    auto n = m;
+                    n[(size_t) i] = v;
+                    std::vector<float> u, w;
+                    usine::rendreCoup (p, n, &mere, &mm, sr, u, w, 0.8f, -1, 0.55f);
+                    float c = 0.0f, ecart = 0.0f;
+                    bool fini = true;
+                    for (size_t j = 0; j < u.size(); ++j)
+                    {
+                        fini = fini && std::isfinite (u[j]) && std::isfinite (w[j]);
+                        c = std::max ({ c, std::abs (u[j]), std::abs (w[j]) });
+                        ecart = std::max ({ ecart, std::abs (u[j] - g[j]), std::abs (w[j] - d[j]) });
+                    }
+                    const float db = usine::poids (u.data(), w.data(), (int) u.size(), sr) - ref;
+                    const bool fou = ! fini || c > 4.0f || db > (info ((Machine) k).effets[i - nbBase] == Effet::drive ? 11.0f : 9.0f) || db < -26.0f, sourd = ecart < 0.004f;
+                    folles += fou ? 1 : 0;
+                    sourdes += sourd ? 1 : 0;
+                    if (fou || sourd || (dire && sr < 50000.0))
+                        std::printf ("      %-14s %-12s %3.0f %%  %.0f Hz : %+5.1f dB, crete %.2f, ecart %.3f%s\n", info ((Machine) k).id, info ((Machine) k).macros[i], (double) v * 100.0, sr, (double) db, (double) c, (double) ecart, fou ? "  FOU" : sourd ? "  SOURD" : "");
+                }
+        }
+    }
+    verifier (sourdes == 0, "macros 7 a 12 : chacune s'entend");
+    verifier (folles == 0, "macros 7 a 12 : niveau tenu, rien d'infini");
+}
+
+/** Le choix des macros montrees : il ne touche pas au son, se garde, et supporte un texte abime. */
+void testAffichage()
+{
+    Affichage a;
+    verifier (a.versTexte().isEmpty(), "macros montrees : rien a garder au depart");
+    a.montrer (Machine::hat, 0, 10);
+    a.montrer (Machine::hat, 1, 3); // deja montree a la place 3 : echange
+    a.axe (Machine::kick, 0, true, 1); // deja l'axe horizontal : echange
+    const auto& h = a.de (Machine::hat).kit;
+    verifier (h[0] == 10 && h[1] == 3 && h[3] == 1 && std::set<int> (h.begin(), h.end()).size() == (size_t) nbBase, "macros montrees : remplacer et echanger, jamais deux fois la meme");
+    verifier (a.de (Machine::kick).pads[0].x == 6 && a.de (Machine::kick).pads[0].y == 1, "pads : les deux axes restent differents");
+    verifier (Affichage::depuisTexte (a.versTexte()).versTexte() == a.versTexte(), "macros montrees : relues pareil");
+    for (const char* sale : { "hat=9,9,9,9,9,9/0,1,2,3", "hat=1,2/3", "hat=0,1,2,3,4,99/0,1,2,3", "hat", "=;;=/,,", "hat=0,1,2,3,4,-5/0,0,0,0" })
+        verifier (Affichage::depuisTexte (sale).versTexte().isEmpty(), "macros montrees : texte abime ignore");
+
+    auto p = std::make_unique<PluginProcessor>();
+    p->ouvrirAffichage();
+    const auto son = p->photo()->toString();
+    p->changerAffichage ([] (Affichage& q) { q.montrer (Machine::snare, 2, 9); });
+    verifier (p->photo()->toString() == son && p->affichage().de (Machine::snare).kit[2] == 9, "macros montrees : le kit ne change pas");
+    juce::MemoryBlock etat;
+    p->getStateInformation (etat);
+    auto neuf = std::make_unique<PluginProcessor>();
+    neuf->ouvrirAffichage();
+    verifier (neuf->affichage().de (Machine::snare).kit[2] == 9, "macros montrees : un nouveau projet part du dernier choix");
+    neuf->changerAffichage ([] (Affichage& q) { q = {}; });
+    neuf->setStateInformation (etat.getData(), (int) etat.getSize());
+    neuf->ouvrirAffichage();
+    verifier (neuf->affichage().de (Machine::snare).kit[2] == 9, "macros montrees : gardees dans le projet");
+    neuf->changerAffichage ([] (Affichage& q) { q = {}; });
+
+    // Un projet d'avant la 0.5 n'a pas les macros 7 a 12 : elles sont neutres, meme apres un son qui s'en sert
+    auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize());
+    for (auto* e = xml->getFirstChildElement(); e != nullptr;)
+    {
+        auto* suivant = e->getNextElement();
+        const auto id = e->getStringAttribute ("id");
+        if (id.contains ("_m") && id.fromLastOccurrenceOf ("_m", false, false).getIntValue() > nbBase)
+            xml->removeChildElement (e, true);
+        e = suivant;
+    }
+    juce::MemoryBlock vieux;
+    juce::AudioProcessor::copyXmlToBinary (*xml, vieux);
+    regler (*neuf, "p1_m9", 80.0f);
+    regler (*neuf, "p1_m7", 10.0f);
+    neuf->setStateInformation (vieux.getData(), (int) vieux.getSize());
+    bool neutres = true;
+    for (int i = 0; i < nbPistes; ++i)
+        for (int j = nbBase; j < nbMacros; ++j)
+            neutres = neutres && std::abs (neuf->macros (i)[(size_t) j] - neutreMacro (j)) < 0.001f;
+    verifier (neutres, "un projet d'avant garde son son : les macros ajoutees sont neutres");
 }
 
 void testKits()
@@ -1645,6 +1762,37 @@ void testDe()
     verifier (q->modele().extra[3].cadenas && ! q->modele().extra[4].cadenas && q->canalCommandes.load() == 5 && ! q->peutAnnuler(), "etat : cadenas et canal des commandes");
 }
 
+/** Un groove, puis une macro de plus a chaque passage : de quoi les juger a l'oreille. */
+int apercuMacros (const juce::File& dossier)
+{
+    dossier.createDirectory();
+    struct Pas { const char* nom; std::vector<std::pair<const char*, float>> v; };
+    const std::vector<Pas> pas {
+        { "origine", {} },
+        { "kick-ecrase-harmoniques", { { "p1_m10", 75 }, { "p1_m9", 60 } } },
+        { "kick-plongeon-rondeur", { { "p1_m7", 95 }, { "p1_m11", 60 } } },
+        { "snare-piece-fils", { { "p3_m10", 55 }, { "p3_m9", 70 } } },
+        { "snare-tube-glisse", { { "p3_m11", 65 }, { "p3_m7", 85 } } },
+        { "hats-tremble-attaque", { { "p5_m11", 60 }, { "p6_m11", 70 }, { "p6_m9", 45 } } },
+        { "hats-grain-glisse", { { "p5_m12", 65 }, { "p6_m12", 65 }, { "p5_m7", 90 } } },
+    };
+    for (const auto& k : usine::kits())
+        if (juce::String (k.id) == "fumee")
+        {
+            const auto g = groove (juce::String::fromUTF8 (k.famille), k.id);
+            int n = 0;
+            for (const auto& q : pas)
+            {
+                PluginProcessor p;
+                p.chargerKit (k);
+                for (const auto& [id, v] : q.v)
+                    regler (p, id, v);
+                ecrireWav (dossier.getChildFile (juce::String (n++) + "-" + q.nom + ".wav"), rendre (p, coupsDe (g, 2), g.bpm, 2.0 * (double) std::strlen (g.l[0].pas) * 0.25 * 60.0 / g.bpm, 48000.0, 256, g.num, g.den), 48000.0);
+            }
+        }
+    return 0;
+}
+
 /** Le meme groove, le kit d'origine puis varie de plus en plus : de quoi juger le de a l'oreille. */
 int variations (const juce::File& dossier, const juce::String& idKit)
 {
@@ -1692,8 +1840,12 @@ int main (int argc, char** argv)
         return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
     if (argc >= 3 && juce::String (argv[1]) == "captures")
         return captures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
+    if (argc >= 3 && juce::String (argv[1]) == "apercu-macros")
+        return apercuMacros (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc >= 4 && juce::String (argv[1]) == "variations")
         return variations (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argv[3]);
+    if (argc >= 2 && juce::String (argv[1]) == "macros")
+        return testMacros (true), echecs;
     if (argc >= 2 && juce::String (argv[1]) == "mesures")
         return mesures (argc > 2 ? juce::String (argv[2]).getIntValue() : 24);
     if (argc >= 3 && juce::String (argv[1]) == "carte")
@@ -1703,6 +1855,8 @@ int main (int argc, char** argv)
     testFil();
     testPromenade();
     testSons();
+    testMacros (false);
+    testAffichage();
     testKits();
     testBlocs();
     testSilence();

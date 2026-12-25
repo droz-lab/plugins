@@ -7,6 +7,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p), processor (p), c (p), pageKit (c), pageSon (c), pageMix (c), pageBiblio (c)
 {
     c.m = processor.modele();
+    processor.ouvrirAffichage();
     processor.dossiers->ouvrir(); // le de et les fleches s'en servent des le premier clic
     c.allerSon = [this] (int i) { c.choisir (i); montrer (son); };
     c.choisirSonPour = [this] (int i) { c.choisir (i); montrer (bibliotheque); pageBiblio.montrerSons (i); };
@@ -177,6 +178,7 @@ void PluginEditor::montrerAide()
                        "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Molette : zoom. Glisser le vide : se déplacer. Proches : ceux qui ressemblent au son de la piste.\n\n"
                        "Derniers sons (sous la carte) : tout ce que tu as essayé, en temporaire. Flèches gauche et droite : le son d'avant, d'après. E : l'épingler. F, ou l'étoile : favori, gardé pour de bon.\n\n"
                        "Glisser un son sur une piste du bas le pose dessus. Sur la page Kit, glisser le nom d'une piste l'échange avec une autre.\n\n"
+                       "Macros : la page Son montre les douze de chaque son et deux pads XY. Sur la page Kit, un clic sur le nom d'une macro la remplace par une autre.\n\n"
                        "Ajouter un dossier (même page) : tes samples prennent place sur la carte. Clic sur un dossier : le montrer ou le cacher. Ctrl + clic : lui seul.\n\n"
                        "Son > Présnare, Prékick ou Préperc : ce qui monte juste avant le coup.\n\n"
                        "Touches : 1 à 4 pages, Ctrl + Z annuler, Ctrl + Maj + Z rétablir, ? aide.\n\n"

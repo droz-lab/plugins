@@ -353,10 +353,10 @@ private:
         float x = 0.0f;
         for (int i = 0; i < 6; ++i)
         {
-            phCarre[i] += pasCarre[i];
+            phCarre[i] += std::min (0.45f, pasCarre[i] * pliageVif);
             if (phCarre[i] >= 1.0f)
                 phCarre[i] -= 1.0f;
-            x += carre (phCarre[i], pasCarre[i]);
+            x += carre (phCarre[i], std::min (0.45f, pasCarre[i] * pliageVif));
         }
         return x * (1.0f / 6.0f);
     }
@@ -371,6 +371,27 @@ private:
         driveGain = dose <= 0.005f ? 1.0f : dbGain (dose * 30.0f);
         driveComp = std::pow (driveGain, -0.62f);
     }
+
+    // Les macros 7 a 12 : un etage de plus en fin de voix, saute quand tout est neutre.
+    void preparerEffets (float hauteur) noexcept;
+    void passerEffets (float& l, float& r) noexcept;
+    static constexpr int tailleTube = 2048; // assez pour 100 Hz a 192 kHz
+    struct Fin
+    {
+        bool actif = false;
+        float montee = 0.0f, drive = 1.0f, driveComp = 1.0f, norme = 1.0f;
+        float grainPas = 0.0f, grainCrans = 0.0f, grainPhase = 1.0f, tenuG = 0.0f, tenuD = 0.0f;
+        int tube = 0, tubePos = 0;
+        float tubeRetour = 0.0f, tubeG = 0.0f /* dosage */, lisseG = 0.0f, lisseD = 0.0f;
+        float tilt = 0.0f, basG = 1.0f, hautG = 1.0f, lpG = 0.0f, lpD = 0.0f;
+        float largeur = 1.0f, tremble = 0.0f, trembleCos = 1.0f, trembleSin = 0.0f, trembleC = 1.0f, trembleS = 0.0f;
+        float etouffe = 1.0f, etouffeR = 1.0f;
+    } effets;
+    std::array<float, tailleTube> memoireG {}, memoireD {};
+    Satur satG3, satD3;
+    float trim = 0.0f;
+    float pliage = 0.0f, pliageVif = 1.0f; // Glisse : demi-tons au depart, et le rapport du moment
+    static constexpr float pliageT = 0.035f;
 
     float sr = 48000.0f;
     bool vivante = false, coupe = false;
