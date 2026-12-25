@@ -98,7 +98,7 @@ struct Contexte
     void varier (int i)
     {
         if (p.varier ({ i }) == 0)
-            return dire (fr ("Cette piste est au cadenas : le dé n'y touche pas."));
+            return dire (m.extra[(size_t) i].cadenas ? fr ("Cette piste est au cadenas : le dé n'y touche pas.") : fr ("Pas d'autre sample proche dans les dossiers visibles."));
         p.ecouter (i);
         dire (fr ("Varié : ") + p.modele().nom (i) + fr (". Ctrl + Z revient."));
     }
@@ -184,13 +184,14 @@ inline void sonVoisin (Contexte& c, int piste, int sens)
         {
             std::vector<const Echantillon*> v;
             for (const auto& q : l->v)
-                if (q.s->cle() == ici->s->cle())
+                if (q.s->cle == ici->s->cle)
                     v.push_back (q.s.get());
             const int n = (int) v.size(), k = (int) (std::find (v.begin(), v.end(), ici->s.get()) - v.begin());
             if (c.p.chargerEchantillon (piste, *v[(size_t) (((k + sens) % n + n) % n)]))
                 c.p.ecouter (piste);
             return;
         }
+        return c.dire (fr ("Ce sample n'est pas dans tes dossiers : passe par la bibliothèque pour en changer."));
     }
     const auto v = sonsPour (p.machine);
     if (v.empty())

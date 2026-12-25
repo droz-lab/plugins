@@ -92,6 +92,8 @@ private:
         std::vector<Point> points;
         juce::Image fond; // les points, refaits seulement quand ils changent : il peut y en avoir des milliers
         float echelleFond = 0.0f;
+        const void* voisinsDe = nullptr; // les cinq plus proches de ce point, gardes
+        std::vector<const Point*> cinq;
         const void* survol = nullptr;
         const void* pose = nullptr; // le dernier pose pendant ce geste
     };

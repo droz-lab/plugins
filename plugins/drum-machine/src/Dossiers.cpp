@@ -103,7 +103,7 @@ const Dossiers::Vue* Dossiers::Liste::trouver (const juce::String& chemin) const
 }
 
 Dossiers::Dossiers() : juce::Thread ("Droz Drum Machine : samples") {}
-Dossiers::~Dossiers() { stopThread (10000); }
+Dossiers::~Dossiers() { stopThread (-1); } // jamais de force : un fil tue garderait ses verrous dans l'hote
 
 juce::File Dossiers::dossierDonnees()
 {
@@ -113,13 +113,24 @@ juce::File Dossiers::dossierDonnees()
 }
 
 //==============================================================================
-void Dossiers::lireListe()
+bool Dossiers::lireListe()
 {
     const auto f = dossierDonnees().getChildFile ("dossiers.xml");
-    dateListe = f.getLastModificationTime();
+    const auto date = f.getLastModificationTime();
+    std::unique_ptr<juce::XmlElement> x;
+    if (f.existsAsFile())
+    {
+        juce::FileInputStream flux (f);
+        if (! flux.openedOk())
+            return false; // occupe : on garde ce qu'on a
+        x = juce::parseXML (flux.readEntireStreamAsString());
+        if (x == nullptr)
+            f.copyFileTo (f.getSiblingFile ("dossiers.abime.xml"));
+    }
+    dateListe = date;
     racines.clear();
     caches.clear();
-    if (const auto x = juce::parseXML (f))
+    if (x != nullptr)
     {
         for (const auto* e : x->getChildWithTagNameIterator ("DOSSIER"))
             if (const auto c = e->getStringAttribute ("chemin"); juce::File::isAbsolutePath (c))
@@ -127,6 +138,21 @@ void Dossiers::lireListe()
         for (const auto* e : x->getChildWithTagNameIterator ("CACHE"))
             caches.insert (e->getStringAttribute ("cle"));
     }
+    return true;
+}
+
+void Dossiers::changer (const std::function<void()>& f)
+{
+    juce::InterProcessLock entreProcessus ("DrozDrumMachineDossiers");
+    const bool seul = entreProcessus.enter (500);
+    const juce::ScopedLock l (verrou);
+    const auto fichier = dossierDonnees().getChildFile ("dossiers.xml");
+    const bool ajour = fichier.getLastModificationTime() == dateListe || lireListe();
+    f();
+    if (ajour)
+        ecrireListe();
+    if (seul)
+        entreProcessus.exit();
 }
 
 void Dossiers::ecrireListe()
@@ -148,8 +174,9 @@ void Dossiers::ouvrir()
         const juce::ScopedLock l (verrou);
         if (ouvert && dossierDonnees().getChildFile ("dossiers.xml").getLastModificationTime() == dateListe)
             return;
-        ouvert = true;
-        lireListe();
+        ouvert = lireListe();
+        if (! ouvert)
+            return; // on reessaiera a la prochaine ouverture
         if (racines.empty() && publiee->racines.empty())
             return;
     }
@@ -177,16 +204,18 @@ Dossiers::Ajout Dossiers::ajouter (const juce::File& dossier)
         return Ajout::refuse;
     ouvrir();
     const auto c = dossier.getFullPathName();
-    {
-        const juce::ScopedLock l (verrou);
+    bool deja = false;
+    changer ([&] {
         for (const auto& r : racines)
-            if (r == c || dedans (c, r))
-                return Ajout::deja;
+            deja = deja || juce::File (r) == dossier || dedans (c, r);
+        if (deja)
+            return;
         std::erase_if (racines, [&c] (const juce::String& r) { return dedans (r, c); }); // le nouveau les contient
         racines.push_back (c);
         caches.erase (c);
-        ecrireListe();
-    }
+    });
+    if (deja)
+        return Ajout::deja;
     ++version;
     relire();
     return Ajout::ok;
@@ -194,12 +223,10 @@ Dossiers::Ajout Dossiers::ajouter (const juce::File& dossier)
 
 void Dossiers::retirer (const juce::String& racine)
 {
-    {
-        const juce::ScopedLock l (verrou);
+    changer ([&] {
         std::erase (racines, racine);
         std::erase_if (caches, [&racine] (const juce::String& c) { return c == racine || c.startsWith (racine + "|"); });
-        ecrireListe();
-    }
+    });
     ++version;
     relire();
 }
@@ -210,16 +237,15 @@ bool Dossiers::visible (const juce::String& cle) const
     return caches.count (cle) == 0;
 }
 
-bool Dossiers::visible (const Echantillon& s) const
+Dossiers::Filtre Dossiers::filtre() const
 {
     const juce::ScopedLock l (verrou);
-    return caches.count (s.racine) == 0 && caches.count (s.cle()) == 0;
+    return { caches };
 }
 
 void Dossiers::montrer (const juce::String& cle, bool oui)
 {
-    {
-        const juce::ScopedLock l (verrou);
+    changer ([&] {
         if (oui)
         {
             caches.erase (cle);
@@ -233,15 +259,13 @@ void Dossiers::montrer (const juce::String& cle, bool oui)
         }
         else
             caches.insert (cle);
-        ecrireListe();
-    }
+    });
     ++version;
 }
 
 void Dossiers::seulement (const juce::String& cle)
 {
-    {
-        const juce::ScopedLock l (verrou);
+    changer ([&] {
         caches.clear();
         if (cle.isNotEmpty())
         {
@@ -256,8 +280,7 @@ void Dossiers::seulement (const juce::String& cle)
                         if (const auto autre = Echantillon::cleSous (r.chemin, nom); autre != cle)
                             caches.insert (autre);
         }
-        ecrireListe();
-    }
+    });
     ++version;
 }
 
@@ -300,6 +323,7 @@ EchantillonPtr Dossiers::analyser (const juce::File& f, const juce::String& raci
     s->date = f.getLastModificationTime().toMilliseconds();
     const auto relatif = f.getRelativePathFrom (juce::File (racine)).replaceCharacter ('\\', '/');
     s->sous = relatif.containsChar ('/') ? relatif.upToFirstOccurrenceOf ("/", false, false) : juce::String();
+    s->finir();
 
     // Le nom du fichier d'abord, puis ses dossiers, du plus proche au plus lointain
     bool boucle = false, percussion = false;
@@ -403,6 +427,7 @@ std::map<juce::String, EchantillonPtr> Dossiers::lireIndex() const
         if (! entier || b.readByte() != 77 || famille < 0 || famille > nbMachines || ! juce::File::isAbsolutePath (s->chemin))
             break; // fichier abime : le reste sera relu
         s->famille = (Machine) famille;
+        s->finir();
         for (auto& v : s->e)
             v = std::min<uint8_t> (v, 63);
         if (! memeCarte || ! std::isfinite (s->x) || ! std::isfinite (s->y))
@@ -474,6 +499,7 @@ void Dossiers::scanner()
     }
     faits = 0;
     aFaire = 0;
+    plein = false;
     auto anciens = lireIndex();
     std::map<juce::String, EchantillonPtr> connus;
     std::set<juce::String> absentes;
@@ -491,6 +517,8 @@ void Dossiers::scanner()
                     connus[c] = s;
             continue;
         }
+        std::map<juce::String, EchantillonPtr> siens;
+        std::vector<Travail> aLui;
         for (const auto& i : juce::RangedDirectoryIterator (dossier, true, motifs, juce::File::findFiles | juce::File::ignoreHiddenFiles, juce::File::FollowSymlinks::noCycles))
         {
             if (arret())
@@ -498,16 +526,30 @@ void Dossiers::scanner()
             const auto f = i.getFile();
             if (f.getFileName().startsWith ("._"))
                 continue;
-            if ((int) (connus.size() + travaux.size()) >= nbMax)
+            if ((int) (connus.size() + travaux.size() + siens.size() + aLui.size()) >= nbMax)
+            {
+                plein = true;
                 break;
+            }
             const auto a = anciens.find (f.getFullPathName());
             if (a != anciens.end() && a->second->racine == r && a->second->taille == i.getFileSize() && a->second->date == i.getModificationTime().toMilliseconds())
-                connus[a->first] = a->second;
+                siens[a->first] = a->second;
             else
-                travaux.push_back ({ f, r });
+                aLui.push_back ({ f, r });
         }
+        if (! dossier.isDirectory()) // le disque est parti pendant la lecture
+        {
+            absentes.insert (r);
+            aLui.clear();
+            for (const auto& [c, s] : anciens)
+                if (s->racine == r)
+                    siens[c] = s;
+        }
+        connus.merge (siens);
+        travaux.insert (travaux.end(), aLui.begin(), aLui.end());
     }
-    publier (connus, voulues, absentes);
+    const size_t prevus = connus.size() + travaux.size();
+    publier (connus, voulues, absentes, prevus);
     aFaire = (int) travaux.size();
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
@@ -521,21 +563,22 @@ void Dossiers::scanner()
             connus[s->chemin] = s;
         ++faits;
         ++neufs;
-        if (juce::Time::getMillisecondCounter() - dernier > 900)
+        if (juce::Time::getMillisecondCounter() - dernier > 900 + (juce::uint32) connus.size() / 4) // l'interface refait tout a chaque fois
         {
-            publier (connus, voulues, absentes);
+            publier (connus, voulues, absentes, prevus);
             dernier = juce::Time::getMillisecondCounter();
         }
     }
     if (neufs > 0 || connus.size() != anciens.size())
         ecrireIndex (connus); // meme interrompu : ce qui est fait ne se refait pas
     if (! arret())
-        publier (connus, voulues, absentes);
+        publier (connus, voulues, absentes, prevus);
 }
 
-void Dossiers::publier (const std::map<juce::String, EchantillonPtr>& connus, const std::vector<juce::String>& voulues, const std::set<juce::String>& absentes)
+void Dossiers::publier (const std::map<juce::String, EchantillonPtr>& connus, const std::vector<juce::String>& voulues, const std::set<juce::String>& absentes, size_t prevus)
 {
     auto l = std::make_shared<Liste>();
+    l->plein = plein;
     std::map<juce::String, size_t> rang;
     for (const auto& r : voulues)
     {
@@ -544,7 +587,7 @@ void Dossiers::publier (const std::map<juce::String, EchantillonPtr>& connus, co
     }
     // Une case par point, les sons d'usine d'abord : personne ne se cache derriere un autre
     const auto& usineCarte = timbre::carte();
-    const double cases = 5.0 * (double) (connus.size() + usineCarte.size());
+    const double cases = 5.0 * (double) (std::max (prevus, connus.size()) + usineCarte.size()) /* prevus : la grille ne bouge pas pendant la lecture */;
     const int w = juce::jmax (40, (int) std::sqrt (cases * 1.35)), h = juce::jmax (30, (int) std::sqrt (cases / 1.35));
     std::vector<bool> prise ((size_t) (w * h));
     auto colonne = [w] (float x) { return juce::jlimit (0, w - 1, (int) std::lround (x * (float) (w - 1))); };

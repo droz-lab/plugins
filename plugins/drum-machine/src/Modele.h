@@ -27,7 +27,7 @@ using SamplePtr = std::shared_ptr<const Sample>;
 
 constexpr double secondesSample = 12.0;
 /** Lit un fichier audio (12 s au plus). nullptr s'il est illisible. Jamais dans processBlock. */
-SamplePtr lireSample (const juce::File& f);
+SamplePtr lireSample (const juce::File& f, bool rogner = true); // rogner : retire le silence du debut
 
 /** Un sample a jouer seul sur une piste. */
 struct SampleChoisi { juce::File fichier; juce::String nom; Machine famille; timbre::Empreinte e; };
@@ -56,6 +56,7 @@ struct Modele
         juce::String son;        // id du son d'usine de depart ("" = son personnel)
         juce::String sample;     // chemin du fichier, vide = pas de sample
         SamplePtr audio;         // nullptr si le fichier manque
+        bool rogne = true;       // faux : projet d'avant la 0.3, le silence du debut fait partie du calage
         Macros macros {};        // valeurs d'origine du son : retour au double-clic
         bool cadenas = false;    // le de n'y touche pas
     };

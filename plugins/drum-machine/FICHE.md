@@ -92,6 +92,6 @@ Moteur de snare de YoY (dès que son plugin est publié). Effets par groupe, mé
 - SUPPOSE : plusieurs pistes des kits d'usine ont déjà un élan, les autres aucun.
 - SUPPOSE : le dé ne change jamais le type d'un son (une snare reste une snare).
 - SUPPOSE : 30 000 samples au plus. Les étiquettes de caractère ne concernent que les sons d'usine.
-- SUPPOSE : le silence au début d'un sample est retiré à la lecture, pour que le coup tombe sur le temps.
+- SUPPOSE : le silence au début d'un sample est retiré à la lecture, pour que le coup tombe sur le temps (sauf dans un projet d'avant la 0.3).
 - SUPPOSE : cliquer un point de la carte pose le son sur la piste ; annuler le retire.
 - SUPPOSE : la queue du kick suit la tonalité seulement si on l'allume.

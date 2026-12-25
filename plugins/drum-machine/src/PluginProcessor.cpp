@@ -327,6 +327,7 @@ bool PluginProcessor::chargerSample (int piste, const juce::File& f)
     modifier ([&] (Modele& k) {
         k.extra[(size_t) piste].sample = f.getFullPathName();
         k.extra[(size_t) piste].audio = s;
+        k.extra[(size_t) piste].rogne = true;
     });
     return true;
 }
@@ -526,6 +527,7 @@ int PluginProcessor::varier (const std::vector<int>& pistes, juce::int64 graine)
     if (! samples.empty())
         dossiers->ouvrir();
     const auto liste = dossiers->liste();
+    const auto filtre = dossiers->filtre();
     for (int i : samples)
     {
         const auto* ici = liste->trouver (k.extra[(size_t) i].sample);
@@ -533,7 +535,7 @@ int PluginProcessor::varier (const std::vector<int>& pistes, juce::int64 graine)
             continue;
         std::vector<std::pair<float, const Echantillon*>> v;
         for (const auto& q : liste->v)
-            if (q.s != ici->s && q.s->famille == ici->s->famille && dossiers->visible (*q.s))
+            if (q.s != ici->s && q.s->famille == ici->s->famille && filtre.voit (*q.s))
                 v.push_back ({ timbre::distance (ici->s->e, q.s->e), q.s.get() });
         if (v.empty())
             continue;

@@ -328,6 +328,7 @@ void testDossiers()
         verifier (std::abs (db (crete (bk), avantK)) < 7.0f && std::abs (db (crete (bs), avantS)) < 7.0f, "samples : peses comme les sons d'usine (" + juce::String (db (crete (bk), avantK), 1) + ", " + juce::String (db (crete (bs), avantS), 1) + " dB)");
         verifier (crete (bk, 0, 480) > 0.2f * crete (bk) && crete (bs, 0, 480) > 0.2f * crete (bs), "samples : le vide du debut est retire, le coup tombe sur le temps");
         const auto m = p.modele();
+        verifier (crete (rendre (p, { { 0.0, m.r.pistes[1].note, 0.9f } }, 120.0, 0.4)) > 0.01f, "samples : le kick fantome reste entendu derriere un kick en sample");
         verifier (m.sampleSeul (0) && m.sampleSeul (2) && ! m.sampleSeul (4), "samples : la synthese se tait derriere");
         juce::MemoryBlock etat;
         p.getStateInformation (etat);
@@ -335,6 +336,14 @@ void testDossiers()
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         const auto rk = rendre (q, { { 0.0, 36, 0.9f } }, 120.0, 0.4);
         verifier (q.modele().sampleSeul (0) && std::abs (crete (rk) - crete (bk)) < 0.02f, "samples : meme son apres rechargement");
+        // Un projet d'avant garde le vide du debut : il fait partie du calage
+        Piste vp;
+        Modele::Extra ve;
+        const auto vx = Modele::pisteVersXml (m.r.pistes[0], m.extra[0]);
+        const int court = m.extra[0].audio->audio.getNumSamples();
+        vx->removeAttribute ("s_rogne");
+        Modele::pisteDepuisXml (*vx, vp, ve, false, &m.extra);
+        verifier (ve.audio != nullptr && ve.audio->audio.getNumSamples() > court + 2000, "samples : un projet d'avant la 0.3 garde son calage");
         // Le de prend un autre sample de la meme famille, et rien si son dossier est cache
         verifier (p.varier ({ 0 }, 5) == 1 && p.modele().extra[0].sample != m.extra[0].sample && p.modele().extra[0].sample.contains ("Kick_"), "samples : le de prend un autre kick du dossier");
         verifier (p.annuler() && p.modele().extra[0].sample == m.extra[0].sample, "samples : et s'annule");
@@ -346,6 +355,24 @@ void testDossiers()
         const auto fichier = juce::File (s->s->chemin);
         fichier.deleteFile();
         verifier (! p.chargerEchantillon (2, *s->s) && p.modele().extra[2].sample.isNotEmpty(), "samples : fichier disparu, rien ne change");
+    }
+    {
+        // Deux plugins dans deux processus : chacun garde les dossiers de l'autre
+        const auto autre = tmp.getChildFile ("Autre");
+        ecrireWav (autre.getChildFile ("clap.wav"), rendreUnCoup(), 44100.0);
+        Dossiers a, b;
+        a.ouvrir();
+        attendre (a);
+        juce::Thread::sleep (1100); // la date des fichiers peut etre a la seconde
+        verifier (b.ajouter (autre) == Dossiers::Ajout::ok && attendre (b), "samples : un second plugin ajoute un dossier");
+        a.montrer (Dossiers::usine, false);
+        Dossiers c;
+        c.ouvrir();
+        attendre (c);
+        verifier (c.liste()->racines.size() == 2 && ! c.visible (Dossiers::usine), "samples : le premier ne l'efface pas");
+        c.seulement ({});
+        c.retirer (autre.getFullPathName());
+        attendre (c);
     }
     {
         const auto idx = Dossiers::dossierDonnees().getChildFile ("samples.idx");

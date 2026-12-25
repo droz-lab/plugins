@@ -4,7 +4,7 @@
 
 namespace ddm
 {
-SamplePtr lireSample (const juce::File& f)
+SamplePtr lireSample (const juce::File& f, bool rogner)
 {
     if (! f.existsAsFile())
         return nullptr;
@@ -29,7 +29,7 @@ SamplePtr lireSample (const juce::File& f)
     // Le silence du debut s'en va : le coup tombe sur le temps
     const float seuil = s->audio.getMagnitude (0, n) * 0.001f;
     int silence = 0;
-    for (bool muet = seuil > 0.0f; muet && silence < n - 2;)
+    for (bool muet = rogner && seuil > 0.0f; muet && silence < n - 2;)
     {
         for (int c = 0; c < s->audio.getNumChannels(); ++c)
             muet = muet && std::abs (s->audio.getSample (c, silence)) < seuil;
@@ -223,6 +223,7 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
     if (e.sample.isNotEmpty())
     {
         x->setAttribute ("sample", e.sample);
+        x->setAttribute ("s_rogne", e.rogne ? 1 : 0);
         x->setAttribute ("s_niveau", nombre (p.sample.niveauDb));
         x->setAttribute ("s_decalage", nombre (p.sample.decalageMs));
         x->setAttribute ("s_tons", nombre (p.sample.demiTons));
@@ -298,13 +299,14 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
     p.sample.synthese = reel (x, "s_synthese", 1.0f, 0.0f, 1.0f);
     p.sample.inverse = (uint8_t) entier (x, "s_inverse", 0, 0, 1);
     e.sample = x.getStringAttribute ("sample");
+    e.rogne = e.sample.isEmpty() || x.getIntAttribute ("s_rogne", 0) != 0;
     e.audio = nullptr;
     if (connus != nullptr && e.sample.isNotEmpty())
         for (const auto& c : *connus)
-            if (c.audio != nullptr && c.sample == e.sample)
+            if (c.audio != nullptr && c.sample == e.sample && c.rogne == e.rogne)
                 e.audio = c.audio;
     if (e.audio == nullptr && e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample))
-        e.audio = lireSample (juce::File (e.sample));
+        e.audio = lireSample (juce::File (e.sample), e.rogne);
 
     if (avecPlace)
         p.elan = {}; // un son seul laisse l'elan de la piste, comme un son d'usine

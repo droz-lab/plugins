@@ -5,9 +5,11 @@
 
 #include "moteur/Timbre.h"
 
+#include <droz/bibliotheque.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <atomic>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -25,7 +27,13 @@ struct Echantillon
     timbre::Empreinte e {};
     std::array<int8_t, 96> onde {};         // creux et crete de 48 colonnes, -127 a 127
     float x = 0.0f, y = 0.0f;               // place voulue, avant d'ecarter les points qui se couvrent
-    juce::String cle() const { return cleSous (racine, sous); }
+    juce::String cle;                       // cleSous (racine, sous), pour les filtres
+    std::string pli;                        // nom et dossiers sans accents ni majuscules, pour la recherche
+    void finir()
+    {
+        cle = cleSous (racine, sous);
+        pli = droz::biblio::pli ((nom + " " + juce::File::createFileWithoutCheckingPath (racine).getFileName() + " " + sous).toStdString());
+    }
     static juce::String cleSous (const juce::String& racine, const juce::String& sous) { return racine + "|" + sous; }
 };
 using EchantillonPtr = std::shared_ptr<const Echantillon>;
@@ -40,6 +48,7 @@ public:
     {
         std::vector<Vue> v; // par chemin
         std::vector<Racine> racines;
+        bool plein = false; // nbMax atteint : la suite est ignoree
         const Vue* trouver (const juce::String& chemin) const noexcept;
     };
 
@@ -62,7 +71,14 @@ public:
     static constexpr const char* usine = "usine";
     /** cle : `usine`, une racine, ou Echantillon::cleSous. */
     bool visible (const juce::String& cle) const;
-    bool visible (const Echantillon& s) const;
+    bool visible (const Echantillon& s) const { return filtre().voit (s); }
+    /** Les dossiers caches a cet instant : pour filtrer des milliers de sons d'un coup. */
+    struct Filtre
+    {
+        std::set<juce::String> caches;
+        bool voit (const Echantillon& s) const { return caches.empty() || (caches.count (s.racine) == 0 && caches.count (s.cle) == 0); }
+    };
+    Filtre filtre() const;
     void montrer (const juce::String& cle, bool oui);
     /** Cette cle seule : tout le reste se cache. "" : tout revient. */
     void seulement (const juce::String& cle);
@@ -81,9 +97,11 @@ public:
 private:
     void run() override;
     void scanner();
-    void publier (const std::map<juce::String, EchantillonPtr>& connus, const std::vector<juce::String>& racines, const std::set<juce::String>& absentes);
-    void lireListe();   // verrou pris
+    void publier (const std::map<juce::String, EchantillonPtr>& connus, const std::vector<juce::String>& racines, const std::set<juce::String>& absentes, size_t prevus);
+    bool lireListe();   // verrou pris ; faux : fichier occupe, rien n'a change
     void ecrireListe(); // verrou pris
+    /** Relit la liste si un autre plugin l'a changee, applique `f`, enregistre. Un seul processus a la fois. */
+    void changer (const std::function<void()>& f);
     std::map<juce::String, EchantillonPtr> lireIndex() const;
     static void ecrireIndex (const std::map<juce::String, EchantillonPtr>& connus);
 
@@ -92,7 +110,7 @@ private:
     std::set<juce::String> caches;
     juce::Time dateListe;
     std::shared_ptr<const Liste> publiee = std::make_shared<Liste>();
-    std::atomic<bool> demande { false };
+    std::atomic<bool> demande { false }, plein { false };
     bool ouvert = false;
 };
 } // namespace ddm

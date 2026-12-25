@@ -7,6 +7,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p), processor (p), c (p), pageKit (c), pageSon (c), pageMix (c), pageBiblio (c)
 {
     c.m = processor.modele();
+    processor.dossiers->ouvrir(); // le de et les fleches s'en servent des le premier clic
     c.allerSon = [this] (int i) { c.choisir (i); montrer (son); };
     c.choisirSonPour = [this] (int i) { c.choisir (i); montrer (bibliotheque); pageBiblio.montrerSons (i); };
     c.sonsProches = [this] (int i) { c.choisir (i); montrer (bibliotheque); pageBiblio.montrerProches (i); };

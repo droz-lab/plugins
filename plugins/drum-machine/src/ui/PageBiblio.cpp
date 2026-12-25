@@ -210,7 +210,7 @@ void PageBiblio::filtrer()
             return false;
         if (! energies.empty() && energies.count (juce::String (i.energie)) == 0)
             return false;
-        const auto mots = juce::StringArray::fromTokens (i.etiquettes, ",", {});
+        const auto mots = tags.empty() ? juce::StringArray() : juce::StringArray::fromTokens (i.etiquettes, ",", {});
         for (const auto& t : tags)
             if (! mots.contains (t))
                 return false;
@@ -245,19 +245,19 @@ void PageBiblio::filtrer()
                 items.push_back (std::move (i));
             }
         }
+        const auto filtre = c.p.dossiers->filtre();
         for (const auto& s : echantillons->v)
         {
-            if (! c.p.dossiers->visible (*s.s))
+            // Il peut y en avoir des milliers : les tests d'abord, les textes ensuite. Les etiquettes ne parlent que des sons d'usine.
+            if (! tags.empty() || ! filtre.voit (*s.s) || (! familles.empty() && familles.count (info (s.s->famille).id) == 0)
+                || (! texte.empty() && s.s->pli.find (texte) == std::string::npos))
                 continue;
             Item i;
             i.nom = s.s->nom;
             i.etiquettes = juce::File::createFileWithoutCheckingPath (s.s->racine).getFileName() + (s.s->sous.isNotEmpty() ? "," + s.s->sous : juce::String());
             i.ech = s.s.get();
-            if (passe (i, info (s.s->famille).id))
-            {
-                gardesEch.insert (i.ech);
-                items.push_back (std::move (i));
-            }
+            gardesEch.insert (i.ech);
+            items.push_back (std::move (i));
         }
         if (bProches.getToggleState())
         {
@@ -438,6 +438,11 @@ void PageBiblio::paint (juce::Graphics& g)
             g.drawText (d.aFaire.load() > 0 ? "scan " + juce::String (d.faits.load()) + " / " + juce::String (d.aFaire.load()) : juce::String ("lecture..."), rTitreDossiers, juce::Justification::centredRight);
             g.setColour (couleurs::dim);
         }
+        else if (echantillons->plein)
+        {
+            g.setFont (droz::ui::body (11.0f));
+            g.drawText (fr ("complet : 30 000 au plus"), rTitreDossiers, juce::Justification::centredRight);
+        }
         g.setFont (droz::ui::body (12.0f));
     }
     juce::String t = juce::String ((int) items.size()) + (sons ? " sons" : " kits");
@@ -570,11 +575,14 @@ void PageBiblio::Carte::refaire()
         if (b.c.p.dossiers->visible (Dossiers::usine))
             for (const auto& p : timbre::carte())
                 points.push_back ({ p.son, nullptr, p.x, p.y, b.gardes.count (p.son) != 0 });
+        const auto filtre = b.c.p.dossiers->filtre();
         for (const auto& v : b.echantillons->v)
-            if (b.c.p.dossiers->visible (*v.s))
+            if (filtre.voit (*v.s))
                 points.push_back ({ nullptr, v.s.get(), v.x, v.y, b.gardesEch.count (v.s.get()) != 0 });
     }
     survol = nullptr;
+    voisinsDe = nullptr;
+    cinq.clear();
     fond = {};
     repaint();
 }
@@ -624,7 +632,8 @@ void PageBiblio::Carte::dessinerFond (float echelle)
     echelleFond = echelle;
     fond = juce::Image (juce::Image::ARGB, juce::jmax (1, juce::roundToInt ((float) getWidth() * echelle)), juce::jmax (1, juce::roundToInt ((float) getHeight() * echelle)), true);
     juce::Graphics g (fond);
-    g.addTransform (juce::AffineTransform::scale (echelle));
+    // Un tampon par couleur, pose a chaque point : bien plus rapide que des milliers de disques lisses
+    std::map<juce::uint32, juce::Image> tampons;
     const float t = juce::jlimit (3.5f, 11.0f, 11.0f * std::sqrt (300.0f / (float) std::max<size_t> (1, points.size()))); // plus il y en a, plus ils sont petits
     for (const bool dessus : { false, true }) // les sons filtres dessous, petits et eteints
         for (const auto& p : points)
@@ -632,15 +641,24 @@ void PageBiblio::Carte::dessinerFond (float echelle)
             if (p.garde != dessus)
                 continue;
             const auto q = place (p);
-            const auto c = teinte (p.machine());
-            if (dessus)
+            const auto c = teinte (p.machine()).withAlpha (dessus ? 1.0f : 0.3f);
+            auto& tampon = tampons[c.getARGB()];
+            if (tampon.isNull())
             {
-                g.setColour (c.withAlpha (0.18f));
-                g.fillEllipse (juce::Rectangle<float> (2.0f * t, 2.0f * t).withCentre (q));
+                const float cote = std::ceil (2.0f * t * echelle) + 2.0f;
+                tampon = juce::Image (juce::Image::ARGB, (int) cote, (int) cote, true);
+                juce::Graphics h (tampon);
+                const juce::Point<float> centre (cote * 0.5f, cote * 0.5f);
+                if (dessus)
+                {
+                    h.setColour (c.withAlpha (0.18f));
+                    h.fillEllipse (juce::Rectangle<float> (2.0f * t * echelle, 2.0f * t * echelle).withCentre (centre));
+                }
+                const float d = (dessus ? t : t * 0.36f) * echelle;
+                h.setColour (c);
+                h.fillEllipse (juce::Rectangle<float> (d, d).withCentre (centre));
             }
-            const float d = dessus ? t : t * 0.36f;
-            g.setColour (c.withAlpha (dessus ? 1.0f : 0.3f));
-            g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (q));
+            g.drawImageAt (tampon, juce::roundToInt (q.x * echelle - (float) tampon.getWidth() * 0.5f), juce::roundToInt (q.y * echelle - (float) tampon.getHeight() * 0.5f));
         }
 }
 
@@ -671,16 +689,23 @@ void PageBiblio::Carte::paint (juce::Graphics& g)
             const auto* q = timbre::trouver (p.son->id);
             return q != nullptr ? &q->e : nullptr;
         };
-        std::vector<std::pair<float, const Point*>> v;
-        if (const auto* e = empreinte (*ici))
-            for (const auto& p : points)
-                if (const auto* f = &p != ici ? empreinte (p) : nullptr)
-                    v.push_back ({ timbre::distance (*e, *f), &p });
-        const auto n = std::min<size_t> (5, v.size());
-        std::partial_sort (v.begin(), v.begin() + (std::ptrdiff_t) n, v.end(), [] (const auto& p, const auto& q) { return p.first < q.first; });
+        if (voisinsDe != ici->qui())
+        {
+            voisinsDe = ici->qui();
+            cinq.clear();
+            std::vector<std::pair<float, const Point*>> v;
+            if (const auto* e = empreinte (*ici))
+                for (const auto& p : points)
+                    if (const auto* f = &p != ici ? empreinte (p) : nullptr)
+                        v.push_back ({ timbre::distance (*e, *f), &p });
+            const auto n = std::min<size_t> (5, v.size());
+            std::partial_sort (v.begin(), v.begin() + (std::ptrdiff_t) n, v.end(), [] (const auto& p, const auto& q) { return p.first < q.first; });
+            for (size_t i = 0; i < n; ++i)
+                cinq.push_back (v[i].second);
+        }
         g.setColour (couleurs::text.withAlpha (0.35f));
-        for (size_t i = 0; i < n; ++i)
-            g.drawLine ({ place (*ici), place (*v[i].second) }, 1.0f);
+        for (const auto* p : cinq)
+            g.drawLine ({ place (*ici), place (*p) }, 1.0f);
         g.setColour (couleurs::accent);
         g.drawEllipse (juce::Rectangle<float> (21.0f, 21.0f).withCentre (place (*ici)), 2.0f);
     }
