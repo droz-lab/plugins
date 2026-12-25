@@ -225,5 +225,6 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   pour que « Contraster » et « Suit Cosmogony » tiennent à 100 %.
 - 0.18.0 (retours Zomban 25/12) : param `courbes_muettes` (coupe jouerCourbes et jouerPhrase), VuePartie::transposer
   (pas de gamme selon pianoGamme + masque, octaves), boutons octaveB, flèches dans touche (seulement avec une sélection),
-  grilleSource dans la page Sortie (« Réglages généraux »). Pas déplacé : la quantif « Suit Cosmogony » de la ligne du
-  haut (question posée à Zomban). Bibliothèque façon DS : proposition à part (gros chantier, coordination fil DS).
+  grilleSource dans la page Sortie (« Réglages généraux »). La quantif quitte aussi la ligne du haut pour les réglages
+  généraux (Zomban 25/12 18h41 : « suit cosmogony dans les réglages généraux »). Bibliothèque façon DS : proposition à part (gros chantier, coordination fil DS).
+- Relu par un second agent (25/12) : flèches gardées même pendant une recomposition, accord au bord du clavier non tassé (rien ne bouge). Reste à vérifier à l'usage : la sélection retrouvée par (début, hauteur) après imposerNotes.

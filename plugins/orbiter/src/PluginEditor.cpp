@@ -494,10 +494,12 @@ bool VuePartie::transposer (int pas, int octaves)
     commencerEdition();
     const auto& h = harmonieEdition;
     const bool gamme = processor.pianoGamme.load() && h.masque != 0;
+    // d'abord les nouvelles hauteurs ; si une seule sortait du clavier, rien ne bouge (l'accord ne se tasse pas)
+    std::vector<int> cibles (edition.size(), -1);
     bool bouge = false;
-    std::vector<std::pair<double, int>> nouveaux;
-    for (auto& n : edition)
+    for (size_t i = 0; i < edition.size(); ++i)
     {
+        const auto& n = edition[i];
         if (n.hauteur < 0 || (! toutes && ! estChoisie (n)))
             continue;
         int x = n.hauteur + 12 * octaves;
@@ -508,18 +510,28 @@ bool VuePartie::transposer (int pas, int octaves)
                 x += sens;
             while (gamme && x > 0 && x < 127 && ! h.dansGamme (((x % 12) + 12) % 12));
         }
-        x = juce::jlimit (0, 127, x);
+        if (x < 0 || x > 127)
+        {
+            enEdition = false;
+            return true;
+        }
+        cibles[i] = x;
         bouge = bouge || x != (int) n.hauteur;
-        n.hauteur = (int16_t) x;
-        if (! toutes)
-            nouveaux.push_back ({ n.debut, x });
     }
-    choix = nouveaux;
     if (! bouge)
     {
         enEdition = false;
         return true;
     }
+    std::vector<std::pair<double, int>> nouveaux;
+    for (size_t i = 0; i < edition.size(); ++i)
+        if (cibles[i] >= 0)
+        {
+            edition[i].hauteur = (int16_t) cibles[i];
+            if (! toutes)
+                nouveaux.push_back ({ edition[i].debut, cibles[i] });
+        }
+    choix = nouveaux;
     validerEdition();
     return true;
 }
@@ -550,7 +562,8 @@ bool VuePartie::touche (const juce::KeyPress& k)
         if (choix.empty())
             return false;
         const int sens = k.isKeyCode (juce::KeyPress::upKey) ? 1 : -1;
-        return transposer (mods.isShiftDown() ? 0 : sens, mods.isShiftDown() ? sens : 0);
+        transposer (mods.isShiftDown() ? 0 : sens, mods.isShiftDown() ? sens : 0);
+        return true; // meme pendant une recomposition : la fleche ne repart pas vers l'hote
     }
     int n = 0;
     switch (droz::ui::lireTouche (k, n))
@@ -2142,7 +2155,7 @@ void PluginEditor::majPages()
     roleCellules = -1;
     majRole();
     freezeMesures.setVisible (false); // 0.16 : remplace par le menu de longueur a cote du flocon
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &canal, &canalCmd, &bus, &ecoute, &grilleSource })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &canal, &canalCmd, &bus, &ecoute, &grilleSource, &quantif })
         c->setVisible (affichee (1));
     majOutils();
     resized();
@@ -2377,12 +2390,13 @@ void PluginEditor::peindrePage (juce::Graphics& g, int pageIci, juce::Rectangle<
     }
     else
     {
-        droz::ui::drawPanel (g, bas, fr ("Réglages généraux : sortie MIDI et grille"));
+        droz::ui::drawPanel (g, bas, fr ("Réglages généraux"));
         if (grilleSource.isVisible()) // 25/12 : la source de la grille d'accords vit ici
         {
             g.setColour (c::dim);
             g.setFont (droz::ui::caps (11.0f));
             g.drawText (droz::ui::upper (fr ("Grille d'accords")), grilleSource.getBounds().translated (0, -24).withHeight (18), juce::Justification::centredLeft, false);
+            g.drawText (droz::ui::upper (fr ("Quand ça change")), quantif.getBounds().translated (0, -24).withHeight (18), juce::Justification::centredLeft, false);
         }
     }
 }
@@ -2436,9 +2450,7 @@ void PluginEditor::resized()
         freeze.setBounds (haut.removeFromLeft (juce::jmin (m::row + 10, haut.getWidth()))); // le flocon, puis sa longueur (comme le DS)
         haut.removeFromLeft (4);
         freezeLongueur.setBounds (haut.removeFromLeft (juce::jmin (76, haut.getWidth())));
-        haut.removeFromLeft (6);
-        quantif.setBounds (haut.removeFromLeft (juce::jmin (116, haut.getWidth()))); // « Suit Cosmogony » en entier
-    }
+    } // 25/12 (Zomban) : la quantif passe dans les reglages generaux (engrenage)
     area.removeFromTop (8);
     zoneQuoi = area.removeFromTop (14);
     area.removeFromTop (4);
@@ -2578,7 +2590,7 @@ std::vector<juce::Component*> PluginEditor::composantsPage (int p)
         v.push_back (&interactionsUsine);
     }
     else
-        v = { &canal, &canalCmd, &bus, &ecoute, &grilleSource };
+        v = { &canal, &canalCmd, &bus, &ecoute, &grilleSource, &quantif };
     return v;
 }
 
@@ -2761,5 +2773,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
         ecoute.setBounds (knobs.removeFromLeft (120).withSizeKeepingCentre (120, m::row));
         knobs.removeFromLeft (m::gap);
         grilleSource.setBounds (knobs.removeFromLeft (juce::jmin (150, knobs.getWidth())).withSizeKeepingCentre (juce::jmin (150, knobs.getWidth()), m::row));
+        knobs.removeFromLeft (m::gap * 2);
+        quantif.setBounds (knobs.removeFromLeft (juce::jmin (150, knobs.getWidth())).withSizeKeepingCentre (juce::jmin (150, knobs.getWidth()), m::row));
     }
 }
