@@ -17,6 +17,7 @@ La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le so
 - Entrée : MIDI (une note par piste). Entrée audio latérale facultative « Basse » : affichée derrière le kick, jamais entendue.
 - Note -> piste : la note exacte, sinon le même son, sinon une piste du même groupe. Une batterie GM joue donc toujours.
 - Voix de synthèse par piste (deux par piste, fondu à la redéclenche) : kick, snare, clap, hat, grains, cymbale, peau, lame, FM, tôle. Plus une couche de sample facultative.
+- Avant le coup (présnare, prékick, préperc), facultatif par piste : le son de la piste à l'envers, un souffle qui monte, de petites frappes ou une note qui glisse, de 1/32 à 1/4 avant, puis un court silence. Le plugin l'annonce d'après les mesures déjà jouées (boucle, 1, 2 ou 4 mesures) : il part donc dès la deuxième mesure et rien n'est retardé. Ou une note MIDI choisie le lance.
 - Kick fantôme et snare fantôme : variantes liées, elles reprennent les réglages de la piste d'origine.
 - Traitement par piste : macros du kit (filtre, disto, clipper, punch, grave, sale, largeur), niveau, panoramique, envois délai et reverb.
 - Sortie : Principale (stéréo) ou une des huit sorties séparées, au choix par piste. Délai et reverb dans la principale. Clipper doux de sécurité sur chaque sortie.
@@ -54,6 +55,8 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : six mac
 - Silence en entrée, puis reprise du son : sans note, sortie exactement nulle une fois les queues éteintes.
 - Niveau d'entrée à 0 dBFS, réglages au maximum : l'entrée audio n'est que mesurée. Réglages au maximum : clipper de sécurité, crête sous 0 dBFS, aucune valeur non finie.
 - Transport arrêté, boucle, saut de position, changement de tempo : les notes jouent toujours, l'affichage des pas s'arrête avec le transport, le délai glisse vers son nouveau temps.
+- Le motif change : l'élan prévu peut monter une fois devant un coup qui ne vient plus. Un coup joué coupe toujours son élan. Un coup fantôme n'en a pas.
+- Transport arrêté (pads) : pas d'élan automatique, seulement par sa note.
 - Automation rapide d'un réglage : macros du kit, niveaux et envois lissés. Les six macros d'un son sont lues à chaque coup : un coup qui sonne ne change pas en route.
 - 44,1 à 192 kHz, blocs de 16 à 2048 échantillons, mono : même son. Sortie principale stéréo seulement.
 
@@ -63,16 +66,18 @@ Saturations par intégrale (ADAA), carrés corrigés (polyBLEP) : repliement dis
 
 ## Comment on verifie
 
-- Chaque kit joue le même groove de deux mesures : rendus dans `/mnt/project-files/boite-a-rythme/rendus-0.1/`. On écoute le poids du kick, la place de la snare, les hats derrière.
+- Chaque kit joue le même groove de deux mesures : rendus dans `/mnt/project-files/boite-a-rythme/rendus-0.2/`. On écoute le poids du kick, la place de la snare, les hats derrière.
 - Mesure de chaque son d'usine : hauteur de la queue, durée utile, centroïde, crête, comparés aux repères de NOTES.md.
 - Tests : tous les sons finis et audibles, retour au silence, même son à toute taille de bloc, note vers piste, variante liée, sorties séparées, état complet.
 
 ## Hors perimetre
 
-Sons proches, dé, carte des sons et moteur de snare de YoY (0.2). Effets par groupe, mémoires liées à Cosmogony, hats et percussions approfondis (0.3). Batterie échantillonnée et kit tiré d'un enregistrement : plus tard.
+Sons proches, dé, carte des sons et moteur de snare de YoY (0.3). Effets par groupe, mémoires liées à Cosmogony, hats et percussions approfondis (ensuite). Batterie échantillonnée et kit tiré d'un enregistrement : plus tard.
 
 ## Questions ouvertes
 
 - SUPPOSE : tout sort par défaut dans la sortie principale, un bouton répartit les groupes sur trois bus (kick et snare, hats et cymbales, percussions).
 - SUPPOSE : un décalage de couche négatif retarde les autres couches du kick au lieu d'ajouter de la latence.
+- SUPPOSE : l'élan automatique ne part que devant les coups francs (force 45 % et plus), jamais si un autre coup de la piste tombe pendant sa montée.
+- SUPPOSE : dix pistes des kits d'usine ont déjà un élan, les autres aucun.
 - SUPPOSE : la queue du kick suit la tonalité seulement si on l'allume.

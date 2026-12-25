@@ -170,15 +170,51 @@ inline constexpr Matiere lames[] = {
 };
 constexpr int nbLames = (int) (sizeof (lames) / sizeof (lames[0]));
 
+/** Recettes des snares : la peau, et la facon dont le timbre vit. */
+struct TypeSnare
+{
+    const char* nom;
+    Matiere peau;
+    float corps = 1.0f, corpsDuree = 1.0f;     // niveau et duree de la peau
+    float glisse = 4.0f, glisseT = 0.012f;     // demi-tons, secondes
+    float timbre = 1.0f, piece = 0.0f, drive = 0.0f;
+    float bande = 0.0f, bandeQ = 1.0f;         // part du bruit prise dans une bande qui descend
+    float hachure = 0.0f;                      // Hz : bruit tenu, comme un vieux sampler
+    float bourdon = 0.0f;                      // les fils vibrent avec la peau
+    float retard = 0.0f;                       // s : le timbre arrive apres la peau
+    int reprises = 0;                          // coups de plus, tres serres
+};
+inline constexpr Matiere peauCuir { "", 0, 0, 0.6f, 0, 1, 0, 6, { 1, 1.593f, 2.136f, 2.296f, 2.92f, 3.6f }, { 1, .55f, .3f, .26f, .14f, .09f } };
+inline constexpr Matiere peauMachine { "", 0, 0, 0.35f, 0, 1, 0, 2, { 1, 1.74f }, { 1, .6f } };
+inline constexpr Matiere peauAcier { "", 0, 0, 0.12f, 0, 1, 0, 8, { 1, 1.52f, 2.41f, 2.83f, 3.9f, 5.2f, 6.8f, 8.9f }, { .8f, .5f, .62f, .5f, .46f, .4f, .3f, .2f } };
+inline constexpr Matiere peauBois { "", 0, 0, 1.1f, 0, 1, 0, 5, { 1, 1.41f, 2.71f, 4.1f, 6.3f }, { 1, .8f, .5f, .32f, .2f } };
+inline constexpr Matiere peauTon { "", 0, 0, 0.4f, 0, 1, 0, 2, { 1, 2 }, { 1, .16f } };
+inline constexpr TypeSnare snares[] = {
+    { "Cuir", peauCuir },
+    { "Machine", peauMachine, 1.0f, 0.8f, 9.0f },
+    { "Pièce", peauCuir, 1.0f, 1.0f, 4.0f, 0.012f, 1.0f, 0.7f },
+    { "Écrasée", peauCuir, 1.0f, 1.0f, 4.0f, 0.012f, 1.0f, 0.8f, 0.35f },
+    { "Balais", peauCuir, 0.35f },
+    { "Acier", peauAcier, 0.62f, 2.6f, 1.0f, 0.008f, 0.55f, 0.2f },
+    { "Grain", peauCuir, 0.8f, 0.9f, 4.0f, 0.012f, 1.2f, 0.0f, 0.12f, 0.0f, 1.0f, 5200.0f },
+    { "Ressort", peauCuir, 0.9f, 1.2f, 3.0f, 0.012f, 1.5f, 0.12f, 0.0f, 0.0f, 1.0f, 0.0f, 0.95f, 0.005f },
+    { "Vapeur", peauTon, 0.4f, 0.8f, 5.0f, 0.012f, 1.2f, 0.25f, 0.0f, 0.88f, 2.6f },
+    { "Ton", peauTon, 1.5f, 1.25f, 19.0f, 0.016f, 0.42f, 0.0f, 0.08f },
+    { "Caverne", peauCuir, 1.0f, 1.3f, 3.0f, 0.02f, 0.4f, 2.0f, 0.0f, 0.35f, 0.9f, 0.0f, 0.0f, 0.008f },
+    { "Double", peauMachine, 0.8f, 0.7f, 7.0f, 0.01f, 1.1f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 2 },
+    { "Bois", peauBois, 1.5f, 0.75f, 2.0f, 0.006f, 0.3f, 0.12f },
+};
+constexpr int nbSnares = (int) (sizeof (snares) / sizeof (snares[0]));
+
 /** Noms des variantes d'une machine (interface et presets). */
 inline int nbVariantes (Machine m) noexcept
 {
     switch ((int) m)
     {
         case (int) Machine::kick: return 3;
-        case (int) Machine::snare: return 5;
+        case (int) Machine::snare: return nbSnares;
         case (int) Machine::clap: return 3;
-        case (int) Machine::hat: return 5;
+        case (int) Machine::hat: return 8;
         case (int) Machine::grains: return 5;
         case (int) Machine::cymbale: return 4;
         case (int) Machine::peau: return nbPeaux;
@@ -192,9 +228,8 @@ inline const char* nomVariante (Machine m, int v) noexcept
 {
     v = std::clamp (v, 0, nbVariantes (m) - 1);
     static constexpr const char* kick[] = { "Électronique", "Acoustique", "Rond" };
-    static constexpr const char* snare[] = { "Cuir", "Machine", "Pièce", "Écrasée", "Balais" };
     static constexpr const char* clap[] = { "Mains", "Machine", "Doigts" };
-    static constexpr const char* hat[] = { "Machine", "Fin", "Souffle", "Papier", "Anneau" };
+    static constexpr const char* hat[] = { "Machine", "Fin", "Souffle", "Papier", "Anneau", "Soie", "Plume", "Givre" };
     static constexpr const char* grains[] = { "Graines", "Sable", "Coquilles", "Papier", "Cymbalettes" };
     static constexpr const char* cymbale[] = { "Ride", "Crash", "China", "Gong" };
     static constexpr const char* fm[] = { "Insecte", "Goutte", "Clic", "Fréquence" };
@@ -202,7 +237,7 @@ inline const char* nomVariante (Machine m, int v) noexcept
     switch ((int) m)
     {
         case (int) Machine::kick: return kick[v];
-        case (int) Machine::snare: return snare[v];
+        case (int) Machine::snare: return snares[v].nom;
         case (int) Machine::clap: return clap[v];
         case (int) Machine::hat: return hat[v];
         case (int) Machine::grains: return grains[v];
@@ -344,7 +379,7 @@ private:
 
     // Modes
     std::array<Mode, maxModes> modes {};
-    int nbModes = 0;
+    int nbModes = 0, modesPeau = 0;
     float glisseDt = 0.0f, glisseT = 0.03f;
 
     // Bruit, filtres, enveloppes
@@ -355,6 +390,11 @@ private:
     float driveGain = 1.0f, driveComp = 1.0f;
     Satur satG, satD, satG2, satD2;
 
+    // Snare
+    float bandePart = 0.0f, bandeHz = 0.0f, bandeQ = 1.0f, bourdon = 0.0f, phBourdon = 0.0f, pasBourdon = 0.0f;
+    float phHachure = 1.0f, pasHachure = 0.0f, tenuG = 0.0f, tenuD = 0.0f;
+    int retardTimbre = 0, reprises = 0, ecartReprise = 1;
+    float gModes = 0.0f, souffleLent = 0.0f;
     // Clap et grains
     int mains = 0;
     std::array<int, 8> dateMain {};

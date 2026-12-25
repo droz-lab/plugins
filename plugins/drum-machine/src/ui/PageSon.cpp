@@ -721,7 +721,61 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
     deSample ("Décalage", "Place du sample dans le temps", " ms", 0, 30, 0, 8, 1, &ReglageSample::decalageMs);
     deSample ("Synthèse", "Niveau du son de synthèse à côté du sample", " %", 0, 100, 100, 0, 0, &ReglageSample::synthese, 100.0);
 
+    // Avant le coup
+    for (auto* b : { &faceMatiere, &faceElan })
+    {
+        b->setClickingTogglesState (true);
+        b->setRadioGroupId (42);
+        b->onClick = [this] { montrerElan (faceElan.getToggleState()); };
+        addAndMakeVisible (*b);
+    }
+    faceElan.setTooltip (fr ("Un son qui monte juste avant le coup et le rend plus massif. Il s'annonce tout seul dès que le motif s'est répété une fois."));
+    auto choixElan = [this] (juce::ComboBox& b, std::initializer_list<const char*> items, const char* aide, uint8_t Elan::*champ) {
+        int k = 1;
+        for (const char* t : items)
+            b.addItem (fr (t), k++);
+        b.setTooltip (fr (aide));
+        b.onChange = [this, &b, champ] {
+            const int v = b.getSelectedId() - 1;
+            if (v >= 0 && v != c.laPiste().elan.*champ)
+                changerElan ([v, champ] (Elan& e) { e.*champ = (uint8_t) v; });
+        };
+        addAndMakeVisible (b);
+    };
+    choixElan (typeElan, { "Aucun", "Aspiré : le son à l'envers", "Souffle qui monte", "Petites frappes", "Note qui glisse" }, "Ce qu'on entend avant le coup", &Elan::type);
+    choixElan (longueurElan, { "1/32", "1/16 triolet", "1/16", "1/8 triolet", "1/8", "1/8 pointé", "1/4" }, "Combien de temps avant le coup", &Elan::longueur);
+    noteElan.addItem ("Automatique", 1);
+    for (int n = 0; n < 128; ++n)
+        noteElan.addItem ("Note " + juce::MidiMessage::getMidiNoteName (n, true, true, 3) + " (" + juce::String (n) + ")", n + 2);
+    noteElan.setTooltip (fr ("Automatique : devant chaque coup franc, dès que le motif s'est répété. Ou une note MIDI, pour le placer toi-même."));
+    noteElan.onChange = [this] {
+        const int v = noteElan.getSelectedId() - 2;
+        const auto note = (uint8_t) (v < 0 ? 255 : v);
+        if (noteElan.getSelectedId() > 0 && note != c.laPiste().elan.note)
+            changerElan ([note] (Elan& e) { e.note = note; });
+    };
+    addAndMakeVisible (noteElan);
+    ecouterElan.setTooltip (fr ("Joue l'élan, puis le coup"));
+    ecouterElan.onClick = [this] { c.p.ecouterElan (c.piste); };
+    addAndMakeVisible (ecouterElan);
+    auto deElan = [this] (const char* nom, const char* aide, const char* unite, double a, double b, double defaut, int dec, std::function<double (const Elan&)> lire, std::function<void (Elan&, double)> ecrire) {
+        knobsElan.push_back (std::make_unique<KnobModele> (
+            c, fr (nom), fr (aide), unite, a, b, defaut, 0, dec, [lire] (const Modele& m, int p) { return lire (m.r.pistes[(size_t) p].elan); },
+            [ecrire] (Modele& m, int p, double v) { ecrire (m.r.pistes[(size_t) p].elan, v); }));
+        addAndMakeVisible (*knobsElan.back());
+    };
+    deElan ("Niveau", "Niveau de l'élan par rapport au coup", " dB", -30, 6, -6, 1, [] (const Elan& e) { return (double) e.niveauDb; }, [] (Elan& e, double v) { e.niveauDb = (float) v; });
+    deElan ("Timbre", "À gauche plus sombre ou plus grave, à droite plus clair ou plus aigu", " %", 0, 100, 50, 0, [] (const Elan& e) { return (double) e.timbre * 100.0; }, [] (Elan& e, double v) { e.timbre = (float) (v * 0.01); });
+    deElan ("Creux", "Le silence juste avant le coup : il le fait claquer", " ms", 0, 80, 10, 0, [] (const Elan& e) { return (double) e.creuxMs; }, [] (Elan& e, double v) { e.creuxMs = (float) v; });
+    deElan ("Coups", "Nombre de petites frappes", "", 1, 6, 2, 0, [] (const Elan& e) { return (double) e.coups; }, [] (Elan& e, double v) { e.coups = (uint8_t) juce::roundToInt (v); });
+
     relier();
+}
+
+void PageSon::changerElan (const std::function<void (Elan&)>& f)
+{
+    c.p.modifier ([this, &f] (Modele& m) { f (m.r.pistes[(size_t) c.piste].elan); });
+    c.p.ecouterElan (c.piste);
 }
 
 int PageSon::pisteFantome() const
@@ -791,17 +845,47 @@ void PageSon::rafraichir()
 
     const bool k = kick(), s = c.m.extra[(size_t) c.piste].sample.isNotEmpty();
     for (auto& v : vues) v.setVisible (k);
-    for (auto* b : std::initializer_list<juce::Component*> { &voirCouches, &voirSomme, &voirBasse, &aligner, &typeClick, &typeDrive, &tonalite })
+    for (auto* b : std::initializer_list<juce::Component*> { &voirCouches, &voirSomme, &voirBasse, &aligner })
         b->setVisible (k);
+    const bool matiere = ! elanVisible, elan = elanVisible, actif = p.elan.type != 0;
+    for (auto* b : std::initializer_list<juce::Component*> { &typeClick, &typeDrive, &tonalite })
+        b->setVisible (k && matiere);
+    faceMatiere.setButtonText (k ? fr ("Matière et filtres") : fr ("Couche de sample"));
+    faceMatiere.setTooltip (k ? fr ("Click, saturation et filtres du kick") : fr ("Un fichier audio joué avec la synthèse"));
+    faceMatiere.setToggleState (matiere, juce::dontSendNotification);
+    const auto g = p.groupe == droz::kit::gKick ? "Prékick" : p.groupe == droz::kit::gSnare ? "Présnare" : "Préperc";
+    faceElan.setButtonText (fr (g) + (actif ? fr (" ·") : juce::String()));
+    faceElan.setToggleState (elan, juce::dontSendNotification);
+    typeElan.setVisible (elan);
+    typeElan.setSelectedId (p.elan.type + 1, juce::dontSendNotification);
+    longueurElan.setSelectedId (p.elan.longueur + 1, juce::dontSendNotification);
+    for (int n = 0; n < 128; ++n) // une note qui joue deja une piste, ou l'elan d'une autre, n'est pas libre
+    {
+        bool libre = true;
+        for (int i = 0; i < nbPistes; ++i)
+        {
+            const auto& q = c.m.r.pistes[(size_t) i];
+            libre = libre && (q.active == 0 || (q.note != n && (i == c.piste || q.elan.type == 0 || q.elan.note != n)));
+        }
+        noteElan.setItemEnabled (n + 2, libre || n == p.elan.note);
+    }
+    noteElan.setSelectedId (p.elan.note > 127 ? 1 : p.elan.note + 2, juce::dontSendNotification);
+    for (auto* b : std::initializer_list<juce::Component*> { &longueurElan, &noteElan, &ecouterElan })
+        b->setVisible (elan && actif);
+    for (size_t i = 0; i < knobsElan.size(); ++i)
+    {
+        knobsElan[i]->setVisible (elan && actif && (i < 3 || p.elan.type == (uint8_t) TypeElan::frappes));
+        knobsElan[i]->rafraichir();
+    }
     for (auto& carte : cartes)
     {
         carte->setVisible (k);
         carte->rafraichir();
     }
-    for (auto& q : knobsKick) { q->setVisible (k); q->rafraichir(); }
-    for (auto& q : knobsSample) { q->setVisible (! k && s); q->rafraichir(); }
+    for (auto& q : knobsKick) { q->setVisible (k && matiere); q->rafraichir(); }
+    for (auto& q : knobsSample) { q->setVisible (! k && s && matiere); q->rafraichir(); }
     for (auto& q : mix) q->setVisible (! k);
-    inverse.setVisible (! k && s);
+    inverse.setVisible (! k && s && matiere);
     inverse.setToggleState (p.sample.inverse != 0, juce::dontSendNotification);
     retireSample.setVisible (s);
     typeClick.setSelectedId (p.kick.typeClick + 1, juce::dontSendNotification);
@@ -898,6 +982,23 @@ void PageSon::resized()
             mix[(size_t) i]->setBounds (rMix.getX() + 10 + i * 102, 562, 96, 108);
         rForme = rFantome = {};
     }
+    const auto r = kick() ? rForme : rSample;
+    auto large = [] (const juce::TextButton& b) { return 26 + juce::GlyphArrangement::getStringWidthInt (droz::ui::caps (10.0f), droz::ui::upper (b.getButtonText())); };
+    faceMatiere.setBounds (r.getX() + 8, r.getY() + 6, large (faceMatiere), 22);
+    faceElan.setBounds (faceMatiere.getRight() + 6, r.getY() + 6, large (faceElan), 22);
+    ecouterElan.setBounds (r.getRight() - 98, r.getY() + 6, 90, 22);
+    typeElan.setBounds (r.getX() + 14, r.getY() + 38, 190, 24);
+    longueurElan.setBounds (r.getX() + 14, r.getY() + 68, 190, 24);
+    noteElan.setBounds (r.getX() + 14, r.getY() + 98, 190, 24);
+    for (size_t i = 0; i < knobsElan.size(); ++i)
+        knobsElan[i]->setBounds (r.getX() + 220 + (int) i * 100, r.getY() + 32, 90, 108);
+}
+
+static void dessinerAideElan (juce::Graphics& g, juce::Rectangle<int> r)
+{
+    g.setColour (couleurs::dim);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawFittedText (fr ("Choisis ce qui monte avant le coup. La machine l'apprend du motif : il part dès la deuxième mesure."), r.withTrimmedLeft (220).reduced (12, 32), juce::Justification::centredLeft, 3);
 }
 
 void PageSon::paint (juce::Graphics& g)
@@ -911,7 +1012,9 @@ void PageSon::paint (juce::Graphics& g)
         g.setFont (droz::ui::body (11.0f));
         g.drawText (fr ("glisser l'onde pour décaler, Alt pour tourner la phase, clic pour écouter la couche seule"), 78, 344, 600, 18, juce::Justification::centredLeft);
         droz::ui::drawPanel (g, rMacros, "Macros du kick");
-        droz::ui::drawPanel (g, rForme, fr ("Matière et filtres"));
+        droz::ui::drawPanel (g, rForme, {});
+        if (elanVisible && c.laPiste().elan.type == 0)
+            dessinerAideElan (g, rForme);
         const auto z = droz::ui::drawPanel (g, rFantome, fr ("Kick fantôme"));
         const int f = pisteFantome();
         g.setFont (droz::ui::body (11.0f));
@@ -929,8 +1032,14 @@ void PageSon::paint (juce::Graphics& g)
         return;
     }
     droz::ui::drawPanel (g, rMacros, "Macros");
-    droz::ui::drawPanel (g, rSample, "Couche de sample");
+    droz::ui::drawPanel (g, rSample, {});
     droz::ui::drawPanel (g, rMix, "Mixage");
+    if (elanVisible)
+    {
+        if (c.laPiste().elan.type == 0)
+            dessinerAideElan (g, rSample);
+        return;
+    }
     const auto& e = c.m.extra[(size_t) c.piste];
     if (e.sample.isEmpty() || e.audio == nullptr)
     {

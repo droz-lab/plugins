@@ -37,6 +37,8 @@ struct Kit
 };
 const std::vector<Kit>& kits();
 const Kit* trouverKit (const char* id) noexcept;
+/** L'elan d'origine d'une piste d'un kit d'usine (souvent aucun). */
+Elan elanDuKit (const char* kit, int piste) noexcept;
 
 /** Ce que joue chaque piste d'un kit d'usine, dans l'ordre du Drum Sequencer : son, note. */
 droz::kit::Son roleSon (int piste, const Son* s) noexcept;
