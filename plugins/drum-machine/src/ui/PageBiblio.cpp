@@ -106,6 +106,7 @@ void PageBiblio::montrerSons (int piste)
     tags.clear();
     energies.clear();
     familles = { info (c.m.r.pistes[(size_t) piste].machine).id };
+    bProches.setToggleState (false, juce::dontSendNotification);
     recherche.setText ({}, false);
     relirePresets();
     vue.setViewPosition (0, 0);
@@ -113,6 +114,7 @@ void PageBiblio::montrerSons (int piste)
 
 void PageBiblio::prendreReference (int piste)
 {
+    const juce::ScopedNoDenormals sansDenormaux;
     const auto& p = c.m.r.pistes[(size_t) piste];
     const auto* mere = c.m.mere (piste);
     const auto m = c.p.macros (piste);
@@ -124,10 +126,11 @@ void PageBiblio::prendreReference (int piste)
 
 void PageBiblio::montrerProches (int piste)
 {
+    montrerSons (piste);
     bCarte.setToggleState (false, juce::dontSendNotification);
     bProches.setToggleState (true, juce::dontSendNotification);
     prendreReference (piste);
-    montrerSons (piste);
+    filtrer();
 }
 
 void PageBiblio::montrerCarte (bool oui)

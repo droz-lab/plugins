@@ -83,9 +83,9 @@ public:
     // Le de. Rend le nombre de pistes changees (0 : tout est au cadenas).
     int varier (const std::vector<int>& pistes) { return varier (pistes, juce::Random::getSystemRandom().nextInt64()); }
     int varier (const std::vector<int>& pistes, juce::int64 graine);
-    int varierKit();
+    int varierKit (juce::int64 graine = 0); // 0 : au hasard
     /** Une partie, comme les notes 55 a 57 : 0 kick et snare, 1 hats et cymbales, 2 le reste. */
-    int varierPartie (int partie);
+    int varierPartie (int partie, juce::int64 graine = 0);
     void cadenas (int piste, bool ferme);
 
     // Annuler et retablir : l'etat du kit (photo) apres chaque geste. Un glisser ne compte qu'une fois.
@@ -95,6 +95,8 @@ public:
     bool peutRetablir() const noexcept { return ! futur.empty(); }
     /** Execute les notes de commande recues par le fil audio (25 fois par seconde ; public pour les tests). */
     void traiterCommandes();
+    /** Termine les gestes en cours : a appeler avant de detruire un controle que la main tient peut-etre. */
+    void finirGestes();
     /** Range l'etat du moment dans l'historique, s'il a change. */
     void figer();
 
@@ -156,7 +158,12 @@ private:
     std::vector<juce::String> passe, futur;
     juce::String present;
     std::atomic<bool> sale { false }, etatNeuf { true };
-    std::atomic<int> gestes { 0 };
+    std::vector<int> tenus;      // reglages que la main tient
+    std::vector<bool> dansPhoto; // par numero de parametre : la photo du kit le garde
+    std::atomic<int64_t> graineCommande { 0 };
+    juce::String texteDuKit() const;
+    /** Ce qui a bouge sans geste (automation, Cosmogony) entre dans l'etat present, sans creer un pas. */
+    void rattraper();
     std::atomic<uint32_t> dernierGeste { 0 };
     bool reculer (std::vector<juce::String>& de, std::vector<juce::String>& vers);
     std::atomic<uint32_t> commandes { 0 }; // notes de commande recues, un bit chacune : 0 varier, 1 a 3 une partie, 4 annuler

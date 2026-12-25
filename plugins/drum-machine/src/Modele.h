@@ -63,11 +63,12 @@ struct Modele
     /** Etat complet, hors parametres. */
     std::unique_ptr<juce::XmlElement> versXml() const;
     /** Remplace tout. Charge les samples (fichiers) : jamais dans processBlock. */
+    /** Un sample deja charge n'est pas relu : le coup qui sonne continue. */
     void depuisXml (const juce::XmlElement& x);
 
     /** Une seule piste (presets de son) : le son, pas sa place dans le kit. */
     static std::unique_ptr<juce::XmlElement> pisteVersXml (const Piste& p, const Extra& e);
-    static void pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace);
+    static void pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace, const std::array<Extra, nbPistes>* connus = nullptr);
 
     /** La piste d'origine d'un fantome, ou nullptr. */
     /** Chaque fantome suit un kick ou une snare qui existe ; les autres pistes ne suivent personne. */

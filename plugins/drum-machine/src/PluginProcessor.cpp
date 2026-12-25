@@ -79,9 +79,15 @@ PluginProcessor::PluginProcessor()
         const juce::ScopedLock l (verrou);
         pousser();
     }
+    for (auto* q : getParameters())
+        q->addListener (this);
+    dansPhoto.assign ((size_t) getParameters().size(), false);
+    auto suivre = [this] (const juce::RangedAudioParameter* q) { dansPhoto[(size_t) q->getParameterIndex()] = true; };
     for (int i = 0; i < nbPistes; ++i)
         for (const char* s : suffixesKit)
-            parametre (i, s)->addListener (this);
+            suivre (parametre (i, s));
+    for (const char* s : { "reverb_taille", "reverb_ton" })
+        suivre (apvts.getParameter (s));
     figer();
     startTimer (40);
 }
@@ -89,9 +95,8 @@ PluginProcessor::PluginProcessor()
 PluginProcessor::~PluginProcessor()
 {
     stopTimer();
-    for (int i = 0; i < nbPistes; ++i)
-        for (const char* s : suffixesKit)
-            parametre (i, s)->removeListener (this);
+    for (auto* q : getParameters())
+        q->removeListener (this);
     kits.quitter (instance);
 }
 
@@ -176,6 +181,7 @@ void PluginProcessor::pousser()
 
 void PluginProcessor::modifier (const std::function<void (Modele&)>& f)
 {
+    rattraper();
     const juce::ScopedLock l (verrou);
     f (kit);
     pousser();
@@ -350,14 +356,7 @@ void PluginProcessor::remettre (const juce::XmlElement& x)
 {
     if (! x.hasTagName ("KIT"))
         return;
-    modifier ([&x] (Modele& m) {
-        const auto avant = m.extra;
-        m.depuisXml (x);
-        for (auto& e : m.extra) // un sample deja charge reste, meme si son fichier a disparu depuis
-            for (const auto& a : avant)
-                if (e.audio == nullptr && e.sample.isNotEmpty() && e.sample == a.sample)
-                    e.audio = a.audio;
-    });
+    modifier ([&x] (Modele& m) { m.depuisXml (x); });
     for (int i = 0; i < nbPistes; ++i)
         for (const char* s : suffixesKit)
             if (auto* p = parametre (i, s); p != nullptr && std::isfinite (x.getDoubleAttribute (id (i, s), std::numeric_limits<double>::quiet_NaN())))
@@ -462,10 +461,10 @@ void PluginProcessor::traiterCommandes()
     if (const auto q = commandes.exchange (0); q != 0)
     {
         if ((q & 1u) != 0)
-            varierKit();
+            varierKit (graineCommande.load());
         for (int i = 0; i < 3; ++i)
             if ((q & (2u << i)) != 0)
-                varierPartie (i);
+                varierPartie (i, graineCommande.load());
         if ((q & 16u) != 0)
             annuler();
     }
@@ -474,7 +473,7 @@ void PluginProcessor::traiterCommandes()
 void PluginProcessor::timerCallback()
 {
     traiterCommandes();
-    if (etatNeuf.load() || (sale.load() && gestes.load() <= 0 && juce::Time::getMillisecondCounter() - dernierGeste.load() > 250
+    if (etatNeuf.load() || (sale.load() && tenus.empty() && juce::Time::getMillisecondCounter() - dernierGeste.load() > 250
                             && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()))
         figer();
     if (battements++ % 12 != 0)
@@ -514,15 +513,15 @@ int PluginProcessor::varier (const std::vector<int>& pistes, juce::int64 graine)
     return (int) changees.size();
 }
 
-int PluginProcessor::varierKit()
+int PluginProcessor::varierKit (juce::int64 graine)
 {
     std::vector<int> v;
     for (int i = 0; i < nbPistes; ++i)
         v.push_back (i);
-    return varier (v);
+    return graine != 0 ? varier (v, graine) : varier (v);
 }
 
-int PluginProcessor::varierPartie (int partie)
+int PluginProcessor::varierPartie (int partie, juce::int64 graine)
 {
     const auto m = modele();
     std::vector<int> v;
@@ -532,7 +531,7 @@ int PluginProcessor::varierPartie (int partie)
         if ((g <= droz::kit::gSnare ? 0 : g <= droz::kit::gCymbales ? 1 : 2) == partie)
             v.push_back (i);
     }
-    return varier (v);
+    return graine != 0 ? varier (v, graine) : varier (v);
 }
 
 void PluginProcessor::cadenas (int piste, bool ferme)
@@ -541,12 +540,33 @@ void PluginProcessor::cadenas (int piste, bool ferme)
         modifier ([=] (Modele& m) { m.extra[(size_t) piste].cadenas = ferme; });
 }
 
-void PluginProcessor::parameterGestureChanged (int, bool debut)
+void PluginProcessor::parameterGestureChanged (int numero, bool debut)
 {
-    gestes.fetch_add (debut ? 1 : -1);
+    if (! juce::MessageManager::existsAndIsCurrentThread())
+        return;
+    if (debut)
+        rattraper();
+    std::erase (tenus, numero);
+    if (debut)
+        tenus.push_back (numero);
     dernierGeste = juce::Time::getMillisecondCounter();
-    if (! debut)
+    if (! debut && dansPhoto[(size_t) numero])
         sale = true;
+}
+
+void PluginProcessor::finirGestes()
+{
+    const auto t = tenus; // chaque fin en retire un
+    for (int i : t)
+        getParameters()[i]->endChangeGesture();
+}
+
+juce::String PluginProcessor::texteDuKit() const { return photo()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader()); }
+
+void PluginProcessor::rattraper()
+{
+    if (! sale.load() && ! etatNeuf.load() && juce::MessageManager::existsAndIsCurrentThread())
+        present = texteDuKit();
 }
 
 void PluginProcessor::figer()
@@ -555,7 +575,7 @@ void PluginProcessor::figer()
     if (! neuf && ! sale.load())
         return;
     sale = false;
-    const auto s = photo()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    const auto s = texteDuKit();
     if (neuf)
     {
         passe.clear();
@@ -576,6 +596,7 @@ void PluginProcessor::figer()
 bool PluginProcessor::reculer (std::vector<juce::String>& de, std::vector<juce::String>& vers)
 {
     figer();
+    rattraper();
     if (de.empty())
         return false;
     const auto x = juce::parseXML (de.back());
@@ -584,7 +605,7 @@ bool PluginProcessor::reculer (std::vector<juce::String>& de, std::vector<juce::
         return false;
     vers.push_back (present);
     remettre (*x);
-    present = photo()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    present = texteDuKit();
     sale = false;
     return true;
 }
@@ -912,6 +933,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             {
                 using C = droz::gestes::Commande;
                 const auto l = droz::gestes::lireNote (o[1] & 127);
+                // En lecture, la meme note au meme endroit tire toujours la meme chose ; aux pads, chaque appui surprend
+                graineCommande = joue ? 1 + (int64_t) std::llround ((ppq + quand * noiresParEch) * 48.0) : 0;
                 commandes.fetch_or (l.commande == C::varier ? 1u : l.commande == C::varierPartie ? 2u << l.numero : l.commande == C::revenir ? 16u : 0u);
             }
             continue;
@@ -977,7 +1000,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
     editorWidth = juce::jlimit (825, 2200, xml->getIntAttribute ("largeur", 1100));
     editorHeight = juce::jlimit (600, 1600, xml->getIntAttribute ("hauteur", 800));
-    canalCommandes = juce::jlimit (0, 16, xml->getIntAttribute ("canal_commandes", droz::gestes::canalParDefaut));
+    // Un projet d'avant la 0.3 a pu jouer ses notes sur le canal 16 : il garde ses notes, sans commandes
+    canalCommandes = juce::jlimit (0, 16, xml->getIntAttribute ("canal_commandes", 0));
     if (const auto im = xml->getStringAttribute ("instance_mappage"); im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
     apvts.replaceState (juce::ValueTree::fromXml (*xml));

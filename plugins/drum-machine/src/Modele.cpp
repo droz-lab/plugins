@@ -245,7 +245,7 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
     return x;
 }
 
-void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace)
+void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace, const std::array<Extra, nbPistes>* connus)
 {
     p.active = 1;
     for (int i = 0; i < nbMachines; ++i)
@@ -276,7 +276,13 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
     p.sample.synthese = reel (x, "s_synthese", 1.0f, 0.0f, 1.0f);
     p.sample.inverse = (uint8_t) entier (x, "s_inverse", 0, 0, 1);
     e.sample = x.getStringAttribute ("sample");
-    e.audio = e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample) ? lireSample (juce::File (e.sample)) : nullptr;
+    e.audio = nullptr;
+    if (connus != nullptr && e.sample.isNotEmpty())
+        for (const auto& c : *connus)
+            if (c.audio != nullptr && c.sample == e.sample)
+                e.audio = c.audio;
+    if (e.audio == nullptr && e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample))
+        e.audio = lireSample (juce::File (e.sample));
 
     if (avecPlace)
         p.elan = {}; // un son seul laisse l'elan de la piste, comme un son d'usine
@@ -387,7 +393,7 @@ void Modele::depuisXml (const juce::XmlElement& x)
     for (const auto* e : x.getChildWithTagNameIterator ("PISTE"))
     {
         const auto i = (size_t) entier (*e, "numero", 0, 0, nbPistes - 1);
-        pisteDepuisXml (*e, m.r.pistes[i], m.extra[i], true);
+        pisteDepuisXml (*e, m.r.pistes[i], m.extra[i], true, &extra);
         m.extra[i].cadenas = e->getBoolAttribute ("cadenas");
     }
     for (auto& p : m.r.pistes) // une piste a toujours un groupe qui existe

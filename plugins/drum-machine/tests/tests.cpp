@@ -976,15 +976,56 @@ void testDe()
     p->traiterCommandes();
     verifier (etat() == calme, "commande : la note 62 revient");
 
+    // Ce qui bouge sans geste (automation) n'est ni un pas, ni defait par l'annulation d'autre chose
+    {
+        auto* m1 = p->parametre (0, "m1");
+        m1->setValueNotifyingHost (0.9f);
+        const auto automatise = etat();
+        p->varierPartie (2, 5);
+        verifier (p->annuler() && etat() == automatise, "annuler : l'automation d'avant reste");
+        auto* taille = p->apvts.getParameter ("reverb_taille");
+        const float t0 = taille->getValue();
+        taille->beginChangeGesture();
+        taille->setValueNotifyingHost (0.95f);
+        taille->endChangeGesture();
+        verifier (p->annuler() && juce::approximatelyEqual (taille->getValue(), t0), "annuler : la reverb est un geste comme un autre");
+        taille->beginChangeGesture();
+        p->finirGestes();
+        p->figer();
+    }
+    // Un sample : le de ne change pas son niveau, annuler ne le recharge pas
+    {
+        const auto wav = juce::File::createTempFile (".wav");
+        ecrireWav (wav, rendre (*p, { { 0.0, 38, 0.9f } }, 120.0, 0.3), 48000.0);
+        p->chargerSample (2, wav);
+        p->modifier ([] (Modele& k) { k.r.pistes[2].sample.synthese = 0.0f; });
+        const auto k0 = p->modele();
+        ecart (100.0f);
+        p->varier (tout, 9);
+        const auto k1 = p->modele();
+        verifier (juce::approximatelyEqual (k0.r.pistes[2].trimDb, k1.r.pistes[2].trimDb) && k1.extra[2].audio == k0.extra[2].audio, "de : une piste avec un sample garde son niveau et son sample");
+        p->annuler();
+        verifier (p->modele().extra[2].audio == k0.extra[2].audio, "annuler : le sample n'est pas recharge");
+        wav.deleteFile();
+    }
+    // Un kit de sons personnels : le de mesure chaque son, il doit rester vif
+    {
+        p->modifier ([] (Modele& k) { for (auto& e : k.extra) { e.son = {}; e.sample = {}; e.audio = nullptr; } });
+        const auto t = std::chrono::steady_clock::now();
+        p->varier (tout, 3);
+        const auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t).count();
+        verifier (ms < 1500.0, "de : seize sons personnels en " + juce::String (ms, 0) + " ms");
+    }
+
     // Un projet recharge : cadenas et canal gardes, historique vide
     p->cadenas (3, true);
-    p->canalCommandes = 0;
+    p->canalCommandes = 5;
     juce::MemoryBlock m;
     p->getStateInformation (m);
     auto q = std::make_unique<PluginProcessor>();
     q->setStateInformation (m.getData(), (int) m.getSize());
     q->figer();
-    verifier (q->modele().extra[3].cadenas && ! q->modele().extra[4].cadenas && q->canalCommandes.load() == 0 && ! q->peutAnnuler(), "etat : cadenas et canal des commandes");
+    verifier (q->modele().extra[3].cadenas && ! q->modele().extra[4].cadenas && q->canalCommandes.load() == 5 && ! q->peutAnnuler(), "etat : cadenas et canal des commandes");
 }
 
 /** Le meme groove, le kit d'origine puis varie de plus en plus : de quoi juger le de a l'oreille. */

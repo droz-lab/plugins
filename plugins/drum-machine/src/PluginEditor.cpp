@@ -98,6 +98,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 PluginEditor::~PluginEditor()
 {
     stopTimer();
+    processor.finirGestes(); // l'hote peut fermer la fenetre pendant un glisser
     setLookAndFeel (nullptr);
 }
 
@@ -173,9 +174,9 @@ void PluginEditor::montrerAide()
                        "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Proches : ceux qui ressemblent au son de la piste.\n\n"
                        "Son > Présnare, Prékick ou Préperc : ce qui monte juste avant le coup.\n\n"
                        "Touches : 1 à 4 pages, Ctrl + Z annuler, Ctrl + Maj + Z rétablir, ? aide.\n\n"
-                       "Notes de commande (canal ")
-                   + juce::String (processor.canalCommandes.load() == 0 ? droz::gestes::canalParDefaut : processor.canalCommandes.load())
-                   + fr (", réglable avec l'engrenage) : 52 varier le kit, 55 kick et snare, 56 hats et cymbales, 57 percussions, 62 annuler.");
+                       )
+                   + (processor.canalCommandes.load() == 0 ? fr ("Notes de commande : éteintes. L'engrenage leur donne un canal :") : fr ("Notes de commande (canal ") + juce::String (processor.canalCommandes.load()) + fr (", réglable avec l'engrenage) :"))
+                   + fr (" 52 varier le kit, 55 kick et snare, 56 hats et cymbales, 57 percussions, 62 annuler.");
     juce::AttributedString as;
     as.append (t, droz::ui::body (13.0f));
     juce::TextLayout tl;

@@ -21,6 +21,7 @@ std::vector<const usine::Son*> proches (const std::array<uint8_t, 128>& e, Machi
 
 std::vector<int> varier (Modele& k, std::array<Macros, nbPistes>& macros, std::vector<int> lesquelles, float ecart, juce::Random& hasard)
 {
+    const juce::ScopedNoDenormals sansDenormaux;
     ecart = juce::jlimit (0.05f, 1.0f, ecart); // a zero, une retouche a peine sensible plutot que rien
     std::erase_if (lesquelles, [&k] (int i) { return i < 0 || i >= nbPistes || ! libre (k, i); });
     // Les sons d'origine avant leurs fantomes : le poids d'un fantome se mesure sur eux
@@ -46,7 +47,9 @@ std::vector<int> varier (Modele& k, std::array<Macros, nbPistes>& macros, std::v
                 const float u = (ecart - 0.25f) / 0.75f;
                 const int parmi = juce::jlimit (1, (int) v.size(), 3 + juce::roundToInt (u * u * (float) v.size()));
                 const auto* s = v[(size_t) hasard.nextInt (parmi)];
+                const auto tonalite = p.kick.suitTonalite;
                 m = usine::poserSon (p, *s, true);
+                p.kick.suitTonalite = tonalite; // un choix de jeu, pas de son
                 e.son = s->id;
                 e.macros = m;
                 change = true;
@@ -68,7 +71,8 @@ std::vector<int> varier (Modele& k, std::array<Macros, nbPistes>& macros, std::v
             x = x < 0.0f ? -x : x > 1.0f ? 2.0f - x : x; // rebondit au bord : la retouche s'entend toujours
             x = (float) juce::roundToInt (juce::jlimit (0.0f, 1.0f, x) * 100.0f) * 0.01f;
         }
-        usine::peser (p, m, mere, mMere);
+        if (e.sample.isEmpty()) // la mesure n'entend que la synthese : un sample garde son niveau
+            usine::peser (p, m, mere, mMere);
     }
     // Un fantome suit son origine : il garde sa place dans le kit meme s'il n'a pas ete tire
     for (int i = 0; i < nbPistes; ++i)
@@ -76,7 +80,7 @@ std::vector<int> varier (Modele& k, std::array<Macros, nbPistes>& macros, std::v
         {
             const int de = k.r.pistes[(size_t) i].varianteDe;
             auto a = [&lesquelles] (int q) { return std::find (lesquelles.begin(), lesquelles.end(), q) != lesquelles.end(); };
-            if (a (de) && ! a (i))
+            if (a (de) && ! a (i) && k.extra[(size_t) i].sample.isEmpty())
                 usine::peser (k.r.pistes[(size_t) i], macros[(size_t) i], mere, &macros[(size_t) de]);
         }
     return lesquelles;

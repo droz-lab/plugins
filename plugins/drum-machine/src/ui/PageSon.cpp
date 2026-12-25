@@ -425,7 +425,11 @@ void GrandVisuel::mouseDrag (const juce::MouseEvent& e)
         const double t = std::max (1.0, tempsDe (e.position.x) - departCourbe()) * 0.001;
         const double v = vue == volume ? std::log (t / 0.08) / std::log (2.5 / 0.08) : std::log (t / 0.012) / std::log (0.4 / 0.012);
         if (auto* p = c.p.parametre (c.piste, vue == volume ? "m3" : "m2"))
+        {
+            p->beginChangeGesture();
             p->setValueNotifyingHost ((float) std::clamp (v, 0.0, 1.0));
+            p->endChangeGesture();
+        }
     }
     const float u = (float) ((tempsDe (e.position.x) - departCourbe()) / dureeCourbe());
     changerCourbe ([&] (Courbe& q) {
@@ -794,6 +798,7 @@ int PageSon::pisteFantome() const
 void PageSon::relier()
 {
     const auto machine = c.laPiste().machine;
+    c.p.finirGestes();
     liens.clear();
     const auto& inf = info (machine);
     for (int i = 0; i < nbMacros; ++i)
