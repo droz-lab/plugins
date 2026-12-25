@@ -342,11 +342,13 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             // garder le registre de l'idee : l'octave la plus proche de la hauteur d'origine
             while (hauteur - nf.hauteurOrigine > 6) hauteur -= 12;
             while (nf.hauteurOrigine - hauteur > 6) hauteur += 12;
-            hauteur += 12 * std::clamp (j.octave, -3, 3) + octaveRole;
+            // 0.21 : l'octave choisie pour l'accord dans Cosmogony (Accord::octave, -2 a +2) deplace la partie sous cet accord
+            const int octaveAccord = std::clamp ((int) h.cases[(size_t) std::max (0, c)].accord.octave, -2, 2);
+            hauteur += 12 * (std::clamp (j.octave, -3, 3) + octaveAccord) + octaveRole;
             if (hauteur < 0 || hauteur > 127)
                 continue;
             // une note qui deborde sur l'accord suivant est coupee a la fin de la case pour les roles mobiles
-            if (monophonique (r) && r != Role::sub)
+            if (monophonique (r) && r != Role::sub && ! nf.liee)
             {
                 const auto& cc = h.cases[(size_t) std::max (0, c)];
                 const double finCase = cc.debut + cc.duree;

@@ -241,3 +241,15 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   styleDuLive : 43 rangs (DS 0.34) ; StylesDS.h de Cosmogony pas touché (fil Cosmogony). Params c1..c8_muette et
   phrase_muette ajoutés en fin de liste. SUPPOSÉ : l'intensité règle energie_fixe sans forcer la source en Fixe (le live suit le bus).
 - Relu par un second agent (25/12) : corrigés = « Tous les rôles » (Mes phrases filtrait tout sans étiquette), graine posée avant les réglages dans choisirCarte, code mort de garder, largeur des filtres, voile « muette » par-dessus les contrôles. Laissés : Entrée sans effet quand Chercher a le focus ; cartes d'un autre rôle aux réglages par défaut jusqu'à la demande suivante ; poser une carte remplace « Suit Cosmogony » par le style de la carte (voulu).
+- 0.21.0 (phrases, 25-26/12) : src/moteur/Phrase.h (appliquerPhrase après enFonctions dans Compositeur.cpp, gardé dans
+  Orbiter et pas dans libs/ pour éviter une PR commune dépendante ; à sortir quand le DS en aura besoin). Frappé = jeu 13
+  des accords (motif plaqué, fin ≤ début + 0,5). Interprete.h ajoute 12 × Accord::octave (lu en plus de l'octave la
+  plus proche, donc relatif à la place habituelle, pas la convention « 0 = au-dessus de la tonique » de Cosmogony).
+  Mes−/Mes+ = grille_mesures ± 1. Tests de force et d'interactions : phrase_plan et liaisons à 0 (les variations
+  changent d'une instance à l'autre quand l'harmonie diffère, ce qui rendait la comparaison instable).
+  À faire : courbes partagées avec Biocycles (zone Boson commune + Biocycles).
+
+- Relu par un second agent (26/12) : corrigés = copies de la cellule coupées à leur barre (pad tenu recollé sur le même
+  accord), notes liées marquées `liee` pour que l'interprète ne les coupe pas à la case (trou au premier temps en basse
+  et arpège), C compare à la façon vraiment jouée par B, Frappé n'a jamais la variation « frappe tenue ». Laissé : un
+  projet d'avant la 0.21 passe en AAAB à l'ouverture (Zomban : compatibilité pas requise, projets de test).

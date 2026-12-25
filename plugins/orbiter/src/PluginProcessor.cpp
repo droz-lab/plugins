@@ -84,6 +84,8 @@ uint64_t cleReglages (uint64_t k, const gen::ReglagesRole& r) noexcept
     k = mel (k, r.percEvite);
     k = mel (k, r.rarete);
     k = mel (k, r.transFins);
+    k = mel (k, r.planPhrase);
+    k = mel (k, r.liaisons);
     return k;
 }
 
@@ -478,6 +480,8 @@ PluginProcessor::PluginProcessor()
     pContrePlace = lien ("contre_place");
     pContreContraire = lien ("contre_contraire");
     pAcidSilences = lien ("acid_silences");
+    pPlanPhrase = lien ("phrase_plan");
+    pLiaisons = lien ("liaisons");
     pAcidSlides = lien ("acid_slides");
     pAcidAccents = lien ("acid_accents");
     pAcidLongueur = lien ("acid_longueur");
@@ -725,6 +729,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "c" + juce::String (c + 1) + "_muette", 1 },
                                                            "Courbe " + juce::String (c + 1) + " muette", false));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "phrase_muette", 1 }, fr ("Courbe de phrase muette"), false));
+    // 0.21 : le plan de phrase (sub, basse, pad, accords, arpege) et les liaisons au passage de barre
+    choix ("phrase_plan", "Phrase", { fr ("Aucune (la mesure se répète)"), "AAAB", "AAAB AAAC", "ABAC" }, 1);
+    pourcent ("liaisons", "Liaisons", 30.0f);
     return l;
 }
 
@@ -1273,6 +1280,8 @@ gen::ReglagesRole PluginProcessor::reglagesRole() const noexcept
     r.percEvite = pPercEvite->load() > 0.5f;
     r.rarete = pRarete->load() / 100.0f;
     r.transFins = pTransFins->load() > 0.5f;
+    r.planPhrase = i (pPlanPhrase);
+    r.liaisons = pLiaisons->load() / 100.0f;
     return r;
 }
 

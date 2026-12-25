@@ -269,6 +269,12 @@ void GalerieJeux::majFamilles (int role)
         Famille f { fr ("Tous"), {} };
         for (size_t k = 0; k < noms.size(); ++k)
             f.jeux.push_back ((int) k);
+        if (role == (int) gen::Role::accords && noms.size() > 13)
+        {
+            // 0.21 : « Frappé » (ajouté en fin de liste) se range juste après Plaqué
+            f.jeux.erase (f.jeux.begin() + 13);
+            f.jeux.insert (f.jeux.begin() + 1, 13);
+        }
         familles.push_back (std::move (f));
     }
     roleFamilles = role;
