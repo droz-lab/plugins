@@ -893,6 +893,7 @@ void testInterface2412()
     b.regler ("forme", (float) dds::formeDeTexte ("BBAB"));
     b.plugin->dispositionUI = 3 | (1 << 4) | (1 << 9);
     b.plugin->editionRepliee = true;
+    b.plugin->hauteurBasUI = 260; // 25/12 : hauteur de la fenetre du bas reglee a la souris
     b.plugin->reglerClaveModele (3);
     juce::MemoryBlock mb;
     b.plugin->getStateInformation (mb);
@@ -901,6 +902,7 @@ void testInterface2412()
     verifier (c.plugin->dispositionUI.load() == (3 | (1 << 4) | (1 << 9)) && c.plugin->editionRepliee.load(), "fenetres bas/droite et barre d'edition gardees");
     verifier (std::string (dds::formeTexte (c.plugin->reglages().forme)) == "BBAB", "sequence libre (BBAB) gardee");
     verifier (c.plugin->claveModele() == 3, "clave gardee");
+    verifier (c.plugin->hauteurBasUI.load() == 260, "hauteur de la fenetre du bas gardee");
 }
 
 void testKitVariable()

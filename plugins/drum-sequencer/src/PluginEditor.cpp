@@ -629,6 +629,8 @@ juce::String Grille::getTooltip()
     }
     for (int v = 0; v < nbV; ++v)
     {
+        if (poignee (zone, v).expanded (2, 0).contains (p))
+            return fr ("Glisser la piste sur un autre rôle pour qu'elle le prenne (Pouls, Backbeat, Clave, Réponse, Accompagnement, Libre).");
         if (boutonMuet (zone, v).contains (p))
             return fr ("Couper la piste (rien n'est envoyé en MIDI). Alt + clic ou clic droit : solo (les autres pistes se taisent).");
         if (boutonSolo (zone, v).contains (p))
@@ -668,6 +670,13 @@ juce::String Grille::getTooltip()
 
 void Grille::mouseMove (const juce::MouseEvent& e)
 {
+    {
+        bool surPoignee = false;
+        const auto zone = getLocalBounds().reduced (1);
+        for (int vv = 0; vv < nbV && ! surPoignee; ++vv)
+            surPoignee = poignee (zone, vv).expanded (2, 0).contains (e.getPosition());
+        setMouseCursor (surPoignee ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+    }
     int v = -1, s = -1;
     if (! caseSous (e.getPosition(), v, s))
         v = s = -1;
@@ -686,6 +695,16 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         parent->grabKeyboardFocus();
     geste = Geste::aucun;
     const auto zone = getLocalBounds().reduced (1);
+    if (! e.mods.isPopupMenu())
+        for (int v = 0; v < nbV; ++v)
+            if (poignee (zone, v).expanded (2, 0).contains (e.getPosition()))
+            {
+                pisteRole = v; // 25/12 : glisser la piste sur un autre role
+                cibleRole = roleV[v];
+                sourisRoleY = e.y;
+                repaint();
+                return;
+            }
     for (int k = 0; k < nbGroupes(); ++k)
     {
         if (k < 3 && enTeteGroupe (zone, k).contains (e.getPosition()))
@@ -797,7 +816,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
             {
                 // 25/12 : sur la ligne du groupe (sous le nom), le menu du groupe (renommer, couleur)
                 const auto lp = ligne (zone, pv);
-                if (lp.getHeight() >= 26 && e.x >= lp.getX() + 92 && e.y > lp.getCentreY() + 2)
+                if (lp.getHeight() >= 26 && e.x >= lp.getX() + xNom && e.y > lp.getCentreY() + 2)
                     menuGroupe (groupeV[pv]);
                 else
                     menuSon (pv); // 24/12 (Zomban) : clic droit sur le nom = le son de la piste (donc sa note MIDI)
@@ -931,8 +950,32 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     repaint();
 }
 
+int Grille::roleSousY (juce::Rectangle<int> zone, int y) const
+{
+    // le role de la ligne la plus proche de y
+    int meilleur = 1 << 30, ro = 0;
+    for (int v = 0; v < nbV; ++v)
+    {
+        const auto l = ligne (zone, v);
+        const int d = y < l.getY() ? l.getY() - y : (y > l.getBottom() ? y - l.getBottom() : 0);
+        if (d < meilleur)
+        {
+            meilleur = d;
+            ro = roleV[v];
+        }
+    }
+    return ro;
+}
+
 void Grille::mouseDrag (const juce::MouseEvent& e)
 {
+    if (pisteRole >= 0)
+    {
+        sourisRoleY = e.y;
+        cibleRole = roleSousY (getLocalBounds().reduced (1), e.y);
+        repaint();
+        return;
+    }
     if (selectionEnCours)
     {
         // on suit la souris, meme entre deux cases : la case la plus proche
@@ -1066,6 +1109,20 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
 
 void Grille::mouseUp (const juce::MouseEvent&)
 {
+    if (pisteRole >= 0)
+    {
+        // 25/12 : lachee sur un autre role, la piste le prend (la grille se range a nouveau)
+        const int v = pisteRole;
+        pisteRole = -1;
+        if (cibleRole >= dds::roles::pouls && cibleRole != roleV[v])
+        {
+            processor.reglerRole (v, cibleRole);
+            if (surEdition)
+                surEdition();
+        }
+        repaint();
+        return;
+    }
     if (selectionEnCours)
     {
         selectionEnCours = false;
@@ -1256,7 +1313,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     const auto zone = area.toNearestInt();
     {
         // 25/12 (Zomban) : le role a gauche de ses pistes (nom en capitales et trait de sa couleur sur toute sa hauteur)
-        static const char* nomsBandes[] = { "", "Pouls", "Backbeat", "Clave", "Réponse", "Accomp.", "Libre" };
+        static const char* nomsBandes[] = { "", "Pouls", "Back.", "Clave", "Rép.", "Acc.", "Libre" };
         int row = 0;
         while (row < nbV)
         {
@@ -1266,10 +1323,16 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
                 ++fin;
             const auto l0 = ligne (zone, ordre[row]), l1 = ligne (zone, ordre[fin]);
             const auto col = pal::couleurRole (ro);
+            if (pisteRole >= 0 && ro == cibleRole)
+            {
+                // le role vise par le glisser : sa bande s'allume
+                g.setColour (col.withAlpha (0.14f));
+                g.fillRoundedRectangle (juce::Rectangle<int> (l0.getX() + 2, l0.getY() + 1, largeurNoms - 4, l1.getBottom() - l0.getY() - 2).toFloat(), 4.0f);
+            }
             g.setColour (col);
             g.fillRoundedRectangle ((float) l0.getX() + 6, (float) l0.getY() + 3, 3.0f, (float) (l1.getBottom() - l0.getY() - 6), 1.5f);
             g.setFont (droz::ui::caps (8.5f));
-            g.drawText (droz::ui::upper (fr (nomsBandes[ro])), l0.getX() + 14, l0.getY(), 76, l0.getHeight(), juce::Justification::centredLeft, true);
+            g.drawFittedText (droz::ui::upper (fr (nomsBandes[ro])), l0.getX() + 13, l0.getY(), 32, l0.getHeight(), juce::Justification::centredLeft, 1, 0.75f);
             row = fin + 1;
         }
     }
@@ -1286,7 +1349,17 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.setFont (droz::ui::body (13.0f));
         {
             // 24/12 : un nom long se serre (puis se coupe) avant l'engrenage, au lieu de passer dessous
-            const int x0 = l.getX() + 92, x1 = boutonReglages (zone, v).getX() - 4;
+            const int x0 = l.getX() + xNom, x1 = boutonReglages (zone, v).getX() - 4;
+            {
+                // 25/12 : la poignee (2 x 3 points) pour glisser la piste sur un autre role
+                const auto pg = poignee (zone, v).toFloat();
+                const bool sur = pg.contains (souris.toFloat()) || pisteRole == v;
+                g.setColour (sur ? colours::text : colours::line.brighter (0.25f));
+                for (int i = 0; i < 2; ++i)
+                    for (int j = 0; j < 3; ++j)
+                        g.fillEllipse (pg.getCentreX() - 3.5f + i * 5.0f, pg.getCentreY() - 6.0f + j * 5.0f, 2.2f, 2.2f);
+                g.setColour (muet ? colours::dim : colours::text);
+            }
             // 25/12 (Zomban) : sous le nom, le groupe ou va son son (petites capitales, couleur du groupe) ; ligne basse : un point de couleur ;
             // clic droit sur le nom : son, groupe (nom, couleur)
             const int gr = juce::jlimit (0, droz::kit::maxGroupes - 1, groupeV[v]);
@@ -1537,6 +1610,19 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.fillRoundedRectangle (sel, 3.0f);
         g.setColour (colours::accent);
         g.drawRoundedRectangle (sel, 3.0f, 1.4f);
+    }
+    if (pisteRole >= 0)
+    {
+        // 25/12 : la piste glissee suit la souris, dans la couleur du role vise
+        const auto l = ligne (zone, pisteRole);
+        const auto r = juce::Rectangle<float> ((float) l.getX() + 40.0f, (float) sourisRoleY - 12.0f, (float) largeurNoms - 210.0f, 24.0f);
+        g.setColour (colours::panel.withAlpha (0.95f));
+        g.fillRoundedRectangle (r, 4.0f);
+        g.setColour (pal::couleurRole (juce::jlimit (1, 6, cibleRole)));
+        g.drawRoundedRectangle (r, 4.0f, 1.5f);
+        g.setColour (colours::text);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawFittedText (processor.nomPiste (pisteRole), r.reduced (8.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     }
 }
 
@@ -5965,7 +6051,8 @@ void Contenu::paint (juce::Graphics& g)
         static const char* titres[] = { "JEU · À LA MAIN", "STRUCTURE · PHRASES ET ARC", "INTERACTIONS · RANGS ET LIENS", "COURBES", "", "AVANCÉ", "LIVE · GESTES ET MÉMOIRES" };
         g.setColour (colours::dim);
         g.setFont (droz::ui::caps (9.0f));
-        g.drawText (fr (titres[juce::jlimit (0, nbPagesUI - 1, dispo.bas)]), zoneJeu.getX() + 14, zoneJeu.getY() + 6, 300, 16, juce::Justification::centredLeft);
+        if (! dispo.basReplie)
+            g.drawText (fr (titres[juce::jlimit (0, nbPagesUI - 1, dispo.bas)]), zoneJeu.getX() + 14, zoneJeu.getY() + 6, 300, 16, juce::Justification::centredLeft);
         if (pageVisible (4) || pageVisible (pageLive))
             g.drawText ("BASCULE", bascules[0].getX() - 70, bascules[0].getY(), 70, metrics::row, juce::Justification::centredLeft);
         if (pageVisible (4))

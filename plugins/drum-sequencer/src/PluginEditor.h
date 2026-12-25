@@ -36,13 +36,18 @@ public:
 
     juce::Rectangle<int> ligne (juce::Rectangle<int> zone, int v) const;
     int nbV = dds::nbPistes; // pistes affichees (kit + ajoutees)
-    static constexpr int largeurNoms = 320, hauteurLigne = 31, espaceGroupe = 8;
+    static constexpr int largeurNoms = 286, hauteurLigne = 31, espaceGroupe = 8; // 25/12 : colonne des roles plus etroite (320 avant)
     // 0.22 : lignes rangees par role (Pouls, Backbeat, Clave, Reponse, Accompagnement, Libre)
     int ordre[dds::maxPistes] {}, rangLigne[dds::maxPistes] {}, roleV[dds::maxPistes] {}, groupeLigne[dds::maxPistes] {};
     int groupeV[dds::maxPistes] {}; // 0.28 : groupe de la piste (droz/kit.h)
     uint32_t versionKitVue = 0;
     int nbRoles = 0;
     void rangerParRole();
+    // 25/12 (Zomban) : glisser une piste (sa poignee, a gauche du nom) sur un autre role
+    static constexpr int xNom = 58; // le nom commence ici (92 avant)
+    juce::Rectangle<int> poignee (juce::Rectangle<int> zone, int v) const { const auto l = ligne (zone, v); return { l.getX() + 46, l.getY() + 2, 10, l.getHeight() - 4 }; }
+    int pisteRole = -1, cibleRole = 0, sourisRoleY = 0;
+    int roleSousY (juce::Rectangle<int> zone, int y) const;
 
     int mesureAffichee = 0; // 0..3 dans le cycle
     bool suivre = true, voirVariations = true, voirFills = true;
