@@ -148,7 +148,11 @@ void ecrireGrilles (juce::ValueTree& vg, const std::array<cosmo::Grille, cosmo::
         {
             const auto& a = gr.pas[(size_t) k];
             pas << (int) a.degre << "," << (int) a.alteration << "," << (int) a.qualite << "," << (int) a.ajouts << ","
-                << (int) a.duree << "," << (int) a.tenu << (k + 1 < gr.nb ? ";" : "");
+                << (int) a.duree << "," << (int) a.tenu;
+            if (a.octave != 0)
+                pas << "," << (int) a.octave; // 25/12 : octave de l'accord (absente = 0)
+            if (k + 1 < gr.nb)
+                pas << ";";
         }
         juce::ValueTree v ("G");
         v.setProperty ("i", i, nullptr);
@@ -178,6 +182,7 @@ void lireGrilles (const juce::ValueTree& vgr, int facteur, std::array<cosmo::Gri
             a.ajouts = (uint8_t) juce::jlimit (0, 15, c[3].getIntValue());
             a.duree = (uint16_t) juce::jlimit (1, 64 * cosmo::ticksMesure, c[4].getIntValue() * facteur);
             a.tenu = (uint8_t) (c[5].getIntValue() != 0 ? 1 : 0);
+            a.octave = (int8_t) (c.size() > 6 ? juce::jlimit (-2, 2, c[6].getIntValue()) : 0);
         }
     }
 }

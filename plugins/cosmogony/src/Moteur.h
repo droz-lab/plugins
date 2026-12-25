@@ -495,10 +495,13 @@ public:
         e.mesureImpact = drop == b::PhaseDrop::aucun ? 0.0 : impactPrevu;
         e.positionNoires = position;
         e.tempo = tempo;
-        // Boson : jusqu'a 32 pas, a partir de celui qui joue (en boucle), durees en double-croches.
+        // Boson : la grille depuis son premier pas, avec le vrai pas qui joue, durees en double-croches. 25/12 : avant, elle
+        // partait du pas qui joue (tournee) : la grille publiee changeait a chaque pas et Orbiter, qui la pose sur son cycle,
+        // sautait de degre a chaque mesure. Au-dela de 32 pas seulement : une fenetre qui part du pas qui joue (pasCourant 0).
         const auto& g = grilles[(size_t) grilleActive];
         const int nbPub = std::min<int> (g.nb, b::maxPas);
-        const int depart = std::max (0, pasCourant);
+        const bool fenetre = g.nb > b::maxPas;
+        const int depart = fenetre ? std::max (0, pasCourant) : 0;
         for (int k = 0; k < nbPub; ++k)
         {
             auto a = g.pas[(size_t) ((depart + k) % std::max<int> (1, g.nb))];
@@ -506,7 +509,7 @@ public:
             e.grille[(size_t) k] = a;
         }
         e.nbPas = (uint8_t) nbPub;
-        e.pasCourant = 0;
+        e.pasCourant = (uint8_t) (fenetre ? 0 : std::clamp (pasCourant, 0, std::max (0, nbPub - 1)));
         e.partie = (b::TypePartie) partie.type;
         std::memcpy (e.nomPartie, partie.nom, sizeof (e.nomPartie));
     }
