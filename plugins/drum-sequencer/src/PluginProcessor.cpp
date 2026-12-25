@@ -2903,6 +2903,9 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         const auto& ed = J.x.ed;
         const int noteBase = ed.note[v] > 0 ? ed.note[v] : K.note[v];
         const bool parCC = ed.sortiePitch[v] == 1;
+        // 0.31 : avec une carte de kit (Drum Machine, Addictive Drums), une note decalee jouerait un autre element
+        // (un hat 44 descendu de 6 demi-tons sortait en caisse 38) : la note reste celle de l'element
+        const bool noteFixe = J.carte != (int) dds::Carte::gm;
         const int numCC = ed.ccPitch[v] > 0 ? ed.ccPitch[v] : 102 + (v % 16);
         const int amp = ed.ampPitch[v] > 0 ? ed.ampPitch[v] : 12;
         // courbes de pitch (pCurve du prototype) : sur le cycle joue, pas sur une partie seule
@@ -2921,7 +2924,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             if (parCC)
                 emit (v, on, on + gate, noteBase, vel, hauteur ? numCC : -1, juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (pt * 64.0 / amp + 0.5))), pt, mf);
             else
-                emit (v, on, on + gate, juce::jlimit (0, 127, noteBase + pt - dt), vel, suitTon && tonalEnCC ? numCC : -1,
+                emit (v, on, on + gate, juce::jlimit (0, 127, noteFixe ? noteBase : noteBase + pt - dt), vel, suitTon && tonalEnCC ? numCC : -1,
                       juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (dt * 64.0 / amp + 0.5))), pt, mf);
         }
     }

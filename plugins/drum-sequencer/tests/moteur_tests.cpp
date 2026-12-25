@@ -1006,6 +1006,21 @@ int main()
         const bool hatSuit = nh > 0 && nk > 0;
         verifier (echange && hatSuit, "metiers (kick et snare deplaces)",
                   std::string ("kick deplace ") + (echange ? "oui" : "non") + ", hat sur la piste du kick " + (hatSuit ? "oui" : "non") + " (" + std::to_string (nh) + "/" + std::to_string (nk) + ", place " + std::to_string (dds::kitDe (rh).place[0]) + ")");
+        // 0.31 : en Dubstep, le tom des pistes ajoutees joue la partie ecrite pour le style (Ecritures.h)
+        {
+            dds::Reglages rd = r;
+            for (int i = 0; i < dds::catalogue().nb; ++i)
+                if (std::strcmp (dds::styleDuRang (i).nom, "Dubstep") == 0)
+                    rd.style = i;
+            rd.intensite = 1;
+            dds::Motif da, db;
+            dds::generer (rd, da, db, &ed);
+            bool ecrite = coups (da, 13) > 0;
+            for (int s = 0; s < 16; ++s)
+                if (da.pistes[13].pas[s].on)
+                    ecrite = ecrite && (s == 6 || s == 14);
+            verifier (ecrite, "ecritures par style", std::string ("tom du Dubstep sur ses deux coups : ") + (ecrite ? "oui" : "non"));
+        }
         verifier (vivantes && determ && crashGrille && crash1 && tom && voix && neutre, "metiers",
                   std::string ("pistes 13 a 16 jouees ") + (vivantes ? "oui" : "non") + ", crash sur le 1 " + (crash1 ? "oui" : "non")
                       + ", tom a la place du shaker " + (tom ? "oui" : "non") + ", voix liberee reprise " + (voix ? "oui" : "non")
