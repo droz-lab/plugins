@@ -92,7 +92,7 @@ def main() -> int:
                     description_complete="Exemple : la description entière du plugin.json, montrée en bulle au survol de la carte, même quand elle est trop longue pour la carte.",
                     fiche="Exemple : plugin publié, installé et à jour. La fiche dit en deux phrases ce que fait le plugin et à quel moment il sert.",
                     reglages=["Temps", "Forme", "Profondeur", "Mélange"]),
-             plugin("Droz Exemple Deux", "0.4.0", "", "absent.exe", auteur="Zomban", famille="instrument", collections=["Live"], description="Exemple.",
+             plugin("Droz Exemple Deux", "0.4.0", "", "absent.exe", auteur="Zomban", famille="instrument", collections=["Live"], chantier=True, description="Exemple.",
                     fiche="Exemple : plugin publié, une version plus récente existe. Un clic sur Mettre à jour suffit.",
                     reglages=["Seuil", "Relâchement", "Sortie"]),
              plugin("Droz Exemple Trois", "0.2.0", "", "absent.exe", auteur="YoY", famille="effet audio", collections=["CCB"], description="Exemple : plugin publié, pas encore installé, sans fiche : sa description courte s'affiche."),

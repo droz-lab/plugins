@@ -70,6 +70,8 @@ public:
             qui.add ("par " + plugin.auteur);
         if (plugin.essai)
             qui.add ("essai");
+        else if (plugin.chantier)
+            qui.add ("en chantier");
         g.setColour (ui::colours::dim);
         g.setFont (ui::caps (9.0f));
         g.drawText (ui::upper (qui.joinIntoString ("  -  ")), ligne (12), juce::Justification::centred, true);
@@ -168,6 +170,8 @@ public:
             qui.add ("par " + p.auteur);
         if (! qui.isEmpty())
             morceaux.add (qui.joinIntoString (", "));
+        if (p.chantier)
+            morceaux.add (fr ("En chantier : il peut encore beaucoup changer d'une version à l'autre."));
         return morceaux.joinIntoString ("\n\n");
     }
 
@@ -717,7 +721,7 @@ private:
         for (int section = 0; section < 3; ++section)
             for (const auto& p : etat.plugins)
             {
-                const int rang = ! p.dansCatalogue ? 2 : p.essai ? 1 : 0;
+                const int rang = ! p.dansCatalogue ? 2 : p.chantier ? 1 : 0;
                 if (rang != section || ! montre (p))
                     continue;
                 auto* carte = grille.ajouter (fr (titres[section]));

@@ -694,6 +694,7 @@ def cmd_catalogue(a) -> int:
             "dossier": dossier, "nom": str(m.get("nom")), "auteur": _qui(m), "description": _quoi(m, 200),
             "famille": _famille(m), "collections": _collections(m), "description_complete": _quoi_complet(m),
             **fiche_de(dossier), "version": str(m.get("version")), "build": "", "etat": "publie",
+            "chantier": bool(m.get("chantier")),
             "installeur": lien_installeur(str(m.get("nom"))),
             "page": f"{BLOB}/{rel(dossier)}/{'FICHE.md' if (chemin(dossier) / 'FICHE.md').exists() else 'NOTES.md'}",
         })
