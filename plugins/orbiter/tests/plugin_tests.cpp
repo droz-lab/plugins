@@ -1,4 +1,5 @@
 // Tests du plugin entier : les 8 roles ecrivent une partie, rendu deterministe, etat garde et relu.
+#include "../src/moteur/Styles.h"
 #include "PluginProcessor.h"
 #include <droz/boson.h>
 #include "Base.h"
@@ -78,6 +79,54 @@ int main()
             a->releaseResources();
         }
         verifier (muets == 0, "sub : jamais muet tout un tour (60 graines)");
+    }
+    // 0.19 : les 20 styles ecrivent pour les roles principaux ; swing et basse roulante du style
+    {
+        int vides = 0;
+        bool horsCycle = false;
+        for (int st = 1; st < gen::nbStyles; ++st)
+            for (int r : { 0, 1, 3, 4, 5, 6 })
+            {
+                auto a = std::make_unique<PluginProcessor>();
+                a->prepareToPlay (48000.0, 256);
+                regler (*a, "role", (float) r);
+                regler (*a, "style", (float) st);
+                a->composerMaintenant();
+                auto va = std::make_unique<PluginProcessor::Vue>();
+                a->lireVue (*va);
+                vides += va->table.nb == 0 ? 1 : 0;
+                for (int k = 0; k < va->table.nb; ++k)
+                {
+                    const auto& n = va->table.notes[(size_t) k];
+                    horsCycle = horsCycle || ! std::isfinite (n.debut) || n.debut < 0.0 || n.fin > va->table.cycle + 1.0e-6 || n.fin <= n.debut;
+                }
+                a->releaseResources();
+            }
+        std::printf ("     styles : %d parties vides sur %d\n", vides, (gen::nbStyles - 1) * 6);
+        verifier (vides == 0, "0.19 : chaque style ecrit une partie pour sub, basse, pad, accords, arpege, lead");
+        verifier (! horsCycle, "0.19 : notes dans le cycle, finies, de duree positive, pour tous les styles");
+        verifier (gen::retardSwing (0.6, 0.25) > 0.04 && gen::retardSwing (0.6, 0.5) == 0.0 && gen::retardSwing (0.0, 0.25) == 0.0,
+                  "0.19 : le swing ne retarde que les doubles-croches de contretemps");
+        // Lo-fi hip-hop : des notes jouees en retard sur la grille des doubles-croches (swing)
+        auto a = std::make_unique<PluginProcessor>();
+        a->prepareToPlay (48000.0, 256);
+        regler (*a, "role", 1.0f); // basse en doubles croches
+        regler (*a, "style", (float) gen::Style::lofi);
+        regler (*a, "subdivision", 3.0f);
+        regler (*a, "energie_fixe", 100.0f);
+        a->composerMaintenant();
+        auto va = std::make_unique<PluginProcessor::Vue>();
+        a->lireVue (*va);
+        int decalees = 0;
+        for (int k = 0; k < va->table.nb; ++k)
+        {
+            const double q = std::fmod (va->table.notes[(size_t) k].debut, 0.25);
+            decalees += (q > 0.02 && q < 0.08) ? 1 : 0;
+        }
+        verifier (decalees > 0, "0.19 : lo-fi hip-hop, la basse en doubles croches balance (swing)");
+        a->releaseResources();
+        verifier (std::string (gen::profilStyle (gen::Style::folktronica).profil) == "style-folk" && gen::profilStyle (gen::Style::ambient).palierMax == 2,
+                  "0.19 : les 6 styles d'avant gardent leur carte");
     }
     static const char* noms[] = { "sub", "basse", "drone", "pad", "accords", "arpege", "lead", "contrechant", "acid", "percs", "earcandy", "transitions" };
     static_assert (sizeof (noms) / sizeof (noms[0]) == gen::nbRoles);
@@ -877,10 +926,19 @@ int main()
         };
         const juce::File d (juce::String::fromUTF8 (dossier));
         d.createDirectory();
-        struct Rendu { const char* nom; int role; int jeu; };
+        struct Rendu { const char* nom; int role; int jeu; int style = 0; };
+        using S = gen::Style;
         static const Rendu rendus[] = { { "acid-classique", 8, 1 }, { "acid-minimal", 8, 3 }, { "acid-squelch", 8, 4 },
                                         { "percs-euclide-5-16-pluck", 9, 1 }, { "percs-cellules-bois", 9, 5 },
-                                        { "earcandy-melange", 10, 0 }, { "transitions-fins-de-grille", 11, 2 } };
+                                        { "earcandy-melange", 10, 0 }, { "transitions-fins-de-grille", 11, 2 },
+                                        // 0.19 : la basse dans chaque nouveau style
+                                        { "style-trip-hop-basse", 1, 4, (int) S::tripHop }, { "style-deep-dubstep-basse", 1, 4, (int) S::deepDubstep },
+                                        { "style-electro-basse", 1, 4, (int) S::electro }, { "style-downtempo-basse", 1, 4, (int) S::downtempo },
+                                        { "style-organic-house-basse", 1, 4, (int) S::organicHouse }, { "style-psytrance-basse", 1, 4, (int) S::psytrance },
+                                        { "style-drum-bass-basse", 1, 4, (int) S::drumBass }, { "style-acid-house-basse", 1, 4, (int) S::acidHouse },
+                                        { "style-lofi-basse", 1, 4, (int) S::lofi }, { "style-afro-house-basse", 1, 4, (int) S::afroHouse },
+                                        { "style-uk-bass-basse", 1, 4, (int) S::ukBass }, { "style-riddim-basse", 1, 4, (int) S::riddim },
+                                        { "style-glitch-hop-basse", 1, 4, (int) S::glitchHop }, { "style-future-garage-basse", 1, 4, (int) S::futureGarage } };
         for (const auto& r : rendus)
         {
             Tete tete;
@@ -890,6 +948,7 @@ int main()
             a.setPlayHead (&tete);
             regler (a, "role", (float) r.role);
             regler (a, "jeu", (float) r.jeu);
+            regler (a, "style", (float) r.style);
             regler (a, "ecoute", 1.0f);
             regler (a, "energie_source", 2.0f);
             regler (a, "energie_fixe", 90.0f);

@@ -14,10 +14,10 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.16.0 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
 | **[Derive](plugins/derive/FICHE.md)** | 0.3.0 | YoY | Pad XY geant de glitch | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Derive-Setup.exe) |
 | **[Droz Drum Machine](plugins/drum-machine/FICHE.md)** | 0.4.0 | Zomban | La boite a rythme du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Machine-Setup.exe) |
-| **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.30.0 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
+| **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.31.0 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
 | **[Markov](plugins/markov/FICHE.md)** | 0.1.0 | YoY | Générateur MIDI markovien sur 8 pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Markov-Setup.exe) |
-| **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.18.0 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
+| **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.19.0 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
 | **[Droz Oreille](plugins/oreille/FICHE.md)** | 0.4.0 | Zomban | Ecoute un musicien du live (energie | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Oreille-Setup.exe) |
 | **[Patafill](plugins/patafill/FICHE.md)** | 0.1.0 | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |

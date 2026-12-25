@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "moteur/Styles.h"
 #include "Presets.h"
 
 namespace
@@ -2226,9 +2227,8 @@ void PluginEditor::timerCallback()
                                      : (v.relie ? fr ("Suit Cosmogony") : fr ("Seul (grille de secours)")))
                          + fr ("  ·  énergie ") + juce::String (v.palier + 1) + "/5";
     {
-        static const char* noms[] = { "", "ambient", "dub techno", "tech", "dubstep", "IDM", "folktronica" };
-        if (v.style > 0 && v.style < 7)
-            texte += fr ("  ·  style ") + noms[v.style];
+        if (v.style > 0 && v.style < gen::nbStyles)
+            texte += fr ("  ·  style ") + juce::String::fromUTF8 (gen::profilStyle ((gen::Style) v.style).nom).toLowerCase();
     }
     if (v.arcMesures > 0.0f)
         texte += fr ("  ·  arc ") + juce::String (juce::roundToInt (v.arcPhase * 100.0f)) + " % de " + juce::String (juce::roundToInt (v.arcMesures)) + " mesures";

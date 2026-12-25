@@ -1,4 +1,5 @@
 #include "Compositeur.h"
+#include "Styles.h"
 
 #include "compost/fx.h"
 #include "compost/lignes.h"
@@ -47,20 +48,13 @@ const std::vector<const char*>& motifsAccords()
 
 const char* profilDe (const Demande& d)
 {
-    switch (d.style)
-    {
-        case Style::folktronica: return "style-folk";
-        case Style::dubTechno: return "style-reggae";
-        case Style::suit:
-        {
-            static const char* const ids[12] = { "rock-pop-folk", "style-jazz", "style-blues", "style-latin", "style-folk", "style-soul-funk",
-                                                 "style-classique", "style-electro", "style-hip-hop", "style-reggae", "style-metal", "style-punk" };
-            if (d.styleCosmogony >= 0 && d.styleCosmogony < 12)
-                return ids[d.styleCosmogony];
-            return "style-electro";
-        }
-        case Style::ambient: case Style::tech: case Style::dubstep: case Style::idm: return "style-electro";
-    }
+    if (d.style != Style::suit)
+        if (const char* p = profilStyle (d.style).profil)
+            return p;
+    static const char* const ids[12] = { "rock-pop-folk", "style-jazz", "style-blues", "style-latin", "style-folk", "style-soul-funk",
+                                         "style-classique", "style-electro", "style-hip-hop", "style-reggae", "style-metal", "style-punk" };
+    if (d.styleCosmogony >= 0 && d.styleCosmogony < 12)
+        return ids[d.styleCosmogony];
     return "style-electro";
 }
 

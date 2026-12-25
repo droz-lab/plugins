@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "moteur/Styles.h"
 #include "PluginEditor.h"
 
 #include "Base.h"
@@ -16,17 +17,26 @@ gen::Style styleDuLive (int rangDS) noexcept
     using S = gen::Style;
     static constexpr S table[39] = {
         S::dubstep, S::dubstep, S::dubstep,                         // Trap, Drill UK, Phonk
-        S::folktronica, S::folktronica, S::folktronica,             // Boom bap, Lo-fi, Hip-hop
-        S::ambient, S::folktronica,                                 // Downtempo, Folktronica
-        S::tech, S::tech, S::folktronica, S::idm, S::idm, S::tech,  // House, Deep, Organic, UK garage, UK bass, Dance
+        S::lofi, S::lofi, S::lofi,                                  // Boom bap, Lo-fi, Hip-hop (0.19)
+        S::downtempo, S::folktronica,                               // Downtempo (0.19), Folktronica
+        S::tech, S::tech, S::organicHouse, S::futureGarage, S::ukBass, S::tech, // House, Deep, Organic, UK garage, UK bass, Dance
         S::tech, S::dubTechno, S::tech, S::tech, S::tech,           // Techno, Dub techno, Minimal, Hard techno, Industrial
-        S::tech, S::tech, S::tech, S::dubTechno,                    // Trance, Progressive, Psytrance, Psydub
-        S::dubstep, S::dubstep, S::dubstep, S::dubstep,             // Dubstep, Riddim, Halftime, Mid-tempo
-        S::idm, S::idm, S::idm, S::idm,                             // Drum & bass, Liquid, Jungle, Breakbeat
+        S::tech, S::tech, S::psytrance, S::dubTechno,               // Trance, Progressive, Psytrance, Psydub
+        S::dubstep, S::riddim, S::drumBass, S::ukBass,              // Dubstep, Riddim, Halftime, Mid-tempo
+        S::drumBass, S::drumBass, S::drumBass, S::idm,              // Drum & bass, Liquid, Jungle, Breakbeat
         S::tech, S::tech, S::folktronica,                           // Rock, Metal, Funk
-        S::folktronica, S::folktronica, S::dubstep, S::folktronica, S::dubTechno // Afro house, Amapiano, Dembow, Afrobeat, Reggae
+        S::afroHouse, S::afroHouse, S::dubstep, S::folktronica, S::dubTechno // Afro house, Amapiano, Dembow, Afrobeat, Reggae
     };
     return rangDS >= 0 && rangDS < 39 ? table[rangDS] : S::suit;
+}
+
+/** 0.19 : les noms des styles (menu « Style »), dans l'ordre de gen::Style. */
+juce::StringArray nomsStyles()
+{
+    juce::StringArray n;
+    for (int i = 0; i < gen::nbStyles; ++i)
+        n.add (juce::String::fromUTF8 (gen::profilStyle ((gen::Style) i).nom));
+    return n;
 }
 
 uint64_t fnv (uint64_t h, const void* p, size_t n) noexcept
@@ -481,7 +491,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                         juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 60.0f,
                                                         juce::AudioParameterFloatAttributes().withLabel ("%")));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "style", 1 }, "Style",
-                                                         juce::StringArray { "Suit Cosmogony", "Ambient", "Dub techno", "Tech", "Dubstep", "IDM", "Folktronica" }, 0));
+                                                         nomsStyles(), 0));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "quantif", 1 }, "Quantif",
                                                          listeQuand(), 0)); // la liste commune (droz::gestes::Quand)
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "freeze", 1 }, "Freeze", false));
@@ -1590,6 +1600,9 @@ void PluginProcessor::travailler()
         d.graine = (poly && mutation.load() > 0) ? gen::hacher (graine.load() ^ mutation.load()) : graine.load();
         d.harmonie = harmonie;
         d.reglages = rg;
+        // 0.19 : la basse prend la sous-division du style quand son reglage est « selon le jeu » (psytrance : roulante)
+        if (role == gen::Role::basse && d.reglages.subdivision == 0)
+            d.reglages.subdivision = gen::profilStyle (styleJoue).subdivisionBasse;
         gen::Idee nouvelle;
         {
             const gen::LocaleC localeC;

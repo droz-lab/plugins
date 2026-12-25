@@ -30,8 +30,11 @@ constexpr int busDefaut (Role r) noexcept
 enum class Moteur : int { compost = 0, markov };
 
 /** Styles de depart (ordre du parametre `style`, 0 = suit Cosmogony). */
-enum class Style : int { suit = 0, ambient, dubTechno, tech, dubstep, idm, folktronica };
-constexpr int nbStyles = 7;
+enum class Style : int { suit = 0, ambient, dubTechno, tech, dubstep, idm, folktronica,
+                         // 0.19 (a la fin : l'ordre du parametre « style » ne change pas)
+                         tripHop, deepDubstep, electro, downtempo, organicHouse, psytrance, drumBass, acidHouse,
+                         lofi, afroHouse, ukBass, riddim, glitchHop, futureGarage };
+constexpr int nbStyles = 21;
 
 /** Une note brute (hauteur MIDI absolue), en noires depuis le debut du cycle. hauteur -1 : pas de note, seulement les
     CC (une rafale). ccA, ccB : valeur (0-127) envoyee avec l'attaque sur les CC `cc_a` et `cc_b`, -1 aucune. fixe : la
