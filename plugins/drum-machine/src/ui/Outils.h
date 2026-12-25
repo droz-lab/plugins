@@ -231,7 +231,7 @@ inline void sonVoisin (Contexte& c, int piste, int sens)
 
 //==============================================================================
 /** Petit potard des tuiles : l'arc Droz, le nom dessous, la valeur a la place du nom pendant le geste. */
-class MiniPotard : public juce::Component
+class MiniPotard : public juce::Component, public juce::TooltipClient
 {
 public:
     MiniPotard()
@@ -241,7 +241,12 @@ public:
         slider.onDragEnd = [this] { geste = false; repaint(); };
         slider.onValueChange = [this] { if (geste) repaint(); };
         addAndMakeVisible (slider);
+        setRepaintsOnMouseActivity (true);
     }
+    std::function<void()> onNom; // clic sur le nom
+    void mouseUp (const juce::MouseEvent& e) override { if (onNom && surNom (e.getPosition()) && ! e.mouseWasDraggedSinceMouseDown()) onNom(); }
+    void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (onNom && surNom (e.getPosition()) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
+    juce::String getTooltip() override { return onNom ? fr ("Clic : montrer une autre macro à cette place.") : juce::String(); }
     void decrire (const juce::String& leNom, const juce::String& aide)
     {
         if (leNom == nom && slider.getTooltip() == aide)
@@ -252,7 +257,7 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (geste ? couleurs::text : couleurs::dim);
+        g.setColour (geste || (onNom && isMouseOver() && surNom (getMouseXYRelative())) ? couleurs::text : couleurs::dim);
         g.setFont (droz::ui::body (taillePolice));
         g.drawText (geste ? slider.getTextFromValue (slider.getValue()) : nom, getLocalBounds().removeFromBottom (12), juce::Justification::centred, false);
     }
@@ -265,6 +270,7 @@ public:
     float taillePolice = 10.0f;
 
 private:
+    bool surNom (juce::Point<int> p) const { return p.y >= getHeight() - 13; }
     juce::String nom;
     bool geste = false;
 };

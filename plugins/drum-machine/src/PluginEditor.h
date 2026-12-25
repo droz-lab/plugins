@@ -27,6 +27,7 @@ public:
     ddm::ui::PageBiblio& biblio() { return pageBiblio; }
     bool keyPressed (const juce::KeyPress&) override;
     void montrerElan (bool oui) { pageSon.montrerElan (oui); }
+    void montrerFace (int f) { pageSon.montrerFace (f); }
     /** Ce que fait l'horloge de l'interface, 30 fois par seconde (public pour les captures). */
     void battre();
 
