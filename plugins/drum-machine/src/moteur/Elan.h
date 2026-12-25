@@ -317,7 +317,7 @@ private:
 class Devin
 {
 public:
-    void oublier() noexcept { n = 0; debut = 1.0e18; boucle = 0.0; cran = -1; laPeriode = 0.0; }
+    void oublier() noexcept { n = 0; debut = 1.0e18; boucle = 0.0; cran = -1; laPeriode = 0.0; parcouru = 0.0; finBoucle = 1.0e18; }
     /** Le transport saute. Retour de boucle (un nombre entier de temps en arriere) : le passe glisse avec lui et la
         fonction rend vrai. Autre saut : tout est oublie. */
     bool sauter (double ecart) noexcept
@@ -330,6 +330,8 @@ public:
         for (int i = 0; i < nbMax; ++i)
             dates[(size_t) i] += ecart;
         debut += ecart;
+        parcouru += std::round (-ecart * 2.0) * 0.5; // une boucle courte avance quand meme dans la phrase
+        finBoucle = -1.0; // connue au prochain `depuis`
         boucle = -ecart;
         cran = -1;
         return true;
@@ -342,7 +344,18 @@ public:
         ++n;
     }
     /** Le transport tourne depuis cette date (meme sans coup). */
-    void depuis (double date) noexcept { debut = std::min (debut, date); }
+    void depuis (double date) noexcept
+    {
+        debut = std::min (debut, date);
+        if (finBoucle < 0.0)
+            finBoucle = date + boucle;
+        else if (date > finBoucle + 0.3) // sorti de la boucle : la position du morceau fait foi
+        {
+            parcouru = 0.0;
+            finBoucle = 1.0e18;
+            boucle = std::round (boucle * 2.0) * 0.5;
+        }
+    }
 
     /** Un coup franc attendu dans [de, a[ ? Rien si un autre coup de la piste tombe dans les `libre` noires d'avant. */
     bool attendu (double de, double a, double maintenant, double mesure, double libre, double& date, float& force) noexcept
@@ -368,6 +381,39 @@ public:
             if (const double t = dates[(size_t) i] + p; i != trouve && t > date - libre + 0.02 && t < date - 0.02)
                 return false;
         return true;
+    }
+
+    /** La place d'un coup annonce dans la phrase, de 0 (le premier a meriter un elan) a 1 (le dernier). L'elan part si
+        ce rang ne depasse pas la presence. Fins de phrase d'abord, puis l'entree d'une phrase, puis le reste.
+        Meme endroit du morceau, meme reponse ; d'une phrase a l'autre, l'ordre bouge un peu.
+        `barre` : debut d'une mesure proche (la signature a pu changer en route). */
+    float rang (double date, double maintenant, double mesure, double barre, uint32_t graine) const noexcept
+    {
+        const double cellule = std::floor (maintenant * 4.0) * 0.25; // meme reponse a toute taille de bloc
+        const double tours = cellule >= finBoucle - 0.03 ? 0.0 : parcouru;
+        const double t = date + tours + 0.02 - barre; // un coup un peu en avance compte pour son temps
+        const double plein = std::floor (t / mesure), dedans = t - plein * mesure;
+        const auto m = (int64_t) (std::floor (barre / mesure + 0.1) + plein);
+        const int huit = (int) (((m % 8) + 8) % 8);
+        bool dernier = true; // aucun coup franc attendu plus tard dans la mesure
+        for (int i = 0; i < std::min (n, nbMax); ++i)
+        {
+            // Ce qui n'a pas encore ete joue se lit une periode plus tot
+            const double q = dates[(size_t) i], vu = cellule - 0.5, de = date + 0.05, a = date + mesure - dedans;
+            const bool une = q <= vu && q + laPeriode > de && q + laPeriode < a;
+            const bool deux = q + laPeriode > vu && q + 2.0 * laPeriode > de && q + 2.0 * laPeriode < a;
+            if (forces[(size_t) i] >= 0.45f && (une || deux))
+                dernier = false;
+        }
+        static constexpr float fins[] = { 0.52f, 0.28f, 0.44f, 0.12f, 0.48f, 0.2f, 0.4f, 0.04f };
+        float r = dernier ? fins[huit] : 0.58f + 0.35f * (1.0f - fins[huit]);
+        if (dedans < 0.1 && huit % 4 == 0) // le coup qui ouvre la phrase
+            r = huit == 0 ? 0.06f : 0.16f;
+        droz::Rng h;
+        h.seed ((uint32_t) std::llround ((date + tours) * 4.0) * 2654435761u + graine * 40503u + 11u);
+        h.next();
+        h.next();
+        return std::clamp (r + 0.08f * h.bi(), 0.0f, 1.0f);
     }
 
 private:
@@ -416,7 +462,7 @@ private:
     std::array<double, nbMax> dates {};
     std::array<float, nbMax> forces {};
     int n = 0;
-    double debut = 1.0e18, boucle = 0.0, laPeriode = 0.0;
+    double debut = 1.0e18, boucle = 0.0, laPeriode = 0.0, parcouru = 0.0, finBoucle = 1.0e18;
     int64_t cran = -1;
 };
 } // namespace ddm

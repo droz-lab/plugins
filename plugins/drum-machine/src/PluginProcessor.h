@@ -141,7 +141,7 @@ private:
     void lireParametres() noexcept;
     void lireBoson (double positionNoires, bool joue) noexcept;
     /** Cherche les elans a lancer dans ce bloc, d'apres les mesures deja jouees. */
-    void prevoirElans (double ppq, double noiresParEch, double mesure, int n, bool joue, bool demarre) noexcept;
+    void prevoirElans (double ppq, double noiresParEch, double mesure, double barre, int n, bool joue, bool demarre) noexcept;
     void jouerNote (int note, float force, double position, bool joue) noexcept;
 
     // Kit

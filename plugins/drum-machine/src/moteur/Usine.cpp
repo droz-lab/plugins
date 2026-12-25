@@ -8,7 +8,7 @@ namespace ddm::usine
 namespace
 {
 using M = Machine;
-enum Forme { fRef = 0, fRond, fDeep, f808, fDub, fTech, fHard, fIndus, fPunch, fAcoustique, fCarton, fPsy, fRock, fPeau, fHouse, fRiddim, fGalet, fBulle, fOeuf, fLune };
+enum Forme { fRef = 0, fRond, fDeep, f808, fDub, fTech, fHard, fIndus, fPunch, fAcoustique, fCarton, fPsy, fRock, fPeau, fHouse, fRiddim, fGalet, fBulle, fOeuf, fLune, fGrain, fRepli, fCloche, fRebond, fSouche };
 }
 
 const std::vector<Son>& sons()
@@ -200,6 +200,106 @@ const std::vector<Son>& sons()
         { "t-fut", "Fût", M::tole, 1, { 40, 40, 44, 58, 60, 26 }, "lourd,métal,industriel" },
         { "t-chaine", "Chaîne", M::tole, 2, { 42, 58, 60, 46, 46, 14 }, "texturé,métal,industriel" },
         { "t-rouille", "Rouille", M::tole, 0, { 24, 26, 60, 40, 74, 58 }, "sale,massif,industriel" },
+
+        // 0.3 : 88 sons de plus, regles pour s'ecarter de leurs voisins (test : distance entre empreintes)
+        { "k-soufre", "Soufre", M::kick, 0, { 33, 72, 58, 20, 56, 28 }, "lourd,massif,sombre,deep dubstep", fRepli },
+        { "k-abysse", "Abysse", M::kick, 2, { 40, 47, 80, 13, 82, 20 }, "lourd,doux,sombre,long,deep dubstep", fLune },
+        { "k-gravier", "Gravier", M::kick, 0, { 45, 56, 34, 78, 24, 40 }, "texturé,sale,idm", fGrain },
+        { "k-boue", "Boue", M::kick, 2, { 36, 33, 58, 33, 60, 75 }, "lourd,sale,sombre,trip-hop", fSouche },
+        { "k-ecorce", "Souche", M::kick, 1, { 68, 31, 40, 47, 24, 39 }, "organique,acoustique,bois,folktronica", fSouche },
+        { "k-balle", "Balle", M::kick, 2, { 58, 84, 42, 14, 16, 8 }, "rond,doux,house,funk", fRebond },
+        { "k-gong", "Bourdon", M::kick, 0, { 42, 46, 66, 34, 30, 10 }, "texturé,long,froid,idm", fCloche },
+        { "k-piston", "Piston", M::kick, 0, { 69, 41, 38, 81, 30, 63 }, "claquant,court,techno,industriel", fRepli },
+        { "k-coque", "Coque", M::kick, 2, { 48, 19, 18, 43, 4, 18 }, "court,rond,froid,uk garage", fCloche },
+        { "k-ogre", "Ogre", M::kick, 0, { 38, 82, 50, 52, 44, 84 }, "massif,sale,riddim,hard techno", fRepli },
+        { "k-tapis", "Tapis", M::kick, 1, { 34, 32, 14, 1, 33, 0 }, "doux,acoustique,court,lo-fi", fDub },
+        { "k-fusain", "Fusain", M::kick, 1, { 80, 57, 47, 36, 28, 79 }, "sale,acoustique,jungle,breakbeat", fGrain },
+
+        { "s-orage", "Orage", M::snare, 13, { 34, 70, 60, 40, 60, 40 }, "massif,lourd,sale,dubstep" },
+        { "s-cratere", "Cratère", M::snare, 13, { 22, 84, 40, 16, 44, 56 }, "lourd,massif,sombre,deep dubstep" },
+        { "s-ferraille", "Ferraille", M::snare, 13, { 66, 46, 76, 78, 30, 66 }, "claquant,sale,froid,industriel" },
+        { "s-carton", "Carton", M::snare, 14, { 44, 64, 40, 30, 18, 20 }, "court,doux,lo-fi,hip-hop" },
+        { "s-bouchon", "Bouchon", M::snare, 14, { 77, 61, 57, 52, 22, 0 }, "court,claquant,rond,uk garage" },
+        { "s-bulle", "Bulle", M::snare, 14, { 54, 40, 20, 70, 40, 4 }, "doux,aéré,synthèse,downtempo" },
+        { "s-grele", "Grêle", M::snare, 15, { 76, 21, 60, 85, 40, 28 }, "texturé,claquant,froid,idm" },
+        { "s-pluie", "Averse", M::snare, 15, { 40, 30, 20, 50, 56, 6 }, "texturé,aéré,doux,downtempo" },
+        { "s-foulee", "Foulée", M::snare, 15, { 24, 86, 74, 36, 14, 46 }, "organique,lourd,acoustique,trip-hop" },
+        { "s-maree", "Marée basse", M::snare, 16, { 16, 66, 8, 9, 56, 0 }, "lourd,massif,long,deep dubstep" },
+        { "s-houle", "Houle", M::snare, 16, { 48, 40, 40, 60, 64, 20 }, "aéré,long,dub techno" },
+        { "s-copeau", "Copeau", M::snare, 17, { 74, 39, 62, 51, 34, 33 }, "organique,texturé,bois,folktronica" },
+        { "s-braise", "Braise", M::snare, 17, { 28, 60, 30, 26, 40, 50 }, "sale,texturé,sombre,trip-hop" },
+        { "s-cuivre", "Cuivre", M::snare, 5, { 36, 76, 44, 44, 56, 10 }, "acoustique,long,rock" },
+        { "s-militaire", "Caserne", M::snare, 7, { 67, 68, 54, 46, 22, 12 }, "acoustique,claquant,funk" },
+        { "s-pave", "Pavé", M::snare, 3, { 26, 92, 72, 30, 22, 48 }, "lourd,massif,claquant,hip-hop" },
+        { "s-papier", "Buvard", M::snare, 4, { 38, 64, 13, 28, 15, 9 }, "doux,sombre,organique,lo-fi" },
+        { "s-eclat", "Éclat", M::snare, 8, { 80, 22, 70, 92, 18, 40 }, "claquant,court,froid,trap" },
+
+        { "sf-souffle", "Souffle", M::snareFantome, 0, { 100, 85, 48, 91, 68, 100 }, "lié,doux,aéré" },
+        { "sf-rimclair", "Rim clair", M::snareFantome, 0, { 11, 3, 100, 89, 28, 100 }, "lié,rim,claquant" },
+        { "sf-roulee", "Mi-peau", M::snareFantome, 0, { 22, 56, 22, 15, 14, 100 }, "lié,sombre" },
+
+        { "c-hangar", "Hangar", M::clap, 1, { 76, 70, 70, 86, 34, 30 }, "massif,long,techno" },
+        { "c-nuit", "Nuit", M::clap, 0, { 36, 84, 72, 70, 10, 10 }, "lourd,sombre,doux,deep dubstep" },
+        { "c-snap", "Claquement", M::clap, 2, { 10, 10, 70, 40, 84, 30 }, "claquant,court,trap" },
+        { "c-eventail", "Éventail", M::clap, 0, { 90, 100, 30, 46, 80, 4 }, "aéré,texturé,idm" },
+        { "c-bois", "Tablettes", M::clap, 1, { 8, 20, 90, 10, 24, 44 }, "court,organique,bois" },
+        { "c-poing", "Poing", M::clap, 1, { 83, 24, 88, 18, 37, 95 }, "massif,sale,riddim" },
+
+        { "h-soie2", "Fil d'argent", M::hat, 5, { 91, 43, 80, 6, 93, 0 }, "fin,brillant,aéré,court" },
+        { "h-soieo", "Traîne", M::hat, 5, { 25, 95, 66, 33, 59, 32 }, "fin,aéré,ouvert,long,downtempo" },
+        { "h-brume", "Buée", M::hat, 6, { 10, 54, 0, 100, 35, 70 }, "doux,aéré,sombre,texturé" },
+        { "h-brumeo", "Buée ouvert", M::hat, 6, { 50, 95, 3, 74, 43, 44 }, "doux,aéré,ouvert" },
+        { "h-cristal", "Cristal", M::hat, 7, { 75, 37, 89, 3, 85, 22 }, "froid,brillant,fin,court" },
+        { "h-cristalo", "Cristal ouvert", M::hat, 7, { 25, 88, 81, 14, 51, 22 }, "froid,brillant,ouvert,long" },
+        { "h-feuille", "Feuille", M::hat, 3, { 16, 26, 8, 96, 6, 87 }, "organique,texturé,sombre,folktronica" },
+        { "h-graphite", "Graphite", M::hat, 2, { 62, 10, 68, 34, 39, 12 }, "sombre,fin,court,techno" },
+        { "h-graphiteo", "Graphite ouvert", M::hat, 2, { 26, 80, 41, 65, 60, 22 }, "sombre,ouvert,techno" },
+        { "h-aiguille", "Aiguille", M::hat, 1, { 94, 0, 91, 23, 91, 24 }, "claquant,court,fin,uk garage" },
+        { "h-rouille", "Rouille", M::hat, 0, { 21, 43, 100, 36, 17, 57 }, "sale,sombre,trip-hop" },
+        { "h-cage", "Cage", M::hat, 4, { 58, 19, 100, 8, 18, 54 }, "froid,texturé,industriel,idm" },
+        { "h-poudre", "Poudre", M::hat, 2, { 87, 25, 0, 81, 61, 47 }, "aéré,fin,court,texturé" },
+        { "h-carillon", "Carillon", M::hat, 5, { 15, 66, 86, 16, 41, 45 }, "texturé,froid,brillant,idm" },
+
+        { "g-pluie", "Bâton de pluie", M::grains, 2, { 20, 92, 30, 58, 70, 90 }, "organique,long,aéré,shaker" },
+        { "g-sel", "Sel", M::grains, 1, { 0, 0, 26, 81, 4, 46 }, "fin,court,brillant,shaker" },
+        { "g-gousse", "Gousse", M::grains, 0, { 97, 31, 13, 16, 62, 55 }, "organique,sombre,shaker,folktronica" },
+        { "g-grelots", "Grelots", M::grains, 4, { 66, 64, 10, 80, 50, 70 }, "brillant,organique,tambourin" },
+
+        { "y-nappe", "Nappe", M::cymbale, 1, { 10, 3, 14, 75, 1, 100 }, "doux,aéré,long,sombre,crash" },
+        { "y-splash", "Splash", M::cymbale, 1, { 84, 30, 80, 24, 70, 50 }, "court,brillant,acoustique,crash" },
+        { "y-lame", "Ride froide", M::cymbale, 0, { 72, 34, 76, 29, 44, 16 }, "froid,brillant,ride,idm" },
+        { "y-poubelle", "Couvercle", M::cymbale, 2, { 20, 40, 40, 34, 80, 40 }, "sale,court,industriel,métal" },
+        { "y-temple", "Temple", M::cymbale, 3, { 20, 80, 24, 80, 24, 80 }, "organique,massif,sombre,long,asie" },
+
+        { "p-frame", "Peau tendue", M::peau, 0, { 54, 73, 18, 15, 77, 32 }, "organique,claquant,court,conga" },
+        { "p-grandtaiko", "Taïko géant", M::peau, 1, { 2, 50, 29, 84, 81, 16 }, "lourd,massif,long,asie" },
+        { "p-dunun", "Doundoun", M::peau, 2, { 36, 31, 24, 67, 52, 30 }, "organique,lourd,afrique" },
+        { "p-goutte", "Peau d'eau", M::peau, 5, { 62, 40, 74, 21, 4, 0 }, "organique,texturé,aéré,asie" },
+        { "p-jarre", "Jarre", M::peau, 6, { 20, 71, 73, 44, 11, 2 }, "organique,doux,lourd,afrique" },
+        { "p-voile", "Peau lointaine", M::peau, 7, { 61, 25, 15, 87, 5, 6 }, "organique,doux,long,downtempo" },
+        { "p-tomfuse", "Tom laser", M::peau, 9, { 68, 20, 91, 27, 24, 29 }, "froid,synthèse,trap,tom" },
+        { "p-caisse", "Caisse à thé", M::peau, 11, { 85, 41, 0, 8, 46, 30 }, "organique,bois,court,claquant" },
+
+        { "l-galet", "Galets", M::lame, 0, { 81, 32, 28, 2, 87, 51 }, "organique,claquant,court,bois" },
+        { "l-marimba", "Marimba", M::lame, 1, { 16, 34, 30, 52, 20, 40 }, "organique,doux,bois,afrique" },
+        { "l-bambou2", "Mikado", M::lame, 2, { 70, 14, 89, 8, 78, 79 }, "organique,court,bois,texturé" },
+        { "l-cloche2", "Clocher", M::lame, 3, { 30, 85, 69, 78, 50, 49 }, "lourd,long,métal,sombre" },
+        { "l-bol2", "Petit bol", M::lame, 4, { 74, 90, 60, 84, 14, 70 }, "organique,doux,long,brillant,asie" },
+        { "l-boite", "Boîte à musique", M::lame, 5, { 84, 59, 29, 45, 42, 49 }, "doux,fin,brillant,lo-fi" },
+        { "l-glace", "Glaçon", M::lame, 7, { 94, 62, 70, 13, 66, 83 }, "froid,court,brillant,idm" },
+
+        { "f-criquet", "Criquet", M::fm, 0, { 91, 49, 50, 15, 21, 55 }, "texturé,court,fin,idm" },
+        { "f-mercure", "Mercure", M::fm, 1, { 60, 50, 60, 50, 0, 40 }, "aéré,froid,synthèse,idm" },
+        { "f-morse", "Morse", M::fm, 2, { 83, 29, 50, 32, 79, 6 }, "court,froid,glitch" },
+        { "f-panne", "Panne", M::fm, 3, { 30, 86, 30, 60, 84, 70 }, "sale,long,glitch,industriel" },
+        { "f-bille", "Bille", M::fm, 1, { 17, 21, 14, 3, 0, 0 }, "doux,rond,court,downtempo" },
+        { "f-moteur", "Moteur", M::fm, 3, { 8, 60, 80, 54, 30, 20 }, "lourd,sale,sombre,industriel" },
+        { "f-lucioles", "Lucioles", M::fm, 0, { 74, 16, 40, 40, 40, 100 }, "aéré,texturé,fin,idm" },
+
+        { "t-gouttiere", "Gouttière", M::tole, 1, { 70, 60, 70, 34, 40, 8 }, "métal,texturé,froid,industriel" },
+        { "t-cle", "Trousseau", M::tole, 2, { 76, 80, 40, 24, 70, 6 }, "métal,texturé,court,brillant" },
+        { "t-coffre", "Coffre", M::tole, 1, { 12, 20, 24, 36, 90, 60 }, "lourd,massif,métal,industriel" },
+        { "t-plaque", "Plaque", M::tole, 0, { 80, 90, 80, 60, 40, 10 }, "métal,brillant,long,froid" },
     };
     return t;
 }
@@ -240,6 +340,12 @@ Kick formeKick (int forme) noexcept
         case fLune:  k.etendue = 32; k.typeClick = 1; k.passeBas = 2200; vol (0.5f, 0.88f, -0.05f, 0.25f); k.hauteur.p[1] = { 0.36f, 0.26f, 0.3f }; harmo ({ 0.08f }); break;
         case fBulle: k.etendue = 40; k.typeClick = 1; k.passeBas = 3600; vol (0.4f, 0.8f, 0.0f, 0.3f); k.hauteur.p[1] = { 0.42f, 0.36f, 0.3f }; break;
         case fOeuf:  k.etendue = 15; k.typeClick = 1; k.passeBas = 1900; vol (0.36f, 0.74f, 0.0f, 0.35f); harmo ({ 0.3f, 0.04f }); k.typeDrive = (uint8_t) Drive::lampe; break;
+        // 0.3 : des matieres que les premiers n'avaient pas
+        case fGrain:  k.etendue = 34; k.typeClick = 3; vol (0.3f, 0.7f, 0.0f, 0.45f); harmo ({ 0.05f, 0.12f, 0.0f, 0.08f }); k.typeDrive = (uint8_t) Drive::lampe; break;
+        case fRepli:  k.etendue = 36; k.typeClick = 0; vol (0.45f, 0.8f, 0.0f, 0.4f); harmo ({ 0.1f }); k.typeDrive = (uint8_t) Drive::repli; k.plafondDb = -3.0f; k.passeBas = 5200; break;
+        case fCloche: k.etendue = 20; k.typeClick = 2; vol (0.28f, 0.6f, 0.1f, 0.4f); harmo ({ 0.1f, 0.0f, 0.24f, 0.0f, 0.16f }); break;
+        case fRebond: k.etendue = 30; k.typeClick = 1; vol (0.35f, 0.66f, 0.0f, 0.3f); k.hauteur.p[1] = { 0.5f, 0.6f, -0.3f }; k.passeBas = 4200; break;
+        case fSouche: k.etendue = 12; k.typeClick = 3; vol (0.2f, 0.62f, 0.2f, 0.5f); harmo ({ 0.3f, 0.2f, 0.1f }); k.passeBas = 2600; k.typeDrive = (uint8_t) Drive::lampe; break;
         default: break;
     }
     return k;
@@ -329,6 +435,37 @@ const std::vector<Kit>& kits()
         { "terre", "Terre", "Syncopes", "organique,lourd,hybride,afro house,amapiano", 3,
           { "k-afro", "kf-lie", "s-planche", "sf-lie", "h-aes", "h-aes2", "h-909o", "y-machine", "g-coquilles", "c-mains", "p-conga", "l-cloche", "sf-rimsec", "p-log", "y-voile", "l-clave" },
           { 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0 }, 0.14f, 0.14f, 0.44f, 0.4f },
+        // 0.3 : dix kits batis sur les nouveaux sons
+        { "abysse", "Abysse", "Bass music", "lourd,massif,sombre,long,deep dubstep", 3,
+          { "k-abysse", "kf-sourd", "s-cratere", "sf-roulee", "h-sombre", "h-graphite", "h-graphiteo", "y-sombre", "g-gousse", "c-nuit", "p-grandtaiko", "l-cloche2", "sf-rimgrave", "p-dunun", "y-nappe", "t-coffre" },
+          { -3, -1, 0, 0, 2, 2, 2, 1, 1, 0, 0, -1, 0, 0, 0, 0 }, 0.2f, 0.16f, 0.68f, 0.18f },
+        { "ogre", "Ogre", "Bass music", "massif,sale,claquant,synthèse,dubstep,riddim", 5,
+          { "k-ogre", "kf-lie", "s-orage", "sf-lie", "h-cage", "h-poudre", "h-909o", "y-poubelle", "g-machine", "c-poing", "t-coffre", "f-moteur", "sf-rimclair", "f-panne", "y-crash", "t-plaque" },
+          { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.08f, 0.06f, 0.34f, 0.36f },
+        { "eclat", "Éclat", "Trap / Drill", "claquant,court,froid,trap", 4,
+          { "k-808", "kf-tape", "s-eclat", "sf-lie", "h-aiguille", "h-poudre", "h-808o", "y-machine", "g-sel", "c-snap", "p-tomfuse", "l-boite", "sf-rimclair", "l-bambou2", "y-splash", "f-morse" },
+          { -3, -3, 3, 0, 4, 4, 4, 3, 2, 1, 1, 0, 0, 0, 0, 0 }, 0.09f, 0.08f, 0.34f, 0.44f },
+        { "grenier", "Grenier", "Hip-hop", "doux,sale,acoustique,lo-fi,hip-hop", 2,
+          { "k-tapis", "kf-sourd", "s-carton", "sf-souffle", "h-rouille", "h-lofi", "h-lofio", "y-sombre", "g-gousse", "c-doigts", "p-caisse", "l-boite", "sf-rim", "l-marimba", "y-voile", "g-grelots" },
+          { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.15f, 0.07f, 0.38f, 0.24f },
+        { "maree", "Marée basse", "Downtempo", "lourd,sale,sombre,hybride,trip-hop", 2,
+          { "k-boue", "kf-lie", "s-braise", "sf-roulee", "h-rouille", "h-brume", "h-brumeo", "y-nappe", "g-pluie", "c-nuit", "p-jarre", "l-cloche2", "sf-rimgrave", "p-voile", "y-temple", "f-bille" },
+          { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.22f, 0.14f, 0.56f, 0.22f },
+        { "sousbois", "Sous-bois", "Downtempo", "organique,aéré,texturé,acoustique,folktronica", 2,
+          { "k-ecorce", "kf-lie", "s-copeau", "sf-souffle", "h-feuille", "h-papier2", "h-papiero", "y-sombre", "g-gousse", "c-bois", "p-frame", "l-marimba", "l-os", "l-galet", "y-voile", "g-pluie" },
+          { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.18f, 0.14f, 0.44f, 0.4f },
+        { "pluie", "Averse", "Downtempo", "aéré,fin,texturé,hybride,downtempo,idm", 2,
+          { "k-coque", "kf-sourd", "s-pluie", "sf-souffle", "h-soie2", "h-poudre", "h-soieo", "y-lame", "g-sel", "c-eventail", "p-goutte", "l-bol2", "sf-rim", "l-glace", "y-nappe", "f-lucioles" },
+          { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.24f, 0.24f, 0.62f, 0.48f },
+        { "circuit", "Court-circuit", "Techno", "claquant,froid,texturé,synthèse,idm,glitch", 4,
+          { "k-gravier", "kf-tape", "s-grele", "sf-lie", "h-cristal", "h-cage", "h-cristalo", "y-lame", "g-sel", "c-snap", "f-morse", "f-mercure", "sf-rimclair", "t-cle", "y-splash", "f-criquet" },
+          { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.12f, 0.16f, 0.4f, 0.42f },
+        { "fonderie", "Fonderie", "Techno", "massif,sale,claquant,industriel,hard techno", 5,
+          { "k-soufre", "kf-tape", "s-ferraille", "sf-lie", "h-indus", "h-cage", "h-induso", "y-poubelle", "g-machine", "c-hangar", "t-coffre", "t-gouttiere", "sf-rimsec", "t-cle", "y-crash", "t-plaque" },
+          { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.1f, 0.07f, 0.4f, 0.3f },
+        { "rebond", "Rebond", "House / Garage", "rond,claquant,hybride,uk garage,house", 3,
+          { "k-balle", "kf-lie", "s-bouchon", "sf-lie", "h-aiguille", "h-graphite", "h-givreo", "y-machine", "g-cabasa", "c-sec", "p-frame", "l-galet", "sf-rimclair", "l-bambou2", "y-splash", "f-bille" },
+          { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.12f, 0.12f, 0.38f, 0.42f },
     };
     return t;
 }
@@ -345,17 +482,21 @@ const Kit* trouverKit (const char* id) noexcept
 Elan elanDuKit (const char* kit, int piste) noexcept
 {
     using T = TypeElan;
-    struct Ligne { const char* kit; int piste; T type; uint8_t longueur, coups; float niveauDb, timbre, creuxMs; };
+    struct Ligne { const char* kit; int piste; T type; uint8_t longueur, coups; float niveauDb, timbre, creuxMs, presence; };
     static constexpr Ligne t[] = {
-        { "fumee", 2, T::aspire, 4, 2, -5.0f, 0.4f, 18.0f },   { "cave", 2, T::souffle, 5, 2, -9.0f, 0.25f, 25.0f },
-        { "riddim", 2, T::aspire, 4, 2, -3.0f, 0.75f, 14.0f }, { "riddim", 0, T::montee, 2, 2, -12.0f, 0.2f, 8.0f },
-        { "ressort", 2, T::frappes, 2, 2, -9.0f, 0.45f, 0.0f }, { "bitume", 2, T::frappes, 2, 3, -10.0f, 0.6f, 0.0f },
-        { "bristol", 2, T::aspire, 4, 2, -9.0f, 0.3f, 12.0f }, { "lichen", 10, T::frappes, 2, 2, -8.0f, 0.55f, 0.0f },
-        { "racines", 10, T::frappes, 3, 3, -9.0f, 0.4f, 0.0f }, { "aes", 2, T::aspire, 6, 2, -8.0f, 0.7f, 10.0f },
+        { "fumee", 2, T::aspire, 4, 2, -5.0f, 0.4f, 18.0f, 0.3f },   { "cave", 2, T::souffle, 5, 2, -9.0f, 0.25f, 25.0f, 0.25f },
+        { "riddim", 2, T::aspire, 4, 2, -3.0f, 0.75f, 14.0f, 0.35f }, { "riddim", 0, T::montee, 2, 2, -12.0f, 0.2f, 8.0f, 0.15f },
+        { "ressort", 2, T::frappes, 2, 2, -9.0f, 0.45f, 0.0f, 0.2f }, { "bitume", 2, T::frappes, 2, 3, -10.0f, 0.6f, 0.0f, 0.2f },
+        { "bristol", 2, T::aspire, 4, 2, -9.0f, 0.3f, 12.0f, 0.2f }, { "lichen", 10, T::frappes, 2, 2, -8.0f, 0.55f, 0.0f, 0.3f },
+        { "racines", 10, T::frappes, 3, 3, -9.0f, 0.4f, 0.0f, 0.3f }, { "aes", 2, T::aspire, 6, 2, -8.0f, 0.7f, 10.0f, 0.25f },
+        { "abysse", 2, T::aspire, 5, 2, -5.0f, 0.3f, 22.0f, 0.3f }, { "abysse", 10, T::montee, 4, 2, -11.0f, 0.3f, 15.0f, 0.15f },
+        { "ogre", 2, T::souffle, 4, 2, -6.0f, 0.7f, 14.0f, 0.35f }, { "eclat", 2, T::frappes, 1, 3, -10.0f, 0.65f, 0.0f, 0.2f },
+        { "maree", 2, T::aspire, 5, 2, -8.0f, 0.25f, 18.0f, 0.25f }, { "sousbois", 10, T::frappes, 2, 2, -9.0f, 0.5f, 0.0f, 0.3f },
+        { "circuit", 2, T::montee, 2, 2, -12.0f, 0.7f, 6.0f, 0.2f }, { "fonderie", 2, T::aspire, 4, 2, -5.0f, 0.7f, 12.0f, 0.3f },
     };
     for (const auto& l : t)
         if (kit != nullptr && l.piste == piste && std::strcmp (l.kit, kit) == 0)
-            return { (uint8_t) l.type, l.longueur, l.coups, 255, l.niveauDb, l.timbre, l.creuxMs };
+            return { (uint8_t) l.type, l.longueur, l.coups, 255, l.niveauDb, l.timbre, l.creuxMs, l.presence };
     return {};
 }
 

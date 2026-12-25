@@ -711,7 +711,7 @@ void PluginProcessor::lireBoson (double positionNoires, bool joue) noexcept
         tonique = -1;
 }
 
-void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesure, int n, bool joue, bool demarre) noexcept
+void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesure, double barre, int n, bool joue, bool demarre) noexcept
 {
     nbDeparts = 0;
     if (! joue)
@@ -746,6 +746,8 @@ void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesu
             double date = 0.0;
             float force = 0.0f;
             if (! d.attendu (depuis + l, a + l, depuis, mesure, l, date, force))
+                continue;
+            if (d.rang (date, depuis, mesure, barre, (uint32_t) i) > e.presence)
                 continue;
             const int quand = juce::jlimit (0, juce::jmax (0, n - 1), (int) std::floor ((date - l - ppq) / noiresParEch + 1.0e-4));
             int k = nbDeparts++;
@@ -845,7 +847,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     lireParametres();
 
-    prevoirElans (ppq, noiresParEch, parMesure, n, joue, demarre);
+    prevoirElans (ppq, noiresParEch, parMesure, debutMesure, n, joue, demarre);
 
     // Pas affiches : une case que la tete depasse sans coup s'eteint
     const int np = juce::jlimit (4, maxPas, juce::roundToInt (parMesure * 4.0));

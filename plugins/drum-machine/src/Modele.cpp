@@ -218,6 +218,7 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
         a->setAttribute ("niveau", nombre (p.elan.niveauDb));
         a->setAttribute ("timbre", nombre (p.elan.timbre));
         a->setAttribute ("creux", nombre (p.elan.creuxMs));
+        a->setAttribute ("presence", nombre (p.elan.presence));
     }
     if (p.machine == Machine::kick)
     {
@@ -297,6 +298,7 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
         p.elan.niveauDb = reel (*a, "niveau", -6.0f, -30.0f, 6.0f);
         p.elan.timbre = reel (*a, "timbre", 0.5f, 0.0f, 1.0f);
         p.elan.creuxMs = reel (*a, "creux", 10.0f, 0.0f, 80.0f);
+        p.elan.presence = reel (*a, "presence", 0.25f, 0.0f, 1.0f);
     }
 
     p.kick = Kick {};

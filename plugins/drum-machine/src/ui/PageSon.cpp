@@ -756,7 +756,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
     noteElan.addItem ("Automatique", 1);
     for (int n = 0; n < 128; ++n)
         noteElan.addItem ("Note " + juce::MidiMessage::getMidiNoteName (n, true, true, 3) + " (" + juce::String (n) + ")", n + 2);
-    noteElan.setTooltip (fr ("Automatique : devant chaque coup franc, dès que le motif s'est répété. Ou une note MIDI, pour le placer toi-même."));
+    noteElan.setTooltip (fr ("Automatique : devant les coups francs que choisit Présence, dès que le motif s'est répété. Ou une note MIDI, pour le placer toi-même."));
     noteElan.onChange = [this] {
         const int v = noteElan.getSelectedId() - 2;
         const auto note = (uint8_t) (v < 0 ? 255 : v);
@@ -776,6 +776,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
     deElan ("Niveau", "Niveau de l'élan par rapport au coup", " dB", -30, 6, -6, 1, [] (const Elan& e) { return (double) e.niveauDb; }, [] (Elan& e, double v) { e.niveauDb = (float) v; });
     deElan ("Timbre", "À gauche plus sombre ou plus grave, à droite plus clair ou plus aigu", " %", 0, 100, 50, 0, [] (const Elan& e) { return (double) e.timbre * 100.0; }, [] (Elan& e, double v) { e.timbre = (float) (v * 0.01); });
     deElan ("Creux", "Le silence juste avant le coup : il le fait claquer", " ms", 0, 80, 10, 0, [] (const Elan& e) { return (double) e.creuxMs; }, [] (Elan& e, double v) { e.creuxMs = (float) v; });
+    deElan ("Présence", "À gauche il ne joue qu'en fin de phrase, puis de plus en plus souvent, à droite devant chaque coup", " %", 0, 100, 25, 0, [] (const Elan& e) { return (double) e.presence * 100.0; }, [] (Elan& e, double v) { e.presence = (float) (v * 0.01); });
     deElan ("Coups", "Nombre de petites frappes", "", 1, 6, 2, 0, [] (const Elan& e) { return (double) e.coups; }, [] (Elan& e, double v) { e.coups = (uint8_t) juce::roundToInt (v); });
 
     relier();
@@ -867,7 +868,7 @@ void PageSon::rafraichir()
     faceElan.setButtonText (fr (g) + (actif ? fr (" ·") : juce::String()));
     faceElan.setToggleState (elan, juce::dontSendNotification);
     typeElan.setVisible (elan);
-    infoBas.setTooltip (elan ? fr ("Un son qui monte juste avant le coup et le rend plus massif. La machine l'apprend du motif déjà joué : il part dès la deuxième mesure. Le dé n'y touche pas.")
+    infoBas.setTooltip (elan ? fr ("Un son qui monte juste avant le coup et le rend plus massif. La machine l'apprend du motif déjà joué : il part dès la deuxième mesure. Présence : à gauche il ne marque que les fins de phrase, à droite il joue devant chaque coup. Le dé n'y touche pas.")
                              : k ? fr ("La matière de l'attaque, la saturation et les filtres du kick.") : fr ("Un fichier audio joué avec la synthèse. Il reste sur ton ordinateur : le projet garde son chemin. Le dé le laisse en place."));
     typeElan.setSelectedId (p.elan.type + 1, juce::dontSendNotification);
     longueurElan.setSelectedId (p.elan.longueur + 1, juce::dontSendNotification);
@@ -886,7 +887,7 @@ void PageSon::rafraichir()
         b->setVisible (elan && actif);
     for (size_t i = 0; i < knobsElan.size(); ++i)
     {
-        knobsElan[i]->setVisible (elan && actif && (i < 3 || p.elan.type == (uint8_t) TypeElan::frappes));
+        knobsElan[i]->setVisible (elan && actif && (i != 3 || p.elan.note > 127) && (i < 4 || p.elan.type == (uint8_t) TypeElan::frappes));
         knobsElan[i]->rafraichir();
     }
     for (auto& carte : cartes)
@@ -1007,7 +1008,7 @@ void PageSon::resized()
     longueurElan.setBounds (r.getX() + 14, r.getY() + 68, 190, 24);
     noteElan.setBounds (r.getX() + 14, r.getY() + 98, 190, 24);
     for (size_t i = 0; i < knobsElan.size(); ++i)
-        knobsElan[i]->setBounds (r.getX() + 220 + (int) i * 100, r.getY() + 32, 90, 108);
+        knobsElan[i]->setBounds (r.getX() + 212 + (int) i * 84, r.getY() + 32, 82, 108);
 }
 
 static void dessinerAideElan (juce::Graphics& g, juce::Rectangle<int> r)

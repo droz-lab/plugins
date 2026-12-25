@@ -605,6 +605,107 @@ void testElan()
         f.noter (1.0, 0.2f);
         verifier (! f.attendu (4.9, 5.1, 4.8, 4.0, 0.3, date, force), "un coup fantome n'est pas annonce");
     }
+    // La presence : 32 mesures de snare sur 2 et 4, puis une boucle d'une seule mesure
+    {
+        int joues[3] {}, fins = 0, boucle = 0;
+        Devin d, e;
+        double date = 0.0;
+        float force = 0.0f;
+        d.depuis (0.0);
+        e.depuis (0.0);
+        for (int m = 0; m < 33; ++m)
+            for (double t : { 1.0, 3.0 })
+            {
+                const double q = m * 4.0 + t;
+                if (m > 0 && d.attendu (q - 0.1, q + 0.1, q - 0.5, 4.0, 0.4, date, force))
+                {
+                    const float r = d.rang (date, q - 0.5, 4.0, 0.0, 2);
+                    joues[0] += r <= 0.25f ? 1 : 0;
+                    joues[1] += r <= 0.6f ? 1 : 0;
+                    joues[2] += r <= 1.0f ? 1 : 0;
+                    fins += r <= 0.25f && t > 2.0 && m % 2 == 1 ? 1 : 0;
+                }
+                d.noter (q, 0.9f);
+            }
+        for (int tour = 0; tour < 17; ++tour)
+        {
+            for (double t : { 1.0, 3.0 })
+            {
+                if (tour > 0 && e.attendu (t - 0.1, t + 0.1, t - 0.5, 4.0, 0.4, date, force))
+                    boucle += e.rang (date, t - 0.5, 4.0, 0.0, 2) <= 0.25f ? 1 : 0;
+                e.noter (t, 0.9f);
+            }
+            e.sauter (-4.0);
+            e.depuis (0.0);
+        }
+        verifier (joues[2] == 64 && joues[0] >= 8 && joues[0] <= 18 && joues[1] > joues[0] + 10 && joues[1] < 50 && fins >= joues[0] - 1,
+                  "presence : fins de phrase d'abord, tous a 100 % (" + juce::String (joues[0]) + ", " + juce::String (joues[1]) + ", " + juce::String (joues[2]) + " sur 64)");
+        verifier (boucle >= 3 && boucle <= 10, "presence : une boucle d'une mesure avance dans la phrase (" + juce::String (boucle) + " sur 32)");
+    }
+    // Le transport simule bloc par bloc : quels coups ont droit a l'elan
+    {
+        struct Trajet { double bloc; int tours; double erreur; double mesure2; }; // tours de la mesure 1, puis la suite
+        auto choisis = [] (const Trajet& g, double avance) {
+            Devin d;
+            std::vector<int> r;
+            double ppq = 0.0, attendu = 0.0;
+            int tour = 0;
+            const double fin = 132.0;
+            while (ppq < fin)
+            {
+                double a = ppq + g.bloc;
+                if (tour < g.tours)
+                    a = std::min (a, 4.0);
+                if (std::abs (ppq - attendu) > 0.05)
+                    d.sauter (ppq - attendu);
+                attendu = a;
+                d.depuis (ppq);
+                const double mes = g.mesure2 > 0.0 && ppq >= 16.0 ? g.mesure2 : 4.0, base = mes < 4.0 || mes > 4.0 ? 16.0 : 0.0;
+                const double barre = base + std::floor ((ppq - base) / mes + 1.0e-9) * mes;
+                for (double de = ppq; de < a;)
+                {
+                    const double b = std::min (a, (std::floor (de * 4.0) + 1.0) * 0.25), x = de;
+                    de = b;
+                    double date = 0.0;
+                    float force = 0.0f;
+                    if (d.attendu (x + 1.0, b + 1.0, x, mes, 1.0, date, force) && d.rang (date, x, mes, barre, 0) <= 0.25f && tour >= g.tours)
+                        r.push_back ((int) std::lround (date * 4.0));
+                }
+                // Kick au premier et au dernier temps
+                for (double m = base + std::floor ((ppq - base) / mes) * mes - mes; m < a + mes; m += mes)
+                    for (double q : { m, m + mes - 1.0 - avance })
+                        if (q >= ppq && q < a)
+                            d.noter (q, 0.9f);
+                ppq = a;
+                if (tour < g.tours && a >= 4.0)
+                {
+                    ++tour;
+                    ppq = g.erreur;
+                }
+            }
+            return r;
+        };
+        const auto fin = choisis ({ 0.0007, 0, 0.0, 0.0 }, 0.01);
+        bool pareil = true;
+        for (double b : { 0.0027, 0.021, 0.085, 0.17 })
+            pareil = pareil && choisis ({ b, 0, 0.0, 0.0 }, 0.01) == fin;
+        verifier (pareil && fin.size() >= 8 && fin.size() <= 24, "presence : memes coups choisis a toute taille de bloc, jeu en avance (" + juce::String ((int) fin.size()) + " sur 66)");
+        // Sortie de boucle : on retrouve les choix du morceau joue d'une traite
+        const auto droit = choisis ({ 0.021, 0, 0.0, 0.0 }, 0.0), sorti = choisis ({ 0.021, 3, 0.0, 0.0 }, 0.0), derive = choisis ({ 0.021, 60, 0.02, 0.0 }, 0.0);
+        // (l'erreur de l'hote fait sauter le premier kick de chaque tour : on laisse le motif revenir)
+        auto apres = [] (std::vector<int> v) { v.erase (std::remove_if (v.begin(), v.end(), [] (int q) { return q < 72; }), v.end()); return v; };
+        verifier (apres (droit) == apres (sorti) && apres (droit) == apres (derive), "presence : apres une boucle, les memes endroits que d'une traite");
+        // Signature qui change : les choix tombent sur les bords des mesures de 7/8
+        int hors = 0, vus = 0;
+        for (int q : choisis ({ 0.021, 0, 0.0, 3.5 }, 0.0))
+            if (q > 100)
+            {
+                const double x = std::fmod (q * 0.25 - 16.0, 3.5);
+                hors += x < 0.01 || std::abs (x - 2.5) < 0.01 ? 0 : 1;
+                ++vus;
+            }
+        verifier (hors == 0 && vus >= 4 && vus <= 20, "presence : changement de signature suivi (" + juce::String (vus) + ")");
+    }
     // Dans le plugin : rien avant le deuxieme coup de la premiere mesure, un elan avant celui de la deuxieme
     const int types = (int) TypeElan::nb;
     for (int t = 0; t < types; ++t)
@@ -614,7 +715,7 @@ void testElan()
         for (auto* p : { &a, &b })
         {
             p->chargerKit (kitPar ("aes"));
-            p->modifier ([t] (Modele& m) { m.r.pistes[2].elan = { (uint8_t) t, 4, 3, 255, -3.0f, 0.5f, 10.0f }; });
+            p->modifier ([t] (Modele& m) { m.r.pistes[2].elan = { (uint8_t) t, 4, 3, 255, -3.0f, 0.5f, 10.0f, 1.0f }; });
             regler (*p, "p3_reverb", 0.0f);
             regler (*p, "p3_delai", 0.0f);
         }
@@ -632,6 +733,17 @@ void testElan()
             verifier (avant1 < 1.0e-6f && avant2 > 0.02f && avant2 < crete (x, 5 * demi, 4800) * 1.2f, nom + " : monte avant le coup de la deuxieme mesure (" + juce::String (avant2, 3) + ")");
         verifier (creux < 0.012f, nom + " : silence juste avant le coup (" + juce::String (creux, 4) + ")");
         verifier (ecart < 2.0e-4f, nom + " : meme son a toute taille de bloc (" + juce::String (ecart, 6) + ")");
+        // Le coup lui-meme ne bouge pas : apres l'impact, le meme son que sans elan
+        const auto pc = std::make_unique<PluginProcessor>();
+        pc->chargerKit (kitPar ("aes"));
+        pc->modifier ([] (Modele& m) { m.r.pistes[2].elan.type = 0; });
+        regler (*pc, "p3_reverb", 0.0f);
+        regler (*pc, "p3_delai", 0.0f);
+        const auto sans = rendre (*pc, c, 120.0, 3.2, 48000.0, 1024);
+        float bouge = 0.0f;
+        for (int i = 5 * demi; i < 5 * demi + 9600; ++i)
+            bouge = std::max (bouge, std::abs (y.getSample (0, i) - sans.getSample (0, i)));
+        verifier (bouge < 0.01f, nom + " : le coup reste a sa place (" + juce::String (bouge, 5) + ")");
     }
     // Coups aussi serres que l'elan : il monte entre chaque
     for (int t = 1; t < types; ++t)
@@ -641,7 +753,7 @@ void testElan()
         for (auto* p : { &a, &b })
         {
             p->chargerKit (kitPar ("fumee"));
-            p->modifier ([t] (Modele& m) { m.r.pistes[0].elan = { (uint8_t) t, 6, 5, 255, 0.0f, 0.6f, 5.0f }; });
+            p->modifier ([t] (Modele& m) { m.r.pistes[0].elan = { (uint8_t) t, 6, 5, 255, 0.0f, 0.6f, 5.0f, 1.0f }; });
         }
         std::vector<Coup> c;
         for (int i = 0; i < 12; ++i)

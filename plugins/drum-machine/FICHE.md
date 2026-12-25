@@ -17,7 +17,7 @@ La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le so
 - Entrée : MIDI (une note par piste). Entrée audio latérale facultative « Basse » : affichée derrière le kick, jamais entendue.
 - Note -> piste : la note exacte, sinon le même son, sinon une piste du même groupe. Une batterie GM joue donc toujours.
 - Voix de synthèse par piste (deux par piste, fondu à la redéclenche) : kick, snare, clap, hat, grains, cymbale, peau, lame, FM, tôle. Plus une couche de sample facultative.
-- Avant le coup (présnare, prékick, préperc), facultatif par piste : le son de la piste à l'envers, un souffle qui monte, de petites frappes ou une note qui glisse, de 1/32 à 1/4 avant, puis un court silence. Le plugin l'annonce d'après les mesures déjà jouées (boucle, 1, 2 ou 4 mesures) : il part donc dès la deuxième mesure et rien n'est retardé. Ou une note MIDI choisie le lance.
+- Avant le coup (présnare, prékick, préperc), facultatif par piste : le son de la piste à l'envers, un souffle qui monte, de petites frappes ou une note qui glisse, de 1/32 à 1/4 avant, puis un court silence. Le plugin l'annonce d'après les mesures déjà jouées (boucle, 1, 2 ou 4 mesures) : il part donc dès la deuxième mesure et rien n'est retardé. Il ne joue pas à chaque coup : la Présence (25 % au départ) choisit d'abord les fins de phrase (mesures 8, 4, puis 6 et 2) et le premier temps d'une phrase, puis de plus en plus de coups, jusqu'à tous à 100 %. Le coup lui-même n'est jamais déplacé. Le choix varie d'une phrase à l'autre, toujours pareil au même endroit du morceau. Ou une note MIDI choisie le lance.
 - Kick fantôme et snare fantôme : variantes liées, elles reprennent les réglages de la piste d'origine.
 - Varier (le dé) : tire autre chose pour un son, un groupe ou tout le kit. Un petit écart retouche les macros, un grand écart prend aussi un autre son du même type, d'abord les plus proches. Le niveau est repesé : le kit reste mixé (une piste avec un sample garde le sien). « La queue suit la tonalité » reste comme choisi. Une piste au cadenas (C) ne bouge pas. Ne touchent jamais au dé : notes, groupes, sorties, niveaux, envois, élans, samples.
 - Annuler et rétablir : 50 pas, tout ce qui fait le kit (sons, macros, courbes, élans, mixage). Pas les macros du kit ni muet et solo, qui se jouent.
@@ -76,7 +76,7 @@ Saturations par intégrale (ADAA), carrés corrigés (polyBLEP) : repliement dis
 
 - Chaque kit joue le même groove de deux mesures : rendus dans `/mnt/project-files/boite-a-rythme/rendus-0.3/`. On écoute le poids du kick, la place de la snare, les hats derrière.
 - Mesure de chaque son d'usine : hauteur de la queue, durée utile, centroïde, crête, comparés aux repères de NOTES.md.
-- Tests : tous les sons finis et audibles, retour au silence, même son à toute taille de bloc, note vers piste, variante liée, sorties séparées, état complet. Dé : cadenas respecté, même graine même tirage, niveau tenu, annuler rend l'état exact. Carte : la table livrée correspond aux sons.
+- Tests : élan plus rare quand la Présence baisse, fins de phrase d'abord ; tous les sons finis et audibles, retour au silence, même son à toute taille de bloc, note vers piste, variante liée, sorties séparées, état complet. Dé : cadenas respecté, même graine même tirage, niveau tenu, annuler rend l'état exact. Carte : la table livrée correspond aux sons.
 
 ## Hors perimetre
 
@@ -87,7 +87,8 @@ Moteur de snare de YoY (dès que son plugin est publié). Effets par groupe, mé
 - SUPPOSE : tout sort par défaut dans la sortie principale, un bouton répartit les groupes sur trois bus (kick et snare, hats et cymbales, percussions).
 - SUPPOSE : un décalage de couche négatif retarde les autres couches du kick au lieu d'ajouter de la latence.
 - SUPPOSE : l'élan automatique ne part que devant les coups francs (force 45 % et plus), jamais si un autre coup de la piste tombe pendant sa montée.
-- SUPPOSE : dix pistes des kits d'usine ont déjà un élan, les autres aucun.
+- SUPPOSE : les projets de la 0.2 prennent aussi une Présence de 25 %.
+- SUPPOSE : plusieurs pistes des kits d'usine ont déjà un élan, les autres aucun.
 - SUPPOSE : le dé ne change jamais le type d'un son (une snare reste une snare).
 - SUPPOSE : la carte montre les sons d'usine, pas encore tes propres sons enregistrés.
 - SUPPOSE : cliquer un point de la carte pose le son sur la piste ; annuler le retire.
