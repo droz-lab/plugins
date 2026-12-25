@@ -62,6 +62,7 @@ private:
     void changerCourbe (const std::function<void (Courbe&)>& f);
     double dureeCourbe() const; // ms couverts par la courbe
     double departCourbe() const; // decalage du corps, ms
+    double queueHz() const;      // la hauteur ou le kick se pose, tonalite comprise
     juce::Point<float> placeDe (const Point& q) const;
     int pointSous (juce::Point<float> p) const;
     void trace (juce::Graphics& g, const std::vector<float>& x, double frequence, juce::Colour couleur, float epaisseur, float echelle) const;
@@ -148,6 +149,13 @@ private:
     std::unique_ptr<juce::FileChooser> choix;
     juce::Rectangle<int> rMacros, rSample, rMix, rForme, rFantome;
     int pisteFantome() const;
+    // Les pistes liees a celle-ci (hors page Kick) : l'originale d'abord, puis ses autres variantes
+    std::vector<int> famille() const;
+    std::vector<int> liees;
+    std::array<Onde, 3> ondesLiees;
+    uint64_t lieesVues = 0;
+    juce::Rectangle<int> rLiees;
+    juce::Rectangle<int> ligneLiee (int k) const;
     void changerElan (const std::function<void (Elan&)>& f);
 
 public:
@@ -156,5 +164,7 @@ public:
 
 private:
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override { repaint (rLiees); }
+    void mouseExit (const juce::MouseEvent&) override { repaint (rLiees); }
 };
 } // namespace ddm::ui

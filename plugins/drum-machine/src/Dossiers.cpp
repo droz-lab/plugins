@@ -1,5 +1,7 @@
 #include "Dossiers.h"
 
+#include "Styles.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -83,6 +85,21 @@ void placer (Echantillon& s)
     s.y = w > 0.0f ? y / w : 0.5f;
 }
 
+void lireStyles (Echantillon& s)
+{
+    s.styles = styles::lire (juce::File::createFileWithoutCheckingPath (s.racine).getFileName() + "/" + s.chemin.substring (s.racine.length()).upToLastOccurrenceOf (".", false, false));
+    if (s.styles != 0 || s.famille == Machine::nb)
+        return;
+    float mieux = 1.0e9f;
+    for (const auto& p : timbre::carte())
+        if (const float d = timbre::distance (s.e, p.e); d < mieux)
+            if (const auto st = styles::de (*p.son); st != 0)
+            {
+                mieux = d;
+                s.styles = st;
+            }
+}
+
 /** Change quand la carte d'usine change : les places gardees sont alors refaites. */
 int signatureCarte()
 {
@@ -130,6 +147,7 @@ bool Dossiers::lireListe()
     dateListe = date;
     racines.clear();
     caches.clear();
+    aimes.clear();
     if (x != nullptr)
     {
         for (const auto* e : x->getChildWithTagNameIterator ("DOSSIER"))
@@ -137,6 +155,8 @@ bool Dossiers::lireListe()
                 racines.push_back (c);
         for (const auto* e : x->getChildWithTagNameIterator ("CACHE"))
             caches.insert (e->getStringAttribute ("cle"));
+        for (const auto* e : x->getChildWithTagNameIterator ("FAVORI"))
+            aimes.insert (e->getStringAttribute ("cle"));
     }
     return true;
 }
@@ -162,6 +182,8 @@ void Dossiers::ecrireListe()
         x.createNewChildElement ("DOSSIER")->setAttribute ("chemin", r);
     for (const auto& c : caches)
         x.createNewChildElement ("CACHE")->setAttribute ("cle", c);
+    for (const auto& c : aimes)
+        x.createNewChildElement ("FAVORI")->setAttribute ("cle", c);
     const auto f = dossierDonnees().getChildFile ("dossiers.xml");
     f.getParentDirectory().createDirectory();
     x.writeTo (f); // par un fichier temporaire : jamais a moitie ecrit
@@ -235,6 +257,30 @@ bool Dossiers::visible (const juce::String& cle) const
 {
     const juce::ScopedLock l (verrou);
     return caches.count (cle) == 0;
+}
+
+std::set<juce::String> Dossiers::favoris() const
+{
+    const juce::ScopedLock l (verrou);
+    return aimes;
+}
+
+bool Dossiers::favori (const juce::String& cle) const
+{
+    const juce::ScopedLock l (verrou);
+    return aimes.count (cle) != 0;
+}
+
+void Dossiers::aimer (const juce::String& cle, bool oui)
+{
+    ouvrir(); // sinon la premiere ecriture partirait d'une liste vide
+    changer ([&] {
+        if (oui)
+            aimes.insert (cle);
+        else
+            aimes.erase (cle);
+    });
+    ++version;
 }
 
 Dossiers::Filtre Dossiers::filtre() const
@@ -395,6 +441,7 @@ EchantillonPtr Dossiers::analyser (const juce::File& f, const juce::String& raci
     }
     s->famille = dit != Machine::nb ? dit : familleALOreille (s->e, percussion);
     placer (*s);
+    lireStyles (*s);
     return s;
 }
 
@@ -432,6 +479,7 @@ std::map<juce::String, EchantillonPtr> Dossiers::lireIndex() const
             v = std::min<uint8_t> (v, 63);
         if (! memeCarte || ! std::isfinite (s->x) || ! std::isfinite (s->y))
             placer (*s);
+        lireStyles (*s);
         r[s->chemin] = s;
     }
     return r;

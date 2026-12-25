@@ -24,6 +24,7 @@ public:
     void toutesFamilles() { pageBiblio.toutesFamilles(); }
     void ouvrirDossier (const juce::String& racine) { pageBiblio.ouvrirDossier (racine); }
     void montrerCarte (bool oui) { pageBiblio.montrerCarte (oui); }
+    ddm::ui::PageBiblio& biblio() { return pageBiblio; }
     bool keyPressed (const juce::KeyPress&) override;
     void montrerElan (bool oui) { pageSon.montrerElan (oui); }
     /** Ce que fait l'horloge de l'interface, 30 fois par seconde (public pour les captures). */

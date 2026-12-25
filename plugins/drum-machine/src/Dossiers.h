@@ -18,7 +18,7 @@
 namespace ddm
 {
 /** Un fichier analyse. Jamais modifie apres sa creation. */
-struct Echantillon
+struct Echantillon : std::enable_shared_from_this<Echantillon>
 {
     juce::String chemin, nom, racine, sous; // sous : premier sous-dossier dans la racine, "" = pose a la racine
     Machine famille = Machine::nb;          // nb = laisse de cote (boucle, trop long)
@@ -28,6 +28,7 @@ struct Echantillon
     std::array<int8_t, 96> onde {};         // creux et crete de 48 colonnes, -127 a 127
     float x = 0.0f, y = 0.0f;               // place voulue, avant d'ecarter les points qui se couvrent
     juce::String cle;                       // cleSous (racine, sous), pour les filtres
+    uint32_t styles = 0;                    // lus dans les noms, sinon ceux du son d'usine le plus proche
     std::string pli;                        // nom et dossiers sans accents ni majuscules, pour la recherche
     void finir()
     {
@@ -83,6 +84,11 @@ public:
     /** Cette cle seule : tout le reste se cache. "" : tout revient. */
     void seulement (const juce::String& cle);
 
+    /** Favoris (cles : Passage::cle), gardes sur cet ordinateur. Les presets portent leurs etoiles eux-memes. */
+    std::set<juce::String> favoris() const;
+    bool favori (const juce::String& cle) const;
+    void aimer (const juce::String& cle, bool oui);
+
     static bool lisible (const juce::File& f) { return f.hasFileExtension ("wav;aif;aiff;flac;ogg;mp3"); }
     static constexpr const char* motifs = "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
     static constexpr int nbMax = 30000;
@@ -107,7 +113,7 @@ private:
 
     mutable juce::CriticalSection verrou;
     std::vector<juce::String> racines;
-    std::set<juce::String> caches;
+    std::set<juce::String> caches, aimes;
     juce::Time dateListe;
     std::shared_ptr<const Liste> publiee = std::make_shared<Liste>();
     std::atomic<bool> demande { false }, plein { false };

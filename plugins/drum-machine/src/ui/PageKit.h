@@ -1,4 +1,4 @@
-// Page Kit : la facade facon 808. Seize tuiles rangees par groupe, et les macros du kit.
+// Page Kit : la facade facon 808. Huit pistes principales en haut, les secondaires dessous, et les macros du kit.
 #pragma once
 
 #include "Outils.h"
@@ -55,7 +55,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
-    struct Place { int piste; juce::Rectangle<int> r; }; // piste -1 = la case libre
+    struct Place { int piste; juce::Rectangle<int> r; bool ajout; }; // dans l'ordre des cases ; piste -1 = libre
     struct Bandeau { int groupe; juce::Rectangle<int> r; bool suite; };
     void placer();
     juce::Rectangle<int> caseN (int n) const;
@@ -64,12 +64,12 @@ private:
     void varierGroupe (int groupe);
     void mouseMove (const juce::MouseEvent&) override { repaint (0, 0, getWidth(), 22); repaint (0, 272, getWidth(), 22); }
     void mouseExit (const juce::MouseEvent& e) override { mouseMove (e); }
-    void menuAjout();
+    void menuAjout (int laCase);
 
     std::array<std::unique_ptr<Tuile>, nbPistes> tuiles;
     std::vector<Place> places;
     std::vector<Bandeau> bandeaux;
-    int glissee = -1, cible = -1;
+    int glissee = -1, cible = -1; // piste tenue, case visee
     int tour = 0;
 
     struct Macro { const char* id; const char* nom; const char* aide; };

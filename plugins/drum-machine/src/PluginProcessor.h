@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Dossiers.h"
+#include "Chargeur.h"
+#include "Fil.h"
 #include "Modele.h"
 #include "moteur/Moteur.h"
 
@@ -64,11 +65,19 @@ public:
     void chargerKit (const ddm::usine::Kit& k);
     /** Charge un son d'usine sur une piste ; une piste vide prend le son et le groupe donnes. */
     void chargerSon (int piste, const ddm::usine::Son& s);
-    void ajouterPiste (int piste, droz::kit::Son son, int groupe, const ddm::usine::Son& s);
+    void ajouterPiste (int piste, droz::kit::Son son, int groupe, const ddm::usine::Son& s, int laCase = -1); // laCase : ou la montrer sur la page Kit, -1 = au mieux
     void retirerPiste (int piste);
     bool chargerSample (int piste, const juce::File& f);
     /** Un sample de la bibliotheque prend la piste, seul. Faux : le fichier a disparu ou ne se lit plus. */
-    bool chargerEchantillon (int piste, const ddm::Echantillon& s);
+    bool chargerEchantillon (int piste, const ddm::Echantillon& s) { return chargerEchantillon (piste, ddm::preparerSample (ddm::Chargeur::choix (s))); }
+    /** Le meme, deja lu et pese (ddm::Chargeur) : immediat. */
+    bool chargerEchantillon (int piste, const ddm::SamplePret& s);
+    /** Pour essayer un son puis rendre la piste comme elle etait. */
+    struct Avant { ddm::Modele kit; int piste = -1; ddm::Macros macros {}; };
+    Avant garder (int piste) const { return { modele(), piste, macros (piste) }; }
+    void rendre (const Avant& a);
+    /** Les derniers sons essayes : temporaire, jamais dans le projet. */
+    ddm::Fil fil;
     /** Les dossiers de samples, communs a toutes les Drum Machine ouvertes. */
     juce::SharedResourcePointer<ddm::Dossiers> dossiers;
     /** 0 : tout dans la principale. 1 : trois bus (kick et snare, hats et cymbales, le reste). */
@@ -142,6 +151,7 @@ private:
     void pousser();       // verrou deja pris : envoie le kit a l'audio
     void publierKit();
     void poserParams (int piste, const ddm::Macros& m, float niveauDb, float delai, float reverb);
+    void poserMacros (int piste, const ddm::Macros& m);
     void poser (const char* identifiant, float valeur);
     void lireParametres() noexcept;
     void lireBoson (double positionNoires, bool joue) noexcept;

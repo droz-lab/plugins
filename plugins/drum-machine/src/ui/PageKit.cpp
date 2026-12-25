@@ -1,5 +1,7 @@
 #include "PageKit.h"
 
+#include <set>
+
 namespace ddm::ui
 {
 void menuPiste (Contexte& c, int piste, juce::Component* cible)
@@ -30,6 +32,8 @@ void menuPiste (Contexte& c, int piste, juce::Component* cible)
     menu.addItem (2, fr ("Choisir un son…"));
     menu.addItem (4, fr ("Sons proches…"));
     menu.addItem (5, "Varier ce son", ! c.m.extra[(size_t) piste].cadenas);
+    const auto cle = c.cleDuSon (piste);
+    menu.addItem (7, "Favori", cle.isNotEmpty(), c.p.dossiers->favori (cle));
     menu.addItem (6, fr ("Cadenas (le dé n'y touche pas)"), true, c.m.extra[(size_t) piste].cadenas);
     menu.addSeparator();
     menu.addSubMenu ("Groupe", groupes);
@@ -49,6 +53,7 @@ void menuPiste (Contexte& c, int piste, juce::Component* cible)
         else if (r == 3) c.p.retirerPiste (piste);
         else if (r == 4) c.sonsProches (piste);
         else if (r == 5) c.varier (piste);
+        else if (r == 7) c.aimer (c.cleDuSon (piste));
         else if (r == 6) c.p.cadenas (piste, ! c.p.modele().extra[(size_t) piste].cadenas);
         else if (r >= 600) change ([r] (Piste& q, Modele&) { q.coupePar = (int8_t) (r - 601); });
         else if (r >= 500) change ([r] (Piste& q, Modele&) { q.sortie = (uint8_t) (r - 500); });
@@ -96,7 +101,7 @@ Tuile::Tuile (Contexte& contexte, int numero) : piste (numero), c (contexte)
     niveau.setDoubleClickReturnValue (true, 0.0);
     lienMuet = std::make_unique<AttacheBouton> (etat, PluginProcessor::id (piste, "coupe"), muet);
     lienSolo = std::make_unique<AttacheBouton> (etat, PluginProcessor::id (piste, "solo"), solo);
-    setTooltip (fr ("Clic sur l'onde : écouter. Double-clic : page Son. Glisser le nom sur un autre groupe pour ranger la piste. Clic droit : note, sortie, groupe."));
+    setTooltip (fr ("Clic sur l'onde : écouter. Double-clic : page Son. Glisser le nom sur une autre case : échanger leurs places. Clic droit : note, sortie, groupe."));
 }
 
 void Tuile::rafraichir()
@@ -260,13 +265,18 @@ PageKit::PageKit (Contexte& contexte) : Page (contexte)
         t->onGlisse = [this] (int p, juce::Point<int> ou, bool lache) {
             glissee = p;
             cible = -1;
-            for (const auto& q : places)
-                if (q.piste >= 0 && q.r.expanded (4, 26).contains (ou))
-                    cible = c.m.r.pistes[(size_t) q.piste].groupe;
+            int depart = -1;
+            for (size_t k = 0; k < places.size(); ++k)
+            {
+                if (places[k].piste == p)
+                    depart = (int) k;
+                else if (places[k].r.expanded (3, 14).contains (ou))
+                    cible = (int) k;
+            }
             if (lache)
             {
-                if (cible >= 0 && cible != c.m.r.pistes[(size_t) p].groupe)
-                    c.p.modifier ([p, g = cible] (Modele& m) { m.r.pistes[(size_t) p].groupe = (uint8_t) g; });
+                if (cible >= 0 && depart >= 0)
+                    c.p.modifier ([depart, k = cible] (Modele& m) { m.echangerCases (depart, k); });
                 glissee = cible = -1;
             }
             repaint();
@@ -304,25 +314,36 @@ void PageKit::placer()
 {
     places.clear();
     bandeaux.clear();
-    int n = 0, avant = -1;
     for (auto& t : tuiles)
         t->setVisible (false);
-    for (int i : c.ordre())
+    const auto cases = c.m.cases();
+    const auto groupeDe = [&] (int k) { return cases[(size_t) k] >= 0 ? (int) c.m.r.pistes[(size_t) cases[(size_t) k]].groupe : -1; };
+    // La case ou proposer un son de plus : une colonne libre, sinon sous une principale
+    const auto libre = std::find (cases.begin(), cases.end(), -1);
+    std::set<int> vus;
+    int avant = -1;
+    for (int k = 0; k < nbPistes; ++k)
     {
-        const auto r = caseN (n);
-        const int g = c.m.r.pistes[(size_t) i].groupe;
-        if (g != avant || n % 8 == 0)
-            bandeaux.push_back ({ g, r.withY (r.getY() - 22).withHeight (22), g == avant });
-        else
-            bandeaux.back().r.setRight (r.getRight());
-        avant = g;
-        places.push_back ({ i, r });
+        const auto r = caseN (k);
+        const int i = cases[(size_t) k], g = groupeDe (k);
+        places.push_back ({ i, r, i < 0 && k == (int) (libre - cases.begin()) });
+        // En bas, le groupe ne s'ecrit que s'il change par rapport a la piste du dessus
+        const bool dit = g >= 0 && (k < 8 || g != groupeDe (k - 8));
+        if (! dit || k == 8)
+            avant = -1;
+        if (dit)
+        {
+            if (g != avant)
+                bandeaux.push_back ({ g, r.withY (r.getY() - 22).withHeight (22), ! vus.insert (g).second });
+            else
+                bandeaux.back().r.setRight (r.getRight());
+            avant = g;
+        }
+        if (i < 0)
+            continue;
         tuiles[(size_t) i]->setBounds (r);
         tuiles[(size_t) i]->setVisible (true);
-        ++n;
     }
-    if (n < nbPistes)
-        places.push_back ({ -1, caseN (n) });
     const int y = 22 + 2 * 272 + 2, x0 = 118, l = (getWidth() - x0 - 8) / 10;
     for (size_t i = 0; i < knobs.size(); ++i)
         knobs[i]->setBounds (x0 + (int) i * l, y + 8, l, 100);
@@ -367,8 +388,16 @@ void PageKit::paint (juce::Graphics& g)
             droz::ui::dessinerDe (g, d.toFloat().withSizeKeepingCentre (13.0f, 13.0f), d.contains (getMouseXYRelative()) ? couleurs::accent : couleurs::dim);
         }
     }
+    // Une secondaire du meme groupe : un trait la relie a celle du dessus
+    for (size_t k = 8; k < places.size(); ++k)
+        if (places[k].piste >= 0 && places[k - 8].piste >= 0 && c.m.r.pistes[(size_t) places[k].piste].groupe == c.m.r.pistes[(size_t) places[k - 8].piste].groupe)
+        {
+            const auto r = places[k].r;
+            g.setColour (couleurGroupe (c.m.r, c.m.r.pistes[(size_t) places[k].piste].groupe));
+            g.fillRect (r.getX() + 16, places[k - 8].r.getBottom(), 2, r.getY() - places[k - 8].r.getBottom());
+        }
     for (const auto& q : places)
-        if (q.piste < 0)
+        if (q.ajout)
         {
             g.setColour (couleurs::line);
             g.drawRoundedRectangle (q.r.toFloat().reduced (0.5f), droz::ui::metrics::corner, 1.0f);
@@ -393,12 +422,11 @@ void PageKit::paintOverChildren (juce::Graphics& g)
 {
     if (glissee < 0)
         return;
-    for (const auto& q : places)
-        if (q.piste >= 0 && cible >= 0 && c.m.r.pistes[(size_t) q.piste].groupe == cible)
-        {
-            g.setColour (couleurs::accent);
-            g.drawRoundedRectangle (q.r.toFloat().reduced (1.0f), droz::ui::metrics::corner, 2.0f);
-        }
+    if (cible >= 0 && cible < (int) places.size())
+    {
+        g.setColour (couleurs::accent);
+        g.drawRoundedRectangle (places[(size_t) cible].r.toFloat().reduced (1.0f), droz::ui::metrics::corner, 2.0f);
+    }
 }
 
 void PageKit::mouseUp (const juce::MouseEvent& e)
@@ -409,8 +437,9 @@ void PageKit::mouseUp (const juce::MouseEvent& e)
     for (const auto& b : bandeaux)
         if (b.r.contains (e.getPosition()))
             return menuGroupe (b.groupe);
-    if (! places.empty() && places.back().piste < 0 && places.back().r.contains (e.getPosition()))
-        menuAjout();
+    for (size_t k = 0; k < places.size(); ++k)
+        if (places[k].piste < 0 && places[k].r.contains (e.getPosition()))
+            return menuAjout ((int) k);
 }
 
 void PageKit::menuGroupe (int groupe)
@@ -485,7 +514,7 @@ void PageKit::menuGroupe (int groupe)
     });
 }
 
-void PageKit::menuAjout()
+void PageKit::menuAjout (int laCase)
 {
     int libre = -1;
     for (int i = nbPistes - 1; i >= 0; --i)
@@ -506,11 +535,11 @@ void PageKit::menuAjout()
     for (int i = 0; i < (int) std::size (t); ++i)
         m.addItem (i + 1, fr (t[i].nom));
     m.setLookAndFeel (&getLookAndFeel());
-    m.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [this, libre, garde = juce::Component::SafePointer<PageKit> (this)] (int r) {
+    m.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [this, libre, laCase, garde = juce::Component::SafePointer<PageKit> (this)] (int r) {
         if (garde == nullptr || r == 0)
             return;
         const auto& a = t[r - 1];
-        c.p.ajouterPiste (libre, a.son, droz::kit::groupeParDefaut (a.son), *usine::trouverSon (a.depart));
+        c.p.ajouterPiste (libre, a.son, droz::kit::groupeParDefaut (a.son), *usine::trouverSon (a.depart), laCase);
         c.choisir (libre);
         c.p.ecouter (libre);
     });

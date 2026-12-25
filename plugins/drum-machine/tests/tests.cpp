@@ -393,6 +393,257 @@ void testDossiers()
     tmp.deleteRecursively();
 }
 
+/** Laisse le chargeur finir, comme le ferait l'horloge de l'interface. */
+bool attendreSample (PluginEditor& e)
+{
+    for (int i = 0; i < 500 && e.biblio().attend(); ++i)
+    {
+        juce::Thread::sleep (5);
+        e.battre();
+    }
+    e.battre();
+    return ! e.biblio().attend();
+}
+
+/** La page Kit : huit principales, chaque secondaire sous la sienne, et le rangement a la main. */
+void testCases()
+{
+    int pleins = 0, fantomes = 0, seules = 0;
+    for (const auto& k : usine::kits())
+    {
+        Modele m;
+        m.r = preparerKit (k).r;
+        const auto c = m.cases();
+        std::set<int> vues (c.begin(), c.end());
+        vues.erase (-1);
+        pleins += (int) vues.size() == m.nbActives() ? 1 : 0;
+        for (int i = 0; i < 8; ++i)
+        {
+            const int haut = c[(size_t) i], bas = c[(size_t) i + 8];
+            seules += haut < 0 && bas >= 0 ? 1 : 0;
+            if (bas >= 0 && m.r.pistes[(size_t) bas].machine == Machine::kickFantome)
+                fantomes += m.r.pistes[(size_t) haut].machine == Machine::kick ? 1 : 0;
+        }
+    }
+    const int n = (int) usine::kits().size();
+    verifier (pleins == n && seules == 0, "cases : toutes les pistes ont leur case, aucune secondaire sans principale");
+    verifier (fantomes == n, "cases : le kick fantome est sous le kick (" + juce::String (fantomes) + " kits sur " + juce::String (n) + ")");
+
+    auto p = std::make_unique<PluginProcessor>();
+    auto c = p->modele().cases();
+    verifier (c[0] == 0 && c[8] == 1 && c[1] == 2 && c[9] == 3, "cases : kick, snare, et leurs fantomes dessous");
+    p->modifier ([] (Modele& m) { m.echangerCases (0, 7); });
+    const auto d = p->modele().cases();
+    verifier (d[7] == c[0] && d[0] == c[7] && d[8] == c[8] && d[3] == c[3], "cases : deux pistes echangent leurs places, les autres restent");
+    p->chargerSon (0, *usine::trouverSon ("k-house"));
+    juce::MemoryBlock etat;
+    p->getStateInformation (etat);
+    auto q = std::make_unique<PluginProcessor>();
+    q->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (q->modele().cases() == d, "cases : le rangement survit au changement de son et au rechargement");
+    q->retirerPiste (1);
+    auto r = q->modele().cases();
+    verifier (r[8] == -1 && r[7] == d[7], "cases : une piste retiree laisse sa case");
+    q->ajouterPiste (1, droz::kit::Son::cloche, 4, *usine::trouverSon ("l-cloche"));
+    verifier (q->modele().cases()[8] == 1, "cases : une piste ajoutee prend la case libre");
+    q->chargerKit (usine::kits()[3]);
+    verifier (q->modele().cases()[0] == 0, "cases : un autre kit se range tout seul");
+    for (int i = 5; i < nbPistes; ++i)
+        q->retirerPiste (i);
+    r = q->modele().cases();
+    verifier (r[0] == 0 && r[8] == 1 && std::count (r.begin(), r.end(), -1) == nbPistes - 5, "cases : un petit kit laisse des cases vides");
+}
+
+void testStyles()
+{
+    const auto bass = styles::duNom ("Bass music"), techno = styles::duNom ("Techno"), house = styles::duNom ("House / Garage");
+    verifier (bass != 0 && techno != 0 && house != 0 && styles::noms().size() <= 32, "styles : la liste vient des kits");
+    verifier (styles::lire ("Drum & Bass/Kicks/DnB_Kick 01") == bass && styles::lire ("Tech House Pack") == house && styles::lire ("Trapdoor Metal Hit") == 0, "styles : lus dans les noms, mots entiers seulement");
+    int sans = 0;
+    for (const auto& s : usine::sons())
+        sans += styles::de (s) == 0 ? 1 : 0;
+    verifier (sans < 25, "styles : presque tous les sons d'usine en ont un (" + juce::String (sans) + " sans)");
+    verifier ((styles::de (*usine::trouverSon ("k-deep")) & bass) != 0, "styles : le kick deep est dans la bass music");
+}
+
+void testFil()
+{
+    Fil f;
+    const auto& s = usine::sons();
+    for (size_t i = 0; i < 100; ++i)
+    {
+        f.noter (Passage::de (s[i]));
+        if (i == 2)
+            f.epingler (0);
+    }
+    verifier (f.tous().size() == Fil::nbMax + 1 && f.trouver (Passage::cleDe (s[2])) >= 0 && f.trouver (Passage::cleDe (s[3])) < 0, "derniers sons : 60 au plus, un son epingle ne tombe pas");
+    f.aller (5);
+    const auto cle = f.tous()[5].cle;
+    verifier (f.ici() == 5, "derniers sons : reecouter ne change pas l'ordre");
+    f.noter (Passage (f.tous()[5]));
+    verifier (f.ici() == 0 && f.tous()[0].cle == cle && f.tous().size() == Fil::nbMax + 1, "derniers sons : repasser sur un son le remet devant, sans doublon");
+    f.vider();
+    verifier (f.tous().size() == 1 && f.tous()[0].epingle && f.ici() == -1, "derniers sons : vider garde les epingles");
+}
+
+/** Choisir, porter et retrouver des sons, avec la souris. */
+void testPromenade()
+{
+    const auto tmp = juce::File::createTempFile ("promenade");
+    fabriquerDossier (tmp.getChildFile ("Techno Pack"), 5);
+    {
+        PluginProcessor p;
+        p.dossiers->ajouter (tmp);
+        attendre (*p.dossiers);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* e = dynamic_cast<PluginEditor*> (ed.get());
+        auto& b = e->biblio();
+        e->choisirPiste (2);
+        e->montrerSons (2);
+        e->montrerCarte (true);
+        e->toutesFamilles();
+        e->battre();
+        const auto l = p.dossiers->liste();
+        verifier ((l->v[0].s->styles & styles::duNom ("Techno")) != 0, "styles : ceux d'un sample viennent de son dossier");
+
+        b.poserSur (2, Passage::de (l->v[1].s));
+        verifier (attendreSample (*e) && p.modele().extra[2].sample == l->v[1].s->chemin && p.modele().sampleSeul (2), "promenade : le sample se lit derriere et arrive sur sa piste");
+        const float direct = p.modele().r.pistes[2].trimDb;
+        p.chargerEchantillon (2, *l->v[1].s);
+        verifier (std::abs (direct - p.modele().r.pistes[2].trimDb) < 0.01f, "promenade : pese comme d'habitude");
+        for (size_t i = 0; i < 6; ++i) // six demandes d'affilee : la derniere gagne
+            b.poserSur (2, Passage::de (l->v[i + 2].s));
+        verifier (attendreSample (*e) && p.modele().extra[2].sample == l->v[7].s->chemin, "promenade : seul le dernier vise reste");
+        b.poserSur (2, Passage::de (l->v[9].s));
+        b.poserSur (4, Passage::de (*usine::trouverSon ("h-aes")));
+        attendreSample (*e);
+        verifier (p.modele().extra[2].sample == l->v[7].s->chemin && p.modele().extra[4].son == "h-aes", "promenade : une demande abandonnee n'arrive pas en retard");
+        verifier (p.fil.tous().size() >= 3 && p.fil.tous()[0].cle == "son:h-aes", "promenade : les sons essayes sont dans la bande");
+        e->keyPressed (juce::KeyPress (juce::KeyPress::leftKey));
+        attendreSample (*e);
+        verifier (p.fil.ici() == 1 && p.modele().extra[2].sample == l->v[7].s->chemin, "promenade : la fleche revient au son d'avant");
+
+        // La carte a la souris : appuyer, se promener, sortir vers une piste
+        juce::Component *carte = nullptr, *pistes = nullptr;
+        for (auto* q : b.getChildren())
+            if (q->isVisible() && q->getX() == 240)
+            {
+                if (carte == nullptr || q->getHeight() > carte->getHeight())
+                    carte = q;
+                if (pistes == nullptr || q->getBottom() > pistes->getBottom())
+                    pistes = q;
+            }
+        juce::MouseInputSource souris = juce::Desktop::getInstance().getMainMouseSource();
+        juce::Point<float> depart;
+        const auto ev = [&] (juce::Point<float> ou, int boutons) {
+            const auto t = juce::Time::getCurrentTime();
+            return juce::MouseEvent (souris, ou, juce::ModifierKeys (boutons), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, carte, carte, t, depart, t, 1, ou != depart);
+        };
+        const int gauche = juce::ModifierKeys::leftButtonModifier;
+        b.poserSur (2, Passage::de (*usine::trouverSon ("s-boombap")));
+        b.poserSur (4, Passage::de (*usine::trouverSon ("h-aes")));
+        p.figer();
+        e->battre();
+        const auto z = carte->getLocalBounds().toFloat().reduced (30.0f, 26.0f).withTrimmedBottom (30.0f);
+        const auto lieu = [&] (const char* id) { const auto* q = timbre::trouver (id); return juce::Point<float> (z.getX() + q->x * z.getWidth(), z.getBottom() - q->y * z.getHeight()); };
+        depart = lieu ("s-plomb");
+        carte->mouseDown (ev (depart, gauche));
+        attendreSample (*e);
+        const auto posee = p.modele().extra[2].son;
+        verifier (posee == "s-plomb", "carte : l'appui pose le son sur la piste choisie (" + posee + ")");
+        for (int i = 1; i <= 20; ++i) // un geste vif vers le bas, par-dessus d'autres points
+            carte->mouseDrag (ev (depart + juce::Point<float> (0.0f, (z.getBottom() - depart.y) * (float) i / 20.0f), gauche));
+        // la piste du hat ferme, dans la bande
+        const auto cases = p.modele().cases();
+        const int k = (int) (std::find (cases.begin(), cases.end(), 4) - cases.begin());
+        const auto but = carte->getLocalPoint (pistes, juce::Point<float> (((float) (k % 8) + 0.5f) * (float) pistes->getWidth() / 8.0f, k < 8 ? 12.0f : (float) pistes->getHeight() - 12.0f));
+        carte->mouseDrag (ev (but, gauche));
+        carte->mouseUp (ev (but, 0));
+        attendreSample (*e);
+        verifier (p.modele().extra[4].son == "s-plomb", "carte : lache sur le hat, il prend le son ou la main s'etait arretee (" + p.modele().extra[4].son + ")");
+        verifier (p.modele().extra[2].son == "s-boombap", "carte : la piste choisie retrouve le sien (" + p.modele().extra[2].son + ")");
+        p.figer();
+        verifier (p.annuler() && p.modele().extra[4].son == "h-aes" && p.modele().extra[2].son == "s-boombap", "carte : le geste entier s'annule d'un coup");
+        b.zoomer (4.0f, { 0.5f, 0.5f });
+        e->battre();
+        juce::Image im (juce::Image::ARGB, carte->getWidth(), carte->getHeight(), true);
+        { juce::Graphics g (im); b.repeindreCarte (g); }
+        b.zoomer (0.0f, { 0.5f, 0.5f });
+
+        // Une case vide ajoute une piste, a cette place
+        p.retirerPiste (cases[13]);
+        auto avantAjout = p.modele().cases();
+        const int vide = (int) (std::find (avantAjout.begin(), avantAjout.end(), -1) - avantAjout.begin());
+        b.deposer (vide, Passage::de (l->v[0].s));
+        attendreSample (*e);
+        const int neuve = p.modele().cases()[(size_t) vide];
+        avantAjout[(size_t) vide] = neuve;
+        verifier (neuve >= 0 && p.modele().cases() == avantAjout && p.modele().extra[(size_t) neuve].sample == l->v[0].s->chemin, "bibliotheque : une case vide prend le son et devient une piste");
+
+        // Favoris : gardes sur l'ordinateur
+        e->choisirPiste (4);
+        e->battre();
+        e->keyPressed (juce::KeyPress ('f', juce::ModifierKeys(), 'f'));
+        p.dossiers->aimer (Passage::cleKit (usine::kits()[1]), true);
+        Dossiers autre;
+        autre.ouvrir();
+        attendre (autre);
+        verifier (autre.favori ("son:h-aes") && autre.favori ("kit:" + juce::String (usine::kits()[1].id)) && autre.favoris().size() == 2, "favoris : un son et un kit, relus par un autre projet");
+        for (const auto& f : autre.favoris())
+            autre.aimer (f, false);
+        p.dossiers->retirer (tmp.getFullPathName());
+        attendre (*p.dossiers);
+        p.editorBeingDeleted (e);
+    }
+    tmp.deleteRecursively();
+}
+
+/** Ce que coute la carte au fil de l'interface, avec beaucoup de samples. */
+int mesures (int copies)
+{
+    const auto tmp = juce::File::createTempFile ("gros");
+    fabriquerDossier (tmp.getChildFile ("Pack 0"), 40);
+    for (int i = 1; i < copies; ++i)
+        tmp.getChildFile ("Pack 0").copyDirectoryTo (tmp.getChildFile ("Pack " + juce::String (i)));
+    PluginProcessor p;
+    p.dossiers->ajouter (tmp);
+    attendre (*p.dossiers);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* e = dynamic_cast<PluginEditor*> (ed.get());
+    e->choisirPiste (2);
+    e->montrerSons (2);
+    e->montrerCarte (true);
+    e->toutesFamilles();
+    e->battre();
+    const auto l = p.dossiers->liste();
+    auto temps = [] (const char* quoi, int n, const std::function<void (int)>& f) {
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < n; ++i)
+            f (i);
+        std::printf ("%-34s %7.2f ms\n", quoi, std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count() / n);
+    };
+    std::printf ("%d samples\n", (int) l->v.size());
+    juce::Image im (juce::Image::ARGB, e->getWidth() * 2, e->getHeight() * 2, true);
+    auto peindre = [&] (int) { juce::Graphics g (im); g.addTransform (juce::AffineTransform::scale (2.0f)); e->paintEntireComponent (g, true); };
+    temps ("premiere image", 1, peindre);
+    temps ("image suivante", 10, peindre);
+    juce::Image petite (juce::Image::ARGB, 828 * 2, 520 * 2, true);
+    auto carteSeule = [&] (int) { juce::Graphics g (petite); g.addTransform (juce::AffineTransform::scale (2.0f)); e->biblio().repeindreCarte (g); };
+    temps ("carte seule", 20, carteSeule);
+    temps ("carte, zoom ou deplacement", 20, [&] (int i) { e->biblio().zoomer (i < 10 ? 1.2f : 0.85f, { 0.5f, 0.5f }); carteSeule (i); });
+    const auto unSample = preparerSample (Chargeur::choix (*l->v[5].s));
+    temps ("poser un sample deja lu", 20, [&] (int) { p.chargerEchantillon (2, unSample); });
+    temps ("lire et charger un sample", 20, [&] (int i) { p.chargerEchantillon (2, *l->v[(size_t) (i * 7919) % l->v.size()].s); });
+    temps ("lire le fichier", 20, [&] (int i) { lireSample (juce::File (l->v[(size_t) (i * 7919) % l->v.size()].s->chemin)); });
+    temps ("figer (annulation)", 20, [&] (int i) { p.chargerSon (2, usine::sons()[(size_t) i + 20]); p.figer(); });
+    temps ("battre apres un changement", 20, [&] (int i) { p.chargerSon (2, usine::sons()[(size_t) i + 20]); e->battre(); });
+    temps ("chargerSon", 20, [&] (int i) { p.chargerSon (2, usine::sons()[(size_t) i + 20]); });
+    temps ("filtrer", 10, [&] (int) { e->toutesFamilles(); });
+    p.editorBeingDeleted (e);
+    tmp.deleteRecursively();
+    return 0;
+}
+
 /** Une image de chaque page, apres quelques mesures jouees. */
 int captures (const juce::File& dossier, const juce::String& idKit)
 {
@@ -465,8 +716,26 @@ int captures (const juce::File& dossier, const juce::String& idKit)
     image ("17-carte-samples");
     p.dossiers->seulement (tmp.getChildFile ("Mon pack").getFullPathName());
     image ("18-carte-un-dossier");
+    p.dossiers->seulement ({});
+    const auto& us = usine::sons();
+    for (const char* id : { "s-boombap", "s-house", "s-plomb", "s-planche", "s-dubtech", "c-909", "h-aes", "g-sable" })
+        for (const auto& q : us)
+            if (juce::String (q.id) == id)
+                e->biblio().poserSur (2, Passage::de (q));
+    p.fil.epingler (3);
+    p.dossiers->aimer ("son:s-plomb", true);
+    p.dossiers->aimer ("son:s-house", true);
+    p.dossiers->aimer ("kit:cave", true);
+    image ("20-derniers-sons");
+    e->biblio().zoomer (7.0f, { 0.42f, 0.5f });
+    image ("21-carte-zoom");
+    e->biblio().zoomer (0.0f, { 0.5f, 0.5f });
+    e->biblio().filtrerStyle ("Techno");
+    image ("22-carte-style");
     e->montrerCarte (false);
     image ("19-liste-samples");
+    for (const char* f : { "son:s-plomb", "son:s-house", "kit:cave" })
+        p.dossiers->aimer (f, false);
     p.editorBeingDeleted (e);
     wav.deleteFile();
     tmp.deleteRecursively();
@@ -1390,8 +1659,14 @@ int main (int argc, char** argv)
         return captures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
     if (argc >= 4 && juce::String (argv[1]) == "variations")
         return variations (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argv[3]);
+    if (argc >= 2 && juce::String (argv[1]) == "mesures")
+        return mesures (argc > 2 ? juce::String (argv[2]).getIntValue() : 24);
     if (argc >= 3 && juce::String (argv[1]) == "carte")
         return carte (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    testCases();
+    testStyles();
+    testFil();
+    testPromenade();
     testSons();
     testKits();
     testBlocs();

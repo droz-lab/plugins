@@ -219,6 +219,7 @@ void PluginProcessor::chargerKit (const usine::Kit& k)
         m.r = pret.r;
         m.kit = k.id;
         m.nomKit = fr (k.nom);
+        m.places = Modele::sansPlaces();
         for (int i = 0; i < nbPistes; ++i)
         {
             m.r.pistes[(size_t) i].sortie = sorties[(size_t) i];
@@ -264,11 +265,13 @@ void PluginProcessor::chargerSon (int piste, const usine::Son& s)
             p->setValueNotifyingHost (m[(size_t) i]);
 }
 
-void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, const usine::Son& s)
+void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, const usine::Son& s, int laCase)
 {
     if (piste < 0 || piste >= nbPistes)
         return;
     modifier ([&] (Modele& k) {
+        if (laCase >= 0)
+            k.echangerCases (laCase, laCase); // rien ne bouge autour : le rangement du moment est garde
         auto& p = k.r.pistes[(size_t) piste];
         p = {};
         p.active = 1;
@@ -291,6 +294,7 @@ void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, c
             g.couleur = p.groupe;
             droz::kit::copierNom (g.nom, droz::kit::nomGroupe (p.groupe));
         }
+        k.places[(size_t) piste] = laCase >= 0 && laCase < nbPistes ? (int8_t) laCase : (int8_t) -1;
     });
     chargerSon (piste, s);
     poserParams (piste, macros (piste), 0.0f, 0.0f, envoiReverb (son, 0.1f));
@@ -306,6 +310,7 @@ void PluginProcessor::retirerPiste (int piste)
     modifier ([piste] (Modele& k) {
         k.r.pistes[(size_t) piste] = {};
         k.extra[(size_t) piste] = {};
+        k.places[(size_t) piste] = -1;
         for (auto& p : k.r.pistes)
         {
             if (p.varianteDe == piste)
@@ -332,19 +337,29 @@ bool PluginProcessor::chargerSample (int piste, const juce::File& f)
     return true;
 }
 
-bool PluginProcessor::chargerEchantillon (int piste, const Echantillon& s)
+bool PluginProcessor::chargerEchantillon (int piste, const SamplePret& s)
 {
-    if (piste < 0 || piste >= nbPistes)
+    if (piste < 0 || piste >= nbPistes || s.audio == nullptr || s.proche == nullptr)
         return false;
     Macros m {};
-    auto k = modele();
-    if (! k.poserSample (piste, { juce::File (s.chemin), s.nom, s.famille, s.e }, m))
-        return false;
-    modifier ([&k] (Modele& v) { v = k; });
+    modifier ([&] (Modele& k) { k.poserSample (piste, s, m); });
+    poserMacros (piste, m);
+    return true;
+}
+
+void PluginProcessor::rendre (const Avant& a)
+{
+    if (a.piste < 0 || a.piste >= nbPistes)
+        return;
+    modifier ([&a] (Modele& k) { k = a.kit; });
+    poserMacros (a.piste, a.macros);
+}
+
+void PluginProcessor::poserMacros (int piste, const Macros& m)
+{
     for (int i = 0; i < nbMacros; ++i)
         if (auto* p = apvts.getParameter (id (piste, "m") + juce::String (i + 1)))
             p->setValueNotifyingHost (m[(size_t) i]);
-    return true;
 }
 
 void PluginProcessor::repartirSorties (bool troisBus)

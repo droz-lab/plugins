@@ -14,9 +14,25 @@ const juce::Colour& couleurCouche (int i)
 constexpr const char* nomsCouches[] = { "Sub", "Corps", "Click", "Matière" };
 constexpr const char* naturesCouches[] = { "synthèse", "synthèse", "synthèse", "sample" };
 juce::String virgule (double v, int d) { return juce::String (v, d).replaceCharacter ('.', ','); }
+/** "G0", ou "G0 +12" : la note la plus proche et l'ecart en centiemes de demi-ton. Do 3 = 60, comme partout dans la serie. */
+juce::String nomNote (double hz)
+{
+    const double n = 69.0 + 12.0 * std::log2 (std::max (1.0, hz) / 440.0);
+    const int k = juce::roundToInt (n), ecart = juce::roundToInt ((n - k) * 100.0);
+    if (k < 0 || k > 127)
+        return {};
+    return juce::MidiMessage::getMidiNoteName (k, true, true, 3) + (std::abs (ecart) < 5 ? juce::String() : (ecart > 0 ? " +" : " ") + juce::String (ecart));
+}
 } // namespace
 
 //==============================================================================
+double GrandVisuel::queueHz() const
+{
+    const float libre = hauteurKick (c.p.macros (c.piste)[0]);
+    const int tonique = c.p.tonique.load();
+    return c.laPiste().kick.suitTonalite != 0 && tonique >= 0 ? queueSurTonique (libre, tonique) : libre;
+}
+
 double GrandVisuel::dureeCourbe() const
 {
     const auto m = c.p.macros (c.piste);
@@ -63,7 +79,7 @@ void GrandVisuel::changerCourbe (const std::function<void (Courbe&)>& f)
 
 void GrandVisuel::tic()
 {
-    const auto h = c.empreinte (c.piste);
+    const auto h = c.empreinte (c.piste) ^ (uint64_t) (c.p.tonique.load() + 2); // la tonalite deplace la queue
     if (h != empreinteVue || std::abs (ms - msVus) > 0.01)
     {
         empreinteVue = h;
@@ -235,6 +251,27 @@ void GrandVisuel::peindreCourbe (juce::Graphics& g)
     bool debut = true;
     const double t0 = departCourbe(), duree = dureeCourbe();
     const auto cadre = z.reduced (0.0f, 14.0f);
+    if (vue == hauteur)
+    {
+        // Les notes a droite : la queue, puis chaque do au-dessus
+        const double queue = queueHz(), haut = queue * std::pow (2.0, c.laPiste().kick.etendue / 12.0);
+        g.setFont (droz::ui::body (11.0f));
+        const auto repere = [&] (double hz, juce::Colour couleur, const juce::String& texte) {
+            const float y = haut > queue ? cadre.getBottom() - (float) (std::log (hz / queue) / std::log (haut / queue)) * cadre.getHeight() : cadre.getBottom();
+            g.setColour (couleurs::line.withAlpha (0.6f));
+            g.fillRect (z.getX(), y, z.getWidth(), 1.0f);
+            const float l = juce::GlyphArrangement::getStringWidth (droz::ui::body (11.0f), texte) + 6.0f;
+            const juce::Rectangle<float> r (z.getRight() - l - 6.0f, y - 15.0f, l, 13.0f);
+            g.setColour (couleurs::panel.withAlpha (0.8f));
+            g.fillRect (r);
+            g.setColour (couleur);
+            g.drawText (texte, r, juce::Justification::centredRight);
+        };
+        for (int n = 12; n <= 120; n += 12)
+            if (const double hz = 440.0 * std::pow (2.0, (n - 69) / 12.0); hz > queue * 1.35 && hz < haut * 0.8) // la legende tient tout en haut
+                repere (hz, couleurs::dim, juce::MidiMessage::getMidiNoteName (n, true, true, 3));
+        repere (queue, couleurs::accent, fr ("queue ") + nomNote (queue) + fr (" · ") + virgule (queue, 1) + " Hz");
+    }
     for (float x = xDe (t0); x <= z.getRight(); x += 1.5f)
     {
         const double u = (tempsDe (x) - t0) / duree;
@@ -259,11 +296,10 @@ void GrandVisuel::peindreCourbe (juce::Graphics& g)
     if (montre >= 0 && montre < k.n)
     {
         const auto& q = k.p[(size_t) montre];
-        const auto m = c.p.macros (c.piste);
-        const auto t = (vue == volume ? virgule (droz::gainToDb (q.y, -60.0f), 1) + " dB"
-                                      : juce::String (juce::roundToInt (hauteurKick (m[0]) * std::pow (2.0f, c.laPiste().kick.etendue * q.y / 12.0f))) + " Hz")
+        const double hz = queueHz() * std::pow (2.0, c.laPiste().kick.etendue * q.y / 12.0);
+        const auto t = (vue == volume ? virgule (droz::gainToDb (q.y, -60.0f), 1) + " dB" : nomNote (hz) + fr (" · ") + juce::String (juce::roundToInt (hz)) + " Hz")
                        + fr (" · ") + juce::String (juce::roundToInt (q.x * duree)) + " ms";
-        auto r = juce::Rectangle<float> (placeDe (q).translated (12.0f, -24.0f), placeDe (q).translated (122.0f, -4.0f));
+        auto r = juce::Rectangle<float> (placeDe (q).translated (12.0f, -24.0f), placeDe (q).translated (vue == volume ? 122.0f : 162.0f, -4.0f));
         r = r.constrainedWithin (z);
         g.setColour (couleurs::background);
         g.fillRoundedRectangle (r, droz::ui::metrics::corner);
@@ -796,6 +832,26 @@ int PageSon::pisteFantome() const
     return -1;
 }
 
+std::vector<int> PageSon::famille() const
+{
+    std::vector<int> v;
+    if (c.laPiste().active == 0)
+        return v;
+    const int mere = c.m.mere (c.piste) != nullptr ? c.laPiste().varianteDe : c.piste;
+    for (int i = 0; i < nbPistes; ++i)
+        if (i != c.piste && c.m.r.pistes[(size_t) i].active != 0 && (i == mere || c.m.r.pistes[(size_t) i].varianteDe == mere))
+            i == mere ? (void) v.insert (v.begin(), i) : v.push_back (i); // l'originale d'abord
+    if (v.size() > 3)
+        v.resize (3);
+    return v;
+}
+
+juce::Rectangle<int> PageSon::ligneLiee (int k) const
+{
+    const int n = (int) liees.size(), h = n == 0 ? 0 : (rLiees.getHeight() - 36) / n;
+    return { rLiees.getX() + 8, rLiees.getY() + 30 + k * h, rLiees.getWidth() - 16, h - 4 };
+}
+
 void PageSon::relier()
 {
     const auto machine = c.laPiste().machine;
@@ -906,6 +962,8 @@ void PageSon::rafraichir()
     tonalite.setToggleState (p.kick.suitTonalite != 0, juce::dontSendNotification);
     visuel.oublier();
     fantomeVu = 0;
+    lieesVues = 0;
+    liees = k ? std::vector<int>() : famille();
     resized();
     repaint();
 }
@@ -913,6 +971,23 @@ void PageSon::rafraichir()
 void PageSon::tic()
 {
     visuel.tic();
+    if (! liees.empty())
+    {
+        uint64_t h = 1;
+        for (int i : liees)
+            h = h * 1099511628211ull ^ c.empreinte (i);
+        if (h != lieesVues)
+        {
+            lieesVues = h;
+            for (size_t k = 0; k < liees.size(); ++k)
+            {
+                std::vector<float> g, d;
+                c.rendreCoup (liees[k], g, d, 0.4f);
+                ondesLiees[k] = reduire (g, d, 60);
+            }
+            repaint (rLiees);
+        }
+    }
     if (kick())
     {
         const auto h = c.empreinte (c.piste);
@@ -979,7 +1054,7 @@ void PageSon::resized()
         tonalite.setBounds (rForme.getX() + 14, 624, 200, 24);
         for (size_t i = 0; i < knobsKick.size(); ++i)
             knobsKick[i]->setBounds (rForme.getX() + 236 + (int) i * 100, 552, 90, 110);
-        rSample = rMix = {};
+        rSample = rMix = rLiees = {};
     }
     else
     {
@@ -988,13 +1063,17 @@ void PageSon::resized()
         const int lk = (w - 40) / nbMacros;
         for (int i = 0; i < nbMacros; ++i)
             macros[(size_t) i]->setBounds (20 + i * lk, 408, lk, 108);
-        rSample = { 0, 530, 632, getHeight() - 530 };
-        rMix = { 640, 530, w - 640, getHeight() - 530 };
+        // Une piste liee a d'autres (fantome, rim) montre a gauche le chemin vers elles, comme la page Kick
+        const int decale = liees.empty() ? 0 : 158;
+        rLiees = { 0, 530, liees.empty() ? 0 : 150, getHeight() - 530 };
+        rSample = { decale, 530, 632, getHeight() - 530 };
+        rMix = { decale + 640, 530, w - 640 - decale, getHeight() - 530 };
         for (size_t i = 0; i < knobsSample.size(); ++i)
-            knobsSample[i]->setBounds (10 + (int) i * 100, 562, 90, 108);
-        inverse.setBounds (440, 596, 170, 24);
+            knobsSample[i]->setBounds (decale + 10 + (int) i * 100, 562, 90, 108);
+        inverse.setBounds (decale + 440, 596, 170, 24);
+        const int lm = (rMix.getWidth() - 12) / 4;
         for (int i = 0; i < 4; ++i)
-            mix[(size_t) i]->setBounds (rMix.getX() + 10 + i * 102, 562, 96, 108);
+            mix[(size_t) i]->setBounds (rMix.getX() + 6 + i * lm, 562, lm - 2, 108);
         rForme = rFantome = {};
     }
     infoMacros.setBounds (rMacros.getRight() - 24, rMacros.getY() + 8, 16, 16);
@@ -1051,6 +1130,23 @@ void PageSon::paint (juce::Graphics& g)
     droz::ui::drawPanel (g, rMacros, "Macros");
     droz::ui::drawPanel (g, rSample, {});
     droz::ui::drawPanel (g, rMix, "Mixage");
+    if (! liees.empty())
+    {
+        const bool fantome = c.m.mere (c.piste) != nullptr;
+        droz::ui::drawPanel (g, rLiees, fantome ? fr ("Revenir à") : fr ("Liées"));
+        for (size_t k = 0; k < liees.size(); ++k)
+        {
+            const auto& q = c.m.r.pistes[(size_t) liees[k]];
+            const auto l = ligneLiee ((int) k);
+            const bool dessus = l.contains (getMouseXYRelative());
+            g.setColour (dessus ? couleurs::dim : couleurs::line);
+            g.drawRoundedRectangle (l.toFloat().reduced (0.5f), droz::ui::metrics::corner, 1.0f);
+            dessinerOnde (g, l.reduced (8, 4).withTrimmedTop (18).toFloat(), ondesLiees[k], couleurGroupe (c.m.r, q.groupe).withAlpha (dessus ? 1.0f : 0.7f));
+            g.setColour (couleurs::text);
+            g.setFont (droz::ui::body (12.0f));
+            g.drawText ((fantome && (int) k == 0 ? fr ("‹ ") : juce::String()) + fr (droz::kit::info (q.son).nom), l.reduced (8, 3).withHeight (17), juce::Justification::centredLeft, true);
+        }
+    }
     if (elanVisible)
     {
         if (c.laPiste().elan.type == 0)
@@ -1071,6 +1167,14 @@ void PageSon::paint (juce::Graphics& g)
 
 void PageSon::mouseUp (const juce::MouseEvent& e)
 {
+    for (size_t k = 0; k < liees.size(); ++k)
+        if (ligneLiee ((int) k).contains (e.getPosition()))
+        {
+            const int i = liees[k]; // choisir refait la liste
+            c.choisir (i);
+            c.p.ecouter (i);
+            return;
+        }
     if (kick() && rFantome.contains (e.getPosition()))
         if (const int f = pisteFantome(); f >= 0)
         {

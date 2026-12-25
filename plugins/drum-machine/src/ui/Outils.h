@@ -94,6 +94,24 @@ struct Contexte
             selectionChange();
     }
 
+    /** Un son vient d'etre pose et entendu : il entre dans les derniers sons. */
+    void noter (Passage q) { p.fil.noter (std::move (q)); }
+    /** La cle de favori du son d'une piste, vide pour un son personnel. */
+    juce::String cleDuSon (int i) const
+    {
+        const auto& e = m.extra[(size_t) i];
+        return m.sampleSeul (i) ? "ech:" + e.sample : e.son.isNotEmpty() && e.sample.isEmpty() ? "son:" + e.son : juce::String();
+    }
+    /** Met ou retire des favoris, et le dit. */
+    void aimer (const juce::String& cle, const juce::String& nom = {})
+    {
+        if (cle.isEmpty())
+            return dire (fr ("Ce son est à toi seul : enregistre-le dans la bibliothèque pour le garder."));
+        const bool oui = ! p.dossiers->favori (cle);
+        p.dossiers->aimer (cle, oui);
+        dire (fr (oui ? "Ajouté aux favoris" : "Retiré des favoris") + (nom.isEmpty() ? juce::String (".") : " : " + nom));
+    }
+
     /** Le de sur une piste : tire, joue, et le dit. */
     void varier (int i)
     {
@@ -187,8 +205,12 @@ inline void sonVoisin (Contexte& c, int piste, int sens)
                 if (q.s->cle == ici->s->cle)
                     v.push_back (q.s.get());
             const int n = (int) v.size(), k = (int) (std::find (v.begin(), v.end(), ici->s.get()) - v.begin());
-            if (c.p.chargerEchantillon (piste, *v[(size_t) (((k + sens) % n + n) % n)]))
+            const auto* s = v[(size_t) (((k + sens) % n + n) % n)];
+            if (c.p.chargerEchantillon (piste, *s))
+            {
                 c.p.ecouter (piste);
+                c.noter (Passage::de (s->shared_from_this()));
+            }
             return;
         }
         return c.dire (fr ("Ce sample n'est pas dans tes dossiers : passe par la bibliothèque pour en changer."));
@@ -201,8 +223,10 @@ inline void sonVoisin (Contexte& c, int piste, int sens)
         if (c.m.extra[(size_t) piste].son == v[i]->id)
             k = (int) i;
     const int n = (int) v.size();
-    c.p.chargerSon (piste, *v[(size_t) (((k + sens) % n + n) % n)]);
+    const auto& s = *v[(size_t) (((k + sens) % n + n) % n)];
+    c.p.chargerSon (piste, s);
     c.p.ecouter (piste);
+    c.noter (Passage::de (s));
 }
 
 //==============================================================================

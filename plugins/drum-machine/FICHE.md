@@ -23,6 +23,12 @@ La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le so
 - Annuler et rétablir : 50 pas, tout ce qui fait le kit (sons, macros, courbes, élans, mixage). Pas les macros du kit ni muet et solo, qui se jouent.
 - Sons proches et carte : chaque son d'usine a une empreinte (16 bandes sur 8 instants). Deux sons proches à l'oreille sont voisins sur la carte. On clique ou on glisse d'un point à l'autre pendant que le motif tourne : la piste choisie prend le son.
 - Tes samples : on ajoute des dossiers entiers à la bibliothèque (bouton ou glisser). Chaque fichier est lu en arrière-plan, reçoit une empreinte et une famille (d'après son nom, son dossier, sinon à l'oreille), et prend sa place sur la carte parmi les sons d'usine. On choisit quels dossiers et sous-dossiers sont visibles, sur la carte, dans la liste et dans Proches. Choisir un sample le joue seul, pesé comme un son d'usine ; la synthèse la plus proche reste derrière, éteinte (potard Synthèse). Sur une piste jouée par un sample, le dé prend un autre sample proche, de la même famille et des dossiers visibles. Les boucles (nom) et les fichiers de plus de 10 s sont laissés de côté. Rien n'est copié ni envoyé : seuls des chemins et des mesures sont gardés, sur l'ordinateur.
+- Page Kit : huit pistes principales en haut, les secondaires dessous, chacune sous la sienne (kick fantôme sous le kick, snare fantôme sous la snare, rim sous le clap, pédale sous le hat fermé, shaker sous le hat ouvert, crash sous la ride). Glisser le nom d'une tuile sur une autre case échange leurs places, le kit s'en souvient. Changer de groupe se fait au clic droit.
+- Bibliothèque de sons : sous la liste ou la carte, les seize pistes (les huit principales, puis les huit autres). On y glisse un son, depuis la liste, la carte ou les derniers sons ; une case vide ajoute une piste. Cliquer une piste la choisit.
+- Carte : molette pour zoomer sous le curseur, glisser le vide pour se déplacer. De près, les noms s'affichent. Les samples se lisent en arrière-plan : la carte ne se fige pas, et seul le dernier point visé se charge.
+- Derniers sons : chaque son essayé entre tout seul dans une bande sous la carte, le plus récent d'abord (60 au plus), et son trajet se voit sur la carte. On réécoute d'un clic, on recule et on avance avec les flèches, on en épingle, on en glisse un sur une piste. Rien n'est enregistré : tout s'efface quand le plugin se ferme.
+- Favoris : une étoile sur les sons, les samples et les kits, gardée sur l'ordinateur et commune à tous les projets. Un bouton ne montre qu'eux.
+- Filtre par style, pour les kits et les sons. Style d'un son d'usine : ses étiquettes et les kits qui l'emploient. Style d'un sample : les noms de son fichier et de ses dossiers, sinon celui du son d'usine qui lui ressemble le plus.
 - Notes de commande communes à la série (canal 16 par défaut, réglable ou aucun) : 52 varier le kit, 55 kick et snare, 56 hats et cymbales, 57 percussions, 62 annuler. Une note de commande ne joue aucun son. En lecture, la même note au même endroit tire la même chose. Le changement tombe quelques centièmes de seconde après la note : pour un export exact, garder le kit voulu plutôt que la note. Un projet d'avant la 0.3 s'ouvre sans canal de commande.
 - Cosmogony peut enregistrer et rejouer les réglages, comme pour les autres générateurs.
 - Traitement par piste : macros du kit (filtre, disto, clipper, punch, grave, sale, largeur), niveau, panoramique, envois délai et reverb.
@@ -75,7 +81,7 @@ Saturations par intégrale (ADAA), carrés corrigés (polyBLEP) : repliement dis
 
 ## Comment on verifie
 
-- Chaque kit joue le même groove de deux mesures : rendus dans `/mnt/project-files/boite-a-rythme/rendus-0.3/`. On écoute le poids du kick, la place de la snare, les hats derrière.
+- Chaque kit joue le même groove de deux mesures : rendus dans `/mnt/project-files/boite-a-rythme/rendus-0.4/`. On écoute le poids du kick, la place de la snare, les hats derrière.
 - Mesure de chaque son d'usine : hauteur de la queue, durée utile, centroïde, crête, comparés aux repères de NOTES.md.
 - Tests : élan plus rare quand la Présence baisse, fins de phrase d'abord ; tous les sons finis et audibles, retour au silence, même son à toute taille de bloc, note vers piste, variante liée, sorties séparées, état complet. Dé : cadenas respecté, même graine même tirage, niveau tenu, annuler rend l'état exact. Carte : la table livrée correspond aux sons.
 
@@ -93,5 +99,7 @@ Moteur de snare de YoY (dès que son plugin est publié). Effets par groupe, mé
 - SUPPOSE : le dé ne change jamais le type d'un son (une snare reste une snare).
 - SUPPOSE : 30 000 samples au plus. Les étiquettes de caractère ne concernent que les sons d'usine.
 - SUPPOSE : le silence au début d'un sample est retiré à la lecture, pour que le coup tombe sur le temps (sauf dans un projet d'avant la 0.3).
+- SUPPOSE : glisser un son de la carte vers une piste prend le dernier son sur lequel on s'est arrêté, et la piste choisie retrouve celui qu'elle avait.
+- SUPPOSE : deux styles cochés montrent les sons de l'un ou de l'autre.
 - SUPPOSE : cliquer un point de la carte pose le son sur la piste ; annuler le retire.
 - SUPPOSE : la queue du kick suit la tonalité seulement si on l'allume.

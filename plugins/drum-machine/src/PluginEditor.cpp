@@ -154,6 +154,8 @@ void PluginEditor::revenir (bool enAvant)
 
 bool PluginEditor::keyPressed (const juce::KeyPress& k)
 {
+    if (onglet == bibliotheque && pageBiblio.touche (k))
+        return true;
     int numero = 0;
     using R = droz::ui::Raccourci;
     const auto r = droz::ui::lireTouche (k, numero);
@@ -172,7 +174,9 @@ void PluginEditor::montrerAide()
 {
     const auto t = fr ("Clic sur l'onde d'une piste : l'écouter. Double-clic : sa page Son. Clic droit : son menu.\n\n"
                        "Varier (le dé) tire autre chose : tout le kit en haut, un groupe sur son bandeau, un son sur sa tuile. Le curseur bleu règle l'écart. C ferme le cadenas d'une piste : le dé n'y touche plus.\n\n"
-                       "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Proches : ceux qui ressemblent au son de la piste.\n\n"
+                       "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Molette : zoom. Glisser le vide : se déplacer. Proches : ceux qui ressemblent au son de la piste.\n\n"
+                       "Derniers sons (sous la carte) : tout ce que tu as essayé, en temporaire. Flèches gauche et droite : le son d'avant, d'après. E : l'épingler. F, ou l'étoile : favori, gardé pour de bon.\n\n"
+                       "Glisser un son sur une piste du bas le pose dessus. Sur la page Kit, glisser le nom d'une piste l'échange avec une autre.\n\n"
                        "Ajouter un dossier (même page) : tes samples prennent place sur la carte. Clic sur un dossier : le montrer ou le cacher. Ctrl + clic : lui seul.\n\n"
                        "Son > Présnare, Prékick ou Préperc : ce qui monte juste avant le coup.\n\n"
                        "Touches : 1 à 4 pages, Ctrl + Z annuler, Ctrl + Maj + Z rétablir, ? aide.\n\n"

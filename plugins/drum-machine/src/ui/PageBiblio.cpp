@@ -7,8 +7,36 @@ namespace
 const char* const caracteres[] = { "lourd", "massif", "claquant", "doux", "sale", "sombre", "froid", "aéré", "acoustique", "hybride", "synthèse", "organique" };
 }
 
-PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), dossiers (*this), filtres (*this), liste (*this), carte (*this)
+PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), dossiers (*this), filtres (*this), liste (*this), carte (*this), pistes (contexte), bandeFil (contexte)
 {
+    chargeur.pret = [this] (const EchantillonPtr& s, const SamplePret& q) {
+        if (attente.p.ech != s)
+            return;
+        const auto a = std::exchange (attente, {});
+        if (c.p.chargerEchantillon (a.piste, q))
+            entendu (a.piste, a.p, a.depuisFil);
+        else
+            c.dire (fr ("Ce fichier ne se lit plus : ") + s->nom);
+    };
+    addChildComponent (pistes);
+    pistes.onPiste = [this] (int i) {
+        const auto avantId = juce::String (info (c.laPiste().machine).id);
+        const bool suit = familles.size() == 1 && familles.count (avantId) != 0; // le filtre pose par la piste d'avant la suit
+        c.choisir (i);
+        c.p.ecouter (i);
+        if (suit)
+            familles = { info (c.laPiste().machine).id };
+        filtrer();
+    };
+    addChildComponent (bandeFil);
+    bandeFil.onJouer = [this] (int i) { poserSur (c.piste, Passage (c.p.fil.tous()[(size_t) i]), true); };
+    bandeFil.onPorter = [this] (const Passage& p, const juce::MouseEvent& e, bool lache) { porter (p, e, lache); };
+    bandeFil.onAimer = [this] (const Passage& p) { aimer (p); };
+    bandeFil.favori = [this] (const Passage& p) { return estFavori (p); };
+    addAndMakeVisible (bFavoris);
+    bFavoris.setClickingTogglesState (true);
+    bFavoris.setTooltip (fr ("Seulement tes favoris. L'étoile d'un son ou d'un kit l'y met ; touche F : le son de la piste."));
+    bFavoris.onClick = [this] { filtrer(); vue.setViewPosition (0, 0); };
     for (auto* b : { &bKits, &bSons })
     {
         b->setClickingTogglesState (true);
@@ -25,6 +53,7 @@ PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), dossiers (*this),
         familles.clear();
         tags.clear();
         energies.clear();
+        voulus = 0;
         bProches.setToggleState (false, juce::dontSendNotification);
         relirePresets();
     };
@@ -67,9 +96,9 @@ PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), dossiers (*this),
     bCarte.setTooltip (fr ("Tous les sons sur une carte, ceux d'usine et ceux de tes dossiers : deux points voisins se ressemblent"));
     bCarte.onClick = [this] { montrerCarte (bCarte.getToggleState()); };
     addChildComponent (carte);
-    carte.setTooltip (fr ("Clic ou glisser d'un point à l'autre : la piste prend le son et le joue. Ctrl + Z revient."));
+    carte.setTooltip (fr ("Clic ou glisser d'un point à l'autre : la piste prend le son et le joue. Molette : zoom. Glisser le vide : se déplacer. Sortir vers les pistes du bas : poser le son sur une autre. Ctrl + Z revient."));
     infoPage.setTooltip (fr ("Clic sur un kit ou un son : il se charge et se joue. Les filtres se combinent. Proches : les sons qui ressemblent à celui de la piste. "
-                          "Carte : à gauche le grave, à droite l'aigu, en bas les sons courts, en haut les longs. Lance ton motif et promène-toi : la piste change de son sans s'arrêter. Tes dossiers de samples s'ajoutent en bas à gauche."));
+                          "Carte : à gauche le grave, à droite l'aigu, en bas les sons courts, en haut les longs. Lance ton motif et promène-toi : la piste change de son sans s'arrêter. Glisse un son sur une des pistes du bas pour le poser. Étoile ou touche F : favori. Touche E : épingler le son du moment. Tes dossiers de samples s'ajoutent en bas à gauche."));
     addAndMakeVisible (infoPage);
     addAndMakeVisible (nom);
     nom.setTextToShowWhenEmpty (fr ("Nom..."), couleurs::dim);
@@ -91,7 +120,7 @@ PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), dossiers (*this),
     addChildComponent (bDossier);
     bDossier.setTooltip (fr ("Ajoute un dossier de samples : chaque fichier est écouté et placé sur la carte. Tu peux aussi le glisser ici. Rien n'est copié, tes fichiers restent où ils sont."));
     bDossier.onClick = [this] { choisirDossier(); };
-    liste.setTooltip (fr ("Clic : charger et écouter. Clic droit sur un de tes presets : renommer ou supprimer."));
+    liste.setTooltip (fr ("Clic : charger et écouter. Glisser un son sur une piste du bas : le poser. Étoile : favori. Clic droit sur un de tes presets : renommer ou supprimer."));
 }
 
 void PageBiblio::visibilityChanged()
@@ -114,6 +143,8 @@ void PageBiblio::montrerSons (int piste)
     bSons.setToggleState (true, juce::dontSendNotification);
     tags.clear();
     energies.clear();
+    voulus = 0;
+    bFavoris.setToggleState (false, juce::dontSendNotification);
     familles = { info (c.m.r.pistes[(size_t) piste].machine).id };
     bProches.setToggleState (false, juce::dontSendNotification);
     recherche.setText ({}, false);
@@ -192,6 +223,8 @@ void PageBiblio::ajouterDossier (const juce::File& f)
     {
         familles.clear(); // sinon on ne verrait arriver qu'une partie
         tags.clear();
+        voulus = 0;
+        bFavoris.setToggleState (false, juce::dontSendNotification);
         montrerCarte (true);
     }
 }
@@ -205,8 +238,15 @@ void PageBiblio::filtrer()
     echantillons = c.p.dossiers->liste();
     const bool avecUsine = c.p.dossiers->visible (Dossiers::usine);
     const auto texte = droz::biblio::pli (recherche.getText().toStdString());
-    auto passe = [&] (const Item& i, const juce::String& famille) {
+    const auto aimes = c.p.dossiers->favoris();
+    const bool favoris = bFavoris.getToggleState();
+    auto passe = [&] (Item& i, const juce::String& famille) {
+        i.aime = i.preset.id.empty() ? aimes.count (i.cle) != 0 : i.preset.etoiles > 0;
+        if (favoris && ! i.aime)
+            return false;
         if (! familles.empty() && familles.count (famille) == 0)
+            return false;
+        if (voulus != 0 && (i.styles & voulus) == 0)
             return false;
         if (! energies.empty() && energies.count (juce::String (i.energie)) == 0)
             return false;
@@ -224,7 +264,12 @@ void PageBiblio::filtrer()
         juce::String famille;
         if (sons)
             if (const auto x = juce::parseXML (juce::String::fromUTF8 (p.contenu.c_str())))
+            {
                 famille = x->getStringAttribute ("machine");
+                for (int m = 0; m < nbMachines; ++m)
+                    if (famille == info ((Machine) m).id)
+                        i.machine = (Machine) m;
+            }
         i.preset = p;
         if (passe (i, famille))
             items.push_back (std::move (i));
@@ -239,6 +284,9 @@ void PageBiblio::filtrer()
             i.nom = fr (s.nom);
             i.etiquettes = fr (s.etiquettes);
             i.son = &s;
+            i.machine = s.machine;
+            i.styles = styles::de (s);
+            i.cle = Passage::cleDe (s);
             if (passe (i, info (s.machine).id))
             {
                 gardes.insert (&s);
@@ -249,10 +297,15 @@ void PageBiblio::filtrer()
         for (const auto& s : echantillons->v)
         {
             // Il peut y en avoir des milliers : les tests d'abord, les textes ensuite. Les etiquettes ne parlent que des sons d'usine.
-            if (! tags.empty() || ! filtre.voit (*s.s) || (! familles.empty() && familles.count (info (s.s->famille).id) == 0)
+            if (! tags.empty() || (voulus != 0 && (s.s->styles & voulus) == 0) || ! filtre.voit (*s.s) || (! familles.empty() && familles.count (info (s.s->famille).id) == 0)
                 || (! texte.empty() && s.s->pli.find (texte) == std::string::npos))
                 continue;
             Item i;
+            i.cle = Passage::cleDe (*s.s);
+            i.aime = ! aimes.empty() && aimes.count (i.cle) != 0;
+            if (favoris && ! i.aime)
+                continue;
+            i.machine = s.s->famille;
             i.nom = s.s->nom;
             i.etiquettes = juce::File::createFileWithoutCheckingPath (s.s->racine).getFileName() + (s.s->sous.isNotEmpty() ? "," + s.s->sous : juce::String());
             i.ech = s.s.get();
@@ -283,7 +336,9 @@ void PageBiblio::filtrer()
             i.etiquettes = fr (k.etiquettes);
             i.kit = &k;
             i.energie = k.energie;
-            if (passe (i, fr (k.famille)))
+            i.styles = styles::duNom (fr (k.famille));
+            i.cle = Passage::cleKit (k);
+            if (passe (i, {}))
                 items.push_back (std::move (i));
         }
     bEnregistrer.setButtonText (sons ? "Enregistrer le son" : "Enregistrer le kit");
@@ -291,6 +346,8 @@ void PageBiblio::filtrer()
     bCarte.setVisible (sons);
     const bool surCarte = sons && bCarte.getToggleState();
     carte.setVisible (surCarte);
+    pistes.setVisible (sons);
+    bandeFil.setVisible (sons);
     vue.setVisible (! surCarte);
     filtres.placer();
     carte.refaire();
@@ -314,24 +371,156 @@ bool PageBiblio::choisi (const Item& i) const
 
 void PageBiblio::charger (const Item& i)
 {
+    if (sons)
+        return poserSur (c.piste, passageDe (i));
     if (i.kit != nullptr)
         c.p.chargerKit (*i.kit);
-    else if (i.son != nullptr)
-        c.p.chargerSon (c.piste, *i.son);
-    else if (i.ech != nullptr)
-    {
-        if (! c.p.chargerEchantillon (c.piste, *i.ech))
-            return c.dire (fr ("Ce fichier ne se lit plus : ") + i.ech->nom);
-    }
     else
     {
         c.p.chargerPreset (i.preset, c.piste);
         droz::biblio::noterRecent (i.preset.id);
     }
-    if (sons)
-        c.p.ecouter (c.piste);
-    else if (c.p.pasCourant.load() < 0) // l'hote est arrete : une mesure pour entendre le kit
+    if (c.p.pasCourant.load() < 0) // l'hote est arrete : une mesure pour entendre le kit
         ecoute = 0;
+}
+
+Passage PageBiblio::passageDe (const Item& i)
+{
+    return i.son != nullptr ? Passage::de (*i.son) : i.ech != nullptr ? Passage::de (i.ech->shared_from_this()) : Passage::de (i.preset, i.machine);
+}
+
+void PageBiblio::poserSur (int piste, const Passage& p, bool depuisFil)
+{
+    attente = {};
+    chargeur.oublier();
+    if (p.vide())
+        return;
+    if (p.ech != nullptr)
+    {
+        const auto pret = chargeur.trouver (p.ech->chemin);
+        if (pret == nullptr)
+        {
+            attente = { piste, p, depuisFil };
+            return chargeur.vouloir (p.ech);
+        }
+        if (! c.p.chargerEchantillon (piste, *pret))
+            return;
+    }
+    else if (p.son != nullptr)
+        c.p.chargerSon (piste, *p.son);
+    else
+    {
+        c.p.chargerPreset (p.preset, piste);
+        droz::biblio::noterRecent (p.preset.id);
+    }
+    entendu (piste, p, depuisFil);
+}
+
+void PageBiblio::entendu (int piste, const Passage& p, bool depuisFil)
+{
+    c.p.ecouter (piste);
+    if (const int i = c.p.fil.trouver (p.cle); depuisFil && i >= 0)
+        c.p.fil.aller (i);
+    else
+        c.noter (p);
+}
+
+void PageBiblio::deposer (int laCase, const Passage& p)
+{
+    if (p.vide() || laCase < 0 || laCase >= nbPistes)
+        return;
+    int piste = c.p.modele().cases()[(size_t) laCase];
+    if (piste < 0)
+    {
+        const auto k = c.p.modele();
+        for (int i = nbPistes - 1; i >= 0; --i)
+            if (k.r.pistes[(size_t) i].active == 0)
+                piste = i;
+        if (piste < 0)
+            return;
+        using S = droz::kit::Son;
+        static constexpr S roles[nbMachines] = { S::kick, S::kickFantome, S::snare, S::rim, S::clap, S::hatFerme, S::shaker, S::crash, S::conga, S::cloche, S::glitch, S::metal };
+        const auto m = p.machine < Machine::nb ? p.machine : Machine::peau;
+        const auto role = roles[(size_t) m];
+        c.p.ajouterPiste (piste, role, droz::kit::groupeParDefaut (role), p.son != nullptr ? *p.son : *sonsPour (m).front(), laCase);
+    }
+    const auto m = c.p.modele();
+    poserSur (piste, p, c.p.fil.trouver (p.cle) >= 0);
+    c.dire (p.nom + fr (" posé sur ") + fr (droz::kit::info (m.r.pistes[(size_t) piste].son).nom) + fr (". Ctrl + Z revient."));
+}
+
+bool PageBiblio::porter (const Passage& p, const juce::MouseEvent& e, bool lache, const PluginProcessor::Avant* avantPromenade)
+{
+    repaint (cadrePorte());
+    ouPorte = e.getEventRelativeTo (this).getPosition();
+    const int k = pistes.isVisible() ? pistes.caseSous (pistes.getLocalPoint (this, ouPorte)) : -1;
+    porte = lache ? juce::String() : p.nom;
+    pistes.viser (lache ? -1 : k);
+    repaint (cadrePorte());
+    if (! lache || k < 0)
+        return false;
+    if (avantPromenade != nullptr && c.p.modele().cases()[(size_t) k] != avantPromenade->piste)
+    {
+        attente = {};
+        c.p.rendre (*avantPromenade);
+    }
+    deposer (k, p);
+    return true;
+}
+
+void PageBiblio::paintOverChildren (juce::Graphics& g)
+{
+    if (porte.isEmpty())
+        return;
+    const auto r = cadrePorte().toFloat().reduced (1.0f);
+    g.setColour (couleurs::background);
+    g.fillRoundedRectangle (r, droz::ui::metrics::corner);
+    g.setColour (couleurs::accent);
+    g.drawRoundedRectangle (r, droz::ui::metrics::corner, 1.5f);
+    g.setColour (couleurs::text);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawText (porte, r.reduced (8.0f, 0.0f), juce::Justification::centredLeft, true);
+}
+
+bool PageBiblio::estFavori (const Passage& p) const
+{
+    if (p.preset.id.empty())
+        return c.p.dossiers->favori (p.cle);
+    const auto i = std::find_if (presets.begin(), presets.end(), [&p] (const auto& q) { return q.id == p.preset.id; });
+    return i != presets.end() ? i->etoiles > 0 : p.preset.etoiles > 0;
+}
+
+void PageBiblio::aimer (const Passage& p)
+{
+    if (p.preset.id.empty())
+        return c.aimer (p.cle, p.nom); // tic refait la liste
+    const bool oui = ! estFavori (p);
+    droz::biblio::noter (p.preset.id, oui ? 1 : 0);
+    c.dire (fr (oui ? "Ajouté aux favoris : " : "Retiré des favoris : ") + p.nom);
+    relirePresets();
+    bandeFil.repaint();
+}
+
+bool PageBiblio::touche (const juce::KeyPress& k)
+{
+    if (! sons || k.getModifiers().isAnyModifierKeyDown())
+        return false;
+    auto& f = c.p.fil;
+    const int sens = k.isKeyCode (juce::KeyPress::leftKey) ? 1 : k.isKeyCode (juce::KeyPress::rightKey) ? -1 : 0;
+    const auto lettre = juce::CharacterFunctions::toLowerCase (k.getTextCharacter());
+    if (sens != 0)
+    {
+        const int i = f.ici() < 0 ? 0 : f.ici() + sens;
+        if (i >= 0 && i < (int) f.tous().size())
+            poserSur (c.piste, Passage (f.tous()[(size_t) i]), true);
+    }
+    else if (lettre == 'f')
+        c.aimer (c.cleDuSon (c.piste), c.m.nom (c.piste));
+    else if (lettre == 'e' && f.ici() >= 0)
+        f.epingler (f.ici());
+    else
+        return false;
+    return true;
 }
 
 void PageBiblio::enregistrer()
@@ -345,14 +534,33 @@ void PageBiblio::enregistrer()
     relirePresets();
 }
 
-void PageBiblio::rafraichir() { repaint(); }
+void PageBiblio::rafraichir()
+{
+    // Le son d'une piste a change : seulement ce qui le montre
+    repeindreHaut();
+    if (carte.isVisible()) carte.repaint();
+    if (vue.isVisible())   liste.repaint();
+    pistes.repaint();
+}
 
 void PageBiblio::tic()
 {
-    if (const auto v = c.p.dossiers->version.load(); v != versionVue && sons)
+    chargeur.livrer();
+    if (const auto v = c.p.dossiers->version.load(); v != versionVue)
         filtrer();
     else if (c.p.dossiers->enCours.load())
         repaint (rTitreDossiers);
+    if (sons)
+    {
+        pistes.tic();
+        bandeFil.tic();
+        if (filVu != c.p.fil.version())
+        {
+            filVu = c.p.fil.version();
+            if (carte.isVisible())
+                carte.repaint();
+        }
+    }
     // Les ondes de la bibliotheque se rendent peu a peu
     int faites = 0;
     auto prepare = [&] (const char* id) {
@@ -399,7 +607,11 @@ void PageBiblio::resized()
     recherche.setBounds (240, 0, 200, 28);
     bProches.setBounds (w - 230 - 12 - 78 - 6 - 92, 0, 92, 28);
     bCarte.setBounds (w - 230 - 12 - 78, 0, 78, 28);
-    carte.setBounds (240, 38, w - 240, h - 38);
+    bFavoris.setBounds ((sons ? bProches.getX() : w - 230 - 12) - 6 - 84, 0, 84, 28);
+    const int bas = sons ? hautPistes + hautFil + 16 : 0;
+    pistes.setBounds (240, h - hautPistes, w - 240, hautPistes);
+    bandeFil.setBounds (240, h - hautPistes - 8 - hautFil, w - 240, hautFil);
+    carte.setBounds (240, 38, w - 240, h - 38 - bas);
     bAvant.setBounds (w - 230, 0, 230, 28);
     rGauche = { 0, 38, 230, h - 38 };
     filtres.setBounds (rGauche.withTrimmedBottom (84));
@@ -414,7 +626,7 @@ void PageBiblio::resized()
     }
     nom.setBounds (12, h - 70, 206, 26);
     bEnregistrer.setBounds (12, h - 38, 206, 26);
-    vue.setBounds (240, 38, w - 240, h - 38);
+    vue.setBounds (240, 38, w - 240, h - 38 - bas);
     const int lignes = ((int) items.size() + liste.colonnes() - 1) / liste.colonnes();
     liste.setSize (vue.getWidth() - 10, std::max (vue.getHeight(), lignes * (liste.hauteur() + 6)));
 }
@@ -450,7 +662,7 @@ void PageBiblio::paint (juce::Graphics& g)
         t << fr (" · piste ") << fr (droz::kit::info (c.laPiste().son).nom);
     if (sons && bProches.getToggleState() && vue.isVisible())
         t = fr ("proches de ") + nomReference + fr (" · piste ") + fr (droz::kit::info (c.laPiste().son).nom);
-    g.drawText (t, 452, 0, (sons ? bProches.getX() : bAvant.getX()) - 460, 28, juce::Justification::centredLeft, true);
+    g.drawText (t, 452, 0, bFavoris.getX() - 460, 28, juce::Justification::centredLeft, true);
 }
 
 //==============================================================================
@@ -490,9 +702,11 @@ void PageBiblio::Liste::paint (juce::Graphics& g)
             g.setColour (b.choisi (it) ? couleurs::accent : couleurs::line);
             g.drawRoundedRectangle (r.toFloat().reduced (0.75f), droz::ui::metrics::corner, 1.5f);
         }
+        if (it.aime || i == survol)
+            dessinerEtoile (g, etoile (i).toFloat().reduced (4.0f), it.aime, it.aime ? couleurs::accent : couleurs::dim);
         g.setColour (couleurs::text);
         g.setFont (droz::ui::body (14.0f));
-        g.drawText (it.nom, r.getX() + 12, r.getY() + 7, r.getWidth() - 24, 18, juce::Justification::centredLeft, true);
+        g.drawText (it.nom, r.getX() + 12, r.getY() + 7, r.getWidth() - (it.son != nullptr || it.ech != nullptr ? 128 : 44), 18, juce::Justification::centredLeft, true);
         g.setColour (couleurs::dim);
         g.setFont (droz::ui::body (11.0f));
         const auto e = it.etiquettes.replace (",", fr (" · ")) + (it.energie > 0 ? fr (" · énergie ") + juce::String (it.energie) : juce::String());
@@ -511,7 +725,7 @@ void PageBiblio::Liste::paint (juce::Graphics& g)
         }
         else
         {
-            g.drawText (e, r.getX() + 12, r.getY() + 26, r.getWidth() - (it.son != nullptr || it.ech != nullptr ? 116 : 24), 28, juce::Justification::topLeft, true);
+            g.drawText (e, r.getX() + 12, r.getY() + 26, r.getWidth() - (it.son != nullptr || it.ech != nullptr ? 128 : 24), 28, juce::Justification::topLeft, true);
             if (it.ech != nullptr)
             {
                 Onde o;
@@ -520,23 +734,48 @@ void PageBiblio::Liste::paint (juce::Graphics& g)
                     o.bas.push_back ((float) it.ech->onde[k] / 127.0f);
                     o.haut.push_back ((float) it.ech->onde[k + 1] / 127.0f);
                 }
-                dessinerOnde (g, juce::Rectangle<int> (r.getRight() - 100, r.getY() + 12, 88, 34).toFloat(), o, couleurGroupe (b.c.m.r, b.c.laPiste().groupe));
+                dessinerOnde (g, juce::Rectangle<int> (r.getRight() - 112, r.getY() + 12, 82, 34).toFloat(), o, couleurGroupe (b.c.m.r, b.c.laPiste().groupe));
             }
             if (it.son != nullptr && b.c.ondeConnue (it.son->id))
-                dessinerOnde (g, juce::Rectangle<int> (r.getRight() - 100, r.getY() + 12, 88, 34).toFloat(), b.c.ondeSon (it.son->id), couleurGroupe (b.c.m.r, b.c.laPiste().groupe));
+                dessinerOnde (g, juce::Rectangle<int> (r.getRight() - 112, r.getY() + 12, 82, 34).toFloat(), b.c.ondeSon (it.son->id), couleurGroupe (b.c.m.r, b.c.laPiste().groupe));
         }
     }
 }
 
+void PageBiblio::Liste::mouseDown (const juce::MouseEvent& e)
+{
+    const int i = sous (e.getPosition());
+    tenu = b.sons && i >= 0 && ! e.mods.isPopupMenu() ? passageDe (b.items[(size_t) i]) : Passage();
+    glisse = false;
+}
+
+void PageBiblio::Liste::mouseDrag (const juce::MouseEvent& e)
+{
+    if (tenu.vide() || (! glisse && e.getDistanceFromDragStart() < 6))
+        return;
+    glisse = true;
+    b.porter (tenu, e, false);
+}
+
 void PageBiblio::Liste::mouseUp (const juce::MouseEvent& e)
 {
+    if (std::exchange (glisse, false))
+    {
+        b.porter (std::exchange (tenu, {}), e, true);
+        return;
+    }
     const int i = sous (e.getPosition());
     if (i < 0 || ! e.mouseWasClicked())
         return;
     const auto it = b.items[(size_t) i]; // copie : charger peut refaire la liste
     if (! e.mods.isPopupMenu())
     {
-        b.charger (it);
+        if (! etoile (i).contains (e.getPosition()))
+            b.charger (it);
+        else if (it.kit != nullptr)
+            b.c.aimer (it.cle, it.nom);
+        else
+            b.aimer (passageDe (it));
         return;
     }
     if (it.preset.id.empty())
@@ -558,256 +797,93 @@ void PageBiblio::Liste::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-namespace
-{
-juce::Colour teinte (Machine m)
-{
-    return couleurs::track (m <= Machine::kickFantome ? droz::kit::gKick : m <= Machine::clap ? droz::kit::gSnare : m <= Machine::grains ? droz::kit::gHats
-                            : m == Machine::cymbale ? droz::kit::gCymbales : m <= Machine::lame ? droz::kit::gPercs1 : droz::kit::gPercs2);
-}
-} // namespace
-
-void PageBiblio::Carte::refaire()
-{
-    points.clear();
-    if (b.sons)
-    {
-        if (b.c.p.dossiers->visible (Dossiers::usine))
-            for (const auto& p : timbre::carte())
-                points.push_back ({ p.son, nullptr, p.x, p.y, b.gardes.count (p.son) != 0 });
-        const auto filtre = b.c.p.dossiers->filtre();
-        for (const auto& v : b.echantillons->v)
-            if (filtre.voit (*v.s))
-                points.push_back ({ nullptr, v.s.get(), v.x, v.y, b.gardesEch.count (v.s.get()) != 0 });
-    }
-    survol = nullptr;
-    voisinsDe = nullptr;
-    cinq.clear();
-    fond = {};
-    repaint();
-}
-
-juce::Point<float> PageBiblio::Carte::place (const Point& p) const
-{
-    const auto z = getLocalBounds().toFloat().reduced (30.0f, 26.0f).withTrimmedBottom (30.0f);
-    return { z.getX() + p.x * z.getWidth(), z.getBottom() - p.y * z.getHeight() };
-}
-
-const PageBiblio::Carte::Point* PageBiblio::Carte::sous (juce::Point<float> q) const
-{
-    const Point* s = nullptr;
-    float mieux = 20.0f;
-    for (const auto& p : points)
-        if (p.garde)
-            if (const float d = place (p).getDistanceFrom (q); d < mieux)
-            {
-                mieux = d;
-                s = &p;
-            }
-    return s;
-}
-
-const PageBiblio::Carte::Point* PageBiblio::Carte::trouver (const void* qui) const
-{
-    const auto i = std::find_if (points.begin(), points.end(), [qui] (const Point& p) { return p.qui() == qui; });
-    return qui != nullptr && i != points.end() ? &*i : nullptr;
-}
-
-void PageBiblio::Carte::poser (juce::Point<float> q)
-{
-    const auto* s = sous (q);
-    survoler (s);
-    if (s == nullptr || s->qui() == pose)
-        return;
-    pose = s->qui();
-    if (s->son != nullptr)
-        b.c.p.chargerSon (b.c.piste, *s->son);
-    else if (! b.c.p.chargerEchantillon (b.c.piste, *s->ech))
-        return b.c.dire (fr ("Ce fichier ne se lit plus : ") + s->ech->nom);
-    b.c.p.ecouter (b.c.piste);
-}
-
-void PageBiblio::Carte::dessinerFond (float echelle)
-{
-    echelleFond = echelle;
-    fond = juce::Image (juce::Image::ARGB, juce::jmax (1, juce::roundToInt ((float) getWidth() * echelle)), juce::jmax (1, juce::roundToInt ((float) getHeight() * echelle)), true);
-    juce::Graphics g (fond);
-    // Un tampon par couleur, pose a chaque point : bien plus rapide que des milliers de disques lisses
-    std::map<juce::uint32, juce::Image> tampons;
-    const float t = juce::jlimit (3.5f, 11.0f, 11.0f * std::sqrt (300.0f / (float) std::max<size_t> (1, points.size()))); // plus il y en a, plus ils sont petits
-    for (const bool dessus : { false, true }) // les sons filtres dessous, petits et eteints
-        for (const auto& p : points)
-        {
-            if (p.garde != dessus)
-                continue;
-            const auto q = place (p);
-            const auto c = teinte (p.machine()).withAlpha (dessus ? 1.0f : 0.3f);
-            auto& tampon = tampons[c.getARGB()];
-            if (tampon.isNull())
-            {
-                const float cote = std::ceil (2.0f * t * echelle) + 2.0f;
-                tampon = juce::Image (juce::Image::ARGB, (int) cote, (int) cote, true);
-                juce::Graphics h (tampon);
-                const juce::Point<float> centre (cote * 0.5f, cote * 0.5f);
-                if (dessus)
-                {
-                    h.setColour (c.withAlpha (0.18f));
-                    h.fillEllipse (juce::Rectangle<float> (2.0f * t * echelle, 2.0f * t * echelle).withCentre (centre));
-                }
-                const float d = (dessus ? t : t * 0.36f) * echelle;
-                h.setColour (c);
-                h.fillEllipse (juce::Rectangle<float> (d, d).withCentre (centre));
-            }
-            g.drawImageAt (tampon, juce::roundToInt (q.x * echelle - (float) tampon.getWidth() * 0.5f), juce::roundToInt (q.y * echelle - (float) tampon.getHeight() * 0.5f));
-        }
-}
-
-void PageBiblio::Carte::paint (juce::Graphics& g)
-{
-    g.setColour (couleurs::panel);
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), droz::ui::metrics::corner);
-    const float echelle = juce::jlimit (1.0f, 4.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    if (fond.isNull() || std::abs (echelle - echelleFond) > 0.01f)
-        dessinerFond (echelle);
-    g.drawImage (fond, getLocalBounds().toFloat());
-    if (points.empty())
-    {
-        g.setColour (couleurs::dim);
-        g.setFont (droz::ui::body (13.0f));
-        g.drawText (fr ("Tout est caché : clique sur un dossier à gauche pour le revoir."), getLocalBounds(), juce::Justification::centred);
-    }
-    const auto& extra = b.c.m.extra[(size_t) b.c.piste];
-    const auto* place_ = b.echantillons->trouver (extra.sample);
-    const auto* usine_ = extra.son.isNotEmpty() ? timbre::trouver (extra.son.toRawUTF8()) : nullptr;
-    const Point* ici = place_ != nullptr && b.c.m.sampleSeul (b.c.piste) ? trouver (place_->s.get()) : usine_ != nullptr ? trouver (usine_->son) : nullptr;
-    const Point* vise = trouver (survol);
-    if (ici != nullptr) // ses cinq plus proches a l'oreille, meme s'ils sont un peu plus loin sur la carte
-    {
-        auto empreinte = [] (const Point& p) -> const timbre::Empreinte* {
-            if (p.ech != nullptr)
-                return &p.ech->e;
-            const auto* q = timbre::trouver (p.son->id);
-            return q != nullptr ? &q->e : nullptr;
-        };
-        if (voisinsDe != ici->qui())
-        {
-            voisinsDe = ici->qui();
-            cinq.clear();
-            std::vector<std::pair<float, const Point*>> v;
-            if (const auto* e = empreinte (*ici))
-                for (const auto& p : points)
-                    if (const auto* f = &p != ici ? empreinte (p) : nullptr)
-                        v.push_back ({ timbre::distance (*e, *f), &p });
-            const auto n = std::min<size_t> (5, v.size());
-            std::partial_sort (v.begin(), v.begin() + (std::ptrdiff_t) n, v.end(), [] (const auto& p, const auto& q) { return p.first < q.first; });
-            for (size_t i = 0; i < n; ++i)
-                cinq.push_back (v[i].second);
-        }
-        g.setColour (couleurs::text.withAlpha (0.35f));
-        for (const auto* p : cinq)
-            g.drawLine ({ place (*ici), place (*p) }, 1.0f);
-        g.setColour (couleurs::accent);
-        g.drawEllipse (juce::Rectangle<float> (21.0f, 21.0f).withCentre (place (*ici)), 2.0f);
-    }
-    auto etiquette = [&] (const Point& p) {
-        const auto t = p.nom();
-        const auto police = droz::ui::body (13.0f);
-        const float l = std::min (320.0f, juce::GlyphArrangement::getStringWidth (police, t) + 16.0f);
-        const auto r = juce::Rectangle<float> (l, 22.0f).withCentre (place (p).translated (0.0f, -26.0f)).constrainedWithin (getLocalBounds().toFloat().reduced (4.0f));
-        g.setColour (couleurs::background);
-        g.fillRoundedRectangle (r, droz::ui::metrics::corner);
-        g.setColour (couleurs::text);
-        g.setFont (police);
-        g.drawText (t, r.reduced (6.0f, 0.0f), juce::Justification::centred, true);
-    };
-    if (ici != nullptr && ici != vise)
-        etiquette (*ici);
-    if (vise != nullptr)
-        etiquette (*vise);
-    // Reperes et legende
-    const auto bas = getLocalBounds().reduced (14, 8).removeFromBottom (18);
-    g.setFont (droz::ui::caps (9.0f));
-    g.setColour (couleurs::dim);
-    g.drawText ("GRAVE", bas, juce::Justification::centredLeft);
-    g.drawText ("AIGU", bas, juce::Justification::centredRight);
-    g.drawText ("LONG", getLocalBounds().reduced (14, 8).removeFromTop (14), juce::Justification::centredLeft);
-    g.drawText ("COURT", bas.translated (0, -20), juce::Justification::centredLeft);
-    static constexpr const char* noms[] = { "Kick", "Snare et clap", "Hats", "Cymbales", "Peaux et lames", "Cloches et tôles" };
-    g.setFont (droz::ui::body (11.0f));
-    float x = 90.0f;
-    for (int i = 0; i < 6; ++i)
-    {
-        g.setColour (couleurs::track (i));
-        g.fillEllipse (x, (float) bas.getCentreY() - 3.5f, 7.0f, 7.0f);
-        g.setColour (couleurs::dim);
-        const float l = juce::GlyphArrangement::getStringWidth (droz::ui::body (11.0f), fr (noms[i]));
-        g.drawText (fr (noms[i]), juce::Rectangle<float> (x + 12.0f, (float) bas.getY(), l + 4.0f, 18.0f), juce::Justification::centredLeft);
-        x += l + 34.0f;
-    }
-}
-
-//==============================================================================
 void PageBiblio::Filtres::placer()
 {
     titres.clear();
     puces.clear();
     int x = 12, y = 10;
+    bool plie = false;
     const int droite = getWidth() - 10;
-    auto titre = [&] (const juce::String& t) {
-        if (! puces.empty())
-            y += 34;
-        titres.push_back ({ t, y });
+    auto titre = [&] (const juce::String& t, int sorte) {
+        if (! titres.empty())
+            y += plie ? 4 : 34;
+        plie = b.sons && plies.count (sorte) != 0;
+        titres.push_back ({ t, sorte, y });
         y += 20;
         x = 12;
     };
     auto puce = [&] (const juce::String& texte, const juce::String& valeur, int sorte) {
-        const int l = juce::GlyphArrangement::getStringWidthInt (droz::ui::body (12.0f), texte) + 16;
-        if (x + l > droite)
+        const int l = juce::GlyphArrangement::getStringWidthInt (droz::ui::body (12.0f), texte) + 14;
+        if (! plie && x + l > droite)
         {
             x = 12;
             y += 27;
         }
-        puces.push_back ({ texte, valeur, sorte, { x, y, l, 23 } });
+        puces.push_back ({ texte, valeur, sorte, plie ? juce::Rectangle<int>() : juce::Rectangle<int> (x, y, l, 23) });
         x += l + 5;
     };
     if (b.sons)
     {
-        titre ("Famille");
+        titre ("Famille", 0);
         for (int i = 0; i < nbMachines; ++i)
             puce (fr (info ((Machine) i).nom), info ((Machine) i).id, 0);
     }
-    else
-    {
-        titre ("Style");
-        juce::StringArray f;
-        for (const auto& k : usine::kits())
-            f.addIfNotAlreadyThere (fr (k.famille));
-        for (const auto& t : f)
-            puce (t, t, 0);
-    }
-    titre (fr ("Caractère"));
+    titre ("Style", 3);
+    for (const auto& s : styles::noms())
+        puce (s, s, 3);
+    titre (fr ("Caractère"), 1);
     for (const char* t : caracteres)
         puce (fr (t), fr (t), 1);
     if (! b.sons)
     {
-        titre (fr ("Énergie"));
+        titre (fr ("Énergie"), 2);
         for (int i = 1; i <= 5; ++i)
             puce (juce::String (i), juce::String (i), 2);
     }
+    fin = y + (plie ? 0 : 23);
     repaint();
+}
+
+bool PageBiblio::Filtres::allumee (const Puce& p) const
+{
+    if (p.sorte == 3)
+        return (b.voulus & styles::duNom (p.valeur)) != 0;
+    return (p.sorte == 0 ? b.familles : p.sorte == 1 ? b.tags : b.energies).count (p.valeur) != 0;
 }
 
 void PageBiblio::Filtres::paint (juce::Graphics& g)
 {
-    g.setColour (couleurs::dim);
-    g.setFont (droz::ui::caps (9.0f));
     for (const auto& t : titres)
-        g.drawText (droz::ui::upper (t.first), 12, t.second, 200, 14, juce::Justification::centredLeft);
+    {
+        int allumees = 0;
+        for (const auto& p : puces)
+            allumees += p.sorte == t.sorte && allumee (p) ? 1 : 0;
+        float x = 12.0f;
+        g.setColour (couleurs::dim);
+        if (b.sons) // la section s'ouvre et se ferme
+        {
+            const auto c = juce::Point<float> (x + 4.0f, (float) t.y + 7.0f);
+            juce::Path p;
+            if (plies.count (t.sorte) == 0) p.addTriangle (c.x - 4.0f, c.y - 2.5f, c.x + 4.0f, c.y - 2.5f, c.x, c.y + 3.0f);
+            else                            p.addTriangle (c.x - 2.5f, c.y - 4.0f, c.x - 2.5f, c.y + 4.0f, c.x + 3.0f, c.y);
+            g.fillPath (p);
+            x += 14.0f;
+        }
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText (droz::ui::upper (t.texte), (int) x, t.y, 150, 14, juce::Justification::centredLeft);
+        if (allumees > 0)
+        {
+            g.setColour (couleurs::accent);
+            g.setFont (droz::ui::body (11.0f));
+            g.drawText (juce::String (allumees), getWidth() - 40, t.y, 28, 14, juce::Justification::centredRight);
+        }
+    }
     g.setFont (droz::ui::body (12.0f));
     for (const auto& p : puces)
     {
-        const auto& jeu = p.sorte == 0 ? b.familles : p.sorte == 1 ? b.tags : b.energies;
-        const bool on = jeu.count (p.valeur) != 0;
+        if (p.r.isEmpty())
+            continue;
+        const bool on = allumee (p);
         const auto r = p.r.toFloat().reduced (0.5f);
         g.setColour (on ? couleurs::accent : couleurs::line);
         if (on)
@@ -824,10 +900,24 @@ void PageBiblio::Filtres::mouseUp (const juce::MouseEvent& e)
     for (const auto& p : puces)
         if (p.r.contains (e.getPosition()))
         {
-            auto& jeu = p.sorte == 0 ? b.familles : p.sorte == 1 ? b.tags : b.energies;
-            if (jeu.erase (p.valeur) == 0)
-                jeu.insert (p.valeur);
+            if (p.sorte == 3)
+                b.voulus ^= styles::duNom (p.valeur);
+            else
+            {
+                auto& jeu = p.sorte == 0 ? b.familles : p.sorte == 1 ? b.tags : b.energies;
+                if (jeu.erase (p.valeur) == 0)
+                    jeu.insert (p.valeur);
+            }
             b.filtrer();
+            return;
+        }
+    for (const auto& t : titres)
+        if (b.sons && juce::Rectangle<int> (0, t.y - 4, getWidth(), 22).contains (e.getPosition()))
+        {
+            if (plies.erase (t.sorte) == 0)
+                plies.insert (t.sorte);
+            b.resized();
+            b.repaint();
             return;
         }
 }

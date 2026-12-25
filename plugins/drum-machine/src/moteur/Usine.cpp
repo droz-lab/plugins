@@ -624,18 +624,27 @@ void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macro
     v->rendre (g.data(), d.data(), n);
 }
 
-void peser (Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample)
+Pesee mesurerPoids (Piste p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample)
 {
     p.trimDb = 0.0f;
     std::vector<float> g, d;
     rendreCoup (p, m, mere, mMere, 48000.0, g, d, 0.6f, -1, 0.8f, sample);
-    float crete = 1.0e-6f;
+    Pesee q { 0.0f, 1.0e-6f };
     for (size_t i = 0; i < g.size(); ++i)
-        crete = std::max ({ crete, std::abs (g[i]), std::abs (d[i]) });
-    float t = poidsVise (p.son, p.machine) - poids (g.data(), d.data(), (int) g.size(), 48000.0);
+        q.crete = std::max ({ q.crete, std::abs (g[i]), std::abs (d[i]) });
+    q.poids = poids (g.data(), d.data(), (int) g.size(), 48000.0);
+    return q;
+}
+
+float trimPour (droz::kit::Son son, Machine machine, const Pesee& q) noexcept
+{
     // Un son tres bref pese peu : on borne sa crete plutot que de le pousser. Le clipper du kit fait le reste.
-    const float creteMax = p.son == droz::kit::Son::kick || p.son == droz::kit::Son::snare ? -3.0f : -8.0f;
-    t = std::min (t, creteMax - 20.0f * std::log10 (crete));
-    p.trimDb = std::clamp (t, -40.0f, 30.0f);
+    const float creteMax = son == droz::kit::Son::kick || son == droz::kit::Son::snare ? -3.0f : -8.0f;
+    return std::clamp (std::min (poidsVise (son, machine) - q.poids, creteMax - 20.0f * std::log10 (q.crete)), -40.0f, 30.0f);
+}
+
+void peser (Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample)
+{
+    p.trimDb = trimPour (p.son, p.machine, mesurerPoids (p, m, mere, mMere, sample));
 }
 } // namespace ddm::usine

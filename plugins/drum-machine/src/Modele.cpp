@@ -386,31 +386,17 @@ bool Modele::sampleSeul (int i) const noexcept
     return c[(size_t) Couche::sub].muette != 0 && c[(size_t) Couche::corps].muette != 0 && c[(size_t) Couche::click].muette != 0;
 }
 
-bool Modele::poserSample (int i, const SampleChoisi& s, Macros& m)
+namespace
 {
-    const auto audio = lireSample (s.fichier);
-    if (audio == nullptr)
-        return false;
-    // Un fantome suit une autre piste : un sample, non
-    const auto machine = s.famille == Machine::kickFantome ? Machine::kick : s.famille == Machine::snareFantome ? Machine::snare : s.famille;
-    const usine::Son* proche = nullptr;
-    float mieux = 1.0e9f;
-    for (const auto& q : timbre::carte())
-        if (const float d = timbre::distance (s.e, q.e); q.son->machine == machine && d < mieux)
-        {
-            mieux = d;
-            proche = q.son;
-        }
-    if (proche == nullptr)
-        return false;
-    auto& p = r.pistes[(size_t) i];
-    auto& e = extra[(size_t) i];
+/** Pose la synthese qui attend derriere un sample, eteinte. Rend ses macros. */
+Macros habiller (Piste& p, const SamplePret& s)
+{
     const auto tonalite = p.kick.suitTonalite;
-    m = usine::poserSon (p, *proche, true);
+    auto m = usine::poserSon (p, *s.proche, true);
     droz::kit::copierNom (p.nom, s.nom.toRawUTF8());
     p.sample.niveauDb = 0.0f;
     p.sample.synthese = 0.0f;
-    if (machine == Machine::kick)
+    if (s.proche->machine == Machine::kick)
     {
         p.kick.suitTonalite = tonalite;
         for (auto c : { Couche::sub, Couche::corps, Couche::click })
@@ -422,15 +408,137 @@ bool Modele::poserSample (int i, const SampleChoisi& s, Macros& m)
         p.kick.passeHaut = 20.0f;
         m[5] = 0.0f;
     }
+    return m;
+}
+} // namespace
+
+SamplePret preparerSample (const SampleChoisi& s)
+{
+    const juce::ScopedNoDenormals sansDenormaux;
+    SamplePret r;
+    r.chemin = s.fichier.getFullPathName();
+    r.nom = s.nom;
+    // Un fantome suit une autre piste : un sample, non
+    const auto machine = s.famille == Machine::kickFantome ? Machine::kick : s.famille == Machine::snareFantome ? Machine::snare : s.famille;
+    float mieux = 1.0e9f;
+    for (const auto& q : timbre::carte())
+        if (const float d = timbre::distance (s.e, q.e); q.son->machine == machine && d < mieux)
+        {
+            mieux = d;
+            r.proche = q.son;
+        }
+    if (r.proche == nullptr)
+        return r;
+    r.audio = lireSample (s.fichier);
+    if (r.audio == nullptr)
+        return r;
+    Piste p;
+    const auto m = habiller (p, r);
+    r.pesee = usine::mesurerPoids (p, m, nullptr, nullptr, r.audio->vue());
+    return r;
+}
+
+bool Modele::poserSample (int i, const SamplePret& s, Macros& m)
+{
+    if (i < 0 || i >= nbPistes || s.audio == nullptr || s.proche == nullptr)
+        return false;
+    auto& p = r.pistes[(size_t) i];
+    auto& e = extra[(size_t) i];
+    m = habiller (p, s);
     const bool ferme = e.cadenas;
     e = {};
     e.cadenas = ferme;
-    e.sample = s.fichier.getFullPathName();
-    e.audio = audio;
+    e.sample = s.chemin;
+    e.audio = s.audio;
     e.macros = m;
     relierVariantes();
-    usine::peser (p, m, nullptr, nullptr, audio->vue());
+    p.trimDb = usine::trimPour (p.son, p.machine, s.pesee);
     return true;
+}
+
+std::array<int, nbPistes> Modele::cases() const
+{
+    constexpr int nbColonnes = nbPistes / 2;
+    std::array<int, nbPistes> c;
+    c.fill (-1);
+    std::vector<int> reste; // par groupe, puis par numero
+    for (int g = 0; g < droz::kit::maxGroupes; ++g)
+        for (int i = 0; i < nbPistes; ++i)
+            if (r.pistes[(size_t) i].active != 0 && r.pistes[(size_t) i].groupe == g)
+                reste.push_back (i);
+    std::erase_if (reste, [&] (int i) {
+        const int q = places[(size_t) i];
+        if (q < 0 || q >= nbPistes || c[(size_t) q] >= 0)
+            return false;
+        c[(size_t) q] = i;
+        return true;
+    });
+    const auto son = [this] (int i) { return r.pistes[(size_t) i].son; };
+    using S = droz::kit::Son;
+    // Qui va sous qui, du plus evident au moins evident
+    static constexpr std::pair<S, S> sous[] = {
+        { S::kickFantome, S::kick }, { S::snareFantome, S::snare }, { S::rim, S::clap }, { S::rim, S::snare }, { S::clap, S::snare }, { S::hatPedale, S::hatFerme },
+        { S::shaker, S::hatOuvert }, { S::cabasa, S::hatOuvert }, { S::tambourin, S::hatOuvert }, { S::hatOuvert, S::hatFerme }, { S::cabasa, S::shaker }, { S::tambourin, S::shaker },
+        { S::crash, S::ride }, { S::clocheRide, S::ride }, { S::tomBasse, S::tom }, { S::tom, S::tomAigu }, { S::peau, S::conga }, { S::triangle, S::cloche }, { S::clave, S::woodblock },
+    };
+    if (std::any_of (c.begin(), c.end(), [] (int i) { return i >= 0; }))
+    {
+        // Rangement fait a la main : une piste arrivee depuis va sous la sienne, sinon dans la premiere case libre
+        for (int i : reste)
+        {
+            int ou = -1;
+            for (const auto& [bas, haut] : sous)
+                for (int k = 0; k < nbColonnes && ou < 0; ++k)
+                    if (son (i) == bas && c[(size_t) k] >= 0 && son (c[(size_t) k]) == haut && c[(size_t) (k + nbColonnes)] < 0)
+                        ou = k + nbColonnes;
+            for (int k = 0; k < nbPistes && ou < 0; ++k)
+                if (c[(size_t) k] < 0)
+                    ou = k;
+            c[(size_t) ou] = i;
+        }
+        return c;
+    }
+    struct Colonne { int haut, bas; };
+    std::vector<Colonne> cols;
+    for (int i : reste)
+        cols.push_back ({ i, -1 });
+    const auto unir = [&cols] (size_t haut, size_t bas) {
+        cols[haut].bas = cols[bas].haut;
+        cols.erase (cols.begin() + (std::ptrdiff_t) bas);
+    };
+    const auto paire = [&] (auto&& va) { // la premiere paire de pistes encore seules qui convient
+        for (size_t a = 0; a < cols.size(); ++a)
+            for (size_t b = 0; b < cols.size(); ++b)
+                if (a != b && cols[a].bas < 0 && cols[b].bas < 0 && va (cols[a].haut, cols[b].haut))
+                {
+                    unir (a, b);
+                    return true;
+                }
+        return false;
+    };
+    while (paire ([this] (int a, int b) { return r.pistes[(size_t) b].varianteDe == a && r.pistes[(size_t) a].varianteDe < 0; })) {}
+    for (const auto& [bas, haut] : sous)
+        while (paire ([&, b1 = bas, h1 = haut] (int a, int b) { return son (a) == h1 && son (b) == b1; })) {}
+    while ((int) cols.size() > nbColonnes
+           && (paire ([this] (int a, int b) { return a < b && r.pistes[(size_t) a].groupe == r.pistes[(size_t) b].groupe; }) || paire ([] (int, int) { return true; }))) {}
+    for (size_t k = 0; k < cols.size() && k < (size_t) nbColonnes; ++k)
+    {
+        c[k] = cols[k].haut;
+        c[k + (size_t) nbColonnes] = cols[k].bas;
+    }
+    return c;
+}
+
+void Modele::echangerCases (int a, int b)
+{
+    if (a < 0 || b < 0 || a >= nbPistes || b >= nbPistes)
+        return;
+    auto c = cases();
+    std::swap (c[(size_t) a], c[(size_t) b]);
+    places = sansPlaces();
+    for (int k = 0; k < nbPistes; ++k)
+        if (c[(size_t) k] >= 0)
+            places[(size_t) c[(size_t) k]] = (int8_t) k;
 }
 
 std::unique_ptr<juce::XmlElement> Modele::versXml() const
@@ -454,6 +562,8 @@ std::unique_ptr<juce::XmlElement> Modele::versXml() const
         {
             auto e = pisteVersXml (r.pistes[(size_t) i], extra[(size_t) i]);
             e->setAttribute ("numero", i);
+            if (places[(size_t) i] >= 0)
+                e->setAttribute ("place", (int) places[(size_t) i]);
             if (extra[(size_t) i].cadenas)
                 e->setAttribute ("cadenas", 1);
             x->addChildElement (e.release());
@@ -478,6 +588,7 @@ void Modele::depuisXml (const juce::XmlElement& x)
         const auto i = (size_t) entier (*e, "numero", 0, 0, nbPistes - 1);
         pisteDepuisXml (*e, m.r.pistes[i], m.extra[i], true, &extra);
         m.extra[i].cadenas = e->getBoolAttribute ("cadenas");
+        m.places[i] = (int8_t) entier (*e, "place", -1, -1, nbPistes - 1);
     }
     for (auto& p : m.r.pistes) // une piste a toujours un groupe qui existe
         if (p.active != 0 && m.r.groupes[p.groupe].actif == 0)

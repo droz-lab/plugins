@@ -31,6 +31,16 @@ SamplePtr lireSample (const juce::File& f, bool rogner = true); // rogner : reti
 
 /** Un sample a jouer seul sur une piste. */
 struct SampleChoisi { juce::File fichier; juce::String nom; Machine famille; timbre::Empreinte e; };
+/** Le meme, lu et pese : il ne reste qu'a le poser. */
+struct SamplePret
+{
+    SamplePtr audio; // nullptr : illisible
+    const usine::Son* proche = nullptr; // la synthese qui attend derriere
+    usine::Pesee pesee;
+    juce::String chemin, nom;
+};
+/** La partie longue (disque, mesure), sans toucher au kit : tout fil sauf l'audio. */
+SamplePret preparerSample (const SampleChoisi& s);
 
 /** Un kit d'usine pret a poser : pistes placees et pesees, macros, mixage de depart. */
 struct KitPret
@@ -64,6 +74,18 @@ struct Modele
     Reglages r;
     std::array<Extra, nbPistes> extra {};
     juce::String kit, nomKit;    // id du kit d'usine (ou de la bibliotheque) et nom affiche
+    std::array<int8_t, nbPistes> places = sansPlaces(); // case choisie a la main sur la page Kit, -1 = rangee toute seule
+
+    static constexpr std::array<int8_t, nbPistes> sansPlaces() noexcept
+    {
+        std::array<int8_t, nbPistes> v {};
+        v.fill (-1);
+        return v;
+    }
+    /** La piste de chaque case, -1 = libre. 0 a 7 : les principales ; 8 a 15 : les secondaires, chacune sous la sienne. */
+    std::array<int, nbPistes> cases() const;
+    /** Echange deux cases (l'une peut etre libre) et garde tout le rangement. */
+    void echangerCases (int a, int b);
 
     /** Etat complet, hors parametres. */
     std::unique_ptr<juce::XmlElement> versXml() const;
@@ -86,7 +108,8 @@ struct Modele
     /** Vrai si la piste joue son sample seul, la synthese eteinte derriere. */
     bool sampleSeul (int i) const noexcept;
     /** Le sample joue seul, pese comme un son d'usine. Rend les macros de la synthese qui attend derriere. Faux : illisible, rien n'a change. */
-    bool poserSample (int i, const SampleChoisi& s, Macros& m);
+    bool poserSample (int i, const SamplePret& s, Macros& m);
+    bool poserSample (int i, const SampleChoisi& s, Macros& m) { return poserSample (i, preparerSample (s), m); }
     juce::String nom (int i) const { return juce::String::fromUTF8 (r.pistes[(size_t) i].nom); }
     juce::String nomGroupe (int g) const { return juce::String::fromUTF8 (r.groupes[(size_t) g].nom); }
     int nbActives() const noexcept
