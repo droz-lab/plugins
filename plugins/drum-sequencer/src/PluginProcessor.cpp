@@ -3861,6 +3861,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
     state.setProperty ("compo_repliee", compoRepliee.load(), nullptr);
     state.setProperty ("disposition_ui", dispositionUI.load(), nullptr);
+    state.setProperty ("hauteur_bas_ui", hauteurBasUI.load(), nullptr);
     state.setProperty ("edition_repliee", editionRepliee.load(), nullptr);
     state.setProperty ("carte_notes", carteNotes.load(), nullptr);
     state.setProperty ("mods_fills", sortieModsFills.load(), nullptr);
@@ -3921,6 +3922,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
     compoRepliee = static_cast<bool> (state.getProperty ("compo_repliee", false));
     dispositionUI = juce::jlimit (-1, 1023, static_cast<int> (state.getProperty ("disposition_ui", -1)));
+    hauteurBasUI = juce::jlimit (120, 420, static_cast<int> (state.getProperty ("hauteur_bas_ui", 172)));
     editionRepliee = static_cast<bool> (state.getProperty ("edition_repliee", false));
     carteNotes = juce::jlimit (0, (int) dds::Carte::nb - 1, static_cast<int> (state.getProperty ("carte_notes", 0)));
     sortieModsFills = juce::jlimit (0, 2, static_cast<int> (state.getProperty ("mods_fills", 0)));

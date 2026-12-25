@@ -435,6 +435,7 @@ public:
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> compoRepliee { false }; // 0.23 : bandeau Compo Groove replie (garde dans l'etat)
     // 24/12 : fenetres du bas et de droite (droz::ui::Disposition, texte court) et barre d'edition repliee, gardees dans l'etat
+    std::atomic<int> hauteurBasUI { 172 }; // 25/12 : hauteur de la fenetre du bas (reglee a la souris)
     std::atomic<int> dispositionUI { -1 }; // bas | droite << 4 | basReplie << 8 | droiteReplie << 9 ; -1 = par defaut
     std::atomic<bool> editionRepliee { false };
     std::atomic<int> carteNotes { 0 }; // 0.24 : carte de notes (dds::Carte : GM, Addictive Drums 2), gardee dans l'etat

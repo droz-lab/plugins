@@ -845,6 +845,24 @@ private:
     int gaucheW = 1076;
     juce::Rectangle<int> zoneDroite, zonePageDroite;
     bool pageVisible (int k) const { return (dispo.bas == k && ! dispo.basReplie) || (dispo.droite == k && ! dispo.droiteReplie); }
+    // 25/12 (Zomban : « une fenetre seulement, layout ajustable ») : page 6 = Live (2 pads + memoires reduites), premiere
+    // dans les onglets ; la fenetre de droite repliee par defaut ; la hauteur du bas se regle en tirant son bord haut
+    static constexpr int pageLive = 6, nbPagesUI = 7;
+    static int pageDeOnglet (int k) { return k == 0 ? pageLive : k - 1; }
+    static int ongletDePage (int p) { return p == pageLive ? 0 : p + 1; }
+    struct PoigneeBas final : public juce::Component, public juce::SettableTooltipClient
+    {
+        explicit PoigneeBas (Contenu& c) : contenu (c) { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); setRepaintsOnMouseActivity (true); }
+        void paint (juce::Graphics& g) override;
+        void mouseDown (const juce::MouseEvent&) override { depart = contenu.hauteurBasActuelle(); }
+        void mouseDrag (const juce::MouseEvent& e) override { contenu.reglerHauteurBas (depart - e.getDistanceFromDragStartY()); }
+        void mouseDoubleClick (const juce::MouseEvent&) override { contenu.reglerHauteurBas (hauteurBasDefaut); }
+        Contenu& contenu;
+        int depart = 0;
+    };
+    PoigneeBas poigneeBas { *this };
+    int hauteurBasActuelle() const;
+    void reglerHauteurBas (int h);
     void appliquerDisposition();
     void placerPage (int k, juce::Rectangle<int> r);
     juce::Rectangle<int> zoneLettre (int i) const { return caseMesure (i).withWidth (42); } // clic : A <-> B
@@ -859,7 +877,7 @@ private:
         Contenu& contenu;
     };
     FermeurDehors fermeur { *this };
-    static constexpr int hauteurBas = 172; // 24/12 : la grille d'abord, la fenetre du bas plus basse
+    static constexpr int hauteurBasDefaut = 172, hauteurBasMin = 120, hauteurBasMax = 420; // 25/12 : reglable a la souris
     bool choixVientDOuvrir = false;
     void fermerDehors (const juce::MouseEvent& e);
     void menuReinitialiser();

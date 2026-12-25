@@ -135,37 +135,35 @@ juce::Rectangle<int> Grille::ligne (juce::Rectangle<int> zone, int v) const
 
 void Grille::rangerParRole()
 {
-    // 0.28 (24/12) : rangee par groupes, comme la boite a rythme (par roles avant : voir la 0.27) (Kick, Snare, Hats, Cymbales, Percs 1, Percs 2...) ;
-    // le role reste sur chaque piste (couleur de ses notes) et dans les tuiles du haut
+    // 0.28 (25/12, choix Zomban) : rangee par roles (comme la 0.27) ; le groupe du son (droz/kit.h) est ecrit sous le nom de chaque piste
+    static const int ordreRoles[] = { dds::roles::pouls, dds::roles::backbeat, dds::roles::clave, dds::roles::reponse, dds::roles::accompagnement, dds::roles::libre };
+    int row = 0, g = -1;
+    nbRoles = 0;
+    for (int ro : ordreRoles)
     {
-        int row = 0, g = -1;
-        nbRoles = 0;
-        for (int gr = 0; gr < droz::kit::maxGroupes; ++gr)
+        bool vu1 = false;
+        for (int v = 0; v < nbV; ++v)
         {
-            bool vu1 = false;
-            for (int v = 0; v < nbV; ++v)
+            int r = processor.roleEffectif (v);
+            if (r < dds::roles::pouls || r > dds::roles::libre)
+                r = dds::roles::libre;
+            if (r != ro)
+                continue;
+            if (! vu1)
             {
-                if (processor.groupeDe (v) != gr)
-                    continue;
-                if (! vu1)
-                {
-                    vu1 = true;
-                    ++g;
-                    ++nbRoles;
-                }
-                int r = processor.roleEffectif (v);
-                if (r < dds::roles::pouls || r > dds::roles::libre)
-                    r = dds::roles::libre;
-                ordre[row] = v;
-                rangLigne[v] = row;
-                roleV[v] = r;
-                groupeV[v] = gr;
-                groupeLigne[row] = g;
-                ++row;
+                vu1 = true;
+                ++g;
+                ++nbRoles;
             }
+            ordre[row] = v;
+            rangLigne[v] = row;
+            roleV[v] = ro;
+            groupeV[v] = processor.groupeDe (v);
+            groupeLigne[row] = g;
+            ++row;
         }
-        versionKitVue = processor.versionKit.load();
     }
+    versionKitVue = processor.versionKit.load();
 }
 
 void Grille::calculer()
@@ -797,9 +795,9 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         for (int pv = 0; pv < nbV; ++pv)
             if (ligne (zone, pv).withWidth (largeurNoms - 142).contains (e.getPosition()))
             {
-                // 0.28 : sur le nom du groupe (premiere ligne du groupe, a gauche), le menu du groupe
-                const int row = rangLigne[pv];
-                if (e.x < ligne (zone, pv).getX() + 92 && (row == 0 || groupeV[ordre[row - 1]] != groupeV[pv]))
+                // 25/12 : sur la ligne du groupe (sous le nom), le menu du groupe (renommer, couleur)
+                const auto lp = ligne (zone, pv);
+                if (lp.getHeight() >= 26 && e.x >= lp.getX() + 92 && e.y > lp.getCentreY() + 2)
                     menuGroupe (groupeV[pv]);
                 else
                     menuSon (pv); // 24/12 (Zomban) : clic droit sur le nom = le son de la piste (donc sa note MIDI)
@@ -1257,21 +1255,21 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 
     const auto zone = area.toNearestInt();
     {
-        // 0.28 : le groupe a gauche de ses pistes (nom en capitales et trait de sa couleur sur toute sa hauteur) ;
-        // clic droit sur le nom du groupe : le renommer, sa couleur
+        // 25/12 (Zomban) : le role a gauche de ses pistes (nom en capitales et trait de sa couleur sur toute sa hauteur)
+        static const char* nomsBandes[] = { "", "Pouls", "Backbeat", "Clave", "Réponse", "Accomp.", "Libre" };
         int row = 0;
         while (row < nbV)
         {
-            const int gr = groupeV[ordre[row]];
+            const int ro = juce::jlimit (1, 6, roleV[ordre[row]]);
             int fin = row;
-            while (fin + 1 < nbV && groupeV[ordre[fin + 1]] == gr)
+            while (fin + 1 < nbV && roleV[ordre[fin + 1]] == roleV[ordre[row]])
                 ++fin;
             const auto l0 = ligne (zone, ordre[row]), l1 = ligne (zone, ordre[fin]);
-            const auto col = colours::track (processor.kitPerso.groupes[gr].couleur);
+            const auto col = pal::couleurRole (ro);
             g.setColour (col);
             g.fillRoundedRectangle ((float) l0.getX() + 6, (float) l0.getY() + 3, 3.0f, (float) (l1.getBottom() - l0.getY() - 6), 1.5f);
             g.setFont (droz::ui::caps (8.5f));
-            g.drawText (droz::ui::upper (processor.nomGroupe (gr)), l0.getX() + 14, l0.getY(), 76, l0.getHeight(), juce::Justification::centredLeft, true);
+            g.drawText (droz::ui::upper (fr (nomsBandes[ro])), l0.getX() + 14, l0.getY(), 76, l0.getHeight(), juce::Justification::centredLeft, true);
             row = fin + 1;
         }
     }
@@ -1289,17 +1287,17 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         {
             // 24/12 : un nom long se serre (puis se coupe) avant l'engrenage, au lieu de passer dessous
             const int x0 = l.getX() + 92, x1 = boutonReglages (zone, v).getX() - 4;
-            // 25/12 (Zomban) : le role aussi, sous le nom (petites capitales, sa couleur) ; ligne basse : un point de couleur
-            static const char* nomsRoles[] = { "", "Pouls", "Backbeat", "Clave", "Réponse", "Accomp.", "Libre" };
-            const int ro = juce::jlimit (1, 6, roleV[v]);
-            const auto cr = pal::couleurRole (ro).withMultipliedAlpha (muet ? 0.45f : 1.0f);
+            // 25/12 (Zomban) : sous le nom, le groupe ou va son son (petites capitales, couleur du groupe) ; ligne basse : un point de couleur ;
+            // clic droit sur le nom : son, groupe (nom, couleur)
+            const int gr = juce::jlimit (0, droz::kit::maxGroupes - 1, groupeV[v]);
+            const auto cr = colours::track (processor.kitPerso.groupes[gr].couleur).withMultipliedAlpha (muet ? 0.45f : 1.0f);
             if (l.getHeight() >= 26)
             {
                 const int hn = 15, y0 = l.getCentreY() - (hn + 10) / 2;
                 g.drawFittedText (processor.nomPiste (v), x0, y0, juce::jmax (10, x1 - x0), hn, juce::Justification::centredLeft, 1, 0.8f);
                 g.setColour (cr);
                 g.setFont (droz::ui::caps (7.5f));
-                g.drawText (droz::ui::upper (fr (nomsRoles[ro])), x0, y0 + hn, juce::jmax (10, x1 - x0), 10, juce::Justification::centredLeft, true);
+                g.drawText (fr ("→ ") + droz::ui::upper (processor.nomGroupe (gr)), x0, y0 + hn, juce::jmax (10, x1 - x0), 10, juce::Justification::centredLeft, true);
             }
             else
             {
@@ -5323,14 +5321,16 @@ Contenu::Contenu (PluginProcessor& p)
     {
         // 24/12 (Zomban) : la fenetre du bas et celle de droite, chacune avec la page qu'on veut, repliables
         juce::StringArray noms, aides;
-        static const char* n[] = { "Jeu", "Structure", "Interactions", "Courbes", "Mémoires", "Avancé" };
-        static const char* a[] = { "Jouer à la main : quatre pads au choix (Forme, Énergie, Rolls, Densité, Groove, Son, Clave).",
+        // 25/12 : Live d'abord (onglet 0 = page 6), puis les pages dans leur ordre
+        static const char* n[] = { "Live", "Jeu", "Structure", "Interactions", "Courbes", "Mémoires", "Avancé" };
+        static const char* a[] = { "En live : deux pads et les mémoires, d'un coup d'oeil.",
+                                   "Jouer à la main : quatre pads au choix (Forme, Énergie, Rolls, Densité, Groove, Son, Clave).",
                                    "Les phrases et l'arc : séquence, longueur, formes, arc et fills dessinés au crayon, drop.",
                                    "Les rangs (qui mène), avec qui chaque rôle joue dans le live, et ce qu'il fait en fin de phrase.",
                                    "Les courbes CC (modulations) qui jouent avec le groove.",
                                    "Les mémoires (16 cases par banque), la bascule et les 8 dernières idées.",
                                    "Vie, évolution, ornements, fills, variations, swing, humain, groove, clave." };
-        for (int k = 0; k < 6; ++k)
+        for (int k = 0; k < nbPagesUI; ++k)
         {
             noms.add (fr (n[k]));
             aides.add (fr (a[k]));
@@ -5339,12 +5339,18 @@ Contenu::Contenu (PluginProcessor& p)
         {
             en->setPages (noms, aides);
             // 24/12 : un petit dessin anime par page (l'ordre des pages est celui de droz::ui::Page)
-            en->dessinerIcone = [] (juce::Graphics& g, juce::Rectangle<float> z, int page, juce::Colour c, double t) {
-                droz::ui::dessinerPage (g, z, static_cast<droz::ui::Page> (juce::jlimit (0, 5, page)), c, t);
+            en->dessinerIcone = [] (juce::Graphics& g, juce::Rectangle<float> z, int k, juce::Colour c, double t) {
+                // Live : le dessin des pads (Jeu)
+                const int pg = pageDeOnglet (k);
+                droz::ui::dessinerPage (g, z, static_cast<droz::ui::Page> (pg == pageLive ? 0 : juce::jlimit (0, 5, pg)), c, t);
             };
             const bool d = en == &enteteDroite;
             en->onChoix = [this, d] (int k) {
-                dispo.choisir (d, k);
+                const int pg = pageDeOnglet (k);
+                // 25/12 : Jeu ou Memoires choisis ici alors que l'autre fenetre est sur Live : Live lui laisse la place
+                if ((pg == 0 || pg == 4) && dispo.page (! d) == pageLive)
+                    (d ? dispo.bas : dispo.droite) = pg == 0 ? 4 : 0;
+                dispo.choisir (d, pg);
                 dispo.replier (d, false);
                 appliquerDisposition();
             };
@@ -5357,19 +5363,23 @@ Contenu::Contenu (PluginProcessor& p)
         const int pk = processor.dispositionUI.load();
         if (pk >= 0)
         {
-            dispo.bas = juce::jlimit (0, 5, pk & 15);
-            dispo.droite = juce::jlimit (0, 5, (pk >> 4) & 15);
+            dispo.bas = juce::jlimit (0, nbPagesUI - 1, pk & 15);
+            dispo.droite = juce::jlimit (0, nbPagesUI - 1, (pk >> 4) & 15);
             dispo.basReplie = (pk >> 8) & 1;
             dispo.droiteReplie = (pk >> 9) & 1;
             if (dispo.bas == dispo.droite)
-                dispo.droite = (dispo.bas + 1) % 6;
+                dispo.droite = (dispo.bas + 1) % nbPagesUI;
         }
         else
         {
-            dispo.bas = 0;    // en live : les gestes en bas...
-            dispo.droite = 4; // ... et les memoires a droite
+            // 25/12 (Zomban : « 2 fenetres, ca deforme tout ») : une seule fenetre, en bas, sur Live ;
+            // celle de droite existe toujours, repliee en bande
+            dispo.bas = pageLive;
+            dispo.droite = 1;
+            dispo.droiteReplie = true;
         }
     }
+    addAndMakeVisible (poigneeBas);
     reinitB.setButtonText (fr ("Réinitialiser ▾"));
     reinitB.setTooltip (fr ("Remettre selon le style : les rôles, le swing et le placement des groupes, le style de chaque rôle, la clave."));
     reinitB.onClick = [this] { menuReinitialiser(); };
@@ -5411,7 +5421,9 @@ Contenu::~Contenu()
 void Contenu::montrerOnglet (int o)
 {
     // 24/12 : montrer une page. Deja visible (en bas ou a droite) : rien ne bouge ; sinon elle s'ouvre en bas.
-    o = juce::jlimit (0, 5, o);
+    o = juce::jlimit (0, nbPagesUI - 1, o);
+    if ((o == 0 || o == 4) && dispo.droite == pageLive && ! pageVisible (o))
+        dispo.droite = o == 0 ? 4 : 0; // 25/12 : Live (a droite) laisse la place a Jeu ou Memoires
     if (! pageVisible (o))
     {
         if (dispo.droite == o && dispo.droiteReplie)
@@ -5427,9 +5439,19 @@ void Contenu::montrerOnglet (int o)
 
 void Contenu::appliquerDisposition()
 {
+    // 25/12 : Live montre deux pads et les memoires : l'autre fenetre ne montre alors ni Jeu ni Memoires
+    for (const bool d : { false, true })
+        if (dispo.page (d) == pageLive)
+        {
+            int& autre = d ? dispo.bas : dispo.droite;
+            if (autre == 0 || autre == 4)
+                autre = 1;
+        }
     processor.dispositionUI = dispo.bas | (dispo.droite << 4) | ((int) dispo.basReplie << 8) | ((int) dispo.droiteReplie << 9);
     onglet = dispo.bas; // le titre du bas
-    for (auto* pj : { &padA, &padB, &padC, &padD })
+    for (auto* pj : { &padA, &padB })
+        pj->setVisible (pageVisible (0) || pageVisible (pageLive));
+    for (auto* pj : { &padC, &padD })
         pj->setVisible (pageVisible (0));
     panneauStructure.setVisible (pageVisible (1));
     arcProfondeurBox.setVisible (pageVisible (1));
@@ -5438,10 +5460,10 @@ void Contenu::appliquerDisposition()
         panneauInteractions.maj();
     courbesPanneau.setVisible (pageVisible (3));
     infos[5].setVisible (pageVisible (3));
-    pads.setVisible (pageVisible (4));
+    pads.setVisible (pageVisible (4) || pageVisible (pageLive));
     historique.setVisible (pageVisible (4));
     for (auto& bb : bascules)
-        bb.setVisible (pageVisible (4));
+        bb.setVisible (pageVisible (4) || pageVisible (pageLive));
     swingC.setVisible (false);
     humainC.setVisible (false);
     infos[2].setVisible (false);
@@ -5451,8 +5473,8 @@ void Contenu::appliquerDisposition()
         jeu.maj();
     for (auto& b : onglets)
         b.setVisible (false);
-    enteteBas.setEtat (dispo.bas, dispo.droite, dispo.basReplie);
-    enteteDroite.setEtat (dispo.droite, dispo.bas, dispo.droiteReplie);
+    enteteBas.setEtat (ongletDePage (dispo.bas), ongletDePage (dispo.droite), dispo.basReplie);
+    enteteDroite.setEtat (ongletDePage (dispo.droite), ongletDePage (dispo.bas), dispo.droiteReplie);
     if (getWidth() > 0)
         resized();
     if (pageVisible (1))
@@ -5620,7 +5642,7 @@ void Contenu::timerCallback()
     ++compteur;
     if (compteur % 4 == 0)
         tuiles.repaint();
-    if (compteur % 2 == 0 && pageVisible (0))
+    if (compteur % 2 == 0 && (pageVisible (0) || pageVisible (pageLive)))
         for (auto* pj : { &padA, &padB, &padC, &padD })
             pj->repaint();
     if (const int vi = (int) processor.versionIdees; vi != versionIdeesVue)
@@ -5940,13 +5962,14 @@ void Contenu::paint (juce::Graphics& g)
         g.setColour (colours::panel);
         g.fillRoundedRectangle (zoneJeu.toFloat(), 4.0f);
         g.fillRoundedRectangle (zoneDroite.toFloat(), 4.0f);
-        static const char* titres[] = { "JEU · À LA MAIN", "STRUCTURE · PHRASES ET ARC", "INTERACTIONS · RANGS ET LIENS", "COURBES", "", "AVANCÉ" };
+        static const char* titres[] = { "JEU · À LA MAIN", "STRUCTURE · PHRASES ET ARC", "INTERACTIONS · RANGS ET LIENS", "COURBES", "", "AVANCÉ", "LIVE · GESTES ET MÉMOIRES" };
         g.setColour (colours::dim);
         g.setFont (droz::ui::caps (9.0f));
-        g.drawText (fr (titres[dispo.bas]), zoneJeu.getX() + 14, zoneJeu.getY() + 6, 300, 16, juce::Justification::centredLeft);
+        g.drawText (fr (titres[juce::jlimit (0, nbPagesUI - 1, dispo.bas)]), zoneJeu.getX() + 14, zoneJeu.getY() + 6, 300, 16, juce::Justification::centredLeft);
+        if (pageVisible (4) || pageVisible (pageLive))
+            g.drawText ("BASCULE", bascules[0].getX() - 70, bascules[0].getY(), 70, metrics::row, juce::Justification::centredLeft);
         if (pageVisible (4))
         {
-            g.drawText ("BASCULE", bascules[0].getX() - 70, bascules[0].getY(), 70, metrics::row, juce::Justification::centredLeft);
             g.drawText (fr ("AVANT · LES 8 DERNIÈRES IDÉES"), historique.getX(), historique.getY() - 20, historique.getWidth(), 16, juce::Justification::centredLeft);
         }
     }
@@ -6135,7 +6158,7 @@ void Contenu::placerZones()
     barreY = zoneSequence.getBottom() + 6;
     // 24/12 (Zomban) : la fenetre de droite s'arrete au-dessus de celle du bas, qui prend toute la largeur
     const int basW = W - 2 * gaucheX;
-    zoneJeu = dispo.basReplie ? juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - 24, basW, 24 } : juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - hauteurBas, basW, hauteurBas };
+    zoneJeu = dispo.basReplie ? juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - 24, basW, 24 } : juce::Rectangle<int> { gaucheX, H - metrics::footer - 8 - hauteurBasActuelle(), basW, hauteurBasActuelle() };
     zoneOnglet = zoneJeu.withTrimmedTop (28);
     zoneMemoires = zoneOnglet;
     zoneGestes = zoneOnglet;
@@ -6283,8 +6306,62 @@ void Contenu::placerPage (int k, juce::Rectangle<int> zo)
             break;
         }
         case 5: jeu.setBounds (zo.reduced (4, 2)); break;
+        case pageLive:
+        {
+            // 25/12 : Live = les deux premiers pads (carres) a gauche, les memoires reduites et la bascule a droite
+            if (etroit)
+            {
+                const int pw = (zo.getWidth() - 16 - 12) / 2, ph = juce::jmin (pw + 40, (zo.getHeight() - 8) / 2);
+                padA.setBounds (zo.getX() + 8, zo.getY() + 2, pw, ph);
+                padB.setBounds (zo.getX() + 8 + pw + 12, zo.getY() + 2, pw, ph);
+                const auto zm = zo.withTrimmedTop (ph + 10).reduced (8, 0);
+                const int yB = zm.getBottom() - metrics::row - 4;
+                const int bbw = (zm.getWidth() - 70 - 12) / 4;
+                for (int i = 0; i < 4; ++i)
+                    bascules[(size_t) i].setBounds (zm.getX() + 70 + i * (bbw + 4), yB, bbw, metrics::row);
+                pads.setBounds (zm.withBottom (yB - 6));
+            }
+            else
+            {
+                const int ph = zo.getHeight() - 8;
+                const int pw = juce::jmin (ph + 110, (zo.getWidth() - 36) / 4);
+                padA.setBounds (zo.getX() + 8, zo.getY() + 2, pw, ph);
+                padB.setBounds (zo.getX() + 8 + pw + 12, zo.getY() + 2, pw, ph);
+                const auto zm = zo.withLeft (padB.getRight() + 20).reduced (0, 6).withTrimmedRight (12);
+                const int yB = zm.getBottom() - metrics::row;
+                const int bbw = juce::jmin (104, (zm.getWidth() - 70 - 12) / 4);
+                for (int i = 0; i < 4; ++i)
+                    bascules[(size_t) i].setBounds (zm.getX() + 70 + i * (bbw + 4), yB, bbw, metrics::row);
+                pads.setBounds (zm.withBottom (yB - 6));
+            }
+            break;
+        }
         default: break;
     }
+}
+
+int Contenu::hauteurBasActuelle() const
+{
+    return juce::jlimit (hauteurBasMin, hauteurBasMax, processor.hauteurBasUI.load());
+}
+
+void Contenu::reglerHauteurBas (int h)
+{
+    // 25/12 (Zomban : « un layout ajustable ») : tirer le bord haut de la fenetre du bas ; double-clic = hauteur de depart
+    h = juce::jlimit (hauteurBasMin, hauteurBasMax, h);
+    if (h == processor.hauteurBasUI.load())
+        return;
+    processor.hauteurBasUI = h;
+    resized();
+    repaint();
+}
+
+void Contenu::PoigneeBas::paint (juce::Graphics& g)
+{
+    // un petit trait au centre, plus visible au survol
+    g.setColour (isMouseOverOrDragging() ? colours::accent : colours::line);
+    const auto c = getLocalBounds().toFloat().getCentre();
+    g.fillRoundedRectangle (c.x - 22.0f, c.y - 1.5f, 44.0f, 3.0f, 1.5f);
 }
 
 void Contenu::resized()
@@ -6401,6 +6478,9 @@ void Contenu::resized()
     swingC.setBounds (0, 0, 0, 0);
     humainC.setBounds (0, 0, 0, 0);
     enteteBas.setBounds (zoneJeu.getX() + 6, zoneJeu.getY() + 2, zoneJeu.getWidth() - 12, 24);
+    poigneeBas.setVisible (! dispo.basReplie);
+    poigneeBas.setBounds (zoneJeu.getCentreX() - 60, zoneJeu.getY() - 8, 120, 8);
+    poigneeBas.setTooltip (fr ("Tirer pour régler la hauteur de la fenêtre du bas (double-clic : hauteur de départ)."));
     if (dispo.droiteReplie)
         enteteDroite.setBounds (zoneDroite);
     else
