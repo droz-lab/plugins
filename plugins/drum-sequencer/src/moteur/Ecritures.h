@@ -93,6 +93,52 @@ inline constexpr Ecriture table[] = {
     { "Liquid", m::peaux, -1, 1, 5, "..........4.....", "......4...4....." },
     { "Jungle", m::peaux, -1, 1, 5, "...5..5...5..5.5", "...5..5..55..t.." },
     { "Jungle", m::rimshot, -1, 1, 5, "..4..4....4...4.", nullptr },
+
+    // ---- Downtempo, Folktronica : pose, boise, la main plus que la machine (caisse sur 2 et 4)
+    { "Downtempo", m::grain, -1, 1, 2, "..4...4...4...4.", nullptr },
+    { "Downtempo", m::grain, -1, 3, 5, "3.5.3.5.3.5.3.5.", "3.5.3.5.3.5.3r5." },
+    { "Downtempo", m::grain, m::tambourin, 1, 5, "....6.......6...", "....6.......6.4." },
+    { "Downtempo", m::timeline, -1, 1, 5, "...5..5...5.....", nullptr },
+    { "Downtempo", m::timeline, m::triangle, 1, 5, "..4...4...4...4.", nullptr },
+    { "Downtempo", m::peaux, -1, 1, 2, "......4.........", "......4.......4." },
+    { "Downtempo", m::peaux, -1, 3, 5, "...4..5....4..5.", "...4..5...4.4.5." },
+    { "Downtempo", m::peaux, m::tomBasse, 1, 5, "..........5.....", nullptr },
+    { "Downtempo", m::peaux, m::conga, 1, 5, "...5..4....5.44.", nullptr },
+    { "Downtempo", m::rimshot, -1, 1, 5, "....6.......6...", nullptr },
+    { "Downtempo", m::backbeat, -1, 1, 5, "....7.......7...", nullptr },
+
+    // ---- Techno : quatre temps au kick, tout tourne autour du contretemps
+    { "Techno", m::grain, -1, 1, 2, "..5...5...5...5.", nullptr },
+    { "Techno", m::grain, -1, 3, 5, "3.5.3.5.3.5.3.5.", "353535353535353r" },
+    { "Techno", m::grain, m::tambourin, 1, 5, "....7.......7...", nullptr },
+    { "Techno", m::timeline, -1, 1, 3, "...5......5.....", nullptr },
+    { "Techno", m::timeline, -1, 4, 5, "...5..5...5..5..", nullptr },
+    { "Techno", m::timeline, m::triangle, 1, 5, "..5...5...5...5.", nullptr },
+    { "Techno", m::peaux, -1, 1, 2, "...........5....", nullptr },
+    { "Techno", m::peaux, -1, 3, 5, "...5.......5..5.", "...5...5...5..5." },
+    { "Techno", m::peaux, m::tomBasse, 1, 5, "......5.......5.", nullptr },
+    { "Techno", m::peaux, m::conga, 1, 5, "..5..5....5..5..", nullptr },
+    { "Techno", m::rimshot, -1, 1, 3, ".......4.......4", nullptr },
+    { "Techno", m::rimshot, -1, 4, 5, "...4...4..4....4", nullptr },
+    { "Techno", m::backbeat, -1, 1, 5, "....8.......8...", nullptr },
+    { "Dub techno", m::grain, -1, 1, 5, "..4...4...4...4.", "..4...4...4..34." },
+    { "Dub techno", m::peaux, -1, 1, 5, "......4.........", "......4.....4..." },
+    { "Dub techno", m::rimshot, -1, 1, 5, "...4......4.....", nullptr },
+
+    // ---- Trance / Psy : quatre temps, doubles croches qui roulent (Psydub : caisse sur le 3)
+    { "Trance / Psy", m::grain, -1, 1, 2, "..6...6...6...6.", nullptr },
+    { "Trance / Psy", m::grain, -1, 3, 5, "3636363636363636", nullptr },
+    { "Trance / Psy", m::grain, m::tambourin, 1, 5, "....7.......7...", nullptr },
+    { "Trance / Psy", m::timeline, -1, 1, 5, "..5..5..5..5..5.", nullptr },
+    { "Trance / Psy", m::peaux, -1, 1, 3, "..............5.", "...........5..5." },
+    { "Trance / Psy", m::peaux, -1, 4, 5, "......5.......55", "...5..5....5..55" },
+    { "Trance / Psy", m::rimshot, -1, 1, 5, ".......4.......4", nullptr },
+    { "Trance / Psy", m::backbeat, -1, 1, 5, "....8.......8...", nullptr },
+    { "Psydub", m::grain, -1, 1, 5, "..4...4...4...4.", "..4...4...4..r4." },
+    { "Psydub", m::timeline, -1, 1, 5, "...5......5.....", nullptr },
+    { "Psydub", m::peaux, -1, 1, 5, "......4.......4.", "......4...4...4." },
+    { "Psydub", m::rimshot, -1, 1, 5, "......4.......5.", nullptr },
+    { "Psydub", m::backbeat, -1, 1, 5, "........8.......", nullptr },
 };
 
 /** La ligne qui ecrit ce son pour ce style, ou nullptr (le metier joue sa partie generique).

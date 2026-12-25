@@ -66,6 +66,8 @@ Version 0.30 (Zomban, 2026-12-25 : « rebosser tous les patterns pour qu'ils ail
 
 Version 0.31 (étape 2 de la refonte, famille Bass music) : **parties écrites par style** pour les sons qui n'ont pas de voix dans le style (`moteur/Ecritures.h` : style ou famille, métier, son, intensité 1 à 5, parties A et B). Dubstep, Riddim, Halftime, Mid-tempo et la famille Bass music (Drum & bass, Liquid, Jungle, Breakbeat) écrivent grain, timeline, peaux (tom, tom basse, peau, conga), rim et clap selon leur caisse (sur le 3 ou sur 2 et 4) ; avec peu de densité, les coups faibles tombent parfois. Sans ligne pour le style, le métier joue sa partie générique. **Carte de kit = note de l'élément** : avec la carte Droz Drum Machine ou Addictive Drums 2, la hauteur (rolls de hats qui glissent, courbes de pitch, pitch des fills) ne change plus la note MIDI, qui jouerait un autre élément (en Dubstep, le 2e hat descendu de 6 demi-tons sortait en caisse 38) ; « CC » dans l'engrenage reste possible, la carte GM décale la note comme avant.
 
+Version 0.32 (étape 2, suite) : parties écrites par style aussi pour **Downtempo** (Downtempo, Folktronica : posé, boisé, conga et cloche à la main), **Techno** (Techno, Dub techno, Minimal, Hard techno, Industrial : tout autour du contretemps ; Dub techno plus vide) et **Trance / Psy** (Trance, Progressive, Psytrance : doubles croches qui roulent ; Psydub en demi-temps, caisse sur le 3).
+
 ## Autres pages de reglages
 
 Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Préférences.
