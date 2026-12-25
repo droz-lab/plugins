@@ -215,6 +215,38 @@ inline constexpr Ecriture table[] = {
     { "Rock / Métal", m::peaux, -1, 1, 3, "..............55", nullptr },
     { "Rock / Métal", m::peaux, -1, 4, 5, "............5566", nullptr },
     { "Rock / Métal", m::backbeat, -1, 1, 5, "....8.......8...", nullptr },
+
+    // ---- 0.34 : nouveaux styles (en fin de liste, les rangs des autres ne bougent pas)
+    // Deep dubstep : massif et lent, presque rien autour de la caisse sur le 3
+    { "Deep dubstep", m::grain, -1, 1, 3, "......4.......4.", nullptr },
+    { "Deep dubstep", m::grain, -1, 4, 5, "..4...4...4...4.", nullptr },
+    { "Deep dubstep", m::timeline, -1, 1, 5, "...5..........5.", "...5......5....." },
+    { "Deep dubstep", m::peaux, -1, 1, 3, "......5.........", "......5.......5." },
+    { "Deep dubstep", m::peaux, -1, 4, 5, "......5...5...5.", "...5..5...5..55." },
+    { "Deep dubstep", m::peaux, m::peau, 1, 5, "7.........5.....", nullptr },
+    { "Deep dubstep", m::rimshot, -1, 1, 5, "......4.........", "......4.......4." },
+    { "Deep dubstep", m::backbeat, -1, 1, 5, "........8.......", nullptr },
+    // Trip-hop : lourd, en arriere, la bande
+    { "Trip-hop", m::grain, -1, 1, 5, "..4...4...4...4.", "..4...4...4..34." },
+    { "Trip-hop", m::grain, m::tambourin, 1, 5, "....6.......6...", nullptr },
+    { "Trip-hop", m::timeline, -1, 1, 5, "......5.......5.", nullptr },
+    { "Trip-hop", m::peaux, -1, 1, 3, "...........4....", nullptr },
+    { "Trip-hop", m::peaux, -1, 4, 5, "......4....4..5.", nullptr },
+    { "Trip-hop", m::rimshot, -1, 1, 5, "....6.......6...", nullptr },
+    { "Trip-hop", m::backbeat, -1, 1, 5, "....8.......8...", nullptr },
+    // Electro : 808, cloche et clap, toms qui repondent
+    { "Électro", m::grain, -1, 1, 5, "3535353535353535", nullptr },
+    { "Électro", m::timeline, -1, 1, 5, "..5...5...5..5..", "..5..5..5.5..5.." },
+    { "Électro", m::peaux, -1, 1, 3, "...........5.5..", nullptr },
+    { "Électro", m::peaux, -1, 4, 5, "......5....5.5.5", nullptr },
+    { "Électro", m::rimshot, -1, 1, 5, "...4.......4....", nullptr },
+    { "Électro", m::backbeat, -1, 1, 5, "....9.......9...", nullptr },
+    // IDM / Glitch : casse, eclats courts, jamais deux mesures pareilles (A et B differents)
+    { "IDM / Glitch", m::grain, -1, 1, 5, "35..35.535..3.55", "3..53.35..353.5." },
+    { "IDM / Glitch", m::timeline, -1, 1, 5, "..4.......4.....", "......4....4..4." },
+    { "IDM / Glitch", m::peaux, -1, 1, 5, ".5..5....5...5..", "..5...5.5....5.5" },
+    { "IDM / Glitch", m::rimshot, -1, 1, 5, ".4.......4......", "....4.....4...4." },
+    { "IDM / Glitch", m::backbeat, -1, 1, 5, "......8.....8...", "....8.....8...8." },
 };
 
 /** La ligne qui ecrit ce son pour ce style, ou nullptr (le metier joue sa partie generique).

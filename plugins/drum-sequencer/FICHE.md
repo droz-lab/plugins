@@ -70,6 +70,8 @@ Version 0.32 (étape 2, suite) : parties écrites par style aussi pour **Downtem
 
 Version 0.33 (étape 2, fin) : parties écrites par style aussi pour **House / Garage** (UK garage en 2-step, UK bass), **Hip-hop**, **Trap / Drill** (caisse sur le 3 ; Drill UK sur les pas 7 et 14), **Syncopes** (Afro house, Amapiano, Afrobeat, Dembow, Reggae one drop), **Funk / Soul** et **Rock / Métal**. Les styles ternaires, aksak et doum-tek gardent les parties génériques de leurs métiers.
 
+Version 0.34 (étape 3, choix de Zomban du 25/12) : **4 nouveaux styles**, à la fin du catalogue (les rangs des autres ne bougent pas) : **Deep dubstep** (Bass music, 140, massif et lent, caisse sur le 3, presque rien autour), **Trip-hop** (Downtempo, 88, swing 58, lourd et en arrière), **Électro** (Techno, 128, 808, cloche et clap, toms qui répondent), **IDM / Glitch** (Bass music, 120, cassé, A et B différents). Chacun a 5 grooves (intensité 1 à 5), ses cellules, ses percus et ses parties écrites pour les sons sans voix. Rangs dans le catalogue (valeur du paramètre `style`) : 39, 40, 41, 42.
+
 ## Autres pages de reglages
 
 Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Préférences.

@@ -111,6 +111,8 @@ std::pair<int, int> tempoUsuel (int rang)
         { "Liquid", { 168, 176 } }, { "Jungle", { 160, 175 } }, { "Breakbeat", { 125, 140 } }, { "Rock", { 90, 140 } },
         { juce::String::fromUTF8 ("Métal"), { 100, 200 } }, { "Funk", { 95, 115 } }, { "Soul", { 85, 110 } }, { "Afro house", { 118, 124 } },
         { "Amapiano", { 108, 115 } }, { "Dembow", { 88, 100 } }, { "Afrobeat", { 95, 115 } }, { "Reggae one drop", { 110, 140 } },
+        { "Deep dubstep", { 136, 142 } }, { "Trip-hop", { 80, 95 } }, { juce::String::fromUTF8 ("Électro"), { 120, 132 } },
+        { "IDM / Glitch", { 100, 140 } },
     };
     const auto it = T.find (nomsStyles()[rang]);
     return it != T.end() ? it->second : std::pair<int, int> { 0, 0 };

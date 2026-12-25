@@ -69,6 +69,10 @@ constexpr uint32_t empreintesPrototype[] = {
     0xd896667fu, // Dembow
     0x0dd964b3u, // Afrobeat
     0x31009447u, // Reggae one drop
+    0x56363276u, // Deep dubstep (0.34 : nouveau, pas dans le prototype)
+    0x2e5c8e5au, // Trip-hop (0.34)
+    0xcef8e92du, // Électro (0.34)
+    0x385be212u, // IDM / Glitch (0.34)
 };
 
 uint32_t fnv (const std::string& s)
