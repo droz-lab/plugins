@@ -903,6 +903,52 @@ void testConditions()
     verifier (pas == std::vector<int> { 0, 64, 72 }, "conditions : PHR sur les mesures 1 et 5, APF sur la mesure 5 (apres le fill de la 4)");
 }
 
+void testAnnonces()
+{
+    // 0.38 (fil Drum Machine) : chaque coup de fond est annonce par Boson, avec sa note et sa date ; chaque annonce
+    // qui reste (non annulee) tombe sur un vrai coup joue ; pas d'annonce quand la sortie est coupee
+    const int64_t mesure = 96000, noire = mesure / 4;
+    droz::boson::Lien lien;
+    Banc b;
+    uint32_t curseur = lien.teteActuelle();
+    b.jouer (mesure * 8);
+    struct A { int64_t sample; int note; bool fin; };
+    std::vector<A> gardees;
+    droz::boson::Evenement ev;
+    int nb = 0, nbFin = 0;
+    bool placeOk = true;
+    while (lien.recevoir (curseur, ev))
+        if (ev.type == droz::boson::TypeEvenement::annonce && ev.source == droz::boson::Source::drumSequencer)
+        {
+            const auto smp = static_cast<int64_t> (std::llround (ev.positionNoires * noire));
+            if (droz::boson::forceAnnonce (ev) == 0)
+            {
+                gardees.erase (std::remove_if (gardees.begin(), gardees.end(), [&] (const A& a) { return a.note == ev.note && std::llabs (a.sample - smp) <= 2; }),
+                               gardees.end());
+                continue;
+            }
+            ++nb;
+            nbFin += droz::boson::finAnnonce (ev) ? 1 : 0;
+            placeOk = placeOk && ev.extra >= 0.0f && ev.extra <= 64.0f; // 0 : une autre piste frappe la meme note en meme temps
+            gardees.push_back ({ smp, ev.note, droz::boson::finAnnonce (ev) });
+        }
+    const auto ons = b.onsEntre (0, 8 * mesure);
+    int sansCoup = 0;
+    for (const auto& a : gardees)
+    {
+        if (a.sample >= 8 * mesure - 2)
+            continue; // annoncees pour apres la fin du test
+        bool vu = false;
+        for (const auto& e : ons)
+            vu = vu || (e.note == a.note && std::llabs (e.sample - a.sample) <= 2);
+        sansCoup += vu ? 0 : 1;
+    }
+    verifier (nb > 20 && sansCoup == 0, "annonces : chaque coup annonce est joue",
+              std::to_string (nb) + " annonces, " + std::to_string (sansCoup) + " sans coup");
+    verifier (nbFin > 0 && nbFin < nb, "annonces : fins de phrase marquees", std::to_string (nbFin));
+    verifier (placeOk, "annonces : place libre avant chaque coup (0 a 64 noires)");
+}
+
 void testCompleter()
 {
     // Grille vide + un beat dessine (kick 4 temps, clap 2 et 4) : Completer garde les pistes dessinees et remplit les autres.
@@ -1666,6 +1712,7 @@ int main (int argc, char** argv)
     testDrumMachine();
     testBanques();
     testConditions();
+    testAnnonces();
     testCompleter();
     testFreezeDrop();
     testAutourDeMaGrille();

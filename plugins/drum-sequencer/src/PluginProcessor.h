@@ -712,6 +712,22 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         ModFill mf {};
     };
     bool ccFillsPoses = false; // 0.16 : decay / Haas d'un fill partis en CC, a remettre au centre apres le fill
+    // 0.38 (fil Drum Machine) : annonces Boson des coups de fond, avanceAnnonce noires avant (presnare devant une vraie snare)
+    struct Annonce
+    {
+        double pos = 0.0;    // date du coup, en noires de l'hote
+        int64_t n = 0;       // pas du coup (pour la reverifier)
+        int note = 0, v = 0;
+        bool actif = false;
+    };
+    static constexpr int maxAnnonces = 256;
+    std::array<Annonce, maxAnnonces> annonces {};
+    double annonceJusqua = -1.0; // ppq interne jusqu'ou les coups sont deja annonces (-1 : apres un depart ou un saut)
+    int64_t pasVerifie = -1;
+    bool muetteAvant = false;
+    std::array<double, 128> dernierCoupNote {}; // date (noires de l'hote) du dernier coup de chaque note, pour la place libre
+    void annulerAnnonces (double depuisPos) noexcept;
+    bool dernierDeLaPhrase (Jeu& J, int64_t m, int v) const noexcept;
     static constexpr int maxEv = 2048;
     std::array<Ev, maxEv> evs {};
     int nbEv = 0;
