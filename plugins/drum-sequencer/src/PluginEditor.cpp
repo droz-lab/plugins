@@ -5409,7 +5409,7 @@ Contenu::Contenu (PluginProcessor& p)
         juce::StringArray noms, aides;
         // 25/12 : Live d'abord (onglet 0 = page 6), puis les pages dans leur ordre
         static const char* n[] = { "Live", "Jeu", "Structure", "Interactions", "Courbes", "Mémoires", "Avancé" };
-        static const char* a[] = { "En live : deux pads et les mémoires, d'un coup d'oeil.",
+        static const char* a[] = { "En live : les quatre pads et les mémoires, d'un coup d'oeil.",
                                    "Jouer à la main : quatre pads au choix (Forme, Énergie, Rolls, Densité, Groove, Son, Clave).",
                                    "Les phrases et l'arc : séquence, longueur, formes, arc et fills dessinés au crayon, drop.",
                                    "Les rangs (qui mène), avec qui chaque rôle joue dans le live, et ce qu'il fait en fin de phrase.",
@@ -5461,8 +5461,8 @@ Contenu::Contenu (PluginProcessor& p)
             // 25/12 (Zomban : « 2 fenetres, ca deforme tout ») : une seule fenetre, en bas, sur Live ;
             // celle de droite existe toujours, repliee en bande
             // 25/12 04h29 (Zomban : « a droite avec 4 pads XY, parfait ») : a droite Jeu (4 pads), le bas replie (Memoires)
-            dispo.bas = 4;
-            dispo.droite = 0;
+            dispo.bas = 1;
+            dispo.droite = pageLive; // 04h30 : Live a droite = les 4 pads et les memoires dessous
             dispo.basReplie = true;
         }
     }
@@ -5536,10 +5536,8 @@ void Contenu::appliquerDisposition()
         }
     processor.dispositionUI = dispo.bas | (dispo.droite << 4) | ((int) dispo.basReplie << 8) | ((int) dispo.droiteReplie << 9);
     onglet = dispo.bas; // le titre du bas
-    for (auto* pj : { &padA, &padB })
+    for (auto* pj : { &padA, &padB, &padC, &padD })
         pj->setVisible (pageVisible (0) || pageVisible (pageLive));
-    for (auto* pj : { &padC, &padD })
-        pj->setVisible (pageVisible (0));
     panneauStructure.setVisible (pageVisible (1));
     arcProfondeurBox.setVisible (pageVisible (1));
     panneauInteractions.setVisible (pageVisible (2));
@@ -6396,13 +6394,15 @@ void Contenu::placerPage (int k, juce::Rectangle<int> zo)
         case 5: jeu.setBounds (zo.reduced (4, 2)); break;
         case pageLive:
         {
-            // 25/12 : Live = les deux premiers pads (carres) a gauche, les memoires reduites et la bascule a droite
+            // 25/12 (Zomban : « 4 pads et les memoires dessous ») : Live = les 4 pads, puis les memoires reduites et la bascule
+            PadJeu* pj[] = { &padA, &padB, &padC, &padD };
             if (etroit)
             {
-                const int pw = (zo.getWidth() - 16 - 12) / 2, ph = juce::jmin (pw + 40, (zo.getHeight() - 8) / 2);
-                padA.setBounds (zo.getX() + 8, zo.getY() + 2, pw, ph);
-                padB.setBounds (zo.getX() + 8 + pw + 12, zo.getY() + 2, pw, ph);
-                const auto zm = zo.withTrimmedTop (ph + 10).reduced (8, 0);
+                const int pw = (zo.getWidth() - 16 - 12) / 2;
+                const int ph = juce::jmin (pw + 30, (zo.getHeight() - 8 - 12 - 200) / 2);
+                for (int i = 0; i < 4; ++i)
+                    pj[i]->setBounds (zo.getX() + 8 + (i % 2) * (pw + 12), zo.getY() + 2 + (i / 2) * (ph + 12), pw, ph);
+                const auto zm = zo.withTrimmedTop (2 * ph + 12 + 10).reduced (8, 0);
                 const int yB = zm.getBottom() - metrics::row - 4;
                 const int bbw = (zm.getWidth() - 70 - 12) / 4;
                 for (int i = 0; i < 4; ++i)
@@ -6412,10 +6412,10 @@ void Contenu::placerPage (int k, juce::Rectangle<int> zo)
             else
             {
                 const int ph = zo.getHeight() - 8;
-                const int pw = juce::jmin (ph + 110, (zo.getWidth() - 36) / 4);
-                padA.setBounds (zo.getX() + 8, zo.getY() + 2, pw, ph);
-                padB.setBounds (zo.getX() + 8 + pw + 12, zo.getY() + 2, pw, ph);
-                const auto zm = zo.withLeft (padB.getRight() + 20).reduced (0, 6).withTrimmedRight (12);
+                const int pw = juce::jmin (ph + 20, (zo.getWidth() - 60) / 8);
+                for (int i = 0; i < 4; ++i)
+                    pj[i]->setBounds (zo.getX() + 8 + i * (pw + 12), zo.getY() + 2, pw, ph);
+                const auto zm = zo.withLeft (padD.getRight() + 20).reduced (0, 6).withTrimmedRight (12);
                 const int yB = zm.getBottom() - metrics::row;
                 const int bbw = juce::jmin (104, (zm.getWidth() - 70 - 12) / 4);
                 for (int i = 0; i < 4; ++i)
