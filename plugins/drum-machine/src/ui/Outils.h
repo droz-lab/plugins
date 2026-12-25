@@ -3,6 +3,7 @@
 
 #include "../PluginProcessor.h"
 
+#include <droz/controles.h>
 #include <droz/icones.h>
 #include <droz/ui.h>
 
@@ -79,6 +80,7 @@ struct Contexte
     int piste = 0;      // piste choisie
     std::function<void (int)> allerSon;                  // ouvre la page Son sur une piste
     std::function<void (int)> choisirSonPour;            // ouvre la bibliotheque de sons pour une piste
+    std::function<void (int)> sonsProches;               // la meme, rangee du plus proche au plus lointain
     std::function<void()> selectionChange;
     std::function<void (const juce::String&)> dire;      // message dans le pied
 
@@ -90,6 +92,15 @@ struct Contexte
         piste = i;
         if (selectionChange)
             selectionChange();
+    }
+
+    /** Le de sur une piste : tire, joue, et le dit. */
+    void varier (int i)
+    {
+        if (p.varier ({ i }) == 0)
+            return dire (m.extra[(size_t) i].cadenas ? fr ("Cette piste est au cadenas : le dé n'y touche pas.") : fr ("Pas d'autre sample proche dans les dossiers visibles."));
+        p.ecouter (i);
+        dire (fr ("Varié : ") + p.modele().nom (i) + fr (". Ctrl + Z revient."));
     }
 
     /** L'ordre d'affichage : par groupe, puis par numero. */
@@ -166,6 +177,22 @@ inline void sonVoisin (Contexte& c, int piste, int sens)
     const auto& p = c.m.r.pistes[(size_t) piste];
     if (p.active == 0)
         return;
+    if (c.m.sampleSeul (piste)) // un sample : le voisin dans le meme dossier
+    {
+        const auto l = c.p.dossiers->liste();
+        if (const auto* ici = l->trouver (c.m.extra[(size_t) piste].sample))
+        {
+            std::vector<const Echantillon*> v;
+            for (const auto& q : l->v)
+                if (q.s->cle == ici->s->cle)
+                    v.push_back (q.s.get());
+            const int n = (int) v.size(), k = (int) (std::find (v.begin(), v.end(), ici->s.get()) - v.begin());
+            if (c.p.chargerEchantillon (piste, *v[(size_t) (((k + sens) % n + n) % n)]))
+                c.p.ecouter (piste);
+            return;
+        }
+        return c.dire (fr ("Ce sample n'est pas dans tes dossiers : passe par la bibliothèque pour en changer."));
+    }
     const auto v = sonsPour (p.machine);
     if (v.empty())
         return;
@@ -288,6 +315,17 @@ public:
 
 private:
     juce::String lettre;
+};
+
+/** Petit de sans cadre, pour les tuiles. */
+class PetitDe : public juce::Button
+{
+public:
+    PetitDe() : juce::Button (fr ("Varier")) {}
+    void paintButton (juce::Graphics& g, bool survol, bool) override
+    {
+        droz::ui::dessinerDe (g, getLocalBounds().toFloat().withSizeKeepingCentre (13.0f, 13.0f), survol ? couleurs::accent : couleurs::dim);
+    }
 };
 
 /** Une page : relit le kit quand il change, bat a 30 images par seconde quand elle est visible. */

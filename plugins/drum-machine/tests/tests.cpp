@@ -1,9 +1,12 @@
 // Tests de la Drum Machine entiere, et rendus d'ecoute : chaque kit joue un groove de son style.
+#include "De.h"
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "moteur/Timbre.h"
 
 #include <chrono>
 #include <cstdio>
+#include <numeric>
 
 using namespace ddm;
 
@@ -166,6 +169,7 @@ double lufs (const juce::AudioBuffer<float>& b, double sr)
 
 void ecrireWav (const juce::File& f, const juce::AudioBuffer<float>& b, double sr)
 {
+    f.getParentDirectory().createDirectory();
     f.deleteFile();
     std::unique_ptr<juce::OutputStream> flux (f.createOutputStream());
     juce::WavAudioFormat w;
@@ -203,6 +207,190 @@ int rendus (const juce::File& dossier, const juce::String& seul)
         std::printf ("\n");
     }
     return 0;
+}
+
+//==============================================================================
+/** Un petit dossier de samples fabrique avec les sons d'usine. Rend le nombre de fichiers lisibles hors boucles. */
+int fabriquerDossier (const juce::File& racine, int parFamille)
+{
+    struct Rayon { Machine m; const char* dossier; const char* nom; };
+    int n = 0;
+    for (const auto& r : { Rayon { Machine::kick, "Kicks", "Kick_" }, { Machine::snare, "Snares", "SD " }, { Machine::hat, "Hats", "ClosedHat" }, { Machine::peau, "Percs", "prise " }, { Machine::lame, "Divers", "objet " } })
+    {
+        int k = 0;
+        for (const auto& s : usine::sons())
+            if (s.machine == r.m && k < parFamille)
+            {
+                Piste q;
+                const auto mac = usine::poserSon (q, s, false);
+                std::vector<float> g, d;
+                usine::rendreCoup (q, mac, nullptr, nullptr, 44100.0, g, d, 0.5f);
+                const int silence = k == 0 ? 2205 : 0; // 50 ms de vide au debut du premier
+                juce::AudioBuffer<float> b (2, (int) g.size() + silence);
+                b.clear();
+                b.copyFrom (0, silence, g.data(), (int) g.size());
+                b.copyFrom (1, silence, d.data(), (int) d.size());
+                const float c = b.getMagnitude (0, b.getNumSamples());
+                b.applyGain (c > 0.0f ? 0.7f / c : 1.0f);
+                const auto f = racine.getChildFile (r.dossier).getChildFile (r.nom + juce::String (++k) + ".wav");
+                f.getParentDirectory().createDirectory();
+                ecrireWav (f, b, 44100.0);
+                ++n;
+            }
+    }
+    return n;
+}
+
+juce::AudioBuffer<float> rendreUnCoup()
+{
+    juce::AudioBuffer<float> b (2, 9000);
+    droz::Rng h;
+    h.seed (3);
+    for (int i = 0; i < b.getNumSamples(); ++i)
+        for (int c = 0; c < 2; ++c)
+            b.setSample (c, i, 0.5f * h.bi() * std::exp (-(float) i / 2000.0f));
+    return b;
+}
+
+bool attendre (Dossiers& d)
+{
+    for (int i = 0; i < 3000 && d.enCours.load(); ++i)
+        juce::Thread::sleep (10);
+    return ! d.enCours.load();
+}
+
+void testDossiers()
+{
+    bool boucle = false;
+    auto fam = [&boucle] (const char* n) { boucle = false; return Dossiers::familleDuNom (n, boucle); };
+    verifier (fam ("OpenHat_01") == Machine::hat && fam ("BD909") == Machine::kick && fam ("808 Snare") == Machine::snare && fam ("Rimshot 3") == Machine::snareFantome && fam ("CustomThat") == Machine::nb, "samples : la famille se lit dans le nom");
+    fam ("DnB Loop 174");
+    verifier (boucle, "samples : une boucle se reconnait a son nom");
+
+    const auto tmp = juce::File::createTempFile ("samples");
+    const auto pack = tmp.getChildFile ("Mon pack");
+    const int n = fabriquerDossier (pack, 6) + 1; // et un fichier a la racine
+    ecrireWav (pack.getChildFile ("Loops").getChildFile ("top.wav"), juce::AudioBuffer<float> (2, 100), 44100.0);
+    ecrireWav (pack.getChildFile ("Snare a la racine.wav"), rendreUnCoup(), 44100.0);
+    verifier (pack.getChildFile ("casse.wav").replaceWithText ("ceci n'est pas un son") && pack.getChildFile ("casse.wav").existsAsFile(), "samples : fichier casse pose");
+    {
+        Dossiers d;
+        verifier (d.ajouter (tmp.getChildFile ("nulle part")) == Dossiers::Ajout::refuse, "samples : un dossier absent est refuse");
+        verifier (d.ajouter (pack) == Dossiers::Ajout::ok && attendre (d), "samples : le dossier est lu");
+        const auto l = d.liste();
+        verifier ((int) l->v.size() == n && l->racines.size() == 1 && l->racines[0].ecartes == 1 && l->racines[0].sous.size() == 6, "samples : " + juce::String ((int) l->v.size()) + " sur " + juce::String (n) + " (" + juce::String (l->racines[0].ecartes) + " dehors, " + juce::String ((int) l->racines[0].sous.size()) + " rayons), la boucle et le fichier casse restent dehors");
+        int justes = 0, oreille = 0;
+        float loin = 0.0f;
+        std::set<std::pair<float, float>> places;
+        for (const auto& v : l->v)
+        {
+            const auto f = v.s->sous == "Kicks" ? Machine::kick : v.s->sous != "Hats" && v.s->sous != "Percs" && v.s->sous != "Divers" ? Machine::snare : v.s->sous == "Hats" ? Machine::hat : v.s->sous == "Percs" ? Machine::peau : Machine::lame;
+            (f == Machine::lame || f == Machine::peau ? oreille : justes) += v.s->famille == f ? 1 : 0;
+            loin = std::max ({ loin, std::abs (v.x - v.s->x), std::abs (v.y - v.s->y) });
+            places.insert ({ v.x, v.y });
+        }
+        verifier (justes == 19 && oreille >= 8, "samples : familles justes (" + juce::String (justes) + " par le nom, " + juce::String (oreille) + " sur 12 a l'oreille)");
+        verifier (places.size() == l->v.size() && loin < 0.12f, "samples : chacun sa place, pres de ses voisins (" + juce::String (loin, 3) + ")");
+        verifier (d.ajouter (pack.getChildFile ("Kicks")) == Dossiers::Ajout::deja, "samples : un sous-dossier deja la n'entre pas deux fois");
+        const auto racine = pack.getFullPathName();
+        auto compte = [&] { int k = 0; for (const auto& v : l->v) k += d.visible (*v.s) ? 1 : 0; return k; };
+        d.montrer (Echantillon::cleSous (racine, "Kicks"), false);
+        verifier (compte() == n - 6, "samples : un sous-dossier se cache");
+        d.seulement (Echantillon::cleSous (racine, "Snares"));
+        verifier (compte() == 6 && ! d.visible (Dossiers::usine), "samples : un sous-dossier seul");
+        d.montrer (racine, false);
+        d.montrer (Echantillon::cleSous (racine, "Hats"), true);
+        verifier (compte() == 6, "samples : rouvrir un sous-dossier d'un dossier cache ne montre que lui");
+    }
+    {
+        Dossiers d; // une autre ouverture : tout vient de l'index
+        d.ouvrir();
+        attendre (d);
+        verifier ((int) d.liste()->v.size() == n && d.aFaire.load() == 1, "samples : seul le fichier casse est relu a l'ouverture suivante (" + juce::String (d.aFaire.load()) + ")");
+        verifier (! d.visible (Dossiers::usine), "samples : les dossiers caches le restent");
+        d.seulement ({});
+    }
+    {
+        // Le plugin : un sample prend la piste, seul, sur le temps, au bon niveau
+        PluginProcessor p;
+        p.dossiers->ouvrir();
+        attendre (*p.dossiers);
+        const auto l = p.dossiers->liste();
+        const auto* k = l->trouver (pack.getChildFile ("Kicks").getChildFile ("Kick_1.wav").getFullPathName());
+        const auto* s = l->trouver (pack.getChildFile ("Snares").getChildFile ("SD 1.wav").getFullPathName());
+        verifier (k != nullptr && s != nullptr, "samples : on les retrouve par leur chemin");
+        if (k == nullptr || s == nullptr)
+            return;
+        const float avantK = crete (rendre (p, { { 0.0, 36, 0.9f } }, 120.0, 0.4)), avantS = crete (rendre (p, { { 0.0, 38, 0.9f } }, 120.0, 0.4));
+        verifier (p.chargerEchantillon (0, *k->s) && p.chargerEchantillon (2, *s->s), "samples : ils se chargent");
+        const auto bk = rendre (p, { { 0.0, 36, 0.9f } }, 120.0, 0.4), bs = rendre (p, { { 0.0, 38, 0.9f } }, 120.0, 0.4);
+        const auto db = [] (float a, float b) { return 20.0f * std::log10 (std::max (1.0e-6f, a) / std::max (1.0e-6f, b)); };
+        verifier (std::abs (db (crete (bk), avantK)) < 7.0f && std::abs (db (crete (bs), avantS)) < 7.0f, "samples : peses comme les sons d'usine (" + juce::String (db (crete (bk), avantK), 1) + ", " + juce::String (db (crete (bs), avantS), 1) + " dB)");
+        verifier (crete (bk, 0, 480) > 0.2f * crete (bk) && crete (bs, 0, 480) > 0.2f * crete (bs), "samples : le vide du debut est retire, le coup tombe sur le temps");
+        const auto m = p.modele();
+        verifier (crete (rendre (p, { { 0.0, m.r.pistes[1].note, 0.9f } }, 120.0, 0.4)) > 0.01f, "samples : le kick fantome reste entendu derriere un kick en sample");
+        verifier (m.sampleSeul (0) && m.sampleSeul (2) && ! m.sampleSeul (4), "samples : la synthese se tait derriere");
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.setStateInformation (etat.getData(), (int) etat.getSize());
+        const auto rk = rendre (q, { { 0.0, 36, 0.9f } }, 120.0, 0.4);
+        verifier (q.modele().sampleSeul (0) && std::abs (crete (rk) - crete (bk)) < 0.02f, "samples : meme son apres rechargement");
+        // Un projet d'avant garde le vide du debut : il fait partie du calage
+        Piste vp;
+        Modele::Extra ve;
+        const auto vx = Modele::pisteVersXml (m.r.pistes[0], m.extra[0]);
+        const int court = m.extra[0].audio->audio.getNumSamples();
+        vx->removeAttribute ("s_rogne");
+        Modele::pisteDepuisXml (*vx, vp, ve, false, &m.extra);
+        verifier (ve.audio != nullptr && ve.audio->audio.getNumSamples() > court + 2000, "samples : un projet d'avant la 0.3 garde son calage");
+        // Le de prend un autre sample de la meme famille, et rien si son dossier est cache
+        verifier (p.varier ({ 0 }, 5) == 1 && p.modele().extra[0].sample != m.extra[0].sample && p.modele().extra[0].sample.contains ("Kick_"), "samples : le de prend un autre kick du dossier");
+        verifier (p.annuler() && p.modele().extra[0].sample == m.extra[0].sample, "samples : et s'annule");
+        p.dossiers->montrer (pack.getFullPathName(), false);
+        verifier (p.varier ({ 0 }, 5) == 0, "samples : dossier cache, le de n'y pioche pas");
+        p.dossiers->seulement ({});
+        p.chargerSon (0, *usine::trouverSon ("k-deep"));
+        verifier (! p.modele().sampleSeul (0) && p.modele().extra[0].sample.isEmpty(), "samples : un son d'usine reprend la piste");
+        const auto fichier = juce::File (s->s->chemin);
+        fichier.deleteFile();
+        verifier (! p.chargerEchantillon (2, *s->s) && p.modele().extra[2].sample.isNotEmpty(), "samples : fichier disparu, rien ne change");
+    }
+    {
+        // Deux plugins dans deux processus : chacun garde les dossiers de l'autre
+        const auto autre = tmp.getChildFile ("Autre");
+        ecrireWav (autre.getChildFile ("clap.wav"), rendreUnCoup(), 44100.0);
+        Dossiers a, b;
+        a.ouvrir();
+        attendre (a);
+        juce::Thread::sleep (1100); // la date des fichiers peut etre a la seconde
+        verifier (b.ajouter (autre) == Dossiers::Ajout::ok && attendre (b), "samples : un second plugin ajoute un dossier");
+        a.montrer (Dossiers::usine, false);
+        Dossiers c;
+        c.ouvrir();
+        attendre (c);
+        verifier (c.liste()->racines.size() == 2 && ! c.visible (Dossiers::usine), "samples : le premier ne l'efface pas");
+        c.seulement ({});
+        c.retirer (autre.getFullPathName());
+        attendre (c);
+    }
+    {
+        const auto idx = Dossiers::dossierDonnees().getChildFile ("samples.idx");
+        juce::MemoryBlock b;
+        idx.loadFileAsData (b);
+        idx.replaceWithData (b.getData(), b.getSize() / 2);
+        Dossiers d;
+        d.ouvrir();
+        verifier (attendre (d) && (int) d.liste()->v.size() == n - 1, "samples : index abime, tout se relit");
+        const auto ailleurs = tmp.getChildFile ("Debranche");
+        pack.moveFileTo (ailleurs);
+        d.relire();
+        verifier (attendre (d) && d.liste()->racines[0].absente && (int) d.liste()->v.size() == n - 1, "samples : disque debranche, les sons restent connus");
+        d.retirer (pack.getFullPathName());
+        verifier (attendre (d) && d.liste()->v.empty() && d.liste()->racines.empty(), "samples : dossier retire");
+        verifier (ailleurs.getChildFile ("Kicks").getChildFile ("Kick_1.wav").existsAsFile(), "samples : les fichiers restent");
+    }
+    tmp.deleteRecursively();
 }
 
 /** Une image de chaque page, apres quelques mesures jouees. */
@@ -257,8 +445,31 @@ int captures (const juce::File& dossier, const juce::String& idKit)
     image ("9-son-snare-sample");
     e->montrerSons (2);
     image ("10-sons");
+    e->montrerProches (2);
+    image ("14-sons-proches");
+    e->montrerCarte (true);
+    image ("15-carte-snares");
+    e->choisirPiste (4);
+    e->toutesFamilles();
+    image ("16-carte");
+    // Un pack de samples a cote des sons d'usine
+    const auto tmp = juce::File::createTempFile ("pack");
+    fabriquerDossier (tmp.getChildFile ("Mon pack"), 40);
+    fabriquerDossier (tmp.getChildFile ("Terrain"), 12);
+    p.dossiers->ajouter (tmp.getChildFile ("Mon pack"));
+    p.dossiers->ajouter (tmp.getChildFile ("Terrain"));
+    attendre (*p.dossiers);
+    e->ouvrirDossier (tmp.getChildFile ("Mon pack").getFullPathName());
+    e->choisirPiste (2);
+    p.chargerEchantillon (2, *p.dossiers->liste()->v.back().s);
+    image ("17-carte-samples");
+    p.dossiers->seulement (tmp.getChildFile ("Mon pack").getFullPathName());
+    image ("18-carte-un-dossier");
+    e->montrerCarte (false);
+    image ("19-liste-samples");
     p.editorBeingDeleted (e);
     wav.deleteFile();
+    tmp.deleteRecursively();
     return 0;
 }
 
@@ -595,6 +806,107 @@ void testElan()
         f.noter (1.0, 0.2f);
         verifier (! f.attendu (4.9, 5.1, 4.8, 4.0, 0.3, date, force), "un coup fantome n'est pas annonce");
     }
+    // La presence : 32 mesures de snare sur 2 et 4, puis une boucle d'une seule mesure
+    {
+        int joues[3] {}, fins = 0, boucle = 0;
+        Devin d, e;
+        double date = 0.0;
+        float force = 0.0f;
+        d.depuis (0.0);
+        e.depuis (0.0);
+        for (int m = 0; m < 33; ++m)
+            for (double t : { 1.0, 3.0 })
+            {
+                const double q = m * 4.0 + t;
+                if (m > 0 && d.attendu (q - 0.1, q + 0.1, q - 0.5, 4.0, 0.4, date, force))
+                {
+                    const float r = d.rang (date, q - 0.5, 4.0, 0.0, 2);
+                    joues[0] += r <= 0.25f ? 1 : 0;
+                    joues[1] += r <= 0.6f ? 1 : 0;
+                    joues[2] += r <= 1.0f ? 1 : 0;
+                    fins += r <= 0.25f && t > 2.0 && m % 2 == 1 ? 1 : 0;
+                }
+                d.noter (q, 0.9f);
+            }
+        for (int tour = 0; tour < 17; ++tour)
+        {
+            for (double t : { 1.0, 3.0 })
+            {
+                if (tour > 0 && e.attendu (t - 0.1, t + 0.1, t - 0.5, 4.0, 0.4, date, force))
+                    boucle += e.rang (date, t - 0.5, 4.0, 0.0, 2) <= 0.25f ? 1 : 0;
+                e.noter (t, 0.9f);
+            }
+            e.sauter (-4.0);
+            e.depuis (0.0);
+        }
+        verifier (joues[2] == 64 && joues[0] >= 8 && joues[0] <= 18 && joues[1] > joues[0] + 10 && joues[1] < 50 && fins >= joues[0] - 1,
+                  "presence : fins de phrase d'abord, tous a 100 % (" + juce::String (joues[0]) + ", " + juce::String (joues[1]) + ", " + juce::String (joues[2]) + " sur 64)");
+        verifier (boucle >= 3 && boucle <= 10, "presence : une boucle d'une mesure avance dans la phrase (" + juce::String (boucle) + " sur 32)");
+    }
+    // Le transport simule bloc par bloc : quels coups ont droit a l'elan
+    {
+        struct Trajet { double bloc; int tours; double erreur; double mesure2; }; // tours de la mesure 1, puis la suite
+        auto choisis = [] (const Trajet& g, double avance) {
+            Devin d;
+            std::vector<int> r;
+            double ppq = 0.0, attendu = 0.0;
+            int tour = 0;
+            const double fin = 132.0;
+            while (ppq < fin)
+            {
+                double a = ppq + g.bloc;
+                if (tour < g.tours)
+                    a = std::min (a, 4.0);
+                if (std::abs (ppq - attendu) > 0.05)
+                    d.sauter (ppq - attendu);
+                attendu = a;
+                d.depuis (ppq);
+                const double mes = g.mesure2 > 0.0 && ppq >= 16.0 ? g.mesure2 : 4.0, base = mes < 4.0 || mes > 4.0 ? 16.0 : 0.0;
+                const double barre = base + std::floor ((ppq - base) / mes + 1.0e-9) * mes;
+                for (double de = ppq; de < a;)
+                {
+                    const double b = std::min (a, (std::floor (de * 4.0) + 1.0) * 0.25), x = de;
+                    de = b;
+                    double date = 0.0;
+                    float force = 0.0f;
+                    if (d.attendu (x + 1.0, b + 1.0, x, mes, 1.0, date, force) && d.rang (date, x, mes, barre, 0) <= 0.25f && tour >= g.tours)
+                        r.push_back ((int) std::lround (date * 4.0));
+                }
+                // Kick au premier et au dernier temps
+                for (double m = base + std::floor ((ppq - base) / mes) * mes - mes; m < a + mes; m += mes)
+                    for (double q : { m, m + mes - 1.0 - avance })
+                        if (q >= ppq && q < a)
+                            d.noter (q, 0.9f);
+                ppq = a;
+                if (tour < g.tours && a >= 4.0)
+                {
+                    ++tour;
+                    ppq = g.erreur;
+                }
+            }
+            return r;
+        };
+        const auto fin = choisis ({ 0.0007, 0, 0.0, 0.0 }, 0.01);
+        bool pareil = true;
+        for (double b : { 0.0027, 0.021, 0.085, 0.17 })
+            pareil = pareil && choisis ({ b, 0, 0.0, 0.0 }, 0.01) == fin;
+        verifier (pareil && fin.size() >= 8 && fin.size() <= 24, "presence : memes coups choisis a toute taille de bloc, jeu en avance (" + juce::String ((int) fin.size()) + " sur 66)");
+        // Sortie de boucle : on retrouve les choix du morceau joue d'une traite
+        const auto droit = choisis ({ 0.021, 0, 0.0, 0.0 }, 0.0), sorti = choisis ({ 0.021, 3, 0.0, 0.0 }, 0.0), derive = choisis ({ 0.021, 60, 0.02, 0.0 }, 0.0);
+        // (l'erreur de l'hote fait sauter le premier kick de chaque tour : on laisse le motif revenir)
+        auto apres = [] (std::vector<int> v) { v.erase (std::remove_if (v.begin(), v.end(), [] (int q) { return q < 72; }), v.end()); return v; };
+        verifier (apres (droit) == apres (sorti) && apres (droit) == apres (derive), "presence : apres une boucle, les memes endroits que d'une traite");
+        // Signature qui change : les choix tombent sur les bords des mesures de 7/8
+        int hors = 0, vus = 0;
+        for (int q : choisis ({ 0.021, 0, 0.0, 3.5 }, 0.0))
+            if (q > 100)
+            {
+                const double x = std::fmod (q * 0.25 - 16.0, 3.5);
+                hors += x < 0.01 || std::abs (x - 2.5) < 0.01 ? 0 : 1;
+                ++vus;
+            }
+        verifier (hors == 0 && vus >= 4 && vus <= 20, "presence : changement de signature suivi (" + juce::String (vus) + ")");
+    }
     // Dans le plugin : rien avant le deuxieme coup de la premiere mesure, un elan avant celui de la deuxieme
     const int types = (int) TypeElan::nb;
     for (int t = 0; t < types; ++t)
@@ -604,7 +916,7 @@ void testElan()
         for (auto* p : { &a, &b })
         {
             p->chargerKit (kitPar ("aes"));
-            p->modifier ([t] (Modele& m) { m.r.pistes[2].elan = { (uint8_t) t, 4, 3, 255, -3.0f, 0.5f, 10.0f }; });
+            p->modifier ([t] (Modele& m) { m.r.pistes[2].elan = { (uint8_t) t, 4, 3, 255, -3.0f, 0.5f, 10.0f, 1.0f }; });
             regler (*p, "p3_reverb", 0.0f);
             regler (*p, "p3_delai", 0.0f);
         }
@@ -622,6 +934,17 @@ void testElan()
             verifier (avant1 < 1.0e-6f && avant2 > 0.02f && avant2 < crete (x, 5 * demi, 4800) * 1.2f, nom + " : monte avant le coup de la deuxieme mesure (" + juce::String (avant2, 3) + ")");
         verifier (creux < 0.012f, nom + " : silence juste avant le coup (" + juce::String (creux, 4) + ")");
         verifier (ecart < 2.0e-4f, nom + " : meme son a toute taille de bloc (" + juce::String (ecart, 6) + ")");
+        // Le coup lui-meme ne bouge pas : apres l'impact, le meme son que sans elan
+        const auto pc = std::make_unique<PluginProcessor>();
+        pc->chargerKit (kitPar ("aes"));
+        pc->modifier ([] (Modele& m) { m.r.pistes[2].elan.type = 0; });
+        regler (*pc, "p3_reverb", 0.0f);
+        regler (*pc, "p3_delai", 0.0f);
+        const auto sans = rendre (*pc, c, 120.0, 3.2, 48000.0, 1024);
+        float bouge = 0.0f;
+        for (int i = 5 * demi; i < 5 * demi + 9600; ++i)
+            bouge = std::max (bouge, std::abs (y.getSample (0, i) - sans.getSample (0, i)));
+        verifier (bouge < 0.01f, nom + " : le coup reste a sa place (" + juce::String (bouge, 5) + ")");
     }
     // Coups aussi serres que l'elan : il monte entre chaque
     for (int t = 1; t < types; ++t)
@@ -631,7 +954,7 @@ void testElan()
         for (auto* p : { &a, &b })
         {
             p->chargerKit (kitPar ("fumee"));
-            p->modifier ([t] (Modele& m) { m.r.pistes[0].elan = { (uint8_t) t, 6, 5, 255, 0.0f, 0.6f, 5.0f }; });
+            p->modifier ([t] (Modele& m) { m.r.pistes[0].elan = { (uint8_t) t, 6, 5, 255, 0.0f, 0.6f, 5.0f, 1.0f }; });
         }
         std::vector<Coup> c;
         for (int i = 0; i < 12; ++i)
@@ -714,13 +1037,361 @@ void testTonalite()
 }
 } // namespace
 
+//==============================================================================
+/** Calcule la carte des sons (src/moteur/CarteSons.inc) : t-SNE depart grave > aigu et court > long, puis on ecarte les points. */
+int carte (const juce::File& sortie)
+{
+    const auto& sons = usine::sons();
+    const size_t n = sons.size();
+    std::vector<timbre::Empreinte> e;
+    for (const auto& s : sons)
+        e.push_back (timbre::mesurerUsine (s));
+    std::vector<double> x (n), y (n), grave (n), longs (n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        double poids = 1.0e-9, centre = 0.0, duree = 0.0;
+        for (int b = 0; b < timbre::nbBandes; ++b)
+            for (int t = 0; t < timbre::nbInstants; ++t)
+            {
+                const double v = std::pow (10.0, (double) e[i][(size_t) (b * timbre::nbInstants + t)] / 63.0 * 2.4);
+                poids += v;
+                centre += v * b;
+                duree += v * t;
+            }
+        grave[i] = centre / poids;
+        longs[i] = duree / poids;
+    }
+    auto rang = [n] (const std::vector<double>& v) {
+        std::vector<double> r (n);
+        for (size_t i = 0; i < n; ++i)
+            r[i] = (double) std::count_if (v.begin(), v.end(), [&] (double a) { return a < v[i]; }) / (double) n - 0.5;
+        return r;
+    };
+    x = rang (grave);
+    y = rang (longs);
+    // Voisinages : une gaussienne par son, reglee pour une dizaine de voisins
+    std::vector<double> p (n * n, 0.0);
+    for (size_t i = 0; i < n; ++i)
+    {
+        double a = 1.0e-4, b = 1.0e4;
+        std::vector<double> ligne (n);
+        for (int tour = 0; tour < 60; ++tour)
+        {
+            const double beta = std::sqrt (a * b);
+            double somme = 1.0e-300, h = 0.0;
+            for (size_t j = 0; j < n; ++j)
+            {
+                const double d = timbre::distance (e[i], e[j]);
+                ligne[j] = i == j ? 0.0 : std::exp (-beta * d * d);
+                somme += ligne[j];
+            }
+            for (auto& v : ligne)
+            {
+                v /= somme;
+                if (v > 1.0e-12)
+                    h -= v * std::log (v);
+            }
+            (h > std::log (10.0) ? a : b) = beta;
+        }
+        for (size_t j = 0; j < n; ++j)
+        {
+            p[i * n + j] += ligne[j] / (2.0 * (double) n);
+            p[j * n + i] += ligne[j] / (2.0 * (double) n);
+        }
+    }
+    for (size_t i = 0; i < n; ++i)
+    {
+        x[i] *= 20.0;
+        y[i] *= 20.0;
+    }
+    std::vector<double> vx (n, 0.0), vy (n, 0.0);
+    for (int tour = 0; tour < 1500; ++tour)
+    {
+        double z = 1.0e-12;
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < n; ++j)
+                if (i != j)
+                    z += 1.0 / (1.0 + (x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j]));
+        std::vector<double> gx (n, 0.0), gy (n, 0.0);
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < n; ++j)
+            {
+                const double dx = x[i] - x[j], dy = y[i] - y[j], q = 1.0 / (1.0 + dx * dx + dy * dy);
+                const double f = 4.0 * (p[i * n + j] - q / z) * q;
+                gx[i] += f * dx;
+                gy[i] += f * dy;
+            }
+        for (size_t i = 0; i < n; ++i)
+        {
+            vx[i] = 0.8 * vx[i] - 15.0 * gx[i];
+            vy[i] = 0.8 * vy[i] - 15.0 * gy[i];
+            x[i] += vx[i];
+            y[i] += vy[i];
+        }
+    }
+    auto ajuste = [n] (std::vector<double>& v) {
+        const auto [a, b] = std::minmax_element (v.begin(), v.end());
+        const double bas = *a, l = std::max (1.0e-9, *b - *a);
+        for (size_t i = 0; i < n; ++i)
+            v[i] = (v[i] - bas) / l;
+    };
+    ajuste (x);
+    ajuste (y);
+    // Deux points se touchent : ils s'ecartent (la carte est plus large que haute)
+    for (int tour = 0; tour < 400; ++tour)
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < i; ++j)
+            {
+                double dx = (x[i] - x[j]) * 1.35, dy = y[i] - y[j];
+                const double d = std::sqrt (dx * dx + dy * dy) + 1.0e-9, mini = 0.042;
+                if (d >= mini)
+                    continue;
+                const double f = 0.25 * (mini - d) / d;
+                x[i] += f * dx / 1.35;
+                x[j] -= f * dx / 1.35;
+                y[i] += f * dy;
+                y[j] -= f * dy;
+            }
+    ajuste (x);
+    ajuste (y);
+    auto lien = [n] (const std::vector<double>& a, const std::vector<double>& b) {
+        double ma = 0, mb = 0, ab = 0, aa = 0, bb = 0;
+        for (size_t i = 0; i < n; ++i) { ma += a[i] / (double) n; mb += b[i] / (double) n; }
+        for (size_t i = 0; i < n; ++i) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) * (a[i] - ma); bb += (b[i] - mb) * (b[i] - mb); }
+        return ab / std::sqrt (aa * bb);
+    };
+    int voisins = 0;
+    for (size_t i = 0; i < n; ++i) // le plus proche a l'oreille est-il parmi les 8 plus proches sur la carte ?
+    {
+        size_t m = i == 0 ? 1 : 0;
+        for (size_t j = 0; j < n; ++j)
+            if (j != i && timbre::distance (e[i], e[j]) < timbre::distance (e[i], e[m]))
+                m = j;
+        auto d = [&] (size_t j) { return std::hypot ((x[i] - x[j]) * 1.35, y[i] - y[j]); };
+        int devant = 0;
+        for (size_t j = 0; j < n; ++j)
+            devant += j != i && d (j) < d (m) ? 1 : 0;
+        voisins += devant < 8 ? 1 : 0;
+    }
+    std::printf ("%zu sons ; gauche-droite / grave-aigu %.2f, bas-haut / court-long %.2f ; voisins gardes %d %%\n", n, lien (x, grave), lien (y, longs), voisins * 100 / (int) n);
+    juce::String t;
+    for (size_t i = 0; i < n; ++i)
+    {
+        t << "    { \"" << sons[i].id << "\", " << juce::roundToInt (x[i] * 1000.0) << ", " << juce::roundToInt (y[i] * 1000.0) << ", R\"(";
+        for (auto v : e[i])
+            t << juce::String::charToString ((juce::juce_wchar) ('0' + v));
+        t << ")\" },\n";
+    }
+    return sortie.replaceWithText (t, false, false, "\n") ? 0 : 1;
+}
+
+void testCarte()
+{
+    verifier (timbre::carte().size() == usine::sons().size(), "carte : tous les sons d'usine y sont (sinon : tests carte src/moteur/CarteSons.inc)");
+    float pire = 0.0f;
+    for (const auto& p : timbre::carte())
+        pire = std::max (pire, timbre::distance (p.e, timbre::mesurerUsine (*p.son)));
+    verifier (pire < 1.0f, "carte : les empreintes livrees sont celles des sons (ecart " + juce::String (pire, 2) + " dB)");
+    if (const auto* s = timbre::trouver ("s-boombap"))
+    {
+        const auto v = de::proches (s->e, Machine::snare);
+        verifier (! v.empty() && juce::String (v.front()->id) == "s-boombap", "sons proches : le premier est le son lui-meme");
+        verifier (std::all_of (v.begin(), v.end(), [] (const usine::Son* q) { return q->machine == Machine::snare; }), "sons proches : meme machine");
+    }
+}
+
+void testDe()
+{
+    auto p = std::make_unique<PluginProcessor>();
+    auto etat = [&p] { return p->photo()->toString(); };
+    const auto depart = etat();
+    std::vector<int> tout (nbPistes);
+    std::iota (tout.begin(), tout.end(), 0);
+
+    p->cadenas (2, true);
+    p->cadenas (5, true);
+    const auto avec = etat();
+    const auto avant = p->modele();
+    const auto macros2 = p->macros (2);
+    auto ecart = [&p] (float v) { auto* e = p->apvts.getParameter ("varier_ecart"); e->setValueNotifyingHost (e->convertTo0to1 (v)); };
+
+    ecart (100.0f);
+    const int changees = p->varier (tout, 1234);
+    const auto apres = p->modele();
+    const auto tire = etat();
+    int autres = 0;
+    bool machines = true, places = true;
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto k = (size_t) i;
+        autres += apres.extra[k].son != avant.extra[k].son ? 1 : 0;
+        machines = machines && apres.r.pistes[k].machine == avant.r.pistes[k].machine;
+        places = places && apres.r.pistes[k].note == avant.r.pistes[k].note && apres.r.pistes[k].groupe == avant.r.pistes[k].groupe && apres.r.pistes[k].varianteDe == avant.r.pistes[k].varianteDe
+                 && apres.r.pistes[k].elan.type == avant.r.pistes[k].elan.type;
+    }
+    verifier (changees == avant.nbActives() - 2 && autres >= 8, "de : un grand ecart change les sons (" + juce::String (autres) + ")");
+    verifier (machines && places, "de : types, notes, groupes et elans restent");
+    verifier (apres.extra[2].son == avant.extra[2].son && p->macros (2) == macros2 && apres.extra[5].son == avant.extra[5].son && apres.extra[2].cadenas, "de : une piste au cadenas ne bouge pas");
+
+    // Poids : le kit reste mixe
+    float pire = 0.0f;
+    for (int i = 0; i < nbPistes; ++i)
+        if (const auto& q = apres.r.pistes[(size_t) i]; q.active != 0)
+        {
+            const auto m = p->macros (i);
+            const auto* mere = apres.mere (i);
+            const auto mm = mere != nullptr ? p->macros (q.varianteDe) : Macros {};
+            Piste r = q;
+            usine::peser (r, m, mere, mere != nullptr ? &mm : nullptr);
+            pire = std::max (pire, std::abs (r.trimDb - q.trimDb));
+        }
+    verifier (pire < 0.5f, "de : chaque son pese ce qu'il doit (" + juce::String (pire, 2) + " dB)");
+
+    verifier (p->annuler() && etat() == avec, "annuler : l'etat exact d'avant le de");
+    verifier (p->retablir() && etat() == tire, "retablir : l'etat exact d'apres le de");
+    verifier (p->annuler() && p->varier (tout, 1234) == changees && etat() == tire, "de : meme graine, meme tirage");
+    verifier (! p->peutRetablir(), "annuler : un nouveau geste efface la suite");
+    p->varier (tout, 1);
+    p->varier (tout, 2);
+    verifier (p->annuler() && p->annuler() && etat() == tire, "annuler : deux tirages de suite, un par un");
+    while (p->annuler()) {}
+    verifier (etat() == depart, "annuler : jusqu'au depart");
+
+    ecart (0.0f);
+    p->varier (tout, 77);
+    const auto petit = p->modele();
+    bool memes = true;
+    for (size_t i = 0; i < nbPistes; ++i)
+        memes = memes && petit.extra[i].son == avant.extra[i].son;
+    verifier (memes && etat() != depart, "de : un petit ecart garde les sons et bouge les macros");
+
+    for (int i = 0; i < nbPistes; ++i)
+        p->cadenas (i, true);
+    verifier (p->varierKit() == 0, "de : tout au cadenas, rien ne change");
+    for (int i = 0; i < nbPistes; ++i)
+        p->cadenas (i, false);
+
+    // Notes de commande : canal 16, aucun son, et le tirage arrive sur le fil des messages
+    p->figer();
+    const auto calme = etat();
+    p->setPlayConfigDetails (0, 2, 48000.0, 256);
+    p->prepareToPlay (48000.0, 256);
+    juce::AudioBuffer<float> b (p->getTotalNumOutputChannels(), 256);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (16, droz::gestes::noteVarier, 0.9f), 0);
+    p->processBlock (b, midi);
+    verifier (juce::approximatelyEqual (b.getMagnitude (0, 256), 0.0f), "commande : aucun son");
+    p->traiterCommandes();
+    verifier (etat() != calme, "commande : la note 52 varie le kit");
+    midi.clear();
+    midi.addEvent (juce::MidiMessage::noteOn (16, droz::gestes::noteRevenir, 0.9f), 0);
+    p->processBlock (b, midi);
+    p->traiterCommandes();
+    verifier (etat() == calme, "commande : la note 62 revient");
+
+    // Ce qui bouge sans geste (automation) n'est ni un pas, ni defait par l'annulation d'autre chose
+    {
+        auto* m1 = p->parametre (0, "m1");
+        m1->setValueNotifyingHost (0.9f);
+        const auto automatise = etat();
+        p->varierPartie (2, 5);
+        verifier (p->annuler() && etat() == automatise, "annuler : l'automation d'avant reste");
+        auto* taille = p->apvts.getParameter ("reverb_taille");
+        const float t0 = taille->getValue();
+        taille->beginChangeGesture();
+        taille->setValueNotifyingHost (0.95f);
+        taille->endChangeGesture();
+        verifier (p->annuler() && juce::approximatelyEqual (taille->getValue(), t0), "annuler : la reverb est un geste comme un autre");
+        taille->beginChangeGesture();
+        p->finirGestes();
+        p->figer();
+    }
+    // Un sample : le de ne change pas son niveau, annuler ne le recharge pas
+    {
+        const auto wav = juce::File::createTempFile (".wav");
+        ecrireWav (wav, rendre (*p, { { 0.0, 38, 0.9f } }, 120.0, 0.3), 48000.0);
+        p->chargerSample (2, wav);
+        p->modifier ([] (Modele& k) { k.r.pistes[2].sample.synthese = 0.0f; });
+        const auto k0 = p->modele();
+        ecart (100.0f);
+        p->varier (tout, 9);
+        const auto k1 = p->modele();
+        verifier (juce::approximatelyEqual (k0.r.pistes[2].trimDb, k1.r.pistes[2].trimDb) && k1.extra[2].audio == k0.extra[2].audio, "de : une piste avec un sample garde son niveau et son sample");
+        p->annuler();
+        verifier (p->modele().extra[2].audio == k0.extra[2].audio, "annuler : le sample n'est pas recharge");
+        wav.deleteFile();
+    }
+    // Un kit de sons personnels : le de mesure chaque son, il doit rester vif
+    {
+        p->modifier ([] (Modele& k) { for (auto& e : k.extra) { e.son = {}; e.sample = {}; e.audio = nullptr; } });
+        const auto t = std::chrono::steady_clock::now();
+        p->varier (tout, 3);
+        const auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t).count();
+        verifier (ms < 1500.0, "de : seize sons personnels en " + juce::String (ms, 0) + " ms");
+    }
+
+    // Un projet recharge : cadenas et canal gardes, historique vide
+    p->cadenas (3, true);
+    p->canalCommandes = 5;
+    juce::MemoryBlock m;
+    p->getStateInformation (m);
+    auto q = std::make_unique<PluginProcessor>();
+    q->setStateInformation (m.getData(), (int) m.getSize());
+    q->figer();
+    verifier (q->modele().extra[3].cadenas && ! q->modele().extra[4].cadenas && q->canalCommandes.load() == 5 && ! q->peutAnnuler(), "etat : cadenas et canal des commandes");
+}
+
+/** Le meme groove, le kit d'origine puis varie de plus en plus : de quoi juger le de a l'oreille. */
+int variations (const juce::File& dossier, const juce::String& idKit)
+{
+    dossier.createDirectory();
+    for (const auto& k : usine::kits())
+        if (idKit == k.id)
+        {
+            PluginProcessor p;
+            const auto g = groove (juce::String::fromUTF8 (k.famille), k.id);
+            const double s = 2.0 * (double) std::strlen (g.l[0].pas) * 0.25 * 60.0 / g.bpm;
+            int n = 0;
+            for (float e : { 0.0f, 20.0f, 50.0f, 100.0f })
+            {
+                p.chargerKit (k);
+                auto* q = p.apvts.getParameter ("varier_ecart");
+                q->setValueNotifyingHost (q->convertTo0to1 (e));
+                std::vector<int> tout (nbPistes);
+                std::iota (tout.begin(), tout.end(), 0);
+                if (e > 0.0f)
+                    p.varier (tout, 2026);
+                ecrireWav (dossier.getChildFile (idKit + "-" + juce::String (n++) + "-ecart-" + juce::String ((int) e) + ".wav"), rendre (p, coupsDe (g, 2), g.bpm, s, 48000.0, 256, g.num, g.den), 48000.0);
+            }
+        }
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceVivant;
+    // Les dossiers de samples de la machine ne se melent pas aux tests
+    struct Donnees
+    {
+        juce::File f = juce::File::createTempFile ("donnees");
+        Donnees()
+        {
+           #if JUCE_WINDOWS
+            _putenv_s ("DROZ_DONNEES", f.getFullPathName().toRawUTF8());
+           #else
+            setenv ("DROZ_DONNEES", f.getFullPathName().toRawUTF8(), 1);
+           #endif
+        }
+        ~Donnees() { f.deleteRecursively(); }
+    } donnees;
     if (argc >= 3 && juce::String (argv[1]) == "rendus")
         return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
     if (argc >= 3 && juce::String (argv[1]) == "captures")
         return captures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
+    if (argc >= 4 && juce::String (argv[1]) == "variations")
+        return variations (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argv[3]);
+    if (argc >= 3 && juce::String (argv[1]) == "carte")
+        return carte (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     testSons();
     testKits();
     testBlocs();
@@ -734,6 +1405,9 @@ int main (int argc, char** argv)
     testTonalite();
     testRobustesse();
     testElan();
+    testCarte();
+    testDe();
+    testDossiers();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

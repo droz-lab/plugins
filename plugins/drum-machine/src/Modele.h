@@ -2,6 +2,7 @@
 // les samples. Lecture et ecriture en XML, tolerantes : une valeur abimee revient dans ses bornes.
 #pragma once
 
+#include "moteur/Timbre.h"
 #include "moteur/Usine.h"
 #include "moteur/Voix.h"
 
@@ -26,7 +27,10 @@ using SamplePtr = std::shared_ptr<const Sample>;
 
 constexpr double secondesSample = 12.0;
 /** Lit un fichier audio (12 s au plus). nullptr s'il est illisible. Jamais dans processBlock. */
-SamplePtr lireSample (const juce::File& f);
+SamplePtr lireSample (const juce::File& f, bool rogner = true); // rogner : retire le silence du debut
+
+/** Un sample a jouer seul sur une piste. */
+struct SampleChoisi { juce::File fichier; juce::String nom; Machine famille; timbre::Empreinte e; };
 
 /** Un kit d'usine pret a poser : pistes placees et pesees, macros, mixage de depart. */
 struct KitPret
@@ -52,7 +56,9 @@ struct Modele
         juce::String son;        // id du son d'usine de depart ("" = son personnel)
         juce::String sample;     // chemin du fichier, vide = pas de sample
         SamplePtr audio;         // nullptr si le fichier manque
+        bool rogne = true;       // faux : projet d'avant la 0.3, le silence du debut fait partie du calage
         Macros macros {};        // valeurs d'origine du son : retour au double-clic
+        bool cadenas = false;    // le de n'y touche pas
     };
 
     Reglages r;
@@ -62,11 +68,12 @@ struct Modele
     /** Etat complet, hors parametres. */
     std::unique_ptr<juce::XmlElement> versXml() const;
     /** Remplace tout. Charge les samples (fichiers) : jamais dans processBlock. */
+    /** Un sample deja charge n'est pas relu : le coup qui sonne continue. */
     void depuisXml (const juce::XmlElement& x);
 
     /** Une seule piste (presets de son) : le son, pas sa place dans le kit. */
     static std::unique_ptr<juce::XmlElement> pisteVersXml (const Piste& p, const Extra& e);
-    static void pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace);
+    static void pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace, const std::array<Extra, nbPistes>* connus = nullptr);
 
     /** La piste d'origine d'un fantome, ou nullptr. */
     /** Chaque fantome suit un kick ou une snare qui existe ; les autres pistes ne suivent personne. */
@@ -76,6 +83,10 @@ struct Modele
         const int m = r.pistes[(size_t) i].varianteDe;
         return m >= 0 && m < nbPistes && m != i && r.pistes[(size_t) m].active != 0 ? &r.pistes[(size_t) m] : nullptr;
     }
+    /** Vrai si la piste joue son sample seul, la synthese eteinte derriere. */
+    bool sampleSeul (int i) const noexcept;
+    /** Le sample joue seul, pese comme un son d'usine. Rend les macros de la synthese qui attend derriere. Faux : illisible, rien n'a change. */
+    bool poserSample (int i, const SampleChoisi& s, Macros& m);
     juce::String nom (int i) const { return juce::String::fromUTF8 (r.pistes[(size_t) i].nom); }
     juce::String nomGroupe (int g) const { return juce::String::fromUTF8 (r.groupes[(size_t) g].nom); }
     int nbActives() const noexcept

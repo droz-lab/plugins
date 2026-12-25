@@ -177,6 +177,7 @@ struct Elan
     uint8_t coups = 2;     // type Frappes : 1 a 6
     uint8_t note = 255;    // note MIDI qui le lance, 255 = aucune
     float niveauDb = -6.0f, timbre = 0.5f, creuxMs = 10.0f; // creux : silence juste avant le coup
+    float presence = 0.25f; // 0 a 1 : de rarement (les fins de phrase) a chaque coup
 };
 
 /** Une piste, hors reglages automatisables (macros, niveau, panoramique, envois). */

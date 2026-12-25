@@ -36,6 +36,7 @@ Tranche::Tranche (Contexte& contexte, int numero) : piste (numero), c (contexte)
 void Tranche::rafraichir()
 {
     sortie.setSelectedId (c.m.r.pistes[(size_t) piste].sortie + 1, juce::dontSendNotification);
+    droz::ui::colorerCurseur (niveau, couleurGroupe (c.m.r, c.m.r.pistes[(size_t) piste].groupe));
     repaint();
 }
 

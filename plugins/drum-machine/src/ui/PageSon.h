@@ -121,8 +121,10 @@ private:
     bool kick() const { return c.laPiste().machine == Machine::kick; }
 
     Defileur choixPiste, choixSon;
-    droz::ui::BoutonIcone biblio { droz::ui::BoutonIcone::Icone::bibliotheque };
-    juce::TextButton ecouter { fr ("Écouter") }, reglages { fr ("Réglages de piste") }, importe { "Importer un sample" }, retireSample { "Retirer" }, aligner { "Aligner les phases" };
+    droz::ui::BoutonIcone biblio { droz::ui::BoutonIcone::Icone::bibliotheque }, de { droz::ui::BoutonIcone::Icone::de };
+    juce::TextButton bProches { "Proches" };
+    droz::ui::PointInfo infoMacros, infoBas;
+    juce::TextButton ecouter { fr ("Écouter") }, reglages { fr ("Réglages de piste") }, importe { "Importer" }, retireSample { "Retirer" }, aligner { "Aligner les phases" };
     juce::ComboBox variante;
     std::array<juce::TextButton, 4> vues;
     juce::TextButton voirCouches { "Couches" }, voirSomme { "Somme" }, voirBasse { "Basse" };

@@ -1,17 +1,20 @@
 #pragma once
 
+#include "Dossiers.h"
 #include "Modele.h"
 #include "moteur/Moteur.h"
 
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/dsp.h>
+#include <droz/gestes.h>
+#include <droz/mappeur.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include <atomic>
 #include <functional>
 
-class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer, private juce::AudioProcessorParameter::Listener
 {
 public:
     PluginProcessor();
@@ -43,6 +46,9 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     std::atomic<int> editorWidth { 1100 }, editorHeight { 800 };
+    /** Canal des notes de commande communes a la serie (droz/gestes.h). 0 : aucune. */
+    std::atomic<int> canalCommandes { droz::gestes::canalParDefaut };
+    void updateTrackProperties (const TrackProperties&) override; // le nom de la piste, montre par Cosmogony
 
     //==========================================================================
     // Le kit, cote interface (fil des messages). Lire : modele(). Changer : modifier(), qui l'envoie a l'audio.
@@ -61,6 +67,10 @@ public:
     void ajouterPiste (int piste, droz::kit::Son son, int groupe, const ddm::usine::Son& s);
     void retirerPiste (int piste);
     bool chargerSample (int piste, const juce::File& f);
+    /** Un sample de la bibliotheque prend la piste, seul. Faux : le fichier a disparu ou ne se lit plus. */
+    bool chargerEchantillon (int piste, const ddm::Echantillon& s);
+    /** Les dossiers de samples, communs a toutes les Drum Machine ouvertes. */
+    juce::SharedResourcePointer<ddm::Dossiers> dossiers;
     /** 0 : tout dans la principale. 1 : trois bus (kick et snare, hats et cymbales, le reste). */
     void repartirSorties (bool troisBus);
 
@@ -73,6 +83,27 @@ public:
     /** Etat du kit (sans les macros du kit) : pour revenir a celui d'avant. */
     std::unique_ptr<juce::XmlElement> photo() const;
     void remettre (const juce::XmlElement& x);
+
+    //==========================================================================
+    // Le de. Rend le nombre de pistes changees (0 : tout est au cadenas).
+    int varier (const std::vector<int>& pistes) { return varier (pistes, juce::Random::getSystemRandom().nextInt64()); }
+    int varier (const std::vector<int>& pistes, juce::int64 graine);
+    int varierKit (juce::int64 graine = 0); // 0 : au hasard
+    /** Une partie, comme les notes 55 a 57 : 0 kick et snare, 1 hats et cymbales, 2 le reste. */
+    int varierPartie (int partie, juce::int64 graine = 0);
+    void cadenas (int piste, bool ferme);
+
+    // Annuler et retablir : l'etat du kit (photo) apres chaque geste. Un glisser ne compte qu'une fois.
+    bool annuler() { return reculer (passe, futur); }
+    bool retablir() { return reculer (futur, passe); }
+    bool peutAnnuler() const noexcept { return ! passe.empty() || sale.load(); }
+    bool peutRetablir() const noexcept { return ! futur.empty(); }
+    /** Execute les notes de commande recues par le fil audio (25 fois par seconde ; public pour les tests). */
+    void traiterCommandes();
+    /** Termine les gestes en cours : a appeler avant de detruire un controle que la main tient peut-etre. */
+    void finirGestes();
+    /** Range l'etat du moment dans l'historique, s'il a change. */
+    void figer();
 
     /** Joue une piste depuis l'interface. couche : -1 = toutes. */
     void ecouter (int piste, float force = 0.8f, int couche = -1) noexcept
@@ -106,6 +137,8 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void timerCallback() override;
+    void parameterValueChanged (int, float) override {} // peut venir du fil audio (automation) : ce n'est pas un geste
+    void parameterGestureChanged (int, bool debut) override;
     void pousser();       // verrou deja pris : envoie le kit a l'audio
     void publierKit();
     void poserParams (int piste, const ddm::Macros& m, float niveauDb, float delai, float reverb);
@@ -113,7 +146,7 @@ private:
     void lireParametres() noexcept;
     void lireBoson (double positionNoires, bool joue) noexcept;
     /** Cherche les elans a lancer dans ce bloc, d'apres les mesures deja jouees. */
-    void prevoirElans (double ppq, double noiresParEch, double mesure, int n, bool joue, bool demarre) noexcept;
+    void prevoirElans (double ppq, double noiresParEch, double mesure, double barre, int n, bool joue, bool demarre) noexcept;
     void jouerNote (int note, float force, double position, bool joue) noexcept;
 
     // Kit
@@ -126,6 +159,21 @@ private:
     std::vector<Retire> retires;                                       // samples enleves, liberes quand plus rien ne les lit
     std::array<ddm::SamplePtr, ddm::nbPistes> envoyes {};
 
+    // Historique (fil des messages)
+    std::vector<juce::String> passe, futur;
+    juce::String present;
+    std::atomic<bool> sale { false }, etatNeuf { true };
+    std::vector<int> tenus;      // reglages que la main tient
+    std::vector<bool> dansPhoto; // par numero de parametre : la photo du kit le garde
+    std::atomic<int64_t> graineCommande { 0 };
+    juce::String texteDuKit() const;
+    /** Ce qui a bouge sans geste (automation, Cosmogony) entre dans l'etat present, sans creer un pas. */
+    void rattraper();
+    std::atomic<uint32_t> dernierGeste { 0 };
+    bool reculer (std::vector<juce::String>& de, std::vector<juce::String>& vers);
+    std::atomic<uint32_t> commandes { 0 }; // notes de commande recues, un bit chacune : 0 varier, 1 a 3 une partie, 4 annuler
+    int battements = 0;
+
     // Parametres
     struct Liens
     {
@@ -133,7 +181,7 @@ private:
         std::atomic<float>*niveau = nullptr, *pan = nullptr, *delai = nullptr, *reverb = nullptr, *coupe = nullptr, *solo = nullptr;
     };
     std::array<Liens, ddm::nbPistes> liens {};
-    std::atomic<float>*pFiltre, *pDisto, *pClipper, *pPunch, *pGrave, *pCourt, *pSale, *pLoin, *pLargeur, *pBasse, *pVolume, *pTaille, *pTon, *pTemps, *pRetour;
+    std::atomic<float>*pFiltre, *pDisto, *pClipper, *pPunch, *pGrave, *pCourt, *pSale, *pLoin, *pLargeur, *pBasse, *pVolume, *pTaille, *pTon, *pTemps, *pRetour, *pEcart;
 
     // Audio
     std::array<std::atomic<uint32_t>, ddm::nbPistes> ecoutes {};
@@ -152,6 +200,7 @@ private:
     // Boson
     droz::boson::Lien boson;
     droz::kit::Kits kits;
+    droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumMachine, "Drum Machine" }; // le looper de Cosmogony
     uint64_t instance = 0;
     uint32_t curseur = 0;
     double depuisPresence = 0.0;

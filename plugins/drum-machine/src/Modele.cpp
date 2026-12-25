@@ -4,7 +4,7 @@
 
 namespace ddm
 {
-SamplePtr lireSample (const juce::File& f)
+SamplePtr lireSample (const juce::File& f, bool rogner)
 {
     if (! f.existsAsFile())
         return nullptr;
@@ -13,7 +13,7 @@ SamplePtr lireSample (const juce::File& f)
     const std::unique_ptr<juce::AudioFormatReader> lecteur (formats.createReaderFor (f));
     if (lecteur == nullptr || lecteur->sampleRate < 8000.0 || lecteur->sampleRate > 400000.0 || lecteur->lengthInSamples < 2 || lecteur->numChannels < 1)
         return nullptr;
-    const int n = (int) std::min<juce::int64> (lecteur->lengthInSamples, (juce::int64) (secondesSample * lecteur->sampleRate));
+    int n = (int) std::min<juce::int64> (lecteur->lengthInSamples, (juce::int64) (secondesSample * lecteur->sampleRate));
     auto s = std::make_shared<Sample>();
     s->frequence = lecteur->sampleRate;
     s->audio.setSize (juce::jmin (2, (int) lecteur->numChannels), n);
@@ -25,6 +25,27 @@ SamplePtr lireSample (const juce::File& f)
         for (int i = 0; i < n; ++i)
             if (! std::isfinite (x[i]))
                 x[i] = 0.0f;
+    }
+    // Le silence du debut s'en va : le coup tombe sur le temps
+    const float seuil = s->audio.getMagnitude (0, n) * 0.001f;
+    int silence = 0;
+    for (bool muet = rogner && seuil > 0.0f; muet && silence < n - 2;)
+    {
+        for (int c = 0; c < s->audio.getNumChannels(); ++c)
+            muet = muet && std::abs (s->audio.getSample (c, silence)) < seuil;
+        silence += muet ? 1 : 0;
+    }
+    if (silence > 0)
+    {
+        juce::AudioBuffer<float> reste (s->audio.getNumChannels(), n - silence);
+        for (int c = 0; c < reste.getNumChannels(); ++c)
+            reste.copyFrom (c, 0, s->audio, c, silence, n - silence);
+        s->audio = std::move (reste);
+    }
+    n -= silence;
+    for (int c = 0; c < s->audio.getNumChannels(); ++c)
+    {
+        auto* x = s->audio.getWritePointer (c);
         const int fondu = juce::jmin (64, n); // un fichier coupe net ne claque pas
         for (int i = 0; i < fondu; ++i)
             x[n - 1 - i] *= (float) i / (float) fondu;
@@ -202,6 +223,7 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
     if (e.sample.isNotEmpty())
     {
         x->setAttribute ("sample", e.sample);
+        x->setAttribute ("s_rogne", e.rogne ? 1 : 0);
         x->setAttribute ("s_niveau", nombre (p.sample.niveauDb));
         x->setAttribute ("s_decalage", nombre (p.sample.decalageMs));
         x->setAttribute ("s_tons", nombre (p.sample.demiTons));
@@ -218,6 +240,7 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
         a->setAttribute ("niveau", nombre (p.elan.niveauDb));
         a->setAttribute ("timbre", nombre (p.elan.timbre));
         a->setAttribute ("creux", nombre (p.elan.creuxMs));
+        a->setAttribute ("presence", nombre (p.elan.presence));
     }
     if (p.machine == Machine::kick)
     {
@@ -245,7 +268,7 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
     return x;
 }
 
-void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace)
+void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool avecPlace, const std::array<Extra, nbPistes>* connus)
 {
     p.active = 1;
     for (int i = 0; i < nbMachines; ++i)
@@ -265,7 +288,7 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
         p.coupePar = (int8_t) entier (x, "coupee_par", -1, -1, nbPistes - 1);
         p.sortie = (uint8_t) entier (x, "sortie", 0, 0, nbSortiesSeparees);
     }
-    p.trimDb = reel (x, "poids", 0.0f, -40.0f, 24.0f);
+    p.trimDb = reel (x, "poids", 0.0f, -40.0f, 30.0f);
     e.son = x.getStringAttribute ("usine");
     const auto m = juce::StringArray::fromTokens (x.getStringAttribute ("origine"), " ", {});
     for (int i = 0; i < nbMacros; ++i)
@@ -276,7 +299,14 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
     p.sample.synthese = reel (x, "s_synthese", 1.0f, 0.0f, 1.0f);
     p.sample.inverse = (uint8_t) entier (x, "s_inverse", 0, 0, 1);
     e.sample = x.getStringAttribute ("sample");
-    e.audio = e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample) ? lireSample (juce::File (e.sample)) : nullptr;
+    e.rogne = e.sample.isEmpty() || x.getIntAttribute ("s_rogne", 0) != 0;
+    e.audio = nullptr;
+    if (connus != nullptr && e.sample.isNotEmpty())
+        for (const auto& c : *connus)
+            if (c.audio != nullptr && c.sample == e.sample && c.rogne == e.rogne)
+                e.audio = c.audio;
+    if (e.audio == nullptr && e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample))
+        e.audio = lireSample (juce::File (e.sample), e.rogne);
 
     if (avecPlace)
         p.elan = {}; // un son seul laisse l'elan de la piste, comme un son d'usine
@@ -291,6 +321,7 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
         p.elan.niveauDb = reel (*a, "niveau", -6.0f, -30.0f, 6.0f);
         p.elan.timbre = reel (*a, "timbre", 0.5f, 0.0f, 1.0f);
         p.elan.creuxMs = reel (*a, "creux", 10.0f, 0.0f, 80.0f);
+        p.elan.presence = reel (*a, "presence", 0.25f, 0.0f, 1.0f);
     }
 
     p.kick = Kick {};
@@ -344,6 +375,64 @@ void Modele::relierVariantes() noexcept
     }
 }
 
+bool Modele::sampleSeul (int i) const noexcept
+{
+    const auto& p = r.pistes[(size_t) i];
+    if (extra[(size_t) i].sample.isEmpty())
+        return false;
+    if (p.machine != Machine::kick)
+        return p.sample.synthese <= 0.0f;
+    const auto& c = p.kick.couches;
+    return c[(size_t) Couche::sub].muette != 0 && c[(size_t) Couche::corps].muette != 0 && c[(size_t) Couche::click].muette != 0;
+}
+
+bool Modele::poserSample (int i, const SampleChoisi& s, Macros& m)
+{
+    const auto audio = lireSample (s.fichier);
+    if (audio == nullptr)
+        return false;
+    // Un fantome suit une autre piste : un sample, non
+    const auto machine = s.famille == Machine::kickFantome ? Machine::kick : s.famille == Machine::snareFantome ? Machine::snare : s.famille;
+    const usine::Son* proche = nullptr;
+    float mieux = 1.0e9f;
+    for (const auto& q : timbre::carte())
+        if (const float d = timbre::distance (s.e, q.e); q.son->machine == machine && d < mieux)
+        {
+            mieux = d;
+            proche = q.son;
+        }
+    if (proche == nullptr)
+        return false;
+    auto& p = r.pistes[(size_t) i];
+    auto& e = extra[(size_t) i];
+    const auto tonalite = p.kick.suitTonalite;
+    m = usine::poserSon (p, *proche, true);
+    droz::kit::copierNom (p.nom, s.nom.toRawUTF8());
+    p.sample.niveauDb = 0.0f;
+    p.sample.synthese = 0.0f;
+    if (machine == Machine::kick)
+    {
+        p.kick.suitTonalite = tonalite;
+        for (auto c : { Couche::sub, Couche::corps, Couche::click })
+            p.kick.couches[(size_t) c].muette = 1;
+        // Le sample sort tel quel : ni saturation ni filtre du kick d'usine
+        p.kick.typeDrive = 0;
+        p.kick.plafondDb = 0.0f;
+        p.kick.passeBas = 20000.0f;
+        p.kick.passeHaut = 20.0f;
+        m[5] = 0.0f;
+    }
+    const bool ferme = e.cadenas;
+    e = {};
+    e.cadenas = ferme;
+    e.sample = s.fichier.getFullPathName();
+    e.audio = audio;
+    e.macros = m;
+    relierVariantes();
+    usine::peser (p, m, nullptr, nullptr, audio->vue());
+    return true;
+}
+
 std::unique_ptr<juce::XmlElement> Modele::versXml() const
 {
     auto x = std::make_unique<juce::XmlElement> ("KIT");
@@ -365,6 +454,8 @@ std::unique_ptr<juce::XmlElement> Modele::versXml() const
         {
             auto e = pisteVersXml (r.pistes[(size_t) i], extra[(size_t) i]);
             e->setAttribute ("numero", i);
+            if (extra[(size_t) i].cadenas)
+                e->setAttribute ("cadenas", 1);
             x->addChildElement (e.release());
         }
     return x;
@@ -385,7 +476,8 @@ void Modele::depuisXml (const juce::XmlElement& x)
     for (const auto* e : x.getChildWithTagNameIterator ("PISTE"))
     {
         const auto i = (size_t) entier (*e, "numero", 0, 0, nbPistes - 1);
-        pisteDepuisXml (*e, m.r.pistes[i], m.extra[i], true);
+        pisteDepuisXml (*e, m.r.pistes[i], m.extra[i], true, &extra);
+        m.extra[i].cadenas = e->getBoolAttribute ("cadenas");
     }
     for (auto& p : m.r.pistes) // une piste a toujours un groupe qui existe
         if (p.active != 0 && m.r.groupes[p.groupe].actif == 0)

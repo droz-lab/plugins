@@ -95,6 +95,9 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
                 static constexpr Macros neutre { 0.38f, 0.4f, 0.4f, 0.3f, 0.4f, 0.1f };
                 const float lien = m[5];
                 kick = mere != nullptr ? mere->kick : Kick {};
+                // Le kick joue un sample seul (ses couches de synthese sont eteintes) : le fantome, lui, reste entendu
+                if (auto& c = kick.couches; c[0].muette != 0 && c[1].muette != 0 && c[2].muette != 0)
+                    c[0].muette = c[1].muette = c[2].muette = 0;
                 if (mere != nullptr)
                     variante = std::clamp ((int) mere->variante, 0, 2);
                 for (int i = 0; i < nbMacros; ++i)

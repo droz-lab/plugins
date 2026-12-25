@@ -9,7 +9,7 @@ La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le so
 ## References d'ecoute
 
 - Kick 3 (Sonic Academy) : on prend les courbes de hauteur et de volume à points, les couches décalées et leur phase, la vue de la basse derrière le kick. On veut des effets plus forts (filtre, distorsion, clipper). On ne prend pas encore la reconstruction d'un kick depuis un sample.
-- XLN (Addictive Drums 2, XO, Life) : on prend le kit en emplacements et la bibliothèque à étiquettes. Pas la batterie multi-échantillonnée ni la carte des sons dans cette version.
+- XLN (Addictive Drums 2, XO, Life) : on prend le kit en emplacements et la bibliothèque à étiquettes. De XO on prend la carte des sons et les sons proches. Pas la batterie multi-échantillonnée.
 - Pack glitch de YoY, mesuré : kicks courts qui se posent vers 46 Hz, snares au corps vers 310 Hz, hats minuscules et très larges. Repère de goût, aucun sample repris. Hats à la Aes Dana : fins, soufflés, texturés.
 
 ## Signal
@@ -17,8 +17,14 @@ La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le so
 - Entrée : MIDI (une note par piste). Entrée audio latérale facultative « Basse » : affichée derrière le kick, jamais entendue.
 - Note -> piste : la note exacte, sinon le même son, sinon une piste du même groupe. Une batterie GM joue donc toujours.
 - Voix de synthèse par piste (deux par piste, fondu à la redéclenche) : kick, snare, clap, hat, grains, cymbale, peau, lame, FM, tôle. Plus une couche de sample facultative.
-- Avant le coup (présnare, prékick, préperc), facultatif par piste : le son de la piste à l'envers, un souffle qui monte, de petites frappes ou une note qui glisse, de 1/32 à 1/4 avant, puis un court silence. Le plugin l'annonce d'après les mesures déjà jouées (boucle, 1, 2 ou 4 mesures) : il part donc dès la deuxième mesure et rien n'est retardé. Ou une note MIDI choisie le lance.
+- Avant le coup (présnare, prékick, préperc), facultatif par piste : le son de la piste à l'envers, un souffle qui monte, de petites frappes ou une note qui glisse, de 1/32 à 1/4 avant, puis un court silence. Le plugin l'annonce d'après les mesures déjà jouées (boucle, 1, 2 ou 4 mesures) : il part donc dès la deuxième mesure et rien n'est retardé. Il ne joue pas à chaque coup : la Présence (25 % au départ) choisit d'abord les fins de phrase (mesures 8, 4, puis 6 et 2) et le premier temps d'une phrase, puis de plus en plus de coups, jusqu'à tous à 100 %. Le coup lui-même n'est jamais déplacé. Le choix varie d'une phrase à l'autre, toujours pareil au même endroit du morceau. Ou une note MIDI choisie le lance.
 - Kick fantôme et snare fantôme : variantes liées, elles reprennent les réglages de la piste d'origine.
+- Varier (le dé) : tire autre chose pour un son, un groupe ou tout le kit. Un petit écart retouche les macros, un grand écart prend aussi un autre son du même type, d'abord les plus proches. Le niveau est repesé : le kit reste mixé (une piste avec un sample garde le sien). « La queue suit la tonalité » reste comme choisi. Une piste au cadenas (C) ne bouge pas. Ne touchent jamais au dé : notes, groupes, sorties, niveaux, envois, élans, samples.
+- Annuler et rétablir : 50 pas, tout ce qui fait le kit (sons, macros, courbes, élans, mixage). Pas les macros du kit ni muet et solo, qui se jouent.
+- Sons proches et carte : chaque son d'usine a une empreinte (16 bandes sur 8 instants). Deux sons proches à l'oreille sont voisins sur la carte. On clique ou on glisse d'un point à l'autre pendant que le motif tourne : la piste choisie prend le son.
+- Tes samples : on ajoute des dossiers entiers à la bibliothèque (bouton ou glisser). Chaque fichier est lu en arrière-plan, reçoit une empreinte et une famille (d'après son nom, son dossier, sinon à l'oreille), et prend sa place sur la carte parmi les sons d'usine. On choisit quels dossiers et sous-dossiers sont visibles, sur la carte, dans la liste et dans Proches. Choisir un sample le joue seul, pesé comme un son d'usine ; la synthèse la plus proche reste derrière, éteinte (potard Synthèse). Sur une piste jouée par un sample, le dé prend un autre sample proche, de la même famille et des dossiers visibles. Les boucles (nom) et les fichiers de plus de 10 s sont laissés de côté. Rien n'est copié ni envoyé : seuls des chemins et des mesures sont gardés, sur l'ordinateur.
+- Notes de commande communes à la série (canal 16 par défaut, réglable ou aucun) : 52 varier le kit, 55 kick et snare, 56 hats et cymbales, 57 percussions, 62 annuler. Une note de commande ne joue aucun son. En lecture, la même note au même endroit tire la même chose. Le changement tombe quelques centièmes de seconde après la note : pour un export exact, garder le kit voulu plutôt que la note. Un projet d'avant la 0.3 s'ouvre sans canal de commande.
+- Cosmogony peut enregistrer et rejouer les réglages, comme pour les autres générateurs.
 - Traitement par piste : macros du kit (filtre, disto, clipper, punch, grave, sale, largeur), niveau, panoramique, envois délai et reverb.
 - Sortie : Principale (stéréo) ou une des huit sorties séparées, au choix par piste. Délai et reverb dans la principale. Clipper doux de sécurité sur chaque sortie.
 - Latence nulle. Le délai suit le tempo de l'hôte. Tonalité : la queue du kick peut suivre la tonique de Cosmogony, l'attaque ne bouge pas.
@@ -44,6 +50,7 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : six mac
 |---|---|---|---|---|
 | `kit_largeur` | Largeur | 0 à 200 % | 100 | du mono au très large |
 | `kit_basse` | Basse libre | 0 à 100 % | 0 | la queue du kick raccourcit et les autres sons quittent le grave |
+| `varier_ecart` | Écart du dé | 0 à 100 % | 40 | à gauche de petites retouches, à droite d'autres sons |
 | `volume` | Volume | -60 à 6 dB | 0 | niveau général |
 | `reverb_taille` | Taille | 0 à 100 % | 55 | d'une petite pièce sombre à un grand espace |
 | `reverb_ton` | Ton | 0 à 100 % | 22 | reverb sombre ou claire |
@@ -56,6 +63,8 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : six mac
 - Niveau d'entrée à 0 dBFS, réglages au maximum : l'entrée audio n'est que mesurée. Réglages au maximum : clipper de sécurité, crête sous 0 dBFS, aucune valeur non finie.
 - Transport arrêté, boucle, saut de position, changement de tempo : les notes jouent toujours, l'affichage des pas s'arrête avec le transport, le délai glisse vers son nouveau temps.
 - Le motif change : l'élan prévu peut monter une fois devant un coup qui ne vient plus. Un coup joué coupe toujours son élan. Un coup fantôme n'en a pas.
+- Le dé pendant la lecture : le coup qui sonne finit, le suivant prend le nouveau son. Deux tirages de suite s'annulent un par un.
+- Tout au cadenas : le dé ne change rien et le dit.
 - Transport arrêté (pads) : pas d'élan automatique, seulement par sa note.
 - Automation rapide d'un réglage : macros du kit, niveaux et envois lissés. Les six macros d'un son sont lues à chaque coup : un coup qui sonne ne change pas en route.
 - 44,1 à 192 kHz, blocs de 16 à 2048 échantillons, mono : même son. Sortie principale stéréo seulement.
@@ -66,18 +75,23 @@ Saturations par intégrale (ADAA), carrés corrigés (polyBLEP) : repliement dis
 
 ## Comment on verifie
 
-- Chaque kit joue le même groove de deux mesures : rendus dans `/mnt/project-files/boite-a-rythme/rendus-0.2/`. On écoute le poids du kick, la place de la snare, les hats derrière.
+- Chaque kit joue le même groove de deux mesures : rendus dans `/mnt/project-files/boite-a-rythme/rendus-0.3/`. On écoute le poids du kick, la place de la snare, les hats derrière.
 - Mesure de chaque son d'usine : hauteur de la queue, durée utile, centroïde, crête, comparés aux repères de NOTES.md.
-- Tests : tous les sons finis et audibles, retour au silence, même son à toute taille de bloc, note vers piste, variante liée, sorties séparées, état complet.
+- Tests : élan plus rare quand la Présence baisse, fins de phrase d'abord ; tous les sons finis et audibles, retour au silence, même son à toute taille de bloc, note vers piste, variante liée, sorties séparées, état complet. Dé : cadenas respecté, même graine même tirage, niveau tenu, annuler rend l'état exact. Carte : la table livrée correspond aux sons.
 
 ## Hors perimetre
 
-Sons proches, dé, carte des sons et moteur de snare de YoY (0.3). Effets par groupe, mémoires liées à Cosmogony, hats et percussions approfondis (ensuite). Batterie échantillonnée et kit tiré d'un enregistrement : plus tard.
+Moteur de snare de YoY (dès que son plugin est publié). Effets par groupe, mémoires liées à Cosmogony, hats et percussions approfondis (ensuite). Batterie échantillonnée et kit tiré d'un enregistrement : plus tard.
 
 ## Questions ouvertes
 
 - SUPPOSE : tout sort par défaut dans la sortie principale, un bouton répartit les groupes sur trois bus (kick et snare, hats et cymbales, percussions).
 - SUPPOSE : un décalage de couche négatif retarde les autres couches du kick au lieu d'ajouter de la latence.
 - SUPPOSE : l'élan automatique ne part que devant les coups francs (force 45 % et plus), jamais si un autre coup de la piste tombe pendant sa montée.
-- SUPPOSE : dix pistes des kits d'usine ont déjà un élan, les autres aucun.
+- SUPPOSE : les projets de la 0.2 prennent aussi une Présence de 25 %.
+- SUPPOSE : plusieurs pistes des kits d'usine ont déjà un élan, les autres aucun.
+- SUPPOSE : le dé ne change jamais le type d'un son (une snare reste une snare).
+- SUPPOSE : 30 000 samples au plus. Les étiquettes de caractère ne concernent que les sons d'usine.
+- SUPPOSE : le silence au début d'un sample est retiré à la lecture, pour que le coup tombe sur le temps (sauf dans un projet d'avant la 0.3).
+- SUPPOSE : cliquer un point de la carte pose le son sur la piste ; annuler le retire.
 - SUPPOSE : la queue du kick suit la tonalité seulement si on l'allume.

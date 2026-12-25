@@ -28,6 +28,9 @@ void menuPiste (Contexte& c, int piste, juce::Component* cible)
             coupe.addItem (601 + i, c.m.nom (i), true, p.coupePar == i);
     menu.addItem (1, fr ("Ouvrir la page Son"));
     menu.addItem (2, fr ("Choisir un son…"));
+    menu.addItem (4, fr ("Sons proches…"));
+    menu.addItem (5, "Varier ce son", ! c.m.extra[(size_t) piste].cadenas);
+    menu.addItem (6, fr ("Cadenas (le dé n'y touche pas)"), true, c.m.extra[(size_t) piste].cadenas);
     menu.addSeparator();
     menu.addSubMenu ("Groupe", groupes);
     menu.addSubMenu (fr ("Rôle du son"), sons);
@@ -44,6 +47,9 @@ void menuPiste (Contexte& c, int piste, juce::Component* cible)
         if (r == 1) c.allerSon (piste);
         else if (r == 2) c.choisirSonPour (piste);
         else if (r == 3) c.p.retirerPiste (piste);
+        else if (r == 4) c.sonsProches (piste);
+        else if (r == 5) c.varier (piste);
+        else if (r == 6) c.p.cadenas (piste, ! c.p.modele().extra[(size_t) piste].cadenas);
         else if (r >= 600) change ([r] (Piste& q, Modele&) { q.coupePar = (int8_t) (r - 601); });
         else if (r >= 500) change ([r] (Piste& q, Modele&) { q.sortie = (uint8_t) (r - 500); });
         else if (r >= 300) change ([r] (Piste& q, Modele&) { q.note = (uint8_t) (r - 300); });
@@ -69,6 +75,11 @@ Tuile::Tuile (Contexte& contexte, int numero) : piste (numero), c (contexte)
     addAndMakeVisible (muet);
     addAndMakeVisible (solo);
     addAndMakeVisible (son);
+    addAndMakeVisible (cadenas);
+    cadenas.onClick = [this] { c.p.cadenas (piste, cadenas.getToggleState()); };
+    addAndMakeVisible (de);
+    de.setTooltip (fr ("Varier : tire une autre version de ce son. L'écart se règle en haut."));
+    de.onClick = [this] { c.choisir (piste); c.varier (piste); };
     son.setTooltip (fr ("Flèches : son suivant ou précédent. Clic sur le nom : choisir dans la bibliothèque."));
     son.onPas = [this] (int s) { c.choisir (piste); sonVoisin (c, piste, s); };
     son.onNom = [this] { c.choisirSonPour (piste); };
@@ -101,6 +112,10 @@ void Tuile::rafraichir()
     if (c.m.mere (piste) != nullptr)
         sous << fr (" · lié");
     son.setTexte (sous);
+    cadenas.setToggleState (c.m.extra[(size_t) piste].cadenas, juce::dontSendNotification);
+    de.setEnabled (! cadenas.getToggleState());
+    de.setAlpha (cadenas.getToggleState() ? 0.35f : 1.0f);
+    droz::ui::colorerCurseur (niveau, couleurGroupe (c.m.r, p.groupe));
     repaint();
 }
 
@@ -185,7 +200,9 @@ void Tuile::resized()
     const int l = (w - 6) / 3;
     for (int i = 0; i < nbMacros; ++i)
         potards[(size_t) i].setBounds (3 + (i % 3) * l, 97 + (i / 3) * 59, l, 57);
-    niveau.setBounds (4, getHeight() - 26, w - 8, 20);
+    niveau.setBounds (4, getHeight() - 26, w - 46, 20);
+    de.setBounds (w - 42, getHeight() - 26, 20, 20);
+    cadenas.setBounds (w - 22, getHeight() - 26, 18, 20);
 }
 
 void Tuile::mouseDown (const juce::MouseEvent& e)
@@ -263,6 +280,18 @@ PageKit::PageKit (Contexte& contexte) : Page (contexte)
         addAndMakeVisible (*knobs[i]);
         liens.push_back (std::make_unique<AttacheSlider> (c.p.apvts, m.id, knobs[i]->slider));
     }
+    infoMacros.setTooltip (fr ("Dix effets sur tout le kit, faits pour être joués en direct. Au repos ils ne changent rien au son. Le dé et l'annulation n'y touchent pas. Double-clic : valeur neutre."));
+    addAndMakeVisible (infoMacros);
+}
+
+void PageKit::varierGroupe (int groupe)
+{
+    std::vector<int> v;
+    for (int i : c.ordre())
+        if (c.m.r.pistes[(size_t) i].groupe == groupe)
+            v.push_back (i);
+    const int n = c.p.varier (v);
+    c.dire (n == 0 ? fr ("Tout le groupe est au cadenas : le dé n'y touche pas.") : fr ("Groupe varié : ") + c.m.nomGroupe (groupe) + fr (". Ctrl + Z revient."));
 }
 
 juce::Rectangle<int> PageKit::caseN (int n) const
@@ -297,6 +326,7 @@ void PageKit::placer()
     const int y = 22 + 2 * 272 + 2, x0 = 118, l = (getWidth() - x0 - 8) / 10;
     for (size_t i = 0; i < knobs.size(); ++i)
         knobs[i]->setBounds (x0 + (int) i * l, y + 8, l, 100);
+    infoMacros.setBounds (12, y + 66, 16, 16);
 }
 
 void PageKit::rafraichir()
@@ -332,7 +362,9 @@ void PageKit::paint (juce::Graphics& g)
         if (! b.suite)
         {
             g.setFont (droz::ui::caps (10.0f));
-            g.drawText (droz::ui::upper (c.m.nomGroupe (b.groupe)), b.r.withTrimmedTop (4), juce::Justification::centredLeft, true);
+            g.drawText (droz::ui::upper (c.m.nomGroupe (b.groupe)), b.r.withTrimmedTop (4).withTrimmedRight (26), juce::Justification::centredLeft, true);
+            const auto d = deBandeau (b);
+            droz::ui::dessinerDe (g, d.toFloat().withSizeKeepingCentre (13.0f, 13.0f), d.contains (getMouseXYRelative()) ? couleurs::accent : couleurs::dim);
         }
     }
     for (const auto& q : places)
@@ -372,6 +404,9 @@ void PageKit::paintOverChildren (juce::Graphics& g)
 void PageKit::mouseUp (const juce::MouseEvent& e)
 {
     for (const auto& b : bandeaux)
+        if (! b.suite && ! e.mods.isPopupMenu() && deBandeau (b).contains (e.getPosition()))
+            return varierGroupe (b.groupe);
+    for (const auto& b : bandeaux)
         if (b.r.contains (e.getPosition()))
             return menuGroupe (b.groupe);
     if (! places.empty() && places.back().piste < 0 && places.back().r.contains (e.getPosition()))
@@ -387,6 +422,9 @@ void PageKit::menuGroupe (int groupe)
         teintes.addColouredItem (100 + i, noms[i], couleurs::track (i), true, c.m.r.groupes[(size_t) groupe].couleur == i);
     }
     m.addSectionHeader (c.m.nomGroupe (groupe));
+    m.addItem (4, "Varier le groupe");
+    m.addItem (5, "Cadenas : tout le groupe");
+    m.addSeparator();
     m.addSubMenu ("Couleur", teintes);
     m.addItem (1, fr ("Renommer…"));
     m.addItem (2, "Muet : tout le groupe");
@@ -397,6 +435,18 @@ void PageKit::menuGroupe (int groupe)
             return;
         if (r >= 100)
             c.p.modifier ([=] (Modele& k) { k.r.groupes[(size_t) groupe].couleur = (uint8_t) (r - 100); });
+        else if (r == 4)
+            varierGroupe (groupe);
+        else if (r == 5)
+            c.p.modifier ([=] (Modele& k) {
+                bool tous = true;
+                for (size_t i = 0; i < nbPistes; ++i)
+                    if (k.r.pistes[i].active != 0 && k.r.pistes[i].groupe == groupe)
+                        tous = tous && k.extra[i].cadenas;
+                for (size_t i = 0; i < nbPistes; ++i)
+                    if (k.r.pistes[i].active != 0 && k.r.pistes[i].groupe == groupe)
+                        k.extra[i].cadenas = ! tous;
+            });
         else if (r == 1)
         {
             auto* champ = new juce::TextEditor(); // detruit par la bulle
