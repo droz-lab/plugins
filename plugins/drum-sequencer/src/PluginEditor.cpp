@@ -3047,6 +3047,18 @@ PanneauCourbes::Carte::Carte (PanneauCourbes& p, int indice) : panneau (p), i (i
         addAndMakeVisible (*cb);
     for (juce::Button* b : { (juce::Button*) &verrou, (juce::Button*) &de, (juce::Button*) &croix, (juce::Button*) &on })
         addAndMakeVisible (*b);
+    // 0.37 (Zomban) : le nom du parametre que la courbe pilote dans le synthe ou le kit, ecrit sur le trace
+    nom.setTextToShowWhenEmpty (fr ("vers…"), colours::dim);
+    nom.setFont (droz::ui::body (12.0f));
+    nom.setIndents (6, 4);
+    nom.setColour (juce::TextEditor::outlineColourId, colours::line);
+    nom.setColour (juce::TextEditor::focusedOutlineColourId, colours::line);
+    nom.setInputRestrictions (40);
+    nom.setSelectAllWhenFocused (true);
+    nom.setTooltip (fr ("Le paramètre que cette courbe pilote dans la cible (un filtre, une macro…). Le plugin ne voit pas le mapping de l'hôte : écris-le ici, il est gardé avec le projet."));
+    nom.onTextChange = [this] { panneau.processor.nomsCourbes[(size_t) i] = nom.getText().trim(); };
+    nom.onReturnKey = [this] { unfocusAllComponents(); };
+    addAndMakeVisible (nom);
 
     const auto courbe = [this] { return panneau.processor.courbes().c[i]; };
     cible.onChange = [this, courbe] {
@@ -3131,6 +3143,8 @@ void PanneauCourbes::Carte::majControles()
     forme.setSelectedId (c.forme + 1, juce::dontSendNotification);
     verrou.setToggleState (c.verrou != 0, juce::dontSendNotification);
     on.setToggleState (c.on != 0, juce::dontSendNotification);
+    if (! nom.hasKeyboardFocus (true))
+        nom.setText (panneau.processor.nomsCourbes[(size_t) i], juce::dontSendNotification);
     repaint();
 }
 
@@ -3146,10 +3160,14 @@ juce::Rectangle<int> PanneauCourbes::Carte::zoneNombre() const { return { getWid
 void PanneauCourbes::Carte::resized()
 {
     const int w = getWidth();
-    const int wc = (w - 14 - 50 - 12) / 3;
+    // 0.37 : le nom « vers… » entre la forme et le numero de CC
+    const int wn = juce::jlimit (70, 130, (w - 14 - 50 - 12) / 4);
+    const int wc = (w - 14 - 50 - 12 - wn - 4) / 3;
     cible.setBounds (14, 0, wc + 10, 22);
     param.setBounds (14 + wc + 14, 0, wc - 8, 22);
-    forme.setBounds (14 + 2 * wc + 10, 0, w - 50 - 4 - (14 + 2 * wc + 10), 22);
+    const int xf = 14 + 2 * wc + 10, xn = w - 50 - 4 - wn;
+    forme.setBounds (xf, 0, xn - 4 - xf, 22);
+    nom.setBounds (xn, 0, wn, 22);
     const int y = 26, h = getHeight() - 26;
     if (getHeight() < 64)
     {

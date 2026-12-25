@@ -74,6 +74,8 @@ Version 0.34 (étape 3, choix de Zomban du 25/12) : **4 nouveaux styles**, à la
 
 Version 0.35 (Zomban, 25/12) : **crash organique** et **conditions de phrase**. La crash n'est jamais systématique : après un drop, sa chance monte avec l'intensité (0.36 : 10 %, 17 %, 25 %, 50 %, 100 %) ; après un fill, elle tombe plus souvent quand l'énergie est haute ; au début d'un fill, de temps en temps. Elle se joue sur la vraie crash du kit, sinon sur la ride (puis l'open hat). Sans tom ni conga, le fill Batteur descend sur les peaux du kit (ka, log, doum). Trois conditions de pas en plus : **PHR** (1re mesure de la phrase, cycle de 4), **APF** (la mesure après un fill), **ARC** (1re mesure de l'arc, 16 mesures sans arc, ou impact d'un drop). Pour une ligne entière : clic sur le réglage de la piste > Toute la piste > **Ne joue que** (Partout, 1re mesure de la phrase, Après un fill, 1re mesure de l'arc).
 
+Version 0.37 (Zomban, 25/12) : chaque courbe a un champ **« vers… »** (entre la forme et le numéro de CC) pour écrire le paramètre qu'elle pilote dans la cible (« Filtre », « Macro 3 »…). Le plugin ne voit pas le mapping de l'hôte : le nom est tapé à la main, gardé dans le projet (propriété `noms_courbes`), et suit la courbe quand une autre est supprimée. Même libellé dans Orbiter. Plus tard (si Zomban le veut) : nom publié par un plugin Droz cible via Boson.
+
 ## Autres pages de reglages
 
 Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Préférences.
