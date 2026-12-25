@@ -227,6 +227,8 @@ private:
     std::atomic<float>* pPhraseCc = nullptr;
     std::atomic<float>* pPhraseDose = nullptr;
     std::atomic<float>* pPhraseMuette = nullptr;
+    std::atomic<float>* pPlanPhrase = nullptr;
+    std::atomic<float>* pLiaisons = nullptr;
     std::atomic<float>* pCourbesMuettes = nullptr;
     std::atomic<float>* pPhraseBase = nullptr;
     std::atomic<float>* pForce = nullptr; // 0.14 force de toutes les notes (%)

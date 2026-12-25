@@ -190,6 +190,99 @@ int main()
         verifier (true, "etat illisible : pas de plantage");
     }
 
+    // 0.21 Phrase : AAAB (la mesure 4 varie, les mesures 2 et 3 reprennent la 1), Frappe, liaisons
+    {
+        const auto rythme = [] (const gen::Idee& idee, int m) {
+            std::vector<std::pair<int, int>> v;
+            for (const auto& n : idee.notes)
+                if (n.debut >= 4.0 * m - 1.0e-9 && n.debut < 4.0 * (m + 1) - 1.0e-9)
+                    v.push_back ({ (int) std::lround ((n.debut - 4.0 * m) * 4.0), (int) n.pas });
+            return v;
+        };
+        int variees = 0, reprises = 0, essais = 0;
+        for (int jeu : { 4, 1, 2, 6, 9 })
+            for (uint64_t gr = 1; gr <= 4; ++gr)
+            {
+                gen::Demande d;
+                d.role = gen::Role::basse;
+                d.jeu = jeu;
+                d.graine = gr;
+                d.harmonie = gen::harmonieLocale();
+                d.harmonie.cases[1].accord.degre = 1; // meme accord sur les mesures 1 et 2 : la reprise se compare
+                d.reglages.liaisons = 0.0f;
+                const auto idee = gen::composer (gen::base(), d);
+                if (! idee)
+                    continue;
+                ++essais;
+                std::vector<std::pair<int, int>> r0 = rythme (idee, 0), r1 = rythme (idee, 1), r3 = rythme (idee, 3);
+                reprises += r0 == r1 ? 1 : 0;
+                // la mesure 4 : autre rythme ou autres pas que la 1 (accord different : on compare le rythme et le contour)
+                std::vector<int> t0, t3;
+                for (auto& x : r0) t0.push_back (x.first);
+                for (auto& x : r3) t3.push_back (x.first);
+                const auto r2 = rythme (idee, 2);
+                variees += (t0 != t3 || r3.size() != r0.size() || r3 != r2) ? 1 : 0;
+            }
+        std::printf ("     phrase : %d reprises, %d variations sur %d\n", reprises, variees, essais);
+        verifier (essais >= 15 && reprises == essais, "phrase : les mesures 1 et 2 jouent la meme cellule (meme accord)");
+        verifier (variees >= essais * 3 / 4, "phrase : la mesure 4 varie");
+        // Aucune : comme avant (pas de reprise forcee)
+        gen::Demande d;
+        d.role = gen::Role::accords;
+        d.jeu = 13; // Frappe
+        d.harmonie = gen::harmonieLocale();
+        d.reglages.planPhrase = 0;
+        const auto fr = gen::composer (gen::base(), d);
+        bool courtes = ! fr.notes.empty();
+        for (const auto& n : fr.notes)
+            courtes = courtes && n.fin - n.debut <= 0.5 + 1.0e-6;
+        verifier (courtes, "accords Frappe : une frappe courte (une croche au plus)");
+        // liaisons a 100 % : moins d'attaques en debut de mesure qu'a 0 %
+        int attaques0 = 0, attaques1 = 0;
+        for (float li : { 0.0f, 1.0f })
+            for (uint64_t gr = 1; gr <= 6; ++gr)
+            {
+                gen::Demande e;
+                e.role = gen::Role::basse;
+                e.jeu = 0; // tenue : la note tient jusqu'a la barre
+                e.graine = gr;
+                e.harmonie = gen::harmonieLocale();
+                e.reglages.liaisons = li;
+                for (const auto& n : gen::composer (gen::base(), e).notes)
+                    if (n.debut > 0.5 && std::abs (std::fmod (n.debut, 4.0)) < 1.0e-6)
+                        (li > 0.5f ? attaques1 : attaques0) += 1;
+            }
+        std::printf ("     liaisons : %d attaques sur la barre a 0 %%, %d a 100 %%\n", attaques0, attaques1);
+        verifier (attaques1 < attaques0, "liaisons : des notes tenues passent la barre");
+    }
+
+    // 0.21 : l'octave d'un accord (Cosmogony 0.12) deplace la partie sous cet accord
+    {
+        gen::Demande d;
+        d.role = gen::Role::basse;
+        d.jeu = 0;
+        d.harmonie = gen::harmonieLocale();
+        const auto idee = gen::composer (gen::base(), d);
+        auto t0 = std::make_unique<gen::Table>(), t1 = std::make_unique<gen::Table>();
+        gen::Jeu j;
+        j.role = gen::Role::basse;
+        j.vie = 0.0f;
+        j.energie = 0.5f;
+        gen::interpreter (idee, d.harmonie, j, 0, *t0);
+        auto h = d.harmonie;
+        h.cases[1].accord.octave = -1;
+        gen::interpreter (idee, h, j, 0, *t1);
+        bool ok = t0->nb == t1->nb && t0->nb > 0;
+        for (int i = 0; ok && i < t0->nb; ++i)
+        {
+            const auto& a = t0->notes[(size_t) i];
+            const auto& b = t1->notes[(size_t) i];
+            const bool dansDeux = a.debut >= 4.0 - 1.0e-9 && a.debut < 8.0 - 1.0e-9;
+            ok = b.hauteur == a.hauteur - (dansDeux ? 12 : 0);
+        }
+        verifier (ok, "octave d'accord : la mesure 2 a l'octave -1 joue une octave plus bas, le reste ne bouge pas");
+    }
+
     // Kick du Drum Sequencer (basse en croches, kick sur les 4 temps)
     {
         gen::Demande d;
@@ -1270,6 +1363,8 @@ int main()
             regler (p, "vie", 0.0f);
             regler (p, "subdivision", 3.0f);
             regler (p, "clave", 0.0f);
+            regler (p, "phrase_plan", 0.0f); // 0.21 : on compare les attaques d'une meme ligne, sans variation de phrase
+            regler (p, "liaisons", 0.0f);
             regler (p, rel, valRel);
             regler (p, "snare_dose", 100.0f);
             regler (p, "orb1_dose", 100.0f);
@@ -1529,6 +1624,8 @@ int main()
             regler (a, "role", 1.0f);
             regler (a, "vie", 0.0f);
             regler (a, "force_globale", f);
+            regler (a, "phrase_plan", 0.0f); // graine tiree par instance : sans plan ni liaisons, les trois instances jouent les memes notes
+            regler (a, "liaisons", 0.0f);
             a.composerMaintenant();
             juce::AudioBuffer<float> buf (2, 512);
             juce::MidiBuffer midi;
@@ -1552,6 +1649,7 @@ int main()
         for (size_t i = 0; fort && i < v100.size(); ++i)
             fort = v200[i] >= v100[i] && v200[i] <= 127;
         verifier (moitie, "force : 50 % divise les forces par deux");
+        std::printf ("     force : %d / %d / %d notes\n", (int) v100.size(), (int) v50.size(), (int) v200.size());
         verifier (fort, "force : 200 % joue plus fort sans depasser 127");
     }
 

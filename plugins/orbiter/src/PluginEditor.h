@@ -281,6 +281,7 @@ private:
     std::array<droz::ui::BoutonIcone, 4> outils; // Selection, Crayon, Gomme, Velocite (0.16 : dessins communs, dans la grille)
     std::vector<int> pagesEntete; // 0.16 : les pages des en-tetes, dans l'ordre (pour leurs dessins)
     std::array<juce::TextButton, 2> octaveB; // 25/12 : octave plus bas / plus haut en un clic
+    std::array<juce::TextButton, 2> mesuresB; // 0.21 : une mesure de moins / de plus (grille autonome)
     VoyantVel voyantVel;               // 0.16 : la velocite des notes posees, comme les voyants du DS
     juce::TextButton developper { juce::String::fromUTF8 ("Développer") }, contraster { "Contraster" },
                      depouiller { juce::String::fromUTF8 ("Dépouiller") }; // 0.16 : les gestes de Cosmogony

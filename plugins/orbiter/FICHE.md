@@ -349,6 +349,20 @@ Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogon
 - Bibliothèque : « Tous les rôles » en tête du menu Rôle (Mes phrases sans étiquette de rôle redeviennent visibles).
 - Styles du DS 0.34 traduits : Deep dubstep, Trip-hop, Électro, IDM / Glitch (→ IDM).
 
+0.21 (Zomban, 25/12 23h : « des motifs pensés sur plusieurs mesures, variation en 4 et 8 selon l'accord, notes tenues
+qui passent la barre ; le jeu d'accords de Compost qui frappe une fois sans tenir ; ajouter / supprimer des mesures ») :
+- `phrase_plan` (Phrase : Aucune, AAAB, AAAB AAAC, ABAC ; défaut AAAB) pour sub, basse, pad, accords, arpège : la
+  mesure 1 est la cellule, les mesures A la reprennent sur leur accord, B et C la varient (relance vers l'accord suivant,
+  dépouillée, contour, élan ; pour pad et accords : renversement, une frappe, poussée, respiration). La variation
+  dépend de l'accord de la mesure ; C ne reprend jamais la façon de B. La phrase tient dans la grille (cycle).
+- `liaisons` (Liaisons, 0-100 %, défaut 30 %) pour sub, basse, arpège : une note tenue jusqu'à la barre et qui appartient
+  à l'accord suivant passe la barre (la note du premier temps disparaît).
+- Accords : jeu « Frappé » (une frappe de l'accord en début de mesure, courte, pas tenue), rangé après Plaqué.
+- Octave par accord (Cosmogony 0.12, `Accord::octave` -2..+2) : la partie sous cet accord monte ou descend d'autant
+  d'octaves, par rapport à sa place habituelle.
+- Barre d'édition : Mes− / Mes+ ajoutent ou retirent une mesure à la grille autonome (`grille_mesures`, 1 à 16) ;
+  grisés en « Suit Cosmogony » (la grille se règle dans Cosmogony).
+
 ## Cas limites
 
 - Pas de clave (aucun Drum Sequencer ni Cosmogony qui la publie, ou DS arrêté depuis plus de 2 s) : la partie
@@ -390,6 +404,10 @@ Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogon
 - Hébergement d'un synthé dans le plugin (façon Biocycles) : plus tard si besoin.
 
 ## Questions ouvertes
+
+- SUPPOSE (0.21, sans réponse au doc https://claude.ai/artifact/4jroCqDc1qqxiuWjZ2TBA1) : phrase de 4 mesures AAAB par défaut ;
+  Mes−/Mes+ seulement en grille autonome (pas de mesure en plus côté Cosmogony) ; courbes partagées avec Biocycles :
+  le premier ouvert gagne (version suivante).
 
 - DÉCIDÉ (Zomban 20/12, carte) : les 4 nouveaux rôles livrés ensemble (acid, percs synthé, ear candy FX, transitions).
 - SUPPOSE : les CC par attaque sont 70 (timbre) et 72 (longueur, release time GM) par défaut ; 0 les coupe.

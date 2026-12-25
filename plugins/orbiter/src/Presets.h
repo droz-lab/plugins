@@ -25,7 +25,7 @@ inline std::vector<const char*> idsRole()
 {
     return { "role", "subdivision", "approche", "glide", "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place", "nappe_evite", "acc_sons",
              "acc_basse", "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage", "mel_forme", "mel_phrase", "mel_ambitus",
-             "mel_ornements", "mel_passage", "mel_liees", "contre_place", "contre_contraire" };
+             "mel_ornements", "mel_passage", "mel_liees", "contre_place", "contre_contraire", "phrase_plan", "liaisons" };
 }
 
 inline std::vector<const char*> idsJeu()

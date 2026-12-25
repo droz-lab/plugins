@@ -1370,10 +1370,28 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         for (int k = 0; k < 2; ++k)
         {
             auto& b = octaveB[(size_t) k];
-            b.setButtonText (k == 0 ? "Oct -" : "Oct +");
+            b.setButtonText (k == 0 ? fr ("Oct−") : "Oct+");
             b.setTooltip (fr (k == 0 ? "Une octave plus bas : les notes choisies, toutes si aucune. Flèches haut / bas : un pas (de la gamme en mode Gamme, un demi-ton en chromatique) ; Maj + flèche : une octave."
                                      : "Une octave plus haut : les notes choisies, toutes si aucune. Flèches haut / bas : un pas (de la gamme en mode Gamme, un demi-ton en chromatique) ; Maj + flèche : une octave."));
             b.onClick = [this, k] { visuel.transposer (0, k == 0 ? -1 : 1); };
+            addAndMakeVisible (b);
+        }
+        // 0.21 (Zomban : « ajouter et supprimer des mesures directement ») : la grille autonome, une mesure de moins / de plus
+        for (int k = 0; k < 2; ++k)
+        {
+            auto& b = mesuresB[(size_t) k];
+            b.setButtonText (k == 0 ? fr ("Mes−") : "Mes+");
+            b.setTooltip (fr (k == 0 ? "Une mesure de moins à la grille d'accords (la dernière part). Grille autonome seulement : en « Suit Cosmogony », la grille se règle dans Cosmogony."
+                                     : "Une mesure de plus à la grille d'accords (16 au plus). Grille autonome seulement : en « Suit Cosmogony », la grille se règle dans Cosmogony."));
+            b.onClick = [this, k] {
+                if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (processor.apvts.getParameter ("grille_mesures")))
+                {
+                    const int v = juce::jlimit (1, 16, juce::roundToInt (p->convertFrom0to1 (p->getValue())) + (k == 0 ? -1 : 1));
+                    p->beginChangeGesture();
+                    p->setValueNotifyingHost (p->convertTo0to1 ((float) v));
+                    p->endChangeGesture();
+                }
+            };
             addAndMakeVisible (b);
         }
         // 0.16 : les actions de la grille, dessinees comme dans Biocycles
@@ -1636,6 +1654,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ajouterRole ("mel_liees", "Liées", "Deux mêmes notes qui se suivent n'en font qu'une.");
     ajouterRole ("contre_place", "Place", "Sous la mélodie (comme un cor sous le chant) ou au-dessus (un descant).");
     ajouterRole ("contre_contraire", "Contraire", "Poids du mouvement contraire face à la mélodie. Double-clic : 60 %.");
+    ajouterRole ("phrase_plan", "Phrase", "0.21 : la mesure 1 posée sur la grille. AAAB : trois fois, puis une variation écrite sur l'accord de la mesure 4 (une autre variation sur un autre accord). AAAB AAAC : la mesure 8 varie autrement. Aucune : la mesure se répète.");
+    ajouterRole ("liaisons", "Liaisons", "La part des barres où la dernière note, tenue, passe sur l'accord suivant (seulement si elle y est juste). Double-clic : 30 %.");
     ajouterRole ("acid_silences", "Silences", "Les trous de la ligne : 0 elle roule, 50 % elle respire comme le corpus, 100 % pleine de silences. Double-clic : 50 %.");
     ajouterRole ("acid_slides", "Slides", "Notes liées à la suivante (portamento du synthé en legato). 50 % : comme le corpus. Double-clic : 50 %.");
     ajouterRole ("acid_accents", "Accents", "Notes accentuées (vélocité haute, CC timbre à 110). 50 % : comme le corpus. Double-clic : 50 %.");
@@ -1853,12 +1873,12 @@ void PluginEditor::majRole()
         return;
     roleCellules = r;
     static const std::vector<std::vector<const char*>> parRole {
-        { "subdivision", "glide" },                                                         // sub
-        { "subdivision", "approche", "glide" },                                             // basse
+        { "subdivision", "glide", "phrase_plan", "liaisons" },                                // sub
+        { "subdivision", "approche", "glide", "phrase_plan", "liaisons" },                    // basse
         { "nappe_voix", "nappe_ouverture", "nappe_place" },                                         // drone
-        { "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place", "nappe_evite" },                          // pad
-        { "acc_sons", "acc_basse" },                                                                // accords
-        { "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage" },                            // arpege
+        { "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place", "nappe_evite", "phrase_plan" }, // pad
+        { "acc_sons", "acc_basse", "phrase_plan" },                                                 // accords
+        { "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage", "phrase_plan", "liaisons" }, // arpege
         { "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "mel_passage", "mel_liees", "glide" }, // lead
         { "contre_place", "contre_contraire", "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "glide" }, // contrechant
         { "acid_silences", "acid_slides", "acid_accents", "acid_longueur", "cc_a" },                // acid
@@ -2215,6 +2235,13 @@ void PluginEditor::majLienBiocycles()
 void PluginEditor::timerCallback()
 {
     {
+        // 0.21 : Mes − / Mes + seulement quand la grille est celle d'Orbiter
+        const bool autonome = processor.apvts.getRawParameterValue ("grille_source")->load() > 0.5f;
+        for (auto& b : mesuresB)
+            if (b.isEnabled() != autonome)
+                b.setEnabled (autonome);
+    }
+    {
         // 0.16 : l'animation des dessins d'onglets (le temps reste petit : pas d'angle enorme, voir PIEGES)
         const double t = std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.001, 3600.0);
         for (auto* e : { &enteteBas, &enteteDroite })
@@ -2552,7 +2579,13 @@ void PluginEditor::resized()
         b.removeFromLeft (m::gap);
         for (auto& o : octaveB)
         {
-            o.setBounds (b.removeFromLeft (juce::jmin (54, b.getWidth())));
+            o.setBounds (b.removeFromLeft (juce::jmin (46, b.getWidth())));
+            b.removeFromLeft (3);
+        }
+        b.removeFromLeft (m::gap - 3);
+        for (auto& o : mesuresB)
+        {
+            o.setBounds (b.removeFromLeft (juce::jmin (46, b.getWidth())));
             b.removeFromLeft (3);
         }
         b.removeFromLeft (m::gap - 3);
