@@ -496,9 +496,29 @@ int rangStyle (const char* nom)
 void testHauteur()
 {
     using C = PluginProcessor::ChampPiste;
+    // 0.31 : avec la carte Droz Drum Machine (defaut), la hauteur ne change jamais la note : chaque coup reste
+    // sur l'element de sa piste (en Dubstep, le 2e hat descendu de 6 demi-tons sortait en caisse 38)
+    {
+        Banc b;
+        b.tete.bpm = 140.0;
+        b.regler ("style", (float) rangStyle ("Dubstep"));
+        for (int v = 1; v <= dds::nbPistes; ++v)
+            if (v != 6)
+                b.regler ("muet_" + juce::String (v), 1.0f); // seul le 2e hat (piste 6) joue
+        for (int v = dds::nbPistes; v < dds::maxPistes; ++v)
+            b.plugin->basculerMuet (v);
+        b.jouer (48000 * 14);
+        const auto ons = b.onsEntre (0, 48000 * 14);
+        int hors = 0;
+        for (const auto& e : ons)
+            hors += e.note == 44 ? 0 : 1;
+        const bool surKit = ! ons.empty() && hors == 0;
+        verifier (surKit, "hauteur : carte de kit, notes de l'element", juce::String (hors) + " notes hors du kit");
+    }
     // Notes : la hauteur decale la note ; l'export rejoue la lecture.
     {
         Banc b;
+        b.plugin->carteNotes = 0; // carte GM : la hauteur decale la note (une carte de kit garde la note de l'element)
         b.regler ("style", (float) rangStyle ("Afro house"));
         b.regler ("complexite", 80.0f);
         b.plugin->hostBpm = 120.0;

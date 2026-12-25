@@ -6,6 +6,7 @@
 #include "Donnees.h"
 #include "Types.h"
 #include "Metiers.h"
+#include "Ecritures.h"
 #include "Roles.h"
 
 #include <algorithm>
@@ -1538,6 +1539,25 @@ private:
                 lane[s] = note (vel * (0.94 + 0.12 * H (s, 7)), prob, 5, roll);
         };
         const int Nm = std::min (N, len);
+        // 0.31 : la partie ecrite pour ce style, si elle existe (Ecritures.h)
+        if (const auto* ec = ecritures::trouver (st.nom, st.famille, kit.metier[v], sv, I, hash (sdPiste (v), v, 57)))
+        {
+            const char* pat = (isB && ec->b != nullptr) ? ec->b : ec->a;
+            for (int s = 0; s < len; ++s)
+            {
+                const char ch = pi (pat, s % N, N);
+                if (ch == '.' || ! libre (v, s))
+                    continue;
+                Pas p = lireNote (ch, V (v), e);
+                if (! p.on)
+                    continue;
+                p.vel = vel127 (p.vel * (0.94 + 0.12 * H (s, 7)));
+                if (p.vel < 60 && d < 0.4 && H (s, 8) < 0.3)
+                    continue; // peu de densite : les coups faibles tombent parfois
+                lane[s] = p;
+            }
+            return;
+        }
         switch (kit.metier[v])
         {
             case metiers::grain:
