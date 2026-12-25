@@ -888,6 +888,16 @@ void PluginProcessor::lireBoson (double positionNoires, bool joue) noexcept
             else if (e.valeur == (uint8_t) droz::boson::ParametreModulation::decay)
                 m.decay = juce::jlimit (0.0f, 1.0f, e.extra);
         }
+        else if (e.type == droz::boson::TypeEvenement::annonce && e.note < 128 && std::isfinite (e.positionNoires))
+        {
+            vuAnnonce = maintenantMs();
+            if (annonces.noter (e.note, (float) juce::jmin ((int) e.valeur, 127) / 127.0f, e.extra > 0.5f, e.positionNoires))
+            {
+                float t = 0.0f;
+                if (const int piste = moteur.pisteDeNote (e.note, t); piste >= 0 && std::abs (elanVers[(size_t) piste] - e.positionNoires) < 0.02)
+                    moteur.couperElan (piste);
+            }
+        }
     }
     droz::boson::Etat etat;
     if (boson.meneurVivant (maintenantMs()))
@@ -917,10 +927,42 @@ void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesu
             perdu = ! d.sauter (saut) || perdu;
     if (perdu)
         moteur.couperElans();
+    annonces.avancer (ppq, demarre || std::abs (saut) > 0.05);
+    // Le Drum Sequencer annonce ses coups de fond : on ne devine plus rien, meme quand il se tait (fill, break)
+    const auto vu = vuAnnonce;
+    const bool dirige = vu != 0 && maintenantMs() < vu + 20000;
+    auto partir = [&] (int piste, double date, double l, float force) {
+        if (nbDeparts >= (int) departs.size())
+            return;
+        const int quand = juce::jlimit (0, juce::jmax (0, n - 1), (int) std::floor ((date - l - ppq) / noiresParEch + 1.0e-4));
+        int k = nbDeparts++;
+        for (; k > 0 && departs[(size_t) k - 1].quand > quand; --k)
+            departs[(size_t) k] = departs[(size_t) k - 1];
+        departs[(size_t) k] = { piste, quand, (int) std::lround (l / noiresParEch), force, (uint32_t) (int64_t) std::llround (date * 48.0) };
+        elanVers[(size_t) piste] = date;
+    };
+    if (dirige)
+        for (auto& c : annonces.coups)
+        {
+            float t = 0.0f;
+            const int i = c.libre ? -1 : moteur.pisteDeNote (c.note, t);
+            if (i < 0 || ! moteur.elanPret (i) || moteur.elanDe (i).note != 255)
+                continue;
+            const auto& e = moteur.elanDe (i);
+            const double l = (double) longueursElan[std::min ((int) e.longueur, nbLongueursElan - 1)];
+            if (c.date - l >= ppq + n * noiresParEch)
+                continue; // plus tard
+            // Annonce tardive (depart, retour de boucle) : un elan raccourci, jusqu'a la moitie
+            if (c.date - ppq >= 0.5 * l && rangAnnonce (c.date, c.fin, mesure, barre) <= e.presence)
+                partir (i, c.date, std::min (l, c.date - ppq), c.force);
+            c.libre = true;
+        }
     for (int i = 0; i < nbPistes; ++i)
     {
         auto& d = devins[(size_t) i];
         d.depuis (ppq);
+        if (dirige)
+            continue;
         const auto& e = moteur.elanDe (i);
         if (! moteur.elanPret (i) || e.note != 255)
             continue;
@@ -935,13 +977,9 @@ void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesu
             float force = 0.0f;
             if (! d.attendu (depuis + l, a + l, depuis, mesure, l, date, force))
                 continue;
-            if (d.rang (date, depuis, mesure, barre, (uint32_t) i) > e.presence)
+            if (d.rang (date, depuis, mesure, barre, (uint32_t) i) > e.presence || ! d.sur (date, depuis, mesure, barre))
                 continue;
-            const int quand = juce::jlimit (0, juce::jmax (0, n - 1), (int) std::floor ((date - l - ppq) / noiresParEch + 1.0e-4));
-            int k = nbDeparts++;
-            for (; k > 0 && departs[(size_t) k - 1].quand > quand; --k)
-                departs[(size_t) k] = departs[(size_t) k - 1];
-            departs[(size_t) k] = { i, quand, (int) std::lround (l / noiresParEch), force, (uint32_t) (int64_t) std::llround (date * 48.0) };
+            partir (i, date, l, force);
         }
     }
 }

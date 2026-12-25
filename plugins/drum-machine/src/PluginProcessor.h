@@ -4,6 +4,7 @@
 #include "Chargeur.h"
 #include "Fil.h"
 #include "Modele.h"
+#include "moteur/Annonces.h"
 #include "moteur/Moteur.h"
 
 #include <droz/bibliotheque.h>
@@ -214,6 +215,9 @@ private:
     std::array<std::atomic<uint32_t>, ddm::nbPistes> ecoutes {};
     static constexpr uint32_t drapeauElan = 1u << 20;
     std::array<ddm::Devin, ddm::nbPistes> devins {};
+    ddm::Annonces annonces;                              // les coups de fond dits par le Drum Sequencer
+    uint64_t vuAnnonce = 0;                              // derniere annonce, 0 : jamais
+    std::array<double, ddm::nbPistes> elanVers {};       // date du coup que vise le dernier elan de la piste
     struct Depart { int piste, quand, duree; float force; uint32_t graine; };
     std::array<Depart, 64> departs {};
     int nbDeparts = 0;

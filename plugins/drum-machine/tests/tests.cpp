@@ -1239,6 +1239,79 @@ void testRobustesse()
     f.deleteFile();
 }
 
+/** Demande de Zomban (26/12) : la presnare tombe toujours devant une vraie snare, jamais sur un fill ni un roll. */
+void testPresnareCalee()
+{
+    // Deux phrases de quatre mesures : snare sur 2 et 4, la fin de phrase est un roulement, different a chaque fois
+    std::vector<Coup> c;
+    std::vector<double> vraies, fill;
+    for (int m = 0; m < 8; ++m)
+        for (double t : { 1.0, 3.0 })
+            if (m % 4 != 3 || t < 2.0)
+                vraies.push_back (m * 4.0 + t);
+    for (double t : { 14.0, 14.5, 15.0, 15.25, 15.5, 15.75, 30.5, 30.75, 31.0, 31.5, 31.75 })
+        fill.push_back (t);
+    for (double t : vraies)
+        c.push_back ({ t, 38, 0.9f });
+    for (double t : fill)
+        c.push_back ({ t, 38, 0.75f });
+    auto elans = [&] (bool annonce, float presence, double annulee, int bloc) {
+        std::vector<double> ou;
+        juce::AudioBuffer<float> x[2];
+        for (int avec = 0; avec < 2; ++avec)
+        {
+            const auto p = std::make_unique<PluginProcessor>();
+            p->chargerKit (kitPar ("aes"));
+            p->modifier ([&] (Modele& m) { m.r.pistes[2].elan = { (uint8_t) (avec == 1 ? TypeElan::souffle : TypeElan::aucun), 4, 3, 255, 0.0f, 0.5f, 10.0f, presence }; });
+            regler (*p, "p3_reverb", 0.0f);
+            regler (*p, "p3_delai", 0.0f);
+            if (annonce)
+            {
+                droz::boson::Lien lien;
+                const auto ds = droz::boson::Source::drumSequencer;
+                for (double t : vraies)
+                    if (t < 16.0)
+                        lien.envoyer (droz::boson::annonce (ds, 38, 114, t > 12.0, t));
+                if (annulee > 0.0)
+                    lien.envoyer (droz::boson::annonce (ds, 38, 0, false, annulee));
+            }
+            x[avec] = rendre (*p, c, 120.0, annonce ? 8.0 : 16.0, 48000.0, bloc);
+        }
+        auto tous = vraies;
+        tous.insert (tous.end(), fill.begin(), fill.end());
+        std::sort (tous.begin(), tous.end());
+        for (double t : tous)
+        {
+            const int fin = (int) (t * 24000.0), de = fin - (int) (0.1 * 24000.0);
+            float e = 0.0f;
+            for (int i = std::max (0, de); i < std::min (fin - 480, x[0].getNumSamples()); ++i)
+                e = std::max (e, std::abs (x[1].getSample (0, i) - x[0].getSample (0, i)));
+            if (e > 0.004f)
+                ou.push_back (t);
+        }
+        return ou;
+    };
+    auto texte = [] (const std::vector<double>& v) { juce::String s; for (double t : v) s << t << " "; return s.trim(); };
+    const auto dits = elans (true, 1.0f, 0.0, 256);
+    std::vector<double> attendues;
+    for (double t : vraies)
+        if (t < 16.0)
+            attendues.push_back (t);
+    verifier (dits == attendues, "presnare annoncee : devant chaque vraie snare, des la premiere mesure, jamais le fill (" + texte (dits) + ")");
+    verifier (elans (true, 1.0f, 0.0, 37) == dits, "presnare annoncee : pareil a toute taille de bloc");
+    verifier (elans (true, 0.05f, 0.0, 256) == std::vector<double> { 13.0 }, "presnare annoncee : peu de presence, seule la derniere snare avant le fill");
+    auto sans = attendues;
+    std::erase (sans, 7.0);
+    verifier (elans (true, 1.0f, 7.0, 256) == sans, "presnare annoncee : une snare annulee n'en a pas");
+    // Sans le Drum Sequencer : la prevision se tait plutot que de viser un fill
+    const auto devines = elans (false, 1.0f, 0.0, 256);
+    bool faux = false;
+    for (double t : devines)
+        faux = faux || std::find (vraies.begin(), vraies.end(), t) == vraies.end();
+    verifier (! faux && devines.size() >= 6, "presnare devinee : jamais sur un fill (" + texte (devines) + ")");
+    verifier (elans (false, 1.0f, 0.0, 37) == devines, "presnare devinee : pareil a toute taille de bloc");
+}
+
 void testElan()
 {
     // Sur le tas : Windows ne donne qu'un Mo de pile, et ces objets pesent des centaines de Ko.
@@ -1909,6 +1982,7 @@ int main (int argc, char** argv)
     testSample();
     testTonalite();
     testRobustesse();
+    testPresnareCalee();
     testElan();
     testCarte();
     testDe();

@@ -416,8 +416,57 @@ public:
         return std::clamp (r + 0.08f * h.bi(), 0.0f, 1.0f);
     }
 
+    /** Sans le Drum Sequencer, on ne sait que le passe : vrai si le coup annonce est tres probablement une vraie snare.
+        Non si un fill est en cours, si un roll l'entoure, ou en fin de phrase si la phrase d'avant n'avait pas ce coup
+        franc et seul a la meme place (c'est la que les fills tombent). */
+    bool sur (double date, double maintenant, double mesure, double barre) const noexcept
+    {
+        const double cellule = std::floor (maintenant * 4.0) * 0.25; // meme reponse a toute taille de bloc
+        const int nb = std::min (n, nbMax);
+        int imprevus = 0, avant = 0, apres = 0;
+        for (int i = 0; i < nb; ++i)
+        {
+            const double q = dates[(size_t) i], a = q + laPeriode;
+            const bool recent = q > cellule - 1.25 && q <= cellule - 0.25, attenduIci = a > cellule - 1.25 && a <= cellule - 0.25;
+            if (recent && ! existe (q - laPeriode, 0.0f))
+                imprevus += forces[(size_t) i] >= 0.45f ? 2 : 1;
+            if (attenduIci && forces[(size_t) i] >= 0.45f && ! existe (a, 0.0f))
+                imprevus += 2; // la snare prevue n'est pas venue : le motif a change
+            avant += a > date - 0.55 && a < date - 0.02 ? 1 : 0;
+            apres += a > date + 0.02 && a < date + 0.55 ? 1 : 0;
+        }
+        if (imprevus >= 2 || avant >= 2 || apres >= 2)
+            return false;
+        const double tours = cellule >= finBoucle - 0.03 ? 0.0 : parcouru;
+        const auto m = (int64_t) (std::floor (barre / mesure + 0.1) + std::floor ((date + tours + 0.02 - barre) / mesure));
+        if (((m % 4) + 4) % 4 != 3)
+            return true;
+        for (const double phrase : { 8.0 * mesure, 4.0 * mesure })
+            if (couvre (date - phrase - 0.55))
+            {
+                int autour = 0;
+                for (int i = 0; i < nb; ++i)
+                    autour += std::abs (dates[(size_t) i] - date + phrase) < 0.55 ? 1 : 0;
+                return existe (date - phrase, 0.45f) && autour <= 2;
+            }
+        return false; // premiere phrase : on ne connait pas encore sa fin
+    }
+
 private:
     static constexpr int nbMax = 256;
+
+    bool existe (double date, float force) const noexcept
+    {
+        for (int i = 0; i < std::min (n, nbMax); ++i)
+            if (std::abs (dates[(size_t) i] - date) < 0.04 && forces[(size_t) i] >= force)
+                return true;
+        return false;
+    }
+    /** Vrai si tout ce qui a ete joue depuis cette date est encore en memoire. */
+    bool couvre (double date) const noexcept
+    {
+        return debut <= date + 0.6 && (n < nbMax || dates[(size_t) (n % nbMax)] <= date);
+    }
 
     double periode (double maintenant, double mesure) const noexcept
     {
