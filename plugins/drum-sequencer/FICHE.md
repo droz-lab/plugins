@@ -72,6 +72,8 @@ Version 0.33 (étape 2, fin) : parties écrites par style aussi pour **House / G
 
 Version 0.34 (étape 3, choix de Zomban du 25/12) : **4 nouveaux styles**, à la fin du catalogue (les rangs des autres ne bougent pas) : **Deep dubstep** (Bass music, 140, massif et lent, caisse sur le 3, presque rien autour), **Trip-hop** (Downtempo, 88, swing 58, lourd et en arrière), **Électro** (Techno, 128, 808, cloche et clap, toms qui répondent), **IDM / Glitch** (Bass music, 120, cassé, A et B différents). Chacun a 5 grooves (intensité 1 à 5), ses cellules, ses percus et ses parties écrites pour les sons sans voix. Rangs dans le catalogue (valeur du paramètre `style`) : 39, 40, 41, 42.
 
+Version 0.35 (Zomban, 25/12) : **crash organique** et **conditions de phrase**. La crash n'est jamais systématique : après un drop, sa chance monte avec l'intensité (35 %, 60 %, 80 %, 92 %, 100 %) ; après un fill, elle tombe plus souvent quand l'énergie est haute ; au début d'un fill, de temps en temps. Elle se joue sur la vraie crash du kit, sinon sur la ride (puis l'open hat). Sans tom ni conga, le fill Batteur descend sur les peaux du kit (ka, log, doum). Trois conditions de pas en plus : **PHR** (1re mesure de la phrase, cycle de 4), **APF** (la mesure après un fill), **ARC** (1re mesure de l'arc, 16 mesures sans arc, ou impact d'un drop). Pour une ligne entière : clic sur le réglage de la piste > Toute la piste > **Ne joue que** (Partout, 1re mesure de la phrase, Après un fill, 1re mesure de l'arc).
+
 ## Autres pages de reglages
 
 Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Préférences.

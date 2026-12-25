@@ -45,6 +45,10 @@ inline int pisteCrash (const Kit& kit) noexcept
     for (int v = 8; v < nbPistes; ++v)
         if (estCrash (kit, v))
             return v;
+    // 0.35 : sans crash, la ride (cloche ou tip) avant l'open hat
+    for (int v = 4; v < nbPistes; ++v)
+        if (kit.son[v] != nullptr && std::strcmp (kit.son[v], "ride") == 0)
+            return v;
     return 6;
 }
 
@@ -316,9 +320,15 @@ inline Pas phraser (const Reglages& R, const Kit& K, Pas x, const Pas& x0, bool 
 }
 
 /** Impact : kick plein et crash (ou open hat) sur le premier pas ; a 5, tout cogne plus fort. */
-inline Pas impacter (Pas x, int v, int I, int crash) noexcept
+inline Pas impacter (Pas x, int v, int I, int crash, uint32_t sd = 0) noexcept
 {
-    if (v == 0 || (v == crash && I >= 2))
+    // 0.35 (Zomban : « pas systematique, juste possible, en fonction de l'intensite, organique ») : la crash du 1 apres le drop
+    // a une chance qui monte avec l'intensite ; l'open hat de secours, un peu moins souvent
+    static constexpr double chanceCrash[5] = { 0.35, 0.6, 0.8, 0.92, 1.0 };
+    static constexpr double chanceHat[5] = { 0.0, 0.45, 0.65, 0.85, 1.0 };
+    const int i = std::clamp (I, 1, 5) - 1;
+    const bool cymbale = v == crash && hash (static_cast<int64_t> (sd), 0, 1601) < (crash != 6 ? chanceCrash[i] : chanceHat[i]);
+    if (v == 0 || cymbale)
     {
         x.on = true;
         x.prob = 100;

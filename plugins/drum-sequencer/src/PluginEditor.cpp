@@ -387,6 +387,14 @@ void Grille::menuPiste (int v)
         tp.addSubMenu (fr ("Écart de vélocité"), te);
         tp.addSubMenu ("Roll", tr);
         tp.addItem (9400, fr ("Hauteur à 0"));
+        {
+            // 0.35 (Zomban) : une ligne qui ne joue qu'une fois par phrase ou par arc (la crash par exemple)
+            juce::PopupMenu nj;
+            k = 0;
+            for (const char* t : { "Partout", "1re mesure de la phrase", "Après un fill", "1re mesure de l'arc (et impact du drop)" })
+                nj.addItem (9500 + k++, fr (t));
+            tp.addSubMenu (fr ("Ne joue que"), nj);
+        }
         m.addSubMenu (fr ("Toute la piste (A et B)"), tp);
         m.addSeparator();
     }
@@ -579,6 +587,7 @@ void Grille::modifierToutePiste (int v, int champ, int choix)
                     case 2: { static constexpr int e[] = { 0, 6, 12, 24 }; x.ecart = static_cast<uint8_t> (e[juce::jlimit (0, 3, choix)]); break; }
                     case 3: x.roll = static_cast<uint8_t> (juce::jlimit (0, 3, choix) + 1); x.span = 1; if (x.roll == 1) x.gl = 0; break;
                     case 4: x.aPt = false; x.pt = 0; x.gl = 0; break;
+                    case 5: { static constexpr uint8_t c[] = { 0, 10, 11, 12 }; x.cd = c[juce::jlimit (0, 3, choix)]; break; }
                     default: break;
                 }
             }
@@ -660,8 +669,9 @@ juce::String Grille::getTooltip()
             t << fr (" · écart ±") << juce::String (x.ecart);
         if (x.roll > 1)
             t << fr (" · roll ×") << juce::String (x.roll);
-        static const char* CDS[] = { "1:2 (mesures impaires)", "2:2 (mesures paires)", "1:4", "2:4", "3:4", "4:4", "FILL (si fill)", "!FILL (sans fill)", "PRE (comme la condition d'avant)" };
-        if (x.cd >= 1 && x.cd <= 9)
+        static const char* CDS[] = { "1:2 (mesures impaires)", "2:2 (mesures paires)", "1:4", "2:4", "3:4", "4:4", "FILL (si fill)", "!FILL (sans fill)", "PRE (comme la condition d'avant)",
+                                     "PHR (1re mesure de la phrase)", "APF (après un fill)", "ARC (1re mesure de l'arc ou impact du drop)" };
+        if (x.cd >= 1 && x.cd <= 12)
             t << fr (" · condition ") << fr (CDS[x.cd - 1]);
         return t + fr ("\nGlisser ↕ : régler · clic : enlever · Ctrl : roll · Maj : probabilité · Alt : écart · Maj + Alt : condition · clic droit : effacer");
     }
@@ -906,7 +916,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         if (cur.on)
         {
             dds::Pas x = cur;
-            x.cd = static_cast<uint8_t> ((cur.cd + 1) % 10);
+            x.cd = static_cast<uint8_t> ((cur.cd + 1) % 13);
             processor.ecrirePas (partieGeste, v, s, x);
         }
         calculer();
@@ -1576,9 +1586,9 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             }
 
             // condition (1:2, FILL, PRE...) : petite etiquette en haut a droite, comme le prototype
-            if (xp.on && xp.cd >= 1 && xp.cd <= 9 && c.getWidth() > 14.0f)
+            if (xp.on && xp.cd >= 1 && xp.cd <= 12 && c.getWidth() > 14.0f)
             {
-                static const char* CDS[] = { "1:2", "2:2", "1:4", "2:4", "3:4", "4:4", "FILL", "!FILL", "PRE" };
+                static const char* CDS[] = { "1:2", "2:2", "1:4", "2:4", "3:4", "4:4", "FILL", "!FILL", "PRE", "PHR", "APF", "ARC" };
                 const juce::String t (CDS[xp.cd - 1]);
                 g.setFont (droz::ui::caps (9.0f));
                 const float w = juce::jmin (c.getWidth() - 2.0f, (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), t) + 5.0f);
@@ -4920,7 +4930,7 @@ Contenu::Contenu (PluginProcessor& p)
     static const char* aidesModes[] = { "Glisser ↕ sur une note : sa vélocité.", "Glisser ↕ sur une note : sa probabilité (par 5 %). Raccourci : Maj.",
                                         "Glisser ↕ sur une note : l'écart de vélocité aléatoire (moustache). Raccourci : Alt.",
                                         "Glisser ↕ sur une note : le roll (1, 2, 3, 4, 6, 8 coups). Raccourci : Ctrl + clic.",
-                                        "Clic sur une note : sa condition suivante (1:2, 2:2, 1:4… 4:4, FILL, !FILL, PRE, aucune). Raccourci : Maj + Alt + clic.",
+                                        "Clic sur une note : sa condition suivante (1:2, 2:2, 1:4… 4:4, FILL, !FILL, PRE, PHR 1re de phrase, APF après un fill, ARC 1re de l'arc, aucune). Raccourci : Maj + Alt + clic.",
                                         "Sélection : tirer un rectangle sur une ou plusieurs pistes. Ctrl+C copier, Ctrl+X couper, Ctrl+V coller "
                                         "(sur la sélection ou la case survolée), Ctrl+D dupliquer à droite, Suppr effacer, Ctrl+A tout, Échap : plus de sélection." };
     static const ModeGlisser valeursModes[] = { ModeGlisser::vel, ModeGlisser::prob, ModeGlisser::ecart, ModeGlisser::roll, ModeGlisser::cond, ModeGlisser::selection };
