@@ -5460,9 +5460,10 @@ Contenu::Contenu (PluginProcessor& p)
         {
             // 25/12 (Zomban : « 2 fenetres, ca deforme tout ») : une seule fenetre, en bas, sur Live ;
             // celle de droite existe toujours, repliee en bande
-            dispo.bas = pageLive;
-            dispo.droite = 1;
-            dispo.droiteReplie = true;
+            // 25/12 04h29 (Zomban : « a droite avec 4 pads XY, parfait ») : a droite Jeu (4 pads), le bas replie (Memoires)
+            dispo.bas = 4;
+            dispo.droite = 0;
+            dispo.basReplie = true;
         }
     }
     addAndMakeVisible (poigneeBas);
