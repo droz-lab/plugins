@@ -919,6 +919,98 @@ int main()
     verifier (dds::inter::rangAuto (dds::roles::clave, true) == 1 && dds::inter::rangAuto (dds::roles::pouls, true) == 2 && dds::inter::rangAuto (dds::roles::pouls, false) == 1
                   && dds::inter::rangAuto (dds::roles::backbeat, false) == 1 && dds::inter::rangAuto (dds::roles::accompagnement, false) == 4,
               "rang automatique", "Clave occupee : elle mene ; Clave vide : Kick + Snare menent");
+
+    // 0.29 (Zomban, 25/12) : metiers. Une piste ecrit pour le son qu'on lui donne, plus seulement pour sa place.
+    {
+        namespace mt = dds::metiers;
+        const auto coups = [] (const dds::Motif& m, int v) {
+            int n = 0;
+            for (const auto& p : m.pistes[v].pas)
+                n += p.on;
+            return n;
+        };
+        int sty = 0;
+        for (int i = 0; i < dds::catalogue().nb; ++i)
+            if (std::strcmp (dds::styleDuRang (i).nom, "House") == 0)
+                sty = i;
+        dds::Reglages r;
+        r.style = sty;
+        r.graine = 99;
+        r.intensite = 3;
+        dds::Editions ed;
+        ed.ajoutees = 4;
+        dds::Motif a, b, a2, b2;
+        dds::generer (r, a, b, &ed);
+        dds::generer (r, a2, b2, &ed);
+        bool vivantes = true;
+        for (int v = dds::nbPistes; v < dds::maxPistes; ++v)
+            if (v != 14) // le crash ne s'ecrit pas dans la grille : il tombe sur le 1 des phrases
+                vivantes = vivantes && coups (a, v) > 0;
+        const bool determ = std::memcmp (&a, &a2, sizeof (a)) == 0;
+        // un crash a la place du 2e hat : sa grille est vide, il tombe sur le 1 de la phrase (pas d'empreinte de hat)
+        dds::Reglages rc = r;
+        rc.son[5] = mt::crash;
+        dds::Motif ca, cb;
+        dds::generer (rc, ca, cb, &ed);
+        const auto kc = dds::kitDe (rc);
+        dds::Calques cq;
+        const bool crashGrille = coups (ca, 5) == 0 && kc.place[5] < 0;
+        const bool crash1 = dds::caseJouee (rc, kc, cq, ca, cb, 0, 0, 5).x.on && ! dds::caseJouee (rc, kc, cq, ca, cb, 0, 4, 5).x.on;
+        // un tom aigu sur la piste du shaker : des coups de tom, pas la partie du shaker
+        dds::Reglages rt = r;
+        rt.son[8] = mt::tomAigu;
+        dds::Motif ta, tb;
+        dds::generer (rt, ta, tb, &ed);
+        const bool tom = coups (ta, 8) > 0 && std::memcmp (&ta.pistes[8], &a.pistes[8], sizeof (dds::Ligne)) != 0;
+        // la conga du style passe sur la piste 13 quand sa propre piste prend un autre son
+        dds::Reglages rv = r;
+        const auto k0 = dds::kitDe (r);
+        int conga = -1;
+        for (int v = 8; v < 12; ++v)
+            if (std::strcmp (k0.son[v], "conga") == 0)
+                conga = v;
+        bool voix = true;
+        if (conga >= 0)
+        {
+            rv.son[conga] = mt::glitch;
+            rv.son[13] = mt::conga;
+            voix = dds::kitDe (rv).place[13] == conga && dds::kitDe (rv).place[conga] < 0;
+        }
+        // un son choisi egal a celui du style ne change rien
+        dds::Reglages rs = r;
+        rs.son[0] = mt::kick;
+        dds::Motif sa, sb;
+        dds::generer (rs, sa, sb, &ed);
+        const bool neutre = std::memcmp (&sa, &a, sizeof (a)) == 0;
+        // kick et clap echanges (pistes 0 et 9) : le kick deplace garde le groove du kick, la piste 0 ne le joue plus
+        dds::Reglages re = r;
+        re.son[0] = mt::clap;
+        re.son[9] = mt::kick;
+        dds::Motif ea, eb;
+        dds::generer (re, ea, eb, &ed);
+        bool kickSuit = true;
+        for (int s = 0; s < 16; ++s)
+            kickSuit = kickSuit && ea.pistes[9].pas[s].on == a.pistes[0].pas[s].on;
+        const bool echange = kickSuit && std::memcmp (&ea.pistes[0], &a.pistes[0], sizeof (dds::Ligne)) != 0;
+        // un hat sur la piste du kick : il joue le hat, pas le kick
+        dds::Reglages rh = r;
+        rh.son[0] = mt::hatFerme;
+        dds::Motif ha, hb;
+        dds::generer (rh, ha, hb, &ed);
+        int nh = 0, nk = 0; // des coups ailleurs que sur ceux du kick : une partie de hat, pas le groove du kick
+        for (int s = 0; s < 16; ++s)
+        {
+            nh += ha.pistes[0].pas[s].on;
+            nk += ha.pistes[0].pas[s].on && ! a.pistes[0].pas[s].on;
+        }
+        const bool hatSuit = nh > 0 && nk > 0;
+        verifier (echange && hatSuit, "metiers (kick et snare deplaces)",
+                  std::string ("kick deplace ") + (echange ? "oui" : "non") + ", hat sur la piste du kick " + (hatSuit ? "oui" : "non") + " (" + std::to_string (nh) + "/" + std::to_string (nk) + ", place " + std::to_string (dds::kitDe (rh).place[0]) + ")");
+        verifier (vivantes && determ && crashGrille && crash1 && tom && voix && neutre, "metiers",
+                  std::string ("pistes 13 a 16 jouees ") + (vivantes ? "oui" : "non") + ", crash sur le 1 " + (crash1 ? "oui" : "non")
+                      + ", tom a la place du shaker " + (tom ? "oui" : "non") + ", voix liberee reprise " + (voix ? "oui" : "non")
+                      + ", meme son = rien ne change " + (neutre ? "oui" : "non"));
+    }
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
 }

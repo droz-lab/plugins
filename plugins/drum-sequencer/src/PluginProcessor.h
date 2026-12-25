@@ -236,6 +236,18 @@ public:
         }
     };
     KitPerso kitPerso; // fil de l'interface
+    // 0.29 (metiers) : copie des sons choisis pour le fil audio (le moteur ecrit la partie du metier de chaque son)
+    std::array<std::atomic<int8_t>, dds::maxPistes> sonMoteur {};
+    /** 0.29 : avec la carte "Droz Drum Machine", le DS prend le son et la note de chaque piste de la Drum Machine
+        (sa derniere instance vivante), et autant de pistes qu'elle. Seulement quand son kit change. Fil de l'interface. */
+    void suivreDrumMachine();
+    uint64_t signatureDM = 0;
+    bool drumMachineVue = false; // une Drum Machine publie son kit (affiche dans les reglages)
+    void publierSons() noexcept
+    {
+        for (int v = 0; v < dds::maxPistes; ++v)
+            sonMoteur[(size_t) v].store (kitPerso.son[v], std::memory_order_relaxed);
+    }
     droz::kit::Son sonDe (int v) const;
     bool sonChoisi (int v) const noexcept { return v >= 0 && v < dds::maxPistes && kitPerso.son[v] >= 0; }
     int groupeDe (int v) const;
@@ -567,6 +579,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         int retour = 0;
         uint32_t regles = 0; // Mes regles (G7)
         int carte = 0;       // 0.24 : carte de notes
+        int8_t sons[dds::maxPistes] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }; // 0.29 : sons choisis (metiers)
         void calculer() noexcept;
         /** Motifs joues a la mesure bar : evolution du cycle, puis arc. */
         void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;

@@ -8,11 +8,12 @@
 
 namespace dds
 {
-enum class Carte : int { gm = 0, addictiveDrums2, nb };
+// 0.29 : drozDrumMachine = notes GM, et le DS suit le kit de la Drum Machine (son et note de chacune de ses 16 pistes)
+enum class Carte : int { gm = 0, addictiveDrums2, drozDrumMachine, nb };
 
 inline const char* nomCarte (Carte c) noexcept
 {
-    static const char* n[] = { "GM (General MIDI)", "Addictive Drums 2" };
+    static const char* n[] = { "GM (General MIDI)", "Addictive Drums 2", "Droz Drum Machine (suit son kit)" };
     return (int) c >= 0 && (int) c < (int) Carte::nb ? n[(int) c] : n[0];
 }
 

@@ -64,7 +64,7 @@ inline Voix voixDesRoles (const Reglages& r, const Kit& kit) noexcept
 {
     Voix V = voixDu (kit);
     roles::Role ro[maxPistes];
-    roles::resoudre (styleDuRang (r.style), kit.son, r.role, ro);
+    rolesDuKit (styleDuRang (r.style), kit, r.role, ro);
     for (int v = 0; v < nbPistes; ++v)
         if (ro[v] == roles::backbeat && sonEst (kit, v, "snare") && v != 3)
         {
