@@ -158,3 +158,4 @@ Relecture par un second agent (24/12) : corrigé la bibliothèque qui se referma
 - 25/12 04h : colonne des rôles plus étroite (largeurNoms 286, xNom 58), poignée pour glisser une piste sur un rôle (Grille::poignee, pisteRole, roleSousY), titre du bas caché quand replié. Relecture second agent : rien de bloquant ; limites gardées : pas de dépôt sur un rôle absent de la grille, Échap n'annule pas le glisser.
 
 - 0.29 (25/12, Zomban) : pilotable depuis TouchOSC par Cosmogony 0.11 (droz/telecommande.h). Les notes de commande et la tablette passent par la meme fonction, `commanderNote`. Etiquettes 0 a 11 = noms des pistes. Annuler le drop ne fait rien pendant l'impact.
+- 25/12 18h34 (Zomban) : rang plus réglable ni montré. Une piste en Clave : elle mène (rang 1) ; Clave vide : Kick + Snare (Pouls, Backbeat) mènent. inter::rangAuto, appliqué dans processBlock sur une copie de la structure (st.rang enregistré est ignoré). Légende des cases dans le « i » de la grille.

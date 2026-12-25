@@ -2736,9 +2736,16 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         // et le role joue avec sa piste liee (ce qu'elle a joue a la mesure d'avant ; en lecture seulement).
         dds::roles::Role ro[dds::maxPistes];
         dds::roles::resoudre (st, K.son, R.role, ro);
+        // 25/12 (Zomban) : le rang n'est plus reglable. Une piste en Clave : elle mene (rang 1) ; Clave vide : Kick + Snare menent.
+        bool claveOccupee = false;
+        for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
+            claveOccupee = claveOccupee || (actifV[v] && ro[v] == dds::roles::clave);
+        dds::Structure stR = J.st;
+        for (int r = dds::roles::pouls; r <= dds::roles::accompagnement; ++r)
+            stR.rang[r - 1] = static_cast<uint8_t> (dds::inter::rangAuto (r, claveOccupee));
         bool roleLead[dds::roles::nbRoles] {};
         for (int r = dds::roles::pouls; r <= dds::roles::accompagnement; ++r)
-            roleLead[r] = dds::inter::rang (J.st, r) == 1;
+            roleLead[r] = dds::inter::rang (stR, r) == 1;
         bool leadIci = false;
         for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
             leadIci = leadIci || (joueV[v] && roleLead[ro[v]]);
@@ -2759,7 +2766,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
                 base = dds::caseJouee (R, K, J.cq, *motifA, *motifB, bar, s, v, false, false).x;
             const uint64_t masque = T != nullptr && J.liens != nullptr ? J.liens[ro[v] - 1].pour (barAbs) : 0;
             dds::Pas x = joueV[v] ? Xs[v] : dds::Pas {};
-            x = dds::inter::appliquer (J.st, x, base, orneV[v] && libre, v, ro[v], s, N, bt, bar, static_cast<uint32_t> (R.graine), masque,
+            x = dds::inter::appliquer (stR, x, base, orneV[v] && libre, v, ro[v], s, N, bt, bar, static_cast<uint32_t> (R.graine), masque,
                                        leadIci && ! roleLead[ro[v]], premiere[ro[v]] == v);
             Xs[v] = x;
             joueV[v] = x.on;

@@ -916,6 +916,9 @@ int main()
         verifier (evite && unis && tait && ancre && gardes > 10 && gardes < 60, "interactions",
                   "Evite retire, Unisson ajoute, Se tait en fin de phrase (pas la snare du 4), rang 5 : " + std::to_string (gardes) + " ornements sur 128");
     }
+    verifier (dds::inter::rangAuto (dds::roles::clave, true) == 1 && dds::inter::rangAuto (dds::roles::pouls, true) == 2 && dds::inter::rangAuto (dds::roles::pouls, false) == 1
+                  && dds::inter::rangAuto (dds::roles::backbeat, false) == 1 && dds::inter::rangAuto (dds::roles::accompagnement, false) == 4,
+              "rang automatique", "Clave occupee : elle mene ; Clave vide : Kick + Snare menent");
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;
 }

@@ -88,6 +88,20 @@ inline int finDefaut (int role) noexcept
     return role == roles::clave ? orner : (role == roles::reponse ? repondre : continuer);
 }
 
+/** 25/12 (Zomban : « ce qu'on met dans Clave passe en rang 1 ; Clave vide : Kick + Snare prennent le rang 1. Et basta. »)
+    Le rang n'est plus reglable : il vient de la presence d'une piste Clave. */
+inline int rangAuto (int role, bool claveOccupee) noexcept
+{
+    switch (role)
+    {
+        case roles::clave: return 1;
+        case roles::pouls: case roles::backbeat: return claveOccupee ? 2 : 1;
+        case roles::reponse: return 3;
+        case roles::accompagnement: return 4;
+        default: return 3;
+    }
+}
+
 inline int rang (const Structure& st, int role) noexcept
 {
     if (role < roles::pouls || role > roles::accompagnement)
