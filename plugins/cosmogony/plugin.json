@@ -9,5 +9,6 @@
   "famille": "générateur MIDI",
   "collections": [
     "JAM"
-  ]
+  ],
+  "chantier": true
 }
