@@ -234,3 +234,10 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   Rendus : /mnt/project-files/orbiter/0.19/ (basse jeu Croches par style). À faire : presets d'usine (0.20) sur ces
   20 styles ; « Trip-hop », « Deep dubstep », « Électro » à ajouter à la traduction quand le DS les aura.
 - Relu par un second agent (25/12) : rien de bloquant. À savoir : l'automation DAW du paramètre « style » (valeur 0-1) se décale avec les 21 choix (projets de test seulement).
+- 0.20.0 (bibliothèque façon DS, 25/12) : demanderCartes(jeu, page, role, style, intensite), Carte porte role/style/intensite,
+  choisirCarte(Carte) règle role (si autre), style, energie_fixe ; apercuCarte = interpreter() à l'intensité (vie 0).
+  Vignette limitée à 48 notes : le test d'intensité utilise downtempo (psytrance remplit les 48 aux deux intensités).
+  Cartes d'un autre rôle : ReglagesRole par défaut (ceux de la piste sont ceux de son rôle). biblioPreecoute dans l'état.
+  styleDuLive : 43 rangs (DS 0.34) ; StylesDS.h de Cosmogony pas touché (fil Cosmogony). Params c1..c8_muette et
+  phrase_muette ajoutés en fin de liste. SUPPOSÉ : l'intensité règle energie_fixe sans forcer la source en Fixe (le live suit le bus).
+- Relu par un second agent (25/12) : corrigés = « Tous les rôles » (Mes phrases filtrait tout sans étiquette), graine posée avant les réglages dans choisirCarte, code mort de garder, largeur des filtres, voile « muette » par-dessus les contrôles. Laissés : Entrée sans effet quand Chercher a le focus ; cartes d'un autre rôle aux réglages par défaut jusqu'à la demande suivante ; poser une carte remplace « Suit Cosmogony » par le style de la carte (voulu).

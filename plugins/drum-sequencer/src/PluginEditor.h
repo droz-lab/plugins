@@ -412,6 +412,7 @@ private:
         PanneauCourbes& panneau;
         int i;
         juce::ComboBox cible, param, forme;
+        juce::TextEditor nom; // 0.37 : parametre pilote dans la cible (« vers… »)
         BoutonIcone verrou { BoutonIcone::cadenas }, de { BoutonIcone::de }, croix { BoutonIcone::croix };
         Bouton on;
         // crayon

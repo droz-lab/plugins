@@ -296,6 +296,10 @@ public:
     void retirerPiste (int v);
     int nbPistesActives() const noexcept { return dds::nbActives (&editionsUI); }
 
+    /** 0.37 (Zomban) : nom du parametre que chaque courbe pilote dans la cible (« vers… »), tape a la main
+        (un VST ne voit pas le mapping de l'hote). Fil de l'interface seulement, garde dans l'etat. */
+    std::array<juce::String, dds::Courbes::max> nomsCourbes;
+
     // Edition a la main (fil de l'interface)
     const dds::Editions& editions() const noexcept { return editionsUI; }
     uint32_t versionEditionsUI() const noexcept { return versionUI; }

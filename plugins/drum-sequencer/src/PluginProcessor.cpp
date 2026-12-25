@@ -1429,7 +1429,11 @@ void PluginProcessor::supprimerCourbe (int i)
         return;
     pousserAnnulation();
     for (int j = i; j + 1 < cs.nb; ++j)
+    {
         cs.c[j] = cs.c[j + 1];
+        nomsCourbes[(size_t) j] = nomsCourbes[(size_t) j + 1];
+    }
+    nomsCourbes[(size_t) cs.nb - 1] = {};
     cs.c[--cs.nb] = dds::Courbe {};
     publierEditions();
 }
@@ -1987,6 +1991,15 @@ void PluginProcessor::choisirStyle (int rang)
     publierEditions();
     editionsUI.sourceGrille = 0;
     // courbes du style (les verrouillees restent), styleDefaults du prototype
+    {
+        // 0.37 : les noms « vers… » suivent les courbes verrouillees (mises en tete par pourLeStyle), les autres repartent vides
+        std::array<juce::String, dds::Courbes::max> noms;
+        size_t k = 0;
+        for (int i = 0; i < editionsUI.courbes.nb; ++i)
+            if (editionsUI.courbes.c[i].verrou)
+                noms[k++] = nomsCourbes[(size_t) i];
+        nomsCourbes = noms;
+    }
     dds::courbes::pourLeStyle (editionsUI.courbes, dds::styleDuRang (rang), 1 + juce::Random::getSystemRandom().nextInt (9999));
     publierEditions();
     auto* p = apvts.getParameter ("style");
@@ -3977,6 +3990,12 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("editions", juce::MemoryBlock (&editionsUI, sizeof (editionsUI)).toBase64Encoding(), nullptr);
     state.setProperty ("structure", juce::MemoryBlock (&structureUI, sizeof (structureUI)).toBase64Encoding(), nullptr); // 0.22
     state.setProperty ("kit", juce::MemoryBlock (&kitPerso, sizeof (kitPerso)).toBase64Encoding(), nullptr);              // 0.28
+    {
+        juce::StringArray noms; // 0.37 : noms des parametres pilotes par les courbes
+        for (const auto& n : nomsCourbes)
+            noms.add (n.replaceCharacter ('\n', ' ').replaceCharacter ('\r', ' '));
+        state.setProperty ("noms_courbes", noms.joinIntoString ("\n"), nullptr);
+    }
     juce::ValueTree mems ("MEMOIRES");
     for (int i = 0; i < nbMemoires; ++i)
         if (memoires[(size_t) i].pleine)
@@ -4037,6 +4056,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = tokens.size() == dds::nbPistes ? juce::jlimit (0, 1000000, tokens[v].getIntValue()) : 0;
     structureUI = {};
+    {
+        // 0.37 : noms des parametres pilotes par les courbes (absent = vides)
+        const auto noms = juce::StringArray::fromLines (state.getProperty ("noms_courbes").toString());
+        for (size_t k = 0; k < nomsCourbes.size(); ++k)
+            nomsCourbes[k] = (int) k < noms.size() ? noms[(int) k].substring (0, 40) : juce::String();
+    }
     {
         // 0.28 : sons et groupes des pistes (lecture tolerante : illisible = ceux du style)
         kitPerso = {};

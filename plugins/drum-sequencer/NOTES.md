@@ -178,3 +178,8 @@ Relecture 0.34 (second agent) : rien de bloquant ; tempo usuel des 4 nouveaux st
 
 0.35.0 (2026-12-25, demandes Zomban 20h37-20h39) : crash dans les fills et apres les drops, « pas systematique, juste possible, en fonction de l'intensite, organique » (chances dans Drop.h impacter et Generateur.h apres fill ; gardees a 100 % si fillsPrototype pour les empreintes du prototype). Conditions 10 PHR, 11 APF, 12 ARC (PluginProcessor passe), menu « Ne joue que » (modifierToutePiste champ 5). La grille ne montre pas encore en pale les pas qui attendent leur moment (a faire si Zomban le demande).
 Relecture 0.35 (second agent) : rien de bloquant. Laisse : la crash apres un fill ne cherche que la piste « crash » (pas la ride), alors que le debut de fill et l'impact du drop prennent la ride a defaut.
+
+0.36.0 (2026-12-25, Zomban) : chances de la crash apres un drop = 10 % (intensite 1), 17 %, 25 % (3), 50 %, 100 % (5).
+
+0.37.0 (2026-12-25, Zomban : « amene les noms des parametres mappes dans les courbes, DS et O ») : champ « vers… » par courbe (PluginProcessor::nomsCourbes, fil de l'interface, etat noms_courbes, 40 caracteres max). Accord avec le fil Orbiter : meme champ, nom publie par un Droz cible plus tard en piece commune. Les noms suivent la suppression d'une courbe et le changement de style (courbes verrouillees). Limite : annuler, rappeler une memoire ou importer un groove remplace les courbes sans leurs noms (les noms restent par place).
+Relecture 0.37 (second agent) : noms qui glissaient au changement de style, corrige ; le reste note ci-dessus.

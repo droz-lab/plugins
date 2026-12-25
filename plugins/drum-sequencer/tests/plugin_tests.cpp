@@ -639,6 +639,19 @@ void testBibliotheque()
     c.jouer (mesure * 4);
     verifier (c.onsEntre (0, 4 * mesure) == ref, "bibliotheque : le pattern recharge joue pareil");
 
+    // 0.37 : noms des parametres pilotes par les courbes, gardes dans l'etat
+    {
+        b.plugin->nomsCourbes[0] = juce::String::fromUTF8 ("Filtre ouvert");
+        b.plugin->nomsCourbes[2] = "Macro 3";
+        juce::MemoryBlock e2;
+        b.plugin->getStateInformation (e2);
+        Banc d;
+        d.plugin->setStateInformation (e2.getData(), (int) e2.getSize());
+        verifier (d.plugin->nomsCourbes[0] == juce::String::fromUTF8 ("Filtre ouvert") && d.plugin->nomsCourbes[1].isEmpty()
+                      && d.plugin->nomsCourbes[2] == "Macro 3",
+                  "courbes : les noms « vers… » sont gardes dans l'etat");
+    }
+
     // format neutre : des pistes et des pas
     const auto r = b.plugin->rythmeNeutre();
     verifier (! r.pistes.empty() && r.pasParTemps * r.tempsParMesure == (int) r.pistes.front().velocites.size(),
