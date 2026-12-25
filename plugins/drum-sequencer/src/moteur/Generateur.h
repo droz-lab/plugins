@@ -2567,7 +2567,9 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     // apres un fill : crash, ou open hat sur le 1 dans les styles a kick 4 temps
     if (fills && s == 0 && bar > 0 && fillA (cq, bar - 1) && ! out.x.on)
     {
-        if (std::strcmp (kit.son[v], "crash") == 0 || (! kit.toms && w == 6 && v == 6 && st.quatre))
+        // 0.35 (Zomban) : pas a chaque fois ; plus souvent quand l'energie est haute
+        const bool tombe = r.fillsPrototype || hash (descFill (r, kit, cq, bar - 1).sd, 1602) < 0.45 + 0.5 * borne (r.energie, 0.0, 1.0);
+        if (tombe && (std::strcmp (kit.son[v], "crash") == 0 || (! kit.toms && w == 6 && v == 6 && st.quatre)))
         {
             out.x = note (std::strcmp (kit.son[v], "crash") == 0 ? 105 : 100);
             out.origine = Origine::fill;
