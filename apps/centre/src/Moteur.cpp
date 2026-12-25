@@ -145,6 +145,7 @@ bool Moteur::analyser (const juce::String& texte)
         p.installeur = v["installeur"].toString();
         p.page = v["page"].toString();
         p.essai = v["etat"].toString() == "essai";
+        p.chantier = p.essai || (bool) v["chantier"];
         p.dansCatalogue = true;
         if (p.nom.isNotEmpty() && trouver (p.nom) == nullptr)
             plugins.push_back (p);
