@@ -209,6 +209,9 @@ PluginProcessor::PluginProcessor()
     sortie.ensureSize (65536);
     reserve.ensureSize (65536);
     dds::preparerCourbes (editionsUI, pStyle->load());
+    editionsUI.ajoutees = (uint8_t) (dds::maxPistes - dds::nbPistes); // 0.29 : les 16 places de la Drum Machine, toutes jouees
+    carteNotes = (int) dds::Carte::drozDrumMachine;                      // 0.29 : un nouveau DS suit la Drum Machine s'il y en a une
+    publierSons();
     publierEditions();
     // Mes regles : le choix gardé sur le poste sert de départ (un projet relu garde les siennes)
     if (auto x = juce::XmlDocument::parse (dossierBibliotheque().getChildFile ("preferences.xml")))
@@ -369,6 +372,9 @@ Reglages reglagesDe (const float* val, const int32_t* dec, const Editions* ed) n
     r.graine = static_cast<uint32_t> (val[vGraine]);
     for (int v = 0; v < nbPistes; ++v)
         r.decalage[v] = dec[v];
+    if (ed != nullptr)
+        for (int v = nbPistes; v < maxPistes; ++v)
+            r.decalage[v] = ed->decalageLibre[v - nbPistes];
     if (ed != nullptr)
     {
         // 0.17 : roles et clave
@@ -581,6 +587,8 @@ void PluginProcessor::reglerVie (Jeu& J) const noexcept
     J.retour = R[juce::jlimit (0, 3, static_cast<int> (pRetour->load()))];
     J.regles = reglesActives.load();
     J.carte = carteNotes.load();
+    for (int v = 0; v < dds::maxPistes; ++v)
+        J.sons[v] = sonMoteur[(size_t) v].load (std::memory_order_relaxed);
 }
 
 void PluginProcessor::reglerRegles (uint32_t m)
@@ -600,6 +608,7 @@ void PluginProcessor::Jeu::calculer() noexcept
 {
     r = dds::reglagesDe (x.val, x.decalage, &x.ed);
     r.regles = regles;
+    std::copy (std::begin (sons), std::end (sons), std::begin (r.son));
     N = r.pas;
     p = dds::dureePas (N);
     cq = dds::calquesDe (x.val);
@@ -655,6 +664,7 @@ dds::Reglages PluginProcessor::reglages() const
     for (int v = 0; v < dds::nbPistes; ++v)
         dec[v] = decalage[(size_t) v].load (std::memory_order_relaxed);
     auto r = dds::reglagesDe (val, dec, &editionsUI);
+    std::copy (std::begin (kitPerso.son), std::end (kitPerso.son), std::begin (r.son));
     dds::Calques cq;
     double e = 0.0;
     appliquerVie (pVie->load(), pVieFills->load(), pVieCourbes->load(), r, cq, e);
@@ -816,7 +826,7 @@ int PluginProcessor::roleEffectif (int v) const
     const auto r = reglages();
     const auto kit = dds::kitDe (r);
     dds::roles::Role ro[dds::maxPistes];
-    dds::roles::resoudre (dds::styleDuRang (r.style), kit.son, r.role, ro);
+    dds::rolesDuKit (dds::styleDuRang (r.style), kit, r.role, ro);
     return v >= 0 && v < dds::maxPistes ? ro[v] : 0;
 }
 
@@ -989,8 +999,56 @@ void PluginProcessor::inscrireLive()
     live2->inscrire (instanceBoson, id, (uint64_t) juce::Time::getMillisecondCounter() + 1);
 }
 
+void PluginProcessor::suivreDrumMachine()
+{
+    droz::kit::Kit k;
+    const bool vue = kitsBoson.lire (droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1) != 0;
+    drumMachineVue = vue;
+    if (! vue || carteNotes.load() != (int) dds::Carte::drozDrumMachine)
+    {
+        signatureDM = 0;
+        return;
+    }
+    uint64_t sig = 1469598103934665603ull;
+    int n = 0;
+    for (int v = 0; v < droz::kit::maxPistes; ++v)
+    {
+        const auto& p = k.pistes[(size_t) v];
+        if (p.active)
+            n = v + 1;
+        for (const uint8_t b : { p.active, (uint8_t) p.son, p.note, p.groupe })
+            sig = (sig ^ b) * 1099511628211ull;
+    }
+    for (const auto& g : k.groupes)
+        for (const char c : g.nom)
+            sig = (sig ^ (uint8_t) c) * 1099511628211ull;
+    if (sig == signatureDM || n == 0)
+        return;
+    signatureDM = sig;
+    pousserAnnulation();
+    n = juce::jlimit (dds::nbPistes, dds::maxPistes, n);
+    if (dds::nbActives (&editionsUI) < n)
+        editionsUI.ajoutees = (uint8_t) (n - dds::nbPistes);
+    for (int v = 0; v < n; ++v)
+    {
+        const auto& p = k.pistes[(size_t) v];
+        if (! p.active || (int) p.son >= droz::kit::nbSons)
+            continue;
+        kitPerso.son[v] = (int8_t) p.son;
+        kitPerso.groupe[v] = (int8_t) juce::jlimit (0, droz::kit::maxGroupes - 1, (int) p.groupe);
+        editionsUI.note[v] = (uint8_t) juce::jlimit (1, 127, (int) p.note);
+    }
+    for (int g = 0; g < droz::kit::maxGroupes; ++g)
+        if (k.groupes[(size_t) g].actif)
+            kitPerso.groupes[g] = k.groupes[(size_t) g];
+    ++versionKit;
+    publierSons();
+    publierEditions();
+}
+
 void PluginProcessor::publierScenes()
 {
+    suivreDrumMachine();
     auto m = std::make_unique<droz::boson::MemoiresPubliees>();
     for (int g = 0; g < droz::boson::nbGalaxiesScenes && g < nbBanques; ++g)
         for (int c = 0; c < 16; ++c)
@@ -1018,6 +1076,10 @@ void PluginProcessor::ajouterPiste()
     editionsUI.longueur[v] = 0;
     editionsUI.note[v] = editionsUI.sortiePitch[v] = editionsUI.ccPitch[v] = editionsUI.ampPitch[v] = editionsUI.solo[v] = editionsUI.evolue[v] = 0;
     editionsUI.muetLibre[v - dds::nbPistes] = 0;
+    editionsUI.decalageLibre[v - dds::nbPistes] = 0;
+    kitPerso.son[v] = kitPerso.groupe[v] = -1; // 0.29 : la place de la Drum Machine (rim, tom, crash, peau)
+    ++versionKit;
+    publierSons();
     ++editionsUI.ajoutees;
     publierEditions();
 }
@@ -1046,11 +1108,14 @@ void PluginProcessor::retirerPiste (int v)
         e.ampPitch[w] = e.ampPitch[w + 1];
         e.solo[w] = e.solo[w + 1];
         e.muetLibre[w - dds::nbPistes] = e.muetLibre[w + 1 - dds::nbPistes];
+        e.decalageLibre[w - dds::nbPistes] = e.decalageLibre[w + 1 - dds::nbPistes]; // 0.30 : la graine suit sa piste
         kitPerso.son[w] = kitPerso.son[w + 1]; // 0.28 : le son et le groupe suivent leur piste
         kitPerso.groupe[w] = kitPerso.groupe[w + 1];
     }
     kitPerso.son[n - 1] = kitPerso.groupe[n - 1] = -1;
+    e.decalageLibre[n - 1 - dds::nbPistes] = 0;
     ++versionKit;
+    publierSons();
     --e.ajoutees;
     // courbes qui visaient cette piste : elles passent a "Tout" ; les suivantes suivent leur piste
     for (int i = 0; i < e.courbes.nb; ++i)
@@ -1253,21 +1318,11 @@ void PluginProcessor::tirerPiste (int v)
     pousserAnnulation();
     if (v >= dds::nbPistes)
     {
-        // piste ajoutee : des coups au hasard selon la densite (diceLane du prototype)
-        auto& rnd = juce::Random::getSystemRandom();
-        const int64_t sd = rnd.nextInt (1000000);
-        const double dn = 0.2 + 0.45 * pVal[(size_t) dds::vDensite]->load() / 100.0;
-        const auto r = reglages();
-        for (int s = 0; s < dds::maxPas; ++s)
-        {
-            editionsUI.def[0][v][s] = 0;
-            if (s < dds::longueurPiste (r, v) && dds::hash (sd, s) < dn)
-            {
-                auto x = dds::note (60 + 60 * dds::hash (sd, s, 2), dds::hash (sd, s, 3) < 0.7 ? 100 : 60, 8, 1);
-                editionsUI.def[0][v][s] = 1;
-                editionsUI.pas[0][v][s] = x;
-            }
-        }
+        // 0.29 (metiers) : la piste ajoutee rejoue sa partie avec une autre graine (plus de coups au hasard)
+        editionsUI.decalageLibre[v - dds::nbPistes] = (uint8_t) (1 + juce::Random::getSystemRandom().nextInt (254));
+        for (int ab = 0; ab < 2; ++ab)
+            for (int s = 0; s < dds::maxPas; ++s)
+                editionsUI.def[ab][v][s] = 0;
         publierEditions();
         memoireActive = -1;
         return;
@@ -1592,7 +1647,7 @@ void PluginProcessor::muterRole (int role)
             m |= 1u << v;
     if (m != 0)
         muter (0, m);
-    for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : tirees au hasard
+    for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : rejouees (autre graine)
         if (roleEffectif (v) == role)
             tirerPiste (v);
 }
@@ -2735,10 +2790,17 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         // 0.22 (Zomban) : interactions. Le rang garde plus ou moins d'ornements, la fin de phrase suit le reglage du role,
         // et le role joue avec sa piste liee (ce qu'elle a joue a la mesure d'avant ; en lecture seulement).
         dds::roles::Role ro[dds::maxPistes];
-        dds::roles::resoudre (st, K.son, R.role, ro);
+        dds::rolesDuKit (st, K, R.role, ro);
+        // 25/12 (Zomban) : le rang n'est plus reglable. Une piste en Clave : elle mene (rang 1) ; Clave vide : Kick + Snare menent.
+        bool claveOccupee = false;
+        for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
+            claveOccupee = claveOccupee || (actifV[v] && ro[v] == dds::roles::clave);
+        dds::Structure stR = J.st;
+        for (int r = dds::roles::pouls; r <= dds::roles::accompagnement; ++r)
+            stR.rang[r - 1] = static_cast<uint8_t> (dds::inter::rangAuto (r, claveOccupee));
         bool roleLead[dds::roles::nbRoles] {};
         for (int r = dds::roles::pouls; r <= dds::roles::accompagnement; ++r)
-            roleLead[r] = dds::inter::rang (J.st, r) == 1;
+            roleLead[r] = dds::inter::rang (stR, r) == 1;
         bool leadIci = false;
         for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
             leadIci = leadIci || (joueV[v] && roleLead[ro[v]]);
@@ -2759,7 +2821,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
                 base = dds::caseJouee (R, K, J.cq, *motifA, *motifB, bar, s, v, false, false).x;
             const uint64_t masque = T != nullptr && J.liens != nullptr ? J.liens[ro[v] - 1].pour (barAbs) : 0;
             dds::Pas x = joueV[v] ? Xs[v] : dds::Pas {};
-            x = dds::inter::appliquer (J.st, x, base, orneV[v] && libre, v, ro[v], s, N, bt, bar, static_cast<uint32_t> (R.graine), masque,
+            x = dds::inter::appliquer (stR, x, base, orneV[v] && libre, v, ro[v], s, N, bt, bar, static_cast<uint32_t> (R.graine), masque,
                                        leadIci && ! roleLead[ro[v]], premiere[ro[v]] == v);
             Xs[v] = x;
             joueV[v] = x.on;
@@ -3984,6 +4046,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             }
         }
         ++versionKit;
+        publierSons();
     }
     {
         // 0.22 : onglets Structure et Interactions (lecture tolerante : un bloc plus court garde les valeurs par defaut)
@@ -4142,6 +4205,10 @@ juce::String PluginProcessor::nomGroupe (int g) const
     return n.isNotEmpty() ? n : juce::String::fromUTF8 (droz::kit::nomGroupe (g));
 }
 
+// 0.29 : le moteur (metiers) et la boite a rythme comptent les sons dans le meme ordre
+static_assert ((int) droz::kit::Son::nb == (int) dds::metiers::nbSons && (int) droz::kit::Son::crash == (int) dds::metiers::crash
+               && (int) droz::kit::Son::peau == (int) dds::metiers::peau && (int) droz::kit::Son::glitch == (int) dds::metiers::glitch);
+
 namespace
 {
 // la cle du son pour la carte de notes (moteur/Cartes.h)
@@ -4180,6 +4247,7 @@ void PluginProcessor::choisirSon (int v, int s)
         return;
     kitPerso.son[v] = (int8_t) (s >= 0 && s < droz::kit::nbSons ? s : -1);
     kitPerso.groupe[v] = -1; // le groupe suit le nouveau son (crash -> Cymbales, shaker -> Hats)
+    publierSons(); // avant reglerPiste, qui republie les editions : le moteur recalcule avec le nouveau son
     int n = 0;
     if (s >= 0)
     {
@@ -4188,6 +4256,7 @@ void PluginProcessor::choisirSon (int v, int s)
     }
     reglerPiste (v, ChampPiste::note, n);
     ++versionKit;
+    publierSons();
 }
 
 void PluginProcessor::choisirGroupe (int v, int g)
@@ -4198,6 +4267,7 @@ void PluginProcessor::choisirGroupe (int v, int g)
     if (g >= 0)
         kitPerso.groupes[g].actif = 1;
     ++versionKit;
+    publierSons();
 }
 
 void PluginProcessor::renommerGroupe (int g, const juce::String& nom)
@@ -4206,6 +4276,7 @@ void PluginProcessor::renommerGroupe (int g, const juce::String& nom)
         return;
     droz::kit::copierNom (kitPerso.groupes[g].nom, nom.trim().toRawUTF8());
     ++versionKit;
+    publierSons();
 }
 
 void PluginProcessor::colorerGroupe (int g, int couleur)
@@ -4214,6 +4285,7 @@ void PluginProcessor::colorerGroupe (int g, int couleur)
         return;
     kitPerso.groupes[g].couleur = (uint8_t) juce::jlimit (0, 7, couleur);
     ++versionKit;
+    publierSons();
 }
 
 int PluginProcessor::ajouterGroupe()
@@ -4223,6 +4295,7 @@ int PluginProcessor::ajouterGroupe()
         {
             kitPerso.groupes[g].actif = 1;
             ++versionKit;
+            publierSons();
             return g;
         }
     return -1;

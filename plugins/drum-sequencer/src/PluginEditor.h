@@ -650,10 +650,8 @@ private:
     juce::Rectangle<int> ligne (int i) const { return etroit() ? juce::Rectangle<int> { 8, 8 + i * 104, getWidth() - 16, 32 } : juce::Rectangle<int> { 16, 22 + i * pasLigne(), getWidth() - 32, pasLigne() - 4 }; }
     int pasLigne() const { return juce::jlimit (22, 38, (getHeight() - 24) / 5); } // 24/12 : 5 roles dans la fenetre du bas, plus basse
     int hPuce() const { return etroit() ? 26 : juce::jmin (26, pasLigne() - 6); }
-    juce::Rectangle<int> puceRang (int i, int k) const
-    {
-        return etroit() ? juce::Rectangle<int> { getWidth() - 8 - (5 - k) * 32 + 4, ligne (i).getY() + 3, 28, 26 } : juce::Rectangle<int> { 150 + k * 32, ligne (i).getCentreY() - hPuce() / 2, 28, hPuce() };
-    }
+    // 25/12 (Zomban) : le rang reste interne (celui du role), il n'est plus montre
+    static constexpr int xAvec = 150;
     juce::Rectangle<int> puceRelation (int i, int k) const;
     PluginProcessor& processor;
     std::array<juce::ComboBox, 5> avec, fins;

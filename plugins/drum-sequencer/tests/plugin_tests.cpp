@@ -714,14 +714,59 @@ void testBibliothequeCourbes()
     juce::ignoreUnused (rythme);
 }
 
+void testDrumMachine()
+{
+    // 0.29 : avec la carte "Droz Drum Machine" (celle d'un nouveau DS), le DS prend le son et la note de chaque piste
+    // de la Drum Machine, et ecrit pour ces sons (un crash sur la piste 9 ne joue plus le shaker).
+    Banc b;
+    droz::kit::Kits zone;
+    droz::kit::Kit k;
+    droz::kit::groupesDeDepart (k);
+    for (int v = 0; v < 16; ++v)
+    {
+        auto& p = k.pistes[(size_t) v];
+        p.active = 1;
+        p.son = v == 8 ? droz::kit::Son::crash : (v == 12 ? droz::kit::Son::triangle : droz::kit::Son::kick);
+        p.note = (uint8_t) (v == 8 ? 49 : (v == 12 ? 81 : 36));
+        p.groupe = droz::kit::groupeParDefaut (p.son);
+    }
+    zone.publier (0x123456, droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    b.plugin->suivreDrumMachine();
+    verifier (b.plugin->sonDe (8) == droz::kit::Son::crash && b.plugin->reglagePiste (8, PluginProcessor::ChampPiste::note) == 49
+                  && b.plugin->sonDe (12) == droz::kit::Son::triangle && b.plugin->nbPistesActives() == 16,
+              "drum machine : le DS suit son kit (son et note par piste)");
+    b.plugin->carteNotes = 0;
+    k.pistes[8].son = droz::kit::Son::shaker;
+    zone.publier (0x123456, droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    b.plugin->suivreDrumMachine();
+    verifier (b.plugin->sonDe (8) == droz::kit::Son::crash, "drum machine : avec une autre carte, le DS ne suit plus");
+    zone.quitter (0x123456);
+}
+
 void testPistesAjoutees()
 {
     // Pistes libres : jouees telles qu'ecrites, coupables, retirables, gardees dans l'etat et exportees.
     const int64_t mesure = 96000;
     Banc b;
+    // 0.29 : un nouveau DS a les 16 places de la Drum Machine, toutes jouees (la piste 14, un tom, joue sans rien ecrire)
+    verifier (b.plugin->nbPistesActives() == 16, "pistes ajoutees : 16 pistes par defaut");
+    {
+        Banc t;
+        t.plugin->synchroniser();
+        t.jouer (mesure * 2);
+        int toms = 0;
+        for (const auto& e : t.onsEntre (0, 2 * mesure))
+            toms += e.note == 45;
+        verifier (toms > 0, "pistes ajoutees : la piste Tom joue sa partie (metier)");
+    }
+    for (int v = 15; v >= 12; --v)
+        b.plugin->retirerPiste (v);
     b.plugin->ajouterPiste();
     b.plugin->ajouterPiste();
     verifier (b.plugin->nbPistesActives() == 14, "pistes ajoutees : deux pistes en plus");
+    // un crash ne s'ecrit pas dans la grille : seul le coup ecrit a la main joue (note 61)
+    b.plugin->choisirSon (13, (int) droz::kit::Son::crash);
+    b.plugin->reglerPiste (13, PluginProcessor::ChampPiste::note, 61);
     b.plugin->ecrirePas (0, 13, 0, dds::note (100));
     b.plugin->ecrirePas (1, 13, 0, dds::note (100));
     b.plugin->synchroniser();
@@ -777,7 +822,11 @@ void testConditions()
     // Conditions par pas sur une piste ajoutee : 1:2, PRE (suit la condition d'avant), FILL (mesure a fill, la 4e par defaut).
     const int64_t mesure = 96000;
     Banc b;
+    for (int v = 15; v >= 12; --v)
+        b.plugin->retirerPiste (v);
     b.plugin->ajouterPiste();
+    b.plugin->choisirSon (12, (int) droz::kit::Son::crash); // 0.29 : rien d'ecrit par le moteur dans la grille
+    b.plugin->reglerPiste (12, PluginProcessor::ChampPiste::note, 60);
     auto x = dds::note (100);
     x.cd = 1; // 1:2
     b.plugin->ecrirePas (0, 12, 0, x);
@@ -1560,6 +1609,7 @@ int main (int argc, char** argv)
     testBibliotheque();
     testBibliothequeCourbes();
     testPistesAjoutees();
+    testDrumMachine();
     testBanques();
     testConditions();
     testCompleter();

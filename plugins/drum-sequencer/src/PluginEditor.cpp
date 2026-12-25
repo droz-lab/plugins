@@ -3838,7 +3838,7 @@ juce::Rectangle<int> TuilesRoles::rect (int i, Zone z) const
         case Zone::de: return { t.getRight() - 52, y, 16, 16 };
         case Zone::reglages: return { t.getRight() - 88, y, 16, 16 };
         case Zone::choix: return { t.getX(), y + 38, t.getWidth(), juce::jmax (8, t.getHeight() - 38) }; // 24/12 : la miniature ouvre la bibliotheque
-        case Zone::rang: return { t.getRight() - 114, y, 24, 16 };
+        case Zone::rang: return {}; // 25/12 (Zomban) : le rang n'est plus montre (il reste interne)
         // 24/12 (Zomban : gagner de la place) : tuile compacte, style et lien sur la ligne des pistes
         case Zone::style: return { t.getRight() - 112, y + 19, 66, 17 };
         case Zone::lien: return { t.getRight() - 42, y + 19, 42, 17 };
@@ -3896,12 +3896,6 @@ void TuilesRoles::paint (juce::Graphics& g)
         g.drawText (droz::ui::upper (fr (nomCourtRole (ro))), in.getX(), in.getY(), in.getWidth() - 118, 16, juce::Justification::centredLeft, true);
         // rang, ⚙, de, M, S
         {
-            const auto rr = rect (i, Zone::rang).toFloat();
-            g.setColour (juce::Colour (0xffc9ced3));
-            g.fillRoundedRectangle (rr, 2.0f);
-            g.setColour (colours::background);
-            g.setFont (droz::ui::caps (9.0f));
-            g.drawText ("R" + juce::String (dds::inter::rang (st, ro)), rr, juce::Justification::centred);
             const bool muet = processor.roleMuet (ro), solo = processor.roleSolo (ro);
             const auto ic = [&] (Zone z, const juce::String& txt, bool on, juce::Colour c) {
                 const auto q = rect (i, z).toFloat();
@@ -4709,7 +4703,7 @@ void PanneauInteractions::resized()
             fins[(size_t) i].setBounds (l.getX() + wa + 6, l.getY() + 34, l.getWidth() - wa - 6, 26);
             continue;
         }
-        avec[(size_t) i].setBounds (330, l.getCentreY() - hPuce() / 2, puceRelation (i, 0).getX() - 330 - 12, hPuce());
+        avec[(size_t) i].setBounds (xAvec, l.getCentreY() - hPuce() / 2, puceRelation (i, 0).getX() - xAvec - 12, hPuce());
         fins[(size_t) i].setBounds (getWidth() - 16 - 150, l.getCentreY() - hPuce() / 2, 150, hPuce());
     }
 }
@@ -4750,8 +4744,7 @@ void PanneauInteractions::paint (juce::Graphics& g)
     g.setFont (droz::ui::caps (8.5f));
     if (! etroit())
     {
-        g.drawText ("RANG", 150, 4, 100, 14, juce::Justification::centredLeft);
-        g.drawText ("JOUE AVEC", 330, 4, 100, 14, juce::Justification::centredLeft);
+        g.drawText ("JOUE AVEC", xAvec, 4, 100, 14, juce::Justification::centredLeft);
         g.drawText ("COMMENT", puceRelation (0, 0).getX(), 4, 100, 14, juce::Justification::centredLeft);
         g.drawText ("FIN DE PHRASE", getWidth() - 16 - 150, 4, 150, 14, juce::Justification::centredLeft);
     }
@@ -4775,19 +4768,6 @@ void PanneauInteractions::paint (juce::Graphics& g)
             g.setColour (processor.lienEntendu (ro) ? colours::accent : colours::dim.withAlpha (0.5f));
             g.fillEllipse (l.getX() + 110.0f, l.getCentreY() - 3.0f, 6.0f, 6.0f);
         }
-        const int rg = dds::inter::rang (s, ro);
-        for (int k = 0; k < 5; ++k)
-        {
-            const auto r = puceRang (i, k).toFloat();
-            const bool on = rg == k + 1;
-            g.setColour (on ? colours::accent : pal::cell);
-            g.fillRoundedRectangle (r, 3.0f);
-            g.setColour (on ? colours::accent : (r.contains (souris.toFloat()) ? pal::survol : colours::line));
-            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
-            g.setColour (on ? colours::background : colours::dim);
-            g.setFont (droz::ui::caps (10.0f));
-            g.drawText (juce::String (k + 1), r, juce::Justification::centred);
-        }
         const int rel = s.lien[i] != 0 ? std::min<int> (s.relation[i], dds::inter::nbRelations - 1) : 0;
         for (int k = 0; k < dds::inter::nbRelations; ++k)
             puce (g, puceRelation (i, k).toFloat(), fr (dds::inter::nomRelation (k)), rel == k && (s.lien[i] != 0 || k == 0),
@@ -4799,9 +4779,6 @@ void PanneauInteractions::mouseUp (const juce::MouseEvent& e)
 {
     for (int i = 0; i < 5; ++i)
     {
-        for (int k = 0; k < 5; ++k)
-            if (puceRang (i, k).contains (e.getPosition()))
-                processor.modifierStructure ([i, k] (dds::Structure& s) { s.rang[i] = (uint8_t) (k + 1); });
         for (int k = 0; k < dds::inter::nbRelations; ++k)
             if (puceRelation (i, k).contains (e.getPosition()))
                 processor.modifierStructure ([i, k] (dds::Structure& s) { s.relation[i] = (uint8_t) k; });
@@ -5271,7 +5248,15 @@ Contenu::Contenu (PluginProcessor& p)
             "Énergie : vers la droite plus dense, vers le haut plus fort (vélocités, open hats, accents).\nDouble-clic : retour au centre.",
             "Grille : le mode choisi dit ce que règle le glisser (Vél, Prob, Écart, Roll, Cond, Pitch).\n"
             "Clic : poser ou retirer un coup. Clic droit : retirer. Ctrl : roll. Maj : probabilité. Alt : écart. Maj+Alt : condition.\n"
-            "Glisse le nom d'une piste vers le haut ou le bas : tous ses pas bougent ensemble (mode Glisser, Maj, Alt). L'export MIDI est dans le menu Export.",
+            "Glisse le nom d'une piste vers le haut ou le bas : tous ses pas bougent ensemble (mode Glisser, Maj, Alt). Glisse sa poignée (6 points) sur un autre rôle : elle le prend.\n"
+            "Les cases :\n"
+            "• Barre pleine, couleur du rôle : un coup écrit. Sa hauteur = sa vélocité, plus pâle = probabilité plus basse. Elle s'éclaire quand elle joue.\n"
+            "• Petites barres côte à côte : un roll (le nombre de barres = le nombre de coups).\n"
+            "• Cadre en pointillés : ce qui joue en plus de ce qui est écrit. Bleu = une variation, violet = un fill, orange = les pads de jeu (Densité, Rolls). La note écrite s'efface dessous.\n"
+            "• Note pâle barrée de pointillés : un coup écrit que la variation, le fill ou un pad retire.\n"
+            "• Petite moustache en haut : l'écart de vélocité (le coup varie à chaque tour).\n"
+            "• Case encadrée plus clair : celle sous la souris. Cases un peu plus claires : le début de chaque temps. Cases foncées en bout de ligne : au-delà de la longueur de la piste (polymétrie).\n"
+            "L'export MIDI est dans le menu Export.",
             "Courbes : des CC (ou le pitch d'une piste) qui suivent le groove. Cible, paramètre, forme ; le crayon dessine. "
             "Elles bougent avec les gestes, les variations et le curseur Vie ; Varier les change à partir d'Amount 4.",
             "Jeu : Vie règle d'un geste à quel point la batterie bouge (0 = figée, 50 = normal, 100 = très vivante). "
@@ -5389,7 +5374,7 @@ Contenu::Contenu (PluginProcessor& p)
         static const char* noms[] = { "Jeu", "Structure", "Interactions", "Courbes", "Mémoires", "Avancé" };
         static const char* aides[] = { "Jouer à la main : quatre pads au choix (Forme, Énergie, Rolls, Densité, Groove, Son, Clave).",
                                        "Les phrases et l'arc : séquence, longueur, formes, arc et fills dessinés au crayon, drop.",
-                                       "Les rangs (qui mène), avec qui chaque rôle joue dans le live, et ce qu'il fait en fin de phrase.",
+                                       "Avec qui chaque rôle joue dans le live (suit, évite, répond…), et ce qu'il fait en fin de phrase.",
                                        "Les courbes CC (modulations) qui jouent avec le groove.",
                                        "Les mémoires (16 cases par banque) et la bascule.",
                                        "Vie, évolution, ornements, fills, variations, swing, humain, groove, clave." };
@@ -5412,7 +5397,7 @@ Contenu::Contenu (PluginProcessor& p)
         static const char* a[] = { "En live : les quatre pads et les mémoires, d'un coup d'oeil.",
                                    "Jouer à la main : quatre pads au choix (Forme, Énergie, Rolls, Densité, Groove, Son, Clave).",
                                    "Les phrases et l'arc : séquence, longueur, formes, arc et fills dessinés au crayon, drop.",
-                                   "Les rangs (qui mène), avec qui chaque rôle joue dans le live, et ce qu'il fait en fin de phrase.",
+                                   "Avec qui chaque rôle joue dans le live (suit, évite, répond…), et ce qu'il fait en fin de phrase.",
                                    "Les courbes CC (modulations) qui jouent avec le groove.",
                                    "Les mémoires (16 cases par banque), la bascule et les 8 dernières idées.",
                                    "Vie, évolution, ornements, fills, variations, swing, humain, groove, clave." };
