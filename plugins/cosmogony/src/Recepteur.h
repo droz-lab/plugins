@@ -12,11 +12,11 @@ class Recepteur final : private juce::Thread
 {
 public:
     /** Appelee sur le fil du recepteur pour chaque message lisible. */
-    using Traitement = std::function<void (droz::osc::Lecteur&)>;
-    /** Appelee ~15 fois par seconde quand une tablette s'est fait connaitre : remplit les messages de retour. */
-    using Retour = std::function<void (juce::DatagramSocket&, const juce::String& ip, int port)>;
+    using Traitement = std::function<void (droz::osc::Lecteur&, const juce::String& ip)>;
+    /** Appelee ~30 fois par seconde : envoie les retours aux tablettes connues (Tablette.h). */
+    using Retour = std::function<void (juce::DatagramSocket&, int port)>;
 
-    /** Appelee ~15 fois par seconde, tablette ou pas : messages vers la machine locale (script Bitwig du tempo). */
+    /** Appelee ~30 fois par seconde, tablette ou pas : messages vers la machine locale (script Bitwig du tempo). */
     using Local = std::function<void (juce::DatagramSocket&)>;
 
     Recepteur (Traitement t, Retour r, Local lo = {})
@@ -59,32 +59,29 @@ private:
     void run() override
     {
         char tampon[droz::osc::tailleMax];
-        juce::String ipTablette;
         uint32_t dernierRetour = 0;
         while (! threadShouldExit() && socket != nullptr)
         {
             const uint32_t maintenant = juce::Time::getMillisecondCounter();
-            if (maintenant - dernierRetour >= 66)
+            if (maintenant - dernierRetour >= 33)
             {
                 dernierRetour = maintenant;
-                if (ipTablette.isNotEmpty())
-                    retour (*socket, ipTablette, portRetour);
+                retour (*socket, portRetour);
                 if (local)
                     local (*socket);
             }
-            if (socket->waitUntilReady (true, 30) <= 0)
+            if (socket->waitUntilReady (true, 15) <= 0)
                 continue;
             juce::String ip;
             int portSource = 0;
             const int n = socket->read (tampon, (int) sizeof (tampon), false, ip, portSource);
             if (n <= 0)
                 continue;
-            ipTablette = ip; // la derniere machine qui a parle recoit les retours
             droz::osc::Lecteur l (tampon, n);
             if (! l.valide())
                 continue; // paquet malforme ou bundle : ignore
             ++nbRecus;
-            traitement (l);
+            traitement (l, ip);
         }
     }
 

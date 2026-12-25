@@ -9,6 +9,7 @@ chargee dedans, pilotee par les courbes de Biocycles.
 
 ## Etat
 
+- 25/12, 0.16.0 (Zomban) : pilotable depuis TouchOSC par Cosmogony 0.11 (`droz/telecommande.h`). Mêmes sources que Biocycles ; les deux partagent les places bio1 à bio8 de la tablette.
 - v0.9.1 (2026-12-11) : premiere version. Aucune source propre : `plugin.cmake` compile `plugins/courbes/src` avec
   `BIOCYCLES_FX=1` (voir `Variante.h`). Entree audio, sortie de la chaine a la place du son d'origine, son tel quel sans
   chaine. Meme numero de version que Biocycles pour dire qu'ils vont ensemble.

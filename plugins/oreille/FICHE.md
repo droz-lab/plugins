@@ -40,6 +40,8 @@ L'interface montre : niveau, attaques qui défilent, placement (en avance, en re
 notes du chroma, brillance, état de la liaison avec Cosmogony. En haut à droite : « ? » (à quoi sert Oreille et comment
 la régler, aussi touche ?) et engrenage (taille de la fenêtre). Un « i » explique le visuel.
 
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+
 ## Cas limites
 
 - Silence en entrée, puis reprise du son : énergie à 0, note et attaques suspendues ; le chroma garde son cumul et

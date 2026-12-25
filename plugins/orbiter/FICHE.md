@@ -304,6 +304,8 @@ d'eau, ornements en cyan), pads XY Énergie / Vie et Registre / Clave, grille de
 Mémoires (règle commune, `GrilleMemoires`) : case vide, clic = ranger ; case pleine, clic = rappeler à la quantif (elle
 clignote en attendant) ; Maj + clic = écraser ; Alt + clic = vider ; clic droit = menu.
 
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+
 ## Cas limites
 
 - Pas de clave (aucun Drum Sequencer ni Cosmogony qui la publie, ou DS arrêté depuis plus de 2 s) : la partie

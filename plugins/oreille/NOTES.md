@@ -8,6 +8,7 @@ Ecoute un musicien du live (energie, attaques, placement, note, couleur harmoniq
 
 ## Etat
 
+- 25/12, 0.4.0 (Zomban) : pilotable depuis TouchOSC par Cosmogony 0.11 (`droz/telecommande.h`). Le plugin a maintenant un Mappeur (réglages lus et changés par Cosmogony, identité gardée dans l'état : `instance_mappage`). Analyse et son inchangés.
 - v0.2.0 (21/12) : 0.1 + 0.2 d'un coup (go Zomban « Tout ok puis 0.1 et 0.2 direct »). Analyse complete (energie, attaques, placement, note YIN, chroma 8 s, brillance, jeu deduit), visualiseur, publication dans la zone Boson « ecoute » (DrozBosonEcoute1, 20 fois/s) et inscription Boson v2 en role Musicien. Les propositions et le mix subtil sont dans Cosmogony.
 
 - v0.3.0 (24/12) : « ? », engrenage et « i » communs à la série du live (PR commune #343). Analyse et son inchangés.

@@ -3,7 +3,7 @@
   "cible": "DrozOreille",
   "code": "Dro7",
   "type": "effet",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "auteur": "zomban",
   "description": "Ecoute un musicien du live (energie, attaques, placement, note, couleur harmonique) et le dit a Cosmogony, qui propose des changements a valider. Le son passe tel quel."
 }

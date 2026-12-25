@@ -156,3 +156,5 @@ Relecture par un second agent (24/12) : corrigé la bibliothèque qui se referma
 
 - 25/12 (Zomban) : grille rangée par rôles (de nouveau), groupe du son sous le nom ; une seule fenêtre en bas par défaut, onglet Live (page 6, premier onglet : pageDeOnglet/ongletDePage traduisent onglet <-> page), droite repliée ; hauteur du bas réglable (PoigneeBas, hauteur_bas_ui). Relecture par un second agent : titre du bas hors tableau avec Live (corrigé), pads de Live pas animés (corrigé), choix Jeu/Mémoires écrasé quand l'autre fenêtre est sur Live (corrigé : Live laisse la place).
 - 25/12 04h : colonne des rôles plus étroite (largeurNoms 286, xNom 58), poignée pour glisser une piste sur un rôle (Grille::poignee, pisteRole, roleSousY), titre du bas caché quand replié. Relecture second agent : rien de bloquant ; limites gardées : pas de dépôt sur un rôle absent de la grille, Échap n'annule pas le glisser.
+
+- 0.29 (25/12, Zomban) : pilotable depuis TouchOSC par Cosmogony 0.11 (droz/telecommande.h). Les notes de commande et la tablette passent par la meme fonction, `commanderNote`. Etiquettes 0 a 11 = noms des pistes. Annuler le drop ne fait rien pendant l'impact.

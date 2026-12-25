@@ -5,6 +5,7 @@
 #include <droz/boson.h>
 #include <droz/boson2.h>
 #include <droz/ecoute.h>
+#include <droz/mappeur.h>
 
 #include "Analyse.h"
 
@@ -69,6 +70,7 @@ private:
     std::unique_ptr<droz::boson::v2::Live> live2;
     std::unique_ptr<droz::boson::ecoute::Zone> zoneEcoute;
     uint64_t instance = 0;
+    std::shared_ptr<std::atomic<bool>> vivant = std::make_shared<std::atomic<bool>> (true); // pour les appels differes
     int compteurPresence = 0, compteurPublication = 0;
     uint32_t numero = 0;
     bool aPublie = false;
@@ -76,6 +78,7 @@ private:
     std::array<char, droz::boson::v2::tailleNom> nomPiste {};
     juce::SpinLock verrouVue;
     droz::boson::ecoute::Mesures vue {};
+    droz::boson::Mappeur mappeur { *this, droz::boson::Source::oreille, "Oreille" }; // looper de Cosmogony, TouchOSC
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

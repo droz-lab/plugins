@@ -195,6 +195,11 @@ i = 0|1) ou /cosmo/piste/N/coupe i (N = ligne du panneau Pistes),
 Retours vers la tablette (port 9101) : /cosmo/etat/energie, drop, snapshot, arme, geste, tonique, mode, bus/N, verrou/N, pleins,
 partie, partie/nom.
 
+0.11 : TouchOSC pilote tous les VST de la serie du live par ce meme port (fichier et mode d'emploi : `touchosc/`). Chaque
+plugin publie ses reglages dans la zone partagee droz/telecommande.h ; `src/Tablette.h` (protocole complet en tete) les
+traduit en adresses /droz/<place>/<reglage>. Places : ds1-2, dm1-2, orb1-12, bio1-8 (Biocycles et FX), ore1-6, cosmo ;
+gardees dans le projet. Jusqu'a 4 tablettes, chacune ne recoit que la page qu'elle montre. Les adresses /cosmo/... restent.
+
 Launchpad Mini : mis de cote (Zomban, 12/12, pas de Launchpad) ; le code de la page master reste, sans bouton, et un
 ancien etat ou il etait allume est ignore. Tout se fait a la souris et par TouchOSC.
 

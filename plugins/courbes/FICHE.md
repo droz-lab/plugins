@@ -76,6 +76,8 @@ Son énergie ouvre ou referme les courbes à la place de celle de Cosmogony (mê
 leur seed avec la nouvelle partie. La case devient « Orbiter lié » quand le lien est fait ; le voyant le dit aussi.
 Orbiter cache alors ses propres courbes.
 
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet pour Courbes ; la chaîne hébergée traite ses notes comme d'habitude.

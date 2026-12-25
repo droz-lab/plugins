@@ -40,6 +40,8 @@ Les mêmes réglages que Biocycles, avec les mêmes identifiants (un ensemble ou
 | `o1_couplage` | Couplage | 0 à 100 % | 50 % | à quel point elle obéit à son rôle |
 | `evol_mesures` | Evolution : tous les | 1/4 à 32 mesures | 1 mesure | la durée d'une génération quand le rythme est « toutes les N mesures » |
 
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+
 ## Cas limites
 
 - Silence en entrée, puis reprise du son : sans chaîne, silence puis le son tel quel ; avec chaîne, ce que font les effets (queues de délai et de réverbe gardées).
