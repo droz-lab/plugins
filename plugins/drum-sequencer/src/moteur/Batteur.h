@@ -41,6 +41,13 @@ inline Voix voixDu (const Kit& kit) noexcept
         for (int v = 8; v < nbPistes && V.nToms < 6; ++v)
             if (sonEst (kit, v, t))
                 V.toms[V.nToms++] = v;
+    // 0.35 : sans tom ni conga, le fill descend sur les peaux du kit (ka aigu, log, doum grave), comme un percussionniste
+    static constexpr const char* ordrePeaux[] = { "ka", "log", "doum" };
+    if (V.nToms == 0)
+        for (const char* t : ordrePeaux)
+            for (int v = 8; v < nbPistes && V.nToms < 6; ++v)
+                if (sonEst (kit, v, t))
+                    V.toms[V.nToms++] = v;
     for (int v = 8; v < nbPistes; ++v)
     {
         if (sonEst (kit, v, "clap"))
