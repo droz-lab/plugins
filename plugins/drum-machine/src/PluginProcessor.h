@@ -73,7 +73,7 @@ public:
     /** Le meme, deja lu et pese (ddm::Chargeur) : immediat. */
     bool chargerEchantillon (int piste, const ddm::SamplePret& s);
     /** Pour essayer un son puis rendre la piste comme elle etait. */
-    struct Avant { ddm::Modele kit; int piste = -1; ddm::Macros macros {}; };
+    struct Avant { ddm::Modele kit; int piste = -1; /* la seule rendue */ ddm::Macros macros {}; };
     Avant garder (int piste) const { return { modele(), piste, macros (piste) }; }
     void rendre (const Avant& a);
     /** Les derniers sons essayes : temporaire, jamais dans le projet. */

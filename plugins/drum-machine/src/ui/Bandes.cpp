@@ -148,10 +148,11 @@ void BandeFil::tic()
     {
         vue = v;
         const auto o = ordre();
-        if (c.p.fil.ici() <= 0)
-            defile = 0;
-        else if (const int r = (int) (std::find (o.begin(), o.end(), c.p.fil.ici()) - o.begin()) / colonnes; r < defile || r > defile + 1) // le son du moment reste en vue
-            defile = std::max (0, r - (r > defile ? 1 : 0));
+        const auto cle = c.p.fil.ici() >= 0 ? c.p.fil.tous()[(size_t) c.p.fil.ici()].cle : juce::String();
+        if (cle != cleVue && cle.isNotEmpty()) // un autre son : l'amener en vue
+            if (const int r = (int) (std::find (o.begin(), o.end(), c.p.fil.ici()) - o.begin()) / colonnes; r < defile || r > defile + 1)
+                defile = std::max (0, r - (r > defile ? 1 : 0));
+        cleVue = cle;
         defile = std::min (defile, std::max (0, ((int) o.size() + colonnes - 1) / colonnes - 2));
         repaint();
     }

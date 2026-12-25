@@ -13,6 +13,10 @@ PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), dossiers (*this),
         if (attente.p.ech != s)
             return;
         const auto a = std::exchange (attente, {});
+        if (a.revision != c.p.revision.load()) // le kit a change entre-temps (annuler, autre kit, varier) : trop tard
+            return;
+        if (a.laCase >= 0 && q.audio != nullptr)
+            return deposer (a.laCase, a.p);
         if (c.p.chargerEchantillon (a.piste, q))
             entendu (a.piste, a.p, a.depuisFil);
         else
@@ -400,7 +404,7 @@ void PageBiblio::poserSur (int piste, const Passage& p, bool depuisFil)
         const auto pret = chargeur.trouver (p.ech->chemin);
         if (pret == nullptr)
         {
-            attente = { piste, p, depuisFil };
+            attente = { piste, p, depuisFil, -1, c.p.revision.load() };
             return chargeur.vouloir (p.ech);
         }
         if (! c.p.chargerEchantillon (piste, *pret))
@@ -429,6 +433,12 @@ void PageBiblio::deposer (int laCase, const Passage& p)
 {
     if (p.vide() || laCase < 0 || laCase >= nbPistes)
         return;
+    if (p.ech != nullptr && chargeur.trouver (p.ech->chemin) == nullptr) // lu d'abord : rien ne bouge s'il est illisible
+    {
+        attente = { -1, p, false, laCase, c.p.revision.load() };
+        chargeur.oublier();
+        return chargeur.vouloir (p.ech);
+    }
     int piste = c.p.modele().cases()[(size_t) laCase];
     if (piste < 0)
     {
@@ -495,7 +505,12 @@ void PageBiblio::aimer (const Passage& p)
     if (p.preset.id.empty())
         return c.aimer (p.cle, p.nom); // tic refait la liste
     const bool oui = ! estFavori (p);
-    droz::biblio::noter (p.preset.id, oui ? 1 : 0);
+    if (! oui)
+        for (const auto& q : presets)
+            if (q.id == p.preset.id)
+                etoilesAvant[q.id] = q.etoiles;
+    const auto ancienne = etoilesAvant.find (p.preset.id);
+    droz::biblio::noter (p.preset.id, ! oui ? 0 : ancienne != etoilesAvant.end() ? std::max (1, ancienne->second) : 1);
     c.dire (fr (oui ? "Ajouté aux favoris : " : "Retiré des favoris : ") + p.nom);
     relirePresets();
     bandeFil.repaint();
@@ -512,8 +527,14 @@ bool PageBiblio::touche (const juce::KeyPress& k)
     {
         const int i = f.ici() < 0 ? 0 : f.ici() + sens;
         if (i >= 0 && i < (int) f.tous().size())
-            poserSur (c.piste, Passage (f.tous()[(size_t) i]), true);
+        {
+            const Passage q = f.tous()[(size_t) i];
+            f.aller (i); // meme si le fichier manque : on peut le depasser
+            poserSur (c.piste, q, true);
+        }
     }
+    else if (const auto* q = f.ici() >= 0 ? &f.tous()[(size_t) f.ici()] : nullptr; lettre == 'f' && q != nullptr && ! q->preset.id.empty() && c.cleDuSon (c.piste).isEmpty() && c.m.nom (c.piste) == q->nom)
+        aimer (Passage (*q));
     else if (lettre == 'f')
         c.aimer (c.cleDuSon (c.piste), c.m.nom (c.piste));
     else if (lettre == 'e' && f.ici() >= 0)
@@ -546,6 +567,8 @@ void PageBiblio::rafraichir()
 void PageBiblio::tic()
 {
     chargeur.livrer();
+    if (carte.isVisible())
+        carte.tic();
     if (const auto v = c.p.dossiers->version.load(); v != versionVue)
         filtrer();
     else if (c.p.dossiers->enCours.load())

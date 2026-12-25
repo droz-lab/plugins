@@ -23,13 +23,19 @@ public:
     /** Deja pret ? Fil des messages. nullptr sinon. */
     std::shared_ptr<const SamplePret> trouver (const juce::String& chemin)
     {
+        std::shared_ptr<const SamplePret> r;
+        {
+            const juce::ScopedLock l (verrou);
+            const auto i = std::find_if (gardes.begin(), gardes.end(), [&chemin] (const auto& q) { return q->chemin == chemin; });
+            if (i == gardes.end())
+                return nullptr;
+            r = *i;
+            gardes.splice (gardes.begin(), gardes, i);
+        }
+        if (r->ajour()) // le disque, hors du verrou
+            return r;
         const juce::ScopedLock l (verrou);
-        for (auto i = gardes.begin(); i != gardes.end(); ++i)
-            if ((*i)->chemin == chemin)
-            {
-                gardes.splice (gardes.begin(), gardes, i);
-                return gardes.front();
-            }
+        gardes.remove (r);
         return nullptr;
     }
     /** Le lire des que possible. Remplace la demande d'avant. */

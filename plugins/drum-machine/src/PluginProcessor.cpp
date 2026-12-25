@@ -351,7 +351,15 @@ void PluginProcessor::rendre (const Avant& a)
 {
     if (a.piste < 0 || a.piste >= nbPistes)
         return;
-    modifier ([&a] (Modele& k) { k = a.kit; });
+    // Cette piste seule : une note de commande a pu varier le reste pendant le geste
+    modifier ([&a] (Modele& k) {
+        k.r.pistes[(size_t) a.piste] = a.kit.r.pistes[(size_t) a.piste];
+        k.extra[(size_t) a.piste] = a.kit.extra[(size_t) a.piste];
+        for (size_t i = 0; i < nbPistes; ++i) // ses fantomes l'avaient peut-etre quittee
+            if (a.kit.r.pistes[i].varianteDe == a.piste && k.r.pistes[i].machine == a.kit.r.pistes[i].machine)
+                k.r.pistes[i].varianteDe = (int8_t) a.piste;
+        k.relierVariantes();
+    });
     poserMacros (a.piste, a.macros);
 }
 

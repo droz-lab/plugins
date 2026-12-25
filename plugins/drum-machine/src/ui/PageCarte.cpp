@@ -100,11 +100,15 @@ const PageBiblio::Carte::Point* PageBiblio::Carte::duMoment() const
 }
 
 //==============================================================================
-void PageBiblio::Carte::cadrer()
+void PageBiblio::Carte::voir (float unZoom, juce::Point<float> unCentre)
 {
-    zoom = juce::jlimit (1.0f, zoomMax, zoom);
-    const float demi = 0.5f / zoom;
-    centre = { juce::jlimit (demi, 1.0f - demi, centre.x), juce::jlimit (demi, 1.0f - demi, centre.y) };
+    unZoom = juce::jlimit (1.0f, zoomMax, unZoom);
+    const float demi = 0.5f / unZoom;
+    unCentre = { juce::jlimit (demi, 1.0f - demi, unCentre.x), juce::jlimit (demi, 1.0f - demi, unCentre.y) };
+    if (juce::exactlyEqual (unZoom, zoom) && unCentre == centre)
+        return;
+    zoom = unZoom;
+    centre = unCentre;
     fond = {};
     repaint();
 }
@@ -114,9 +118,8 @@ void PageBiblio::Carte::zoomerSur (float facteur, juce::Point<float> ou)
     const auto z = zone();
     const juce::Point<float> d ((ou.x - z.getCentreX()) / z.getWidth(), (z.getCentreY() - ou.y) / z.getHeight());
     const auto fixe = centre + d / zoom; // ce qui est sous la souris y reste
-    zoom = juce::jlimit (1.0f, zoomMax, zoom * facteur);
-    centre = fixe - d / zoom;
-    cadrer();
+    const float z2 = juce::jlimit (1.0f, zoomMax, zoom * facteur);
+    voir (z2, fixe - d / z2);
 }
 
 void PageBiblio::Carte::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
@@ -134,13 +137,26 @@ void PageBiblio::Carte::survoler (const Point* p)
     survol = q;
     salir (p);
     if (p != nullptr && p->ech != nullptr && geste == Geste::aucun)
-        b.chargeur.prevoir (p->ech->shared_from_this()); // lu d'avance : le clic repond tout de suite
+        survolDepuis = juce::Time::getMillisecondCounter();
+    else
+        survolDepuis = 0;
+}
+
+void PageBiblio::Carte::tic()
+{
+    // On s'attarde sur un sample : il se lit d'avance, le clic repond tout de suite. Pas ceux qu'on ne fait que traverser.
+    if (survolDepuis == 0 || juce::Time::getMillisecondCounter() - survolDepuis < 100)
+        return;
+    survolDepuis = 0;
+    if (const auto* p = trouver (survol); p != nullptr && p->ech != nullptr)
+        b.chargeur.prevoir (p->ech->shared_from_this());
 }
 
 void PageBiblio::Carte::mouseDown (const juce::MouseEvent& e)
 {
-    pose = nullptr;
+    pose = {};
     arret = {};
+    survolDepuis = 0;
     dehors = false;
     geste = e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu() && sous (e.position) != nullptr ? Geste::promenade : Geste::deplacement;
     centreDepart = centre;
@@ -158,8 +174,7 @@ void PageBiblio::Carte::mouseDrag (const juce::MouseEvent& e)
         if (zoom <= 1.0f)
             return;
         const auto z = zone();
-        centre = { centreDepart.x - (float) e.getDistanceFromDragStartX() / (zoom * z.getWidth()), centreDepart.y + (float) e.getDistanceFromDragStartY() / (zoom * z.getHeight()) };
-        return cadrer();
+        return voir (zoom, { centreDepart.x - (float) e.getDistanceFromDragStartX() / (zoom * z.getWidth()), centreDepart.y + (float) e.getDistanceFromDragStartY() / (zoom * z.getHeight()) });
     }
     if (geste != Geste::promenade)
         return;
@@ -172,8 +187,8 @@ void PageBiblio::Carte::mouseDrag (const juce::MouseEvent& e)
     if (! dehors)
     {
         // Le chemin vers la sortie passe sur d'autres points : on emporte celui sur lequel la main s'etait arretee
-        if (const auto* p = trouver (pose); p != nullptr && juce::Time::getMillisecondCounter() - poseDepuis >= arretMs)
-            arret = p->passage();
+        if (! pose.vide() && juce::Time::getMillisecondCounter() - poseDepuis >= arretMs)
+            arret = pose;
         dehors = ! arret.vide();
         survoler (nullptr);
     }
@@ -184,7 +199,10 @@ void PageBiblio::Carte::mouseDrag (const juce::MouseEvent& e)
 void PageBiblio::Carte::mouseUp (const juce::MouseEvent& e)
 {
     if (std::exchange (geste, Geste::aucun) == Geste::promenade && std::exchange (dehors, false))
-        b.porter (arret, e, true, &avant);
+    {
+        if (! b.porter (arret, e, true, &avant)) // lache a cote : la piste garde le son qu'on tenait, pas ceux traverses en sortant
+            b.poserSur (avant.piste, arret);
+    }
     avant = {};
 }
 
@@ -192,16 +210,19 @@ void PageBiblio::Carte::poser (juce::Point<float> q)
 {
     const auto* s = sous (q);
     survoler (s);
-    if (s == nullptr || s->qui() == pose)
+    if (s == nullptr)
+        return;
+    auto neuf = s->passage();
+    if (neuf.cle == pose.cle)
         return;
     const auto t = juce::Time::getMillisecondCounter();
-    if (pose == nullptr)
-        arret = s->passage();
-    else if (const auto* p = trouver (pose); p != nullptr && t - poseDepuis >= arretMs)
-        arret = p->passage();
-    pose = s->qui();
+    if (pose.vide())
+        arret = neuf;
+    else if (t - poseDepuis >= arretMs)
+        arret = pose;
+    pose = neuf;
     poseDepuis = t;
-    b.poserSur (b.c.piste, s->passage());
+    b.poserSur (b.c.piste, neuf);
 }
 
 //==============================================================================

@@ -418,6 +418,8 @@ SamplePret preparerSample (const SampleChoisi& s)
     SamplePret r;
     r.chemin = s.fichier.getFullPathName();
     r.nom = s.nom;
+    r.taille = s.fichier.getSize();
+    r.date = s.fichier.getLastModificationTime().toMilliseconds();
     // Un fantome suit une autre piste : un sample, non
     const auto machine = s.famille == Machine::kickFantome ? Machine::kick : s.famille == Machine::snareFantome ? Machine::snare : s.famille;
     float mieux = 1.0e9f;

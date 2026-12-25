@@ -95,6 +95,7 @@ private:
         void mouseMagnify (const juce::MouseEvent& e, float f) override { zoomerSur (f, e.position); }
         /** Refait les points d'apres les filtres et les dossiers visibles. */
         void refaire();
+        void tic();
         void zoomer (float facteur, juce::Point<float> ou) { zoomerSur (facteur, { ou.x * (float) getWidth(), ou.y * (float) getHeight() }); }
 
     private:
@@ -119,7 +120,7 @@ private:
         void survoler (const Point* p);
         juce::Rectangle<float> cadreNom (const Point& p) const;
         void zoomerSur (float facteur, juce::Point<float> ou);
-        void cadrer();
+        void voir (float unZoom, juce::Point<float> unCentre);
         void poser (juce::Point<float>);
         void dessinerFond (float echelle);
         PageBiblio& b;
@@ -135,8 +136,8 @@ private:
         juce::TextButton plus { "+" }, moins { "-" }, tout { "Tout" };
         // La promenade en cours
         enum class Geste { aucun, promenade, deplacement } geste = Geste::aucun;
-        const void* pose = nullptr;    // le dernier pose pendant ce geste
-        juce::uint32 poseDepuis = 0;
+        Passage pose;                  // le dernier pose pendant ce geste
+        juce::uint32 poseDepuis = 0, survolDepuis = 0; // survolDepuis : 0 = rien a lire d'avance
         Passage arret;                 // le dernier son sur lequel la main s'est arretee : c'est lui qu'on emporte
         bool dehors = false;           // la main est sortie avec un son
         PluginProcessor::Avant avant;  // la piste avant la promenade : elle le retrouve si le son part sur une autre
@@ -197,7 +198,8 @@ private:
     juce::String porte; // le nom du son tenu
     juce::Point<int> ouPorte;
     Chargeur chargeur;
-    struct Attente { int piste = -1; Passage p; bool depuisFil = false; } attente; // le sample en cours de lecture
+    struct Attente { int piste = -1; Passage p; bool depuisFil = false; int laCase = -1; uint32_t revision = 0; } attente; // le sample en cours de lecture
+    std::map<std::string, int> etoilesAvant; // un favori retire puis remis retrouve sa note de la bibliotheque commune
     uint32_t filVu = 0;
     bool choisi (const Item&) const;
     void enregistrer();

@@ -64,5 +64,6 @@ private:
     int survol = -1, defile = 0; // defile : colonnes passees
     float reste = 0.0f;
     uint32_t vue = 0;
+    juce::String cleVue; // le son du moment deja amene en vue
 };
 } // namespace ddm::ui

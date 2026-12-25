@@ -570,6 +570,41 @@ void testPromenade()
         { juce::Graphics g (im); b.repeindreCarte (g); }
         b.zoomer (0.0f, { 0.5f, 0.5f });
 
+        // Lache a cote : la piste garde le son tenu, pas ceux traverses en sortant
+        depart = lieu ("s-plomb");
+        carte->mouseDown (ev (depart, gauche));
+        for (int i = 1; i <= 20; ++i)
+            carte->mouseDrag (ev (depart + juce::Point<float> (0.0f, (z.getBottom() - depart.y) * (float) i / 20.0f), gauche));
+        const juce::Point<float> acote (depart.x, (float) carte->getHeight() + 20.0f);
+        carte->mouseDrag (ev (acote, gauche));
+        carte->mouseUp (ev (acote, 0));
+        attendreSample (*e);
+        verifier (p.modele().extra[2].son == "s-plomb", "carte : lache a cote des pistes, le son tenu reste (" + p.modele().extra[2].son + ")");
+
+        // Un sample encore en lecture n'ecrase pas ce qui arrive entre-temps
+        b.poserSur (2, Passage::de (l->v[11].s));
+        p.chargerKit (usine::kits()[2]);
+        attendreSample (*e);
+        verifier (p.modele().extra[2].sample.isEmpty() && p.modele().kit == usine::kits()[2].id, "promenade : un autre kit charge pendant la lecture l'emporte");
+        // Reexporte sous le meme nom : la nouvelle version joue. Disparu : rien ne change, meme sur une case vide.
+        b.poserSur (2, Passage::de (l->v[1].s));
+        attendreSample (*e);
+        const int avantTaille = p.modele().extra[2].audio->audio.getNumSamples();
+        ecrireWav (juce::File (l->v[1].s->chemin), juce::AudioBuffer<float> (rendreUnCoup()), 44100.0);
+        b.poserSur (2, Passage::de (l->v[1].s));
+        attendreSample (*e);
+        verifier (p.modele().extra[2].audio->audio.getNumSamples() != avantTaille, "promenade : un fichier reexporte se relit");
+        p.retirerPiste (15);
+        const int nbAvant = p.modele().nbActives();
+        juce::File (l->v[12].s->chemin).deleteFile();
+        const auto trous = p.modele().cases();
+        b.deposer ((int) (std::find (trous.begin(), trous.end(), -1) - trous.begin()), Passage::de (l->v[12].s));
+        attendreSample (*e);
+        verifier (p.modele().nbActives() == nbAvant, "bibliotheque : un fichier disparu n'ajoute pas de piste");
+        p.chargerKit (usine::kits()[0]);
+        p.chargerSon (4, *usine::trouverSon ("h-aes"));
+        e->battre();
+
         // Une case vide ajoute une piste, a cette place
         p.retirerPiste (cases[13]);
         auto avantAjout = p.modele().cases();

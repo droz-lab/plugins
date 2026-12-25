@@ -38,6 +38,8 @@ struct SamplePret
     const usine::Son* proche = nullptr; // la synthese qui attend derriere
     usine::Pesee pesee;
     juce::String chemin, nom;
+    juce::int64 taille = 0, date = 0; // du fichier lu : reexporte sous le meme nom, il se relit
+    bool ajour() const { const juce::File f (chemin); return f.getSize() == taille && f.getLastModificationTime().toMilliseconds() == date; }
 };
 /** La partie longue (disque, mesure), sans toucher au kit : tout fil sauf l'audio. */
 SamplePret preparerSample (const SampleChoisi& s);
