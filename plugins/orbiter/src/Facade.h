@@ -86,10 +86,15 @@ private:
     };
     PluginProcessor& processor;
     int source = 0, jeu = -1, page = 0, choisie = -1, survol = -1, role = -1;
+    // 0.20 Bibliotheque facon DS : role montre (celui de la piste a l'ouverture), style (-1 = tous), intensite (0 = toutes)
+    int roleMontre = -1, style = -1, intensite = 0;
     std::vector<Phrase> phrases;
-    juce::TextButton droz, mes, autres, garderB, fermerB;
-    juce::ComboBox jeux;
+    juce::TextButton droz, mes, autres, garderB, fermerB, preEcoute, poserB;
+    juce::ComboBox jeux, roles, styles, intensites;
+    juce::TextEditor cherche;
+    void remplirJeux();
     void remplir();
+    void choisir (int k);
     void timerCallback() override;
     juce::Rectangle<float> carte (int k) const;
     int carteA (juce::Point<float>) const;

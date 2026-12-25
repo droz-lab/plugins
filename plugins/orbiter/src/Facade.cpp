@@ -599,28 +599,55 @@ void LigneInteraction::resized()
     }
 }
 
-//============================================================================== 0.14 ChoixIdees
+//============================================================================== 0.14 ChoixIdees (0.20 : bibliotheque facon DS)
 ChoixIdees::ChoixIdees (PluginProcessor& p) : processor (p)
 {
     setWantsKeyboardFocus (true);
     droz.setButtonText (fr ("Idées Droz"));
-    droz.setTooltip (fr ("Des idées du générateur pour ce rôle : chaque carte est un aperçu, un clic la pose."));
+    droz.setTooltip (fr ("Les presets d'usine : des idées du générateur pour chaque rôle, style et intensité. Chaque carte est un aperçu."));
     droz.onClick = [this] { source = 0; page = 0; remplir(); };
     mes.setButtonText (fr ("Mes phrases"));
-    mes.setTooltip (fr ("Les phrases de la bibliothèque commune (Motifs › Phrase) : ce que tu as gardé, rangé ou capturé."));
+    mes.setTooltip (fr ("Les phrases de la bibliothèque commune (Motifs › Phrase) : ce que tu as gardé, rangé ou capturé. Les filtres Rôle, Style et Intensité lisent leurs étiquettes."));
     mes.onClick = [this] { source = 1; page = 0; remplir(); };
     autres.setButtonText (fr ("Autres idées ↻"));
     autres.setTooltip (fr ("Douze nouvelles cartes."));
     autres.onClick = [this] { ++page; remplir(); };
     garderB.setButtonText (fr ("Garder"));
-    garderB.setTooltip (fr ("Ranger la phrase qui joue dans Mes phrases (bibliothèque commune)."));
+    garderB.setTooltip (fr ("Ranger la phrase qui joue dans Mes phrases (bibliothèque commune), avec ses étiquettes rôle, style, intensité et jeu."));
     garderB.onClick = [this] { garder(); };
     fermerB.setButtonText (fr ("×"));
     fermerB.setTooltip (fr ("Fermer (Échap, ou un clic en dehors). « Avant » ramène les idées d'avant."));
     fermerB.onClick = [this] { fermer(); };
+    preEcoute.setButtonText (fr ("Pré-écoute"));
+    preEcoute.setTooltip (fr ("Cochée : un clic sur une carte la pose et la fait jouer tout de suite. Décochée : un clic la choisit seulement ; double-clic ou « Poser » la pose."));
+    preEcoute.setClickingTogglesState (true);
+    preEcoute.onClick = [this] { processor.biblioPreecoute = preEcoute.getToggleState(); };
+    poserB.setButtonText (fr ("Poser"));
+    poserB.setTooltip (fr ("Poser la carte choisie (comme un double-clic)."));
+    poserB.onClick = [this] { if (choisie >= 0) { const int k = choisie; choisie = -1; poser (k); } };
+    roles.setTooltip (fr ("Le rôle des cartes. La bibliothèque s'ouvre sur le rôle de la piste ; poser la carte d'un autre rôle change le rôle de la piste."));
+    roles.addItem (fr ("Tous les rôles"), 1);
+    if (auto* ch = dynamic_cast<juce::AudioParameterChoice*> (processor.apvts.getParameter ("role")))
+        for (int k = 0; k < ch->choices.size(); ++k)
+            roles.addItem (ch->choices[k], k + 2);
+    roles.onChange = [this] { roleMontre = roles.getSelectedId() - 2; jeu = -1; page = 0; remplirJeux(); remplir(); };
+    styles.setTooltip (fr ("Le style des cartes (tous mélangés, ou un seul). Poser une carte règle le style de la piste."));
+    styles.addItem (fr ("Tous les styles"), 1);
+    for (int k = 1; k < gen::nbStyles; ++k)
+        styles.addItem (fr (gen::profilStyle ((gen::Style) k).nom), k + 1);
+    styles.onChange = [this] { style = styles.getSelectedId() > 1 ? styles.getSelectedId() - 1 : -1; page = 0; remplir(); };
+    intensites.setTooltip (fr ("L'intensité des cartes, de 1 (très léger) à 5 (plein). Poser une carte règle l'énergie fixe sur cette intensité."));
+    intensites.addItem (fr ("Toutes les intensités"), 1);
+    for (int k = 1; k <= 5; ++k)
+        intensites.addItem (fr ("Intensité ") + juce::String (k), k + 1);
+    intensites.onChange = [this] { intensite = intensites.getSelectedId() - 1; page = 0; remplir(); };
     jeux.setTooltip (fr ("Les idées d'un seul jeu, ou de tous les jeux du rôle."));
     jeux.onChange = [this] { jeu = jeux.getSelectedId() - 2; page = 0; remplir(); };
-    for (juce::Component* b : std::initializer_list<juce::Component*> { &droz, &mes, &autres, &garderB, &fermerB, &jeux })
+    cherche.setTextToShowWhenEmpty (fr ("Chercher…"), c::dim);
+    cherche.setTooltip (fr ("Chercher dans le nom et les étiquettes de Mes phrases."));
+    cherche.onTextChange = [this] { page = 0; remplir(); };
+    cherche.onEscapeKey = [this] { fermer(); };
+    for (juce::Component* b : std::initializer_list<juce::Component*> { &droz, &mes, &autres, &garderB, &fermerB, &preEcoute, &poserB, &roles, &styles, &intensites, &jeux, &cherche })
         addAndMakeVisible (*b);
     droz.setClickingTogglesState (false);
     mes.setClickingTogglesState (false);
@@ -628,8 +655,18 @@ ChoixIdees::ChoixIdees (PluginProcessor& p) : processor (p)
 
 juce::Rectangle<int> ChoixIdees::fenetre() const
 {
-    const int w = juce::jmin (getWidth() - 40, 880), h = juce::jmin (getHeight() - 40, 520);
+    const int w = juce::jmin (getWidth() - 40, 980), h = juce::jmin (getHeight() - 40, 580);
     return juce::Rectangle<int> (w, h).withCentre (getLocalBounds().getCentre());
+}
+
+void ChoixIdees::remplirJeux()
+{
+    jeux.clear (juce::dontSendNotification);
+    jeux.addItem (fr ("Tous les jeux"), 1);
+    const auto& noms = gen::jeux ((gen::Role) (roleMontre >= 0 ? roleMontre : juce::jmax (0, role)));
+    for (int k = 0; k < (int) noms.size(); ++k)
+        jeux.addItem (fr (noms[(size_t) k]), k + 2);
+    jeux.setSelectedId (jeu + 2, juce::dontSendNotification);
 }
 
 void ChoixIdees::ouvrir (int j)
@@ -638,12 +675,14 @@ void ChoixIdees::ouvrir (int j)
     page = 0;
     choisie = -1;
     role = valeur (processor.apvts, "role");
-    jeux.clear (juce::dontSendNotification);
-    jeux.addItem (fr ("Tous les jeux"), 1);
-    const auto& noms = gen::jeux ((gen::Role) role);
-    for (int k = 0; k < (int) noms.size(); ++k)
-        jeux.addItem (fr (noms[(size_t) k]), k + 2);
-    jeux.setSelectedId (jeu + 2, juce::dontSendNotification);
+    roleMontre = role; // Zomban 25/12 : la bibliotheque s'ouvre dans le role de la piste
+    roles.setSelectedId (roleMontre + 2, juce::dontSendNotification);
+    const int st = valeur (processor.apvts, "style");
+    style = st > 0 ? st : -1;
+    styles.setSelectedId (style > 0 ? style + 1 : 1, juce::dontSendNotification);
+    intensites.setSelectedId (intensite + 1, juce::dontSendNotification);
+    preEcoute.setToggleState (processor.biblioPreecoute.load(), juce::dontSendNotification);
+    remplirJeux();
     remplir();
     setVisible (true);
     toFront (true);
@@ -663,10 +702,11 @@ void ChoixIdees::remplir()
     droz.setToggleState (source == 0, juce::dontSendNotification);
     mes.setToggleState (source == 1, juce::dontSendNotification);
     jeux.setVisible (source == 0);
+    cherche.setVisible (source == 1);
     autres.setButtonText (source == 0 ? fr ("Autres idées ↻") : fr ("Page suivante ↻"));
     phrases.clear();
     if (source == 0)
-        processor.demanderCartes (jeu, page);
+        processor.demanderCartes (jeu, page, roleMontre, style, intensite);
     else
     {
         namespace bi = droz::biblio;
@@ -674,6 +714,13 @@ void ChoixIdees::remplir()
         f.type = bi::Type::motifs;
         f.sousCat = bi::sc::phrase;
         f.inclureATrier = true;
+        f.texte = cherche.getText().toStdString();
+        if (roleMontre >= 0 && roleMontre + 1 < roles.getNumItems())
+            f.etiquettes.push_back (std::string (bi::cle::role) + ":" + bi::pli (roles.getItemText (roleMontre + 1).toStdString()));
+        if (style > 0)
+            f.etiquettes.push_back (std::string (bi::cle::style) + ":" + bi::pli (gen::profilStyle ((gen::Style) style).nom));
+        if (intensite > 0)
+            f.etiquettes.push_back (std::string (bi::cle::energie) + ":" + std::to_string (intensite));
         for (const auto& p : bi::chercher (f))
         {
             bi::Phrase ph;
@@ -684,7 +731,7 @@ void ChoixIdees::remplir()
             x.nom = juce::String::fromUTF8 (p.nom.c_str());
             juce::StringArray et;
             for (const auto& e : p.etiquettes)
-                et.add (juce::String::fromUTF8 (e.c_str()));
+                et.add (juce::String::fromUTF8 (bi::afficherEtiquette (e).c_str()));
             x.detail = et.joinIntoString (fr (" · "));
             int bas = 127, haut = -127;
             for (const auto& n : ph.notes)
@@ -708,14 +755,23 @@ void ChoixIdees::remplir()
         if (page * PluginProcessor::nbCartes >= (int) phrases.size())
             page = 0;
     }
+    poserB.setEnabled (false);
     repaint();
 }
 
 void ChoixIdees::timerCallback()
 {
-    if (valeur (processor.apvts, "role") != role)
+    if (const int r = valeur (processor.apvts, "role"); r != role)
     {
-        fermer(); // un autre role : ses idees ne sont plus les memes
+        // le role de la piste a change ailleurs (tuiles, Cosmogony) : la bibliotheque le suit
+        role = r;
+        if (roleMontre >= 0)
+            roleMontre = r;
+        roles.setSelectedId (roleMontre + 2, juce::dontSendNotification);
+        jeu = -1;
+        page = 0;
+        remplirJeux();
+        remplir();
         return;
     }
     if (source == 0)
@@ -732,18 +788,31 @@ void ChoixIdees::resized()
     h.removeFromRight (8);
     autres.setBounds (h.removeFromRight (150));
     h.removeFromRight (8);
-    h.removeFromLeft (230); // titre
+    h.removeFromLeft (190); // titre
     droz.setBounds (h.removeFromLeft (110));
     h.removeFromLeft (4);
     mes.setBounds (h.removeFromLeft (120));
-    h.removeFromLeft (8);
-    jeux.setBounds (h.removeFromLeft (juce::jmin (200, h.getWidth())));
+    f.removeFromTop (8);
+    auto l = f.removeFromTop (m::row + 2);
+    poserB.setBounds (l.removeFromRight (80));
+    l.removeFromRight (6);
+    preEcoute.setBounds (l.removeFromRight (100));
+    l.removeFromRight (10);
+    const int w = juce::jmax (0, (l.getWidth() - 3 * 6) / 4);
+    roles.setBounds (l.removeFromLeft (w));
+    l.removeFromLeft (6);
+    styles.setBounds (l.removeFromLeft (w));
+    l.removeFromLeft (6);
+    intensites.setBounds (l.removeFromLeft (w));
+    l.removeFromLeft (6);
+    jeux.setBounds (l);
+    cherche.setBounds (l);
 }
 
 juce::Rectangle<float> ChoixIdees::carte (int k) const
 {
     auto f = fenetre().reduced (16).toFloat();
-    f.removeFromTop ((float) m::row + 4.0f + 12.0f);
+    f.removeFromTop ((float) m::row + 4.0f + 8.0f + (float) m::row + 2.0f + 12.0f);
     const float gap = 10.0f, w = (f.getWidth() - 3.0f * gap) / 4.0f, h = (f.getHeight() - 2.0f * gap) / 3.0f;
     return { f.getX() + (float) (k % 4) * (w + gap), f.getY() + (float) (k / 4) * (h + gap), w, h };
 }
@@ -764,12 +833,11 @@ void ChoixIdees::paint (juce::Graphics& g)
     g.fillRoundedRectangle (f, m::corner);
     g.setColour (c::line);
     g.drawRoundedRectangle (f.reduced (0.5f), m::corner, 1.0f);
-    const auto& noms = gen::jeux ((gen::Role) juce::jmax (0, role));
     {
-        auto t = f.reduced (16.0f).removeFromTop ((float) m::row + 4.0f).removeFromLeft (222.0f);
+        auto t = f.reduced (16.0f).removeFromTop ((float) m::row + 4.0f).removeFromLeft (182.0f);
         g.setColour (c::text);
         g.setFont (droz::ui::caps (11.0f));
-        g.drawText (fr ("CHOISIR UNE IDÉE · ") + droz::ui::upper (processor.apvts.getParameter ("role")->getCurrentValueAsText()), t, juce::Justification::centredLeft);
+        g.drawText (fr ("BIBLIOTHÈQUE"), t, juce::Justification::centredLeft);
     }
     for (int k = 0; k < PluginProcessor::nbCartes; ++k)
     {
@@ -777,6 +845,7 @@ void ChoixIdees::paint (juce::Graphics& g)
         juce::String nom, detail;
         PluginProcessor::Apercu a;
         bool pret = false;
+        int points = 0;
         if (source == 0)
         {
             PluginProcessor::Carte x;
@@ -784,8 +853,10 @@ void ChoixIdees::paint (juce::Graphics& g)
             {
                 pret = true;
                 a = x.apercu;
+                const auto& noms = gen::jeux ((gen::Role) x.role);
                 nom = x.jeu < (int) noms.size() ? fr (noms[(size_t) x.jeu]) : juce::String();
-                detail = fr ("idée ") + juce::String (page * PluginProcessor::nbCartes + k + 1);
+                detail = x.style > 0 ? fr (gen::profilStyle ((gen::Style) x.style).nom) : juce::String();
+                points = x.intensite;
             }
         }
         else
@@ -815,6 +886,17 @@ void ChoixIdees::paint (juce::Graphics& g)
         g.setColour (choix ? c::text : c::text.withAlpha (0.85f));
         g.setFont (droz::ui::body (12.5f));
         g.drawFittedText (nom, bas.removeFromTop (15.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+        if (points > 0)
+        {
+            // l'intensite : cinq points, allumes jusqu'a elle
+            auto zp = bas.removeFromRight (46.0f);
+            for (int n = 0; n < 5; ++n)
+            {
+                const auto pt = juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ zp.getX() + 4.0f + 9.0f * (float) n, zp.getCentreY() });
+                g.setColour (n < points ? c::accent : c::line);
+                g.fillEllipse (pt);
+            }
+        }
         g.setColour (c::dim);
         g.setFont (droz::ui::body (11.0f));
         g.drawFittedText (detail, bas.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
@@ -823,7 +905,7 @@ void ChoixIdees::paint (juce::Graphics& g)
     {
         g.setColour (c::dim);
         g.setFont (droz::ui::body (13.0f));
-        g.drawFittedText (fr ("Pas encore de phrase dans la bibliothèque : « Garder » range celle qui joue."),
+        g.drawFittedText (fr ("Aucune phrase pour ces filtres. « Garder » range celle qui joue, avec ses étiquettes."),
                           f.reduced (40.0f).toNearestInt(), juce::Justification::centred, 2);
     }
 }
@@ -835,7 +917,9 @@ void ChoixIdees::poser (int k)
         PluginProcessor::Carte x;
         if (k == choisie || ! processor.lireCarte (k, x))
             return; // un double-clic ne pose pas deux fois
-        processor.choisirCarte (x.jeu, x.graine, x.mutation);
+        if (x.role != role)
+            role = x.role; // la piste change de role : la fenetre reste ouverte sur ce role
+        processor.choisirCarte (x);
         choisie = k;
     }
     else
@@ -846,12 +930,22 @@ void ChoixIdees::poser (int k)
         if (auto p = droz::biblio::trouver (phrases[(size_t) i].id))
         {
             const auto m = orbiter_presets::charger (processor, *p);
+            role = valeur (processor.apvts, "role");
             if (surMessage)
                 surMessage (m);
             choisie = k;
         }
     }
+    poserB.setEnabled (false);
     repaint();
+}
+
+void ChoixIdees::choisir (int k)
+{
+    // 0.20 (Zomban) : sans pre-ecoute, un clic choisit seulement la carte
+    choisie = k;
+    poserB.setEnabled (true);
+    repaint (fenetre());
 }
 
 void ChoixIdees::mouseDown (const juce::MouseEvent& e)
@@ -862,13 +956,25 @@ void ChoixIdees::mouseDown (const juce::MouseEvent& e)
         return;
     }
     if (const int k = carteA (e.position); k >= 0)
-        poser (k);
+    {
+        if (processor.biblioPreecoute.load())
+            poser (k);
+        else
+            choisir (k);
+    }
 }
 
 void ChoixIdees::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (carteA (e.position) >= 0) // le premier clic l'a deja posee
+    if (const int k = carteA (e.position); k >= 0)
+    {
+        if (! processor.biblioPreecoute.load())
+        {
+            choisie = -1;
+            poser (k);
+        }
         fermer();
+    }
 }
 
 void ChoixIdees::mouseMove (const juce::MouseEvent& e)
@@ -889,6 +995,11 @@ bool ChoixIdees::keyPressed (const juce::KeyPress& k)
         fermer();
         return true;
     }
+    if (k == juce::KeyPress::returnKey && choisie >= 0 && poserB.isEnabled())
+    {
+        poserB.onClick();
+        return true;
+    }
     return false;
 }
 
@@ -902,6 +1013,10 @@ void ChoixIdees::garder()
     else
     {
         p->etiquettes.push_back ("gardé");
+        // 0.20 : role, style et intensite (energie fixe) viennent de fabriquer ; on ajoute le jeu
+        const auto& noms = gen::jeux ((gen::Role) valeur (processor.apvts, "role"));
+        if (const int j = valeur (processor.apvts, "jeu"); j >= 0 && j < (int) noms.size())
+            bi::poserEtiquette (*p, "jeu", bi::pli (noms[(size_t) j]));
         m = bi::enregistrer (*p) ? fr ("Gardé dans Mes phrases : ") + juce::String::fromUTF8 (p->nom.c_str())
                                  : fr ("Impossible d'écrire dans la bibliothèque.");
     }
