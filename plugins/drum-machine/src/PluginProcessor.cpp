@@ -89,6 +89,7 @@ PluginProcessor::PluginProcessor()
     for (const char* s : { "reverb_taille", "reverb_ton" })
         suivre (apvts.getParameter (s));
     figer();
+    mappeur.telecommander (instance, [this] (int note) { commanderTablette (note); }, [this] { etiqueterTablette(); });
     startTimer (40);
 }
 
@@ -219,6 +220,7 @@ void PluginProcessor::chargerKit (const usine::Kit& k)
         m.r = pret.r;
         m.kit = k.id;
         m.nomKit = fr (k.nom);
+        m.places = Modele::sansPlaces();
         for (int i = 0; i < nbPistes; ++i)
         {
             m.r.pistes[(size_t) i].sortie = sorties[(size_t) i];
@@ -264,11 +266,13 @@ void PluginProcessor::chargerSon (int piste, const usine::Son& s)
             p->setValueNotifyingHost (m[(size_t) i]);
 }
 
-void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, const usine::Son& s)
+void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, const usine::Son& s, int laCase)
 {
     if (piste < 0 || piste >= nbPistes)
         return;
     modifier ([&] (Modele& k) {
+        if (laCase >= 0)
+            k.echangerCases (laCase, laCase); // rien ne bouge autour : le rangement du moment est garde
         auto& p = k.r.pistes[(size_t) piste];
         p = {};
         p.active = 1;
@@ -291,6 +295,7 @@ void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, c
             g.couleur = p.groupe;
             droz::kit::copierNom (g.nom, droz::kit::nomGroupe (p.groupe));
         }
+        k.places[(size_t) piste] = laCase >= 0 && laCase < nbPistes ? (int8_t) laCase : (int8_t) -1;
     });
     chargerSon (piste, s);
     poserParams (piste, macros (piste), 0.0f, 0.0f, envoiReverb (son, 0.1f));
@@ -306,6 +311,7 @@ void PluginProcessor::retirerPiste (int piste)
     modifier ([piste] (Modele& k) {
         k.r.pistes[(size_t) piste] = {};
         k.extra[(size_t) piste] = {};
+        k.places[(size_t) piste] = -1;
         for (auto& p : k.r.pistes)
         {
             if (p.varianteDe == piste)
@@ -332,19 +338,37 @@ bool PluginProcessor::chargerSample (int piste, const juce::File& f)
     return true;
 }
 
-bool PluginProcessor::chargerEchantillon (int piste, const Echantillon& s)
+bool PluginProcessor::chargerEchantillon (int piste, const SamplePret& s)
 {
-    if (piste < 0 || piste >= nbPistes)
+    if (piste < 0 || piste >= nbPistes || s.audio == nullptr || s.proche == nullptr)
         return false;
     Macros m {};
-    auto k = modele();
-    if (! k.poserSample (piste, { juce::File (s.chemin), s.nom, s.famille, s.e }, m))
-        return false;
-    modifier ([&k] (Modele& v) { v = k; });
+    modifier ([&] (Modele& k) { k.poserSample (piste, s, m); });
+    poserMacros (piste, m);
+    return true;
+}
+
+void PluginProcessor::rendre (const Avant& a)
+{
+    if (a.piste < 0 || a.piste >= nbPistes)
+        return;
+    // Cette piste seule : une note de commande a pu varier le reste pendant le geste
+    modifier ([&a] (Modele& k) {
+        k.r.pistes[(size_t) a.piste] = a.kit.r.pistes[(size_t) a.piste];
+        k.extra[(size_t) a.piste] = a.kit.extra[(size_t) a.piste];
+        for (size_t i = 0; i < nbPistes; ++i) // ses fantomes l'avaient peut-etre quittee
+            if (a.kit.r.pistes[i].varianteDe == a.piste && k.r.pistes[i].machine == a.kit.r.pistes[i].machine)
+                k.r.pistes[i].varianteDe = (int8_t) a.piste;
+        k.relierVariantes();
+    });
+    poserMacros (a.piste, a.macros);
+}
+
+void PluginProcessor::poserMacros (int piste, const Macros& m)
+{
     for (int i = 0; i < nbMacros; ++i)
         if (auto* p = apvts.getParameter (id (piste, "m") + juce::String (i + 1)))
             p->setValueNotifyingHost (m[(size_t) i]);
-    return true;
 }
 
 void PluginProcessor::repartirSorties (bool troisBus)
@@ -484,6 +508,85 @@ void PluginProcessor::traiterCommandes()
         if ((q & 16u) != 0)
             annuler();
     }
+}
+
+/** TouchOSC, par Cosmogony (droz/telecommande.h). La carte commune, puis des notes propres au plugin :
+    100 / 101 kit precedent / suivant, 110+piste varier, 130+piste son precedent, 150+piste son suivant, 170+piste ecouter. */
+void PluginProcessor::commanderTablette (int note)
+{
+    using C = droz::gestes::Commande;
+    const auto l = droz::gestes::lireNote (note);
+    if (l.commande == C::varier) varierKit();
+    else if (l.commande == C::varierPartie) varierPartie (l.numero);
+    else if (l.commande == C::revenir) annuler();
+    else if (note == 100 || note == 101) kitVoisin (note == 101 ? 1 : -1);
+    else if (note >= 110 && note < 110 + nbPistes) varier ({ note - 110 });
+    else if (note >= 130 && note < 130 + nbPistes) sonVoisin (note - 130, -1);
+    else if (note >= 150 && note < 150 + nbPistes) sonVoisin (note - 150, 1);
+    else if (note >= 170 && note < 170 + nbPistes) ecouter (note - 170);
+}
+
+void PluginProcessor::kitVoisin (int sens)
+{
+    const auto& k = usine::kits();
+    const auto actuel = modele().kit;
+    const int n = (int) k.size();
+    int i = sens > 0 ? -1 : n;
+    for (int j = 0; j < n; ++j)
+        if (actuel == k[(size_t) j].id)
+            i = j;
+    chargerKit (k[(size_t) (((i + sens) % n + n) % n)]);
+}
+
+void PluginProcessor::sonVoisin (int piste, int sens)
+{
+    const auto m = modele();
+    const auto& p = m.r.pistes[(size_t) piste];
+    if (p.active == 0)
+        return;
+    std::vector<const usine::Son*> v;
+    for (const auto& s : usine::sons())
+        if (s.machine == p.machine)
+            v.push_back (&s);
+    if (v.empty())
+        return;
+    const int n = (int) v.size();
+    int k = sens > 0 ? -1 : n;
+    for (int i = 0; i < n; ++i)
+        if (m.extra[(size_t) piste].son == v[(size_t) i]->id)
+            k = i;
+    chargerSon (piste, *v[(size_t) (((k + sens) % n + n) % n)]);
+    ecouter (piste);
+}
+
+/** Etiquettes : 0 a 15 les pistes (vide = libre), 16 a 31 leurs sons, 32 a 127 leurs six macros, 128 le kit, 130 a 145 la
+    piste de chaque case de la page Kit (les 8 principales, puis les 8 secondaires). */
+void PluginProcessor::etiqueterTablette()
+{
+    if (const auto r = revision.load(); r == revisionTablette) return;
+    else revisionTablette = r;
+    const auto m = modele();
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto& p = m.r.pistes[(size_t) i];
+        const bool la = p.active != 0;
+        const auto& e = m.extra[(size_t) i];
+        juce::String son;
+        if (e.sample.isNotEmpty())
+            son = juce::File::createFileWithoutCheckingPath (e.sample).getFileNameWithoutExtension();
+        else
+            for (const auto& s : usine::sons())
+                if (e.son == s.id)
+                    son = fr (s.nom);
+        mappeur.etiqueter (i, la ? m.nom (i).isNotEmpty() ? m.nom (i) : fr (droz::kit::info (p.son).nom) : juce::String());
+        mappeur.etiqueter (16 + i, la ? son : juce::String());
+        for (int k = 0; k < nbMacros; ++k)
+            mappeur.etiqueter (32 + i * nbMacros + k, la ? fr (info (p.machine).macros[k]) : juce::String());
+    }
+    mappeur.etiqueter (128, m.nomKit);
+    const auto cases = m.cases();
+    for (int i = 0; i < nbPistes; ++i)
+        mappeur.etiqueter (130 + i, juce::String (cases[(size_t) i]));
 }
 
 void PluginProcessor::timerCallback()
