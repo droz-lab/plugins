@@ -199,7 +199,7 @@ Page Jeu :
 | `role` | Rôle | Sub, Basse, Drone, Pad, Accords, Arpège, Lead, Contrechant, Acid, Percs synthé, Ear candy FX, Transitions | Basse | toute la partie change de fonction et de registre |
 | `jeu` | Jeu | selon le rôle : jeux de basse, motifs d'accords, ouvertures de nappe, 10 ordres d'arpège... | 4 | le dessin principal de la partie |
 | `moteur` | Moteur | Compost, Markov (Markov : rôles à une voix) | Compost | une autre façon d'écrire l'idée |
-| `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica | Suit Cosmogony | la couleur : ambient aéré et doux, tech qui tient le pouls, dubstep qui laisse de l'air, IDM plus vivant ; Suit Cosmogony prend le style du live |
+| `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica, puis (0.19) Trip-hop, Deep dubstep, Électro, Downtempo, Organic house, Psytrance, Drum & bass / halftime, Acid house, Lo-fi hip-hop, Afro house, UK bass, Riddim, Glitch hop, Future garage | Suit Cosmogony | la couleur : harmonie, densité, vélocité, Vie et swing (carte de chaque style dans `src/moteur/Styles.h`) ; Suit Cosmogony prend le style du live |
 | `vie` | Vie | 0 à 100 % | 40 | 0 : l'idée seule à chaque tour ; haut : elle varie (voisines, silences, octaves, fantômes) |
 | `octave` | Registre | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
 | `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie (5 paliers : densité, vélocité, octave de l'arpège) |
@@ -314,6 +314,19 @@ Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogon
   Une seule annulation (Ctrl+Z) par geste.
 - La source de la grille d'accords (`grille_source` : Suit Cosmogony / Autonome) quitte la barre de la grille, et la
   quantification (`quantif`, « Quand ça change ») la ligne du haut : les deux vont dans les réglages généraux (engrenage).
+
+0.19 (Zomban, 25/12 : « plus de styles, aux générateurs et aux presets ») : 14 styles de plus, 20 en tout.
+- Chaque style a sa carte (`src/moteur/Styles.h`) : profil harmonique de Compost, densité au plus (tous rôles, et
+  mélodie : lead, arpège, accords), densité au moins du pouls (basse, arpège), vélocité, Vie, swing (doubles-croches de
+  contretemps en retard, jusqu'au triolet) et sous-division de la basse quand son réglage est « selon le jeu »
+  (psytrance : doubles croches qui roulent).
+- Trip-hop et lo-fi hip-hop : lents, jazz, beaucoup de swing, peu de notes au lead. Deep dubstep : couleur reggae, peu
+  dense, swing léger. Électro, acid house, afro house : le pouls tient. Downtempo, organic house, future garage :
+  chauds, swing moyen. Drum & bass / halftime, UK bass, glitch hop : vivants. Riddim : lead très sobre, peu de Vie.
+- Les 6 styles d'avant gardent exactement leur comportement. Les styles du live (DS, publiés par Cosmogony) se
+  traduisent vers les nouveaux : Lo-fi, Boom bap, Hip-hop → Lo-fi hip-hop ; Downtempo ; Organic → Organic house ;
+  UK garage → Future garage ; UK bass et Mid-tempo → UK bass ; Psytrance ; Riddim ; Halftime, Drum & bass, Liquid,
+  Jungle → Drum & bass / halftime ; Afro house et Amapiano → Afro house.
 
 ## Cas limites
 

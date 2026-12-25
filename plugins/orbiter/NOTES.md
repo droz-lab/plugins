@@ -228,3 +228,9 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   grilleSource dans la page Sortie (« Réglages généraux »). La quantif quitte aussi la ligne du haut pour les réglages
   généraux (Zomban 25/12 18h41 : « suit cosmogony dans les réglages généraux »). Bibliothèque façon DS : proposition à part (gros chantier, coordination fil DS).
 - Relu par un second agent (25/12) : flèches gardées même pendant une recomposition, accord au bord du clavier non tassé (rien ne bouge). Reste à vérifier à l'usage : la sélection retrouvée par (début, hauteur) après imposerNotes.
+- 0.19.0 (Zomban 25/12 19h12 : styles choisis) : enum Style étendu à la fin (21 valeurs, « Suit Cosmogony » compris),
+  table ProfilStyle (Styles.h) qui remplace le switch de l'Interprète et profilDe ; retardSwing (doubles-croches de
+  contretemps) ; subdivisionBasse appliquée APRÈS `d.reglages = rg` (sinon écrasée). styleDuLive mis à jour.
+  Rendus : /mnt/project-files/orbiter/0.19/ (basse jeu Croches par style). À faire : presets d'usine (0.20) sur ces
+  20 styles ; « Trip-hop », « Deep dubstep », « Électro » à ajouter à la traduction quand le DS les aura.
+- Relu par un second agent (25/12) : rien de bloquant. À savoir : l'automation DAW du paramètre « style » (valeur 0-1) se décale avec les 21 choix (projets de test seulement).
