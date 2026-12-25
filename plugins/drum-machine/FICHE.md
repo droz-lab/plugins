@@ -63,6 +63,8 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : six mac
 | `delai_temps` | Délai | 1/16 à 1/4 | 1/8 pointé | écart des répétitions |
 | `delai_retour` | Retour | 0 à 90 % | 35 | nombre de répétitions |
 
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+
 ## Cas limites
 
 - Silence en entrée, puis reprise du son : sans note, sortie exactement nulle une fois les queues éteintes.

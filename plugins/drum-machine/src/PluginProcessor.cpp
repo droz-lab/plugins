@@ -89,6 +89,7 @@ PluginProcessor::PluginProcessor()
     for (const char* s : { "reverb_taille", "reverb_ton" })
         suivre (apvts.getParameter (s));
     figer();
+    mappeur.telecommander (instance, [this] (int note) { commanderTablette (note); }, [this] { etiqueterTablette(); });
     startTimer (40);
 }
 
@@ -507,6 +508,85 @@ void PluginProcessor::traiterCommandes()
         if ((q & 16u) != 0)
             annuler();
     }
+}
+
+/** TouchOSC, par Cosmogony (droz/telecommande.h). La carte commune, puis des notes propres au plugin :
+    100 / 101 kit precedent / suivant, 110+piste varier, 130+piste son precedent, 150+piste son suivant, 170+piste ecouter. */
+void PluginProcessor::commanderTablette (int note)
+{
+    using C = droz::gestes::Commande;
+    const auto l = droz::gestes::lireNote (note);
+    if (l.commande == C::varier) varierKit();
+    else if (l.commande == C::varierPartie) varierPartie (l.numero);
+    else if (l.commande == C::revenir) annuler();
+    else if (note == 100 || note == 101) kitVoisin (note == 101 ? 1 : -1);
+    else if (note >= 110 && note < 110 + nbPistes) varier ({ note - 110 });
+    else if (note >= 130 && note < 130 + nbPistes) sonVoisin (note - 130, -1);
+    else if (note >= 150 && note < 150 + nbPistes) sonVoisin (note - 150, 1);
+    else if (note >= 170 && note < 170 + nbPistes) ecouter (note - 170);
+}
+
+void PluginProcessor::kitVoisin (int sens)
+{
+    const auto& k = usine::kits();
+    const auto actuel = modele().kit;
+    const int n = (int) k.size();
+    int i = sens > 0 ? -1 : n;
+    for (int j = 0; j < n; ++j)
+        if (actuel == k[(size_t) j].id)
+            i = j;
+    chargerKit (k[(size_t) (((i + sens) % n + n) % n)]);
+}
+
+void PluginProcessor::sonVoisin (int piste, int sens)
+{
+    const auto m = modele();
+    const auto& p = m.r.pistes[(size_t) piste];
+    if (p.active == 0)
+        return;
+    std::vector<const usine::Son*> v;
+    for (const auto& s : usine::sons())
+        if (s.machine == p.machine)
+            v.push_back (&s);
+    if (v.empty())
+        return;
+    const int n = (int) v.size();
+    int k = sens > 0 ? -1 : n;
+    for (int i = 0; i < n; ++i)
+        if (m.extra[(size_t) piste].son == v[(size_t) i]->id)
+            k = i;
+    chargerSon (piste, *v[(size_t) (((k + sens) % n + n) % n)]);
+    ecouter (piste);
+}
+
+/** Etiquettes : 0 a 15 les pistes (vide = libre), 16 a 31 leurs sons, 32 a 127 leurs six macros, 128 le kit, 130 a 145 la
+    piste de chaque case de la page Kit (les 8 principales, puis les 8 secondaires). */
+void PluginProcessor::etiqueterTablette()
+{
+    if (const auto r = revision.load(); r == revisionTablette) return;
+    else revisionTablette = r;
+    const auto m = modele();
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto& p = m.r.pistes[(size_t) i];
+        const bool la = p.active != 0;
+        const auto& e = m.extra[(size_t) i];
+        juce::String son;
+        if (e.sample.isNotEmpty())
+            son = juce::File::createFileWithoutCheckingPath (e.sample).getFileNameWithoutExtension();
+        else
+            for (const auto& s : usine::sons())
+                if (e.son == s.id)
+                    son = fr (s.nom);
+        mappeur.etiqueter (i, la ? m.nom (i).isNotEmpty() ? m.nom (i) : fr (droz::kit::info (p.son).nom) : juce::String());
+        mappeur.etiqueter (16 + i, la ? son : juce::String());
+        for (int k = 0; k < nbMacros; ++k)
+            mappeur.etiqueter (32 + i * nbMacros + k, la ? fr (info (p.machine).macros[k]) : juce::String());
+    }
+    mappeur.etiqueter (128, m.nomKit);
+    const auto cases = m.cases();
+    for (int i = 0; i < nbPistes; ++i)
+        mappeur.etiqueter (130 + i, juce::String (cases[(size_t) i]));
 }
 
 void PluginProcessor::timerCallback()

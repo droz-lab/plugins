@@ -109,6 +109,11 @@ public:
     bool peutRetablir() const noexcept { return ! futur.empty(); }
     /** Execute les notes de commande recues par le fil audio (25 fois par seconde ; public pour les tests). */
     void traiterCommandes();
+    /** TouchOSC (droz/telecommande.h) : une commande de la tablette, les noms qu'elle affiche. Fil de l'interface. */
+    void commanderTablette (int note);
+    void etiqueterTablette();
+    void kitVoisin (int sens);
+    void sonVoisin (int piste, int sens);
     /** Termine les gestes en cours : a appeler avant de detruire un controle que la main tient peut-etre. */
     void finirGestes();
     /** Range l'etat du moment dans l'historique, s'il a change. */
@@ -212,6 +217,7 @@ private:
     droz::kit::Kits kits;
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumMachine, "Drum Machine" }; // le looper de Cosmogony
     uint64_t instance = 0;
+    uint32_t revisionTablette = 0xffffffffu;
     uint32_t curseur = 0;
     double depuisPresence = 0.0;
     std::atomic<uint64_t> vuSequenceur { 0 };
