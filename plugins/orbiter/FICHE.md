@@ -306,6 +306,15 @@ clignote en attendant) ; Maj + clic = écraser ; Alt + clic = vider ; clic droit
 
 Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
 
+0.18 (retours de Zomban, 25/12) :
+- Courbes : bouton « Muter les courbes » (`courbes_muettes`, défaut non) : coupe d'un coup toutes les courbes CC, la courbe
+  de phrase comprise ; un second clic les rend.
+- Piano roll : boutons « Oct - » / « Oct + » : les notes choisies (toutes si aucune) d'une octave ; flèche haut / bas :
+  les notes choisies d'un pas (de la gamme en mode Gamme, d'un demi-ton en chromatique) ; Maj + flèche : d'une octave.
+  Une seule annulation (Ctrl+Z) par geste.
+- La source de la grille d'accords (`grille_source` : Suit Cosmogony / Autonome) quitte la barre de la grille, et la
+  quantification (`quantif`, « Quand ça change ») la ligne du haut : les deux vont dans les réglages généraux (engrenage).
+
 ## Cas limites
 
 - Pas de clave (aucun Drum Sequencer ni Cosmogony qui la publie, ou DS arrêté depuis plus de 2 s) : la partie
