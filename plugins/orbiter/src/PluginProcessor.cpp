@@ -306,6 +306,29 @@ PluginProcessor::PluginProcessor()
         using G = droz::boson::Grand;
         mappeur.declarerGrands ({ { "style", G::style }, { "role", G::role }, { "jeu", G::jeu }, { "vie", G::vie }, { "clave", G::clave } });
     }
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Notes propres : 100 / 101 = jeu precedent / suivant du role.
+    // Etiquette 0 : le nom du jeu (son parametre n'est qu'un numero).
+    instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
+    if (instance == 0)
+        instance = 1; // 0 = personne, dans les zones de Boson
+    mappeur.telecommander (instance, [this] (int note)
+    {
+        if (note != 100 && note != 101)
+            return appliquerNote (note);
+        const int n = juce::jmax (1, (int) gen::jeux ((gen::Role) (int) pRole->load()).size());
+        if (auto* p = apvts.getParameter ("jeu"))
+        {
+            const int j = juce::jlimit (0, n - 1, (int) pJeu->load());
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 ((float) ((j + (note == 101 ? 1 : n - 1)) % n)));
+            p->endChangeGesture();
+        }
+    }, [this]
+    {
+        const auto& noms = gen::jeux ((gen::Role) (int) pRole->load());
+        if (! noms.empty())
+            mappeur.etiqueter (0, juce::String::fromUTF8 (noms[(size_t) juce::jlimit (0, (int) noms.size() - 1, (int) pJeu->load())]));
+    });
     pRole = apvts.getRawParameterValue ("role");
     pMoteur = apvts.getRawParameterValue ("moteur");
     pJeu = apvts.getRawParameterValue ("jeu");
@@ -403,7 +426,6 @@ PluginProcessor::PluginProcessor()
         derniereCc[(size_t) c] = -1;
     }
 
-    instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
     graine = (uint64_t) instance ^ 0x5EEDull;
     curseurEvenements = boson.teteActuelle();
     // la premiere partie s ecrit dans l atelier (charger la base de Compost ici bloquerait l ouverture chez l hote)

@@ -14,6 +14,7 @@
 #include "Harmonie.h"
 #include "Clave.h"
 #include "Recepteur.h"
+#include "Tablette.h"
 #include "Launchpad.h"
 #include "Looper.h"
 #include "Musiciens.h"
@@ -300,6 +301,8 @@ public:
 
     ~PluginProcessor() override;
 
+    cosmo::Tablette tablette; // TouchOSC : publique pour les tests. Avant le recepteur : son fil s'arrete d'abord
+
 private:
     cosmo::prepa::Preparer prepa;
     std::array<std::atomic<float>*, cosmo::nbConduite> pConduite {};
@@ -383,6 +386,10 @@ private:
     uint64_t instance = 0;
 
     void recevoirOsc (droz::osc::Lecteur& l);
+    void brancherTablette();
+    void retoursLive (const cosmo::Tablette::Emettre& emettre);
+    /** Une note de la carte commune venue de la tablette. Fil de l'interface. */
+    void commandeTablette (int note);
     juce::String nomPriseGarde (const cosmo::looper::Prise& pr, int i);
     juce::ValueTree etatComplet();
     static juce::ValueTree partieAnnulable (juce::ValueTree complet);
@@ -442,9 +449,13 @@ private:
     void couperAccord (juce::MidiBuffer& midi, int offset);
 
     // Horloge propre quand l'hote ne joue pas (pour que les drops marchent aussi transport arrete).
-    void envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port);
-    Recepteur recepteur { [this] (droz::osc::Lecteur& l) { recevoirOsc (l); },
-                          [this] (juce::DatagramSocket& s, const juce::String& ip, int port) { envoyerRetours (s, ip, port); },
+    Recepteur recepteur { [this] (droz::osc::Lecteur& l, const juce::String& ip) {
+                              const auto ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+                              tablette.voir (ip, ms);
+                              if (cosmo::Tablette::pourNous (l.adresse())) tablette.recevoir (l, ip, ms);
+                              else recevoirOsc (l);
+                          },
+                          [this] (juce::DatagramSocket& s, int port) { tablette.tour (s, port, (uint64_t) juce::Time::getMillisecondCounter() + 1); },
                           [this] (juce::DatagramSocket& s) { envoyerTempo (s); } };
     // Tempo : envoye au script Bitwig (fil OSC seulement)
     void envoyerTempo (juce::DatagramSocket&);

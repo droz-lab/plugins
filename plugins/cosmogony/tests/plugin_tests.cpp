@@ -2,6 +2,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "LienCompost.h"
+#include <map>
+#include <limits>
 #include <droz/mappeur.h>
 #include <thread>
 
@@ -58,6 +60,147 @@ struct FauxGenerateur final : public juce::AudioProcessor
     void getStateInformation (juce::MemoryBlock&) override {}
     void setStateInformation (const void*, int) override {}
 };
+
+/** Tous les VST depuis la tablette (Tablette.h). Un faux Orbiter, tenu ici, joue le role du plugin d'en face. */
+static uint64_t maintenantMs() { return (uint64_t) juce::Time::getMillisecondCounter() + 1; }
+
+static void testerTablette (PluginProcessor& p, juce::DatagramSocket& tablette)
+{
+    namespace tele = droz::boson::tele;
+    tele::Zone zone;
+    if (! zone.partage())
+        return;
+    constexpr uint64_t moi = 0x7e57ab1e0001ull, projet = 0x7e57ab1e0002ull;
+    auto* c = zone.prendre (moi, droz::boson::Source::orbiter, maintenantMs());
+    verifier (c != nullptr, "tablette : le faux Orbiter a une case");
+    if (c == nullptr)
+        return;
+    c->identite.store (projet);
+    tele::Zone::ecrire (c->nom, "Basse d'essai");
+    tele::Zone::ecrire (c->params[0], "role", 0.5f, 3, "Lead");
+    tele::Zone::ecrire (c->params[1], "vie", 0.25f, 0, "25 %");
+    tele::Zone::ecrire (c->params[2], "freeze", 0.0f, 2, "Non");
+    tele::Zone::ecrire (c->etiquettes[0], "Acid du soir");
+    c->nbParams.store (3);
+
+    std::map<juce::String, juce::String> recu; // adresse -> arguments
+    const auto envoyer = [&] (juce::DatagramSocket& de, const juce::String& adresse, const char* type = "", float v = 0.0f, const juce::String& t = {})
+    {
+        droz::osc::Message m (adresse.toRawUTF8());
+        if (*type == 'f') m.f (v);
+        else if (*type == 'i') m.i ((int) v);
+        else if (*type == 's') m.s (t.toRawUTF8());
+        de.write ("127.0.0.1", p.portOsc(), m.donnees(), m.tailleOctets());
+    };
+    const auto ecouter = [&] (juce::DatagramSocket& s, int ms, auto&& fini)
+    {
+        char tampon[droz::osc::tailleMax];
+        const auto fin = maintenantMs() + (uint64_t) ms;
+        while (maintenantMs() < fin)
+        {
+            if (fini())
+                return true;
+            zone.prendre (moi, droz::boson::Source::orbiter, maintenantMs()); // toujours vivant
+            if (s.waitUntilReady (true, 20) <= 0)
+                continue;
+            const int n = s.read (tampon, (int) sizeof (tampon), false);
+            droz::osc::Lecteur l (tampon, n);
+            if (! l.valide())
+                continue;
+            juce::StringArray a;
+            for (const char* t = l.types(); *t != 0; ++t)
+                a.add (*t == 'f' ? juce::String (l.flottant(), 3) : *t == 'i' ? juce::String (l.entier()) : juce::String::fromUTF8 (l.texte()));
+            recu[l.adresse()] = a.joinIntoString ("|");
+        }
+        return false;
+    };
+
+    // La place : la premiere d'Orbiter encore libre
+    envoyer (tablette, "/droz/bonjour", "s", 0, "cosmo");
+    juce::String place;
+    verifier (ecouter (tablette, 3000, [&]
+    {
+        for (const auto& [a, v] : recu)
+            if (v == "Basse d'essai|Lead|1")
+                place = a.fromFirstOccurrenceOf ("/droz/", false, false).upToFirstOccurrenceOf ("/", false, false);
+        return place.isNotEmpty();
+    }), "tablette : le plugin ouvert est annonce (nom, role, ouvert)");
+    if (place.isEmpty())
+        return;
+    const auto racine = "/droz/" + place + "/";
+    verifier (recu.count (racine + "vie") == 0, "tablette : rien d'une page qu'elle ne montre pas");
+    verifier (ecouter (tablette, 2000, [&] { return recu.count ("/droz/cosmo/energie") != 0; }), "tablette : les reglages de Cosmogony");
+
+    envoyer (tablette, "/droz/bonjour", "s", 0, "cosmo," + place);
+    verifier (ecouter (tablette, 2000, [&] { return recu[racine + "vie"] == "0.250|25 %" && recu[racine + "etiquette/0"] == "Acid du soir"; }),
+              "tablette : valeurs, textes et etiquettes de la page montree");
+
+    // Regler : direct, pas, bascule, choix
+    uint32_t vues[3] = {};
+    float v = -1.0f;
+    for (int i = 0; i < 3; ++i) // la zone survit sous Linux : ce qu'un essai precedent a demande ne compte pas
+        tele::Zone::demande (*c, i, vues[i], v);
+    const auto demande = [&] (int i, float attendu)
+    {
+        return ecouter (tablette, 2000, [&] { return tele::Zone::demande (*c, i, vues[i], v) && std::abs (v - attendu) < 1e-4f; });
+    };
+    envoyer (tablette, racine + "vie", "f", 0.75f);
+    verifier (demande (1, 0.75f), "tablette : regler un parametre");
+    envoyer (tablette, racine + "vie", "f", std::numeric_limits<float>::quiet_NaN());
+    envoyer (tablette, racine + "role/pas", "f", 1.0f);
+    verifier (demande (0, 1.0f), "tablette : choix suivant");
+    envoyer (tablette, racine + "role/choix", "i", 1.0f);
+    verifier (demande (0, 0.5f), "tablette : choix direct");
+    envoyer (tablette, racine + "freeze/bascule");
+    verifier (demande (2, 1.0f), "tablette : bascule");
+    verifier (! tele::Zone::demande (*c, 1, vues[1], v), "tablette : une valeur impossible est ignoree");
+
+    uint32_t lues = c->teteCommandes.load();
+    int note = -1;
+    envoyer (tablette, racine + "cmd/memoire", "i", 3.0f);
+    verifier (ecouter (tablette, 2000, [&] { return tele::Zone::commande (*c, lues, note); }) && note == droz::gestes::notePremiereMemoire + 2,
+              "tablette : rappeler la memoire 3");
+
+    // Cosmogony lui-meme
+    envoyer (tablette, "/droz/cosmo/energie", "f", 0.4f);
+    auto* energie = p.apvts.getParameter ("energie");
+    struct Attente : juce::Timer // le reglage passe par le fil de l'interface : on le laisse tourner une fois
+    {
+        void timerCallback() override
+        {
+            if (fini() || --reste <= 0)
+                juce::MessageManager::getInstance()->stopDispatchLoop();
+        }
+        std::function<bool()> fini;
+        int reste = 200;
+    } attente;
+    attente.fini = [&] { return std::abs (energie->getValue() - 0.4f) < 0.01f; };
+    attente.startTimer (10);
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    attente.stopTimer();
+    verifier (attente.fini(), "tablette : regler Cosmogony");
+
+    // Deux tablettes, chacune sa page (deux adresses de la boucle locale ; absent de macOS)
+    juce::DatagramSocket autre;
+    if (autre.bindToPort (Recepteur::portRetour, "127.0.0.2"))
+    {
+        recu.clear();
+        envoyer (autre, "/droz/bonjour", "s", 0, place);
+        verifier (ecouter (autre, 2000, [&] { return recu.count (racine + "vie") != 0; }), "deux tablettes : la seconde recoit sa page");
+        verifier (recu.count ("/droz/cosmo/energie") == 0, "deux tablettes : pas la page de l'autre");
+        recu.clear();
+        tele::Zone::ecrire (c->params[1], "vie", 0.9f, 0, "90 %");
+        verifier (ecouter (tablette, 2000, [&] { return recu[racine + "vie"] == "0.900|90 %"; }), "deux tablettes : la premiere suit toujours");
+    }
+
+    // La place est gardee dans le projet : apres une fermeture, le plugin retrouve la sienne
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    auto q = std::make_unique<PluginProcessor>();
+    q->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (q->tablette.places().contains (place + "=" + juce::String::toHexString ((juce::int64) projet)), "tablette : la place est dans le projet");
+    tele::Zone::quitter (c, moi);
+}
 
 int main()
 {
@@ -352,8 +495,10 @@ int main()
                 tablette.write ("127.0.0.1", p.portOsc(), coucou.donnees(), coucou.tailleOctets());
                 bool vu = false;
                 char tampon[droz::osc::tailleMax];
-                for (int i = 0; i < 100 && ! vu; ++i)
+                for (int i = 0; i < 1000 && ! vu; ++i) // une centaine de messages par tour : pistes, scenes, musiciens
                 {
+                    if (i % 100 == 99)
+                        tablette.write ("127.0.0.1", p.portOsc(), coucou.donnees(), coucou.tailleOctets());
                     if (tablette.waitUntilReady (true, 20) <= 0)
                         continue;
                     const int n = tablette.read (tampon, (int) sizeof (tampon), false);
@@ -361,6 +506,7 @@ int main()
                     vu = l.estAdresse ("/cosmo/etat/drop") && l.entier() != 0;
                 }
                 verifier (vu, "retour OSC /cosmo/etat/drop vers la tablette");
+                testerTablette (p, tablette);
             }
         }
         else

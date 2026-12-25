@@ -112,6 +112,8 @@ rejoué par lui ; le numéro d'instance est gardé avec le projet.
 
 Cosmogony (0.13, Boson) : voyant « orbites liees » en haut a droite (orange quand Cosmogony mene) ; son etat en bas a droite (tonalite, partie, energie batterie, montee, effet sur la Vie et la tonalite). ⚙ Preferences : Suivre le drop ; l'energie regle la Vie ; kick, snare et percus suivent la tonalite (sons supposes en do, -5 a +6 demi-tons, hats exclus ; SUPPOSE : reference en do), depuis la 0.26 toujours par le CC de hauteur de la piste (102 et plus, 64 = juste) : le numero de note ne bouge plus, il choisit l'element du kit ; les snapshots de Cosmogony rappellent mes memoires (case n de la Galaxy g = memoire n de la banque g, au moment choisi par Cosmogony). Le Drum Sequencer se signale a Cosmogony chaque seconde. 0.26 : inscrit au panneau Pistes de Cosmogony, il suit couper, solo, figer et regenerer ; sans Cosmogony, rien n'est impose.
 
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet, pas d'entrée. À l'arrêt de l'hôte, plus aucune note, un note-off par piste.

@@ -238,6 +238,7 @@ PluginProcessor::PluginProcessor()
     curseurGestes = lien.teteActuelle();
 
     // OSC : un seul Cosmogony peut ecouter le port ; les autres restent pilotables par MIDI et a l'ecran.
+    brancherTablette();
     recepteur.ecouter (portOscDefaut);
 }
 
@@ -546,10 +547,13 @@ void PluginProcessor::envoyerTempo (juce::DatagramSocket& s)
     s.write ("127.0.0.1", portTempo, m.donnees(), m.tailleOctets());
 }
 
-void PluginProcessor::envoyerRetours (juce::DatagramSocket& s, const juce::String& ip, int port)
+void PluginProcessor::retoursLive (const cosmo::Tablette::Emettre& emettre)
 {
-    const auto envoyerF = [&] (const char* a, float v) { droz::osc::Message m (a); m.f (v); s.write (ip, port, m.donnees(), m.tailleOctets()); };
-    const auto envoyerI = [&] (const char* a, int v) { droz::osc::Message m (a); m.i (v); s.write (ip, port, m.donnees(), m.tailleOctets()); };
+    using M = droz::osc::Message;
+    const auto envoyerF = [&] (const char* a, float v) { M m (a); m.f (v); emettre (m); };
+    const auto envoyerI = [&] (const char* a, int v) { M m (a); m.i (v); emettre (m); };
+    char adresse[48];
+    const auto numero = [&] (const char* format, int n) { std::snprintf (adresse, sizeof (adresse), format, n); return adresse; };
     envoyerF ("/cosmo/etat/energie", energieEntendue.load());
     envoyerI ("/cosmo/etat/drop", phaseDrop.load());
     envoyerI ("/cosmo/etat/snapshot", snapshotCourant.load() + 1);
@@ -561,17 +565,135 @@ void PluginProcessor::envoyerRetours (juce::DatagramSocket& s, const juce::Strin
     {
         const auto vp = vuePartie();
         envoyerI ("/cosmo/etat/partie", vp.courante.type);
-        droz::osc::Message m ("/cosmo/etat/partie/nom");
+        M m ("/cosmo/etat/partie/nom");
         m.s (vp.courante.nom);
-        s.write (ip, port, m.donnees(), m.tailleOctets());
+        emettre (m);
+        envoyerI ("/droz/live/partie/armee", vp.enAttente ? vp.armee.type : -1);
     }
-    char adresse[32];
     for (int b = 0; b < droz::boson::nbBus; ++b)
     {
-        std::snprintf (adresse, sizeof (adresse), "/cosmo/etat/bus/%d", b + 1);
-        envoyerF (adresse, busValeur[(size_t) b].load());
-        std::snprintf (adresse, sizeof (adresse), "/cosmo/etat/verrou/%d", b + 1);
-        envoyerI (adresse, busVerrou[(size_t) b].load() ? 1 : 0);
+        envoyerF (numero ("/cosmo/etat/bus/%d", b + 1), busValeur[(size_t) b].load());
+        envoyerI (numero ("/cosmo/etat/verrou/%d", b + 1), busVerrou[(size_t) b].load() ? 1 : 0);
+    }
+    // 0.11 : la suite n'interesse que le fichier TouchOSC « Droz Live »
+    envoyerI ("/droz/live/mesure", lectureVue.load() ? mesureVue.load() : 0);
+    envoyerI ("/droz/live/drop/arme", dropArmeVue.load() ? 1 : 0);
+    envoyerI ("/droz/live/preparer", pPreparer->load() > 0.5f ? 1 : 0);
+    {
+        M m ("/droz/live/grilles");
+        m.i (grilleVue.load() + 1).i (grilleArmeeVue.load() + 1);
+        emettre (m);
+        M t ("/droz/live/galaxie");
+        const auto noms = nomsGalaxies();
+        const int g = galaxieCourante();
+        t.i (g + 1).i (noms.size()).s (noms[g].toRawUTF8());
+        emettre (t);
+    }
+    const auto snaps = snapshots();
+    for (int i = 0; i < cosmo::nbSnapshots; ++i)
+    {
+        M m (numero ("/droz/live/scene/%d", i + 1));
+        m.s (snaps[(size_t) i].plein ? snaps[(size_t) i].partie.nom : "");
+        emettre (m);
+    }
+    {
+        // une ligne par generateur, dans l'ordre du panneau Pistes (celui de /droz/piste/N/coupe)
+        std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues;
+        const int nb = live2.lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+        for (int i = 0; i < 16; ++i)
+        {
+            const bool la = i < nb;
+            const auto& v = vues[(size_t) i];
+            M m (numero ("/droz/piste/%d", i + 1));
+            m.i (la ? 1 : 0).s (la ? v.id.nom : "").s (la ? droz::boson::v2::nomRole (v.id.role) : "")
+                .i (la && v.pilote.coupee).i (la && v.pilote.solo).i (la && v.pilote.figee);
+            emettre (m);
+        }
+    }
+    {
+        std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens> mus;
+        const int nb = musiciensVus (mus);
+        const auto ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+        for (int i = 0; i < 6; ++i) // le musicien N est celui de la place oreN : la ligne et ses reglages vont ensemble
+        {
+            const auto presence = tablette.presenceA (cosmo::Tablette::ore, i + 1, ms);
+            int k = 0;
+            while (k < nb && (presence == 0 || mus[(size_t) k].instance != presence))
+                ++k;
+            const bool la = k < nb;
+            const auto& v = mus[(size_t) (la ? k : 0)];
+            M m (numero ("/droz/musicien/%d", i + 1));
+            m.i (la ? 1 : 0).s (la ? v.nom : "").f (la ? std::round (v.m.energie * 50.0f) / 50.0f : 0.0f).i (la && v.m.silence != 0)
+                .i (la && v.m.note != droz::boson::ecoute::pasDeNote ? (int) v.m.note : -1);
+            emettre (m);
+        }
+    }
+    for (int t = 0; t < cosmo::Musiciens::nbTypes; ++t)
+    {
+        M m (numero ("/droz/proposition/%d", t + 1));
+        m.i (propositionVue[(size_t) t].load()).i (propositionArmee[(size_t) t].load() ? 1 : 0);
+        emettre (m);
+    }
+}
+
+void PluginProcessor::brancherTablette()
+{
+    for (auto* q : getParameters())
+        if (auto* w = dynamic_cast<juce::AudioProcessorParameterWithID*> (q))
+            tablette.parametresCosmo.push_back (w);
+    // Le recepteur a son propre fil : tout ce qui touche au plugin passe par le fil de l'interface
+    const auto plusTard = [this] (std::function<void()> f)
+    {
+        juce::MessageManager::callAsync ([vie = vivant, f = std::move (f)] { if (vie->load()) f(); });
+    };
+    tablette.reglerCosmo = [this, plusTard] (int i, float v)
+    {
+        plusTard ([q = tablette.parametresCosmo[(size_t) i], v]
+        {
+            q->beginChangeGesture();
+            q->setValueNotifyingHost (v);
+            q->endChangeGesture();
+        });
+    };
+    tablette.commanderCosmo = [this, plusTard] (int note) { plusTard ([this, note] { commandeTablette (note); }); };
+    tablette.piloter = [this, plusTard] (int ligne, const juce::String& action, bool oui, bool bascule)
+    {
+        plusTard ([this, ligne, action, oui, bascule]
+        {
+            bool neuf = oui;
+            std::array<droz::boson::v2::VuePiste, droz::boson::v2::maxPistes> vues;
+            if (bascule && ligne < live2.lister (vues, (uint64_t) juce::Time::getMillisecondCounter() + 1))
+            {
+                const auto& p = vues[(size_t) ligne].pilote;
+                neuf = action == "regenerer" || (action == "coupe" ? p.coupee : (action == "solo" ? p.solo : p.figee)) == 0;
+            }
+            piloterPiste (ligne, {}, action, neuf);
+        });
+    };
+    tablette.remplirLive = [this] (const cosmo::Tablette::Emettre& e) { retoursLive (e); };
+}
+
+void PluginProcessor::commandeTablette (int note)
+{
+    using C = droz::gestes::Commande;
+    const auto lue = droz::gestes::lireNote (note);
+    switch (lue.commande)
+    {
+        case C::memoire: envoyer ({ Ordre::armerSnapshot, (int8_t) lue.numero }); break;
+        case C::varier: gesteDeveloppement (0); break;
+        case C::developper: gesteDeveloppement (1); break;
+        case C::contraster: gesteDeveloppement (2); break;
+        case C::depouiller: gesteDeveloppement (3); break;
+        case C::drop: envoyer ({ dropArmeVue.load() || phaseDrop.load() == 1 ? Ordre::annulerDrop : Ordre::drop }); break;
+        case C::annulerDrop: envoyer ({ Ordre::annulerDrop }); break;
+        case C::garder: if (const int c = snapshotCourant.load(); c >= 0) envoyer ({ Ordre::sauverSnapshot, (int8_t) c }); break;
+        default:
+            if (note >= 200 && note < 200 + maxGalaxies) changerGalaxie (note - 200);
+            else if (note >= 220 && note < 220 + cosmo::Musiciens::nbTypes) validerProposition (note - 220);
+            else if (note >= 230 && note < 230 + cosmo::Musiciens::nbTypes) ignorerProposition (note - 230);
+            else if (note == 240) annuler();
+            else if (note == 241) refaire();
+            break;
     }
 }
 
@@ -2049,6 +2171,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("pads_main", juce::String (paireA.load()) + " " + juce::String (paireB.load()), nullptr);
     state.appendChild (preparationsGardees.createCopy(), nullptr);
     state.setProperty ("launchpad", launchpad.load(), nullptr);
+    state.setProperty ("places_tablette", tablette.places(), nullptr);
 
     std::array<cosmo::Snapshot, cosmo::nbSnapshots> snaps;
     auto lp = std::make_unique<cosmo::looper::Looper>();
@@ -2177,7 +2300,7 @@ juce::ValueTree PluginProcessor::partieAnnulable (juce::ValueTree t)
 {
     if (! t.isValid())
         return t;
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main", "disposition" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main", "disposition", "places_tablette" })
         t.removeProperty (id, nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES", "PREPARATIONS" })
         t.removeChild (t.getChildWithName (enfant), nullptr);
@@ -2231,7 +2354,7 @@ void PluginProcessor::restaurer (const juce::String& annulable)
     if (! cible.isValid() || ! courant.isValid())
         return;
     // ce qu'annuler ne touche pas : repris de l'etat courant
-    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main", "disposition" })
+    for (const char* id : { "largeur", "hauteur", "generaux_ouverts", "partie_type", "partie_nom", "grille_seule", "lignes_repliees", "lignes_vue", "pads_main", "disposition", "places_tablette" })
         if (courant.hasProperty (id))
             cible.setProperty (id, courant.getProperty (id), nullptr);
     for (const char* enfant : { "JOURNAL", "GALAXIES", "PREPARATIONS" })
@@ -2351,6 +2474,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             l = (l & 0x7u) | ((l & ~0x7u) << 1);
         lignesRepliees = l;
     }
+    if (state.hasProperty ("places_tablette")) // absente d'une annulation : les places ne bougent pas
+        tablette.poserPlaces (state.getProperty ("places_tablette").toString());
     nomsEffets = juce::StringArray::fromTokens (state.getProperty ("noms_effets", "").toString(), "|", "");
     {
         const auto pm = juce::StringArray::fromTokens (state.getProperty ("pads_main", "0 1").toString(), " ", "");

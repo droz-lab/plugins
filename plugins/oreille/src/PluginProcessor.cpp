@@ -23,11 +23,13 @@ PluginProcessor::PluginProcessor()
         instance = 1;
     live2 = std::make_unique<v2::Live>();
     zoneEcoute = std::make_unique<ec::Zone>();
+    mappeur.telecommander (instance, {});
     analyse.preparer (sr);
 }
 
 PluginProcessor::~PluginProcessor()
 {
+    *vivant = false;
     zoneEcoute->quitter (instance);
     live2->quitter (instance);
 }
@@ -65,9 +67,12 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void PluginProcessor::updateTrackProperties (const TrackProperties& p)
 {
     const auto n = p.name.value_or (juce::String());
-    const juce::SpinLock::ScopedLockType l (verrouNom);
-    nomPiste.fill (0);
-    n.copyToUTF8 (nomPiste.data(), nomPiste.size() - 1);
+    {
+        const juce::SpinLock::ScopedLockType l (verrouNom);
+        nomPiste.fill (0);
+        n.copyToUTF8 (nomPiste.data(), nomPiste.size() - 1);
+    }
+    juce::MessageManager::callAsync ([vie = vivant, this, n] { if (vie->load()) mappeur.nommer (n); });
 }
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -165,6 +170,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("version_etat", stateVersion, nullptr);
+    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
 
@@ -181,6 +187,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     auto state = juce::ValueTree::fromXml (*xml);
     editorWidth = juce::jlimit (420, 1600, static_cast<int> (state.getProperty ("largeur", 560)));
     editorHeight = juce::jlimit (300, 1200, static_cast<int> (state.getProperty ("hauteur", 380)));
+    if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
+        mappeur.poserInstance ((uint64_t) im.getHexValue64());
     apvts.replaceState (state);
 }
 

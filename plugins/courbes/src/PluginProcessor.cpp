@@ -206,6 +206,15 @@ PluginProcessor::PluginProcessor()
     // 0.15 : les grands reglages lus et changes par Cosmogony (droz/facade.h)
     mappeur.declarerGrands ({ { "eco_type", droz::boson::Grand::ecosysteme }, { "eco_vie", droz::boson::Grand::vie },
                               { "eco_densite", droz::boson::Grand::densite } });
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 7 : ce que pilote chaque courbe.
+    mappeur.telecommander (instanceBoson, [this] (int note)
+    {
+        using droz::gestes::Commande;
+        const auto l = droz::gestes::lireNote (note);
+        if (l.commande == Commande::memoire) memoireCommandee.store (l.numero);
+        else if (l.commande == Commande::varier) varierDemande.store (true);
+        else if (l.commande == Commande::garder) garderDemande.store (true);
+    }, [this] { for (int t = 0; t < nombreOnglets; ++t) mappeur.etiqueter (t, nomCible (t)); });
     courbes::ecosysteme::TableLotkaVolterra::get(); // calculees ici, pas dans le fil audio
     courbes::ecosysteme::TableLorenz::get();
     // v1.0 : taille de fenetre des nouvelles instances = reglage "Taille" du poste (un projet garde la sienne).
@@ -1040,7 +1049,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (pa > 0 && appliquerPartieAudio (pa - 1))
                 memoireAAfficher.store (pa - 1);
         }
-        if (memoireCommandee >= 0) // 0.15 : note de commande
+        if (memoireCommandee.load() >= 0) // 0.15 : note de commande
         {
             bool libre = false; // verrou pris par l'interface : on reessaie au bloc suivant
             {
@@ -1049,8 +1058,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             if (libre)
             {
-                const int c = std::exchange (memoireCommandee, -1);
-                if (appliquerPartieAudio (c))
+                const int c = memoireCommandee.exchange (-1);
+                if (c >= 0 && appliquerPartieAudio (c))
                     memoireAAfficher.store (c);
             }
         }

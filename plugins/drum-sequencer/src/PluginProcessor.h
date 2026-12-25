@@ -88,6 +88,7 @@ public:
     }
     /** Grille des scenes de Cosmogony : publie les memoires (banques A a P = Galaxies 1 a 16). Fil de l'interface. */
     void publierScenes();
+    void commanderNote (int note) noexcept;
     uint64_t instancePresence() const noexcept { return instanceBoson; }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

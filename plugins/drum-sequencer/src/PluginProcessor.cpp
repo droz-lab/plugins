@@ -197,6 +197,9 @@ PluginProcessor::PluginProcessor()
                               { "energie", droz::boson::Grand::energie }, { "densite", droz::boson::Grand::densite },
                               { "complexite", droz::boson::Grand::complexite }, { "symetrie", droz::boson::Grand::symetrie },
                               { "vie", droz::boson::Grand::vie }, { "swing", droz::boson::Grand::swing }, { "humain", droz::boson::Grand::humain } });
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 11 : le nom des pistes du kit.
+    mappeur.telecommander (instanceBoson, [this] (int note) { commanderNote (note); },
+                           [this] { for (int v = 0; v < dds::nbPistes; ++v) mappeur.etiqueter (v, nomPiste (v)); });
     synchro.p = this;
     synchro.startTimerHz (30);
     for (auto& d : decalage)
@@ -926,6 +929,31 @@ void PluginProcessor::publierClave()
         c.noiresParMesure = N * dds::dureePas (N);
         c.origineNoires = 0.0;
         bo::Claves::ecrire (*maCaseClave, c, maintenant);
+    }
+}
+
+/** Une note de la carte commune (droz/gestes.h), recue en MIDI (fil audio) ou de la tablette (fil de l'interface) : elle
+    ne pose qu'une demande, la suite se fait au meme endroit dans les deux cas. */
+void PluginProcessor::commanderNote (int note) noexcept
+{
+    using C = droz::gestes::Commande;
+    const auto lu = droz::gestes::lireNote (note);
+    switch (lu.commande)
+    {
+        case C::memoire: commandeMemoire.store (lu.numero); break;
+        case C::varier: commandeRegenerer.store (1); break;
+        case C::varierPartie: commandeRegenerer.store (2 + lu.numero); break;
+        case C::drop: dropDemande.store (true); break;
+        case C::annulerDrop: // pendant l'impact (3) il n'y a plus rien a annuler : la demande lancerait un autre drop
+            if (const int ph = dropPhase.load (std::memory_order_relaxed); ph != 0 && ph != 3) dropDemande.store (true);
+            break;
+        case C::freeze: commandeFreeze.store (true); break;
+        case C::developper: commandeGeste.store (1); break;
+        case C::contraster: commandeGeste.store (2); break;
+        case C::depouiller: commandeGeste.store (3); break;
+        case C::garder: commandeGeste.store (4); break;
+        case C::revenir: commandeGeste.store (5); break;
+        default: break;
     }
 }
 
@@ -3127,23 +3155,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const auto msg = meta.getMessage();
                 if (! msg.isNoteOn() || msg.getChannel() != cc)
                     continue;
-                using C = droz::gestes::Commande;
-                const auto lu = droz::gestes::lireNote (msg.getNoteNumber());
-                switch (lu.commande)
-                {
-                    case C::memoire: commandeMemoire.store (lu.numero); break;
-                    case C::varier: commandeRegenerer.store (1); break;
-                    case C::varierPartie: commandeRegenerer.store (2 + lu.numero); break;
-                    case C::drop: dropDemande.store (true); break;
-                    case C::annulerDrop: if (drop.actif) dropDemande.store (true); break;
-                    case C::freeze: commandeFreeze.store (true); break;
-                    case C::developper: commandeGeste.store (1); break;
-                    case C::contraster: commandeGeste.store (2); break;
-                    case C::depouiller: commandeGeste.store (3); break;
-                    case C::garder: commandeGeste.store (4); break;
-                    case C::revenir: commandeGeste.store (5); break;
-                    default: break;
-                }
+                commanderNote (msg.getNoteNumber());
             }
     }
     midi.clear();
