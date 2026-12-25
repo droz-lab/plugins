@@ -15,6 +15,9 @@ using Empreinte = std::array<uint8_t, taille>;
 
 /** Rend un coup complet et le mesure (quelques millisecondes) : fil de l'interface seulement. */
 Empreinte mesurer (const Piste& p, const Macros& m, const Piste* mere = nullptr, const Macros* mMere = nullptr, Son2 sample = {});
+/** La meme mesure sur un son deja rendu a 48 kHz (`secondes` suffisent). */
+constexpr double secondes = 0.64;
+Empreinte mesurerSon (const float* g, const float* d, int n) noexcept;
 /** Ecart moyen entre deux empreintes, en dB. */
 float distance (const Empreinte& a, const Empreinte& b) noexcept;
 

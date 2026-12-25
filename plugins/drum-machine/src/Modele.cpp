@@ -13,7 +13,7 @@ SamplePtr lireSample (const juce::File& f)
     const std::unique_ptr<juce::AudioFormatReader> lecteur (formats.createReaderFor (f));
     if (lecteur == nullptr || lecteur->sampleRate < 8000.0 || lecteur->sampleRate > 400000.0 || lecteur->lengthInSamples < 2 || lecteur->numChannels < 1)
         return nullptr;
-    const int n = (int) std::min<juce::int64> (lecteur->lengthInSamples, (juce::int64) (secondesSample * lecteur->sampleRate));
+    int n = (int) std::min<juce::int64> (lecteur->lengthInSamples, (juce::int64) (secondesSample * lecteur->sampleRate));
     auto s = std::make_shared<Sample>();
     s->frequence = lecteur->sampleRate;
     s->audio.setSize (juce::jmin (2, (int) lecteur->numChannels), n);
@@ -25,6 +25,27 @@ SamplePtr lireSample (const juce::File& f)
         for (int i = 0; i < n; ++i)
             if (! std::isfinite (x[i]))
                 x[i] = 0.0f;
+    }
+    // Le silence du debut s'en va : le coup tombe sur le temps
+    const float seuil = s->audio.getMagnitude (0, n) * 0.001f;
+    int silence = 0;
+    for (bool muet = seuil > 0.0f; muet && silence < n - 2;)
+    {
+        for (int c = 0; c < s->audio.getNumChannels(); ++c)
+            muet = muet && std::abs (s->audio.getSample (c, silence)) < seuil;
+        silence += muet ? 1 : 0;
+    }
+    if (silence > 0)
+    {
+        juce::AudioBuffer<float> reste (s->audio.getNumChannels(), n - silence);
+        for (int c = 0; c < reste.getNumChannels(); ++c)
+            reste.copyFrom (c, 0, s->audio, c, silence, n - silence);
+        s->audio = std::move (reste);
+    }
+    n -= silence;
+    for (int c = 0; c < s->audio.getNumChannels(); ++c)
+    {
+        auto* x = s->audio.getWritePointer (c);
         const int fondu = juce::jmin (64, n); // un fichier coupe net ne claque pas
         for (int i = 0; i < fondu; ++i)
             x[n - 1 - i] *= (float) i / (float) fondu;
@@ -350,6 +371,64 @@ void Modele::relierVariantes() noexcept
             if (j != i && r.pistes[(size_t) j].active != 0 && r.pistes[(size_t) j].machine == voulue)
                 p.varianteDe = (int8_t) j;
     }
+}
+
+bool Modele::sampleSeul (int i) const noexcept
+{
+    const auto& p = r.pistes[(size_t) i];
+    if (extra[(size_t) i].sample.isEmpty())
+        return false;
+    if (p.machine != Machine::kick)
+        return p.sample.synthese <= 0.0f;
+    const auto& c = p.kick.couches;
+    return c[(size_t) Couche::sub].muette != 0 && c[(size_t) Couche::corps].muette != 0 && c[(size_t) Couche::click].muette != 0;
+}
+
+bool Modele::poserSample (int i, const SampleChoisi& s, Macros& m)
+{
+    const auto audio = lireSample (s.fichier);
+    if (audio == nullptr)
+        return false;
+    // Un fantome suit une autre piste : un sample, non
+    const auto machine = s.famille == Machine::kickFantome ? Machine::kick : s.famille == Machine::snareFantome ? Machine::snare : s.famille;
+    const usine::Son* proche = nullptr;
+    float mieux = 1.0e9f;
+    for (const auto& q : timbre::carte())
+        if (const float d = timbre::distance (s.e, q.e); q.son->machine == machine && d < mieux)
+        {
+            mieux = d;
+            proche = q.son;
+        }
+    if (proche == nullptr)
+        return false;
+    auto& p = r.pistes[(size_t) i];
+    auto& e = extra[(size_t) i];
+    const auto tonalite = p.kick.suitTonalite;
+    m = usine::poserSon (p, *proche, true);
+    droz::kit::copierNom (p.nom, s.nom.toRawUTF8());
+    p.sample.niveauDb = 0.0f;
+    p.sample.synthese = 0.0f;
+    if (machine == Machine::kick)
+    {
+        p.kick.suitTonalite = tonalite;
+        for (auto c : { Couche::sub, Couche::corps, Couche::click })
+            p.kick.couches[(size_t) c].muette = 1;
+        // Le sample sort tel quel : ni saturation ni filtre du kick d'usine
+        p.kick.typeDrive = 0;
+        p.kick.plafondDb = 0.0f;
+        p.kick.passeBas = 20000.0f;
+        p.kick.passeHaut = 20.0f;
+        m[5] = 0.0f;
+    }
+    const bool ferme = e.cadenas;
+    e = {};
+    e.cadenas = ferme;
+    e.sample = s.fichier.getFullPathName();
+    e.audio = audio;
+    e.macros = m;
+    relierVariantes();
+    usine::peser (p, m, nullptr, nullptr, audio->vue());
+    return true;
 }
 
 std::unique_ptr<juce::XmlElement> Modele::versXml() const

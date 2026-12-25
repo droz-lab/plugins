@@ -169,6 +169,7 @@ double lufs (const juce::AudioBuffer<float>& b, double sr)
 
 void ecrireWav (const juce::File& f, const juce::AudioBuffer<float>& b, double sr)
 {
+    f.getParentDirectory().createDirectory();
     f.deleteFile();
     std::unique_ptr<juce::OutputStream> flux (f.createOutputStream());
     juce::WavAudioFormat w;
@@ -206,6 +207,163 @@ int rendus (const juce::File& dossier, const juce::String& seul)
         std::printf ("\n");
     }
     return 0;
+}
+
+//==============================================================================
+/** Un petit dossier de samples fabrique avec les sons d'usine. Rend le nombre de fichiers lisibles hors boucles. */
+int fabriquerDossier (const juce::File& racine, int parFamille)
+{
+    struct Rayon { Machine m; const char* dossier; const char* nom; };
+    int n = 0;
+    for (const auto& r : { Rayon { Machine::kick, "Kicks", "Kick_" }, { Machine::snare, "Snares", "SD " }, { Machine::hat, "Hats", "ClosedHat" }, { Machine::peau, "Percs", "prise " }, { Machine::lame, "Divers", "objet " } })
+    {
+        int k = 0;
+        for (const auto& s : usine::sons())
+            if (s.machine == r.m && k < parFamille)
+            {
+                Piste q;
+                const auto mac = usine::poserSon (q, s, false);
+                std::vector<float> g, d;
+                usine::rendreCoup (q, mac, nullptr, nullptr, 44100.0, g, d, 0.5f);
+                const int silence = k == 0 ? 2205 : 0; // 50 ms de vide au debut du premier
+                juce::AudioBuffer<float> b (2, (int) g.size() + silence);
+                b.clear();
+                b.copyFrom (0, silence, g.data(), (int) g.size());
+                b.copyFrom (1, silence, d.data(), (int) d.size());
+                const float c = b.getMagnitude (0, b.getNumSamples());
+                b.applyGain (c > 0.0f ? 0.7f / c : 1.0f);
+                const auto f = racine.getChildFile (r.dossier).getChildFile (r.nom + juce::String (++k) + ".wav");
+                f.getParentDirectory().createDirectory();
+                ecrireWav (f, b, 44100.0);
+                ++n;
+            }
+    }
+    return n;
+}
+
+juce::AudioBuffer<float> rendreUnCoup()
+{
+    juce::AudioBuffer<float> b (2, 9000);
+    droz::Rng h;
+    h.seed (3);
+    for (int i = 0; i < b.getNumSamples(); ++i)
+        for (int c = 0; c < 2; ++c)
+            b.setSample (c, i, 0.5f * h.bi() * std::exp (-(float) i / 2000.0f));
+    return b;
+}
+
+bool attendre (Dossiers& d)
+{
+    for (int i = 0; i < 3000 && d.enCours.load(); ++i)
+        juce::Thread::sleep (10);
+    return ! d.enCours.load();
+}
+
+void testDossiers()
+{
+    bool boucle = false;
+    auto fam = [&boucle] (const char* n) { boucle = false; return Dossiers::familleDuNom (n, boucle); };
+    verifier (fam ("OpenHat_01") == Machine::hat && fam ("BD909") == Machine::kick && fam ("808 Snare") == Machine::snare && fam ("Rimshot 3") == Machine::snareFantome && fam ("CustomThat") == Machine::nb, "samples : la famille se lit dans le nom");
+    fam ("DnB Loop 174");
+    verifier (boucle, "samples : une boucle se reconnait a son nom");
+
+    const auto tmp = juce::File::createTempFile ("samples");
+    const auto pack = tmp.getChildFile ("Mon pack");
+    const int n = fabriquerDossier (pack, 6) + 1; // et un fichier a la racine
+    ecrireWav (pack.getChildFile ("Loops").getChildFile ("top.wav"), juce::AudioBuffer<float> (2, 100), 44100.0);
+    ecrireWav (pack.getChildFile ("Snare a la racine.wav"), rendreUnCoup(), 44100.0);
+    verifier (pack.getChildFile ("casse.wav").replaceWithText ("ceci n'est pas un son") && pack.getChildFile ("casse.wav").existsAsFile(), "samples : fichier casse pose");
+    {
+        Dossiers d;
+        verifier (d.ajouter (tmp.getChildFile ("nulle part")) == Dossiers::Ajout::refuse, "samples : un dossier absent est refuse");
+        verifier (d.ajouter (pack) == Dossiers::Ajout::ok && attendre (d), "samples : le dossier est lu");
+        const auto l = d.liste();
+        verifier ((int) l->v.size() == n && l->racines.size() == 1 && l->racines[0].ecartes == 1 && l->racines[0].sous.size() == 6, "samples : " + juce::String ((int) l->v.size()) + " sur " + juce::String (n) + " (" + juce::String (l->racines[0].ecartes) + " dehors, " + juce::String ((int) l->racines[0].sous.size()) + " rayons), la boucle et le fichier casse restent dehors");
+        int justes = 0, oreille = 0;
+        float loin = 0.0f;
+        std::set<std::pair<float, float>> places;
+        for (const auto& v : l->v)
+        {
+            const auto f = v.s->sous == "Kicks" ? Machine::kick : v.s->sous != "Hats" && v.s->sous != "Percs" && v.s->sous != "Divers" ? Machine::snare : v.s->sous == "Hats" ? Machine::hat : v.s->sous == "Percs" ? Machine::peau : Machine::lame;
+            (f == Machine::lame || f == Machine::peau ? oreille : justes) += v.s->famille == f ? 1 : 0;
+            loin = std::max ({ loin, std::abs (v.x - v.s->x), std::abs (v.y - v.s->y) });
+            places.insert ({ v.x, v.y });
+        }
+        verifier (justes == 19 && oreille >= 8, "samples : familles justes (" + juce::String (justes) + " par le nom, " + juce::String (oreille) + " sur 12 a l'oreille)");
+        verifier (places.size() == l->v.size() && loin < 0.12f, "samples : chacun sa place, pres de ses voisins (" + juce::String (loin, 3) + ")");
+        verifier (d.ajouter (pack.getChildFile ("Kicks")) == Dossiers::Ajout::deja, "samples : un sous-dossier deja la n'entre pas deux fois");
+        const auto racine = pack.getFullPathName();
+        auto compte = [&] { int k = 0; for (const auto& v : l->v) k += d.visible (*v.s) ? 1 : 0; return k; };
+        d.montrer (Echantillon::cleSous (racine, "Kicks"), false);
+        verifier (compte() == n - 6, "samples : un sous-dossier se cache");
+        d.seulement (Echantillon::cleSous (racine, "Snares"));
+        verifier (compte() == 6 && ! d.visible (Dossiers::usine), "samples : un sous-dossier seul");
+        d.montrer (racine, false);
+        d.montrer (Echantillon::cleSous (racine, "Hats"), true);
+        verifier (compte() == 6, "samples : rouvrir un sous-dossier d'un dossier cache ne montre que lui");
+    }
+    {
+        Dossiers d; // une autre ouverture : tout vient de l'index
+        d.ouvrir();
+        attendre (d);
+        verifier ((int) d.liste()->v.size() == n && d.aFaire.load() == 1, "samples : seul le fichier casse est relu a l'ouverture suivante (" + juce::String (d.aFaire.load()) + ")");
+        verifier (! d.visible (Dossiers::usine), "samples : les dossiers caches le restent");
+        d.seulement ({});
+    }
+    {
+        // Le plugin : un sample prend la piste, seul, sur le temps, au bon niveau
+        PluginProcessor p;
+        p.dossiers->ouvrir();
+        attendre (*p.dossiers);
+        const auto l = p.dossiers->liste();
+        const auto* k = l->trouver (pack.getChildFile ("Kicks").getChildFile ("Kick_1.wav").getFullPathName());
+        const auto* s = l->trouver (pack.getChildFile ("Snares").getChildFile ("SD 1.wav").getFullPathName());
+        verifier (k != nullptr && s != nullptr, "samples : on les retrouve par leur chemin");
+        if (k == nullptr || s == nullptr)
+            return;
+        const float avantK = crete (rendre (p, { { 0.0, 36, 0.9f } }, 120.0, 0.4)), avantS = crete (rendre (p, { { 0.0, 38, 0.9f } }, 120.0, 0.4));
+        verifier (p.chargerEchantillon (0, *k->s) && p.chargerEchantillon (2, *s->s), "samples : ils se chargent");
+        const auto bk = rendre (p, { { 0.0, 36, 0.9f } }, 120.0, 0.4), bs = rendre (p, { { 0.0, 38, 0.9f } }, 120.0, 0.4);
+        const auto db = [] (float a, float b) { return 20.0f * std::log10 (std::max (1.0e-6f, a) / std::max (1.0e-6f, b)); };
+        verifier (std::abs (db (crete (bk), avantK)) < 7.0f && std::abs (db (crete (bs), avantS)) < 7.0f, "samples : peses comme les sons d'usine (" + juce::String (db (crete (bk), avantK), 1) + ", " + juce::String (db (crete (bs), avantS), 1) + " dB)");
+        verifier (crete (bk, 0, 480) > 0.2f * crete (bk) && crete (bs, 0, 480) > 0.2f * crete (bs), "samples : le vide du debut est retire, le coup tombe sur le temps");
+        const auto m = p.modele();
+        verifier (m.sampleSeul (0) && m.sampleSeul (2) && ! m.sampleSeul (4), "samples : la synthese se tait derriere");
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        PluginProcessor q;
+        q.setStateInformation (etat.getData(), (int) etat.getSize());
+        const auto rk = rendre (q, { { 0.0, 36, 0.9f } }, 120.0, 0.4);
+        verifier (q.modele().sampleSeul (0) && std::abs (crete (rk) - crete (bk)) < 0.02f, "samples : meme son apres rechargement");
+        // Le de prend un autre sample de la meme famille, et rien si son dossier est cache
+        verifier (p.varier ({ 0 }, 5) == 1 && p.modele().extra[0].sample != m.extra[0].sample && p.modele().extra[0].sample.contains ("Kick_"), "samples : le de prend un autre kick du dossier");
+        verifier (p.annuler() && p.modele().extra[0].sample == m.extra[0].sample, "samples : et s'annule");
+        p.dossiers->montrer (pack.getFullPathName(), false);
+        verifier (p.varier ({ 0 }, 5) == 0, "samples : dossier cache, le de n'y pioche pas");
+        p.dossiers->seulement ({});
+        p.chargerSon (0, *usine::trouverSon ("k-deep"));
+        verifier (! p.modele().sampleSeul (0) && p.modele().extra[0].sample.isEmpty(), "samples : un son d'usine reprend la piste");
+        const auto fichier = juce::File (s->s->chemin);
+        fichier.deleteFile();
+        verifier (! p.chargerEchantillon (2, *s->s) && p.modele().extra[2].sample.isNotEmpty(), "samples : fichier disparu, rien ne change");
+    }
+    {
+        const auto idx = Dossiers::dossierDonnees().getChildFile ("samples.idx");
+        juce::MemoryBlock b;
+        idx.loadFileAsData (b);
+        idx.replaceWithData (b.getData(), b.getSize() / 2);
+        Dossiers d;
+        d.ouvrir();
+        verifier (attendre (d) && (int) d.liste()->v.size() == n - 1, "samples : index abime, tout se relit");
+        const auto ailleurs = tmp.getChildFile ("Debranche");
+        pack.moveFileTo (ailleurs);
+        d.relire();
+        verifier (attendre (d) && d.liste()->racines[0].absente && (int) d.liste()->v.size() == n - 1, "samples : disque debranche, les sons restent connus");
+        d.retirer (pack.getFullPathName());
+        verifier (attendre (d) && d.liste()->v.empty() && d.liste()->racines.empty(), "samples : dossier retire");
+        verifier (ailleurs.getChildFile ("Kicks").getChildFile ("Kick_1.wav").existsAsFile(), "samples : les fichiers restent");
+    }
+    tmp.deleteRecursively();
 }
 
 /** Une image de chaque page, apres quelques mesures jouees. */
@@ -267,8 +425,24 @@ int captures (const juce::File& dossier, const juce::String& idKit)
     e->choisirPiste (4);
     e->toutesFamilles();
     image ("16-carte");
+    // Un pack de samples a cote des sons d'usine
+    const auto tmp = juce::File::createTempFile ("pack");
+    fabriquerDossier (tmp.getChildFile ("Mon pack"), 40);
+    fabriquerDossier (tmp.getChildFile ("Terrain"), 12);
+    p.dossiers->ajouter (tmp.getChildFile ("Mon pack"));
+    p.dossiers->ajouter (tmp.getChildFile ("Terrain"));
+    attendre (*p.dossiers);
+    e->ouvrirDossier (tmp.getChildFile ("Mon pack").getFullPathName());
+    e->choisirPiste (2);
+    p.chargerEchantillon (2, *p.dossiers->liste()->v.back().s);
+    image ("17-carte-samples");
+    p.dossiers->seulement (tmp.getChildFile ("Mon pack").getFullPathName());
+    image ("18-carte-un-dossier");
+    e->montrerCarte (false);
+    image ("19-liste-samples");
     p.editorBeingDeleted (e);
     wav.deleteFile();
+    tmp.deleteRecursively();
     return 0;
 }
 
@@ -1169,6 +1343,20 @@ int variations (const juce::File& dossier, const juce::String& idKit)
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceVivant;
+    // Les dossiers de samples de la machine ne se melent pas aux tests
+    struct Donnees
+    {
+        juce::File f = juce::File::createTempFile ("donnees");
+        Donnees()
+        {
+           #if JUCE_WINDOWS
+            _putenv_s ("DROZ_DONNEES", f.getFullPathName().toRawUTF8());
+           #else
+            setenv ("DROZ_DONNEES", f.getFullPathName().toRawUTF8(), 1);
+           #endif
+        }
+        ~Donnees() { f.deleteRecursively(); }
+    } donnees;
     if (argc >= 3 && juce::String (argv[1]) == "rendus")
         return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
     if (argc >= 3 && juce::String (argv[1]) == "captures")
@@ -1192,6 +1380,7 @@ int main (int argc, char** argv)
     testElan();
     testCarte();
     testDe();
+    testDossiers();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

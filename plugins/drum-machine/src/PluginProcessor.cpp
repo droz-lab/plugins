@@ -331,6 +331,21 @@ bool PluginProcessor::chargerSample (int piste, const juce::File& f)
     return true;
 }
 
+bool PluginProcessor::chargerEchantillon (int piste, const Echantillon& s)
+{
+    if (piste < 0 || piste >= nbPistes)
+        return false;
+    Macros m {};
+    auto k = modele();
+    if (! k.poserSample (piste, { juce::File (s.chemin), s.nom, s.famille, s.e }, m))
+        return false;
+    modifier ([&k] (Modele& v) { v = k; });
+    for (int i = 0; i < nbMacros; ++i)
+        if (auto* p = apvts.getParameter (id (piste, "m") + juce::String (i + 1)))
+            p->setValueNotifyingHost (m[(size_t) i]);
+    return true;
+}
+
 void PluginProcessor::repartirSorties (bool troisBus)
 {
     modifier ([troisBus] (Modele& k) {
@@ -501,7 +516,33 @@ int PluginProcessor::varier (const std::vector<int>& pistes, juce::int64 graine)
         mac[(size_t) i] = macros (i);
     juce::Random hasard (graine);
     auto k = modele();
-    const auto changees = de::varier (k, mac, pistes, pEcart->load() * 0.01f, hasard);
+    // Une piste jouee par un sample seul prend un autre sample, proche, des dossiers visibles
+    std::vector<int> synthese, samples;
+    for (int i : pistes)
+        if (i >= 0 && i < nbPistes)
+            (k.sampleSeul (i) ? samples : synthese).push_back (i);
+    const float ecart = juce::jlimit (0.0f, 1.0f, pEcart->load() * 0.01f);
+    auto changees = de::varier (k, mac, synthese, ecart, hasard);
+    if (! samples.empty())
+        dossiers->ouvrir();
+    const auto liste = dossiers->liste();
+    for (int i : samples)
+    {
+        const auto* ici = liste->trouver (k.extra[(size_t) i].sample);
+        if (! de::libre (k, i) || ici == nullptr)
+            continue;
+        std::vector<std::pair<float, const Echantillon*>> v;
+        for (const auto& q : liste->v)
+            if (q.s != ici->s && q.s->famille == ici->s->famille && dossiers->visible (*q.s))
+                v.push_back ({ timbre::distance (ici->s->e, q.s->e), q.s.get() });
+        if (v.empty())
+            continue;
+        std::stable_sort (v.begin(), v.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+        const int parmi = juce::jlimit (1, (int) v.size(), 3 + juce::roundToInt (ecart * ecart * (float) v.size()));
+        const auto& s = *v[(size_t) hasard.nextInt (parmi)].second;
+        if (k.poserSample (i, { juce::File (s.chemin), s.nom, s.famille, s.e }, mac[(size_t) i]))
+            changees.push_back (i);
+    }
     if (changees.empty())
         return 0;
     modifier ([&k] (Modele& m) { m = k; });

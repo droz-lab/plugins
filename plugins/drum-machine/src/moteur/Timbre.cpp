@@ -19,13 +19,18 @@ constexpr char premier = '0'; // 64 caracteres lisibles : '0' a 'o'
 
 Empreinte mesurer (const Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample)
 {
-    constexpr double sr = 48000.0;
-    constexpr double bords[nbInstants + 1] = { 0.0, 0.005, 0.015, 0.04, 0.08, 0.16, 0.3, 0.48, 0.64 };
     std::vector<float> g, d;
-    usine::rendreCoup (p, m, mere, mMere, sr, g, d, 0.65f, -1, 0.8f, sample);
+    usine::rendreCoup (p, m, mere, mMere, 48000.0, g, d, 0.65f, -1, 0.8f, sample);
+    return mesurerSon (g.data(), d.data(), (int) g.size());
+}
+
+Empreinte mesurerSon (const float* g, const float* d, int nb) noexcept
+{
+    constexpr double sr = 48000.0;
+    constexpr double bords[nbInstants + 1] = { 0.0, 0.005, 0.015, 0.04, 0.08, 0.16, 0.3, 0.48, secondes };
     std::array<float, taille> db {};
     float plus = -200.0f;
-    const int n = std::min ((int) g.size(), (int) (bords[nbInstants] * sr));
+    const int n = std::min (nb, (int) (bords[nbInstants] * sr));
     for (int b = 0; b < nbBandes; ++b)
     {
         Svf f1, f2;
@@ -35,7 +40,7 @@ Empreinte mesurer (const Piste& p, const Macros& m, const Piste* mere, const Mac
         int k = 0;
         for (int i = 0; i < n; ++i)
         {
-            f1.traite ((g[(size_t) i] + d[(size_t) i]) * 0.5f);
+            f1.traite ((g[i] + d[i]) * 0.5f);
             f2.traite (f1.bande);
             while (k < nbInstants - 1 && i >= (int) (bords[k + 1] * sr))
                 ++k;

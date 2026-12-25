@@ -51,7 +51,7 @@ float poidsVise (droz::kit::Son son, Machine m) noexcept;
 /** Poids d'un son stereo : la fenetre de 60 ms la plus forte, ponderee comme l'oreille. */
 float poids (const float* g, const float* d, int n, double sr) noexcept;
 /** Regle trimDb pour que le son pese ce qu'il doit. Rend un coup complet : fil de l'interface seulement. */
-void peser (Piste& p, const Macros& m, const Piste* mere, const Macros* mMere);
+void peser (Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample = {});
 /** Rend un coup seul (interface, mesures). */
 void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, double sr, std::vector<float>& g, std::vector<float>& d, float secondes, int coucheSeule = -1, float force = 0.8f, Son2 sample = {});
 } // namespace ddm::usine

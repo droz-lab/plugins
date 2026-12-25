@@ -22,6 +22,7 @@ La boîte à rythme du live de Zomban : seize pistes au plus, chacune avec le so
 - Varier (le dé) : tire autre chose pour un son, un groupe ou tout le kit. Un petit écart retouche les macros, un grand écart prend aussi un autre son du même type, d'abord les plus proches. Le niveau est repesé : le kit reste mixé (une piste avec un sample garde le sien). « La queue suit la tonalité » reste comme choisi. Une piste au cadenas (C) ne bouge pas. Ne touchent jamais au dé : notes, groupes, sorties, niveaux, envois, élans, samples.
 - Annuler et rétablir : 50 pas, tout ce qui fait le kit (sons, macros, courbes, élans, mixage). Pas les macros du kit ni muet et solo, qui se jouent.
 - Sons proches et carte : chaque son d'usine a une empreinte (16 bandes sur 8 instants). Deux sons proches à l'oreille sont voisins sur la carte. On clique ou on glisse d'un point à l'autre pendant que le motif tourne : la piste choisie prend le son.
+- Tes samples : on ajoute des dossiers entiers à la bibliothèque (bouton ou glisser). Chaque fichier est lu en arrière-plan, reçoit une empreinte et une famille (d'après son nom, son dossier, sinon à l'oreille), et prend sa place sur la carte parmi les sons d'usine. On choisit quels dossiers et sous-dossiers sont visibles, sur la carte, dans la liste et dans Proches. Choisir un sample le joue seul, pesé comme un son d'usine ; la synthèse la plus proche reste derrière, éteinte (potard Synthèse). Sur une piste jouée par un sample, le dé prend un autre sample proche, de la même famille et des dossiers visibles. Les boucles (nom) et les fichiers de plus de 10 s sont laissés de côté. Rien n'est copié ni envoyé : seuls des chemins et des mesures sont gardés, sur l'ordinateur.
 - Notes de commande communes à la série (canal 16 par défaut, réglable ou aucun) : 52 varier le kit, 55 kick et snare, 56 hats et cymbales, 57 percussions, 62 annuler. Une note de commande ne joue aucun son. En lecture, la même note au même endroit tire la même chose. Le changement tombe quelques centièmes de seconde après la note : pour un export exact, garder le kit voulu plutôt que la note. Un projet d'avant la 0.3 s'ouvre sans canal de commande.
 - Cosmogony peut enregistrer et rejouer les réglages, comme pour les autres générateurs.
 - Traitement par piste : macros du kit (filtre, disto, clipper, punch, grave, sale, largeur), niveau, panoramique, envois délai et reverb.
@@ -90,6 +91,7 @@ Moteur de snare de YoY (dès que son plugin est publié). Effets par groupe, mé
 - SUPPOSE : les projets de la 0.2 prennent aussi une Présence de 25 %.
 - SUPPOSE : plusieurs pistes des kits d'usine ont déjà un élan, les autres aucun.
 - SUPPOSE : le dé ne change jamais le type d'un son (une snare reste une snare).
-- SUPPOSE : la carte montre les sons d'usine, pas encore tes propres sons enregistrés.
+- SUPPOSE : 30 000 samples au plus. Les étiquettes de caractère ne concernent que les sons d'usine.
+- SUPPOSE : le silence au début d'un sample est retiré à la lecture, pour que le coup tombe sur le temps.
 - SUPPOSE : cliquer un point de la carte pose le son sur la piste ; annuler le retire.
 - SUPPOSE : la queue du kick suit la tonalité seulement si on l'allume.

@@ -177,6 +177,21 @@ inline void sonVoisin (Contexte& c, int piste, int sens)
     const auto& p = c.m.r.pistes[(size_t) piste];
     if (p.active == 0)
         return;
+    if (c.m.sampleSeul (piste)) // un sample : le voisin dans le meme dossier
+    {
+        const auto l = c.p.dossiers->liste();
+        if (const auto* ici = l->trouver (c.m.extra[(size_t) piste].sample))
+        {
+            std::vector<const Echantillon*> v;
+            for (const auto& q : l->v)
+                if (q.s->cle() == ici->s->cle())
+                    v.push_back (q.s.get());
+            const int n = (int) v.size(), k = (int) (std::find (v.begin(), v.end(), ici->s.get()) - v.begin());
+            if (c.p.chargerEchantillon (piste, *v[(size_t) (((k + sens) % n + n) % n)]))
+                c.p.ecouter (piste);
+            return;
+        }
+    }
     const auto v = sonsPour (p.machine);
     if (v.empty())
         return;

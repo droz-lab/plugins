@@ -172,6 +172,7 @@ void PluginEditor::montrerAide()
     const auto t = fr ("Clic sur l'onde d'une piste : l'écouter. Double-clic : sa page Son. Clic droit : son menu.\n\n"
                        "Varier (le dé) tire autre chose : tout le kit en haut, un groupe sur son bandeau, un son sur sa tuile. Le curseur bleu règle l'écart. C ferme le cadenas d'une piste : le dé n'y touche plus.\n\n"
                        "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Proches : ceux qui ressemblent au son de la piste.\n\n"
+                       "Ajouter un dossier (même page) : tes samples prennent place sur la carte. Clic sur un dossier : le montrer ou le cacher. Ctrl + clic : lui seul.\n\n"
                        "Son > Présnare, Prékick ou Préperc : ce qui monte juste avant le coup.\n\n"
                        "Touches : 1 à 4 pages, Ctrl + Z annuler, Ctrl + Maj + Z rétablir, ? aide.\n\n"
                        )

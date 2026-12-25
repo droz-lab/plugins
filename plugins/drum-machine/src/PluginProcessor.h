@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Dossiers.h"
 #include "Modele.h"
 #include "moteur/Moteur.h"
 
@@ -66,6 +67,10 @@ public:
     void ajouterPiste (int piste, droz::kit::Son son, int groupe, const ddm::usine::Son& s);
     void retirerPiste (int piste);
     bool chargerSample (int piste, const juce::File& f);
+    /** Un sample de la bibliotheque prend la piste, seul. Faux : le fichier a disparu ou ne se lit plus. */
+    bool chargerEchantillon (int piste, const ddm::Echantillon& s);
+    /** Les dossiers de samples, communs a toutes les Drum Machine ouvertes. */
+    juce::SharedResourcePointer<ddm::Dossiers> dossiers;
     /** 0 : tout dans la principale. 1 : trois bus (kick et snare, hats et cymbales, le reste). */
     void repartirSorties (bool troisBus);
 

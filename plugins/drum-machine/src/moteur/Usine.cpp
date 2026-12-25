@@ -624,11 +624,11 @@ void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macro
     v->rendre (g.data(), d.data(), n);
 }
 
-void peser (Piste& p, const Macros& m, const Piste* mere, const Macros* mMere)
+void peser (Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample)
 {
     p.trimDb = 0.0f;
     std::vector<float> g, d;
-    rendreCoup (p, m, mere, mMere, 48000.0, g, d, 0.6f, -1, 0.8f);
+    rendreCoup (p, m, mere, mMere, 48000.0, g, d, 0.6f, -1, 0.8f, sample);
     float crete = 1.0e-6f;
     for (size_t i = 0; i < g.size(); ++i)
         crete = std::max ({ crete, std::abs (g[i]), std::abs (d[i]) });

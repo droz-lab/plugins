@@ -22,6 +22,7 @@ public:
     void montrerSons (int piste) { c.choisirSonPour (piste); }
     void montrerProches (int piste) { c.sonsProches (piste); }
     void toutesFamilles() { pageBiblio.toutesFamilles(); }
+    void ouvrirDossier (const juce::String& racine) { pageBiblio.ouvrirDossier (racine); }
     void montrerCarte (bool oui) { pageBiblio.montrerCarte (oui); }
     bool keyPressed (const juce::KeyPress&) override;
     void montrerElan (bool oui) { pageSon.montrerElan (oui); }

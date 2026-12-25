@@ -2,6 +2,7 @@
 // les samples. Lecture et ecriture en XML, tolerantes : une valeur abimee revient dans ses bornes.
 #pragma once
 
+#include "moteur/Timbre.h"
 #include "moteur/Usine.h"
 #include "moteur/Voix.h"
 
@@ -27,6 +28,9 @@ using SamplePtr = std::shared_ptr<const Sample>;
 constexpr double secondesSample = 12.0;
 /** Lit un fichier audio (12 s au plus). nullptr s'il est illisible. Jamais dans processBlock. */
 SamplePtr lireSample (const juce::File& f);
+
+/** Un sample a jouer seul sur une piste. */
+struct SampleChoisi { juce::File fichier; juce::String nom; Machine famille; timbre::Empreinte e; };
 
 /** Un kit d'usine pret a poser : pistes placees et pesees, macros, mixage de depart. */
 struct KitPret
@@ -78,6 +82,10 @@ struct Modele
         const int m = r.pistes[(size_t) i].varianteDe;
         return m >= 0 && m < nbPistes && m != i && r.pistes[(size_t) m].active != 0 ? &r.pistes[(size_t) m] : nullptr;
     }
+    /** Vrai si la piste joue son sample seul, la synthese eteinte derriere. */
+    bool sampleSeul (int i) const noexcept;
+    /** Le sample joue seul, pese comme un son d'usine. Rend les macros de la synthese qui attend derriere. Faux : illisible, rien n'a change. */
+    bool poserSample (int i, const SampleChoisi& s, Macros& m);
     juce::String nom (int i) const { return juce::String::fromUTF8 (r.pistes[(size_t) i].nom); }
     juce::String nomGroupe (int g) const { return juce::String::fromUTF8 (r.groupes[(size_t) g].nom); }
     int nbActives() const noexcept

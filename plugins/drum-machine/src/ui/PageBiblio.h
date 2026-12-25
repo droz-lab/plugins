@@ -10,7 +10,7 @@
 
 namespace ddm::ui
 {
-class PageBiblio : public Page
+class PageBiblio : public Page, public juce::FileDragAndDropTarget
 {
 public:
     explicit PageBiblio (Contexte&);
@@ -24,7 +24,11 @@ public:
     /** Les memes, du plus proche au plus lointain du son de la piste. */
     void montrerProches (int piste);
     void montrerCarte (bool oui);
+    void ouvrirDossier (const juce::String& racine) { dossiers.ouvrir (racine); }
     void toutesFamilles() { familles.clear(); filtrer(); }
+    // Un dossier depose sur la page entre dans la bibliotheque
+    bool isInterestedInFileDrag (const juce::StringArray& f) override;
+    void filesDropped (const juce::StringArray& f, int, int) override;
 
 private:
     struct Item
@@ -34,6 +38,7 @@ private:
         const usine::Son* son = nullptr;
         droz::biblio::Preset preset; // id vide = usine
         int energie = 0;
+        const Echantillon* ech = nullptr; // un sample ; vit dans `echantillons`
     };
     class Liste : public juce::Component, public juce::SettableTooltipClient
     {
@@ -52,25 +57,60 @@ private:
     private:
         PageBiblio& b;
     };
-    /** La carte des sons d'usine : deux sons proches a l'oreille sont voisins. Cliquer ou glisser d'un point a l'autre. */
+    /** La carte des sons, d'usine et des dossiers : deux sons proches a l'oreille sont voisins. Cliquer ou glisser d'un point a l'autre. */
     class Carte : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         explicit Carte (PageBiblio& page) : b (page) {}
         void paint (juce::Graphics&) override;
+        void resized() override { fond = {}; }
         void mouseDown (const juce::MouseEvent& e) override { pose = nullptr; poser (e.position); }
         void mouseDrag (const juce::MouseEvent& e) override { poser (e.position); }
         void mouseMove (const juce::MouseEvent& e) override { survoler (sous (e.position)); }
         void mouseExit (const juce::MouseEvent&) override { survoler (nullptr); }
+        /** Refait les points d'apres les filtres et les dossiers visibles. */
+        void refaire();
 
     private:
-        juce::Point<float> place (const timbre::Place& p) const;
-        const usine::Son* sous (juce::Point<float>) const; // parmi les sons gardes par les filtres
-        void survoler (const usine::Son* s) { if (s != survol) { survol = s; repaint(); } }
+        struct Point
+        {
+            const usine::Son* son;  // l'un ou l'autre
+            const Echantillon* ech;
+            float x, y;
+            bool garde;             // passe les filtres
+            const void* qui() const { return son != nullptr ? (const void*) son : (const void*) ech; }
+            Machine machine() const { return son != nullptr ? son->machine : ech->famille; }
+            juce::String nom() const { return son != nullptr ? fr (son->nom) : ech->nom; }
+        };
+        juce::Point<float> place (const Point& p) const;
+        const Point* sous (juce::Point<float>) const; // parmi les sons gardes par les filtres
+        const Point* trouver (const void* qui) const;
+        void survoler (const Point* p) { const auto* q = p != nullptr ? p->qui() : nullptr; if (q != survol) { survol = q; repaint(); } }
         void poser (juce::Point<float>);
+        void dessinerFond (float echelle);
         PageBiblio& b;
-        const usine::Son* survol = nullptr;
-        const usine::Son* pose = nullptr; // le dernier pose pendant ce geste
+        std::vector<Point> points;
+        juce::Image fond; // les points, refaits seulement quand ils changent : il peut y en avoir des milliers
+        float echelleFond = 0.0f;
+        const void* survol = nullptr;
+        const void* pose = nullptr; // le dernier pose pendant ce geste
+    };
+    /** Les dossiers de samples : montrer ou cacher chacun, et ses sous-dossiers. */
+    class ListeDossiers : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        explicit ListeDossiers (PageBiblio& page) : b (page) {}
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void refaire();
+        void ouvrir (const juce::String& racine) { ouverts.insert (racine); refaire(); }
+        static constexpr int pas = 24;
+
+    private:
+        struct Ligne { juce::String cle, nom; int nb = 0, retrait = 0; bool ouvrable = false, visible = true, absente = false; int ecartes = 0; };
+        PageBiblio& b;
+        std::vector<Ligne> lignes;
+        std::set<juce::String> ouverts;
     };
     struct Puce { juce::String texte, valeur; int sorte; juce::Rectangle<int> r; }; // sorte : 0 famille ou machine, 1 etiquette, 2 energie
     class Filtres : public juce::Component, public juce::SettableTooltipClient
@@ -80,6 +120,7 @@ private:
         void paint (juce::Graphics&) override;
         void mouseUp (const juce::MouseEvent&) override;
         void placer();
+        int bas() const { return puces.empty() ? 0 : puces.back().r.getBottom(); }
 
     private:
         PageBiblio& b;
@@ -88,6 +129,11 @@ private:
     };
 
     void filtrer();
+    void choisirDossier();
+    void ajouterDossier (const juce::File&);
+    std::shared_ptr<const Dossiers::Liste> echantillons = std::make_shared<Dossiers::Liste>();
+    std::set<const Echantillon*> gardesEch; // samples que les filtres laissent passer
+    uint32_t versionVue = 0;
     void charger (const Item&);
     bool choisi (const Item&) const;
     void enregistrer();
@@ -102,7 +148,11 @@ private:
     std::vector<Item> items;
     std::vector<droz::biblio::Preset> presets; // relus a l'ouverture de la page et apres un changement, pas a chaque lettre
     std::set<juce::String> familles, tags, energies;
-    juce::TextButton bKits { "Kits" }, bSons { "Sons" }, bAvant { "Revenir au kit d'avant" }, bEnregistrer { "Enregistrer" }, bProches { "Proches" }, bCarte { "Carte" };
+    juce::TextButton bKits { "Kits" }, bSons { "Sons" }, bAvant { "Revenir au kit d'avant" }, bEnregistrer { "Enregistrer" }, bProches { "Proches" }, bCarte { "Carte" }, bDossier { "Ajouter un dossier" };
+    ListeDossiers dossiers;
+    juce::Viewport vueDossiers;
+    std::unique_ptr<juce::FileChooser> choix;
+    juce::Rectangle<int> rTitreDossiers;
     droz::ui::PointInfo infoPage;
     juce::TextEditor recherche, nom;
     Filtres filtres;
