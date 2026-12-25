@@ -1144,6 +1144,7 @@ bool lirePas (const std::map<std::string, std::string>& k, std::vector<boson::Ac
         a.ajouts = (uint8_t) std::clamp (entier (v[3], 0), 0, 15);
         a.duree = (uint16_t) std::clamp (entier (v[4], 16), 1, dureeMax);
         a.tenu = (uint8_t) (v.size() > 5 && entier (v[5], 0) != 0 ? 1 : 0);
+        a.octave = (int8_t) (v.size() > 6 ? std::clamp (entier (v[6], 0), -2, 2) : 0); // 25/12 : 7e champ, facultatif
         n.push_back (a);
     }
     if (n.empty())
@@ -1170,6 +1171,8 @@ std::string ecrireHarmonie (const std::vector<boson::Accord>& g, int parMesure)
         }
         s += std::to_string ((int) a.degre) + "," + std::to_string ((int) a.alteration) + "," + std::to_string ((int) a.qualite) + ","
            + std::to_string ((int) a.ajouts) + "," + std::to_string (seiziemes[i]) + "," + std::to_string ((int) a.tenu);
+        if (a.octave != 0)
+            s += "," + std::to_string ((int) a.octave); // 25/12 : l'octave de l'accord, ecrite seulement si elle sert
         ticks += std::to_string (exactes[i]);
     }
     s += "\n";

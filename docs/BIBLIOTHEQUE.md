@@ -21,7 +21,9 @@ Les preferences du poste (sorties, canaux, taille de fenetre) ne sont pas des pr
   les plugins. La forme propre d'un plugin voyage a cote, en extension (`x.<plugin>=...`), ignoree par les autres.
 - `droz-harmonie-1` : la ligne `pas=` a ses durees en doubles croches (16 par mesure), pour tous. Cosmogony y ajoute `ticks=`
   (durees exactes, 48 par mesure, triolets compris). Lire une grille de la bibliotheque avec `lireHarmoniePreset`, qui
-  convertit aussi les grilles de Cosmogony 0.8 et avant (ticks ecrits a la place des doubles croches).
+  convertit aussi les grilles de Cosmogony 0.8 et avant (ticks ecrits a la place des doubles croches). Un pas peut avoir
+  un 7e champ, l'octave de l'accord (-2 a +2, absent = 0 : fondamentale au-dessus de la tonique), voir
+  `droz::boson::demiTonsDepuisTonique`.
 - Une memoire (scene) pointe vers des presets (`Ref`, ecrite `@<id>`), elle ne les recopie pas. Les presets cites sont copies
   dans `<live>/Bibliotheque/` (Emporter) : le dossier de live marche seul sur une cle USB.
 - Cadenas R M S : un chargement ou une memoire ne touche pas a un type verrouille.

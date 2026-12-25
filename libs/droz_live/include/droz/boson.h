@@ -37,8 +37,18 @@ struct Accord
     uint8_t ajouts = 0;      // bits : 1 septieme, 2 neuvieme, 4 onzieme, 8 treizieme
     uint16_t duree = 16;     // en double-croches (16 = une mesure de 4/4)
     uint8_t tenu = 0;        // 1 : prolonge l'accord precedent sans le rejouer
-    uint8_t reserve = 0;
+    int8_t octave = 0;       // 25/12 (ex-reserve) : -2 a +2 ; 0 = la fondamentale de 0 a 11 demi-tons AU-DESSUS de la tonique,
+                             // -1 = l'octave en dessous (le V sous la tonique), +1 = au-dessus. Voir demiTonsDepuisTonique.
 };
+
+/** Ou tombe la fondamentale d'un accord, en demi-tons depuis la tonique (transposition comprise a part) : `degreDemiTons`
+    = le degre dans la gamme (0 a 11), plus l'alteration, plus l'octave choisie. Un I a l'octave 0 vaut 0 ; un V vaut 7, ou
+    -5 a l'octave -1. Le meme repere pour tous les generateurs : le registre ne change plus avec la tonalite. */
+inline int demiTonsDepuisTonique (const Accord& a, int degreDemiTons) noexcept
+{
+    const int o = a.octave < -2 ? -2 : (a.octave > 2 ? 2 : a.octave);
+    return degreDemiTons + a.alteration + 12 * o;
+}
 
 /** Ce que Cosmogony publie. Taille fixe, copiable telle quelle. */
 struct Etat

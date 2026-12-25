@@ -796,6 +796,18 @@ int main()
         VERIFIE (bi::lireHarmonie (bi::ecrireHarmonie (gr), gr2) && gr2.size() == 3 && gr2[1].degre == 6 && gr2[1].alteration == -1
                  && gr2[2].tenu == 1 && gr2[2].duree == 8);
         {
+            // 25/12 : l'octave de chaque accord (7e champ, ecrit seulement si non nul) ; un fichier d'avant lit 0
+            auto go = gr;
+            go[1].octave = -1;
+            go[2].octave = 2;
+            VERIFIE (bi::lireHarmonie (bi::ecrireHarmonie (go), gr2) && gr2[0].octave == 0 && gr2[1].octave == -1 && gr2[2].octave == 2);
+            droz::boson::Accord v;
+            v.degre = 5;
+            VERIFIE (droz::boson::demiTonsDepuisTonique (v, 7) == 7);
+            v.octave = -1;
+            VERIFIE (droz::boson::demiTonsDepuisTonique (v, 7) == -5);
+        }
+        {
             // Durees : doubles croches dans le fichier, quelle que soit l'unite du plugin qui ecrit ou qui lit.
             std::vector<droz::boson::Accord> tk (3);
             tk[0].duree = 48;  // une mesure
