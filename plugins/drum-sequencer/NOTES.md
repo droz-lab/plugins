@@ -178,3 +178,5 @@ Relecture 0.34 (second agent) : rien de bloquant ; tempo usuel des 4 nouveaux st
 
 0.35.0 (2026-12-25, demandes Zomban 20h37-20h39) : crash dans les fills et apres les drops, « pas systematique, juste possible, en fonction de l'intensite, organique » (chances dans Drop.h impacter et Generateur.h apres fill ; gardees a 100 % si fillsPrototype pour les empreintes du prototype). Conditions 10 PHR, 11 APF, 12 ARC (PluginProcessor passe), menu « Ne joue que » (modifierToutePiste champ 5). La grille ne montre pas encore en pale les pas qui attendent leur moment (a faire si Zomban le demande).
 Relecture 0.35 (second agent) : rien de bloquant. Laisse : la crash apres un fill ne cherche que la piste « crash » (pas la ride), alors que le debut de fill et l'impact du drop prennent la ride a defaut.
+
+0.36.0 (2026-12-25, Zomban) : chances de la crash apres un drop = 10 % (intensite 1), 17 %, 25 % (3), 50 %, 100 % (5).

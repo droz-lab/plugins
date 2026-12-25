@@ -324,8 +324,9 @@ inline Pas impacter (Pas x, int v, int I, int crash, uint32_t sd = 0) noexcept
 {
     // 0.35 (Zomban : « pas systematique, juste possible, en fonction de l'intensite, organique ») : la crash du 1 apres le drop
     // a une chance qui monte avec l'intensite ; l'open hat de secours, un peu moins souvent
-    static constexpr double chanceCrash[5] = { 0.35, 0.6, 0.8, 0.92, 1.0 };
-    static constexpr double chanceHat[5] = { 0.0, 0.45, 0.65, 0.85, 1.0 };
+    // 0.36 (Zomban) : 1 fois sur 10 a l'intensite 1, 1 fois sur 4 a 3, chaque fois a 5
+    static constexpr double chanceCrash[5] = { 0.1, 0.17, 0.25, 0.5, 1.0 };
+    static constexpr double chanceHat[5] = { 0.0, 0.1, 0.2, 0.4, 1.0 };
     const int i = std::clamp (I, 1, 5) - 1;
     const bool cymbale = v == crash && hash (static_cast<int64_t> (sd), 0, 1601) < (crash != 6 ? chanceCrash[i] : chanceHat[i]);
     if (v == 0 || cymbale)
