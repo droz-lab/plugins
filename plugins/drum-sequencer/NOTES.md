@@ -180,3 +180,6 @@ Relecture 0.34 (second agent) : rien de bloquant ; tempo usuel des 4 nouveaux st
 Relecture 0.35 (second agent) : rien de bloquant. Laisse : la crash apres un fill ne cherche que la piste « crash » (pas la ride), alors que le debut de fill et l'impact du drop prennent la ride a defaut.
 
 0.36.0 (2026-12-25, Zomban) : chances de la crash apres un drop = 10 % (intensite 1), 17 %, 25 % (3), 50 %, 100 % (5).
+
+0.37.0 (2026-12-25, Zomban : « amene les noms des parametres mappes dans les courbes, DS et O ») : champ « vers… » par courbe (PluginProcessor::nomsCourbes, fil de l'interface, etat noms_courbes, 40 caracteres max). Accord avec le fil Orbiter : meme champ, nom publie par un Droz cible plus tard en piece commune. Les noms suivent la suppression d'une courbe et le changement de style (courbes verrouillees). Limite : annuler, rappeler une memoire ou importer un groove remplace les courbes sans leurs noms (les noms restent par place).
+Relecture 0.37 (second agent) : noms qui glissaient au changement de style, corrige ; le reste note ci-dessus.
