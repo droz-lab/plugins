@@ -1289,7 +1289,25 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         {
             // 24/12 : un nom long se serre (puis se coupe) avant l'engrenage, au lieu de passer dessous
             const int x0 = l.getX() + 92, x1 = boutonReglages (zone, v).getX() - 4;
-            g.drawFittedText (processor.nomPiste (v), x0, l.getY(), juce::jmax (10, x1 - x0), l.getHeight(), juce::Justification::centredLeft, 1, 0.8f);
+            // 25/12 (Zomban) : le role aussi, sous le nom (petites capitales, sa couleur) ; ligne basse : un point de couleur
+            static const char* nomsRoles[] = { "", "Pouls", "Backbeat", "Clave", "Réponse", "Accomp.", "Libre" };
+            const int ro = juce::jlimit (1, 6, roleV[v]);
+            const auto cr = pal::couleurRole (ro).withMultipliedAlpha (muet ? 0.45f : 1.0f);
+            if (l.getHeight() >= 26)
+            {
+                const int hn = 15, y0 = l.getCentreY() - (hn + 10) / 2;
+                g.drawFittedText (processor.nomPiste (v), x0, y0, juce::jmax (10, x1 - x0), hn, juce::Justification::centredLeft, 1, 0.8f);
+                g.setColour (cr);
+                g.setFont (droz::ui::caps (7.5f));
+                g.drawText (droz::ui::upper (fr (nomsRoles[ro])), x0, y0 + hn, juce::jmax (10, x1 - x0), 10, juce::Justification::centredLeft, true);
+            }
+            else
+            {
+                g.setColour (cr);
+                g.fillEllipse ((float) x0, (float) l.getCentreY() - 3.0f, 6.0f, 6.0f);
+                g.setColour (muet ? colours::dim : colours::text);
+                g.drawFittedText (processor.nomPiste (v), x0 + 10, l.getY(), juce::jmax (10, x1 - x0 - 10), l.getHeight(), juce::Justification::centredLeft, 1, 0.8f);
+            }
         }
         const auto bm = boutonMuet (zone, v).toFloat(), bv = boutonVerrou (zone, v).toFloat();
         const bool solo = processor.reglagePiste (v, PluginProcessor::ChampPiste::solo) != 0;
