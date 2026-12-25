@@ -142,24 +142,29 @@ inline Evenement modulation (Source source, int note, ParametreModulation p, flo
     return e;
 }
 
-/** Un coup de fond a venir (Drum Sequencer, 26/12), envoye au moins `avanceAnnonce` noires avant : la Drum Machine
-    fait partir sa presnare devant. Jamais pour un fill, un roll, un drop, une note fantome ou un coup incertain
-    (chance, condition). Un coup non annonce n'est pas un coup de fond. note = note MIDI de la piste, valeur = force,
-    extra = 1 si c'est le dernier coup de fond de cette piste dans la phrase (ou avant son fill), sinon 0,
-    positionNoires = date du coup, en noires de l'hote. Trop tard pour l'avance (depart, saut) : l'envoyer quand meme.
-    Un coup deja annonce qui ne viendra plus (drop, mute, fill a la main) : la meme annonce, force 0, l'annule. */
+/** Un coup de fond a venir (Drum Sequencer, 26/12), pour que la Drum Machine fasse partir sa presnare devant.
+    Jamais pour un fill, un roll, un drop, une note fantome ou un coup incertain (chance, condition).
+    - Quand : une fois par coup, au moins `avanceAnnonce` noires avant, comptees depuis la fin du bloc. Trop tard
+      (depart, saut, retour de boucle) : l'envoyer quand meme, dans le premier bloc, pour les coups deja proches.
+    - note = note MIDI de la piste ; valeur = force 1-127, plus 128 si c'est le dernier coup de fond de cette piste dans
+      la phrase (ou avant son fill). Force 0 : le coup annonce a cette note et cette date ne viendra plus.
+    - extra = place libre avant le coup, en noires : le temps depuis le coup precedent de cette note, quel qu'il soit
+      (ghost, fill...). positionNoires = date du coup, en noires de l'hote, jamais ramenee au debut d'une boucle. */
 constexpr double avanceAnnonce = 1.25;
-inline Evenement annonce (Source source, int note, int velocite, bool finDePhrase, double positionNoires) noexcept
+inline Evenement annonce (Source source, int note, int velocite, bool finDePhrase, float placeLibre, double positionNoires) noexcept
 {
+    const int force = velocite < 0 ? 0 : (velocite > 127 ? 127 : velocite);
     Evenement e;
     e.type = TypeEvenement::annonce;
     e.source = source;
     e.note = (uint8_t) (note < 0 ? 0 : (note > 127 ? 127 : note));
-    e.valeur = (uint8_t) (velocite < 0 ? 0 : (velocite > 127 ? 127 : velocite));
-    e.extra = finDePhrase ? 1.0f : 0.0f;
+    e.valeur = (uint8_t) (force > 0 && finDePhrase ? force | 128 : force);
+    e.extra = placeLibre;
     e.positionNoires = positionNoires;
     return e;
 }
+inline int forceAnnonce (const Evenement& e) noexcept { return e.valeur & 127; }
+inline bool finAnnonce (const Evenement& e) noexcept { return (e.valeur & 128) != 0; }
 
 /** L'instance d'une note (24 bits bas) : la comparer a (instance de presence & 0xffffff). */
 inline uint32_t instanceNote (const Evenement& e) noexcept { return (uint32_t) e.extra; }
