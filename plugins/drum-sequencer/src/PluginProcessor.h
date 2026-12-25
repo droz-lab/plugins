@@ -1,4 +1,5 @@
 #pragma once
+#include <droz/kit.h>
 
 
 #include "moteur/Cartes.h"
@@ -81,6 +82,7 @@ public:
         minuterieScenes.stopTimer();
         scenesBoson->quitter (instanceBoson);
         pistesBoson.quitter (instanceBoson);
+        kitsBoson.quitter (instanceBoson);
         live2->quitter (instanceBoson);
         clavesBoson.quitter (instanceBoson);
     }
@@ -215,6 +217,39 @@ public:
     // 0.17 (Zomban) : roles des pistes, clave, swing et placement par groupe (gardes par les memoires)
     int rolePiste (int v) const noexcept { return v >= 0 && v < dds::maxPistes ? editionsUI.role[v] : 0; }
     int roleEffectif (int v) const;
+    // 0.28 (Zomban, 24/12) : pistes a sons et groupes variables, le modele commun avec la boite a rythme (droz/kit.h).
+    // Le son et le groupe d'une piste se choisissent ; -1 = celui du style (son) ou celui du son (groupe).
+    struct KitPerso
+    {
+        uint8_t version = 1;
+        int8_t son[dds::maxPistes];
+        int8_t groupe[dds::maxPistes];
+        droz::kit::Groupe groupes[droz::kit::maxGroupes];
+        KitPerso()
+        {
+            std::fill (std::begin (son), std::end (son), (int8_t) -1);
+            std::fill (std::begin (groupe), std::end (groupe), (int8_t) -1);
+            droz::kit::Kit k;
+            droz::kit::groupesDeDepart (k);
+            std::copy (k.groupes.begin(), k.groupes.end(), groupes);
+        }
+    };
+    KitPerso kitPerso; // fil de l'interface
+    droz::kit::Son sonDe (int v) const;
+    bool sonChoisi (int v) const noexcept { return v >= 0 && v < dds::maxPistes && kitPerso.son[v] >= 0; }
+    int groupeDe (int v) const;
+    juce::String nomPiste (int v) const;
+    juce::String nomGroupe (int g) const;
+    /** s < 0 : le son du style. Donne aussi la note de la piste (carte de notes). */
+    void choisirSon (int v, int s);
+    void choisirGroupe (int v, int g);
+    void renommerGroupe (int g, const juce::String& nom);
+    void colorerGroupe (int g, int couleur);
+    /** Un groupe de plus (le premier libre), -1 s'il y en a deja 8. */
+    int ajouterGroupe();
+    bool ajouterGroupeLibre() const noexcept { for (const auto& g : kitPerso.groupes) if (! g.actif) return true; return false; }
+    droz::kit::Kit kitPublie() const;
+    std::atomic<uint32_t> versionKit { 0 };
     void reglerRole (int v, int role);
     int claveModele() const noexcept { return editionsUI.claveModele; }
     int claveDuStyle() const;
@@ -400,6 +435,7 @@ public:
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
     std::atomic<bool> compoRepliee { false }; // 0.23 : bandeau Compo Groove replie (garde dans l'etat)
     // 24/12 : fenetres du bas et de droite (droz::ui::Disposition, texte court) et barre d'edition repliee, gardees dans l'etat
+    std::atomic<int> hauteurBasUI { 172 }; // 25/12 : hauteur de la fenetre du bas (reglee a la souris)
     std::atomic<int> dispositionUI { -1 }; // bas | droite << 4 | basReplie << 8 | droiteReplie << 9 ; -1 = par defaut
     std::atomic<bool> editionRepliee { false };
     std::atomic<int> carteNotes { 0 }; // 0.24 : carte de notes (dds::Carte : GM, Addictive Drums 2), gardee dans l'etat
@@ -464,6 +500,7 @@ private:
         void timerCallback() override { if (f) f(); }
     };
     Minuterie minuterieScenes;
+    droz::kit::Kits kitsBoson; // 0.28 : le kit publie pour la boite a rythme
     juce::SpinLock verrouNom;
     juce::String nomPisteDaw;
     juce::uint32 pisteAnnonceeMs = 0;

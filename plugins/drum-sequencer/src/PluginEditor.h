@@ -36,11 +36,18 @@ public:
 
     juce::Rectangle<int> ligne (juce::Rectangle<int> zone, int v) const;
     int nbV = dds::nbPistes; // pistes affichees (kit + ajoutees)
-    static constexpr int largeurNoms = 320, hauteurLigne = 31, espaceGroupe = 8;
+    static constexpr int largeurNoms = 286, hauteurLigne = 31, espaceGroupe = 8; // 25/12 : colonne des roles plus etroite (320 avant)
     // 0.22 : lignes rangees par role (Pouls, Backbeat, Clave, Reponse, Accompagnement, Libre)
     int ordre[dds::maxPistes] {}, rangLigne[dds::maxPistes] {}, roleV[dds::maxPistes] {}, groupeLigne[dds::maxPistes] {};
+    int groupeV[dds::maxPistes] {}; // 0.28 : groupe de la piste (droz/kit.h)
+    uint32_t versionKitVue = 0;
     int nbRoles = 0;
     void rangerParRole();
+    // 25/12 (Zomban) : glisser une piste (sa poignee, a gauche du nom) sur un autre role
+    static constexpr int xNom = 58; // le nom commence ici (92 avant)
+    juce::Rectangle<int> poignee (juce::Rectangle<int> zone, int v) const { const auto l = ligne (zone, v); return { l.getX() + 46, l.getY() + 2, 10, l.getHeight() - 4 }; }
+    int pisteRole = -1, cibleRole = 0, sourisRoleY = 0;
+    int roleSousY (juce::Rectangle<int> zone, int y) const;
 
     int mesureAffichee = 0; // 0..3 dans le cycle
     bool suivre = true, voirVariations = true, voirFills = true;
@@ -82,6 +89,7 @@ private:
     juce::Rectangle<int> boutonDe (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonChoix (juce::Rectangle<int> zone, int v) const;
     void menuSon (int v);
+    void menuGroupe (int g);
     juce::Rectangle<int> boutonReglages (juce::Rectangle<int> zone, int v) const;
     void menuPiste (int v);
     juce::Rectangle<int> enTeteGroupe (juce::Rectangle<int> zone, int g) const;
@@ -842,6 +850,24 @@ private:
     int gaucheW = 1076;
     juce::Rectangle<int> zoneDroite, zonePageDroite;
     bool pageVisible (int k) const { return (dispo.bas == k && ! dispo.basReplie) || (dispo.droite == k && ! dispo.droiteReplie); }
+    // 25/12 (Zomban : « une fenetre seulement, layout ajustable ») : page 6 = Live (2 pads + memoires reduites), premiere
+    // dans les onglets ; la fenetre de droite repliee par defaut ; la hauteur du bas se regle en tirant son bord haut
+    static constexpr int pageLive = 6, nbPagesUI = 7;
+    static int pageDeOnglet (int k) { return k == 0 ? pageLive : k - 1; }
+    static int ongletDePage (int p) { return p == pageLive ? 0 : p + 1; }
+    struct PoigneeBas final : public juce::Component, public juce::SettableTooltipClient
+    {
+        explicit PoigneeBas (Contenu& c) : contenu (c) { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); setRepaintsOnMouseActivity (true); }
+        void paint (juce::Graphics& g) override;
+        void mouseDown (const juce::MouseEvent&) override { depart = contenu.hauteurBasActuelle(); }
+        void mouseDrag (const juce::MouseEvent& e) override { contenu.reglerHauteurBas (depart - e.getDistanceFromDragStartY()); }
+        void mouseDoubleClick (const juce::MouseEvent&) override { contenu.reglerHauteurBas (hauteurBasDefaut); }
+        Contenu& contenu;
+        int depart = 0;
+    };
+    PoigneeBas poigneeBas { *this };
+    int hauteurBasActuelle() const;
+    void reglerHauteurBas (int h);
     void appliquerDisposition();
     void placerPage (int k, juce::Rectangle<int> r);
     juce::Rectangle<int> zoneLettre (int i) const { return caseMesure (i).withWidth (42); } // clic : A <-> B
@@ -856,7 +882,7 @@ private:
         Contenu& contenu;
     };
     FermeurDehors fermeur { *this };
-    static constexpr int hauteurBas = 172; // 24/12 : la grille d'abord, la fenetre du bas plus basse
+    static constexpr int hauteurBasDefaut = 172, hauteurBasMin = 120, hauteurBasMax = 420; // 25/12 : reglable a la souris
     bool choixVientDOuvrir = false;
     void fermerDehors (const juce::MouseEvent& e);
     void menuReinitialiser();

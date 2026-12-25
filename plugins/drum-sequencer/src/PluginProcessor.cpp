@@ -970,6 +970,7 @@ void PluginProcessor::publierScenes()
             const auto& mem = memoire (g * 16 + c);
             m->poser (g, c, mem.pleine, mem.nom.toRawUTF8());
         }
+    kitsBoson.publier (instanceBoson, droz::boson::Source::drumSequencer, kitPublie(), (uint64_t) juce::Time::getMillisecondCounter() + 1);
     m->galaxie = (int8_t) juce::jlimit (0, 15, banqueVue.load());
     const int a = memoireActive.load();
     m->caseActive = (int8_t) (a >= 0 && a / 16 == m->galaxie ? a % 16 : -1);
@@ -1017,7 +1018,11 @@ void PluginProcessor::retirerPiste (int v)
         e.ampPitch[w] = e.ampPitch[w + 1];
         e.solo[w] = e.solo[w + 1];
         e.muetLibre[w - dds::nbPistes] = e.muetLibre[w + 1 - dds::nbPistes];
+        kitPerso.son[w] = kitPerso.son[w + 1]; // 0.28 : le son et le groupe suivent leur piste
+        kitPerso.groupe[w] = kitPerso.groupe[w + 1];
     }
+    kitPerso.son[n - 1] = kitPerso.groupe[n - 1] = -1;
+    ++versionKit;
     --e.ajoutees;
     // courbes qui visaient cette piste : elles passent a "Tout" ; les suivantes suivent leur piste
     for (int i = 0; i < e.courbes.nb; ++i)
@@ -3856,6 +3861,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("courbes_masquees", courbesMasquees.load(), nullptr);
     state.setProperty ("compo_repliee", compoRepliee.load(), nullptr);
     state.setProperty ("disposition_ui", dispositionUI.load(), nullptr);
+    state.setProperty ("hauteur_bas_ui", hauteurBasUI.load(), nullptr);
     state.setProperty ("edition_repliee", editionRepliee.load(), nullptr);
     state.setProperty ("carte_notes", carteNotes.load(), nullptr);
     state.setProperty ("mods_fills", sortieModsFills.load(), nullptr);
@@ -3881,6 +3887,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     // Pas ecrits a la main et memoires : copies brutes de structures de taille fixe (relues seulement si la taille colle).
     state.setProperty ("editions", juce::MemoryBlock (&editionsUI, sizeof (editionsUI)).toBase64Encoding(), nullptr);
     state.setProperty ("structure", juce::MemoryBlock (&structureUI, sizeof (structureUI)).toBase64Encoding(), nullptr); // 0.22
+    state.setProperty ("kit", juce::MemoryBlock (&kitPerso, sizeof (kitPerso)).toBase64Encoding(), nullptr);              // 0.28
     juce::ValueTree mems ("MEMOIRES");
     for (int i = 0; i < nbMemoires; ++i)
         if (memoires[(size_t) i].pleine)
@@ -3915,6 +3922,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     courbesMasquees = static_cast<bool> (state.getProperty ("courbes_masquees", false));
     compoRepliee = static_cast<bool> (state.getProperty ("compo_repliee", false));
     dispositionUI = juce::jlimit (-1, 1023, static_cast<int> (state.getProperty ("disposition_ui", -1)));
+    hauteurBasUI = juce::jlimit (120, 420, static_cast<int> (state.getProperty ("hauteur_bas_ui", 172)));
     editionRepliee = static_cast<bool> (state.getProperty ("edition_repliee", false));
     carteNotes = juce::jlimit (0, (int) dds::Carte::nb - 1, static_cast<int> (state.getProperty ("carte_notes", 0)));
     sortieModsFills = juce::jlimit (0, 2, static_cast<int> (state.getProperty ("mods_fills", 0)));
@@ -3940,6 +3948,31 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = tokens.size() == dds::nbPistes ? juce::jlimit (0, 1000000, tokens[v].getIntValue()) : 0;
     structureUI = {};
+    {
+        // 0.28 : sons et groupes des pistes (lecture tolerante : illisible = ceux du style)
+        kitPerso = {};
+        juce::MemoryBlock mb;
+        if (mb.fromBase64Encoding (state.getProperty ("kit").toString()) && mb.getSize() == sizeof (KitPerso))
+        {
+            KitPerso k;
+            std::memcpy (static_cast<void*> (&k), mb.getData(), sizeof (KitPerso));
+            if (k.version == 1)
+            {
+                for (int v = 0; v < dds::maxPistes; ++v)
+                {
+                    k.son[v] = (int8_t) (k.son[v] >= 0 && k.son[v] < droz::kit::nbSons ? k.son[v] : -1);
+                    k.groupe[v] = (int8_t) (k.groupe[v] >= 0 && k.groupe[v] < droz::kit::maxGroupes ? k.groupe[v] : -1);
+                }
+                for (auto& g : k.groupes)
+                {
+                    g.nom[droz::kit::tailleNom - 1] = 0;
+                    g.couleur = (uint8_t) (g.couleur % 8);
+                }
+                kitPerso = k;
+            }
+        }
+        ++versionKit;
+    }
     {
         // 0.22 : onglets Structure et Interactions (lecture tolerante : un bloc plus court garde les valeurs par defaut)
         juce::MemoryBlock mb;
@@ -4058,4 +4091,152 @@ void PluginProcessor::geste (int g)
             break;
         default: break;
     }
+}
+
+//==============================================================================
+// 0.28 : sons et groupes des pistes (droz/kit.h, commun avec la boite a rythme). Fil de l'interface.
+droz::kit::Son PluginProcessor::sonDe (int v) const
+{
+    if (sonChoisi (v))
+        return (droz::kit::Son) kitPerso.son[v];
+    const auto kit = dds::kitDe (reglages());
+    if (v == 1 || v == 3) // ghost kick, ghost snare (le style ne change pas ces deux places)
+        return v == 1 ? droz::kit::Son::kickFantome : droz::kit::Son::snareFantome;
+    droz::kit::Son s = droz::kit::Son::peau;
+    if (v >= 0 && v < dds::maxPistes && droz::kit::sonDeNote (kit.note[v], s))
+        return s;
+    return v >= dds::nbPistes ? droz::kit::Son::glitch : droz::kit::Son::peau;
+}
+
+int PluginProcessor::groupeDe (int v) const
+{
+    if (v >= 0 && v < dds::maxPistes && kitPerso.groupe[v] >= 0 && kitPerso.groupes[kitPerso.groupe[v]].actif)
+        return kitPerso.groupe[v];
+    const int g = droz::kit::groupeParDefaut (sonDe (v));
+    return kitPerso.groupes[g].actif ? g : 0;
+}
+
+juce::String PluginProcessor::nomPiste (int v) const
+{
+    if (! sonChoisi (v))
+        return ddsui::nomPiste (dds::kitDe (reglages()), v);
+    return juce::String::fromUTF8 (droz::kit::info (sonDe (v)).nom);
+}
+
+juce::String PluginProcessor::nomGroupe (int g) const
+{
+    g = juce::jlimit (0, droz::kit::maxGroupes - 1, g);
+    const juce::String n = juce::String::fromUTF8 (kitPerso.groupes[g].nom);
+    return n.isNotEmpty() ? n : juce::String::fromUTF8 (droz::kit::nomGroupe (g));
+}
+
+namespace
+{
+// la cle du son pour la carte de notes (moteur/Cartes.h)
+const char* cleCarte (droz::kit::Son s)
+{
+    using S = droz::kit::Son;
+    switch (s)
+    {
+        case S::kick: case S::kickFantome: return "kick";
+        case S::snare: case S::snareFantome: return "snare";
+        case S::rim: return "rim";
+        case S::clap: return "clap";
+        case S::hatFerme: return "ch";
+        case S::hatPedale: return "ch2";
+        case S::hatOuvert: return "oh";
+        case S::shaker: return "shk";
+        case S::cabasa: return "cab";
+        case S::tambourin: return "tamb";
+        case S::ride: return "ride";
+        case S::clocheRide: case S::cloche: case S::triangle: return "bell";
+        case S::crash: return "crash";
+        case S::tomAigu: return "tomh";
+        case S::tom: return "tom";
+        case S::tomBasse: return "toml";
+        case S::conga: case S::peau: return "conga";
+        case S::woodblock: return "wood";
+        case S::clave: return "clave";
+        default: return nullptr;
+    }
+}
+} // namespace
+
+void PluginProcessor::choisirSon (int v, int s)
+{
+    if (v < 0 || v >= dds::maxPistes)
+        return;
+    kitPerso.son[v] = (int8_t) (s >= 0 && s < droz::kit::nbSons ? s : -1);
+    kitPerso.groupe[v] = -1; // le groupe suit le nouveau son (crash -> Cymbales, shaker -> Hats)
+    int n = 0;
+    if (s >= 0)
+    {
+        const auto so = (droz::kit::Son) s;
+        n = dds::noteCarte (static_cast<dds::Carte> (carteNotes.load()), v, cleCarte (so), droz::kit::info (so).note);
+    }
+    reglerPiste (v, ChampPiste::note, n);
+    ++versionKit;
+}
+
+void PluginProcessor::choisirGroupe (int v, int g)
+{
+    if (v < 0 || v >= dds::maxPistes || g < -1 || g >= droz::kit::maxGroupes)
+        return;
+    kitPerso.groupe[v] = (int8_t) g;
+    if (g >= 0)
+        kitPerso.groupes[g].actif = 1;
+    ++versionKit;
+}
+
+void PluginProcessor::renommerGroupe (int g, const juce::String& nom)
+{
+    if (g < 0 || g >= droz::kit::maxGroupes)
+        return;
+    droz::kit::copierNom (kitPerso.groupes[g].nom, nom.trim().toRawUTF8());
+    ++versionKit;
+}
+
+void PluginProcessor::colorerGroupe (int g, int couleur)
+{
+    if (g < 0 || g >= droz::kit::maxGroupes)
+        return;
+    kitPerso.groupes[g].couleur = (uint8_t) juce::jlimit (0, 7, couleur);
+    ++versionKit;
+}
+
+int PluginProcessor::ajouterGroupe()
+{
+    for (int g = 0; g < droz::kit::maxGroupes; ++g)
+        if (! kitPerso.groupes[g].actif)
+        {
+            kitPerso.groupes[g].actif = 1;
+            ++versionKit;
+            return g;
+        }
+    return -1;
+}
+
+droz::kit::Kit PluginProcessor::kitPublie() const
+{
+    droz::kit::Kit k;
+    std::copy (std::begin (kitPerso.groupes), std::end (kitPerso.groupes), k.groupes.begin());
+    const auto& noms = ddsui::nomsStyles();
+    droz::kit::copierNom (k.nom, noms[juce::jlimit (0, juce::jmax (0, noms.size() - 1), (int) apvts.getRawParameterValue ("style")->load())].toRawUTF8());
+    const auto kit = dds::kitDe (reglages());
+    const auto carte = static_cast<dds::Carte> (carteNotes.load());
+    const int n = nbPistesActives();
+    for (int v = 0; v < n && v < droz::kit::maxPistes; ++v)
+    {
+        auto& p = k.pistes[(size_t) v];
+        p.active = 1;
+        p.son = sonDe (v);
+        p.groupe = (uint8_t) groupeDe (v);
+        p.role = (droz::kit::Role) juce::jlimit (0, 6, roleEffectif (v));
+        const int nn = reglagePiste (v, ChampPiste::note);
+        p.note = (uint8_t) juce::jlimit (0, 127, nn > 0 ? nn : dds::noteCarte (carte, v, kit.son[v], kit.note[v]));
+        p.varianteDe = (int8_t) (p.son == droz::kit::Son::kickFantome ? 0 : p.son == droz::kit::Son::snareFantome ? 2 : -1);
+        p.coupee = piste_muette (v) ? 1 : 0;
+        droz::kit::copierNom (p.nom, nomPiste (v).toRawUTF8());
+    }
+    return k;
 }
