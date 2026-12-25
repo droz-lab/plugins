@@ -84,7 +84,7 @@ enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles,
 
 /** Ce qui arrive a une date precise (une frappe de kick pour la basse, un fill pour les transitions...). */
 /** geste : un reglage touche a la main dans un plugin Droz (pour le looper de Cosmogony, voir mappage.h). */
-enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste, note, modulation };
+enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste, note, modulation, annonce };
 
 struct Evenement
 {
@@ -138,6 +138,25 @@ inline Evenement modulation (Source source, int note, ParametreModulation p, flo
     e.note = (uint8_t) (note < 0 ? 0 : (note > 127 ? 127 : note));
     e.valeur = (uint8_t) p;
     e.extra = valeur;
+    e.positionNoires = positionNoires;
+    return e;
+}
+
+/** Un coup de fond a venir (Drum Sequencer, 26/12), envoye au moins `avanceAnnonce` noires avant : la Drum Machine
+    fait partir sa presnare devant. Jamais pour un fill, un roll, un drop, une note fantome ou un coup incertain
+    (chance, condition). Un coup non annonce n'est pas un coup de fond. note = note MIDI de la piste, valeur = force,
+    extra = 1 si c'est le dernier coup de fond de cette piste dans la phrase (ou avant son fill), sinon 0,
+    positionNoires = date du coup, en noires de l'hote. Trop tard pour l'avance (depart, saut) : l'envoyer quand meme.
+    Un coup deja annonce qui ne viendra plus (drop, mute, fill a la main) : la meme annonce, force 0, l'annule. */
+constexpr double avanceAnnonce = 1.25;
+inline Evenement annonce (Source source, int note, int velocite, bool finDePhrase, double positionNoires) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::annonce;
+    e.source = source;
+    e.note = (uint8_t) (note < 0 ? 0 : (note > 127 ? 127 : note));
+    e.valeur = (uint8_t) (velocite < 0 ? 0 : (velocite > 127 ? 127 : velocite));
+    e.extra = finDePhrase ? 1.0f : 0.0f;
     e.positionNoires = positionNoires;
     return e;
 }
