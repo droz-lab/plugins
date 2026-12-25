@@ -162,6 +162,7 @@ public:
     LigneCourbe (PluginProcessor&, int index);
     void resized() override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
 
 private:
     struct Apercu final : public droz::ui::Visual
@@ -183,6 +184,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> aFamille, aMesures;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> aCc, aBase, aDose;
     juce::TextButton muette; // 0.20 : M = muter cette courbe
+    juce::TextEditor nom;    // 0.20 : « vers… » = le parametre mappe sur ce CC (tape a la main, garde dans le projet)
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> aMuette;
 };
 

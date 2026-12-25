@@ -1125,6 +1125,15 @@ LigneCourbe::LigneCourbe (PluginProcessor& p, int i) : processor (p), index (i),
     aMuette = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (s, n + "muette", muette);
     muette.onStateChange = [this] { repaint(); };
     addAndMakeVisible (muette);
+    // 0.20 (Zomban : « les noms des parametres mappes dans les courbes ») : le VST ne voit pas le mapping de l'hote,
+    // on tape le nom ; il est garde dans l'etat (propriete cN_nom)
+    const auto cleNom = juce::Identifier (n + "nom");
+    nom.setTextToShowWhenEmpty (juce::String::fromUTF8 ("vers…"), droz::ui::colours::dim);
+    nom.setTooltip (juce::String::fromUTF8 ("Le paramètre que ce CC pilote (cutoff, résonance…), tapé à la main : le plugin ne voit pas le mapping de Bitwig. Gardé dans le projet."));
+    nom.setFont (droz::ui::body (13.0f));
+    nom.setText (processor.apvts.state.getProperty (cleNom, {}).toString(), false);
+    nom.onTextChange = [this, cleNom] { processor.apvts.state.setProperty (cleNom, nom.getText().substring (0, 40), nullptr); };
+    addAndMakeVisible (nom);
     for (int f = 0; f < droz::courbes::nombreFamilles; ++f)
         famille.addItem (juce::String::fromUTF8 (droz::courbes::nomFamille (f)), f + 1);
     for (int m = 1; m <= droz::courbes::membresParFamille; ++m)
@@ -1160,12 +1169,14 @@ LigneCourbe::LigneCourbe (PluginProcessor& p, int i) : processor (p), index (i),
     }
 }
 
-void LigneCourbe::paint (juce::Graphics& g)
+void LigneCourbe::paint (juce::Graphics&) {}
+
+void LigneCourbe::paintOverChildren (juce::Graphics& g)
 {
     if (muette.getToggleState())
     {
-        // muette : la ligne s'efface un peu
-        g.setColour (droz::ui::colours::background.withAlpha (0.45f));
+        // muette : la ligne s'efface (par-dessus ses controles)
+        g.setColour (droz::ui::colours::panel.withAlpha (0.6f));
         g.fillRect (getLocalBounds().withTrimmedLeft (34));
     }
 }
@@ -1181,11 +1192,13 @@ void LigneCourbe::resized()
         auto l1 = r.removeFromTop (getHeight() / 2).withSizeKeepingCentre (r.getWidth(), h);
         auto l2 = r.withSizeKeepingCentre (r.getWidth(), h);
         const int w = l1.getWidth();
-        apercu.setBounds (l1.removeFromLeft (w * 34 / 100));
+        apercu.setBounds (l1.removeFromLeft (w * 24 / 100));
         l1.removeFromLeft (6);
-        famille.setBounds (l1.removeFromLeft ((l1.getWidth() - 6) * 6 / 10));
+        famille.setBounds (l1.removeFromLeft (w * 26 / 100));
         l1.removeFromLeft (6);
-        forme.setBounds (l1);
+        forme.setBounds (l1.removeFromLeft (w * 20 / 100));
+        l1.removeFromLeft (6);
+        nom.setBounds (l1);
         mesures.setBounds (l2.removeFromLeft (w * 22 / 100));
         l2.removeFromLeft (6);
         cc.setBounds (l2.removeFromLeft (w * 26 / 100));
@@ -1205,7 +1218,9 @@ void LigneCourbe::resized()
     ligne.removeFromLeft (6);
     mesures.setBounds (ligne.removeFromLeft (w * 13 / 100));
     ligne.removeFromLeft (6);
-    cc.setBounds (ligne.removeFromLeft (w * 17 / 100));
+    cc.setBounds (ligne.removeFromLeft (w * 13 / 100));
+    ligne.removeFromLeft (6);
+    nom.setBounds (ligne.removeFromLeft (w * 13 / 100));
     ligne.removeFromLeft (6);
     base.setBounds (ligne.removeFromLeft (ligne.getWidth() / 2));
     ligne.removeFromLeft (6);

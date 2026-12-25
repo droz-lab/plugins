@@ -271,6 +271,10 @@ void PluginProcessor::choisirCarte (int jeu, uint64_t g, uint32_t mut)
 
 void PluginProcessor::choisirCarte (const Carte& c)
 {
+    // graine et mutation d'abord : l'atelier ne compose pas un tour avec le nouveau role et l'ancienne graine
+    carteMutation = c.mutation;
+    carteGraine = c.graine;
+    carteChoisie = true;
     const auto regler = [this] (const char* id, float v)
     {
         if (auto* p = apvts.getParameter (id))
@@ -286,7 +290,8 @@ void PluginProcessor::choisirCarte (const Carte& c)
         regler ("style", (float) c.style);
     if (c.intensite > 0)
         regler ("energie_fixe", energieIntensite (c.intensite));
-    choisirCarte (c.jeu, c.graine, c.mutation);
+    regler ("jeu", (float) c.jeu);
+    demanderTravail();
 }
 
 void PluginProcessor::calculerCartes (gen::Role roleDeLaPiste, const gen::Harmonie& harmonie)

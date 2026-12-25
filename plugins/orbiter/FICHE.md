@@ -342,8 +342,11 @@ Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogon
 - Mes phrases : les filtres lisent les étiquettes communes (role:, style:, energie:). Garder ajoute rôle, style,
   intensité (si l'énergie est fixe) et jeu.
 - Le rôle de la piste change ailleurs (tuiles, Cosmogony) : la fenêtre suit au lieu de se fermer.
-- Courbes : bouton M au bout de chaque ligne (`c1_muette` … `c8_muette`) et à côté de la courbe de phrase
+- Courbes : bouton M en tête de chaque ligne (`c1_muette` … `c8_muette`) et à côté de la courbe de phrase
   (`phrase_muette`) : coupe cette courbe seule. « Muter les courbes » coupe toujours tout.
+- Courbes : champ « vers… » sur chaque ligne : le nom du paramètre que ce CC pilote, tapé à la main (le plugin ne voit
+  pas le mapping de l'hôte), gardé dans le projet (propriété `cN_nom`). Même champ dans le DS.
+- Bibliothèque : « Tous les rôles » en tête du menu Rôle (Mes phrases sans étiquette de rôle redeviennent visibles).
 - Styles du DS 0.34 traduits : Deep dubstep, Trip-hop, Électro, IDM / Glitch (→ IDM).
 
 ## Cas limites

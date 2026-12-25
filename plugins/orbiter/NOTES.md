@@ -240,3 +240,4 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   Cartes d'un autre rôle : ReglagesRole par défaut (ceux de la piste sont ceux de son rôle). biblioPreecoute dans l'état.
   styleDuLive : 43 rangs (DS 0.34) ; StylesDS.h de Cosmogony pas touché (fil Cosmogony). Params c1..c8_muette et
   phrase_muette ajoutés en fin de liste. SUPPOSÉ : l'intensité règle energie_fixe sans forcer la source en Fixe (le live suit le bus).
+- Relu par un second agent (25/12) : corrigés = « Tous les rôles » (Mes phrases filtrait tout sans étiquette), graine posée avant les réglages dans choisirCarte, code mort de garder, largeur des filtres, voile « muette » par-dessus les contrôles. Laissés : Entrée sans effet quand Chercher a le focus ; cartes d'un autre rôle aux réglages par défaut jusqu'à la demande suivante ; poser une carte remplace « Suit Cosmogony » par le style de la carte (voulu).

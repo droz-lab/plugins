@@ -568,7 +568,10 @@ int main()
             for (int c = 0; c < 4; ++c)
                 regler (a, ("c" + juce::String (c + 1) + "_dose").toRawUTF8(), 30.0f + 10.0f * (float) c);
             if (page == 3)
+            {
                 regler (a, "c2_muette", 1.0f); // 0.20 : une courbe muette (M allume)
+                a.apvts.state.setProperty ("c1_nom", "Cutoff", nullptr); // 0.20 : le nom du parametre mappe
+            }
             if (page == 4)
             {
                 regler (a, "kick", 2.0f);

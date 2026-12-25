@@ -626,10 +626,11 @@ ChoixIdees::ChoixIdees (PluginProcessor& p) : processor (p)
     poserB.setTooltip (fr ("Poser la carte choisie (comme un double-clic)."));
     poserB.onClick = [this] { if (choisie >= 0) { const int k = choisie; choisie = -1; poser (k); } };
     roles.setTooltip (fr ("Le rôle des cartes. La bibliothèque s'ouvre sur le rôle de la piste ; poser la carte d'un autre rôle change le rôle de la piste."));
+    roles.addItem (fr ("Tous les rôles"), 1);
     if (auto* ch = dynamic_cast<juce::AudioParameterChoice*> (processor.apvts.getParameter ("role")))
         for (int k = 0; k < ch->choices.size(); ++k)
-            roles.addItem (ch->choices[k], k + 1);
-    roles.onChange = [this] { roleMontre = roles.getSelectedId() - 1; jeu = -1; page = 0; remplirJeux(); remplir(); };
+            roles.addItem (ch->choices[k], k + 2);
+    roles.onChange = [this] { roleMontre = roles.getSelectedId() - 2; jeu = -1; page = 0; remplirJeux(); remplir(); };
     styles.setTooltip (fr ("Le style des cartes (tous mélangés, ou un seul). Poser une carte règle le style de la piste."));
     styles.addItem (fr ("Tous les styles"), 1);
     for (int k = 1; k < gen::nbStyles; ++k)
@@ -662,7 +663,7 @@ void ChoixIdees::remplirJeux()
 {
     jeux.clear (juce::dontSendNotification);
     jeux.addItem (fr ("Tous les jeux"), 1);
-    const auto& noms = gen::jeux ((gen::Role) juce::jmax (0, roleMontre));
+    const auto& noms = gen::jeux ((gen::Role) (roleMontre >= 0 ? roleMontre : juce::jmax (0, role)));
     for (int k = 0; k < (int) noms.size(); ++k)
         jeux.addItem (fr (noms[(size_t) k]), k + 2);
     jeux.setSelectedId (jeu + 2, juce::dontSendNotification);
@@ -675,7 +676,7 @@ void ChoixIdees::ouvrir (int j)
     choisie = -1;
     role = valeur (processor.apvts, "role");
     roleMontre = role; // Zomban 25/12 : la bibliotheque s'ouvre dans le role de la piste
-    roles.setSelectedId (roleMontre + 1, juce::dontSendNotification);
+    roles.setSelectedId (roleMontre + 2, juce::dontSendNotification);
     const int st = valeur (processor.apvts, "style");
     style = st > 0 ? st : -1;
     styles.setSelectedId (style > 0 ? style + 1 : 1, juce::dontSendNotification);
@@ -714,8 +715,8 @@ void ChoixIdees::remplir()
         f.sousCat = bi::sc::phrase;
         f.inclureATrier = true;
         f.texte = cherche.getText().toStdString();
-        if (roleMontre >= 0 && roleMontre < roles.getNumItems())
-            f.etiquettes.push_back (std::string (bi::cle::role) + ":" + bi::pli (roles.getItemText (roleMontre).toStdString()));
+        if (roleMontre >= 0 && roleMontre + 1 < roles.getNumItems())
+            f.etiquettes.push_back (std::string (bi::cle::role) + ":" + bi::pli (roles.getItemText (roleMontre + 1).toStdString()));
         if (style > 0)
             f.etiquettes.push_back (std::string (bi::cle::style) + ":" + bi::pli (gen::profilStyle ((gen::Style) style).nom));
         if (intensite > 0)
@@ -764,8 +765,9 @@ void ChoixIdees::timerCallback()
     {
         // le role de la piste a change ailleurs (tuiles, Cosmogony) : la bibliotheque le suit
         role = r;
-        roleMontre = r;
-        roles.setSelectedId (r + 1, juce::dontSendNotification);
+        if (roleMontre >= 0)
+            roleMontre = r;
+        roles.setSelectedId (roleMontre + 2, juce::dontSendNotification);
         jeu = -1;
         page = 0;
         remplirJeux();
@@ -796,7 +798,7 @@ void ChoixIdees::resized()
     l.removeFromRight (6);
     preEcoute.setBounds (l.removeFromRight (100));
     l.removeFromRight (10);
-    const int w = juce::jmax (90, (l.getWidth() - 3 * 6) / 4);
+    const int w = juce::jmax (0, (l.getWidth() - 3 * 6) / 4);
     roles.setBounds (l.removeFromLeft (w));
     l.removeFromLeft (6);
     styles.setBounds (l.removeFromLeft (w));
@@ -1011,13 +1013,7 @@ void ChoixIdees::garder()
     else
     {
         p->etiquettes.push_back ("gardé");
-        // 0.20 : etiquettes communes (role et style viennent de fabriquer) : intensite et jeu
-        if (bi::etiquette (*p, bi::cle::energie).empty())
-        {
-            const float e = processor.apvts.getRawParameterValue ("energie_fixe")->load() / 100.0f;
-            if (valeur (processor.apvts, "energie_source") == 2)
-                bi::poserEtiquette (*p, bi::cle::energie, std::to_string (juce::jlimit (1, 5, (int) std::floor (e * 5.0f) + 1)));
-        }
+        // 0.20 : role, style et intensite (energie fixe) viennent de fabriquer ; on ajoute le jeu
         const auto& noms = gen::jeux ((gen::Role) valeur (processor.apvts, "role"));
         if (const int j = valeur (processor.apvts, "jeu"); j >= 0 && j < (int) noms.size())
             bi::poserEtiquette (*p, "jeu", bi::pli (noms[(size_t) j]));
