@@ -867,6 +867,27 @@ void testConditions()
     PluginProcessor::OptionsExport o;
     o.piste = 12;
     verifier (b.plugin->notesExport (o).size() == 5, "conditions : l'export suit les memes conditions");
+
+    // 0.35 : PHR (1re mesure de la phrase), APF (apres un fill, fill en mesure 4 par defaut), sur 8 mesures
+    Banc c;
+    for (int v = 15; v >= 12; --v)
+        c.plugin->retirerPiste (v);
+    c.plugin->ajouterPiste();
+    c.plugin->choisirSon (12, (int) droz::kit::Son::crash);
+    c.plugin->reglerPiste (12, PluginProcessor::ChampPiste::note, 60);
+    x.cd = 10; // PHR
+    c.plugin->ecrirePas (0, 12, 0, x);
+    c.plugin->ecrirePas (1, 12, 0, x);
+    x.cd = 11; // APF
+    c.plugin->ecrirePas (0, 12, 8, x);
+    c.plugin->ecrirePas (1, 12, 8, x);
+    c.plugin->synchroniser();
+    c.jouer (mesure * 8);
+    pas.clear();
+    for (const auto& e : c.onsEntre (0, 8 * mesure))
+        if (e.note == 60)
+            pas.push_back (static_cast<int> (e.sample / (mesure / 16)));
+    verifier (pas == std::vector<int> { 0, 64, 72 }, "conditions : PHR sur les mesures 1 et 5, APF sur la mesure 5 (apres le fill de la 4)");
 }
 
 void testCompleter()

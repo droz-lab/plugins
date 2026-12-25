@@ -2737,10 +2737,20 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             // conditions par pas (Elektron) : 1:2 ... 4:4 selon la mesure, FILL / !FILL selon le fill de la mesure,
             // PRE = comme la derniere condition evaluee sur la piste (on la retrouve en remontant, rendu deterministe)
             const auto fb = [&] (int b) { return partieForcee < 0 && fillsOn && dds::fillA (J.cq, b); };
-            const auto passe = [] (int cd, int b, bool f) {
+            // 0.35 (Zomban) : PHR = 1re mesure de la phrase (cycle de 4), APF = la mesure apres un fill, ARC = 1re mesure de l'arc
+            // (16 mesures sans arc) ou la mesure de l'impact d'un drop
+            const int arcL = J.cq.arc > 0 ? J.cq.arc : 16;
+            const bool impactIci = T != nullptr && T->impact;
+            const auto passe = [&] (int cd, int b, bool f) {
                 static constexpr int den[] = { 2, 2, 4, 4, 4, 4 }, num[] = { 1, 2, 1, 2, 3, 4 };
                 if (cd >= 1 && cd <= 6)
                     return b % den[cd - 1] == num[cd - 1] - 1;
+                if (cd == 10)
+                    return b % 4 == 0;
+                if (cd == 11)
+                    return b > 0 && fb (b - 1);
+                if (cd == 12)
+                    return b % arcL == 0 || impactIci;
                 return cd == 7 ? f : (cd == 8 ? ! f : true);
             };
             bool ok = true;
@@ -2780,7 +2790,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             }
             else if (T->impact)
             {
-                x = dds::drop::impacter (joue ? x : dds::Pas {}, v, T->intensite, crash);
+                x = dds::drop::impacter (joue ? x : dds::Pas {}, v, T->intensite, crash, T->sd);
                 joue = x.on;
             }
         }
