@@ -1433,7 +1433,7 @@ int main()
                 return p;
             }
         };
-        const auto lire = [&] (float cc, bool dessinee, int& nb, int& mini, int& maxi) {
+        const auto lire = [&] (float cc, bool dessinee, int& nb, int& mini, int& maxi, bool muettes = false) {
             Tete tete;
             auto pa = std::make_unique<PluginProcessor>();
             auto& a = *pa;
@@ -1441,6 +1441,9 @@ int main()
             a.setPlayHead (&tete);
             regler (a, "role", 1.0f);
             regler (a, "phrase_cc", cc);
+            regler (a, "c1_cc", 74.0f);
+            regler (a, "c2_dose", muettes ? 80.0f : 0.0f); // une courbe libre sur un autre CC (21 par defaut ou autre)
+            regler (a, "courbes_muettes", muettes ? 1.0f : 0.0f);
             if (dessinee)
             {
                 for (int k = 0; k < PluginProcessor::pointsPhrase; ++k)
@@ -1460,7 +1463,7 @@ int main()
                 for (const auto m : midi)
                 {
                     const auto msg = m.getMessage();
-                    if (msg.isController() && msg.getControllerNumber() == 74)
+                    if (msg.isController() && (msg.getControllerNumber() == 74 || muettes))
                     {
                         ++nb;
                         mini = std::min (mini, msg.getControllerValue());
@@ -1481,6 +1484,8 @@ int main()
         lire (74.0f, true, nb, mini, maxi);
         std::printf ("     courbe dessinee : %d CC 74, de %d a %d\n", nb, mini, maxi);
         verifier (nb > 2 && mini < 50 && maxi > 78, "courbe de phrase : la courbe dessinee au crayon est jouee");
+        lire (74.0f, false, nb, mini, maxi, true);
+        verifier (nb == 0, "25/12 : Muter coupe toutes les courbes, la courbe de phrase comprise (aucun CC)");
         // etat : la courbe dessinee revient au rechargement
         auto pa = std::make_unique<PluginProcessor>(), pb = std::make_unique<PluginProcessor>();
         for (int k = 0; k < PluginProcessor::pointsPhrase; ++k)

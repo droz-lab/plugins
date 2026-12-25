@@ -400,6 +400,7 @@ PluginProcessor::PluginProcessor()
     pCcA = lien ("cc_a");
     pPhraseCc = lien ("phrase_cc");
     pPhraseDose = lien ("phrase_dose");
+    pCourbesMuettes = lien ("courbes_muettes");
     pPhraseBase = lien ("phrase_base");
     pForce = lien ("force_globale");
     pCcB = lien ("cc_b");
@@ -622,6 +623,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         l.add (std::make_unique<juce::AudioParameterFloat> (id ("dose"), "Courbe " + n + " dose", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f),
                                                             0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     }
+    // 25/12 (Zomban) : muter toutes les courbes en un clic (la courbe de phrase comprise)
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "courbes_muettes", 1 }, "Courbes muettes", false));
     return l;
 }
 
@@ -853,7 +856,7 @@ void PluginProcessor::jouerCourbes (int position, double positionNoires, bool le
 {
     const int canal = (int) pCanal->load();
     // 0.5 : un Biocycles lie sur la piste fait les courbes ; celles d'Orbiter se taisent (sauf si on les garde)
-    const int visibles = courbesCoupees() ? 0 : juce::jlimit (0, nbCourbes, courbesVisibles.load());
+    const int visibles = (courbesCoupees() || pCourbesMuettes->load() > 0.5f) ? 0 : juce::jlimit (0, nbCourbes, courbesVisibles.load());
     for (int c = 0; c < nbCourbes; ++c)
     {
         const auto& p = pCourbes[(size_t) c];
@@ -963,7 +966,7 @@ void PluginProcessor::jouerPhrase (int position, double positionNoires) noexcept
     namespace ph = droz::phrase;
     const int cc = (int) pPhraseCc->load();
     const float dose = pPhraseDose->load() / 100.0f;
-    if (cc <= 0 || dose <= 0.0f)
+    if (cc <= 0 || dose <= 0.0f || pCourbesMuettes->load() > 0.5f)
     {
         derniereCcPhrase = -1;
         return;

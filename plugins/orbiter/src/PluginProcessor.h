@@ -226,6 +226,7 @@ private:
     uint32_t versionEvPhrase = 0xffffffffu;
     std::atomic<float>* pPhraseCc = nullptr;
     std::atomic<float>* pPhraseDose = nullptr;
+    std::atomic<float>* pCourbesMuettes = nullptr;
     std::atomic<float>* pPhraseBase = nullptr;
     std::atomic<float>* pForce = nullptr; // 0.14 force de toutes les notes (%)
 public:

@@ -223,3 +223,7 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   PointInfo par fenêtre (en haut à droite de la page ; Avancé décalé de 26 px), bouton `?` (montrerAide) et touche ?,
   lireTouche dans VuePartie::touche et keyPressed. Ligne du haut : cible de Varier 76, Muter / Garder 60, quantif 116
   pour que « Contraster » et « Suit Cosmogony » tiennent à 100 %.
+- 0.18.0 (retours Zomban 25/12) : param `courbes_muettes` (coupe jouerCourbes et jouerPhrase), VuePartie::transposer
+  (pas de gamme selon pianoGamme + masque, octaves), boutons octaveB, flèches dans touche (seulement avec une sélection),
+  grilleSource dans la page Sortie (« Réglages généraux »). Pas déplacé : la quantif « Suit Cosmogony » de la ligne du
+  haut (question posée à Zomban). Bibliothèque façon DS : proposition à part (gros chantier, coordination fil DS).

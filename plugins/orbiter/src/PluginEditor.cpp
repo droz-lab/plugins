@@ -486,6 +486,44 @@ void VuePartie::effacerChoix()
     validerEdition();
 }
 
+bool VuePartie::transposer (int pas, int octaves)
+{
+    if (attente)
+        return false;
+    const bool toutes = choix.empty();
+    commencerEdition();
+    const auto& h = harmonieEdition;
+    const bool gamme = processor.pianoGamme.load() && h.masque != 0;
+    bool bouge = false;
+    std::vector<std::pair<double, int>> nouveaux;
+    for (auto& n : edition)
+    {
+        if (n.hauteur < 0 || (! toutes && ! estChoisie (n)))
+            continue;
+        int x = n.hauteur + 12 * octaves;
+        const int sens = pas > 0 ? 1 : -1;
+        for (int k = 0; k < std::abs (pas); ++k)
+        {
+            do
+                x += sens;
+            while (gamme && x > 0 && x < 127 && ! h.dansGamme (((x % 12) + 12) % 12));
+        }
+        x = juce::jlimit (0, 127, x);
+        bouge = bouge || x != (int) n.hauteur;
+        n.hauteur = (int16_t) x;
+        if (! toutes)
+            nouveaux.push_back ({ n.debut, x });
+    }
+    choix = nouveaux;
+    if (! bouge)
+    {
+        enEdition = false;
+        return true;
+    }
+    validerEdition();
+    return true;
+}
+
 void VuePartie::toutChoisir()
 {
     processor.lireVue (*vue);
@@ -505,6 +543,14 @@ bool VuePartie::touche (const juce::KeyPress& k)
     {
         toutChoisir();
         return true;
+    }
+    // 25/12 (Zomban) : fleche haut / bas = un pas (de la gamme ou un demi-ton) ; Maj + fleche = une octave
+    if (! mods.isCommandDown() && (k.isKeyCode (juce::KeyPress::upKey) || k.isKeyCode (juce::KeyPress::downKey)))
+    {
+        if (choix.empty())
+            return false;
+        const int sens = k.isKeyCode (juce::KeyPress::upKey) ? 1 : -1;
+        return transposer (mods.isShiftDown() ? 0 : sens, mods.isShiftDown() ? sens : 0);
     }
     int n = 0;
     switch (droz::ui::lireTouche (k, n))
@@ -1208,6 +1254,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     moinsCourbe.setTooltip (fr ("Retire la dernière courbe (4 au moins)."));
     plusCourbe.onClick = [this] { processor.courbesVisibles = juce::jmin (PluginProcessor::nbCourbes, processor.courbesVisibles.load() + 1); montrerPage (3); };
     moinsCourbe.onClick = [this] { processor.courbesVisibles = juce::jmax (4, processor.courbesVisibles.load() - 1); montrerPage (3); };
+    muterCourbes.setClickingTogglesState (true);
+    muterCourbes.setTooltip (fr ("Muter : coupe toutes les courbes d'un coup, la courbe de phrase comprise. Encore un clic : elles reprennent."));
+    aMuterCourbes = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (processor.apvts, "courbes_muettes", muterCourbes);
+    addChildComponent (muterCourbes);
     addChildComponent (plusCourbe);
     addChildComponent (moinsCourbe);
 
@@ -1272,6 +1322,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         visuel.surVelocite = [this] { voyantVel.repaint(); };
         voyantVel.setTooltip (fr ("VÉL : la vélocité des notes posées au crayon. Glisser haut/bas ou molette (Maj : fin). Il reprend la vélocité de la note qu'on touche. Double-clic : 100."));
         addAndMakeVisible (voyantVel);
+        // 25/12 (Zomban) : une octave plus bas / plus haut en un clic (les notes choisies, toutes si aucune)
+        for (int k = 0; k < 2; ++k)
+        {
+            auto& b = octaveB[(size_t) k];
+            b.setButtonText (k == 0 ? "Oct -" : "Oct +");
+            b.setTooltip (fr (k == 0 ? "Une octave plus bas : les notes choisies, toutes si aucune. Flèches haut / bas : un pas (de la gamme en mode Gamme, un demi-ton en chromatique) ; Maj + flèche : une octave."
+                                     : "Une octave plus haut : les notes choisies, toutes si aucune. Flèches haut / bas : un pas (de la gamme en mode Gamme, un demi-ton en chromatique) ; Maj + flèche : une octave."));
+            b.onClick = [this, k] { visuel.transposer (0, k == 0 ? -1 : 1); };
+            addAndMakeVisible (b);
+        }
         // 0.16 : les actions de la grille, dessinees comme dans Biocycles
         static const char* aidesActions[4] = { "Annuler (Ctrl+Z) : la dernière édition ou le dernier réglage.",
                                                "Rétablir (Ctrl+Y).",
@@ -1894,7 +1954,8 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
 void PluginEditor::montrerAide()
 {
     const auto texte = fr ("Touches : 1 2 3 4 (ou V B E) sélection, crayon, gomme, vélocité. Ctrl+Z annule, Ctrl+Maj+Z ou Ctrl+Y rétablit. "
-                           "Ctrl+C / Ctrl+V copie ou colle la mesure survolée, Ctrl+A choisit toutes les notes, Suppr les efface. ?: cette aide.\n\n"
+                           "Ctrl+C / Ctrl+V copie ou colle la mesure survolée, Ctrl+A choisit toutes les notes, Suppr les efface. "
+                           "Flèches haut / bas : monte ou descend les notes choisies d'un pas (de la gamme en mode Gamme, un demi-ton en chromatique), Maj + flèche : d'une octave. ?: cette aide.\n\n"
                            "Notes MIDI de commande (canal réglé derrière l'engrenage, 16 par défaut) : 36 à 51 mémoires 1 à 16, 52 Varier, "
                            "54 Freeze, 55 56 57 varier le rythme, les hauteurs, le timbre, 58 Garder, 59 Développer, 60 Contraster, "
                            "61 Dépouiller, 62 Avant, 64 / 65 octave plus bas / plus haut, 66 Muter, 67 dé de la Vie, 68 dé de tout.");
@@ -2055,6 +2116,7 @@ void PluginEditor::majPages()
     for (int c = 0; c < (int) lignes.size(); ++c)
         lignes[(size_t) c]->setVisible (affichee (3) && c < processor.courbesVisibles.load());
     plusCourbe.setVisible (affichee (3));
+    muterCourbes.setVisible (affichee (3));
     for (auto& cp : cellulesPhrase)
         cp->setVisible (affichee (3));
     moinsCourbe.setVisible (affichee (3));
@@ -2080,7 +2142,7 @@ void PluginEditor::majPages()
     roleCellules = -1;
     majRole();
     freezeMesures.setVisible (false); // 0.16 : remplace par le menu de longueur a cote du flocon
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &canal, &canalCmd, &bus, &ecoute })
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &canal, &canalCmd, &bus, &ecoute, &grilleSource })
         c->setVisible (affichee (1));
     majOutils();
     resized();
@@ -2314,7 +2376,15 @@ void PluginEditor::peindrePage (juce::Graphics& g, int pageIci, juce::Rectangle<
                           z.removeFromTop (etroit ? 32 : 20), juce::Justification::centredLeft, etroit ? 2 : 1, 0.8f);
     }
     else
-        droz::ui::drawPanel (g, bas, fr ("Sortie MIDI"));
+    {
+        droz::ui::drawPanel (g, bas, fr ("Réglages généraux : sortie MIDI et grille"));
+        if (grilleSource.isVisible()) // 25/12 : la source de la grille d'accords vit ici
+        {
+            g.setColour (c::dim);
+            g.setFont (droz::ui::caps (11.0f));
+            g.drawText (droz::ui::upper (fr ("Grille d'accords")), grilleSource.getBounds().translated (0, -24).withHeight (18), juce::Justification::centredLeft, false);
+        }
+    }
 }
 
 void PluginEditor::resized()
@@ -2437,14 +2507,18 @@ void PluginEditor::resized()
         b.removeFromLeft (m::gap - 3);
         voyantVel.setBounds (b.removeFromLeft (juce::jmin (74, b.getWidth())));
         b.removeFromLeft (m::gap);
+        for (auto& o : octaveB)
+        {
+            o.setBounds (b.removeFromLeft (juce::jmin (54, b.getWidth())));
+            b.removeFromLeft (3);
+        }
+        b.removeFromLeft (m::gap - 3);
         // a droite : l'harmonie de la grille (d'ou elle vient, son tiroir) et l'affichage des hauteurs
         boutonGamme.setBounds (b.removeFromRight (juce::jmin (90, b.getWidth())));
         b.removeFromRight (4);
         boutonGrille.setBounds (b.removeFromRight (juce::jmin (76, b.getWidth())));
         b.removeFromRight (4);
-        grilleSource.setBounds (b.removeFromRight (juce::jmin (140, b.getWidth())));
-        b.removeFromRight (m::gap);
-        aideEdition = b;
+        aideEdition = b; // 25/12 : « Suit Cosmogony / Autonome » passe dans les reglages generaux (engrenage)
     }
 
     visuel.setBounds (area);
@@ -2491,7 +2565,7 @@ std::vector<juce::Component*> PluginEditor::composantsPage (int p)
     }
     else if (p == 3)
     {
-        v = { &plusCourbe, &moinsCourbe };
+        v = { &muterCourbes, &plusCourbe, &moinsCourbe };
         for (auto& c : cellulesPhrase)
             v.push_back (c.get());
         for (auto& l : lignes)
@@ -2504,7 +2578,7 @@ std::vector<juce::Component*> PluginEditor::composantsPage (int p)
         v.push_back (&interactionsUsine);
     }
     else
-        v = { &canal, &canalCmd, &bus, &ecoute };
+        v = { &canal, &canalCmd, &bus, &ecoute, &grilleSource };
     return v;
 }
 
@@ -2537,6 +2611,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
             z.removeFromTop (10);
         }
         auto boutons = z.removeFromBottom (m::row);
+        muterCourbes.setBounds (boutons.removeFromLeft (190));
         moinsCourbe.setBounds (boutons.removeFromRight (110));
         boutons.removeFromRight (6);
         plusCourbe.setBounds (boutons.removeFromRight (110));
@@ -2684,5 +2759,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
             knobs.removeFromLeft (m::gap);
         }
         ecoute.setBounds (knobs.removeFromLeft (120).withSizeKeepingCentre (120, m::row));
+        knobs.removeFromLeft (m::gap);
+        grilleSource.setBounds (knobs.removeFromLeft (juce::jmin (150, knobs.getWidth())).withSizeKeepingCentre (juce::jmin (150, knobs.getWidth()), m::row));
     }
 }
