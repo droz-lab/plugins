@@ -85,6 +85,9 @@ public:
     std::function<uint32_t()> nouvelOrdre; // ordre commun avec l'historique des reglages (Ctrl+Z)
     uint32_t dernierOrdre() const { return annulations.empty() ? 0u : annulations.back().ordre; }
     bool annulerEdition();
+    /** 25/12 (Zomban) : monter / descendre les notes choisies (toutes si aucune) : d'un pas (de la gamme en mode Gamme,
+        d'un demi-ton en chromatique) et d'octaves. */
+    bool transposer (int pas, int octaves);
     enum class Outil { selection, crayon, gomme, velocite };
     /** 0.16 (comme le DS) : la velocite des notes posees au crayon ; elle reprend celle de la note qu'on touche. */
     int velNouvelle = 100;
@@ -273,6 +276,7 @@ private:
     std::vector<std::unique_ptr<Cellule>> cellulesAvance;
     std::array<droz::ui::BoutonIcone, 4> outils; // Selection, Crayon, Gomme, Velocite (0.16 : dessins communs, dans la grille)
     std::vector<int> pagesEntete; // 0.16 : les pages des en-tetes, dans l'ordre (pour leurs dessins)
+    std::array<juce::TextButton, 2> octaveB; // 25/12 : octave plus bas / plus haut en un clic
     VoyantVel voyantVel;               // 0.16 : la velocite des notes posees, comme les voyants du DS
     juce::TextButton developper { juce::String::fromUTF8 ("Développer") }, contraster { "Contraster" },
                      depouiller { juce::String::fromUTF8 ("Dépouiller") }; // 0.16 : les gestes de Cosmogony
@@ -285,6 +289,8 @@ private:
 
     // Page Courbes
     std::vector<std::unique_ptr<LigneCourbe>> lignes;
+    juce::TextButton muterCourbes { "Muter les courbes" }; // 25/12 : toutes les courbes (phrase comprise) en un clic
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> aMuterCourbes;
     juce::TextButton plusCourbe { "+ courbe" }, moinsCourbe { juce::String::fromUTF8 ("− courbe") };
 
     // Des (page Jeu) : clic = petite dose, Maj-clic = grande
