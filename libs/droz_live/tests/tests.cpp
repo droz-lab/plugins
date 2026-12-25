@@ -65,8 +65,9 @@ int main()
 
         const auto m = b::modulation (b::Source::drumSequencer, 38, b::ParametreModulation::haas, -12.0f, 4.0);
         VERIFIE (m.type == b::TypeEvenement::modulation && m.note == 38 && m.valeur == 2 && m.extra == -12.0f);
-        const auto an = b::annonce (b::Source::drumSequencer, 38, 200, true, 7.0);
-        VERIFIE (an.type == b::TypeEvenement::annonce && an.note == 38 && an.valeur == 127 && an.extra == 1.0f && an.positionNoires == 7.0);
+        const auto an = b::annonce (b::Source::drumSequencer, 38, 200, true, 0.5f, 7.0), non = b::annonce (b::Source::drumSequencer, 38, 0, true, 0.0f, 7.0);
+        VERIFIE (an.type == b::TypeEvenement::annonce && an.note == 38 && b::forceAnnonce (an) == 127 && b::finAnnonce (an) && an.extra == 0.5f && an.positionNoires == 7.0);
+        VERIFIE (b::forceAnnonce (non) == 0 && ! b::finAnnonce (non));
 
         auto pi = std::make_unique<b::Pistes>();
         char nom[b::tailleNomPiste];
