@@ -45,6 +45,10 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
     force = std::clamp (f.force, 0.0f, 1.0f);
     gain = std::pow (force, 1.35f) * dbGain (p.trimDb);
     demiTons = f.demiTons;
+    trim = p.trimDb;
+    // Le tuyau s'accorde sur la hauteur du son, quand sa premiere macro en est une
+    const bool accorde = machine != Machine::clap && machine != Machine::snareFantome && machine != Machine::grains && machine != Machine::fm;
+    preparerEffets (accorde ? m[0] : 0.4f);
     rng.seed (f.graine * 2654435761u + 77u);
     rngD.seed (f.graine * 2246822519u + 1013u);
     for (int i = 0; i < 4; ++i) { rng.next(); rngD.next(); }
@@ -92,7 +96,7 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             float longueurF = 1.0f, montee = 0.0f;
             if (machine == Machine::kickFantome)
             {
-                static constexpr Macros neutre { 0.38f, 0.4f, 0.4f, 0.3f, 0.4f, 0.1f };
+                static constexpr Macros neutre = macrosDeBase (0.38f, 0.4f, 0.4f, 0.3f, 0.4f, 0.1f);
                 const float lien = m[5];
                 kick = mere != nullptr ? mere->kick : Kick {};
                 // Le kick joue un sample seul (ses couches de synthese sont eteintes) : le fantome, lui, reste entendu
@@ -113,6 +117,7 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             }
             else
                 kick = p.kick;
+            kick = kickJoue (kick, k);
 
             queue = f.queueHz > 10.0f ? f.queueHz : hauteurKick (k[0]);
             queue *= haut * std::pow (2.0f, montee / 12.0f);
@@ -188,7 +193,7 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             douceur = 0.0f;
             if (machine == Machine::snareFantome)
             {
-                static constexpr Macros neutre { 0.55f, 0.5f, 0.4f, 0.5f, 0.3f, 0.1f };
+                static constexpr Macros neutre = macrosDeBase (0.55f, 0.5f, 0.4f, 0.5f, 0.3f, 0.1f);
                 const float lien = m[5];
                 for (int i = 0; i < nbMacros; ++i)
                     k[(size_t) i] = melange (neutre[(size_t) i], mMere != nullptr ? (*mMere)[(size_t) i] : neutre[(size_t) i], lien);
@@ -213,7 +218,7 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             a1 = (0.12f + 0.75f * k[1]) * type.corps * (1.0f - rim);   // corps
             a2 = (variante == 4 ? 1.9f : 1.25f + 0.9f * k[3]) * type.timbre * (1.0f - rim) * (0.55f + 0.45f * force);  // timbre
             a3 = k[2] * 2.2f * (1.0f - 0.8f * douceur) * (1.0f - rim);                       // claque
-            a4 = type.piece;                                                                 // piece
+            a4 = type.piece + 1.6f * (machine == Machine::snareFantome ? m[8] + 0.5f * k[9] : k[9]);  // piece
             a4 *= 1.0f - rim;
             const float clair = k[3];
             f1.regle (sr, expo (260.0f, 1500.0f, clair), 0.7f);     // passe-haut du bruit
@@ -229,7 +234,7 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
             bandeQ = type.bandeQ;
             pasHachure = type.hachure * expo (0.6f, 1.9f, clair) / sr;
             phHachure = 1.0f;
-            bourdon = type.bourdon;
+            bourdon = type.bourdon + (0.95f - type.bourdon) * k[8];
             phBourdon = 0.0f;
             pasBourdon = 0.5f * f0 / sr;
             retardTimbre = (int) (type.retard * sr);
@@ -596,6 +601,15 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
     fin = (int) (std::max (0.02f, total * duree60) * sr) + fondu;
     if (std::abs (gainSon) > 0.0f && pasSon > 0.0)
         fin = std::max (fin, std::min ((int) (20.0f * sr), departSon + (int) ((double) son.n / pasSon) + 2));
+    if (effets.actif)
+    {
+        if (effets.montee > 0.0f) // un son bref garde de quoi s'entendre
+            effets.montee = std::max (effets.montee, 1.0f / (0.3f * total * sr));
+        if (effets.tube > 0) // le tuyau sonne encore un peu apres le coup
+            fin += (int) (std::min (2.5f, 6.9f / std::max (0.05f, -std::log (effets.tubeRetour)) * (float) effets.tube / sr) * sr);
+        if (effets.etouffeR < 1.0f)
+            fin = std::min (fin, std::max (fondu * 2, (int) (-8.0f / std::log (effets.etouffeR))));
+    }
     vivante = true;
 }
 
@@ -606,7 +620,9 @@ void Voix::controler() noexcept
     if (machine == Machine::kick || machine == Machine::kickFantome)
     {
         const float tc = (float) std::max (0, age + pasControle - depart[(size_t) Couche::corps]) / sr;
-        const float hz = queue * std::pow (2.0f, kick.etendue * kick.hauteur.valeur (tc / tChute) / 12.0f);
+        float hz = queue * std::pow (2.0f, kick.etendue * kick.hauteur.valeur (tc / tChute) / 12.0f);
+        if (std::abs (pliage) > 0.0f)
+            hz *= std::pow (2.0f, pliage * std::exp (-tc / pliageT) / 12.0f);
         pasCorps = std::min (0.45f, hz / sr);
         pasSub = queue / sr;
         volA = volB;
@@ -618,10 +634,13 @@ void Voix::controler() noexcept
         f7.regle (sr, bandeHz * (1.0f + 1.9f * std::exp (-t / 0.045f)), bandeQ);
         f8.regle (sr, bandeHz * 1.06f * (1.0f + 1.9f * std::exp (-t / 0.045f)), bandeQ);
     }
-    if (std::abs (glisseDt) > 0.0f && t < glisseT * 8.0f)
+    const bool plie = std::abs (pliage) > 0.0f && t < pliageT * 8.0f;
+    if (plie)
+        pliageVif = std::pow (2.0f, pliage * std::exp (-t / pliageT) / 12.0f);
+    if (plie || (std::abs (glisseDt) > 0.0f && t < glisseT * 8.0f))
     {
-        const float g = std::pow (2.0f, glisseDt * std::exp (-t / glisseT) / 12.0f);
-        const int n = machine == Machine::snareFantome ? std::min (nbModes, modesPeau) : nbModes;
+        const float g = pliageVif * std::pow (2.0f, glisseDt * std::exp (-t / glisseT) / 12.0f);
+        const int n = machine == Machine::snareFantome && ! plie ? std::min (nbModes, modesPeau) : nbModes;
         for (int i = 0; i < n; ++i)
             poserMode (modes[(size_t) i], modes[(size_t) i].hz * g);
         a4 = machine == Machine::fm ? g : a4;
@@ -649,6 +668,135 @@ void Voix::finirKick (float& l, float& r) noexcept
     };
     l = cote (l, satG, satG2, f5, f6, f1);
     r = cote (r, satD, satD2, f7, f8, f2);
+}
+
+void Voix::preparerEffets (float hauteur) noexcept
+{
+    effets = {};
+    pliage = 0.0f;
+    pliageVif = 1.0f;
+    satG3.reset();
+    satD3.reset();
+    auto& e = effets;
+    e.norme = std::max (0.05f, 2.0f * dbGain (trim)); // le son tel qu'il sera entendu : la saturation et le grain mordent pareil partout
+    for (int i = nbBase; i < nbMacros; ++i)
+    {
+        const float v = m[(size_t) i], bi = (v - 0.5f) * 2.0f;
+        if (std::abs (v - neutreMacro (i)) < 0.004f)
+            continue;
+        switch ((int) info (machine).effets[i - nbBase])
+        {
+            case (int) Effet::glisse: pliage = bi * std::abs (bi) * 24.0f; break;
+            case (int) Effet::nuance: gain *= std::pow (std::max (0.02f, force) / 0.8f, 1.35f * (std::pow (2.6f, bi) - 1.0f)); break;
+            case (int) Effet::couleur:
+                e.actif = true;
+                e.tilt = 1.0f - std::exp (-deuxPi * 900.0f / sr);
+                e.basG = dbGain (bi > 0.0f ? -12.0f * bi : -4.0f * bi);
+                e.hautG = dbGain (bi > 0.0f ? 4.0f * bi : 12.0f * bi);
+                break;
+            case (int) Effet::largeur: e.actif = true; e.largeur = v * 2.0f; break;
+            case (int) Effet::attaque:
+                e.actif = true;
+                e.montee = 1.0f / (sr * (machine == Machine::kick || machine == Machine::kickFantome ? expo (0.0015f, 0.03f, v) : expo (0.002f, 0.15f, v)) * std::min (1.0f, 10.0f * v)); // part de rien
+                break;
+            case (int) Effet::drive:
+                e.actif = true;
+                e.drive = dbGain (v * 26.0f);
+                e.driveComp = 0.4621f / std::tanh (0.5f * e.drive) * std::pow (e.drive, 0.04f); // un coup franc garde sa force
+                break;
+            case (int) Effet::grain:
+                e.actif = true;
+                e.grainPas = 1.0f / std::max (1.0f, (1.0f + v * v * 24.0f) * sr / 48000.0f);
+                e.grainCrans = std::pow (2.0f, melange (11.0f, 3.5f, v));
+                break;
+            case (int) Effet::tube:
+            {
+                e.actif = true;
+                const float hz = expo (150.0f, 620.0f, hauteur) * std::pow (2.0f, demiTons / 12.0f);
+                e.tube = std::clamp ((int) std::lround (sr / hz), 8, tailleTube - 1);
+                e.tubeRetour = 0.25f + 0.67f * std::sqrt (v);
+                e.tubeG = v; // dosage
+                std::fill (memoireG.begin(), memoireG.begin() + e.tube, 0.0f);
+                std::fill (memoireD.begin(), memoireD.begin() + e.tube, 0.0f);
+                break;
+            }
+            case (int) Effet::tremble:
+            {
+                e.actif = true;
+                e.tremble = std::min (0.92f, 1.05f * std::pow (v, 0.6f));
+                const float w = deuxPi * expo (7.0f, 48.0f, v) / sr;
+                e.trembleC = std::cos (w);
+                e.trembleS = std::sin (w);
+                break;
+            }
+            case (int) Effet::etouffe: e.actif = true; e.etouffeR = std::exp (-6.9078f / (expo (3.0f, 0.03f, std::pow (v, 0.6f)) * sr)); break;
+            default: break; // propre : la machine s'en charge
+        }
+    }
+}
+
+void Voix::passerEffets (float& l, float& r) noexcept
+{
+    auto& e = effets;
+    if (e.drive > 1.0f)
+    {
+        l = satG3.tanh (l * e.norme * e.drive) * e.driveComp / e.norme;
+        r = satD3.tanh (r * e.norme * e.drive) * e.driveComp / e.norme;
+    }
+    if (e.grainPas > 0.0f)
+    {
+        if ((e.grainPhase += e.grainPas) >= 1.0f)
+        {
+            e.grainPhase -= 1.0f;
+            const float c = e.grainCrans * e.norme;
+            e.tenuG = std::round (l * c) / c;
+            e.tenuD = std::round (r * c) / c;
+        }
+        l = e.tenuG;
+        r = e.tenuD;
+    }
+    if (e.tube > 0) // un peigne accorde, amorti dans l'aigu
+    {
+        auto passe = [&e] (std::vector<float>& memoire, float x, float& etat) {
+            float& b = memoire[(size_t) e.tubePos];
+            etat += 0.55f * (b - etat);
+            b = x + etat * e.tubeRetour;
+            return b;
+        };
+        const float g = passe (memoireG, l, e.lisseG), d = passe (memoireD, r, e.lisseD);
+        if (++e.tubePos >= e.tube)
+            e.tubePos = 0;
+        const float comp = 1.0f - 0.3f * e.tubeG;
+        l = melange (l, g * comp, e.tubeG);
+        r = melange (r, d * comp, e.tubeG);
+    }
+    if (e.tilt > 0.0f)
+    {
+        e.lpG += e.tilt * (l - e.lpG);
+        e.lpD += e.tilt * (r - e.lpD);
+        l = e.lpG * e.basG + (l - e.lpG) * e.hautG;
+        r = e.lpD * e.basG + (r - e.lpD) * e.hautG;
+    }
+    if (std::abs (e.largeur - 1.0f) > 0.0f)
+    {
+        const float mi = 0.5f * (l + r), co = 0.5f * (l - r) * e.largeur;
+        l = mi + co;
+        r = mi - co;
+    }
+    float a = 1.0f;
+    if (e.montee > 0.0f)
+        a = std::min (1.0f, (float) (age + 1) * e.montee);
+    if (e.tremble > 0.0f)
+    {
+        a *= 1.0f - e.tremble * (0.5f - 0.5f * e.trembleCos);
+        const float co = e.trembleCos * e.trembleC - e.trembleSin * e.trembleS;
+        e.trembleSin = e.trembleSin * e.trembleC + e.trembleCos * e.trembleS;
+        e.trembleCos = co;
+    }
+    if (e.etouffeR < 1.0f)
+        a *= (e.etouffe *= e.etouffeR);
+    l *= a;
+    r *= a;
 }
 
 void Voix::echantillon (float& l, float& r) noexcept
@@ -926,7 +1074,7 @@ void Voix::echantillon (float& l, float& r) noexcept
             }
             --compteur;
             e2.suivant();
-            phFm += pasFm * (std::abs (glisseDt) > 0.0f && a4 > 0.0f ? a4 : 1.0f);
+            phFm += pasFm * ((std::abs (glisseDt) > 0.0f || std::abs (pliage) > 0.0f) && a4 > 0.0f ? a4 : 1.0f);
             phFm -= std::floor (phFm);
             phMod += pasMod;
             phMod -= std::floor (phMod);
@@ -972,11 +1120,13 @@ void Voix::echantillon (float& l, float& r) noexcept
             };
             l += lit (son.g) * gainSon;
             r += lit (son.d) * gainSon;
-            posSon += pasSon;
+            posSon += pasSon * pliageVif;
         }
     }
     if (machine == Machine::kick || machine == Machine::kickFantome)
         finirKick (l, r);
+    if (effets.actif)
+        passerEffets (l, r);
     l *= gain;
     r *= gain;
 }

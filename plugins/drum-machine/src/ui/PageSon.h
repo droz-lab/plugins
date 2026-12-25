@@ -104,9 +104,18 @@ private:
     juce::Slider niveau { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
 };
 
+/** Un pad sur deux macros de la piste ; le bouton au-dessus choisit les axes. */
+class PadMacros : public droz::ui::PadXY
+{
+public:
+    std::function<void()> onNeutre; // double-clic : les valeurs du son, pas celles du parametre
+    void mouseDoubleClick (const juce::MouseEvent& e) override { if (onNeutre && ! e.mods.isPopupMenu()) onNeutre(); }
+};
+
 class PageSon : public Page, public juce::FileDragAndDropTarget
 {
 public:
+    void lacherPads();
     explicit PageSon (Contexte&);
     void rafraichir() override;
     void tic() override;
@@ -125,6 +134,11 @@ private:
     droz::ui::BoutonIcone biblio { droz::ui::BoutonIcone::Icone::bibliotheque }, de { droz::ui::BoutonIcone::Icone::de };
     juce::TextButton bProches { "Proches" };
     droz::ui::PointInfo infoMacros, infoBas;
+    std::array<PadMacros, 2> pads;
+    std::array<std::array<int, 4>, 2> padsRelies {}; // piste + 1, machine, axes
+    std::array<juce::TextButton, 2> axes;
+    void menuAxes (int pad);
+    void accorderPads();
     juce::TextButton ecouter { fr ("Écouter") }, reglages { fr ("Réglages de piste") }, importe { "Importer" }, retireSample { "Retirer" }, aligner { "Aligner les phases" };
     juce::ComboBox variante;
     std::array<juce::TextButton, 4> vues;
@@ -136,8 +150,10 @@ private:
     juce::ToggleButton tonalite { fr ("La queue suit la tonalité") }, inverse { fr ("Phase inversée") };
     std::vector<std::unique_ptr<KnobModele>> knobsKick, knobsSample;
     // Le panneau du bas a deux faces : la matiere (sample, ou filtres du kick) et l'elan avant le coup
-    juce::TextButton faceMatiere, faceElan, ecouterElan { fr ("Écouter") };
-    bool elanVisible = false;
+    // Le kick y range aussi ses six autres macros et ses pads.
+    enum Face { matiereF = 0, elanF, plusF, padsF };
+    juce::TextButton faceMatiere, faceElan, facePlus { "Transformer" }, facePads { "Pads XY" }, ecouterElan { fr ("Écouter") };
+    int face = matiereF;
     juce::ComboBox typeElan, longueurElan, noteElan;
     std::vector<std::unique_ptr<KnobModele>> knobsElan; // niveau, timbre, creux, coups
     std::array<std::unique_ptr<droz::ui::Knob>, 4> mix; // niveau, pan, delai, reverb
@@ -160,7 +176,8 @@ private:
 
 public:
     /** Montre la face "avant le coup" du panneau du bas. */
-    void montrerElan (bool oui) { elanVisible = oui; rafraichir(); }
+    void montrerElan (bool oui) { montrerFace (oui ? elanF : matiereF); }
+    void montrerFace (int f) { face = f; rafraichir(); }
 
 private:
     void mouseUp (const juce::MouseEvent&) override;
