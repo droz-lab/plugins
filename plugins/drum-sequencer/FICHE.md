@@ -68,6 +68,8 @@ Version 0.31 (étape 2 de la refonte, famille Bass music) : **parties écrites p
 
 Version 0.32 (étape 2, suite) : parties écrites par style aussi pour **Downtempo** (Downtempo, Folktronica : posé, boisé, conga et cloche à la main), **Techno** (Techno, Dub techno, Minimal, Hard techno, Industrial : tout autour du contretemps ; Dub techno plus vide) et **Trance / Psy** (Trance, Progressive, Psytrance : doubles croches qui roulent ; Psydub en demi-temps, caisse sur le 3).
 
+Version 0.33 (étape 2, fin) : parties écrites par style aussi pour **House / Garage** (UK garage en 2-step, UK bass), **Hip-hop**, **Trap / Drill** (caisse sur le 3 ; Drill UK sur les pas 7 et 14), **Syncopes** (Afro house, Amapiano, Afrobeat, Dembow, Reggae one drop), **Funk / Soul** et **Rock / Métal**. Les styles ternaires, aksak et doum-tek gardent les parties génériques de leurs métiers.
+
 ## Autres pages de reglages
 
 Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Préférences.
