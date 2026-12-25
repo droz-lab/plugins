@@ -34,6 +34,8 @@ private:
     int pasVu = -2;
     bool glisse = false;
     Lettre muet { "M", fr ("Muet") }, solo { "S", fr ("Solo : n'entendre que les pistes en solo") };
+    Lettre cadenas { "C", fr ("Cadenas : le dé ne touche pas à cette piste") };
+    PetitDe de;
     Defileur son;
     std::array<MiniPotard, nbMacros> potards;
     juce::Slider niveau { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
@@ -54,14 +56,18 @@ public:
 
 private:
     struct Place { int piste; juce::Rectangle<int> r; }; // piste -1 = la case libre
+    struct Bandeau { int groupe; juce::Rectangle<int> r; bool suite; };
     void placer();
     juce::Rectangle<int> caseN (int n) const;
     void menuGroupe (int groupe);
+    juce::Rectangle<int> deBandeau (const Bandeau& b) const { return { b.r.getRight() - 24, b.r.getY() + 2, 24, 18 }; }
+    void varierGroupe (int groupe);
+    void mouseMove (const juce::MouseEvent&) override { repaint (0, 0, getWidth(), 22); repaint (0, 272, getWidth(), 22); }
+    void mouseExit (const juce::MouseEvent& e) override { mouseMove (e); }
     void menuAjout();
 
     std::array<std::unique_ptr<Tuile>, nbPistes> tuiles;
     std::vector<Place> places;
-    struct Bandeau { int groupe; juce::Rectangle<int> r; bool suite; };
     std::vector<Bandeau> bandeaux;
     int glissee = -1, cible = -1;
     int tour = 0;
@@ -70,5 +76,6 @@ private:
     static const std::array<Macro, 10>& macros();
     std::array<std::unique_ptr<droz::ui::Knob>, 10> knobs;
     std::vector<std::unique_ptr<AttacheSlider>> liens;
+    droz::ui::PointInfo infoMacros;
 };
 } // namespace ddm::ui

@@ -20,6 +20,10 @@ public:
     void montrer (int onglet);
     void choisirPiste (int piste) { c.choisir (piste); }
     void montrerSons (int piste) { c.choisirSonPour (piste); }
+    void montrerProches (int piste) { c.sonsProches (piste); }
+    void toutesFamilles() { pageBiblio.toutesFamilles(); }
+    void montrerCarte (bool oui) { pageBiblio.montrerCarte (oui); }
+    bool keyPressed (const juce::KeyPress&) override;
     void montrerElan (bool oui) { pageSon.montrerElan (oui); }
     /** Ce que fait l'horloge de l'interface, 30 fois par seconde (public pour les captures). */
     void battre();
@@ -35,6 +39,8 @@ private:
     void peindre (juce::Graphics&);
     void menuTaille();
     void voisin (int sens);
+    void revenir (bool enAvant);
+    void montrerAide();
 
     PluginProcessor& processor;
     bool ready = false; // vrai une fois la taille gardee restauree
@@ -45,6 +51,9 @@ private:
     std::array<juce::TextButton, nbOnglets> onglets;
     ddm::ui::Defileur nomKit;
     droz::ui::BoutonIcone bBiblio { droz::ui::BoutonIcone::Icone::bibliotheque }, bTaille { droz::ui::BoutonIcone::Icone::engrenage };
+    droz::ui::BoutonIcone bVarier { droz::ui::BoutonIcone::Icone::de, "Varier" }, bAnnuler { droz::ui::BoutonIcone::Icone::annuler }, bRetablir { droz::ui::BoutonIcone::Icone::retablir }, bAide { droz::ui::BoutonIcone::Icone::aide };
+    droz::ui::Curseur ecart { droz::ui::colours::variation };
+    std::unique_ptr<ddm::ui::AttacheSlider> lienEcart; // apres son curseur
     droz::ui::VoyantBoson voyant;
     ddm::ui::PageKit pageKit;
     ddm::ui::PageSon pageSon;

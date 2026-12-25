@@ -53,6 +53,7 @@ struct Modele
         juce::String sample;     // chemin du fichier, vide = pas de sample
         SamplePtr audio;         // nullptr si le fichier manque
         Macros macros {};        // valeurs d'origine du son : retour au double-clic
+        bool cadenas = false;    // le de n'y touche pas
     };
 
     Reglages r;

@@ -265,7 +265,7 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
         p.coupePar = (int8_t) entier (x, "coupee_par", -1, -1, nbPistes - 1);
         p.sortie = (uint8_t) entier (x, "sortie", 0, 0, nbSortiesSeparees);
     }
-    p.trimDb = reel (x, "poids", 0.0f, -40.0f, 24.0f);
+    p.trimDb = reel (x, "poids", 0.0f, -40.0f, 30.0f);
     e.son = x.getStringAttribute ("usine");
     const auto m = juce::StringArray::fromTokens (x.getStringAttribute ("origine"), " ", {});
     for (int i = 0; i < nbMacros; ++i)
@@ -365,6 +365,8 @@ std::unique_ptr<juce::XmlElement> Modele::versXml() const
         {
             auto e = pisteVersXml (r.pistes[(size_t) i], extra[(size_t) i]);
             e->setAttribute ("numero", i);
+            if (extra[(size_t) i].cadenas)
+                e->setAttribute ("cadenas", 1);
             x->addChildElement (e.release());
         }
     return x;
@@ -386,6 +388,7 @@ void Modele::depuisXml (const juce::XmlElement& x)
     {
         const auto i = (size_t) entier (*e, "numero", 0, 0, nbPistes - 1);
         pisteDepuisXml (*e, m.r.pistes[i], m.extra[i], true);
+        m.extra[i].cadenas = e->getBoolAttribute ("cadenas");
     }
     for (auto& p : m.r.pistes) // une piste a toujours un groupe qui existe
         if (p.active != 0 && m.r.groupes[p.groupe].actif == 0)

@@ -10,14 +10,17 @@ La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, 
 
 - v0.1.0 (24/12/2026) : premiere version. Moteur, 149 sons d'usine, 26 kits, quatre pages (Kit, Son, Mix, Bibliotheque), sorties separees, etat, presets dans la bibliotheque commune.
 - v0.2.0 (162 sons) : retours de Zomban sur les kits de la 0.1. Treize recettes de snare (table `snares` dans `Voix.h`), trois hats fins (Soie, Plume, Givre), cinq kicks ronds, sons voisins ecartes. Avant le coup : presnare, prekick, preperc.
-- Pas encore la, et l'interface ne le montre pas : de, sons proches, carte, moteur de snare de YoY (0.3, attend sa PR 258) ; effets par groupe, memoires Cosmogony (ensuite).
+- v0.3.0 : le de (Varier : kit, groupe, piste, cadenas, ecart), annuler / retablir, sons proches, carte des sons, controles et notes de commande de la serie du live, reglages enregistrables par Cosmogony.
+- Pas encore la, et l'interface ne le montre pas : moteur de snare de YoY (attend sa PR 258) ; effets par groupe, memoires de la serie (`GrilleMemoires`) liees a Cosmogony. Pas de "grand reglage" declare a Cosmogony : aucun role commun (style, energie...) ne correspond aux macros du kit.
 
 ## Ou est quoi
 
 - `src/moteur/` : sans JUCE d'interface. `Voix` (synthese d'un coup), `Usine` (sons et kits), `Moteur` (pistes, notes, macros du kit, sorties), `Espace.h` (delai, reverb).
 - `src/Modele` : ce qui n'est pas un parametre (son, groupe, couches, courbes, sample) et son XML. `PluginProcessor::modifier(f)` change le modele et previent l'interface par `revision`.
+- `src/De` : le de et les sons proches, sans etat. `src/moteur/Timbre` : empreinte d'un son, distance, carte livree.
+- **Un son d'usine change ou s'ajoute : refaire la carte**, `DrozDrumMachine_tests carte src/moteur/CarteSons.inc`, puis recompiler. Le test `carte` le rappelle.
 - `src/ui/` : une classe par page, `Outils.h` pour le commun.
-- `DrozDrumMachine_tests` : sans argument, les tests ; `rendus <dossier> [kit]` ecrit un WAV par kit et mesure l'equilibre ; `captures <dossier> [kit]` ecrit une image de chaque page.
+- `DrozDrumMachine_tests` : sans argument, les tests ; `rendus <dossier> [kit]` ecrit un WAV par kit et mesure l'equilibre ; `captures <dossier> [kit]` ecrit une image de chaque page ; `variations <dossier> <kit>` ecrit le meme groove varie de plus en plus.
 
 ## Reperes de reglage (mesures d'un pack de 1 153 coups, medianes)
 
@@ -39,3 +42,6 @@ La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, 
 - Relecture de la 0.2 par un second agent : quatorze points, tous traites. A retenir : ne jamais couper un son en deplacant son temps restant (il saute a sa fin) ; lancer un elan APRES les notes du meme echantillon. Assume : les hats Fin, Souffle, Papier et Anneau d'un projet 0.1 ont une attaque un peu plus douce.
 - La periode se recalcule sur la grille des doubles croches, jamais a chaque bloc : sinon le son depend de la taille des blocs.
 - Le delai ne vide pas son tampon en s'endormant : il retient combien d'echantillons comptent depuis le reveil.
+- La carte : t-SNE sur les empreintes, depart grave > aigu et court > long. Les deux axes tiennent (0,98 et 0,85 de correlation), donc ils sont ecrits sur la carte ; 98 % des sons gardent leur plus proche voisin a cote d'eux.
+- Annuler : une photo du kit (XML) apres chaque geste fini, 50 au plus. L'automation ne cree pas de pas : seuls les gestes et `modifier()` comptent. Les macros du kit, muet et solo n'y sont pas, expres : ils se jouent.
+- Le de repese chaque son tire, l'origine avant ses fantomes : le kit reste mixe quel que soit le tirage.

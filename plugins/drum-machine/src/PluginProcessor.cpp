@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "De.h"
 #include "PluginEditor.h"
 
 using namespace ddm;
@@ -12,6 +13,9 @@ juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
 
 /** Horloge commune a tous les plugins Droz (boson.h) : depuis le demarrage, jamais une date. */
 uint64_t maintenantMs() noexcept { return (uint64_t) juce::Time::getMillisecondCounter() + 1; }
+
+constexpr const char* suffixesKit[] = { "m1", "m2", "m3", "m4", "m5", "m6", "niveau", "pan", "delai", "reverb" }; // ce que la photo du kit garde
+constexpr size_t maxHistorique = 50;
 
 constexpr double noiresDelai[] = { 0.25, 0.375, 0.5, 1.0 / 3.0, 0.75, 1.0 };
 } // namespace
@@ -53,6 +57,7 @@ PluginProcessor::PluginProcessor()
     pTaille = lien ("reverb_taille");
     pTon = lien ("reverb_ton");
     pTemps = lien ("delai_temps");
+    pEcart = lien ("varier_ecart");
     pRetour = lien ("delai_retour");
 
     do
@@ -74,12 +79,19 @@ PluginProcessor::PluginProcessor()
         const juce::ScopedLock l (verrou);
         pousser();
     }
-    startTimer (500);
+    for (int i = 0; i < nbPistes; ++i)
+        for (const char* s : suffixesKit)
+            parametre (i, s)->addListener (this);
+    figer();
+    startTimer (40);
 }
 
 PluginProcessor::~PluginProcessor()
 {
     stopTimer();
+    for (int i = 0; i < nbPistes; ++i)
+        for (const char* s : suffixesKit)
+            parametre (i, s)->removeListener (this);
     kits.quitter (instance);
 }
 
@@ -110,6 +122,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (reel ("volume", "Volume", -60, 6, 0, "dB"));
     layout.add (reel ("reverb_taille", "Reverb : Taille", 0, 100, juce::roundToInt (kitDeDepart().taille * 100.0f), "%"));
     layout.add (reel ("reverb_ton", "Reverb : Ton", 0, 100, juce::roundToInt (kitDeDepart().ton * 100.0f), "%"));
+    layout.add (reel ("varier_ecart", fr ("Varier : Écart"), 0, 100, 40, "%"));
     layout.add (choix ("delai_temps", fr ("Délai : Temps"), { "1/16", fr ("1/16 pointé"), "1/8", "1/4 triolet", fr ("1/8 pointé"), "1/4" }, 4));
     layout.add (reel ("delai_retour", fr ("Délai : Retour"), 0, 90, 35, "%"));
 
@@ -166,6 +179,8 @@ void PluginProcessor::modifier (const std::function<void (Modele&)>& f)
     const juce::ScopedLock l (verrou);
     f (kit);
     pousser();
+    dernierGeste = juce::Time::getMillisecondCounter();
+    sale = true;
 }
 
 void PluginProcessor::poser (const char* identifiant, float valeur)
@@ -226,7 +241,9 @@ void PluginProcessor::chargerSon (int piste, const usine::Son& s)
         auto& e = k.extra[(size_t) piste];
         m = usine::poserSon (p, s, true);
         k.relierVariantes();
+        const bool ferme = e.cadenas;
         e = {};
+        e.cadenas = ferme;
         e.son = s.id;
         e.macros = m;
         const auto* mere = k.mere (piste);
@@ -320,7 +337,7 @@ std::unique_ptr<juce::XmlElement> PluginProcessor::photo() const
 {
     auto x = modele().versXml();
     for (int i = 0; i < nbPistes; ++i)
-        for (const char* s : { "m1", "m2", "m3", "m4", "m5", "m6", "niveau", "pan", "delai", "reverb" })
+        for (const char* s : suffixesKit)
             if (auto* p = parametre (i, s))
                 x->setAttribute (id (i, s), juce::String (p->convertFrom0to1 (p->getValue()), 3));
     for (const char* s : { "reverb_taille", "reverb_ton" })
@@ -333,9 +350,16 @@ void PluginProcessor::remettre (const juce::XmlElement& x)
 {
     if (! x.hasTagName ("KIT"))
         return;
-    modifier ([&x] (Modele& m) { m.depuisXml (x); });
+    modifier ([&x] (Modele& m) {
+        const auto avant = m.extra;
+        m.depuisXml (x);
+        for (auto& e : m.extra) // un sample deja charge reste, meme si son fichier a disparu depuis
+            for (const auto& a : avant)
+                if (e.audio == nullptr && e.sample.isNotEmpty() && e.sample == a.sample)
+                    e.audio = a.audio;
+    });
     for (int i = 0; i < nbPistes; ++i)
-        for (const char* s : { "m1", "m2", "m3", "m4", "m5", "m6", "niveau", "pan", "delai", "reverb" })
+        for (const char* s : suffixesKit)
             if (auto* p = parametre (i, s); p != nullptr && std::isfinite (x.getDoubleAttribute (id (i, s), std::numeric_limits<double>::quiet_NaN())))
                 p->setValueNotifyingHost (p->convertTo0to1 ((float) x.getDoubleAttribute (id (i, s))));
     for (const char* s : { "reverb_taille", "reverb_ton" })
@@ -433,8 +457,28 @@ void PluginProcessor::publierKit()
     kits.publier (instance, droz::boson::Source::drumMachine, k, maintenantMs());
 }
 
+void PluginProcessor::traiterCommandes()
+{
+    if (const auto q = commandes.exchange (0); q != 0)
+    {
+        if ((q & 1u) != 0)
+            varierKit();
+        for (int i = 0; i < 3; ++i)
+            if ((q & (2u << i)) != 0)
+                varierPartie (i);
+        if ((q & 16u) != 0)
+            annuler();
+    }
+}
+
 void PluginProcessor::timerCallback()
 {
+    traiterCommandes();
+    if (etatNeuf.load() || (sale.load() && gestes.load() <= 0 && juce::Time::getMillisecondCounter() - dernierGeste.load() > 250
+                            && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()))
+        figer();
+    if (battements++ % 12 != 0)
+        return;
     publierKit();
     const auto t = maintenantMs();
     const auto vu = vuSequenceur.load();
@@ -445,6 +489,109 @@ void PluginProcessor::timerCallback()
     const juce::ScopedLock l (verrou);
     const auto propre = moteur.generationPropre.load (std::memory_order_acquire);
     std::erase_if (retires, [propre] (const Retire& r) { return r.generation <= propre; });
+}
+
+//==============================================================================
+// Le de et l'historique
+
+int PluginProcessor::varier (const std::vector<int>& pistes, juce::int64 graine)
+{
+    figer(); // deux tirages de suite s'annulent un par un
+    std::array<Macros, nbPistes> mac {};
+    for (int i = 0; i < nbPistes; ++i)
+        mac[(size_t) i] = macros (i);
+    juce::Random hasard (graine);
+    auto k = modele();
+    const auto changees = de::varier (k, mac, pistes, pEcart->load() * 0.01f, hasard);
+    if (changees.empty())
+        return 0;
+    modifier ([&k] (Modele& m) { m = k; });
+    for (int i : changees)
+        for (int j = 0; j < nbMacros; ++j)
+            if (auto* p = apvts.getParameter (id (i, "m") + juce::String (j + 1)))
+                p->setValueNotifyingHost (mac[(size_t) i][(size_t) j]);
+    figer();
+    return (int) changees.size();
+}
+
+int PluginProcessor::varierKit()
+{
+    std::vector<int> v;
+    for (int i = 0; i < nbPistes; ++i)
+        v.push_back (i);
+    return varier (v);
+}
+
+int PluginProcessor::varierPartie (int partie)
+{
+    const auto m = modele();
+    std::vector<int> v;
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const int g = m.r.pistes[(size_t) i].groupe;
+        if ((g <= droz::kit::gSnare ? 0 : g <= droz::kit::gCymbales ? 1 : 2) == partie)
+            v.push_back (i);
+    }
+    return varier (v);
+}
+
+void PluginProcessor::cadenas (int piste, bool ferme)
+{
+    if (piste >= 0 && piste < nbPistes)
+        modifier ([=] (Modele& m) { m.extra[(size_t) piste].cadenas = ferme; });
+}
+
+void PluginProcessor::parameterGestureChanged (int, bool debut)
+{
+    gestes.fetch_add (debut ? 1 : -1);
+    dernierGeste = juce::Time::getMillisecondCounter();
+    if (! debut)
+        sale = true;
+}
+
+void PluginProcessor::figer()
+{
+    const bool neuf = etatNeuf.exchange (false);
+    if (! neuf && ! sale.load())
+        return;
+    sale = false;
+    const auto s = photo()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    if (neuf)
+    {
+        passe.clear();
+        futur.clear();
+    }
+    else if (s == present)
+        return;
+    else
+    {
+        passe.push_back (present);
+        if (passe.size() > maxHistorique)
+            passe.erase (passe.begin());
+        futur.clear();
+    }
+    present = s;
+}
+
+bool PluginProcessor::reculer (std::vector<juce::String>& de, std::vector<juce::String>& vers)
+{
+    figer();
+    if (de.empty())
+        return false;
+    const auto x = juce::parseXML (de.back());
+    de.pop_back();
+    if (x == nullptr)
+        return false;
+    vers.push_back (present);
+    remettre (*x);
+    present = photo()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    sale = false;
+    return true;
+}
+
+void PluginProcessor::updateTrackProperties (const TrackProperties& p)
+{
+    mappeur.nommer (p.name.value_or (juce::String()));
 }
 
 //==============================================================================
@@ -759,6 +906,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (meta.numBytes < 3)
             continue;
         const int statut = o[0] & 0xf0;
+        if ((statut == 0x90 || statut == 0x80) && (o[0] & 0x0f) + 1 == canalCommandes.load())
+        {
+            if (statut == 0x90 && o[2] > 0) // une commande ne joue aucun son ; le fil des messages l'execute
+            {
+                using C = droz::gestes::Commande;
+                const auto l = droz::gestes::lireNote (o[1] & 127);
+                commandes.fetch_or (l.commande == C::varier ? 1u : l.commande == C::varierPartie ? 2u << l.numero : l.commande == C::revenir ? 16u : 0u);
+            }
+            continue;
+        }
         if (statut == 0x90 && o[2] > 0)
         {
             avancer (quand);
@@ -788,6 +945,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("version_etat", stateVersion, nullptr);
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
+    state.setProperty ("canal_commandes", canalCommandes.load(), nullptr);
+    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
 
     if (auto xml = state.createXml())
     {
@@ -818,7 +977,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
     editorWidth = juce::jlimit (825, 2200, xml->getIntAttribute ("largeur", 1100));
     editorHeight = juce::jlimit (600, 1600, xml->getIntAttribute ("hauteur", 800));
+    canalCommandes = juce::jlimit (0, 16, xml->getIntAttribute ("canal_commandes", droz::gestes::canalParDefaut));
+    if (const auto im = xml->getStringAttribute ("instance_mappage"); im.isNotEmpty())
+        mappeur.poserInstance ((uint64_t) im.getHexValue64());
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    etatNeuf = true; // l'historique repart de ce projet
     revision.fetch_add (1);
 }
 

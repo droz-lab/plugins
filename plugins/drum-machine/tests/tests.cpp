@@ -1,9 +1,12 @@
 // Tests de la Drum Machine entiere, et rendus d'ecoute : chaque kit joue un groove de son style.
+#include "De.h"
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "moteur/Timbre.h"
 
 #include <chrono>
 #include <cstdio>
+#include <numeric>
 
 using namespace ddm;
 
@@ -257,6 +260,13 @@ int captures (const juce::File& dossier, const juce::String& idKit)
     image ("9-son-snare-sample");
     e->montrerSons (2);
     image ("10-sons");
+    e->montrerProches (2);
+    image ("14-sons-proches");
+    e->montrerCarte (true);
+    image ("15-carte-snares");
+    e->choisirPiste (4);
+    e->toutesFamilles();
+    image ("16-carte");
     p.editorBeingDeleted (e);
     wav.deleteFile();
     return 0;
@@ -714,6 +724,295 @@ void testTonalite()
 }
 } // namespace
 
+//==============================================================================
+/** Calcule la carte des sons (src/moteur/CarteSons.inc) : t-SNE depart grave > aigu et court > long, puis on ecarte les points. */
+int carte (const juce::File& sortie)
+{
+    const auto& sons = usine::sons();
+    const size_t n = sons.size();
+    std::vector<timbre::Empreinte> e;
+    for (const auto& s : sons)
+        e.push_back (timbre::mesurerUsine (s));
+    std::vector<double> x (n), y (n), grave (n), longs (n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        double poids = 1.0e-9, centre = 0.0, duree = 0.0;
+        for (int b = 0; b < timbre::nbBandes; ++b)
+            for (int t = 0; t < timbre::nbInstants; ++t)
+            {
+                const double v = std::pow (10.0, (double) e[i][(size_t) (b * timbre::nbInstants + t)] / 63.0 * 2.4);
+                poids += v;
+                centre += v * b;
+                duree += v * t;
+            }
+        grave[i] = centre / poids;
+        longs[i] = duree / poids;
+    }
+    auto rang = [n] (const std::vector<double>& v) {
+        std::vector<double> r (n);
+        for (size_t i = 0; i < n; ++i)
+            r[i] = (double) std::count_if (v.begin(), v.end(), [&] (double a) { return a < v[i]; }) / (double) n - 0.5;
+        return r;
+    };
+    x = rang (grave);
+    y = rang (longs);
+    // Voisinages : une gaussienne par son, reglee pour une dizaine de voisins
+    std::vector<double> p (n * n, 0.0);
+    for (size_t i = 0; i < n; ++i)
+    {
+        double a = 1.0e-4, b = 1.0e4;
+        std::vector<double> ligne (n);
+        for (int tour = 0; tour < 60; ++tour)
+        {
+            const double beta = std::sqrt (a * b);
+            double somme = 1.0e-300, h = 0.0;
+            for (size_t j = 0; j < n; ++j)
+            {
+                const double d = timbre::distance (e[i], e[j]);
+                ligne[j] = i == j ? 0.0 : std::exp (-beta * d * d);
+                somme += ligne[j];
+            }
+            for (auto& v : ligne)
+            {
+                v /= somme;
+                if (v > 1.0e-12)
+                    h -= v * std::log (v);
+            }
+            (h > std::log (10.0) ? a : b) = beta;
+        }
+        for (size_t j = 0; j < n; ++j)
+        {
+            p[i * n + j] += ligne[j] / (2.0 * (double) n);
+            p[j * n + i] += ligne[j] / (2.0 * (double) n);
+        }
+    }
+    for (size_t i = 0; i < n; ++i)
+    {
+        x[i] *= 20.0;
+        y[i] *= 20.0;
+    }
+    std::vector<double> vx (n, 0.0), vy (n, 0.0);
+    for (int tour = 0; tour < 1500; ++tour)
+    {
+        double z = 1.0e-12;
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < n; ++j)
+                if (i != j)
+                    z += 1.0 / (1.0 + (x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j]));
+        std::vector<double> gx (n, 0.0), gy (n, 0.0);
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < n; ++j)
+            {
+                const double dx = x[i] - x[j], dy = y[i] - y[j], q = 1.0 / (1.0 + dx * dx + dy * dy);
+                const double f = 4.0 * (p[i * n + j] - q / z) * q;
+                gx[i] += f * dx;
+                gy[i] += f * dy;
+            }
+        for (size_t i = 0; i < n; ++i)
+        {
+            vx[i] = 0.8 * vx[i] - 15.0 * gx[i];
+            vy[i] = 0.8 * vy[i] - 15.0 * gy[i];
+            x[i] += vx[i];
+            y[i] += vy[i];
+        }
+    }
+    auto ajuste = [n] (std::vector<double>& v) {
+        const auto [a, b] = std::minmax_element (v.begin(), v.end());
+        const double bas = *a, l = std::max (1.0e-9, *b - *a);
+        for (size_t i = 0; i < n; ++i)
+            v[i] = (v[i] - bas) / l;
+    };
+    ajuste (x);
+    ajuste (y);
+    // Deux points se touchent : ils s'ecartent (la carte est plus large que haute)
+    for (int tour = 0; tour < 400; ++tour)
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < i; ++j)
+            {
+                double dx = (x[i] - x[j]) * 1.35, dy = y[i] - y[j];
+                const double d = std::sqrt (dx * dx + dy * dy) + 1.0e-9, mini = 0.042;
+                if (d >= mini)
+                    continue;
+                const double f = 0.25 * (mini - d) / d;
+                x[i] += f * dx / 1.35;
+                x[j] -= f * dx / 1.35;
+                y[i] += f * dy;
+                y[j] -= f * dy;
+            }
+    ajuste (x);
+    ajuste (y);
+    auto lien = [n] (const std::vector<double>& a, const std::vector<double>& b) {
+        double ma = 0, mb = 0, ab = 0, aa = 0, bb = 0;
+        for (size_t i = 0; i < n; ++i) { ma += a[i] / (double) n; mb += b[i] / (double) n; }
+        for (size_t i = 0; i < n; ++i) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) * (a[i] - ma); bb += (b[i] - mb) * (b[i] - mb); }
+        return ab / std::sqrt (aa * bb);
+    };
+    int voisins = 0;
+    for (size_t i = 0; i < n; ++i) // le plus proche a l'oreille est-il parmi les 8 plus proches sur la carte ?
+    {
+        size_t m = i == 0 ? 1 : 0;
+        for (size_t j = 0; j < n; ++j)
+            if (j != i && timbre::distance (e[i], e[j]) < timbre::distance (e[i], e[m]))
+                m = j;
+        auto d = [&] (size_t j) { return std::hypot ((x[i] - x[j]) * 1.35, y[i] - y[j]); };
+        int devant = 0;
+        for (size_t j = 0; j < n; ++j)
+            devant += j != i && d (j) < d (m) ? 1 : 0;
+        voisins += devant < 8 ? 1 : 0;
+    }
+    std::printf ("%zu sons ; gauche-droite / grave-aigu %.2f, bas-haut / court-long %.2f ; voisins gardes %d %%\n", n, lien (x, grave), lien (y, longs), voisins * 100 / (int) n);
+    juce::String t;
+    for (size_t i = 0; i < n; ++i)
+    {
+        t << "    { \"" << sons[i].id << "\", " << juce::roundToInt (x[i] * 1000.0) << ", " << juce::roundToInt (y[i] * 1000.0) << ", R\"(";
+        for (auto v : e[i])
+            t << juce::String::charToString ((juce::juce_wchar) ('0' + v));
+        t << ")\" },\n";
+    }
+    return sortie.replaceWithText (t, false, false, "\n") ? 0 : 1;
+}
+
+void testCarte()
+{
+    verifier (timbre::carte().size() == usine::sons().size(), "carte : tous les sons d'usine y sont (sinon : tests carte src/moteur/CarteSons.inc)");
+    float pire = 0.0f;
+    for (const auto& p : timbre::carte())
+        pire = std::max (pire, timbre::distance (p.e, timbre::mesurerUsine (*p.son)));
+    verifier (pire < 1.0f, "carte : les empreintes livrees sont celles des sons (ecart " + juce::String (pire, 2) + " dB)");
+    if (const auto* s = timbre::trouver ("s-boombap"))
+    {
+        const auto v = de::proches (s->e, Machine::snare);
+        verifier (! v.empty() && juce::String (v.front()->id) == "s-boombap", "sons proches : le premier est le son lui-meme");
+        verifier (std::all_of (v.begin(), v.end(), [] (const usine::Son* q) { return q->machine == Machine::snare; }), "sons proches : meme machine");
+    }
+}
+
+void testDe()
+{
+    auto p = std::make_unique<PluginProcessor>();
+    auto etat = [&p] { return p->photo()->toString(); };
+    const auto depart = etat();
+    std::vector<int> tout (nbPistes);
+    std::iota (tout.begin(), tout.end(), 0);
+
+    p->cadenas (2, true);
+    p->cadenas (5, true);
+    const auto avec = etat();
+    const auto avant = p->modele();
+    const auto macros2 = p->macros (2);
+    auto ecart = [&p] (float v) { auto* e = p->apvts.getParameter ("varier_ecart"); e->setValueNotifyingHost (e->convertTo0to1 (v)); };
+
+    ecart (100.0f);
+    const int changees = p->varier (tout, 1234);
+    const auto apres = p->modele();
+    const auto tire = etat();
+    int autres = 0;
+    bool machines = true, places = true;
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const auto k = (size_t) i;
+        autres += apres.extra[k].son != avant.extra[k].son ? 1 : 0;
+        machines = machines && apres.r.pistes[k].machine == avant.r.pistes[k].machine;
+        places = places && apres.r.pistes[k].note == avant.r.pistes[k].note && apres.r.pistes[k].groupe == avant.r.pistes[k].groupe && apres.r.pistes[k].varianteDe == avant.r.pistes[k].varianteDe
+                 && apres.r.pistes[k].elan.type == avant.r.pistes[k].elan.type;
+    }
+    verifier (changees == avant.nbActives() - 2 && autres >= 8, "de : un grand ecart change les sons (" + juce::String (autres) + ")");
+    verifier (machines && places, "de : types, notes, groupes et elans restent");
+    verifier (apres.extra[2].son == avant.extra[2].son && p->macros (2) == macros2 && apres.extra[5].son == avant.extra[5].son && apres.extra[2].cadenas, "de : une piste au cadenas ne bouge pas");
+
+    // Poids : le kit reste mixe
+    float pire = 0.0f;
+    for (int i = 0; i < nbPistes; ++i)
+        if (const auto& q = apres.r.pistes[(size_t) i]; q.active != 0)
+        {
+            const auto m = p->macros (i);
+            const auto* mere = apres.mere (i);
+            const auto mm = mere != nullptr ? p->macros (q.varianteDe) : Macros {};
+            Piste r = q;
+            usine::peser (r, m, mere, mere != nullptr ? &mm : nullptr);
+            pire = std::max (pire, std::abs (r.trimDb - q.trimDb));
+        }
+    verifier (pire < 0.5f, "de : chaque son pese ce qu'il doit (" + juce::String (pire, 2) + " dB)");
+
+    verifier (p->annuler() && etat() == avec, "annuler : l'etat exact d'avant le de");
+    verifier (p->retablir() && etat() == tire, "retablir : l'etat exact d'apres le de");
+    verifier (p->annuler() && p->varier (tout, 1234) == changees && etat() == tire, "de : meme graine, meme tirage");
+    verifier (! p->peutRetablir(), "annuler : un nouveau geste efface la suite");
+    p->varier (tout, 1);
+    p->varier (tout, 2);
+    verifier (p->annuler() && p->annuler() && etat() == tire, "annuler : deux tirages de suite, un par un");
+    while (p->annuler()) {}
+    verifier (etat() == depart, "annuler : jusqu'au depart");
+
+    ecart (0.0f);
+    p->varier (tout, 77);
+    const auto petit = p->modele();
+    bool memes = true;
+    for (size_t i = 0; i < nbPistes; ++i)
+        memes = memes && petit.extra[i].son == avant.extra[i].son;
+    verifier (memes && etat() != depart, "de : un petit ecart garde les sons et bouge les macros");
+
+    for (int i = 0; i < nbPistes; ++i)
+        p->cadenas (i, true);
+    verifier (p->varierKit() == 0, "de : tout au cadenas, rien ne change");
+    for (int i = 0; i < nbPistes; ++i)
+        p->cadenas (i, false);
+
+    // Notes de commande : canal 16, aucun son, et le tirage arrive sur le fil des messages
+    p->figer();
+    const auto calme = etat();
+    p->setPlayConfigDetails (0, 2, 48000.0, 256);
+    p->prepareToPlay (48000.0, 256);
+    juce::AudioBuffer<float> b (p->getTotalNumOutputChannels(), 256);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (16, droz::gestes::noteVarier, 0.9f), 0);
+    p->processBlock (b, midi);
+    verifier (juce::approximatelyEqual (b.getMagnitude (0, 256), 0.0f), "commande : aucun son");
+    p->traiterCommandes();
+    verifier (etat() != calme, "commande : la note 52 varie le kit");
+    midi.clear();
+    midi.addEvent (juce::MidiMessage::noteOn (16, droz::gestes::noteRevenir, 0.9f), 0);
+    p->processBlock (b, midi);
+    p->traiterCommandes();
+    verifier (etat() == calme, "commande : la note 62 revient");
+
+    // Un projet recharge : cadenas et canal gardes, historique vide
+    p->cadenas (3, true);
+    p->canalCommandes = 0;
+    juce::MemoryBlock m;
+    p->getStateInformation (m);
+    auto q = std::make_unique<PluginProcessor>();
+    q->setStateInformation (m.getData(), (int) m.getSize());
+    q->figer();
+    verifier (q->modele().extra[3].cadenas && ! q->modele().extra[4].cadenas && q->canalCommandes.load() == 0 && ! q->peutAnnuler(), "etat : cadenas et canal des commandes");
+}
+
+/** Le meme groove, le kit d'origine puis varie de plus en plus : de quoi juger le de a l'oreille. */
+int variations (const juce::File& dossier, const juce::String& idKit)
+{
+    dossier.createDirectory();
+    for (const auto& k : usine::kits())
+        if (idKit == k.id)
+        {
+            PluginProcessor p;
+            const auto g = groove (juce::String::fromUTF8 (k.famille), k.id);
+            const double s = 2.0 * (double) std::strlen (g.l[0].pas) * 0.25 * 60.0 / g.bpm;
+            int n = 0;
+            for (float e : { 0.0f, 20.0f, 50.0f, 100.0f })
+            {
+                p.chargerKit (k);
+                auto* q = p.apvts.getParameter ("varier_ecart");
+                q->setValueNotifyingHost (q->convertTo0to1 (e));
+                std::vector<int> tout (nbPistes);
+                std::iota (tout.begin(), tout.end(), 0);
+                if (e > 0.0f)
+                    p.varier (tout, 2026);
+                ecrireWav (dossier.getChildFile (idKit + "-" + juce::String (n++) + "-ecart-" + juce::String ((int) e) + ".wav"), rendre (p, coupsDe (g, 2), g.bpm, s, 48000.0, 256, g.num, g.den), 48000.0);
+            }
+        }
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceVivant;
@@ -721,6 +1020,10 @@ int main (int argc, char** argv)
         return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
     if (argc >= 3 && juce::String (argv[1]) == "captures")
         return captures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
+    if (argc >= 4 && juce::String (argv[1]) == "variations")
+        return variations (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argv[3]);
+    if (argc >= 3 && juce::String (argv[1]) == "carte")
+        return carte (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     testSons();
     testKits();
     testBlocs();
@@ -734,6 +1037,8 @@ int main (int argc, char** argv)
     testTonalite();
     testRobustesse();
     testElan();
+    testCarte();
+    testDe();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

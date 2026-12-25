@@ -7,7 +7,7 @@ namespace
 const char* const caracteres[] = { "lourd", "massif", "claquant", "doux", "sale", "sombre", "froid", "aéré", "acoustique", "hybride", "synthèse", "organique" };
 }
 
-PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), filtres (*this), liste (*this)
+PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), filtres (*this), liste (*this), carte (*this)
 {
     for (auto* b : { &bKits, &bSons })
     {
@@ -25,6 +25,7 @@ PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), filtres (*this), 
         familles.clear();
         tags.clear();
         energies.clear();
+        bProches.setToggleState (false, juce::dontSendNotification);
         relirePresets();
     };
     bKits.onClick = bascule;
@@ -48,6 +49,28 @@ PageBiblio::PageBiblio (Contexte& contexte) : Page (contexte), filtres (*this), 
         avant = std::move (maintenant); // un second clic revient
         c.dire (fr ("Kit d'avant remis. Un second clic revient à l'autre."));
     };
+    for (auto* b : { &bProches, &bCarte })
+    {
+        b->setClickingTogglesState (true);
+        addChildComponent (*b);
+    }
+    bProches.setTooltip (fr ("Range les sons d'usine du plus proche au plus lointain de celui de la piste. Éteindre puis rallumer : repartir du son du moment."));
+    bProches.onClick = [this] {
+        if (bProches.getToggleState())
+        {
+            bCarte.setToggleState (false, juce::dontSendNotification);
+            prendreReference (c.piste);
+        }
+        filtrer();
+        vue.setViewPosition (0, 0);
+    };
+    bCarte.setTooltip (fr ("Tous les sons d'usine sur une carte : deux points voisins se ressemblent"));
+    bCarte.onClick = [this] { montrerCarte (bCarte.getToggleState()); };
+    addChildComponent (carte);
+    carte.setTooltip (fr ("Clic ou glisser d'un point à l'autre : la piste prend le son et le joue. Ctrl + Z revient."));
+    infoPage.setTooltip (fr ("Clic sur un kit ou un son : il se charge et se joue. Les filtres se combinent. Proches : les sons qui ressemblent à celui de la piste. "
+                          "Carte : à gauche le grave, à droite l'aigu, en bas les sons courts, en haut les longs. Lance ton motif et promène-toi : la piste change de son sans s'arrêter."));
+    addAndMakeVisible (infoPage);
     addAndMakeVisible (nom);
     nom.setTextToShowWhenEmpty (fr ("Nom..."), couleurs::dim);
     nom.setTooltip (fr ("Nom sous lequel enregistrer"));
@@ -88,6 +111,33 @@ void PageBiblio::montrerSons (int piste)
     vue.setViewPosition (0, 0);
 }
 
+void PageBiblio::prendreReference (int piste)
+{
+    const auto& p = c.m.r.pistes[(size_t) piste];
+    const auto* mere = c.m.mere (piste);
+    const auto m = c.p.macros (piste);
+    const auto mm = mere != nullptr ? c.p.macros (p.varianteDe) : Macros {};
+    const auto& audio = c.m.extra[(size_t) piste].audio;
+    reference = timbre::mesurer (p, m, mere, mere != nullptr ? &mm : nullptr, audio != nullptr ? audio->vue() : Son2 {});
+    nomReference = c.m.nom (piste);
+}
+
+void PageBiblio::montrerProches (int piste)
+{
+    bCarte.setToggleState (false, juce::dontSendNotification);
+    bProches.setToggleState (true, juce::dontSendNotification);
+    prendreReference (piste);
+    montrerSons (piste);
+}
+
+void PageBiblio::montrerCarte (bool oui)
+{
+    bCarte.setToggleState (oui, juce::dontSendNotification);
+    if (oui)
+        bProches.setToggleState (false, juce::dontSendNotification);
+    filtrer();
+}
+
 void PageBiblio::relirePresets()
 {
     droz::biblio::Filtre f;
@@ -101,6 +151,7 @@ void PageBiblio::relirePresets()
 void PageBiblio::filtrer()
 {
     items.clear();
+    gardes.clear();
     const auto texte = droz::biblio::pli (recherche.getText().toStdString());
     auto passe = [&] (const Item& i, const juce::String& famille) {
         if (! familles.empty() && familles.count (famille) == 0)
@@ -135,7 +186,17 @@ void PageBiblio::filtrer()
             i.etiquettes = fr (s.etiquettes);
             i.son = &s;
             if (passe (i, info (s.machine).id))
+            {
+                gardes.insert (&s);
                 items.push_back (std::move (i));
+            }
+        }
+        if (bProches.getToggleState())
+        {
+            // Tes presets n'ont pas d'empreinte : ils restent a la fin
+            const auto rang = de::proches (reference, Machine::nb);
+            auto place = [&rang] (const Item& i) { return std::find (rang.begin(), rang.end(), i.son) - rang.begin(); };
+            std::stable_sort (items.begin(), items.end(), [&place] (const Item& a, const Item& b) { return place (a) < place (b); });
         }
     }
     else
@@ -150,6 +211,11 @@ void PageBiblio::filtrer()
                 items.push_back (std::move (i));
         }
     bEnregistrer.setButtonText (sons ? "Enregistrer le son" : "Enregistrer le kit");
+    bProches.setVisible (sons);
+    bCarte.setVisible (sons);
+    const bool surCarte = sons && bCarte.getToggleState();
+    carte.setVisible (surCarte);
+    vue.setVisible (! surCarte);
     filtres.placer();
     resized();
     repaint();
@@ -206,7 +272,7 @@ void PageBiblio::tic()
         }
     };
     const auto visible = vue.getViewArea();
-    for (size_t i = 0; i < items.size() && faites < 3; ++i)
+    for (size_t i = 0; vue.isVisible() && i < items.size() && faites < 3; ++i)
         if (liste.carte ((int) i).intersects (visible))
         {
             if (items[i].kit != nullptr)
@@ -238,7 +304,11 @@ void PageBiblio::resized()
     const int w = getWidth(), h = getHeight();
     bKits.setBounds (0, 0, 70, 28);
     bSons.setBounds (76, 0, 70, 28);
-    recherche.setBounds (240, 0, 280, 28);
+    infoPage.setBounds (156, 6, 16, 16);
+    recherche.setBounds (240, 0, 200, 28);
+    bProches.setBounds (w - 230 - 12 - 78 - 6 - 92, 0, 92, 28);
+    bCarte.setBounds (w - 230 - 12 - 78, 0, 78, 28);
+    carte.setBounds (240, 38, w - 240, h - 38);
     bAvant.setBounds (w - 230, 0, 230, 28);
     rGauche = { 0, 38, 230, h - 38 };
     filtres.setBounds (rGauche.withTrimmedBottom (84));
@@ -257,8 +327,10 @@ void PageBiblio::paint (juce::Graphics& g)
     g.setFont (droz::ui::body (12.0f));
     juce::String t = juce::String ((int) items.size()) + (sons ? " sons" : " kits");
     if (sons)
-        t << fr (" · pour la piste ") << fr (droz::kit::info (c.laPiste().son).nom);
-    g.drawText (t, 532, 0, 300, 28, juce::Justification::centredLeft);
+        t << fr (" · piste ") << fr (droz::kit::info (c.laPiste().son).nom);
+    if (sons && bProches.getToggleState() && vue.isVisible())
+        t = fr ("proches de ") + nomReference + fr (" · piste ") + fr (droz::kit::info (c.laPiste().son).nom);
+    g.drawText (t, 452, 0, (sons ? bProches.getX() : bAvant.getX()) - 460, 28, juce::Justification::centredLeft, true);
 }
 
 //==============================================================================
@@ -353,6 +425,116 @@ void PageBiblio::Liste::mouseUp (const juce::MouseEvent& e)
             droz::biblio::supprimer (id);
         page.relirePresets();
     });
+}
+
+//==============================================================================
+juce::Point<float> PageBiblio::Carte::place (const timbre::Place& p) const
+{
+    const auto z = getLocalBounds().toFloat().reduced (30.0f, 26.0f).withTrimmedBottom (30.0f);
+    return { z.getX() + p.x * z.getWidth(), z.getBottom() - p.y * z.getHeight() };
+}
+
+const usine::Son* PageBiblio::Carte::sous (juce::Point<float> q) const
+{
+    const usine::Son* s = nullptr;
+    float mieux = 20.0f;
+    for (const auto& p : timbre::carte())
+        if (b.gardes.count (p.son) != 0)
+            if (const float d = place (p).getDistanceFrom (q); d < mieux)
+            {
+                mieux = d;
+                s = p.son;
+            }
+    return s;
+}
+
+void PageBiblio::Carte::poser (juce::Point<float> q)
+{
+    const auto* s = sous (q);
+    survoler (s);
+    if (s == nullptr || s == pose)
+        return;
+    pose = s;
+    b.c.p.chargerSon (b.c.piste, *s);
+    b.c.p.ecouter (b.c.piste);
+}
+
+void PageBiblio::Carte::paint (juce::Graphics& g)
+{
+    g.setColour (couleurs::panel);
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), droz::ui::metrics::corner);
+    auto teinte = [] (const usine::Son& s) {
+        const int g_ = s.machine <= Machine::kickFantome ? droz::kit::gKick : s.machine <= Machine::clap ? droz::kit::gSnare : s.machine <= Machine::grains ? droz::kit::gHats
+                       : s.machine == Machine::cymbale ? droz::kit::gCymbales : s.machine <= Machine::lame ? droz::kit::gPercs1 : droz::kit::gPercs2;
+        return couleurs::track (g_);
+    };
+    const auto actuel = b.c.m.extra[(size_t) b.c.piste].son;
+    const timbre::Place* ici = nullptr;
+    const timbre::Place* vise = nullptr;
+    for (const bool dessus : { false, true }) // les sons filtres dessous, petits et eteints
+        for (const auto& p : timbre::carte())
+        {
+            if ((b.gardes.count (p.son) != 0) != dessus)
+                continue;
+            const auto q = place (p);
+            if (dessus)
+            {
+                g.setColour (teinte (*p.son).withAlpha (0.18f));
+                g.fillEllipse (juce::Rectangle<float> (22.0f, 22.0f).withCentre (q));
+            }
+            g.setColour (teinte (*p.son).withAlpha (dessus ? 1.0f : 0.3f));
+            g.fillEllipse (juce::Rectangle<float> (dessus ? 11.0f : 4.0f, dessus ? 11.0f : 4.0f).withCentre (q));
+            ici = actuel == p.son->id ? &p : ici;
+            vise = survol == p.son ? &p : vise;
+        }
+    if (ici != nullptr) // ses cinq plus proches a l'oreille, meme s'ils sont un peu plus loin sur la carte
+    {
+        const auto v = de::proches (ici->e, Machine::nb);
+        for (size_t i = 0; i < 6 && i < v.size(); ++i)
+            if (v[i] != ici->son)
+                if (const auto* p = timbre::trouver (v[i]->id))
+                {
+                    g.setColour (couleurs::text.withAlpha (0.35f));
+                    g.drawLine ({ place (*ici), place (*p) }, 1.0f);
+                }
+        g.setColour (couleurs::accent);
+        g.drawEllipse (juce::Rectangle<float> (21.0f, 21.0f).withCentre (place (*ici)), 2.0f);
+    }
+    auto etiquette = [&] (const timbre::Place& p) {
+        const auto t = fr (p.son->nom);
+        const auto police = droz::ui::body (13.0f);
+        const float l = juce::GlyphArrangement::getStringWidth (police, t) + 16.0f;
+        const auto r = juce::Rectangle<float> (l, 22.0f).withCentre (place (p).translated (0.0f, -26.0f)).constrainedWithin (getLocalBounds().toFloat().reduced (4.0f));
+        g.setColour (couleurs::background);
+        g.fillRoundedRectangle (r, droz::ui::metrics::corner);
+        g.setColour (couleurs::text);
+        g.setFont (police);
+        g.drawText (t, r, juce::Justification::centred);
+    };
+    if (ici != nullptr && ici != vise)
+        etiquette (*ici);
+    if (vise != nullptr)
+        etiquette (*vise);
+    // Reperes et legende
+    const auto bas = getLocalBounds().reduced (14, 8).removeFromBottom (18);
+    g.setFont (droz::ui::caps (9.0f));
+    g.setColour (couleurs::dim);
+    g.drawText ("GRAVE", bas, juce::Justification::centredLeft);
+    g.drawText ("AIGU", bas, juce::Justification::centredRight);
+    g.drawText ("LONG", getLocalBounds().reduced (14, 8).removeFromTop (14), juce::Justification::centredLeft);
+    g.drawText ("COURT", bas.translated (0, -20), juce::Justification::centredLeft);
+    static constexpr const char* noms[] = { "Kick", "Snare et clap", "Hats", "Cymbales", "Peaux et lames", "Cloches et tôles" };
+    g.setFont (droz::ui::body (11.0f));
+    float x = 90.0f;
+    for (int i = 0; i < 6; ++i)
+    {
+        g.setColour (couleurs::track (i));
+        g.fillEllipse (x, (float) bas.getCentreY() - 3.5f, 7.0f, 7.0f);
+        g.setColour (couleurs::dim);
+        const float l = juce::GlyphArrangement::getStringWidth (droz::ui::body (11.0f), fr (noms[i]));
+        g.drawText (fr (noms[i]), juce::Rectangle<float> (x + 12.0f, (float) bas.getY(), l + 4.0f, 18.0f), juce::Justification::centredLeft);
+        x += l + 34.0f;
+    }
 }
 
 //==============================================================================

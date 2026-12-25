@@ -613,6 +613,11 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
     choixSon.onNom = [this] { c.choisirSonPour (c.piste); };
     biblio.setTooltip (fr ("Choisir un son dans la bibliothèque"));
     biblio.onClick = [this] { c.choisirSonPour (c.piste); };
+    de.setTooltip (fr ("Varier : tire une autre version de ce son. L'écart se règle en haut."));
+    de.onClick = [this] { c.varier (c.piste); };
+    bProches.setTooltip (fr ("Les sons d'usine qui ressemblent le plus à celui-ci"));
+    bProches.onClick = [this] { c.sonsProches (c.piste); };
+    infoMacros.setTooltip (fr ("Les six réglages de ce type de son. Ils sont lus à chaque coup : le changement s'entend au coup suivant. Double-clic : valeur du son d'origine."));
     ecouter.setTooltip ("Joue la piste");
     ecouter.onClick = [this] { c.p.ecouter (c.piste); };
     reglages.setTooltip (fr ("Groupe, note MIDI, sortie, coupure"));
@@ -638,7 +643,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
             c.p.ecouter (c.piste);
         }
     };
-    for (auto* b : std::initializer_list<juce::Component*> { &choixPiste, &choixSon, &biblio, &ecouter, &reglages, &importe, &retireSample, &aligner, &variante, &visuel })
+    for (auto* b : std::initializer_list<juce::Component*> { &choixPiste, &choixSon, &biblio, &de, &bProches, &infoMacros, &infoBas, &ecouter, &reglages, &importe, &retireSample, &aligner, &variante, &visuel })
         addAndMakeVisible (*b);
 
     static constexpr const char* noms[] = { "Hauteur", "Volume", "Harmoniques", "Drive" };
@@ -857,6 +862,8 @@ void PageSon::rafraichir()
     faceElan.setButtonText (fr (g) + (actif ? fr (" ·") : juce::String()));
     faceElan.setToggleState (elan, juce::dontSendNotification);
     typeElan.setVisible (elan);
+    infoBas.setTooltip (elan ? fr ("Un son qui monte juste avant le coup et le rend plus massif. La machine l'apprend du motif déjà joué : il part dès la deuxième mesure. Le dé n'y touche pas.")
+                             : k ? fr ("La matière de l'attaque, la saturation et les filtres du kick.") : fr ("Un fichier audio joué avec la synthèse. Il reste sur ton ordinateur : le projet garde son chemin. Le dé le laisse en place."));
     typeElan.setSelectedId (p.elan.type + 1, juce::dontSendNotification);
     longueurElan.setSelectedId (p.elan.longueur + 1, juce::dontSendNotification);
     for (int n = 0; n < 128; ++n) // une note qui joue deja une piste, ou l'elan d'une autre, n'est pas libre
@@ -924,13 +931,15 @@ void PageSon::tic()
 void PageSon::resized()
 {
     const int w = getWidth();
-    choixPiste.setBounds (0, 0, 170, 28);
-    choixSon.setBounds (178, 0, 210, 28);
-    biblio.setBounds (394, 0, 30, 28);
-    variante.setBounds (432, 0, 130, 28);
-    ecouter.setBounds (570, 0, 90, 28);
-    retireSample.setBounds (668, 0, 80, 28);
-    importe.setBounds (756, 0, w - 164 - 8 - 756, 28);
+    choixPiste.setBounds (0, 0, 150, 28);
+    choixSon.setBounds (156, 0, 196, 28);
+    biblio.setBounds (358, 0, 30, 28);
+    de.setBounds (394, 0, 30, 28);
+    bProches.setBounds (430, 0, 88, 28);
+    variante.setBounds (524, 0, 122, 28);
+    ecouter.setBounds (652, 0, 88, 28);
+    retireSample.setBounds (746, 0, 76, 28);
+    importe.setBounds (828, 0, 70, 28);
     reglages.setBounds (w - 164, 0, 164, 28);
     if (kick())
     {
@@ -982,12 +991,14 @@ void PageSon::resized()
             mix[(size_t) i]->setBounds (rMix.getX() + 10 + i * 102, 562, 96, 108);
         rForme = rFantome = {};
     }
+    infoMacros.setBounds (rMacros.getRight() - 24, rMacros.getY() + 8, 16, 16);
     const auto r = kick() ? rForme : rSample;
     auto large = [] (const juce::TextButton& b) { return 26 + juce::GlyphArrangement::getStringWidthInt (droz::ui::caps (10.0f), droz::ui::upper (b.getButtonText())); };
     faceMatiere.setBounds (r.getX() + 8, r.getY() + 6, large (faceMatiere), 22);
     faceElan.setBounds (faceMatiere.getRight() + 6, r.getY() + 6, large (faceElan), 22);
     ecouterElan.setBounds (r.getRight() - 98, r.getY() + 6, 90, 22);
     typeElan.setBounds (r.getX() + 14, r.getY() + 38, 190, 24);
+    infoBas.setBounds (faceElan.getRight() + 10, r.getY() + 9, 16, 16);
     longueurElan.setBounds (r.getX() + 14, r.getY() + 68, 190, 24);
     noteElan.setBounds (r.getX() + 14, r.getY() + 98, 190, 24);
     for (size_t i = 0; i < knobsElan.size(); ++i)

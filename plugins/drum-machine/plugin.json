@@ -3,7 +3,7 @@
   "cible": "DrozDrumMachine",
   "code": "Dro8",
   "type": "instrument",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "auteur": "zomban",
   "description": "La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, percussions) rangees en groupes, jouees par le Drum Sequencer ou par des pads, avec des kits mixes et prets a jouer. Signe Zomban & Opus."
 }
