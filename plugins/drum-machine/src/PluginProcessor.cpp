@@ -890,12 +890,14 @@ void PluginProcessor::lireBoson (double positionNoires, bool joue) noexcept
         }
         else if (e.type == droz::boson::TypeEvenement::annonce && e.note < 128 && std::isfinite (e.positionNoires))
         {
-            vuAnnonce = maintenantMs();
-            if (annonces.noter (e.note, (float) juce::jmin ((int) e.valeur, 127) / 127.0f, e.extra > 0.5f, e.positionNoires))
+            const int force = droz::boson::forceAnnonce (e);
+            annonces.noter (e.note, (float) force / 127.0f, droz::boson::finAnnonce (e), std::isfinite (e.extra) ? e.extra : 0.0f, e.positionNoires);
+            float t = 0.0f;
+            const int piste = moteur.pisteDeNote (e.note, t);
+            if (piste >= 0 && force == 0 && std::abs (elanVers[(size_t) piste] - e.positionNoires) < 0.04) // le coup ne viendra plus
             {
-                float t = 0.0f;
-                if (const int piste = moteur.pisteDeNote (e.note, t); piste >= 0 && std::abs (elanVers[(size_t) piste] - e.positionNoires) < 0.02)
-                    moteur.couperElan (piste);
+                moteur.couperElan (piste);
+                elanVers[(size_t) piste] = -1.0e18;
             }
         }
     }
@@ -915,6 +917,7 @@ void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesu
     if (! joue)
     {
         moteur.couperElans(); // le coup annonce ne viendra pas
+        annonces.oublier();
         return;
     }
     const double saut = ppq - ppqAttendu;
@@ -927,10 +930,38 @@ void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesu
             perdu = ! d.sauter (saut) || perdu;
     if (perdu)
         moteur.couperElans();
-    annonces.avancer (ppq, demarre || std::abs (saut) > 0.05);
-    // Le Drum Sequencer annonce ses coups de fond : on ne devine plus rien, meme quand il se tait (fill, break)
-    const auto vu = vuAnnonce;
-    const bool dirige = vu != 0 && maintenantMs() < vu + 20000;
+    const bool saute = demarre || std::abs (saut) > 0.05;
+    const auto ms = maintenantMs();
+    annonces.avancer (ppq, saute, [&] (int note, bool venu) {
+        float t = 0.0f;
+        const int i = moteur.pisteDeNote (note, t);
+        if (i < 0)
+            return;
+        auto& g = guides[(size_t) i];
+        g.confiance = venu ? 3 : juce::jmax (0, g.confiance - 1);
+        if (venu)
+            g.vu = ms;
+    });
+    // Le Drum Sequencer annonce les coups de cette piste, et ils arrivent : on ne devine plus, meme quand il se tait
+    auto guidee = [&] (int i) { const auto& g = guides[(size_t) i]; return g.confiance > 0 && ms < g.vu + 20000; };
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        auto& v = elanVers[(size_t) i];
+        if (demarre || v < ppq - 0.05)
+            v = -1.0e18;
+        if (saute && ! demarre && v > -1.0e17)
+        {
+            v += saut;
+            bool redit = false;
+            for (const auto& c : annonces.coups)
+            {
+                float t = 0.0f;
+                redit = redit || (! c.libre && std::abs (c.date - v) < 0.04 && moteur.pisteDeNote (c.note, t) == i);
+            }
+            if (guidee (i) && ! redit)
+                moteur.couperElan (i); // la boucle ne reprend pas sur ce coup
+        }
+    }
     auto partir = [&] (int piste, double date, double l, float force) {
         if (nbDeparts >= (int) departs.size())
             return;
@@ -941,27 +972,30 @@ void PluginProcessor::prevoirElans (double ppq, double noiresParEch, double mesu
         departs[(size_t) k] = { piste, quand, (int) std::lround (l / noiresParEch), force, (uint32_t) (int64_t) std::llround (date * 48.0) };
         elanVers[(size_t) piste] = date;
     };
-    if (dirige)
-        for (auto& c : annonces.coups)
-        {
-            float t = 0.0f;
-            const int i = c.libre ? -1 : moteur.pisteDeNote (c.note, t);
-            if (i < 0 || ! moteur.elanPret (i) || moteur.elanDe (i).note != 255)
-                continue;
-            const auto& e = moteur.elanDe (i);
-            const double l = (double) longueursElan[std::min ((int) e.longueur, nbLongueursElan - 1)];
-            if (c.date - l >= ppq + n * noiresParEch)
-                continue; // plus tard
-            // Annonce tardive (depart, retour de boucle) : un elan raccourci, jusqu'a la moitie
-            if (c.date - ppq >= 0.5 * l && rangAnnonce (c.date, c.fin, mesure, barre) <= e.presence)
-                partir (i, c.date, std::min (l, c.date - ppq), c.force);
-            c.libre = true;
-        }
+    for (auto& c : annonces.coups)
+    {
+        float t = 0.0f;
+        const int i = c.libre || c.vu ? -1 : moteur.pisteDeNote (c.note, t);
+        if (i < 0 || ! guidee (i) || ! moteur.elanPret (i) || moteur.elanDe (i).note != 255)
+            continue;
+        const auto& e = moteur.elanDe (i);
+        int rang = std::min ((int) e.longueur, nbLongueursElan - 1);
+        while (rang > 0 && (double) longueursElan[rang] > (double) c.place + 0.03) // pas par-dessus le coup d'avant
+            --rang;
+        const double l = (double) longueursElan[rang];
+        if (c.date - l >= ppq + n * noiresParEch)
+            continue; // plus tard
+        c.vu = true;
+        // Annonce tardive (depart, retour de boucle) : un elan raccourci, jusqu'a la moitie
+        if (l <= (double) c.place + 0.03 && c.date - ppq >= 0.5 * l && std::abs (elanVers[(size_t) i] - c.date) > 0.04
+            && devins[(size_t) i].rangAnnonce (c.date, c.fin, ppq, mesure, barre, (uint32_t) i) <= e.presence)
+            partir (i, c.date, std::min (l, c.date - ppq), c.force);
+    }
     for (int i = 0; i < nbPistes; ++i)
     {
         auto& d = devins[(size_t) i];
         d.depuis (ppq);
-        if (dirige)
+        if (guidee (i))
             continue;
         const auto& e = moteur.elanDe (i);
         if (! moteur.elanPret (i) || e.note != 255)
@@ -999,6 +1033,7 @@ void PluginProcessor::jouerNote (int note, float force, double position, bool jo
         if (const int piste = moteur.pisteDeNote (note, t); piste >= 0)
         {
             devins[(size_t) piste].noter (position, force);
+            annonces.arrivee (note, position);
             const int n = nbPas.load();
             const auto g = (int64_t) std::floor (position * 4.0 + 0.5);
             const auto c = (size_t) (((g % n) + n) % n);

@@ -150,6 +150,8 @@ public:
     static juce::String id (int piste, const char* suffixe) { return "p" + juce::String (piste + 1) + "_" + suffixe; }
 
     ddm::Moteur moteur;
+    /** Le coup que vise l'elan en cours d'une piste (noires de l'hote), tres negatif sinon. Pour les tests. */
+    double elanVise (int piste) const noexcept { return elanVers[(size_t) piste]; }
 
     // Les derniers pas joues, pour l'affichage : ce que le Drum Sequencer envoie.
     static constexpr int maxPas = 32;
@@ -216,8 +218,9 @@ private:
     static constexpr uint32_t drapeauElan = 1u << 20;
     std::array<ddm::Devin, ddm::nbPistes> devins {};
     ddm::Annonces annonces;                              // les coups de fond dits par le Drum Sequencer
-    uint64_t vuAnnonce = 0;                              // derniere annonce, 0 : jamais
-    std::array<double, ddm::nbPistes> elanVers {};       // date du coup que vise le dernier elan de la piste
+    struct Guide { int confiance = 0; uint64_t vu = 0; }; // une piste suit les annonces tant que ses coups arrivent bien
+    std::array<Guide, ddm::nbPistes> guides {};
+    std::array<double, ddm::nbPistes> elanVers = [] { std::array<double, ddm::nbPistes> a; a.fill (-1.0e18); return a; }(); // date du coup que vise le dernier elan de la piste
     struct Depart { int piste, quand, duree; float force; uint32_t graine; };
     std::array<Depart, 64> departs {};
     int nbDeparts = 0;

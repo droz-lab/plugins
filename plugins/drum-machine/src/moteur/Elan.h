@@ -364,7 +364,7 @@ public:
         if (const auto k = (int64_t) std::floor (maintenant * 4.0); k != cran || cran < 0)
         {
             cran = k;
-            laPeriode = periode ((double) k * 0.25, mesure);
+            laPeriode = periode ((double) k * 0.25 - 0.2, mesure); // un peu avant : hors des pas, et deja joue a toute taille de bloc
         }
         const double p = laPeriode;
         if (p <= 0.0)
@@ -390,7 +390,7 @@ public:
     float rang (double date, double maintenant, double mesure, double barre, uint32_t graine) const noexcept
     {
         const double cellule = std::floor (maintenant * 4.0) * 0.25; // meme reponse a toute taille de bloc
-        const double tours = cellule >= finBoucle - 0.03 ? 0.0 : parcouru;
+        const double tours = tourne (cellule);
         const double t = date + tours + 0.02 - barre; // un coup un peu en avance compte pour son temps
         const double plein = std::floor (t / mesure), dedans = t - plein * mesure;
         const auto m = (int64_t) (std::floor (barre / mesure + 0.1) + plein);
@@ -405,55 +405,82 @@ public:
             if (forces[(size_t) i] >= 0.45f && (une || deux))
                 dernier = false;
         }
+        return place (date + tours, huit, dedans, dernier, graine);
+    }
+    /** Le meme rang pour un coup annonce par le Drum Sequencer. fin : le dernier vrai coup de la phrase. */
+    float rangAnnonce (double date, bool fin, double maintenant, double mesure, double barre, uint32_t graine) const noexcept
+    {
+        if (fin)
+            return 0.04f;
+        const double tours = tourne (maintenant), t = date + tours + 0.02 - barre;
+        const double plein = std::floor (t / mesure), dedans = t - plein * mesure;
+        const auto m = (int64_t) (std::floor (barre / mesure + 0.1) + plein);
+        return place (date + tours, (int) (((m % 8) + 8) % 8), dedans, dedans >= 0.5 * mesure, graine);
+    }
+
+    /** Sans le Drum Sequencer, on ne sait que le passe : vrai si le coup prevu est tres probablement un vrai coup.
+        Non si le motif vient de changer (fill), si un roll l'entoure, si le coup n'a ete joue qu'une fois (il vient
+        peut-etre d'un fill), ou en fin de phrase si les huit mesures d'avant ne l'avaient pas a la meme place. */
+    bool sur (double date, double maintenant, double mesure, double barre) const noexcept
+    {
+        const double cellule = std::floor (maintenant * 4.0) * 0.25; // meme reponse a toute taille de bloc
+        const int nb = std::min (n, nbMax);
+        auto poids = [this] (int i) { return forces[(size_t) i] >= 0.45f ? 2 : 1; }; // un coup franc compte pour deux ghosts
+        int imprevus = 0, avant = 0, apres = 0;
+        for (int i = 0; i < nb; ++i)
+        {
+            const double q = dates[(size_t) i], a = q + laPeriode;
+            if (q > cellule - 1.2 && q <= cellule - 0.2 && ! existe (q - laPeriode, 0.0f))
+                imprevus += poids (i);
+            if (a > cellule - 1.2 && a <= cellule - 0.2 && poids (i) == 2 && ! existe (a, 0.0f))
+                imprevus += 2; // le coup prevu n'est pas venu
+            avant += a > date - 0.55 && a < date - 0.02 ? poids (i) : 0;
+            apres += a > date + 0.02 && a < date + 0.55 ? poids (i) : 0;
+        }
+        if (imprevus >= 2 || avant >= 4 || apres >= 4)
+            return false;
+        if (std::abs (laPeriode - boucle) > 0.01)
+        {
+            bool connu = false, confirme = false;
+            for (const double p : { mesure, 2.0 * mesure, 4.0 * mesure })
+                if (std::abs (p - laPeriode) > 0.01 && couvre (date - p))
+                {
+                    connu = true;
+                    confirme = confirme || existe (date - p, 0.45f);
+                }
+            if (connu && ! confirme)
+                return false;
+        }
+        const auto m = (int64_t) (std::floor (barre / mesure + 0.1) + std::floor ((date + tourne (cellule) + 0.02 - barre) / mesure));
+        if (((m % 4) + 4) % 4 != 3)
+            return true;
+        const double phrase = 8.0 * mesure;
+        if (! couvre (date - phrase - 0.55))
+            return false; // on ne connait pas encore cette fin de phrase
+        int autour = 0;
+        for (int i = 0; i < nb; ++i)
+            autour += std::abs (dates[(size_t) i] - date + phrase) < 0.55 ? poids (i) : 0;
+        return existe (date - phrase, 0.45f) && autour < 6;
+    }
+
+private:
+    static constexpr int nbMax = 256;
+
+    /** Noires deja parcourues en boucle, a ajouter a la position de l'hote. */
+    double tourne (double maintenant) const noexcept { return std::floor (maintenant * 4.0) * 0.25 >= finBoucle - 0.03 ? 0.0 : parcouru; }
+
+    static float place (double date, int huit, double dedans, bool dernier, uint32_t graine) noexcept
+    {
         static constexpr float fins[] = { 0.52f, 0.28f, 0.44f, 0.12f, 0.48f, 0.2f, 0.4f, 0.04f };
         float r = dernier ? fins[huit] : 0.58f + 0.35f * (1.0f - fins[huit]);
         if (dedans < 0.1 && huit % 4 == 0) // le coup qui ouvre la phrase
             r = huit == 0 ? 0.06f : 0.16f;
         droz::Rng h;
-        h.seed ((uint32_t) std::llround ((date + tours) * 4.0) * 2654435761u + graine * 40503u + 11u);
+        h.seed ((uint32_t) std::llround (date * 4.0) * 2654435761u + graine * 40503u + 11u);
         h.next();
         h.next();
         return std::clamp (r + 0.08f * h.bi(), 0.0f, 1.0f);
     }
-
-    /** Sans le Drum Sequencer, on ne sait que le passe : vrai si le coup annonce est tres probablement une vraie snare.
-        Non si un fill est en cours, si un roll l'entoure, ou en fin de phrase si la phrase d'avant n'avait pas ce coup
-        franc et seul a la meme place (c'est la que les fills tombent). */
-    bool sur (double date, double maintenant, double mesure, double barre) const noexcept
-    {
-        const double cellule = std::floor (maintenant * 4.0) * 0.25; // meme reponse a toute taille de bloc
-        const int nb = std::min (n, nbMax);
-        int imprevus = 0, avant = 0, apres = 0;
-        for (int i = 0; i < nb; ++i)
-        {
-            const double q = dates[(size_t) i], a = q + laPeriode;
-            const bool recent = q > cellule - 1.25 && q <= cellule - 0.25, attenduIci = a > cellule - 1.25 && a <= cellule - 0.25;
-            if (recent && ! existe (q - laPeriode, 0.0f))
-                imprevus += forces[(size_t) i] >= 0.45f ? 2 : 1;
-            if (attenduIci && forces[(size_t) i] >= 0.45f && ! existe (a, 0.0f))
-                imprevus += 2; // la snare prevue n'est pas venue : le motif a change
-            avant += a > date - 0.55 && a < date - 0.02 ? 1 : 0;
-            apres += a > date + 0.02 && a < date + 0.55 ? 1 : 0;
-        }
-        if (imprevus >= 2 || avant >= 2 || apres >= 2)
-            return false;
-        const double tours = cellule >= finBoucle - 0.03 ? 0.0 : parcouru;
-        const auto m = (int64_t) (std::floor (barre / mesure + 0.1) + std::floor ((date + tours + 0.02 - barre) / mesure));
-        if (((m % 4) + 4) % 4 != 3)
-            return true;
-        for (const double phrase : { 8.0 * mesure, 4.0 * mesure })
-            if (couvre (date - phrase - 0.55))
-            {
-                int autour = 0;
-                for (int i = 0; i < nb; ++i)
-                    autour += std::abs (dates[(size_t) i] - date + phrase) < 0.55 ? 1 : 0;
-                return existe (date - phrase, 0.45f) && autour <= 2;
-            }
-        return false; // premiere phrase : on ne connait pas encore sa fin
-    }
-
-private:
-    static constexpr int nbMax = 256;
 
     bool existe (double date, float force) const noexcept
     {
@@ -475,7 +502,7 @@ private:
         const double essais[] = { boucle, mesure, 2.0 * mesure, 4.0 * mesure };
         for (const double p : essais)
         {
-            if (p < 0.24 || p > 64.0 || maintenant - p < debut - 0.03)
+            if (p < 0.24 || p > 64.0 || maintenant - p < debut - 0.23)
                 continue;
             float s = 0.5f; // pas encore de quoi comparer
             const double fen = std::min (mesure, maintenant - p - debut);
