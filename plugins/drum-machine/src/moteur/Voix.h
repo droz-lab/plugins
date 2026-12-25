@@ -4,6 +4,7 @@
 #include "Types.h"
 
 #include <droz/rng.h>
+#include <vector>
 
 namespace ddm
 {
@@ -387,7 +388,8 @@ private:
         float largeur = 1.0f, tremble = 0.0f, trembleCos = 1.0f, trembleSin = 0.0f, trembleC = 1.0f, trembleS = 0.0f;
         float etouffe = 1.0f, etouffeR = 1.0f;
     } effets;
-    std::array<float, tailleTube> memoireG {}, memoireD {};
+    // Sur le tas, prises a la construction : dans la voix, tout le plugin ne tenait plus sur la pile de Windows (1 Mo)
+    std::vector<float> memoireG = std::vector<float> ((size_t) tailleTube), memoireD = memoireG;
     Satur satG3, satD3;
     float trim = 0.0f;
     float pliage = 0.0f, pliageVif = 1.0f; // Glisse : demi-tons au depart, et le rapport du moment

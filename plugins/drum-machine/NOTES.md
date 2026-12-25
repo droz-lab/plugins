@@ -56,3 +56,4 @@ La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, 
 - 0.5 : le choix des macros montrees (`Affichage.h`) vaut par machine, pas par piste : il survit au changement de kit. Garde dans le projet (`macros_montrees`) et dans `macros.txt` pour les projets suivants. La tablette TouchOSC garde les six premieres.
 - `Affichage::de()` rend une reference : ne jamais la prendre sur `affichage()`, qui rend une copie (plantage vu en capture).
 - 0.5, relecture : les parametres m7 a m12 sont ranges APRES tous les autres (Cosmogony garde ses prises par numero). `peser` remesure tant que Drive ou Grain sont en jeu. Laisse tel quel : le fantome ne suit pas Couleur, Rondeur, Grain du kick (ni Glisse, Largeur, Tube, Grain de la snare), l'aide de Lien le dit ; a 192 kHz le tuyau ne descend pas sous 94 Hz.
+- La pile de Windows fait 1 Mo : verifier les tests sous Linux avec `ulimit -s 1024` quand une voix grossit (plantage vu sur la 0.5).

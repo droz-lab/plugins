@@ -757,7 +757,7 @@ void Voix::passerEffets (float& l, float& r) noexcept
     }
     if (e.tube > 0) // un peigne accorde, amorti dans l'aigu
     {
-        auto passe = [&e] (std::array<float, tailleTube>& memoire, float x, float& etat) {
+        auto passe = [&e] (std::vector<float>& memoire, float x, float& etat) {
             float& b = memoire[(size_t) e.tubePos];
             etat += 0.55f * (b - etat);
             b = x + etat * e.tubeRetour;
