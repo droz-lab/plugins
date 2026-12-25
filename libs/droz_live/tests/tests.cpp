@@ -1,4 +1,5 @@
 // Tests de droz_live : aucun framework, un executable qui renvoie 0 si tout passe.
+#include <droz/telecommande.h>
 #include <droz/courbe_phrase.h>
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
@@ -1006,6 +1007,63 @@ int main()
         VERIFIE (std::string (ge::nomLongueurFreeze (-1)) == "1 mesure" && std::string (ge::nomQuand (ge::Quand::nb)) == "Suit Cosmogony");
         VERIFIE (ge::relationDe (b::v2::Facon::echo) == ge::Relation::reponse && ge::relationDe (b::v2::Facon::libre) == ge::Relation::ignore);
         VERIFIE (std::string (b::nomGrand (b::Grand::ecosysteme)) == "Ecosysteme" && std::string (b::nomGrand (b::Grand::registre)) == "Registre");
+    }
+
+    // telecommande.h : une case par plugin ouvert, valeurs et textes relus tels quels, derniere demande gagnante
+    {
+        namespace t = droz::boson::tele;
+        auto a = std::make_unique<t::Zone>();
+        auto lecteur = std::make_unique<t::Zone>();
+        const uint64_t ms = 1000000;
+        auto* c = a->prendre (0x1111, b::Source::orbiter, ms);
+        auto* d = a->prendre (0x2222, b::Source::orbiter, ms);
+        VERIFIE (c != nullptr && d != nullptr && c != d && a->prendre (0x1111, b::Source::orbiter, ms) == c);
+        t::Zone::ecrire (c->params[3], "vie", 0.25f, 0, "25 %");
+        c->nbParams.store (4);
+        t::Case* vu = nullptr;
+        for (int i = 0; i < t::maxInstances; ++i)
+            if (auto* x = lecteur->vivante (i, ms + 100); x != nullptr && x->instance.load() == 0x1111)
+                vu = x;
+        VERIFIE (vu != nullptr);
+        t::VueParam p;
+        VERIFIE (vu != nullptr && t::Zone::lire (vu->params[3], p) && std::string (p.id) == "vie" && p.valeur == 0.25f && std::string (p.texte) == "25 %");
+        const uint32_t avant = p.seq;
+        t::Zone::ecrire (c->params[3], "vie", 0.5f, 0, "50 %");
+        VERIFIE (vu != nullptr && t::Zone::lire (vu->params[3], p) && p.seq != avant);
+
+        uint32_t vue = 0;
+        float v = -1.0f;
+        t::Zone::demande (*c, 3, vue, v); // la zone survit sous Linux : un essai precedent a pu demander
+        VERIFIE (! t::Zone::demande (*c, 3, vue, v));
+        t::Zone::demander (*vu, 3, 0.7f);
+        t::Zone::demander (*vu, 3, 0.8f);
+        t::Zone::demander (*vu, 3, std::nanf (""));
+        t::Zone::demander (*vu, 3, 2.0f);
+        t::Zone::demander (*vu, t::maxParams, 0.5f);
+        VERIFIE (t::Zone::demande (*c, 3, vue, v) && v == 0.8f && ! t::Zone::demande (*c, 3, vue, v));
+
+        uint32_t lues = c->teteCommandes.load();
+        int note = 0;
+        t::Zone::commander (*vu, 52);
+        t::Zone::commander (*vu, 36);
+        VERIFIE (t::Zone::commande (*c, lues, note) && note == 52 && t::Zone::commande (*c, lues, note) && note == 36 && ! t::Zone::commande (*c, lues, note));
+        for (int i = 0; i < t::maxCommandes + 5; ++i)
+            t::Zone::commander (*vu, 60 + i);
+        VERIFIE (t::Zone::commande (*c, lues, note) && note == 65); // les 5 plus vieilles sont perdues, pas les dernieres
+
+        t::Zone::ecrire (c->nom, "Bass\xC3\xA9");
+        char texte[t::tailleTexte];
+        uint32_t seq = 0;
+        VERIFIE (t::Zone::lire (vu->nom, texte, seq) && std::string (texte) == "Bass\xC3\xA9");
+        t::Zone::ecrire (c->nom, "Bass\xC3\xA9");
+        uint32_t seq2 = 0;
+        VERIFIE (t::Zone::lire (vu->nom, texte, seq2) && seq2 == seq); // meme texte : rien a renvoyer
+
+        t::Zone::quitter (c, 0x1111);
+        t::Zone::quitter (d, 0x9999); // pas la sienne : rien
+        VERIFIE (c->instance.load() == 0 && d->instance.load() == 0x2222);
+        VERIFIE (lecteur->vivante (0, ms + 5000) == nullptr && lecteur->vivante (-1, ms) == nullptr);
+        t::Zone::quitter (d, 0x2222);
     }
 
     if (echecs == 0)
