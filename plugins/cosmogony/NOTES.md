@@ -209,3 +209,7 @@
 - Bug signale par Zomban dans Orbiter (degres qui sautent a chaque mesure) : remplir() publiait la grille tournee depuis
   le pas qui joue (pasCourant = 0) ; Orbiter la pose sur son propre cycle, donc l'harmonie changeait a chaque pas.
   Maintenant : depuis le pas 1 avec le vrai pasCourant ; fenetre tournee seulement au-dela de 32 pas.
+
+## 2026-12-26 : 0.12.1, annonces Boson ignorees
+- Le DS 0.38 envoie des evenements `annonce` (coups prevus, pour la boite a rythme). La grille vivante les ignore
+  comme `presence` : sinon un point parasite par annonce. Visuel seulement.
