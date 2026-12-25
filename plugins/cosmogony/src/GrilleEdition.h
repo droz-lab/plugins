@@ -37,7 +37,7 @@ struct Grille
         {
             const auto& x = pas[(size_t) i]; const auto& y = o.pas[(size_t) i];
             if (x.degre != y.degre || x.alteration != y.alteration || x.qualite != y.qualite || x.ajouts != y.ajouts
-                || x.duree != y.duree || x.tenu != y.tenu)
+                || x.duree != y.duree || x.tenu != y.tenu || x.octave != y.octave)
                 return false;
         }
         return true;

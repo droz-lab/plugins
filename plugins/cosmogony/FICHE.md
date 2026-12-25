@@ -155,7 +155,11 @@ une mesure, sans limite pratique (256 accords par grille). Une case se divise en
 Un accord de 2 mesures est UN bloc sur 2 cases (tenu, joue une fois) ; le meme accord rejoue a chaque mesure fait 2
 blocs separes (rejoue). Accords en degres (I a VII, emprunts bII, bIII, bVI, bVII, qualite, septieme, neuvieme).
 Clic sur une case (ou une fraction) = son menu : degre, emprunt, qualite, 7e/9e, « Tenu » (prolonge l'accord d'avant),
-« Rejouer l'accord d'avant », Vide, Diviser la mesure 1/2/3/4, Inserer/Supprimer la mesure. Saisie clavier : un accord
+« Rejouer l'accord d'avant », Vide, Octave de l'accord, Diviser la mesure 1/2/3/4, Inserer/Supprimer la mesure.
+Octave de l'accord (25/12, demande de Zomban) : -2 a +2. Le registre part de la tonique : a l'octave normale la
+fondamentale est de 0 a 11 demi-tons au-dessus de la tonique (le V au-dessus d'elle), a l'octave -1 en dessous.
+Le nom de l'accord le dit comme une partition (V 8vb, IV 8va, 15mb / 15ma). L'octave part dans Boson (Accord::octave), dans les presets de grilles
+(Mes grilles) et dans le projet ; la sortie MIDI des accords la suit, Orbiter la lit. Saisie clavier : un accord
 joue (ou une seule note = l'accord de la gamme sur ce degre) se pose au relache dans la premiere case vide, sur la
 duree choisie (1/4 a 4 mesures) ; la grille grandit au besoin ; pendant la saisie les notes ne commandent rien.
 La grille qui joue boucle depuis sa premiere mesure (les mesures vides comptent : silence harmonique) ; une autre

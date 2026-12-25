@@ -200,3 +200,12 @@
 - `touchosc/` : `generer.py` fabrique `Droz Live.tosc`, toute la logique est dans `racine.lua` (aucun message OSC natif : pas de boucle), chaque controle dit ce qu'il fait dans son tag. `essais/` : hote sans DAW + fausse tablette + apercus. Pas encore ouvert dans le vrai TouchOSC.
 - Identite de tablette = adresse IP : deux tablettes derriere la meme IP n'en feraient qu'une.
 - Relecture (second agent) : memoires d'Orbiter jamais affichees (instance tiree trop tard), Tempo qui sautait de 10 BPM, places prises trop vite a l'ouverture d'un projet, retours trop rares pour les anciens fichiers : corriges. Laisse : deux pistes dupliquees dans l'hote peuvent echanger leurs places a la reouverture.
+
+## 2026-12-25 : 0.12, octave par accord et grille publiee depuis le pas 1
+- Zomban : « des fois on veut l'accord de quinte au dessus, mais des fois en dessous ». Accord::octave (PR commun #365,
+  ex-octet reserve, -2..+2) ; harmonie::notes compte la fondamentale depuis la tonique (avant : depuis do, le V sautait
+  d'octave selon la tonalite) ; menu « Octave de l'accord » ; 8vb / 8va / 15mb / 15ma dans le nom (les polices Droz n'ont pas de fleches), relus par depuisChiffrage ; grilles
+  du projet : 7e champ facultatif.
+- Bug signale par Zomban dans Orbiter (degres qui sautent a chaque mesure) : remplir() publiait la grille tournee depuis
+  le pas qui joue (pasCourant = 0) ; Orbiter la pose sur son propre cycle, donc l'harmonie changeait a chaque pas.
+  Maintenant : depuis le pas 1 avec le vrai pasCourant ; fenetre tournee seulement au-dela de 32 pas.
