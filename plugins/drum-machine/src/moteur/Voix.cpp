@@ -46,7 +46,9 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
     gain = std::pow (force, 1.35f) * dbGain (p.trimDb);
     demiTons = f.demiTons;
     trim = p.trimDb;
-    preparerEffets (m[0]);
+    // Le tuyau s'accorde sur la hauteur du son, quand sa premiere macro en est une
+    const bool accorde = machine != Machine::clap && machine != Machine::snareFantome && machine != Machine::grains && machine != Machine::fm;
+    preparerEffets (accorde ? m[0] : 0.4f);
     rng.seed (f.graine * 2654435761u + 77u);
     rngD.seed (f.graine * 2246822519u + 1013u);
     for (int i = 0; i < 4; ++i) { rng.next(); rngD.next(); }
@@ -604,7 +606,7 @@ void Voix::lancer (const Piste& p, const Macros& macros, const Piste* mere, cons
         if (effets.montee > 0.0f) // un son bref garde de quoi s'entendre
             effets.montee = std::max (effets.montee, 1.0f / (0.3f * total * sr));
         if (effets.tube > 0) // le tuyau sonne encore un peu apres le coup
-            fin += (int) (std::min (0.6f, 6.9f / std::max (0.05f, -std::log (effets.tubeRetour)) * (float) effets.tube / sr) * sr);
+            fin += (int) (std::min (2.5f, 6.9f / std::max (0.05f, -std::log (effets.tubeRetour)) * (float) effets.tube / sr) * sr);
         if (effets.etouffeR < 1.0f)
             fin = std::min (fin, std::max (fondu * 2, (int) (-8.0f / std::log (effets.etouffeR))));
     }
@@ -695,7 +697,7 @@ void Voix::preparerEffets (float hauteur) noexcept
             case (int) Effet::largeur: e.actif = true; e.largeur = v * 2.0f; break;
             case (int) Effet::attaque:
                 e.actif = true;
-                e.montee = 1.0f / (sr * (machine == Machine::kick || machine == Machine::kickFantome ? expo (0.0015f, 0.03f, v) : expo (0.002f, 0.15f, v)));
+                e.montee = 1.0f / (sr * (machine == Machine::kick || machine == Machine::kickFantome ? expo (0.0015f, 0.03f, v) : expo (0.002f, 0.15f, v)) * std::min (1.0f, 10.0f * v)); // part de rien
                 break;
             case (int) Effet::drive:
                 e.actif = true;
@@ -721,7 +723,7 @@ void Voix::preparerEffets (float hauteur) noexcept
             case (int) Effet::tremble:
             {
                 e.actif = true;
-                e.tremble = std::min (0.92f, 0.3f + 0.75f * v);
+                e.tremble = std::min (0.92f, 1.05f * std::pow (v, 0.6f));
                 const float w = deuxPi * expo (7.0f, 48.0f, v) / sr;
                 e.trembleC = std::cos (w);
                 e.trembleS = std::sin (w);

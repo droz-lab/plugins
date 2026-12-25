@@ -14,7 +14,7 @@ juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
 /** Horloge commune a tous les plugins Droz (boson.h) : depuis le demarrage, jamais une date. */
 uint64_t maintenantMs() noexcept { return (uint64_t) juce::Time::getMillisecondCounter() + 1; }
 
-constexpr const char* suffixesKit[] = { "m1", "m2", "m3", "m4", "m5", "m6", "niveau", "pan", "delai", "reverb" }; // ce que la photo du kit garde
+constexpr const char* suffixesKit[] = { "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m12", "niveau", "pan", "delai", "reverb" }; // ce que la photo du kit garde
 constexpr size_t maxHistorique = 50;
 
 constexpr double noiresDelai[] = { 0.25, 0.375, 0.5, 1.0 / 3.0, 0.75, 1.0 };
@@ -138,7 +138,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         const auto k = (size_t) i;
         const juce::String nom = "Piste " + juce::String (i + 1) + " : ";
         auto groupe = std::make_unique<juce::AudioProcessorParameterGroup> ("piste" + juce::String (i + 1), "Piste " + juce::String (i + 1), " | ");
-        for (int m = 0; m < nbMacros; ++m)
+        for (int m = 0; m < nbBase; ++m)
             groupe->addChild (reel (id (i, "m") + juce::String (m + 1), nom + "Macro " + juce::String (m + 1), 0, 100, juce::roundToInt (pret.macros[k][(size_t) m] * 100.0f), "%"));
         groupe->addChild (reel (id (i, "niveau"), nom + "Niveau", -60, 12, pret.niveaux[k], "dB"));
         groupe->addChild (reel (id (i, "pan"), nom + "Panoramique", -100, 100, 0, "%"));
@@ -146,6 +146,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         groupe->addChild (reel (id (i, "reverb"), nom + "Reverb", 0, 100, juce::roundToInt (pret.reverbs[k] * 100.0f), "%"));
         groupe->addChild (choix (id (i, "coupe"), nom + "Muet", { "Non", "Oui" }, 0));
         groupe->addChild (choix (id (i, "solo"), nom + "Solo", { "Non", "Oui" }, 0));
+        layout.add (std::move (groupe));
+    }
+    // A la suite de tout : Cosmogony garde ses prises par numero de reglage, un ajout au milieu les decalerait
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        const juce::String n (i + 1);
+        auto groupe = std::make_unique<juce::AudioProcessorParameterGroup> ("piste" + n + "plus", "Piste " + n + " : autres macros", " | ");
+        for (int m = nbBase; m < nbMacros; ++m)
+            groupe->addChild (reel (id (i, "m") + juce::String (m + 1), "Piste " + n + " : Macro " + juce::String (m + 1), 0, 100, juce::roundToInt (pret.macros[(size_t) i][(size_t) m] * 100.0f), "%"));
         layout.add (std::move (groupe));
     }
     return layout;
@@ -194,11 +203,11 @@ static juce::File fichierAffichage() { return Dossiers::dossierDonnees().getChil
 
 void PluginProcessor::changerAffichage (const std::function<void (Affichage&)>& f)
 {
+    ouvrirAffichage(); // un projet ancien vient peut-etre d'etre recharge : on part du choix garde, pas de l'usine
     juce::String texte;
     {
         const juce::ScopedLock l (verrou);
         f (vueMacros);
-        affichageConnu = true;
         texte = vueMacros.versTexte();
     }
     fichierAffichage().getParentDirectory().createDirectory();
@@ -426,6 +435,14 @@ void PluginProcessor::remettre (const juce::XmlElement& x)
         for (const char* s : suffixesKit)
             if (auto* p = parametre (i, s); p != nullptr && std::isfinite (x.getDoubleAttribute (id (i, s), std::numeric_limits<double>::quiet_NaN())))
                 p->setValueNotifyingHost (p->convertTo0to1 ((float) x.getDoubleAttribute (id (i, s))));
+    // Un kit enregistre avant la 0.5 : ses six dernieres macros sont neutres, pas celles du kit d'avant
+    for (int i = 0; i < nbPistes; ++i)
+        for (int j = nbBase; j < nbMacros; ++j)
+        {
+            const auto s = "m" + juce::String (j + 1);
+            if (auto* p = parametre (i, s.toRawUTF8()); p != nullptr && ! x.hasAttribute (id (i, s.toRawUTF8())))
+                p->setValueNotifyingHost (p->convertTo0to1 (neutreMacro (j) * 100.0f));
+        }
     for (const char* s : { "reverb_taille", "reverb_ton" })
         if (x.hasAttribute (s))
             poser (s, (float) x.getDoubleAttribute (s));

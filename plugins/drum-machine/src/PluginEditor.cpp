@@ -100,6 +100,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 PluginEditor::~PluginEditor()
 {
     stopTimer();
+    pageSon.lacherPads();
     processor.finirGestes(); // l'hote peut fermer la fenetre pendant un glisser
     setLookAndFeel (nullptr);
 }
@@ -204,6 +205,7 @@ void PluginEditor::battre()
     if (const auto r = processor.revision.load(); r != revisionVue)
     {
         revisionVue = r;
+        processor.ouvrirAffichage(); // un projet d'avant la 0.5 rouvert fenetre ouverte
         c.m = processor.modele();
         nomKit.setTexte (c.m.nomKit);
         if (c.laPiste().active == 0)

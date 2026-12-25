@@ -319,12 +319,19 @@ juce::Rectangle<float> GrandVisuel::barre (int h) const
 void GrandVisuel::peindreHarmoniques (juce::Graphics& g)
 {
     static constexpr const char* noms[] = { "octave", "quinte", "2 octaves", "tierce", "quinte haute", "septième", "3 octaves" };
+    const auto joue = kickJoue (c.laPiste().kick, c.p.macros (c.piste));
     for (int h = 0; h < 7; ++h)
     {
         const auto b = barre (h);
         const float v = c.laPiste().kick.harmoniques[(size_t) h];
+        const float jouee = joue.harmoniques[(size_t) h]; // avec la macro Harmoniques
         g.setColour (couleurs::line);
         g.fillRoundedRectangle (b, droz::ui::metrics::corner);
+        if (jouee > v + 0.004f)
+        {
+            g.setColour (couleurs::accent.withAlpha (0.35f));
+            g.fillRoundedRectangle (b.withTop (b.getBottom() - jouee * b.getHeight()), droz::ui::metrics::corner);
+        }
         g.setColour (couleurs::accent);
         g.fillRoundedRectangle (b.withTop (b.getBottom() - std::max (2.0f, v * b.getHeight())), droz::ui::metrics::corner);
         g.setColour (couleurs::dim);
@@ -873,6 +880,13 @@ juce::Rectangle<int> PageSon::ligneLiee (int k) const
     return { rLiees.getX() + 8, rLiees.getY() + 30 + k * h, rLiees.getWidth() - 16, h - 4 };
 }
 
+void PageSon::lacherPads()
+{
+    for (auto& p : pads)
+        p.setAxes (nullptr, {}, nullptr, {}); // finit le geste en cours
+    padsRelies = {};
+}
+
 void PageSon::accorderPads()
 {
     const auto machine = c.laPiste().machine;
@@ -881,8 +895,13 @@ void PageSon::accorderPads()
     for (int i = 0; i < 2; ++i)
     {
         const auto q = choisis[(size_t) i];
+        const auto teinte = couleurGroupe (c.m.r, c.laPiste().groupe);
+        const std::array<int, 4> relie { c.piste + 1, (int) machine, q.x, q.y };
+        if (relie == padsRelies[(size_t) i] && teinte == pads[(size_t) i].couleur)
+            continue; // rien de neuf : ne pas couper un glisser
+        padsRelies[(size_t) i] = relie;
         auto param = [this] (int k) { return c.p.apvts.getParameter (PluginProcessor::id (c.piste, "m") + juce::String (k + 1)); };
-        pads[(size_t) i].couleur = couleurGroupe (c.m.r, c.laPiste().groupe);
+        pads[(size_t) i].couleur = teinte;
         pads[(size_t) i].setAxes (param (q.x), fr (inf.macros[q.x]), param (q.y), fr (inf.macros[q.y]));
         axes[(size_t) i].setButtonText (fr (inf.macros[q.x]) + " x " + fr (inf.macros[q.y]));
     }
@@ -919,6 +938,7 @@ void PageSon::menuAxes (int pad)
 void PageSon::relier()
 {
     const auto machine = c.laPiste().machine;
+    lacherPads(); // avant finirGestes : chaque geste n'est fini qu'une fois
     c.p.finirGestes();
     liens.clear();
     const auto& inf = info (machine);
@@ -1217,7 +1237,7 @@ void PageSon::paint (juce::Graphics& g)
         {
             dessinerOnde (g, z.withWidth (130).withTrimmedBottom (10).toFloat(), ondeFantome, couleurGroupe (c.m.r, c.m.r.pistes[(size_t) f].groupe));
             g.setColour (couleurs::dim);
-            g.drawFittedText (fr ("Toute retouche du kick le change aussi. Clic : ouvrir sa page (douceur, longueur, lien)."), z.withTrimmedLeft (144), juce::Justification::centredLeft, 5);
+            g.drawFittedText (fr ("Il suit les retouches du kick. Clic : ouvrir sa page (douceur, longueur, lien)."), z.withTrimmedLeft (144), juce::Justification::centredLeft, 5);
         }
         else
         {

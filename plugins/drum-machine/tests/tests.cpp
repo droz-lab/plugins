@@ -860,6 +860,7 @@ void testMacros (bool dire)
                         ecart = std::max ({ ecart, std::abs (u[j] - g[j]), std::abs (w[j] - d[j]) });
                     }
                     const float db = usine::poids (u.data(), w.data(), (int) u.size(), sr) - ref;
+                    // Drive a fond : c'est voulu qu'il remonte la queue, surtout sur des grains espaces (192 kHz)
                     const bool fou = ! fini || c > 4.0f || db > (info ((Machine) k).effets[i - nbBase] == Effet::drive ? 11.0f : 9.0f) || db < -26.0f, sourd = ecart < 0.004f;
                     folles += fou ? 1 : 0;
                     sourdes += sourd ? 1 : 0;
@@ -902,6 +903,46 @@ void testAffichage()
     neuf->ouvrirAffichage();
     verifier (neuf->affichage().de (Machine::snare).kit[2] == 9, "macros montrees : gardees dans le projet");
     neuf->changerAffichage ([] (Affichage& q) { q = {}; });
+
+    // Les macros 7 a 12 s'annulent, et un kit enregistre avant la 0.5 les remet au neutre
+    {
+        PluginProcessor q;
+        q.figer();
+        auto* m9 = q.apvts.getParameter ("p1_m9");
+        m9->beginChangeGesture(); // comme la main : l'historique ne suit pas l'automation
+        regler (q, "p1_m9", 80.0f);
+        m9->endChangeGesture();
+        q.figer();
+        verifier (q.photo()->getDoubleAttribute ("p1_m9") > 79.0 && q.annuler() && q.macros (0)[8] < 0.01f, "macros 7 a 12 : dans le kit, et s'annulent");
+        const auto ancien = q.photo();
+        for (int i = 1; i <= nbPistes; ++i)
+            for (int j = nbBase + 1; j <= nbMacros; ++j)
+                ancien->removeAttribute ("p" + juce::String (i) + "_m" + juce::String (j));
+        regler (q, "p1_m9", 80.0f);
+        regler (q, "p3_m7", 5.0f);
+        q.remettre (*ancien);
+        verifier (q.macros (0)[8] < 0.01f && std::abs (q.macros (2)[6] - 0.5f) < 0.01f, "macros 7 a 12 : un kit d'avant la 0.5 les remet au neutre");
+        const auto& tous = q.getParameters();
+        verifier (dynamic_cast<juce::AudioProcessorParameterWithID*> (tous[tous.size() - 1])->paramID == "p16_m12"
+                      && dynamic_cast<juce::AudioProcessorParameterWithID*> (tous[tous.size() - 16 * (nbMacros - nbBase)])->paramID == "p1_m7", "macros 7 a 12 : a la suite, les numeros d'avant ne bougent pas");
+    }
+    // Un son retouche au Drive ou au Grain reste au bon niveau
+    {
+        float pire = 0.0f;
+        for (const char* nom : { "y-sombre", "h-aes" })
+            for (int i = nbBase; i < nbMacros; ++i)
+            {
+                Piste p2;
+                auto m2 = usine::poserSon (p2, *usine::trouverSon (nom), false);
+                const auto e = info (p2.machine).effets[i - nbBase];
+                if (e != Effet::drive && e != Effet::grain)
+                    continue;
+                m2[(size_t) i] = 1.0f;
+                usine::peser (p2, m2, nullptr, nullptr);
+                pire = std::max (pire, std::abs (usine::trimPour (p2.son, p2.machine, usine::mesurerPoids (p2, m2, nullptr, nullptr, {}, p2.trimDb))));
+            }
+        verifier (pire < 0.5f, "macros 7 a 12 : le niveau vise est tenu (" + juce::String (pire, 2) + " dB)");
+    }
 
     // Un projet d'avant la 0.5 n'a pas les macros 7 a 12 : elles sont neutres, meme apres un son qui s'en sert
     auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize());

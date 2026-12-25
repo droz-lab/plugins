@@ -115,6 +115,7 @@ public:
 class PageSon : public Page, public juce::FileDragAndDropTarget
 {
 public:
+    void lacherPads();
     explicit PageSon (Contexte&);
     void rafraichir() override;
     void tic() override;
@@ -134,6 +135,7 @@ private:
     juce::TextButton bProches { "Proches" };
     droz::ui::PointInfo infoMacros, infoBas;
     std::array<PadMacros, 2> pads;
+    std::array<std::array<int, 4>, 2> padsRelies {}; // piste + 1, machine, axes
     std::array<juce::TextButton, 2> axes;
     void menuAxes (int pad);
     void accorderPads();
