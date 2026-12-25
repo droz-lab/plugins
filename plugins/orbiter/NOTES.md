@@ -233,3 +233,4 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   contretemps) ; subdivisionBasse appliquée APRÈS `d.reglages = rg` (sinon écrasée). styleDuLive mis à jour.
   Rendus : /mnt/project-files/orbiter/0.19/ (basse jeu Croches par style). À faire : presets d'usine (0.20) sur ces
   20 styles ; « Trip-hop », « Deep dubstep », « Électro » à ajouter à la traduction quand le DS les aura.
+- Relu par un second agent (25/12) : rien de bloquant. À savoir : l'automation DAW du paramètre « style » (valeur 0-1) se décale avec les 21 choix (projets de test seulement).
