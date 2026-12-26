@@ -87,7 +87,7 @@ Le numero de version dit ou en est le plugin. On ne monte pas en 1.0.0 par habit
 | registre | deux plugins avec le meme code : le DAW les confond | depart |
 | fiche | fiche incomplete, reglage absent du plugin, plugin sans fiche (alerte en chantier) | cette methode |
 | robustesse | NaN ou explosion a 44,1, 48 et 96 kHz, blocs de 16 a 1024, blocs irreguliers, reglages au hasard | depart |
-| silence | bruit de fond ou oscillation apres la fin du son | depart |
+| silence | bruit de fond ou oscillation apres la fin du son (instrument qui joue seul, comme la Drum Machine : apres l'arret de la lecture ; `target_compile_definitions (${cible} PRIVATE DROZ_JOUE_SEUL=1)` dans son `plugin.cmake`) | depart |
 | etat | reglages perdus au rechargement du projet, plantage sur un etat corrompu | depart |
 | determinisme, taille de bloc | export different de l'ecoute (alerte) | depart |
 | clics | parametre continu non lisse | depart |
