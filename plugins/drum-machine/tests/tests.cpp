@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 #include "moteur/Timbre.h"
 
+#include <functional>
 #include <chrono>
 #include <cstdio>
 #include <numeric>
@@ -39,7 +40,8 @@ struct Tete : juce::AudioPlayHead
     }
 };
 
-juce::AudioBuffer<float> rendre (PluginProcessor& p, const std::vector<Coup>& coups, double bpm, double secondes, double sr = 48000.0, int bloc = 256, int num = 4, int den = 4, float basse = 0.0f)
+juce::AudioBuffer<float> rendre (PluginProcessor& p, const std::vector<Coup>& coups, double bpm, double secondes, double sr = 48000.0, int bloc = 256, int num = 4, int den = 4, float basse = 0.0f,
+                                 const std::function<void (double, double)>& autour = {}, double boucle = 0.0) // autour (debut, fin du bloc en noires) : avant chaque bloc
 {
     p.setRateAndBufferSizeDetails (sr, bloc);
     p.prepareToPlay (sr, bloc);
@@ -67,6 +69,10 @@ juce::AudioBuffer<float> rendre (PluginProcessor& p, const std::vector<Coup>& co
                 midi.addEvent (juce::MidiMessage::noteOn (10, c.note, c.force), e - i);
         }
         t.ppq = i / sr * bpm / 60.0;
+        if (boucle > 0.0) // les coups sont donnes dans l'ordre joue, l'hote revient au debut
+            t.ppq = std::fmod (t.ppq + 1.0e-9, boucle);
+        if (autour)
+            autour (i / sr * bpm / 60.0, (i + m) / sr * bpm / 60.0);
         p.processBlock (b, midi);
         for (int c = 0; c < canaux; ++c)
             tout.copyFrom (c, i, b, c, 0, m);
@@ -1239,6 +1245,145 @@ void testRobustesse()
     f.deleteFile();
 }
 
+/** Demande de Zomban (26/12) : la presnare tombe toujours devant une vraie snare, jamais sur un fill ni un roll. */
+void testPresnareCalee()
+{
+    using Dates = std::vector<double>;
+    // Snare sur 2 et 4 ; toutes les `cycle` mesures, un fill different a chaque fois. ghosts : deux coups doux apres le 2
+    struct Motif { std::vector<Coup> coups; Dates vraies; };
+    auto motif = [] (int mesures, int cycle, bool ghosts) {
+        static constexpr double fills[][6] = { { 2.0, 2.5, 3.0, 3.25, 3.5, 3.75 }, { 2.5, 2.75, 3.0, 3.5, 3.75, 3.875 }, { 1.5, 2.0, 2.25, 3.0, 3.25, 3.5 }, { 3.0, 3.125, 3.25, 3.375, 3.5, 3.75 } };
+        Motif r;
+        for (int m = 0; m < mesures; ++m)
+        {
+            const bool fill = m % cycle == cycle - 1;
+            for (double t : { 1.0, 3.0 })
+                if (! fill || t < 2.0)
+                {
+                    r.vraies.push_back (m * 4.0 + t);
+                    r.coups.push_back ({ m * 4.0 + t, 38, 0.9f });
+                    if (ghosts && t < 2.0 && ! fill)
+                        for (double g : { 0.25, 0.5 })
+                            r.coups.push_back ({ m * 4.0 + t + g, 38, 0.2f });
+                }
+            if (fill)
+                for (double t : fills[(m / cycle) % 4])
+                    r.coups.push_back ({ m * 4.0 + t, 38, 0.75f });
+        }
+        return r;
+    };
+    auto texte = [] (const Dates& v) { juce::String s; for (double t : v) s << t << " "; return s.trim(); };
+    // Les coups vises par les elans, dans l'ordre. annoncer (lien, debut, fin) : le Drum Sequencer, avant chaque bloc
+    auto elans = [] (const Motif& m, double noires, float presence, int longueur, int bloc, const std::function<void (droz::boson::Lien&, double, double)>& annoncer, double boucle = 0.0) {
+        const auto p = std::make_unique<PluginProcessor>();
+        p->chargerKit (kitPar ("aes"));
+        p->modifier ([&] (Modele& q) { q.r.pistes[2].elan = { (uint8_t) TypeElan::souffle, (uint8_t) longueur, 3, 255, 0.0f, 0.5f, 10.0f, presence }; });
+        droz::boson::Lien lien;
+        Dates ou;
+        double avant = -1.0e18;
+        rendre (*p, m.coups, 120.0, noires * 0.5, 48000.0, bloc, 4, 4, 0.0f, [&] (double de, double a) {
+            const double v = p->elanVise (2);
+            if (v > -1.0e17 && std::abs (v - avant) > 0.05)
+                ou.push_back (std::round ((v + (boucle > 0.0 ? std::floor ((de - 0.05) / boucle) * boucle : 0.0)) * 1000.0) / 1000.0);
+            avant = v;
+            if (annoncer)
+                annoncer (lien, de, a);
+        }, boucle);
+        return ou;
+    };
+    auto fautes = [] (const Dates& ou, const Dates& vraies) {
+        return (int) std::count_if (ou.begin(), ou.end(), [&] (double t) { return std::none_of (vraies.begin(), vraies.end(), [t] (double v) { return std::abs (v - t) < 0.05; }); });
+    };
+    const auto ds = droz::boson::Source::drumSequencer;
+    // Ce que fait le Drum Sequencer : chaque vraie snare, 1,25 noire avant la fin du bloc, ou tout de suite au depart
+    auto dit = [&] (const Motif& m, bool repete) {
+        return [&m, repete, ds] (droz::boson::Lien& lien, double de, double a) {
+            for (size_t i = 0; i < m.vraies.size(); ++i)
+            {
+                const double t = m.vraies[i], quand = t - 1.25;
+                if ((quand < a && quand >= de) || (de <= 0.0 && quand < 0.0) || (repete && quand < a && t > a))
+                {
+                    double place = 4.0;
+                    for (const auto& c : m.coups)
+                        if (c.noire < t - 0.01)
+                            place = std::min (place, t - c.noire);
+                    const bool fin = i + 1 < m.vraies.size() && m.vraies[i + 1] - t > 3.0;
+                    lien.envoyer (droz::boson::annonce (ds, 38, 114, fin, (float) place, t));
+                }
+            }
+        };
+    };
+
+    const auto a = motif (16, 4, false);
+    const auto dits = elans (a, 64.0, 1.0f, 4, 256, dit (a, false));
+    verifier (fautes (dits, a.vraies) == 0 && dits.size() + 1 >= a.vraies.size(), "presnare annoncee : devant chaque vraie snare, jamais un fill (" + juce::String ((int) dits.size()) + " sur " + juce::String ((int) a.vraies.size()) + ")");
+    verifier (elans (a, 64.0, 1.0f, 4, 1024, dit (a, false)) == dits && elans (a, 64.0, 1.0f, 4, 37, dit (a, false)) == dits, "presnare annoncee : pareil a toute taille de bloc");
+    verifier (elans (a, 64.0, 1.0f, 4, 256, dit (a, true)) == dits, "presnare annoncee : une annonce repetee ne la relance pas");
+    const auto peu = elans (a, 64.0, 0.25f, 4, 256, dit (a, false));
+    bool finsVues = true;
+    for (double t : { 13.0, 29.0, 45.0, 61.0 })
+        finsVues = finsVues && (t > 60.0 || std::find (peu.begin(), peu.end(), t) != peu.end());
+    verifier (finsVues && peu.size() < dits.size() / 2, "presnare annoncee : peu de presence, d'abord la derniere snare avant le fill (" + texte (peu) + ")");
+    const auto gh = motif (16, 4, true);
+    verifier (fautes (elans (gh, 64.0, 1.0f, 6, 256, dit (gh, false)), gh.vraies) == 0, "presnare annoncee : des ghosts entre les snares");
+
+    // Annulee pendant la montee : elle s'arrete
+    {
+        const auto vraie = dit (a, false);
+        auto coupe = [&] (droz::boson::Lien& l, double de, double f) {
+            vraie (l, de, f);
+            if (de <= 10.75 && f > 10.75)
+                l.envoyer (droz::boson::annonce (ds, 38, 0, false, 0.0f, 11.0));
+        };
+        float reste[2] {};
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto p = std::make_unique<PluginProcessor>();
+            p->chargerKit (kitPar ("aes"));
+            p->modifier ([] (Modele& q) { for (auto& r : q.r.pistes) r.elan = {}; q.r.pistes[2].elan = { (uint8_t) TypeElan::souffle, 4, 3, 255, 0.0f, 0.5f, 0.0f, 1.0f }; });
+            for (int i = 1; i <= nbPistes; ++i)
+                for (const char* s : { "_reverb", "_delai" })
+                    regler (*p, "p" + juce::String (i) + s, 0.0f);
+            droz::boson::Lien lien;
+            auto c = a.coups;
+            std::erase_if (c, [] (const Coup& q) { return std::abs (q.noire - 11.0) < 0.01; });
+            const auto x = rendre (*p, c, 120.0, 6.0, 48000.0, 64, 4, 4, 0.0f, [&] (double de, double f) { if (k == 0) vraie (lien, de, f); else coupe (lien, de, f); });
+            reste[k] = crete (x, (int) (10.8 * 24000.0), (int) (0.19 * 24000.0));
+        }
+        verifier (reste[0] > 0.01f && reste[1] < reste[0] * 0.05f, "presnare annoncee : une snare annulee coupe la montee (" + juce::String (reste[0], 4) + ", " + juce::String (reste[1], 5) + ")");
+    }
+    // Un autre Drum Sequencer annonce des coups qui n'arrivent jamais ici : on ne le suit pas
+    {
+        const auto b = motif (16, 100, false);
+        auto ailleurs = [&] (droz::boson::Lien& l, double de, double f) {
+            const double t = std::ceil (de + 1.25) + 0.5;
+            if (t - 1.25 < f)
+                l.envoyer (droz::boson::annonce (ds, 38, 114, false, 4.0f, t));
+        };
+        const auto ou = elans (b, 64.0, 1.0f, 4, 256, ailleurs);
+        verifier (fautes (ou, b.vraies) == 0 && ou.size() >= 20, "presnare : les annonces d'un autre morceau sont ignorees (" + juce::String ((int) ou.size()) + ")");
+    }
+
+    // Sans le Drum Sequencer : la prevision se tait plutot que de viser un fill
+    for (int cycle : { 4, 8 })
+        for (int longueur : { 2, 4, 6 })
+        {
+            const auto m = motif (32, cycle, false);
+            const auto ou = elans (m, 128.0, 1.0f, longueur, 256, {});
+            verifier (fautes (ou, m.vraies) == 0 && ou.size() >= m.vraies.size() / 3, "presnare devinee, fill toutes les " + juce::String (cycle) + " mesures, elan " + juce::String (longueur) + " : jamais sur un fill (" + juce::String ((int) ou.size()) + " sur " + juce::String ((int) m.vraies.size()) + ", " + juce::String (fautes (ou, m.vraies)) + " faute(s))");
+        }
+    const auto g8 = motif (32, 100, true);
+    const auto og = elans (g8, 128.0, 1.0f, 4, 256, {});
+    verifier (og.size() >= 45 && fautes (og, g8.vraies) == 0, "presnare devinee : des ghosts reguliers ne la font pas taire (" + juce::String ((int) og.size()) + " sur 64)");
+    const auto m8 = motif (32, 8, false);
+    const auto fin8 = elans (m8, 128.0, 1.0f, 4, 37, {}), gros8 = elans (m8, 128.0, 1.0f, 4, 1024, {});
+    Dates differe;
+    std::set_symmetric_difference (fin8.begin(), fin8.end(), gros8.begin(), gros8.end(), std::back_inserter (differe));
+    verifier (differe.empty(), "presnare devinee : pareil a toute taille de bloc (" + texte (differe) + ")");
+    const auto bo = motif (32, 100, false); // une mesure en boucle
+    verifier (elans (bo, 128.0, 1.0f, 4, 256, {}, 4.0).size() >= 45, "presnare devinee : une boucle d'une mesure en a");
+}
+
 void testElan()
 {
     // Sur le tas : Windows ne donne qu'un Mo de pile, et ces objets pesent des centaines de Ko.
@@ -1909,6 +2054,7 @@ int main (int argc, char** argv)
     testSample();
     testTonalite();
     testRobustesse();
+    testPresnareCalee();
     testElan();
     testCarte();
     testDe();
