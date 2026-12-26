@@ -137,6 +137,12 @@ public:
         p.valeurMain = valeur;
         p.mainTenue = true;
         p.blocsSansGeste = 0;
+        for (auto& g : gestesPris)
+            if (! g.actif)
+            {
+                g = { true, instance, numero, 0 };
+                break;
+            }
         return i;
     }
 
@@ -155,12 +161,13 @@ public:
         return -1;
     }
 
-    /** La main tient-elle deja ce reglage, par une prise d'avant ? Un seul geste ne donne qu'une prise : sans cela, un geste
-        plus long que la boucle en relancait une, qui coupait la bonne et enregistrait la main immobile. */
-    bool tenue (uint64_t instance, int numero) const noexcept
+    /** Ce geste (pas encore lache) a-t-il deja eu sa prise ? Un geste n'en donne qu'une : sans cela, un geste plus long que la
+        boucle en relancait une, qui coupait la bonne et enregistrait la main immobile. Retenu a part des prises : couper ou
+        effacer la prise pendant qu'on tient encore le reglage ne la refait pas. */
+    bool dejaPris (uint64_t instance, int numero) const noexcept
     {
-        for (const auto& p : prises)
-            if (p.utilisee && ! p.muette && p.cible == Cible::externe && p.instance == instance && p.numero == numero && p.mainTenue)
+        for (const auto& g : gestesPris)
+            if (g.actif && g.instance == instance && g.numero == numero)
                 return true;
         return false;
     }
@@ -279,6 +286,12 @@ public:
     /** Un geste recu d'un plugin (main) : met a jour les prises de cette cible. */
     void geste (uint64_t instance, int numero, float valeur, bool fin) noexcept
     {
+        for (auto& g : gestesPris)
+            if (g.actif && g.instance == instance && g.numero == numero)
+            {
+                g.actif = ! fin;
+                g.blocsSansGeste = 0;
+            }
         for (auto& p : prises)
             if (p.utilisee && p.cible == Cible::externe && p.instance == instance && p.numero == numero)
             {
@@ -296,6 +309,9 @@ public:
     template <typename Ecrire>
     void avancerExternes (double debut, double fin, double noiresParMesure, int blocsTenue, Ecrire&& ecrire) noexcept
     {
+        for (auto& g : gestesPris)
+            if (g.actif && ++g.blocsSansGeste > blocsTenue)
+                g.actif = false;
         for (int i = 0; i < nbPrises; ++i)
         {
             auto& p = prises[(size_t) i];
@@ -526,6 +542,8 @@ public:
 
 private:
     std::array<Prise, nbPrises> prises {};
+    struct GestePris { bool actif = false; uint64_t instance = 0; int32_t numero = 0; int blocsSansGeste = 0; };
+    std::array<GestePris, 32> gestesPris {}; // gestes en cours qui ont deja eu leur prise
     std::array<BoucleMidi, nbBouclesMidi> boucles {};
     std::array<uint32_t, nbPrises> ordre {}; // ordre de creation (0 = libre) : la plus recente l'emporte, la plus ancienne est reprise
     uint32_t compteur = 0;

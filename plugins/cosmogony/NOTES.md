@@ -220,6 +220,7 @@
 - `sansPrises` : ce que la tablette change par menu, pas ou commande est ecarte de REC pendant 0,6 s (sinon la boucle remettait
   le meme preset sans fin).
 - Vrai defaut trouve par l'essai : un geste plus long que la boucle relancait une prise, qui coupait la bonne et gardait la
-  main immobile. `Looper::tenue`, teste.
+  main immobile. `Looper::dejaPris`, teste. Reste connu : une main
+  immobile plus de 0,3 s compte comme lachee, la rebouger refait une prise.
 - TouchOSC ne dit pas si le y d'un pad monte ou descend : `racine.lua` le mesure au premier contact (`yBas`). L'essai de bout en
   bout passe dans les deux sens (`Y_EN_HAUT=1`). Pas essaye sur une vraie tablette avant la sortie.

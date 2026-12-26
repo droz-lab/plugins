@@ -246,6 +246,7 @@ void PluginProcessor::ouvrirAffichage()
     if (std::exchange (affichageConnu, true))
         return;
     vueMacros = Affichage::depuisTexte (fichierAffichage().loadFileAsString());
+    revision.fetch_add (1); // la tablette relit les macros montrees
 }
 
 void PluginProcessor::poser (const char* identifiant, float valeur)
@@ -683,8 +684,8 @@ void PluginProcessor::sonVoisin (int piste, int sens)
     157 les pads (leur rang dans Live.h), 158 « ressort,memoire,varier ». */
 void PluginProcessor::etiqueterTablette()
 {
-    // la tablette est partie sans rendre le bouton (reseau coupe) : ni fill ni roll sans fin
-    if (const auto t = tenueTabletteMs; t != 0 && juce::Time::getMillisecondCounter() - t > 12000u)
+    // la tablette repete tant que le doigt reste ; elle s'est tue sans rendre le bouton (reseau coupe) : ni fill ni roll sans fin
+    if (const auto t = tenueTabletteMs; t != 0 && juce::Time::getMillisecondCounter() - t > 2500u)
     {
         commanderTablette (231);
         commanderTablette (233);

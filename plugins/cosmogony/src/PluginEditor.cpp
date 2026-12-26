@@ -3892,8 +3892,11 @@ void Contenu::timerCallback()
     prises.repaint();
     if (recPrise.getToggleState() != processor.recLooper.load())
         recPrise.setToggleState (processor.recLooper.load(), juce::dontSendNotification);
-    if (const int m = processor.longueurPriseVue.load(); ! longueurPrise.isPopupActive()) // la tablette la change aussi
+    if (const int m = processor.longueurPriseVue.load(); m != longueurAffichee && ! longueurPrise.isPopupActive()) // la tablette la change aussi
+    {
+        longueurAffichee = m;
         longueurPrise.setSelectedId (m >= 16 ? 5 : m >= 8 ? 4 : m >= 4 ? 3 : m >= 2 ? 2 : 1, juce::dontSendNotification);
+    }
     // pads : ce qui part vraiment (main + arc + looper)
     // 0.8 : ce qui joue vraiment, pour la paire choisie de chaque pad
     for (int k = 0; k < 2; ++k)

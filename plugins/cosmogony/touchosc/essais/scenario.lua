@@ -83,7 +83,24 @@ verifier(trouver("fn=pad", "n=1", "ax=3").vals.text == "↑ Énergie", "l'axe po
 appuyer(trouver("k=b", "v=239")); attendre(0.8); promener(pad, 0.2, 0.3); attendre(0.8)
 verifier(val("/droz/dm1/live_ouverture") == 0.5 and val("/droz/dm1/live_energie") == 0.5, "ressort : le pad lache revient au neutre")
 appuyer(trouver("k=b", "v=239")); attendre(0.5); promener(pad, 0.65, 0.8); attendre(0.5)
-appuyer(trouver("k=b", "v=230"), 0.5); attendre(0.2); verifier(dernier("/droz/dm1/cmd/note") == 231, "fill : lache avec le doigt")
+do
+  local avant = #envoyes
+  appuyer(trouver("k=b", "v=230"), 3.2); attendre(0.2)
+  local n = 0
+  for i = avant + 1, #envoyes do if envoyes[i][1] == "/droz/dm1/cmd/note" and envoyes[i][2] == 230 then n = n + 1 end end
+  verifier(n >= 4, "fill : repete tant que le doigt reste (" .. n .. ")")
+end
+ verifier(dernier("/droz/dm1/cmd/note") == 231, "fill : lache avec le doigt")
+appuyer(trouver("k=b", "do=choisir", "f=dm", "n=2")); attendre(0.5)
+do
+  local avant = #envoyes
+  appuyer(trouver("k=b", "a=/droz/{ds}/cmd/drop")); attendre(0.3)
+  local faux = false
+  for i = avant + 1, #envoyes do faux = faux or tostring(envoyes[i][1]):find("cmd/drop") and envoyes[i][1] == DS .. "cmd/drop" end
+  verifier(not faux, "l'autre place : son DROP ne part pas vers le sequenceur de la premiere")
+end
+appuyer(trouver("k=b", "do=choisir", "f=dm", "n=1")); attendre(1.5)
+
 appuyer(trouver("k=b", "v=234")); attendre(1); verifier(val("/droz/dm1/p1_coupe") == 1, "sans kick")
 verifier(trouver("fn=coupe", "n=1").etat.color.r > 0.8, "la piste coupee est rouge"); appuyer(trouver("k=b", "v=234")); attendre(1); verifier(val("/droz/dm1/p1_coupe") == 0, "le kick revient")
 appuyer(trouver("k=b", "a=/droz/{dm}/p{s3}_coupe/bascule")); attendre(0.8)

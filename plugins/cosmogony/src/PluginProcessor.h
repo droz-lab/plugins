@@ -304,9 +304,6 @@ public:
 
     cosmo::Tablette tablette; // TouchOSC : publique pour les tests. Avant le recepteur : son fil s'arrete d'abord
 
-    /** Le looper depuis la tablette (/droz/looper/<quoi>, voir Tablette.h) ; fil de l'interface. Public pour les tests. */
-    void commanderLooper (const juce::String& quoi, float v, bool sansValeur);
-
 private:
     cosmo::prepa::Preparer prepa;
     std::array<std::atomic<float>*, cosmo::nbConduite> pConduite {};
@@ -401,6 +398,7 @@ private:
     int prochaineSansPrise = 0; // fil du recepteur
     bool priseRefusee (uint64_t instanceVisee, int numero) const noexcept;
     void retoursLooper (const cosmo::Tablette::Emettre& emettre);
+    void commanderLooper (const juce::String& quoi, float v, bool sansValeur); // fil du recepteur, comme placesPrises
     void retoursLive (const cosmo::Tablette::Emettre& emettre);
     /** Une note de la carte commune venue de la tablette. Fil de l'interface. */
     void commandeTablette (int note);

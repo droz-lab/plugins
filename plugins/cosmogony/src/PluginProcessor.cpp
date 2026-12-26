@@ -738,7 +738,7 @@ bool PluginProcessor::priseRefusee (uint64_t instanceVisee, int numero) const no
 {
     const auto ms = juce::Time::getMillisecondCounter();
     for (const auto& x : sansPrises)
-        if (const auto t = x.ms.load(); t != 0 && ms - t < 600u && (x.instance.load() == 0 || (x.instance.load() == instanceVisee && x.numero.load() == numero)))
+        if (const auto t = x.ms.load(); t != 0 && (int32_t) (ms - t) < 600 && (x.instance.load() == 0 || (x.instance.load() == instanceVisee && x.numero.load() == numero)))
             return true;
     return false;
 }
@@ -762,8 +762,12 @@ void PluginProcessor::commanderLooper (const juce::String& quoi, float v, bool s
         for (int i = 0; i < cosmo::looper::nbPrises; ++i)
             if (const auto& x = prisesVues[(size_t) i]; x.utilisee.load() && (d < 0 || x.heureMs.load() > prisesVues[(size_t) d].heureMs.load()))
                 d = i;
-        if (d >= 0)
-            envoyer ({ Ordre::supprimerPrise, (int8_t) d });
+        if (d < 0)
+            return;
+        const auto derniere = prisesVues[(size_t) d].heureMs.load(); // un pad en fait deux d'un coup : elles partent ensemble
+        for (int i = 0; i < cosmo::looper::nbPrises; ++i)
+            if (const auto& x = prisesVues[(size_t) i]; x.utilisee.load() && derniere - x.heureMs.load() < 150)
+                envoyer ({ Ordre::supprimerPrise, (int8_t) i });
     }
     else if (quoi.startsWith ("prise/"))
     {
@@ -1951,9 +1955,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             const bool finG = droz::boson::finGeste (ev);
             if (prepa.geste (inst, num, (int) ev.source, ev.extra, finG))
                 continue; // on prepare : noté, il ne joue pas (et le looper ne l'enregistre pas)
-            const bool memeGeste = looper.tenue (inst, num); // avant geste(), qui la marque tenue
             looper.geste (inst, num, ev.extra, finG);
-            if (! finG && ! memeGeste && recLooper.load() && looper.enCours (lp_::Cible::externe, inst, num) < 0 && ! priseRefusee (inst, num))
+            if (! finG && ! looper.dejaPris (inst, num) && recLooper.load() && looper.enCours (lp_::Cible::externe, inst, num) < 0 && ! priseRefusee (inst, num))
                 looper.couperAutres (looper.nouvelleExterne (inst, num, (uint8_t) ev.source, ev.extra, longueurPrise, heureMs(), mesureCourante));
         }
     }

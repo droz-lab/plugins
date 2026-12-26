@@ -181,8 +181,6 @@ static void testerTablette (PluginProcessor& p, juce::DatagramSocket& tablette)
     verifier (attente.fini(), "tablette : regler Cosmogony");
 
     // Le looper du bandeau : REC, un reglage bouge, sa boucle revient avec son nom ; un preset touche n'en fait pas
-    // commanderLooper directement : la boucle de messages ne se relance pas une fois arretee (l'essai de bout en bout,
-    // touchosc/essais, passe par le reseau)
     const auto laisser = [&] (std::function<bool()> fini)
     {
         for (int i = 0; i < 50 && ! fini(); ++i)
@@ -203,8 +201,9 @@ static void testerTablette (PluginProcessor& p, juce::DatagramSocket& tablette)
     const auto bouger = [&] (int numero, float valeur, bool fin) { lien.envoyer (droz::boson::geste (droz::boson::Source::orbiter, projet, numero, valeur, fin)); };
     blocs (p, 200); // l'energie reglee juste avant n'est plus sous la main
     juce::Thread::sleep (650); // ni la memoire rappelee plus haut, trop recente pour REC
-    p.commanderLooper ("vider", 0.0f, true);
-    p.commanderLooper ("rec", 1.0f, false);
+    envoyer (tablette, "/droz/looper/vider");
+    p.envoyer ({ PluginProcessor::Ordre::longueurGeste, 1 });
+    envoyer (tablette, "/droz/looper/rec", "i", 1.0f);
     verifier (laisser ([&] { return p.recLooper.load() && prises() == 0; }), "tablette : REC allume");
     recu.clear();
     verifier (ecouter (tablette, 2000, [&] { return recu["/droz/live/looper"].startsWith ("1|"); }), "tablette : elle voit REC");
@@ -217,12 +216,20 @@ static void testerTablette (PluginProcessor& p, juce::DatagramSocket& tablette)
     bouger (1, 0.3f, false);
     blocs (p, 2);
     verifier (prises() == 1, "tablette : un reglage bouge pendant REC fait sa boucle");
+    envoyer (tablette, "/droz/looper/annuler");
+    verifier (laisser ([&] { return prises() == 0; }), "tablette : enlever la derniere prise");
+    bouger (1, 0.4f, false);
+    blocs (p, 2);
+    verifier (prises() == 0, "tablette : la main encore posee ne la refait pas");
+    bouger (1, 0.4f, true);
+    bouger (1, 0.3f, false);
     bouger (1, 0.3f, true);
-    p.commanderLooper ("rec", 0.0f, true);
-    verifier (laisser ([&] { return ! p.recLooper.load(); }), "tablette : REC s'eteint");
+    blocs (p, 420); // plus de deux mesures a 120 : attendre la barre, puis enregistrer
+    envoyer (tablette, "/droz/looper/rec");
+    verifier (laisser ([&] { return ! p.recLooper.load(); }) && prises() == 1, "tablette : REC s'eteint, la boucle reste");
     recu.clear();
-    verifier (ecouter (tablette, 2000, [&] { return recu["/droz/live/prise/1"].isNotEmpty(); }), "tablette : la boucle s'affiche dans le bandeau");
-    p.commanderLooper ("prise/1/effacer", 0.0f, true);
+    verifier (ecouter (tablette, 2000, [&] { return recu["/droz/live/prise/1"].endsWith ("|3"); }), "tablette : la boucle qui tourne s'affiche dans le bandeau");
+    envoyer (tablette, "/droz/looper/prise/1/effacer");
     verifier (laisser ([&] { return prises() == 0; }), "tablette : effacer la boucle");
 
     // Deux tablettes, chacune sa page (deux adresses de la boucle locale ; absent de macOS)

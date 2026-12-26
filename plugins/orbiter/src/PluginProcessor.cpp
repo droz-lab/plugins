@@ -238,7 +238,7 @@ uint64_t PluginProcessor::graineCarte (int jeu, int index) noexcept
 
 int PluginProcessor::ideeDroz() const noexcept
 {
-    const auto g = graine.load();
+    const auto g = carteChoisie.load() ? carteGraine.load() : graine.load(); // choisie, pas encore composee
     const int j = (int) pJeu->load();
     for (int i = 0; i < nbIdeesDroz; ++i)
         if (graineCarte (j, i) == g)

@@ -25,6 +25,7 @@ local pager, page = nil, -1
 local salut, entendu = -10000, -10000
 local appui = nil                             -- bouton + / - tenu
 local enLigne = nil
+local tenus = {}                              -- boutons « tenir » : adresse au moment de l'appui, prochain rappel
 local aRelier = false                         -- une adresse a change de sens : relier au prochain tour, une seule fois
 local yBas = nil                              -- vrai : y = 0 en bas du pad. Vu au premier toucher, en comparant au doigt
 
@@ -41,7 +42,7 @@ local function padLive(n) return PADS[(tonumber(etiquette(153 + n)) or -1) + 1] 
 local function macroDe(id) for _, m in ipairs(MACROS) do if m[1] == id then return m end end end
 
 local function jeton(n)
-  if NOMBRE[n] then return n .. choix[n] end
+  if NOMBRE[n] then return choix[n] > 0 and n .. choix[n] or "?" end
   if n == "t" or n == "o" then return tostring(choix[n]) end
   local lettre, rang = n:sub(1, 1), tonumber(n:sub(2))
   if lettre == "L" then local m = macroLive(rang); return m and "live_" .. m[1] or "?" end
@@ -99,7 +100,7 @@ local FN = {}
 function FN.drop(e)
   local ph, arme = nombre("/cosmo/etat/drop"), nombre("/droz/live/drop/arme")
   if e.t.m then -- celui de la Drum Machine
-    if PLACE_DS == 0 then ecrire(e, "séquenceur\néteint"); teindre(e, "1B1D21", "6F757E"); return end
+    if choix.ds == 0 then ecrire(e, "séquenceur\néteint"); teindre(e, "1B1D21", "6F757E"); return end
     ecrire(e, "DROP"); teindre(e, "5A2412", "FFFFFF"); return
   end
   ecrire(e, ph == 0 and arme > 0 and "ARMÉ" or PHASES[ph] or "DROP")
@@ -231,7 +232,7 @@ function FN.etat(e)
   if not enLigne then ecrire(e, "Cosmogony ne répond pas"); teindre(e, "7A1F1F", "FFFFFF"); return end
   if f then
     local a = V["/droz/" .. f .. choix[f] .. "/nom"]
-    if f == "dm" and page == 2 and a and a[3] == 1 and PLACE_DS == 0 then ecrire(e, "Séquenceur éteint"); teindre(e, "5A4312", "FFFFFF"); return end
+    if f == "dm" and page == 2 and a and a[3] == 1 and choix.ds == 0 then ecrire(e, "Séquenceur éteint"); teindre(e, "5A4312", "FFFFFF"); return end
     if not a or a[3] ~= 1 then ecrire(e, "Pas de " .. TITRES[f] .. " ouvert ici"); teindre(e, "5A4312", "FFFFFF"); return end
   end
   ecrire(e, "Connecté"); teindre(e, "17352C", "9FE3CF")
@@ -300,7 +301,15 @@ local function relier() -- a chaque choix : les controles lisent les adresses du
   parAdresse = {}
   local seq = V["/droz/dm" .. choix.dm .. "/seq"]
   PLACE_DS = seq and seq[1] or nil
-  if PLACE_DS and PLACE_DS > 0 then choix.ds = PLACE_DS end
+  if PLACE_DS and PLACE_DS > 0 then choix.ds = PLACE_DS
+  else -- eteint, ou pas encore dit : un Drum Sequencer ouvert a cote, jamais celui d'une autre Drum Machine ; sinon rien
+    choix.ds = 0
+    for n = NOMBRE.ds, 1, -1 do
+      local a, pris = V["/droz/ds" .. n .. "/nom"], false
+      for m = 1, NOMBRE.dm do pris = pris or nombre("/droz/dm" .. m .. "/seq") == n end
+      if a and a[3] == 1 and not pris then choix.ds = n end
+    end
+  end
   local function lire(e, a)
     local l = parAdresse[a]
     if not l then l = {}; parAdresse[a] = l end
@@ -320,7 +329,7 @@ end
 
 local function saluer(t)
   salut = t
-  sendOSC("/droz/bonjour", resoudre(PAGES[page + 1] or "cosmo"))
+  sendOSC("/droz/bonjour", (resoudre(PAGES[page + 1] or "cosmo"):gsub(",%?", "")))
 end
 
 local function choisir(f, n)
@@ -380,6 +389,9 @@ function update()
     agir(appui.e)
     if appui.e.t.tenir then appui = nil else appui.quand = t + 110 end
   end
+  for e, x in pairs(tenus) do
+    if t > x.quand then x.quand = t + 500; sendOSC(x.a, tonumber(e.t.v)) end
+  end
   if aRelier then
     local avant = choix.ds
     relier()
@@ -416,7 +428,9 @@ function onReceiveNotify(quoi, nom)
   local x = e.c.values
   if e.t.k == "b" then
     if quoi ~= "touch" then return end
-    if e.t.rel then sendOSC(resoudre(e.t.a), tonumber(x.touch and e.t.v or e.t.rel))
+    if e.t.rel then
+      if x.touch then tenus[e] = { a = resoudre(e.t.a), quand = getMillis() + 500 }; sendOSC(tenus[e].a, tonumber(e.t.v))
+      elseif tenus[e] then sendOSC(tenus[e].a, tonumber(e.t.rel)); tenus[e] = nil end
     elseif x.touch then
       if e.t.tenir then appui = { e = e, quand = getMillis() + 700 }; return end
       agir(e)
@@ -470,10 +484,11 @@ function onReceiveOSC(message, connections)
   if not avant or avant[1] ~= args[1] then
     local place, n = adresse:match("^/droz/(dm%d)/etiquette/(%d+)$")
     n = tonumber(n)
-    if place == "dm" .. choix.dm and (n >= 130 and n <= 157 or n >= 26 + choix.t * 6 and n < 32 + choix.t * 6) or adresse == "/droz/dm" .. choix.dm .. "/seq" then aRelier = true end
+    if place == "dm" .. choix.dm and (n >= 130 and n <= 157 or n >= 26 + choix.t * 6 and n < 32 + choix.t * 6) or adresse == "/droz/dm" .. choix.dm .. "/seq" or adresse:match("^/droz/dm%d/seq$") and (PLACE_DS or 0) == 0 then aRelier = true end
   end
   -- rien de choisi encore, place vide, une autre est ouverte : on y va
   local f, k = adresse:match("^/droz/(%a+)(%d+)/nom$")
+  if f == "ds" and (PLACE_DS or 0) == 0 and (not avant or avant[3] ~= args[3]) then aRelier = true end
   if f and NOMBRE[f] and args[3] == 1 then
     local a = V["/droz/" .. f .. choix[f] .. "/nom"]
     if a and a[3] ~= 1 and not choisi[f] then choisir(f, tonumber(k)) end

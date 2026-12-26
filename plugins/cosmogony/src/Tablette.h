@@ -117,7 +117,7 @@ public:
             const int note = noteDe (reste.substring (4), juce::roundToInt (juce::jlimit (-10000.0f, 10000.0f, v)));
             if (note < 0)
                 return;
-            if (pasDePrise)
+            if (pasDePrise && (note < 230 || note > 233)) // fill et roll tenus, repetes : un reglage peut bouger en meme temps
                 pasDePrise (0, -1);
             if (place == "cosmo") { if (commanderCosmo) commanderCosmo (note); }
             else if (auto* c = caseDe (indicePlace (place), ms)) bt::Zone::commander (*c, note);
