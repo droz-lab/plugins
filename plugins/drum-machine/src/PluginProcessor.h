@@ -183,6 +183,13 @@ public:
     void changerMontre (const std::function<void (ddm::live::Montre&)>& f);
     /** Toutes les macros de la page Live au neutre. */
     void neutreLive();
+    /** « Sans kick », « Sans hats » : familles = un bit par ddm::live::Famille. Toutes coupees : on les rend. */
+    void couperFamilles (uint32_t familles);
+    /** Met une macro a une place de la page Live ; deja montree ailleurs, les deux places s'echangent. */
+    void montrerMacro (int place, int macro);
+    /** « Avant » de la page Live : le dernier Varier, pattern et sons selon sa portee. Rend faux s'il n'y a rien avant. */
+    bool avantLive();
+    int dernierVarierLive = -1; // sa portee
     /** Ce qu'une macro vaut en ce moment, drop et fills compris (-1 a 1). Affichage. */
     std::array<std::atomic<float>, (size_t) ddm::live::nbLive> valeursLive {};
 
@@ -276,6 +283,7 @@ private:
     droz::kit::Kits kits;
     std::unique_ptr<droz::boson::Mappeur> mappeur; // le looper de Cosmogony ; vide hors ligne
     uint64_t instance = 0;
+    uint32_t tenueTabletteMs = 0; // fill ou roll tenu depuis la tablette (0 : rien)
     uint32_t revisionTablette = 0xffffffffu;
     uint32_t curseur = 0;
     double depuisPresence = 0.0;

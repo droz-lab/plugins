@@ -336,6 +336,9 @@ public:
     };
     /** 0.20 Bibliotheque facon DS : cartes d'un role (-1 = celui de la piste), d'un style (-1 = tous, sinon rang de
         gen::Style), d'une intensite (0 = toutes, 1 a 5) et d'un jeu (-1 = tous). */
+    /** Le rang de l'idee qui joue parmi les premieres cartes de son jeu (-1 : une autre). Tablette. */
+    static constexpr int nbIdeesDroz = 96;
+    int ideeDroz() const noexcept;
     void demanderCartes (int jeu, int page, int role = -1, int style = -1, int intensite = 0);
     bool lireCarte (int k, Carte&) const;
     /** Pose la carte : le jeu et sa graine (l'idee d'avant part dans « Avant »). */

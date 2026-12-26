@@ -1,6 +1,7 @@
 -- Fausse tablette : joue racine.lua et les scripts des controles comme TouchOSC, en UDP, contre un vrai Cosmogony.
 --   lua5.1 essais/tablette.lua plan.lua scenario.lua   (plan.lua : ecrit par essais/plan_lua.py)
 local socket = require "socket"
+io.stdout:setvbuf("line")
 local plan, scenario = dofile(arg[1]), arg[2]
 local udp = assert(socket.udp()); assert(udp:setsockname("127.0.0.1", 9101)); udp:settimeout(0)
 local ffi_pack = {}
@@ -43,7 +44,7 @@ local function lire(d)
 end
 
 local function Color(r, g, b, a) for _, v in ipairs { r, g, b, a } do assert(v >= 0 and v <= 1) end; return { r = r, g = g, b = b, a = a } end
-local PROPS = { LABEL = { textColor = true }, GROUP = {}, PAGER = {}, BUTTON = {}, FADER = {}, BOX = {} }
+local PROPS = { LABEL = { textColor = true }, GROUP = {}, PAGER = {}, BUTTON = {}, FADER = {}, XY = {}, BOX = {} }
 tousControles = {}
 local racine
 local function monter(n)
@@ -56,7 +57,8 @@ local function monter(n)
       if vals[k] == v then return end
       vals[k] = v; if env and env.onValueChanged then env.onValueChanged(k) end end })
   local enfants = {}
-  local methodes = { values = proxy, children = enfants, notify = function(_, cle, v) if env and env.onReceiveNotify then env.onReceiveNotify(cle, v) end end }
+  local pointeurs = {}
+  local methodes = { pointers = pointeurs, frame = n.frame, values = proxy, children = enfants, notify = function(_, cle, v) if env and env.onReceiveNotify then env.onReceiveNotify(cle, v) end end }
   c = setmetatable({}, { __index = function(_, k) if methodes[k] then return methodes[k] end; assert(etat[k] ~= nil or k == "textColor", "propriete inconnue " .. tostring(k)); return etat[k] end,
     __newindex = function(_, k, v) assert(k == "color" or k == "visible" or k == "tag" or PROPS[n.type][k], "propriete " .. k .. " sur " .. n.type); etat[k] = v end })
   if not racine then racine = c end
@@ -64,7 +66,7 @@ local function monter(n)
     env = setmetatable({ self = c, root = racine, sendOSC = sendOSC, Color = Color, getMillis = function() return math.floor(socket.gettime() * 1000) % 100000000 end }, { __index = _G })
     local f = assert(loadstring(n.script, n.nom)); setfenv(f, env); f()
   end
-  tousControles[n.nom] = { c = c, n = n, etat = etat, vals = vals }
+  tousControles[n.nom] = { c = c, n = n, etat = etat, vals = vals, pointeurs = pointeurs }
   for i, e in ipairs(n.enfants) do enfants[i] = monter(e) end
   if c == racine then racineEnv = env end
   return c
@@ -95,13 +97,27 @@ function trouver(...)
 end
 function appuyer(x, duree) local v = x.c.values; v.touch = true; v.x = 1; if duree then attendre(duree) end; v.x = 0; v.touch = false end
 function glisser(x, a) local v = x.c.values; v.touch = true; local d = v.x; for k = 1, 10 do v.x = d + (a - d) * k / 10; attendre(0.02) end; v.touch = false end
+--- Un doigt sur un pad, y vers le haut. Y_EN_HAUT=1 : une appli ou y = 0 est en haut.
+local enHaut = os.getenv("Y_EN_HAUT") == "1"
+function promener(x, a, b, tenir)
+  local v, h = x.c.values, x.n.frame.h
+  for k = 0, 10 do
+    local py = (1 - b) * h * k / 10 + h * 0.5 * (1 - k / 10)
+    x.pointeurs[1] = { ID = 0, x = 0, y = py }
+    v.x = a * k / 10 + 0.5 * (1 - k / 10); v.y = enHaut and py / h or 1 - py / h
+    if k == 0 then v.touch = true end
+    attendre(0.02)
+  end
+  if tenir then attendre(tenir) end
+  x.pointeurs[1] = nil; v.touch = false
+end
 echecs = 0
 function verifier(ok, quoi) if not ok then echecs = echecs + 1 end; print((ok and "  OK     " or "  ECHEC  ") .. quoi) end
 function photo(fichier)
   local f = assert(io.open(fichier, "w"))
   for nom, x in pairs(tousControles) do
     local function hex(c) if type(c) == "table" then return string.format("%02X%02X%02X", c.r * 255 + .5, c.g * 255 + .5, c.b * 255 + .5) end; return c or "" end
-    f:write(nom, "\t", hex(x.etat.color), "\t", hex(x.etat.textColor), "\t", tostring(x.etat.visible), "\t", tostring(x.vals.x or ""), "\t", (tostring(x.vals.text or ""):gsub("\n", "\\n")), "\n")
+    f:write(nom, "\t", hex(x.etat.color), "\t", hex(x.etat.textColor), "\t", tostring(x.etat.visible), "\t", tostring(x.vals.x or ""), "\t", (tostring(x.vals.text or ""):gsub("\n", "\\n")), "\t", x.n.type == "XY" and tostring(enHaut and 1 - x.vals.y or x.vals.y) or "", "\n")
   end
   f:close()
 end

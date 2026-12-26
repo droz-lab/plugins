@@ -12,6 +12,7 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 
 ## Etat
 
+- 26/12, 0.18.0 (Zomban) : tablette, notes propres 100 / 101 = ensemble précédent / suivant (usine puis les miens), étiquette 8 = son nom. Même code dans Biocycles FX.
 - 25/12, 0.16.0 (Zomban) : pilotable depuis TouchOSC par Cosmogony 0.11 (`droz/telecommande.h`). Étiquettes 0 à 7 = ce que pilote chaque courbe. `memoireCommandee` est atomique : la note et la tablette l'écrivent.
 - v0.1.0 (2026-11-27) : premiere version.
   - Courbe editable : points, segments "courbe" (tension), "en S" et "marche" ; jusqu'a 64 points.

@@ -639,6 +639,150 @@ void PluginProcessor::retoursLive (const cosmo::Tablette::Emettre& emettre)
         m.i (propositionVue[(size_t) t].load()).i (propositionArmee[(size_t) t].load() ? 1 : 0);
         emettre (m);
     }
+    retoursLooper (emettre);
+}
+
+void PluginProcessor::retoursLooper (const cosmo::Tablette::Emettre& emettre)
+{
+    using M = droz::osc::Message;
+    namespace lp = cosmo::looper;
+    const auto la = [this] (const PlacePrise& q)
+    {
+        return q.prise >= 0 && prisesVues[(size_t) q.prise].utilisee.load() && prisesVues[(size_t) q.prise].heureMs.load() == q.heureMs;
+    };
+    const auto memeCible = [this] (int a, int b)
+    {
+        const auto &x = prisesVues[(size_t) a], &y = prisesVues[(size_t) b];
+        return x.cible.load() == y.cible.load() && x.instance.load() == y.instance.load() && x.numero.load() == y.numero.load();
+    };
+    for (auto& q : placesPrises)
+        if (! la (q))
+            q = {};
+    // Les six plus recentes. Une nouvelle prise du meme reglage prend la place de l'ancienne ; sinon une place vide, puis la plus vieille.
+    std::array<int, 6> recentes;
+    recentes.fill (-1);
+    int nb = 0;
+    for (int i = 0; i < lp::nbPrises; ++i)
+    {
+        if (! prisesVues[(size_t) i].utilisee.load())
+            continue;
+        ++nb;
+        int k = i;
+        for (auto& r : recentes)
+        {
+            if (r >= 0 && prisesVues[(size_t) r].cible.load() != (int) lp::Cible::midi && memeCible (r, k))
+            {
+                if (prisesVues[(size_t) k].heureMs.load() > prisesVues[(size_t) r].heureMs.load())
+                    r = k;
+                k = -1;
+                break;
+            }
+        }
+        for (auto& r : recentes)
+            if (k >= 0 && (r < 0 || prisesVues[(size_t) k].heureMs.load() > prisesVues[(size_t) r].heureMs.load()))
+                std::swap (r, k);
+    }
+    for (auto& q : placesPrises)
+        if (q.prise >= 0 && std::find (recentes.begin(), recentes.end(), q.prise) == recentes.end())
+            for (int r : recentes) // remplacee : le meme reglage garde sa place
+                if (r >= 0 && memeCible (r, q.prise) && std::none_of (placesPrises.begin(), placesPrises.end(), [r] (const auto& x) { return x.prise == r; }))
+                    q = { r, prisesVues[(size_t) r].heureMs.load() };
+    for (auto& q : placesPrises)
+        if (q.prise >= 0 && std::find (recentes.begin(), recentes.end(), q.prise) == recentes.end())
+            q = {};
+    for (int r : recentes)
+        if (r >= 0 && std::none_of (placesPrises.begin(), placesPrises.end(), [r] (const auto& x) { return x.prise == r; }))
+            if (auto libre = std::find_if (placesPrises.begin(), placesPrises.end(), [] (const auto& x) { return x.prise < 0; }); libre != placesPrises.end())
+                *libre = { r, prisesVues[(size_t) r].heureMs.load() };
+    {
+        M m ("/droz/live/looper");
+        m.i (recLooper.load() ? 1 : 0).i (longueurPriseVue.load()).i (nb);
+        emettre (m);
+    }
+    for (int n = 0; n < (int) placesPrises.size(); ++n)
+    {
+        juce::String plugin, reglage;
+        int etat = 0;
+        float avance = 0.0f;
+        if (const int i = placesPrises[(size_t) n].prise; i >= 0)
+        {
+            const auto& v = prisesVues[(size_t) i];
+            const int c = v.cible.load();
+            if (c != (int) lp::Cible::externe)
+            {
+                plugin = c == (int) lp::Cible::midi ? "MIDI" : "Cosmogony";
+                reglage = juce::String::fromUTF8 (lp::nomCible ((lp::Cible) juce::jlimit (0, lp::nbCibles - 1, c)));
+            }
+            else
+            {
+                droz::boson::Fiche f;
+                char nom[droz::boson::tailleNomParam] {};
+                const bool ouvert = annuaire->lire (v.instance.load(), f, v.numero.load(), nom);
+                plugin = juce::String::fromUTF8 (ouvert ? f.nom : droz::boson::nomSource ((droz::boson::Source) v.source.load()));
+                reglage = ouvert ? juce::String::fromUTF8 (nom) : juce::String::fromUTF8 ("absent");
+            }
+            etat = v.muette.load() ? 4 : juce::jlimit (1, 3, v.phase.load());
+            avance = etat == 1 ? 0.0f : (float) juce::roundToInt (juce::jlimit (0.0f, 1.0f, v.progression.load()) * 32.0f) / 32.0f;
+        }
+        const auto a = "/droz/live/prise/" + juce::String (n + 1);
+        M m (a.toRawUTF8());
+        m.s (plugin.toRawUTF8()).s (reglage.toRawUTF8()).i (etat);
+        emettre (m);
+        M p ((a + "/avance").toRawUTF8());
+        p.f (avance);
+        emettre (p);
+    }
+}
+
+bool PluginProcessor::priseRefusee (uint64_t instanceVisee, int numero) const noexcept
+{
+    const auto ms = juce::Time::getMillisecondCounter();
+    for (const auto& x : sansPrises)
+        if (const auto t = x.ms.load(); t != 0 && (int32_t) (ms - t) < 600 && (x.instance.load() == 0 || (x.instance.load() == instanceVisee && x.numero.load() == numero)))
+            return true;
+    return false;
+}
+
+void PluginProcessor::commanderLooper (const juce::String& quoi, float v, bool sansValeur)
+{
+    if (quoi == "rec")
+        envoyer ({ Ordre::recLooper, (int8_t) ((sansValeur ? ! recLooper.load() : v > 0.5f) ? 1 : 0) });
+    else if (quoi == "longueur")
+    {
+        int k = 0;
+        while (k < 4 && (1 << k) < longueurPriseVue.load())
+            ++k;
+        envoyer ({ Ordre::longueurGeste, (int8_t) (1 << juce::jlimit (0, 4, k + (v < 0.0f ? -1 : 1))) });
+    }
+    else if (quoi == "vider")
+        envoyer ({ Ordre::toutSupprimerPrises });
+    else if (quoi == "annuler")
+    {
+        int d = -1;
+        for (int i = 0; i < cosmo::looper::nbPrises; ++i)
+            if (const auto& x = prisesVues[(size_t) i]; x.utilisee.load() && (d < 0 || x.heureMs.load() > prisesVues[(size_t) d].heureMs.load()))
+                d = i;
+        if (d < 0)
+            return;
+        const auto derniere = prisesVues[(size_t) d].heureMs.load(); // un pad en fait deux d'un coup : elles partent ensemble
+        for (int i = 0; i < cosmo::looper::nbPrises; ++i)
+            if (const auto& x = prisesVues[(size_t) i]; x.utilisee.load() && derniere - x.heureMs.load() < 150)
+                envoyer ({ Ordre::supprimerPrise, (int8_t) i });
+    }
+    else if (quoi.startsWith ("prise/"))
+    {
+        const int n = quoi.substring (6).getIntValue() - 1;
+        if (n < 0 || n >= (int) placesPrises.size())
+            return;
+        const auto q = placesPrises[(size_t) n];
+        if (q.prise < 0 || prisesVues[(size_t) q.prise].heureMs.load() != q.heureMs)
+            return;
+        const auto action = quoi.fromLastOccurrenceOf ("/", false, false);
+        if (action == "effacer")
+            envoyer ({ Ordre::supprimerPrise, (int8_t) q.prise });
+        else if (action == "muet")
+            envoyer ({ Ordre::muterPrise, (int8_t) q.prise, (int8_t) (prisesVues[(size_t) q.prise].muette.load() ? 0 : 1) });
+    }
 }
 
 void PluginProcessor::brancherTablette()
@@ -674,6 +818,15 @@ void PluginProcessor::brancherTablette()
             }
             piloterPiste (ligne, {}, action, neuf);
         });
+    };
+    tablette.looper = [this] (const juce::String& quoi, float v, bool sansValeur) { commanderLooper (quoi, v, sansValeur); };
+    tablette.pasDePrise = [this] (uint64_t inst, int numero)
+    {
+        auto& x = sansPrises[(size_t) (prochaineSansPrise++ % (int) sansPrises.size())];
+        x.ms = 0;
+        x.instance = inst;
+        x.numero = numero;
+        x.ms = juce::Time::getMillisecondCounter() | 1u;
     };
     tablette.remplirLive = [this] (const cosmo::Tablette::Emettre& e) { retoursLive (e); };
 }
@@ -1140,7 +1293,7 @@ void PluginProcessor::executer (const Commande& c) noexcept
         }
         case Ordre::recGeste: recSur (cosmo::looper::Cible::energie, longueurPrise); break;
         case Ordre::effacerGeste: supprimerCible (cosmo::looper::Cible::energie); break;
-        case Ordre::longueurGeste: longueurPrise = juce::jlimit (1, droz::pulsar::maxMesures, (int) c.index); break;
+        case Ordre::longueurGeste: longueurPrise = juce::jlimit (1, droz::pulsar::maxMesures, (int) c.index); longueurPriseVue = longueurPrise; break;
         case Ordre::nouvellePrise:
             recSur ((cosmo::looper::Cible) juce::jlimit (0, cosmo::looper::nbCibles - 1, (int) c.index),
                     c.option > 0 ? (int) c.option : longueurPrise);
@@ -1803,7 +1956,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (prepa.geste (inst, num, (int) ev.source, ev.extra, finG))
                 continue; // on prepare : noté, il ne joue pas (et le looper ne l'enregistre pas)
             looper.geste (inst, num, ev.extra, finG);
-            if (! finG && recLooper.load() && looper.enCours (lp_::Cible::externe, inst, num) < 0)
+            if (! finG && ! looper.dejaPris (inst, num) && recLooper.load() && looper.enCours (lp_::Cible::externe, inst, num) < 0 && ! priseRefusee (inst, num))
                 looper.couperAutres (looper.nouvelleExterne (inst, num, (uint8_t) ev.source, ev.extra, longueurPrise, heureMs(), mesureCourante));
         }
     }

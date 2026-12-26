@@ -595,6 +595,7 @@ private:
 
     // Looper
     juce::ComboBox longueurPrise, canalLooper, filtrePlugin, filtreType;
+    int longueurAffichee = 0; // la derniere vue du processeur : le menu ne revient pas en arriere pendant qu'il change
     Bouton recPrise, toutEffacerB, filtresB; // 0.7 : filtres et canal MIDI dans un seul menu
     void menuFiltres();
     void remplirFiltres();

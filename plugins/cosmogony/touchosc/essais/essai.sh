@@ -7,7 +7,7 @@ B=$1; S=${2:-/tmp/touchosc}; mkdir -p "$S"
 python3 generer.py "$S/Droz Live.tosc" --plan "$S/plan.json"
 python3 essais/plan_lua.py "$S/plan.json" "$S/plan.lua"
 V() { ls -d "$B/$1_artefacts/Release/VST3/"*.vst3; }
-xvfb-run -a "$B/banc_artefacts/Release/banc" 90 "Chef=$(V DrozCosmogony)" "Batterie=$(V DrozDrumSequencer)" "Kit=$(V DrozDrumMachine)" \
+xvfb-run -a "$B/banc_artefacts/Release/banc" 170 "Chef=$(V DrozCosmogony)" "Batterie=$(V DrozDrumSequencer)" "Kit=$(V DrozDrumMachine)" \
   "Basse=$(V Orbiter)" "Lead=$(V Orbiter)" "Courbes=$(V DrozCourbes)" "Guitare=$(V DrozOreille)" > "$S/banc.log" 2>&1 &
 banc=$!
 for _ in $(seq 60); do grep -q pret "$S/banc.log" && break; sleep .5; done

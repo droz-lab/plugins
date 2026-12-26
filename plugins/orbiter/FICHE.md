@@ -304,7 +304,7 @@ d'eau, ornements en cyan), pads XY Énergie / Vie et Registre / Clave, grille de
 Mémoires (règle commune, `GrilleMemoires`) : case vide, clic = ranger ; case pleine, clic = rappeler à la quantif (elle
 clignote en attendant) ; Maj + clic = écraser ; Alt + clic = vider ; clic droit = menu.
 
-Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`). Depuis la 0.23, elle passe aussi d'une idée à l'autre du jeu choisi.
 
 0.18 (retours de Zomban, 25/12) :
 - Courbes : bouton « Muter les courbes » (`courbes_muettes`, défaut non) : coupe d'un coup toutes les courbes CC, la courbe

@@ -236,6 +236,16 @@ uint64_t PluginProcessor::graineCarte (int jeu, int index) noexcept
     return gen::hacher (0xC4A7ull + 7919ull * (uint64_t) index + 131ull * (uint64_t) jeu);
 }
 
+int PluginProcessor::ideeDroz() const noexcept
+{
+    const auto g = carteChoisie.load() ? carteGraine.load() : graine.load(); // choisie, pas encore composee
+    const int j = (int) pJeu->load();
+    for (int i = 0; i < nbIdeesDroz; ++i)
+        if (graineCarte (j, i) == g)
+            return i;
+    return -1;
+}
+
 void PluginProcessor::demanderCartes (int jeu, int page, int role, int style, int intensite)
 {
     cartesJeu = jeu;
@@ -401,13 +411,20 @@ PluginProcessor::PluginProcessor()
         using G = droz::boson::Grand;
         mappeur.declarerGrands ({ { "style", G::style }, { "role", G::role }, { "jeu", G::jeu }, { "vie", G::vie }, { "clave", G::clave } });
     }
-    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Notes propres : 100 / 101 = jeu precedent / suivant du role.
-    // Etiquette 0 : le nom du jeu (son parametre n'est qu'un numero).
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Notes propres : 100 / 101 = jeu precedent / suivant du role,
+    // 102 / 103 = idee precedente / suivante de ce jeu (les cartes de la bibliotheque).
+    // Etiquette 0 : le nom du jeu (son parametre n'est qu'un numero) ; 1 : le numero de l'idee.
     instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
     if (instance == 0)
         instance = 1; // 0 = personne, dans les zones de Boson
     mappeur.telecommander (instance, [this] (int note)
     {
+        if (note == 102 || note == 103)
+        {
+            const int k = ideeDroz(), i = k < 0 ? 0 : (k + (note == 103 ? 1 : nbIdeesDroz - 1)) % nbIdeesDroz, j = (int) pJeu->load();
+            const bool poly = ! gen::monophonique ((gen::Role) (int) pRole->load());
+            return choisirCarte (j, graineCarte (j, i), poly || i == 0 ? 0u : 1u + (uint32_t) (i % 3));
+        }
         if (note != 100 && note != 101)
             return appliquerNote (note);
         const int n = juce::jmax (1, (int) gen::jeux ((gen::Role) (int) pRole->load()).size());
@@ -420,6 +437,8 @@ PluginProcessor::PluginProcessor()
         }
     }, [this]
     {
+        const int k = ideeDroz();
+        mappeur.etiqueter (1, k < 0 ? juce::String::fromUTF8 ("Idée libre") : juce::String::fromUTF8 ("Idée ") + juce::String (k + 1));
         const auto& noms = gen::jeux ((gen::Role) (int) pRole->load());
         if (! noms.empty())
             mappeur.etiqueter (0, juce::String::fromUTF8 (noms[(size_t) juce::jlimit (0, (int) noms.size() - 1, (int) pJeu->load())]));

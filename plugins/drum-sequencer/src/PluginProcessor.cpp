@@ -224,9 +224,33 @@ void PluginProcessor::creerMappeur()
                               { "energie", droz::boson::Grand::energie }, { "densite", droz::boson::Grand::densite },
                               { "complexite", droz::boson::Grand::complexite }, { "symetrie", droz::boson::Grand::symetrie },
                               { "vie", droz::boson::Grand::vie }, { "swing", droz::boson::Grand::swing }, { "humain", droz::boson::Grand::humain } });
-    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 11 : le nom des pistes du kit.
-    mappeur->telecommander (instanceBoson, [this] (int note) { commanderNote (note); },
-                           [this] { for (int v = 0; v < dds::nbPistes; ++v) mappeur->etiqueter (v, nomPiste (v)); });
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 11 : le nom des pistes du kit ; 12 : l'idee.
+    // Notes propres : 100 / 101 = idee precedente / suivante du style (celles de la bibliotheque), a la meme intensite.
+    mappeur->telecommander (instanceBoson, [this] (int note)
+                            {
+                                if (note != 100 && note != 101)
+                                    return commanderNote (note);
+                                const int k = ideeDroz(), sens = note == 101 ? 1 : nbIdeesDroz - 1;
+                                choisirGroove (juce::roundToInt (pVal[(size_t) dds::vStyle]->load()), graineIdee (k < 0 ? 0 : (k + sens) % nbIdeesDroz),
+                                               juce::roundToInt (pVal[(size_t) dds::vIntensite]->load()));
+                            },
+                            [this]
+                            {
+                                for (int v = 0; v < dds::nbPistes; ++v)
+                                    mappeur->etiqueter (v, nomPiste (v));
+                                const int k = ideeDroz();
+                                mappeur->etiqueter (12, k < 0 ? juce::String::fromUTF8 ("Idée libre") : juce::String::fromUTF8 ("Idée ") + juce::String (k + 1));
+                            });
+}
+
+int PluginProcessor::ideeDroz() const
+{
+    const auto* p = apvts.getRawParameterValue ("graine");
+    const auto g = static_cast<uint32_t> (juce::jmax (0, juce::roundToInt (p->load())));
+    for (int k = 0; k < nbIdeesDroz; ++k)
+        if (graineIdee (k) == g)
+            return k;
+    return -1;
 }
 
 void PluginProcessor::veiller (bool endormi)

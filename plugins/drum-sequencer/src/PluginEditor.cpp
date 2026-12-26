@@ -6826,7 +6826,7 @@ void ChoixPhrases::remplir()
             Carte c;
             c.style = style;
             const int k = page * nbCartes + i;
-            c.graine = static_cast<uint32_t> (1 + (k * 7919 + 101) % 9999);
+            c.graine = PluginProcessor::graineIdee (k);
             c.intensite = intensiteFiltre > 0 ? intensiteFiltre : 1 + (k % 5);
             c.kit = processor.phraseDroz (c.style, c.graine, c.intensite);
             c.nom = ddsui::nomsStyles()[style];
