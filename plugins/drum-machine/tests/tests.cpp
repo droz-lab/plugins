@@ -323,7 +323,8 @@ void testDossiers()
     }
     {
         // Le plugin : un sample prend la piste, seul, sur le temps, au bon niveau
-        PluginProcessor p;
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
         p.dossiers->ouvrir();
         attendre (*p.dossiers);
         const auto l = p.dossiers->liste();
@@ -343,7 +344,8 @@ void testDossiers()
         verifier (m.sampleSeul (0) && m.sampleSeul (2) && ! m.sampleSeul (4), "samples : la synthese se tait derriere");
         juce::MemoryBlock etat;
         p.getStateInformation (etat);
-        PluginProcessor q;
+        const auto tas_q = std::make_unique<PluginProcessor>();
+        auto& q = *tas_q;
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         const auto rk = rendre (q, { { 0.0, 36, 0.9f } }, 120.0, 0.4);
         verifier (q.modele().sampleSeul (0) && std::abs (crete (rk) - crete (bk)) < 0.02f, "samples : meme son apres rechargement");
@@ -503,7 +505,8 @@ void testPromenade()
     const auto tmp = juce::File::createTempFile ("promenade");
     fabriquerDossier (tmp.getChildFile ("Techno Pack"), 5);
     {
-        PluginProcessor p;
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
         p.dossiers->ajouter (tmp);
         attendre (*p.dossiers);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
@@ -651,7 +654,8 @@ int mesures (int copies)
     fabriquerDossier (tmp.getChildFile ("Pack 0"), 40);
     for (int i = 1; i < copies; ++i)
         tmp.getChildFile ("Pack 0").copyDirectoryTo (tmp.getChildFile ("Pack " + juce::String (i)));
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     p.dossiers->ajouter (tmp);
     attendre (*p.dossiers);
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
@@ -694,7 +698,8 @@ int mesures (int copies)
 int captures (const juce::File& dossier, const juce::String& idKit)
 {
     dossier.createDirectory();
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     for (const auto& k : usine::kits())
         if (idKit.isEmpty() ? &k == &usine::kits().front() : idKit == k.id)
         {
@@ -952,7 +957,8 @@ void testAffichage()
 
     // Les macros 7 a 12 s'annulent, et un kit enregistre avant la 0.5 les remet au neutre
     {
-        PluginProcessor q;
+        const auto tas_q = std::make_unique<PluginProcessor>();
+        auto& q = *tas_q;
         q.figer();
         auto* m9 = q.apvts.getParameter ("p1_m9");
         m9->beginChangeGesture(); // comme la main : l'historique ne suit pas l'automation
@@ -1037,7 +1043,8 @@ void testKits()
                 ++doubles;
                 std::printf ("      %s : note %d deux fois\n", k.id, (int) p.note);
             }
-        PluginProcessor p;
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
         p.chargerKit (k);
         for (int n : { 35, 36, 37, 38, 39, 40, 42, 44, 46, 49, 51, 70 }) // les notes du Drum Sequencer
             if (crete (rendre (p, { { 0.0, n, 0.8f } }, 120.0, 0.2)) < 0.003f)
@@ -1053,7 +1060,10 @@ void testKits()
 
 void testBlocs()
 {
-    PluginProcessor a, b;
+    const auto tas_a = std::make_unique<PluginProcessor>();
+    auto& a = *tas_a;
+    const auto tas_b = std::make_unique<PluginProcessor>();
+    auto& b = *tas_b;
     for (auto* p : { &a, &b })
     {
         p->chargerKit (kitPar ("bristol"));
@@ -1072,7 +1082,8 @@ void testBlocs()
 
 void testSilence()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     for (const char* m : { "kit_disto", "kit_clipper", "kit_punch", "kit_grave", "kit_sale", "kit_loin" })
         regler (p, m, 100.0f);
     for (int i = 0; i < nbPistes; ++i)
@@ -1093,7 +1104,8 @@ void testSilence()
 
 void testNotes()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     rendre (p, {}, 120.0, 0.05);
     auto piste = [&p] (int note) { float t = 0.0f; return p.moteur.pisteDeNote (note, t); };
     verifier (piste (36) == 0 && piste (35) == 1 && piste (38) == 2 && piste (42) == 4 && piste (46) == 6, "notes exactes");
@@ -1112,7 +1124,8 @@ void testNotes()
 void testLien()
 {
     // Toucher le kick change son fantome, et pas l'inverse.
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     const auto avant = rendre (p, { { 0.0, 35, 0.8f } }, 120.0, 0.4);
     regler (p, "p1_m1", 85.0f);
     const auto apres = rendre (p, { { 0.0, 35, 0.8f } }, 120.0, 0.4);
@@ -1132,7 +1145,8 @@ void testLien()
 
 void testChoke()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     p.chargerKit (kitPar ("trottoir"));
     for (int i = 0; i < nbPistes; ++i)
         regler (p, PluginProcessor::id (i, "reverb"), 0.0f);
@@ -1144,7 +1158,8 @@ void testChoke()
 
 void testSorties()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     auto l = p.getBusesLayout();
     for (int b = 1; b <= 3; ++b)
         l.outputBuses.getReference (b) = juce::AudioChannelSet::stereo();
@@ -1155,14 +1170,18 @@ void testSorties()
         regler (p, PluginProcessor::id (i, "reverb"), 0.0f);
     const auto b = rendre (p, { { 0.0, 36, 0.9f } }, 120.0, 0.3);
     verifier (b.getMagnitude (2, 0, b.getNumSamples()) > 0.1f && b.getMagnitude (0, 0, b.getNumSamples()) < 1.0e-6f, "le kick sort par la sortie 1, plus par la principale");
-    PluginProcessor q;
+    const auto tas_q = std::make_unique<PluginProcessor>();
+    auto& q = *tas_q;
     q.repartirSorties (true);
     verifier (crete (rendre (q, { { 0.0, 36, 0.9f } }, 120.0, 0.3)) > 0.1f, "sortie separee eteinte dans l'hote : la piste reste dans la principale");
 }
 
 void testEtat()
 {
-    PluginProcessor a, b;
+    const auto tas_a = std::make_unique<PluginProcessor>();
+    auto& a = *tas_a;
+    const auto tas_b = std::make_unique<PluginProcessor>();
+    auto& b = *tas_b;
     a.chargerKit (kitPar ("racines"));
     a.modifier ([] (Modele& m) {
         m.r.pistes[0].kick.hauteur.p[1] = { 0.4f, 0.5f, -0.3f };
@@ -1227,7 +1246,8 @@ void testSample()
         if (auto e = w.createWriterFor (flux, juce::AudioFormatWriterOptions{}.withSampleRate (44100.0).withNumChannels (1).withBitsPerSample (16)))
             e->writeFromAudioSampleBuffer (s, 0, s.getNumSamples());
     }
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     verifier (p.chargerSample (4, f), "un sample se charge sur une piste");
     verifier (! p.chargerSample (4, juce::File ("/nulle/part.wav")), "un fichier absent est refuse");
     const auto b = rendre (p, { { 0.0, 42, 0.9f } }, 120.0, 0.6);
@@ -1235,7 +1255,8 @@ void testSample()
     juce::MemoryBlock etat;
     p.getStateInformation (etat);
     f.deleteFile();
-    PluginProcessor q;
+    const auto tas_q = std::make_unique<PluginProcessor>();
+    auto& q = *tas_q;
     q.setStateInformation (etat.getData(), (int) etat.getSize());
     verifier (q.modele().extra[4].audio == nullptr && q.modele().extra[4].sample.isNotEmpty(), "sample absent a l'ouverture : son chemin reste, le reste joue");
     verifier (crete (rendre (q, { { 0.0, 42, 0.9f } }, 120.0, 0.2)) > 0.01f, "la synthese joue sans son sample");
@@ -1244,7 +1265,8 @@ void testSample()
 void testRobustesse()
 {
     // Un projet abime : valeurs illisibles dans les parametres et dans le kit
-    PluginProcessor a;
+    const auto tas_a = std::make_unique<PluginProcessor>();
+    auto& a = *tas_a;
     a.chargerKit (kitPar ("racines"));
     juce::MemoryBlock etat;
     a.getStateInformation (etat);
@@ -1260,7 +1282,8 @@ void testRobustesse()
         }
     juce::MemoryBlock abime;
     juce::AudioProcessor::copyXmlToBinary (*xml, abime);
-    PluginProcessor b;
+    const auto tas_b = std::make_unique<PluginProcessor>();
+    auto& b = *tas_b;
     b.setStateInformation (abime.getData(), (int) abime.getSize());
     verifier (crete (rendre (b, { { 0.0, 36, 0.9f } }, 120.0, 0.3)) > 0.1f, "un projet abime (nan) joue quand meme");
 
@@ -2016,7 +2039,8 @@ int apercuMacros (const juce::File& dossier)
             int n = 0;
             for (const auto& q : pas)
             {
-                PluginProcessor p;
+                const auto tas_p = std::make_unique<PluginProcessor>();
+                auto& p = *tas_p;
                 p.chargerKit (k);
                 for (const auto& [id, v] : q.v)
                     regler (p, id, v);
@@ -2033,7 +2057,8 @@ int variations (const juce::File& dossier, const juce::String& idKit)
     for (const auto& k : usine::kits())
         if (idKit == k.id)
         {
-            PluginProcessor p;
+            const auto tas_p = std::make_unique<PluginProcessor>();
+            auto& p = *tas_p;
             const auto g = groove (juce::String::fromUTF8 (k.famille), k.id);
             const double s = 2.0 * (double) std::strlen (g.l[0].pas) * 0.25 * 60.0 / g.bpm;
             int n = 0;
@@ -2054,6 +2079,7 @@ int variations (const juce::File& dossier, const juce::String& idKit)
 
 int main (int argc, char** argv)
 {
+    std::setvbuf (stdout, nullptr, _IONBF, 0); // un plantage ne doit pas avaler les dernieres lignes
     juce::ScopedJuceInitialiser_GUI juceVivant;
     // Les dossiers de samples de la machine ne se melent pas aux tests
     struct Donnees

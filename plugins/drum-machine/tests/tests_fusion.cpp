@@ -111,7 +111,8 @@ float ecart (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& 
 
 void testJeu()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     Banc h (p);
     verifier (p.seqActif(), "sequenceur : allume dans une instance neuve");
     const auto s = h.avancer (16.0);
@@ -135,7 +136,8 @@ void testBlocs()
     int k = 0;
     for (int bloc : { 256, 64, 1024 })
     {
-        PluginProcessor p;
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
         regler (p.apvts, "live_fill_macro", 0.0f); // les macros du drop et des fills avancent par bloc
         Banc h (p, bloc);
         r[k++] = h.avancer (32.0);
@@ -148,7 +150,8 @@ void testEtatFusion()
     juce::MemoryBlock etat;
     juce::AudioBuffer<float> avant;
     {
-        PluginProcessor p;
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
         regler (p.seq->apvts, "densite", 71.0f);
         regler (p.seq->apvts, "graine", 1234.0f);
         regler (p.apvts, PluginProcessor::idLive (live::rangMacro ("poids")), 40.0f);
@@ -161,7 +164,8 @@ void testEtatFusion()
         Banc h (p);
         avant = h.avancer (16.0);
     }
-    PluginProcessor q;
+    const auto tas_q = std::make_unique<PluginProcessor>();
+    auto& q = *tas_q;
     q.setStateInformation (etat.getData(), (int) etat.getSize());
     const auto m = q.montre();
     verifier (juce::roundToInt (lire (q.seq->apvts, "densite")) == 71 && q.seqActif() && q.seq->memoire (3).pleine && q.memoireAvecSons (3), "etat : sequenceur et memoires relus");
@@ -185,14 +189,16 @@ void testEtatFusion()
     }
     juce::MemoryBlock vieux;
     juce::AudioProcessor::copyXmlToBinary (*x, vieux);
-    PluginProcessor v;
+    const auto tas_v = std::make_unique<PluginProcessor>();
+    auto& v = *tas_v;
     v.setStateInformation (vieux.getData(), (int) vieux.getSize());
     verifier (! v.seqActif() && v.modele().kit == juce::String (usine::kits()[5].id), "etat : un projet d'avant garde son kit, sequenceur eteint");
 }
 
 void testRelais()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     juce::AudioProcessorParameter* relais = nullptr;
     int nb = 0;
     for (auto* q : p.getParameters())
@@ -222,7 +228,8 @@ void testRelais()
 
 void testMemoires()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     const auto& a = usine::kits()[2];
     const auto& b = usine::kits()[9];
     p.chargerKit (a);
@@ -269,7 +276,8 @@ void testMemoires()
 
 void testMuets()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     regler (p.apvts, "p2_coupe", 1.0f);
     p.accorder();
     verifier (p.seq->piste_muette (1), "muet : coupe dans Kit, coupe dans la grille");
@@ -282,7 +290,8 @@ void testMuets()
 
     // Une memoire qui rend le kick : son premier coup sonne, meme si l'interface n'a pas encore suivi
     auto rendreMemoire = [] (bool coupeAvant) {
-        PluginProcessor q;
+        const auto tas_q = std::make_unique<PluginProcessor>();
+        auto& q = *tas_q;
         q.porteeMemoire = PluginProcessor::pPattern;
         q.seq->rangerMemoire (0);
         for (int i = 0; i < nbPistes; ++i)
@@ -313,7 +322,8 @@ void testArret()
 {
     for (int cas = 0; cas < 3; ++cas)
     {
-        PluginProcessor p;
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
         p.sortieMidi = true;
         Banc h (p);
         std::array<int, 128> tenues {};
@@ -356,7 +366,8 @@ void testPresnare()
     int elans = 0, surFill = 0, sansCoup = 0;
     for (int graine : { 3, 77, 512, 4021 })
     {
-        PluginProcessor p;
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
         p.modifier ([] (Modele& m) {
             auto& e = m.r.pistes[2].elan;
             e.type = (uint8_t) TypeElan::aspire;
@@ -391,7 +402,8 @@ void testPresnare()
 void testCourbes()
 {
     auto jouer = [] (int parametre, int cc) {
-        PluginProcessor p;
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
         for (int i = p.seq->courbes().nb - 1; i >= 0; --i)
             p.seq->supprimerCourbe (i);
         if (parametre >= 0)
@@ -417,7 +429,8 @@ void testCourbes()
 
 void testLive()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     regler (p.apvts, "live_drop_macro", 0.0f);
     regler (p.apvts, "live_fill_macro", 0.0f);
     auto rendu = [&p] {
@@ -458,7 +471,8 @@ void testLive()
 /** Les trois pages : elles s'ouvrent, partagent la piste choisie, et rien ne reste tenu quand la fenetre se ferme. */
 void testPages()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     Banc h (p);
     h.avancer (4.0);
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
@@ -491,7 +505,8 @@ void testPages()
 /** Le fill tenu change ce qui joue, et le lacher rend exactement le motif. */
 void testTenir()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     regler (p.apvts, "live_fill_macro", 0.0f);
     auto rendu = [&p] (bool tenu) {
         p.seq->fillTenu = tenu;
@@ -518,7 +533,8 @@ void testTenir()
 /** L'export joue la meme chose que la lecture, a la bonne longueur. */
 void testExport()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     regler (p.apvts, "p1_m1", 70.0f);
     Banc h (p, 512);
     const auto direct = h.avancer (16.0);
@@ -558,7 +574,8 @@ void testExport()
 /** Dans le live : Cosmogony (et la tablette derriere lui) mene le sequenceur, Orbiter entend les coups, comme avec les deux plugins separes. */
 void testLiens()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     droz::boson::Lien lien;
     auto curseur = lien.teteActuelle();
     Banc h (p);
@@ -613,7 +630,8 @@ void testLiens()
 /** Un morceau de demonstration : le motif, les macros, un fill tenu, un drop. */
 int rendreDemo (const juce::File& f)
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     regler (p.apvts, "live_drop_dose", 70.0f);
     Banc h (p, 512);
     h.t.bpm = 140.0;
@@ -649,7 +667,8 @@ int rendreDemo (const juce::File& f)
 
 void testPistes()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     p.accorder();
     const auto s = droz::kit::Son::cloche;
     p.seq->choisirSon (5, (int) s);
@@ -674,7 +693,8 @@ void testPistes()
 
 void testCharge()
 {
-    PluginProcessor p;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
     Banc h (p, 128);
     h.avancer (4.0);
     using H = std::chrono::steady_clock;
