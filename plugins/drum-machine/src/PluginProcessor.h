@@ -16,10 +16,13 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include <atomic>
+#include <bitset>
 #include <functional>
 #include <map>
 
 class SeqProcessor; // le Drum Sequencer (Sequenceur.h)
+class ExportAudio;
+namespace ddm { class Relais; }
 
 class PluginProcessor final : public juce::AudioProcessor, private juce::Timer, private juce::AudioProcessorParameter::Listener
 {
@@ -33,6 +36,8 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using juce::AudioProcessor::processBlock;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlockBypassed;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -169,6 +174,8 @@ public:
     /** Accorde le sequenceur au kit : pistes, noms, muets, canal des commandes. 25 fois par seconde (public : tests). */
     void accorder();
     droz::kit::Kit kitPartage() const;
+    /** L'export audio : il continue si la fenetre se ferme. Fil des messages. */
+    ExportAudio& exporteur();
 
     // La page Live
     static juce::String idLive (int i) { return "live_" + juce::String (ddm::live::macros[i].id); }
@@ -283,6 +290,19 @@ private:
     const bool horsLigne;
     std::atomic<float>* pSeq = nullptr;
     void creerSequenceur();
+    void detacherSequenceur();
+    std::vector<ddm::Relais*> relais; // a l'hote, qui les detruit apres le sequenceur
+    std::unique_ptr<ExportAudio> exportAudio;
+    // Fil audio : le sequenceur qu'on eteint (ou le plugin contourne) s'arrete comme si l'hote s'arretait
+    void arreterSequenceur (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi);
+    /** Laisse sortir les notes si `sort`, sinon les retire ; aucune note deja partie ne reste tenue. */
+    void sortirNotes (juce::MidiBuffer& midi, bool sort);
+    struct TeteArretee final : juce::AudioPlayHead
+    {
+        juce::Optional<PositionInfo> getPosition() const override { return PositionInfo {}; }
+    } teteArretee;
+    bool seqTournait = false;
+    std::array<std::bitset<128>, 16> notesSorties {};
     void ecrireFusion (juce::XmlElement& etat);
     bool lireFusion (juce::XmlElement& etat); // retire ses elements ; faux : etat d'avant le sequenceur
     void poserPhoto (const juce::XmlElement& x); // les reglages d'une photo, sans le modele
@@ -334,8 +354,13 @@ private:
     Prets prets;                              // sous verrouAudio
     std::unique_ptr<Prets> pretsAudio;        // fil audio
     uint32_t versionPrets = 0, versionPretsVue = 0; // sous verrouAudio
-    bool forces = false;                      // les reglages de pretsAudio jouent, en attendant que l'interface les pose
-    std::atomic<bool> reglagesPoses { false };
+    // A la bascule, l'audio joue les reglages de pretsAudio et les muets de la memoire, jusqu'a ce que l'interface ait
+    // pose ceux de cette bascule-la (son numero).
+    bool sonsForces = false, muetsForces = false;
+    std::atomic<uint32_t> numeroBascule { 0 }, sonsPoses { 0 }, muetsPoses { 0 };
+    uint32_t basculeForcee = 0;
+    std::atomic<uint64_t> muetsAttendus { 0 }; // un bit par piste : muets, puis solos a partir du 32e
+    uint64_t muetsMemoire = 0;
     int basculeA = -1, basculeVers = -1;
     std::unique_ptr<ddm::Modele> modelePret;
     std::unique_ptr<juce::XmlElement> photoPrete;

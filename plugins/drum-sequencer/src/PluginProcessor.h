@@ -88,6 +88,8 @@ struct Integration
     virtual void banqueRetiree (int banque, int nbBanques) = 0;
     /** Un rappel commence (avant que l'audio ne le voie). Faux : le pattern reste, seuls les sons changent. */
     virtual bool memoirePrete (int i) = 0;
+    /** Puis les muets et les solos du pattern qui va jouer, un bit par piste : ils tombent avec lui. */
+    virtual void muetsPrets (uint32_t muets, uint32_t solos) noexcept = 0;
     virtual void memoireAppliquee (int i) = 0;
     virtual juce::String nomPiste (int v) const = 0;
     virtual void choisirSon (int v, int son) = 0;
@@ -278,6 +280,9 @@ public:
     /** Endormi : les autres plugins Droz ne voient et n'entendent plus ce sequenceur (eteint dans la Drum Machine, ou
         rendu d'un export). Fil de l'interface. */
     void veiller (bool endormi);
+    /** La copie qui rend un export : Cosmogony et les autres plugins ne la touchent pas. Une fois, avant la lecture. */
+    void isoler() noexcept { isole = true; }
+    int memoireArmee() const noexcept { return memoireEnAttente.load(); } // rappelee, pas encore tombee (-1 : aucune)
     std::atomic<bool> horsLigne { false };
     std::atomic<bool> fillEnCours { false }; // le pas qui joue est dans un fill
     uint64_t signatureDM = 0;
@@ -771,6 +776,10 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     void annulerAnnonces (double depuisPos) noexcept;
     void envoyerAnnonce (int v, int note, int vel, bool fin, float place, double pos) noexcept;
     dds::Integration* integration = nullptr;
+    bool isole = false;
+    bool meneurVivant (uint64_t ms) const noexcept { return ! isole && boson.meneurVivant (ms); }
+    void appliquerBascule(); // fil de l'interface : le pattern tombe cote audio devient celui qu'on edite
+    juce::CriticalSection verrouMappeur; // l'hote peut lire l'etat d'un autre fil pendant que le sequenceur s'endort
     void emettre (const droz::boson::Evenement& e) noexcept
     {
         if (! horsLigne)

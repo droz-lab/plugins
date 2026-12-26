@@ -252,8 +252,10 @@ void PageLive::Tuile::mouseDown (const juce::MouseEvent& e)
         page.startTimer (piste, 260);
 }
 
-void PageLive::Tuile::mouseUp (const juce::MouseEvent&)
+void PageLive::Tuile::mouseUp (const juce::MouseEvent& e)
 {
+    if (e.mods.isPopupMenu())
+        return;
     page.stopTimer (piste);
     if (std::exchange (seule, false))
         page.poser (page.c.p.parametre (piste, "solo"), 0.0f);

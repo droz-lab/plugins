@@ -145,7 +145,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     for (auto* b : std::initializer_list<juce::Component*> { &bSeq, &bExport, &voyant })
         entete.addAndMakeVisible (*b);
 
-    exportAudio.fini = [this] (const juce::Array<juce::File>& f) {
+    processor.exporteur().fini = [this] (const juce::Array<juce::File>& f) {
         c.dire (f.isEmpty() ? fr ("Export impossible : le fichier n'a pas pu être écrit.")
                             : f.size() == 1 ? fr ("Exporté : ") + f[0].getFullPathName() : juce::String (f.size()) + fr (" fichiers exportés dans ") + f[0].getParentDirectory().getFullPathName());
     };
@@ -173,6 +173,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
 PluginEditor::~PluginEditor()
 {
+    processor.exporteur().fini = nullptr; // l'export en cours continue sans la fenetre
     stopTimer();
     pageSon.lacherPads();
     pageLive.lacher();
@@ -313,9 +314,9 @@ void PluginEditor::menuExport()
     m.addItem (2, fr ("Envoyer aussi les notes au DAW en direct"), true, processor.sortieMidi.load());
     m.addSectionHeader ("Audio (WAV 24 bits, au tempo du DAW)");
     for (int n : { 4, 8, 16 })
-        m.addItem (10 + n, juce::String (n) + " mesures, tout le kit", ! exportAudio.occupe());
+        m.addItem (10 + n, juce::String (n) + " mesures, tout le kit", ! processor.exporteur().occupe());
     for (int n : { 4, 8, 16 })
-        m.addItem (40 + n, juce::String (n) + " mesures, un fichier par groupe", ! exportAudio.occupe());
+        m.addItem (40 + n, juce::String (n) + " mesures, un fichier par groupe", ! processor.exporteur().occupe());
     m.setLookAndFeel (&look);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bExport), [garde = juce::Component::SafePointer<PluginEditor> (this)] (int r) {
         if (garde == nullptr || r == 0)
@@ -345,7 +346,7 @@ void PluginEditor::exporterAudio (int mesures, bool parGroupe)
                           [garde = juce::Component::SafePointer<PluginEditor> (this), mesures, parGroupe] (const juce::FileChooser& fc) {
                               if (garde == nullptr || fc.getResult() == juce::File())
                                   return;
-                              if (garde->exportAudio.lancer (garde->processor, fc.getResult(), mesures, parGroupe))
+                              if (garde->processor.exporteur().lancer (garde->processor, fc.getResult(), mesures, parGroupe))
                                   garde->c.dire (fr ("Export en cours : la musique continue…"));
                           });
 }

@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "De.h"
+#include "ExportAudio.h"
 #include "PluginEditor.h"
 #include "Sequenceur.h"
 #include "Fusion.h"
@@ -104,8 +105,10 @@ PluginProcessor::PluginProcessor (bool sansBoson)
 
 PluginProcessor::~PluginProcessor()
 {
+    exportAudio.reset();
     stopTimer();
     mappeur.reset();
+    detacherSequenceur();
     for (auto* q : getParameters())
         q->removeListener (this);
     kits.quitter (instance);
@@ -877,6 +880,8 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void PluginProcessor::lireBoson (double positionNoires, bool joue) noexcept
 {
     juce::ignoreUnused (positionNoires, joue);
+    if (horsLigne)
+        return; // un export garde la tonalite du moment ou il est demande
     droz::boson::Evenement e;
     for (int n = 0; n < 512 && boson.recevoir (curseur, e); ++n)
     {
@@ -1059,6 +1064,47 @@ void PluginProcessor::afficherCoup (int piste, float force, double position) noe
     datePas[(size_t) piste][c] = g;
 }
 
+void PluginProcessor::arreterSequenceur (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    if (! std::exchange (seqTournait, false))
+        return;
+    seq->setPlayHead (&teteArretee);
+    juce::AudioBuffer<float> esquisse (buffer.getArrayOfWritePointers(), juce::jmin (2, buffer.getNumChannels()), buffer.getNumSamples());
+    seq->processBlock (esquisse, midi);
+    esquisse.clear();
+}
+
+void PluginProcessor::sortirNotes (juce::MidiBuffer& midi, bool sort)
+{
+    if (sort)
+    {
+        for (const auto meta : midi)
+            if (const int s = meta.data[0] & 0xf0; meta.numBytes >= 3 && (s == 0x90 || s == 0x80))
+                notesSorties[(size_t) (meta.data[0] & 0x0f)][(size_t) (meta.data[1] & 127)] = s == 0x90 && meta.data[2] > 0;
+        return;
+    }
+    midi.clear();
+    for (size_t c = 0; c < notesSorties.size(); ++c)
+        if (notesSorties[c].any())
+        {
+            for (size_t k = 0; k < 128; ++k)
+                if (notesSorties[c][k])
+                    midi.addEvent (juce::MidiMessage::noteOff ((int) c + 1, (int) k), 0);
+            notesSorties[c].reset();
+        }
+}
+
+void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    buffer.clear();
+    midi.clear();
+    arreterSequenceur (buffer, midi);
+    sortirNotes (midi, false);
+    courbesSon = {};
+    jouait = false; // la reprise repart d'un moteur au propre
+}
+
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -1110,13 +1156,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (demarre)
         moteur.recommencer();
     jouait = joue;
+    const bool sequence = seqActif();
+    if (! joue || ! sequence)
+        courbesSon = {}; // plus personne ne les tient
 
     ppqBloc = ppq;
     calculerLive (ppq, n, joue);
     lireBoson (ppq, joue);
     nbEvsSeq = 0;
     basculeA = -1;
-    const bool sequence = seqActif();
     midi.clear();
     if (sequence)
     {
@@ -1128,9 +1176,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         juce::AudioBuffer<float> esquisse (buffer.getArrayOfWritePointers(), juce::jmin (2, buffer.getNumChannels()), n);
         seq->processBlock (esquisse, midi);
         esquisse.clear(); // la batterie d'esquisse du sequenceur : ici il a de vrais sons
-        if (! sortieMidi.load())
-            midi.clear();
+        seqTournait = true;
     }
+    else
+        arreterSequenceur (buffer, midi);
+    sortirNotes (midi, sortieMidi.load());
     if (! horsLigne && (depuisPresence += n / getSampleRate()) >= 1.0)
     {
         depuisPresence = 0.0;
@@ -1153,8 +1203,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
         }
     }
-    if (forces && reglagesPoses.load (std::memory_order_acquire))
-        forces = false;
+    if (sonsForces && (int32_t) (sonsPoses.load (std::memory_order_acquire) - basculeForcee) >= 0)
+        sonsForces = false;
+    if (muetsForces && (int32_t) (muetsPoses.load (std::memory_order_acquire) - basculeForcee) >= 0)
+        muetsForces = false;
     lireParametres();
 
     prevoirElans (ppq, noiresParEch, parMesure, debutMesure, n, joue, demarre);
@@ -1240,14 +1292,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (basculeA >= 0 && basculeA <= quand && basculeA <= suivant)
             {
                 avancer (basculeA);
+                basculeForcee = numeroBascule.load();
+                muetsMemoire = muetsAttendus.load();
+                muetsForces = true;
                 if (pretsAudio->memoire == basculeVers && pretsAudio->memoire >= 0) // les sons de la memoire, au meme instant que son pattern
                 {
                     moteur.configurer (pretsAudio->kit.r, pretsAudio->kit.s, pretsAudio->kit.generation);
-                    forces = true;
-                    reglagesPoses = false;
+                    sonsForces = true;
                     pretsAudio->memoire = -1;
-                    lireParametres();
                 }
+                lireParametres();
                 basculeA = -1;
                 continue;
             }
@@ -1301,6 +1355,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 }
 
 //==============================================================================
+ExportAudio& PluginProcessor::exporteur()
+{
+    if (exportAudio == nullptr)
+        exportAudio = std::make_unique<ExportAudio>();
+    return *exportAudio;
+}
+
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
 {
     return new PluginEditor (*this);

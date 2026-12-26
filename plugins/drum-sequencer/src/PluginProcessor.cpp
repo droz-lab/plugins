@@ -215,6 +215,7 @@ PluginProcessor::PluginProcessor()
 
 void PluginProcessor::creerMappeur()
 {
+    const juce::ScopedLock l (verrouMappeur);
     mappeur = std::make_unique<droz::boson::Mappeur> (*this, droz::boson::Source::drumSequencer, "Drum Sequencer");
     if (instanceMappage != 0)
         mappeur->poserInstance (instanceMappage);
@@ -234,9 +235,12 @@ void PluginProcessor::veiller (bool endormi)
         return;
     if (! endormi)
         return creerMappeur();
-    if (mappeur != nullptr)
-        instanceMappage = mappeur->instance();
-    mappeur.reset();
+    {
+        const juce::ScopedLock l (verrouMappeur);
+        if (mappeur != nullptr)
+            instanceMappage = mappeur->instance();
+        mappeur.reset();
+    }
     scenesBoson->quitter (instanceBoson);
     pistesBoson.quitter (instanceBoson);
     kitsBoson.quitter (instanceBoson);
@@ -2402,12 +2406,24 @@ void PluginProcessor::rappelerMemoire (int i)
 {
     if (i < 0 || i >= nbMemoires || ! memoires[(size_t) i].pleine)
         return;
+    appliquerBascule(); // celle d'avant vient peut-etre de tomber : la finir avant d'en armer une autre
     // 0.16 (bug Zomban) : une memoire ne touche pas aux sorties (note MIDI, sortie et CC de la hauteur) :
     // sinon la note choisie dans l'engrenage revenait a l'ancienne au premier rappel
     // 0.17 : et les cadenas de la bibliotheque (Reglages, Motifs) gardent ce qui est verrouille.
     auto x = std::make_unique<dds::Instantane> (aTraversCadenas (*memoires[(size_t) i].contenu));
     if (integration != nullptr && ! integration->memoirePrete (i))
         *x = instantane(); // les sons seulement : le pattern bascule sur lui-meme, au meme moment qu'un autre
+    if (integration != nullptr)
+    {
+        uint32_t muets = 0, solos = 0;
+        for (int v = 0; v < dds::maxPistes; ++v)
+        {
+            const bool m = v < dds::nbPistes ? x->val[dds::vMuet1 + v] > 0.5f : x->ed.muetLibre[v - dds::nbPistes] != 0;
+            muets |= (uint32_t) m << v;
+            solos |= (uint32_t) (x->ed.solo[v] != 0) << v;
+        }
+        integration->muetsPrets (muets, solos);
+    }
     if (! hostPlaying.load())
     {
         pousserAnnulation();
@@ -2430,7 +2446,7 @@ void PluginProcessor::suivreJeu()
 {
     namespace bo = droz::boson;
     bo::Jeu j;
-    if (! jeuCosmogony.load() || ! boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! lienJeu.lire (j) || j.numero == 0)
+    if (! jeuCosmogony.load() || ! meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! lienJeu.lire (j) || j.numero == 0)
     {
         jeuVuValide = false; // au retour de Cosmogony, tout est recopie une fois
         energieVueValide = false;
@@ -2712,6 +2728,11 @@ void PluginProcessor::synchroniser()
         rangerMemoire (cg);
     }
     suivreJeu();
+    appliquerBascule();
+}
+
+void PluginProcessor::appliquerBascule()
+{
     const int m = memoireBasculee.exchange (-1);
     if (m < 0)
         return;
@@ -3323,7 +3344,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // tombe : elle bascule a la position annoncee par Cosmogony (pas a notre propre bascule).
         namespace bo = droz::boson;
         bo::Evenement ev;
-        for (int k = 0; k < 1024 && boson.recevoir (curseurBoson, ev); ++k) // 0.23 : 64 ne suffisait plus (les notes de toutes les pistes passent par Boson)
+        for (int k = 0; k < 1024 && ! isole && boson.recevoir (curseurBoson, ev); ++k) // 0.23 : 64 ne suffisait plus (les notes de toutes les pistes passent par Boson)
         {
             if (ev.type == bo::TypeEvenement::presence && ev.source != bo::Source::drumSequencer)
             {
@@ -3519,7 +3540,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     // 0.26 : panneau Pistes de Cosmogony (couper, solo, figer, regenerer)
     const auto msLive = (uint64_t) juce::Time::getMillisecondCounter() + 1;
-    pilotage.lire (*live2, instanceBoson, boson.meneurVivant (msLive), msLive);
+    pilotage.lire (*live2, instanceBoson, meneurVivant (msLive), msLive);
     if (pilotage.regenerer)
         commandeRegenerer.store (1);
 
@@ -3597,7 +3618,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         gelEnCours.store (gelActif);
 
         // 0.13 : Suit Cosmogony. Son drop (montee, respiration, intensite) devient le notre, impact sur la meme noire.
-        const bool entendu = (suitCosmogony.load() || vieCosmogony.load() || tonaliteCosmogony.load()) && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
+        const bool entendu = (suitCosmogony.load() || vieCosmogony.load() || tonaliteCosmogony.load()) && meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
                              && boson.lire (cosmo);
         cosmogonyEntendu.store (entendu);
         // 24/12 (gestes communs) : la quantification de Cosmogony, pour « Suit Cosmogony »
@@ -3605,7 +3626,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             if (entendu)
                 quantifCosmo = cosmo.quantif;
-            else if (droz::boson::Etat ec; boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (ec))
+            else if (droz::boson::Etat ec; meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (ec))
                 quantifCosmo = ec.quantif;
             else
                 quantifCosmo = 0;
@@ -3982,10 +4003,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         prochainActif = false;
         forcage = true;
         synchroFaite.store (false);
-        memoireBasculee.store (memoireProchaine);
         kitBlocPrecedent = jeu->kit;
-        if (integration != nullptr)
+        if (integration != nullptr) // avant memoireBasculee : l'interface qui la voit sait que l'autre moteur est prevenu
             integration->bascule (juce::jlimit (0, juce::jmax (0, numSamples - 1), (int) juce::jlimit<int64_t> (0, numSamples, offsetOf (ppqBascule))), memoireProchaine);
+        memoireBasculee.store (memoireProchaine);
     }
     if (avantActif && ppq0 - 2.0 > ppqBascule)
         avantActif = false;
@@ -4279,7 +4300,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             fx << (i > 0 ? " " : "") << (int) actionsEffets[(size_t) i].load();
         state.setProperty ("effets_cosmogony", fx, nullptr);
     }
-    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) (mappeur != nullptr ? mappeur->instance() : instanceMappage)), nullptr);
+    const auto monMappage = [this] {
+        const juce::ScopedLock l (verrouMappeur);
+        return mappeur != nullptr ? mappeur->instance() : instanceMappage;
+    }();
+    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) monMappage), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -4349,6 +4374,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
     if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
     {
+        const juce::ScopedLock l (verrouMappeur);
         instanceMappage = (uint64_t) im.getHexValue64();
         if (mappeur != nullptr)
             mappeur->poserInstance (instanceMappage);

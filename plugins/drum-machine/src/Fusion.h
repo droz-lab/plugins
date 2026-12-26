@@ -18,6 +18,7 @@ struct PluginProcessor::Pont final : dds::Integration
     void memoireVidee (int i) override;
     void banqueRetiree (int banque, int nbBanques) override;
     bool memoirePrete (int i) override;
+    void muetsPrets (uint32_t muets, uint32_t solos) noexcept override { p.muetsAttendus = (uint64_t) solos << 32 | muets; }
     void memoireAppliquee (int i) override;
     juce::String nomPiste (int v) const override;
     void choisirSon (int v, int son) override;

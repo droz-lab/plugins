@@ -68,3 +68,5 @@ La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, 
 - Tests : `DrozDrumMachine_tests fusion [nom]`, et `fusion demo.wav` pour un morceau de demonstration.
 - Mesures (machine cloud) : 4 % d'un coeur, pire bloc 0,5 ms pour 2,67.
 - Reste : snare de YoY (PR 258), effets par groupe, macros Live sur la tablette.
+- Relecture par un second agent (26/12), neuf defauts corriges avant la sortie : les `Relais` se detachent avant que le sequenceur disparaisse ; eteindre, contourner ou couper la sortie MIDI relache les notes ; une memoire apporte ses muets et solos au meme instant ; les reglages imposes a la bascule portent un numero, l'interface confirme celui-la ; un export ignore Cosmogony et continue fenetre fermee ; les courbes lachent les sons a l'arret.
+- Tests des liens Boson : jamais en meme temps que d'autres tests de la Drum Machine (ils partagent la zone de la machine).

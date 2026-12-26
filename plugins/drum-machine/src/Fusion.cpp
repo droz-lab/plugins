@@ -33,14 +33,30 @@ void PluginProcessor::creerSequenceur()
     pont = std::make_unique<Pont> (*this);
     seq = std::make_unique<SeqProcessor>();
     seq->integrer (pont.get());
+    if (horsLigne)
+        seq->isoler();
     seq->veiller (horsLigne);
     for (auto* q : seq->getParameters())
         if (auto* s = dynamic_cast<juce::RangedAudioParameter*> (q); s != nullptr && ! inutileIci (s->paramID))
-            addParameter (new Relais (*s));
+        {
+            auto* r = new Relais (*s);
+            addParameter (r);
+            relais.push_back (r);
+        }
+}
+
+void PluginProcessor::detacherSequenceur()
+{
+    for (auto* r : relais)
+        r->detacher();
+    relais.clear();
 }
 
 void PluginProcessor::accorder()
 {
+    const auto vue = sonsPoses.load();
+    if (! seqActif() && ! seq->hostPlaying.load() && seq->memoireArmee() >= 0) // eteint avant qu'elle tombe : tout de suite
+        seq->rappelerMemoire (seq->memoireArmee());
     seq->veiller (horsLigne || ! seqActif());
     if (auto* q = seq->apvts.getParameter ("canal_commandes"); q != nullptr && juce::roundToInt (q->convertFrom0to1 (q->getValue())) != canalCommandes.load())
         q->setValueNotifyingHost (q->convertTo0to1 ((float) canalCommandes.load()));
@@ -75,6 +91,7 @@ void PluginProcessor::accorder()
             vu = ici;
         }
     muetConnu = true;
+    muetsPoses.store (vue, std::memory_order_release);
 }
 
 int PluginProcessor::varierPortee()
@@ -248,7 +265,7 @@ void PluginProcessor::lireParametres() noexcept
         const auto machine = moteur.piste (i).machine;
         const auto f = live::famille (machine);
         float niveau, pan;
-        if (forces) // une memoire vient de basculer : ses reglages, avant que l'interface les ait poses
+        if (sonsForces) // une memoire vient de basculer : ses reglages, avant que l'interface les ait poses
         {
             q.macros = pretsAudio->macros[k];
             niveau = pretsAudio->niveau[k];
@@ -277,8 +294,8 @@ void PluginProcessor::lireParametres() noexcept
         q.pan = juce::jlimit (-1.0f, 1.0f, pan + cote[k]);
         q.delai = borne (q.delai + effets.deSon (live::sDelai, f));
         q.reverb = borne (q.reverb + envoi[k] + effets.deSon (live::sReverb, f));
-        q.muette = l.coupe->load() > 0.5f;
-        q.solo = l.solo->load() > 0.5f;
+        q.muette = muetsForces ? (muetsMemoire >> i & 1) != 0 : l.coupe->load() > 0.5f;
+        q.solo = muetsForces ? (muetsMemoire >> (32 + i) & 1) != 0 : l.solo->load() > 0.5f;
         tonsLive[k] = std::round (effets.deSon (live::sHauteur, f));
     }
     ParamsKit k;
@@ -294,8 +311,8 @@ void PluginProcessor::lireParametres() noexcept
     k.largeur = piece (pLargeur, live::kLargeur, 0.0f, 2.0f);
     k.basse = pBasse->load() * 0.01f;
     k.volume = droz::dbToGain (pVolume->load() + effets.dePiece (live::kVolume), -59.9f);
-    k.taille = borne ((forces ? pretsAudio->taille : pTaille->load() * 0.01f) + effets.dePiece (live::kTaille));
-    k.ton = forces ? pretsAudio->ton : pTon->load() * 0.01f;
+    k.taille = borne ((sonsForces ? pretsAudio->taille : pTaille->load() * 0.01f) + effets.dePiece (live::kTaille));
+    k.ton = sonsForces ? pretsAudio->ton : pTon->load() * 0.01f;
     k.retour = piece (pRetour, live::kRetour, 0.0f, 0.9f);
     k.secondesDelai = noiresDuDelai (juce::roundToInt (pTemps->load())) * 60.0 / tempo;
     k.tonique = tonique.load();
@@ -361,6 +378,7 @@ void PluginProcessor::Pont::courbe (int echantillon, int numero, int parametre, 
 
 void PluginProcessor::Pont::bascule (int echantillon, int memoire) noexcept
 {
+    p.numeroBascule.fetch_add (1);
     p.basculeA = echantillon;
     p.basculeVers = memoire;
 }
@@ -467,8 +485,12 @@ bool PluginProcessor::Pont::memoirePrete (int i)
 
 void PluginProcessor::Pont::memoireAppliquee (int i)
 {
+    const auto numero = p.numeroBascule.load();
     if (p.memoirePreparee != i || p.modelePret == nullptr)
+    {
+        p.sonsPoses.store (numero, std::memory_order_release);
         return;
+    }
     p.memoirePreparee = -1;
     {
         // Appliquee a l'arret : l'audio ne doit pas la rejouer plus tard
@@ -483,7 +505,7 @@ void PluginProcessor::Pont::memoireAppliquee (int i)
         p.lacherPret();
     }
     p.photoPrete.reset();
-    p.reglagesPoses.store (true, std::memory_order_release);
+    p.sonsPoses.store (numero, std::memory_order_release);
 }
 
 //==============================================================================

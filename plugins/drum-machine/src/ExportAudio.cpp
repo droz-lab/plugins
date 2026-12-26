@@ -24,6 +24,7 @@ bool ExportAudio::lancer (PluginProcessor& source, const juce::File& fichier, in
     copie->setStateInformation (etat.getData(), (int) etat.getSize());
     copie->setNonRealtime (true);
     copie->accorder();
+    copie->tonique = source.tonique.load();
     cible = fichier.withFileExtension ("wav");
     mesures = nbMesures;
     ecrits.clear();
@@ -62,7 +63,8 @@ void ExportAudio::run()
         {
             for (int i = 0; i < ddm::nbPistes; ++i)
                 copie->parametre (i, "coupe")->setValueNotifyingHost (pistesDuGroupe[(size_t) i] == g ? coupe[(size_t) i] : 1.0f);
-            const auto f = cible.getSiblingFile (juce::File::createLegalFileName (cible.getFileNameWithoutExtension() + " - " + nom) + ".wav");
+            // Deux groupes du meme nom, ou un export d'avant : on n'ecrase rien
+            const auto f = cible.getSiblingFile (juce::File::createLegalFileName (cible.getFileNameWithoutExtension() + " - " + nom) + ".wav").getNonexistentSibling();
             if (! threadShouldExit() && rendre (f))
                 ecrits.add (f);
         }

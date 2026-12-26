@@ -1,4 +1,5 @@
 // Tests du sequenceur dans la Drum Machine : jeu, etat, memoires pattern + kit, courbes sur les sons, page Live.
+#include <numeric>
 #include "PluginEditor.h"
 #include "Fusion.h"
 
@@ -278,6 +279,75 @@ void testMuets()
     p.seq->basculerMuet (4);
     p.accorder();
     verifier (lire (p.apvts, "p5_coupe") < 0.5f && ! p.seq->piste_muette (4), "muet : rendu");
+
+    // Une memoire qui rend le kick : son premier coup sonne, meme si l'interface n'a pas encore suivi
+    auto rendreMemoire = [] (bool coupeAvant) {
+        PluginProcessor q;
+        q.porteeMemoire = PluginProcessor::pPattern;
+        q.seq->rangerMemoire (0);
+        for (int i = 0; i < nbPistes; ++i)
+            if (i != 0)
+                regler (q.apvts, PluginProcessor::id (i, "niveau"), -60.0f);
+        if (coupeAvant)
+            regler (q.apvts, "p1_coupe", 1.0f);
+        q.accorder();
+        regler (q.seq->apvts, "bascule", 1.0f);
+        q.seq->synchroniser();
+        Banc h (q);
+        h.avancer (2.0);
+        q.seq->rappelerMemoire (0);
+        h.avancer (4.0, {}, false); // l'interface dort
+        const auto fin = h.avancer (4.0, {}, false);
+        q.seq->synchroniser();
+        q.accorder();
+        h.avancer (0.5);
+        return std::pair { crete (fin), lire (q.apvts, "p1_coupe") };
+    };
+    const auto [avec, m1] = rendreMemoire (true);
+    const auto [sans, m2] = rendreMemoire (false);
+    verifier (sans > 0.05f && avec > 0.9f * sans && m1 < 0.5f, "muet : une memoire rend le kick sans attendre l'interface (" + juce::String (avec, 2) + " / " + juce::String (sans, 2) + ")");
+}
+
+/** Eteindre le sequenceur, contourner le plugin ou couper la sortie MIDI en pleine lecture : rien ne reste tenu. */
+void testArret()
+{
+    for (int cas = 0; cas < 3; ++cas)
+    {
+        PluginProcessor p;
+        p.sortieMidi = true;
+        Banc h (p);
+        std::array<int, 128> tenues {};
+        auto suivre = [&] {
+            for (const auto m : h.midi)
+                if (m.getMessage().isNoteOn())
+                    tenues[(size_t) m.getMessage().getNoteNumber()] = 1;
+                else if (m.getMessage().isNoteOff())
+                    tenues[(size_t) m.getMessage().getNoteNumber()] = 0;
+        };
+        auto total = [&] { return std::accumulate (tenues.begin(), tenues.end(), 0); };
+        for (int k = 0; k < 4000 && total() == 0; ++k)
+            h.avancer (0.01, suivre);
+        const int avant = total();
+        if (cas == 0)
+            regler (p.apvts, "seq_actif", 0.0f);
+        if (cas == 1)
+            p.sortieMidi = false;
+        if (cas == 2)
+        {
+            h.midi.clear();
+            p.processBlockBypassed (h.b, h.midi);
+            suivre();
+        }
+        else
+            h.avancer (0.01, suivre);
+        verifier (avant > 0 && total() == 0, "arret " + juce::String (cas) + " : " + juce::String (avant) + " note tenue, puis aucune");
+        if (cas == 0)
+        {
+            p.seq->rangerMemoire (3);
+            p.seq->rappelerMemoire (3);
+            verifier (! p.seq->hostPlaying.load() && p.seq->memoireArmee() < 0, "arret : eteint, une memoire se rappelle tout de suite");
+        }
+    }
 }
 
 void testPresnare()
@@ -635,7 +705,7 @@ int testsFusion (const juce::String& seul)
     if (seul.endsWith (".wav"))
         return rendreDemo (juce::File::getCurrentWorkingDirectory().getChildFile (seul));
     struct T { const char* nom; void (*f)(); };
-    static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets },
+    static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)

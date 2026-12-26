@@ -111,7 +111,6 @@ private:
     juce::String message;
     int tempsMessage = 0;
     bool dsVu = false, seqVu = true;
-    ExportAudio exportAudio;
     std::unique_ptr<juce::FileChooser> chooser;
 
     std::unique_ptr<juce::TooltipWindow> tooltips; // la page Sequences a deja la sienne

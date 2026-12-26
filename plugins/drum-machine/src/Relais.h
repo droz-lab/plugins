@@ -18,7 +18,8 @@ public:
     {
         source.addListener (this);
     }
-    ~Relais() override { source.removeListener (this); }
+    /** Avant que le sequenceur ne disparaisse : l'hote detruit ses reglages apres lui. */
+    void detacher() { source.removeListener (this); }
 
     const juce::NormalisableRange<float>& getNormalisableRange() const override { return source.getNormalisableRange(); }
     float getValue() const override { return source.getValue(); }
