@@ -88,12 +88,14 @@ Tuile::Tuile (Contexte& contexte, int numero) : piste (numero), c (contexte)
     son.setTooltip (fr ("Flèches : son suivant ou précédent. Clic sur le nom : choisir dans la bibliothèque."));
     son.onPas = [this] (int s) { c.choisir (piste); sonVoisin (c, piste, s); };
     son.onNom = [this] { c.choisirSonPour (piste); };
-    for (int i = 0; i < nbMacros; ++i)
+    reliees.fill (-1);
+    for (int i = 0; i < nbBase; ++i)
     {
         auto& k = potards[(size_t) i];
         addAndMakeVisible (k);
-        liens.push_back (std::make_unique<AttacheSlider> (etat, PluginProcessor::id (piste, "m") + juce::String (i + 1), k.slider));
+        k.onNom = [this, i] { menuMacro (i); };
     }
+    relier();
     addAndMakeVisible (niveau);
     niveau.setTooltip (fr ("Niveau de la piste. Double-clic : 0 dB."));
     niveau.setSkewFactorFromMidPoint (-12.0);
@@ -104,14 +106,60 @@ Tuile::Tuile (Contexte& contexte, int numero) : piste (numero), c (contexte)
     setTooltip (fr ("Clic sur l'onde : écouter. Double-clic : page Son. Glisser le nom sur une autre case : échanger leurs places. Clic droit : note, sortie, groupe."));
 }
 
-void Tuile::rafraichir()
+void Tuile::relier()
 {
-    const auto& p = c.m.r.pistes[(size_t) piste];
-    const auto& inf = info (p.machine);
+    const auto voulues = c.p.affichage().de (c.m.r.pistes[(size_t) piste].machine).kit;
+    if (std::equal (reliees.begin(), reliees.end(), voulues.begin(), [] (int a, uint8_t b) { return a == b; }))
+        return;
+    if (! liensMacros.empty())
+        c.p.finirGestes();
+    liensMacros.clear();
+    for (int i = 0; i < nbBase; ++i)
+    {
+        reliees[(size_t) i] = voulues[(size_t) i];
+        liensMacros.push_back (std::make_unique<AttacheSlider> (c.p.apvts, PluginProcessor::id (piste, "m") + juce::String (reliees[(size_t) i] + 1), potards[(size_t) i].slider));
+    }
+}
+
+void Tuile::menuMacro (int place)
+{
+    c.choisir (piste);
+    const auto machine = c.m.r.pistes[(size_t) piste].machine;
+    const auto& inf = info (machine);
+    const auto montrees = c.p.affichage().de (machine).kit;
+    juce::PopupMenu m;
+    m.addSectionHeader (fr ("À cette place, pour chaque piste ") + fr (inf.nom));
     for (int i = 0; i < nbMacros; ++i)
     {
-        potards[(size_t) i].decrire (fr (inf.macros[i]), fr (inf.aides[i]) + fr (". Double-clic : valeur du son."));
-        potards[(size_t) i].slider.setDoubleClickReturnValue (true, c.m.extra[(size_t) piste].macros[(size_t) i] * 100.0f);
+        if (i == nbBase)
+            m.addSeparator();
+        m.addItem (1 + i, fr (inf.macros[i]) + fr (" : ") + fr (inf.aides[i]), true, std::find (montrees.begin(), montrees.end(), (uint8_t) i) != montrees.end());
+    }
+    m.addSeparator();
+    m.addItem (100, fr ("Remettre les six de départ"));
+    m.setLookAndFeel (&getLookAndFeel());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&potards[(size_t) place]), [this, place, machine, garde = juce::Component::SafePointer<Tuile> (this)] (int r) {
+        if (garde == nullptr || r == 0)
+            return;
+        c.p.changerAffichage ([&] (Affichage& a) {
+            if (r == 100)
+                a.m[(size_t) machine].kit = Affichage::parDefaut (machine).kit;
+            else
+                a.montrer (machine, place, r - 1);
+        });
+    });
+}
+
+void Tuile::rafraichir()
+{
+    relier();
+    const auto& p = c.m.r.pistes[(size_t) piste];
+    const auto& inf = info (p.machine);
+    for (int i = 0; i < nbBase; ++i)
+    {
+        const int k = reliees[(size_t) i];
+        potards[(size_t) i].decrire (fr (inf.macros[k]), fr (inf.aides[k]) + fr (". Double-clic : valeur du son."));
+        potards[(size_t) i].slider.setDoubleClickReturnValue (true, c.m.extra[(size_t) piste].macros[(size_t) k] * 100.0f);
     }
     juce::String sous = c.m.nom (piste);
     if (c.m.mere (piste) != nullptr)
@@ -203,7 +251,7 @@ void Tuile::resized()
     muet.setBounds (w - 42, 6, 18, 20);
     son.setBounds (2, 26, w - 4, 18);
     const int l = (w - 6) / 3;
-    for (int i = 0; i < nbMacros; ++i)
+    for (int i = 0; i < nbBase; ++i)
         potards[(size_t) i].setBounds (3 + (i % 3) * l, 97 + (i / 3) * 59, l, 57);
     niveau.setBounds (4, getHeight() - 26, w - 46, 20);
     de.setBounds (w - 42, getHeight() - 26, 20, 20);
@@ -290,7 +338,7 @@ PageKit::PageKit (Contexte& contexte) : Page (contexte)
         addAndMakeVisible (*knobs[i]);
         liens.push_back (std::make_unique<AttacheSlider> (c.p.apvts, m.id, knobs[i]->slider));
     }
-    infoMacros.setTooltip (fr ("Dix effets sur tout le kit, faits pour être joués en direct. Au repos ils ne changent rien au son. Le dé et l'annulation n'y touchent pas. Double-clic : valeur neutre."));
+    infoMacros.setTooltip (fr ("Dix effets sur tout le kit, faits pour être joués en direct. Au repos ils ne changent rien au son. Le dé et l'annulation n'y touchent pas. Double-clic : valeur neutre. Dans les tuiles, un clic sur le nom d'une macro en montre une autre à sa place."));
     addAndMakeVisible (infoMacros);
 }
 
@@ -522,13 +570,13 @@ void PageKit::menuAjout (int laCase)
             libre = i;
     if (libre < 0)
         return;
-    struct Ajout { const char* nom; droz::kit::Son son; const char* depart; };
+    struct Ajout { const char* nom; droz::kit::Son son; };
     using S = droz::kit::Son;
     static const Ajout t[] = {
-        { "Kick", S::kick, "k-house" }, { "Snare", S::snare, "s-boombap" }, { "Clap", S::clap, "c-mains" }, { "Rim", S::rim, "sf-rimsec" },
-        { "Hat fermé", S::hatFerme, "h-aes" }, { "Hat ouvert", S::hatOuvert, "h-aeso" }, { "Shaker", S::shaker, "g-sable" }, { "Tambourin", S::tambourin, "g-tambourin" },
-        { "Ride", S::ride, "y-ride" }, { "Crash", S::crash, "y-voile" }, { "Tom", S::tom, "p-tom" }, { "Peau", S::peau, "p-djembe" }, { "Conga", S::conga, "p-conga" },
-        { "Bois", S::woodblock, "l-wood" }, { "Cloche", S::cloche, "l-cloche" }, { "Glitch", S::glitch, "f-insecte" }, { "Tôle", S::metal, "t-tole" },
+        { "Kick", S::kick }, { "Snare", S::snare }, { "Clap", S::clap }, { "Rim", S::rim },
+        { "Hat fermé", S::hatFerme }, { "Hat ouvert", S::hatOuvert }, { "Shaker", S::shaker }, { "Tambourin", S::tambourin },
+        { "Ride", S::ride }, { "Crash", S::crash }, { "Tom", S::tom }, { "Peau", S::peau }, { "Conga", S::conga },
+        { "Bois", S::woodblock }, { "Cloche", S::cloche }, { "Glitch", S::glitch }, { "Tôle", S::metal },
     };
     juce::PopupMenu m;
     m.addSectionHeader (fr ("Ajouter une piste"));
@@ -539,7 +587,7 @@ void PageKit::menuAjout (int laCase)
         if (garde == nullptr || r == 0)
             return;
         const auto& a = t[r - 1];
-        c.p.ajouterPiste (libre, a.son, droz::kit::groupeParDefaut (a.son), *usine::trouverSon (a.depart), laCase);
+        c.p.ajouterPiste (libre, a.son, droz::kit::groupeParDefaut (a.son), usine::sonDeDepart (a.son), laCase);
         c.choisir (libre);
         c.p.ecouter (libre);
     });

@@ -433,6 +433,15 @@ void PasGrille::menu (int b, int d, int k)
     m.addSubMenu (fr ("Qualité de l'accord"), qualites, a.degre != 0);
     m.addItem (50, fr ("Septième"), a.degre != 0, (a.ajouts & 1) != 0);
     m.addItem (51, fr ("Neuvième"), a.degre != 0, (a.ajouts & 2) != 0);
+    {
+        // 25/12 (Zomban) : le registre de l'accord, depuis la tonique (le V au-dessus d'elle ou en dessous)
+        juce::PopupMenu octaves;
+        static const char* on[] = { "2 octaves en dessous (15mb)", "Une octave en dessous (8vb)", "Normale : juste au-dessus de la tonique",
+                                    "Une octave au-dessus (8va)", "2 octaves au-dessus (15ma)" };
+        for (int o = -2; o <= 2; ++o)
+            octaves.addItem (60 + o + 2, fr (on[o + 2]), a.degre != 0, a.octave == o);
+        m.addSubMenu (fr ("Octave de l'accord"), octaves, a.degre != 0);
+    }
     m.addSeparator();
     m.addItem (70, fr ("Tenu : prolonge l'accord d'avant"), t0 > 0, debut < t0);
     m.addItem (71, fr ("Rejouer l'accord d'avant"), t0 > 0);
@@ -461,6 +470,7 @@ void PasGrille::menu (int b, int d, int k)
         else if (r >= 40 && r < 47) g2.pas[(size_t) idx].qualite = (uint8_t) (r - 40);
         else if (r == 50) g2.pas[(size_t) idx].ajouts ^= 1;
         else if (r == 51) g2.pas[(size_t) idx].ajouts ^= 2;
+        else if (r >= 60 && r <= 64) g2.pas[(size_t) idx].octave = (int8_t) (r - 62);
         else if (r == 70) ed::tenir (g2, t0, t1);
         else if (r == 71) ed::rejouer (g2, t0, t1);
         else if (r == 72) { x.degre = 0; ed::poser (g2, t0, t1, x); }
@@ -1321,7 +1331,9 @@ int VueLive::couleurVoix (uint32_t instance) const
 
 void VueLive::noterEvenement (const droz::boson::Evenement& e)
 {
-    if (e.type == droz::boson::TypeEvenement::presence || e.type == droz::boson::TypeEvenement::aucun)
+    // annonce : coup prevu du DS pour la boite a rythme, pas joue : rien a dessiner
+    if (e.type == droz::boson::TypeEvenement::presence || e.type == droz::boson::TypeEvenement::aucun
+        || e.type == droz::boson::TypeEvenement::annonce)
         return;
     if (e.type == droz::boson::TypeEvenement::note)
     {
@@ -3880,6 +3892,11 @@ void Contenu::timerCallback()
     prises.repaint();
     if (recPrise.getToggleState() != processor.recLooper.load())
         recPrise.setToggleState (processor.recLooper.load(), juce::dontSendNotification);
+    if (const int m = processor.longueurPriseVue.load(); m != longueurAffichee && ! longueurPrise.isPopupActive()) // la tablette la change aussi
+    {
+        longueurAffichee = m;
+        longueurPrise.setSelectedId (m >= 16 ? 5 : m >= 8 ? 4 : m >= 4 ? 3 : m >= 2 ? 2 : 1, juce::dontSendNotification);
+    }
     // pads : ce qui part vraiment (main + arc + looper)
     // 0.8 : ce qui joue vraiment, pour la paire choisie de chaque pad
     for (int k = 0; k < 2; ++k)

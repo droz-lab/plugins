@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "moteur/Styles.h"
 #include "Presets.h"
 
 namespace
@@ -1080,16 +1081,28 @@ void Tiroir::resized()
     repaint();
 }
 
+void LigneCourbe::rafraichir()
+{
+    const auto n = "c" + juce::String (index + 1) + "_";
+    if (auto* pf = processor.apvts.getParameter (n + "forme"))
+        forme.setSelectedId (juce::roundToInt (dynamic_cast<juce::RangedAudioParameter*> (pf)->convertFrom0to1 (pf->getValue())), juce::dontSendNotification);
+    if (! nom.hasKeyboardFocus (true))
+        nom.setText (processor.apvts.state.getProperty (juce::Identifier (n + "nom"), {}).toString(), false);
+    repaint();
+}
+
 //==============================================================================
 void LigneCourbe::Apercu::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
 {
     const auto n = "c" + juce::String (index + 1) + "_";
     const int f = (int) processor.apvts.getRawParameterValue (n + "famille")->load();
     const int m = juce::jlimit (1, 8, (int) processor.apvts.getRawParameterValue (n + "forme")->load());
-    if (f * 16 + m != cle)
+    const int reprises = processor.courbesReprises.load(); // 0.22 : la courbe peut venir de Biocycles
+    if (f * 16 + m != cle || reprises != reprisesVues)
     {
-        droz::courbes::generer (f, droz::courbes::membre (f, m - 1), courbe);
+        processor.courbeAffichee (index, courbe);
         cle = f * 16 + m;
+        reprisesVues = reprises;
     }
     auto z = zone.reduced (4.0f, 3.0f);
     juce::Path p;
@@ -1118,6 +1131,21 @@ LigneCourbe::LigneCourbe (PluginProcessor& p, int i) : processor (p), index (i),
     auto& s = processor.apvts;
     const auto n = "c" + juce::String (index + 1) + "_";
     addAndMakeVisible (apercu);
+    muette.setButtonText ("M");
+    muette.setClickingTogglesState (true);
+    muette.setTooltip (juce::String::fromUTF8 ("Muter la courbe ") + juce::String (index + 1) + juce::String::fromUTF8 (" (allumé : elle ne sort plus). Encore un clic : elle reprend."));
+    aMuette = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (s, n + "muette", muette);
+    muette.onStateChange = [this] { repaint(); };
+    addAndMakeVisible (muette);
+    // 0.20 (Zomban : « les noms des parametres mappes dans les courbes ») : le VST ne voit pas le mapping de l'hote,
+    // on tape le nom ; il est garde dans l'etat (propriete cN_nom)
+    const auto cleNom = juce::Identifier (n + "nom");
+    nom.setTextToShowWhenEmpty (juce::String::fromUTF8 ("vers…"), droz::ui::colours::dim);
+    nom.setTooltip (juce::String::fromUTF8 ("Le paramètre que ce CC pilote (cutoff, résonance…), tapé à la main : le plugin ne voit pas le mapping de Bitwig. Gardé dans le projet."));
+    nom.setFont (droz::ui::body (13.0f));
+    nom.setText (processor.apvts.state.getProperty (cleNom, {}).toString(), false);
+    nom.onTextChange = [this, cleNom] { processor.apvts.state.setProperty (cleNom, nom.getText().substring (0, 40), nullptr); };
+    addAndMakeVisible (nom);
     for (int f = 0; f < droz::courbes::nombreFamilles; ++f)
         famille.addItem (juce::String::fromUTF8 (droz::courbes::nomFamille (f)), f + 1);
     for (int m = 1; m <= droz::courbes::membresParFamille; ++m)
@@ -1153,28 +1181,36 @@ LigneCourbe::LigneCourbe (PluginProcessor& p, int i) : processor (p), index (i),
     }
 }
 
-void LigneCourbe::paint (juce::Graphics& g)
+void LigneCourbe::paint (juce::Graphics&) {}
+
+void LigneCourbe::paintOverChildren (juce::Graphics& g)
 {
-    g.setColour (droz::ui::colours::dim);
-    g.setFont (droz::ui::caps (9.0f));
-    g.drawText (juce::String (index + 1), getLocalBounds().removeFromLeft (20), juce::Justification::centred);
+    if (muette.getToggleState())
+    {
+        // muette : la ligne s'efface (par-dessus ses controles)
+        g.setColour (droz::ui::colours::panel.withAlpha (0.6f));
+        g.fillRect (getLocalBounds().withTrimmedLeft (34));
+    }
 }
 
 void LigneCourbe::resized()
 {
     auto r = getLocalBounds();
-    r.removeFromLeft (24);
     const int h = droz::ui::metrics::row;
+    muette.setBounds (r.removeFromLeft (28).withSizeKeepingCentre (26, juce::jmin (h, 22)));
+    r.removeFromLeft (6);
     if (getHeight() >= 2 * h + 8) // 0.16 : fenetre etroite (a droite), sur deux lignes
     {
         auto l1 = r.removeFromTop (getHeight() / 2).withSizeKeepingCentre (r.getWidth(), h);
         auto l2 = r.withSizeKeepingCentre (r.getWidth(), h);
         const int w = l1.getWidth();
-        apercu.setBounds (l1.removeFromLeft (w * 34 / 100));
+        apercu.setBounds (l1.removeFromLeft (w * 24 / 100));
         l1.removeFromLeft (6);
-        famille.setBounds (l1.removeFromLeft ((l1.getWidth() - 6) * 6 / 10));
+        famille.setBounds (l1.removeFromLeft (w * 26 / 100));
         l1.removeFromLeft (6);
-        forme.setBounds (l1);
+        forme.setBounds (l1.removeFromLeft (w * 20 / 100));
+        l1.removeFromLeft (6);
+        nom.setBounds (l1);
         mesures.setBounds (l2.removeFromLeft (w * 22 / 100));
         l2.removeFromLeft (6);
         cc.setBounds (l2.removeFromLeft (w * 26 / 100));
@@ -1194,7 +1230,9 @@ void LigneCourbe::resized()
     ligne.removeFromLeft (6);
     mesures.setBounds (ligne.removeFromLeft (w * 13 / 100));
     ligne.removeFromLeft (6);
-    cc.setBounds (ligne.removeFromLeft (w * 17 / 100));
+    cc.setBounds (ligne.removeFromLeft (w * 13 / 100));
+    ligne.removeFromLeft (6);
+    nom.setBounds (ligne.removeFromLeft (w * 13 / 100));
     ligne.removeFromLeft (6);
     base.setBounds (ligne.removeFromLeft (ligne.getWidth() / 2));
     ligne.removeFromLeft (6);
@@ -1243,7 +1281,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     boutonBiocycles.setClickingTogglesState (false);
     boutonBiocycles.setToggleState (true, juce::dontSendNotification);
     boutonBiocycles.setTooltip (fr ("Un Biocycles est posé sur la même piste : il fait les courbes, il suit l'énergie, la grille "
-                                    "et les drops d'Orbiter. Les courbes d'Orbiter se taisent et leur onglet se cache. "
+                                    "et les drops d'Orbiter. Les deux ont les mêmes courbes (le second ouvert reprend celles du premier, puis un changement d'un côté passe de l'autre) ; c'est Biocycles qui envoie leurs CC. "
                                     "Clic : garder quand même les courbes d'Orbiter."));
     boutonBiocycles.onClick = [this]
     {
@@ -1266,11 +1304,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     plusCourbe.setTooltip (fr ("Ajoute une courbe (jusqu'à 8)."));
     moinsCourbe.setTooltip (fr ("Retire la dernière courbe (4 au moins)."));
     plusCourbe.onClick = [this] { processor.courbesVisibles = juce::jmin (PluginProcessor::nbCourbes, processor.courbesVisibles.load() + 1); montrerPage (3); };
-    moinsCourbe.onClick = [this] { processor.courbesVisibles = juce::jmax (4, processor.courbesVisibles.load() - 1); montrerPage (3); };
+    moinsCourbe.onClick = [this] { processor.courbesVisibles = juce::jmax (1, processor.courbesVisibles.load() - 1); montrerPage (3); };
     muterCourbes.setClickingTogglesState (true);
     muterCourbes.setTooltip (fr ("Muter : coupe toutes les courbes d'un coup, la courbe de phrase comprise. Encore un clic : elles reprennent."));
     aMuterCourbes = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (processor.apvts, "courbes_muettes", muterCourbes);
     addChildComponent (muterCourbes);
+    muterPhrase.setButtonText ("M");
+    muterPhrase.setClickingTogglesState (true);
+    muterPhrase.setTooltip (fr ("Muter la courbe de phrase seule (allumé : elle ne sort plus). Encore un clic : elle reprend."));
+    aMuterPhrase = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (processor.apvts, "phrase_muette", muterPhrase);
+    addChildComponent (muterPhrase);
     addChildComponent (plusCourbe);
     addChildComponent (moinsCourbe);
 
@@ -1339,10 +1382,40 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         for (int k = 0; k < 2; ++k)
         {
             auto& b = octaveB[(size_t) k];
-            b.setButtonText (k == 0 ? "Oct -" : "Oct +");
+            b.setButtonText (k == 0 ? fr ("Oct−") : "Oct+");
             b.setTooltip (fr (k == 0 ? "Une octave plus bas : les notes choisies, toutes si aucune. Flèches haut / bas : un pas (de la gamme en mode Gamme, un demi-ton en chromatique) ; Maj + flèche : une octave."
                                      : "Une octave plus haut : les notes choisies, toutes si aucune. Flèches haut / bas : un pas (de la gamme en mode Gamme, un demi-ton en chromatique) ; Maj + flèche : une octave."));
             b.onClick = [this, k] { visuel.transposer (0, k == 0 ? -1 : 1); };
+            addAndMakeVisible (b);
+        }
+        // 0.21 (Zomban : « ajouter et supprimer des mesures directement ») : la grille autonome, une mesure de moins / de plus
+        for (int k = 0; k < 2; ++k)
+        {
+            auto& b = mesuresB[(size_t) k];
+            b.setButtonText (k == 0 ? fr ("Mes−") : "Mes+");
+            b.setTooltip (fr (k == 0 ? "Une mesure de moins. Grille autonome : à la grille d'accords (la dernière part). En « Suit Cosmogony » : à la phrase d'Orbiter seulement, la grille de Cosmogony ne bouge pas (la phrase revient alors sur d'autres accords)."
+                                     : "Une mesure de plus (16 au plus). Grille autonome : à la grille d'accords. En « Suit Cosmogony » : à la phrase d'Orbiter seulement, la grille de Cosmogony ne bouge pas (32 mesures au plus avant que phrase et grille retombent ensemble)."));
+            b.onClick = [this, k] {
+                const bool autonome = processor.apvts.getRawParameterValue ("grille_source")->load() > 0.5f;
+                if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (processor.apvts.getParameter (autonome ? "grille_mesures" : "phrase_mesures")))
+                {
+                    int v = juce::roundToInt (p->convertFrom0to1 (p->getValue()));
+                    if (autonome)
+                        v = juce::jlimit (1, 16, v + (k == 0 ? -1 : 1));
+                    else
+                    {
+                        // 0.22 : la phrase part de la longueur de la grille ; revenue a elle, elle la suit de nouveau (0)
+                        const int grille = processor.grilleMesuresVue.load();
+                        const int depuis = processor.phraseMesuresJouee.load() > 0 ? processor.phraseMesuresJouee.load() : (v > 0 ? v : grille);
+                        v = juce::jlimit (1, 16, depuis + (k == 0 ? -1 : 1));
+                        if (v == grille)
+                            v = 0;
+                    }
+                    p->beginChangeGesture();
+                    p->setValueNotifyingHost (p->convertTo0to1 ((float) v));
+                    p->endChangeGesture();
+                }
+            };
             addAndMakeVisible (b);
         }
         // 0.16 : les actions de la grille, dessinees comme dans Biocycles
@@ -1605,6 +1678,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     ajouterRole ("mel_liees", "Liées", "Deux mêmes notes qui se suivent n'en font qu'une.");
     ajouterRole ("contre_place", "Place", "Sous la mélodie (comme un cor sous le chant) ou au-dessus (un descant).");
     ajouterRole ("contre_contraire", "Contraire", "Poids du mouvement contraire face à la mélodie. Double-clic : 60 %.");
+    ajouterRole ("phrase_plan", "Phrase", "0.21 : la mesure 1 posée sur la grille. AAAB : trois fois, puis une variation écrite sur l'accord de la mesure 4 (une autre variation sur un autre accord). AAAB AAAC : la mesure 8 varie autrement. Aucune : la mesure se répète.");
+    ajouterRole ("liaisons", "Liaisons", "La part des barres où la dernière note, tenue, passe sur l'accord suivant (seulement si elle y est juste). Double-clic : 30 %.");
     ajouterRole ("acid_silences", "Silences", "Les trous de la ligne : 0 elle roule, 50 % elle respire comme le corpus, 100 % pleine de silences. Double-clic : 50 %.");
     ajouterRole ("acid_slides", "Slides", "Notes liées à la suivante (portamento du synthé en legato). 50 % : comme le corpus. Double-clic : 50 %.");
     ajouterRole ("acid_accents", "Accents", "Notes accentuées (vélocité haute, CC timbre à 110). 50 % : comme le corpus. Double-clic : 50 %.");
@@ -1822,12 +1897,12 @@ void PluginEditor::majRole()
         return;
     roleCellules = r;
     static const std::vector<std::vector<const char*>> parRole {
-        { "subdivision", "glide" },                                                         // sub
-        { "subdivision", "approche", "glide" },                                             // basse
+        { "subdivision", "glide", "phrase_plan", "liaisons" },                                // sub
+        { "subdivision", "approche", "glide", "phrase_plan", "liaisons" },                    // basse
         { "nappe_voix", "nappe_ouverture", "nappe_place" },                                         // drone
-        { "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place", "nappe_evite" },                          // pad
-        { "acc_sons", "acc_basse" },                                                                // accords
-        { "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage" },                            // arpege
+        { "nappe_voix", "nappe_ouverture", "nappe_rejeu", "nappe_place", "nappe_evite", "phrase_plan" }, // pad
+        { "acc_sons", "acc_basse", "phrase_plan" },                                                 // accords
+        { "arp_vitesse", "arp_octaves", "arp_gate", "arp_redemarrage", "phrase_plan", "liaisons" }, // arpege
         { "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "mel_passage", "mel_liees", "glide" }, // lead
         { "contre_place", "contre_contraire", "mel_forme", "mel_phrase", "mel_ambitus", "mel_ornements", "glide" }, // contrechant
         { "acid_silences", "acid_slides", "acid_accents", "acid_longueur", "cc_a" },                // acid
@@ -2130,6 +2205,7 @@ void PluginEditor::majPages()
         lignes[(size_t) c]->setVisible (affichee (3) && c < processor.courbesVisibles.load());
     plusCourbe.setVisible (affichee (3));
     muterCourbes.setVisible (affichee (3));
+    muterPhrase.setVisible (affichee (3));
     for (auto& cp : cellulesPhrase)
         cp->setVisible (affichee (3));
     moinsCourbe.setVisible (affichee (3));
@@ -2171,7 +2247,7 @@ void PluginEditor::majLienBiocycles()
         resized();
     }
     boutonBiocycles.setAlpha (processor.garderCourbes.load() ? 0.6f : 1.0f);
-    const bool cachees = processor.courbesCoupees();
+    const bool cachees = false; // 0.22 : lie, l'onglet reste : ce sont les memes courbes que dans Biocycles
     if (cachees == courbesCachees)
         return;
     courbesCachees = cachees;
@@ -2182,6 +2258,15 @@ void PluginEditor::majLienBiocycles()
 
 void PluginEditor::timerCallback()
 {
+    if (const int r = processor.courbesReprises.load(); r != reprisesVues)
+    {
+        // 0.22 : les courbes viennent d'etre reprises du Biocycles de la piste
+        reprisesVues = r;
+        for (auto& l : lignes)
+            if (l != nullptr)
+                l->rafraichir();
+        majPages();
+    }
     {
         // 0.16 : l'animation des dessins d'onglets (le temps reste petit : pas d'angle enorme, voir PIEGES)
         const double t = std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.001, 3600.0);
@@ -2226,10 +2311,14 @@ void PluginEditor::timerCallback()
                                      : (v.relie ? fr ("Suit Cosmogony") : fr ("Seul (grille de secours)")))
                          + fr ("  ·  énergie ") + juce::String (v.palier + 1) + "/5";
     {
-        static const char* noms[] = { "", "ambient", "dub techno", "tech", "dubstep", "IDM", "folktronica" };
-        if (v.style > 0 && v.style < 7)
-            texte += fr ("  ·  style ") + noms[v.style];
+        if (v.style > 0 && v.style < gen::nbStyles)
+            texte += fr ("  ·  style ") + juce::String::fromUTF8 (gen::profilStyle ((gen::Style) v.style).nom).toLowerCase();
     }
+    if (! v.autonome && processor.phraseMesuresJouee.load() > 0) // 0.22 : la phrase a sa propre longueur
+        texte += fr ("  ·  phrase ") + juce::String (processor.phraseMesuresJouee.load()) + fr (" mesures sur une grille de ")
+                 + juce::String (processor.grilleMesuresVue.load());
+    else if (! v.autonome && processor.apvts.getRawParameterValue ("phrase_mesures")->load() > 0.5f)
+        texte += fr ("  ·  phrase trop longue sur cette grille (plus de 32 mesures avant de retomber ensemble) : elle suit la grille");
     if (v.arcMesures > 0.0f)
         texte += fr ("  ·  arc ") + juce::String (juce::roundToInt (v.arcPhase * 100.0f)) + " % de " + juce::String (juce::roundToInt (v.arcMesures)) + " mesures";
     if (v.message.isNotEmpty())
@@ -2521,7 +2610,13 @@ void PluginEditor::resized()
         b.removeFromLeft (m::gap);
         for (auto& o : octaveB)
         {
-            o.setBounds (b.removeFromLeft (juce::jmin (54, b.getWidth())));
+            o.setBounds (b.removeFromLeft (juce::jmin (46, b.getWidth())));
+            b.removeFromLeft (3);
+        }
+        b.removeFromLeft (m::gap - 3);
+        for (auto& o : mesuresB)
+        {
+            o.setBounds (b.removeFromLeft (juce::jmin (46, b.getWidth())));
             b.removeFromLeft (3);
         }
         b.removeFromLeft (m::gap - 3);
@@ -2577,7 +2672,7 @@ std::vector<juce::Component*> PluginEditor::composantsPage (int p)
     }
     else if (p == 3)
     {
-        v = { &muterCourbes, &plusCourbe, &moinsCourbe };
+        v = { &muterCourbes, &muterPhrase, &plusCourbe, &moinsCourbe };
         for (auto& c : cellulesPhrase)
             v.push_back (c.get());
         for (auto& l : lignes)
@@ -2605,7 +2700,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
         if (etroit)
         {
             // 0.16 : a droite, le titre sur sa ligne, les trois reglages de la phrase sur deux lignes
-            z.removeFromTop (30);
+            muterPhrase.setBounds (z.removeFromTop (30).removeFromRight (26).withSizeKeepingCentre (26, 22));
             const int wc = (z.getWidth() - m::gap) / 2;
             for (size_t k = 0; k < cellulesPhrase.size(); ++k)
                 cellulesPhrase[k]->setBounds (z.getX() + (int) (k % 2) * (wc + m::gap), z.getY() + (int) (k / 2) * (Cellule::hauteur + 4), wc, Cellule::hauteur);
@@ -2620,6 +2715,7 @@ void PluginEditor::placerPage (int pageIci, juce::Rectangle<int> bas)
                 cp->setBounds (lp.removeFromLeft (150));
                 lp.removeFromLeft (m::gap);
             }
+            muterPhrase.setBounds (lp.removeFromLeft (26).withSizeKeepingCentre (26, 22));
             z.removeFromTop (10);
         }
         auto boutons = z.removeFromBottom (m::row);

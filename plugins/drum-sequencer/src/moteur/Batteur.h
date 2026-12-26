@@ -41,6 +41,21 @@ inline Voix voixDu (const Kit& kit) noexcept
         for (int v = 8; v < nbPistes && V.nToms < 6; ++v)
             if (sonEst (kit, v, t))
                 V.toms[V.nToms++] = v;
+    // 0.35 : sans crash, la ride porte les coups de cymbale du fill
+    if (V.crash < 0)
+        for (int v = 4; v < nbPistes; ++v)
+            if (sonEst (kit, v, "ride"))
+            {
+                V.crash = v;
+                break;
+            }
+    // 0.35 : sans tom ni conga, le fill descend sur les peaux du kit (ka aigu, log, doum grave), comme un percussionniste
+    static constexpr const char* ordrePeaux[] = { "ka", "log", "doum" };
+    if (V.nToms == 0)
+        for (const char* t : ordrePeaux)
+            for (int v = 8; v < nbPistes && V.nToms < 6; ++v)
+                if (sonEst (kit, v, t))
+                    V.toms[V.nToms++] = v;
     for (int v = 8; v < nbPistes; ++v)
     {
         if (sonEst (kit, v, "clap"))
@@ -64,7 +79,7 @@ inline Voix voixDesRoles (const Reglages& r, const Kit& kit) noexcept
 {
     Voix V = voixDu (kit);
     roles::Role ro[maxPistes];
-    roles::resoudre (styleDuRang (r.style), kit.son, r.role, ro);
+    rolesDuKit (styleDuRang (r.style), kit, r.role, ro);
     for (int v = 0; v < nbPistes; ++v)
         if (ro[v] == roles::backbeat && sonEst (kit, v, "snare") && v != 3)
         {
@@ -285,7 +300,7 @@ inline int jouer (const Reglages& r, const Kit& kit, int64_t sd, int v, int s, i
         out = mk (c.vel * 0.9);
     else if (v == 3 && c.ghost)
         out = mk (c.vel);
-    else if (v == 6 && c.cymbale)
+    else if (v == (V.crash >= 0 ? V.crash : 6) && c.cymbale) // 0.35 : la vraie crash du kit, sinon l'open hat
         out = mk (100);
     return 1;
 }

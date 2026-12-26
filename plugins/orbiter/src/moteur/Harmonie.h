@@ -287,4 +287,46 @@ inline const char* nomTonique (int classe) noexcept
     static const char* noms[12] = { "do", "reb", "re", "mib", "mi", "fa", "fa#", "sol", "lab", "la", "sib", "si" };
     return noms[((classe % 12) + 12) % 12];
 }
+/** 0.22 (Mes- / Mes+ en « Suit Cosmogony ») : une phrase de `mesures` mesures sur une grille d'une autre longueur.
+    `compo` = la grille repetee puis coupee a la phrase (pour ecrire l'idee) ; `jeu` = la grille repetee sur le plus
+    petit commun multiple des deux longueurs (la table jouee : la phrase y revient sur d'autres accords, et la grille
+    reste calee sur celle de Cosmogony). false : rien a faire, ou trop long (plus de 32 mesures ou de cases). */
+inline bool etendrePhrase (const Harmonie& g, int mesures, Harmonie& compo, Harmonie& jeu) noexcept
+{
+    const int G = std::max (1, (int) std::lround (g.cycle / 4.0));
+    if (mesures <= 0 || mesures == G || g.nbCases <= 0 || std::abs (g.cycle - 4.0 * G) > 1.0e-6)
+        return false;
+    int a = G, bb = mesures;
+    while (bb != 0) { const int r = a % bb; a = bb; bb = r; }
+    const int T = G / a * mesures;
+    if (T > 32)
+        return false;
+    const auto repeter = [&g, G] (Harmonie& out, int barres) {
+        out = g;
+        out.cycle = 4.0 * barres;
+        int n = 0;
+        for (int rep = 0; rep * G < barres; ++rep)
+            for (int i = 0; i < g.nbCases; ++i)
+            {
+                const double debut = 4.0 * G * rep + g.cases[(size_t) i].debut;
+                if (debut >= out.cycle - 1.0e-9)
+                    break;
+                if (n >= (int) out.cases.size())
+                    return false;
+                out.cases[(size_t) n] = g.cases[(size_t) i];
+                out.cases[(size_t) n].debut = debut;
+                out.cases[(size_t) n].duree = std::min (g.cases[(size_t) i].duree, out.cycle - debut);
+                ++n;
+            }
+        out.nbCases = n;
+        return true;
+    };
+    Harmonie c, j;
+    if (! repeter (c, mesures) || ! repeter (j, T))
+        return false;
+    compo = c;
+    jeu = j;
+    return true;
+}
+
 } // namespace gen

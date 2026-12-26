@@ -167,6 +167,12 @@ void Moteur::couperElans() noexcept
             e.elan.couper();
 }
 
+void Moteur::couperElan (int i) noexcept
+{
+    if (auto& e = etats[(size_t) i]; e.annonce && e.elan.enCours())
+        e.elan.couper();
+}
+
 void Moteur::elan (int i, int echantillons, float force, bool frapper, bool annonce, uint32_t graine) noexcept
 {
     if (i < 0 || i >= nbPistes || ! elanPret (i))

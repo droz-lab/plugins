@@ -140,7 +140,7 @@ jeu, moteur et style, réglages du rôle, rangée Varier (dés), gestes avec Qua
   en donne 12 de plus. Mes phrases : les phrases de la bibliothèque commune (Motifs › Phrase, « À trier » compris).
   Clic = poser la carte (jeu, graine, mutation ; l'idée d'avant part dans « Avant »), double-clic = poser et fermer,
   clic en dehors ou Échap = fermer. Garder range la phrase qui joue dans la bibliothèque (étiquette « gardé »).
-  Changer de rôle ferme la fenêtre.
+  Changer de rôle ferme la fenêtre (0.20 : la fenêtre suit le rôle, voir plus bas).
 - `force_globale` (25-200 %, 100) : bouton VÉLOCITÉ de la barre d'édition de la grille (nommé « Vélocité » depuis 0.16). Glisser à droite ou en haut = plus fort
   (Maj = fin), molette = 5 %, double-clic = 100 %. Toutes les notes sortent à force × réglage (1 à 127), la grille
   affiche la force qui sort.
@@ -199,7 +199,7 @@ Page Jeu :
 | `role` | Rôle | Sub, Basse, Drone, Pad, Accords, Arpège, Lead, Contrechant, Acid, Percs synthé, Ear candy FX, Transitions | Basse | toute la partie change de fonction et de registre |
 | `jeu` | Jeu | selon le rôle : jeux de basse, motifs d'accords, ouvertures de nappe, 10 ordres d'arpège... | 4 | le dessin principal de la partie |
 | `moteur` | Moteur | Compost, Markov (Markov : rôles à une voix) | Compost | une autre façon d'écrire l'idée |
-| `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica | Suit Cosmogony | la couleur : ambient aéré et doux, tech qui tient le pouls, dubstep qui laisse de l'air, IDM plus vivant ; Suit Cosmogony prend le style du live |
+| `style` | Style | Suit Cosmogony, Ambient, Dub techno, Tech, Dubstep, IDM, Folktronica, puis (0.19) Trip-hop, Deep dubstep, Électro, Downtempo, Organic house, Psytrance, Drum & bass / halftime, Acid house, Lo-fi hip-hop, Afro house, UK bass, Riddim, Glitch hop, Future garage | Suit Cosmogony | la couleur : harmonie, densité, vélocité, Vie et swing (carte de chaque style dans `src/moteur/Styles.h`) ; Suit Cosmogony prend le style du live |
 | `vie` | Vie | 0 à 100 % | 40 | 0 : l'idée seule à chaque tour ; haut : elle varie (voisines, silences, octaves, fantômes) |
 | `octave` | Registre | -3 à +3 | 0 | la partie monte ou descend d'une octave par cran |
 | `energie_source` | Énergie | Bus, Générale, Fixe | Bus | d'où vient l'énergie (5 paliers : densité, vélocité, octave de l'arpège) |
@@ -304,7 +304,7 @@ d'eau, ornements en cyan), pads XY Énergie / Vie et Registre / Clave, grille de
 Mémoires (règle commune, `GrilleMemoires`) : case vide, clic = ranger ; case pleine, clic = rappeler à la quantif (elle
 clignote en attendant) ; Maj + clic = écraser ; Alt + clic = vider ; clic droit = menu.
 
-Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`). Depuis la 0.23, elle passe aussi d'une idée à l'autre du jeu choisi.
 
 0.18 (retours de Zomban, 25/12) :
 - Courbes : bouton « Muter les courbes » (`courbes_muettes`, défaut non) : coupe d'un coup toutes les courbes CC, la courbe
@@ -314,6 +314,70 @@ Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogon
   Une seule annulation (Ctrl+Z) par geste.
 - La source de la grille d'accords (`grille_source` : Suit Cosmogony / Autonome) quitte la barre de la grille, et la
   quantification (`quantif`, « Quand ça change ») la ligne du haut : les deux vont dans les réglages généraux (engrenage).
+
+0.19 (Zomban, 25/12 : « plus de styles, aux générateurs et aux presets ») : 14 styles de plus, 20 en tout.
+- Chaque style a sa carte (`src/moteur/Styles.h`) : profil harmonique de Compost, densité au plus (tous rôles, et
+  mélodie : lead, arpège, accords), densité au moins du pouls (basse, arpège), vélocité, Vie, swing (doubles-croches de
+  contretemps en retard, jusqu'au triolet) et sous-division de la basse quand son réglage est « selon le jeu »
+  (psytrance : doubles croches qui roulent).
+- Trip-hop et lo-fi hip-hop : lents, jazz, beaucoup de swing, peu de notes au lead. Deep dubstep : couleur reggae, peu
+  dense, swing léger. Électro, acid house, afro house : le pouls tient. Downtempo, organic house, future garage :
+  chauds, swing moyen. Drum & bass / halftime, UK bass, glitch hop : vivants. Riddim : lead très sobre, peu de Vie.
+- Les 6 styles d'avant gardent exactement leur comportement. Les styles du live (DS, publiés par Cosmogony) se
+  traduisent vers les nouveaux : Lo-fi, Boom bap, Hip-hop → Lo-fi hip-hop ; Downtempo ; Organic → Organic house ;
+  UK garage → Future garage ; UK bass et Mid-tempo → UK bass ; Psytrance ; Riddim ; Halftime, Drum & bass, Liquid,
+  Jungle → Drum & bass / halftime ; Afro house et Amapiano → Afro house.
+
+0.20 (Zomban, 25/12 : « bibliothèque de presets comme dans DS », réponses au doc de proposition ; « muter chaque courbe facilement ») :
+- La fenêtre « Choisir une idée » devient la **Bibliothèque** (même bouton, même place). Filtres : Rôle (s'ouvre sur
+  celui de la piste), Style (tous ou un des 20), Intensité (toutes ou 1 à 5), Jeu (Idées Droz) ou Chercher (Mes phrases).
+- Idées Droz = les presets d'usine : chaque carte porte un rôle, un jeu, un style et une intensité (tirés de son numéro
+  quand le filtre est « tous » : toujours les mêmes cartes). L'aperçu montre l'idée jouée à son intensité et dans son
+  style. Cinq points sous la carte = l'intensité. Rien n'est stocké : les cartes sont recalculées (rôle × 20 styles × 5
+  intensités × jeux × pages).
+- Poser une carte : son jeu, sa graine, son style, l'énergie fixe de son intensité (10, 30, 50, 70, 90 %) et, si c'est
+  la carte d'un autre rôle, ce rôle. `energie_source` ne change pas : en Bus ou Générale, l'intensité ne joue qu'en Fixe.
+- Pré-écoute (case gardée dans le projet, décochée par défaut) : cochée, un clic pose la carte et la fait jouer ;
+  décochée, un clic choisit seulement la carte, double-clic, Entrée ou « Poser » la pose. Jamais au survol.
+- Mes phrases : les filtres lisent les étiquettes communes (role:, style:, energie:). Garder ajoute rôle, style,
+  intensité (si l'énergie est fixe) et jeu.
+- Le rôle de la piste change ailleurs (tuiles, Cosmogony) : la fenêtre suit au lieu de se fermer.
+- Courbes : bouton M en tête de chaque ligne (`c1_muette` … `c8_muette`) et à côté de la courbe de phrase
+  (`phrase_muette`) : coupe cette courbe seule. « Muter les courbes » coupe toujours tout.
+- Courbes : champ « vers… » sur chaque ligne : le nom du paramètre que ce CC pilote, tapé à la main (le plugin ne voit
+  pas le mapping de l'hôte), gardé dans le projet (propriété `cN_nom`). Même champ dans le DS.
+- Bibliothèque : « Tous les rôles » en tête du menu Rôle (Mes phrases sans étiquette de rôle redeviennent visibles).
+- Styles du DS 0.34 traduits : Deep dubstep, Trip-hop, Électro, IDM / Glitch (→ IDM).
+
+0.21 (Zomban, 25/12 23h : « des motifs pensés sur plusieurs mesures, variation en 4 et 8 selon l'accord, notes tenues
+qui passent la barre ; le jeu d'accords de Compost qui frappe une fois sans tenir ; ajouter / supprimer des mesures ») :
+- `phrase_plan` (Phrase : Aucune, AAAB, AAAB AAAC, ABAC ; défaut AAAB) pour sub, basse, pad, accords, arpège : la
+  mesure 1 est la cellule, les mesures A la reprennent sur leur accord, B et C la varient (relance vers l'accord suivant,
+  dépouillée, contour, élan ; pour pad et accords : renversement, une frappe, poussée, respiration). La variation
+  dépend de l'accord de la mesure ; C ne reprend jamais la façon de B. La phrase tient dans la grille (cycle).
+- `liaisons` (Liaisons, 0-100 %, défaut 30 %) pour sub, basse, arpège : une note tenue jusqu'à la barre et qui appartient
+  à l'accord suivant passe la barre (la note du premier temps disparaît).
+- Accords : jeu « Frappé » (une frappe de l'accord en début de mesure, courte, pas tenue), rangé après Plaqué.
+- Octave par accord (Cosmogony 0.12, `Accord::octave` -2..+2) : la partie sous cet accord monte ou descend d'autant
+  d'octaves, par rapport à sa place habituelle.
+- Barre d'édition : Mes− / Mes+ ajoutent ou retirent une mesure à la grille autonome (`grille_mesures`, 1 à 16) ;
+  en « Suit Cosmogony », voir 0.22 (la longueur de la phrase).
+
+0.22 (Zomban 25/12 : « les courbes d'Orbiter se sync avec celles de Biocycles si Biocycles est présent, le second
+ouvert ouvre les courbes déjà chargées dans le précédent » ; « ajouter et supprimer des mesures directement ») :
+- Courbes partagées avec le Biocycles de la piste (`droz/courbes_partagees.h`) : mêmes courbes des deux côtés (nombre,
+  CC, famille et forme, points dessinés ou évolués, longueur, plage base/dose ↔ minimum/maximum, M, nom « vers… »). Le
+  second ouvert reprend celles du premier, puis un changement d'un côté passe de l'autre. Lié, l'onglet Courbes reste
+  visible ; c'est Biocycles qui envoie les CC (« Garder les courbes d'Orbiter » les rallume aussi dans Orbiter).
+  Une courbe reprise qui n'est pas la forme de sa famille est jouée et dessinée telle quelle (pas gardée dans le projet :
+  au rechargement, Biocycles la redonne : ouverts à moins de 5 s d'écart, c'est Biocycles qui publie le premier).
+  Biocycles retiré : la publication est effacée, le prochain lien repart de « le premier ouvert gagne ».
+- Mes− / Mes+ en « Suit Cosmogony » : `phrase_mesures` (0 = la longueur de la grille, 1 à 16) donne à la phrase sa propre
+  longueur sans toucher la grille de Cosmogony. La phrase est écrite sur sa longueur et jouée sur le plus petit commun
+  multiple des deux (une phrase de 5 sur une grille de 4 revient sur d'autres accords, tout retombe ensemble après 20
+  mesures). Au-delà de 32 mesures (ou 32 cases), elle suit la grille et le pied de la fenêtre le dit. En grille
+  autonome, Mes− / Mes+ changent la grille (0.21).
+- `courbes_visibles` peut descendre à 1 (Biocycles peut n'avoir qu'une ou deux courbes).
 
 ## Cas limites
 
@@ -356,6 +420,9 @@ Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogon
 - Hébergement d'un synthé dans le plugin (façon Biocycles) : plus tard si besoin.
 
 ## Questions ouvertes
+
+- SUPPOSE (0.21, sans réponse au doc https://claude.ai/artifact/4jroCqDc1qqxiuWjZ2TBA1) : phrase de 4 mesures AAAB par défaut ;
+  courbes partagées avec Biocycles : le premier ouvert gagne (fait en 0.22).
 
 - DÉCIDÉ (Zomban 20/12, carte) : les 4 nouveaux rôles livrés ensemble (acid, percs synthé, ear candy FX, transitions).
 - SUPPOSE : les CC par attaque sont 70 (timbre) et 72 (longueur, release time GM) par défaut ; 0 les coupe.

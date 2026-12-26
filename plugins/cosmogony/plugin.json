@@ -3,11 +3,12 @@
   "cible": "DrozCosmogony",
   "code": "Dro6",
   "type": "instrument",
-  "version": "0.11.0",
+  "version": "0.13.0",
   "auteur": "zomban",
   "description": "Chef du live : tient la tonalite, les grilles, les parties, l'energie, les drops et les snapshots, et les transmet a tous les plugins Droz par Boson (OSC).",
   "famille": "générateur MIDI",
   "collections": [
     "JAM"
-  ]
+  ],
+  "chantier": true
 }

@@ -219,7 +219,8 @@ struct Editions
     uint8_t claveDose = 0;             // influence des roles : 0 = 50 %, sinon (valeur - 1) % de 0 a 100
     uint8_t claveExtPas = 0;           // clave imposee par Cosmogony (0 = aucune) : pas par mesure
     uint8_t claveExt[8] {};            // ses accents, 2 mesures x 32 bits, petit-boutiste
-    uint8_t reserve[maxPistes * 4 - 9 - 14 - 35] {};
+    uint8_t decalageLibre[maxPistes - nbPistes] {}; // 0.29 : graine propre des pistes 13 a 16 (le de de la piste)
+    uint8_t reserve[maxPistes * 4 - 9 - 14 - 35 - (maxPistes - nbPistes)] {};
     Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
 };
 
@@ -303,6 +304,9 @@ struct Reglages
     uint8_t role[maxPistes] {};  // roles choisis a la main (0 = celui du style)
     uint32_t claveExt[2] {};     // clave imposee par Cosmogony, deja ramenee a la mesure (0 = aucune)
     bool fillsPrototype = false; // 0.13 : vrai = les listes de fills du prototype (sans "batteur"), pour les tests d'empreintes
+    // 0.29 (Zomban, 25/12) : son choisi pour chaque piste (metiers::Son, droz/kit.h), -1 = celui du style.
+    // Le moteur ecrit alors la partie du metier de ce son (moteur/Metiers.h), quelle que soit la place.
+    int8_t son[maxPistes] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 };
 
 /** Mes regles (G7 du prototype) : pour tous les styles, sur les notes generees. Ce qui est dessine n'est jamais touche. */

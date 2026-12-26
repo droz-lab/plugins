@@ -30,8 +30,11 @@ constexpr int busDefaut (Role r) noexcept
 enum class Moteur : int { compost = 0, markov };
 
 /** Styles de depart (ordre du parametre `style`, 0 = suit Cosmogony). */
-enum class Style : int { suit = 0, ambient, dubTechno, tech, dubstep, idm, folktronica };
-constexpr int nbStyles = 7;
+enum class Style : int { suit = 0, ambient, dubTechno, tech, dubstep, idm, folktronica,
+                         // 0.19 (a la fin : l'ordre du parametre « style » ne change pas)
+                         tripHop, deepDubstep, electro, downtempo, organicHouse, psytrance, drumBass, acidHouse,
+                         lofi, afroHouse, ukBass, riddim, glitchHop, futureGarage };
+constexpr int nbStyles = 21;
 
 /** Une note brute (hauteur MIDI absolue), en noires depuis le debut du cycle. hauteur -1 : pas de note, seulement les
     CC (une rafale). ccA, ccB : valeur (0-127) envoyee avec l'attaque sur les CC `cc_a` et `cc_b`, -1 aucune. fixe : la
@@ -59,6 +62,7 @@ struct NoteFonction
     int8_t ccA = -1, ccB = -1;     // CC avec l'attaque (voir Note)
     uint8_t fixe = 0;              // hauteur absolue (hauteurOrigine), -1 = CC seuls
     uint16_t groupe = 0;           // objet d'ear candy (0 = aucun)
+    uint8_t liee = 0;              // 0.21 : liee par-dessus la barre (pas coupee a la fin de sa case)
 };
 
 constexpr int maxNotes = 2048;
@@ -105,6 +109,9 @@ struct ReglagesRole
     float rarete = 0.6f;       // 0 un objet par mesure, 1 un toutes les 16 mesures
     // Transitions (0.5)
     bool transFins = true;     // un petit passage en fin de grille (coup inverse, bruit montant)
+    // Phrase (0.21) : sub, basse, pad, accords, arpege
+    int planPhrase = 1;        // 0 aucun (la cellule se repete), 1 AAAB, 2 AAAB AAAC, 3 ABAC
+    float liaisons = 0.3f;     // part des barres ou la note tenue passe sur l'accord suivant
 };
 
 /** Le detail de Vie : une dose par sorte de variation (0 a 1), multipliee par le potard Vie. */

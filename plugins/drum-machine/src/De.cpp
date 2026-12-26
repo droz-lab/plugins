@@ -57,9 +57,11 @@ std::vector<int> varier (Modele& k, std::array<Macros, nbPistes>& macros, std::v
         }
         // Les macros : la plupart bougent, une au moins. Apres un changement de son, a peine.
         const float ampleur = change ? 0.08f + 0.1f * ecart : 0.06f + 0.5f * ecart;
-        const int surtout = hasard.nextInt (nbMacros);
+        const int surtout = hasard.nextInt (nbBase);
         for (int j = 0; j < nbMacros; ++j)
         {
+            if (j >= nbBase && std::abs (m[(size_t) j] - neutreMacro (j)) < 0.004f)
+                continue; // un effet qui ne sert pas : le de ne l'allume pas
             const float tire = hasard.nextFloat(), pas = hasard.nextFloat() - hasard.nextFloat();
             if (j == surtout)
                 m[(size_t) j] += ampleur * (pas < 0.0f ? pas - 0.3f : pas + 0.3f);

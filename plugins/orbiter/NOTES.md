@@ -9,6 +9,7 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## Etat
 
+- 26/12, 0.23.0 (Zomban) : tablette, notes propres 102 / 103 = idée précédente / suivante du jeu (96 premières cartes), étiquette 1 = son numéro.
 - 25/12, 0.17.0 (Zomban) : pilotable depuis TouchOSC par Cosmogony 0.11 (`droz/telecommande.h`). Étiquette 0 = nom du jeu ; notes propres 100 / 101 = jeu précédent / suivant. `instance` se tire avant `telecommander`.
 - 24/12, 0.13.0 (retours de l'agent qui a joué le live, « reprend toutes les propositions » de Zomban) :
   - Ear candy : `placesPrises` ; à partir de 12 doubles croches occupées sur 16, seuls le kick et la snare gardent leur place.
@@ -228,3 +229,39 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   grilleSource dans la page Sortie (« Réglages généraux »). La quantif quitte aussi la ligne du haut pour les réglages
   généraux (Zomban 25/12 18h41 : « suit cosmogony dans les réglages généraux »). Bibliothèque façon DS : proposition à part (gros chantier, coordination fil DS).
 - Relu par un second agent (25/12) : flèches gardées même pendant une recomposition, accord au bord du clavier non tassé (rien ne bouge). Reste à vérifier à l'usage : la sélection retrouvée par (début, hauteur) après imposerNotes.
+- 0.19.0 (Zomban 25/12 19h12 : styles choisis) : enum Style étendu à la fin (21 valeurs, « Suit Cosmogony » compris),
+  table ProfilStyle (Styles.h) qui remplace le switch de l'Interprète et profilDe ; retardSwing (doubles-croches de
+  contretemps) ; subdivisionBasse appliquée APRÈS `d.reglages = rg` (sinon écrasée). styleDuLive mis à jour.
+  Rendus : /mnt/project-files/orbiter/0.19/ (basse jeu Croches par style). À faire : presets d'usine (0.20) sur ces
+  20 styles ; « Trip-hop », « Deep dubstep », « Électro » à ajouter à la traduction quand le DS les aura.
+- Relu par un second agent (25/12) : rien de bloquant. À savoir : l'automation DAW du paramètre « style » (valeur 0-1) se décale avec les 21 choix (projets de test seulement).
+- 0.20.0 (bibliothèque façon DS, 25/12) : demanderCartes(jeu, page, role, style, intensite), Carte porte role/style/intensite,
+  choisirCarte(Carte) règle role (si autre), style, energie_fixe ; apercuCarte = interpreter() à l'intensité (vie 0).
+  Vignette limitée à 48 notes : le test d'intensité utilise downtempo (psytrance remplit les 48 aux deux intensités).
+  Cartes d'un autre rôle : ReglagesRole par défaut (ceux de la piste sont ceux de son rôle). biblioPreecoute dans l'état.
+  styleDuLive : 43 rangs (DS 0.34) ; StylesDS.h de Cosmogony pas touché (fil Cosmogony). Params c1..c8_muette et
+  phrase_muette ajoutés en fin de liste. SUPPOSÉ : l'intensité règle energie_fixe sans forcer la source en Fixe (le live suit le bus).
+- Relu par un second agent (25/12) : corrigés = « Tous les rôles » (Mes phrases filtrait tout sans étiquette), graine posée avant les réglages dans choisirCarte, code mort de garder, largeur des filtres, voile « muette » par-dessus les contrôles. Laissés : Entrée sans effet quand Chercher a le focus ; cartes d'un autre rôle aux réglages par défaut jusqu'à la demande suivante ; poser une carte remplace « Suit Cosmogony » par le style de la carte (voulu).
+- 0.21.0 (phrases, 25-26/12) : src/moteur/Phrase.h (appliquerPhrase après enFonctions dans Compositeur.cpp, gardé dans
+  Orbiter et pas dans libs/ pour éviter une PR commune dépendante ; à sortir quand le DS en aura besoin). Frappé = jeu 13
+  des accords (motif plaqué, fin ≤ début + 0,5). Interprete.h ajoute 12 × Accord::octave (lu en plus de l'octave la
+  plus proche, donc relatif à la place habituelle, pas la convention « 0 = au-dessus de la tonique » de Cosmogony).
+  Mes−/Mes+ = grille_mesures ± 1. Tests de force et d'interactions : phrase_plan et liaisons à 0 (les variations
+  changent d'une instance à l'autre quand l'harmonie diffère, ce qui rendait la comparaison instable).
+  À faire : courbes partagées avec Biocycles (zone Boson commune + Biocycles).
+
+- Relu par un second agent (26/12) : corrigés = copies de la cellule coupées à leur barre (pad tenu recollé sur le même
+  accord), notes liées marquées `liee` pour que l'interprète ne les coupe pas à la case (trou au premier temps en basse
+  et arpège), C compare à la façon vraiment jouée par B, Frappé n'a jamais la variation « frappe tenue ». Laissé : un
+  projet d'avant la 0.21 passe en AAAB à l'ouverture (Zomban : compatibilité pas requise, projets de test).
+- 0.22.0 (26/12) : courbes partagées (PR commune courbes_partagees.h ; Biocycles 0.17.0 fait l'autre côté). Minuteur du
+  processeur (5 Hz) : synchroniserCourbes quand biocyclesLie. Points repris sous `verrouReprises` (SpinLock), le fil audio
+  les prend par try-lock quand `versionRecue` change ; courbeAffichee() pour l'interface. Le canal MIDI n'est pas
+  partagé. phrase_mesures : gen::etendrePhrase (Harmonie.h) donne `harmonieCompo` (composer, aperçus, nombre de mesures
+  du plan) et `harmonie` (interpréter, table, vue) ; cycleLien garde la grille (Biocycles). L'idée se répète dans la
+  table par la boucle de l'Interprète (base += idee.cycle), réalisée sur les accords de chaque passage.
+- Relu par un second agent (26/12) : corrigés = publication effacée quand Biocycles part (sinon un nouveau Biocycles
+  reprenait un jeu périmé), projet rechargé (ouverts à moins de 5 s : Biocycles publie, ses courbes dessinées sont
+  gardées), courbes cachées non écrasées, décision sur l'auteur rendu sous verrou, case réservée avant remise à zéro,
+  horloge repassée à 0, courbe dessinée qui reste « dessinée » (membre -1). Laissé : une plage inversée de Biocycles
+  (minimum > maximum) revient à l'endroit après un passage par Orbiter.

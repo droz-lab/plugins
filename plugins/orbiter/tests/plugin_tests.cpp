@@ -1,4 +1,5 @@
 // Tests du plugin entier : les 8 roles ecrivent une partie, rendu deterministe, etat garde et relu.
+#include "../src/moteur/Styles.h"
 #include "PluginProcessor.h"
 #include <droz/boson.h>
 #include "Base.h"
@@ -79,6 +80,54 @@ int main()
         }
         verifier (muets == 0, "sub : jamais muet tout un tour (60 graines)");
     }
+    // 0.19 : les 20 styles ecrivent pour les roles principaux ; swing et basse roulante du style
+    {
+        int vides = 0;
+        bool horsCycle = false;
+        for (int st = 1; st < gen::nbStyles; ++st)
+            for (int r : { 0, 1, 3, 4, 5, 6 })
+            {
+                auto a = std::make_unique<PluginProcessor>();
+                a->prepareToPlay (48000.0, 256);
+                regler (*a, "role", (float) r);
+                regler (*a, "style", (float) st);
+                a->composerMaintenant();
+                auto va = std::make_unique<PluginProcessor::Vue>();
+                a->lireVue (*va);
+                vides += va->table.nb == 0 ? 1 : 0;
+                for (int k = 0; k < va->table.nb; ++k)
+                {
+                    const auto& n = va->table.notes[(size_t) k];
+                    horsCycle = horsCycle || ! std::isfinite (n.debut) || n.debut < 0.0 || n.fin > va->table.cycle + 1.0e-6 || n.fin <= n.debut;
+                }
+                a->releaseResources();
+            }
+        std::printf ("     styles : %d parties vides sur %d\n", vides, (gen::nbStyles - 1) * 6);
+        verifier (vides == 0, "0.19 : chaque style ecrit une partie pour sub, basse, pad, accords, arpege, lead");
+        verifier (! horsCycle, "0.19 : notes dans le cycle, finies, de duree positive, pour tous les styles");
+        verifier (gen::retardSwing (0.6, 0.25) > 0.04 && gen::retardSwing (0.6, 0.5) == 0.0 && gen::retardSwing (0.0, 0.25) == 0.0,
+                  "0.19 : le swing ne retarde que les doubles-croches de contretemps");
+        // Lo-fi hip-hop : des notes jouees en retard sur la grille des doubles-croches (swing)
+        auto a = std::make_unique<PluginProcessor>();
+        a->prepareToPlay (48000.0, 256);
+        regler (*a, "role", 1.0f); // basse en doubles croches
+        regler (*a, "style", (float) gen::Style::lofi);
+        regler (*a, "subdivision", 3.0f);
+        regler (*a, "energie_fixe", 100.0f);
+        a->composerMaintenant();
+        auto va = std::make_unique<PluginProcessor::Vue>();
+        a->lireVue (*va);
+        int decalees = 0;
+        for (int k = 0; k < va->table.nb; ++k)
+        {
+            const double q = std::fmod (va->table.notes[(size_t) k].debut, 0.25);
+            decalees += (q > 0.02 && q < 0.08) ? 1 : 0;
+        }
+        verifier (decalees > 0, "0.19 : lo-fi hip-hop, la basse en doubles croches balance (swing)");
+        a->releaseResources();
+        verifier (std::string (gen::profilStyle (gen::Style::folktronica).profil) == "style-folk" && gen::profilStyle (gen::Style::ambient).palierMax == 2,
+                  "0.19 : les 6 styles d'avant gardent leur carte");
+    }
     static const char* noms[] = { "sub", "basse", "drone", "pad", "accords", "arpege", "lead", "contrechant", "acid", "percs", "earcandy", "transitions" };
     static_assert (sizeof (noms) / sizeof (noms[0]) == gen::nbRoles);
 
@@ -139,6 +188,124 @@ int main()
         verifier (empreinte (va->table) == empreinte (vb->table), "etat : meme partie apres relecture");
         b.setStateInformation ("n'importe quoi", 14);
         verifier (true, "etat illisible : pas de plantage");
+    }
+
+    // 0.21 Phrase : AAAB (la mesure 4 varie, les mesures 2 et 3 reprennent la 1), Frappe, liaisons
+    {
+        const auto rythme = [] (const gen::Idee& idee, int m) {
+            std::vector<std::pair<int, int>> v;
+            for (const auto& n : idee.notes)
+                if (n.debut >= 4.0 * m - 1.0e-9 && n.debut < 4.0 * (m + 1) - 1.0e-9)
+                    v.push_back ({ (int) std::lround ((n.debut - 4.0 * m) * 4.0), (int) n.pas });
+            return v;
+        };
+        int variees = 0, reprises = 0, essais = 0;
+        for (int jeu : { 4, 1, 2, 6, 9 })
+            for (uint64_t gr = 1; gr <= 4; ++gr)
+            {
+                gen::Demande d;
+                d.role = gen::Role::basse;
+                d.jeu = jeu;
+                d.graine = gr;
+                d.harmonie = gen::harmonieLocale();
+                d.harmonie.cases[1].accord.degre = 1; // meme accord sur les mesures 1 et 2 : la reprise se compare
+                d.reglages.liaisons = 0.0f;
+                const auto idee = gen::composer (gen::base(), d);
+                if (! idee)
+                    continue;
+                ++essais;
+                std::vector<std::pair<int, int>> r0 = rythme (idee, 0), r1 = rythme (idee, 1), r3 = rythme (idee, 3);
+                reprises += r0 == r1 ? 1 : 0;
+                // la mesure 4 : autre rythme ou autres pas que la 1 (accord different : on compare le rythme et le contour)
+                std::vector<int> t0, t3;
+                for (auto& x : r0) t0.push_back (x.first);
+                for (auto& x : r3) t3.push_back (x.first);
+                const auto r2 = rythme (idee, 2);
+                variees += (t0 != t3 || r3.size() != r0.size() || r3 != r2) ? 1 : 0;
+            }
+        std::printf ("     phrase : %d reprises, %d variations sur %d\n", reprises, variees, essais);
+        verifier (essais >= 15 && reprises == essais, "phrase : les mesures 1 et 2 jouent la meme cellule (meme accord)");
+        verifier (variees >= essais * 3 / 4, "phrase : la mesure 4 varie");
+        // Aucune : comme avant (pas de reprise forcee)
+        gen::Demande d;
+        d.role = gen::Role::accords;
+        d.jeu = 13; // Frappe
+        d.harmonie = gen::harmonieLocale();
+        d.reglages.planPhrase = 0;
+        const auto fr = gen::composer (gen::base(), d);
+        bool courtes = ! fr.notes.empty();
+        for (const auto& n : fr.notes)
+            courtes = courtes && n.fin - n.debut <= 0.5 + 1.0e-6;
+        verifier (courtes, "accords Frappe : une frappe courte (une croche au plus)");
+        // liaisons a 100 % : moins d'attaques en debut de mesure qu'a 0 %
+        int attaques0 = 0, attaques1 = 0;
+        for (float li : { 0.0f, 1.0f })
+            for (uint64_t gr = 1; gr <= 6; ++gr)
+            {
+                gen::Demande e;
+                e.role = gen::Role::basse;
+                e.jeu = 0; // tenue : la note tient jusqu'a la barre
+                e.graine = gr;
+                e.harmonie = gen::harmonieLocale();
+                e.reglages.liaisons = li;
+                for (const auto& n : gen::composer (gen::base(), e).notes)
+                    if (n.debut > 0.5 && std::abs (std::fmod (n.debut, 4.0)) < 1.0e-6)
+                        (li > 0.5f ? attaques1 : attaques0) += 1;
+            }
+        std::printf ("     liaisons : %d attaques sur la barre a 0 %%, %d a 100 %%\n", attaques0, attaques1);
+        verifier (attaques1 < attaques0, "liaisons : des notes tenues passent la barre");
+    }
+
+    // 0.22 : Mes- / Mes+ en « Suit Cosmogony » : la phrase prend sa longueur, la grille ne bouge pas
+    {
+        const auto g = gen::harmonieLocale();
+        gen::Harmonie c, j;
+        verifier (gen::etendrePhrase (g, 3, c, j) && c.cycle == 12.0 && j.cycle == 48.0 && j.nbCases == 12
+                      && j.cases[3].accord.degre == g.cases[3].accord.degre && j.cases[4].accord.degre == g.cases[0].accord.degre,
+                  "phrase de 3 mesures sur une grille de 4 : ecrite sur 3, jouee sur 12 (la grille revient intacte)");
+        verifier (! gen::etendrePhrase (g, 4, c, j) && ! gen::etendrePhrase (g, 0, c, j), "phrase de la longueur de la grille : rien a faire");
+        auto tas = std::make_unique<PluginProcessor>();
+        auto& p = *tas;
+        p.prepareToPlay (48000.0, 256);
+        regler (p, "grille_source", 0.0f);
+        regler (p, "role", 1.0f);
+        regler (p, "phrase_mesures", 5.0f);
+        p.composerMaintenant();
+        auto v = std::make_unique<PluginProcessor::Vue>();
+        p.lireVue (*v);
+        verifier (p.phraseMesuresJouee.load() == 5 && std::abs (v->table.cycle - 80.0) < 1.0e-6 && v->table.nb > 0,
+                  "Suit Cosmogony + phrase de 5 mesures : table de 20 mesures, grille de 4 gardee");
+        regler (p, "grille_source", 1.0f); // Autonome : la phrase suit la grille d'Orbiter
+        p.composerMaintenant();
+        p.lireVue (*v);
+        verifier (p.phraseMesuresJouee.load() == 0 && std::abs (v->table.cycle - 16.0) < 1.0e-6, "grille autonome : la phrase suit la grille");
+    }
+
+    // 0.21 : l'octave d'un accord (Cosmogony 0.12) deplace la partie sous cet accord
+    {
+        gen::Demande d;
+        d.role = gen::Role::basse;
+        d.jeu = 0;
+        d.harmonie = gen::harmonieLocale();
+        const auto idee = gen::composer (gen::base(), d);
+        auto t0 = std::make_unique<gen::Table>(), t1 = std::make_unique<gen::Table>();
+        gen::Jeu j;
+        j.role = gen::Role::basse;
+        j.vie = 0.0f;
+        j.energie = 0.5f;
+        gen::interpreter (idee, d.harmonie, j, 0, *t0);
+        auto h = d.harmonie;
+        h.cases[1].accord.octave = -1;
+        gen::interpreter (idee, h, j, 0, *t1);
+        bool ok = t0->nb == t1->nb && t0->nb > 0;
+        for (int i = 0; ok && i < t0->nb; ++i)
+        {
+            const auto& a = t0->notes[(size_t) i];
+            const auto& b = t1->notes[(size_t) i];
+            const bool dansDeux = a.debut >= 4.0 - 1.0e-9 && a.debut < 8.0 - 1.0e-9;
+            ok = b.hauteur == a.hauteur - (dansDeux ? 12 : 0);
+        }
+        verifier (ok, "octave d'accord : la mesure 2 a l'octave -1 joue une octave plus bas, le reste ne bouge pas");
     }
 
     // Kick du Drum Sequencer (basse en croches, kick sur les 4 temps)
@@ -299,6 +466,55 @@ int main()
             c->suiveur.store (0xB10ull);
             c->vuSuiveurMs.store ((uint64_t) juce::Time::getMillisecondCounter() + 1);
             verifier (attendre (true) && p->courbesCoupees(), "lien : Biocycles qui signe = lie");
+            { // 0.22 : courbes partagees. Biocycles ouvert avant Orbiter : Orbiter reprend ses courbes, puis l'inverse
+                bo::CourbesPartagees zone;
+                bo::SynchroCourbes bio (bo::SynchroCourbes::Cote::biocycles, 0xB10ull, 1);
+                auto jb = std::make_unique<bo::JeuCourbes>();
+                jb->nb = 2;
+                jb->c[0].cc = 71;
+                jb->c[0].famille = 1;
+                jb->c[0].membre = 2;
+                jb->c[0].longueurNoires = 32.0f;
+                jb->c[0].bas = 0.25f;
+                jb->c[0].haut = 0.75f;
+                std::strcpy (jb->c[0].nom, "Cutoff");
+                droz::courbes::Courbe dessin;
+                dessin.ajouter (0.0f, 0.2f);
+                dessin.ajouter (0.3f, 0.9f);
+                dessin.ajouter (0.7f, 0.4f);
+                bo::ecrirePoints (dessin, jb->c[0]);
+                droz::courbes::Courbe forme2;
+                droz::courbes::generer (1, droz::courbes::membre (1, 0), forme2);
+                bo::ecrirePoints (forme2, jb->c[1]);
+                int repris = 0;
+                const auto remplirB = [&] (bo::JeuCourbes& j) { j = *jb; };
+                const auto appliquerB = [&] (const bo::JeuCourbes& j) { *jb = j; ++repris; };
+                p->synchroniserCourbes(); // cree l'ensemble, attend (Biocycles plus ancien)
+                auto* e = zone.ensemble (p->instancePresence(), false, ms);
+                verifier (e != nullptr, "courbes partagees : Orbiter lie ouvre l'ensemble de sa piste");
+                if (e != nullptr)
+                {
+                    const uint64_t t0 = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+                    const bool publie = bio.pas (*e, t0, remplirB, appliquerB) == bo::SynchroCourbes::Fait::publie;
+                    p->synchroniserCourbes();
+                    const auto v = [&] (const char* id) { return p->apvts.getRawParameterValue (id)->load(); };
+                    droz::courbes::Courbe vue;
+                    p->courbeAffichee (0, vue);
+                    verifier (publie && p->courbesVisibles.load() == 2 && (int) v ("c1_cc") == 71 && (int) v ("c1_famille") == 1
+                                  && (int) v ("c1_forme") == 3 && (int) v ("c1_mesures") == 3 && std::abs (v ("c1_dose") - 50.0f) < 0.6f
+                                  && std::abs (v ("c1_base") - 64.0f) < 1.1f && vue.memeForme (dessin)
+                                  && p->apvts.state.getProperty ("c1_nom").toString() == "Cutoff",
+                              "courbes partagees : Orbiter ouvert apres Biocycles reprend ses courbes (CC, forme, longueur, plage, points, nom)");
+                    regler (*p, "c2_cc", 33.0f);
+                    p->synchroniserCourbes();
+                    const auto f = bio.pas (*e, t0 + 300, remplirB, appliquerB);
+                    verifier (f == bo::SynchroCourbes::Fait::repris && jb->c[1].cc == 33 && repris == 1,
+                              "courbes partagees : une courbe changee dans Orbiter passe dans Biocycles");
+                    p->synchroniserCourbes();
+                    verifier (bio.pas (*e, t0 + 400, remplirB, appliquerB) == bo::SynchroCourbes::Fait::rien, "courbes partagees : pas de renvoi en boucle");
+                }
+                p->courbesVisibles = 4;
+            }
             regler (*p, "c1_base", 30.0f); // une courbe qui bougerait
             verifier (compterCc() == 0, "lien : courbes d'Orbiter muettes");
             p->garderCourbes = true;
@@ -518,6 +734,11 @@ int main()
             a.caseJouee = 2;
             for (int c = 0; c < 4; ++c)
                 regler (a, ("c" + juce::String (c + 1) + "_dose").toRawUTF8(), 30.0f + 10.0f * (float) c);
+            if (page == 3)
+            {
+                regler (a, "c2_muette", 1.0f); // 0.20 : une courbe muette (M allume)
+                a.apvts.state.setProperty ("c1_nom", "Cutoff", nullptr); // 0.20 : le nom du parametre mappe
+            }
             if (page == 4)
             {
                 regler (a, "kick", 2.0f);
@@ -877,10 +1098,19 @@ int main()
         };
         const juce::File d (juce::String::fromUTF8 (dossier));
         d.createDirectory();
-        struct Rendu { const char* nom; int role; int jeu; };
+        struct Rendu { const char* nom; int role; int jeu; int style = 0; };
+        using S = gen::Style;
         static const Rendu rendus[] = { { "acid-classique", 8, 1 }, { "acid-minimal", 8, 3 }, { "acid-squelch", 8, 4 },
                                         { "percs-euclide-5-16-pluck", 9, 1 }, { "percs-cellules-bois", 9, 5 },
-                                        { "earcandy-melange", 10, 0 }, { "transitions-fins-de-grille", 11, 2 } };
+                                        { "earcandy-melange", 10, 0 }, { "transitions-fins-de-grille", 11, 2 },
+                                        // 0.19 : la basse dans chaque nouveau style
+                                        { "style-trip-hop-basse", 1, 4, (int) S::tripHop }, { "style-deep-dubstep-basse", 1, 4, (int) S::deepDubstep },
+                                        { "style-electro-basse", 1, 4, (int) S::electro }, { "style-downtempo-basse", 1, 4, (int) S::downtempo },
+                                        { "style-organic-house-basse", 1, 4, (int) S::organicHouse }, { "style-psytrance-basse", 1, 4, (int) S::psytrance },
+                                        { "style-drum-bass-basse", 1, 4, (int) S::drumBass }, { "style-acid-house-basse", 1, 4, (int) S::acidHouse },
+                                        { "style-lofi-basse", 1, 4, (int) S::lofi }, { "style-afro-house-basse", 1, 4, (int) S::afroHouse },
+                                        { "style-uk-bass-basse", 1, 4, (int) S::ukBass }, { "style-riddim-basse", 1, 4, (int) S::riddim },
+                                        { "style-glitch-hop-basse", 1, 4, (int) S::glitchHop }, { "style-future-garage-basse", 1, 4, (int) S::futureGarage } };
         for (const auto& r : rendus)
         {
             Tete tete;
@@ -890,6 +1120,7 @@ int main()
             a.setPlayHead (&tete);
             regler (a, "role", (float) r.role);
             regler (a, "jeu", (float) r.jeu);
+            regler (a, "style", (float) r.style);
             regler (a, "ecoute", 1.0f);
             regler (a, "energie_source", 2.0f);
             regler (a, "energie_fixe", 90.0f);
@@ -1206,6 +1437,8 @@ int main()
             regler (p, "vie", 0.0f);
             regler (p, "subdivision", 3.0f);
             regler (p, "clave", 0.0f);
+            regler (p, "phrase_plan", 0.0f); // 0.21 : on compare les attaques d'une meme ligne, sans variation de phrase
+            regler (p, "liaisons", 0.0f);
             regler (p, rel, valRel);
             regler (p, "snare_dose", 100.0f);
             regler (p, "orb1_dose", 100.0f);
@@ -1277,12 +1510,104 @@ int main()
         a.choisirCarte (c3.jeu, c3.graine, c3.mutation);
         a.composerMaintenant();
         const auto txt = juce::String (a.presetPhrase());
+        a.choisirCarte (c3.jeu, PluginProcessor::graineCarte (c3.jeu, 5), 0);
+        a.composerMaintenant();
+        verifier (a.ideeDroz() == 5, "tablette : l'idee qui joue est reconnue");
+        a.choisirCarte (c3.jeu, c3.graine, c3.mutation);
+        a.composerMaintenant();
         verifier ((int) a.apvts.getRawParameterValue ("jeu")->load() == c3.jeu
                       && txt.contains ("graine=" + juce::String::toHexString ((juce::int64) c3.graine))
                       && txt.contains ("mutation=" + juce::String ((int) c3.mutation)),
                   "idees : poser une carte prend son jeu et sa graine");
         verifier (a.nbIdeesPassees() >= 1, "idees : l'idee d'avant part dans Avant");
     }
+
+    // 0.20 Bibliotheque facon DS : cartes d'un autre role, d'un style, d'une intensite ; poser change role, style, energie
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        a.prepareToPlay (48000.0, 512);
+        regler (a, "role", 1.0f); // basse
+        a.composerMaintenant();
+        // tout melange : styles et intensites varies, role de la piste
+        a.demanderCartes (-1, 0);
+        for (int k = 0; k < 8; ++k)
+            a.composerMaintenant();
+        std::set<int> styles, intensites;
+        int roleOk = 0;
+        for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+            if (PluginProcessor::Carte c; a.lireCarte (k, c))
+            {
+                styles.insert (c.style);
+                intensites.insert (c.intensite);
+                roleOk += c.role == 1 ? 1 : 0;
+            }
+        verifier (roleOk == 12 && styles.size() >= 5 && intensites.size() >= 3 && *styles.begin() >= 1,
+                  "bibliotheque : 12 cartes du role de la piste, styles et intensites melanges");
+        // filtres : role lead (5), style psytrance, intensite 1 puis 5 : moins de notes a 1 qu'a 5
+        const int psy = (int) gen::Style::downtempo; // un style ou les notes tiennent dans la vignette (48 au plus)
+        int notes1 = 0, notes5 = 0, filtreOk = 0;
+        PluginProcessor::Carte choisie;
+        for (int inten : { 1, 5 })
+        {
+            a.demanderCartes (-1, 0, 5, psy, inten);
+            for (int k = 0; k < 8; ++k)
+                a.composerMaintenant();
+            for (int k = 0; k < PluginProcessor::nbCartes; ++k)
+                if (PluginProcessor::Carte c; a.lireCarte (k, c))
+                {
+                    filtreOk += (c.role == 5 && c.style == psy && c.intensite == inten) ? 1 : 0;
+                    (inten == 1 ? notes1 : notes5) += c.apercu.nb;
+                    if (k == 2 && inten == 5)
+                        choisie = c;
+                }
+        }
+        std::printf ("     bibliotheque : %d notes a l'intensite 1, %d a l'intensite 5\n", notes1, notes5);
+        verifier (filtreOk == 24, "bibliotheque : les filtres role, style et intensite sont respectes");
+        verifier (notes1 < notes5, "bibliotheque : l'apercu montre l'intensite (moins de notes a 1 qu'a 5)");
+        a.choisirCarte (choisie);
+        a.composerMaintenant();
+        verifier ((int) a.apvts.getRawParameterValue ("role")->load() == 5 && (int) a.apvts.getRawParameterValue ("style")->load() == psy
+                      && std::abs (a.apvts.getRawParameterValue ("energie_fixe")->load() - 90.0f) < 0.6f
+                      && (int) a.apvts.getRawParameterValue ("jeu")->load() == choisie.jeu,
+                  "bibliotheque : poser la carte d'un autre role prend role, style, intensite et jeu");
+        // la pre-ecoute est gardee dans le projet
+        a.biblioPreecoute = true;
+        juce::MemoryBlock mb;
+        a.getStateInformation (mb);
+        auto pb = std::make_unique<PluginProcessor>();
+        pb->setStateInformation (mb.getData(), (int) mb.getSize());
+        verifier (pb->biblioPreecoute.load(), "bibliotheque : la case pre-ecoute est gardee");
+    }
+    // 0.20 : muter une seule courbe (son M) ; les autres sortent toujours
+    {
+        auto pa = std::make_unique<PluginProcessor>();
+        auto& a = *pa;
+        a.prepareToPlay (48000.0, 512);
+        regler (a, "c1_dose", 80.0f);
+        regler (a, "c2_dose", 80.0f);
+        regler (a, "c1_cc", 21.0f);
+        regler (a, "c2_cc", 22.0f);
+        regler (a, "c1_muette", 1.0f);
+        regler (a, "phrase_muette", 1.0f);
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        std::set<int> ccs;
+        for (int b = 0; b < 400; ++b)
+        {
+            midi.clear();
+            buf.clear();
+            a.processBlock (buf, midi);
+            for (const auto md : midi)
+                if (md.getMessage().isController())
+                    ccs.insert (md.getMessage().getControllerNumber());
+        }
+        verifier (ccs.count (22) == 1 && ccs.count (21) == 0 && ccs.count (74) == 0, "courbes : M coupe une seule courbe (et la phrase seule)");
+    }
+    // 0.20 : les 4 styles du DS 0.34 (rangs 39 a 42) ont leur style d'Orbiter
+    verifier (PluginProcessor::styleDuLiveDe (39) == gen::Style::deepDubstep && PluginProcessor::styleDuLiveDe (40) == gen::Style::tripHop
+                  && PluginProcessor::styleDuLiveDe (41) == gen::Style::electro && PluginProcessor::styleDuLiveDe (42) == gen::Style::idm && PluginProcessor::styleDuLiveDe (43) == gen::Style::suit,
+              "styles du DS 0.34 traduits");
 
     // 0.15 Facade : les grands reglages publies pour Cosmogony (style, role, jeu, vie, clave)
     {
@@ -1378,6 +1703,8 @@ int main()
             regler (a, "role", 1.0f);
             regler (a, "vie", 0.0f);
             regler (a, "force_globale", f);
+            regler (a, "phrase_plan", 0.0f); // graine tiree par instance : sans plan ni liaisons, les trois instances jouent les memes notes
+            regler (a, "liaisons", 0.0f);
             a.composerMaintenant();
             juce::AudioBuffer<float> buf (2, 512);
             juce::MidiBuffer midi;
@@ -1401,6 +1728,7 @@ int main()
         for (size_t i = 0; fort && i < v100.size(); ++i)
             fort = v200[i] >= v100[i] && v200[i] <= 127;
         verifier (moitie, "force : 50 % divise les forces par deux");
+        std::printf ("     force : %d / %d / %d notes\n", (int) v100.size(), (int) v50.size(), (int) v200.size());
         verifier (fort, "force : 200 % joue plus fort sans depasser 127");
     }
 

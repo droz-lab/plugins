@@ -64,7 +64,7 @@ PluginProcessor::PhraseKit PluginProcessor::phraseDroz (int style, uint32_t grai
     p.pas = r.pas;
     const auto kit = dds::kitDe (r);
     dds::roles::Role ro[dds::maxPistes];
-    dds::roles::resoudre (dds::styleDuRang (r.style), kit.son, r.role, ro);
+    dds::rolesDuKit (dds::styleDuRang (r.style), kit, r.role, ro);
     for (int v = 0; v < dds::nbPistes; ++v)
     {
         p.pistes |= 1u << v;

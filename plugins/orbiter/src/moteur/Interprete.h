@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Compositeur.h"
+#include "Styles.h"
 #include "Harmonie.h"
 #include "Types.h"
 
@@ -175,13 +176,13 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
     if (j.drop == PhaseDrop::montee && (r == Role::arpege || r == Role::lead || r == Role::accords))
         p = std::max (p, 3);
     // Couleur du style : l'ambient reste aere, la tech tient son pouls, le dubstep laisse de l'air au lead et a l'arpege
-    switch (j.style)
-    {
-        case Style::ambient: p = std::min (p, 2); break;
-        case Style::tech: if (r == Role::basse || r == Role::arpege) p = std::max (p, 2); break;
-        case Style::dubstep: if (r == Role::lead || r == Role::arpege || r == Role::accords) p = std::min (p, 3); break;
-        case Style::suit: case Style::dubTechno: case Style::idm: case Style::folktronica: break;
-    }
+    // 0.19 : la carte du style (Styles.h)
+    const auto& ps = profilStyle (j.style);
+    p = std::min (p, ps.palierMax);
+    if (r == Role::lead || r == Role::arpege || r == Role::accords)
+        p = std::min (p, ps.palierMelodie);
+    if (r == Role::basse || r == Role::arpege)
+        p = std::max (p, ps.palierPouls);
     // Densite : les notes d'ornement partent d'abord ; jamais plus fin que le plus simple de l'idee
     int minPoids = 3;
     for (const auto& n : idee.notes)
@@ -193,7 +194,7 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
     for (const auto& n : idee.notes)
         notesJouables += (n.poids <= permis && n.groupe == 0) ? 1 : 0;
     const bool silencesStructure = notesJouables > 3;
-    const double vel = (0.72 + 0.1 * p) * (j.style == Style::ambient ? 0.85 : 1.0);
+    const double vel = (0.72 + 0.1 * p) * ps.velocite;
     // Evolution : un groupe de L cycles (4 par defaut : A A B A) ; le cycle du milieu est B. Memoire : les variations
     // d'un groupe reviennent tous les P groupes (P = 1 : les memes a chaque groupe).
     const auto& dv = j.detail;
@@ -203,7 +204,7 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
     if (dv.memoire > 0.0f)
         groupe %= (uint32_t) std::max (1, (int) std::lround (1.0 + (1.0 - std::clamp ((double) dv.memoire, 0.0, 1.0)) * 7.0));
     const uint64_t g = hacher (j.graine ^ (0xA5A5ull + groupe * 0x9E37ull + (B ? 0x51ull : 0ull)));
-    const double vie = std::clamp ((double) j.vie, 0.0, 1.0) * (B ? 1.5 : 1.0) * (j.style == Style::idm ? 1.5 : (j.style == Style::ambient ? 0.6 : 1.0));
+    const double vie = std::clamp ((double) j.vie, 0.0, 1.0) * (B ? 1.5 : 1.0) * ps.vie;
     const int octaveRole = (r == Role::arpege && p == 4) ? 12 : 0;
     // Ear candy : chaque objet joue ou se tait en entier, selon la Rarete (tire a chaque tour) et selon que sa place
     // est prise par une autre piste dans la derniere mesure
@@ -249,8 +250,9 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
                     continue;
                 auto& n = out.notes[(size_t) out.nb++];
                 n = {};
-                n.debut = debut;
-                n.fin = std::max (fin, debut + 0.01);
+                const double swf = retardSwing (ps.swing, debut); // 0.19 : swing du style
+                n.debut = std::min (debut + swf, out.cycle - 0.01);
+                n.fin = std::min (std::max (fin + swf, n.debut + 0.01), out.cycle);
                 n.hauteur = nf.hauteurOrigine < 0 ? (int16_t) -1 : nf.hauteurOrigine;
                 n.force = (uint8_t) std::clamp (force, 1, 127);
                 n.ccA = nf.ccA;
@@ -310,6 +312,15 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             // Kick du Drum Sequencer (sub et basse) : suivre = la structure et les frappes ; eviter = laisser la place
             const bool basse = r == Role::basse || r == Role::sub;
             double debutJoue = debut;
+            {
+                // 0.19 : swing du style (doubles-croches de contretemps en retard)
+                const double sw = retardSwing (ps.swing, debut);
+                if (sw > 0.0)
+                {
+                    debutJoue = std::min (debut + sw, out.cycle - 0.03);
+                    fin = std::min (fin + sw, out.cycle);
+                }
+            }
             // Percs synthe : un kick du Drum Sequencer prend toujours la place (Suit ou Evite)
             if (r == Role::percs && j.kick != 0 && j.kicks != 0 && surKick (j.kicks, debut))
                 continue;
@@ -331,11 +342,13 @@ inline void interpreter (const Idee& idee, const Harmonie& h, const Jeu& j, uint
             // garder le registre de l'idee : l'octave la plus proche de la hauteur d'origine
             while (hauteur - nf.hauteurOrigine > 6) hauteur -= 12;
             while (nf.hauteurOrigine - hauteur > 6) hauteur += 12;
-            hauteur += 12 * std::clamp (j.octave, -3, 3) + octaveRole;
+            // 0.21 : l'octave choisie pour l'accord dans Cosmogony (Accord::octave, -2 a +2) deplace la partie sous cet accord
+            const int octaveAccord = std::clamp ((int) h.cases[(size_t) std::max (0, c)].accord.octave, -2, 2);
+            hauteur += 12 * (std::clamp (j.octave, -3, 3) + octaveAccord) + octaveRole;
             if (hauteur < 0 || hauteur > 127)
                 continue;
             // une note qui deborde sur l'accord suivant est coupee a la fin de la case pour les roles mobiles
-            if (monophonique (r) && r != Role::sub)
+            if (monophonique (r) && r != Role::sub && ! nf.liee)
             {
                 const auto& cc = h.cases[(size_t) std::max (0, c)];
                 const double finCase = cc.debut + cc.duree;

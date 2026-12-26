@@ -37,7 +37,11 @@ private:
     Lettre cadenas { "C", fr ("Cadenas : le dé ne touche pas à cette piste") };
     PetitDe de;
     Defileur son;
-    std::array<MiniPotard, nbMacros> potards;
+    std::array<MiniPotard, nbBase> potards;
+    std::array<int, nbBase> reliees; // la macro de chaque place
+    void relier();
+    void menuMacro (int place);
+    std::vector<std::unique_ptr<AttacheSlider>> liensMacros;
     juce::Slider niveau { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     std::vector<std::unique_ptr<AttacheSlider>> liens;
     std::unique_ptr<AttacheBouton> lienMuet, lienSolo;

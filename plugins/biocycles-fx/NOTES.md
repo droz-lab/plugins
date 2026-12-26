@@ -28,3 +28,4 @@ chargee dedans, pilotee par les courbes de Biocycles.
 - 2026-12-09/11 : Zomban choisit un deuxieme plugin plutot que de transformer Biocycles en effet : l'instrument garde
   la Sortie CC pour Ableton (un effet audio ne sort pas de MIDI dans Ableton).
 - Une correction de Biocycles se fait dans `plugins/courbes/src` et vaut pour les deux. Tester les deux avant de fusionner.
+- 0.17.0 (26/12) : même code que Biocycles 0.17.0 (courbes partagées avec l'Orbiter de la piste, case « Courbes d'Orbiter »).

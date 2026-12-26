@@ -8,6 +8,7 @@
 #include <droz/pistes.h>
 #include <droz/scenes.h>
 #include <droz/liens.h>
+#include <droz/courbes_partagees.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
 #include <droz/clave.h>
@@ -25,7 +26,7 @@
 #include <vector>
 
 /** Droz Orbiter : un generateur MIDI a roles qui suit Cosmogony (FICHE.md). */
-class PluginProcessor final : public juce::AudioProcessor
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     PluginProcessor();
@@ -131,6 +132,15 @@ public:
     std::atomic<bool> garderCourbes { false };
     bool courbesCoupees() const noexcept { return biocyclesLie.load() && ! garderCourbes.load(); }
     void entretenirLien() noexcept; // atelier (aussi appele par les tests)
+    // 0.22 (Zomban 25/12 : « les courbes d'Orbiter se sync avec celles de Biocycles ; le second ouvert ouvre les courbes
+    // deja chargees dans le premier ») : droz/courbes_partagees.h. Minuteur du processeur (aussi appele par les tests).
+    void synchroniserCourbes();
+    /** Les points joues par la courbe c (la forme de sa famille, ou la courbe reprise de Biocycles). Fil de l'interface. */
+    void courbeAffichee (int c, droz::courbes::Courbe& out) const;
+    std::atomic<int> courbesReprises { 0 };
+    // 0.22 : Mes- / Mes+ en « Suit Cosmogony » : la longueur de phrase jouee (0 = celle de la grille) et la grille vue
+    // (les deux ecrits par l'atelier, lus par l'interface)
+    std::atomic<int> phraseMesuresJouee { 0 }, grilleMesuresVue { 4 }; // +1 a chaque reprise des courbes de Biocycles (l'interface se rafraichit)
     /** Valeur 0-127 envoyee par la courbe c (-1 : eteinte), pour l'interface. */
     int valeurCourbe (int c) const noexcept { return derniereCc[(size_t) c].load(); }
     /** Phase courante (0-1) de la courbe c, pour l'interface. */
@@ -212,10 +222,21 @@ private:
     double chuteForcee = -1.0;                     // sa chute (fil audio)
 
     // Courbes (fil audio)
-    struct ParamsCourbe { std::atomic<float>* cc = nullptr, *famille = nullptr, *forme = nullptr, *mesures = nullptr, *base = nullptr, *dose = nullptr; };
+    struct ParamsCourbe { std::atomic<float>* cc = nullptr, *famille = nullptr, *forme = nullptr, *mesures = nullptr, *base = nullptr, *dose = nullptr, *muette = nullptr; };
     std::array<ParamsCourbe, nbCourbes> pCourbes {};
     std::array<droz::courbes::Courbe, nbCourbes> courbes {};
     std::array<int, nbCourbes> courbeCle {};
+    // 0.22 : une courbe reprise de Biocycles (dessinee, ou evoluee) : ses points, valables pour une famille/forme (cle)
+    mutable juce::SpinLock verrouReprises;
+    std::array<droz::courbes::Courbe, nbCourbes> courbesRecues {};      // sous verrouReprises
+    std::array<int, nbCourbes> cleRecue { -1, -1, -1, -1, -1, -1, -1, -1 }; // sous verrouReprises (-1 : aucune)
+    std::array<std::atomic<int>, nbCourbes> versionRecue {};
+    std::array<int, nbCourbes> versionRecueJouee {};                    // fil audio
+    void timerCallback() override;
+    droz::boson::CourbesPartagees zoneCourbes;
+    std::unique_ptr<droz::boson::SynchroCourbes> synchroCourbes;
+    droz::boson::EnsembleCourbes* ensembleCourbes = nullptr;
+    bool synchroActive = false;
     std::array<std::atomic<int>, nbCourbes> derniereCc {};
     std::array<std::atomic<float>, nbCourbes> phaseCc {};
     void jouerCourbes (int position, double positionNoires, bool lecture) noexcept;
@@ -226,6 +247,10 @@ private:
     uint32_t versionEvPhrase = 0xffffffffu;
     std::atomic<float>* pPhraseCc = nullptr;
     std::atomic<float>* pPhraseDose = nullptr;
+    std::atomic<float>* pPhraseMuette = nullptr;
+    std::atomic<float>* pPlanPhrase = nullptr;
+    std::atomic<float>* pLiaisons = nullptr;
+    std::atomic<float>* pPhraseMesures = nullptr;
     std::atomic<float>* pCourbesMuettes = nullptr;
     std::atomic<float>* pPhraseBase = nullptr;
     std::atomic<float>* pForce = nullptr; // 0.14 force de toutes les notes (%)
@@ -302,19 +327,33 @@ public:
     struct Carte
     {
         bool prete = false;
-        int jeu = 0;
+        int role = 0, jeu = 0;
+        int style = 0;     // 0.20 : rang de gen::Style (0 = suit Cosmogony)
+        int intensite = 0; // 0.20 : 1 a 5 (0 = celle de la piste)
         uint64_t graine = 0;
         uint32_t mutation = 0, version = 0;
         Apercu apercu;
     };
-    void demanderCartes (int jeu, int page);
+    /** 0.20 Bibliotheque facon DS : cartes d'un role (-1 = celui de la piste), d'un style (-1 = tous, sinon rang de
+        gen::Style), d'une intensite (0 = toutes, 1 a 5) et d'un jeu (-1 = tous). */
+    /** Le rang de l'idee qui joue parmi les premieres cartes de son jeu (-1 : une autre). Tablette. */
+    static constexpr int nbIdeesDroz = 96;
+    int ideeDroz() const noexcept;
+    void demanderCartes (int jeu, int page, int role = -1, int style = -1, int intensite = 0);
     bool lireCarte (int k, Carte&) const;
     /** Pose la carte : le jeu et sa graine (l'idee d'avant part dans « Avant »). */
     void choisirCarte (int jeu, uint64_t graine, uint32_t mutation = 0);
+    /** 0.20 : pose une carte entiere : son role (s'il change), son style, son intensite (energie fixe), son jeu, sa graine. */
+    void choisirCarte (const Carte&);
+    /** 0.20 : energie fixe (%) d'une intensite 1 a 5 (le palier du meme numero). */
+    static float energieIntensite (int intensite) noexcept { return ((float) juce::jlimit (1, 5, intensite) - 0.5f) * 20.0f; }
     static uint64_t graineCarte (int jeu, int index) noexcept;
     /** Revient a l'idee passee k (0 = la plus ancienne). */
     void revenirA (int k) { revenirIndex = k; demanderTravail(); }
     void demanderTravail();
+    /** 0.20 : la case « Pré-écoute » de la bibliotheque (gardee dans le projet). Cochee : un clic pose la carte et la fait
+        jouer ; decochee : un clic la choisit seulement, double-clic ou « Poser » la pose. */
+    std::atomic<bool> biblioPreecoute { false };
 private:
     mutable juce::SpinLock verrouApercus;
     std::unique_ptr<std::array<std::pair<bool, Apercu>, maxApercusJeux>> apercusJeux = std::make_unique<std::array<std::pair<bool, Apercu>, maxApercusJeux>>();
@@ -323,8 +362,13 @@ private:
     std::vector<Apercu> apercusHistorique; // parallele a historique, sous verrouApercus
     std::atomic<int> revenirIndex { -1 };
     static Apercu apercuDe (const gen::Idee&);
+public:
+    /** Le style d'Orbiter d'un style du live (rang du Drum Sequencer). */
+    static gen::Style styleDuLiveDe (int rangDS) noexcept;
+private:
+    static Apercu apercuCarte (const gen::Idee&, const gen::Harmonie&, const Carte&);
     std::unique_ptr<std::array<Carte, nbCartes>> cartes = std::make_unique<std::array<Carte, nbCartes>>();
-    std::atomic<int> cartesJeu { -1 }, cartesPage { 0 };
+    std::atomic<int> cartesJeu { -1 }, cartesPage { 0 }, cartesRole { -1 }, cartesStyle { -1 }, cartesIntensite { 0 };
     std::atomic<uint32_t> cartesDemande { 0 };
     uint32_t cartesVue = 0;  // atelier
     int roleCartes = -1, carteSuivante = 0; // atelier

@@ -1,4 +1,6 @@
 #include "Compositeur.h"
+#include "Phrase.h"
+#include "Styles.h"
 
 #include "compost/fx.h"
 #include "compost/lignes.h"
@@ -47,20 +49,13 @@ const std::vector<const char*>& motifsAccords()
 
 const char* profilDe (const Demande& d)
 {
-    switch (d.style)
-    {
-        case Style::folktronica: return "style-folk";
-        case Style::dubTechno: return "style-reggae";
-        case Style::suit:
-        {
-            static const char* const ids[12] = { "rock-pop-folk", "style-jazz", "style-blues", "style-latin", "style-folk", "style-soul-funk",
-                                                 "style-classique", "style-electro", "style-hip-hop", "style-reggae", "style-metal", "style-punk" };
-            if (d.styleCosmogony >= 0 && d.styleCosmogony < 12)
-                return ids[d.styleCosmogony];
-            return "style-electro";
-        }
-        case Style::ambient: case Style::tech: case Style::dubstep: case Style::idm: return "style-electro";
-    }
+    if (d.style != Style::suit)
+        if (const char* p = profilStyle (d.style).profil)
+            return p;
+    static const char* const ids[12] = { "rock-pop-folk", "style-jazz", "style-blues", "style-latin", "style-folk", "style-soul-funk",
+                                         "style-classique", "style-electro", "style-hip-hop", "style-reggae", "style-metal", "style-punk" };
+    if (d.styleCosmogony >= 0 && d.styleCosmogony < 12)
+        return ids[d.styleCosmogony];
     return "style-electro";
 }
 
@@ -171,7 +166,8 @@ const std::vector<const char*>& jeux (Role r)
     static const std::vector<const char*> drone { "3 voix", "Fondamentale et quinte", "Large, 4 voix" };
     static const std::vector<const char*> pad { "Ouverte", "Large", "Par accord", "Par mesure", "Serr\xC3\xA9" "e" };
     static const std::vector<const char*> accords { "Plaqu\xC3\xA9", "Blanches", "Noires", "Croches", "House", "Skank", "Bubble",
-                                                    "Funk", "Tresillo", "Clave", "Folk", "Arp\xC3\xA8" "ge", "Ghost" };
+                                                    "Funk", "Tresillo", "Clave", "Folk", "Arp\xC3\xA8" "ge", "Ghost",
+                                                    "Frapp\xC3\xA9" }; // 0.21 : une frappe courte au debut de l'accord
     static const std::vector<const char*> arpege { "Montant", "Descendant", "Montant-descendant", "Aller-retour r\xC3\xA9" "p\xC3\xA9" "t\xC3\xA9",
                                                    "Convergent", "Divergent", "Pivot grave", "Pivot aigu", "Alberti", "M\xC3\xA9" "lang\xC3\xA9" };
     static const std::vector<const char*> lead { "Rondes", "Blanches", "Noires", "Croches", "P\xC3\xA9" "riode", "Sentence" };
@@ -546,7 +542,7 @@ Idee composer (const compost::Base& base, const Demande& d)
             break;
         }
         case Role::accords:
-            r.motif = motifsAccords()[(size_t) std::min (jeu, (int) motifsAccords().size() - 1)];
+            r.motif = jeu >= (int) motifsAccords().size() ? motifsAccords()[0] : motifsAccords()[(size_t) jeu]; // Frappe = Plaque coupe
             break;
         case Role::arpege:
             roles.arpege = true;
@@ -635,8 +631,9 @@ Idee composer (const compost::Base& base, const Demande& d)
                     v.erase (v.begin()); // la voix grave est a la basse
             const auto motif = compost::motifDesAccords (base, comp);
             const double parCase = 4.0 / aps;
+            const bool frappe = jeu >= (int) motifsAccords().size(); // 0.21 « Frappe » : le Plaque, coupe a une croche
             for (const auto& n : compost::rythmer (motif, hauteurs, parCase, true))
-                notes.push_back ({ n.debut, n.fin, (int16_t) n.hauteur, (uint8_t) std::clamp (n.force, 1, 127) });
+                notes.push_back ({ n.debut, frappe ? std::min (n.fin, n.debut + 0.5) : n.fin, (int16_t) n.hauteur, (uint8_t) std::clamp (n.force, 1, 127) });
             break;
         }
     }
@@ -668,6 +665,11 @@ Idee composer (const compost::Base& base, const Demande& d)
         n.fin = std::min (n.fin, cycle);
     idee.cycle = cycle;
     idee.notes = enFonctions (h, notes);
+    // 0.21 : le plan de phrase (A A A B sur la grille, variation selon l'accord, liaisons)
+    if (d.role == Role::sub || d.role == Role::basse || d.role == Role::pad || d.role == Role::accords || d.role == Role::arpege)
+        appliquerPhrase (idee.notes, h, mesures, (PlanPhrase) std::clamp (rg.planPhrase, 0, nbPlansPhrase - 1), rg.liaisons,
+                         d.role == Role::pad || d.role == Role::accords, d.graine,
+                         d.role == Role::accords && std::max (0, d.jeu) >= (int) motifsAccords().size());
     return idee;
 }
 } // namespace gen

@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "moteur/Styles.h"
 #include "PluginEditor.h"
 
 #include "Base.h"
@@ -10,23 +11,33 @@ namespace
 constexpr int stateVersion = 3; // 2 (0.16) : quantif a 5 choix, freeze_longueur ; 3 : listes communes (droz/gestes.h)
 
 /** Le style du live (rang dans les styles du Drum Sequencer, publie par Cosmogony) traduit dans les styles d'Orbiter.
-    Ordre des 39 styles du DS : voir plugins/cosmogony/src/StylesDS.h. */
+    Ordre des 43 styles du DS : voir plugins/cosmogony/src/StylesDS.h. */
 gen::Style styleDuLive (int rangDS) noexcept
 {
     using S = gen::Style;
-    static constexpr S table[39] = {
+    static constexpr S table[43] = {
         S::dubstep, S::dubstep, S::dubstep,                         // Trap, Drill UK, Phonk
-        S::folktronica, S::folktronica, S::folktronica,             // Boom bap, Lo-fi, Hip-hop
-        S::ambient, S::folktronica,                                 // Downtempo, Folktronica
-        S::tech, S::tech, S::folktronica, S::idm, S::idm, S::tech,  // House, Deep, Organic, UK garage, UK bass, Dance
+        S::lofi, S::lofi, S::lofi,                                  // Boom bap, Lo-fi, Hip-hop (0.19)
+        S::downtempo, S::folktronica,                               // Downtempo (0.19), Folktronica
+        S::tech, S::tech, S::organicHouse, S::futureGarage, S::ukBass, S::tech, // House, Deep, Organic, UK garage, UK bass, Dance
         S::tech, S::dubTechno, S::tech, S::tech, S::tech,           // Techno, Dub techno, Minimal, Hard techno, Industrial
-        S::tech, S::tech, S::tech, S::dubTechno,                    // Trance, Progressive, Psytrance, Psydub
-        S::dubstep, S::dubstep, S::dubstep, S::dubstep,             // Dubstep, Riddim, Halftime, Mid-tempo
-        S::idm, S::idm, S::idm, S::idm,                             // Drum & bass, Liquid, Jungle, Breakbeat
+        S::tech, S::tech, S::psytrance, S::dubTechno,               // Trance, Progressive, Psytrance, Psydub
+        S::dubstep, S::riddim, S::drumBass, S::ukBass,              // Dubstep, Riddim, Halftime, Mid-tempo
+        S::drumBass, S::drumBass, S::drumBass, S::idm,              // Drum & bass, Liquid, Jungle, Breakbeat
         S::tech, S::tech, S::folktronica,                           // Rock, Metal, Funk
-        S::folktronica, S::folktronica, S::dubstep, S::folktronica, S::dubTechno // Afro house, Amapiano, Dembow, Afrobeat, Reggae
+        S::afroHouse, S::afroHouse, S::dubstep, S::folktronica, S::dubTechno, // Afro house, Amapiano, Dembow, Afrobeat, Reggae
+        S::deepDubstep, S::tripHop, S::electro, S::idm               // 0.20 (DS 0.34) : Deep dubstep, Trip-hop, Électro, IDM / Glitch
     };
-    return rangDS >= 0 && rangDS < 39 ? table[rangDS] : S::suit;
+    return rangDS >= 0 && rangDS < 43 ? table[rangDS] : S::suit;
+}
+
+/** 0.19 : les noms des styles (menu « Style »), dans l'ordre de gen::Style. */
+juce::StringArray nomsStyles()
+{
+    juce::StringArray n;
+    for (int i = 0; i < gen::nbStyles; ++i)
+        n.add (juce::String::fromUTF8 (gen::profilStyle ((gen::Style) i).nom));
+    return n;
 }
 
 uint64_t fnv (uint64_t h, const void* p, size_t n) noexcept
@@ -73,6 +84,8 @@ uint64_t cleReglages (uint64_t k, const gen::ReglagesRole& r) noexcept
     k = mel (k, r.percEvite);
     k = mel (k, r.rarete);
     k = mel (k, r.transFins);
+    k = mel (k, r.planPhrase);
+    k = mel (k, r.liaisons);
     return k;
 }
 
@@ -166,6 +179,44 @@ PluginProcessor::Apercu PluginProcessor::apercuDe (const gen::Idee& idee)
     return a;
 }
 
+PluginProcessor::Apercu PluginProcessor::apercuCarte (const gen::Idee& idee, const gen::Harmonie& h, const Carte& c)
+{
+    // 0.20 : la vignette d'une carte montre l'idee jouee a son intensite et dans son style (sans la Vie)
+    if (! idee || idee.notes.empty())
+        return apercuDe (idee);
+    gen::Jeu j;
+    j.role = (gen::Role) c.role;
+    j.style = (gen::Style) c.style;
+    j.energie = energieIntensite (c.intensite) / 100.0f;
+    j.vie = 0.0f;
+    j.graine = c.graine;
+    static thread_local gen::Table t; // grosse table : pas sur la pile
+    gen::interpreter (idee, h, j, 0u, t);
+    if (t.nb <= 0 || t.cycle <= 0.0)
+        return apercuDe (idee);
+    Apercu a;
+    int bas = 127, haut = 0;
+    for (int k = 0; k < t.nb; ++k)
+    {
+        if (t.notes[(size_t) k].hauteur < 0)
+            continue;
+        bas = juce::jmin (bas, (int) t.notes[(size_t) k].hauteur);
+        haut = juce::jmax (haut, (int) t.notes[(size_t) k].hauteur);
+    }
+    const float etendue = (float) juce::jmax (6, haut - bas);
+    for (int k = 0; k < t.nb && a.nb < (int) a.x.size(); ++k)
+    {
+        const auto& n = t.notes[(size_t) k];
+        if (n.hauteur < 0)
+            continue;
+        a.x[(size_t) a.nb] = (float) juce::jlimit (0.0, 1.0, n.debut / t.cycle);
+        a.l[(size_t) a.nb] = (float) juce::jmax (0.004, (n.fin - n.debut) / t.cycle);
+        a.y[(size_t) a.nb] = (float) (n.hauteur - bas) / etendue * 0.8f + 0.1f;
+        ++a.nb;
+    }
+    return a;
+}
+
 void PluginProcessor::pousserHistorique()
 {
     historique.push_back ({ graine.load(), mutation.load() });
@@ -178,15 +229,30 @@ void PluginProcessor::pousserHistorique()
     apercusHistorique.push_back (a);
 }
 
+gen::Style PluginProcessor::styleDuLiveDe (int rangDS) noexcept { return styleDuLive (rangDS); }
+
 uint64_t PluginProcessor::graineCarte (int jeu, int index) noexcept
 {
     return gen::hacher (0xC4A7ull + 7919ull * (uint64_t) index + 131ull * (uint64_t) jeu);
 }
 
-void PluginProcessor::demanderCartes (int jeu, int page)
+int PluginProcessor::ideeDroz() const noexcept
+{
+    const auto g = carteChoisie.load() ? carteGraine.load() : graine.load(); // choisie, pas encore composee
+    const int j = (int) pJeu->load();
+    for (int i = 0; i < nbIdeesDroz; ++i)
+        if (graineCarte (j, i) == g)
+            return i;
+    return -1;
+}
+
+void PluginProcessor::demanderCartes (int jeu, int page, int role, int style, int intensite)
 {
     cartesJeu = jeu;
     cartesPage = juce::jmax (0, page);
+    cartesRole = role;
+    cartesStyle = style;
+    cartesIntensite = juce::jlimit (0, 5, intensite);
     ++cartesDemande;
     demanderTravail();
 }
@@ -215,8 +281,35 @@ void PluginProcessor::choisirCarte (int jeu, uint64_t g, uint32_t mut)
     demanderTravail();
 }
 
-void PluginProcessor::calculerCartes (gen::Role role, const gen::Harmonie& harmonie)
+void PluginProcessor::choisirCarte (const Carte& c)
 {
+    // graine et mutation d'abord : l'atelier ne compose pas un tour avec le nouveau role et l'ancienne graine
+    carteMutation = c.mutation;
+    carteGraine = c.graine;
+    carteChoisie = true;
+    const auto regler = [this] (const char* id, float v)
+    {
+        if (auto* p = apvts.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (v));
+            p->endChangeGesture();
+        }
+    };
+    if (c.role != (int) pRole->load())
+        regler ("role", (float) c.role); // seulement si on choisit la carte d'un autre role (Zomban 25/12)
+    if (c.style > 0)
+        regler ("style", (float) c.style);
+    if (c.intensite > 0)
+        regler ("energie_fixe", energieIntensite (c.intensite));
+    regler ("jeu", (float) c.jeu);
+    demanderTravail();
+}
+
+void PluginProcessor::calculerCartes (gen::Role roleDeLaPiste, const gen::Harmonie& harmonie)
+{
+    const int roleDemande = cartesRole.load();
+    const auto role = roleDemande >= 0 && roleDemande < gen::nbRoles ? (gen::Role) roleDemande : roleDeLaPiste;
     // 0.14 : les 12 cartes du selecteur d'idees (comme le Drum Sequencer), quatre par tour d'atelier
     const int nbJeux = juce::jmax (1, (int) gen::jeux (role).size());
     const uint32_t v = cartesDemande.load();
@@ -231,19 +324,31 @@ void PluginProcessor::calculerCartes (gen::Role role, const gen::Harmonie& harmo
     }
     if (v == 0)
         return; // le selecteur n'a jamais ete ouvert
-    const int filtre = cartesJeu.load(), page = cartesPage.load();
+    const int filtre = cartesJeu.load(), page = cartesPage.load(), filtreStyle = cartesStyle.load(), filtreIntensite = cartesIntensite.load();
     for (int n = 0; n < 4 && carteSuivante < nbCartes; ++n, ++carteSuivante)
     {
         const int i = page * nbCartes + carteSuivante;
         Carte c;
+        c.role = (int) role;
         c.jeu = filtre >= 0 && filtre < nbJeux ? filtre : i % nbJeux;
         c.graine = graineCarte (c.jeu, filtre >= 0 ? i : i / nbJeux);
+        // 0.20 : chaque carte porte un style et une intensite (filtres, ou tires de son numero : deterministe)
+        c.style = filtreStyle > 0 && filtreStyle < gen::nbStyles ? filtreStyle
+                                                                 : 1 + (int) (gen::hacher (0x57ull + 977ull * (uint64_t) i) % (uint64_t) (gen::nbStyles - 1));
+        c.intensite = filtreIntensite > 0 ? filtreIntensite : 1 + (int) (gen::hacher (0x1Dull + 613ull * (uint64_t) i) % 5ull);
+        if (filtreStyle > 0 || filtreIntensite > 0)
+            c.graine = gen::hacher (c.graine + 131ull * (uint64_t) c.style + 17ull * (uint64_t) c.intensite);
         gen::Demande d;
         d.role = role;
         d.jeu = c.jeu;
+        d.style = (gen::Style) c.style;
         d.graine = c.graine;
         d.harmonie = harmonie;
         d.reglages = reglagesRole();
+        if (role != roleDeLaPiste)
+            d.reglages = gen::ReglagesRole {}; // les reglages de la piste sont ceux de son role
+        if (role == gen::Role::basse && d.reglages.subdivision == 0)
+            d.reglages.subdivision = gen::profilStyle (d.style).subdivisionBasse;
         // la premiere carte est l'idee du jeu telle quelle, les autres sont mutees (comme Muter), sauf en polyphonie
         const bool poly = ! gen::monophonique (role);
         c.mutation = poly || i == 0 ? 0u : 1u + (uint32_t) (i % 3);
@@ -254,7 +359,7 @@ void PluginProcessor::calculerCartes (gen::Role role, const gen::Harmonie& harmo
         }
         if (idee && ! poly && ((gen::Moteur) (int) pMoteur->load() == gen::Moteur::markov || c.mutation > 0))
             gen::markov (idee, gen::hacher (c.graine + 31ull * c.mutation));
-        c.apercu = apercuDe (idee);
+        c.apercu = apercuCarte (idee, harmonie, c);
         c.prete = true;
         c.version = v; // une carte d'une demande passee n'est plus lue
         const juce::SpinLock::ScopedLockType l (verrouApercus);
@@ -306,13 +411,20 @@ PluginProcessor::PluginProcessor()
         using G = droz::boson::Grand;
         mappeur.declarerGrands ({ { "style", G::style }, { "role", G::role }, { "jeu", G::jeu }, { "vie", G::vie }, { "clave", G::clave } });
     }
-    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Notes propres : 100 / 101 = jeu precedent / suivant du role.
-    // Etiquette 0 : le nom du jeu (son parametre n'est qu'un numero).
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Notes propres : 100 / 101 = jeu precedent / suivant du role,
+    // 102 / 103 = idee precedente / suivante de ce jeu (les cartes de la bibliotheque).
+    // Etiquette 0 : le nom du jeu (son parametre n'est qu'un numero) ; 1 : le numero de l'idee.
     instance = (uint64_t) juce::Random::getSystemRandom().nextInt64() & 0xffffffffffffull;
     if (instance == 0)
         instance = 1; // 0 = personne, dans les zones de Boson
     mappeur.telecommander (instance, [this] (int note)
     {
+        if (note == 102 || note == 103)
+        {
+            const int k = ideeDroz(), i = k < 0 ? 0 : (k + (note == 103 ? 1 : nbIdeesDroz - 1)) % nbIdeesDroz, j = (int) pJeu->load();
+            const bool poly = ! gen::monophonique ((gen::Role) (int) pRole->load());
+            return choisirCarte (j, graineCarte (j, i), poly || i == 0 ? 0u : 1u + (uint32_t) (i % 3));
+        }
         if (note != 100 && note != 101)
             return appliquerNote (note);
         const int n = juce::jmax (1, (int) gen::jeux ((gen::Role) (int) pRole->load()).size());
@@ -325,6 +437,8 @@ PluginProcessor::PluginProcessor()
         }
     }, [this]
     {
+        const int k = ideeDroz();
+        mappeur.etiqueter (1, k < 0 ? juce::String::fromUTF8 ("Idée libre") : juce::String::fromUTF8 ("Idée ") + juce::String (k + 1));
         const auto& noms = gen::jeux ((gen::Role) (int) pRole->load());
         if (! noms.empty())
             mappeur.etiqueter (0, juce::String::fromUTF8 (noms[(size_t) juce::jlimit (0, (int) noms.size() - 1, (int) pJeu->load())]));
@@ -385,6 +499,9 @@ PluginProcessor::PluginProcessor()
     pContrePlace = lien ("contre_place");
     pContreContraire = lien ("contre_contraire");
     pAcidSilences = lien ("acid_silences");
+    pPlanPhrase = lien ("phrase_plan");
+    pLiaisons = lien ("liaisons");
+    pPhraseMesures = lien ("phrase_mesures");
     pAcidSlides = lien ("acid_slides");
     pAcidAccents = lien ("acid_accents");
     pAcidLongueur = lien ("acid_longueur");
@@ -400,6 +517,7 @@ PluginProcessor::PluginProcessor()
     pCcA = lien ("cc_a");
     pPhraseCc = lien ("phrase_cc");
     pPhraseDose = lien ("phrase_dose");
+    pPhraseMuette = lien ("phrase_muette");
     pCourbesMuettes = lien ("courbes_muettes");
     pPhraseBase = lien ("phrase_base");
     pForce = lien ("force_globale");
@@ -423,6 +541,7 @@ PluginProcessor::PluginProcessor()
         pc.mesures = apvts.getRawParameterValue (n + "mesures");
         pc.base = apvts.getRawParameterValue (n + "base");
         pc.dose = apvts.getRawParameterValue (n + "dose");
+        pc.muette = apvts.getRawParameterValue (n + "muette");
         courbeCle[(size_t) c] = -1;
         derniereCc[(size_t) c] = -1;
     }
@@ -432,11 +551,15 @@ PluginProcessor::PluginProcessor()
     // la premiere partie s ecrit dans l atelier (charger la base de Compost ici bloquerait l ouverture chez l hote)
     atelier = std::make_unique<Atelier> (*this);
     atelier->startThread (juce::Thread::Priority::low);
+    synchroCourbes = std::make_unique<droz::boson::SynchroCourbes> (droz::boson::SynchroCourbes::Cote::orbiter, instance, maintenantMs());
+    startTimerHz (5);
 }
 
 PluginProcessor::~PluginProcessor()
 {
+    stopTimer();
     atelier->stopThread (2000); // avant de quitter les zones : l'atelier y publie
+    zoneCourbes.quitter (instance);
     scenesBoson->quitter (instance);
     liens.quitter (instance);
     pistes.quitter (instance);
@@ -481,7 +604,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                         juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 60.0f,
                                                         juce::AudioParameterFloatAttributes().withLabel ("%")));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "style", 1 }, "Style",
-                                                         juce::StringArray { "Suit Cosmogony", "Ambient", "Dub techno", "Tech", "Dubstep", "IDM", "Folktronica" }, 0));
+                                                         nomsStyles(), 0));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "quantif", 1 }, "Quantif",
                                                          listeQuand(), 0)); // la liste commune (droz::gestes::Quand)
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "freeze", 1 }, "Freeze", false));
@@ -625,6 +748,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     }
     // 25/12 (Zomban) : muter toutes les courbes en un clic (la courbe de phrase comprise)
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "courbes_muettes", 1 }, "Courbes muettes", false));
+    // 0.20 (Zomban 25/12) : muter chaque courbe facilement (bouton M de sa ligne), et la courbe de phrase seule
+    for (int c = 0; c < nbCourbes; ++c)
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "c" + juce::String (c + 1) + "_muette", 1 },
+                                                           "Courbe " + juce::String (c + 1) + " muette", false));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "phrase_muette", 1 }, fr ("Courbe de phrase muette"), false));
+    // 0.21 : le plan de phrase (sub, basse, pad, accords, arpege) et les liaisons au passage de barre
+    choix ("phrase_plan", "Phrase", { fr ("Aucune (la mesure se répète)"), "AAAB", "AAAB AAAC", "ABAC" }, 1);
+    pourcent ("liaisons", "Liaisons", 30.0f);
+    // 0.22 : la longueur de la phrase en « Suit Cosmogony » (0 = celle de la grille ; Mes- / Mes+)
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "phrase_mesures", 1 }, fr ("Phrase (mesures)"), 0, 16, 0));
     return l;
 }
 
@@ -863,20 +996,33 @@ void PluginProcessor::jouerCourbes (int position, double positionNoires, bool le
         const float dose = p.dose->load() / 100.0f;
         if (c == 0)
             decalagePhrase = 0.0f;
-        if (c >= visibles || dose <= 0.0f)
+        if (c >= visibles || dose <= 0.0f || p.muette->load() > 0.5f)
         {
             derniereCc[(size_t) c] = -1;
             continue;
         }
         // 0.12 : une courbe sur le CC de la phrase ne l'envoie pas en double : elle s'ajoute a la phrase
-        const bool surPhrase = lecture && (int) p.cc->load() == (int) pPhraseCc->load() && pPhraseCc->load() > 0.5f && pPhraseDose->load() > 0.0f;
+        const bool surPhrase = lecture && (int) p.cc->load() == (int) pPhraseCc->load() && pPhraseCc->load() > 0.5f && pPhraseDose->load() > 0.0f
+                               && pPhraseMuette->load() < 0.5f; // phrase muette : la courbe libre sort seule
         const int famille = (int) p.famille->load(), forme = juce::jlimit (1, droz::courbes::membresParFamille, (int) p.forme->load());
         const int cle = famille * 16 + forme;
         auto& courbe = courbes[(size_t) c];
-        if (cle != courbeCle[(size_t) c])
+        const int vRecue = versionRecue[(size_t) c].load (std::memory_order_acquire);
+        if (cle != courbeCle[(size_t) c] || vRecue != versionRecueJouee[(size_t) c])
         {
-            droz::courbes::generer (famille, droz::courbes::membre (famille, forme - 1), courbe);
-            courbeCle[(size_t) c] = cle;
+            // 0.22 : la courbe reprise de Biocycles pour cette famille/forme, sinon la forme de la famille
+            const juce::SpinLock::ScopedTryLockType sl (verrouReprises);
+            if (sl.isLocked())
+            {
+                if (cleRecue[(size_t) c] == cle)
+                    courbe = courbesRecues[(size_t) c];
+                else
+                    droz::courbes::generer (famille, droz::courbes::membre (famille, forme - 1), courbe);
+                courbeCle[(size_t) c] = cle;
+                versionRecueJouee[(size_t) c] = vRecue;
+            }
+            else if (courbeCle[(size_t) c] < 0)
+                droz::courbes::generer (famille, droz::courbes::membre (famille, forme - 1), courbe); // premiere fois : sans attendre
         }
         static constexpr double longueurs[5] = { 4.0, 8.0, 16.0, 32.0, 64.0 };
         const double longueur = longueurs[juce::jlimit (0, 4, (int) p.mesures->load())];
@@ -896,6 +1042,140 @@ void PluginProcessor::jouerCourbes (int position, double positionNoires, bool le
             derniereCc[(size_t) c] = v;
         }
     }
+}
+
+//==============================================================================
+// 0.22 Courbes partagees avec le Biocycles de la piste (droz/courbes_partagees.h)
+namespace
+{
+constexpr double longueursCourbe[5] = { 4.0, 8.0, 16.0, 32.0, 64.0 };
+}
+
+void PluginProcessor::courbeAffichee (int c, droz::courbes::Courbe& out) const
+{
+    c = juce::jlimit (0, nbCourbes - 1, c);
+    const auto n = "c" + juce::String (c + 1) + "_";
+    const int f = (int) apvts.getRawParameterValue (n + "famille")->load();
+    const int m = juce::jlimit (1, droz::courbes::membresParFamille, (int) apvts.getRawParameterValue (n + "forme")->load());
+    {
+        const juce::SpinLock::ScopedLockType sl (verrouReprises);
+        if (cleRecue[(size_t) c] == f * 16 + m)
+        {
+            out = courbesRecues[(size_t) c];
+            return;
+        }
+    }
+    droz::courbes::generer (f, droz::courbes::membre (f, m - 1), out);
+}
+
+void PluginProcessor::timerCallback()
+{
+    synchroniserCourbes();
+}
+
+void PluginProcessor::synchroniserCourbes()
+{
+    static_assert (nbCourbes <= droz::boson::courbesPartagees);
+    namespace bo = droz::boson;
+    const uint64_t ms = maintenantMs();
+    if (! biocyclesLie.load())
+    {
+        // Biocycles parti : on efface la publication (le prochain repart de « le premier ouvert gagne »)
+        if (synchroActive && (ensembleCourbes == nullptr || bo::CourbesPartagees::effacer (*ensembleCourbes, ms)))
+        {
+            synchroCourbes->oublier();
+            synchroActive = false;
+        }
+        return;
+    }
+    if (ensembleCourbes == nullptr)
+        ensembleCourbes = zoneCourbes.ensemble (instance, true, ms);
+    if (ensembleCourbes == nullptr || synchroCourbes == nullptr)
+        return;
+    synchroActive = true;
+    const auto regler = [this] (const juce::String& id, float v) {
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id)))
+        {
+            const float n = p->convertTo0to1 (p->getNormalisableRange().snapToLegalValue (v));
+            if (std::abs (p->getValue() - n) > 1.0e-6f)
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (n);
+                p->endChangeGesture();
+            }
+        }
+    };
+    const auto remplir = [this] (bo::JeuCourbes& j) {
+        j.nb = juce::jlimit (1, nbCourbes, courbesVisibles.load());
+        for (int c = 0; c < nbCourbes; ++c)
+        {
+            const auto& p = pCourbes[(size_t) c];
+            auto& o = j.c[(size_t) c];
+            o.cc = juce::jlimit (0, 127, (int) p.cc->load());
+            o.famille = (int) p.famille->load();
+            o.membre = juce::jlimit (1, droz::courbes::membresParFamille, (int) p.forme->load()) - 1;
+            {
+                const juce::SpinLock::ScopedLockType sl (verrouReprises);
+                if (cleRecue[(size_t) c] == o.famille * 16 + o.membre + 1)
+                    o.membre = -1; // une courbe dessinee ou evoluee reprise de Biocycles le reste
+            }
+            o.longueurNoires = (float) longueursCourbe[juce::jlimit (0, 4, (int) p.mesures->load())];
+            const float base = p.base->load() / 127.0f, demi = 0.5f * p.dose->load() / 100.0f;
+            o.bas = juce::jlimit (0.0f, 1.0f, base - demi);
+            o.haut = juce::jlimit (0.0f, 1.0f, base + demi);
+            o.muette = p.muette->load() > 0.5f ? 1 : 0;
+            droz::courbes::Courbe k;
+            courbeAffichee (c, k);
+            bo::ecrirePoints (k, o);
+            std::memset (o.nom, 0, sizeof (o.nom));
+            const auto nom = apvts.state.getProperty (juce::Identifier ("c" + juce::String (c + 1) + "_nom"), {}).toString();
+            nom.copyToUTF8 (o.nom, (size_t) bo::tailleNomCourbe - 1); // copie bornee (le dernier octet reste nul)
+        }
+    };
+    const auto appliquer = [this, &regler] (const bo::JeuCourbes& j) {
+        const int nb = juce::jlimit (1, nbCourbes, (int) j.nb);
+        courbesVisibles = nb;
+        for (int c = 0; c < nb; ++c) // les courbes cachees gardent leurs reglages
+        {
+            const auto& o = j.c[(size_t) c];
+            const auto n = "c" + juce::String (c + 1) + "_";
+            const int f = juce::jlimit (0, droz::courbes::nombreFamilles - 1, (int) o.famille);
+            const int m = o.membre >= 0 ? juce::jlimit (1, droz::courbes::membresParFamille, (int) o.membre + 1)
+                                        : juce::jlimit (1, droz::courbes::membresParFamille, (int) pCourbes[(size_t) c].forme->load());
+            regler (n + "cc", (float) juce::jlimit (0, 127, (int) o.cc));
+            regler (n + "famille", (float) f);
+            regler (n + "forme", (float) m);
+            int mes = 0;
+            for (int k = 1; k < 5; ++k)
+                if (std::abs (std::log2 (longueursCourbe[k] / std::max (0.125, (double) o.longueurNoires)))
+                    < std::abs (std::log2 (longueursCourbe[mes] / std::max (0.125, (double) o.longueurNoires))))
+                    mes = k;
+            regler (n + "mesures", (float) mes);
+            const float bas = juce::jlimit (0.0f, 1.0f, o.bas), haut = juce::jlimit (0.0f, 1.0f, o.haut);
+            regler (n + "base", (float) juce::roundToInt (127.0f * 0.5f * (bas + haut)));
+            regler (n + "dose", juce::jlimit (0.0f, 100.0f, 100.0f * std::abs (haut - bas)));
+            regler (n + "muette", o.muette != 0 ? 1.0f : 0.0f);
+            if (o.nom[0] != 0)
+                apvts.state.setProperty (juce::Identifier (n + "nom"), juce::String::fromUTF8 (o.nom, (int) strnlen (o.nom, bo::tailleNomCourbe)), nullptr);
+            // les points : gardes seulement s'ils different de la forme de la famille (courbe dessinee ou evoluee)
+            droz::courbes::Courbe recue, forme;
+            bo::lirePoints (o, recue);
+            droz::courbes::generer (f, droz::courbes::membre (f, m - 1), forme);
+            {
+                const juce::SpinLock::ScopedLockType sl (verrouReprises);
+                if (recue.taille() > 0 && ! recue.memeForme (forme))
+                {
+                    courbesRecues[(size_t) c] = recue;
+                    cleRecue[(size_t) c] = f * 16 + m;
+                }
+                else
+                    cleRecue[(size_t) c] = -1;
+            }
+            versionRecue[(size_t) c].fetch_add (1, std::memory_order_release);
+        }
+        courbesReprises.fetch_add (1);
+    };
+    synchroCourbes->pas (*ensembleCourbes, ms, remplir, appliquer);
 }
 
 //==============================================================================
@@ -966,7 +1246,7 @@ void PluginProcessor::jouerPhrase (int position, double positionNoires) noexcept
     namespace ph = droz::phrase;
     const int cc = (int) pPhraseCc->load();
     const float dose = pPhraseDose->load() / 100.0f;
-    if (cc <= 0 || dose <= 0.0f || pCourbesMuettes->load() > 0.5f)
+    if (cc <= 0 || dose <= 0.0f || pCourbesMuettes->load() > 0.5f || pPhraseMuette->load() > 0.5f)
     {
         derniereCcPhrase = -1;
         return;
@@ -1172,6 +1452,8 @@ gen::ReglagesRole PluginProcessor::reglagesRole() const noexcept
     r.percEvite = pPercEvite->load() > 0.5f;
     r.rarete = pRarete->load() / 100.0f;
     r.transFins = pTransFins->load() > 0.5f;
+    r.planPhrase = i (pPlanPhrase);
+    r.liaisons = pLiaisons->load() / 100.0f;
     return r;
 }
 
@@ -1497,8 +1779,15 @@ void PluginProcessor::travailler()
     }
     const bool relie = vivant && macros;
     const bool jeuOk = relie && bosonJeu.lire (jeuBoson);
-    const gen::Harmonie harmonie = autonome ? grilleAutonome
-                                            : (relie ? gen::harmonieDe (etat, jeuOk ? &jeuBoson : nullptr) : gen::harmonieLocale());
+    const gen::Harmonie harmonieGrille = autonome ? grilleAutonome
+                                                  : (relie ? gen::harmonieDe (etat, jeuOk ? &jeuBoson : nullptr) : gen::harmonieLocale());
+    // 0.22 : en « Suit Cosmogony », Mes- / Mes+ donnent a la phrase sa propre longueur (la grille ne bouge pas)
+    gen::Harmonie harmonie = harmonieGrille, harmonieCompo = harmonieGrille;
+    {
+        const int voulue = autonome ? 0 : (int) pPhraseMesures->load();
+        phraseMesuresJouee = gen::etendrePhrase (harmonieGrille, voulue, harmonieCompo, harmonie) ? voulue : 0;
+        grilleMesuresVue = std::max (1, (int) std::lround (harmonieGrille.cycle / 4.0));
+    }
     int bus = (int) pBus->load();
     bus = bus <= 0 ? gen::busDefaut (role) : bus - 1;
     const int source = (int) pEnergieSource->load();
@@ -1545,8 +1834,8 @@ void PluginProcessor::travailler()
     styleVue = (int) styleJoue;
 
     // Idee : recomposee seulement si ce qui l'ecrit change (une nouvelle grille la re-realise, sans la recomposer)
-    cycleLien = (float) harmonie.cycle;
-    const int mesures = std::max (1, (int) std::ceil (harmonie.cycle / 4.0 - 1.0e-9));
+    cycleLien = (float) harmonieGrille.cycle;
+    const int mesures = std::max (1, (int) std::ceil (harmonieCompo.cycle / 4.0 - 1.0e-9));
     uint64_t k = 0xCBF29CE484222325ull;
     k = mel (k, (int) role);
     k = mel (k, jeu);
@@ -1588,8 +1877,11 @@ void PluginProcessor::travailler()
         d.styleCosmogony = styleCompost;
         const bool poly = ! gen::monophonique (role);
         d.graine = (poly && mutation.load() > 0) ? gen::hacher (graine.load() ^ mutation.load()) : graine.load();
-        d.harmonie = harmonie;
+        d.harmonie = harmonieCompo;
         d.reglages = rg;
+        // 0.19 : la basse prend la sous-division du style quand son reglage est « selon le jeu » (psytrance : roulante)
+        if (role == gen::Role::basse && d.reglages.subdivision == 0)
+            d.reglages.subdivision = gen::profilStyle (styleJoue).subdivisionBasse;
         gen::Idee nouvelle;
         {
             const gen::LocaleC localeC;
@@ -1612,7 +1904,7 @@ void PluginProcessor::travailler()
         const juce::ScopedLock li (verrouIdee);
         ideeVue = idee;
     }
-    calculerApercus (role, harmonie);
+    calculerApercus (role, harmonieCompo);
 
     gen::Jeu j;
     j.role = role;
@@ -2510,6 +2802,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("galaxie", galaxie.load(), nullptr);
     state.setProperty ("page", pageAffichee.load(), nullptr);
     state.setProperty ("disposition", disposition.load(), nullptr);
+    state.setProperty ("biblio_preecoute", biblioPreecoute.load(), nullptr);
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
     state.setProperty ("courbes_visibles", courbesVisibles.load(), nullptr);
     state.setProperty ("garder_courbes", garderCourbes.load(), nullptr);
@@ -2617,10 +2910,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     galaxie = juce::jlimit (0, nbGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
     pageAffichee = juce::jlimit (0, 4, static_cast<int> (state.getProperty ("page", 0)));
     disposition = juce::jlimit (-1, 1023, static_cast<int> (state.getProperty ("disposition", -1)));
+    biblioPreecoute = static_cast<bool> (state.getProperty ("biblio_preecoute", false));
     const auto im = state.getProperty ("instance_mappage", juce::String()).toString();
     if (im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
-    courbesVisibles = juce::jlimit (4, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
+    courbesVisibles = juce::jlimit (1, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
     garderCourbes = static_cast<bool> (state.getProperty ("garder_courbes", false));
     {
         juce::StringArray pts;

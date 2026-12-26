@@ -200,3 +200,27 @@
 - `touchosc/` : `generer.py` fabrique `Droz Live.tosc`, toute la logique est dans `racine.lua` (aucun message OSC natif : pas de boucle), chaque controle dit ce qu'il fait dans son tag. `essais/` : hote sans DAW + fausse tablette + apercus. Pas encore ouvert dans le vrai TouchOSC.
 - Identite de tablette = adresse IP : deux tablettes derriere la meme IP n'en feraient qu'une.
 - Relecture (second agent) : memoires d'Orbiter jamais affichees (instance tiree trop tard), Tempo qui sautait de 10 BPM, places prises trop vite a l'ouverture d'un projet, retours trop rares pour les anciens fichiers : corriges. Laisse : deux pistes dupliquees dans l'hote peuvent echanger leurs places a la reouverture.
+
+## 2026-12-25 : 0.12, octave par accord et grille publiee depuis le pas 1
+- Zomban : « des fois on veut l'accord de quinte au dessus, mais des fois en dessous ». Accord::octave (PR commun #365,
+  ex-octet reserve, -2..+2) ; harmonie::notes compte la fondamentale depuis la tonique (avant : depuis do, le V sautait
+  d'octave selon la tonalite) ; menu « Octave de l'accord » ; 8vb / 8va / 15mb / 15ma dans le nom (les polices Droz n'ont pas de fleches), relus par depuisChiffrage ; grilles
+  du projet : 7e champ facultatif.
+- Bug signale par Zomban dans Orbiter (degres qui sautent a chaque mesure) : remplir() publiait la grille tournee depuis
+  le pas qui joue (pasCourant = 0) ; Orbiter la pose sur son propre cycle, donc l'harmonie changeait a chaque pas.
+  Maintenant : depuis le pas 1 avec le vrai pasCourant ; fenetre tournee seulement au-dela de 32 pas.
+
+## 2026-12-26 : 0.12.1, annonces Boson ignorees
+- Le DS 0.38 envoie des evenements `annonce` (coups prevus, pour la boite a rythme). La grille vivante les ignore
+  comme `presence` : sinon un point parasite par annonce. Visuel seulement.
+
+## 2026-12-26 : 0.13.0, looper sur la tablette (demande de Zomban)
+- `Tablette::looper` > `commanderLooper` ; retours `retoursLooper` (/droz/live/looper, /droz/live/prise/N). Une case de la tablette
+  garde la prise et son heure : si la case a change de prise entre-temps, le bouton ne touche a rien.
+- `sansPrises` : ce que la tablette change par menu, pas ou commande est ecarte de REC pendant 0,6 s (sinon la boucle remettait
+  le meme preset sans fin).
+- Vrai defaut trouve par l'essai : un geste plus long que la boucle relancait une prise, qui coupait la bonne et gardait la
+  main immobile. `Looper::dejaPris`, teste. Reste connu : une main
+  immobile plus de 0,3 s compte comme lachee, la rebouger refait une prise.
+- TouchOSC ne dit pas si le y d'un pad monte ou descend : `racine.lua` le mesure au premier contact (`yBas`). L'essai de bout en
+  bout passe dans les deux sens (`Y_EN_HAUT=1`). Pas essaye sur une vraie tablette avant la sortie.

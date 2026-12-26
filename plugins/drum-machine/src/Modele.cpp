@@ -292,7 +292,7 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
     e.son = x.getStringAttribute ("usine");
     const auto m = juce::StringArray::fromTokens (x.getStringAttribute ("origine"), " ", {});
     for (int i = 0; i < nbMacros; ++i)
-        e.macros[(size_t) i] = i < m.size() ? nombre (m[i], 0.5f, 0.0f, 1.0f) : 0.5f;
+        e.macros[(size_t) i] = i < m.size() ? nombre (m[i], 0.5f, 0.0f, 1.0f) : i < nbBase ? 0.5f : neutreMacro (i);
     p.sample.niveauDb = reel (x, "s_niveau", -6.0f, -60.0f, 12.0f);
     p.sample.decalageMs = reel (x, "s_decalage", 0.0f, -10.0f, 30.0f);
     p.sample.demiTons = reel (x, "s_tons", 0.0f, -24.0f, 24.0f);

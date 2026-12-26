@@ -55,6 +55,19 @@ public:
     int outil = 0; // 0.22 : 0 = normal, 1 = crayon (B), 2 = gomme (E)
     bool modePitch = false; // bouton Pitch : glisser regle la hauteur (Alt : le roll glisse)
     int memVel = 100, memProb = 100; // valeurs des nouveaux pas (voyants Vel / Prob)
+    // 0.39 : dans la Drum Machine, la piste choisie est commune aux pages, et sa couleur est celle de son groupe de sons
+    std::function<void (int)> surPiste;
+    int pisteChoisie = -1;
+    // Page Synthese : la colonne des pistes parle des sons. Le de, la bibliotheque, le cadenas et l'engrenage d'une piste
+    // agissent alors sur son son ; toucher un nom choisit la piste, rien d'autre.
+    struct PourLesSons
+    {
+        std::function<bool (int)> cadenas;
+        std::function<void (int)> basculerCadenas, tirer, choisir, menu;
+    };
+    std::unique_ptr<PourLesSons> pourLesSons;
+    std::function<juce::String (int)> sousNom; // a la place du groupe, sous le nom de la piste : le son qu'elle joue
+    juce::Colour couleurDe (int v) const;
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
     std::function<void (int)> surDeGroupe; // 0.16 : de d'un groupe (0 K+S, 1 hats, 2 percus), quantifie par l'interface
     std::function<void (uint32_t, const juce::String&)> surChoix; // 0.24 : bibliotheque d'une piste (ou de la selection)
@@ -412,6 +425,7 @@ private:
         PanneauCourbes& panneau;
         int i;
         juce::ComboBox cible, param, forme;
+        juce::TextEditor nom; // 0.37 : parametre pilote dans la cible (« vers… »)
         BoutonIcone verrou { BoutonIcone::cadenas }, de { BoutonIcone::de }, croix { BoutonIcone::croix };
         Bouton on;
         // crayon
@@ -650,10 +664,8 @@ private:
     juce::Rectangle<int> ligne (int i) const { return etroit() ? juce::Rectangle<int> { 8, 8 + i * 104, getWidth() - 16, 32 } : juce::Rectangle<int> { 16, 22 + i * pasLigne(), getWidth() - 32, pasLigne() - 4 }; }
     int pasLigne() const { return juce::jlimit (22, 38, (getHeight() - 24) / 5); } // 24/12 : 5 roles dans la fenetre du bas, plus basse
     int hPuce() const { return etroit() ? 26 : juce::jmin (26, pasLigne() - 6); }
-    juce::Rectangle<int> puceRang (int i, int k) const
-    {
-        return etroit() ? juce::Rectangle<int> { getWidth() - 8 - (5 - k) * 32 + 4, ligne (i).getY() + 3, 28, 26 } : juce::Rectangle<int> { 150 + k * 32, ligne (i).getCentreY() - hPuce() / 2, 28, hPuce() };
-    }
+    // 25/12 (Zomban) : le rang reste interne (celui du role), il n'est plus montre
+    static constexpr int xAvec = 150;
     juce::Rectangle<int> puceRelation (int i, int k) const;
     PluginProcessor& processor;
     std::array<juce::ComboBox, 5> avec, fins;
@@ -719,6 +731,12 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
     std::function<void (int)> changerTaille;
+
+    // 0.39 : la page Sequences de la Drum Machine, qui dessine elle-meme l'en-tete
+    Grille& laGrille() noexcept { return grille; }
+    void basculerExport();
+    void dire (const juce::String& t) { message (t); }
+    void varierTout() { lancerRnd (-1); }
 
 private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -797,6 +815,7 @@ private:
 
     Bouton exportB, patternsB, ajouterPisteB, courbesVisB;
     void menuPatterns();
+    bool integree() const noexcept { return processor.sons() != nullptr; }
     void ouvrirBibliotheque (const std::string& sc = "rythme");
     juce::Rectangle<float> caseArc (int b, int Lb) const;
     void voirMesure (int bar);

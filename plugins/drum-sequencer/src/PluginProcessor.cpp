@@ -111,6 +111,8 @@ std::pair<int, int> tempoUsuel (int rang)
         { "Liquid", { 168, 176 } }, { "Jungle", { 160, 175 } }, { "Breakbeat", { 125, 140 } }, { "Rock", { 90, 140 } },
         { juce::String::fromUTF8 ("Métal"), { 100, 200 } }, { "Funk", { 95, 115 } }, { "Soul", { 85, 110 } }, { "Afro house", { 118, 124 } },
         { "Amapiano", { 108, 115 } }, { "Dembow", { 88, 100 } }, { "Afrobeat", { 95, 115 } }, { "Reggae one drop", { 110, 140 } },
+        { "Deep dubstep", { 136, 142 } }, { "Trip-hop", { 80, 95 } }, { juce::String::fromUTF8 ("Électro"), { 120, 132 } },
+        { "IDM / Glitch", { 100, 140 } },
     };
     const auto it = T.find (nomsStyles()[rang]);
     return it != T.end() ? it->second : std::pair<int, int> { 0, 0 };
@@ -192,14 +194,7 @@ PluginProcessor::PluginProcessor()
             paramVal[(size_t) i] = apvts.getParameter (ids[i]);
         }
     }
-    // 24/12 : les grands reglages que Cosmogony affiche et change (facade, droz/facade.h)
-    mappeur.declarerGrands ({ { "style", droz::boson::Grand::style }, { "clave_modele", droz::boson::Grand::clave },
-                              { "energie", droz::boson::Grand::energie }, { "densite", droz::boson::Grand::densite },
-                              { "complexite", droz::boson::Grand::complexite }, { "symetrie", droz::boson::Grand::symetrie },
-                              { "vie", droz::boson::Grand::vie }, { "swing", droz::boson::Grand::swing }, { "humain", droz::boson::Grand::humain } });
-    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 11 : le nom des pistes du kit.
-    mappeur.telecommander (instanceBoson, [this] (int note) { commanderNote (note); },
-                           [this] { for (int v = 0; v < dds::nbPistes; ++v) mappeur.etiqueter (v, nomPiste (v)); });
+    creerMappeur();
     synchro.p = this;
     synchro.startTimerHz (30);
     for (auto& d : decalage)
@@ -209,10 +204,73 @@ PluginProcessor::PluginProcessor()
     sortie.ensureSize (65536);
     reserve.ensureSize (65536);
     dds::preparerCourbes (editionsUI, pStyle->load());
+    editionsUI.ajoutees = (uint8_t) (dds::maxPistes - dds::nbPistes); // 0.29 : les 16 places de la Drum Machine, toutes jouees
+    carteNotes = (int) dds::Carte::drozDrumMachine;                      // 0.29 : un nouveau DS suit la Drum Machine s'il y en a une
+    publierSons();
     publierEditions();
     // Mes regles : le choix gardé sur le poste sert de départ (un projet relu garde les siennes)
     if (auto x = juce::XmlDocument::parse (dossierBibliotheque().getChildFile ("preferences.xml")))
         reglesActives = static_cast<uint32_t> (x->getIntAttribute ("regles", 0));
+}
+
+void PluginProcessor::creerMappeur()
+{
+    const juce::ScopedLock l (verrouMappeur);
+    mappeur = std::make_unique<droz::boson::Mappeur> (*this, droz::boson::Source::drumSequencer, "Drum Sequencer");
+    if (instanceMappage != 0)
+        mappeur->poserInstance (instanceMappage);
+    // 24/12 : les grands reglages que Cosmogony affiche et change (facade, droz/facade.h)
+    mappeur->declarerGrands ({ { "style", droz::boson::Grand::style }, { "clave_modele", droz::boson::Grand::clave },
+                              { "energie", droz::boson::Grand::energie }, { "densite", droz::boson::Grand::densite },
+                              { "complexite", droz::boson::Grand::complexite }, { "symetrie", droz::boson::Grand::symetrie },
+                              { "vie", droz::boson::Grand::vie }, { "swing", droz::boson::Grand::swing }, { "humain", droz::boson::Grand::humain } });
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 11 : le nom des pistes du kit ; 12 : l'idee.
+    // Notes propres : 100 / 101 = idee precedente / suivante du style (celles de la bibliotheque), a la meme intensite.
+    mappeur->telecommander (instanceBoson, [this] (int note)
+                            {
+                                if (note != 100 && note != 101)
+                                    return commanderNote (note);
+                                const int k = ideeDroz(), sens = note == 101 ? 1 : nbIdeesDroz - 1;
+                                choisirGroove (juce::roundToInt (pVal[(size_t) dds::vStyle]->load()), graineIdee (k < 0 ? 0 : (k + sens) % nbIdeesDroz),
+                                               juce::roundToInt (pVal[(size_t) dds::vIntensite]->load()));
+                            },
+                            [this]
+                            {
+                                for (int v = 0; v < dds::nbPistes; ++v)
+                                    mappeur->etiqueter (v, nomPiste (v));
+                                const int k = ideeDroz();
+                                mappeur->etiqueter (12, k < 0 ? juce::String::fromUTF8 ("Idée libre") : juce::String::fromUTF8 ("Idée ") + juce::String (k + 1));
+                            });
+}
+
+int PluginProcessor::ideeDroz() const
+{
+    const auto* p = apvts.getRawParameterValue ("graine");
+    const auto g = static_cast<uint32_t> (juce::jmax (0, juce::roundToInt (p->load())));
+    for (int k = 0; k < nbIdeesDroz; ++k)
+        if (graineIdee (k) == g)
+            return k;
+    return -1;
+}
+
+void PluginProcessor::veiller (bool endormi)
+{
+    if (horsLigne.exchange (endormi) == endormi)
+        return;
+    if (! endormi)
+        return creerMappeur();
+    {
+        const juce::ScopedLock l (verrouMappeur);
+        if (mappeur != nullptr)
+            instanceMappage = mappeur->instance();
+        mappeur.reset();
+    }
+    scenesBoson->quitter (instanceBoson);
+    pistesBoson.quitter (instanceBoson);
+    kitsBoson.quitter (instanceBoson);
+    live2->quitter (instanceBoson);
+    clavesBoson.quitter (instanceBoson);
+    maCaseClave = nullptr;
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -369,6 +427,9 @@ Reglages reglagesDe (const float* val, const int32_t* dec, const Editions* ed) n
     r.graine = static_cast<uint32_t> (val[vGraine]);
     for (int v = 0; v < nbPistes; ++v)
         r.decalage[v] = dec[v];
+    if (ed != nullptr)
+        for (int v = nbPistes; v < maxPistes; ++v)
+            r.decalage[v] = ed->decalageLibre[v - nbPistes];
     if (ed != nullptr)
     {
         // 0.17 : roles et clave
@@ -572,15 +633,46 @@ void PluginProcessor::appliquerVie (double vie, double vieFills, double vieCourb
         cq.varChangent = false;
 }
 
+float PluginProcessor::valeurJouee (int i) const noexcept
+{
+    const float v = pVal[(size_t) i]->load();
+    if (integration == nullptr)
+        return v;
+    const float d = integration->decalage (i);
+    if (std::abs (d) < 1.0e-3f || paramVal[(size_t) i] == nullptr)
+        return v;
+    const auto& plage = paramVal[(size_t) i]->getNormalisableRange();
+    return plage.snapToLegalValue (juce::jlimit (plage.start, plage.end, v + d));
+}
+
+float PluginProcessor::vieJouee() const noexcept
+{
+    return integration == nullptr ? pVie->load() : juce::jlimit (0.0f, 100.0f, pVie->load() + integration->decalage (dds::nbValeurs));
+}
+
+void PluginProcessor::ajouterMacros (float* val) const noexcept
+{
+    if (integration == nullptr)
+        return;
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        if (const float d = integration->decalage (i); std::abs (d) >= 1.0e-3f && paramVal[(size_t) i] != nullptr)
+        {
+            const auto& plage = paramVal[(size_t) i]->getNormalisableRange();
+            val[i] = plage.snapToLegalValue (juce::jlimit (plage.start, plage.end, val[i] + d));
+        }
+}
+
 void PluginProcessor::reglerVie (Jeu& J) const noexcept
 {
-    J.vie = juce::jlimit (0.0, 2.0, pVie->load() / 50.0 * (1.0 + 0.25 * palierVie));
+    J.vie = juce::jlimit (0.0, 2.0, vieJouee() / 50.0 * (1.0 + 0.25 * palierVie));
     J.vieFills = pVieFills->load() / 50.0;
     J.vieCourbes = pVieCourbes->load() / 50.0;
     static constexpr int R[] = { 0, 4, 8, 16 };
     J.retour = R[juce::jlimit (0, 3, static_cast<int> (pRetour->load()))];
     J.regles = reglesActives.load();
     J.carte = carteNotes.load();
+    for (int v = 0; v < dds::maxPistes; ++v)
+        J.sons[v] = sonMoteur[(size_t) v].load (std::memory_order_relaxed);
 }
 
 void PluginProcessor::reglerRegles (uint32_t m)
@@ -600,6 +692,7 @@ void PluginProcessor::Jeu::calculer() noexcept
 {
     r = dds::reglagesDe (x.val, x.decalage, &x.ed);
     r.regles = regles;
+    std::copy (std::begin (sons), std::end (sons), std::begin (r.son));
     N = r.pas;
     p = dds::dureePas (N);
     cq = dds::calquesDe (x.val);
@@ -611,6 +704,12 @@ void PluginProcessor::Jeu::calculer() noexcept
     {
         dds::Reglages rv = r;
         appliquerVie (vie * 50.0, vieFills * 50.0, vieCourbes * 50.0, rv, cq, evolution);
+        if (fillTenu)
+        {
+            cq.main = false;
+            std::fill (std::begin (cq.fill), std::end (cq.fill), true);
+            cq.longueurFill = 16;
+        }
         r.courbesVivantes = rv.courbesVivantes;
         r.variation = rv.variation; // la variation ne change pas la generation, seulement la lecture (ornements)
     }
@@ -651,13 +750,14 @@ dds::Reglages PluginProcessor::reglages() const
     float val[dds::nbValeurs];
     int32_t dec[dds::nbPistes];
     for (int i = 0; i < dds::nbValeurs; ++i)
-        val[i] = pVal[(size_t) i]->load();
+        val[i] = valeurJouee (i);
     for (int v = 0; v < dds::nbPistes; ++v)
         dec[v] = decalage[(size_t) v].load (std::memory_order_relaxed);
     auto r = dds::reglagesDe (val, dec, &editionsUI);
+    std::copy (std::begin (kitPerso.son), std::end (kitPerso.son), std::begin (r.son));
     dds::Calques cq;
     double e = 0.0;
-    appliquerVie (pVie->load(), pVieFills->load(), pVieCourbes->load(), r, cq, e);
+    appliquerVie (vieJouee(), pVieFills->load(), pVieCourbes->load(), r, cq, e);
     r.regles = reglesActives.load();
     return r;
 }
@@ -666,13 +766,13 @@ dds::Calques PluginProcessor::calques() const
 {
     float val[dds::nbValeurs];
     for (int i = 0; i < dds::nbValeurs; ++i)
-        val[i] = pVal[(size_t) i]->load();
+        val[i] = valeurJouee (i);
     auto c = dds::calquesDe (val);
     dds::calquesEditions (c, editionsUI);
     dds::calquesStructure (c, structureUI);
     dds::Reglages r;
     double e = 0.0;
-    appliquerVie (pVie->load(), pVieFills->load(), pVieCourbes->load(), r, c, e);
+    appliquerVie (vieJouee(), pVieFills->load(), pVieCourbes->load(), r, c, e);
     return c;
 }
 
@@ -816,7 +916,7 @@ int PluginProcessor::roleEffectif (int v) const
     const auto r = reglages();
     const auto kit = dds::kitDe (r);
     dds::roles::Role ro[dds::maxPistes];
-    dds::roles::resoudre (dds::styleDuRang (r.style), kit.son, r.role, ro);
+    dds::rolesDuKit (dds::styleDuRang (r.style), kit, r.role, ro);
     return v >= 0 && v < dds::maxPistes ? ro[v] : 0;
 }
 
@@ -917,6 +1017,8 @@ void PluginProcessor::publierClave()
         publierEditions();
     }
     // la notre, pour Orbiter, Biocycles et Cosmogony (vide si les roles sont coupes)
+    if (horsLigne.load())
+        return;
     if (maCaseClave == nullptr)
         maCaseClave = clavesBoson.prendre (instanceBoson, maintenant);
     if (maCaseClave != nullptr)
@@ -967,13 +1069,17 @@ void PluginProcessor::annoncerPiste()
     if (nom.isEmpty())
         nom = "Drum Sequencer";
     pisteAnnonceeMs = juce::Time::getMillisecondCounter();
-    mappeur.nommer (nom); // 24/12 : le nom de la piste dans la facade de Cosmogony
+    if (horsLigne.load())
+        return;
+    mappeur->nommer (nom); // 24/12 : le nom de la piste dans la facade de Cosmogony
     pistesBoson.poser (instanceBoson, droz::boson::Source::drumSequencer, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter() + 1);
 }
 
 void PluginProcessor::inscrireLive()
 {
     inscritMs = juce::Time::getMillisecondCounter();
+    if (horsLigne.load())
+        return;
     juce::String nom;
     {
         const juce::SpinLock::ScopedLockType l (verrouNom);
@@ -989,8 +1095,69 @@ void PluginProcessor::inscrireLive()
     live2->inscrire (instanceBoson, id, (uint64_t) juce::Time::getMillisecondCounter() + 1);
 }
 
+void PluginProcessor::suivreDrumMachine()
+{
+    if (integration != nullptr)
+        return; // elle donne son kit elle-meme (suivreKit)
+    droz::kit::Kit k;
+    const bool vue = kitsBoson.lire (droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1) != 0;
+    drumMachineVue = vue;
+    if (! vue || carteNotes.load() != (int) dds::Carte::drozDrumMachine)
+    {
+        signatureDM = 0;
+        return;
+    }
+    suivreKit (k, true);
+}
+
+void PluginProcessor::suivreKit (const droz::kit::Kit& k, bool annulable)
+{
+    uint64_t sig = 1469598103934665603ull;
+    int n = 0;
+    for (int v = 0; v < droz::kit::maxPistes; ++v)
+    {
+        const auto& p = k.pistes[(size_t) v];
+        if (p.active)
+            n = v + 1;
+        for (const uint8_t b : { p.active, (uint8_t) p.son, p.note, p.groupe })
+            sig = (sig ^ b) * 1099511628211ull;
+    }
+    for (const auto& g : k.groupes)
+    {
+        sig = (sig ^ (uint8_t) (g.couleur + 1)) * 1099511628211ull;
+        for (const char c : g.nom)
+            sig = (sig ^ (uint8_t) c) * 1099511628211ull;
+    }
+    if (sig == signatureDM || n == 0)
+        return;
+    signatureDM = sig;
+    if (annulable)
+        pousserAnnulation();
+    n = juce::jlimit (dds::nbPistes, dds::maxPistes, n);
+    if (dds::nbActives (&editionsUI) < n || integration != nullptr)
+        editionsUI.ajoutees = (uint8_t) (n - dds::nbPistes);
+    for (int v = 0; v < n; ++v)
+    {
+        const auto& p = k.pistes[(size_t) v];
+        if (! p.active || (int) p.son >= droz::kit::nbSons)
+            continue;
+        kitPerso.son[v] = (int8_t) p.son;
+        kitPerso.groupe[v] = (int8_t) juce::jlimit (0, droz::kit::maxGroupes - 1, (int) p.groupe);
+        editionsUI.note[v] = (uint8_t) juce::jlimit (1, 127, (int) p.note);
+    }
+    for (int g = 0; g < droz::kit::maxGroupes; ++g)
+        if (k.groupes[(size_t) g].actif)
+            kitPerso.groupes[g] = k.groupes[(size_t) g];
+    ++versionKit;
+    publierSons();
+    publierEditions();
+}
+
 void PluginProcessor::publierScenes()
 {
+    suivreDrumMachine();
+    if (horsLigne.load())
+        return;
     auto m = std::make_unique<droz::boson::MemoiresPubliees>();
     for (int g = 0; g < droz::boson::nbGalaxiesScenes && g < nbBanques; ++g)
         for (int c = 0; c < 16; ++c)
@@ -1007,6 +1174,8 @@ void PluginProcessor::publierScenes()
 
 void PluginProcessor::ajouterPiste()
 {
+    if (integration != nullptr)
+        return integration->ajouterPiste();
     if (editionsUI.ajoutees >= dds::maxPistes - dds::nbPistes)
         return;
     pousserAnnulation();
@@ -1018,6 +1187,10 @@ void PluginProcessor::ajouterPiste()
     editionsUI.longueur[v] = 0;
     editionsUI.note[v] = editionsUI.sortiePitch[v] = editionsUI.ccPitch[v] = editionsUI.ampPitch[v] = editionsUI.solo[v] = editionsUI.evolue[v] = 0;
     editionsUI.muetLibre[v - dds::nbPistes] = 0;
+    editionsUI.decalageLibre[v - dds::nbPistes] = 0;
+    kitPerso.son[v] = kitPerso.groupe[v] = -1; // 0.29 : la place de la Drum Machine (rim, tom, crash, peau)
+    ++versionKit;
+    publierSons();
     ++editionsUI.ajoutees;
     publierEditions();
 }
@@ -1025,6 +1198,8 @@ void PluginProcessor::ajouterPiste()
 void PluginProcessor::retirerPiste (int v)
 {
     const int n = dds::nbActives (&editionsUI);
+    if (integration != nullptr)
+        return integration->retirerPiste (v);
     if (v < dds::nbPistes || v >= n)
         return;
     pousserAnnulation();
@@ -1046,11 +1221,14 @@ void PluginProcessor::retirerPiste (int v)
         e.ampPitch[w] = e.ampPitch[w + 1];
         e.solo[w] = e.solo[w + 1];
         e.muetLibre[w - dds::nbPistes] = e.muetLibre[w + 1 - dds::nbPistes];
+        e.decalageLibre[w - dds::nbPistes] = e.decalageLibre[w + 1 - dds::nbPistes]; // 0.30 : la graine suit sa piste
         kitPerso.son[w] = kitPerso.son[w + 1]; // 0.28 : le son et le groupe suivent leur piste
         kitPerso.groupe[w] = kitPerso.groupe[w + 1];
     }
     kitPerso.son[n - 1] = kitPerso.groupe[n - 1] = -1;
+    e.decalageLibre[n - 1 - dds::nbPistes] = 0;
     ++versionKit;
+    publierSons();
     --e.ajoutees;
     // courbes qui visaient cette piste : elles passent a "Tout" ; les suivantes suivent leur piste
     for (int i = 0; i < e.courbes.nb; ++i)
@@ -1088,6 +1266,8 @@ void PluginProcessor::appliquer (const dds::Instantane& x)
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = x.decalage[v];
     editionsUI = x.ed;
+    if (integration != nullptr)
+        signatureDM = 0;
     publierEditions();
 }
 
@@ -1253,21 +1433,11 @@ void PluginProcessor::tirerPiste (int v)
     pousserAnnulation();
     if (v >= dds::nbPistes)
     {
-        // piste ajoutee : des coups au hasard selon la densite (diceLane du prototype)
-        auto& rnd = juce::Random::getSystemRandom();
-        const int64_t sd = rnd.nextInt (1000000);
-        const double dn = 0.2 + 0.45 * pVal[(size_t) dds::vDensite]->load() / 100.0;
-        const auto r = reglages();
-        for (int s = 0; s < dds::maxPas; ++s)
-        {
-            editionsUI.def[0][v][s] = 0;
-            if (s < dds::longueurPiste (r, v) && dds::hash (sd, s) < dn)
-            {
-                auto x = dds::note (60 + 60 * dds::hash (sd, s, 2), dds::hash (sd, s, 3) < 0.7 ? 100 : 60, 8, 1);
-                editionsUI.def[0][v][s] = 1;
-                editionsUI.pas[0][v][s] = x;
-            }
-        }
+        // 0.29 (metiers) : la piste ajoutee rejoue sa partie avec une autre graine (plus de coups au hasard)
+        editionsUI.decalageLibre[v - dds::nbPistes] = (uint8_t) (1 + juce::Random::getSystemRandom().nextInt (254));
+        for (int ab = 0; ab < 2; ++ab)
+            for (int s = 0; s < dds::maxPas; ++s)
+                editionsUI.def[ab][v][s] = 0;
         publierEditions();
         memoireActive = -1;
         return;
@@ -1372,7 +1542,11 @@ void PluginProcessor::supprimerCourbe (int i)
         return;
     pousserAnnulation();
     for (int j = i; j + 1 < cs.nb; ++j)
+    {
         cs.c[j] = cs.c[j + 1];
+        nomsCourbes[(size_t) j] = nomsCourbes[(size_t) j + 1];
+    }
+    nomsCourbes[(size_t) cs.nb - 1] = {};
     cs.c[--cs.nb] = dds::Courbe {};
     publierEditions();
 }
@@ -1592,7 +1766,7 @@ void PluginProcessor::muterRole (int role)
             m |= 1u << v;
     if (m != 0)
         muter (0, m);
-    for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : tirees au hasard
+    for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : rejouees (autre graine)
         if (roleEffectif (v) == role)
             tirerPiste (v);
 }
@@ -1930,6 +2104,15 @@ void PluginProcessor::choisirStyle (int rang)
     publierEditions();
     editionsUI.sourceGrille = 0;
     // courbes du style (les verrouillees restent), styleDefaults du prototype
+    {
+        // 0.37 : les noms « vers… » suivent les courbes verrouillees (mises en tete par pourLeStyle), les autres repartent vides
+        std::array<juce::String, dds::Courbes::max> noms;
+        size_t k = 0;
+        for (int i = 0; i < editionsUI.courbes.nb; ++i)
+            if (editionsUI.courbes.c[i].verrou)
+                noms[k++] = nomsCourbes[(size_t) i];
+        nomsCourbes = noms;
+    }
     dds::courbes::pourLeStyle (editionsUI.courbes, dds::styleDuRang (rang), 1 + juce::Random::getSystemRandom().nextInt (9999));
     publierEditions();
     auto* p = apvts.getParameter ("style");
@@ -2185,6 +2368,8 @@ void PluginProcessor::rangerMemoire (int i)
     if (! ids.empty())
         droz::biblio::emporter (ids);
     memoireActive = i;
+    if (integration != nullptr)
+        integration->memoireRangee (i);
 }
 
 void PluginProcessor::ajouterBanque()
@@ -2211,6 +2396,8 @@ bool PluginProcessor::retirerBanque (int b)
         if (const int m = a->load(); m >= (b + 1) * 16)
             *a = m - 16;
     banquesVisibles = n - 1;
+    if (integration != nullptr)
+        integration->banqueRetiree (b, n);
     return true;
 }
 
@@ -2231,6 +2418,8 @@ void PluginProcessor::viderMemoire (int i)
     if (i < 0 || i >= nbMemoires)
         return;
     memoires[(size_t) i].pleine = false;
+    if (integration != nullptr)
+        integration->memoireVidee (i);
     if (memoireActive.load() == i)
         memoireActive = -1;
     if (memoireEnAttente.load() == i)
@@ -2241,16 +2430,32 @@ void PluginProcessor::rappelerMemoire (int i)
 {
     if (i < 0 || i >= nbMemoires || ! memoires[(size_t) i].pleine)
         return;
+    appliquerBascule(); // celle d'avant vient peut-etre de tomber : la finir avant d'en armer une autre
     // 0.16 (bug Zomban) : une memoire ne touche pas aux sorties (note MIDI, sortie et CC de la hauteur) :
     // sinon la note choisie dans l'engrenage revenait a l'ancienne au premier rappel
     // 0.17 : et les cadenas de la bibliotheque (Reglages, Motifs) gardent ce qui est verrouille.
     auto x = std::make_unique<dds::Instantane> (aTraversCadenas (*memoires[(size_t) i].contenu));
+    if (integration != nullptr && ! integration->memoirePrete (i))
+        *x = instantane(); // les sons seulement : le pattern bascule sur lui-meme, au meme moment qu'un autre
+    if (integration != nullptr)
+    {
+        uint32_t muets = 0, solos = 0;
+        for (int v = 0; v < dds::maxPistes; ++v)
+        {
+            const bool m = v < dds::nbPistes ? x->val[dds::vMuet1 + v] > 0.5f : x->ed.muetLibre[v - dds::nbPistes] != 0;
+            muets |= (uint32_t) m << v;
+            solos |= (uint32_t) (x->ed.solo[v] != 0) << v;
+        }
+        integration->muetsPrets (muets, solos);
+    }
     if (! hostPlaying.load())
     {
         pousserAnnulation();
         appliquer (*x);
         memoireActive = i;
         memoireEnAttente = -1;
+        if (integration != nullptr)
+            integration->memoireAppliquee (i);
         return;
     }
     {
@@ -2265,7 +2470,7 @@ void PluginProcessor::suivreJeu()
 {
     namespace bo = droz::boson;
     bo::Jeu j;
-    if (! jeuCosmogony.load() || ! boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! lienJeu.lire (j) || j.numero == 0)
+    if (! jeuCosmogony.load() || ! meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) || ! lienJeu.lire (j) || j.numero == 0)
     {
         jeuVuValide = false; // au retour de Cosmogony, tout est recopie une fois
         energieVueValide = false;
@@ -2547,6 +2752,11 @@ void PluginProcessor::synchroniser()
         rangerMemoire (cg);
     }
     suivreJeu();
+    appliquerBascule();
+}
+
+void PluginProcessor::appliquerBascule()
+{
     const int m = memoireBasculee.exchange (-1);
     if (m < 0)
         return;
@@ -2560,6 +2770,8 @@ void PluginProcessor::synchroniser()
     memoireActive = m;
     if (memoireEnAttente.load() == m)
         memoireEnAttente = -1;
+    if (integration != nullptr)
+        integration->memoireAppliquee (m);
     synchroFaite.store (true, std::memory_order_release);
 }
 
@@ -2568,7 +2780,9 @@ void PluginProcessor::synchroniser()
 void PluginProcessor::lireParametres() noexcept
 {
     for (int i = 0; i < dds::nbValeurs; ++i)
-        valParams[i] = pVal[(size_t) i]->load();
+        valParams[i] = valeurJouee (i);
+    if (fillTenu.load (std::memory_order_relaxed))
+        valParams[dds::vFills] = 1.0f;
 }
 
 void PluginProcessor::toutesNotesOff (juce::MidiBuffer& midi, int sample)
@@ -2680,10 +2894,20 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             // conditions par pas (Elektron) : 1:2 ... 4:4 selon la mesure, FILL / !FILL selon le fill de la mesure,
             // PRE = comme la derniere condition evaluee sur la piste (on la retrouve en remontant, rendu deterministe)
             const auto fb = [&] (int b) { return partieForcee < 0 && fillsOn && dds::fillA (J.cq, b); };
-            const auto passe = [] (int cd, int b, bool f) {
+            // 0.35 (Zomban) : PHR = 1re mesure de la phrase (cycle de 4), APF = la mesure apres un fill, ARC = 1re mesure de l'arc
+            // (16 mesures sans arc) ou la mesure de l'impact d'un drop
+            const int arcL = J.cq.arc > 0 ? J.cq.arc : 16;
+            const bool impactIci = T != nullptr && T->impact;
+            const auto passe = [&] (int cd, int b, bool f) {
                 static constexpr int den[] = { 2, 2, 4, 4, 4, 4 }, num[] = { 1, 2, 1, 2, 3, 4 };
                 if (cd >= 1 && cd <= 6)
                     return b % den[cd - 1] == num[cd - 1] - 1;
+                if (cd == 10)
+                    return b % 4 == 0;
+                if (cd == 11)
+                    return b > 0 && fb (b - 1);
+                if (cd == 12)
+                    return b % arcL == 0 || impactIci;
                 return cd == 7 ? f : (cd == 8 ? ! f : true);
             };
             bool ok = true;
@@ -2723,7 +2947,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             }
             else if (T->impact)
             {
-                x = dds::drop::impacter (joue ? x : dds::Pas {}, v, T->intensite, crash);
+                x = dds::drop::impacter (joue ? x : dds::Pas {}, v, T->intensite, crash, T->sd);
                 joue = x.on;
             }
         }
@@ -2735,10 +2959,17 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         // 0.22 (Zomban) : interactions. Le rang garde plus ou moins d'ornements, la fin de phrase suit le reglage du role,
         // et le role joue avec sa piste liee (ce qu'elle a joue a la mesure d'avant ; en lecture seulement).
         dds::roles::Role ro[dds::maxPistes];
-        dds::roles::resoudre (st, K.son, R.role, ro);
+        dds::rolesDuKit (st, K, R.role, ro);
+        // 25/12 (Zomban) : le rang n'est plus reglable. Une piste en Clave : elle mene (rang 1) ; Clave vide : Kick + Snare menent.
+        bool claveOccupee = false;
+        for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
+            claveOccupee = claveOccupee || (actifV[v] && ro[v] == dds::roles::clave);
+        dds::Structure stR = J.st;
+        for (int r = dds::roles::pouls; r <= dds::roles::accompagnement; ++r)
+            stR.rang[r - 1] = static_cast<uint8_t> (dds::inter::rangAuto (r, claveOccupee));
         bool roleLead[dds::roles::nbRoles] {};
         for (int r = dds::roles::pouls; r <= dds::roles::accompagnement; ++r)
-            roleLead[r] = dds::inter::rang (J.st, r) == 1;
+            roleLead[r] = dds::inter::rang (stR, r) == 1;
         bool leadIci = false;
         for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
             leadIci = leadIci || (joueV[v] && roleLead[ro[v]]);
@@ -2759,7 +2990,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
                 base = dds::caseJouee (R, K, J.cq, *motifA, *motifB, bar, s, v, false, false).x;
             const uint64_t masque = T != nullptr && J.liens != nullptr ? J.liens[ro[v] - 1].pour (barAbs) : 0;
             dds::Pas x = joueV[v] ? Xs[v] : dds::Pas {};
-            x = dds::inter::appliquer (J.st, x, base, orneV[v] && libre, v, ro[v], s, N, bt, bar, static_cast<uint32_t> (R.graine), masque,
+            x = dds::inter::appliquer (stR, x, base, orneV[v] && libre, v, ro[v], s, N, bt, bar, static_cast<uint32_t> (R.graine), masque,
                                        leadIci && ! roleLead[ro[v]], premiere[ro[v]] == v);
             Xs[v] = x;
             joueV[v] = x.on;
@@ -2841,6 +3072,9 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         const auto& ed = J.x.ed;
         const int noteBase = ed.note[v] > 0 ? ed.note[v] : K.note[v];
         const bool parCC = ed.sortiePitch[v] == 1;
+        // 0.31 : avec une carte de kit (Drum Machine, Addictive Drums), une note decalee jouerait un autre element
+        // (un hat 44 descendu de 6 demi-tons sortait en caisse 38) : la note reste celle de l'element
+        const bool noteFixe = J.carte != (int) dds::Carte::gm;
         const int numCC = ed.ccPitch[v] > 0 ? ed.ccPitch[v] : 102 + (v % 16);
         const int amp = ed.ampPitch[v] > 0 ? ed.ampPitch[v] : 12;
         // courbes de pitch (pCurve du prototype) : sur le cycle joue, pas sur une partie seule
@@ -2851,23 +3085,26 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         const int dt = suitTon ? decalTonal : 0;
         const int pm = mf.actif && modsFills == 1 ? mf.pitch : 0; // MIDI : le pitch du fill change la note ; Boson : la note reste
         const bool hauteur = x.aPt || x.pt != 0 || x.gl != 0 || pc != 0 || (suitTon && tonalEnCC) || pm != 0;
+        // 0.38 : coup de fond (annonce Boson a la Drum Machine) : ni fill, ni roll, ni drop, ni fantome, ni coup incertain
+        const bool dansDrop = T != nullptr && (T->montee >= 0.0 || T->impact || T->souffle);
+        const bool fond = ! deFill[v] && ! dansDrop && r == 1 && x.prob >= 100 && x.cd == 0 && ! x.ajout && K.place[v] != 1 && K.place[v] != 3;
         for (int j = 0; j < r; ++j)
         {
             const double on = t0 + j * sub;
             const int vel = juce::jlimit (1, 127, juce::roundToInt (vel0 * (r > 1 ? 0.6 + 0.4 * (j + 1) / r : 1.0)));
             const int pt = x.pt + (x.gl != 0 && r > 1 ? static_cast<int> (std::floor (x.gl * j / double (r - 1) + 0.5)) : 0) + pc + dt + pm;
             if (parCC)
-                emit (v, on, on + gate, noteBase, vel, hauteur ? numCC : -1, juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (pt * 64.0 / amp + 0.5))), pt, mf);
+                emit (v, on, on + gate, noteBase, vel, hauteur ? numCC : -1, juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (pt * 64.0 / amp + 0.5))), pt, mf, fond);
             else
-                emit (v, on, on + gate, juce::jlimit (0, 127, noteBase + pt - dt), vel, suitTon && tonalEnCC ? numCC : -1,
-                      juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (dt * 64.0 / amp + 0.5))), pt, mf);
+                emit (v, on, on + gate, juce::jlimit (0, 127, noteFixe ? noteBase : noteBase + pt - dt), vel, suitTon && tonalEnCC ? numCC : -1,
+                      juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (dt * 64.0 / amp + 0.5))), pt, mf, fond);
         }
     }
 }
 
 template <typename EmettreCC>
 void PluginProcessor::courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
-                                    const dds::drop::Temps* T) noexcept
+                                    const dds::drop::Temps* T, bool parCourbe) noexcept
 {
     const auto& cs = J.x.ed.courbes;
     if (cs.nb <= 0)
@@ -2908,7 +3145,9 @@ void PluginProcessor::courbesDuPas (Jeu& J, int64_t n, bool variations, bool fil
             }
         }
         const int v = juce::jlimit (0, 127, dds::drop::courbe (cv, montee, intensiteDrop));
-        if (dernier[c.cc & 127] != v)
+        if (parCourbe)
+            emit (i, v);
+        else if (dernier[c.cc & 127] != v)
         {
             dernier[c.cc & 127] = v;
             emit (c.cc & 127, v);
@@ -2948,7 +3187,7 @@ std::vector<PluginProcessor::NoteExport> PluginProcessor::notesExport (const Opt
     const int64_t pas = static_cast<int64_t> (longueurExport (o) * f / J->p + 0.5);
     std::vector<NoteExport> out;
     for (int64_t n = 0; n < pas; ++n)
-        coupsDuPas (*J, n, 60.0 / bpm, o.partie, o.variations, o.fills, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int, const ModFill&) {
+        coupsDuPas (*J, n, 60.0 / bpm, o.partie, o.variations, o.fills, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int, const ModFill&, bool) {
             if (o.piste < 0 || o.piste == v)
                 out.push_back ({ std::max (0.0, on) / f, std::max (0.0, off) / f, v, note, vel, cc, ccv }); // en noires du DAW
         });
@@ -3067,6 +3306,52 @@ dds::drop::Temps PluginProcessor::tempsDe (const Jeu& J, int64_t n) const noexce
     return T;
 }
 
+void PluginProcessor::annulerAnnonces (double depuisPos) noexcept
+{
+    // 0.38 : un coup deja annonce qui ne viendra plus (arret, saut) : la meme annonce, force 0
+    for (auto& a : annonces)
+        if (a.actif)
+        {
+            if (a.pos >= depuisPos)
+                envoyerAnnonce (a.v, a.note, 0, false, 0.0f, a.pos);
+            a.actif = false;
+        }
+}
+
+void PluginProcessor::envoyerAnnonce (int v, int note, int vel, bool fin, float place, double pos) noexcept
+{
+    if (integration != nullptr)
+        integration->annonce (v, vel, fin, place, pos);
+    else
+        emettre (droz::boson::annonce (droz::boson::Source::drumSequencer, note, vel, fin, place, pos));
+}
+
+bool PluginProcessor::dernierDeLaPhrase (Jeu& J, int64_t m, int v) const noexcept
+{
+    // 0.38 : le dernier coup de fond de la piste dans sa phrase (4 mesures), ou avant son fill
+    const int N = J.N;
+    const bool fillsOn = J.x.val[dds::vFills] > 0.5f;
+    const bool libre = ! J.x.ed.verrou[v];
+    const int64_t fin = (m / N / 4 + 1) * 4 * N;
+    const dds::Motif *motifA = &J.a, *motifB = &J.b;
+    int barVu = -1;
+    for (int64_t t = m + 1; t < fin; ++t)
+    {
+        const int bar = static_cast<int> (t / N), s = static_cast<int> (t % N);
+        if (bar != barVu)
+        {
+            J.motifs (bar, true, motifA, motifB);
+            barVu = bar;
+        }
+        const auto cs = dds::caseJouee (J.r, J.kit, J.cq, *motifA, *motifB, bar, s, v, libre, fillsOn && libre);
+        if (cs.origine == dds::Origine::fill)
+            return true;
+        if (cs.x.on && cs.x.prob >= 100 && cs.x.cd == 0 && cs.x.roll <= 1 && ! cs.x.ajout)
+            return false;
+    }
+    return true;
+}
+
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -3077,13 +3362,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (ms >= presenceMs + 1000 || ms < presenceMs)
         {
             presenceMs = ms;
-            boson.envoyer (droz::boson::presence (droz::boson::Source::drumSequencer, instanceBoson, JucePlugin_VersionCode));
+            emettre (droz::boson::presence (droz::boson::Source::drumSequencer, instanceBoson, JucePlugin_VersionCode));
         }
         // 0.13 : snapshots de Cosmogony. Arme : on prepare la memoire de la meme case dans la banque de la Galaxy ;
         // tombe : elle bascule a la position annoncee par Cosmogony (pas a notre propre bascule).
         namespace bo = droz::boson;
         bo::Evenement ev;
-        for (int k = 0; k < 1024 && boson.recevoir (curseurBoson, ev); ++k) // 0.23 : 64 ne suffisait plus (les notes de toutes les pistes passent par Boson)
+        for (int k = 0; k < 1024 && ! isole && boson.recevoir (curseurBoson, ev); ++k) // 0.23 : 64 ne suffisait plus (les notes de toutes les pistes passent par Boson)
         {
             if (ev.type == bo::TypeEvenement::presence && ev.source != bo::Source::drumSequencer)
             {
@@ -3172,7 +3457,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // 0.12 : le freeze est aussi un cadenas general, rien de nouveau n'entre tant qu'il tient
     if (! forcage && ! gelActif)
     {
-        const float vies[4] = { pVie->load(), pVieFills->load(), pVieCourbes->load(), pRetour->load() };
+        const float vies[4] = { vieJouee(), pVieFills->load(), pVieCourbes->load(), pRetour->load() };
         if (const uint32_t rg = reglesActives.load (std::memory_order_relaxed); rg != reglesVues)
         {
             reglesVues = rg;
@@ -3192,6 +3477,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             j.rollX = padRollX.load (std::memory_order_relaxed);
             j.rollY = padRollY.load (std::memory_order_relaxed);
+        }
+        if (const bool ft = fillTenu.load (std::memory_order_relaxed); ft != jeu->fillTenu)
+        {
+            for (auto& j : jeux)
+                j.fillTenu = ft;
+            aGenerer = true;
         }
         const uint32_t ve = versionEditions.load (std::memory_order_acquire);
         if (ve != versionEditionsLue)
@@ -3235,6 +3526,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (l.isLocked())
         {
             prochain->x = attentePartagee;
+            ajouterMacros (prochain->x.val);
             reglerVie (*prochain);
             prochain->calculer();
             memoireProchaine = memoireEnAttente.load();
@@ -3272,18 +3564,24 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     // 0.26 : panneau Pistes de Cosmogony (couper, solo, figer, regenerer)
     const auto msLive = (uint64_t) juce::Time::getMillisecondCounter() + 1;
-    pilotage.lire (*live2, instanceBoson, boson.meneurVivant (msLive), msLive);
+    pilotage.lire (*live2, instanceBoson, meneurVivant (msLive), msLive);
     if (pilotage.regenerer)
         commandeRegenerer.store (1);
 
     if (! playing || numSamples == 0)
     {
         if (wasPlaying)
+        {
             toutesNotesOff (sortie, 0);
+            annulerAnnonces (-1.0e18);
+        }
+        annonceJusqua = -1.0;
+        dernierCoupNote.fill (-1.0e18);
         wasPlaying = false;
         dropDemande.store (false);
         dropProgression.store (-1.0f);
         dropPhase.store (0);
+        fillEnCours.store (false);
         avantActif = false;
         mesureJouee = -1;
         pasJoue = -1;
@@ -3301,6 +3599,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         toutesNotesOff (sortie, 0);
     if (jumped)
     {
+        annulerAnnonces (-1.0e18); // 0.38 : l'ancienne ligne de temps ne viendra plus
+        annonceJusqua = -1.0;
+        dernierCoupNote.fill (-1.0e18);
+        pasVerifie = -1;
         avantActif = false;
         std::fill (std::begin (dernierCC), std::end (dernierCC), -1); // les courbes renvoient tout apres un saut
     }
@@ -3340,7 +3642,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         gelEnCours.store (gelActif);
 
         // 0.13 : Suit Cosmogony. Son drop (montee, respiration, intensite) devient le notre, impact sur la meme noire.
-        const bool entendu = (suitCosmogony.load() || vieCosmogony.load() || tonaliteCosmogony.load()) && boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
+        const bool entendu = (suitCosmogony.load() || vieCosmogony.load() || tonaliteCosmogony.load()) && meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1)
                              && boson.lire (cosmo);
         cosmogonyEntendu.store (entendu);
         // 24/12 (gestes communs) : la quantification de Cosmogony, pour « Suit Cosmogony »
@@ -3348,7 +3650,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             if (entendu)
                 quantifCosmo = cosmo.quantif;
-            else if (droz::boson::Etat ec; boson.meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (ec))
+            else if (droz::boson::Etat ec; meneurVivant ((uint64_t) juce::Time::getMillisecondCounter() + 1) && boson.lire (ec))
                 quantifCosmo = ec.quantif;
             else
                 quantifCosmo = 0;
@@ -3356,7 +3658,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // 0.13 : tonalite. Les sons sont supposes en do : en la, kick, snare et percus descendent de 3 demi-tons.
         {
             int d = 0;
-            if (entendu && tonaliteCosmogony.load())
+            if (entendu && tonaliteCosmogony.load() && integration == nullptr) // avec ses sons, la Drum Machine s'accorde elle-meme
             {
                 const int t = ((cosmo.tonique + cosmo.transposition) % 12 + 12) % 12;
                 d = t > 6 ? t - 12 : t;
@@ -3578,11 +3880,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 courbesDuPas (J, n, true, true, dernierCC, [&] (int cc, int val) {
                     if (oc >= 0 && oc < numSamples && nbEv < maxEv)
                         evs[(size_t) nbEv++] = { (int) oc, -1, -1, -1, nullptr, 0.0f, cc, val, 0, {} };
-                }, &T);
+                }, &T, integration != nullptr);
+                {
+                    const int FLj = J.cq.longueurFill == 16 ? J.N : (J.cq.longueurFill == 8 ? J.N / 2 : dds::pasParTemps (J.N));
+                    fillEnCours.store (s >= J.N - FLj && dds::fillA (J.cq, bar) && J.x.val[dds::vFills] > 0.5f, std::memory_order_relaxed);
+                }
             }
             const auto& K = J.kit;
             const float energie = static_cast<float> (J.r.energie);
-            coupsDuPas (J, n, secParPpq, -1, true, true, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int pt, const ModFill& mf) {
+            coupsDuPas (J, n, secParPpq, -1, true, true, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int pt, const ModFill& mf, bool) {
                 // Appartenance au bloc decidee sur l'echantillon arrondi : meme resultat quelle que soit la taille de bloc.
                 const auto oOn = offsetOf (on);
                 if (oOn >= 0 && oOn < numSamples && nbEv < maxEv)
@@ -3593,7 +3899,121 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const auto oOff = offsetOf (off);
                 if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
                     evs[(size_t) nbEv++] = { (int) oOff, v, note, 0, K.son[v], energie, -1, 0, 0, {} };
-            }, &T, decalTonal, sortieModsFills.load() <= 1 ? sortieModsFills.load() : -1, tonalEnvoye);
+            }, &T, decalTonal, integration != nullptr ? 0 : (sortieModsFills.load() <= 1 ? sortieModsFills.load() : -1), tonalEnvoye);
+        }
+    }
+    {
+        // 0.38 (fil Drum Machine) : annonces Boson des coups de fond, avanceAnnonce noires avant leur date
+        const double f = vitesse();
+        const double hostPos0 = ppq0 / f;
+        for (auto& a : annonces)
+            if (a.actif && a.pos < hostPos0)
+                a.actif = false; // passe
+        if (pilotage.muette)
+        {
+            annulerAnnonces (hostPos0);
+            annonceJusqua = ppq1 + droz::boson::avanceAnnonce * f;
+            muetteAvant = true;
+        }
+        else
+        {
+            if (muetteAvant)
+                annonceJusqua = -1.0; // de nouveau audible : on annonce des maintenant, meme en retard
+            muetteAvant = false;
+            // reverification a chaque nouveau pas : un coup annonce qui ne viendra plus (drop, mute, fill, memoire) s'annule
+            const auto pasCourant = static_cast<int64_t> (std::floor (ppq0 / jeu->p));
+            if (pasCourant != pasVerifie)
+            {
+                pasVerifie = pasCourant;
+                int64_t vus[maxAnnonces];
+                int nbVus = 0;
+                for (const auto& a : annonces)
+                {
+                    if (! a.actif || a.pos < hostPos0)
+                        continue;
+                    bool deja = false;
+                    for (int k = 0; k < nbVus; ++k)
+                        deja = deja || vus[k] == a.n;
+                    if (! deja && nbVus < maxAnnonces)
+                        vus[nbVus++] = a.n;
+                }
+                for (int k = 0; k < nbVus; ++k)
+                {
+                    const int64_t n = vus[k];
+                    // jusqu'a 2 coups de fond par piste sur ce pas (un pas de la grille de chaque motif)
+                    double posDe[dds::maxPistes][2] {};
+                    int noteDe[dds::maxPistes][2] {};
+                    int nbDe[dds::maxPistes] {};
+                    for (Jeu* C : candidats)
+                    {
+                        if (C == nullptr || motifA (static_cast<double> (n) * C->p) != C)
+                            continue;
+                        const auto T = tempsDe (*C, n);
+                        coupsDuPas (*C, n, secParPpq, -1, true, true, [&] (int v, double on, double, int note, int, int, int, int, const ModFill&, bool fond) {
+                            if (fond && v >= 0 && v < dds::maxPistes && nbDe[v] < 2)
+                            {
+                                posDe[v][nbDe[v]] = on / f;
+                                noteDe[v][nbDe[v]++] = note;
+                            }
+                        }, &T, decalTonal, -1, tonalEnvoye);
+                    }
+                    const auto vient = [&] (const Annonce& a) {
+                        for (int k2 = 0; k2 < nbDe[a.v]; ++k2)
+                            if (noteDe[a.v][k2] == a.note && std::abs (posDe[a.v][k2] - a.pos) < 1.0e-6)
+                                return true;
+                        return false;
+                    };
+                    for (auto& a : annonces)
+                        if (a.actif && a.n == n && a.pos >= hostPos0 && ! vient (a))
+                        {
+                            envoyerAnnonce (a.v, a.note, 0, false, 0.0f, a.pos);
+                            a.actif = false;
+                        }
+                }
+            }
+            // nouvelles annonces : de la ou on s'etait arrete (au depart ou apres un saut : des maintenant, meme en retard)
+            const double lo = annonceJusqua < 0.0 ? ppq0 : std::max (annonceJusqua, ppq0);
+            const double hi = ppq1 + droz::boson::avanceAnnonce * f;
+            if (hi > lo)
+            {
+                for (Jeu* C : candidats)
+                {
+                    if (C == nullptr)
+                        continue;
+                    Jeu& J = *C;
+                    const auto premier = static_cast<int64_t> (std::floor (lo / J.p)) - 4;
+                    const auto dernier = static_cast<int64_t> (std::floor (hi / J.p)) + 1;
+                    for (int64_t n = std::max<int64_t> (0, premier); n <= dernier; ++n)
+                    {
+                        if (motifA (static_cast<double> (n) * J.p) != C)
+                            continue;
+                        const auto T = tempsDe (J, n);
+                        coupsDuPas (J, n, secParPpq, -1, true, true, [&] (int v, double on, double, int note, int vel, int, int, int, const ModFill&, bool fond) {
+                            if (on >= hi || note < 0 || note > 127)
+                                return;
+                            // place libre : le temps depuis le coup precedent de cette note, quel qu'il soit (ghost, fill...)
+                            const double posC = on / f;
+                            const double avant = dernierCoupNote[(size_t) note];
+                            if (posC > avant)
+                                dernierCoupNote[(size_t) note] = posC;
+                            if (! fond || on < lo)
+                                return;
+                            int libre = -1;
+                            for (int k = 0; k < maxAnnonces && libre < 0; ++k)
+                                if (! annonces[(size_t) k].actif)
+                                    libre = k;
+                            if (libre < 0)
+                                return;
+                            const double pos = posC;
+                            const bool finP = dernierDeLaPhrase (J, T.m, v);
+                            const float place = avant > -1.0e17 ? (float) juce::jlimit (0.0, 64.0, pos - avant) : 64.0f;
+                            envoyerAnnonce (v, note, vel, finP, place, pos);
+                            annonces[(size_t) libre] = { pos, n, note, v, true };
+                        }, &T, decalTonal, -1, tonalEnvoye);
+                    }
+                }
+                annonceJusqua = hi;
+            }
         }
     }
     // La bascule est passee : le pattern rappele devient le pattern qui joue.
@@ -3607,8 +4027,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         prochainActif = false;
         forcage = true;
         synchroFaite.store (false);
-        memoireBasculee.store (memoireProchaine);
         kitBlocPrecedent = jeu->kit;
+        if (integration != nullptr) // avant memoireBasculee : l'interface qui la voit sait que l'autre moteur est prevenu
+            integration->bascule (juce::jlimit (0, juce::jmax (0, numSamples - 1), (int) juce::jlimit<int64_t> (0, numSamples, offsetOf (ppqBascule))), memoireProchaine);
+        memoireBasculee.store (memoireProchaine);
     }
     if (avantActif && ppq0 - 2.0 > ppqBascule)
         avantActif = false;
@@ -3628,6 +4050,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (int i = 0; i < nbEv; ++i)
     {
         const auto& e = evs[(size_t) i];
+        if (e.note < 0 && integration != nullptr) // e.cc : le numero de la courbe
+        {
+            const auto& cb = jeu->x.ed.courbes.c[juce::jlimit (0, dds::Courbes::max - 1, e.cc)];
+            uint32_t vise = 0;
+            for (int v = 0; v < dds::maxPistes; ++v)
+                vise |= dds::courbes::vise (cb, jeu->kit, v) ? 1u << v : 0u;
+            integration->courbe (e.sample, e.cc, cb.par, cb.cc, vise, e.ccv);
+            continue;
+        }
         if (e.note < 0) // courbe CC seule
         {
             sortie.addEvent (juce::MidiMessage::controllerEvent (canal, juce::jlimit (0, 127, e.cc), juce::jlimit (0, 127, e.ccv)), e.sample);
@@ -3635,6 +4066,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
         if (pilotage.muette && e.vel > 0)
             continue; // coupee depuis Cosmogony : les note-off passent
+        if (integration != nullptr && e.vel > 0)
+            integration->coup (e.sample, e.piste, e.vel, e.pt + (e.mf.actif ? e.mf.pitch : 0), e.mf.actif ? e.mf.decay : 0.5f,
+                               (ppq0 + e.sample / samplesPerPpq) / vitesse());
         const int note = juce::jlimit (0, 127, e.note);
         if (e.vel > 0 && e.cc >= 0)
             sortie.addEvent (juce::MidiMessage::controllerEvent (canal, juce::jlimit (0, 127, e.cc), juce::jlimit (0, 127, e.ccv)), e.sample);
@@ -3655,14 +4089,14 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 sortie.addEvent (juce::MidiMessage::controllerEvent (canal, 76, 64), e.sample);
                 ccFillsPoses = false;
             }
-            if (e.mf.actif && mode == 0)
+            if (e.mf.actif && mode == 0 && integration == nullptr)
             {
                 using PM = droz::boson::ParametreModulation;
                 const double pos = (ppq0 + e.sample / samplesPerPpq) / vitesse();
                 const auto src = droz::boson::Source::drumSequencer;
-                boson.envoyer (droz::boson::modulation (src, e.note, PM::pitch, (float) e.mf.pitch, pos));
-                boson.envoyer (droz::boson::modulation (src, e.note, PM::decay, e.mf.decay, pos));
-                boson.envoyer (droz::boson::modulation (src, e.note, PM::haas, e.mf.haas, pos));
+                emettre (droz::boson::modulation (src, e.note, PM::pitch, (float) e.mf.pitch, pos));
+                emettre (droz::boson::modulation (src, e.note, PM::decay, e.mf.decay, pos));
+                emettre (droz::boson::modulation (src, e.note, PM::haas, e.mf.haas, pos));
             }
         }
         if (e.vel > 0)
@@ -3673,7 +4107,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             tenue[(size_t) note] = true;
             sortie.addEvent (juce::MidiMessage::noteOn (canal, note, static_cast<juce::uint8> (e.vel)), e.sample);
             // 0.21.1 : chaque note jouee part aussi par Boson (grille vivante de Cosmogony), relachee a vel 0
-            boson.envoyer (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, e.vel,
+            emettre (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, e.vel,
                                                    (ppq0 + e.sample / samplesPerPpq) / vitesse()));
             // 0.13 : frappes de kick (piste 1) et de snare (piste 3) pour les autres plugins Droz (basse qui suit, ducking)
             // 0.21.1 : frappes des hats (pistes 5 a 8, note 42) pour les Interactions d'Orbiter
@@ -3686,7 +4120,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 fr.note = e.piste == 0 ? 36 : (hat ? 42 : 38);
                 fr.valeur = static_cast<uint8_t> (juce::jlimit (0, 127, e.vel));
                 fr.positionNoires = (ppq0 + e.sample / samplesPerPpq) / vitesse();
-                boson.envoyer (fr);
+                emettre (fr);
             }
         }
         else
@@ -3695,7 +4129,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 continue; // deja coupee par une relance
             tenue[(size_t) note] = false;
             sortie.addEvent (juce::MidiMessage::noteOff (canal, note), e.sample);
-            boson.envoyer (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, 0,
+            emettre (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, 0,
                                                    (ppq0 + e.sample / samplesPerPpq) / vitesse()));
         }
     }
@@ -3890,7 +4324,11 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             fx << (i > 0 ? " " : "") << (int) actionsEffets[(size_t) i].load();
         state.setProperty ("effets_cosmogony", fx, nullptr);
     }
-    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
+    const auto monMappage = [this] {
+        const juce::ScopedLock l (verrouMappeur);
+        return mappeur != nullptr ? mappeur->instance() : instanceMappage;
+    }();
+    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) monMappage), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -3900,6 +4338,12 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("editions", juce::MemoryBlock (&editionsUI, sizeof (editionsUI)).toBase64Encoding(), nullptr);
     state.setProperty ("structure", juce::MemoryBlock (&structureUI, sizeof (structureUI)).toBase64Encoding(), nullptr); // 0.22
     state.setProperty ("kit", juce::MemoryBlock (&kitPerso, sizeof (kitPerso)).toBase64Encoding(), nullptr);              // 0.28
+    {
+        juce::StringArray noms; // 0.37 : noms des parametres pilotes par les courbes
+        for (const auto& n : nomsCourbes)
+            noms.add (n.replaceCharacter ('\n', ' ').replaceCharacter ('\r', ' '));
+        state.setProperty ("noms_courbes", noms.joinIntoString ("\n"), nullptr);
+    }
     juce::ValueTree mems ("MEMOIRES");
     for (int i = 0; i < nbMemoires; ++i)
         if (memoires[(size_t) i].pleine)
@@ -3953,13 +4397,24 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             actionsEffets[(size_t) i] = (uint8_t) juce::jlimit (0, (int) ActionEffet::nb - 1, t[i].getIntValue());
     }
     if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
-        mappeur.poserInstance ((uint64_t) im.getHexValue64());
+    {
+        const juce::ScopedLock l (verrouMappeur);
+        instanceMappage = (uint64_t) im.getHexValue64();
+        if (mappeur != nullptr)
+            mappeur->poserInstance (instanceMappage);
+    }
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = tokens.size() == dds::nbPistes ? juce::jlimit (0, 1000000, tokens[v].getIntValue()) : 0;
     structureUI = {};
+    {
+        // 0.37 : noms des parametres pilotes par les courbes (absent = vides)
+        const auto noms = juce::StringArray::fromLines (state.getProperty ("noms_courbes").toString());
+        for (size_t k = 0; k < nomsCourbes.size(); ++k)
+            nomsCourbes[k] = (int) k < noms.size() ? noms[(int) k].substring (0, 40) : juce::String();
+    }
     {
         // 0.28 : sons et groupes des pistes (lecture tolerante : illisible = ceux du style)
         kitPerso = {};
@@ -3984,6 +4439,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             }
         }
         ++versionKit;
+        publierSons();
     }
     {
         // 0.22 : onglets Structure et Interactions (lecture tolerante : un bloc plus court garde les valeurs par defaut)
@@ -4060,6 +4516,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (auto* prm = apvts.getParameter ("intensite_visee"))
             prm->setValueNotifyingHost (prm->convertTo0to1 (pIntensite->load())); // etats d'avant la 0.12 : visee = celle qui joue
     dds::preparerCourbes (editionsUI, pStyle->load());
+    if (integration != nullptr)
+    {
+        carteNotes = (int) dds::Carte::drozDrumMachine;
+        signatureDM = 0;
+    }
     publierEditions();
 }
 
@@ -4130,6 +4591,9 @@ int PluginProcessor::groupeDe (int v) const
 
 juce::String PluginProcessor::nomPiste (int v) const
 {
+    if (integration != nullptr)
+        if (const auto nom = integration->nomPiste (v); nom.isNotEmpty())
+            return nom;
     if (! sonChoisi (v))
         return ddsui::nomPiste (dds::kitDe (reglages()), v);
     return juce::String::fromUTF8 (droz::kit::info (sonDe (v)).nom);
@@ -4141,6 +4605,10 @@ juce::String PluginProcessor::nomGroupe (int g) const
     const juce::String n = juce::String::fromUTF8 (kitPerso.groupes[g].nom);
     return n.isNotEmpty() ? n : juce::String::fromUTF8 (droz::kit::nomGroupe (g));
 }
+
+// 0.29 : le moteur (metiers) et la boite a rythme comptent les sons dans le meme ordre
+static_assert ((int) droz::kit::Son::nb == (int) dds::metiers::nbSons && (int) droz::kit::Son::crash == (int) dds::metiers::crash
+               && (int) droz::kit::Son::peau == (int) dds::metiers::peau && (int) droz::kit::Son::glitch == (int) dds::metiers::glitch);
 
 namespace
 {
@@ -4178,8 +4646,11 @@ void PluginProcessor::choisirSon (int v, int s)
 {
     if (v < 0 || v >= dds::maxPistes)
         return;
+    if (integration != nullptr)
+        return integration->choisirSon (v, s);
     kitPerso.son[v] = (int8_t) (s >= 0 && s < droz::kit::nbSons ? s : -1);
     kitPerso.groupe[v] = -1; // le groupe suit le nouveau son (crash -> Cymbales, shaker -> Hats)
+    publierSons(); // avant reglerPiste, qui republie les editions : le moteur recalcule avec le nouveau son
     int n = 0;
     if (s >= 0)
     {
@@ -4188,16 +4659,20 @@ void PluginProcessor::choisirSon (int v, int s)
     }
     reglerPiste (v, ChampPiste::note, n);
     ++versionKit;
+    publierSons();
 }
 
 void PluginProcessor::choisirGroupe (int v, int g)
 {
     if (v < 0 || v >= dds::maxPistes || g < -1 || g >= droz::kit::maxGroupes)
         return;
+    if (integration != nullptr)
+        return integration->choisirGroupe (v, g);
     kitPerso.groupe[v] = (int8_t) g;
     if (g >= 0)
         kitPerso.groupes[g].actif = 1;
     ++versionKit;
+    publierSons();
 }
 
 void PluginProcessor::renommerGroupe (int g, const juce::String& nom)
@@ -4205,7 +4680,10 @@ void PluginProcessor::renommerGroupe (int g, const juce::String& nom)
     if (g < 0 || g >= droz::kit::maxGroupes)
         return;
     droz::kit::copierNom (kitPerso.groupes[g].nom, nom.trim().toRawUTF8());
+    if (integration != nullptr)
+        integration->changerGroupe (g, kitPerso.groupes[g]);
     ++versionKit;
+    publierSons();
 }
 
 void PluginProcessor::colorerGroupe (int g, int couleur)
@@ -4213,7 +4691,10 @@ void PluginProcessor::colorerGroupe (int g, int couleur)
     if (g < 0 || g >= droz::kit::maxGroupes)
         return;
     kitPerso.groupes[g].couleur = (uint8_t) juce::jlimit (0, 7, couleur);
+    if (integration != nullptr)
+        integration->changerGroupe (g, kitPerso.groupes[g]);
     ++versionKit;
+    publierSons();
 }
 
 int PluginProcessor::ajouterGroupe()
@@ -4222,7 +4703,10 @@ int PluginProcessor::ajouterGroupe()
         if (! kitPerso.groupes[g].actif)
         {
             kitPerso.groupes[g].actif = 1;
+            if (integration != nullptr)
+                integration->changerGroupe (g, kitPerso.groupes[g]);
             ++versionKit;
+            publierSons();
             return g;
         }
     return -1;

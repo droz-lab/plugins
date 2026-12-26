@@ -496,9 +496,29 @@ int rangStyle (const char* nom)
 void testHauteur()
 {
     using C = PluginProcessor::ChampPiste;
+    // 0.31 : avec la carte Droz Drum Machine (defaut), la hauteur ne change jamais la note : chaque coup reste
+    // sur l'element de sa piste (en Dubstep, le 2e hat descendu de 6 demi-tons sortait en caisse 38)
+    {
+        Banc b;
+        b.tete.bpm = 140.0;
+        b.regler ("style", (float) rangStyle ("Dubstep"));
+        for (int v = 1; v <= dds::nbPistes; ++v)
+            if (v != 6)
+                b.regler ("muet_" + juce::String (v), 1.0f); // seul le 2e hat (piste 6) joue
+        for (int v = dds::nbPistes; v < dds::maxPistes; ++v)
+            b.plugin->basculerMuet (v);
+        b.jouer (48000 * 14);
+        const auto ons = b.onsEntre (0, 48000 * 14);
+        int hors = 0;
+        for (const auto& e : ons)
+            hors += e.note == 44 ? 0 : 1;
+        const bool surKit = ! ons.empty() && hors == 0;
+        verifier (surKit, "hauteur : carte de kit, notes de l'element", juce::String (hors) + " notes hors du kit");
+    }
     // Notes : la hauteur decale la note ; l'export rejoue la lecture.
     {
         Banc b;
+        b.plugin->carteNotes = 0; // carte GM : la hauteur decale la note (une carte de kit garde la note de l'element)
         b.regler ("style", (float) rangStyle ("Afro house"));
         b.regler ("complexite", 80.0f);
         b.plugin->hostBpm = 120.0;
@@ -619,6 +639,19 @@ void testBibliotheque()
     c.jouer (mesure * 4);
     verifier (c.onsEntre (0, 4 * mesure) == ref, "bibliotheque : le pattern recharge joue pareil");
 
+    // 0.37 : noms des parametres pilotes par les courbes, gardes dans l'etat
+    {
+        b.plugin->nomsCourbes[0] = juce::String::fromUTF8 ("Filtre ouvert");
+        b.plugin->nomsCourbes[2] = "Macro 3";
+        juce::MemoryBlock e2;
+        b.plugin->getStateInformation (e2);
+        Banc d;
+        d.plugin->setStateInformation (e2.getData(), (int) e2.getSize());
+        verifier (d.plugin->nomsCourbes[0] == juce::String::fromUTF8 ("Filtre ouvert") && d.plugin->nomsCourbes[1].isEmpty()
+                      && d.plugin->nomsCourbes[2] == "Macro 3",
+                  "courbes : les noms « vers… » sont gardes dans l'etat");
+    }
+
     // format neutre : des pistes et des pas
     const auto r = b.plugin->rythmeNeutre();
     verifier (! r.pistes.empty() && r.pasParTemps * r.tempsParMesure == (int) r.pistes.front().velocites.size(),
@@ -661,6 +694,13 @@ void testBibliothequeCourbes()
                       && ! droz::biblio::etiquette (*pr, droz::biblio::cle::energie).empty()
                       && droz::biblio::etiquette (*pr, droz::biblio::cle::longueur) != "",
                   "bibliotheque : etiquettes communes (style, energie, longueur)");
+    }
+    {
+        // Tablette : « rythme suivant » suit les idees de la bibliotheque
+        b.plugin->choisirGroove (3, PluginProcessor::graineIdee (7), 2);
+        const int k = b.plugin->ideeDroz();
+        b.plugin->choisirGroove (3, PluginProcessor::graineIdee (PluginProcessor::nbIdeesDroz - 1), 2);
+        verifier (k == 7 && b.plugin->ideeDroz() == PluginProcessor::nbIdeesDroz - 1, "tablette : l'idee qui joue est reconnue");
     }
     {
         // Grille des scenes de Cosmogony : la memoire rangee est publiee (banque A = Galaxy 1)
@@ -714,14 +754,59 @@ void testBibliothequeCourbes()
     juce::ignoreUnused (rythme);
 }
 
+void testDrumMachine()
+{
+    // 0.29 : avec la carte "Droz Drum Machine" (celle d'un nouveau DS), le DS prend le son et la note de chaque piste
+    // de la Drum Machine, et ecrit pour ces sons (un crash sur la piste 9 ne joue plus le shaker).
+    Banc b;
+    droz::kit::Kits zone;
+    droz::kit::Kit k;
+    droz::kit::groupesDeDepart (k);
+    for (int v = 0; v < 16; ++v)
+    {
+        auto& p = k.pistes[(size_t) v];
+        p.active = 1;
+        p.son = v == 8 ? droz::kit::Son::crash : (v == 12 ? droz::kit::Son::triangle : droz::kit::Son::kick);
+        p.note = (uint8_t) (v == 8 ? 49 : (v == 12 ? 81 : 36));
+        p.groupe = droz::kit::groupeParDefaut (p.son);
+    }
+    zone.publier (0x123456, droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    b.plugin->suivreDrumMachine();
+    verifier (b.plugin->sonDe (8) == droz::kit::Son::crash && b.plugin->reglagePiste (8, PluginProcessor::ChampPiste::note) == 49
+                  && b.plugin->sonDe (12) == droz::kit::Son::triangle && b.plugin->nbPistesActives() == 16,
+              "drum machine : le DS suit son kit (son et note par piste)");
+    b.plugin->carteNotes = 0;
+    k.pistes[8].son = droz::kit::Son::shaker;
+    zone.publier (0x123456, droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    b.plugin->suivreDrumMachine();
+    verifier (b.plugin->sonDe (8) == droz::kit::Son::crash, "drum machine : avec une autre carte, le DS ne suit plus");
+    zone.quitter (0x123456);
+}
+
 void testPistesAjoutees()
 {
     // Pistes libres : jouees telles qu'ecrites, coupables, retirables, gardees dans l'etat et exportees.
     const int64_t mesure = 96000;
     Banc b;
+    // 0.29 : un nouveau DS a les 16 places de la Drum Machine, toutes jouees (la piste 14, un tom, joue sans rien ecrire)
+    verifier (b.plugin->nbPistesActives() == 16, "pistes ajoutees : 16 pistes par defaut");
+    {
+        Banc t;
+        t.plugin->synchroniser();
+        t.jouer (mesure * 2);
+        int toms = 0;
+        for (const auto& e : t.onsEntre (0, 2 * mesure))
+            toms += e.note == 45;
+        verifier (toms > 0, "pistes ajoutees : la piste Tom joue sa partie (metier)");
+    }
+    for (int v = 15; v >= 12; --v)
+        b.plugin->retirerPiste (v);
     b.plugin->ajouterPiste();
     b.plugin->ajouterPiste();
     verifier (b.plugin->nbPistesActives() == 14, "pistes ajoutees : deux pistes en plus");
+    // un crash ne s'ecrit pas dans la grille : seul le coup ecrit a la main joue (note 61)
+    b.plugin->choisirSon (13, (int) droz::kit::Son::crash);
+    b.plugin->reglerPiste (13, PluginProcessor::ChampPiste::note, 61);
     b.plugin->ecrirePas (0, 13, 0, dds::note (100));
     b.plugin->ecrirePas (1, 13, 0, dds::note (100));
     b.plugin->synchroniser();
@@ -777,7 +862,11 @@ void testConditions()
     // Conditions par pas sur une piste ajoutee : 1:2, PRE (suit la condition d'avant), FILL (mesure a fill, la 4e par defaut).
     const int64_t mesure = 96000;
     Banc b;
+    for (int v = 15; v >= 12; --v)
+        b.plugin->retirerPiste (v);
     b.plugin->ajouterPiste();
+    b.plugin->choisirSon (12, (int) droz::kit::Son::crash); // 0.29 : rien d'ecrit par le moteur dans la grille
+    b.plugin->reglerPiste (12, PluginProcessor::ChampPiste::note, 60);
     auto x = dds::note (100);
     x.cd = 1; // 1:2
     b.plugin->ecrirePas (0, 12, 0, x);
@@ -798,6 +887,73 @@ void testConditions()
     PluginProcessor::OptionsExport o;
     o.piste = 12;
     verifier (b.plugin->notesExport (o).size() == 5, "conditions : l'export suit les memes conditions");
+
+    // 0.35 : PHR (1re mesure de la phrase), APF (apres un fill, fill en mesure 4 par defaut), sur 8 mesures
+    Banc c;
+    for (int v = 15; v >= 12; --v)
+        c.plugin->retirerPiste (v);
+    c.plugin->ajouterPiste();
+    c.plugin->choisirSon (12, (int) droz::kit::Son::crash);
+    c.plugin->reglerPiste (12, PluginProcessor::ChampPiste::note, 60);
+    x.cd = 10; // PHR
+    c.plugin->ecrirePas (0, 12, 0, x);
+    c.plugin->ecrirePas (1, 12, 0, x);
+    x.cd = 11; // APF
+    c.plugin->ecrirePas (0, 12, 8, x);
+    c.plugin->ecrirePas (1, 12, 8, x);
+    c.plugin->synchroniser();
+    c.jouer (mesure * 8);
+    pas.clear();
+    for (const auto& e : c.onsEntre (0, 8 * mesure))
+        if (e.note == 60)
+            pas.push_back (static_cast<int> (e.sample / (mesure / 16)));
+    verifier (pas == std::vector<int> { 0, 64, 72 }, "conditions : PHR sur les mesures 1 et 5, APF sur la mesure 5 (apres le fill de la 4)");
+}
+
+void testAnnonces()
+{
+    // 0.38 (fil Drum Machine) : chaque coup de fond est annonce par Boson, avec sa note et sa date ; chaque annonce
+    // qui reste (non annulee) tombe sur un vrai coup joue ; pas d'annonce quand la sortie est coupee
+    const int64_t mesure = 96000, noire = mesure / 4;
+    droz::boson::Lien lien;
+    Banc b;
+    uint32_t curseur = lien.teteActuelle();
+    b.jouer (mesure * 8);
+    struct A { int64_t sample; int note; bool fin; };
+    std::vector<A> gardees;
+    droz::boson::Evenement ev;
+    int nb = 0, nbFin = 0;
+    bool placeOk = true;
+    while (lien.recevoir (curseur, ev))
+        if (ev.type == droz::boson::TypeEvenement::annonce && ev.source == droz::boson::Source::drumSequencer)
+        {
+            const auto smp = static_cast<int64_t> (std::llround (ev.positionNoires * noire));
+            if (droz::boson::forceAnnonce (ev) == 0)
+            {
+                gardees.erase (std::remove_if (gardees.begin(), gardees.end(), [&] (const A& a) { return a.note == ev.note && std::llabs (a.sample - smp) <= 2; }),
+                               gardees.end());
+                continue;
+            }
+            ++nb;
+            nbFin += droz::boson::finAnnonce (ev) ? 1 : 0;
+            placeOk = placeOk && ev.extra >= 0.0f && ev.extra <= 64.0f; // 0 : une autre piste frappe la meme note en meme temps
+            gardees.push_back ({ smp, ev.note, droz::boson::finAnnonce (ev) });
+        }
+    const auto ons = b.onsEntre (0, 8 * mesure);
+    int sansCoup = 0;
+    for (const auto& a : gardees)
+    {
+        if (a.sample >= 8 * mesure - 2)
+            continue; // annoncees pour apres la fin du test
+        bool vu = false;
+        for (const auto& e : ons)
+            vu = vu || (e.note == a.note && std::llabs (e.sample - a.sample) <= 2);
+        sansCoup += vu ? 0 : 1;
+    }
+    verifier (nb > 20 && sansCoup == 0, "annonces : chaque coup annonce est joue",
+              std::to_string (nb) + " annonces, " + std::to_string (sansCoup) + " sans coup");
+    verifier (nbFin > 0 && nbFin < nb, "annonces : fins de phrase marquees", std::to_string (nbFin));
+    verifier (placeOk, "annonces : place libre avant chaque coup (0 a 64 noires)");
 }
 
 void testCompleter()
@@ -1431,7 +1587,7 @@ void testCosmogony()
         droz::boson::Evenement ev;
         bool vu = false, fin = false;
         while (lien.recevoir (curseur, ev))
-            if (ev.type == droz::boson::TypeEvenement::geste && droz::boson::instanceGeste (ev) == m.plugin->mappeur.instance()
+            if (ev.type == droz::boson::TypeEvenement::geste && droz::boson::instanceGeste (ev) == m.plugin->mappeur->instance()
                 && droz::boson::numeroGeste (ev) == iDens)
             {
                 vu = vu || std::abs (ev.extra - 0.3f) < 1.0e-4f;
@@ -1439,8 +1595,8 @@ void testCosmogony()
             }
         verifier (vu && fin, "mappage : geste envoye (valeur puis fin)");
         droz::boson::Reglages rg;
-        rg.ecrire (5, m.plugin->mappeur.instance(), iDens, 0.8f);
-        m.plugin->mappeur.traiter();
+        rg.ecrire (5, m.plugin->mappeur->instance(), iDens, 0.8f);
+        m.plugin->mappeur->traiter();
         verifier (std::abs (pd->getValue() - 0.8f) < 1.0e-3f, "mappage : la ligne de Cosmogony regle la densite");
         curseur = lien.teteActuelle();
         verifier (! lien.recevoir (curseur, ev), "mappage : ce qui est rejoue ne repart pas en geste");
@@ -1448,13 +1604,13 @@ void testCosmogony()
         droz::boson::Annuaire an;
         droz::boson::Fiche f;
         char nom[droz::boson::tailleNomParam];
-        verifier (an.lire (m.plugin->mappeur.instance(), f, iDens, nom) && juce::String::fromUTF8 (nom).startsWith ("Densit"), "mappage : inscrit dans l'annuaire");
+        verifier (an.lire (m.plugin->mappeur->instance(), f, iDens, nom) && juce::String::fromUTF8 (nom).startsWith ("Densit"), "mappage : inscrit dans l'annuaire");
         // instance gardee dans l'etat
         juce::MemoryBlock etat;
         m.plugin->getStateInformation (etat);
         Banc r;
         r.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
-        verifier (r.plugin->mappeur.instance() == m.plugin->mappeur.instance(), "mappage : instance relue avec le projet");
+        verifier (r.plugin->mappeur->instance() == m.plugin->mappeur->instance(), "mappage : instance relue avec le projet");
     }
 
     // Cosmogony annule : le drop suivi s'arrete
@@ -1560,8 +1716,10 @@ int main (int argc, char** argv)
     testBibliotheque();
     testBibliothequeCourbes();
     testPistesAjoutees();
+    testDrumMachine();
     testBanques();
     testConditions();
+    testAnnonces();
     testCompleter();
     testFreezeDrop();
     testAutourDeMaGrille();

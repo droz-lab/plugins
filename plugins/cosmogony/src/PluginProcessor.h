@@ -166,6 +166,7 @@ public:
     bool peutRefaire() const { return ! pileRefaire.empty(); }
     std::atomic<float> arcValeurVue { 0.0f }, arcPhaseVue { 0.0f };
     std::atomic<int> arcMesuresVue { 0 };
+    std::atomic<int> longueurPriseVue { 2 };
     std::atomic<bool> recLooper { false };   // mode mapping : tout ce qu'on touche devient une prise
     std::atomic<double> positionVue { 0.0 }, debutPasVue { 0.0 }, mesureImpactVue { 0.0 }, noiresParMesureVue { 4.0 };
     std::atomic<double> debutMonteeVue { 0.0 }; // bouton Drop anime : ou la montee a commence (noires)
@@ -387,6 +388,17 @@ private:
 
     void recevoirOsc (droz::osc::Lecteur& l);
     void brancherTablette();
+    /** Le looper de la tablette : six places, une prise garde la sienne tant qu'elle existe. Fil du recepteur. */
+    struct PlacePrise { int prise = -1; int64_t heureMs = 0; };
+    std::array<PlacePrise, 6> placesPrises {};
+    /** Un preset ou un menu touche sur la tablette n'est pas un mouvement : avec Rec, il ne devient pas une boucle (sinon la
+        boucle remettrait le meme preset sans fin). Ecrit par le recepteur, lu par le fil audio. */
+    struct SansPrise { std::atomic<uint64_t> instance { 0 }; std::atomic<int> numero { 0 }; std::atomic<uint32_t> ms { 0 }; };
+    std::array<SansPrise, 16> sansPrises {};
+    int prochaineSansPrise = 0; // fil du recepteur
+    bool priseRefusee (uint64_t instanceVisee, int numero) const noexcept;
+    void retoursLooper (const cosmo::Tablette::Emettre& emettre);
+    void commanderLooper (const juce::String& quoi, float v, bool sansValeur); // fil du recepteur, comme placesPrises
     void retoursLive (const cosmo::Tablette::Emettre& emettre);
     /** Une note de la carte commune venue de la tablette. Fil de l'interface. */
     void commandeTablette (int note);

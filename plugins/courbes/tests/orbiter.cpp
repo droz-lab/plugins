@@ -83,6 +83,42 @@ int main()
         std::printf ("  horloge avant %.2f, apres l'impact %.2f noires\n", avant, apres);
         verifier (avant > 20.0 && apres < 4.0, "le drop d'Orbiter relance les courbes a l'impact");
     }
+    {   // 0.17 : courbes partagees. Orbiter ouvert avant : Biocycles reprend ses courbes ; puis l'inverse
+        c->vuMeneurMs.store (ms());
+        PluginProcessor p; p.prepareToPlay (48000.0, 512);
+        juce::AudioProcessor::TrackProperties tp; tp.name = nom; p.updateTrackProperties (tp);
+        p.chercherOrbiter(); // Suivre Orbiter eteint : le partage des courbes suffit a se lier
+        verifier (p.orbiterPartage.load() && ! p.orbiterLie.load() && c->suiveur.load() != 0, "courbes partagees : lie sans Suivre Orbiter");
+        bo::CourbesPartagees zone;
+        auto* e = zone.ensemble (orb, true, ms());
+        bo::SynchroCourbes so (bo::SynchroCourbes::Cote::orbiter, orb, 1);
+        auto jo = std::make_unique<bo::JeuCourbes>();
+        jo->nb = 3;
+        for (int k = 0; k < 3; ++k)
+        {
+            auto& o = jo->c[(size_t) k];
+            o.cc = 40 + k; o.famille = 2; o.membre = k; o.longueurNoires = 16.0f; o.bas = 0.1f; o.haut = 0.6f;
+            courbes::Courbe f; courbes::generer (2, courbes::membre (2, k), f); bo::ecrirePoints (f, o);
+        }
+        int repris = 0;
+        const auto remplirO = [&] (bo::JeuCourbes& j) { j = *jo; };
+        const auto appliquerO = [&] (const bo::JeuCourbes& j) { *jo = j; ++repris; };
+        p.synchroniserCourbes();
+        so.pas (*e, ms(), remplirO, appliquerO); // Orbiter (le plus ancien) publie
+        p.synchroniserCourbes();
+        const auto v = [&] (int t, const char* x) { return p.apvts.getRawParameterValue (PluginProcessor::id (t, x))->load(); };
+        verifier (p.getNbCourbes() == 3 && (int) v (1, "cc") == 41 && p.getFamille (2) == 2 && p.getMembre (2) == 2
+                      && std::abs (v (0, "min") - 10.0f) < 0.2f && std::abs (v (0, "max") - 60.0f) < 0.2f && v (0, "sortie_cc") > 0.5f
+                      && PluginProcessor::longueurs()[(size_t) v (0, "longueur")].mesures == 4.0,
+                  "courbes partagees : Biocycles ouvert apres Orbiter reprend ses courbes");
+        p.apvts.getParameter (PluginProcessor::id (2, "cc"))->setValueNotifyingHost (p.apvts.getParameter (PluginProcessor::id (2, "cc"))->convertTo0to1 (90.0f));
+        p.synchroniserCourbes();
+        verifier (so.pas (*e, ms(), remplirO, appliquerO) == bo::SynchroCourbes::Fait::repris && jo->c[2].cc == 90 && repris == 1,
+                  "courbes partagees : une courbe changee dans Biocycles passe dans Orbiter");
+        p.synchroniserCourbes();
+        verifier (so.pas (*e, ms(), remplirO, appliquerO) == bo::SynchroCourbes::Fait::rien, "courbes partagees : pas de renvoi en boucle");
+        zone.quitter (orb);
+    }
     liens.quitter (orb);
     pistes.quitter (orb);
     std::printf (echecs == 0 ? "Biocycles suit Orbiter : ok\n" : "%d ECHEC(S)\n", echecs);

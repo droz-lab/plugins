@@ -1,6 +1,7 @@
 #include "Usine.h"
 #include "Voix.h"
 
+#include <iterator>
 #include <memory>
 
 namespace ddm::usine
@@ -304,6 +305,15 @@ const std::vector<Son>& sons()
     return t;
 }
 
+const Son& sonDeDepart (droz::kit::Son s) noexcept
+{
+    static constexpr const char* t[] = { "k-house", "kf-tape", "s-boombap", "sf-effleure", "sf-rimsec", "c-mains", "h-aes", "h-aes", "h-aeso", "g-sable", "g-cabasa", "g-tambourin",
+                                         "y-ride", "l-cloche", "y-voile", "p-tomaigu", "p-tom", "p-tombas", "p-conga", "l-wood", "l-clave", "l-cloche", "l-triangle", "p-djembe", "t-tole", "f-insecte" };
+    static_assert (std::size (t) == (size_t) droz::kit::nbSons);
+    const auto* q = trouverSon (t[(int) s < droz::kit::nbSons ? (int) s : 0]);
+    return q != nullptr ? *q : sons().front();
+}
+
 const Son* trouverSon (const char* id) noexcept
 {
     if (id != nullptr)
@@ -552,7 +562,7 @@ Macros poserSon (Piste& p, const Son& s, bool garderPlace) noexcept
     }
     Macros m;
     for (int i = 0; i < nbMacros; ++i)
-        m[(size_t) i] = (float) s.macros[(size_t) i] * 0.01f;
+        m[(size_t) i] = i < nbBase ? (float) s.macros[(size_t) i] * 0.01f : neutreMacro (i);
     return m;
 }
 
@@ -624,9 +634,9 @@ void rendreCoup (const Piste& p, const Macros& m, const Piste* mere, const Macro
     v->rendre (g.data(), d.data(), n);
 }
 
-Pesee mesurerPoids (Piste p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample)
+Pesee mesurerPoids (Piste p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample, float trimDb)
 {
-    p.trimDb = 0.0f;
+    p.trimDb = trimDb;
     std::vector<float> g, d;
     rendreCoup (p, m, mere, mMere, 48000.0, g, d, 0.6f, -1, 0.8f, sample);
     Pesee q { 0.0f, 1.0e-6f };
@@ -646,5 +656,18 @@ float trimPour (droz::kit::Son son, Machine machine, const Pesee& q) noexcept
 void peser (Piste& p, const Macros& m, const Piste* mere, const Macros* mMere, Son2 sample)
 {
     p.trimDb = trimPour (p.son, p.machine, mesurerPoids (p, m, mere, mMere, sample));
+    bool mord = false; // saturation et grain dependent du niveau : la premiere mesure ne suffit pas
+    for (int i = nbBase; i < nbMacros; ++i)
+    {
+        const auto e = info (p.machine).effets[i - nbBase];
+        mord = mord || ((e == Effet::drive || e == Effet::grain) && m[(size_t) i] > 0.004f);
+    }
+    for (int tour = 0; mord && tour < 8; ++tour)
+    {
+        const float ecart = trimPour (p.son, p.machine, mesurerPoids (p, m, mere, mMere, sample, p.trimDb));
+        p.trimDb = std::clamp (p.trimDb + ecart, -40.0f, 30.0f);
+        if (std::abs (ecart) < 0.2f)
+            break;
+    }
 }
 } // namespace ddm::usine

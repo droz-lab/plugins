@@ -2,12 +2,14 @@
 // Un accord est garde en degres (b::Accord) : il reste juste quand la tonalite change.
 #pragma once
 
+#include <algorithm>
 #include <droz/boson.h>
 #include <droz/jeu.h>
 
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 namespace cosmo::harmonie
 {
@@ -90,7 +92,9 @@ inline int notes (const b::Accord& a, int tonique, int mode, int transposition, 
         return 0;
     int t[3] {}, sept = 10;
     triade (a, mode, t, sept);
-    const int r = base + fondamentale (a, tonique, mode, transposition);
+    // 25/12 : le registre part de la tonique (le V juste au-dessus d'elle, ou en dessous a l'octave -1), quelle que soit
+    // la tonalite ; avant, la fondamentale se comptait depuis do et le V sautait d'une octave selon la tonique.
+    const int r = base + mod12 (tonique + transposition) + b::demiTonsDepuisTonique (a, degreGamme (mode, a.degre - 1));
     int n = 0;
     for (int i = 0; i < 3; ++i)
         out[n++] = r + t[i];
@@ -121,7 +125,11 @@ inline void nom (const b::Accord& a, int mode, char* dst, int taille) noexcept
     else if (t[1] == 4 && t[2] == 8) suffixe = "+";
     else if (t[1] == 2) suffixe = "sus2";
     else if (t[1] == 5) suffixe = "sus4";
-    std::snprintf (dst, (size_t) taille, "%s%s%s%s%s", alt, chiffre, suffixe, (a.ajouts & 1) ? "7" : "", (a.ajouts & 2) ? "9" : "");
+    // 25/12 : l'octave choisie se lit apres le nom, comme sur une partition (V 8vb = une octave en dessous de la tonique,
+    // V 8va au-dessus, 15mb / 15ma pour deux octaves). Les polices Droz n'ont pas de fleches.
+    static const char* oct[] = { " 15mb", " 8vb", "", " 8va", " 15ma" };
+    const char* o = oct[(a.octave < -2 ? -2 : (a.octave > 2 ? 2 : a.octave)) + 2];
+    std::snprintf (dst, (size_t) taille, "%s%s%s%s%s%s", alt, chiffre, suffixe, (a.ajouts & 1) ? "7" : "", (a.ajouts & 2) ? "9" : "", o);
 }
 
 /** Reconnait un accord joue (classes de hauteur, bit k = note k) et le range en degres dans la tonalite.
@@ -277,6 +285,13 @@ inline bool depuisChiffrage (const char* c, int mode, b::Accord& a) noexcept
     if (! reconnaitre (classes, racine, 0, mode, 0, a))
         return false;
     // reconnaitre range depuis la gamme ; on garde la qualite lue quand elle differe de celle de la gamme.
+    // 25/12 : l'octave ecrite par nom() (8vb, 8va, 15mb, 15ma), relue pour qu'un nom garde son registre
+    int o = 0;
+    if (std::strstr (c, "15mb") != nullptr) o = -2;
+    else if (std::strstr (c, "15ma") != nullptr) o = 2;
+    else if (std::strstr (c, "8vb") != nullptr) o = -1;
+    else if (std::strstr (c, "8va") != nullptr) o = 1;
+    a.octave = (int8_t) std::clamp (o, -2, 2);
     return true;
 }
 } // namespace cosmo::harmonie
