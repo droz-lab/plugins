@@ -1,0 +1,9 @@
+// Le Drum Sequencer dans la Drum Machine : ses propres fichiers, sans copie. Ses deux classes s'appellent aussi
+// PluginProcessor et PluginEditor : elles sont compilees ici sous d'autres noms (plugin.cmake).
+#pragma once
+
+#define PluginProcessor SeqProcessor
+#define PluginEditor SeqEditor
+#include "../../drum-sequencer/src/PluginEditor.h"
+#undef PluginProcessor
+#undef PluginEditor

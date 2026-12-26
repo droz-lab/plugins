@@ -1,6 +1,7 @@
 #include "Usine.h"
 #include "Voix.h"
 
+#include <iterator>
 #include <memory>
 
 namespace ddm::usine
@@ -302,6 +303,15 @@ const std::vector<Son>& sons()
         { "t-plaque", "Plaque", M::tole, 0, { 80, 90, 80, 60, 40, 10 }, "métal,brillant,long,froid" },
     };
     return t;
+}
+
+const Son& sonDeDepart (droz::kit::Son s) noexcept
+{
+    static constexpr const char* t[] = { "k-house", "kf-tape", "s-boombap", "sf-effleure", "sf-rimsec", "c-mains", "h-aes", "h-aes", "h-aeso", "g-sable", "g-cabasa", "g-tambourin",
+                                         "y-ride", "l-cloche", "y-voile", "p-tomaigu", "p-tom", "p-tombas", "p-conga", "l-wood", "l-clave", "l-cloche", "l-triangle", "p-djembe", "t-tole", "f-insecte" };
+    static_assert (std::size (t) == (size_t) droz::kit::nbSons);
+    const auto* q = trouverSon (t[(int) s < droz::kit::nbSons ? (int) s : 0]);
+    return q != nullptr ? *q : sons().front();
 }
 
 const Son* trouverSon (const char* id) noexcept

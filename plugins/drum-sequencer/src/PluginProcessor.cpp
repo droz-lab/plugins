@@ -194,14 +194,7 @@ PluginProcessor::PluginProcessor()
             paramVal[(size_t) i] = apvts.getParameter (ids[i]);
         }
     }
-    // 24/12 : les grands reglages que Cosmogony affiche et change (facade, droz/facade.h)
-    mappeur.declarerGrands ({ { "style", droz::boson::Grand::style }, { "clave_modele", droz::boson::Grand::clave },
-                              { "energie", droz::boson::Grand::energie }, { "densite", droz::boson::Grand::densite },
-                              { "complexite", droz::boson::Grand::complexite }, { "symetrie", droz::boson::Grand::symetrie },
-                              { "vie", droz::boson::Grand::vie }, { "swing", droz::boson::Grand::swing }, { "humain", droz::boson::Grand::humain } });
-    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 11 : le nom des pistes du kit.
-    mappeur.telecommander (instanceBoson, [this] (int note) { commanderNote (note); },
-                           [this] { for (int v = 0; v < dds::nbPistes; ++v) mappeur.etiqueter (v, nomPiste (v)); });
+    creerMappeur();
     synchro.p = this;
     synchro.startTimerHz (30);
     for (auto& d : decalage)
@@ -218,6 +211,38 @@ PluginProcessor::PluginProcessor()
     // Mes regles : le choix gardé sur le poste sert de départ (un projet relu garde les siennes)
     if (auto x = juce::XmlDocument::parse (dossierBibliotheque().getChildFile ("preferences.xml")))
         reglesActives = static_cast<uint32_t> (x->getIntAttribute ("regles", 0));
+}
+
+void PluginProcessor::creerMappeur()
+{
+    mappeur = std::make_unique<droz::boson::Mappeur> (*this, droz::boson::Source::drumSequencer, "Drum Sequencer");
+    if (instanceMappage != 0)
+        mappeur->poserInstance (instanceMappage);
+    // 24/12 : les grands reglages que Cosmogony affiche et change (facade, droz/facade.h)
+    mappeur->declarerGrands ({ { "style", droz::boson::Grand::style }, { "clave_modele", droz::boson::Grand::clave },
+                              { "energie", droz::boson::Grand::energie }, { "densite", droz::boson::Grand::densite },
+                              { "complexite", droz::boson::Grand::complexite }, { "symetrie", droz::boson::Grand::symetrie },
+                              { "vie", droz::boson::Grand::vie }, { "swing", droz::boson::Grand::swing }, { "humain", droz::boson::Grand::humain } });
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 11 : le nom des pistes du kit.
+    mappeur->telecommander (instanceBoson, [this] (int note) { commanderNote (note); },
+                           [this] { for (int v = 0; v < dds::nbPistes; ++v) mappeur->etiqueter (v, nomPiste (v)); });
+}
+
+void PluginProcessor::veiller (bool endormi)
+{
+    if (horsLigne.exchange (endormi) == endormi)
+        return;
+    if (! endormi)
+        return creerMappeur();
+    if (mappeur != nullptr)
+        instanceMappage = mappeur->instance();
+    mappeur.reset();
+    scenesBoson->quitter (instanceBoson);
+    pistesBoson.quitter (instanceBoson);
+    kitsBoson.quitter (instanceBoson);
+    live2->quitter (instanceBoson);
+    clavesBoson.quitter (instanceBoson);
+    maCaseClave = nullptr;
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -958,6 +983,8 @@ void PluginProcessor::publierClave()
         publierEditions();
     }
     // la notre, pour Orbiter, Biocycles et Cosmogony (vide si les roles sont coupes)
+    if (horsLigne.load())
+        return;
     if (maCaseClave == nullptr)
         maCaseClave = clavesBoson.prendre (instanceBoson, maintenant);
     if (maCaseClave != nullptr)
@@ -1008,13 +1035,17 @@ void PluginProcessor::annoncerPiste()
     if (nom.isEmpty())
         nom = "Drum Sequencer";
     pisteAnnonceeMs = juce::Time::getMillisecondCounter();
-    mappeur.nommer (nom); // 24/12 : le nom de la piste dans la facade de Cosmogony
+    if (horsLigne.load())
+        return;
+    mappeur->nommer (nom); // 24/12 : le nom de la piste dans la facade de Cosmogony
     pistesBoson.poser (instanceBoson, droz::boson::Source::drumSequencer, nom.toRawUTF8(), (uint64_t) juce::Time::getMillisecondCounter() + 1);
 }
 
 void PluginProcessor::inscrireLive()
 {
     inscritMs = juce::Time::getMillisecondCounter();
+    if (horsLigne.load())
+        return;
     juce::String nom;
     {
         const juce::SpinLock::ScopedLockType l (verrouNom);
@@ -1091,6 +1122,8 @@ void PluginProcessor::suivreKit (const droz::kit::Kit& k, bool annulable)
 void PluginProcessor::publierScenes()
 {
     suivreDrumMachine();
+    if (horsLigne.load())
+        return;
     auto m = std::make_unique<droz::boson::MemoiresPubliees>();
     for (int g = 0; g < droz::boson::nbGalaxiesScenes && g < nbBanques; ++g)
         for (int c = 0; c < 16; ++c)
@@ -4232,7 +4265,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             fx << (i > 0 ? " " : "") << (int) actionsEffets[(size_t) i].load();
         state.setProperty ("effets_cosmogony", fx, nullptr);
     }
-    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) mappeur.instance()), nullptr);
+    state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) (mappeur != nullptr ? mappeur->instance() : instanceMappage)), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
@@ -4301,7 +4334,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             actionsEffets[(size_t) i] = (uint8_t) juce::jlimit (0, (int) ActionEffet::nb - 1, t[i].getIntValue());
     }
     if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
-        mappeur.poserInstance ((uint64_t) im.getHexValue64());
+    {
+        instanceMappage = (uint64_t) im.getHexValue64();
+        if (mappeur != nullptr)
+            mappeur->poserInstance (instanceMappage);
+    }
     if (state.hasProperty ("mes_regles"))
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");

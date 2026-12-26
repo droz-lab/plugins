@@ -3,6 +3,7 @@
 #include "Affichage.h"
 #include "Chargeur.h"
 #include "Fil.h"
+#include "Live.h"
 #include "Modele.h"
 #include "moteur/Annonces.h"
 #include "moteur/Moteur.h"
@@ -16,11 +17,15 @@
 
 #include <atomic>
 #include <functional>
+#include <map>
+
+class SeqProcessor; // le Drum Sequencer (Sequenceur.h)
 
 class PluginProcessor final : public juce::AudioProcessor, private juce::Timer, private juce::AudioProcessorParameter::Listener
 {
 public:
-    PluginProcessor();
+    /** horsLigne : pour le rendu d'un export. Les autres plugins Droz ne le voient pas. */
+    explicit PluginProcessor (bool horsLigne = false);
     ~PluginProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -34,7 +39,7 @@ public:
 
     const juce::String getName() const override { return JucePlugin_Name; }
     bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return false; }
+    bool producesMidi() const override { return true; } // l'option « Sortie MIDI »
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 8.0; }
 
@@ -48,7 +53,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
-    std::atomic<int> editorWidth { 1100 }, editorHeight { 800 };
+    std::atomic<int> editorWidth { 1460 }, editorHeight { 950 };
     /** Canal des notes de commande communes a la serie (droz/gestes.h). 0 : aucune. */
     std::atomic<int> canalCommandes { droz::gestes::canalParDefaut };
     void updateTrackProperties (const TrackProperties&) override; // le nom de la piste, montre par Cosmogony
@@ -149,6 +154,30 @@ public:
     juce::RangedAudioParameter* parametre (int piste, const char* suffixe) const { return apvts.getParameter (id (piste, suffixe)); }
     static juce::String id (int piste, const char* suffixe) { return "p" + juce::String (piste + 1) + "_" + suffixe; }
 
+    //==========================================================================
+    // Le sequenceur (0.6, Fusion.cpp). Eteint : la Drum Machine d'avant, jouee par des notes.
+    std::unique_ptr<SeqProcessor> seq;
+    bool seqActif() const noexcept { return pSeq->load() > 0.5f; }
+    std::atomic<bool> sortieMidi { false }; // les notes du sequenceur sortent aussi en MIDI
+    /** Ce qu'une memoire rappelle, et ce que « Varier » tire. */
+    enum Portee { pTout = 0, pPattern, pSons };
+    std::atomic<int> porteeMemoire { pTout }, porteeVarier { pTout };
+    bool memoireAvecSons (int i) const { const juce::ScopedLock l (verrou); return memoiresSons.count (i) != 0; }
+    /** Rend le nombre de pistes de sons changees, -1 s'il n'a touche qu'au pattern. */
+    int varierPortee();
+    /** Accorde le sequenceur au kit : pistes, noms, muets, canal des commandes. 25 fois par seconde (public : tests). */
+    void accorder();
+    droz::kit::Kit kitPartage() const;
+
+    // La page Live
+    static juce::String idLive (int i) { return "live_" + juce::String (ddm::live::macros[i].id); }
+    ddm::live::Montre montre() const { const juce::ScopedLock l (verrou); return vueLive; }
+    void changerMontre (const std::function<void (ddm::live::Montre&)>& f);
+    /** Toutes les macros de la page Live au neutre. */
+    void neutreLive();
+    /** Ce qu'une macro vaut en ce moment, drop et fills compris (-1 a 1). Affichage. */
+    std::array<std::atomic<float>, (size_t) ddm::live::nbLive> valeursLive {};
+
     ddm::Moteur moteur;
     /** Le coup que vise l'elan en cours d'une piste (noires de l'hote), tres negatif sinon. Pour les tests. */
     double elanVise (int piste) const noexcept { return elanVers[(size_t) piste]; }
@@ -174,10 +203,13 @@ private:
     void poserMacros (int piste, const ddm::Macros& m);
     void poser (const char* identifiant, float valeur);
     void lireParametres() noexcept;
+    static double noiresDuDelai (int choix) noexcept;
     void lireBoson (double positionNoires, bool joue) noexcept;
     /** Cherche les elans a lancer dans ce bloc, d'apres les mesures deja jouees. */
     void prevoirElans (double ppq, double noiresParEch, double mesure, double barre, int n, bool joue, bool demarre) noexcept;
     void jouerNote (int note, float force, double position, bool joue) noexcept;
+    void jouerPiste (int piste, float force, float tons, float duree, double position) noexcept;
+    void afficherCoup (int piste, float force, double position) noexcept;
 
     // Kit
     juce::CriticalSection verrou; // interface, hote (etat) : jamais l'audio
@@ -234,7 +266,7 @@ private:
     // Boson
     droz::boson::Lien boson;
     droz::kit::Kits kits;
-    droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumMachine, "Drum Machine" }; // le looper de Cosmogony
+    std::unique_ptr<droz::boson::Mappeur> mappeur; // le looper de Cosmogony ; vide hors ligne
     uint64_t instance = 0;
     uint32_t revisionTablette = 0xffffffffu;
     uint32_t curseur = 0;
@@ -242,6 +274,72 @@ private:
     std::atomic<uint64_t> vuSequenceur { 0 };
     struct Modulation { float tons = 0.0f, decay = 0.5f; double position = -1.0e9; };
     std::array<Modulation, 128> modulations {};
+
+    //==========================================================================
+    // Le sequenceur et la page Live (Fusion.cpp)
+    struct Pont; // dds::Integration
+    std::unique_ptr<Pont> pont;
+    const bool horsLigne;
+    std::atomic<float>* pSeq = nullptr;
+    void creerSequenceur();
+    void ecrireFusion (juce::XmlElement& etat);
+    bool lireFusion (juce::XmlElement& etat); // retire ses elements ; faux : etat d'avant le sequenceur
+    void poserPhoto (const juce::XmlElement& x); // les reglages d'une photo, sans le modele
+    uint32_t revisionSeq = 0xffffffffu;
+    std::array<bool, ddm::nbPistes> muetVu {};
+    bool muetConnu = false;
+
+    // Fil audio
+    struct NoteRecue { int quand; uint8_t o[3]; };
+    std::array<NoteRecue, 2048> recues {};
+    int nbRecues = 0;
+    struct EvSeq
+    {
+        enum Type : uint8_t { coup, courbe } type = coup;
+        int quand = 0, piste = 0, valeur = 0, parametre = 0, cc = 0; // courbe : piste = son numero
+        uint32_t pistes = 0;
+        float force = 0.0f, tons = 0.0f, duree = 1.0f;
+        double noires = 0.0;
+    };
+    std::array<EvSeq, 1024> evsSeq {};
+    int nbEvsSeq = 0;
+    /** Une piste annoncee par le sequenceur d'ici : 128 + son numero, a la place d'une note. */
+    int pisteAnnoncee (int note, float& t) const noexcept { return note >= 128 ? note - 128 : moteur.pisteDeNote (note, t); }
+
+    struct CourbeSon { int parametre = 0, cc = 0; uint32_t pistes = 0; float valeur = 0.0f; double date = -1.0e18; };
+    std::array<CourbeSon, 16> courbesSon {};
+    double ppqBloc = 0.0;
+
+    std::array<std::atomic<float>*, (size_t) ddm::live::nbLive> pLive {};
+    std::atomic<float>*pDropMacro = nullptr, *pDropDose = nullptr, *pFillMacro = nullptr, *pFillDose = nullptr;
+    ddm::live::Effets effets;
+    std::array<std::atomic<float>, ddm::live::nbJeu> decalagesJeu {};
+    std::array<float, ddm::nbPistes> tonsLive {};
+    float niveauDrop = 0.0f, niveauFill = 0.0f, doseDuFill = 1.0f;
+    bool dansUnFill = false;
+    void calculerLive (double ppq, int n, bool joue) noexcept;
+    ddm::live::Montre vueLive; // sous verrou
+
+    // Memoires : le pattern est chez le sequenceur, le kit ici (sa photo, meme rang)
+    std::map<int, juce::String> memoiresSons; // sous verrou
+    struct Prets
+    {
+        int memoire = -1;
+        Envoi kit;
+        std::array<ddm::Macros, ddm::nbPistes> macros {};
+        std::array<float, ddm::nbPistes> niveau {}, pan {}, delai {}, reverb {};
+        float taille = 0.5f, ton = 0.2f;
+    };
+    Prets prets;                              // sous verrouAudio
+    std::unique_ptr<Prets> pretsAudio;        // fil audio
+    uint32_t versionPrets = 0, versionPretsVue = 0; // sous verrouAudio
+    bool forces = false;                      // les reglages de pretsAudio jouent, en attendant que l'interface les pose
+    std::atomic<bool> reglagesPoses { false };
+    int basculeA = -1, basculeVers = -1;
+    std::unique_ptr<ddm::Modele> modelePret;
+    std::unique_ptr<juce::XmlElement> photoPrete;
+    int memoirePreparee = -1;
+    void lacherPret();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

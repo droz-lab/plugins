@@ -20,6 +20,8 @@ struct Son
 
 const std::vector<Son>& sons();
 const Son* trouverSon (const char* id) noexcept;
+/** Le son qu'une piste neuve recoit, selon ce qu'on doit y entendre. */
+const Son& sonDeDepart (droz::kit::Son s) noexcept;
 /** La forme d'un kick (courbes, click, saturation). */
 Kick formeKick (int forme) noexcept;
 

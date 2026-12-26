@@ -241,6 +241,8 @@ public:
     // 0.16 : nom de la piste du DAW, pour « Qui ecoute » de Cosmogony (Boson)
     void updateTrackProperties (const TrackProperties& proprietes) override;
     void annoncerPiste();
+    void creerMappeur();
+    uint64_t instanceMappage = 0; // gardee pendant le sommeil
     void inscrireLive(); // 0.26 : liste des pistes de Cosmogony, chaque seconde
     // 0.17 (Zomban) : roles des pistes, clave, swing et placement par groupe (gardes par les memoires)
     int rolePiste (int v) const noexcept { return v >= 0 && v < dds::maxPistes ? editionsUI.role[v] : 0; }
@@ -273,7 +275,10 @@ public:
     void integrer (dds::Integration* i) noexcept { integration = i; }
     dds::Integration* sons() const noexcept { return integration; }
     bool kitOublie() const noexcept { return signatureDM == 0; } // apres une memoire, une annulation : redonner le kit
-    bool horsLigne = false; // rendu d'un export : les autres plugins Droz n'entendent rien
+    /** Endormi : les autres plugins Droz ne voient et n'entendent plus ce sequenceur (eteint dans la Drum Machine, ou
+        rendu d'un export). Fil de l'interface. */
+    void veiller (bool endormi);
+    std::atomic<bool> horsLigne { false };
     std::atomic<bool> fillEnCours { false }; // le pas qui joue est dans un fill
     uint64_t signatureDM = 0;
     bool drumMachineVue = false; // une Drum Machine publie son kit (affiche dans les reglages)
@@ -463,7 +468,8 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     // 0.15 : ce que la main touche part vers le looper de Cosmogony, ce qu'il rejoue revient ici (apres l'APVTS)
-    droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumSequencer, "Drum Sequencer" };
+    // (vide quand le sequenceur dort, voir veiller)
+    std::unique_ptr<droz::boson::Mappeur> mappeur;
 
     static constexpr int baseWidth = 1460, baseHeight = 950; // 0.12 : grille plus grande ; 24/12 : fenetre de droite
     std::atomic<int> editorWidth { baseWidth }, editorHeight { 950 };

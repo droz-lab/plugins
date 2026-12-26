@@ -1,0 +1,449 @@
+// Tests du sequenceur dans la Drum Machine : jeu, etat, memoires pattern + kit, courbes sur les sons, page Live.
+#include "Fusion.h"
+
+#include <chrono>
+#include <cstdio>
+#include <functional>
+
+using namespace ddm;
+
+namespace
+{
+int echecs = 0;
+juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
+void verifier (bool ok, const juce::String& quoi)
+{
+    std::printf ("%s %s\n", ok ? "ok   " : "ECHEC", quoi.toRawUTF8());
+    std::fflush (stdout);
+    if (! ok)
+        ++echecs;
+}
+
+struct Tete : juce::AudioPlayHead
+{
+    double ppq = 0.0, bpm = 120.0;
+    bool joue = true;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setPpqPosition (ppq);
+        p.setBpm (bpm);
+        p.setTimeSignature (TimeSignature { 4, 4 });
+        p.setIsPlaying (joue);
+        return p;
+    }
+};
+
+/** Un hote qui avance bloc par bloc. */
+struct Banc
+{
+    explicit Banc (PluginProcessor& q, int taille = 256, double freq = 48000.0) : p (q), bloc (taille), sr (freq)
+    {
+        p.setRateAndBufferSizeDetails (sr, bloc);
+        p.prepareToPlay (sr, bloc);
+        p.setPlayHead (&t);
+        b.setSize (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), bloc);
+    }
+    ~Banc() { p.setPlayHead (nullptr); }
+    /** Avance de tant de noires ; rend la sortie principale. */
+    juce::AudioBuffer<float> avancer (double noires, const std::function<void()>& apres = {}, bool interface = true)
+    {
+        const int n = (int) std::llround (noires * 60.0 / t.bpm * sr);
+        juce::AudioBuffer<float> tout (2, n);
+        for (int i = 0; i < n; i += bloc)
+        {
+            const int m = std::min (bloc, n - i);
+            b.setSize (b.getNumChannels(), m, false, false, true);
+            b.clear();
+            midi.clear();
+            p.processBlock (b, midi);
+            notes += midi.getNumEvents();
+            for (int c = 0; c < 2; ++c)
+                tout.copyFrom (c, i, b, c, 0, m);
+            if (t.joue)
+                t.ppq = (joues += m) / sr * t.bpm / 60.0;
+            if (interface)
+            {
+                p.seq->synchroniser();
+                p.accorder();
+            }
+            if (apres)
+                apres();
+        }
+        return tout;
+    }
+    PluginProcessor& p;
+    int bloc;
+    double sr;
+    Tete t;
+    juce::int64 joues = 0;
+    int notes = 0;
+    juce::AudioBuffer<float> b;
+    juce::MidiBuffer midi;
+};
+
+void regler (juce::AudioProcessorValueTreeState& a, const juce::String& id, float v)
+{
+    auto* q = a.getParameter (id);
+    jassert (q != nullptr);
+    q->setValueNotifyingHost (q->convertTo0to1 (v));
+}
+float lire (juce::AudioProcessorValueTreeState& a, const juce::String& id) { return a.getRawParameterValue (id)->load(); }
+float crete (const juce::AudioBuffer<float>& b) { return b.getMagnitude (0, b.getNumSamples()); }
+bool finie (const juce::AudioBuffer<float>& b)
+{
+    for (int c = 0; c < b.getNumChannels(); ++c)
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            if (! std::isfinite (b.getSample (c, i)))
+                return false;
+    return true;
+}
+float ecart (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
+{
+    float e = 0.0f;
+    for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < std::min (a.getNumSamples(), b.getNumSamples()); ++i)
+            e = std::max (e, std::abs (a.getSample (c, i) - b.getSample (c, i)));
+    return e;
+}
+
+void testJeu()
+{
+    PluginProcessor p;
+    Banc h (p);
+    verifier (p.seqActif(), "sequenceur : allume dans une instance neuve");
+    const auto s = h.avancer (16.0);
+    verifier (crete (s) > 0.1f && crete (s) < 1.0f && finie (s), "sequenceur : il joue les sons, crete " + juce::String (crete (s), 2));
+    verifier (h.notes == 0, "sortie MIDI : muette par defaut");
+    p.sortieMidi = true;
+    h.avancer (4.0);
+    verifier (h.notes > 10, "sortie MIDI : " + juce::String (h.notes) + " notes quand on l'allume");
+    p.sortieMidi = false;
+    h.t.joue = false;
+    h.avancer (16.0);
+    verifier (juce::exactlyEqual (crete (h.avancer (1.0)), 0.0f), "arret : retour au silence");
+    regler (p.apvts, "seq_actif", 0.0f);
+    h.t.joue = true;
+    verifier (juce::exactlyEqual (crete (h.avancer (8.0)), 0.0f), "sequenceur eteint : rien ne joue sans notes");
+}
+
+void testBlocs()
+{
+    juce::AudioBuffer<float> r[3];
+    int k = 0;
+    for (int bloc : { 256, 64, 1024 })
+    {
+        PluginProcessor p;
+        regler (p.apvts, "live_fill_macro", 0.0f); // les macros du drop et des fills avancent par bloc
+        Banc h (p, bloc);
+        r[k++] = h.avancer (32.0);
+    }
+    verifier (ecart (r[0], r[1]) < 0.02f && ecart (r[0], r[2]) < 0.02f, "taille de bloc : meme son, ecarts " + juce::String (ecart (r[0], r[1]), 4) + " et " + juce::String (ecart (r[0], r[2]), 4));
+}
+
+void testEtatFusion()
+{
+    juce::MemoryBlock etat;
+    juce::AudioBuffer<float> avant;
+    {
+        PluginProcessor p;
+        regler (p.seq->apvts, "densite", 71.0f);
+        regler (p.seq->apvts, "graine", 1234.0f);
+        regler (p.apvts, PluginProcessor::idLive (live::rangMacro ("poids")), 40.0f);
+        p.changerMontre ([] (live::Montre& m) { m.m[0] = (int8_t) live::rangMacro ("dub"); m.p[1] = (int8_t) live::padRolls; m.ressort = true; });
+        p.porteeMemoire = PluginProcessor::pSons;
+        p.chargerKit (usine::kits()[5]);
+        p.seq->rangerMemoire (3);
+        p.accorder();
+        p.getStateInformation (etat);
+        Banc h (p);
+        avant = h.avancer (16.0);
+    }
+    PluginProcessor q;
+    q.setStateInformation (etat.getData(), (int) etat.getSize());
+    const auto m = q.montre();
+    verifier (juce::roundToInt (lire (q.seq->apvts, "densite")) == 71 && q.seqActif() && q.seq->memoire (3).pleine && q.memoireAvecSons (3), "etat : sequenceur et memoires relus");
+    verifier (juce::roundToInt (lire (q.apvts, PluginProcessor::idLive (live::rangMacro ("poids")))) == 40 && m.m[0] == live::rangMacro ("dub") && m.p[1] == live::padRolls && m.ressort
+                  && q.porteeMemoire.load() == PluginProcessor::pSons, "etat : page Live relue");
+    Banc h (q);
+    const auto apres = h.avancer (16.0);
+    verifier (ecart (avant, apres) < 1.0e-5f, "etat : le projet rouvert joue pareil, ecart " + juce::String (ecart (avant, apres), 6));
+
+    // Un projet d'avant la 0.6
+    auto x = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize());
+    x->deleteAllChildElementsWithTagName ("SEQUENCEUR");
+    x->deleteAllChildElementsWithTagName ("MEMOIRES_SONS");
+    x->setAttribute ("version_etat", 1);
+    for (auto* e = x->getFirstChildElement(); e != nullptr;)
+    {
+        auto* s = e->getNextElement();
+        if (e->getStringAttribute ("id").startsWith ("live_") || e->getStringAttribute ("id") == "seq_actif")
+            x->removeChildElement (e, true);
+        e = s;
+    }
+    juce::MemoryBlock vieux;
+    juce::AudioProcessor::copyXmlToBinary (*x, vieux);
+    PluginProcessor v;
+    v.setStateInformation (vieux.getData(), (int) vieux.getSize());
+    verifier (! v.seqActif() && v.modele().kit == juce::String (usine::kits()[5].id), "etat : un projet d'avant garde son kit, sequenceur eteint");
+}
+
+void testRelais()
+{
+    PluginProcessor p;
+    juce::AudioProcessorParameter* relais = nullptr;
+    int nb = 0;
+    for (auto* q : p.getParameters())
+        if (auto* w = dynamic_cast<juce::AudioProcessorParameterWithID*> (q); w != nullptr && w->paramID.startsWith ("seq_") && w->paramID != "seq_actif")
+        {
+            ++nb;
+            if (w->paramID == "seq_energie")
+                relais = q;
+        }
+    verifier (relais != nullptr && nb > 50, "relais : " + juce::String (nb) + " reglages du sequenceur montres a l'hote");
+    if (relais == nullptr)
+        return;
+    struct Ecoute : juce::AudioProcessorParameter::Listener
+    {
+        void parameterValueChanged (int, float v) override { ++nb; valeur = v; }
+        void parameterGestureChanged (int, bool) override {}
+        int nb = 0;
+        float valeur = 0.0f;
+    } e;
+    relais->addListener (&e);
+    relais->setValue (0.8f);
+    verifier (juce::roundToInt (lire (p.seq->apvts, "energie")) == 80 && e.nb == 0, "relais : l'automation regle le sequenceur, sans echo");
+    regler (p.seq->apvts, "energie", 30.0f);
+    verifier (e.nb == 1 && std::abs (e.valeur - 0.3f) < 0.01f, "relais : la main previent l'hote une fois");
+    relais->removeListener (&e);
+}
+
+void testMemoires()
+{
+    PluginProcessor p;
+    const auto& a = usine::kits()[2];
+    const auto& b = usine::kits()[9];
+    p.chargerKit (a);
+    regler (p.seq->apvts, "densite", 20.0f);
+    p.seq->rangerMemoire (0);
+    p.chargerKit (b);
+    regler (p.seq->apvts, "densite", 80.0f);
+    regler (p.apvts, "p1_niveau", -7.0f);
+    p.seq->rangerMemoire (1);
+    p.accorder();
+    regler (p.seq->apvts, "bascule", 1.0f); // a la mesure
+    Banc h (p);
+    h.avancer (5.0);
+    p.seq->rappelerMemoire (0);
+    h.avancer (1.0);
+    verifier (p.modele().kit == juce::String (b.id), "memoire : rien ne bouge avant la mesure");
+    // L'interface dort (rendu hors temps reel) : les sons changent quand meme au bon endroit
+    h.avancer (2.5, {}, false);
+    verifier (p.moteur.piste (0).nom == juce::String::fromUTF8 (usine::trouverSon (a.sons[0])->nom).toStdString(), "memoire : l'audio a change de kit tout seul");
+    verifier (p.modele().kit == juce::String (b.id), "memoire : l'interface n'a pas encore suivi");
+    h.avancer (0.5);
+    verifier (p.modele().kit == juce::String (a.id) && juce::roundToInt (lire (p.seq->apvts, "densite")) == 20 && std::abs (lire (p.apvts, "p1_niveau") - a.niveaux[0]) < 1.0f,
+              "memoire : pattern et kit rappeles ensemble");
+    p.porteeMemoire = PluginProcessor::pSons;
+    p.seq->rappelerMemoire (1);
+    h.avancer (8.0);
+    verifier (p.modele().kit == juce::String (b.id) && juce::roundToInt (lire (p.seq->apvts, "densite")) == 20 && juce::roundToInt (lire (p.apvts, "p1_niveau")) == -7, "memoire : les sons seulement");
+    p.porteeMemoire = PluginProcessor::pPattern;
+    p.seq->rappelerMemoire (0);
+    h.avancer (8.0);
+    p.seq->rappelerMemoire (1);
+    h.avancer (8.0);
+    p.seq->rappelerMemoire (0);
+    h.avancer (8.0);
+    verifier (p.modele().kit == juce::String (b.id) && juce::roundToInt (lire (p.seq->apvts, "densite")) == 20, "memoire : le pattern seulement");
+    h.t.joue = false;
+    h.avancer (0.5);
+    p.porteeMemoire = PluginProcessor::pTout;
+    p.seq->rappelerMemoire (0);
+    verifier (p.modele().kit == juce::String (a.id), "memoire : a l'arret, tout de suite");
+    p.seq->viderMemoire (0);
+    verifier (! p.memoireAvecSons (0) && p.memoireAvecSons (1), "memoire : videe des deux cotes");
+}
+
+void testMuets()
+{
+    PluginProcessor p;
+    regler (p.apvts, "p2_coupe", 1.0f);
+    p.accorder();
+    verifier (p.seq->piste_muette (1), "muet : coupe dans Kit, coupe dans la grille");
+    p.seq->basculerMuet (4);
+    p.accorder();
+    verifier (lire (p.apvts, "p5_coupe") > 0.5f && lire (p.apvts, "p2_coupe") > 0.5f, "muet : coupe dans la grille, coupe dans Kit");
+    p.seq->basculerMuet (4);
+    p.accorder();
+    verifier (lire (p.apvts, "p5_coupe") < 0.5f && ! p.seq->piste_muette (4), "muet : rendu");
+}
+
+void testPresnare()
+{
+    // Presence a fond, fills et roulements partout : aucun elan ne doit viser un coup de fill
+    int elans = 0, surFill = 0, sansCoup = 0;
+    for (int graine : { 3, 77, 512, 4021 })
+    {
+        PluginProcessor p;
+        p.modifier ([] (Modele& m) {
+            auto& e = m.r.pistes[2].elan;
+            e.type = (uint8_t) TypeElan::aspire;
+            e.presence = 1.0f;
+            e.longueur = 2;
+        });
+        regler (p.seq->apvts, "graine", (float) graine);
+        regler (p.seq->apvts, "energie", 90.0f);
+        regler (p.seq->apvts, "variation", 90.0f);
+        for (int i = 1; i <= 4; ++i)
+            regler (p.seq->apvts, "fill_" + juce::String (i), 1.0f);
+        Banc h (p);
+        double vise = -1.0e18;
+        h.avancer (64.0, [&] {
+            if (vise > -1.0e17 && h.t.ppq > vise + 0.03)
+            {
+                const auto g = (size_t) (((int64_t) std::floor (vise * 4.0 + 0.5)) % p.nbPas.load());
+                sansCoup += p.pasJoues[2][g].load() <= 0.0f ? 1 : 0;
+                surFill += p.seq->fillEnCours.load() ? 1 : 0;
+                vise = -1.0e18;
+            }
+            if (const double e = p.elanVise (2); e > h.t.ppq && std::abs (e - vise) > 0.05)
+            {
+                vise = e;
+                ++elans;
+            }
+        });
+    }
+    verifier (elans > 8 && surFill == 0 && sansCoup == 0, "presnare : " + juce::String (elans) + " elans, " + juce::String (surFill) + " sur un fill, " + juce::String (sansCoup) + " sans snare");
+}
+
+void testCourbes()
+{
+    auto jouer = [] (int parametre, int cc) {
+        PluginProcessor p;
+        for (int i = p.seq->courbes().nb - 1; i >= 0; --i)
+            p.seq->supprimerCourbe (i);
+        if (parametre >= 0)
+        {
+            p.seq->ajouterCourbe();
+            auto c = p.seq->courbes().c[0];
+            c.par = (uint8_t) parametre;
+            c.cc = (uint8_t) cc;
+            c.cible = dds::courbes::gTout;
+            p.seq->modifierCourbe (0, c);
+        }
+        Banc h (p);
+        return h.avancer (8.0);
+    };
+    const auto sans = jouer (-1, 0);
+    using namespace dds::courbes;
+    for (const auto& [par, nom] : std::initializer_list<std::pair<int, const char*>> { { filtre, "filtre" }, { decay, "longueur" }, { volume, "volume" }, { pan, "panoramique" }, { effet, "reverbe" }, { ccLibre, "macro" } })
+    {
+        const auto avec = jouer (par, 3);
+        verifier (ecart (sans, avec) > 0.01f && finie (avec) && crete (avec) < 1.0f, juce::String ("courbe : ") + nom + " bouge le son, ecart " + juce::String (ecart (sans, avec), 3));
+    }
+}
+
+void testLive()
+{
+    PluginProcessor p;
+    regler (p.apvts, "live_drop_macro", 0.0f);
+    regler (p.apvts, "live_fill_macro", 0.0f);
+    auto rendu = [&p] {
+        Banc h (p);
+        return h.avancer (8.0);
+    };
+    const auto neutre = rendu();
+    juce::StringArray sourdes, folles;
+    for (int i = 0; i < live::nbLive; ++i)
+        for (float v : { 100.0f, -100.0f })
+        {
+            if (v < 0.0f && ! live::macros[i].deuxSens)
+                continue;
+            regler (p.apvts, PluginProcessor::idLive (i), v);
+            const auto s = rendu();
+            if (ecart (neutre, s) < 0.02f)
+                sourdes.add (juce::String (live::macros[i].id) + (v > 0 ? "+" : "-"));
+            if (! finie (s) || crete (s) >= 1.0f)
+                folles.add (live::macros[i].id);
+            p.neutreLive();
+        }
+    verifier (sourdes.isEmpty(), "live : chaque macro s'entend " + sourdes.joinIntoString (" "));
+    verifier (folles.isEmpty(), "live : aucune ne deborde " + folles.joinIntoString (" "));
+    verifier (ecart (neutre, rendu()) < 1.0e-5f, "live : tout au neutre, le son d'avant");
+
+    // Un drop pousse sa macro, puis la rend
+    regler (p.apvts, "live_drop_macro", (float) (1 + live::rangMacro ("tension")));
+    regler (p.apvts, "live_drop_dose", 80.0f);
+    Banc h (p);
+    h.avancer (4.0);
+    p.seq->demanderDrop();
+    float haut = 0.0f;
+    const auto k = (size_t) live::rangMacro ("tension");
+    h.avancer (24.0, [&] { haut = std::max (haut, p.valeursLive[k].load()); });
+    verifier (haut > 0.6f && p.valeursLive[k].load() < 0.01f, "live : le drop pousse sa macro a " + juce::String (haut, 2) + " puis la lache");
+}
+
+void testPistes()
+{
+    PluginProcessor p;
+    p.accorder();
+    const auto s = droz::kit::Son::cloche;
+    p.seq->choisirSon (5, (int) s);
+    p.accorder();
+    const auto m = p.modele();
+    verifier (m.r.pistes[5].son == s && m.r.pistes[5].machine == usine::sonDeDepart (s).machine && p.seq->sonDe (5) == s && p.seq->nomPiste (5) == m.nom (5), "piste : le son choisi dans la grille arrive dans le kit");
+    for (int i = 0; i < droz::kit::nbSons; ++i)
+        if (usine::trouverSon (usine::sonDeDepart ((droz::kit::Son) i).id) == nullptr || (i > 0 && &usine::sonDeDepart ((droz::kit::Son) i) == &usine::sons().front()))
+            verifier (false, "son de depart " + juce::String (i));
+    const auto avant = p.modele().kit;
+    p.porteeVarier = PluginProcessor::pPattern;
+    const auto g = lire (p.seq->apvts, "graine");
+    const auto x = p.photo()->toString();
+    p.varierPortee();
+    verifier (p.photo()->toString() == x, "varier : le pattern seulement");
+    p.porteeVarier = PluginProcessor::pSons;
+    const auto g2 = lire (p.seq->apvts, "graine");
+    p.varierPortee();
+    verifier (p.photo()->toString() != x && juce::exactlyEqual (g2, lire (p.seq->apvts, "graine")), "varier : les sons seulement");
+    juce::ignoreUnused (g, avant);
+}
+
+void testCharge()
+{
+    PluginProcessor p;
+    Banc h (p, 128);
+    h.avancer (4.0);
+    using H = std::chrono::steady_clock;
+    double pire = 0.0;
+    auto t0 = H::now();
+    auto t = t0;
+    int blocs = 0;
+    h.avancer (64.0, [&] { const auto m = H::now(); pire = std::max (pire, std::chrono::duration<double> (m - t).count()); t = m; ++blocs; }, false);
+    const double total = std::chrono::duration<double> (H::now() - t0).count(), duree = 32.0;
+    std::printf ("      charge : %.1f %% d'un coeur en moyenne, pire bloc %.2f ms pour 2,67\n", 100.0 * total / duree, pire * 1000.0);
+    // Une macro du jeu qui bouge sans arret refait le motif : cela doit tenir aussi
+    double pire2 = 0.0;
+    int i = 0;
+    t = H::now();
+    h.avancer (16.0, [&] {
+        const auto m = H::now();
+        pire2 = std::max (pire2, std::chrono::duration<double> (m - t).count());
+        regler (p.apvts, PluginProcessor::idLive (live::rangMacro ("densite")), 100.0f * std::sin (0.02f * (float) ++i));
+        t = H::now();
+    }, false);
+    std::printf ("      charge : pire bloc %.2f ms pendant qu'une macro bouge\n", pire2 * 1000.0);
+    verifier (total < duree * 0.6, "charge : tient en temps reel");
+}
+} // namespace
+
+int testsFusion (const juce::String& seul)
+{
+    struct T { const char* nom; void (*f)(); };
+    static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets },
+                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "pistes", testPistes }, { "charge", testCharge } };
+    for (const auto& t : tests)
+        if (seul.isEmpty() || seul == t.nom)
+            t.f();
+    return echecs;
+}

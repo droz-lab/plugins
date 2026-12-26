@@ -12,6 +12,8 @@
 
 using namespace ddm;
 
+int testsFusion (const juce::String& seul); // tests_fusion.cpp : le sequenceur, les memoires, la page Live
+
 namespace
 {
 int echecs = 0;
@@ -43,6 +45,8 @@ struct Tete : juce::AudioPlayHead
 juce::AudioBuffer<float> rendre (PluginProcessor& p, const std::vector<Coup>& coups, double bpm, double secondes, double sr = 48000.0, int bloc = 256, int num = 4, int den = 4, float basse = 0.0f,
                                  const std::function<void (double, double)>& autour = {}, double boucle = 0.0) // autour (debut, fin du bloc en noires) : avant chaque bloc
 {
+    if (auto* q = p.apvts.getParameter ("seq_actif")) // ici, les notes des tests jouent ; le sequenceur a ses tests a part
+        q->setValueNotifyingHost (0.0f);
     p.setRateAndBufferSizeDetails (sr, bloc);
     p.prepareToPlay (sr, bloc);
     Tete t;
@@ -928,9 +932,15 @@ void testAffichage()
         regler (q, "p3_m7", 5.0f);
         q.remettre (*ancien);
         verifier (q.macros (0)[8] < 0.01f && std::abs (q.macros (2)[6] - 0.5f) < 0.01f, "macros 7 a 12 : un kit d'avant la 0.5 les remet au neutre");
-        const auto& tous = q.getParameters();
-        verifier (dynamic_cast<juce::AudioProcessorParameterWithID*> (tous[tous.size() - 1])->paramID == "p16_m12"
-                      && dynamic_cast<juce::AudioProcessorParameterWithID*> (tous[tous.size() - 16 * (nbMacros - nbBase)])->paramID == "p1_m7", "macros 7 a 12 : a la suite, les numeros d'avant ne bougent pas");
+        // Le rang de chaque reglage est ce que l'hote a retenu : p1_m7 a p16_m12 se suivent, apres ceux d'avant la 0.5, et tout le reste vient derriere
+        const auto rang = [&tous = q.getParameters()] (const char* id) {
+            for (int i = 0; i < tous.size(); ++i)
+                if (dynamic_cast<juce::AudioProcessorParameterWithID*> (tous[i])->paramID == id)
+                    return i;
+            return -1;
+        };
+        verifier (rang ("p16_m12") - rang ("p1_m7") == 16 * (nbMacros - nbBase) - 1 && rang ("p16_m6") >= 0 && rang ("p16_m6") < rang ("p1_m7")
+                      && rang ("seq_actif") == rang ("p16_m12") + 1, "macros 7 a 12 : a la suite, les numeros d'avant ne bougent pas");
     }
     // Un son retouche au Drive ou au Grain reste au bon niveau
     {
@@ -1879,6 +1889,7 @@ void testDe()
         p->cadenas (i, false);
 
     // Notes de commande : canal 16, aucun son, et le tirage arrive sur le fil des messages
+    regler (*p, "seq_actif", 0.0f); // allume, c'est le sequenceur qui les recoit
     p->figer();
     const auto calme = etat();
     p->setPlayConfigDetails (0, 2, 48000.0, 256);
@@ -2036,6 +2047,9 @@ int main (int argc, char** argv)
         return mesures (argc > 2 ? juce::String (argv[2]).getIntValue() : 24);
     if (argc >= 3 && juce::String (argv[1]) == "carte")
         return carte (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc >= 2 && juce::String (argv[1]) == "fusion")
+        return testsFusion (argc > 2 ? argv[2] : "");
+    const bool sansFusion = argc >= 2 && juce::String (argv[1]) == "sons";
     testCases();
     testStyles();
     testFil();
@@ -2059,6 +2073,8 @@ int main (int argc, char** argv)
     testCarte();
     testDe();
     testDossiers();
+    if (! sansFusion)
+        echecs += testsFusion ("");
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }
