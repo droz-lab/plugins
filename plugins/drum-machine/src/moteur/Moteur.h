@@ -76,6 +76,7 @@ public:
     /** Coupe les elans que l'annonce a lances (pas ceux d'une note ni de l'ecoute). */
     void couperElans() noexcept;
     void couperElan (int piste) noexcept;
+    const Piste& piste (int i) const noexcept { return reglages.pistes[(size_t) i]; }
     const Elan& elanDe (int piste) const noexcept { return reglages.pistes[(size_t) piste].elan; }
     bool elanPret (int piste) const noexcept { return reglages.pistes[(size_t) piste].active != 0 && reglages.pistes[(size_t) piste].elan.type != 0; }
     /** Piste dont l'elan repond a cette note, -1 si aucune. */

@@ -570,13 +570,13 @@ void PageKit::menuAjout (int laCase)
             libre = i;
     if (libre < 0)
         return;
-    struct Ajout { const char* nom; droz::kit::Son son; const char* depart; };
+    struct Ajout { const char* nom; droz::kit::Son son; };
     using S = droz::kit::Son;
     static const Ajout t[] = {
-        { "Kick", S::kick, "k-house" }, { "Snare", S::snare, "s-boombap" }, { "Clap", S::clap, "c-mains" }, { "Rim", S::rim, "sf-rimsec" },
-        { "Hat fermé", S::hatFerme, "h-aes" }, { "Hat ouvert", S::hatOuvert, "h-aeso" }, { "Shaker", S::shaker, "g-sable" }, { "Tambourin", S::tambourin, "g-tambourin" },
-        { "Ride", S::ride, "y-ride" }, { "Crash", S::crash, "y-voile" }, { "Tom", S::tom, "p-tom" }, { "Peau", S::peau, "p-djembe" }, { "Conga", S::conga, "p-conga" },
-        { "Bois", S::woodblock, "l-wood" }, { "Cloche", S::cloche, "l-cloche" }, { "Glitch", S::glitch, "f-insecte" }, { "Tôle", S::metal, "t-tole" },
+        { "Kick", S::kick }, { "Snare", S::snare }, { "Clap", S::clap }, { "Rim", S::rim },
+        { "Hat fermé", S::hatFerme }, { "Hat ouvert", S::hatOuvert }, { "Shaker", S::shaker }, { "Tambourin", S::tambourin },
+        { "Ride", S::ride }, { "Crash", S::crash }, { "Tom", S::tom }, { "Peau", S::peau }, { "Conga", S::conga },
+        { "Bois", S::woodblock }, { "Cloche", S::cloche }, { "Glitch", S::glitch }, { "Tôle", S::metal },
     };
     juce::PopupMenu m;
     m.addSectionHeader (fr ("Ajouter une piste"));
@@ -587,7 +587,7 @@ void PageKit::menuAjout (int laCase)
         if (garde == nullptr || r == 0)
             return;
         const auto& a = t[r - 1];
-        c.p.ajouterPiste (libre, a.son, droz::kit::groupeParDefaut (a.son), *usine::trouverSon (a.depart), laCase);
+        c.p.ajouterPiste (libre, a.son, droz::kit::groupeParDefaut (a.son), usine::sonDeDepart (a.son), laCase);
         c.choisir (libre);
         c.p.ecouter (libre);
     });
