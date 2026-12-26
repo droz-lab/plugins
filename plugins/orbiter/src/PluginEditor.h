@@ -160,6 +160,7 @@ class LigneCourbe final : public juce::Component
 {
 public:
     LigneCourbe (PluginProcessor&, int index);
+    void rafraichir(); // 0.22 : apres une reprise des courbes de Biocycles (forme, nom)
     void resized() override;
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
@@ -172,7 +173,7 @@ private:
         PluginProcessor& processor;
         int index;
         droz::courbes::Courbe courbe;
-        int cle = -1;
+        int cle = -1, reprisesVues = -1;
     };
     PluginProcessor& processor;
     int index;
@@ -190,6 +191,7 @@ private:
 
 class PluginEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
+    int reprisesVues = 0; // 0.22 : courbes reprises de Biocycles deja montrees
 public:
     explicit PluginEditor (PluginProcessor&);
     ~PluginEditor() override;

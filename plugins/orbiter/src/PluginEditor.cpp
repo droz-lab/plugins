@@ -1081,16 +1081,28 @@ void Tiroir::resized()
     repaint();
 }
 
+void LigneCourbe::rafraichir()
+{
+    const auto n = "c" + juce::String (index + 1) + "_";
+    if (auto* pf = processor.apvts.getParameter (n + "forme"))
+        forme.setSelectedId (juce::roundToInt (dynamic_cast<juce::RangedAudioParameter*> (pf)->convertFrom0to1 (pf->getValue())), juce::dontSendNotification);
+    if (! nom.hasKeyboardFocus (true))
+        nom.setText (processor.apvts.state.getProperty (juce::Identifier (n + "nom"), {}).toString(), false);
+    repaint();
+}
+
 //==============================================================================
 void LigneCourbe::Apercu::draw (juce::Graphics& g, juce::Rectangle<float> zone, double)
 {
     const auto n = "c" + juce::String (index + 1) + "_";
     const int f = (int) processor.apvts.getRawParameterValue (n + "famille")->load();
     const int m = juce::jlimit (1, 8, (int) processor.apvts.getRawParameterValue (n + "forme")->load());
-    if (f * 16 + m != cle)
+    const int reprises = processor.courbesReprises.load(); // 0.22 : la courbe peut venir de Biocycles
+    if (f * 16 + m != cle || reprises != reprisesVues)
     {
-        droz::courbes::generer (f, droz::courbes::membre (f, m - 1), courbe);
+        processor.courbeAffichee (index, courbe);
         cle = f * 16 + m;
+        reprisesVues = reprises;
     }
     auto z = zone.reduced (4.0f, 3.0f);
     juce::Path p;
@@ -1269,7 +1281,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     boutonBiocycles.setClickingTogglesState (false);
     boutonBiocycles.setToggleState (true, juce::dontSendNotification);
     boutonBiocycles.setTooltip (fr ("Un Biocycles est posé sur la même piste : il fait les courbes, il suit l'énergie, la grille "
-                                    "et les drops d'Orbiter. Les courbes d'Orbiter se taisent et leur onglet se cache. "
+                                    "et les drops d'Orbiter. Les deux ont les mêmes courbes (le second ouvert reprend celles du premier, puis un changement d'un côté passe de l'autre) ; c'est Biocycles qui envoie leurs CC. "
                                     "Clic : garder quand même les courbes d'Orbiter."));
     boutonBiocycles.onClick = [this]
     {
@@ -1292,7 +1304,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     plusCourbe.setTooltip (fr ("Ajoute une courbe (jusqu'à 8)."));
     moinsCourbe.setTooltip (fr ("Retire la dernière courbe (4 au moins)."));
     plusCourbe.onClick = [this] { processor.courbesVisibles = juce::jmin (PluginProcessor::nbCourbes, processor.courbesVisibles.load() + 1); montrerPage (3); };
-    moinsCourbe.onClick = [this] { processor.courbesVisibles = juce::jmax (4, processor.courbesVisibles.load() - 1); montrerPage (3); };
+    moinsCourbe.onClick = [this] { processor.courbesVisibles = juce::jmax (1, processor.courbesVisibles.load() - 1); montrerPage (3); };
     muterCourbes.setClickingTogglesState (true);
     muterCourbes.setTooltip (fr ("Muter : coupe toutes les courbes d'un coup, la courbe de phrase comprise. Encore un clic : elles reprennent."));
     aMuterCourbes = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (processor.apvts, "courbes_muettes", muterCourbes);
@@ -1381,12 +1393,24 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         {
             auto& b = mesuresB[(size_t) k];
             b.setButtonText (k == 0 ? fr ("Mes−") : "Mes+");
-            b.setTooltip (fr (k == 0 ? "Une mesure de moins à la grille d'accords (la dernière part). Grille autonome seulement : en « Suit Cosmogony », la grille se règle dans Cosmogony."
-                                     : "Une mesure de plus à la grille d'accords (16 au plus). Grille autonome seulement : en « Suit Cosmogony », la grille se règle dans Cosmogony."));
+            b.setTooltip (fr (k == 0 ? "Une mesure de moins. Grille autonome : à la grille d'accords (la dernière part). En « Suit Cosmogony » : à la phrase d'Orbiter seulement, la grille de Cosmogony ne bouge pas (la phrase revient alors sur d'autres accords)."
+                                     : "Une mesure de plus (16 au plus). Grille autonome : à la grille d'accords. En « Suit Cosmogony » : à la phrase d'Orbiter seulement, la grille de Cosmogony ne bouge pas (32 mesures au plus avant que phrase et grille retombent ensemble)."));
             b.onClick = [this, k] {
-                if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (processor.apvts.getParameter ("grille_mesures")))
+                const bool autonome = processor.apvts.getRawParameterValue ("grille_source")->load() > 0.5f;
+                if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (processor.apvts.getParameter (autonome ? "grille_mesures" : "phrase_mesures")))
                 {
-                    const int v = juce::jlimit (1, 16, juce::roundToInt (p->convertFrom0to1 (p->getValue())) + (k == 0 ? -1 : 1));
+                    int v = juce::roundToInt (p->convertFrom0to1 (p->getValue()));
+                    if (autonome)
+                        v = juce::jlimit (1, 16, v + (k == 0 ? -1 : 1));
+                    else
+                    {
+                        // 0.22 : la phrase part de la longueur de la grille ; revenue a elle, elle la suit de nouveau (0)
+                        const int grille = processor.grilleMesuresVue.load();
+                        const int depuis = processor.phraseMesuresJouee.load() > 0 ? processor.phraseMesuresJouee.load() : (v > 0 ? v : grille);
+                        v = juce::jlimit (1, 16, depuis + (k == 0 ? -1 : 1));
+                        if (v == grille)
+                            v = 0;
+                    }
                     p->beginChangeGesture();
                     p->setValueNotifyingHost (p->convertTo0to1 ((float) v));
                     p->endChangeGesture();
@@ -2223,7 +2247,7 @@ void PluginEditor::majLienBiocycles()
         resized();
     }
     boutonBiocycles.setAlpha (processor.garderCourbes.load() ? 0.6f : 1.0f);
-    const bool cachees = processor.courbesCoupees();
+    const bool cachees = false; // 0.22 : lie, l'onglet reste : ce sont les memes courbes que dans Biocycles
     if (cachees == courbesCachees)
         return;
     courbesCachees = cachees;
@@ -2234,12 +2258,14 @@ void PluginEditor::majLienBiocycles()
 
 void PluginEditor::timerCallback()
 {
+    if (const int r = processor.courbesReprises.load(); r != reprisesVues)
     {
-        // 0.21 : Mes − / Mes + seulement quand la grille est celle d'Orbiter
-        const bool autonome = processor.apvts.getRawParameterValue ("grille_source")->load() > 0.5f;
-        for (auto& b : mesuresB)
-            if (b.isEnabled() != autonome)
-                b.setEnabled (autonome);
+        // 0.22 : les courbes viennent d'etre reprises du Biocycles de la piste
+        reprisesVues = r;
+        for (auto& l : lignes)
+            if (l != nullptr)
+                l->rafraichir();
+        majPages();
     }
     {
         // 0.16 : l'animation des dessins d'onglets (le temps reste petit : pas d'angle enorme, voir PIEGES)
@@ -2288,6 +2314,11 @@ void PluginEditor::timerCallback()
         if (v.style > 0 && v.style < gen::nbStyles)
             texte += fr ("  ·  style ") + juce::String::fromUTF8 (gen::profilStyle ((gen::Style) v.style).nom).toLowerCase();
     }
+    if (! v.autonome && processor.phraseMesuresJouee.load() > 0) // 0.22 : la phrase a sa propre longueur
+        texte += fr ("  ·  phrase ") + juce::String (processor.phraseMesuresJouee.load()) + fr (" mesures sur une grille de ")
+                 + juce::String (processor.grilleMesuresVue.load());
+    else if (! v.autonome && processor.apvts.getRawParameterValue ("phrase_mesures")->load() > 0.5f)
+        texte += fr ("  ·  phrase trop longue sur cette grille (plus de 32 mesures avant de retomber ensemble) : elle suit la grille");
     if (v.arcMesures > 0.0f)
         texte += fr ("  ·  arc ") + juce::String (juce::roundToInt (v.arcPhase * 100.0f)) + " % de " + juce::String (juce::roundToInt (v.arcMesures)) + " mesures";
     if (v.message.isNotEmpty())

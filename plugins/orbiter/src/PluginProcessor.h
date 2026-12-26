@@ -8,6 +8,7 @@
 #include <droz/pistes.h>
 #include <droz/scenes.h>
 #include <droz/liens.h>
+#include <droz/courbes_partagees.h>
 #include <droz/dsp.h>
 #include <droz/jeu.h>
 #include <droz/clave.h>
@@ -25,7 +26,7 @@
 #include <vector>
 
 /** Droz Orbiter : un generateur MIDI a roles qui suit Cosmogony (FICHE.md). */
-class PluginProcessor final : public juce::AudioProcessor
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     PluginProcessor();
@@ -131,6 +132,15 @@ public:
     std::atomic<bool> garderCourbes { false };
     bool courbesCoupees() const noexcept { return biocyclesLie.load() && ! garderCourbes.load(); }
     void entretenirLien() noexcept; // atelier (aussi appele par les tests)
+    // 0.22 (Zomban 25/12 : « les courbes d'Orbiter se sync avec celles de Biocycles ; le second ouvert ouvre les courbes
+    // deja chargees dans le premier ») : droz/courbes_partagees.h. Minuteur du processeur (aussi appele par les tests).
+    void synchroniserCourbes();
+    /** Les points joues par la courbe c (la forme de sa famille, ou la courbe reprise de Biocycles). Fil de l'interface. */
+    void courbeAffichee (int c, droz::courbes::Courbe& out) const;
+    std::atomic<int> courbesReprises { 0 };
+    // 0.22 : Mes- / Mes+ en « Suit Cosmogony » : la longueur de phrase jouee (0 = celle de la grille) et la grille vue
+    // (les deux ecrits par l'atelier, lus par l'interface)
+    std::atomic<int> phraseMesuresJouee { 0 }, grilleMesuresVue { 4 }; // +1 a chaque reprise des courbes de Biocycles (l'interface se rafraichit)
     /** Valeur 0-127 envoyee par la courbe c (-1 : eteinte), pour l'interface. */
     int valeurCourbe (int c) const noexcept { return derniereCc[(size_t) c].load(); }
     /** Phase courante (0-1) de la courbe c, pour l'interface. */
@@ -216,6 +226,17 @@ private:
     std::array<ParamsCourbe, nbCourbes> pCourbes {};
     std::array<droz::courbes::Courbe, nbCourbes> courbes {};
     std::array<int, nbCourbes> courbeCle {};
+    // 0.22 : une courbe reprise de Biocycles (dessinee, ou evoluee) : ses points, valables pour une famille/forme (cle)
+    mutable juce::SpinLock verrouReprises;
+    std::array<droz::courbes::Courbe, nbCourbes> courbesRecues {};      // sous verrouReprises
+    std::array<int, nbCourbes> cleRecue { -1, -1, -1, -1, -1, -1, -1, -1 }; // sous verrouReprises (-1 : aucune)
+    std::array<std::atomic<int>, nbCourbes> versionRecue {};
+    std::array<int, nbCourbes> versionRecueJouee {};                    // fil audio
+    void timerCallback() override;
+    droz::boson::CourbesPartagees zoneCourbes;
+    std::unique_ptr<droz::boson::SynchroCourbes> synchroCourbes;
+    droz::boson::EnsembleCourbes* ensembleCourbes = nullptr;
+    bool synchroActive = false;
     std::array<std::atomic<int>, nbCourbes> derniereCc {};
     std::array<std::atomic<float>, nbCourbes> phaseCc {};
     void jouerCourbes (int position, double positionNoires, bool lecture) noexcept;
@@ -229,6 +250,7 @@ private:
     std::atomic<float>* pPhraseMuette = nullptr;
     std::atomic<float>* pPlanPhrase = nullptr;
     std::atomic<float>* pLiaisons = nullptr;
+    std::atomic<float>* pPhraseMesures = nullptr;
     std::atomic<float>* pCourbesMuettes = nullptr;
     std::atomic<float>* pPhraseBase = nullptr;
     std::atomic<float>* pForce = nullptr; // 0.14 force de toutes les notes (%)

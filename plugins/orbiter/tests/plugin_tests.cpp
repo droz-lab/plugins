@@ -256,6 +256,31 @@ int main()
         verifier (attaques1 < attaques0, "liaisons : des notes tenues passent la barre");
     }
 
+    // 0.22 : Mes- / Mes+ en « Suit Cosmogony » : la phrase prend sa longueur, la grille ne bouge pas
+    {
+        const auto g = gen::harmonieLocale();
+        gen::Harmonie c, j;
+        verifier (gen::etendrePhrase (g, 3, c, j) && c.cycle == 12.0 && j.cycle == 48.0 && j.nbCases == 12
+                      && j.cases[3].accord.degre == g.cases[3].accord.degre && j.cases[4].accord.degre == g.cases[0].accord.degre,
+                  "phrase de 3 mesures sur une grille de 4 : ecrite sur 3, jouee sur 12 (la grille revient intacte)");
+        verifier (! gen::etendrePhrase (g, 4, c, j) && ! gen::etendrePhrase (g, 0, c, j), "phrase de la longueur de la grille : rien a faire");
+        auto tas = std::make_unique<PluginProcessor>();
+        auto& p = *tas;
+        p.prepareToPlay (48000.0, 256);
+        regler (p, "grille_source", 0.0f);
+        regler (p, "role", 1.0f);
+        regler (p, "phrase_mesures", 5.0f);
+        p.composerMaintenant();
+        auto v = std::make_unique<PluginProcessor::Vue>();
+        p.lireVue (*v);
+        verifier (p.phraseMesuresJouee.load() == 5 && std::abs (v->table.cycle - 80.0) < 1.0e-6 && v->table.nb > 0,
+                  "Suit Cosmogony + phrase de 5 mesures : table de 20 mesures, grille de 4 gardee");
+        regler (p, "grille_source", 1.0f); // Autonome : la phrase suit la grille d'Orbiter
+        p.composerMaintenant();
+        p.lireVue (*v);
+        verifier (p.phraseMesuresJouee.load() == 0 && std::abs (v->table.cycle - 16.0) < 1.0e-6, "grille autonome : la phrase suit la grille");
+    }
+
     // 0.21 : l'octave d'un accord (Cosmogony 0.12) deplace la partie sous cet accord
     {
         gen::Demande d;
@@ -441,6 +466,55 @@ int main()
             c->suiveur.store (0xB10ull);
             c->vuSuiveurMs.store ((uint64_t) juce::Time::getMillisecondCounter() + 1);
             verifier (attendre (true) && p->courbesCoupees(), "lien : Biocycles qui signe = lie");
+            { // 0.22 : courbes partagees. Biocycles ouvert avant Orbiter : Orbiter reprend ses courbes, puis l'inverse
+                bo::CourbesPartagees zone;
+                bo::SynchroCourbes bio (bo::SynchroCourbes::Cote::biocycles, 0xB10ull, 1);
+                auto jb = std::make_unique<bo::JeuCourbes>();
+                jb->nb = 2;
+                jb->c[0].cc = 71;
+                jb->c[0].famille = 1;
+                jb->c[0].membre = 2;
+                jb->c[0].longueurNoires = 32.0f;
+                jb->c[0].bas = 0.25f;
+                jb->c[0].haut = 0.75f;
+                std::strcpy (jb->c[0].nom, "Cutoff");
+                droz::courbes::Courbe dessin;
+                dessin.ajouter (0.0f, 0.2f);
+                dessin.ajouter (0.3f, 0.9f);
+                dessin.ajouter (0.7f, 0.4f);
+                bo::ecrirePoints (dessin, jb->c[0]);
+                droz::courbes::Courbe forme2;
+                droz::courbes::generer (1, droz::courbes::membre (1, 0), forme2);
+                bo::ecrirePoints (forme2, jb->c[1]);
+                int repris = 0;
+                const auto remplirB = [&] (bo::JeuCourbes& j) { j = *jb; };
+                const auto appliquerB = [&] (const bo::JeuCourbes& j) { *jb = j; ++repris; };
+                p->synchroniserCourbes(); // cree l'ensemble, attend (Biocycles plus ancien)
+                auto* e = zone.ensemble (p->instancePresence(), false, ms);
+                verifier (e != nullptr, "courbes partagees : Orbiter lie ouvre l'ensemble de sa piste");
+                if (e != nullptr)
+                {
+                    const uint64_t t0 = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+                    const bool publie = bio.pas (*e, t0, remplirB, appliquerB) == bo::SynchroCourbes::Fait::publie;
+                    p->synchroniserCourbes();
+                    const auto v = [&] (const char* id) { return p->apvts.getRawParameterValue (id)->load(); };
+                    droz::courbes::Courbe vue;
+                    p->courbeAffichee (0, vue);
+                    verifier (publie && p->courbesVisibles.load() == 2 && (int) v ("c1_cc") == 71 && (int) v ("c1_famille") == 1
+                                  && (int) v ("c1_forme") == 3 && (int) v ("c1_mesures") == 3 && std::abs (v ("c1_dose") - 50.0f) < 0.6f
+                                  && std::abs (v ("c1_base") - 64.0f) < 1.1f && vue.memeForme (dessin)
+                                  && p->apvts.state.getProperty ("c1_nom").toString() == "Cutoff",
+                              "courbes partagees : Orbiter ouvert apres Biocycles reprend ses courbes (CC, forme, longueur, plage, points, nom)");
+                    regler (*p, "c2_cc", 33.0f);
+                    p->synchroniserCourbes();
+                    const auto f = bio.pas (*e, t0 + 300, remplirB, appliquerB);
+                    verifier (f == bo::SynchroCourbes::Fait::repris && jb->c[1].cc == 33 && repris == 1,
+                              "courbes partagees : une courbe changee dans Orbiter passe dans Biocycles");
+                    p->synchroniserCourbes();
+                    verifier (bio.pas (*e, t0 + 400, remplirB, appliquerB) == bo::SynchroCourbes::Fait::rien, "courbes partagees : pas de renvoi en boucle");
+                }
+                p->courbesVisibles = 4;
+            }
             regler (*p, "c1_base", 30.0f); // une courbe qui bougerait
             verifier (compterCc() == 0, "lien : courbes d'Orbiter muettes");
             p->garderCourbes = true;
