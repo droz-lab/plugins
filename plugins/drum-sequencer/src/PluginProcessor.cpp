@@ -580,9 +580,38 @@ void PluginProcessor::appliquerVie (double vie, double vieFills, double vieCourb
         cq.varChangent = false;
 }
 
+float PluginProcessor::valeurJouee (int i) const noexcept
+{
+    const float v = pVal[(size_t) i]->load();
+    if (integration == nullptr)
+        return v;
+    const float d = integration->decalage (i);
+    if (std::abs (d) < 1.0e-3f || paramVal[(size_t) i] == nullptr)
+        return v;
+    const auto& plage = paramVal[(size_t) i]->getNormalisableRange();
+    return plage.snapToLegalValue (juce::jlimit (plage.start, plage.end, v + d));
+}
+
+float PluginProcessor::vieJouee() const noexcept
+{
+    return integration == nullptr ? pVie->load() : juce::jlimit (0.0f, 100.0f, pVie->load() + integration->decalage (dds::nbValeurs));
+}
+
+void PluginProcessor::ajouterMacros (float* val) const noexcept
+{
+    if (integration == nullptr)
+        return;
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        if (const float d = integration->decalage (i); std::abs (d) >= 1.0e-3f && paramVal[(size_t) i] != nullptr)
+        {
+            const auto& plage = paramVal[(size_t) i]->getNormalisableRange();
+            val[i] = plage.snapToLegalValue (juce::jlimit (plage.start, plage.end, val[i] + d));
+        }
+}
+
 void PluginProcessor::reglerVie (Jeu& J) const noexcept
 {
-    J.vie = juce::jlimit (0.0, 2.0, pVie->load() / 50.0 * (1.0 + 0.25 * palierVie));
+    J.vie = juce::jlimit (0.0, 2.0, vieJouee() / 50.0 * (1.0 + 0.25 * palierVie));
     J.vieFills = pVieFills->load() / 50.0;
     J.vieCourbes = pVieCourbes->load() / 50.0;
     static constexpr int R[] = { 0, 4, 8, 16 };
@@ -662,14 +691,14 @@ dds::Reglages PluginProcessor::reglages() const
     float val[dds::nbValeurs];
     int32_t dec[dds::nbPistes];
     for (int i = 0; i < dds::nbValeurs; ++i)
-        val[i] = pVal[(size_t) i]->load();
+        val[i] = valeurJouee (i);
     for (int v = 0; v < dds::nbPistes; ++v)
         dec[v] = decalage[(size_t) v].load (std::memory_order_relaxed);
     auto r = dds::reglagesDe (val, dec, &editionsUI);
     std::copy (std::begin (kitPerso.son), std::end (kitPerso.son), std::begin (r.son));
     dds::Calques cq;
     double e = 0.0;
-    appliquerVie (pVie->load(), pVieFills->load(), pVieCourbes->load(), r, cq, e);
+    appliquerVie (vieJouee(), pVieFills->load(), pVieCourbes->load(), r, cq, e);
     r.regles = reglesActives.load();
     return r;
 }
@@ -678,13 +707,13 @@ dds::Calques PluginProcessor::calques() const
 {
     float val[dds::nbValeurs];
     for (int i = 0; i < dds::nbValeurs; ++i)
-        val[i] = pVal[(size_t) i]->load();
+        val[i] = valeurJouee (i);
     auto c = dds::calquesDe (val);
     dds::calquesEditions (c, editionsUI);
     dds::calquesStructure (c, structureUI);
     dds::Reglages r;
     double e = 0.0;
-    appliquerVie (pVie->load(), pVieFills->load(), pVieCourbes->load(), r, c, e);
+    appliquerVie (vieJouee(), pVieFills->load(), pVieCourbes->load(), r, c, e);
     return c;
 }
 
@@ -1003,6 +1032,8 @@ void PluginProcessor::inscrireLive()
 
 void PluginProcessor::suivreDrumMachine()
 {
+    if (integration != nullptr)
+        return; // elle donne son kit elle-meme (suivreKit)
     droz::kit::Kit k;
     const bool vue = kitsBoson.lire (droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1) != 0;
     drumMachineVue = vue;
@@ -1011,6 +1042,11 @@ void PluginProcessor::suivreDrumMachine()
         signatureDM = 0;
         return;
     }
+    suivreKit (k, true);
+}
+
+void PluginProcessor::suivreKit (const droz::kit::Kit& k, bool annulable)
+{
     uint64_t sig = 1469598103934665603ull;
     int n = 0;
     for (int v = 0; v < droz::kit::maxPistes; ++v)
@@ -1022,14 +1058,18 @@ void PluginProcessor::suivreDrumMachine()
             sig = (sig ^ b) * 1099511628211ull;
     }
     for (const auto& g : k.groupes)
+    {
+        sig = (sig ^ (uint8_t) (g.couleur + 1)) * 1099511628211ull;
         for (const char c : g.nom)
             sig = (sig ^ (uint8_t) c) * 1099511628211ull;
+    }
     if (sig == signatureDM || n == 0)
         return;
     signatureDM = sig;
-    pousserAnnulation();
+    if (annulable)
+        pousserAnnulation();
     n = juce::jlimit (dds::nbPistes, dds::maxPistes, n);
-    if (dds::nbActives (&editionsUI) < n)
+    if (dds::nbActives (&editionsUI) < n || integration != nullptr)
         editionsUI.ajoutees = (uint8_t) (n - dds::nbPistes);
     for (int v = 0; v < n; ++v)
     {
@@ -1067,6 +1107,8 @@ void PluginProcessor::publierScenes()
 
 void PluginProcessor::ajouterPiste()
 {
+    if (integration != nullptr)
+        return integration->ajouterPiste();
     if (editionsUI.ajoutees >= dds::maxPistes - dds::nbPistes)
         return;
     pousserAnnulation();
@@ -1089,6 +1131,8 @@ void PluginProcessor::ajouterPiste()
 void PluginProcessor::retirerPiste (int v)
 {
     const int n = dds::nbActives (&editionsUI);
+    if (integration != nullptr)
+        return integration->retirerPiste (v);
     if (v < dds::nbPistes || v >= n)
         return;
     pousserAnnulation();
@@ -1155,6 +1199,8 @@ void PluginProcessor::appliquer (const dds::Instantane& x)
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = x.decalage[v];
     editionsUI = x.ed;
+    if (integration != nullptr)
+        signatureDM = 0;
     publierEditions();
 }
 
@@ -2255,6 +2301,8 @@ void PluginProcessor::rangerMemoire (int i)
     if (! ids.empty())
         droz::biblio::emporter (ids);
     memoireActive = i;
+    if (integration != nullptr)
+        integration->memoireRangee (i);
 }
 
 void PluginProcessor::ajouterBanque()
@@ -2281,6 +2329,8 @@ bool PluginProcessor::retirerBanque (int b)
         if (const int m = a->load(); m >= (b + 1) * 16)
             *a = m - 16;
     banquesVisibles = n - 1;
+    if (integration != nullptr)
+        integration->banqueRetiree (b, n);
     return true;
 }
 
@@ -2301,6 +2351,8 @@ void PluginProcessor::viderMemoire (int i)
     if (i < 0 || i >= nbMemoires)
         return;
     memoires[(size_t) i].pleine = false;
+    if (integration != nullptr)
+        integration->memoireVidee (i);
     if (memoireActive.load() == i)
         memoireActive = -1;
     if (memoireEnAttente.load() == i)
@@ -2315,12 +2367,16 @@ void PluginProcessor::rappelerMemoire (int i)
     // sinon la note choisie dans l'engrenage revenait a l'ancienne au premier rappel
     // 0.17 : et les cadenas de la bibliotheque (Reglages, Motifs) gardent ce qui est verrouille.
     auto x = std::make_unique<dds::Instantane> (aTraversCadenas (*memoires[(size_t) i].contenu));
+    if (integration != nullptr && ! integration->memoirePrete (i))
+        *x = instantane(); // les sons seulement : le pattern bascule sur lui-meme, au meme moment qu'un autre
     if (! hostPlaying.load())
     {
         pousserAnnulation();
         appliquer (*x);
         memoireActive = i;
         memoireEnAttente = -1;
+        if (integration != nullptr)
+            integration->memoireAppliquee (i);
         return;
     }
     {
@@ -2630,6 +2686,8 @@ void PluginProcessor::synchroniser()
     memoireActive = m;
     if (memoireEnAttente.load() == m)
         memoireEnAttente = -1;
+    if (integration != nullptr)
+        integration->memoireAppliquee (m);
     synchroFaite.store (true, std::memory_order_release);
 }
 
@@ -2638,7 +2696,7 @@ void PluginProcessor::synchroniser()
 void PluginProcessor::lireParametres() noexcept
 {
     for (int i = 0; i < dds::nbValeurs; ++i)
-        valParams[i] = pVal[(size_t) i]->load();
+        valParams[i] = valeurJouee (i);
 }
 
 void PluginProcessor::toutesNotesOff (juce::MidiBuffer& midi, int sample)
@@ -2960,7 +3018,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
 
 template <typename EmettreCC>
 void PluginProcessor::courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
-                                    const dds::drop::Temps* T) noexcept
+                                    const dds::drop::Temps* T, bool parCourbe) noexcept
 {
     const auto& cs = J.x.ed.courbes;
     if (cs.nb <= 0)
@@ -3001,7 +3059,9 @@ void PluginProcessor::courbesDuPas (Jeu& J, int64_t n, bool variations, bool fil
             }
         }
         const int v = juce::jlimit (0, 127, dds::drop::courbe (cv, montee, intensiteDrop));
-        if (dernier[c.cc & 127] != v)
+        if (parCourbe)
+            emit (i, v);
+        else if (dernier[c.cc & 127] != v)
         {
             dernier[c.cc & 127] = v;
             emit (c.cc & 127, v);
@@ -3167,9 +3227,17 @@ void PluginProcessor::annulerAnnonces (double depuisPos) noexcept
         if (a.actif)
         {
             if (a.pos >= depuisPos)
-                boson.envoyer (droz::boson::annonce (droz::boson::Source::drumSequencer, a.note, 0, false, 0.0f, a.pos));
+                envoyerAnnonce (a.v, a.note, 0, false, 0.0f, a.pos);
             a.actif = false;
         }
+}
+
+void PluginProcessor::envoyerAnnonce (int v, int note, int vel, bool fin, float place, double pos) noexcept
+{
+    if (integration != nullptr)
+        integration->annonce (v, vel, fin, place, pos);
+    else
+        emettre (droz::boson::annonce (droz::boson::Source::drumSequencer, note, vel, fin, place, pos));
 }
 
 bool PluginProcessor::dernierDeLaPhrase (Jeu& J, int64_t m, int v) const noexcept
@@ -3208,7 +3276,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (ms >= presenceMs + 1000 || ms < presenceMs)
         {
             presenceMs = ms;
-            boson.envoyer (droz::boson::presence (droz::boson::Source::drumSequencer, instanceBoson, JucePlugin_VersionCode));
+            emettre (droz::boson::presence (droz::boson::Source::drumSequencer, instanceBoson, JucePlugin_VersionCode));
         }
         // 0.13 : snapshots de Cosmogony. Arme : on prepare la memoire de la meme case dans la banque de la Galaxy ;
         // tombe : elle bascule a la position annoncee par Cosmogony (pas a notre propre bascule).
@@ -3303,7 +3371,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // 0.12 : le freeze est aussi un cadenas general, rien de nouveau n'entre tant qu'il tient
     if (! forcage && ! gelActif)
     {
-        const float vies[4] = { pVie->load(), pVieFills->load(), pVieCourbes->load(), pRetour->load() };
+        const float vies[4] = { vieJouee(), pVieFills->load(), pVieCourbes->load(), pRetour->load() };
         if (const uint32_t rg = reglesActives.load (std::memory_order_relaxed); rg != reglesVues)
         {
             reglesVues = rg;
@@ -3366,6 +3434,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (l.isLocked())
         {
             prochain->x = attentePartagee;
+            ajouterMacros (prochain->x.val);
             reglerVie (*prochain);
             prochain->calculer();
             memoireProchaine = memoireEnAttente.load();
@@ -3420,6 +3489,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         dropDemande.store (false);
         dropProgression.store (-1.0f);
         dropPhase.store (0);
+        fillEnCours.store (false);
         avantActif = false;
         mesureJouee = -1;
         pasJoue = -1;
@@ -3496,7 +3566,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // 0.13 : tonalite. Les sons sont supposes en do : en la, kick, snare et percus descendent de 3 demi-tons.
         {
             int d = 0;
-            if (entendu && tonaliteCosmogony.load())
+            if (entendu && tonaliteCosmogony.load() && integration == nullptr) // avec ses sons, la Drum Machine s'accorde elle-meme
             {
                 const int t = ((cosmo.tonique + cosmo.transposition) % 12 + 12) % 12;
                 d = t > 6 ? t - 12 : t;
@@ -3718,7 +3788,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 courbesDuPas (J, n, true, true, dernierCC, [&] (int cc, int val) {
                     if (oc >= 0 && oc < numSamples && nbEv < maxEv)
                         evs[(size_t) nbEv++] = { (int) oc, -1, -1, -1, nullptr, 0.0f, cc, val, 0, {} };
-                }, &T);
+                }, &T, integration != nullptr);
+                {
+                    const int FLj = J.cq.longueurFill == 16 ? J.N : (J.cq.longueurFill == 8 ? J.N / 2 : dds::pasParTemps (J.N));
+                    fillEnCours.store (s >= J.N - FLj && dds::fillA (J.cq, bar) && J.x.val[dds::vFills] > 0.5f, std::memory_order_relaxed);
+                }
             }
             const auto& K = J.kit;
             const float energie = static_cast<float> (J.r.energie);
@@ -3733,7 +3807,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 const auto oOff = offsetOf (off);
                 if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
                     evs[(size_t) nbEv++] = { (int) oOff, v, note, 0, K.son[v], energie, -1, 0, 0, {} };
-            }, &T, decalTonal, sortieModsFills.load() <= 1 ? sortieModsFills.load() : -1, tonalEnvoye);
+            }, &T, decalTonal, integration != nullptr ? 0 : (sortieModsFills.load() <= 1 ? sortieModsFills.load() : -1), tonalEnvoye);
         }
     }
     {
@@ -3800,7 +3874,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     for (auto& a : annonces)
                         if (a.actif && a.n == n && a.pos >= hostPos0 && ! vient (a))
                         {
-                            boson.envoyer (droz::boson::annonce (droz::boson::Source::drumSequencer, a.note, 0, false, 0.0f, a.pos));
+                            envoyerAnnonce (a.v, a.note, 0, false, 0.0f, a.pos);
                             a.actif = false;
                         }
                 }
@@ -3841,7 +3915,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                             const double pos = posC;
                             const bool finP = dernierDeLaPhrase (J, T.m, v);
                             const float place = avant > -1.0e17 ? (float) juce::jlimit (0.0, 64.0, pos - avant) : 64.0f;
-                            boson.envoyer (droz::boson::annonce (droz::boson::Source::drumSequencer, note, vel, finP, place, pos));
+                            envoyerAnnonce (v, note, vel, finP, place, pos);
                             annonces[(size_t) libre] = { pos, n, note, v, true };
                         }, &T, decalTonal, -1, tonalEnvoye);
                     }
@@ -3863,6 +3937,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         synchroFaite.store (false);
         memoireBasculee.store (memoireProchaine);
         kitBlocPrecedent = jeu->kit;
+        if (integration != nullptr)
+            integration->bascule (juce::jlimit (0, juce::jmax (0, numSamples - 1), (int) juce::jlimit<int64_t> (0, numSamples, offsetOf (ppqBascule))), memoireProchaine);
     }
     if (avantActif && ppq0 - 2.0 > ppqBascule)
         avantActif = false;
@@ -3882,6 +3958,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (int i = 0; i < nbEv; ++i)
     {
         const auto& e = evs[(size_t) i];
+        if (e.note < 0 && integration != nullptr) // e.cc : le numero de la courbe
+        {
+            const auto& cb = jeu->x.ed.courbes.c[juce::jlimit (0, dds::Courbes::max - 1, e.cc)];
+            uint32_t vise = 0;
+            for (int v = 0; v < dds::maxPistes; ++v)
+                vise |= dds::courbes::vise (cb, jeu->kit, v) ? 1u << v : 0u;
+            integration->courbe (e.sample, e.cc, cb.par, cb.cc, vise, e.ccv);
+            continue;
+        }
         if (e.note < 0) // courbe CC seule
         {
             sortie.addEvent (juce::MidiMessage::controllerEvent (canal, juce::jlimit (0, 127, e.cc), juce::jlimit (0, 127, e.ccv)), e.sample);
@@ -3889,6 +3974,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
         if (pilotage.muette && e.vel > 0)
             continue; // coupee depuis Cosmogony : les note-off passent
+        if (integration != nullptr && e.vel > 0)
+            integration->coup (e.sample, e.piste, e.vel, e.pt + (e.mf.actif ? e.mf.pitch : 0), e.mf.actif ? e.mf.decay : 0.5f,
+                               (ppq0 + e.sample / samplesPerPpq) / vitesse());
         const int note = juce::jlimit (0, 127, e.note);
         if (e.vel > 0 && e.cc >= 0)
             sortie.addEvent (juce::MidiMessage::controllerEvent (canal, juce::jlimit (0, 127, e.cc), juce::jlimit (0, 127, e.ccv)), e.sample);
@@ -3909,14 +3997,14 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 sortie.addEvent (juce::MidiMessage::controllerEvent (canal, 76, 64), e.sample);
                 ccFillsPoses = false;
             }
-            if (e.mf.actif && mode == 0)
+            if (e.mf.actif && mode == 0 && integration == nullptr)
             {
                 using PM = droz::boson::ParametreModulation;
                 const double pos = (ppq0 + e.sample / samplesPerPpq) / vitesse();
                 const auto src = droz::boson::Source::drumSequencer;
-                boson.envoyer (droz::boson::modulation (src, e.note, PM::pitch, (float) e.mf.pitch, pos));
-                boson.envoyer (droz::boson::modulation (src, e.note, PM::decay, e.mf.decay, pos));
-                boson.envoyer (droz::boson::modulation (src, e.note, PM::haas, e.mf.haas, pos));
+                emettre (droz::boson::modulation (src, e.note, PM::pitch, (float) e.mf.pitch, pos));
+                emettre (droz::boson::modulation (src, e.note, PM::decay, e.mf.decay, pos));
+                emettre (droz::boson::modulation (src, e.note, PM::haas, e.mf.haas, pos));
             }
         }
         if (e.vel > 0)
@@ -3927,7 +4015,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             tenue[(size_t) note] = true;
             sortie.addEvent (juce::MidiMessage::noteOn (canal, note, static_cast<juce::uint8> (e.vel)), e.sample);
             // 0.21.1 : chaque note jouee part aussi par Boson (grille vivante de Cosmogony), relachee a vel 0
-            boson.envoyer (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, e.vel,
+            emettre (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, e.vel,
                                                    (ppq0 + e.sample / samplesPerPpq) / vitesse()));
             // 0.13 : frappes de kick (piste 1) et de snare (piste 3) pour les autres plugins Droz (basse qui suit, ducking)
             // 0.21.1 : frappes des hats (pistes 5 a 8, note 42) pour les Interactions d'Orbiter
@@ -3940,7 +4028,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 fr.note = e.piste == 0 ? 36 : (hat ? 42 : 38);
                 fr.valeur = static_cast<uint8_t> (juce::jlimit (0, 127, e.vel));
                 fr.positionNoires = (ppq0 + e.sample / samplesPerPpq) / vitesse();
-                boson.envoyer (fr);
+                emettre (fr);
             }
         }
         else
@@ -3949,7 +4037,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 continue; // deja coupee par une relance
             tenue[(size_t) note] = false;
             sortie.addEvent (juce::MidiMessage::noteOff (canal, note), e.sample);
-            boson.envoyer (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, 0,
+            emettre (droz::boson::noteJouee (droz::boson::Source::drumSequencer, instanceBoson, note, 0,
                                                    (ppq0 + e.sample / samplesPerPpq) / vitesse()));
         }
     }
@@ -4327,6 +4415,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (auto* prm = apvts.getParameter ("intensite_visee"))
             prm->setValueNotifyingHost (prm->convertTo0to1 (pIntensite->load())); // etats d'avant la 0.12 : visee = celle qui joue
     dds::preparerCourbes (editionsUI, pStyle->load());
+    if (integration != nullptr)
+    {
+        carteNotes = (int) dds::Carte::drozDrumMachine;
+        signatureDM = 0;
+    }
     publierEditions();
 }
 
@@ -4397,6 +4490,9 @@ int PluginProcessor::groupeDe (int v) const
 
 juce::String PluginProcessor::nomPiste (int v) const
 {
+    if (integration != nullptr)
+        if (const auto nom = integration->nomPiste (v); nom.isNotEmpty())
+            return nom;
     if (! sonChoisi (v))
         return ddsui::nomPiste (dds::kitDe (reglages()), v);
     return juce::String::fromUTF8 (droz::kit::info (sonDe (v)).nom);
@@ -4449,6 +4545,8 @@ void PluginProcessor::choisirSon (int v, int s)
 {
     if (v < 0 || v >= dds::maxPistes)
         return;
+    if (integration != nullptr)
+        return integration->choisirSon (v, s);
     kitPerso.son[v] = (int8_t) (s >= 0 && s < droz::kit::nbSons ? s : -1);
     kitPerso.groupe[v] = -1; // le groupe suit le nouveau son (crash -> Cymbales, shaker -> Hats)
     publierSons(); // avant reglerPiste, qui republie les editions : le moteur recalcule avec le nouveau son
@@ -4467,6 +4565,8 @@ void PluginProcessor::choisirGroupe (int v, int g)
 {
     if (v < 0 || v >= dds::maxPistes || g < -1 || g >= droz::kit::maxGroupes)
         return;
+    if (integration != nullptr)
+        return integration->choisirGroupe (v, g);
     kitPerso.groupe[v] = (int8_t) g;
     if (g >= 0)
         kitPerso.groupes[g].actif = 1;
@@ -4479,6 +4579,8 @@ void PluginProcessor::renommerGroupe (int g, const juce::String& nom)
     if (g < 0 || g >= droz::kit::maxGroupes)
         return;
     droz::kit::copierNom (kitPerso.groupes[g].nom, nom.trim().toRawUTF8());
+    if (integration != nullptr)
+        integration->changerGroupe (g, kitPerso.groupes[g]);
     ++versionKit;
     publierSons();
 }
@@ -4488,6 +4590,8 @@ void PluginProcessor::colorerGroupe (int g, int couleur)
     if (g < 0 || g >= droz::kit::maxGroupes)
         return;
     kitPerso.groupes[g].couleur = (uint8_t) juce::jlimit (0, 7, couleur);
+    if (integration != nullptr)
+        integration->changerGroupe (g, kitPerso.groupes[g]);
     ++versionKit;
     publierSons();
 }
@@ -4498,6 +4602,8 @@ int PluginProcessor::ajouterGroupe()
         if (! kitPerso.groupes[g].actif)
         {
             kitPerso.groupes[g].actif = 1;
+            if (integration != nullptr)
+                integration->changerGroupe (g, kitPerso.groupes[g]);
             ++versionKit;
             publierSons();
             return g;

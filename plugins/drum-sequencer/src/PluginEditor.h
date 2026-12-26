@@ -55,6 +55,10 @@ public:
     int outil = 0; // 0.22 : 0 = normal, 1 = crayon (B), 2 = gomme (E)
     bool modePitch = false; // bouton Pitch : glisser regle la hauteur (Alt : le roll glisse)
     int memVel = 100, memProb = 100; // valeurs des nouveaux pas (voyants Vel / Prob)
+    // 0.39 : dans la Drum Machine, la piste choisie est commune aux pages, et sa couleur est celle de son groupe de sons
+    std::function<void (int)> surPiste;
+    int pisteChoisie = -1;
+    juce::Colour couleurDe (int v) const;
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
     std::function<void (int)> surDeGroupe; // 0.16 : de d'un groupe (0 K+S, 1 hats, 2 percus), quantifie par l'interface
     std::function<void (uint32_t, const juce::String&)> surChoix; // 0.24 : bibliotheque d'une piste (ou de la selection)
@@ -719,6 +723,12 @@ public:
 
     std::function<void (int)> changerTaille;
 
+    // 0.39 : la page Sequences de la Drum Machine, qui dessine elle-meme l'en-tete
+    Grille& laGrille() noexcept { return grille; }
+    void basculerExport();
+    void dire (const juce::String& t) { message (t); }
+    void varierTout() { lancerRnd (-1); }
+
 private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -796,6 +806,7 @@ private:
 
     Bouton exportB, patternsB, ajouterPisteB, courbesVisB;
     void menuPatterns();
+    bool integree() const noexcept { return processor.sons() != nullptr; }
     void ouvrirBibliotheque (const std::string& sc = "rythme");
     juce::Rectangle<float> caseArc (int b, int Lb) const;
     void voirMesure (int bar);
