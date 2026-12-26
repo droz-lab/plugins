@@ -273,6 +273,7 @@ struct Transport
     Head head = Head::normal;
     bool playing = true;
     double loopSeconds = 0.0;                 // > 0 : la position revient a zero toutes les `loopSeconds`
+    double stopSeconds = 0.0;                 // > 0 : la lecture s'arrete la, la position ne bouge plus
     std::function<double (double)> bpmAt;     // tempo en fonction du temps (s), sinon `renderBpm`
 };
 Transport transport;
@@ -325,6 +326,11 @@ Audio run (juce::AudioProcessor& p,
             beforeBlock (pos);
 
         head.samples = ! transport.playing ? 0 : (loop > 0 ? pos % loop : pos);
+        if (const int stop = static_cast<int> (transport.stopSeconds * in.sampleRate); stop > 0 && pos >= stop)
+        {
+            head.playing = false;
+            head.samples = stop;
+        }
         if (transport.bpmAt)
             head.bpm = transport.bpmAt (static_cast<double> (pos) / in.sampleRate);
 
@@ -522,7 +528,11 @@ void testSilence (bool synth)
             std::copy (n.ch[c].begin(), n.ch[c].end(), in.ch[c].begin());
     }
     const auto notes = synth ? arpeggio ({ 57 }, 1.0, sr) : std::vector<Note>();
+   #if DROZ_JOUE_SEUL // un instrument avec son propre sequenceur (plugin.cmake) joue tant que l'hote avance : la fin du son, c'est l'arret
+    transport.stopSeconds = 1.0;
+   #endif
     const auto out = run (*p, in, 512, false, notes);
+    transport = Transport();
     const float end = peak (out, out.numSamples() - static_cast<int> (0.5 * sr));
     if (end > 1.0e-5f)
         fail ("silence", juce::String::formatted ("encore %.1f dBFS en sortie 2,5 s apres la fin du son", toDb (end)));
