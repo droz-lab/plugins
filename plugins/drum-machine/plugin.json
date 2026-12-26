@@ -3,8 +3,8 @@
   "cible": "DrozDrumMachine",
   "code": "Dro8",
   "type": "instrument",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "auteur": "zomban",
-  "description": "La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, percussions) rangees en groupes, jouees par le Drum Sequencer ou par des pads, avec des kits mixes et prets a jouer. Signe Zomban & Opus.",
+  "description": "La boite a rythme complete du live : le sequenceur generatif du Drum Sequencer et 16 pistes de synthese dans un seul plugin. Trois pages : Sequences, Synthese, et Live avec le drop, les memoires, 32 macros et 17 pads XY au choix. Export MIDI et audio. Signe Zomban & Opus.",
   "chantier": true
 }

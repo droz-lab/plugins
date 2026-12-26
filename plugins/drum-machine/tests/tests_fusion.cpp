@@ -485,6 +485,98 @@ void testExport()
     dossier.deleteRecursively();
 }
 
+/** Dans le live : Cosmogony (et la tablette derriere lui) mene le sequenceur, Orbiter entend les coups, comme avec les deux plugins separes. */
+void testLiens()
+{
+    PluginProcessor p;
+    droz::boson::Lien lien;
+    auto curseur = lien.teteActuelle();
+    Banc h (p);
+    h.avancer (6.0);
+    int frappes = 0, sequenceurs = 0, machines = 0;
+    for (droz::boson::Evenement e; lien.recevoir (curseur, e);)
+    {
+        frappes += e.type == droz::boson::TypeEvenement::frappe && e.source == droz::boson::Source::drumSequencer ? 1 : 0;
+        sequenceurs += e.type == droz::boson::TypeEvenement::presence && e.source == droz::boson::Source::drumSequencer ? 1 : 0;
+        machines += e.type == droz::boson::TypeEvenement::presence && e.source == droz::boson::Source::drumMachine ? 1 : 0;
+    }
+    verifier (frappes > 4 && sequenceurs > 0 && machines > 0, "liens : " + juce::String (frappes) + " frappes publiees, sequenceur et sons tous deux presents");
+
+    constexpr uint64_t meneur = 0xC05A0002u;
+    const auto ms = [] { return (uint64_t) juce::Time::getMillisecondCounter() + 1; };
+    if (! lien.devenirMeneur (meneur, ms()))
+    {
+        std::printf ("  (un autre Cosmogony publie sur cette machine : la suite est sautee)\n");
+        return;
+    }
+    droz::boson::Etat e;
+    e.lecture = 1;
+    e.drop = droz::boson::PhaseDrop::montee;
+    e.monteeMesures = 2;
+    e.mesureImpact = 16.0;
+    e.positionNoires = 8.0;
+    lien.publier (e);
+    h.t.ppq = 8.0;
+    h.joues = 8 * 24000;
+    bool drop = false;
+    float tension = 0.0f;
+    h.avancer (6.0, [&] {
+        lien.devenirMeneur (meneur, ms());
+        lien.publier (e);
+        drop = drop || p.seq->dropProgression.load() > 0.0f;
+        tension = std::max (tension, p.valeursLive[(size_t) live::rangMacro ("tension")].load());
+    });
+    verifier (drop && tension > 0.1f, "liens : le drop de Cosmogony lance celui d'ici, et sa macro (" + juce::String (tension, 2) + ")");
+    e = {};
+    lien.publier (e);
+
+    p.seq->apvts.getParameter ("densite")->setValueNotifyingHost (0.5f);
+    regler (p.apvts, "seq_actif", 0.0f);
+    curseur = lien.teteActuelle();
+    h.avancer (6.0);
+    sequenceurs = 0;
+    for (droz::boson::Evenement q; lien.recevoir (curseur, q);)
+        sequenceurs += q.source == droz::boson::Source::drumSequencer ? 1 : 0;
+    verifier (sequenceurs == 0, "liens : eteint, le sequenceur se tait aussi sur Boson");
+}
+
+/** Un morceau de demonstration : le motif, les macros, un fill tenu, un drop. */
+int rendreDemo (const juce::File& f)
+{
+    PluginProcessor p;
+    regler (p.apvts, "live_drop_dose", 70.0f);
+    Banc h (p, 512);
+    h.t.bpm = 140.0;
+    regler (p.seq->apvts, "bascule", 1.0f);
+    p.seq->synchroniser();
+    juce::AudioBuffer<float> tout (2, 0);
+    auto ajouter = [&] (double noires) {
+        const auto s = h.avancer (noires);
+        const int n = tout.getNumSamples();
+        tout.setSize (2, n + s.getNumSamples(), true);
+        for (int c = 0; c < 2; ++c)
+            tout.copyFrom (c, n, s, c, 0, s.getNumSamples());
+    };
+    ajouter (16.0);
+    regler (p.apvts, "live_poids", 60.0f);
+    regler (p.apvts, "live_salete", 45.0f);
+    ajouter (14.0);
+    p.seq->fillTenu = true;
+    ajouter (2.0);
+    p.seq->fillTenu = false;
+    p.neutreLive();
+    regler (p.apvts, "live_dub", 60.0f);
+    ajouter (12.0);
+    p.neutreLive();
+    p.seq->demanderDrop();
+    ajouter (28.0);
+    f.deleteFile();
+    juce::WavAudioFormat w;
+    std::unique_ptr<juce::OutputStream> flux = f.createOutputStream();
+    auto e = w.createWriterFor (flux, juce::AudioFormatWriterOptions {}.withSampleRate (48000.0).withNumChannels (2).withBitsPerSample (24));
+    return e != nullptr && e->writeFromAudioSampleBuffer (tout, 0, tout.getNumSamples()) ? 0 : 1;
+}
+
 void testPistes()
 {
     PluginProcessor p;
@@ -540,9 +632,11 @@ void testCharge()
 
 int testsFusion (const juce::String& seul)
 {
+    if (seul.endsWith (".wav"))
+        return rendreDemo (juce::File::getCurrentWorkingDirectory().getChildFile (seul));
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets },
-                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "pistes", testPistes }, { "charge", testCharge } };
+                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

@@ -6,6 +6,7 @@ if(NOT MSVC) # le moteur du sequenceur joue exactement les memes patterns partou
   set_source_files_properties(${sourcesDs} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 endif()
 set_target_properties(${cible} PROPERTIES JUCE_NEEDS_MIDI_OUTPUT TRUE) # l'option « Sortie MIDI »
+target_compile_definitions(${cible} PRIVATE DROZ_JOUE_SEUL=1) # tests communs : le silence se mesure apres l'arret de la lecture
 
 # Tests du plugin entier. Le meme programme rend les kits sur un groove : <cible>_tests rendus <dossier> [kit].
 add_executable(${cible}_tests "${dir}/tests/tests.cpp" "${dir}/tests/tests_fusion.cpp")
