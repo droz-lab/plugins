@@ -1331,7 +1331,9 @@ int VueLive::couleurVoix (uint32_t instance) const
 
 void VueLive::noterEvenement (const droz::boson::Evenement& e)
 {
-    if (e.type == droz::boson::TypeEvenement::presence || e.type == droz::boson::TypeEvenement::aucun)
+    // annonce : coup prevu du DS pour la boite a rythme, pas joue : rien a dessiner
+    if (e.type == droz::boson::TypeEvenement::presence || e.type == droz::boson::TypeEvenement::aucun
+        || e.type == droz::boson::TypeEvenement::annonce)
         return;
     if (e.type == droz::boson::TypeEvenement::note)
     {
