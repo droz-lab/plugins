@@ -2941,16 +2941,19 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         const int dt = suitTon ? decalTonal : 0;
         const int pm = mf.actif && modsFills == 1 ? mf.pitch : 0; // MIDI : le pitch du fill change la note ; Boson : la note reste
         const bool hauteur = x.aPt || x.pt != 0 || x.gl != 0 || pc != 0 || (suitTon && tonalEnCC) || pm != 0;
+        // 0.38 : coup de fond (annonce Boson a la Drum Machine) : ni fill, ni roll, ni drop, ni fantome, ni coup incertain
+        const bool dansDrop = T != nullptr && (T->montee >= 0.0 || T->impact || T->souffle);
+        const bool fond = ! deFill[v] && ! dansDrop && r == 1 && x.prob >= 100 && x.cd == 0 && ! x.ajout && K.place[v] != 1 && K.place[v] != 3;
         for (int j = 0; j < r; ++j)
         {
             const double on = t0 + j * sub;
             const int vel = juce::jlimit (1, 127, juce::roundToInt (vel0 * (r > 1 ? 0.6 + 0.4 * (j + 1) / r : 1.0)));
             const int pt = x.pt + (x.gl != 0 && r > 1 ? static_cast<int> (std::floor (x.gl * j / double (r - 1) + 0.5)) : 0) + pc + dt + pm;
             if (parCC)
-                emit (v, on, on + gate, noteBase, vel, hauteur ? numCC : -1, juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (pt * 64.0 / amp + 0.5))), pt, mf);
+                emit (v, on, on + gate, noteBase, vel, hauteur ? numCC : -1, juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (pt * 64.0 / amp + 0.5))), pt, mf, fond);
             else
                 emit (v, on, on + gate, juce::jlimit (0, 127, noteFixe ? noteBase : noteBase + pt - dt), vel, suitTon && tonalEnCC ? numCC : -1,
-                      juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (dt * 64.0 / amp + 0.5))), pt, mf);
+                      juce::jlimit (0, 127, 64 + static_cast<int> (std::floor (dt * 64.0 / amp + 0.5))), pt, mf, fond);
         }
     }
 }
@@ -3038,7 +3041,7 @@ std::vector<PluginProcessor::NoteExport> PluginProcessor::notesExport (const Opt
     const int64_t pas = static_cast<int64_t> (longueurExport (o) * f / J->p + 0.5);
     std::vector<NoteExport> out;
     for (int64_t n = 0; n < pas; ++n)
-        coupsDuPas (*J, n, 60.0 / bpm, o.partie, o.variations, o.fills, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int, const ModFill&) {
+        coupsDuPas (*J, n, 60.0 / bpm, o.partie, o.variations, o.fills, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int, const ModFill&, bool) {
             if (o.piste < 0 || o.piste == v)
                 out.push_back ({ std::max (0.0, on) / f, std::max (0.0, off) / f, v, note, vel, cc, ccv }); // en noires du DAW
         });
@@ -3155,6 +3158,44 @@ dds::drop::Temps PluginProcessor::tempsDe (const Jeu& J, int64_t n) const noexce
     }
     T.m = dds::pasDesMesuresJouees (std::max<int64_t> (0, T.m), N, J.x.ed.mesuresCoupees); // 0.16 : 1 a 3 mesures
     return T;
+}
+
+void PluginProcessor::annulerAnnonces (double depuisPos) noexcept
+{
+    // 0.38 : un coup deja annonce qui ne viendra plus (arret, saut) : la meme annonce, force 0
+    for (auto& a : annonces)
+        if (a.actif)
+        {
+            if (a.pos >= depuisPos)
+                boson.envoyer (droz::boson::annonce (droz::boson::Source::drumSequencer, a.note, 0, false, 0.0f, a.pos));
+            a.actif = false;
+        }
+}
+
+bool PluginProcessor::dernierDeLaPhrase (Jeu& J, int64_t m, int v) const noexcept
+{
+    // 0.38 : le dernier coup de fond de la piste dans sa phrase (4 mesures), ou avant son fill
+    const int N = J.N;
+    const bool fillsOn = J.x.val[dds::vFills] > 0.5f;
+    const bool libre = ! J.x.ed.verrou[v];
+    const int64_t fin = (m / N / 4 + 1) * 4 * N;
+    const dds::Motif *motifA = &J.a, *motifB = &J.b;
+    int barVu = -1;
+    for (int64_t t = m + 1; t < fin; ++t)
+    {
+        const int bar = static_cast<int> (t / N), s = static_cast<int> (t % N);
+        if (bar != barVu)
+        {
+            J.motifs (bar, true, motifA, motifB);
+            barVu = bar;
+        }
+        const auto cs = dds::caseJouee (J.r, J.kit, J.cq, *motifA, *motifB, bar, s, v, libre, fillsOn && libre);
+        if (cs.origine == dds::Origine::fill)
+            return true;
+        if (cs.x.on && cs.x.prob >= 100 && cs.x.cd == 0 && cs.x.roll <= 1 && ! cs.x.ajout)
+            return false;
+    }
+    return true;
 }
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -3369,7 +3410,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (! playing || numSamples == 0)
     {
         if (wasPlaying)
+        {
             toutesNotesOff (sortie, 0);
+            annulerAnnonces (-1.0e18);
+        }
+        annonceJusqua = -1.0;
+        dernierCoupNote.fill (-1.0e18);
         wasPlaying = false;
         dropDemande.store (false);
         dropProgression.store (-1.0f);
@@ -3391,6 +3437,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         toutesNotesOff (sortie, 0);
     if (jumped)
     {
+        annulerAnnonces (-1.0e18); // 0.38 : l'ancienne ligne de temps ne viendra plus
+        annonceJusqua = -1.0;
+        dernierCoupNote.fill (-1.0e18);
+        pasVerifie = -1;
         avantActif = false;
         std::fill (std::begin (dernierCC), std::end (dernierCC), -1); // les courbes renvoient tout apres un saut
     }
@@ -3672,7 +3722,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             const auto& K = J.kit;
             const float energie = static_cast<float> (J.r.energie);
-            coupsDuPas (J, n, secParPpq, -1, true, true, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int pt, const ModFill& mf) {
+            coupsDuPas (J, n, secParPpq, -1, true, true, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int pt, const ModFill& mf, bool) {
                 // Appartenance au bloc decidee sur l'echantillon arrondi : meme resultat quelle que soit la taille de bloc.
                 const auto oOn = offsetOf (on);
                 if (oOn >= 0 && oOn < numSamples && nbEv < maxEv)
@@ -3684,6 +3734,120 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
                     evs[(size_t) nbEv++] = { (int) oOff, v, note, 0, K.son[v], energie, -1, 0, 0, {} };
             }, &T, decalTonal, sortieModsFills.load() <= 1 ? sortieModsFills.load() : -1, tonalEnvoye);
+        }
+    }
+    {
+        // 0.38 (fil Drum Machine) : annonces Boson des coups de fond, avanceAnnonce noires avant leur date
+        const double f = vitesse();
+        const double hostPos0 = ppq0 / f;
+        for (auto& a : annonces)
+            if (a.actif && a.pos < hostPos0)
+                a.actif = false; // passe
+        if (pilotage.muette)
+        {
+            annulerAnnonces (hostPos0);
+            annonceJusqua = ppq1 + droz::boson::avanceAnnonce * f;
+            muetteAvant = true;
+        }
+        else
+        {
+            if (muetteAvant)
+                annonceJusqua = -1.0; // de nouveau audible : on annonce des maintenant, meme en retard
+            muetteAvant = false;
+            // reverification a chaque nouveau pas : un coup annonce qui ne viendra plus (drop, mute, fill, memoire) s'annule
+            const auto pasCourant = static_cast<int64_t> (std::floor (ppq0 / jeu->p));
+            if (pasCourant != pasVerifie)
+            {
+                pasVerifie = pasCourant;
+                int64_t vus[maxAnnonces];
+                int nbVus = 0;
+                for (const auto& a : annonces)
+                {
+                    if (! a.actif || a.pos < hostPos0)
+                        continue;
+                    bool deja = false;
+                    for (int k = 0; k < nbVus; ++k)
+                        deja = deja || vus[k] == a.n;
+                    if (! deja && nbVus < maxAnnonces)
+                        vus[nbVus++] = a.n;
+                }
+                for (int k = 0; k < nbVus; ++k)
+                {
+                    const int64_t n = vus[k];
+                    // jusqu'a 2 coups de fond par piste sur ce pas (un pas de la grille de chaque motif)
+                    double posDe[dds::maxPistes][2] {};
+                    int noteDe[dds::maxPistes][2] {};
+                    int nbDe[dds::maxPistes] {};
+                    for (Jeu* C : candidats)
+                    {
+                        if (C == nullptr || motifA (static_cast<double> (n) * C->p) != C)
+                            continue;
+                        const auto T = tempsDe (*C, n);
+                        coupsDuPas (*C, n, secParPpq, -1, true, true, [&] (int v, double on, double, int note, int, int, int, int, const ModFill&, bool fond) {
+                            if (fond && v >= 0 && v < dds::maxPistes && nbDe[v] < 2)
+                            {
+                                posDe[v][nbDe[v]] = on / f;
+                                noteDe[v][nbDe[v]++] = note;
+                            }
+                        }, &T, decalTonal, -1, tonalEnvoye);
+                    }
+                    const auto vient = [&] (const Annonce& a) {
+                        for (int k2 = 0; k2 < nbDe[a.v]; ++k2)
+                            if (noteDe[a.v][k2] == a.note && std::abs (posDe[a.v][k2] - a.pos) < 1.0e-6)
+                                return true;
+                        return false;
+                    };
+                    for (auto& a : annonces)
+                        if (a.actif && a.n == n && a.pos >= hostPos0 && ! vient (a))
+                        {
+                            boson.envoyer (droz::boson::annonce (droz::boson::Source::drumSequencer, a.note, 0, false, 0.0f, a.pos));
+                            a.actif = false;
+                        }
+                }
+            }
+            // nouvelles annonces : de la ou on s'etait arrete (au depart ou apres un saut : des maintenant, meme en retard)
+            const double lo = annonceJusqua < 0.0 ? ppq0 : std::max (annonceJusqua, ppq0);
+            const double hi = ppq1 + droz::boson::avanceAnnonce * f;
+            if (hi > lo)
+            {
+                for (Jeu* C : candidats)
+                {
+                    if (C == nullptr)
+                        continue;
+                    Jeu& J = *C;
+                    const auto premier = static_cast<int64_t> (std::floor (lo / J.p)) - 4;
+                    const auto dernier = static_cast<int64_t> (std::floor (hi / J.p)) + 1;
+                    for (int64_t n = std::max<int64_t> (0, premier); n <= dernier; ++n)
+                    {
+                        if (motifA (static_cast<double> (n) * J.p) != C)
+                            continue;
+                        const auto T = tempsDe (J, n);
+                        coupsDuPas (J, n, secParPpq, -1, true, true, [&] (int v, double on, double, int note, int vel, int, int, int, const ModFill&, bool fond) {
+                            if (on >= hi || note < 0 || note > 127)
+                                return;
+                            // place libre : le temps depuis le coup precedent de cette note, quel qu'il soit (ghost, fill...)
+                            const double posC = on / f;
+                            const double avant = dernierCoupNote[(size_t) note];
+                            if (posC > avant)
+                                dernierCoupNote[(size_t) note] = posC;
+                            if (! fond || on < lo)
+                                return;
+                            int libre = -1;
+                            for (int k = 0; k < maxAnnonces && libre < 0; ++k)
+                                if (! annonces[(size_t) k].actif)
+                                    libre = k;
+                            if (libre < 0)
+                                return;
+                            const double pos = posC;
+                            const bool finP = dernierDeLaPhrase (J, T.m, v);
+                            const float place = avant > -1.0e17 ? (float) juce::jlimit (0.0, 64.0, pos - avant) : 64.0f;
+                            boson.envoyer (droz::boson::annonce (droz::boson::Source::drumSequencer, note, vel, finP, place, pos));
+                            annonces[(size_t) libre] = { pos, n, note, v, true };
+                        }, &T, decalTonal, -1, tonalEnvoye);
+                    }
+                }
+                annonceJusqua = hi;
+            }
         }
     }
     // La bascule est passee : le pattern rappele devient le pattern qui joue.

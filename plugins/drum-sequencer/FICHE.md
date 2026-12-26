@@ -76,6 +76,8 @@ Version 0.35 (Zomban, 25/12) : **crash organique** et **conditions de phrase**. 
 
 Version 0.37 (Zomban, 25/12) : chaque courbe a un champ **« vers… »** (entre la forme et le numéro de CC) pour écrire le paramètre qu'elle pilote dans la cible (« Filtre », « Macro 3 »…). Le plugin ne voit pas le mapping de l'hôte : le nom est tapé à la main, gardé dans le projet (propriété `noms_courbes`), et suit la courbe quand une autre est supprimée. Même libellé dans Orbiter. Plus tard (si Zomban le veut) : nom publié par un plugin Droz cible via Boson.
 
+Version 0.38 (Zomban, 26/12, avec le fil Drum Machine) : le DS **annonce ses coups de fond** à la Drum Machine par Boson (`droz::boson::annonce`), 1,25 noire avant leur date, avec la note réellement jouée, la force et la date finale (swing, placement, humain compris). La Drum Machine fait partir sa présnare (prékick, préperc) devant un vrai coup, jamais devant un fill, un roll, un drop, une note fantôme ou un coup incertain (chance, condition), qui ne sont pas annoncés. Chaque annonce dit si c'est le dernier coup de fond de la piste dans sa phrase (4 mesures), ou avant son fill, et la place libre avant le coup (temps depuis le coup précédent de la même note, quel qu'il soit) pour que la présnare raccourcisse. Au départ, après un saut ou un retour de boucle, les coups déjà proches sont annoncés tout de suite. Un coup annoncé qui ne viendra plus (drop, Freeze, mute, fill lancé, mémoire, arrêt, saut) est annulé (même annonce, force 0). Rien n'est annoncé quand Cosmogony coupe la piste.
+
 ## Autres pages de reglages
 
 Onglet Jeu (Vie et ses détails), panneau Régénération (Drop, Freeze), ⚙ Préférences.
