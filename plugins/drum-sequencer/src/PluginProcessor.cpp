@@ -676,6 +676,12 @@ void PluginProcessor::Jeu::calculer() noexcept
     {
         dds::Reglages rv = r;
         appliquerVie (vie * 50.0, vieFills * 50.0, vieCourbes * 50.0, rv, cq, evolution);
+        if (fillTenu)
+        {
+            cq.main = false;
+            std::fill (std::begin (cq.fill), std::end (cq.fill), true);
+            cq.longueurFill = 16;
+        }
         r.courbesVivantes = rv.courbesVivantes;
         r.variation = rv.variation; // la variation ne change pas la generation, seulement la lecture (ornements)
     }
@@ -2730,6 +2736,8 @@ void PluginProcessor::lireParametres() noexcept
 {
     for (int i = 0; i < dds::nbValeurs; ++i)
         valParams[i] = valeurJouee (i);
+    if (fillTenu.load (std::memory_order_relaxed))
+        valParams[dds::vFills] = 1.0f;
 }
 
 void PluginProcessor::toutesNotesOff (juce::MidiBuffer& midi, int sample)
@@ -3424,6 +3432,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             j.rollX = padRollX.load (std::memory_order_relaxed);
             j.rollY = padRollY.load (std::memory_order_relaxed);
+        }
+        if (const bool ft = fillTenu.load (std::memory_order_relaxed); ft != jeu->fillTenu)
+        {
+            for (auto& j : jeux)
+                j.fillTenu = ft;
+            aGenerer = true;
         }
         const uint32_t ve = versionEditions.load (std::memory_order_acquire);
         if (ve != versionEditionsLue)

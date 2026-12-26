@@ -1,4 +1,5 @@
 // Tests du sequenceur dans la Drum Machine : jeu, etat, memoires pattern + kit, courbes sur les sons, page Live.
+#include "PluginEditor.h"
 #include "Fusion.h"
 
 #include <chrono>
@@ -384,6 +385,106 @@ void testLive()
     verifier (haut > 0.6f && p.valeursLive[k].load() < 0.01f, "live : le drop pousse sa macro a " + juce::String (haut, 2) + " puis la lache");
 }
 
+/** Les trois pages : elles s'ouvrent, partagent la piste choisie, et rien ne reste tenu quand la fenetre se ferme. */
+void testPages()
+{
+    PluginProcessor p;
+    Banc h (p);
+    h.avancer (4.0);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* e = dynamic_cast<PluginEditor*> (ed.get());
+    verifier (e->pageOuverte() == PluginEditor::sequences, "pages : le sequenceur allume ouvre Sequences");
+    for (int k = 0; k < PluginEditor::nbPages; ++k)
+    {
+        e->ouvrir (k);
+        h.avancer (1.0);
+        for (int i = 0; i < 5; ++i)
+            e->battre();
+        const auto image = e->createComponentSnapshot (e->getLocalBounds());
+        verifier (image.isValid() && e->pageOuverte() == k, "pages : la page " + juce::String (k + 1) + " se dessine");
+    }
+    e->choisirPiste (4);
+    e->montrer (PluginEditor::mix);
+    verifier (e->pageOuverte() == PluginEditor::synthese && e->pisteChoisie() == 4, "pages : la piste choisie reste en changeant de page");
+    p.seq->fillTenu = true;
+    p.seq->padRollX = 0.5f;
+    e->laPageLive().lacher();
+    verifier (! p.seq->fillTenu.load() && p.seq->padRollX.load() < 0.0f, "live : quitter la page relache fill et roll");
+    p.editorBeingDeleted (e);
+    ed.reset();
+    ed.reset (p.createEditorAndMakeActive());
+    e = dynamic_cast<PluginEditor*> (ed.get());
+    verifier (e->pageOuverte() == PluginEditor::synthese, "pages : la fenetre rouvre sur la page quittee");
+    p.editorBeingDeleted (e);
+}
+
+/** Le fill tenu change ce qui joue, et le lacher rend exactement le motif. */
+void testTenir()
+{
+    PluginProcessor p;
+    regler (p.apvts, "live_fill_macro", 0.0f);
+    auto rendu = [&p] (bool tenu) {
+        p.seq->fillTenu = tenu;
+        Banc h (p);
+        const auto s = h.avancer (4.0);
+        p.seq->fillTenu = false;
+        return s;
+    };
+    const auto a = rendu (false), b = rendu (true), d = rendu (false);
+    verifier (ecart (a, b) > 0.05f && finie (b) && crete (b) < 1.0f, "fill tenu : il s'entend");
+    verifier (ecart (a, d) < 1.0e-5f, "fill tenu : lache, le motif d'avant revient");
+
+    // Le solo est le meme des deux cotes
+    using C = SeqProcessor::ChampPiste;
+    p.accorder();
+    regler (p.apvts, "p3_solo", 1.0f);
+    p.accorder();
+    verifier (p.seq->reglagePiste (2, C::solo) != 0, "solo : du son vers la grille");
+    p.seq->reglerPiste (2, C::solo, 0);
+    p.accorder();
+    verifier (lire (p.apvts, "p3_solo") < 0.5f, "solo : de la grille vers le son");
+}
+
+/** L'export joue la meme chose que la lecture, a la bonne longueur. */
+void testExport()
+{
+    PluginProcessor p;
+    regler (p.apvts, "p1_m1", 70.0f);
+    Banc h (p, 512);
+    const auto direct = h.avancer (16.0);
+    const auto dossier = juce::File::createTempFile ("export");
+    dossier.createDirectory();
+    ExportAudio ex;
+    juce::Array<juce::File> recus;
+    ex.fini = [&recus] (const juce::Array<juce::File>& f) { recus = f; };
+    verifier (ex.lancer (p, dossier.getChildFile ("tout.wav"), 4, false) && ! ex.lancer (p, dossier.getChildFile ("trop.wav"), 4, false), "export : un seul a la fois");
+    ex.attendre();
+    auto lireWav = [] (const juce::File& f) {
+        juce::WavAudioFormat w;
+        juce::AudioBuffer<float> b;
+        if (std::unique_ptr<juce::AudioFormatReader> r (w.createReaderFor (f.createInputStream().release(), true)); r != nullptr)
+        {
+            b.setSize (2, (int) r->lengthInSamples);
+            r->read (&b, 0, b.getNumSamples(), 0, true, true);
+        }
+        return b;
+    };
+    const auto s = lireWav (dossier.getChildFile ("tout.wav"));
+    verifier (recus.size() == 1 && s.getNumSamples() == 384000, "export : 4 mesures a 120, " + juce::String (s.getNumSamples()) + " echantillons");
+    float e = 0.0f;
+    const int latence = p.getLatencySamples();
+    for (int i = 0; i + latence < std::min (s.getNumSamples(), direct.getNumSamples()); ++i)
+        e = std::max (e, std::abs (s.getSample (0, i) - direct.getSample (0, i + latence)));
+    verifier (e < 1.0e-3f, "export : il sonne comme la lecture, ecart " + juce::String (e, 5));
+    ex.lancer (p, dossier.getChildFile ("groupes.wav"), 1, true);
+    ex.attendre();
+    int sonnent = 0;
+    for (const auto& f : recus)
+        sonnent += crete (lireWav (f)) > 0.01f ? 1 : 0;
+    verifier (recus.size() == 6 && sonnent >= 3, "export : un fichier par groupe, " + juce::String (recus.size()) + " fichiers dont " + juce::String (sonnent) + " qui sonnent");
+    dossier.deleteRecursively();
+}
+
 void testPistes()
 {
     PluginProcessor p;
@@ -392,7 +493,7 @@ void testPistes()
     p.seq->choisirSon (5, (int) s);
     p.accorder();
     const auto m = p.modele();
-    verifier (m.r.pistes[5].son == s && m.r.pistes[5].machine == usine::sonDeDepart (s).machine && p.seq->sonDe (5) == s && p.seq->nomPiste (5) == m.nom (5), "piste : le son choisi dans la grille arrive dans le kit");
+    verifier (m.r.pistes[5].son == s && m.r.pistes[5].machine == usine::sonDeDepart (s).machine && p.seq->sonDe (5) == s && p.seq->nomPiste (5) == juce::String::fromUTF8 (droz::kit::info (s).nom), "piste : le son choisi dans la grille arrive dans le kit");
     for (int i = 0; i < droz::kit::nbSons; ++i)
         if (usine::trouverSon (usine::sonDeDepart ((droz::kit::Son) i).id) == nullptr || (i > 0 && &usine::sonDeDepart ((droz::kit::Son) i) == &usine::sons().front()))
             verifier (false, "son de depart " + juce::String (i));
@@ -441,7 +542,7 @@ int testsFusion (const juce::String& seul)
 {
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets },
-                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "pistes", testPistes }, { "charge", testCharge } };
+                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "pistes", testPistes }, { "charge", testCharge } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

@@ -1,12 +1,8 @@
 # Reglages propres a la Drum Machine (inclus par cmake/DrozPlugin.cmake, variables cible / dir / dossier).
-# Le sequenceur : le Drum Sequencer lui-meme, par son chemin (docs/METHODE.md, 4.1), compile sous un autre nom de classe
-# (src/Sequenceur.h). Un changement dans plugins/drum-sequencer/src/ change donc aussi ce plugin.
-set(ds "${dir}/../drum-sequencer/src")
-set(sourcesDs "${ds}/PluginProcessor.cpp" "${ds}/PluginEditor.cpp" "${ds}/Presets.cpp" "${ds}/Phrases.cpp")
-target_sources(${cible} PRIVATE ${sourcesDs})
-set_source_files_properties(${sourcesDs} PROPERTIES
-  COMPILE_DEFINITIONS "PluginProcessor=SeqProcessor;PluginEditor=SeqEditor;createPluginFilter=creerSequenceur")
+# Le sequenceur : le Drum Sequencer lui-meme, par son chemin (docs/METHODE.md, 4.1). src/sequenceur/ inclut ses fichiers
+# sous un autre nom de classe. Un changement dans plugins/drum-sequencer/src/ change donc aussi ce plugin.
 if(NOT MSVC) # le moteur du sequenceur joue exactement les memes patterns partout
+  file(GLOB sourcesDs CONFIGURE_DEPENDS "${dir}/src/sequenceur/*.cpp")
   set_source_files_properties(${sourcesDs} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 endif()
 set_target_properties(${cible} PROPERTIES JUCE_NEEDS_MIDI_OUTPUT TRUE) # l'option « Sortie MIDI »

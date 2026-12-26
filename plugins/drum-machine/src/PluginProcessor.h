@@ -54,6 +54,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     std::atomic<int> editorWidth { 1460 }, editorHeight { 950 };
+    std::atomic<int> pageVue { -1 }; // la page ouverte, tant que le plugin est charge ; -1 : au choix de l'interface
     /** Canal des notes de commande communes a la serie (droz/gestes.h). 0 : aucune. */
     std::atomic<int> canalCommandes { droz::gestes::canalParDefaut };
     void updateTrackProperties (const TrackProperties&) override; // le nom de la piste, montre par Cosmogony
@@ -286,7 +287,7 @@ private:
     bool lireFusion (juce::XmlElement& etat); // retire ses elements ; faux : etat d'avant le sequenceur
     void poserPhoto (const juce::XmlElement& x); // les reglages d'une photo, sans le modele
     uint32_t revisionSeq = 0xffffffffu;
-    std::array<bool, ddm::nbPistes> muetVu {};
+    std::array<bool, ddm::nbPistes> muetVu {}, soloVu {};
     bool muetConnu = false;
 
     // Fil audio

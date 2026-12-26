@@ -720,6 +720,42 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         e->montrer (v.onglet);
         image (v.nom);
     }
+    {
+        // Les trois pages, le sequenceur en marche
+        struct Tete : juce::AudioPlayHead
+        {
+            double ppq = 0.0;
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo q;
+                q.setPpqPosition (ppq);
+                q.setBpm (120.0);
+                q.setTimeSignature (TimeSignature { 4, 4 });
+                q.setIsPlaying (true);
+                return q;
+            }
+        } t;
+        regler (p, "seq_actif", 1.0f);
+        p.accorder();
+        p.setPlayHead (&t);
+        p.setRateAndBufferSizeDetails (48000.0, 256);
+        p.prepareToPlay (48000.0, 256);
+        juce::AudioBuffer<float> b (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 256);
+        juce::MidiBuffer m;
+        for (; t.ppq < 10.55; t.ppq += 256.0 / 24000.0)
+            p.processBlock (b, m);
+        e->choisirPiste (2);
+        e->ouvrir (PluginEditor::sequences);
+        image ("0-sequences");
+        e->montrer (PluginEditor::son);
+        image ("0-synthese");
+        for (const char* id : { "live_vie", "live_poids", "live_espace", "live_energie", "live_salete" })
+            regler (p, id, 40.0f);
+        e->ouvrir (PluginEditor::live);
+        image ("0-live");
+        p.neutreLive();
+        p.setPlayHead (nullptr);
+    }
     e->choisirPiste (0);
     e->montrer (PluginEditor::son);
     e->montrerFace (2);

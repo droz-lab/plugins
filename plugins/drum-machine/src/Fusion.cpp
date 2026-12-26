@@ -49,34 +49,31 @@ void PluginProcessor::accorder()
         revisionSeq = r;
         seq->suivreKit (kitPartage(), false);
     }
-    // Un seul Muet par piste, sur toutes les pages : le dernier qui a bouge a raison
-    if (! seqActif())
-    {
-        muetConnu = false;
-        return;
-    }
-    const int n = seq->nbPistesActives();
-    for (int i = 0; i < nbPistes; ++i)
-    {
-        const bool ici = liens[(size_t) i].coupe->load() > 0.5f, la = i < n && seq->piste_muette (i);
-        if (ici == la)
+    // Un seul Muet et un seul Solo par piste, sur toutes les pages : le dernier qui a bouge a raison
+    using C = SeqProcessor::ChampPiste;
+    const int n = std::min (seq->nbPistesActives(), nbPistes);
+    for (int i = 0; i < n; ++i)
+        for (const bool solo : { false, true })
         {
-            muetVu[(size_t) i] = ici;
-            continue;
+            auto& vu = solo ? soloVu[(size_t) i] : muetVu[(size_t) i];
+            const auto& lien = liens[(size_t) i];
+            const bool ici = (solo ? lien.solo : lien.coupe)->load() > 0.5f, la = solo ? seq->reglagePiste (i, C::solo) != 0 : seq->piste_muette (i);
+            if (ici != la)
+            {
+                if (muetConnu && ici == vu) // il a change dans le sequenceur
+                {
+                    if (auto* q = parametre (i, solo ? "solo" : "coupe"))
+                        q->setValueNotifyingHost (la ? 1.0f : 0.0f);
+                    vu = la;
+                    continue;
+                }
+                if (solo) // projet qui s'ouvre, ou change ici
+                    seq->reglerPiste (i, C::solo, ici ? 1 : 0);
+                else
+                    seq->basculerMuet (i);
+            }
+            vu = ici;
         }
-        if (i >= n)
-            continue;
-        if (! muetConnu || ici != muetVu[(size_t) i]) // projet qui s'ouvre, ou change ici
-        {
-            seq->basculerMuet (i);
-            muetVu[(size_t) i] = ici;
-        }
-        else if (auto* q = parametre (i, "coupe"))
-        {
-            q->setValueNotifyingHost (la ? 1.0f : 0.0f);
-            muetVu[(size_t) i] = la;
-        }
-    }
     muetConnu = true;
 }
 
@@ -497,8 +494,7 @@ juce::String PluginProcessor::Pont::nomPiste (int v) const
     const juce::ScopedLock l (p.verrou);
     if (v < 0 || v >= nbPistes || p.kit.r.pistes[(size_t) v].active == 0)
         return fr ("(libre)");
-    const auto n = p.kit.nom (v);
-    return n.isNotEmpty() ? n : fr (droz::kit::info (p.kit.r.pistes[(size_t) v].son).nom);
+    return fr (droz::kit::info (p.kit.r.pistes[(size_t) v].son).nom); // le nom du son est ecrit dessous
 }
 
 void PluginProcessor::Pont::choisirSon (int v, int son)

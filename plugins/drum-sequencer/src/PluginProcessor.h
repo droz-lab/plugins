@@ -579,6 +579,7 @@ private:
     std::array<std::atomic<uint64_t>, 32> instancesVues {};
 public:
     std::atomic<float> padRollX { -1.0f }, padRollY { 0.5f }; // 0.22 : pad Rolls (fil de l'interface -> audio)
+    std::atomic<bool> fillTenu { false }; // 0.39 : tant qu'il est vrai, la mesure joue son fill entier (page Live de la Drum Machine)
 private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
     dds::Instantane attentePartagee {};
@@ -614,6 +615,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         dds::Structure st;  // 0.22 : structure dessinee et interactions (copie de l'interface)
         const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
         float rollX = -1.0f, rollY = 0.5f;  // 0.22 : pad Rolls tenu (x = vitesse, y = montee de velocite), -1 = relache
+        bool fillTenu = false;
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires

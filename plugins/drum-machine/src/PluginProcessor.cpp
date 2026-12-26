@@ -98,7 +98,8 @@ PluginProcessor::PluginProcessor (bool sansBoson)
     accorder();
     if (mappeur != nullptr)
         mappeur->telecommander (instance, [this] (int note) { commanderTablette (note); }, [this] { etiqueterTablette(); });
-    startTimer (40);
+    if (! horsLigne)
+        startTimer (40);
 }
 
 PluginProcessor::~PluginProcessor()

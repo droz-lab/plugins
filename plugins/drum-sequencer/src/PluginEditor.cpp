@@ -636,6 +636,20 @@ juce::String Grille::getTooltip()
             return fr ("Swing et placement du groupe : son propre swing (sinon le général) et une avance ou un retard en ms "
                        "(une snare 10 à 15 ms en retard = le « pocket »). Gardés par les mémoires.");
     }
+    for (int v = 0; v < nbV && pourLesSons != nullptr; ++v)
+    {
+        if (! ligne (zone, v).withWidth (largeurNoms).contains (p) || poignee (zone, v).expanded (2, 0).contains (p) || boutonMuet (zone, v).contains (p) || boutonSolo (zone, v).contains (p))
+            continue;
+        if (boutonReglages (zone, v).contains (p))
+            return fr ("Réglages du son : groupe, rôle, note MIDI, sortie, favori.");
+        if (boutonChoix (zone, v).contains (p))
+            return fr ("Choisir un son pour cette piste dans la bibliothèque.");
+        if (boutonDe (zone, v).contains (p))
+            return fr ("Varier le son de cette piste (l'écart du dé est en haut).");
+        if (boutonVerrou (zone, v).contains (p))
+            return fr ("Cadenas du son : le dé n'y touche plus.");
+        return fr ("Choisir cette piste. Clic droit : son menu.");
+    }
     for (int v = 0; v < nbV; ++v)
     {
         if (poignee (zone, v).expanded (2, 0).contains (p))
@@ -773,6 +787,22 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         {
             processor.basculerMuet (v);
             repaint();
+            return;
+        }
+        if (pourLesSons != nullptr && ! boutonSolo (zone, v).contains (e.getPosition()) && ligne (zone, v).withWidth (largeurNoms).contains (e.getPosition()))
+        {
+            const auto ou = e.getPosition();
+            repaint();
+            if (boutonReglages (zone, v).contains (ou) || e.mods.isPopupMenu())
+                pourLesSons->menu (v);
+            else if (boutonChoix (zone, v).contains (ou))
+                pourLesSons->choisir (v);
+            else if (boutonDe (zone, v).contains (ou))
+                pourLesSons->tirer (v);
+            else if (boutonVerrou (zone, v).contains (ou))
+                pourLesSons->basculerCadenas (v);
+            else if (surPiste)
+                surPiste (v);
             return;
         }
         if (boutonReglages (zone, v).contains (e.getPosition()))
@@ -1360,7 +1390,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     {
         const auto l = ligne (zone, v);
         const bool muet = processor.piste_muette (v);
-        const bool verrou = ed.verrou[v];
+        const bool verrou = pourLesSons != nullptr ? pourLesSons->cadenas (v) : ed.verrou[v];
         const auto couleur = couleurDe (v);
         if (v == pisteChoisie)
         {
@@ -1394,7 +1424,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
                 g.drawFittedText (processor.nomPiste (v), x0, y0, juce::jmax (10, x1 - x0), hn, juce::Justification::centredLeft, 1, 0.8f);
                 g.setColour (cr);
                 g.setFont (droz::ui::caps (7.5f));
-                g.drawText (fr ("→ ") + droz::ui::upper (processor.nomGroupe (gr)), x0, y0 + hn, juce::jmax (10, x1 - x0), 10, juce::Justification::centredLeft, true);
+                g.drawText (sousNom ? droz::ui::upper (sousNom (v)) : fr ("→ ") + droz::ui::upper (processor.nomGroupe (gr)), x0, y0 + hn, juce::jmax (10, x1 - x0), 10, juce::Justification::centredLeft, true);
             }
             else
             {
@@ -1420,9 +1450,9 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         {
             // engrenage, avec la longueur quand elle differe de la mesure
             const auto br = boutonReglages (zone, v).toFloat();
-            const bool poly = processor.longueurPiste (v) != 0;
+            const bool poly = pourLesSons == nullptr && processor.longueurPiste (v) != 0;
             fondBouton (g, br, poly, br.contains (souris.toFloat()));
-            if (dds::evolue (processor.editions(), v))
+            if (pourLesSons == nullptr && dds::evolue (processor.editions(), v))
             {
                 g.setColour (pal::evolution); // la piste evolue a chaque cycle
                 g.fillEllipse (br.getRight() - 7.0f, br.getY() + 3.0f, 4.5f, 4.5f);

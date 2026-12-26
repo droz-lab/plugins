@@ -4,22 +4,49 @@ using namespace ddm;
 using ddm::ui::fr;
 
 PluginEditor::PluginEditor (PluginProcessor& p)
-    : AudioProcessorEditor (&p), processor (p), c (p), pageKit (c), pageSon (c), pageMix (c), pageBiblio (c)
+    : AudioProcessorEditor (&p), processor (p), c (p), pageKit (c), pageSon (c), pageMix (c), pageBiblio (c), bandePas (c), pageLive (c)
 {
+    processor.accorder(); // la grille connait les pistes du kit des la premiere image
     c.m = processor.modele();
     processor.ouvrirAffichage();
     processor.dossiers->ouvrir(); // le de et les fleches s'en servent des le premier clic
     c.allerSon = [this] (int i) { c.choisir (i); montrer (son); };
     c.choisirSonPour = [this] (int i) { c.choisir (i); montrer (bibliotheque); pageBiblio.montrerSons (i); };
     c.sonsProches = [this] (int i) { c.choisir (i); montrer (bibliotheque); pageBiblio.montrerProches (i); };
-    c.selectionChange = [this] { for (auto* q : pages) q->rafraichir(); };
-    c.dire = [this] (const juce::String& t) { message = t; tempsMessage = 180; contenu.repaint (0, hauteurBase - 24, largeurBase, 24); };
+    c.selectionChange = [this] {
+        for (auto* q : pages)
+            q->rafraichir();
+        seqVue.laGrille().pisteChoisie = pistes.pisteChoisie = c.piste;
+        contenu.repaint (zChoisie);
+    };
+    c.dire = [this] (const juce::String& t) {
+        message = t;
+        tempsMessage = 180;
+        seqVue.dire (t);
+        direPied();
+    };
 
     addAndMakeVisible (contenu);
     contenu.setSize (largeurBase, hauteurBase);
+    contenu.addAndMakeVisible (seqVue);
+    seqVue.setBounds (0, 0, largeurBase, hauteurBase);
+    seqVue.changerTaille = [this] (int pourCent) { setSize (largeurBase * pourCent / 100, hauteurBase * pourCent / 100); };
+    seqVue.laGrille().surPiste = [this] (int i) { c.choisir (i); };
+
+    // La meme colonne de pistes que la grille, au meme endroit : ici elle parle des sons
+    contenu.addChildComponent (colonne);
+    colonne.addAndMakeVisible (pistes);
+    pistes.surPiste = [this] (int i) { c.choisir (i); };
+    pistes.pourLesSons = std::make_unique<Grille::PourLesSons>();
+    pistes.sousNom = seqVue.laGrille().sousNom = [this] (int i) { return i < nbPistes ? c.m.nom (i) : juce::String(); };
+    pistes.pourLesSons->cadenas = [this] (int i) { return i < nbPistes && c.m.extra[(size_t) i].cadenas; };
+    pistes.pourLesSons->basculerCadenas = [this] (int i) { processor.cadenas (i, ! processor.modele().extra[(size_t) i].cadenas); };
+    pistes.pourLesSons->tirer = [this] (int i) { c.choisir (i); c.varier (i); };
+    pistes.pourLesSons->choisir = [this] (int i) { c.choisirSonPour (i); };
+    pistes.pourLesSons->menu = [this] (int i) { c.choisir (i); ddm::ui::menuPiste (c, i, &colonne); };
 
     static constexpr const char* noms[] = { "Kit", "Son", "Mix", "Bibliothèque" };
-    static constexpr const char* aides[] = { "Les seize pistes et les macros du kit", "Tout le détail du son de la piste choisie", "Niveaux, envois et sorties", "Choisir un kit ou un son" };
+    static constexpr const char* aides[] = { "Les seize pistes et les macros du kit (touche 1)", "Tout le détail du son de la piste choisie (touche 2)", "Niveaux, envois et sorties (touche 3)", "Choisir un kit ou un son (touche 4)" };
     for (int i = 0; i < nbOnglets; ++i)
     {
         auto& b = onglets[(size_t) i];
@@ -28,9 +55,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         b.setClickingTogglesState (true);
         b.setRadioGroupId (31);
         b.onClick = [this, i] { montrer (i); };
-        contenu.addAndMakeVisible (b);
+        contenu.addChildComponent (b);
     }
-    nomKit.cadre = true;
+    nomKit.cadre = nomSon.cadre = true;
     nomKit.setTooltip (fr ("Le kit. Flèches : kit suivant ou précédent. Clic : bibliothèque."));
     nomKit.onPas = [this] (int s) { voisin (s); };
     nomKit.onNom = [this] { montrer (bibliotheque); };
@@ -43,55 +70,102 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     };
     ecart.setTooltip (fr ("Écart du dé : à gauche de petites retouches, à droite d'autres sons. Double-clic : 40 %."));
     lienEcart = std::make_unique<ddm::ui::AttacheSlider> (processor.apvts, "varier_ecart", ecart);
+    volume.setTooltip (fr ("Volume de la Drum Machine. Double-clic : 0 dB."));
+    lienVolume = std::make_unique<ddm::ui::AttacheSlider> (processor.apvts, "volume", volume);
+    nomSon.setTooltip (fr ("Le son de la piste choisie. Flèches : son suivant ou précédent. Clic : bibliothèque."));
+    nomSon.onPas = [this] (int s) { processor.sonVoisin (c.piste, s); processor.ecouter (c.piste); };
+    nomSon.onNom = [this] { c.choisirSonPour (c.piste); };
+    bSonBiblio.setTooltip (fr ("Choisir un son pour cette piste"));
+    bSonBiblio.onClick = [this] { c.choisirSonPour (c.piste); };
+    bSonVarier.setTooltip (fr ("Varier le son de cette piste"));
+    bSonVarier.onClick = [this] { c.varier (c.piste); };
+    bEcouter.setButtonText (fr ("Écouter"));
+    bEcouter.setTooltip (fr ("Joue un coup de la piste choisie"));
+    bEcouter.onClick = [this] { processor.ecouter (c.piste); };
     bAnnuler.setTooltip ("Annuler (Ctrl + Z)");
     bAnnuler.onClick = [this] { revenir (false); };
     bRetablir.setTooltip (fr ("Rétablir (Ctrl + Maj + Z)"));
     bRetablir.onClick = [this] { revenir (true); };
     bAide.setTooltip ("Aide (touche ?)");
     bAide.onClick = [this] { montrerAide(); };
-    for (auto* b : std::initializer_list<juce::Component*> { &bVarier, &ecart, &bAnnuler, &bRetablir, &bAide })
-        contenu.addAndMakeVisible (*b);
     bTaille.setTooltip (fr ("Taille de la fenêtre, notes de commande"));
-    bTaille.onClick = [this] { menuTaille(); };
-    contenu.addAndMakeVisible (nomKit);
-    contenu.addAndMakeVisible (bBiblio);
-    contenu.addAndMakeVisible (bTaille);
-    contenu.addAndMakeVisible (voyant);
+    bTaille.onClick = [this] { menuReglages(); };
+    for (auto* b : surSynthese())
+        contenu.addChildComponent (*b);
     for (auto* q : pages)
-        contenu.addChildComponent (*q);
+        boite.addChildComponent (*q);
 
-    int x = 16;
+    // Les pages des sons sont dessinees a 1068 x 680
+    int x = 314;
     for (auto& b : onglets)
     {
         const int l = 30 + juce::GlyphArrangement::getStringWidthInt (droz::ui::caps (10.0f), droz::ui::upper (b.getButtonText()));
-        b.setBounds (x, 53, l, 28);
+        b.setBounds (x, 53, l, 26);
         x += l + 6;
     }
-    nomKit.setBounds (x + 14, 53, 200, 28);
-    bBiblio.setBounds (nomKit.getRight() + 6, 53, 30, 28);
-    bTaille.setBounds (largeurBase - 46, 53, 30, 28);
-    bVarier.setBounds (bBiblio.getRight() + 18, 53, 100, 28);
-    ecart.setBounds (bVarier.getRight() + 6, 53, 110, 28);
-    bAide.setBounds (largeurBase - 82, 53, 30, 28);
-    bRetablir.setBounds (largeurBase - 118, 53, 30, 28);
-    bAnnuler.setBounds (largeurBase - 154, 53, 30, 28);
-    voyant.setBounds (largeurBase - 206, 57, 40, 20);
+    bTaille.setBounds (largeurBase - 46, 53, 30, 26);
+    bAide.setBounds (largeurBase - 82, 53, 30, 26);
+    bRetablir.setBounds (largeurBase - 118, 53, 30, 26);
+    bAnnuler.setBounds (largeurBase - 154, 53, 30, 26);
+    constexpr float echelle = (float) (largeurBase - 16 - 314) / 1068.0f;
+    boite.setSize (1068, 680);
+    boite.setTransform (juce::AffineTransform::scale (echelle).translated (314.0f, 88.0f));
     for (auto* q : pages)
-        q->setBounds (16, 90, largeurBase - 32, 680);
+        q->setBounds (0, 0, 1068, 680);
+    bandePas.setBounds (314, 816, largeurBase - 16 - 314, 102);
+    contenu.addChildComponent (pageLive);
+    pageLive.setBounds (16, 54, largeurBase - 32, 864);
+
+    // L'en-tete, au-dessus de tout
+    contenu.addAndMakeVisible (entete);
+    entete.setBounds (0, 0, largeurBase, droz::ui::metrics::header);
+    static constexpr const char* nomsPages[] = { "Séquences", "Synthèse", "Live" };
+    static constexpr const char* aidesPages[] = { "Ce que joue la batterie (F1)", "Comment elle sonne (F2)", "Raccourcis et macros pour jouer (F3)" };
+    x = 118;
+    for (int i = 0; i < nbPages; ++i)
+    {
+        auto& b = bPages[(size_t) i];
+        b.setButtonText (fr (nomsPages[i]));
+        b.setTooltip (fr (aidesPages[i]));
+        b.setClickingTogglesState (true);
+        b.setRadioGroupId (32);
+        b.onClick = [this, i] { ouvrir (i); };
+        b.setBounds (x, 8, 118, 28);
+        x += 122;
+        entete.addAndMakeVisible (b);
+    }
+    bSeq.setButtonText (fr ("Séquenceur"));
+    bSeq.setTooltip (fr ("Allumé : le séquenceur joue les sons. Éteint : la Drum Machine attend des notes (Drum Sequencer séparé, clip ou pads)."));
+    lienSeq = std::make_unique<ddm::ui::AttacheBouton> (processor.apvts, "seq_actif", bSeq);
+    bSeq.setBounds (largeurBase - 364, 8, 116, 28);
+    bExport.setTooltip (fr ("Exporter : MIDI ou audio"));
+    bExport.onClick = [this] { menuExport(); };
+    bExport.setBounds (largeurBase - 236, 8, 96, 28);
+    voyant.setBounds (largeurBase - 122, 12, 40, 20);
+    for (auto* b : std::initializer_list<juce::Component*> { &bSeq, &bExport, &voyant })
+        entete.addAndMakeVisible (*b);
+
+    exportAudio.fini = [this] (const juce::Array<juce::File>& f) {
+        c.dire (f.isEmpty() ? fr ("Export impossible : le fichier n'a pas pu être écrit.")
+                            : f.size() == 1 ? fr ("Exporté : ") + f[0].getFullPathName() : juce::String (f.size()) + fr (" fichiers exportés dans ") + f[0].getParentDirectory().getFullPathName());
+    };
 
     look.curseursPoint = true; // la serie du live
     setWantsKeyboardFocus (true);
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
     onglets[0].setToggleState (true, juce::dontSendNotification);
-    montrer (kit);
+    placer();
+    c.selectionChange();
+    const int voulue = processor.pageVue.load();
+    ouvrir (voulue >= 0 ? voulue : processor.seqActif() ? (int) sequences : (int) synthese);
     battre();
 
     // Lire la taille gardee AVANT setResizeLimits : il redimensionne la fenetre (encore vide) au minimum,
     // et resized() ecraserait la taille gardee. Piege verifie par le test "interface".
     const int width = processor.editorWidth.load(), height = processor.editorHeight.load();
     setResizable (true, true);
-    setResizeLimits (825, 600, 2200, 1600);
+    setResizeLimits (730, 475, 2920, 1900);
     setSize (width, height);
     ready = true;
     startTimerHz (30);
@@ -101,8 +175,84 @@ PluginEditor::~PluginEditor()
 {
     stopTimer();
     pageSon.lacherPads();
+    pageLive.lacher();
     processor.finirGestes(); // l'hote peut fermer la fenetre pendant un glisser
     setLookAndFeel (nullptr);
+}
+
+std::vector<juce::Component*> PluginEditor::surSynthese()
+{
+    return { &nomKit, &bBiblio, &bVarier, &ecart, &volume, &nomSon, &bSonBiblio, &bSonVarier, &bEcouter, &bAnnuler, &bRetablir, &bAide, &bTaille, &boite, &bandePas };
+}
+
+void PluginEditor::ouvrir (int laquelle)
+{
+    laquelle = juce::jlimit (0, (int) nbPages - 1, laquelle);
+    if (laquelle == page)
+        return;
+    if (page == live)
+        pageLive.lacher();
+    if (page == synthese)
+        pageSon.lacherPads();
+    page = laquelle;
+    processor.pageVue = page;
+    bPages[(size_t) page].setToggleState (true, juce::dontSendNotification);
+    tooltips = nullptr;
+    if (page != sequences)
+    {
+        tooltips = std::make_unique<juce::TooltipWindow> (&contenu);
+        tooltips->setLookAndFeel (&look);
+    }
+    seqVue.setVisible (page == sequences);
+    colonne.setVisible (page == synthese);
+    for (auto* b : surSynthese())
+        b->setVisible (page == synthese);
+    for (auto& b : onglets)
+        b.setVisible (page == synthese);
+    pageLive.setVisible (page == live);
+    if (page == synthese)
+        montrer (onglet);
+    if (page == live)
+        pageLive.rafraichir();
+    contenu.repaint();
+    if (page != sequences && isShowing())
+        grabKeyboardFocus();
+}
+
+void PluginEditor::placer()
+{
+    const auto g = seqVue.laGrille().getBounds();
+    if (g == colonne.getBounds().withWidth (g.getWidth()) && ! zKit.isEmpty())
+        return;
+    colonne.setBounds (g.withWidth (Grille::largeurNoms));
+    pistes.setBounds (0, 0, g.getWidth(), g.getHeight());
+    // La piste choisie se montre au-dessus des pistes, ou dessous si la grille laisse la place la
+    const int haut = juce::jmax (60, g.getY() - 8 - 52);
+    const bool dessus = haut >= 128 + 8 + 76;
+    zKit = { 16, 52, Grille::largeurNoms, dessus ? 128 : haut };
+    auto k = zKit.reduced (12, 10);
+    k.removeFromTop (16);
+    auto l = k.removeFromTop (28);
+    bVarier.setBounds (l.removeFromRight (30));
+    l.removeFromRight (4);
+    bBiblio.setBounds (l.removeFromRight (30));
+    nomKit.setBounds (l.withTrimmedRight (6));
+    k.removeFromTop (6);
+    for (auto* s : { &ecart, &volume })
+        s->setBounds (k.getHeight() >= 24 ? k.removeFromTop (28).withTrimmedLeft (84) : juce::Rectangle<int>());
+    zChoisie = dessus ? juce::Rectangle<int> (16, zKit.getBottom() + 8, Grille::largeurNoms, haut - 128 - 8) : juce::Rectangle<int> (16, g.getBottom() + 8, Grille::largeurNoms, juce::jmax (0, 918 - g.getBottom() - 8));
+    const bool place = zChoisie.getHeight() >= 76;
+    if (! place)
+        zChoisie = {};
+    auto b = zChoisie.reduced (12, 10);
+    b.removeFromTop (18);
+    l = b.removeFromBottom (28);
+    bSonVarier.setBounds (l.removeFromRight (place ? 30 : 0));
+    l.removeFromRight (4);
+    bSonBiblio.setBounds (l.removeFromRight (place ? 30 : 0));
+    nomSon.setBounds (place ? l.withTrimmedRight (6) : juce::Rectangle<int>());
+    bEcouter.setBounds (place ? juce::Rectangle<int> (zChoisie.getRight() - 12 - 84, zChoisie.getY() + 8, 84, 22) : juce::Rectangle<int>());
+    contenu.repaint();
 }
 
 void PluginEditor::montrer (int o)
@@ -112,6 +262,7 @@ void PluginEditor::montrer (int o)
     pages[(size_t) onglet]->rafraichir();
     for (int i = 0; i < nbOnglets; ++i)
         pages[(size_t) i]->setVisible (i == onglet);
+    ouvrir (synthese);
 }
 
 void PluginEditor::voisin (int sens)
@@ -125,7 +276,7 @@ void PluginEditor::voisin (int sens)
     processor.chargerKit (k[(size_t) (((i + sens) % n + n) % n)]);
 }
 
-void PluginEditor::menuTaille()
+void PluginEditor::menuReglages()
 {
     juce::PopupMenu m;
     m.addSectionHeader (fr ("Taille de la fenêtre"));
@@ -154,9 +305,62 @@ void PluginEditor::revenir (bool enAvant)
     c.dire (fr (fait ? (enAvant ? "Rétabli." : "Annulé.") : (enAvant ? "Rien à rétablir." : "Rien à annuler.")));
 }
 
+void PluginEditor::menuExport()
+{
+    juce::PopupMenu m;
+    m.addSectionHeader ("MIDI");
+    m.addItem (1, fr ("Clips à glisser dans le DAW…"));
+    m.addItem (2, fr ("Envoyer aussi les notes au DAW en direct"), true, processor.sortieMidi.load());
+    m.addSectionHeader ("Audio (WAV 24 bits, au tempo du DAW)");
+    for (int n : { 4, 8, 16 })
+        m.addItem (10 + n, juce::String (n) + " mesures, tout le kit", ! exportAudio.occupe());
+    for (int n : { 4, 8, 16 })
+        m.addItem (40 + n, juce::String (n) + " mesures, un fichier par groupe", ! exportAudio.occupe());
+    m.setLookAndFeel (&look);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bExport), [garde = juce::Component::SafePointer<PluginEditor> (this)] (int r) {
+        if (garde == nullptr || r == 0)
+            return;
+        if (r == 1)
+        {
+            garde->ouvrir (sequences);
+            garde->seqVue.basculerExport();
+        }
+        else if (r == 2)
+        {
+            const bool oui = ! garde->processor.sortieMidi.load();
+            garde->processor.sortieMidi = oui;
+            garde->processor.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+            garde->c.dire (fr (oui ? "Les notes du séquenceur sortent aussi en MIDI." : "Sortie MIDI éteinte."));
+        }
+        else
+            garde->exporterAudio (r >= 40 ? r - 40 : r - 10, r >= 40);
+    });
+}
+
+void PluginEditor::exporterAudio (int mesures, bool parGroupe)
+{
+    const auto nom = juce::File::createLegalFileName ("Droz " + c.m.nomKit + " " + juce::String (mesures) + " mesures.wav");
+    chooser = std::make_unique<juce::FileChooser> ("Exporter en audio", juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile (nom), "*.wav");
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [garde = juce::Component::SafePointer<PluginEditor> (this), mesures, parGroupe] (const juce::FileChooser& fc) {
+                              if (garde == nullptr || fc.getResult() == juce::File())
+                                  return;
+                              if (garde->exportAudio.lancer (garde->processor, fc.getResult(), mesures, parGroupe))
+                                  garde->c.dire (fr ("Export en cours : la musique continue…"));
+                          });
+}
+
 bool PluginEditor::keyPressed (const juce::KeyPress& k)
 {
-    if (onglet == bibliotheque && pageBiblio.touche (k))
+    for (int i = 0; i < nbPages; ++i)
+        if (k.isKeyCode (juce::KeyPress::F1Key + i))
+        {
+            ouvrir (i);
+            return true;
+        }
+    if (page == sequences) // elle a deja pris les siennes
+        return false;
+    if (page == synthese && onglet == bibliotheque && pageBiblio.touche (k))
         return true;
     int numero = 0;
     using R = droz::ui::Raccourci;
@@ -165,7 +369,7 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
         revenir (r == R::retablir);
     else if (r == R::aide)
         montrerAide();
-    else if (r == R::outil && numero < nbOnglets) // pas d'outils ici : les chiffres ouvrent les pages
+    else if (r == R::outil && numero < nbOnglets && page == synthese) // pas d'outils ici : les chiffres ouvrent les onglets
         montrer (numero);
     else
         return false;
@@ -174,7 +378,9 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
 
 void PluginEditor::montrerAide()
 {
-    const auto t = fr ("Clic sur l'onde d'une piste : l'écouter. Double-clic : sa page Son. Clic droit : son menu.\n\n"
+    const auto t = fr ("Trois pages : Séquences (F1) pour ce que joue la batterie, Synthèse (F2) pour ses sons, Live (F3) pour jouer. La piste choisie est la même partout.\n\n"
+                       "En bas de la page Synthèse, les pas de la piste choisie : clic pour poser ou enlever, glisser en hauteur pour la vélocité.\n\n"
+                       "Clic sur l'onde d'une piste : l'écouter. Double-clic : sa page Son. Clic droit : son menu.\n\n"
                        "Varier (le dé) tire autre chose : tout le kit en haut, un groupe sur son bandeau, un son sur sa tuile. Le curseur bleu règle l'écart. C ferme le cadenas d'une piste : le dé n'y touche plus.\n\n"
                        "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Molette : zoom. Glisser le vide : se déplacer. Proches : ceux qui ressemblent au son de la piste.\n\n"
                        "Derniers sons (sous la carte) : tout ce que tu as essayé, en temporaire. Flèches gauche et droite : le son d'avant, d'après. E : l'épingler. F, ou l'étoile : favori, gardé pour de bon.\n\n"
@@ -182,7 +388,7 @@ void PluginEditor::montrerAide()
                        "Macros : la page Son montre les douze de chaque son et deux pads XY. Sur la page Kit, un clic sur le nom d'une macro la remplace par une autre.\n\n"
                        "Ajouter un dossier (même page) : tes samples prennent place sur la carte. Clic sur un dossier : le montrer ou le cacher. Ctrl + clic : lui seul.\n\n"
                        "Son > Présnare, Prékick ou Préperc : ce qui monte juste avant le coup.\n\n"
-                       "Touches : 1 à 4 pages, Ctrl + Z annuler, Ctrl + Maj + Z rétablir, ? aide.\n\n"
+                       "Touches : F1 à F3 pages, 1 à 4 onglets, Ctrl + Z annuler, Ctrl + Maj + Z rétablir, ? aide.\n\n"
                        )
                    + (processor.canalCommandes.load() == 0 ? fr ("Notes de commande : éteintes. L'engrenage leur donne un canal :") : fr ("Notes de commande (canal ") + juce::String (processor.canalCommandes.load()) + fr (", réglable avec l'engrenage) :"))
                    + fr (" 52 varier le kit, 55 kick et snare, 56 hats et cymbales, 57 percussions, 62 annuler.");
@@ -200,8 +406,6 @@ void PluginEditor::montrerAide()
 
 void PluginEditor::battre()
 {
-    bAnnuler.setEnabled (processor.peutAnnuler());
-    bRetablir.setEnabled (processor.peutRetablir());
     if (const auto r = processor.revision.load(); r != revisionVue)
     {
         revisionVue = r;
@@ -210,30 +414,82 @@ void PluginEditor::battre()
         nomKit.setTexte (c.m.nomKit);
         if (c.laPiste().active == 0)
             if (const auto o = c.ordre(); ! o.empty())
-                c.piste = o.front();
+                c.choisir (o.front());
         pages[(size_t) onglet]->rafraichir();
-        contenu.repaint (0, hauteurBase - 24, largeurBase, 24);
-    }
-    pages[(size_t) onglet]->tic();
-    voyant.setRelie (processor.cosmogonyVivant.load());
-    const bool ds = processor.sequenceurVivant.load();
-    if (ds != dsVu || (tempsMessage > 0 && --tempsMessage == 0))
-    {
-        dsVu = ds;
-        if (tempsMessage == 0)
-            message = {};
+        if (page == live)
+            pageLive.rafraichir();
         contenu.repaint();
     }
+    voyant.setRelie (processor.cosmogonyVivant.load());
+    if (page == synthese)
+    {
+        placer();
+        bAnnuler.setEnabled (processor.peutAnnuler());
+        bRetablir.setEnabled (processor.peutRetablir());
+        nomSon.setTexte (c.m.nom (c.piste));
+        pages[(size_t) onglet]->tic();
+        bandePas.setAlpha (processor.seqActif() ? 1.0f : 0.4f);
+        bandePas.tic();
+        if (const auto e = c.empreinte (c.piste); e != empreinteChoisie && ! zChoisie.isEmpty())
+        {
+            empreinteChoisie = e;
+            std::vector<float> g, d;
+            c.rendreCoup (c.piste, g, d, 0.5f);
+            ondeChoisie = ddm::ui::reduire (g, d, Grille::largeurNoms - 24);
+            contenu.repaint (zChoisie);
+        }
+    }
+    else if (page == live)
+        pageLive.tic();
+    const bool ds = processor.sequenceurVivant.load(), ici = processor.seqActif();
+    if (ds != dsVu || ici != seqVu || (tempsMessage > 0 && --tempsMessage == 0))
+    {
+        dsVu = ds;
+        seqVu = ici;
+        if (tempsMessage == 0)
+            message = {};
+        direPied();
+    }
+}
+
+void PluginEditor::direPied() { contenu.repaint (0, hauteurBase - 24, largeurBase, 24); }
+
+void PluginEditor::Entete::paint (juce::Graphics& g)
+{
+    g.fillAll (droz::ui::colours::background);
+    droz::ui::drawHeader (g, getLocalBounds(), "Drum Machine", JucePlugin_VersionString);
 }
 
 void PluginEditor::peindre (juce::Graphics& g)
 {
-    g.fillAll (droz::ui::colours::background);
-    auto area = droz::ui::drawHeader (g, { 0, 0, largeurBase, hauteurBase }, "Drum Machine", JucePlugin_VersionString);
+    namespace couleurs = droz::ui::colours;
+    g.fillAll (couleurs::background);
+    if (page == sequences)
+        return;
     juce::String etat = message;
     if (etat.isEmpty())
-        etat = juce::String (c.m.nbActives()) + " pistes sur 16" + (dsVu ? fr (" · jouée par le Drum Sequencer") : fr (" · en attente de notes : Drum Sequencer, pads ou clip"));
-    droz::ui::drawFooter (g, area, etat);
+        etat = juce::String (c.m.nbActives()) + " pistes sur 16" + (seqVu ? fr (" · jouées par le séquenceur") : dsVu ? fr (" · séquenceur éteint, jouées par un autre Drum Sequencer") : fr (" · séquenceur éteint, en attente de notes : pads, clip ou Drum Sequencer"));
+    droz::ui::drawFooter (g, { 0, 0, largeurBase, hauteurBase }, etat);
+    if (page != synthese)
+        return;
+    droz::ui::drawPanel (g, zKit);
+    g.setColour (couleurs::panel);
+    g.fillRoundedRectangle (colonne.getBounds().toFloat(), droz::ui::metrics::corner);
+    g.setColour (couleurs::dim);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText ("KIT", zKit.getX() + 12, zKit.getY() + 6, 100, 18, juce::Justification::centredLeft);
+    g.setFont (droz::ui::body (12.0f));
+    for (auto [s, nom] : { std::pair { &ecart, "Écart du dé" }, { &volume, "Volume" } })
+        if (! s->getBounds().isEmpty())
+            g.drawText (fr (nom), zKit.getX() + 12, s->getY(), 80, s->getHeight(), juce::Justification::centredLeft);
+    if (zChoisie.isEmpty())
+        return;
+    droz::ui::drawPanel (g, zChoisie);
+    g.setColour (couleurs::text);
+    g.setFont (droz::ui::body (14.0f));
+    g.drawText (fr (droz::kit::info (c.laPiste().son).nom), zChoisie.getX() + 12, zChoisie.getY() + 8, 170, 22, juce::Justification::centredLeft, true);
+    if (const auto z = zChoisie.reduced (12, 0).withTop (zChoisie.getY() + 34).withBottom (nomSon.getY() - 6); z.getHeight() > 16)
+        ddm::ui::dessinerOnde (g, z.toFloat(), ondeChoisie, ddm::ui::couleurGroupe (c.m.r, c.laPiste().groupe));
 }
 
 void PluginEditor::paint (juce::Graphics& g) { g.fillAll (droz::ui::colours::background); }

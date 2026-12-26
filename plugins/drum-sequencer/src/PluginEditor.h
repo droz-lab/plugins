@@ -58,6 +58,15 @@ public:
     // 0.39 : dans la Drum Machine, la piste choisie est commune aux pages, et sa couleur est celle de son groupe de sons
     std::function<void (int)> surPiste;
     int pisteChoisie = -1;
+    // Page Synthese : la colonne des pistes parle des sons. Le de, la bibliotheque, le cadenas et l'engrenage d'une piste
+    // agissent alors sur son son ; toucher un nom choisit la piste, rien d'autre.
+    struct PourLesSons
+    {
+        std::function<bool (int)> cadenas;
+        std::function<void (int)> basculerCadenas, tirer, choisir, menu;
+    };
+    std::unique_ptr<PourLesSons> pourLesSons;
+    std::function<juce::String (int)> sousNom; // a la place du groupe, sous le nom de la piste : le son qu'elle joue
     juce::Colour couleurDe (int v) const;
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
     std::function<void (int)> surDeGroupe; // 0.16 : de d'un groupe (0 K+S, 1 hats, 2 percus), quantifie par l'interface
