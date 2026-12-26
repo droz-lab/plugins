@@ -13,6 +13,7 @@
 #include <droz/pistes.h>
 #include <droz/scenes.h>
 #include <droz/liens.h>
+#include <droz/courbes_partagees.h>
 #include <droz/clave.h>
 #include <droz/kit.h>
 #include <droz/conduite.h>
@@ -1079,6 +1080,70 @@ int main()
         VERIFIE (c->instance.load() == 0 && d->instance.load() == 0x2222);
         VERIFIE (lecteur->vivante (0, ms + 5000) == nullptr && lecteur->vivante (-1, ms) == nullptr);
         t::Zone::quitter (d, 0x2222);
+    }
+
+    // --- Courbes partagees (26/12) : Orbiter et Biocycles de la meme piste, le second ouvert reprend le premier ---
+    {
+        namespace b = droz::boson;
+        auto zone = std::make_unique<b::CourbesPartagees>();
+        const uint64_t orb = 0x0A0B0C0D0E01ull, bio = 0x0A0B0C0D0E02ull;
+        auto* e = zone->ensemble (orb, true, 1000);
+        VERIFIE (e != nullptr && zone->ensemble (orb, false, 1000) == e && zone->ensemble (bio, false, 1000) == nullptr);
+        // Biocycles ouvert le premier (heure 100), Orbiter ensuite (heure 200)
+        auto so = std::make_unique<b::SynchroCourbes> (b::SynchroCourbes::Cote::orbiter, orb, 200);
+        auto sb = std::make_unique<b::SynchroCourbes> (b::SynchroCourbes::Cote::biocycles, bio, 100);
+        auto jo = std::make_unique<b::JeuCourbes>(), jb = std::make_unique<b::JeuCourbes>();
+        jo->nb = 4;
+        jb->nb = 2;
+        jb->c[0].cc = 74;
+        jb->c[0].bas = 0.2f;
+        jb->c[0].haut = 0.9f;
+        droz::courbes::Courbe dessin;
+        dessin.ajouter (0.0f, 0.1f);
+        dessin.ajouter (0.5f, 0.8f, 0.3f, droz::courbes::Segment::marche);
+        b::ecrirePoints (dessin, jb->c[0]);
+        int reprisO = 0, reprisB = 0;
+        const auto remplirO = [&] (b::JeuCourbes& j) { j = *jo; };
+        const auto appliquerO = [&] (const b::JeuCourbes& j) { *jo = j; ++reprisO; };
+        const auto remplirB = [&] (b::JeuCourbes& j) { j = *jb; };
+        const auto appliquerB = [&] (const b::JeuCourbes& j) { *jb = j; ++reprisB; };
+        using F = b::SynchroCourbes::Fait;
+        VERIFIE (so->pas (*e, 1000, remplirO, appliquerO) == F::attente); // l'autre pas encore vu
+        VERIFIE (sb->pas (*e, 1000, remplirB, appliquerB) == F::publie);  // Biocycles, le plus ancien, publie
+        VERIFIE (so->pas (*e, 1100, remplirO, appliquerO) == F::repris);
+        VERIFIE (reprisO == 1 && jo->nb == 2 && jo->c[0].cc == 74 && reprisB == 0);
+        droz::courbes::Courbe relue;
+        b::lirePoints (jo->c[0], relue);
+        VERIFIE (relue.memeForme (dessin));
+        VERIFIE (so->pas (*e, 1200, remplirO, appliquerO) == F::rien); // pas de renvoi
+        VERIFIE (sb->pas (*e, 1200, remplirB, appliquerB) == F::rien);
+        // une courbe changee dans Orbiter passe dans Biocycles
+        jo->c[1].cc = 30;
+        VERIFIE (so->pas (*e, 1300, remplirO, appliquerO) == F::publie);
+        VERIFIE (sb->pas (*e, 1300, remplirB, appliquerB) == F::repris && jb->c[1].cc == 30 && reprisB == 1);
+        VERIFIE (so->pas (*e, 1400, remplirO, appliquerO) == F::rien && sb->pas (*e, 1400, remplirB, appliquerB) == F::rien);
+        // un verrou tenu bloque moins d'une seconde
+        e->verrou.store (2000);
+        jb->c[0].cc = 75;
+        VERIFIE (sb->pas (*e, 2500, remplirB, appliquerB) == F::attente);
+        VERIFIE (sb->pas (*e, 3100, remplirB, appliquerB) == F::publie);
+        zone->quitter (orb);
+        VERIFIE (zone->ensemble (orb, false, 4000) == nullptr);
+        // une case reprise repart de zero : le premier ouvert (Orbiter cette fois) publie
+        auto* e2 = zone->ensemble (orb, true, 5000);
+        VERIFIE (e2 != nullptr && e2->version.load() == 0);
+        auto so2 = std::make_unique<b::SynchroCourbes> (b::SynchroCourbes::Cote::orbiter, orb, 50);
+        auto sb2 = std::make_unique<b::SynchroCourbes> (b::SynchroCourbes::Cote::biocycles, bio, 9000);
+        VERIFIE (sb2->pas (*e2, 9000, remplirB, appliquerB) == F::attente);
+        VERIFIE (so2->pas (*e2, 9000, remplirO, appliquerO) == F::publie);
+        VERIFIE (sb2->pas (*e2, 9100, remplirB, appliquerB) == F::repris);
+        // Biocycles retire : la publication est effacee ; ouverts a moins de 5 s (projet recharge) : Biocycles publie
+        VERIFIE (b::CourbesPartagees::effacer (*e2, 9200) && e2->version.load() == 0);
+        auto so3 = std::make_unique<b::SynchroCourbes> (b::SynchroCourbes::Cote::orbiter, orb, 20000);
+        auto sb3 = std::make_unique<b::SynchroCourbes> (b::SynchroCourbes::Cote::biocycles, bio, 21000);
+        VERIFIE (so3->pas (*e2, 21000, remplirO, appliquerO) == F::attente);
+        VERIFIE (sb3->pas (*e2, 21000, remplirB, appliquerB) == F::publie);
+        zone->quitter (orb);
     }
 
     if (echecs == 0)
