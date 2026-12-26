@@ -253,3 +253,14 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
   accord), notes liées marquées `liee` pour que l'interprète ne les coupe pas à la case (trou au premier temps en basse
   et arpège), C compare à la façon vraiment jouée par B, Frappé n'a jamais la variation « frappe tenue ». Laissé : un
   projet d'avant la 0.21 passe en AAAB à l'ouverture (Zomban : compatibilité pas requise, projets de test).
+- 0.22.0 (26/12) : courbes partagées (PR commune courbes_partagees.h ; Biocycles 0.17.0 fait l'autre côté). Minuteur du
+  processeur (5 Hz) : synchroniserCourbes quand biocyclesLie. Points repris sous `verrouReprises` (SpinLock), le fil audio
+  les prend par try-lock quand `versionRecue` change ; courbeAffichee() pour l'interface. Le canal MIDI n'est pas
+  partagé. phrase_mesures : gen::etendrePhrase (Harmonie.h) donne `harmonieCompo` (composer, aperçus, nombre de mesures
+  du plan) et `harmonie` (interpréter, table, vue) ; cycleLien garde la grille (Biocycles). L'idée se répète dans la
+  table par la boucle de l'Interprète (base += idee.cycle), réalisée sur les accords de chaque passage.
+- Relu par un second agent (26/12) : corrigés = publication effacée quand Biocycles part (sinon un nouveau Biocycles
+  reprenait un jeu périmé), projet rechargé (ouverts à moins de 5 s : Biocycles publie, ses courbes dessinées sont
+  gardées), courbes cachées non écrasées, décision sur l'auteur rendu sous verrou, case réservée avant remise à zéro,
+  horloge repassée à 0, courbe dessinée qui reste « dessinée » (membre -1). Laissé : une plage inversée de Biocycles
+  (minimum > maximum) revient à l'endroit après un passage par Orbiter.

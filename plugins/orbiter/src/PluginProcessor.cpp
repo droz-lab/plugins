@@ -482,6 +482,7 @@ PluginProcessor::PluginProcessor()
     pAcidSilences = lien ("acid_silences");
     pPlanPhrase = lien ("phrase_plan");
     pLiaisons = lien ("liaisons");
+    pPhraseMesures = lien ("phrase_mesures");
     pAcidSlides = lien ("acid_slides");
     pAcidAccents = lien ("acid_accents");
     pAcidLongueur = lien ("acid_longueur");
@@ -531,11 +532,15 @@ PluginProcessor::PluginProcessor()
     // la premiere partie s ecrit dans l atelier (charger la base de Compost ici bloquerait l ouverture chez l hote)
     atelier = std::make_unique<Atelier> (*this);
     atelier->startThread (juce::Thread::Priority::low);
+    synchroCourbes = std::make_unique<droz::boson::SynchroCourbes> (droz::boson::SynchroCourbes::Cote::orbiter, instance, maintenantMs());
+    startTimerHz (5);
 }
 
 PluginProcessor::~PluginProcessor()
 {
+    stopTimer();
     atelier->stopThread (2000); // avant de quitter les zones : l'atelier y publie
+    zoneCourbes.quitter (instance);
     scenesBoson->quitter (instance);
     liens.quitter (instance);
     pistes.quitter (instance);
@@ -732,6 +737,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // 0.21 : le plan de phrase (sub, basse, pad, accords, arpege) et les liaisons au passage de barre
     choix ("phrase_plan", "Phrase", { fr ("Aucune (la mesure se répète)"), "AAAB", "AAAB AAAC", "ABAC" }, 1);
     pourcent ("liaisons", "Liaisons", 30.0f);
+    // 0.22 : la longueur de la phrase en « Suit Cosmogony » (0 = celle de la grille ; Mes- / Mes+)
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "phrase_mesures", 1 }, fr ("Phrase (mesures)"), 0, 16, 0));
     return l;
 }
 
@@ -981,10 +988,22 @@ void PluginProcessor::jouerCourbes (int position, double positionNoires, bool le
         const int famille = (int) p.famille->load(), forme = juce::jlimit (1, droz::courbes::membresParFamille, (int) p.forme->load());
         const int cle = famille * 16 + forme;
         auto& courbe = courbes[(size_t) c];
-        if (cle != courbeCle[(size_t) c])
+        const int vRecue = versionRecue[(size_t) c].load (std::memory_order_acquire);
+        if (cle != courbeCle[(size_t) c] || vRecue != versionRecueJouee[(size_t) c])
         {
-            droz::courbes::generer (famille, droz::courbes::membre (famille, forme - 1), courbe);
-            courbeCle[(size_t) c] = cle;
+            // 0.22 : la courbe reprise de Biocycles pour cette famille/forme, sinon la forme de la famille
+            const juce::SpinLock::ScopedTryLockType sl (verrouReprises);
+            if (sl.isLocked())
+            {
+                if (cleRecue[(size_t) c] == cle)
+                    courbe = courbesRecues[(size_t) c];
+                else
+                    droz::courbes::generer (famille, droz::courbes::membre (famille, forme - 1), courbe);
+                courbeCle[(size_t) c] = cle;
+                versionRecueJouee[(size_t) c] = vRecue;
+            }
+            else if (courbeCle[(size_t) c] < 0)
+                droz::courbes::generer (famille, droz::courbes::membre (famille, forme - 1), courbe); // premiere fois : sans attendre
         }
         static constexpr double longueurs[5] = { 4.0, 8.0, 16.0, 32.0, 64.0 };
         const double longueur = longueurs[juce::jlimit (0, 4, (int) p.mesures->load())];
@@ -1004,6 +1023,140 @@ void PluginProcessor::jouerCourbes (int position, double positionNoires, bool le
             derniereCc[(size_t) c] = v;
         }
     }
+}
+
+//==============================================================================
+// 0.22 Courbes partagees avec le Biocycles de la piste (droz/courbes_partagees.h)
+namespace
+{
+constexpr double longueursCourbe[5] = { 4.0, 8.0, 16.0, 32.0, 64.0 };
+}
+
+void PluginProcessor::courbeAffichee (int c, droz::courbes::Courbe& out) const
+{
+    c = juce::jlimit (0, nbCourbes - 1, c);
+    const auto n = "c" + juce::String (c + 1) + "_";
+    const int f = (int) apvts.getRawParameterValue (n + "famille")->load();
+    const int m = juce::jlimit (1, droz::courbes::membresParFamille, (int) apvts.getRawParameterValue (n + "forme")->load());
+    {
+        const juce::SpinLock::ScopedLockType sl (verrouReprises);
+        if (cleRecue[(size_t) c] == f * 16 + m)
+        {
+            out = courbesRecues[(size_t) c];
+            return;
+        }
+    }
+    droz::courbes::generer (f, droz::courbes::membre (f, m - 1), out);
+}
+
+void PluginProcessor::timerCallback()
+{
+    synchroniserCourbes();
+}
+
+void PluginProcessor::synchroniserCourbes()
+{
+    static_assert (nbCourbes <= droz::boson::courbesPartagees);
+    namespace bo = droz::boson;
+    const uint64_t ms = maintenantMs();
+    if (! biocyclesLie.load())
+    {
+        // Biocycles parti : on efface la publication (le prochain repart de « le premier ouvert gagne »)
+        if (synchroActive && (ensembleCourbes == nullptr || bo::CourbesPartagees::effacer (*ensembleCourbes, ms)))
+        {
+            synchroCourbes->oublier();
+            synchroActive = false;
+        }
+        return;
+    }
+    if (ensembleCourbes == nullptr)
+        ensembleCourbes = zoneCourbes.ensemble (instance, true, ms);
+    if (ensembleCourbes == nullptr || synchroCourbes == nullptr)
+        return;
+    synchroActive = true;
+    const auto regler = [this] (const juce::String& id, float v) {
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id)))
+        {
+            const float n = p->convertTo0to1 (p->getNormalisableRange().snapToLegalValue (v));
+            if (std::abs (p->getValue() - n) > 1.0e-6f)
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (n);
+                p->endChangeGesture();
+            }
+        }
+    };
+    const auto remplir = [this] (bo::JeuCourbes& j) {
+        j.nb = juce::jlimit (1, nbCourbes, courbesVisibles.load());
+        for (int c = 0; c < nbCourbes; ++c)
+        {
+            const auto& p = pCourbes[(size_t) c];
+            auto& o = j.c[(size_t) c];
+            o.cc = juce::jlimit (0, 127, (int) p.cc->load());
+            o.famille = (int) p.famille->load();
+            o.membre = juce::jlimit (1, droz::courbes::membresParFamille, (int) p.forme->load()) - 1;
+            {
+                const juce::SpinLock::ScopedLockType sl (verrouReprises);
+                if (cleRecue[(size_t) c] == o.famille * 16 + o.membre + 1)
+                    o.membre = -1; // une courbe dessinee ou evoluee reprise de Biocycles le reste
+            }
+            o.longueurNoires = (float) longueursCourbe[juce::jlimit (0, 4, (int) p.mesures->load())];
+            const float base = p.base->load() / 127.0f, demi = 0.5f * p.dose->load() / 100.0f;
+            o.bas = juce::jlimit (0.0f, 1.0f, base - demi);
+            o.haut = juce::jlimit (0.0f, 1.0f, base + demi);
+            o.muette = p.muette->load() > 0.5f ? 1 : 0;
+            droz::courbes::Courbe k;
+            courbeAffichee (c, k);
+            bo::ecrirePoints (k, o);
+            std::memset (o.nom, 0, sizeof (o.nom));
+            const auto nom = apvts.state.getProperty (juce::Identifier ("c" + juce::String (c + 1) + "_nom"), {}).toString();
+            nom.copyToUTF8 (o.nom, (size_t) bo::tailleNomCourbe - 1); // copie bornee (le dernier octet reste nul)
+        }
+    };
+    const auto appliquer = [this, &regler] (const bo::JeuCourbes& j) {
+        const int nb = juce::jlimit (1, nbCourbes, (int) j.nb);
+        courbesVisibles = nb;
+        for (int c = 0; c < nb; ++c) // les courbes cachees gardent leurs reglages
+        {
+            const auto& o = j.c[(size_t) c];
+            const auto n = "c" + juce::String (c + 1) + "_";
+            const int f = juce::jlimit (0, droz::courbes::nombreFamilles - 1, (int) o.famille);
+            const int m = o.membre >= 0 ? juce::jlimit (1, droz::courbes::membresParFamille, (int) o.membre + 1)
+                                        : juce::jlimit (1, droz::courbes::membresParFamille, (int) pCourbes[(size_t) c].forme->load());
+            regler (n + "cc", (float) juce::jlimit (0, 127, (int) o.cc));
+            regler (n + "famille", (float) f);
+            regler (n + "forme", (float) m);
+            int mes = 0;
+            for (int k = 1; k < 5; ++k)
+                if (std::abs (std::log2 (longueursCourbe[k] / std::max (0.125, (double) o.longueurNoires)))
+                    < std::abs (std::log2 (longueursCourbe[mes] / std::max (0.125, (double) o.longueurNoires))))
+                    mes = k;
+            regler (n + "mesures", (float) mes);
+            const float bas = juce::jlimit (0.0f, 1.0f, o.bas), haut = juce::jlimit (0.0f, 1.0f, o.haut);
+            regler (n + "base", (float) juce::roundToInt (127.0f * 0.5f * (bas + haut)));
+            regler (n + "dose", juce::jlimit (0.0f, 100.0f, 100.0f * std::abs (haut - bas)));
+            regler (n + "muette", o.muette != 0 ? 1.0f : 0.0f);
+            if (o.nom[0] != 0)
+                apvts.state.setProperty (juce::Identifier (n + "nom"), juce::String::fromUTF8 (o.nom, (int) strnlen (o.nom, bo::tailleNomCourbe)), nullptr);
+            // les points : gardes seulement s'ils different de la forme de la famille (courbe dessinee ou evoluee)
+            droz::courbes::Courbe recue, forme;
+            bo::lirePoints (o, recue);
+            droz::courbes::generer (f, droz::courbes::membre (f, m - 1), forme);
+            {
+                const juce::SpinLock::ScopedLockType sl (verrouReprises);
+                if (recue.taille() > 0 && ! recue.memeForme (forme))
+                {
+                    courbesRecues[(size_t) c] = recue;
+                    cleRecue[(size_t) c] = f * 16 + m;
+                }
+                else
+                    cleRecue[(size_t) c] = -1;
+            }
+            versionRecue[(size_t) c].fetch_add (1, std::memory_order_release);
+        }
+        courbesReprises.fetch_add (1);
+    };
+    synchroCourbes->pas (*ensembleCourbes, ms, remplir, appliquer);
 }
 
 //==============================================================================
@@ -1607,8 +1760,15 @@ void PluginProcessor::travailler()
     }
     const bool relie = vivant && macros;
     const bool jeuOk = relie && bosonJeu.lire (jeuBoson);
-    const gen::Harmonie harmonie = autonome ? grilleAutonome
-                                            : (relie ? gen::harmonieDe (etat, jeuOk ? &jeuBoson : nullptr) : gen::harmonieLocale());
+    const gen::Harmonie harmonieGrille = autonome ? grilleAutonome
+                                                  : (relie ? gen::harmonieDe (etat, jeuOk ? &jeuBoson : nullptr) : gen::harmonieLocale());
+    // 0.22 : en « Suit Cosmogony », Mes- / Mes+ donnent a la phrase sa propre longueur (la grille ne bouge pas)
+    gen::Harmonie harmonie = harmonieGrille, harmonieCompo = harmonieGrille;
+    {
+        const int voulue = autonome ? 0 : (int) pPhraseMesures->load();
+        phraseMesuresJouee = gen::etendrePhrase (harmonieGrille, voulue, harmonieCompo, harmonie) ? voulue : 0;
+        grilleMesuresVue = std::max (1, (int) std::lround (harmonieGrille.cycle / 4.0));
+    }
     int bus = (int) pBus->load();
     bus = bus <= 0 ? gen::busDefaut (role) : bus - 1;
     const int source = (int) pEnergieSource->load();
@@ -1655,8 +1815,8 @@ void PluginProcessor::travailler()
     styleVue = (int) styleJoue;
 
     // Idee : recomposee seulement si ce qui l'ecrit change (une nouvelle grille la re-realise, sans la recomposer)
-    cycleLien = (float) harmonie.cycle;
-    const int mesures = std::max (1, (int) std::ceil (harmonie.cycle / 4.0 - 1.0e-9));
+    cycleLien = (float) harmonieGrille.cycle;
+    const int mesures = std::max (1, (int) std::ceil (harmonieCompo.cycle / 4.0 - 1.0e-9));
     uint64_t k = 0xCBF29CE484222325ull;
     k = mel (k, (int) role);
     k = mel (k, jeu);
@@ -1698,7 +1858,7 @@ void PluginProcessor::travailler()
         d.styleCosmogony = styleCompost;
         const bool poly = ! gen::monophonique (role);
         d.graine = (poly && mutation.load() > 0) ? gen::hacher (graine.load() ^ mutation.load()) : graine.load();
-        d.harmonie = harmonie;
+        d.harmonie = harmonieCompo;
         d.reglages = rg;
         // 0.19 : la basse prend la sous-division du style quand son reglage est « selon le jeu » (psytrance : roulante)
         if (role == gen::Role::basse && d.reglages.subdivision == 0)
@@ -1725,7 +1885,7 @@ void PluginProcessor::travailler()
         const juce::ScopedLock li (verrouIdee);
         ideeVue = idee;
     }
-    calculerApercus (role, harmonie);
+    calculerApercus (role, harmonieCompo);
 
     gen::Jeu j;
     j.role = role;
@@ -2735,7 +2895,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const auto im = state.getProperty ("instance_mappage", juce::String()).toString();
     if (im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
-    courbesVisibles = juce::jlimit (4, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
+    courbesVisibles = juce::jlimit (1, nbCourbes, static_cast<int> (state.getProperty ("courbes_visibles", 4)));
     garderCourbes = static_cast<bool> (state.getProperty ("garder_courbes", false));
     {
         juce::StringArray pts;

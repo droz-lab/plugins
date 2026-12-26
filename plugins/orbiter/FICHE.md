@@ -361,7 +361,23 @@ qui passent la barre ; le jeu d'accords de Compost qui frappe une fois sans teni
 - Octave par accord (Cosmogony 0.12, `Accord::octave` -2..+2) : la partie sous cet accord monte ou descend d'autant
   d'octaves, par rapport à sa place habituelle.
 - Barre d'édition : Mes− / Mes+ ajoutent ou retirent une mesure à la grille autonome (`grille_mesures`, 1 à 16) ;
-  grisés en « Suit Cosmogony » (la grille se règle dans Cosmogony).
+  en « Suit Cosmogony », voir 0.22 (la longueur de la phrase).
+
+0.22 (Zomban 25/12 : « les courbes d'Orbiter se sync avec celles de Biocycles si Biocycles est présent, le second
+ouvert ouvre les courbes déjà chargées dans le précédent » ; « ajouter et supprimer des mesures directement ») :
+- Courbes partagées avec le Biocycles de la piste (`droz/courbes_partagees.h`) : mêmes courbes des deux côtés (nombre,
+  CC, famille et forme, points dessinés ou évolués, longueur, plage base/dose ↔ minimum/maximum, M, nom « vers… »). Le
+  second ouvert reprend celles du premier, puis un changement d'un côté passe de l'autre. Lié, l'onglet Courbes reste
+  visible ; c'est Biocycles qui envoie les CC (« Garder les courbes d'Orbiter » les rallume aussi dans Orbiter).
+  Une courbe reprise qui n'est pas la forme de sa famille est jouée et dessinée telle quelle (pas gardée dans le projet :
+  au rechargement, Biocycles la redonne : ouverts à moins de 5 s d'écart, c'est Biocycles qui publie le premier).
+  Biocycles retiré : la publication est effacée, le prochain lien repart de « le premier ouvert gagne ».
+- Mes− / Mes+ en « Suit Cosmogony » : `phrase_mesures` (0 = la longueur de la grille, 1 à 16) donne à la phrase sa propre
+  longueur sans toucher la grille de Cosmogony. La phrase est écrite sur sa longueur et jouée sur le plus petit commun
+  multiple des deux (une phrase de 5 sur une grille de 4 revient sur d'autres accords, tout retombe ensemble après 20
+  mesures). Au-delà de 32 mesures (ou 32 cases), elle suit la grille et le pied de la fenêtre le dit. En grille
+  autonome, Mes− / Mes+ changent la grille (0.21).
+- `courbes_visibles` peut descendre à 1 (Biocycles peut n'avoir qu'une ou deux courbes).
 
 ## Cas limites
 
@@ -406,8 +422,7 @@ qui passent la barre ; le jeu d'accords de Compost qui frappe une fois sans teni
 ## Questions ouvertes
 
 - SUPPOSE (0.21, sans réponse au doc https://claude.ai/artifact/4jroCqDc1qqxiuWjZ2TBA1) : phrase de 4 mesures AAAB par défaut ;
-  Mes−/Mes+ seulement en grille autonome (pas de mesure en plus côté Cosmogony) ; courbes partagées avec Biocycles :
-  le premier ouvert gagne (version suivante).
+  courbes partagées avec Biocycles : le premier ouvert gagne (fait en 0.22).
 
 - DÉCIDÉ (Zomban 20/12, carte) : les 4 nouveaux rôles livrés ensemble (acid, percs synthé, ear candy FX, transitions).
 - SUPPOSE : les CC par attaque sont 70 (timbre) et 72 (longueur, release time GM) par défaut ; 0 les coupe.
