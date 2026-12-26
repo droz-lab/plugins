@@ -6,6 +6,7 @@
 #include <droz/pistes.h>
 #include <droz/scenes.h>
 #include <droz/liens.h>
+#include <droz/courbes_partagees.h>
 #include <droz/gestes.h>
 #include <droz/mappeur.h>
 
@@ -112,6 +113,13 @@ public:
     static void journalLien (const juce::String& ligne);
     std::atomic<float> cycleOrbiter { 0.0f }; // longueur de la grille d'Orbiter suivie, en noires (0 : aucune)
     void chercherOrbiter(); // fil de l'interface (minuteur, aussi appele par les tests)
+    // 0.17 (Zomban 25/12 : « les courbes d'Orbiter se sync avec celles de Biocycles ; le second ouvert ouvre les courbes
+    // deja chargees dans le premier ») : avec un Orbiter sur la meme piste, les memes courbes des deux cotes
+    // (droz/courbes_partagees.h). Allume par defaut, independant de Suivre Orbiter. Gardé dans l'etat (partage_courbes).
+    std::atomic<bool> partageCourbes { true };
+    std::atomic<bool> orbiterPartage { false }; // un Orbiter de la piste partage les courbes en ce moment
+    std::atomic<int> courbesReprises { 0 };     // +1 a chaque reprise des courbes d'Orbiter (l'interface se rafraichit)
+    void synchroniserCourbes(); // fil de l'interface (minuteur, aussi appele par les tests)
     std::atomic<bool> aimant { true };
     std::atomic<int> ongletAffiche { 0 };
     std::array<std::atomic<bool>, nombreOnglets> visible {};
@@ -396,6 +404,10 @@ public:
     uint64_t instancePresence() const noexcept { return instanceBoson; }
 private:
     droz::boson::Liens liens;                                  // 0.14 : l'Orbiter de la piste
+    droz::boson::CourbesPartagees zoneCourbes;                 // 0.17 : les courbes partagees avec lui
+    std::unique_ptr<droz::boson::SynchroCourbes> synchroCourbes;
+    const uint64_t ouvertureMs = (uint64_t) juce::Time::getMillisecondCounter() + 1; // 0.17 : le premier ouvert gagne
+    uint64_t meneurCourbes = 0;                                // l'Orbiter dont on partage les courbes (0 : aucun)
     std::atomic<droz::boson::CaseLien*> lienOrbiter { nullptr }; // fil de l'interface -> fil audio
     uint32_t impactVu = 0;                                     // fil audio
     double impactAttendu = -1.0;

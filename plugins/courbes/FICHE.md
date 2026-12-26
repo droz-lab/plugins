@@ -78,6 +78,13 @@ Orbiter cache alors ses propres courbes.
 
 Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
 
+Même ligne, case « Courbes d'Orbiter » (0.17, Zomban 25/12 : « les courbes d'Orbiter se sync avec celles de Biocycles
+si Biocycles est présent, le second ouvert ouvre les courbes déjà chargées dans le premier » ; cochée par défaut, gardée
+dans le projet sous `partage_courbes`, pas dans les ensembles) : avec un Orbiter sur la même piste, les deux ont les
+mêmes courbes (zone partagée de `droz/courbes_partagees.h`). Le second ouvert reprend celles du premier ; ensuite une
+courbe changée d'un côté passe de l'autre (nombre de courbes, CC, forme et points, longueur, minimum / maximum, mute).
+Une courbe reprise ou changée par Orbiter passe en Sortie CC. Indépendant de « Suivre Orbiter » (énergie, grille, drops).
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : sans objet pour Courbes ; la chaîne hébergée traite ses notes comme d'habitude.

@@ -324,3 +324,10 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   tests/evolution.cpp : partie « fichiers d'ensembles » retirée (ces fonctions n'existent plus depuis la 0.13, le test ne compilait plus).
   Les 2 échecs de tests/orbiter.cpp (grille d'Orbiter, drop d'Orbiter) venaient du test, pas du plugin (25/12) : il n'allumait pas
   « Suivre Orbiter », éteint par défaut depuis la 0.14.2. Test corrigé, tout passe ; le code du plugin n'a pas changé.
+- 0.17.0 (26/12) : courbes partagées avec l'Orbiter de la piste (PR commune « courbes_partagees.h »). chercherOrbiter
+  cherche aussi quand `partageCourbes` est allumé ; `lienOrbiter` est posé dans les deux cas mais le fil audio ne le suit
+  qu'avec Suivre Orbiter ; `orbiterLie` = lié ET suivi (voyant), `orbiterPartage` = lié pour les courbes.
+  synchroniserCourbes (minuteur) : remplir = paramètres oN_ + getCourbe ; appliquer = ajouter/retirer des courbes,
+  paramètres, setCourbe + setSeed (l'évolution repart de la courbe reprise). Le canal MIDI des courbes n'est pas partagé
+  (Biocycles garde le sien). Test : tests/orbiter.cpp (hors CI ; tests/CMakeLists.txt ne se configure plus seul, le
+  chemin tools/outil y manque : compiler orbiter.cpp contre DrozCourbes depuis un CMakeLists à la racine).
