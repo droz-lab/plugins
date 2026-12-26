@@ -76,7 +76,7 @@ Son énergie ouvre ou referme les courbes à la place de celle de Cosmogony (mê
 leur seed avec la nouvelle partie. La case devient « Orbiter lié » quand le lien est fait ; le voyant le dit aussi.
 Orbiter cache alors ses propres courbes.
 
-Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`). Depuis la 0.18, elle change aussi d'ensemble.
 
 Même ligne, case « Courbes d'Orbiter » (0.17, Zomban 25/12 : « les courbes d'Orbiter se sync avec celles de Biocycles
 si Biocycles est présent, le second ouvert ouvre les courbes déjà chargées dans le premier » ; cochée par défaut, gardée

@@ -105,7 +105,6 @@ private:
     void timerCallback (int piste) override;
     void montrerPad (int k, int pad);
     void majPieces();
-    void couper (std::initializer_list<live::Famille> familles);
     bool coupees (std::initializer_list<live::Famille> familles) const;
     void poser (juce::RangedAudioParameter* p, float v01);
 
@@ -123,12 +122,12 @@ private:
     std::array<Pad, (size_t) nbP> pads;
     std::array<std::unique_ptr<PadRolls>, (size_t) nbP> padsRolls;
     std::array<int, (size_t) nbP> padMontre {};
+    live::Montre montreVu;
     juce::ComboBox dropMacro, fillMacro;
     droz::ui::Curseur dropDose { couleurs::accent }, fillDose { couleurs::fill };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> lienDropMacro, lienFillMacro;
     std::unique_ptr<AttacheSlider> lienDropDose, lienFillDose;
     std::array<std::unique_ptr<Tuile>, (size_t) nbPistes> tuiles;
-    int dernierVarier = -1;
     juce::Rectangle<int> zDrop, zMem, zGestes, zMacros, zPads, zPistes;
 };
 } // namespace ddm::ui

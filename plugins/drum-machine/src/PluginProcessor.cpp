@@ -588,7 +588,10 @@ void PluginProcessor::traiterCommandes()
 }
 
 /** TouchOSC, par Cosmogony (droz/telecommande.h). La carte commune, puis des notes propres au plugin :
-    100 / 101 kit precedent / suivant, 110+piste varier, 130+piste son precedent, 150+piste son suivant, 170+piste ecouter. */
+    100 / 101 kit precedent / suivant, 110+piste varier, 130+piste son precedent, 150+piste son suivant, 170+piste ecouter.
+    Page Live (0.7) : 200+place / 208+place macro montree precedente / suivante, 216+place / 220+place pad precedent / suivant,
+    230 / 231 fill tenu / lache, 232 / 233 roll tenu / lache, 234 sans kick, 235 sans hats, 236 varier (selon sa portee),
+    237 avant, 238 macros au neutre, 239 pads a ressort, 240 a 242 ce que rappelle une memoire, 243 a 245 ce que tire Varier. */
 void PluginProcessor::commanderTablette (int note)
 {
     using C = droz::gestes::Commande;
@@ -601,6 +604,44 @@ void PluginProcessor::commanderTablette (int note)
     else if (note >= 130 && note < 130 + nbPistes) sonVoisin (note - 130, -1);
     else if (note >= 150 && note < 150 + nbPistes) sonVoisin (note - 150, 1);
     else if (note >= 170 && note < 170 + nbPistes) ecouter (note - 170);
+    else if (note >= 200 && note < 216)
+    {
+        const int place = (note - 200) % live::Montre::nbM, sens = note >= 208 ? 1 : -1;
+        montrerMacro (place, (montre().m[(size_t) place] + sens + live::nbLive) % live::nbLive);
+    }
+    else if (note >= 216 && note < 224) // les rolls ont leur bouton : pas de pad Rolls sur la tablette
+    {
+        const auto place = (size_t) (note - 216) % live::Montre::nbP;
+        const int sens = note >= 220 ? 1 : -1;
+        int q = montre().p[place];
+        do
+            q = (q + sens + live::nbPadsLive) % live::nbPadsLive;
+        while (q == live::padRolls);
+        changerMontre ([=] (live::Montre& v) { v.p[place] = (int8_t) q; });
+    }
+    else if (note >= 230 && note <= 233)
+    {
+        const bool tenu = note % 2 == 0;
+        if (note < 232)
+            seq->fillTenu = tenu;
+        else
+        {
+            seq->padRollY = 0.75f;
+            seq->padRollX = tenu ? 0.5f : -1.0f;
+        }
+        if (tenu)
+            tenueTabletteMs = juce::Time::getMillisecondCounter() | 1u;
+        else if (! seq->fillTenu.load() && seq->padRollX.load() < 0.0f)
+            tenueTabletteMs = 0;
+    }
+    else if (note == 234) couperFamilles (1u << live::fKick);
+    else if (note == 235) couperFamilles (1u << live::fHats | 1u << live::fCymbales);
+    else if (note == 236) varierPortee();
+    else if (note == 237) avantLive();
+    else if (note == 238) neutreLive();
+    else if (note == 239) changerMontre ([] (live::Montre& v) { v.ressort = ! v.ressort; });
+    else if (note >= 240 && note <= 242) porteeMemoire = note - 240;
+    else if (note >= 243 && note <= 245) porteeVarier = note - 243;
 }
 
 void PluginProcessor::kitVoisin (int sens)
@@ -636,13 +677,31 @@ void PluginProcessor::sonVoisin (int piste, int sens)
     ecouter (piste);
 }
 
-/** Etiquettes : 0 a 15 les pistes (vide = libre), 16 a 31 leurs sons, 32 a 127 leurs six macros, 128 le kit, 130 a 145 la
-    piste de chaque case de la page Kit (les 8 principales, puis les 8 secondaires). */
+/** Etiquettes : 0 a 15 les pistes (vide = libre), 16 a 31 leurs sons, 32 a 127 les six macros que montre leur page Kit
+    (« m7|Clarte » : le reglage, son nom), 128 le kit, 129 la presence du sequenceur (vide = eteint), 130 a 145 la piste de
+    chaque case de la page Kit (les 8 principales, puis les 8 secondaires). Page Live : 146 a 153 les macros montrees, 154 a
+    157 les pads (leur rang dans Live.h), 158 « ressort,memoire,varier ». */
 void PluginProcessor::etiqueterTablette()
 {
+    // la tablette est partie sans rendre le bouton (reseau coupe) : ni fill ni roll sans fin
+    if (const auto t = tenueTabletteMs; t != 0 && juce::Time::getMillisecondCounter() - t > 12000u)
+    {
+        commanderTablette (231);
+        commanderTablette (233);
+    }
+    {
+        const auto v = montre();
+        for (size_t i = 0; i < v.m.size(); ++i)
+            mappeur->etiqueter (146 + (int) i, juce::String ((int) v.m[i]));
+        for (size_t i = 0; i < v.p.size(); ++i)
+            mappeur->etiqueter (154 + (int) i, juce::String ((int) v.p[i]));
+        mappeur->etiqueter (158, juce::String (v.ressort ? 1 : 0) + "," + juce::String (porteeMemoire.load()) + "," + juce::String (porteeVarier.load()));
+        mappeur->etiqueter (129, seqActif() ? juce::String::toHexString ((juce::int64) (seq->instancePresence() & 0xffffffffffffull)) : juce::String());
+    }
     if (const auto r = revision.load(); r == revisionTablette) return;
     else revisionTablette = r;
     const auto m = modele();
+    const auto montrees = affichage();
     for (int i = 0; i < nbPistes; ++i)
     {
         const auto& p = m.r.pistes[(size_t) i];
@@ -658,7 +717,10 @@ void PluginProcessor::etiqueterTablette()
         mappeur->etiqueter (i, la ? m.nom (i).isNotEmpty() ? m.nom (i) : fr (droz::kit::info (p.son).nom) : juce::String());
         mappeur->etiqueter (16 + i, la ? son : juce::String());
         for (int k = 0; k < nbBase; ++k)
-            mappeur->etiqueter (32 + i * nbBase + k, la ? fr (info (p.machine).macros[k]) : juce::String());
+        {
+            const int q = montrees.de (p.machine).kit[(size_t) k];
+            mappeur->etiqueter (32 + i * nbBase + k, la ? "m" + juce::String (q + 1) + "|" + fr (info (p.machine).macros[q]) : juce::String());
+        }
     }
     mappeur->etiqueter (128, m.nomKit);
     const auto cases = m.cases();

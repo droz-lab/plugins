@@ -17,6 +17,7 @@ La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, 
 - Porter un son hors de la carte : on emporte le dernier point ou la main est restee 180 ms, pas ceux traverses en sortant ; la piste choisie retrouve son son (`PluginProcessor::garder` / `rendre`).
 - Relecture de la 0.4 par un second agent : dix points, tous corriges et les gestes testes a la souris simulee (`testPromenade`). A retenir : ce qui revient d'un fil d'arriere-plan verifie que rien n'a change depuis la demande (`Attente::revision`) ; un cache de fichiers compare aussi date et taille.
 - Pas encore la, et l'interface ne le montre pas : moteur de snare de YoY (attend sa PR 258) ; effets par groupe, memoires de la serie (`GrilleMemoires`) liees a Cosmogony. Pas de "grand reglage" declare a Cosmogony : aucun role commun (style, energie...) ne correspond aux macros du kit.
+- v0.7.0 (26/12, demande de Zomban : la tablette suit la page Live) : commandes 200 a 245 et etiquettes 129, 146 a 158 (`commanderTablette`, `etiqueterTablette`). Les gestes de la page Live (sans kick, avant, macro montree) sont passes dans `PluginProcessor` : la page et la tablette font la meme chose. Etiquette 129 = presence du sequenceur integre, pour que la tablette relie son rythme a ce kit. Le pad Rolls n'est pas propose sur la tablette, il a son bouton. Une macro de piste s'affiche comme dans la page Kit (« m7|Nom »).
 
 ## Ou est quoi
 

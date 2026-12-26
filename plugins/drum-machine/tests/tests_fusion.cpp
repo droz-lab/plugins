@@ -468,6 +468,53 @@ void testLive()
     verifier (haut > 0.6f && p.valeursLive[k].load() < 0.01f, "live : le drop pousse sa macro a " + juce::String (haut, 2) + " puis la lache");
 }
 
+/** TouchOSC : la page Live depuis la tablette (commandes 200 a 245). */
+void testTablette()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    const auto m0 = p.montre();
+    p.commanderTablette (208); // la macro 1 passe a la suivante, qui etait ailleurs : echange
+    const auto m1 = p.montre();
+    auto trie = m1.m;
+    std::sort (trie.begin(), trie.end());
+    verifier (m1.m[0] == (m0.m[0] + 1) % live::nbLive, "tablette : macro suivante");
+    verifier (std::adjacent_find (trie.begin(), trie.end()) == trie.end(), "tablette : jamais deux fois la meme macro");
+    bool rolls = false;
+    for (int i = 0; i < live::nbPadsLive * 2; ++i)
+    {
+        p.commanderTablette (i % 2 == 0 ? 220 : 221);
+        for (const auto x : { p.montre().p[0], p.montre().p[1] })
+            rolls = rolls || x == live::padRolls;
+    }
+    verifier (! rolls, "tablette : le pad Rolls a son bouton, il n'est pas propose");
+    p.commanderTablette (230);
+    p.commanderTablette (232);
+    verifier (p.seq->fillTenu.load() && p.seq->padRollX.load() >= 0.0f, "tablette : fill et roll tenus");
+    p.commanderTablette (231);
+    p.commanderTablette (233);
+    verifier (! p.seq->fillTenu.load() && p.seq->padRollX.load() < 0.0f, "tablette : fill et roll laches");
+    const auto kicks = [&p] {
+        int n = 0;
+        const auto m = p.modele();
+        for (int i = 0; i < nbPistes; ++i)
+            n += m.r.pistes[(size_t) i].active != 0 && live::famille (m.r.pistes[(size_t) i].machine) == live::fKick && p.parametre (i, "coupe")->getValue() > 0.5f ? 1 : 0;
+        return n;
+    };
+    p.commanderTablette (234);
+    verifier (kicks() > 0, "tablette : sans kick");
+    p.commanderTablette (234);
+    verifier (kicks() == 0, "tablette : les kicks reviennent");
+    p.commanderTablette (241);
+    p.commanderTablette (245);
+    verifier (p.porteeMemoire.load() == 1 && p.porteeVarier.load() == 2, "tablette : ce que rappellent les memoires, ce que tire Varier");
+    const auto x = p.photo()->toString();
+    p.commanderTablette (236);
+    const bool change = p.photo()->toString() != x;
+    p.commanderTablette (237);
+    verifier (change && p.photo()->toString() == x, "tablette : varier, puis avant");
+}
+
 /** Les trois pages : elles s'ouvrent, partagent la piste choisie, et rien ne reste tenu quand la fenetre se ferme. */
 void testPages()
 {
@@ -726,7 +773,7 @@ int testsFusion (const juce::String& seul)
         return rendreDemo (juce::File::getCurrentWorkingDirectory().getChildFile (seul));
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
-                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge } };
+                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

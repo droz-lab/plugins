@@ -204,6 +204,11 @@ plugin publie ses reglages dans la zone partagee droz/telecommande.h ; `src/Tabl
 traduit en adresses /droz/<place>/<reglage>. Places : ds1-2, dm1-2, orb1-12, bio1-8 (Biocycles et FX), ore1-6, cosmo ;
 gardees dans le projet. Jusqu'a 4 tablettes, chacune ne recoit que la page qu'elle montre. Les adresses /cosmo/... restent.
 
+0.13 (Zomban, 26/12) : le looper en mode mapping se commande aussi de la tablette (/droz/looper/..., bandeau toujours visible) : REC,
+longueur, annuler, vider, et les six dernieres prises (couper, effacer). Un menu, un pas ou une commande touches sur la tablette ne
+deviennent pas des prises. Un geste continu = une seule prise, d'ou qu'il vienne : la boucle ne se refait qu'apres avoir lache.
+Places : ds1-4, le sequenceur d'une Drum Machine est annonce par /droz/dmN/seq.
+
 Launchpad Mini : mis de cote (Zomban, 12/12, pas de Launchpad) ; le code de la page master reste, sans bouton, et un
 ancien etat ou il etait allume est ignore. Tout se fait a la souris et par TouchOSC.
 

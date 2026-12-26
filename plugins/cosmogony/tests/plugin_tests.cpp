@@ -180,6 +180,51 @@ static void testerTablette (PluginProcessor& p, juce::DatagramSocket& tablette)
     attente.stopTimer();
     verifier (attente.fini(), "tablette : regler Cosmogony");
 
+    // Le looper du bandeau : REC, un reglage bouge, sa boucle revient avec son nom ; un preset touche n'en fait pas
+    // commanderLooper directement : la boucle de messages ne se relance pas une fois arretee (l'essai de bout en bout,
+    // touchosc/essais, passe par le reseau)
+    const auto laisser = [&] (std::function<bool()> fini)
+    {
+        for (int i = 0; i < 50 && ! fini(); ++i)
+        {
+            blocs (p, 1);
+            juce::Thread::sleep (10);
+        }
+        return fini();
+    };
+    const auto prises = [&p]
+    {
+        int n = 0;
+        for (const auto& x : p.prisesVues)
+            n += x.utilisee.load() ? 1 : 0;
+        return n;
+    };
+    droz::boson::Lien lien;
+    const auto bouger = [&] (int numero, float valeur, bool fin) { lien.envoyer (droz::boson::geste (droz::boson::Source::orbiter, projet, numero, valeur, fin)); };
+    blocs (p, 200); // l'energie reglee juste avant n'est plus sous la main
+    juce::Thread::sleep (650); // ni la memoire rappelee plus haut, trop recente pour REC
+    p.commanderLooper ("vider", 0.0f, true);
+    p.commanderLooper ("rec", 1.0f, false);
+    verifier (laisser ([&] { return p.recLooper.load() && prises() == 0; }), "tablette : REC allume");
+    recu.clear();
+    verifier (ecouter (tablette, 2000, [&] { return recu["/droz/live/looper"].startsWith ("1|"); }), "tablette : elle voit REC");
+    envoyer (tablette, racine + "role/pas", "f", -1.0f);
+    laisser ([&] { return tele::Zone::demande (*c, 0, vues[0], v); });
+    bouger (0, 0.5f, false);
+    bouger (0, 0.5f, true);
+    blocs (p, 2);
+    verifier (prises() == 0, "tablette : un menu change pendant REC ne devient pas une boucle");
+    bouger (1, 0.3f, false);
+    blocs (p, 2);
+    verifier (prises() == 1, "tablette : un reglage bouge pendant REC fait sa boucle");
+    bouger (1, 0.3f, true);
+    p.commanderLooper ("rec", 0.0f, true);
+    verifier (laisser ([&] { return ! p.recLooper.load(); }), "tablette : REC s'eteint");
+    recu.clear();
+    verifier (ecouter (tablette, 2000, [&] { return recu["/droz/live/prise/1"].isNotEmpty(); }), "tablette : la boucle s'affiche dans le bandeau");
+    p.commanderLooper ("prise/1/effacer", 0.0f, true);
+    verifier (laisser ([&] { return prises() == 0; }), "tablette : effacer la boucle");
+
     // Deux tablettes, chacune sa page (deux adresses de la boucle locale ; absent de macOS)
     juce::DatagramSocket autre;
     if (autre.bindToPort (Recepteur::portRetour, "127.0.0.2"))
@@ -562,6 +607,7 @@ int main()
         regler ("style_general", 5.0f);
         regler ("arc", 2.0f);            // 16 mesures
         regler ("arc_profondeur", 3.0f); // +- 50 %
+        p.envoyer ({ PluginProcessor::Ordre::annulerDrop }); // celui d'un essai plus haut pousse aussi l'energie
         blocs (p, 6);
         droz::boson::LienJeu lj;
         droz::boson::Jeu j;
@@ -601,6 +647,10 @@ int main()
                         trouvee = i;
         }
         lien.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, inst, 2, 0.5f, true));
+        int nbPourCeGeste = 0;
+        for (const auto& x : p.prisesVues)
+            nbPourCeGeste += x.utilisee.load() && x.cible.load() == (int) cosmo::looper::Cible::externe ? 1 : 0;
+        verifier (nbPourCeGeste == 1, "Rec : un geste plus long que la boucle ne fait qu'une prise");
         verifier (trouvee >= 0 && p.prisesVues[(size_t) trouvee].numero.load() == 2 && p.prisesVues[(size_t) trouvee].instance.load() == inst,
                   "Rec : un reglage touche dans un autre plugin cree sa prise");
         verifier (trouvee >= 0 && p.nomPrise (trouvee) == juce::String::fromUTF8 ("Drum Sequencer · Cutoff du filtre")

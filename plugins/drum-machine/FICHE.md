@@ -80,7 +80,7 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : douze m
 | `live_fill_macro` | Macro des fills | aucune, 32 macros | Espace | ce que chaque fill pousse |
 | `live_fill_dose` | Dose des fills | -100 à 100 % | 25 | de combien |
 
-Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`).
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`). Depuis la 0.7, la tablette commande aussi la page Live : macros et pads montrés, fill et roll tenus (lâchés seuls après 12 s sans nouvelle), sans kick, sans hats, varier, avant, neutre, ressort, portées des mémoires.
 
 ## Cas limites
 
@@ -111,7 +111,7 @@ Saturations par intégrale (ADAA), carrés corrigés (polyBLEP) : repliement dis
 
 ## Hors perimetre
 
-Macros et pads de la page Live sur la tablette TouchOSC (ensuite). Moteur de snare de YoY (dès que son plugin est publié). Effets par groupe, mémoires liées à Cosmogony, hats et percussions approfondis (ensuite). Batterie échantillonnée et kit tiré d'un enregistrement : plus tard.
+Moteur de snare de YoY (dès que son plugin est publié). Effets par groupe, mémoires liées à Cosmogony, hats et percussions approfondis (ensuite). Batterie échantillonnée et kit tiré d'un enregistrement : plus tard.
 
 ## Questions ouvertes
 

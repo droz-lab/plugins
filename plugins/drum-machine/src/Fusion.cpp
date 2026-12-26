@@ -96,7 +96,7 @@ void PluginProcessor::accorder()
 
 int PluginProcessor::varierPortee()
 {
-    const int portee = porteeVarier.load();
+    const int portee = dernierVarierLive = porteeVarier.load();
     if (portee != pSons)
         seq->muter();
     return portee == pPattern ? -1 : varierKit();
@@ -109,6 +109,48 @@ void PluginProcessor::changerMontre (const std::function<void (live::Montre&)>& 
         f (vueLive);
     }
     updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void PluginProcessor::montrerMacro (int place, int macro)
+{
+    if (place < 0 || place >= live::Montre::nbM || macro < 0 || macro >= live::nbLive)
+        return;
+    changerMontre ([=] (live::Montre& v) {
+        for (auto& autre : v.m)
+            if (autre == macro)
+                autre = v.m[(size_t) place];
+        v.m[(size_t) place] = (int8_t) macro;
+    });
+}
+
+void PluginProcessor::couperFamilles (uint32_t familles)
+{
+    std::vector<juce::RangedAudioParameter*> vus;
+    bool toutes = true;
+    {
+        const auto m = modele();
+        for (int i = 0; i < nbPistes; ++i)
+            if (const auto& p = m.r.pistes[(size_t) i]; p.active != 0 && (familles >> live::famille (p.machine) & 1u) != 0)
+            {
+                vus.push_back (parametre (i, "coupe"));
+                toutes = toutes && vus.back()->getValue() > 0.5f;
+            }
+    }
+    const float v = toutes ? 0.0f : 1.0f;
+    for (auto* p : vus)
+        if (! juce::exactlyEqual (p->getValue(), v))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (v);
+            p->endChangeGesture();
+        }
+}
+
+bool PluginProcessor::avantLive()
+{
+    const int q = dernierVarierLive < 0 ? porteeVarier.load() : dernierVarierLive;
+    const bool a = q != pSons && seq->annuler(), b = q != pPattern && annuler();
+    return a || b;
 }
 
 void PluginProcessor::neutreLive()

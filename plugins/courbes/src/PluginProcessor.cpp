@@ -206,7 +206,8 @@ PluginProcessor::PluginProcessor()
     // 0.15 : les grands reglages lus et changes par Cosmogony (droz/facade.h)
     mappeur.declarerGrands ({ { "eco_type", droz::boson::Grand::ecosysteme }, { "eco_vie", droz::boson::Grand::vie },
                               { "eco_densite", droz::boson::Grand::densite } });
-    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 7 : ce que pilote chaque courbe.
+    // 25/12 : TouchOSC, par Cosmogony (droz/telecommande.h). Etiquettes 0 a 7 : ce que pilote chaque courbe ; 8 : l'ensemble.
+    // Notes propres : 100 / 101 = ensemble precedent / suivant (usine, puis les miens ; sans « Depart neutre »).
     mappeur.telecommander (instanceBoson, [this] (int note)
     {
         using droz::gestes::Commande;
@@ -214,7 +215,18 @@ PluginProcessor::PluginProcessor()
         if (l.commande == Commande::memoire) memoireCommandee.store (l.numero);
         else if (l.commande == Commande::varier) varierDemande.store (true);
         else if (l.commande == Commande::garder) garderDemande.store (true);
-    }, [this] { for (int t = 0; t < nombreOnglets; ++t) mappeur.etiqueter (t, nomCible (t)); });
+        else if (note == 100 || note == 101)
+        {
+            const int n = nomsEnsemblesUsine().size() + (int) biocycles_presets::mesKits().size() - 1; // sans le 0
+            const int p = juce::jlimit (0, n, programmeCourant.load());
+            chargerProgramme (p == 0 ? (note == 101 ? 1 : n) : 1 + (p - 1 + (note == 101 ? 1 : n - 1)) % n);
+        }
+    }, [this]
+    {
+        for (int t = 0; t < nombreOnglets; ++t)
+            mappeur.etiqueter (t, nomCible (t));
+        mappeur.etiqueter (8, getNomEnsemble());
+    });
     courbes::ecosysteme::TableLotkaVolterra::get(); // calculees ici, pas dans le fil audio
     courbes::ecosysteme::TableLorenz::get();
     // v1.0 : taille de fenetre des nouvelles instances = reglage "Taille" du poste (un projet garde la sienne).

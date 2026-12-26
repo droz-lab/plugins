@@ -1510,6 +1510,11 @@ int main()
         a.choisirCarte (c3.jeu, c3.graine, c3.mutation);
         a.composerMaintenant();
         const auto txt = juce::String (a.presetPhrase());
+        a.choisirCarte (c3.jeu, PluginProcessor::graineCarte (c3.jeu, 5), 0);
+        a.composerMaintenant();
+        verifier (a.ideeDroz() == 5, "tablette : l'idee qui joue est reconnue");
+        a.choisirCarte (c3.jeu, c3.graine, c3.mutation);
+        a.composerMaintenant();
         verifier ((int) a.apvts.getRawParameterValue ("jeu")->load() == c3.jeu
                       && txt.contains ("graine=" + juce::String::toHexString ((juce::int64) c3.graine))
                       && txt.contains ("mutation=" + juce::String ((int) c3.mutation)),

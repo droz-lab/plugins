@@ -696,6 +696,13 @@ void testBibliothequeCourbes()
                   "bibliotheque : etiquettes communes (style, energie, longueur)");
     }
     {
+        // Tablette : « rythme suivant » suit les idees de la bibliotheque
+        b.plugin->choisirGroove (3, PluginProcessor::graineIdee (7), 2);
+        const int k = b.plugin->ideeDroz();
+        b.plugin->choisirGroove (3, PluginProcessor::graineIdee (PluginProcessor::nbIdeesDroz - 1), 2);
+        verifier (k == 7 && b.plugin->ideeDroz() == PluginProcessor::nbIdeesDroz - 1, "tablette : l'idee qui joue est reconnue");
+    }
+    {
         // Grille des scenes de Cosmogony : la memoire rangee est publiee (banque A = Galaxy 1)
         b.plugin->rangerMemoire (3);
         b.plugin->publierScenes();

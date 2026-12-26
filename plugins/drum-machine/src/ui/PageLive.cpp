@@ -320,22 +320,20 @@ PageLive::PageLive (Contexte& contexte) : Page (contexte), seq (*contexte.p.seq)
     };
     sansKick.setButtonText ("Sans kick");
     sansKick.setTooltip (fr ("Coupe les kicks, puis les rend."));
-    sansKick.onClick = [this] { couper ({ live::fKick }); };
+    sansKick.onClick = [this] { c.p.couperFamilles (1u << live::fKick); };
     sansHats.setButtonText ("Sans hats");
     sansHats.setTooltip (fr ("Coupe les hats et les cymbales, puis les rend."));
-    sansHats.onClick = [this] { couper ({ live::fHats, live::fCymbales }); };
+    sansHats.onClick = [this] { c.p.couperFamilles (1u << live::fHats | 1u << live::fCymbales); };
     varier.setTooltip (fr ("Varier : tire une autre version de ce qui est choisi dessous."));
     varier.onClick = [this] {
-        dernierVarier = c.p.porteeVarier.load();
         c.p.varierPortee();
+        const int dernierVarier = c.p.porteeVarier.load();
         c.dire (fr (dernierVarier == PluginProcessor::pTout ? "Pattern et sons variés. Avant revient." : dernierVarier == PluginProcessor::pPattern ? "Pattern varié. Avant revient." : "Sons variés. Avant revient."));
     };
     avant.setButtonText ("Avant");
     avant.setTooltip (fr ("Revient à ce qui jouait avant le dé."));
     avant.onClick = [this] {
-        const int q = dernierVarier < 0 ? c.p.porteeVarier.load() : dernierVarier;
-        const bool a = q != PluginProcessor::pSons && seq.annuler(), b = q != PluginProcessor::pPattern && c.p.annuler();
-        c.dire (fr (a || b ? "Revenu à l'idée d'avant." : "Rien avant."));
+        c.dire (fr (c.p.avantLive() ? "Revenu à l'idée d'avant." : "Rien avant."));
     };
     neutre.setButtonText ("Neutre");
     neutre.setTooltip (fr ("Toutes les macros de la page au neutre, même celles qui ne sont pas montrées."));
@@ -368,13 +366,7 @@ PageLive::PageLive (Contexte& contexte) : Page (contexte), seq (*contexte.p.seq)
         q->choix.onChange = [this, i] {
             const int m = potards[(size_t) i]->choix.getSelectedId() - 1;
             if (m >= 0)
-                c.p.changerMontre ([=] (live::Montre& v) {
-                    // Deja montree ailleurs : les deux places s'echangent
-                    for (auto& autre : v.m)
-                        if (autre == m)
-                            autre = v.m[(size_t) i];
-                    v.m[(size_t) i] = (int8_t) m;
-                });
+                c.p.montrerMacro (i, m);
             rafraichir();
         };
         addAndMakeVisible (*q);
@@ -465,14 +457,6 @@ bool PageLive::coupees (std::initializer_list<live::Famille> familles) const
     return n > 0;
 }
 
-void PageLive::couper (std::initializer_list<live::Famille> familles)
-{
-    const float v = coupees (familles) ? 0.0f : 1.0f;
-    for (int i = 0; i < nbPistes; ++i)
-        if (const auto& p = c.m.r.pistes[(size_t) i]; p.active != 0 && std::find (familles.begin(), familles.end(), live::famille (p.machine)) != familles.end())
-            poser (c.p.parametre (i, "coupe"), v);
-}
-
 void PageLive::montrerPad (int k, int m)
 {
     if (m < 0 || m == padMontre[(size_t) k])
@@ -523,6 +507,11 @@ void PageLive::tic()
     drop.setEtat (ph == 4 ? Ph::arme : static_cast<Ph> (juce::jlimit (0, 3, ph)), juce::jlimit (0.0f, 1.0f, seq.dropProgression.load()));
     for (auto* q : { &montee, &respiration, &intensite, &rappel, &bascule, &portee })
         q->tic();
+    if (const auto v = c.p.montre(); v.m != montreVu.m || v.p != montreVu.p || v.ressort != montreVu.ressort) // la tablette les change aussi
+    {
+        montreVu = v;
+        rafraichir();
+    }
     memoires.repaint();
     sansKick.setToggleState (coupees ({ live::fKick }), juce::dontSendNotification);
     sansHats.setToggleState (coupees ({ live::fHats, live::fCymbales }), juce::dontSendNotification);

@@ -213,3 +213,13 @@
 ## 2026-12-26 : 0.12.1, annonces Boson ignorees
 - Le DS 0.38 envoie des evenements `annonce` (coups prevus, pour la boite a rythme). La grille vivante les ignore
   comme `presence` : sinon un point parasite par annonce. Visuel seulement.
+
+## 2026-12-26 : 0.13.0, looper sur la tablette (demande de Zomban)
+- `Tablette::looper` > `commanderLooper` ; retours `retoursLooper` (/droz/live/looper, /droz/live/prise/N). Une case de la tablette
+  garde la prise et son heure : si la case a change de prise entre-temps, le bouton ne touche a rien.
+- `sansPrises` : ce que la tablette change par menu, pas ou commande est ecarte de REC pendant 0,6 s (sinon la boucle remettait
+  le meme preset sans fin).
+- Vrai defaut trouve par l'essai : un geste plus long que la boucle relancait une prise, qui coupait la bonne et gardait la
+  main immobile. `Looper::tenue`, teste.
+- TouchOSC ne dit pas si le y d'un pad monte ou descend : `racine.lua` le mesure au premier contact (`yBas`). L'essai de bout en
+  bout passe dans les deux sens (`Y_EN_HAUT=1`). Pas essaye sur une vraie tablette avant la sortie.

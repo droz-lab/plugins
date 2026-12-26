@@ -179,6 +179,10 @@ public:
     void appliquerPhrase (uint32_t cibles, const PhraseKit& p);
     /** Tout le groove : style + graine + intensite (le groove reste vivant, rien n'est ecrit a la main). */
     void choisirGroove (int style, uint32_t graine, int intensite);
+    /** La graine de l'idee k de la bibliotheque, et le rang de celle qui joue (-1 : une autre). */
+    static constexpr int nbIdeesDroz = 240;
+    static uint32_t graineIdee (int k) noexcept { return static_cast<uint32_t> (1 + (k * 7919 + 101) % 9999); }
+    int ideeDroz() const;
     uint32_t pistesDuRole (int role) const;
     // 0.22 : « Avant », les 8 dernieres idees (fil de l'interface)
     int nbIdees() const noexcept { return (int) idees.size(); }

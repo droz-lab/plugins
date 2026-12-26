@@ -155,6 +155,16 @@ public:
         return -1;
     }
 
+    /** La main tient-elle deja ce reglage, par une prise d'avant ? Un seul geste ne donne qu'une prise : sans cela, un geste
+        plus long que la boucle en relancait une, qui coupait la bonne et enregistrait la main immobile. */
+    bool tenue (uint64_t instance, int numero) const noexcept
+    {
+        for (const auto& p : prises)
+            if (p.utilisee && ! p.muette && p.cible == Cible::externe && p.instance == instance && p.numero == numero && p.mainTenue)
+                return true;
+        return false;
+    }
+
     /** Coupe les autres prises de la meme cible (une nouvelle prise prend la place des anciennes). */
     void couperAutres (int i) noexcept
     {

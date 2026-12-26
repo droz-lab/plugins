@@ -1,17 +1,20 @@
 -- Droz Live : toute la logique est ici. Chaque controle dit ce qu'il fait dans son « tag » (cle=valeur;...), ce script
 -- le lit a l'ouverture. Rien n'est envoye par les messages OSC de TouchOSC : pas de boucle avec les retours.
---   k   b bouton, f fader, l texte, g groupe visible selon une valeur
+--   k   b bouton, f fader, x pad XY (p : adresse de x, q : de y, toujours vers le haut), l texte, g groupe visible selon une valeur
 --   a   adresse envoyee, v valeur (plus=t : v + numero de la piste) ; pas=1/-1 : /pas, repete tant que le doigt reste ; do : action de la tablette
---   d   valeur de repos, posee par deux touches rapides ; def : texte quand le plugin n'en donne pas ; court=1 : sans parentheses
+--   rel valeur envoyee quand le doigt s'en va (fill tenu) ; tenir=1 : agit seulement apres 0,7 s ; res=1 : pad a ressort
+--   d   valeur de repos, posee par deux touches rapides (macro : celle de la macro montree) ; apres=1 : le texte apres « | » ; def : texte quand le plugin n'en donne pas ; court=1 : sans parentheses
 --   p   adresse lue ; i : numero de l'argument ; lit : adresse qui allume, eq / bit / ne : comment ; c : couleur allumee
 -- Entre accolades, ce qui est choisi : {ds} {dm} {orb} {bio} la place, {t} la piste du kit, {o} la courbe, {s1}..{s16}
--- la piste de chaque case de la page Kit.
-local PAGES = { "cosmo", "cosmo", "cosmo,{ds}", "cosmo,{dm}", "cosmo,{orb}", "cosmo,{bio}", "cosmo,ore1,ore2,ore3,ore4,ore5,ore6" }
-local NOMBRE = { ds = 2, dm = 2, orb = 12, bio = 8 }
+-- la piste de chaque case de la page Kit, {c1}..{c6} les macros que sa piste montre, {L1}..{L8} et {X1} {Y1}.. les macros
+-- et les pads de la page Live. MACROS et PADS : le tableau de Live.h, ecrit ici par generer.py.
+--@LIVE@
+local PAGES = { "cosmo", "cosmo", "cosmo,{dm},{ds}", "cosmo,{dm}", "cosmo,{orb}", "cosmo,{bio}", "cosmo,ore1,ore2,ore3,ore4,ore5,ore6" }
+local NOMBRE = { ds = 4, dm = 2, orb = 12, bio = 8 }
 local TITRES = { ds = "Drum Sequencer", dm = "Drum Machine", orb = "Orbiter", bio = "Biocycles" }
 local PHASES = { [0] = "DROP", "MONTÉE", "RESPIRATION", "IMPACT" }
 local NOTES = { [0] = "Do", "Do#", "Ré", "Mib", "Mi", "Fa", "Fa#", "Sol", "Lab", "La", "Sib", "Si" }
-local GESTES = { [0] = "Enregistrer un geste", "Attend la mesure", "Enregistre", "En boucle" }
+local PARTIES = { [0] = "Libre", "Intro", "Couplet", "Montée", "Drop", "Respiration", "Pont", "Outro" }
 
 local choix = { ds = 1, dm = 1, orb = 1, bio = 1, t = 1, o = 1 }
 local choisi = {}                             -- familles ou la personne a choisi : on ne change plus a sa place
@@ -22,14 +25,28 @@ local pager, page = nil, -1
 local salut, entendu = -10000, -10000
 local appui = nil                             -- bouton + / - tenu
 local enLigne = nil
+local aRelier = false                         -- une adresse a change de sens : relier au prochain tour, une seule fois
+local yBas = nil                              -- vrai : y = 0 en bas du pad. Vu au premier toucher, en comparant au doigt
 
 local function couleur(h, a)
   return Color(tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255, a or 1)
 end
 
+local function etiquette(k) -- un texte de la Drum Machine choisie
+  local e = V["/droz/dm" .. choix.dm .. "/etiquette/" .. k]
+  return e and tostring(e[1] or "") or ""
+end
+local function macroLive(n) return MACROS[(tonumber(etiquette(145 + n)) or -1) + 1] end
+local function padLive(n) return PADS[(tonumber(etiquette(153 + n)) or -1) + 1] end
+local function macroDe(id) for _, m in ipairs(MACROS) do if m[1] == id then return m end end end
+
 local function jeton(n)
   if NOMBRE[n] then return n .. choix[n] end
   if n == "t" or n == "o" then return tostring(choix[n]) end
+  local lettre, rang = n:sub(1, 1), tonumber(n:sub(2))
+  if lettre == "L" then local m = macroLive(rang); return m and "live_" .. m[1] or "?" end
+  if lettre == "X" or lettre == "Y" then local p = padLive(rang); local id = p and p[lettre == "X" and 2 or 3] or ""; return id ~= "" and "live_" .. id or "?" end
+  if lettre == "c" then return etiquette(32 + (choix.t - 1) * 6 + rang - 1):match("^(m%d+)|") or "?" end
   if n:sub(1, 1) == "s" then
     local e = V["/droz/dm" .. choix.dm .. "/etiquette/" .. (129 + tonumber(n:sub(2)))]
     local piste = e and tonumber(e[1])
@@ -43,6 +60,13 @@ local function jeton(n)
   return "?"
 end
 local function resoudre(a) return (a:gsub("{(%w+)}", jeton)) end
+local function envoyer(a, ...) if not a:find("?", 1, true) then sendOSC(a, ...) end end -- « ? » : rien a cette place
+
+local function repos(e, a) -- la valeur de repos d'un curseur ou d'un axe
+  if e.t.d ~= "macro" then return tonumber(e.t.d) end
+  local m = macroDe((a or ""):match("/live_(%w+)$"))
+  return m and m[3] and 0.5 or 0
+end
 
 local function nombre(p, i)
   local a = V[p]
@@ -74,6 +98,10 @@ end
 local FN = {}
 function FN.drop(e)
   local ph, arme = nombre("/cosmo/etat/drop"), nombre("/droz/live/drop/arme")
+  if e.t.m then -- celui de la Drum Machine
+    if PLACE_DS == 0 then ecrire(e, "séquenceur\néteint"); teindre(e, "1B1D21", "6F757E"); return end
+    ecrire(e, "DROP"); teindre(e, "5A2412", "FFFFFF"); return
+  end
   ecrire(e, ph == 0 and arme > 0 and "ARMÉ" or PHASES[ph] or "DROP")
   teindre(e, (ph > 0 or arme > 0) and "FF5C1F" or "5A2412", "FFFFFF")
 end
@@ -112,10 +140,48 @@ function FN.galaxie(e)
   local a = V["/droz/live/galaxie"]
   ecrire(e, a and tostring(a[3] or "") or "")
 end
-function FN.geste(e)
-  local g = nombre("/cosmo/etat/geste")
-  ecrire(e, GESTES[g] or "")
-  teindre(e, g > 0 and "FF5C1F" or "2A2E34", "FFFFFF")
+-- Le bandeau
+function FN.rec(e)
+  local oui = nombre("/droz/live/looper") > 0
+  ecrire(e, oui and "● REC" or "REC"); teindre(e, oui and "E0443E" or "4A1F20", "FFFFFF")
+end
+function FN.longueur(e) local n = nombre("/droz/live/looper", 2); ecrire(e, n > 0 and n .. (n > 1 and " mesures" or " mesure") or "") end
+function FN.prise(e) -- une boucle : toucher la coupe ou la rend
+  local a = V["/droz/live/prise/" .. e.t.n]
+  local etat = a and a[3] or 0
+  local mot = etat == 1 and "attend" or etat == 2 and "enregistre" or etat == 4 and "coupée" or nil
+  local nom = a and tostring(a[2]):gsub("^Piste (%d+) : ", "P%1 "):gsub("^Live : ", "") or ""
+  ecrire(e, etat == 0 and "" or (nom .. "\n" .. (mot or a[1])))
+  if etat == 2 then teindre(e, "E0443E", "FFFFFF") elseif etat == 1 then teindre(e, "FFFFFF", "0E0F11")
+  elseif etat == 3 then teindre(e, "35B59B", "0E0F11") elseif etat == 4 then teindre(e, "2A2E34", "8A9099") else teindre(e, "15171A", "565C65") end
+end
+function FN.nom_partie(e)
+  local c, a = nombre("/cosmo/etat/partie"), V["/droz/live/partie/armee"] and nombre("/droz/live/partie/armee") or -1
+  if a >= 0 and a ~= c then ecrire(e, PARTIES[a] or ""); teindre(e, "FFFFFF", "0E0F11")
+  else ecrire(e, PARTIES[c] or ""); teindre(e, "38C6D9", "0E0F11") end
+end
+-- La page Live de la Drum Machine
+function FN.macro(e) local m = macroLive(tonumber(e.t.n)); ecrire(e, m and m[2] or "") end
+function FN.pad(e) -- ax : 1 son nom, 2 l'axe vers la droite, 3 l'axe vers le haut
+  local p, q = padLive(tonumber(e.t.n)), tonumber(e.t.ax)
+  if p == nil then ecrire(e, "") elseif q == 1 then ecrire(e, p[1])
+  else
+    local m = macroDe(p[q])
+    ecrire(e, m == nil and "" or q == 2 and m[2] .. " →" or "↑ " .. m[2])
+  end
+end
+function FN.choix_live(e) -- n : 1 ressort, 2 ce que rappelle une memoire, 3 ce que tire Varier
+  local k, v = 0, nil
+  for x in etiquette(158):gmatch("%d+") do k = k + 1; if k == tonumber(e.t.n) then v = x end end
+  if v == e.t.v then teindre(e, "FF5C1F", "FFFFFF") else teindre(e, "2A2E34", "D5D8DC") end
+end
+function FN.coupe(e) -- une piste de la page Live
+  local s = "s" .. e.t.n
+  local nom = etiquette(tonumber(jeton(s)) - 1)
+  ecrire(e, nom)
+  if nom == "" then teindre(e, "15171A", "565C65")
+  elseif nombre("/droz/dm" .. choix.dm .. "/p" .. jeton(s) .. "_coupe") > 0.5 then teindre(e, "E0443E", "FFFFFF")
+  else teindre(e, "17352C", "D5F0E6") end
 end
 function FN.mesure(e) ecrire(e, "Mesure " .. nombre("/droz/live/mesure")) end
 function FN.piste(e) -- nom et role d'une ligne du panneau Pistes
@@ -165,6 +231,7 @@ function FN.etat(e)
   if not enLigne then ecrire(e, "Cosmogony ne répond pas"); teindre(e, "7A1F1F", "FFFFFF"); return end
   if f then
     local a = V["/droz/" .. f .. choix[f] .. "/nom"]
+    if f == "dm" and page == 2 and a and a[3] == 1 and PLACE_DS == 0 then ecrire(e, "Séquenceur éteint"); teindre(e, "5A4312", "FFFFFF"); return end
     if not a or a[3] ~= 1 then ecrire(e, "Pas de " .. TITRES[f] .. " ouvert ici"); teindre(e, "5A4312", "FFFFFF"); return end
   end
   ecrire(e, "Connecté"); teindre(e, "17352C", "9FE3CF")
@@ -178,10 +245,17 @@ local function rafraichir(e)
     local v = e.p and nombre(e.p, tonumber(t.i or 1)) or 0
     if v < 0 then v = 0 elseif v > 1 then v = 1 end
     if e.pose ~= v then e.pose = v; e.c.values.x = v end
+  elseif t.k == "x" then
+    if e.touche then return end
+    local x, y = nombre(e.p), nombre(e.q)
+    if yBas == false then y = 1 - y end
+    if e.pose ~= x then e.pose = x; e.c.values.x = x end
+    if e.poseY ~= y then e.poseY = y; e.c.values.y = y end
   elseif t.k == "l" then
     if e.p then
       local a = V[e.p]
       local s = a and tostring(a[tonumber(t.i or 1)] or "") or ""
+      if t.apres then s = s:match("|(.*)$") or s end
       if t.court then s = s:gsub("%s*%(.-%)", "") end -- place etroite : sans la precision entre parentheses
       ecrire(e, s ~= "" and s or t.def or "")
     end
@@ -199,13 +273,17 @@ end
 -- Adresses que lit chaque texte calcule
 local LIT = {
   drop = { "/cosmo/etat/drop", "/droz/live/drop/arme" }, partie = { "/cosmo/etat/partie", "/droz/live/partie/armee" },
-  grille = { "/droz/live/grilles" }, galaxie = { "/droz/live/galaxie" }, geste = { "/cosmo/etat/geste" }, mesure = { "/droz/live/mesure" },
+  rec = { "/droz/live/looper" }, longueur = { "/droz/live/looper" }, nom_partie = { "/cosmo/etat/partie", "/droz/live/partie/armee" },
+  choix_live = { "/droz/{dm}/etiquette/158" },
+  grille = { "/droz/live/grilles" }, galaxie = { "/droz/live/galaxie" }, mesure = { "/droz/live/mesure" },
 }
 local function lectures(e)
   local t = e.t
   if t.fn == "scene" then
     if t.m then return { t.m .. "memoires", t.m .. "memoire/" .. t.n } end
     return { "/cosmo/etat/pleins", "/cosmo/etat/snapshot", "/cosmo/etat/arme", "/droz/live/scene/" .. t.n }
+  elseif t.fn == "prise" then return { "/droz/live/prise/" .. t.n }
+  elseif t.fn == "coupe" then return { "/droz/{dm}/etiquette/{e" .. t.n .. "}", "/droz/{dm}/p{s" .. t.n .. "}_coupe" }
   elseif t.fn == "piste" then return { "/droz/piste/" .. t.n }
   elseif t.fn == "place" then return { "/droz/" .. t.f .. t.n .. "/nom" }
   elseif t.fn == "kit" then return { "/droz/{dm}/etiquette/{e" .. t.n .. "}" }
@@ -216,8 +294,13 @@ local function lectures(e)
   return LIT[t.fn] or {}
 end
 
+PLACE_DS = nil -- la place du sequenceur de la Drum Machine choisie : 0 = eteint, nil = pas encore dit
 local function relier() -- a chaque choix : les controles lisent les adresses du nouveau choix
+  aRelier = false
   parAdresse = {}
+  local seq = V["/droz/dm" .. choix.dm .. "/seq"]
+  PLACE_DS = seq and seq[1] or nil
+  if PLACE_DS and PLACE_DS > 0 then choix.ds = PLACE_DS end
   local function lire(e, a)
     local l = parAdresse[a]
     if not l then l = {}; parAdresse[a] = l end
@@ -226,7 +309,9 @@ local function relier() -- a chaque choix : les controles lisent les adresses du
   for _, e in ipairs(tous) do
     e.p = e.t.p and resoudre(e.t.p) or nil
     e.lit = e.t.lit and resoudre(e.t.lit) or nil
+    e.q = e.t.q and e.t.k == "x" and resoudre(e.t.q) or nil
     if e.p then lire(e, e.p) end
+    if e.q then lire(e, e.q) end
     if e.lit and e.lit ~= e.p then lire(e, e.lit) end
     for _, a in ipairs(lectures(e)) do lire(e, resoudre(a)) end
     rafraichir(e)
@@ -257,10 +342,13 @@ local function agir(e)
   elseif quoi == "galaxie" then
     local g, nb = nombre("/droz/live/galaxie"), nombre("/droz/live/galaxie", 2)
     if nb > 0 then sendOSC("/droz/cosmo/cmd/note", 200 + (g - 1 + tonumber(t.n)) % nb) end
+  elseif quoi == "partie" then
+    local a = V["/droz/live/partie/armee"] and nombre("/droz/live/partie/armee") or -1
+    sendOSC("/cosmo/partie", ((a >= 0 and a or nombre("/cosmo/etat/partie")) + tonumber(t.n)) % 8)
   elseif quoi == "bascule" then -- voyant 0 / 1 lu ici : on envoie l'inverse
     sendOSC(resoudre(t.a), nombre(resoudre(t.lit), tonumber(t.i or 1)) > 0.5 and 0 or 1)
-  elseif t.pas then sendOSC(resoudre(t.a) .. "/pas", tonumber(t.pas))
-  elseif t.a then sendOSC(resoudre(t.a), tonumber(t.v or 1) + (t.plus and tonumber(jeton(t.plus)) - 1 or 0)) end
+  elseif t.pas then envoyer(resoudre(t.a) .. "/pas", tonumber(t.pas))
+  elseif t.a then envoyer(resoudre(t.a), tonumber(t.v or 1) + (t.plus and tonumber(jeton(t.plus)) - 1 or 0)) end
 end
 
 function init()
@@ -288,7 +376,31 @@ function update()
     enLigne = la
     for _, e in ipairs(tous) do if e.t.fn == "etat" then rafraichir(e) end end
   end
-  if appui and t > appui.quand then appui.quand = t + 110; agir(appui.e) end
+  if appui and t > appui.quand then
+    agir(appui.e)
+    if appui.e.t.tenir then appui = nil else appui.quand = t + 110 end
+  end
+  if aRelier then
+    local avant = choix.ds
+    relier()
+    if choix.ds ~= avant then saluer(t) end
+  end
+end
+
+--- Un pad : le doigt, et ou est le haut. L'appli peut compter y depuis le haut ou le bas : le doigt tranche, une fois.
+local function sensY(c)
+  if yBas ~= nil then return end
+  local d = c.pointers and c.pointers[1]
+  local h = c.frame and c.frame.h or 0
+  if not d or h <= 0 then return end
+  local doigt, y = d.y / h, c.values.y
+  if doigt < 0.35 and doigt >= 0 or doigt > 0.65 and doigt <= 1 then
+    if math.abs(y - (1 - doigt)) < 0.15 then yBas = true elseif math.abs(y - doigt) < 0.15 then yBas = false; aRelier = true end
+  end
+end
+local function envoyerPad(e, x, y)
+  if e.dernier ~= x then e.dernier = x; envoyer(e.p, x) end
+  if e.dernierY ~= y then e.dernierY = y; envoyer(e.q, y) end
 end
 
 local function doubleTouche(e)
@@ -304,10 +416,28 @@ function onReceiveNotify(quoi, nom)
   local x = e.c.values
   if e.t.k == "b" then
     if quoi ~= "touch" then return end
-    if x.touch then
+    if e.t.rel then sendOSC(resoudre(e.t.a), tonumber(x.touch and e.t.v or e.t.rel))
+    elseif x.touch then
+      if e.t.tenir then appui = { e = e, quand = getMillis() + 700 }; return end
       agir(e)
       if e.t.pas then appui = { e = e, quand = getMillis() + 450 } end
     elseif appui and appui.e == e then appui = nil end
+  elseif e.t.k == "x" then
+    if quoi == "touch" then
+      e.touche, e.pose, e.poseY = x.touch, nil, nil
+      if x.touch then e.centre = doubleTouche(e)
+      elseif e.centre or (e.t.res and etiquette(158):sub(1, 1) == "1") then -- deux touches rapides, ou le ressort : au repos
+        e.centre = false
+        envoyerPad(e, repos(e, e.p), repos(e, e.q))
+        e.dernier, e.dernierY = nil, nil
+        return
+      end
+    end
+    if e.touche and not e.centre then
+      sensY(e.c)
+      envoyerPad(e, x.x, yBas == false and 1 - x.y or x.y)
+    end
+    if not e.touche then e.dernier, e.dernierY = nil, nil end
   elseif e.t.k == "f" then
     if quoi == "touch" then
       e.touche = x.touch
@@ -316,13 +446,13 @@ function onReceiveNotify(quoi, nom)
         e.centre = doubleTouche(e)
       elseif e.centre then -- deux touches rapides : la valeur de repos, posee quand le doigt s'en va
         e.centre, e.dernier = false, nil
-        x.x = tonumber(e.t.d)
-        sendOSC(e.p, x.x)
+        x.x = repos(e, e.p)
+        envoyer(e.p, x.x)
         return
       end
     end
     if (e.touche or quoi == "touch") and not e.centre then
-      if e.dernier ~= x.x and e.p then e.dernier = x.x; sendOSC(e.t.a and resoudre(e.t.a) or e.p, x.x) end
+      if e.dernier ~= x.x and e.p then e.dernier = x.x; envoyer(e.t.a and resoudre(e.t.a) or e.p, x.x) end
     end
     if not e.touche then e.dernier = nil end
   end
@@ -336,9 +466,12 @@ function onReceiveOSC(message, connections)
   for i, a in ipairs(message[2] or {}) do args[i] = a.value end
   local avant = V[adresse]
   V[adresse] = args
-  -- la case d'une piste du kit a change : ses reglages sont a une autre adresse
-  local place, n = adresse:match("^/droz/(dm%d)/etiquette/(%d+)$")
-  if place == "dm" .. choix.dm and tonumber(n) >= 130 and tonumber(n) <= 145 and (not avant or avant[1] ~= args[1]) then relier(); return true end
+  -- une place montre autre chose (case du kit, macro, pad, sequenceur) : ses reglages sont a une autre adresse
+  if not avant or avant[1] ~= args[1] then
+    local place, n = adresse:match("^/droz/(dm%d)/etiquette/(%d+)$")
+    n = tonumber(n)
+    if place == "dm" .. choix.dm and (n >= 130 and n <= 157 or n >= 26 + choix.t * 6 and n < 32 + choix.t * 6) or adresse == "/droz/dm" .. choix.dm .. "/seq" then aRelier = true end
+  end
   -- rien de choisi encore, place vide, une autre est ouverte : on y va
   local f, k = adresse:match("^/droz/(%a+)(%d+)/nom$")
   if f and NOMBRE[f] and args[3] == 1 then

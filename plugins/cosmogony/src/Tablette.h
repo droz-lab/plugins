@@ -2,7 +2,7 @@
 // Cosmogony. Les plugins publient leurs parametres dans droz/telecommande.h ; ici, on les traduit en adresses nommees et
 // on renvoie les valeurs. Tout se passe sur le fil du Recepteur, jamais sur le fil audio.
 //
-// Une place stable par plugin ouvert : ds1, dm1, orb1..12, bio1..8, ore1..6 (et cosmo). La place d'un plugin est gardee
+// Une place stable par plugin ouvert : ds1..4, dm1..2, orb1..12, bio1..8, ore1..6 (et cosmo). La place d'un plugin est gardee
 // dans le projet : l'Orbiter de la basse reste orb2 d'une ouverture a l'autre, quel que soit l'ordre de chargement.
 // Limite : deux pistes dupliquees dans l'hote ont la meme identite ; elles peuvent echanger leurs places a la reouverture.
 //
@@ -11,11 +11,16 @@
 //   /droz/<place>/<id> f   regle un parametre (0-1) ; <id>/pas f (+1, -1), <id>/bascule, <id>/choix i (a partir de 0)
 //   /droz/<place>/cmd/<nom> [i]   une commande de la carte commune (droz/gestes.h) ; cmd/note i pour les notes propres
 //   /droz/piste/N/coupe|solo|fige|regenerer   ligne N du panneau Pistes
+//   /droz/looper/rec [i], /longueur i (+1, -1), /annuler (la derniere prise), /vider, /prise/N/muet, /prise/N/effacer
 // Elle recoit :
 //   /droz/<place>/<id> f s        valeur et texte affiche
 //   /droz/<place>/nom s s i       nom, role (Orbiter), 1 = ouvert
 //   /droz/<place>/memoires i i    cases pleines (un bit par case), case active (1-16, 0 = aucune) ; /memoire/N s : nom
 //   /droz/<place>/etiquette/N s   textes du plugin (droz/telecommande.h)
+//   /droz/dmN/seq i               le sequenceur de cette Drum Machine est a la place ds<i> (0 = eteint)
+//   /droz/live/looper i i i       Rec, longueur des prochaines prises (mesures), nombre de prises
+//   /droz/live/prise/N s s i      N de 1 a 6 : plugin, reglage, etat (0 vide, 1 attend, 2 enregistre, 3 boucle, 4 coupee)
+//   /droz/live/prise/N/avance f   ou en est la prise (0-1)
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -40,8 +45,8 @@ class Tablette
 public:
     enum Famille { ds = 0, dm, orb, bio, ore, nbFamilles };
     static constexpr const char* prefixes[nbFamilles] = { "ds", "dm", "orb", "bio", "ore" };
-    static constexpr int placesParFamille[nbFamilles] = { 2, 2, 12, 8, 6 };
-    static constexpr int nbPlaces = 30, maxTablettes = 4, maxVues = 8;
+    static constexpr int placesParFamille[nbFamilles] = { 4, 2, 12, 8, 6 };
+    static constexpr int nbPlaces = 32, maxTablettes = 4, maxVues = 8;
     static constexpr int parTour = 80;       // messages de valeurs par tablette et par tour (30 tours par seconde)
 
     /** Un message de retour, envoye seulement s'il a change (et de temps en temps, le reseau peut en perdre). */
@@ -51,6 +56,8 @@ public:
     std::function<void (int, float)> reglerCosmo;                        // indice dans parametresCosmo, valeur 0-1
     std::function<void (int)> commanderCosmo;                            // note de la carte commune
     std::function<void (int, const juce::String&, bool, bool)> piloter;  // ligne, action, oui, bascule
+    std::function<void (const juce::String&, float, bool)> looper;       // ce qui suit /droz/looper/, valeur, sans valeur
+    std::function<void (uint64_t, int)> pasDePrise;                      // un menu ou un preset (Mappeur, numero ; 0, -1 = tous) : pas un mouvement a boucler
     std::function<void (const Emettre&)> remplirLive;                    // l'etat du live, pour toutes les pages
 
     static bool pourNous (const char* adresse) noexcept { return std::strncmp (adresse, "/droz/", 6) == 0; }
@@ -99,11 +106,19 @@ public:
                 piloter (ligne, action, v > 0.5f, types.isEmpty());
             return;
         }
+        if (place == "looper")
+        {
+            if (looper)
+                looper (reste, v, types.isEmpty());
+            return;
+        }
         if (reste.startsWith ("cmd/"))
         {
             const int note = noteDe (reste.substring (4), juce::roundToInt (juce::jlimit (-10000.0f, 10000.0f, v)));
             if (note < 0)
                 return;
+            if (pasDePrise)
+                pasDePrise (0, -1);
             if (place == "cosmo") { if (commanderCosmo) commanderCosmo (note); }
             else if (auto* c = caseDe (indicePlace (place), ms)) bt::Zone::commander (*c, note);
             return;
@@ -209,6 +224,7 @@ public:
 
 private:
     static constexpr int placeCosmo = nbPlaces;
+    static constexpr size_t etiquetteSequenceur = 129;
 
     struct Tenue { uint64_t identite = 0, instance = 0; int laCase = -1; }; // instance 0 = personne en ce moment
     struct Envoyes { uint64_t instance = 0; std::vector<uint32_t> seq; int rafraichi = 0; };
@@ -407,6 +423,8 @@ private:
             return;
         neuve = juce::jlimit (0.0f, 1.0f, neuve);
         attentes[cle] = { neuve, ms };
+        if (c != nullptr && pasDePrise && (geste == "pas" || geste == "choix"))
+            pasDePrise (c->identite.load (std::memory_order_acquire), i);
         if (p == placeCosmo) { if (reglerCosmo) reglerCosmo (i, neuve); }
         else bt::Zone::demander (*c, i, neuve);
     }
@@ -453,6 +471,19 @@ private:
             droz::osc::Message m (("/droz/" + nomPlace (p) + "/nom").toRawUTF8());
             m.s (nom).s (role.toRawUTF8()).i (c != nullptr ? 1 : 0);
             emettre (m);
+            if (familleDePlace (p) != dm)
+                continue;
+            // la Drum Machine et son sequenceur sont deux plugins pour Boson : etiquette 129 = la presence du sien
+            char t[bt::tailleTexte] {};
+            int sien = 0;
+            if (c != nullptr && c->etiquettes[etiquetteSequenceur].seq.load (std::memory_order_acquire) != 0 && bt::Zone::lire (c->etiquettes[etiquetteSequenceur], t, seq))
+                if (const auto cle = (uint64_t) juce::String (t).getHexValue64(); cle != 0)
+                    for (int q = 0; q < placesParFamille[ds]; ++q)
+                        if (auto* d = caseDe (q, ms); d != nullptr && d->presence.load (std::memory_order_acquire) == cle)
+                            sien = q + 1;
+            droz::osc::Message l (("/droz/" + nomPlace (p) + "/seq").toRawUTF8());
+            l.i (sien);
+            emettre (l);
         }
     }
 
