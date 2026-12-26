@@ -7,6 +7,9 @@ Responsable : yoy
 Generateur de fills de batterie a partir d'un pool de samples : une note MIDI declenche un fill cale au tempo,
 avec chaine master. Detail : `FICHE.md`. Mode d'emploi et choix : `README.md`.
 
+Attention : l'EQ, l'OTT et la reverb sont compiles depuis `plugins/CCB/ccb-rack/shared`. Les modifier pour Patafill change
+aussi le son de CCB Rack : suivre d'abord la regle en tete de `plugins/CCB/ccb-rack/NOTES.md` (accord de yoy avant de pousser).
+
 ## Etat
 
 - v0.1.0 (2026-12-08) : premiere version complete.

@@ -11,3 +11,5 @@ Contexte de travail, relu par l'assistant a chaque session. Depot public : rien 
 - Sons : fait ses propres boucles de batterie (fills rock, fills serres), en a les droits.
 - Niveau en code : a completer (README ecrits pas a pas, sans jargon).
 - Facon d'ecouter (casque, enceintes), ou recevoir captures et rendus : a completer.
+- Utilise CCB Rack dans beaucoup de ses projets : tout changement de son se voit avec lui avant de pousser
+  (regle en tete de `plugins/CCB/ccb-rack/NOTES.md`).
