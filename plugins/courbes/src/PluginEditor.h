@@ -486,6 +486,7 @@ private:
     juce::Label nomCosmogony;
     juce::ComboBox suitCosmogony; // Cosmogony : quelle energie ouvre les courbes
     juce::ToggleButton suitOrbiterB; // 0.14 : suivre l'Orbiter de la meme piste
+    juce::ToggleButton partageB;     // 0.17 : memes courbes que l'Orbiter de la meme piste
     void menuCourbe (int t);
     Reglette ecoDensite;
     juce::Label nomPas;

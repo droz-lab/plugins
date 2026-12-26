@@ -1647,6 +1647,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                 "à l'impact. Orbiter cache alors ses propres courbes. Gardé dans le projet."));
     suitOrbiterB.onClick = [this] { processor.suitOrbiter = suitOrbiterB.getToggleState(); };
     addAndMakeVisible (suitOrbiterB);
+    // 0.17 : les memes courbes que l'Orbiter de la piste (le second ouvert reprend celles du premier)
+    partageB.setButtonText (T ("Courbes d'Orbiter"));
+    partageB.setToggleState (processor.partageCourbes.load(), juce::dontSendNotification);
+    partageB.setTooltip (T ("Allumé par défaut. Avec un Orbiter sur la même piste : les deux ont les mêmes courbes. Le second ouvert reprend "
+                            "celles du premier, puis une courbe changée d'un côté passe de l'autre. Biocycles envoie leurs CC, Orbiter se tait. "
+                            "Indépendant de Suivre Orbiter. Gardé dans le projet."));
+    partageB.onClick = [this] { processor.partageCourbes = partageB.getToggleState(); };
+    addAndMakeVisible (partageB);
 
     // v1.0 : engrenage et tuto.
     boutonReglages.setTooltip (T ("Réglages de Biocycles sur ce poste : affichage, dossiers, export, sortie MIDI."));
@@ -3602,7 +3610,7 @@ void PluginEditor::resized()
                                               &maximum.nom, &maximum.slider, &tilt.nom, &tilt.slider, &lissage.nom, &lissage.slider };
         for (auto* c : forme)
             c->setVisible (tForme);
-        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony, &suitOrbiterB })
+        for (auto* c : std::initializer_list<juce::Component*> { &fondSortie, &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony, &suitOrbiterB, &partageB })
             c->setVisible (tSortie);
         for (auto* c : std::initializer_list<juce::Component*> { &evolution, &nouvelleSuite, &suitePrecedente, &vueJouee, &vueProchaine,
                                                                  &revenirSeed, &garderSeed, &menuSeeds, &lie, &coherence.slider, &coherence.nom,
@@ -3799,8 +3807,10 @@ void PluginEditor::resized()
             suitCosmogony.setBounds (l2.removeFromLeft (200));
             l2.removeFromLeft (12);
             suitOrbiterB.setBounds (l2.removeFromLeft (150));
+            l2.removeFromLeft (8);
+            partageB.setBounds (l2.removeFromLeft (170));
         }
-        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony, &suitOrbiterB })
+        for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony, &suitOrbiterB, &partageB })
             c->toFront (false);
         retirerMapping.setEnabled (processor.getCible (onglet).valide());
         nomDepart.setBounds (ligne.removeFromLeft (50));

@@ -2325,7 +2325,7 @@ void PluginProcessor::chercherOrbiter()
     const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
     char nom[bo::tailleNomPiste] {};
     bo::CaseLien* c = nullptr;
-    if (suitOrbiter.load() && nomPiste.zone.lire (instanceBoson, nom))
+    if ((suitOrbiter.load() || partageCourbes.load()) && nomPiste.zone.lire (instanceBoson, nom))
         c = liens.meneurDeLaPiste (nomPiste.zone, bo::Source::orbiter, nom, ms);
     if (auto* ancien = lienOrbiter.load(); ancien != nullptr && ancien != c
         && ancien->suiveur.load() == (instanceBoson & 0xffffffffffffull))
@@ -2338,13 +2338,107 @@ void PluginProcessor::chercherOrbiter()
     if ((c != nullptr) != orbiterLie.load() || (c != nullptr && c != lienOrbiter.load()))
         journalLien (c != nullptr ? "lie a l'Orbiter " + juce::String::toHexString ((juce::int64) c->meneur.load()) + " (piste " + juce::String::fromUTF8 (nom) + ")"
                                   : juce::String ("delie"));
-    lienOrbiter.store (c);
-    orbiterLie.store (c != nullptr);
+    lienOrbiter.store (c); // le fil audio ne le suit que si Suivre Orbiter est allume
+    orbiterLie.store (c != nullptr && suitOrbiter.load());
+    orbiterPartage.store (c != nullptr && partageCourbes.load());
+}
+
+//==============================================================================
+// 0.17 : les courbes partagees avec l'Orbiter de la piste (droz/courbes_partagees.h). Fil de l'interface.
+void PluginProcessor::synchroniserCourbes()
+{
+    namespace bo = droz::boson;
+    const uint64_t ms = (uint64_t) juce::Time::getMillisecondCounter() + 1;
+    if (synchroCourbes == nullptr)
+        synchroCourbes = std::make_unique<bo::SynchroCourbes> (bo::SynchroCourbes::Cote::biocycles, instanceBoson, ouvertureMs);
+    auto* c = orbiterPartage.load() ? lienOrbiter.load() : nullptr;
+    const uint64_t meneur = c != nullptr ? c->meneur.load() : 0;
+    if (meneur != meneurCourbes)
+        synchroCourbes->oublier(); // un autre Orbiter (ou plus aucun) : la regle du premier ouvert repart
+    meneurCourbes = meneur;
+    if (meneur == 0)
+        return;
+    auto* e = zoneCourbes.ensemble (meneur, false, ms); // l'Orbiter ouvre l'ensemble de sa piste
+    if (e == nullptr)
+        return;
+    const auto valeur = [this] (int t, const char* base) { return apvts.getRawParameterValue (id (t, base))->load(); };
+    const auto regler = [this] (int t, const char* base, float v) {
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id (t, base))))
+        {
+            const float n = p->convertTo0to1 (p->getNormalisableRange().snapToLegalValue (v));
+            if (std::abs (p->getValue() - n) > 1.0e-6f)
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (n);
+                p->endChangeGesture();
+            }
+        }
+    };
+    const auto noiresDe = [this] (int index) {
+        const auto& d = longueurs()[(size_t) juce::jlimit (0, (int) longueurs().size() - 1, index)];
+        return d.noires > 0.0 ? d.noires : d.mesures * 4.0;
+    };
+    const auto remplir = [&] (bo::JeuCourbes& j) {
+        const int nb = juce::jlimit (1, bo::courbesPartagees, nbCourbes.load());
+        j = {};
+        j.nb = nb;
+        for (int t = 0; t < nb; ++t)
+        {
+            auto& o = j.c[(size_t) t];
+            o.cc = juce::jlimit (0, 127, (int) valeur (t, "cc"));
+            o.famille = getFamille (t);
+            o.membre = getMembre (t);
+            o.longueurNoires = (float) noiresDe ((int) valeur (t, "longueur"));
+            o.bas = juce::jlimit (0.0f, 1.0f, valeur (t, "min") / 100.0f);
+            o.haut = juce::jlimit (0.0f, 1.0f, valeur (t, "max") / 100.0f);
+            o.muette = valeur (t, "mute") > 0.5f ? 1 : 0;
+            bo::ecrirePoints (getCourbe (t), o);
+        }
+    };
+    const auto appliquer = [&] (const bo::JeuCourbes& j) {
+        const int nb = juce::jlimit (1, bo::courbesPartagees, (int) j.nb);
+        while (nbCourbes.load() < nb && ajouterCourbe() >= 0) {}
+        while (nbCourbes.load() > nb)
+            retirerCourbe (nbCourbes.load() - 1);
+        for (int t = 0; t < nb; ++t)
+        {
+            const auto& o = j.c[(size_t) t];
+            courbes::Courbe k;
+            bo::lirePoints (o, k);
+            const bool change = (int) valeur (t, "cc") != (int) o.cc || ! k.memeForme (getCourbe (t));
+            regler (t, "cc", (float) juce::jlimit (0, 127, (int) o.cc));
+            int meilleure = 0;
+            double ecart = 1.0e9;
+            for (int i = 0; i < (int) longueurs().size(); ++i)
+                if (! longueurs()[(size_t) i].ternaire)
+                    if (const double e2 = std::abs (std::log2 (noiresDe (i) / std::max (0.125, (double) o.longueurNoires))); e2 < ecart)
+                    {
+                        ecart = e2;
+                        meilleure = i;
+                    }
+            regler (t, "longueur", (float) meilleure);
+            regler (t, "min", 100.0f * juce::jlimit (0.0f, 1.0f, o.bas));
+            regler (t, "max", 100.0f * juce::jlimit (0.0f, 1.0f, o.haut));
+            regler (t, "mute", o.muette != 0 ? 1.0f : 0.0f);
+            if (change)
+                regler (t, "sortie_cc", 1.0f); // une courbe d'Orbiter est une courbe CC : elle doit sortir
+            if (k.taille() > 0)
+            {
+                const int f = juce::jlimit (0, courbes::nombreFamilles - 1, (int) o.famille);
+                const auto r = o.membre >= 0 ? courbes::membre (f, (int) o.membre) : getReglage (t);
+                setCourbe (t, k, f, (int) o.membre, r);
+                setSeed (t, { k, f, r, {} });
+            }
+        }
+        courbesReprises.fetch_add (1);
+    };
+    synchroCourbes->pas (*e, ms, remplir, appliquer);
 }
 
 void PluginProcessor::timerCallback()
 {
     chercherOrbiter();
+    synchroniserCourbes();
     if (const int p = programmeDemande.exchange (-1); p >= 0)
         chargerProgramme (p);
 
@@ -2604,6 +2698,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
     state.setProperty ("sorties_auto", sortiesAutomatisables.load(), nullptr);
     state.setProperty ("suit_cosmogony", suitEnergie.load(), nullptr);
     state.setProperty ("suit_orbiter_2", suitOrbiter.load(), nullptr);
+    state.setProperty ("partage_courbes", partageCourbes.load(), nullptr);
     state.setProperty ("tiroirs", tiroirs.load(), nullptr);
     {
         juce::String solos;
@@ -2629,6 +2724,7 @@ juce::ValueTree PluginProcessor::ecrireEtat (bool ensemble)
         state.removeProperty ("suit_cosmogony", nullptr);
         state.removeProperty ("suit_orbiter", nullptr);
         state.removeProperty ("suit_orbiter_2", nullptr);
+        state.removeProperty ("partage_courbes", nullptr);
         state.removeProperty ("tiroirs", nullptr);
         for (int i = state.getNumChildren(); --i >= 0;)
             if (state.getChild (i).getProperty ("id").toString().startsWith ("sortie_"))
@@ -2829,6 +2925,7 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
         sortiesAutomatisables = static_cast<bool> (state.getProperty ("sorties_auto", false));
         suitEnergie = juce::jlimit (0, 9, static_cast<int> (state.getProperty ("suit_cosmogony", 0)));
         suitOrbiter = static_cast<bool> (state.getProperty ("suit_orbiter_2", false)); // 0.14.2 : l'ancienne cle (allumee) est ignoree
+        partageCourbes = static_cast<bool> (state.getProperty ("partage_courbes", true));
         // 0.9.2 : la carte Sortie CC ne se rouvre pas toute seule avec le projet (elle s'ouvre par son icone).
         tiroirs = static_cast<int> (state.getProperty ("tiroirs", 0b0100)) & ~0b0010;
         panneauEvolution = static_cast<bool> (state.getProperty ("panneau_evolution", true));
