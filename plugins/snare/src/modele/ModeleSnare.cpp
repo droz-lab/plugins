@@ -7,7 +7,20 @@ namespace
 juce::String fr (const char* s) { return juce::String::fromUTF8 (s); }
 constexpr int maxAnnulations = 64;
 constexpr int etatModeleVersion = 1;
-const char* nomsExemples[] { "Exemple - Bout à bout", "Exemple - Superposé", "Exemple - Mixte" };
+// Presets d'usine, faits avec la banque de yoy. Les trois premiers servent aussi aux tests (bout a bout,
+// superpose, mixte avec la chaine FX) : ne pas changer leur nature.
+struct PresetUsine
+{
+    const char* nom;
+    const char* categorie;
+};
+const PresetUsine presetsUsine[] {
+    { "Snare - Bout à bout", "Snare" },     { "Heavy - Serum empilée", "Heavy snare" }, { "Snare - Mixte FX", "Snare" },
+    { "Snare - Hip hop", "Snare" },         { "Snare - Trap", "Snare" },                { "Heavy - Dub", "Heavy snare" },
+    { "Heavy - Big", "Heavy snare" },       { "Clap - Factory", "Clap" },               { "Clap - Snare clap", "Clap" },
+    { "Clap - Large", "Clap" },             { "Rim - Tight", "Rim" },                   { "Rim - Sec", "Rim" },
+};
+constexpr int nbPresetsUsine = (int) (sizeof (presetsUsine) / sizeof (presetsUsine[0]));
 
 double maintenant() { return juce::Time::getMillisecondCounterHiRes(); }
 
@@ -638,29 +651,56 @@ juce::File ModeleSnare::ecrireExport() const
 }
 
 //==============================================================================
+const juce::StringArray& ModeleSnare::categoriesPresets()
+{
+    static const juce::StringArray c { "Snare", "Heavy snare", "Clap", "Rim", "Mes presets" };
+    return c;
+}
+
+int ModeleSnare::nbExemples() { return nbPresetsUsine; }
+
+std::vector<InfoPreset> ModeleSnare::listePresets() const
+{
+    std::vector<InfoPreset> l;
+    for (int i = 0; i < nbPresetsUsine; ++i)
+        l.push_back ({ fr (presetsUsine[i].nom), presetsUsine[i].categorie, i, {} });
+    // fichiers : Presets/<categorie>/nom.drozsnare ; ailleurs (ou categorie inconnue) : "Mes presets"
+    auto fichiers = Bibliotheque::dossierPresets().findChildFiles (juce::File::findFiles, true, "*.drozsnare");
+    struct Tri
+    {
+        static int compareElements (const juce::File& a, const juce::File& b)
+        {
+            return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension());
+        }
+    } tri;
+    fichiers.sort (tri);
+    for (const auto& f : fichiers)
+    {
+        auto cat = f.getParentDirectory().getFileName();
+        const int c = categoriesPresets().indexOf (cat, true);
+        cat = c >= 0 ? categoriesPresets()[c] : categoriesPresets()[categoriesPresets().size() - 1];
+        l.push_back ({ f.getFileNameWithoutExtension(), cat, -1, f });
+    }
+    return l;
+}
+
 juce::StringArray ModeleSnare::nomsPresets() const
 {
     juce::StringArray noms;
-    for (auto* n : nomsExemples)
-        noms.add (fr (n));
-    for (const auto& f : Bibliotheque::dossierPresets().findChildFiles (juce::File::findFiles, false, "*.drozsnare"))
-        noms.add (f.getFileNameWithoutExtension());
-    noms.sortNatural();
-    // exemples en tete
-    for (int i = nbExemples() - 1; i >= 0; --i)
-        noms.move (noms.indexOf (fr (nomsExemples[i])), 0);
+    for (const auto& p : listePresets())
+        noms.add (p.nom);
     return noms;
 }
 
 void ModeleSnare::chargerPreset (int index)
 {
-    const auto noms = nomsPresets();
-    if (index < 0 || index >= noms.size())
+    const auto l = listePresets();
+    if (index < 0 || index >= (int) l.size())
         return;
-    for (int i = 0; i < nbExemples(); ++i)
-        if (noms[index] == fr (nomsExemples[i]))
-            return chargerExemple (i);
-    const auto f = Bibliotheque::dossierPresets().getChildFile (noms[index] + ".drozsnare");
+    const auto& info = l[(size_t) index];
+    if (info.usine >= 0)
+        return chargerExemple (info.usine);
+    const auto f = info.fichier;
     const auto xml = juce::XmlDocument::parse (f);
     const auto t = xml != nullptr ? juce::ValueTree::fromXml (*xml) : juce::ValueTree();
     const auto p = t.getChildWithName (apvts.state.getType());
@@ -679,33 +719,49 @@ void ModeleSnare::chargerPreset (int index)
     pileAnnuler.push_back (avant);
     pileRetablir.clear();
     valide = capturer();
-    preset = noms[index];
+    preset = info.nom;
     fichierPreset = f;
     modifiePreset = false;
     dire (fr ("Preset chargé : ") + preset + (err.isNotEmpty() ? " (" + err + ")" : juce::String()));
 }
 
+int ModeleSnare::indexPreset() const
+{
+    const auto l = listePresets();
+    for (size_t i = 0; i < l.size(); ++i)
+        if (l[i].nom == preset && (fichierPreset == juce::File() ? l[i].usine >= 0 : l[i].fichier == fichierPreset))
+            return (int) i;
+    return -1;
+}
+
 void ModeleSnare::presetSuivant (int sens)
 {
-    const auto noms = nomsPresets();
-    if (noms.isEmpty())
+    const int n = (int) listePresets().size();
+    if (n == 0)
         return;
-    int i = noms.indexOf (preset);
-    i = i < 0 ? 0 : ((i + sens) % noms.size() + noms.size()) % noms.size();
+    int i = indexPreset();
+    i = i < 0 ? 0 : ((i + sens) % n + n) % n;
     chargerPreset (i);
 }
 
-bool ModeleSnare::sauverPreset (const juce::String& nom)
+bool ModeleSnare::sauverPreset (const juce::String& nom, const juce::String& categorie)
 {
     const auto propre = juce::File::createLegalFileName (nom.trim());
     if (propre.isEmpty())
         return false;
+    // rangement : Presets/<categorie>/ ; sans categorie donnee, le dossier du preset en cours
+    auto dossier = Bibliotheque::dossierPresets();
+    const int c = categoriesPresets().indexOf (categorie, true);
+    if (c >= 0 && c < categoriesPresets().size() - 1)
+        dossier = dossier.getChildFile (categoriesPresets()[c]);
+    else if (categorie.isEmpty() && fichierPreset.existsAsFile())
+        dossier = fichierPreset.getParentDirectory();
     juce::ValueTree t ("DROZ_SNARE_PRESET");
     t.setProperty ("version", 1, nullptr);
     t.appendChild (apvts.copyState(), nullptr);
     t.appendChild (versArbre (true), nullptr);
-    Bibliotheque::dossierPresets().createDirectory();
-    const auto f = Bibliotheque::dossierPresets().getChildFile (propre + ".drozsnare");
+    dossier.createDirectory();
+    const auto f = dossier.getChildFile (propre + ".drozsnare");
     auto xml = t.createXml();
     if (xml == nullptr || ! xml->writeTo (f))
     {
@@ -745,69 +801,108 @@ bool ModeleSnare::supprimerPreset()
 
 void ModeleSnare::chargerExemple (int k)
 {
+    if (k < 0 || k >= nbPresetsUsine)
+        return;
     valider();
     const auto avant = capturer();
-    // reglages a leur valeur par defaut, puis l'exemple
+    // reglages a leur valeur par defaut, puis le preset
     for (auto* p : apvts.processor.getParameters())
         p->setValueNotifyingHost (p->getDefaultValue());
     EtatUi x;
     for (int i = 0; i < nbLayers; ++i)
         enveloppesParDefaut (x.l[i].env, i == idxSynth);
-    auto son = [&] (int layer, int test) {
-        auto c = Bibliotheque::chargerIntegre (test, decodeur);
+    // un son de la banque d'usine, par son nom de fichier ; dureeMs > 0 : layer raccourci a cette longueur
+    auto son = [&] (int layer, const char* fichier, float dureeMs = 0.0f) {
+        const int i = Bibliotheque::indexIntegre (fichier);
+        if (i < 0)
+            return;
+        auto c = Bibliotheque::chargerIntegre (i, decodeur);
         x.l[layer].ech = c.ech;
-        x.l[layer].source = "test:" + Bibliotheque::nomIntegre (test);
+        x.l[layer].source = Bibliotheque::cleIntegre (i);
+        x.l[layer].duree = dureeMs;
     };
-    if (k == 0) // bout a bout : rimshot / corps rond / queue large
-    {
+    auto parts = [&] (const char* a, const char* c, const char* q) {
         setParam ("prt_on", 1.0f);
-        son (0, 5);
-        son (1, 2);
-        son (2, 6);
+        son (0, a);
+        son (1, c);
+        son (2, q);
         setRole (0, Role::attaque);
         setRole (1, Role::corps);
         setRole (2, Role::queue);
-        setParam ("l3_fout", 250.0f);
-        setParam ("syn_on", 0.0f);
-    }
-    else if (k == 1) // superpose : claquante + grave filtree + bruit decale, et le sinus
+    };
+    auto prm = [&] (std::initializer_list<std::pair<const char*, float>> l) {
+        for (auto [id, v] : l)
+            setParam (id, v);
+    };
+    switch (k)
     {
-        son (0, 1);
-        son (1, 4);
-        son (2, 7);
-        setParam ("l2_vol", -6.0f);
-        setParam ("l2_filtre", -35.0f);
-        setParam ("l3_vol", -8.0f);
-        setParam ("l3_decal", 4.0f);
-        setParam ("l3_filtre", 30.0f);
-        setParam ("l3_fout", 180.0f);
-        setParam ("l1_vol", -3.0f);
-        setParam ("syn_vol", -8.0f);
-    }
-    else // mixte : trois parties + un layer Libre de bruit et le sinus, master allume
-    {
-        setParam ("prt_on", 1.0f);
-        son (0, 0);
-        son (1, 2);
-        son (2, 3);
-        son (3, 7);
-        setRole (0, Role::attaque);
-        setRole (1, Role::corps);
-        setRole (2, Role::queue);
-        setParam ("l4_vol", -10.0f);
-        setParam ("l4_filtre", 40.0f);
-        setParam ("syn_vol", -5.0f);
-        setParam ("fx_cmp_seuil", -20.0f);
-        setParam ("fx_cmp_ratio", 4.0f);
-        setParam ("fx_cmp_gain", 6.0f);
-        setParam ("fx_eq_lc", 60.0f);
-        setParam ("fx_eq_b1f", 220.0f);
-        setParam ("fx_eq_b1g", 3.0f);
-        setParam ("fx_eq_hc", 12000.0f);
-        setParam ("fx_rev_mix", 15.0f);
-        setParam ("fx_rev_duree", 0.8f);
-        setParam ("fx_clp_on", 1.0f);
-        setParam ("fx_clp_in", 3.0f);
+        case 0: // bout a bout : attaque seche, corps lourd, queue de bruit rose
+            parts ("Hard-Snare-8.wav", "Snare-Heavy-11.wav", "Pink-noise.wav");
+            x.l[2].duree = 260.0f;
+            prm ({ { "l3_fout", 200.0f }, { "l3_cout", -40.0f }, { "l3_vol", -6.0f }, { "l3_filtre", 25.0f } });
+            break;
+        case 1: // superpose : deux heavy empilees + une pointe de bruit blanc
+            son (0, "Heavy-Snare-from-Serum-8.wav");
+            son (1, "Snare-Heavy-11.wav");
+            son (2, "White-noise.wav", 220.0f);
+            prm ({ { "l2_vol", -6.0f }, { "l2_filtre", -35.0f }, { "l3_vol", -12.0f }, { "l3_filtre", 30.0f },
+                   { "l3_fout", 180.0f }, { "l3_cout", -40.0f }, { "l1_vol", -3.0f } });
+            break;
+        case 2: // mixte : trois parties + un layer Libre de bruit, chaine FX allumee
+            parts ("DnB-Snare-2.wav", "Hip-hop-snare.wav", "Trap-Snare-2.wav");
+            son (3, "White-noise.wav", 240.0f);
+            prm ({ { "l4_vol", -14.0f }, { "l4_filtre", 40.0f }, { "l4_fout", 200.0f }, { "l4_cout", -40.0f },
+                   { "fx_cmp_seuil", -20.0f }, { "fx_cmp_ratio", 4.0f }, { "fx_cmp_gain", 6.0f }, { "fx_eq_lc", 60.0f },
+                   { "fx_eq_b1f", 220.0f }, { "fx_eq_b1g", 3.0f }, { "fx_eq_hc", 12000.0f }, { "fx_rev_mix", 15.0f },
+                   { "fx_rev_duree", 0.8f }, { "fx_clp_on", 1.0f }, { "fx_clp_in", 3.0f } });
+            break;
+        case 3: // hip hop
+            son (0, "Hip-hop-snare.wav");
+            son (1, "Hip-hop-snare-1.wav");
+            prm ({ { "l2_vol", -6.0f }, { "l2_filtre", 20.0f }, { "fx_cmp_seuil", -18.0f }, { "fx_cmp_ratio", 3.0f } });
+            break;
+        case 4: // trap : snare + clap + air
+            son (0, "Trap-Snare.wav");
+            son (1, "Clap-Factory-1.wav");
+            son (2, "White-noise.wav", 160.0f);
+            prm ({ { "l2_vol", -5.0f }, { "l3_vol", -16.0f }, { "l3_filtre", 45.0f }, { "l3_fout", 140.0f }, { "l3_cout", -50.0f } });
+            break;
+        case 5: // heavy dub : longue, reverb
+            son (0, "Dub-Snare-YoY-7.wav");
+            son (1, "Heavy-Snare-from-Serum-13.wav");
+            prm ({ { "l2_vol", -9.0f }, { "l2_filtre", -30.0f }, { "fx_rev_mix", 25.0f }, { "fx_rev_duree", 1.6f },
+                   { "fx_cmp_seuil", -22.0f }, { "fx_cmp_ratio", 4.0f }, { "fx_cmp_gain", 4.0f } });
+            break;
+        case 6: // heavy big : grosse, saturee
+            son (0, "Big-snare.wav");
+            son (1, "Shatta-snare-2.wav");
+            prm ({ { "l2_vol", -6.0f }, { "fx_sat_drive", 9.0f }, { "fx_cmp_seuil", -20.0f }, { "fx_cmp_ratio", 5.0f } });
+            break;
+        case 7: // clap factory : deux claps empiles
+            son (0, "Clap-Factory.wav");
+            son (1, "Clap-Factory-3.wav");
+            prm ({ { "l2_vol", -4.0f }, { "l2_pan", 25.0f }, { "l1_pan", -10.0f } });
+            break;
+        case 8: // snare clap
+            son (0, "DnB-Snare.wav");
+            son (1, "Clap-Factory-2.wav");
+            prm ({ { "l2_vol", -3.0f } });
+            break;
+        case 9: // clap large : reverb et air
+            son (0, "Clap-Factory-4.wav");
+            son (1, "White-noise.wav", 200.0f);
+            prm ({ { "l2_vol", -18.0f }, { "l2_filtre", 40.0f }, { "l2_fout", 170.0f }, { "l2_cout", -40.0f },
+                   { "fx_rev_mix", 30.0f }, { "fx_rev_duree", 1.2f } });
+            break;
+        case 10: // rim tight : court, fin
+            son (0, "Snare-Tight-7.wav", 120.0f);
+            prm ({ { "l1_filtre", 45.0f }, { "l1_fout", 60.0f }, { "l1_cout", -50.0f } });
+            break;
+        default: // rim sec : deux attaques courtes
+            son (0, "Hip-hop-snare-1.wav", 90.0f);
+            son (1, "DnB-Snare-2.wav", 80.0f);
+            prm ({ { "l1_filtre", 35.0f }, { "l1_fout", 40.0f }, { "l2_filtre", 50.0f }, { "l2_vol", -6.0f }, { "l2_fout", 40.0f } });
+            break;
     }
     {
         const juce::ScopedLock l (verrou);
@@ -819,7 +914,7 @@ void ModeleSnare::chargerExemple (int k)
     pileRetablir.clear();
     valide = capturer();
     sale = false;
-    preset = fr (nomsExemples[k]);
+    preset = fr (presetsUsine[k].nom);
     fichierPreset = juce::File();
     modifiePreset = false;
     dire (fr ("Preset chargé : ") + preset);
@@ -831,10 +926,13 @@ void ModeleSnare::etatInitial()
     EtatUi x;
     for (int i = 0; i < nbLayers; ++i)
         enveloppesParDefaut (x.l[i].env, i == idxSynth);
-    // une snare tout de suite : un son de test dans S1, plus le sinus
-    auto c = Bibliotheque::chargerIntegre (1, decodeur);
-    x.l[0].ech = c.ech;
-    x.l[0].source = "test:" + Bibliotheque::nomIntegre (1);
+    // une snare tout de suite : un son de la banque d'usine dans S1
+    if (const int i = Bibliotheque::indexIntegre ("Hip-hop-snare.wav"); i >= 0)
+    {
+        auto c = Bibliotheque::chargerIntegre (i, decodeur);
+        x.l[0].ech = c.ech;
+        x.l[0].source = Bibliotheque::cleIntegre (i);
+    }
     {
         const juce::ScopedLock l (verrou);
         e = x;
@@ -932,7 +1030,7 @@ bool ModeleSnare::depuisArbre (const juce::ValueTree& t, juce::String& erreur)
         juce::MemoryBlock flac;
         if (c.hasProperty ("flac") && flac.fromBase64Encoding (c.getProperty ("flac").toString()))
             ch = decodeur.depuisFlac (flac, nom, chemin, static_cast<double> (c.getProperty ("sr", 0.0)));
-        if (ch.ech == nullptr && (chemin.startsWith ("test:") || chemin.startsWith ("usine:")))
+        if (ch.ech == nullptr && chemin.startsWith ("usine:"))
             for (int i = 0; i < Bibliotheque::nbIntegres(); ++i)
                 if (Bibliotheque::cleIntegre (i) == chemin)
                     ch = Bibliotheque::chargerIntegre (i, decodeur);

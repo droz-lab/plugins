@@ -18,15 +18,8 @@ target_sources(${cible} PRIVATE
   "${snare_ccb}/ui/rack/RackSpectrum.cpp")
 target_include_directories(${cible} PRIVATE "${snare_ccb}")
 
-# Sons de test fabriques par synthese (outils/sons_test.py), embarques : dossier "Sons de test" de la Bibliotheque.
-file(GLOB snare_sons CONFIGURE_DEPENDS "${dir}/sons-test/*.wav")
-list(SORT snare_sons)
-juce_add_binary_data(${cible}_sons NAMESPACE SnareSons HEADER_NAME SnareSons.h SOURCES ${snare_sons})
-set_target_properties(${cible}_sons PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
-target_link_libraries(${cible} PRIVATE ${cible}_sons)
-
-# Banque d'usine : les snares et les bruits (rose, blanc) de yoy, faits par lui, verses au depot public avec son
-# accord (15/12/2026). Embarques : dossier "Usine Droz" de la Bibliotheque, que le hasard et Parts utilisent aussi.
+# Banque d'usine : les snares, claps et bruits (rose, blanc) de yoy, faits par lui, verses au depot public avec son
+# accord (15 et 27/12/2026). Embarques : dossier "Usine Droz" de la Bibliotheque (hasard, Parts, presets d'usine).
 file(GLOB snare_usine CONFIGURE_DEPENDS "${dir}/sons-usine/*.wav")
 list(SORT snare_usine)
 juce_add_binary_data(${cible}_usine NAMESPACE SnareUsine HEADER_NAME SnareUsine.h SOURCES ${snare_usine})

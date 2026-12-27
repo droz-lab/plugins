@@ -1,6 +1,5 @@
 // Droz Snare : bibliotheque de samples. Trois sources :
-//   - "Sons de test" : 8 sons fabriques par synthese, embarques dans le plugin (outils/sons_test.py) ;
-//   - "Usine Droz" : snares et bruits de yoy (sons-usine/), embarques, ranges en "Snares" et "Bruits" ;
+//   - "Usine Droz" : snares, claps et bruits de yoy (sons-usine/), embarques, ranges en Snares, Claps, Bruits ;
 //   - "Usine" : Documents/Droz/Snare/Usine/ (deposer un fichier suffit, sans recompiler) ;
 //   - les dossiers ajoutes par l'utilisateur.
 // Favoris et dossiers sont gardes dans Documents/Droz/Snare/reglages.xml. Fil de l'interface seulement.
@@ -14,8 +13,8 @@ namespace snare
 {
 struct Entree
 {
-    juce::String cle;        // identifiant stable : "test:Test-1-Seche.wav" ou chemin complet
-    juce::String racine;     // "Sons de test", "Usine", nom du dossier ajoute
+    juce::String cle;        // identifiant stable : "usine:Big-snare.wav" ou chemin complet
+    juce::String racine;     // "Usine Droz", "Usine", nom du dossier ajoute
     juce::String chemin;     // chemin relatif a la racine ("Rimshots/Snare 01.wav")
     juce::String nom;        // nom affiche, sans extension
     juce::File fichier;      // vide pour un son embarque
@@ -40,12 +39,12 @@ public:
     const Entree* voisine (const juce::String& cle, int sens) const;
 
     Chargement charger (const Entree& e, Decodeur& d) const;
-    /** Sons embarques : d'abord les sons de test (0 a nbTests() - 1), puis la banque d'usine. */
+    /** Sons embarques : la banque d'usine (ordre alphabetique des fichiers). */
     static Chargement chargerIntegre (int index, Decodeur& d);
     static int nbIntegres();
-    static int nbTests();
     static juce::String nomIntegre (int index);
-    static juce::String cleIntegre (int index);  // "test:<fichier>" ou "usine:<fichier>"
+    static juce::String cleIntegre (int index);  // "usine:<fichier>"
+    static int indexIntegre (const juce::String& fichier); // -1 si absent
 
     bool estFavori (const juce::String& cle) const { return favoris.contains (cle); }
     void basculerFavori (const juce::String& cle);

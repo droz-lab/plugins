@@ -4,6 +4,7 @@
 
 #include "vue/PageFx.h"
 #include "vue/Pages.h"
+#include "vue/Presets.h"
 #include "vue/Tuiles.h"
 #include "vue/VisuelSnare.h"
 
@@ -50,7 +51,19 @@ private:
 
     // barre du haut
     Icone presetPrec { Icone::Forme::precedent, fr ("Preset précédent") }, presetSuiv { Icone::Forme::suivant, fr ("Preset suivant") };
-    juce::ComboBox presets;
+    /** Garde l'aspect d'une liste deroulante, mais ouvre l'explorateur de presets. */
+    struct ChoixPreset : juce::ComboBox
+    {
+        std::function<void()> ouvrir;
+        void showPopup() override
+        {
+            if (ouvrir)
+                ouvrir();
+        }
+    } presets;
+    PanneauPresets explorateur;
+    void basculerExplorateur();
+    void sauverDans (const juce::String& nom);
     juce::TextEditor nomPreset;
     bool renommage = false;
     juce::TextButton menu { "Preset" }, annuler { "Annuler" }, retablir { fr ("Rétablir") }, ab { "A / B" },

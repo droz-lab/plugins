@@ -454,10 +454,10 @@ int main (int argc, char** argv)
     std::printf ("Banque d'usine embarquee : chaque son se lit\n");
     {
         auto p = nouveau (sr, 256);
-        const int n = snare::Bibliotheque::nbIntegres() - snare::Bibliotheque::nbTests();
-        int lus = 0, bruits = 0;
+        const int n = snare::Bibliotheque::nbIntegres();
+        int lus = 0, bruits = 0, claps = 0;
         juce::String rates;
-        for (int i = snare::Bibliotheque::nbTests(); i < snare::Bibliotheque::nbIntegres(); ++i)
+        for (int i = 0; i < n; ++i)
         {
             const auto c = snare::Bibliotheque::chargerIntegre (i, p->modele->decodeur);
             if (c.ech != nullptr && c.ech->taille() > 0)
@@ -465,9 +465,68 @@ int main (int argc, char** argv)
             else
                 rates << snare::Bibliotheque::nomIntegre (i) << " ";
             bruits += snare::Bibliotheque::nomIntegre (i).containsIgnoreCase ("noise") ? 1 : 0;
+            claps += snare::Bibliotheque::nomIntegre (i).containsIgnoreCase ("clap") ? 1 : 0;
         }
-        verifier (n >= 21 && lus == n && bruits == 2, "snares et bruits de yoy lus",
+        verifier (n >= 27 && lus == n && bruits == 2 && claps == 6, "snares, claps et bruits de yoy lus",
                   juce::String (lus) + " / " + juce::String (n) + " " + rates);
+    }
+
+    std::printf ("Bruit charge : raccourci, avec un fondu (pas de coupure nette)\n");
+    {
+        auto p = nouveau (sr, 256);
+        auto& m = *p->modele;
+        for (int k = 0; k < snare::nbSamples; ++k)
+            m.viderLayer (k);
+        m.chargerEch (0, snare::Bibliotheque::chargerIntegre (snare::Bibliotheque::indexIntegre ("White-noise.wav"), m.decodeur).ech,
+                      "usine:White-noise.wav");
+        m.valider();
+        const auto b = m.rendreExport();
+        auto rms = [&] (double t0, double t1) {
+            const int i0 = (int) (t0 * sr), i1 = std::min (b.getNumSamples(), (int) (t1 * sr));
+            double e = 0.0;
+            for (int i = i0; i < i1; ++i)
+                e += b.getSample (0, i) * b.getSample (0, i);
+            return i1 > i0 ? std::sqrt (e / (i1 - i0)) : 0.0;
+        };
+        const double debut = rms (0.0, 0.03), fin = rms (0.27, 0.295), apres = rms (0.31, 0.5);
+        verifier (std::abs (m.etat().l[0].duree - snare::dureeBruitMs) < 0.01f && m.param ("l1_fout") > 200.0f
+                      && fin < debut * 0.1 && apres < 1.0e-4,
+                  "300 ms, fondu de 250 ms, fini en silence",
+                  "debut " + juce::String (dB (debut), 1) + " dB, fin " + juce::String (dB (fin), 1) + " dB, apres "
+                      + juce::String (dB (apres), 1) + " dB");
+    }
+
+    std::printf ("Presets d'usine ranges par categorie\n");
+    {
+        auto p = nouveau (sr, 256);
+        auto& m = *p->modele;
+        const auto l = m.listePresets();
+        bool ok = true;
+        juce::String detail;
+        for (int c = 0; c < 4; ++c)
+        {
+            int n = 0;
+            for (const auto& i : l)
+                n += i.categorie == snare::ModeleSnare::categoriesPresets()[c] && i.usine >= 0 ? 1 : 0;
+            ok = ok && n >= 2;
+            detail << snare::ModeleSnare::categoriesPresets()[c] << " " << n << " ";
+        }
+        // chaque preset d'usine se charge avec ses sons
+        for (int k = 0; k < snare::ModeleSnare::nbExemples(); ++k)
+        {
+            m.chargerExemple (k);
+            ok = ok && m.etat().l[0].ech != nullptr && m.indexPreset() >= 0;
+        }
+        verifier (ok, "au moins 2 presets par categorie, tous charges", detail);
+        // un preset enregistre dans Clap y apparait
+        const juce::String nom ("zz-test-clap");
+        m.chargerExemple (7);
+        const bool sauve = m.sauverPreset (nom, "Clap");
+        bool range = false;
+        for (const auto& i : m.listePresets())
+            range = range || (i.nom == nom && i.categorie == "Clap");
+        snare::Bibliotheque::dossierPresets().getChildFile ("Clap").getChildFile (nom + ".drozsnare").deleteFile();
+        verifier (sauve && range, "preset enregistre dans la categorie Clap");
     }
 
     std::printf ("Bouton Parts : S1, S2, S3 deviennent Attaque, Corps, Queue\n");

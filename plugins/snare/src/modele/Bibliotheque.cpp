@@ -1,6 +1,5 @@
 #include "modele/Bibliotheque.h"
 
-#include <SnareSons.h>
 #include <SnareUsine.h>
 
 namespace snare
@@ -39,31 +38,33 @@ juce::File Bibliotheque::dossierDroz()
 juce::File Bibliotheque::dossierUsine() { return dossierDroz().getChildFile ("Usine"); }
 juce::File Bibliotheque::dossierPresets() { return dossierDroz().getChildFile ("Presets"); }
 
-int Bibliotheque::nbTests() { return SnareSons::namedResourceListSize; }
-int Bibliotheque::nbIntegres() { return SnareSons::namedResourceListSize + SnareUsine::namedResourceListSize; }
+int Bibliotheque::nbIntegres() { return SnareUsine::namedResourceListSize; }
 
 juce::String Bibliotheque::nomIntegre (int index)
 {
     if (index < 0 || index >= nbIntegres())
         return {};
-    return index < nbTests() ? juce::String (SnareSons::originalFilenames[index])
-                             : juce::String (SnareUsine::originalFilenames[index - nbTests()]);
+    return SnareUsine::originalFilenames[index];
 }
 
-juce::String Bibliotheque::cleIntegre (int index)
+juce::String Bibliotheque::cleIntegre (int index) { return "usine:" + nomIntegre (index); }
+
+int Bibliotheque::indexIntegre (const juce::String& fichier)
 {
-    return (index < nbTests() ? "test:" : "usine:") + nomIntegre (index);
+    for (int i = 0; i < nbIntegres(); ++i)
+        if (nomIntegre (i) == fichier)
+            return i;
+    return -1;
 }
 
 Chargement Bibliotheque::chargerIntegre (int index, Decodeur& d)
 {
     if (index < 0 || index >= nbIntegres())
-        return { nullptr, fr ("Son de test introuvable") };
+        return { nullptr, fr ("Son d'usine introuvable") };
     int taille = 0;
-    const auto* data = index < nbTests() ? SnareSons::getNamedResource (SnareSons::namedResourceList[index], taille)
-                                         : SnareUsine::getNamedResource (SnareUsine::namedResourceList[index - nbTests()], taille);
+    const auto* data = SnareUsine::getNamedResource (SnareUsine::namedResourceList[index], taille);
     if (data == nullptr)
-        return { nullptr, fr ("Son de test introuvable") };
+        return { nullptr, fr ("Son d'usine introuvable") };
     return d.depuisMemoire (data, static_cast<size_t> (taille), nomIntegre (index), cleIntegre (index));
 }
 
@@ -106,16 +107,8 @@ void Bibliotheque::rafraichir()
         Entree e;
         const auto nom = nomIntegre (i);
         e.cle = cleIntegre (i);
-        if (i < nbTests())
-        {
-            e.racine = "Sons de test";
-            e.chemin = nom;
-        }
-        else
-        {
-            e.racine = "Usine Droz";
-            e.chemin = (nom.containsIgnoreCase ("noise") ? "Bruits/" : "Snares/") + nom;
-        }
+        e.racine = "Usine Droz";
+        e.chemin = (nom.containsIgnoreCase ("noise") ? "Bruits/" : (nom.containsIgnoreCase ("clap") ? "Claps/" : "Snares/")) + nom;
         e.nom = joli (nomIntegre (i));
         e.integre = i;
         liste.add (e);

@@ -48,6 +48,13 @@ struct LayerUi
 inline constexpr float dureeBruitMs = 300.0f; // un bruit charge : 300 ms...
 inline constexpr float fonduBruitMs = 250.0f; // ... dont 250 ms de fondu de sortie, courbe vers le bas (tight)
 
+struct InfoPreset
+{
+    juce::String nom, categorie;
+    int usine = -1;     // indice du preset d'usine, -1 = fichier
+    juce::File fichier;
+};
+
 struct EtatUi
 {
     LayerUi l[nbLayers];
@@ -127,16 +134,20 @@ public:
 
     //==========================================================================
     // Presets : un fichier .drozsnare contient ses samples
-    juce::StringArray nomsPresets() const;    // exemples puis fichiers
+    static const juce::StringArray& categoriesPresets(); // Snare, Heavy snare, Clap, Rim, Mes presets
+    std::vector<InfoPreset> listePresets() const;         // presets d'usine puis fichiers (avec leur categorie)
+    juce::StringArray nomsPresets() const;                // memes indices que listePresets()
     void chargerPreset (int index);
+    int indexPreset() const;                              // preset en cours dans listePresets(), -1 si aucun
     void presetSuivant (int sens);
-    bool sauverPreset (const juce::String& nom);
+    /** categorie vide : le dossier du preset en cours (Enregistrer) ; "Mes presets" ou inconnue : Presets/. */
+    bool sauverPreset (const juce::String& nom, const juce::String& categorie = {});
     bool renommerPreset (const juce::String& nouveau);
     bool supprimerPreset();
     juce::String nomPreset() const { return preset; }
     bool presetModifie() const { return modifiePreset; }
     bool presetFichier() const { return fichierPreset.existsAsFile(); }
-    static int nbExemples() { return 3; }
+    static int nbExemples();                  // presets d'usine
     void chargerExemple (int k);
 
     //==========================================================================

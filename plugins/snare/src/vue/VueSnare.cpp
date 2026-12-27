@@ -12,7 +12,7 @@ const char* nomsPages[] { "Layer", "Jeu", "Bibliothèque" };
 } // namespace
 
 VueSnare::VueSnare (ModeleSnare& modele)
-    : m (modele), ctx (modele), exportWav (ctx), visuel (ctx), details (ctx), pageLayer (ctx), pageFx (ctx), pageJeu (ctx),
+    : m (modele), ctx (modele), explorateur (ctx), exportWav (ctx), visuel (ctx), details (ctx), pageLayer (ctx), pageFx (ctx), pageJeu (ctx),
       pageBiblio (ctx)
 {
     ctx.choisir = [this] (int k) { choisirLayer (k); };
@@ -30,20 +30,20 @@ VueSnare::VueSnare (ModeleSnare& modele)
     addAndMakeVisible (presetSuiv);
     presetPrec.onClick = [this] { m.presetSuivant (-1); };
     presetSuiv.onClick = [this] { m.presetSuivant (1); };
-    presets.setTooltip (fr ("Presets : les trois exemples, puis les vôtres (Documents/Droz/Snare/Presets). "
-                            "Un preset garde ses samples. * : modifié depuis le chargement."));
-    presets.onChange = [this] {
-        const int i = presets.getSelectedItemIndex();
-        if (i >= 0)
-            m.chargerPreset (i);
-    };
+    presets.setTooltip (fr ("Presets : clic pour l'explorateur (Snare, Heavy snare, Clap, Rim, et les vôtres dans "
+                            "Documents/Droz/Snare/Presets). Un preset garde ses samples. * : modifié depuis le chargement."));
+    presets.ouvrir = [this] { basculerExplorateur(); };
     addAndMakeVisible (presets);
+    explorateur.fermer = [this] { explorateur.setVisible (false); };
+    addChildComponent (explorateur);
     nomPreset.setFont (body (13.0f));
     nomPreset.setTooltip (fr ("Nom du preset. Entrée : valider. Échap : annuler."));
     nomPreset.onReturnKey = [this] {
         const auto t = nomPreset.getText();
         nomPreset.setVisible (false);
-        if (renommage ? m.renommerPreset (t) : m.sauverPreset (t))
+        if (! renommage)
+            return sauverDans (t);
+        if (m.renommerPreset (t))
             majEtat();
         else
             m.dire (fr ("Nom de preset invalide, ou fichier impossible à écrire"));
@@ -317,14 +317,11 @@ void VueSnare::majEtat()
     if (noms != nomsConnus)
     {
         nomsConnus = noms;
-        presets.clear (juce::dontSendNotification);
-        presets.addItemList (noms, 1);
+        if (explorateur.isVisible())
+            explorateur.majListe();
     }
-    const int i = noms.indexOf (m.nomPreset());
-    if (i >= 0 && ! m.presetModifie())
-        presets.setSelectedItemIndex (i, juce::dontSendNotification);
-    else
-        presets.setText (m.nomPreset() + (m.presetModifie() ? " *" : ""), juce::dontSendNotification);
+    presets.setText (m.nomPreset() + (m.presetModifie() ? " *" : ""), juce::dontSendNotification);
+    explorateur.repaint();
 
     if (m.message() != messageAffiche)
     {
@@ -541,6 +538,40 @@ void VueSnare::menuPreset()
     });
 }
 
+void VueSnare::basculerExplorateur()
+{
+    if (explorateur.isVisible())
+        return explorateur.setVisible (false);
+    explorateur.ouvrir();
+    explorateur.setVisible (true);
+    explorateur.toFront (true);
+    resized();
+}
+
+void VueSnare::sauverDans (const juce::String& nom)
+{
+    // ou ranger le preset : une categorie de l'explorateur
+    const auto& cats = ModeleSnare::categoriesPresets();
+    const int cours = m.indexPreset();
+    const auto actuelle = cours >= 0 ? m.listePresets()[(size_t) cours].categorie : cats[cats.size() - 1];
+    juce::PopupMenu p;
+    p.addSectionHeader (fr ("Ranger « ") + nom + fr (" » dans"));
+    for (int i = 0; i < cats.size(); ++i)
+        p.addItem (i + 1, cats[i], true, cats[i] == actuelle);
+    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presets), [this, nom] (int r) {
+        if (r <= 0)
+            return;
+        if (m.sauverPreset (nom, ModeleSnare::categoriesPresets()[r - 1]))
+        {
+            if (explorateur.isVisible())
+                explorateur.ouvrir();
+            majEtat();
+        }
+        else
+            m.dire (fr ("Nom de preset invalide, ou fichier impossible à écrire"));
+    });
+}
+
 void VueSnare::demanderNom (bool renommer)
 {
     renommage = renommer;
@@ -613,6 +644,7 @@ void VueSnare::resized()
         place (menu, 70);
         if (nomPreset.isVisible())
             nomPreset.setBounds (presets.getBounds());
+        explorateur.setBounds (presets.getX() - 30, b.getBottom() + 4, 560, 320);
     }
     r.removeFromTop (8);
 
