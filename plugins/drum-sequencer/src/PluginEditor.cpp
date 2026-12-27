@@ -137,6 +137,11 @@ void Grille::rangerParRole()
 {
     // 0.28 (25/12, choix Zomban) : rangee par roles (comme la 0.27) ; le groupe du son (droz/kit.h) est ecrit sous le nom de chaque piste
     static const int ordreRoles[] = { dds::roles::pouls, dds::roles::backbeat, dds::roles::clave, dds::roles::reponse, dds::roles::accompagnement, dds::roles::libre };
+    // Roles lus une seule fois : relus dans chaque tour, une piste qui change de role au meme moment (autre fil, tablette,
+    // memoire) comptait deux fois et la 17e ligne s'ecrivait hors des tableaux.
+    int roles[dds::maxPistes];
+    for (int v = 0; v < nbV; ++v)
+        roles[v] = processor.roleEffectif (v);
     int row = 0, g = -1;
     nbRoles = 0;
     for (int ro : ordreRoles)
@@ -144,7 +149,7 @@ void Grille::rangerParRole()
         bool vu1 = false;
         for (int v = 0; v < nbV; ++v)
         {
-            int r = processor.roleEffectif (v);
+            int r = roles[v];
             if (r < dds::roles::pouls || r > dds::roles::libre)
                 r = dds::roles::libre;
             if (r != ro)
@@ -4116,7 +4121,9 @@ void TuilesRoles::mouseUp (const juce::MouseEvent& e)
             const int actuel = dds::inter::rang (processor.structure(), ro);
             for (int k = 1; k <= 5; ++k)
                 m.addItem (k, fr (noms[k]), true, k == actuel);
-            m.showMenuAsync (opts, [this, i] (int r) {
+            m.showMenuAsync (opts, [this, garde = juce::Component::SafePointer<TuilesRoles> (this), i] (int r) {
+                if (garde == nullptr)
+                    return; // fenetre fermee avec le menu ouvert : le rappel part quand meme
                 if (r >= 1 && r <= 5)
                     processor.modifierStructure ([i, r] (dds::Structure& s) { s.rang[i] = (uint8_t) r; });
                 repaint();
@@ -4132,7 +4139,9 @@ void TuilesRoles::mouseUp (const juce::MouseEvent& e)
             m.addItem (1, fr ("Swing et placement…"));
             m.addSubMenu (fr ("Fin de phrase"), fins);
             m.addItem (2, fr ("Joue avec… (onglet Interactions)"));
-            m.showMenuAsync (opts, [this, i, ro] (int r) {
+            m.showMenuAsync (opts, [this, garde = juce::Component::SafePointer<TuilesRoles> (this), i, ro] (int r) {
+                if (garde == nullptr)
+                    return; // fenetre fermee avec le menu ouvert : le rappel part quand meme
                 if (r == 1)
                     grille.menuSwingGroupe (groupeDuRole (ro));
                 else if (r == 2 && ouvrirInteractions)
@@ -4156,7 +4165,9 @@ void TuilesRoles::mouseUp (const juce::MouseEvent& e)
             m.addSeparator();
             for (int k = 1; k < dds::roles::nbModeles; ++k)
                 m.addItem (1 + k, fr (dds::roles::modeles[k].nom), true, actuel == k);
-            m.showMenuAsync (opts, [this] (int r) {
+            m.showMenuAsync (opts, [this, garde = juce::Component::SafePointer<TuilesRoles> (this)] (int r) {
+                if (garde == nullptr)
+                    return; // fenetre fermee avec le menu ouvert : le rappel part quand meme
                 if (r >= 1)
                     processor.reglerClaveModele (r - 1);
                 repaint();
@@ -4548,7 +4559,9 @@ void PanneauStructure::menuFill (int b)
     m.addItem (2, fr ("Le drop tombe ici"), true, s.drop == b);
     m.addItem (3, fr ("Retirer le drop"), s.drop >= 0);
     m.addItem (4, fr ("Voir cette mesure dans la grille"));
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [this, b] (int r) {
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [this, garde = juce::Component::SafePointer<PanneauStructure> (this), b] (int r) {
+        if (garde == nullptr)
+            return; // fenetre fermee avec le menu ouvert : le rappel part quand meme
         if (r == 1)
             processor.modifierStructure ([b] (dds::Structure& x) { x.fill[b] = 0; });
         else if (r >= 10)
@@ -6244,7 +6257,9 @@ void Contenu::demanderNom (const juce::String& titre, std::function<void (juce::
     fenetreNom->addTextEditor ("nom", "", fr ("Nom"));
     fenetreNom->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
     fenetreNom->addButton (fr ("Annuler"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    fenetreNom->enterModalState (true, juce::ModalCallbackFunction::create ([this, fait] (int r) {
+    fenetreNom->enterModalState (true, juce::ModalCallbackFunction::create ([this, garde = juce::Component::SafePointer<Contenu> (this), fait] (int r) {
+        if (garde == nullptr)
+            return; // fenetre fermee avec le menu ouvert : le rappel part quand meme
         const auto nom = fenetreNom != nullptr ? fenetreNom->getTextEditorContents ("nom").trim() : juce::String();
         if (r == 1 && nom.isNotEmpty())
             fait (nom);
@@ -6263,7 +6278,9 @@ void Contenu::menuPatterns()
     m.addSeparator();
     m.addItem (5, fr ("Nouveau pattern (grille vide, à dessiner)"));
     m.addItem (6, fr ("Compléter ma grille (garde mes pistes, complète dans le style le plus proche)"));
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&patternsB), [this] (int r) {
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&patternsB), [this, garde = juce::Component::SafePointer<Contenu> (this)] (int r) {
+        if (garde == nullptr)
+            return; // fenetre fermee avec le menu ouvert : le rappel part quand meme
         if (r == 1)
             ouvrirBibliotheque();
         else if (r == 2)

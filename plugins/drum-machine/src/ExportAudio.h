@@ -10,7 +10,7 @@ public:
     ExportAudio() : juce::Thread ("Droz export audio") {}
     ~ExportAudio() override
     {
-        stopThread (10000);
+        stopThread (-1); // jamais de force (comme le Chargeur)
         cancelPendingUpdate();
     }
 

@@ -98,8 +98,8 @@ Tuile::Tuile (Contexte& contexte, int numero) : piste (numero), c (contexte)
     relier();
     addAndMakeVisible (niveau);
     niveau.setTooltip (fr ("Niveau de la piste. Double-clic : 0 dB."));
-    niveau.setSkewFactorFromMidPoint (-12.0);
     liens.push_back (std::make_unique<AttacheSlider> (etat, PluginProcessor::id (piste, "niveau"), niveau));
+    niveau.setSkewFactorFromMidPoint (-12.0); // apres le lien : avant, la plage est 0-10 et la courbe n'est pas un nombre
     niveau.setDoubleClickReturnValue (true, 0.0);
     lienMuet = std::make_unique<AttacheBouton> (etat, PluginProcessor::id (piste, "coupe"), muet);
     lienSolo = std::make_unique<AttacheBouton> (etat, PluginProcessor::id (piste, "solo"), solo);

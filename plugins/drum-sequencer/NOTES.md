@@ -190,3 +190,9 @@ Format final de la PR 370 : annonce (source, note, force + 128 si fin de phrase,
 0.39.0 (2026-12-26, fusion avec la Drum Machine, demande de Zomban) : le Drum Sequencer reste un plugin a part, et tourne aussi a l'interieur de la Drum Machine 0.6 par l'interface `dds::Integration` (`integrer`). Rien ne change quand il est seul. Ajoute pour elle : `fillTenu` (fill entier tant qu'on tient), `veiller` (il se tait, Boson compris), courbes vers un reglage de son, `Grille::PourLesSons` (la colonne des pistes parle des sons). Un changement dans `src/` change donc aussi la Drum Machine : lancer ses tests (`DrozDrumMachine_tests fusion`).
 
 0.40.0 (2026-12-26, fil TouchOSC) : tablette, notes propres 100 / 101 = idee precedente / suivante (`graineIdee`, partagee avec la bibliotheque, `ideeDroz`), etiquette 12 = « Idee N ». Une graine hors des 240 idees s'affiche « Idee libre ».
+
+0.40.1 (2026-12-27, relecture de solidite demandee par Zomban, aucune nouveaute) :
+- Plantage de l'hote reproduit et corrige : fenetre du plugin fermee avec un menu ou la fenetre de nom ouverts. JUCE appelle quand meme le rappel, avec le choix 0, alors que la fenetre n'existe plus. Tout rappel qui fait quelque chose sur un choix 0 commence par verifier un `SafePointer` (roles, clave, fills, patterns, nom).
+- Ecriture hors tableau corrigee dans `Grille::rangerParRole` : le role de chaque piste etait relu a chaque tour ; une piste qui changeait de role au meme moment comptait deux fois et la 17e ligne debordait. Les roles se lisent maintenant une fois.
+- Restes retires : `tout` toujours faux, retour de fin d'arc en drop (jamais execute), `varierTout`. Le parametre `arc_drop` reste (identifiant stable, sans effet) ; `arcDropB` est cache et pourra partir a une refonte de l'arc.
+- Trouve avec `DrozDrumSequencer_outil acharnement`. Relancer apres tout nouveau menu.
