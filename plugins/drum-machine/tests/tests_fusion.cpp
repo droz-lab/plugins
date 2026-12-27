@@ -663,6 +663,7 @@ void testLiens()
     verifier (drop && tension > 0.1f, "liens : le drop de Cosmogony lance celui d'ici, et sa macro (" + juce::String (tension, 2) + ")");
     e = {};
     lien.publier (e);
+    lien.quitterMeneur (meneur); // sous Linux la zone partagee survit au test : un meneur oublie fait echouer droz_live_tests
 
     p.seq->apvts.getParameter ("densite")->setValueNotifyingHost (0.5f);
     regler (p.apvts, "seq_actif", 0.0f);
