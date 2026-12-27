@@ -19,6 +19,7 @@
 #include "Looper.h"
 #include "Musiciens.h"
 #include "Preparer.h"
+#include "Taches.h"
 #include <droz/conduite.h>
 #include <droz/facade.h>
 
@@ -55,6 +56,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    Taches taches; // calculs de Compost lances par la fenetre : le plugin les attend avant de se fermer
 
     // --- Commandes de l'interface vers le fil audio (file sans verrou ni allocation) ---
     enum class Ordre : uint8_t { drop, annulerDrop, sauverSnapshot, armerSnapshot, verrouBus, recGeste, effacerGeste, longueurGeste,
@@ -494,9 +496,8 @@ private:
     std::atomic<float>* pArc = nullptr;
     std::atomic<float>* pArcForme = nullptr;
     std::atomic<float>* pArcProfondeur = nullptr;
-    std::atomic<float>* pArcDrop = nullptr;
     std::atomic<float>* pArcCible = nullptr;
-    int arcMesuresCourant = 0, arcDropFait = -1;
+    int arcMesuresCourant = 0;
     float arcValeurCourante = 0.0f, arcPhaseCourante = 0.0f;
     std::unique_ptr<droz::boson::ecoute::Zone> zoneEcoute;
     std::array<droz::boson::ecoute::VueMusicien, droz::boson::ecoute::maxMusiciens> vuesMusiciens {};

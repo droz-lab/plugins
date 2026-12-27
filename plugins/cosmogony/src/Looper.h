@@ -286,12 +286,23 @@ public:
     /** Un geste recu d'un plugin (main) : met a jour les prises de cette cible. */
     void geste (uint64_t instance, int numero, float valeur, bool fin) noexcept
     {
+        bool connu = false;
         for (auto& g : gestesPris)
             if (g.actif && g.instance == instance && g.numero == numero)
             {
                 g.actif = ! fin;
                 g.blocsSansGeste = 0;
+                connu = true;
             }
+        // Doigt leve puis repose pendant que la prise enregistre encore : ce geste-la a deja sa prise aussi. Sinon, la boucle
+        // finie, il en relancait une autre, qui coupait la bonne.
+        if (! connu && ! fin && enCours (Cible::externe, instance, numero) >= 0)
+            for (auto& g : gestesPris)
+                if (! g.actif)
+                {
+                    g = { true, instance, numero, 0 };
+                    break;
+                }
         for (auto& p : prises)
             if (p.utilisee && p.cible == Cible::externe && p.instance == instance && p.numero == numero)
             {

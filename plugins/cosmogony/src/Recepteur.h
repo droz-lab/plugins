@@ -47,7 +47,7 @@ public:
         signalThreadShouldExit();
         if (socket != nullptr)
             socket->shutdown();
-        stopThread (1000);
+        stopThread (-1); // jamais de force : un fil tue garderait ses verrous dans l'hote
         socket.reset();
         portOuvert = 0;
     }
