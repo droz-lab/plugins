@@ -736,7 +736,6 @@ public:
     Grille& laGrille() noexcept { return grille; }
     void basculerExport();
     void dire (const juce::String& t) { message (t); }
-    void varierTout() { lancerRnd (-1); }
 
 private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;

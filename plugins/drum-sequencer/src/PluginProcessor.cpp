@@ -171,7 +171,6 @@ PluginProcessor::PluginProcessor()
     pDropRespiration = raw ("drop_respiration");
     pDropIntensite = raw ("drop_intensite");
     pDropRotation = raw ("drop_rotation");
-    pArcDrop = raw ("arc_drop");
     pCanalCommandes = raw ("canal_commandes");
     {
         juce::StringArray ids { "style", "intensite", "densite", "complexite", "symetrie", "energie", "variation", "swing", "humain",
@@ -2480,7 +2479,6 @@ void PluginProcessor::suivreJeu()
     }
     if (! jeuVuValide)
         jeuVu = bo::Jeu {}; // premier contact : seul ce que Cosmogony a change par rapport a ses defauts est recopie
-    const bool tout = false;
     const auto regler = [this] (const char* id, float v) {
         if (auto* prm = apvts.getParameter (id))
         {
@@ -2494,17 +2492,17 @@ void PluginProcessor::suivreJeu()
         return (bo::pourBus (x, b, g, 0) + bo::pourBus (x, b, g, 2) + bo::pourBus (x, b, g, 3)) / 3.0f;
     };
     const float d = bus3 (j, j.densiteBus, j.densite), c = bus3 (j, j.complexiteBus, j.complexite), sy = bus3 (j, j.symetrieBus, j.symetrie);
-    if (tout || std::abs (d - bus3 (jeuVu, jeuVu.densiteBus, jeuVu.densite)) > 1.0e-3f)
+    if (std::abs (d - bus3 (jeuVu, jeuVu.densiteBus, jeuVu.densite)) > 1.0e-3f)
         regler ("densite", std::round (d * 100.0f));
-    if (tout || std::abs (c - bus3 (jeuVu, jeuVu.complexiteBus, jeuVu.complexite)) > 1.0e-3f)
+    if (std::abs (c - bus3 (jeuVu, jeuVu.complexiteBus, jeuVu.complexite)) > 1.0e-3f)
         regler ("complexite", std::round (c * 100.0f));
-    if (tout || std::abs (sy - bus3 (jeuVu, jeuVu.symetrieBus, jeuVu.symetrie)) > 1.0e-3f)
+    if (std::abs (sy - bus3 (jeuVu, jeuVu.symetrieBus, jeuVu.symetrie)) > 1.0e-3f)
         regler ("symetrie", std::round (sy * 100.0f));
     // Style : celui du DS choisi dans Cosmogony, sinon le style general du live (0.15) ; « Chacun le sien » laisse le notre
     {
         const auto styleDe = [] (const bo::Jeu& x) { return x.styleDS != bo::aucunRang ? (int) x.styleDS : bo::styleGeneral (x); };
         const int st = styleDe (j);
-        if (st >= 0 && (tout || st != styleDe (jeuVu)) && st < ddsui::nomsStyles().size() && static_cast<int> (pStyle->load()) != st)
+        if (st >= 0 && st != styleDe (jeuVu) && st < ddsui::nomsStyles().size() && static_cast<int> (pStyle->load()) != st)
             choisirStyle (st);
     }
     // Arc (0.15) : tant que l'arc de Cosmogony tourne (il bouge deja energie et densite), le notre se tait ; il revient apres
@@ -2521,12 +2519,12 @@ void PluginProcessor::suivreJeu()
     }
     // 0.15 (Zomban : « de 0 a 100 entre Cosmogony et DS ») : toute la course de Cosmogony couvre toute celle du DS.
     // Swing 0..1 -> 50..75 %, humain 0..1 -> 0..25 ms
-    if (tout || std::abs (j.swing - jeuVu.swing) > 1.0e-3f || j.styleDS != jeuVu.styleDS)
+    if (std::abs (j.swing - jeuVu.swing) > 1.0e-3f || j.styleDS != jeuVu.styleDS)
         regler ("swing", juce::jlimit (50.0f, 75.0f, std::round (50.0f + j.swing * 25.0f)));
-    if (tout || std::abs (j.humain - jeuVu.humain) > 1.0e-3f)
+    if (std::abs (j.humain - jeuVu.humain) > 1.0e-3f)
         regler ("humain", juce::jlimit (0.0f, 25.0f, std::round (j.humain * 25.0f)));
     // Groove : celui de Cosmogony remplace le groove importe ; « Droit » retire seulement celui qu'il avait pose
-    if ((tout || j.groove != jeuVu.groove) && j.groove < bo::nbGrooves)
+    if (j.groove != jeuVu.groove && j.groove < bo::nbGrooves)
     {
         if (j.groove == 0)
         {
@@ -3218,7 +3216,7 @@ juce::String PluginProcessor::nomExport (const OptionsExport& o) const
     juce::String quoi = o.partie >= 0 ? juce::String ("Partie ") + (o.partie == 1 ? "B" : "A")
                                       : (o.piste >= 0 ? ddsui::nomPiste (dds::kitDe (reglages()), o.piste) : juce::String ("Tout"));
     auto nom = "DDS-" + style + "-" + quoi + "-" + juce::String (static_cast<int> (apvts.getRawParameterValue ("graine")->load()));
-    return juce::File::createLegalFileName (nom.replaceCharacters (" /\\:", "_____")) + ".mid";
+    return juce::File::createLegalFileName (nom.replaceCharacters (" /\\:", "____")) + ".mid";
 }
 
 juce::MemoryBlock PluginProcessor::midiExport (const OptionsExport& o) const
@@ -3276,24 +3274,6 @@ dds::drop::Temps PluginProcessor::tempsDe (const Jeu& J, int64_t n) const noexce
     }
     else if (drop.fin > 0 && n == drop.fin)
         T.impact = true;
-    else if (false && ! drop.actif && J.cq.arc > 0 && pArcDrop->load() > 0.5f) // 0.16 (Zomban) : plus de drop en fin d'arc
-    {
-        // l'arc finit en drop : montee sur son dernier quart, impact quand il repart
-        const int arc = J.cq.arc, Lb = std::max (1, arc / 4);
-        const int64_t mb = v / N;
-        const int pos = static_cast<int> (mb % arc);
-        if (pos >= arc - Lb)
-        {
-            const int64_t pas = static_cast<int64_t> (pos - (arc - Lb)) * N + v % N;
-            T.montee = static_cast<double> (pas) / static_cast<double> (Lb * N);
-            T.souffle = R > 0 && pas >= static_cast<int64_t> (Lb) * N - R;
-            T.sd = 1 + static_cast<uint32_t> (mb / arc) * 104729u;
-            T.nbMesures = Lb;
-            T.mesure = pos - (arc - Lb);
-        }
-        else if (pos == 0 && v % N == 0 && mb > 0)
-            T.impact = true;
-    }
     T.m = v;
     if (gelActif && gelLongueur > 0)
     {
