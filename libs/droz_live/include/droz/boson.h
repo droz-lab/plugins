@@ -37,8 +37,18 @@ struct Accord
     uint8_t ajouts = 0;      // bits : 1 septieme, 2 neuvieme, 4 onzieme, 8 treizieme
     uint16_t duree = 16;     // en double-croches (16 = une mesure de 4/4)
     uint8_t tenu = 0;        // 1 : prolonge l'accord precedent sans le rejouer
-    uint8_t reserve = 0;
+    int8_t octave = 0;       // 25/12 (ex-reserve) : -2 a +2 ; 0 = la fondamentale de 0 a 11 demi-tons AU-DESSUS de la tonique,
+                             // -1 = l'octave en dessous (le V sous la tonique), +1 = au-dessus. Voir demiTonsDepuisTonique.
 };
+
+/** Ou tombe la fondamentale d'un accord, en demi-tons depuis la tonique (transposition comprise a part) : `degreDemiTons`
+    = le degre dans la gamme (0 a 11), plus l'alteration, plus l'octave choisie. Un I a l'octave 0 vaut 0 ; un V vaut 7, ou
+    -5 a l'octave -1. Le meme repere pour tous les generateurs : le registre ne change plus avec la tonalite. */
+inline int demiTonsDepuisTonique (const Accord& a, int degreDemiTons) noexcept
+{
+    const int o = a.octave < -2 ? -2 : (a.octave > 2 ? 2 : a.octave);
+    return degreDemiTons + a.alteration + 12 * o;
+}
 
 /** Ce que Cosmogony publie. Taille fixe, copiable telle quelle. */
 struct Etat
@@ -54,7 +64,7 @@ struct Etat
     TypePartie partie = TypePartie::libre;
     uint8_t nbPas = 0;                   // grille active : 0 = aucune
     uint8_t pasCourant = 0;
-    uint8_t reserve0 = 0;
+    uint8_t quantif = 0;      // 24/12 : quand tombent les changements (droz::gestes::Quand) ; 0 = pas dit (lire Mesure)
     char nomPartie[tailleNom] {};
     std::array<Accord, maxPas> grille {};
     PhaseDrop drop = PhaseDrop::aucun;
@@ -70,11 +80,11 @@ struct Etat
 static_assert (std::is_trivially_copyable_v<Etat>);
 
 /** Qui parle. */
-enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc, orbiter };
+enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc, orbiter, oreille, drumMachine };
 
 /** Ce qui arrive a une date precise (une frappe de kick pour la basse, un fill pour les transitions...). */
 /** geste : un reglage touche a la main dans un plugin Droz (pour le looper de Cosmogony, voir mappage.h). */
-enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste };
+enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste, note, modulation, annonce };
 
 struct Evenement
 {
@@ -100,6 +110,64 @@ inline Evenement presence (Source source, uint64_t instance, int versionCode) no
     e.positionNoires = (double) (instance & 0xffffffffffffull); // exact en double (48 bits)
     return e;
 }
+
+/** Note jouee par un generateur (Orbiter...) : Cosmogony la montre dans sa grille vivante (18/12). Type a part de
+    « frappe » : un ancien plugin qui ecoute les frappes du Drum Sequencer (kick = 36) ne la prend pas pour un kick.
+    note = hauteur MIDI, valeur = velocite (0 = relachee), extra = les 24 bits bas de l'instance (exact en float),
+    positionNoires = ou elle tombe, en noires de l'hote. Depuis processBlock : rien d'alloue. */
+inline Evenement noteJouee (Source source, uint64_t instance, int note, int velocite, double positionNoires) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::note;
+    e.source = source;
+    e.note = (uint8_t) (note < 0 ? 0 : (note > 127 ? 127 : note));
+    e.valeur = (uint8_t) (velocite < 0 ? 0 : (velocite > 127 ? 127 : velocite));
+    e.extra = (float) (instance & 0xffffffull);
+    e.positionNoires = positionNoires;
+    return e;
+}
+/** Modulation d'un coup (Drum Sequencer, 18/12) : pitch, decay ou Haas qui varient dans les fills, envoyes en Boson
+    pour qu'un autre plugin (synthe, drum rack pilote) les applique. note = note MIDI de la piste, valeur = parametre,
+    extra = valeur (pitch en demi-tons -12..12, decay 0..1, Haas en ms -20..20), positionNoires = date du coup. */
+enum class ParametreModulation : uint8_t { pitch = 0, decay = 1, haas = 2 };
+inline Evenement modulation (Source source, int note, ParametreModulation p, float valeur, double positionNoires) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::modulation;
+    e.source = source;
+    e.note = (uint8_t) (note < 0 ? 0 : (note > 127 ? 127 : note));
+    e.valeur = (uint8_t) p;
+    e.extra = valeur;
+    e.positionNoires = positionNoires;
+    return e;
+}
+
+/** Un coup de fond a venir (Drum Sequencer, 26/12), pour que la Drum Machine fasse partir sa presnare devant.
+    Jamais pour un fill, un roll, un drop, une note fantome ou un coup incertain (chance, condition).
+    - Quand : une fois par coup, au moins `avanceAnnonce` noires avant, comptees depuis la fin du bloc. Trop tard
+      (depart, saut, retour de boucle) : l'envoyer quand meme, dans le premier bloc, pour les coups deja proches.
+    - note = note MIDI de la piste ; valeur = force 1-127, plus 128 si c'est le dernier coup de fond de cette piste dans
+      la phrase (ou avant son fill). Force 0 : le coup annonce a cette note et cette date ne viendra plus.
+    - extra = place libre avant le coup, en noires : le temps depuis le coup precedent de cette note, quel qu'il soit
+      (ghost, fill...). positionNoires = date du coup, en noires de l'hote, jamais ramenee au debut d'une boucle. */
+constexpr double avanceAnnonce = 1.25;
+inline Evenement annonce (Source source, int note, int velocite, bool finDePhrase, float placeLibre, double positionNoires) noexcept
+{
+    const int force = velocite < 0 ? 0 : (velocite > 127 ? 127 : velocite);
+    Evenement e;
+    e.type = TypeEvenement::annonce;
+    e.source = source;
+    e.note = (uint8_t) (note < 0 ? 0 : (note > 127 ? 127 : note));
+    e.valeur = (uint8_t) (force > 0 && finDePhrase ? force | 128 : force);
+    e.extra = placeLibre;
+    e.positionNoires = positionNoires;
+    return e;
+}
+inline int forceAnnonce (const Evenement& e) noexcept { return e.valeur & 127; }
+inline bool finAnnonce (const Evenement& e) noexcept { return (e.valeur & 128) != 0; }
+
+/** L'instance d'une note (24 bits bas) : la comparer a (instance de presence & 0xffffff). */
+inline uint32_t instanceNote (const Evenement& e) noexcept { return (uint32_t) e.extra; }
 
 /** Commandes de Cosmogony aux autres plugins (evenement `commande`, numero dans `note`). */
 enum class Commande : uint8_t { aucune = 0, snapshotArme, snapshotTombe, snapshotGarde };
@@ -191,6 +259,8 @@ inline const char* nomSource (Source s) noexcept
         case Source::compost: return "Compost";
         case Source::touchosc: return "TouchOSC";
         case Source::orbiter: return "Orbiter";
+        case Source::oreille: return "Oreille";
+        case Source::drumMachine: return "Drum Machine";
         case Source::inconnue: break;
     }
     return "Plugin Droz";

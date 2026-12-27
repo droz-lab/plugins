@@ -1,0 +1,9 @@
+{
+  "nom": "Patafill",
+  "cible": "Patafill",
+  "code": "Pat1",
+  "type": "instrument",
+  "version": "0.1.0",
+  "auteur": "yoy",
+  "description": "Generateur de fills de batterie a partir d'un pool de samples : une note MIDI declenche un fill cale au tempo, avec chaine master"
+}

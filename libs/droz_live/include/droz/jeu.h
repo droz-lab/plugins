@@ -141,7 +141,10 @@ struct Jeu
     float arcPhase = 0.0f;        // 0 a 1 : ou on en est dans l'arc
     float arcValeur = 0.0f;       // -1 a 1 : le deplacement en cours (x profondeur)
     float looperRec = 0.0f;       // 1 : le looper de Cosmogony enregistre les gestes (voir mappage.h)
-    std::array<float, 4> reserve {};
+    // 22/12 : « Preparer la suite » de Cosmogony. 0 = rien, 1 = on prepare (ce qu'on touche est note et ne joue pas
+    // encore : voir mappeur.h), 2 = prepare, en attente du moment ou tout bascule.
+    float preparer = 0.0f;
+    std::array<float, 3> reserve {};
 };
 static_assert (std::is_trivially_copyable_v<Jeu>);
 

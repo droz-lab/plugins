@@ -12,6 +12,8 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
 
 ## Etat
 
+- 26/12, 0.18.0 (Zomban) : tablette, notes propres 100 / 101 = ensemble précédent / suivant (usine puis les miens), étiquette 8 = son nom. Même code dans Biocycles FX.
+- 25/12, 0.16.0 (Zomban) : pilotable depuis TouchOSC par Cosmogony 0.11 (`droz/telecommande.h`). Étiquettes 0 à 7 = ce que pilote chaque courbe. `memoireCommandee` est atomique : la note et la tablette l'écrivent.
 - v0.1.0 (2026-11-27) : premiere version.
   - Courbe editable : points, segments "courbe" (tension), "en S" et "marche" ; jusqu'a 64 points.
   - 8 familles x 8 formes : Rampes, Ondes, Pompes, Marches, Rebonds, Portes, Hasard, Enveloppes.
@@ -207,6 +209,32 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   change (moins d'appels setValue). A confirmer par Zomban.
 - v0.10.0 (2026-12-11) : suit Cosmogony par Boson (ligne « Cosmogony » de la carte Sortie : énergie générale ou d'un bus, course des courbes x0,2 à x1,8, drop compris). Sans Cosmogony, rien ne change. Publiée sur le go de Zomban.
 
+- 21/12 : 0.14.2 (Biocycles + FX) : Zomban signale que dans Bitwig (Windows), Orbiter 0.5.1 + Biocycles 0.14.1 sur la
+  meme piste = aucune des deux fenetres ne s'ouvre, puis les plugins Droz plantent (chacun seul : OK). Pas reproduit
+  sous Linux ni sous Windows dans un hote d'essai qui charge les deux (lien trouve, fenetres ouvertes). En attendant :
+  « Suivre Orbiter » eteint par defaut (nouvelle cle `suit_orbiter_2`, l'ancienne est ignoree) et journal du lien
+  dans Documents/Droz/Journal/lien.txt (liaison, ouverture de la fenetre).
+
+- 21/12 : 0.14.3 (Biocycles + FX) : cause trouvee grace a l'Observateur d'evenements de Zomban : Biocycles SEUL
+  plante dans Bitwig (BitwigPluginHost, 0xc0000005 dans juce::Path::lineTo, memoire epuisee). Le grand visuel trace
+  en pointilles (createDashedStroke) : un chemin aux coordonnees non finies ou immenses fabrique des tirets sans fin.
+  Gardes : temps non fini = rien dessine, points non finis sautes, pointilles seulement sur un chemin sain, apercu borne
+  a 4000 points, 12000 points au plus par courbe, horloge commune remise a 0 si elle devient non finie. Le lien avec
+  Orbiter n'etait pas en cause (il reste eteint par defaut depuis la 0.14.2).
+
+- 22/12 : la 0.14.3 plante encore chez Zomban, meme decalage (0x144285, juce::Path::lineTo, code 0xc000041d). Un
+  Biocycles NEUF (et un Biocycles FX) plante dans un projet vide, sans ouvrir ni jouer, processeur a 100 % : la cause
+  n'est donc ni l'etat d'un projet ni le grand visuel seul. La CI Windows (tests, pluginval) passe. 0.14.4 = journal de
+  diagnostic (src/Diagnostic.cpp, Windows seulement) : a un plantage dans le module, et quand le fil de l'interface ne
+  bat plus depuis 4 s, la pile (module + decalage) va dans Documents/Droz/Journal/plantage.txt. Les decalages se lisent
+  en desassemblant le .vst3 de la release courbes-v0.14.4 (objdump), cf. memoire du projet.
+- 22/12 : CAUSE TROUVEE grace au journal de la 0.14.4 (interface bloquee, pile -> juce::Path::addCentredArc appele
+  par l'embleme Cycle). L'angle de l'embleme valait t x vitesse x 2 pi avec t = secondes depuis le demarrage du PC
+  (getMillisecondCounterHiRes). Apres quelques jours sans redemarrer, cet angle en float est si grand qu'y ajouter le pas
+  de 0,05 d'addCentredArc ne le change plus : boucle sans fin, processeur a 100 %, chemin qui epuise la memoire. La CI
+  (machines neuves) ne pouvait pas le voir. 0.14.5 : angle ramene dans un tour (fmod en double), temps d'animation
+  modulo une heure partout. Le journal (Diagnostic.cpp) reste en place : a retirer quand Zomban confirme.
+
 ## A faire / idees
 
 - Essayer dans Bitwig et Ableton : chargement d'un synthé, Map, fenêtres, réouverture du projet.
@@ -263,3 +291,44 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   Biocycles FX monte aussi en 0.11.0 (memes sources).
 - v0.12.0 (2026-12-12) : branché sur le looper de Cosmogony (droz::boson::Mappeur, PR commun 248) : gestes de la main envoyés, prises rejouées comme une automation, identifiant `instance_mappage` (hexa) gardé dans l'état du projet (pas dans les ensembles). 253 réglages : la limite commune est passée de 192 à 512 pour tout annoncer. Pas d'arc propre : arcPhase/styleGeneral non utilisés.
   Potard par courbe (demande Zomban 18h) : Slider sur chaque carte, `tenirMain`/`bougerMain` sur « Sortie N » (geste -> Mappeur), relais = main tenue OU ligne Reglages de Cosmogony sur l'index de sortie_N (lu dans processBlock, sans verrou) ; v.sortie.setTarget prend alors la valeur de Sortie N, et Sortie N n'est plus ecrite par la courbe.
+
+## 2026-12-18 : nom de piste pour Cosmogony
+- updateTrackProperties pose le nom de la piste dans la zone Pistes (Qui ecoute de Cosmogony), libere a la destruction.
+- Alerte temps reel des tests communs (4 allocations, reglages en mouvement) : deja presente sur main, pas liee.
+
+## 2026-12-18 : 0.12.1, apercu en pointilles et courbe muette (retours Zomban)
+- Apercu pas synchro : l'editeur calculait la phase depuis `tempsAffiche` (horloge interne, partie de 0 a la premiere lecture, qui ne suit pas les sauts ni les boucles) alors que l'audio lit `ppq / cycle`. Il oubliait aussi swing, tilt, ecosysteme (energie, decalage, densite), energie Cosmogony, et repetait la courbe en cours apres le prochain changement. Le processeur publie maintenant `positionAffichee` (position lue au debut du bloc, decalage compris ; a l'arret, celle du DAW), `decalageEcoAffiche`, `densiteAffichee`, `facteurCosmoAffiche` ; l'apercu bascule sur `prochaine` au cycle floor(pos)+cyclesAvant, avec le fondu.
+- Courbe muette (choix Zomban : potard manuel) : avant, le potard d'une courbe muette suivait la courbe cachee et ne pilotait rien (module coupe), mais ecrivait Sortie N (hote : reprise en main, automation grisee ; Rec Cosmogony : prise qui boucle). Maintenant `mainMuette[t]` (pose par tenirMain pendant le mute, efface au de-mute) garde la sortie a la valeur de Sortie N et rouvre l'envoi (chaine, CC) ; `valeurTenue[t]` = derniere valeur envoyee, montree par le potard (`valeurPotard`) et point de depart de la prise (pas de saut). Sorties automatisables n'ecrit pas la sortie d'une courbe muette. Tests evolution.cpp : 745 (tests/CMakeLists.txt ne se configure toujours pas : cible ajoutee temporairement au build principal).
+
+- 0.14.0 (2026-12-21) : lien avec l'Orbiter de la même piste (demande Zomban du 18/12, go du 20/12). Zone partagée
+  Liens (libs/droz_live liens.h, PR commun) : `chercherOrbiter` (minuteur 10 Hz du processeur, fil de l'interface)
+  retrouve l'Orbiter vivant dont le nom de piste est le nôtre (`Pistes::chercher`), signe dans sa case (Orbiter cache
+  alors ses courbes) et publie le pointeur au fil audio (`lienOrbiter`). processBlock : énergie d'Orbiter à la place
+  de Cosmogony, `cycleOrbiter` remplace « Évolution tous les N mesures » (processBlock, preparerProchaine,
+  dureeGeneration), impact numéroté = repartirDeLaSeed de toutes les courbes au bloc qui contient l'impact. Case
+  « Suivre Orbiter » (`suit_orbiter`, défaut oui). Test : tests/orbiter.cpp (cible ajoutée temporairement au build
+  principal, comme les autres). Alerte « 4 allocations » des tests communs : toujours la même, déjà sur main.
+- 0.13.0 (2026-12-18) : bibliothèque de presets commune (fiche « Architecture des presets Droz », docs/BIBLIOTHEQUE.md).
+  Le bouton Ensembles ouvre le navigateur commun sur les Kits. Les 40 ensembles Droz sont des kits d'usine (lecture
+  seule, ids b10c...), les ensembles de l'utilisateur des Kits Biocycles (Program Change 41-128, ordre alphabétique).
+  Les fichiers .courbes et le menu Ensembles disparaissent (aucun ensemble enregistré chez Zomban : rien à convertir).
+  Courbe et Faisceau au format neutre droz-courbe-1, Évolution = paramètres p_/intensite/evol_/poids_/eco_, chaîne = Hote::versArbre.
+
+- 0.14.1 (2026-12-21, fil presets) : publierScenes() (minuteur, toutes les secondes) écrit les mémoires dans droz/scenes.h (PR commun #288) ; nom = nombre de courbes.
+- 0.13.1 (2026-12-20, fil presets) : pré-écoute branchée (presets::preecoute, commun #273), sauf Sons (chaîne hébergée trop lourde à recharger).
+
+- 0.15.0 (2026-12-24) : homogénéisation de la série du live (choix de Zomban : point lumineux, choix allumé façon Biocycles, mémoires façon DS
+  en réduit, dessin annuler / rétablir d'Orbiter, PR commune #343). BoutonFleche, BoutonPartie, BoutonTiroir, PointInfo et BoutonIcone locaux
+  remplacés par droz::ui (icones.h, controles.h, panneaux.h). « Générer » s'appelle « Varier », « Ensembles » « Bibliothèque », « Legacy »
+  « Interactions ». Une seule page du bas ouverte à la fois (Alt + clic pour tout ouvrir retiré). Notes de commande : `commandeNote` (fil
+  audio) relève, `demandesDuFilAudio` (minuteur) fait Varier et Garder. Diagnostic.cpp/.h retirés (le plantage est trouvé depuis la 0.14.5).
+  tests/evolution.cpp : partie « fichiers d'ensembles » retirée (ces fonctions n'existent plus depuis la 0.13, le test ne compilait plus).
+  Les 2 échecs de tests/orbiter.cpp (grille d'Orbiter, drop d'Orbiter) venaient du test, pas du plugin (25/12) : il n'allumait pas
+  « Suivre Orbiter », éteint par défaut depuis la 0.14.2. Test corrigé, tout passe ; le code du plugin n'a pas changé.
+- 0.17.0 (26/12) : courbes partagées avec l'Orbiter de la piste (PR commune « courbes_partagees.h »). chercherOrbiter
+  cherche aussi quand `partageCourbes` est allumé ; `lienOrbiter` est posé dans les deux cas mais le fil audio ne le suit
+  qu'avec Suivre Orbiter ; `orbiterLie` = lié ET suivi (voyant), `orbiterPartage` = lié pour les courbes.
+  synchroniserCourbes (minuteur) : remplir = paramètres oN_ + getCourbe ; appliquer = ajouter/retirer des courbes,
+  paramètres, setCourbe + setSeed (l'évolution repart de la courbe reprise). Le canal MIDI des courbes n'est pas partagé
+  (Biocycles garde le sien). Test : tests/orbiter.cpp (hors CI ; tests/CMakeLists.txt ne se configure plus seul, le
+  chemin tools/outil y manque : compiler orbiter.cpp contre DrozCourbes depuis un CMakeLists à la racine).

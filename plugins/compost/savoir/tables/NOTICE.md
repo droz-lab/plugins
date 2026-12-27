@@ -163,8 +163,8 @@ IV 0,13, bVII 0,06.
 
 ## Licence de ces tables
 
-Decision de Fx notee dans `../../NOTES.md` : les donnees de Compost sont en CC BY (version non precisee ; la
-licence du depot reste a trancher a trois). Quelle que soit la suite, qui reprend `rock-corpus.json` doit citer
+Decision de Fx notee dans `../../NOTES.md` : les donnees de Compost sont en CC BY (version non precisee), le
+depot sous AGPLv3 depuis le 07/12/2026. Quelle que soit la suite, qui reprend `rock-corpus.json` doit citer
 le Rock Corpus comme ci-dessus.
 
 Exception : les tables `chordonomicon-*.json` gardent la licence de leur source, CC BY-NC 4.0 (pas d'usage

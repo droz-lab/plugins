@@ -5,6 +5,9 @@
 
 #include "Donnees.h"
 #include "Types.h"
+#include "Metiers.h"
+#include "Ecritures.h"
+#include "Roles.h"
 
 #include <algorithm>
 #include <cmath>
@@ -318,6 +321,12 @@ struct Kit
     int vel[maxPistes] {};
     bool toms = false; // le kit a des toms (fills "toms")
     int clap = -1;     // piste du clap, ou -1
+    // 0.29 (metiers) : la voix du style que joue chaque piste. place[v] == v : la piste joue sa propre voix (jeu d'avant) ;
+    // autre place : elle joue la voix de cette place (meme son ou meme metier) ; -1 : aucune voix du style, le metier ecrit seul.
+    int8_t place[maxPistes] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, -1, -1, -1, -1 };
+    int8_t sonV[maxPistes] {};    // son joue par la piste (metiers::Son)
+    uint8_t metier[maxPistes] {}; // son metier (metiers::Metier)
+    const char* sonStyle[maxPistes] {}; // les cles du style avant les sons choisis (roles des voix)
 };
 
 inline Kit kitDu (const donnees::Style& st) noexcept
@@ -345,16 +354,124 @@ inline Kit kitDu (const donnees::Style& st) noexcept
             k.clap = v;
     }
     // pistes ajoutees (addLane du prototype) : hors styles, note 60 + k
-    static constexpr const char* libres[] = { "Piste 13", "Piste 14", "Piste 15", "Piste 16" };
-    static constexpr const char* sonsLibres[] = { "rim", "tom", "shk", "conga" };
+    // 0.29 : les places 13 a 16 de la Drum Machine (rim, tom, crash, peau), avec leurs notes
+    static constexpr const char* libres[] = { "Rim", "Tom", "Crash", "Peau" };
+    static constexpr const char* sonsLibres[] = { "rim", "tom", "crash", "doum" };
+    static constexpr int notesLibres[] = { 37, 45, 49, 60 };
+    static constexpr int velLibres[] = { 80, 92, 100, 88 };
     for (int v = nbPistes; v < maxPistes; ++v)
     {
         k.nom[v] = libres[v - nbPistes];
         k.son[v] = sonsLibres[v - nbPistes];
-        k.note[v] = 60 + v - nbPistes;
-        k.vel[v] = 90;
+        k.note[v] = notesLibres[v - nbPistes];
+        k.vel[v] = velLibres[v - nbPistes];
     }
+    for (int v = 0; v < maxPistes; ++v)
+    {
+        k.sonV[v] = static_cast<int8_t> (metiers::sonNaturel (v, k.son[v]));
+        if (k.sonV[v] < 0)
+            k.sonV[v] = metiers::peau;
+        k.metier[v] = metiers::metierDe (k.sonV[v]);
+    }
+    for (int v = 0; v < maxPistes; ++v)
+        k.sonStyle[v] = k.son[v]; // roles des voix, meme sans appliquerSons
     return k;
+}
+
+/** 0.29 (metiers) : les sons choisis remplacent ceux du style ; chaque piste trouve la voix du style qu'elle joue.
+    Une voix deja jouee par sa propre piste n'est pas doublee (sauf kick, snare, hats et ride, places fixes) :
+    la piste ecrit alors la partie de son metier. Une voix liberee (sa piste a pris un autre son) va au premier
+    qui joue ce son, sinon au premier du meme metier. */
+inline void appliquerSons (Kit& k, const Reglages& r) noexcept
+{
+    const char* sty[maxPistes];
+    bool naturel[maxPistes] {}, prise[maxPistes] {};
+    for (int v = 0; v < maxPistes; ++v)
+    {
+        sty[v] = k.son[v];
+        k.sonStyle[v] = k.son[v];
+        const int s = metiers::sonChoisi (r, v);
+        if (s >= 0 && s != k.sonV[v])
+        {
+            k.sonV[v] = static_cast<int8_t> (s);
+            k.metier[v] = metiers::metierDe (s);
+            k.son[v] = metiers::cle (s);
+        }
+        naturel[v] = v < nbPistes && k.sonV[v] == (metiers::sonNaturel (v, sty[v]) >= 0 ? metiers::sonNaturel (v, sty[v]) : metiers::peau);
+        k.place[v] = static_cast<int8_t> (naturel[v] ? v : -1);
+        if (naturel[v])
+            prise[v] = true;
+    }
+    for (int v = 0; v < maxPistes; ++v)
+        if (! naturel[v])
+            k.place[v] = static_cast<int8_t> (metiers::placeDe (k.sonV[v]));
+    // 1) une voix libre qui joue exactement ce son ; 2) une voix libre du meme metier (un clap : seulement un clap)
+    for (int passe = 0; passe < 2; ++passe)
+        for (int v = 0; v < maxPistes; ++v)
+        {
+            if (naturel[v] || k.place[v] >= 0)
+                continue;
+            const int m = k.metier[v];
+            for (int u = 8; u < nbPistes; ++u)
+            {
+                if (prise[u])
+                    continue;
+                const int su = metiers::sonDeCle (sty[u]);
+                const bool ok = passe == 0 ? su == k.sonV[v]
+                                           : (m == metiers::backbeat ? su == metiers::clap
+                                                                     : su != metiers::clap && su >= 0 && metiers::metierDe (su) == m);
+                if (ok)
+                {
+                    k.place[v] = static_cast<int8_t> (u);
+                    prise[u] = true;
+                    break;
+                }
+            }
+        }
+    // velocite : celle de la voix jouee, sinon celle du metier
+    static constexpr int velMetier[metiers::nbMetiers] = { 110, 100, 90, 84, 76, 84, 90, 105, 80 };
+    const int vel0[maxPistes] = { k.vel[0], k.vel[1], k.vel[2], k.vel[3], k.vel[4], k.vel[5], k.vel[6], k.vel[7],
+                                  k.vel[8], k.vel[9], k.vel[10], k.vel[11], k.vel[12], k.vel[13], k.vel[14], k.vel[15] };
+    for (int v = 0; v < maxPistes; ++v)
+        if (! naturel[v] && metiers::sonChoisi (r, v) >= 0)
+            k.vel[v] = k.place[v] >= 0 ? vel0[k.place[v]] : velMetier[k.metier[v]];
+    k.toms = false;
+    for (int v = 0; v < maxPistes; ++v)
+        if (std::strcmp (k.son[v], "tomh") == 0 || std::strcmp (k.son[v], "toml") == 0)
+            k.toms = true;
+    if (k.clap >= 0 && std::strcmp (k.son[k.clap], "clap") != 0)
+        k.clap = -1;
+}
+
+/** 0.29 (metiers) : roles des pistes. Une piste qui joue sa voix garde le role du style ; une piste qui joue la voix
+    d'une autre place en prend le role ; une piste sans voix prend celui de son metier. Puis les choix a la main. */
+inline void rolesDuKit (const donnees::Style& st, const Kit& k, const uint8_t* choix, roles::Role* out) noexcept
+{
+    roles::Role nat[maxPistes];
+    roles::resoudre (st, k.sonStyle, nullptr, nat);
+    bool porteur = false;
+    for (int v = 0; v < maxPistes; ++v)
+    {
+        const int u = k.place[v];
+        out[v] = u == v ? nat[v] : (u >= 0 ? nat[u] : roles::libre);
+        if (u >= 0 && out[v] == roles::clave)
+            porteur = true;
+    }
+    for (int v = 0; v < maxPistes; ++v)
+    {
+        if (k.place[v] < 0)
+            switch (k.metier[v])
+            {
+                case metiers::pouls: out[v] = roles::pouls; break;
+                case metiers::backbeat: out[v] = k.sonV[v] == metiers::snareFantome ? roles::accompagnement : roles::backbeat; break;
+                case metiers::timeline: out[v] = porteur ? roles::reponse : roles::clave; porteur = true; break;
+                case metiers::peaux: case metiers::rimshot: out[v] = roles::reponse; break;
+                case metiers::ponctuation: out[v] = roles::libre; break;
+                default: out[v] = roles::accompagnement; break;
+            }
+        if (choix != nullptr && choix[v] > 0 && choix[v] < roles::nbRoles)
+            out[v] = static_cast<roles::Role> (choix[v]);
+    }
 }
 
 /** Kit du pattern : les percus (noms, sons, notes) viennent du style du groupe Percussions, sinon du style principal (applyPerc du prototype). */
@@ -363,7 +480,10 @@ inline Kit kitDe (const Reglages& r) noexcept
     Kit k = kitDu (styleDuRang (r.style));
     const int sp = r.styleGroupe[2] >= 0 ? r.styleGroupe[2] : (r.stylePrincipal >= 0 ? r.stylePrincipal : r.style);
     if (sp == r.style)
+    {
+        appliquerSons (k, r);
         return k;
+    }
     const auto& P = styleDuRang (sp);
     const Kit kp = kitDu (P);
     k.toms = false;
@@ -378,11 +498,20 @@ inline Kit kitDe (const Reglages& r) noexcept
         if (k.clap < 0 && std::strcmp (k.son[v], "clap") == 0)
             k.clap = v;
     }
+    for (int v = 8; v < 12; ++v)
+    {
+        k.sonV[v] = static_cast<int8_t> (metiers::sonNaturel (v, k.son[v]) >= 0 ? metiers::sonNaturel (v, k.son[v]) : metiers::peau);
+        k.metier[v] = metiers::metierDe (k.sonV[v]);
+    }
+    appliquerSons (k, r);
     return k;
 }
 
 //==============================================================================
 // Generation d'une partie (A ou B)
+
+/** 0.16 (Zomban) : styles dont le kick tombe sur tous les temps, quoi qu'il arrive (fills et variations compris). */
+inline bool kickChaqueTemps (const donnees::Style& st) noexcept { return std::strcmp (st.nom, "Psytrance") == 0; }
 
 class Generateur
 {
@@ -392,7 +521,7 @@ public:
     {
         // B un peu plus dense et plus complexe que A, selon la forme (fB du prototype).
         static constexpr double fB[5][2] = { { 0.10, 0.15 }, { 0.15, 0.25 }, { 0.05, 0.10 }, { 0.12, 0.20 }, { 0.08, 0.15 } };
-        const int f = (r.forme < 0 || r.forme > 4) ? 0 : r.forme;
+        const int f = (r.forme < 0 || r.forme > 4) ? 0 : r.forme; // formes libres (24/12) : le dosage de AABA
         sym = r.symetrie;
         e = r.energie;
         d = isB ? std::fmin (1.0, r.densite + fB[f][0]) : r.densite;
@@ -434,7 +563,14 @@ public:
         accentsHats();
         hauteurs();
         dialogue();
+        gestesSurDessin();
+        ecrireMetiers();
+        if (kit.place[2] == 2)
+            snareSousLeClap();
+        appliquerRoles();
         mesRegles();
+        if (kit.place[0] == 0)
+            kickSurLesTemps();
     }
 
 private:
@@ -448,8 +584,13 @@ private:
     int N = 16, bt = 4;
     Motif* o = nullptr;
     bool Kh[maxPas] {}, Sh[maxPas] {};
+    Pas copieK_[maxPas] {}, copieS_[maxPas] {}; // kick et snare du style, avant ecrireMetiers
+    bool copieKS_ = false;
+    int pv_ = -1; // 0.29 (metiers) : voix du style ecrite sur une autre piste (-1 : la piste joue sa propre voix)
 
     Pas* L (int v) noexcept { return o->pistes[v].pas; }
+    /** Place dont la piste joue la voix (regles propres a une place : hats, percus, open hat...). */
+    int P (int v) const noexcept { return pv_ >= 0 ? pv_ : v; }
     /** Longueur de la piste (polymetrie) : la mesure par defaut. */
     int lenV (int v) const noexcept { return (R.longueur[v] >= 2 && R.longueur[v] <= maxPas) ? R.longueur[v] : N; }
     /** out[v][s] du prototype : rien au-dela de la longueur de la piste. */
@@ -556,7 +697,8 @@ private:
     /** Gestes appliques aux grooves : densite, complexite (rolls, decalages), symetrie, energie. */
     void gshape (int v, Pas* lane, int len, int64_t sd, bool pulse) noexcept
     {
-        const bool RL = st.rolls, isH = v == 4 || v == 5 || v == 7, isP = v >= 8 && v < 12;
+        const int pv = P (v);
+        const bool RL = st.rolls, isH = pv == 4 || pv == 5 || pv == 7, isP = pv >= 8 && pv < 12;
         const int hl = len >> 1;
         for (int s = 0; s < len; ++s)
         {
@@ -606,7 +748,7 @@ private:
                     }
                 }
             }
-        if (v == 6 && ! pulse)
+        if (pv == 6 && ! pulse)
         {
             if (e > 0.65 && ! lane[len - 2].on && hash (sd, v, 617) < (e - 0.65) * 2)
                 lane[len - 2] = note (V (v) * 0.8, 100, 5);
@@ -636,7 +778,7 @@ private:
             if (m0[i] != '.')
                 mods |= 1 << (i % 4);
         const int nmods = ((mods & 1) != 0) + ((mods & 2) != 0) + ((mods & 4) != 0) + ((mods & 8) != 0);
-        const bool pulse = nh >= 8 || (nh >= 4 && nmods == 1 && std::strlen (m0) == 16) || st.timeline[v];
+        const bool pulse = nh >= 8 || (nh >= 4 && nmods == 1 && std::strlen (m0) == 16) || st.timeline[P (v)];
         char str[maxPas + 1];
         if (pulse)
             std::memcpy (str, m0, std::strlen (m0) + 1);
@@ -672,7 +814,7 @@ private:
                         saute[s + 1] = true;
                 }
         // densite haute : quelques doublures legeres dans les trous des hats
-        if ((v == 4 || v == 5) && d > 0.75)
+        if ((P (v) == 4 || P (v) == 5) && d > 0.75)
             for (int s = 1; s < len; s += 2)
                 if (! lane[s].on && ! (lane[s - 1].on && lane[s - 1].span > 1) && hash (sd, v, s, 504) < (d - 0.75) * 1.2)
                     lane[s] = note (V (v) * 0.4, 70, 6);
@@ -693,7 +835,21 @@ private:
             return hash (isB && hash (sd, v, q, 123) < 0.45 ? sd + 7777 : sd, v, q, k);
         };
 
-        if (v == 0 || v == 2)
+        const int u = P (v); // la voix du style que joue la piste
+        if ((u == 0 || u == 2) && u != v)
+        {
+            // un second kick ou une seconde snare : la doublure de la premiere
+            // (copie prise avant ecrireMetiers : la piste 0 ou 2 a pu prendre un autre son)
+            const Pas* src = copieKS_ ? (u == 0 ? copieK_ : copieS_) : L (u);
+            for (int s = 0; s < len; ++s)
+                if (src[s % lenV (u)].on)
+                {
+                    lane[s] = src[s % lenV (u)];
+                    lane[s].vel = vel127 (lane[s].vel * V (v) / std::max (1, V (u)));
+                }
+            return;
+        }
+        if (u == 0 || u == 2) // ici u == v : la piste joue sa propre voix de kick ou de snare
         {
             const auto* GK = gpick (sd);
             const char* k0 = GK != nullptr ? ou16 (voieDe (*GK, v)) : vide16;
@@ -734,30 +890,30 @@ private:
 
         // Autres pistes : la voie du groove choisi, recombinee avec les grooves voisins (et les cellules des styles legers).
         const bool leger = st.nbGrooves < 8;
-        const auto& CK = st.cellules[v];
+        const auto& CK = st.cellules[u];
         const auto* g0 = gpick (sd);
-        const bool sansVoie = g0 == nullptr || g0->voies[v] == nullptr;
+        const bool sansVoie = g0 == nullptr || g0->voies[u] == nullptr;
         const donnees::Groove* GG = (leger && sansVoie && CK.nb > 0) ? nullptr : g0;
         if (GG != nullptr)
         {
             const char* pool[64];
             int np = 0;
-            pool[np++] = ou16 (GG->voies[v]);
+            pool[np++] = ou16 (GG->voies[u]);
             for (int i = 0; i < st.nbGrooves && np < 64; ++i)
             {
                 const auto* g = &st.grooves[i];
                 if (g != GG && std::abs (g->intensite - intensite()) <= 1)
-                    pool[np++] = ou16 (g->voies[v]);
+                    pool[np++] = ou16 (g->voies[u]);
             }
             if (leger)
                 for (int i = 0; i < CK.nb && np < 64; ++i)
                     if (std::strlen (CK.liste[i]) == 16)
                         pool[np++] = CK.liste[i];
-            celLane (pool, np, st.ornements[v], v, lane, len, sd, true);
+            celLane (pool, np, st.ornements[u], v, lane, len, sd, true);
         }
-        else if (! celLane (CK.liste, CK.nb, st.ornements[v], v, lane, len, sd, false))
+        else if (! celLane (CK.liste, CK.nb, st.ornements[u], v, lane, len, sd, false))
             return;
-        if (v == 1 || v == 3)
+        if (u == 1 || u == 3)
             for (int s = 0; s < len; ++s)
                 if (lane[s].on && (Kh[s % N] || Sh[s % N]))
                     lane[s] = Pas {};
@@ -779,10 +935,13 @@ private:
             return;
         const double r = hash (seed, isB && hash (seed, 707) < 0.35 ? 1 : 0, 701);
         const char mode = r < 0.28 ? 's' : r < 0.56 ? 'c' : (r < 0.86 || np < 2) ? 'b' : 'a';
+        // 0.17 (Zomban) : la snare garde son backbeat (c'est elle qui declenche Cosmogony) ; le clap s'y ajoute
+        // (seul, ou un coup sur deux) au lieu de la remplacer. Le prototype la remplacait (empreintes gardees).
+        const bool snareGardee = ! R.fillsPrototype;
         for (int j = 0; j < np; ++j)
         {
             const int s = P[j];
-            const bool ns = mode == 's' || mode == 'b' || (mode == 'a' && j % 2 == 0);
+            const bool ns = snareGardee || mode == 's' || mode == 'b' || (mode == 'a' && j % 2 == 0);
             const bool nc = mode == 'c' || mode == 'b' || (mode == 'a' && j % 2 == 1);
             sn[s] = ns ? note (V (2) * (0.85 + 0.2 * e)) : Pas {};
             cl[s] = nc ? note (V (ci) * (0.85 + 0.2 * e)) : Pas {};
@@ -1205,12 +1364,533 @@ private:
         }
     }
 
+    // 0.16 (Zomban, bug) : sur une grille dessinee a la main (Nouveau pattern, Effacer, Completer), tous les pas sont
+    // « ecrits » : les passes du generateur ne les touchaient pas, et les gestes n'agissaient que sur les velocites a la
+    // lecture. Ici les gestes agissent sur le dessin lui-meme, autour de leurs valeurs par defaut (aux defauts : rien ne
+    // change). Densite : coups doux retires / charleys ajoutes ; Complexite : rolls, ghosts ; Symetrie : la 2e moitie
+    // reprend la 1re, ou s'en ecarte ; Energie : accents, open hat. Kick du 1 et backbeat gardes. Rendu deterministe.
+    void gestesSurDessin() noexcept
+    {
+        if (ed == nullptr || ed->sourceGrille == 0 || R.fillsPrototype)
+            return;
+        const int ab = isB ? 1 : 0;
+        const double dD = R.densite - 0.5, dC = R.complexite - 0.4, dS = R.symetrie - 0.6, dE = R.energie - 0.5;
+        if (std::abs (dD) < 1.0e-9 && std::abs (dC) < 1.0e-9 && std::abs (dS) < 1.0e-9 && std::abs (dE) < 1.0e-9)
+            return;
+        const auto dessine = [&] (int v, int s) { return s < lenV (v) && ! ed->verrou[v] && ed->def[ab][v][s] != 0; };
+        const auto H = [&] (int v, int s, int k) { return hash (seed, v, s, 1600 + k); };
+        const auto vel = [] (double a) { return vel127 (a); };
+        const int moitie = N / 2;
+        // Symetrie d'abord (elle recopie), puis le reste sur ce qui en sort
+        if (dS > 0.0 && N % 2 == 0)
+            for (int v = 4; v < nbPistes; ++v)
+                if (lenV (v) == N && H (v, 0, 1) < dS / 0.4)
+                    for (int s = moitie; s < N; ++s)
+                        if (dessine (v, s) && dessine (v, s - moitie))
+                            L (v)[s] = L (v)[s - moitie];
+        if (dS < 0.0)
+            for (int v = 4; v < nbPistes; ++v)
+                for (int s = moitie; s < lenV (v) - 1; ++s)
+                {
+                    Pas& x = L (v)[s];
+                    if (! x.on || s % bt == 0 || ! dessine (v, s) || ! dessine (v, s + 1) || L (v)[s + 1].on)
+                        continue;
+                    if (H (v, s, 2) < -dS / 0.6 * 0.6)
+                    {
+                        L (v)[s + 1] = x; // le coup glisse d'un pas : la 2e moitie ne rejoue plus la 1re
+                        x = Pas {};
+                        ++s;
+                    }
+                }
+        for (int v = 0; v < nbPistes; ++v)
+            for (int s = 0; s < lenV (v); ++s)
+            {
+                if (! dessine (v, s))
+                    continue;
+                Pas& x = L (v)[s];
+                const bool temps = s % bt == 0;
+                const bool garde = (v == 0 && s == 0) || (v == 2 && x.on && x.vel >= 80);
+                // Densite
+                if (dD < 0.0 && x.on && ! garde)
+                {
+                    const double faible = (1.0 - x.vel / 127.0) + (x.prob < 100 ? 0.3 : 0.0) + (temps ? 0.0 : 0.25)
+                                          + ((v == 1 || v == 3) ? 0.3 : 0.0) + (v >= 8 ? 0.15 : 0.0);
+                    if (H (v, s, 3) < -dD * 2.0 * faible)
+                        x = Pas {};
+                }
+                else if (dD > 0.0 && ! x.on && v == 4)
+                {
+                    bool piste = false;
+                    for (int q = 0; q < lenV (4); ++q)
+                        piste = piste || L (4)[q].on;
+                    if (piste && H (v, s, 4) < dD * 2.0 * (s % 2 == 0 ? 0.8 : 0.45))
+                    {
+                        x.on = true;
+                        x.vel = vel (V (4) * (s % 2 == 0 ? 0.75 : 0.55));
+                        x.prob = 100;
+                        x.ecart = 6;
+                        x.roll = 1;
+                    }
+                }
+                // Complexite
+                if (x.on && dC > 0.0 && v >= 4 && v < 8 && ! temps && x.roll <= 1 && H (v, s, 5) < dC * 0.9)
+                {
+                    x.roll = H (v, s, 6) < 0.6 ? 2 : 3;
+                    x.vel = vel (x.vel * 0.85);
+                }
+                if (x.on && dC < 0.0)
+                {
+                    if (x.roll > 1 && H (v, s, 7) < -dC * 2.5)
+                    {
+                        x.roll = 1;
+                        x.span = 1;
+                        x.gl = 0;
+                    }
+                    if ((v == 1 || v == 3) && H (v, s, 8) < -dC * 2.0)
+                        x = Pas {};
+                }
+                // Energie
+                if (x.on && dE != 0.0)
+                {
+                    const double acc = temps ? 1.0 + dE * 0.5 : 1.0 + dE * 0.15;
+                    x.vel = vel (x.vel * acc);
+                    if (dE < 0.0 && v == 6 && H (v, s, 9) < -dE * 2.0)
+                        x = Pas {};
+                }
+            }
+        // Complexite : ghost de caisse juste avant une caisse ; Energie : open hat sur le dernier contretemps
+        if (dC > 0.0)
+            for (int s = 1; s < N; ++s)
+                if (on (2, s) && dessine (3, s - 1) && ! on (3, s - 1) && ! on (2, s - 1) && H (3, s, 10) < dC * 1.2)
+                {
+                    Pas& g = L (3)[s - 1];
+                    g.on = true;
+                    g.vel = vel (V (3) > 0 ? V (3) : 38);
+                    g.prob = 100;
+                    g.ecart = 6;
+                    g.roll = 1;
+                }
+        if (dE > 0.25)
+        {
+            const int s = N - std::max (1, bt >> 1);
+            if (s >= 0 && dessine (6, s) && ! on (6, s) && H (6, s, 11) < (dE - 0.25) * 4.0)
+            {
+                Pas& o = L (6)[s];
+                o.on = true;
+                o.vel = vel ((V (6) > 0 ? V (6) : 100) * 0.9);
+                o.prob = 100;
+                o.ecart = 4;
+                o.roll = 1;
+                if (dessine (4, s))
+                    L (4)[s] = Pas {};
+            }
+        }
+    }
+
+    // 0.16 (Zomban) : en psytrance le kick tombe sur tous les temps, et seulement la (pas ce qui est dessine)
+    // 0.17 (Zomban) : la snare declenche Cosmogony ; un style ecrit seulement au clap (dub techno, dembow...)
+    // la double sur les coups forts du clap, a peine en dessous, pour qu'elle ne disparaisse jamais.
+    //==========================================================================
+    // 0.29 (Zomban, 25/12) : metiers. Une piste qui ne joue pas sa propre voix (son choisi, pistes 13 a 16)
+    // joue la voix du style qui a ce son (ou ce metier), sinon la partie de son metier, ecrite ici.
+
+    void ecrireMetiers() noexcept
+    {
+        const int n = nbActives (ed);
+        std::copy (L (0), L (0) + maxPas, copieK_);
+        std::copy (L (2), L (2) + maxPas, copieS_);
+        copieKS_ = true;
+        for (int v = 0; v < n; ++v)
+        {
+            if (kit.place[v] == v)
+                continue;
+            Pas* lane = L (v);
+            for (int s = 0; s < maxPas; ++s)
+                lane[s] = Pas {};
+            if (! verrou (v))
+            {
+                if (kit.place[v] >= 0)
+                {
+                    pv_ = kit.place[v];
+                    piste (v);
+                    pv_ = -1;
+                }
+                else
+                    ecrireMetier (v);
+            }
+            fin (v);
+        }
+        copieKS_ = false;
+    }
+
+    /** Le metier joue seul (aucune voix du style n'a ce son ni ce metier). */
+    void ecrireMetier (int v) noexcept
+    {
+        Pas* lane = L (v);
+        const int len = lenV (v);
+        const int64_t sd = sdPiste (v) + 4243 + (isB ? 911 : 0);
+        const int I = intensite();
+        const int sv = kit.sonV[v];
+        const double vb = V (v) * (0.85 + 0.3 * e);
+        const int contre = bt == 4 ? 2 : bt - 1; // la croche du contretemps (ternaire : la derniere croche du temps)
+        const auto H = [&] (int s, int k) { return hash (sd, v, s, k); };
+        const auto poser = [&] (int s, double vel, uint8_t prob = 100, uint8_t roll = 1) {
+            if (s >= 0 && s < len && libre (v, s))
+                lane[s] = note (vel * (0.94 + 0.12 * H (s, 7)), prob, 5, roll);
+        };
+        const int Nm = std::min (N, len);
+        // 0.31 : la partie ecrite pour ce style, si elle existe (Ecritures.h)
+        if (const auto* ec = ecritures::trouver (st.nom, st.famille, kit.metier[v], sv, I, hash (sdPiste (v), v, 57)))
+        {
+            const char* pat = (isB && ec->b != nullptr) ? ec->b : ec->a;
+            for (int s = 0; s < len; ++s)
+            {
+                const char ch = pi (pat, s % N, N);
+                if (ch == '.' || ! libre (v, s))
+                    continue;
+                Pas p = lireNote (ch, V (v), e);
+                if (! p.on)
+                    continue;
+                p.vel = vel127 (p.vel * (0.94 + 0.12 * H (s, 7)));
+                if (p.vel < 60 && d < 0.4 && H (s, 8) < 0.3)
+                    continue; // peu de densite : les coups faibles tombent parfois
+                lane[s] = p;
+            }
+            return;
+        }
+        switch (kit.metier[v])
+        {
+            case metiers::grain:
+            {
+                if (sv == metiers::tambourin)
+                {
+                    for (int s = 0; s < Nm; ++s)
+                    {
+                        if (s % bt == contre)
+                            poser (s, vb);
+                        else if (I >= 3 && Sh[s] && s % bt == 0)
+                            poser (s, vb * 0.9);
+                        else if (d > 0.6 && s % 2 == 1)
+                            poser (s, vb * 0.4, 60);
+                    }
+                    break;
+                }
+                const int pas = (I >= 3 || d > 0.55 || bt != 4) ? 1 : 2;
+                for (int s = 0; s < Nm; s += pas)
+                {
+                    const double f = s % bt == contre ? 1.0 : (s % bt == 0 ? 0.62 : 0.46);
+                    poser (s, vb * f, (f < 0.5 && d < 0.5) ? 75 : 100);
+                }
+                break;
+            }
+            case metiers::timeline:
+            {
+                const int m = R.claveModele > 0 ? R.claveModele : roles::modeleDuStyle (st, R.graine);
+                uint32_t mq = roles::masque (m, N, isB ? 1 : 0);
+                if (mq == 0)
+                    mq = roles::masque (4, N, 0); // tresillo
+                if (sv == metiers::triangle)
+                {
+                    for (int s = 0; s < Nm; ++s)
+                        if (s % bt == contre)
+                            poser (s, vb * 0.7);
+                        else if (I >= 4 && s % 2 == 1)
+                            poser (s, vb * 0.4, 60);
+                    break;
+                }
+                if (sv == metiers::woodblock)
+                {
+                    // la reponse a la clave : dans ses trous, une double croche apres ses coups
+                    for (int s = 0; s < Nm && s < 32; ++s)
+                        if ((mq >> s) & 1u)
+                        {
+                            const int t = s + 2;
+                            if (t < Nm && ((mq >> t) & 1u) == 0 && H (s, 11) < 0.55 + 0.1 * I)
+                                poser (t, vb * 0.85);
+                        }
+                    break;
+                }
+                bool premier = true;
+                for (int s = 0; s < Nm && s < 32; ++s)
+                    if ((mq >> s) & 1u)
+                    {
+                        poser (s, vb * (premier ? 1.08 : 0.95));
+                        premier = false;
+                    }
+                break;
+            }
+            case metiers::peaux:
+            {
+                if (sv == metiers::conga && N == 16 && len >= 16)
+                {
+                    // tumbao : slaps sur 2 et 4, tons ouverts au bout de chaque moitie, talons-pointes en fantomes
+                    static constexpr int pos[] = { 4, 7, 12, 14, 15 };
+                    static constexpr double fv[] = { 1.0, 0.8, 0.6, 0.95, 0.9 };
+                    for (int i = 0; i < 5; ++i)
+                        if (I >= 2 || i != 1)
+                            poser (pos[i], vb * fv[i]);
+                    if (I >= 3)
+                        for (int s : { 0, 2, 8, 10 })
+                            poser (s, vb * 0.35, d < 0.4 ? 70 : 100);
+                    break;
+                }
+                const bool grave = sv == metiers::tomBasse || sv == metiers::peau;
+                static constexpr int kA[] = { 5, 5, 6, 7, 7 }, kM[] = { 3, 3, 5, 5, 6 }, kG[] = { 2, 2, 3, 3, 4 };
+                const int k = std::max (1, (sv == metiers::tomAigu ? kA : (grave ? kG : kM))[I - 1] * N / 16);
+                const int rot = entier (hash (sdPiste (v), v, 21) * N) + (isB ? 2 : 0);
+                for (int s = 0; s < Nm; ++s)
+                    if (euclide (k, N, rot, s) && ! (sv != metiers::tomAigu && Kh[s]))
+                    {
+                        const bool fort = s % bt == 0;
+                        poser (s, vb * (fort ? 1.0 : 0.76), (! fort && d < 0.35) ? 70 : 100);
+                    }
+                break;
+            }
+            case metiers::ponctuation:
+            {
+                if (sv != metiers::glitch)
+                    break; // crash, metal : le 1 de la phrase, l'apres-fill et le drop (caseJouee)
+                const int nb = 1 + I / 2;
+                for (int i = 0; i < nb; ++i)
+                {
+                    const int s = entier (H (i, 31) * Nm);
+                    if (! Kh[s % N] && ! lane[s].on)
+                        poser (s, vb * (0.6 + 0.4 * H (i, 32)), 85, static_cast<uint8_t> (H (i, 33) < 0.6 ? 3 : 2));
+                }
+                break;
+            }
+            case metiers::rimshot:
+            {
+                const bool croise = detail::famille (st, "Downtempo") || detail::famille (st, "Hip-hop") || std::strcmp (st.nom, "Reggae one drop") == 0;
+                bool sh = false;
+                for (int s = 0; s < Nm; ++s)
+                    sh = sh || Sh[s];
+                if (croise && sh)
+                {
+                    for (int s = 0; s < Nm; ++s)
+                        if (Sh[s] && s % bt == 0)
+                            poser (s, vb);
+                    break;
+                }
+                // la reponse a la snare : sur le dernier quart de quelques temps, jamais sur elle
+                int n = 0;
+                const int maxi = 2 + I / 2;
+                for (int s = bt - 1; s < Nm && n < maxi; s += bt)
+                    if (! Sh[s] && H (s, 41) < 0.45 + 0.08 * I)
+                    {
+                        poser (s, vb * (0.8 + 0.2 * H (s, 42)));
+                        ++n;
+                    }
+                if (n == 0 && Nm >= bt)
+                    poser (Nm - 1, vb * 0.9); // au moins l'appel de la mesure suivante
+                break;
+            }
+            case metiers::backbeat:
+            {
+                // un clap sans clap dans le style : pose sur les coups forts de la snare (2 et 4 sinon)
+                bool sh = false;
+                for (int s = 0; s < Nm; ++s)
+                    if (Sh[s] && s % bt == 0)
+                    {
+                        poser (s, vb);
+                        sh = true;
+                    }
+                if (! sh)
+                    for (int s = bt; s < Nm; s += 2 * bt)
+                        poser (s, vb);
+                break;
+            }
+            default: // pouls, charley, ride ont toujours une voix (kick, hats, ride)
+                break;
+        }
+    }
+
+    void snareSousLeClap() noexcept
+    {
+        int ci = kit.clap;
+        for (int v = 8; v < nbPistes && ci < 0; ++v)
+            if (kit.son[v] != nullptr && std::strcmp (kit.son[v], "rim") == 0)
+                ci = v; // pas de clap (organic house...) : le rim
+        if (R.fillsPrototype || verrou (2))
+            return;
+        Pas* sn = L (2);
+        for (int s = 0; s < lenV (2); ++s)
+            if (sn[s].on)
+                return; // la snare joue deja : rien a faire
+        bool posee = false;
+        if (ci >= 0 && ! verrou (ci))
+        {
+            const Pas* cl = L (ci);
+            const int n = std::min (lenV (2), lenV (ci));
+            for (int s = 0; s < n; ++s)
+                if (cl[s].on && cl[s].vel >= 50 && libre (2, s))
+                {
+                    Pas x = cl[s];
+                    x.vel = vel127 (cl[s].vel * 0.9);
+                    x.ajout = false;
+                    sn[s] = x;
+                    posee = true;
+                }
+        }
+        if (! posee) // ni clap ni rim : une snare douce sur les temps pairs
+            for (int s = bt; s < lenV (2); s += 2 * bt)
+                if (libre (2, s))
+                    sn[s] = note (V (2) * 0.75);
+    }
+
+    // 0.17 (Zomban) : la hierarchie des roles. La clave (modele du style ou choisi, ou imposee par Cosmogony) est
+    // jouee par sa piste ; la reponse s'ecarte de ses accents et repond juste apres ; l'accompagnement accentue avec
+    // elle ; kick et snare appuient ses accents. Sans piste « clave », le kick la porte avec la snare (composite).
+    uint32_t masqueClave() const noexcept
+    {
+        if ((R.claveExt[0] | R.claveExt[1]) != 0)
+            return isB && R.claveExt[1] != 0 ? R.claveExt[1] : R.claveExt[0];
+        const int m = R.claveModele > 0 ? R.claveModele : roles::modeleDuStyle (st, R.graine);
+        return roles::masque (m, N, isB ? 1 : 0);
+    }
+
+    void appliquerRoles() noexcept
+    {
+        const double k = R.claveDose;
+        if (R.fillsPrototype || k <= 0.0)
+            return;
+        const uint32_t M = masqueClave();
+        if (M == 0)
+            return;
+        roles::Role ro[maxPistes];
+        rolesDuKit (st, kit, R.role, ro);
+        const auto acc = [&] (int s) { return ((M >> (s % N)) & 1u) != 0; };
+        bool porteur = false;
+        const int na = nbActives (ed); // 0.29 : les pistes 13 a 16 suivent aussi leur role
+        for (int v = 0; v < na; ++v)
+            porteur = porteur || ro[v] == roles::clave;
+        for (int v = 0; v < na; ++v)
+        {
+            if (verrou (v))
+                continue;
+            Pas* l = L (v);
+            const int n = lenV (v);
+            switch (ro[v])
+            {
+                case roles::clave:
+                    for (int s = 0; s < n; ++s)
+                    {
+                        if (! libre (v, s))
+                            continue;
+                        if (acc (s))
+                        {
+                            if (! l[s].on && hash (seed, v, s, 901) < 0.35 + 0.65 * k)
+                                l[s] = note (V (v) * (0.95 + 0.1 * e));
+                            else if (l[s].on)
+                                l[s].vel = vel127 (std::max<double> (l[s].vel, V (v) * (0.9 + 0.15 * k)));
+                        }
+                        else if (l[s].on)
+                        {
+                            if (hash (seed, v, s, 902) < k)
+                                l[s] = Pas {};
+                            else
+                                l[s].vel = vel127 (l[s].vel * (1.0 - 0.4 * k));
+                        }
+                    }
+                    break;
+                case roles::reponse:
+                {
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on && acc (s) && hash (seed, v, s, 903) < 0.8 * k)
+                            l[s] = Pas {};
+                    for (int s = 0; s < n; ++s)
+                    {
+                        if (! acc (s))
+                            continue;
+                        const int r = acc (s + 2) ? s + 1 : s + 2; // juste apres l'accent, dans le trou
+                        if (r < n && ! acc (r) && libre (v, r) && ! l[r].on && hash (seed, v, s, 904) < 0.5 * k)
+                            l[r] = note (V (v) * (0.6 + 0.15 * e));
+                    }
+                    break;
+                }
+                case roles::accompagnement:
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on)
+                            l[s].vel = vel127 (l[s].vel * (acc (s) ? 1.0 + 0.18 * k : 1.0 - 0.1 * k));
+                    break;
+                case roles::pouls:
+                case roles::backbeat:
+                    for (int s = 0; s < n; ++s)
+                        if (libre (v, s) && l[s].on && acc (s))
+                            l[s].vel = vel127 (l[s].vel * (1.0 + 0.12 * k));
+                    if (v == 0 && ! porteur) // le kick seul (pas le ghost kick)
+                    {
+                        // composite : le kick prend les accents de la clave qui ne tombent ni sur la snare ni a cote
+                        for (int s = 0; s < n; ++s)
+                            if (acc (s) && ! l[s].on && libre (v, s) && ! on (2, s) && ! on (2, s + 1) && ! on (2, s - 1)
+                                && hash (seed, v, s, 905) < 0.45 * k)
+                                l[s] = note (V (v) * 0.9);
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    void kickSurLesTemps() noexcept
+    {
+        if (R.fillsPrototype || ! kickChaqueTemps (st) || verrou (0))
+            return;
+        for (int s = 0; s < lenV (0); ++s)
+            if (libre (0, s))
+            {
+                if (s % bt != 0)
+                    L (0)[s] = Pas {};
+                else if (! L (0)[s].on)
+                {
+                    Pas x;
+                    x.on = true;
+                    x.vel = vel127 (kit.vel[0] > 0 ? kit.vel[0] : 112);
+                    x.prob = 100;
+                    x.ecart = 4;
+                    x.roll = 1;
+                    L (0)[s] = x;
+                }
+            }
+    }
+
     // Mes regles (applyRules du prototype), apres le dialogue
     void mesRegles() noexcept
     {
         const uint32_t M = R.regles;
         if (M == 0)
             return;
+        if (M & regles::basique)
+        {
+            // 0.16 : pattern basique, seulement kick, snare et charley
+            for (int v = 0; v < nbPistes; ++v)
+                if (! regles::pisteBasique (v))
+                    for (int s = 0; s < lenV (v); ++s)
+                        if (libre (v, s))
+                            L (v)[s] = Pas {};
+        }
+        if (M & (regles::deuxMains | regles::pasKickPercus))
+        {
+            // 0.16 : deux mains comme un batteur, kick et percus jamais ensemble
+            for (int s = 0; s < N; ++s)
+            {
+                bool jouent[nbPistes] {}, garde[nbPistes] {};
+                uint8_t roll[nbPistes] {};
+                for (int v = 0; v < nbPistes; ++v)
+                {
+                    jouent[v] = on (v, s);
+                    garde[v] = ! libre (v, s);
+                    roll[v] = jouent[v] ? L (v)[s].roll : 1;
+                }
+                bool apres[nbPistes];
+                std::memcpy (apres, jouent, sizeof (apres));
+                regles::filtrerPas (M, apres, roll, garde, nbPistes);
+                for (int v = 0; v < nbPistes; ++v)
+                    if (jouent[v] && ! apres[v])
+                        L (v)[s] = Pas {};
+            }
+        }
         const auto ok = [&] (int v, int s) { return s < lenV (v) && libre (v, s); };
         const auto at = [&] (int v, int s) -> Pas* { return s < lenV (v) && on (v, s) ? &L (v)[s] : nullptr; };
         const auto hit = [&] (int v, int s) { const Pas* x = at (v, s); return x != nullptr && x->prob >= 50; };
@@ -1392,6 +2072,21 @@ struct Calques
     bool varChangent = true;                         // les variations changent a chaque cycle
     int varVerrou = -1;                              // cycle garde (-1 = aucun)
     bool fillsFixes = false;                         // 0.12 (Vie basse) : chaque fill rejoue le meme break d'un cycle a l'autre
+    // 0.16 (Zomban) : dosage des types de fill et de variation, 1 = tel quel (0 a 2)
+    double doseFill[9] { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    double doseVar[4] { 1, 1, 1, 1 }; // ajouts, trou d'un temps, rolls / retraits, hauteur
+    // 0.22 (Zomban) : structure dessinee au crayon (onglet Structure). Quand main est vrai et l'arc actif,
+    // l'arc suit arcMain (-100..100) et les fills tombent la ou fillMain les pose (type t + 1), plus de fill automatique.
+    bool main = false;
+    int8_t arcMain[32] {};
+    uint8_t fillMain[32] {};
+    bool fillsDoses() const noexcept
+    {
+        for (double d : doseFill)
+            if (d != 1.0)
+                return true;
+        return false;
+    }
 };
 
 /** arcAt du prototype : -1..1 selon la mesure dans l'arc. */
@@ -1399,6 +2094,8 @@ inline double arcA (const Calques& cq, int bar) noexcept
 {
     if (cq.arc <= 1)
         return 0.0;
+    if (cq.main)
+        return std::clamp (cq.arcMain[((bar % cq.arc) + cq.arc) % cq.arc % 32] / 100.0, -1.0, 1.0);
     const double p = (bar % cq.arc) / double (cq.arc - 1);
     switch (cq.arcForme)
     {
@@ -1449,6 +2146,14 @@ struct CacheArc
         outB = &b[i];
     }
 };
+
+/** 0.22 : la mesure bar finit-elle par un fill ? Structure dessinee (arc actif) : fillMain ; sinon les cases Fill du cycle. */
+inline bool fillA (const Calques& cq, int bar) noexcept
+{
+    if (cq.main && cq.arc > 0)
+        return cq.fillMain[((bar % cq.arc) + cq.arc) % cq.arc % 32] != 0;
+    return cq.fill[((bar % 4) + 4) % 4];
+}
 
 enum class Origine : uint8_t { base, variation, fill };
 
@@ -1520,6 +2225,35 @@ inline int typeFill (const Reglages& r, const Kit& kit, const Calques& cq, int b
         const int64_t q = L > 1 ? (j + o) % (2 * L - 2) : 0;
         ty = T[q < L ? q : 2 * L - 2 - q];
     }
+    else if (cq.fillsDoses())
+    {
+        // 0.16 : dosage. Chaque type du style pese sa dose (0 a 200 %) ; au-dessus de 100 %, un type absent du style
+        // entre avec le surplus. Tout a 100 % : le tirage du prototype (plus bas).
+        double P[nbTypesFill] {};
+        for (int i = 0; i < n0; ++i)
+            P[T0[i]] += cq.doseFill[T0[i]];
+        for (int t = 0; t < nbTypesFill; ++t)
+            if (P[t] == 0.0 && cq.doseFill[t] > 1.0 && (t != 1 || kit.toms) && ! (r.fillsPrototype && t == 8))
+                P[t] = cq.doseFill[t] - 1.0;
+        double tot = 0.0;
+        for (double x : P)
+            tot += x;
+        if (tot <= 0.0)
+            ty = n0 > 0 ? T0[entier (hash (sd, 801) * n0)] : 0;
+        else
+        {
+            double h = hash (sd, 801) * tot;
+            ty = 0;
+            for (int t = 0; t < nbTypesFill; ++t)
+                if (P[t] > 0.0)
+                {
+                    ty = t;
+                    if (h < P[t])
+                        break;
+                    h -= P[t];
+                }
+        }
+    }
     else
         ty = n0 > 0 ? T0[entier (hash (sd, 801) * n0)] : 0;
     if (ty == 1 && ! kit.toms)
@@ -1537,6 +2271,9 @@ inline DescFill descFill (const Reglages& r, const Kit& kit, const Calques& cq, 
 {
     if (cq.fillVerrou)
         return { cq.fillSd, cq.fillTy };
+    if (cq.main && cq.arc > 0)
+        if (const int t = cq.fillMain[((bar % cq.arc) + cq.arc) % cq.arc % 32]; t > 0) // 0.22 : type pose a la main
+            return { graineFill (r, cq.fillsFixes ? bar % cq.arc : bar), std::min (t - 1, nbTypesFill - 1) };
     const int b = cq.fillsFixes ? ((bar % 4) + 4) % 4 : bar;
     const int64_t sd = graineFill (r, b);
     return { sd, typeFill (r, kit, cq, b, sd) };
@@ -1727,6 +2464,63 @@ inline int fillX (const Reglages& r, const Kit& kit, const DescFill& D, int v, i
 }
 } // namespace detail
 
+/** 0.29 (metiers) : une piste sans voix du style (son choisi sans equivalent, pistes 13 a 16).
+    Crash et metal : le 1 de la phrase (de chaque cycle a intensite haute) et le 1 apres un fill.
+    Fills : les toms et les peaux jouent les fills toms et percus ; tout se tait dans coupure, silence et break. */
+inline Case caseMetier (const Reglages& r, const Kit& kit, const Calques& cq, int bar, int s, int v, bool fills, bool fOn, double fr,
+                        int FL, const DescFill& D, Case out) noexcept
+{
+    const int N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16, bt = pasParTemps (N);
+    const int I = r.intensite < 1 ? 1 : (r.intensite > 5 ? 5 : r.intensite);
+    const int sv = kit.sonV[v];
+    const bool eclat = kit.metier[v] == metiers::ponctuation && sv != metiers::glitch;
+    if (eclat && s == 0 && ! out.x.on)
+    {
+        const int phrase = cq.arc > 0 ? cq.arc : 8;
+        const bool apresFill = fills && bar > 0 && fillA (cq, bar - 1);
+        const bool metal = sv == metiers::metal;
+        const bool debut = bar % phrase == 0 ? I >= 2 : (bar % 4 == 0 && I >= (metal ? 5 : 4));
+        if ((apresFill && (! metal || I >= 3)) || debut)
+        {
+            out.x = note (kit.vel[v] * (0.9 + 0.1 * r.energie), 100, 4);
+            out.origine = Origine::fill;
+        }
+        return out;
+    }
+    if (! fOn || eclat)
+        return out;
+    const char* ty = NOMS_FILL[D.ty];
+    const auto is = [&] (const char* m) { return std::strcmp (ty, m) == 0; };
+    const int t = s - (N - FL);
+    if (is ("coupure") || is ("silence") || is ("break"))
+    {
+        if (out.x.on)
+        {
+            out.x = Pas {};
+            out.origine = Origine::fill;
+        }
+        return out;
+    }
+    const bool tomV = sv == metiers::tomAigu || sv == metiers::tom || sv == metiers::tomBasse || sv == metiers::peau;
+    if ((is ("toms") || is ("batteur") || is ("unisson")) && tomV)
+    {
+        // les toms descendent : l'aigu au debut du fill, le grave a la fin
+        const double place = sv == metiers::tomAigu ? 0.0 : (sv == metiers::tom ? 0.34 : 0.67);
+        const bool joue = fr >= place && fr < place + 0.4 && (t % 2 == 0 || FL <= bt);
+        out.x = joue ? note ((s % bt == 0 ? 100 : 80) + 18 * fr, 100, 5) : Pas {};
+        out.origine = Origine::fill;
+        return out;
+    }
+    if (is ("percus") && kit.metier[v] != metiers::backbeat)
+    {
+        const bool joue = (t + entier (hash (D.sd, v, 804) * 3)) % 3 == 0;
+        out.x = joue ? note (70 + 45 * fr, 100, 5, fr > 0.85 ? 2 : 1) : Pas {};
+        out.origine = Origine::fill;
+        return out;
+    }
+    return out;
+}
+
 /** cellAt du prototype : la grille, la lecture et l'export montrent la meme chose. */
 inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, const Motif& a, const Motif& b, int bar, int s, int v,
                        bool variations = true, bool fills = true) noexcept
@@ -1739,21 +2533,29 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     const int64_t n = static_cast<int64_t> (bar) * N + s;
     const Pas b0 = G.pistes[v].pas[n % lenP];
     Case out { b0, Origine::base };
-    if (v >= nbPistes) // piste ajoutee : ni fill ni variation
-        return out;
+    // 0.29 (metiers) : la voix du style que joue la piste decide de ses fills et variations ; sans voix, le metier
+    const int w = kit.place[v];
+    if (w >= 0 && (r.regles & regles::basique) != 0 && ! regles::pisteBasique (w))
+        return out; // 0.16 : pattern basique, ni fill ni variation sur les autres pistes
     // fin d'arc : fill deux fois plus long (et sur 2 mesures quand le fill fait deja la mesure)
     const int FL0 = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);  // mesure, demi-mesure (N >> 1), un temps
-    const bool ae = cq.arc > 0 && bar % cq.arc == cq.arc - 1;
-    const bool ap = cq.arc > 0 && FL0 == N && bar % cq.arc == cq.arc - 2;
+    const bool ae = ! cq.main && cq.arc > 0 && bar % cq.arc == cq.arc - 1; // 0.22 : structure dessinee, pas de fill de fin d'arc
+    const bool ap = ! cq.main && cq.arc > 0 && FL0 == N && bar % cq.arc == cq.arc - 2;
     const int FL = ae ? std::min (N, FL0 * 2) : (ap ? N : FL0);
     const int f0 = N - FL;
     const double fr = ap ? 0.5 * s / N : ((ae && FL0 == N) ? 0.5 + 0.5 * s / N : (s - f0) / double (FL));
-    const bool fOn = fills && s >= f0 && (cq.fill[bc] || ae || ap);
+    const bool fOn = fills && s >= f0 && (fillA (cq, bar) || ae || ap);
     const bool vOn = variations && cq.variation[bc];
+    if (w < 0)
+    {
+        if ((r.regles & regles::basique) != 0)
+            return out;
+        return caseMetier (r, kit, cq, bar, s, v, fills, fOn, fr, FL, fOn ? descFill (r, kit, cq, ap ? bar + 1 : bar) : DescFill {}, out);
+    }
     if (fOn)
     {
         Pas fx;
-        if (detail::fillX (r, kit, descFill (r, kit, cq, ap ? bar + 1 : bar), v, s, fr, FL, out.x, fx) != 0)
+        if (detail::fillX (r, kit, descFill (r, kit, cq, ap ? bar + 1 : bar), w, s, fr, FL, out.x, fx) != 0)
         {
             const bool change = fx.on != out.x.on || (fx.on && (fx.vel != out.x.vel || fx.roll != out.x.roll));
             out.x = fx;
@@ -1763,30 +2565,40 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     }
     const auto& st = styleDuRang (r.style);
     // apres un fill : crash, ou open hat sur le 1 dans les styles a kick 4 temps
-    if (fills && s == 0 && bar > 0 && cq.fill[(bc + 3) % 4] && ! out.x.on)
+    if (fills && s == 0 && bar > 0 && fillA (cq, bar - 1) && ! out.x.on)
     {
-        if (std::strcmp (kit.son[v], "crash") == 0 || (! kit.toms && v == 6 && st.quatre))
+        // 0.35 (Zomban) : pas a chaque fois ; plus souvent quand l'energie est haute
+        const bool tombe = r.fillsPrototype || hash (descFill (r, kit, cq, bar - 1).sd, 1602) < 0.45 + 0.5 * borne (r.energie, 0.0, 1.0);
+        if (tombe && (std::strcmp (kit.son[v], "crash") == 0 || (! kit.toms && w == 6 && v == 6 && st.quatre)))
         {
             out.x = note (std::strcmp (kit.son[v], "crash") == 0 ? 105 : 100);
             out.origine = Origine::fill;
         }
     }
     // 4 fois sur 10, le fill ecrit du style (cale sur la fin de la mesure) prend la place des regles
-    if (fOn && st.fill[v] != nullptr && hash (descFill (r, kit, cq, bar).sd, 821) < 0.4)
+    if (fOn && st.fill[w] != nullptr && hash (descFill (r, kit, cq, bar).sd, 821) < 0.4)
     {
-        const char* f = st.fill[v];
+        const char* f = st.fill[w];
         const int i = static_cast<int> (std::strlen (f)) - (N - s);
         if (i >= 0 && N - s <= FL)
         {
             const Pas avant = out.x;
             out.x = lireNote (f[i], kit.vel[v], r.energie);
-            if (out.x.on && v == 3)
+            if (out.x.on && w == 3)
                 out.x.ajout = true;
             if (out.x.on != avant.on || out.x.vel != avant.vel)
                 out.origine = Origine::fill;
         }
     }
-    if (vOn && v >= 4 && v < 12)
+    // 0.17 : la piste qui porte la clave ne varie pas (elle tient la phrase), les autres varient autour
+    bool porteClave = false;
+    if (vOn && r.claveDose >= 0.3 && ! r.fillsPrototype && w >= 8)
+    {
+        roles::Role ro[maxPistes];
+        rolesDuKit (st, kit, r.role, ro);
+        porteClave = ro[v] == roles::clave;
+    }
+    if (vOn && w >= 4 && w < 12 && ! porteClave)
     {
         const int64_t VS = ! cq.varChangent ? static_cast<int64_t> (r.graine)
                                             : static_cast<int64_t> (r.graine) * 7919 + static_cast<int64_t> (cq.varVerrou >= 0 ? cq.varVerrou : bar / 4) * 131 + 17;
@@ -1796,23 +2608,23 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         for (int q = 0; q < lenP; ++q)
             laneVide = laneVide && ! lane[q].on;
         const bool crash = std::strcmp (kit.son[v], "crash") == 0, clap = std::strcmp (kit.son[v], "clap") == 0;
-        if (! out.x.on && ! laneVide && ! crash && hash (VS, bc, v, s, 55) < vari * (v < 8 ? 0.3 : 0.2))
+        if (! out.x.on && ! laneVide && ! crash && hash (VS, bc, v, s, 55) < vari * (w < 8 ? 0.3 : 0.2) * cq.doseVar[0])
         {
             const int roll = hash (VS, bc, v, s, 56) < 0.35 ? (hash (VS, bc, v, s, 58) < 0.5 ? 2 : 3) : 1;
             out.x = note (kit.vel[v] * (0.45 + 0.3 * hash (VS, bc, v, s, 57)), 100, 8, static_cast<uint8_t> (roll));
             out.x.ajout = true;
             out.origine = Origine::variation;
         }
-        if (out.x.on && hash (VS, bc, 808) < vari * 1.6)
+        if (out.x.on && hash (VS, bc, 808) < vari * 1.6 * cq.doseVar[1])
         {
             const int gb = entier (hash (VS, bc, 809) * (N / double (bt)));
-            if (s / bt == gb && ! clap && (v < 8 || hash (VS, bc, v, 810) < 0.7))
+            if (s / bt == gb && ! clap && (w < 8 || hash (VS, bc, v, 810) < 0.7))
             {
                 out.x = Pas {};
                 out.origine = Origine::variation;
             }
         }
-        if (out.x.on && ! out.x.ajout && hash (VS, bc, v, s, 61) < vari * 0.22)
+        if (out.x.on && ! out.x.ajout && hash (VS, bc, v, s, 61) < vari * 0.22 * cq.doseVar[2])
         {
             const double h = hash (VS, bc, v, s, 62);
             if (h < 0.45)
@@ -1827,17 +2639,19 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         // variation de hauteur : percus deja melodiques ou rolls de hats (glisse), dans la gamme
         const char* sn = kit.son[v];
         const bool exclu = sn != nullptr && (std::strcmp (sn, "clap") == 0 || std::strcmp (sn, "crash") == 0 || std::strcmp (sn, "shk") == 0);
-        if (out.x.on && ! exclu && ((v >= 8 && out.x.aPt) || (v < 8 && out.x.roll > 1)) && hash (VS, bc, v, s, 64) < vari * 0.45)
+        if (out.x.on && ! exclu && ((w >= 8 && out.x.aPt) || (w < 8 && out.x.roll > 1)) && hash (VS, bc, v, s, 64) < vari * 0.45 * cq.doseVar[3])
         {
             const double h = hash (VS, bc, v, s, 65);
             static constexpr int G[] = { 3, 5, 7 }, P[] = { -5, -3, -2, 2, 3, 5, 7 };
-            if (v < 8)
+            if (w < 8)
                 out.x.gl = static_cast<int8_t> ((h < 0.5 ? -1 : 1) * G[entier (h * 6) % 3]);
             else
                 out.x.pt = static_cast<int8_t> (out.x.pt + P[entier (h * 7)]);
             out.origine = Origine::variation;
         }
     }
+    if (v == 0 && w == 0 && ! r.fillsPrototype && kickChaqueTemps (st))
+        out = { b0, Origine::base }; // 0.16 : psytrance, le kick ne bouge pas dans les fills
     if (! out.x.on && ! b0.on)
         out.origine = Origine::base; // rien avant, rien apres : pas un calque (k == '' du prototype)
     return out;

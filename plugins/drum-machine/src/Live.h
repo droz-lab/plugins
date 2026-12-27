@@ -1,0 +1,194 @@
+// Les macros de la page Live : chacune bouge ensemble le jeu (le sequenceur) et le son (la piece, les familles de sons).
+// Elles s'ajoutent aux reglages sans les changer : au neutre, tout sonne comme si elles n'existaient pas.
+// Ajouter une macro : a la fin du tableau (son rang est garde dans les projets). C++ pur, sans JUCE.
+#pragma once
+
+#include "moteur/Types.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <iterator>
+
+namespace ddm::live
+{
+enum Famille : uint8_t { fKick = 0, fSnare, fHats, fCymbales, fPercs, nbFamilles };
+inline Famille famille (Machine m) noexcept
+{
+    switch (m)
+    {
+        case Machine::kick: case Machine::kickFantome: return fKick;
+        case Machine::snare: case Machine::snareFantome: case Machine::clap: return fSnare;
+        case Machine::hat: case Machine::grains: return fHats;
+        case Machine::cymbale: return fCymbales;
+        case Machine::peau: case Machine::lame: case Machine::fm: case Machine::tole: case Machine::nb: break;
+    }
+    return fPercs;
+}
+
+/** La macro d'une machine qui ouvre le son (sens -1 : elle le ferme), et celle qui l'allonge. */
+struct Place { int8_t macro, sens; };
+inline Place macroClarte (Machine m) noexcept
+{
+    static constexpr Place t[] = { { 7, 1 }, { 2, -1 }, { 3, 1 }, { 3, 1 }, { 4, 1 }, { 4, 1 }, { 3, 1 }, { 2, 1 }, { 6, 1 }, { 7, 1 }, { 7, 1 }, { 1, 1 } };
+    static_assert (std::size (t) == (size_t) nbMachines);
+    return t[(int) m < nbMachines ? (int) m : 0];
+}
+inline int macroLongueur (Machine m) noexcept
+{
+    static constexpr int8_t t[] = { 2, 1, 4, 4, 3, 1, 1, 3, 3, 3, 3, 3 };
+    static_assert (std::size (t) == (size_t) nbMachines);
+    return t[(int) m < nbMachines ? (int) m : 0];
+}
+
+/** Ce qu'une macro peut bouger. Jeu : unites des reglages du sequenceur. Piece : unites de ParamsKit (volume en dB).
+    Son : par famille, niveau en dB, hauteur en demi-tons, le reste de 0 a 1. */
+enum But : uint8_t
+{
+    jDensite = 0, jComplexite, jSymetrie, jEnergie, jVariation, jSwing, jHumain, jEvolution, jVie, nbJeu,
+    kFiltre = nbJeu, kDisto, kClipper, kPunch, kGrave, kCourt, kSale, kLoin, kLargeur, kVolume, kTaille, kRetour, finPiece,
+    sNiveau = finPiece, sDelai, sReverb, sClarte, sLongueur, sHauteur, nbButs
+};
+constexpr int nbPiece = finPiece - nbJeu, nbSon = nbButs - finPiece;
+constexpr uint8_t K = 1, S = 2, H = 4, C = 8, P = 16, tous = 31, saufKick = 30;
+
+struct Cible
+{
+    uint8_t but = nbButs;
+    float plus = 0.0f, moins = 0.0f; // a fond a droite, a fond a gauche
+    uint8_t familles = tous;
+};
+struct Macro
+{
+    const char* id;    // stable a vie : live_<id>
+    const char* nom;
+    const char* aide;
+    bool deuxSens;     // -100 a 100, sinon 0 a 100
+    Cible cibles[6];
+};
+
+inline constexpr Macro macros[] = {
+    { "energie", "Énergie", "Le batteur appuie : plus de coups, plus fort, plus claquant. À gauche il se calme.", true,
+      { { jDensite, 30, -35 }, { jEnergie, 45, -45 }, { kPunch, 0.3f, -0.3f }, { kClipper, 0.25f, 0 } } },
+    { "densite", "Densité", "Plus ou moins de coups. Le kick et la snare de fond restent.", true, { { jDensite, 50, -50 } } },
+    { "complexite", "Complexité", "Des rythmes plus simples ou plus tordus.", true, { { jComplexite, 60, -40 }, { jSymetrie, -25, 15 } } },
+    { "vie", "Vie", "Plus de variations et de fills, ou un motif qui se fixe.", true, { { jVie, 50, -50 }, { jVariation, 30, -30 } } },
+    { "swing", "Swing", "Le groove penche.", false, { { jSwing, 16, 0 } } },
+    { "main", "Main", "Moins machine : placements plus humains, sons un peu différents.", false, { { jHumain, 14, 0 }, { jEvolution, 40, 0 } } },
+    { "poids", "Poids", "Plus lourd : grave, kick long et devant. À gauche tout s'allège.", true,
+      { { kGrave, 0.6f, -0.7f }, { sLongueur, 0.22f, -0.2f, K }, { sNiveau, 2.0f, -3.0f, K }, { sNiveau, -2.0f, 1.0f, H | C } } },
+    { "salete", "Saleté", "Grain numérique et saturation.", false, { { kSale, 0.55f, 0 }, { kDisto, 0.45f, 0 }, { kVolume, -1.5f, 0 } } },
+    { "ecrase", "Écrasement", "Le kit passe dans un clipper : dense, collé, fort.", false, { { kClipper, 0.95f, 0 }, { kDisto, 0.25f, 0 }, { kPunch, -0.2f, 0 }, { kVolume, -2.0f, 0 } } },
+    { "ouverture", "Ouverture", "Le filtre et la clarté des sons. À gauche, sous une couverture.", true,
+      { { kFiltre, 0.0f, -0.75f }, { sClarte, 0.35f, -0.3f }, { sLongueur, 0.2f, -0.12f, H | C } } },
+    { "nerf", "Nerf", "Attaques pointues et sons serrés, ou tout en rondeur.", true, { { kPunch, 0.8f, -0.8f }, { kCourt, 0.25f, 0 }, { sClarte, 0.12f, -0.1f } } },
+    { "sec", "Sec", "Tout raccourcit, la pièce disparaît. À gauche les queues s'allongent.", true,
+      { { kCourt, 0.85f, 0 }, { sReverb, -0.6f, 0.12f }, { sLongueur, -0.05f, 0.35f }, { kTaille, -0.3f, 0.15f } } },
+    { "espace", "Espace", "Le kit recule dans une grande pièce.", false, { { kLoin, 0.7f, 0 }, { kTaille, 0.3f, 0 }, { sReverb, 0.3f, 0, saufKick } } },
+    { "echo", "Écho", "Le délai prend la snare et les percussions.", false, { { sDelai, 0.7f, 0, S | P }, { sDelai, 0.3f, 0, H }, { kRetour, 0.35f, 0 } } },
+    { "largeur", "Largeur", "Du mono au très large.", true, { { kLargeur, 0.9f, -1.0f } } },
+    { "hauteur", "Hauteur", "Tous les sons montent ou descendent, sauf le kick.", true, { { sHauteur, 12, -12, saufKick } } },
+    { "plongee", "Plongée", "Tout descend et s'assombrit, comme une bande qui ralentit.", false, { { sHauteur, -14, 0 }, { kFiltre, -0.55f, 0 }, { sLongueur, 0.25f, 0 }, { kLoin, 0.25f, 0 } } },
+    { "queues", "Queues", "Longueur de tous les sons.", true, { { sLongueur, 0.45f, -0.45f } } },
+    { "clarte", "Clarté", "Le timbre de chaque son, plus clair ou plus sombre, sans filtre.", true, { { sClarte, 0.5f, -0.5f } } },
+    { "noye", "Sous l'eau", "Étouffé et lointain.", false, { { kFiltre, -0.8f, 0 }, { kLoin, 0.45f, 0 }, { kPunch, -0.4f, 0 } } },
+    { "radio", "Radio", "Petit haut-parleur : ni grave ni largeur, du grain.", false, { { kFiltre, 0.5f, 0 }, { kLargeur, -1.0f, 0 }, { kSale, 0.35f, 0 }, { kDisto, 0.3f, 0 } } },
+    { "tension", "Tension", "Avant un drop : le grave s'en va, tout monte et se resserre.", false,
+      { { kFiltre, 0.45f, 0 }, { sHauteur, 5, 0, saufKick }, { jDensite, 25, 0 }, { kLoin, 0.35f, 0 }, { sLongueur, -0.15f, 0, S | P } } },
+    { "vide", "Vide", "Retire les couches une par une : percussions, cymbales, hats, puis snare.", false,
+      { { sNiveau, -90, 0, P }, { sNiveau, -70, 0, C }, { sNiveau, -48, 0, H }, { sNiveau, -26, 0, S } } },
+    { "chaos", "Chaos", "Le motif se dérègle : variations, écarts, rythmes tordus.", false, { { jVariation, 50, 0 }, { jComplexite, 45, 0 }, { jVie, 45, 0 }, { jHumain, 6, 0 } } },
+    { "poussee", "Poussée", "Pour une reprise : claquant, dense, plus large.", false, { { kPunch, 0.5f, 0 }, { kClipper, 0.5f, 0 }, { jEnergie, 35, 0 }, { kLargeur, 0.35f, 0 }, { sClarte, 0.12f, 0 } } },
+    { "kick", "Kick", "Kick devant ou derrière.", true, { { sNiveau, 6, -40, K } } },
+    { "snare", "Snare", "Snare, rim et clap devant ou derrière.", true, { { sNiveau, 6, -40, S }, { sClarte, 0.1f, 0, S } } },
+    { "hats", "Hats", "Hats et cymbales devant ou derrière.", true, { { sNiveau, 6, -40, H | C }, { sClarte, 0.12f, 0, H } } },
+    { "percs", "Percus", "Percussions devant ou derrière.", true, { { sNiveau, 6, -40, P } } },
+    { "tribal", "Tribal", "Les percussions prennent la place des hats, avec de la pièce.", false, { { sNiveau, 5, 0, P }, { sNiveau, -14, 0, H | C }, { sReverb, 0.25f, 0, P }, { sLongueur, 0.18f, 0, P }, { jComplexite, 20, 0 } } },
+    { "dub", "Dub", "Snare et percussions s'envolent en échos, le reste se retient.", false, { { sDelai, 0.8f, 0, S }, { sReverb, 0.4f, 0, S | P }, { kRetour, 0.42f, 0 }, { jDensite, -25, 0 }, { kGrave, 0.25f, 0 } } },
+    { "metal", "Froid", "Clair, dur et court : une pièce en tôle.", false, { { sClarte, 0.35f, 0 }, { sHauteur, 3, 0, H | P }, { kTaille, -0.35f, 0 }, { sReverb, 0.3f, 0, saufKick }, { kSale, 0.2f, 0 }, { sLongueur, -0.12f, 0 } } },
+};
+constexpr int nbLive = (int) std::size (macros);
+
+/** Un pad = deux macros. Le dernier est a part : tant qu'on le tient, il joue des rolls. */
+struct PadLive { const char* nom; const char* x; const char* y; };
+inline constexpr PadLive padsLive[] = {
+    { "Énergie", "ouverture", "energie" }, { "Forme", "complexite", "densite" }, { "Matière", "salete", "poids" }, { "Air", "echo", "espace" },
+    { "Impact", "nerf", "ecrase" }, { "Montée", "vide", "tension" }, { "Bande", "queues", "hauteur" }, { "Devant", "kick", "snare" },
+    { "Dessus", "hats", "percs" }, { "Lumière", "largeur", "clarte" }, { "Groove", "swing", "main" }, { "Dérapage", "radio", "chaos" },
+    { "Fond", "noye", "dub" }, { "Terre", "tribal", "vie" }, { "Chute", "sec", "plongee" }, { "Acier", "poussee", "metal" },
+    { "Rolls", nullptr, nullptr },
+};
+constexpr int nbPadsLive = (int) std::size (padsLive), padRolls = nbPadsLive - 1;
+
+constexpr bool memeTexte (const char* a, const char* b) noexcept
+{
+    while (*a != 0 && *a == *b) { ++a; ++b; }
+    return *a == *b;
+}
+constexpr int rangMacro (const char* id) noexcept
+{
+    for (int i = 0; id != nullptr && i < nbLive; ++i)
+        if (memeTexte (macros[i].id, id))
+            return i;
+    return -1;
+}
+constexpr bool padsComplets() noexcept
+{
+    for (int i = 0; i < padRolls; ++i)
+        if (rangMacro (padsLive[i].x) < 0 || rangMacro (padsLive[i].y) < 0)
+            return false;
+    return true;
+}
+static_assert (padsComplets());
+
+/** Tout ce que les macros ajoutent, en ce moment. */
+struct Effets
+{
+    std::array<float, nbJeu> jeu {};
+    std::array<float, nbPiece> piece {};
+    std::array<std::array<float, nbFamilles>, nbSon> son {};
+    float dePiece (But b) const noexcept { return piece[(size_t) (b - nbJeu)]; }
+    float deSon (But b, Famille f) const noexcept { return son[(size_t) (b - finPiece)][f]; }
+};
+
+/** valeurs : une par macro, -1 a 1. */
+inline Effets calculer (const std::array<float, (size_t) nbLive>& valeurs) noexcept
+{
+    Effets e;
+    for (int i = 0; i < nbLive; ++i)
+    {
+        const float v = std::clamp (valeurs[(size_t) i], macros[i].deuxSens ? -1.0f : 0.0f, 1.0f);
+        if (std::abs (v) < 0.001f)
+            continue;
+        for (const auto& c : macros[i].cibles)
+        {
+            const float x = v > 0.0f ? v * c.plus : -v * c.moins;
+            if (c.but < nbJeu)
+                e.jeu[c.but] += x;
+            else if (c.but < finPiece)
+                e.piece[(size_t) (c.but - nbJeu)] += x;
+            else if (c.but < nbButs)
+                for (int f = 0; f < nbFamilles; ++f)
+                    if ((c.familles >> f & 1) != 0)
+                        e.son[(size_t) (c.but - finPiece)][(size_t) f] += x;
+        }
+    }
+    return e;
+}
+
+/** Ce que montre la page Live, au choix, garde dans le projet. */
+struct Montre
+{
+    static constexpr int nbM = 8, nbP = 4;
+    std::array<int8_t, nbM> m {};
+    std::array<int8_t, nbP> p { 0, 1, 2, 5 };
+    bool ressort = false; // un pad lache revient au neutre
+    Montre() noexcept
+    {
+        constexpr const char* depart[nbM] = { "vie", "ouverture", "poids", "nerf", "sec", "espace", "tension", "vide" };
+        for (int i = 0; i < nbM; ++i)
+            m[(size_t) i] = (int8_t) rangMacro (depart[i]);
+    }
+};
+} // namespace ddm::live

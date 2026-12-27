@@ -1,6 +1,7 @@
 // Tests du plugin entier (synchro hote, note-off, boucle, reproductibilite, rendu WAV d'ecoute).
 // Lances par ctest sous le nom drum-sequencer_plugin. Argument facultatif : dossier ou ecrire les WAV.
 #include "PluginProcessor.h"
+#include "Presets.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -95,6 +96,8 @@ struct Banc
                 desordre = true;
             dernier = meta.samplePosition;
             if (m.isController())
+                dernierCC[(size_t) m.getControllerNumber()] = m.getControllerValue();
+            if (m.isController())
                 ccs.push_back ({ position + meta.samplePosition, m.getControllerNumber() });
             if (! m.isNoteOnOrOff())
                 continue;
@@ -112,6 +115,8 @@ struct Banc
         }
         position += n;
     }
+
+    std::array<int, 128> dernierCC {}; // derniere valeur recue par numero de CC
 
     std::vector<Ev> onsEntre (int64_t de, int64_t a) const
     {
@@ -443,10 +448,11 @@ void testMemoire()
 void rendreWav (const juce::File& dossier)
 {
     // Rendu d'ecoute (batterie d'esquisse) : 8 mesures a 140 BPM, Trap puis House.
-    for (const auto& [rang, nom] : { std::pair<int, const char*> { 0, "trap" }, { 6, "house" } })
+    // 0.16 : aussi Drill UK (caisse sur 2.4 et 4.3) et Psytrance (kick sur tous les temps)
+    for (const auto& [rang, nom] : { std::pair<int, const char*> { 0, "trap" }, { 6, "house" }, { 1, "drill" }, { 21, "psytrance" }, { 34, "afro-house" } })
     {
         Banc b (512, 48000.0);
-        b.tete.bpm = rang == 0 ? 140.0 : 124.0;
+        b.tete.bpm = rang == 0 ? 140.0 : (rang == 1 ? 142.0 : (rang == 21 ? 145.0 : (rang == 34 ? 122.0 : 124.0)));
         b.regler ("style", (float) rang);
         b.regler ("ecoute", 1.0f);
         b.regler ("volume_ecoute", -6.0f);
@@ -490,9 +496,29 @@ int rangStyle (const char* nom)
 void testHauteur()
 {
     using C = PluginProcessor::ChampPiste;
+    // 0.31 : avec la carte Droz Drum Machine (defaut), la hauteur ne change jamais la note : chaque coup reste
+    // sur l'element de sa piste (en Dubstep, le 2e hat descendu de 6 demi-tons sortait en caisse 38)
+    {
+        Banc b;
+        b.tete.bpm = 140.0;
+        b.regler ("style", (float) rangStyle ("Dubstep"));
+        for (int v = 1; v <= dds::nbPistes; ++v)
+            if (v != 6)
+                b.regler ("muet_" + juce::String (v), 1.0f); // seul le 2e hat (piste 6) joue
+        for (int v = dds::nbPistes; v < dds::maxPistes; ++v)
+            b.plugin->basculerMuet (v);
+        b.jouer (48000 * 14);
+        const auto ons = b.onsEntre (0, 48000 * 14);
+        int hors = 0;
+        for (const auto& e : ons)
+            hors += e.note == 44 ? 0 : 1;
+        const bool surKit = ! ons.empty() && hors == 0;
+        verifier (surKit, "hauteur : carte de kit, notes de l'element", juce::String (hors) + " notes hors du kit");
+    }
     // Notes : la hauteur decale la note ; l'export rejoue la lecture.
     {
         Banc b;
+        b.plugin->carteNotes = 0; // carte GM : la hauteur decale la note (une carte de kit garde la note de l'element)
         b.regler ("style", (float) rangStyle ("Afro house"));
         b.regler ("complexite", 80.0f);
         b.plugin->hostBpm = 120.0;
@@ -588,27 +614,22 @@ void testCourbes()
 
 void testBibliotheque()
 {
-    // Style par groupe, mes patterns, mes styles : enregistrer puis recharger rend exactement le meme jeu.
+    // Style par groupe et presets de la bibliotheque commune : un pattern enregistre puis recharge rend exactement
+    // le meme jeu ; il ne touche pas aux sons ; le cadenas des reglages les garde ; une fiche son revient.
     const int64_t mesure = 96000;
     Banc b;
     b.plugin->choisirStyle (3);
     b.plugin->reglerStyleGroupe (1, 10);
     verifier (b.plugin->styleGroupe (1) == 10 && b.plugin->styleGroupe (0) == -1, "groupes : style des hats change seul");
-    const auto nom = juce::String ("essai-") + juce::String (juce::Time::currentTimeMillis());
-    const auto nbAvant = b.plugin->mesPatterns().size();
-    b.plugin->enregistrerPattern (nom);
-    verifier (b.plugin->mesPatterns().size() == nbAvant + 1, "patterns : enregistre");
+    const auto pattern = b.plugin->presetPattern();
+    verifier (! pattern.empty(), "bibliotheque : pattern ecrit");
     b.jouer (mesure * 4);
     const auto ref = b.onsEntre (0, 4 * mesure);
     b.plugin->choisirStyle (7);
     b.plugin->muter();
-    int i = -1;
-    const auto pats = b.plugin->mesPatterns();
-    for (size_t k = 0; k < pats.size(); ++k)
-        if (pats[k].nom == nom)
-            i = (int) k;
-    verifier (i >= 0 && b.plugin->chargerPattern (i), "patterns : recharge");
-    verifier (b.plugin->styleGroupe (1) == 10, "patterns : le style des groupes revient");
+    verifier (b.plugin->chargerPresetPattern (pattern), "bibliotheque : pattern recharge");
+    verifier (b.plugin->styleGroupe (1) == 10, "bibliotheque : le style des groupes revient");
+    verifier (! b.plugin->chargerPresetPattern ("pas du base64 valable"), "bibliotheque : preset illisible refuse sans planter");
     b.plugin->synchroniser();
     Banc c;
     c.plugin->setStateInformation (nullptr, 0);
@@ -616,21 +637,150 @@ void testBibliotheque()
     b.plugin->getStateInformation (etat);
     c.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
     c.jouer (mesure * 4);
-    verifier (c.onsEntre (0, 4 * mesure) == ref, "patterns : le pattern recharge joue pareil");
-    b.plugin->supprimerPattern (i);
-    verifier (b.plugin->mesPatterns().size() == nbAvant, "patterns : supprime");
+    verifier (c.onsEntre (0, 4 * mesure) == ref, "bibliotheque : le pattern recharge joue pareil");
 
-    const auto nbS = b.plugin->mesStyles().size();
-    b.plugin->enregistrerMonStyle (nom);
-    b.plugin->reglerStyleGroupe (1, -1);
-    b.plugin->choisirStyle (0);
-    const auto st = b.plugin->mesStyles();
-    verifier (st.size() == nbS + 1 && st.back().style == 3 && st.back().groupes[1] == 10, "mes styles : enregistre");
-    b.plugin->appliquerMonStyle (st.back());
-    verifier (static_cast<int> (b.plugin->apvts.getRawParameterValue ("style")->load()) == 3 && b.plugin->styleGroupe (1) == 10,
-              "mes styles : applique");
-    b.plugin->supprimerMonStyle ((int) st.size() - 1);
-    verifier (b.plugin->mesStyles().size() == nbS, "mes styles : supprime");
+    // 0.37 : noms des parametres pilotes par les courbes, gardes dans l'etat
+    {
+        b.plugin->nomsCourbes[0] = juce::String::fromUTF8 ("Filtre ouvert");
+        b.plugin->nomsCourbes[2] = "Macro 3";
+        juce::MemoryBlock e2;
+        b.plugin->getStateInformation (e2);
+        Banc d;
+        d.plugin->setStateInformation (e2.getData(), (int) e2.getSize());
+        verifier (d.plugin->nomsCourbes[0] == juce::String::fromUTF8 ("Filtre ouvert") && d.plugin->nomsCourbes[1].isEmpty()
+                      && d.plugin->nomsCourbes[2] == "Macro 3",
+                  "courbes : les noms « vers… » sont gardes dans l'etat");
+    }
+
+    // format neutre : des pistes et des pas
+    const auto r = b.plugin->rythmeNeutre();
+    verifier (! r.pistes.empty() && r.pasParTemps * r.tempsParMesure == (int) r.pistes.front().velocites.size(),
+              "bibliotheque : rythme neutre lisible par les autres plugins");
+    droz::biblio::Rythme relu;
+    verifier (droz::biblio::lireRythme (droz::biblio::ecrireRythme (r), relu) && relu.pistes.size() == r.pistes.size(),
+              "bibliotheque : rythme neutre relu");
+
+    // fiche son : les notes des pistes
+    const auto sons = b.plugin->presetSons();
+    auto* swing = b.plugin->apvts.getParameter ("swing");
+    Banc d;
+    verifier (d.plugin->chargerPresetSons (sons) && d.plugin->presetSons() == sons, "bibliotheque : fiche son rechargee");
+    verifier (! d.plugin->chargerPresetSons ("rien=1"), "bibliotheque : fiche son vide refusee");
+
+    // cadenas des reglages : le swing d'avant reste
+    if (swing != nullptr)
+    {
+        swing->setValueNotifyingHost (0.0f);
+        const auto sansSwing = b.plugin->presetPattern();
+        swing->setValueNotifyingHost (0.8f);
+        b.plugin->cadenas.reglages = true;
+        b.plugin->chargerPresetPattern (sansSwing);
+        verifier (swing->getValue() > 0.7f, "bibliotheque : cadenas R garde les reglages");
+        b.plugin->cadenas.reglages = false;
+        b.plugin->chargerPresetPattern (sansSwing);
+        verifier (swing->getValue() < 0.1f, "bibliotheque : sans cadenas, les reglages du preset reviennent");
+    }
+}
+
+void testBibliothequeCourbes()
+{
+    // Motifs > Courbe : la courbe du DS revient a l'identique ; une courbe d'un autre plugin devient un dessin ;
+    // la pre-ecoute rend le pattern d'avant.
+    Banc b;
+    b.plugin->choisirStyle (3);
+    {
+        auto pr = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+        verifier (pr && ! droz::biblio::etiquette (*pr, droz::biblio::cle::style).empty()
+                      && ! droz::biblio::etiquette (*pr, droz::biblio::cle::energie).empty()
+                      && droz::biblio::etiquette (*pr, droz::biblio::cle::longueur) != "",
+                  "bibliotheque : etiquettes communes (style, energie, longueur)");
+    }
+    {
+        // Tablette : « rythme suivant » suit les idees de la bibliotheque
+        b.plugin->choisirGroove (3, PluginProcessor::graineIdee (7), 2);
+        const int k = b.plugin->ideeDroz();
+        b.plugin->choisirGroove (3, PluginProcessor::graineIdee (PluginProcessor::nbIdeesDroz - 1), 2);
+        verifier (k == 7 && b.plugin->ideeDroz() == PluginProcessor::nbIdeesDroz - 1, "tablette : l'idee qui joue est reconnue");
+    }
+    {
+        // Grille des scenes de Cosmogony : la memoire rangee est publiee (banque A = Galaxy 1)
+        b.plugin->rangerMemoire (3);
+        b.plugin->publierScenes();
+        droz::boson::Scenes zone;
+        auto m = std::make_unique<droz::boson::MemoiresPubliees>();
+        verifier (zone.lire (b.plugin->instancePresence(), *m) && m->pleine (0, 3) && ! m->pleine (0, 4),
+                  "scenes : memoires publiees pour Cosmogony");
+        b.plugin->viderMemoire (3);
+    }
+    if (b.plugin->courbes().nb == 0)
+        b.plugin->ajouterCourbe();
+    verifier (b.plugin->courbes().nb > 0, "courbes : au moins une courbe");
+    b.plugin->courbeVisee = 0;
+    const auto avant = b.plugin->courbes().c[0];
+    auto p = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::courbe);
+    verifier (p.has_value() && p->format == droz::biblio::format::courbe, "courbes : preset ecrit");
+    droz::courbes::Courbe neutre;
+    double longueur = 0.0;
+    verifier (p && droz::biblio::lireCourbe (p->contenu, neutre, longueur) && neutre.taille() > 0 && longueur > 0.0,
+              "courbes : format neutre lisible (Biocycles)");
+    b.plugin->courbeAuDe (0);
+    if (p)
+        ds_presets::charger (*b.plugin, *p);
+    const auto apres = b.plugin->courbes().c[0];
+    verifier (std::memcmp (&avant, &apres, sizeof (avant)) == 0, "courbes : la courbe revient a l'identique");
+
+    droz::biblio::Preset autre;
+    autre.format = droz::biblio::format::courbe;
+    droz::courbes::Courbe c;
+    c.ajouter (0.0f, 0.0f);
+    c.ajouter (0.5f, 1.0f);
+    autre.contenu = droz::biblio::ecrireCourbe (c, 16.0);
+    ds_presets::charger (*b.plugin, autre);
+    verifier (b.plugin->courbes().c[0].forme == dds::courbes::dessin && b.plugin->courbes().c[0].nbPts > 0,
+              "courbes : une courbe de Biocycles devient un dessin");
+
+    const auto pattern = b.plugin->presetPattern();
+    auto pe = droz::ui::presets::preecoute (*b.plugin, [&b] (const droz::biblio::Preset& x) { ds_presets::charger (*b.plugin, x); });
+    auto rythme = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+    b.plugin->choisirStyle (9);
+    auto autreRythme = ds_presets::fabriquer (*b.plugin, droz::biblio::sc::rythme);
+    b.plugin->chargerPresetPattern (pattern);
+    const auto ref = b.plugin->presetPattern();
+    if (autreRythme)
+        pe (*autreRythme);
+    verifier (b.plugin->presetPattern() != ref, "pre-ecoute : le preset joue");
+    pe (std::nullopt);
+    verifier (b.plugin->presetPattern() == ref, "pre-ecoute : le pattern d'avant revient");
+    juce::ignoreUnused (rythme);
+}
+
+void testDrumMachine()
+{
+    // 0.29 : avec la carte "Droz Drum Machine" (celle d'un nouveau DS), le DS prend le son et la note de chaque piste
+    // de la Drum Machine, et ecrit pour ces sons (un crash sur la piste 9 ne joue plus le shaker).
+    Banc b;
+    droz::kit::Kits zone;
+    droz::kit::Kit k;
+    droz::kit::groupesDeDepart (k);
+    for (int v = 0; v < 16; ++v)
+    {
+        auto& p = k.pistes[(size_t) v];
+        p.active = 1;
+        p.son = v == 8 ? droz::kit::Son::crash : (v == 12 ? droz::kit::Son::triangle : droz::kit::Son::kick);
+        p.note = (uint8_t) (v == 8 ? 49 : (v == 12 ? 81 : 36));
+        p.groupe = droz::kit::groupeParDefaut (p.son);
+    }
+    zone.publier (0x123456, droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    b.plugin->suivreDrumMachine();
+    verifier (b.plugin->sonDe (8) == droz::kit::Son::crash && b.plugin->reglagePiste (8, PluginProcessor::ChampPiste::note) == 49
+                  && b.plugin->sonDe (12) == droz::kit::Son::triangle && b.plugin->nbPistesActives() == 16,
+              "drum machine : le DS suit son kit (son et note par piste)");
+    b.plugin->carteNotes = 0;
+    k.pistes[8].son = droz::kit::Son::shaker;
+    zone.publier (0x123456, droz::boson::Source::drumMachine, k, (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    b.plugin->suivreDrumMachine();
+    verifier (b.plugin->sonDe (8) == droz::kit::Son::crash, "drum machine : avec une autre carte, le DS ne suit plus");
+    zone.quitter (0x123456);
 }
 
 void testPistesAjoutees()
@@ -638,9 +788,25 @@ void testPistesAjoutees()
     // Pistes libres : jouees telles qu'ecrites, coupables, retirables, gardees dans l'etat et exportees.
     const int64_t mesure = 96000;
     Banc b;
+    // 0.29 : un nouveau DS a les 16 places de la Drum Machine, toutes jouees (la piste 14, un tom, joue sans rien ecrire)
+    verifier (b.plugin->nbPistesActives() == 16, "pistes ajoutees : 16 pistes par defaut");
+    {
+        Banc t;
+        t.plugin->synchroniser();
+        t.jouer (mesure * 2);
+        int toms = 0;
+        for (const auto& e : t.onsEntre (0, 2 * mesure))
+            toms += e.note == 45;
+        verifier (toms > 0, "pistes ajoutees : la piste Tom joue sa partie (metier)");
+    }
+    for (int v = 15; v >= 12; --v)
+        b.plugin->retirerPiste (v);
     b.plugin->ajouterPiste();
     b.plugin->ajouterPiste();
     verifier (b.plugin->nbPistesActives() == 14, "pistes ajoutees : deux pistes en plus");
+    // un crash ne s'ecrit pas dans la grille : seul le coup ecrit a la main joue (note 61)
+    b.plugin->choisirSon (13, (int) droz::kit::Son::crash);
+    b.plugin->reglerPiste (13, PluginProcessor::ChampPiste::note, 61);
     b.plugin->ecrirePas (0, 13, 0, dds::note (100));
     b.plugin->ecrirePas (1, 13, 0, dds::note (100));
     b.plugin->synchroniser();
@@ -696,7 +862,11 @@ void testConditions()
     // Conditions par pas sur une piste ajoutee : 1:2, PRE (suit la condition d'avant), FILL (mesure a fill, la 4e par defaut).
     const int64_t mesure = 96000;
     Banc b;
+    for (int v = 15; v >= 12; --v)
+        b.plugin->retirerPiste (v);
     b.plugin->ajouterPiste();
+    b.plugin->choisirSon (12, (int) droz::kit::Son::crash); // 0.29 : rien d'ecrit par le moteur dans la grille
+    b.plugin->reglerPiste (12, PluginProcessor::ChampPiste::note, 60);
     auto x = dds::note (100);
     x.cd = 1; // 1:2
     b.plugin->ecrirePas (0, 12, 0, x);
@@ -717,6 +887,73 @@ void testConditions()
     PluginProcessor::OptionsExport o;
     o.piste = 12;
     verifier (b.plugin->notesExport (o).size() == 5, "conditions : l'export suit les memes conditions");
+
+    // 0.35 : PHR (1re mesure de la phrase), APF (apres un fill, fill en mesure 4 par defaut), sur 8 mesures
+    Banc c;
+    for (int v = 15; v >= 12; --v)
+        c.plugin->retirerPiste (v);
+    c.plugin->ajouterPiste();
+    c.plugin->choisirSon (12, (int) droz::kit::Son::crash);
+    c.plugin->reglerPiste (12, PluginProcessor::ChampPiste::note, 60);
+    x.cd = 10; // PHR
+    c.plugin->ecrirePas (0, 12, 0, x);
+    c.plugin->ecrirePas (1, 12, 0, x);
+    x.cd = 11; // APF
+    c.plugin->ecrirePas (0, 12, 8, x);
+    c.plugin->ecrirePas (1, 12, 8, x);
+    c.plugin->synchroniser();
+    c.jouer (mesure * 8);
+    pas.clear();
+    for (const auto& e : c.onsEntre (0, 8 * mesure))
+        if (e.note == 60)
+            pas.push_back (static_cast<int> (e.sample / (mesure / 16)));
+    verifier (pas == std::vector<int> { 0, 64, 72 }, "conditions : PHR sur les mesures 1 et 5, APF sur la mesure 5 (apres le fill de la 4)");
+}
+
+void testAnnonces()
+{
+    // 0.38 (fil Drum Machine) : chaque coup de fond est annonce par Boson, avec sa note et sa date ; chaque annonce
+    // qui reste (non annulee) tombe sur un vrai coup joue ; pas d'annonce quand la sortie est coupee
+    const int64_t mesure = 96000, noire = mesure / 4;
+    droz::boson::Lien lien;
+    Banc b;
+    uint32_t curseur = lien.teteActuelle();
+    b.jouer (mesure * 8);
+    struct A { int64_t sample; int note; bool fin; };
+    std::vector<A> gardees;
+    droz::boson::Evenement ev;
+    int nb = 0, nbFin = 0;
+    bool placeOk = true;
+    while (lien.recevoir (curseur, ev))
+        if (ev.type == droz::boson::TypeEvenement::annonce && ev.source == droz::boson::Source::drumSequencer)
+        {
+            const auto smp = static_cast<int64_t> (std::llround (ev.positionNoires * noire));
+            if (droz::boson::forceAnnonce (ev) == 0)
+            {
+                gardees.erase (std::remove_if (gardees.begin(), gardees.end(), [&] (const A& a) { return a.note == ev.note && std::llabs (a.sample - smp) <= 2; }),
+                               gardees.end());
+                continue;
+            }
+            ++nb;
+            nbFin += droz::boson::finAnnonce (ev) ? 1 : 0;
+            placeOk = placeOk && ev.extra >= 0.0f && ev.extra <= 64.0f; // 0 : une autre piste frappe la meme note en meme temps
+            gardees.push_back ({ smp, ev.note, droz::boson::finAnnonce (ev) });
+        }
+    const auto ons = b.onsEntre (0, 8 * mesure);
+    int sansCoup = 0;
+    for (const auto& a : gardees)
+    {
+        if (a.sample >= 8 * mesure - 2)
+            continue; // annoncees pour apres la fin du test
+        bool vu = false;
+        for (const auto& e : ons)
+            vu = vu || (e.note == a.note && std::llabs (e.sample - a.sample) <= 2);
+        sansCoup += vu ? 0 : 1;
+    }
+    verifier (nb > 20 && sansCoup == 0, "annonces : chaque coup annonce est joue",
+              std::to_string (nb) + " annonces, " + std::to_string (sansCoup) + " sans coup");
+    verifier (nbFin > 0 && nbFin < nb, "annonces : fins de phrase marquees", std::to_string (nbFin));
+    verifier (placeOk, "annonces : place libre avant chaque coup (0 a 64 noires)");
 }
 
 void testCompleter()
@@ -779,11 +1016,154 @@ void testAutourDeMaGrille()
     verifier (p.editions().sourceGrille == 0, "ma grille : rechoisir un style revient au style");
 }
 
+
+
+void testCarteNotes()
+{
+    // 0.24 (Zomban) : Addictive Drums 2 ne range pas ses sons en GM (42 = sidestick) : la carte change les notes de sortie
+    Banc b;
+    PluginProcessor::OptionsExport o;
+    const auto gm = b.plugin->notesExport (o);
+    b.plugin->carteNotes = (int) dds::Carte::addictiveDrums2;
+    const auto ad = b.plugin->notesExport (o);
+    int n42 = 0, n49 = 0, hats42 = 0;
+    for (const auto& n : gm)
+        n42 += n.piste == 4 && n.note == 42;
+    for (const auto& n : ad)
+    {
+        n49 += n.piste == 4 && n.note == 49;
+        hats42 += n.piste == 4 && n.note == 42;
+    }
+    verifier (hats42 == 0, "carte AD2 : le hat ferme ne sort plus en 42 (sidestick)");
+    verifier (gm.size() == ad.size() && n42 > 0 && n49 >= n42, "carte AD2 : le hat ferme sort en 49 (closed tip)",
+              juce::String (n42) + " / " + juce::String (n49));
+}
+
+void testInterface2412()
+{
+    // 24/12 (Zomban) : lettre A/B cliquable (16 sequences), disposition des fenetres et clave gardees dans l'etat
+    verifier (dds::formeBasculee (0, 2) == dds::formeDeTexte ("AAAA") && dds::formeBasculee (4, 0) == dds::formeDeTexte ("BAAA")
+                  && std::string (dds::formeTexte (dds::formeBasculee (dds::formeBasculee (2, 3), 3))) == "ABAB",
+              "lettre A/B : bascule d'une mesure, aller et retour");
+    Banc b;
+    b.regler ("forme", (float) dds::formeDeTexte ("BBAB"));
+    b.plugin->dispositionUI = 3 | (1 << 4) | (1 << 9);
+    b.plugin->editionRepliee = true;
+    b.plugin->hauteurBasUI = 260; // 25/12 : hauteur de la fenetre du bas reglee a la souris
+    b.plugin->reglerClaveModele (3);
+    juce::MemoryBlock mb;
+    b.plugin->getStateInformation (mb);
+    Banc c;
+    c.plugin->setStateInformation (mb.getData(), (int) mb.getSize());
+    verifier (c.plugin->dispositionUI.load() == (3 | (1 << 4) | (1 << 9)) && c.plugin->editionRepliee.load(), "fenetres bas/droite et barre d'edition gardees");
+    verifier (std::string (dds::formeTexte (c.plugin->reglages().forme)) == "BBAB", "sequence libre (BBAB) gardee");
+    verifier (c.plugin->claveModele() == 3, "clave gardee");
+    verifier (c.plugin->hauteurBasUI.load() == 260, "hauteur de la fenetre du bas gardee");
+}
+
+void testKitVariable()
+{
+    // 0.28 (Zomban) : sons et groupes variables, le modele commun avec la boite a rythme (droz/kit.h)
+    namespace K = droz::kit;
+    Banc b;
+    verifier (b.plugin->groupeDe (0) == K::gKick && b.plugin->groupeDe (2) == K::gSnare && b.plugin->groupeDe (4) == K::gHats,
+              "kit : groupes de depart (kick, snare, hats)");
+    b.plugin->choisirSon (4, (int) K::Son::crash);
+    verifier (b.plugin->groupeDe (4) == K::gCymbales && b.plugin->nomPiste (4) == "Crash" && b.plugin->reglagePiste (4, PluginProcessor::ChampPiste::note) == 49,
+              "kit : un crash va dans Cymbales, note 49");
+    b.plugin->choisirSon (5, (int) K::Son::shaker);
+    verifier (b.plugin->groupeDe (5) == K::gHats, "kit : un shaker va dans Hats");
+    const int g = b.plugin->ajouterGroupe();
+    b.plugin->choisirGroupe (5, g);
+    b.plugin->renommerGroupe (g, juce::String::fromUTF8 ("Bruits"));
+    const auto k = b.plugin->kitPublie();
+    verifier (k.pistes[4].son == K::Son::crash && k.pistes[5].groupe == g && k.pistes[1].varianteDe == 0 && k.groupes[(size_t) g].actif,
+              "kit : publie pour la boite a rythme (son, groupe, variante)");
+    juce::MemoryBlock mb;
+    b.plugin->getStateInformation (mb);
+    Banc c;
+    c.plugin->setStateInformation (mb.getData(), (int) mb.getSize());
+    verifier (c.plugin->sonDe (4) == K::Son::crash && c.plugin->groupeDe (5) == g && c.plugin->nomGroupe (g) == juce::String::fromUTF8 ("Bruits"),
+              "kit : sons et groupes gardes dans l'etat");
+    c.plugin->choisirSon (4, -1);
+    verifier (! c.plugin->sonChoisi (4) && c.plugin->groupeDe (4) == K::gHats && c.plugin->reglagePiste (4, PluginProcessor::ChampPiste::note) == 0,
+              "kit : retour au son du style");
+}
+
+void testFillsOrchestres()
+{
+    // 0.25 (Zomban) : un fill de batteur se joue sur plusieurs pistes, orchestre par les roles : la Reponse (rim,
+    // percu) prend des accents, la caisse est la piste Backbeat
+    int reponse = 0, caisse = 0, essais = 0;
+    for (int g = 1; g <= 24; ++g)
+    {
+        Banc b;
+        b.regler ("type_fill", 10.0f); // Batteur
+        b.regler ("graine", (float) g);
+        const uint32_t rep = b.plugin->pistesDuRole (dds::roles::reponse);
+        if (rep == 0)
+            continue;
+        ++essais;
+        PluginProcessor::OptionsExport o;
+        o.cycles = 4;
+        o.courbes = false;
+        for (const auto& n : b.plugin->notesExport (o))
+        {
+            const double pos = std::fmod (n.debut, 4.0); // dans la mesure (4/4)
+            if (pos < 2.0)
+                continue; // les fills sont en fin de mesure
+            reponse += ((rep >> n.piste) & 1u) != 0;
+            caisse += n.piste == 2;
+        }
+    }
+    verifier (essais > 0 && reponse > 0 && caisse > 0, "fills : la Reponse et la caisse jouent dans les fills de batteur",
+              juce::String (reponse) + " reponse, " + juce::String (caisse) + " caisse sur " + juce::String (essais) + " graines");
+}
+
+void testBibliothequeVisuelle()
+{
+    // 0.24 (Zomban) : choisir dans la bibliotheque au lieu du de : poser une phrase sur un role, garder, revenir
+    Banc b (256);
+    auto& p = *b.plugin;
+    const uint32_t accomp = p.pistesDuRole (dds::roles::accompagnement);
+    verifier (accomp != 0, "bibliotheque : le role Accompagnement a des pistes");
+    const auto idee = p.phraseDroz (static_cast<int> (p.apvts.getRawParameterValue ("style")->load()), 4321, 5);
+    const auto avant = p.phraseActuelle (~0u);
+    const int idees0 = p.nbIdees();
+    p.appliquerPhrase (accomp, idee);
+    const auto apres = p.phraseActuelle (~0u);
+    int egaux = 0, total = 0, horsRole = 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+        for (int s = 0; s < 16; ++s)
+        {
+            if ((accomp >> v) & 1u)
+            {
+                ++total;
+                egaux += apres.a[v][s].on == idee.a[v][s].on;
+            }
+            else
+                horsRole += apres.a[v][s].on != avant.a[v][s].on;
+        }
+    verifier (egaux == total, "bibliotheque : la phrase choisie joue sur le role", juce::String (egaux) + " / " + juce::String (total));
+    verifier (horsRole == 0, "bibliotheque : les autres roles ne bougent pas", juce::String (horsRole) + " pas changes");
+    verifier (p.nbIdees() == idees0 + 1, "bibliotheque : l'idee d'avant est gardee (Avant)");
+    p.annuler();
+    const auto annule = p.phraseActuelle (~0u);
+    int diff = 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+        for (int s = 0; s < 16; ++s)
+            diff += annule.a[v][s].on != avant.a[v][s].on;
+    verifier (diff == 0, "bibliotheque : Annuler revient en arriere");
+    p.choisirGroove (static_cast<int> (p.apvts.getRawParameterValue ("style")->load()), 777, 2);
+    verifier (static_cast<int> (p.apvts.getRawParameterValue ("graine")->load()) == 777, "bibliotheque : un groove complet regle la graine");
+}
+
 void testRegenererUnePartie()
 {
     // 0.13 (Zomban) : Regenerer seulement kick+snare, hats ou percus ; les pistes des autres groupes gardent leur pattern
     Banc b (256);
     auto& p = *b.plugin;
+    juce::Random::getSystemRandom().setSeed (2212); // 0.23 : tirages fixes, le test ne depend plus du hasard du jour
     static dds::Motif a0, b0, a1, b1;
     for (int dose : { 2, 5 })
         for (int g = 0; g < 3; ++g)
@@ -805,7 +1185,8 @@ void testRegenererUnePartie()
             }
             const auto nom = juce::String ("groupe ") + juce::String (g) + ", dose " + juce::String (dose);
             verifier (dedans > 0, "partie : le groupe regenere change", nom + " : " + juce::String (dedans) + " pas");
-            verifier (dehors <= dedans / 4, "partie : les autres groupes gardent (presque) leur pattern",
+            // 0.23 : depuis les roles (0.21), la snare et le premier hat repondent un peu aux percus (pas 16) : un tiers toléré
+            verifier (dehors <= dedans / 3, "partie : les autres groupes gardent (presque) leur pattern",
                       nom + " : " + juce::String (dehors) + " pas hors du groupe pour " + juce::String (dedans) + " dedans");
         }
     // cadenas : une piste verrouillee du groupe ne bouge pas
@@ -996,10 +1377,20 @@ void testCosmogony()
         lien.publier (t);
         Banc k;
         k.jouer (4 * 24000);
-        bool kick33 = false;
+        bool k36t = false, k33 = false;
         for (const auto& ev : k.onsEntre (0, 4 * 24000))
-            kick33 = kick33 || ev.note == 33; // (36 peut venir du clap, 39 - 3)
-        verifier (kick33 && k.plugin->decalTonalVu.load() == -3, "tonalite la : kick en 33 (36 - 3)", "d=" + juce::String (k.plugin->decalTonalVu.load()));
+        {
+            k36t = k36t || ev.note == 36;
+            k33 = k33 || ev.note == 33;
+        }
+        verifier (k36t && ! k33 && k.plugin->decalTonalVu.load() == -3, "tonalite la : le kick reste en 36", "d=" + juce::String (k.plugin->decalTonalVu.load()));
+        verifier (k.dernierCC[102] == 48, "tonalite la : hauteur du kick par CC 102 (64 - 3 x 64 / 12)", juce::String (k.dernierCC[102]));
+        t.tonique = 0; // retour en do : le CC revient a 64, il ne reste pas sur l'ancienne hauteur
+        lien.publier (t);
+        k.jouer (4 * 24000);
+        verifier (k.dernierCC[102] == 64, "retour en do : CC 102 a 64", juce::String (k.dernierCC[102]));
+        t.tonique = 9;
+        lien.publier (t);
         Banc ks;
         ks.plugin->tonaliteCosmogony = false;
         ks.jouer (4 * 24000);
@@ -1007,6 +1398,62 @@ void testCosmogony()
         for (const auto& ev : ks.onsEntre (0, 4 * 24000))
             k36 = k36 || ev.note == 36;
         verifier (k36, "tonalite coupee : kick en 36");
+        lien.publier (e);
+    }
+
+    // 0.26 : panneau Pistes de Cosmogony. Couper = plus une note ; une autre piste en solo aussi ; Cosmogony ferme = rien d'impose
+    {
+        namespace v2 = droz::boson::v2;
+        auto t = e;
+        t.drop = droz::boson::PhaseDrop::aucun;
+        t.mesureImpact = 0.0;
+        lien.publier (t);
+        const auto ms = [] { return (uint64_t) juce::Time::getMillisecondCounter() + 1; };
+        const uint64_t voisin = 0x515151ull;
+        auto live = std::make_unique<v2::Live>();
+        Banc b;
+        b.plugin->inscrireLive();
+        std::array<v2::VuePiste, v2::maxPistes> vues;
+        uint64_t moi = 0;
+        for (int i = 0, nb = live->lister (vues, ms()); i < nb; ++i)
+            if (vues[(size_t) i].id.role == v2::Role::batterie && (vues[(size_t) i].instance & 0xffffffffffffull) == (b.plugin->instancePresence() & 0xffffffffffffull))
+                moi = vues[(size_t) i].instance;
+        verifier (moi != 0, "Pistes : le Drum Sequencer est inscrit");
+        int64_t pos = 0;
+        const auto notes = [&] {
+            lien.devenirMeneur (instance, ms());
+            const int64_t de = pos;
+            b.jouer (2 * 96000);
+            pos += 2 * 96000;
+            return (int) b.onsEntre (de, pos).size();
+        };
+        const int avant = notes();
+        v2::Pilotage pl;
+        pl.coupee = 1;
+        live->piloter (moi, pl);
+        const int coupee = notes();
+        live->piloter (moi, {});
+        const int remise = notes();
+        v2::Identite id;
+        id.role = v2::Role::lead;
+        live->inscrire (voisin, id, ms());
+        pl = {};
+        pl.solo = 1;
+        live->piloter (voisin, pl);
+        const int soloAilleurs = notes();
+        live->piloter (moi, pl);
+        const int soloAussi = notes();
+        live->piloter (moi, {});
+        lien.quitterMeneur (instance);
+        const int64_t de = pos;
+        b.jouer (2 * 96000);
+        const int sans = (int) b.onsEntre (de, de + 2 * 96000).size();
+        live->quitter (voisin);
+        lien.devenirMeneur (instance, ms());
+        verifier (avant > 0 && coupee == 0 && remise > 0, "Pistes : couper le Drum Sequencer, puis le remettre",
+                  juce::String (avant) + " " + juce::String (coupee) + " " + juce::String (remise));
+        verifier (soloAilleurs == 0 && soloAussi > 0, "Pistes : solo d'une autre piste, puis le sien");
+        verifier (sans > 0, "Pistes : sans Cosmogony, rien n'est impose");
         lien.publier (e);
     }
 
@@ -1080,6 +1527,34 @@ void testCosmogony()
         lj.publier (j);
         s.plugin->synchroniser();
         verifier (std::abs (val ("densite") - 20.0f) < 0.6f, "densite des bus batterie verrouilles", juce::String (val ("densite")));
+        // 0.19 : effets FX1 a FX8 (FX1 Freeze, FX2 Half-time, FX5 Coupe hats par defaut) et mode Entrer
+        {
+            const float vit0 = val ("vitesse");
+            j.effets = 0b10011; // FX1, FX2, FX5
+            j.busEntre = 2;     // bus 3 = hats
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (val ("freeze") > 0.5f && static_cast<int> (val ("vitesse")) == 0 && s.plugin->groupeMuet (1),
+                      "effets de Cosmogony : freeze, half-time, hats coupes");
+            verifier (s.plugin->groupeEntreCosmo.load() == 1, "mode Entrer : groupe hats vise");
+            j.effets = 0;
+            j.busEntre = droz::boson::aucunRang;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (val ("freeze") < 0.5f && val ("vitesse") == vit0 && ! s.plugin->groupeMuet (1) && s.plugin->groupeEntreCosmo.load() == -1,
+                      "effets eteints : tout revient comme avant");
+            s.plugin->basculerMuetGroupe (2); // percus coupees a la main
+            s.plugin->actionsEffets[0] = (uint8_t) PluginProcessor::ActionEffet::coupePercus;
+            j.effets = 1;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            j.effets = 0;
+            lj.publier (j);
+            s.plugin->synchroniser();
+            verifier (s.plugin->groupeMuet (2), "une coupure mise a la main reste apres l'effet");
+            s.plugin->basculerMuetGroupe (2);
+            s.plugin->actionsEffets[0] = (uint8_t) PluginProcessor::ActionEffet::freeze;
+        }
         Banc sans;
         sans.plugin->jeuCosmogony = false;
         sans.plugin->synchroniser();
@@ -1112,7 +1587,7 @@ void testCosmogony()
         droz::boson::Evenement ev;
         bool vu = false, fin = false;
         while (lien.recevoir (curseur, ev))
-            if (ev.type == droz::boson::TypeEvenement::geste && droz::boson::instanceGeste (ev) == m.plugin->mappeur.instance()
+            if (ev.type == droz::boson::TypeEvenement::geste && droz::boson::instanceGeste (ev) == m.plugin->mappeur->instance()
                 && droz::boson::numeroGeste (ev) == iDens)
             {
                 vu = vu || std::abs (ev.extra - 0.3f) < 1.0e-4f;
@@ -1120,8 +1595,8 @@ void testCosmogony()
             }
         verifier (vu && fin, "mappage : geste envoye (valeur puis fin)");
         droz::boson::Reglages rg;
-        rg.ecrire (5, m.plugin->mappeur.instance(), iDens, 0.8f);
-        m.plugin->mappeur.traiter();
+        rg.ecrire (5, m.plugin->mappeur->instance(), iDens, 0.8f);
+        m.plugin->mappeur->traiter();
         verifier (std::abs (pd->getValue() - 0.8f) < 1.0e-3f, "mappage : la ligne de Cosmogony regle la densite");
         curseur = lien.teteActuelle();
         verifier (! lien.recevoir (curseur, ev), "mappage : ce qui est rejoue ne repart pas en geste");
@@ -1129,13 +1604,13 @@ void testCosmogony()
         droz::boson::Annuaire an;
         droz::boson::Fiche f;
         char nom[droz::boson::tailleNomParam];
-        verifier (an.lire (m.plugin->mappeur.instance(), f, iDens, nom) && juce::String::fromUTF8 (nom).startsWith ("Densit"), "mappage : inscrit dans l'annuaire");
+        verifier (an.lire (m.plugin->mappeur->instance(), f, iDens, nom) && juce::String::fromUTF8 (nom).startsWith ("Densit"), "mappage : inscrit dans l'annuaire");
         // instance gardee dans l'etat
         juce::MemoryBlock etat;
         m.plugin->getStateInformation (etat);
         Banc r;
         r.plugin->setStateInformation (etat.getData(), (int) etat.getSize());
-        verifier (r.plugin->mappeur.instance() == m.plugin->mappeur.instance(), "mappage : instance relue avec le projet");
+        verifier (r.plugin->mappeur->instance() == m.plugin->mappeur->instance(), "mappage : instance relue avec le projet");
     }
 
     // Cosmogony annule : le drop suivi s'arrete
@@ -1153,6 +1628,71 @@ void testCosmogony()
     Banc apres;
     apres.jouer (48000);
     verifier (! apres.plugin->cosmogonyEntendu.load() && apres.plugin->dropProgression.load() == -1.0f, "Cosmogony ferme : etat ignore");
+}
+
+void testGlisserNom()
+{
+    // 0.23 (Zomban) : glisser le nom d'une piste (velocite) ne doit retirer aucun pas, meme sur la piste qui porte la clave
+    Banc b (256);
+    auto& p = *b.plugin;
+    b.regler ("style", (float) ddsui::nomsStyles().indexOf ("UK garage"));
+    static dds::Motif a0, b0, a1, b1;
+    int perdus = 0, avant = 0;
+    for (int v = 0; v < dds::nbPistes; ++v)
+    {
+        dds::generer (p.reglages(), a0, b0, &p.editions());
+        dds::Pas pas[dds::maxPas];
+        const int n = p.reglages().pas;
+        for (int s = 0; s < n; ++s)
+        {
+            pas[s] = a0.pistes[v].pas[s];
+            if (pas[s].on)
+                pas[s].vel = (uint8_t) std::min (127, pas[s].vel + 20);
+        }
+        p.ecrirePartiePiste (0, v, pas, n, true);
+        dds::generer (p.reglages(), a1, b1, &p.editions());
+        for (int s = 0; s < n; ++s)
+        {
+            avant += a0.pistes[v].pas[s].on;
+            perdus += a0.pistes[v].pas[s].on && ! a1.pistes[v].pas[s].on;
+        }
+    }
+    verifier (perdus == 0, "glisser le nom : aucun pas perdu", juce::String (perdus) + " perdus sur " + juce::String (avant));
+    // ce qui joue (export = lecture) : autant de coups avant et apres le glisser, piste par piste
+    Banc b2 (256);
+    auto& q = *b2.plugin;
+    b2.regler ("style", (float) ddsui::nomsStyles().indexOf ("UK garage"));
+    q.hostBpm = 120.0;
+    PluginProcessor::OptionsExport o;
+    o.cycles = 1;
+    const auto compte = [&q, &o] (int note) { int c = 0; for (const auto& e : q.notesExport (o)) c += e.note == note; return c; };
+    int ecarts = 0;
+    juce::String detail;
+    for (int v = 0; v < dds::nbPistes; ++v)
+    {
+        const int note = dds::kitDe (q.reglages()).note[v];
+        const int c0 = compte (note);
+        dds::generer (q.reglages(), a0, b0, &q.editions());
+        for (int ab = 0; ab < 2; ++ab)
+        {
+            dds::Pas pas[dds::maxPas];
+            const int n = q.reglages().pas;
+            for (int s = 0; s < n; ++s)
+            {
+                pas[s] = (ab == 0 ? a0 : b0).pistes[v].pas[s];
+                if (pas[s].on)
+                    pas[s].vel = (uint8_t) std::min (127, pas[s].vel + 20);
+            }
+            q.ecrirePartiePiste (ab, v, pas, n, true);
+        }
+        const int c1 = compte (note);
+        if (c1 < c0)
+        {
+            ++ecarts;
+            detail << "piste " << (v + 1) << " : " << c0 << " -> " << c1 << "  ";
+        }
+    }
+    verifier (ecarts == 0, "glisser le nom : ce qui joue garde ses coups", detail);
 }
 
 int main (int argc, char** argv)
@@ -1174,15 +1714,24 @@ int main (int argc, char** argv)
     testHauteur();
     testCourbes();
     testBibliotheque();
+    testBibliothequeCourbes();
     testPistesAjoutees();
+    testDrumMachine();
     testBanques();
     testConditions();
+    testAnnonces();
     testCompleter();
     testFreezeDrop();
     testAutourDeMaGrille();
     testMesRegles();
     testRegenererUnePartie();
     testCosmogony();
+    testBibliothequeVisuelle();
+    testCarteNotes();
+    testFillsOrchestres();
+    testGlisserNom();
+    testInterface2412();
+    testKitVariable();
     rendreWav (argc > 1 ? juce::File (juce::String (argv[1])) : juce::File());
     std::printf ("%s\n", echecs == 0 ? "Tout est bon." : "Des tests echouent.");
     return echecs == 0 ? 0 : 1;

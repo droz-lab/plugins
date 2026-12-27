@@ -207,9 +207,48 @@ struct Editions
     uint8_t muetLibre[maxPistes - nbPistes] {};
     uint8_t polyAuto[maxPistes] {};    // 0.12 : longueur posee par la polymetrie du style (polyPass), reprise a la mutation suivante
     uint8_t sourceGrille = 0;          // 0.12 : la Regeneration mute autour de la grille dessinee (Nouveau pattern / Completer)
-    uint8_t reserve[maxPistes * 4 - 9] {};
+    // 0.16 : pris dans la reserve (taille inchangee : les etats et memoires plus anciens se relisent, ces champs valent 0)
+    uint8_t doseFill[9] {};            // dosage des types de fill (NOMS_FILL) : 0 = 100 %, sinon (valeur - 1) % de 0 a 200
+    uint8_t doseVar[4] {};             // dosage des variations (ajouts, trou, rolls / retraits, hauteur) : meme codage
+    uint8_t mesuresCoupees = 0;        // bit k : la mesure k + 1 du cycle ne joue pas (petite croix) ; jamais les 4
+    // 0.17 (Zomban) : roles, clave, swing et placement par groupe (pris dans la reserve, taille inchangee)
+    uint8_t role[maxPistes] {};        // role de la piste (roles::Role) : 0 = celui du style
+    uint8_t swingGroupe[4] {};         // swing du groupe (K+S, hats, percus, ajoutees) : 0 = le swing general, sinon (valeur - 1) % de 50 a 75
+    int8_t placeGroupe[4] {};          // avance (-) ou retard (+) du groupe, en ms (-20 a +30)
+    uint8_t claveModele = 0;           // 0 = clave du style, k = modele k (roles::modeles)
+    uint8_t claveDose = 0;             // influence des roles : 0 = 50 %, sinon (valeur - 1) % de 0 a 100
+    uint8_t claveExtPas = 0;           // clave imposee par Cosmogony (0 = aucune) : pas par mesure
+    uint8_t claveExt[8] {};            // ses accents, 2 mesures x 32 bits, petit-boutiste
+    uint8_t decalageLibre[maxPistes - nbPistes] {}; // 0.29 : graine propre des pistes 13 a 16 (le de de la piste)
+    uint8_t reserve[maxPistes * 4 - 9 - 14 - 35 - (maxPistes - nbPistes)] {};
     Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
 };
+
+/** 0.16 (Zomban) : mesures du cycle qui jouent (petites croix). Nombre de mesures du cycle joue (1 a 4). */
+inline int mesuresDuCycle (uint8_t coupees) noexcept
+{
+    coupees &= 15;
+    if (coupees == 15)
+        return 4;
+    int n = 0;
+    for (int k = 0; k < 4; ++k)
+        n += ((coupees >> k) & 1) == 0 ? 1 : 0;
+    return n;
+}
+
+/** Pas de contenu m (cycle de L mesures jouees) -> pas du cycle de 4 (on saute les mesures coupees). */
+inline int64_t pasDesMesuresJouees (int64_t m, int N, uint8_t coupees) noexcept
+{
+    coupees &= 15;
+    if (coupees == 0 || coupees == 15 || N <= 0 || m < 0)
+        return m;
+    int idx[4], L = 0;
+    for (int k = 0; k < 4; ++k)
+        if (((coupees >> k) & 1) == 0)
+            idx[L++] = k;
+    const int64_t bar = m / N;
+    return ((bar / L) * 4 + idx[bar % L]) * N + m % N;
+}
 
 inline int nbActives (const Editions* ed) noexcept
 {
@@ -259,15 +298,53 @@ struct Reglages
     int decalage[maxPistes] {}; // "ls" du prototype : graine propre a chaque piste (mutation piste par piste)
     double courbesVivantes = 0.0; // 0.12 : gestes et variations modulent les courbes CC (0 = courbes du prototype, 1 = normal, 2 = fort)
     uint32_t regles = 0; // 0.12 : Mes regles (G7), un bit par regle, voir regles::
+    // 0.17 : roles et clave (resolus depuis les editions par reglagesDe ; tous a 0 = moteur d'avant)
+    double claveDose = 0.0;      // 0 = pas de roles, 1 = la clave mene tout
+    int claveModele = 0;         // 0 = clave du style
+    uint8_t role[maxPistes] {};  // roles choisis a la main (0 = celui du style)
+    uint32_t claveExt[2] {};     // clave imposee par Cosmogony, deja ramenee a la mesure (0 = aucune)
     bool fillsPrototype = false; // 0.13 : vrai = les listes de fills du prototype (sans "batteur"), pour les tests d'empreintes
+    // 0.29 (Zomban, 25/12) : son choisi pour chaque piste (metiers::Son, droz/kit.h), -1 = celui du style.
+    // Le moteur ecrit alors la partie du metier de ce son (moteur/Metiers.h), quelle que soit la place.
+    int8_t son[maxPistes] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 };
 
 /** Mes regles (G7 du prototype) : pour tous les styles, sur les notes generees. Ce qui est dessine n'est jamais touche. */
 namespace regles
 {
-enum : uint32_t { kick1 = 1, pasKickSurCaisse = 2, pasHatSurKick = 4, pasGhostAvantCaisse = 8, openHatFin = 16, pasRollHats = 32, pasPercuSur1 = 64 };
-constexpr int nb = 7;
+enum : uint32_t { kick1 = 1, pasKickSurCaisse = 2, pasHatSurKick = 4, pasGhostAvantCaisse = 8, openHatFin = 16, pasRollHats = 32, pasPercuSur1 = 64,
+                  basique = 128, deuxMains = 256, pasKickPercus = 512 }; // 0.16 (Zomban)
+constexpr int nb = 10;
+
+/** 0.16 : pistes d'un pattern basique (kick, snare, charley). */
+inline bool pisteBasique (int v) noexcept { return v == 0 || v == 2 || v == 4; }
+
+/** 0.16 : regles qui portent sur tous les coups d'un meme pas (deux mains, kick + percus).
+    on[v] : la piste joue ; roll[v] : coups du roll ; garde[v] : intouchable (dessine a la main, verrouille).
+    Deux mains comme un batteur : les pieds jouent le kick, les mains au plus deux coups, par priorite
+    caisse > percus > hats ; un roll prend les deux mains (rien d'autre en meme temps). */
+inline void filtrerPas (uint32_t M, bool* on, const uint8_t* roll, const bool* garde, int nbV) noexcept
+{
+    if ((M & pasKickPercus) != 0 && nbV > 0 && on[0])
+        for (int v = 8; v < 12 && v < nbV; ++v)
+            if (! garde[v])
+                on[v] = false;
+    if ((M & deuxMains) == 0)
+        return;
+    static constexpr int ordre[] = { 2, 3, 8, 9, 10, 11, 4, 6, 7, 5 };
+    int mains = 0;
+    for (int v : ordre)
+    {
+        if (v >= nbV || ! on[v])
+            continue;
+        const int besoin = roll[v] > 1 ? 2 : 1;
+        if (mains + besoin <= 2 || garde[v])
+            mains += besoin;
+        else
+            on[v] = false;
+    }
 }
+} // namespace regles
 
 /** Editions 0.2-0.7 -> actuelles. */
 template <typename Ancien>
@@ -309,9 +386,35 @@ inline void convertir (const Editions07& a, Editions& b) noexcept
         b.longueur[v] = a.longueur[v];
 }
 
+inline constexpr int nbFormesCycle = 16;
+
 inline const char* formeTexte (int f) noexcept
 {
-    static const char* const F[] = { "AABA", "AAAB", "ABAB", "AABB", "AAAA" };
-    return F[(f < 0 || f > 4) ? 0 : f];
+    // 0..4 : les formes nommees (prototype). 5..15 (24/12, Zomban : un clic sur une lettre la passe de A a B) :
+    // toutes les autres suites de 4 lettres.
+    static const char* const F[nbFormesCycle] = { "AABA", "AAAB", "ABAB", "AABB", "AAAA", "ABAA", "ABBA", "ABBB",
+                                                  "BAAA", "BAAB", "BABA", "BABB", "BBAA", "BBAB", "BBBA", "BBBB" };
+    return F[(f < 0 || f >= nbFormesCycle) ? 0 : f];
+}
+
+/** La forme dont les 4 lettres sont `t` (0 si inconnue). */
+inline int formeDeTexte (const char* t) noexcept
+{
+    for (int f = 0; f < nbFormesCycle; ++f)
+    {
+        const char* x = formeTexte (f);
+        if (x[0] == t[0] && x[1] == t[1] && x[2] == t[2] && x[3] == t[3])
+            return f;
+    }
+    return 0;
+}
+
+/** La forme qu'on obtient en passant la mesure i (0..3) de A a B, ou de B a A. */
+inline int formeBasculee (int f, int i) noexcept
+{
+    const char* x = formeTexte (f);
+    char t[4] = { x[0], x[1], x[2], x[3] };
+    t[i & 3] = t[i & 3] == 'A' ? 'B' : 'A';
+    return formeDeTexte (t);
 }
 } // namespace dds

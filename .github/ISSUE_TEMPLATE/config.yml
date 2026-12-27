@@ -2,4 +2,4 @@ blank_issues_enabled: true
 contact_links:
   - name: Telecharger les plugins
     url: https://github.com/droz-lab/plugins/releases/tag/dernier
-    about: Derniere version de chaque plugin, installeur Windows et zip Mac.
+    about: Derniere version de chaque plugin, installeur Windows, zips Windows et Linux.

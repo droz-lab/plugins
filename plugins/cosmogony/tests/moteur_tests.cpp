@@ -3,6 +3,7 @@
 #include "Moteur.h"
 #include "Harmonie.h"
 #include "GrilleEdition.h"
+#include "Musiciens.h"
 
 #include <cmath>
 #include <cstdio>
@@ -155,6 +156,25 @@ int main()
         h::nom (ii, 1, nom, sizeof (nom));
         verifier (std::string (nom) == "ii°", "nom : ii° en mineur");
     }
+    { // 25/12 : octave de l'accord, comptee depuis la tonique (le V au-dessus ou en dessous), et lue dans les noms
+        namespace h = cosmo::harmonie;
+        int n5[5] {};
+        b::Accord v; v.degre = 5;
+        // La mineur (tonique 9), mode mineur (1), base 48 : la tonique est a 57, le V juste au-dessus (64)
+        h::notes (v, 9, 1, 0, 48, n5);
+        verifier (n5[0] == 64, "octave 0 : le V juste au-dessus de la tonique");
+        v.octave = -1;
+        h::notes (v, 9, 1, 0, 48, n5);
+        verifier (n5[0] == 52, "octave -1 : le V sous la tonique");
+        b::Accord i1; i1.degre = 1;
+        h::notes (i1, 9, 1, 0, 48, n5);
+        verifier (n5[0] == 57, "le I reste sur la tonique");
+        char nv[24];
+        h::nom (v, 1, nv, sizeof (nv));
+        b::Accord relu;
+        verifier (std::string (nv) == "v 8vb" && h::depuisChiffrage (nv, 1, relu) && relu.degre == 5 && relu.octave == -1,
+                  "nom v 8vb ecrit puis relu avec son octave");
+    }
     { // Grilles : le pas qui joue, fin de grille, changement de grille a la fin
         Moteur m; double pos = 0.0; Reglages r; r.quantif = 3; m.regler (r);
         std::array<Grille, nbGrilles> g {};
@@ -166,6 +186,12 @@ int main()
         verifier (m.pasQuiJoue() == 0, "grille : pas 1 au debut");
         jouer (m, pos, 5.0);
         verifier (m.pasQuiJoue() == 1, "grille : pas 2 a la mesure 2");
+        {
+            // 25/12 : la grille part de son premier pas, avec le vrai pas qui joue (avant : tournee, Orbiter sautait de degre)
+            b::Etat e1; m.remplir (e1);
+            verifier (e1.nbPas == 2 && e1.grille[0].degre == 1 && e1.grille[1].degre == 5 && e1.pasCourant == 1,
+                      "grille publiee depuis le pas 1, pas qui joue = 2");
+        }
         jouer (m, pos, 9.0);
         verifier (m.pasQuiJoue() == 0, "grille : elle boucle");
         m.armerGrille (1);
@@ -246,6 +272,48 @@ int main()
         verifier (m.nbJournal() == tailleJournal && m.entreeJournal (tailleJournal - 1).nom[0] == 'a', "journal plein : les plus anciennes s'effacent");
         m.viderJournal();
         verifier (m.nbJournal() == 0, "journal vide");
+    }
+
+    // Oreilles : propositions apres 8 s d'un ecart qui dure, ignorer, mix subtil borne a 10 %
+    {
+        namespace ec = droz::boson::ecoute;
+        std::array<ec::VueMusicien, ec::maxMusiciens> vues {};
+        auto& m = vues[0].m;
+        m.silence = 0;
+        m.energie = 0.95f;
+        m.attaquesParTemps = 4.0f;
+        m.jeuDeduit = ec::Jeu::harmonique;
+        m.certitudeChroma = 1.0f;
+        const int la[] = { 9, 0, 4 }; // la mineur : la, do, mi + un peu de si, re, sol
+        for (int n : la) m.chroma[(size_t) n] = 1.0f;
+        m.chroma[2] = m.chroma[7] = m.chroma[11] = 0.4f;
+        cosmo::Musiciens mu;
+        cosmo::Musiciens::Courant c; // la mineur, densite et energie 50 %
+        c.tonique = 2; c.mineur = false; // re majeur
+        for (int i = 0; i < 20; ++i)
+            mu.analyser (vues, 1, c, 0.2);
+        verifier (mu.proposition (cosmo::Musiciens::tonalite) == cosmo::Musiciens::aucune, "oreille : pas de proposition avant 8 s");
+        for (int i = 0; i < 40; ++i)
+            mu.analyser (vues, 1, c, 0.2);
+        verifier (mu.proposition (cosmo::Musiciens::tonalite) == 9 + 12, "oreille : propose la mineur apres 8 s");
+        verifier (mu.proposition (cosmo::Musiciens::densite) >= 80, "oreille : propose plus de densite (doubles croches)");
+        verifier (mu.proposition (cosmo::Musiciens::energie) >= 75, "oreille : propose plus d'energie");
+        verifier (mu.decalageEnergie() > 0.05f && mu.decalageEnergie() <= 0.1f, "oreille : mix subtil pousse, 10 % au plus");
+        mu.ignorer (cosmo::Musiciens::tonalite);
+        for (int i = 0; i < 100; ++i)
+            mu.analyser (vues, 1, c, 0.2);
+        verifier (mu.proposition (cosmo::Musiciens::tonalite) == cosmo::Musiciens::aucune, "oreille : ignoree, se tait une minute");
+        c.tonique = 9; c.mineur = true;
+        for (int i = 0; i < 300; ++i)
+            mu.analyser (vues, 1, c, 0.2);
+        verifier (mu.proposition (cosmo::Musiciens::tonalite) == cosmo::Musiciens::aucune, "oreille : deja en la mineur, rien a proposer");
+        m.silence = 1;
+        for (int i = 0; i < 10; ++i)
+            mu.analyser (vues, 1, c, 0.2);
+        verifier (mu.actifs() == 0 && mu.decalageEnergie() == 0.0f && mu.proposition (cosmo::Musiciens::energie) == cosmo::Musiciens::aucune,
+                  "oreille : musicien silencieux, rien ne bouge");
+        verifier (cosmo::Musiciens::gammeMineure (1) && ! cosmo::Musiciens::gammeMineure (0) && cosmo::Musiciens::gammeMineure (2),
+                  "oreille : couleur des gammes (eolien, ionien, dorien)");
     }
 
     std::printf ("%s\n", echecs == 0 ? "cosmogony moteur : tout passe" : "cosmogony moteur : ECHEC");

@@ -1,13 +1,22 @@
 #pragma once
+#include <droz/kit.h>
 
+
+#include "moteur/Cartes.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <droz/boson2.h>
 #include <droz/dsp.h>
 
 #include "moteur/Generateur.h"
 #include "moteur/Courbes.h"
 #include "moteur/Drop.h"
+#include "moteur/Interactions.h"
 
+#include <droz/bibliotheque.h>
 #include <droz/boson.h>
+#include <droz/pistes.h>
+#include <droz/clave.h>
+#include <droz/scenes.h>
 #include <droz/jeu.h>
 #include <droz/mappeur.h>
 
@@ -60,6 +69,35 @@ double grooveVel (const Editions& ed, int s) noexcept;
 double grooveDecal (const Editions& ed, int s) noexcept;
 /** Lit un clip .mid et en tire un groove (grooveFrom du prototype). Message d'erreur en cas d'echec. */
 juce::String importerGroove (const juce::MemoryBlock& mid, const juce::String& nom, Editions& ed);
+
+/** 0.39 : le sequenceur dans un plugin qui a ses propres sons (Droz Drum Machine). Il lui parle directement, piste par
+    piste, sans passer par des notes. nullptr (le Drum Sequencer seul) : rien ne change. */
+struct Integration
+{
+    virtual ~Integration() = default;
+    // Fil audio, dans processBlock, ranges par echantillon (sauf bascule et annonce, appeles avant)
+    virtual void coup (int echantillon, int piste, int velocite, int demiTons, float decay, double noires) noexcept = 0; // decay 0..1, 0,5 = neutre
+    virtual void annonce (int piste, int velocite, bool finDePhrase, float place, double noires) noexcept = 0;            // velocite 0 : ne viendra plus
+    virtual void courbe (int echantillon, int numero, int parametre, int cc, uint32_t pistes, int valeur) noexcept = 0;
+    virtual void bascule (int echantillon, int memoire) noexcept = 0; // la memoire rappelee commence ici
+    /** Ce que les macros ajoutent a un reglage du jeu (Valeur, ou nbValeurs pour la Vie), en unites du parametre. */
+    virtual float decalage (int valeur) const noexcept = 0;
+    // Fil de l'interface
+    virtual void memoireRangee (int i) = 0;
+    virtual void memoireVidee (int i) = 0;
+    virtual void banqueRetiree (int banque, int nbBanques) = 0;
+    /** Un rappel commence (avant que l'audio ne le voie). Faux : le pattern reste, seuls les sons changent. */
+    virtual bool memoirePrete (int i) = 0;
+    /** Puis les muets et les solos du pattern qui va jouer, un bit par piste : ils tombent avec lui. */
+    virtual void muetsPrets (uint32_t muets, uint32_t solos) noexcept = 0;
+    virtual void memoireAppliquee (int i) = 0;
+    virtual juce::String nomPiste (int v) const = 0;
+    virtual void choisirSon (int v, int son) = 0;
+    virtual void choisirGroupe (int v, int groupe) = 0;
+    virtual void changerGroupe (int g, const droz::kit::Groupe& groupe) = 0;
+    virtual void ajouterPiste() = 0;
+    virtual void retirerPiste (int v) = 0;
+};
 } // namespace dds
 
 /** Boite a rythme generative : invente un groove par style, le joue cale sur l'hote et l'envoie en MIDI
@@ -68,6 +106,19 @@ class PluginProcessor final : public juce::AudioProcessor
 {
 public:
     PluginProcessor();
+    ~PluginProcessor() override
+    {
+        minuterieScenes.stopTimer();
+        scenesBoson->quitter (instanceBoson);
+        pistesBoson.quitter (instanceBoson);
+        kitsBoson.quitter (instanceBoson);
+        live2->quitter (instanceBoson);
+        clavesBoson.quitter (instanceBoson);
+    }
+    /** Grille des scenes de Cosmogony : publie les memoires (banques A a P = Galaxies 1 a 16). Fil de l'interface. */
+    void publierScenes();
+    void commanderNote (int note) noexcept;
+    uint64_t instancePresence() const noexcept { return instanceBoson; }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -104,7 +155,40 @@ public:
         des pistes non verrouillees sont effaces (comme dans le prototype). */
     /** Regenerer. groupe -1 = tout ; 0 = kick+snare (pistes 1-4), 1 = hats (5-8), 2 = percus (9-12) : les autres pistes
         gardent exactement ce qu'elles jouent (0.13, Zomban). */
-    void muter (int groupe = -1);
+    void muter (int groupe = -1, uint32_t masque = 0);
+    // 0.22 : par role (de, coupure, solo des tuiles)
+    void muterRole (int role);
+    bool roleMuet (int role) const;
+    bool roleSolo (int role) const;
+    void basculerMuetRole (int role);
+    void basculerSoloRole (int role);
+    // 0.24 (Zomban) : bibliotheque visuelle a cote des des (piste, role, selection, tout). Une phrase = les pas A et B
+    // de quelques pistes ; on la pose sur d'autres pistes comme des pas ecrits (une annulation, gardee dans « Avant »).
+    struct PhraseKit
+    {
+        uint32_t pistes = 0; // bit v : la piste v est dans la phrase
+        int pas = 16;
+        uint8_t role[dds::maxPistes] {};
+        dds::Pas a[dds::maxPistes][dds::maxPas] {}, b[dds::maxPistes][dds::maxPas] {};
+    };
+    /** Ce que jouent ces pistes maintenant (A et B, sans calques). */
+    PhraseKit phraseActuelle (uint32_t pistes) const;
+    /** Une idee du generateur : style, graine et intensite donnes, sans mes pas ecrits. */
+    PhraseKit phraseDroz (int style, uint32_t graine, int intensite) const;
+    /** Pose la phrase sur les pistes cibles (non verrouillees) : meme piste si elle y est, sinon meme role, sinon dans l'ordre. */
+    void appliquerPhrase (uint32_t cibles, const PhraseKit& p);
+    /** Tout le groove : style + graine + intensite (le groove reste vivant, rien n'est ecrit a la main). */
+    void choisirGroove (int style, uint32_t graine, int intensite);
+    /** La graine de l'idee k de la bibliotheque, et le rang de celle qui joue (-1 : une autre). */
+    static constexpr int nbIdeesDroz = 240;
+    static uint32_t graineIdee (int k) noexcept { return static_cast<uint32_t> (1 + (k * 7919 + 101) % 9999); }
+    int ideeDroz() const;
+    uint32_t pistesDuRole (int role) const;
+    // 0.22 : « Avant », les 8 dernieres idees (fil de l'interface)
+    int nbIdees() const noexcept { return (int) idees.size(); }
+    const dds::Instantane& idee (int i) const { return *idees[(size_t) i]; }
+    void rappelerIdee (int i);
+    uint32_t versionIdees = 0;
     /** Charger un style : remet le swing du style et efface les pas ecrits des pistes non verrouillees. */
     void choisirStyle (int rang);
     bool enApplication = false;
@@ -114,23 +198,23 @@ public:
 
     /** Bibliotheque sur le poste (dossier Droz/Drum Sequencer) : mes styles (melanges) et mes patterns. */
     static juce::File dossierBibliotheque();
-    struct MonStyle
-    {
-        juce::String nom;
-        int style = 0, groupes[3] { -1, -1, -1 };
-    };
-    std::vector<MonStyle> mesStyles() const;
-    void enregistrerMonStyle (const juce::String& nom);
-    void appliquerMonStyle (const MonStyle& m);
-    void supprimerMonStyle (int i);
-    struct MonPattern
-    {
-        juce::String nom, date;
-    };
-    std::vector<MonPattern> mesPatterns() const;
-    void enregistrerPattern (const juce::String& nom); // meme nom : remplace
-    bool chargerPattern (int i);
-    void supprimerPattern (int i);
+    //== Bibliotheque de presets commune (src/Presets.cpp, docs/BIBLIOTHEQUE.md) ===========================
+    /** Le pattern complet (valeurs, pas ecrits, styles par groupe, courbes) en base64, sans les sons des pistes. */
+    std::string presetPattern() const;
+    /** Charge un pattern ; les sons des pistes (notes, sortie de la hauteur, solo) restent ceux de la piste. */
+    bool chargerPresetPattern (const std::string& base64);
+    /** Les sons des pistes : note MIDI, sortie de la hauteur (notes ou CC), CC et amplitude de hauteur. */
+    std::string presetSons() const;
+    bool chargerPresetSons (const std::string& texte);
+    /** Les pas de la partie A, a plat (velocite, probabilite), par note MIDI : le rythme neutre lisible par tous. */
+    droz::biblio::Rythme rythmeNeutre() const;
+    /** Cadenas R M S : un chargement ou une memoire ne change pas les types verrouilles. Garde dans le projet. */
+    droz::biblio::Cadenas cadenas;
+    /** Le dernier preset charge par type (refs "@id") : une memoire rangee les cite, et les emporte dans le live. */
+    std::array<std::string, droz::biblio::nombreTypes> refsCourantes;
+    void noterRef (const droz::biblio::Preset& p);
+    /** La memoire `cible` vue a travers les cadenas (ce qui est verrouille reste comme maintenant). */
+    dds::Instantane aTraversCadenas (const dds::Instantane& cible) const;
     /** Nouveau pattern : grille vide (pistes non verrouillees, A et B), a dessiner. */
     void grilleVide();
     /** Completer (completeGrid du prototype) : lit la grille, prend le style le plus proche, garde les pistes dessinees,
@@ -138,10 +222,131 @@ public:
     juce::String completer();
     bool piste_muette (int v) const;
     void basculerMuet (int v);
+    // 0.16 (Zomban) : coupure et solo par groupe (0 kick + snare, 1 hats, 2 percus, 3 pistes ajoutees)
+    static int debutGroupe (int g) noexcept { return g * 4; }
+    int finGroupe (int g) const noexcept { return g < 3 ? g * 4 + 4 : nbPistesActives(); }
+    bool groupeMuet (int g) const;
+    bool groupeSolo (int g) const;
+    void basculerMuetGroupe (int g);
+    void basculerSoloGroupe (int g);
+    // 0.16 : mesures du cycle qui jouent (petites croix), dosages des fills et des variations
+    bool mesureCoupee (int k) const noexcept { return ((editionsUI.mesuresCoupees >> k) & 1) != 0; }
+    void basculerMesure (int k);
+    int doseFill (int t) const noexcept { return editionsUI.doseFill[t] == 0 ? 100 : editionsUI.doseFill[t] - 1; }
+    int doseVar (int i) const noexcept { return editionsUI.doseVar[i] == 0 ? 100 : editionsUI.doseVar[i] - 1; }
+    void doserFill (int t, int pourcent);
+    void doserVar (int i, int pourcent);
+    void dosagesParDefaut();
+    // 0.16 : coller un bloc de pas (selection multipiste, Ctrl+V / Ctrl+D / Ctrl+X), une seule annulation
+    struct CasePas
+    {
+        int v, s;
+        dds::Pas x;
+    };
+    void ecrireCases (int partie, const std::vector<CasePas>& cases);
+    // 0.16 : nom de la piste du DAW, pour « Qui ecoute » de Cosmogony (Boson)
+    void updateTrackProperties (const TrackProperties& proprietes) override;
+    void annoncerPiste();
+    void creerMappeur();
+    uint64_t instanceMappage = 0; // gardee pendant le sommeil
+    void inscrireLive(); // 0.26 : liste des pistes de Cosmogony, chaque seconde
+    // 0.17 (Zomban) : roles des pistes, clave, swing et placement par groupe (gardes par les memoires)
+    int rolePiste (int v) const noexcept { return v >= 0 && v < dds::maxPistes ? editionsUI.role[v] : 0; }
+    int roleEffectif (int v) const;
+    // 0.28 (Zomban, 24/12) : pistes a sons et groupes variables, le modele commun avec la boite a rythme (droz/kit.h).
+    // Le son et le groupe d'une piste se choisissent ; -1 = celui du style (son) ou celui du son (groupe).
+    struct KitPerso
+    {
+        uint8_t version = 1;
+        int8_t son[dds::maxPistes];
+        int8_t groupe[dds::maxPistes];
+        droz::kit::Groupe groupes[droz::kit::maxGroupes];
+        KitPerso()
+        {
+            std::fill (std::begin (son), std::end (son), (int8_t) -1);
+            std::fill (std::begin (groupe), std::end (groupe), (int8_t) -1);
+            droz::kit::Kit k;
+            droz::kit::groupesDeDepart (k);
+            std::copy (k.groupes.begin(), k.groupes.end(), groupes);
+        }
+    };
+    KitPerso kitPerso; // fil de l'interface
+    // 0.29 (metiers) : copie des sons choisis pour le fil audio (le moteur ecrit la partie du metier de chaque son)
+    std::array<std::atomic<int8_t>, dds::maxPistes> sonMoteur {};
+    /** 0.29 : avec la carte "Droz Drum Machine", le DS prend le son et la note de chaque piste de la Drum Machine
+        (sa derniere instance vivante), et autant de pistes qu'elle. Seulement quand son kit change. Fil de l'interface. */
+    void suivreDrumMachine();
+    void suivreKit (const droz::kit::Kit& k, bool annulable);
+    /** 0.39 : branche le plugin qui porte les sons. Une fois, avant la lecture. */
+    void integrer (dds::Integration* i) noexcept { integration = i; }
+    dds::Integration* sons() const noexcept { return integration; }
+    bool kitOublie() const noexcept { return signatureDM == 0; } // apres une memoire, une annulation : redonner le kit
+    /** Endormi : les autres plugins Droz ne voient et n'entendent plus ce sequenceur (eteint dans la Drum Machine, ou
+        rendu d'un export). Fil de l'interface. */
+    void veiller (bool endormi);
+    /** La copie qui rend un export : Cosmogony et les autres plugins ne la touchent pas. Une fois, avant la lecture. */
+    void isoler() noexcept { isole = true; }
+    int memoireArmee() const noexcept { return memoireEnAttente.load(); } // rappelee, pas encore tombee (-1 : aucune)
+    std::atomic<bool> horsLigne { false };
+    std::atomic<bool> fillEnCours { false }; // le pas qui joue est dans un fill
+    uint64_t signatureDM = 0;
+    bool drumMachineVue = false; // une Drum Machine publie son kit (affiche dans les reglages)
+    void publierSons() noexcept
+    {
+        for (int v = 0; v < dds::maxPistes; ++v)
+            sonMoteur[(size_t) v].store (kitPerso.son[v], std::memory_order_relaxed);
+    }
+    droz::kit::Son sonDe (int v) const;
+    bool sonChoisi (int v) const noexcept { return v >= 0 && v < dds::maxPistes && kitPerso.son[v] >= 0; }
+    int groupeDe (int v) const;
+    juce::String nomPiste (int v) const;
+    juce::String nomGroupe (int g) const;
+    /** s < 0 : le son du style. Donne aussi la note de la piste (carte de notes). */
+    void choisirSon (int v, int s);
+    void choisirGroupe (int v, int g);
+    void renommerGroupe (int g, const juce::String& nom);
+    void colorerGroupe (int g, int couleur);
+    /** Un groupe de plus (le premier libre), -1 s'il y en a deja 8. */
+    int ajouterGroupe();
+    bool ajouterGroupeLibre() const noexcept { for (const auto& g : kitPerso.groupes) if (! g.actif) return true; return false; }
+    droz::kit::Kit kitPublie() const;
+    std::atomic<uint32_t> versionKit { 0 };
+    void reglerRole (int v, int role);
+    int claveModele() const noexcept { return editionsUI.claveModele; }
+    int claveDuStyle() const;
+    void reglerClaveModele (int m, bool annulable = true);
+    int claveDose() const noexcept { return editionsUI.claveDose == 0 ? 50 : editionsUI.claveDose - 1; }
+    void reglerClaveDose (int pourcent);
+    int swingGroupe (int g) const noexcept { return g >= 0 && g < 4 && editionsUI.swingGroupe[g] != 0 ? editionsUI.swingGroupe[g] - 1 : 0; } // 0 = suit le general
+    void reglerSwingGroupe (int g, int pourcent);
+    int placeGroupe (int g) const noexcept { return g >= 0 && g < 4 ? editionsUI.placeGroupe[g] : 0; }
+    void reglerPlaceGroupe (int g, int ms);
+    uint32_t claveJouee() const; // accents de la mesure A, tels que le moteur les suit
+    bool claveSuivie() const noexcept { return claveDeCosmogony; }
+    // 0.22 (Zomban) : onglets Structure (arc et fills au crayon, drop pose) et Interactions (rang, lien, relation, fin de phrase).
+    // Garde dans l'etat du plugin, pas dans les memoires : c'est le morceau, pas le pattern.
+    const dds::Structure& structure() const noexcept { return structureUI; }
+    /** Modifie la structure (fil de l'interface) puis la publie a l'audio. annulable : pousse l'etat dans l'historique. */
+    void modifierStructure (const std::function<void (dds::Structure&)>& f);
+    /** Longueur de l'arc en mesures (0, 8, 16 ou 32). */
+    int longueurArc() const noexcept;
+    /** Pistes du live inscrites dans Boson (hors Drum Sequencer) : noms, pour le menu « Joue avec ». */
+    juce::StringArray pistesDuLive() const;
+    /** Vrai si la piste liee au role (1..5) a ete entendue dans les 2 dernieres secondes. */
+    bool lienEntendu (int role) const noexcept;
+    /** Role effectif (1..6) de chaque piste, et la premiere piste d'un role (-1 = aucune). */
+    int premierePisteDuRole (int role) const;
+    void publierClave(); // fil de l'interface (Synchro)
+    void resoudreLiens(); // 0.22 : noms des pistes liees -> instances Boson (fil de l'interface, Synchro)
+    std::atomic<bool> suitClaveCosmogony { true };
     /** Pistes libres (12 a 15), hors styles : dessinees a la main ou tirees au de. */
     void ajouterPiste();
     void retirerPiste (int v);
     int nbPistesActives() const noexcept { return dds::nbActives (&editionsUI); }
+
+    /** 0.37 (Zomban) : nom du parametre que chaque courbe pilote dans la cible (« vers… »), tape a la main
+        (un VST ne voit pas le mapping de l'hote). Fil de l'interface seulement, garde dans l'etat. */
+    std::array<juce::String, dds::Courbes::max> nomsCourbes;
 
     // Edition a la main (fil de l'interface)
     const dds::Editions& editions() const noexcept { return editionsUI; }
@@ -210,7 +415,7 @@ public:
         int cc = -1, ccv = 0; // CC de hauteur envoye juste avant la note (sortie pitch = CC)
     };
     std::vector<NoteExport> notesExport (const OptionsExport&) const;
-    double longueurExport (const OptionsExport& o) const { return mesurePpq() * (o.partie >= 0 ? 1.0 : 4.0 * o.cycles) / facteurExport (o); }
+    double longueurExport (const OptionsExport& o) const { return mesurePpq() * (o.partie >= 0 ? 1.0 : dds::mesuresDuCycle (editionsUI.mesuresCoupees) * o.cycles) / facteurExport (o); }
     /** Pas par mesure et duree d'une mesure en noires (4/4 : 16 pas, 4 noires ; 12/8 : 12 triolets, 4 noires ; 7/8 : 14 pas, 3,5 noires). */
     int pasParMesure() const noexcept { return dds::pasDeMesure (apvts.getRawParameterValue ("mesure")->load()); }
     double mesurePpq() const noexcept { return pasParMesure() * dds::dureePas (pasParMesure()); }
@@ -227,6 +432,11 @@ public:
     void courbeAuDe (int i);
     /** La courbe passe en dessin : ses valeurs actuelles sur le cycle deviennent des points (ccSample du prototype). */
     void dessinerCourbe (int i);
+    /** Bibliotheque (Motifs > Courbe) : la courbe i echantillonnee sur le cycle (4 mesures, valeurs 0..1). */
+    std::vector<float> echantillonCourbe (int i);
+    /** Remplace la courbe i, ou l'ajoute si i depasse les courbes existantes (annulable). */
+    bool poserCourbe (int i, const dds::Courbe& c);
+    int courbeVisee = 0; // la derniere carte de courbe touchee (fil de l'interface) : c'est elle que la bibliotheque range ou remplace
     /** Reglages de piste (engrenage) : note MIDI, sortie de la hauteur, solo. */
     enum class ChampPiste { note, sortiePitch, ccPitch, ampPitch, solo, evolue };
     void reglerPiste (int v, ChampPiste champ, int valeur);
@@ -245,6 +455,7 @@ public:
         std::unique_ptr<dds::Instantane> contenu; // alloue au premier rangement (26 banques x 16 : on ne reserve que le necessaire)
         juce::String nom;  // par defaut : le style au moment du rangement
         int couleur = 0;   // rang dans la palette des memoires
+        std::string refs;  // presets de la bibliotheque cites (refs "@id" separees par des espaces)
     };
     static constexpr int nbBanques = 26, nbMemoires = 16 * nbBanques; // banques A a Z, 16 pads chacune
     std::atomic<int> banquesVisibles { 4 };                            // A a D au depart, bouton + jusqu'a Z
@@ -266,20 +477,35 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     // 0.15 : ce que la main touche part vers le looper de Cosmogony, ce qu'il rejoue revient ici (apres l'APVTS)
-    droz::boson::Mappeur mappeur { *this, droz::boson::Source::drumSequencer, "Drum Sequencer" };
+    // (vide quand le sequenceur dort, voir veiller)
+    std::unique_ptr<droz::boson::Mappeur> mappeur;
 
-    static constexpr int baseWidth = 1120, baseHeight = 950; // 0.12 : grille plus grande
-    std::atomic<int> editorWidth { 1120 }, editorHeight { 950 };
+    static constexpr int baseWidth = 1460, baseHeight = 950; // 0.12 : grille plus grande ; 24/12 : fenetre de droite
+    std::atomic<int> editorWidth { baseWidth }, editorHeight { 950 };
+    std::atomic<int> sortieModsFills { 0 };      // 0.16 : pitch / decay / Haas des fills : 0 Boson, 1 MIDI (CC 72 decay, CC 76 Haas), 2 aucune
     std::atomic<bool> suitCosmogony { true };     // 0.13 : le Drop se cale sur celui de Cosmogony (garde dans l'etat)
     std::atomic<bool> cosmogonyEntendu { false }; // 0.13 : un Cosmogony publie (pour l'interface)
     std::atomic<bool> vieCosmogony { true };      // 0.13 : l'energie de Cosmogony (bus 1, 3, 4) pousse ou retient la Vie
     std::atomic<int> paliersVieCosmo { 0 };       // 0.13 : -2..+2, ce que l'energie fait a la Vie (pour l'interface)
-    std::atomic<bool> tonaliteCosmogony { true }; // 0.13 : kick, snare et percus suivent la tonalite de Cosmogony
+    std::atomic<bool> tonaliteCosmogony { true }; // 0.13 : kick, snare et percus suivent la tonalite de Cosmogony (0.26 : par CC, jamais en changeant la note)
     std::atomic<bool> snapshotsCosmogony { true }; // 0.13 : un snapshot de Cosmogony rappelle la meme case (banque = Galaxy)
     std::atomic<int> commandeMemoireCosmo { -1 };  // 0.13 : memoire a preparer (banque * 16 + case), pour synchroniser()
     std::atomic<int> commandeGardeCosmo { -1 };    // 0.14 : « garder partout » de Cosmogony : ranger l'etat dans cette case
     std::atomic<bool> jeuCosmogony { true };       // 0.14 : style, swing, humain, groove et gestes suivent le jeu de Cosmogony
+    /** 0.19 : les effets FX1 a FX8 de Cosmogony. Chacun declenche une action du DS tant qu'il est allume (garde dans l'etat). */
+    enum class ActionEffet : uint8_t { rien = 0, freeze, halfTime, doubleTime, coupeKickSnare, coupeHats, coupePercus, nb };
+    static const char* nomActionEffet (int a) noexcept;
+    std::array<std::atomic<uint8_t>, 8> actionsEffets { { 1, 2, 3, 4, 5, 6, 0, 0 } };
+    std::atomic<uint8_t> effetsAllumes { 0 };      // 0.19 : bits des effets de Cosmogony allumes (pour l'interface)
+    std::atomic<int> groupeEntreCosmo { -1 };      // 0.19 : groupe vise par le mode Entrer de Cosmogony (0 K+S, 1 hats, 2 percus), -1 aucun
     std::atomic<int> decalTonalVu { 0 };          // 0.13 : demi-tons appliques (pour l'interface)
+    std::atomic<bool> compoRepliee { false }; // 0.23 : bandeau Compo Groove replie (garde dans l'etat)
+    // 24/12 : fenetres du bas et de droite (droz::ui::Disposition, texte court) et barre d'edition repliee, gardees dans l'etat
+    std::atomic<int> hauteurBasUI { 172 }; // 25/12 : hauteur de la fenetre du bas (reglee a la souris)
+    std::atomic<int> dispositionUI { -1 }; // bas | droite << 4 | basReplie << 8 | droiteReplie << 9 ; -1 = par defaut
+    std::atomic<bool> editionRepliee { false };
+    std::atomic<int> carteNotes { 0 }; // 0.24 : carte de notes (dds::Carte : GM, Addictive Drums 2), gardee dans l'etat
+    uint32_t carteVue = 0;
     std::atomic<bool> courbesMasquees { false }; // 0.12 : panneau des courbes replie (garde dans l'etat)
     /** Mes regles (G7) : gardees dans le projet, et sur le poste comme choix par defaut des nouvelles instances. */
     uint32_t mesRegles() const noexcept { return reglesActives.load(); }
@@ -295,6 +521,11 @@ public:
     std::atomic<int> banqueVue { 0 }; // banque affichee : les notes MIDI 36-51 rappellent ses 16 memoires
     /** Drop : arme une montee (a la mesure suivante, ou finissant avec l'arc s'il tourne) ; pendant une montee, l'annule. */
     void demanderDrop() noexcept { dropDemande.store (true); }
+    /** 24/12 (gestes communs) : 1 Developper, 2 Contraster, 3 Depouiller. Fil de l'interface. */
+    void geste (int g);
+    int quantifCosmo = 0; // 24/12 : fil audio, Etat::quantif de Cosmogony (0 = pas dit)
+    std::atomic<int> commandeGeste { 0 }; // 24/12 : 1-3 gestes, 4 Garder, 5 Avant (notes 58-62, depuis le fil audio)
+    std::atomic<int> dropPhase { 0 }; // 0.16 : 0 rien, 1 montee, 2 respiration, 3 impact, 4 arme (pour le bouton anime)
     /** Vie : applique le curseur Vie et ses details aux reglages et aux calques (interface et audio). */
     static void appliquerVie (double vie, double vieFills, double vieCourbes, dds::Reglages& r, dds::Calques& cq, double& evolution) noexcept;
     std::array<std::atomic<uint32_t>, dds::maxPistes> coups {};
@@ -322,13 +553,43 @@ private:
 
     // Fil de l'interface
     dds::Editions editionsUI {};
+    dds::Structure structureUI {};
+    droz::boson::Pistes pistesBoson;
+    droz::boson::Claves clavesBoson; // 0.17
+    droz::boson::CaseClave* maCaseClave = nullptr;
+    bool claveDeCosmogony = false;
+    juce::uint32 claveVueMs = 0;
+    std::unique_ptr<droz::boson::Scenes> scenesBoson = std::make_unique<droz::boson::Scenes>();
+    struct Minuterie : juce::Timer
+    {
+        std::function<void()> f;
+        void timerCallback() override { if (f) f(); }
+    };
+    Minuterie minuterieScenes;
+    droz::kit::Kits kitsBoson; // 0.28 : le kit publie pour la boite a rythme
+    juce::SpinLock verrouNom;
+    juce::String nomPisteDaw;
+    juce::uint32 pisteAnnonceeMs = 0;
     uint32_t versionUI = 1;
     std::vector<dds::Instantane> annulations, retablissements;
+    std::vector<std::unique_ptr<dds::Instantane>> idees;
+    void noterIdee();
+    void synchroClave();
+    std::atomic<int> claveParamVu { -1 }; // -1 : relire (apres un etat charge, les editions font foi)
     std::array<Memoire, nbMemoires> memoires {};
 
     // Partage interface -> audio : copies de taille fixe sous SpinLock, l'audio fait seulement un try-lock.
     juce::SpinLock verrouPartage;
     dds::Editions editionsPartagees {};
+    dds::Structure structurePartagee {};
+    // 0.22 : pistes liees aux roles (instance Boson, 24 bits) et ce qu'elles ont joue (attaques par pas, mesure d'avant)
+    std::array<std::atomic<uint32_t>, 5> lienInstance {};
+    std::array<std::atomic<uint32_t>, 5> lienVuMs {};
+    std::array<std::atomic<uint64_t>, 32> instancesVues {};
+public:
+    std::atomic<float> padRollX { -1.0f }, padRollY { 0.5f }; // 0.22 : pad Rolls (fil de l'interface -> audio)
+    std::atomic<bool> fillTenu { false }; // 0.39 : tant qu'il est vrai, la mesure joue son fill entier (page Live de la Drum Machine)
+private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
     dds::Instantane attentePartagee {};
     std::atomic<uint32_t> versionAttente { 0 };
@@ -343,6 +604,13 @@ private:
     std::vector<dds::DescFill> historiqueFills;
     int positionHistorique = -1, dernierFillLu = -1;
 
+    struct MasqueLien
+    {
+        int64_t bar = -1, barPrec = -1;
+        uint64_t m = 0, prec = 0;
+        uint64_t pour (int64_t b) const noexcept { return bar == b - 1 ? m : (barPrec == b - 1 ? prec : 0); }
+    };
+    std::array<MasqueLien, 5> masquesLiens {};
     // Fil audio : le pattern qui joue (jeu), celui d'avant une bascule (avant) et celui qui attend (prochain).
     struct Jeu
     {
@@ -353,6 +621,10 @@ private:
         dds::Motif a, b;
         dds::CacheArc arc; // motifs deplaces par l'arc, calcules a la demande
         dds::Evolution evo; // evolution cycle apres cycle (0.9)
+        dds::Structure st;  // 0.22 : structure dessinee et interactions (copie de l'interface)
+        const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
+        float rollX = -1.0f, rollY = 0.5f;  // 0.22 : pad Rolls tenu (x = vitesse, y = montee de velocite), -1 = relache
+        bool fillTenu = false;
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires
@@ -361,6 +633,8 @@ private:
         double vie = 1.0, vieFills = 1.0, vieCourbes = 1.0;
         int retour = 0;
         uint32_t regles = 0; // Mes regles (G7)
+        int carte = 0;       // 0.24 : carte de notes
+        int8_t sons[dds::maxPistes] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }; // 0.29 : sons choisis (metiers)
         void calculer() noexcept;
         /** Motifs joues a la mesure bar : evolution du cycle, puis arc. */
         void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;
@@ -387,7 +661,19 @@ private:
         void timerCallback() override
         {
             if (p != nullptr)
+            {
                 p->synchroniser();
+                p->synchroClave();
+                if (juce::Time::getMillisecondCounter() - p->pisteAnnonceeMs > 5000)
+                    p->annoncerPiste();
+                if (juce::Time::getMillisecondCounter() - p->inscritMs > 1000)
+                    p->inscrireLive();
+                if (juce::Time::getMillisecondCounter() - p->claveVueMs > 400)
+                {
+                    p->publierClave();
+                    p->resoudreLiens();
+                }
+            }
         }
     } synchro;
     bool wasPlaying = false;
@@ -400,13 +686,21 @@ private:
     /** Les coups d'un pas (comme a la lecture), pour la lecture et pour l'export. emit (piste, debut, fin, note, vel). */
     /** 0.12 : T (lecture seulement) = pas de contenu (cycle recale sur le dernier drop, boucle du freeze) et montee du drop ;
         nullptr = le pas n tel quel (export). */
+    /** 0.16 : pitch, decay et Haas d'un coup de fill (comme Patafill). */
+    struct ModFill
+    {
+        bool actif = false;
+        int pitch = 0;      // demi-tons
+        float decay = 0.5f; // 0..1
+        float haas = 0.0f;  // ms, -20..20
+    };
     template <typename Emettre>
     static void coupsDuPas (Jeu& J, int64_t n, double secParPpq, int partieForcee, bool variations, bool fillsPermis, Emettre&& emit,
-                            const dds::drop::Temps* T = nullptr, int decalTonal = 0) noexcept;
+                            const dds::drop::Temps* T = nullptr, int decalTonal = 0, int modsFills = -1, bool tonalEnCC = false) noexcept;
     /** Courbes CC au pas n : envoie (cc, valeur) quand la valeur change (dernier[128] garde ce qui est parti). */
     template <typename EmettreCC>
     static void courbesDuPas (Jeu& J, int64_t n, bool variations, bool fillsPermis, int* dernier, EmettreCC&& emit,
-                              const dds::drop::Temps* T = nullptr) noexcept;
+                              const dds::drop::Temps* T = nullptr, bool parCourbe = false) noexcept; // parCourbe : emit (numero de la courbe, valeur), a chaque pas
 
     // 0.12 : Drop et Freeze (fil audio)
     struct EtatDrop
@@ -429,8 +723,17 @@ private:
     bool energieVueValide = false;
     int arcAvantCosmo = 0;
     void suivreJeu();
+    void appliquerEffets (uint8_t bits); // 0.19 : fil de l'interface, depuis suivreJeu
+    bool freezeParCosmo = false;
+    int vitesseAvantCosmo = -1;
+    uint8_t coupesParCosmo = 0;
     bool dropDeCosmo = false;          // le drop en cours vient de Cosmogony
     int decalTonal = 0;
+    bool tonalEnvoye = false;          // 0.26 : un CC de hauteur est parti pour la tonalite : on continue (0 = 64) pour ne pas laisser l'ancien
+    // 0.26 : panneau Pistes de Cosmogony (Boson v2) : couper, solo, figer, regenerer
+    std::unique_ptr<droz::boson::v2::Live> live2 = std::make_unique<droz::boson::v2::Live>();
+    droz::boson::v2::SuiviPilotage pilotage; // fil audio
+    uint32_t inscritMs = 0;            // 0.26 : fil de l'interface
     uint64_t presenceMs = 0;           // 0.13 : derniere presence envoyee
     uint32_t curseurBoson = 0;         // 0.13 : evenements Boson lus
     bool attenteCosmo = false;         // 0.13 : une memoire rappelee par Cosmogony attend sa position
@@ -457,7 +760,40 @@ private:
         const char* son;
         float energie;
         int cc = -1, ccv = 0, pt = 0;
+        ModFill mf {};
     };
+    bool ccFillsPoses = false; // 0.16 : decay / Haas d'un fill partis en CC, a remettre au centre apres le fill
+    // 0.38 (fil Drum Machine) : annonces Boson des coups de fond, avanceAnnonce noires avant (presnare devant une vraie snare)
+    struct Annonce
+    {
+        double pos = 0.0;    // date du coup, en noires de l'hote
+        int64_t n = 0;       // pas du coup (pour la reverifier)
+        int note = 0, v = 0;
+        bool actif = false;
+    };
+    static constexpr int maxAnnonces = 256;
+    std::array<Annonce, maxAnnonces> annonces {};
+    double annonceJusqua = -1.0; // ppq interne jusqu'ou les coups sont deja annonces (-1 : apres un depart ou un saut)
+    int64_t pasVerifie = -1;
+    bool muetteAvant = false;
+    std::array<double, 128> dernierCoupNote {}; // date (noires de l'hote) du dernier coup de chaque note, pour la place libre
+    void annulerAnnonces (double depuisPos) noexcept;
+    void envoyerAnnonce (int v, int note, int vel, bool fin, float place, double pos) noexcept;
+    dds::Integration* integration = nullptr;
+    bool isole = false;
+    bool meneurVivant (uint64_t ms) const noexcept { return ! isole && boson.meneurVivant (ms); }
+    void appliquerBascule(); // fil de l'interface : le pattern tombe cote audio devient celui qu'on edite
+    juce::CriticalSection verrouMappeur; // l'hote peut lire l'etat d'un autre fil pendant que le sequenceur s'endort
+    void emettre (const droz::boson::Evenement& e) noexcept
+    {
+        if (! horsLigne)
+            boson.envoyer (e);
+    }
+    /** Un reglage du jeu tel qu'il joue : le parametre, plus ce que les macros y ajoutent. */
+    float valeurJouee (int i) const noexcept;
+    float vieJouee() const noexcept;
+    void ajouterMacros (float* val) const noexcept;
+    bool dernierDeLaPhrase (Jeu& J, int64_t m, int v) const noexcept;
     static constexpr int maxEv = 2048;
     std::array<Ev, maxEv> evs {};
     int nbEv = 0;
@@ -518,6 +854,7 @@ private:
     std::array<std::atomic<float>*, dds::nbValeurs> pVal {};
     std::array<juce::RangedAudioParameter*, dds::nbValeurs> paramVal {};
 
+    JUCE_DECLARE_WEAK_REFERENCEABLE (PluginProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
 

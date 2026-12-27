@@ -167,7 +167,7 @@ inline int valeur (const Courbe& c, const Reglages& r, const Kit& kit, const Cal
 {
     const int N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16, bt = pasParTemps (N), bc = ((bar % 4) + 4) % 4;
     const int FL = cq.longueurFill == 16 ? N : (cq.longueurFill == 8 ? N / 2 : bt);
-    const bool fz = fillsOn && cq.fill[bc] && s >= N - FL;
+    const bool fz = fillsOn && fillA (cq, bar) && s >= N - FL;
     const auto arrondi = [] (double x) { return static_cast<int> (std::floor (x + 0.5)); };
     double v;
     if (c.forme == dessin && c.nbPts > 0)

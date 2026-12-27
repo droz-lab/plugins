@@ -466,3 +466,9 @@ Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
   aligne, textes plus grands, mode Assigner MIDI, test des 5 taches, decoupage de BA en BA1 a BA3.
 - A garde : macros visibles meme non assignees, palette toujours depliee, Forme juste a gauche des parties.
 
+
+## Tables Chordonomicon gardees (2026-12-23, conv., Fx)
+
+- "Pas d'usage commercial prevu pour compost, on peut garder." Confirme la reponse 3 au cadrage du catalogue.
+- Les cinq tables (electro, hip-hop, reggae, metal, punk) restent en CC BY-NC 4.0, hors de l'AGPLv3 du depot. Limite
+  connue et acceptee : voir `docs/METHODE.md`, 5.10. A rouvrir si Compost devient payant ou passe en 1.0.0.

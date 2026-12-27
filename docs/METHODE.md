@@ -20,6 +20,8 @@ Etat de l'art releve le 27/11/2026. Chaque choix technique dit ce qu'on a retenu
 
 Le son passe avant l'interface : un plugin qui sonne avec trois potards bruts vaut mieux qu'une belle fenetre sur un traitement pas fini. Une fonction a la fois, finie.
 
+Interface nouvelle ou refaite en grand : une maquette cliquable d'abord (une page HTML suffit), avec les vrais noms et les vraies listes. Le responsable l'essaie et l'annote, puis on code. Une retouche n'en a pas besoin. Decide sur Compost (03/12/2026), ou l'interface a ete refaite d'apres une maquette annotee.
+
 ### Avant l'etape 1 : le bilan
 
 `python tools/droz.py bilan` ouvre chaque session. Il ne modifie rien. Il dit a l'assistant :
@@ -85,7 +87,7 @@ Le numero de version dit ou en est le plugin. On ne monte pas en 1.0.0 par habit
 | registre | deux plugins avec le meme code : le DAW les confond | depart |
 | fiche | fiche incomplete, reglage absent du plugin, plugin sans fiche (alerte en chantier) | cette methode |
 | robustesse | NaN ou explosion a 44,1, 48 et 96 kHz, blocs de 16 a 1024, blocs irreguliers, reglages au hasard | depart |
-| silence | bruit de fond ou oscillation apres la fin du son | depart |
+| silence | bruit de fond ou oscillation apres la fin du son (instrument qui joue seul, comme la Drum Machine : apres l'arret de la lecture ; `target_compile_definitions (${cible} PRIVATE DROZ_JOUE_SEUL=1)` dans son `plugin.cmake`) | depart |
 | etat | reglages perdus au rechargement du projet, plantage sur un etat corrompu | depart |
 | determinisme, taille de bloc | export different de l'ecoute (alerte) | depart |
 | clics | parametre continu non lisse | depart |
@@ -122,6 +124,20 @@ Elles sont dans `CLAUDE.md` (section "Regles de code") et ne sont pas recopiees 
 1. Dans `processBlock`, rien qui puisse attendre : pas d'allocation, pas de verrou, pas de fichier, pas de reseau. Tout se reserve dans `prepareToPlay`.
 2. Ce qu'un projet enregistre ne casse jamais : identifiants de parametres, `code` et `cible` sont figes a la premiere sortie, l'etat est versionne et les anciens formats sont convertis.
 3. L'export sonne comme l'ecoute : rendu deterministe, independant de la taille de bloc, latence annoncee.
+
+### 4.1 Moteurs partages
+
+Decide par Fx le 23/12/2026, sur une demande de Zomban. On partage les moteurs (harmonie, generateurs, Boson, presets), pas les plugins : l'interface, la facon de jouer et le choix des styles restent a chacun.
+
+1. Un responsable par moteur : la personne qui l'a ecrit. Elle tranche. Le moteur de Compost (`plugins/compost/moteur`, `plugins/compost/savoir`) est a Fx ; `libs/droz_live` (Boson) et `libs/droz_gen` sont a Zomban.
+2. Toucher un moteur relance les tests de tous les plugins qui l'utilisent. C'est automatique : `python tools/droz.py modifies` lit les chemins dans leur `plugin.cmake`, et `python tools/droz.py verifier` affiche qui utilise quoi, pour les moteurs restes dans un plugin (un changement dans `libs/` relance tout le monde). On utilise le moteur d'un autre par son chemin, pas en copie : une copie echappe a ce controle. Copies qui existent deja : les dossiers `shared/` des trois plugins CCB, et `Clave.h` et `StylesDS.h` de Cosmogony, repris du Drum Sequencer.
+3. Un changement du resultat musical doit se voir avant la fusion : grilles et melodies temoins, comparees note a note (a brancher, partie 6). D'ici la, la PR dit en clair si, a reglages egaux, le moteur joue autre chose qu'avant.
+4. Un nouveau comportement arrive en option, l'ancien reste le defaut. Sinon, prevenir avant la fusion les responsables des plugins qui l'utilisent.
+5. Chaque plugin marche seul. Suivre un autre plugin (Cosmogony, Boson) est une option, jamais une condition.
+
+Une correction du moteur n'arrive chez les gens qu'a la prochaine version de chaque plugin qui l'utilise : son responsable monte sa `version`.
+
+Un moteur qui bouge encore beaucoup reste dans le dossier de son plugin. Il passe dans `libs/` une fois stable : la, chaque retouche recompile tous les plugins.
 
 ## 5. Choix techniques et sources
 
@@ -175,6 +191,7 @@ Nos premiers plugins sont cales au tempo. Regles a suivre, a ecrire dans la sect
 ### 5.7 Etat et automation
 
 - Apres une sortie, on ajoute des parametres en fin de liste et on n'en retire pas : beaucoup d'hotes rangent l'automation par position, et retirer un parametre perd celle des projets existants. https://forum.juce.com/t/daws-not-remembering-parameter-automation-properly/62520
+- Changer le nombre de choix d'un `AudioParameterChoice` decale l'automation deja dessinee : l'hote range une valeur de 0 a 1, et le meme 0,33 ne tombe plus sur le meme choix. Libre en 0.x. Avant une 1.0.0 : liste figee, ou places reservees des le depart. Constate sur Compost (02/12/2026).
 - Un parametre ajoute prend, pour un ancien projet, une valeur qui ne change pas le son.
 - L'hote peut lire ou ecrire l'etat pendant que le son tourne, depuis un autre fil.
 
@@ -191,16 +208,19 @@ Nos premiers plugins sont cales au tempo. Regles a suivre, a ecrire dans la sect
 - Pamplejuce (MIT) est le gabarit le plus suivi : JUCE 9, tests Catch2 et mesures de performance, pluginval niveau 10, signature Windows et notarisation Mac, installeurs. On ne le copie pas, notre chaine fait deja l'essentiel ; on s'y compare a chaque evolution. https://github.com/sudara/pamplejuce
 - Ce qu'il a et qu'on n'a pas : signature, notarisation, mesures de performance en integration continue, format CLAP.
 
-### 5.10 Licence (a trancher ensemble)
+### 5.10 Licence : AGPLv3
 
-- Le depot est public. JUCE est gratuit sous AGPLv3 (code ouvert), ou sous son palier Starter (code ferme, revenus annuels sous 20 000 $). Au-dela : 40 $ par mois et par poste. https://juce.com/get-juce/
-- AGPLv3 est le choix coherent avec un depot public, et il autorise les modules GPLv3 (une partie de chowdsp_utils). Starter les interdit. https://github.com/Chowdhury-DSP/chowdsp_utils
-- Tant que ce n'est pas tranche : aucun module GPLv3 dans le depot.
+- Tranche le 07/12/2026, avec l'accord des trois membres : le depot est sous AGPLv3 (`LICENSE`). C'est la voie gratuite de JUCE pour du code ouvert. https://juce.com/get-juce/
+- Ecarte : le palier Starter de JUCE (code ferme, revenus annuels sous 20 000 $), inutile pour un depot public.
+- Les modules GPLv3 sont donc permis (une partie de chowdsp_utils), figes a une version et leur licence notee dans la PR. https://github.com/Chowdhury-DSP/chowdsp_utils
+- Une partie du depot peut porter une licence plus souple si elle le dit elle-meme et ne depend pas de JUCE. Un plugin compile, lui, est distribue sous AGPLv3.
+- Les donnees embarquees dans un plugin gardent la licence de leur source, notee a cote d'elles. Exception connue : les tables Chordonomicon de Compost sont en CC BY-NC (pas d'usage commercial). L'AGPLv3, elle, permet a qui reprend le code d'en faire un usage commercial : les deux s'accordent mal. Fx les garde (23/12/2026), Compost est gratuit et aucun usage commercial n'est prevu. A rouvrir si Compost devient payant, passe en 1.0.0 ou si un auteur le demande. Qui reprend Compost pour un usage commercial retire ces tables (`plugins/compost/savoir/tables/NOTICE.md`).
 
-### 5.11 Signature (a chiffrer, pas commencee)
+### 5.11 Signature (rien n'est signe, a rouvrir)
 
+- Etat au 08/12/2026 : SignPath Foundation a refuse la candidature, le projet n'est pas encore assez connu publiquement. On peut recandidater plus tard. Le branchement reste en place, inactif (`docs/SIGNATURE.md`). En attendant, Windows signale un editeur inconnu.
 - Windows : Azure Artifact Signing, a partir de 9,99 $ par mois. En Europe il n'accepte que les organisations. Une association loi 1901 est une personne morale, mais le cas n'est documente nulle part : a tenter au nom de Droz RecordZ, avec SIREN, site et adresse mail sur son domaine. https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart
-- Windows, sinon : SignPath Foundation, gratuit pour un projet a licence libre (l'editeur affiche est SignPath Foundation), ou Certum Open Source, 49 EUR au nom d'une personne. https://signpath.org/terms et https://shop.certum.eu/open-source-code-signing-on-simplysign.html
+- Windows, sinon : SignPath Foundation, gratuit pour un projet a licence libre et deja visible (l'editeur affiche est SignPath Foundation), ou Certum Open Source, 49 EUR au nom d'une personne. https://signpath.org/terms et https://shop.certum.eu/open-source-code-signing-on-simplysign.html
 - Mac : compte developpeur Apple, 99 USD par an, avec un numero D-U-N-S pour une organisation. Une exemption existe pour certains organismes sans but lucratif, sans garantie pour une association simplement declaree. https://developer.apple.com/help/account/membership/program-enrollment/
 
 ### 5.12 Travailler avec un assistant de code
@@ -208,6 +228,8 @@ Nos premiers plugins sont cales au tempo. Regles a suivre, a ecrire dans la sect
 - Ce que les projets de reference ecrivent dans leurs regles : lire avant de modifier, faire valider le plan avant un gros changement, changements minimaux, ne rien affirmer sur du code non lu. https://raw.githubusercontent.com/Tracktion/pluginval/develop/CLAUDE.md
 - Pieges rapportes par ceux qui l'ont fait : architecture qui part en spaghetti, traitement du signal naif qui "marche" mais sonne mal, premier diagnostic de l'assistant faux. La parade commune : des tests ecrits, et la comparaison a une reference sur de vrais fichiers. https://forum.juce.com/t/how-can-i-best-use-ai-to-co-develop-my-plugin-with-juce/67558
 - Chez nous : la fiche avant le code, le Verdict, et l'ecoute des rendus WAV par un humain.
+- Avant d'ouvrir la PR, un second agent qui n'a pas ecrit le code relit le diff (`CLAUDE.md`). Sur Compost, cette relecture a trouve un defaut bloquant avant la fusion (01/12/2026).
+- Relire le plugin d'un autre en 0.x : d'abord l'idee et les fonctions (bien pense, mal pense, en double, manquant, a ameliorer). La technique vient ensuite, quand le plugin se stabilise. Un plantage ou un projet abime se signale tout de suite.
 
 ## 6. Ce qui reste a brancher
 
@@ -224,9 +246,10 @@ Par ordre de rendement. Chaque point est une PR `commun:`.
 9. Format CLAP sur le modele, valide par clap-validator.
 10. Signature Windows, puis notarisation Mac.
 11. Presets : format commun et presets d'usine embarques, dans `libs/`.
+12. Temoins musicaux des moteurs partages : des recettes figees (graine, style, mode) et leurs notes attendues, gardees dans le depot. Un accord ou une note qui change fait rougir la PR, sauf si les temoins sont refaits expres dans la meme PR (partie 4.1).
 
 ## 7. Faire evoluer la methode
 
 - Une lecon : une ligne dans `docs/PIEGES.md`, tout de suite.
-- Une regle ou un controle : PR `commun:`, relue par un autre membre.
+- Une regle ou un controle : PR `commun:`. La relecture d'un autre membre est bienvenue, pas obligatoire.
 - Un choix de la partie 5 se rouvre avec une source datee, pas avec une impression.

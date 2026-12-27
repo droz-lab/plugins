@@ -1,0 +1,1030 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PATAFILL version_etat="1" largeur="1580" hauteur="993" animations="1"
+          seed_suite="1" ordre_effets="509310345480" nom_preset="hat loop 2t"
+          preset="1">
+  <PARAMS>
+    <PARAM id="chaos" value="40.0"/>
+    <PARAM id="clip_entree" value="0.0"/>
+    <PARAM id="clip_genou" value="0.0"/>
+    <PARAM id="clip_on" value="1.0"/>
+    <PARAM id="clip_seuil" value="0.0"/>
+    <PARAM id="comp_attaque" value="10.0"/>
+    <PARAM id="comp_gain" value="0.0"/>
+    <PARAM id="comp_genou" value="6.0"/>
+    <PARAM id="comp_on" value="1.0"/>
+    <PARAM id="comp_ratio" value="1.0"/>
+    <PARAM id="comp_relache" value="120.0"/>
+    <PARAM id="comp_seuil" value="-18.0"/>
+    <PARAM id="complexite" value="96.80000305175781"/>
+    <PARAM id="densite" value="100.0"/>
+    <PARAM id="entree" value="0.0"/>
+    <PARAM id="eq_b1_freq" value="120.0"/>
+    <PARAM id="eq_b1_gain" value="0.0"/>
+    <PARAM id="eq_b1_q" value="0.800000011920929"/>
+    <PARAM id="eq_b2_freq" value="4000.0"/>
+    <PARAM id="eq_b2_gain" value="0.0"/>
+    <PARAM id="eq_b2_q" value="0.800000011920929"/>
+    <PARAM id="eq_coupe_bas" value="20.0"/>
+    <PARAM id="eq_coupe_haut" value="20000.0"/>
+    <PARAM id="eq_on" value="1.0"/>
+    <PARAM id="eq_pente_bas" value="0.0"/>
+    <PARAM id="eq_pente_haut" value="0.0"/>
+    <PARAM id="gate" value="1.0"/>
+    <PARAM id="gen_haas" value="1.0"/>
+    <PARAM id="gen_pitch" value="0.0"/>
+    <PARAM id="gen_serre" value="0.0"/>
+    <PARAM id="grille" value="1.0"/>
+    <PARAM id="haas_on" value="1.0"/>
+    <PARAM id="haas_retard" value="0.0"/>
+    <PARAM id="lim_on" value="1.0"/>
+    <PARAM id="lim_plafond" value="-0.3000001907348633"/>
+    <PARAM id="lim_seuil" value="0.0"/>
+    <PARAM id="longueur" value="1.0"/>
+    <PARAM id="mode" value="1.0"/>
+    <PARAM id="mono" value="0.0"/>
+    <PARAM id="mutation" value="100.0"/>
+    <PARAM id="ott_entree" value="0.0"/>
+    <PARAM id="ott_mix" value="0.0"/>
+    <PARAM id="ott_on" value="1.0"/>
+    <PARAM id="ott_profondeur" value="80.0"/>
+    <PARAM id="ott_sortie" value="0.0"/>
+    <PARAM id="ott_temps" value="30.0"/>
+    <PARAM id="pitch_demi" value="0.0"/>
+    <PARAM id="pitch_freq" value="0.0"/>
+    <PARAM id="pitch_kit" value="7.0"/>
+    <PARAM id="pitch_mix" value="100.0"/>
+    <PARAM id="pitch_mode" value="0.0"/>
+    <PARAM id="pitch_on" value="1.0"/>
+    <PARAM id="ratchet_max" value="2.0"/>
+    <PARAM id="ratchet_prob" value="6.800000190734863"/>
+    <PARAM id="rev_amorti" value="6500.00048828125"/>
+    <PARAM id="rev_duree" value="0.5999999642372131"/>
+    <PARAM id="rev_largeur" value="100.0"/>
+    <PARAM id="rev_mix" value="0.0"/>
+    <PARAM id="rev_on" value="1.0"/>
+    <PARAM id="rev_predelai" value="9.999999046325684"/>
+    <PARAM id="rev_taille" value="50.0"/>
+    <PARAM id="sat_drive" value="0.0"/>
+    <PARAM id="sat_mix" value="50.0"/>
+    <PARAM id="sat_on" value="1.0"/>
+    <PARAM id="sons_max" value="2.0"/>
+    <PARAM id="sortie" value="0.0"/>
+    <PARAM id="swing" value="0.0"/>
+    <PARAM id="tilt_on" value="1.0"/>
+    <PARAM id="tilt_pente" value="0.0"/>
+    <PARAM id="ts_attaque" value="0.0"/>
+    <PARAM id="ts_maintien" value="0.0"/>
+    <PARAM id="ts_on" value="1.0"/>
+    <PARAM id="velo_sens" value="100.0"/>
+    <PARAM id="verrou" value="0.0"/>
+  </PARAMS>
+  <POOL avec_audio="1" types_gen="47" fade_tous_in="0.0" fade_tous_out="0.0">
+    <SOURCE id="kit_kick_1" nom="Kick 1" sr="48000.0" usine="0"/>
+    <SOURCE id="kit_kick_2" nom="Kick 2" sr="48000.0" usine="1"/>
+    <SOURCE id="kit_kick_3" nom="Kick 3" sr="44100.0" usine="2"/>
+    <SOURCE id="kit_kick_4" nom="Kick 4" sr="44100.0" usine="3"/>
+    <SOURCE id="kit_kick_5" nom="Deep Trance Kick" sr="48000.0" usine="4"/>
+    <SOURCE id="kit_kick_6" nom="Foundation" sr="48000.0" usine="5"/>
+    <SOURCE id="kit_kick_7" nom="Deep Kick 1" sr="48000.0" usine="6"/>
+    <SOURCE id="kit_kick_8" nom="Deep Kick 2" sr="48000.0" usine="7"/>
+    <SOURCE id="kit_kick_9" nom="Deep Kick 3" sr="48000.0" usine="8"/>
+    <SOURCE id="kit_kick_10" nom="Patafora Kick 1" sr="48000.0" usine="9"/>
+    <SOURCE id="kit_kick_11" nom="Patafora Kick 2" sr="48000.0" usine="10"/>
+    <SOURCE id="kit_kick_12" nom="Patafora Kick 3" sr="48000.0" usine="11"/>
+    <SOURCE id="kit_kick_13" nom="Patafora Kick 4" sr="48000.0" usine="12"/>
+    <SOURCE id="kit_kick_14" nom="Patafora Kick 5" sr="48000.0" usine="13"/>
+    <SOURCE id="kit_kick_15" nom="Patafora Kick 6" sr="48000.0" usine="14"/>
+    <SOURCE id="kit_snare_1" nom="Snare 1" sr="48000.0" usine="15"/>
+    <SOURCE id="kit_snare_2" nom="Snare 2" sr="48000.0" usine="16"/>
+    <SOURCE id="kit_snare_3" nom="Snare 3" sr="44100.0" usine="17"/>
+    <SOURCE id="kit_snare_4" nom="Snare 4" sr="48000.0" usine="18"/>
+    <SOURCE id="kit_snare_5" nom="Snare 5" sr="44100.0" usine="19"/>
+    <SOURCE id="kit_snare_6" nom="Snare indus 1" sr="44100.0" usine="20"/>
+    <SOURCE id="kit_snare_7" nom="Snare indus 2" sr="44100.0" usine="21"/>
+    <SOURCE id="kit_snare_8" nom="Snare indus 3" sr="44100.0" usine="22"/>
+    <SOURCE id="kit_snare_9" nom="Snare indus 4" sr="44100.0" usine="23"/>
+    <SOURCE id="kit_snare_10" nom="Snare indus 5" sr="44100.0" usine="24"/>
+    <SOURCE id="kit_snare_11" nom="Snare indus 6" sr="44100.0" usine="25"/>
+    <SOURCE id="kit_snare_12" nom="Snare addi 1" sr="44100.0" usine="26"/>
+    <SOURCE id="kit_snare_13" nom="Snare addi 2" sr="44100.0" usine="27"/>
+    <SOURCE id="kit_snare_14" nom="Snare addi 3" sr="44100.0" usine="28"/>
+    <SOURCE id="kit_snare_15" nom="Snare addi 4" sr="44100.0" usine="29"/>
+    <SOURCE id="kit_snare_16" nom="Snare addi 5" sr="44100.0" usine="30"/>
+    <SOURCE id="kit_snare_17" nom="Snare addi 6" sr="44100.0" usine="31"/>
+    <SOURCE id="kit_snare_18" nom="Snare addi 7" sr="44100.0" usine="32"/>
+    <SOURCE id="kit_snare_19" nom="Snare addi 8" sr="44100.0" usine="33"/>
+    <SOURCE id="kit_snare_20" nom="Snare addi 9" sr="44100.0" usine="34"/>
+    <SOURCE id="kit_snare_21" nom="Snare live" sr="44100.0" usine="35"/>
+    <SOURCE id="kit_tom_1" nom="Tom 1" sr="48000.0" usine="36"/>
+    <SOURCE id="kit_tom_2" nom="Tom 2" sr="48000.0" usine="37"/>
+    <SOURCE id="kit_tom_3" nom="Tom 3" sr="48000.0" usine="38"/>
+    <SOURCE id="kit_tom_4" nom="Tom 4" sr="48000.0" usine="39"/>
+    <SOURCE id="kit_tom_5" nom="Tom 5" sr="48000.0" usine="40"/>
+    <SOURCE id="kit_tom_6" nom="Tom 6" sr="44100.0" usine="41"/>
+    <SOURCE id="kit_tom_7" nom="Tom 7" sr="44100.0" usine="42"/>
+    <SOURCE id="kit_tom_8" nom="Tom 8" sr="44100.0" usine="43"/>
+    <SOURCE id="kit_tom_9" nom="Tom live 1" sr="44100.0" usine="44"/>
+    <SOURCE id="kit_tom_10" nom="Tom live 2" sr="44100.0" usine="45"/>
+    <SOURCE id="kit_tom_11" nom="Tom live 3" sr="44100.0" usine="46"/>
+    <SOURCE id="kit_tom_12" nom="Tom live 4" sr="44100.0" usine="47"/>
+    <SOURCE id="kit_tom_13" nom="Tom live 5" sr="44100.0" usine="48"/>
+    <SOURCE id="kit_tom_14" nom="Tom roll 1" sr="48000.0" usine="49"/>
+    <SOURCE id="kit_tom_15" nom="Tom roll 2" sr="48000.0" usine="50"/>
+    <SOURCE id="kit_tom_16" nom="Tom roll 3" sr="48000.0" usine="51"/>
+    <SOURCE id="kit_tom_17" nom="Tom roll 4" sr="48000.0" usine="52"/>
+    <SOURCE id="kit_hat_1" nom="Snare tight 1" sr="48000.0" usine="53"/>
+    <SOURCE id="kit_hat_2" nom="Hat 2" sr="48000.0" usine="54"/>
+    <SOURCE id="kit_hat_3" nom="Hat 3" sr="44100.0" usine="55"/>
+    <SOURCE id="kit_hat_4" nom="Hat live 1" sr="44100.0" usine="56"/>
+    <SOURCE id="kit_hat_5" nom="Hat live 2" sr="44100.0" usine="57"/>
+    <SOURCE id="kit_hat_6" nom="Hat live 3" sr="44100.0" usine="58"/>
+    <SOURCE id="kit_hat_7" nom="Hat live 4" sr="44100.0" usine="59"/>
+    <SOURCE id="kit_hat_8" nom="Hat live 5" sr="44100.0" usine="60"/>
+    <SOURCE id="kit_hat_10" nom="Hat live 7" sr="44100.0" usine="61"/>
+    <SOURCE id="kit_hat_11" nom="Hat live 8" sr="44100.0" usine="62"/>
+    <SOURCE id="kit_hat_12" nom="Hat live 9" sr="44100.0" usine="63"/>
+    <SOURCE id="kit_hat_13" nom="Cyberpunk hat 1" sr="44100.0" usine="64"/>
+    <SOURCE id="kit_hat_14" nom="Cyberpunk hat 2" sr="44100.0" usine="65"/>
+    <SOURCE id="kit_hat_15" nom="Hat sec" sr="44100.0" usine="66"/>
+    <SOURCE id="kit_hat_16" nom="Shifted hat" sr="44100.0" usine="67"/>
+    <SOURCE id="kit_hat_17" nom="CCB hat 1" sr="48000.0" usine="68"/>
+    <SOURCE id="kit_hat_18" nom="CCB hat 2" sr="48000.0" usine="69"/>
+    <SOURCE id="kit_hat_19" nom="CCB hat 3" sr="48000.0" usine="70"/>
+    <SOURCE id="kit_cymbale_1" nom="Hat tight" sr="48000.0" usine="71"/>
+    <SOURCE id="kit_cymbale_2" nom="Snare crash" sr="44100.0" usine="72"/>
+    <SOURCE id="kit_perc_1" nom="Perc 1" sr="48000.0" usine="73"/>
+    <SOURCE id="kit_perc_2" nom="Snare tight 2" sr="48000.0" usine="74"/>
+    <SOURCE id="kit_perc_3" nom="Djembe 1" sr="48000.0" usine="75"/>
+    <SOURCE id="kit_perc_4" nom="Djembe 2" sr="48000.0" usine="76"/>
+    <SOURCE id="kit_perc_5" nom="Djembe 3" sr="48000.0" usine="77"/>
+    <SOURCE id="kit_perc_6" nom="Djembe 4" sr="48000.0" usine="78"/>
+    <SOURCE id="kit_perc_7" nom="Bongo 1" sr="48000.0" usine="79"/>
+    <SOURCE id="kit_perc_8" nom="Bongo 2" sr="48000.0" usine="80"/>
+    <SOURCE id="kit_perc_9" nom="Bongo 3" sr="48000.0" usine="81"/>
+    <SOURCE id="kit_perc_10" nom="Bongo 4" sr="48000.0" usine="82"/>
+    <SOURCE id="kit_perc_11" nom="Bongo 5" sr="48000.0" usine="83"/>
+    <SOURCE id="kit_perc_12" nom="Bongo 6" sr="48000.0" usine="84"/>
+    <SOURCE id="kit_perc_13" nom="Bongo 7" sr="48000.0" usine="85"/>
+    <SOURCE id="kit_perc_14" nom="Perc shot 1" sr="48000.0" usine="86"/>
+    <SOURCE id="kit_perc_15" nom="Perc shot 2" sr="48000.0" usine="87"/>
+    <SOURCE id="kit_perc_16" nom="Perc shot 3" sr="48000.0" usine="88"/>
+    <SOURCE id="kit_perc_17" nom="Perc shot 4" sr="48000.0" usine="89"/>
+    <SOURCE id="kit_glitch_1" nom="Glitch 1" sr="44100.0" usine="90"/>
+    <SOURCE id="kit_glitch_2" nom="Glitch 2" sr="44100.0" usine="91"/>
+    <SOURCE id="kit_glitch_3" nom="Glitch 3" sr="44100.0" usine="92"/>
+    <SOURCE id="kit_glitch_4" nom="Glitch 4" sr="44100.0" usine="93"/>
+    <SOURCE id="kit_glitch_5" nom="Glitch 5" sr="44100.0" usine="94"/>
+    <SOURCE id="kit_glitch_6" nom="Glitch 6" sr="44100.0" usine="95"/>
+    <SOURCE id="kit_glitch_7" nom="Glitch 7" sr="44100.0" usine="96"/>
+    <SOURCE id="kit_glitch_8" nom="Glitch 8" sr="44100.0" usine="97"/>
+    <SOURCE id="kit_glitch_9" nom="Glitch 9" sr="44100.0" usine="98"/>
+    <SOURCE id="kit_glitch_10" nom="Glitch 10" sr="44100.0" usine="99"/>
+    <SON nom="Kick 1" source="kit_kick_1" genre="oneshot" debut="0" fin="7108"
+         tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="211.7675323486328" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Kick 2" source="kit_kick_2" genre="oneshot" debut="0" fin="4737"
+         tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="119.7251510620117" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Kick 3" source="kit_kick_3" genre="oneshot" debut="0" fin="6231"
+         tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2954.26318359375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Kick 4" source="kit_kick_4" genre="oneshot" debut="0" fin="13958"
+         tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1593.065063476562" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Deep Trance Kick" source="kit_kick_5" genre="oneshot" debut="0"
+         fin="12056" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="67.20775604248047" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Foundation" source="kit_kick_6" genre="oneshot" debut="0"
+         fin="16713" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="52.68846893310547" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Deep Kick 1" source="kit_kick_7" genre="oneshot" debut="0"
+         fin="13238" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="88.98574829101562" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Deep Kick 2" source="kit_kick_8" genre="oneshot" debut="0"
+         fin="8000" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="62.1375617980957" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Deep Kick 3" source="kit_kick_9" genre="oneshot" debut="0"
+         fin="9962" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="75.63322448730469" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Patafora Kick 1" source="kit_kick_10" genre="oneshot" debut="0"
+         fin="14338" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="87.25285339355469" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Patafora Kick 2" source="kit_kick_11" genre="oneshot" debut="0"
+         fin="14287" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="105.6148910522461" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Patafora Kick 3" source="kit_kick_12" genre="oneshot" debut="0"
+         fin="14365" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="109.1779174804688" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Patafora Kick 4" source="kit_kick_13" genre="oneshot" debut="0"
+         fin="14255" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="211.4636383056641" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Patafora Kick 5" source="kit_kick_14" genre="oneshot" debut="0"
+         fin="13801" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="390.103271484375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Patafora Kick 6" source="kit_kick_15" genre="oneshot" debut="0"
+         fin="16033" tag="0" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="53.77542114257812" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare 1" source="kit_snare_1" genre="oneshot" debut="0"
+         fin="14401" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3937.71484375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare 2" source="kit_snare_2" genre="oneshot" debut="0"
+         fin="14377" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3823.79296875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare 3" source="kit_snare_3" genre="oneshot" debut="0"
+         fin="5953" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="4090.03662109375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare 4" source="kit_snare_4" genre="oneshot" debut="0"
+         fin="7193" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3836.462890625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare 5" source="kit_snare_5" genre="oneshot" debut="0"
+         fin="13217" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="4021.703369140625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare indus 1" source="kit_snare_6" genre="oneshot" debut="0"
+         fin="7938" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3258.35400390625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare indus 2" source="kit_snare_7" genre="oneshot" debut="0"
+         fin="7938" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3481.012939453125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare indus 3" source="kit_snare_8" genre="oneshot" debut="0"
+         fin="7938" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2478.533935546875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare indus 4" source="kit_snare_9" genre="oneshot" debut="0"
+         fin="7938" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="4182.87060546875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare indus 5" source="kit_snare_10" genre="oneshot" debut="0"
+         fin="7938" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2960.085205078125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare indus 6" source="kit_snare_11" genre="oneshot" debut="0"
+         fin="7938" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3930.12060546875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 1" source="kit_snare_12" genre="oneshot" debut="0"
+         fin="8356" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="5535.71826171875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 2" source="kit_snare_13" genre="oneshot" debut="0"
+         fin="5862" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="6061.6875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 3" source="kit_snare_14" genre="oneshot" debut="0"
+         fin="8860" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3076.10400390625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 4" source="kit_snare_15" genre="oneshot" debut="0"
+         fin="14037" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="4382.1650390625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 5" source="kit_snare_16" genre="oneshot" debut="0"
+         fin="22027" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1962.054565429688" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 6" source="kit_snare_17" genre="oneshot" debut="0"
+         fin="22046" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="6778.97314453125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 7" source="kit_snare_18" genre="oneshot" debut="0"
+         fin="22050" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="6394.8779296875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 8" source="kit_snare_19" genre="oneshot" debut="0"
+         fin="12167" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3305.08447265625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare addi 9" source="kit_snare_20" genre="oneshot" debut="0"
+         fin="10728" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3384.140625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare live" source="kit_snare_21" genre="oneshot" debut="0"
+         fin="21834" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3306.27880859375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom 1" source="kit_tom_1" genre="oneshot" debut="0" fin="5949"
+         tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="810.7283935546875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom 2" source="kit_tom_2" genre="oneshot" debut="0" fin="6112"
+         tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="445.8998107910156" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom 3" source="kit_tom_3" genre="oneshot" debut="0" fin="7365"
+         tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="518.9259643554688" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom 4" source="kit_tom_4" genre="oneshot" debut="0" fin="7177"
+         tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="746.7960205078125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom 5" source="kit_tom_5" genre="oneshot" debut="0" fin="14376"
+         tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1023.576965332031" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom 6" source="kit_tom_6" genre="oneshot" debut="0" fin="26421"
+         tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="970.1203002929688" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom 7" source="kit_tom_7" genre="oneshot" debut="0" fin="33075"
+         tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1109.90283203125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom 8" source="kit_tom_8" genre="oneshot" debut="0" fin="32987"
+         tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1390.60107421875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom live 1" source="kit_tom_9" genre="oneshot" debut="0"
+         fin="30408" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3107.852294921875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom live 2" source="kit_tom_10" genre="oneshot" debut="0"
+         fin="34566" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2471.487060546875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom live 3" source="kit_tom_11" genre="oneshot" debut="0"
+         fin="66039" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2050.624755859375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom live 4" source="kit_tom_12" genre="oneshot" debut="0"
+         fin="20658" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1136.186401367188" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom live 5" source="kit_tom_13" genre="oneshot" debut="0"
+         fin="33436" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2910.78759765625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom roll 1" source="kit_tom_14" genre="oneshot" debut="0"
+         fin="8814" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="674.1307373046875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="215.1185913085938"
+                coupe_bas_a="0.0" coupe_haut="221.7373504638672" coupe_haut_a="0.0"
+                env_a="0.0" env_a_a="0.0" env_d="4000.0" env_d_a="0.0" env_r="60.0"
+                env_r_a="0.0" volume="0.0" volume_a="1.0" env_s="1.0" env_s_a="0.0"
+                haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom roll 2" source="kit_tom_15" genre="oneshot" debut="0"
+         fin="8832" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="811.83837890625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom roll 3" source="kit_tom_16" genre="oneshot" debut="0"
+         fin="9072" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="682.0349731445312" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Tom roll 4" source="kit_tom_17" genre="oneshot" debut="0"
+         fin="8989" tag="2" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="645.4646606445312" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.300000011920929" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare tight 1" source="kit_hat_1" genre="oneshot" debut="0"
+         fin="6005" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="5201.9833984375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat 2" source="kit_hat_2" genre="oneshot" debut="0" fin="5682"
+         tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="7451.05810546875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat 3" source="kit_hat_3" genre="oneshot" debut="0" fin="12225"
+         tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="9159.2431640625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat live 1" source="kit_hat_4" genre="oneshot" debut="0"
+         fin="6753" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="11744.05859375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat live 2" source="kit_hat_5" genre="oneshot" debut="0"
+         fin="22050" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="8965.4619140625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat live 3" source="kit_hat_6" genre="oneshot" debut="0"
+         fin="11297" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="7146.498046875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat live 4" source="kit_hat_7" genre="oneshot" debut="0"
+         fin="15690" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="7623.9208984375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat live 5" source="kit_hat_8" genre="oneshot" debut="0"
+         fin="12043" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="7077.3994140625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat live 7" source="kit_hat_10" genre="oneshot" debut="0"
+         fin="17004" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="7281.91357421875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat live 8" source="kit_hat_11" genre="oneshot" debut="0"
+         fin="16851" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="8031.916015625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat live 9" source="kit_hat_12" genre="oneshot" debut="0"
+         fin="9190" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="5134.69140625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Cyberpunk hat 1" source="kit_hat_13" genre="oneshot" debut="0"
+         fin="5403" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="8707.1005859375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Cyberpunk hat 2" source="kit_hat_14" genre="oneshot" debut="0"
+         fin="14053" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="6399.07275390625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat sec" source="kit_hat_15" genre="oneshot" debut="0" fin="985"
+         tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="6526.23486328125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Shifted hat" source="kit_hat_16" genre="oneshot" debut="0"
+         fin="14953" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="7345.0556640625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="CCB hat 1" source="kit_hat_17" genre="oneshot" debut="0"
+         fin="2913" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="8228.31640625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="CCB hat 2" source="kit_hat_18" genre="oneshot" debut="0"
+         fin="8371" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="8246.7109375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="CCB hat 3" source="kit_hat_19" genre="oneshot" debut="0"
+         fin="6770" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="4853.61328125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Hat tight" source="kit_cymbale_1" genre="oneshot" debut="0"
+         fin="22080" tag="3" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="8213.30078125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.6000000238418579" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="2.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare crash" source="kit_cymbale_2" genre="oneshot" debut="0"
+         fin="16758" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="4244.740234375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Perc 1" source="kit_perc_1" genre="oneshot" debut="0" fin="6007"
+         tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2438.070556640625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Snare tight 2" source="kit_perc_2" genre="oneshot" debut="0"
+         fin="6001" tag="1" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2192.65771484375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.4000000059604645" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Djembe 1" source="kit_perc_3" genre="oneshot" debut="0"
+         fin="5616" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1481.091064453125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Djembe 2" source="kit_perc_4" genre="oneshot" debut="0"
+         fin="11712" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1492.495361328125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Djembe 3" source="kit_perc_5" genre="oneshot" debut="0"
+         fin="5952" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1646.00390625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Djembe 4" source="kit_perc_6" genre="oneshot" debut="0"
+         fin="9826" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1362.200073242188" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Bongo 1" source="kit_perc_7" genre="oneshot" debut="0" fin="6576"
+         tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1582.051635742188" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Bongo 2" source="kit_perc_8" genre="oneshot" debut="0" fin="6328"
+         tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1350.568725585938" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Bongo 3" source="kit_perc_9" genre="oneshot" debut="0" fin="12524"
+         tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1663.67333984375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Bongo 4" source="kit_perc_10" genre="oneshot" debut="0"
+         fin="12498" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1136.499389648438" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Bongo 5" source="kit_perc_11" genre="oneshot" debut="0"
+         fin="12096" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2285.962890625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Bongo 6" source="kit_perc_12" genre="oneshot" debut="0"
+         fin="5712" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2869.6328125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Bongo 7" source="kit_perc_13" genre="oneshot" debut="0"
+         fin="10924" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="753.6865844726562" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Perc shot 1" source="kit_perc_14" genre="oneshot" debut="0"
+         fin="11136" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1791.246826171875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Perc shot 2" source="kit_perc_15" genre="oneshot" debut="0"
+         fin="10752" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1973.558349609375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Perc shot 3" source="kit_perc_16" genre="oneshot" debut="0"
+         fin="11232" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="5998.24267578125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Perc shot 4" source="kit_perc_17" genre="oneshot" debut="0"
+         fin="10900" tag="5" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1566.2060546875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.0" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 1" source="kit_glitch_1" genre="oneshot" debut="0"
+         fin="13922" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="5555.5185546875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 2" source="kit_glitch_2" genre="oneshot" debut="0"
+         fin="4525" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2923.75048828125" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 3" source="kit_glitch_3" genre="oneshot" debut="0"
+         fin="6856" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2387.97900390625" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 4" source="kit_glitch_4" genre="oneshot" debut="0"
+         fin="5051" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2265.466552734375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 5" source="kit_glitch_5" genre="oneshot" debut="0"
+         fin="8170" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3706.778076171875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 6" source="kit_glitch_6" genre="oneshot" debut="0"
+         fin="4509" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="1732.921997070312" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 7" source="kit_glitch_7" genre="oneshot" debut="0"
+         fin="4253" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="2508.068359375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 8" source="kit_glitch_8" genre="oneshot" debut="0"
+         fin="7135" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="4193.72607421875" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 9" source="kit_glitch_9" genre="oneshot" debut="0"
+         fin="9916" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="3283.6083984375" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+    <SON nom="Glitch 10" source="kit_glitch_10" genre="oneshot" debut="0"
+         fin="6189" tag="6" poids="0.5" exclu="0" fondu_debut="0.0" fondu_fin="0.0"
+         hauteur="4255.25" sensibilite="0.5">
+      <REGLAGES pitch="0.0" pitch_a="0.5" coupe_bas="20.0" coupe_bas_a="0.0"
+                coupe_haut="20000.0" coupe_haut_a="0.0" env_a="0.0" env_a_a="0.0"
+                env_d="4000.0" env_d_a="0.0" env_r="60.0" env_r_a="0.0" volume="0.0"
+                volume_a="1.0" env_s="1.0" env_s_a="0.0" haas="0.0" haas_a="0.0"/>
+    </SON>
+  </POOL>
+  <FILL seed="461457" mutation="0" tics="48" case="6" swing="6" accents="0.533899486,0.598421574,0.654535472,0.719593883,0.826080978,0.835183740,0.968825579,1.000000000"
+        pitchs="0.000000,0.000000,0.000000,0.000000,0.000000,0.000000,-5.000000,-1.000000"
+        serres="0.000000,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000"
+        haas="-15.000000,-11.000000,-6.000000,-2.000000,2.000000,6.000000,11.000000,15.000000">
+    <COUP tic="0" duree="6" son="28" ratchet="1" fantome="0" vel="0.949999988079071"
+          pitch="0.2350047379732132" cb="20.0" ch="20000.0" env_a="0.0"
+          env_d="4000.0" env_r="60.0" vol="-0.6832942962646484" pitch_r="0.000000,0.000000,0.000000,0.000000"
+          serre_r="0.000000,0.000000,0.000000,0.000000" haas_r="0.000000,15.000000,15.000000,15.000000"
+          env_s="1.0" haas="0.0"/>
+    <COUP tic="6" duree="6" son="28" ratchet="1" fantome="0" vel="0.7200000286102295"
+          pitch="-0.02890471182763577" cb="20.0" ch="20000.0" env_a="0.0"
+          env_d="4000.0" env_r="60.0" vol="-0.9490295648574829" pitch_r="0.000000,0.000000,0.000000,0.000000"
+          serre_r="0.000000,0.000000,0.000000,0.000000" haas_r="0.000000,-11.000000,11.000000,-11.000000"
+          env_s="1.0" haas="0.0"/>
+    <COUP tic="12" duree="6" son="14" ratchet="1" fantome="0" vel="0.8199999928474426"
+          pitch="-0.3509976863861084" cb="20.0" ch="20000.0" env_a="0.0"
+          env_d="4000.0" env_r="60.0" vol="-0.9190129041671753" pitch_r="0.000000,0.000000,0.000000,0.000000"
+          serre_r="0.000000,0.000000,0.000000,0.000000" haas_r="0.000000,6.000000,6.000000,6.000000"
+          env_s="1.0" haas="0.0"/>
+    <COUP tic="18" duree="6" son="28" ratchet="1" fantome="0" vel="0.7200000286102295"
+          pitch="0.2110437005758286" cb="20.0" ch="20000.0" env_a="0.0"
+          env_d="4000.0" env_r="60.0" vol="-0.8408435583114624" pitch_r="0.000000,0.000000,0.000000,0.000000"
+          serre_r="0.000000,0.000000,0.000000,0.000000" haas_r="0.000000,-2.000000,2.000000,2.000000"
+          env_s="1.0" haas="0.0"/>
+    <COUP tic="24" duree="6" son="28" ratchet="1" fantome="0" vel="0.949999988079071"
+          pitch="-0.03001505695283413" cb="20.0" ch="20000.0" env_a="0.0"
+          env_d="4000.0" env_r="60.0" vol="-0.6361149549484253" pitch_r="0.000000,0.000000,0.000000,0.000000"
+          serre_r="0.000000,0.000000,0.000000,0.000000" haas_r="0.000000,-2.000000,2.000000,2.000000"
+          env_s="1.0" haas="0.0"/>
+    <COUP tic="30" duree="6" son="14" ratchet="1" fantome="0" vel="0.7200000286102295"
+          pitch="0.2885519862174988" cb="20.0" ch="20000.0" env_a="0.0"
+          env_d="4000.0" env_r="60.0" vol="-0.4597474336624146" pitch_r="0.000000,0.000000,0.000000,0.000000"
+          serre_r="0.000000,0.000000,0.000000,0.000000" haas_r="0.000000,-6.000000,6.000000,6.000000"
+          env_s="1.0" haas="0.0"/>
+    <COUP tic="36" duree="6" son="28" ratchet="1" fantome="0" vel="0.8199999928474426"
+          pitch="0.06878381222486496" cb="20.0" ch="20000.0" env_a="0.0"
+          env_d="4000.0" env_r="60.0" vol="0.1228654384613037" pitch_r="0.000000,0.000000,0.000000,0.000000"
+          serre_r="0.000000,0.000000,0.000000,0.000000" haas_r="0.000000,11.000000,-11.000000,11.000000"
+          env_s="1.0" haas="0.0"/>
+    <COUP tic="42" duree="6" son="28" ratchet="1" fantome="0" vel="0.8199999928474426"
+          pitch="0.06878381222486496" cb="20.0" ch="20000.0" env_a="0.0"
+          env_d="4000.0" env_r="60.0" vol="0.1228654384613037" pitch_r="0.000000,0.000000,0.000000,0.000000"
+          serre_r="0.000000,0.000000,0.000000,0.000000" haas_r="0.000000,11.000000,-11.000000,11.000000"
+          env_s="1.0" haas="0.0"/>
+  </FILL>
+</PATAFILL>

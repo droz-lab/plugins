@@ -245,7 +245,7 @@ interface a epurer d'apres le retour de Fx du 06/12, beaute musicale d'abord, `p
 - Assistant : critique deterministe + citations + Claude par MCP. Pas de modele local.
 - Licence : gratuit avant tout. Retenu par Claude a la demande de Fx : moteur et recettes en MIT, donnees en CC BY
   (tables issues de sources a partage a l'identique dans des fichiers separes, avec leur notice), plugin en AGPLv3
-  (JUCE gratuit). La licence du depot reste a trancher a trois (docs/METHODE.md, 5.10).
+  (JUCE gratuit). Depot sous AGPLv3 depuis le 07/12/2026 (docs/METHODE.md, 5.10).
 - Styles : quatre familles (classique et savante, rock pop folk, jazz funk hip-hop, electro) et un profil
   personnalise. Mode de creation du profil personnalise a determiner : pas un entretien.
 - Mode `fx-mineur-plus` confirme : mineur naturel + sensible.

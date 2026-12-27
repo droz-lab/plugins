@@ -29,6 +29,7 @@ struct Plugin
     juce::StringArray collections; // "CCB" (categorie du dossier), "Live"... (champ "collections" du plugin.json)
     juce::String descriptionComplete; // la description entiere, pour la bulle (vide dans un ancien catalogue)
     bool essai = false;          // plugin en chantier, publie automatiquement a chaque Verdict vert
+    bool chantier = false;       // publie, mais marque "en chantier" par son auteur ("chantier": true dans plugin.json)
     bool dansCatalogue = false;  // faux : trouve dans le dossier VST3 mais absent du catalogue
     // Sur cette machine
     bool installe = false;

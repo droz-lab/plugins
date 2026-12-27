@@ -8,21 +8,24 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[CCB Granular](plugins/CCB/ccb-granular/FICHE.md)** | 0.1.0 | YoY | Instrument granulaire : grains, samples, warp, filtre CCB en fin de chaine. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Granular-Setup.exe) |
 | **[CCB Rack](plugins/CCB/ccb-rack/FICHE.md)** | 0.1.0 | YoY | Rack d'effets CCB (tape | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Rack-Setup.exe) |
 | **[CCB Shaper](plugins/CCB/ccb-shaper/FICHE.md)** | 0.1.0 | YoY | Shaper de volume rythmique cale au tempo, avec un generateur de patterns musicaux. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Shaper-Setup.exe) |
-| **[Droz Biocycles FX](plugins/biocycles-fx/FICHE.md)** | 0.12.0 | Zomban | Biocycles en effet | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-FX-Setup.exe) |
+| **[Droz Biocycles FX](plugins/biocycles-fx/FICHE.md)** | 0.18.0 | Zomban | Biocycles en effet | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-FX-Setup.exe) |
 | **[Compost](plugins/compost/FICHE.md)** | 0.1.50 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
-| **[Droz Cosmogony](plugins/cosmogony/FICHE.md)** | 0.3.0 | Zomban | Chef du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Cosmogony-Setup.exe) |
-| **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.12.0 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
+| **[Droz Cosmogony](plugins/cosmogony/FICHE.md)** | 0.13.0 | Zomban | Chef du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Cosmogony-Setup.exe) |
+| **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.18.0 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
 | **[Derive](plugins/derive/FICHE.md)** | 0.3.0 | YoY | Pad XY geant de glitch | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Derive-Setup.exe) |
-| **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.15.0 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
+| **[Droz Drum Machine](plugins/drum-machine/FICHE.md)** | 0.7.1 | Zomban | La boite a rythme complete du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Machine-Setup.exe) |
+| **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.40.0 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
 | **[Markov](plugins/markov/FICHE.md)** | 0.1.0 | YoY | Générateur MIDI markovien sur 8 pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Markov-Setup.exe) |
-| **[Droz Master](plugins/master/FICHE.md)** | 0.1.0 | YoY | Chaine de mastering a modules reordonnables | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Master-Setup.exe) |
-| **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.3.0 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
+| **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.23.0 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
+| **[Droz Oreille](plugins/oreille/FICHE.md)** | 0.4.0 | Zomban | Ecoute un musicien du live (energie | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Oreille-Setup.exe) |
+| **[Patafill](plugins/patafill/FICHE.md)** | 0.1.0 | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
+| **[Droz Master](https://github.com/droz-lab/plugins/tree/yoy/commun-centre-captures/plugins/master)** | 0.1.0 essai | YoY | Chaine de mastering a modules reordonnables | bientot |
+| **[Droz Snare](https://github.com/droz-lab/plugins/tree/yoy/snare-creation/plugins/snare)** | 0.1.0 essai | YoY | Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Snare-Setup.exe) |
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
-| **[Patafill](https://github.com/droz-lab/plugins/tree/ccr-3946a355-m8dlev/plugins/patafill)** | 0.1.0 essai | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
 
 Windows signale un editeur inconnu : "Informations complementaires" puis "Executer quand meme".<br>
-[Participer](docs/ATELIER.md) · [Ou en est l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier) · [Proposer une idee](https://github.com/droz-lab/plugins/issues/new?template=idee-de-plugin.yml) · [Signaler un souci](https://github.com/droz-lab/plugins/issues/new?template=souci.yml) · [Mac, Linux, zips](https://github.com/droz-lab/plugins/releases)
+[Participer](docs/ATELIER.md) · [Ou en est l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier) · [Proposer une idee](https://github.com/droz-lab/plugins/issues/new?template=idee-de-plugin.yml) · [Signaler un souci](https://github.com/droz-lab/plugins/issues/new?template=souci.yml) · [Zips Windows et Linux](https://github.com/droz-lab/plugins/releases)
 
-<sub>Signature : SignPath.io, certificat SignPath Foundation ([Code signing policy](docs/SIGNATURE.md)).</sub>
+<sub>Installeurs pas encore signes : [ou on en est](docs/SIGNATURE.md). Licence : [AGPLv3](LICENSE).</sub>

@@ -28,3 +28,9 @@ add_executable(cosmogony cosmogony.cpp)
 target_link_libraries(cosmogony PRIVATE DrozCourbes droz::dsp)
 target_compile_definitions(cosmogony PRIVATE $<TARGET_PROPERTY:DrozCourbes,COMPILE_DEFINITIONS>)
 target_include_directories(cosmogony PRIVATE $<TARGET_PROPERTY:DrozCourbes,INCLUDE_DIRECTORIES>)
+
+# 0.14 : l'Orbiter de la meme piste (energie, grille, drops).
+add_executable(orbiter orbiter.cpp)
+target_link_libraries(orbiter PRIVATE DrozCourbes droz::dsp)
+target_compile_definitions(orbiter PRIVATE $<TARGET_PROPERTY:DrozCourbes,COMPILE_DEFINITIONS>)
+target_include_directories(orbiter PRIVATE $<TARGET_PROPERTY:DrozCourbes,INCLUDE_DIRECTORIES>)

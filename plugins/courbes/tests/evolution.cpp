@@ -374,6 +374,27 @@ int main()
       const bool prise = s.p.relaisActif (0) && ! s.cc[0].empty() && s.cc[0].back() == 0;
       lignes.ecrire (251, 0, 0, 0.0f); s.jouer (0.1);
       verifie (prise && ! s.p.relaisActif (0), "potard : une prise de Cosmogony le rejoue, puis la courbe reprend"); }
+    // 0.12.1 (choix Zomban) : courbe muette : son potard devient manuel ; le reglage reste ou la main le lache, la courbe reprend au de-mute.
+    { Session s; s.daw.joue = true; s.jouer (0.5);
+      s.cc[1].clear(); s.jouer (0.3); const bool silence = s.cc[1].empty();
+      s.p.tenirMain (1, true); s.p.bougerMain (1, 1.0f); s.jouer (0.3); s.p.tenirMain (1, false);
+      s.cc[1].clear(); s.jouer (1.0);
+      const bool tenu = std::abs (s.p.valeurPotard (1) - 1.0f) < 0.01f && (s.cc[1].empty() || s.cc[1].back() == 127);
+      s.regleO (1, "mute", 0); s.cc[1].clear(); s.jouer (2.0);
+      bool reprend = false; for (int v : s.cc[1]) reprend = reprend || v != 127;
+      s.regleO (1, "mute", 1); s.jouer (0.5);
+      const float gele = s.p.valeurPotard (1); s.jouer (0.5);
+      verifie (silence && tenu && reprend && std::abs (s.p.valeurPotard (1) - gele) < 1.0e-6f,
+               "potard : courbe muette = potard manuel qui reste ou on le lache, la courbe reprend au de-mute"); }
+    // 0.12.1 : l'apercu en pointilles part de la position du DAW (pas de l'horloge interne qui commence a 0).
+    { Session s; s.regleO (0, "phase", 0); s.daw.joue = true; s.daw.ppq = 7.0;
+      juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; s.p.processBlock (b, m);
+      const double cycle = s.p.cycleNoires (0, 4.0);
+      const double pos = s.p.positionAffichee[0].load();
+      verifie (std::abs (pos - 7.0 / cycle) < 1.0e-6 && s.p.tempsAffiche.load() < 1.0e-9,
+               "apercu : la position affichee suit le DAW (lecture lancee a la noire 7)");
+      s.daw.joue = false; s.daw.ppq = 13.0; s.p.processBlock (b, m);
+      verifie (std::abs (s.p.positionAffichee[0].load() - 13.0 / cycle) < 1.0e-6, "apercu : a l'arret, il montre ce qui jouera a la reprise"); }
     // v0.7 : ALL EVOL.
     { Session s; s.p.evolutionPourTous (true); bool tous = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) tous = tous && s.p.valeur (t, "evolution") > 0.5f;
       s.p.evolutionPourTous (false); bool aucun = true; for (int t = 0; t < s.p.getNbCourbes(); ++t) aucun = aucun && s.p.valeur (t, "evolution") < 0.5f;
@@ -397,17 +418,7 @@ int main()
                "ensemble Droz : " + s.p.getNomEnsemble() + " charge (8 courbes gardees, la 2 en Reponse)");
       verifie (s.p.valeur (0, "sortie_cc") > 0.5f && juce::roundToInt (s.p.valeur (1, "cc")) == 77, "ensemble : sortie CC et numero de CC gardes");
       verifie (s.p.annuler() && s.p.getNbCourbes() == 8, "ensemble : Ctrl+Z revient a l'etat d'avant");
-      const auto nom = juce::String ("essai test ") + juce::String (juce::Time::currentTimeMillis());
-      s.p.chargerEnsembleUsine (5); const auto attendu = s.p.getCourbe (1);
-      verifie (s.p.enregistrerEnsemble (nom), "ensemble enregistre dans " + PluginProcessor::dossierEnsembles().getFullPathName());
-      const auto fichier = PluginProcessor::dossierEnsembles().getChildFile (nom + ".courbes");
-      bool liste = false; for (const auto& f : s.p.listeEnsembles()) liste = liste || f == fichier;
-      PluginProcessor c; const bool ouvert = c.ouvrirEnsemble (fichier);
-      if (getenv ("TRACE_ZONE")) std::printf ("ensemble %d %d %d %d %.1f\n", (int) liste, (int) ouvert, c.getNbCourbes(), (int) pareilles (c.getCourbe (1), attendu), c.valeur (0, "tilt"));
-      verifie (liste && ouvert && c.getNbCourbes() == 1 && proches (c.getCourbe (1), attendu) && c.valeur (0, "tilt") > 50.0f, "ensemble relu depuis son fichier (1 courbe ouverte gardee)");
-      fichier.deleteFile();
-      juce::File bidon = juce::File::createTempFile (".courbes"); bidon.replaceWithText ("pas du xml");
-      verifie (! c.ouvrirEnsemble (bidon) && c.getNbCourbes() == 1, "ensemble illisible : rien ne change"); bidon.deleteFile(); }
+}
     // 0.9.2 : Program Change : programme N = ensemble N ; le meme programme redonne par le DAW ne recharge rien.
     { Session s; s.p.chargerEnsembleUsine (0);
       s.p.setCurrentProgram (3); const int d = s.p.programmeDemande.exchange (-1);
@@ -416,10 +427,28 @@ int main()
       s.p.setCurrentProgram (3);
       verifie (s.p.programmeDemande.load() == -1, "program change : le meme programme ne recharge rien");
       verifie (s.p.getProgramName (0) == PluginProcessor::nomsEnsemblesUsine()[0] && s.p.getNumPrograms() == 128, "program change : 128 programmes nommes");
-      verifie (! s.p.chargerProgramme (127) || s.p.listeEnsembles().size() >= 88, "program change : programme vide, rien ne change");
+      verifie (! s.p.chargerProgramme (127), "program change : programme vide, rien ne change");
       juce::MidiBuffer m; m.addEvent (juce::MidiMessage::programChange (1, 7), 0);
       juce::AudioBuffer<float> b (2, 256); s.p.processBlock (b, m);
       verifie (s.p.programmeDemande.load() == 7 && s.p.getCurrentProgram() == 7, "program change MIDI : demande vue par le fil audio"); }
+
+    // 0.15 : notes de commande communes, canal 16 : memoire, Varier, Garder ; elles ne marchent pas sur un autre canal.
+    { Session s; s.p.enregistrerPartie (0); const auto une = s.p.getCourbe (0);
+      const auto envoyer = [&s] (int canal, int note) {
+          juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (canal, note, 0.8f), 0);
+          juce::AudioBuffer<float> b (2, 256); s.p.processBlock (b, m); s.p.demandesDuFilAudio(); };
+      envoyer (1, 52); const bool rien = pareilles (s.p.getCourbe (0), une);
+      envoyer (16, 52); const bool varie = ! pareilles (s.p.getCourbe (0), une);
+      verifie (rien && varie, "note 52 : Varier, canal 16 seulement");
+      s.p.effacerPartie (0); envoyer (16, 58);
+      verifie (s.p.partieValide (0), "note 58 : Garder dans la memoire choisie");
+      s.p.enregistrerPartie (3); envoyer (16, 36);
+      verifie (s.p.getPartie() == 0, "note 36 : la memoire 1 revient");
+      s.p.canalCommandes = 0; envoyer (16, 39);
+      verifie (s.p.getPartie() == 0, "canal des commandes a 0 : aucune commande");
+      PluginProcessor vieux; juce::MemoryBlock mb; s.p.getStateInformation (mb);
+      vieux.setStateInformation (mb.getData(), static_cast<int> (mb.getSize()));
+      verifie (vieux.canalCommandes.load() == 0, "canal des commandes garde dans le projet"); }
 
     // v0.8 : modes d'evolution : chances, roles et zone de toutes les courbes ouvertes.
     { Session s; s.p.appliquerModeEvolution (5); // Dialogue
