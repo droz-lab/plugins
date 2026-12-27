@@ -227,7 +227,6 @@ PluginProcessor::PluginProcessor()
     pArc = lier ("arc", false);
     pArcForme = lier ("arc_forme", false);
     pArcProfondeur = lier ("arc_profondeur", false);
-    pArcDrop = apvts.getRawParameterValue ("arc_drop");
     pArcCible = apvts.getRawParameterValue ("arc_cible");
     pTempo = apvts.getRawParameterValue ("tempo");
     pTempoRampe = apvts.getRawParameterValue ("tempo_rampe");
@@ -356,7 +355,7 @@ void PluginProcessor::gesteDeveloppement (int geste)
         case 2: // Contraster : l'idee B (autre grille si on en a une, energie et forme opposees, autre clave)
         {
             const auto gs = grilles();
-            const int gj = moteur.grilleQuiJoue();
+            const int gj = juce::jlimit (0, cosmo::nbGrilles - 1, grilleVue.load()); // fil de l'interface : la copie, pas le moteur
             for (int k = 1; k < cosmo::nbGrilles; ++k)
             {
                 const int g = (gj + k) % cosmo::nbGrilles;
@@ -477,7 +476,7 @@ void PluginProcessor::reprendreAvant (int i)
         if (std::abs (avants[(size_t) a].v[(size_t) k].load() - prepa.valeurJouee (k)) > 1.0e-4f)
             reglerValeur (idsPrepa[k], avants[(size_t) a].v[(size_t) k].load());
     const int g = avants[(size_t) a].grille.load();
-    if (g >= 0 && g != moteur.grilleQuiJoue())
+    if (g >= 0 && g != grilleVue.load())
         prepa.grillePreparee = g;
     if (! dejaEnCours)
         prepa.armerUI();
@@ -1112,6 +1111,7 @@ PluginProcessor::~PluginProcessor()
     claves.quitter (instance);
     recepteur.arreter();
     *vivant = false;
+    taches.attendre();
     lien.quitterMeneur (instance);
 }
 
@@ -1908,17 +1908,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             arcPhaseCourante = (float) (dans / (double) arcL);
             // « Fin en drop » retire de l'interface (Zomban, 18/12) : le parametre arc_drop reste (identifiant stable)
             // mais n'agit plus, pour qu'un ancien projet qui l'avait allume ne lance pas de drops tout seul.
-            if (constexpr bool arcFinitEnDrop = false; arcFinitEnDrop && pArcDrop->load() > 0.5f && lecture)
-            {
-                const int montee = juce::jlimit (1, arcL - 1, reglages.montee);
-                const int arcNumero = (int) std::floor (mesure / (double) arcL);
-                // declencherDrop part a la prochaine mesure : on le demande pendant la mesure qui precede la montee
-                if (dans == arcL - montee - 1 && arcNumero != arcDropFait)
-                {
-                    arcDropFait = arcNumero;
-                    moteur.declencherDrop();
-                }
-            }
         }
         else
         {

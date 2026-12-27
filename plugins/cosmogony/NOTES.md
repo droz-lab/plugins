@@ -224,3 +224,14 @@
   immobile plus de 0,3 s compte comme lachee, la rebouger refait une prise.
 - TouchOSC ne dit pas si le y d'un pad monte ou descend : `racine.lua` le mesure au premier contact (`yBas`). L'essai de bout en
   bout passe dans les deux sens (`Y_EN_HAUT=1`). Pas essaye sur une vraie tablette avant la sortie.
+
+## 2026-12-27 : 0.13.1, relecture de solidite (Zomban, aucune nouveaute)
+- Plantage de l'hote reproduit (`DrozCosmogony_outil acharnement`) et corrige : fenetre fermee avec un menu ou la fenetre de nom
+  ouverts (live, filtres, nom, Qui mene). JUCE appelle le rappel avec le choix 0 apres la fermeture : `SafePointer` en premier.
+  Les menus sans composant rattache (musiciens, grilles) restaient ouverts apres la fenetre : ils y sont rattaches.
+- Les calculs de Compost (Choisir, Generer) partaient sur des fils detaches, encore en route si le plugin se fermait.
+  `src/Taches.h` : le plugin les attend. Le moteur de Compost n'est pas touche.
+- Recepteur OSC : plus d'arret de force. Dossier de live avec un accent : lu en UTF-8 sous Windows.
+- Reste retire : la fin d'arc en drop, jamais executee. Le parametre `arc_drop` reste, sans effet.
+- Looper : doigt leve puis repose pendant l'enregistrement, geste plus long que la boucle : une autre prise partait a la fin de la
+  boucle, coupait la bonne et gardait la main immobile. Trouve par `touchosc/essais/essai.sh`, teste dans `plugin_tests`.

@@ -7,8 +7,6 @@
 #include "LienCompost.h"
 #include "GrilleEdition.h"
 
-#include <thread>
-
 namespace colours = droz::ui::colours;
 namespace metrics = droz::ui::metrics;
 
@@ -18,7 +16,6 @@ juce::String fr (const char* s) { return juce::String::fromUTF8 (s); }
 
 constexpr int W = PluginProcessor::baseWidth, H = PluginProcessor::baseHeight;
 // En-tete, grille vivante et scenes : leur place depend de l'en-tete replie ou non (Contenu::zoneEntete...).
-constexpr int basMilieu = 600;
 
 /** Couleurs du Drum Sequencer (memes valeurs, meme usage). */
 namespace pal
@@ -1057,8 +1054,10 @@ void PanneauChoisir::ouvrir (int style, int mode, int nb, bool quatreSons, int d
     calculEnCours = true;
     voirSource (sourceVue); // Mes grilles : relues (noms des accords dans le mode qui joue)
     const int numero = ++demande;
-    std::thread ([this, vie = vivant, style, mode, nb, quatreSons, dureeTicks, numero]
+    processor.taches.lancer ([this, vie = vivant, style, mode, nb, quatreSons, dureeTicks, numero]
     {
+        if (! vie->load())
+            return; // fenetre fermee avant son tour
         auto b = cosmo::compostlien::bibliotheque (style, mode, nb, quatreSons, 300, dureeTicks);
         juce::MessageManager::callAsync ([this, vie, b = std::move (b), numero]
         {
@@ -1066,7 +1065,7 @@ void PanneauChoisir::ouvrir (int style, int mode, int nb, bool quatreSons, int d
                 return;
             montrer (std::move (b));
         });
-    }).detach();
+    });
 }
 
 void PanneauChoisir::montrer (cosmo::compostlien::Bibliotheque b)
@@ -2326,8 +2325,11 @@ void ListeRangs::mouseUp (const juce::MouseEvent& e)
     m.addSubMenu (fr ("Rang"), rangM);
     m.addSubMenu (fr ("Façon de jouer avec le lead"), faconM);
     m.addSubMenu (fr ("Fin de phrase"), finM);
-    m.showMenuAsync (juce::PopupMenu::Options(), [this, inst] (int r)
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+                     [this, inst, garde = juce::Component::SafePointer<ListeRangs> (this)] (int r)
     {
+        if (garde == nullptr)
+            return;
         v2::Pilotage p;
         if (r <= 0 || ! live.pilotage (inst, p))
             return;
@@ -3053,7 +3055,7 @@ Contenu::Contenu (PluginProcessor& p)
             m.addSeparator();
             const bool exclu = processor.musicienExclu (inst);
             m.addItem (fr ("Compter dans les propositions et le mix"), true, ! exclu, [this, inst, exclu] { processor.exclureMusicien (inst, ! exclu); });
-            m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&vue).withMousePosition()); // rattache : il se ferme avec la fenetre
             return;
         }
     };
@@ -3311,7 +3313,7 @@ Contenu::Contenu (PluginProcessor& p)
         });
         m.addSeparator();
         m.addItem (fr ("Effacer la grille qui joue"), [this] { effacerGrilleB.triggerClick(); });
-        m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&choixGrilles).withMousePosition()); // rattache : il se ferme avec la fenetre
     };
     effacerGrilleB.setButtonText ("Effacer");
     effacerGrilleB.setTooltip (fr ("Remet la grille qui joue à 4 mesures vides (les 7 autres ne bougent pas)."));
@@ -3536,8 +3538,10 @@ void Contenu::generer()
     genererB.setEnabled (false);
     repaint();
     // Hors du fil de l'interface : le premier appel charge la base de Compost (quelques Mo).
-    std::thread ([this, vie = vivant, style, modeJoue, nb, quatre, s, g, duree, grille]
+    processor.taches.lancer ([this, vie = vivant, style, modeJoue, nb, quatre, s, g, duree, grille]
     {
+        if (! vie->load())
+            return; // fenetre fermee avant son tour
         auto r = cosmo::compostlien::generer (style, modeJoue, nb, quatre, s, g, duree);
         juce::MessageManager::callAsync ([this, vie, r = std::move (r), grille, style]
         {
@@ -3564,7 +3568,7 @@ void Contenu::generer()
             processor.noterAction (fr ("Générer · grille ") + juce::String (grille + 1) + fr (", ") + messageCompost);
             repaint();
         });
-    }).detach();
+    });
 }
 
 Contenu::~Contenu()
@@ -3639,7 +3643,9 @@ void Contenu::demanderNom (const juce::String& titre, const juce::String& defaut
     fenetreNom->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
     fenetreNom->addButton ("Annuler", 0, juce::KeyPress (juce::KeyPress::escapeKey));
     auto* f = fenetreNom.get();
-    f->enterModalState (true, juce::ModalCallbackFunction::create ([this, f, suite] (int r) {
+    f->enterModalState (true, juce::ModalCallbackFunction::create ([this, garde = juce::Component::SafePointer<Contenu> (this), f, suite] (int r) {
+        if (garde == nullptr)
+            return; // fenetre fermee avec le menu ouvert : le rappel part quand meme
         const auto n = f->getTextEditorContents ("nom").trim();
         // 0.7.2 (bug Zomban) : la fenetre restait affichee apres OK / Annuler. On la cache tout de suite, puis on la
         // detruit hors de son propre rappel.
@@ -3672,7 +3678,9 @@ void Contenu::menuLive()
     m.addSeparator();
     m.addItem (6, fr ("Bibliothèque de presets…"));
     m.addItem (7, fr ("Emporter les presets dans ce live"));
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (liveB), [this, lives] (int r) {
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (liveB), [this, garde = juce::Component::SafePointer<Contenu> (this), lives] (int r) {
+        if (garde == nullptr)
+            return; // fenetre fermee avec le menu ouvert : le rappel part quand meme
         juce::String erreur;
         if (r == 1)
             processor.enregistrerLive (erreur);
@@ -3702,7 +3710,11 @@ void Contenu::menuLive()
                                            {
                                                juce::String e;
                                                processor.enregistrerLive (e);
-                                               droz::univers::choisirRacine (std::filesystem::path (d.getFullPathName().toStdString()));
+                                               {
+                                                   // en UTF-8 dit comme tel : sinon Windows lit mal un dossier avec un accent
+                                                   const auto u = d.getFullPathName().toStdString();
+                                                   droz::univers::choisirRacine (std::filesystem::path (std::u8string (u.begin(), u.end())));
+                                               }
                                                processor.ouvrirLive (processor.liveCourant(), e);
                                            }
                                        });
@@ -3979,7 +3991,10 @@ void Contenu::menuFiltres()
     m.addSubMenu (fr ("Plugin"), depuis (filtrePlugin));
     m.addSubMenu (fr ("Type de réglage"), depuis (filtreType));
     m.addSubMenu (fr ("Canal MIDI des prises MIDI"), depuis (canalLooper));
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&filtresB), [this] (int) { resized(); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&filtresB), [garde = juce::Component::SafePointer<Contenu> (this)] (int) {
+        if (garde != nullptr) // fenetre fermee avec le menu ouvert : le rappel part quand meme
+            garde->resized();
+    });
 }
 
 void Contenu::remplirFiltres()

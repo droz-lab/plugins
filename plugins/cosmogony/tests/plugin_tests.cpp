@@ -646,6 +646,8 @@ int main()
         int trouvee = -1;
         for (int k = 0; k < 420; ++k) // un peu plus de 2 mesures a 120 : le geste bouge tout du long
         {
+            if (k == 60) // doigt leve et repose pendant l'enregistrement : c'est encore la meme prise (0.13.1)
+                lien.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, inst, 2, 0.5f, true));
             lien.envoyer (droz::boson::geste (droz::boson::Source::drumSequencer, inst, 2, 0.2f + 0.6f * (float) (k % 100) / 100.0f, false));
             blocs (p, 1);
             if (trouvee < 0)
