@@ -78,7 +78,7 @@ private:
     juce::TextButton onglets[5];
     bool modeFx = false;
     juce::TextButton formes { "Formes" }, copier { "Copier" }, coller { "Coller" }, aimant { "Aimant" }, logB { "Log" }, temps { "Lin" },
-        lier { "Lier" }, phaseIci { "Phase ici" }, suit { "Suit la note" };
+        lier { "Lier" }, phaseIci { "Phase ici" }, suit { "Suit la note" }, crayon { "Crayon" };
     juce::Slider longueur { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     bool etirement = false;
     VisuelSnare visuel;

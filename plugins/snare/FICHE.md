@@ -27,7 +27,10 @@ Sequencer, donc moteur, chaine master et interface sont separes.
 - Par layer sample : lecture alignee sur le transitoire + defilement + decalage + alignement de phase, pitch (bouton,
   enveloppe sur +/- 24 demi-tons, keytrack, variation), enveloppe de volume, fondus d'entree et de sortie a courbe
   reglable (`l1_cin`, `l1_cout`), filtre un bouton (passe-bas a gauche, passe-haut a droite, transparent au centre) +
-  enveloppe de filtre, saturation, polarite, pan, volume. SYNTH : mono, au centre (pas de pan).
+  enveloppe de filtre, saturation, polarite, pan, volume. SYNTH : mono, au centre (pas de pan), coupe (M) au depart.
+- Hors Parts, un sample part toujours du debut du coup (colle a gauche) : raccourcir son debut le rogne, sans le
+  decaler. Le decalage d'un layer ne joue qu'en Parts (et pour SYNTH).
+- Un bruit charge (nom avec "noise" ou "bruit") est raccourci a 300 ms avec un fondu de sortie courbe de 250 ms.
 - Mode Parts : chaque layer de role Attaque, Corps ou Queue est fenetre par sa zone (frontieres 15 et 90 ms par
   defaut), fondus croises reglables, courbe automatique selon la ressemblance des deux sons. Les layers Libres ne
   sont pas touches. Allumer Parts quand aucun layer n'a de role : S1, S2, S3 deviennent Attaque, Corps, Queue (un
@@ -52,8 +55,17 @@ les 9 modules avec leurs ecrans, `fx_*` (entree, sortie, chaque module et son in
 Parts (`prt_f1`, `prt_f2`, `prt_x1`, `prt_x2`, courbes `prt_a*`, `prt_c*`) : dans le visuel (glisser, clic droit) ;
 en mode Parts, un layer qui a un role montre les fondus croises a la place des siens.
 Visuel : bandeau du haut = navigation (glisser a l'horizontale : defiler ; a la verticale : zoomer), bouton Lin / Log
-pour l'axe du temps, icone forme d'onde par tuile et une generale (montrer / cacher les traces), selection de points
-au rectangle (les points choisis bougent ensemble, Suppr les retire).
+pour l'axe du temps ; en haut a droite, une petite forme d'onde par layer (dans sa couleur : montrer / cacher sa
+trace) et une blanche pour la somme. Chaque layer est trace en contour de son volume ; le layer choisi est rempli et
+passe devant ; survoler une tuile fait ressortir son layer ; un layer coupe ou eteint n'est pas trace. Les memes
+traces restent en fond dans Volume, Pitch et Filtre. Selection de points au rectangle (les points choisis bougent
+ensemble, Suppr les retire) ; touche B = crayon (dessiner la courbe a main levee). Glisser le bord droit d'un son
+emmene son fondu de sortie ; le coin bas droit garde le haut du fondu. En Parts, une frontiere tiree en haut / en
+bas regle l'epaisseur du fondu croise.
+Tuiles du bas : rond de couleur = On / Off du layer (gris = eteint), nom du son = menu de la Bibliotheque, fleches =
+son voisin, petit potard de pan a cote du volume (S1 a S6, double-clic = centre).
+Presets : explorateur par categories (Snare, Heavy snare, Clap, Rim, Mes presets), 12 presets d'usine ; un preset
+enregistre se range dans la categorie choisie.
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -104,7 +116,9 @@ au rectangle (les points choisis bougent ensemble, Suppr les retire).
   d'origine, etat et preset illisibles, annuler / retablir (30 etapes et plus), A / B, preset enregistre et recharge a
   l'identique, des et verrous, aligner annulable, raccourcis clavier, export glisse (WAV 24 bits, sans silence au
   debut), charge 7 layers + toute la chaine FX, chaque module FX s'entend et s'eteint, deplacer un module change le
-  son et s'annule, etat de la 0.1.0 converti, bouton Parts (roles poses, roles existants gardes).
+  son et s'annule, etat de la 0.1.0 converti, bouton Parts (roles poses, roles existants gardes), banque d'usine
+  lue (27 sons), bruit raccourci et fini en silence, presets ranges par categorie, hasard (tout, un layer, SYNTH, une
+  partie) puis Annuler = meme etat et meme son, SYNTH au centre (gauche = droite).
 - Rendus : `DrozSnare_plugin_tests <dossier>` ecrit les trois exemples, sec et traite. Captures :
   `DrozSnare_plugin_tests captures <dossier>` (3 tailles x 5 onglets).
 
@@ -123,9 +137,10 @@ tempo, sequenceur, reconstruction par analyse, declenchement par un signal audio
   la loi g = t / racine(t^2 + (1-t)^2 + 2 rho t (1-t)) : lineaire a rho = 1, puissance constante a rho = 0.
 - SUPPOSE : verrou de phase de SYNTH = la phase de depart s'applique au point choisi au lieu du debut ; changer
   l'attaque avant ce point ne change pas la phase du corps.
-- SUPPOSE : les 8 sons de test fabriques par synthese sont embarques dans le plugin (dossier "Sons de test" de la
-  Bibliotheque) pour que les exemples marchent toujours. La banque d'usine (19 snares et 2 bruits de yoy, dossier
-  "Usine Droz") est embarquee aussi ; le hasard et Parts y piochent.
+- Banque d'usine embarquee (dossier "Usine Droz" : 19 snares, 6 claps et 2 bruits de yoy, accord de yoy pour le
+  depot public) ; le hasard, Parts et les presets d'usine y piochent. Les sons de test par synthese sont retires.
+- SUPPOSE : crayon = les points dessines remplacent ceux de la portion repassee, simplifies pour tenir dans les 32
+  points de l'enveloppe.
 - SUPPOSE : potards secondaires (resonance, micro-variations) sur la page Jeu ; les centiemes du pitch se reglent au
   clavier dans la valeur du potard Pitch (pas de 0,01 demi-ton).
 - SUPPOSE : la reverb du master tourne sans modulation : avec, le coup exporte et le coup joue different selon le

@@ -216,7 +216,12 @@ void ModeleSnare::timerCallback()
                      enService.end());
 }
 
-void ModeleSnare::toucher() { derniereInteraction = maintenant(); }
+void ModeleSnare::toucher()
+{
+    derniereInteraction = maintenant();
+    // un nouveau geste : ce qui change ensuite vient de la personne, plus de l'annulation d'avant
+    ignorer = false;
+}
 
 void ModeleSnare::modifier (const std::function<void (EtatUi&)>& f, bool aValider)
 {
@@ -256,6 +261,16 @@ void ModeleSnare::appliquer (const Instantane& i)
 void ModeleSnare::valider()
 {
     const juce::ScopedLock l (verrou);
+    // reglages changes par le modele lui-meme (hasard de SYNTH, volume compense...) : la minuterie ne les a pas
+    // encore vus. Sans ca, ils n'auraient pas leur propre pas d'annulation et Annuler reviendrait un pas trop loin.
+    if (! ignorer && paramsSales.exchange (false))
+    {
+        publier();
+        sale = true;
+        dernierChangement = maintenant();
+        modifiePreset = true;
+        sendChangeMessage();
+    }
     if (! sale)
         return;
     pileAnnuler.push_back (valide);

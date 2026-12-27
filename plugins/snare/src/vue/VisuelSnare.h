@@ -28,6 +28,8 @@ public:
     bool aimant = true;          // pitch : demi-tons entiers
     bool logPitch = true;        // pitch de SYNTH : echelle logarithmique
     bool lier = false;           // Longueur : etire les trois enveloppes ensemble
+    bool crayon = false;         // Volume / Pitch / Filtre : dessiner la courbe a main levee (touche B)
+    std::function<void()> crayonChange; // pour le bouton Crayon de la barre d'outils
     void debutEtirement();
     void etirer (float facteur); // depuis le debut d'etirement
     void finEtirement();
@@ -104,7 +106,10 @@ private:
 
     // gestes
     enum class Geste { aucun, frontiere, fondu, defil, deplacer, bord, finAvec, debut, fadeIn, fadeOut, courbeIn, courbeOut, point, courbe,
-                       glisserVue, nav, rectangle };
+                       glisserVue, nav, rectangle, crayonTrait };
+    std::vector<juce::Point<float>> trait;
+    int sensFrontiere = 0;                           // Parts : 0 pas encore choisi, 1 deplacer, 2 epaisseur du fondu           // crayon : (temps ms, valeur) dans l'ordre du geste
+    void appliquerTrait();
     Geste geste_ = Geste::aucun;
     int gesteIndex = 0;
     juce::String gesteParam;

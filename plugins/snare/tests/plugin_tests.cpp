@@ -430,6 +430,60 @@ int main (int argc, char** argv)
                   "ecart " + juce::String (dB (eo), 1) + " dB");
     }
 
+    std::printf ("Hasard puis Annuler : retour exact a l'etat d'avant\n");
+    {
+        auto p = nouveau (sr, 256);
+        auto& m = *p->modele;
+        m.chargerExemple (2);
+        m.valider();
+        // empreinte : tous les parametres, et pour chaque layer son son et sa decoupe
+        auto empreinte = [&] {
+            juce::String t;
+            for (auto* q : p->getParameters())
+                if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q))
+                    t << r->getParameterID() << "=" << juce::String (r->getValue(), 6) << ";";
+            for (int k = 0; k < snare::nbLayers; ++k)
+            {
+                const auto& l = m.etat().l[k];
+                t << "|" << l.source << "," << (juce::int64) l.defil << "," << l.duree << "," << l.alignMs;
+                for (int e = 0; e < 3; ++e)
+                    for (int i = 0; i < l.env[e].n; ++i)
+                        t << "," << l.env[e].p[i].t << ":" << l.env[e].p[i].v;
+            }
+            return t;
+        };
+        const auto avant = empreinte();
+        const auto sonAvant = m.rendreExport();
+        bool ok = true;
+        juce::String rate;
+        auto essai = [&] (const char* nom, std::function<void()> f) {
+            // le hasard peut retomber sur le meme son : on retire jusqu'a un vrai changement (un tirage identique
+            // laisse un pas d'annulation egal a l'etat d'avant, le retour reste donc exact)
+            bool change = false;
+            for (int n = 0; n < 12 && ! change; ++n)
+            {
+                m.toucher();
+                f();
+                change = empreinte() != avant;
+            }
+            m.annuler();
+            const bool revient = empreinte() == avant;
+            if (! change || ! revient)
+            {
+                ok = false;
+                rate << nom << (change ? " (pas revenu) " : " (rien tire) ");
+            }
+        };
+        essai ("tout", [&] { m.tirerTout(); });
+        essai ("S1", [&] { m.tirerLayer (0); });
+        essai ("SYNTH", [&] { m.tirerLayer (snare::idxSynth); });
+        essai ("Corps", [&] { m.tirerPartie (snare::Role::corps); });
+        const auto sonApres = m.rendreExport();
+        const double ecart = ecartMax (sonAvant, 0, sonApres, 0, std::min (sonAvant.getNumSamples(), sonApres.getNumSamples()));
+        verifier (ok && ecart < 1.0e-6 && sonAvant.getNumSamples() == sonApres.getNumSamples(),
+                  "tirer (tout, un layer, SYNTH, une partie) puis Annuler : meme etat, meme son", rate + "ecart " + juce::String (dB (ecart), 1) + " dB");
+    }
+
     std::printf ("Etat de la 0.1.0 (chaine master mst_) converti\n");
     {
         auto p = nouveau (sr, 256);

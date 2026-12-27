@@ -2,6 +2,8 @@
 
 #include "moteur/Moteur.h"
 
+#include <map>
+
 namespace snare::vue
 {
 using namespace droz::ui;
@@ -19,13 +21,14 @@ const juce::String aideSon = fr ("Forme d'onde du coup (master compris) et trait
                                  "Layer choisi : glisser le corps = le décaler, les bords = le raccourcir, les points du haut = ses fondus "
                                  "(ils ne se croisent jamais), les coins du bas = le bord en gardant le haut du fondu. Glisser la pente "
                                  "d'un fondu vers le haut ou le bas = sa courbe ; clic droit dessus = droite.\n"
-                                 "Parts : glisser une frontière ou le bord d'un fondu. Clic droit sur un fondu : sa courbe.\n"
+                                 "Parts : glisser une frontière de côté (la déplacer) ou en haut / en bas (épaisseur du fondu), ou le bord d'un fondu. Clic droit sur un fondu : sa courbe.\n"
                                  "Déposer un fichier sur une zone : il va dans le premier layer vide de ce rôle.");
 const juce::String aideEnv = fr ("Enveloppe du layer choisi.\n"
                                  "Double-clic : ajouter un point. Glisser un point : le déplacer (avec tous les points choisis). "
                                  "Clic droit : le supprimer.\n"
                                  "Glisser dans le vide : choisir des points au rectangle (Maj : en ajouter). Suppr : retirer les points choisis.\n"
                                  "Glisser un segment vers le haut ou le bas : sa courbure ; clic droit sur un segment courbe : droit.\n"
+                                 "Touche B : crayon, dessinez la courbe à main levée.\n"
                                  "Bandeau du haut : glisser = se déplacer et zoomer ; double-clic = tout voir. Molette : zoom.");
 } // namespace
 
@@ -479,6 +482,30 @@ void VisuelSnare::modifierEnv (const std::function<void (Enveloppe&)>& f)
 
 void VisuelSnare::dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu* r)
 {
+    struct TraitCrayon
+    {
+        // le trait en cours, dessine par-dessus tout a la fin de la fonction
+        VisuelSnare& v;
+        juce::Graphics& g;
+        juce::Rectangle<float> a;
+        ~TraitCrayon()
+        {
+            if (v.crayon)
+            {
+                g.setColour (colours::accent);
+                g.setFont (caps (9.0f));
+                g.drawText (fr ("CRAYON (B) : DESSINEZ LA COURBE"), a.reduced (6.0f, 4.0f), juce::Justification::bottomRight);
+            }
+            if (v.geste_ != Geste::crayonTrait || v.trait.size() < 2)
+                return;
+            juce::Path p;
+            p.startNewSubPath (v.vue.x (v.trait[0].x, a), v.yDe (v.trait[0].y, a));
+            for (size_t i = 1; i < v.trait.size(); ++i)
+                p.lineTo (v.vue.x (v.trait[i].x, a), v.yDe (v.trait[i].y, a));
+            g.setColour (colours::accent);
+            g.strokePath (p, juce::PathStrokeType (metrics::stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+    } traitCrayon { *this, g, a };
     // les memes formes d'onde que dans Son, attenuees : la courbe passe devant
     if (r != nullptr && ! r->mix.empty())
         dessinerTraces (g, a, *r, true);
@@ -941,7 +968,7 @@ void VisuelSnare::mouseMove (const juce::MouseEvent& ev)
     survolSeg = gs == Geste::courbe ? i : (gs == Geste::courbeIn ? 1000 : (gs == Geste::courbeOut ? 1001 : -1));
     switch (gs)
     {
-        case Geste::frontiere:
+        case Geste::frontiere: setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor); break;
         case Geste::fondu:
         case Geste::bord:
         case Geste::finAvec:
@@ -957,8 +984,11 @@ void VisuelSnare::mouseMove (const juce::MouseEvent& ev)
         case Geste::courbeOut: setMouseCursor (juce::MouseCursor::UpDownResizeCursor); break;
         case Geste::aucun:
         case Geste::rectangle:
+        case Geste::crayonTrait:
         case Geste::glisserVue: setMouseCursor (juce::MouseCursor::NormalCursor); break;
     }
+    if (crayon && mode != son && zoneCourbe().contains (ev.position))
+        setMouseCursor (juce::MouseCursor::CrosshairCursor);
 }
 
 void VisuelSnare::mouseExit (const juce::MouseEvent&)
@@ -980,6 +1010,15 @@ void VisuelSnare::mouseDown (const juce::MouseEvent& ev)
     if (geste_ == Geste::nav)
     {
         vueDepart = vue;
+        return;
+    }
+    // crayon : on dessine la courbe a main levee (clic droit garde son role)
+    if (crayon && mode != son && ! ev.mods.isPopupMenu() && a.contains (ev.position))
+    {
+        geste_ = Geste::crayonTrait;
+        trait.clear();
+        trait.push_back ({ std::max (0.0f, tDepart), vDe (ev.position.y, a) });
+        repaint();
         return;
     }
 
@@ -1090,7 +1129,10 @@ void VisuelSnare::mouseDown (const juce::MouseEvent& ev)
     const auto pre = prefixe (std::min (ctx.layer, idxSynth));
     switch (geste_)
     {
-        case Geste::frontiere: debutParam (i == 0 ? "prt_f1" : "prt_f2"); break;
+        case Geste::frontiere:
+            sensFrontiere = 0;
+            debutParam (i == 0 ? "prt_f1" : "prt_f2");
+            break;
         case Geste::fondu: debutParam (i == 0 ? "prt_x1" : "prt_x2"); break;
         case Geste::deplacer: debutParam (pre + "decal"); break;
         case Geste::fadeIn: debutParam (pre + "fin"); break;
@@ -1134,6 +1176,7 @@ void VisuelSnare::mouseDown (const juce::MouseEvent& ev)
         case Geste::nav:
         case Geste::rectangle:
         case Geste::aucun:
+        case Geste::crayonTrait:
         case Geste::glisserVue: break;
     }
     if (geste_ == Geste::aucun)
@@ -1164,6 +1207,12 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
     const float t = vue.t (ev.position.x, a);
     const float dt = t - tDepart;
     const auto pre = prefixe (std::min (ctx.layer, idxSynth));
+    if (geste_ == Geste::crayonTrait)
+    {
+        trait.push_back ({ std::max (0.0f, t), vDe (std::clamp (ev.position.y, a.getY(), a.getBottom()), a) });
+        repaint();
+        return;
+    }
     switch (geste_)
     {
         case Geste::nav:
@@ -1182,7 +1231,29 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
             }
             break;
         }
-        case Geste::frontiere: reglerParam (std::max (0.5f, t)); break;
+        case Geste::frontiere:
+        {
+            // la jonction : tirer de cote la deplace, tirer en haut / en bas regle l'epaisseur du fondu entre les parties
+            const auto d = ev.getOffsetFromDragStart();
+            if (sensFrontiere == 0 && std::max (std::abs (d.x), std::abs (d.y)) >= 4)
+            {
+                sensFrontiere = std::abs (d.y) > std::abs (d.x) ? 2 : 1;
+                if (sensFrontiere == 2)
+                {
+                    finParam();
+                    debutParam (gesteIndex == 0 ? "prt_x1" : "prt_x2");
+                }
+            }
+            if (sensFrontiere == 1)
+                reglerParam (std::max (0.5f, t));
+            else if (sensFrontiere == 2)
+            {
+                // vers le haut : plus epais ; echelle proportionnelle (x2 tous les 60 px)
+                const float maxi = gesteIndex == 0 ? 50.0f : 200.0f;
+                reglerParam (std::clamp (std::max (0.1f, valeurDepart) * std::exp2 ((float) -d.y / 60.0f), 0.1f, maxi));
+            }
+            break;
+        }
         case Geste::fondu:
         {
             float b[2], x[2];
@@ -1362,8 +1433,88 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
     repaint();
 }
 
+void VisuelSnare::appliquerTrait()
+{
+    if (trait.empty())
+        return;
+    const auto a = zoneCourbe();
+    // un point par tranche de 2 pixels ; repasser sur un endroit remplace ce qui y etait dessine
+    const float pas = std::max (0.01f, (vue.t1 - vue.t0) / std::max (1.0f, a.getWidth()) * 2.0f);
+    std::map<int, juce::Point<float>> tranches;
+    for (const auto& q : trait)
+        tranches[(int) std::floor (q.x / pas)] = q;
+    std::vector<juce::Point<float>> pts;
+    for (const auto& [i, q] : tranches)
+        pts.push_back (q);
+    const float t0 = pts.front().x, t1 = pts.back().x;
+    // simplification (Ramer-Douglas-Peucker) en coordonnees normalisees, jusqu'a tenir dans les 32 points
+    const auto& e0 = env();
+    int dehors = 0;
+    for (int j = 0; j < e0.n; ++j)
+        dehors += (e0.p[j].t < t0 - 0.01f || e0.p[j].t > t1 + 0.01f) ? 1 : 0;
+    const float largeur = std::max (0.5f, t1 - t0);
+    auto nx = [&] (const juce::Point<float>& q) { return juce::Point<float> ((q.x - t0) / largeur, uDe (q.y)); };
+    std::vector<int> garde;
+    for (float eps = 0.008f;; eps *= 1.5f)
+    {
+        std::vector<bool> k (pts.size(), false);
+        k.front() = k.back() = true;
+        std::function<void (size_t, size_t)> rdp = [&] (size_t i, size_t j) {
+            if (j <= i + 1)
+                return;
+            const auto pa = nx (pts[i]), pb = nx (pts[j]);
+            float dmax = -1.0f;
+            size_t imax = i;
+            for (size_t l = i + 1; l < j; ++l)
+            {
+                juce::Point<float> proche;
+                const float d = juce::Line<float> (pa, pb).getDistanceFromPoint (nx (pts[l]), proche);
+                if (d > dmax)
+                {
+                    dmax = d;
+                    imax = l;
+                }
+            }
+            if (dmax > eps)
+            {
+                k[imax] = true;
+                rdp (i, imax);
+                rdp (imax, j);
+            }
+        };
+        rdp (0, pts.size() - 1);
+        garde.clear();
+        for (size_t l = 0; l < pts.size(); ++l)
+            if (k[l])
+                garde.push_back ((int) l);
+        if ((int) garde.size() + dehors <= maxPoints || eps > 1.0f)
+            break;
+    }
+    const bool demiTons = aimant && mode == pitch && ctx.layer != idxSynth;
+    modifierEnv ([&] (Enveloppe& e) {
+        Enveloppe n;
+        for (int j = 0; j < e.n; ++j)
+            if (e.p[j].t < t0 - 0.01f || e.p[j].t > t1 + 0.01f)
+                n.p[n.n++] = e.p[j];
+        for (int l : garde)
+        {
+            if (n.n >= maxPoints)
+                break;
+            const float v = demiTons ? std::round (pts[(size_t) l].y) : pts[(size_t) l].y;
+            n.ajouter (pts[(size_t) l].x, v);
+        }
+        n.trier();
+        e = n;
+    });
+    selection = 0;
+    choisi = survol = survolSeg = -1;
+}
+
 void VisuelSnare::mouseUp (const juce::MouseEvent&)
 {
+    if (geste_ == Geste::crayonTrait)
+        appliquerTrait();
+    trait.clear();
     if (geste_ == Geste::debut)
     {
         const auto pre = prefixe (ctx.layer);

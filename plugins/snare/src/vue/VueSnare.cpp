@@ -165,6 +165,13 @@ VueSnare::VueSnare (ModeleSnare& modele)
         temps.setButtonText (lg ? "Log" : "Lin");
         visuel.setLogTemps (lg);
     };
+    crayon.setClickingTogglesState (true);
+    crayon.setTooltip (fr ("Crayon (touche B) : dessinez la courbe à main levée dans Volume, Pitch ou Filtre. "
+                           "Repasser sur un endroit remplace ce qui y était."));
+    crayon.onClick = [this] {
+        visuel.crayon = crayon.getToggleState();
+        visuel.repaint();
+    };
     lier.setClickingTogglesState (true);
     lier.setTooltip (fr ("Lier : la Longueur étire les trois enveloppes du layer ensemble."));
     lier.onClick = [this] { visuel.lier = lier.getToggleState(); };
@@ -195,7 +202,7 @@ VueSnare::VueSnare (ModeleSnare& modele)
     phaseIci.onClick = [this] { visuel.phaseIci(); };
     suit.setTooltip (fr ("SYNTH, avec Key allumé : le point choisi suit la note jouée (les autres restent fixes)."));
     suit.onClick = [this] { visuel.suitLaNote(); };
-    for (auto* c : std::initializer_list<juce::Component*> { &formes, &copier, &coller, &aimant, &logB, &lier, &longueur, &phaseIci, &suit, &temps, &ondes })
+    for (auto* c : std::initializer_list<juce::Component*> { &formes, &copier, &coller, &aimant, &logB, &lier, &longueur, &phaseIci, &suit, &temps, &ondes, &crayon })
         addChildComponent (*c);
 
     visuel.geste = [this] { ecouteSiAuto(); };
@@ -305,6 +312,7 @@ void VueSnare::majOutils()
     const bool env = ! modeFx && o != VisuelSnare::son;
     const bool synthPitch = ! modeFx && o == VisuelSnare::pitch && ctx.layer == idxSynth;
     formes.setVisible (env);
+    crayon.setVisible (env);
     copier.setVisible (env);
     coller.setVisible (env);
     lier.setVisible (env);
@@ -422,6 +430,11 @@ bool VueSnare::keyPressed (const juce::KeyPress& k)
     if (ctrl && (c == 'Y' || c == 'y'))
     {
         m.retablir();
+        return true;
+    }
+    if (! ctrl && (c == 'b' || c == 'B') && ! modeFx && visuel.onglet() != VisuelSnare::son)
+    {
+        crayon.setToggleState (! crayon.getToggleState(), juce::sendNotificationSync);
         return true;
     }
     if (! ctrl && (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey))
@@ -693,24 +706,24 @@ void VueSnare::resized()
             b.removeFromRight (8);
         }
         // outils a droite ; s'il manque de la place, Log puis Lier puis Aimant se cachent
-        juce::Component* outils[] { &formes, &copier, &coller, &longueur, &lier, &aimant, &logB, &phaseIci, &suit };
-        const int largeurs[] { 70, 60, 60, 150, 48, 64, 44, 72, 88 };
-        bool montre[9];
+        juce::Component* outils[] { &formes, &copier, &coller, &longueur, &lier, &aimant, &logB, &phaseIci, &suit, &crayon };
+        const int largeurs[] { 70, 60, 60, 150, 48, 64, 44, 72, 88, 68 };
+        bool montre[10];
         int total = 0;
-        for (int i = 0; i < 9; ++i)
+        for (int i = 0; i < 10; ++i)
         {
             montre[i] = outils[i]->isVisible();
             if (montre[i])
                 total += largeurs[i] + 4;
         }
-        for (int cache : { 6, 4, 5 })
+        for (int cache : { 6, 4, 5, 2, 1, 0, 3 })
             if (total > b.getWidth() && montre[cache])
             {
                 montre[cache] = false;
                 total -= largeurs[cache] + 4;
             }
         b = b.removeFromRight (std::min (total, b.getWidth()));
-        for (int i = 0; i < 9; ++i)
+        for (int i = 0; i < 10; ++i)
         {
             if (! montre[i])
             {

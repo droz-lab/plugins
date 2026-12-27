@@ -20,6 +20,15 @@ pitch. Instrument MIDI, sortie stereo, Windows VST3, pour Ableton Live. Brique d
   bandeau de navigation en haut (glisser = defiler / zoomer) ; selection au rectangle et deplacement groupe ;
   courbes Bezier plus douces, survol anime, clic droit = segment droit ; axe Lin / Log ; pitch des samples +/- 24 ;
   SYNTH mono sans pan ; potards Decalage / Fondus retires de la page Layer ; icones forme d'onde ; Parts en un clic.
+- Retours V2 de yoy (27/12/2026), faits : SYNTH coupe au depart et vraiment au centre (le moteur ne remplissait
+  que le canal gauche) ; "Ecoute auto" ; hors Parts un sample est colle a gauche ; bord droit qui emmene le fondu de
+  sortie ; sens de la courbe du fondu de sortie corrige ; bord des sons longs toujours atteignable (apercu jusqu'a
+  4 s) ; crayon (touche B) ; epaisseur du fondu Parts en tirant la frontiere en haut / en bas ; bouton Parts
+  encadre ; sons de test retires, claps ajoutes a l'usine ; bruits raccourcis a 300 ms avec fondu de 250 ms ;
+  explorateur de presets par categories (12 presets d'usine) ; tuiles : rond = On / Off, menu des sons sur le nom,
+  fleches, petit pan ; formes d'onde : une par layer en haut + la somme a part, contours lisibles, layer choisi
+  rempli, survol d'une tuile, traces aussi dans Volume / Pitch / Filtre, layer coupe cache ; Annuler apres le hasard
+  corrige (un tirage qui ne changeait que des reglages, comme SYNTH, n'avait pas son propre pas d'annulation).
 - Pas encore ecoute dans Ableton par yoy : c'est la prochaine etape (voir "A ecouter d'abord" dans MODE-EMPLOI.md).
 
 ## Fichiers
@@ -29,11 +38,12 @@ pitch. Instrument MIDI, sortie stereo, Windows VST3, pour Ableton Live. Brique d
   Haas, limiteur), `ChaineMaster.*` (ordre des modules, EQ, OTT et reverb du CCB Rack).
 - `src/plugin/Parametres.*` : parametres de l'hote (identifiants stables) et lecture sans verrou.
 - `src/modele/` : ce que l'interface manipule. `ModeleSnare` (etat, annuler, presets, hasard, alignement, export),
-  `Banque` (decodage, FLAC de l'etat), `Bibliotheque` (sons de test, Usine, dossiers), `Apercu` (fil de calcul de
+  `Banque` (decodage, FLAC de l'etat), `Bibliotheque` (Usine embarquee, dossiers), `Apercu` (fil de calcul de
   l'ecran, meme moteur que le son).
 - `src/vue/` : l'interface, tout en `droz::ui`. `VueSnare` (l'ecran), `VisuelSnare` (visuel central et editeur
   d'enveloppes), `Pages` (Layer, Jeu, Bibliotheque, Details de SYNTH), `PageFx` + `Ecrans` (onglet FX), `Tuiles` (7 tuiles, export).
-- `outils/sons_test.py` : fabrique les 8 sons de test (synthese pure, seme) dans `sons-test/`, embarques dans le plugin.
+- `sons-usine/` : la banque d'usine de yoy (snares, claps, bruits), embarquee dans le plugin. `src/vue/Presets.*` :
+  l'explorateur de presets. Les presets d'usine sont dans le code (`presetsUsine[]` de `ModeleSnare.cpp`).
 - `tests/plugin_tests.cpp` : tests du plugin entier ; ecrit aussi les rendus WAV et les captures (voir FICHE).
 
 ## Integrer le module snare dans un autre plugin (ex. Drum Sequencer)
