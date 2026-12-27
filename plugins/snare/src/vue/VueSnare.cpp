@@ -562,6 +562,17 @@ void VueSnare::paint (juce::Graphics& g)
     drawFooter (g, getLocalBounds(), pied);
 }
 
+void VueSnare::paintOverChildren (juce::Graphics& g)
+{
+    // cadre du bouton Parts : double trait orange (allume) ou simple trait (eteint), pour dire "c'est un mode"
+    const auto b = parts.bouton.getBounds().toFloat();
+    const bool on = parts.bouton.getToggleState();
+    g.setColour (colours::accent.withMultipliedAlpha (on ? 1.0f : 0.55f));
+    g.drawRoundedRectangle (b.expanded (3.0f), metrics::corner + 2.0f, 1.5f);
+    if (on)
+        g.drawRoundedRectangle (b.expanded (5.0f), metrics::corner + 4.0f, 1.0f);
+}
+
 void VueSnare::resized()
 {
     auto r = getLocalBounds();
@@ -580,12 +591,16 @@ void VueSnare::resized()
                 b.removeFromLeft (6);
         };
         place (exportWav, 130, true);
-        place (auto_, 52, true);
+        place (auto_, 96, true);
         place (ecouter, 72, true);
         b.removeFromRight (6);
         place (aligner, 72, true);
         place (deGlobal, 24, true);
-        place (parts.bouton, 60, true);
+        b.removeFromRight (6);
+        place (parts.bouton, 92, true);
+        b.removeFromRight (6);
+        // Parts change le mode du plugin : bouton plus grand que les autres, avec un cadre (paintOverChildren)
+        parts.bouton.setBounds (parts.bouton.getBounds().expanded (0, 3));
         place (ab, 56, true);
         b.removeFromRight (6);
         place (retablir, 72, true);

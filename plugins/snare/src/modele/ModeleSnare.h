@@ -45,6 +45,9 @@ struct LayerUi
     int verrou = -1;
 };
 
+inline constexpr float dureeBruitMs = 300.0f; // un bruit charge : 300 ms...
+inline constexpr float fonduBruitMs = 250.0f; // ... dont 250 ms de fondu de sortie, courbe vers le bas (tight)
+
 struct EtatUi
 {
     LayerUi l[nbLayers];

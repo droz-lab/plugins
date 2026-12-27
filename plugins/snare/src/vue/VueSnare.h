@@ -19,6 +19,7 @@ public:
     ~VueSnare() override;
 
     void paint (juce::Graphics& g) override;
+    void paintOverChildren (juce::Graphics& g) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress& k) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -53,7 +54,7 @@ private:
     juce::TextEditor nomPreset;
     bool renommage = false;
     juce::TextButton menu { "Preset" }, annuler { "Annuler" }, retablir { fr ("Rétablir") }, ab { "A / B" },
-        aligner { "Aligner" }, ecouter { fr ("Écouter") }, auto_ { "Auto" };
+        aligner { "Aligner" }, ecouter { fr ("Écouter") }, auto_ { fr ("Écoute auto") };
     Inter parts { "Parts", fr ("Parts : découpe le coup en Attaque, Corps et Queue. Chaque layer joue dans la partie de son rôle ; "
                                "les frontières et les fondus se règlent dans le visuel.") };
     Icone deGlobal { Icone::Forme::de, fr ("Tire au hasard tous les layers non verrouillés (et les parties non verrouillées).") };

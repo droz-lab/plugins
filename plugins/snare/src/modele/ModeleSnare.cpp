@@ -311,6 +311,16 @@ void ModeleSnare::chargerEch (int k, EchPtr ech, const juce::String& source)
         u.alignInverse = false;
         u.duree = 0.0f;
     });
+    // un bruit (rose, blanc...) dure longtemps et finirait d'un coup : il arrive raccourci, avec un fondu courbe
+    const auto& u = e.l[k];
+    const auto nom = (u.ech != nullptr ? juce::String (u.ech->nom) : juce::String()) + " " + source;
+    if (nom.containsIgnoreCase ("noise") || nom.containsIgnoreCase ("bruit"))
+    {
+        modifier ([k] (EtatUi& x) { x.l[k].duree = dureeBruitMs; });
+        setParam (prefixe (k) + "fin", 0.0f);
+        setParam (prefixe (k) + "fout", fonduBruitMs);
+        setParam (prefixe (k) + "cout", -40.0f);
+    }
 }
 
 bool ModeleSnare::chargerFichier (int k, const juce::File& f)

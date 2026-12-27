@@ -100,7 +100,7 @@ private:
     void modifierEnv (const std::function<void (Enveloppe&)>& f);
 
     // gestes
-    enum class Geste { aucun, frontiere, fondu, defil, deplacer, bord, debut, fadeIn, fadeOut, courbeIn, courbeOut, point, courbe,
+    enum class Geste { aucun, frontiere, fondu, defil, deplacer, bord, finAvec, debut, fadeIn, fadeOut, courbeIn, courbeOut, point, courbe,
                        glisserVue, nav, rectangle };
     Geste geste_ = Geste::aucun;
     int gesteIndex = 0;

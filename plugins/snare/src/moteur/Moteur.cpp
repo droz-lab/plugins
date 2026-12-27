@@ -197,7 +197,8 @@ void Moteur::demarrerVoix (Voix& v, const OptionsCoup& o) noexcept
     {
         const auto& pl = params.l[k];
         auto& e = v.e[k];
-        v.decal[k] = std::max (0.0f, pl.decal);
+        // hors Parts, un sample reste cale a gauche (aucune raison de le decaler) ; SYNTH garde son decalage
+        v.decal[k] = (params.parts || k == idxSynth) ? std::max (0.0f, pl.decal) : 0.0f;
         v.fin[k] = std::max (0.0f, pl.fin);
         v.fout[k] = std::max (0.0f, pl.fout);
         v.cin[k] = std::clamp (pl.courbeIn, -1.0f, 1.0f);
@@ -395,6 +396,7 @@ void Moteur::rendreVoix (Voix& v, float* L, float* R, int n) noexcept
                                  * static_cast<float> (std::sin (ps.hRatio[j] * e.phase + ps.hPhase[j] * (deuxPi / 360.0)));
                     x += ps.harm * h;
                 }
+                xr = x; // SYNTH est mono : le meme son a gauche et a droite (au centre)
                 e.phase += deuxPi * f / sr;
                 if (e.phase > 1.0e6)
                     e.phase = std::fmod (e.phase, deuxPi);

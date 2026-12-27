@@ -37,7 +37,10 @@ public:
     Apercu();
     ~Apercu() override;
 
-    static constexpr double dureeS = 1.0;
+    static constexpr double dureeS = 1.0;      // au moins 1 s a l'ecran
+    static constexpr double dureeMaxS = 4.0;   // et jusqu'a la fin du plus long sample (4 s au plus)
+    /** Duree a calculer : le bord du plus long layer reste toujours visible (et attrapable) en dezoomant. */
+    static double duree (const Params& p, const Modele& m);
 
     /** `retenus` garde les samples en vie pendant le calcul. */
     void demander (const Params& p, const Modele& m, const ReglagesMaster& r, double sr, std::vector<EchPtr> retenus);

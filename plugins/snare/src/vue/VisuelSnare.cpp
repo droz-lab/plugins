@@ -77,7 +77,7 @@ VisuelSnare::Etendue VisuelSnare::etendueLayer (int k) const
         return e;
     const auto pre = prefixe (k);
     const double rate = std::pow (2.0, ctx.m.param (pre + "pitch") / 12.0);
-    e.debut = ctx.m.param (pre + "decal");
+    e.debut = ctx.m.param ("prt_on") > 0.5f ? ctx.m.param (pre + "decal") : 0.0f; // hors Parts : cale a gauche
     float longueur = u.duree;
     if (longueur <= 0.0f)
         longueur = (float) (std::max (0, u.ech->taille() - u.ech->transitoire - u.defil) / u.ech->sr * 1000.0 / rate);
@@ -853,7 +853,7 @@ VisuelSnare::Geste VisuelSnare::gesteSous (juce::Point<float> q, const juce::Mod
             if (surPente (e.fin - e.fadeOut, e.fin, false, ctx.m.param (pre + "cout") * 0.01f))
                 return Geste::courbeOut;
             if (std::abs (q.x - xb) < 5.0f)
-                return Geste::bord;
+                return Geste::finAvec; // bord droit : la fin bouge et le fondu de sortie la suit
         }
     }
     const auto p = ctx.m.lireParams();
@@ -877,7 +877,7 @@ VisuelSnare::Geste VisuelSnare::gesteSous (juce::Point<float> q, const juce::Mod
     if (ctx.layer < nbSamples)
     {
         const auto e = etendueLayer (ctx.layer);
-        if (e.ok && q.x > vue.x (e.debut, a) && q.x < vue.x (e.fin, a))
+        if (e.ok && p.parts && q.x > vue.x (e.debut, a) && q.x < vue.x (e.fin, a))
             return Geste::deplacer;
     }
     return Geste::aucun;
@@ -930,6 +930,7 @@ void VisuelSnare::mouseMove (const juce::MouseEvent& ev)
         case Geste::frontiere:
         case Geste::fondu:
         case Geste::bord:
+        case Geste::finAvec:
         case Geste::debut:
         case Geste::fadeIn:
         case Geste::fadeOut: setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); break;
@@ -1104,6 +1105,7 @@ void VisuelSnare::mouseDown (const juce::MouseEvent& ev)
             debutParam (pre + "fout");
             break;
         }
+        case Geste::finAvec: break;
         case Geste::defil: defilDepart = ctx.m.etat().l[ctx.layer].defil; break;
         case Geste::point:
             // clic sur un point hors de la selection : il devient la selection (Maj : il s'y ajoute)
@@ -1191,9 +1193,8 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
         case Geste::courbeIn:
         case Geste::courbeOut:
         {
-            // vers le haut = bombe vers le haut
-            const float sens = geste_ == Geste::courbeIn ? 1.0f : -1.0f;
-            reglerParam (std::clamp (valeurDepart - sens * (float) ev.getDistanceFromDragStartY() / 1.2f, -100.0f, 100.0f));
+            // la courbe suit la souris : descendre creuse la courbe (fondu de sortie plus tight), monter la bombe
+            reglerParam (std::clamp (valeurDepart - (float) ev.getDistanceFromDragStartY() / 1.2f, -100.0f, 100.0f));
             break;
         }
         case Geste::debut:
@@ -1201,11 +1202,28 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
             const auto& u = ctx.m.etat().l[ctx.layer];
             if (u.ech == nullptr)
                 break;
+            const double rate = std::pow (2.0, ctx.m.param (pre + "pitch") / 12.0);
+            const int k = ctx.layer;
+            if (! ctx.m.lireParams().parts)
+            {
+                // hors Parts, le son reste cale a gauche : rogner le debut fait glisser le contenu vers la gauche,
+                // le haut du fondu d'entree reste sur le meme endroit du son
+                const float msDefil = (float) (defilDepart / (u.ech->sr * rate) * 1000.0);
+                const float delta = std::clamp (dt, -std::max (0.0f, msDefil), std::max (0.0f, hautFondu - 0.5f));
+                const int defil = defilDepart + (int) std::lround (delta * 0.001 * u.ech->sr * rate);
+                const float duree = finDepart - delta;
+                ctx.m.modifier ([k, defil, duree] (EtatUi& x) {
+                    x.l[k].defil = defil;
+                    x.l[k].duree = std::max (2.0f, duree);
+                });
+                if (auto* p = ctx.m.apvts.getParameter (pre + "fin"))
+                    p->setValueNotifyingHost (p->convertTo0to1 (std::max (0.0f, hautFondu - delta)));
+                aChange = true;
+                break;
+            }
             // nouveau debut entre 0 et le haut du fondu d'entree ; le contenu reste a sa place (on rogne le debut)
             const float d = std::clamp (valeurDepart + dt, 0.0f, std::max (0.0f, hautFondu - 0.5f));
             const float delta = d - valeurDepart;
-            const double rate = std::pow (2.0, ctx.m.param (pre + "pitch") / 12.0);
-            const int k = ctx.layer;
             const int defil = defilDepart + (int) std::lround (delta * 0.001 * u.ech->sr * rate);
             const float duree = finDepart - d;
             ctx.m.modifier ([k, defil, duree] (EtatUi& x) {
@@ -1221,12 +1239,23 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
         case Geste::bord:
         {
             // la fin bouge, le haut du fondu de sortie reste en place (jamais avant lui)
-            const float debut = ctx.m.param (pre + "decal");
+            const float debut = etendueLayer (ctx.layer).debut;
             const int k = ctx.layer;
             const float fin = std::max (hautFondu + 0.5f, std::max (debut + 2.0f, t));
             const float d = fin - debut;
             ctx.m.modifier ([k, d] (EtatUi& x) { x.l[k].duree = d; });
             reglerParam (std::clamp (fin - hautFondu, 0.0f, 1000.0f));
+            aChange = true;
+            break;
+        }
+        case Geste::finAvec:
+        {
+            // bord droit : la fin bouge et le fondu de sortie garde sa longueur (il suit le bord)
+            const auto e = etendueLayer (ctx.layer);
+            const int k = ctx.layer;
+            const float fin = std::max ({ t, e.debut + e.fadeIn + e.fadeOut + 0.5f, e.debut + 2.0f });
+            const float d = fin - e.debut;
+            ctx.m.modifier ([k, d] (EtatUi& x) { x.l[k].duree = d; });
             aChange = true;
             break;
         }

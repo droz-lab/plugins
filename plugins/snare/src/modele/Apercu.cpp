@@ -109,6 +109,23 @@ std::shared_ptr<const ResultatApercu> Apercu::resultat() const
     return dernier;
 }
 
+double Apercu::duree (const Params& p, const Modele& m)
+{
+    double fin = dureeS;
+    for (int k = 0; k < nbSamples; ++k)
+    {
+        const auto& ml = m.l[k];
+        if (ml.ech == nullptr || ml.ech->sr <= 0.0)
+            continue;
+        const double rate = std::exp2 (static_cast<double> (p.l[k].pitch) / 12.0);
+        const double ms = ml.duree > 0.0f ? ml.duree
+                                          : std::max (0, ml.ech->taille() - ml.ech->transitoire - ml.defil) / ml.ech->sr * 1000.0 / rate;
+        const double decal = p.parts ? std::max (0.0f, p.l[k].decal) : 0.0;
+        fin = std::max (fin, (decal + ms) * 0.001 + 0.15);
+    }
+    return std::min (fin, dureeMaxS);
+}
+
 void Apercu::run()
 {
     while (! threadShouldExit())
@@ -122,7 +139,7 @@ void Apercu::run()
         if (d == nullptr)
             continue;
         const auto gen = generation.load();
-        const int n = static_cast<int> (dureeS * d->sr);
+        const int n = static_cast<int> (duree (d->p, d->m) * d->sr);
         auto res = std::make_shared<ResultatApercu>();
         res->sr = d->sr;
         res->generation = gen;

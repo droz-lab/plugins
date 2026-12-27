@@ -54,7 +54,7 @@ Layout creerLayout()
         const auto p = prefixe (k);
         const auto n = k == idxSynth ? juce::String ("SYNTH ") : "S" + juce::String (k + 1) + " ";
         ajouterInter (l, p + "on", n + "On", true);
-        ajouterInter (l, p + "mute", n + "Mute", false);
+        ajouterInter (l, p + "mute", n + "Mute", k == idxSynth); // SYNTH : coupe au depart
         ajouterInter (l, p + "solo", n + "Solo", false);
         ajouterInter (l, p + "inv", n + fr ("Polarité"), false);
         ajouterInter (l, p + "key", n + "Keytrack", false);

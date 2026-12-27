@@ -327,6 +327,7 @@ void testPhase()
         p.l[0].on = p.l[1].on = true;
         m.l[0].ech = m.l[1].ech = s.get();
         p.l[1].volDb = -3.0f;
+        p.parts = true;              // le decalage ne joue qu'en mode Parts (layers Libres : frontieres sans effet)
         if (cas == 0 || cas == 2)
             p.l[1].decal = 1.0f;     // 1 ms plus tard
         if (cas == 1 || cas == 2)
@@ -406,6 +407,19 @@ void testSynth()
     char d[64];
     std::snprintf (d, sizeof d, "(ecart max %.2f %%)", 100.0 * pire);
     verifier (pire < 0.04, "la frequence mesuree suit la courbe dessinee", d);
+    {
+        // SYNTH est mono, au centre : meme niveau a gauche et a droite
+        double eg = 0.0, ed = 0.0, diff = 0.0;
+        for (size_t i = 0; i < r.L.size(); ++i)
+        {
+            eg += r.L[i] * r.L[i];
+            ed += r.R[i] * r.R[i];
+            diff = std::max (diff, (double) std::abs (r.L[i] - r.R[i]));
+        }
+        char c[96];
+        std::snprintf (c, sizeof c, "(gauche %.3f, droite %.3f, ecart max %.2g)", std::sqrt (eg), std::sqrt (ed), diff);
+        verifier (eg > 1.0 && diff < 1.0e-6, "SYNTH au centre (meme son a gauche et a droite)", c);
+    }
 
     // keytrack selectif : seul le point marque suit la note
     p.l[idxSynth].keytrack = true;
