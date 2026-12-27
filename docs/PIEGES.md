@@ -24,6 +24,8 @@ Une entree par lecon : date, prenom, le piege, la parade. Ajout libre par PR, sa
 - 2026-11-27, Fx, verifie. Un lissage un pole calcule en `float` se fige a environ 3e-5 de sa cible pres de 1.0 : le pas devient plus petit que la precision. Le gain n'arrive jamais a l'unite. `droz::Smoother` garde son etat en `double`, et son test le verifie.
 - 2026-11-27, Fx, a retenir. Faire dialoguer plusieurs instances par une variable partagee ne marche que si le DAW les charge dans le meme processus. Bitwig en mode d'hebergement "Individually" (ou plugin coche dans les exceptions) et Reaper en processus separes les isolent. Dans Bitwig, "Together" (le defaut), "By manufacturer" ou "By plug-in" conviennent. Parade durable : memoire partagee nommee ou canal entre processus.
 - 2026-11-27, Fx, a retenir. Freeze, Flatten ou export d'une seule piste : les autres pistes ne tournent pas. Un plugin qui depend d'une autre piste doit l'afficher clairement.
+- 2026-12-15, yoy (Claude), verifie (Droz Snare). Un retour au repos en `float` du type `g = cible + (g - cible) * r` (limiteur, suiveur) se bloque pres de la cible : avec r = 0,99974 (80 ms a 48 kHz), `g` reste a 1 - 1e-4 pour toujours. Effet : le coup suivant ne sonne pas comme le premier (-80 dB d'ecart). Finir le trajet (`if (abs (g - cible) < 2e-4) g = cible`) ou calculer en `double`.
+- 2026-12-15, yoy (Claude), verifie. Modules CCB Rack hors de leur plugin : `CompProcessor::prepare` part de ses reglages d'usine et glisse vers les votres (15 a 50 ms) ; appeler `setSettings` puis `reset()` pour partir des bons. La reverb (`HallEngine`) module ses lignes avec une horloge interne : deux coups identiques a des moments differents ne sonnent pas pareil (`modDepth = 0` si l'export doit egaler l'ecoute).
 
 ## Interface
 
@@ -71,6 +73,7 @@ Une entree par lecon : date, prenom, le piege, la parade. Ajout libre par PR, sa
 - 2026-11-27, Fx, verifie. `setLookAndFeel` appele avant `addAndMakeVisible` : les zones de texte des potards gardent l'ancien style (cadre gris). L'appeler apres avoir ajoute tous les controles.
 - 2026-11-27, Fx, verifie. `juce::String::toUpperCase` laisse les lettres accentuees en minuscule sous Linux. Utiliser `droz::ui::upper`.
 - 2026-11-27, Fx. Durees relevees sur les trois premiers runs : Linux 7 a 8 min, Windows 6 a 12 min, Mac 2 a 10 min, en parallele. Retirer le Mac des PR ne raccourcit pas l'attente, ca economise seulement du calcul.
+- 2026-12-15, yoy (Claude), verifie. Un `droz::ui::Knob` cree apres le `setLookAndFeel` de l'editeur (potards rebranches quand on change de layer, de module) garde une boite de valeur a cadre blanc : son `Slider` a fabrique sa boite avec le style par defaut. Apres `addAndMakeVisible`, appeler `knob.sendLookAndFeelChange()`.
 
 ## MIDI
 
