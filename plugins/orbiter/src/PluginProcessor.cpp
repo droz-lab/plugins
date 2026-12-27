@@ -558,7 +558,7 @@ PluginProcessor::PluginProcessor()
 PluginProcessor::~PluginProcessor()
 {
     stopTimer();
-    atelier->stopThread (2000); // avant de quitter les zones : l'atelier y publie
+    atelier->stopThread (-1); // avant de quitter les zones : l'atelier y publie. Jamais de force : un fil tue garderait ses verrous dans l'hote
     zoneCourbes.quitter (instance);
     scenesBoson->quitter (instance);
     liens.quitter (instance);

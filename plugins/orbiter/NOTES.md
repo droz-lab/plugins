@@ -9,6 +9,7 @@ moteur de Compost (lié, pas copié ; accord de Fx). Proposition complète : htt
 
 ## Etat
 
+- 27/12, 0.23.1 (relecture de solidite, aucune nouveaute) : a la fermeture, l'atelier finit son calcul au lieu d'etre coupe de force apres 2 s.
 - 26/12, 0.23.0 (Zomban) : tablette, notes propres 102 / 103 = idée précédente / suivante du jeu (96 premières cartes), étiquette 1 = son numéro.
 - 25/12, 0.17.0 (Zomban) : pilotable depuis TouchOSC par Cosmogony 0.11 (`droz/telecommande.h`). Étiquette 0 = nom du jeu ; notes propres 100 / 101 = jeu précédent / suivant. `instance` se tire avant `telecommander`.
 - 24/12, 0.13.0 (retours de l'agent qui a joué le live, « reprend toutes les propositions » de Zomban) :
