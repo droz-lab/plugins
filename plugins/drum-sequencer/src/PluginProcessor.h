@@ -635,6 +635,16 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         uint32_t regles = 0; // Mes regles (G7)
         int carte = 0;       // 0.24 : carte de notes
         int8_t sons[dds::maxPistes] { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }; // 0.29 : sons choisis (metiers)
+        // 0.40.2 : un reglage bouge tard dans le morceau ne refait plus toute l'evolution dans un seul bloc (jusqu'a 128 cycles).
+        // L'ancienne joue pendant que la nouvelle se refait, parBloc cycles par 128 echantillons. Seulement en temps reel.
+        static constexpr int parBloc = 8;
+        dds::Evolution nouvelle;
+        dds::Reglages rNouvelle;
+        double evolutionNouvelle = 0.0;
+        bool parTranches = false, enRattrapage = false, encore = false;
+        int cycleVise = 0, viseRattrapage = 0;
+        void repartir() noexcept;
+        void rattraper (int nbMax) noexcept; // une fois par bloc
         void calculer() noexcept;
         /** Motifs joues a la mesure bar : evolution du cycle, puis arc. */
         void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;

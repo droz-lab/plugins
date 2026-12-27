@@ -692,6 +692,9 @@ void PluginProcessor::Jeu::calculer() noexcept
     r = dds::reglagesDe (x.val, x.decalage, &x.ed);
     r.regles = regles;
     std::copy (std::begin (sons), std::end (sons), std::begin (r.son));
+    const int avantN = N;
+    const auto avantKit = kit;
+    const double avantEvolution = evolution;
     N = r.pas;
     p = dds::dureePas (N);
     cq = dds::calquesDe (x.val);
@@ -715,8 +718,48 @@ void PluginProcessor::Jeu::calculer() noexcept
     dds::generer (r, a, b, &x.ed);
     arc.vider();
     arcCycle = -1;
+    // autre mesure ou autres sons : l'ancienne evolution ne va plus avec, on refait tout de suite
+    if (parTranches && evolution > 0.0 && avantEvolution > 0.0 && evo.cycle > parBloc && N == avantN
+        && std::memcmp (avantKit.note, kit.note, sizeof (kit.note)) == 0)
+    {
+        if (enRattrapage)
+            encore = true; // celle en cours se finit d'abord, sinon un reglage qui bouge sans arret n'arriverait jamais
+        else
+            repartir();
+        return;
+    }
+    enRattrapage = encore = false;
     evo.cycle = -1;
     evo.cyclePrec = -1;
+}
+
+void PluginProcessor::Jeu::repartir() noexcept
+{
+    rNouvelle = r;
+    evolutionNouvelle = evolution;
+    nouvelle.depart (x.ed, a, b);
+    viseRattrapage = cycleVise;
+    enRattrapage = true;
+    encore = false;
+}
+
+void PluginProcessor::Jeu::rattraper (int nbMax) noexcept
+{
+    if (! enRattrapage)
+        return;
+    // Retour en arriere (boucle) : la partie B n'est ecrite que pres du cycle vise, on repart. Un cycle d'ecart est normal,
+    // la lecture en avance demande aussi le suivant.
+    if (cycleVise < viseRattrapage - 1)
+        repartir();
+    viseRattrapage = std::max (viseRattrapage, cycleVise);
+    if (! nouvelle.avancer (rNouvelle, evolutionNouvelle, viseRattrapage, nbMax))
+        return;
+    evo = nouvelle;
+    arc.vider();
+    arcCycle = -1;
+    enRattrapage = false;
+    if (encore)
+        repartir();
 }
 
 void PluginProcessor::Jeu::motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept
@@ -727,6 +770,7 @@ void PluginProcessor::Jeu::motifs (int bar, bool arcPermis, const dds::Motif*& A
     // 0.12 : retour a l'idee, l'evolution repart du pattern tous les `retour` cycles
     const int cy0 = std::max (0, bar / 4);
     const int cy = evolution > 0.0 ? std::min (retour > 0 ? cy0 % retour : cy0, dds::Evolution::maxCycles) : 0;
+    cycleVise = cy;
     if (cy > 0)
     {
         evo.aller (r, evolution, x.ed, a, b, cy, A, B);
@@ -3495,9 +3539,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (aGenerer)
     {
         reglerVie (*jeu);
+        jeu->parTranches = ! isNonRealtime() && wasPlaying;
         jeu->calculer(); // sans allocation : quelques dizaines de microsecondes
         aGenerer = false;
     }
+    jeu->rattraper (isNonRealtime() ? dds::Evolution::maxCycles : Jeu::parBloc * std::max (1, numSamples / 128));
     // 2. Une memoire rappelee attend sa bascule.
     bool aPlacer = false;
     if (const uint32_t va = versionAttente.load (std::memory_order_acquire); va != versionAttenteLue)
@@ -3508,6 +3554,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             prochain->x = attentePartagee;
             ajouterMacros (prochain->x.val);
             reglerVie (*prochain);
+            prochain->parTranches = false; // une autre memoire : rien a garder de l'ancienne
             prochain->calculer();
             memoireProchaine = memoireEnAttente.load();
             prochainActif = true;
