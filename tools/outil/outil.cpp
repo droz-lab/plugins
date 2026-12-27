@@ -7,11 +7,14 @@
 //   <cible>_outil rendu in.wav out.wav      passe un fichier dans le plugin
 //         [--param id=0.5 ...] [--bloc 512] [--bpm 140]
 //   <cible>_outil rendu - out.wav --notes 57,60,64 --duree 4     (instruments)
+//   <cible>_outil acharnement [secondes] [graine]                son, souris, projet et fenetre en meme temps, au hasard
 //   <cible>_outil capture ui.png [--echelle 2]                   image de l'interface
 //
 // Ce fichier est partage : toute modification passe par une PR `commun:`, elle touche tous les plugins.
 
 #include <juce_audio_utils/juce_audio_utils.h>
+
+#include "acharnement.h"
 
 #include <cmath>
 #include <cstdint>
@@ -27,7 +30,15 @@
 // Sonde d'allocation : compte les malloc / free faits PENDANT processBlock (interdit en temps reel,
 // voir docs/METHODE.md). glibc seulement, donc Linux, la ou tourne toujours le Verdict.
 // Ailleurs le test "temps reel" dit qu'il ne mesure pas.
-#if defined (__GLIBC__)
+// Avec les detecteurs du compilateur (-fsanitize), malloc leur appartient : pas de sonde non plus.
+#if defined (__has_feature)
+ #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+  #define DROZ_DETECTEURS 1
+ #endif
+#elif defined (__SANITIZE_ADDRESS__) || defined (__SANITIZE_THREAD__)
+ #define DROZ_DETECTEURS 1
+#endif
+#if defined (__GLIBC__) && ! defined (DROZ_DETECTEURS)
  #define DROZ_SONDE_ALLOC 1
 extern "C"
 {
@@ -75,7 +86,7 @@ void free (void* p) noexcept
 namespace sonde
 {
 static bool active = false;
-static long count = 0;
+[[maybe_unused]] static long count = 0;
 } // namespace sonde
 #endif
 
@@ -1060,7 +1071,10 @@ int main (int argc, char** argv)
         return commandRender (args);
     if (cmd == "capture")
         return commandCapture (args);
+    if (cmd == "acharnement")
+        return acharnement::lancer (make, args.size() > 1 ? args[1].getDoubleValue() : 20.0,
+                                    args.size() > 2 ? (unsigned) args[2].getIntValue() : 1u);
 
-    std::printf ("commandes : test [--pro] | params | rendu <in.wav|-> <out.wav> [...] | capture <image.png>\n");
+    std::printf ("commandes : test [--pro] | params | rendu <in.wav|-> <out.wav> [...] | capture <image.png> | acharnement [secondes] [graine]\n");
     return 2;
 }

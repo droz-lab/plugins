@@ -1,10 +1,14 @@
 #include <droz/univers.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <random>
+#include <string>
 #include <system_error>
+#include <thread>
 
 namespace droz::univers
 {
@@ -32,10 +36,32 @@ bool ecrireReglages (const std::map<std::string, std::string>& r)
 {
     std::error_code ec;
     fs::create_directories (dossierDroz(), ec);
-    std::ofstream f (fichierReglages(), std::ios::trunc);
-    for (const auto& [k, v] : r)
-        f << k << '=' << v << '\n';
-    return (bool) f;
+    // A cote, puis a sa place : un autre plugin qui lit au meme moment ne voit jamais un fichier a moitie ecrit.
+    // Un nom par ecriture : deux plugins (ou deux DAW) qui ecrivent ensemble ne se prennent pas leur fichier.
+    const auto p = fichierReglages();
+    auto tmp = p;
+    tmp += "." + std::to_string (std::random_device {}()) + ".tmp";
+    {
+        std::ofstream f (tmp, std::ios::trunc);
+        for (const auto& [k, v] : r)
+            f << k << '=' << v << '\n';
+        f.close();
+        if (! f)
+        {
+            fs::remove (tmp, ec);
+            return false;
+        }
+    }
+    // rename remplace l'ancien ; sous Windows il peut etre refuse un instant, tant qu'un autre le lit. Jamais d'effacement avant.
+    for (int essai = 0; essai < 5; ++essai)
+    {
+        fs::rename (tmp, p, ec);
+        if (! ec)
+            return true;
+        std::this_thread::sleep_for (std::chrono::milliseconds (4));
+    }
+    fs::remove (tmp, ec);
+    return false;
 }
 
 fs::path depuisUtf8 (const std::string& s) { return fs::path (std::u8string (s.begin(), s.end())); }
@@ -131,9 +157,10 @@ std::vector<std::string> lives()
 {
     std::vector<std::string> v;
     std::error_code ec;
-    for (const auto& e : fs::directory_iterator (racine(), ec))
-        if (e.is_directory())
-            v.push_back (versUtf8 (e.path().filename()));
+    // a la main : le ++ d'un « for » leve une exception si le disque s'en va pendant la lecture (cle USB retiree)
+    for (auto it = fs::directory_iterator (racine(), ec); ! ec && it != fs::directory_iterator(); it.increment (ec))
+        if (std::error_code e; it->is_directory (e))
+            v.push_back (versUtf8 (it->path().filename()));
     std::sort (v.begin(), v.end());
     return v;
 }
