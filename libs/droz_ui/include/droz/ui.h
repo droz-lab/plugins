@@ -353,6 +353,8 @@ public:
         const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (8.0f);
         const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
         const auto centre = bounds.getCentre();
+        // JUCE ne borne pas la position : infinie, addCentredArc ajoute des points sans fin et l'hote tombe (docs/PIEGES.md).
+        position = std::isfinite (position) ? juce::jlimit (0.0f, 1.0f, position) : 0.0f;
         const float angle = startAngle + position * (endAngle - startAngle);
         const juce::PathStrokeType stroke (metrics::stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
         const float alpha = slider.isEnabled() ? 1.0f : 0.35f;
