@@ -432,6 +432,11 @@ bool VueSnare::keyPressed (const juce::KeyPress& k)
         m.retablir();
         return true;
     }
+    if (k == juce::KeyPress::escapeKey && explorateur.isVisible())
+    {
+        explorateur.setVisible (false);
+        return true;
+    }
     if (! ctrl && (c == 'b' || c == 'B') && ! modeFx && visuel.onglet() != VisuelSnare::son)
     {
         crayon.setToggleState (! crayon.getToggleState(), juce::sendNotificationSync);
@@ -590,8 +595,9 @@ void VueSnare::sauverDans (const juce::String& nom)
 {
     // ou ranger le preset : une categorie de l'explorateur
     const auto& cats = ModeleSnare::categoriesPresets();
+    const auto liste = m.listePresets();
     const int cours = m.indexPreset();
-    const auto actuelle = cours >= 0 ? m.listePresets()[(size_t) cours].categorie : cats[cats.size() - 1];
+    const auto actuelle = cours >= 0 && cours < (int) liste.size() ? liste[(size_t) cours].categorie : cats[cats.size() - 1];
     juce::PopupMenu p;
     p.addSectionHeader (fr ("Ranger « ") + nom + fr (" » dans"));
     for (int i = 0; i < cats.size(); ++i)

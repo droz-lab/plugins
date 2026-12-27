@@ -107,8 +107,8 @@ private:
     // gestes
     enum class Geste { aucun, frontiere, fondu, defil, deplacer, bord, finAvec, debut, fadeIn, fadeOut, courbeIn, courbeOut, point, courbe,
                        glisserVue, nav, rectangle, crayonTrait };
-    std::vector<juce::Point<float>> trait;
-    int sensFrontiere = 0;                           // Parts : 0 pas encore choisi, 1 deplacer, 2 epaisseur du fondu           // crayon : (temps ms, valeur) dans l'ordre du geste
+    std::vector<juce::Point<float>> trait;           // crayon : (temps ms, valeur) dans l'ordre du geste
+    int sensFrontiere = 0;                           // Parts : 0 pas encore choisi, 1 deplacer, 2 epaisseur du fondu
     void appliquerTrait();
     Geste geste_ = Geste::aucun;
     int gesteIndex = 0;

@@ -34,9 +34,10 @@ PanneauPresets::PanneauPresets (Contexte& c) : ctx (c)
 
 void PanneauPresets::ouvrir()
 {
+    ctx.m.relirePresets(); // a l'ouverture : le dossier relu (presets ajoutes a la main)
     tous = ctx.m.listePresets();
     const int i = ctx.m.indexPreset();
-    if (i >= 0)
+    if (i >= 0 && i < (int) tous.size())
         categorie = std::max (0, ModeleSnare::categoriesPresets().indexOf (tous[(size_t) i].categorie));
     choisirCategorie (categorie);
 }
@@ -53,15 +54,15 @@ void PanneauPresets::choisirCategorie (int c)
     for (int i = 0; i < 5; ++i)
         categories[i].setToggleState (i == categorie, juce::dontSendNotification);
     lignes.clear();
+    courant = ctx.m.indexPreset();
     const auto cat = ModeleSnare::categoriesPresets()[categorie];
     for (size_t i = 0; i < tous.size(); ++i)
         if (tous[i].categorie == cat)
             lignes.push_back ((int) i);
     boite.updateContent();
     boite.deselectAllRows();
-    const int cours = ctx.m.indexPreset();
     for (size_t r = 0; r < lignes.size(); ++r)
-        if (lignes[r] == cours)
+        if (lignes[r] == courant)
             boite.selectRow ((int) r, false, true);
     repaint();
 }
@@ -115,7 +116,7 @@ void PanneauPresets::paintListBoxItem (int row, juce::Graphics& g, int w, int h,
         g.setColour (colours::line);
         g.fillRect (0, 0, w, h);
     }
-    g.setColour (lignes[(size_t) row] == ctx.m.indexPreset() ? colours::accent : colours::text);
+    g.setColour (lignes[(size_t) row] == courant ? colours::accent : colours::text);
     g.setFont (body (13.0f));
     g.drawText (p.nom, juce::Rectangle<int> (10, 0, w - 90, h), juce::Justification::centredLeft, true);
     g.setColour (colours::dim);

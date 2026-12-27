@@ -136,6 +136,9 @@ public:
     // Presets : un fichier .drozsnare contient ses samples
     static const juce::StringArray& categoriesPresets(); // Snare, Heavy snare, Clap, Rim, Mes presets
     std::vector<InfoPreset> listePresets() const;         // presets d'usine puis fichiers (avec leur categorie)
+    void relirePresets() const { cachePresetsT = -1.0e9; } // le dossier a change : relu au prochain appel
+    mutable std::vector<InfoPreset> cachePresets;          // lecture du disque gardee 3 s (l'ecran la demande souvent)
+    mutable double cachePresetsT = -1.0e9;
     juce::StringArray nomsPresets() const;                // memes indices que listePresets()
     void chargerPreset (int index);
     int indexPreset() const;                              // preset en cours dans listePresets(), -1 si aucun

@@ -1435,8 +1435,8 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
 
 void VisuelSnare::appliquerTrait()
 {
-    if (trait.empty())
-        return;
+    if (trait.size() < 2)
+        return; // un simple clic au crayon ne touche a rien
     const auto a = zoneCourbe();
     // un point par tranche de 2 pixels ; repasser sur un endroit remplace ce qui y etait dessine
     const float pas = std::max (0.01f, (vue.t1 - vue.t0) / std::max (1.0f, a.getWidth()) * 2.0f);
@@ -1503,9 +1503,18 @@ void VisuelSnare::appliquerTrait()
             const float v = demiTons ? std::round (pts[(size_t) l].y) : pts[(size_t) l].y;
             n.ajouter (pts[(size_t) l].x, v);
         }
+        // plus de place : le dernier point du trait est garde (la fin du dessin compte autant que son debut)
+        if (n.n >= maxPoints && ! garde.empty())
+        {
+            const auto& q = pts[(size_t) garde.back()];
+            n.p[maxPoints - 1] = { q.x, demiTons ? std::round (q.y) : q.y, 0.0f, true };
+        }
         n.trier();
         e = n;
     });
+    // les points de SYNTH ont change : le verrou de phase ne designe plus le bon point
+    if (ctx.layer == idxSynth && mode == pitch)
+        ctx.m.modifier ([] (EtatUi& x) { x.l[idxSynth].verrou = -1; });
     selection = 0;
     choisi = survol = survolSeg = -1;
 }

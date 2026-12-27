@@ -676,6 +676,8 @@ int ModeleSnare::nbExemples() { return nbPresetsUsine; }
 
 std::vector<InfoPreset> ModeleSnare::listePresets() const
 {
+    if (maintenant() - cachePresetsT < 3000.0)
+        return cachePresets;
     std::vector<InfoPreset> l;
     for (int i = 0; i < nbPresetsUsine; ++i)
         l.push_back ({ fr (presetsUsine[i].nom), presetsUsine[i].categorie, i, {} });
@@ -696,6 +698,8 @@ std::vector<InfoPreset> ModeleSnare::listePresets() const
         cat = c >= 0 ? categoriesPresets()[c] : categoriesPresets()[categoriesPresets().size() - 1];
         l.push_back ({ f.getFileNameWithoutExtension(), cat, -1, f });
     }
+    cachePresets = l;
+    cachePresetsT = maintenant();
     return l;
 }
 
@@ -786,6 +790,7 @@ bool ModeleSnare::sauverPreset (const juce::String& nom, const juce::String& cat
     preset = propre;
     fichierPreset = f;
     modifiePreset = false;
+    relirePresets();
     dire (fr ("Preset enregistré : ") + f.getFullPathName());
     return true;
 }
@@ -800,6 +805,7 @@ bool ModeleSnare::renommerPreset (const juce::String& nouveau)
         return false;
     fichierPreset = f;
     preset = propre;
+    relirePresets();
     dire (fr ("Preset renommé : ") + propre);
     return true;
 }
@@ -808,6 +814,7 @@ bool ModeleSnare::supprimerPreset()
 {
     if (! fichierPreset.existsAsFile() || ! fichierPreset.deleteFile())
         return false;
+    relirePresets();
     dire (fr ("Preset supprimé : ") + preset);
     fichierPreset = juce::File();
     preset = "Nouveau";

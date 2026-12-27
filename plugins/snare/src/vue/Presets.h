@@ -29,6 +29,7 @@ private:
     int categorie = 0;
     std::vector<int> lignes;            // indices dans listePresets()
     std::vector<InfoPreset> tous;
+    int courant = -1; // preset en cours dans tous (calcule a chaque mise a jour, pas a chaque ligne dessinee)
     juce::ListBox boite { {}, this };
     juce::TextButton ok { "Fermer" };
 };

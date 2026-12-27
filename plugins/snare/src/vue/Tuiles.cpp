@@ -151,15 +151,20 @@ void TuileLayer::menuSons()
     }
     if (liste.isEmpty())
         menu.addItem (-1, fr ("Bibliothèque vide"), false);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [this] (int r) {
-        const auto& l = ctx.m.bibliotheque.entrees();
-        if (r <= 0 || r > l.size())
-            return;
-        ctx.choisir (k);
-        ctx.m.chargerEntree (k, l.getReference (r - 1));
-        if (geste)
-            geste();
-    });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
+                        [sur = juce::Component::SafePointer<TuileLayer> (this)] (int r) {
+                            // fenetre fermee pendant que le menu etait ouvert : la tuile n'existe plus
+                            if (r <= 0 || sur == nullptr)
+                                return;
+                            auto& t = *sur;
+                            const auto& l = t.ctx.m.bibliotheque.entrees();
+                            if (r > l.size())
+                                return;
+                            t.ctx.choisir (t.k);
+                            t.ctx.m.chargerEntree (t.k, l.getReference (r - 1));
+                            if (t.geste)
+                                t.geste();
+                        });
 }
 
 void TuileLayer::paint (juce::Graphics& g)
@@ -259,7 +264,13 @@ void TuileLayer::mouseDown (const juce::MouseEvent& ev)
         return;
     }
     ctx.choisir (k);
-    if (k < nbSamples && zoneNom.contains (ev.getPosition()) && ! ev.mods.isPopupMenu())
+}
+
+void TuileLayer::mouseUp (const juce::MouseEvent& ev)
+{
+    // menu des sons au relachement, et seulement sans glisser (glisser depuis le nom echange les tuiles)
+    if (k < nbSamples && ! glisse && zoneNom.contains (ev.getPosition()) && zoneNom.contains (ev.getMouseDownPosition())
+        && ! ev.mods.isPopupMenu() && ev.getDistanceFromDragStart() < 8)
         menuSons();
 }
 

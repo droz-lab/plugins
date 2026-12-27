@@ -29,6 +29,10 @@ pitch. Instrument MIDI, sortie stereo, Windows VST3, pour Ableton Live. Brique d
   fleches, petit pan ; formes d'onde : une par layer en haut + la somme a part, contours lisibles, layer choisi
   rempli, survol d'une tuile, traces aussi dans Volume / Pitch / Filtre, layer coupe cache ; Annuler apres le hasard
   corrige (un tirage qui ne changeait que des reglages, comme SYNTH, n'avait pas son propre pas d'annulation).
+- Relecture V2 par un second agent (27/12/2026) : corrige le menu des sons (fenetre fermee pendant le menu),
+  la liste des presets relue sur le disque a chaque dessin (gardee 3 s), Echap pour l'explorateur, le verrou de
+  phase de SYNTH apres le crayon, le simple clic au crayon. Laisse : l'apercu (4 s au plus) ne compte pas la queue
+  de reverb du FX (affichage seulement) ; un vieil etat qui citait un son de test le signale comme perdu.
 - Pas encore ecoute dans Ableton par yoy : c'est la prochaine etape (voir "A ecouter d'abord" dans MODE-EMPLOI.md).
 
 ## Fichiers
