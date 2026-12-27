@@ -19,6 +19,8 @@ La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, 
 - Pas encore la, et l'interface ne le montre pas : moteur de snare de YoY (attend sa PR 258) ; effets par groupe, memoires de la serie (`GrilleMemoires`) liees a Cosmogony. Pas de "grand reglage" declare a Cosmogony : aucun role commun (style, energie...) ne correspond aux macros du kit.
 - v0.7.0 (26/12, demande de Zomban : la tablette suit la page Live) : commandes 200 a 245 et etiquettes 129, 146 a 158 (`commanderTablette`, `etiqueterTablette`). Les gestes de la page Live (sans kick, avant, macro montree) sont passes dans `PluginProcessor` : la page et la tablette font la meme chose. Etiquette 129 = presence du sequenceur integre, pour que la tablette relie son rythme a ce kit. Le pad Rolls n'est pas propose sur la tablette, il a son bouton. Une macro de piste s'affiche comme dans la page Kit (« m7|Nom »).
 
+- v0.7.1 (27/12, plantages de Zomban dans Bitwig et de YoY dans Live) : le potard Clipper du kick avait son milieu pose sur son maximum (0 dB). JUCE en fait une courbe infinie : des que le Clipper n'est pas a 0 (kicks Tech, Hard, Indus, Punch, Riddim, Repli), la page Son dessine un arc sans fin, prend toute la memoire et l'hote tombe. Present depuis la 0.1. Au passage, le potard se regle enfin a la souris (il restait colle a 0). Test `potards`.
+
 ## Ou est quoi
 
 - `src/moteur/` : sans JUCE d'interface. `Voix` (synthese d'un coup), `Usine` (sons et kits), `Moteur` (pistes, notes, macros du kit, sorties), `Espace.h` (delai, reverb).

@@ -15,7 +15,7 @@ public:
     {
         slider.setRange (a, b, decimales == 0 ? 1.0 : decimales == 1 ? 0.1 : 0.01);
         slider.setNumDecimalPlacesToDisplay (decimales);
-        if (milieu > a)
+        if (milieu > a && milieu < b) // un milieu pose sur un bout donne une courbe infinie : l'arc du potard ne finit jamais
             slider.setSkewFactorFromMidPoint (milieu);
         slider.setDoubleClickReturnValue (true, defaut);
         slider.onValueChange = [this] { c.p.modifier ([this] (Modele& m) { ecrire (m, c.piste, slider.getValue()); }); };

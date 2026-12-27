@@ -2077,6 +2077,60 @@ int variations (const juce::File& dossier, const juce::String& idKit)
     return 0;
 }
 
+/** Une position de potard infinie fait dessiner un arc sans fin : l'hote plante (0.7.0, le Clipper du kick).
+    Verifie avant de peindre, sinon le test lui-meme ne rend jamais la main. */
+void testPotards()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* e = dynamic_cast<PluginEditor*> (ed.get());
+    juce::StringArray fautifs;
+    int vus = 0;
+    const std::function<void (juce::Component&)> visiter = [&] (juce::Component& parent) {
+        for (auto* enfant : parent.getChildren())
+        {
+            if (auto* s = dynamic_cast<juce::Slider*> (enfant))
+            {
+                ++vus;
+                const double a = s->getMinimum(), b = s->getMaximum();
+                bool ok = true;
+                for (int i = 0; i <= 20; ++i)
+                {
+                    const double x = s->valueToProportionOfLength (a + (b - a) * i / 20.0);
+                    ok = ok && std::isfinite (x) && x >= 0.0 && x <= 1.0;
+                    const double v = s->proportionOfLengthToValue (i / 20.0);
+                    ok = ok && std::isfinite (v) && v >= a - 1.0e-6 && v <= b + 1.0e-6;
+                }
+                // la souris doit pouvoir atteindre autre chose que les bouts
+                const double milieu = s->proportionOfLengthToValue (0.5);
+                ok = ok && (b <= a || (milieu > a && milieu < b));
+                if (! ok)
+                    fautifs.addIfNotAlreadyThere (s->getTooltip().isEmpty() ? s->getName() : s->getTooltip());
+            }
+            visiter (*enfant);
+        }
+    };
+    visiter (*e);
+    verifier (vus > 50 && fautifs.isEmpty(), "potards : la course de chacun reste entre 0 et 1 (" + juce::String (vus) + " vus) " + fautifs.joinIntoString (" | "));
+    if (! fautifs.isEmpty())
+    {
+        p.editorBeingDeleted (e);
+        return;
+    }
+    // Chaque kit d'usine, page Son ouverte sur son kick : elle se dessine
+    for (const auto& k : usine::kits())
+    {
+        p.chargerKit (k);
+        e->choisirPiste (0);
+        e->montrer (PluginEditor::son);
+        e->battre();
+        e->createComponentSnapshot (e->getLocalBounds(), true, 0.5f);
+    }
+    p.editorBeingDeleted (e);
+    verifier (true, "potards : la page Son se dessine pour le kick de chaque kit d'usine");
+}
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0); // un plantage ne doit pas avaler les dernieres lignes
@@ -2111,6 +2165,8 @@ int main (int argc, char** argv)
         return carte (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc >= 2 && juce::String (argv[1]) == "fusion")
         return testsFusion (argc > 2 ? argv[2] : "");
+    if (argc >= 2 && juce::String (argv[1]) == "potards")
+        return testPotards(), echecs;
     const bool sansFusion = argc >= 2 && juce::String (argv[1]) == "sons";
     testCases();
     testStyles();
@@ -2135,6 +2191,7 @@ int main (int argc, char** argv)
     testCarte();
     testDe();
     testDossiers();
+    testPotards();
     if (! sansFusion)
         echecs += testsFusion ("");
     std::printf ("%d echec(s)\n", echecs);
