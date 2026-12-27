@@ -847,7 +847,6 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<float>* pDropRespiration = nullptr;
     std::atomic<float>* pDropIntensite = nullptr;
     std::atomic<float>* pDropRotation = nullptr;
-    std::atomic<float>* pArcDrop = nullptr;
     std::atomic<float>* pCanalCommandes = nullptr;
     std::array<std::atomic<float>*, 4> pVar {}, pFill {};
     std::array<std::atomic<float>*, dds::nbPistes> pMuet {};
