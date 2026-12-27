@@ -61,6 +61,23 @@ int main()
     }
     else
         std::printf ("(chaine non testee : DROZ_VST3_ESSAI=<chemin d'un effet .vst3>)\n");
+    // 0.18.1 : un plugin a sorties separees (plus de canaux que la chaine) ecrivait hors du tampon et faisait planter l'hote
+    if (const char* chemin = getenv ("DROZ_VST3_SORTIES"))
+    {
+        juce::String erreur;
+        verifie (p.hote.chargerFichier (0, juce::File (juce::String::fromUTF8 (chemin)), erreur), "FX : un plugin a sorties separees se charge (" + erreur + ")");
+        if (auto* i = p.hote.instance (0))
+        {
+            const auto canaux = [i] { return juce::jmax (i->getTotalNumInputChannels(), i->getTotalNumOutputChannels()); };
+            verifie (canaux() <= Hote::maxCanaux, "FX : il tient dans la chaine (" + juce::String (canaux()) + " canaux)");
+            for (int k = 0; k < 50; ++k) { remplir(); p.processBlock (b, m); }
+            p.releaseResources(); p.prepareToPlay (96000.0, 512);
+            verifie (canaux() <= Hote::maxCanaux, "FX : et toujours apres un changement de frequence");
+            for (int k = 0; k < 50; ++k) { remplir(); p.processBlock (b, m); }
+        }
+    }
+    else
+        std::printf ("(sorties separees non testees : DROZ_VST3_SORTIES=<Droz Drum Machine.vst3>)\n");
     std::printf ("%d verifications, %d echec(s)\n", tests, echecs);
     return echecs ? 1 : 0;
 }
