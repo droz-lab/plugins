@@ -113,6 +113,16 @@ int captures (const juce::File& dossier)
             juce::FileOutputStream s (f);
             juce::PNGImageFormat().writeImageToStream (img, s);
             std::printf ("%s\n", f.getFullPathName().toRawUTF8());
+            if (std::string (t.nom) == "defaut" && o == 0)
+            {
+                // l'explorateur de presets ouvert
+                vue.montrerExplorateur();
+                const auto ie = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+                const auto fe = dossier.getChildFile ("defaut-presets.png");
+                fe.deleteFile();
+                juce::FileOutputStream se (fe);
+                juce::PNGImageFormat().writeImageToStream (ie, se);
+            }
         }
     return 0;
 }

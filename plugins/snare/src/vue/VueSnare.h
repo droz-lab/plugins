@@ -30,6 +30,7 @@ public:
     void choisirLayer (int k);
     void montrerOnglet (int o);   // 0 Son, 1 Volume, 2 Pitch, 3 Filtre, 4 FX
     void montrerPage (int p);     // 0 Layer, 1 Jeu, 2 Bibliotheque
+    void montrerExplorateur() { if (! explorateur.isVisible()) basculerExplorateur(); }
 
     bool shouldDropFilesWhenDraggedExternally (const juce::DragAndDropTarget::SourceDetails& d, juce::StringArray& files,
                                                bool& canMoveFiles) override;
