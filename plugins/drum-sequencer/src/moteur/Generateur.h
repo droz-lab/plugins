@@ -2761,18 +2761,28 @@ struct Evolution
         }
         if (cycle < 0 || cy < cycle)
             depart (base, a0, b0);
-        while (cycle < cy)
+        avancer (r, evo, cy, maxCycles);
+        outA = &a;
+        outB = &b;
+    }
+    /** Au plus nbMax cycles de plus vers cy, apres depart(). Vrai : arrive. La partie B n'entre pas dans l'evolution : elle
+        n'est ecrite que pour les derniers cycles, les seuls qu'on joue. */
+    bool avancer (const Reglages& r, double evo, int cy, int nbMax) noexcept
+    {
+        for (int k = 0; cycle < cy && k < nbMax; ++k)
         {
             aPrec = a;
             bPrec = b;
             edPrec = ed;
             cyclePrec = cycle;
             evoluer (r, evo, ed, cycle + 1, a);
-            generer (r, a, b, &ed);
+            if (cycle + 1 >= cy - 2)
+                generer (r, a, b, &ed);
+            else
+                genererPartie (r, false, &ed, a);
             ++cycle;
         }
-        outA = &a;
-        outB = &b;
+        return cycle >= cy;
     }
 };
 } // namespace dds

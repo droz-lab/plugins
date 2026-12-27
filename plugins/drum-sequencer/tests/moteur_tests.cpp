@@ -594,6 +594,36 @@ int main()
                 faux += ecart ("empreintesEvolution", k, fnv (t), empreintesEvolution[k]);
             }
         verifier (faux == 0, "evolution cycle apres cycle identique au prototype", std::to_string (12 - faux) + " reglages sur 12");
+        // 0.40.2 : refaite par tranches (un reglage bouge tard dans le morceau) = la meme que d'un coup ou cycle par cycle
+        dds::Reglages r;
+        r.graine = 77;
+        r.forme = 1;
+        auto ed = std::make_unique<dds::Editions>();
+        auto a0 = std::make_unique<dds::Motif>(), b0 = std::make_unique<dds::Motif>();
+        dds::generer (r, *a0, *b0, ed.get());
+        auto pas = std::make_unique<dds::Evolution>(), coup = std::make_unique<dds::Evolution>(), tranches = std::make_unique<dds::Evolution>();
+        const auto texte = [&] (const dds::Motif& m)
+        {
+            std::string t;
+            for (const auto& p : m.pistes)
+                for (int s = 0; s < r.pas; ++s)
+                    t += std::to_string (p.pas[s].on) + "/" + std::to_string (p.pas[s].vel) + "/" + std::to_string (p.pas[s].prob) + "/" + std::to_string (p.pas[s].roll) + " ";
+            return t;
+        };
+        const dds::Motif *A = nullptr, *B = nullptr, *C = nullptr, *D = nullptr;
+        for (int cy = 1; cy <= 61; ++cy)
+            pas->aller (r, 0.7, *ed, *a0, *b0, cy, A, B);
+        coup->aller (r, 0.7, *ed, *a0, *b0, 61, C, D);
+        int tours = 1;
+        tranches->depart (*ed, *a0, *b0);
+        while (! tranches->avancer (r, 0.7, 61, 8))
+            ++tours;
+        verifier (texte (*A) == texte (*C) && texte (*B) == texte (*D) && texte (tranches->a) == texte (*A) && texte (tranches->b) == texte (*B) && tours == 8,
+                  "evolution refaite par tranches = la meme", std::to_string (tours) + " tours");
+        const dds::Motif *E1, *F1, *E2, *F2; // et le cycle d'avant reste juste
+        pas->aller (r, 0.7, *ed, *a0, *b0, 60, E1, F1);
+        coup->aller (r, 0.7, *ed, *a0, *b0, 60, E2, F2);
+        verifier (texte (*E1) == texte (*E2) && texte (*F1) == texte (*F2), "evolution : le cycle precedent aussi", "");
     }
 
     // 5f. Style par groupe (0.10, G1) : kick+snare, hats, percus d'un autre style ; percus nommees par leur style.

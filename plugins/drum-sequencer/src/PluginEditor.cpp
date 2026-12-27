@@ -192,7 +192,7 @@ void Grille::calculer()
         const dds::Motif a2 = *A, b2 = *B;
         a = a2;
         b = b2;
-        evolution->cycle = -1; // la base a change : on repartira de zero
+        evolution->cycle = evolution->cyclePrec = -1; // la base a change : on repartira de zero
     }
     evoVue = evo;
     cacheArc.vider();
