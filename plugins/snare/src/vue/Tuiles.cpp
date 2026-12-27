@@ -17,12 +17,28 @@ TuileLayer::TuileLayer (Contexte& c, int index) : ctx (c), k (index)
     addAndMakeVisible (solo.bouton);
     addAndMakeVisible (verrou);
     addAndMakeVisible (de);
-    addAndMakeVisible (onde);
-    onde.onClick = [this] {
-        ctx.traceCachee[k] = ! ctx.traceCachee[k];
-        if (ctx.majOndes)
-            ctx.majOndes();
-    };
+    if (k < nbSamples)
+    {
+        // pan en tout petit potard, a cote du volume (SYNTH : mono, pas de pan)
+        pan.setTooltip (fr ("Pan de ") + nomLayer (k) + fr (" : gauche, droite. Double-clic : au centre."));
+        panAtt = std::make_unique<SliderAtt> (s, pre + "pan", pan);
+        pan.setDoubleClickReturnValue (true, 0.0);
+        addAndMakeVisible (pan);
+        for (auto* b : { &prec, &suiv })
+            addAndMakeVisible (*b);
+        prec.onClick = [this] {
+            ctx.choisir (k);
+            ctx.m.sampleVoisin (k, -1);
+            if (geste)
+                geste();
+        };
+        suiv.onClick = [this] {
+            ctx.choisir (k);
+            ctx.m.sampleVoisin (k, 1);
+            if (geste)
+                geste();
+        };
+    }
     verrou.onClick = [this] {
         ctx.m.modifier ([this] (EtatUi& x) { x.verrouLayer[k] = ! x.verrouLayer[k]; }, true);
     };
@@ -33,9 +49,10 @@ TuileLayer::TuileLayer (Contexte& c, int index) : ctx (c), k (index)
             geste();
     };
     setTooltip (k < nbSamples
-                    ? fr ("Clic : choisir ce layer. Déposer un fichier : le charger. Glisser sur une autre tuile : "
+                    ? fr ("Clic : choisir ce layer. Rond de couleur : allumer / éteindre. Clic sur le nom du son : "
+                          "en choisir un autre (flèches : le voisin). Déposer un fichier : le charger. Glisser sur une autre tuile : "
                           "échanger ; avec Ctrl : dupliquer. Suppr : vider. Touches 1 à 7 : choisir.")
-                    : fr ("SYNTH : le sinus et ses harmoniques. Clic : le choisir. Touche 7."));
+                    : fr ("SYNTH : le sinus et ses harmoniques. Clic : le choisir. Rond de couleur : allumer / éteindre. Touche 7."));
     if (k < nbSamples)
         setTooltip (getTooltip() + fr ("\nUn * après le rôle : Parts est éteint, le layer joue en entier (son rôle est gardé)."));
     majEtat();
@@ -44,8 +61,6 @@ TuileLayer::TuileLayer (Contexte& c, int index) : ctx (c), k (index)
 void TuileLayer::majEtat()
 {
     verrou.setToggleState (ctx.m.etat().verrouLayer[k], juce::dontSendNotification);
-    onde.setToggleState (ctx.traceVisible (k), juce::dontSendNotification);
-    onde.setEnabled (! ctx.ondesCachees);
     repaint();
 }
 
@@ -56,13 +71,95 @@ void TuileLayer::resized()
     auto tete = r.removeFromTop (18);
     de.setBounds (tete.removeFromRight (18));
     verrou.setBounds (tete.removeFromRight (18));
-    onde.setBounds (tete.removeFromRight (20));
+    if (k < nbSamples)
+    {
+        // fleches du son voisin, dans l'en-tete : la ligne du nom garde toute sa largeur
+        tete.removeFromRight (4);
+        suiv.setBounds (tete.removeFromRight (16));
+        prec.setBounds (tete.removeFromRight (16));
+    }
+    pastille = juce::Rectangle<int> (r.getX() - 4, r.getY() - 18, 16, 18);
+    r.removeFromTop (2);
+    zoneNom = r.removeFromTop (16);
+    zoneNom = zoneNom.withTrimmedRight (58); // le role garde sa place a droite
     auto bas = r.removeFromBottom (20);
     solo.bouton.setBounds (bas.removeFromRight (26));
     bas.removeFromRight (3);
     mute.bouton.setBounds (bas.removeFromRight (26));
-    bas.removeFromRight (6);
+    bas.removeFromRight (2);
+    if (k < nbSamples)
+        pan.setBounds (bas.removeFromRight (30).withSizeKeepingCentre (32, 32));
+    bas.removeFromRight (2);
     volume.setBounds (bas);
+}
+
+void TuileLayer::survoler (bool oui)
+{
+    const int v = oui ? k : (ctx.survol == k ? -1 : ctx.survol);
+    if (v != ctx.survol)
+    {
+        ctx.survol = v;
+        if (ctx.majOndes)
+            ctx.majOndes();
+    }
+}
+
+void TuileLayer::mouseEnter (const juce::MouseEvent&) { survoler (true); }
+void TuileLayer::mouseExit (const juce::MouseEvent&) { survoler (isMouseOver (true)); }
+void TuileLayer::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (pastille.contains (e.getPosition()) || (k < nbSamples && zoneNom.contains (e.getPosition()))
+                        ? juce::MouseCursor::PointingHandCursor
+                        : juce::MouseCursor::NormalCursor);
+}
+
+void TuileLayer::menuSons()
+{
+    // la Bibliotheque, rangee par source puis par dossier ; un clic charge le son dans ce layer
+    const auto& liste = ctx.m.bibliotheque.entrees();
+    const auto& actuelle = ctx.m.etat().l[k].source;
+    juce::PopupMenu menu;
+    juce::StringArray racines;
+    for (const auto& e : liste)
+        racines.addIfNotAlreadyThere (e.racine);
+    for (const auto& rac : racines)
+    {
+        juce::PopupMenu sousRacine;
+        juce::StringArray dossiers;
+        for (const auto& e : liste)
+            if (e.racine == rac)
+                dossiers.addIfNotAlreadyThere (e.chemin.upToLastOccurrenceOf ("/", false, false));
+        for (const auto& d : dossiers)
+        {
+            juce::PopupMenu sousDossier;
+            bool contient = false;
+            for (int i = 0; i < liste.size(); ++i)
+            {
+                const auto& e = liste.getReference (i);
+                if (e.racine == rac && e.chemin.upToLastOccurrenceOf ("/", false, false) == d)
+                {
+                    sousDossier.addItem (i + 1, e.nom, true, e.cle == actuelle);
+                    contient = contient || e.cle == actuelle;
+                }
+            }
+            if (d.isEmpty())
+                sousRacine.addSubMenu (fr ("(racine)"), sousDossier, true, nullptr, contient);
+            else
+                sousRacine.addSubMenu (d, sousDossier, true, nullptr, contient);
+        }
+        menu.addSubMenu (rac, sousRacine);
+    }
+    if (liste.isEmpty())
+        menu.addItem (-1, fr ("Bibliothèque vide"), false);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [this] (int r) {
+        const auto& l = ctx.m.bibliotheque.entrees();
+        if (r <= 0 || r > l.size())
+            return;
+        ctx.choisir (k);
+        ctx.m.chargerEntree (k, l.getReference (r - 1));
+        if (geste)
+            geste();
+    });
 }
 
 void TuileLayer::paint (juce::Graphics& g)
@@ -76,11 +173,21 @@ void TuileLayer::paint (juce::Graphics& g)
 
     auto r = getLocalBounds().reduced (8, 6);
     auto tete = r.removeFromTop (18);
-    // pastille de couleur du layer (meme couleur que son trait dans le visuel)
-    g.setColour (couleurLayer (k));
-    g.fillEllipse (tete.removeFromLeft (8).withSizeKeepingCentre (8, 8).toFloat());
-    tete.removeFromLeft (6);
+    // pastille de couleur du layer (meme couleur que son trait dans le visuel) : c'est aussi son On / Off.
+    // Eteint : rond gris, vide.
     const bool on = ctx.m.param (prefixe (k) + "on") > 0.5f;
+    const auto rond = tete.removeFromLeft (10).withSizeKeepingCentre (10, 10).toFloat();
+    if (on)
+    {
+        g.setColour (couleurLayer (k));
+        g.fillEllipse (rond);
+    }
+    else
+    {
+        g.setColour (colours::dim);
+        g.drawEllipse (rond.reduced (0.75f), 1.5f);
+    }
+    tete.removeFromLeft (6);
     g.setColour (on ? colours::text : colours::dim);
     g.setFont (caps (10.0f));
     g.drawText (nomLayer (k), tete, juce::Justification::centredLeft);
@@ -134,10 +241,26 @@ void TuileLayer::paintOverChildren (juce::Graphics& g)
     }
 }
 
-void TuileLayer::mouseDown (const juce::MouseEvent&)
+void TuileLayer::mouseDown (const juce::MouseEvent& ev)
 {
     glisse = false;
+    if (pastille.contains (ev.getPosition()))
+    {
+        // On / Off du layer
+        const auto id = prefixe (k) + "on";
+        ctx.m.toucher();
+        ctx.m.setParam (id, ctx.m.param (id) > 0.5f ? 0.0f : 1.0f);
+        ctx.m.valider();
+        repaint();
+        if (ctx.majOndes)
+            ctx.majOndes();
+        if (geste)
+            geste();
+        return;
+    }
     ctx.choisir (k);
+    if (k < nbSamples && zoneNom.contains (ev.getPosition()) && ! ev.mods.isPopupMenu())
+        menuSons();
 }
 
 void TuileLayer::mouseDrag (const juce::MouseEvent& e)

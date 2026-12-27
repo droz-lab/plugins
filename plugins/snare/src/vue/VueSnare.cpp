@@ -18,10 +18,18 @@ VueSnare::VueSnare (ModeleSnare& modele)
     ctx.choisir = [this] (int k) { choisirLayer (k); };
     ctx.deposer = [this] (const juce::String& q, int l, Role r, bool p) { deposer (q, l, r, p); };
     ctx.majOndes = [this] {
-        ondes.setToggleState (! ctx.ondesCachees, juce::dontSendNotification);
+        ondes.setToggleState (! ctx.sommeCachee, juce::dontSendNotification);
+        for (int k = 0; k < nbLayers; ++k)
+            if (traces[k] != nullptr)
+            {
+                traces[k]->setToggleState (! ctx.traceCachee[k], juce::dontSendNotification);
+                // layer coupe ou eteint : sa trace n'est pas montree, son bouton s'estompe
+                const bool joue = m.param (prefixe (k) + "on") > 0.5f && m.param (prefixe (k) + "mute") < 0.5f;
+                traces[k]->setAlpha (joue ? 1.0f : 0.4f);
+            }
         for (auto& t : tuiles)
             if (t != nullptr)
-                t->majEtat();
+                t->repaint();
         visuel.repaint();
     };
 
@@ -134,9 +142,22 @@ VueSnare::VueSnare (ModeleSnare& modele)
     };
     ondes.setToggleState (true, juce::dontSendNotification);
     ondes.onClick = [this] {
-        ctx.ondesCachees = ! ctx.ondesCachees;
+        ctx.sommeCachee = ! ctx.sommeCachee;
         ctx.majOndes();
     };
+    for (int k = 0; k < nbLayers; ++k)
+    {
+        traces[k] = std::make_unique<Icone> (Icone::Forme::onde, fr ("Forme d'onde de ") + nomLayer (k)
+                                                                     + fr (" : la montrer ou la cacher dans le visuel. "
+                                                                           "Un layer coupé (M) ou éteint n'est jamais montré."));
+        traces[k]->couleur = couleurLayer (k);
+        traces[k]->setToggleState (true, juce::dontSendNotification);
+        traces[k]->onClick = [this, k] {
+            ctx.traceCachee[k] = ! ctx.traceCachee[k];
+            ctx.majOndes();
+        };
+        addChildComponent (*traces[k]);
+    }
     temps.setClickingTogglesState (true);
     temps.setTooltip (fr ("Axe du temps : linéaire (Lin) ou logarithmique (Log, l'attaque prend plus de place)."));
     temps.onClick = [this] {
@@ -294,6 +315,8 @@ void VueSnare::majOutils()
     suit.setVisible (synthPitch);
     temps.setVisible (! modeFx);
     ondes.setVisible (! modeFx);
+    for (auto& t : traces)
+        t->setVisible (! modeFx);
     resized();
 }
 
@@ -307,6 +330,8 @@ void VueSnare::changeListenerCallback (juce::ChangeBroadcaster*)
 void VueSnare::majEtat()
 {
     const auto& e = m.etat();
+    if (ctx.majOndes)
+        ctx.majOndes(); // un layer coupe ou eteint : sa trace disparait
     annuler.setEnabled (m.peutAnnuler());
     retablir.setEnabled (m.peutRetablir());
     ab.setButtonText (m.abActif() == 0 ? "A / b" : "a / B");
@@ -662,6 +687,9 @@ void VueSnare::resized()
             temps.setBounds (b.removeFromRight (44));
             b.removeFromRight (4);
             ondes.setBounds (b.removeFromRight (28));
+            b.removeFromRight (6);
+            for (int k = nbLayers; --k >= 0;)
+                traces[k]->setBounds (b.removeFromRight (22));
             b.removeFromRight (8);
         }
         // outils a droite ; s'il manque de la place, Log puis Lier puis Aimant se cachent

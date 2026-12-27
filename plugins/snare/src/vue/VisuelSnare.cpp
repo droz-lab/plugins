@@ -192,21 +192,9 @@ void VisuelSnare::dessinerSon (juce::Graphics& g, juce::Rectangle<float> a, cons
     g.setColour (colours::line);
     g.fillRect (a.getX(), a.getCentreY(), a.getWidth(), 1.0f);
 
-    if (r != nullptr && ! r->mix.empty() && ! ctx.ondesCachees)
+    if (r != nullptr && ! r->mix.empty())
     {
-        // resultat : matiere blanche, discrete
-        g.setColour (colours::text.withAlpha (0.22f));
-        g.fillPath (formeOnde (r->mix, r->sr, vue, a));
-        // chaque layer, dans sa couleur ; le layer choisi par-dessus
-        for (int pass = 0; pass < 2; ++pass)
-            for (int k = 0; k < nbLayers; ++k)
-            {
-                const bool sel = k == ctx.layer;
-                if (sel != (pass == 1) || r->traces[k].empty() || ! ctx.traceVisible (k))
-                    continue;
-                g.setColour (couleurLayer (k).withAlpha (sel ? 1.0f : 0.45f));
-                g.strokePath (formeOnde (r->traces[k], r->sr, vue, a), juce::PathStrokeType (sel ? 1.4f : 1.0f));
-            }
+        dessinerTraces (g, a, *r, false);
         if (r->crete > 0.966f)
         {
             g.setColour (colours::dim);
@@ -237,6 +225,35 @@ void VisuelSnare::dessinerSon (juce::Graphics& g, juce::Rectangle<float> a, cons
                 t << fr ("  · aligné ") << juce::String (u.alignMs, 2) << " ms" << (u.alignInverse ? fr (" Ø") : juce::String());
             g.drawText (t, zoneLecture(), juce::Justification::centredRight, true);
         }
+}
+
+void VisuelSnare::dessinerTraces (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu& r, bool attenue)
+{
+    const float f = attenue ? 0.55f : 1.0f;
+    // la somme : matiere blanche, discrete, avec son detail
+    if (! ctx.sommeCachee)
+    {
+        g.setColour (colours::text.withAlpha (0.16f * f));
+        g.fillPath (formeOnde (r.mix, r.sr, vue, a));
+    }
+    // les autres layers : contour seul ; le layer survole (tuile) ressort ; le layer choisi en dernier, rempli
+    auto trace = [&] (int k, bool sel) {
+        if (r.traces[k].empty() || ! ctx.traceVisible (k))
+            return;
+        const auto c = contourOnde (r.traces[k], r.sr, vue, a);
+        const bool vu = ctx.survol == k;
+        if (sel || vu)
+        {
+            g.setColour (couleurLayer (k).withAlpha ((sel ? 0.22f : 0.14f) * f));
+            g.fillPath (c);
+        }
+        g.setColour (couleurLayer (k).withAlpha ((sel || vu ? 1.0f : 0.6f) * f));
+        g.strokePath (c, juce::PathStrokeType (sel ? 1.8f : (vu ? 1.6f : 1.0f), juce::PathStrokeType::curved));
+    };
+    for (int k = 0; k < nbLayers; ++k)
+        if (k != ctx.layer)
+            trace (k, false);
+    trace (ctx.layer, true);
 }
 
 void VisuelSnare::dessinerParts (juce::Graphics& g, juce::Rectangle<float> a)
@@ -462,12 +479,9 @@ void VisuelSnare::modifierEnv (const std::function<void (Enveloppe&)>& f)
 
 void VisuelSnare::dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu* r)
 {
-    // forme d'onde du layer en fond
-    if (r != nullptr && ! r->traces[ctx.layer].empty() && ctx.traceVisible (ctx.layer))
-    {
-        g.setColour (colours::line.withAlpha (0.9f));
-        g.fillPath (formeOnde (r->traces[ctx.layer], r->sr, vue, a));
-    }
+    // les memes formes d'onde que dans Son, attenuees : la courbe passe devant
+    if (r != nullptr && ! r->mix.empty())
+        dessinerTraces (g, a, *r, true);
 
     // reperes de valeur
     const auto x = axe();

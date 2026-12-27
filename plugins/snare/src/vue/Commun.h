@@ -23,9 +23,14 @@ struct Contexte
     std::function<void (const juce::String& quoi, int layer, Role role, bool parRole)> deposer;
     // traces de forme d'onde montrees dans le visuel (affichage seulement, rien ne change dans le son)
     bool traceCachee[nbLayers] {};
-    bool ondesCachees = false;                   // interrupteur maitre : plus aucune forme d'onde
-    std::function<void()> majOndes;              // a appeler apres un changement : redessine visuel et tuiles
-    bool traceVisible (int k) const { return ! ondesCachees && ! traceCachee[k]; }
+    bool sommeCachee = false;                    // la somme de tous les layers (forme d'onde "master")
+    int survol = -1;                             // tuile survolee : son layer ressort dans le visuel
+    std::function<void()> majOndes;              // a appeler apres un changement : redessine visuel et boutons
+    /** Trace d'un layer : montree si son bouton est allume, et si le layer joue (ni coupe, ni eteint). */
+    bool traceVisible (int k) const
+    {
+        return ! traceCachee[k] && m.param (prefixe (k) + "on") > 0.5f && m.param (prefixe (k) + "mute") < 0.5f;
+    }
 };
 
 inline juce::String nomLayer (int k) { return k == idxSynth ? juce::String ("SYNTH") : "S" + juce::String (k + 1); }
@@ -146,19 +151,23 @@ public:
         setClickingTogglesState (false);
     }
 
+    juce::Colour couleur; // forme d'onde : couleur quand elle est allumee (celle du layer) ; transparente = texte
+
     void paintButton (juce::Graphics& g, bool survol, bool enfonce) override
     {
-        dessiner (g, forme, getLocalBounds().toFloat(), getToggleState(), survol || enfonce, isEnabled());
+        dessiner (g, forme, getLocalBounds().toFloat(), getToggleState(), survol || enfonce, isEnabled(), couleur);
     }
 
-    static void dessiner (juce::Graphics& g, Forme forme, juce::Rectangle<float> zone, bool on, bool survol, bool actif = true)
+    static void dessiner (juce::Graphics& g, Forme forme, juce::Rectangle<float> zone, bool on, bool survol, bool actif = true,
+                          juce::Colour couleurOn = {})
     {
         using namespace droz::ui;
         const auto z = zone.reduced (1.0f);
         const float a = actif ? 1.0f : 0.35f;
         auto teinte = (on ? colours::accent : (survol ? colours::text : colours::dim)).withMultipliedAlpha (a);
         if (forme == Forme::onde) // forme d'onde : allumee = trace montree (texte), eteinte = grisee et barree
-            teinte = (on ? (survol ? colours::accent : colours::text) : (survol ? colours::text : colours::dim.withMultipliedAlpha (0.6f)))
+            teinte = (on ? (! couleurOn.isTransparent() ? couleurOn : (survol ? colours::accent : colours::text))
+                         : (survol ? colours::text : colours::dim.withMultipliedAlpha (0.6f)))
                          .withMultipliedAlpha (a);
         g.setColour (teinte);
         const float s = std::min (z.getWidth(), z.getHeight());
@@ -264,6 +273,41 @@ inline juce::Path formeOnde (const std::vector<float>& s, double sr, const VueTe
         p.lineTo (a.getX() + (float) i, hauts[(size_t) i]);
     for (int i = largeur - 1; i >= 0; --i)
         p.lineTo (a.getX() + (float) i, bas[(size_t) i]);
+    p.closeSubPath();
+    return p;
+}
+/** Contour d'une forme d'onde : le niveau crete, lisse sur quelques pixels, en haut et en bas (miroir).
+    Plus lisible que le detail onde par onde quand plusieurs layers se superposent. */
+inline juce::Path contourOnde (const std::vector<float>& s, double sr, const VueTemps& v, juce::Rectangle<float> a, float gain = 1.0f)
+{
+    juce::Path p;
+    if (s.empty())
+        return p;
+    const int largeur = std::max (2, (int) a.getWidth() / 2); // un point tous les 2 pixels
+    std::vector<float> c ((size_t) largeur, 0.0f);
+    for (int i = 0; i < largeur; ++i)
+    {
+        const double ta = v.t (a.getX() + (float) (2 * i), a);
+        const double tb = v.t (a.getX() + (float) (2 * i + 2), a);
+        const int ia = std::max (0, (int) (ta * 0.001 * sr)), ib = std::min ((int) s.size(), std::max (ia + 1, (int) (tb * 0.001 * sr)));
+        float m = 0.0f;
+        for (int j = ia; j < ib; ++j)
+            m = std::max (m, std::abs (s[(size_t) j]));
+        c[(size_t) i] = m;
+    }
+    // lissage : crete tenue sur 3 points, puis moyenne sur 3 points
+    std::vector<float> t (c.size());
+    for (size_t i = 0; i < c.size(); ++i)
+        t[i] = std::max ({ c[i], i > 0 ? c[i - 1] : 0.0f, i + 1 < c.size() ? c[i + 1] : 0.0f });
+    for (size_t i = 0; i < c.size(); ++i)
+        c[i] = (t[i] * 2.0f + (i > 0 ? t[i - 1] : t[i]) + (i + 1 < t.size() ? t[i + 1] : t[i])) * 0.25f;
+    const float cy = a.getCentreY(), h = a.getHeight() * 0.5f;
+    auto y = [&] (size_t i, float sens) { return cy - sens * std::min (1.0f, c[i] * gain) * h; };
+    p.startNewSubPath (a.getX(), y (0, 1.0f));
+    for (size_t i = 1; i < c.size(); ++i)
+        p.lineTo (a.getX() + 2.0f * (float) i, y (i, 1.0f));
+    for (size_t i = c.size(); i-- > 0;)
+        p.lineTo (a.getX() + 2.0f * (float) i, y (i, -1.0f));
     p.closeSubPath();
     return p;
 }

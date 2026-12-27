@@ -78,6 +78,9 @@ private:
     Role zoneEn (float tMs) const;
     /** En mode Parts, un layer qui a un role joue dans sa partie : on regle les fondus croises, pas ses fondus. */
     bool fondusPropres (int k) const;
+    /** Somme (gris, detail) puis chaque layer en contour de sa couleur ; le layer choisi rempli, par-dessus.
+        attenue : onglets d'enveloppe, les traces restent en fond derriere la courbe. */
+    void dessinerTraces (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu& r, bool attenue);
 
     // onglets d'enveloppe
     void dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a, const ResultatApercu* r);

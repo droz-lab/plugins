@@ -18,6 +18,9 @@ public:
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
 
     bool isInterestedInFileDrag (const juce::StringArray&) override { return k < nbSamples; }
     void fileDragEnter (const juce::StringArray&, int, int) override { setSurvol (true); }
@@ -38,11 +41,16 @@ private:
     }
     Contexte& ctx;
     const int k;
+    void menuSons();
+    void survoler (bool oui);
     juce::Slider volume { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
-    std::unique_ptr<SliderAtt> volAtt;
+    juce::Slider pan { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
+    std::unique_ptr<SliderAtt> volAtt, panAtt;
+    juce::Rectangle<int> pastille, zoneNom;   // rond de couleur (on / off), nom du son (menu des sons)
+    Icone prec { Icone::Forme::precedent, fr ("Son précédent du même dossier") },
+        suiv { Icone::Forme::suivant, fr ("Son suivant du même dossier") };
     Inter mute { "M", fr ("Coupe ce layer.") }, solo { "S", fr ("N'écoute que les layers en solo.") };
     Icone verrou { Icone::Forme::cadenas, fr ("Verrou : les dés ne touchent pas à ce layer.") },
-        onde { Icone::Forme::onde, fr ("Montre ou cache la forme d'onde de ce layer dans le visuel (le son ne change pas).") },
         de { Icone::Forme::de, fr ("Tire ce layer au hasard (un sample de la Bibliothèque).") };
     bool survolDepot = false, glisse = false;
 };

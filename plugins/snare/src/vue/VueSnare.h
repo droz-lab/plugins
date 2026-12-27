@@ -85,7 +85,9 @@ private:
     PanneauDetails details;
 
     // pages et tuiles
-    Icone ondes { Icone::Forme::onde, fr ("Montre ou cache toutes les formes d'onde du visuel (le son ne change pas).") };
+    Icone ondes { Icone::Forme::onde, fr ("Somme : montre ou cache la forme d'onde du total (tous les layers ensemble). "
+                                          "Le son ne change pas.") };
+    std::unique_ptr<Icone> traces[nbLayers]; // une forme d'onde par layer, dans sa couleur : montrer / cacher sa trace
     juce::TextButton pages[3];
     PageLayer pageLayer;
     PageFx pageFx;
