@@ -112,7 +112,7 @@ private:
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
     void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int index) override;
 
-    void preparerInstance (juce::AudioPluginInstance&, int& canaux);
+    bool preparerInstance (juce::AudioPluginInstance&, int& canaux); // faux : plus de canaux que la chaine n'en porte
     void apresChangement();
     static bool estCourbes (const juce::PluginDescription&);
 

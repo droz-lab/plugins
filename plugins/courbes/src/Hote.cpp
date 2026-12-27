@@ -135,13 +135,22 @@ juce::Array<juce::File> Hote::paquetsDisponibles()
     return paquets;
 }
 
-void Hote::preparerInstance (juce::AudioPluginInstance& p, int& canaux)
+bool Hote::preparerInstance (juce::AudioPluginInstance& p, int& canaux)
 {
+    const auto total = [&p] { return juce::jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()); };
+    p.releaseResources(); // les sorties ne se changent que plugin arrete
     p.enableAllBuses();
+    // Un plugin a sorties separees (Droz Drum Machine : 18 canaux) ecrirait au-dela du tampon de travail et ferait planter
+    // l'hote. On ne garde alors que sa sortie principale, la seule que la chaine ecoute.
+    if (total() > maxCanaux)
+        p.disableNonMainBuses();
+    if (total() > maxCanaux)
+        return false;
     p.setPlayHead (&tete);
     p.setRateAndBufferSizeDetails (sr, tailleTranche);
     p.prepareToPlay (sr, tailleTranche);
     canaux = juce::jlimit (1, maxCanaux, juce::jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels(), 2));
+    return true;
 }
 
 bool Hote::chargerFichier (int e, const juce::File& paquet, juce::String& erreur)
@@ -260,22 +269,32 @@ bool Hote::chargerDescription (int e, const juce::PluginDescription& d, const ju
 
     auto instance = formats.createPluginInstance (d, sr, tailleTranche, erreur);
     auto& em = emplacements[static_cast<size_t> (e)];
-    if (instance == nullptr)
+    const auto garderPlace = [&]
     {
-        // Introuvable (desinstalle, autre machine) : on garde sa place, son nom et son etat dans le projet.
         retirer (e);
         em.description = d;
         em.decrit = true;
         if (etat != nullptr)
             em.etatGarde = *etat;
         ++versionChaine;
+    };
+    if (instance == nullptr)
+    {
+        // Introuvable (desinstalle, autre machine) : on garde sa place, son nom et son etat dans le projet.
+        garderPlace();
         return false;
     }
 
     if (etat != nullptr && etat->getSize() > 0)
         instance->setStateInformation (etat->getData(), static_cast<int> (etat->getSize()));
     int canaux = 2;
-    preparerInstance (*instance, canaux);
+    if (! preparerInstance (*instance, canaux))
+    {
+        erreur = d.name + juce::String::fromUTF8 (" a trop de canaux pour la chaîne (") + juce::String (maxCanaux) + " au plus).";
+        if (etat != nullptr) // projet rouvert : sa place et son etat restent dans le projet
+            garderPlace();
+        return false;
+    }
     instance->addListener (this);
 
     std::unique_ptr<juce::AudioPluginInstance> ancienne;
@@ -472,7 +491,7 @@ void Hote::preparer (double sampleRate, int tailleBloc)
     prepare = true;
     for (auto& em : emplacements)
         if (em.instance != nullptr)
-            preparerInstance (*em.instance, em.canaux);
+            juce::ignoreUnused (preparerInstance (*em.instance, em.canaux)); // meme disposition qu'au chargement
 }
 
 void Hote::liberer()
