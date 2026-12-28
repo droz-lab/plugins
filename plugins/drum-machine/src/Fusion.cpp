@@ -315,14 +315,14 @@ void PluginProcessor::montrerMacro (int place, int macro)
     });
 }
 
-void PluginProcessor::couperFamilles (uint32_t familles)
+void PluginProcessor::couperGroupes (uint32_t groupes)
 {
     std::vector<juce::RangedAudioParameter*> vus;
     bool toutes = true;
     {
         const auto m = modele();
         for (int i = 0; i < nbPistes; ++i)
-            if (const auto& p = m.r.pistes[(size_t) i]; p.active != 0 && (familles >> live::famille (p.machine) & 1u) != 0)
+            if (const auto& p = m.r.pistes[(size_t) i]; p.active != 0 && p.groupe < 32 && (groupes >> p.groupe & 1u) != 0)
             {
                 vus.push_back (parametre (i, "coupe"));
                 toutes = toutes && vus.back()->getValue() > 0.5f;

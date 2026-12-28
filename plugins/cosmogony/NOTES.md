@@ -235,3 +235,12 @@
 - Reste retire : la fin d'arc en drop, jamais executee. Le parametre `arc_drop` reste, sans effet.
 - Looper : doigt leve puis repose pendant l'enregistrement, geste plus long que la boucle : une autre prise partait a la fin de la
   boucle, coupait la bonne et gardait la main immobile. Trouve par `touchosc/essais/essai.sh`, teste dans `plugin_tests`.
+
+## 2026-12-28 : tablette, un petit fichier par VST (demande de Zomban)
+- `generer.py --pages machine` : seulement cette page. Fait : `Droz Drum Machine.tosc`, la page Live seule (Zomban : les autres
+  pages de la Drum Machine ne servent pas sur la tablette). Les autres VST attendent son accord, et
+  « Droz Live.tosc » n'a pas ete refait (il date de la Drum Machine 0.7).
+- Bandeau : le looper seul, sur une ligne (Zomban). Drop, partie, energie, varier et freeze de Cosmogony n'y sont plus : a remettre
+  sur la page de Cosmogony quand elle sera refaite.
+- Pour assembler : chaque page porte ses places dans son tag (`vue`), les noms des controles sont uniques d'un fichier a l'autre
+  (page + rang) et le script de la racine est le meme partout. Une page copiee doit garder ces trois choses.

@@ -206,8 +206,8 @@ public:
     void changerMontre (const std::function<void (ddm::live::Montre&)>& f);
     /** Toutes les macros de la page Live au neutre. */
     void neutreLive();
-    /** « Sans kick », « Sans hats » : familles = un bit par ddm::live::Famille. Toutes coupees : on les rend. */
-    void couperFamilles (uint32_t familles);
+    /** Sans kick, snares, hats ou percussions : un bit par groupe de la piste, comme les tuiles de la page Live. Toutes coupees : on les rend. */
+    void couperGroupes (uint32_t groupes);
     /** Met une macro a une place de la page Live ; deja montree ailleurs, les deux places s'echangent. */
     void montrerMacro (int place, int macro);
     /** « Avant » de la page Live : le dernier Varier, pattern et sons selon sa portee. Rend faux s'il n'y a rien avant. */

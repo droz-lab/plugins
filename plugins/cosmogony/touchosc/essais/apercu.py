@@ -1,4 +1,4 @@
-"""Dessine une page du plan, avec l'etat releve par tablette.lua : apercu.py plan.json etat.tsv page sortie.png"""
+"""Dessine une page du plan, avec l'etat releve par tablette.lua : apercu.py plan.json etat.tsv <page : machine, kit...> sortie.png"""
 import json, sys
 from PIL import Image, ImageDraw, ImageFont
 E = 2
@@ -6,7 +6,7 @@ doc = json.load(open(sys.argv[1])); etat = {}
 for l in open(sys.argv[2], encoding='utf8').read().split('\n'):
     c = l.split('\t')
     if len(c) == 7: etat[c[0]] = c[1:]
-num = int(sys.argv[3]); W, H = doc['frame'][2:]
+W, H = doc['frame'][2:]
 im = Image.new('RGB', (W * E, H * E), '#' + doc['couleur']); d = ImageDraw.Draw(im)
 import os
 P = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
@@ -42,11 +42,11 @@ def dessine(n, ox, oy):
             im.paste(Image.new('RGB', c.size, '#' + (s[1] or 'FFFFFF')), (int(r[0]), int(r[1])), c)
     if t != 'PAGER':
         for q in n['enfants']: dessine(q, x, y)
-pager = doc['enfants'][0]; pages = pager['enfants']; tw = W / len(pages)
+pager = doc['enfants'][0]; pages = pager['enfants']; num = 1 + [p['nom'] for p in pages].index('page_' + sys.argv[3]); tw = W / len(pages)
 for k, p in enumerate(pages):
     on = k == num - 1
     d.rectangle([k * tw * E, 0, (k + 1) * tw * E - 2, 44 * E - 2], fill='#' + (p['extra']['tabColorOn'] if on else p['extra']['tabColorOff'])[1])
     d.text(((k + .5) * tw * E, 22 * E), p['extra']['tabLabel'][1], '#FFFFFF' if on else '#9AA0A8', police(14), anchor='mm')
 dessine(pages[num - 1], 0, 0)
 for q in doc['enfants'][1:]: dessine(q, 0, 0)
-im_ = im; im.save(sys.argv[4]); print('page', num, 'textes trop longs :', debords)
+im_ = im; im.save(sys.argv[4]); print('page', sys.argv[3], 'textes trop longs :', debords)

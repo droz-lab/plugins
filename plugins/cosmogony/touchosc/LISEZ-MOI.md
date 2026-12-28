@@ -26,11 +26,19 @@ seul programme à la fois sur le port 9100.
 - REC : tout ce qui bouge ensuite devient une boucle, une par réglage, à partir de la mesure suivante. Un geste = une boucle.
   Les menus et les presets n'en font pas.
 - − / + : la longueur des prochaines boucles (1 à 16 mesures). « ↶ prise » enlève la dernière ; « Vider » (tenir) les enlève toutes.
-- Six cases : les dernières boucles. Le bouton sous la case la coupe, × l'efface.
-- À droite : drop, partie, énergie, varier, annuler, freeze, mesure.
+- Six cases : les dernières boucles. Toucher la case la coupe, × l'efface.
+- Rien d'autre depuis le 28/12 (le bandeau de `Droz Live.tosc`, plus ancien, a encore drop, partie, énergie...).
 
 Dans la page Drum Machine, le rythme et le style sont ceux de son séquenceur ; s'il est éteint, ceux du Drum Sequencer
 ouvert à côté.
+
+## Un petit fichier par VST
+
+`Droz Drum Machine.tosc` : la page Live de la Drum Machine et le bandeau. Il se relie comme le grand et demande
+Cosmogony 0.13 et la Drum Machine 0.8.3. Pour réunir plusieurs petits fichiers, `python generer.py sortie.tosc --pages machine,orbiter`
+les assemble. Dans l'éditeur de TouchOSC, copier la page entière (le groupe « page_... ») dans le groupe « pages » d'un autre
+de ces fichiers devrait marcher aussi : le script et le bandeau y sont les mêmes. « Droz Live.tosc » date de la Drum
+Machine 0.7 et de l'ancien script : ne pas y copier ces pages, le refaire avec `generer.py`.
 
 ## Modifier
 
