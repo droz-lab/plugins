@@ -21,6 +21,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void parentHierarchyChanged() override { accorderDessin(); } // des l'ouverture, avant le premier dessin
 
     static constexpr int largeurBase = 1460, hauteurBase = 950;
     enum PageVue { sequences = 0, synthese, live, nbPages };
@@ -61,6 +62,8 @@ private:
         PluginEditor& e;
     };
     void timerCallback() override { battre(); }
+    void accorderDessin(); // processeur ou carte graphique, pour la fenetre et ses menus (Windows)
+    static juce::File fichierDessin();
     void peindre (juce::Graphics&);
     void accorderBulles(); // la page Sequences a deja les siennes, sauf sous la bibliotheque de cartes
     void placer(); // la colonne des pistes suit la grille de la page Sequences
@@ -126,6 +129,7 @@ private:
     uint32_t revisionVue = 0xffffffffu;
     juce::String message;
     int tempsMessage = 0;
+    static inline bool carteGraphique = false; // garde dans dessin.txt ; commun a toutes les fenetres ouvertes, sinon elles se contrediraient
     bool dsVu = false, seqVu = true, sonVu = true;
     std::unique_ptr<juce::FileChooser> chooser;
 

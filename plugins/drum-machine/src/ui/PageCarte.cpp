@@ -330,7 +330,9 @@ void PageBiblio::Carte::dessinerFond (float echelle)
         g.drawText (fr (noms[i]), juce::Rectangle<float> (x + 12.0f, (float) bas.getY(), l + 4.0f, 18.0f), juce::Justification::centredLeft);
         x += l + 34.0f;
     }
-    fond = juce::NativeImageType().convert (im);
+    // Une image de carte graphique relue par le processeur a chaque dessin couterait cher, et l'inverse aussi
+    const auto* fenetre = getPeer();
+    fond = fenetre != nullptr && fenetre->getCurrentRenderingEngine() == 0 ? im : juce::NativeImageType().convert (im);
 }
 
 juce::Rectangle<float> PageBiblio::Carte::cadreNom (const Point& p) const

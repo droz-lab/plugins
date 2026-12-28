@@ -190,6 +190,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     setResizeLimits (730, 475, 2920, 1900);
     setSize (width, height);
     ready = true;
+    carteGraphique = fichierDessin().loadFileAsString().startsWith ("carte");
     startTimerHz (30);
 }
 
@@ -308,6 +309,18 @@ void PluginEditor::voisin (int sens)
     processor.chargerKit (k[(size_t) (((i + sens) % n + n) % n)]);
 }
 
+juce::File PluginEditor::fichierDessin() { return ddm::Dossiers::dossierDonnees().getChildFile ("dessin.txt"); }
+
+void PluginEditor::accorderDessin()
+{
+   #if JUCE_WINDOWS
+    // 0 : le processeur dessine, 1 : Direct2D. Les fenetres de ce plugin seulement : JUCE est propre a chaque VST.
+    for (int i = 0; i < juce::ComponentPeer::getNumPeers(); ++i)
+        if (auto* f = juce::ComponentPeer::getPeer (i); f != nullptr && f->getCurrentRenderingEngine() != (carteGraphique ? 1 : 0))
+            f->setCurrentRenderingEngine (carteGraphique ? 1 : 0);
+   #endif
+}
+
 void PluginEditor::menuReglages()
 {
     juce::PopupMenu m;
@@ -322,9 +335,20 @@ void PluginEditor::menuReglages()
     m.addSeparator();
     m.addSectionHeader ("Notes de commande");
     m.addSubMenu (canal == 0 ? juce::String ("Aucune") : "Canal " + juce::String (canal), canaux);
+   #if JUCE_WINDOWS
+    m.addSeparator();
+    m.addSectionHeader ("Affichage");
+    m.addItem (2000, "Dessiner avec la carte graphique", true, carteGraphique);
+   #endif
     m.setLookAndFeel (&look);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bTaille), [garde = juce::Component::SafePointer<PluginEditor> (this)] (int r) {
-        if (garde != nullptr && r >= 1000)
+        if (garde != nullptr && r == 2000)
+        {
+            garde->carteGraphique = ! garde->carteGraphique;
+            fichierDessin().getParentDirectory().createDirectory();
+            fichierDessin().replaceWithText (garde->carteGraphique ? "carte graphique" : "processeur");
+        }
+        else if (garde != nullptr && r >= 1000)
             garde->processor.canalCommandes = r - 1000;
         else if (garde != nullptr && r > 0)
             garde->setSize (largeurBase * r / 100, hauteurBase * r / 100);
@@ -440,6 +464,7 @@ void PluginEditor::montrerAide()
 
 void PluginEditor::battre()
 {
+    accorderDessin();
     if (const auto r = processor.revision.load(); r != revisionVue)
     {
         revisionVue = r;
