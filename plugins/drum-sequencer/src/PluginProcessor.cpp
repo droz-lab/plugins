@@ -2018,8 +2018,35 @@ void PluginProcessor::muter (int groupe, uint32_t masque)
         }
     }
     auto r = reglages();
-    const auto graineMut = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
+    auto graineMut = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
+    const auto departMut = r;
     dds::muter (r, dose, graineMut);
+    if (integration != nullptr && ! editionsUI.sourceGrille)
+    {
+        // Drum Machine 0.8.1 : aux petites doses, une fois sur quatre rien ne bougeait dans la grille ; on retire alors
+        static dds::Motif a0, b0, a1, b1; // fil de l'interface seulement
+        static dds::Editions apres;
+        dds::generer (departMut, a0, b0, &editionsUI);
+        apres = editionsUI; // comme plus bas : les pas ecrits s'effacent sur les pistes libres
+        for (int v = 0; v < dds::nbPistes; ++v)
+            if (! apres.verrou[v])
+                for (auto& partie : apres.def)
+                    std::fill (std::begin (partie[v]), std::end (partie[v]), (uint8_t) 0);
+        const auto change = [&] {
+            dds::generer (r, a1, b1, &apres);
+            for (int v = 0; v < dds::nbPistes; ++v)
+                for (int s = 0; s < departMut.pas; ++s)
+                    if (const auto &x = a0.pistes[v].pas[s], &y = a1.pistes[v].pas[s]; x.on != y.on || (x.on && x.vel != y.vel))
+                        return true;
+            return r.pas != departMut.pas;
+        };
+        for (int essai = 0; essai < 12 && ! change(); ++essai)
+        {
+            r = departMut;
+            graineMut = static_cast<uint32_t> (juce::Random::getSystemRandom().nextInt (1 << 30));
+            dds::muter (r, juce::jmin (dose >= 5 ? 5 : 4, juce::jmax (1, dose) + essai / 4), graineMut);
+        }
+    }
     {
         // courbes (0.12, Zomban) : doses 1 a 3 = elles bougent un peu (voir plus bas) ; dose 4 = une courbe sur deux change de forme ;
         // dose 5 = toutes changent, adressage compris (cible et parametre) ; dessinees seulement a la dose 5 ; verrouillees jamais

@@ -913,6 +913,31 @@ void testIdees()
         p.accorder();
     }
     verifier (p.photoDuKit() == kit && pareil (graine(), avant), "idee : trois fois Avant rend le pattern et le kit du debut");
+
+    // Varier change toujours quelque chose dans la grille, meme avec un petit Amount
+    h.t.joue = false;
+    h.avancer (0.5);
+    p.porteeVarier = PluginProcessor::pPattern;
+    int sansEffet = 0;
+    for (const float dose : { 1.0f, 2.0f, 3.0f, 4.0f })
+    {
+        regler (p.seq->apvts, "dose", dose);
+        for (int i = 0; i < 40; ++i)
+        {
+            const auto x = graine();
+            p.transformer (PluginProcessor::gVarier, 1 + i);
+            sansEffet += pareil (graine(), x) ? 1 : 0;
+        }
+    }
+    // Une phrase posee, donc ecrite pas a pas, change aussi
+    for (int i = 0; i < 20; ++i)
+    {
+        p.seq->appliquerPhrase (0xffffu, p.seq->phraseDroz (i, 3u + (uint32_t) i, 3));
+        const auto x = graine();
+        p.transformer (PluginProcessor::gVarier, 1 + i);
+        sansEffet += pareil (graine(), x) ? 1 : 0;
+    }
+    verifier (sansEffet == 0, "idee : 160 fois Varier, 160 grilles differentes");
 }
 
 /** La synthese coupee ; une memoire prise dans Sequences garde le kit qu'elle avait ; les macros retirees. */
