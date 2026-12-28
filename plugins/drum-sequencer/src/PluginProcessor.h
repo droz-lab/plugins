@@ -83,7 +83,7 @@ struct Integration
     /** Ce que les macros ajoutent a un reglage du jeu (Valeur, ou nbValeurs pour la Vie), en unites du parametre. */
     virtual float decalage (int valeur) const noexcept = 0;
     // Fil de l'interface
-    virtual void memoireRangee (int i) = 0;
+    virtual void memoireRangee (int i, bool avecSons) = 0;
     virtual void memoireVidee (int i) = 0;
     virtual void banqueRetiree (int banque, int nbBanques) = 0;
     /** Un rappel commence (avant que l'audio ne le voie). Faux : le pattern reste, seuls les sons changent. */
@@ -286,6 +286,17 @@ public:
     void veiller (bool endormi);
     /** La copie qui rend un export : Cosmogony et les autres plugins ne la touchent pas. Une fois, avant la lecture. */
     void isoler() noexcept { isole = true; }
+    /** 28/12 : ce que `f` change au pattern (de, geste, bibliotheque) arrive a la prochaine bascule, comme une memoire ;
+        tout de suite a l'arret. Les sons prepares par l'integration sous le rang caseIdee tombent avec. f vide : les sons seulement. */
+    static constexpr int caseIdee = 16 * 26;
+    void changerALaBascule (const std::function<void()>& f);
+    /** Oublie ce qui attend sa bascule. Faux : rien n'attendait. */
+    bool desarmer();
+    /** Applique tout de suite ce qui attend (le sequenceur s'est arrete avant la bascule). */
+    void tomberMaintenant();
+    /** « Base » : seules ces pistes jouent (un bit chacune), partie A, sans fill, variation, evolution ni arc. 0 : tout
+        revient, rien n'a ete ecrit dans le pattern. */
+    std::atomic<uint32_t> baseMasque { 0 };
     int memoireArmee() const noexcept { return memoireEnAttente.load(); } // rappelee, pas encore tombee (-1 : aucune)
     std::atomic<bool> horsLigne { false };
     std::atomic<bool> fillEnCours { false }; // le pas qui joue est dans un fill
@@ -467,7 +478,8 @@ public:
     void renommerMemoire (int i, const juce::String& nom);
     void colorerMemoire (int i, int couleur);
     const Memoire& memoire (int i) const noexcept { return memoires[(size_t) i]; }
-    void rangerMemoire (int i);
+    /** avecSons (Drum Machine) : le kit qui joue y va aussi ; sinon la case garde celui qu'elle avait. */
+    void rangerMemoire (int i, bool avecSons = true);
     /** Rappel : tout de suite a l'arret, sinon a la prochaine bascule (temps, mesure ou cycle). */
     void rappelerMemoire (int i);
     void viderMemoire (int i);
@@ -593,6 +605,9 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
     dds::Instantane attentePartagee {};
     std::atomic<uint32_t> versionAttente { 0 };
+    bool ideeSansPattern = false; // l'idee qui attend ne change que les sons
+    std::atomic<bool> enPreparation { false }; // changerALaBascule : l'audio garde ce qu'il joue
+    void armer (const dds::Instantane& x, int i);
     std::atomic<bool> synchroFaite { false };
     std::atomic<int> memoireBasculee { -1 };
     // 0.12 : commandes (notes MIDI entrantes, bouton Drop) ; le fil de l'interface fait le reste
@@ -625,6 +640,8 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
         float rollX = -1.0f, rollY = 0.5f;  // 0.22 : pad Rolls tenu (x = vitesse, y = montee de velocite), -1 = relache
         bool fillTenu = false;
+        bool leger = false;  // dans la Drum Machine : crashs rares, drops plus legers
+        uint32_t base = 0; // « Base » : les pistes gardees (0 : tout joue)
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires

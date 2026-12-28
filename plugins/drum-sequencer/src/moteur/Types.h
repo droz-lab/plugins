@@ -303,6 +303,7 @@ struct Reglages
     int claveModele = 0;         // 0 = clave du style
     uint8_t role[maxPistes] {};  // roles choisis a la main (0 = celui du style)
     uint32_t claveExt[2] {};     // clave imposee par Cosmogony, deja ramenee a la mesure (0 = aucune)
+    bool leger = false; // dans la Drum Machine (Zomban, 28/12) : crashs rares, seulement la ou ils ont un sens
     bool fillsPrototype = false; // 0.13 : vrai = les listes de fills du prototype (sans "batteur"), pour les tests d'empreintes
     // 0.29 (Zomban, 25/12) : son choisi pour chaque piste (metiers::Son, droz/kit.h), -1 = celui du style.
     // Le moteur ecrit alors la partie du metier de ce son (moteur/Metiers.h), quelle que soit la place.

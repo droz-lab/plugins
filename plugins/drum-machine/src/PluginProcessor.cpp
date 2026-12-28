@@ -181,6 +181,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (reel ("live_fill_dose", "Live : Dose des fills", -100, 100, 25, "%"));
     for (int i = 0; i < live::nbLive; ++i)
         layout.add (reel (idLive (i), "Live : " + fr (live::macros[i].nom), live::macros[i].deuxSens ? -100.0f : 0.0f, 100, 0, "%"));
+    layout.add (choix ("son_actif", fr ("Synthèse"), { "Non", "Oui" }, 1));
     return layout;
 }
 
@@ -268,26 +269,29 @@ void PluginProcessor::poserParams (int piste, const Macros& m, float niveauDb, f
     met ("reverb", (float) juce::roundToInt (reverb * 100.0f));
 }
 
+/** Un kit d'usine dans un modele : les sorties choisies restent, elles vont avec le projet, pas avec le kit. */
+void PluginProcessor::poserKit (Modele& m, const usine::Kit& k, const KitPret& pret)
+{
+    std::array<uint8_t, nbPistes> sorties {};
+    for (int i = 0; i < nbPistes; ++i)
+        sorties[(size_t) i] = m.r.pistes[(size_t) i].sortie;
+    m.r = pret.r;
+    m.kit = k.id;
+    m.nomKit = fr (k.nom);
+    m.places = Modele::sansPlaces();
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        m.r.pistes[(size_t) i].sortie = sorties[(size_t) i];
+        m.extra[(size_t) i] = {};
+        m.extra[(size_t) i].son = k.sons[i];
+        m.extra[(size_t) i].macros = pret.macros[(size_t) i];
+    }
+}
+
 void PluginProcessor::chargerKit (const usine::Kit& k)
 {
     const auto pret = preparerKit (k);
-    modifier ([&] (Modele& m) {
-        // Les sorties choisies restent : elles vont avec le projet, pas avec le kit.
-        std::array<uint8_t, nbPistes> sorties {};
-        for (int i = 0; i < nbPistes; ++i)
-            sorties[(size_t) i] = m.r.pistes[(size_t) i].sortie;
-        m.r = pret.r;
-        m.kit = k.id;
-        m.nomKit = fr (k.nom);
-        m.places = Modele::sansPlaces();
-        for (int i = 0; i < nbPistes; ++i)
-        {
-            m.r.pistes[(size_t) i].sortie = sorties[(size_t) i];
-            m.extra[(size_t) i] = {};
-            m.extra[(size_t) i].son = k.sons[i];
-            m.extra[(size_t) i].macros = pret.macros[(size_t) i];
-        }
-    });
+    modifier ([&] (Modele& m) { poserKit (m, k, pret); });
     for (int i = 0; i < nbPistes; ++i)
     {
         poserParams (i, pret.macros[(size_t) i], pret.niveaux[(size_t) i], pret.delais[(size_t) i], pret.reverbs[(size_t) i]);
@@ -608,7 +612,7 @@ void PluginProcessor::commanderTablette (int note)
     else if (note >= 200 && note < 216)
     {
         const int place = (note - 200) % live::Montre::nbM, sens = note >= 208 ? 1 : -1;
-        montrerMacro (place, (montre().m[(size_t) place] + sens + live::nbLive) % live::nbLive);
+        montrerMacro (place, live::macroVoisine (montre().m[(size_t) place], sens));
     }
     else if (note >= 216 && note < 224) // les rolls ont leur bouton : pas de pad Rolls sur la tablette
     {
@@ -616,7 +620,7 @@ void PluginProcessor::commanderTablette (int note)
         const int sens = note >= 220 ? 1 : -1;
         int q = montre().p[place];
         do
-            q = (q + sens + live::nbPadsLive) % live::nbPadsLive;
+            q = live::padVoisin (q, sens);
         while (q == live::padRolls);
         changerMontre ([=] (live::Montre& v) { v.p[place] = (int8_t) q; });
     }
@@ -753,21 +757,17 @@ void PluginProcessor::timerCallback()
 //==============================================================================
 // Le de et l'historique
 
-int PluginProcessor::varier (const std::vector<int>& pistes, juce::int64 graine)
+/** Le tirage, sans rien poser : k et mac deviennent le nouveau kit. */
+bool PluginProcessor::tirer (const std::vector<int>& pistes, juce::int64 graine, Modele& k, std::array<Macros, nbPistes>& mac, std::vector<int>& changees) const
 {
-    figer(); // deux tirages de suite s'annulent un par un
-    std::array<Macros, nbPistes> mac {};
-    for (int i = 0; i < nbPistes; ++i)
-        mac[(size_t) i] = macros (i);
     juce::Random hasard (graine);
-    auto k = modele();
     // Une piste jouee par un sample seul prend un autre sample, proche, des dossiers visibles
     std::vector<int> synthese, samples;
     for (int i : pistes)
         if (i >= 0 && i < nbPistes)
             (k.sampleSeul (i) ? samples : synthese).push_back (i);
     const float ecart = juce::jlimit (0.0f, 1.0f, pEcart->load() * 0.01f);
-    auto changees = de::varier (k, mac, synthese, ecart, hasard);
+    changees = de::varier (k, mac, synthese, ecart, hasard);
     if (! samples.empty())
         dossiers->ouvrir();
     const auto liste = dossiers->liste();
@@ -789,7 +789,18 @@ int PluginProcessor::varier (const std::vector<int>& pistes, juce::int64 graine)
         if (k.poserSample (i, { juce::File (s.chemin), s.nom, s.famille, s.e }, mac[(size_t) i]))
             changees.push_back (i);
     }
-    if (changees.empty())
+    return ! changees.empty();
+}
+
+int PluginProcessor::varier (const std::vector<int>& pistes, juce::int64 graine)
+{
+    figer(); // deux tirages de suite s'annulent un par un
+    std::array<Macros, nbPistes> mac {};
+    for (int i = 0; i < nbPistes; ++i)
+        mac[(size_t) i] = macros (i);
+    auto k = modele();
+    std::vector<int> changees;
+    if (! tirer (pistes, graine, k, mac, changees))
         return 0;
     modifier ([&k] (Modele& m) { m = k; });
     for (int i : changees)
@@ -1490,6 +1501,13 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
     if (! avecSequenceur) // un projet d'avant la 0.6 : joue par des notes, comme avant
         poser ("seq_actif", 0.0f);
+    // Une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
+    for (int i = 0; i < live::nbLive; ++i)
+        if (live::retiree (i))
+            poser (idLive (i).toRawUTF8(), 0.0f);
+    for (const char* s : { "live_drop_macro", "live_fill_macro" })
+        if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
+            poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
     muetConnu = false;
     etatNeuf = true; // l'historique repart de ce projet
     revision.fetch_add (1);

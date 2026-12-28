@@ -632,11 +632,24 @@ void PluginProcessor::appliquerVie (double vie, double vieFills, double vieCourb
         cq.varChangent = false;
 }
 
+/** « Base » : ce que devient ce reglage, -1 s'il ne bouge pas. */
+static float valeurDeBase (int i) noexcept
+{
+    using namespace dds;
+    if (i == vForme)
+        return 4.0f; // AAAA
+    if (i == vVariation || i == vEvolution || i == vArc || i == vFills || (i >= vVar1 && i < vVar1 + 4))
+        return 0.0f;
+    return -1.0f;
+}
+
 float PluginProcessor::valeurJouee (int i) const noexcept
 {
     const float v = pVal[(size_t) i]->load();
     if (integration == nullptr)
         return v;
+    if (baseMasque.load (std::memory_order_relaxed) != 0 && valeurDeBase (i) >= 0.0f)
+        return valeurDeBase (i);
     const float d = integration->decalage (i);
     if (std::abs (d) < 1.0e-3f || paramVal[(size_t) i] == nullptr)
         return v;
@@ -659,6 +672,10 @@ void PluginProcessor::ajouterMacros (float* val) const noexcept
             const auto& plage = paramVal[(size_t) i]->getNormalisableRange();
             val[i] = plage.snapToLegalValue (juce::jlimit (plage.start, plage.end, val[i] + d));
         }
+    if (baseMasque.load (std::memory_order_relaxed) != 0)
+        for (int i = 0; i < dds::nbValeurs; ++i)
+            if (valeurDeBase (i) >= 0.0f)
+                val[i] = valeurDeBase (i);
 }
 
 void PluginProcessor::reglerVie (Jeu& J) const noexcept
@@ -670,6 +687,8 @@ void PluginProcessor::reglerVie (Jeu& J) const noexcept
     J.retour = R[juce::jlimit (0, 3, static_cast<int> (pRetour->load()))];
     J.regles = reglesActives.load();
     J.carte = carteNotes.load();
+    J.leger = integration != nullptr;
+    J.base = baseMasque.load (std::memory_order_relaxed);
     for (int v = 0; v < dds::maxPistes; ++v)
         J.sons[v] = sonMoteur[(size_t) v].load (std::memory_order_relaxed);
 }
@@ -691,6 +710,7 @@ void PluginProcessor::Jeu::calculer() noexcept
 {
     r = dds::reglagesDe (x.val, x.decalage, &x.ed);
     r.regles = regles;
+    r.leger = leger;
     std::copy (std::begin (sons), std::end (sons), std::begin (r.son));
     const int avantN = N;
     const auto avantKit = kit;
@@ -802,6 +822,7 @@ dds::Reglages PluginProcessor::reglages() const
     double e = 0.0;
     appliquerVie (vieJouee(), pVieFills->load(), pVieCourbes->load(), r, cq, e);
     r.regles = reglesActives.load();
+    r.leger = integration != nullptr;
     return r;
 }
 
@@ -2385,7 +2406,7 @@ juce::String PluginProcessor::completer()
     return ddsui::nomsStyles()[meilleur] + juce::String::fromUTF8 (" (lu à ") + juce::String (pct) + " %)";
 }
 
-void PluginProcessor::rangerMemoire (int i)
+void PluginProcessor::rangerMemoire (int i, bool avecSons)
 {
     if (i < 0 || i >= nbMemoires)
         return;
@@ -2412,7 +2433,7 @@ void PluginProcessor::rangerMemoire (int i)
         droz::biblio::emporter (ids);
     memoireActive = i;
     if (integration != nullptr)
-        integration->memoireRangee (i);
+        integration->memoireRangee (i, avecSons);
 }
 
 void PluginProcessor::ajouterBanque()
@@ -2436,7 +2457,7 @@ bool PluginProcessor::retirerBanque (int b)
     for (int i = b * 16; i < (n - 1) * 16; ++i)
         std::swap (memoires[(size_t) i], memoires[(size_t) (i + 16)]);
     for (auto* a : { &memoireActive, &memoireEnAttente })
-        if (const int m = a->load(); m >= (b + 1) * 16)
+        if (const int m = a->load(); m >= (b + 1) * 16 && m < nbMemoires)
             *a = m - 16;
     banquesVisibles = n - 1;
     if (integration != nullptr)
@@ -2501,12 +2522,90 @@ void PluginProcessor::rappelerMemoire (int i)
             integration->memoireAppliquee (i);
         return;
     }
+    armer (*x, i);
+}
+
+void PluginProcessor::armer (const dds::Instantane& x, int i)
+{
     {
         const juce::SpinLock::ScopedLockType l (verrouPartage);
-        attentePartagee = *x;
+        attentePartagee = x;
     }
     memoireEnAttente = i;
     versionAttente.fetch_add (1, std::memory_order_release);
+}
+
+void PluginProcessor::changerALaBascule (const std::function<void()>& f)
+{
+    appliquerBascule();
+    if (integration != nullptr)
+        integration->memoirePrete (caseIdee);
+    if (! hostPlaying.load())
+    {
+        if (f)
+            f();
+        memoireEnAttente = -1;
+        if (integration != nullptr)
+            integration->memoireAppliquee (caseIdee);
+        return;
+    }
+    // Le changement se fait ici puis se defait : l'audio garde son motif, il ne recoit que le resultat, arme.
+    // Un second clic avant la bascule repart de ce qui etait deja prevu.
+    const auto depart = instantane();
+    auto x = depart;
+    ideeSansPattern = ! f && (memoireEnAttente.load() != caseIdee || ideeSansPattern);
+    if (! ideeSansPattern)
+    {
+        enPreparation.store (true, std::memory_order_release);
+        const juce::ScopeGuard rendre { [this] { enPreparation.store (false, std::memory_order_release); } };
+        if (memoireEnAttente.load() == caseIdee)
+        {
+            const juce::SpinLock::ScopedLockType l (verrouPartage);
+            x = attentePartagee;
+        }
+        const auto gardees = annulations.size();
+        auto retablis = retablissements;
+        if (memoireEnAttente.load() == caseIdee)
+            appliquer (x);
+        if (f)
+            f();
+        x = instantane();
+        appliquer (depart);
+        while (annulations.size() > gardees)
+            annulations.pop_back(); // l'etape d'annulation est celle de la bascule
+        retablissements = std::move (retablis);
+    }
+    if (integration != nullptr)
+    {
+        uint32_t muets = 0, solos = 0;
+        for (int v = 0; v < dds::maxPistes; ++v)
+        {
+            muets |= (uint32_t) (v < dds::nbPistes ? x.val[dds::vMuet1 + v] > 0.5f : x.ed.muetLibre[v - dds::nbPistes] != 0) << v;
+            solos |= (uint32_t) (x.ed.solo[v] != 0) << v;
+        }
+        integration->muetsPrets (muets, solos);
+    }
+    armer (x, caseIdee);
+}
+
+bool PluginProcessor::desarmer()
+{
+    appliquerBascule();
+    if (memoireEnAttente.exchange (-1) < 0)
+        return false;
+    versionAttente.fetch_add (1, std::memory_order_release);
+    return true;
+}
+
+void PluginProcessor::tomberMaintenant()
+{
+    appliquerBascule();
+    if (const int m = memoireEnAttente.load(); m >= 0)
+    {
+        memoireBasculee = m;
+        appliquerBascule();
+        versionAttente.fetch_add (1, std::memory_order_release); // l'audio ne la rejouera pas
+    }
 }
 
 void PluginProcessor::suivreJeu()
@@ -2807,9 +2906,12 @@ void PluginProcessor::appliquerBascule()
         const juce::SpinLock::ScopedLockType l (verrouPartage);
         x = attentePartagee;
     }
-    pousserAnnulation();
-    appliquer (x);
-    memoireActive = m;
+    if (m != caseIdee || ! ideeSansPattern) // des sons seulement : le pattern et son historique ne bougent pas
+    {
+        pousserAnnulation();
+        appliquer (x);
+        memoireActive = m < nbMemoires ? m : -1;
+    }
     if (memoireEnAttente.load() == m)
         memoireEnAttente = -1;
     if (integration != nullptr)
@@ -2905,12 +3007,13 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
     for (int v = 0; v < nbV; ++v)
         soloActif = soloActif || J.x.ed.solo[v] != 0;
     // 0.16 : on decide d'abord ce que joue chaque piste, puis les regles du pas (deux mains, kick + percus), puis on emet
+    const uint32_t base = J.base;
     dds::Pas Xs[dds::maxPistes];
     bool joueV[dds::maxPistes] {}, deFill[dds::maxPistes] {}, orneV[dds::maxPistes] {}, actifV[dds::maxPistes] {};
     for (int v = 0; v < nbV; ++v)
     {
         const bool muet = v < dds::nbPistes ? J.x.val[dds::vMuet1 + v] > 0.5f : J.x.ed.muetLibre[v - dds::nbPistes] != 0;
-        if (muet || (soloActif && J.x.ed.solo[v] == 0))
+        if (muet || (soloActif && J.x.ed.solo[v] == 0) || (base != 0 && partieForcee < 0 && (base >> v & 1u) == 0))
             continue;
         actifV[v] = true;
         const bool libre = ! J.x.ed.verrou[v]; // piste verrouillee : ni variation ni fill
@@ -2978,9 +3081,16 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         if (T != nullptr)
         {
             // 0.12 : drop (montee, respiration, impact)
-            if (T->souffle)
+            const bool frole = T->leger && T->intensite <= 0;
+            if (T->souffle && ! frole)
                 continue;
-            if (T->montee >= 0.0)
+            if (frole && T->montee >= 0.0)
+            {
+                const bool fin = T->souffle || (T->mesure >= T->nbMesures - 1 && s >= N - dds::pasParTemps (N));
+                x = dds::drop::frole (x, joue, v, s, N, T->montee, fin, T->sd);
+                joue = x.on;
+            }
+            else if (T->montee >= 0.0)
             {
                 const dds::Pas x0 = x;
                 x = dds::drop::monter (x, joue, v, s, N, T->montee, T->intensite, T->sd, crash);
@@ -2989,7 +3099,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             }
             else if (T->impact)
             {
-                x = dds::drop::impacter (joue ? x : dds::Pas {}, v, T->intensite, crash, T->sd);
+                x = dds::drop::impacter (joue ? x : dds::Pas {}, v, T->intensite, crash, T->sd, T->leger);
                 joue = x.on;
             }
         }
@@ -3153,7 +3263,7 @@ void PluginProcessor::courbesDuPas (Jeu& J, int64_t n, bool variations, bool fil
         return;
     const int64_t m = T != nullptr ? T->m : dds::pasDesMesuresJouees (n, J.N, J.x.ed.mesuresCoupees);
     const int bar = static_cast<int> (m / J.N), s = static_cast<int> (m % J.N);
-    const double montee = T == nullptr ? -1.0 : (T->souffle ? 1.0 : T->montee);
+    const double montee = T == nullptr || (T->leger && T->intensite <= 0) ? -1.0 : (T->souffle ? 1.0 : T->montee);
     const int intensiteDrop = T == nullptr ? 3 : T->intensite;
     const bool fillsOn = fillsPermis && J.x.val[dds::vFills] > 0.5f;
     auto cq = J.cq;
@@ -3307,6 +3417,11 @@ dds::drop::Temps PluginProcessor::tempsDe (const Jeu& J, int64_t n) const noexce
     const int N = J.N;
     const int64_t v = std::max<int64_t> (0, n - decalageDe (n));
     T.intensite = dropDeCosmo ? intensiteCosmo : juce::jlimit (1, 5, static_cast<int> (pDropIntensite->load()));
+    if (J.leger)
+    {
+        T.leger = true;
+        T.intensite = dds::drop::intensiteLegere (T.intensite);
+    }
     T.sd = 1 + drop.numero * 7919u;
     const int R = dds::drop::pasRespiration (dropDeCosmo ? respirationCosmo : juce::jlimit (0, 4, static_cast<int> (pDropRespiration->load())), N);
     if (drop.actif && n >= drop.debut && n < drop.fin)
@@ -3479,7 +3594,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (forcage && synchroFaite.exchange (false, std::memory_order_acquire))
         forcage = false;
     // 0.12 : le freeze est aussi un cadenas general, rien de nouveau n'entre tant qu'il tient
-    if (! forcage && ! gelActif)
+    if (! forcage && ! gelActif && ! enPreparation.load (std::memory_order_acquire))
     {
         const float vies[4] = { vieJouee(), pVieFills->load(), pVieCourbes->load(), pRetour->load() };
         if (const uint32_t rg = reglesActives.load (std::memory_order_relaxed); rg != reglesVues)
@@ -3557,9 +3672,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             prochain->parTranches = false; // une autre memoire : rien a garder de l'ancienne
             prochain->calculer();
             memoireProchaine = memoireEnAttente.load();
-            prochainActif = true;
+            prochainActif = memoireProchaine >= 0; // -1 : oubliee entre-temps
             versionAttenteLue = va;
-            aPlacer = true;
+            aPlacer = prochainActif;
         }
     }
     // style change par les parametres : on coupe les notes de l'ancien kit

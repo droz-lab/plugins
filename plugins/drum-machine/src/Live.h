@@ -48,7 +48,8 @@ enum But : uint8_t
 {
     jDensite = 0, jComplexite, jSymetrie, jEnergie, jVariation, jSwing, jHumain, jEvolution, jVie, nbJeu,
     kFiltre = nbJeu, kDisto, kClipper, kPunch, kGrave, kCourt, kSale, kLoin, kLargeur, kVolume, kTaille, kRetour, finPiece,
-    sNiveau = finPiece, sDelai, sReverb, sClarte, sLongueur, sHauteur, nbButs
+    sNiveau = finPiece, sDelai, sReverb, sClarte, sLongueur, sHauteur,
+    sEcart, sVivant, nbButs // ecart : pistes posees en alternance a gauche et a droite ; vivant : aucun coup tout a fait pareil
 };
 constexpr int nbPiece = finPiece - nbJeu, nbSon = nbButs - finPiece;
 constexpr uint8_t K = 1, S = 2, H = 4, C = 8, P = 16, tous = 31, saufKick = 30;
@@ -58,6 +59,7 @@ struct Cible
     uint8_t but = nbButs;
     float plus = 0.0f, moins = 0.0f; // a fond a droite, a fond a gauche
     uint8_t familles = tous;
+    float depuis = 0.0f;             // n'agit qu'au-dela de cette dose
 };
 struct Macro
 {
@@ -65,14 +67,15 @@ struct Macro
     const char* nom;
     const char* aide;
     bool deuxSens;     // -100 a 100, sinon 0 a 100
-    Cible cibles[6];
+    Cible cibles[7];
 };
 
 inline constexpr Macro macros[] = {
     { "energie", "Énergie", "Le batteur appuie : plus de coups, plus fort, plus claquant. À gauche il se calme.", true,
       { { jDensite, 30, -35 }, { jEnergie, 45, -45 }, { kPunch, 0.3f, -0.3f }, { kClipper, 0.25f, 0 } } },
     { "densite", "Densité", "Plus ou moins de coups. Le kick et la snare de fond restent.", true, { { jDensite, 50, -50 } } },
-    { "complexite", "Complexité", "Des rythmes plus simples ou plus tordus.", true, { { jComplexite, 60, -40 }, { jSymetrie, -25, 15 } } },
+    { "complexite", "Complexité", "Des rythmes plus simples ou plus tordus. Tout à droite, le motif se dérègle.", true,
+      { { jComplexite, 60, -40 }, { jSymetrie, -25, 15 }, { jVariation, 50, 0, tous, 0.6f }, { jVie, 45, 0, tous, 0.6f }, { jHumain, 6, 0, tous, 0.6f } } },
     { "vie", "Vie", "Plus de variations et de fills, ou un motif qui se fixe.", true, { { jVie, 50, -50 }, { jVariation, 30, -30 } } },
     { "swing", "Swing", "Le groove penche.", false, { { jSwing, 16, 0 } } },
     { "main", "Main", "Moins machine : placements plus humains, sons un peu différents.", false, { { jHumain, 14, 0 }, { jEvolution, 40, 0 } } },
@@ -80,14 +83,14 @@ inline constexpr Macro macros[] = {
       { { kGrave, 0.6f, -0.7f }, { sLongueur, 0.22f, -0.2f, K }, { sNiveau, 2.0f, -3.0f, K }, { sNiveau, -2.0f, 1.0f, H | C } } },
     { "salete", "Saleté", "Grain numérique et saturation.", false, { { kSale, 0.55f, 0 }, { kDisto, 0.45f, 0 }, { kVolume, -1.5f, 0 } } },
     { "ecrase", "Écrasement", "Le kit passe dans un clipper : dense, collé, fort.", false, { { kClipper, 0.95f, 0 }, { kDisto, 0.25f, 0 }, { kPunch, -0.2f, 0 }, { kVolume, -2.0f, 0 } } },
-    { "ouverture", "Ouverture", "Le filtre et la clarté des sons. À gauche, sous une couverture.", true,
-      { { kFiltre, 0.0f, -0.75f }, { sClarte, 0.35f, -0.3f }, { sLongueur, 0.2f, -0.12f, H | C } } },
+    { "ouverture", "Ouverture", "Clair et ouvert à droite. À gauche ça s'étouffe, puis ça passe sous l'eau.", true,
+      { { kFiltre, 0.0f, -0.8f }, { sClarte, 0.35f, -0.3f }, { sLongueur, 0.2f, -0.12f, H | C }, { kLoin, 0, 0.4f, tous, 0.35f }, { kPunch, 0, -0.35f, tous, 0.4f } } },
     { "nerf", "Nerf", "Attaques pointues et sons serrés, ou tout en rondeur.", true, { { kPunch, 0.8f, -0.8f }, { kCourt, 0.25f, 0 }, { sClarte, 0.12f, -0.1f } } },
     { "sec", "Sec", "Tout raccourcit, la pièce disparaît. À gauche les queues s'allongent.", true,
-      { { kCourt, 0.85f, 0 }, { sReverb, -0.6f, 0.12f }, { sLongueur, -0.05f, 0.35f }, { kTaille, -0.3f, 0.15f } } },
+      { { kCourt, 0.85f, 0 }, { sReverb, -0.6f, 0.12f }, { sLongueur, -0.05f, 0.45f }, { kTaille, -0.3f, 0.15f } } },
     { "espace", "Espace", "Le kit recule dans une grande pièce.", false, { { kLoin, 0.7f, 0 }, { kTaille, 0.3f, 0 }, { sReverb, 0.3f, 0, saufKick } } },
     { "echo", "Écho", "Le délai prend la snare et les percussions.", false, { { sDelai, 0.7f, 0, S | P }, { sDelai, 0.3f, 0, H }, { kRetour, 0.35f, 0 } } },
-    { "largeur", "Largeur", "Du mono au très large.", true, { { kLargeur, 0.9f, -1.0f } } },
+    { "largeur", "Largeur", "Du mono au très large : les hats et les percussions s'écartent.", true, { { kLargeur, 0.9f, -1.0f }, { sEcart, 0.85f, 0, H | C | P } } },
     { "hauteur", "Hauteur", "Tous les sons montent ou descendent, sauf le kick.", true, { { sHauteur, 12, -12, saufKick } } },
     { "plongee", "Plongée", "Tout descend et s'assombrit, comme une bande qui ralentit.", false, { { sHauteur, -14, 0 }, { kFiltre, -0.55f, 0 }, { sLongueur, 0.25f, 0 }, { kLoin, 0.25f, 0 } } },
     { "queues", "Queues", "Longueur de tous les sons.", true, { { sLongueur, 0.45f, -0.45f } } },
@@ -105,12 +108,17 @@ inline constexpr Macro macros[] = {
     { "hats", "Hats", "Hats et cymbales devant ou derrière.", true, { { sNiveau, 6, -40, H | C }, { sClarte, 0.12f, 0, H } } },
     { "percs", "Percus", "Percussions devant ou derrière.", true, { { sNiveau, 6, -40, P } } },
     { "tribal", "Tribal", "Les percussions prennent la place des hats, avec de la pièce.", false, { { sNiveau, 5, 0, P }, { sNiveau, -14, 0, H | C }, { sReverb, 0.25f, 0, P }, { sLongueur, 0.18f, 0, P }, { jComplexite, 20, 0 } } },
-    { "dub", "Dub", "Snare et percussions s'envolent en échos, le reste se retient.", false, { { sDelai, 0.8f, 0, S }, { sReverb, 0.4f, 0, S | P }, { kRetour, 0.42f, 0 }, { jDensite, -25, 0 }, { kGrave, 0.25f, 0 } } },
+    { "dub", "Dub", "Snare, percussions et hats s'envolent en échos, le reste se retient.", false,
+      { { sDelai, 0.8f, 0, S }, { sDelai, 0.5f, 0, P | H }, { sReverb, 0.4f, 0, S | P }, { kRetour, 0.42f, 0 }, { jDensite, -25, 0 }, { kGrave, 0.25f, 0 } } },
     { "metal", "Froid", "Clair, dur et court : une pièce en tôle.", false, { { sClarte, 0.35f, 0 }, { sHauteur, 3, 0, H | P }, { kTaille, -0.35f, 0 }, { sReverb, 0.3f, 0, saufKick }, { kSale, 0.2f, 0 }, { sLongueur, -0.12f, 0 } } },
+    { "vivant", "Vivant", "Un batteur : le motif évolue, aucun coup n'est tout à fait pareil. À gauche, une machine qui répète.", true,
+      { { jVie, 60, -50 }, { jVariation, 45, -40 }, { jHumain, 20, -20 }, { jEvolution, 60, -60 }, { sVivant, 1.0f, 0 } } },
+    { "balance", "Balance", "À gauche, les hats et les percussions seuls. À droite, le kick et la snare seuls.", true,
+      { { sNiveau, 2, -45, K | S }, { sNiveau, -45, 2, H | C | P } } },
 };
 constexpr int nbLive = (int) std::size (macros);
 
-/** Un pad = deux macros. Le dernier est a part : tant qu'on le tient, il joue des rolls. */
+/** Un pad = deux macros. « Rolls » est a part : tant qu'on le tient, il joue des rolls. Un pad nouveau s'ajoute a la fin. */
 struct PadLive { const char* nom; const char* x; const char* y; };
 inline constexpr PadLive padsLive[] = {
     { "Énergie", "ouverture", "energie" }, { "Forme", "complexite", "densite" }, { "Matière", "salete", "poids" }, { "Air", "echo", "espace" },
@@ -118,8 +126,38 @@ inline constexpr PadLive padsLive[] = {
     { "Dessus", "hats", "percs" }, { "Lumière", "largeur", "clarte" }, { "Groove", "swing", "main" }, { "Dérapage", "radio", "chaos" },
     { "Fond", "noye", "dub" }, { "Terre", "tribal", "vie" }, { "Chute", "sec", "plongee" }, { "Acier", "poussee", "metal" },
     { "Rolls", nullptr, nullptr },
+    { "Air", "dub", "espace" }, { "Groove", "swing", "vivant" }, { "Scène", "largeur", "balance" }, { "Ailleurs", "radio", "metal" }, { "Couleur", "hauteur", "tribal" },
 };
-constexpr int nbPadsLive = (int) std::size (padsLive), padRolls = nbPadsLive - 1;
+constexpr int nbPadsLive = (int) std::size (padsLive);
+constexpr int trouverRolls() noexcept
+{
+    for (int i = 0; i < nbPadsLive; ++i)
+        if (padsLive[i].x == nullptr)
+            return i;
+    return -1;
+}
+constexpr int padRolls = trouverRolls();
+
+/** 0.8 : les doublons sortent des menus. Leur reglage reste (son rang est dans les projets et sur la tablette), un projet
+    d'avant recoit la macro qui les remplace. */
+struct Retrait { const char* id; const char* vers; };
+inline constexpr Retrait retraits[] = {
+    { "vie", "vivant" }, { "main", "vivant" }, { "echo", "dub" }, { "queues", "sec" }, { "clarte", "ouverture" }, { "noye", "ouverture" },
+    { "chaos", "complexite" }, { "poussee", "energie" }, { "kick", "balance" }, { "snare", "balance" }, { "hats", "balance" }, { "percs", "balance" },
+};
+/** Le pad de remplacement, son propre rang s'il est toujours la. */
+inline constexpr int8_t padActuel[] = { 0, 1, 2, 17, 4, 5, 21, 19, 19, 19, 18, 20, 17, 21, 14, 20, 16, 17, 18, 19, 20, 21 };
+static_assert (std::size (padActuel) == (size_t) nbPadsLive);
+
+/** La bibliotheque de macros : par famille, dans l'ordre du menu. */
+struct Rayon { const char* nom; const char* ids[7]; };
+inline constexpr Rayon rayons[] = {
+    { "Jeu", { "energie", "densite", "complexite", "vivant", "swing" } },
+    { "Son", { "poids", "salete", "ecrase", "ouverture", "nerf", "sec", "largeur" } },
+    { "Espace", { "espace", "dub", "hauteur" } },
+    { "Moments", { "tension", "vide", "plongee", "radio", "tribal", "metal" } },
+    { "Mix", { "balance" } },
+};
 
 constexpr bool memeTexte (const char* a, const char* b) noexcept
 {
@@ -133,14 +171,59 @@ constexpr int rangMacro (const char* id) noexcept
             return i;
     return -1;
 }
-constexpr bool padsComplets() noexcept
+/** La macro a montrer a la place de celle-ci : elle-meme, ou celle qui remplace un doublon retire. */
+constexpr int macroActuelle (int rang) noexcept
 {
-    for (int i = 0; i < padRolls; ++i)
-        if (rangMacro (padsLive[i].x) < 0 || rangMacro (padsLive[i].y) < 0)
-            return false;
-    return true;
+    if (rang < 0 || rang >= nbLive)
+        return -1;
+    for (const auto& x : retraits)
+        if (memeTexte (x.id, macros[rang].id))
+            return rangMacro (x.vers);
+    return rang;
 }
-static_assert (padsComplets());
+constexpr bool retiree (int rang) noexcept { return macroActuelle (rang) != rang; }
+constexpr bool padRetire (int rang) noexcept { return padActuel[rang] != rang; }
+/** La suivante (ou la precedente) parmi celles des menus. */
+constexpr int macroVoisine (int rang, int sens) noexcept
+{
+    do
+        rang = (rang + sens + nbLive) % nbLive;
+    while (retiree (rang));
+    return rang;
+}
+constexpr int padVoisin (int rang, int sens) noexcept
+{
+    do
+        rang = (rang + sens + nbPadsLive) % nbPadsLive;
+    while (padRetire (rang));
+    return rang;
+}
+constexpr bool tableauxComplets() noexcept
+{
+    for (int i = 0; i < nbPadsLive; ++i)
+    {
+        if (i != padRolls && (rangMacro (padsLive[i].x) < 0 || rangMacro (padsLive[i].y) < 0))
+            return false;
+        if (i != padRolls && ! padRetire (i) && (retiree (rangMacro (padsLive[i].x)) || retiree (rangMacro (padsLive[i].y))))
+            return false;
+        if (padRetire (padActuel[i]))
+            return false;
+    }
+    int menus = 0;
+    for (const auto& r : rayons)
+        for (const char* id : r.ids)
+            if (id != nullptr)
+            {
+                if (rangMacro (id) < 0 || retiree (rangMacro (id)))
+                    return false;
+                ++menus;
+            }
+    for (const auto& x : retraits)
+        if (rangMacro (x.id) < 0 || rangMacro (x.vers) < 0 || retiree (rangMacro (x.vers)))
+            return false;
+    return menus + (int) std::size (retraits) == nbLive;
+}
+static_assert (tableauxComplets());
 
 /** Tout ce que les macros ajoutent, en ce moment. */
 struct Effets
@@ -163,7 +246,8 @@ inline Effets calculer (const std::array<float, (size_t) nbLive>& valeurs) noexc
             continue;
         for (const auto& c : macros[i].cibles)
         {
-            const float x = v > 0.0f ? v * c.plus : -v * c.moins;
+            const float d = std::abs (v) <= c.depuis ? 0.0f : (std::abs (v) - c.depuis) / (1.0f - c.depuis);
+            const float x = d * (v > 0.0f ? c.plus : c.moins);
             if (c.but < nbJeu)
                 e.jeu[c.but] += x;
             else if (c.but < finPiece)
@@ -186,7 +270,7 @@ struct Montre
     bool ressort = false; // un pad lache revient au neutre
     Montre() noexcept
     {
-        constexpr const char* depart[nbM] = { "vie", "ouverture", "poids", "nerf", "sec", "espace", "tension", "vide" };
+        constexpr const char* depart[nbM] = { "energie", "vivant", "poids", "ouverture", "sec", "salete", "dub", "tension" };
         for (int i = 0; i < nbM; ++i)
             m[(size_t) i] = (int8_t) rangMacro (depart[i]);
     }
