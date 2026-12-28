@@ -640,8 +640,8 @@ void PluginProcessor::commanderTablette (int note)
         else if (! seq->fillTenu.load() && seq->padRollX.load() < 0.0f)
             tenueTabletteMs = 0;
     }
-    else if (note == 234) couperFamilles (1u << live::fKick);
-    else if (note == 235) couperFamilles (1u << live::fHats | 1u << live::fCymbales);
+    else if (note == 234) couperGroupes (1u << droz::kit::gKick);
+    else if (note == 235) couperGroupes (1u << droz::kit::gHats | 1u << droz::kit::gCymbales);
     else if (note == 236) varierPortee();
     else if (note == 237) avantLive();
     else if (note == 238) neutreLive();
@@ -658,8 +658,8 @@ void PluginProcessor::commanderTablette (int note)
         choixBase = (choixBase.load() + (note == 251 ? 1 : nbBases - 1)) % nbBases;
         updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
     }
-    else if (note == 252) couperFamilles (1u << live::fSnare);
-    else if (note == 253) couperFamilles (1u << live::fPercs);
+    else if (note == 252) couperGroupes (1u << droz::kit::gSnare);
+    else if (note == 253) couperGroupes (~(1u << droz::kit::gKick | 1u << droz::kit::gSnare | 1u << droz::kit::gHats | 1u << droz::kit::gCymbales)); // tout le reste;
 }
 
 void PluginProcessor::kitVoisin (int sens)

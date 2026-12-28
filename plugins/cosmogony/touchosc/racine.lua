@@ -1,7 +1,7 @@
 -- Droz Live : toute la logique est ici. Chaque controle dit ce qu'il fait dans son « tag » (cle=valeur;...), ce script
 -- le lit a l'ouverture. Rien n'est envoye par les messages OSC de TouchOSC : pas de boucle avec les retours.
 --   k   p page (vue : les places qu'elle montre, a dire a Cosmogony), b bouton, f fader, x pad XY (p : adresse de x, q : de y, toujours vers le haut), l texte, g groupe visible selon une valeur
---   a   adresse envoyee, v valeur (plus=t : v + numero de la piste) ; pas=1/-1 : /pas, repete tant que le doigt reste ; do : action de la tablette
+--   a   adresse envoyee, v valeur (plus=t : v + numero de la piste) ; pas=1/-1 : /pas, repete tant que le doigt reste ; ord : l'ordre des choix a l'ecran ; do : action de la tablette
 --   rel valeur envoyee quand le doigt s'en va (fill tenu) ; tenir=1 : agit seulement apres 0,7 s ; res=1 : pad a ressort
 --   d   valeur de repos, posee par deux touches rapides (macro : celle de la macro montree) ; apres=1 : le texte apres « | » ; def : texte quand le plugin n'en donne pas ; court=1 : sans parentheses
 --   p   adresse lue ; i : numero de l'argument ; lit : adresse qui allume, eq / bit / ne : comment ; c : couleur allumee
@@ -160,11 +160,6 @@ function FN.prise(e) -- une boucle : toucher la coupe ou la rend
   if etat == 2 then teindre(e, "E0443E", "FFFFFF") elseif etat == 1 then teindre(e, "FFFFFF", "0E0F11")
   elseif etat == 3 then teindre(e, "35B59B", "0E0F11") elseif etat == 4 then teindre(e, "2A2E34", "8A9099") else teindre(e, "15171A", "565C65") end
 end
-function FN.nom_partie(e)
-  local c, a = nombre("/cosmo/etat/partie"), V["/droz/live/partie/armee"] and nombre("/droz/live/partie/armee") or -1
-  if a >= 0 and a ~= c then ecrire(e, PARTIES[a] or ""); teindre(e, "FFFFFF", "0E0F11")
-  else ecrire(e, PARTIES[c] or ""); teindre(e, "38C6D9", "0E0F11") end
-end
 -- La page Live de la Drum Machine
 function FN.macro(e) local m = macroLive(tonumber(e.t.n)); ecrire(e, m and m[2] or "") end
 function FN.pad(e) -- ax : 1 son nom, 2 l'axe vers la droite, 3 l'axe vers le haut
@@ -189,7 +184,6 @@ function FN.coupe(e) -- une piste de la page Live
   else teindre(e, teinte(tonumber(jeton(s)) - 1) or "17352C", "FFFFFF") end
 end
 function FN.base(e) ecrire(e, BASES[tonumber(etiquette(158):match("(%d+)$")) or -1] or "") end
-function FN.mesure(e) ecrire(e, "Mesure " .. nombre("/droz/live/mesure")) end
 function FN.piste(e) -- nom et role d'une ligne du panneau Pistes
   local a = V["/droz/piste/" .. e.t.n]
   local la = a and a[1] == 1
@@ -357,11 +351,16 @@ local function agir(e)
   elseif quoi == "galaxie" then
     local g, nb = nombre("/droz/live/galaxie"), nombre("/droz/live/galaxie", 2)
     if nb > 0 then sendOSC("/droz/cosmo/cmd/note", 200 + (g - 1 + tonumber(t.n)) % nb) end
-  elseif quoi == "partie" then
-    local a = V["/droz/live/partie/armee"] and nombre("/droz/live/partie/armee") or -1
-    sendOSC("/cosmo/partie", ((a >= 0 and a or nombre("/cosmo/etat/partie")) + tonumber(t.n)) % 8)
   elseif quoi == "bascule" then -- voyant 0 / 1 lu ici : on envoie l'inverse
     sendOSC(resoudre(t.a), nombre(resoudre(t.lit), tonumber(t.i or 1)) > 0.5 and 0 or 1)
+  elseif t.pas and t.ord then
+    local o, ici = {}, 1
+    for n in t.ord:gmatch("%d+") do o[#o + 1] = tonumber(n) end
+    local v = math.floor(nombre(resoudre(t.a)) * (#o - 1) + 0.5)
+    for i, n in ipairs(o) do if n == v then ici = i end end
+    local neuf, vu = o[math.max(1, math.min(#o, ici + tonumber(t.pas)))] / (#o - 1), V[resoudre(t.a)]
+    if vu then vu[1] = neuf end -- un second appui rapide part d'ici, sans attendre le retour
+    envoyer(resoudre(t.a), neuf)
   elseif t.pas then envoyer(resoudre(t.a) .. "/pas", tonumber(t.pas))
   elseif t.a then envoyer(resoudre(t.a), tonumber(t.v or 1) + (t.plus and tonumber(jeton(t.plus)) - 1 or 0)) end
 end

@@ -79,6 +79,12 @@ verifier(trouver("fn=macro", "n=1").vals.text ~= titre, "son nom change aussi : 
 appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=200")); attendre(1)
 verifier(trouver("fn=macro", "n=1").vals.text == titre, "et revient")
 glisser(trouver("k=f", "p=/droz/{dm}/{L2}"), 0.8); attendre(0.8); verifier(math.abs(val("/droz/dm1/live_vivant") - 0.8) < 0.02, "macro Vivant : " .. tostring(val("/droz/dm1/live_vivant", 2)))
+do -- la longueur du freeze suit l'ordre de l'ecran, pas celui du parametre
+  local lu = {}
+  for _ = 1, 9 do appuyer(trouver("k=b", "a=/droz/{ds}/freeze_longueur", "pas=-1")); attendre(0.1) end; attendre(0.8)
+  for i = 1, 8 do lu[i] = tostring(val(DS .. "freeze_longueur", 2)); appuyer(trouver("k=b", "a=/droz/{ds}/freeze_longueur", "pas=1")); attendre(0.8) end
+  verifier(table.concat(lu, ", ") == "½ temps, 1 temps, 2 temps, ½ mesure, 1 mesure, 2 mesures, 4 mesures, 4 mesures", "longueur du freeze : " .. table.concat(lu, ", "))
+end
 verifier(trouver("fn=macro", "n=2").vals.text == "Vivant", "les macros de la 0.8 ont leur nom")
 do -- Base, son choix, les gestes
   local function etats() return val("/droz/dm1/etiquette/158") end
@@ -150,7 +156,6 @@ if pages.kit then allerPage("kit"); attendre(1.5) end; photo(sortie .. "/etat_lo
 appuyer(trouver("k=b", "a=/droz/looper/prise/1/effacer")); attendre(0.6); verifier(val("/droz/live/prise/1", 3) == 0 and val("/droz/live/prise/2", 3) == 3, "boucle 1 effacee, la 2 garde sa place")
 appuyer(trouver("k=b", "a=/droz/looper/vider")); attendre(0.5); verifier(val("/droz/live/prise/2", 3) == 3, "Vider : un appui court ne fait rien")
 appuyer(trouver("k=b", "a=/droz/looper/vider"), 1); attendre(0.6); verifier(val("/droz/live/looper", 3) == 0, "Vider : tenir efface tout")
-do local avant = val("/cosmo/etat/partie"); appuyer(trouver("k=b", "do=partie", "n=1")); attendre(2.5); verifier(val("/cosmo/etat/partie") == (avant + 1) % 8, "bandeau : partie suivante") end
 end
 
 if pages.kit then

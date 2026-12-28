@@ -502,7 +502,7 @@ void testTablette()
         int n = 0;
         const auto m = p.modele();
         for (int i = 0; i < nbPistes; ++i)
-            n += m.r.pistes[(size_t) i].active != 0 && live::famille (m.r.pistes[(size_t) i].machine) == live::fKick && p.parametre (i, "coupe")->getValue() > 0.5f ? 1 : 0;
+            n += m.r.pistes[(size_t) i].active != 0 && m.r.pistes[(size_t) i].groupe == droz::kit::gKick && p.parametre (i, "coupe")->getValue() > 0.5f ? 1 : 0;
         return n;
     };
     p.commanderTablette (234);
@@ -522,6 +522,15 @@ void testTablette()
         p.commanderTablette (note);
         verifier (n > 0 && coupees() == 0, "tablette : une famille se coupe, puis revient (" + juce::String (note) + ")");
     }
+    for (const int note : { 234, 235, 252, 253 })
+        p.commanderTablette (note);
+    int actives = 0;
+    for (const auto& q : p.modele().r.pistes)
+        actives += q.active != 0 ? 1 : 0;
+    verifier (coupees() == actives, "tablette : les quatre familles couvrent toutes les pistes, une seule fois");
+    for (const int note : { 234, 235, 252, 253 })
+        p.commanderTablette (note);
+    verifier (coupees() == 0, "tablette : tout est rendu");
     p.commanderTablette (249);
     const bool base = p.baseActive();
     p.commanderTablette (249);
