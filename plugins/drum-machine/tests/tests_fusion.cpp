@@ -1312,6 +1312,20 @@ void testDessin()
     verifier (Garde::vus.empty(), "aucune forme infinie, demesuree ou negative, sur aucune page");
     e->setCachedComponentImage (nullptr);
 }
+/** Le guet : un blocage du fil de l'interface s'ecrit, le reste du temps rien. */
+void testGuet()
+{
+    const auto f = Guet::fichier();
+    f.deleteFile();
+    juce::SharedResourcePointer<Guet> g;
+    g->noter ("un essai");
+    juce::Thread::sleep (2600); // l'interface ne repond plus
+    const auto t = f.loadFileAsString();
+    verifier (g->nbBlocages() == 1 && t.contains ("un essai"), "guet : un blocage de 2,6 s est ecrit une fois, avec le dernier geste");
+   #if JUCE_WINDOWS
+    verifier (t.containsIgnoreCase ("ntdll.dll+0x"), "guet : la pile nomme les modules");
+   #endif
+}
 } // namespace
 
 int testsFusion (const juce::String& seul)
@@ -1321,7 +1335,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles }, { "dessin", testDessin } };
+                               { "base", testBase }, { "leger", testLeger }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ExportAudio.h"
+#include "Guet.h"
 #include "ui/BandePas.h"
 #include "ui/Cartes.h"
 #include "ui/PageBiblio.h"
@@ -59,6 +60,16 @@ private:
     {
         explicit Entete (PluginEditor& editeur) : e (editeur) { setInterceptsMouseClicks (false, true); }
         void paint (juce::Graphics&) override;
+        PluginEditor& e;
+    };
+    /** Dit au guet quel controle la main vient de toucher. */
+    struct Temoin : juce::MouseListener
+    {
+        explicit Temoin (PluginEditor& editeur) : e (editeur) {}
+        void mouseDown (const juce::MouseEvent& m) override { noter ("clic", m); }
+        void mouseUp (const juce::MouseEvent& m) override { noter ("relache", m); }
+        void mouseWheelMove (const juce::MouseEvent& m, const juce::MouseWheelDetails&) override { noter ("molette", m); }
+        void noter (const char* quoi, const juce::MouseEvent&);
         PluginEditor& e;
     };
     void timerCallback() override { battre(); }
@@ -133,6 +144,8 @@ private:
     bool dsVu = false, seqVu = true, sonVu = true;
     std::unique_ptr<juce::FileChooser> chooser;
 
+    juce::SharedResourcePointer<ddm::Guet> guet;
+    Temoin temoin { *this };
     std::unique_ptr<juce::TooltipWindow> tooltips; // la page Sequences a deja la sienne
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
