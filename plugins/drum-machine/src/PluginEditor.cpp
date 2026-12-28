@@ -4,7 +4,7 @@ using namespace ddm;
 using ddm::ui::fr;
 
 PluginEditor::PluginEditor (PluginProcessor& p)
-    : AudioProcessorEditor (&p), processor (p), c (p), pageKit (c), pageSon (c), pageMix (c), pageBiblio (c), bandePas (c), pageLive (c)
+    : AudioProcessorEditor (&p), processor (p), c (p), pageKit (c), pageSon (c), pageMix (c), pageBiblio (c), bandePas (c), pageLive (c), cartes (c)
 {
     processor.accorder(); // la grille connait les pistes du kit des la premiere image
     c.m = processor.modele();
@@ -21,6 +21,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         montrer (bibliotheque);
         pageBiblio.montrerSons (c.piste, true);
     };
+    c.ouvrirCartes = [this] (bool kits) { cartes.ouvrir (kits); };
     c.selectionChange = [this] {
         for (auto* q : pages)
             q->rafraichir();
@@ -126,6 +127,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     contenu.addChildComponent (pageLive);
     pageLive.setBounds (16, 54, largeurBase - 32, 864);
 
+    contenu.addChildComponent (cartes);
+    cartes.setBounds (12, 50, largeurBase - 24, 874);
+    seqVue.ouvrirPatterns = [this] (uint32_t roles) { cartes.ouvrir (false, roles); };
+    auto& carte = seqVue.laCarte();
+    carte.nom = [this] { return cartes.nomEnCours(); };
+    carte.aime = [this] { return cartes.aimeEnCours(); };
+    carte.aimer = [this] { cartes.aimerEnCours(); };
+    carte.voisin = [this] (int sens) { cartes.voisin (sens); };
+    carte.ouvrir = [this] { cartes.ouvrir (false); };
+
     // L'en-tete, au-dessus de tout
     contenu.addAndMakeVisible (entete);
     entete.setBounds (0, 0, largeurBase, droz::ui::metrics::header);
@@ -200,6 +211,7 @@ std::vector<juce::Component*> PluginEditor::surSynthese()
 void PluginEditor::ouvrir (int laquelle)
 {
     laquelle = juce::jlimit (0, (int) nbPages - 1, laquelle);
+    cartes.fermer();
     if (laquelle == page)
         return;
     if (page == live)
@@ -209,12 +221,7 @@ void PluginEditor::ouvrir (int laquelle)
     page = laquelle;
     processor.pageVue = page;
     bPages[(size_t) page].setToggleState (true, juce::dontSendNotification);
-    tooltips = nullptr;
-    if (page != sequences)
-    {
-        tooltips = std::make_unique<juce::TooltipWindow> (&contenu);
-        tooltips->setLookAndFeel (&look);
-    }
+    accorderBulles();
     seqVue.setVisible (page == sequences);
     colonne.setVisible (page == synthese);
     for (auto* b : surSynthese())
@@ -229,6 +236,19 @@ void PluginEditor::ouvrir (int laquelle)
     contenu.repaint();
     if (page != sequences && isShowing())
         grabKeyboardFocus();
+}
+
+void PluginEditor::accorderBulles()
+{
+    const bool voulues = page != sequences || cartes.isVisible();
+    if (voulues == (tooltips != nullptr))
+        return;
+    tooltips = nullptr;
+    if (voulues)
+    {
+        tooltips = std::make_unique<juce::TooltipWindow> (&contenu);
+        tooltips->setLookAndFeel (&look);
+    }
 }
 
 void PluginEditor::placer()
@@ -370,6 +390,8 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
             ouvrir (i);
             return true;
         }
+    if (cartes.isVisible())
+        return cartes.keyPressed (k);
     if (page == sequences) // elle a deja pris les siennes
         return false;
     if (page == synthese && onglet == bibliotheque && pageBiblio.touche (k))
@@ -453,6 +475,9 @@ void PluginEditor::battre()
     }
     else if (page == live)
         pageLive.tic();
+    accorderBulles();
+    if (cartes.isVisible())
+        cartes.tic();
     const bool ds = processor.sequenceurVivant.load(), ici = processor.seqActif(), sons = bPages[synthese].allume();
     if (ds != dsVu || ici != seqVu || sons != sonVu || (tempsMessage > 0 && --tempsMessage == 0))
     {

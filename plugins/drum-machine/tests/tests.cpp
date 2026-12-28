@@ -760,6 +760,17 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         e->choisirPiste (2);
         e->ouvrir (PluginEditor::sequences);
         image ("0-sequences");
+        e->laVueSequences().montrerOnglet (2);
+        image ("0-roles");
+        e->laVueSequences().montrerOnglet (1);
+        e->lesCartes().ouvrir (false);
+        e->lesCartes().montrer (ddm::ui::Cartes::Genre::famille, juce::String::fromUTF8 (dds::styleDuRang (0).famille));
+        image ("0-patterns");
+        image ("0-patterns");
+        e->lesCartes().ouvrir (true);
+        image ("0-kits");
+        image ("0-kits");
+        e->lesCartes().fermer();
         e->montrer (PluginEditor::son);
         image ("0-synthese");
         for (const char* id : { "live_vivant", "live_poids", "live_espace", "live_energie", "live_salete" })

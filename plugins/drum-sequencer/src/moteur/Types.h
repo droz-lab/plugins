@@ -220,7 +220,14 @@ struct Editions
     uint8_t claveExtPas = 0;           // clave imposee par Cosmogony (0 = aucune) : pas par mesure
     uint8_t claveExt[8] {};            // ses accents, 2 mesures x 32 bits, petit-boutiste
     uint8_t decalageLibre[maxPistes - nbPistes] {}; // 0.29 : graine propre des pistes 13 a 16 (le de de la piste)
-    uint8_t reserve[maxPistes * 4 - 9 - 14 - 35 - (maxPistes - nbPistes)] {};
+    // Dans la Drum Machine, swing et placement sont par role (rang du role - 1) : le cinquieme est ici, a la fin de la reserve
+    uint8_t swingCinq = 0;
+    int8_t placeCinq = 0;
+    static_assert (maxPistes * 4 - 9 - 14 - 35 - (maxPistes - nbPistes) == 2);
+    uint8_t& swingDe (int i) noexcept { return i < 4 ? swingGroupe[i] : swingCinq; }
+    uint8_t swingDe (int i) const noexcept { return i < 4 ? swingGroupe[i] : swingCinq; }
+    int8_t& placeDe (int i) noexcept { return i < 4 ? placeGroupe[i] : placeCinq; }
+    int8_t placeDe (int i) const noexcept { return i < 4 ? placeGroupe[i] : placeCinq; }
     Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
 };
 

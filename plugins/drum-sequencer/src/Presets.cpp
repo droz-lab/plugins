@@ -2,6 +2,8 @@
 #include "PluginProcessor.h"
 #include "Presets.h"
 
+#include <bit>
+
 #include <droz/bibliotheque_ui.h>
 
 #include <map>
@@ -172,3 +174,60 @@ dds::Instantane PluginProcessor::aTraversCadenas (const dds::Instantane& cible) 
     }
     return x;
 }
+
+namespace ds_presets
+{
+std::string ecrirePhraseKit (const PluginProcessor::PhraseKit& k)
+{
+    return droz::ui::presets::base64 (&k, sizeof (k));
+}
+
+bool lirePhraseKit (const std::string& b64, PluginProcessor::PhraseKit& k)
+{
+    const auto mb = droz::ui::presets::debase64 (b64);
+    if (mb.getSize() != sizeof (k))
+        return false;
+    std::memcpy (&k, mb.getData(), sizeof (k));
+    k.pas = juce::jlimit (2, dds::maxPas, k.pas);
+    return true;
+}
+
+bi::Preset presetPhrase (const PluginProcessor& proc, const PluginProcessor::PhraseKit& k, const juce::String& nom)
+{
+    static const char* const nomsRoles[] = { "", "pouls", "backbeat", "clave", "réponse", "accomp.", "libre" };
+    bi::Preset p;
+    p.plugin = plugin;
+    p.version = JucePlugin_VersionString;
+    p.type = bi::Type::motifs;
+    p.sousCat = bi::sc::rythme;
+    p.format = formatPhrase;
+    bi::Rythme r;
+    const int N = juce::jlimit (2, dds::maxPas, k.pas);
+    r.pasParTemps = dds::pasParTemps (N);
+    r.tempsParMesure = juce::jmax (1, N / juce::jmax (1, r.pasParTemps));
+    std::vector<std::string> roles;
+    for (int v = 0; v < dds::maxPistes; ++v)
+        if (((k.pistes >> v) & 1u) != 0)
+        {
+            bi::PisteRythme t;
+            t.role = proc.nomPiste (v).toLowerCase().toStdString();
+            const int n = proc.reglagePiste (v, PluginProcessor::ChampPiste::note);
+            t.note = n > 0 ? n : -1;
+            for (int s = 0; s < N; ++s)
+            {
+                t.velocites.push_back (k.a[v][s].on ? k.a[v][s].vel : 0);
+                t.probabilites.push_back (k.a[v][s].prob);
+            }
+            r.pistes.push_back (std::move (t));
+            const std::string nr = nomsRoles[juce::jlimit (0, 6, (int) k.role[v])];
+            if (std::find (roles.begin(), roles.end(), nr) == roles.end())
+                roles.push_back (nr);
+        }
+    p.contenu = bi::avecExtension (bi::ecrireRythme (r), plugin, ecrirePhraseKit (k));
+    p.nom = nom.toStdString();
+    p.etiquettes.push_back (ddsui::nomsStyles()[static_cast<int> (proc.apvts.getRawParameterValue ("style")->load())].toLowerCase().toStdString());
+    p.etiquettes.insert (p.etiquettes.end(), roles.begin(), roles.end());
+    p.etiquettes.push_back (std::popcount (k.pistes) == 1 ? "piste" : "phrase");
+    return p;
+}
+} // namespace ds_presets

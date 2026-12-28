@@ -124,12 +124,21 @@ PluginProcessor::PhraseKit PluginProcessor::phraseDroz (int style, uint32_t grai
     return p;
 }
 
-void PluginProcessor::appliquerPhrase (uint32_t cibles, const PhraseKit& p)
+void PluginProcessor::poserPattern (int style, uint32_t graine, int intensite, const PhraseKit& p)
+{
+    choisirGroove (style, graine, intensite);
+    appliquerPhrase (p.pistes, p, false);
+}
+
+void PluginProcessor::appliquerPhrase (uint32_t cibles, const PhraseKit& p, bool annulable)
 {
     if (p.pistes == 0 || cibles == 0)
         return;
-    noterIdee();
-    pousserAnnulation();
+    if (annulable)
+    {
+        noterIdee();
+        pousserAnnulation();
+    }
     bool pris[dds::maxPistes] {};
     const int nb = std::min (nbPistesActives(), (int) dds::maxPistes);
     std::vector<std::pair<int, int>> paires; // cible, source
@@ -213,4 +222,17 @@ void PluginProcessor::choisirGroove (int style, uint32_t graine, int intensite)
         prm->endChangeGesture();
     }
     memoireActive = -1;
+}
+
+bool PluginProcessor::retouche() const
+{
+    for (const int d : decalage)
+        if (d != 0)
+            return true;
+    for (const auto& ab : editionsUI.def)
+        for (const auto& piste : ab)
+            for (const auto pas : piste)
+                if (pas != 0)
+                    return true;
+    return false;
 }

@@ -297,4 +297,9 @@ inline droz::ui::Bibliotheque::Client client (PluginProcessor& proc, std::functi
     c.cadenasChange = [&proc] (const bi::Cadenas& k) { proc.cadenas = k; };
     return c;
 }
+/** Une phrase (PhraseKit) dans un preset : pas lisibles par les autres plugins, et la phrase complete en extension. */
+std::string ecrirePhraseKit (const PluginProcessor::PhraseKit& k);
+bool lirePhraseKit (const std::string& b64, PluginProcessor::PhraseKit& k);
+/** Le preset d'une phrase, pret a enregistrer, avec ses etiquettes (style, roles, piste ou phrase). */
+bi::Preset presetPhrase (const PluginProcessor& proc, const PluginProcessor::PhraseKit& k, const juce::String& nom);
 } // namespace ds_presets

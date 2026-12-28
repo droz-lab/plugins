@@ -369,6 +369,10 @@ void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
     etat.setAttribute ("live_pads", t.joinIntoString (" "));
     etat.setAttribute ("live_ressort", vueLive.ressort);
     etat.setAttribute ("live_base", choixBase.load());
+    etat.setAttribute ("pattern_cle", garde.cle);
+    etat.setAttribute ("pattern_nom", garde.nom);
+    etat.setAttribute ("pattern_style", garde.style);
+    etat.setAttribute ("pattern_graine", (int) garde.graine);
 }
 
 bool PluginProcessor::lireFusion (juce::XmlElement& etat)
@@ -387,6 +391,7 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
             if (const auto* k = e->getChildByName ("KIT"); k != nullptr)
                 if (const int i = e->getIntAttribute ("rang", -1); i >= 0 && i < SeqProcessor::nbMemoires)
                     lues[i] = k->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    garderPattern ({ etat.getStringAttribute ("pattern_cle"), etat.getStringAttribute ("pattern_nom"), etat.getIntAttribute ("pattern_style", -1), (uint32_t) juce::jmax (0, etat.getIntAttribute ("pattern_graine")) });
     live::Montre v;
     if (const auto t = juce::StringArray::fromTokens (etat.getStringAttribute ("live_macros"), " ", ""); t.size() == live::Montre::nbM)
         for (int i = 0; i < live::Montre::nbM; ++i)

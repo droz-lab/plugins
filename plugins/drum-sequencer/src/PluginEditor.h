@@ -235,7 +235,12 @@ private:
     const droz::reperes::Miniature& vignette (int m);
     juce::Rectangle<float> pad (int i) const;
     juce::Rectangle<float> boutonBanque (int k) const;
-    juce::Rectangle<float> pastille (int i) const { return pad (i).removeFromTop (24.0f).removeFromRight (24.0f).reduced (3.0f); }
+    juce::Rectangle<float> pastille (int i) const 
+    {
+        if (processor.sons() != nullptr) // plus petite : les reperes sont a cote
+            return pad (i).removeFromTop (20.0f).removeFromRight (18.0f).withSizeKeepingCentre (9.0f, 9.0f);
+        return pad (i).removeFromTop (24.0f).removeFromRight (24.0f).reduced (3.0f);
+    }
     void renommer (int m);
     void choisirCouleur (int m);
     PluginProcessor& processor;
@@ -679,11 +684,42 @@ private:
     juce::Rectangle<int> puceRelation (int i, int k) const;
     PluginProcessor& processor;
     std::array<juce::ComboBox, 5> avec, fins;
+    // Dans la Drum Machine, chaque role a aussi son swing et son placement
+    bool parRole() const { return processor.sons() != nullptr; }
+    std::array<droz::ui::Curseur, 5> swings, places;
+    int debutAvec() const { return parRole() ? 494 : xAvec; }
     juce::StringArray pistesVues;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauInteractions)
 };
 
-/** Tout le contenu, dessine a sa taille de base puis mis a l'echelle d'un bloc par l'editeur. */
+/** Le pattern en cours, en haut a gauche (Drum Machine) : sa miniature, son nom, son etoile. Le style est pose dessus. */
+class CartePattern final : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit CartePattern (PluginProcessor& p) : processor (p) { setRepaintsOnMouseActivity (true); }
+    std::function<juce::String()> nom;
+    std::function<bool()> aime;
+    std::function<void()> aimer, ouvrir;
+    std::function<void (int)> voisin;
+    void maj();
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override { repaint(); }
+    juce::String getTooltip() override;
+    static constexpr int xTexte = 106;
+
+private:
+    juce::Rectangle<int> etoile() const { return { getWidth() - 28, 4, 22, 22 }; }
+    juce::Rectangle<int> fleche (int sens) const { return { getWidth() - (sens > 0 ? 24 : 44), 30, 20, 20 }; }
+    PluginProcessor& processor;
+    droz::reperes::Miniature dessin;
+    juce::String texte;
+    uint32_t vuEditions = 0, vuKit = 0;
+    dds::Reglages rVu {};
+    bool etoileVue = false, neuf = true;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CartePattern)
+};
+
 /** 0.24 (Zomban) : bibliotheque visuelle a cote des des. Deux manieres d'explorer : le de (hasard) ou choisir ici,
     parmi des apercus (idees du generateur, ou mes phrases rangees). Portee : une piste, un role, la selection ou tout. */
 class ChoixPhrases final : public juce::Component, public juce::TooltipClient
@@ -747,6 +783,10 @@ public:
     PadsMemoire& lesMemoires() noexcept { return pads; }
     void basculerExport();
     void dire (const juce::String& t) { message (t); }
+    /** La bibliotheque de patterns de la Drum Machine ; roles : ceux qu'on veut prendre (0 : tous). */
+    std::function<void (uint32_t)> ouvrirPatterns;
+    CartePattern& laCarte() noexcept { return carte; }
+    void montrerOnglet (int onglet); // 0 Jeu, 1 Structure, 2 Roles, 3 Courbes, 4 Memoires, 5 Avance
 
 private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -759,7 +799,6 @@ private:
     juce::String getTooltip() override;
     juce::Rectangle<int> croixMesure (int i) const { return caseMesure (i).withSize (14, 14).translated (46, 9); } // 0.16 : couper la mesure
     void majBoutons();
-    void montrerOnglet (int onglet);
 
     PluginProcessor& processor;
     droz::ui::LookAndFeel look;
@@ -862,6 +901,8 @@ private:
     droz::ui::Knob claveK { "Clave", juce::String::fromUTF8 ("Clave : combien la clave mène les autres rôles. 0 = groove d'avant, 50 = la clave mène, 100 = tout tourne autour d'elle."), " %" };
     std::unique_ptr<SliderAttachment> vieAtt;
     juce::ComboBox rndCible;
+    droz::reperes::ChoixRoles roles; // a la place de rndCible dans la Drum Machine
+    CartePattern carte { processor };
     Bouton crayonB, gommeB, avanceB, resumeSeqB;
     std::array<Bouton, 6> onglets; // 0.23 : Jeu, Structure, Interactions, Courbes, Memoires, Avance (dans le bas)
     PadJeu padC { processor, 2 }, padD { processor, 3 };
@@ -870,6 +911,7 @@ private:
         zoneMutation { 16, 606, 1088, 54 }, zoneJeu { 16, 668, 1088, 250 }, zoneOnglet { 16, 694, 1088, 224 };
     juce::Rectangle<int> zoneMemoires = zoneOnglet, zoneGestes = zoneOnglet;
     int barreY = 258;
+    static constexpr int xVitesses = 262;
     void placerZones();
     juce::Rectangle<int> enTeteCompo() const { return { 16, 112, 260, 14 }; }
     // 24/12 (Zomban) : une fenetre en bas et une a droite ; chacune montre la page choisie (Jeu, Structure,

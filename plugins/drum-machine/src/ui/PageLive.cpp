@@ -593,7 +593,7 @@ PageLive::PageLive (Contexte& contexte)
     avant.onClick = [this] { c.dire (fr (c.p.avantLive() ? "Revenu à l'idée d'avant." : "Rien avant.")); };
     portee.regler ("Agit sur", 56, { "Tout", "Pattern", "Sons" }, [this] { return c.p.porteeMemoire.load(); }, [this] (int i) { c.p.porteeMemoire = c.p.porteeVarier = i; });
     portee.setTooltip (fr ("Ce que changent les boutons du dessus et le rappel d'une mémoire : le pattern et les sons, ou l'un des deux."));
-    bascule.relier (ds.getParameter ("bascule"), fr ("Tombe à"), 56, { "Temps", "Mesure", "Cycle", "Cosmo" });
+    bascule.relier (ds.getParameter ("bascule"), fr ("Tombe à"), 56, { "Temps", "Mesure", fr ("Séquence"), "Cosmo" });
     bascule.setTooltip (fr ("Quand la nouvelle idée ou la mémoire entre : au temps, à la mesure, au cycle, ou comme le dit Cosmogony."));
     memoires.titre = false;
     memoires.reserve = 660.0f;

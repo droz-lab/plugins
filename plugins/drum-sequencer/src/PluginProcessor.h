@@ -159,6 +159,8 @@ public:
     void muter (int groupe = -1, uint32_t masque = 0);
     // 0.22 : par role (de, coupure, solo des tuiles)
     void muterRole (int role);
+    /** Plusieurs roles d'un coup (bit role - 1) : une seule idee, un seul pas d'annulation. */
+    void muterRoles (uint32_t roles);
     bool roleMuet (int role) const;
     bool roleSolo (int role) const;
     void basculerMuetRole (int role);
@@ -181,12 +183,16 @@ public:
     /** Une idee du generateur : style, graine et intensite donnes, sans mes pas ecrits. */
     PhraseKit phraseDroz (int style, uint32_t graine, int intensite) const;
     /** Pose la phrase sur les pistes cibles (non verrouillees) : meme piste si elle y est, sinon meme role, sinon dans l'ordre. */
-    void appliquerPhrase (uint32_t cibles, const PhraseKit& p);
+    void appliquerPhrase (uint32_t cibles, const PhraseKit& p, bool annulable = true);
+    /** Un pattern garde : le style et l'idee dont il vient (ses fills et variations), puis ses pas. Une seule annulation. */
+    void poserPattern (int style, uint32_t graine, int intensite, const PhraseKit& p);
     /** Tout le groove : style + graine + intensite (le groove reste vivant, rien n'est ecrit a la main). */
     void choisirGroove (int style, uint32_t graine, int intensite);
     /** La graine de l'idee k de la bibliotheque, et le rang de celle qui joue (-1 : une autre). */
     static constexpr int nbIdeesDroz = 240;
     static uint32_t graineIdee (int k) noexcept { return static_cast<uint32_t> (1 + (k * 7919 + 101) % 9999); }
+    /** Des pas ecrits a la main, ou des pistes retirees au de : ce n'est plus tout a fait l'idee de depart. */
+    bool retouche() const;
     int ideeDroz() const;
     uint32_t pistesDuRole (int role) const;
     // 0.22 : « Avant », les 8 dernieres idees (fil de l'interface)
@@ -333,10 +339,11 @@ public:
     void reglerClaveModele (int m, bool annulable = true);
     int claveDose() const noexcept { return editionsUI.claveDose == 0 ? 50 : editionsUI.claveDose - 1; }
     void reglerClaveDose (int pourcent);
-    int swingGroupe (int g) const noexcept { return g >= 0 && g < 4 && editionsUI.swingGroupe[g] != 0 ? editionsUI.swingGroupe[g] - 1 : 0; } // 0 = suit le general
-    void reglerSwingGroupe (int g, int pourcent);
-    int placeGroupe (int g) const noexcept { return g >= 0 && g < 4 ? editionsUI.placeGroupe[g] : 0; }
-    void reglerPlaceGroupe (int g, int ms);
+    // g : le groupe (kick + snare, hats, percus, ajoutees) ; dans la Drum Machine, le role - 1 (0 a 4)
+    int swingGroupe (int g) const noexcept { return g >= 0 && g < 5 && editionsUI.swingDe (g) != 0 ? editionsUI.swingDe (g) - 1 : 0; } // 0 = suit le general
+    void reglerSwingGroupe (int g, int pourcent, bool annulable = true);
+    int placeGroupe (int g) const noexcept { return g >= 0 && g < 5 ? editionsUI.placeDe (g) : 0; }
+    void reglerPlaceGroupe (int g, int ms, bool annulable = true);
     uint32_t claveJouee() const; // accents de la mesure A, tels que le moteur les suit
     bool claveSuivie() const noexcept { return claveDeCosmogony; }
     // 0.22 (Zomban) : onglets Structure (arc et fills au crayon, drop pose) et Interactions (rang, lien, relation, fin de phrase).

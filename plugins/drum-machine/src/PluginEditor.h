@@ -2,6 +2,7 @@
 
 #include "ExportAudio.h"
 #include "ui/BandePas.h"
+#include "ui/Cartes.h"
 #include "ui/PageBiblio.h"
 #include "ui/PageKit.h"
 #include "ui/PageLive.h"
@@ -37,6 +38,8 @@ public:
     void montrerCarte (bool oui) { pageBiblio.montrerCarte (oui); }
     ddm::ui::PageBiblio& biblio() { return pageBiblio; }
     ddm::ui::PageLive& laPageLive() { return pageLive; }
+    ddm::ui::Cartes& lesCartes() { return cartes; }
+    ::Contenu& laVueSequences() { return seqVue; }
     bool keyPressed (const juce::KeyPress&) override;
     void montrerElan (bool oui) { pageSon.montrerElan (oui); }
     void montrerFace (int f) { pageSon.montrerFace (f); }
@@ -59,6 +62,7 @@ private:
     };
     void timerCallback() override { battre(); }
     void peindre (juce::Graphics&);
+    void accorderBulles(); // la page Sequences a deja les siennes, sauf sous la bibliotheque de cartes
     void placer(); // la colonne des pistes suit la grille de la page Sequences
     void menuReglages();
     void menuExport();
@@ -95,6 +99,7 @@ private:
     std::array<ddm::ui::Page*, nbOnglets> pages { &pageKit, &pageSon, &pageMix, &pageBiblio };
     ddm::ui::BandePas bandePas;
     ddm::ui::PageLive pageLive;
+    ddm::ui::Cartes cartes; // par-dessus les pages
     ddm::ui::Onde ondeChoisie;
     uint64_t empreinteChoisie = 0;
     juce::Rectangle<int> zKit, zChoisie;

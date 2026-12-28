@@ -194,6 +194,11 @@ public:
     /** L'export audio : il continue si la fenetre se ferme. Fil des messages. */
     ExportAudio& exporteur();
 
+    /** Le pattern a soi qui joue : il garde son nom tant que son style et sa graine ne changent pas (bibliotheque de cartes). */
+    struct PatternGarde { juce::String cle, nom; int style = -1; uint32_t graine = 0; };
+    PatternGarde patternGarde() const { const juce::ScopedLock l (verrou); return garde; }
+    void garderPattern (const PatternGarde& g) { const juce::ScopedLock l (verrou); garde = g; }
+
     // La page Live
     static juce::String idLive (int i) { return "live_" + juce::String (ddm::live::macros[i].id); }
     ddm::live::Montre montre() const { const juce::ScopedLock l (verrou); return vueLive; }
@@ -223,6 +228,7 @@ public:
     std::atomic<double> frequence { 48000.0 };
 
 private:
+    PatternGarde garde; // sous verrou
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void timerCallback() override;
     void parameterValueChanged (int, float) override {} // peut venir du fil audio (automation) : ce n'est pas un geste

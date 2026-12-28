@@ -1018,27 +1018,29 @@ void PluginProcessor::reglerClaveDose (int pourcent)
     publierEditions();
 }
 
-void PluginProcessor::reglerSwingGroupe (int g, int pourcent)
+void PluginProcessor::reglerSwingGroupe (int g, int pourcent, bool annulable)
 {
-    if (g < 0 || g >= 4)
+    if (g < 0 || g >= 5)
         return;
     const auto v = static_cast<uint8_t> (pourcent <= 0 ? 0 : 1 + juce::jlimit (50, 75, pourcent));
-    if (editionsUI.swingGroupe[g] == v)
+    if (editionsUI.swingDe (g) == v)
         return;
-    pousserAnnulation();
-    editionsUI.swingGroupe[g] = v;
+    if (annulable)
+        pousserAnnulation();
+    editionsUI.swingDe (g) = v;
     publierEditions();
 }
 
-void PluginProcessor::reglerPlaceGroupe (int g, int ms)
+void PluginProcessor::reglerPlaceGroupe (int g, int ms, bool annulable)
 {
-    if (g < 0 || g >= 4)
+    if (g < 0 || g >= 5)
         return;
     const auto v = static_cast<int8_t> (juce::jlimit (-20, 30, ms));
-    if (editionsUI.placeGroupe[g] == v)
+    if (editionsUI.placeDe (g) == v)
         return;
-    pousserAnnulation();
-    editionsUI.placeGroupe[g] = v;
+    if (annulable)
+        pousserAnnulation();
+    editionsUI.placeDe (g) = v;
     publierEditions();
 }
 
@@ -1822,16 +1824,19 @@ bool PluginProcessor::retablir()
     return true;
 }
 
-void PluginProcessor::muterRole (int role)
+void PluginProcessor::muterRole (int role) { muterRoles (1u << (role - 1)); }
+
+void PluginProcessor::muterRoles (uint32_t roles)
 {
+    const auto dedans = [&] (int v) { const int r = roleEffectif (v); return r >= 1 && (roles >> (r - 1) & 1u) != 0; };
     uint32_t m = 0;
     for (int v = 0; v < dds::nbPistes; ++v)
-        if (roleEffectif (v) == role)
+        if (dedans (v))
             m |= 1u << v;
     if (m != 0)
         muter (0, m);
     for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : rejouees (autre graine)
-        if (roleEffectif (v) == role)
+        if (dedans (v))
             tirerPiste (v);
 }
 
@@ -3107,6 +3112,9 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         Xs[v] = x;
         joueV[v] = joue;
     }
+    dds::roles::Role roleJoue[dds::maxPistes] {}; // le swing et le placement de la Drum Machine sont par role
+    if (J.leger)
+        dds::rolesDuKit (st, K, R.role, roleJoue);
     if (partieForcee < 0 && (T == nullptr || (T->montee < 0.0 && ! T->impact)))
     {
         // 0.22 (Zomban) : interactions. Le rang garde plus ou moins d'ornements, la fin de phrase suit le reglage du role,
@@ -3213,10 +3221,11 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         const double hu = std::max (0.0, dds::hash (m, v, 43) * 2 - 1) * humainMs * st.humain / 1000.0;
         const double tc = (v < dds::nbPistes ? st.toucher[v] : 0.0) / 1000.0 * std::min (1.5, humainMs / 6.0);
         // 0.17 (Zomban) : swing et placement par groupe (K+S, hats, percus, ajoutees)
-        const int grp = v < 4 ? 0 : (v < 8 ? 1 : (v < 12 ? 2 : 3));
-        const int swG = J.x.ed.swingGroupe[grp];
+        // Dans la Drum Machine : par role ; une piste sans role (Libre) suit le swing general
+        const int grp = J.leger ? (int) roleJoue[v] - 1 : (v < 4 ? 0 : (v < 8 ? 1 : (v < 12 ? 2 : 3)));
+        const int swG = grp >= 0 && grp < 5 ? J.x.ed.swingDe (grp) : 0;
         const double swingG = (swG == 0 || dds::ternaire (N) || sReel % 2 == 0) ? 0.0 : ((swG - 1) / 100.0 * 2.0 - 1.0) * P - swing;
-        const double placeG = juce::jlimit (-20, 30, (int) J.x.ed.placeGroupe[grp]) / 1000.0 / secParPpq;
+        const double placeG = juce::jlimit (-20, 30, grp >= 0 && grp < 5 ? (int) J.x.ed.placeDe (grp) : 0) / 1000.0 / secParPpq;
         const double t0 = stepPpq + swingG + placeG + (hu + tc) / secParPpq;
         const int r = std::max<int> (1, x.roll);
         const double sub = P * std::max<int> (1, x.span) / r;
@@ -4708,6 +4717,8 @@ void PluginProcessor::geste (int g)
             break;
         default: break;
     }
+    if (integration != nullptr && (g == 1 || g == 3)) // le curseur Energie suit
+        poser ("intensite_visee", juce::jlimit (1.0f, 5.0f, val ("intensite_visee") + (g == 1 ? 1.0f : -1.0f)));
 }
 
 //==============================================================================
