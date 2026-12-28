@@ -1503,13 +1503,17 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
     if (! avecSequenceur) // un projet d'avant la 0.6 : joue par des notes, comme avant
         poser ("seq_actif", 0.0f);
-    // Une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
-    for (int i = 0; i < live::nbLive; ++i)
-        if (live::retiree (i))
-            poser (idLive (i).toRawUTF8(), 0.0f);
-    for (const char* s : { "live_drop_macro", "live_fill_macro" })
-        if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
-            poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
+    // Projet d'avant la 0.8 : une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
+    const bool avant08 = ! xml->getBoolAttribute ("swing_par_role", false);
+    if (avant08)
+    {
+        for (int i = 0; i < live::nbLive; ++i)
+            if (live::retiree (i))
+                poser (idLive (i).toRawUTF8(), 0.0f);
+        for (const char* s : { "live_drop_macro", "live_fill_macro" })
+            if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
+                poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
+    }
     muetConnu = false;
     etatNeuf = true; // l'historique repart de ce projet
     revision.fetch_add (1);
