@@ -8,13 +8,13 @@ end
 local function val(a, i) return V[a] and V[a][i or 1] end
 local function dernier(chemin) for i = #envoyes, 1, -1 do if envoyes[i][1] == chemin then return envoyes[i][2] end end end
 attendre(4)
-verifier(val("/droz/orb2/nom", 3) == 1 and val("/droz/ds1/nom", 3) == 1 and val("/droz/dm1/nom", 3) == 1 and val("/droz/bio1/nom", 3) == 1 and val("/droz/ore1/nom", 3) == 1, "les plugins ouverts sont annonces")
+verifier((not pages.orbiter or val("/droz/orb2/nom", 3) == 1) and val("/droz/ds1/nom", 3) == 1 and val("/droz/dm1/nom", 3) == 1 and (not pages.biocycles or val("/droz/bio1/nom", 3) == 1) and (not pages.oreille or val("/droz/ore1/nom", 3) == 1), "les plugins ouverts sont annonces")
 
 -- Chaque adresse lue par une page existe vraiment
 local places = { ds = "ds" .. (val("/droz/dm1/seq") or 1), dm = "dm1", orb = "orb1", bio = "bio1", t = "1", o = "1" }
 local absentes, nb = {}, 0
 attendre(0.5)
-for pg = 1, 7 do allerPage(pg); attendre(2.5) end
+for pg in pairs(pages) do allerPage(pg); attendre(2.5) end
 for nom, x in pairs(tousControles) do
   for cle, a in (x.n.tag or ""):gmatch("([^=;]+)=([^;]*)") do
     if (cle == "p" or cle == "q" or cle == "lit" or cle == "a") and not a:find("/cmd/", 1, true) and not a:find("{[semncLXY]%d") and not a:find("^/droz/looper/") and not a:find("/etiquette/", 1, true) and not a:find("^/droz/ore[2-6]") and not a:find("^/droz/musicien/[2-6]") and not (cle == "a" and (a:find("^/cosmo/") or a:find("^/droz/piste/"))) then
@@ -27,8 +27,9 @@ end
 local l = {}; for a in pairs(absentes) do l[#l + 1] = a end; table.sort(l)
 verifier(#l == 0, nb .. " adresses de la tablette, inconnues des plugins : " .. table.concat(l, " "))
 
+if pages.live then
 -- Live
-allerPage(1); attendre(1)
+allerPage("live"); attendre(1)
 glisser(trouver("k=f", "p=/droz/cosmo/energie"), 0.8); attendre(1)
 verifier(math.abs(val("/droz/cosmo/energie") - 0.8) < 0.02, "energie de Cosmogony : 80 %")
 verifier(math.abs(trouver("k=f", "p=/droz/cosmo/energie").vals.x - 0.8) < 0.02, "le curseur reste ou il a ete pose")
@@ -44,19 +45,23 @@ appuyer(trouver("k=b", "a=/cosmo/partie", "v=2")); attendre(2.5); verifier(val("
 appuyer(trouver("k=b", "a=/droz/cosmo/effet1/bascule")); attendre(0.8); verifier(val("/droz/cosmo/effet1") == 1, "effet 1 allume")
 appuyer(trouver("k=b", "a=/droz/cosmo/effet1/bascule")); attendre(0.6)
 appuyer(trouver("k=b", "a=/droz/cosmo/cmd/drop")); attendre(0.6)
-verifier(val("/cosmo/etat/drop") ~= 0 or val("/droz/live/drop/arme") ~= 0, "drop lance"); photo(sortie .. "/etat1.tsv")
+verifier(val("/cosmo/etat/drop") ~= 0 or val("/droz/live/drop/arme") ~= 0, "drop lance"); photo(sortie .. "/etat_live.tsv")
 appuyer(trouver("k=b", "a=/droz/cosmo/cmd/annuler")); attendre(1); verifier(val("/cosmo/etat/drop") == 0 and val("/droz/live/drop/arme") == 0, "drop annule")
 
 local bpm = tonumber((val("/droz/cosmo/tempo", 2):match("^[%d.]+")))
 appuyer(trouver("k=b", "a=/droz/cosmo/tempo", "pas=1")); attendre(1); verifier(tonumber((val("/droz/cosmo/tempo", 2):match("^[%d.]+"))) == bpm + 1, "tempo : 1 BPM par appui")
+end
 
+if pages.pistes then
 -- Pistes
-allerPage(2); attendre(1)
-appuyer(trouver("k=b", "a=/droz/piste/2/coupe")); attendre(1); verifier(val("/droz/piste/2", 4) == 1, "piste 2 coupee"); photo(sortie .. "/etat2.tsv")
+allerPage("pistes"); attendre(1)
+appuyer(trouver("k=b", "a=/droz/piste/2/coupe")); attendre(1); verifier(val("/droz/piste/2", 4) == 1, "piste 2 coupee"); photo(sortie .. "/etat_pistes.tsv")
 appuyer(trouver("k=b", "a=/droz/piste/2/coupe")); attendre(1); verifier(val("/droz/piste/2", 4) == 0, "piste 2 revenue")
+end
 
+if pages.machine then
 -- Drum Machine : la page Live
-allerPage(3); attendre(2.5)
+allerPage("machine"); attendre(2.5)
 local DS = "/droz/ds" .. val("/droz/dm1/seq") .. "/"
 verifier(val("/droz/dm1/seq") >= 1 and val(DS .. "nom", 3) == 1, "la Drum Machine dit ou est son sequenceur (" .. DS .. ")")
 local style = val(DS .. "style", 2)
@@ -72,8 +77,27 @@ local titre = trouver("fn=macro", "n=1").vals.text
 suivant("macro 1", "/droz/dm1/etiquette/146", "a=/droz/{dm}/cmd/note", "v=208")
 verifier(trouver("fn=macro", "n=1").vals.text ~= titre, "son nom change aussi : " .. titre .. " puis " .. trouver("fn=macro", "n=1").vals.text)
 appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=200")); attendre(1)
-verifier(trouver("fn=macro", "n=1").vals.text == "Vie", "et revient")
-glisser(trouver("k=f", "p=/droz/{dm}/{L1}"), 0.8); attendre(0.8); verifier(math.abs(val("/droz/dm1/live_vie") - 0.8) < 0.02, "macro Vie : " .. tostring(val("/droz/dm1/live_vie", 2)))
+verifier(trouver("fn=macro", "n=1").vals.text == titre, "et revient")
+glisser(trouver("k=f", "p=/droz/{dm}/{L2}"), 0.8); attendre(0.8); verifier(math.abs(val("/droz/dm1/live_vivant") - 0.8) < 0.02, "macro Vivant : " .. tostring(val("/droz/dm1/live_vivant", 2)))
+do -- la longueur du freeze suit l'ordre de l'ecran, pas celui du parametre
+  local lu = {}
+  for _ = 1, 9 do appuyer(trouver("k=b", "a=/droz/{ds}/freeze_longueur", "pas=-1")); attendre(0.1) end; attendre(0.8)
+  for i = 1, 8 do lu[i] = tostring(val(DS .. "freeze_longueur", 2)); appuyer(trouver("k=b", "a=/droz/{ds}/freeze_longueur", "pas=1")); attendre(0.8) end
+  verifier(table.concat(lu, ", ") == "½ temps, 1 temps, 2 temps, ½ mesure, 1 mesure, 2 mesures, 4 mesures, 4 mesures", "longueur du freeze : " .. table.concat(lu, ", "))
+end
+verifier(trouver("fn=macro", "n=2").vals.text == "Vivant", "les macros de la 0.8 ont leur nom")
+do -- Base, son choix, les gestes
+  local function etats() return val("/droz/dm1/etiquette/158") end
+  appuyer(trouver("k=b", "v=249")); attendre(0.8); verifier(etats():match("^%d,%d,%d,1,") ~= nil, "Base allumee (" .. etats() .. ")")
+  appuyer(trouver("k=b", "v=251")); attendre(0.8); verifier(trouver("fn=base").vals.text == "+ hat ouvert", "Base garde aussi le hat ouvert")
+  appuyer(trouver("k=b", "v=250")); appuyer(trouver("k=b", "v=249")); attendre(0.8); verifier(etats():match("^%d,%d,%d,0,0$") ~= nil, "Base rendue")
+  for n, v in ipairs { 246, 247, 248 } do
+    local avant = val("/droz/dm1/etiquette/16") .. val(DS .. "densite") .. val(DS .. "complexite") .. val(DS .. "energie") .. val(DS .. "etiquette/12")
+    appuyer(trouver("k=b", "v=" .. v)); attendre(4.5)
+    print("         geste " .. v .. (avant ~= val("/droz/dm1/etiquette/16") .. val(DS .. "densite") .. val(DS .. "complexite") .. val(DS .. "energie") .. val(DS .. "etiquette/12") and " : change" or " : rien de visible"))
+  end
+  verifier(val("/droz/dm1/etiquette/159"):match("^%d+$") and #val("/droz/dm1/etiquette/159") == 16, "une couleur par piste : " .. val("/droz/dm1/etiquette/159"))
+end
 suivant("pad 2", "/droz/dm1/etiquette/155", "a=/droz/{dm}/cmd/note", "v=221")
 appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=217")); attendre(1)
 local pad = trouver("k=x", "p=/droz/{dm}/{X1}")
@@ -104,10 +128,10 @@ appuyer(trouver("k=b", "do=choisir", "f=dm", "n=1")); attendre(1.5)
 appuyer(trouver("k=b", "v=234")); attendre(1); verifier(val("/droz/dm1/p1_coupe") == 1, "sans kick")
 verifier(trouver("fn=coupe", "n=1").etat.color.r > 0.8, "la piste coupee est rouge"); appuyer(trouver("k=b", "v=234")); attendre(1); verifier(val("/droz/dm1/p1_coupe") == 0, "le kick revient")
 appuyer(trouver("k=b", "a=/droz/{dm}/p{s3}_coupe/bascule")); attendre(0.8)
-appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=242")); attendre(0.8); verifier(val("/droz/dm1/etiquette/158"):match("^0,2,") ~= nil, "une memoire ne rappelle que les sons")
+appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=242")); attendre(0.8); verifier(val("/droz/dm1/etiquette/158"):match("^0,2,2,") ~= nil, "Agit sur : les sons seulement, memoires et Varier")
 appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=240")); attendre(0.5)
-appuyer(trouver("k=b", "a=/droz/{ds}/cmd/garder")); attendre(1.5); verifier(val(DS .. "memoires") > 0, "une memoire gardee"); photo(sortie .. "/etat3.tsv")
-appuyer(trouver("k=b", "a=/droz/{dm}/p{s3}_coupe/bascule")); appuyer(trouver("k=b", "v=238")); attendre(1); verifier(val("/droz/dm1/live_vie") == 0.5, "tout au neutre")
+appuyer(trouver("k=b", "a=/droz/{ds}/cmd/garder")); attendre(1.5); verifier(val(DS .. "memoires") > 0, "une memoire gardee"); photo(sortie .. "/etat_machine.tsv")
+appuyer(trouver("k=b", "a=/droz/{dm}/p{s3}_coupe/bascule")); appuyer(trouver("k=b", "v=238")); attendre(1); verifier(val("/droz/dm1/live_vivant") == 0.5, "tout au neutre")
 
 -- Le bandeau, depuis n'importe quel onglet : le looper enregistre un reglage d'un autre plugin
 appuyer(trouver("k=b", "a=/droz/looper/rec")); attendre(0.6); verifier(val("/droz/live/looper") == 1, "REC allume")
@@ -128,12 +152,13 @@ do
   verifier(max - min > 0.2, ("le reglage bouge tout seul (%.2f a %.2f)"):format(min, max))
 end
 appuyer(trouver("k=b", "a=/droz/looper/prise/1/muet")); attendre(0.6); verifier(val("/droz/live/prise/1", 3) == 4, "boucle 1 coupee")
-allerPage(4); attendre(1.5); photo(sortie .. "/etat8.tsv")
+if pages.kit then allerPage("kit"); attendre(1.5) end; photo(sortie .. "/etat_looper.tsv")
 appuyer(trouver("k=b", "a=/droz/looper/prise/1/effacer")); attendre(0.6); verifier(val("/droz/live/prise/1", 3) == 0 and val("/droz/live/prise/2", 3) == 3, "boucle 1 effacee, la 2 garde sa place")
 appuyer(trouver("k=b", "a=/droz/looper/vider")); attendre(0.5); verifier(val("/droz/live/prise/2", 3) == 3, "Vider : un appui court ne fait rien")
 appuyer(trouver("k=b", "a=/droz/looper/vider"), 1); attendre(0.6); verifier(val("/droz/live/looper", 3) == 0, "Vider : tenir efface tout")
-appuyer(trouver("k=b", "do=partie", "n=1")); attendre(2.5); verifier(val("/cosmo/etat/partie") == 3, "bandeau : partie suivante (Montee)")
+end
 
+if pages.kit then
 -- Kit
 attendre(0.5)
 appuyer(trouver("k=b", "do=piste", "n=3")); attendre(0.5)
@@ -145,10 +170,12 @@ glisser(trouver("k=f", "p=/droz/{dm}/p{s3}_niveau"), 0.5); attendre(0.8); verifi
 glisser(trouver("k=f", "p=/droz/{dm}/kit_filtre"), 0.2); attendre(0.6)
 do local v = trouver("k=f", "p=/droz/{dm}/kit_filtre").c.values; v.touch = true; v.touch = false; attendre(0.08); v.touch = true; v.touch = false end
 attendre(0.8); verifier(val("/droz/dm1/kit_filtre") == 0.5, "deux touches rapides : le filtre du kit revient au centre")
-glisser(trouver("k=f", "p=/droz/{dm}/kit_filtre"), 0.4); attendre(0.8); photo(sortie .. "/etat4.tsv")
+glisser(trouver("k=f", "p=/droz/{dm}/kit_filtre"), 0.4); attendre(0.8); photo(sortie .. "/etat_kit.tsv")
+end
 
+if pages.orbiter then
 -- Orbiter
-allerPage(5); attendre(1)
+allerPage("orbiter"); attendre(1)
 appuyer(trouver("k=b", "do=choisir", "f=orb", "n=2")); attendre(1.5)
 local role = val("/droz/orb2/role", 2)
 for _ = 1, 5 do appuyer(trouver("k=b", "a=/droz/{orb}/role", "pas=1")); attendre(0.05) end
@@ -158,15 +185,21 @@ local idee = val("/droz/orb2/etiquette/1"); appuyer(trouver("k=b", "a=/droz/{orb
 promener(trouver("k=x", "p=/droz/{orb}/vie"), 0.65, 0.6); attendre(0.8); verifier(math.abs(val("/droz/orb2/vie") - 0.65) < 0.02 and math.abs(val("/droz/orb1/vie") - 0.4) < 0.02, "Vie de l'Orbiter 2 seulement")
 appuyer(trouver("k=b", "a=/droz/{orb}/cmd/memoire", "v=4")); attendre(0.5); appuyer(trouver("k=b", "a=/droz/{orb}/cmd/garder")); attendre(1.5)
 -- (la case 3 est deja prise partout : la scene gardee dans Cosmogony)
-verifier(val("/droz/orb2/memoires", 1) >= 8 and val("/droz/orb1/memoires", 1) < 8, "case 4 gardee dans l'Orbiter 2 seulement : " .. val("/droz/orb2/memoires", 1) .. ", case " .. val("/droz/orb2/memoires", 2)); photo(sortie .. "/etat5.tsv")
+verifier(val("/droz/orb2/memoires", 1) >= 8 and val("/droz/orb1/memoires", 1) < 8, "case 4 gardee dans l'Orbiter 2 seulement : " .. val("/droz/orb2/memoires", 1) .. ", case " .. val("/droz/orb2/memoires", 2)); photo(sortie .. "/etat_orbiter.tsv")
+end
 
+if pages.biocycles then
 -- Biocycles
-allerPage(6); attendre(1.5)
+allerPage("biocycles"); attendre(1.5)
 local ens = val("/droz/bio1/etiquette/8"); appuyer(trouver("k=b", "a=/droz/{bio}/cmd/note", "v=101")); attendre(1.5); verifier(val("/droz/bio1/etiquette/8") ~= ens, "ensemble suivant (" .. tostring(ens) .. " puis " .. tostring(val("/droz/bio1/etiquette/8")) .. ")")
 glisser(trouver("k=f", "p=/droz/{bio}/o2_max"), 0.6); attendre(0.8); verifier(math.abs(val("/droz/bio1/o2_max") - 0.6) < 0.02, "maximum de la courbe 2")
 appuyer(trouver("k=b", "a=/droz/{bio}/eco_type", "pas=1")); attendre(1); verifier(val("/droz/bio1/eco_type", 2) ~= "Aucun", "ecosysteme : " .. tostring(val("/droz/bio1/eco_type", 2)))
-appuyer(trouver("k=b", "a=/droz/{bio}/cmd/varier")); attendre(2); photo(sortie .. "/etat6.tsv")
+appuyer(trouver("k=b", "a=/droz/{bio}/cmd/varier")); attendre(2); photo(sortie .. "/etat_biocycles.tsv")
+end
 
+if pages.oreille then
 -- Oreille
-allerPage(7); attendre(1.5)
-glisser(trouver("k=f", "p=/droz/ore1/seuil"), 0.5); attendre(0.8); verifier(math.abs(val("/droz/ore1/seuil") - 0.5) < 0.02, "seuil de l'Oreille"); photo(sortie .. "/etat7.tsv")
+allerPage("oreille"); attendre(1.5)
+glisser(trouver("k=f", "p=/droz/ore1/seuil"), 0.5); attendre(0.8); verifier(math.abs(val("/droz/ore1/seuil") - 0.5) < 0.02, "seuil de l'Oreille"); photo(sortie .. "/etat_oreille.tsv")
+end
+

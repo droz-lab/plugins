@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Fabrique « Droz Live.tosc », l'interface TouchOSC de tous les VST de la serie du live.
 
-    python generer.py [sortie.tosc] [--plan plan.json]
+    python generer.py [sortie.tosc] [--pages machine,kit] [--plan plan.json]
+
+--pages ne garde que ces pages (live, pistes, machine, kit, orbiter, biocycles, oreille) : un petit fichier par VST. Le script et le
+bandeau sont les memes dans tous les fichiers et chaque page porte ce qu'elle montre : une page copiee entre deux de ces fichiers garde
+ses adresses. Avec --pages, la sortie est a donner : « Droz Live.tosc » reste celui de tous les VST.
 
 Le fichier .tosc est un XML compresse (zlib). Chaque controle porte dans son « tag » ce qu'il fait ; la logique est dans
 racine.lua. Le protocole est decrit en tete de ../src/Tablette.h. --plan ecrit aussi la liste des controles (tests)."""
@@ -9,7 +13,7 @@ import json, pathlib, re, sys, uuid, zlib
 import xml.etree.ElementTree as ET
 
 ICI = pathlib.Path(__file__).resolve().parent
-L, H, ONGLETS, BANDE = 1200, 800, 44, 104 # le bandeau du bas reste sous tous les onglets
+L, H, ONGLETS, BANDE = 1200, 800, 44, 60 # le bandeau du bas reste sous tous les onglets
 HP = H - ONGLETS - BANDE
 FOND, PANNEAU, TOUCHE, TEXTE, GRIS = '0E0F11', '17191D', '2A2E34', 'FFFFFF', '9AA0A8'
 ORANGE, CYAN, AMBRE, VIOLET, VERT, ROUGE = 'FF5C1F', '38C6D9', 'F2B33D', '9B7BFF', '35B59B', 'E0443E'
@@ -18,11 +22,15 @@ SCRIPT_BOUTON = 'function onValueChanged(cle)\n  if cle == "touch" then root:not
 
 SCRIPT_PAD = SCRIPT.replace('cle == "x"', 'cle == "x" or cle == "y"')
 
-compte = 0
+# La couleur d'un son (droz::reperes::son de la Drum Machine) en fond sombre ; la meme table est dans racine.lua
+SOMBRES = ['5A2412', '1F3560', '34502A', '55502A', '5A2D42', '4A3424', '4A463C', '39424A']
+
+compte, dans, rangs = 0, '', {}
 def nom():
+    """Un nom unique d'un fichier a l'autre : page + rang."""
     global compte
-    compte += 1
-    return f'k{compte}'
+    compte += 1; rangs[dans] = rangs.get(dans, 0) + 1
+    return f'{dans}{rangs[dans]}'
 
 def noeud(type_, frame, couleur, nom_, extra=(), valeurs=(), enfants=()):
     return dict(type=type_, frame=[int(round(v)) for v in frame], couleur=couleur, nom=nom_, extra=dict(extra), valeurs=list(valeurs), enfants=list(enfants))
@@ -82,11 +90,11 @@ class Page:
                              'outline': ('b', 1), 'outlineStyle': ('i', 1), 'tag': ('s', tag(k='x', p=px, q=py, d=d, res=res)), 'script': ('s', SCRIPT_PAD)}, [('x', 0.5), ('y', 0.5), ('touch', 'false')]))
         self.label(x + 8, y + 38, w - 16, 18, ny and '↑ ' + ny, 11, GRIS, aligne=1, **ey)
         self.label(x + 8, y + h - 22, w - 16, 18, nx and nx + ' →', 11, GRIS, aligne=3, **ex)
-    def menu(self, x, y, w, h, texte, p, moins=None, plus=None, val=None):
-        """- valeur + : tenir pour avancer."""
+    def menu(self, x, y, w, h, texte, p, moins=None, plus=None, val=None, ordre=None):
+        """- valeur + : tenir pour avancer. ordre : les choix du parametre dans l'ordre de l'ecran, quand il differe."""
         b = min(h + 6, 52, w * .24)
-        self.touche(x, y, b, h, '−', 20, **(moins or dict(a=p, pas=-1)))
-        self.touche(x + w - b, y, b, h, '+', 20, **(plus or dict(a=p, pas=1)))
+        self.touche(x, y, b, h, '−', 20, **(moins or dict(a=p, pas=-1, ord=ordre)))
+        self.touche(x + w - b, y, b, h, '+', 20, **(plus or dict(a=p, pas=1, ord=ordre)))
         if texte:
             self.label(x + b, y, w - 2 * b, h * .42, texte, 11, GRIS)
             self.label(x + b, y + h * .38, w - 2 * b, h * .6, '', 14 if w > 200 else 12, **(val or dict(p=p, i=2)))
@@ -105,8 +113,8 @@ class Page:
     def choix(self, x, y, w, h, f, nb, cols=None):
         for n, r in enumerate(cases(x, y, w, h, cols or nb, -(-nb // (cols or nb))), 1):
             self.touche(*r, str(n), 13, etiq=dict(fn='place', f=f, n=n), do_='choisir', f=f, n=n)
-    def etat(self, x, y, w, h, f=None):
-        self.label(x, y, w, h, '', 12, TEXTE, PANNEAU, fn='etat', f=f)
+    def etat(self, x, y, w, h, f=None, s=None):
+        self.label(x, y, w, h, '', 12, TEXTE, PANNEAU, fn='etat', f=f, s=s)
 
 def cases(x, y, w, h, cols, lignes, e=6):
     cw, ch = (w - e * (cols - 1)) / cols, (h - e * (lignes - 1)) / lignes
@@ -175,33 +183,40 @@ def machine():
     """Memes macros et memes pads que la page Live du plugin (Live.h) : changer ici change la-bas, et l'inverse."""
     p = Page('DRUM MACHINE'); D, S = '/droz/{dm}/', '/droz/{ds}/'; note = D + 'cmd/note'
     p.choix(8, 8, 120, 46, 'dm', 2)
-    p.menu(134, 8, 250, 46, 'Kit', None, dict(a=note, v=100), dict(a=note, v=101), dict(p=D + 'etiquette/128'))
-    p.menu(390, 8, 200, 46, 'Rythme', None, dict(a=S + 'cmd/note', v=100), dict(a=S + 'cmd/note', v=101), dict(p=S + 'etiquette/12'))
-    p.menu(596, 8, 230, 46, 'Style', S + 'style')
-    p.touche(832, 8, 74, 46, 'Neutre', 13, a=note, v=238); p.touche(912, 8, 74, 46, 'Ressort', 13, etiq=dict(fn='choix_live', n=1, v=1), a=note, v=239)
-    p.etat(992, 8, 200, 46, 'dm')
+    p.menu(134, 8, 270, 46, 'Kit', None, dict(a=note, v=100), dict(a=note, v=101), dict(p=D + 'etiquette/128'))
+    p.menu(410, 8, 210, 46, 'Rythme', None, dict(a=S + 'cmd/note', v=100), dict(a=S + 'cmd/note', v=101), dict(p=S + 'etiquette/12'))
+    p.menu(626, 8, 240, 46, 'Style', S + 'style')
+    p.bascule(872, 8, 74, 46, 'Pattern', D + 'seq_actif', taille=12); p.bascule(952, 8, 74, 46, 'Sons', D + 'son_actif', taille=12)
+    p.etat(1032, 8, 160, 46, 'dm', s=1)
     x, w = 8, 196
     p.touche(x, 62, w, 88, 'DROP', 24, etiq=dict(fn='drop', m=S), a=S + 'cmd/drop')
-    p.touche(x, 156, w, 34, 'Annuler le drop', 13, a=S + 'cmd/annuler')
-    p.menu(x, 196, w, 46, 'Montée', S + 'drop_montee')
-    a, b = cases(x, 248, w, 76, 2, 1)
-    p.touche(*a, 'FILL\n(tenir)', 14, fond='3A2C66', a=note, v=230, rel=231); p.touche(*b, 'ROLL\n(tenir)', 14, fond='3A2C66', a=note, v=232, rel=233)
-    a, b = cases(x, 330, w, 46, 2, 1); p.touche(*a, 'Sans kick', 13, a=note, v=234); p.touche(*b, 'Sans hats', 13, a=note, v=235)
-    a, b = cases(x, 382, w, 54, 2, 1); p.touche(*a, 'Varier', 16, fond='17424A', a=note, v=236); p.touche(*b, 'Avant', 14, a=note, v=237)
-    p.bascule(x, 442, w, 46, 'FREEZE', S + 'freeze', c=CYAN, encre='0E0F11')
-    for n, r in enumerate(cases(212, 62, 980, 236, 4, 1, 8), 1):
+    p.touche(x, 156, w, 30, 'Annuler le drop', 13, a=S + 'cmd/annuler')
+    p.menu(x, 192, w, 42, 'Montée', S + 'drop_montee')
+    a, b = cases(x, 240, w, 80, 2, 1)
+    p.touche(*a, 'FILL\n(tenir)', 14, fond='3A2C66', a=note, v=230, rel=231); p.touche(*b, 'ROLL\n(tenir)', 14, fond='5A4312', a=note, v=232, rel=233)
+    a, b = cases(x, 326, w, 70, 2, 1)
+    p.bascule(*a, 'FREEZE', S + 'freeze', c=CYAN, encre='0E0F11'); p.touche(*b, 'BASE', 14, etiq=dict(fn='choix_live', n=4, v=1), a=note, v=249)
+    p.menu(x, 402, w, 42, 'Longueur du freeze', S + 'freeze_longueur', ordre='4.5.6.0.1.2.3') # de ½ temps a 4 mesures
+    p.menu(x, 450, w, 42, 'Base garde', None, dict(a=note, v=250), dict(a=note, v=251), dict(fn='base'))
+    a, b = cases(x, 498, w, 34, 2, 1)
+    p.touche(*a, 'Neutre', 13, a=note, v=238); p.touche(*b, 'Ressort', 13, etiq=dict(fn='choix_live', n=1, v=1), a=note, v=239)
+    for n, r in enumerate(cases(212, 62, 980, 226, 4, 1, 8), 1):
         p.pad(*r, '', D + '{X%d}' % n, D + '{Y%d}' % n, etiq=(dict(fn='pad', n=n, ax=1), dict(fn='pad', n=n, ax=2), dict(fn='pad', n=n, ax=3)), d='macro', res=1,
               sur=dict(a=note, v=215 + n), plus=dict(a=note, v=219 + n))
-    for n, (x, y, w, h) in enumerate(cases(212, 304, 980, 184, 8, 1, 8), 1):
-        p.touche(x, y, 30, 30, '◀', 12, a=note, v=199 + n); p.touche(x + w - 30, y, 30, 30, '▶', 12, a=note, v=207 + n)
-        p.label(x + 30, y, w - 60, 30, '', 12, fn='macro', n=n)
+    for n, (x, y, w, h) in enumerate(cases(212, 294, 980, 184, 8, 1, 8), 1):
+        p.touche(x, y, 28, 30, '◀', 12, a=note, v=199 + n); p.touche(x + w - 28, y, 28, 30, '▶', 12, a=note, v=207 + n)
+        p.label(x + 28, y, w - 56, 30, '', 11, fn='macro', n=n)
         p.fader(x, y + 14, w, h - 14, '', D + '{L%d}' % n, d='macro', valeur=False, etiq=dict(p=D + '{L%d}' % n, i=2))
-    p.panneau(8, 494, 552, 150, 'Mémoires')
-    for n, (r, t) in enumerate(zip(cases(110, 497, 252, 24, 3, 1), ['Tout', 'Rythme', 'Sons'])): p.touche(*r, t, 11, etiq=dict(fn='choix_live', n=2, v=n), a=note, v=240 + n)
-    p.touche(432, 497, 120, 24, 'Garder', 12, a=S + 'cmd/garder')
-    p.memoires(16, 526, 536, 112, S)
-    p.panneau(568, 494, 624, 150, 'Pistes : toucher pour couper')
-    for s, r in enumerate(cases(576, 518, 608, 120, 8, 2), 1):
+    for n, (r, t) in enumerate(zip(cases(212, 484, 222, 48, 3, 1), ['Tout', 'Pattern', 'Sons'])): p.touche(*r, t, 13, etiq=dict(fn='choix_live', n=2, v=n), a=note, v=240 + n)
+    for r, (t, v) in zip(cases(442, 484, 750, 48, 5, 1), [('Varier', 236), ('Développer', 246), ('Contraster', 247), ('Dépouiller', 248), ('Avant', 237)]):
+        p.touche(*r, t, 15, fond=None if v == 237 else '17424A', a=note, v=v)
+    p.panneau(8, 538, 552, 150, 'Mémoires')
+    p.touche(432, 541, 120, 24, 'Garder', 12, a=S + 'cmd/garder')
+    p.memoires(16, 570, 536, 112, S)
+    p.panneau(568, 538, 624, 150, 'Pistes : toucher pour couper')
+    for r, (t, v, c) in zip(cases(810, 541, 374, 24, 4, 1), [('Kick', 234, 0), ('Snares', 252, 1), ('Hats', 235, 2), ('Percus', 253, 4)]):
+        p.touche(*r, t, 12, fond=SOMBRES[c], a=note, v=v)
+    for s, r in enumerate(cases(576, 570, 608, 112, 8, 2), 1):
         p.touche(*r, '', 10, etiq=dict(fn='coupe', n=s), a=D + 'p{s%d}_coupe/bascule' % s)
     return p
 
@@ -295,24 +310,15 @@ def oreille():
 
 # ---- Le bandeau : sous tous les onglets ------------------------------------------------------------------------------
 def bandeau():
-    p = Page(''); C, E = '/droz/cosmo/', '/droz/looper/'
-    h = BANDE - 12
-    p.touche(6, 6, 96, h, 'REC', 22, etiq=dict(fn='rec'), do_='bascule', a=E + 'rec', lit='/droz/live/looper')
-    p.menu(108, 6, 128, 44, 'Boucle', None, dict(a=E + 'longueur', v=-1), dict(a=E + 'longueur', v=1), dict(fn='longueur'))
-    a, b = cases(108, 54, 128, 44, 2, 1, 4)
-    p.touche(*a, '↶ prise', 12, a=E + 'annuler'); p.touche(*b, 'Vider\n(tenir)', 11, a=E + 'vider', tenir=1)
-    for n, (x, y, w, hh) in enumerate(cases(242, 6, 516, h, 6, 1, 5), 1):
-        q = f'/droz/live/prise/{n}'
-        p.touche(x, y, w, hh - 34, '', 11, etiq=dict(fn='prise', n=n), a=E + f'prise/{n}/muet')
-        p.fader(x, y + hh - 32, w - 30, 32, '', q + '/avance', c=ROUGE, valeur=False, actif=False)
-        p.touche(x + w - 28, y + hh - 32, 28, 32, '✕', 13, a=E + f'prise/{n}/effacer')
-    p.touche(766, 6, 96, h, 'DROP', 20, etiq=dict(fn='drop'), a=C + 'cmd/drop')
-    p.touche(868, 6, 40, 44, '◀', do_='partie', n=-1); p.label(910, 6, 98, 44, '', 13, TEXTE, PANNEAU, fn='nom_partie'); p.touche(1010, 6, 40, 44, '▶', do_='partie', n=1)
-    p.fader(868, 54, 182, 44, 'Énergie', C + 'energie')
-    for r, (t, k) in zip(cases(1056, 6, 138, h, 2, 2, 4), [('Varier', dict(a=C + 'cmd/varier', fond='17424A')), ('Annuler', dict(a=C + 'cmd/note', v=240)), ('Freeze', None), ('', None)]):
-        if t == 'Freeze': p.bascule(*r, t, C + 'effet1', c=CYAN, encre='0E0F11', taille=13)
-        elif k: p.touche(*r, t, 13, **k)
-        else: p.label(*r, '', 12, TEXTE, PANNEAU, fn='mesure')
+    """Le looper, et rien d'autre (Zomban, 28/12) : une seule ligne."""
+    p = Page(''); E = '/droz/looper/'; y, h = 6, BANDE - 12
+    p.touche(6, y, 96, h, 'REC', 20, etiq=dict(fn='rec'), do_='bascule', a=E + 'rec', lit='/droz/live/looper')
+    p.menu(108, y, 146, h, 'Boucle', None, dict(a=E + 'longueur', v=-1), dict(a=E + 'longueur', v=1), dict(fn='longueur'))
+    p.touche(260, y, 74, h, '↶ prise', 12, a=E + 'annuler'); p.touche(340, y, 74, h, 'Vider\n(tenir)', 11, a=E + 'vider', tenir=1)
+    for n, (x, _, w, _) in enumerate(cases(422, y, 772, h, 6, 1, 6), 1):
+        p.touche(x, y, w - 34, h - 10, '', 11, etiq=dict(fn='prise', n=n), a=E + f'prise/{n}/muet')
+        p.fader(x, y + h - 8, w - 34, 8, '', f'/droz/live/prise/{n}/avance', c=ROUGE, valeur=False, actif=False)
+        p.touche(x + w - 32, y, 32, h, '✕', 13, a=E + f'prise/{n}/effacer')
     return p
 
 # ---- Ecriture --------------------------------------------------------------------------------------------------------
@@ -349,17 +355,25 @@ def tables_live():
     bloc = h[h.index('padsLive[] = {'):]; bloc = bloc[:bloc.index('};')]
     pads = re.findall(r'\{ "([^"]+)", (?:"(\w+)", "(\w+)"|nullptr, nullptr) \}', bloc)
     ids = [m[0] for m in macros]
-    assert len(macros) == 32 and len(pads) == 17 and all(not x or (x in ids and y in ids) for _, x, y in pads), 'Live.h a change : revoir tables_live'
+    table = h[h.index('macros[] = {'):]; table = table[:table.index('\n};')]
+    assert len(macros) == len(re.findall(r'^    \{ "', table, re.M)) and len(pads) == bloc.count('{') - 1 and all(not x or (x in ids and y in ids) for _, x, y in pads), 'Live.h a change : revoir tables_live'
     lua = lambda l: '{ ' + ', '.join('{ ' + ', '.join(v if v in ('true', 'false') else f'"{v}"' for v in x) + ' }' for x in l) + ' }'
     return f'local MACROS = {lua(macros)}\nlocal PADS = {lua(pads)}'
 
-def document():
+# Chaque page : ses places (ce que Cosmogony doit envoyer quand elle est a l'ecran)
+PAGES = {'live': (live, 'cosmo'), 'pistes': (pistes, 'cosmo'), 'machine': (machine, 'cosmo,{dm},{ds}'), 'kit': (kit, 'cosmo,{dm}'), 'orbiter': (orbiter, 'cosmo,{orb}'),
+         'biocycles': (biocycles, 'cosmo,{bio}'), 'oreille': (oreille, 'cosmo,' + ','.join(f'ore{n}' for n in range(1, 7)))}
+
+def document(voulues):
+    global dans
     pages = []
-    for k, p in enumerate([live(), pistes(), machine(), kit(), orbiter(), biocycles(), oreille()], 1):
-        pages.append(noeud('GROUP', (0, ONGLETS, L, HP), FOND, f'page{k}', {'tabLabel': ('s', p.titre), 'tabColorOff': ('c', '1B1D21'), 'tabColorOn': ('c', ORANGE), 'textColorOff': ('c', GRIS), 'textColorOn': ('c', TEXTE),
+    for k in voulues:
+        dans = k + '_'; p = PAGES[k][0]()
+        pages.append(noeud('GROUP', (0, ONGLETS, L, HP), FOND, 'page_' + k, {'tag': ('s', tag(k='p', vue=PAGES[k][1])), 'tabLabel': ('s', p.titre), 'tabColorOff': ('c', '1B1D21'), 'tabColorOn': ('c', ORANGE if len(voulues) > 1 else '1B1D21'), 'textColorOff': ('c', GRIS), 'textColorOn': ('c', TEXTE),
                            'interactive': ('b', 1)}, [('touch', 'false')], p.n))
     pager = noeud('PAGER', (0, 0, L, H - BANDE), FOND, 'pages', {'tabLabels': ('b', 1), 'tabbar': ('b', 1), 'tabbarDoubleTap': ('b', 0), 'tabbarSize': ('i', ONGLETS), 'textSizeOff': ('i', 14), 'textSizeOn': ('i', 14)},
                   [('page', 0), ('touch', 'false')], pages)
+    dans = 'bandeau_'
     bas = noeud('GROUP', (0, H - BANDE, L, BANDE), '1E2126', 'bandeau', {'interactive': ('b', 1), 'cornerRadius': ('f', 0)}, [('touch', 'false')], bandeau().n)
     logique = (ICI / 'racine.lua').read_text('utf8').replace('--@LIVE@', tables_live())
     return noeud('GROUP', (0, 0, L, H), FOND, 'Droz Live', {'script': ('s', logique)}, [('touch', 'false')], [pager, bas])
@@ -367,8 +381,10 @@ def document():
 if __name__ == '__main__':
     args = sys.argv[1:]
     plan = args.pop(args.index('--plan') + 1) if '--plan' in args else None
-    args = [a for a in args if a != '--plan']
-    doc = document()
+    voulues = args.pop(args.index('--pages') + 1).split(',') if '--pages' in args else list(PAGES)
+    args = [a for a in args if a not in ('--plan', '--pages')]
+    if voulues != list(PAGES) and not args: sys.exit('--pages : donner aussi le fichier de sortie')
+    doc = document(voulues)
     racine = ET.Element('lexml', version='6'); ecrire(doc, racine)
     xml = b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(racine, encoding='utf-8')
     sortie = pathlib.Path(args[0]) if args else ICI / 'Droz Live.tosc'
