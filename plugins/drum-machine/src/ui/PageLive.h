@@ -1,10 +1,9 @@
-// La page Live : rien a regler, tout a jouer. Drop, memoires, gestes, macros et pads au choix (Live.h), pistes a couper.
+// La page Live : rien a regler, tout a jouer. Ce qu'on pousse (drop, freeze, fill, roll, base), les memoires et ce qui
+// invente, les macros et les pads au choix (Live.h), les groupes et les pistes a couper.
 #pragma once
 
 #include "../Sequenceur.h"
 #include "Outils.h"
-
-#include <droz/bouton_drop.h>
 
 namespace ddm::ui
 {
@@ -30,6 +29,66 @@ private:
     juce::Colour teinte;
 };
 
+/** Un reglage a crans : son nom, puis « ‹ valeur › ». Les fleches vont au cran d'a cote, le centre ouvre la liste. */
+class Fleches final : public juce::Component
+{
+public:
+    Fleches();
+    /** ordre : les valeurs (reelles) du parametre dans l'ordre des fleches, avec leur nom. */
+    void relier (juce::RangedAudioParameter* p, const juce::String& nom, int largeurNom, std::vector<std::pair<int, juce::String>> ordre, const juce::String& aide, juce::Colour couleur = couleurs::text);
+    /** Sans parametre : une valeur d'ici. */
+    void relier (std::function<int()> lire, std::function<void (int)> ecrire, const juce::String& nom, int largeurNom, std::vector<std::pair<int, juce::String>> ordre, const juce::String& aide, juce::Colour couleur = couleurs::text);
+    void tic();
+    void paint (juce::Graphics&) override;
+    void resized() override { valeur.setBounds (getLocalBounds().withTrimmedLeft (large)); }
+
+private:
+    void aller (int rang);
+    int rang() const;
+    juce::String libelle;
+    int large = 0, vu = -2;
+    std::vector<std::pair<int, juce::String>> crans;
+    std::function<int()> lit;
+    std::function<void (int)> ecrit;
+    Defileur valeur;
+};
+
+/** Un gros bouton de scene : son icone, son nom, sa couleur. Tenir : il agit tant qu'on appuie. */
+class Pousse final : public juce::Button
+{
+public:
+    using Dessin = std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)>;
+    Pousse (const char* nom, juce::Colour c, Dessin d, bool aTenir);
+    std::function<void (bool)> tenir;
+    /** Allume ; part : de 0 a 1, ce qui est rempli (la montee d'un drop) ; bat : il attend. */
+    void etat (bool allume, float part = 1.0f, bool bat = false);
+    void paintButton (juce::Graphics&, bool survol, bool appui) override;
+    void buttonStateChanged() override;
+    const bool aTenir;
+
+private:
+    juce::Colour teinte;
+    Dessin dessin;
+    bool tenu = false, on = false, attend = false;
+    float rempli = 1.0f;
+};
+
+/** Le nom de la macro (ou du pad) a cette place ; un clic ouvre la bibliotheque de macros, chacune avec ce qu'elle fait. */
+class ChoixMacro final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    enum Sorte { macro, pad, macroOuRien };
+    explicit ChoixMacro (Sorte s) : sorte (s) { setRepaintsOnMouseActivity (true); }
+    std::function<void (int)> choisi; // -1 : rien
+    void montrer (int rang);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+private:
+    const Sorte sorte;
+    int vu = -2;
+};
+
 class PageLive final : public Page, private juce::MultiTimer
 {
 public:
@@ -43,21 +102,9 @@ public:
     void lacher();
 
 private:
-    static constexpr int nbM = live::Montre::nbM, nbP = live::Montre::nbP;
+    static constexpr int nbM = live::Montre::nbM, nbP = live::Montre::nbP, nbGroupes = 4;
 
-    /** Un bouton qui agit tant qu'on le tient. */
-    struct Tenir final : juce::TextButton
-    {
-        std::function<void (bool)> tenir;
-        void buttonStateChanged() override
-        {
-            const bool b = isDown();
-            if (b != std::exchange (tenu, b) && tenir)
-                tenir (b);
-        }
-        bool tenu = false;
-    };
-    /** Une macro : son nom ouvre la liste, le potard la joue, ses cibles sont ecrites dessous. */
+    /** Une macro : son nom ouvre la liste, le potard la joue, ce qu'elle fait est ecrit dessous. */
     struct Potard final : juce::Component
     {
         explicit Potard (PageLive& p);
@@ -65,7 +112,7 @@ private:
         void resized() override;
         void montrer (int macro);
         PageLive& page;
-        juce::ComboBox choix;
+        ChoixMacro choix { ChoixMacro::macro };
         juce::Slider bouton { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
         std::unique_ptr<AttacheSlider> lien;
         int macro = -1;
@@ -88,46 +135,48 @@ private:
         SeqProcessor& seq;
         bool tenu = false;
     };
-    /** Une piste : toucher la coupe, tenir la joue seule. */
+    /** Une piste, ou un groupe entier : toucher la coupe, tenir la joue seule. */
     struct Tuile final : juce::Component, juce::SettableTooltipClient
     {
-        Tuile (PageLive& p, int i) : page (p), piste (i) { setRepaintsOnMouseActivity (true); }
+        Tuile (PageLive& p, int i, bool g) : page (p), numero (i), groupe (g) { setRepaintsOnMouseActivity (true); }
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseUp (const juce::MouseEvent&) override;
         void tic();
+        std::vector<int> pistes() const;
         PageLive& page;
-        const int piste;
+        const int numero;
+        const bool groupe;
         float niveau = 0.0f;
         bool seule = false, muette = false;
     };
 
-    void timerCallback (int piste) override;
+    void timerCallback (int tuile) override;
+    Tuile& tuile (int rang) { return rang < nbPistes ? *tuiles[(size_t) rang] : *groupes[(size_t) (rang - nbPistes)]; }
     void montrerPad (int k, int pad);
-    void majPieces();
-    bool coupees (std::initializer_list<live::Famille> familles) const;
     void poser (juce::RangedAudioParameter* p, float v01);
+    void inventer (PluginProcessor::Geste g);
 
     SeqProcessor& seq;
-    droz::ui::BoutonDrop drop { "Drop" };
-    Cran montee, respiration, intensite, rappel, bascule, portee;
+    Pousse drop, freeze, fill, roll, base;
+    Fleches montee, respiration, intensite, longueurFreeze, choixBase;
+    std::array<droz::reperes::BoutonRepere, 3> gestes;
+    droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" }, biblio { droz::ui::BoutonIcone::Icone::bibliotheque, fr ("Bibliothèque") };
+    droz::reperes::BoutonRepere avant { droz::reperes::Repere::avant, "Avant" }, ressort { droz::reperes::Repere::ressort, "Ressort" };
+    Cran portee, bascule;
     PadsMemoire memoires { seq };
-    std::array<juce::TextButton, 3> gestes;
-    juce::TextButton sansKick, sansHats, avant, neutre, ressort;
-    droz::ui::BoutonIcone freeze { droz::ui::BoutonIcone::Icone::flocon, "Freeze" }, varier { droz::ui::BoutonIcone::Icone::de, "Varier" };
-    std::unique_ptr<AttacheBouton> lienFreeze;
-    Tenir fill, roll;
+    juce::TextButton neutre;
     std::array<std::unique_ptr<Potard>, (size_t) nbM> potards;
-    std::array<juce::ComboBox, (size_t) nbP> choixPads;
+    std::array<std::unique_ptr<ChoixMacro>, (size_t) nbP> choixPads;
     std::array<Pad, (size_t) nbP> pads;
     std::array<std::unique_ptr<PadRolls>, (size_t) nbP> padsRolls;
     std::array<int, (size_t) nbP> padMontre {};
     live::Montre montreVu;
-    juce::ComboBox dropMacro, fillMacro;
+    ChoixMacro dropMacro { ChoixMacro::macroOuRien }, fillMacro { ChoixMacro::macroOuRien };
     droz::ui::Curseur dropDose { couleurs::accent }, fillDose { couleurs::fill };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> lienDropMacro, lienFillMacro;
     std::unique_ptr<AttacheSlider> lienDropDose, lienFillDose;
     std::array<std::unique_ptr<Tuile>, (size_t) nbPistes> tuiles;
-    juce::Rectangle<int> zDrop, zMem, zGestes, zMacros, zPads, zPistes;
+    std::array<std::unique_ptr<Tuile>, (size_t) nbGroupes> groupes;
+    juce::Rectangle<int> zPousser, zMem, zMacros, zPads, zPistes;
 };
 } // namespace ddm::ui

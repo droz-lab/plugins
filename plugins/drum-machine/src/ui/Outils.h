@@ -3,6 +3,8 @@
 
 #include "../PluginProcessor.h"
 
+#include "../../../drum-sequencer/src/Reperes.h"
+
 #include <droz/controles.h>
 #include <droz/icones.h>
 #include <droz/ui.h>
@@ -16,7 +18,7 @@ namespace couleurs = droz::ui::colours;
 inline juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
 
 /** Couleur d'un groupe : un trait, un point, une onde. */
-inline juce::Colour couleurGroupe (const Reglages& r, int g) { return couleurs::track (r.groupes[(size_t) juce::jlimit (0, droz::kit::maxGroupes - 1, g)].couleur); }
+inline juce::Colour couleurGroupe (const Reglages& r, int g) { return droz::reperes::son (r.groupes[(size_t) juce::jlimit (0, droz::kit::maxGroupes - 1, g)].couleur); }
 
 /** Une forme d'onde reduite : creux et cretes par colonne. */
 struct Onde
@@ -80,7 +82,9 @@ struct Contexte
     int piste = 0;      // piste choisie
     std::function<void (int)> allerSon;                  // ouvre la page Son sur une piste
     std::function<void (int)> choisirSonPour;            // ouvre la bibliotheque de sons pour une piste
+    std::function<void (int)> choisirSonGroupe;          // la meme, pour toutes les sortes de sons d'un groupe
     std::function<void (int)> sonsProches;               // la meme, rangee du plus proche au plus lointain
+    std::function<void (bool)> ouvrirCartes;             // la bibliotheque de patterns, ou celle des kits (vrai)
     std::function<void()> selectionChange;
     std::function<void (const juce::String&)> dire;      // message dans le pied
 
@@ -282,6 +286,7 @@ public:
     std::function<void (int)> onPas;
     std::function<void()> onNom;
     bool cadre = false;
+    juce::Colour teinte = couleurs::text; // avec un cadre
     void setTexte (const juce::String& t) { if (t != texte) { texte = t; repaint(); } }
     void paint (juce::Graphics& g) override
     {
@@ -306,7 +311,7 @@ public:
         };
         fleche (r.withWidth (l), -1.0f);
         fleche (r.withLeft (r.getRight() - l), 1.0f);
-        g.setColour (cadre ? couleurs::text : couleurs::dim);
+        g.setColour (cadre ? teinte : couleurs::dim);
         g.setFont (droz::ui::body (cadre ? 13.0f : 11.0f));
         g.drawText (texte, r.reduced (l, 0), juce::Justification::centred, true);
     }
@@ -347,6 +352,23 @@ private:
     juce::String lettre;
 };
 
+/** Cadenas sans cadre : ferme et orange, ou ouvert. */
+class PetitCadenas : public juce::Button
+{
+public:
+    explicit PetitCadenas (const juce::String& aide) : juce::Button ("Cadenas")
+    {
+        setClickingTogglesState (true);
+        setTooltip (aide);
+    }
+    void paintButton (juce::Graphics& g, bool survol, bool) override
+    {
+        const auto z = getLocalBounds().toFloat();
+        const float t = juce::jmin (13.0f, z.getWidth(), z.getHeight());
+        droz::reperes::dessinerCadenas (g, z.withSizeKeepingCentre (t, t), getToggleState(), getToggleState() ? couleurs::accent : survol ? couleurs::text : couleurs::dim);
+    }
+};
+
 /** Petit de sans cadre, pour les tuiles. */
 class PetitDe : public juce::Button
 {
@@ -374,6 +396,6 @@ protected:
 using AttacheSlider = juce::AudioProcessorValueTreeState::SliderAttachment;
 using AttacheBouton = juce::AudioProcessorValueTreeState::ButtonAttachment;
 
-/** Menu d'une piste : groupe, note, sortie, coupee par, retirer. */
-void menuPiste (Contexte& c, int piste, juce::Component* cible);
+/** Menu d'une piste : groupe, note, sortie, coupee par, retirer. ou : l'endroit clique, a l'ecran (sinon la cible). */
+void menuPiste (Contexte& c, int piste, juce::Component* cible, juce::Rectangle<int> ou = {});
 } // namespace ddm::ui

@@ -1,4 +1,5 @@
 #pragma once
+#include "Reperes.h"
 #include <droz/kit.h>
 
 
@@ -173,6 +174,10 @@ public:
     };
     /** Ce que jouent ces pistes maintenant (A et B, sans calques). */
     PhraseKit phraseActuelle (uint32_t pistes) const;
+    /** La meme chose pour un pattern range (memoire, « Avant »). */
+    PhraseKit phraseDe (const dds::Instantane& x) const;
+    /** 28/12 : la phrase en petit, aux couleurs des groupes de sons d'ici. */
+    droz::reperes::Miniature miniature (const PhraseKit& p) const;
     /** Une idee du generateur : style, graine et intensite donnes, sans mes pas ecrits. */
     PhraseKit phraseDroz (int style, uint32_t graine, int intensite) const;
     /** Pose la phrase sur les pistes cibles (non verrouillees) : meme piste si elle y est, sinon meme role, sinon dans l'ordre. */
@@ -466,6 +471,7 @@ public:
         std::unique_ptr<dds::Instantane> contenu; // alloue au premier rangement (26 banques x 16 : on ne reserve que le necessaire)
         juce::String nom;  // par defaut : le style au moment du rangement
         int couleur = 0;   // rang dans la palette des memoires
+        uint32_t version = 0; // change avec le contenu (les miniatures se refont)
         std::string refs;  // presets de la bibliotheque cites (refs "@id" separees par des espaces)
     };
     static constexpr int nbBanques = 26, nbMemoires = 16 * nbBanques; // banques A a Z, 16 pads chacune
@@ -608,6 +614,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     bool ideeSansPattern = false; // l'idee qui attend ne change que les sons
     std::atomic<bool> enPreparation { false }; // changerALaBascule : l'audio garde ce qu'il joue
     void armer (const dds::Instantane& x, int i);
+    uint32_t versionMemoires = 0;
     std::atomic<bool> synchroFaite { false };
     std::atomic<int> memoireBasculee { -1 };
     // 0.12 : commandes (notes MIDI entrantes, bouton Drop) ; le fil de l'interface fait le reste

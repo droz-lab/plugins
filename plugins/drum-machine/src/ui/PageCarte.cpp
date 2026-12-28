@@ -323,7 +323,7 @@ void PageBiblio::Carte::dessinerFond (float echelle)
     float x = 90.0f;
     for (int i = 0; i < 6; ++i)
     {
-        g.setColour (couleurs::track (i));
+        g.setColour (droz::reperes::son (i));
         g.fillEllipse (x, (float) bas.getCentreY() - 3.5f, 7.0f, 7.0f);
         g.setColour (couleurs::dim);
         const float l = juce::GlyphArrangement::getStringWidth (droz::ui::body (11.0f), fr (noms[i]));

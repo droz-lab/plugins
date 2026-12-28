@@ -13,6 +13,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     c.allerSon = [this] (int i) { c.choisir (i); montrer (son); };
     c.choisirSonPour = [this] (int i) { c.choisir (i); montrer (bibliotheque); pageBiblio.montrerSons (i); };
     c.sonsProches = [this] (int i) { c.choisir (i); montrer (bibliotheque); pageBiblio.montrerProches (i); };
+    c.choisirSonGroupe = [this] (int g) {
+        const auto dedans = [this, g] (int i) { return c.m.r.pistes[(size_t) i].active != 0 && c.m.r.pistes[(size_t) i].groupe == g; };
+        for (int i : c.ordre())
+            if (! dedans (c.piste) && dedans (i))
+                c.choisir (i);
+        montrer (bibliotheque);
+        pageBiblio.montrerSons (c.piste, true);
+    };
     c.selectionChange = [this] {
         for (auto* q : pages)
             q->rafraichir();
@@ -31,6 +39,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     contenu.addAndMakeVisible (seqVue);
     seqVue.setBounds (0, 0, largeurBase, hauteurBase);
     seqVue.changerTaille = [this] (int pourCent) { setSize (largeurBase * pourCent / 100, hauteurBase * pourCent / 100); };
+    seqVue.lesMemoires().avecSons = false; // ici, une memoire rappelle le pattern seul
+    seqVue.lesMemoires().kitDe = [this] (int i) { return processor.memoireAvecSons (i); };
     seqVue.laGrille().surPiste = [this] (int i) { c.choisir (i); };
 
     // La meme colonne de pistes que la grille, au meme endroit : ici elle parle des sons
@@ -43,7 +53,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     pistes.pourLesSons->basculerCadenas = [this] (int i) { processor.cadenas (i, ! processor.modele().extra[(size_t) i].cadenas); };
     pistes.pourLesSons->tirer = [this] (int i) { c.choisir (i); c.varier (i); };
     pistes.pourLesSons->choisir = [this] (int i) { c.choisirSonPour (i); };
-    pistes.pourLesSons->menu = [this] (int i) { c.choisir (i); ddm::ui::menuPiste (c, i, &colonne); };
+    pistes.pourLesSons->menu = [this] (int i) { c.choisir (i); ddm::ui::menuPiste (c, i, &colonne, pistes.engrenage (i)); };
 
     static constexpr const char* noms[] = { "Kit", "Son", "Mix", "Bibliothèque" };
     static constexpr const char* aides[] = { "Les seize pistes et les macros du kit (touche 1)", "Tout le détail du son de la piste choisie (touche 2)", "Niveaux, envois et sorties (touche 3)", "Choisir un kit ou un son (touche 4)" };
@@ -63,7 +73,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     nomKit.onNom = [this] { montrer (bibliotheque); };
     bBiblio.setTooltip (fr ("Choisir dans la bibliothèque"));
     bBiblio.onClick = [this] { montrer (bibliotheque); };
-    bVarier.setTooltip (fr ("Varier : tire une autre version de tout le kit, sauf les pistes au cadenas (C). Aussi sur chaque piste et chaque groupe."));
+    bVarier.setTooltip (fr ("Varier : tire une autre version de tout le kit, sauf les pistes au cadenas. Aussi sur chaque piste et chaque groupe."));
     bVarier.onClick = [this] {
         const int n = processor.varierKit();
         c.dire (n == 0 ? fr ("Toutes les pistes sont au cadenas : le dé ne change rien.") : fr ("Kit varié, ") + juce::String (n) + fr (n > 1 ? " pistes. Ctrl + Z revient." : " piste. Ctrl + Z revient."));
@@ -121,28 +131,29 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     entete.setBounds (0, 0, largeurBase, droz::ui::metrics::header);
     static constexpr const char* nomsPages[] = { "Séquences", "Synthèse", "Live" };
     static constexpr const char* aidesPages[] = { "Ce que joue la batterie (F1)", "Comment elle sonne (F2)", "Raccourcis et macros pour jouer (F3)" };
+    static constexpr const char* moteurs[] = { "seq_actif", "son_actif", nullptr };
+    static constexpr const char* aidesMoteurs[] = { "Allumer ou éteindre le séquenceur. Éteint, la Drum Machine attend des notes : clip, pads ou Drum Sequencer séparé.",
+                                                    "Allumer ou éteindre les sons. Éteints, le séquenceur continue et peut piloter un autre instrument en MIDI (menu Export).", "" };
     x = 118;
     for (int i = 0; i < nbPages; ++i)
     {
         auto& b = bPages[(size_t) i];
         b.setButtonText (fr (nomsPages[i]));
-        b.setTooltip (fr (aidesPages[i]));
+        b.aide = fr (aidesPages[i]);
+        b.aideMoteur = fr (aidesMoteurs[i]);
+        b.moteur = moteurs[i] != nullptr ? processor.apvts.getParameter (moteurs[i]) : nullptr;
         b.setClickingTogglesState (true);
         b.setRadioGroupId (32);
         b.onClick = [this, i] { ouvrir (i); };
-        b.setBounds (x, 8, 118, 28);
-        x += 122;
+        b.setBounds (x, 8, b.moteur != nullptr ? 146 : 100, 28);
+        x = b.getRight() + 4;
         entete.addAndMakeVisible (b);
     }
-    bSeq.setButtonText (fr ("Séquenceur"));
-    bSeq.setTooltip (fr ("Allumé : le séquenceur joue les sons. Éteint : la Drum Machine attend des notes (Drum Sequencer séparé, clip ou pads)."));
-    lienSeq = std::make_unique<ddm::ui::AttacheBouton> (processor.apvts, "seq_actif", bSeq);
-    bSeq.setBounds (largeurBase - 364, 8, 116, 28);
     bExport.setTooltip (fr ("Exporter : MIDI ou audio"));
     bExport.onClick = [this] { menuExport(); };
     bExport.setBounds (largeurBase - 236, 8, 96, 28);
     voyant.setBounds (largeurBase - 122, 12, 40, 20);
-    for (auto* b : std::initializer_list<juce::Component*> { &bSeq, &bExport, &voyant })
+    for (auto* b : std::initializer_list<juce::Component*> { &bExport, &voyant })
         entete.addAndMakeVisible (*b);
 
     processor.exporteur().fini = [this] (const juce::Array<juce::File>& f) {
@@ -379,10 +390,10 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
 
 void PluginEditor::montrerAide()
 {
-    const auto t = fr ("Trois pages : Séquences (F1) pour ce que joue la batterie, Synthèse (F2) pour ses sons, Live (F3) pour jouer. La piste choisie est la même partout.\n\n"
+    const auto t = fr ("Trois pages : Séquences (F1) pour ce que joue la batterie, Synthèse (F2) pour ses sons, Live (F3) pour jouer. La piste choisie est la même partout. Le bouton rond d'un onglet éteint son moteur : le séquenceur, ou les sons.\n\n"
                        "En bas de la page Synthèse, les pas de la piste choisie : clic pour poser ou enlever, glisser en hauteur pour la vélocité.\n\n"
                        "Clic sur l'onde d'une piste : l'écouter. Double-clic : sa page Son. Clic droit : son menu.\n\n"
-                       "Varier (le dé) tire autre chose : tout le kit en haut, un groupe sur son bandeau, un son sur sa tuile. Le curseur bleu règle l'écart. C ferme le cadenas d'une piste : le dé n'y touche plus.\n\n"
+                       "Varier (le dé) tire autre chose : tout le kit en haut, un groupe sur son bandeau, un son sur sa tuile. Le curseur bleu règle l'écart. Le cadenas d'une piste la protège : le dé n'y touche plus.\n\n"
                        "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Molette : zoom. Glisser le vide : se déplacer. Proches : ceux qui ressemblent au son de la piste.\n\n"
                        "Derniers sons (sous la carte) : tout ce que tu as essayé, en temporaire. Flèches gauche et droite : le son d'avant, d'après. E : l'épingler. F, ou l'étoile : favori, gardé pour de bon.\n\n"
                        "Glisser un son sur une piste du bas le pose dessus. Sur la page Kit, glisser le nom d'une piste l'échange avec une autre.\n\n"
@@ -442,15 +453,63 @@ void PluginEditor::battre()
     }
     else if (page == live)
         pageLive.tic();
-    const bool ds = processor.sequenceurVivant.load(), ici = processor.seqActif();
-    if (ds != dsVu || ici != seqVu || (tempsMessage > 0 && --tempsMessage == 0))
+    const bool ds = processor.sequenceurVivant.load(), ici = processor.seqActif(), sons = bPages[synthese].allume();
+    if (ds != dsVu || ici != seqVu || sons != sonVu || (tempsMessage > 0 && --tempsMessage == 0))
     {
         dsVu = ds;
+        if (ici != seqVu || sons != sonVu)
+            entete.repaint();
         seqVu = ici;
+        sonVu = sons;
         if (tempsMessage == 0)
             message = {};
         direPied();
     }
+}
+
+void PluginEditor::OngletPage::paintButton (juce::Graphics& g, bool survol, bool appui)
+{
+    auto& lf = getLookAndFeel();
+    lf.drawButtonBackground (g, *this, findColour (getToggleState() ? buttonOnColourId : buttonColourId), survol, appui);
+    auto r = getLocalBounds();
+    const auto c = findColour (getToggleState() ? textColourOnId : textColourOffId);
+    if (moteur != nullptr)
+    {
+        // un interrupteur : cercle ouvert en haut, et son trait
+        const auto m = r.removeFromRight (zone).toFloat().getCentre();
+        const bool oui = allume();
+        juce::Path p;
+        p.addCentredArc (m.x - 2.0f, m.y + 0.5f, 5.2f, 5.2f, 0.0f, 0.75f, juce::MathConstants<float>::twoPi - 0.75f, true);
+        p.startNewSubPath (m.x - 2.0f, m.y - 6.5f);
+        p.lineTo (m.x - 2.0f, m.y - 0.5f);
+        g.setColour (surMoteur() ? (getToggleState() ? c : droz::ui::colours::text) : oui ? (getToggleState() ? c : droz::ui::colours::accent) : c.withMultipliedAlpha (0.45f));
+        g.strokePath (p, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        r.removeFromLeft (8);
+    }
+    g.setColour (c.withMultipliedAlpha (allume() ? 1.0f : 0.45f));
+    g.setFont (lf.getTextButtonFont (*this, getHeight()));
+    const auto texte = droz::ui::upper (getButtonText());
+    g.drawText (texte, r, juce::Justification::centred, false);
+    if (! allume())
+    {
+        const float l = juce::GlyphArrangement::getStringWidth (lf.getTextButtonFont (*this, getHeight()), texte) + 6.0f;
+        g.fillRect (juce::Rectangle<float> (l, 1.2f).withCentre (r.toFloat().getCentre()));
+    }
+}
+
+void PluginEditor::OngletPage::mouseUp (const juce::MouseEvent& e)
+{
+    // l'interrupteur ne change pas de page
+    if (moteur != nullptr && e.getMouseDownX() >= getWidth() - zone && e.x >= getWidth() - zone && getLocalBounds().contains (e.getPosition()))
+    {
+        moteur->beginChangeGesture();
+        moteur->setValueNotifyingHost (allume() ? 0.0f : 1.0f);
+        moteur->endChangeGesture();
+        setState (buttonNormal);
+        repaint();
+        return;
+    }
+    juce::TextButton::mouseUp (e);
 }
 
 void PluginEditor::direPied() { contenu.repaint (0, hauteurBase - 24, largeurBase, 24); }
@@ -469,7 +528,8 @@ void PluginEditor::peindre (juce::Graphics& g)
         return;
     juce::String etat = message;
     if (etat.isEmpty())
-        etat = juce::String (c.m.nbActives()) + " pistes sur 16" + (seqVu ? fr (" · jouées par le séquenceur") : dsVu ? fr (" · séquenceur éteint, jouées par un autre Drum Sequencer") : fr (" · séquenceur éteint, en attente de notes : pads, clip ou Drum Sequencer"));
+        etat = juce::String (c.m.nbActives()) + " pistes sur 16" + (seqVu ? fr (" · jouées par le séquenceur") : dsVu ? fr (" · séquenceur éteint, jouées par un autre Drum Sequencer") : fr (" · séquenceur éteint, en attente de notes : pads, clip ou Drum Sequencer"))
+               + (sonVu ? juce::String() : fr (" · sons éteints"));
     droz::ui::drawFooter (g, { 0, 0, largeurBase, hauteurBase }, etat);
     if (page != synthese)
         return;

@@ -533,9 +533,10 @@ void Grille::menuGroupe (int g)
     juce::PopupMenu cm;
     for (int c = 0; c < droz::ui::colours::trackCount; ++c)
     {
-        juce::PopupMenu::Item it (fr ("Couleur ") + juce::String (c + 1));
+        const bool ici = processor.sons() != nullptr;
+        juce::PopupMenu::Item it (ici ? fr (droz::reperes::nomsSons[c]) : fr ("Couleur ") + juce::String (c + 1));
         it.itemID = 10 + c;
-        it.colour = droz::ui::colours::track (c);
+        it.colour = ici ? droz::reperes::son (c) : droz::ui::colours::track (c);
         it.isTicked = processor.kitPerso.groupes[g].couleur == c;
         cm.addItem (it);
     }
@@ -1341,7 +1342,7 @@ juce::Colour Grille::couleurDe (int v) const
 {
     if (processor.sons() == nullptr)
         return pal::couleurRole (roleV[v]);
-    return colours::track (processor.kitPerso.groupes[juce::jlimit (0, droz::kit::maxGroupes - 1, groupeV[v])].couleur);
+    return droz::reperes::son (processor.kitPerso.groupes[juce::jlimit (0, droz::kit::maxGroupes - 1, groupeV[v])].couleur);
 }
 
 void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
@@ -1383,6 +1384,16 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
                 g.setColour (col.withAlpha (0.14f));
                 g.fillRoundedRectangle (juce::Rectangle<int> (l0.getX() + 2, l0.getY() + 1, largeurNoms - 4, l1.getBottom() - l0.getY() - 2).toFloat(), 4.0f);
             }
+            if (processor.sons() != nullptr)
+            {
+                // 28/12 : l'icone du role au bord de son trait, sur sa premiere piste
+                g.setColour (colours::dim);
+                g.fillRoundedRectangle ((float) l0.getX() + 6, (float) l0.getY() + 3, 3.0f, (float) (l1.getBottom() - l0.getY() - 6), 1.5f);
+                const float t = juce::jmin (19.0f, (float) l0.getHeight() - 4.0f);
+                droz::reperes::dessinerRole (g, juce::Rectangle<float> (t, t).withCentre ({ (float) l0.getX() + 27.0f, (float) l0.getCentreY() }), ro, colours::text);
+                row = fin + 1;
+                continue;
+            }
             g.setColour (col);
             g.fillRoundedRectangle ((float) l0.getX() + 6, (float) l0.getY() + 3, 3.0f, (float) (l1.getBottom() - l0.getY() - 6), 1.5f);
             g.setFont (droz::ui::caps (8.5f));
@@ -1422,7 +1433,8 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             // 25/12 (Zomban) : sous le nom, le groupe ou va son son (petites capitales, couleur du groupe) ; ligne basse : un point de couleur ;
             // clic droit sur le nom : son, groupe (nom, couleur)
             const int gr = juce::jlimit (0, droz::kit::maxGroupes - 1, groupeV[v]);
-            const auto cr = colours::track (processor.kitPerso.groupes[gr].couleur).withMultipliedAlpha (muet ? 0.45f : 1.0f);
+            const int teinte = processor.kitPerso.groupes[gr].couleur;
+            const auto cr = (processor.sons() != nullptr ? droz::reperes::son (teinte) : colours::track (teinte)).withMultipliedAlpha (muet ? 0.45f : 1.0f);
             if (l.getHeight() >= 26)
             {
                 const int hn = 15, y0 = l.getCentreY() - (hn + 10) / 2;
@@ -1677,7 +1689,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         const auto r = juce::Rectangle<float> ((float) l.getX() + 40.0f, (float) sourisRoleY - 12.0f, (float) largeurNoms - 210.0f, 24.0f);
         g.setColour (colours::panel.withAlpha (0.95f));
         g.fillRoundedRectangle (r, 4.0f);
-        g.setColour (pal::couleurRole (juce::jlimit (1, 6, cibleRole)));
+        g.setColour (processor.sons() != nullptr ? colours::text : pal::couleurRole (juce::jlimit (1, 6, cibleRole)));
         g.drawRoundedRectangle (r, 4.0f, 1.5f);
         g.setColour (colours::text);
         g.setFont (droz::ui::body (13.0f));
@@ -1894,17 +1906,28 @@ juce::Rectangle<float> PadsMemoire::boutonBanque (int k) const
 {
     // k = nb : le bouton +. Les onglets se resserrent quand les banques s'ajoutent (jusqu'a Z).
     const int nb = processor.banquesVisibles.load(), n = nb + (nb < PluginProcessor::nbBanques ? 1 : 0);
-    const float pasX = std::min (30.0f, (getWidth() - 96.0f) / (float) n);
-    return { getWidth() - (n - k) * pasX + 4.0f, 0.0f, pasX - 4.0f, 22.0f };
+    const float pasX = std::min (titre ? 30.0f : 35.0f, (getWidth() - (titre ? 96.0f : reserve)) / (float) n);
+    return { getWidth() - (n - k) * pasX + 4.0f, 0.0f, pasX - 4.0f, titre ? 22.0f : 26.0f };
 }
 
 juce::Rectangle<float> PadsMemoire::pad (int i) const
 {
     // 24/12 : 4 x 4 dans la fenetre de droite, 8 x 2 dans celle du bas (plus large que haute)
-    const float gapp = 6.0f, haut = 32.0f;
+    const float gapp = 6.0f, haut = titre ? 32.0f : 36.0f;
     const int nc = getWidth() > 3 * getHeight() ? 8 : 4, nl = 16 / nc;
     const float w = (getWidth() - (nc - 1) * gapp) / nc, h = (getHeight() - haut - (nl - 1) * gapp) / nl;
     return { (i % nc) * (w + gapp), haut + (i / nc) * (h + gapp), w, h };
+}
+
+const droz::reperes::Miniature& PadsMemoire::vignette (int m)
+{
+    auto& v = vignettes[m];
+    if (const auto& mem = processor.memoire (m); v.version != mem.version && mem.contenu != nullptr)
+    {
+        v.version = mem.version;
+        v.dessin = processor.miniature (processor.phraseDe (*mem.contenu));
+    }
+    return v.dessin;
 }
 
 void PadsMemoire::paint (juce::Graphics& g)
@@ -1913,7 +1936,8 @@ void PadsMemoire::paint (juce::Graphics& g)
     const char lettre = static_cast<char> ('A' + banque);
     g.setColour (colours::dim);
     g.setFont (droz::ui::caps (9.0f));
-    g.drawText (fr ("MÉMOIRES"), 0, 0, 120, 22, juce::Justification::centredLeft);
+    if (titre)
+        g.drawText (fr ("MÉMOIRES"), 0, 0, 120, 22, juce::Justification::centredLeft);
     const int nbB = processor.banquesVisibles.load();
     for (int k = 0; k < nbB; ++k)
     {
@@ -1955,6 +1979,18 @@ void PadsMemoire::paint (juce::Graphics& g)
             g.drawRoundedRectangle (c.reduced (1.0f), 3.0f, 2.0f);
         }
         const auto txt = c.withTrimmedLeft (10.0f).reduced (0.0f, 5.0f);
+        if (processor.sons() != nullptr && mem.pleine)
+        {
+            // 28/12 : ce qu'il y a dedans se voit (le pattern en petit, et si le kit y est aussi)
+            const auto ligne1 = txt.withHeight (14.0f).withTrimmedRight (6.0f);
+            auto ic = ligne1.withTrimmedRight (18.0f);
+            if (kitDe && kitDe (m))
+                droz::reperes::dessinerRepere (g, ic.removeFromRight (12.0f).withSizeKeepingCentre (12.0f, 12.0f), droz::reperes::Repere::sons, colours::dim.brighter (0.4f));
+            ic.removeFromRight (4.0f);
+            droz::reperes::dessinerRepere (g, ic.removeFromRight (12.0f).withSizeKeepingCentre (12.0f, 12.0f), droz::reperes::Repere::pattern, colours::dim.brighter (0.4f));
+            if (const auto zv = txt.withTrimmedTop (17.0f).withTrimmedBottom (15.0f).withTrimmedRight (8.0f); zv.getHeight() >= 12.0f)
+                vignette (m).dessiner (g, zv.withHeight (juce::jmin (30.0f, zv.getHeight())), zv.getHeight() >= 20.0f);
+        }
         g.setColour (colours::text);
         g.setFont (droz::ui::caps (10.5f));
         g.drawText (juce::String::charToString (static_cast<juce::juce_wchar> (lettre)) + juce::String (i + 1), txt.withHeight (14.0f),
@@ -2070,7 +2106,7 @@ void PadsMemoire::mouseUp (const juce::MouseEvent& e)
                 return;
             switch (choix)
             {
-                case 1: moi->processor.rangerMemoire (m); break;
+                case 1: moi->processor.rangerMemoire (m, moi->avecSons); break;
                 case 2: moi->processor.rappelerMemoire (m); break;
                 case 3: moi->renommer (m); break;
                 case 4: moi->choisirCouleur (m); break;
@@ -2086,7 +2122,7 @@ void PadsMemoire::mouseUp (const juce::MouseEvent& e)
     else if (pleine && e.mods.isAltDown())
         processor.viderMemoire (m);
     else if (! pleine || e.mods.isShiftDown())
-        processor.rangerMemoire (m);
+        processor.rangerMemoire (m, avecSons);
     else
         processor.rappelerMemoire (m);
     repaint();

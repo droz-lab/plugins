@@ -26,6 +26,39 @@ inline juce::Colour son (int couleur)
 }
 inline const char* const nomsSons[] = { "Orange", "Bleu", "Vert", "Jaune pâle", "Rose", "Brun", "Sable", "Ardoise" };
 
+/** Un pattern en petit : quatre lignes (kick, snares, hats et cymbales, percus), une mesure. */
+struct Miniature
+{
+    int pas = 16, parTemps = 4;
+    uint8_t force[4][32] {}; // 0 : rien
+    uint8_t couleur[4][32] {};
+    bool vide() const noexcept
+    {
+        for (const auto& l : force)
+            for (auto x : l)
+                if (x != 0)
+                    return false;
+        return true;
+    }
+    void dessiner (juce::Graphics& g, juce::Rectangle<float> r, bool fond = true) const
+    {
+        const int n = juce::jlimit (1, 32, pas);
+        const float w = r.getWidth() / (float) n, h = r.getHeight() / 4.0f, e = juce::jmin (1.0f, w * 0.12f);
+        for (int l = 0; l < 4; ++l)
+            for (int s = 0; s < n; ++s)
+            {
+                const auto z = juce::Rectangle<float> (r.getX() + (float) s * w, r.getY() + (float) l * h, w, h).reduced (e, e);
+                if (force[l][s] != 0)
+                    g.setColour (son (couleur[l][s]).withAlpha (0.45f + 0.55f * (float) force[l][s] / 127.0f));
+                else if (fond)
+                    g.setColour (juce::Colour ((s / juce::jmax (1, parTemps)) % 2 == 0 ? 0xff30363c : 0xff292e33));
+                else
+                    continue;
+                g.fillRoundedRectangle (z, 1.0f);
+            }
+    }
+};
+
 /** Un dessin au trait, ecrit dans une boite de 16 x 16. plein : la partie remplie. */
 struct Trace { const char* trait; float epaisseur; const char* trait2; float epaisseur2; const char* plein; };
 
@@ -66,8 +99,8 @@ inline void dessinerRepere (juce::Graphics& g, juce::Rectangle<float> r, Repere 
         { "M3 3 L13 13 M13 7 L13 13 L7 13", 1.6f, nullptr, 0, nullptr },
         { "M3 6 L10 6 C14.7 6 14.7 13 10 13 L6 13 M6 3 L3 6 L6 9", 1.5f, nullptr, 0, nullptr },
         { "M8 2 L8 11 M4 7.5 L8 12 L12 7.5 M3 14.5 L13 14.5", 1.5f, nullptr, 0, nullptr },
-        { "M2 13 L2 9 M5 13 L5 6 M8 13 L8 10 M11 13 L11 4 M14 13 L14 2", 1.5f, nullptr, 0, nullptr },
-        { "M2 13 L2 3 M5.5 13 L5.5 5 M9 13 L9 7.5 M12.5 13 L12.5 10", 2.0f, nullptr, 0, nullptr },
+        { "M2 13 L2 9 M5 13 L5 6 M8 13 L8 10 M11 13 L11 4 M14 13 L14 2", 2.0f, nullptr, 0, nullptr },
+        { "M2 13 L2 3 M5.5 13 L5.5 5 M9 13 L9 7.5 M12.5 13 L12.5 10", 2.3f, nullptr, 0, nullptr },
         { "M14 8 C14 16 2 16 2 8 C2 0 14 0 14 8 Z", 1.4f, nullptr, 0, "M10 8 C10 10.7 6 10.7 6 8 C6 5.3 10 5.3 10 8 Z" },
         // un ressort vu de cote : des spires rondes
         { "M0.8 10.5 C2.4 10.5 3 9.6 3 7.6 C3 3.4 6.6 3.4 6.6 7.6 C6.6 11.6 4.2 11.6 4.2 7.6 C4.2 3.4 9.8 3.4 9.8 7.6 C9.8 11.6 7.4 11.6 7.4 7.6 C7.4 3.4 13 3.4 13 7.6 C13 9.6 13.6 10.5 15.2 10.5", 1.2f, nullptr, 0, nullptr },

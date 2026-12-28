@@ -4,7 +4,7 @@
 
 namespace ddm::ui
 {
-void menuPiste (Contexte& c, int piste, juce::Component* cible)
+void menuPiste (Contexte& c, int piste, juce::Component* cible, juce::Rectangle<int> ou)
 {
     const auto p = c.m.r.pistes[(size_t) piste];
     if (p.active == 0)
@@ -44,7 +44,10 @@ void menuPiste (Contexte& c, int piste, juce::Component* cible)
     menu.addSeparator();
     menu.addItem (3, "Retirer la piste", c.m.nbActives() > 1);
     menu.setLookAndFeel (&cible->getLookAndFeel());
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (cible), [&c, piste, garde = juce::Component::SafePointer<juce::Component> (cible)] (int r) {
+    auto options = juce::PopupMenu::Options().withTargetComponent (cible);
+    if (! ou.isEmpty())
+        options = options.withTargetScreenArea (ou);
+    menu.showMenuAsync (options, [&c, piste, garde = juce::Component::SafePointer<juce::Component> (cible)] (int r) {
         if (r == 0 || garde == nullptr)
             return;
         auto change = [&c, piste] (const std::function<void (Piste&, Modele&)>& f) { c.p.modifier ([&] (Modele& m) { f (m.r.pistes[(size_t) piste], m); }); };
@@ -431,8 +434,10 @@ void PageKit::paint (juce::Graphics& g)
         if (! b.suite)
         {
             g.setFont (droz::ui::caps (10.0f));
-            g.drawText (droz::ui::upper (c.m.nomGroupe (b.groupe)), b.r.withTrimmedTop (4).withTrimmedRight (26), juce::Justification::centredLeft, true);
+            g.drawText (droz::ui::upper (c.m.nomGroupe (b.groupe)), b.r.withTrimmedTop (4).withTrimmedRight (52), juce::Justification::centredLeft, true);
             const auto d = deBandeau (b);
+            const auto q = biblioBandeau (b);
+            droz::ui::dessinerBibliotheque (g, q.toFloat().withSizeKeepingCentre (13.0f, 13.0f), q.contains (getMouseXYRelative()) ? couleurs::accent : couleurs::dim);
             droz::ui::dessinerDe (g, d.toFloat().withSizeKeepingCentre (13.0f, 13.0f), d.contains (getMouseXYRelative()) ? couleurs::accent : couleurs::dim);
         }
     }
@@ -482,6 +487,8 @@ void PageKit::mouseUp (const juce::MouseEvent& e)
     for (const auto& b : bandeaux)
         if (! b.suite && ! e.mods.isPopupMenu() && deBandeau (b).contains (e.getPosition()))
             return varierGroupe (b.groupe);
+        else if (! b.suite && ! e.mods.isPopupMenu() && biblioBandeau (b).contains (e.getPosition()))
+            return c.choisirSonGroupe (b.groupe);
     for (const auto& b : bandeaux)
         if (b.r.contains (e.getPosition()))
             return menuGroupe (b.groupe);
@@ -495,10 +502,10 @@ void PageKit::menuGroupe (int groupe)
     juce::PopupMenu m, teintes;
     for (int i = 0; i < couleurs::trackCount; ++i)
     {
-        static constexpr const char* noms[] = { "Orange", "Bleu", "Vert", "Jaune", "Violet", "Turquoise", "Rose", "Lavande" };
-        teintes.addColouredItem (100 + i, noms[i], couleurs::track (i), true, c.m.r.groupes[(size_t) groupe].couleur == i);
+        teintes.addColouredItem (100 + i, fr (droz::reperes::nomsSons[i]), droz::reperes::son (i), true, c.m.r.groupes[(size_t) groupe].couleur == i);
     }
     m.addSectionHeader (c.m.nomGroupe (groupe));
+    m.addItem (6, fr ("Choisir dans la bibliothèque…"));
     m.addItem (4, "Varier le groupe");
     m.addItem (5, "Cadenas : tout le groupe");
     m.addSeparator();
@@ -512,6 +519,8 @@ void PageKit::menuGroupe (int groupe)
             return;
         if (r >= 100)
             c.p.modifier ([=] (Modele& k) { k.r.groupes[(size_t) groupe].couleur = (uint8_t) (r - 100); });
+        else if (r == 6)
+            c.choisirSonGroupe (groupe);
         else if (r == 4)
             varierGroupe (groupe);
         else if (r == 5)

@@ -141,7 +141,7 @@ void PageBiblio::visibilityChanged()
 
 void PageBiblio::garderAvant() { avant = c.p.photo(); }
 
-void PageBiblio::montrerSons (int piste)
+void PageBiblio::montrerSons (int piste, bool toutLeGroupe)
 {
     sons = true;
     bSons.setToggleState (true, juce::dontSendNotification);
@@ -150,6 +150,10 @@ void PageBiblio::montrerSons (int piste)
     voulus = 0;
     bFavoris.setToggleState (false, juce::dontSendNotification);
     familles = { info (c.m.r.pistes[(size_t) piste].machine).id };
+    if (toutLeGroupe)
+        for (const auto& q : c.m.r.pistes)
+            if (q.active != 0 && q.groupe == c.m.r.pistes[(size_t) piste].groupe)
+                familles.insert (info (q.machine).id);
     bProches.setToggleState (false, juce::dontSendNotification);
     recherche.setText ({}, false);
     relirePresets();
@@ -742,7 +746,7 @@ void PageBiblio::Liste::paint (juce::Graphics& g)
             for (int p : { 0, 2, 4, 10 })
             {
                 if (it.kit->sons[p] != nullptr && b.c.ondeConnue (it.kit->sons[p]))
-                    dessinerOnde (g, juce::Rectangle<int> (r.getX() + 12 + k * (l + 8), r.getY() + 45, l, 32).toFloat(), b.c.ondeSon (it.kit->sons[p]), couleurs::track (groupes[k]));
+                    dessinerOnde (g, juce::Rectangle<int> (r.getX() + 12 + k * (l + 8), r.getY() + 45, l, 32).toFloat(), b.c.ondeSon (it.kit->sons[p]), droz::reperes::son (groupes[k]));
                 ++k;
             }
         }

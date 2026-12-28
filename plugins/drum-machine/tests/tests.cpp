@@ -701,7 +701,7 @@ int captures (const juce::File& dossier, const juce::String& idKit)
     const auto tas_p = std::make_unique<PluginProcessor>();
     auto& p = *tas_p;
     for (const auto& k : usine::kits())
-        if (idKit.isEmpty() ? &k == &usine::kits().front() : idKit == k.id)
+        if (idKit.isEmpty() || idKit == "pages" ? &k == &usine::kits().front() : idKit == k.id)
         {
             p.chargerKit (k);
             const auto g = groove (juce::String::fromUTF8 (k.famille), k.id);
@@ -749,17 +749,27 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         juce::MidiBuffer m;
         for (; t.ppq < 10.55; t.ppq += 256.0 / 24000.0)
             p.processBlock (b, m);
+        const auto style = [&] (float n) { auto* q = p.seq->apvts.getParameter ("style"); q->setValueNotifyingHost (q->convertTo0to1 (n)); };
+        for (int i : { 1, 2, 3 })
+        {
+            style ((float) (i * 7));
+            p.seq->rangerMemoire (i, i != 2);
+        }
+        style (0.0f);
+        p.seq->rangerMemoire (0);
         e->choisirPiste (2);
         e->ouvrir (PluginEditor::sequences);
         image ("0-sequences");
         e->montrer (PluginEditor::son);
         image ("0-synthese");
-        for (const char* id : { "live_vie", "live_poids", "live_espace", "live_energie", "live_salete" })
+        for (const char* id : { "live_vivant", "live_poids", "live_espace", "live_energie", "live_salete" })
             regler (p, id, 40.0f);
         e->ouvrir (PluginEditor::live);
         image ("0-live");
         p.neutreLive();
         p.setPlayHead (nullptr);
+        if (idKit == "pages") // les trois pages seulement
+            return 0;
     }
     e->choisirPiste (0);
     e->montrer (PluginEditor::son);

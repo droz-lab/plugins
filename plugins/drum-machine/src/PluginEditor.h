@@ -100,9 +100,20 @@ private:
     juce::Rectangle<int> zKit, zChoisie;
 
     Entete entete { *this };
-    std::array<juce::TextButton, nbPages> bPages;
-    juce::ToggleButton bSeq;
-    std::unique_ptr<ddm::ui::AttacheBouton> lienSeq;
+    /** Un onglet de page. Avec un parametre, il porte aussi l'interrupteur de son moteur (a droite). */
+    struct OngletPage : juce::TextButton
+    {
+        juce::RangedAudioParameter* moteur = nullptr;
+        juce::String aide, aideMoteur;
+        bool allume() const { return moteur == nullptr || moteur->getValue() > 0.5f; }
+        bool surMoteur() const { return moteur != nullptr && isMouseOver() && getMouseXYRelative().x >= getWidth() - zone; }
+        void paintButton (juce::Graphics&, bool, bool) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseMove (const juce::MouseEvent&) override { repaint(); }
+        juce::String getTooltip() override { return surMoteur() ? aideMoteur : aide; }
+        static constexpr int zone = 30;
+    };
+    std::array<OngletPage, nbPages> bPages;
     droz::ui::BoutonIcone bExport { droz::ui::BoutonIcone::Icone::sortieMidi, "Export" };
     droz::ui::VoyantBoson voyant;
 
@@ -110,7 +121,7 @@ private:
     uint32_t revisionVue = 0xffffffffu;
     juce::String message;
     int tempsMessage = 0;
-    bool dsVu = false, seqVu = true;
+    bool dsVu = false, seqVu = true, sonVu = true;
     std::unique_ptr<juce::FileChooser> chooser;
 
     std::unique_ptr<juce::TooltipWindow> tooltips; // la page Sequences a deja la sienne

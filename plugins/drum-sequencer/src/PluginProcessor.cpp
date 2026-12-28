@@ -2420,6 +2420,7 @@ void PluginProcessor::rangerMemoire (int i, bool avecSons)
     if (m.contenu == nullptr)
         m.contenu = std::make_unique<dds::Instantane>();
     *m.contenu = instantane();
+    m.version = ++versionMemoires;
     // 0.17 : la memoire cite les presets de la bibliotheque qui l'ont faite, et les emporte dans le dossier de live.
     m.refs.clear();
     std::vector<std::string> ids;
@@ -4631,6 +4632,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             continue;
         if (memoires[(size_t) i].contenu == nullptr)
             memoires[(size_t) i].contenu = std::make_unique<dds::Instantane>();
+        memoires[(size_t) i].version = ++versionMemoires;
         if (mb.fromBase64Encoding (m.getProperty ("contenu").toString())
             && dds::lireInstantane (mb.getData(), mb.getSize(), *memoires[(size_t) i].contenu))
         {

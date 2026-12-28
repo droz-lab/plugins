@@ -66,6 +66,8 @@ public:
         std::function<void (int)> basculerCadenas, tirer, choisir, menu;
     };
     std::unique_ptr<PourLesSons> pourLesSons;
+    /** L'engrenage d'une piste, a l'ecran : son menu s'ouvre la. */
+    juce::Rectangle<int> engrenage (int v) const { return localAreaToGlobal (boutonReglages (getLocalBounds().reduced (1), v)); }
     std::function<juce::String (int)> sousNom; // a la place du groupe, sous le nom de la piste : le son qu'elle joue
     juce::Colour couleurDe (int v) const;
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
@@ -221,8 +223,16 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     int banque = 0;
+    // 28/12, dans la Drum Machine
+    bool avecSons = true;                    // ranger prend aussi le kit (page Live), ou le pattern seul (page Sequences)
+    bool titre = true;                       // faux : la ligne du haut est a quelqu'un d'autre, sauf les banques a droite
+    float reserve = 96.0f;                   // sans titre, ce que cette ligne garde a gauche
+    std::function<bool (int)> kitDe;         // un kit est range la aussi
 
 private:
+    struct Vignette { uint32_t version = 0; droz::reperes::Miniature dessin; };
+    std::map<int, Vignette> vignettes;
+    const droz::reperes::Miniature& vignette (int m);
     juce::Rectangle<float> pad (int i) const;
     juce::Rectangle<float> boutonBanque (int k) const;
     juce::Rectangle<float> pastille (int i) const { return pad (i).removeFromTop (24.0f).removeFromRight (24.0f).reduced (3.0f); }
@@ -734,6 +744,7 @@ public:
 
     // 0.39 : la page Sequences de la Drum Machine, qui dessine elle-meme l'en-tete
     Grille& laGrille() noexcept { return grille; }
+    PadsMemoire& lesMemoires() noexcept { return pads; }
     void basculerExport();
     void dire (const juce::String& t) { message (t); }
 

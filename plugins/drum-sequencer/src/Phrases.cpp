@@ -46,6 +46,52 @@ PluginProcessor::PhraseKit PluginProcessor::phraseActuelle (uint32_t pistes) con
     return p;
 }
 
+PluginProcessor::PhraseKit PluginProcessor::phraseDe (const dds::Instantane& x) const
+{
+    PhraseKit p;
+    auto a = std::make_unique<dds::Motif>(), b = std::make_unique<dds::Motif>();
+    auto r = dds::reglagesDe (x.val, x.decalage, &x.ed);
+    std::copy (std::begin (kitPerso.son), std::end (kitPerso.son), std::begin (r.son));
+    r.regles = reglesActives.load();
+    r.leger = integration != nullptr;
+    dds::generer (r, *a, *b, &x.ed);
+    p.pas = r.pas;
+    const auto kit = dds::kitDe (r);
+    dds::roles::Role ro[dds::maxPistes] {};
+    dds::rolesDuKit (dds::styleDuRang (r.style), kit, r.role, ro);
+    for (int v = 0; v < dds::maxPistes && v < nbPistesActives(); ++v)
+    {
+        p.pistes |= 1u << v;
+        p.role[v] = static_cast<uint8_t> (v < dds::nbPistes ? (int) ro[v] : roleEffectif (v));
+        for (int s = 0; s < dds::maxPas; ++s)
+        {
+            p.a[v][s] = a->pistes[v].pas[s];
+            p.b[v][s] = b->pistes[v].pas[s];
+        }
+    }
+    return p;
+}
+
+droz::reperes::Miniature PluginProcessor::miniature (const PhraseKit& p) const
+{
+    droz::reperes::Miniature m;
+    m.pas = juce::jlimit (1, dds::maxPas, p.pas);
+    m.parTemps = dds::pasParTemps (m.pas);
+    for (int v = 0; v < dds::maxPistes; ++v)
+        if ((p.pistes >> v & 1u) != 0)
+        {
+            const int g = juce::jlimit (0, droz::kit::maxGroupes - 1, groupeDe (v));
+            const int l = g == droz::kit::gKick ? 0 : g == droz::kit::gSnare ? 1 : g == droz::kit::gHats || g == droz::kit::gCymbales ? 2 : 3;
+            for (int s = 0; s < m.pas; ++s)
+                if (p.a[v][s].on && p.a[v][s].vel > m.force[l][s])
+                {
+                    m.force[l][s] = static_cast<uint8_t> (p.a[v][s].vel);
+                    m.couleur[l][s] = static_cast<uint8_t> (kitPerso.groupes[g].couleur);
+                }
+        }
+    return m;
+}
+
 PluginProcessor::PhraseKit PluginProcessor::phraseDroz (int style, uint32_t graine, int intensite) const
 {
     PhraseKit p;
