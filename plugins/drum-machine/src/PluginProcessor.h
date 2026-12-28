@@ -194,10 +194,11 @@ public:
     /** L'export audio : il continue si la fenetre se ferme. Fil des messages. */
     ExportAudio& exporteur();
 
-    /** Le pattern a soi qui joue : il garde son nom tant que son style et sa graine ne changent pas (bibliotheque de cartes). */
+    /** Les derniers patterns poses par la bibliotheque de cartes : celui qui joue se reconnait a son style et a sa graine, avant
+        comme apres la bascule, et quand Avant le ramene. */
     struct PatternGarde { juce::String cle, nom; int style = -1; uint32_t graine = 0; };
-    PatternGarde patternGarde() const { const juce::ScopedLock l (verrou); return garde; }
-    void garderPattern (const PatternGarde& g) { const juce::ScopedLock l (verrou); garde = g; }
+    PatternGarde patternGarde() const;
+    void garderPattern (const PatternGarde&);
 
     // La page Live
     static juce::String idLive (int i) { return "live_" + juce::String (ddm::live::macros[i].id); }
@@ -228,7 +229,8 @@ public:
     std::atomic<double> frequence { 48000.0 };
 
 private:
-    PatternGarde garde; // sous verrou
+    std::vector<PatternGarde> gardes; // sous verrou ; le plus recent a la fin
+    int tourDeBase = 0;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void timerCallback() override;
     void parameterValueChanged (int, float) override {} // peut venir du fil audio (automation) : ce n'est pas un geste

@@ -870,6 +870,8 @@ void PluginProcessor::rattraper()
 void PluginProcessor::figer()
 {
     const bool neuf = etatNeuf.exchange (false);
+    if (neuf) // un autre projet : Avant ne remonte pas dans le precedent
+        porteesLive.clear();
     if (! neuf && ! sale.load())
         return;
     sale = false;

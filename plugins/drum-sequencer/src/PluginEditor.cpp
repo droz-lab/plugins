@@ -2054,7 +2054,7 @@ void PadsMemoire::choisirCouleur (int m)
 void PadsMemoire::mouseDoubleClick (const juce::MouseEvent& e)
 {
     for (int i = 0; i < 16; ++i)
-        if (pad (i).contains (e.position) && processor.memoire (banque * 16 + i).pleine && ! pastille (i).expanded (3.0f).contains (e.position))
+        if (pad (i).contains (e.position) && processor.memoire (banque * 16 + i).pleine && ! pastille (i).expanded (processor.sons() != nullptr ? 3.0f : 0.0f).contains (e.position))
             renommer (banque * 16 + i);
 }
 
@@ -2121,7 +2121,7 @@ void PadsMemoire::mouseUp (const juce::MouseEvent& e)
         });
         return;
     }
-    if (pleine && pastille (i).expanded (3.0f).contains (e.position))
+    if (pleine && pastille (i).expanded (processor.sons() != nullptr ? 3.0f : 0.0f).contains (e.position))
         choisirCouleur (m);
     else if (pleine && e.mods.isAltDown())
         processor.viderMemoire (m);

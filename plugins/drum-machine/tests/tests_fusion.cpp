@@ -1092,6 +1092,45 @@ void testRoles()
     p.transformer (PluginProcessor::gDepouiller, 5);
     p.accorder();
     verifier (haut == 4 && energie() == 3, "roles : l'Energie suit Developper et Depouiller");
+
+    // A l'arret, Avant rend ce que chaque geste a change
+    const auto val = [&p] (const char* id) { return p.seq->apvts.getRawParameterValue (id)->load(); };
+    const std::array<float, 4> avant { val ("energie"), val ("densite"), val ("symetrie"), val ("complexite") };
+    p.porteeVarier = PluginProcessor::pPattern;
+    p.transformer (PluginProcessor::gContraster, 5);
+    p.transformer (PluginProcessor::gDevelopper, 5);
+    p.avantLive();
+    p.avantLive();
+    const std::array<float, 4> apres { val ("energie"), val ("densite"), val ("symetrie"), val ("complexite") };
+    verifier (std::equal (avant.begin(), avant.end(), apres.begin(), [] (float x, float y) { return std::abs (x - y) < 0.01f; }), "roles : a l'arret, deux fois Avant defait deux gestes");
+
+    // Pendant l'attente : une piste coupee et un pas ecrit restent, que l'idee change le pattern ou les sons
+    regler (p.seq->apvts, "bascule", 1.0f);
+    for (const int portee : { PluginProcessor::pPattern, PluginProcessor::pSons })
+    {
+        Banc h (p);
+        h.t.ppq = 0.0;
+        h.avancer (5.0);
+        p.porteeVarier = portee;
+        p.transformer (PluginProcessor::gVarier, 7);
+        regler (p.apvts, "p5_coupe", 1.0f);
+        h.avancer (6.0);
+        verifier (p.seq->piste_muette (4) && p.apvts.getRawParameterValue ("p5_coupe")->load() > 0.5f, "roles : une piste coupee pendant l'attente le reste");
+        regler (p.apvts, "p5_coupe", 0.0f);
+        h.avancer (0.5);
+    }
+
+    // Un projet d'avant la 0.8 : le placement des hats va a l'accompagnement
+    juce::MemoryBlock etat;
+    p.seq->reglerPlaceGroupe (0, 0);
+    p.seq->reglerPlaceGroupe (1, 12);
+    p.getStateInformation (etat);
+    auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize());
+    xml->removeAttribute ("swing_par_role");
+    juce::AudioProcessor::copyXmlToBinary (*xml, etat);
+    const auto q = std::make_unique<PluginProcessor>();
+    q->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (q->seq->placeGroupe (4) == 12 && q->seq->placeGroupe (1) == 0, "roles : ancien projet, les hats gardent leur placement");
 }
 } // namespace
 

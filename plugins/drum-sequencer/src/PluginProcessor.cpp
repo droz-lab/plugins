@@ -1833,11 +1833,15 @@ void PluginProcessor::muterRoles (uint32_t roles)
     for (int v = 0; v < dds::nbPistes; ++v)
         if (dedans (v))
             m |= 1u << v;
+    pousserAnnulation();
+    const auto gardees = annulations; // une seule etape pour tout
     if (m != 0)
         muter (0, m);
     for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : rejouees (autre graine)
         if (dedans (v))
             tirerPiste (v);
+    if (integration != nullptr)
+        annulations = gardees;
 }
 
 bool PluginProcessor::roleMuet (int role) const
@@ -2548,8 +2552,13 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
         integration->memoirePrete (caseIdee);
     if (! hostPlaying.load())
     {
-        if (f)
+        if (f) // une idee = une etape d'annulation, meme quand elle en fait plusieurs, ou aucune (les gestes)
+        {
+            pousserAnnulation();
+            const auto gardees = annulations;
             f();
+            annulations = gardees;
+        }
         memoireEnAttente = -1;
         if (integration != nullptr)
             integration->memoireAppliquee (caseIdee);
@@ -2569,7 +2578,7 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
             const juce::SpinLock::ScopedLockType l (verrouPartage);
             x = attentePartagee;
         }
-        const auto gardees = annulations.size();
+        auto gardees = annulations; // une copie : pleine, la liste ne grandit plus et sa taille ne dit rien
         auto retablis = retablissements;
         if (memoireEnAttente.load() == caseIdee)
             appliquer (x);
@@ -2577,8 +2586,7 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
             f();
         x = instantane();
         appliquer (depart);
-        while (annulations.size() > gardees)
-            annulations.pop_back(); // l'etape d'annulation est celle de la bascule
+        annulations = std::move (gardees); // l'etape d'annulation est celle de la bascule
         retablissements = std::move (retablis);
     }
     if (integration != nullptr)
@@ -2592,6 +2600,25 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
         integration->muetsPrets (muets, solos);
     }
     armer (x, caseIdee);
+}
+
+void PluginProcessor::groupesEnRoles()
+{
+    const auto changer = [] (dds::Editions& e) {
+        static constexpr int groupe[] = { 0, 0, 2, 2, 1 }; // pouls, backbeat, clave, reponse, accompagnement
+        const uint8_t s[] = { e.swingGroupe[0], e.swingGroupe[1], e.swingGroupe[2] };
+        const int8_t p[] = { e.placeGroupe[0], e.placeGroupe[1], e.placeGroupe[2] };
+        for (int r = 0; r < 5; ++r)
+        {
+            e.swingDe (r) = s[groupe[r]];
+            e.placeDe (r) = p[groupe[r]];
+        }
+    };
+    changer (editionsUI);
+    for (auto& m : memoires)
+        if (m.contenu != nullptr)
+            changer (m.contenu->ed);
+    publierEditions();
 }
 
 bool PluginProcessor::desarmer()
@@ -2912,8 +2939,17 @@ void PluginProcessor::appliquerBascule()
         const juce::SpinLock::ScopedLockType l (verrouPartage);
         x = attentePartagee;
     }
-    if (m != caseIdee || ! ideeSansPattern) // des sons seulement : le pattern et son historique ne bougent pas
+    if (m == caseIdee && ideeSansPattern) // des sons seulement : le pattern et son historique ne bougent pas
+        publierEditions(); // l'audio a repris les editions du moment du clic : il relit celles d'aujourd'hui
+    else
     {
+        if (m == caseIdee) // coupe ou mis en solo pendant l'attente : une idee n'y touche pas, une memoire si
+        {
+            const auto ici = instantane();
+            std::copy_n (ici.val + dds::vMuet1, dds::nbPistes, x.val + dds::vMuet1);
+            std::copy (std::begin (ici.ed.muetLibre), std::end (ici.ed.muetLibre), std::begin (x.ed.muetLibre));
+            std::copy (std::begin (ici.ed.solo), std::end (ici.ed.solo), std::begin (x.ed.solo));
+        }
         pousserAnnulation();
         appliquer (x);
         memoireActive = m < nbMemoires ? m : -1;

@@ -340,6 +340,8 @@ public:
     int claveDose() const noexcept { return editionsUI.claveDose == 0 ? 50 : editionsUI.claveDose - 1; }
     void reglerClaveDose (int pourcent);
     // g : le groupe (kick + snare, hats, percus, ajoutees) ; dans la Drum Machine, le role - 1 (0 a 4)
+    /** Drum Machine : un projet d'avant la 0.8 regle swing et placement par groupe ; chaque role prend ceux de son groupe. */
+    void groupesEnRoles();
     int swingGroupe (int g) const noexcept { return g >= 0 && g < 5 && editionsUI.swingDe (g) != 0 ? editionsUI.swingDe (g) - 1 : 0; } // 0 = suit le general
     void reglerSwingGroupe (int g, int pourcent, bool annulable = true);
     int placeGroupe (int g) const noexcept { return g >= 0 && g < 5 ? editionsUI.placeDe (g) : 0; }

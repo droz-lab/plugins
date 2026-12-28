@@ -63,12 +63,18 @@ void Rangement::lire()
     if (f.getLastModificationTime() == vu)
         return;
     vu = f.getLastModificationTime();
+    const auto x = juce::parseXML (f);
+    if (x == nullptr && f.getSize() > 0) // illisible : mis de cote, ce qu'on savait reste et le prochain changement le recrit
+    {
+        f.copyFileTo (f.withFileExtension ("abime.xml"));
+        return;
+    }
     dossiers.clear();
     derniers.clear();
     dans.clear();
     noms.clear();
     masques.clear();
-    if (const auto x = juce::parseXML (f))
+    if (x != nullptr)
         for (const auto* e : x->getChildIterator())
         {
             const auto cle = e->getStringAttribute ("cle");
@@ -416,7 +422,7 @@ juce::String Cartes::cleEnCours() const
 {
     const auto r = c.p.seq->reglages();
     const auto g = c.p.patternGarde();
-    if (g.cle.isNotEmpty() && g.style == r.style && g.graine == r.graine)
+    if (g.cle.startsWith ("mon:"))
         return g.cle;
     return cleIdee (r.style, r.graine, r.intensite);
 }
@@ -425,13 +431,13 @@ juce::String Cartes::nomEnCours() const
 {
     const auto r = c.p.seq->reglages();
     const auto g = c.p.patternGarde();
-    if (g.cle.isNotEmpty() && g.style == r.style && g.graine == r.graine)
+    if (g.cle.startsWith ("mon:"))
         return g.nom;
     const auto n = rPatterns.noms.find (cleIdee (r.style, r.graine, r.intensite));
     return (n != rPatterns.noms.end() ? n->second : nomIdee (r.style, r.graine)) + (c.p.seq->retouche() ? fr (" *") : juce::String());
 }
 
-bool Cartes::aimeEnCours() const { return c.p.dossiers->favori (cleEnCours()) && (! c.p.seq->retouche() || c.p.patternGarde().cle.isNotEmpty()); }
+bool Cartes::aimeEnCours() const { return c.p.dossiers->favori (cleEnCours()) && (! c.p.seq->retouche() || c.p.patternGarde().cle.startsWith ("mon:")); }
 
 void Cartes::aimerEnCours()
 {
@@ -501,7 +507,9 @@ void Cartes::charger (const Carte& carte)
         if (k.pistes == 0)
             return c.dire (fr ("Ce pattern ne se lit pas : rien n'a changé."));
         const uint32_t m = roles.tout() ? 0u : roles.masque();
-        if (m != 0)
+        if (m == 0 && q.preset != nullptr && std::popcount (k.pistes) < 8) // une phrase de quelques pistes : elle ne prend que leur place
+            c.p.arriver ([&seq, k] { seq.appliquerPhrase (k.pistes, k); }, {});
+        else if (m != 0)
             c.p.arriver ([&seq, k, m] {
                 uint32_t cibles = 0;
                 for (int r = 1; r <= 6; ++r)
@@ -511,7 +519,7 @@ void Cartes::charger (const Carte& carte)
             }, {});
         else if (q.preset == nullptr)
         {
-            c.p.garderPattern ({});
+            c.p.garderPattern ({ q.cle, q.nom, q.style, q.graine });
             c.p.arriver ([&seq, q] { seq.choisirGroove (q.style, q.graine, q.energie); }, {});
         }
         else

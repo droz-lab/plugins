@@ -60,7 +60,17 @@ void PluginProcessor::accorder()
     const auto vue = sonsPoses.load();
     if (! seqActif() && ! seq->hostPlaying.load() && seq->memoireArmee() >= 0) // eteint avant qu'elle tombe : tout de suite
         seq->tomberMaintenant();
-    if (baseActive()) // le kit ou le pattern a pu changer
+    if (seq->memoireArmee() == SeqProcessor::caseIdee) // une piste coupee pendant l'attente le reste au premier coup d'apres
+    {
+        uint32_t muets = 0, solos = 0;
+        for (int v = 0; v < dds::maxPistes; ++v)
+        {
+            muets |= (uint32_t) seq->piste_muette (v) << v;
+            solos |= (uint32_t) (seq->reglagePiste (v, SeqProcessor::ChampPiste::solo) != 0) << v;
+        }
+        muetsAttendus = (uint64_t) solos << 32 | muets;
+    }
+    if (baseActive() && ++tourDeBase % 6 == 0) // le kit ou le pattern a pu changer
         if (const auto b = masqueDeBase(); b != seq->baseMasque.load())
             seq->baseMasque = b;
     seq->veiller (horsLigne || ! seqActif());
@@ -267,6 +277,23 @@ uint32_t PluginProcessor::masqueDeBase() const
     return b != 0 ? b : 1u;
 }
 
+PluginProcessor::PatternGarde PluginProcessor::patternGarde() const
+{
+    const auto r = seq->reglages();
+    const juce::ScopedLock l (verrou);
+    const auto g = std::find_if (gardes.rbegin(), gardes.rend(), [&] (const auto& q) { return q.style == r.style && q.graine == r.graine; });
+    return g != gardes.rend() ? *g : PatternGarde {};
+}
+
+void PluginProcessor::garderPattern (const PatternGarde& g)
+{
+    const juce::ScopedLock l (verrou);
+    gardes.erase (std::remove_if (gardes.begin(), gardes.end(), [&] (const auto& q) { return q.style == g.style && q.graine == g.graine; }), gardes.end());
+    gardes.push_back (g);
+    if (gardes.size() > 100)
+        gardes.erase (gardes.begin());
+}
+
 void PluginProcessor::changerMontre (const std::function<void (live::Montre&)>& f)
 {
     {
@@ -344,6 +371,7 @@ void PluginProcessor::neutreLive()
 
 void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
 {
+    const auto garde = patternGarde();
     etat.deleteAllChildElementsWithTagName ("SEQUENCEUR");
     etat.deleteAllChildElementsWithTagName ("MEMOIRES_SONS");
     juce::MemoryBlock b;
@@ -369,6 +397,7 @@ void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
     etat.setAttribute ("live_pads", t.joinIntoString (" "));
     etat.setAttribute ("live_ressort", vueLive.ressort);
     etat.setAttribute ("live_base", choixBase.load());
+    etat.setAttribute ("swing_par_role", true); // depuis la 0.8
     etat.setAttribute ("pattern_cle", garde.cle);
     etat.setAttribute ("pattern_nom", garde.nom);
     etat.setAttribute ("pattern_style", garde.style);
@@ -383,7 +412,11 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
     {
         juce::MemoryBlock b;
         if (b.fromBase64Encoding (s->getStringAttribute ("etat")) && b.getSize() > 0)
+        {
             seq->setStateInformation (b.getData(), (int) b.getSize());
+            if (! etat.getBoolAttribute ("swing_par_role", false))
+                seq->groupesEnRoles();
+        }
     }
     std::map<int, juce::String> lues;
     if (const auto* m = etat.getChildByName ("MEMOIRES_SONS"))
@@ -391,6 +424,10 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
             if (const auto* k = e->getChildByName ("KIT"); k != nullptr)
                 if (const int i = e->getIntAttribute ("rang", -1); i >= 0 && i < SeqProcessor::nbMemoires)
                     lues[i] = k->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    {
+        const juce::ScopedLock l (verrou);
+        gardes.clear();
+    }
     garderPattern ({ etat.getStringAttribute ("pattern_cle"), etat.getStringAttribute ("pattern_nom"), etat.getIntAttribute ("pattern_style", -1), (uint32_t) juce::jmax (0, etat.getIntAttribute ("pattern_graine")) });
     live::Montre v;
     if (const auto t = juce::StringArray::fromTokens (etat.getStringAttribute ("live_macros"), " ", ""); t.size() == live::Montre::nbM)
@@ -414,7 +451,7 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
     seq->baseMasque = 0;
     sortieMidi = etat.getBoolAttribute ("sortie_midi", false);
     porteeMemoire = juce::jlimit (0, 2, etat.getIntAttribute ("portee_memoire", 0));
-    porteeVarier = juce::jlimit (0, 2, etat.getIntAttribute ("portee_varier", 0));
+    porteeVarier = porteeMemoire.load(); // depuis la 0.8, un seul « Agit sur » a l'ecran
     etat.deleteAllChildElementsWithTagName ("SEQUENCEUR");
     etat.deleteAllChildElementsWithTagName ("MEMOIRES_SONS");
     return ici;
@@ -683,6 +720,8 @@ bool PluginProcessor::Pont::memoirePrete (int i)
     const int portee = p.porteeMemoire.load();
     juce::String texte;
     const bool idee = i == SeqProcessor::caseIdee;
+    if (! idee && p.seq->memoireArmee() == SeqProcessor::caseIdee && ! p.porteesLive.empty())
+        p.porteesLive.pop_back(); // l'idee qui attendait ne tombera pas : Avant ne la cherche plus
     if (idee)
         texte = p.kitPropose;
     else if (portee != pPattern)
