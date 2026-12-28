@@ -1157,6 +1157,161 @@ void testRoles()
     q->setStateInformation (etat.getData(), (int) etat.getSize());
     verifier (q->seq->placeGroupe (4) == 12 && q->seq->placeGroupe (1) == 0, "roles : ancien projet, les hats gardent leur placement");
 }
+
+/** Ce que l'interface redessine : la part de la fenetre salie a chaque battement, et le temps des gestes. */
+struct Salissure final : juce::CachedComponentImage
+{
+    explicit Salissure (juce::Component& q) : c (q) {}
+    void paint (juce::Graphics& g) override { c.paintEntireComponent (g, false); }
+    bool invalidateAll() override { zone = c.getLocalBounds(); tout++; return false; }
+    bool invalidate (const juce::Rectangle<int>& r) override { zone.addWithoutMerging (r.getIntersection (c.getLocalBounds())); return false; }
+    void releaseResources() override {}
+    juce::Component& c;
+    juce::RectangleList<int> zone;
+    int tout = 0;
+};
+
+/** Un dessin qui note toute forme infinie, demesuree ou negative : la carte graphique, elle, s'y bloque. */
+struct Garde final : juce::LowLevelGraphicsSoftwareRenderer
+{
+    using Base = juce::LowLevelGraphicsSoftwareRenderer;
+    using Base::Base;
+    static inline std::map<juce::String, int> vus;
+    static inline juce::String ou;
+    static inline int formes = 0, points = 0, pire = 0, couches = 0;
+    static void noter (const char* quoi, float a, float b, float x, float y)
+    {
+        ++formes;
+        const bool fini = std::isfinite (a) && std::isfinite (b) && std::isfinite (x) && std::isfinite (y);
+        const char* mal = ! fini ? "infini" : std::max ({ std::abs (a), std::abs (b), std::abs (x), std::abs (y) }) > 20000.0f ? "demesure" : nullptr;
+        if (mal != nullptr)
+            ++vus[ou + " : " + quoi + " " + mal + " " + juce::String (a) + " " + juce::String (b) + " " + juce::String (x) + " " + juce::String (y)];
+    }
+    static void noter (const char* q, juce::Rectangle<float> r)
+    {
+        noter (q, r.getX(), r.getY(), r.getWidth(), r.getHeight());
+        if (r.getWidth() < 0.0f || r.getHeight() < 0.0f)
+            ++vus[ou + " : " + q + " negatif " + r.toString()];
+    }
+    void chemin (const char* q, const juce::Path& p)
+    {
+        const auto r = p.getBounds();
+        noter (q, r.getX(), r.getY(), r.getWidth(), r.getHeight());
+        int n = 0;
+        for (juce::Path::Iterator i (p); i.next();)
+        {
+            ++n;
+            if (i.elementType != juce::Path::Iterator::closePath && ! (std::isfinite (i.x1) && std::isfinite (i.y1)))
+                ++vus[ou + " : point infini"];
+        }
+        points += n;
+        pire = std::max (pire, n);
+    }
+    void fillRect (const juce::Rectangle<float>& r) override { noter ("rect", r); Base::fillRect (r); }
+    void fillPath (const juce::Path& p, const juce::AffineTransform& t) override { chemin ("chemin", p); Base::fillPath (p, t); }
+    void strokePath (const juce::Path& p, const juce::PathStrokeType& k, const juce::AffineTransform& t) override { chemin ("trait", p); Base::strokePath (p, k, t); }
+    void drawRoundedRectangle (const juce::Rectangle<float>& r, float a, float b) override { noter ("cadre rond", r); noter ("coin", a, b, 0, 0); Base::drawRoundedRectangle (r, a, b); }
+    void fillRoundedRectangle (const juce::Rectangle<float>& r, float a) override { noter ("rond", r); Base::fillRoundedRectangle (r, a); }
+    void fillEllipse (const juce::Rectangle<float>& r) override { noter ("ellipse", r); Base::fillEllipse (r); }
+    void drawEllipse (const juce::Rectangle<float>& r, float l) override { noter ("cercle", r); Base::drawEllipse (r, l); }
+    void drawLine (const juce::Line<float>& l) override { noter ("ligne", l.getStartX(), l.getStartY(), l.getEndX(), l.getEndY()); Base::drawLine (l); }
+    void drawLineWithThickness (const juce::Line<float>& l, float e) override { noter ("ligne", l.getStartX(), l.getStartY(), l.getEndX(), l.getEndY()); Base::drawLineWithThickness (l, e); }
+    void beginTransparencyLayer (float o) override { ++couches; Base::beginTransparencyLayer (o); }
+};
+
+void testDessin()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* e = dynamic_cast<PluginEditor*> (ed.get());
+    ed->setVisible (true);
+    auto* s = new Salissure (*e);
+    e->setCachedComponentImage (s);
+    if (std::getenv ("DESSIN_GRAND") != nullptr)
+        e->setSize (2920, 1900);
+    const double aire = (double) e->getWidth() * e->getHeight();
+    const auto ms = [] { return juce::Time::getMillisecondCounterHiRes(); };
+    const auto chrono = [&] (const char* nom, const std::function<void()>& f) {
+        const double t = ms();
+        f();
+        std::printf ("      %-38s %7.1f ms\n", nom, ms() - t);
+    };
+    Banc h (p);
+    const auto page = [&] (const char* nom) {
+        Garde::ou = nom;
+        {
+            juce::Image im (juce::Image::ARGB, e->getWidth(), e->getHeight(), true, juce::SoftwareImageType());
+            Garde garde (im);
+            juce::Graphics g (garde);
+            Garde::formes = Garde::points = Garde::pire = Garde::couches = 0;
+            e->paintEntireComponent (g, false);
+            std::printf ("      %-24s %d formes, %d points, plus long chemin %d, %d couches\n", nom, Garde::formes, Garde::points, Garde::pire, Garde::couches);
+        }
+        juce::Image im (juce::Image::ARGB, e->getWidth(), e->getHeight(), true, juce::SoftwareImageType());
+        double sale = 0.0, temps = 0.0, pire = 0.0, bat = 0.0;
+        constexpr int n = 60;
+        for (int i = 0; i < n + 30; ++i)
+        {
+            h.avancer (1.0 / 15.0);
+            s->zone.clear();
+            double t = ms();
+            e->battre();
+            e->laVueSequences().pourTests();
+            const double b = ms() - t;
+            const auto z = s->zone;
+            if (i < 30) { juce::Graphics g (im); g.reduceClipRegion (z); e->paintEntireComponent (g, false); continue; }
+            double a = 0.0;
+            juce::RectangleList<int> uni (z);
+            uni.consolidate();
+            for (const auto& r : uni) a += (double) r.getWidth() * r.getHeight();
+            sale += a / aire;
+            t = ms();
+            { juce::Graphics g (im); g.reduceClipRegion (uni); e->paintEntireComponent (g, false); }
+            const double d = ms() - t;
+            temps += d; bat += b; pire = std::max (pire, d + b);
+        }
+        std::printf ("      %-24s salit %5.1f %%, battement %6.2f ms, dessin %6.2f ms, pire %6.2f ms\n", nom, 100.0 * sale / n, bat / n, temps / n, pire);
+    };
+    e->ouvrir (PluginEditor::sequences); page ("sequences");
+    e->ouvrir (PluginEditor::synthese); page ("synthese");
+    e->ouvrir (PluginEditor::live); page ("live");
+    auto& c = e->lesCartes();
+    chrono ("ouvrir la bibliotheque", [&] { c.ouvrir (false); });
+    page ("patterns");
+    c.montrer (ddm::ui::Cartes::Genre::tout);
+    page ("patterns, tout");
+    chrono ("charger", [&] { c.charger (c.visibles()[60]); });
+    page ("patterns, apres charger");
+    chrono ("ouvrir les kits", [&] { c.ouvrir (true); });
+    page ("kits");
+    c.fermer();
+    chrono ("pattern suivant", [&] { c.voisin (1); });
+    p.porteeVarier = PluginProcessor::pTout;
+    for (int i = 0; i < 3; ++i)
+        chrono ("varier (tout)", [&] { p.transformer (PluginProcessor::gVarier, 3 + i); });
+    chrono ("base", [&] { p.basculerBase(); });
+    e->ouvrir (PluginEditor::live); page ("live, base");
+    chrono ("sauver l'etat", [&] { juce::MemoryBlock m; p.getStateInformation (m); std::printf ("%d octets\n", (int) m.getSize()); });
+    for (int o = 0; o < PluginEditor::nbOnglets; ++o)
+    {
+        e->montrer (o);
+        for (int v = 0; v < 16; ++v)
+        {
+            e->choisirPiste (v);
+            e->battre();
+            Garde::ou = "synthese " + juce::String (o) + " piste " + juce::String (v);
+            juce::Image im (juce::Image::ARGB, e->getWidth(), e->getHeight(), true, juce::SoftwareImageType());
+            Garde garde (im);
+            juce::Graphics g (garde);
+            e->paintEntireComponent (g, false);
+        }
+    }
+    for (const auto& [t, n] : Garde::vus)
+        std::printf ("      %s (x%d)\n", t.toRawUTF8(), n);
+    verifier (Garde::vus.empty(), "aucune forme infinie, demesuree ou negative, sur aucune page");
+    e->setCachedComponentImage (nullptr);
+}
 } // namespace
 
 int testsFusion (const juce::String& seul)
@@ -1166,7 +1321,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles } };
+                               { "base", testBase }, { "leger", testLeger }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles }, { "dessin", testDessin } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

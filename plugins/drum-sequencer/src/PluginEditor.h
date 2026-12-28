@@ -786,6 +786,7 @@ public:
     /** La bibliotheque de patterns de la Drum Machine ; roles : ceux qu'on veut prendre (0 : tous). */
     std::function<void (uint32_t)> ouvrirPatterns;
     CartePattern& laCarte() noexcept { return carte; }
+    void pourTests() { timerCallback(); }
     void montrerOnglet (int onglet); // 0 Jeu, 1 Structure, 2 Roles, 3 Courbes, 4 Memoires, 5 Avance
 
 private:

@@ -93,6 +93,7 @@ Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogon
 
 - Projet d'avant la 0.6 : il s'ouvre avec le séquenceur éteint et sonne comme avant.
 - Séquenceur allumé et notes reçues : les deux jouent. Les notes de commande (canal 16) vont au séquenceur.
+- Windows : la fenêtre est dessinée par le processeur. L'engrenage de la page Synthèse permet de revenir à la carte graphique (choix gardé pour l'ordinateur).
 - Fenêtre fermée pendant qu'on tient Fill, Roll, un pad ou une piste : tout est relâché.
 - Silence en entrée, puis reprise du son : sans note, sortie exactement nulle une fois les queues éteintes.
 - Niveau d'entrée à 0 dBFS, réglages au maximum : l'entrée audio n'est que mesurée. Réglages au maximum : clipper de sécurité, crête sous 0 dBFS, aucune valeur non finie.
