@@ -2152,6 +2152,7 @@ void testPotards()
     verifier (true, "potards : la page Son se dessine pour le kick de chaque kit d'usine");
 }
 
+#include "essai_windows.h"
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0); // un plantage ne doit pas avaler les dernieres lignes
@@ -2170,6 +2171,9 @@ int main (int argc, char** argv)
         }
         ~Donnees() { f.deleteRecursively(); }
     } donnees;
+   #if JUCE_WINDOWS
+    return essai::lancer();
+   #endif
     if (argc >= 3 && juce::String (argv[1]) == "rendus")
         return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "");
     if (argc >= 3 && juce::String (argv[1]) == "captures")
