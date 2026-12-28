@@ -46,6 +46,52 @@ PluginProcessor::PhraseKit PluginProcessor::phraseActuelle (uint32_t pistes) con
     return p;
 }
 
+PluginProcessor::PhraseKit PluginProcessor::phraseDe (const dds::Instantane& x) const
+{
+    PhraseKit p;
+    auto a = std::make_unique<dds::Motif>(), b = std::make_unique<dds::Motif>();
+    auto r = dds::reglagesDe (x.val, x.decalage, &x.ed);
+    std::copy (std::begin (kitPerso.son), std::end (kitPerso.son), std::begin (r.son));
+    r.regles = reglesActives.load();
+    r.leger = integration != nullptr;
+    dds::generer (r, *a, *b, &x.ed);
+    p.pas = r.pas;
+    const auto kit = dds::kitDe (r);
+    dds::roles::Role ro[dds::maxPistes] {};
+    dds::rolesDuKit (dds::styleDuRang (r.style), kit, r.role, ro);
+    for (int v = 0; v < dds::maxPistes && v < nbPistesActives(); ++v)
+    {
+        p.pistes |= 1u << v;
+        p.role[v] = static_cast<uint8_t> (v < dds::nbPistes ? (int) ro[v] : roleEffectif (v));
+        for (int s = 0; s < dds::maxPas; ++s)
+        {
+            p.a[v][s] = a->pistes[v].pas[s];
+            p.b[v][s] = b->pistes[v].pas[s];
+        }
+    }
+    return p;
+}
+
+droz::reperes::Miniature PluginProcessor::miniature (const PhraseKit& p) const
+{
+    droz::reperes::Miniature m;
+    m.pas = juce::jlimit (1, dds::maxPas, p.pas);
+    m.parTemps = dds::pasParTemps (m.pas);
+    for (int v = 0; v < dds::maxPistes; ++v)
+        if ((p.pistes >> v & 1u) != 0)
+        {
+            const int g = juce::jlimit (0, droz::kit::maxGroupes - 1, groupeDe (v));
+            const int l = g == droz::kit::gKick ? 0 : g == droz::kit::gSnare ? 1 : g == droz::kit::gHats || g == droz::kit::gCymbales ? 2 : 3;
+            for (int s = 0; s < m.pas; ++s)
+                if (p.a[v][s].on && p.a[v][s].vel > m.force[l][s])
+                {
+                    m.force[l][s] = static_cast<uint8_t> (p.a[v][s].vel);
+                    m.couleur[l][s] = static_cast<uint8_t> (kitPerso.groupes[g].couleur);
+                }
+        }
+    return m;
+}
+
 PluginProcessor::PhraseKit PluginProcessor::phraseDroz (int style, uint32_t graine, int intensite) const
 {
     PhraseKit p;
@@ -78,12 +124,21 @@ PluginProcessor::PhraseKit PluginProcessor::phraseDroz (int style, uint32_t grai
     return p;
 }
 
-void PluginProcessor::appliquerPhrase (uint32_t cibles, const PhraseKit& p)
+void PluginProcessor::poserPattern (int style, uint32_t graine, int intensite, const PhraseKit& p)
+{
+    choisirGroove (style, graine, intensite);
+    appliquerPhrase (p.pistes, p, false);
+}
+
+void PluginProcessor::appliquerPhrase (uint32_t cibles, const PhraseKit& p, bool annulable)
 {
     if (p.pistes == 0 || cibles == 0)
         return;
-    noterIdee();
-    pousserAnnulation();
+    if (annulable)
+    {
+        noterIdee();
+        pousserAnnulation();
+    }
     bool pris[dds::maxPistes] {};
     const int nb = std::min (nbPistesActives(), (int) dds::maxPistes);
     std::vector<std::pair<int, int>> paires; // cible, source
@@ -167,4 +222,17 @@ void PluginProcessor::choisirGroove (int style, uint32_t graine, int intensite)
         prm->endChangeGesture();
     }
     memoireActive = -1;
+}
+
+bool PluginProcessor::retouche() const
+{
+    for (const int d : decalage)
+        if (d != 0)
+            return true;
+    for (const auto& ab : editionsUI.def)
+        for (const auto& piste : ab)
+            for (const auto pas : piste)
+                if (pas != 0)
+                    return true;
+    return false;
 }

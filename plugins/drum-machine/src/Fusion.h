@@ -14,7 +14,7 @@ struct PluginProcessor::Pont final : dds::Integration
     void bascule (int echantillon, int memoire) noexcept override;
     float decalage (int valeur) const noexcept override;
 
-    void memoireRangee (int i) override;
+    void memoireRangee (int i, bool avecSons) override;
     void memoireVidee (int i) override;
     void banqueRetiree (int banque, int nbBanques) override;
     bool memoirePrete (int i) override;

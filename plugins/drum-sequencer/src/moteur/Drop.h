@@ -21,6 +21,7 @@ struct Temps
     uint32_t sd = 1;        // graine du drop (chaque drop est un peu different)
     int mesure = 0;         // 0.13 : mesure de la montee (0 = la premiere)
     int nbMesures = 1;      // 0.13 : longueur de la montee en mesures
+    bool leger = false;     // dans la Drum Machine : 5 reste 5, les autres descendent d'un cran, 1 s'entend a peine
 };
 
 /** Respiration en pas : aucune, 1 croche, 1 temps, 2 temps, 1 mesure. */
@@ -50,6 +51,25 @@ inline int pisteCrash (const Kit& kit) noexcept
         if (kit.son[v] != nullptr && std::strcmp (kit.son[v], "ride") == 0)
             return v;
     return 6;
+}
+
+/** 28/12 (Zomban : « garde 5 a 5, baisse tous les autres, a 1 il faut que ce soit vraiment subtil ») : l'intensite jouee.
+    0 : frole() a la place de la montee. */
+inline int intensiteLegere (int I) noexcept { return I >= 5 ? 5 : std::max (0, I - 1); }
+
+/** Le drop qu'on devine : le groove continue, les hats montent un peu, le kick se retire sur le dernier temps. */
+inline Pas frole (Pas x, bool joue, int v, int s, int N, double u, bool dernierTemps, uint32_t sd) noexcept
+{
+    if (! joue)
+        x.on = false;
+    const int bt = pasParTemps (N);
+    if (dernierTemps && v < 2)
+        x.on = false;
+    if (x.on && v >= 4 && v < 8)
+        x.vel = static_cast<uint8_t> (borne (x.vel * (0.92 + 0.2 * u) + 0.5, 1.0, 127.0));
+    if (dernierTemps && v == 3 && ! x.on && s % bt == bt - 1 && hash (static_cast<int64_t> (sd), 1, 1504) < 0.6)
+        x = note (46, 100, 4);
+    return x;
 }
 
 /** Montee : le kick s'efface, la caisse se resserre (noires, croches, doubles, rolls), les hats montent,
@@ -320,15 +340,17 @@ inline Pas phraser (const Reglages& R, const Kit& K, Pas x, const Pas& x0, bool 
 }
 
 /** Impact : kick plein et crash (ou open hat) sur le premier pas ; a 5, tout cogne plus fort. */
-inline Pas impacter (Pas x, int v, int I, int crash, uint32_t sd = 0) noexcept
+inline Pas impacter (Pas x, int v, int I, int crash, uint32_t sd = 0, bool leger = false) noexcept
 {
+    if (leger && I <= 0)
+        return x; // rien ne s'ajoute : le kick revient, c'est tout
     // 0.35 (Zomban : « pas systematique, juste possible, en fonction de l'intensite, organique ») : la crash du 1 apres le drop
     // a une chance qui monte avec l'intensite ; l'open hat de secours, un peu moins souvent
     // 0.36 (Zomban) : 1 fois sur 10 a l'intensite 1, 1 fois sur 4 a 3, chaque fois a 5
     static constexpr double chanceCrash[5] = { 0.1, 0.17, 0.25, 0.5, 1.0 };
     static constexpr double chanceHat[5] = { 0.0, 0.1, 0.2, 0.4, 1.0 };
     const int i = std::clamp (I, 1, 5) - 1;
-    const bool cymbale = v == crash && hash (static_cast<int64_t> (sd), 0, 1601) < (crash != 6 ? chanceCrash[i] : chanceHat[i]);
+    const bool cymbale = v == crash && (! leger || I >= 5) && hash (static_cast<int64_t> (sd), 0, 1601) < (crash != 6 ? chanceCrash[i] : chanceHat[i]);
     if (v == 0 || cymbale)
     {
         x.on = true;

@@ -1,5 +1,6 @@
 // Tests du sequenceur dans la Drum Machine : jeu, etat, memoires pattern + kit, courbes sur les sons, page Live.
 #include <numeric>
+#include <set>
 #include "PluginEditor.h"
 #include "Fusion.h"
 
@@ -442,6 +443,8 @@ void testLive()
     for (int i = 0; i < live::nbLive; ++i)
         for (float v : { 100.0f, -100.0f })
         {
+            if (live::retiree (i))
+                continue;
             if (v < 0.0f && ! live::macros[i].deuxSens)
                 continue;
             regler (p.apvts, PluginProcessor::idLive (i), v);
@@ -459,6 +462,7 @@ void testLive()
     // Un drop pousse sa macro, puis la rend
     regler (p.apvts, "live_drop_macro", (float) (1 + live::rangMacro ("tension")));
     regler (p.apvts, "live_drop_dose", 80.0f);
+    regler (p.seq->apvts, "drop_intensite", 5.0f);
     Banc h (p);
     h.avancer (4.0);
     p.seq->demanderDrop();
@@ -478,7 +482,7 @@ void testTablette()
     const auto m1 = p.montre();
     auto trie = m1.m;
     std::sort (trie.begin(), trie.end());
-    verifier (m1.m[0] == (m0.m[0] + 1) % live::nbLive, "tablette : macro suivante");
+    verifier (m1.m[0] == live::macroVoisine (m0.m[0], 1), "tablette : macro suivante");
     verifier (std::adjacent_find (trie.begin(), trie.end()) == trie.end(), "tablette : jamais deux fois la meme macro");
     bool rolls = false;
     for (int i = 0; i < live::nbPadsLive * 2; ++i)
@@ -768,13 +772,376 @@ void testCharge()
 }
 } // namespace
 
+namespace
+{
+/** Les notes jouees, dans l'ordre : pas, note, velocite. */
+std::vector<std::array<int, 3>> notesDe (Banc& h, double noires)
+{
+    std::vector<std::array<int, 3>> n;
+    h.p.sortieMidi = true;
+    h.avancer (noires, [&] {
+        for (const auto m : h.midi)
+            if (m.getMessage().isNoteOn())
+                n.push_back ({ (int) std::floor (h.t.ppq * 4.0), m.getMessage().getNoteNumber(), m.getMessage().getVelocity() });
+    });
+    return n;
+}
+
+/** « Base » : trois sons, la meme mesure en boucle, puis exactement ce qu'il y avait. */
+void testBase()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    regler (p.seq->apvts, "variation", 60.0f);
+    p.accorder();
+    const auto jouer = [&p] { Banc h (p); return notesDe (h, 32.0); };
+    const auto avant = jouer();
+    p.basculerBase();
+    p.accorder();
+    const auto base = jouer();
+    std::set<int> sons;
+    bool boucle = true;
+    std::array<std::vector<std::array<int, 2>>, 8> mesures;
+    for (const auto& n : base)
+    {
+        sons.insert (n[1]);
+        if (n[0] / 16 < 8)
+            mesures[(size_t) (n[0] / 16)].push_back ({ n[0] % 16, n[1] });
+    }
+    verifier (p.baseActive() && ! base.empty() && sons.size() <= 3 && base.size() < avant.size(), "base : " + juce::String ((int) sons.size()) + " sons, " + juce::String ((int) base.size()) + " coups au lieu de " + juce::String ((int) avant.size()));
+    for (auto& m : mesures) // le placement humain croise deux coups du meme pas
+        std::sort (m.begin(), m.end());
+    for (int k = 2; k < 7; ++k)
+        boucle = boucle && mesures[(size_t) k] == mesures[1];
+    verifier (boucle, "base : la meme mesure, sans fill ni variation");
+    p.basculerBase();
+    p.accorder();
+    verifier (! p.baseActive() && jouer() == avant, "base : un second appui rend exactement ce qu'il y avait");
+}
+
+/** Crashs rares et drops legers. */
+void testLeger()
+{
+    const auto crashs = [] (const char* style) {
+        const auto tas_p = std::make_unique<PluginProcessor>();
+        auto& p = *tas_p;
+        for (int i = 0; i < p.seq->apvts.getParameter ("style")->getNumSteps(); ++i)
+            if (std::strcmp (dds::styleDuRang (i).nom, style) == 0)
+                regler (p.seq->apvts, "style", (float) i);
+        Banc h (p, 512);
+        int n = 0;
+        for (const auto& x : notesDe (h, 256.0))
+            n += x[1] == 49 || x[1] == 57 || x[1] == 55 || x[1] == 52 ? 1 : 0;
+        return n;
+    };
+    const int house = crashs ("Deep house"), jungle = crashs ("Jungle");
+    verifier (house == 0 && jungle <= 4, "crashs : " + juce::String (house) + " en deep house, " + juce::String (jungle) + " en jungle sur 64 mesures");
+
+    // Plus l'intensite monte, plus la montee du drop s'eloigne du groove
+    const auto ecartDrop = [] (int intensite) {
+        std::array<std::vector<std::array<int, 3>>, 2> n;
+        for (int avec = 0; avec < 2; ++avec)
+        {
+            const auto tas_p = std::make_unique<PluginProcessor>();
+            auto& p = *tas_p;
+            regler (p.apvts, "live_drop_macro", 0.0f);
+            regler (p.seq->apvts, "drop_intensite", (float) intensite);
+            p.accorder();
+            Banc h (p, 512);
+            h.avancer (8.5);
+            if (avec == 1)
+                p.seq->demanderDrop();
+            n[(size_t) avec] = notesDe (h, 7.5);
+        }
+        // jusqu'a l'impact ; les notes, sans la force
+        std::set<std::array<int, 2>> a, b;
+        for (const auto& [de, vers] : { std::pair { &n[0], &a }, { &n[1], &b } })
+            for (const auto& x : *de)
+                if (x[0] < 64)
+                    vers->insert ({ x[0], x[1] });
+        int d = 0;
+        for (const auto& x : a) d += b.count (x) == 0 ? 1 : 0;
+        for (const auto& x : b) d += a.count (x) == 0 ? 1 : 0;
+        return d;
+    };
+    std::array<int, 5> d {};
+    juce::String t;
+    for (int i = 0; i < 5; ++i)
+        t << (d[(size_t) i] = ecartDrop (i + 1)) << " ";
+    verifier (d[0] <= d[1] && d[1] <= d[2] && d[2] < d[3] && d[3] < d[4] && d[0] <= 2, "drops : notes changees de 1 a 5 : " + t);
+}
+
+/** Varier, developper... : a la prochaine mesure, et ce qu'on a choisi seulement. */
+void testIdees()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    regler (p.seq->apvts, "bascule", 1.0f); // a la mesure
+    p.accorder();
+    Banc h (p);
+    h.avancer (5.0);
+    const auto kit = p.photoDuKit();
+    const auto graine = [&p] { return p.seq->phraseActuelle (0xffffu); };
+    const auto pareil = [] (const auto& x, const auto& y) {
+        for (int v = 0; v < 16; ++v)
+            for (int s = 0; s < std::max (x.pas, y.pas); ++s)
+                if (x.a[v][s].on != y.a[v][s].on || x.a[v][s].vel != y.a[v][s].vel)
+                    return false;
+        return true;
+    };
+    const auto avant = graine();
+    p.porteeVarier = PluginProcessor::pTout;
+    p.transformer (PluginProcessor::gVarier, 5);
+    h.avancer (1.0);
+    verifier (p.photoDuKit() == kit && pareil (graine(), avant), "idee : rien ne bouge avant la mesure");
+    h.avancer (3.0);
+    verifier (p.photoDuKit() != kit && ! pareil (graine(), avant), "idee : pattern et sons a la mesure");
+    const auto kit2 = p.photoDuKit();
+    const auto g2 = graine();
+    p.porteeVarier = PluginProcessor::pSons;
+    p.transformer (PluginProcessor::gDepouiller, 6);
+    h.avancer (4.0);
+    verifier (p.photoDuKit() != kit2 && pareil (graine(), g2), "idee : les sons seulement");
+    const auto kit3 = p.photoDuKit();
+    p.porteeVarier = PluginProcessor::pPattern;
+    p.transformer (PluginProcessor::gDepouiller, 6);
+    h.avancer (4.0);
+    verifier (p.photoDuKit() == kit3, "idee : le pattern seulement");
+    for (int i = 0; i < 3; ++i)
+    {
+        p.avantLive();
+        p.accorder();
+    }
+    verifier (p.photoDuKit() == kit && pareil (graine(), avant), "idee : trois fois Avant rend le pattern et le kit du debut");
+}
+
+/** La synthese coupee ; une memoire prise dans Sequences garde le kit qu'elle avait ; les macros retirees. */
+void testInterrupteurs()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    regler (p.apvts, "son_actif", 0.0f);
+    {
+        Banc h (p);
+        const auto n = notesDe (h, 8.0);
+        const auto s = h.avancer (4.0);
+        h.t.joue = false;
+        h.avancer (0.5);
+        verifier (crete (s) < 1.0e-4f && ! n.empty(), "synthese coupee : silence, le sequenceur continue");
+    }
+    regler (p.apvts, "son_actif", 1.0f);
+    p.chargerKit (usine::kits()[2]);
+    p.seq->rangerMemoire (4, false);
+    verifier (p.seq->memoire (4).pleine && ! p.memoireAvecSons (4), "memoire prise dans Sequences : le pattern seul");
+    p.seq->rangerMemoire (4);
+    p.chargerKit (usine::kits()[9]);
+    p.seq->rangerMemoire (4, false);
+    p.porteeMemoire = PluginProcessor::pSons;
+    p.seq->rappelerMemoire (4);
+    verifier (p.memoireAvecSons (4) && p.modele().kit == juce::String (usine::kits()[2].id), "memoire reprise dans Sequences : son kit reste");
+
+    // Un projet qui montrait une macro retiree ou un pad retire montre ce qui les remplace
+    p.changerMontre ([] (live::Montre& m) {
+        for (int i = 0; i < live::nbLive; ++i)
+            if (live::retiree (i))
+                m.m[0] = (int8_t) i;
+        for (int i = 0; i < live::nbPadsLive; ++i)
+            if (live::padRetire (i))
+                m.p[0] = (int8_t) i;
+    });
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    const auto tas_q = std::make_unique<PluginProcessor>();
+    tas_q->setStateInformation (etat.getData(), (int) etat.getSize());
+    bool bon = true;
+    auto m = tas_q->montre();
+    for (const auto x : m.m) bon = bon && ! live::retiree (x);
+    for (const auto x : m.p) bon = bon && ! live::padRetire (x);
+    std::sort (m.m.begin(), m.m.end());
+    verifier (bon && std::adjacent_find (m.m.begin(), m.m.end()) == m.m.end(), "macros retirees : remplacees, sans doublon");
+}
+
+/** La bibliotheque de cartes : ranger, masquer, nommer, charger a la bascule ou tout de suite. */
+void testCartes()
+{
+    using Cartes = ddm::ui::Cartes;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto& c = dynamic_cast<PluginEditor*> (ed.get())->lesCartes();
+    c.ouvrir (false);
+    c.montrer (Cartes::Genre::tout);
+    std::set<juce::String> cles;
+    for (const auto& q : c.visibles())
+        cles.insert (q.cle);
+    verifier (cles.size() == c.visibles().size() && cles.size() >= 12u * 40u, "cartes : une cle par idee");
+    {
+        std::map<juce::String, std::set<juce::String>> noms;
+        size_t n = 0;
+        for (const auto& q : c.visibles())
+            n += noms[q.groupe].insert (q.nom).second ? 1 : 0;
+        verifier (n == c.visibles().size(), "cartes : pas deux fois le meme nom dans un style");
+    }
+
+    // A l'arret : tout de suite
+    auto carte = c.visibles()[40];
+    c.charger (carte);
+    p.accorder();
+    auto r = p.seq->reglages();
+    verifier (r.style == carte.style && r.graine == carte.graine && r.intensite == carte.energie && c.nomEnCours() == carte.nom, "cartes : a l'arret, le pattern arrive tout de suite");
+
+    // En lecture : a la mesure
+    regler (p.seq->apvts, "bascule", 1.0f);
+    {
+        Banc h (p);
+        h.avancer (5.0);
+        const auto autre = c.visibles()[200];
+        c.charger (autre);
+        h.avancer (1.0);
+        verifier (p.seq->reglages().graine == carte.graine && p.seq->reglages().style == carte.style, "cartes : en lecture, rien avant la mesure");
+        h.avancer (3.0);
+        verifier (p.seq->reglages().graine == autre.graine && p.seq->reglages().style == autre.style, "cartes : en lecture, a la mesure");
+        h.t.joue = false;
+        h.avancer (0.5);
+    }
+
+    // Masquer, dossier, derniers : relus par une autre fenetre
+    c.masquer (carte.cle, true);
+    verifier (std::none_of (c.visibles().begin(), c.visibles().end(), [&] (const auto& q) { return q.cle == carte.cle; }), "cartes : une carte masquee disparait");
+    c.montrer (Cartes::Genre::masques);
+    verifier (c.visibles().size() == 1 && c.visibles()[0].cle == carte.cle, "cartes : elle est dans Masques");
+    c.masquer (carte.cle, false);
+    const auto dossier = juce::String::fromUTF8 ("Set d'été");
+    c.deplacer (carte.cle, dossier);
+    ddm::ui::Rangement relu ("patterns.xml");
+    relu.lire();
+    verifier (relu.dossiers.contains (dossier) && relu.dans[carte.cle] == dossier && relu.masques.empty() && relu.derniers.size() == 2, "cartes : le rangement se relit");
+
+    // Ranger le pattern joue, le retrouver et le reprendre tel quel, meme apres un projet recharge
+    const auto avant = p.seq->phraseActuelle (0xffffu);
+    verifier (c.rangerEnCours ("Mon essai") && c.nomEnCours() == "Mon essai", "cartes : ranger le pattern joue");
+    c.montrer (Cartes::Genre::miens);
+    verifier (c.visibles().size() == 1, "cartes : il est dans Mes patterns");
+    if (! c.visibles().empty())
+    {
+        const auto mien = c.visibles()[0];
+        c.voisin (1);
+        p.accorder();
+        c.charger (mien);
+        p.accorder();
+        const auto apres = p.seq->phraseActuelle (0xffffu);
+        bool pareil = apres.pas == avant.pas;
+        for (int v = 0; v < 16; ++v)
+            for (int s = 0; s < avant.pas; ++s)
+                pareil = pareil && apres.a[v][s].on == avant.a[v][s].on && apres.b[v][s].on == avant.b[v][s].on;
+        verifier (pareil && c.nomEnCours() == "Mon essai", "cartes : un pattern a soi revient tel quel");
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        const auto q = std::make_unique<PluginProcessor>();
+        q->setStateInformation (etat.getData(), (int) etat.getSize());
+        verifier (q->patternGarde().nom == "Mon essai", "cartes : son nom revient avec le projet");
+    }
+
+    // Les kits
+    c.ouvrir (true);
+    c.montrer (Cartes::Genre::tout);
+    const auto kit = c.visibles()[5];
+    c.charger (kit);
+    p.accorder();
+    verifier (kit.kit != nullptr && p.modele().kit == juce::String (kit.kit->id), "cartes : un kit se charge");
+    verifier (c.rangerEnCours ("Kit essai"), "cartes : ranger le kit joue");
+    c.montrer (Cartes::Genre::miens);
+    verifier (c.visibles().size() == 1, "cartes : il est dans Mes kits");
+}
+
+/** Le placement se regle par role ; couper les roles ; l'Energie suit les gestes. */
+void testRoles()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    using Coups = std::map<int, std::vector<int>>;
+    const auto jouer = [&p] {
+        Banc h (p);
+        p.sortieMidi = true;
+        Coups k;
+        int blocs = 0;
+        h.avancer (16.0, [&] {
+            for (const auto m : h.midi)
+                if (m.getMessage().isNoteOn())
+                    k[m.getMessage().getNoteNumber()].push_back (blocs * 256 + m.samplePosition);
+            ++blocs;
+        });
+        return k;
+    };
+    auto a = jouer();
+    p.seq->reglerPlaceGroupe (4, 20); // l'accompagnement
+    auto b = jouer();
+    p.seq->reglerPlaceGroupe (4, 0);
+    bool kick = ! a[36].empty() && a[36] == b[36], hats = a[42].size() > 8 && b[42].size() + 1 >= a[42].size(); // le dernier peut sortir de l'extrait
+    for (size_t i = 0; hats && i < b[42].size(); ++i)
+        hats = std::abs (b[42][i] - a[42][i] - 960) <= 2;
+    verifier (kick, "roles : placer l'accompagnement ne deplace pas le kick");
+    verifier (hats, "roles : l'accompagnement est 20 ms plus tard");
+    verifier (jouer() == a, "roles : remis a zero, tout revient");
+
+    regler (p.seq->apvts, "intensite_visee", 3.0f);
+    const auto energie = [&p] { return juce::roundToInt (p.seq->apvts.getRawParameterValue ("intensite_visee")->load()); };
+    p.transformer (PluginProcessor::gDevelopper, 5);
+    p.accorder();
+    const int haut = energie();
+    p.transformer (PluginProcessor::gDepouiller, 5);
+    p.accorder();
+    verifier (haut == 4 && energie() == 3, "roles : l'Energie suit Developper et Depouiller");
+
+    // A l'arret, Avant rend ce que chaque geste a change
+    const auto val = [&p] (const char* id) { return p.seq->apvts.getRawParameterValue (id)->load(); };
+    const std::array<float, 4> avant { val ("energie"), val ("densite"), val ("symetrie"), val ("complexite") };
+    p.porteeVarier = PluginProcessor::pPattern;
+    p.transformer (PluginProcessor::gContraster, 5);
+    p.transformer (PluginProcessor::gDevelopper, 5);
+    p.avantLive();
+    p.avantLive();
+    const std::array<float, 4> apres { val ("energie"), val ("densite"), val ("symetrie"), val ("complexite") };
+    verifier (std::equal (avant.begin(), avant.end(), apres.begin(), [] (float x, float y) { return std::abs (x - y) < 0.01f; }), "roles : a l'arret, deux fois Avant defait deux gestes");
+
+    // Pendant l'attente : une piste coupee et un pas ecrit restent, que l'idee change le pattern ou les sons
+    regler (p.seq->apvts, "bascule", 1.0f);
+    for (const int portee : { PluginProcessor::pPattern, PluginProcessor::pSons })
+    {
+        Banc h (p);
+        h.t.ppq = 0.0;
+        h.avancer (5.0);
+        p.porteeVarier = portee;
+        p.transformer (PluginProcessor::gVarier, 7);
+        regler (p.apvts, "p5_coupe", 1.0f);
+        h.avancer (6.0);
+        verifier (p.seq->piste_muette (4) && p.apvts.getRawParameterValue ("p5_coupe")->load() > 0.5f, "roles : une piste coupee pendant l'attente le reste");
+        regler (p.apvts, "p5_coupe", 0.0f);
+        h.avancer (0.5);
+    }
+
+    // Un projet d'avant la 0.8 : le placement des hats va a l'accompagnement
+    juce::MemoryBlock etat;
+    p.seq->reglerPlaceGroupe (0, 0);
+    p.seq->reglerPlaceGroupe (1, 12);
+    p.getStateInformation (etat);
+    auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize());
+    xml->removeAttribute ("swing_par_role");
+    juce::AudioProcessor::copyXmlToBinary (*xml, etat);
+    const auto q = std::make_unique<PluginProcessor>();
+    q->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (q->seq->placeGroupe (4) == 12 && q->seq->placeGroupe (1) == 0, "roles : ancien projet, les hats gardent leur placement");
+}
+} // namespace
+
 int testsFusion (const juce::String& seul)
 {
     if (seul.endsWith (".wav"))
         return rendreDemo (juce::File::getCurrentWorkingDirectory().getChildFile (seul));
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
-                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge } };
+                               { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
+                               { "base", testBase }, { "leger", testLeger }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

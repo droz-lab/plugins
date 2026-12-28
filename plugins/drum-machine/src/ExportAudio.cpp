@@ -23,6 +23,7 @@ bool ExportAudio::lancer (PluginProcessor& source, const juce::File& fichier, in
     copie = std::make_unique<PluginProcessor> (true);
     copie->setStateInformation (etat.getData(), (int) etat.getSize());
     copie->setNonRealtime (true);
+    copie->seq->baseMasque = source.seq->baseMasque.load();
     copie->accorder();
     copie->tonique = source.tonique.load();
     cible = fichier.withFileExtension ("wav");

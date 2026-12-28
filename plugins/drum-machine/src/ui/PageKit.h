@@ -34,7 +34,7 @@ private:
     int pasVu = -2;
     bool glisse = false;
     Lettre muet { "M", fr ("Muet") }, solo { "S", fr ("Solo : n'entendre que les pistes en solo") };
-    Lettre cadenas { "C", fr ("Cadenas : le dé ne touche pas à cette piste") };
+    PetitCadenas cadenas { fr ("Cadenas : le dé ne touche pas à cette piste") };
     PetitDe de;
     Defileur son;
     std::array<MiniPotard, nbBase> potards;
@@ -65,6 +65,7 @@ private:
     juce::Rectangle<int> caseN (int n) const;
     void menuGroupe (int groupe);
     juce::Rectangle<int> deBandeau (const Bandeau& b) const { return { b.r.getRight() - 24, b.r.getY() + 2, 24, 18 }; }
+    juce::Rectangle<int> biblioBandeau (const Bandeau& b) const { return deBandeau (b).translated (-26, 0); }
     void varierGroupe (int groupe);
     void mouseMove (const juce::MouseEvent&) override { repaint (0, 0, getWidth(), 22); repaint (0, 272, getWidth(), 22); }
     void mouseExit (const juce::MouseEvent& e) override { mouseMove (e); }

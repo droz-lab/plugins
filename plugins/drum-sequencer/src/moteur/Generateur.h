@@ -2521,8 +2521,8 @@ inline Case caseMetier (const Reglages& r, const Kit& kit, const Calques& cq, in
     return out;
 }
 
-/** cellAt du prototype : la grille, la lecture et l'export montrent la meme chose. */
-inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, const Motif& a, const Motif& b, int bar, int s, int v,
+/** cellAt du prototype. */
+inline Case caseBrute (const Reglages& r, const Kit& kit, const Calques& cq, const Motif& a, const Motif& b, int bar, int s, int v,
                        bool variations = true, bool fills = true) noexcept
 {
     const int N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16, bt = pasParTemps (N);
@@ -2642,9 +2642,9 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
         if (out.x.on && ! exclu && ((w >= 8 && out.x.aPt) || (w < 8 && out.x.roll > 1)) && hash (VS, bc, v, s, 64) < vari * 0.45 * cq.doseVar[3])
         {
             const double h = hash (VS, bc, v, s, 65);
-            static constexpr int G[] = { 3, 5, 7 }, P[] = { -5, -3, -2, 2, 3, 5, 7 };
+            static constexpr int glisses[] = { 3, 5, 7 }, P[] = { -5, -3, -2, 2, 3, 5, 7 };
             if (w < 8)
-                out.x.gl = static_cast<int8_t> ((h < 0.5 ? -1 : 1) * G[entier (h * 6) % 3]);
+                out.x.gl = static_cast<int8_t> ((h < 0.5 ? -1 : 1) * glisses[entier (h * 6) % 3]);
             else
                 out.x.pt = static_cast<int8_t> (out.x.pt + P[entier (h * 7)]);
             out.origine = Origine::variation;
@@ -2655,6 +2655,36 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     if (! out.x.on && ! b0.on)
         out.origine = Origine::base; // rien avant, rien apres : pas un calque (k == '' du prototype)
     return out;
+}
+
+/** 28/12 (Zomban) : les styles ou une crash a sa place. */
+inline bool styleACrash (const donnees::Style& st) noexcept
+{
+    if (std::strcmp (st.famille, "Rock / Métal") == 0)
+        return true;
+    for (const char* n : { "Drum & bass", "Jungle", "Breakbeat", "Industrial" })
+        if (std::strcmp (st.nom, n) == 0)
+            return true;
+    return false;
+}
+
+/** La grille, la lecture et l'export montrent la meme chose. Reglage leger : une crash generee ne tombe qu'au debut d'une
+    phrase de 16 mesures, pas a chaque fois, et seulement dans les styles qui en vivent. Un pas ecrit a la main reste. */
+inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, const Motif& a, const Motif& b, int bar, int s, int v,
+                       bool variations = true, bool fills = true) noexcept
+{
+    auto out = caseBrute (r, kit, cq, a, b, bar, s, v, variations, fills);
+    if (! r.leger || ! out.x.on || out.origine == Origine::base)
+        return out;
+    if ((kit.son[v] == nullptr || std::strcmp (kit.son[v], "crash") != 0) && kit.sonV[v] != metiers::crash)
+        return out;
+    if (s == 0 && bar > 0 && bar % 16 == 0 && styleACrash (styleDuRang (r.style))
+        && hash (static_cast<int64_t> (r.graine), bar, 1604) < 0.35 + 0.5 * borne (r.energie, 0.0, 1.0))
+        return out;
+    const int lenP = longueurPiste (r, v);
+    const auto& G = partieDe (r.forme, ((bar % 4) + 4) % 4) == 'B' ? b : a;
+    const Pas ecrit = G.pistes[v].pas[(static_cast<int64_t> (bar) * r.pas + s) % lenP];
+    return { ecrit, Origine::base };
 }
 
 /** Mutation : dose 1..4 = quelques pistes changent de cellules ; 5 = tout est retire (nouvelle graine). */

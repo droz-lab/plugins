@@ -220,7 +220,14 @@ struct Editions
     uint8_t claveExtPas = 0;           // clave imposee par Cosmogony (0 = aucune) : pas par mesure
     uint8_t claveExt[8] {};            // ses accents, 2 mesures x 32 bits, petit-boutiste
     uint8_t decalageLibre[maxPistes - nbPistes] {}; // 0.29 : graine propre des pistes 13 a 16 (le de de la piste)
-    uint8_t reserve[maxPistes * 4 - 9 - 14 - 35 - (maxPistes - nbPistes)] {};
+    // Dans la Drum Machine, swing et placement sont par role (rang du role - 1) : le cinquieme est ici, a la fin de la reserve
+    uint8_t swingCinq = 0;
+    int8_t placeCinq = 0;
+    static_assert (maxPistes * 4 - 9 - 14 - 35 - (maxPistes - nbPistes) == 2);
+    uint8_t& swingDe (int i) noexcept { return i < 4 ? swingGroupe[i] : swingCinq; }
+    uint8_t swingDe (int i) const noexcept { return i < 4 ? swingGroupe[i] : swingCinq; }
+    int8_t& placeDe (int i) noexcept { return i < 4 ? placeGroupe[i] : placeCinq; }
+    int8_t placeDe (int i) const noexcept { return i < 4 ? placeGroupe[i] : placeCinq; }
     Courbes courbes;                   // courbes CC (presets du style, ou dessinees)
 };
 
@@ -303,6 +310,7 @@ struct Reglages
     int claveModele = 0;         // 0 = clave du style
     uint8_t role[maxPistes] {};  // roles choisis a la main (0 = celui du style)
     uint32_t claveExt[2] {};     // clave imposee par Cosmogony, deja ramenee a la mesure (0 = aucune)
+    bool leger = false; // dans la Drum Machine (Zomban, 28/12) : crashs rares, seulement la ou ils ont un sens
     bool fillsPrototype = false; // 0.13 : vrai = les listes de fills du prototype (sans "batteur"), pour les tests d'empreintes
     // 0.29 (Zomban, 25/12) : son choisi pour chaque piste (metiers::Son, droz/kit.h), -1 = celui du style.
     // Le moteur ecrit alors la partie du metier de ce son (moteur/Metiers.h), quelle que soit la place.

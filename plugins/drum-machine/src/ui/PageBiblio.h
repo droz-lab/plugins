@@ -22,7 +22,7 @@ public:
     void resized() override;
     void visibilityChanged() override;
     /** Montre les sons qui vont sur une piste. */
-    void montrerSons (int piste);
+    void montrerSons (int piste, bool toutLeGroupe = false);
     /** Les memes, du plus proche au plus lointain du son de la piste. */
     void montrerProches (int piste);
     void montrerCarte (bool oui);

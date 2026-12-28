@@ -5,5 +5,6 @@
 #define PluginProcessor SeqProcessor
 #define PluginEditor SeqEditor
 #include "../../drum-sequencer/src/PluginEditor.h"
+#include "../../drum-sequencer/src/Presets.h"
 #undef PluginProcessor
 #undef PluginEditor

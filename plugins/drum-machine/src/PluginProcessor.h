@@ -164,18 +164,41 @@ public:
     // Le sequenceur (0.6, Fusion.cpp). Eteint : la Drum Machine d'avant, jouee par des notes.
     std::unique_ptr<SeqProcessor> seq;
     bool seqActif() const noexcept { return pSeq->load() > 0.5f; }
+    /** Eteinte : aucun son, le sequenceur continue (sa sortie MIDI aussi). */
+    bool sonActif() const noexcept { return pSon->load() > 0.5f; }
     std::atomic<bool> sortieMidi { false }; // les notes du sequenceur sortent aussi en MIDI
     /** Ce qu'une memoire rappelle, et ce que « Varier » tire. */
     enum Portee { pTout = 0, pPattern, pSons };
     std::atomic<int> porteeMemoire { pTout }, porteeVarier { pTout };
     bool memoireAvecSons (int i) const { const juce::ScopedLock l (verrou); return memoiresSons.count (i) != 0; }
-    /** Rend le nombre de pistes de sons changees, -1 s'il n'a touche qu'au pattern. */
-    int varierPortee();
+    /** Ce que la page Live fait au pattern, aux sons, ou aux deux (porteeVarier). Tombe a la prochaine bascule, comme une
+        memoire ; tout de suite a l'arret. Faux : rien n'a change (tout est au cadenas). */
+    enum Geste { gVarier = 0, gDevelopper, gContraster, gDepouiller };
+    bool transformer (Geste g, juce::int64 graine = 0);
+    bool varierPortee() { return transformer (gVarier); }
+    /** La meme chose avec un pattern ou un kit choisi : pattern nul ou kit vide, il ne bouge pas. */
+    bool arriver (const std::function<void()>& pattern, const juce::String& kitTexte);
+    /** La photo d'un kit d'usine ou d'un preset, sans le charger. Vide : illisible. */
+    juce::String photoDe (const ddm::usine::Kit& k) const;
+    juce::String photoDe (const droz::biblio::Preset& p) const;
+    juce::String photoDuKit() const { return texteDuKit(); }
+
+    /** « Base » (page Live) : kick, snare et hat seulement, partie A, ni fill ni variation. Un second appui rend tout. */
+    enum ChoixBase { baseKSH = 0, baseHatOuvert, baseClave, nbBases };
+    std::atomic<int> choixBase { baseKSH };
+    void basculerBase();
+    bool baseActive() const noexcept;
     /** Accorde le sequenceur au kit : pistes, noms, muets, canal des commandes. 25 fois par seconde (public : tests). */
     void accorder();
     droz::kit::Kit kitPartage() const;
     /** L'export audio : il continue si la fenetre se ferme. Fil des messages. */
     ExportAudio& exporteur();
+
+    /** Les derniers patterns poses par la bibliotheque de cartes : celui qui joue se reconnait a son style et a sa graine, avant
+        comme apres la bascule, et quand Avant le ramene. */
+    struct PatternGarde { juce::String cle, nom; int style = -1; uint32_t graine = 0; };
+    PatternGarde patternGarde() const;
+    void garderPattern (const PatternGarde&);
 
     // La page Live
     static juce::String idLive (int i) { return "live_" + juce::String (ddm::live::macros[i].id); }
@@ -189,7 +212,7 @@ public:
     void montrerMacro (int place, int macro);
     /** « Avant » de la page Live : le dernier Varier, pattern et sons selon sa portee. Rend faux s'il n'y a rien avant. */
     bool avantLive();
-    int dernierVarierLive = -1; // sa portee
+    std::vector<int> porteesLive;   // la portee de chaque idee, de la plus vieille a la derniere (Avant les remonte)
     /** Ce qu'une macro vaut en ce moment, drop et fills compris (-1 a 1). Affichage. */
     std::array<std::atomic<float>, (size_t) ddm::live::nbLive> valeursLive {};
 
@@ -206,6 +229,8 @@ public:
     std::atomic<double> frequence { 48000.0 };
 
 private:
+    std::vector<PatternGarde> gardes; // sous verrou ; le plus recent a la fin
+    int tourDeBase = 0;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void timerCallback() override;
     void parameterValueChanged (int, float) override {} // peut venir du fil audio (automation) : ce n'est pas un geste
@@ -296,7 +321,7 @@ private:
     struct Pont; // dds::Integration
     std::unique_ptr<Pont> pont;
     const bool horsLigne;
-    std::atomic<float>* pSeq = nullptr;
+    std::atomic<float>*pSeq = nullptr, *pSon = nullptr;
     void creerSequenceur();
     void detacherSequenceur();
     std::vector<ddm::Relais*> relais; // a l'hote, qui les detruit apres le sequenceur
@@ -340,10 +365,10 @@ private:
     double ppqBloc = 0.0;
 
     std::array<std::atomic<float>*, (size_t) ddm::live::nbLive> pLive {};
-    std::atomic<float>*pDropMacro = nullptr, *pDropDose = nullptr, *pFillMacro = nullptr, *pFillDose = nullptr;
+    std::atomic<float>*pDropMacro = nullptr, *pDropDose = nullptr, *pDropIntensite = nullptr, *pFillMacro = nullptr, *pFillDose = nullptr;
     ddm::live::Effets effets;
     std::array<std::atomic<float>, ddm::live::nbJeu> decalagesJeu {};
-    std::array<float, ddm::nbPistes> tonsLive {};
+    std::array<float, ddm::nbPistes> tonsLive {}, vivantLive {};
     float niveauDrop = 0.0f, niveauFill = 0.0f, doseDuFill = 1.0f;
     bool dansUnFill = false;
     void calculerLive (double ppq, int n, bool joue) noexcept;
@@ -351,6 +376,12 @@ private:
 
     // Memoires : le pattern est chez le sequenceur, le kit ici (sa photo, meme rang)
     std::map<int, juce::String> memoiresSons; // sous verrou
+    juce::String kitPropose;                  // le kit qui arrive avec la prochaine idee (fil des messages)
+    juce::String kitTransforme (Geste g, juce::int64 graine) const;
+    juce::String texteDe (const ddm::Modele& m, const std::array<ddm::Macros, ddm::nbPistes>& macros) const;
+    bool tirer (const std::vector<int>& pistes, juce::int64 graine, ddm::Modele& k, std::array<ddm::Macros, ddm::nbPistes>& mac, std::vector<int>& changees) const;
+    uint32_t masqueDeBase() const;
+    static void poserKit (ddm::Modele& m, const ddm::usine::Kit& k, const ddm::KitPret& pret);
     struct Prets
     {
         int memoire = -1;

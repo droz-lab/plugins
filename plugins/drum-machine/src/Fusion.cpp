@@ -1,6 +1,7 @@
 // La Drum Machine et son sequenceur : les coups, les courbes et les memoires passent d'un moteur a l'autre sans MIDI.
 // La page Live s'ajoute aux reglages des deux (Live.h).
 #include "Fusion.h"
+#include "De.h"
 #include "Relais.h"
 
 using namespace ddm;
@@ -23,6 +24,7 @@ bool inutileIci (const juce::String& id) { return id == "canal" || id == "canal_
 void PluginProcessor::creerSequenceur()
 {
     pSeq = apvts.getRawParameterValue ("seq_actif");
+    pSon = apvts.getRawParameterValue ("son_actif");
     for (int i = 0; i < live::nbLive; ++i)
         pLive[(size_t) i] = apvts.getRawParameterValue (idLive (i));
     pDropMacro = apvts.getRawParameterValue ("live_drop_macro");
@@ -33,6 +35,7 @@ void PluginProcessor::creerSequenceur()
     pont = std::make_unique<Pont> (*this);
     seq = std::make_unique<SeqProcessor>();
     seq->integrer (pont.get());
+    pDropIntensite = seq->apvts.getRawParameterValue ("drop_intensite");
     if (horsLigne)
         seq->isoler();
     seq->veiller (horsLigne);
@@ -56,7 +59,20 @@ void PluginProcessor::accorder()
 {
     const auto vue = sonsPoses.load();
     if (! seqActif() && ! seq->hostPlaying.load() && seq->memoireArmee() >= 0) // eteint avant qu'elle tombe : tout de suite
-        seq->rappelerMemoire (seq->memoireArmee());
+        seq->tomberMaintenant();
+    if (seq->memoireArmee() == SeqProcessor::caseIdee) // une piste coupee pendant l'attente le reste au premier coup d'apres
+    {
+        uint32_t muets = 0, solos = 0;
+        for (int v = 0; v < dds::maxPistes; ++v)
+        {
+            muets |= (uint32_t) seq->piste_muette (v) << v;
+            solos |= (uint32_t) (seq->reglagePiste (v, SeqProcessor::ChampPiste::solo) != 0) << v;
+        }
+        muetsAttendus = (uint64_t) solos << 32 | muets;
+    }
+    if (baseActive() && ++tourDeBase % 6 == 0) // le kit ou le pattern a pu changer
+        if (const auto b = masqueDeBase(); b != seq->baseMasque.load())
+            seq->baseMasque = b;
     seq->veiller (horsLigne || ! seqActif());
     if (auto* q = seq->apvts.getParameter ("canal_commandes"); q != nullptr && juce::roundToInt (q->convertFrom0to1 (q->getValue())) != canalCommandes.load())
         q->setValueNotifyingHost (q->convertTo0to1 ((float) canalCommandes.load()));
@@ -94,12 +110,188 @@ void PluginProcessor::accorder()
     muetsPoses.store (vue, std::memory_order_release);
 }
 
-int PluginProcessor::varierPortee()
+/** Le texte d'un kit et de ses macros, sans y toucher : la photo d'ici avec celles-la. */
+juce::String PluginProcessor::texteDe (const Modele& m, const std::array<Macros, nbPistes>& mac) const
 {
-    const int portee = dernierVarierLive = porteeVarier.load();
+    auto x = photo();
+    const auto k = m.versXml();
+    for (int i = 0; i < x->getNumAttributes(); ++i)
+        if (const auto nom = x->getAttributeName (i); ! k->hasAttribute (nom))
+            k->setAttribute (nom, x->getAttributeValue (i));
+    for (int i = 0; i < nbPistes; ++i)
+        for (int j = 0; j < nbMacros; ++j)
+            k->setAttribute (id (i, "m") + juce::String (j + 1), juce::String (mac[(size_t) i][(size_t) j] * 100.0f, 3));
+    return k->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+}
+
+juce::String PluginProcessor::photoDe (const usine::Kit& k) const
+{
+    const auto pret = preparerKit (k);
+    auto m = modele();
+    poserKit (m, k, pret);
+    auto x = juce::parseXML (texteDe (m, pret.macros));
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        x->setAttribute (id (i, "niveau"), pret.niveaux[(size_t) i]);
+        x->setAttribute (id (i, "pan"), 0);
+        x->setAttribute (id (i, "delai"), juce::roundToInt (pret.delais[(size_t) i] * 100.0f));
+        x->setAttribute (id (i, "reverb"), juce::roundToInt (pret.reverbs[(size_t) i] * 100.0f));
+    }
+    x->setAttribute ("reverb_taille", k.taille * 100.0f);
+    x->setAttribute ("reverb_ton", k.ton * 100.0f);
+    return x->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+}
+
+juce::String PluginProcessor::photoDe (const droz::biblio::Preset& p) const
+{
+    const auto x = p.format == formatKit ? juce::parseXML (juce::String (p.contenu)) : nullptr;
+    return x != nullptr && x->hasTagName ("KIT") ? juce::String (p.contenu) : juce::String();
+}
+
+/** Le kit qui joue (ou celui qui attend deja), change par un geste. Les gestes restent legers : chaque son bouge un peu,
+    aucun ne disparait. Vide : tout est au cadenas. */
+juce::String PluginProcessor::kitTransforme (Geste g, juce::int64 graine) const
+{
+    auto k = modele();
+    std::array<Macros, nbPistes> mac {};
+    std::unique_ptr<juce::XmlElement> attendu;
+    if (kitPropose.isNotEmpty() && seq->memoireArmee() == SeqProcessor::caseIdee)
+        attendu = juce::parseXML (kitPropose);
+    if (attendu != nullptr)
+        k.depuisXml (*attendu);
+    for (int i = 0; i < nbPistes; ++i)
+    {
+        mac[(size_t) i] = macros (i);
+        for (int j = 0; attendu != nullptr && j < nbMacros; ++j)
+            mac[(size_t) i][(size_t) j] = juce::jlimit (0.0f, 1.0f, (float) attendu->getDoubleAttribute (id (i, "m") + juce::String (j + 1), neutreMacro (j) * 100.0f) * 0.01f);
+    }
+    std::vector<int> changees;
+    if (g == gVarier)
+    {
+        std::vector<int> toutes;
+        for (int i = 0; i < nbPistes; ++i)
+            toutes.push_back (i);
+        if (! tirer (toutes, graine, k, mac, changees))
+            return {};
+    }
+    else
+    {
+        for (int i = 0; i < nbPistes; ++i)
+        {
+            if (! de::libre (k, i))
+                continue;
+            const auto machine = k.r.pistes[(size_t) i].machine;
+            const auto clair = live::macroClarte (machine);
+            auto& c = mac[(size_t) i][(size_t) clair.macro];
+            auto& l = mac[(size_t) i][(size_t) live::macroLongueur (machine)];
+            const float s = (float) clair.sens;
+            if (g == gDevelopper) { c += 0.09f * s; l += 0.08f; }
+            else if (g == gDepouiller) { c -= 0.08f * s; l -= 0.11f; }
+            else { c += c >= 0.5f ? -0.24f : 0.24f; l += l >= 0.5f ? -0.12f : 0.12f; } // la couleur d'en face
+            c = juce::jlimit (0.02f, 0.98f, c);
+            l = juce::jlimit (0.04f, 0.98f, l);
+            changees.push_back (i);
+        }
+        if (changees.empty())
+            return {};
+        for (const bool meres : { true, false }) // le poids d'un fantome se mesure sur son origine
+            for (int i : changees)
+                if (const auto* mere = k.mere (i); (mere == nullptr) == meres && k.extra[(size_t) i].sample.isEmpty())
+                    usine::peser (k.r.pistes[(size_t) i], mac[(size_t) i], mere, mere != nullptr ? &mac[(size_t) k.r.pistes[(size_t) i].varianteDe] : nullptr);
+    }
+    auto texte = texteDe (k, mac);
+    if (attendu != nullptr) // niveaux et envois : ceux du kit qui attend
+        if (auto x = juce::parseXML (texte))
+        {
+            for (int i = 0; i < nbPistes; ++i)
+                for (const char* s : { "niveau", "pan", "delai", "reverb" })
+                    if (attendu->hasAttribute (id (i, s)))
+                        x->setAttribute (id (i, s), attendu->getStringAttribute (id (i, s)));
+            texte = x->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+        }
+    return texte;
+}
+
+bool PluginProcessor::arriver (const std::function<void()>& pattern, const juce::String& kitTexte)
+{
+    if (pattern == nullptr && kitTexte.isEmpty())
+        return false;
+    const int portee = pattern == nullptr ? pSons : kitTexte.isEmpty() ? pPattern : pTout;
+    // Une idee cliquee pendant que la precedente attend la complete : elles tombent ensemble, Avant les rend ensemble
+    if (seq->memoireArmee() == SeqProcessor::caseIdee && ! porteesLive.empty())
+        porteesLive.back() = porteesLive.back() == portee ? portee : (int) pTout;
+    else
+        porteesLive.push_back (portee);
+    if (porteesLive.size() > 40)
+        porteesLive.erase (porteesLive.begin());
+    if (seq->memoireArmee() != SeqProcessor::caseIdee)
+        kitPropose.clear();
+    if (kitTexte.isNotEmpty())
+        kitPropose = kitTexte;
+    figer();
+    seq->changerALaBascule (pattern);
+    if (! seq->hostPlaying.load())
+        figer();
+    return true;
+}
+
+bool PluginProcessor::transformer (Geste g, juce::int64 graine)
+{
+    const int portee = porteeVarier.load();
+    std::function<void()> f;
     if (portee != pSons)
-        seq->muter();
-    return portee == pPattern ? -1 : varierKit();
+        f = [this, g] { if (g == gVarier) seq->muter(); else seq->geste ((int) g); };
+    return arriver (f, portee == pPattern ? juce::String() : kitTransforme (g, graine != 0 ? graine : juce::Random::getSystemRandom().nextInt64()));
+}
+
+//==============================================================================
+bool PluginProcessor::baseActive() const noexcept { return seq->baseMasque.load() != 0; }
+
+void PluginProcessor::basculerBase()
+{
+    seq->baseMasque = baseActive() ? 0u : masqueDeBase();
+}
+
+/** Les pistes de « Base » : un kick, ce qui tient le contretemps (snare, sinon clap ou rim), un hat ferme ; au choix le hat
+    ouvert, la clave. Une piste qui ne joue rien ne prend pas la place d'une autre. */
+uint32_t PluginProcessor::masqueDeBase() const
+{
+    using S = droz::kit::Son;
+    const auto m = modele();
+    const auto ph = seq->phraseActuelle (0xffffu);
+    auto joue = [&] (int v) { for (int s = 0; s < ph.pas; ++s) if (ph.a[v][s].on) return true; return false; };
+    auto premiere = [&] (std::initializer_list<S> sons) {
+        for (const bool vide : { false, true }) // vide : faute de mieux, une piste sans coup
+            for (const auto s : sons)
+                for (int v = 0; v < nbPistes; ++v)
+                    if (m.r.pistes[(size_t) v].active != 0 && m.r.pistes[(size_t) v].son == s && (vide || joue (v)))
+                        return 1u << v;
+        return 0u;
+    };
+    uint32_t b = premiere ({ S::kick }) | premiere ({ S::snare, S::clap, S::rim }) | premiere ({ S::hatFerme, S::hatPedale, S::shaker, S::ride });
+    const int choix = choixBase.load();
+    if (choix == baseHatOuvert)
+        b |= premiere ({ S::hatOuvert });
+    if (choix == baseClave)
+        b |= seq->pistesDuRole (dds::roles::clave) & 0xffffu;
+    return b != 0 ? b : 1u;
+}
+
+PluginProcessor::PatternGarde PluginProcessor::patternGarde() const
+{
+    const auto r = seq->reglages();
+    const juce::ScopedLock l (verrou);
+    const auto g = std::find_if (gardes.rbegin(), gardes.rend(), [&] (const auto& q) { return q.style == r.style && q.graine == r.graine; });
+    return g != gardes.rend() ? *g : PatternGarde {};
+}
+
+void PluginProcessor::garderPattern (const PatternGarde& g)
+{
+    const juce::ScopedLock l (verrou);
+    gardes.erase (std::remove_if (gardes.begin(), gardes.end(), [&] (const auto& q) { return q.style == g.style && q.graine == g.graine; }), gardes.end());
+    gardes.push_back (g);
+    if (gardes.size() > 100)
+        gardes.erase (gardes.begin());
 }
 
 void PluginProcessor::changerMontre (const std::function<void (live::Montre&)>& f)
@@ -148,7 +340,17 @@ void PluginProcessor::couperFamilles (uint32_t familles)
 
 bool PluginProcessor::avantLive()
 {
-    const int q = dernierVarierLive < 0 ? porteeVarier.load() : dernierVarierLive;
+    if (seq->memoireArmee() == SeqProcessor::caseIdee) // elle n'est pas encore tombee : on l'oublie
+    {
+        kitPropose.clear();
+        memoirePreparee = -1;
+        if (! porteesLive.empty())
+            porteesLive.pop_back();
+        return seq->desarmer();
+    }
+    const int q = porteesLive.empty() ? porteeVarier.load() : porteesLive.back();
+    if (! porteesLive.empty())
+        porteesLive.pop_back();
     const bool a = q != pSons && seq->annuler(), b = q != pPattern && annuler();
     return a || b;
 }
@@ -169,6 +371,7 @@ void PluginProcessor::neutreLive()
 
 void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
 {
+    const auto garde = patternGarde();
     etat.deleteAllChildElementsWithTagName ("SEQUENCEUR");
     etat.deleteAllChildElementsWithTagName ("MEMOIRES_SONS");
     juce::MemoryBlock b;
@@ -193,6 +396,12 @@ void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
         t.add (juce::String (i));
     etat.setAttribute ("live_pads", t.joinIntoString (" "));
     etat.setAttribute ("live_ressort", vueLive.ressort);
+    etat.setAttribute ("live_base", choixBase.load());
+    etat.setAttribute ("swing_par_role", true); // depuis la 0.8
+    etat.setAttribute ("pattern_cle", garde.cle);
+    etat.setAttribute ("pattern_nom", garde.nom);
+    etat.setAttribute ("pattern_style", garde.style);
+    etat.setAttribute ("pattern_graine", (int) garde.graine);
 }
 
 bool PluginProcessor::lireFusion (juce::XmlElement& etat)
@@ -203,7 +412,11 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
     {
         juce::MemoryBlock b;
         if (b.fromBase64Encoding (s->getStringAttribute ("etat")) && b.getSize() > 0)
+        {
             seq->setStateInformation (b.getData(), (int) b.getSize());
+            if (! etat.getBoolAttribute ("swing_par_role", false))
+                seq->groupesEnRoles();
+        }
     }
     std::map<int, juce::String> lues;
     if (const auto* m = etat.getChildByName ("MEMOIRES_SONS"))
@@ -211,23 +424,34 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
             if (const auto* k = e->getChildByName ("KIT"); k != nullptr)
                 if (const int i = e->getIntAttribute ("rang", -1); i >= 0 && i < SeqProcessor::nbMemoires)
                     lues[i] = k->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    {
+        const juce::ScopedLock l (verrou);
+        gardes.clear();
+    }
+    garderPattern ({ etat.getStringAttribute ("pattern_cle"), etat.getStringAttribute ("pattern_nom"), etat.getIntAttribute ("pattern_style", -1), (uint32_t) juce::jmax (0, etat.getIntAttribute ("pattern_graine")) });
     live::Montre v;
     if (const auto t = juce::StringArray::fromTokens (etat.getStringAttribute ("live_macros"), " ", ""); t.size() == live::Montre::nbM)
         for (int i = 0; i < live::Montre::nbM; ++i)
             if (const int r = live::rangMacro (t[i].toRawUTF8()); r >= 0)
-                v.m[(size_t) i] = (int8_t) r;
+                v.m[(size_t) i] = (int8_t) live::macroActuelle (r);
     if (const auto t = juce::StringArray::fromTokens (etat.getStringAttribute ("live_pads"), " ", ""); t.size() == live::Montre::nbP)
         for (int i = 0; i < live::Montre::nbP; ++i)
-            v.p[(size_t) i] = (int8_t) juce::jlimit (0, live::nbPadsLive - 1, t[i].getIntValue());
+            v.p[(size_t) i] = live::padActuel[juce::jlimit (0, live::nbPadsLive - 1, t[i].getIntValue())];
+    // Deux doublons retires peuvent mener a la meme macro : la seconde place prend la premiere du menu qui n'est pas montree
+    for (size_t i = 0; i < v.m.size(); ++i)
+        while (std::find (v.m.begin(), v.m.begin() + (int) i, v.m[i]) != v.m.begin() + (int) i)
+            v.m[i] = (int8_t) live::macroVoisine (v.m[i], 1);
     v.ressort = etat.getBoolAttribute ("live_ressort", false);
     {
         const juce::ScopedLock l (verrou);
         memoiresSons = std::move (lues);
         vueLive = v;
     }
+    choixBase = juce::jlimit (0, (int) nbBases - 1, etat.getIntAttribute ("live_base", 0));
+    seq->baseMasque = 0;
     sortieMidi = etat.getBoolAttribute ("sortie_midi", false);
     porteeMemoire = juce::jlimit (0, 2, etat.getIntAttribute ("portee_memoire", 0));
-    porteeVarier = juce::jlimit (0, 2, etat.getIntAttribute ("portee_varier", 0));
+    porteeVarier = porteeMemoire.load(); // depuis la 0.8, un seul « Agit sur » a l'ecran
     etat.deleteAllChildElementsWithTagName ("SEQUENCEUR");
     etat.deleteAllChildElementsWithTagName ("MEMOIRES_SONS");
     return ici;
@@ -260,7 +484,12 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
     suivre (niveauDrop, montee, montee < niveauDrop ? 0.004 : 0.05);
     suivre (niveauFill, fill ? doseDuFill : 0.0f, 0.03);
     if (const int m = juce::roundToInt (pDropMacro->load()) - 1; m >= 0 && niveauDrop > 0.0f)
-        v[(size_t) juce::jmin (m, live::nbLive - 1)] += niveauDrop * pDropDose->load() * 0.01f;
+    {
+        // Un drop leger pousse peu : la dose choisie est celle de l'intensite 5
+        static constexpr float parIntensite[] = { 0.2f, 0.45f, 0.65f, 0.85f, 1.0f };
+        const int I = juce::jlimit (1, 5, juce::roundToInt (pDropIntensite->load()));
+        v[(size_t) juce::jmin (m, live::nbLive - 1)] += niveauDrop * pDropDose->load() * 0.01f * parIntensite[I - 1];
+    }
     if (const int m = juce::roundToInt (pFillMacro->load()) - 1; m >= 0 && niveauFill > 0.0f)
         v[(size_t) juce::jmin (m, live::nbLive - 1)] += niveauFill * pFillDose->load() * 0.01f;
     effets = live::calculer (v);
@@ -299,6 +528,7 @@ void PluginProcessor::lireParametres() noexcept
         }
     }
     auto borne = [] (float x) { return juce::jlimit (0.0f, 1.0f, x); };
+    std::array<int, live::nbFamilles> rangFamille {};
     for (int i = 0; i < nbPistes; ++i)
     {
         const auto k = (size_t) i;
@@ -333,11 +563,14 @@ void PluginProcessor::lireParametres() noexcept
         ml = borne (ml + plusLong[k] + effets.deSon (live::sLongueur, f));
         const float db = plusFort[k] + effets.deSon (live::sNiveau, f);
         q.niveau = droz::dbToGain (niveau, -59.9f) * (db < -59.0f ? 0.0f : juce::exactlyEqual (db, 0.0f) ? 1.0f : dbGain (juce::jmin (db, 12.0f)));
-        q.pan = juce::jlimit (-1.0f, 1.0f, pan + cote[k]);
+        // Largeur : une piste sur deux de la famille d'un cote, l'autre en face
+        const float ecart = effets.deSon (live::sEcart, f) * ((rangFamille[f]++ & 1) == 0 ? -1.0f : 1.0f);
+        q.pan = juce::jlimit (-1.0f, 1.0f, pan + cote[k] + ecart * (1.0f - std::abs (pan)));
         q.delai = borne (q.delai + effets.deSon (live::sDelai, f));
         q.reverb = borne (q.reverb + envoi[k] + effets.deSon (live::sReverb, f));
         q.muette = muetsForces ? (muetsMemoire >> i & 1) != 0 : l.coupe->load() > 0.5f;
         q.solo = muetsForces ? (muetsMemoire >> (32 + i) & 1) != 0 : l.solo->load() > 0.5f;
+        vivantLive[k] = juce::jlimit (0.0f, 1.0f, effets.deSon (live::sVivant, f)) * (f == live::fKick ? 0.45f : 1.0f);
         tonsLive[k] = std::round (effets.deSon (live::sHauteur, f));
     }
     ParamsKit k;
@@ -352,7 +585,7 @@ void PluginProcessor::lireParametres() noexcept
     k.loin = piece (pLoin, live::kLoin, 0.0f, 1.0f);
     k.largeur = piece (pLargeur, live::kLargeur, 0.0f, 2.0f);
     k.basse = pBasse->load() * 0.01f;
-    k.volume = droz::dbToGain (pVolume->load() + effets.dePiece (live::kVolume), -59.9f);
+    k.volume = ! sonActif() ? 0.0f : droz::dbToGain (pVolume->load() + effets.dePiece (live::kVolume), -59.9f);
     k.taille = borne ((sonsForces ? pretsAudio->taille : pTaille->load() * 0.01f) + effets.dePiece (live::kTaille));
     k.ton = sonsForces ? pretsAudio->ton : pTon->load() * 0.01f;
     k.retour = piece (pRetour, live::kRetour, 0.0f, 0.9f);
@@ -373,6 +606,17 @@ void PluginProcessor::jouerPiste (int piste, float force, float tons, float dure
         return;
     annonces.arrivee (128 + piste, position);
     afficherCoup (piste, force, position);
+    if (! sonActif())
+        return;
+    // Vivant : force, hauteur et longueur bougent un peu a chaque coup, tirees de sa place (l'export sonne pareil)
+    if (const float v = vivantLive[(size_t) piste]; v > 0.0f)
+    {
+        const auto place = (int64_t) std::llround (position * 48.0);
+        auto tirer = [&] (int k) { return (float) (2.0 * dds::hash (place, piste, 2801 + k) - 1.0); };
+        force = juce::jlimit (0.02f, 1.0f, force * (1.0f + 0.32f * v * tirer (0)));
+        tons += 0.7f * v * tirer (1);
+        duree *= std::pow (2.0f, 0.55f * v * tirer (2));
+    }
     moteur.jouer (piste, force, tons + tonsLive[(size_t) piste], duree);
 }
 
@@ -436,8 +680,10 @@ float PluginProcessor::Pont::decalage (int valeur) const noexcept
 //==============================================================================
 // Memoires : le pattern est range par le sequenceur, le kit ici, au meme rang (fil des messages)
 
-void PluginProcessor::Pont::memoireRangee (int i)
+void PluginProcessor::Pont::memoireRangee (int i, bool avecSons)
 {
+    if (! avecSons)
+        return;
     const auto t = p.texteDuKit();
     const juce::ScopedLock l (p.verrou);
     p.memoiresSons[i] = t;
@@ -473,7 +719,12 @@ bool PluginProcessor::Pont::memoirePrete (int i)
 {
     const int portee = p.porteeMemoire.load();
     juce::String texte;
-    if (portee != pPattern)
+    const bool idee = i == SeqProcessor::caseIdee;
+    if (! idee && p.seq->memoireArmee() == SeqProcessor::caseIdee && ! p.porteesLive.empty())
+        p.porteesLive.pop_back(); // l'idee qui attendait ne tombera pas : Avant ne la cherche plus
+    if (idee)
+        texte = p.kitPropose;
+    else if (portee != pPattern)
     {
         const juce::ScopedLock l (p.verrou);
         if (const auto it = p.memoiresSons.find (i); it != p.memoiresSons.end())
@@ -522,12 +773,13 @@ bool PluginProcessor::Pont::memoirePrete (int i)
         p.prets = q;
         ++p.versionPrets;
     }
-    return portee != pSons;
+    return idee || portee != pSons;
 }
 
 void PluginProcessor::Pont::memoireAppliquee (int i)
 {
     const auto numero = p.numeroBascule.load();
+    p.kitPropose.clear();
     if (p.memoirePreparee != i || p.modelePret == nullptr)
     {
         p.sonsPoses.store (numero, std::memory_order_release);

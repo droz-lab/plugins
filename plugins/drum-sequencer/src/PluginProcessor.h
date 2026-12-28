@@ -1,4 +1,5 @@
 #pragma once
+#include "Reperes.h"
 #include <droz/kit.h>
 
 
@@ -83,7 +84,7 @@ struct Integration
     /** Ce que les macros ajoutent a un reglage du jeu (Valeur, ou nbValeurs pour la Vie), en unites du parametre. */
     virtual float decalage (int valeur) const noexcept = 0;
     // Fil de l'interface
-    virtual void memoireRangee (int i) = 0;
+    virtual void memoireRangee (int i, bool avecSons) = 0;
     virtual void memoireVidee (int i) = 0;
     virtual void banqueRetiree (int banque, int nbBanques) = 0;
     /** Un rappel commence (avant que l'audio ne le voie). Faux : le pattern reste, seuls les sons changent. */
@@ -158,6 +159,8 @@ public:
     void muter (int groupe = -1, uint32_t masque = 0);
     // 0.22 : par role (de, coupure, solo des tuiles)
     void muterRole (int role);
+    /** Plusieurs roles d'un coup (bit role - 1) : une seule idee, un seul pas d'annulation. */
+    void muterRoles (uint32_t roles);
     bool roleMuet (int role) const;
     bool roleSolo (int role) const;
     void basculerMuetRole (int role);
@@ -173,15 +176,23 @@ public:
     };
     /** Ce que jouent ces pistes maintenant (A et B, sans calques). */
     PhraseKit phraseActuelle (uint32_t pistes) const;
+    /** La meme chose pour un pattern range (memoire, « Avant »). */
+    PhraseKit phraseDe (const dds::Instantane& x) const;
+    /** 28/12 : la phrase en petit, aux couleurs des groupes de sons d'ici. */
+    droz::reperes::Miniature miniature (const PhraseKit& p) const;
     /** Une idee du generateur : style, graine et intensite donnes, sans mes pas ecrits. */
     PhraseKit phraseDroz (int style, uint32_t graine, int intensite) const;
     /** Pose la phrase sur les pistes cibles (non verrouillees) : meme piste si elle y est, sinon meme role, sinon dans l'ordre. */
-    void appliquerPhrase (uint32_t cibles, const PhraseKit& p);
+    void appliquerPhrase (uint32_t cibles, const PhraseKit& p, bool annulable = true);
+    /** Un pattern garde : le style et l'idee dont il vient (ses fills et variations), puis ses pas. Une seule annulation. */
+    void poserPattern (int style, uint32_t graine, int intensite, const PhraseKit& p);
     /** Tout le groove : style + graine + intensite (le groove reste vivant, rien n'est ecrit a la main). */
     void choisirGroove (int style, uint32_t graine, int intensite);
     /** La graine de l'idee k de la bibliotheque, et le rang de celle qui joue (-1 : une autre). */
     static constexpr int nbIdeesDroz = 240;
     static uint32_t graineIdee (int k) noexcept { return static_cast<uint32_t> (1 + (k * 7919 + 101) % 9999); }
+    /** Des pas ecrits a la main, ou des pistes retirees au de : ce n'est plus tout a fait l'idee de depart. */
+    bool retouche() const;
     int ideeDroz() const;
     uint32_t pistesDuRole (int role) const;
     // 0.22 : « Avant », les 8 dernieres idees (fil de l'interface)
@@ -286,6 +297,17 @@ public:
     void veiller (bool endormi);
     /** La copie qui rend un export : Cosmogony et les autres plugins ne la touchent pas. Une fois, avant la lecture. */
     void isoler() noexcept { isole = true; }
+    /** 28/12 : ce que `f` change au pattern (de, geste, bibliotheque) arrive a la prochaine bascule, comme une memoire ;
+        tout de suite a l'arret. Les sons prepares par l'integration sous le rang caseIdee tombent avec. f vide : les sons seulement. */
+    static constexpr int caseIdee = 16 * 26;
+    void changerALaBascule (const std::function<void()>& f);
+    /** Oublie ce qui attend sa bascule. Faux : rien n'attendait. */
+    bool desarmer();
+    /** Applique tout de suite ce qui attend (le sequenceur s'est arrete avant la bascule). */
+    void tomberMaintenant();
+    /** « Base » : seules ces pistes jouent (un bit chacune), partie A, sans fill, variation, evolution ni arc. 0 : tout
+        revient, rien n'a ete ecrit dans le pattern. */
+    std::atomic<uint32_t> baseMasque { 0 };
     int memoireArmee() const noexcept { return memoireEnAttente.load(); } // rappelee, pas encore tombee (-1 : aucune)
     std::atomic<bool> horsLigne { false };
     std::atomic<bool> fillEnCours { false }; // le pas qui joue est dans un fill
@@ -317,10 +339,13 @@ public:
     void reglerClaveModele (int m, bool annulable = true);
     int claveDose() const noexcept { return editionsUI.claveDose == 0 ? 50 : editionsUI.claveDose - 1; }
     void reglerClaveDose (int pourcent);
-    int swingGroupe (int g) const noexcept { return g >= 0 && g < 4 && editionsUI.swingGroupe[g] != 0 ? editionsUI.swingGroupe[g] - 1 : 0; } // 0 = suit le general
-    void reglerSwingGroupe (int g, int pourcent);
-    int placeGroupe (int g) const noexcept { return g >= 0 && g < 4 ? editionsUI.placeGroupe[g] : 0; }
-    void reglerPlaceGroupe (int g, int ms);
+    // g : le groupe (kick + snare, hats, percus, ajoutees) ; dans la Drum Machine, le role - 1 (0 a 4)
+    /** Drum Machine : un projet d'avant la 0.8 regle swing et placement par groupe ; chaque role prend ceux de son groupe. */
+    void groupesEnRoles();
+    int swingGroupe (int g) const noexcept { return g >= 0 && g < 5 && editionsUI.swingDe (g) != 0 ? editionsUI.swingDe (g) - 1 : 0; } // 0 = suit le general
+    void reglerSwingGroupe (int g, int pourcent, bool annulable = true);
+    int placeGroupe (int g) const noexcept { return g >= 0 && g < 5 ? editionsUI.placeDe (g) : 0; }
+    void reglerPlaceGroupe (int g, int ms, bool annulable = true);
     uint32_t claveJouee() const; // accents de la mesure A, tels que le moteur les suit
     bool claveSuivie() const noexcept { return claveDeCosmogony; }
     // 0.22 (Zomban) : onglets Structure (arc et fills au crayon, drop pose) et Interactions (rang, lien, relation, fin de phrase).
@@ -455,6 +480,7 @@ public:
         std::unique_ptr<dds::Instantane> contenu; // alloue au premier rangement (26 banques x 16 : on ne reserve que le necessaire)
         juce::String nom;  // par defaut : le style au moment du rangement
         int couleur = 0;   // rang dans la palette des memoires
+        uint32_t version = 0; // change avec le contenu (les miniatures se refont)
         std::string refs;  // presets de la bibliotheque cites (refs "@id" separees par des espaces)
     };
     static constexpr int nbBanques = 26, nbMemoires = 16 * nbBanques; // banques A a Z, 16 pads chacune
@@ -467,7 +493,8 @@ public:
     void renommerMemoire (int i, const juce::String& nom);
     void colorerMemoire (int i, int couleur);
     const Memoire& memoire (int i) const noexcept { return memoires[(size_t) i]; }
-    void rangerMemoire (int i);
+    /** avecSons (Drum Machine) : le kit qui joue y va aussi ; sinon la case garde celui qu'elle avait. */
+    void rangerMemoire (int i, bool avecSons = true);
     /** Rappel : tout de suite a l'arret, sinon a la prochaine bascule (temps, mesure ou cycle). */
     void rappelerMemoire (int i);
     void viderMemoire (int i);
@@ -593,6 +620,10 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
     dds::Instantane attentePartagee {};
     std::atomic<uint32_t> versionAttente { 0 };
+    bool ideeSansPattern = false; // l'idee qui attend ne change que les sons
+    std::atomic<bool> enPreparation { false }; // changerALaBascule : l'audio garde ce qu'il joue
+    void armer (const dds::Instantane& x, int i);
+    uint32_t versionMemoires = 0;
     std::atomic<bool> synchroFaite { false };
     std::atomic<int> memoireBasculee { -1 };
     // 0.12 : commandes (notes MIDI entrantes, bouton Drop) ; le fil de l'interface fait le reste
@@ -625,6 +656,8 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
         float rollX = -1.0f, rollY = 0.5f;  // 0.22 : pad Rolls tenu (x = vitesse, y = montee de velocite), -1 = relache
         bool fillTenu = false;
+        bool leger = false;  // dans la Drum Machine : crashs rares, drops plus legers
+        uint32_t base = 0; // « Base » : les pistes gardees (0 : tout joue)
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires

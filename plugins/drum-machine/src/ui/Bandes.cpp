@@ -13,7 +13,7 @@ void dessinerEtoile (juce::Graphics& g, juce::Rectangle<float> r, bool pleine, j
 
 juce::Colour teinteMachine (Machine m)
 {
-    return couleurs::track (m <= Machine::kickFantome ? droz::kit::gKick : m <= Machine::clap ? droz::kit::gSnare : m <= Machine::grains ? droz::kit::gHats
+    return droz::reperes::son (m <= Machine::kickFantome ? droz::kit::gKick : m <= Machine::clap ? droz::kit::gSnare : m <= Machine::grains ? droz::kit::gHats
                             : m == Machine::cymbale ? droz::kit::gCymbales : m <= Machine::lame ? droz::kit::gPercs1 : droz::kit::gPercs2);
 }
 

@@ -2,6 +2,7 @@
 
 #include "ExportAudio.h"
 #include "ui/BandePas.h"
+#include "ui/Cartes.h"
 #include "ui/PageBiblio.h"
 #include "ui/PageKit.h"
 #include "ui/PageLive.h"
@@ -37,6 +38,8 @@ public:
     void montrerCarte (bool oui) { pageBiblio.montrerCarte (oui); }
     ddm::ui::PageBiblio& biblio() { return pageBiblio; }
     ddm::ui::PageLive& laPageLive() { return pageLive; }
+    ddm::ui::Cartes& lesCartes() { return cartes; }
+    ::Contenu& laVueSequences() { return seqVue; }
     bool keyPressed (const juce::KeyPress&) override;
     void montrerElan (bool oui) { pageSon.montrerElan (oui); }
     void montrerFace (int f) { pageSon.montrerFace (f); }
@@ -59,6 +62,7 @@ private:
     };
     void timerCallback() override { battre(); }
     void peindre (juce::Graphics&);
+    void accorderBulles(); // la page Sequences a deja les siennes, sauf sous la bibliotheque de cartes
     void placer(); // la colonne des pistes suit la grille de la page Sequences
     void menuReglages();
     void menuExport();
@@ -95,14 +99,26 @@ private:
     std::array<ddm::ui::Page*, nbOnglets> pages { &pageKit, &pageSon, &pageMix, &pageBiblio };
     ddm::ui::BandePas bandePas;
     ddm::ui::PageLive pageLive;
+    ddm::ui::Cartes cartes; // par-dessus les pages
     ddm::ui::Onde ondeChoisie;
     uint64_t empreinteChoisie = 0;
     juce::Rectangle<int> zKit, zChoisie;
 
     Entete entete { *this };
-    std::array<juce::TextButton, nbPages> bPages;
-    juce::ToggleButton bSeq;
-    std::unique_ptr<ddm::ui::AttacheBouton> lienSeq;
+    /** Un onglet de page. Avec un parametre, il porte aussi l'interrupteur de son moteur (a droite). */
+    struct OngletPage : juce::TextButton
+    {
+        juce::RangedAudioParameter* moteur = nullptr;
+        juce::String aide, aideMoteur;
+        bool allume() const { return moteur == nullptr || moteur->getValue() > 0.5f; }
+        bool surMoteur() const { return moteur != nullptr && isMouseOver() && getMouseXYRelative().x >= getWidth() - zone; }
+        void paintButton (juce::Graphics&, bool, bool) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseMove (const juce::MouseEvent&) override { repaint(); }
+        juce::String getTooltip() override { return surMoteur() ? aideMoteur : aide; }
+        static constexpr int zone = 30;
+    };
+    std::array<OngletPage, nbPages> bPages;
     droz::ui::BoutonIcone bExport { droz::ui::BoutonIcone::Icone::sortieMidi, "Export" };
     droz::ui::VoyantBoson voyant;
 
@@ -110,7 +126,7 @@ private:
     uint32_t revisionVue = 0xffffffffu;
     juce::String message;
     int tempsMessage = 0;
-    bool dsVu = false, seqVu = true;
+    bool dsVu = false, seqVu = true, sonVu = true;
     std::unique_ptr<juce::FileChooser> chooser;
 
     std::unique_ptr<juce::TooltipWindow> tooltips; // la page Sequences a deja la sienne
