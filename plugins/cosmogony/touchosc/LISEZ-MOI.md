@@ -32,6 +32,13 @@ seul programme à la fois sur le port 9100.
 Dans la page Drum Machine, le rythme et le style sont ceux de son séquenceur ; s'il est éteint, ceux du Drum Sequencer
 ouvert à côté.
 
+## Un petit fichier par VST
+
+`Droz Drum Machine.tosc` : la Drum Machine seule (sa page Live, son kit) et le bandeau. Il se relie comme le grand et demande
+Cosmogony 0.13 et la Drum Machine 0.8.3. Pour réunir plusieurs petits fichiers, `python generer.py sortie.tosc --pages machine,kit,orbiter`
+les assemble. Dans l'éditeur de TouchOSC, copier la page entière (le groupe « page_... ») dans le groupe « pages » d'un autre
+de ces fichiers devrait marcher aussi : le script et le bandeau y sont les mêmes. Ne pas copier des boutons vers un fichier sans ce script.
+
 ## Modifier
 
 `python generer.py` refait le fichier : les pages sont dans `generer.py`, la logique dans `racine.lua`, le protocole en

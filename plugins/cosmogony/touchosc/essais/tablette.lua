@@ -46,6 +46,7 @@ end
 local function Color(r, g, b, a) for _, v in ipairs { r, g, b, a } do assert(v >= 0 and v <= 1) end; return { r = r, g = g, b = b, a = a } end
 local PROPS = { LABEL = { textColor = true }, GROUP = {}, PAGER = {}, BUTTON = {}, FADER = {}, XY = {}, BOX = {} }
 tousControles = {}
+local ordre = {}
 local racine
 local function monter(n)
   local etat = { name = n.nom, tag = n.tag or "", visible = true, color = n.couleur, textColor = n.encre }
@@ -66,6 +67,8 @@ local function monter(n)
     env = setmetatable({ self = c, root = racine, sendOSC = sendOSC, Color = Color, getMillis = function() return math.floor(socket.gettime() * 1000) % 100000000 end }, { __index = _G })
     local f = assert(loadstring(n.script, n.nom)); setfenv(f, env); f()
   end
+  assert(not tousControles[n.nom], "deux controles nommes " .. n.nom)
+  ordre[#ordre + 1] = n.nom
   tousControles[n.nom] = { c = c, n = n, etat = etat, vals = vals, pointeurs = pointeurs }
   for i, e in ipairs(n.enfants) do enfants[i] = monter(e) end
   if c == racine then racineEnv = env end
@@ -81,12 +84,14 @@ function attendre(s)
     racineEnv.update(); socket.sleep(0.008)
   until socket.gettime() >= fin
 end
-function allerPage(n) tousControles.pages.c.values.page = n - 1 end
+pages = {} -- celles du fichier : nom -> rang
+for i, p in ipairs(tousControles.pages.n.enfants) do pages[p.nom:sub(6)] = i end
+function allerPage(nom) tousControles.pages.c.values.page = assert(pages[nom], "pas de page " .. nom) - 1 end
 --- Un controle par son tag (morceaux exacts « cle=valeur »), sur la page n.
 function trouver(...)
   local cherche = { ... }
-  for i = 1, 5000 do
-    local x = tousControles["k" .. i]
+  for _, nom in ipairs(ordre) do
+    local x = tousControles[nom]
     if x and x.n.tag then
       local ok = true
       for _, m in ipairs(cherche) do if not (";" .. x.n.tag .. ";"):find(";" .. m .. ";", 1, true) then ok = false end end

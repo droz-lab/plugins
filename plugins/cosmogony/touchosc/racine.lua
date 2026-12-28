@@ -1,6 +1,6 @@
 -- Droz Live : toute la logique est ici. Chaque controle dit ce qu'il fait dans son « tag » (cle=valeur;...), ce script
 -- le lit a l'ouverture. Rien n'est envoye par les messages OSC de TouchOSC : pas de boucle avec les retours.
---   k   b bouton, f fader, x pad XY (p : adresse de x, q : de y, toujours vers le haut), l texte, g groupe visible selon une valeur
+--   k   p page (vue : les places qu'elle montre, a dire a Cosmogony), b bouton, f fader, x pad XY (p : adresse de x, q : de y, toujours vers le haut), l texte, g groupe visible selon une valeur
 --   a   adresse envoyee, v valeur (plus=t : v + numero de la piste) ; pas=1/-1 : /pas, repete tant que le doigt reste ; do : action de la tablette
 --   rel valeur envoyee quand le doigt s'en va (fill tenu) ; tenir=1 : agit seulement apres 0,7 s ; res=1 : pad a ressort
 --   d   valeur de repos, posee par deux touches rapides (macro : celle de la macro montree) ; apres=1 : le texte apres « | » ; def : texte quand le plugin n'en donne pas ; court=1 : sans parentheses
@@ -9,7 +9,8 @@
 -- la piste de chaque case de la page Kit, {c1}..{c6} les macros que sa piste montre, {L1}..{L8} et {X1} {Y1}.. les macros
 -- et les pads de la page Live. MACROS et PADS : le tableau de Live.h, ecrit ici par generer.py.
 --@LIVE@
-local PAGES = { "cosmo", "cosmo", "cosmo,{dm},{ds}", "cosmo,{dm}", "cosmo,{orb}", "cosmo,{bio}", "cosmo,ore1,ore2,ore3,ore4,ore5,ore6" }
+local TEINTES = { [0] = "5A2412", "1F3560", "34502A", "55502A", "5A2D42", "4A3424", "4A463C", "39424A" } -- couleur d'une piste, sombre
+local BASES = { [0] = "Kick snare hat", "+ hat ouvert", "+ clave" }
 local NOMBRE = { ds = 4, dm = 2, orb = 12, bio = 8 }
 local TITRES = { ds = "Drum Sequencer", dm = "Drum Machine", orb = "Orbiter", bio = "Biocycles" }
 local PHASES = { [0] = "DROP", "MONTÉE", "RESPIRATION", "IMPACT" }
@@ -36,6 +37,9 @@ end
 local function etiquette(k) -- un texte de la Drum Machine choisie
   local e = V["/droz/dm" .. choix.dm .. "/etiquette/" .. k]
   return e and tostring(e[1] or "") or ""
+end
+local function teinte(piste) -- piste : a partir de 0
+  return TEINTES[tonumber(etiquette(159):sub(piste + 1, piste + 1)) or -1]
 end
 local function macroLive(n) return MACROS[(tonumber(etiquette(145 + n)) or -1) + 1] end
 local function padLive(n) return PADS[(tonumber(etiquette(153 + n)) or -1) + 1] end
@@ -171,7 +175,7 @@ function FN.pad(e) -- ax : 1 son nom, 2 l'axe vers la droite, 3 l'axe vers le ha
     ecrire(e, m == nil and "" or q == 2 and m[2] .. " →" or "↑ " .. m[2])
   end
 end
-function FN.choix_live(e) -- n : 1 ressort, 2 ce que rappelle une memoire, 3 ce que tire Varier
+function FN.choix_live(e) -- n : 1 ressort, 2 « Agit sur », 4 Base
   local k, v = 0, nil
   for x in etiquette(158):gmatch("%d+") do k = k + 1; if k == tonumber(e.t.n) then v = x end end
   if v == e.t.v then teindre(e, "FF5C1F", "FFFFFF") else teindre(e, "2A2E34", "D5D8DC") end
@@ -182,8 +186,9 @@ function FN.coupe(e) -- une piste de la page Live
   ecrire(e, nom)
   if nom == "" then teindre(e, "15171A", "565C65")
   elseif nombre("/droz/dm" .. choix.dm .. "/p" .. jeton(s) .. "_coupe") > 0.5 then teindre(e, "E0443E", "FFFFFF")
-  else teindre(e, "17352C", "D5F0E6") end
+  else teindre(e, teinte(tonumber(jeton(s)) - 1) or "17352C", "FFFFFF") end
 end
+function FN.base(e) ecrire(e, BASES[tonumber(etiquette(158):match("(%d+)$")) or -1] or "") end
 function FN.mesure(e) ecrire(e, "Mesure " .. nombre("/droz/live/mesure")) end
 function FN.piste(e) -- nom et role d'une ligne du panneau Pistes
   local a = V["/droz/piste/" .. e.t.n]
@@ -207,7 +212,7 @@ function FN.kit(e) -- le nom d'une case de la page Kit
   local nom = a and a[1] or ""
   ecrire(e, nom ~= "" and nom or "·")
   if tostring(choix.t) == s and nom ~= "" then teindre(e, "FF5C1F", "FFFFFF")
-  elseif nom ~= "" then teindre(e, "3A3F47", "FFFFFF") else teindre(e, "15171A", "565C65") end
+  elseif nom ~= "" then teindre(e, teinte(tonumber(s) - 1) or "3A3F47", "FFFFFF") else teindre(e, "15171A", "565C65") end
 end
 function FN.musicien(e)
   local a = V["/droz/musicien/" .. e.t.n]
@@ -229,11 +234,11 @@ function FN.proposition(e)
 end
 function FN.etat(e)
   local f = e.t.f
-  if not enLigne then ecrire(e, "Cosmogony ne répond pas"); teindre(e, "7A1F1F", "FFFFFF"); return end
+  if not enLigne then ecrire(e, "Cosmogony\nne répond pas"); teindre(e, "7A1F1F", "FFFFFF"); return end
   if f then
     local a = V["/droz/" .. f .. choix[f] .. "/nom"]
-    if f == "dm" and page == 2 and a and a[3] == 1 and choix.ds == 0 then ecrire(e, "Séquenceur éteint"); teindre(e, "5A4312", "FFFFFF"); return end
-    if not a or a[3] ~= 1 then ecrire(e, "Pas de " .. TITRES[f] .. " ouvert ici"); teindre(e, "5A4312", "FFFFFF"); return end
+    if e.t.s and a and a[3] == 1 and choix.ds == 0 then ecrire(e, "Séquenceur éteint"); teindre(e, "5A4312", "FFFFFF"); return end
+    if not a or a[3] ~= 1 then ecrire(e, "Pas de " .. TITRES[f] .. "\nouvert ici"); teindre(e, "5A4312", "FFFFFF"); return end
   end
   ecrire(e, "Connecté"); teindre(e, "17352C", "9FE3CF")
 end
@@ -275,7 +280,7 @@ end
 local LIT = {
   drop = { "/cosmo/etat/drop", "/droz/live/drop/arme" }, partie = { "/cosmo/etat/partie", "/droz/live/partie/armee" },
   rec = { "/droz/live/looper" }, longueur = { "/droz/live/looper" }, nom_partie = { "/cosmo/etat/partie", "/droz/live/partie/armee" },
-  choix_live = { "/droz/{dm}/etiquette/158" },
+  choix_live = { "/droz/{dm}/etiquette/158" }, base = { "/droz/{dm}/etiquette/158" },
   grille = { "/droz/live/grilles" }, galaxie = { "/droz/live/galaxie" }, mesure = { "/droz/live/mesure" },
 }
 local function lectures(e)
@@ -284,10 +289,10 @@ local function lectures(e)
     if t.m then return { t.m .. "memoires", t.m .. "memoire/" .. t.n } end
     return { "/cosmo/etat/pleins", "/cosmo/etat/snapshot", "/cosmo/etat/arme", "/droz/live/scene/" .. t.n }
   elseif t.fn == "prise" then return { "/droz/live/prise/" .. t.n }
-  elseif t.fn == "coupe" then return { "/droz/{dm}/etiquette/{e" .. t.n .. "}", "/droz/{dm}/p{s" .. t.n .. "}_coupe" }
+  elseif t.fn == "coupe" then return { "/droz/{dm}/etiquette/{e" .. t.n .. "}", "/droz/{dm}/p{s" .. t.n .. "}_coupe", "/droz/{dm}/etiquette/159" }
   elseif t.fn == "piste" then return { "/droz/piste/" .. t.n }
   elseif t.fn == "place" then return { "/droz/" .. t.f .. t.n .. "/nom" }
-  elseif t.fn == "kit" then return { "/droz/{dm}/etiquette/{e" .. t.n .. "}" }
+  elseif t.fn == "kit" then return { "/droz/{dm}/etiquette/{e" .. t.n .. "}", "/droz/{dm}/etiquette/159" }
   elseif t.fn == "musicien" then return { "/droz/musicien/" .. t.n }
   elseif t.fn == "proposition" then return { "/droz/proposition/" .. t.n }
   elseif t.fn == "etat" then return t.f and { "/droz/{" .. t.f .. "}/nom" } or {}
@@ -329,7 +334,8 @@ end
 
 local function saluer(t)
   salut = t
-  sendOSC("/droz/bonjour", (resoudre(PAGES[page + 1] or "cosmo"):gsub(",%?", "")))
+  local p = pager and pager.children[page + 1]
+  sendOSC("/droz/bonjour", (resoudre(p and p.tag:match("vue=([^;]+)") or "cosmo"):gsub(",%?", "")))
 end
 
 local function choisir(f, n)

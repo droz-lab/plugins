@@ -509,9 +509,39 @@ void testTablette()
     verifier (kicks() > 0, "tablette : sans kick");
     p.commanderTablette (234);
     verifier (kicks() == 0, "tablette : les kicks reviennent");
+    const auto coupees = [&p] {
+        int n = 0;
+        for (int i = 0; i < nbPistes; ++i)
+            n += p.parametre (i, "coupe")->getValue() > 0.5f ? 1 : 0;
+        return n;
+    };
+    for (const int note : { 252, 253 })
+    {
+        p.commanderTablette (note);
+        const int n = coupees();
+        p.commanderTablette (note);
+        verifier (n > 0 && coupees() == 0, "tablette : une famille se coupe, puis revient (" + juce::String (note) + ")");
+    }
+    p.commanderTablette (249);
+    const bool base = p.baseActive();
+    p.commanderTablette (249);
+    verifier (base && ! p.baseActive(), "tablette : Base, puis tout revient");
+    p.commanderTablette (250);
+    verifier (p.choixBase.load() == PluginProcessor::nbBases - 1, "tablette : ce que garde Base fait le tour");
+    p.commanderTablette (251);
+    verifier (p.choixBase.load() == 0, "tablette : ce que garde Base, suivant");
+    for (int g = 0; g < 3; ++g)
+    {
+        const auto kit = p.photo()->toString();
+        p.commanderTablette (242); // les sons seulement
+        p.commanderTablette (246 + g);
+        const bool bouge = p.photo()->toString() != kit;
+        p.commanderTablette (237);
+        verifier (bouge && p.photo()->toString() == kit, "tablette : Developper, Contraster, Depouiller, puis avant (" + juce::String (g) + ")");
+    }
     p.commanderTablette (241);
-    p.commanderTablette (245);
-    verifier (p.porteeMemoire.load() == 1 && p.porteeVarier.load() == 2, "tablette : ce que rappellent les memoires, ce que tire Varier");
+    verifier (p.porteeMemoire.load() == 1 && p.porteeVarier.load() == 1, "tablette : un seul « Agit sur »");
+    p.commanderTablette (242);
     const auto x = p.photo()->toString();
     p.commanderTablette (236);
     const bool change = p.photo()->toString() != x;
