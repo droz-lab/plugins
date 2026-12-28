@@ -1,5 +1,7 @@
 #include "PluginEditor.h"
 
+#include <typeinfo>
+
 using namespace ddm;
 using ddm::ui::fr;
 
@@ -191,11 +193,26 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     setSize (width, height);
     ready = true;
     carteGraphique = fichierDessin().loadFileAsString().startsWith ("carte");
+    contenu.addMouseListener (&temoin, true);
     startTimerHz (30);
+}
+
+void PluginEditor::Temoin::noter (const char* quoi, const juce::MouseEvent& m)
+{
+    if (m.eventComponent == nullptr)
+        return;
+    juce::String t (quoi);
+    t << ", page " << e.page << ", onglet " << e.onglet << " : ";
+    int n = 0;
+    for (auto* q = m.eventComponent; q != nullptr && q != &e && n < 4; q = q->getParentComponent(), ++n)
+        t << typeid (*q).name() << " " << q->getName() << " < ";
+    e.guet->noter (t + m.getEventRelativeTo (&e.contenu).getPosition().toString());
 }
 
 PluginEditor::~PluginEditor()
 {
+    guet->fenetre (this, nullptr);
+    contenu.removeMouseListener (&temoin);
     processor.exporteur().fini = nullptr; // l'export en cours continue sans la fenetre
     stopTimer();
     pageSon.lacherPads();
@@ -339,6 +356,7 @@ void PluginEditor::menuReglages()
     m.addSeparator();
     m.addSectionHeader ("Affichage");
     m.addItem (2000, "Dessiner avec la carte graphique", true, carteGraphique);
+    m.addItem (2001, fr ("Montrer le journal de la fenêtre"), ddm::Guet::fichier().existsAsFile());
    #endif
     m.setLookAndFeel (&look);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bTaille), [garde = juce::Component::SafePointer<PluginEditor> (this)] (int r) {
@@ -348,6 +366,8 @@ void PluginEditor::menuReglages()
             fichierDessin().getParentDirectory().createDirectory();
             fichierDessin().replaceWithText (garde->carteGraphique ? "carte graphique" : "processeur");
         }
+        else if (garde != nullptr && r == 2001)
+            ddm::Guet::fichier().revealToUser();
         else if (garde != nullptr && r >= 1000)
             garde->processor.canalCommandes = r - 1000;
         else if (garde != nullptr && r > 0)
@@ -465,6 +485,7 @@ void PluginEditor::montrerAide()
 void PluginEditor::battre()
 {
     accorderDessin();
+    guet->fenetre (this, getWindowHandle());
     if (const auto r = processor.revision.load(); r != revisionVue)
     {
         revisionVue = r;
