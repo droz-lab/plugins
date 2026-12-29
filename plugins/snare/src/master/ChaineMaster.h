@@ -98,6 +98,11 @@ struct ReglagesMaster
     float satDrive = 0.0f, satMix = 0.5f;        // dB, 0..1
     bool revOn = true;
     float revDuree = 0.6f, revTaille = 0.5f, revMix = 0.0f, revPredelai = 10.0f, revLargeur = 1.0f, revAmorti = 6500.0f;
+    // EQ de la reverb (signal mouille seulement), meme EQ que le module EQ ; a plat au depart
+    bool revEqOn = true;
+    float revEqCoupeBas = 20.0f, revEqB1Freq = 400.0f, revEqB1Gain = 0.0f, revEqB1Q = 0.8f, revEqB2Freq = 4000.0f,
+          revEqB2Gain = 0.0f, revEqB2Q = 0.8f, revEqCoupeHaut = 20000.0f;
+    bool revEqPenteBas = false, revEqPenteHaut = false;
     bool haasOn = true;
     float haasRetard = 0.0f;                     // ms, -20..20
     bool clipOn = false;
@@ -149,11 +154,15 @@ private:
     std::unique_ptr<ccb::MultibandProcessor> ott;
     fx::Saturation sat;
     std::unique_ptr<ccb::ReverbProcessor> reverb;
+    std::unique_ptr<ccb::EqProcessor> eqRev;     // EQ du signal mouille de la reverb
+    juce::AudioBuffer<float> mouille;            // la reverb tourne 100 % mouillee ici ; le melange est fait apres l'EQ
+    bool reverbAReprendre = false;               // reverb eteinte puis rallumee : memoire videe avant de reprendre
     fx::Clipper clipper;
     fx::Haas haas;
     fx::Tilt tilt;
     fx::Limiteur limiteur;
 
+    Lisse onRev, mixRev;
     Lisse onTs, onComp, onSat, onClip, onHaas, onTilt, penteTilt, tsA, tsM, compGain, satDrive, satMix, clipEntree,
         clipSeuil, clipGenou, entree, sortie, plafond, seuilLim;
     fx::Mesures* mesures = nullptr;

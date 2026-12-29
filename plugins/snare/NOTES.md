@@ -33,6 +33,18 @@ pitch. Instrument MIDI, sortie stereo, Windows VST3, pour Ableton Live. Brique d
   la liste des presets relue sur le disque a chaque dessin (gardee 3 s), Echap pour l'explorateur, le verrou de
   phase de SYNTH apres le crayon, le simple clic au crayon. Laisse : l'apercu (4 s au plus) ne compte pas la queue
   de reverb du FX (affichage seulement) ; un vieil etat qui citait un son de test le signale comme perdu.
+- v0.2.0 (29/12/2026), retours de yoy faits : Haas par layer (SYNTH compris, -30..+30 ms) et Width (samples,
+  0..200 %, sans effet sur un mono) ; Pitch master (+/- 24, ajoute au pitch de chaque layer) ; onglet Master env
+  (volume du coup entier, avant les FX, jamais tire au hasard) ; EQ de la reverb (sur la queue seule) ; export glisse
+  dans un nouveau fichier a chaque fois (Documents/Droz/Snare/Exports) : le 2e glisser echouait car Ableton gardait
+  ouvert le fichier fixe du dossier temporaire ; ecoute d'un layer seul au clic sur sa forme d'onde (sans FX) ; bulles
+  dB et pan ; clic droit Vider / Reglages par defaut ; badge + du Ctrl ; curseur crayon ; points ecrases en forcant ;
+  bord droit qui raccourcit les fondus ; menus : la tuile / la vue testee dans le rappel (fenetre fermee pendant le menu).
+- Relecture 0.2.0 par un second agent (29/12/2026) : corrige le Pitch master oublie dans les durees (ecoute d'un layer
+  coupee net, poignees de fin mal placees), SYNTH ecoute seul plafonne a 1 s, fondus croises Auto absents de l'ecoute
+  seule, course entre interface et fil audio en fin d'ecoute, ecoute ecretee (baissee en bloc a la place), verrou de
+  phase de SYNTH non rendu quand les points ecrases reviennent. Laisse : l'ecoute d'un layer n'est pas reechantillonnee
+  si l'hote change de frequence pendant qu'elle joue (rare, la suivante est juste).
 - Pas encore ecoute dans Ableton par yoy : c'est la prochaine etape (voir "A ecouter d'abord" dans MODE-EMPLOI.md).
 
 ## Fichiers
@@ -64,7 +76,7 @@ Rien n'est global : on peut avoir autant de snares que de pistes.
 3. Les reglages : soit les parametres de l'hote (`snare::creerLayout()` + `ParamsHote`, prefixes `l1_` ... `mst_`),
    soit remplir `snare::Params` et `snare::ReglagesMaster` soi-meme.
 4. L'interface : `snare::ModeleSnare (apvts, hote)` + `snare::vue::VueSnare (modele)`. `hote` implemente
-   `snare::Hote` (publier un modele vers le fil audio, frequence, ecouter, auditionner, tete de lecture). Le plugin
+   `snare::Hote` (publier un modele vers le fil audio, frequence, ecouter, auditionner, auditionnerSansFx, tete de lecture). Le plugin
    Snare le fait dans `PluginProcessor` : publication sous `juce::SpinLock`, le fil audio prend avec `ScopedTryLock`
    et garde l'ancien modele si le verrou est pris. Les samples sont des `shared_ptr` gardes par le modele ; le
    moteur ne lit que des pointeurs bruts, liberes seulement quand plus aucun coup ne les joue (`generationVue`).
@@ -74,6 +86,20 @@ Rien n'est global : on peut avoir autant de snares que de pistes.
    `src/master`, `src/modele`, `src/plugin`, `src/vue`.
 
 ## Decisions et lecons
+
+- EQ de la reverb sans toucher au code CCB : la reverb tourne a 100 % mouille dans un tampon a part, l'EQ passe sur ce
+  tampon, puis le melange sec / mouille est refait ici avec la meme loi (sec = min (1, 2 (1 - mix)), mouille =
+  min (1, 2 mix)) et le meme lissage. Reverb a 0 % : au bit pres comme avant. EQ eteint : -45 dB d'ecart (l'EQ CCB
+  colore a peine meme a plat, comme le module EQ).
+- Haas : lignes a retard fractionnaire (interpolation lineaire) de 30 ms par layer, apres Width et avant le pan ; le
+  retard se calcule en double (en float, 10 ms tombaient a 9,99997 ms). Le moteur prolonge le coup de la longueur de
+  la ligne pour que la queue retardee sorte.
+- Master env : multiplie le gain de chaque voix (comme le fondu de coupure), donc avant les FX ; le hasard ne la touche
+  pas. Etat : propriete "envMaster" (absente dans un etat 0.1.0 : a plat).
+- Ecoute d'un layer : rendue hors temps reel par `Moteur::rendreCoup` (seulLayer, forcerActif) puis jouee apres la
+  chaine FX, bornee a +/- 1. La tete de lecture du visuel suit cette ecoute.
+- Points ecrases : l'enveloppe est recalculee depuis celle du debut du geste a chaque mouvement (rien n'est perdu tant
+  que le bouton est tenu) ; les indices de la selection sont remis a jour au fil du geste.
 
 - Export = ecoute = ecran : meme moteur, meme chaine, rendu d'un "premier coup" (velocite 1, sans micro-variation).
   Trois choses cassaient l'egalite, toutes corrigees et testees :

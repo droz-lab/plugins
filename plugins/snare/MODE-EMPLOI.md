@@ -22,17 +22,20 @@ qui claque. Chaque note MIDI joue le coup.
   couleur). Le layer choisi est rempli et passe devant ; survolez une tuile pour faire ressortir son layer. Un layer
   coupé (M) ou éteint n'est pas tracé. Le trait orange qui passe à chaque coup, c'est la lecture. Onglets **Volume**,
   **Pitch**, **Filtre** : les courbes du layer choisi, à dessiner, avec les mêmes traces en fond. Onglet **FX** : les
-  effets sur tout le coup (voir plus bas).
+  effets sur tout le coup (voir plus bas). Onglet **Master env** : le volume du coup entier (voir plus bas).
 - **Le bandeau du haut du visuel** (la règle des ms) : glissez à gauche / à droite pour vous déplacer, en haut / en
   bas pour zoomer. **Lin / Log** (en haut à droite) : l'axe du temps linéaire, ou logarithmique (l'attaque prend plus
   de place). Juste à côté : une **petite forme d'onde par layer**, dans sa couleur (clic : montrer / cacher sa trace),
   et une blanche pour la **somme** (pour travailler seulement sur le total, ou sans lui). Le son ne change pas.
-- **Les pages** : **Layer** (volume, pan, pitch, filtre, saturation du layer choisi), **Jeu** (vélocité,
+- **Les pages** : **Layer** (volume, pan, pitch, filtre, saturation, **Haas** et **Width** du layer choisi), **Jeu** (vélocité,
   micro-variations, hasard), **Bibliothèque** (vos samples).
 - **Les 7 tuiles en bas** : S1 à S6 (un sample chacun) et SYNTH. Clic = choisir. Le **rond de couleur** allume ou
   éteint le layer (gris = éteint). Clic sur le **nom du son** : menu de la Bibliothèque ; flèches **< >** : le son
   voisin. Chaque tuile a son volume, un petit **pan** (S1 à S6, double-clic = centre), M (mute), S (solo), un cadenas
-  (le hasard n'y touche pas) et un dé (tirer ce layer au hasard). SYNTH est coupé (M) au départ.
+  (le hasard n'y touche pas) et un dé (tirer ce layer au hasard). SYNTH est coupé (M) au départ. Survolez le volume
+  ou le pan : sa valeur s'affiche (« -3,2 dB », « G 30 % »). **Clic sur la petite forme d'onde** : vous entendez ce
+  layer seul, avec ses réglages, sans les effets (même SYNTH coupé). **Clic droit** sur une tuile : **Vider** (son et
+  réglages, un seul Ctrl + Z) ou **Réglages par défaut** (le son reste).
 
 Laissez la souris une seconde sur n'importe quel bouton : une bulle explique ce qu'il fait.
 
@@ -68,21 +71,23 @@ Laissez la souris une seconde sur n'importe quel bouton : une bulle explique ce 
 
 En **superposé** (Parts éteint), tous les layers jouent en entier et partent du début du coup (collés à gauche).
 Choisissez un layer dans le visuel : son bord gauche le rogne, son **bord droit** le raccourcit et emmène le fondu de
-sortie avec lui, les petits carrés en haut règlent ses fondus (ils ne se croisent jamais). Le **carré en bas à
+sortie avec lui (continuez à pousser : le fondu de sortie raccourcit, puis celui d'entrée ; revenez : ils reviennent), les petits carrés en haut règlent ses fondus (ils ne se croisent jamais). Le **carré en bas à
 gauche** déplace le début du son en gardant le haut du fondu en place (comme dans Ableton), celui **en bas à
 droite** la fin en gardant le haut du fondu. Décaler un layer (glisser son corps) se fait en mode Parts. Glissez la **pente** d'un fondu pour la courber ; clic
 droit dessus : elle redevient droite.
 
 ## 5. Dessiner une enveloppe
 
-Onglets Volume, Pitch ou Filtre :
+Onglets Volume, Pitch, Filtre ou Master env :
 
 - **double-clic** : ajouter un point (32 au plus) ; **glisser** un point : le déplacer ; **clic droit** : le supprimer ;
+- un point poussé contre son voisin s'arrête ; **forcez un peu** (une douzaine de pixels) : il passe et écrase les
+  points dépassés (gris pendant le geste ; revenez en arrière : ils reviennent ; Ctrl + Z annule) ;
 - **glisser dans le vide** : un rectangle choisit plusieurs points, qui bougent ensemble ; **Suppr** les retire ;
 - glisser un **segment** vers le haut ou le bas : sa courbure (le segment survolé s'allume) ; **clic droit** sur un
   segment courbé : il redevient droit ;
 - le pitch d'un sample va de -24 à +24 demi-tons ;
-- touche **B** : le **crayon** (ou le bouton Crayon) ; dessinez la courbe à main levée, ce que vous repassez
+- touche **B** : le **crayon** (ou le bouton Crayon ; la souris devient un crayon) ; dessinez la courbe à main levée, ce que vous repassez
   remplace ce qui y était ; **B** encore pour revenir aux points ;
 - **molette** : zoom ; **Maj + molette** : se déplacer ; **bandeau du haut** : glisser pour se déplacer et zoomer ;
   **double-clic sur la règle** : tout voir ;
@@ -99,10 +104,22 @@ l'allumer ou l'éteindre ; tourner un de ses réglages l'allume aussi. Glissez l
 l'ordre (saturation avant ou après la reverb : ce n'est pas le même son). À droite : volume d'**Entrée**, fader de
 **Sortie** et **Reset** (tout à zéro).
 
+- **Pitch master** (tout à gauche) : monte ou descend tous les layers ensemble, SYNTH compris (±24 demi-tons). Ce
+  n'est pas un effet : chaque layer est joué plus aigu (plus court) ou plus grave (plus long).
+- **EQ de la reverb** : le bouton **EQ** à côté de REVERB montre son égaliseur (coupe-bas, deux cloches, coupe-haut)
+  à la place de l'écran de la reverb. Il ne touche que la queue. Le bouton est orange quand l'EQ agit.
+
+## 6 bis. Master env
+
+Une courbe de volume sur **tout le coup**, tous layers ensemble, avant les effets. Elle se dessine comme Volume
+(points, rectangle, crayon, Formes, Longueur). Pratique pour une snare d'une longueur précise : le dé ne la touche
+jamais, le coup reste tight même en tirant au hasard. Bouton **On** : l'allumer / l'éteindre. À plat au départ.
+
 ## 7. Exporter
 
 Glissez la tuile **EXPORT WAV** dans une piste audio d'Ableton : le coup arrive en WAV 24 bits, effets et queue compris,
-sans silence au début. Glissée sur une tuile, elle remet le coup entier dans ce layer (rééchantillonnage). Un clic :
+sans silence au début. Chaque export est un **nouveau fichier** (`Documents/Droz/Snare/Exports/`, numérotés 001,
+002...) : on peut en glisser autant qu'on veut, un clip déjà posé ne change pas. Glissée sur une tuile, elle remet le coup entier dans ce layer (rééchantillonnage). Un clic :
 enregistrer sous. L'export sonne exactement comme ce que vous entendez, sans les micro-variations.
 
 ## 8. Raccourcis
@@ -116,6 +133,7 @@ enregistrer sous. L'export sonne exactement comme ce que vous entendez, sans les
 | Suppr | vider le layer choisi (dans Volume / Pitch / Filtre : retirer les points choisis) |
 | Ctrl + Maj + glisser | faire défiler le contenu du sample choisi |
 | Double-clic sur un réglage | sa valeur par défaut |
+| Ctrl en glissant une tuile sur une autre | dupliquer au lieu d'échanger (un + orange s'affiche) |
 
 Les autres touches (barre d'espace, etc.) restent à Ableton.
 
