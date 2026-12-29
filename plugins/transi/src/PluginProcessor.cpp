@@ -159,6 +159,8 @@ void PluginProcessor::rendreFond()
 
 void PluginProcessor::valider()
 {
+    if (place >= 0 && versArbre (histoire[(size_t) place]).isEquivalentTo (versArbre (courant)))
+        return; // rien n'a change
     histoire.resize ((size_t) (place + 1));
     histoire.push_back (courant);
     if (histoire.size() > 80)
@@ -171,7 +173,11 @@ void PluginProcessor::aller (int d)
     if (place + d < 0 || place + d >= (int) histoire.size())
         return;
     place += d;
+    const auto avant = std::move (courant);
     courant = histoire[(size_t) place];
+    for (auto& l : courant.lanes) // annuler ne referme pas les lanes
+        if (const auto* a = avant.lane (l.uid))
+            l.ouverte = a->ouverte;
     ++versionModele;
     publier();
 }
@@ -345,8 +351,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (! depuisArbre (t.getChildWithName ("TRANSI"), e))
         return;
     banque.depuisArbre (t.getChildWithName ("SONS"));
-    editorWidth = juce::jlimit (900, 2400, (int) t.getProperty ("largeur", 1180));
-    editorHeight = juce::jlimit (600, 1600, (int) t.getProperty ("hauteur", 780));
+    editorWidth = juce::jlimit (1110, 2400, (int) t.getProperty ("largeur", 1280));
+    editorHeight = juce::jlimit (640, 1600, (int) t.getProperty ("hauteur", 820));
     const auto p = t.getChildWithName ("PARAMETRES");
     for (auto* q : getParameters())
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q); r != nullptr && p.hasProperty (r->paramID))

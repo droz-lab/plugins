@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <thread>
 
 using namespace transi;
 
@@ -91,6 +92,19 @@ float plusGrandSaut (const juce::AudioBuffer<float>& b, int de, int a)
         for (int i = juce::jmax (1, de); i < juce::jmin (a, b.getNumSamples()); ++i)
             s = juce::jmax (s, std::abs (b.getSample (c, i) - b.getSample (c, i - 1)));
     return s;
+}
+
+/** Deroule un scenario d'interface : `travail` tourne a part, chaque ecran (f) passe par le fil message, qui vit normalement. */
+void scenario (const std::function<void()>& travail)
+{
+    std::thread t ([&] { travail(); juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    t.join();
+}
+void ecran (const std::function<void()>& f, int puis = 60)
+{
+    juce::MessageManager::callSync (f);
+    juce::Thread::sleep (puis);
 }
 
 // ---------------------------------------------------------------- modele
@@ -568,6 +582,202 @@ int rendus (const juce::File& dossier)
     }
     return 0;
 }
+// ---------------------------------------------------------------- interface : les gestes, faits a la vraie place des points
+juce::MouseEvent souris (juce::Component& c, juce::Point<float> a, juce::Point<float> depart, int clics, juce::ModifierKeys m, bool bouge)
+{
+    const auto t = juce::Time::getCurrentTime();
+    return { juce::Desktop::getInstance().getMainMouseSource(), a, m, juce::MouseInputSource::defaultPressure, 0, 0, 0, 0, &c, &c, t, depart, t, clics, bouge };
+}
+void geste (juce::Component& c, juce::Point<float> a, juce::Point<float> b, int touches = 0)
+{
+    const juce::ModifierKeys m (juce::ModifierKeys::leftButtonModifier | touches);
+    c.mouseDown (souris (c, a, a, 1, m, false));
+    if (a != b)
+        for (int i = 1; i <= 8; ++i)
+            c.mouseDrag (souris (c, a + (b - a) * ((float) i / 8), a, 1, m, true));
+    c.mouseUp (souris (c, b, a, 1, m, a != b));
+}
+
+void interface()
+{
+    auto p = std::make_unique<PluginProcessor>();
+    p->setPlayConfigDetails (0, 2, 48000, 480);
+    p->prepareToPlay (48000, 480);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+    auto& e = static_cast<PluginEditor&> (*ed);
+    auto& x = e.contexte();
+    p->changer ([] (Etat& z) { z = preset (0); });
+    e.actualiser();
+    const int uid = p->etat().lanes[0].uid;
+    auto dessin = [&]() -> vue::Courbes& { return e.lanes().rangee (uid)->dessin; };
+    auto pts = [&] { return *x.pts (uid); };
+    auto ici = [&] (int i) // place du point i dans le dessin
+    {
+        const auto q = pts()[(size_t) i];
+        const auto& d = dessin();
+        return juce::Point<float> ((float) uDe (p->etat().centre, q.p) * (float) d.getWidth(), (float) d.getHeight() - 8 - q.y * (float) (d.getHeight() - 16));
+    };
+    x.vue.grille = 0;
+    const auto depart = pts();
+    verifie (depart.size() >= 3, "interface : la lane montre sa courbe de volume");
+
+    // un clic dans le vide ajoute un point la ou l'on clique
+    geste (dessin(), { 700, 40 }, { 700, 40 });
+    e.actualiser();
+    verifie (pts().size() == depart.size() + 1, "interface : un clic ajoute un point");
+    int n = -1;
+    for (int i = 0; i < (int) pts().size(); ++i)
+        if (std::abs (ici (i).x - 700) < 2 && std::abs (ici (i).y - 40) < 2)
+            n = i;
+    verifie (n >= 0, "interface : le point est sous la souris");
+    if (n < 0)
+        return;
+    // le glisser le deplace, l'annulation le remet
+    const auto a = ici (n);
+    geste (dessin(), a, a + juce::Point<float> (40, 60));
+    e.actualiser();
+    verifie (ici (n).getDistanceFrom (a + juce::Point<float> (40, 60)) < 3, "interface : le point suit la souris");
+    p->annuler();
+    e.actualiser();
+    verifie (ici (n).getDistanceFrom (a) < 1, "interface : annuler remet le point");
+    // Alt + glisser courbe un segment sans toucher aux points
+    const auto milieu = (ici (0) + ici (1)) / 2.0f;
+    const auto y0 = pts()[0].y, y1 = pts()[1].y;
+    geste (dessin(), milieu, milieu + juce::Point<float> (0, 30), juce::ModifierKeys::altModifier);
+    e.actualiser();
+    verifie (std::abs (pts()[0].t) > .05f && juce::exactlyEqual (y0, pts()[0].y) && juce::exactlyEqual (y1, pts()[1].y), "interface : Alt + glisser courbe le segment");
+    // double-clic sur un point : supprime
+    const auto avant = pts().size();
+    x.ajoute = -1; // le clic qui a pose ce point est loin
+    dessin().mouseDoubleClick (souris (dessin(), ici (n), ici (n), 2, juce::ModifierKeys::leftButtonModifier, false));
+    e.actualiser();
+    verifie (pts().size() == avant - 1, "interface : double-clic supprime le point");
+    // crayon : la courbe suit le trait
+    x.vue.crayon = true;
+    geste (dessin(), { 100, 150 }, { 500, 20 });
+    x.vue.crayon = false;
+    e.actualiser();
+    verifie (x.lu (uid, (float) pDe (p->etat().centre, 480.0 / dessin().getWidth())) > x.lu (uid, (float) pDe (p->etat().centre, 120.0 / dessin().getWidth())) + .5f, "interface : le crayon dessine");
+    // tout prendre, supprimer
+    e.keyPressed (juce::KeyPress ('a', juce::ModifierKeys::ctrlModifier, 0));
+    e.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+    e.actualiser();
+    verifie (pts().size() == 1, "interface : tout prendre puis Suppr");
+    verifie (! e.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey)), "interface : Espace reste a l'hote");
+    // clic droit, reinitialiser : plus aucune automation, et cela s'annule d'un coup
+    bool dansMenu = false;
+    const auto menu = x.menuLane (uid);
+    for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+        if (it.getItem().text.contains (juce::String::fromUTF8 ("Réinitialiser toutes les automations")))
+        {
+            dansMenu = true;
+            it.getItem().action();
+        }
+    e.actualiser();
+    int reste = 0;
+    for (int i = 0; i < nbIds; ++i)
+        reste += p->etat().lanes[0].automatise (i) ? 1 : 0;
+    verifie (dansMenu && reste == 0, "interface : reinitialiser toutes les automations");
+    p->annuler();
+    e.actualiser();
+    for (int i = 0; i < nbIds; ++i)
+        reste += p->etat().lanes[0].automatise (i) ? 1 : 0;
+    verifie (reste >= 3, "interface : la reinitialisation s'annule");
+
+    // tous les ecrans de tous les presets se construisent et se dessinent, a la plus petite et a la plus grande taille
+    bool dansLaBarre = true;
+    for (int k = 0; k < nomsPresets().size(); ++k)
+    {
+        p->changer ([k] (Etat& z) { z = preset (k); for (auto& l : z.lanes) l.ouverte = true; z.master.ouverte = true; for (auto& m : z.maitresses) m.ouverte = true; });
+        ed->setSize (k % 2 == 0 ? 1110 : 2400, k % 2 == 0 ? 640 : 1600);
+        std::vector<int> rangs { uidMaster };
+        p->etat().chaque ([&] (const Lane& l) { rangs.push_back (l.uid); });
+        for (int i = 0; i < (int) p->etat().maitresses.size(); ++i)
+            rangs.push_back (vue::Contexte::rangMaitresse (i));
+        for (int r : rangs)
+            for (int o = 0; o < 3; ++o)
+                for (int mo : { -1, (int) fxDelai, (int) fxReverb })
+                {
+                    if (mo >= 0 && o != 1)
+                        continue;
+                    p->vue.rang = r;
+                    p->vue.onglet = o;
+                    p->vue.module = mo;
+                    e.actualiser();
+                    e.createComponentSnapshot (e.getLocalBounds(), true, .5f);
+                }
+        for (auto* q : e.getChildren())
+            if (q->isVisible() && q->getY() < 90 && dynamic_cast<juce::Button*> (q) != nullptr)
+            {
+                dansLaBarre = dansLaBarre && q->getWidth() >= 24;
+                for (auto* z : e.getChildren())
+                    if (z != q && z->isVisible() && z->getY() < 80 && z->getHeight() < 40)
+                        dansLaBarre = dansLaBarre && ! z->getBounds().intersects (q->getBounds());
+            }
+    }
+    verifie (dansLaBarre, "interface : tous les boutons de la barre tiennent");
+}
+
+// ---------------------------------------------------------------- captures : l'interface dans plusieurs etats
+int captures (const juce::File& dossier, float echelle)
+{
+    dossier.createDirectory();
+    auto p = std::make_unique<PluginProcessor>();
+    p->setPlayConfigDetails (0, 2, 48000, 480);
+    p->prepareToPlay (48000, 480);
+    std::unique_ptr<juce::AudioProcessorEditor> ed;
+    auto prendre = [&] (const char* nom, const std::function<void (Etat&)>& f, int rang, int onglet, int module, int l, int h, bool jeu = false, bool aide = false)
+    {
+        ecran ([&]
+        {
+            ed = nullptr;
+            p->changer (f);
+            p->vue.rang = rang;
+            p->vue.onglet = onglet;
+            p->vue.module = module;
+        });
+        attendre (*p);
+        ecran ([&]
+        {
+            p->ecoute.donner (p->atelier.dernier());
+            if (jeu)
+            {
+                p->ecoute.jouer (0, 1, p->etat().centre * .93);
+                jouer (*p, .02, false);
+            }
+            p->editorWidth = l;
+            p->editorHeight = h;
+            ed.reset (p->createEditor());
+        }, 150);
+        ecran ([&]
+        {
+            if (aide)
+                ed->keyPressed (juce::KeyPress ('?', {}, '?'));
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, echelle);
+            const auto o = dossier.getChildFile (juce::String (nom) + ".png");
+            o.deleteFile();
+            juce::FileOutputStream s (o);
+            juce::PNGImageFormat().writeImageToStream (img, s);
+            p->ecoute.stopper();
+            jouer (*p, .02, false);
+        });
+    };
+    auto garde = [] (Etat&) {};
+    scenario ([&]
+    {
+        prendre ("1-source", [] (Etat& e) { e = preset (0); }, 1, 0, -1, 1280, 820);
+        prendre ("2-effets", [] (Etat& e) { e.lanes[0].verrou = true; e.lanes[1].on = false; e.lanes[2].verrous.set (gr_size); }, 1, 1, -1, 1280, 820);
+        prendre ("3-reverb", garde, 1, 1, fxReverb, 1280, 820);
+        prendre ("4-grains", [] (Etat& e) { e = preset (5); e.lanes[0].act = gr_dens; e.maitresses[0].ouverte = true; }, 1, 0, -1, 1280, 820, true);
+        prendre ("5-sample", [] (Etat& e) { e = preset (4); e.lanes[0].act = f_lp; e.lanes[0].v[sm_scan] = norme (sm_scan, 1.4f); }, 1, 0, -1, 1280, 820, true);
+        prendre ("6-delai", [] (Etat& e) { e = preset (2); }, 1, 1, fxDelai, 1280, 820);
+        prendre ("7-mouvement", garde, 1, 2, -1, 1110, 640);
+        prendre ("8-master", [] (Etat& e) { e = preset (0); e.lanes[0].ouverte = false; e.master.ouverte = true; }, 0, 1, -1, 1600, 1000);
+        prendre ("9-aide", garde, 1, 0, -1, 1280, 820, false, true);
+        ecran ([&] { ed = nullptr; });
+    });
+    return 0;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -576,12 +786,16 @@ int main (int argc, char** argv)
     const juce::String q (argc > 1 ? argv[1] : "tout");
     if (q == "rendus" && argc > 2)
         return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (q == "captures" && argc > 2)
+        return captures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? (float) std::atof (argv[3]) : 1.0f);
     if (q == "modele" || q == "tout")
         modele();
     if (q == "moteur" || q == "tout")
         moteur();
     if (q == "plugin" || q == "tout")
         plugin();
+    if (q == "interface" || q == "tout")
+        interface();
     std::printf (rates == 0 ? "tout passe\n" : "%d echec(s)\n", rates);
     return rates == 0 ? 0 : 1;
 }

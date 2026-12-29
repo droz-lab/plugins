@@ -1,0 +1,68 @@
+#pragma once
+
+// Le dessin d'une lane : ouverte, on y edite la courbe du reglage montre (points, crayon, pentes) ; repliee, une bande fine
+// montre toutes ses courbes. Meme place dans le temps partout : la fenetre entiere sur la largeur.
+
+#include "Commun.h"
+
+namespace transi::vue
+{
+/** Fond commun a la regle et aux lanes : mesures, ligne centrale, zone d'ecoute. */
+void dessinerFond (juce::Graphics& g, const Contexte& x, float w, float h, bool discret);
+void dessinerOnde (juce::Graphics& g, const std::vector<float>& cretes, juce::Rectangle<float> r, juce::Colour coul, float alpha);
+/** Place entendue en ce moment (0..1), -1 au repos : note de l'hote, sinon bouton Jouer. */
+double teteDe (const PluginProcessor& p) noexcept;
+double aimant (const Contexte& x, double u, bool sansGrille);
+juce::String ecartTexte (const Contexte& x, double u);
+
+class Courbes final : public juce::Component
+{
+public:
+    Courbes (Contexte& contexte, int rang, bool grand);
+    void paint (juce::Graphics& g) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    /** Redessine seulement la ou passe la tete de lecture. */
+    void bougerTete (double u);
+    void coller (const Courbe& q); // positions en p = place 0..1 depuis le debut du morceau copie
+    bool survolee() const noexcept { return souris.x >= 0; }
+
+    const int rang;
+
+private:
+    enum class Geste { aucun, attend, points, segment, pente, rectangle, crayon, bloc };
+    static constexpr float haut = 8.0f, hBloc = 30.0f;
+    float w() const noexcept { return (float) getWidth(); }
+    float h() const noexcept { return (float) getHeight(); }
+    float marge() const noexcept { return grand ? haut : 3.0f; }
+    float xDe (float p) const noexcept { return (float) uDe (ctx.e().centre, p) * w(); }
+    float yDe (float y) const noexcept { return h() - marge() - y * (h() - 2 * marge()); }
+    float valeurEn (float y) const noexcept { return juce::jlimit (0.0f, 1.0f, (h() - marge() - y) / (h() - 2 * marge())); }
+    float pEn (double u) const noexcept;
+    bool cache (float p) const noexcept { return (p > 0 && ctx.e().centre > .999f) || (p < 0 && ctx.e().centre < .001f); }
+    int proche (const Courbe& q, juce::Point<float> s) const;
+    static int segmentEn (const Courbe& q, float p);
+    bool bloc (float& a, float& b) const; // bloc du sample, en part de fenetre
+    void trait (juce::Graphics& g, int id, float epais, float alpha) const;
+    void ajouter (juce::Point<float> s, bool sansGrille);
+    void finirCrayon (bool marches);
+    void menu (juce::Point<float> s);
+
+    Contexte& ctx;
+    const bool grand;
+    Geste geste = Geste::aucun;
+    juce::Point<float> souris { -1, -1 }, depart;
+    Courbe avant;            // la courbe au debut du geste
+    std::set<int> choisis;   // points choisis au debut du geste
+    int prise = -1;
+    bool bouge = false;
+    double lo = 0, hi = 0;
+    std::vector<juce::Point<float>> trace;
+    float blocA = 0, blocDt = 0;
+    double tete = -1;
+};
+} // namespace transi::vue

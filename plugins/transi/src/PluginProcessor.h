@@ -50,6 +50,15 @@ public:
         f (courant);
         publier();
     }
+    /** Change ce qui ne s'entend pas (lane ouverte, reglage montre) : ni son, ni historique. */
+    template <typename F> void montrer (F&& f)
+    {
+        f (courant);
+        if (place >= 0)
+            histoire[(size_t) place] = courant;
+        const juce::ScopedLock sl (verrou);
+        dernier = courant;
+    }
     /** Range l'etat actuel dans l'historique (annuler). */
     void valider();
     template <typename F> void changer (F&& f) { modifier (std::forward<F> (f)); valider(); }
@@ -63,16 +72,27 @@ public:
     float dose() const noexcept { return pDose->get(); }
     juce::AudioParameterFloat& parametreDose() noexcept { return *pDose; }
 
+    /** Reglages de l'ecran, gardes quand la fenetre se ferme, pas dans le projet. Un rang : une lane (son uid), le master (0) ou
+        une courbe maitresse (-1, -2...). */
+    struct Vue
+    {
+        int rang = 1, onglet = 0, module = -1;
+        bool crayon = false, boucle = false;
+        float grille = 0.25f; // en mesures, 0 = libre
+        double debut = 0, fin = 1;
+    } vue;
+
     transi::Banque banque;
     transi::Atelier atelier;
     transi::Ecoute ecoute;
     double bpm() const noexcept { return tempo.load(); }
+    double frequenceActuelle() const noexcept { return frequence.load(); }
     /** Place de la transition lancee par une note (0..1), -1 au repos. */
     double placeNote() const noexcept { return moteur.place(); }
     void lancerNote() noexcept { noteInterface = true; }
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 1180 }, editorHeight { 780 };
+    std::atomic<int> editorWidth { 1280 }, editorHeight { 820 };
 
 private:
     void timerCallback() override;
