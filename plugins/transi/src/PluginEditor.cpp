@@ -389,6 +389,7 @@ void PluginEditor::handleAsyncUpdate()
     else
         detail.synchroniser();
     duree.setSelectedId (e.mesures, juce::dontSendNotification);
+    presets.setTextWhenNothingSelected (e.preset.isEmpty() ? "Preset" : e.preset); // "Nom *" : retouche, on peut le rechoisir
     presets.setSelectedId (nomsPresets().indexOf (e.preset) + 1, juce::dontSendNotification);
     points.setToggleState (! ctx.vue.crayon, juce::dontSendNotification);
     crayon.setToggleState (ctx.vue.crayon, juce::dontSendNotification);
@@ -412,6 +413,7 @@ void PluginEditor::timerCallback()
     if (processor.version() != version)
     {
         version = processor.version();
+        ctx.perime();
         triggerAsyncUpdate();
     }
     const auto r = processor.atelier.dernier();
@@ -591,6 +593,7 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
     const auto mod = k.getModifiers();
     const bool cmd = mod.isCommandDown() || mod.isCtrlDown();
     const int t = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) k.getKeyCode());
+    ctx.perime();
     const int rang = ctx.vue.rang;
     const auto* q = ctx.pts (rang);
     const bool choisis = q != nullptr && ctx.rangPoints == rang && ! ctx.points.empty() && *ctx.points.rbegin() < (int) q->size();

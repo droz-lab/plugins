@@ -35,10 +35,11 @@ void Atelier::run()
             sr = srDemande;
             bpm = bpmDemande;
             moi = numero;
+            if (p == nullptr)
+                enCours = false; // sous le verrou : une demande qui arrive juste apres le rallume
         }
         if (p == nullptr)
         {
-            enCours = false;
             wait (-1);
             continue;
         }
@@ -231,8 +232,13 @@ void Ecoute::jouer (double debut, double fin, double d)
     zoneA = debut;
     zoneB = fin;
     depart = d;
-    marche = true;
-    ordre.fetch_add (1);
+    commander (true);
+}
+
+void Ecoute::commander (bool lecture) noexcept
+{
+    int c = commande.load();
+    while (! commande.compare_exchange_weak (c, lecture ? (c | 1) + 2 : (c + 2) & ~1)) {}
 }
 
 void Ecoute::rendre (float* l, float* r, int n) noexcept
@@ -251,13 +257,14 @@ void Ecoute::rendre (float* l, float* r, int n) noexcept
     }
     if (actuel == nullptr)
         return;
-    if (const int o = ordre.load(); o != vu && (gain <= 0.0f || ! marche.load()))
+    const int o = commande.load();
+    if (o != vu && (gain <= 0.0f || (o & 1) == 0))
     {
         vu = o;
-        if (marche.load())
+        if ((o & 1) != 0)
             pos = depart.load() * actuel->duree * actuel->sr;
     }
-    const bool vers = marche.load() && vu == ordre.load();
+    const bool vers = (o & 1) != 0 && vu == o;
     if (! vers && gain <= 0.0f)
     {
         vue.store (-1.0, std::memory_order_relaxed);
@@ -291,7 +298,7 @@ void Ecoute::rendre (float* l, float* r, int n) noexcept
                 pos = a;
             else
             {
-                marche = false;
+                if (int mien = o; vers && ! commande.compare_exchange_strong (mien, o & ~1)) {} // un nouvel ordre est arrive : il attend le bloc suivant
                 gain = 0.0f;
                 vue.store (-1.0, std::memory_order_relaxed);
                 return;

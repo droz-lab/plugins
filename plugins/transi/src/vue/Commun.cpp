@@ -264,6 +264,8 @@ static Maitresse nouvelleMaitresse (const Etat& e)
 
 void Contexte::lier (int uid, int id, int k)
 {
+    if (lane (uid) == nullptr) // le menu est reste ouvert pendant que le projet changeait
+        return;
     oublierPoints();
     changer ([=] (Etat& x)
     {
@@ -319,12 +321,16 @@ void retirerLien (Etat& e, Lane& l, int id)
 
 void Contexte::delier (int uid, int id)
 {
+    if (lane (uid) == nullptr)
+        return;
     oublierPoints();
     changer ([=] (Etat& x) { retirerLien (x, *x.lane (uid), id); });
 }
 
 void Contexte::poser (int rang, Courbe q)
 {
+    if (! existe (rang))
+        return;
     oublierPoints();
     changer ([&] (Etat& x)
     {
@@ -406,6 +412,8 @@ juce::PopupMenu Contexte::menuLier (int uid, int id)
 juce::PopupMenu Contexte::menuFormes (int rang)
 {
     juce::PopupMenu menu;
+    if (! existe (rang))
+        return menu;
     const auto* ex = pts (rang);
     float a, b;
     bornes (ex, a, b);
@@ -452,6 +460,8 @@ juce::PopupMenu Contexte::menuFormes (int rang)
 juce::PopupMenu Contexte::menuLane (int rang)
 {
     juce::PopupMenu menu;
+    if (! existe (rang))
+        return menu;
     if (rang < 0)
     {
         const int k = maitresse (rang);
@@ -491,6 +501,8 @@ juce::PopupMenu Contexte::menuLane (int rang)
     ligne (menu, "Supprimer", [this, rang]
     {
         oublierPoints();
+        if (e().lanes.size() < 2)
+            return;
         changer ([rang] (Etat& x) { x.lanes.erase (std::remove_if (x.lanes.begin(), x.lanes.end(), [rang] (const Lane& q) { return q.uid == rang; }), x.lanes.end()); });
     }, {}, e().lanes.size() > 1);
     return menu;

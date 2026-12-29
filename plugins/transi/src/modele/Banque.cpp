@@ -157,9 +157,10 @@ juce::ValueTree Banque::versArbre (const juce::StringArray& utiles) const
         const auto it = sons.find (id);
         if (it == sons.end() || ! id.startsWith ("perso-"))
             continue;
-        auto& bloc = flacs[id];
-        if (bloc.isEmpty())
+        auto& texte = flacs[id];
+        if (texte.isEmpty())
         {
+            juce::MemoryBlock bloc;
             juce::FlacAudioFormat flac;
             std::unique_ptr<juce::OutputStream> flux = std::make_unique<juce::MemoryOutputStream> (bloc, false);
             // FLAC n'accepte que certaines frequences : la vraie est gardee a cote
@@ -169,13 +170,14 @@ juce::ValueTree Banque::versArbre (const juce::StringArray& utiles) const
             a.applyGain (1.0f / juce::jmax (1.0f, a.getMagnitude (0, a.getNumSamples())));
             if (auto w = flac.createWriterFor (flux, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (2).withBitsPerSample (24).withQualityOptionIndex (5)))
                 w->writeFromAudioSampleBuffer (a, 0, a.getNumSamples());
+            texte = bloc.toBase64Encoding();
         }
         juce::ValueTree s ("SON");
         s.setProperty ("id", id, nullptr);
         s.setProperty ("nom", it->second->nom, nullptr);
         s.setProperty ("sr", it->second->sr, nullptr);
         s.setProperty ("gain", juce::jmax (1.0f, it->second->audio.getMagnitude (0, it->second->longueur())), nullptr);
-        s.setProperty ("flac", bloc.toBase64Encoding(), nullptr);
+        s.setProperty ("flac", texte, nullptr);
         t.appendChild (s, nullptr);
     }
     return t;
@@ -204,7 +206,7 @@ void Banque::depuisArbre (const juce::ValueTree& t)
         a.applyGain (juce::jlimit (1.0f, 100.0f, (float) s.getProperty ("gain", 1.0f)));
         ranger (id, s["nom"].toString(), std::move (a), sr);
         const juce::ScopedLock sl (verrou);
-        flacs[id] = bloc;
+        flacs[id] = s["flac"].toString();
     }
 }
 } // namespace transi

@@ -50,6 +50,6 @@ private:
     juce::AudioFormatManager formats;
     mutable juce::CriticalSection verrou;
     std::map<juce::String, SonPtr> sons;
-    mutable std::map<juce::String, juce::MemoryBlock> flacs;
+    mutable std::map<juce::String, juce::String> flacs; // deja en texte : une sauvegarde de projet n'attend pas
 };
 } // namespace transi

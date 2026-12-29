@@ -38,12 +38,14 @@ public:
     /** vitesse : secondes de sample par seconde. pitch en demi-tons. reste : echantillons avant la fin imposee (Fit), ou grand. */
     void rendre (const Son& s, double vitesse, float pitch, bool envers, bool boucle, bool tape, double reste, float* l, float* r, int n) noexcept;
     double position() const noexcept { return x; } // en echantillons du sample, avant repli de boucle
+    /** Place lue dans le sample (0..1), tours de boucle replies. */
+    double part (const Son& s, bool boucle) const noexcept { return juce::jlimit (0.0, 1.0, avance (s, boucle) / s.longueur()); }
     bool fini() const noexcept { return termine; }
 
 private:
     struct Grain { double pos = 0, inc = 0; int age = -1; };
-    double lue (double y, const Son& s, bool envers, bool boucle) const noexcept;
-    void naitre (const Son& s, double centre, double inc) noexcept;
+    double avance (const Son& s, bool boucle) const noexcept;
+    void naitre (const Son& s, double centre, double inc, bool envers, bool boucle) noexcept;
     double sr = 44100.0, x = 0;
     int horloge = 0, sorti = 0;
     Grain g[2];

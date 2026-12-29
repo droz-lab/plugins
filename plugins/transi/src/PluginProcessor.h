@@ -47,7 +47,12 @@ public:
     /** Change l'etat et le fait entendre. Pendant un geste, appeler valider() une seule fois a la fin. */
     template <typename F> void modifier (F&& f)
     {
+        if (absorber()) // l'hote vient de bouger un parametre : on part de sa valeur, on ne l'ecrase pas
+            ++versionModele;
+        const auto nom = courant.preset;
         f (courant);
+        if (courant.preset == nom && nom.isNotEmpty() && ! nom.endsWithChar ('*'))
+            courant.preset << " *"; // retouche
         publier();
     }
     /** Change ce qui ne s'entend pas (lane ouverte, reglage montre) : ni son, ni historique. */
@@ -68,6 +73,8 @@ public:
     void retablir() { aller (1); }
     /** Monte a chaque changement qui ne vient pas de l'interface (projet, hote, annuler). */
     int version() const noexcept { return versionModele; }
+    /** Monte quand tout l'etat est remplace (projet, annuler) : un geste en cours n'a plus de sens. */
+    int remplacements() const noexcept { return nbRemplacements; }
 
     float dose() const noexcept { return pDose->get(); }
     juce::AudioParameterFloat& parametreDose() noexcept { return *pDose; }
@@ -100,6 +107,9 @@ private:
     void aller (int d);
     void pousserParametres (const transi::Etat& e);
     void recevoirParametres();
+    bool absorber();
+    void lacher();
+    transi::Directs directs() const noexcept;
     void lireParametres (transi::Etat& e) const;
     void rendreFond();
 
@@ -108,13 +118,13 @@ private:
     struct ParLane { juce::AudioParameterFloat *volume = nullptr, *hauteur = nullptr, *coupe = nullptr, *passe = nullptr; };
     std::array<ParLane, transi::Etat::maxLanes> pLanes;
     /** Tous les parametres qui doublent une valeur du modele, avec la derniere valeur connue des deux cotes. */
-    struct Double { juce::RangedAudioParameter* p; std::atomic<float> connu { -1.0f }; int lane, id; };
+    struct Double { juce::RangedAudioParameter* p; std::atomic<float> connu { -1.0f }; int lane, id; bool tenu = false; };
     std::vector<std::unique_ptr<Double>> doubles;
     static float& champ (transi::Etat& e, int lane, int id);
 
     transi::Etat courant;
     std::vector<transi::Etat> histoire;
-    int place = -1, versionModele = 0;
+    int place = -1, versionModele = 0, nbRemplacements = 0;
 
     juce::CriticalSection verrou;             // ce que d'autres fils que le fil message peuvent lire ou poser
     transi::Etat dernier;                     // copie de l'etat publie, pour la sauvegarde

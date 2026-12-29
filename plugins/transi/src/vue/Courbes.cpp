@@ -352,6 +352,7 @@ void Courbes::mouseExit (const juce::MouseEvent&)
 void Courbes::mouseDown (const juce::MouseEvent& e)
 {
     geste = Geste::aucun;
+    ctx.perime();
     if (! ctx.existe (rang))
         return;
     if (e.mods.isPopupMenu())
@@ -453,7 +454,7 @@ void Courbes::mouseDown (const juce::MouseEvent& e)
 
 void Courbes::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! ctx.existe (rang)) // la lane a disparu pendant le geste (projet recharge)
+    if (ctx.perime() || ! ctx.existe (rang)) // Ctrl+Z ou projet recharge pendant le geste
         geste = Geste::aucun;
     if (geste == Geste::aucun)
         return;
@@ -521,6 +522,8 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
             ctx.p.modifier ([&] (Etat& x)
             {
                 auto& q = Contexte::libre (x, rang);
+                if (q.size() != avant.size())
+                    return;
                 q[(size_t) prise].y = a + v;
                 q[(size_t) prise + 1].y = b + v;
             });
@@ -529,7 +532,7 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
         case Geste::pente:
         {
             const auto &a = avant[(size_t) prise], &b = avant[(size_t) prise + 1];
-            ctx.p.modifier ([&] (Etat& x) { Contexte::libre (x, rang)[(size_t) prise].t = juce::jlimit (-1.0f, 1.0f, a.t + d.y / 70.0f * (b.y > a.y ? 1.0f : -1.0f)); });
+            ctx.p.modifier ([&] (Etat& x) { if (auto& q = Contexte::libre (x, rang); q.size() == avant.size()) q[(size_t) prise].t = juce::jlimit (-1.0f, 1.0f, a.t + d.y / 70.0f * (b.y > a.y ? 1.0f : -1.0f)); });
             break;
         }
         case Geste::aucun: case Geste::crayon: break;
@@ -540,7 +543,7 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
 void Courbes::mouseUp (const juce::MouseEvent& e)
 {
     const auto g = std::exchange (geste, Geste::aucun);
-    if (g == Geste::aucun || ! ctx.existe (rang))
+    if (ctx.perime() || g == Geste::aucun || ! ctx.existe (rang))
         return;
     if (g == Geste::crayon)
         finirCrayon (e.mods.isShiftDown() && ctx.vue.grille > 0);
@@ -563,6 +566,7 @@ void Courbes::mouseUp (const juce::MouseEvent& e)
 void Courbes::mouseDoubleClick (const juce::MouseEvent& e)
 {
     // le premier clic a pu poser ce point : un double-clic sur un point deja la l'enleve
+    ctx.perime();
     const auto* q = ctx.pts (rang);
     if (! grand || ctx.vue.crayon || e.mods.isAnyModifierKeyDown() || q == nullptr)
         return;
@@ -731,9 +735,9 @@ void Courbes::menu (juce::Point<float> s)
     const auto* k = ctx.pts (rang);
     const int pt = k != nullptr ? proche (*k, s) : -1, i = k != nullptr ? segmentEn (*k, pEn (s.x / w())) : -1;
     if (pt >= 0 && k->size() > 1)
-        q.addItem ("Supprimer le point", [&ctx = ctx, rang = rang, pt] { ctx.oublierPoints(); ctx.changer ([&] (Etat& x) { auto& z = Contexte::libre (x, rang); if (pt < (int) z.size()) z.erase (z.begin() + pt); }); });
+        q.addItem ("Supprimer le point", [&ctx = ctx, rang = rang, pt] { if (! ctx.existe (rang)) return; ctx.oublierPoints(); ctx.changer ([&] (Etat& x) { auto& z = Contexte::libre (x, rang); if (pt < (int) z.size()) z.erase (z.begin() + pt); }); });
     else if (i >= 0 && std::abs ((*k)[(size_t) i].t) > 1.0e-3f)
-        q.addItem ("Segment droit", [&ctx = ctx, rang = rang, i] { ctx.changer ([&] (Etat& x) { auto& z = Contexte::libre (x, rang); if (i < (int) z.size()) z[(size_t) i].t = 0; }); });
+        q.addItem ("Segment droit", [&ctx = ctx, rang = rang, i] { if (! ctx.existe (rang)) return; ctx.changer ([&] (Etat& x) { auto& z = Contexte::libre (x, rang); if (i < (int) z.size()) z[(size_t) i].t = 0; }); });
     const bool lie = l != nullptr && l->liens[(size_t) l->act].actif();
     if (lie)
         q.addItem (fr ("Délier (garder la forme)"), [&ctx = ctx, rang = rang, id = l->act] { ctx.delier (rang, id); });

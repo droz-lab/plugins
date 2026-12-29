@@ -62,20 +62,20 @@ class Ecoute
 public:
     void donner (RenduPtr r);                       // fil message
     void jouer (double debut, double fin, double depart); // en part de fenetre (0..1) ; fin >= 1 : jusqu'au bout de la queue
-    void stopper() noexcept { ordre.fetch_add (1); marche = false; }
+    void stopper() noexcept { commander (false); }
     void boucler (bool b) noexcept { boucle = b; }
-    bool joue() const noexcept { return marche.load(); }
+    bool joue() const noexcept { return (commande.load() & 1) != 0; }
     /** Seconde jouee, -1 a l'arret. */
     double temps() const noexcept { return vue.load(); }
     void rendre (float* l, float* r, int n) noexcept; // fil audio
 
 private:
+    void commander (bool lecture) noexcept;
     juce::SpinLock echange;
     RenduPtr attente, actuel, ancien;
-    bool neuf = false;
-    std::atomic<bool> marche { false }, boucle { false };
+    std::atomic<bool> neuf { false }, boucle { false };
     std::atomic<double> zoneA { 0.0 }, zoneB { 1.0 }, depart { 0.0 }, vue { -1.0 };
-    std::atomic<int> ordre { 0 };
+    std::atomic<int> commande { 0 }; // impaire : lecture. Chaque ordre en prend une nouvelle, le fil audio ne fait qu'eteindre la sienne
     int vu = 0;
     double pos = 0;
     float gain = 0, melange = 1;

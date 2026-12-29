@@ -213,20 +213,36 @@ void LecteurSample::reset() noexcept
     termine = false;
 }
 
-double LecteurSample::lue (double y, const Son& s, bool envers, bool boucle) const noexcept
+/** La boucle : un tour dure le sample moins le raccord, dont les 10 ms de fin fondent dans le debut du tour suivant. */
+struct Tour
 {
-    const double N = s.longueur();
-    if (boucle)
+    explicit Tour (const Son& s) noexcept : N (s.longueur()), raccord (juce::jmin (0.01 * s.sr, N * 0.25)), P (N - raccord) {}
+    double replier (double c) const noexcept { return c < P ? c : c - std::floor (c / P) * P; }
+    /** c : chemin parcouru dans le sens de lecture, qui continue de monter d'un tour a l'autre. */
+    float lire (const float* d, double c, bool envers) const noexcept
     {
-        y = std::fmod (y, N);
-        if (y < 0)
-            y += N;
+        const int n = (int) N;
+        auto en = [=, this] (double y) { return hermite (d, n, envers ? N - 1.0 - y : y); };
+        if (c < P)
+            return en (c);
+        const double y = replier (c);
+        if (y >= raccord)
+            return en (y);
+        const float t = (float) (y / raccord);
+        return en (y) * t + en (P + y) * (1.0f - t);
     }
-    return envers ? N - 1.0 - y : y;
+    double N, raccord, P;
+};
+
+/** Chemin lu dans le sample, ramene a moins de deux tours : au-dela du premier, il reste marque comme un tour suivant. */
+double LecteurSample::avance (const Son& s, bool boucle) const noexcept
+{
+    const Tour t (s);
+    return boucle ? t.replier (x) : x;
 }
 
 /** Un grain de lecture nait autour de `centre`, decale d'au plus 6 ms pour prolonger au mieux celui qui sonne deja. */
-void LecteurSample::naitre (const Son& s, double centre, double inc) noexcept
+void LecteurSample::naitre (const Son& s, double centre, double inc, bool envers, bool boucle) noexcept
 {
     const auto& avant = g[1 - cote];
     const int N = s.longueur();
@@ -234,7 +250,14 @@ void LecteurSample::naitre (const Son& s, double centre, double inc) noexcept
     if (avant.age >= 0)
     {
         const auto* d = s.mono.data();
-        auto at = [d, N] (double y) { const int i = (int) std::floor (y); return i >= 0 && i < N ? d[i] : 0.0f; };
+        const Tour tour (s);
+        auto at = [&] (double y)
+        {
+            if (boucle)
+                y = envers ? N - 1.0 - tour.replier (N - 1.0 - y) : tour.replier (y);
+            const int i = (int) std::floor (y);
+            return i >= 0 && i < N ? d[i] : 0.0f;
+        };
         constexpr int points = 96;
         const double pas = juce::jmax (1.0, s.sr * 0.012 / points), pasLu = inc >= 0 ? pas : -pas;
         const int marge = (int) (s.sr * 0.006), saut = juce::jmax (1, marge / 48);
@@ -285,6 +308,7 @@ void LecteurSample::rendre (const Son& s, double vitesse, float pitch, bool enve
     const double ratio = s.sr / sr, pas = vitesse * ratio;
     constexpr double bord = 220.0;
     const double invBord = 1.0 / bord;
+    const Tour tour (s);
 
     if (tape)
     {
@@ -292,19 +316,8 @@ void LecteurSample::rendre (const Son& s, double vitesse, float pitch, bool enve
         {
             const double finSon = boucle ? 1.0e9 : (N - x) / juce::jmax (1.0e-6, pas);
             const double f = juce::jlimit (0.0, 1.0, juce::jmin (sorti * invBord, juce::jmin (finSon, reste - i) * invBord));
-            const double y = lue (x, s, envers, boucle);
-            float a = hermite (dl, N, y), b = hermite (dr, N, y);
-            if (boucle && x > N) // raccord de boucle : 10 ms de fondu avec la fin
-            {
-                const double debut = std::fmod (x, (double) N), xf = juce::jmin (0.01 * s.sr, N * 0.25);
-                if (debut < xf)
-                {
-                    const float t = (float) (debut / xf);
-                    const double z = envers ? -1.0 - debut : N + debut;
-                    a = a * t + hermite (dl, N, z) * (1.0f - t);
-                    b = b * t + hermite (dr, N, z) * (1.0f - t);
-                }
-            }
+            const double y = envers ? N - 1.0 - x : x;
+            const float a = boucle ? tour.lire (dl, x, envers) : hermite (dl, N, y), b = boucle ? tour.lire (dr, x, envers) : hermite (dr, N, y);
             l[i] += a * (float) f;
             r[i] += b * (float) f;
             x += pas;
@@ -324,9 +337,10 @@ void LecteurSample::rendre (const Son& s, double vitesse, float pitch, bool enve
     {
         if (horloge == 0)
         {
+            const double c = boucle && x >= tour.P ? tour.P + tour.replier (x) : x, ici = envers ? N - 1.0 - c : c;
             if (sorti == 0) // au depart, un grain deja au sommet de sa fenetre : l'attaque du sample reste entiere
-                g[1 - cote] = { lue (x, s, envers, boucle), inc, H };
-            naitre (s, lue (x, s, envers, boucle), inc);
+                g[1 - cote] = { ici, inc, H };
+            naitre (s, ici, inc, envers, boucle);
             cote = 1 - cote;
             horloge = H;
         }
@@ -338,11 +352,9 @@ void LecteurSample::rendre (const Son& s, double vitesse, float pitch, bool enve
             if (q.age >= 0)
             {
                 const float w = Tables::lire (hann, (float) q.age / (float) W);
-                double y = q.pos;
-                if (boucle && (y >= N || y < 0))
-                    y -= std::floor (y / N) * N;
-                a += hermite (dl, N, y) * w;
-                b += hermite (dr, N, y) * w;
+                const double chemin = envers ? N - 1.0 - q.pos : q.pos;
+                a += (boucle ? tour.lire (dl, chemin, envers) : hermite (dl, N, q.pos)) * w;
+                b += (boucle ? tour.lire (dr, chemin, envers) : hermite (dr, N, q.pos)) * w;
                 q.pos += inc;
                 if (++q.age >= W)
                     q.age = -1;

@@ -12,20 +12,6 @@
 
 namespace transi
 {
-/** Ce que le fil audio lit : un etat fige, avec ses sons. Fabrique par le fil message, jamais modifie ensuite. */
-struct Plan
-{
-    Etat e;
-    std::array<SonPtr, Etat::maxLanes> sons;
-    std::array<int, Etat::maxLanes> place {};      // voie qui joue la lane i (stable quand on change l'ordre)
-    std::array<double, Etat::maxLanes> total {};   // Fit : chemin de lecture sur toute la course, pour 1 s de fenetre
-    std::array<juce::uint64, Etat::maxLanes + 1> structure {}; // change quand le son peut sauter (type, effets, sample...). Dernier : master
-    std::array<bool, Etat::maxLanes> audible {};
-};
-using PlanPtr = std::shared_ptr<const Plan>;
-/** precedent : pour garder a chaque lane la voie qu'elle avait. */
-PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent = nullptr);
-
 /** Reglages que l'hote peut bouger pendant le son, lus a chaque morceau (0..1, sauf mesures). */
 struct Directs
 {
@@ -35,6 +21,23 @@ struct Directs
     std::array<ParLane, Etat::maxLanes> lanes {};
     static Directs de (const Etat& e) noexcept;
 };
+
+/** Ce que le fil audio lit : un etat fige, avec ses sons. Fabrique par le fil message, jamais modifie ensuite. */
+struct Plan
+{
+    Etat e;
+    std::array<SonPtr, Etat::maxLanes> sons;
+    std::array<int, Etat::maxLanes> place {};      // voie qui joue la lane i (stable quand on change l'ordre)
+    std::array<double, Etat::maxLanes> total {};   // Fit : chemin de lecture sur toute la course, pour 1 s de fenetre
+    std::array<juce::uint64, Etat::maxLanes + 1> structure {}; // change quand le son peut sauter (type, effets, sample...). Dernier : master
+    std::array<bool, Etat::maxLanes> audible {};
+    bool avecHote = false;
+    Directs hote;      // ce que l'hote affichait quand le plan est ne : tant qu'il n'a pas bouge, l'etat a raison
+    Directs accorder (const Directs& d) const noexcept;
+};
+using PlanPtr = std::shared_ptr<const Plan>;
+/** precedent : pour garder a chaque lane la voie qu'elle avait. */
+PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent = nullptr, const Directs* hote = nullptr);
 
 struct Instant
 {
@@ -61,13 +64,15 @@ public:
     /** La chaine vient de changer : un module qui demarre se tait le temps de sa latence, on masque ce trou en fondu. */
     void changer (int nouveauRetard) noexcept;
     void traiter (juce::AudioBuffer<float>& b, int n) noexcept;
+    /** Plus de son qui entre (lane supprimee ou muette) : la sortie retombe a zero en douceur. Faux : deja au silence. */
+    bool chuter (juce::AudioBuffer<float>& b, int n) noexcept;
     int maximum() const noexcept { return retardMax; }
 
 private:
     juce::AudioBuffer<float> anneau;
     int ecrit = 0, retardMax = 0, retard = 0, trou = 0;
     float dernier[2] {}, ecart[2] {}, coef = 0, gain = 1, pas = 0.01f;
-    bool raccord = false;
+    bool raccord = false, tombe = false;
 };
 
 class Voie
@@ -81,6 +86,8 @@ public:
     void rendre (const Plan& p, int i, const Directs& d, const Instant& t, juce::AudioBuffer<float>& b, Releve* releve = nullptr) noexcept;
     /** Muette, et son fondu est fini. */
     bool dort (const Plan& p, int i) const noexcept { return ! p.audible[(size_t) i] && gSolo <= 0.0f; }
+    bool chuter (juce::AudioBuffer<float>& b, int n) noexcept { return aligne.chuter (b, n); }
+    void taire() noexcept { aligne.lancer (0); }
     int latence() const noexcept { return aligne.maximum(); }
     const Valeurs& valeurs() const noexcept { return v; }
 

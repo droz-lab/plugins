@@ -61,7 +61,7 @@ static void varierLien (Lien& l, float k, Alea& R)
     }
 }
 
-/** Courbes maitresses verrouillees, ou qui pilotent une lane ou un reglage verrouille (il changerait quand meme). */
+/** Courbes maitresses verrouillees, ou qui pilotent une lane un reglage verrouille ou l'entree du master (ils changeraient quand meme). */
 static std::array<bool, Etat::maxMaitresses> tenues (const Etat& e)
 {
     std::array<bool, Etat::maxMaitresses> o {};
@@ -70,7 +70,7 @@ static std::array<bool, Etat::maxMaitresses> tenues (const Etat& e)
     e.chaque ([&o] (const Lane& l)
     {
         for (int i = 0; i < nbIds; ++i)
-            if (const auto& k = l.liens[(size_t) i]; k.actif() && k.m < Etat::maxMaitresses && (l.verrou || l.verrous[(size_t) i]))
+            if (const auto& k = l.liens[(size_t) i]; k.actif() && k.m < Etat::maxMaitresses && (l.verrou || l.verrous[(size_t) i] || i == m_in))
                 o[(size_t) k.m] = true;
     });
     return o;
@@ -201,7 +201,7 @@ Etat varierAutomations (const Etat& e, float a, juce::uint32 graine, int uid)
         for (int i = 0; i < nbIds; ++i)
         {
             const auto z = (size_t) i;
-            if (l.verrous[z])
+            if (l.verrous[z] || i == m_in) // l'entree du master est toujours gardee
                 continue;
             if (! l.tirees[z].empty() && l.tirees[z] == l.courbes[z]) // nee du tirage d'avant, pas retouchee : remplacee
                 l.courbes[z].clear();
@@ -209,7 +209,7 @@ Etat varierAutomations (const Etat& e, float a, juce::uint32 graine, int uid)
             if (l.liens[z].actif())
                 varierLien (l.liens[z], a, R);
             else if (! l.courbes[z].empty())
-                l.courbes[z] = varierCourbe (l.courbes[z], a, R, i == vol || i == m_in || i == out);
+                l.courbes[z] = varierCourbe (l.courbes[z], a, R, i == vol || i == out);
         }
         auto pose = [&l] (int i, Courbe c)
         {

@@ -436,6 +436,90 @@ void moteur()
     }
 }
 
+// ---------------------------------------------------------------- raccords : boucle de sample, lane supprimee pendant le son
+float plusGrandPas (const juce::AudioBuffer<float>& b, int de, int a)
+{
+    float m = 0;
+    for (int i = juce::jmax (1, de); i < juce::jmin (a, b.getNumSamples()); ++i)
+        m = juce::jmax (m, std::abs (b.getSample (0, i) - b.getSample (0, i - 1)));
+    return m;
+}
+void raccords()
+{
+    Son s;
+    s.sr = 48000;
+    const int N = 12000;
+    s.audio.setSize (2, N);
+    s.mono.resize ((size_t) N);
+    for (int i = 0; i < N; ++i) // un sinus coupe a sa crete : le pire bouclage
+    {
+        const float y = .5f * (float) std::sin (juce::MathConstants<double>::twoPi * 100.0 * (i + 120) / 48000.0 * (1.0 + 0.5 / 25.0));
+        s.audio.setSample (0, i, y);
+        s.audio.setSample (1, i, y);
+        s.mono[(size_t) i] = y;
+    }
+    for (int cas = 0; cas < 4; ++cas)
+    {
+        LecteurSample q;
+        q.prepare (48000);
+        q.reset();
+        juce::AudioBuffer<float> o (2, 48000 * 2);
+        o.clear();
+        for (int i = 0; i < o.getNumSamples(); i += 64)
+            q.rendre (s, 1.0, 0.0f, (cas & 1) != 0, true, (cas & 2) != 0, 1.0e9, o.getWritePointer (0) + i, o.getWritePointer (1) + i, 64);
+        const float pas = plusGrandPas (o, 2000, o.getNumSamples());
+        verifie (pas < .015f && o.getMagnitude (90000, 5000) > .3f, "boucle sans clic, " + juce::String ((cas & 2) != 0 ? "Tape" : "etire") + ((cas & 1) != 0 ? ", envers" : "") + " : pas " + juce::String (pas, 4));
+    }
+    Banque banque;
+    for (const bool supprimer : { true, false })
+    {
+        Etat e = presetDepart();
+        e.centre = .3f;
+        e.lanes.resize (1);
+        auto& l = e.lanes[0];
+        l = nouvelleLane (Type::synth, 1);
+        l.v[wt_lvl] = 1;
+        l.v[nz_lvl] = 0;
+        l.ch[chTable] = 0;
+        l.ch[chNote] = 36;
+        auto deux = l;
+        deux.uid = 2;
+        deux.v[vol] = 0;
+        e.lanes.push_back (deux);
+        auto moteur = std::make_unique<Moteur>();
+        auto plan = fairePlan (e, banque);
+        moteur->prepare (48000, plan);
+        moteur->note();
+        juce::AudioBuffer<float> o (2, 48000);
+        o.clear();
+        auto jouer1 = [&] (int de, int a) { for (int i = de; i < a; i += 64) moteur->rendre (Directs::de (e), 120, o.getWritePointer (0) + i, o.getWritePointer (1) + i, 64); };
+        jouer1 (0, 24000);
+        if (supprimer)
+            e.lanes.erase (e.lanes.begin());
+        else
+            e.lanes[0].on = false;
+        plan = fairePlan (e, banque, plan.get());
+        moteur->publier (plan);
+        jouer1 (24000, 47936);
+        const float avant = plusGrandPas (o, 12000, 24000), pendant = plusGrandPas (o, 24000, 26000), niveau = o.getMagnitude (12000, 12000);
+        verifie (niveau > .01f && pendant < juce::jmax (avant * 3, niveau * .08f) && o.getMagnitude (40000, 7000) < niveau * .01f, juce::String (supprimer ? "lane supprimee" : "lane coupee") + " pendant le son : pas de clic (" + juce::String (pendant, 4) + " contre " + juce::String (avant, 4) + ")");
+    }
+    // l'entree du master ne bouge pas avec les automations
+    Etat e = preset (0);
+    e.master.courbes[m_in] = { { -1, .2f, 0 }, { 1, .8f, 0 } };
+    const auto n = varierAutomations (e, 1.0f, 5, -1);
+    verifie (n.master.courbes[m_in] == e.master.courbes[m_in], "random des automations : l'entree du master est gardee");
+    // un plan neuf prime sur ce que l'hote affichait
+    Etat f = preset (0);
+    const auto hote = Directs::de (f);
+    std::swap (f.lanes[0], f.lanes[1]);
+    f.lanes[0].v[vol] = .11f;
+    const auto p = fairePlan (f, banque, nullptr, &hote);
+    auto d = hote;
+    d.lanes[1].volume = .77f;
+    verifie (juce::exactlyEqual (p->accorder (d).lanes[0].volume, .11f) && juce::exactlyEqual (p->accorder (d).lanes[1].volume, .77f), "plan neuf : les valeurs suivent leur lane, l'hote garde la main");
+}
+
 // ---------------------------------------------------------------- plugin
 struct Tete : juce::AudioPlayHead
 {
@@ -510,6 +594,16 @@ void plugin()
         verifie (std::abs (q.etat().lanes[0].v[vol] - .25f) < 1e-5f && texte (q.etat()).length() > 500, "projet : le geste de l'hote est garde");
         q.setStateInformation ("rien", 4);
         verifie (std::abs (q.etat().lanes[0].v[vol] - .25f) < 1e-5f, "etat corrompu ignore");
+    }
+    { // l'hote automatise pendant qu'on touche autre chose : sa valeur reste
+        p.getParameters()[1]->setValueNotifyingHost (.8f);
+        p.changer ([] (Etat& e) { e.lanes[0].v[pan] = .4f; });
+        verifie (std::abs (p.getParameters()[1]->getValue() - .8f) < 1e-6f && std::abs (p.etat().centre - .8f) < 1e-6f, "l'interface n'ecrase pas l'automation de l'hote");
+        p.changer ([] (Etat& e) { e = preset (0); });
+        const bool net = p.etat().preset == nomsPresets()[0];
+        p.changer ([] (Etat& e) { e.lanes[0].v[pan] = .3f; });
+        verifie (p.etat().preset == nomsPresets()[0] + " *", "preset retouche : marque, on peut le rechoisir");
+        juce::ignoreUnused (net);
     }
     { // sample charge : garde dans le projet
         juce::AudioBuffer<float> s (2, 20000);
@@ -598,7 +692,7 @@ void geste (juce::Component& c, juce::Point<float> a, juce::Point<float> b, int 
     c.mouseUp (souris (c, b, a, 1, m, a != b));
 }
 
-void interface()
+void gestes()
 {
     auto p = std::make_unique<PluginProcessor>();
     p->setPlayConfigDetails (0, 2, 48000, 480);
@@ -683,6 +777,37 @@ void interface()
     for (int i = 0; i < nbIds; ++i)
         reste += p->etat().lanes[0].automatise (i) ? 1 : 0;
     verifie (reste >= 3, "interface : la reinitialisation s'annule");
+
+    // l'etat est remplace pendant un geste, une selection, un menu : rien ne casse
+    p->changer ([] (Etat& z) { z = preset (0); auto& c = z.lanes[0].courbes[vol]; c.clear(); for (int i = 0; i < 40; ++i) c.push_back ({ -1 + (float) i / 20, i % 2 ? .3f : .6f, 0 }); });
+    e.actualiser();
+    for (const int touche : { 0, (int) juce::ModifierKeys::altModifier })
+    {
+        const auto o = (ici (30) + ici (31)) / 2.0f;
+        const juce::ModifierKeys m (juce::ModifierKeys::leftButtonModifier | touche);
+        dessin().mouseDown (souris (dessin(), o, o, 1, m, false));
+        dessin().mouseDrag (souris (dessin(), o + juce::Point<float> (0, 9), o, 1, m, true));
+        p->annuler();
+        dessin().mouseDrag (souris (dessin(), o + juce::Point<float> (0, 19), o, 1, m, true));
+        dessin().mouseUp (souris (dessin(), o, o, 1, m, true));
+        p->retablir();
+        e.actualiser();
+    }
+    e.keyPressed (juce::KeyPress ('a', juce::ModifierKeys::ctrlModifier, 0));
+    p->annuler();
+    e.actualiser();
+    geste (dessin(), ici (0), ici (0) + juce::Point<float> (0, 9));
+    verifie (pts().size() < 40, "interface : etat remplace pendant un geste ou une selection");
+    const auto formes = x.menuFormes (uid), lier = x.menuLier (uid, vol), lane = x.menuLane (uid);
+    p->changer ([] (Etat& z) { for (auto& l : z.lanes) l.uid += 50; });
+    for (const auto* q : { &formes, &lier, &lane })
+        for (juce::PopupMenu::MenuItemIterator it (*q); it.next();)
+            if (it.getItem().action != nullptr && it.getItem().text != "Renommer")
+                it.getItem().action();
+    p->annuler();
+    p->vue.rang = uid;
+    e.actualiser();
+    verifie (p->etat().lane (uid) != nullptr, "interface : menu d'une lane disparue");
 
     // tous les ecrans de tous les presets se construisent et se dessinent, a la plus petite et a la plus grande taille
     bool dansLaBarre = true;
@@ -792,10 +917,12 @@ int main (int argc, char** argv)
         modele();
     if (q == "moteur" || q == "tout")
         moteur();
+    if (q == "raccords" || q == "tout")
+        raccords();
     if (q == "plugin" || q == "tout")
         plugin();
     if (q == "interface" || q == "tout")
-        interface();
+        gestes();
     std::printf (rates == 0 ? "tout passe\n" : "%d echec(s)\n", rates);
     return rates == 0 ? 0 : 1;
 }

@@ -88,6 +88,14 @@ struct Contexte
     void fini() { p.valider(); suite(); }
     void choisir (int rang);
     void oublierPoints() { points.clear(); rangPoints = -100; }
+    /** L'etat entier a ete remplace (projet, annuler) : les points choisis ne designent plus rien. Vrai si c'est le cas. */
+    bool perime()
+    {
+        if (std::exchange (vus, p.remplacements()) == p.remplacements())
+            return false;
+        oublierPoints();
+        return true;
+    }
     /** Montre un reglage dans sa lane ; creer : lui dessine une courbe plate et allume son effet. */
     void montrer (int uid, int id, bool creer);
     void retirer (int uid, int id);
@@ -104,6 +112,7 @@ struct Contexte
     void ouvrir (juce::PopupMenu menu, juce::Component* sous = nullptr);
 
 private:
+    int vus = 0;
     void poser (int rang, Courbe q);
 };
 

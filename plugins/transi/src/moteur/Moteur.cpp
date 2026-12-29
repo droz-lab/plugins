@@ -44,9 +44,12 @@ static double vitesseEn (const Etat& e, const Lane& l, float p) noexcept
     return x;
 }
 
-PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent)
+PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent, const Directs* hote)
 {
     auto p = std::make_shared<Plan>();
+    p->avecHote = hote != nullptr;
+    if (hote != nullptr)
+        p->hote = *hote;
     p->e = e;
     (void) WavetableBank::get(); // tables construites ici, jamais sur le fil audio
     for (auto type : { Type::synth, Type::sample, Type::grain, Type::master })
@@ -106,6 +109,27 @@ Directs Directs::de (const Etat& e) noexcept
     return d;
 }
 
+/** Une valeur de l'hote ne compte que si elle a bouge depuis le plan : sinon un changement d'ordre des lanes ferait jouer
+    un instant la valeur d'une autre place. */
+Directs Plan::accorder (const Directs& d) const noexcept
+{
+    if (! avecHote)
+        return d;
+    auto r = Directs::de (e);
+    auto suit = [] (auto& ici, auto maintenant, auto avant) { if (! juce::exactlyEqual (maintenant, avant)) ici = maintenant; };
+    suit (r.mesures, d.mesures, hote.mesures);
+    suit (r.centre, d.centre, hote.centre);
+    suit (r.entree, d.entree, hote.entree);
+    for (size_t i = 0; i < e.lanes.size() && i < r.lanes.size(); ++i)
+    {
+        suit (r.lanes[i].volume, d.lanes[i].volume, hote.lanes[i].volume);
+        suit (r.lanes[i].hauteur, d.lanes[i].hauteur, hote.lanes[i].hauteur);
+        suit (r.lanes[i].coupe, d.lanes[i].coupe, hote.lanes[i].coupe);
+        suit (r.lanes[i].passe, d.lanes[i].passe, hote.lanes[i].passe);
+    }
+    return r;
+}
+
 // ---------------------------------------------------------------- horloge
 Instant Horloge::zero (const Directs& d, double bpm, int n) const noexcept
 {
@@ -152,7 +176,19 @@ void Aligneur::lancer (int nouveauRetard) noexcept
     retard = nouveauRetard;
     gain = 1.0f;
     dernier[0] = dernier[1] = ecart[0] = ecart[1] = 0;
-    raccord = false;
+    raccord = tombe = false;
+}
+
+bool Aligneur::chuter (juce::AudioBuffer<float>& b, int n) noexcept
+{
+    if (std::exchange (tombe, true) == false)
+        anneau.clear(); // si la lane revient, elle ne ressort pas ce qui y attendait
+    if (std::abs (dernier[0]) + std::abs (dernier[1]) < 1.0e-6f)
+        return false;
+    for (int c = 0; c < 2; ++c)
+        for (int k = 0; k < n; ++k)
+            b.setSample (c, k, dernier[c] *= coef);
+    return true;
 }
 
 void Aligneur::changer (int nouveauRetard) noexcept
@@ -170,7 +206,7 @@ void Aligneur::traiter (juce::AudioBuffer<float>& b, int n) noexcept
     if (raccord)
         for (int c = 0; c < 2; ++c)
             ecart[c] = dernier[c];
-    raccord = false;
+    raccord = tombe = false;
     for (int k = 0; k < n; ++k)
     {
         zl[ecrit] = std::isfinite (l[k]) ? l[k] : 0.0f;
@@ -378,8 +414,7 @@ void Voie::rendre (const Plan& p, int i, const Directs& d, const Instant& t, juc
                     vit = 1.0;
                 const double reste = (fin - avant) * t.duree * sr - saut;
                 lecteur.rendre (*son, vit, v[pitch], l.smp.envers, l.smp.boucle && l.smp.fit == 0, l.smp.tape, reste, L + saut, R + saut, n - saut);
-                const double N = son->longueur(), x = lecteur.position() / N;
-                const float q = (float) juce::jlimit (0.0, 1.0, l.smp.boucle && l.smp.fit == 0 ? x - std::floor (x) : x);
+                const float q = (float) lecteur.part (*son, l.smp.boucle && l.smp.fit == 0);
                 posLue = l.smp.envers ? 1.0f - q : q;
             }
         }
@@ -597,8 +632,11 @@ void Moteur::publier (PlanPtr p)
     }
 }
 
-void Moteur::demarrer (const Directs& d, double bpm) noexcept
+void Moteur::demarrer (const Directs& direct, double bpm) noexcept
 {
+    const auto d = actuel->accorder (direct);
+    for (auto& v : voies)
+        v.taire();
     horloge.lancer();
     const auto t = horloge.zero (d, bpm, K);
     for (size_t i = 0; i < actuel->e.lanes.size(); ++i)
@@ -610,18 +648,25 @@ void Moteur::demarrer (const Directs& d, double bpm) noexcept
     apres = 0;
 }
 
-void Moteur::morceau (const Directs& d, double bpm, juce::AudioBuffer<float>& b) noexcept
+void Moteur::morceau (const Directs& direct, double bpm, juce::AudioBuffer<float>& b) noexcept
 {
+    const auto d = actuel->accorder (direct);
+    std::array<bool, Etat::maxLanes> sonne {};
     const auto t = horloge.avancer (d, bpm, K);
     b.clear();
     for (size_t i = 0; i < actuel->e.lanes.size(); ++i)
     {
         if (voies[(size_t) actuel->place[i]].dort (*actuel, (int) i)) // une lane muette ne coute rien
             continue;
+        sonne[(size_t) actuel->place[i]] = true;
         voies[(size_t) actuel->place[i]].rendre (*actuel, (int) i, d, t, tampon);
         for (int c = 0; c < 2; ++c)
             b.addFrom (c, 0, tampon, c, 0, K);
     }
+    for (size_t k = 0; k < voies.size(); ++k) // lane supprimee ou coupee a l'instant : elle retombe sans claquer
+        if (! sonne[k] && voies[k].chuter (tampon, K))
+            for (int c = 0; c < 2; ++c)
+                b.addFrom (c, 0, tampon, c, 0, K);
     maitre.rendre (*actuel, d, t, b);
     vue.store (t.fenetre ? juce::jmin (1.0, t.u) : -1.0, std::memory_order_relaxed);
     if (! t.fenetre)

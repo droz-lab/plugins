@@ -31,14 +31,26 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
 - WAV glisse : ecrit dans Musique / Droz Transi, sous un nom neuf a chaque fois, car l'hote garde le lien vers le fichier.
 - Sons d'usine : enregistrements de yoy, qui confirme qu'ils sont a lui, et quelques sons fabriques. Voir `sons-usine/LISEZMOI.md`.
 
+## Relecture par un second agent (29/12/2026)
+
+Quatorze constats, tous corriges, les principaux avec un test (`raccords`, `interface`, `plugin`) :
+- Un geste s'arrete si l'etat est remplace sous lui (annuler, projet recharge) : `Contexte::perime()`.
+- L'interface ne pousse a l'hote que ce qu'elle vient de changer, dans un geste ouvert puis ferme (`lacher`).
+- Boucle de sample : les 10 ms de fin fondent dans le debut du tour suivant, donc un tour dure 10 ms de moins que le sample.
+- Lane supprimee ou coupee pendant le son : elle retombe en douceur (`Aligneur::chuter`).
+- Un plan retient ce que l'hote affichait a sa naissance (`Plan::accorder`) : deplacer une lane ne fait jamais jouer la
+  valeur d'une autre place.
+- Un preset retouche s'affiche "Nom *" et peut etre rechoisi.
+Laisse : un projet avec de longs samples charges est lourd (environ 20 Mo la minute dans le pire cas).
+
 ## Mesures
 
-- Calcul : 9 a 17 % d'un coeur selon le preset, une lane coupee 0.
+- Calcul : 9 a 22 % d'un coeur selon le preset (machine de test chargee), une lane coupee 0.
 - Forme (niveau, brillance, largeur dans le temps) comparee aux references de yoy : proche. Rien ne remplace l'ecoute.
 
 ## Essayer
 
-- `DrozTransi_tests_transi modele`, `moteur`, `plugin`, `interface` : a lancer ensemble, moins d'une minute.
+- `DrozTransi_tests_transi modele`, `moteur`, `raccords`, `plugin`, `interface` : a lancer ensemble, moins d'une minute.
 - `DrozTransi_tests_transi captures <dossier> 2` : neuf ecrans en PNG.
 - `DrozTransi_tests_transi rendus <dossier>` : un WAV par preset, avec le temps de calcul.
 

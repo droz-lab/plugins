@@ -78,16 +78,36 @@ static float duModele (const Etat& e, int lane, int id)
     return lane < (int) e.lanes.size() ? e.lanes[(size_t) lane].v[(size_t) id] : -1.0f;
 }
 
+/** Donne a l'hote ce que le modele vient de changer, et rien d'autre. Le geste reste ouvert jusqu'a valider(). */
 void PluginProcessor::pousserParametres (const Etat& e)
 {
     for (auto& d : doubles)
-        if (const float y = duModele (e, d->lane, d->id); y >= 0.0f)
+        if (const float y = duModele (e, d->lane, d->id); y >= 0.0f && std::abs (d->connu.load() - y) > 1.0e-6f)
         {
+            if (! std::exchange (d->tenu, true))
+                d->p->beginChangeGesture();
             d->connu = y;
-            if (std::abs (d->p->getValue() - y) > 1.0e-6f)
-                d->p->setValueNotifyingHost (y);
+            d->p->setValueNotifyingHost (y);
             d->connu = d->p->getValue();
         }
+}
+
+void PluginProcessor::lacher()
+{
+    for (auto& d : doubles)
+        if (std::exchange (d->tenu, false))
+            d->p->endChangeGesture();
+}
+
+Directs PluginProcessor::directs() const noexcept
+{
+    Directs d;
+    d.mesures = pMesures->get();
+    d.centre = pCentre->get();
+    d.entree = pEntree->get();
+    for (size_t i = 0; i < pLanes.size(); ++i)
+        d.lanes[i] = { pLanes[i].volume->get(), pLanes[i].hauteur->get(), pLanes[i].coupe->get(), pLanes[i].passe->get() };
+    return d;
 }
 
 void PluginProcessor::lireParametres (Etat& e) const
@@ -109,31 +129,49 @@ void PluginProcessor::lireParametres (Etat& e) const
     }
 }
 
-/** L'hote (automation, surface de controle) a bouge un parametre : le modele suit, sans entrer dans l'historique. */
-void PluginProcessor::recevoirParametres()
+/** Ce que l'hote a bouge depuis la derniere fois entre dans le modele. */
+bool PluginProcessor::absorber()
 {
     bool bouge = false;
     for (auto& d : doubles)
         if (const float y = d->p->getValue(); std::abs (y - d->connu.load()) > 1.0e-6f)
         {
             d->connu = y;
+            if (duModele (courant, d->lane, d->id) < 0.0f)
+                continue; // place vide
             bouge = true;
+            if (d->lane != -2)
+                champ (courant, d->lane, d->id) = y;
+            else if (d->id == 0)
+                courant.mesures = 1 + juce::roundToInt (y * (float) (Etat::maxMesures - 1));
+            else
+                courant.centre = y;
         }
-    if (! bouge)
+    return bouge;
+}
+
+/** L'hote (automation, surface de controle) a bouge un parametre : le modele suit, sans entrer dans l'historique. */
+void PluginProcessor::recevoirParametres()
+{
+    if (! absorber())
         return;
-    lireParametres (courant);
     ++versionModele;
     publier();
 }
 
 void PluginProcessor::publier()
 {
+    {
+        // Le plan d'abord : il sait ce que l'hote affiche encore, le son ne joue jamais une valeur pour une autre lane
+        const auto hote = directs();
+        const juce::ScopedLock sl (verrou);
+        dernier = courant;
+        plan = fairePlan (courant, banque, plan.get(), &hote);
+        if (frequence.load() > 0)
+            moteur.publier (plan);
+    }
     pousserParametres (courant);
     const juce::ScopedLock sl (verrou);
-    dernier = courant;
-    plan = fairePlan (courant, banque, plan.get());
-    if (frequence.load() > 0)
-        moteur.publier (plan);
     double q = 1.0;
     courant.chaque ([&q] (const Lane& l)
     {
@@ -159,6 +197,7 @@ void PluginProcessor::rendreFond()
 
 void PluginProcessor::valider()
 {
+    lacher();
     if (place >= 0 && versArbre (histoire[(size_t) place]).isEquivalentTo (versArbre (courant)))
         return; // rien n'a change
     histoire.resize ((size_t) (place + 1));
@@ -179,7 +218,9 @@ void PluginProcessor::aller (int d)
         if (const auto* a = avant.lane (l.uid))
             l.ouverte = a->ouverte;
     ++versionModele;
+    ++nbRemplacements;
     publier();
+    lacher();
 }
 
 void PluginProcessor::timerCallback()
@@ -195,6 +236,7 @@ void PluginProcessor::timerCallback()
         histoire.clear();
         place = -1;
         ++versionModele;
+        ++nbRemplacements;
         publier();
         valider();
     }
@@ -261,13 +303,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         moteur.couper(); // Stop de l'hote : la transition s'arrete, en fondu
     lecturePrecedente = enLecture;
 
-    Directs d;
-    d.mesures = pMesures->get();
-    d.centre = pCentre->get();
-    d.entree = pEntree->get();
-    for (size_t i = 0; i < pLanes.size(); ++i)
-        d.lanes[i] = { pLanes[i].volume->get(), pLanes[i].hauteur->get(), pLanes[i].coupe->get(), pLanes[i].passe->get() };
-
+    const auto d = directs();
     auto rendre = [&] (int de, int a)
     {
         while (de < a)
@@ -292,6 +328,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     int fait = 0;
     for (const auto m : midi)
     {
+        if (m.numBytes > 3)
+            continue; // un SysEx : le copier allouerait
         const auto msg = m.getMessage();
         const bool on = msg.isNoteOn(), coupe = msg.isAllSoundOff();
         if (! on && ! coupe)
@@ -366,7 +404,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         dernier = e;
         for (auto& d : doubles)
             d->connu = d->p->getValue();
-        plan = fairePlan (e, banque, plan.get());
+        const auto hote = directs();
+        plan = fairePlan (e, banque, plan.get(), &hote);
         if (frequence.load() > 0)
             moteur.publier (plan);
     }
