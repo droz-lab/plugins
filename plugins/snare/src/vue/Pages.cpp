@@ -369,7 +369,10 @@ PageBibliotheque::PageBibliotheque (Contexte& c) : ctx (c)
     ajouter.setTooltip (fr ("Ajoute un dossier de samples à la Bibliothèque (ses sous-dossiers compris)."));
     ajouter.onClick = [this] {
         choix = std::make_unique<juce::FileChooser> (fr ("Dossier de samples"), juce::File::getSpecialLocation (juce::File::userHomeDirectory));
-        choix->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& fc) {
+        choix->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this, sur = juce::Component::SafePointer<juce::Component> (this)] (const juce::FileChooser& fc) {
+            // fenetre fermee pendant que le menu etait ouvert (docs/PIEGES.md) : plus rien a toucher
+            if (sur == nullptr)
+                return;
             const auto d = fc.getResult();
             if (d.isDirectory())
             {

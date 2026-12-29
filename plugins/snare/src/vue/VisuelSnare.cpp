@@ -79,7 +79,7 @@ VisuelSnare::Etendue VisuelSnare::etendueLayer (int k) const
     if (u.ech == nullptr)
         return e;
     const auto pre = prefixe (k);
-    const double rate = std::pow (2.0, ctx.m.param (pre + "pitch") / 12.0);
+    const double rate = std::pow (2.0, (ctx.m.param (pre + "pitch") + ctx.m.param ("pitch_master")) / 12.0);
     e.debut = ctx.m.param ("prt_on") > 0.5f ? ctx.m.param (pre + "decal") : 0.0f; // hors Parts : cale a gauche
     float longueur = u.duree;
     if (longueur <= 0.0f)
@@ -1180,7 +1180,10 @@ void VisuelSnare::mouseDown (const juce::MouseEvent& ev)
                     menu.addItem (2, fr ("Linéaire (sons identiques en phase)"), true, ! autoC && c < 1.0f);
                     menu.addItem (3, fr ("Mi-chemin"), true, ! autoC && std::abs (c - 50.0f) < 1.0f);
                     menu.addItem (4, fr ("Puissance constante (sons sans rapport)"), true, ! autoC && c > 99.0f);
-                    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [this, n] (int r) {
+                    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [this, sur = juce::Component::SafePointer<juce::Component> (this), n] (int r) {
+                        // fenetre fermee pendant que le menu etait ouvert (docs/PIEGES.md) : plus rien a toucher
+                        if (sur == nullptr)
+                            return;
                         if (r <= 0)
                             return;
                         ctx.m.toucher();
@@ -1253,6 +1256,7 @@ void VisuelSnare::mouseDown (const juce::MouseEvent& ev)
             base = env();
             selectionGeste = selection | (1u << i);
             ecrases = 0;
+            verrouGeste = ctx.m.etat().l[idxSynth].verrou;
             break;
         case Geste::courbe: valeurDepart = env().p[i].courbe; break;
         case Geste::nav:
@@ -1518,7 +1522,11 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
             }
             modifierEnv ([&ne] (Enveloppe& e) { e = ne; });
             if (ecr != ecrases && ctx.layer == idxSynth && mode == pitch)
-                ctx.m.modifier ([] (EtatUi& x) { x.l[idxSynth].verrou = -1; }); // le verrou de phase ne vise plus le bon point
+            {
+                // points ecrases : le verrou de phase ne vise plus le bon point ; revenus : il revient
+                const int v = ecr == 0 ? verrouGeste : -1;
+                ctx.m.modifier ([v] (EtatUi& x) { x.l[idxSynth].verrou = v; });
+            }
             ecrases = ecr;
             selection = nsel;
             choisi = nchoisi;

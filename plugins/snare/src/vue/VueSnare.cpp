@@ -122,7 +122,10 @@ VueSnare::VueSnare (ModeleSnare& modele)
         const auto noms = visuel.nomsFormes();
         for (int i = 0; i < noms.size(); ++i)
             p.addItem (i + 1, noms[i]);
-        p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&formes), [this] (int r) {
+        p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&formes), [this, sur = juce::Component::SafePointer<juce::Component> (this)] (int r) {
+            // fenetre fermee pendant que le menu etait ouvert (docs/PIEGES.md) : plus rien a toucher
+            if (sur == nullptr)
+                return;
             if (r > 0)
                 visuel.appliquerForme (r - 1);
         });
@@ -533,7 +536,10 @@ void VueSnare::deposer (const juce::String& quoi, int layer, Role role, bool par
         p.addItem (k + 1, nomLayer (k) + "  ·  " + nomRole (static_cast<Role> ((int) m.param (prefixe (k) + "role"))) + "  ·  "
                               + (u.ech != nullptr ? juce::String::fromUTF8 (u.ech->nom.c_str()) : juce::String()));
     }
-    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&visuel).withMousePosition(), [this, quoi, finir] (int r) {
+    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&visuel).withMousePosition(), [this, sur = juce::Component::SafePointer<juce::Component> (this), quoi, finir] (int r) {
+        // fenetre fermee pendant que le menu etait ouvert (docs/PIEGES.md) : plus rien a toucher
+        if (sur == nullptr)
+            return;
         if (r > 0 && chargerDans (quoi, r - 1))
             finir (r - 1);
     });
@@ -568,7 +574,10 @@ void VueSnare::menuPreset()
     p.addItem (4, fr ("Supprimer"), fichier);
     p.addSeparator();
     p.addItem (5, fr ("Ouvrir le dossier des presets"));
-    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menu), [this] (int r) {
+    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menu), [this, sur = juce::Component::SafePointer<juce::Component> (this)] (int r) {
+        // fenetre fermee pendant que le menu etait ouvert (docs/PIEGES.md) : plus rien a toucher
+        if (sur == nullptr)
+            return;
         switch (r)
         {
             case 1: m.sauverPreset (m.nomPreset()); break;
@@ -609,7 +618,10 @@ void VueSnare::sauverDans (const juce::String& nom)
     p.addSectionHeader (fr ("Ranger « ") + nom + fr (" » dans"));
     for (int i = 0; i < cats.size(); ++i)
         p.addItem (i + 1, cats[i], true, cats[i] == actuelle);
-    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presets), [this, nom] (int r) {
+    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presets), [this, sur = juce::Component::SafePointer<juce::Component> (this), nom] (int r) {
+        // fenetre fermee pendant que le menu etait ouvert (docs/PIEGES.md) : plus rien a toucher
+        if (sur == nullptr)
+            return;
         if (r <= 0)
             return;
         if (m.sauverPreset (nom, ModeleSnare::categoriesPresets()[r - 1]))

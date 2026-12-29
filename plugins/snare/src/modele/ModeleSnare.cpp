@@ -674,11 +674,15 @@ EchPtr ModeleSnare::rendreLayerSeul (int k) const
     if (k < 0 || k >= nbLayers)
         return nullptr;
     const auto p = lireParams();
-    const auto m = construire();
+    auto m = construire();
     if (k != idxSynth && m.l[k].ech == nullptr)
         return nullptr;
     const double sr = h.frequence() > 1000.0 ? h.frequence() : 48000.0;
-    const int n = static_cast<int> (Apercu::duree (p, m) * sr);
+    if (p.parts && (p.autoCourbe[0] || p.autoCourbe[1]))
+        Moteur::mesurerRho (p, m, sr); // memes fondus croises que dans le coup
+    // SYNTH : sa longueur n'est pas dans l'apercu ; 4 s au plus, la fin silencieuse est retiree ensuite
+    const double s = k == idxSynth ? std::max (Apercu::duree (p, m), 4.0) : Apercu::duree (p, m);
+    const int n = static_cast<int> (std::min (s, dureeMaxCoup) * sr);
     auto e = std::make_shared<Echantillon>();
     e->sr = sr;
     e->g.assign (static_cast<size_t> (n), 0.0f);
@@ -694,6 +698,18 @@ EchPtr ModeleSnare::rendreLayerSeul (int k) const
         return nullptr;
     e->g.resize (static_cast<size_t> (fin) + 1, 0.0f);
     e->d.resize (static_cast<size_t> (fin) + 1, 0.0f);
+    // joue apres le limiteur : un layer pousse au-dela de 0 dBFS est baisse en bloc plutot qu'ecrete
+    float crete = 0.0f;
+    for (size_t i = 0; i < e->g.size(); ++i)
+        crete = std::max ({ crete, std::abs (e->g[i]), std::abs (e->d[i]) });
+    if (! std::isfinite (crete))
+        return nullptr;
+    if (crete > 0.97f)
+        for (size_t i = 0; i < e->g.size(); ++i)
+        {
+            e->g[i] *= 0.97f / crete;
+            e->d[i] *= 0.97f / crete;
+        }
     e->nom = nomLayer (k).toStdString();
     return e;
 }

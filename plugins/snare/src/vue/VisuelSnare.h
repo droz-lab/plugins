@@ -130,7 +130,8 @@ private:
     int choisi = -1, survol = -1, survolSeg = -1;
     std::uint32_t selection = 0, selectionDepart = 0; // points choisis (enveloppe), un bit par point
     Enveloppe base;                                   // enveloppe au debut d'un deplacement de groupe
-    std::uint32_t selectionGeste = 0, ecrases = 0;    // pendant ce deplacement : points bouges et points ecrases (indices de base)
+    std::uint32_t selectionGeste = 0, ecrases = 0;
+    int verrouGeste = -1;                             // verrou de phase de SYNTH au debut du deplacement    // pendant ce deplacement : points bouges et points ecrases (indices de base)
     juce::Rectangle<float> cadre;                     // selection au rectangle
     float hautFondu = 0.0f, finDepart = 0.0f;         // coins bas des fondus : le haut reste en place
     float fondusDepart[2] {};                         // bord droit : fondus d'entree et de sortie au debut du geste

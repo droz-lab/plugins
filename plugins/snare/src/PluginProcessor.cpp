@@ -276,7 +276,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             if (ecouteSeulPos >= a->taille())
             {
-                ecouteSeul.store (nullptr);
+                // seulement si l'interface n'a pas pose une nouvelle ecoute entre-temps
+                auto* attendu = a;
+                ecouteSeul.compare_exchange_strong (attendu, nullptr);
                 break;
             }
             const auto j = static_cast<size_t> (ecouteSeulPos++);
@@ -289,7 +291,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             else
                 L[i] = std::clamp (L[i] + 0.5f * (g + d), -1.0f, 1.0f);
         }
-        if (ecouteSeul.load() != nullptr)
+        if (ecouteSeul.load() == a)
             posSeul = static_cast<double> (ecouteSeulPos) / a->sr;
     }
     genVue.store (moteur.generationMin());
