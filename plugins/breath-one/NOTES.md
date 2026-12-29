@@ -4,6 +4,17 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
 
 ## Etat
 
+- v0.2.0 (29/12/2026), demandes de yoy :
+  - Plus de relation d'office : nouvelle instance en Self seul, seuil fixe. Un projet d'avant la 0.2.0 garde ses relations
+    implicites (`withExplicitRelations`, propriete `explicit` de l'etat du hub).
+  - Duplication : memes affectations, et la copie a son propre emplacement d'automation (avant, regler l'une reglait l'autre).
+  - Softmax (`RelationSettings::softLimit`), eteint par defaut. Le debordement de la Resolution garde la proportion du max,
+    sinon il butait encore sur la courbe max faconnee.
+  - Masking devient "Work on masking" ; "View masking" (affichage seul, garde dans l'etat de l'instance).
+  - Case "Suivre la hierarchie" retiree, comportement garde.
+  - Annuler ou changer de snapshot ne touche plus aux affectations d'une piste arrivee apres cet etat (`applyState`).
+  - Relecture par un second agent : cinq defauts trouves et corriges, chacun du moteur a son test. Laisse : la case
+    View masking est aussi dans Matrice, qui n'a pas de spectre.
 - v0.1.0 (Droz, 29/12/2026) : premier passage dans la chaine Droz. Memes fonctions, memes parametres et meme son que
   Breath One V0.1 : `src/dsp` et `PluginProcessor` inchanges, rendu compare au bit pres sur la boucle, Self actif
   (seuil auto, 24 dB). Attention : aux reglages par defaut une piste seule ne creuse rien, `outil rendu` sort le son tel quel. Codes VST3 d'origine gardes
@@ -14,6 +25,9 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
 
 ## Decisions et lecons
 
+- Titre "BREATH ONE" dessine par yoy (lettres decoupees) : EXCEPTION a l'habillage commun, demandee par yoy le 29/12/2026.
+  Logo Droz, version et filet restent ceux de `drawHeader`. Ne pas le remettre au titre standard.
+- Rouge `enregistre` de la charte utilise pour les conflits (View masking), a la demande de yoy.
 - L'orange porte la reduction et les reglages. Une piste sans couleur donnee par le DAW prend donc une teinte
   `colours::track` autre que l'orange. Une piste orange dans le DAW reste orange sur le graphique.
 - Famille Alpha : orange au lieu du bleu d'origine. Les quatre autres gardent une teinte proche.
@@ -29,8 +43,5 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
 
 ## Laisse en l'etat
 
-- A DECIDER par yoy, defaut deja present dans l'original : apres duplication d'une piste qui en creuse une autre (Kick >
-  Basse), la Quantite et le Seuil de l'original et de la copie restent lies (meme `slot` dans `BreathHub::restoreIdentity`).
-  Piste : `slot = -1` sur la copie quand elle est la source. Change un comportement, donc pas touche a l'import.
 - Sans couleur du DAW, la 8e piste reprend la couleur de la 1re (7 teintes sans l'orange, 8 dans l'original).
 - `docs/CHANGELOG.md` et `docs/BACKLOG.md` : historique d'origine. Les idees non cochees du backlog sont ouvertes a tous.

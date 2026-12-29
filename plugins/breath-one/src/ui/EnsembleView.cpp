@@ -197,6 +197,16 @@ namespace breath::ui
             g.fillPath (fill);
             g.setColour (hub.displayColour (s).withAlpha (0.7f));
             g.strokePath (sp, juce::PathStrokeType (1.2f));
+            if (proc.viewMasking)
+            {
+                // Conflits avec toutes les autres pistes de la famille.
+                ClashCurve clash;
+                clash.clear();
+                for (int u : order)
+                    if (u != s)
+                        clash.add (own[(size_t) s], own[(size_t) u]);
+                drawClash (g, gr, clash, xOf, ySpec);
+            }
             auto rfill = rp;
             rfill.lineTo (gr.getRight(), gr.getY() + 2.0f);
             rfill.lineTo (gr.getX(), gr.getY() + 2.0f);
