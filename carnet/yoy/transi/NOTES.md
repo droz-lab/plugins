@@ -4,7 +4,7 @@ Responsable : yoy.
 
 ## Etat
 
-- 29/12/2026 : fiche et maquette. Pas de code de plugin.
+- 29/12/2026 : fiche, maquettes, puis le plugin (`plugins/transi/`, ses `NOTES.md` font foi). yoy confirme que les sons sont a lui.
 - Meme jour, maquette 2 apres essai de yoy ("pas mal du tout") : voir Retours.
 
 ## Decisions (yoy, 29/12/2026)
@@ -57,7 +57,7 @@ Un sample charge dans la maquette est a recharger a la prochaine ouverture.
 
 ## Sons d'usine recus de yoy (29/12/2026)
 
-Pas dans le depot tant que yoy n'a pas confirme leur origine (depot et installeur publics). Tous lisibles, 44,1 kHz, 32 bits.
+Confirmes par yoy, integres au plugin. Tous lisibles, 44,1 kHz, 32 bits.
 
 | Son | Duree | A savoir avant de l'integrer |
 |---|---|---|

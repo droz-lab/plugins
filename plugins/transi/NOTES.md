@@ -1,14 +1,48 @@
-# Droz Transi
+# Droz Transi : notes
 
-Responsable : yoy
-
-## But
-
-Fabrique des transitions : whoosh, riser et downfall, en lanes de synthé, de sample et de granulaire
+Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et retours : `carnet/yoy/transi/`.
 
 ## Etat
 
-- v0.1.0 : copie du modele (gain).
+- 0.1.0 (29/12/2026) : premiere version complete, conforme a la maquette 3, plus le clic droit sur une lane qui reinitialise
+  toutes ses automations. Mesuree et testee, pas encore jugee a l'oreille dans un DAW.
 
-## Decisions et lecons
+## Comment c'est fait
 
+- `src/modele/` : l'etat (lanes, courbes, liens), les tirages, les sons, les presets. Aucun son, aucun ecran.
+- `src/moteur/` : `Etat` devient un `Plan` immuable, publie au moteur. Une note lance un tour de plan, sans rien allouer.
+- `Atelier` calcule la transition entiere en arriere-plan, au tempo de l'hote : formes d'onde a l'ecran, bouton Jouer, WAV.
+  Il passe par le meme moteur que la note : Jouer donne le meme son (verifie par un test).
+- `src/vue/` : `Courbes` (le dessin), `Lanes` (la pile), `Detail` (le panneau du bas), `Commun` (menus, contexte).
+  Un composant ne garde jamais un pointeur vers l'etat : il garde le numero de sa lane et relit. Les menus capturent le
+  contexte, jamais un composant qui peut etre reconstruit entre-temps.
+- L'ecran se remet d'accord avec l'etat par deux signatures (pile, panneau). Tout nouveau choix affiche s'ajoute a la sienne
+  (`PluginEditor.cpp`), sinon il ne se rafraichit pas.
+
+## Decisions
+
+- 44 parametres pour l'hote : fenetre, ligne centrale, jauge, entree du master, et volume, pitch, coupe-haut, passage des 10
+  lanes. Le reste vit dans l'etat du plugin. Un reglage automatise dans le plugin suit sa courbe, pas l'hote.
+- Les valeurs sont ecrites en 0..1 dans le projet.
+- Changer la chaine d'effets pendant le son : les deux chaines se croisent, latences alignees (`Aligneur`), sinon clic.
+- Une lane coupee ne calcule rien.
+- Espace reste a l'hote (charte). Jouer se fait au bouton.
+- Largeur minimale 1110 : en dessous la barre du haut ne tient plus.
+- WAV glisse : ecrit dans Musique / Droz Transi, sous un nom neuf a chaque fois, car l'hote garde le lien vers le fichier.
+- Sons d'usine : enregistrements de yoy, qui confirme qu'ils sont a lui, et quelques sons fabriques. Voir `sons-usine/LISEZMOI.md`.
+
+## Mesures
+
+- Calcul : 9 a 17 % d'un coeur selon le preset, une lane coupee 0.
+- Forme (niveau, brillance, largeur dans le temps) comparee aux references de yoy : proche. Rien ne remplace l'ecoute.
+
+## Essayer
+
+- `DrozTransi_tests_transi modele`, `moteur`, `plugin`, `interface` : a lancer ensemble, moins d'une minute.
+- `DrozTransi_tests_transi captures <dossier> 2` : neuf ecrans en PNG.
+- `DrozTransi_tests_transi rendus <dossier>` : un WAV par preset, avec le temps de calcul.
+
+## Essaye et abandonne
+
+- Page d'apercu avec outil Courber : inutile dans le plugin, Alt suffit.
+- Largeur minimale 900 : les boutons Automations et Sources disparaissaient.

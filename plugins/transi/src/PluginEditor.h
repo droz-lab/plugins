@@ -1,5 +1,7 @@
 #pragma once
 
+#include <droz/ui.h>
+
 #include "PluginProcessor.h"
 #include "vue/Detail.h"
 #include "vue/Lanes.h"
