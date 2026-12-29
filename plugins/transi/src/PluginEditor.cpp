@@ -725,7 +725,7 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
             if (t == 'd')
                 ctx.dupliquerSuite (rang);
             else
-                ctx.couper (rang, r != nullptr && r->ouverte() && r->dessin.survolee() ? r->dessin.survol() : ctx.vue.debut);
+                ctx.couper (rang, r != nullptr && r->ouverte() && r->dessin.survolee() ? ctx.placeCoupe (rang, r->dessin.survol()) : ctx.vue.debut);
             return true;
         }
     if (cmd && t == 'a' && q != nullptr)

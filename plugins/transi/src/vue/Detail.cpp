@@ -137,6 +137,7 @@ void Ecran::mouseDown (const juce::MouseEvent& e)
     if (prise == Prise::rien)
         return;
     ctx.perime();
+    compte = ctx.compte();
     avant = *ctx.lane (uid);
     if (prise == Prise::tete && avant.liens[gr_pos].actif())
     {
@@ -147,13 +148,10 @@ void Ecran::mouseDown (const juce::MouseEvent& e)
 
 void Ecran::mouseDrag (const juce::MouseEvent& e)
 {
-    if (prise == Prise::rien || ctx.lane (uid) == nullptr || ctx.perime() || (! bouge && std::abs (e.getDistanceFromDragStartX()) < 2))
-    {
-        if (! bouge)
-            return;
+    if (ctx.lane (uid) == nullptr || ctx.compte() != compte) // annule ou projet recharge pendant le geste
         prise = Prise::rien;
+    if (prise == Prise::rien || (! bouge && std::abs (e.getDistanceFromDragStartX()) < 2))
         return;
-    }
     bouge = true;
     const float w = (float) juce::jmax (1, getWidth());
     const double q = juce::jlimit (0.0, 1.0, (double) e.position.x / w);
@@ -201,7 +199,7 @@ void Ecran::mouseDrag (const juce::MouseEvent& e)
 
 void Ecran::mouseUp (const juce::MouseEvent&)
 {
-    if (std::exchange (prise, Prise::rien) != Prise::rien && std::exchange (bouge, false))
+    if (std::exchange (prise, Prise::rien) != Prise::rien && std::exchange (bouge, false) && ctx.compte() == compte)
         ctx.fini();
 }
 
@@ -810,9 +808,10 @@ void Detail::construire()
         const bool ma = l->type == Type::master;
         const int o = ma ? juce::jmax (1, ctx.vue.onglet) : ctx.vue.onglet; // le master n'a pas de source
         const juce::StringArray noms { "Source", "Effets", "Mouvement" };
+        const juce::StringArray infos { fr ("D'où vient le son, et ses réglages de base"), fr ("La chaîne d'effets, dans l'ordre"), ma ? fr ("Deux LFO") : fr ("Deux LFO et le Passage") };
         for (int i = 0; i < 3; ++i)
             if (! ma || i > 0)
-                onglet (bouton (noms[i], {}, i == o, [this, i] { ctx.vue.onglet = i; ctx.vue.module = -1; ctx.suite(); }), largeurBouton (noms[i]));
+                onglet (bouton (noms[i], infos[i], i == o, [this, i] { ctx.vue.onglet = i; ctx.vue.module = -1; ctx.suite(); }), largeurBouton (noms[i]));
         const int f = o == 1 && (ctx.vue.module == fxDelai || ctx.vue.module == fxReverb) ? ctx.vue.module : -1;
         nouvelleCle += o * 10 + f;
         if (f >= 0)

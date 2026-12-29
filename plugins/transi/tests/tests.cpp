@@ -1278,6 +1278,41 @@ void audio()
         retournerBloc (t2);
         verifie (miroir && pres (t2.phase, t.phase, 1e-9) && pres (t2.depart, t.depart, 1e-9) && ! t2.envers, "envers : le meme bloc en miroir, et retour");
     }
+    { // boucle d'un fichier entier, d'un debut, d'une fin : jamais de clic, et une boucle parfaite reste intacte
+        const auto parfait = banque.charger (fichier ("parfait", .5, [] (double t) { return .5f * (float) std::cos (juce::MathConstants<double>::twoPi * 100 * t); }), err);
+        const auto coupe = banque.charger (fichier ("coupe", .5, [] (double t) { return .5f * (float) std::sin (juce::MathConstants<double>::twoPi * 100.5 * t); }), err);
+        bool ok = true;
+        juce::String pire;
+        for (const auto& id : { parfait, coupe })
+            for (const auto& [de, a] : { std::pair<double, double> (0, 1), { .3, 1 }, { 0, .7 } })
+                for (const double demi : { 0.0, 3.0, -3.0 })
+                    for (const bool envers : { false, true })
+                    {
+                        auto e = pose (id, -4);
+                        auto& s = e.lanes[0].smp;
+                        bouclerBloc (s, true);
+                        s.depart = de;
+                        s.fin = a;
+                        s.envers = envers;
+                        s.tours = 3.5 / (.5 * (a - de));
+                        e.lanes[0].v[pitch] = norme (pitch, (float) demi);
+                        const auto r = rendre (e, banque);
+                        const float normal = plusGrandSaut (r->son, 6000, 14000), pas = plusGrandSaut (r->son, 6000, 160000);
+                        float bas = 1, haut = 0;
+                        for (int i = 6000; i < 158000; i += 480)
+                        {
+                            bas = juce::jmin (bas, r->son.getMagnitude (0, i, 480));
+                            haut = juce::jmax (haut, r->son.getMagnitude (0, i, 480));
+                        }
+                        const bool entier = id == parfait && a - de >= 1;
+                        if (pas > normal * (entier ? 1.3f : 3.5f) || (entier && bas < haut * .85f))
+                        {
+                            ok = false;
+                            pire << " [" << (id == parfait ? "parfait " : "coupe ") << de << "-" << a << " " << demi << (envers ? " envers" : "") << " : " << juce::String (pas, 4) << "/" << juce::String (normal, 4) << ", " << juce::String (bas, 2) << "-" << juce::String (haut, 2) << "]";
+                        }
+                    }
+        verifie (ok, "boucle d'un fichier entier ou d'un bout : 36 cas sans clic" + pire);
+    }
     { // pendant le son : deplacer le bloc, couper, tempo qui glisse. Jamais de clic.
         for (int cas = 0; cas < 3; ++cas)
         {
@@ -1360,6 +1395,13 @@ void audio()
         verifie (n == 8, "delai et reverb : huit reglages automatisables");
     }
     { // les randoms
+        bool zero = true;
+        for (juce::uint32 i = 1; i < 100; ++i)
+        {
+            const auto z = varierAutomations (varier (nu (Type::audio), 1, i * 7919), 1, i * 31).lanes[0];
+            zero = zero && ! z.automatise (au_hz) && std::abs (vraie (au_hz, z.v[au_hz])) < .01f;
+        }
+        verifie (zero, "randoms : un decalage Hz a zero y reste");
         bool intact = true, res = true, interieur = true, seule = true;
         const float maxi30 = norme (f_res, 30) + 1e-5f;
         const auto tous = banque.tous();
@@ -1497,6 +1539,23 @@ void gestesAudio()
         e.contexte().couper (au, debut (au) + .05);
         verifie (p->etat().lanes.size() == (size_t) Etat::maxLanes, "dix lanes : couper n'en ajoute pas une onzieme");
         p->changer ([] (Etat& x) { x.lanes.resize (3); });
+        e.actualiser();
+    }
+    { // annuler en plein geste, puis laisser l'ecran se rafraichir : le geste est mort, retablir reste possible
+        const double avant = lane (au).smp.temps;
+        p->changer ([&] (Etat& z) { z.lane (au)->smp.fondus = { .1, .1 }; });
+        e.actualiser();
+        const auto a = pt (au, debut (au) + .02, -10);
+        const int bouton = juce::ModifierKeys::leftButtonModifier;
+        s.evt (a, 0);
+        s.temps += 1000;
+        s.evt (a, bouton);
+        s.evt (a + juce::Point<float> (60, 0), bouton);
+        p->annuler();
+        e.contexte().perime(); // ce que fait le minuteur
+        s.evt (a + juce::Point<float> (90, 0), bouton);
+        s.evt (a + juce::Point<float> (90, 0), 0);
+        verifie (lane (au).smp.fondus[0] <= 0 && juce::exactlyEqual (lane (au).smp.temps, avant) && p->peutRetablir(), "annuler pendant un geste : le geste s'arrete, Retablir reste");
         e.actualiser();
     }
     { // sampler dans la lane : Ctrl + Maj n'importe ou

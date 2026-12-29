@@ -122,7 +122,7 @@ la jauge ; jamais le niveau ni les courbes.
 
 La resonance des filtres ne depasse jamais 30 % apres un random (valeur, courbe ou lien), sauf si elle est verrouillee.
 
-Le hasard n'allume et n'eteint jamais rien : effet eteint, LFO eteint, source ou Passage a zero restent ainsi. Il ne change pas le
+Le hasard n'allume et n'eteint jamais rien : effet eteint, LFO eteint, source, Passage ou Decalage Hz a zero restent ainsi. Il ne change pas le
 mode des filtres, ni le Drive d'un filtre en Clean (sans effet dans ce mode, donc grise). Une lane ou un reglage verrouille ne bouge pas, ni les courbes maitresses qu'il suit. Toujours garde : le sens de chaque montee et descente, le sommet sur la ligne centrale, les
 liens, les samples (sauf Sources et de de module), le type des lanes, la duree, la ligne centrale, l'Entree du master. Annulable.
 

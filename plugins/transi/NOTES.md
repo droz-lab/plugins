@@ -6,7 +6,7 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
 
 - 0.1.0 (29/12/2026) : premiere version complete, conforme a la maquette 3, plus le clic droit sur une lane qui reinitialise
   toutes ses automations. Mesuree et testee, pas encore jugee a l'oreille dans un DAW.
-- 0.2.0 (29/12/2026) : lane audio, retours de yoy (voir plus bas). A l'essai, pas publiee.
+- 0.2.0 (29/12/2026) : lane audio, retours de yoy (voir plus bas). Publiee a sa demande, pas encore jugee dans un DAW.
 
 ## Comment c'est fait
 
@@ -80,6 +80,12 @@ Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 
 - Resonance : 30 % au plus apres tout random (`plafonner`), courbes et liens compris.
 - Master : deux LFO aussi. Sur le volume et l'entree du master, un LFO ne fait que creuser.
 - Molette : une lane qui se replie sous la souris ne passe pas le geste a la suivante (verrou de 400 ms, `ListeLanes::molette`).
+- Relecture par un second agent avant publication, corrige avec tests : la boucle d'un fichier entier claquait (`Boucleur` : le
+  raccord fond avec ce qui suit, sinon ce qui precede, sinon rapproche les deux bouts) ; annuler pendant un geste arrete le geste
+  meme si l'ecran s'est rafraichi entre-temps (`Contexte::compte`) ; un Decalage Hz a zero reste a zero sous les randoms ;
+  couper suit la grille.
+- Laisse : une coupe est jointive au tempo ou elle est faite (place en temps, longueur en secondes) ; si le tempo change ensuite,
+  un trou ou un recouvrement apparait. C'est la consequence du choix "le sample garde sa vitesse".
 - Le glisser-deposer d'un fichier et la mise en page du crayon sont testes sous Linux ; a verifier dans un DAW, Mac et Windows.
 
 ## Mesures

@@ -51,6 +51,7 @@ private:
     float hzEn (float x) const { return 20.0f * std::pow (1000.0f, (x - eq().getX()) / eq().getWidth()); }
     Prise prise = Prise::rien;
     Lane avant; // la lane au debut du geste
+    int compte = 0; // Contexte::compte a l'appui
     bool bouge = false;
     Contexte& ctx;
     const int uid;

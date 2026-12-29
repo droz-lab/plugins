@@ -91,6 +91,7 @@ private:
     std::unique_ptr<RefSample> essai; // le sample audio pendant un geste : ecrit au lacher
     RefSample avantSmp;
     bool enPorte = false;
+    int compte = 0; // Contexte::compte a l'appui
     juce::SharedResourcePointer<CurseurCrayon> crayon;
     double tete = -1;
 };

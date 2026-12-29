@@ -97,6 +97,8 @@ struct Contexte
         oublierPoints();
         return true;
     }
+    /** Pour un geste : le compte pris a l'appui. S'il change, l'etat a ete remplace sous la main et le geste s'arrete. */
+    int compte() const noexcept { return p.remplacements(); }
     /** Montre un reglage dans sa lane ; creer : lui dessine une courbe plate et allume son effet. */
     void montrer (int uid, int id, bool creer);
     void retirer (int uid, int id);
@@ -105,6 +107,8 @@ struct Contexte
     void delier (int uid, int id);
     /** Lane audio : coupe le bloc a la place u (0..1) de la fenetre, ou le repete juste apres. Le second morceau va dans une lane neuve. */
     void couper (int uid, double u);
+    /** u ramene sur la grille (Alt : non), sauf si la grille tombe hors du bloc. */
+    double placeCoupe (int uid, double u) const;
     void dupliquerSuite (int uid);
     /** Le bloc dans la fenetre : ses deux bords en places (0..1, ou dehors). Faux si le son manque. */
     bool bords (const RefSample& s, double& a, double& b) const;

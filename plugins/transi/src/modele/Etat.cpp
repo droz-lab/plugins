@@ -94,6 +94,7 @@ bool sert (const Lane& l, int id) noexcept
         case wt_lvl: case wt_pos: case wt_det: case wt_bld: case wt_spr: case wt_str: case wt_shift: return vit (wt_lvl);
         case nz_lvl: case nz_tone: return vit (nz_lvl);
         case passage: case pass_w: return vit (passage);
+        case au_hz: return l.automatise (au_hz) || std::abs (l.v[au_hz] - defautDe (au_hz)) > 1.0e-4f; // a zero, eteint
         default: return true;
     }
 }

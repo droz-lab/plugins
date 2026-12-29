@@ -1,4 +1,5 @@
 #include "Commun.h"
+#include "Courbes.h"
 
 namespace transi::vue
 {
@@ -493,6 +494,16 @@ void Contexte::ajouterApres (int uid, RefSample ici, RefSample apres, const juce
             }
     });
     dire (dit);
+}
+
+double Contexte::placeCoupe (int uid, double u) const
+{
+    const auto* l = lane (uid);
+    double a, b;
+    if (l == nullptr || ! bords (l->smp, a, b))
+        return u;
+    const double q = grille (*this, u, juce::ModifierKeys::getCurrentModifiers().isAltDown());
+    return q > a + 1.0e-6 && q < b - 1.0e-6 ? q : u;
 }
 
 void Contexte::couper (int uid, double u)

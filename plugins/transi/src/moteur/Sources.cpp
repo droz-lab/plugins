@@ -257,24 +257,26 @@ double LecteurSample::avance (const Vue& s, bool boucle) const noexcept
 /** Un grain de lecture nait autour de `centre`, decale d'au plus 6 ms pour prolonger au mieux celui qui sonne deja. */
 void LecteurSample::naitre (const Vue& s, double centre, double inc, bool boucle) noexcept
 {
+    const Tour tour (s);
+    naitreSelon (s.sr, centre, inc, [&] (double y)
+    {
+        if (boucle)
+            y = s.envers ? s.N - 1.0 - tour.replier (s.N - 1.0 - y) : tour.replier (y);
+        const int i = (int) std::floor (y);
+        return i >= 0 && i < s.N ? s.mono[i] : 0.0f;
+    });
+}
+
+/** at (y) : le son a la place y du fichier, deja replie si la lecture boucle. */
+template <typename At> void LecteurSample::naitreSelon (double freq, double centre, double inc, At&& at) noexcept
+{
     const auto& avant = g[1 - cote];
-    const int N = s.N;
-    const bool envers = s.envers;
     double debut = centre;
     if (avant.age >= 0)
     {
-        const auto* d = s.mono;
-        const Tour tour (s);
-        auto at = [&] (double y)
-        {
-            if (boucle)
-                y = envers ? N - 1.0 - tour.replier (N - 1.0 - y) : tour.replier (y);
-            const int i = (int) std::floor (y);
-            return i >= 0 && i < N ? d[i] : 0.0f;
-        };
         constexpr int points = 96;
-        const double pas = juce::jmax (1.0, s.sr * 0.012 / points), pasLu = inc >= 0 ? pas : -pas;
-        const int marge = (int) (s.sr * 0.006), saut = juce::jmax (1, marge / 48);
+        const double pas = juce::jmax (1.0, freq * 0.012 / points), pasLu = inc >= 0 ? pas : -pas;
+        const int marge = (int) (freq * 0.006), saut = juce::jmax (1, marge / 48);
         float ref[points], energie = 1.0e-9f;
         for (int i = 0; i < points; ++i)
         {
@@ -386,6 +388,79 @@ void LecteurSample::rendre (const Vue& s, double vitesse, float pitch, bool bouc
 }
 
 // ---------------------------------------------------------------- lane audio
+/** Lit un bloc audio, tours compris. Le raccord fond avec ce qui suit le morceau dans le fichier, sinon avec ce qui le precede.
+    Fichier entier : rien autour, les deux bouts glissent l'un vers l'autre sur 4 ms ; une boucle deja parfaite reste intacte. */
+struct Boucleur
+{
+    Boucleur (const Vue& vue, const Bloc& bloc) noexcept
+        : v (vue), b (bloc), fondu (juce::jmin (0.004, b.tour * 0.25)), dernier (b.depart + b.tour)
+    {
+        const double total = v.N / v.sr;
+        mode = ! b.boucle ? 0 : total - dernier >= fondu ? 1 : b.depart >= fondu ? 2 : 3;
+        if (mode != 3)
+            return;
+        dernier = juce::jmin (dernier, total - 1.0 / v.sr);
+        for (int k = 0; k < 2; ++k)
+        {
+            const float un = brut (k, 0), fin = brut (k, b.tour);
+            auDebut[k] = (fin - un) * 0.5f;
+            aLaFin[k] = -auDebut[k];
+        }
+    }
+    double place (double c) const noexcept // chemin depuis le debut du morceau -> place dans le fichier
+    {
+        const double q = (mode == 3 ? juce::jmin (b.depart + c, dernier) : b.depart + c) * v.sr;
+        return v.envers ? v.N - 1.0 - q : q;
+    }
+    double chemin (double place) const noexcept { return (v.envers ? v.N - 1.0 - place : place) / v.sr - b.depart; }
+    double replier (double c, bool avant) const noexcept { return b.boucle && (c >= b.tour || (avant && c < 0)) ? c - std::floor (c / b.tour) * b.tour : c; }
+    float brut (int k, double c) const noexcept
+    {
+        const float* d = k == 0 ? v.l : v.r;
+        const double y = place (c);
+        if (mode == 3 && (y < 1.0 || y > v.N - 3.0)) // au ras du fichier : le dernier echantillon tient, au lieu du silence d'apres
+        {
+            const double z = juce::jlimit (0.0, v.N - 1.0, y);
+            float bout[4];
+            const int i = (int) z;
+            for (int j = 0; j < 4; ++j)
+                bout[j] = d[juce::jlimit (0, v.N - 1, i - 1 + j)];
+            return hermite (bout, 4, 1.0 + z - i);
+        }
+        return hermite (d, v.N, y);
+    }
+    /** c deja replie. avant, apres : un autre tour touche ce bout-la. */
+    float lire (int k, double c, bool avant, bool apres) const noexcept
+    {
+        const float y = brut (k, c);
+        const double reste = b.tour - c;
+        if (mode == 1 && avant && c >= 0 && c < fondu)
+        {
+            const float t = (float) (c / fondu);
+            return y * t + brut (k, c + b.tour) * (1.0f - t);
+        }
+        if (mode == 2 && apres && reste < fondu)
+        {
+            const float t = (float) (reste / fondu);
+            return y * t + brut (k, c - b.tour) * (1.0f - t);
+        }
+        if (mode == 3)
+        {
+            auto pente = [this] (double q) { const float w = (float) juce::jlimit (0.0, 1.0, 1.0 - q / fondu); return w * w * (3.0f - 2.0f * w); };
+            if (avant && c >= 0 && c < fondu)
+                return y + auDebut[k] * pente (c);
+            if (apres && reste < fondu)
+                return y + aLaFin[k] * pente (reste);
+        }
+        return y;
+    }
+    const Vue& v;
+    const Bloc& b;
+    double fondu, dernier;
+    int mode = 0;
+    float auDebut[2] {}, aLaFin[2] {};
+};
+
 void LecteurBloc::Tete::partir (double de) noexcept
 {
     reset();
@@ -402,7 +477,7 @@ void LecteurBloc::Tete::rendre (const Vue& v, const Bloc& b, float pitch, float*
     const double ratio = v.sr / sr, inc = std::exp2 (pitch / 12.0) * ratio * (v.envers ? -1.0 : 1.0);
     const bool transpose = std::abs (pitch) > 1.0e-3f;
     const float pasGain = (float) (1.0 / (0.005 * sr));
-    const double fondu = juce::jmin (0.004, b.tour * 0.25); // raccord de boucle
+    const Boucleur q0 (v, b);
     auto en = [&v] (double secondes) { const double q = secondes * v.sr; return v.envers ? v.N - 1.0 - q : q; };
     if (melange <= 0.0f && transpose) // les grains partent d'ici
     {
@@ -423,27 +498,24 @@ void LecteurBloc::Tete::rendre (const Vue& v, const Bloc& b, float pitch, float*
             float a = 0, c = 0;
             if (melange < 1.0f)
             {
-                const double lu = b.lu (e), y = en (lu), depuis = lu - b.depart;
-                a = hermite (v.l, v.N, y);
-                c = hermite (v.r, v.N, y);
-                if (b.boucle && b.phase + e >= b.tour && depuis < fondu) // le tour d'avant finit dans le debut de celui-ci
-                {
-                    const float t = (float) (depuis / fondu);
-                    const double z = en (lu + b.tour);
-                    a = a * t + hermite (v.l, v.N, z) * (1.0f - t);
-                    c = c * t + hermite (v.r, v.N, z) * (1.0f - t);
-                }
-                a *= 1.0f - melange;
-                c *= 1.0f - melange;
+                const double ou = b.lu (e) - b.depart;
+                const bool avant = b.phase + e >= b.tour, apres = b.longueur - e > b.tour - ou;
+                a = q0.lire (0, ou, avant, apres) * (1.0f - melange);
+                c = q0.lire (1, ou, avant, apres) * (1.0f - melange);
             }
             if (transpose || melange > 0.0f)
             {
+                const bool avant = b.phase + e + W / sr >= b.tour; // un grain peut deja deborder sur le tour d'avant
                 if (horloge == 0)
                 {
                     // un grain est a sa place exacte au sommet de sa fenetre : transposer ne decale rien
                     if (sorti++ == 0)
                         g[1 - cote] = { en (b.lu (e)), inc, H };
-                    naitre (v, en (b.lu (e + H / sr)) - H * inc, inc, false);
+                    naitreSelon (v.sr, en (b.lu (e + H / sr)) - H * inc, inc, [&] (double y)
+                    {
+                        const int k = (int) std::floor (b.boucle ? q0.place (q0.replier (q0.chemin (y), avant)) : y);
+                        return k >= 0 && k < v.N ? v.mono[k] : 0.0f;
+                    });
                     cote = 1 - cote;
                     horloge = H;
                 }
@@ -452,8 +524,9 @@ void LecteurBloc::Tete::rendre (const Vue& v, const Bloc& b, float pitch, float*
                     if (q.age >= 0)
                     {
                         const float w = Tables::lire (hann, (float) q.age / (float) W) * melange;
-                        a += hermite (v.l, v.N, q.pos) * w;
-                        c += hermite (v.r, v.N, q.pos) * w;
+                        const double ou = q0.replier (q0.chemin (q.pos), avant);
+                        a += q0.lire (0, ou, avant, true) * w;
+                        c += q0.lire (1, ou, avant, true) * w;
                         q.pos += inc;
                         if (++q.age >= W)
                             q.age = -1;

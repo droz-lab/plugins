@@ -58,6 +58,7 @@ protected:
     struct Grain { double pos = 0, inc = 0; int age = -1; };
     double avance (const Vue& s, bool boucle) const noexcept;
     void naitre (const Vue& s, double centre, double inc, bool boucle) noexcept;
+    template <typename At> void naitreSelon (double freq, double centre, double inc, At&& at) noexcept;
     double sr = 44100.0, x = 0;
     int horloge = 0, sorti = 0;
     Grain g[2];

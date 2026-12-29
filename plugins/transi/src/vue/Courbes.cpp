@@ -508,17 +508,19 @@ void Courbes::mouseExit (const juce::MouseEvent&)
 void Courbes::mouseDown (const juce::MouseEvent& e)
 {
     geste = Geste::aucun;
+    essai = nullptr;
+    blocDt = 0;
+    compte = ctx.compte();
     ctx.perime();
     if (! ctx.existe (rang))
         return;
-    essai = nullptr;
     enPorte = grand && rang > 0 && porte (e.mods) && (ctx.lane (rang)->type == Type::sample || ctx.lane (rang)->type == Type::audio);
     if (e.mods.isPopupMenu() && ! enPorte) // sur Mac, Ctrl + clic vaut un clic droit
     {
         if (grand && prendre (e.position) != Geste::aucun)
         {
             ctx.choisir (rang);
-            ctx.ouvrir (ctx.menuBloc (rang, e.position.x / w()));
+            ctx.ouvrir (ctx.menuBloc (rang, ctx.placeCoupe (rang, e.position.x / w())));
         }
         else if (grand)
             menu (e.position);
@@ -630,8 +632,14 @@ void Courbes::mouseDown (const juce::MouseEvent& e)
 
 void Courbes::mouseDrag (const juce::MouseEvent& e)
 {
-    if (ctx.perime() || ! ctx.existe (rang)) // Ctrl+Z ou projet recharge pendant le geste
+    ctx.perime();
+    if (geste != Geste::aucun && (ctx.compte() != compte || ! ctx.existe (rang))) // Ctrl+Z ou projet recharge pendant le geste
+    {
         geste = Geste::aucun;
+        essai = nullptr;
+        blocDt = 0;
+        repaint();
+    }
     if (geste == Geste::aucun)
         return;
     const auto d = e.position - depart;
@@ -745,8 +753,10 @@ void Courbes::mouseUp (const juce::MouseEvent& e)
 {
     const auto g = std::exchange (geste, Geste::aucun);
     const auto pose = std::move (essai);
-    if (ctx.perime() || g == Geste::aucun || ! ctx.existe (rang))
-        return;
+    const float dt = std::exchange (blocDt, 0.0f);
+    ctx.perime();
+    if (ctx.compte() != compte || g == Geste::aucun || ! ctx.existe (rang))
+        return repaint();
     if (pose != nullptr)
     {
         if (bouge)
@@ -756,7 +766,6 @@ void Courbes::mouseUp (const juce::MouseEvent& e)
         finirCrayon (e.mods.isShiftDown() && ctx.vue.grille > 0);
     else if (g == Geste::bloc)
     {
-        const float dt = std::exchange (blocDt, 0.0f);
         if (bouge)
             ctx.changerLane (rang, [&] (Lane& l) { l.smp.debut = pEn (blocA + dt); });
     }
