@@ -68,6 +68,8 @@ public:
     int   getFilterBands() const override { return filterBandsWanted(); }
     float getSlotAmount (int slot) const override;
     void  setSlotAmountFromHub (int slot, float v) override;
+    float getSlotThreshold (int slot) const override;
+    void  setSlotThresholdFromHub (int slot, float db) override;
     juce::String getSlotName (int slot) const;
     int   filterBandsWanted() const noexcept;
     int   getFamily() const noexcept;

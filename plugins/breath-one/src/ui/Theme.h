@@ -25,8 +25,7 @@ namespace breath::ui
     }
     // « View masking » : zone rouge sous les deux spectres, d'autant plus vive que les pistes se gênent.
     // xOf / yOf donnent la position d'une bande et d'un niveau (dB) dans `area`.
-    void drawClash (juce::Graphics& g, juce::Rectangle<float> area, const std::array<float, kNumBands>& own,
-                    const std::array<float, kNumBands>& other,
+    void drawClash (juce::Graphics& g, juce::Rectangle<float> area, const ClashCurve& clash,
                     const std::function<float (int)>& xOf, const std::function<float (float)>& yOf);
 
     constexpr float corner = droz::ui::metrics::corner;

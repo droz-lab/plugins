@@ -23,6 +23,8 @@ namespace breath
         virtual int   getFilterBands() const { return 64; }   // résolution de filtrage (64 ou 128)
         virtual float getSlotAmount (int /*slot*/) const { return -1.0f; }   // Quantité de l'emplacement d'automation
         virtual void  setSlotAmountFromHub (int /*slot*/, float /*v*/) {}
+        virtual float getSlotThreshold (int /*slot*/) const { return 0.0f; }   // décalage du seuil (dB)
+        virtual void  setSlotThresholdFromHub (int /*slot*/, float /*v*/) {}
     };
 
     //==========================================================================
@@ -211,6 +213,7 @@ namespace breath
 
         void pushRelationsToAudio();
         void ensureSlots();
+        void copySlotParams (int fromInstance, int fromSlot, int toInstance, int toSlot);
         void updateMasterSlot();
         void modelChanged (bool storeSnapshot = true);
         void refresh();

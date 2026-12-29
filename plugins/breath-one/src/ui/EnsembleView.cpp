@@ -200,13 +200,12 @@ namespace breath::ui
             if (proc.viewMasking)
             {
                 // Conflits avec toutes les autres pistes de la famille.
-                std::array<float, kNumBands> others;
-                others.fill (kSilenceDb);
+                ClashCurve clash;
+                clash.clear();
                 for (int u : order)
                     if (u != s)
-                        for (int b = 0; b < kNumBands; ++b)
-                            others[(size_t) b] = juce::jmax (others[(size_t) b], own[(size_t) u][(size_t) b]);
-                drawClash (g, gr, own[(size_t) s], others, xOf, ySpec);
+                        clash.add (own[(size_t) s], own[(size_t) u]);
+                drawClash (g, gr, clash, xOf, ySpec);
             }
             auto rfill = rp;
             rfill.lineTo (gr.getRight(), gr.getY() + 2.0f);

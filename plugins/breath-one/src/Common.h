@@ -183,6 +183,24 @@ namespace breath
         return smooth ((juce::jmin (dbA, dbB) + 66.0f) / 30.0f) * (1.0f - smooth ((std::abs (dbA - dbB) - 6.0f) / 18.0f));
     }
 
+    // Conflits d'une piste avec une ou plusieurs autres : par bande, le pire conflit et son niveau (« View masking »).
+    struct ClashCurve
+    {
+        std::array<float, kNumBands> amount {}, level {};
+
+        void clear() noexcept { amount.fill (0.0f); level.fill (kSilenceDb); }
+        void add (const std::array<float, kNumBands>& own, const std::array<float, kNumBands>& other) noexcept
+        {
+            for (size_t b = 0; b < amount.size(); ++b)
+            {
+                const float c = clashAmount (own[b], other[b]);
+                if (c < amount[b] || c <= 0.0f) continue;
+                amount[b] = c;
+                level[b] = juce::jmin (own[b], other[b]);
+            }
+        }
+    };
+
     // Version « atomique » lue par le thread audio (écrite par le thread de l'interface).
     struct AtomicRelation
     {

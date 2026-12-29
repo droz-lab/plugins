@@ -574,16 +574,20 @@ namespace breath::ui
         const int u = source(), l = target();
         const bool ok = hub.isActive (u) && hub.isActive (l) && (mode == Mode::matrix || hub.isRelationVisible (u, l));
 
-        for (auto* c : std::initializer_list<juce::Component*> { &enabled, &masking, &viewMask, &autoThr, &softMax, &hardMode,
+        for (auto* c : std::initializer_list<juce::Component*> { &enabled, &masking, &autoThr, &softMax, &hardMode,
                                                                  &amount, &attack, &release, &resolution, &detailTilt, &attackTilt, &releaseTilt })
             c->setVisible (ok);
+
+        // View masking ne dépend pas d'une relation : toujours là si la piste existe.
+        viewMask.setVisible (hub.isActive (l));
+        viewMask.setState (proc.viewMasking);
 
         if (ok && ! editing)
         {
             const juce::ScopedValueSetter<bool> svs (updating, true);
             const auto s = hub.getRelation (u, l);
             const bool isSelf = u == l;
-            const bool on = s.enabled;
+            const bool on = s.enabled && hub.isRelationVisible (u, l);     // case vide : rien à régler tant qu'on ne l'a pas ajoutée
             enabled.setToggleState (on, juce::dontSendNotification);
             enabled.setEnabled (hub.isRelationVisible (u, l));
             masking.setState (s.masking);
@@ -592,7 +596,6 @@ namespace breath::ui
             autoThr.setEnabled (on);
             softMax.setState (s.softMax);
             softMax.setEnabled (on);
-            viewMask.setState (proc.viewMasking);
             hardMode.setSelected (s.hard ? 1 : 0);
             hardMode.setEnabled (on);
             amount.setValue (hub.relationAmount (u, l), juce::dontSendNotification);

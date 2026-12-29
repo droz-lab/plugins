@@ -546,18 +546,59 @@ int main()
         {
             juce::MemoryBlock mb;
             rig[0].getStateInformation (mb);
+            juce::MemoryBlock bassState;
+            rig[1].getStateInformation (bassState);
+            auto* thrK = rig[1].getParams().getParameter ("slot" + juce::String (hub.getRelation (rig[0].getSlot(), rig[1].getSlot()).slot) + "_thr");
+            thrK->setValueNotifyingHost (thrK->convertTo0to1 (-10.0f));
+            hub.selectSnapshot (1);
+            hub.selectSnapshot (0);
             std::unique_ptr<BreathAudioProcessor> copy (static_cast<BreathAudioProcessor*> (createPluginFilter()));
             copy->setStateInformation (mb.getData(), (int) mb.getSize());
             const int k = rig[0].getSlot(), b = rig[1].getSlot(), c = copy->getSlot();
             check (hub.getRelation (c, b).assigned && std::abs (hub.relationAmount (c, b) - hub.relationAmount (k, b)) < 1e-3f,
                    "Duplication : la copie creuse les memes pistes, avec les memes reglages");
             check (! hub.isRelationVisible (k, c) && ! hub.isRelationVisible (c, k), "Duplication : aucune relation d'office entre l'original et la copie");
+            const int slotK = hub.getRelation (k, b).slot;
+            check (std::abs (rig[1].getSlotThreshold (hub.getRelation (c, b).slot) - rig[1].getSlotThreshold (slotK)) < 1e-3f,
+                   "Duplication : le seuil automatise est repris aussi");
             const float before = hub.relationAmount (k, b);
+
+            // Kick et basse dupliques ensemble : l'etat de la basse a ete capture avant la copie du kick.
+            {
+                std::unique_ptr<BreathAudioProcessor> bass (static_cast<BreathAudioProcessor*> (createPluginFilter()));
+                bass->setStateInformation (bassState.getData(), (int) bassState.getSize());
+                check (std::abs (hub.relationAmount (c, bass->getSlot()) - before) < 1e-3f, "Duplication d'un groupe : la Quantite suit chaque relation");
+            }
+
+            // Annuler, ou changer de snapshot, ne vide pas les affectations d'une piste arrivee entre-temps.
+            hub.undo();
+            check (hub.getRelation (c, b).assigned, "Annuler : la copie garde ses affectations");
+            hub.redo();
+            hub.selectSnapshot (1);
+            check (hub.getRelation (c, b).assigned, "Snapshot : la copie garde ses affectations");
+            hub.selectSnapshot (0);
+
+            // Relation retiree : elle ne revient pas en inversant les pistes.
+            hub.toggleRelation (b, k);
+            const bool added = hub.isRelationVisible (b, k);
+            hub.toggleRelation (b, k);
+            check (added && ! hub.getRelation (b, k).assigned, "Relation retiree : elle ne revient pas toute seule");
+
             auto r = hub.getRelation (c, b);
             r.amount = 0.2f;
             hub.setRelation (c, b, r);
             check (hub.getRelation (c, b).slot != hub.getRelation (k, b).slot && std::abs (hub.relationAmount (k, b) - before) < 1e-3f,
                    "Duplication : regler la copie ne change pas l'original");
+            thrK->setValueNotifyingHost (thrK->convertTo0to1 (0.0f));
+        }
+
+        // View masking : une troisieme piste plus forte n'efface pas un conflit.
+        {
+            std::array<float, breath::kNumBands> me, near, loud;
+            me.fill (-30.0f); near.fill (-30.0f); loud.fill (-2.0f);
+            breath::ClashCurve cc;
+            cc.clear(); cc.add (me, near); cc.add (me, loud);
+            check (cc.amount[10] > 0.9f, "View masking : un conflit reste visible a cote d'une piste plus forte");
         }
 
         // Projet d'avant la 0.2.0 : les relations implicites (jamais enregistrées) restent en place.

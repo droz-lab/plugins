@@ -39,6 +39,17 @@ void BreathAudioProcessor::setSlotAmountFromHub (int k, float v)
         setParam (apvts.getParameter ("slot" + juce::String (k) + "_amount"), juce::jlimit (0.0f, 1.0f, v) * 100.0f);
 }
 
+float BreathAudioProcessor::getSlotThreshold (int k) const
+{
+    return (k >= 0 && k < kNumSlots) ? pSlotThr[(size_t) k]->load() : 0.0f;
+}
+
+void BreathAudioProcessor::setSlotThresholdFromHub (int k, float db)
+{
+    if (k >= 0 && k < kNumSlots)
+        setParam (apvts.getParameter ("slot" + juce::String (k) + "_thr"), db);
+}
+
 //==============================================================================
 juce::AudioProcessorValueTreeState::ParameterLayout BreathAudioProcessor::createLayout()
 {

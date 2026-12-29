@@ -58,7 +58,8 @@ namespace breath::ui
         std::vector<std::pair<juce::Rectangle<float>, int>> chipAreas, chipCloseAreas;
         juce::Rectangle<float> addChipArea;
 
-        std::array<float, kNumBands> own {}, reduction {}, clashWith {};   // clashWith : spectre comparé par « View masking »
+        std::array<float, kNumBands> own {}, reduction {};
+        ClashCurve clash;             // « View masking »
         std::array<std::array<float, kNumBands>, kMaxInstances> upper {};
 
         Hit drag, hover;

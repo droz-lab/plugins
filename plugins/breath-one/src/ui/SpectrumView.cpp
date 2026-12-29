@@ -140,7 +140,7 @@ namespace breath::ui
         upper[(size_t) me] = own;
 
         // View masking : la source choisie, ou toutes les autres pistes de la famille en Self.
-        clashWith.fill (kSilenceDb);
+        clash.clear();
         if (proc.viewMasking)
         {
             for (int u : hub.hierarchy (hub.familyOf (me)))
@@ -150,8 +150,7 @@ namespace breath::ui
                     follow (upper[(size_t) u], f.bands);
                 const int sel = (*selPtr);
                 if (sel == me || sel < 0 || sel == u)
-                    for (int b = 0; b < kNumBands; ++b)
-                        clashWith[(size_t) b] = juce::jmax (clashWith[(size_t) b], upper[(size_t) u][(size_t) b]);
+                    clash.add (own, upper[(size_t) u]);
             }
         }
 
@@ -303,7 +302,7 @@ namespace breath::ui
         }
 
         if (proc.viewMasking)
-            drawClash (g, a, own, clashWith, [this] (int b) { return freqToX (bandCentre (b)); }, [this] (float db) { return specDbToY (db); });
+            drawClash (g, a, clash, [this] (int b) { return freqToX (bandCentre (b)); }, [this] (float db) { return specDbToY (db); });
 
         // Spectres des pistes sources
         for (int u : sources)

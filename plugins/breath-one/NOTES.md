@@ -12,6 +12,9 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
     sinon il butait encore sur la courbe max faconnee.
   - Masking devient "Work on masking" ; "View masking" (affichage seul, garde dans l'etat de l'instance).
   - Case "Suivre la hierarchie" retiree, comportement garde.
+  - Annuler ou changer de snapshot ne touche plus aux affectations d'une piste arrivee apres cet etat (`applyState`).
+  - Relecture par un second agent : cinq defauts trouves et corriges, chacun du moteur a son test. Laisse : la case
+    View masking est aussi dans Matrice, qui n'a pas de spectre.
 - v0.1.0 (Droz, 29/12/2026) : premier passage dans la chaine Droz. Memes fonctions, memes parametres et meme son que
   Breath One V0.1 : `src/dsp` et `PluginProcessor` inchanges, rendu compare au bit pres sur la boucle, Self actif
   (seuil auto, 24 dB). Attention : aux reglages par defaut une piste seule ne creuse rien, `outil rendu` sort le son tel quel. Codes VST3 d'origine gardes

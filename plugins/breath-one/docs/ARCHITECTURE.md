@@ -138,8 +138,7 @@ les pistes.**
 - **Transitions lissées** : chaque relation possède un « poids » de 0 à 1. Quand la hiérarchie
   change, le poids glisse en ~150 ms (lissage par échantillon, aligné sur la timeline) : la
   réduction apparaît/disparaît en fondu, sans saut.
-- **Relations** : une case on/off par couple « supérieure → inférieure ». Par défaut à la création
-  : activée (modifiable).
+- **Relations** : une case on/off par couple. Rien n'est activé à la création, sauf le Self.
 - **Synchronisation** : la matrice vit dans le Hub, donc toute modification faite depuis n'importe
   quelle instance est vue immédiatement par toutes.
 - **Undo/Redo** : un historique unique, partagé par toutes les instances (dans le Hub).
