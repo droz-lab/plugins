@@ -66,7 +66,7 @@ D'autres pages portent le reste (source, effets, mouvement, master). `l1_` exist
 | `master_in` | Entree | silence a +12 dB | 0 dB | le niveau qui entre dans les effets du master ; coupe, leur queue continue |
 
 Lanes : nommees Lane 1, Lane 2... selon leur place, renommables. Tete de lane : poignee pour la deplacer a la souris, muet,
-solo, cadenas (aucun random n'y touche), de (random des automations de cette lane seulement). Les effets se deplacent aussi a
+solo (il l'emporte sur le muet), cadenas (aucun random n'y touche), de (random des automations de cette lane seulement). Les effets se deplacent aussi a
 la souris. Alt + molette regle la hauteur d'une lane ouverte, sans toucher aux autres ; gardee dans le projet.
 
 Cadenas : au-dessus de chaque reglage, a cote de chaque choix (table, bruit, sample, voix, modes) et sur chaque courbe
@@ -100,7 +100,7 @@ Et un de par module de source (wavetable, unisson, noise, sample, granulaire) : 
 la jauge ; jamais le niveau ni les courbes.
 
 Le hasard n'allume et n'eteint jamais rien : effet eteint, LFO eteint, source ou Passage a zero restent ainsi. Il ne change pas le
-mode des filtres. Une lane ou un reglage verrouille ne bouge pas, ni les courbes maitresses qu'il suit. Toujours garde : le sens de chaque montee et descente, le sommet sur la ligne centrale, les
+mode des filtres, ni le Drive d'un filtre en Clean (sans effet dans ce mode, donc grise). Une lane ou un reglage verrouille ne bouge pas, ni les courbes maitresses qu'il suit. Toujours garde : le sens de chaque montee et descente, le sommet sur la ligne centrale, les
 liens, les samples (sauf Sources et de de module), le type des lanes, la duree, la ligne centrale, l'Entree du master. Annulable.
 
 Banque d'usine : 10 sons (terrain et textures enregistres par yoy, trois sons fabriques), en plus des tables et des bruits. Rangee par famille,
@@ -121,6 +121,8 @@ avec le nom visible. Le depot et l'installeur sont publics : seulement des sons 
 ## Qualite attendue
 
 - Repliement : wavetables a bande limitee ; distorsion et filtre sur-echantillonnes (modules CCB).
+- En bas a droite, en part d'un coeur : PATCH, le poids de la transition jouee par une note (mesure a chaque calcul), et CPU,
+  ce que le plugin prend en ce moment. Orange a partir de 70 %.
 - Charge : un effet ou une lane eteinte ne coute rien. Vise 25 % d'un coeur pour un usage normal (3 lanes dont 1 ou 2
   granulaires). 10 granulaires restent possibles, sans promesse. A mesurer tot.
 - Rendu deterministe : meme preset, meme son (hasard seme), l'export est identique a l'ecoute.

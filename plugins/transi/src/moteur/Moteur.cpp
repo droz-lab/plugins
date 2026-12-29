@@ -80,7 +80,7 @@ PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent, const D
                     pris[(size_t) k] = true;
                     break;
                 }
-        p->audible[z] = l.on && (! solo || l.solo);
+        p->audible[z] = solo ? l.solo : l.on; // le solo l'emporte sur le muet
         p->structure[z] = empreinte (l, false);
         if (l.type == Type::sample || l.type == Type::grain)
             p->sons[z] = banque.son (l.smp.id);

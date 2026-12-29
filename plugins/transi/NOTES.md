@@ -53,13 +53,15 @@ Laisse : un projet avec de longs samples charges est lourd (environ 20 Mo la min
 - Hauteur de chaque lane ouverte : Alt + molette, gardee dans le projet (`hauteur`), hors historique.
 - Pastille de couleur devant chaque famille dans les menus de reglages.
 
-Audit du meme jour : rapport rendu a yoy, rien de corrige sans son accord. Trouve :
-- Drive du filtre sans effet en mode Clean, le mode de depart et celui des 8 presets.
-- Deux clics au meme endroit pres de la grille empilent deux points (le premier a ete aimante plus loin).
-- Annuler remet les replis du master et des courbes maitresses.
-- Lane en solo et coupee : tout se tait.
-- 10 lanes avec tous les effets : au-dela du temps reel en direct (10 granulaires a fond : 137 %).
-- Le decalage affiche au survol ecrit une virgule, le reste un point.
+Audit du meme jour, rapport rendu a yoy, puis corrige avec son accord :
+- Drive du filtre : sans effet en mode Clean, le mode de depart et celui des 8 presets. Il est grise, avec une explication.
+- Deux clics au meme endroit reprennent le point pose par le premier, meme si la grille l'a decale (`Courbes::ajouter`).
+- Solo et muet ensemble : le solo l'emporte.
+- Des points partout, plus de virgule au survol.
+- Poids du patch et CPU affiches en bas a droite (`Jauge`). Deux nombres, car Jouer lit un rendu deja calcule : son CPU ne dit
+  rien du patch. Le poids vient du rendu de fond (`Rendu::charge`), chaque lane gardant le sien.
+En attente de yoy : annuler remet les replis du master et des courbes maitresses comme ils etaient, pas ceux des lanes.
+Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 %).
 
 ## Mesures
 

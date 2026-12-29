@@ -45,6 +45,16 @@ private:
     bool parti = false;
 };
 
+/** En bas a droite : le poids du patch (une note jouee en direct, mesure au dernier calcul) et ce que le plugin prend en ce moment. */
+class Jauge final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Jauge();
+    void paint (juce::Graphics& g) override;
+    void montrer (int nouveauPatch, int nouveauCpu);
+    int patch = -1, cpu = 0; // en %, patch < 0 : pas encore mesure
+};
+
 /** Tous les gestes, par-dessus la fenetre. Un clic la ferme. */
 class PageAide final : public juce::Component
 {
@@ -107,6 +117,9 @@ private:
     juce::Viewport pile;
     transi::vue::Detail detail;
     PageAide page;
+    Jauge jauge;
+    juce::uint32 blocsVus = 0, dateBlocs = 0;
+    int tours = 0;
     std::unique_ptr<juce::FileChooser> choix;
 
     juce::String sLanes, sDetail, message;

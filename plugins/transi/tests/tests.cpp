@@ -975,6 +975,80 @@ void clics()
         verifie (avec < 1e-3 && sans > .02, "Alt : le point quitte la grille (" + juce::String (avec, 4) + ", " + juce::String (sans, 4) + ")");
         p->vue.grille = .25f;
     }
+    { // deux clics, ou un double-clic, au meme endroit : un seul point, meme si la grille l'a pose plus loin
+        int faux = 0;
+        for (const int x : { 560, 600, 640, 700, 900 })
+            for (const bool vite : { false, true })
+                for (const int y : { 30, -1 }) // -1 : sur le trait
+                {
+                    p->changer ([] (Etat& z) { z.lanes[0].courbes[vol] = { { -1, .1f, 0 }, { 0, .9f, 0 }, { 1, .1f, 0 } }; z.lanes[0].act = vol; });
+                    e.actualiser();
+                    auto& d = e.lanes().rangee (uid)->dessin;
+                    const auto& q = p->etat().lanes[0].courbes[vol];
+                    const float yy = y > 0 ? (float) y : (float) d.getHeight() - 8 - lire (q, pDe (p->etat().centre, (double) x / d.getWidth())) * (float) (d.getHeight() - 16);
+                    const auto a = e.getLocalPoint (&d, juce::Point<float> ((float) x, yy));
+                    s.temps += 3000;
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        s.temps += vite ? 0 : 3000;
+                        s.evt (a, 0);
+                        s.evt (a, juce::ModifierKeys::leftButtonModifier);
+                        s.evt (a, 0);
+                    }
+                    const auto& k = p->etat().lanes[0].courbes[vol];
+                    bool pile = k.size() > 4 || k.size() < 3;
+                    for (size_t i = 1; i < k.size(); ++i)
+                        pile = pile || juce::exactlyEqual (k[i].p, k[i - 1].p);
+                    faux += pile ? 1 : 0;
+                }
+        verifie (faux == 0, "deux clics au meme endroit : jamais deux points empiles (" + juce::String (faux) + " faux sur 20)");
+    }
+    { // solo et muet ensemble : le solo l'emporte
+        Etat z = preset (0);
+        z.lanes[0].solo = true;
+        z.lanes[0].on = false;
+        const auto pl = fairePlan (z, p->banque);
+        verifie (pl->audible[0] && ! pl->audible[1] && ! pl->audible[2], "solo et muet : le solo l'emporte");
+    }
+    { // Drive du filtre : gris en Clean, vivant ailleurs
+        bool ok = true;
+        for (int mode = 0; mode < 3; ++mode)
+        {
+            p->changer ([mode] (Etat& z) { z = preset (0); z.lanes[0].fx[fxFiltre] = true; z.lanes[0].ch[chFiltre] = mode; });
+            p->vue.rang = uid;
+            p->vue.onglet = 1;
+            p->vue.module = -1;
+            e.actualiser();
+            std::vector<juce::Slider*> q;
+            trouver (e.panneau(), q);
+            int gris = 0;
+            for (auto* x : q)
+                gris += x->isEnabled() ? 0 : 1;
+            ok = ok && gris == (mode == filtreClean ? 1 : 0);
+        }
+        verifie (ok, "Drive du filtre : gris en mode Clean seulement");
+    }
+    { // charge : le poids du patch suit ce qu'on lui demande, et la mesure en direct vit
+        Atelier at;
+        Etat leger = preset (0), lourd = preset (0);
+        leger.mesures = lourd.mesures = 1;
+        leger.lanes.resize (1);
+        while (lourd.lanes.size() < 6)
+        {
+            lourd.lanes.push_back (lourd.lanes[1]);
+            lourd.lanes.back().uid = lourd.uidLibre();
+        }
+        const double a = at.calculer (*fairePlan (leger, p->banque), 48000, 120, [] { return false; })->charge, z = at.calculer (*fairePlan (lourd, p->banque), 48000, 120, [] { return false; })->charge;
+        juce::AudioBuffer<float> b (2, 480);
+        juce::MidiBuffer m;
+        m.addEvent (juce::MidiMessage::noteOn (1, 60, 1.0f), 0);
+        for (int i = 0; i < 100; ++i)
+        {
+            p->processBlock (b, m);
+            m.clear();
+        }
+        verifie (a > 0 && z > a && p->chargeActuelle() > 0 && std::isfinite (p->chargeActuelle()), "charge : patch leger " + juce::String (a * 100, 1) + " %, lourd " + juce::String (z * 100, 1) + " %, en direct " + juce::String (p->chargeActuelle() * 100, 1) + " %");
+    }
     { // aucun random ne touche a la duree ni a la ligne centrale
         bool fixe = true;
         for (int k = 0; k < nomsPresets().size(); ++k)

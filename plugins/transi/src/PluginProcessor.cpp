@@ -292,6 +292,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (total == 0 || canaux == 0 || sortie.getNumSamples() == 0)
         return;
 
+    const auto debut = juce::Time::getHighResolutionTicks();
     double t = 120.0;
     bool enLecture = false;
     if (auto* tete = getPlayHead())
@@ -349,6 +350,14 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // La note et l'ecoute peuvent sonner ensemble : le plafond du limiteur tient aussi leur somme
     for (int c = 0; c < canaux; ++c)
         juce::FloatVectorOperations::clip (buffer.getWritePointer (c), buffer.getReadPointer (c), -0.966f, 0.966f, total);
+
+    if (const double sr = frequence.load (std::memory_order_relaxed); sr > 0) // charge, lissee sur un tiers de seconde
+    {
+        const double duree = total / sr, part = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - debut) / duree;
+        const float avant = charge.load (std::memory_order_relaxed);
+        charge.store (avant + ((float) part - avant) * (float) juce::jmin (1.0, duree / 0.33), std::memory_order_relaxed);
+        nbBlocs.fetch_add (1, std::memory_order_relaxed);
+    }
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()

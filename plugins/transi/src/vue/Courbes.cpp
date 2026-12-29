@@ -25,7 +25,7 @@ double aimant (const Contexte& x, double u, bool sansGrille)
 juce::String ecartTexte (const Contexte& x, double u)
 {
     const double t = (u - x.e().centre) * x.e().mesures;
-    return (t >= -0.004 ? "+" : "") + juce::String (std::abs (t) < 0.004 ? 0.0 : t, 2).replaceCharacter ('.', ',') + " mes.";
+    return (t >= -0.004 ? "+" : "") + juce::String (std::abs (t) < 0.004 ? 0.0 : t, 2) + " mes.";
 }
 
 void dessinerOnde (juce::Graphics& g, const std::vector<float>& a, juce::Rectangle<float> r, juce::Colour coul, float alpha)
@@ -209,9 +209,9 @@ void Courbes::paint (juce::Graphics& g)
     const auto* l = ctx.lane (rang);
     const auto r = ctx.p.atelier.dernier();
     const auto zone = getLocalBounds().toFloat();
-    if (l != nullptr && ! l->on)
+    const bool eteint = l != nullptr && ! l->on && ! l->solo;
+    if (eteint)
         g.setOpacity (.35f);
-    const bool eteint = l != nullptr && ! l->on;
     if (r != nullptr && rang >= 0)
     {
         if (rang == uidMaster)
@@ -555,7 +555,7 @@ void Courbes::mouseUp (const juce::MouseEvent& e)
     else if (g == Geste::attend || ((g == Geste::segment || g == Geste::pente) && ! bouge)) // Alt + clic : un point sans grille
     {
         const float y = g == Geste::segment ? yDe (ctx.lu (rang, pEn (depart.x / w()))) : depart.y;
-        ajouter ({ depart.x, y }, sansGrille (e.mods));
+        ajouter ({ depart.x, y }, sansGrille (e.mods), g == Geste::segment);
     }
     else if (g != Geste::rectangle && bouge)
         ctx.fini();
@@ -582,9 +582,21 @@ void Courbes::mouseDoubleClick (const juce::MouseEvent& e)
     });
 }
 
-void Courbes::ajouter (juce::Point<float> s, bool libre)
+void Courbes::ajouter (juce::Point<float> s, bool libre, bool surTrait)
 {
     const float p = pEn (aimant (ctx, s.x / w(), libre)), y = valeurEn (s.y);
+    const auto dernier = std::exchange (dernierClic, depart);
+    if (const auto* q = ctx.pts (rang))
+        for (int i = 0; i < (int) q->size(); ++i)
+            // La grille a pu poser le point loin de la souris : un second clic au meme endroit le reprend, il n'en empile pas un
+            // autre. Loin du trait, plus haut ou plus bas, c'est une coupure nette, voulue.
+            if (const auto& o = (*q)[(size_t) i]; std::abs (o.p - p) < 1.0e-6f
+                && (surTrait || std::abs (yDe (o.y) - yDe (y)) <= 12.0f || (i == ctx.ajoute && ctx.rangPoints == rang && depart.getDistanceFrom (dernier) < 6.0f)))
+            {
+                ctx.rangPoints = rang;
+                ctx.points = { i };
+                return;
+            }
     int place = 0;
     ctx.changer ([&] (Etat& x)
     {

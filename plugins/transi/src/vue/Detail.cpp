@@ -12,7 +12,6 @@ Potard::Potard (Contexte& contexte, int u, int i)
     valeur.setDoubleClickReturnValue (true, defautDe (id));
     valeur.textFromValueFunction = [this] (double y) { const auto* l = ctx.lane (uid); return l != nullptr ? ctx.texte (*l, id, (float) y) : juce::String(); };
     valeur.valueFromTextFunction = [this] (const juce::String& t) { return (double) normeDepuisTexte (id, t); };
-    valeur.setTooltip (transi::nomDe (id) + fr (". Glisser pour régler, double-clic : valeur par défaut. La valeur se tape au clavier."));
     valeur.setWantsKeyboardFocus (false);
     valeur.onValueChange = [this] { ctx.p.modifier ([this] (Etat& x) { if (auto* l = x.lane (uid)) l->v[(size_t) id] = (float) valeur.getValue(); }); };
     valeur.onDragEnd = [this] { ctx.fini(); };
@@ -41,11 +40,15 @@ void Potard::synchroniser()
         valeur.setValue (l->v[(size_t) id], juce::dontSendNotification);
     valeur.updateText();
     valeur.setVisible (! a);
+    const bool mort = sansEffet (*l, id);
+    valeur.setEnabled (! mort);
+    valeur.setTooltip (mort ? fr ("Drive : sans effet en mode Clean. Choisis Ladder ou Diode pour l'entendre.")
+                            : transi::nomDe (id) + fr (". Glisser pour régler, double-clic : valeur par défaut. La valeur se tape au clavier."));
     cadenas.setToggleState (l->verrous[(size_t) id], juce::dontSendNotification);
     cadenas.setTooltip (transi::nomDe (id) + (l->verrous[(size_t) id] ? fr (" : verrouillé, aucun random n'y touche") : fr (" : protéger des randoms")));
     vague.setToggleState (a, juce::dontSendNotification);
     vague.setTooltip (a ? fr ("Montrer sa courbe. Ctrl + clic ou clic droit : supprimer l'automation") : fr ("Créer sa courbe"));
-    setTooltip (a ? transi::nomDe (id) + (l->liens[(size_t) id].actif() ? fr (" suit une courbe maîtresse") : juce::String (" suit sa courbe")) + ". Clic : la montrer." : juce::String());
+    setTooltip (a ? transi::nomDe (id) + (l->liens[(size_t) id].actif() ? fr (" suit une courbe maîtresse") : juce::String (" suit sa courbe")) + (mort ? fr (". Sans effet en mode Clean : choisis Ladder ou Diode.") : juce::String (". Clic : la montrer.")) : juce::String());
     repaint();
 }
 
@@ -79,7 +82,7 @@ void Potard::paint (juce::Graphics& g)
     v.startNewSubPath (o.x - 10, o.y + 3);
     v.cubicTo (o.x - 6, o.y - 9, o.x - 3, o.y - 7, o.x, o.y);
     v.cubicTo (o.x + 3, o.y + 7, o.x + 6, o.y + 9, o.x + 10, o.y - 3);
-    g.setColour (couleurDe (id));
+    g.setColour (couleurDe (id).withMultipliedAlpha (sansEffet (*l, id) ? .35f : 1.0f));
     g.strokePath (v, juce::PathStrokeType (m::stroke));
     g.setColour (c::text);
     g.setFont (droz::ui::body (12.0f));

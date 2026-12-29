@@ -84,7 +84,7 @@ juce::String nomLane (const Etat& e, const Lane& l)
 bool sert (const Lane& l, int id) noexcept
 {
     if (const int f = fxDe (id); f >= 0)
-        return l.fx[(size_t) f];
+        return l.fx[(size_t) f] && ! sansEffet (l, id);
     if (l.type == Type::master)
         return true;
     auto vit = [&l] (int j) { return l.automatise (j) || l.v[(size_t) j] > 0.0f; };

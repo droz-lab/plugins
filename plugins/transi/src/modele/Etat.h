@@ -114,6 +114,10 @@ inline float valeur (const Etat& e, const Lane& l, int id, float p, float fixe) 
     return c.empty() ? fixe : lire (c, p);
 }
 
+/** Le Drive du filtre n'existe pas en mode Clean, qui est lineaire. */
+constexpr int filtreClean = 2;
+inline bool sansEffet (const Lane& l, int id) noexcept { return id == f_drv && l.ch[chFiltre] == filtreClean; }
+
 /** Le reglage sert-il a quelque chose ici ? Sinon le hasard n'y touche pas : ce qui est eteint reste eteint. */
 bool sert (const Lane& l, int id) noexcept;
 

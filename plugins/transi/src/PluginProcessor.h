@@ -93,6 +93,10 @@ public:
     transi::Atelier atelier;
     transi::Ecoute ecoute;
     double bpm() const noexcept { return tempo.load(); }
+    /** Part d'un coeur prise en ce moment par le plugin (1 = le temps reel entier), lissee. */
+    float chargeActuelle() const noexcept { return charge.load(); }
+    /** Compte les blocs audio : immobile, l'hote ne fait plus tourner le plugin. */
+    juce::uint32 blocs() const noexcept { return nbBlocs.load(); }
     double frequenceActuelle() const noexcept { return frequence.load(); }
     /** Place de la transition lancee par une note (0..1), -1 au repos. */
     double placeNote() const noexcept { return moteur.place(); }
@@ -134,6 +138,8 @@ private:
     transi::Moteur moteur;
     std::atomic<double> tempo { 120.0 }, tempoFond { 0.0 }, frequence { 0.0 };
     std::atomic<bool> noteInterface { false };
+    std::atomic<float> charge { 0.0f };
+    std::atomic<juce::uint32> nbBlocs { 0 };
     std::atomic<double> queue { 10.0 };
     juce::AudioBuffer<float> sortie;
     int rendusVus = 0;

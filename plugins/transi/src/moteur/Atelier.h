@@ -15,6 +15,7 @@ struct Rendu
     {
         std::vector<float> cretes; // sur la fenetre seulement, 0..1
         Releve releve;
+        double charge = 0; // calcul / temps reel, sur la fenetre (1 = un coeur entier)
     };
     static constexpr int nbCretes = 700;
     juce::AudioBuffer<float> son; // stereo, latence retiree
@@ -22,6 +23,7 @@ struct Rendu
     std::map<int, std::shared_ptr<const ParLane>> lanes; // par uid
     std::vector<float> cretes;
     int numero = 0;
+    double charge = 0; // ce que coute la transition jouee par une note : lanes entendues et master
     double secondes() const noexcept { return son.getNumSamples() / sr; }
 };
 using RenduPtr = std::shared_ptr<const Rendu>;

@@ -50,14 +50,14 @@ private:
     static int segmentEn (const Courbe& q, float p);
     bool bloc (float& a, float& b) const; // bloc du sample, en part de fenetre
     void trait (juce::Graphics& g, int id, float epais, float alpha) const;
-    void ajouter (juce::Point<float> s, bool libre);
+    void ajouter (juce::Point<float> s, bool libre, bool surTrait);
     void finirCrayon (bool marches);
     void menu (juce::Point<float> s);
 
     Contexte& ctx;
     const bool grand;
     Geste geste = Geste::aucun;
-    juce::Point<float> souris { -1, -1 }, depart;
+    juce::Point<float> souris { -1, -1 }, depart, dernierClic { -100, -100 }; // dernierClic : celui qui a pose un point
     Courbe avant;            // la courbe au debut du geste
     std::set<int> choisis;   // points choisis au debut du geste
     int prise = -1;

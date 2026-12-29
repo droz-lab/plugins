@@ -105,7 +105,7 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
     if (rang > 0)
     {
         ajoute (tete, bouton ("M", l->on ? "Couper la lane" : fr ("Lane coupée : elle ne coûte rien"), ! l->on, [this] { ctx.changerLane (rang, [] (Lane& x) { x.on = ! x.on; }); }), 22);
-        ajoute (tete, bouton ("S", "Solo", l->solo, [this] { ctx.changerLane (rang, [] (Lane& x) { x.solo = ! x.solo; }); }), 22);
+        ajoute (tete, bouton ("S", fr ("Solo : seules les lanes en solo s'entendent, même coupées par M"), l->solo, [this] { ctx.changerLane (rang, [] (Lane& x) { x.solo = ! x.solo; }); }), 22);
     }
     {
         auto b = std::make_unique<Discret> (Discret::Dessin::cadenas, "Cadenas", verrou ? fr ("Verrouillé : aucun random n'y touche") : fr ("Protéger des randoms"));
@@ -306,7 +306,7 @@ void Rangee::paint (juce::Graphics& g)
     }
     g.setColour (c::background);
     g.fillRect (largeurTete, 0, 1, getHeight());
-    const float al = l != nullptr && ! l->on ? .4f : 1.0f;
+    const float al = l != nullptr && ! l->on && ! l->solo ? .4f : 1.0f;
     const auto f = droz::ui::body (14.0f);
     const auto n = ctx.nom (rang);
     int liens = 0;

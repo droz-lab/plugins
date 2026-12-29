@@ -70,6 +70,23 @@ static std::vector<float> cretesDe (const juce::AudioBuffer<float>& b, int longu
     return c;
 }
 
+/** Temps de calcul par morceau, pendant la fenetre. */
+struct Chrono
+{
+    void partir() noexcept { t0 = juce::Time::getHighResolutionTicks(); }
+    void arreter (bool compte) noexcept
+    {
+        if (compte)
+        {
+            total += juce::Time::getHighResolutionTicks() - t0;
+            ++nb;
+        }
+    }
+    double part (int morceau, double sr) const noexcept { return nb > 0 ? juce::Time::highResolutionTicksToSeconds (total) * sr / ((double) nb * morceau) : 0.0; }
+    juce::int64 t0 = 0, total = 0;
+    int nb = 0;
+};
+
 /** Ce qui change le son d'une lane, en texte. */
 static juce::String cleDe (const Plan& p, int i, double sr, double bpm)
 {
@@ -139,12 +156,15 @@ RenduPtr Atelier::calculer (const Plan& p, double sr, double bpm, const std::fun
             juce::AudioBuffer<float> son (2, fenetre + K * 4);
             son.clear();
             int n = 0, calme = 0;
+            Chrono chrono;
             while (n < fenetre + queueMax)
             {
                 if ((n / K) % 64 == 0 && abandon())
                     return nullptr;
                 const auto t = h.avancer (d, bpm, K);
+                chrono.partir();
                 voie.rendre (p, i, d, t, b, t.fenetre ? &infos->releve : nullptr);
+                chrono.arreter (t.fenetre);
                 place (son, n + K);
                 for (int k = 0; k < 2; ++k)
                     son.copyFrom (k, n, b, k, 0, K);
@@ -155,6 +175,7 @@ RenduPtr Atelier::calculer (const Plan& p, double sr, double bpm, const std::fun
             }
             son.setSize (2, n, true, true, true);
             infos->cretes = cretesDe (son, fenetre);
+            infos->charge = chrono.part (K, sr);
             c.son = std::move (son);
             c.infos = infos;
             c.cle = cle;
@@ -164,6 +185,7 @@ RenduPtr Atelier::calculer (const Plan& p, double sr, double bpm, const std::fun
             somme.addFrom (k, 0, c.son, k, 0, c.son.getNumSamples());
         utile = juce::jmax (utile, c.son.getNumSamples());
         r->lanes[l.uid] = c.infos;
+        r->charge += c.infos->charge;
         if (! garder)
             c = {};
     }
@@ -177,6 +199,7 @@ RenduPtr Atelier::calculer (const Plan& p, double sr, double bpm, const std::fun
     maitre.lancer (p, d, h.zero (d, bpm, K));
     const int limite = fenetre + (int) (40.0 * sr);
     int n = 0, calme = 0, dernier = 0;
+    Chrono chrono;
     while (n < limite)
     {
         if ((n / K) % 256 == 0 && abandon())
@@ -184,7 +207,9 @@ RenduPtr Atelier::calculer (const Plan& p, double sr, double bpm, const std::fun
         place (somme, n + K);
         juce::AudioBuffer<float> vue (somme.getArrayOfWritePointers(), 2, n, K);
         const auto t = h.avancer (d, bpm, K);
+        chrono.partir();
         maitre.rendre (p, d, t, vue);
+        chrono.arreter (t.fenetre);
         n += K;
         const bool silence = vue.getMagnitude (0, K) < 1.0e-5f;
         calme = silence ? calme + K : 0;
@@ -201,6 +226,7 @@ RenduPtr Atelier::calculer (const Plan& p, double sr, double bpm, const std::fun
     if (longueur > fenetre)
         r->son.applyGainRamp (longueur - fondu, fondu, 1.0f, 0.0f);
     r->cretes = cretesDe (r->son, fenetre);
+    r->charge += chrono.part (K, sr);
     static std::atomic<int> compte { 0 };
     r->numero = ++compte;
     return r;

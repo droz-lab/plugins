@@ -88,6 +88,37 @@ void Regle::mouseDoubleClick (const juce::MouseEvent&)
     zoneChangee();
 }
 
+// ---------------------------------------------------------------- charge
+Jauge::Jauge()
+{
+    setTooltip (fr ("Patch : la part d'un cœur du processeur que demande cette transition jouée par une note MIDI ; à partir de 70 %, elle risque de craquer. "
+                    "CPU : ce que le plugin prend en ce moment. Le bouton Jouer lit un son déjà calculé, il ne coûte presque rien."));
+}
+void Jauge::montrer (int nouveauPatch, int nouveauCpu)
+{
+    if (nouveauPatch == patch && nouveauCpu == cpu)
+        return;
+    patch = nouveauPatch;
+    cpu = nouveauCpu;
+    repaint();
+}
+void Jauge::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds();
+    auto un = [&] (const juce::String& nom, int v, int lg)
+    {
+        auto z = r.removeFromRight (lg);
+        g.setColour (v >= 70 ? c::accent : c::text);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (v < 0 ? juce::String ("...") : juce::String (v) + " %", z.removeFromRight (42), juce::Justification::centredRight, false);
+        g.setColour (c::dim);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText (nom, z, juce::Justification::centredRight, false);
+    };
+    un ("CPU", cpu, 76);
+    un ("PATCH", patch, 96);
+}
+
 // ---------------------------------------------------------------- aide
 void PageAide::paint (juce::Graphics& g)
 {
@@ -150,6 +181,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     pile.setViewedComponent (&liste, false);
     pile.setScrollBarsShown (true, false);
     pile.setScrollBarThickness (8);
+    addAndMakeVisible (jauge);
     addChildComponent (page);
     regle.zoneChangee = [this]
     {
@@ -425,6 +457,14 @@ void PluginEditor::timerCallback()
         if (std::exchange (enAttente, false))
             jouer();
     }
+    if (++tours % 8 == 0) // quatre fois par seconde : lisible
+    {
+        const auto maintenant = juce::Time::getMillisecondCounter();
+        if (const auto b = processor.blocs(); std::exchange (blocsVus, b) != b)
+            dateBlocs = maintenant;
+        const bool tourne = maintenant - dateBlocs < 600;
+        jauge.montrer (r != nullptr ? juce::roundToInt (r->charge * 100) : -1, tourne ? juce::roundToInt (processor.chargeActuelle() * 100) : 0);
+    }
     if (occupe != calcul || std::abs (processor.bpm() - tempo) > .005)
     {
         calcul = occupe;
@@ -462,7 +502,9 @@ void PluginEditor::paint (juce::Graphics& g)
                                            : juce::String (e.lanes.size()) + (e.lanes.size() > 1 ? " lanes" : " lane") + " sur 10    " + juce::String (processor.bpm(), 1) + " BPM, "
                                                  + juce::String (e.duree (processor.bpm()), 1) + " s    "
                                                  + (ctx.vue.crayon ? fr ("crayon : dessine dans la lane, Maj pour des marches") : fr ("clic : un point, glisser : sélection, Alt + glisser : courber"));
-    droz::ui::drawFooter (g, getLocalBounds(), pied);
+    droz::ui::drawFooter (g, getLocalBounds().withRight (jauge.getX()), pied); // le reste du pied : la jauge
+    g.setColour (c::line);
+    g.fillRect (jauge.getX(), getHeight() - m::footer, getWidth() - jauge.getX(), 1);
     g.setColour (c::dim);
     g.setFont (droz::ui::caps (9.0f));
     g.drawText (fr ("DURÉE"), zLabels[0], juce::Justification::centredLeft, false);
@@ -496,6 +538,7 @@ void PluginEditor::resized()
     }
     auto r = getLocalBounds();
     page.setBounds (r);
+    jauge.setBounds (getWidth() - m::margin - 6 - 176, getHeight() - m::footer, 176, m::footer);
     r.removeFromTop (m::header);
     r.removeFromBottom (m::footer);
 
