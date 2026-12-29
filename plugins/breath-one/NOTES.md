@@ -5,7 +5,8 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
 ## Etat
 
 - v0.1.0 (Droz, 29/12/2026) : premier passage dans la chaine Droz. Memes fonctions, memes parametres et meme son que
-  Breath One V0.1 (rendu compare au bit pres sur `boucles/batterie-basse-resonance.wav`). Codes VST3 d'origine gardes
+  Breath One V0.1 : `src/dsp` et `PluginProcessor` inchanges, rendu compare au bit pres sur la boucle, Self actif
+  (seuil auto, 24 dB). Attention : aux reglages par defaut une piste seule ne creuse rien, `outil rendu` sort le son tel quel. Codes VST3 d'origine gardes
   (fabricant `Brth`, code `BrOn`) : les projets existants se rouvrent.
 - Habillage Droz, demande par yoy : en-tete avec logo, couleurs, polices, potards, cases a cocher. Memes vues, memes gestes, sauf un :
   sur un potard on glisse, on ne clique plus directement sur une valeur. Info-bulles ajoutees la ou il en manquait.
