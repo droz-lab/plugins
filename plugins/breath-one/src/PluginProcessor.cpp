@@ -298,7 +298,8 @@ void BreathAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 void BreathAudioProcessor::releaseResources()
 {
     // Instance arrêtée par l'hôte : les autres ne doivent plus lire ses dernières données.
-    if (slotIndex < 0) return;
+    // En export, une autre piste peut encore avoir besoin de la fin : on ne vide rien.
+    if (slotIndex < 0 || isNonRealtime()) return;
     auto& me = hub->slot (slotIndex);
     me.segmentStart.store (INT64_MIN);
     me.clearFrames();
@@ -597,7 +598,7 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
     // Juste après une boucle, les autres n'ont encore rien publié à cet endroit : on garde l'état.
     const bool holding = timelineMode && jumped && floorDiv (r + 1, kHop) * kHop <= segmentStart;
     float macro = holding || (m >= 0 && isStale (m)) ? lastMacro : 1.0f;
-    if (! holding) bypassAllTarget = 0.0f;
+    if (! holding && ! (m >= 0 && isStale (m))) bypassAllTarget = 0.0f;
     if (m >= 0 && got[(size_t) m])
     {
         macro = juce::jlimit (0.0f, 1.0f, fr[(size_t) m].macro);
@@ -903,7 +904,8 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
             const auto& relA = hub->relation (u, slotIndex);
             // Le séparateur reste en place tant que la relation existe, même avant les premières données du kick.
             const bool wanted = u != slotIndex && su.active.load (std::memory_order_relaxed) && su.family.load (std::memory_order_relaxed) == myFamily
-                             && relA.kickBass.load (std::memory_order_relaxed) && relA.assigned.load (std::memory_order_relaxed) && relA.enabled.load (std::memory_order_relaxed);
+                             && relA.kickBass.load (std::memory_order_relaxed) && relA.assigned.load (std::memory_order_relaxed) && relA.enabled.load (std::memory_order_relaxed)
+                             && (! weightInit[(size_t) u] || lastTarget[(size_t) u] > 0.5f);   // relation en veille : son d'origine
             splitWanted = splitWanted || wanted;
             if (wanted) hz = juce::jmax (hz, relA.highHz.load (std::memory_order_relaxed));
             if (kk.on || kk.env > 0.0f)
@@ -1029,7 +1031,6 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             progressSeen[(size_t) u] = now;
         }
 
-    fastPeak = kSilenceDb;
     stalledThisBlock = false;
     auto* left = buffer.getWritePointer (0);
     auto* right = numCh > 1 ? buffer.getWritePointer (1) : nullptr;
@@ -1057,6 +1058,7 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const auto level = follower.tick();
             if (timelineMode) me.publishFast (floorDiv (s + 1, kTick) - 1, level);
             fastPeak = juce::jmax (fastPeak, level.held);
+            fastReady = true;
         }
         if (floorMod (s + 1, kHop) == 0)
         {
@@ -1165,7 +1167,12 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             right[i] = oR;
     }
 
-    me.fastLive.store (fastPeak, std::memory_order_relaxed);   // plus fort niveau du bloc : aucun coup manqué à l'arrêt
+    if (fastReady)   // plus fort niveau du bloc : aucun coup manqué à l'arrêt
+    {
+        me.fastLive.store (fastPeak, std::memory_order_relaxed);
+        fastPeak = kSilenceDb;
+        fastReady = false;
+    }
     me.progress.fetch_add (n, std::memory_order_relaxed);
 }
 

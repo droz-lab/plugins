@@ -187,6 +187,7 @@ private:
     float splitMix = 0.0f, splitGain = 1.0f, splitHz = 150.0f;
     bool splitWanted = false, splitPrime = false;   // splitPrime : départ de lecture, le séparateur est en place d'emblée
     float fastPeak = breath::kSilenceDb;
+    bool fastReady = false;       // au moins un pas de contrôle depuis la dernière publication (blocs < 32)
 
     // Sources que l'hôte ne traite plus (désactivées, gelées) : leurs dernières données ne valent plus rien.
     std::array<int64_t, breath::kMaxInstances> progressSeen {};

@@ -1011,8 +1011,35 @@ int main()
             check (fantome.second > 0.4f, "Kick que l'hote ne traite plus : la basse n'est plus creusee");
             hb.playing = false;
             run (true, 0, 60, false);
+            // Buffer de 16, plus court qu'un pas de contrôle.
+            {
+                juce::AudioBuffer<float> pk (2, 16), pb (2, 16);
+                float v = 0.0f;
+                for (int i = 0; i < 48000; i += 16)
+                {
+                    for (int k = 0; k < 16; ++k) for (int c = 0; c < 2; ++c)
+                    {
+                        pk.setSample (c, k, 0.7f * std::sin (juce::MathConstants<float>::twoPi * 55.0f * (float) (i + k) / (float) kSr));
+                        pb.setSample (c, k, 0.5f * std::sin (juce::MathConstants<float>::twoPi * 500.0f * (float) (i + k) / (float) kSr));
+                    }
+                    kick->processBlock (pk, m);
+                    bass->processBlock (pb, m);
+                    if (i > 40000) v = juce::jmax (v, pb.getMagnitude (0, 16));
+                }
+                check (v < 0.05f, "Transport arrete, buffer de 16 : la basse reste creusee");
+            }
             const auto arret = run (false, 0, 150, false);
             check (arret.second > 0.4f, "Transport arrete, kick plus traite : la basse remonte");
+            // Pistes inversées : la relation dort, la basse sort telle quelle (sans latence, au même échantillon).
+            setP (*bass, "lookahead", 0.0f);
+            bass->prepareToPlay (kSr, 256);
+            setP (*kick, "priority", 3.0f);
+            run (true, 0, 60, false);
+            for (int k = 0; k < n; ++k) for (int c = 0; c < 2; ++c) { bk.setSample (c, k, 0.0f); bb.setSample (c, k, 0.3f); }
+            kick->processBlock (bk, m);
+            bass->processBlock (bb, m);
+            check (std::abs (bb.getSample (0, 0) - 0.3f) < 1.0e-4f, "Relation Kick Bass en veille : son d'origine");
+            setP (*kick, "priority", 1.0f);
         }
         setP (*bass, "lookahead", 0.0f);
     }

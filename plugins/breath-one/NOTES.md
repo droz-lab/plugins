@@ -16,6 +16,7 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
   - Cause du "0 sample" affiche par Ableton NON prouvee : la 0.2.0 annoncait deja bien sa latence a cet hote de test.
   - Relecture par un second agent : premier kick mal creuse, bord bas cache qui decalait la coupure, kick fantome (piste desactivee), basse
     coincee a l'arret, valeur non finie, synchro figee sur le buffer du projet. Tout corrige ; un test pour chacun sauf la synchro.
+    Seconde relecture : quatre defauts mineurs (buffer de 16 a l'arret, relation en veille dephasee, Bypass All, fin d'export), corriges, non relus.
   - Laisse : Dry/Wet a 0 % en Kick Bass rend un son dephase autour de la coupure, pas l'original exact (Bypass, si).
     pluginval (niveau 5) a plante deux fois a sa fermeture avant les dernieres corrections ; la pile
     relevee est dans sa propre boucle d'evenements Linux, apres SUCCESS. Pas revu ensuite en 7 essais (ni en 6 sur la 0.2.0).
