@@ -54,8 +54,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .puces .lien{color:var(--cyan);display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 .dessin{flex:none;height:168px;cursor:crosshair}.bande{height:32px;cursor:pointer}
 .ajout{display:flex;gap:6px;padding:2px 0 4px}
-#detail.grand{height:330px}#detail.grand #page{flex-wrap:wrap;align-content:flex-start;overflow:auto}
-#detail{flex:none;border-top:1px solid var(--line);height:196px;display:flex;flex-direction:column}
+#detail.grand{height:352px}#detail.grand #page{flex-wrap:wrap;align-content:flex-start;overflow:auto}
+#detail{flex:none;border-top:1px solid var(--line);height:204px;display:flex;flex-direction:column}
 #onglets button{flex:none}#onglets{display:flex;gap:4px;align-items:center;padding:7px 16px 5px}#onglets b{font-weight:600;margin-right:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #page{flex:1;display:flex;gap:8px;overflow-x:auto;padding:0 16px 8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .cadre{background:var(--panel);border-radius:3px;padding:7px 9px;flex:none;display:flex;flex-direction:column;gap:5px}
@@ -71,6 +71,7 @@ footer{flex:none;height:24px;border-top:1px solid var(--line);padding:4px 16px;c
 #menu button{display:flex;gap:7px;align-items:center;width:100%;border:0;text-align:left;height:26px}#menu button:hover{background:var(--line)}#menu .caps{padding:7px 9px 3px;display:block}#menu i{width:8px;height:8px;border-radius:50%;background:var(--c)}
 #aide{position:fixed;inset:0;background:#0e0f11e6;z-index:8;display:none;place-items:center;padding:16px;overflow:auto}#aide.vu{display:grid}
 #aide section{background:var(--panel);border-radius:3px;padding:18px 22px;max-width:720px;font-size:14px;line-height:1.5}#aide h2{margin:0 0 8px;font:600 14px "Lexend Exa";}#aide dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0 0 14px}#aide dt{color:var(--text);font-weight:600}#aide dd{margin:0;color:#c3cad0}
+.vr{border:0!important;background:none!important;height:14px!important;min-height:0!important;padding:0 3px!important;margin:0!important;color:var(--dim)!important;opacity:.4;display:block}.vr:hover,.vr:focus-visible{opacity:1}.vr.on{color:var(--accent)!important;opacity:1}.pot>.vr{margin:0 auto!important;width:36px;padding:0 12px!important}.vr svg{width:11px!important;height:11px!important}.t .vr{height:22px!important;padding:0 2px!important}.t .des{margin-left:auto;height:22px;padding:0 4px;color:var(--dim)}.puce>.ic{width:10px;height:10px;color:var(--accent)}
 svg.ic{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.5}.tete button:has(svg){padding:0 3px}
 .bts{display:flex;gap:2px;align-items:center;flex:none}.bts .m.on{background:var(--dim);border-color:var(--dim)}.bts .cad.on{background:none;border-color:var(--accent);color:var(--accent)}
 .prise{cursor:grab;color:var(--dim);width:13px;text-align:center;touch-action:none;flex:none}.lane.porte .tete,.lane.porte .zone{background:var(--line)}.lane.porte .tete{cursor:grabbing}
@@ -82,12 +83,12 @@ svg.ic{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke
 </head>
 <body>
 <div id="app">
-<header><img src="logo.png" alt="Droz"><h1>TRANSI</h1><span>maquette 2, son d'esquisse</span></header>
+<header><img src="logo.png" alt="Droz"><h1>TRANSI</h1><span>maquette 3, son d'esquisse</span></header>
 <div id="barre">
   <div><button id="retour" title="Tête de lecture au début" aria-label="Retour au début">|◀</button><button id="jouer" title="Joue depuis la tête de lecture (Espace). Dans le plugin, une note MIDI part toujours du début.">▶ Jouer</button><button id="boucle" title="Rejouer sans fin, ou en boucle dans la zone choisie sur la règle">Boucle</button></div>
   <div><span class="caps">Durée</span><select id="bars" title="Durée totale de la fenêtre"></select><span class="caps" style="margin-left:6px">BPM</span><span class="num" id="bpm" title="Glisser pour changer (dans le plugin : le tempo d'Ableton)"></span></div>
-  <div><button id="o-point" title="Points (V)">Points</button><button id="o-crayon" title="Crayon à main levée (B)">Crayon</button><button id="o-courber" title="Courber : glisser entre deux points (C). Dans le plugin, Alt + glisser fait pareil.">Courber</button><select id="grille" title="Aimant de la grille"><option value="0">Sans grille</option><option value="1">1 mesure</option><option value="0.5">1/2</option><option value="0.25">1/4</option><option value="0.125">1/8</option><option value="0.0625">1/16</option></select></div>
-  <div><span class="caps">Random</span><input type="range" id="dose" min="0" max="100" value="25" title="Jusqu'où le tirage s'éloigne de l'état actuel" aria-label="Dose du random"><span id="dosev" style="width:36px"></span><button id="rnd" title="Varie tout : réglages et courbes. N'allume aucun effet éteint.">Tout varier</button><button id="auto" title="Ne touche qu'aux automations : varie celles qui existent et en dessine de nouvelles">Automations</button></div>
+  <div><button id="o-point" title="Points (V)">Points</button><button id="o-crayon" title="Crayon à main levée (B)">Crayon</button><select id="grille" title="Aimant de la grille"><option value="0">Sans grille</option><option value="1">1 mesure</option><option value="0.5">1/2</option><option value="0.25">1/4</option><option value="0.125">1/8</option><option value="0.0625">1/16</option></select></div>
+  <div><span class="caps">Random</span><input type="range" id="dose" min="0" max="100" value="25" title="Jusqu'où le tirage s'éloigne de l'état actuel" aria-label="Dose du random"><span id="dosev" style="width:36px"></span><button id="rnd" title="Varie tout : réglages et courbes. N'allume aucun effet éteint.">Tout varier</button><button id="auto" title="Ne touche qu'aux automations : varie celles qui existent et en dessine de nouvelles">Automations</button><button id="srcs" title="Chaque lane prend un autre son : table d'onde, bruit ou sample. Réglages et courbes ne bougent pas.">Sources</button></div>
   <div class="fin"><select id="preset" title="Presets"></select><button id="annuler" title="Annuler (Ctrl+Z)">↶</button><button id="retablir" title="Rétablir (Ctrl+Maj+Z)">↷</button><button id="wav" title="Dans le plugin : glisser vers Ableton">WAV</button><button id="b-aide" title="Aide">?</button></div>
 </div>
 <div id="regle"><div><span class="caps">Ligne centrale</span><b id="avap"></b><span id="etat"></span></div><canvas id="c-regle" title="Clic : tête de lecture. Glisser : zone à écouter. Double-clic : tout. Triangle orange : ligne centrale."></canvas></div>
@@ -101,13 +102,15 @@ svg.ic{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke
 <dt>Glisser un point</dt><dd>le déplace, avec toute la sélection. Maj : sans la grille.</dd>
 <dt>Double-clic sur un point</dt><dd>le supprime (ou Suppr pour la sélection).</dd>
 <dt>Glisser la ligne</dt><dd>monte ou descend le segment.</dd>
-<dt>C ou Courber</dt><dd>glisser entre deux points courbe le segment. Dans le plugin, Alt + glisser fera pareil : ici la page garde Alt pour ses commentaires.</dd>
+<dt>Alt + glisser</dt><dd>entre deux points, courbe le segment. Dans l'aperçu en ligne, la page garde Alt pour ses commentaires ; dans le plugin, ça marche.</dd>
 <dt>Règle du haut</dt><dd>un clic pose la tête de lecture, glisser choisit une zone à écouter, double-clic revient à tout.</dd>
 <dt>⠿ dans une lane</dt><dd>glisser pour changer l'ordre des lanes.</dd>
 <dt>B ou Crayon</dt><dd>dessin à main levée. Maj + dessiner : en marches, calées sur la grille.</dd>
 <dt>Clic droit</dt><dd>formes toutes prêtes, lien à une courbe maîtresse, segment droit. Aussi dans les boutons Formes et Lier.</dd>
 <dt>Ctrl C, V, A, Z</dt><dd>copier, coller à la souris, tout prendre, annuler.</dd>
-<dt>∿ sous un potard</dt><dd>crée ou montre sa courbe. Double-clic sur un potard : valeur par défaut.</dd>
+<dt>∿ sous un potard</dt><dd>crée ou montre sa courbe. Ctrl + clic : supprime l'automation, le potard reprend sa valeur. Double-clic sur un potard : valeur par défaut.</dd>
+<dt>Cadenas</dt><dd>sur une lane, un réglage, un choix ou une courbe maîtresse : aucun random n'y touche.</dd>
+<dt>Dé d'un module</dt><dd>un autre son dans ce module, et ses réglages bougent selon la jauge.</dd>
 <dt>Coupure nette</dt><dd>deux points l'un au-dessus de l'autre (amène un point contre son voisin).</dd></dl>
 <h2>Ce que montre la maquette</h2><p style="margin:0 0 12px;color:#c3cad0">Les lanes, le dessin, les liens, les modules et le random sont ceux prévus pour le plugin. Le son est une esquisse écrite pour l'occasion : les vrais modules CCB et IDGems sonneront autrement. Tes samples chargés ici restent sur ta machine et sont à recharger à la prochaine ouverture.</p>
 <button id="ferme" class="on">Fermer</button></section></div>
@@ -139,7 +142,7 @@ function fini(ui = true) { const j = JSON.stringify(st); if (j !== hist[hi]) { h
 function aller(d) { if (hi + d < 0 || hi + d >= hist.length) return; hi += d; st = JSON.parse(hist[hi]); sel.clear(); tout(); garder(); calculer(); }
 function boutons() { $('annuler').disabled = hi <= 0; $('retablir').disabled = hi >= hist.length - 1; }
 let dit; function dire(t) { $('pied').textContent = t; clearTimeout(dit); dit = setTimeout(pied, 5000); }
-function pied() { $('pied').textContent = st.lanes.length + ' lane' + (st.lanes.length > 1 ? 's' : '') + ' sur 10  -  ' + st.bpm + ' BPM, ' + T.dur(st).toFixed(1) + ' s  -  ' + (vue.outil === 'crayon' ? 'crayon : dessine dans la lane, Maj pour des marches' : vue.outil === 'courber' ? 'courber : glisse de haut en bas entre deux points' : 'clic : un point, glisser : sélection, C : courber') + '  -  ? pour tous les gestes'; }
+function pied() { $('pied').textContent = st.lanes.length + ' lane' + (st.lanes.length > 1 ? 's' : '') + ' sur 10  -  ' + st.bpm + ' BPM, ' + T.dur(st).toFixed(1) + ' s  -  ' + (vue.outil === 'crayon' ? 'crayon : dessine dans la lane, Maj pour des marches' : 'clic : un point, glisser : sélection, Alt + glisser : courber') + '  -  ? pour tous les gestes'; }
 
 // ---------------------------------------------------------------- calcul du son (une lane a la fois, seulement ce qui a change)
 let jeton = 0, minuteur;
@@ -149,7 +152,7 @@ async function rendre() {
   const moi = ++jeton, etat = JSON.parse(JSON.stringify(st)), solo = etat.lanes.some(l => l.solo), neuf = {}, L = etat.lanes.filter(l => l.on && (!solo || l.solo)), bufs = [];
   $('etat').textContent = 'calcul du son...';
   for (const l of L) {
-    const cle = JSON.stringify([Object.assign({}, l, { open: 0, act: 0, name: 0, solo: 0, lock: 0, gen: 0, on: 0 }), etat.bars, etat.centre, etat.bpm, etat.masters.map(m => m.pts), !!S[l.smp.id]]);
+    const cle = JSON.stringify([Object.assign({}, l, { open: 0, act: 0, name: 0, solo: 0, lock: 0, vr: 0, gen: 0, on: 0 }), etat.bars, etat.centre, etat.bpm, etat.masters.map(m => m.pts), !!S[l.smp.id]]);
     let c = cache[l.id];
     if (!c || c.cle !== cle) {
       await pause(); if (moi !== jeton) return;
@@ -265,12 +268,12 @@ function ecran() {
 }
 
 // ---------------------------------------------------------------- construction des lignes
-const puce = (L, i) => `<span class="puce ${L.links[i] ? 'lie' : ''} ${L.act === i ? 'act' : ''}" style="--c:${COUL[P[i].f]}" data-a="act" data-p="${i}" title="${L.links[i] ? 'Suit ' + st.masters[L.links[i].m].name : 'Courbe dessinée'}"><i></i>${P[i].n}<button data-a="retirer" data-p="${i}" title="Retirer cette automation" aria-label="Retirer">×</button></span>`;
+const puce = (L, i) => `<span class="puce ${L.links[i] ? 'lie' : ''} ${L.act === i ? 'act' : ''}" style="--c:${COUL[P[i].f]}" data-a="act" data-p="${i}" title="${L.links[i] ? 'Suit ' + st.masters[L.links[i].m].name : 'Courbe dessinée'}"><i></i>${P[i].n}${L.vr[i] ? IC.cad : ''}<button data-a="retirer" data-p="${i}" title="Retirer cette automation" aria-label="Retirer">×</button></span>`;
 function construire() {
   const haut = $('lanes').scrollTop;
   $('lanes').innerHTML = lignes().map(r => {
     const o = r.o, m = r.k === 'm', ma = r.id === 'master', u = m ? [] : utiles(o), k = !m && o.links[o.act];
-    const bts = m ? '' : `<span class="bts">${ma ? '' : `<button class="m ${o.on ? 'nu' : 'on'}" data-a="on" title="Muter la lane" aria-pressed="${!o.on}">M</button><button class="${o.solo ? 'on' : 'nu'}" data-a="solo" title="Solo" aria-pressed="${o.solo}">S</button>`}<button class="cad ${o.lock ? 'on' : 'nu'}" data-a="cadenas" title="${o.lock ? 'Verrouillée : aucun random n’y touche' : 'Protéger cette lane des randoms'}" aria-label="Cadenas" aria-pressed="${o.lock}">${o.lock ? IC.cad : IC.lib}</button><button class="nu" data-a="de" ${o.lock ? 'disabled' : ''} title="Random des automations de cette lane seulement" aria-label="Random des automations">${IC.de}</button></span>`;
+    const bts = m ? `<span class="bts"><button class="cad ${o.lock ? 'on' : 'nu'}" data-a="cadenas" title="${o.lock ? 'Verrouillée' : 'Protéger cette courbe des randoms'}" aria-label="Cadenas" aria-pressed="${!!o.lock}">${o.lock ? IC.cad : IC.lib}</button></span>` : `<span class="bts">${ma ? '' : `<button class="m ${o.on ? 'nu' : 'on'}" data-a="on" title="Muter la lane" aria-pressed="${!o.on}">M</button><button class="${o.solo ? 'on' : 'nu'}" data-a="solo" title="Solo" aria-pressed="${o.solo}">S</button>`}<button class="cad ${o.lock ? 'on' : 'nu'}" data-a="cadenas" title="${o.lock ? 'Verrouillée : aucun random n’y touche' : 'Protéger cette lane des randoms'}" aria-label="Cadenas" aria-pressed="${o.lock}">${o.lock ? IC.cad : IC.lib}</button><button class="nu" data-a="de" ${o.lock ? 'disabled' : ''} title="Random des automations de cette lane seulement" aria-label="Random des automations">${IC.de}</button></span>`;
     const tete = `<div class="tete" data-a="choisir"><div class="l1">${m || ma ? '' : '<span class="prise" title="Glisser pour déplacer la lane">⠿</span>'}<button class="nu" data-a="plier" title="Replier ou ouvrir">${o.open ? '▾' : '▸'}</button><span class="nom" title="${m || ma ? '' : 'Double-clic : renommer'}">${m ? 'Courbe ' + esc(o.name) : esc(nom(o))}<small>${m ? lies(r.i).length + ' liés' : ma ? 'FX' : T.SRC[o.type].n}</small></span>${bts}${ma ? '' : '<button class="nu" data-a="plus" title="Autres actions" aria-label="Autres actions">⋯</button>'}</div>${o.open && !m && !ma ? `<div class="l2">${Object.keys(T.SRC).map(t => `<button data-a="type" data-t="${t}" class="${o.type === t ? 'on' : ''}">${{ synth: 'Synthé', sample: 'Sample', grain: 'Granulaire' }[t]}</button>`).join('')}</div>` : ''}</div>`;
     if (!o.open) return `<div class="lane ${m ? 'maitre' : ''} ${vue.sel === r.id ? 'sel' : ''} ${o.on === false ? 'off' : ''}" data-id="${r.id}">${tete}<div class="zone" data-a="plier"><canvas class="bande" data-id="${r.id}"></canvas></div></div>`;
     let p;
@@ -281,7 +284,9 @@ function construire() {
   }).join('') + `<div class="ajout"><button id="nl" ${st.lanes.length > 9 ? 'disabled' : ''}>+ Lane</button><button id="nm" ${st.masters.length > 3 ? 'disabled' : ''}>+ Courbe maîtresse</button><button id="replier">Tout replier</button></div>`;
   $('lanes').scrollTop = haut;
 }
-const pot = (L, i) => { const y = L.v[i], auto = L.curves[i] || L.links[i], c = COUL[P[i].f], a = -2.36, b = a + 4.72 * y, z = t => [21 + 17 * Math.sin(t), 21 - 17 * Math.cos(t)].map(v => v.toFixed(1)).join(' '), arc = (u, v) => `M${z(u)}A17 17 0 ${v - u > Math.PI ? 1 : 0} 1 ${z(v)}`; return `<div class="pot ${auto ? 'auto' : ''}" style="--c:${c}" data-p="${i}" title="${P[i].n}. Glisser pour régler, double-clic : valeur par défaut"><span class="caps">${COURT[i] || P[i].n}</span><svg viewBox="0 0 42 42" fill="none" stroke-width="2"><path d="${arc(a, 2.36)}" stroke="#3a4047"/>${auto ? `<path d="M10 24c5-14 7-14 11-3s7 9 11-4" stroke="${c}"/>` : `<path d="${arc(a, b + .001)}" stroke="#ff5b1f"/><path d="M${(21 + 8 * Math.sin(b)).toFixed(1)} ${(21 - 8 * Math.cos(b)).toFixed(1)}L${(21 + 13 * Math.sin(b)).toFixed(1)} ${(21 - 13 * Math.cos(b)).toFixed(1)}" stroke="#eceff1"/>`}</svg><em>${auto ? (L.links[i] ? 'suit ' + st.masters[L.links[i].m].name : 'courbe') : texte(L, i, y)}</em><button data-a="courbe" data-p="${i}" title="Créer ou montrer sa courbe">∿</button></div>`; };
+/** Petit cadenas d'un reglage ou d'un choix : aucun random n'y touche. */
+const cadP = (L, i, n) => `<button class="vr ${L.vr[i] ? 'on' : ''}" data-vr="${i}" aria-pressed="${!!L.vr[i]}" aria-label="Cadenas ${n}" title="${n} : ${L.vr[i] ? 'verrouillé, aucun random n’y touche' : 'protéger des randoms'}">${L.vr[i] ? IC.cad : IC.lib}</button>`;
+const pot = (L, i) => { const y = L.v[i], auto = L.curves[i] || L.links[i], c = COUL[P[i].f], a = -2.36, b = a + 4.72 * y, z = t => [21 + 17 * Math.sin(t), 21 - 17 * Math.cos(t)].map(v => v.toFixed(1)).join(' '), arc = (u, v) => `M${z(u)}A17 17 0 ${v - u > Math.PI ? 1 : 0} 1 ${z(v)}`; return `<div class="pot ${auto ? 'auto' : ''}" style="--c:${c}" data-p="${i}" title="${P[i].n}. Glisser pour régler, double-clic : valeur par défaut">${cadP(L, i, P[i].n)}<span class="caps">${COURT[i] || P[i].n}</span><svg viewBox="0 0 42 42" fill="none" stroke-width="2"><path d="${arc(a, 2.36)}" stroke="#3a4047"/>${auto ? `<path d="M10 24c5-14 7-14 11-3s7 9 11-4" stroke="${c}"/>` : `<path d="${arc(a, b + .001)}" stroke="#ff5b1f"/><path d="M${(21 + 8 * Math.sin(b)).toFixed(1)} ${(21 - 8 * Math.cos(b)).toFixed(1)}L${(21 + 13 * Math.sin(b)).toFixed(1)} ${(21 - 13 * Math.cos(b)).toFixed(1)}" stroke="#eceff1"/>`}</svg><em>${auto ? (L.links[i] ? 'suit ' + st.masters[L.links[i].m].name : 'courbe') : texte(L, i, y)}</em><button data-a="courbe" data-p="${i}" title="${auto ? 'Montrer sa courbe. Ctrl + clic : supprimer l’automation' : 'Créer sa courbe'}">∿</button></div>`; };
 const liste = (c, v, extra) => `<select data-c="${c}" ${extra || ''}>${T.CH[c.replace(/\d/, '')].map((n, i) => `<option value="${i}" ${i === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 function detail() {
@@ -291,31 +296,32 @@ function detail() {
   const mod = tab === 'Effets' && T.FX[vue.mod] && T.FX[vue.mod].c && L.order.includes(vue.mod) ? vue.mod : null; $('detail').classList.toggle('grand', mod === 'reverb');
   $('onglets').innerHTML = `<b>${esc(nom(L))}</b>` + tabs.map(t => `<button data-tab="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('') + (mod ? `<button data-ferme="1">‹ Tous les effets</button><button class="${L.fx[mod] ? 'on' : ''}" data-actif="${mod}">${T.FX[mod].n} : ${L.fx[mod] ? 'on' : 'off'}</button>` : tab === 'Effets' ? '<span style="color:var(--dim);margin-left:8px">Le son traverse de gauche à droite. Glisse ⠿ pour changer l’ordre. Clique sur Délai ou Reverb pour ouvrir le module entier.</span>' : '');
   const cadre = (t, p, ex) => `<div class="cadre"><div class="t"><span class="caps">${t}</span>${ex || ''}</div><div class="pots">${p.map(i => pot(L, i)).join('')}</div></div>`;
+  const des = m => `<button class="nu des" data-de="${m}" ${L.lock ? 'disabled' : ''} title="Un autre son dans ce module" aria-label="Random du module">${IC.de}</button>`;
   let h = '';
   if (tab === 'Source') {
     h = cadre('Lane', ['vol', 'pitch', 'pan', 'out']);
-    if (L.type === 'synth') h += cadre('Wavetable', ['wt_lvl', 'wt_pos', 'wt_str', 'wt_shift'], liste('table', L.ch.table) + `<select data-c="root" title="Note de base">${Array.from({ length: 61 }, (_, i) => i + 24).map(n => `<option value="${n}" ${n === L.ch.root ? 'selected' : ''}>${NOTES[n % 12]}${Math.floor(n / 12) - 2}</option>`).join('')}</select>`) + cadre('Unisson', ['wt_det', 'wt_bld', 'wt_spr'], `<select data-c="uni" title="Nombre de voix">${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${i + 1 === L.ch.uni ? 'selected' : ''}>${i + 1} voix</option>`).join('')}</select>`) + cadre('Noise', ['nz_lvl', 'nz_tone'], liste('noise', L.ch.noise));
+    if (L.type === 'synth') h += cadre('Wavetable', ['wt_lvl', 'wt_pos', 'wt_str', 'wt_shift'], liste('table', L.ch.table) + cadP(L, 'table', 'Table') + `<select data-c="root" title="Note de base">${Array.from({ length: 61 }, (_, i) => i + 24).map(n => `<option value="${n}" ${n === L.ch.root ? 'selected' : ''}>${NOTES[n % 12]}${Math.floor(n / 12) - 2}</option>`).join('')}</select>` + des('onde')) + cadre('Unisson', ['wt_det', 'wt_bld', 'wt_spr'], `<select data-c="uni" title="Nombre de voix">${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${i + 1 === L.ch.uni ? 'selected' : ''}>${i + 1} voix</option>`).join('')}</select>` + cadP(L, 'uni', 'Voix') + des('uni')) + cadre('Noise', ['nz_lvl', 'nz_tone'], liste('noise', L.ch.noise) + cadP(L, 'noise', 'Type de bruit') + des('noise'));
     else {
       const q = L.smp, b = (k, n, t) => `<button data-s="${k}" class="${q[k] ? 'on' : ''}" title="${t}">${n}</button>`, ids = Object.keys(S);
-      const choix = `<select data-c="smp" title="Son de la lane">${ids.map(i => `<option value="${i}" ${i === q.id ? 'selected' : ''}>${esc(S[i].name)}</option>`).join('')}${S[q.id] ? '' : '<option selected>à recharger</option>'}</select><button data-a="charger">Charger</button>`;
+      const choix = `<select data-c="smp" title="Son de la lane">${ids.map(i => `<option value="${i}" ${i === q.id ? 'selected' : ''}>${esc(S[i].name)}</option>`).join('')}${S[q.id] ? '' : '<option selected>à recharger</option>'}</select><button data-a="charger">Charger</button>${cadP(L, 'smp', 'Sample')}${des(L.type)}`;
       h += `<div class="ecran"><canvas id="c-src" title="${L.type === 'grain' ? 'Les grains, à l’endroit du sample où ils sont pris' : 'Ton sample, et où il est lu'}"></canvas></div>`;
       h += L.type === 'grain' ? cadre('Granulaire', T.SRC.grain.p, choix) : `<div class="cadre"><div class="t"><span class="caps">Sample</span>${choix}</div><div class="pots">${pot(L, 'sm_scan')}<div style="display:grid;grid-template-columns:auto auto;gap:5px;padding:12px 6px"><button data-f="1" class="${q.fit === 1 ? 'on' : ''}" title="Étire le sample sur toute la transition">Fit</button><button data-f="2" class="${q.fit === 2 ? 'on' : ''}" title="Étire le sample du début à la ligne centrale">Fit 1/2</button>${b('loop', 'Boucle', 'Répéter le sample')}${b('rev', 'Envers', 'Lecture à l’envers')}${b('tape', 'Tape', 'Ralentir fait descendre la hauteur, comme une bande')}</div></div></div>`;
     }
     h += cadre('Passage (Doppler)', ['passage', 'pass_w']);
-  } else if (tab === 'Mouvement') h = [0, 1].map(j => { const f = L.lfo[j]; return `<div class="cadre ${f.on ? '' : 'eteint'}"><div class="t"><button class="pt ${f.on ? 'on' : ''}" data-lfo="${j}" title="Allumer" aria-label="LFO ${j + 1} actif"></button><span class="caps">LFO ${j + 1}</span>${liste('shape' + j, f.shape)}<span style="color:var(--dim)">bouge</span><select data-c="target${j}">${T.paramsOf(L).filter(i => !/^l[12]_|^pass_w/.test(i)).map(i => `<option value="${i}" ${i === f.target ? 'selected' : ''}>${FAM[P[i].f]} : ${P[i].n}</option>`).join('')}</select></div><div class="pots">${pot(L, `l${j + 1}_spd`)}${pot(L, `l${j + 1}_amt`)}</div></div>`; }).join('') + cadre('Passage (Doppler)', ['passage', 'pass_w']);
+  } else if (tab === 'Mouvement') h = [0, 1].map(j => { const f = L.lfo[j]; return `<div class="cadre ${f.on ? '' : 'eteint'}"><div class="t"><button class="pt ${f.on ? 'on' : ''}" data-lfo="${j}" title="Allumer" aria-label="LFO ${j + 1} actif"></button><span class="caps">LFO ${j + 1}</span>${liste('shape' + j, f.shape)}${cadP(L, 'shape' + j, 'Forme')}<span style="color:var(--dim)">bouge</span><select data-c="target${j}">${T.paramsOf(L).filter(i => !/^l[12]_|^pass_w/.test(i)).map(i => `<option value="${i}" ${i === f.target ? 'selected' : ''}>${FAM[P[i].f]} : ${P[i].n}</option>`).join('')}</select></div><div class="pots">${pot(L, `l${j + 1}_spd`)}${pot(L, `l${j + 1}_amt`)}</div></div>`; }).join('') + cadre('Passage (Doppler)', ['passage', 'pass_w']);
   else if (mod) {
     const seg = (c, t) => `<span class="seg" title="${t}">${T.CH[c].map((n, i) => `<button data-ch="${c}" data-v="${i}" class="${L.ch[c] === i ? 'on' : ''}">${n}</button>`).join('')}</span>`;
     h = `<div class="ecran"><canvas id="c-src"></canvas></div>`;
-    if (mod === 'delay') h += cadre('Échos', ['dl_time', 'dl_fb', 'dl_mix'], seg('dlmode', 'Routage gauche et droite')) + cadre('Bande', ['dl_tone', 'dl_age'], seg('dltc', 'Changement de temps : la hauteur glisse (Tape) ou fondu propre (Jump)')) + cadre('Temps', ['dl_off'], seg('dlsync', 'Temps libre ou calé sur le tempo')) + cadre('Stéréo', [L.ch.dlmode === 2 ? 'dl_foc' : 'dl_wid'], L.ch.dlmode === 1 ? seg('dlpp', 'Côté du premier écho') : '') + cadre('Dynamique', ['dl_duck']);
-    else h += cadre('Espace', ['r_dec', 'r_size', 'r_pre', 'r_diff', 'r_er'], seg('rpsync', 'Pre-delay libre ou calé sur le tempo')) + cadre('Tonalité', ['r_lo', 'r_hi', 'r_damp', 'r_bass'], seg('rmode', 'Caractère')) + cadre('Mouvement', ['r_mod', 'r_rate', 'r_wid']) + cadre('Dynamique', ['r_duck', 'r_drel', 'r_frz']) + cadre('Sortie', ['r_mix']);
+    if (mod === 'delay') h += cadre('Échos', ['dl_time', 'dl_fb', 'dl_mix'], seg('dlmode', 'Routage gauche et droite') + cadP(L, 'dlmode', 'Mode')) + cadre('Bande', ['dl_tone', 'dl_age'], seg('dltc', 'Changement de temps : la hauteur glisse (Tape) ou fondu propre (Jump)')) + cadre('Temps', ['dl_off'], seg('dlsync', 'Temps libre ou calé sur le tempo')) + cadre('Stéréo', [L.ch.dlmode === 2 ? 'dl_foc' : 'dl_wid'], L.ch.dlmode === 1 ? seg('dlpp', 'Côté du premier écho') : '') + cadre('Dynamique', ['dl_duck']);
+    else h += cadre('Espace', ['r_dec', 'r_size', 'r_pre', 'r_diff', 'r_er'], seg('rpsync', 'Pre-delay libre ou calé sur le tempo')) + cadre('Tonalité', ['r_lo', 'r_hi', 'r_damp', 'r_bass'], seg('rmode', 'Caractère') + cadP(L, 'rmode', 'Caractère')) + cadre('Mouvement', ['r_mod', 'r_rate', 'r_wid']) + cadre('Dynamique', ['r_duck', 'r_drel', 'r_frz']) + cadre('Sortie', ['r_mix']);
   }
-  else h = (ma ? cadre('Entrée (fixe)', ['m_in']) : '') + L.order.map(f => { const q = T.FX[f]; return `<div class="cadre fx ${L.fx[f] ? '' : 'eteint'}" data-fx="${f}"><div class="t"><span class="poignee" title="Glisser pour changer l'ordre">⠿</span><button class="pt ${L.fx[f] ? 'on' : ''}" data-on="${f}" title="Allumer ou éteindre" aria-label="${q.n} actif"></button>${q.c ? `<button class="caps ouvrir" data-mod="${f}" title="Ouvrir le module entier">${q.n}</button>` : `<span class="caps">${q.n}</span>`}${q.m ? liste(q.m, L.ch[q.m]) : ''}<span style="flex:1"></span><button class="nu" data-dep="-1" title="Plus tôt dans la chaîne">‹</button><button class="nu" data-dep="1" title="Plus tard dans la chaîne">›</button></div><div class="pots">${(q.c || q.p).map(i => pot(L, i)).join('')}</div></div>`; }).join('');
+  else h = (ma ? cadre('Entrée (fixe)', ['m_in']) : '') + L.order.map(f => { const q = T.FX[f]; return `<div class="cadre fx ${L.fx[f] ? '' : 'eteint'}" data-fx="${f}"><div class="t"><span class="poignee" title="Glisser pour changer l'ordre">⠿</span><button class="pt ${L.fx[f] ? 'on' : ''}" data-on="${f}" title="Allumer ou éteindre" aria-label="${q.n} actif"></button>${q.c ? `<button class="caps ouvrir" data-mod="${f}" title="Ouvrir le module entier">${q.n}</button>` : `<span class="caps">${q.n}</span>`}${q.m ? liste(q.m, L.ch[q.m]) + (q.m === 'fmode' ? '' : cadP(L, q.m, 'Mode')) : ''}</div><div class="pots">${(q.c || q.p).map(i => pot(L, i)).join('')}</div></div>`; }).join('');
   $('page').innerHTML = h; ecran();
 }
 function tout() {
   if (!lignes().some(r => r.id === vue.sel)) vue.sel = st.lanes[0] ? st.lanes[0].id : 'master';
   $('bars').value = st.bars; $('bpm').textContent = st.bpm; $('grille').value = vue.grille; $('dose').value = vue.dose; $('dose').style.setProperty('--v', vue.dose + '%'); $('dosev').textContent = vue.dose + ' %'; $('preset').value = T.PRESETS[st.name] ? st.name : '';
-  $('o-courber').classList.toggle('on', vue.outil === 'courber'); $('o-point').classList.toggle('on', vue.outil === 'point'); $('o-crayon').classList.toggle('on', vue.outil === 'crayon');
+  $('o-point').classList.toggle('on', vue.outil === 'point'); $('o-crayon').classList.toggle('on', vue.outil === 'crayon');
   const c = st.centre * st.bars, n = x => (Math.round(x * 100) / 100).toString().replace('.', ','); $('avap').textContent = n(c) + ' avant, ' + n(st.bars - c) + ' après';
   construire(); detail(); boutons(); pied(); dessiner();
 }
@@ -354,12 +360,12 @@ $('lanes').addEventListener('click', e => {
   if (a === 'choisir') { if (document.querySelector('.sel')?.dataset.id !== r.id) { document.querySelectorAll('.lane').forEach(q => q.classList.toggle('sel', q === li)); detail(); garder(); } }
   else if (a === 'plier') { o.open = !o.open; fini(); }
   else if (a === 'on' || a === 'solo') { o[a] = !o[a]; fini(); }
-  else if (a === 'cadenas') { o.lock = !o.lock; fini(); dire(o.lock ? nom(o) + ' est verrouillée : aucun random n’y touche.' : nom(o) + ' est déverrouillée.'); }
+  else if (a === 'cadenas') { o.lock = !o.lock; fini(); const q = r.k === 'm' ? 'Courbe ' + o.name : nom(o); dire(o.lock ? q + ' est verrouillée : aucun random n’y touche.' : q + ' est déverrouillée.'); }
   else if (a === 'de') { if (!vue.dose) return dire('La jauge du random est à 0 % : rien ne change.'); st = T.automations(st, vue.dose / 100, (Math.random() * 1e9) | 0, [r.id]); sel.clear(); fini(); dire('Nouvelles automations dans ' + nom(ligne(r.id).o) + ', à ' + vue.dose + ' %. Rien d’autre ne bouge.'); }
   else if (a === 'type') { if (o.type !== z.dataset.t) { const n = T.lane(z.dataset.t), neuf = T.paramsOf(n), v = Object.assign({}, n.v); neuf.forEach(i => { if (i in o.v) v[i] = o.v[i]; }); o.type = z.dataset.t; o.v = v; [o.curves, o.links].forEach(c => { for (const i in c) if (!neuf.includes(i)) delete c[i]; }); o.lfo.forEach(f => { if (!neuf.includes(f.target)) f.target = 'vol'; }); if (!neuf.includes(o.act)) o.act = 'vol'; vue.tab = 'Source'; fini(); } }
   else if (a === 'plus') menu(e.clientX, e.clientY, r.k === 'm' ? [{ n: 'Supprimer (les réglages gardent leur forme)', f: () => { lies(r.i).forEach(([L, i]) => delier(L, i)); st.masters.splice(r.i, 1); st.masters.forEach((m, i) => m.name = 'M' + (i + 1)); st.lanes.concat([st.master]).forEach(L => { for (const i in L.links) if (L.links[i].m > r.i) L.links[i].m--; }); fini(); } }] : [{ n: 'Renommer', f: () => renommer(r.id) }].concat(st.lanes.length < 10 ? [{ n: 'Dupliquer', f: () => { const c = JSON.parse(JSON.stringify(o)); c.id = 'l' + Date.now().toString(36); c.seed = 1 + Math.max(...st.lanes.map(q => q.seed)); if (c.name) c.name += ' bis'; c.solo = false; st.lanes.splice(r.i + 1, 0, c); vue.sel = c.id; fini(); } }] : [], st.lanes.length > 1 ? [{ n: 'Supprimer', f: () => { st.lanes.splice(r.i, 1); fini(); } }] : []));
   else if (a === 'act') { o.act = p; sel.clear(); garder(); tout(); }
-  else if (a === 'retirer') { if (o.curves[p]) o.v[p] = T.at(o.curves[p], 0); delete o.curves[p]; delete o.links[p]; if (o.act === p) o.act = utiles(o)[0] || (r.id === 'master' ? 'm_in' : 'vol'); sel.clear(); fini(); }
+  else if (a === 'retirer') { retirer(o, p); }
   else if (a === 'ajouter') menu(e.clientX, e.clientY, parFamille(o, i => montrer(o, i, true)));
   else if (a === 'lier') menu(e.clientX, e.clientY, menuLier(o, o.act));
   else if (a === 'lierici') menu(e.clientX, e.clientY, [{ t: 'Dans quelle lane ?' }].concat(st.lanes.concat([st.master]).map(L => ({ n: nom(L), f: () => setTimeout(() => menu(e.clientX, e.clientY, parFamille(L, i => { lier(L, i, r.i); vue.sel = r.id; tout(); }))) }))));
@@ -368,6 +374,10 @@ $('lanes').addEventListener('click', e => {
   else if (a === 'delier') { delier(o, o.act); fini(); }
   else if (a === 'formes') menu(e.clientX, e.clientY, formes(r));
 });
+/** Le potard reprend la valeur qu'il avait sous la courbe. */
+function retirer(L, i) { if (!L.curves[i] && !L.links[i]) return; delete L.curves[i]; delete L.links[i]; if (L.act === i) L.act = utiles(L)[0] || (L.type === 'master' ? 'm_in' : 'vol'); sel.clear(); fini(); dire('Automation de ' + P[i].n + ' supprimée. ↶ pour la retrouver.'); }
+// Mac : Ctrl + clic arrive comme un clic droit
+$('page').addEventListener('contextmenu', e => { const b = e.target.closest('[data-a=courbe]'); if (b) { e.preventDefault(); retirer(ligne(vue.sel).o, b.dataset.p); } });
 function renommer(id) { const n = document.querySelector(`.lane[data-id="${id}"] .nom`), r = ligne(id); if (!n || r.k === 'm' || id === 'master') return; const i = document.createElement('input'); i.value = nom(r.o); i.maxLength = 24; i.style.cssText = 'width:100%;height:20px;background:var(--bg);border:1px solid var(--line);padding:0 4px'; n.replaceChildren(i); i.focus(); i.select(); let f = false; const ok = v => { if (f) return; f = true; const t = i.value.trim(); if (v) r.o.name = t && !(t === 'Lane ' + (r.i + 1)) ? t : ''; fini(); }; i.onblur = () => ok(true); i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') ok(true); if (e.key === 'Escape') ok(false); }; i.onclick = e => e.stopPropagation(); }
 $('lanes').addEventListener('dblclick', e => { const n = e.target.closest('.nom'); if (n) renommer(n.closest('.lane').dataset.id); });
 
@@ -407,10 +417,12 @@ $('page').addEventListener('pointerdown', e => {
 $('page').addEventListener('click', e => {
   const L = ligne(vue.sel).o, b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.mod) { vue.mod = d.mod; garder(); detail(); dessiner(); return; } if (d.ch) { L.ch[d.ch] = +d.v; return fini(); }
+  if (d.vr) { if (L.vr[d.vr]) delete L.vr[d.vr]; else L.vr[d.vr] = true; return fini(); }
+  if (d.de) { const q = T.MOD[d.de]; if (q.niv && !T.actif(L, q.niv)) return dire('Ce module est à zéro : monte son niveau pour l’entendre changer.'); st = T.deModule(st, L.id, d.de, vue.dose / 100, (Math.random() * 1e9) | 0, Object.keys(S)); sel.clear(); return fini(); }
+  if (d.a === 'courbe' && (e.ctrlKey || e.metaKey)) return retirer(L, d.p);
   if (d.a === 'courbe') montrer(L, d.p, true); else if (d.a === 'charger') { vers = L.id; $('fichier').click(); }
   else if (d.on) { L.fx[d.on] = !L.fx[d.on]; fini(); } else if (d.lfo) { L.lfo[d.lfo].on = !L.lfo[d.lfo].on; fini(); }
   else if (d.f) { L.smp.fit = L.smp.fit === +d.f ? 0 : +d.f; if (L.smp.fit === 2 && st.centre < .02) dire('Fit 1/2 : la ligne centrale est tout au début, il n’y a pas d’avant à remplir.'); fini(); } else if (d.s) { L.smp[d.s] = !L.smp[d.s]; fini(); }
-  else if (d.dep) { const f = b.closest('.fx').dataset.fx, i = L.order.indexOf(f), j = clamp(i + +d.dep, 0, L.order.length - 1); L.order.splice(i, 1); L.order.splice(j, 0, f); fini(); }
 });
 $('page').addEventListener('change', e => { const L = ligne(vue.sel).o, c = e.target.dataset.c, v = e.target.value; if (!c) return; if (c === 'smp') L.smp.id = v; else if (/^shape/.test(c)) L.lfo[c[5]].shape = +v; else if (/^target/.test(c)) L.lfo[c[6]].target = v; else L.ch[c] = +v; fini(); });
 $('onglets').addEventListener('click', e => { const d = e.target.dataset, t = d.tab; if (d.actif) { const L = ligne(vue.sel).o; L.fx[d.actif] = !L.fx[d.actif]; return fini(); } if (t || d.ferme) { if (t) vue.tab = t; vue.mod = null; garder(); detail(); dessiner(); } });
@@ -441,13 +453,13 @@ $('lanes').addEventListener('pointerdown', e => {
       const av = pts.filter(o => o.p < a - 1e-6), ap = pts.filter(o => o.p > z + 1e-6); if (av.length) av[av.length - 1].t = 0; pts.splice(0, pts.length, ...av, ...neuf, ...ap); sel.clear(); fini();
     });
   }
-  const ex = ptsDe(r), pt = ex && vue.outil !== 'courber' && proche(ex, x, y, w, h, tol), p = T.pOf(st, x / w * D);
+  const ex = ptsDe(r), pt = ex && !e.altKey && proche(ex, x, y, w, h, tol), p = T.pOf(st, x / w * D);
   if (pt) {
     if (e.shiftKey) { sel.has(pt) ? sel.delete(pt) : sel.add(pt); return dessiner(); }
     if (dbl.pt === pt && performance.now() - dbl.t < 350) { ex.splice(ex.indexOf(pt), 1); if (!ex.length) ex.push({ p: -1, y: pt.y, t: 0 }); sel.clear(); dbl.pt = null; return fini(); }
     dbl = { pt, t: performance.now() }; if (!sel.has(pt)) { sel.clear(); sel.add(pt); } return deplacer(e, r, ex, pt, w, h);
   }
-  const yl = Y(valDe(r)(p), h), i = ex ? segment(ex, p) : -1, plie = e.altKey || vue.outil === 'courber';
+  const yl = Y(valDe(r)(p), h), i = ex ? segment(ex, p) : -1, plie = e.altKey;
   if (plie && (i < 0 || ex[i].y === ex[i + 1].y)) return dire('Rien à courber ici : il faut un segment qui monte ou qui descend, entre deux points.');
   if ((plie || Math.abs(y - yl) < tol * .8) && i >= 0) {
     const a = ex[i], z = ex[i + 1], y0 = [a.y, z.y], t = a.t; let bouge = false;
@@ -470,7 +482,7 @@ function deplacer(e, r, pts, pt, w, h) {
     souris = { id: r.id, x: q.clientX - b.left, y: q.clientY - b.top }; dessiner();
   }, () => { presse = null; if (bouge) fini(false); else dessiner(); });
 }
-$('lanes').addEventListener('pointermove', e => { const c = e.target.closest('canvas.dessin'); if (presse) return; const n = c && e.pointerType !== 'touch' ? { id: c.dataset.id, x: e.offsetX, y: e.offsetY } : null; if (c) c.style.cursor = vue.outil === 'courber' ? 'ns-resize' : ''; if (n || souris) { souris = n; if (!joue) dessiner(); } });
+$('lanes').addEventListener('pointermove', e => { const c = e.target.closest('canvas.dessin'); if (presse) return; const n = c && e.pointerType !== 'touch' ? { id: c.dataset.id, x: e.offsetX, y: e.offsetY } : null; if (c) c.style.cursor = e.altKey ? 'ns-resize' : ''; if (n || souris) { souris = n; if (!joue) dessiner(); } });
 $('lanes').addEventListener('pointerleave', () => { if (!presse && souris) { souris = null; dessiner(); } });
 $('lanes').addEventListener('contextmenu', e => {
   const c = e.target.closest('canvas.dessin'); if (!c) return; e.preventDefault(); const r = ligne(c.dataset.id), b = c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, pts = ptsDe(r), L = r.o, k = r.k === 'l' && L.links[L.act];
@@ -506,10 +518,11 @@ $('preset').innerHTML = '<option value="" disabled>Preset</option>' + Object.key
 $('jouer').onclick = jouer; $('boucle').onclick = e => { e.target.classList.toggle('on'); if (joue) lancer(Math.min(temps(), sortie.T - .01)); };
 $('retour').onclick = () => { vue.deb = 0; vue.fin = 1; garder(); dessiner(); if (joue) lancer(0); };
 $('bars').onchange = e => { st.bars = +e.target.value; fini(); }; $('grille').onchange = e => { vue.grille = +e.target.value; garder(); };
-const outil = o => { vue.outil = o; garder(); $('o-courber').classList.toggle('on', o === 'courber'); $('o-point').classList.toggle('on', o === 'point'); $('o-crayon').classList.toggle('on', o === 'crayon'); pied(); };
-$('o-point').onclick = () => outil('point'); $('o-crayon').onclick = () => outil('crayon'); $('o-courber').onclick = () => outil('courber');
+const outil = o => { vue.outil = o; garder(); $('o-point').classList.toggle('on', o === 'point'); $('o-crayon').classList.toggle('on', o === 'crayon'); pied(); };
+$('o-point').onclick = () => outil('point'); $('o-crayon').onclick = () => outil('crayon');
 $('dose').oninput = e => { vue.dose = +e.target.value; e.target.style.setProperty('--v', vue.dose + '%'); $('dosev').textContent = vue.dose + ' %'; garder(); };
-$('rnd').onclick = () => { if (!vue.dose) return dire('La jauge est à 0 % : rien ne change.'); st = T.randomize(st, vue.dose / 100, (Math.random() * 1e9) | 0); sel.clear(); fini(); dire('Variation à ' + vue.dose + ' %. Les effets éteints et les lanes verrouillées n’ont pas bougé.'); };
+$('rnd').onclick = () => { if (!vue.dose) return dire('La jauge est à 0 % : rien ne change.'); st = T.randomize(st, vue.dose / 100, (Math.random() * 1e9) | 0); sel.clear(); fini(); dire('Variation à ' + vue.dose + ' %. Les effets éteints et tout ce qui est verrouillé n’ont pas bougé.'); };
+$('srcs').onclick = () => { st = T.sources(st, (Math.random() * 1e9) | 0, Object.keys(S)); sel.clear(); fini(); dire('Nouvelles sources. Réglages, courbes et sources verrouillées n’ont pas bougé.'); };
 $('auto').onclick = () => { if (!vue.dose) return dire('La jauge est à 0 % : rien ne change.'); st = T.automations(st, vue.dose / 100, (Math.random() * 1e9) | 0); sel.clear(); fini(); dire('Automations tirées à ' + vue.dose + ' %. Aucun potard, effet ni son n’a changé.'); };
 $('preset').onchange = e => { st = T.PRESETS[e.target.value](); sel.clear(); vue.sel = st.lanes[0].id; fini(); };
 $('annuler').onclick = () => aller(-1); $('retablir').onclick = () => aller(1); $('b-aide').onclick = () => $('aide').classList.add('vu'); $('ferme').onclick = () => $('aide').classList.remove('vu'); $('aide').onclick = e => { if (e.target.id === 'aide') $('aide').classList.remove('vu'); };
@@ -527,12 +540,12 @@ addEventListener('keydown', e => {
     const f = n[n.length - 1].p, av = P2.filter(o => o.p < n[0].p), ap = P2.filter(o => o.p > f); P2.splice(0, P2.length, ...av, ...n, ...ap); sel = new Set(n); vue.sel = q.id; fini();
   }
   else if ((k === 'delete' || k === 'backspace') && sel.size && pts) { e.preventDefault(); const g = pts.filter(q => !sel.has(q)); pts.splice(0, pts.length, ...(g.length ? g : [{ p: -1, y: pts[0].y, t: 0 }])); sel.clear(); fini(); }
-  else if (!c && k === 'b') outil(vue.outil === 'crayon' ? 'point' : 'crayon'); else if (!c && k === 'c') outil(vue.outil === 'courber' ? 'point' : 'courber'); else if (!c && k === 'v') outil('point'); else if (k === '?') $('aide').classList.add('vu');
+  else if (!c && k === 'b') outil(vue.outil === 'crayon' ? 'point' : 'crayon'); else if (!c && k === 'v') outil('point'); else if (k === '?') $('aide').classList.add('vu');
 });
 addEventListener('resize', () => dessiner()); document.fonts?.ready.then(() => dessiner());
 
 // ---------------------------------------------------------------- depart
-function demarrer(d) { try { const g = d && d.st ? d : JSON.parse(localStorage.getItem('transi2') || localStorage.getItem('transi1') || 'null'); if (g && g.st && g.st.lanes) { st = T.migrer(g.st); Object.assign(vue, g.vue); } } catch (e) {} if (!st) st = T.PRESETS['Whoosh sombre'](); fini(); }
+function demarrer(d) { try { const g = d && d.st ? d : JSON.parse(localStorage.getItem('transi2') || localStorage.getItem('transi1') || 'null'); if (g && g.st && g.st.lanes) { st = T.migrer(g.st); Object.assign(vue, g.vue); if (vue.outil !== 'crayon') vue.outil = 'point'; } } catch (e) {} if (!st) st = T.PRESETS['Whoosh sombre'](); fini(); }
 window.claude?.hot?.snapshot?.(() => ({ st, vue }));
 window.claude?.hot?.ready ? window.claude.hot.ready(demarrer) : demarrer(window.claude?.hot?.data);
 window.__transi = { get st() { return st; }, get sortie() { return sortie; }, get sel() { return sel; }, get joue() { return joue; }, temps };

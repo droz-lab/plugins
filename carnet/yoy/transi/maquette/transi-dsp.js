@@ -139,7 +139,7 @@ function lane(type, o) {
   const m = type === 'master', ids = paramsOf({ type }), v = {};
   ids.forEach(i => v[i] = norm(i, o.v && i in o.v ? o.v[i] : P[i].d));
   const L = {
-    id: 'l' + (uid++) + Math.random().toString(36).slice(2, 6), name: o.name || (m ? 'Master' : ''), type, seed: o.seed || 1, on: true, solo: false, lock: false, open: !!o.open, gen: {},
+    id: 'l' + (uid++) + Math.random().toString(36).slice(2, 6), name: o.name || (m ? 'Master' : ''), type, seed: o.seed || 1, on: true, solo: false, lock: false, vr: {}, open: !!o.open, gen: {},
     v, curves: {}, links: {}, act: null,
     order: (o.order || (m ? MFX : LFX)).slice(), fx: {},
     ch: Object.assign({ table: 0, noise: 1, fmode: 2, cmode: 0, dmode: 0, dlmode: 1, rmode: 0, dlsync: 0, dltc: 0, dlpp: 0, rpsync: 0, uni: 5, root: 45 }, o.ch),
@@ -213,14 +213,14 @@ function actif(L, i) {
   if (/^pass/.test(i)) return vit('passage');
   return true;
 }
-/** Courbes maitresses qui pilotent une lane verrouillee : elles ne bougent pas, sinon la lane changerait quand meme. */
-const tenues = st => { const o = new Set(); st.lanes.concat([st.master]).forEach(L => { if (L.lock) for (const i in L.links) o.add(L.links[i].m); }); return o; };
+/** Courbes maitresses verrouillees, ou qui pilotent une lane ou un reglage verrouille (il changerait quand meme). */
+const tenues = st => { const o = new Set(); st.masters.forEach((m, i) => { if (m.lock) o.add(i); }); st.lanes.concat([st.master]).forEach(L => { for (const i in L.links) if (L.lock || L.vr[i]) o.add(L.links[i].m); }); return o; };
 function rndLien(l, k, R) {
   const sens = l.b - l.a, e = () => (R() - .5) * .5 * k, x = clamp(l.a + e(), 0, 1), y = clamp(l.b + e(), 0, 1);
   if (Math.sign(y - x) === Math.sign(sens) && Math.abs(y - x) > .04) { l.a = x; l.b = y; }
 }
 /** Random du preset en cours. a = 0..1 : distance a l'etat actuel. Ne touche ni aux samples, ni au type des lanes, ni a la
-    duree, ni au centre, ni a l'entree du master, ni au mode des filtres. N'allume et n'eteint rien. Saute les lanes verrouillees. */
+    duree, ni au centre, ni a l'entree du master, ni au mode des filtres. N'allume et n'eteint rien. Saute ce qui est verrouille : lane entiere (L.lock), reglage ou choix (L.vr). */
 function randomize(st, a, seed) {
   const s = JSON.parse(JSON.stringify(st)), R = rng(seed);
   if (a <= 0) return s;
@@ -229,7 +229,7 @@ function randomize(st, a, seed) {
   s.masters.forEach((m, i) => { const c = rndCurve(m.pts, a, R, true); if (!fixe.has(i)) m.pts = c; });
   s.lanes.concat([s.master]).forEach(L => {
     if (L.lock) return;
-    const M = L.type === 'master', k = M ? a * .5 : a, vivant = paramsOf(L).filter(i => actif(L, i));
+    const M = L.type === 'master', k = M ? a * .5 : a, vivant = paramsOf(L).filter(i => actif(L, i) && !L.vr[i]);
     vivant.forEach(i => {
       const r = P[i].r; if (!r) return;
       if (L.curves[i]) L.curves[i] = rndCurve(L.curves[i], k, R, i === 'vol');
@@ -238,12 +238,30 @@ function randomize(st, a, seed) {
       else { const c = norm(i, r[0]) + R() * (norm(i, r[1]) - norm(i, r[0])); L.v[i] += (c - L.v[i]) * k * (.4 + .6 * R()); }
     });
     if (!M) {
-      if (L.type === 'synth') [['table', 'wt_lvl'], ['noise', 'nz_lvl']].forEach(([c, n]) => { if (actif(L, n) && proba(.3, .7)) L.ch[c] = pic(CH[c], L.ch[c]); });
-      L.lfo.forEach(f => { if (f.on && proba(.3, .7)) f.shape = pic(CH.shape, f.shape); });
+      if (L.type === 'synth') [['table', 'wt_lvl'], ['noise', 'nz_lvl']].forEach(([c, n]) => { if (actif(L, n) && !L.vr[c] && proba(.3, .7)) L.ch[c] = pic(CH[c], L.ch[c]); });
+      L.lfo.forEach((f, j) => { if (f.on && !L.vr['shape' + j] && proba(.3, .7)) f.shape = pic(CH.shape, f.shape); });
     }
-    [['cmode', 'crush'], ['dmode', 'dist'], ['dlmode', 'delay'], ['rmode', 'reverb']].forEach(([c, f]) => { if (L.fx[f] && proba(.4, .6)) L.ch[c] = pic(CH[c], L.ch[c]); });
+    [['cmode', 'crush'], ['dmode', 'dist'], ['dlmode', 'delay'], ['rmode', 'reverb']].forEach(([c, f]) => { if (L.fx[f] && !L.vr[c] && proba(.4, .6)) L.ch[c] = pic(CH[c], L.ch[c]); });
     if (!M && proba(.7, .8)) for (let i = L.order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; }
   });
+  return s;
+}
+/** Modules de source : p reglages que le de du module bouge (jamais le niveau), c choix qu'il change, s = il lit un sample. */
+const MOD = { onde: { t: 'synth', p: ['wt_pos', 'wt_str', 'wt_shift'], c: 'table', niv: 'wt_lvl' }, uni: { t: 'synth', p: ['wt_det', 'wt_bld', 'wt_spr'], c: 'uni', niv: 'wt_lvl' }, noise: { t: 'synth', p: ['nz_tone'], c: 'noise', niv: 'nz_lvl' }, sample: { t: 'sample', p: ['sm_scan'], s: 1 }, grain: { t: 'grain', p: SRC.grain.p, s: 1 } };
+const VOIX = [1, 2, 3, 4, 5, 7, 9, 12, 16];
+const autre = (l, x, R) => { const q = l.filter(y => y !== x); return q.length ? q[Math.floor(R() * q.length)] : x; };
+function changer(L, q, sons, R) { if (q.s) { if (!L.vr.smp) L.smp.id = autre(sons, L.smp.id, R); } else if (!L.vr[q.c]) L.ch[q.c] = autre(q.c === 'uni' ? VOIX : CH[q.c].map((_, i) => i), L.ch[q.c], R); }
+/** De d'un module : un autre son, et ses reglages libres bougent selon a. Les courbes, liens et niveaux restent. */
+function deModule(st, id, m, a, seed, sons) {
+  const s = JSON.parse(JSON.stringify(st)), R = rng(seed), L = s.lanes.find(l => l.id === id), q = MOD[m]; if (!L || L.lock || L.type !== q.t) return s;
+  changer(L, q, sons, R);
+  q.p.forEach(i => { const r = P[i].r, y = R(), z = R(); if (!L.vr[i] && !L.curves[i] && !L.links[i]) L.v[i] += (norm(i, r[0]) + y * (norm(i, r[1]) - norm(i, r[0])) - L.v[i]) * a * (.6 + .4 * z); });
+  return s;
+}
+/** Random des sources : chaque lane libre prend une autre table, un autre bruit, un autre sample. Aucun reglage ni courbe ne bouge. */
+function sources(st, seed, sons) {
+  const s = JSON.parse(JSON.stringify(st)), R = rng(seed);
+  s.lanes.forEach(L => { if (!L.lock) for (const m in MOD) { const q = MOD[m]; if (m !== 'uni' && q.t === L.type && (!q.niv || actif(L, q.niv))) changer(L, q, sons, R); } });
   return s;
 }
 // Role de chaque reglage dans une transition : m monte jusqu'au centre puis redescend, c creuse au centre, t traverse du debut a la
@@ -263,13 +281,13 @@ function automations(st, a, seed, ids) {
   s.lanes.concat([s.master]).forEach(L => {
     const M = L.type === 'master', id = M ? 'master' : L.id; if (L.lock || (ids && !ids.includes(id))) return;
     const g = L.gen || {}; L.gen = {};
-    for (const i in g) if (L.curves[i] && JSON.stringify(L.curves[i]) === g[i]) delete L.curves[i];
-    for (const i in L.curves) L.curves[i] = rndCurve(L.curves[i], a, R, i === 'vol' || i === 'm_in' || i === 'out');
-    for (const i in L.links) rndLien(L.links[i], a, R);
+    for (const i in g) if (L.curves[i] && JSON.stringify(L.curves[i]) === g[i]) { if (L.vr[i]) L.gen[i] = g[i]; else delete L.curves[i]; }
+    for (const i in L.curves) if (!L.vr[i]) L.curves[i] = rndCurve(L.curves[i], a, R, i === 'vol' || i === 'm_in' || i === 'out');
+    for (const i in L.links) if (!L.vr[i]) rndLien(L.links[i], a, R);
     const pose = (i, q) => { L.curves[i] = q.map(o => ({ p: o[0], y: clamp(o[1], 0, 1), t: o[2] || 0 })); L.gen[i] = JSON.stringify(L.curves[i]); };
-    if (!M && !L.curves.vol && !L.links.vol) pose('vol', [[-1, 0, tens()], [0, L.v.vol || norm('vol', 0), tens()], [1, 0]]);
+    if (!M && !L.vr.vol && !L.curves.vol && !L.links.vol) pose('vol', [[-1, 0, tens()], [0, L.v.vol || norm('vol', 0), tens()], [1, 0]]);
     const vol = L.curves.vol || [], coupe = vol.some((o, i) => i && o.p === 0 && vol[i - 1].p === 0 && o.y < vol[i - 1].y - .2);
-    let libres = paramsOf(L).filter(i => ROLE[i] && !L.curves[i] && !L.links[i] && actif(L, i));
+    let libres = paramsOf(L).filter(i => ROLE[i] && !L.vr[i] && !L.curves[i] && !L.links[i] && actif(L, i));
     for (let n = Math.min(libres.length, 1 + Math.round(a * (M ? 1 : 3))); n > 0; n--) {
       let x = R() * libres.reduce((z, i) => z + ROLE[i][1], 0), i = libres[0]; for (const j of libres) { x -= ROLE[j][1]; if (x <= 0) { i = j; break; } }
       libres = libres.filter(j => j !== i);
@@ -295,7 +313,7 @@ function migrer(st) {
       if (L.type !== 'master' && ['Souffle', 'Corps', 'Texture', 'Glisse 1', 'Glisse 2', 'Grave', 'Échos', 'Nappe à l’envers', 'Poussée', 'Chute', 'Frappe', 'Synthé', 'Sample', 'Granulaire'].includes(L.name)) L.name = '';
     }
     paramsOf(L).forEach(i => { if (!(i in L.v)) L.v[i] = norm(i, P[i].d); });
-    const n = lane(L.type); for (const c in n.ch) if (!(c in L.ch)) L.ch[c] = n.ch[c]; L.gen = L.gen || {}; L.lock = !!L.lock; L.seed = L.seed || 1;
+    const n = lane(L.type); for (const c in n.ch) if (!(c in L.ch)) L.ch[c] = n.ch[c]; L.gen = L.gen || {}; L.vr = L.vr || {}; L.lock = !!L.lock; L.seed = L.seed || 1;
   });
   return st;
 }
@@ -650,6 +668,6 @@ const PRESETS = {
   'Départ (3 lanes)': () => etat({ name: 'Départ (3 lanes)', bars: 4, centre: .3125, lanes: ['synth', 'sample', 'grain'].map((t, i) => lane(t, { open: !i, fx: ['filter'], c: { vol: [[-1, -60], [0, 0], [1, -60]] } })) })
 };
 
-root.Transi = { SR, K, TAIL, P, FX, CH, SRC, LFX, MFX, PRESETS, clamp, norm, real, texte, paramsOf, lane, at, source, dur, pOf, tOf, rndCurve, randomize, automations, actif, migrer, nom, division, placer, ticks, renderLane, renderMaster, render, sonsTest, rng };
+root.Transi = { SR, K, TAIL, P, FX, CH, SRC, LFX, MFX, PRESETS, clamp, norm, real, texte, paramsOf, lane, at, source, dur, pOf, tOf, rndCurve, randomize, automations, sources, deModule, MOD, actif, migrer, nom, division, placer, ticks, renderLane, renderMaster, render, sonsTest, rng };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.Transi;

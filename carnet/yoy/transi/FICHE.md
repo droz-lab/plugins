@@ -67,28 +67,42 @@ D'autres pages portent le reste (source, effets, mouvement, master). `l1_` exist
 | `master_in` | Entree | silence a +12 dB | 0 dB | le niveau qui entre dans les effets du master ; coupe, leur queue continue |
 
 Lanes : nommees Lane 1, Lane 2... selon leur place, renommables. Tete de lane : poignee pour la deplacer a la souris, muet,
-solo, cadenas (aucun random n'y touche), de (random des automations de cette lane seulement).
+solo, cadenas (aucun random n'y touche), de (random des automations de cette lane seulement). Les effets se deplacent aussi a
+la souris.
+
+Cadenas : au-dessus de chaque reglage, a cote de chaque choix (table, bruit, sample, voix, modes) et sur chaque courbe
+maitresse. Verrouille = aucun random n'y touche, ni la valeur, ni la courbe, ni le lien ; aucune courbe n'y est ajoutee.
+
+Bouton d'automation sous chaque reglage : clic = creer ou montrer la courbe, Ctrl + clic = la supprimer (le reglage reprend sa
+valeur). Sur Mac, Ctrl + clic vaut un clic droit : les deux marchent.
 
 Ecoute : une tete de lecture se pose d'un clic sur la regle, un glisser choisit une zone, la boucle la repete. C'est le bouton
 Jouer du plugin ; une note MIDI joue toujours la transition entiere, depuis le debut. Partir du milieu doit sonner comme si on
 avait joue depuis le debut, queues d'effets comprises : l'ecoute se fait sur un rendu calcule en arriere-plan.
 
-Automations : points et crayon (touche B), pente des segments (Alt + glisser entre deux points, ou outil Courber, touche C), selection au rectangle, copier, coller, grille, annuler,
+Automations : points et crayon (touche B), pente des segments (Alt + glisser entre deux points), selection au rectangle, copier, coller, grille, annuler,
 points a la verticale (coupure nette), formes toutes pretes (montee, chute, montee puis chute, saccade, miroir, inverser).
 Le volume se dessine en dB. Une lane repliee montre ses courbes superposees dans une bande fine ; ouverte, seulement
 celles utilisees, un bouton + ajoute les autres. Une couleur par famille de reglage, la meme dans toutes les lanes.
 
-Deux randoms, avec la meme jauge :
+Trois randoms globaux :
 
 - Tout varier : part toujours de l'etat actuel. Peu : reglages et pentes. Moitie : courbes, LFO, bruits, tables. Fort : ordre
   des effets.
 - Automations : fait varier les courbes et les liens, et en dessine de nouvelles, coherentes avec la bascule (le filtre s'ouvre
   vers le centre, la reverb s'eloigne aux bouts...). Aucun potard, effet ni son ne change. La valeur du potard reste, quand
   elle laisse de la place, celle du centre. Un nouveau tirage remplace les courbes tirees avant, sauf celles retouchees a la main.
+- Sources (sans jauge) : chaque lane prend une autre table d'onde, un autre bruit ou un autre sample. Rien d'autre ne bouge.
+
+Et un de par module de source (wavetable, unisson, noise, sample, granulaire) : il change le son du module, et ses reglages selon
+la jauge ; jamais le niveau ni les courbes.
 
 Le hasard n'allume et n'eteint jamais rien : effet eteint, LFO eteint, source ou Passage a zero restent ainsi. Il ne change pas le
-mode des filtres. Une lane verrouillee ne bouge pas, ni les courbes maitresses qu'elle suit. Toujours garde : le sens de chaque montee et descente, le sommet sur la ligne centrale, les
-liens, les samples, le type des lanes, la duree, l'Entree du master. Annulable.
+mode des filtres. Une lane ou un reglage verrouille ne bouge pas, ni les courbes maitresses qu'il suit. Toujours garde : le sens de chaque montee et descente, le sommet sur la ligne centrale, les
+liens, les samples (sauf Sources et de de module), le type des lanes, la duree, l'Entree du master. Annulable.
+
+Banque d'usine : field recordings, textures et autres sons fournis par yoy, en plus des tables et des bruits. Rangee par famille,
+avec le nom visible. Le depot et l'installeur sont publics : seulement des sons faits par nous ou libres de droits.
 
 ## Cas limites
 
@@ -129,6 +143,9 @@ liens, les samples, le type des lanes, la duree, l'Entree du master. Annulable.
 - SUPPOSE : 2 LFO par lane et 4 courbes maitresses suffisent.
 - SUPPOSE : le numero d'une lane suit sa place (la deplacer change son numero, pas un nom choisi).
 - SUPPOSE : 5 voix d'unisson au depart.
-- SUPPOSE : le random ne tire pas d'autres samples et ne touche pas a la duree.
+- SUPPOSE : Sources tire dans toute la banque, plus les samples charges dans le projet ; il ne change ni le type d'une lane, ni sa
+  note de base, ni le nombre de voix.
+- A VOIR avec yoy : origine, nombre et duree des sons d'usine (poids de l'installeur).
+- SUPPOSE : aucun random ne touche a la duree.
 - SUPPOSE : tables d'onde d'usine seulement (pas d'import de wavetable) dans la premiere version.
 - SUPPOSE : habillage Droz.

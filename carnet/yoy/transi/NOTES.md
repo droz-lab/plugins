@@ -28,6 +28,13 @@ Responsable : yoy.
 - Alt + glisser marchait, mais la page d'apercu garde Alt pour ses commentaires : outil Courber (C) en plus. Dans le plugin, Alt.
 - Demande pour le plugin : l'ecran a grains de CCB Granular et la forme d'onde du sample. La maquette en montre une version simple.
 
+## Retours de yoy sur la maquette 2, faits dans la 3
+
+- Cadenas par reglage, par choix et par courbe maitresse. De par module de source. Troisieme random global : Sources.
+- Ctrl + clic sur le bouton d'automation : supprime. Outil Courber retire (Alt suffit dans le plugin), fleches des effets
+  retirees (on les glisse).
+- yoy va fournir des sons d'usine (field recording, textures) : a integrer au plugin.
+
 ## Ou sont les moteurs
 
 - Wavetable et bruits : depot `YoY-coder/IDGems-Synth-Plugin`, branche `claude/new-session-e4hvrf` (pas sur `main`),
@@ -47,3 +54,15 @@ d'esquisse (`transi-dsp.js`, ecrit pour la maquette) : il sert a juger les courb
 Controles : `node maquette/test.js` (son, random, automations, cadenas, Fit ; `PARTIE=a`, `b` ou `c` pour les lancer ensemble). L'interface a ete essayee geste par geste dans un navigateur, et
 regardee en capture, telephone compris. Le son n'a ete juge que par mesures face aux references de yoy, pas a l'oreille.
 Un sample charge dans la maquette est a recharger a la prochaine ouverture.
+
+## Sons d'usine recus de yoy (29/12/2026)
+
+Pas dans le depot tant que yoy n'a pas confirme leur origine (depot et installeur publics). Tous lisibles, 44,1 kHz, 32 bits.
+
+| Son | Duree | A savoir avant de l'integrer |
+|---|---|---|
+| Field recording voiture, velo | 24 s | sombre, vrai stereo ; retirer un petit decalage continu ; long, a couper en deux ou trois |
+| Plastic texture | 5,7 s | mono, brillant, demarre net : fondu court au debut |
+| Grain texture 1 | 6,8 s | mono, tres brillant, la derniere seconde est presque vide |
+| Metal jingling texture 2 | 5,2 s | mono, le plus brillant, faible en moyenne avec des pointes a fond |
+| Plastic noise texture | 11,3 s | tres large (gauche et droite independantes), niveau constant ; fondus aux deux bouts |
