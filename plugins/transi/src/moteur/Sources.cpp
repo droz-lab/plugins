@@ -1,0 +1,430 @@
+#include "Sources.h"
+
+namespace transi
+{
+namespace
+{
+constexpr float pif = juce::MathConstants<float>::pi;
+
+/** Sinus et fenetre de Hann en table. Construits au premier prepare, hors du fil audio. */
+struct Tables
+{
+    static constexpr int N = 4096;
+    float sinus[N + 1], hann[N + 1];
+    Tables()
+    {
+        for (int i = 0; i <= N; ++i)
+        {
+            sinus[i] = (float) std::sin (2.0 * juce::MathConstants<double>::pi * i / N);
+            hann[i] = (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * i / N));
+        }
+    }
+    /** x dans [0, 1]. */
+    static float lire (const float* t, float x) noexcept
+    {
+        const float p = x * (float) N;
+        const int i = juce::jlimit (0, N - 1, (int) p);
+        return t[i] + (t[i + 1] - t[i]) * (p - (float) i);
+    }
+};
+const Tables& tables() { static const Tables t; return t; }
+}
+
+// ---------------------------------------------------------------- onde
+void Onde::prepare (double sampleRate) noexcept
+{
+    sr = sampleRate;
+    coefPos = coefGain = 1.0f - std::exp (-1.0f / (0.004f * (float) sr));
+    (void) tables();
+}
+
+void Onde::reset (Rng& rng) noexcept
+{
+    for (int u = 0; u < maxVoix; ++u)
+    {
+        ph[(size_t) u] = rng.uni();
+        gL[(size_t) u] = gR[(size_t) u] = 0.0f;
+    }
+    additif = false;
+    premier = true;
+    niv = 0.0f;
+}
+
+void Onde::rendre (const Wavetable& wt, const Reglages& q, float* l, float* r, int n) noexcept
+{
+    const float cible = std::pow (q.niveau, 1.5f) * 0.55f;
+    if (premier)
+    {
+        pos = q.position;
+        niv = cible;
+    }
+    if (cible < 1.0e-5f && niv < 1.0e-5f)
+    {
+        niv = cible;
+        return;
+    }
+    const float pasNiv = (cible - niv) / (float) n;
+    const int U = juce::jlimit (1, maxVoix, q.voix);
+    std::array<float, maxVoix> inc {}, tL {}, tR {};
+    const float det = std::pow (q.desaccord, 1.5f); // un demi-ton au plus, courbe douce
+    float somme = 0.0f, incMax = 0.0f;
+    for (int u = 0; u < U; ++u)
+    {
+        const auto z = (size_t) u;
+        const float x = U == 1 ? 0.0f : 2.0f * (float) u / (float) (U - 1) - 1.0f;
+        inc[z] = juce::jlimit (0.0f, 0.49f, (float) (440.0 * std::exp2 ((q.note + x * det - 69.0f) / 12.0f) / sr));
+        incMax = juce::jmax (incMax, inc[z]);
+        const bool centre = U == 1 || std::abs (x) <= 1.0f / (float) (U - 1) + 1.0e-4f;
+        const float g = centre ? 1.0f : q.blend, a = (juce::jlimit (-1.0f, 1.0f, x * q.spread) + 1.0f) * pif * 0.25f;
+        somme += g * g;
+        tL[z] = g * std::cos (a);
+        tR[z] = g * std::sin (a);
+    }
+    const float norme = juce::MathConstants<float>::sqrt2 / std::sqrt (juce::jmax (1.0e-6f, somme));
+    int voix = U; // les voix retirees s'eteignent en fondu
+    for (int u = 0; u < maxVoix; ++u)
+    {
+        const auto z = (size_t) u;
+        tL[z] *= norme;
+        tR[z] *= norme;
+        if (u >= U)
+        {
+            if (std::abs (gL[z]) + std::abs (gR[z]) > 1.0e-5f)
+                voix = u + 1;
+            else
+                gL[z] = gR[z] = 0.0f;
+        }
+        if (premier)
+        {
+            gL[z] = tL[z];
+            gR[z] = tR[z];
+        }
+    }
+    premier = false;
+
+    const int nf = wt.getNumFrames();
+    const bool veut = std::abs (q.stretch) > 0.002f || q.shiftHz > 0.2f;
+    if (veut && ! additif)
+        for (int u = 0; u < maxVoix; ++u) // chaque partiel reprend la phase qu'il avait dans la table
+            for (int k = 1; k <= maxPartiels; ++k)
+            {
+                const float v = ph[(size_t) u] * (float) k;
+                pph[u][k - 1] = v - std::floor (v);
+            }
+    else if (! veut && additif)
+        for (int u = 0; u < maxVoix; ++u)
+            ph[(size_t) u] = pph[u][0];
+    additif = veut;
+
+    if (additif)
+    {
+        const auto* sinus = tables().sinus;
+        const int np = juce::jlimit (12, maxPartiels, 256 / U);
+        const float expo = 1.0f + q.stretch * 0.5f, fp = juce::jlimit (0.0f, 1.0f, q.position) * (float) (nf - 1);
+        const int f0 = (int) fp, f1 = juce::jmin (f0 + 1, nf - 1), proche = fp - (float) f0 < 0.5f ? f0 : f1;
+        const float x = fp - (float) f0, shift = q.shiftHz / (float) sr;
+        pos = q.position;
+        float amp[maxPartiels], ratio[maxPartiels], dec[maxPartiels], ajout[maxPartiels];
+        for (int k = 1; k <= np; ++k)
+        {
+            ratio[k - 1] = std::pow ((float) k, expo);
+            ajout[k - 1] = shift * (k % 2 == 0 ? 1.0f : 0.6f); // un partiel sur deux monte moins : les pistes se croisent
+            amp[k - 1] = wt.partialAmp (f0, k) + (wt.partialAmp (f1, k) - wt.partialAmp (f0, k)) * x;
+            dec[k - 1] = wt.partialPhase (proche, k);
+        }
+        for (int u = 0; u < voix; ++u)
+        {
+            const auto z = (size_t) u;
+            const float iu = u < U ? inc[z] : inc[0];
+            const float gl0 = gL[z], gr0 = gR[z], dl = (tL[z] - gl0) / (float) n, dr = (tR[z] - gr0) / (float) n;
+            for (int k = 0; k < np; ++k)
+            {
+                const float i1 = iu * ratio[k] + ajout[k];
+                float p = pph[u][k];
+                // un partiel s'efface avant la limite, sans coupure
+                const float bord = juce::jlimit (0.0f, 1.0f, (0.47f - i1) * 20.0f), a = amp[k] * bord;
+                if (std::abs (a) > 1.0e-5f)
+                {
+                    const float d = dec[k] + 1.0f;
+                    for (int i = 0; i < n; ++i)
+                    {
+                        p += i1;
+                        if (p >= 1.0f)
+                            p -= 1.0f;
+                        float w = p + d;
+                        w -= (float) (int) w;
+                        const float s = a * (niv + pasNiv * (float) i) * Tables::lire (sinus, w);
+                        l[i] += s * (gl0 + dl * (float) i);
+                        r[i] += s * (gr0 + dr * (float) i);
+                    }
+                }
+                else
+                {
+                    p += i1 * (float) n;
+                    p -= std::floor (p);
+                }
+                pph[u][k] = p;
+            }
+            gL[z] = tL[z];
+            gR[z] = tR[z];
+        }
+        niv = cible;
+        return;
+    }
+
+    const int mip = Wavetable::mipFor (incMax);
+    for (int i = 0; i < n; ++i)
+    {
+        pos += (q.position - pos) * coefPos;
+        const float fp = juce::jlimit (0.0f, 1.0f, pos) * (float) (nf - 1);
+        const int f0 = (int) fp, f1 = juce::jmin (f0 + 1, nf - 1);
+        const float fx = fp - (float) f0;
+        const float *ta = wt.table (f0, mip), *tb = wt.table (f1, mip);
+        float L = 0, R = 0;
+        for (int u = 0; u < voix; ++u)
+        {
+            const auto z = (size_t) u;
+            gL[z] += (tL[z] - gL[z]) * coefGain;
+            gR[z] += (tR[z] - gR[z]) * coefGain;
+            float p = ph[z] + (u < U ? inc[z] : inc[0]);
+            if (p >= 1.0f)
+                p -= 1.0f;
+            ph[z] = p;
+            const float w = p * (float) Wavetable::Size;
+            const int j = juce::jmin (Wavetable::Size - 1, (int) w);
+            const float fr = w - (float) j, a = ta[j] + (ta[j + 1] - ta[j]) * fr, v = a + (tb[j] + (tb[j + 1] - tb[j]) * fr - a) * fx;
+            L += v * gL[z];
+            R += v * gR[z];
+        }
+        const float g = niv + pasNiv * (float) i;
+        l[i] += L * g;
+        r[i] += R * g;
+    }
+    niv = cible;
+}
+
+// ---------------------------------------------------------------- sample
+void LecteurSample::reset() noexcept
+{
+    x = 0;
+    horloge = sorti = 0;
+    g[0] = g[1] = {};
+    cote = 0;
+    termine = false;
+}
+
+double LecteurSample::lue (double y, const Son& s, bool envers, bool boucle) const noexcept
+{
+    const double N = s.longueur();
+    if (boucle)
+    {
+        y = std::fmod (y, N);
+        if (y < 0)
+            y += N;
+    }
+    return envers ? N - 1.0 - y : y;
+}
+
+/** Un grain de lecture nait autour de `centre`, decale d'au plus 6 ms pour prolonger au mieux celui qui sonne deja. */
+void LecteurSample::naitre (const Son& s, double centre, double inc) noexcept
+{
+    const auto& avant = g[1 - cote];
+    const int N = s.longueur();
+    double debut = centre;
+    if (avant.age >= 0)
+    {
+        const auto* d = s.mono.data();
+        auto at = [d, N] (double y) { const int i = (int) std::floor (y); return i >= 0 && i < N ? d[i] : 0.0f; };
+        constexpr int points = 96;
+        const double pas = juce::jmax (1.0, s.sr * 0.012 / points), pasLu = inc >= 0 ? pas : -pas;
+        const int marge = (int) (s.sr * 0.006), saut = juce::jmax (1, marge / 48);
+        float ref[points], energie = 1.0e-9f;
+        for (int i = 0; i < points; ++i)
+        {
+            ref[i] = at (avant.pos + pasLu * i);
+            energie += ref[i] * ref[i];
+        }
+        auto note = [&] (double y)
+        {
+            float c = 0, e = 1.0e-9f;
+            for (int i = 0; i < points; ++i)
+            {
+                const float v = at (y + pasLu * i);
+                c += v * ref[i];
+                e += v * v;
+            }
+            return c / std::sqrt (e * energie);
+        };
+        float mieux = note (centre) + 0.02f; // a egalite, on reste a la place exacte
+        int choix = 0;
+        for (int k = -marge; k <= marge; k += saut)
+            if (const float c = note (centre + k); c > mieux)
+            {
+                mieux = c;
+                choix = k;
+            }
+        const int milieu = choix;
+        if (choix != 0)
+            for (int k = milieu - saut + 1; k < milieu + saut; ++k)
+                if (const float c = note (centre + k); c > mieux)
+                {
+                    mieux = c;
+                    choix = k;
+                }
+        debut = centre + choix;
+    }
+    g[cote] = { debut, inc, 0 };
+}
+
+void LecteurSample::rendre (const Son& s, double vitesse, float pitch, bool envers, bool boucle, bool tape, double reste, float* l, float* r, int n) noexcept
+{
+    const int N = s.longueur();
+    if (termine || N < 4)
+        return;
+    const auto *dl = s.audio.getReadPointer (0), *dr = s.audio.getReadPointer (1);
+    const double ratio = s.sr / sr, pas = vitesse * ratio;
+    constexpr double bord = 220.0;
+    const double invBord = 1.0 / bord;
+
+    if (tape)
+    {
+        for (int i = 0; i < n; ++i, ++sorti)
+        {
+            const double finSon = boucle ? 1.0e9 : (N - x) / juce::jmax (1.0e-6, pas);
+            const double f = juce::jlimit (0.0, 1.0, juce::jmin (sorti * invBord, juce::jmin (finSon, reste - i) * invBord));
+            const double y = lue (x, s, envers, boucle);
+            float a = hermite (dl, N, y), b = hermite (dr, N, y);
+            if (boucle && x > N) // raccord de boucle : 10 ms de fondu avec la fin
+            {
+                const double debut = std::fmod (x, (double) N), xf = juce::jmin (0.01 * s.sr, N * 0.25);
+                if (debut < xf)
+                {
+                    const float t = (float) (debut / xf);
+                    const double z = envers ? -1.0 - debut : N + debut;
+                    a = a * t + hermite (dl, N, z) * (1.0f - t);
+                    b = b * t + hermite (dr, N, z) * (1.0f - t);
+                }
+            }
+            l[i] += a * (float) f;
+            r[i] += b * (float) f;
+            x += pas;
+            if ((! boucle && x >= N) || reste - i <= 0)
+            {
+                termine = true;
+                return;
+            }
+        }
+        return;
+    }
+
+    const int H = juce::jmax (64, (int) (sr * 0.035)), W = 2 * H;
+    const double inc = std::exp2 (pitch / 12.0) * ratio * (envers ? -1.0 : 1.0);
+    const auto* hann = tables().hann;
+    for (int i = 0; i < n; ++i, ++sorti)
+    {
+        if (horloge == 0)
+        {
+            if (sorti == 0) // au depart, un grain deja au sommet de sa fenetre : l'attaque du sample reste entiere
+                g[1 - cote] = { lue (x, s, envers, boucle), inc, H };
+            naitre (s, lue (x, s, envers, boucle), inc);
+            cote = 1 - cote;
+            horloge = H;
+        }
+        --horloge;
+        const double finSon = boucle ? 1.0e9 : (N - x) / juce::jmax (1.0e-6, pas);
+        const float f = (float) juce::jlimit (0.0, 1.0, juce::jmin (sorti * invBord * 4.0, juce::jmin (finSon, reste - i) * invBord));
+        float a = 0, b = 0;
+        for (auto& q : g)
+            if (q.age >= 0)
+            {
+                const float w = Tables::lire (hann, (float) q.age / (float) W);
+                double y = q.pos;
+                if (boucle && (y >= N || y < 0))
+                    y -= std::floor (y / N) * N;
+                a += hermite (dl, N, y) * w;
+                b += hermite (dr, N, y) * w;
+                q.pos += inc;
+                if (++q.age >= W)
+                    q.age = -1;
+            }
+        l[i] += a * f;
+        r[i] += b * f;
+        x += pas;
+        if ((! boucle && x >= N) || reste - i <= 0)
+        {
+            termine = true;
+            return;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- granulaire
+void Grains::reset (uint32_t graine) noexcept
+{
+    rng.seed (graine);
+    attente = 0;
+    for (auto& q : grains)
+        q.actif = false;
+    (void) tables();
+}
+
+void Grains::rendre (const Son& s, const Reglages& q, bool naissances, float* l, float* r, int n, std::vector<Naissance>* releve, double temps) noexcept
+{
+    const int N = s.longueur();
+    if (N < 4)
+        return;
+    if (naissances)
+        while (attente < n)
+        {
+            const float ecart = 0.6f + 0.8f * rng.uni(), place = rng.uni() - 0.5f, sens = rng.uni(), cotePan = rng.bi();
+            for (auto& g : grains)
+                if (! g.actif)
+                {
+                    const double duree = juce::jmax (64.0, q.tailleMs * 0.001 * sr);
+                    const float amp = 0.9f / std::sqrt (juce::jmax (1.0f, q.densite * q.tailleMs * 0.001f));
+                    const float pan = cotePan * q.largeur, a = (pan + 1.0f) * pif * 0.25f;
+                    const double x0 = juce::jlimit (0.0, 1.0, (double) (q.position + place * q.spray));
+                    g.pos = x0 * (N - 2);
+                    g.inc = std::exp2 (q.pitch / 12.0) * s.sr / sr * (sens < q.envers ? -1.0 : 1.0);
+                    g.duree = (int) duree;
+                    g.dw = 1.0f / (float) g.duree;
+                    g.gl = amp * std::cos (a) * juce::MathConstants<float>::sqrt2;
+                    g.gr = amp * std::sin (a) * juce::MathConstants<float>::sqrt2;
+                    g.age = 0;
+                    g.attente = juce::jmax (0, (int) attente);
+                    g.actif = true;
+                    if (releve != nullptr)
+                        releve->push_back ({ (float) (temps + attente / sr), (float) (duree / sr), (float) x0, (float) (g.inc * sr / N), pan });
+                    break;
+                }
+            attente += juce::jmax (1.0, sr / juce::jmax (0.1, (double) q.densite) * ecart);
+        }
+    attente = juce::jmax (0.0, attente - n);
+
+    const auto *dl = s.audio.getReadPointer (0), *dr = s.audio.getReadPointer (1);
+    const auto* hann = tables().hann;
+    for (auto& g : grains)
+    {
+        if (! g.actif)
+            continue;
+        int i = juce::jmin (n, g.attente);
+        g.attente -= i;
+        for (; i < n; ++i)
+        {
+            if (g.age >= g.duree || g.pos < 0 || g.pos > N - 1)
+            {
+                g.actif = false;
+                break;
+            }
+            float w = Tables::lire (hann, (float) g.age * g.dw);
+            const double bout = juce::jmin (g.pos, N - 1 - g.pos); // pres d'un bout du sample : fondu, pas de coupure
+            if (bout < 128.0)
+                w *= (float) bout / 128.0f;
+            l[i] += hermite (dl, N, g.pos) * w * g.gl;
+            r[i] += hermite (dr, N, g.pos) * w * g.gr;
+            g.pos += g.inc;
+            ++g.age;
+        }
+    }
+}
+} // namespace transi

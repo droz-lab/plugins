@@ -1,0 +1,374 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+using namespace transi;
+
+namespace
+{
+// Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
+constexpr int versionEtat = 1;
+
+std::unique_ptr<juce::AudioParameterFloat> parametre (const juce::String& id, const juce::String& nom, int reglage, float defaut)
+{
+    return std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, nom, juce::NormalisableRange<float> (0.0f, 1.0f), defaut,
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([reglage] (float y, int) { return texteDe (reglage, y); })
+            .withValueFromStringFunction ([reglage] (const juce::String& t) { return normeDepuisTexte (reglage, t); }));
+}
+juce::AudioParameterFloatAttributes pourCent()
+{
+    return juce::AudioParameterFloatAttributes()
+        .withStringFromValueFunction ([] (float y, int) { return juce::String (juce::roundToInt (y * 100.0f)) + " %"; })
+        .withValueFromStringFunction ([] (const juce::String& t) { return juce::jlimit (0.0f, 1.0f, t.getFloatValue() * 0.01f); });
+}
+} // namespace
+
+PluginProcessor::PluginProcessor() : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+{
+    courant = presetDepart();
+    auto fr = [] (const char* s) { return juce::String::fromUTF8 (s); };
+    auto ajoute = [this] (auto p, int lane, int id)
+    {
+        auto* brut = p.get();
+        addParameter (p.release());
+        if (id >= 0)
+        {
+            auto d = std::make_unique<Double>();
+            d->p = brut;
+            d->lane = lane;
+            d->id = id;
+            doubles.push_back (std::move (d));
+        }
+        return brut;
+    };
+    // Les identifiants et leur numero de version ne changent JAMAIS apres une sortie.
+    pMesures = ajoute (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "win_bars", 1 }, fr ("Durée"), 1, Etat::maxMesures, courant.mesures,
+                                                                  juce::AudioParameterIntAttributes().withLabel ("mesures")), -2, 0);
+    pCentre = ajoute (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "win_centre", 1 }, "Centre", juce::NormalisableRange<float> (0.0f, 1.0f), courant.centre, pourCent()), -2, 1);
+    pDose = ajoute (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "rnd_amount", 1 }, "Random", juce::NormalisableRange<float> (0.0f, 1.0f), 0.25f, pourCent()), 0, -1);
+    pEntree = ajoute (parametre ("master_in", fr ("Entrée master"), m_in, defautDe (m_in)), -1, m_in);
+    for (int i = 0; i < Etat::maxLanes; ++i)
+    {
+        const auto l = "l" + juce::String (i + 1) + "_", n = "Lane " + juce::String (i + 1) + " ";
+        auto& q = pLanes[(size_t) i];
+        q.volume = ajoute (parametre (l + "vol", n + "Volume", vol, defautDe (vol)), i, vol);
+        q.hauteur = ajoute (parametre (l + "pitch", n + "Pitch", pitch, defautDe (pitch)), i, pitch);
+        q.coupe = ajoute (parametre (l + "lp", n + "Coupe-haut", f_lp, defautDe (f_lp)), i, f_lp);
+        q.passe = ajoute (parametre (l + "passage", n + "Passage", passage, defautDe (passage)), i, passage);
+    }
+    publier();
+    valider();
+    startTimerHz (20);
+}
+
+PluginProcessor::~PluginProcessor() { stopTimer(); }
+
+float& PluginProcessor::champ (Etat& e, int lane, int id)
+{
+    return lane == -1 ? e.master.v[(size_t) id] : e.lanes[(size_t) lane].v[(size_t) id];
+}
+
+/** Ce que dit le modele pour un parametre, entre 0 et 1. Negatif : rien (pas de lane a cette place). */
+static float duModele (const Etat& e, int lane, int id)
+{
+    if (lane == -2)
+        return id == 0 ? (float) (e.mesures - 1) / (float) (Etat::maxMesures - 1) : e.centre;
+    if (lane == -1)
+        return e.master.v[(size_t) id];
+    return lane < (int) e.lanes.size() ? e.lanes[(size_t) lane].v[(size_t) id] : -1.0f;
+}
+
+void PluginProcessor::pousserParametres (const Etat& e)
+{
+    for (auto& d : doubles)
+        if (const float y = duModele (e, d->lane, d->id); y >= 0.0f)
+        {
+            d->connu = y;
+            if (std::abs (d->p->getValue() - y) > 1.0e-6f)
+                d->p->setValueNotifyingHost (y);
+            d->connu = d->p->getValue();
+        }
+}
+
+void PluginProcessor::lireParametres (Etat& e) const
+{
+    for (auto& d : doubles)
+    {
+        const float y = d->p->getValue(), m = duModele (e, d->lane, d->id);
+        if (m < 0.0f || std::abs (y - m) <= 1.0e-6f)
+            continue;
+        if (d->lane == -2)
+        {
+            if (d->id == 0)
+                e.mesures = 1 + juce::roundToInt (y * (float) (Etat::maxMesures - 1));
+            else
+                e.centre = y;
+        }
+        else
+            champ (e, d->lane, d->id) = y;
+    }
+}
+
+/** L'hote (automation, surface de controle) a bouge un parametre : le modele suit, sans entrer dans l'historique. */
+void PluginProcessor::recevoirParametres()
+{
+    bool bouge = false;
+    for (auto& d : doubles)
+        if (const float y = d->p->getValue(); std::abs (y - d->connu.load()) > 1.0e-6f)
+        {
+            d->connu = y;
+            bouge = true;
+        }
+    if (! bouge)
+        return;
+    lireParametres (courant);
+    ++versionModele;
+    publier();
+}
+
+void PluginProcessor::publier()
+{
+    pousserParametres (courant);
+    const juce::ScopedLock sl (verrou);
+    dernier = courant;
+    plan = fairePlan (courant, banque, plan.get());
+    if (frequence.load() > 0)
+        moteur.publier (plan);
+    double q = 1.0;
+    courant.chaque ([&q] (const Lane& l)
+    {
+        double x = 0;
+        if (l.fx[fxDelai])
+            x += 6.0;
+        if (l.fx[fxReverb])
+            x += vraie (r_dec, l.v[r_dec]);
+        q = juce::jmax (q, x);
+    });
+    queue = q;
+    rendreFond();
+}
+
+void PluginProcessor::rendreFond()
+{
+    if (frequence.load() > 0 && plan != nullptr)
+    {
+        tempoFond = tempo.load();
+        atelier.demander (plan, frequence.load(), tempoFond.load());
+    }
+}
+
+void PluginProcessor::valider()
+{
+    histoire.resize ((size_t) (place + 1));
+    histoire.push_back (courant);
+    if (histoire.size() > 80)
+        histoire.erase (histoire.begin());
+    place = (int) histoire.size() - 1;
+}
+
+void PluginProcessor::aller (int d)
+{
+    if (place + d < 0 || place + d >= (int) histoire.size())
+        return;
+    place += d;
+    courant = histoire[(size_t) place];
+    ++versionModele;
+    publier();
+}
+
+void PluginProcessor::timerCallback()
+{
+    std::unique_ptr<Etat> recu;
+    {
+        const juce::ScopedLock sl (verrou);
+        recu = std::move (aAdopter);
+    }
+    if (recu != nullptr)
+    {
+        courant = std::move (*recu);
+        histoire.clear();
+        place = -1;
+        ++versionModele;
+        publier();
+        valider();
+    }
+    recevoirParametres();
+    if (std::abs (tempo.load() - tempoFond.load()) > 0.005)
+    {
+        const juce::ScopedLock sl (verrou);
+        rendreFond();
+    }
+    if (auto r = atelier.dernier(); r != nullptr && r->numero != rendusVus)
+    {
+        rendusVus = r->numero;
+        ecoute.donner (r);
+    }
+}
+
+double PluginProcessor::getTailLengthSeconds() const
+{
+    return pMesures->get() * 240.0 / juce::jlimit (20.0, 999.0, tempo.load()) + queue.load();
+}
+
+void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    PlanPtr p;
+    {
+        const juce::ScopedLock sl (verrou);
+        p = plan;
+    }
+    moteur.prepare (sampleRate, p);
+    setLatencySamples (moteur.latence());
+    sortie.setSize (2, juce::jmax (1, samplesPerBlock));
+    frequence = sampleRate;
+    const juce::ScopedLock sl (verrou);
+    if (plan != p) // un changement est arrive pendant la preparation
+        moteur.publier (plan);
+    rendreFond();
+}
+
+bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto o = layouts.getMainOutputChannelSet();
+    return o == juce::AudioChannelSet::mono() || o == juce::AudioChannelSet::stereo();
+}
+
+void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    const juce::ScopedNoDenormals sansDenormales;
+    buffer.clear();
+    const int total = buffer.getNumSamples(), canaux = buffer.getNumChannels();
+    if (total == 0 || canaux == 0 || sortie.getNumSamples() == 0)
+        return;
+
+    double t = 120.0;
+    bool enLecture = false;
+    if (auto* tete = getPlayHead())
+        if (const auto position = tete->getPosition())
+        {
+            t = position->getBpm().orFallback (120.0);
+            enLecture = position->getIsPlaying();
+        }
+    t = std::isfinite (t) ? juce::jlimit (20.0, 999.0, t) : 120.0;
+    tempo.store (t, std::memory_order_relaxed);
+    if (lecturePrecedente && ! enLecture)
+        moteur.couper(); // Stop de l'hote : la transition s'arrete, en fondu
+    lecturePrecedente = enLecture;
+
+    Directs d;
+    d.mesures = pMesures->get();
+    d.centre = pCentre->get();
+    d.entree = pEntree->get();
+    for (size_t i = 0; i < pLanes.size(); ++i)
+        d.lanes[i] = { pLanes[i].volume->get(), pLanes[i].hauteur->get(), pLanes[i].coupe->get(), pLanes[i].passe->get() };
+
+    auto rendre = [&] (int de, int a)
+    {
+        while (de < a)
+        {
+            const int n = juce::jmin (a - de, sortie.getNumSamples());
+            sortie.clear (0, n);
+            moteur.rendre (d, t, sortie.getWritePointer (0), sortie.getWritePointer (1), n);
+            ecoute.rendre (sortie.getWritePointer (0), sortie.getWritePointer (1), n);
+            if (canaux == 1)
+            {
+                buffer.addFrom (0, de, sortie, 0, 0, n, 0.5f);
+                buffer.addFrom (0, de, sortie, 1, 0, n, 0.5f);
+            }
+            else
+                for (int c = 0; c < 2; ++c)
+                    buffer.addFrom (c, de, sortie, c, 0, n);
+            de += n;
+        }
+    };
+    if (noteInterface.exchange (false))
+        moteur.note();
+    int fait = 0;
+    for (const auto m : midi)
+    {
+        const auto msg = m.getMessage();
+        const bool on = msg.isNoteOn(), coupe = msg.isAllSoundOff();
+        if (! on && ! coupe)
+            continue;
+        const int ici = juce::jlimit (fait, total, m.samplePosition);
+        rendre (fait, ici);
+        fait = ici;
+        if (on)
+            moteur.note();
+        else
+            moteur.couper();
+    }
+    rendre (fait, total);
+    // La note et l'ecoute peuvent sonner ensemble : le plafond du limiteur tient aussi leur somme
+    for (int c = 0; c < canaux; ++c)
+        juce::FloatVectorOperations::clip (buffer.getWritePointer (c), buffer.getReadPointer (c), -0.966f, 0.966f, total);
+}
+
+juce::AudioProcessorEditor* PluginProcessor::createEditor()
+{
+    return new PluginEditor (*this);
+}
+
+void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    Etat e;
+    {
+        const juce::ScopedLock sl (verrou);
+        e = dernier;
+    }
+    lireParametres (e);
+    juce::ValueTree t ("ETAT");
+    t.setProperty ("version_etat", versionEtat, nullptr);
+    t.setProperty ("largeur", editorWidth.load(), nullptr);
+    t.setProperty ("hauteur", editorHeight.load(), nullptr);
+    t.appendChild (versArbre (e), nullptr);
+    juce::ValueTree p ("PARAMETRES"); // ceux de l'hote, places de lane vides comprises
+    for (auto* q : getParameters())
+        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q))
+            p.setProperty (r->paramID, r->getValue(), nullptr);
+    t.appendChild (p, nullptr);
+    juce::StringArray utiles;
+    for (const auto& l : e.lanes)
+        utiles.addIfNotAlreadyThere (l.smp.id);
+    t.appendChild (banque.versArbre (utiles), nullptr);
+    if (auto xml = t.createXml())
+        copyXmlToBinary (*xml, destData);
+}
+
+void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    const auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml == nullptr || ! xml->hasTagName ("ETAT"))
+        return; // etat illisible : on garde les reglages courants plutot que de planter
+    const auto t = juce::ValueTree::fromXml (*xml);
+    Etat e;
+    if (! depuisArbre (t.getChildWithName ("TRANSI"), e))
+        return;
+    banque.depuisArbre (t.getChildWithName ("SONS"));
+    editorWidth = juce::jlimit (900, 2400, (int) t.getProperty ("largeur", 1180));
+    editorHeight = juce::jlimit (600, 1600, (int) t.getProperty ("hauteur", 780));
+    const auto p = t.getChildWithName ("PARAMETRES");
+    for (auto* q : getParameters())
+        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q); r != nullptr && p.hasProperty (r->paramID))
+            if (const float y = p[juce::Identifier (r->paramID)]; std::isfinite (y))
+                r->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, y));
+    lireParametres (e);
+
+    {
+        const juce::ScopedLock sl (verrou);
+        aAdopter = std::make_unique<Etat> (e);
+        dernier = e;
+        for (auto& d : doubles)
+            d->connu = d->p->getValue();
+        plan = fairePlan (e, banque, plan.get());
+        if (frequence.load() > 0)
+            moteur.publier (plan);
+    }
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        timerCallback();
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new PluginProcessor();
+}
