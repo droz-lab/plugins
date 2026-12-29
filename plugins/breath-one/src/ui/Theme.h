@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <droz/ui.h>
+#include "../Common.h"
 
 namespace breath::ui
 {
@@ -19,8 +20,15 @@ namespace breath::ui
         const juce::Colour text3   = droz::ui::colours::dim;
         const juce::Colour accent  = droz::ui::colours::accent;
         const juce::Colour onAccent = droz::ui::colours::surAccent;   // texte posé sur une couleur vive
+        const juce::Colour clash   = droz::ui::colours::enregistre;    // rouge : conflit de fréquences (View masking)
         const juce::Colour warning = droz::ui::colours::evolution;
     }
+    // « View masking » : zone rouge sous les deux spectres, d'autant plus vive que les pistes se gênent.
+    // xOf / yOf donnent la position d'une bande et d'un niveau (dB) dans `area`.
+    void drawClash (juce::Graphics& g, juce::Rectangle<float> area, const std::array<float, kNumBands>& own,
+                    const std::array<float, kNumBands>& other,
+                    const std::function<float (int)>& xOf, const std::function<float (float)>& yOf);
+
     constexpr float corner = droz::ui::metrics::corner;
 
     enum class Weight { regular, medium, semibold };

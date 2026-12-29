@@ -212,11 +212,10 @@ void BreathAudioProcessor::timerCallback()
                 maxRank = juce::jmax (maxRank, hub->info (s).client->getRank());
         setRankFromHub (juce::jmin (kMaxInstances, maxRank + 1));
 
-        // Nouvelle instance : Self activé d'office (anti-résonances, seuil auto).
+        // Nouvelle instance : Self activé d'office (seuil fixe), aucune autre relation.
         auto self = hub->getRelation (slotIndex, slotIndex);
         self.assigned = true;
         self.enabled = true;
-        self.autoThreshold = true;
         hub->setRelation (slotIndex, slotIndex, self);
         hub->sendChangeMessage();
     }
@@ -589,6 +588,7 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
         const float loOct = std::log2 (juce::jmin (rel.lowHz, rel.highHz)), hiOct = std::log2 (juce::jmax (rel.lowHz, rel.highHz));
         const float invLo = 1.0f / juce::jmax (0.02f, rel.lowSlope), invHi = 1.0f / juce::jmax (0.02f, rel.highSlope);
         const float amount = rel.amount * (rel.hard ? 4.0f : 1.0f);
+        const bool softMax = rel.softMax;
         const bool masking = rel.masking && ! isSelf;
         std::array<float, kNumBands> curveMax {}, curveInt {};
 
@@ -615,7 +615,8 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
             // Masking : on ne creuse que là où la piste creusée a elle aussi de l'énergie.
             if (masking) over = juce::jmin (over, tgtGrid[(size_t) j] - thr[(size_t) j]);
             over = RelationSettings::kneeCurve (over, rel.knee);   // seuil dur ou « soft »
-            inst[(size_t) j] = juce::jlimit (0.0f, maxC, over * amount * inten);   // avant pondération par la zone
+            const float wanted = juce::jmax (0.0f, over * amount * inten);
+            inst[(size_t) j] = softMax ? RelationSettings::softLimit (wanted, maxC) : juce::jmin (maxC, wanted);   // avant pondération par la zone
         }
 
         // Résolution : jusqu'où une réduction s'étale autour de l'endroit qui dépasse le seuil
@@ -638,12 +639,18 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
             if (any)
             {
                 // Étalement « par maximum » dans les deux sens (décroissance progressive autour des pics).
+                // Softmax : le débordement garde aussi la même proportion du max que son centre, sinon il buterait dessus.
+                auto spread = [&] (int from, int j)
+                {
+                    const float v = inst[(size_t) from] * pj[(size_t) j], cap = curveMax[(size_t) j], mFrom = curveMax[(size_t) from];
+                    return softMax && mFrom > 0.01f ? juce::jmin (v, cap * v / mFrom) : juce::jmin (cap, v);
+                };
                 for (int j = 1; j < nb; ++j)
                     if (mask[(size_t) j] > 0.0f)
-                        inst[(size_t) j] = juce::jmax (inst[(size_t) j], juce::jmin (curveMax[(size_t) j], inst[(size_t) j - 1] * pj[(size_t) j]));
+                        inst[(size_t) j] = juce::jmax (inst[(size_t) j], spread (j - 1, j));
                 for (int j = nb - 2; j >= 0; --j)
                     if (mask[(size_t) j] > 0.0f)
-                        inst[(size_t) j] = juce::jmax (inst[(size_t) j], juce::jmin (curveMax[(size_t) j], inst[(size_t) j + 1] * pj[(size_t) j]));
+                        inst[(size_t) j] = juce::jmax (inst[(size_t) j], spread (j + 1, j));
             }
             for (int j = 0; j < nb; ++j)
                 inst[(size_t) j] *= mask[(size_t) j];
@@ -922,6 +929,7 @@ void BreathAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("seq", creationSeq, nullptr);
     state.setProperty ("editorWidth", savedEditorWidth, nullptr);
     state.setProperty ("view", currentView, nullptr);
+    state.setProperty ("viewMasking", viewMasking, nullptr);
     if (slotIndex >= 0)
         state.setProperty ("manualName", hub->info (slotIndex).manualName, nullptr);
 
@@ -945,6 +953,7 @@ void BreathAudioProcessor::setStateInformation (const void* data, int sizeInByte
 
     savedEditorWidth = state.getProperty ("editorWidth", 0);
     currentView = state.getProperty ("view", 0);
+    viewMasking = state.getProperty ("viewMasking", false);
 
     // Attention : replaceState() complète l'arbre avec les paramètres manquants, d'où ces tests faits avant.
     const auto params = state.getChildWithName (apvts.state.getType()).createCopy();

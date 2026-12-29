@@ -7,6 +7,11 @@ Chaque version est téléchargeable pour toujours dans l'onglet **Releases** du 
 Les projets enregistrés avec une version sont relus par les versions suivantes.
 Quand une version **change le son** à réglages identiques, c'est indiqué par ⚠️.
 
+## Breath One V0.2 (Droz)
+- Une nouvelle instance arrive en **Self** seul (seuil fixe), sans relation d'office. Les projets existants gardent les leurs.
+- Piste dupliquée : mêmes affectations, réglages indépendants de l'original.
+- **Softmax**, **View masking**, « Masking » renommé **Work on masking**, case « Suivre la hiérarchie » retirée.
+
 ## Breath One V0.1 (nouveau plugin)
 - Nouveau nom et nouvelle identité : **Breath One**. L'ancien Breath reste figé en V0.3 pour les projets existants.
 - ⚠️ (par rapport à Breath) **Résolution** : plus de plateau quand rien ne dépasse le seuil ; la réduction s'étale

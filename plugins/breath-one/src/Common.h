@@ -82,6 +82,7 @@ namespace breath
         bool  hard        = false;   // mode Hard : réduction franche, jusqu'à 70 dB
         bool  masking     = false;   // ne creuser que là où les deux pistes ont vraiment de l'énergie
         bool  autoThreshold = false; // seuil relatif au spectre moyen de la source
+        bool  softMax     = false;   // la réduction s'adoucit en approchant du max au lieu de buter dessus
         float autoOffset  = 3.0f;    // seuil auto : dB au-dessus du spectre moyen
         float detailLow   = 0.0f;    // -1..1 : résolution plus grossière / plus fine dans le bas du spectre
         float detailHigh  = 0.0f;    // -1..1 : idem dans le haut du spectre
@@ -156,6 +157,14 @@ namespace breath
             return t * t / (2.0f * kneeDb);
         }
 
+        // Softmax : réduction adoucie à l'approche du max m, sans jamais l'atteindre (pas de palier plat).
+        static float softLimit (float x, float m) noexcept
+        {
+            if (m <= 0.01f || x <= 0.0f) return 0.0f;
+            const float r = x / m;
+            return x / std::pow (1.0f + r * std::sqrt (r), 2.0f / 3.0f);
+        }
+
         // Réduction max effective à la fréquence f (base + points de façonnage).
         float maxAt (float f) const noexcept
         {
@@ -166,10 +175,18 @@ namespace breath
         }
     };
 
+    // Conflit entre deux pistes à une fréquence (0..1) : fort quand les deux y ont de l'énergie, à des niveaux proches.
+    // Sert à l'affichage « View masking », pas au son.
+    inline float clashAmount (float dbA, float dbB) noexcept
+    {
+        auto smooth = [] (float t) { t = juce::jlimit (0.0f, 1.0f, t); return t * t * (3.0f - 2.0f * t); };
+        return smooth ((juce::jmin (dbA, dbB) + 66.0f) / 30.0f) * (1.0f - smooth ((std::abs (dbA - dbB) - 6.0f) / 18.0f));
+    }
+
     // Version « atomique » lue par le thread audio (écrite par le thread de l'interface).
     struct AtomicRelation
     {
-        std::atomic<bool>  assigned { true }, enabled { true }, followOrder { true }, hard { false }, masking { false }, autoThreshold { false };
+        std::atomic<bool>  assigned { true }, enabled { true }, followOrder { true }, hard { false }, masking { false }, autoThreshold { false }, softMax { false };
         std::atomic<float> autoOffset { 3.0f }, detailLow { 0.0f }, detailHigh { 0.0f };
         std::atomic<float> atkTiltLo { 1.0f }, atkTiltHi { 1.0f }, relTiltLo { 1.0f }, relTiltHi { 1.0f };
         std::atomic<int>   slot { -1 };
@@ -208,6 +225,7 @@ namespace breath
             hard.store (s.hard, std::memory_order_relaxed);
             masking.store (s.masking, std::memory_order_relaxed);
             autoThreshold.store (s.autoThreshold, std::memory_order_relaxed);
+            softMax.store (s.softMax, std::memory_order_relaxed);
             autoOffset.store (s.autoOffset, std::memory_order_relaxed);
             detailLow.store (s.detailLow, std::memory_order_relaxed);
             detailHigh.store (s.detailHigh, std::memory_order_relaxed);
@@ -230,6 +248,7 @@ namespace breath
             s.hard         = hard.load (std::memory_order_relaxed);
             s.masking      = masking.load (std::memory_order_relaxed);
             s.autoThreshold = autoThreshold.load (std::memory_order_relaxed);
+            s.softMax      = softMax.load (std::memory_order_relaxed);
             s.autoOffset   = autoOffset.load (std::memory_order_relaxed);
             s.detailLow    = detailLow.load (std::memory_order_relaxed);
             s.detailHigh   = detailHigh.load (std::memory_order_relaxed);

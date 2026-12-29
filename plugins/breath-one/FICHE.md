@@ -5,7 +5,7 @@ Mode d'emploi : README.md. Fonctionnement detaille : docs/ARCHITECTURE.md. -->
 
 ## Intention
 
-Faire de la place entre les pistes. On met Breath One sur plusieurs pistes, on les classe (kick, basse, voix...), et chaque piste creuse celles du dessous, seulement aux frequences ou elles se genent et seulement quand elle joue. Une piste peut aussi se creuser elle-meme (Self) : compresseur multibande ou anti-resonances. Pour le mix.
+Faire de la place entre les pistes. On met Breath One sur plusieurs pistes et on choisit qui creuse qui (le kick creuse la basse...), seulement aux frequences ou elles se genent et seulement quand la source joue. Rien n'est relie d'office : une nouvelle instance arrive en Self seul, une piste dupliquee garde les affectations de l'originale. Une piste peut se creuser elle-meme (Self) : compresseur multibande ou anti-resonances. Pour le mix.
 
 ## References d'ecoute
 
@@ -15,7 +15,7 @@ Faire de la place entre les pistes. On met Breath One sur plusieurs pistes, on l
 ## Signal
 
 - Entree mono ou stereo -> mesure du spectre (FFT, 128 bandes, tous les 128 echantillons) -> publiee aux autres instances de la meme famille.
-- Pour chaque relation : niveau de la source au-dessus du seuil -> reduction par bande -> attaque / release. Entre plusieurs sources : la plus forte par bande, pas la somme.
+- Pour chaque relation : niveau de la source au-dessus du seuil -> reduction par bande, arretee net au max ou adoucie a son approche (Softmax) -> attaque / release. Entre plusieurs sources : la plus forte par bande, pas la somme.
 - Retard de Lookahead -> 64 ou 128 filtres en cloche a phase minimale (L/R ou M/S) -> make-up -> Delta -> Dry/Wet -> Bypass -> sortie.
 - Latence : 0 par defaut, sinon celle du Lookahead (10 ms au plus, ou calee sur la synchro en Auto), annoncee a l'hote. Pas de MIDI. Pas cale au tempo, mais sur la position de lecture : l'export est identique a l'ecoute.
 
@@ -51,8 +51,11 @@ Pas de saturation : pas de repliement. Environ 2 % d'un coeur seul, 5 a 8 % par 
 ## Comment on verifie
 
 - Tests communs (`BreathOne_outil test`) et tests d'origine (`tests/Tests.cpp`) : export egal a l'ecoute avec 4 instances, pas de clic, relations, familles, snapshots.
-- Ecoute, seul : `boucles/batterie-basse-resonance.wav`, Self a 100 %, Seuil auto : la resonance qui balaie doit s'effacer, le kick rester entier.
+- Ecoute, seul : `boucles/batterie-basse-resonance.wav`, Self a 100 %, cocher Seuil auto : la resonance qui balaie doit s'effacer, le kick rester entier.
 - Ecoute, a deux : une instance sur un kick, une sur une basse en dessous : la basse s'ouvre a chaque coup, sans pompage dans les aigus.
+
+- Ecoute, Softmax : le meme extrait avec et sans. Avec, la reduction doit respirer au lieu de rester bloquee au max.
+- Oeil, View masking : le rouge apparait la ou deux pistes jouent fort aux memes frequences, et disparait quand une se tait.
 
 ## Hors perimetre
 
@@ -61,4 +64,6 @@ Pas de saturation : pas de repliement. Environ 2 % d'un coeur seul, 5 a 8 % par 
 
 ## Questions ouvertes
 
+- SUPPOSE : la case "Suivre la hierarchie" est retiree, mais le comportement reste : une relation se met en veille si on inverse les deux pistes.
+- SUPPOSE : View masking compare avec la source choisie ; en Self et dans Ensemble, avec toutes les pistes de la famille. Il montre les pistes avant traitement.
 - SUPPOSE : la version Droz garde les codes VST3 d'origine. Elle remplace donc la Breath One V0.1 deja installee et rouvre ses projets.

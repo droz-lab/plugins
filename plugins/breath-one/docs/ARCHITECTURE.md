@@ -84,7 +84,7 @@ Breath/
   - *Ajout* : l'instance s'inscrit dans le Hub et apparaît en bas de la hiérarchie.
   - *Suppression* : elle se désinscrit ; ses relations sont gardées en mémoire (pour l'undo).
   - *Duplication* : la copie arrive avec le même UUID qu'une instance déjà vivante → elle en reçoit
-    un nouveau automatiquement et se place juste sous l'original, relations désactivées par défaut.
+    un nouveau automatiquement et se place juste sous l'original, avec les mêmes affectations et des réglages indépendants.
   - *Fermeture/réouverture du projet* : **chaque** instance sauvegarde la matrice complète (+ snapshots)
     dans son état avec un numéro de version. À la réouverture, la version la plus récente gagne et
     les relations sont reliées par UUID.

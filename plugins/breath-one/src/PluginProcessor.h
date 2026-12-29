@@ -90,6 +90,7 @@ public:
 
     int savedEditorWidth = 0;
     int currentView = 0;          // 0 = Instance, 1 = Matrice
+    bool viewMasking = false;     // « View masking » : zones de conflit en rouge sur les spectres (affichage seul)
     int instUpper = -1;           // vue Instance : source de la relation éditée (la cible est cette instance)
     int selectedUpper = -1;       // vue Matrice : source de la relation sélectionnée
     int selectedLower = -1;       // vue Matrice : piste creusée de la relation sélectionnée

@@ -1,5 +1,6 @@
 #include "BreathHub.h"
 #include <droz/ui.h>
+#include <set>
 
 namespace breath
 {
@@ -24,6 +25,7 @@ namespace breath
             t.setProperty ("hard", r.hard, nullptr);
             t.setProperty ("masking", r.masking, nullptr);
             t.setProperty ("autoThr", r.autoThreshold, nullptr);
+            t.setProperty ("softMax", r.softMax, nullptr);
             t.setProperty ("autoOffset", r.autoOffset, nullptr);
             t.setProperty ("detailLow", r.detailLow, nullptr);
             t.setProperty ("detailHigh", r.detailHigh, nullptr);
@@ -73,6 +75,7 @@ namespace breath
             r.hard         = t.getProperty ("hard", r.hard);
             r.masking      = t.getProperty ("masking", r.masking);
             r.autoThreshold = t.getProperty ("autoThr", r.autoThreshold);
+            r.softMax      = t.getProperty ("softMax", r.softMax);
             r.autoOffset   = t.getProperty ("autoOffset", r.autoOffset);
             r.detailLow    = t.getProperty ("detailLow", r.detailLow);
             r.detailHigh   = t.getProperty ("detailHigh", r.detailHigh);
@@ -92,6 +95,29 @@ namespace breath
                     r.thrNodes[(size_t) r.numThrNodes++] = { (float) n["f"], (float) n["g"], (float) n.getProperty ("w", 1.0f) };
             }
             return r;
+        }
+
+        // Projets d'avant la 0.2.0 : chaque piste creusait d'office celles du dessous, même sans relation enregistrée.
+        // On écrit ces relations implicites pour que le projet garde son comportement.
+        juce::ValueTree withExplicitRelations (const juce::ValueTree& state)
+        {
+            auto st = state.createCopy();
+            if (! st.isValid() || (bool) st.getProperty ("explicit", false))
+                return st;
+            std::set<std::pair<juce::String, juce::String>> known;
+            for (const auto& c : st)
+                if (c.hasType ("Relation"))
+                    known.insert ({ c["src"].toString(), c["dst"].toString() });
+            const auto ranks = st.getChildWithName ("Ranks").createCopy();
+            for (const auto& a : ranks)
+                for (const auto& b : ranks)
+                {
+                    const auto src = a["id"].toString(), dst = b["id"].toString();
+                    if (src != dst && known.count ({ src, dst }) == 0)
+                        st.appendChild (relationToTree (src, dst, {}), nullptr);
+                }
+            st.setProperty ("explicit", true, nullptr);
+            return st;
         }
 
         // Action d'undo : remplace l'état complet par « avant » ou « après ».
@@ -186,7 +212,14 @@ namespace breath
                 // Relation entre l'original et la copie : recopiée, elle donnerait un « Self » fantôme à la copie.
                 if (k.first == newId || k.second == newId) continue;
                 if (k.first == wanted && k.second == wanted) { copies.push_back ({ { newId, newId }, v }); continue; }
-                if (k.first == wanted)  copies.push_back ({ { newId, k.second }, v });
+                if (k.first == wanted)
+                {
+                    // La copie creuse la même piste : elle y prend son propre emplacement d'automation.
+                    auto r = v;
+                    if (const int target = slotForId (k.second); target >= 0) r.amount = relationAmount (existing, target);
+                    r.slot = -1;
+                    copies.push_back ({ { newId, k.second }, r });
+                }
                 if (k.second == wanted) copies.push_back ({ { k.first, newId }, v });
             }
             for (auto& c : copies)
@@ -418,12 +451,9 @@ namespace breath
         if (it != relationModel.end())
             return it->second;
         RelationSettings d;
-        if (upper == lower)
-        {
-            // « Self » : non assignée par défaut, indépendante de la hiérarchie.
-            d.assigned = false;
-            d.followOrder = false;
-        }
+        // Rien n'est assigné d'office : c'est l'utilisateur qui choisit qui creuse qui.
+        d.assigned = false;
+        d.followOrder = upper != lower;      // « Self » : indépendante de la hiérarchie
         return d;
     }
 
@@ -634,6 +664,7 @@ namespace breath
         juce::ValueTree st ("State");
         for (int f = 0; f < kNumFamilies; ++f)
             st.setProperty ("master" + juce::String (f), masterIds[(size_t) f], nullptr);
+        st.setProperty ("explicit", true, nullptr);
         st.setProperty ("snapshot", activeSnapshot, nullptr);
         for (int f = 0; f < kNumFamilies; ++f)
             st.setProperty ("macro" + juce::String (f), getGlobalMacro (f), nullptr);
@@ -723,7 +754,7 @@ namespace breath
         restoreSyncDelay ((int) m.getProperty ("syncDelay", 0));
 
         const juce::int64 t = m.getProperty ("time", 0);
-        const auto st = m.getChildWithName ("State");
+        const auto st = withExplicitRelations (m.getChildWithName ("State"));
 
         if (t > modelTime || relationModel.empty())
         {
@@ -745,7 +776,7 @@ namespace breath
             for (const auto& s : snaps)
             {
                 const int i = juce::jlimit (0, 2, (int) s["index"]);
-                snapshots[(size_t) i] = s.getNumChildren() > 0 ? s.getChild (0).createCopy() : juce::ValueTree();
+                snapshots[(size_t) i] = s.getNumChildren() > 0 ? withExplicitRelations (s.getChild (0)) : juce::ValueTree();
             }
         }
         else

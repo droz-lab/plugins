@@ -139,6 +139,22 @@ namespace breath::ui
                 follow (upper[(size_t) u], f.bands);
         upper[(size_t) me] = own;
 
+        // View masking : la source choisie, ou toutes les autres pistes de la famille en Self.
+        clashWith.fill (kSilenceDb);
+        if (proc.viewMasking)
+        {
+            for (int u : hub.hierarchy (hub.familyOf (me)))
+            {
+                if (u == me) continue;
+                if (std::find (sources.begin(), sources.end(), u) == sources.end() && readLive (hub.slot (u), f))
+                    follow (upper[(size_t) u], f.bands);
+                const int sel = (*selPtr);
+                if (sel == me || sel < 0 || sel == u)
+                    for (int b = 0; b < kNumBands; ++b)
+                        clashWith[(size_t) b] = juce::jmax (clashWith[(size_t) b], upper[(size_t) u][(size_t) b]);
+            }
+        }
+
         // Échelle de réduction : étendue en mode Hard.
         const float wantScale = ((*selPtr) >= 0 && hub.getRelation ((*selPtr), me).hard) ? kRedScaleHard : kRedScaleSoft;
         redScale += (wantScale - redScale) * 0.25f;
@@ -285,6 +301,9 @@ namespace breath::ui
             g.setColour (colours::text.withAlpha (0.75f));
             g.strokePath (ownPath, juce::PathStrokeType (1.5f));
         }
+
+        if (proc.viewMasking)
+            drawClash (g, a, own, clashWith, [this] (int b) { return freqToX (bandCentre (b)); }, [this] (float db) { return specDbToY (db); });
 
         // Spectres des pistes sources
         for (int u : sources)

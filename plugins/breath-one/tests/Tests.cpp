@@ -207,6 +207,22 @@ int main()
     auto& hub = rig[0].getHub();
     check (hub.numActive() == kNum, "4 instances inscrites dans la memoire partagee");
 
+    // Aucune relation d'office entre les pistes ; les tests assignent ensuite eux-memes toutes celles du dessus vers le dessous.
+    {
+        bool none = true;
+        for (int u = 0; u < kNum; ++u)
+            for (int l = 0; l < kNum; ++l)
+                none = none && ! hub.isRelationVisible (rig[u].getSlot(), rig[l].getSlot());
+        check (none, "Nouvelles instances : aucune relation d'office avec les autres");
+        for (int u = 0; u < kNum; ++u)
+            for (int l = u + 1; l < kNum; ++l)
+            {
+                auto s = hub.getRelation (rig[u].getSlot(), rig[l].getSlot());
+                s.assigned = true;
+                hub.setRelation (rig[u].getSlot(), rig[l].getSlot(), s);
+            }
+    }
+
     // Relation Kick → Basse ciblée sur les graves, un peu plus forte.
     {
         auto s = hub.getRelation (rig[0].getSlot(), rig[1].getSlot());
@@ -298,7 +314,7 @@ int main()
     // Relation libre : le synthé (rang 4) creuse le kick (rang 1) malgré la hiérarchie.
     {
         auto s = hub.getRelation (rig[3].getSlot(), rig[0].getSlot());
-        s.enabled = true; s.followOrder = false; s.threshold = -60.0f; s.amount = 1.0f;
+        s.assigned = true; s.enabled = true; s.followOrder = false; s.threshold = -60.0f; s.amount = 1.0f;
         hub.setRelation (rig[3].getSlot(), rig[0].getSlot(), s);
         const auto fr = rig.render ({ 256 }, 0, 5);
         float d = 0.0f;
@@ -484,6 +500,89 @@ int main()
             hub.setRelation (rig[0].getSlot(), rig[1].getSlot(), saved);
         }
 
+        // Softmax : le plafond n'est plus un palier plat, et n'est jamais atteint.
+        {
+            using R = breath::RelationSettings;
+            bool ok = true;
+            float prev = 0.0f, prevStep = 1.0f;
+            for (float x = 0.5f; x <= 60.0f; x += 0.5f)
+            {
+                const float v = R::softLimit (x, 6.0f);
+                ok = ok && v > prev && v < 6.0f && v <= x && v - prev <= prevStep + 1.0e-4f;   // monte toujours, de moins en moins vite
+                prevStep = v - prev;
+                prev = v;
+            }
+            check (ok, "Softmax : courbe toujours croissante, de plus en plus douce, sous le max");
+
+            auto t = hub.getRelation (rig[0].getSlot(), rig[1].getSlot());
+            const auto saved = t;
+            t.numNodes = 1; t.nodes[0] = { 90.0f, -4.0f, 0.6f };                                  // max façonné : le débordement ne doit pas buter dessus
+            t.numThrNodes = 0; t.knee = 0.0f; t.threshold = -60.0f; t.amount = 1.0f; t.maxReduction = 9.0f; t.resolution = 0.6f;
+            t.attackTiltLow = 1.0f; t.hard = false;
+            auto flat = [&] (bool soft, bool& under)
+            {
+                t.softMax = soft;
+                hub.setRelation (rig[0].getSlot(), rig[1].getSlot(), t);
+                rig.render ({ 256 }, 0, 35);
+                auto& c = hub.slot (rig[1].getSlot()).reductionCurve;
+                int n = 0;
+                under = true;
+                for (int b = 0; b < breath::kNumBands; ++b)
+                {
+                    const float v = c[(size_t) b].load(), m = t.maxAt (breath::bandCentre (b));
+                    if (v > 0.98f * m && m > 0.1f) ++n;
+                    under = under && v <= m + 0.05f;
+                }
+                return n;
+            };
+            bool u1 = false, u2 = false;
+            const int hardN = flat (false, u1), softN = flat (true, u2);
+            std::printf ("        softmax : %d bandes collees au max sans, %d avec\n", hardN, softN);
+            check (hardN > softN && softN == 0 && u2, "Softmax : plus aucune bande collee au max");
+            hub.setRelation (rig[0].getSlot(), rig[1].getSlot(), saved);
+        }
+
+        // Dupliquer la piste qui creuse : la copie garde l'affectation, avec sa propre Quantité.
+        {
+            juce::MemoryBlock mb;
+            rig[0].getStateInformation (mb);
+            std::unique_ptr<BreathAudioProcessor> copy (static_cast<BreathAudioProcessor*> (createPluginFilter()));
+            copy->setStateInformation (mb.getData(), (int) mb.getSize());
+            const int k = rig[0].getSlot(), b = rig[1].getSlot(), c = copy->getSlot();
+            check (hub.getRelation (c, b).assigned && std::abs (hub.relationAmount (c, b) - hub.relationAmount (k, b)) < 1e-3f,
+                   "Duplication : la copie creuse les memes pistes, avec les memes reglages");
+            check (! hub.isRelationVisible (k, c) && ! hub.isRelationVisible (c, k), "Duplication : aucune relation d'office entre l'original et la copie");
+            const float before = hub.relationAmount (k, b);
+            auto r = hub.getRelation (c, b);
+            r.amount = 0.2f;
+            hub.setRelation (c, b, r);
+            check (hub.getRelation (c, b).slot != hub.getRelation (k, b).slot && std::abs (hub.relationAmount (k, b) - before) < 1e-3f,
+                   "Duplication : regler la copie ne change pas l'original");
+        }
+
+        // Projet d'avant la 0.2.0 : les relations implicites (jamais enregistrées) restent en place.
+        {
+            juce::ValueTree st ("State"), ranks ("Ranks"), m ("Matrix");
+            for (int i = 0; i < 2; ++i)
+            {
+                juce::ValueTree r ("Rank");
+                r.setProperty ("id", hub.info (rig[i].getSlot()).id.toString(), nullptr);
+                ranks.appendChild (r, nullptr);
+            }
+            st.appendChild (ranks, nullptr);
+            m.setProperty ("time", juce::Time::currentTimeMillis() + 100000, nullptr);
+            m.appendChild (st, nullptr);
+            auto off = hub.getRelation (rig[1].getSlot(), rig[0].getSlot());
+            const auto saved = off, savedDown = hub.getRelation (rig[0].getSlot(), rig[1].getSlot());
+            off.assigned = false;
+            hub.setRelation (rig[1].getSlot(), rig[0].getSlot(), off);
+            hub.mergeModel (m);
+            const auto up = hub.getRelation (rig[1].getSlot(), rig[0].getSlot());
+            check (up.assigned && up.followOrder, "Ancien projet : les relations d'office d'origine sont conservees");
+            hub.setRelation (rig[1].getSlot(), rig[0].getSlot(), saved);
+            hub.setRelation (rig[0].getSlot(), rig[1].getSlot(), savedDown);
+        }
+
         // Automation : la Quantité et le seuil de la relation viennent des paramètres de la piste creusée.
         {
             const int slot = hub.getRelation (rig[0].getSlot(), rig[1].getSlot()).slot;
@@ -595,7 +694,7 @@ int main()
                 auto r = hub.getRelation (rig[i].getSlot(), pr->getSlot()); r.enabled = false; hub.setRelation (rig[i].getSlot(), pr->getSlot(), r);
             }
         auto rel = hub.getRelation (kick->getSlot(), sub->getSlot());
-        rel.enabled = true; rel.amount = 1.0f; rel.maxReduction = 12.0f; rel.threshold = -40.0f;
+        rel.assigned = rel.enabled = true; rel.amount = 1.0f; rel.maxReduction = 12.0f; rel.threshold = -40.0f;
         rel.attackMs = 2.0f; rel.releaseMs = 60.0f; rel.lowHz = 20.0f; rel.highHz = 200.0f; rel.resolution = 0.8f;
         hub.setRelation (kick->getSlot(), sub->getSlot(), rel);
 
@@ -678,7 +777,7 @@ int main()
                 if (a != b)
                 {
                     auto r = hub.getRelation (many[(size_t) a]->getSlot(), many[(size_t) b]->getSlot());
-                    r.resolution = 1.0f; r.threshold = -60.0f;
+                    r.assigned = true; r.resolution = 1.0f; r.threshold = -60.0f;
                     hub.setRelation (many[(size_t) a]->getSlot(), many[(size_t) b]->getSlot(), r);
                 }
 

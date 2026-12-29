@@ -442,16 +442,20 @@ namespace breath::ui
         addAndMakeVisible (enabled);
 
         auto applyToggles = [this] (bool) { if (! updating) { hub.beginEdit(); apply(); hub.endEdit(); } };
-        follow.setTooltip (juce::String::fromUTF8 ("Activé : la relation ne joue que si la source est au-dessus dans la hiérarchie "
-                                                   "(l'ordre et l'automation de Priorité la font basculer). Désactivé : relation libre, toujours active."));
         masking.setTooltip (juce::String::fromUTF8 ("Ne creuser que là où les deux pistes ont vraiment de l'énergie (vrais conflits)."));
         autoThr.setTooltip (juce::String::fromUTF8 ("Seuil relatif au spectre moyen de la source : indépendant du niveau d'entrée. "
                                                     "En Self, sert de suppresseur de résonances."));
-        for (auto* t : { &follow, &masking, &autoThr })
+        for (auto* t : { &masking, &autoThr, &softMax })
         {
             t->onChange = applyToggles;
             addAndMakeVisible (*t);
         }
+        softMax.setTooltip (juce::String::fromUTF8 ("Adoucit la réduction quand elle approche du max : plus on s'en approche, plus elle ralentit. "
+                                                    "Elle ne le dépasse jamais et ne s'écrase plus en palier plat."));
+        viewMask.setTooltip (juce::String::fromUTF8 ("Affiche en rouge, sur les spectres, les fréquences où les pistes se gênent (avant traitement). "
+                                                     "Relation choisie : avec cette piste. Self : avec toutes les pistes de la famille. Ne change pas le son."));
+        viewMask.onChange = [this] (bool on) { if (! updating) proc.viewMasking = on; };
+        addAndMakeVisible (viewMask);
         hardMode.setTooltip (juce::String::fromUTF8 ("Soft : réduction douce (jusqu'à 24 dB). Hard : réduction franche, jusqu'à 70 dB."));
         hardMode.onChange = [this] (int) { if (! updating) { hub.beginEdit(); apply(); hub.endEdit(); } };
         addAndMakeVisible (hardMode);
@@ -544,10 +548,9 @@ namespace breath::ui
         if (! hub.isActive (u) || ! hub.isActive (l))
             return;
         auto s = hub.getRelation (u, l);   // garde plage, seuil, réduction max et points (réglés sur le graphique)
-        if (u != l && hub.isAbove (u, l))
-            s.followOrder = follow.getState();
         s.masking = masking.getState();
         s.autoThreshold = autoThr.getState();
+        s.softMax = softMax.getState();
         s.hard = hardMode.getSelected() == 1;
         s.maxReduction = juce::jmin (s.maxReduction, s.maxLimit());
         s.amount = (float) amount.getValue();
@@ -571,7 +574,7 @@ namespace breath::ui
         const int u = source(), l = target();
         const bool ok = hub.isActive (u) && hub.isActive (l) && (mode == Mode::matrix || hub.isRelationVisible (u, l));
 
-        for (auto* c : std::initializer_list<juce::Component*> { &enabled, &follow, &masking, &autoThr, &hardMode,
+        for (auto* c : std::initializer_list<juce::Component*> { &enabled, &masking, &viewMask, &autoThr, &softMax, &hardMode,
                                                                  &amount, &attack, &release, &resolution, &detailTilt, &attackTilt, &releaseTilt })
             c->setVisible (ok);
 
@@ -580,16 +583,16 @@ namespace breath::ui
             const juce::ScopedValueSetter<bool> svs (updating, true);
             const auto s = hub.getRelation (u, l);
             const bool isSelf = u == l;
-            const bool above = ! isSelf && hub.isAbove (u, l);
             const bool on = s.enabled;
             enabled.setToggleState (on, juce::dontSendNotification);
             enabled.setEnabled (hub.isRelationVisible (u, l));
-            follow.setState (s.followOrder);
-            follow.setEnabled (above);            // relation vers le haut ou Self : toujours « libre »
             masking.setState (s.masking);
             masking.setEnabled (! isSelf && on);
             autoThr.setState (s.autoThreshold);
             autoThr.setEnabled (on);
+            softMax.setState (s.softMax);
+            softMax.setEnabled (on);
+            viewMask.setState (proc.viewMasking);
             hardMode.setSelected (s.hard ? 1 : 0);
             hardMode.setEnabled (on);
             amount.setValue (hub.relationAmount (u, l), juce::dontSendNotification);
@@ -655,10 +658,12 @@ namespace breath::ui
             hardMode.setBounds (juce::Rectangle<float> (16.0f, y, w, 24.0f).toNearestInt());
         }
         y += 30.0f;
-        masking.setBounds (juce::Rectangle<float> (16.0f, y, w / 2.0f - 6.0f, 24.0f).toNearestInt());
-        autoThr.setBounds (juce::Rectangle<float> (16.0f + w / 2.0f + 6.0f, y, w / 2.0f - 6.0f, 24.0f).toNearestInt());
+        const float w1 = 126.0f;                       // « Work on masking » est le plus long
+        masking.setBounds (juce::Rectangle<float> (16.0f, y, w1, 24.0f).toNearestInt());
+        viewMask.setBounds (juce::Rectangle<float> (16.0f + w1, y, w - w1 + 8.0f, 24.0f).toNearestInt());
         y += 28.0f;
-        follow.setBounds (juce::Rectangle<float> (16.0f, y, w, 24.0f).toNearestInt());
+        autoThr.setBounds (juce::Rectangle<float> (16.0f, y, w1, 24.0f).toNearestInt());
+        softMax.setBounds (juce::Rectangle<float> (16.0f + w1, y, w - w1 + 8.0f, 24.0f).toNearestInt());
     }
 
     juce::Rectangle<float> RelationPanel::knobCell (int i) const
