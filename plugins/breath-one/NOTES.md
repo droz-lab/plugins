@@ -17,7 +17,8 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
   - Relecture par un second agent : premier kick mal creuse, bord bas cache qui decalait la coupure, kick fantome (piste desactivee), basse
     coincee a l'arret, valeur non finie, synchro figee sur le buffer du projet. Tout corrige ; un test pour chacun sauf la synchro.
   - Laisse : Dry/Wet a 0 % en Kick Bass rend un son dephase autour de la coupure, pas l'original exact (Bypass, si).
-    pluginval (niveau 5) a plante une fois a sa fermeture, dans sa propre boucle d'evenements Linux, apres SUCCESS ; pas revu en 11 essais.
+    pluginval (niveau 5) a plante deux fois a sa fermeture avant les dernieres corrections ; la pile
+    relevee est dans sa propre boucle d'evenements Linux, apres SUCCESS. Pas revu ensuite en 7 essais (ni en 6 sur la 0.2.0).
   - Grave en mode normal : plafonne par le niveau reel de la piste (`lowCapDb`), il retombe avec le son.
 - v0.2.0 (29/12/2026), demandes de yoy :
   - Plus de relation d'office : nouvelle instance en Self seul, seuil fixe. Un projet d'avant la 0.2.0 garde ses relations
