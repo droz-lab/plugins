@@ -28,15 +28,30 @@ private:
 class Ecran final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    enum class Quoi { sample, grain, delai, reverb };
+    enum class Quoi { sample, grain, audio, delai, reverb };
     Ecran (Contexte& contexte, int uid, Quoi q);
     void paint (juce::Graphics& g) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
 
 private:
     float val (int id) const; // valeur entendue a la tete de lecture, en unite vraie
     void peindreSample (juce::Graphics& g);
     void peindreDelai (juce::Graphics& g);
     void peindreReverb (juce::Graphics& g);
+    /** Ce que la souris attrape : la tete des grains, le depart ou la fin du sample, un bord ou la bande de l'EQ de la reverb. */
+    enum class Prise { rien, tete, depart, fin, bas, haut, bande };
+    Prise prendre (juce::Point<float> s) const;
+    float part (double q) const; // place dans le sens de la lecture -> x a l'ecran
+    juce::Rectangle<float> eq() const { return getLocalBounds().toFloat().reduced (8, 0).withTrimmedTop (18).withTrimmedBottom (18); }
+    float xHz (float hz) const { return eq().getX() + eq().getWidth() * std::log (hz / 20.0f) / std::log (1000.0f); }
+    float hzEn (float x) const { return 20.0f * std::pow (1000.0f, (x - eq().getX()) / eq().getWidth()); }
+    Prise prise = Prise::rien;
+    Lane avant; // la lane au debut du geste
+    bool bouge = false;
     Contexte& ctx;
     const int uid;
     const Quoi quoi;

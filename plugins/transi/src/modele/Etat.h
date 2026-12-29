@@ -40,7 +40,35 @@ struct RefSample
     float debut = -1.0f; // position p du bloc (sans Fit)
     bool boucle = false, envers = false, tape = false;
     int fit = 0; // 0 non, 1 toute la fenetre, 2 jusqu'a la ligne centrale
+
+    // Part du sample lue, de 0 a 1, dans le sens de la lecture (a l'envers, 0 est la fin du fichier). La lane sample n'a que depart.
+    double depart = 0, fin = 1;
+    // Lane audio
+    double temps = 0;                       // debut du bloc, en temps depuis la ligne centrale
+    double tours = 1, phase = 0;            // boucle : longueur du bloc en tours, et place dans le tour ou il commence (0..1)
+    std::array<double, 2> fondus { 0, 0 };  // entree et sortie, en secondes
 };
+
+/** Le bloc d'une lane audio, en secondes. e : temps ecoule depuis son debut. */
+struct Bloc
+{
+    Bloc (const RefSample& s, double secondes) noexcept;
+    /** Place lue dans le sample, en secondes, dans le sens de la lecture. */
+    double lu (double e) const noexcept;
+    float gain (double e) const noexcept; // fondus
+    double depart, tour, longueur, phase, entree, sortie;
+    bool boucle;
+};
+constexpr double temps4 = 4.0; // temps par mesure
+/** Le plus petit morceau de sample qu'un bloc peut garder, en secondes. */
+constexpr double blocMin = 0.01;
+/** Coupe le bloc a e secondes de son debut : a garde la gauche, b la droite. Faux si trop pres d'un bord. */
+bool couperBloc (const RefSample& s, double secondes, double bpm, double e, RefSample& a, RefSample& b);
+/** Tire le bord gauche ou droit de dt secondes (borne), sans que le reste du son bouge. */
+RefSample tirerBloc (const RefSample& s, double secondes, double bpm, bool gauche, double dt);
+/** Lecture a l'envers du meme morceau, a la meme place. */
+void retournerBloc (RefSample& s);
+void bouclerBloc (RefSample& s, bool oui);
 
 /** Hauteur du dessin d'une lane ouverte, en pixels. */
 constexpr int hauteurNormale = 168, hauteurMin = 70, hauteurMax = 600;
@@ -128,6 +156,8 @@ void retirerAutomations (Lane& l);
 void retirerMaitresse (Etat& e, int m);
 /** Change le type d'une lane en gardant tout ce qui existe dans les deux. */
 void changerType (Lane& l, Type t);
+/** Pareil ; entre sample et audio, le son reste a la meme place dans la fenetre. */
+void changerType (Etat& e, Lane& l, Type t);
 /** Remet d'aplomb un etat (bornes, tailles, references) : a appeler apres une lecture. */
 void assainir (Etat& e);
 

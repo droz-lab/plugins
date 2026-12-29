@@ -85,7 +85,7 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
     fleche->onClick = [this] { plier(); };
     addAndMakeVisible (*fleche);
     if (rang > 0)
-        setTooltip (fr ("Glisser pour déplacer la lane. Double-clic sur le nom : renommer. Alt + molette : sa hauteur. Clic droit : réinitialiser ses automations, dupliquer, supprimer."));
+        setTooltip (fr ("Glisser pour déplacer la lane. Double-clic sur le nom : renommer. Alt + molette : sa hauteur, jusqu'à la replier. Clic droit : réinitialiser ses automations, dupliquer, supprimer."));
 
     auto bouton = [this] (const juce::String& t, const juce::String& bulle, bool on, std::function<void()> f)
     {
@@ -119,19 +119,11 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
     }
     if (l != nullptr)
     {
-        auto b = std::make_unique<BoutonDe>();
-        b->setTooltip ("Random des automations de cette lane seulement");
+        auto b = std::make_unique<DeLane>();
+        b->setTooltip (fr ("Random des automations de cette lane seulement. Clic droit : automations, source ou tout."));
         b->setEnabled (! verrou);
         b->setWantsKeyboardFocus (false);
-        b->onClick = [this]
-        {
-            if (ctx.dose() <= 0)
-                return ctx.dire (fr ("La jauge du random est à 0 % : rien ne change."));
-            const auto qui = ctx.nom (rang);
-            ctx.oublierPoints();
-            ctx.changer ([this] (Etat& x) { x = varierAutomations (x, (float) ctx.dose(), ctx.graine(), rang); });
-            ctx.dire ("Nouvelles automations dans " + qui + fr (". Rien d'autre ne bouge."));
-        };
+        b->onClick = [this] { ctx.tirer (rang, Contexte::Quoi::automations); };
         ajoute (tete, std::move (b), 24);
     }
     {
@@ -143,9 +135,9 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
     if (ouvre)
     {
         if (rang > 0)
-            for (auto t : { Type::synth, Type::sample, Type::grain })
+            for (auto t : typesDeLane)
             {
-                types.push_back (bouton (nomType (t), "Source de la lane", l->type == t, [this, t] { ctx.oublierPoints(); ctx.vue.onglet = 0; ctx.vue.module = -1; ctx.changerLane (rang, [t] (Lane& x) { changerType (x, t); }); }));
+                types.push_back (bouton (nomType (t), "Source de la lane", l->type == t, [this, t] { ctx.oublierPoints(); ctx.vue.onglet = 0; ctx.vue.module = -1; ctx.changer ([this, t] (Etat& x) { if (auto* z = x.lane (rang)) changerType (x, *z, t); }); }));
                 addAndMakeVisible (*types.back());
             }
         if (l != nullptr)
@@ -280,13 +272,8 @@ void Rangee::resized()
         d.removeFromLeft (q->getWidth() + 2);
     }
     zoneNom = t.withTrimmedLeft (4);
-    int x = 10;
-    for (auto& b : types)
-    {
-        const int k = largeurBouton (b->getButtonText()) - 4;
-        b->setBounds (x, 34, k, 22);
-        x += k + 3;
-    }
+    for (size_t i = 0; i < types.size(); ++i) // deux rangees de deux
+        types[i]->setBounds (10 + (int) (i % 2) * 110, 34 + (int) (i / 2) * 25, 107, 22);
     auto z = getLocalBounds().withTrimmedLeft (largeurTete + 1);
     dessin.setBounds (ouverte() ? z.withTrimmedTop (ranger (getWidth(), true)) : z);
 }
@@ -331,7 +318,12 @@ void Rangee::mouseDown (const juce::MouseEvent& e)
         return;
     if (e.mods.isPopupMenu())
     {
-        if (e.eventComponent != &dessin || ! ouverte())
+        if (dynamic_cast<DeLane*> (e.eventComponent) != nullptr)
+        {
+            if (e.eventComponent->isEnabled())
+                ctx.ouvrir (ctx.menuDe (rang), e.eventComponent);
+        }
+        else if (e.eventComponent != &dessin || ! ouverte())
         {
             ctx.choisir (rang);
             ctx.ouvrir (ctx.menuLane (rang));
@@ -373,12 +365,39 @@ void Rangee::mouseDoubleClick (const juce::MouseEvent& e)
 
 void Rangee::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d)
 {
-    if (! e.mods.isAltDown() || ! ouverte())
+    if (! e.mods.isAltDown())
         return Component::mouseWheelMove (e, d); // la pile defile
     if (d.isInertial || e.mods.isAnyMouseButtonDown())
         return; // l'elan d'un defilement, ou un geste en cours : on n'y touche pas
     const float sens = d.isReversed ? -1.0f : 1.0f;
-    cran += sens * (std::abs (d.deltaY) > std::abs (d.deltaX) ? d.deltaY : d.deltaX) * 160.0f;
+    const auto maintenant = juce::Time::getMillisecondCounter();
+    auto* qui = this;
+    if (maintenant - liste.dateMolette < 400)
+        if (auto* q = liste.rangee (liste.molette))
+            qui = q;
+    liste.molette = qui->rang;
+    liste.dateMolette = maintenant;
+    qui->grandir (sens * (std::abs (d.deltaY) > std::abs (d.deltaX) ? d.deltaY : d.deltaX) * 160.0f);
+}
+
+void Rangee::grandir (float d)
+{
+    if (! ctx.existe (rang))
+        return;
+    constexpr float seuil = 12.0f; // un vrai cran de molette, pas un frolement du pave tactile
+    if (d * cran < 0)
+        cran = 0;
+    cran += d;
+    const int hauteur = rang < 0 ? ctx.e().maitresses[(size_t) Contexte::maitresse (rang)].hauteur : ctx.lane (rang)->hauteur;
+    if (! ouverte() || (hauteur <= hauteurMin && cran < 0))
+    {
+        if (ouverte() ? cran <= -seuil : cran >= seuil)
+        {
+            cran = 0;
+            plier();
+        }
+        return;
+    }
     const int pas = (int) cran;
     cran -= (float) pas;
     if (pas == 0)
@@ -443,7 +462,7 @@ ListeLanes::ListeLanes (Contexte& contexte) : ctx (contexte), maitresse (fr ("+ 
     nouvelle.onClick = [this]
     {
         juce::PopupMenu menu;
-        for (auto t : { Type::synth, Type::sample, Type::grain })
+        for (auto t : typesDeLane)
             menu.addItem (nomType (t), [&x = ctx, t]
             {
                 const int uid = x.e().uidLibre();
@@ -457,7 +476,8 @@ ListeLanes::ListeLanes (Contexte& contexte) : ctx (contexte), maitresse (fr ("+ 
                     auto l = nouvelleLane (t, uid);
                     l.ouverte = true;
                     l.fx[fxFiltre] = true;
-                    l.courbes[vol] = { { -1, 0, 0 }, { 0, norme (vol, 0), 0 }, { 1, 0, 0 } };
+                    if (t != Type::audio) // la, les fondus du sample suffisent
+                        l.courbes[vol] = { { -1, 0, 0 }, { 0, norme (vol, 0), 0 }, { 1, 0, 0 } };
                     e.lanes.push_back (l);
                 });
                 x.vue.rang = uid;
@@ -544,6 +564,12 @@ void ListeLanes::bougerTete (double u)
         r->dessin.bougerTete (u);
 }
 
+void ListeLanes::curseurs()
+{
+    for (auto& r : rangees)
+        r->dessin.curseur (juce::ModifierKeys::getCurrentModifiers());
+}
+
 void ListeLanes::viser (int rang, int y)
 {
     juce::ignoreUnused (rang);
@@ -600,6 +626,16 @@ void ListeLanes::paintOverChildren (juce::Graphics& g)
     {
         g.setColour (c::accent);
         g.drawRect (r->getBounds(), 2);
+        const auto z = r->dessin.getBounds() + r->getPosition();
+        g.fillRect (z.getX() + (int) (depotU * z.getWidth()), z.getY(), 2, z.getHeight());
+    }
+    else if (depot == rangVide)
+    {
+        const auto z = getLocalBounds().removeFromBottom (m::row + 6).withTrimmedLeft (maitresse.getRight() + 130);
+        g.setColour (c::accent);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawText (fr ("Lâche ici : une nouvelle lane avec ce son"), z, juce::Justification::centredLeft, true);
+        g.fillRect (0, z.getY() - 1, getWidth(), 2);
     }
 }
 } // namespace transi::vue

@@ -39,7 +39,7 @@ enum class Unite { dB, pan, Hz, dt, fois, s, ms, pc, parS, ratio, bits, tenu };
     X (gr_wide, "Grain largeur", "Largeur", source, 0, 100, 60, pc, 0, 30, 100) \
     X (f_lp, "Coupe-haut", "Coupe-haut", filtre, 40, 20000, 20000, Hz, 1, 250, 12000) \
     X (f_hp, "Coupe-bas", "Coupe-bas", filtre, 20, 10000, 20, Hz, 1, 20, 400) \
-    X (f_res, "Résonance", "Résonance", filtre, 0, 100, 10, pc, 0, 0, 60) \
+    X (f_res, "Résonance", "Résonance", filtre, 0, 100, 10, pc, 0, 0, 30) \
     X (f_drv, "Filtre drive", "Drive", filtre, 0, 100, 0, pc, 0, 0, 40) \
     X (c_bits, "Crush bits", "Bits", crush, 1, 16, 8, bits, 0, 3, 12) \
     X (c_rate, "Crush rate", "Rate", crush, 200, 44100, 9000, Hz, 1, 1500, 20000) \
@@ -85,7 +85,9 @@ enum class Unite { dB, pan, Hz, dt, fois, s, ms, pc, parS, ratio, bits, tenu };
     X (k_thr, "Comp seuil", "Seuil", comp, -48, 0, -18, dB, 0, -28, -8) \
     X (k_rat, "Comp ratio", "Ratio", comp, 1, 20, 3, ratio, 1, 1.5, 8) \
     X (k_mix, "Comp mix", "Mix", comp, 0, 100, 100, pc, 0, 40, 100) \
-    X (m_in, "Entrée", "Entrée", niveau, -60, 12, 0, dB, 0, 0, 0)
+    X (m_in, "Entrée", "Entrée", niveau, -60, 12, 0, dB, 0, 0, 0) \
+    X (au_hz, "Décalage Hz", "Décalage", pitch, -1000, 1000, 0, Hz, 0, -120, 120) \
+    X (au_gain, "Gain du sample", "Gain", source, -36, 24, 0, dB, 0, 0, 0)
 
 enum Id : int
 {
@@ -119,7 +121,12 @@ juce::String texteDe (int id, float y);
 float normeDepuisTexte (int id, const juce::String& t);
 
 // ---------------------------------------------------------------- sources, effets, choix
-enum class Type { synth, sample, grain, master };
+// Les numeros sont ecrits dans les projets : un nouveau type s'ajoute a la fin.
+enum class Type { synth, sample, grain, master, audio };
+/** Les types qu'une lane peut prendre, dans l'ordre d'affichage. */
+constexpr Type typesDeLane[] { Type::synth, Type::sample, Type::grain, Type::audio };
+/** Lit un sample de la banque. */
+constexpr bool aUnSon (Type t) noexcept { return t == Type::sample || t == Type::grain || t == Type::audio; }
 enum Fx : int { fxFiltre, fxCrush, fxDisto, fxMulti, fxDelai, fxReverb, fxEq, fxComp, nbFx };
 enum Choix : int { chTable, chNoise, chFiltre, chCrush, chDisto, chDelai, chReverb, chDelaiSync, chDelaiTemps, chPingPong, chPreSync, chUni, chNote,
                    nbChoix,
@@ -135,6 +142,8 @@ struct InfoFx
 const InfoFx& infoFx (int fx) noexcept;
 /** L'effet auquel appartient un reglage, -1 sinon. */
 int fxDe (int id) noexcept;
+/** Peut-on lui dessiner une courbe, le lier ou y brancher un LFO ? Non pour l'interieur du delai et de la reverb. */
+bool automatisable (int id) noexcept;
 const std::vector<int>& fxPossibles (Type t) noexcept;
 
 const char* cleChoix (int c) noexcept;

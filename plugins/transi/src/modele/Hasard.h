@@ -18,14 +18,15 @@ struct Alea
 
 /** Tout varier. dose 0..1 : distance a l'etat actuel. Garde les samples, le type des lanes, la duree, le centre, l'entree du
     master et le mode des filtres ; chaque montee reste une montee, le sommet du volume reste a sa place. */
-Etat varier (const Etat& e, float dose, juce::uint32 graine);
+Etat varier (const Etat& e, float dose, juce::uint32 graine, int uid = -1); // uid : une seule lane, sans les courbes maitresses
 
 /** Automations seulement : fait varier courbes et liens, en dessine de nouvelles, coherentes avec la ligne centrale. Aucun
     potard, effet ni son ne change. uid : une seule lane (-1 = toutes, courbes maitresses comprises). */
 Etat varierAutomations (const Etat& e, float dose, juce::uint32 graine, int uid = -1);
 
-/** Sources : chaque lane prend une autre table, un autre bruit ou un autre sample. Rien d'autre ne bouge. */
-Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons);
+/** Sources : chaque lane prend une autre table, un autre bruit ou un autre sample. Rien d'autre ne bouge, et rien du tout
+    dans une lane audio : la, le sample est pose a la main. */
+Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons, int uid = -1);
 
 /** De d'un module de source : un autre son, et ses reglages libres bougent selon la dose. Jamais le niveau ni les courbes. */
 enum class Module { onde, unisson, noise, sample, grain };

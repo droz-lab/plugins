@@ -13,9 +13,21 @@ void dessinerOnde (juce::Graphics& g, const std::vector<float>& cretes, juce::Re
 /** Place entendue en ce moment (0..1), -1 au repos : note de l'hote, sinon bouton Jouer. */
 double teteDe (const PluginProcessor& p) noexcept;
 double aimant (const Contexte& x, double u, bool sansGrille);
+/** Pareil, sans rester dans la fenetre : un sample audio peut deborder. */
+double grille (const Contexte& x, double u, bool sansGrille);
 /** Alt (comme dans Ableton) ou Maj : le geste ne colle pas a la grille. */
 inline bool sansGrille (const juce::ModifierKeys& k) noexcept { return k.isAltDown() || k.isShiftDown(); }
 juce::String ecartTexte (const Contexte& x, double u);
+
+/** Le curseur du mode crayon : la meme icone que le bouton. */
+struct CurseurCrayon
+{
+    CurseurCrayon();
+    juce::MouseCursor curseur;
+};
+
+/** Maj + Ctrl (ou Cmd) : prend le sample n'importe ou dans la lane pour le deplacer. */
+inline bool porte (const juce::ModifierKeys& k) noexcept { return k.isShiftDown() && (k.isCtrlDown() || k.isCommandDown()); }
 
 class Courbes final : public juce::Component
 {
@@ -32,23 +44,34 @@ public:
     void bougerTete (double u);
     void coller (const Courbe& q); // positions en p = place 0..1 depuis le debut du morceau copie
     bool survolee() const noexcept { return souris.x >= 0; }
+    double survol() const noexcept { return souris.x / juce::jmax (1.0f, w()); }
+    void modifierKeysChanged (const juce::ModifierKeys& k) override { curseur (k); }
+    void curseur (const juce::ModifierKeys& k);
+    /** Hauteur de la bande du sample, en bas d'une lane audio ouverte. Les courbes occupent le reste. */
+    float hAudio() const noexcept;
 
     const int rang;
 
 private:
-    enum class Geste { aucun, attend, points, segment, pente, rectangle, crayon, bloc };
+    enum class Geste { aucun, attend, points, segment, pente, rectangle, crayon, bloc, bordG, bordD, fonduE, fonduS };
+    static bool surSample (Geste g) noexcept { return g >= Geste::bloc; }
     static constexpr float haut = 8.0f, hBloc = 30.0f;
     float w() const noexcept { return (float) getWidth(); }
     float h() const noexcept { return (float) getHeight(); }
     float marge() const noexcept { return grand ? haut : 3.0f; }
     float xDe (float p) const noexcept { return (float) uDe (ctx.e().centre, p) * w(); }
-    float yDe (float y) const noexcept { return h() - marge() - y * (h() - 2 * marge()); }
-    float valeurEn (float y) const noexcept { return juce::jlimit (0.0f, 1.0f, (h() - marge() - y) / (h() - 2 * marge())); }
+    float hc() const noexcept { return h() - hAudio(); } // hauteur des courbes
+    float yDe (float y) const noexcept { return hc() - marge() - y * (hc() - 2 * marge()); }
+    float valeurEn (float y) const noexcept { return juce::jlimit (0.0f, 1.0f, (hc() - marge() - y) / (hc() - 2 * marge())); }
     float pEn (double u) const noexcept;
     bool cache (float p) const noexcept { return (p > 0 && ctx.e().centre > .999f) || (p < 0 && ctx.e().centre < .001f); }
     int proche (const Courbe& q, juce::Point<float> s) const;
     static int segmentEn (const Courbe& q, float p);
     bool bloc (float& a, float& b) const; // bloc du sample, en part de fenetre
+    bool cadre (const RefSample& s, juce::Rectangle<float>& r) const; // le sample audio, en pixels
+    static constexpr float hTitre = 13.0f;
+    Geste prendre (juce::Point<float> s) const; // ce que la souris attrape du sample audio
+    void peindreAudio (juce::Graphics& g, float al);
     void trait (juce::Graphics& g, int id, float epais, float alpha) const;
     void ajouter (juce::Point<float> s, bool libre, bool surTrait);
     void finirCrayon (bool marches);
@@ -65,6 +88,10 @@ private:
     double lo = 0, hi = 0;
     std::vector<juce::Point<float>> trace;
     float blocA = 0, blocDt = 0;
+    std::unique_ptr<RefSample> essai; // le sample audio pendant un geste : ecrit au lacher
+    RefSample avantSmp;
+    bool enPorte = false;
+    juce::SharedResourcePointer<CurseurCrayon> crayon;
     double tete = -1;
 };
 } // namespace transi::vue

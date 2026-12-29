@@ -26,7 +26,8 @@ Potard::Potard (Contexte& contexte, int u, int i)
     };
     addAndMakeVisible (valeur);
     addAndMakeVisible (cadenas);
-    addAndMakeVisible (vague);
+    addChildComponent (vague);
+    vague.setVisible (automatisable (id)); // l'interieur du delai et de la reverb se regle sans courbe
     synchroniser();
 }
 
@@ -98,8 +99,132 @@ void Potard::mouseUp (const juce::MouseEvent& e)
 // ---------------------------------------------------------------- ecran
 Ecran::Ecran (Contexte& contexte, int i, Quoi q) : ctx (contexte), uid (i), quoi (q)
 {
-    setTooltip (q == Quoi::sample ? fr ("Ton sample, et où il est lu") : q == Quoi::grain ? fr ("Les grains, à l'endroit du sample où ils sont pris")
-                : q == Quoi::delai ? fr ("Les échos dans le temps") : fr ("Premières réflexions et queue de la reverb"));
+    setTooltip (q == Quoi::sample ? fr ("Ton sample. Glisser : là où la lecture commence. Double-clic : depuis le début.")
+                : q == Quoi::audio ? fr ("Le fichier entier. Glisser un bord : la part que joue le bloc. Double-clic : tout le fichier.")
+                : q == Quoi::grain ? fr ("Glisser la tête : l'endroit du sample où les grains sont pris. Double-clic : valeur par défaut.")
+                : q == Quoi::delai ? fr ("Les échos dans le temps") : fr ("EQ de la reverb : ce qui y entre. Glisser un bord ou la bande, Maj : plus fin, double-clic : valeur par défaut."));
+}
+
+float Ecran::part (double q) const { return (float) (ctx.lane (uid)->smp.envers ? 1.0 - q : q) * (float) getWidth(); }
+
+Ecran::Prise Ecran::prendre (juce::Point<float> s) const
+{
+    const auto* l = ctx.lane (uid);
+    if (l == nullptr || quoi == Quoi::delai || (quoi != Quoi::reverb && ctx.p.banque.son (l->smp.id) == nullptr))
+        return Prise::rien;
+    if (quoi == Quoi::grain)
+        return Prise::tete;
+    if (quoi == Quoi::sample)
+        return Prise::depart;
+    if (quoi == Quoi::audio)
+        return std::abs (s.x - part (l->smp.depart)) <= std::abs (s.x - part (l->smp.fin)) ? Prise::depart : Prise::fin;
+    const float a = xHz (vraie (r_lo, l->v[r_lo])), b = xHz (vraie (r_hi, l->v[r_hi]));
+    if (juce::jmin (std::abs (s.x - a), std::abs (s.x - b)) < 9)
+        return std::abs (s.x - a) < std::abs (s.x - b) ? Prise::bas : Prise::haut;
+    return s.x > a && s.x < b ? Prise::bande : Prise::rien;
+}
+
+void Ecran::mouseMove (const juce::MouseEvent& e)
+{
+    const auto k = prendre (e.position);
+    setMouseCursor (k == Prise::rien ? juce::MouseCursor::NormalCursor : k == Prise::bande ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
+}
+
+void Ecran::mouseDown (const juce::MouseEvent& e)
+{
+    prise = e.mods.isPopupMenu() ? Prise::rien : prendre (e.position);
+    bouge = false;
+    if (prise == Prise::rien)
+        return;
+    ctx.perime();
+    avant = *ctx.lane (uid);
+    if (prise == Prise::tete && avant.liens[gr_pos].actif())
+    {
+        prise = Prise::rien;
+        ctx.dire (fr ("La position suit la courbe ") + ctx.e().maitresses[(size_t) avant.liens[gr_pos].m].nom + fr (" : délie-la pour la bouger ici."));
+    }
+}
+
+void Ecran::mouseDrag (const juce::MouseEvent& e)
+{
+    if (prise == Prise::rien || ctx.lane (uid) == nullptr || ctx.perime() || (! bouge && std::abs (e.getDistanceFromDragStartX()) < 2))
+    {
+        if (! bouge)
+            return;
+        prise = Prise::rien;
+        return;
+    }
+    bouge = true;
+    const float w = (float) juce::jmax (1, getWidth());
+    const double q = juce::jlimit (0.0, 1.0, (double) e.position.x / w);
+    ctx.p.modifier ([&] (Etat& x)
+    {
+        auto* l = x.lane (uid);
+        if (l == nullptr)
+            return;
+        auto& s = l->smp;
+        const double lu = s.envers ? 1.0 - q : q;
+        switch (prise)
+        {
+            case Prise::tete:
+                if (avant.courbes[gr_pos].empty())
+                    l->v[gr_pos] = (float) q;
+                else // la position est dessinee : toute la courbe suit la main
+                {
+                    const float p = pDe (x.centre, juce::jlimit (0.0, 1.0, u)), d = (float) q - lire (avant.courbes[gr_pos], p);
+                    l->courbes[gr_pos] = avant.courbes[gr_pos];
+                    for (auto& o : l->courbes[gr_pos])
+                        o.y = juce::jlimit (0.0f, 1.0f, o.y + d);
+                    l->tirees[gr_pos].clear();
+                }
+                break;
+            case Prise::depart: s.depart = juce::jlimit (0.0, quoi == Quoi::audio ? juce::jmax (0.0, s.fin - .002) : .995, lu); break;
+            case Prise::fin: s.fin = juce::jlimit (juce::jmin (1.0, s.depart + .002), 1.0, lu); break;
+            case Prise::bas: case Prise::haut: case Prise::bande:
+            {
+                const float k = std::pow (1000.0f, (float) e.getDistanceFromDragStartX() * (e.mods.isShiftDown() ? .2f : 1.0f) / eq().getWidth());
+                const float lo = vraie (r_lo, avant.v[r_lo]), hi = vraie (r_hi, avant.v[r_hi]);
+                constexpr float ecart = 1.25f; // comme dans CCB Rack
+                if (prise != Prise::haut)
+                    l->v[r_lo] = norme (r_lo, prise == Prise::bas ? juce::jmin (lo * k, hi / ecart) : lo * k);
+                if (prise != Prise::bas)
+                    l->v[r_hi] = norme (r_hi, prise == Prise::haut ? juce::jmax (hi * k, lo * ecart) : hi * k);
+                break;
+            }
+            case Prise::rien: break;
+        }
+    });
+    if (auto* d = findParentComponentOfClass<Detail>())
+        d->synchroniser();
+    repaint();
+}
+
+void Ecran::mouseUp (const juce::MouseEvent&)
+{
+    if (std::exchange (prise, Prise::rien) != Prise::rien && std::exchange (bouge, false))
+        ctx.fini();
+}
+
+void Ecran::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const auto k = prendre (e.position);
+    prise = Prise::rien;
+    if (k == Prise::rien)
+        return;
+    ctx.changerLane (uid, [&] (Lane& l)
+    {
+        if (k == Prise::tete && ! l.automatise (gr_pos))
+            l.v[gr_pos] = defautDe (gr_pos);
+        if (k == Prise::depart || k == Prise::fin)
+        {
+            l.smp.depart = 0;
+            l.smp.fin = 1;
+        }
+        if (k == Prise::bas || k == Prise::bande)
+            l.v[r_lo] = defautDe (r_lo);
+        if (k == Prise::haut || k == Prise::bande)
+            l.v[r_hi] = defautDe (r_hi);
+    });
 }
 float Ecran::val (int id) const
 {
@@ -183,10 +308,30 @@ void Ecran::peindreSample (juce::Graphics& g)
             }
         }
     }
+    if (! gr) // ce qui n'est pas lu s'assombrit
+    {
+        const float a = part (l.smp.depart), b = part (quoi == Quoi::audio ? l.smp.fin : 1.0), g0 = juce::jmin (a, b), d0 = juce::jmax (a, b);
+        g.setColour (c::background.withMultipliedAlpha (.7f));
+        g.fillRect (0.0f, 0.0f, g0, h);
+        g.fillRect (d0, 0.0f, w - d0, h);
+        auto poignee = [&] (float x, float sens)
+        {
+            x = juce::jlimit (0.0f, w - 2, x - 1);
+            g.setColour (c::accent);
+            g.fillRect (x, 0.0f, 2.0f, h);
+            juce::Path t;
+            t.addTriangle (x + 1, h, x + 1, h - 12, x + 1 + 9 * sens, h);
+            g.fillPath (t);
+        };
+        const float sens = l.smp.envers ? -1.0f : 1.0f;
+        poignee (a, sens);
+        if (quoi == Quoi::audio)
+            poignee (b, -sens);
+    }
     if (te >= 0)
     {
         g.setColour (c::text);
-        g.fillRect (juce::jlimit (0.0f, w - 1, te * w), 0.0f, 1.0f, h);
+        g.fillRect (juce::jlimit (0.0f, w - (gr ? 2.0f : 1.0f), te * w), 0.0f, gr ? 2.0f : 1.0f, h);
     }
     g.setColour (c::dim);
     g.drawText (s->nom, getLocalBounds().reduced (8, 4).removeFromTop (12), juce::Justification::centredLeft, true);
@@ -225,46 +370,56 @@ void Ecran::peindreDelai (juce::Graphics& g)
     g.drawText ((sync ? ctx.texte (l, dl_time, norme (dl_time, val (dl_time))) + "   " : juce::String()) + juce::String (juce::roundToInt (ms)) + " ms", getLocalBounds().reduced (8, 4).removeFromTop (12), juce::Justification::centredRight, false);
 }
 
+/** L'EQ de la reverb (Focus), comme dans CCB Rack : la bande eclairee est ce qui entre dans la reverb. */
 void Ecran::peindreReverb (juce::Graphics& g)
 {
     const auto& l = *ctx.lane (uid);
-    const float w = (float) getWidth(), h = (float) getHeight(), de = val (r_dec), ba = val (r_bass);
-    float pre = val (r_pre);
-    if (l.ch[chPreSync] == 1)
-        pre = juce::jmin (500.0f, (float) ccb::DelayProcessor::divisionMs (ccb::DelayProcessor::nearestDivision (juce::jmax (8.0f, pre), ctx.p.bpm()), ctx.p.bpm()));
-    pre /= 1000;
-    const float tot = juce::jmax (1.5f, pre + de * juce::jmax (1.0f, ba));
-    const bool gel = val (r_frz) >= .5f;
-    auto X = [&] (float q) { return 6 + q / tot * (w - 12); };
-    auto queue = [&] (float d, float al)
+    const auto r = eq();
+    const float lo = vraie (r_lo, l.v[r_lo]), hi = vraie (r_hi, l.v[r_hi]);
+    auto Y = [&r] (float dB) { return r.getY() + juce::jlimit (0.0f, 1.0f, (3.0f - dB) / 39.0f) * r.getHeight(); };
+    for (float f : { 20.0f, 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f, 20000.0f })
     {
-        juce::Path q;
-        q.startNewSubPath (X (pre), h - 8);
-        for (int i = 0; i <= 60; ++i)
-        {
-            const float t = (float) i / 60 * (tot - pre);
-            q.lineTo (X (pre + t), h - 8 - (h - 26) * (gel ? 1.0f : juce::jmax (0.0f, 1 - t / d)));
-        }
-        q.lineTo (X (tot), h - 8);
-        g.setColour (couleurDe (Famille::reverb).withMultipliedAlpha (al));
-        g.fillPath (q);
-    };
-    queue (de * ba, .22f);
-    queue (de, .4f);
-    queue (de * juce::jlimit (.15f, 1.0f, std::log (val (r_damp) / 300) / 4.2f), .5f);
-    g.setColour (c::text);
-    g.fillRect (6.0f, 18.0f, 2.0f, h - 26);
-    if (const float er = val (r_er); er > -39.9f)
-    {
-        int n = 0;
-        for (float q : { .011f, .017f, .023f, .031f, .041f, .053f })
-        {
-            const float a = (h - 26) * juce::jmax (.05f, 1 + er / 45) * (1 - (float) n++ * .1f);
-            g.fillRect (X (pre + q * (val (r_size) / 50 + .3f)), h - 8 - a, 1.5f, a);
-        }
+        const float x = xHz (f);
+        g.setColour (c::line.withMultipliedAlpha (.6f));
+        g.fillRect (x, r.getY(), 1.0f, r.getHeight());
+        g.setColour (c::dim);
+        if (f < 15000)
+            g.drawText (f >= 1000 ? juce::String ((int) (f / 1000)) + "k" : juce::String ((int) f), juce::Rectangle<float> (x - 15, r.getBottom() + 2, 30, 13), juce::Justification::centred, false);
     }
+    for (float d : { 0.0f, -12.0f, -24.0f })
+    {
+        g.setColour (c::line.withMultipliedAlpha (d > -1 ? .9f : .4f));
+        g.fillRect (r.getX(), Y (d), r.getWidth(), 1.0f);
+    }
+    const auto coul = couleurDe (Famille::reverb).withMultipliedAlpha (l.fx[fxReverb] ? 1.0f : .45f);
+    juce::Path t;
+    for (float x = r.getX(); x <= r.getRight(); x += 2)
+    {
+        const float y = Y (ccb::ReverbProcessor::focusResponseDb (hzEn (x), lo, hi));
+        x <= r.getX() ? t.startNewSubPath (x, y) : t.lineTo (x, y);
+    }
+    auto plein = t;
+    plein.lineTo (t.getCurrentPosition().x, r.getBottom());
+    plein.lineTo (r.getBottomLeft());
+    plein.closeSubPath();
+    g.setColour (coul.withMultipliedAlpha (.25f));
+    g.fillPath (plein);
+    g.setColour (coul);
+    g.strokePath (t, juce::PathStrokeType (1.8f));
+    for (const float f : { lo, hi })
+    {
+        const auto p = juce::Rectangle<float> (11, 11).withCentre ({ xHz (f), Y (ccb::ReverbProcessor::focusResponseDb (f, lo, hi)) });
+        g.setColour (coul.withMultipliedAlpha (.35f));
+        g.fillRect (p.getCentreX() - .5f, r.getY(), 1.0f, r.getHeight());
+        g.setColour (c::background);
+        g.fillEllipse (p);
+        g.setColour (c::text);
+        g.drawEllipse (p, 1.6f);
+    }
+    g.setColour (c::text);
+    g.drawText (texteDe (r_lo, l.v[r_lo]) + fr ("  à  ") + texteDe (r_hi, l.v[r_hi]), getLocalBounds().reduced (8, 3).removeFromTop (13), juce::Justification::centredRight, false);
     g.setColour (c::dim);
-    g.drawText (gel ? fr ("figée") : texteDe (r_dec, norme (r_dec, de)), getLocalBounds().reduced (8, 4).removeFromTop (12), juce::Justification::centredRight, false);
+    g.drawText ("EQ", getLocalBounds().reduced (8, 3).removeFromTop (13), juce::Justification::centredLeft, false);
 }
 
 // ---------------------------------------------------------------- carte
@@ -437,7 +592,7 @@ Carte& Detail::carte (const juce::String& nom, const std::vector<int>& ids)
 
 void Detail::source (const Lane& l)
 {
-    carte ("Lane", { vol, pitch, pan, out });
+    carte ("Lane", l.type == Type::audio ? std::vector<int> { vol, pitch, au_hz, pan, out } : std::vector<int> { vol, pitch, pan, out });
     if (l.type == Type::synth)
     {
         auto& o = carte ("Wavetable", { wt_lvl, wt_pos, wt_str, wt_shift });
@@ -467,12 +622,12 @@ void Detail::source (const Lane& l)
     }
     else
     {
-        const bool gr = l.type == Type::grain;
-        auto ec = std::make_unique<Ecran> (ctx, rang, gr ? Ecran::Quoi::grain : Ecran::Quoi::sample);
+        const bool gr = l.type == Type::grain, au = l.type == Type::audio;
+        auto ec = std::make_unique<Ecran> (ctx, rang, gr ? Ecran::Quoi::grain : au ? Ecran::Quoi::audio : Ecran::Quoi::sample);
         ecran = ec.get();
         contenu.addAndMakeVisible (*ec);
         cartes.push_back (std::move (ec));
-        auto& q = gr ? carte ("Granulaire", { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }) : carte ("Sample", { sm_scan });
+        auto& q = gr ? carte ("Granulaire", { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }) : au ? carte ("Audio", { au_gain }) : carte ("Sample", { sm_scan });
         auto b = std::make_unique<juce::ComboBox>();
         const auto ids = ctx.p.banque.tous();
         juce::String fam;
@@ -495,8 +650,11 @@ void Detail::source (const Lane& l)
         b->onChange = [this, ids, z = b.get()] { if (const int k = z->getSelectedId() - 1; k >= 0) ctx.changerLane (rang, [&] (Lane& x) { x.smp.id = ids[k]; }); };
         q.tete (std::move (b), 150);
         q.tete (bouton ("Charger", fr ("Choisir un fichier audio. On peut aussi le déposer sur la lane."), false, [this] { ctx.chargerSon (rang); }), largeurBouton ("Charger"));
-        q.tete (cadenasChoix (vSample, "Son"), 16);
-        q.tete (de (gr ? Module::grain : Module::sample), 24);
+        if (! au) // aucun random ne touche au sample d'une lane audio
+        {
+            q.tete (cadenasChoix (vSample, "Son"), 16);
+            q.tete (de (gr ? Module::grain : Module::sample), 24);
+        }
         if (! gr)
         {
             auto grille = std::make_unique<Carte> (juce::String());
@@ -515,11 +673,27 @@ void Detail::source (const Lane& l)
                 z->b.push_back (bouton (fr (t), fr (bulle), on, [this, f] { ctx.changerLane (rang, [&] (Lane& x) { f (x.smp); }); }));
                 z->addAndMakeVisible (*z->b.back());
             };
-            ajoute ("Fit", "Étire le sample sur toute la transition", l.smp.fit == 1, [] (RefSample& s) { s.fit = s.fit == 1 ? 0 : 1; });
-            ajoute ("Fit 1/2", "Étire le sample du début à la ligne centrale", l.smp.fit == 2, [] (RefSample& s) { s.fit = s.fit == 2 ? 0 : 2; });
-            ajoute ("Boucle", "Répéter le sample", l.smp.boucle, [] (RefSample& s) { s.boucle = ! s.boucle; });
-            ajoute ("Envers", "Lecture à l'envers", l.smp.envers, [] (RefSample& s) { s.envers = ! s.envers; });
-            ajoute ("Tape", "Ralentir fait descendre la hauteur, comme une bande", l.smp.tape, [] (RefSample& s) { s.tape = ! s.tape; });
+            if (au)
+            {
+                ajoute ("Boucle", "Répéter le morceau. Tirer le bord droit du bloc ajoute des tours.", l.smp.boucle, [] (RefSample& s) { bouclerBloc (s, ! s.boucle); });
+                ajoute ("Envers", "Le même morceau à l'envers, à la même place", l.smp.envers, [] (RefSample& s) { retournerBloc (s); });
+                ajoute ("Sans fondu", "Enlever les deux fondus", false, [] (RefSample& s) { s.fondus = { 0, 0 }; });
+                ajoute ("Entier", "Reprendre tout le fichier", false, [] (RefSample& s) { bouclerBloc (s, false); s.depart = 0; s.fin = 1; });
+                for (const bool couper : { true, false })
+                {
+                    z->b.push_back (bouton (couper ? "Couper" : "Dupliquer", couper ? fr ("Couper à la tête de lecture : la suite va dans une nouvelle lane (Ctrl + E)") : fr ("Répéter juste après, dans une nouvelle lane (Ctrl + D)"), false,
+                                            [this, couper] { if (couper) ctx.couper (rang, ctx.vue.debut); else ctx.dupliquerSuite (rang); }));
+                    z->addAndMakeVisible (*z->b.back());
+                }
+            }
+            else
+            {
+                ajoute ("Fit", "Étire le sample sur toute la transition", l.smp.fit == 1, [] (RefSample& s) { s.fit = s.fit == 1 ? 0 : 1; });
+                ajoute ("Fit 1/2", "Étire le sample du début à la ligne centrale", l.smp.fit == 2, [] (RefSample& s) { s.fit = s.fit == 2 ? 0 : 2; });
+                ajoute ("Boucle", "Répéter le sample", l.smp.boucle, [] (RefSample& s) { s.boucle = ! s.boucle; });
+                ajoute ("Envers", "Lecture à l'envers", l.smp.envers, [] (RefSample& s) { s.envers = ! s.envers; });
+                ajoute ("Tape", "Ralentir fait descendre la hauteur, comme une bande", l.smp.tape, [] (RefSample& s) { s.tape = ! s.tape; });
+            }
             q.corps (std::move (z), 262, 78);
         }
     }
@@ -543,7 +717,7 @@ void Detail::mouvement (const Lane& l)
         juce::StringArray noms;
         int ici = 0;
         for (int i : reglagesDe (l.type))
-            if (reglage (i).famille != Famille::lfo && i != pass_w)
+            if (reglage (i).famille != Famille::lfo && i != pass_w && automatisable (i))
             {
                 if (i == f.cible)
                     ici = (int) ids.size();
@@ -552,7 +726,8 @@ void Detail::mouvement (const Lane& l)
             }
         q.tete (liste (rang, noms, ici, "Ce que le LFO fait bouger", [j, ids] (Lane& x, int k) { x.lfo[(size_t) j].cible = ids[(size_t) k]; }), 210);
     }
-    carte ("Passage (Doppler)", { passage, pass_w });
+    if (l.type != Type::master)
+        carte ("Passage (Doppler)", { passage, pass_w });
 }
 
 void Detail::effets (const Lane& l)
@@ -571,7 +746,7 @@ void Detail::effets (const Lane& l)
         b->onClick = [this, f] { ctx.changerLane (rang, [f] (Lane& x) { x.fx[(size_t) f] = ! x.fx[(size_t) f]; }); };
         q.tete (std::move (b), 16, true);
         if (f == fxDelai || f == fxReverb)
-            q.ouvrir = [this, f] { ctx.vue.module = f; ctx.suite(); };
+            q.ouvrir = [this, f] { ctx.vue.module = f; ctx.vue.onglet = 1; ctx.suite(); };
         if (i.mode >= 0)
         {
             q.tete (liste (rang, nomsChoix (i.mode), l.ch[(size_t) i.mode], "Mode", [k = i.mode] (Lane& x, int v) { x.ch[(size_t) k] = v; }), f == fxDelai ? 96 : 84);
@@ -633,10 +808,10 @@ void Detail::construire()
     else
     {
         const bool ma = l->type == Type::master;
-        const int o = ma ? 1 : ctx.vue.onglet;
+        const int o = ma ? juce::jmax (1, ctx.vue.onglet) : ctx.vue.onglet; // le master n'a pas de source
         const juce::StringArray noms { "Source", "Effets", "Mouvement" };
         for (int i = 0; i < 3; ++i)
-            if (! ma || i == 1)
+            if (! ma || i > 0)
                 onglet (bouton (noms[i], {}, i == o, [this, i] { ctx.vue.onglet = i; ctx.vue.module = -1; ctx.suite(); }), largeurBouton (noms[i]));
         const int f = o == 1 && (ctx.vue.module == fxDelai || ctx.vue.module == fxReverb) ? ctx.vue.module : -1;
         nouvelleCle += o * 10 + f;

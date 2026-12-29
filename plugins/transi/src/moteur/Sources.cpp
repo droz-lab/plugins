@@ -204,6 +204,19 @@ void Onde::rendre (const Wavetable& wt, const Reglages& q, float* l, float* r, i
 }
 
 // ---------------------------------------------------------------- sample
+Vue::Vue (const Son& s, double depart, bool sensInverse) noexcept
+    : l (s.audio.getReadPointer (0)), r (s.audio.getReadPointer (1)), mono (s.mono.data()), N (s.longueur()),
+      base (juce::jlimit (0, juce::jmax (0, N - 64), (int) (depart * N))), sr (s.sr), envers (sensInverse)
+{
+    N -= base;
+    if (! envers) // a l'envers, la part lue commence a la fin du fichier : le debut des donnees reste le meme
+    {
+        l += base;
+        r += base;
+        mono += base;
+    }
+}
+
 void LecteurSample::reset() noexcept
 {
     x = 0;
@@ -216,7 +229,7 @@ void LecteurSample::reset() noexcept
 /** La boucle : un tour dure le sample moins le raccord, dont les 10 ms de fin fondent dans le debut du tour suivant. */
 struct Tour
 {
-    explicit Tour (const Son& s) noexcept : N (s.longueur()), raccord (juce::jmin (0.01 * s.sr, N * 0.25)), P (N - raccord) {}
+    explicit Tour (const Vue& s) noexcept : N (s.N), raccord (juce::jmin (0.01 * s.sr, N * 0.25)), P (N - raccord) {}
     double replier (double c) const noexcept { return c < P ? c : c - std::floor (c / P) * P; }
     /** c : chemin parcouru dans le sens de lecture, qui continue de monter d'un tour a l'autre. */
     float lire (const float* d, double c, bool envers) const noexcept
@@ -235,21 +248,22 @@ struct Tour
 };
 
 /** Chemin lu dans le sample, ramene a moins de deux tours : au-dela du premier, il reste marque comme un tour suivant. */
-double LecteurSample::avance (const Son& s, bool boucle) const noexcept
+double LecteurSample::avance (const Vue& s, bool boucle) const noexcept
 {
     const Tour t (s);
     return boucle ? t.replier (x) : x;
 }
 
 /** Un grain de lecture nait autour de `centre`, decale d'au plus 6 ms pour prolonger au mieux celui qui sonne deja. */
-void LecteurSample::naitre (const Son& s, double centre, double inc, bool envers, bool boucle) noexcept
+void LecteurSample::naitre (const Vue& s, double centre, double inc, bool boucle) noexcept
 {
     const auto& avant = g[1 - cote];
-    const int N = s.longueur();
+    const int N = s.N;
+    const bool envers = s.envers;
     double debut = centre;
     if (avant.age >= 0)
     {
-        const auto* d = s.mono.data();
+        const auto* d = s.mono;
         const Tour tour (s);
         auto at = [&] (double y)
         {
@@ -299,12 +313,13 @@ void LecteurSample::naitre (const Son& s, double centre, double inc, bool envers
     g[cote] = { debut, inc, 0 };
 }
 
-void LecteurSample::rendre (const Son& s, double vitesse, float pitch, bool envers, bool boucle, bool tape, double reste, float* l, float* r, int n) noexcept
+void LecteurSample::rendre (const Vue& s, double vitesse, float pitch, bool boucle, bool tape, double reste, float* l, float* r, int n) noexcept
 {
-    const int N = s.longueur();
+    const int N = s.N;
+    const bool envers = s.envers;
     if (termine || N < 4)
         return;
-    const auto *dl = s.audio.getReadPointer (0), *dr = s.audio.getReadPointer (1);
+    const auto *dl = s.l, *dr = s.r;
     const double ratio = s.sr / sr, pas = vitesse * ratio;
     constexpr double bord = 220.0;
     const double invBord = 1.0 / bord;
@@ -340,7 +355,7 @@ void LecteurSample::rendre (const Son& s, double vitesse, float pitch, bool enve
             const double c = boucle && x >= tour.P ? tour.P + tour.replier (x) : x, ici = envers ? N - 1.0 - c : c;
             if (sorti == 0) // au depart, un grain deja au sommet de sa fenetre : l'attaque du sample reste entiere
                 g[1 - cote] = { ici, inc, H };
-            naitre (s, ici, inc, envers, boucle);
+            naitre (s, ici, inc, boucle);
             cote = 1 - cote;
             horloge = H;
         }
@@ -368,6 +383,204 @@ void LecteurSample::rendre (const Son& s, double vitesse, float pitch, bool enve
             return;
         }
     }
+}
+
+// ---------------------------------------------------------------- lane audio
+void LecteurBloc::Tete::partir (double de) noexcept
+{
+    reset();
+    e = de;
+    melange = 0;
+    cible = 1;
+    active = true;
+}
+
+void LecteurBloc::Tete::rendre (const Vue& v, const Bloc& b, float pitch, float* l, float* r, int n) noexcept
+{
+    const auto* hann = tables().hann;
+    const int H = juce::jmax (64, (int) (sr * 0.035)), W = 2 * H;
+    const double ratio = v.sr / sr, inc = std::exp2 (pitch / 12.0) * ratio * (v.envers ? -1.0 : 1.0);
+    const bool transpose = std::abs (pitch) > 1.0e-3f;
+    const float pasGain = (float) (1.0 / (0.005 * sr));
+    const double fondu = juce::jmin (0.004, b.tour * 0.25); // raccord de boucle
+    auto en = [&v] (double secondes) { const double q = secondes * v.sr; return v.envers ? v.N - 1.0 - q : q; };
+    if (melange <= 0.0f && transpose) // les grains partent d'ici
+    {
+        horloge = sorti = 0;
+        g[0] = g[1] = {};
+    }
+    for (int i = 0; i < n; ++i)
+    {
+        gain += juce::jlimit (-pasGain, pasGain, cible - gain);
+        melange += juce::jlimit (-pasGain, pasGain, (transpose ? 1.0f : 0.0f) - melange);
+        if (e >= b.longueur || (cible <= 0.0f && gain <= 0.0f))
+        {
+            active = false;
+            return;
+        }
+        if (e >= 0.0)
+        {
+            float a = 0, c = 0;
+            if (melange < 1.0f)
+            {
+                const double lu = b.lu (e), y = en (lu), depuis = lu - b.depart;
+                a = hermite (v.l, v.N, y);
+                c = hermite (v.r, v.N, y);
+                if (b.boucle && b.phase + e >= b.tour && depuis < fondu) // le tour d'avant finit dans le debut de celui-ci
+                {
+                    const float t = (float) (depuis / fondu);
+                    const double z = en (lu + b.tour);
+                    a = a * t + hermite (v.l, v.N, z) * (1.0f - t);
+                    c = c * t + hermite (v.r, v.N, z) * (1.0f - t);
+                }
+                a *= 1.0f - melange;
+                c *= 1.0f - melange;
+            }
+            if (transpose || melange > 0.0f)
+            {
+                if (horloge == 0)
+                {
+                    // un grain est a sa place exacte au sommet de sa fenetre : transposer ne decale rien
+                    if (sorti++ == 0)
+                        g[1 - cote] = { en (b.lu (e)), inc, H };
+                    naitre (v, en (b.lu (e + H / sr)) - H * inc, inc, false);
+                    cote = 1 - cote;
+                    horloge = H;
+                }
+                --horloge;
+                for (auto& q : g)
+                    if (q.age >= 0)
+                    {
+                        const float w = Tables::lire (hann, (float) q.age / (float) W) * melange;
+                        a += hermite (v.l, v.N, q.pos) * w;
+                        c += hermite (v.r, v.N, q.pos) * w;
+                        q.pos += inc;
+                        if (++q.age >= W)
+                            q.age = -1;
+                    }
+            }
+            const float f = b.gain (e) * gain;
+            l[i] += a * f;
+            r[i] += c * f;
+        }
+        e += 1.0 / sr;
+    }
+}
+
+void LecteurBloc::prepare (double sampleRate) noexcept
+{
+    for (auto& t : tetes)
+        t.prepare (sampleRate);
+    reset();
+}
+
+void LecteurBloc::reset() noexcept
+{
+    for (auto& t : tetes)
+    {
+        t.reset();
+        t.active = false;
+        t.gain = t.cible = 0;
+    }
+    fini = false;
+    lue = -1;
+}
+
+void LecteurBloc::rendre (const Son& s, const Bloc& b, bool envers, double e, float pitch, float* l, float* r, int n) noexcept
+{
+    constexpr double ecart = 0.03; // au-dela, le bloc a ete deplace ; en deca, c'est le tempo qui bouge et la lecture reste droite
+    const Vue v (s, 0.0, envers);
+    lue = -1;
+    if (v.N < 4)
+        return;
+    auto& t = tetes[ici];
+    const double duree = n / t.frequence();
+    if (fini && e < b.longueur - ecart)
+        fini = false;
+    if (! t.active)
+    {
+        if (! fini && e + duree > 0 && e < b.longueur)
+        {
+            t.partir (e);
+            t.gain = e < 0.0005 ? 1.0f : 0.0f; // pris en route : 5 ms de fondu
+        }
+    }
+    else if (std::abs (t.e - e) > ecart && ! tetes[1 - ici].active)
+    {
+        t.cible = 0;
+        ici = 1 - ici;
+        if (e + duree > 0 && e < b.longueur)
+        {
+            tetes[ici].partir (e);
+            tetes[ici].gain = 0;
+        }
+    }
+    for (auto& q : tetes)
+        if (q.active)
+        {
+            q.rendre (v, b, pitch, l, r, n);
+            if (! q.active && &q == &tetes[ici])
+                fini = true;
+        }
+    if (const auto& q = tetes[ici]; q.active && q.e >= 0)
+    {
+        const float x = (float) juce::jlimit (0.0, 1.0, b.lu (q.e) / s.secondes());
+        lue = envers ? 1.0f - x : x;
+    }
+}
+
+void DecaleurHz::reset() noexcept
+{
+    for (auto& c : etages)
+        for (auto& q : c)
+            q = {};
+    retard[0] = retard[1] = dose = avant = 0;
+    phase = 0;
+}
+
+void DecaleurHz::traiter (float* l, float* r, int n, float hz, bool actif) noexcept
+{
+    if (! actif && dose <= 0.0f)
+        return;
+    // Paire de passe-tout en quadrature (O. Niemitalo), de 20 Hz a presque la moitie de la frequence
+    static constexpr float ca[] { 0.6923878f, 0.9360654322959f, 0.9882295226860f, 0.9987488452737f },
+                           cb[] { 0.4021921162426f, 0.8561710882420f, 0.9722909545651f, 0.9952884791278f };
+    auto passe = [] (PasseTout& q, float c, float x)
+    {
+        const float y = c * c * (x + q.y2) - q.x2;
+        q.x2 = q.x1;
+        q.x1 = x;
+        q.y2 = q.y1;
+        q.y1 = y;
+        return y;
+    };
+    if (dose <= 0.0f)
+        avant = hz;
+    const float pas = (float) (1.0 / (0.005 * sr)), dh = (hz - avant) / (float) n;
+    float* sorties[2] { l, r };
+    for (int i = 0; i < n; ++i)
+    {
+        avant += dh;
+        phase += avant / sr;
+        phase -= std::floor (phase);
+        dose = juce::jlimit (0.0f, 1.0f, dose + (actif ? pas : -pas));
+        const float a = juce::MathConstants<float>::twoPi * (float) phase, co = std::cos (a), si = std::sin (a);
+        for (int k = 0; k < 2; ++k)
+        {
+            const float x = sorties[k][i];
+            float p = x, q = x;
+            for (int j = 0; j < 4; ++j)
+            {
+                p = passe (etages[k][j], ca[j], p);
+                q = passe (etages[k][4 + j], cb[j], q);
+            }
+            const float y = std::exchange (retard[k], p) * co + q * si;
+            sorties[k][i] = x + (y - x) * dose;
+        }
+    }
+    avant = hz;
+    if (dose <= 0.0f)
+        reset();
 }
 
 // ---------------------------------------------------------------- granulaire

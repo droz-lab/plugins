@@ -195,7 +195,7 @@ void Contexte::montrer (int uid, int id, bool creer)
     vue.rang = uid;
     oublierPoints();
     const auto* l = lane (uid);
-    if (l == nullptr)
+    if (l == nullptr || ! automatisable (id))
         return;
     if (creer && ! l->automatise (id))
         changerLane (uid, [id] (Lane& x)
@@ -264,7 +264,7 @@ static Maitresse nouvelleMaitresse (const Etat& e)
 
 void Contexte::lier (int uid, int id, int k)
 {
-    if (lane (uid) == nullptr) // le menu est reste ouvert pendant que le projet changeait
+    if (lane (uid) == nullptr || ! automatisable (id)) // le menu est reste ouvert pendant que le projet changeait
         return;
     oublierPoints();
     changer ([=] (Etat& x)
@@ -387,13 +387,13 @@ juce::PopupMenu Contexte::menuReglages (int uid, std::function<void (int)> f) co
     // un sous-menu par famille : la liste entiere fait jusqu'a 60 lignes
     std::vector<Famille> familles;
     for (int i : reglagesDe (l->type))
-        if (std::find (familles.begin(), familles.end(), reglage (i).famille) == familles.end())
+        if (automatisable (i) && std::find (familles.begin(), familles.end(), reglage (i).famille) == familles.end())
             familles.push_back (reglage (i).famille);
     for (auto fam : familles)
     {
         juce::PopupMenu s;
         for (int i : reglagesDe (l->type))
-            if (reglage (i).famille == fam)
+            if (automatisable (i) && reglage (i).famille == fam)
                 ligne (s, transi::nomDe (i) + (l->liens[(size_t) i].actif() ? fr (" (lié)") : l->automatise (i) ? fr (" (dessiné)") : juce::String()), [f, i] { f (i); }, couleurDe (fam));
         s.setLookAndFeel (&editeur.getLookAndFeel());
         menu.addSubMenu (nomDe (fam), s, true, pastille (couleurDe (fam)));
@@ -457,6 +457,122 @@ juce::PopupMenu Contexte::menuFormes (int rang)
         ligne (menu, fr ("Miroir (avant et après échangés)"), [this, rang, miroir] { poser (rang, miroir); });
         ligne (menu, fr ("Inverser (haut et bas échangés)"), [this, rang, inverse] { poser (rang, inverse); });
     }
+    return menu;
+}
+
+// ---------------------------------------------------------------- lane audio
+bool Contexte::bords (const RefSample& s, double& a, double& b) const
+{
+    const auto q = p.banque.son (s.id);
+    if (q == nullptr)
+        return false;
+    a = e().centre + s.temps / (e().mesures * temps4);
+    b = a + Bloc (s, q->secondes()).longueur / e().duree (p.bpm());
+    return true;
+}
+
+void Contexte::ajouterApres (int uid, RefSample ici, RefSample apres, const juce::String& dit)
+{
+    if ((int) e().lanes.size() >= Etat::maxLanes)
+        return dire (fr ("Déjà 10 lanes : supprimes-en une pour faire de la place."));
+    oublierPoints();
+    const int neuf = e().uidLibre();
+    changer ([&] (Etat& x)
+    {
+        for (size_t i = 0; i < x.lanes.size(); ++i)
+            if (x.lanes[i].uid == uid)
+            {
+                auto n = x.lanes[i]; // meme graine : ses LFO bougent comme dans la premiere
+                x.lanes[i].smp = ici;
+                n.uid = neuf;
+                n.smp = apres;
+                if (n.nom.isNotEmpty())
+                    n.nom << " bis";
+                x.lanes.insert (x.lanes.begin() + (int) i + 1, n);
+                return;
+            }
+    });
+    dire (dit);
+}
+
+void Contexte::couper (int uid, double u)
+{
+    const auto* l = lane (uid);
+    double a, b;
+    if (l == nullptr || l->type != Type::audio || ! bords (l->smp, a, b))
+        return;
+    RefSample g, d;
+    if (! couperBloc (l->smp, p.banque.son (l->smp.id)->secondes(), p.bpm(), (u - a) * e().duree (p.bpm()), g, d))
+        return dire (fr ("Rien à couper ici : place la souris ou la tête de lecture sur le sample."));
+    ajouterApres (uid, g, d, fr ("Sample coupé : la suite est dans la lane du dessous, avec les mêmes effets."));
+}
+
+void Contexte::dupliquerSuite (int uid)
+{
+    const auto* l = lane (uid);
+    double a, b;
+    if (l == nullptr || l->type != Type::audio || ! bords (l->smp, a, b))
+        return;
+    if (b > .998)
+        return dire (fr ("Plus de place après ce sample : il va jusqu'à la fin de la transition."));
+    auto d = l->smp;
+    d.temps = (b - e().centre) * e().mesures * temps4;
+    ajouterApres (uid, l->smp, d, fr ("Sample répété juste après, dans la lane du dessous."));
+}
+
+juce::PopupMenu Contexte::menuBloc (int uid, double u)
+{
+    juce::PopupMenu menu;
+    const auto* l = lane (uid);
+    double a, b;
+    if (l == nullptr || ! bords (l->smp, a, b))
+        return menu;
+    auto smp = [this, uid] (std::function<void (RefSample&)> f) { return [this, uid, f] { changerLane (uid, [&f] (Lane& x) { f (x.smp); }); }; };
+    ligne (menu, "Couper en deux ici (Ctrl + E)", [this, uid, u] { couper (uid, u); }, {}, u > a && u < b);
+    ligne (menu, fr ("Dupliquer à la suite (Ctrl + D)"), [this, uid] { dupliquerSuite (uid); });
+    menu.addSeparator();
+    ligne (menu, fr ("Boucler (tirer le bord droit pour l'allonger)"), smp ([] (RefSample& s) { bouclerBloc (s, ! s.boucle); }), {}, true, l->smp.boucle);
+    ligne (menu, fr ("À l'envers"), smp ([] (RefSample& s) { retournerBloc (s); }), {}, true, l->smp.envers);
+    menu.addSeparator();
+    ligne (menu, "Enlever les fondus", smp ([] (RefSample& s) { s.fondus = { 0, 0 }; }), {}, l->smp.fondus[0] > 0 || l->smp.fondus[1] > 0);
+    ligne (menu, "Reprendre le sample entier", smp ([] (RefSample& s) { bouclerBloc (s, false); s.depart = 0; s.fin = 1; }), {}, l->smp.boucle || l->smp.depart > 0 || l->smp.fin < 1);
+    ligne (menu, fr ("Choisir un autre fichier..."), [this, uid] { chargerSon (uid); });
+    return menu;
+}
+
+// ---------------------------------------------------------------- random d'une lane
+void Contexte::tirer (int uid, Quoi q)
+{
+    const auto* l = lane (uid);
+    if (l == nullptr || l->verrou)
+        return;
+    const float d = (float) dose();
+    if (q != Quoi::source && d <= 0)
+        return dire (fr ("La jauge du random est à 0 % : rien ne change."));
+    oublierPoints();
+    changer ([&] (Etat& x)
+    {
+        if (q != Quoi::automations)
+            x = varierSources (x, graine(), p.banque.tous(), uid);
+        if (q == Quoi::tout)
+            x = varier (x, d, graine(), uid);
+        if (q != Quoi::source)
+            x = varierAutomations (x, d, graine(), uid);
+    });
+    dire ((q == Quoi::automations ? "Nouvelles automations dans " : q == Quoi::source ? "Nouvelle source dans " : fr ("Tout a varié dans ")) + nom (uid) + fr (". Rien d'autre ne bouge."));
+}
+
+juce::PopupMenu Contexte::menuDe (int uid)
+{
+    juce::PopupMenu menu;
+    const auto* l = lane (uid);
+    if (l == nullptr)
+        return menu;
+    const bool source = l->type != Type::master && l->type != Type::audio;
+    menu.addSectionHeader ("Random de " + nom (uid));
+    ligne (menu, "Automations", [this, uid] { tirer (uid, Quoi::automations); });
+    ligne (menu, source ? juce::String ("Source") : l->type == Type::audio ? fr ("Source (jamais sur une lane audio)") : fr ("Source (le master n'en a pas)"), [this, uid] { tirer (uid, Quoi::source); }, {}, source);
+    ligne (menu, "Tout", [this, uid] { tirer (uid, Quoi::tout); });
     return menu;
 }
 

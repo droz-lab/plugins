@@ -1,4 +1,5 @@
 #include "Reglages.h"
+#include <algorithm>
 #include <cmath>
 
 namespace transi
@@ -47,7 +48,7 @@ juce::String texteDe (int id, float y)
     {
         case Unite::dB: return q.a <= -59.0f && y <= 0.0f ? juce::String ("silence") : (x > 0.05f ? "+" : "") + n (x, 1) + " dB";
         case Unite::pan: return std::abs (x) < 1.0f ? juce::String ("centre") : n (std::abs (x), 0) + (x < 0 ? " G" : " D");
-        case Unite::Hz: return x >= 1000.0f ? n (x / 1000.0f, x >= 10000.0f ? 1 : 2) + " kHz" : n (x, x < 10.0f ? 2 : 0) + " Hz";
+        case Unite::Hz: return std::abs (x) >= 1000.0f ? n (x / 1000.0f, std::abs (x) >= 10000.0f ? 1 : 2) + " kHz" : n (x, std::abs (x) < 10.0f ? 2 : 0) + " Hz";
         case Unite::dt: return (x > 0.05f ? "+" : "") + n (x, 1) + " dt";
         case Unite::fois: return n (x, 2) + " x";
         case Unite::s: return n (x, 2) + " s";
@@ -82,7 +83,7 @@ float normeDepuisTexte (int id, const juce::String& t)
 const InfoFx& infoFx (int fx) noexcept
 {
     static const InfoFx infos[nbFx] = {
-        { "filter", "Filtre", { f_lp, f_hp, f_res, f_drv }, { f_lp, f_hp, f_res, f_drv }, chFiltre },
+        { "filter", "Filtre", { f_hp, f_lp, f_res, f_drv }, { f_hp, f_lp, f_res, f_drv }, chFiltre },
         { "crush", "Crush", { c_bits, c_rate, c_mix }, { c_bits, c_rate, c_mix }, chCrush },
         { "dist", "Distorsion", { d_drv, d_tone, d_mix }, { d_drv, d_tone, d_mix }, chDisto },
         { "mb", "Multibande", { m_amt, m_time }, { m_amt, m_time }, -1 },
@@ -110,6 +111,15 @@ int fxDe (int id) noexcept
         case Famille::niveau: case Famille::pan: case Famille::pitch: case Famille::source: case Famille::lfo: break;
     }
     return -1;
+}
+
+bool automatisable (int id) noexcept
+{
+    const int f = fxDe (id);
+    if (f != fxDelai && f != fxReverb)
+        return id != au_gain;
+    const auto& c = infoFx (f).carte;
+    return std::find (c.begin(), c.end(), id) != c.end();
 }
 
 const std::vector<int>& fxPossibles (Type t) noexcept
@@ -148,8 +158,8 @@ const juce::StringArray& nomsFormes()
 const std::vector<int>& reglagesSource (Type t)
 {
     static const std::vector<int> synth { wt_lvl, wt_pos, wt_det, wt_bld, wt_spr, wt_str, wt_shift, nz_lvl, nz_tone }, sample { sm_scan },
-        grain { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }, rien;
-    return t == Type::synth ? synth : t == Type::sample ? sample : t == Type::grain ? grain : rien;
+        grain { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }, audio { au_hz, au_gain }, rien;
+    return t == Type::synth ? synth : t == Type::sample ? sample : t == Type::grain ? grain : t == Type::audio ? audio : rien;
 }
 
 const std::vector<int>& reglagesDe (Type t)
@@ -164,13 +174,13 @@ const std::vector<int>& reglagesDe (Type t)
         {
             ajoute ({ vol, pan, pitch, passage, pass_w, out });
             ajoute (reglagesSource (type));
-            ajoute ({ l1_spd, l1_amt, l2_spd, l2_amt });
         }
+        ajoute ({ l1_spd, l1_amt, l2_spd, l2_amt });
         for (int f : fxPossibles (type))
             ajoute (infoFx (f).ids);
         return v;
     };
-    static const std::vector<int> listes[4] = { fait (Type::synth), fait (Type::sample), fait (Type::grain), fait (Type::master) };
+    static const std::vector<int> listes[5] = { fait (Type::synth), fait (Type::sample), fait (Type::grain), fait (Type::master), fait (Type::audio) };
     return listes[(int) t];
 }
 
@@ -181,6 +191,7 @@ juce::String nomType (Type t)
         case Type::synth: return juce::String::fromUTF8 ("Synthé");
         case Type::sample: return "Sample";
         case Type::grain: return "Granulaire";
+        case Type::audio: return "Audio";
         case Type::master: break;
     }
     return "Master";
