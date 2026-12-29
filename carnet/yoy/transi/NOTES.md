@@ -5,6 +5,7 @@ Responsable : yoy.
 ## Etat
 
 - 29/12/2026 : fiche et maquette. Pas de code de plugin.
+- Meme jour, maquette 2 apres essai de yoy ("pas mal du tout") : voir Retours.
 
 ## Decisions (yoy, 29/12/2026)
 
@@ -16,6 +17,16 @@ Responsable : yoy.
 - Liens : une courbe maitresse, minimum, maximum et sens par reglage lie.
 - Random du preset en cours, avec une jauge, qui garde la coherence de la transition.
 - Retenu en plus : lanes repliables, formes pretes, WAV a glisser, Passage (Doppler). Le reste est refuse (voir la fiche).
+
+## Retours de yoy sur la maquette 1, faits dans la 2
+
+- Delai et reverb s'ouvrent en entier, comme dans CCB Rack. Unisson ajoute au wavetable. Filtres en Clean au depart.
+- Lanes nommees Lane 1, 2, 3, renommables ; deplacees a la souris (plus de Monter / Descendre) ; muet, cadenas et de.
+- Random des automations seules. Le random n'allume plus rien.
+- Tete de lecture et zone d'ecoute independantes.
+- Master : le volume devient une entree fixe en tete de chaine, pour laisser sonner la reverb.
+- Alt + glisser marchait, mais la page d'apercu garde Alt pour ses commentaires : outil Courber (C) en plus. Dans le plugin, Alt.
+- Demande pour le plugin : l'ecran a grains de CCB Granular et la forme d'onde du sample. La maquette en montre une version simple.
 
 ## Ou sont les moteurs
 
@@ -33,6 +44,6 @@ commence.
 
 `maquette/index.html`, a ouvrir dans un navigateur (double-clic, Internet seulement pour les polices). Elle joue un son
 d'esquisse (`transi-dsp.js`, ecrit pour la maquette) : il sert a juger les courbes, pas la qualite des modules CCB.
-Controles : `node maquette/test.js` (son, random, Fit). L'interface a ete essayee geste par geste dans un navigateur, et
+Controles : `node maquette/test.js` (son, random, automations, cadenas, Fit ; `PARTIE=a`, `b` ou `c` pour les lancer ensemble). L'interface a ete essayee geste par geste dans un navigateur, et
 regardee en capture, telephone compris. Le son n'a ete juge que par mesures face aux references de yoy, pas a l'oreille.
 Un sample charge dans la maquette est a recharger a la prochaine ouverture.

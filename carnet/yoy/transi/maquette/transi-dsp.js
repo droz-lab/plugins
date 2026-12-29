@@ -21,6 +21,8 @@ const P = {
   wt_lvl:   { n: 'Onde niveau', f: 'src', a: 0, b: 100, d: 70, u: '%', r: [20, 100] },
   wt_pos:   { n: 'Onde position', f: 'src', a: 0, b: 100, d: 30, u: '%', r: [0, 100] },
   wt_det:   { n: 'Désaccord', f: 'src', a: 0, b: 100, d: 20, u: '%', r: [5, 70] },
+  wt_bld:   { n: 'Blend', f: 'src', a: 0, b: 100, d: 75, u: '%', r: [40, 100] },
+  wt_spr:   { n: 'Spread', f: 'src', a: 0, b: 100, d: 70, u: '%', r: [30, 100] },
   wt_str:   { n: 'Stretch', f: 'src', a: -100, b: 100, d: 0, u: '%', r: [-40, 60] },
   wt_shift: { n: 'Shift', f: 'src', a: 0, b: 600, d: 0, u: 'Hz', r: [0, 160] },
   nz_lvl:   { n: 'Noise niveau', f: 'src', a: 0, b: 100, d: 60, u: '%', r: [15, 100] },
@@ -46,12 +48,29 @@ const P = {
   m_time:   { n: 'Multi temps', f: 'mb', a: 10, b: 400, d: 80, u: 'ms', log: 1, r: [30, 250] },
   dl_time:  { n: 'Délai temps', f: 'delay', a: 10, b: 1500, d: 300, u: 'ms', log: 1, r: [60, 700] },
   dl_fb:    { n: 'Feedback', f: 'delay', a: 0, b: 95, d: 45, u: '%', r: [15, 75] },
-  dl_tone:  { n: 'Délai tone', f: 'delay', a: 200, b: 18000, d: 5000, u: 'Hz', log: 1, r: [800, 10000] },
+  dl_tone:  { n: 'Délai tone', f: 'delay', a: -100, b: 100, d: 0, u: '%', r: [-60, 40] },
+  dl_age:   { n: 'Age', f: 'delay', a: 0, b: 100, d: 25, u: '%', r: [0, 70] },
+  dl_wid:   { n: 'Délai largeur', f: 'delay', a: 0, b: 150, d: 100, u: '%', r: [60, 150] },
+  dl_foc:   { n: 'M/S Focus', f: 'delay', a: -100, b: 100, d: 0, u: '%', r: [-70, 70] },
+  dl_off:   { n: 'Offset', f: 'delay', a: -50, b: 50, d: 0, u: '%', r: [-20, 20] },
+  dl_duck:  { n: 'Délai ducking', f: 'delay', a: 0, b: 100, d: 0, u: '%' },
   dl_mix:   { n: 'Délai mix', f: 'delay', a: 0, b: 100, d: 30, u: '%', r: [10, 60] },
   r_dec:    { n: 'Reverb durée', f: 'reverb', a: .2, b: 20, d: 3.5, u: 's', log: 1, r: [1, 9] },
   r_size:   { n: 'Taille salle', f: 'reverb', a: 10, b: 100, d: 60, u: '%', r: [30, 100] },
   r_damp:   { n: 'Amorti', f: 'reverb', a: 300, b: 18000, d: 4500, u: 'Hz', log: 1, r: [1200, 9000] },
   r_mix:    { n: 'Reverb mix', f: 'reverb', a: 0, b: 100, d: 30, u: '%', r: [10, 65] },
+  r_pre:    { n: 'Pre-delay', f: 'reverb', a: 0, b: 500, d: 20, u: 'ms', r: [0, 90] },
+  r_diff:   { n: 'Diffusion', f: 'reverb', a: 0, b: 100, d: 75, u: '%', r: [40, 100] },
+  r_er:     { n: 'ER Level', f: 'reverb', a: -40, b: 0, d: -12, u: 'dB', r: [-30, -4] },
+  r_lo:     { n: 'Focus Lo', f: 'reverb', a: 20, b: 1000, d: 80, u: 'Hz', log: 1, r: [40, 400] },
+  r_hi:     { n: 'Focus Hi', f: 'reverb', a: 1000, b: 20000, d: 14000, u: 'Hz', log: 1, r: [3000, 18000] },
+  r_bass:   { n: 'Bass Mult', f: 'reverb', a: .5, b: 2, d: 1, u: 'x', log: 1, r: [.6, 1.5] },
+  r_mod:    { n: 'Reverb mod', f: 'reverb', a: 0, b: 100, d: 35, u: '%', r: [10, 70] },
+  r_rate:   { n: 'Reverb mod vitesse', f: 'reverb', a: .05, b: 5, d: .5, u: 'Hz', log: 1, r: [.1, 2] },
+  r_wid:    { n: 'Reverb largeur', f: 'reverb', a: 0, b: 150, d: 100, u: '%', r: [70, 150] },
+  r_duck:   { n: 'Reverb duck', f: 'reverb', a: 0, b: 100, d: 0, u: '%' },
+  r_drel:   { n: 'Duck release', f: 'reverb', a: 50, b: 2000, d: 400, u: 'ms', log: 1 },
+  r_frz:    { n: 'Freeze', f: 'reverb', a: 0, b: 1, d: 0, u: 'on' },
   l1_spd:   { n: 'LFO 1 vitesse', f: 'lfo', a: .05, b: 40, d: 2, u: 'Hz', log: 1, r: [.3, 14] },
   l1_amt:   { n: 'LFO 1 dose', f: 'lfo', a: 0, b: 100, d: 30, u: '%', r: [5, 70] },
   l2_spd:   { n: 'LFO 2 vitesse', f: 'lfo', a: .05, b: 40, d: .5, u: 'Hz', log: 1, r: [.1, 8] },
@@ -63,7 +82,7 @@ const P = {
   k_thr:    { n: 'Seuil', f: 'comp', a: -48, b: 0, d: -18, u: 'dB', r: [-28, -8] },
   k_rat:    { n: 'Ratio', f: 'comp', a: 1, b: 20, d: 3, u: ':1', log: 1, r: [1.5, 8] },
   k_mix:    { n: 'Comp mix', f: 'comp', a: 0, b: 100, d: 100, u: '%', r: [40, 100] },
-  m_out:    { n: 'Sortie générale', f: 'vol', a: -24, b: 12, d: 0, u: 'dB' }
+  m_in:     { n: 'Entrée', f: 'vol', a: -60, b: 12, d: 0, u: 'dB' }
 };
 const norm = (id, x) => { const q = P[id]; return clamp(q.log ? Math.log(x / q.a) / Math.log(q.b / q.a) : (x - q.a) / (q.b - q.a), 0, 1); };
 const real = (id, y) => { const q = P[id]; return q.log ? q.a * Math.pow(q.b / q.a, y) : q.a + (q.b - q.a) * y; };
@@ -77,6 +96,7 @@ function texte(id, y) {
     case 'x': return x.toFixed(2) + ' x';
     case 's': return x.toFixed(2) + ' s';
     case ':1': return x.toFixed(1) + ':1';
+    case 'on': return x >= .5 ? 'tenu' : 'libre';
     case 'bits': return x.toFixed(1) + ' bits';
     default: return x.toFixed(0) + ' ' + q.u;
   }
@@ -86,8 +106,8 @@ const FX = {
   crush:  { n: 'Crush', p: ['c_bits', 'c_rate', 'c_mix'], m: 'cmode' },
   dist:   { n: 'Distorsion', p: ['d_drv', 'd_tone', 'd_mix'], m: 'dmode' },
   mb:     { n: 'Multibande', p: ['m_amt', 'm_time'] },
-  delay:  { n: 'Délai', p: ['dl_time', 'dl_fb', 'dl_tone', 'dl_mix'], m: 'dlmode' },
-  reverb: { n: 'Reverb', p: ['r_mix', 'r_dec', 'r_size', 'r_damp'], m: 'rmode' },
+  delay:  { n: 'Délai', c: ['dl_time', 'dl_fb', 'dl_tone', 'dl_mix'], p: ['dl_time', 'dl_fb', 'dl_tone', 'dl_age', 'dl_wid', 'dl_foc', 'dl_mix', 'dl_off', 'dl_duck'], m: 'dlmode' },
+  reverb: { n: 'Reverb', c: ['r_mix', 'r_dec', 'r_size', 'r_damp'], p: ['r_mix', 'r_dec', 'r_size', 'r_pre', 'r_diff', 'r_er', 'r_lo', 'r_hi', 'r_damp', 'r_bass', 'r_mod', 'r_rate', 'r_wid', 'r_duck', 'r_drel', 'r_frz'], m: 'rmode' },
   eq:     { n: 'EQ', p: ['e_low', 'e_mid', 'e_freq', 'e_high'] },
   comp:   { n: 'Compression', p: ['k_thr', 'k_rat', 'k_mix'] }
 };
@@ -96,10 +116,11 @@ const CH = {
   noise: ['Blanc', 'Rose', 'Vinyle', 'Digital', 'Vent', 'Pluie', 'Radio'],
   fmode: ['Ladder', 'Diode', 'Clean'], cmode: ['Linear', 'µ-law', 'Sampler'],
   dmode: ['Soft', 'Tube', 'Diode', 'Fuzz', 'Fold'], dlmode: ['Stereo', 'Ping-Pong', 'Mid-Side'], rmode: ['Modern', 'Vintage'],
+  dlsync: ['ms', 'Sync'], dltc: ['Tape', 'Jump'], dlpp: ['Gauche', 'Droite'], rpsync: ['ms', 'Sync'],
   shape: ['Sinus', 'Triangle', 'Scie', 'Carré', 'Hasard']
 };
 const SRC = {
-  synth: { n: 'Synthé', p: ['wt_lvl', 'wt_pos', 'wt_det', 'wt_str', 'wt_shift', 'nz_lvl', 'nz_tone'] },
+  synth: { n: 'Synthé', p: ['wt_lvl', 'wt_pos', 'wt_det', 'wt_bld', 'wt_spr', 'wt_str', 'wt_shift', 'nz_lvl', 'nz_tone'] },
   sample: { n: 'Sample', p: ['sm_scan'] },
   grain: { n: 'Granulaire', p: ['gr_pos', 'gr_size', 'gr_dens', 'gr_spray', 'gr_rev', 'gr_wide'] }
 };
@@ -107,7 +128,7 @@ const LFX = ['filter', 'crush', 'dist', 'mb', 'delay', 'reverb'], MFX = ['filter
 const BASE = ['vol', 'pan', 'pitch', 'passage', 'pass_w', 'out'], LFO = ['l1_spd', 'l1_amt', 'l2_spd', 'l2_amt'];
 /** Reglages d'une lane, dans l'ordre d'affichage. */
 function paramsOf(L) {
-  if (L.type === 'master') return ['m_out'].concat(...MFX.map(f => FX[f].p));
+  if (L.type === 'master') return ['m_in'].concat(...MFX.map(f => FX[f].p));
   return BASE.concat(SRC[L.type].p, LFO, ...LFX.map(f => FX[f].p));
 }
 
@@ -118,17 +139,17 @@ function lane(type, o) {
   const m = type === 'master', ids = paramsOf({ type }), v = {};
   ids.forEach(i => v[i] = norm(i, o.v && i in o.v ? o.v[i] : P[i].d));
   const L = {
-    id: 'l' + (uid++) + Math.random().toString(36).slice(2, 6), name: o.name || (m ? 'Master' : SRC[type].n), type, seed: o.seed || 1, on: true, solo: false, open: !!o.open,
+    id: 'l' + (uid++) + Math.random().toString(36).slice(2, 6), name: o.name || (m ? 'Master' : ''), type, seed: o.seed || 1, on: true, solo: false, lock: false, open: !!o.open, gen: {},
     v, curves: {}, links: {}, act: null,
     order: (o.order || (m ? MFX : LFX)).slice(), fx: {},
-    ch: Object.assign({ table: 0, noise: 1, fmode: 0, cmode: 0, dmode: 0, dlmode: 1, rmode: 0, root: 45 }, o.ch),
+    ch: Object.assign({ table: 0, noise: 1, fmode: 2, cmode: 0, dmode: 0, dlmode: 1, rmode: 0, dlsync: 0, dltc: 0, dlpp: 0, rpsync: 0, uni: 5, root: 45 }, o.ch),
     lfo: [0, 1].map(i => Object.assign({ on: false, shape: 0, target: i ? 'pan' : 'vol' }, o.lfo && o.lfo[i])),
     smp: Object.assign({ id: 'cymbale', start: -1, loop: false, rev: false, tape: false, fit: 0 }, o.smp)
   };
   L.order.forEach(f => L.fx[f] = !!(o.fx && o.fx.includes(f)));
   for (const i in o.c || {}) L.curves[i] = o.c[i].map(q => ({ p: q[0], y: norm(i, q[1]), t: q[2] || 0 }));
   for (const i in o.l || {}) L.links[i] = { m: o.l[i][0], a: norm(i, o.l[i][1]), b: norm(i, o.l[i][2]) };
-  L.act = Object.keys(L.curves)[0] || Object.keys(L.links)[0] || (m ? 'm_out' : 'vol');
+  L.act = Object.keys(L.curves)[0] || Object.keys(L.links)[0] || (m ? 'm_in' : 'vol');
   return L;
 }
 const forme = (x, t) => Math.abs(t) < 1e-3 ? x : (Math.exp(t * 6 * x) - 1) / (Math.exp(t * 6) - 1);
@@ -181,40 +202,105 @@ function rndCurve(pts, a, R, garde) {
   for (let i = k + 1; i < pts.length; i++) pas(i, i - 1);
   return q;
 }
-/** Random du preset en cours. a = 0..1 : distance a l'etat actuel. Ne touche ni aux samples, ni au type des lanes,
-    ni a la duree, ni au centre, ni aux sorties. */
+/** Le son d'une lane sert-il a quelque chose ici ? Sinon le hasard n'y touche pas : ce que yoy a eteint reste eteint. */
+function actif(L, i) {
+  const f = Object.keys(FX).find(k => FX[k].p.includes(i)); if (f) return !!L.fx[f];
+  if (L.type === 'master') return true;
+  if (/^l[12]_/.test(i)) return L.lfo[+i[1] - 1].on;
+  const vit = j => !!(L.curves[j] || L.links[j] || L.v[j] > 0);
+  if (/^wt_/.test(i)) return vit('wt_lvl');
+  if (/^nz_/.test(i)) return vit('nz_lvl');
+  if (/^pass/.test(i)) return vit('passage');
+  return true;
+}
+/** Courbes maitresses qui pilotent une lane verrouillee : elles ne bougent pas, sinon la lane changerait quand meme. */
+const tenues = st => { const o = new Set(); st.lanes.concat([st.master]).forEach(L => { if (L.lock) for (const i in L.links) o.add(L.links[i].m); }); return o; };
+function rndLien(l, k, R) {
+  const sens = l.b - l.a, e = () => (R() - .5) * .5 * k, x = clamp(l.a + e(), 0, 1), y = clamp(l.b + e(), 0, 1);
+  if (Math.sign(y - x) === Math.sign(sens) && Math.abs(y - x) > .04) { l.a = x; l.b = y; }
+}
+/** Random du preset en cours. a = 0..1 : distance a l'etat actuel. Ne touche ni aux samples, ni au type des lanes, ni a la
+    duree, ni au centre, ni a l'entree du master, ni au mode des filtres. N'allume et n'eteint rien. Saute les lanes verrouillees. */
 function randomize(st, a, seed) {
   const s = JSON.parse(JSON.stringify(st)), R = rng(seed);
   if (a <= 0) return s;
   const pic = (l, i) => { let j = Math.floor(R() * (l.length - 1)); return j >= i ? j + 1 : j; };
-  const proba = (de, max) => R() < clamp((a - de) / (1 - de), 0, 1) * max;
-  s.masters.forEach(m => m.pts = rndCurve(m.pts, a, R, true));
+  const proba = (de, max) => R() < clamp((a - de) / (1 - de), 0, 1) * max, fixe = tenues(s);
+  s.masters.forEach((m, i) => { const c = rndCurve(m.pts, a, R, true); if (!fixe.has(i)) m.pts = c; });
   s.lanes.concat([s.master]).forEach(L => {
-    const M = L.type === 'master', k = M ? a * .5 : a;
-    paramsOf(L).forEach(i => {
+    if (L.lock) return;
+    const M = L.type === 'master', k = M ? a * .5 : a, vivant = paramsOf(L).filter(i => actif(L, i));
+    vivant.forEach(i => {
       const r = P[i].r; if (!r) return;
       if (L.curves[i]) L.curves[i] = rndCurve(L.curves[i], k, R, i === 'vol');
-      else if (L.links[i]) {
-        const l = L.links[i], sens = l.b - l.a, e = () => (R() - .5) * .5 * k;
-        let x = clamp(l.a + e(), 0, 1), y = clamp(l.b + e(), 0, 1);
-        if (Math.sign(y - x) === Math.sign(sens) && Math.abs(y - x) > .04) { l.a = x; l.b = y; }
-      } else if (i === 'pitch' || i === 'pan') L.v[i] = clamp(L.v[i] + (R() - .5) * .3 * k, 0, 1);
-      else if (i === 'passage' && L.v[i] === 0 && a < .6) return;
+      else if (L.links[i]) rndLien(L.links[i], k, R);
+      else if (i === 'pitch' || i === 'pan') L.v[i] = clamp(L.v[i] + (R() - .5) * .3 * k, 0, 1);
       else { const c = norm(i, r[0]) + R() * (norm(i, r[1]) - norm(i, r[0])); L.v[i] += (c - L.v[i]) * k * (.4 + .6 * R()); }
     });
     if (!M) {
-      ['table', 'noise'].forEach(c => { if (proba(.3, .7)) L.ch[c] = pic(CH[c], L.ch[c]); });
-      L.lfo.forEach(f => { if (f.on && proba(.3, .7)) f.shape = pic(CH.shape, f.shape); if (proba(.6, .4)) f.on = !f.on; });
+      if (L.type === 'synth') [['table', 'wt_lvl'], ['noise', 'nz_lvl']].forEach(([c, n]) => { if (actif(L, n) && proba(.3, .7)) L.ch[c] = pic(CH[c], L.ch[c]); });
+      L.lfo.forEach(f => { if (f.on && proba(.3, .7)) f.shape = pic(CH.shape, f.shape); });
     }
-    ['fmode', 'cmode', 'dmode', 'dlmode', 'rmode'].forEach(c => { if (proba(.4, .6)) L.ch[c] = pic(CH[c], L.ch[c]); });
-    if (!M) {
-      // un effet qui porte une courbe dessinee ou un lien ne s'eteint pas : la forme de la transition en depend
-      L.order.forEach(f => { const tenu = FX[f].p.some(i => L.curves[i] || L.links[i]); if (!(tenu && L.fx[f]) && proba(.65, .45)) L.fx[f] = !L.fx[f]; });
-      if (proba(.7, .8)) for (let i = L.order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; }
+    [['cmode', 'crush'], ['dmode', 'dist'], ['dlmode', 'delay'], ['rmode', 'reverb']].forEach(([c, f]) => { if (L.fx[f] && proba(.4, .6)) L.ch[c] = pic(CH[c], L.ch[c]); });
+    if (!M && proba(.7, .8)) for (let i = L.order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; }
+  });
+  return s;
+}
+// Role de chaque reglage dans une transition : m monte jusqu'au centre puis redescend, c creuse au centre, t traverse du debut a la
+// fin, r se resserre jusqu'au centre. Suivi de la chance d'etre choisi.
+const ROLE = {
+  f_lp: ['m', 5], pitch: ['m', 4], pan: ['t', 3], wt_pos: ['m', 3], wt_det: ['m', 1], wt_str: ['m', 1], wt_shift: ['m', 1], nz_tone: ['m', 2], sm_scan: ['m', 2],
+  gr_pos: ['t', 4], gr_dens: ['m', 3], gr_size: ['c', 2], gr_spray: ['m', 1], gr_wide: ['m', 1], f_hp: ['c', 1.5], f_res: ['m', 1.5], c_rate: ['c', 2], c_mix: ['m', 1],
+  d_drv: ['m', 2], d_mix: ['m', 1], m_amt: ['m', 1.5], dl_time: ['r', 2], dl_fb: ['m', 1.5], dl_mix: ['c', 1], r_mix: ['c', 2.5], r_size: ['t', .7], l1_spd: ['m', 2], l2_spd: ['m', 1.5], l1_amt: ['m', 1], l2_amt: ['m', 1], e_high: ['m', 1.5], e_low: ['m', 1]
+};
+/** Automations seulement : fait varier les courbes et les liens existants, et en dessine de nouvelles, coherentes avec la bascule.
+    Aucun potard, effet, son ou choix ne change. ids : lanes concernees (rien = toutes, courbes maitresses comprises).
+    Les courbes nees ici et pas retouchees depuis (L.gen garde leur trace) sont remplacees au tirage suivant, elles ne s'empilent pas. */
+function automations(st, a, seed, ids) {
+  const s = JSON.parse(JSON.stringify(st)); if (a <= 0) return s;
+  const R = rng(seed), fixe = tenues(s), amp = .3 + .7 * a, tens = () => (R() - .5) * .9;
+  if (!ids) s.masters.forEach((m, i) => { const c = rndCurve(m.pts, a, R, true); if (!fixe.has(i)) m.pts = c; });
+  s.lanes.concat([s.master]).forEach(L => {
+    const M = L.type === 'master', id = M ? 'master' : L.id; if (L.lock || (ids && !ids.includes(id))) return;
+    const g = L.gen || {}; L.gen = {};
+    for (const i in g) if (L.curves[i] && JSON.stringify(L.curves[i]) === g[i]) delete L.curves[i];
+    for (const i in L.curves) L.curves[i] = rndCurve(L.curves[i], a, R, i === 'vol' || i === 'm_in' || i === 'out');
+    for (const i in L.links) rndLien(L.links[i], a, R);
+    const pose = (i, q) => { L.curves[i] = q.map(o => ({ p: o[0], y: clamp(o[1], 0, 1), t: o[2] || 0 })); L.gen[i] = JSON.stringify(L.curves[i]); };
+    if (!M && !L.curves.vol && !L.links.vol) pose('vol', [[-1, 0, tens()], [0, L.v.vol || norm('vol', 0), tens()], [1, 0]]);
+    const vol = L.curves.vol || [], coupe = vol.some((o, i) => i && o.p === 0 && vol[i - 1].p === 0 && o.y < vol[i - 1].y - .2);
+    let libres = paramsOf(L).filter(i => ROLE[i] && !L.curves[i] && !L.links[i] && actif(L, i));
+    for (let n = Math.min(libres.length, 1 + Math.round(a * (M ? 1 : 3))); n > 0; n--) {
+      let x = R() * libres.reduce((z, i) => z + ROLE[i][1], 0), i = libres[0]; for (const j of libres) { x -= ROLE[j][1]; if (x <= 0) { i = j; break; } }
+      libres = libres.filter(j => j !== i);
+      const q = P[i].r, r0 = norm(i, q[0]), r1 = norm(i, q[1]), v = L.v[i], ro = ROLE[i][0], w = (r1 - r0) * amp, k = () => .55 + .45 * R();
+      if (ro === 't') { const u = Math.max(v, r0), d = w * k(), lo = clamp(u - d / 2, r0, Math.max(r0, r1 - d)), sg = i === 'pan' && R() < .5; pose(i, sg ? [[-1, lo + d, tens()], [1, lo]] : [[-1, lo, tens()], [1, lo + d]]); continue; }
+      // le potard donne la valeur a la bascule ; s'il est trop pres du bord pour laisser de la place, c'est l'autre bout qui part de lui
+      const haut = ro === 'm'; let c = v;
+      if (haut) { if (c > r1) c = r1; if (c - r0 < w * .4) c = Math.min(1, c + w * k()); } else { if (c < r0) c = r0; if (r1 - c < w * .4) c = Math.max(0, c - w * k()); }
+      const bout = () => haut ? Math.max(Math.min(r0, c), c - w * k()) : Math.min(Math.max(r1, c), c + w * k()), d = bout(), f = bout();
+      pose(i, ro === 'r' ? [[-1, d, tens()], [0, c], [1, c]] : coupe ? [[-1, d, tens()], [0, c], [0, d], [1, d]] : [[-1, d, tens()], [0, c, tens()], [1, f]]);
     }
   });
   return s;
 }
+/** Un etat garde par la premiere maquette devient lisible ici. */
+function migrer(st) {
+  const hz = y => 200 * Math.pow(90, y), vieux = !('m_in' in st.master.v);
+  st.lanes.concat([st.master]).forEach(L => {
+    if (vieux) {
+      const t = y => norm('dl_tone', Math.log(Math.min(20000, hz(y)) / 20000) / Math.log(.02) * -100), s = y => norm('m_in', -24 + 36 * y);
+      [['dl_tone', 'dl_tone', t], ['m_out', 'm_in', s]].forEach(([i, j, f]) => { if (i in L.v) L.v[j] = f(L.v[i]); if (L.curves[i]) { L.curves[j] = L.curves[i].map(o => ({ p: o.p, y: f(o.y), t: o.t })); if (i !== j) delete L.curves[i]; } if (L.links[i]) { L.links[j] = { m: L.links[i].m, a: f(L.links[i].a), b: f(L.links[i].b) }; if (i !== j) delete L.links[i]; } });
+      delete L.v.m_out; if (L.act === 'm_out') L.act = 'm_in'; L.ch.fmode = 2;
+      if (L.type !== 'master' && ['Souffle', 'Corps', 'Texture', 'Glisse 1', 'Glisse 2', 'Grave', 'Échos', 'Nappe à l’envers', 'Poussée', 'Chute', 'Frappe', 'Synthé', 'Sample', 'Granulaire'].includes(L.name)) L.name = '';
+    }
+    paramsOf(L).forEach(i => { if (!(i in L.v)) L.v[i] = norm(i, P[i].d); });
+    const n = lane(L.type); for (const c in n.ch) if (!(c in L.ch)) L.ch[c] = n.ch[c]; L.gen = L.gen || {}; L.lock = !!L.lock; L.seed = L.seed || 1;
+  });
+  return st;
+}
+/** Nom affiche : celui choisi, sinon Lane et sa place. */
+const nom = (st, L) => L.name || 'Lane ' + (st.lanes.indexOf(L) + 1);
 
 // ---------------------------------------------------------------- sources
 const SIN = new Float32Array(2049); for (let i = 0; i <= 2048; i++) SIN[i] = Math.sin(2 * Math.PI * i / 2048);
@@ -242,35 +328,32 @@ function table(t) {
   return tables[t] = { nf, d, h };
 }
 function synth(L, g, A, B, n, R) {
-  const T = table(L.ch.table), U = 5, ph = [], pa = [], NP = 28;
+  const T = table(L.ch.table), U = clamp(L.ch.uni || 1, 1, 16), ph = [], pa = [], NP = 28, gl = new Float32Array(U), gr = new Float32Array(U);
   for (let u = 0; u < U; u++) ph.push(R());
-  for (let i = 0; i < NP * 2; i++) pa.push(R());
-  const lv = g('wt_lvl'), po = g('wt_pos'), de = g('wt_det'), sx = g('wt_str'), sh = g('wt_shift'), pi = g('pitch');
+  for (let i = 0; i < NP * U; i++) pa.push(R());
+  const lv = g('wt_lvl'), po = g('wt_pos'), de = g('wt_det'), bl = g('wt_bld'), sp = g('wt_spr'), sx = g('wt_str'), sh = g('wt_shift'), pi = g('pitch');
   let inh = false; for (let i = 0; i < sx.length; i++) if (Math.abs(sx[i]) > 1 || sh[i] > .5) { inh = true; break; }
   for (let k = 0, s = 0; s < n; k++, s += K) {
-    const e = Math.min(n, s + K), amp = Math.pow(lv[k] / 100, 1.5) * .5;
-    const f0 = 440 * Math.pow(2, (L.ch.root - 69 + pi[k]) / 12), fp = po[k] / 100 * (T.nf - 1), a = Math.floor(fp), b = Math.min(T.nf - 1, a + 1), x = fp - a;
-    if (inh) {
-      for (let c = 0; c < 2; c++) {
-        const O = c ? B : A;
-        for (let j = 0; j < NP; j++) {
-          const f = f0 * Math.pow(j + 1, 1 + sx[k] / 250) * (1 + (c ? 1 : -1) * de[k] / 100 * .012 * ((j & 1) ? 1 : -1)) + sh[k] * (j & 1 ? 1 : .6);
-          let q = pa[c * NP + j]; const inc = f / SR, am = f > SR * .45 || f < 15 ? 0 : amp * (T.h[a][j] + (T.h[b][j] - T.h[a][j]) * x);
-          if (am) for (let i = s; i < e; i++) { q += inc; if (q >= 1) q -= 1; O[i] += am * SIN[(q * 2048) | 0]; } else q = (q + inc * (e - s)) % 1;
-          pa[c * NP + j] = q;
-        }
-      }
-      continue;
-    }
-    if (amp < 1e-5) continue;
+    const e = Math.min(n, s + K), amp = Math.pow(lv[k] / 100, 1.5) * .55; if (amp < 1e-5) continue;
+    const f0 = 440 * Math.pow(2, (L.ch.root - 69 + pi[k]) / 12), fp = po[k] / 100 * (T.nf - 1), a = Math.floor(fp), b = Math.min(T.nf - 1, a + 1), x = fp - a, det = Math.pow(de[k] / 100, 1.5);
+    // comme l'oscillateur d'IDGems : Blend dose les voix de cote, Spread les ecarte, le niveau total reste le meme
+    let som = 0; for (let u = 0; u < U; u++) { const z = U === 1 ? 0 : 2 * u / (U - 1) - 1, c = U === 1 || Math.abs(z) <= 1 / (U - 1) + 1e-4 ? 1 : bl[k] / 100, q = (z * sp[k] / 100 + 1) * Math.PI / 4; som += c * c; gl[u] = c * Math.cos(q) * 1.414; gr[u] = c * Math.sin(q) * 1.414; }
+    const no = amp / Math.sqrt(som);
     for (let u = 0; u < U; u++) {
-      const z = (u - 2) / 2, f = Math.min(f0 * Math.pow(2, z * Math.pow(de[k] / 100, 1.5)), SR * .45), inc = f / SR;
-      const m = clamp(Math.ceil(Math.log2(1024 * inc)), 0, 9), ta = T.d[a][m], tb = T.d[b][m], gl = amp * .5 * (1 - z * .7), gr = amp * .5 * (1 + z * .7);
-      let q = ph[u];
+      const z = U === 1 ? 0 : 2 * u / (U - 1) - 1, fu = Math.min(f0 * Math.pow(2, z * det / 12), SR * .45), l = gl[u] * no, r = gr[u] * no;
+      if (inh) {
+        for (let j = 0; j < NP; j++) {
+          const f = fu * Math.pow(j + 1, 1 + sx[k] / 250) + sh[k] * (j & 1 ? 1 : .6), am = f > SR * .45 || f < 15 ? 0 : T.h[a][j] + (T.h[b][j] - T.h[a][j]) * x, inc = f / SR; let q = pa[u * NP + j];
+          if (Math.abs(am) > 1e-4) { const al = am * l, ar = am * r; for (let i = s; i < e; i++) { q += inc; if (q >= 1) q -= 1; const y = SIN[(q * 2048) | 0]; A[i] += al * y; B[i] += ar * y; } } else q = (q + inc * (e - s)) % 1;
+          pa[u * NP + j] = q;
+        }
+        continue;
+      }
+      const inc = fu / SR, m = clamp(Math.ceil(Math.log2(1024 * inc)), 0, 9), ta = T.d[a][m], tb = T.d[b][m]; let q = ph[u];
       for (let i = s; i < e; i++) {
         q += inc; if (q >= 1) q -= 1;
         const w = q * 2048, j = w | 0, fr = w - j, va = ta[j] + (ta[j + 1] - ta[j]) * fr, vb = tb[j] + (tb[j + 1] - tb[j]) * fr, y = va + (vb - va) * x;
-        A[i] += y * gl; B[i] += y * gr;
+        A[i] += y * l; B[i] += y * r;
       }
       ph[u] = q;
     }
@@ -339,17 +422,23 @@ function sample(st, L, S, g, A, B, n) {
   }
 }
 function grain(L, S, g, A, B, n, R) {
-  if (!S) return;
-  const po = g('gr_pos'), si = g('gr_size'), de = g('gr_dens'), sp = g('gr_spray'), rv = g('gr_rev'), wi = g('gr_wide'), pi = g('pitch'), N = S.L.length;
+  if (!S) return [];
+  const ev = [], po = g('gr_pos'), si = g('gr_size'), de = g('gr_dens'), sp = g('gr_spray'), rv = g('gr_rev'), wi = g('gr_wide'), pi = g('pitch'), N = S.L.length;
   let t = 0;
   while (t < n) {
     const k = Math.floor(t / K), W = Math.max(64, Math.round(si[k] / 1000 * SR)), am = .9 / Math.sqrt(Math.max(1, de[k] * si[k] / 1000));
     const r = Math.pow(2, pi[k] / 12) * S.sr / SR, x0 = clamp(po[k] / 100 + (R() - .5) * sp[k] / 100, 0, 1) * (N - 2), sg = R() * 100 < rv[k] ? -1 : 1;
     const z = (R() * 2 - 1) * wi[k] / 100, l = am * Math.cos((z + 1) * Math.PI / 4) * 1.41, rr = am * Math.sin((z + 1) * Math.PI / 4) * 1.41, t0 = Math.floor(t);
     for (let j = 0; j < W && t0 + j < n; j++) { const w = .5 - .5 * Math.cos(2 * Math.PI * j / W), y = x0 + sg * j * r; if (y < 0 || y >= N - 1) break; A[t0 + j] += lire(S.L, y) * w * l; B[t0 + j] += lire(S.R, y) * w * rr; }
+    ev.push({ t: t0 / SR, d: W / SR, x: x0 / N, v: sg * r * SR / N, z });
     t += SR / de[k] * (.6 + .8 * R());
   }
+  return ev;
 }
+
+// ---------------------------------------------------------------- divisions du tempo (memes que CCB : D pointe, T triolet)
+const DIV = []; [[64, .0625], [32, .125], [16, .25], [8, .5], [4, 1], [2, 2]].forEach(([n, b]) => DIV.push({ n: '1/' + n + 'T', b: b * 2 / 3 }, { n: '1/' + n, b }, { n: '1/' + n + 'D', b: b * 1.5 })); DIV.push({ n: '1 mes.', b: 4 });
+function division(ms, bpm) { let m = null, e = 1e9; DIV.forEach(q => { const x = q.b * 60000 / bpm, d = Math.abs(Math.log(x / ms)); if (d < e && x < 1900) { e = d; m = { n: q.n, ms: x }; } }); return m; }
 
 // ---------------------------------------------------------------- effets (en place)
 const E = {
@@ -403,33 +492,52 @@ const E = {
       A[i] = l; B[i] = m;
     }
   },
-  delay(A, B, n, g, L) {
-    const ti = g('dl_time'), fb = g('dl_fb'), to = g('dl_tone'), mx = g('dl_mix'), N = 1 << 17, l = new Float32Array(N), r = new Float32Array(N), md = L.ch.dlmode;
-    let d = ti[0] / 1000 * SR, z1 = 0, z2 = 0;
+  delay(A, B, n, g, L, st) {
+    const ti = g('dl_time'), fb = g('dl_fb'), to = g('dl_tone'), ag = g('dl_age'), wi = g('dl_wid'), fo = g('dl_foc'), mx = g('dl_mix'), of = g('dl_off'), du = g('dl_duck');
+    const N = 1 << 17, l = new Float32Array(N), r = new Float32Array(N), md = L.ch.dlmode, sync = L.ch.dlsync === 1, saut = L.ch.dltc === 1, cible = k => (sync ? division(ti[k], st.bpm).ms : ti[k]) / 1000 * SR;
+    let d = cible(0), d2 = d, fd = 0, z1 = 0, z2 = 0, h1 = 0, h2 = 0, ev = 0, ph = 0, tg = d, co = 1, ch = 0, dr = 1, wo = 0;
     const rd = (b, x) => { x += N; const i = x | 0, f = x - i; return b[i & N - 1] * (1 - f) + b[i + 1 & N - 1] * f; };
     for (let i = 0; i < n; i++) {
-      const k = (i / K) | 0, f = fb[k] / 100, m = mx[k] / 100, co = 1 - Math.exp(-2 * Math.PI * to[k] / SR); d += (ti[k] / 1000 * SR - d) * .0008;
-      const y1 = rd(l, (i & N - 1) - d), y2 = rd(r, (i & N - 1) - (md === 2 ? d * .75 : d)); z1 += (y1 - z1) * co; z2 += (y2 - z2) * co;
-      const x = A[i], y = B[i], w = i & N - 1;
-      if (md === 1) { l[w] = Math.tanh((x + y) * .6 + z2 * f); r[w] = z1; } else { l[w] = Math.tanh(x + z1 * f); r[w] = Math.tanh(y + z2 * f); }
-      A[i] = x * (1 - m * .5) + y1 * m; B[i] = y * (1 - m * .5) + y2 * m;
+      const k = (i / K) | 0;
+      if (!(i % K)) { const t = to[k] / 100, a = ag[k] / 100; tg = cible(k); co = 1 - Math.exp(-2 * Math.PI * Math.min(18000 * (1 - .7 * a), 20000 * Math.pow(.02, Math.max(0, -t))) / SR); ch = t > .01 ? 1 - Math.exp(-2 * Math.PI * 20 * Math.pow(100, t) / SR) : 0; dr = 1 + a * 1.5; ph += K / SR; wo = a * (22 * Math.sin(ph * 4.1) + 7 * Math.sin(ph * 39)); }
+      if (!saut) d += (tg - d) * .0008; else { if (fd <= 0 && Math.abs(tg - d) > d * .01) { d2 = tg; fd = 1; } if (fd > 0 && (fd -= 1 / 1300) <= 0) d = d2; }
+      const w = i & N - 1, f = fb[k] / 100, m = mx[k] / 100, q = 1 + of[k] / 100, x = A[i], y = B[i];
+      let y1 = rd(l, w - Math.max(20, d + wo)), y2 = rd(r, w - Math.max(20, (md === 1 ? d : d * q) + wo));
+      if (fd > 0) { y1 = y1 * fd + rd(l, w - d2 - wo) * (1 - fd); y2 = y2 * fd + rd(r, w - (md === 1 ? d2 : d2 * q) - wo) * (1 - fd); }
+      z1 += (y1 - z1) * co; z2 += (y2 - z2) * co; let a = z1, b = z2; if (ch) { h1 += (a - h1) * ch; h2 += (b - h2) * ch; a -= h1; b -= h2; }
+      let u, v;
+      if (md === 1) { l[w] = Math.tanh(((x + y) * .6 + b * f) * dr) / dr; r[w] = a; u = L.ch.dlpp ? y2 : y1; v = L.ch.dlpp ? y1 : y2; }
+      else if (md === 2) { l[w] = Math.tanh(((x + y) * .5 + a * f) * dr) / dr; r[w] = Math.tanh(((x - y) * .5 + b * f) * dr) / dr; const p = fo[k] / 100, M = y1 * Math.min(1, 1 - p), Z = y2 * Math.min(1, 1 + p); u = M + Z; v = M - Z; }
+      else { l[w] = Math.tanh((x + a * f) * dr) / dr; r[w] = Math.tanh((y + b * f) * dr) / dr; u = y1; v = y2; }
+      if (md !== 2) { const M = (u + v) / 2, Z = (u - v) / 2 * wi[k] / 100; u = M + Z; v = M - Z; }
+      const p = Math.max(Math.abs(x), Math.abs(y)); ev += (p - ev) * (p > ev ? .01 : .0001); const e = m * (1 - du[k] / 100 * Math.min(1, ev * 5));
+      A[i] = x * (1 - m * .5) + u * e; B[i] = y * (1 - m * .5) + v * e;
     }
   },
-  reverb(A, B, n, g, L) {
-    const mx = g('r_mix'), de = g('r_dec'), sz = g('r_size'), da = g('r_damp'), base = [1433, 1601, 1867, 2053, 2251, 2399, 2617, 2797], N = 8192, vt = L.ch.rmode === 1;
-    const l = base.map(() => new Float32Array(N)), z = new Float64Array(8), y = new Float64Array(8), ap = [[347, 0], [113, 0], [509, 1], [199, 1]].map(q => ({ d: q[0], c: q[1], b: new Float32Array(1024) }));
-    let sc = sz[0] / 100 * 2 + .3, G = new Float64Array(8), ph = 0;
+  reverb(A, B, n, g, L, st) {
+    const mx = g('r_mix'), de = g('r_dec'), sz = g('r_size'), da = g('r_damp'), pr = g('r_pre'), di = g('r_diff'), er = g('r_er'), lo = g('r_lo'), hi = g('r_hi'), ba = g('r_bass'), dep = g('r_mod'), rt = g('r_rate'), wi = g('r_wid'), du = g('r_duck'), rl = g('r_drel'), fz = g('r_frz');
+    const base = [1433, 1601, 1867, 2053, 2251, 2399, 2617, 2797], N = 8192, vt = L.ch.rmode === 1, NP = 1 << 15, pl = new Float32Array(NP), pq = new Float32Array(NP), fin = dur(st) * SR, cbas = 1 - Math.exp(-2 * Math.PI * 220 / SR);
+    const l = base.map(() => new Float32Array(N)), z = new Float64Array(8), zb = new Float64Array(8), y = new Float64Array(8), ap = [[347, 0], [113, 0], [509, 1], [199, 1]].map(q => ({ d: q[0], c: q[1], b: new Float32Array(1024) })), F = [[0, 0, 0], [0, 0, 0]], v = [0, 0];
+    const pre = k => (L.ch.rpsync === 1 ? Math.min(500, division(Math.max(8, pr[k]), st.bpm).ms) : pr[k]) / 1000 * SR, RE = [[.011, 0, .8], [.017, 1, .7], [.023, 1, .55], [.031, 0, .5], [.041, 1, .4], [.053, 0, .35]];
+    let sc = sz[0] / 100 * 2 + .3, G = new Float64Array(8), Gb = new Float64Array(8), ph = 0, pd = pre(0), tp = pd, co = 1, cl = 0, ch = 1, eg = 0, ev = 0, rr = 0, tenu = 0;
     for (let i = 0; i < n; i++) {
-      const k = (i / K) | 0, m = mx[k] / 100; sc += (sz[k] / 100 * 2 + .3 - sc) * .0002;
-      if (!(i % K)) for (let j = 0; j < 8; j++) G[j] = Math.pow(10, -3 * base[j] * sc / SR / de[k]);
-      const co = 1 - Math.exp(-2 * Math.PI * Math.min(da[k], vt ? 5000 : 18000) / SR); ph += (vt ? 1.1 : .5) / SR;
-      const v = [A[i], B[i]];
-      for (const a of ap) { const o = a.b[i - a.d & 1023], x = v[a.c] - o * .6; a.b[i & 1023] = x; v[a.c] = o + x * .6; }
-      let su = 0; const mo = SIN[(ph % 1 * 2048) | 0] * (vt ? 9 : 4);
-      for (let j = 0; j < 8; j++) { const x = i - base[j] * sc + (j & 1 ? mo : -mo) + N * 4, a = x | 0, f = x - a, o = l[j][a & N - 1] * (1 - f) + l[j][a + 1 & N - 1] * f; z[j] += (o - z[j]) * co; y[j] = z[j] * G[j]; su += y[j]; }
+      const k = (i / K) | 0, m = mx[k] / 100; sc += (sz[k] / 100 * 2 + .3 - sc) * .0002; const gele = fz[k] >= .5 && i < fin ? 1 : 0; tenu += (gele - tenu) * .001;
+      if (!(i % K)) {
+        for (let j = 0; j < 8; j++) { G[j] = Math.pow(10, -3 * base[j] * sc / SR / de[k]); Gb[j] = Math.pow(10, -3 * base[j] * sc / SR / (de[k] * ba[k])); }
+        tp = pre(k); co = 1 - Math.exp(-2 * Math.PI * Math.min(da[k], vt ? 5000 : 18000) / SR); cl = 1 - Math.exp(-2 * Math.PI * lo[k] / SR); ch = 1 - Math.exp(-2 * Math.PI * hi[k] / SR); eg = er[k] <= -39.9 ? 0 : Math.pow(10, er[k] / 20); rr = 1 - Math.exp(-1 / (rl[k] / 1000 * SR));
+      }
+      ph += rt[k] * (vt ? 2.2 : 1) / SR; pd += (tp - pd) * .0008;
+      for (let c = 0; c < 2; c++) { const q = F[c]; let x = c ? B[i] : A[i]; q[0] += (x - q[0]) * cl; x -= q[0]; q[1] += (x - q[1]) * ch; (c ? pq : pl)[i & NP - 1] = q[1]; }
+      const ip = i - (pd | 0), dif = di[k] / 100 * .8; v[0] = pl[ip & NP - 1]; v[1] = pq[ip & NP - 1]; let e0 = 0, e1 = 0;
+      if (eg) for (const q of RE) { const a = ip - ((q[0] * SR * sc * .7) | 0), x = (q[1] ? pq : pl)[a & NP - 1] * q[2]; if (q[1]) e1 += x; else e0 += x; }
+      for (const a of ap) { const o = a.b[i - a.d & 1023], x = v[a.c] - o * dif; a.b[i & 1023] = x; v[a.c] = o + x * dif; }
+      let su = 0; const mo = SIN[(ph % 1 * 2048) | 0] * dep[k] / 35 * (vt ? 9 : 4);
+      for (let j = 0; j < 8; j++) { const x = i - base[j] * sc + (j & 1 ? mo : -mo) + N * 4, a = x | 0, f = x - a, o = l[j][a & N - 1] * (1 - f) + l[j][a + 1 & N - 1] * f; z[j] += (o - z[j]) * co; zb[j] += (z[j] - zb[j]) * cbas; const w = z[j] * G[j] + zb[j] * (Gb[j] - G[j]); y[j] = w + (o - w) * tenu; su += y[j]; }
       su *= .25;
-      for (let j = 0; j < 8; j++) l[j][i & N - 1] = y[j] - su + v[j & 1] * .35;
-      A[i] = A[i] * (1 - m * .6) + (y[0] + y[2] - y[4] + y[6]) * m; B[i] = B[i] * (1 - m * .6) + (y[1] - y[3] + y[5] + y[7]) * m;
+      for (let j = 0; j < 8; j++) l[j][i & N - 1] = y[j] - su + v[j & 1] * .35 * (1 - tenu);
+      const x0 = A[i], x1 = B[i], p = Math.max(Math.abs(x0), Math.abs(x1)); ev += (p - ev) * (p > ev ? .01 : rr);
+      let u = y[0] + y[2] - y[4] + y[6] + e0 * eg, w = y[1] - y[3] + y[5] + y[7] + e1 * eg; const M = (u + w) / 2, Z = (u - w) / 2 * wi[k] / 100, e = m * (1 - du[k] / 100 * Math.min(1, ev * 5));
+      A[i] = x0 * (1 - m * .6) + (M + Z) * e; B[i] = x1 * (1 - m * .6) + (M - Z) * e;
     }
   },
   eq(A, B, n, g) {
@@ -471,26 +579,27 @@ function renderLane(st, L, samples) {
   const A = new Float32Array(n), B = new Float32Array(n), c = st.centre * T, pas = g0('passage'), pw = g0('pass_w');
   let doux = false; for (let i = 0; i < nt; i++) if (pas[i] > .5) { doux = true; break; }
   let pit = g0('pitch'); if (doux) { pit = pit.slice(); for (let i = 0; i < nt; i++) pit[i] -= 4 * pas[i] / 100 * Math.tanh((i * K / SR - c) / pw[i] * 2); }
-  const g = id => id === 'pitch' ? pit : g0(id), S = samples[L.smp.id];
+  const g = id => id === 'pitch' ? pit : g0(id), S = samples[L.smp.id]; let ev = null;
   if (L.type === 'synth') { synth(L, g, A, B, nw, R); noise(L.ch.noise, g, A, B, nw, R); }
   else if (L.type === 'sample') sample(st, L, S, g, A, B, nw);
-  else grain(L, S, g, A, B, nw, R);
+  else ev = grain(L, S, g, A, B, nw, R);
   const D = 256; for (let i = 0; i < D; i++) { const w = i / D; A[i] *= w; B[i] *= w; A[nw - 1 - i] *= w; B[nw - 1 - i] *= w; }
   for (let i = nw; i < n; i++) A[i] = B[i] = 0;
   const vo = g('vol'); gain(A, B, n, k => { const x = lin(vo[Math.min(k, nt - 1)], -60); return [x, x]; });
-  L.order.forEach(f => { if (L.fx[f]) E[f](A, B, n, g, L); });
+  L.order.forEach(f => { if (L.fx[f]) E[f](A, B, n, g, L, st); });
   if (doux) {                                 // l'air entre le son et l'oreille : plus loin = plus sombre et moins fort
     let l = 0, r = 0; for (let i = 0; i < n; i++) { const k = (i / K) | 0, a = pas[k] / 100, d = Math.abs(i / SR - c) / pw[k], co = 1 - Math.exp(-2 * Math.PI * (18000 / (1 + d * d * 5 * a)) / SR); l += (A[i] - l) * co; r += (B[i] - r) * co; A[i] += (l - A[i]) * a; B[i] += (r - B[i]) * a; }
   }
   const pa = g('pan'), ou = g('out');
   gain(A, B, n, k => { k = Math.min(k, nt - 1); const a = pas[k] / 100, d = (k * K / SR - c) / pw[k], z = clamp(pa[k] / 100 + a * Math.tanh(d * 1.6) * .9, -1, 1), o = lin(ou[k], -60) * Math.pow(1 / (1 + d * d), a * .6), x = (z + 1) * Math.PI / 4; return [o * Math.min(1, Math.cos(x) * 1.414), o * Math.min(1, Math.sin(x) * 1.414)]; });
-  return { L: A, R: B };
+  return { L: A, R: B, ev };
 }
 function renderMaster(st, bufs) {
   const n = Math.round(dur(st) * SR) + Math.round(TAIL * SR), nt = Math.ceil(n / K) + 2, A = new Float32Array(n), B = new Float32Array(n), g = ticks(st, st.master, nt);
   bufs.forEach(b => { for (let i = 0; i < n; i++) { A[i] += b.L[i] * .7; B[i] += b.R[i] * .7; } });
-  st.master.order.forEach(f => { if (st.master.fx[f]) E[f](A, B, n, g, st.master); });
-  const o = g('m_out'); gain(A, B, n, k => { const x = Math.pow(10, o[Math.min(k, nt - 1)] / 20); return [x, x]; });
+  // entree fixe en tete de chaine : on peut couper le son et laisser sonner les effets
+  const o = g('m_in'); gain(A, B, n, k => { const x = lin(o[Math.min(k, nt - 1)], -60); return [x, x]; });
+  st.master.order.forEach(f => { if (st.master.fx[f]) E[f](A, B, n, g, st.master, st); });
   // limiteur : plafond -0,3 dB, anticipation 2 ms, puis arret net des valeurs non finies ; fondu en toute fin de queue
   const LA = 88, C = .966, fin = Math.round(.25 * SR); let e = 1;
   const need = new Float32Array(n); for (let i = 0; i < n; i++) { if (!isFinite(A[i])) A[i] = 0; if (!isFinite(B[i])) B[i] = 0; const p = Math.max(Math.abs(A[i]), Math.abs(B[i])); need[i] = p > C ? C / p : 1; }
@@ -514,33 +623,33 @@ function sonsTest() {
 const M = (n, pts) => ({ name: n, pts: pts.map(q => ({ p: q[0], y: q[1], t: q[2] || 0 })) });
 const etat = o => (o.lanes.forEach((l, i) => l.seed = i + 1), { name: o.name, bars: o.bars, centre: o.centre, bpm: o.bpm || 120, masters: o.masters || [], lanes: o.lanes, master: lane('master', o.master) });
 const PRESETS = {
-  'Whoosh sombre': () => etat({ name: 'Whoosh sombre', bars: 4, centre: .3125, master: { v: { m_out: 7 } }, masters: [M('M1', [[-1, 0, .25], [0, 1, -.35], [1, 0]])],
+  'Whoosh sombre': () => etat({ name: 'Whoosh sombre', bars: 4, centre: .3125, master: { v: { m_in: 7 } }, masters: [M('M1', [[-1, 0, .25], [0, 1, -.35], [1, 0]])],
     lanes: [
-      lane('synth', { name: 'Souffle', open: true, v: { wt_lvl: 0, nz_lvl: 100, nz_tone: -12, r_mix: 40, r_dec: 4, r_damp: 3200, f_res: 22, f_hp: 210 }, ch: { noise: 1 }, fx: ['filter', 'reverb'],
+      lane('synth', { open: true, v: { wt_lvl: 0, nz_lvl: 100, nz_tone: -12, r_mix: 40, r_dec: 4, r_damp: 3200, f_res: 22, f_hp: 210 }, ch: { noise: 1 }, fx: ['filter', 'reverb'],
         c: { vol: [[-1, -60], [-.85, -36], [0, 3], [.12, -9], [1, -44]], pan: [[-1, -35], [0, 0], [1, 30]] }, l: { f_lp: [0, 330, 3000] } }),
-      lane('synth', { name: 'Corps', v: { wt_lvl: 75, wt_pos: 35, wt_det: 45, wt_str: 25, nz_lvl: 0, r_mix: 55, r_dec: 5, r_damp: 2400, l1_spd: 3.5, l1_amt: 14, f_hp: 170 }, ch: { root: 52 }, lfo: [{ on: true, target: 'vol' }], fx: ['filter', 'reverb'],
+      lane('synth', { v: { wt_lvl: 75, wt_pos: 35, wt_det: 45, wt_str: 25, nz_lvl: 0, r_mix: 55, r_dec: 5, r_damp: 2400, l1_spd: 3.5, l1_amt: 14, f_hp: 170 }, ch: { root: 52 }, lfo: [{ on: true, target: 'vol' }], fx: ['filter', 'reverb'],
         c: { vol: [[-1, -60], [-.7, -40], [0, -8], [1, -50]], pitch: [[-1, -5, .3], [0, 3, -.3], [1, -7]] }, l: { f_lp: [0, 300, 1300] } }),
-      lane('grain', { name: 'Texture', v: { gr_size: 180, gr_dens: 40, gr_spray: 30, r_mix: 50, pitch: 0, r_damp: 3000, f_hp: 250 }, smp: { id: 'foret' }, fx: ['filter', 'reverb'],
+      lane('grain', { v: { gr_size: 180, gr_dens: 40, gr_spray: 30, r_mix: 50, pitch: 0, r_damp: 3000, f_hp: 250 }, smp: { id: 'foret' }, fx: ['filter', 'reverb'],
         c: { vol: [[-1, -60], [-.8, -34], [0, 0], [1, -48]], gr_pos: [[-1, 10], [1, 85]] }, l: { f_lp: [0, 300, 4200] } })] }),
   'Sweep atonal': () => etat({ name: 'Sweep atonal', bars: 5, centre: 1, masters: [M('M1', [[-1, 0, .55], [0, 1]])],
     lanes: [
-      lane('synth', { name: 'Glisse 1', open: true, v: { wt_lvl: 95, wt_pos: 12, wt_det: 60, nz_lvl: 0, r_mix: 25, r_damp: 9000 }, ch: { table: 1, root: 53 }, fx: ['reverb'], c: { vol: [[-1, 2], [0, 4]], wt_str: [[-1, -20], [0, 60]], wt_shift: [[-1, 0, .4], [0, 160]] }, l: { pitch: [0, 0, 40] } }),
-      lane('synth', { name: 'Glisse 2', v: { wt_lvl: 90, wt_pos: 10, wt_det: 80, nz_lvl: 0, r_mix: 25, r_damp: 9000 }, ch: { table: 3, root: 56 }, fx: ['reverb'], c: { vol: [[-1, 1], [0, 3]], wt_str: [[-1, -30], [0, 35]] }, l: { pitch: [0, -6, 28] } }),
-      lane('synth', { name: 'Grave', v: { wt_lvl: 90, wt_pos: 60, wt_det: 50, nz_lvl: 60, nz_tone: -60, f_hp: 45, d_drv: 40, d_mix: 60, d_tone: 900 }, ch: { root: 31, noise: 1 }, fx: ['dist', 'filter'], c: { vol: [[-1, -60], [-.7, -30], [-.55, -14], [0, -3]], f_lp: [[-1, 130], [-.06, 260, .6], [0, 6000]] } })] }),
+      lane('synth', { open: true, v: { wt_lvl: 95, wt_pos: 12, wt_det: 60, nz_lvl: 0, r_mix: 25, r_damp: 9000 }, ch: { table: 1, root: 53 }, fx: ['reverb'], c: { vol: [[-1, 2], [0, 4]], wt_str: [[-1, -20], [0, 60]], wt_shift: [[-1, 0, .4], [0, 160]] }, l: { pitch: [0, 0, 40] } }),
+      lane('synth', { v: { wt_lvl: 90, wt_pos: 10, wt_det: 80, nz_lvl: 0, r_mix: 25, r_damp: 9000 }, ch: { table: 3, root: 56 }, fx: ['reverb'], c: { vol: [[-1, 1], [0, 3]], wt_str: [[-1, -30], [0, 35]] }, l: { pitch: [0, -6, 28] } }),
+      lane('synth', { v: { wt_lvl: 90, wt_pos: 60, wt_det: 50, nz_lvl: 60, nz_tone: -60, f_hp: 45, d_drv: 40, d_mix: 60, d_tone: 900 }, ch: { root: 31, noise: 1 }, fx: ['dist', 'filter'], c: { vol: [[-1, -60], [-.7, -30], [-.55, -14], [0, -3]], f_lp: [[-1, 130], [-.06, 260, .6], [0, 6000]] } })] }),
   'Riser à échos': () => etat({ name: 'Riser à échos', bars: 5, centre: .7, masters: [M('M1', [[-1, 0, .3], [0, 1], [0, 0], [1, 0]])],
     lanes: [
-      lane('sample', { name: 'Échos', open: true, v: { r_mix: 12, r_dec: 1.2, dl_fb: 93, dl_mix: 90, dl_tone: 7000 }, smp: { id: 'cymbale', start: -1 }, fx: ['delay', 'reverb', 'filter'], order: ['delay', 'reverb', 'filter', 'crush', 'dist', 'mb'],
+      lane('sample', { open: true, v: { r_mix: 12, r_dec: 1.2, dl_fb: 93, dl_mix: 90, dl_tone: -27, dl_age: 10 }, smp: { id: 'cymbale', start: -1 }, fx: ['delay', 'reverb', 'filter'], order: ['delay', 'reverb', 'filter', 'crush', 'dist', 'mb'],
         c: { vol: [[-1, 6], [-.985, -4], [-.97, -60]], dl_time: [[-1, 190], [-.35, 70], [0, 34]], pitch: [[-1, -10], [0, 14]], out: [[-1, 0], [0, -4], [0, -60], [1, -60]] }, l: { f_lp: [0, 900, 9000] } }),
-      lane('sample', { name: 'Nappe à l’envers', v: { r_mix: 35, r_dec: 2.4, r_damp: 5000, pitch: -5 }, smp: { id: 'cordes', rev: true, fit: 2 }, fx: ['filter', 'reverb'], c: { vol: [[-1, -46], [0, 2], [0, -60], [1, -60]] }, l: { f_lp: [0, 300, 7000] } }),
-      lane('synth', { name: 'Poussée', v: { wt_lvl: 70, wt_pos: 66, wt_det: 60, nz_lvl: 60, nz_tone: -20, d_drv: 35, r_mix: 12, f_hp: 90 }, ch: { root: 33 }, fx: ['filter', 'dist', 'reverb'], c: { vol: [[-1, -60], [-.6, -36], [0, 0], [0, -60], [1, -60]], pitch: [[-1, -5], [0, 7]] }, l: { f_lp: [0, 200, 5000] } })] }),
+      lane('sample', { v: { r_mix: 35, r_dec: 2.4, r_damp: 5000, pitch: -5 }, smp: { id: 'cordes', rev: true, fit: 2 }, fx: ['filter', 'reverb'], c: { vol: [[-1, -46], [0, 2], [0, -60], [1, -60]] }, l: { f_lp: [0, 300, 7000] } }),
+      lane('synth', { v: { wt_lvl: 70, wt_pos: 66, wt_det: 60, nz_lvl: 60, nz_tone: -20, d_drv: 35, r_mix: 12, f_hp: 90 }, ch: { root: 33 }, fx: ['filter', 'dist', 'reverb'], c: { vol: [[-1, -60], [-.6, -36], [0, 0], [0, -60], [1, -60]], pitch: [[-1, -5], [0, 7]] }, l: { f_lp: [0, 200, 5000] } })] }),
   'Downfall': () => etat({ name: 'Downfall', bars: 4, centre: .0625, masters: [M('M1', [[-1, .8], [0, 1, -.4], [1, 0]])],
     lanes: [
-      lane('synth', { name: 'Chute', open: true, v: { wt_lvl: 85, wt_pos: 66, wt_det: 45, nz_lvl: 0, d_drv: 45, r_mix: 30 }, ch: { root: 45 }, fx: ['dist', 'filter', 'reverb'], c: { vol: [[-1, -30], [0, 0], [.7, -10], [1, -60]] }, l: { pitch: [0, -30, 19], f_lp: [0, 90, 7000] } }),
-      lane('synth', { name: 'Souffle', v: { wt_lvl: 0, nz_lvl: 90, r_mix: 40, r_dec: 5 }, ch: { noise: 4 }, fx: ['filter', 'reverb'], c: { vol: [[-1, -40], [0, 0], [1, -46]] }, l: { f_lp: [0, 200, 12000] } }),
-      lane('sample', { name: 'Frappe', v: { r_mix: 45, r_dec: 6, pitch: -9 }, smp: { id: 'cymbale', start: 0 }, fx: ['reverb'], c: { vol: [[-1, 0], [0, 0], [1, -30]] } })] }),
+      lane('synth', { open: true, v: { wt_lvl: 85, wt_pos: 66, wt_det: 45, nz_lvl: 0, d_drv: 45, r_mix: 30 }, ch: { root: 45 }, fx: ['dist', 'filter', 'reverb'], c: { vol: [[-1, -30], [0, 0], [.7, -10], [1, -60]] }, l: { pitch: [0, -30, 19], f_lp: [0, 90, 7000] } }),
+      lane('synth', { v: { wt_lvl: 0, nz_lvl: 90, r_mix: 40, r_dec: 5 }, ch: { noise: 4 }, fx: ['filter', 'reverb'], c: { vol: [[-1, -40], [0, 0], [1, -46]] }, l: { f_lp: [0, 200, 12000] } }),
+      lane('sample', { v: { r_mix: 45, r_dec: 6, pitch: -9 }, smp: { id: 'cymbale', start: 0 }, fx: ['reverb'], c: { vol: [[-1, 0], [0, 0], [1, -30]] } })] }),
   'Départ (3 lanes)': () => etat({ name: 'Départ (3 lanes)', bars: 4, centre: .3125, lanes: ['synth', 'sample', 'grain'].map((t, i) => lane(t, { open: !i, fx: ['filter'], c: { vol: [[-1, -60], [0, 0], [1, -60]] } })) })
 };
 
-root.Transi = { SR, K, TAIL, P, FX, CH, SRC, LFX, MFX, PRESETS, clamp, norm, real, texte, paramsOf, lane, at, source, dur, pOf, tOf, rndCurve, randomize, placer, ticks, renderLane, renderMaster, render, sonsTest, rng };
+root.Transi = { SR, K, TAIL, P, FX, CH, SRC, LFX, MFX, PRESETS, clamp, norm, real, texte, paramsOf, lane, at, source, dur, pOf, tOf, rndCurve, randomize, automations, actif, migrer, nom, division, placer, ticks, renderLane, renderMaster, render, sonsTest, rng };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.Transi;
