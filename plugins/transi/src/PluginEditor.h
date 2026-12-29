@@ -87,6 +87,8 @@ public:
     transi::vue::ListeLanes& lanes() noexcept { return liste; }
     transi::vue::Contexte& contexte() noexcept { return ctx; }
     transi::vue::Detail& panneau() noexcept { return detail; }
+    /** Ce que demande un fichier depose : sampler ou audio. */
+    juce::PopupMenu menuDepot (const juce::File& f, int uid, double u);
 
 private:
     void handleAsyncUpdate() override;
@@ -96,6 +98,8 @@ private:
     void outil (bool crayon);
     void dire (const juce::String& t);
     void charger (const juce::File& f, int uid);
+    void charger (const juce::File& f, int uid, transi::Type t, double u);
+    double placeDepot (int x) const;
     juce::File ecrireWav();
     juce::String signatureLanes() const, signatureDetail() const;
     transi::vue::Rangee* sous (int x, int y) const;

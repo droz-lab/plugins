@@ -134,13 +134,15 @@ void PageAide::paint (juce::Graphics& g)
         { "Deux points à la verticale", "coupure nette : amène un point contre son voisin." },
         { "Crayon (B)", "dessin à main levée. Maj : en marches, calées sur la grille. V revient aux points." },
         { "Règle du haut", "un clic pose la tête de lecture, glisser choisit une zone, double-clic revient à tout." },
-        { "Glisser une lane", "par sa tête, change l'ordre. Double-clic sur son nom : renommer. Alt + molette : sa hauteur." },
+        { "Glisser une lane", "par sa tête, change l'ordre. Double-clic sur son nom : renommer. Alt + molette : sa hauteur, jusqu'à la replier." },
         { "Clic droit sur une lane", "réinitialiser toutes ses automations, dupliquer, supprimer. Dans le dessin : formes et liens." },
         { "Bouton courbe", "sous un potard : crée ou montre sa courbe. Ctrl + clic ou clic droit : la supprime." },
         { "Potard", "glisser pour régler, double-clic : valeur par défaut, la valeur se tape au clavier." },
         { "Cadenas", "sur une lane, un réglage, un choix ou une courbe maîtresse : aucun random n'y touche." },
-        { "Dé d'un module", "un autre son dans ce module ; ses réglages bougent selon la jauge." },
-        { "Fichier audio", "à déposer sur une lane. WAV : glisser le bouton vers ta piste." },
+        { "Dés", "module : un autre son. Lane : ses automations ; clic droit : automations, source ou tout." },
+        { "Fichier audio", "à déposer : Sampler ou Audio. Dans le vide : nouvelle lane. WAV : glisser le bouton vers ta piste." },
+        { "Lane audio", "bloc : glisser. Bords : couper. Coins du haut : fondus. Clic droit : couper en deux, boucler, envers." },
+        { "Ctrl + Maj + glisser", "déplace le sample depuis n'importe où dans la lane. Ctrl E : couper en deux. Ctrl D : dupliquer." },
         { "Ctrl C, V, A, Z", "copier, coller à la souris, tout prendre, annuler. Espace reste à l'hôte." },
     };
     const int h = juce::jmin (29, r.getHeight() / (int) lignes.size());
@@ -335,6 +337,7 @@ juce::File PluginEditor::ecrireWav()
 void PluginEditor::outil (bool q)
 {
     ctx.vue.crayon = q;
+    liste.curseurs();
     triggerAsyncUpdate();
 }
 
@@ -512,6 +515,22 @@ void PluginEditor::paint (juce::Graphics& g)
     g.setFont (droz::ui::body (13.0f));
     g.setColour (c::text);
     g.drawText (juce::String (juce::roundToInt (ctx.dose() * 100)) + " %", zDoseTexte, juce::Justification::centredLeft, false);
+    {
+        // un fil relie la jauge aux deux randoms qu'elle dose, comme dans CCB Rack
+        const float y = (float) dose.getBottom() + 4.5f, x0 = (float) dose.getBounds().getCentreX(), x1 = (float) de.getBounds().getCentreX(), x2 = (float) bAutomations.getBounds().getCentreX(),
+                    haut = (float) de.getBottom() + 1.0f;
+        juce::Path f;
+        f.startNewSubPath (x0, (float) dose.getBottom() - 4.0f);
+        f.lineTo (x0, y);
+        f.lineTo (x2, y);
+        f.lineTo (x2, haut);
+        f.startNewSubPath (x1, y);
+        f.lineTo (x1, haut);
+        g.setColour (c::accent.withMultipliedAlpha (.8f));
+        g.strokePath (f, juce::PathStrokeType (1.3f));
+        for (const auto& p : { juce::Point<float> (x0, (float) dose.getBottom() - 4.0f), { x1, haut }, { x2, haut } })
+            g.fillEllipse (juce::Rectangle<float> (4.5f, 4.5f).withCentre (p));
+    }
     auto z = zInfos;
     g.setColour (c::dim);
     g.setFont (droz::ui::caps (9.0f));
@@ -591,12 +610,13 @@ bool PluginEditor::isInterestedInFileDrag (const juce::StringArray& f)
 {
     return f.size() > 0 && juce::File (f[0]).hasFileExtension ("wav;aif;aiff;flac;mp3;ogg");
 }
+double PluginEditor::placeDepot (int x) const { return juce::jmin (.995, aimant (ctx, (double) (x - regle.getX()) / juce::jmax (1, regle.getWidth()), juce::ModifierKeys::getCurrentModifiers().isAltDown())); }
 void PluginEditor::fileDragMove (const juce::StringArray&, int x, int y)
 {
     const auto* q = sous (x, y);
-    const int k = q != nullptr ? q->rang : -100;
-    if (std::exchange (liste.depot, k) != k)
-        liste.repaint();
+    liste.depot = q != nullptr ? q->rang : ListeLanes::rangVide;
+    liste.depotU = placeDepot (x);
+    liste.repaint();
 }
 void PluginEditor::fileDragExit (const juce::StringArray&)
 {
@@ -607,27 +627,68 @@ void PluginEditor::filesDropped (const juce::StringArray& f, int x, int y)
 {
     fileDragExit (f);
     const auto* q = sous (x, y);
-    const int uid = q != nullptr ? q->rang : ctx.vue.rang;
-    if (uid <= 0 || ctx.lane (uid) == nullptr)
-        return dire (fr ("Dépose le son sur une lane."));
-    charger (juce::File (f[0]), uid);
+    const int uid = q != nullptr ? q->rang : 0;
+    if (uid == 0 && (int) ctx.e().lanes.size() >= Etat::maxLanes)
+        return dire (fr ("Déjà 10 lanes : dépose le son sur l'une d'elles."));
+    ctx.ouvrir (menuDepot (juce::File (f[0]), uid, placeDepot (x)));
 }
-void PluginEditor::charger (const juce::File& f, int uid)
+
+juce::PopupMenu PluginEditor::menuDepot (const juce::File& f, int uid, double u)
+{
+    juce::PopupMenu menu;
+    menu.addSectionHeader (uid > 0 ? ctx.nom (uid) + " devient" : juce::String ("Nouvelle lane"));
+    menu.addItem ("Sampler", [this, f, uid] { charger (f, uid, Type::sample, 0); });
+    menu.addItem (fr ("Audio (posé là, comme dans un arrangement)"), [this, f, uid, u] { charger (f, uid, Type::audio, u); });
+    if (const auto* l = ctx.lane (uid); uid > 0 && l != nullptr && l->type == Type::grain)
+        menu.addItem ("Rester granulaire", [this, f, uid] { charger (f, uid, Type::grain, 0); });
+    return menu;
+}
+
+/** uid 0 : dans une nouvelle lane. u : place du sample dans la fenetre, pour une lane audio. */
+void PluginEditor::charger (const juce::File& f, int uid, Type t, double u)
 {
     juce::String erreur;
     const auto id = processor.banque.charger (f, erreur);
-    if (id.isEmpty() || ctx.lane (uid) == nullptr)
+    if (id.isEmpty() || (uid > 0 && ctx.lane (uid) == nullptr) || (uid <= 0 && (int) ctx.e().lanes.size() >= Etat::maxLanes))
         return dire (erreur);
-    ctx.vue.rang = uid;
+    const int ici = uid > 0 ? uid : ctx.e().uidLibre();
+    ctx.oublierPoints();
     ctx.vue.onglet = 0;
     ctx.vue.module = -1;
-    ctx.changerLane (uid, [&] (Lane& l)
+    ctx.changer ([&] (Etat& e)
     {
-        if (l.type == Type::synth)
-            changerType (l, Type::sample);
+        if (uid <= 0)
+        {
+            auto n = nouvelleLane (t, ici);
+            n.ouverte = true;
+            e.lanes.push_back (n);
+        }
+        auto& l = *e.lane (ici);
+        changerType (l, t);
         l.smp.id = id;
+        l.smp.depart = 0;
+        l.smp.fin = 1;
+        if (t == Type::audio)
+        {
+            l.smp.temps = (u - e.centre) * e.mesures * temps4;
+            l.smp.boucle = l.smp.envers = false;
+            l.smp.tours = 1;
+            l.smp.phase = 0;
+            l.smp.fondus = { 0, 0 };
+        }
     });
-    dire (processor.banque.nomDe (id) + fr (" chargé, et gardé dans le projet."));
+    ctx.vue.rang = ici;
+    if (uid <= 0)
+        ctx.montrerRang (ici);
+    dire (erreur.isNotEmpty() ? erreur : processor.banque.nomDe (id) + fr (" chargé, et gardé dans le projet."));
+}
+/** Bouton Charger : la lane garde son type et, en audio, sa place. */
+void PluginEditor::charger (const juce::File& f, int uid)
+{
+    const auto* l = ctx.lane (uid);
+    if (uid <= 0 || l == nullptr)
+        return;
+    charger (f, uid, l->type == Type::synth ? Type::sample : l->type, ctx.e().centre + l->smp.temps / (ctx.e().mesures * temps4));
 }
 
 // ---------------------------------------------------------------- clavier
@@ -657,6 +718,16 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
         retablir.triggerClick();
         return true;
     }
+    if (cmd && (t == 'e' || t == 'd'))
+        if (const auto* l = ctx.lane (rang); l != nullptr && l->type == Type::audio)
+        {
+            const auto* r = liste.rangee (rang);
+            if (t == 'd')
+                ctx.dupliquerSuite (rang);
+            else
+                ctx.couper (rang, r != nullptr && r->ouverte() && r->dessin.survolee() ? ctx.placeCoupe (rang, r->dessin.survol()) : ctx.vue.debut);
+            return true;
+        }
     if (cmd && t == 'a' && q != nullptr)
     {
         ctx.rangPoints = rang;

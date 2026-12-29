@@ -97,12 +97,21 @@ struct Contexte
         oublierPoints();
         return true;
     }
+    /** Pour un geste : le compte pris a l'appui. S'il change, l'etat a ete remplace sous la main et le geste s'arrete. */
+    int compte() const noexcept { return p.remplacements(); }
     /** Montre un reglage dans sa lane ; creer : lui dessine une courbe plate et allume son effet. */
     void montrer (int uid, int id, bool creer);
     void retirer (int uid, int id);
     void retirerTout (int uid);
     void lier (int uid, int id, int m);
     void delier (int uid, int id);
+    /** Lane audio : coupe le bloc a la place u (0..1) de la fenetre, ou le repete juste apres. Le second morceau va dans une lane neuve. */
+    void couper (int uid, double u);
+    /** u ramene sur la grille (Alt : non), sauf si la grille tombe hors du bloc. */
+    double placeCoupe (int uid, double u) const;
+    void dupliquerSuite (int uid);
+    /** Le bloc dans la fenetre : ses deux bords en places (0..1, ou dehors). Faux si le son manque. */
+    bool bords (const RefSample& s, double& a, double& b) const;
     double dose() const noexcept { return p.dose(); }
     juce::uint32 graine();
 
@@ -110,11 +119,17 @@ struct Contexte
     juce::PopupMenu menuLier (int uid, int id);
     juce::PopupMenu menuFormes (int rang);
     juce::PopupMenu menuLane (int rang);
+    juce::PopupMenu menuBloc (int uid, double u);
+    juce::PopupMenu menuDe (int uid);
+    /** Random d'une seule lane. */
+    enum class Quoi { automations, source, tout };
+    void tirer (int uid, Quoi q);
     void ouvrir (juce::PopupMenu menu, juce::Component* sous = nullptr);
 
 private:
     int vus = 0;
     void poser (int rang, Courbe q);
+    void ajouterApres (int uid, RefSample ici, RefSample apres, const juce::String& dit);
 };
 
 void retirerLien (Etat& e, Lane& l, int id);

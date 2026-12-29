@@ -95,17 +95,34 @@ static int autreIndex (int n, int i, Alea& R) noexcept
     return j >= i ? j + 1 : j;
 }
 
-Etat varier (const Etat& e, float a, juce::uint32 graine)
+/** Apres un tirage, la resonance reste sous son maximum au hasard (30 %) : plus haut, elle siffle. */
+static void plafonner (Lane& l, bool potards)
+{
+    const auto z = (size_t) f_res;
+    if (l.verrous[z] || ! sert (l, f_res))
+        return;
+    const float maxi = norme (f_res, reglage (f_res).r1);
+    if (potards)
+        l.v[z] = juce::jmin (l.v[z], maxi);
+    for (auto* c : { &l.courbes[z], &l.tirees[z] })
+        for (auto& q : *c)
+            q.y = juce::jmin (q.y, maxi);
+    l.liens[z].a = juce::jmin (l.liens[z].a, l.liens[z].actif() ? maxi : 1.0f);
+    l.liens[z].b = juce::jmin (l.liens[z].b, l.liens[z].actif() ? maxi : 1.0f);
+}
+
+Etat varier (const Etat& e, float a, juce::uint32 graine, int uid)
 {
     auto s = e;
     if (a <= 0.0f)
         return s;
     Alea R (graine);
     auto proba = [&] (float de, float max) { return R() < borne ((a - de) / (1.0f - de)) * max; };
-    varierMaitresses (s, a, R);
+    if (uid < 0)
+        varierMaitresses (s, a, R);
     s.chaque ([&] (Lane& l)
     {
-        if (l.verrou)
+        if (l.verrou || (uid >= 0 && uid != l.uid))
             return;
         const bool M = l.type == Type::master;
         const float k = M ? a * .5f : a;
@@ -119,7 +136,7 @@ Etat varier (const Etat& e, float a, juce::uint32 graine)
                 varierLien (l.liens[z], k, R);
             else if (! l.courbes[z].empty())
                 l.courbes[z] = varierCourbe (l.courbes[z], k, R, i == vol);
-            else if (i == pitch || i == pan)
+            else if (i == pitch || i == pan || i == au_hz)
                 l.v[z] = borne (l.v[z] + (R() - .5f) * .3f * k);
             else
             {
@@ -137,10 +154,9 @@ Etat varier (const Etat& e, float a, juce::uint32 graine)
             tirer (chTable, sert (l, wt_lvl), .3f, .7f);
             tirer (chNoise, sert (l, nz_lvl), .3f, .7f);
         }
-        if (! M)
-            for (int j = 0; j < 2; ++j)
-                if (l.lfo[(size_t) j].on && ! l.verrousChoix[(size_t) (vForme1 + j)] && proba (.3f, .7f))
-                    l.lfo[(size_t) j].forme = autreIndex (nomsFormes().size(), l.lfo[(size_t) j].forme, R);
+        for (int j = 0; j < 2; ++j)
+            if (l.lfo[(size_t) j].on && ! l.verrousChoix[(size_t) (vForme1 + j)] && proba (.3f, .7f))
+                l.lfo[(size_t) j].forme = autreIndex (nomsFormes().size(), l.lfo[(size_t) j].forme, R);
         tirer (chCrush, l.fx[fxCrush], .4f, .6f);
         tirer (chDisto, l.fx[fxDisto], .4f, .6f);
         tirer (chDelai, l.fx[fxDelai], .4f, .6f);
@@ -148,6 +164,7 @@ Etat varier (const Etat& e, float a, juce::uint32 graine)
         if (! M && proba (.7f, .8f))
             for (int i = (int) l.ordre.size() - 1; i > 0; --i)
                 std::swap (l.ordre[(size_t) i], l.ordre[(size_t) R.entier (i + 1)]);
+        plafonner (l, true);
     });
     return s;
 }
@@ -166,6 +183,7 @@ static Role roleDe (int id) noexcept
     {
         case f_lp: return { 'm', 5 };
         case pitch: return { 'm', 4 };
+        case au_hz: return { 'm', 2 };
         case pan: return { 't', 3 };
         case wt_pos: return { 'm', 3 };
         case nz_tone: case sm_scan: case d_drv: case l1_spd: return { 'm', 2 };
@@ -227,7 +245,7 @@ Etat varierAutomations (const Etat& e, float a, juce::uint32 graine, int uid)
 
         std::vector<int> libres;
         for (int i : reglagesDe (l.type))
-            if (roleDe (i).poids > 0 && ! l.verrous[(size_t) i] && ! l.automatise (i) && sert (l, i))
+            if (roleDe (i).poids > 0 && automatisable (i) && ! l.verrous[(size_t) i] && ! l.automatise (i) && sert (l, i))
                 libres.push_back (i);
         for (int n = juce::jmin ((int) libres.size(), 1 + juce::roundToInt (a * (M ? 1.0f : 3.0f))); n > 0; --n)
         {
@@ -278,6 +296,7 @@ Etat varierAutomations (const Etat& e, float a, juce::uint32 graine, int uid)
             else
                 pose (id, { { -1, d, tens() }, { 0, c, tens() }, { 1, f, 0 } });
         }
+        plafonner (l, false);
     });
     return s;
 }
@@ -329,12 +348,12 @@ static void changerSon (Lane& l, Module m, const juce::StringArray& sons, Alea& 
         l.ch[(size_t) c] = autreIndex (nomsChoix (c).size(), l.ch[(size_t) c], R);
 }
 
-Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons)
+Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons, int uid)
 {
     auto s = e;
     Alea R (graine);
     for (auto& l : s.lanes)
-        if (! l.verrou)
+        if (! l.verrou && (uid < 0 || uid == l.uid))
             for (auto m : { Module::onde, Module::noise, Module::sample, Module::grain })
                 if (moduleDe (l.type, m) && moduleSonne (l, m))
                     changerSon (l, m, sons, R);

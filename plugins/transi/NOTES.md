@@ -6,6 +6,7 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
 
 - 0.1.0 (29/12/2026) : premiere version complete, conforme a la maquette 3, plus le clic droit sur une lane qui reinitialise
   toutes ses automations. Mesuree et testee, pas encore jugee a l'oreille dans un DAW.
+- 0.2.0 (29/12/2026) : lane audio, retours de yoy (voir plus bas). Publiee a sa demande, pas encore jugee dans un DAW.
 
 ## Comment c'est fait
 
@@ -66,6 +67,27 @@ priorite) : a comparer a CPU sur un vrai Mac pendant une note.
 Laisse tel quel, choix de yoy : annuler remet les replis du master et des courbes maitresses comme ils etaient, pas ceux des lanes.
 Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 %).
 
+## 0.2.0 : lane audio et retours de yoy (29/12/2026)
+
+- Quatrieme type de lane, `audio` : un bloc pose dans le temps (`Bloc`, `couperBloc`, `tirerBloc`, `retournerBloc`, `bouclerBloc`
+  dans `Etat`). Sa place est gardee en temps musicaux depuis la ligne centrale (`temps`), sa vitesse ne suit pas le tempo.
+- `LecteurBloc` : le pitch passe par des grains centres sur l'instant lu, donc rien ne glisse. `DecaleurHz` : decalage en Hz par
+  paire de passe-tout ; exactement transparent a zero. Mesure : sample a sa place a moins de 3 ms pres, a tout pitch.
+- Un seul sample par lane (choix de yoy) : couper en deux ou dupliquer cree une lane juste dessous, memes effets, meme graine.
+- Aucun random ne touche au son, a la place, aux bords ni aux fondus d'une lane audio. Le random Sources la saute.
+- Dans le delai et la reverb, seuls quatre reglages chacun sont automatisables (`automatisable`). Une courbe ou un LFO de la 0.1.0
+  pose ailleurs est retire a la lecture ; la valeur du potard reste.
+- Resonance : 30 % au plus apres tout random (`plafonner`), courbes et liens compris.
+- Master : deux LFO aussi. Sur le volume et l'entree du master, un LFO ne fait que creuser.
+- Molette : une lane qui se replie sous la souris ne passe pas le geste a la suivante (verrou de 400 ms, `ListeLanes::molette`).
+- Relecture par un second agent avant publication, corrige avec tests : la boucle d'un fichier entier claquait (`Boucleur` : le
+  raccord fond avec ce qui suit, sinon ce qui precede, sinon rapproche les deux bouts) ; annuler pendant un geste arrete le geste
+  meme si l'ecran s'est rafraichi entre-temps (`Contexte::compte`) ; un Decalage Hz a zero reste a zero sous les randoms ;
+  couper suit la grille.
+- Laisse : une coupe est jointive au tempo ou elle est faite (place en temps, longueur en secondes) ; si le tempo change ensuite,
+  un trou ou un recouvrement apparait. C'est la consequence du choix "le sample garde sa vitesse".
+- Le glisser-deposer d'un fichier et la mise en page du crayon sont testes sous Linux ; a verifier dans un DAW, Mac et Windows.
+
 ## Mesures
 
 - Calcul : 9 a 22 % d'un coeur selon le preset (machine de test chargee), une lane coupee 0.
@@ -73,8 +95,8 @@ Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 
 
 ## Essayer
 
-- `DrozTransi_tests_transi modele`, `moteur`, `raccords`, `plugin`, `interface`, `clics` : a lancer ensemble, moins d'une minute.
-- `DrozTransi_tests_transi captures <dossier> 2` : neuf ecrans en PNG.
+- `DrozTransi_tests_transi modele`, `moteur`, `raccords`, `plugin`, `interface`, `clics`, `audio` : a lancer ensemble, moins d'une minute.
+- `DrozTransi_tests_transi captures <dossier> 2` : onze ecrans en PNG.
 - `DrozTransi_tests_transi rendus <dossier>` : un WAV par preset, avec le temps de calcul.
 
 ## Essaye et abandonne

@@ -64,7 +64,8 @@ Lane nouvelleLane (Type t, int uid)
         l.v[(size_t) i] = defautDe (i);
     l.ordre = fxPossibles (t);
     l.ch = { 0, 1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 5, 45 };
-    l.lfo[1].cible = pan;
+    l.lfo[0].cible = t == Type::master ? m_in : vol;
+    l.lfo[1].cible = t == Type::master ? m_in : pan;
     l.act = t == Type::master ? m_in : vol;
     return l;
 }
@@ -85,8 +86,6 @@ bool sert (const Lane& l, int id) noexcept
 {
     if (const int f = fxDe (id); f >= 0)
         return l.fx[(size_t) f] && ! sansEffet (l, id);
-    if (l.type == Type::master)
-        return true;
     auto vit = [&l] (int j) { return l.automatise (j) || l.v[(size_t) j] > 0.0f; };
     switch (id)
     {
@@ -95,6 +94,7 @@ bool sert (const Lane& l, int id) noexcept
         case wt_lvl: case wt_pos: case wt_det: case wt_bld: case wt_spr: case wt_str: case wt_shift: return vit (wt_lvl);
         case nz_lvl: case nz_tone: return vit (nz_lvl);
         case passage: case pass_w: return vit (passage);
+        case au_hz: return l.automatise (au_hz) || std::abs (l.v[au_hz] - defautDe (au_hz)) > 1.0e-4f; // a zero, eteint
         default: return true;
     }
 }
@@ -156,6 +156,108 @@ void retirerMaitresse (Etat& e, int m)
         }
     });
     e.maitresses.erase (e.maitresses.begin() + m);
+}
+
+// ---------------------------------------------------------------- lane audio
+Bloc::Bloc (const RefSample& s, double secondes) noexcept
+    : depart (s.depart * secondes), tour (juce::jmax (1.0e-4, (s.fin - s.depart) * secondes)), longueur (s.boucle ? s.tours * tour : tour),
+      phase (s.boucle ? s.phase * tour : 0.0), entree (juce::jmin (s.fondus[0], longueur)), sortie (juce::jmin (s.fondus[1], longueur - entree)), boucle (s.boucle)
+{
+}
+
+double Bloc::lu (double e) const noexcept
+{
+    double c = phase + e;
+    if (boucle && c >= tour)
+        c -= std::floor (c / tour) * tour;
+    return depart + c;
+}
+
+float Bloc::gain (double e) const noexcept
+{
+    constexpr double net = 0.002; // meme sans fondu, un bord ne claque pas ; le vrai debut du fichier garde son attaque
+    const double a = e / juce::jmax (depart <= 0.0 && phase <= 0.0 ? 0.0003 : net, entree), b = (longueur - e) / juce::jmax (net, sortie);
+    return (float) juce::jlimit (0.0, 1.0, juce::jmin (a, b));
+}
+
+RefSample tirerBloc (const RefSample& s, double secondes, double bpm, bool gauche, double dt)
+{
+    auto r = s;
+    const Bloc b (s, secondes);
+    if (! (secondes > 0) || ! (bpm > 0))
+        return r;
+    const double mini = juce::jmin (blocMin, b.longueur);
+    if (gauche)
+    {
+        dt = juce::jmin (dt, b.longueur - mini);
+        if (s.boucle)
+        {
+            dt = juce::jmax (dt, -600.0);
+            r.tours = (b.longueur - dt) / b.tour;
+            r.phase = s.phase + dt / b.tour;
+            r.phase -= std::floor (r.phase);
+        }
+        else
+        {
+            dt = juce::jmax (dt, -b.depart);
+            r.depart = (b.depart + dt) / secondes;
+        }
+        r.temps = s.temps + dt * bpm / 60.0;
+    }
+    else if (s.boucle)
+        r.tours = juce::jlimit (mini, 600.0, b.longueur + dt) / b.tour;
+    else
+        r.fin = juce::jlimit (s.depart + mini / secondes, 1.0, s.fin + dt / secondes);
+    return r;
+}
+
+bool couperBloc (const RefSample& s, double secondes, double bpm, double e, RefSample& a, RefSample& b)
+{
+    const double l = Bloc (s, secondes).longueur;
+    if (e < blocMin || e > l - blocMin)
+        return false;
+    a = tirerBloc (s, secondes, bpm, false, e - l);
+    b = tirerBloc (s, secondes, bpm, true, e);
+    a.fondus[1] = b.fondus[0] = 0;
+    return true;
+}
+
+void retournerBloc (RefSample& s)
+{
+    s.envers = ! s.envers;
+    s.depart = 1.0 - std::exchange (s.fin, 1.0 - s.depart);
+    if (s.boucle) // le meme instant du bloc se lit dans l'autre sens
+    {
+        s.phase = 1.0 - (s.phase + s.tours);
+        s.phase -= std::floor (s.phase);
+    }
+    std::swap (s.fondus[0], s.fondus[1]);
+}
+
+void bouclerBloc (RefSample& s, bool oui)
+{
+    if (s.boucle == oui)
+        return;
+    s.boucle = oui;
+    s.tours = oui ? 2.0 : 1.0;
+    s.phase = 0;
+}
+
+void changerType (Etat& e, Lane& l, Type t)
+{
+    if (l.type == Type::sample && t == Type::audio)
+    {
+        l.smp.temps = l.smp.fit > 0 ? -e.centre * e.mesures * temps4 : (uDe (e.centre, l.smp.debut) - e.centre) * e.mesures * temps4;
+        l.smp.tours = l.smp.boucle ? 2.0 : 1.0;
+        l.smp.phase = 0;
+        l.smp.fin = 1;
+    }
+    else if (l.type == Type::audio && t == Type::sample)
+    {
+        l.smp.debut = pDe (e.centre, juce::jlimit (0.0, 0.995, e.centre + l.smp.temps / (e.mesures * temps4)));
+        l.smp.fit = 0;
+    }
+    changerType (l, t);
 }
 
 void changerType (Lane& l, Type t)
@@ -249,16 +351,36 @@ void assainir (Etat& e)
                                            : juce::jlimit (0, nomsChoix (c).size() - 1, l.ch[(size_t) c]);
         const auto& ids = reglagesDe (l.type);
         auto connu = [&ids] (int i) { return std::find (ids.begin(), ids.end(), i) != ids.end(); };
+        for (int i = 0; i < nbIds; ++i)
+            if (! automatisable (i)) // l'etait en 0.1.0 pour l'interieur du delai et de la reverb : le potard reprend la main
+            {
+                l.courbes[(size_t) i].clear();
+                l.liens[(size_t) i] = {};
+                l.tirees[(size_t) i].clear();
+            }
         for (auto& f : l.lfo)
         {
             f.forme = juce::jlimit (0, nomsFormes().size() - 1, f.forme);
-            if (! connu (f.cible))
+            if (! automatisable (f.cible))
+                f.on = false; // plutot que de le laisser bouger autre chose
+            if (! connu (f.cible) || ! automatisable (f.cible))
                 f.cible = l.type == Type::master ? m_in : vol;
         }
-        if (! connu (l.act))
+        if (! connu (l.act) || ! automatisable (l.act))
             l.act = l.type == Type::master ? m_in : vol;
         l.smp.debut = propre (l.smp.debut, -1, 1, -1);
         l.smp.fit = juce::jlimit (0, 2, l.smp.fit);
+        auto net = [] (double x, double a, double b, double sinon) { return std::isfinite (x) ? juce::jlimit (a, b, x) : sinon; };
+        auto& s = l.smp;
+        s.depart = net (s.depart, 0, 0.9999, 0);
+        s.fin = net (s.fin, 0, 1, 1);
+        if (s.fin < s.depart + 1.0e-5)
+            s.fin = 1;
+        s.temps = net (s.temps, -4096, 4096, 0);
+        s.tours = net (s.tours, 1.0e-3, 1.0e5, 1);
+        s.phase = net (s.phase, 0, 1, 0);
+        for (auto& f : s.fondus)
+            f = net (f, 0, 600, 0);
     });
 }
 
@@ -325,6 +447,13 @@ juce::ValueTree laneVersArbre (const Lane& l)
     pose ("sonEnvers", l.smp.envers);
     pose ("sonTape", l.smp.tape);
     pose ("sonFit", l.smp.fit);
+    pose ("sonDepart", l.smp.depart);
+    pose ("sonFin", l.smp.fin);
+    pose ("sonTemps", l.smp.temps);
+    pose ("sonTours", l.smp.tours);
+    pose ("sonPhase", l.smp.phase);
+    pose ("sonEntree", l.smp.fondus[0]);
+    pose ("sonSortie", l.smp.fondus[1]);
 
     juce::ValueTree v ("VALEURS");
     for (int i : reglagesDe (l.type))
@@ -356,7 +485,8 @@ juce::ValueTree laneVersArbre (const Lane& l)
 
 static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
 {
-    const auto type = master ? Type::master : (Type) juce::jlimit (0, 2, (int) t.getProperty ("type", 0));
+    const int k = t.getProperty ("type", 0);
+    const auto type = master ? Type::master : k == (int) Type::audio ? Type::audio : (Type) juce::jlimit (0, 2, k);
     auto l = nouvelleLane (type, (int) t.getProperty ("uid", 0));
     l.nom = t["nom"].toString().substring (0, 40);
     l.graine = t.getProperty ("graine", 1);
@@ -404,6 +534,12 @@ static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
     l.smp.envers = t["sonEnvers"];
     l.smp.tape = t["sonTape"];
     l.smp.fit = t["sonFit"];
+    l.smp.depart = t.getProperty ("sonDepart", 0.0);
+    l.smp.fin = t.getProperty ("sonFin", 1.0);
+    l.smp.temps = t.getProperty ("sonTemps", 0.0);
+    l.smp.tours = t.getProperty ("sonTours", 1.0);
+    l.smp.phase = t.getProperty ("sonPhase", 0.0);
+    l.smp.fondus = { (double) t.getProperty ("sonEntree", 0.0), (double) t.getProperty ("sonSortie", 0.0) };
     const auto v = t.getChildWithName ("VALEURS");
     for (int i = 0; i < nbIds; ++i)
         if (v.hasProperty (reglage (i).cle))

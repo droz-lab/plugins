@@ -43,6 +43,13 @@ public:
 
 class ListeLanes;
 
+/** Le de d'une lane : clic = automations, clic droit = choisir. */
+class DeLane final : public BoutonDe
+{
+public:
+    using BoutonDe::BoutonDe;
+};
+
 class Rangee final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -59,6 +66,8 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d) override;
     void renommer();
     bool ouverte() const;
+    /** Hauteur changee de d pixels. Sous le minimum, la lane se replie ; repliee, elle s'ouvre. */
+    void grandir (float d);
 
     const int rang;
     Courbes dessin;
@@ -96,9 +105,15 @@ public:
     Rangee* rangee (int rang) const;
     Rangee* rangeeEn (juce::Point<int> p) const;
     void bougerTete (double u);
+    void curseurs(); // l'outil a change
     void viser (int rang, int y); // pendant qu'on porte une lane
     void poser (int rang);
-    int depot = -100;             // lane qui recevrait le fichier survole
+    int depot = -100;             // lane qui recevrait le fichier survole, rangVide = une nouvelle
+    double depotU = 0;            // ou il se poserait dans la fenetre
+    static constexpr int rangVide = -99;
+    /** La lane que tourne la molette : elle garde le geste, meme si une autre glisse sous la souris parce qu'elle s'est repliee. */
+    int molette = -100;
+    juce::uint32 dateMolette = 0;
 
 private:
     Contexte& ctx;

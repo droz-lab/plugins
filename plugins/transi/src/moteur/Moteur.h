@@ -75,6 +75,21 @@ private:
     bool raccord = false, tombe = false;
 };
 
+/** Les deux LFO d'une lane ou du master. */
+class Balanciers
+{
+public:
+    void lancer (int graine) noexcept;
+    /** fixe (id) : la valeur du reglage sans courbe. */
+    template <typename F> void avancer (const Etat& e, const Lane& l, float p, double dt, F&& fixe) noexcept;
+    /** La valeur y (0..1) du reglage, bougee par les LFO qui le visent. */
+    float sur (const Lane& l, int id, float y) const noexcept;
+
+private:
+    struct { double phase = 0; float tenue = 0; Rng rng; } o[2];
+    float ajout[2] {};
+};
+
 class Voie
 {
 public:
@@ -101,7 +116,10 @@ private:
     NoiseGen bruit;
     LecteurSample lecteur;
     Grains grains;
-    struct { double phase = 0; float tenue = 0; Rng rng; } lfo[2];
+    LecteurBloc bloc;
+    DecaleurHz decaleur;
+    float gBloc = 1;
+    Balanciers lfo;
     juce::uint64 structure = 0;
     int uid = -1;
     std::array<bool, nbFx> allumes {};
@@ -128,6 +146,7 @@ private:
     double sr = 44100.0;
     Valeurs v {};
     Effets fx;
+    Balanciers lfo;
     float gEntree = 0;
     juce::uint64 structure = 0;
     std::array<bool, nbFx> allumes {};

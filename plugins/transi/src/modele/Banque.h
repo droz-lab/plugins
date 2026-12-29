@@ -17,9 +17,12 @@ struct Son
     juce::AudioBuffer<float> audio; // toujours stereo
     double sr = 44100.0;
     std::vector<float> cretes;      // 600 valeurs 0..1, pour l'ecran
+    std::vector<float> fines;       // pareil, une toutes les 3 ms, pour la lane audio
     std::vector<float> mono;        // pour caler les grains de lecture
     int longueur() const noexcept { return audio.getNumSamples(); }
     double secondes() const noexcept { return longueur() / sr; }
+    /** La plus forte crete entre deux places du sample (0..1). */
+    float crete (double a, double b) const noexcept;
 };
 using SonPtr = std::shared_ptr<const Son>;
 
