@@ -538,10 +538,11 @@ bool VueSnare::shouldDropFilesWhenDraggedExternally (const juce::DragAndDropTarg
 {
     if (d.description.toString() != "export")
         return false;
-    const auto f = m.ecrireExport();
+    juce::String raison;
+    const auto f = m.ecrireExport (&raison);
     if (! f.existsAsFile())
     {
-        m.dire (fr ("Export impossible : dossier temporaire inaccessible"));
+        m.dire (fr ("Export impossible : ") + raison);
         return false;
     }
     files.add (f.getFullPathName());

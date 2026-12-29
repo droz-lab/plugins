@@ -54,7 +54,14 @@ void Moteur::prepare (double sampleRate)
         l.pitch.reset (sr, 10.0f);
         l.filtre.reset (sr, 15.0f);
         l.sat.reset (sr, 15.0f);
+        l.haas.reset (sr, 30.0f);
+        l.largeur.reset (sr, 15.0f);
     }
+    // retard de Haas : 30 ms au plus, plus la marge de l'interpolation
+    tailleRetard = static_cast<int> (std::ceil (haasMaxMs * 0.001 * sr)) + 4;
+    for (auto& r : retard)
+        for (auto& c : r)
+            c.assign (static_cast<size_t> (tailleRetard), 0.0f);
     reinitialiser();
     caler();
 }
@@ -63,6 +70,11 @@ void Moteur::reinitialiser() noexcept
 {
     for (auto& v : voix)
         v.active = false;
+    for (auto& r : retard)
+        for (auto& c : r)
+            std::fill (c.begin(), c.end(), 0.0f);
+    ecriture = 0;
+    queueRetard = 0;
     for (auto& p : precedent)
         for (float& x : p)
             x = 0.0f;
@@ -80,9 +92,11 @@ void Moteur::caler() noexcept
         lisse[k].vol.snap (joue ? dbVersGain (l.volDb) : 0.0f);
         lisse[k].panL.snap (std::min (1.0f, 1.0f - l.pan));
         lisse[k].panR.snap (std::min (1.0f, 1.0f + l.pan));
-        lisse[k].pitch.snap (l.pitch);
+        lisse[k].pitch.snap (l.pitch + params.pitchMaster);
         lisse[k].filtre.snap (l.filtre);
         lisse[k].sat.snap (l.sat);
+        lisse[k].haas.snap (std::clamp (l.haasMs, -haasMaxMs, haasMaxMs));
+        lisse[k].largeur.snap (std::clamp (l.largeur, 0.0f, 2.0f));
     }
 }
 
@@ -91,7 +105,7 @@ bool Moteur::actif() const noexcept
     for (const auto& v : voix)
         if (v.active)
             return true;
-    return false;
+    return queueRetard > 0;
 }
 
 double Moteur::positionDernierCoup() const noexcept
@@ -177,6 +191,8 @@ void Moteur::demarrerVoix (Voix& v, const OptionsCoup& o) noexcept
     v.m = modele;
     v.parts = params.parts;
     v.zones = params;
+    v.masterEnv = params.masterEnvOn && modele.envMaster.n > 0;
+    v.curseurMaster = 0;
 
     const float vel = std::clamp (o.velocite, 0.0f, 1.0f);
     const float s = std::clamp (params.sensibilite, 0.0f, 1.0f);
@@ -321,9 +337,11 @@ void Moteur::rendre (float* L, float* R, int n) noexcept
         lisse[k].vol.setTarget (joue ? dbVersGain (l.volDb) : 0.0f);
         lisse[k].panL.setTarget (std::min (1.0f, 1.0f - l.pan));
         lisse[k].panR.setTarget (std::min (1.0f, 1.0f + l.pan));
-        lisse[k].pitch.setTarget (l.pitch);
+        lisse[k].pitch.setTarget (l.pitch + params.pitchMaster);
         lisse[k].filtre.setTarget (l.filtre);
         lisse[k].sat.setTarget (l.sat);
+        lisse[k].haas.setTarget (std::clamp (l.haasMs, -haasMaxMs, haasMaxMs));
+        lisse[k].largeur.setTarget (std::clamp (l.largeur, 0.0f, 2.0f));
     }
 
     std::fill (L, L + n, 0.0f);
@@ -341,13 +359,63 @@ void Moteur::rendre (float* L, float* R, int n) noexcept
             l.pitch.next();
             l.filtre.next();
             l.sat.next();
+            l.haas.next();
+            l.largeur.next();
         }
         if (aucune)
             continue;
+        bool voixActive = false;
         for (auto& v : voix)
             if (v.active)
+            {
+                voixActive = true;
                 rendreVoix (v, L + i, R + i, 1);
+            }
+        // apres la derniere voix, les retards de Haas rendent encore leur fin
+        if (voixActive)
+            queueRetard = tailleRetard;
+        else if (queueRetard > 0)
+            --queueRetard;
+        sortirLayers (L[i], R[i]);
+        aucune = ! voixActive && queueRetard == 0;
     }
+}
+
+void Moteur::sortirLayers (float& L, float& R) noexcept
+{
+    for (int k = 0; k < nbLayers; ++k)
+    {
+        auto& ls = lisse[k];
+        float x = accL[k], xr = accR[k];
+        accL[k] = accR[k] = 0.0f;
+        // Width : le milieu garde, le cote dose (0 = mono, 2 = double). A 100 %, le son passe tel quel.
+        const float w = ls.largeur.current();
+        if (w != 1.0f)
+        {
+            const float m = 0.5f * (x + xr), s = 0.5f * (x - xr) * w;
+            x = m + s;
+            xr = m - s;
+        }
+        // Haas : un canal en retard (interpolation lineaire). A 0, le son passe tel quel.
+        auto& rg = retard[k][0];
+        auto& rd = retard[k][1];
+        rg[static_cast<size_t> (ecriture)] = x;
+        rd[static_cast<size_t> (ecriture)] = xr;
+        const float h = ls.haas.current();
+        if (h != 0.0f)
+        {
+            const float d = static_cast<float> (std::min (std::abs (static_cast<double> (h)) * 0.001 * sr, static_cast<double> (tailleRetard - 2)));
+            const int di = static_cast<int> (d);
+            const float f = d - static_cast<float> (di);
+            const int a = (ecriture - di + tailleRetard) % tailleRetard, b = (a - 1 + tailleRetard) % tailleRetard;
+            auto& c = h < 0.0f ? rg : rd;
+            const float y = c[static_cast<size_t> (a)] + f * (c[static_cast<size_t> (b)] - c[static_cast<size_t> (a)]);
+            (h < 0.0f ? x : xr) = y;
+        }
+        L += x * ls.panL.current();
+        R += xr * ls.panR.current();
+    }
+    ecriture = (ecriture + 1) % tailleRetard;
 }
 
 void Moteur::rendreVoix (Voix& v, float* L, float* R, int n) noexcept
@@ -356,8 +424,20 @@ void Moteur::rendreVoix (Voix& v, float* L, float* R, int n) noexcept
     for (int i = 0; i < n; ++i)
     {
         const float tMs = static_cast<float> (v.t) * msParEch;
-        float sl = 0.0f, sr_ = 0.0f;
         bool tousFinis = true;
+
+        // velocite (et attaque expressive : les premieres ms ressortent), coupe par un coup suivant, Master env
+        float gv = v.velGain;
+        if (v.attaqueGain != 1.0f)
+        {
+            const float b = std::max (2.0f, v.zones.frontiere[0]);
+            const float w = tMs < b ? 1.0f : std::exp (-(tMs - b) / 6.0f);
+            gv *= 1.0f + (v.attaqueGain - 1.0f) * w;
+        }
+        if (v.fondu > 0)
+            gv *= static_cast<float> (v.fondu) / std::max (1.0f, coupeFondu * static_cast<float> (sr));
+        if (v.masterEnv)
+            gv *= std::max (0.0f, v.m.envMaster.valeur (tMs, v.curseurMaster));
 
         for (int k = 0; k < nbLayers; ++k)
         {
@@ -498,26 +578,13 @@ void Moteur::rendreVoix (Voix& v, float* L, float* R, int n) noexcept
             const float sat = ls.sat.current();
             x = saturer (x * g, sat);
             xr = saturer (xr * g, sat);
-            sl += x * ls.panL.current();
-            sr_ += xr * ls.panR.current();
+            accL[k] += x * gv;
+            accR[k] += xr * gv;
         }
-
-        // velocite (et attaque expressive : les premieres ms ressortent)
-        float gv = v.velGain;
-        if (v.attaqueGain != 1.0f)
-        {
-            const float b = std::max (2.0f, v.zones.frontiere[0]);
-            const float w = tMs < b ? 1.0f : std::exp (-(tMs - b) / 6.0f);
-            gv *= 1.0f + (v.attaqueGain - 1.0f) * w;
-        }
-        if (v.fondu > 0)
-        {
-            gv *= static_cast<float> (v.fondu) / std::max (1.0f, coupeFondu * static_cast<float> (sr));
-            if (--v.fondu == 0)
-                v.active = false;
-        }
-        L[i] += sl * gv;
-        R[i] += sr_ * gv;
+        (void) L; // la sortie passe par accL / accR (Width, Haas, pan dans sortirLayers)
+        (void) R;
+        if (v.fondu > 0 && --v.fondu == 0)
+            v.active = false;
 
         ++v.t;
         if (tousFinis || static_cast<double> (v.t) > dureeMaxCoup * sr)

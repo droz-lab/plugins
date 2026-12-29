@@ -600,6 +600,112 @@ void testFin()
     const int t = detecterTransitoire (x.data(), 4800, SR);
     verifier (t >= 995 && t <= 1010, "transitoire detecte au debut de l'attaque");
 }
+
+//==============================================================================
+void testStereoMaster()
+{
+    std::printf ("Haas, Width, Pitch master, Master env (0.2.0)\n");
+    char d[160];
+    auto a = snareTest (41);
+    // un sample stereo : la droite differe de la gauche (autre graine)
+    auto st = snareTest (42);
+    {
+        auto b = snareTest (43);
+        st->d = b->g;
+        st->d.resize (st->g.size(), 0.0f);
+    }
+    Params p = paramsVides();
+    p.l[0].on = true;
+    Modele m = modeleVide();
+    m.l[0].ech = a.get();
+    const int n = static_cast<int> (0.4 * SR);
+    const auto ref = rendre (p, m, n);
+
+    // Haas : +10 ms retarde la droite de 480 echantillons, la gauche ne bouge pas
+    p.l[0].haasMs = 10.0f;
+    const auto h = rendre (p, m, n);
+    const int dec = static_cast<int> (0.010 * SR);
+    float eD = 0.0f;
+    for (int i = dec; i < n; ++i)
+        eD = std::max (eD, std::abs (h.R[static_cast<size_t> (i)] - ref.R[static_cast<size_t> (i - dec)]));
+    std::snprintf (d, sizeof d, "(gauche %.2g, droite decalee %.2g)", ecartMax (h.L, ref.L), eD);
+    verifier (ecartMax (h.L, ref.L) < 1.0e-6f && eD < 1.0e-5f && saut (h.R, 1, dec - 2) < 1.0e-6f, "Haas +10 ms : la droite arrive 10 ms apres", d);
+    p.l[0].haasMs = -10.0f;
+    const auto hg = rendre (p, m, n);
+    verifier (ecartMax (hg.R, ref.R) < 1.0e-6f && energie (std::vector<float> (hg.L.begin(), hg.L.begin() + dec - 2)) < 1.0e-12,
+              "Haas -10 ms : c'est la gauche qui arrive apres");
+    p.l[0].haasMs = 0.0f;
+    verifier (ecartMax (rendre (p, m, n).L, ref.L) == 0.0f, "Haas a 0 : le son passe tel quel (au bit pres)");
+
+    // la fin du retard est rendue : rien n'est coupe, puis silence vrai
+    {
+        p.l[0].haasMs = 30.0f;
+        Moteur mot;
+        mot.prepare (SR);
+        mot.setParams (p);
+        mot.setModele (m);
+        mot.caler();
+        mot.declencher ({});
+        std::vector<float> L (static_cast<size_t> (SR)), R (L.size());
+        mot.rendre (L.data(), R.data(), static_cast<int> (SR));
+        double eR = 0.0, eL = 0.0;
+        for (size_t i = 0; i < L.size(); ++i)
+        {
+            eL += (double) L[i] * L[i];
+            eR += (double) R[i] * R[i];
+        }
+        std::snprintf (d, sizeof d, "(energie gauche %.3f, droite %.3f)", eL, eR);
+        verifier (std::abs (eL - eR) < 1.0e-3 * eL && ! mot.actif() && R.back() == 0.0f, "Haas 30 ms : la droite finie en entier, puis silence", d);
+        p.l[0].haasMs = 0.0f;
+    }
+
+    // Width : 0 = mono, 100 % = tel quel, 200 % = cote double ; sans effet sur un sample mono
+    m.l[0].ech = st.get();
+    const auto s1 = rendre (p, m, n);
+    p.l[0].largeur = 0.0f;
+    const auto s0 = rendre (p, m, n);
+    p.l[0].largeur = 2.0f;
+    const auto s2 = rendre (p, m, n);
+    float side2 = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const size_t j = static_cast<size_t> (i);
+        side2 = std::max (side2, std::abs ((s2.L[j] - s2.R[j]) - 2.0f * (s1.L[j] - s1.R[j])));
+    }
+    std::snprintf (d, sizeof d, "(mono %.2g, cote x2 %.2g)", ecartMax (s0.L, s0.R), side2);
+    verifier (ecartMax (s0.L, s0.R) < 1.0e-6f && side2 < 1.0e-5f && energie (s1.L) > 1.0, "Width : 0 % mono, 200 % stereo doublee", d);
+    m.l[0].ech = a.get();
+    p.l[0].largeur = 0.0f;
+    verifier (ecartMax (rendre (p, m, n).L, ref.L) < 1.0e-6f, "Width sur un sample mono : rien ne change");
+    p.l[0].largeur = 1.0f;
+
+    // Pitch master : meme son que le pitch du layer
+    p.pitchMaster = 7.0f;
+    const auto pm = rendre (p, m, n);
+    p.pitchMaster = 0.0f;
+    p.l[0].pitch = 7.0f;
+    const auto pl = rendre (p, m, n);
+    p.l[0].pitch = 0.0f;
+    std::snprintf (d, sizeof d, "(ecart %.2g)", ecartMax (pm.L, pl.L));
+    verifier (ecartMax (pm.L, pl.L) < 1.0e-6f && ecartMax (pm.L, ref.L) > 0.05f, "Pitch master +7 = pitch du layer +7", d);
+
+    // Master env : a plat (ou eteinte) ne change rien ; 0 apres 60 ms coupe tout le coup
+    m.envMaster.vider();
+    m.envMaster.ajouter (0.0f, 1.0f);
+    verifier (ecartMax (rendre (p, m, n).L, ref.L) == 0.0f, "Master env a plat : le son passe tel quel");
+    m.envMaster.ajouter (40.0f, 1.0f);
+    m.envMaster.ajouter (60.0f, 0.0f);
+    const auto me = rendre (p, m, n);
+    const int apres = static_cast<int> (0.061 * SR);
+    double reste = 0.0;
+    for (int i = apres; i < n; ++i)
+        reste += (double) me.L[static_cast<size_t> (i)] * me.L[static_cast<size_t> (i)];
+    std::snprintf (d, sizeof d, "(energie apres 60 ms %.2g, avant %.3f)", reste, energie (me.L));
+    verifier (reste < 1.0e-12 && ecartMax (me.L, ref.L, 0, static_cast<int> (0.039 * SR)) == 0.0f && saut (me.L) <= saut (ref.L) + 1.0e-3f,
+              "Master env : le coup s'arrete a 60 ms, rien ne change avant", d);
+    p.masterEnvOn = false;
+    verifier (ecartMax (rendre (p, m, n).L, ref.L) == 0.0f, "Master env eteinte : le son d'origine");
+}
 } // namespace
 
 int main()
@@ -613,6 +719,7 @@ int main()
     testClics();
     testRepetabilite();
     testFin();
+    testStereoMaster();
     std::printf ("%d echec(s)\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

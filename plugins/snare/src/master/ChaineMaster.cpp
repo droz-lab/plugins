@@ -11,7 +11,8 @@ using namespace fx;
 ChaineMaster::ChaineMaster()
     : eq (std::make_unique<ccb::EqProcessor> ("fx_eq_")),
       ott (std::make_unique<ccb::MultibandProcessor>()),
-      reverb (std::make_unique<ccb::ReverbProcessor>())
+      reverb (std::make_unique<ccb::ReverbProcessor>()),
+      eqRev (std::make_unique<ccb::EqProcessor> ("fx_reveq_"))
 {
 }
 
@@ -27,10 +28,14 @@ void ChaineMaster::prepare (double sampleRate, int maxBlock)
     eq->prepare (sr, maxBloc);
     ott->prepare (sr, maxBloc);
     reverb->prepare (sr, maxBloc);
+    eqRev->prepare (sr, maxBloc);
+    mouille.setSize (2, maxBloc, false, true, false);
     limiteur.prepare (sr);
     haas.prepare (sr);
     tilt.prepare (sr);
     const ReglagesMaster r;
+    onRev.prepare (sr, 10.0f, 1.0f);
+    mixRev.prepare (sr, 50.0f, r.revMix); // meme lissage que le Mix de la reverb CCB
     onTs.prepare (sr, 10.0f, 1.0f);
     onComp.prepare (sr, 10.0f, 1.0f);
     onSat.prepare (sr, 10.0f, 1.0f);
@@ -61,6 +66,8 @@ void ChaineMaster::reset()
     eq->reset();
     ott->reset();
     reverb->reset();
+    eqRev->reset();
+    mouille.clear();
     sat.reset();
     clipper.reset();
     haas.reset();
@@ -99,13 +106,28 @@ void ChaineMaster::reglerModules (const ReglagesMaster& r) noexcept
         ccb::ReverbProcessor::Settings s;
         s.decay = std::clamp (r.revDuree, ccb::ReverbProcessor::minDecay, 2.5f);
         s.size = r.revTaille;
-        s.mix = r.revMix;
+        s.mix = 1.0f; // tout mouille : l'EQ de la reverb passe dessus, puis le melange sec / mouille est fait ici
         s.predelayMs = std::clamp (r.revPredelai, 0.0f, 200.0f);
         s.width = std::clamp (r.revLargeur, 0.0f, 1.5f);
         s.dampingHz = std::clamp (r.revAmorti, 1000.0f, 20000.0f);
         s.modDepth = 0.0f; // sans modulation : le coup exporte sonne comme le coup joue, quel que soit le moment
-        s.bypass = ! r.revOn;
+        s.bypass = false; // l'interrupteur est fait ici (fondu de 10 ms)
         reverb->setSettings (s);
+    }
+    {
+        ccb::EqProcessor::Settings s;
+        s.on = r.revEqOn;
+        s.lcHz = r.revEqCoupeBas;
+        s.b1Hz = r.revEqB1Freq;
+        s.b1Db = r.revEqB1Gain;
+        s.b1Q = r.revEqB1Q;
+        s.b2Hz = r.revEqB2Freq;
+        s.b2Db = r.revEqB2Gain;
+        s.b2Q = r.revEqB2Q;
+        s.hcHz = r.revEqCoupeHaut;
+        s.lcSteep = r.revEqPenteBas;
+        s.hcSteep = r.revEqPenteHaut;
+        eqRev->setSettings (s);
     }
     comp.regle (r.compSeuil, r.compRatio, r.compAttaque, r.compRelache, r.compGenou);
 }
@@ -118,6 +140,9 @@ void ChaineMaster::caler (const ReglagesMaster& r) noexcept
     onTs.snap (r.tsOn ? 1.0f : 0.0f);
     onComp.snap (r.compOn ? 1.0f : 0.0f);
     onSat.snap (r.satOn ? 1.0f : 0.0f);
+    onRev.snap (r.revOn ? 1.0f : 0.0f);
+    mixRev.snap (r.revMix);
+    reverbAReprendre = false;
     onClip.snap (r.clipOn ? 1.0f : 0.0f);
     onHaas.snap (r.haasOn ? 1.0f : 0.0f);
     onTilt.snap (r.tiltOn ? 1.0f : 0.0f);
@@ -282,8 +307,38 @@ void ChaineMaster::module (int m, float* g, float* d, int n, const ReglagesMaste
         }
 
         case Module::reverb:
-            reverb->process (vue);
+        {
+            // eteinte (ou mix a 0) et fondu termine : rien a calculer (la memoire sera videe a la reprise)
+            if ((! r.revOn && onRev.s.current() <= 0.0f) || (r.revMix <= 0.0f && mixRev.s.current() <= 0.0f))
+            {
+                reverbAReprendre = true;
+                break;
+            }
+            if (reverbAReprendre)
+            {
+                reverb->reset();
+                eqRev->reset();
+                reverbAReprendre = false;
+            }
+            float* mg = mouille.getWritePointer (0);
+            float* md = mouille.getWritePointer (1);
+            std::copy (g, g + n, mg);
+            std::copy (d, d + n, md);
+            juce::AudioBuffer<float> vm (mouille.getArrayOfWritePointers(), 2, n);
+            reverb->process (vm);
+            eqRev->process (vm);
+            for (int i = 0; i < n; ++i)
+            {
+                // meme loi que la reverb CCB : sec plein jusqu'a 50 %, mouille plein a partir de 50 %
+                const float mx = mixRev.next (r.revMix);
+                const float sec = std::min (1.0f, 2.0f * (1.0f - mx)), mou = std::min (1.0f, 2.0f * mx);
+                const float on = onRev.next (r.revOn ? 1.0f : 0.0f);
+                const float yg = g[i] * sec + mg[i] * mou, yd = d[i] * sec + md[i] * mou;
+                g[i] += on * (yg - g[i]);
+                d[i] += on * (yd - d[i]);
+            }
             break;
+        }
 
         case Module::haas:
             for (int i = 0; i < n; ++i)

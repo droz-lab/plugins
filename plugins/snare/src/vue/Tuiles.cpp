@@ -393,15 +393,17 @@ void TuileExport::mouseUp (const juce::MouseEvent&)
     choix = std::make_unique<juce::FileChooser> (fr ("Enregistrer le coup"),
                                                  juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (ctx.m.nomExport()),
                                                  "*.wav");
-    choix->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& fc) {
-        auto f = fc.getResult();
-        if (f == juce::File())
-            return;
-        const auto tmp = ctx.m.ecrireExport();
-        if (tmp.existsAsFile() && tmp.copyFileTo (f.withFileExtension ("wav")))
-            ctx.m.dire (fr ("Coup enregistré : ") + f.getFileName());
-        else
-            ctx.m.dire (fr ("Impossible d'écrire ") + f.getFullPathName());
-    });
+    choix->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                        [sur = juce::Component::SafePointer<TuileExport> (this)] (const juce::FileChooser& fc) {
+                            // fenetre fermee pendant le choix : la tuile n'existe plus
+                            const auto f = fc.getResult();
+                            if (sur == nullptr || f == juce::File())
+                                return;
+                            juce::String raison;
+                            if (sur->ctx.m.ecrireExportDans (f.withFileExtension ("wav"), &raison))
+                                sur->ctx.m.dire (fr ("Coup enregistré : ") + f.getFileName());
+                            else
+                                sur->ctx.m.dire (fr ("Impossible d'enregistrer : ") + raison);
+                        });
 }
 } // namespace snare::vue

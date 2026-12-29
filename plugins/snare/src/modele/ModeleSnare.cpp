@@ -104,6 +104,7 @@ Modele ModeleSnare::construire() const
             x.env[j] = u.env[j];
         x.verrouPhase = u.verrou;
     }
+    m.envMaster = e.envMaster;
     m.generation = generation;
     return m;
 }
@@ -641,27 +642,90 @@ juce::AudioBuffer<float> ModeleSnare::rendreExport() const
     return b;
 }
 
+EchPtr ModeleSnare::rendreLayerSeul (int k) const
+{
+    if (k < 0 || k >= nbLayers)
+        return nullptr;
+    const auto p = lireParams();
+    const auto m = construire();
+    if (k != idxSynth && m.l[k].ech == nullptr)
+        return nullptr;
+    const double sr = h.frequence() > 1000.0 ? h.frequence() : 48000.0;
+    const int n = static_cast<int> (Apercu::duree (p, m) * sr);
+    auto e = std::make_shared<Echantillon>();
+    e->sr = sr;
+    e->g.assign (static_cast<size_t> (n), 0.0f);
+    e->d.assign (static_cast<size_t> (n), 0.0f);
+    OptionsRendu o;
+    o.seulLayer = k;
+    o.forcerActif = true; // meme coupe (M) ou eteint : on veut l'entendre
+    Moteur::rendreCoup (p, m, sr, n, e->g.data(), e->d.data(), o);
+    int fin = n;
+    while (fin > 0 && std::abs (e->g[static_cast<size_t> (fin - 1)]) < 1.0e-5f && std::abs (e->d[static_cast<size_t> (fin - 1)]) < 1.0e-5f)
+        --fin;
+    if (fin == 0)
+        return nullptr;
+    e->g.resize (static_cast<size_t> (fin) + 1, 0.0f);
+    e->d.resize (static_cast<size_t> (fin) + 1, 0.0f);
+    e->nom = nomLayer (k).toStdString();
+    return e;
+}
+
+bool ModeleSnare::ecouterLayer (int k)
+{
+    auto e = rendreLayerSeul (k);
+    if (e == nullptr)
+        return false;
+    h.auditionnerSansFx (std::move (e));
+    return true;
+}
+
 juce::String ModeleSnare::nomExport() const
 {
     return juce::File::createLegalFileName ("Droz Snare - " + preset + ".wav");
 }
 
-juce::File ModeleSnare::ecrireExport() const
+juce::File ModeleSnare::dossierExports() { return Bibliotheque::dossierDroz().getChildFile ("Exports"); }
+
+bool ModeleSnare::ecrireExportDans (const juce::File& f, juce::String* raison) const
 {
+    auto dire_ = [raison] (const juce::String& r) {
+        if (raison != nullptr)
+            *raison = r;
+        return false;
+    };
     const auto b = rendreExport();
-    const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Droz Snare");
-    dossier.createDirectory();
-    auto f = dossier.getChildFile (nomExport());
-    f.deleteFile();
+    if (! f.getParentDirectory().createDirectory())
+        return dire_ (fr ("dossier impossible à créer : ") + f.getParentDirectory().getFullPathName());
+    if (f.exists() && ! f.deleteFile())
+        return dire_ (fr ("fichier occupé (ouvert par un autre logiciel ?) : ") + f.getFullPathName());
     juce::WavAudioFormat wav;
     auto flux = std::make_unique<juce::FileOutputStream> (f);
     if (! flux->openedOk())
-        return {};
+        return dire_ (fr ("écriture refusée : ") + f.getFullPathName());
     std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (flux.get(), h.frequence(), 2, 24, {}, 0));
     if (w == nullptr)
-        return {};
+        return dire_ (fr ("format WAV refusé"));
     flux.release();
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    if (! w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()))
+        return dire_ (fr ("disque plein ?"));
+    return true;
+}
+
+juce::File ModeleSnare::ecrireExport (juce::String* raison) const
+{
+    // un nouveau nom a chaque export : "Droz Snare - <preset> 001.wav", 002...
+    const auto dossier = dossierExports();
+    const auto base = nomExport().upToLastOccurrenceOf (".wav", false, true);
+    juce::File f;
+    for (int i = 1; i < 100000; ++i)
+    {
+        f = dossier.getChildFile (base + " " + juce::String (i).paddedLeft ('0', 3) + ".wav");
+        if (! f.exists())
+            break;
+    }
+    if (! ecrireExportDans (f, raison))
+        return {};
     return f;
 }
 
@@ -976,6 +1040,7 @@ juce::ValueTree ModeleSnare::versArbre (bool avecAudio) const
     t.setProperty ("doseHasard", e.doseHasard, nullptr);
     t.setProperty ("ecouteAuto", e.ecouteAuto, nullptr);
     t.setProperty ("ordreFx", juce::String::toHexString (static_cast<juce::int64> (e.ordreFx)), nullptr);
+    t.setProperty ("envMaster", enveloppeVersTexte (e.envMaster), nullptr);
     juce::String vl, vp;
     for (bool b : e.verrouLayer)
         vl << (b ? "1" : "0");
@@ -1073,6 +1138,12 @@ bool ModeleSnare::depuisArbre (const juce::ValueTree& t, juce::String& erreur)
     {
         const auto o = static_cast<fx::Ordre> (t.getProperty ("ordreFx").toString().getHexValue64());
         x.ordreFx = fx::ordreValide (o) ? o : fx::ordreDefaut;
+    }
+    if (t.hasProperty ("envMaster")) // 0.2.0 ; absent (etat plus ancien) : a plat
+    {
+        texteVersEnveloppe (t.getProperty ("envMaster").toString(), x.envMaster);
+        if (x.envMaster.n == 0)
+            x.envMaster = enveloppePlate (1.0f);
     }
     const auto vl = t.getProperty ("verrous").toString(), vp = t.getProperty ("verrousParties").toString();
     for (int k = 0; k < nbLayers; ++k)

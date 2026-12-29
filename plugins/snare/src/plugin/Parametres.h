@@ -63,6 +63,21 @@ inline constexpr const char* limOn = "fx_lim_on";
 inline constexpr const char* limPlafond = "fx_lim_plaf";
 inline constexpr const char* limSeuil = "fx_lim_seuil";
 inline constexpr const char* sortie = "fx_sortie";
+// 0.2.0 : EQ de la reverb (sur le signal mouille seulement)
+inline constexpr const char* revEqOn = "fx_reveq_on";
+inline constexpr const char* revEqCoupeBas = "fx_reveq_lc";
+inline constexpr const char* revEqB1Freq = "fx_reveq_b1f";
+inline constexpr const char* revEqB1Gain = "fx_reveq_b1g";
+inline constexpr const char* revEqB1Q = "fx_reveq_b1q";
+inline constexpr const char* revEqB2Freq = "fx_reveq_b2f";
+inline constexpr const char* revEqB2Gain = "fx_reveq_b2g";
+inline constexpr const char* revEqB2Q = "fx_reveq_b2q";
+inline constexpr const char* revEqCoupeHaut = "fx_reveq_hc";
+inline constexpr const char* revEqPenteBas = "fx_reveq_plc";
+inline constexpr const char* revEqPenteHaut = "fx_reveq_phc";
+// 0.2.0 : hors de la chaine (pitch de tous les layers, courbe de volume du coup)
+inline constexpr const char* pitchMaster = "pitch_master";
+inline constexpr const char* masterEnvOn = "menv_on";
 } // namespace ids
 
 /** Prefixe d'un layer : "l1_" .. "l6_", "syn_". */
@@ -92,15 +107,16 @@ private:
         std::atomic<float>* on = nullptr, * mute = nullptr, * solo = nullptr, * inv = nullptr, * key = nullptr,
             * envp = nullptr, * role = nullptr, * vol = nullptr, * pan = nullptr, * pitch = nullptr, * filtre = nullptr,
             * reso = nullptr, * sat = nullptr, * fin = nullptr, * fout = nullptr, * decal = nullptr, * cin = nullptr, * cout = nullptr, * vvol = nullptr,
-            * vpitch = nullptr, * vfiltre = nullptr, * vdep = nullptr;
+            * vpitch = nullptr, * vfiltre = nullptr, * vdep = nullptr, * haas = nullptr, * width = nullptr;
     } l[nbLayers];
     std::atomic<float>* harm = nullptr, * phase = nullptr;
     std::atomic<float>* hg[nbHarmoniques] {}, * hr[nbHarmoniques] {}, * hd[nbHarmoniques] {}, * hp[nbHarmoniques] {};
     std::atomic<float>* prtOn = nullptr, * f1 = nullptr, * f2 = nullptr, * x1 = nullptr, * x2 = nullptr, * a1 = nullptr,
         * a2 = nullptr, * c1 = nullptr, * c2 = nullptr;
     std::atomic<float>* sens = nullptr, * expr = nullptr, * dose = nullptr, * var = nullptr, * queues = nullptr;
+    std::atomic<float>* pitchMaster = nullptr, * menvOn = nullptr;
 public:
-    static constexpr int nbFx = 50;
+    static constexpr int nbFx = 61;
 
 private:
     std::atomic<float>* fx[nbFx] {};

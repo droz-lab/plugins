@@ -383,6 +383,96 @@ int main (int argc, char** argv)
         }
         verifier (r != nullptr && r->bitsPerSample == 24 && r->sampleRate == 48000.0 && debut && ! deplacer,
                   "glisser l'export : WAV 24 bits a la frequence du projet, qui commence tout de suite");
+        // deuxieme glisser, le premier fichier encore ouvert (comme dans Ableton) et le son change :
+        // un autre fichier, et le premier garde son son
+        juce::MemoryBlock avant;
+        juce::File (fichiers[0]).loadFileAsData (avant);
+        p->modele->toucher();
+        p->modele->setParam ("l1_vol", -6.0f);
+        p->modele->valider();
+        juce::StringArray fichiers2;
+        const bool fait2 = vue.shouldDropFilesWhenDraggedExternally (d, fichiers2, deplacer);
+        juce::MemoryBlock apres;
+        juce::File (fichiers[0]).loadFileAsData (apres);
+        verifier (fait2 && fichiers2.size() == 1 && fichiers2[0] != fichiers[0] && avant == apres
+                      && juce::File (fichiers2[0]).getParentDirectory() == snare::ModeleSnare::dossierExports(),
+                  "glisser l'export une 2e fois : un nouveau fichier, le premier intact",
+                  juce::File (fichiers2.isEmpty() ? juce::String() : fichiers2[0]).getFileName());
+        r.reset();
+        for (const auto& f : { fichiers[0], fichiers2.isEmpty() ? juce::String() : fichiers2[0] })
+            if (f.isNotEmpty())
+                juce::File (f).deleteFile();
+    }
+
+    std::printf ("Nouveautes 0.2.0 : ecoute d'un layer, EQ de la reverb, Master env sauvee\n");
+    {
+        auto p = nouveau (sr, 256);
+        auto& m = *p->modele;
+        m.chargerExemple (0);
+        auto regler = [&p] (const char* id, float v) {
+            auto* q = p->apvts.getParameter (id);
+            q->setValueNotifyingHost (q->convertTo0to1 (v));
+        };
+        // ecoute d'un layer : SYNTH coupe s'entend quand meme, un layer vide ne donne rien
+        m.toucher();
+        m.viderLayer (5);
+        m.valider();
+        const auto synth = m.rendreLayerSeul (snare::idxSynth);
+        const auto vide = m.rendreLayerSeul (5);
+        const auto s1 = m.rendreLayerSeul (0);
+        verifier (m.param ("syn_mute") > 0.5f && synth != nullptr && synth->taille() > 100 && vide == nullptr && s1 != nullptr
+                      && s1->stereo(),
+                  "ecoute d'un layer : SYNTH coupe s'entend, un layer vide ne joue rien");
+        // EQ de la reverb : reverb a 0 %, l'EQ ne change rien ; reverb a 50 %, il change la queue
+        const auto a0 = m.rendreExport();
+        regler ("fx_reveq_lc", 3000.0f);
+        const auto a1 = m.rendreExport();
+        const double sansRev = ecartMax (a0, 0, a1, 0, std::min (a0.getNumSamples(), a1.getNumSamples()));
+        regler ("fx_reveq_lc", 20.0f);
+        regler ("fx_rev_mix", 50.0f);
+        const auto b0 = m.rendreExport();
+        regler ("fx_reveq_lc", 3000.0f);
+        const auto b1 = m.rendreExport();
+        const double avecRev = ecartMax (b0, 0, b1, 0, std::min (b0.getNumSamples(), b1.getNumSamples()));
+        regler ("fx_reveq_on", 0.0f);
+        const auto b2 = m.rendreExport();
+        const double eqEteint = ecartMax (b0, 0, b2, 0, std::min (b0.getNumSamples(), b2.getNumSamples()));
+        // (l'EQ du CCB Rack eteint laisse une trace a -45 dB, comme le module EQ : voir FICHE)
+        verifier (sansRev == 0.0 && dB (avecRev) > -40.0 && dB (eqEteint) < -40.0,
+                  "EQ de la reverb : seulement sur la reverb, s'eteint",
+                  "sans reverb " + juce::String (dB (sansRev), 0) + " dB, avec " + juce::String (dB (avecRev), 1) + " dB, eteint "
+                      + juce::String (dB (eqEteint), 0) + " dB");
+        regler ("fx_reveq_on", 1.0f);
+        regler ("fx_reveq_lc", 20.0f);
+        regler ("fx_rev_mix", 0.0f);
+        // Master env : courbe gardee dans l'etat, et le son raccourci
+        const auto plein = m.rendreExport();
+        m.modifier ([] (snare::EtatUi& x) {
+            x.envMaster.vider();
+            x.envMaster.ajouter (0.0f, 1.0f);
+            x.envMaster.ajouter (30.0f, 1.0f);
+            x.envMaster.ajouter (50.0f, 0.0f);
+        }, true);
+        const auto court = m.rendreExport();
+        juce::MemoryBlock etat;
+        p->getStateInformation (etat);
+        auto q = nouveau (sr, 256);
+        q->setStateInformation (etat.getData(), (int) etat.getSize());
+        const auto& em = q->modele->etat().envMaster;
+        auto energieApres = [&] (const juce::AudioBuffer<float>& b, double t) {
+            double e = 0.0;
+            for (int i = (int) (t * sr); i < b.getNumSamples(); ++i)
+                e += b.getSample (0, i) * b.getSample (0, i);
+            return e;
+        };
+        // (l'export commence au transitoire : 60 ms laissent de la marge ; la reverb est a 0 %)
+        verifier (energieApres (plein, 0.06) > 1.0 && energieApres (court, 0.06) < 1.0e-6 && em.n == 3 && std::abs (em.p[2].t - 50.0f) < 0.01f,
+                  "Master env : le coup s'arrete a 50 ms, la courbe rouverte avec le projet",
+                  juce::String (energieApres (plein, 0.06), 2) + " -> " + juce::String (energieApres (court, 0.06), 8));
+        // Pitch master, Haas et Width : nouveaux reglages, automatisables, avec leurs valeurs de depart
+        const bool ok = m.param ("pitch_master") == 0.0f && m.param ("l1_haas") == 0.0f && m.param ("syn_haas") == 0.0f
+                        && m.param ("l3_width") == 100.0f && p->apvts.getParameter ("syn_width") == nullptr;
+        verifier (ok, "Pitch master, Haas (SYNTH compris) et Width (sans SYNTH) a leur valeur de depart");
     }
 
     std::printf ("Onglet FX : chaque module s'entend, et s'eteint\n");
