@@ -68,6 +68,17 @@ PageFx::PageFx (Contexte& c)
         potard (m, ids::revPredelai, "Prédélai", "Temps avant que la reverb démarre : garde l'attaque nette.", " ms");
         potard (m, ids::revLargeur, "Largeur", "Largeur stéréo de la reverb : 0 = mono, 100 % = normale, 150 % = élargie.", " %");
         potard (m, ids::revAmorti, "Amorti", "Amortissement des aigus de la queue : bas = sombre, haut = brillant.");
+        // EQ de la queue : meme ecran que le module EQ, sans spectre ; il ne touche pas le son sec
+        m.ecran2 = std::make_unique<EcranEq> (s, mesures, [&h] { return h.frequence(); }, EcranEq::idsReverb, false);
+        addChildComponent (*m.ecran2);
+        m.bascule = std::make_unique<juce::TextButton> ("EQ");
+        m.bascule->setTooltip (fr ("EQ de la reverb : affiche son écran à la place de celui de la reverb (et inversement). "
+                                   "Orange : l'EQ agit sur la queue."));
+        m.bascule->onClick = [this, &m] { montrerVue2 (m, ! m.vue2); };
+        addAndMakeVisible (*m.bascule);
+        m.marche2 = std::make_unique<Inter> ("On", fr ("Allume ou éteint l'EQ de la reverb (éteint : la queue n'est pas égalisée)."));
+        m.marche2->relier (s, ids::revEqOn);
+        addChildComponent (m.marche2->bouton);
     }
     {
         auto& m = module (fx::Module::haas, "Haas", ids::haasOn, 190, std::make_unique<EcranHaas> (s));
@@ -90,6 +101,9 @@ PageFx::PageFx (Contexte& c)
     }
     fader = std::make_unique<FaderSortie> (s, mesures);
     addAndMakeVisible (*fader);
+    pitchMaster.relier (s, ids::pitchMaster);
+    addAndMakeVisible (pitchMaster.knob);
+    pitchMaster.knob.sendLookAndFeelChange();
     entree.relier (s, ids::entree);
     addAndMakeVisible (entree.knob);
     entree.knob.sendLookAndFeelChange();
@@ -125,7 +139,7 @@ void PageFx::parameterChanged (const juce::String& id, float)
         return;
     static const std::pair<const char*, const char*> modulesOn[] {
         { "fx_ts_", ids::tsOn }, { "fx_eq_", ids::eqOn }, { "fx_cmp_", ids::compOn }, { "fx_ott_", ids::ottOn },
-        { "fx_sat_", ids::satOn }, { "fx_rev_", ids::revOn }, { "fx_haas_", ids::haasOn }, { "fx_clp_", ids::clipOn },
+        { "fx_sat_", ids::satOn }, { "fx_rev_", ids::revOn }, { "fx_reveq_", ids::revEqOn }, { "fx_reveq_", ids::revOn }, { "fx_haas_", ids::haasOn }, { "fx_clp_", ids::clipOn },
         { "fx_tilt", ids::tiltOn }, { "fx_lim_", ids::limOn } };
     for (auto [prefixe, on] : modulesOn)
         if (id.startsWith (prefixe))
@@ -203,6 +217,20 @@ void PageFx::deplacer (int id, int cibleId)
     ctx.m.setOrdreFx (nouvel);
 }
 
+void PageFx::montrerVue2 (Module& m, bool v)
+{
+    m.vue2 = v && m.ecran2 != nullptr;
+    m.ecran->setVisible (! m.vue2);
+    if (m.ecran2 != nullptr)
+        m.ecran2->setVisible (m.vue2);
+    if (m.marche2 != nullptr)
+        m.marche2->bouton.setVisible (m.vue2);
+    if (m.bascule != nullptr)
+        m.bascule->setButtonText (m.vue2 ? fr ("Reverb") : "EQ");
+    placerModules();
+    repaint();
+}
+
 void PageFx::majEtat()
 {
     if (ctx.m.ordreFx() != ordreAffiche)
@@ -223,7 +251,17 @@ void PageFx::timerCallback()
     if (! isShowing())
         return;
     for (auto& mo : modules)
-        mo->ecran->rafraichir();
+    {
+        (mo->vue2 ? mo->ecran2 : mo->ecran)->rafraichir();
+        if (mo->bascule != nullptr)
+        {
+            // orange : l'EQ de la queue agit (allume et pas a plat)
+            const bool agit = ctx.m.apvts.getRawParameterValue (ids::revEqOn)->load() > 0.5f
+                              && EcranEq::agit (ctx.m.apvts, EcranEq::idsReverb);
+            if (mo->bascule->getToggleState() != agit)
+                mo->bascule->setToggleState (agit, juce::dontSendNotification);
+        }
+    }
     fader->rafraichir();
 }
 
@@ -257,14 +295,25 @@ void PageFx::paint (juce::Graphics& g)
             g.fillPath (f);
         }
     }
-    const auto r = zoneSortie.toFloat();
-    g.setColour (colours::panel);
-    g.fillRoundedRectangle (r, metrics::corner);
-    g.setColour (colours::line);
-    g.drawRoundedRectangle (r.reduced (0.5f), metrics::corner, 1.0f);
-    g.setColour (colours::dim);
-    g.setFont (caps (10.0f));
-    g.drawText ("SORTIE", zoneSortie.withHeight (28), juce::Justification::centred);
+    for (auto [z, titre] : { std::pair { zoneSortie, "SORTIE" }, std::pair { zoneDepart, "LAYERS" } })
+    {
+        const auto r = z.toFloat();
+        g.setColour (colours::panel);
+        g.fillRoundedRectangle (r, metrics::corner);
+        g.setColour (colours::line);
+        g.drawRoundedRectangle (r.reduced (0.5f), metrics::corner, 1.0f);
+        g.setColour (colours::dim);
+        g.setFont (caps (10.0f));
+        g.drawText (titre, z.withHeight (28), juce::Justification::centred);
+    }
+    // le pitch master agit avant la chaine (sur les layers) : une fleche vers le premier module
+    {
+        juce::Path f;
+        const float y = (float) zoneDepart.getCentreY(), x = (float) zoneDepart.getRight() + 1.0f;
+        f.addArrow ({ x, y, x + 10.0f, y }, 1.2f, 6.0f, 5.0f);
+        g.setColour (colours::dim);
+        g.fillPath (f);
+    }
 }
 
 void PageFx::resized()
@@ -277,6 +326,11 @@ void PageFx::placerModules()
     auto page = getLocalBounds();
     zoneSortie = page.removeFromRight (120);
     page.removeFromRight (12);
+    // au tout debut : le pitch master (sur les layers, avant les effets)
+    zoneDepart = page.removeFromLeft (100);
+    page.removeFromLeft (12);
+    pitchMaster.knob.setBounds (zoneDepart.reduced (8).withTrimmedTop (22).removeFromTop (metrics::knobHeight)
+                                    .withSizeKeepingCentre (metrics::knobWidth, metrics::knobHeight));
     {
         auto col = zoneSortie.reduced (10).withTrimmedTop (22);
         entree.knob.setBounds (col.removeFromTop (metrics::knobHeight - 16).withSizeKeepingCentre (metrics::knobWidth, metrics::knobHeight - 16));
@@ -329,12 +383,21 @@ void PageFx::placerModules()
             mo.poignee.setBounds (tete.removeFromRight (20));
             tete.removeFromRight (4);
             mo.marche.bouton.setBounds (tete.removeFromLeft (std::min (tete.getWidth(), 110)));
+            if (mo.bascule != nullptr)
+            {
+                tete.removeFromLeft (4);
+                mo.bascule->setBounds (tete.removeFromLeft (std::min (tete.getWidth(), mo.vue2 ? 64 : 40)));
+                tete.removeFromLeft (4);
+                mo.marche2->bouton.setBounds (tete.removeFromLeft (std::min (tete.getWidth(), 40)));
+            }
             in.removeFromTop (6);
             const int np = static_cast<int> (mo.potards.size());
             const int hp = in.getHeight() > 230 ? metrics::knobHeight - 16 : 76;
             auto bas = in.removeFromBottom (hp);
             in.removeFromBottom (4);
             mo.ecran->setBounds (in);
+            if (mo.ecran2 != nullptr)
+                mo.ecran2->setBounds (in);
             const int lp = std::min (metrics::knobWidth - 10, bas.getWidth() / std::max (1, np));
             auto rang = bas.withSizeKeepingCentre (lp * np, bas.getHeight());
             for (auto& p : mo.potards)

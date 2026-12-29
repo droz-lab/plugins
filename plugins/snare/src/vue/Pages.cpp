@@ -117,21 +117,21 @@ void PageLayer::majLayer()
                                          "Au centre : parfaitement transparent."));
     potards.back()->gros = true;
     potards.push_back (potard ("Saturation", "Chaleur puis grain.", " %"));
+    potards.push_back (potard ("Haas", "Élargit le layer en retardant un canal (jusqu'à 30 ms). À gauche : la gauche arrive après, "
+                                       "le son part à droite ; à droite, l'inverse. Double-clic : 0.", " ms"));
+    if (! synth)
+        potards.push_back (potard ("Width", "Largeur stéréo du sample : 0 % = mono, 100 % = tel quel, 200 % = stéréo doublée. "
+                                            "Sans effet sur un sample mono (utilisez Haas). Double-clic : 100 %.", " %"));
     if (synth)
     {
         potards.push_back (potard ("Harmoniques", "Ajoute les harmoniques du sinus (détail dans Détails).", " %"));
         potards.push_back (potard ("Phase", "Phase de départ du sinus, 0 à 360°. Fixée au point choisi (onglet Pitch, bouton Phase ici)."));
     }
-    std::vector<juce::String> ids { "vol", "pan", "pitch", "filtre", "sat" };
+    std::vector<juce::String> ids { "vol", "pan", "pitch", "filtre", "sat", "haas", "width" };
     if (synth)
-        ids = { "vol", "pitch", "filtre", "sat" };
+        ids = { "vol", "pitch", "filtre", "sat", "haas", "harm", "phase" };
     for (size_t i = 0; i < ids.size(); ++i)
-        potards[i]->relier (s, pre + ids[i]);
-    if (synth)
-    {
-        potards[4]->relier (s, "syn_harm");
-        potards[5]->relier (s, "syn_phase");
-    }
+        potards[i]->relier (s, (synth && i >= 5 ? juce::String ("syn_") : pre) + ids[i]);
     for (auto& p : potards)
     {
         addAndMakeVisible (p->knob);
@@ -151,6 +151,16 @@ void PageLayer::majEtat()
         t << "  ·  " << (u.ech != nullptr ? juce::String::fromUTF8 (u.ech->nom.c_str()) : fr ("vide"));
     }
     nom.setText (upper (t), juce::dontSendNotification);
+    // Width : rien a elargir sur un sample mono
+    if (k < nbSamples && potards.size() > 6)
+    {
+        const auto& u = ctx.m.etat().l[k];
+        const bool st = u.ech != nullptr && u.ech->stereo();
+        potards[6]->knob.setEnabled (st);
+        potards[6]->knob.slider.setTooltip (st ? fr ("Largeur stéréo du sample : 0 % = mono, 100 % = tel quel, 200 % = stéréo doublée. "
+                                              "Double-clic : 100 %.")
+                                        : fr ("Width : ce sample est mono, il n'a pas de stéréo à élargir. Utilisez Haas."));
+    }
     prec.setEnabled (k < nbSamples && ctx.m.etat().l[k].source.isNotEmpty());
     suiv.setEnabled (prec.isEnabled());
 }

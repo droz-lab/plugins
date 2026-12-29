@@ -15,7 +15,8 @@ class VisuelSnare : public droz::ui::Visual,
 public:
     explicit VisuelSnare (Contexte& c);
 
-    enum Onglet { son = 0, volume, pitch, filtre };
+    enum Onglet { son = 0, volume, pitch, filtre, master };
+    bool estVolume() const { return mode == volume || mode == master; } // Master env : meme echelle que Volume
     void setOnglet (int o);
     int onglet() const { return mode; }
 
@@ -37,6 +38,8 @@ public:
     void suitLaNote();           // SYNTH : ce point suit la note (keytrack)
     int pointChoisi() const { return choisi; }
     void montrerTout();
+    /** Position a l'ecran du point i de l'enveloppe affichee (tests). */
+    juce::Point<float> positionPoint (int i) const;
     /** Axe du temps logarithmique (les premieres ms en grand) ou lineaire. */
     void setLogTemps (bool oui);
     bool logTemps() const { return vue.log; }
@@ -127,10 +130,12 @@ private:
     int choisi = -1, survol = -1, survolSeg = -1;
     std::uint32_t selection = 0, selectionDepart = 0; // points choisis (enveloppe), un bit par point
     Enveloppe base;                                   // enveloppe au debut d'un deplacement de groupe
+    std::uint32_t selectionGeste = 0, ecrases = 0;    // pendant ce deplacement : points bouges et points ecrases (indices de base)
     juce::Rectangle<float> cadre;                     // selection au rectangle
     float hautFondu = 0.0f, finDepart = 0.0f;         // coins bas des fondus : le haut reste en place
+    float fondusDepart[2] {};                         // bord droit : fondus d'entree et de sortie au debut du geste
     juce::Point<float> souris { -1.0f, -1.0f };
-    Enveloppe etirementBase[3];
+    Enveloppe etirementBase[3], etirementMaster;
     static Enveloppe pressePapier;
     static int pressePapierType;
     std::shared_ptr<const ResultatApercu> dernier;

@@ -8,7 +8,8 @@ namespace snare::vue
 class TuileLayer : public juce::Component,
                    public juce::FileDragAndDropTarget,
                    public juce::DragAndDropTarget,
-                   public juce::SettableTooltipClient
+                   public juce::SettableTooltipClient,
+                   private juce::Timer
 {
 public:
     TuileLayer (Contexte& c, int index);
@@ -28,8 +29,9 @@ public:
     void fileDragExit (const juce::StringArray&) override { setSurvol (false); }
     void filesDropped (const juce::StringArray& f, int, int) override;
     bool isInterestedInDragSource (const SourceDetails& d) override;
-    void itemDragEnter (const SourceDetails&) override { setSurvol (true); }
-    void itemDragExit (const SourceDetails&) override { setSurvol (false); }
+    void itemDragEnter (const SourceDetails& d) override;
+    void itemDragMove (const SourceDetails& d) override;
+    void itemDragExit (const SourceDetails&) override;
     void itemDropped (const SourceDetails& d) override;
 
     std::function<void()> geste;
@@ -40,6 +42,22 @@ private:
         survolDepot = s;
         repaint();
     }
+    void timerCallback() override;
+    void menuClicDroit();
+    /** Ecoute du layer seul (clic sur sa forme d'onde). */
+    void ecouter();
+    /** Bulle de valeur (volume en dB, pan) au survol ou pendant le geste. */
+    struct Survol final : public juce::MouseListener
+    {
+        std::function<void()> f;
+        void mouseEnter (const juce::MouseEvent&) override { f(); }
+        void mouseExit (const juce::MouseEvent&) override { f(); }
+        void mouseUp (const juce::MouseEvent&) override { f(); }
+    } survolReglage;
+    juce::Rectangle<int> zoneOnde;
+    double finEcoute = 0.0;          // ms (horloge du systeme) : la forme d'onde s'allume jusque-la
+    bool glisseLayer = false, ctrlVu = false; // une tuile glissee passe dessus ; Ctrl tenu (dupliquer)
+    juce::Point<int> posGlisse;
     Contexte& ctx;
     const int k;
     void menuSons();

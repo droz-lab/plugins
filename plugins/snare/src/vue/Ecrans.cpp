@@ -448,35 +448,52 @@ void EcranComp::dessinerPoignees (juce::Graphics& g, juce::Rectangle<float> p)
 }
 
 //==============================================================================
-EcranEq::EcranEq (juce::AudioProcessorValueTreeState& s, Mesures& m, std::function<double()> frequence)
-    : Ecran (s, neon::givre), spectre ([&m] (float* d, int n) { return m.spectre.read (d, n); }, std::move (frequence))
+const EcranEq::Ids EcranEq::idsChaine { ids::eqOn, ids::eqCoupeBas, ids::eqPenteBas, ids::eqB1Freq, ids::eqB1Gain, ids::eqB1Q,
+                                         ids::eqB2Freq, ids::eqB2Gain, ids::eqB2Q, ids::eqCoupeHaut, ids::eqPenteHaut };
+const EcranEq::Ids EcranEq::idsReverb { ids::revEqOn, ids::revEqCoupeBas, ids::revEqPenteBas, ids::revEqB1Freq, ids::revEqB1Gain,
+                                        ids::revEqB1Q, ids::revEqB2Freq, ids::revEqB2Gain, ids::revEqB2Q, ids::revEqCoupeHaut,
+                                        ids::revEqPenteHaut };
+
+bool EcranEq::agit (juce::AudioProcessorValueTreeState& s, const Ids& i)
+{
+    auto v = [&s] (const char* p) { return s.getRawParameterValue (p)->load(); };
+    return v (i.lc) > 20.5f || v (i.hc) < 19900.0f || std::abs (v (i.b1g)) > 0.05f || std::abs (v (i.b2g)) > 0.05f;
+}
+
+EcranEq::EcranEq (juce::AudioProcessorValueTreeState& s, Mesures& m, std::function<double()> frequence, const Ids& ii, bool spectreAffiche)
+    : Ecran (s, neon::givre), spectre ([&m] (float* d, int n) { return m.spectre.read (d, n); }, std::move (frequence)), id (ii),
+      avecSpectre (spectreAffiche)
 {
     vitesseMolette = 4.0f; // retours de yoy : il fallait trop tourner la molette pour changer le Q
     Poignee lc;
-    lc.x = log (s.getParameter (ids::eqCoupeBas), fLo, fHi, "Coupe-bas");
+    lc.x = log (s.getParameter (id.lc), fLo, fHi, "Coupe-bas");
     lc.etiquette = "LC";
-    lc.molette = crans (s.getParameter (ids::eqPenteBas), "Pente");
+    lc.molette = crans (s.getParameter (id.plc), "Pente");
     ajouter (lc);
     Poignee b1;
-    b1.x = log (s.getParameter (ids::eqB1Freq), fLo, fHi, u8 ("Fréq"));
-    b1.y = lineaire (s.getParameter (ids::eqB1Gain), "Gain");
-    b1.molette = log (s.getParameter (ids::eqB1Q), 0.3f, 6.0f, "Q");
+    b1.x = log (s.getParameter (id.b1f), fLo, fHi, u8 ("Fréq"));
+    b1.y = lineaire (s.getParameter (id.b1g), "Gain");
+    b1.molette = log (s.getParameter (id.b1q), 0.3f, 6.0f, "Q");
     b1.etiquette = "1";
     ajouter (b1);
     Poignee b2;
-    b2.x = log (s.getParameter (ids::eqB2Freq), fLo, fHi, u8 ("Fréq"));
-    b2.y = lineaire (s.getParameter (ids::eqB2Gain), "Gain");
-    b2.molette = log (s.getParameter (ids::eqB2Q), 0.3f, 6.0f, "Q");
+    b2.x = log (s.getParameter (id.b2f), fLo, fHi, u8 ("Fréq"));
+    b2.y = lineaire (s.getParameter (id.b2g), "Gain");
+    b2.molette = log (s.getParameter (id.b2q), 0.3f, 6.0f, "Q");
     b2.etiquette = "2";
     ajouter (b2);
     Poignee hc;
-    hc.x = log (s.getParameter (ids::eqCoupeHaut), fLo, fHi, "Coupe-haut");
+    hc.x = log (s.getParameter (id.hc), fLo, fHi, "Coupe-haut");
     hc.etiquette = "HC";
-    hc.molette = crans (s.getParameter (ids::eqPenteHaut), "Pente");
+    hc.molette = crans (s.getParameter (id.phc), "Pente");
     ajouter (hc);
     setTooltip (u8 ("EQ graphique (celui de CCB Rack). LC / HC : gauche / droite = fréquence (tout à gauche / à droite = rien "
                     "n'est coupé), molette = pente 12 / 24 dB/oct. Cloches 1 et 2 : fréquence et gain, molette ou Alt + haut / bas "
                     "= Q. En fond : le spectre du coup après l'EQ. Maj = fin, double-clic = défaut."));
+    if (! avecSpectre)
+        setTooltip (u8 ("EQ de la reverb : il ne touche que la queue (le son sec ne change pas). LC / HC : gauche / droite = "
+                        "fréquence, molette = pente 12 / 24 dB/oct. Cloches 1 et 2 : fréquence et gain, molette ou Alt + haut / bas "
+                        "= Q. Maj = fin, double-clic = défaut."));
 }
 
 void EcranEq::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
@@ -484,7 +501,7 @@ void EcranEq::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
     g.setColour (c::line.withAlpha (0.35f));
     for (float f : { 100.0f, 1000.0f, 10000.0f })
         g.fillRect (p.getX() + std::log (f / fLo) / std::log (fHi / fLo) * p.getWidth(), p.getY(), 1.0f, p.getHeight());
-    if (spectre.hasData())
+    if (avecSpectre && spectre.hasData())
     {
         auto ligne = spectre.path (p, fLo, fHi, -96.0f, 6.0f, false, 2.0f);
         juce::Path f (ligne);
@@ -500,18 +517,18 @@ void EcranEq::dessiner (juce::Graphics& g, juce::Rectangle<float> p)
     g.fillRect (p.getX(), p.getCentreY(), p.getWidth(), 1.0f);
     ccb::EqProcessor::Settings s;
     s.on = true;
-    s.lcHz = brut (ids::eqCoupeBas);
-    s.lcSteep = brut (ids::eqPenteBas) > 0.5f;
-    s.b1Hz = brut (ids::eqB1Freq);
-    s.b1Db = brut (ids::eqB1Gain);
-    s.b1Q = brut (ids::eqB1Q);
-    s.b2Hz = brut (ids::eqB2Freq);
-    s.b2Db = brut (ids::eqB2Gain);
-    s.b2Q = brut (ids::eqB2Q);
-    s.hcHz = brut (ids::eqCoupeHaut);
-    s.hcSteep = brut (ids::eqPenteHaut) > 0.5f;
+    s.lcHz = brut (id.lc);
+    s.lcSteep = brut (id.plc) > 0.5f;
+    s.b1Hz = brut (id.b1f);
+    s.b1Db = brut (id.b1g);
+    s.b1Q = brut (id.b1q);
+    s.b2Hz = brut (id.b2f);
+    s.b2Db = brut (id.b2g);
+    s.b2Q = brut (id.b2q);
+    s.hcHz = brut (id.hc);
+    s.hcSteep = brut (id.phc) > 0.5f;
     s.outputDb = 0.0f;
-    const bool on = brut (ids::eqOn) > 0.5f;
+    const bool on = brut (id.on) > 0.5f;
     juce::Path courbe;
     const int n = std::max (60, static_cast<int> (p.getWidth()) / 2);
     for (int i = 0; i <= n; ++i)

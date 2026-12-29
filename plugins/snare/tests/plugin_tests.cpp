@@ -88,9 +88,9 @@ int captures (const juce::File& dossier)
     dossier.createDirectory();
     struct Taille { const char* nom; int w, h; };
     const Taille tailles[] { { "min", PluginProcessor::largeurMin, PluginProcessor::hauteurMin }, { "defaut", 1180, 820 }, { "grand", 1800, 1100 } };
-    const char* onglets[] { "son", "volume", "pitch", "filtre", "fx" };
+    const char* onglets[] { "son", "volume", "pitch", "filtre", "fx", "master" };
     for (const auto& t : tailles)
-        for (int o = 0; o < 5; ++o)
+        for (int o = 0; o < 6; ++o)
         {
             auto p = nouveau();
             p->modele->chargerExemple (2);
@@ -337,13 +337,60 @@ int main (int argc, char** argv)
         verifier (raisonnable && remis, "aligner : quelques ms au plus, et annulable", "(" + m.message() + ")");
     }
 
+    std::printf ("Master env : ecraser des points en forcant, Annuler\n");
+    {
+        auto p = nouveau();
+        p->modele->chargerExemple (0);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+        auto& vue = dynamic_cast<PluginEditor&> (*ed).vue();
+        vue.montrerOnglet (5);
+        auto& m = *p->modele;
+        m.modifier ([] (snare::EtatUi& x) {
+            x.envMaster.vider();
+            for (float t : { 0.0f, 40.0f, 60.0f, 80.0f, 200.0f })
+                x.envMaster.ajouter (t, t < 100.0f ? 0.8f : 0.0f);
+        }, true);
+        auto& vis = vue.visuelPourTests();
+        vis.montrerTout();
+        auto souris = [&vis] (juce::Point<float> pos, juce::Point<float> depart, bool glisse) {
+            return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), pos, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &vis,
+                                     &vis, juce::Time::getCurrentTime(), depart, juce::Time::getCurrentTime(), 1, glisse);
+        };
+        const auto p1 = vis.positionPoint (1), p2 = vis.positionPoint (2), p3 = vis.positionPoint (3);
+        // le point a 40 ms pousse juste contre son voisin : butee
+        vis.mouseDown (souris (p1, p1, false));
+        vis.mouseDrag (souris ({ p2.x + 6.0f, p1.y }, p1, true));
+        const bool butee = m.etat().envMaster.n == 5 && std::abs (m.etat().envMaster.p[1].t - 60.0f) < 0.01f;
+        // en forcant au-dela de 80 ms : les points 60 et 80 sont ecrases ; puis on recule : ils reviennent
+        vis.mouseDrag (souris ({ p3.x + 40.0f, p1.y }, p1, true));
+        const bool ecrase = m.etat().envMaster.n == 3;
+        vis.mouseDrag (souris ({ p1.x + 2.0f, p1.y }, p1, true));
+        const bool revenus = m.etat().envMaster.n == 5;
+        vis.mouseDrag (souris ({ p3.x + 40.0f, p1.y }, p1, true));
+        vis.mouseUp (souris ({ p3.x + 40.0f, p1.y }, p1, true));
+        const bool lache = m.etat().envMaster.n == 3 && m.etat().envMaster.p[0].t == 0.0f;
+        m.annuler();
+        const bool annule = m.etat().envMaster.n == 5;
+        verifier (butee && ecrase && revenus && lache && annule, "points : butee, puis on passe en forcant ; ils reviennent si on recule ; Annuler",
+                  juce::String (butee ? "1" : "0") + (ecrase ? "1" : "0") + (revenus ? "1" : "0") + (lache ? "1" : "0") + (annule ? "1" : "0"));
+        // clic droit, Vider : le son part et les reglages repartent de zero, en un seul Annuler
+        m.toucher();
+        m.setParam ("l1_vol", -9.0f);
+        m.valider();
+        m.reglagesParDefaut (0, true);
+        const bool vide = m.etat().l[0].ech == nullptr && m.param ("l1_vol") == 0.0f;
+        m.annuler();
+        verifier (vide && m.etat().l[0].ech != nullptr && std::abs (m.param ("l1_vol") + 9.0f) < 0.01f,
+                  "vider un layer : son et reglages, un seul Annuler");
+    }
+
     std::printf ("Interface\n");
     {
         auto p = nouveau();
         std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
         auto& vue = dynamic_cast<PluginEditor&> (*ed).vue();
         for (int k = 0; k < snare::nbLayers; ++k)
-            for (int o = 0; o < 5; ++o)
+            for (int o = 0; o < 6; ++o)
             {
                 vue.choisirLayer (k);
                 vue.montrerOnglet (o);

@@ -102,7 +102,7 @@ public:
 
     bool chargerFichier (int layer, const juce::File& f);
     /** Ecoute du layer seul, avec ses reglages, sans les FX (meme coupe ou eteint). Rendu ici, joue par l'hote. */
-    bool ecouterLayer (int layer);
+    double ecouterLayer (int layer); // duree de l'ecoute en s, 0 : rien a entendre
     /** Le layer rendu seul (stereo, fin silencieuse retiree). nullptr : rien a entendre. Pour l'ecoute et les tests. */
     EchPtr rendreLayerSeul (int layer) const;
     bool chargerEntree (int layer, const Entree& en);
@@ -110,6 +110,8 @@ public:
     /** Premier layer sample vide, -1 si tous sont pris. */
     int premierLayerVide() const;
     void viderLayer (int layer);
+    /** Tous les reglages du layer reviennent a leur valeur de depart (le son et le role restent). Un seul Annuler. */
+    void reglagesParDefaut (int layer, bool viderAussi = false);
     void echanger (int a, int b);
     void dupliquer (int depuis, int vers);
     void sampleVoisin (int layer, int sens);

@@ -39,7 +39,7 @@ VisuelSnare::VisuelSnare (Contexte& c) : ctx (c)
 
 void VisuelSnare::setOnglet (int o)
 {
-    mode = std::clamp (o, 0, 3);
+    mode = std::clamp (o, 0, 4);
     choisi = -1;
     setTooltip (mode == son ? aideSon : aideEnv);
     repaint();
@@ -390,11 +390,16 @@ void VisuelSnare::dessinerLibre (juce::Graphics& g, juce::Rectangle<float> a)
 
 //==============================================================================
 // Enveloppes
-const Enveloppe& VisuelSnare::env() const { return ctx.m.etat().l[ctx.layer].env[std::clamp (mode - 1, 0, 2)]; }
+const Enveloppe& VisuelSnare::env() const
+{
+    if (mode == master)
+        return ctx.m.etat().envMaster;
+    return ctx.m.etat().l[ctx.layer].env[std::clamp (mode - 1, 0, 2)];
+}
 
 VisuelSnare::Axe VisuelSnare::axe() const
 {
-    if (mode == volume)
+    if (estVolume())
         return { 0.0f, 1.0f, false };
     if (mode == filtre)
         return { -1.0f, 1.0f, false };
@@ -435,7 +440,7 @@ float VisuelSnare::arrondir (float v) const
 
 juce::String VisuelSnare::texteValeur (float v) const
 {
-    if (mode == volume)
+    if (estVolume())
         return v <= 0.001f ? fr ("silence") : juce::String (20.0f * std::log10 (v), 1) + " dB";
     if (mode == pitch)
     {
@@ -476,7 +481,8 @@ int VisuelSnare::segmentSous (juce::Point<float> p) const
 void VisuelSnare::modifierEnv (const std::function<void (Enveloppe&)>& f)
 {
     const int k = ctx.layer, type = std::clamp (mode - 1, 0, 2);
-    ctx.m.modifier ([&] (EtatUi& x) { f (x.l[k].env[type]); });
+    const bool m = mode == master;
+    ctx.m.modifier ([&] (EtatUi& x) { f (m ? x.envMaster : x.l[k].env[type]); });
     aChange = true;
 }
 
@@ -522,7 +528,7 @@ void VisuelSnare::dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a
         const float ye = y - 13.0f < a.getY() + 16.0f ? y + 2.0f : y - 13.0f;
         g.drawText (t, juce::Rectangle<float> (a.getX() + 2.0f, ye, 120.0f, 12.0f), juce::Justification::centredLeft);
     };
-    if (mode == volume)
+    if (estVolume())
         for (float db : { 0.0f, -6.0f, -12.0f, -24.0f })
             repere (std::pow (10.0f, db / 20.0f), juce::String ((int) db) + " dB");
     else if (mode == filtre)
@@ -606,6 +612,17 @@ void VisuelSnare::dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a
         g.fillEllipse (q.x - rr, q.y - rr, 2.0f * rr, 2.0f * rr);
     }
 
+    // points ecrases pendant le deplacement : gris, a leur place ; ils reviennent si on recule
+    if (geste_ == Geste::point && ecrases != 0)
+        for (int j = 0; j < base.n && j < 32; ++j)
+            if ((ecrases >> j & 1u) != 0)
+            {
+                const juce::Point<float> q (vue.x (base.p[j].t, a), yDe (base.p[j].v, a));
+                g.setColour (colours::dim.withAlpha (0.6f));
+                g.drawEllipse (q.x - 4.0f, q.y - 4.0f, 8.0f, 8.0f, 1.2f);
+                g.drawLine (q.x - 3.0f, q.y - 3.0f, q.x + 3.0f, q.y + 3.0f, 1.0f);
+            }
+
     // selection au rectangle
     if (geste_ == Geste::rectangle && ! cadre.isEmpty())
     {
@@ -616,7 +633,7 @@ void VisuelSnare::dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a
     }
 
     // valeur lue
-    const int i = geste_ == Geste::point ? gesteIndex : (survol >= 0 ? survol : choisi);
+    const int i = geste_ == Geste::point ? choisi : (survol >= 0 ? survol : choisi);
     if (i >= 0 && i < e.n)
     {
         const juce::Point<float> q (vue.x (e.p[i].t, a), yDe (e.p[i].v, a));
@@ -649,8 +666,8 @@ void VisuelSnare::dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a
 
     g.setColour (colours::dim);
     g.setFont (caps (9.0f));
-    const char* titres[] { "", "VOLUME", "PITCH", "FILTRE" };
-    g.drawText (nomLayer (ctx.layer) + " · " + titres[mode] + " · " + juce::String (e.n) + " / " + juce::String (maxPoints) + " POINTS",
+    const char* titres[] { "", "VOLUME", "PITCH", "FILTRE", "MASTER ENV (TOUT LE COUP)" };
+    g.drawText ((mode == master ? juce::String() : nomLayer (ctx.layer) + " · ") + titres[mode] + " · " + juce::String (e.n) + " / " + juce::String (maxPoints) + " POINTS",
                 zoneEtiquettes(), juce::Justification::centredLeft);
 }
 
@@ -658,7 +675,7 @@ void VisuelSnare::dessinerEnveloppe (juce::Graphics& g, juce::Rectangle<float> a
 // Outils de l'editeur
 juce::StringArray VisuelSnare::nomsFormes() const
 {
-    if (mode == volume)
+    if (estVolume())
         return { fr ("Plat"), fr ("Coup court"), fr ("Coup moyen"), fr ("Coup long"), fr ("Attaque douce") };
     if (mode == pitch)
         return ctx.layer == idxSynth ? juce::StringArray { fr ("Chute rapide (snare)"), fr ("Chute lente"), fr ("Tenu"), fr ("Montée") }
@@ -674,7 +691,7 @@ void VisuelSnare::appliquerForme (int f)
     const bool synth = ctx.layer == idxSynth;
     modifierEnv ([&] (Enveloppe& e) {
         e.vider();
-        if (mode == volume)
+        if (estVolume())
         {
             switch (f)
             {
@@ -747,6 +764,7 @@ void VisuelSnare::debutEtirement()
     ctx.m.toucher();
     for (int i = 0; i < 3; ++i)
         etirementBase[i] = ctx.m.etat().l[ctx.layer].env[i];
+    etirementMaster = ctx.m.etat().envMaster;
 }
 
 void VisuelSnare::etirer (float f)
@@ -755,6 +773,17 @@ void VisuelSnare::etirer (float f)
         return;
     const int k = ctx.layer, type = mode - 1;
     const bool tous = lier;
+    if (mode == master)
+    {
+        ctx.m.modifier ([&] (EtatUi& x) {
+            auto e = etirementMaster;
+            for (int j = 0; j < e.n; ++j)
+                e.p[j].t *= f;
+            x.envMaster = e;
+        });
+        aChange = true;
+        return;
+    }
     ctx.m.modifier ([&] (EtatUi& x) {
         for (int i = 0; i < 3; ++i)
         {
@@ -800,6 +829,15 @@ void VisuelSnare::suitLaNote()
             e.p[i].suit = ! e.p[i].suit;
     });
     ctx.m.valider();
+}
+
+juce::Point<float> VisuelSnare::positionPoint (int i) const
+{
+    const auto a = zoneCourbe();
+    const auto& e = env();
+    if (i < 0 || i >= e.n)
+        return {};
+    return { vue.x (e.p[i].t, a), yDe (e.p[i].v, a) };
 }
 
 void VisuelSnare::montrerTout()
@@ -959,6 +997,38 @@ bool VisuelSnare::supprimerSelection()
     return true;
 }
 
+namespace
+{
+/** Le curseur du mode crayon : un vrai crayon aux couleurs Droz (contour clair, pointe orange), pointe = point actif. */
+juce::MouseCursor curseurCrayon()
+{
+    static const juce::MouseCursor c = [] {
+        constexpr int t = 24;
+        juce::Image img (juce::Image::ARGB, t, t, true);
+        juce::Graphics g (img);
+        // dessine a plat (pointe a gauche, en 0,0), puis tourne de 45 degres vers le haut a droite
+        const auto pose = juce::AffineTransform::rotation (-juce::MathConstants<float>::pi / 4.0f).translated (1.5f, (float) t - 1.5f);
+        juce::Path pointe, corps, gomme;
+        pointe.addTriangle (0.0f, 0.0f, 8.0f, -3.4f, 8.0f, 3.4f);
+        corps.addRectangle (8.0f, -3.4f, 15.0f, 6.8f);
+        gomme.addRoundedRectangle (23.0f, -3.4f, 4.0f, 6.8f, 1.2f);
+        for (auto* p : { &pointe, &corps, &gomme })
+            p->applyTransform (pose);
+        g.setColour (droz::ui::colours::panel);
+        g.fillPath (corps);
+        g.setColour (droz::ui::colours::dim);
+        g.fillPath (gomme);
+        g.setColour (droz::ui::colours::accent);
+        g.fillPath (pointe);
+        g.setColour (droz::ui::colours::text);
+        for (auto* p : { &pointe, &corps, &gomme })
+            g.strokePath (*p, juce::PathStrokeType (1.1f, juce::PathStrokeType::mitered));
+        return juce::MouseCursor (img, 1, t - 2);
+    }();
+    return c;
+}
+} // namespace
+
 void VisuelSnare::mouseMove (const juce::MouseEvent& ev)
 {
     souris = ev.position;
@@ -988,7 +1058,7 @@ void VisuelSnare::mouseMove (const juce::MouseEvent& ev)
         case Geste::glisserVue: setMouseCursor (juce::MouseCursor::NormalCursor); break;
     }
     if (crayon && mode != son && zoneCourbe().contains (ev.position))
-        setMouseCursor (juce::MouseCursor::CrosshairCursor);
+        setMouseCursor (curseurCrayon());
 }
 
 void VisuelSnare::mouseExit (const juce::MouseEvent&)
@@ -1161,7 +1231,17 @@ void VisuelSnare::mouseDown (const juce::MouseEvent& ev)
             debutParam (pre + "fout");
             break;
         }
-        case Geste::finAvec: break;
+        case Geste::finAvec:
+        {
+            // bord droit : si on pousse plus loin que les fondus, ils raccourcissent (sortie, puis entree)
+            const auto e = etendueLayer (ctx.layer);
+            fondusDepart[0] = e.fadeIn;
+            fondusDepart[1] = e.fadeOut;
+            for (auto id : { "fin", "fout" })
+                if (auto* p = ctx.m.apvts.getParameter (pre + id))
+                    p->beginChangeGesture();
+            break;
+        }
         case Geste::defil: defilDepart = ctx.m.etat().l[ctx.layer].defil; break;
         case Geste::point:
             // clic sur un point hors de la selection : il devient la selection (Maj : il s'y ajoute)
@@ -1171,6 +1251,8 @@ void VisuelSnare::mouseDown (const juce::MouseEvent& ev)
                 selection &= ~(1u << i);
             choisi = i;
             base = env();
+            selectionGeste = selection | (1u << i);
+            ecrases = 0;
             break;
         case Geste::courbe: valeurDepart = env().p[i].courbe; break;
         case Geste::nav:
@@ -1335,12 +1417,18 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
         }
         case Geste::finAvec:
         {
-            // bord droit : la fin bouge et le fondu de sortie garde sa longueur (il suit le bord)
+            // bord droit : la fin bouge et le fondu de sortie garde sa longueur (il suit le bord). Quand son haut arrive
+            // au debut (ou au haut du fondu d'entree), on peut continuer : le fondu de sortie raccourcit jusqu'a 0, puis
+            // celui d'entree. Le layer garde au moins 2 ms. Revenir dans le meme geste rend les fondus.
             const auto e = etendueLayer (ctx.layer);
             const int k = ctx.layer;
-            const float fin = std::max ({ t, e.debut + e.fadeIn + e.fadeOut + 0.5f, e.debut + 2.0f });
-            const float d = fin - e.debut;
+            const float d = std::max (2.0f, t - e.debut);
+            const float fout = std::clamp (d - fondusDepart[0], 0.0f, fondusDepart[1]);
+            const float fin = std::min (fondusDepart[0], d);
             ctx.m.modifier ([k, d] (EtatUi& x) { x.l[k].duree = d; });
+            for (auto [id, v] : { std::pair { "fout", fout }, { "fin", fin } })
+                if (auto* p = ctx.m.apvts.getParameter (pre + id); p != nullptr && std::abs (ctx.m.param (pre + id) - v) > 1.0e-4f)
+                    p->setValueNotifyingHost (p->convertTo0to1 (v));
             aChange = true;
             break;
         }
@@ -1360,43 +1448,80 @@ void VisuelSnare::mouseDrag (const juce::MouseEvent& ev)
         }
         case Geste::point:
         {
-            // tous les points choisis bougent ensemble, sans passer les points voisins non choisis
-            const auto sel = selection | (1u << gesteIndex);
-            float dtg = dt;
+            // Tous les points choisis bougent ensemble. Un voisin non choisi fait butee ; en poussant ~12 px de plus, on
+            // passe et les points depasses sont ecrases (gris pendant le geste, retires au lacher, revenus si on recule).
+            const auto sel = selectionGeste;
             const float duU = -(float) ev.getDistanceFromDragStartY() / a.getHeight();
+            const float force = 12.0f * (vue.t1 - vue.t0) / std::max (1.0f, a.getWidth());
+            float bas = -1.0e9f, haut = 1.0e9f, basDur = -1.0e9f;
             for (int j = 0; j < base.n; ++j)
             {
                 if ((sel >> j & 1u) == 0)
                     continue;
-                dtg = std::max (dtg, -base.p[j].t);
+                basDur = std::max (basDur, -base.p[j].t); // pas avant 0 ms
+                if (j > 0 && (sel & 1u) == 0)
+                    basDur = std::max (basDur, base.p[0].t - base.p[j].t); // le premier point ne s'ecrase pas
                 for (int l = j - 1; l >= 0; --l)
                     if ((sel >> l & 1u) == 0)
                     {
-                        dtg = std::max (dtg, base.p[l].t - base.p[j].t);
+                        bas = std::max (bas, base.p[l].t - base.p[j].t);
                         break;
                     }
                 for (int r = j + 1; r < base.n; ++r)
                     if ((sel >> r & 1u) == 0)
                     {
-                        dtg = std::min (dtg, base.p[r].t - base.p[j].t);
+                        haut = std::min (haut, base.p[r].t - base.p[j].t);
                         break;
                     }
             }
+            float dtg = dt;
+            if (dtg < bas)
+                dtg = dtg > bas - force ? bas : dtg + force; // continu : le point repart d'ou il butait
+            else if (dtg > haut)
+                dtg = dtg < haut + force ? haut : dtg - force;
+            dtg = std::max (dtg, basDur);
             const auto b = base;
             const bool seul = juce::countNumberOfBits (sel) == 1;
             const int i0 = gesteIndex;
             const float nvSeul = arrondir (vDe (ev.position.y, a));
-            modifierEnv ([&] (Enveloppe& e) {
-                if (e.n != b.n)
-                    return;
-                for (int j = 0; j < b.n; ++j)
+            Enveloppe ne = b;
+            ne.n = 0;
+            std::uint32_t nsel = 0, ecr = 0;
+            int nchoisi = -1;
+            for (int j = 0; j < b.n; ++j)
+            {
+                const bool s = (sel >> j & 1u) != 0;
+                if (! s && j > 0)
                 {
-                    if ((sel >> j & 1u) == 0)
+                    // depasse par un point choisi ?
+                    bool depasse = false;
+                    for (int q = 0; q < b.n && ! depasse; ++q)
+                        if ((sel >> q & 1u) != 0)
+                            depasse = dtg > 0.0f ? (b.p[j].t > b.p[q].t && b.p[j].t < b.p[q].t + dtg)
+                                                 : (dtg < 0.0f && b.p[j].t < b.p[q].t && b.p[j].t > b.p[q].t + dtg);
+                    if (depasse)
+                    {
+                        ecr |= 1u << j;
                         continue;
-                    e.p[j].t = std::max (0.0f, b.p[j].t + dtg);
-                    e.p[j].v = seul && j == i0 ? nvSeul : arrondir (vDeU (uDe (b.p[j].v) + duU));
+                    }
                 }
-            });
+                auto p = b.p[j];
+                if (s)
+                {
+                    p.t = std::max (0.0f, p.t + dtg);
+                    p.v = seul && j == i0 ? nvSeul : arrondir (vDeU (uDe (p.v) + duU));
+                    nsel |= 1u << ne.n;
+                    if (j == i0)
+                        nchoisi = ne.n;
+                }
+                ne.p[ne.n++] = p;
+            }
+            modifierEnv ([&ne] (Enveloppe& e) { e = ne; });
+            if (ecr != ecrases && ctx.layer == idxSynth && mode == pitch)
+                ctx.m.modifier ([] (EtatUi& x) { x.l[idxSynth].verrou = -1; }); // le verrou de phase ne vise plus le bon point
+            ecrases = ecr;
+            selection = nsel;
+            choisi = nchoisi;
             break;
         }
         case Geste::courbe:
@@ -1524,10 +1649,11 @@ void VisuelSnare::mouseUp (const juce::MouseEvent&)
     if (geste_ == Geste::crayonTrait)
         appliquerTrait();
     trait.clear();
-    if (geste_ == Geste::debut)
+    if (geste_ == Geste::debut || geste_ == Geste::finAvec)
     {
         const auto pre = prefixe (ctx.layer);
-        for (auto id : { "decal", "fin" })
+        for (auto id : geste_ == Geste::debut ? std::initializer_list<const char*> { "decal", "fin" }
+                                              : std::initializer_list<const char*> { "fin", "fout" })
             if (auto* p = ctx.m.apvts.getParameter (pre + id))
                 p->endChangeGesture();
     }
@@ -1537,6 +1663,7 @@ void VisuelSnare::mouseUp (const juce::MouseEvent&)
         ctx.m.valider();
     geste_ = Geste::aucun;
     cadre = {};
+    ecrases = 0;
     if (aChange && geste)
         geste();
     aChange = false;

@@ -12,6 +12,10 @@ TuileLayer::TuileLayer (Contexte& c, int index) : ctx (c), k (index)
     volAtt = std::make_unique<SliderAtt> (s, pre + "vol", volume);
     mute.relier (s, pre + "mute");
     solo.relier (s, pre + "solo");
+    // bulle de valeur : "-3,2 dB" sur le volume, "G 30 %" sur le pan
+    survolReglage.f = [this] { repaint(); };
+    volume.addMouseListener (&survolReglage, false);
+    volume.onValueChange = [this] { repaint(); };
     addAndMakeVisible (volume);
     addAndMakeVisible (mute.bouton);
     addAndMakeVisible (solo.bouton);
@@ -23,6 +27,8 @@ TuileLayer::TuileLayer (Contexte& c, int index) : ctx (c), k (index)
         pan.setTooltip (fr ("Pan de ") + nomLayer (k) + fr (" : gauche, droite. Double-clic : au centre."));
         panAtt = std::make_unique<SliderAtt> (s, pre + "pan", pan);
         pan.setDoubleClickReturnValue (true, 0.0);
+        pan.addMouseListener (&survolReglage, false);
+        pan.onValueChange = [this] { repaint(); };
         addAndMakeVisible (pan);
         for (auto* b : { &prec, &suiv })
             addAndMakeVisible (*b);
@@ -51,8 +57,10 @@ TuileLayer::TuileLayer (Contexte& c, int index) : ctx (c), k (index)
     setTooltip (k < nbSamples
                     ? fr ("Clic : choisir ce layer. Rond de couleur : allumer / éteindre. Clic sur le nom du son : "
                           "en choisir un autre (flèches : le voisin). Déposer un fichier : le charger. Glisser sur une autre tuile : "
-                          "échanger ; avec Ctrl : dupliquer. Suppr : vider. Touches 1 à 7 : choisir.")
-                    : fr ("SYNTH : le sinus et ses harmoniques. Clic : le choisir. Rond de couleur : allumer / éteindre. Touche 7."));
+                          "échanger ; avec Ctrl : dupliquer. Clic sur la forme d'onde : écouter ce layer seul, sans FX. Clic droit : "
+                          "vider, réglages par défaut. Suppr : vider. Touches 1 à 7 : choisir.")
+                    : fr ("SYNTH : le sinus et ses harmoniques. Clic : le choisir. Rond de couleur : allumer / éteindre. Clic sur la "
+                          "forme d'onde : l'écouter seul, sans FX (même coupé). Clic droit : réglages par défaut. Touche 7."));
     if (k < nbSamples)
         setTooltip (getTooltip() + fr ("\nUn * après le rôle : Parts est éteint, le layer joue en entier (son rôle est gardé)."));
     majEtat();
@@ -82,6 +90,7 @@ void TuileLayer::resized()
     r.removeFromTop (2);
     zoneNom = r.removeFromTop (16);
     zoneNom = zoneNom.withTrimmedRight (58); // le role garde sa place a droite
+    zoneOnde = r.withTrimmedBottom (22);
     auto bas = r.removeFromBottom (20);
     solo.bouton.setBounds (bas.removeFromRight (26));
     bas.removeFromRight (3);
@@ -108,7 +117,8 @@ void TuileLayer::mouseEnter (const juce::MouseEvent&) { survoler (true); }
 void TuileLayer::mouseExit (const juce::MouseEvent&) { survoler (isMouseOver (true)); }
 void TuileLayer::mouseMove (const juce::MouseEvent& e)
 {
-    setMouseCursor (pastille.contains (e.getPosition()) || (k < nbSamples && zoneNom.contains (e.getPosition()))
+    const bool onde = zoneOnde.contains (e.getPosition()) && (k == idxSynth || ctx.m.etat().l[k].ech != nullptr);
+    setMouseCursor (onde || pastille.contains (e.getPosition()) || (k < nbSamples && zoneNom.contains (e.getPosition()))
                         ? juce::MouseCursor::PointingHandCursor
                         : juce::MouseCursor::NormalCursor);
 }
@@ -225,15 +235,21 @@ void TuileLayer::paint (juce::Graphics& g)
     g.setFont (body (12.0f));
     g.drawText (nom, nomZ, juce::Justification::centredLeft, true);
 
-    // mini forme d'onde : son trait dans l'apercu
+    // mini forme d'onde : son trait dans l'apercu ; allumee pendant l'ecoute du layer seul
     r.removeFromBottom (22);
+    const bool ecoute = juce::Time::getMillisecondCounterHiRes() < finEcoute;
     if (auto a = ctx.m.apercu(); a != nullptr && ! a->traces[k].empty() && r.getHeight() > 6)
     {
         VueTemps v;
         v.t0 = 0.0f;
         v.t1 = 400.0f;
-        g.setColour (couleurLayer (k).withAlpha (sel ? 0.9f : 0.55f));
+        g.setColour (ecoute ? couleurLayer (k).brighter (0.4f) : couleurLayer (k).withAlpha (sel ? 0.9f : 0.55f));
         g.fillPath (formeOnde (a->traces[k], a->sr, v, r.toFloat(), 1.5f));
+    }
+    if (ecoute)
+    {
+        g.setColour (colours::accent);
+        g.drawRoundedRectangle (r.toFloat().expanded (2.0f, 1.0f), 3.0f, 1.0f);
     }
 }
 
@@ -244,11 +260,152 @@ void TuileLayer::paintOverChildren (juce::Graphics& g)
         g.setColour (colours::accent);
         g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), metrics::corner, 2.0f);
     }
+    if (survolDepot && glisseLayer)
+    {
+        // ce que le lacher va faire, et le "+" orange pres du curseur tant que Ctrl est tenu
+        const auto z = zoneOnde.toFloat();
+        g.setColour (colours::panel.withAlpha (0.85f));
+        g.fillRoundedRectangle (z, 3.0f);
+        g.setColour (colours::accent);
+        g.setFont (caps (10.0f));
+        g.drawText (ctrlVu ? fr ("+ DUPLIQUER ICI") : fr ("⇄ ÉCHANGER"), zoneOnde, juce::Justification::centred);
+        if (ctrlVu)
+        {
+            const auto c = posGlisse.toFloat() + juce::Point<float> (14.0f, 14.0f);
+            const auto rond = juce::Rectangle<float> (16.0f, 16.0f).withCentre (c);
+            g.setColour (colours::accent);
+            g.fillEllipse (rond);
+            g.setColour (colours::background);
+            g.fillRect (juce::Rectangle<float> (8.0f, 2.0f).withCentre (c));
+            g.fillRect (juce::Rectangle<float> (2.0f, 8.0f).withCentre (c));
+        }
+    }
+    // bulle de valeur du volume ou du pan
+    auto bulle = [&g, this] (const juce::Slider& sl, const juce::String& t, float x) {
+        g.setFont (body (11.0f));
+        const float w = (float) juce::GlyphArrangement::getStringWidthInt (body (11.0f), t) + 12.0f;
+        auto b = juce::Rectangle<float> (w, 17.0f).withCentre ({ x, (float) sl.getY() - 11.0f });
+        b = b.withX (juce::jlimit (2.0f, (float) getWidth() - w - 2.0f, b.getX()));
+        g.setColour (colours::background);
+        g.fillRoundedRectangle (b, 3.0f);
+        g.setColour (colours::accent);
+        g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+        g.setColour (colours::text);
+        g.drawText (t, b, juce::Justification::centred);
+    };
+    if (volume.isMouseOverOrDragging())
+    {
+        const double v = volume.getValue();
+        const auto t = v <= volume.getMinimum() + 1.0e-3 ? fr ("silence")
+                                                          : (v > 0.0 ? "+" : "") + juce::String (v, 1).replaceCharacter ('.', ',') + " dB";
+        const float x = (float) volume.getX() + (float) volume.getPositionOfValue (v);
+        bulle (volume, t, x);
+    }
+    else if (k < nbSamples && pan.isMouseOverOrDragging())
+    {
+        const int v = juce::roundToInt (pan.getValue());
+        const auto t = v == 0 ? fr ("centre") : (v < 0 ? "G " : "D ") + juce::String (std::abs (v)) + " %";
+        bulle (pan, t, (float) pan.getBounds().getCentreX());
+    }
+}
+
+void TuileLayer::ecouter()
+{
+    const double d = ctx.m.ecouterLayer (k);
+    if (d <= 0.0)
+        return;
+    finEcoute = juce::Time::getMillisecondCounterHiRes() + d * 1000.0;
+    startTimerHz (30);
+    repaint();
+}
+
+void TuileLayer::timerCallback()
+{
+    // fin de l'ecoute, et Ctrl presse ou lache pendant qu'une tuile glissee passe ici
+    const bool ctrl = juce::ModifierKeys::getCurrentModifiersRealtime().isCommandDown()
+                      || juce::ModifierKeys::getCurrentModifiersRealtime().isCtrlDown();
+    if (glisseLayer && ctrl != ctrlVu)
+    {
+        ctrlVu = ctrl;
+        repaint();
+    }
+    if (finEcoute > 0.0 && juce::Time::getMillisecondCounterHiRes() >= finEcoute)
+    {
+        finEcoute = 0.0;
+        repaint();
+    }
+    if (finEcoute == 0.0 && ! glisseLayer)
+        stopTimer();
+}
+
+void TuileLayer::itemDragEnter (const SourceDetails& d)
+{
+    glisseLayer = d.description.toString().startsWith ("layer:");
+    posGlisse = d.localPosition;
+    ctrlVu = juce::ModifierKeys::getCurrentModifiersRealtime().isCommandDown()
+             || juce::ModifierKeys::getCurrentModifiersRealtime().isCtrlDown();
+    if (glisseLayer)
+        startTimerHz (30);
+    setSurvol (true);
+}
+
+void TuileLayer::itemDragMove (const SourceDetails& d)
+{
+    if (glisseLayer && d.localPosition != posGlisse)
+    {
+        posGlisse = d.localPosition;
+        repaint();
+    }
+}
+
+void TuileLayer::itemDragExit (const SourceDetails&)
+{
+    glisseLayer = false;
+    setSurvol (false);
+}
+
+void TuileLayer::menuClicDroit()
+{
+    juce::PopupMenu menu;
+    if (k < nbSamples)
+    {
+        const bool vide = ctx.m.etat().l[k].ech == nullptr, verrouille = ctx.m.etat().verrouLayer[k];
+        juce::String t = fr ("Vider ") + nomLayer (k);
+        if (vide)
+            t << fr ("  (déjà vide)");
+        else if (verrouille)
+            t << fr ("  (verrouillé : ouvrez le cadenas)");
+        menu.addItem (1, t, ! vide && ! verrouille);
+    }
+    menu.addItem (2, fr ("Réglages par défaut (le son reste)"), k >= nbSamples || ! ctx.m.etat().verrouLayer[k]);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                        [sur = juce::Component::SafePointer<TuileLayer> (this)] (int r) {
+                            // fenetre fermee pendant que le menu etait ouvert : la tuile n'existe plus
+                            if (sur == nullptr || r <= 0)
+                                return;
+                            auto& t = *sur;
+                            t.ctx.choisir (t.k);
+                            if (r == 1)
+                            {
+                                // comme Suppr, et ses reglages repartent de zero : un seul Annuler
+                                t.ctx.m.reglagesParDefaut (t.k, true);
+                            }
+                            else if (r == 2)
+                                t.ctx.m.reglagesParDefaut (t.k);
+                            if (t.geste)
+                                t.geste();
+                        });
 }
 
 void TuileLayer::mouseDown (const juce::MouseEvent& ev)
 {
     glisse = false;
+    if (ev.mods.isPopupMenu())
+    {
+        ctx.choisir (k);
+        menuClicDroit();
+        return;
+    }
     if (pastille.contains (ev.getPosition()))
     {
         // On / Off du layer
@@ -272,6 +429,9 @@ void TuileLayer::mouseUp (const juce::MouseEvent& ev)
     if (k < nbSamples && ! glisse && zoneNom.contains (ev.getPosition()) && zoneNom.contains (ev.getMouseDownPosition())
         && ! ev.mods.isPopupMenu() && ev.getDistanceFromDragStart() < 8)
         menuSons();
+    else if (! glisse && ! ev.mods.isPopupMenu() && ev.getDistanceFromDragStart() < 8 && zoneOnde.contains (ev.getPosition())
+             && zoneOnde.contains (ev.getMouseDownPosition()))
+        ecouter();
 }
 
 void TuileLayer::mouseDrag (const juce::MouseEvent& e)
@@ -308,6 +468,7 @@ bool TuileLayer::isInterestedInDragSource (const SourceDetails& d)
 
 void TuileLayer::itemDropped (const SourceDetails& d)
 {
+    glisseLayer = false;
     setSurvol (false);
     const auto s = d.description.toString();
     if (s.startsWith ("layer:"))

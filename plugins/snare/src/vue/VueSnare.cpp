@@ -7,7 +7,7 @@ using namespace droz::ui;
 namespace
 {
 double maintenant() { return juce::Time::getMillisecondCounterHiRes(); }
-const char* nomsOnglets[] { "Son", "Volume", "Pitch", "Filtre", "FX" };
+const char* nomsOnglets[] { "Son", "Volume", "Pitch", "Filtre", "FX", "Master env" };
 const char* nomsPages[] { "Layer", "Jeu", "Bibliothèque" };
 } // namespace
 
@@ -100,8 +100,10 @@ VueSnare::VueSnare (ModeleSnare& modele)
     const char* aidesOnglets[] { "Forme d'onde du coup et de chaque layer, zones et fondus.", "Enveloppe de volume du layer choisi.",
                                  "Enveloppe de pitch du layer choisi (SYNTH : en Hz et en notes).",
                                  "Enveloppe du filtre du layer choisi (elle s'ajoute au potard Filtre).",
-                                 "Chaîne d'effets sur le coup entier (reprise de Patafill) : un écran par module, à attraper." };
-    for (int i = 0; i < 5; ++i)
+                                 "Chaîne d'effets sur le coup entier (reprise de Patafill) : un écran par module, à attraper.",
+                                 "Master env : le volume du coup entier, tous layers ensemble, avant les FX. Dessinez une longueur "
+                                 "précise : le Hasard ne la touche jamais, le coup reste tight." };
+    for (int i = 0; i < 6; ++i)
     {
         onglets[i].setButtonText (fr (nomsOnglets[i]));
         onglets[i].setRadioGroupId (11);
@@ -172,6 +174,8 @@ VueSnare::VueSnare (ModeleSnare& modele)
         visuel.crayon = crayon.getToggleState();
         visuel.repaint();
     };
+    menvOn.relier (m.apvts, "menv_on");
+    addChildComponent (menvOn.bouton);
     lier.setClickingTogglesState (true);
     lier.setTooltip (fr ("Lier : la Longueur étire les trois enveloppes du layer ensemble."));
     lier.onClick = [this] { visuel.lier = lier.getToggleState(); };
@@ -279,8 +283,9 @@ void VueSnare::choisirLayer (int k)
 
 void VueSnare::montrerOnglet (int o)
 {
-    o = std::clamp (o, 0, 4);
+    o = std::clamp (o, 0, 5);
     onglets[o].setToggleState (true, juce::dontSendNotification);
+    const bool master = o == 5;
     modeFx = o == 4;
     // FX : la chaine prend toute la place entre les onglets et les tuiles
     pageFx.setVisible (modeFx);
@@ -290,7 +295,7 @@ void VueSnare::montrerOnglet (int o)
     if (modeFx)
         details.setVisible (false);
     else
-        visuel.setOnglet (o);
+        visuel.setOnglet (master ? (int) VisuelSnare::master : o);
     montrerPage (page);
 }
 
@@ -315,7 +320,8 @@ void VueSnare::majOutils()
     crayon.setVisible (env);
     copier.setVisible (env);
     coller.setVisible (env);
-    lier.setVisible (env);
+    lier.setVisible (env && o != VisuelSnare::master); // une seule courbe : rien a lier
+    menvOn.bouton.setVisible (! modeFx && o == VisuelSnare::master);
     longueur.setVisible (env);
     aimant.setVisible (! modeFx && o == VisuelSnare::pitch);
     logB.setVisible (synthPitch);
@@ -698,7 +704,7 @@ void VueSnare::resized()
         auto b = r.removeFromTop (metrics::row);
         for (auto& o : onglets)
         {
-            o.setBounds (b.removeFromLeft (66));
+            o.setBounds (b.removeFromLeft (&o == &onglets[5] ? 88 : 66));
             b.removeFromLeft (4);
         }
         b.removeFromLeft (8);
@@ -713,24 +719,24 @@ void VueSnare::resized()
             b.removeFromRight (8);
         }
         // outils a droite ; s'il manque de la place, Log puis Lier puis Aimant se cachent
-        juce::Component* outils[] { &formes, &copier, &coller, &longueur, &lier, &aimant, &logB, &phaseIci, &suit, &crayon };
-        const int largeurs[] { 70, 60, 60, 150, 48, 64, 44, 72, 88, 68 };
-        bool montre[10];
+        juce::Component* outils[] { &menvOn.bouton, &formes, &copier, &coller, &longueur, &lier, &aimant, &logB, &phaseIci, &suit, &crayon };
+        const int largeurs[] { 44, 70, 60, 60, 150, 48, 64, 44, 72, 88, 68 };
+        bool montre[11];
         int total = 0;
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 11; ++i)
         {
             montre[i] = outils[i]->isVisible();
             if (montre[i])
                 total += largeurs[i] + 4;
         }
-        for (int cache : { 6, 4, 5, 2, 1, 0, 3 })
+        for (int cache : { 7, 5, 6, 3, 2, 1, 4 })
             if (total > b.getWidth() && montre[cache])
             {
                 montre[cache] = false;
                 total -= largeurs[cache] + 4;
             }
         b = b.removeFromRight (std::min (total, b.getWidth()));
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 11; ++i)
         {
             if (! montre[i])
             {

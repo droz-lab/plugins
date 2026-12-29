@@ -399,6 +399,33 @@ void ModeleSnare::viderLayer (int k)
     dire (nomLayer (k) + fr (" vidé"));
 }
 
+void ModeleSnare::reglagesParDefaut (int k, bool viderAussi)
+{
+    if (k < 0 || k >= nbLayers)
+        return;
+    viderAussi = viderAussi && k < nbSamples && e.l[k].ech != nullptr;
+    toucher();
+    for (auto* p : apvts.processor.getParameters())
+        if (auto* w = dynamic_cast<juce::RangedAudioParameter*> (p))
+            if (w->paramID.startsWith (prefixe (k)) && w->paramID != prefixe (k) + "role")
+                w->setValueNotifyingHost (w->getDefaultValue());
+    modifier ([k, viderAussi] (EtatUi& x) {
+        auto& u = x.l[k];
+        if (viderAussi)
+        {
+            u.ech = nullptr;
+            u.source = {};
+        }
+        u.defil = 0;
+        u.duree = 0.0f;
+        u.alignMs = 0.0f;
+        u.alignInverse = false;
+        u.verrou = -1;
+        enveloppesParDefaut (u.env, k == idxSynth);
+    }, true);
+    dire (nomLayer (k) + (viderAussi ? fr (" vidé, réglages par défaut") : fr (" : réglages par défaut")));
+}
+
 void ModeleSnare::setOrdreFx (fx::Ordre o)
 {
     if (! fx::ordreValide (o))
@@ -671,13 +698,14 @@ EchPtr ModeleSnare::rendreLayerSeul (int k) const
     return e;
 }
 
-bool ModeleSnare::ecouterLayer (int k)
+double ModeleSnare::ecouterLayer (int k)
 {
     auto e = rendreLayerSeul (k);
     if (e == nullptr)
-        return false;
+        return 0.0;
+    const double d = e->taille() / e->sr;
     h.auditionnerSansFx (std::move (e));
-    return true;
+    return d;
 }
 
 juce::String ModeleSnare::nomExport() const
