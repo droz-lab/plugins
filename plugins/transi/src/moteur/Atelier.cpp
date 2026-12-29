@@ -70,21 +70,32 @@ static std::vector<float> cretesDe (const juce::AudioBuffer<float>& b, int longu
     return c;
 }
 
-/** Temps de calcul par morceau, pendant la fenetre. */
+/** Temps de calcul par morceau, pendant la fenetre. Le fil de fond est souvent interrompu : un morceau compte au plus trois fois
+    le temps median. */
 struct Chrono
 {
     void partir() noexcept { t0 = juce::Time::getHighResolutionTicks(); }
-    void arreter (bool compte) noexcept
+    void arreter (bool compte)
     {
         if (compte)
         {
-            total += juce::Time::getHighResolutionTicks() - t0;
-            ++nb;
+            temps.push_back (juce::Time::getHighResolutionTicks() - t0);
         }
     }
-    double part (int morceau, double sr) const noexcept { return nb > 0 ? juce::Time::highResolutionTicksToSeconds (total) * sr / ((double) nb * morceau) : 0.0; }
-    juce::int64 t0 = 0, total = 0;
-    int nb = 0;
+    double part (int morceau, double sr)
+    {
+        if (temps.empty())
+            return 0.0;
+        const auto milieu = temps.begin() + (std::ptrdiff_t) (temps.size() / 2);
+        std::nth_element (temps.begin(), milieu, temps.end());
+        const auto plafond = *milieu * 3;
+        juce::int64 total = 0;
+        for (auto t : temps)
+            total += juce::jmin (t, plafond);
+        return juce::Time::highResolutionTicksToSeconds (total) * sr / ((double) temps.size() * morceau);
+    }
+    juce::int64 t0 = 0;
+    std::vector<juce::int64> temps;
 };
 
 /** Ce qui change le son d'une lane, en texte. */

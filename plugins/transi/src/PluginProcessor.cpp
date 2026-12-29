@@ -220,6 +220,7 @@ void PluginProcessor::aller (int d)
     courant.chaque ([&avant] (Lane& l) { if (const auto* a = avant.lane (l.uid)) l.hauteur = a->hauteur; });
     for (size_t i = 0; i < juce::jmin (avant.maitresses.size(), courant.maitresses.size()); ++i)
         courant.maitresses[i].hauteur = avant.maitresses[i].hauteur;
+    histoire[(size_t) place] = courant; // sinon le prochain clic croirait a un changement et effacerait Retablir
     ++versionModele;
     ++nbRemplacements;
     publier();

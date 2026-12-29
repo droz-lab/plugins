@@ -60,6 +60,9 @@ Audit du meme jour, rapport rendu a yoy, puis corrige avec son accord :
 - Des points partout, plus de virgule au survol.
 - Poids du patch et CPU affiches en bas a droite (`Jauge`). Deux nombres, car Jouer lit un rendu deja calcule : son CPU ne dit
   rien du patch. Le poids vient du rendu de fond (`Rendu::charge`), chaque lane gardant le sien.
+Seconde relecture (29/12/2026), rien de bloquant, corrige : molette ignoree pendant un geste, Retablir garde apres un changement
+de hauteur, hauteur remise a l'ecran quand l'etat est remplace. PATCH est une estimation plutot haute (fil de fond, basse
+priorite) : a comparer a CPU sur un vrai Mac pendant une note.
 En attente de yoy : annuler remet les replis du master et des courbes maitresses comme ils etaient, pas ceux des lanes.
 Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 %).
 

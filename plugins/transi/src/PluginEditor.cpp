@@ -91,7 +91,7 @@ void Regle::mouseDoubleClick (const juce::MouseEvent&)
 // ---------------------------------------------------------------- charge
 Jauge::Jauge()
 {
-    setTooltip (fr ("Patch : la part d'un cœur du processeur que demande cette transition jouée par une note MIDI ; à partir de 70 %, elle risque de craquer. "
+    setTooltip (fr ("Patch : la part d'un cœur du processeur que demande cette transition jouée par une note MIDI ; à partir de 70 %, elle risque de craquer. C'est une estimation, plutôt haute. "
                     "CPU : ce que le plugin prend en ce moment. Le bouton Jouer lit un son déjà calculé, il ne coûte presque rien."));
 }
 void Jauge::montrer (int nouveauPatch, int nouveauCpu)
@@ -409,9 +409,9 @@ void PluginEditor::handleAsyncUpdate()
     {
         sLanes = s;
         liste.construire();
-        liste.ranger (juce::jmax (100, pile.getWidth() - 10));
         liste.bougerTete (tete);
     }
+    liste.ranger (juce::jmax (100, pile.getWidth() - 10)); // les hauteurs ont pu changer sans que rien d'autre ne bouge
     if (const auto s = signatureDetail(); s != sDetail)
     {
         sDetail = s;

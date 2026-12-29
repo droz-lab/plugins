@@ -375,6 +375,8 @@ void Rangee::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDe
 {
     if (! e.mods.isAltDown() || ! ouverte())
         return Component::mouseWheelMove (e, d); // la pile defile
+    if (d.isInertial || e.mods.isAnyMouseButtonDown())
+        return; // l'elan d'un defilement, ou un geste en cours : on n'y touche pas
     const float sens = d.isReversed ? -1.0f : 1.0f;
     cran += sens * (std::abs (d.deltaY) > std::abs (d.deltaX) ? d.deltaY : d.deltaX) * 160.0f;
     const int pas = (int) cran;

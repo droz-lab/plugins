@@ -958,6 +958,31 @@ void clics()
         Etat lu;
         depuisArbre (versArbre (p->etat()), lu);
         verifie (lu.lanes[0].hauteur == hauteurNormale + 40, "hauteur gardee dans le projet");
+        // l'etat est remplace, memes lanes, autre hauteur : l'ecran suit
+        p->changer ([] (Etat& z) { z.lanes[0].hauteur = hauteurNormale; });
+        e.actualiser();
+        verifie (e.lanes().rangee (uid)->getHeight() == h0, "hauteur changee ailleurs : l'ecran suit");
+        // molette pendant un geste : ni hauteur, ni historique
+        p->changer ([] (Etat& z) { z.lanes[0].v[pan] = .4f; });
+        p->modifier ([] (Etat& z) { z.lanes[0].v[pan] = .7f; });
+        auto& d2 = e.lanes().rangee (uid)->dessin;
+        const auto a = e.getLocalPoint (&d2, juce::Point<float> (300, 60));
+        s.evt (a, juce::ModifierKeys::altModifier);
+        s.evt (a, juce::ModifierKeys::altModifier | juce::ModifierKeys::leftButtonModifier);
+        e.getPeer()->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, a, s.temps, m);
+        const bool fixe = p->etat().lanes[0].hauteur == hauteurNormale;
+        p->valider();
+        p->annuler();
+        verifie (fixe && juce::exactlyEqual (p->etat().lanes[0].v[pan], .4f), "molette pendant un geste : ignoree, annuler recule d'un seul pas");
+        s.evt (a, 0);
+        // changer une hauteur puis annuler : un clic sans effet garde Retablir
+        p->changer ([] (Etat& z) { z.lanes[0].v[pan] = .8f; });
+        p->montrer ([] (Etat& z) { z.lanes[0].hauteur = 300; });
+        p->annuler();
+        p->valider();
+        verifie (p->peutRetablir() && p->etat().lanes[0].hauteur == 300, "hauteur, annuler, clic : Retablir reste possible");
+        p->changer ([] (Etat& z) { z = preset (0); });
+        e.actualiser();
     }
     { // Alt : le point ne colle pas a la grille
         p->vue.grille = 1;
