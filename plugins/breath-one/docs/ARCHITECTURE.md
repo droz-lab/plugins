@@ -84,7 +84,7 @@ Breath/
   - *Ajout* : l'instance s'inscrit dans le Hub et apparaît en bas de la hiérarchie.
   - *Suppression* : elle se désinscrit ; ses relations sont gardées en mémoire (pour l'undo).
   - *Duplication* : la copie arrive avec le même UUID qu'une instance déjà vivante → elle en reçoit
-    un nouveau automatiquement et se place juste sous l'original, relations désactivées par défaut.
+    un nouveau automatiquement et se place juste sous l'original, avec les mêmes affectations et des réglages indépendants.
   - *Fermeture/réouverture du projet* : **chaque** instance sauvegarde la matrice complète (+ snapshots)
     dans son état avec un numéro de version. À la réouverture, la version la plus récente gagne et
     les relations sont reliées par UUID.
@@ -138,8 +138,7 @@ les pistes.**
 - **Transitions lissées** : chaque relation possède un « poids » de 0 à 1. Quand la hiérarchie
   change, le poids glisse en ~150 ms (lissage par échantillon, aligné sur la timeline) : la
   réduction apparaît/disparaît en fondu, sans saut.
-- **Relations** : une case on/off par couple « supérieure → inférieure ». Par défaut à la création
-  : activée (modifiable).
+- **Relations** : une case on/off par couple. Rien n'est activé à la création, sauf le Self.
 - **Synchronisation** : la matrice vit dans le Hub, donc toute modification faite depuis n'importe
   quelle instance est vue immédiatement par toutes.
 - **Undo/Redo** : un historique unique, partagé par toutes les instances (dans le Hub).

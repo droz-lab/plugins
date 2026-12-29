@@ -1,8 +1,7 @@
 # Breath One
 
 Plugin VST3 de **priorisation fréquentielle multi-instance**, par yoy. On place Breath One sur plusieurs pistes, on
-définit une hiérarchie (ex. 1. Kick, 2. Basse, 3. Voix…) : chaque piste « creuse » celles du dessous, uniquement là où
-elles se gênent.
+choisit qui creuse qui (ex. le kick creuse la basse) : chaque piste ne « creuse » les autres que là où elles se gênent.
 
 - Fiche : [FICHE.md](FICHE.md) · mémoire du plugin : [NOTES.md](NOTES.md)
 - Architecture technique : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · idées : [docs/BACKLOG.md](docs/BACKLOG.md)
@@ -18,7 +17,9 @@ installé à côté pour les anciens projets, mais les deux ne se voient pas : u
 
 ### Mise en place
 1. Mettez Breath sur chaque piste concernée (jusqu'à 16). Les instances se trouvent toutes seules.
-2. Chaque nouvelle instance se place en bas de la hiérarchie. Son nom et sa couleur viennent de la piste
+2. Chaque nouvelle instance arrive en **Self** seul, sans aucune relation avec les autres : c'est vous qui les ajoutez.
+   Une piste **dupliquée** garde les affectations de l'originale, avec ses propres réglages. La nouvelle instance se
+   place en bas de la hiérarchie. Son nom et sa couleur viennent de la piste
    du DAW quand celui-ci les fournit (double-clic sur le nom en haut à gauche pour renommer).
 
 ### Vue Instance (tout se règle ici)
@@ -35,8 +36,9 @@ installé à côté pour les anciens projets, mais les deux ne se voient pas : u
     **Ctrl + glisser** sur un point = largeur.
 - **Panneau de droite** : interrupteur de **bypass** de la relation (elle reste en place), Quantité, Attaque (jusqu'à
   300 ms), Release, Résolution, **tilt bas | haut** pour Détail, Attaque et Release (glisser ↕), **64 | 128 bandes**,
-  **Soft / Hard** (Hard : réduction franche jusqu'à 70 dB), **Masking** (ne creuser que là où les deux
-  pistes ont de l'énergie), **Seuil auto**, **Suivre la hiérarchie**.
+  **Soft / Hard** (Hard : réduction franche jusqu'à 70 dB), **Work on masking** (ne creuser que là où
+  les deux pistes ont de l'énergie), **View masking** (montre en rouge les fréquences où les pistes se gênent, sans
+  changer le son), **Seuil auto**, **Softmax** (la réduction s'adoucit en approchant du max, sans jamais le dépasser).
 - **Self** : avec un seuil fixe = compresseur multibande sans latence ; avec **Seuil auto** = suppresseur de
   résonances (seuls les pics au-dessus du spectre lissé de la piste sont creusés).
 - **En bas** : Dry/Wet, **Make-up** (+ Auto), Lookahead (+ interrupteur **Auto** = calé sur le délai de synchro),
@@ -54,8 +56,8 @@ ses relations comme dans la vue Instance ; ‹ › pour passer à la piste préc
   - au-dessus de la diagonale : relations **libres** (point blanc), actives quel que soit l'ordre
     (ex. la piste 5 creuse un peu la piste 2) ;
   - clic = sélectionner, double-clic = activer / désactiver ; la couleur montre ce qui est retiré en direct.
-- **Suivre la hiérarchie** (réglage de chaque relation) : activé = la relation suit l'ordre (et l'automation
-  de Priorité la fait basculer) ; désactivé = relation libre, toujours active.
+- Une relation ajoutée sous la diagonale suit l'ordre : si vous inversez les deux pistes, elle se met en veille
+  (l'automation de Priorité la fait basculer aussi). Une relation ajoutée au-dessus reste toujours active.
 
 ### Automation
 Chaque piste expose des emplacements « Self » + 8 sources, nommés d'après la piste qui creuse

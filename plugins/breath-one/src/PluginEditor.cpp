@@ -92,6 +92,11 @@ void BreathAudioProcessorEditor::onFrame()
     if (matrixView.isVisible() && (frame % 2) == 0) matrixView.tick();
     if (ensembleView.isVisible() && (frame % 2) == 0) ensembleView.tick();
     if ((frame % 2) == 0) topBar.tick();
+    if (const auto tint = breath::BreathHub::familyColour (processor.getFamily()); tint != titleBar.accentTint)
+    {
+        titleBar.accentTint = tint;
+        titleBar.repaint();
+    }
     if ((frame % 30) == 0)
     {
         instanceView.repaint();
