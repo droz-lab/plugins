@@ -4,6 +4,8 @@
 
 #include "Types.h"
 
+#include <vector>
+
 #include <droz/dsp.h>
 #include <droz/filtres.h>
 
@@ -103,6 +105,8 @@ private:
         bool keytrack[nbLayers] {}, envPitch[nbLayers] {}, inverse[nbLayers] {}, joue[nbLayers] {};
         bool parts = false;
         Params zones;             // frontieres et fondus figes
+        bool masterEnv = true;    // Master env allumee au declenchement
+        int curseurMaster = 0;
         double phase0 = 0.0;      // SYNTH
         EtatLayer e[nbLayers];
     };
@@ -120,8 +124,16 @@ private:
 
     struct Lisses
     {
-        droz::Smoother vol, panL, panR, pitch, filtre, sat;
+        droz::Smoother vol, panL, panR, pitch, filtre, sat, haas, largeur;
     } lisse[nbLayers];
+
+    // Sortie de chaque layer, toutes voix confondues, pour l'echantillon en cours : Width, Haas et pan s'y appliquent.
+    float accL[nbLayers] {}, accR[nbLayers] {};
+    // Haas : une ligne de retard par layer et par canal (taille fixee dans prepare), ecriture commune.
+    std::vector<float> retard[nbLayers][2];
+    int tailleRetard = 1, ecriture = 0;
+    int queueRetard = 0;                // echantillons a rendre encore apres la derniere voix (fin des retards)
+    void sortirLayers (float& L, float& R) noexcept;
     float coupeFondu = 0.003f;          // s, coupe d'un coup par le suivant
 };
 } // namespace snare

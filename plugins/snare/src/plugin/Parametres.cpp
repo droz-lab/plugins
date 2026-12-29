@@ -36,8 +36,8 @@ Range centree (float lo, float hi, float centre, float pas = 0.01f)
 
 bool vrai (const std::atomic<float>* p) { return p != nullptr && p->load (std::memory_order_relaxed) > 0.5f; }
 float val (const std::atomic<float>* p, float d = 0.0f) { return p != nullptr ? p->load (std::memory_order_relaxed) : d; }
-enum F : int { entree, tsOn, tsAttaque, tsMaintien, eqOn, eqCoupeBas, eqB1Freq, eqB1Gain, eqB2Freq, eqB2Gain, eqCoupeHaut, eqB1Q, eqB2Q, eqPenteBas, eqPenteHaut, compOn, compSeuil, compRatio, compAttaque, compRelache, compGain, compGenou, ottOn, ottMix, ottProfondeur, ottTemps, ottEntree, ottSortie, satOn, satDrive, satMix, revOn, revDuree, revTaille, revMix, revPredelai, revLargeur, revAmorti, haasOn, haasRetard, clipOn, clipEntree, clipSeuil, clipGenou, tiltOn, tiltPente, limOn, limPlafond, limSeuil, sortie, nbFxF };
-const char* const idsFx[] { ids::entree, ids::tsOn, ids::tsAttaque, ids::tsMaintien, ids::eqOn, ids::eqCoupeBas, ids::eqB1Freq, ids::eqB1Gain, ids::eqB2Freq, ids::eqB2Gain, ids::eqCoupeHaut, ids::eqB1Q, ids::eqB2Q, ids::eqPenteBas, ids::eqPenteHaut, ids::compOn, ids::compSeuil, ids::compRatio, ids::compAttaque, ids::compRelache, ids::compGain, ids::compGenou, ids::ottOn, ids::ottMix, ids::ottProfondeur, ids::ottTemps, ids::ottEntree, ids::ottSortie, ids::satOn, ids::satDrive, ids::satMix, ids::revOn, ids::revDuree, ids::revTaille, ids::revMix, ids::revPredelai, ids::revLargeur, ids::revAmorti, ids::haasOn, ids::haasRetard, ids::clipOn, ids::clipEntree, ids::clipSeuil, ids::clipGenou, ids::tiltOn, ids::tiltPente, ids::limOn, ids::limPlafond, ids::limSeuil, ids::sortie };
+enum F : int { entree, tsOn, tsAttaque, tsMaintien, eqOn, eqCoupeBas, eqB1Freq, eqB1Gain, eqB2Freq, eqB2Gain, eqCoupeHaut, eqB1Q, eqB2Q, eqPenteBas, eqPenteHaut, compOn, compSeuil, compRatio, compAttaque, compRelache, compGain, compGenou, ottOn, ottMix, ottProfondeur, ottTemps, ottEntree, ottSortie, satOn, satDrive, satMix, revOn, revDuree, revTaille, revMix, revPredelai, revLargeur, revAmorti, haasOn, haasRetard, clipOn, clipEntree, clipSeuil, clipGenou, tiltOn, tiltPente, limOn, limPlafond, limSeuil, sortie, revEqOn, revEqCoupeBas, revEqB1Freq, revEqB1Gain, revEqB1Q, revEqB2Freq, revEqB2Gain, revEqB2Q, revEqCoupeHaut, revEqPenteBas, revEqPenteHaut, nbFxF };
+const char* const idsFx[] { ids::entree, ids::tsOn, ids::tsAttaque, ids::tsMaintien, ids::eqOn, ids::eqCoupeBas, ids::eqB1Freq, ids::eqB1Gain, ids::eqB2Freq, ids::eqB2Gain, ids::eqCoupeHaut, ids::eqB1Q, ids::eqB2Q, ids::eqPenteBas, ids::eqPenteHaut, ids::compOn, ids::compSeuil, ids::compRatio, ids::compAttaque, ids::compRelache, ids::compGain, ids::compGenou, ids::ottOn, ids::ottMix, ids::ottProfondeur, ids::ottTemps, ids::ottEntree, ids::ottSortie, ids::satOn, ids::satDrive, ids::satMix, ids::revOn, ids::revDuree, ids::revTaille, ids::revMix, ids::revPredelai, ids::revLargeur, ids::revAmorti, ids::haasOn, ids::haasRetard, ids::clipOn, ids::clipEntree, ids::clipSeuil, ids::clipGenou, ids::tiltOn, ids::tiltPente, ids::limOn, ids::limPlafond, ids::limSeuil, ids::sortie, ids::revEqOn, ids::revEqCoupeBas, ids::revEqB1Freq, ids::revEqB1Gain, ids::revEqB1Q, ids::revEqB2Freq, ids::revEqB2Gain, ids::revEqB2Q, ids::revEqCoupeHaut, ids::revEqPenteBas, ids::revEqPenteHaut };
 static_assert (nbFxF == ParamsHote::nbFx);
 } // namespace
 
@@ -68,6 +68,10 @@ Layout creerLayout()
         ajouterFloat (l, p + "filtre", n + "Filtre", Range (-100.0f, 100.0f, 0.1f), 0.0f);
         ajouterFloat (l, p + "reso", n + fr ("Résonance"), Range (0.0f, 100.0f, 0.1f), 0.0f, "%");
         ajouterFloat (l, p + "sat", n + "Saturation", Range (0.0f, 100.0f, 0.1f), 0.0f, "%");
+        // 0.2.0
+        ajouterFloat (l, p + "haas", n + "Haas", Range (-haasMaxMs, haasMaxMs, 0.01f), 0.0f, "ms");
+        if (k != idxSynth) // SYNTH est mono : pas de stereo a doser
+            ajouterFloat (l, p + "width", n + "Width", Range (0.0f, 200.0f, 0.1f), 100.0f, "%");
         ajouterFloat (l, p + "fin", n + fr ("Fondu d'entrée"), centree (0.0f, 200.0f, 20.0f), 0.0f, "ms");
         ajouterFloat (l, p + "fout", n + "Fondu de sortie", centree (0.0f, 1000.0f, 80.0f), 5.0f, "ms");
         ajouterFloat (l, p + "decal", n + fr ("Décalage"), centree (0.0f, 500.0f, 40.0f), 0.0f, "ms");
@@ -106,6 +110,8 @@ Layout creerLayout()
     ajouterFloat (l, "jeu_dose", "Dose expressive", Range (0.0f, 100.0f, 0.1f), 50.0f, "%");
     ajouterFloat (l, "jeu_var", "Micro-variations", Range (0.0f, 100.0f, 0.1f), 100.0f, "%");
     ajouterInter (l, "jeu_queues", "Queues", false);
+    ajouterFloat (l, ids::pitchMaster, "Pitch master", Range (-24.0f, 24.0f, 0.01f), 0.0f, "st");
+    ajouterInter (l, ids::masterEnvOn, "Master env", true);
 
     // Onglet FX : memes plages et memes valeurs de depart que Patafill (tout allume, tout neutre).
     auto pourcent = [&l] (const char* id, const char* nom, float defaut, float mini = 0.0f) {
@@ -168,6 +174,17 @@ Layout creerLayout()
     reel (ids::limPlafond, "FX Limiteur Plafond", -12.0f, 0.0f, -0.3f, "dB");
     reel (ids::limSeuil, "FX Limiteur Seuil", -24.0f, 0.0f, 0.0f, "dB");
     reel (ids::sortie, "FX Sortie", -24.0f, 12.0f, 0.0f, "dB");
+    inter (ids::revEqOn, "FX Reverb EQ On");
+    reel (ids::revEqCoupeBas, "FX Reverb EQ Coupe-bas", 20.0f, 20000.0f, 20.0f, "Hz", 632.0f);
+    reel (ids::revEqB1Freq, "FX Reverb EQ Bande 1 Fréquence", 20.0f, 20000.0f, 400.0f, "Hz", 632.0f);
+    reel (ids::revEqB1Gain, "FX Reverb EQ Bande 1 Gain", -15.0f, 15.0f, 0.0f, "dB");
+    reel (ids::revEqB1Q, "FX Reverb EQ Bande 1 Q", 0.3f, 6.0f, 0.8f, "", 1.3f);
+    reel (ids::revEqB2Freq, "FX Reverb EQ Bande 2 Fréquence", 20.0f, 20000.0f, 4000.0f, "Hz", 632.0f);
+    reel (ids::revEqB2Gain, "FX Reverb EQ Bande 2 Gain", -15.0f, 15.0f, 0.0f, "dB");
+    reel (ids::revEqB2Q, "FX Reverb EQ Bande 2 Q", 0.3f, 6.0f, 0.8f, "", 1.3f);
+    reel (ids::revEqCoupeHaut, "FX Reverb EQ Coupe-haut", 20.0f, 20000.0f, 20000.0f, "Hz", 632.0f);
+    ajouterChoix (l, ids::revEqPenteBas, fr ("FX Reverb EQ Pente coupe-bas"), { "12 dB/oct", "24 dB/oct" }, 0);
+    ajouterChoix (l, ids::revEqPenteHaut, fr ("FX Reverb EQ Pente coupe-haut"), { "12 dB/oct", "24 dB/oct" }, 0);
     return l;
 }
 
@@ -200,7 +217,11 @@ void ParamsHote::attacher (juce::AudioProcessorValueTreeState& s)
         x.vpitch = g (p + "vpitch");
         x.vfiltre = g (p + "vfiltre");
         x.vdep = g (p + "vdep");
+        x.haas = g (p + "haas");
+        x.width = k == idxSynth ? nullptr : g (p + "width");
     }
+    pitchMaster = g (ids::pitchMaster);
+    menvOn = g (ids::masterEnvOn);
     harm = g ("syn_harm");
     phase = g ("syn_phase");
     for (int h = 0; h < nbHarmoniques; ++h)
@@ -257,7 +278,11 @@ void ParamsHote::lire (Params& p) const noexcept
         o.varPitch = val (x.vpitch) * 0.01f;
         o.varFiltre = val (x.vfiltre) * 0.01f;
         o.varDepart = val (x.vdep) * 0.01f;
+        o.haasMs = val (x.haas);
+        o.largeur = val (x.width, 100.0f) * 0.01f;
     }
+    p.pitchMaster = val (pitchMaster);
+    p.masterEnvOn = menvOn == nullptr || vrai (menvOn);
     auto& s = p.l[idxSynth];
     s.harm = val (harm) * 0.01f;
     s.phase = val (phase);
@@ -337,5 +362,16 @@ void ParamsHote::lire (ReglagesMaster& r) const noexcept
     r.limPlafond = val (fx[F::limPlafond], defaut.limPlafond);
     r.limSeuil = val (fx[F::limSeuil], defaut.limSeuil);
     r.sortieDb = val (fx[F::sortie], defaut.sortieDb);
+    r.revEqOn = vrai (fx[F::revEqOn]);
+    r.revEqCoupeBas = val (fx[F::revEqCoupeBas], defaut.revEqCoupeBas);
+    r.revEqB1Freq = val (fx[F::revEqB1Freq], defaut.revEqB1Freq);
+    r.revEqB1Gain = val (fx[F::revEqB1Gain], defaut.revEqB1Gain);
+    r.revEqB1Q = val (fx[F::revEqB1Q], defaut.revEqB1Q);
+    r.revEqB2Freq = val (fx[F::revEqB2Freq], defaut.revEqB2Freq);
+    r.revEqB2Gain = val (fx[F::revEqB2Gain], defaut.revEqB2Gain);
+    r.revEqB2Q = val (fx[F::revEqB2Q], defaut.revEqB2Q);
+    r.revEqCoupeHaut = val (fx[F::revEqCoupeHaut], defaut.revEqCoupeHaut);
+    r.revEqPenteBas = vrai (fx[F::revEqPenteBas]);
+    r.revEqPenteHaut = vrai (fx[F::revEqPenteHaut]);
 }
 } // namespace snare

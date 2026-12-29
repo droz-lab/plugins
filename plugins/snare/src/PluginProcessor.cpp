@@ -125,6 +125,16 @@ void PluginProcessor::auditionner (snare::EchPtr e)
         auditionsGardees.pop_front();
 }
 
+void PluginProcessor::auditionnerSansFx (snare::EchPtr e)
+{
+    ecouteSeul.store (e.get());
+    ecouteSeulNeuve.store (true);
+    if (e != nullptr)
+        auditionsGardees.push_back (std::move (e));
+    while (auditionsGardees.size() > 6)
+        auditionsGardees.pop_front();
+}
+
 void PluginProcessor::rendre (float* L, float* R, int n) noexcept
 {
     // rendu par morceaux de la taille du tampon de travail, puis ajout dans la sortie
@@ -256,8 +266,37 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
 
+    // ecoute d'un layer seul : rendue a la frequence du projet, ajoutee apres les FX, bornee comme la sortie
+    if (ecouteSeulNeuve.exchange (false))
+        ecouteSeulPos = 0;
+    double posSeul = -1.0;
+    if (const auto* a = ecouteSeul.load())
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            if (ecouteSeulPos >= a->taille())
+            {
+                // seulement si l'interface n'a pas pose une nouvelle ecoute entre-temps
+                auto* attendu = a;
+                ecouteSeul.compare_exchange_strong (attendu, nullptr);
+                break;
+            }
+            const auto j = static_cast<size_t> (ecouteSeulPos++);
+            const float g = a->g[j], d = a->stereo() ? a->d[j] : g;
+            if (R != nullptr)
+            {
+                L[i] = std::clamp (L[i] + g, -1.0f, 1.0f);
+                R[i] = std::clamp (R[i] + d, -1.0f, 1.0f);
+            }
+            else
+                L[i] = std::clamp (L[i] + 0.5f * (g + d), -1.0f, 1.0f);
+        }
+        if (ecouteSeul.load() == a)
+            posSeul = static_cast<double> (ecouteSeulPos) / a->sr;
+    }
     genVue.store (moteur.generationMin());
-    posCoup.store (moteur.positionDernierCoup());
+    const double pc = moteur.positionDernierCoup();
+    posCoup.store (pc >= 0.0 ? pc : posSeul);
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
