@@ -13,6 +13,8 @@ void dessinerOnde (juce::Graphics& g, const std::vector<float>& cretes, juce::Re
 /** Place entendue en ce moment (0..1), -1 au repos : note de l'hote, sinon bouton Jouer. */
 double teteDe (const PluginProcessor& p) noexcept;
 double aimant (const Contexte& x, double u, bool sansGrille);
+/** Alt (comme dans Ableton) ou Maj : le geste ne colle pas a la grille. */
+inline bool sansGrille (const juce::ModifierKeys& k) noexcept { return k.isAltDown() || k.isShiftDown(); }
 juce::String ecartTexte (const Contexte& x, double u);
 
 class Courbes final : public juce::Component
@@ -48,7 +50,7 @@ private:
     static int segmentEn (const Courbe& q, float p);
     bool bloc (float& a, float& b) const; // bloc du sample, en part de fenetre
     void trait (juce::Graphics& g, int id, float epais, float alpha) const;
-    void ajouter (juce::Point<float> s, bool sansGrille);
+    void ajouter (juce::Point<float> s, bool libre);
     void finirCrayon (bool marches);
     void menu (juce::Point<float> s);
 

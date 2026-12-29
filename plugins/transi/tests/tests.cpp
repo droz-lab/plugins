@@ -843,6 +843,160 @@ void gestes()
     verifie (dansLaBarre, "interface : tous les boutons de la barre tiennent");
 }
 
+// ---------------------------------------------------------------- clics : la vraie souris, de la fenetre jusqu'au bouton
+struct Souris
+{
+    explicit Souris (juce::Component& c) : racine (c) {}
+    void evt (juce::Point<float> a, int touches)
+    {
+        temps += 40;
+        juce::ModifierKeys::currentModifiers = juce::ModifierKeys (touches); // ce que fait la fenetre du systeme
+        racine.getPeer()->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, a, juce::ModifierKeys (touches), 0, 0, temps);
+    }
+    /** Un clic complet au milieu de x. Faux si autre chose le recouvre ou s'il est hors de l'ecran. */
+    bool clic (juce::Component& x, int touches = 0, int bouton = juce::ModifierKeys::leftButtonModifier)
+    {
+        const auto a = racine.getLocalPoint (&x, x.getLocalBounds().toFloat().getCentre());
+        auto* sous = racine.getComponentAt (a.toInt());
+        if (sous == nullptr || ! (sous == &x || x.isParentOf (sous)))
+            return false;
+        evt (a, touches);
+        temps += 1000; // jamais un double-clic
+        evt (a, touches | bouton);
+        evt (a, touches);
+        return true;
+    }
+    void glisser (juce::Point<float> a, juce::Point<float> b, int touches = 0)
+    {
+        evt (a, touches);
+        temps += 1000;
+        evt (a, touches | juce::ModifierKeys::leftButtonModifier);
+        for (int i = 1; i <= 12; ++i)
+            evt (a + (b - a) * ((float) i / 12), touches | juce::ModifierKeys::leftButtonModifier);
+        evt (b, touches);
+    }
+    juce::Component& racine;
+    juce::int64 temps = 1000000;
+};
+template <typename T> void trouver (juce::Component& c, std::vector<T*>& o)
+{
+    for (auto* x : c.getChildren())
+        if (x->isVisible())
+        {
+            if (auto* t = dynamic_cast<T*> (x))
+                o.push_back (t);
+            trouver (*x, o);
+        }
+}
+
+void clics()
+{
+    auto p = std::make_unique<PluginProcessor>();
+    p->setPlayConfigDetails (0, 2, 48000, 480);
+    p->prepareToPlay (48000, 480);
+    p->editorWidth = 2400;
+    p->editorHeight = 1500;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+    auto& e = static_cast<PluginEditor&> (*ed);
+    e.addToDesktop (0);
+    e.setTopLeftPosition (0, 0);
+    e.setVisible (true);
+    Souris s (e);
+    p->changer ([] (Etat& z) { z = preset (0); });
+    // chaque petit bouton : un clic change l'etat, un second le remet
+    int essayes = 0, muets = 0;
+    juce::StringArray rates_;
+    for (const int rang : { 1, uidMaster })
+        for (const int onglet : { 0, 1, 2 })
+        {
+            if (rang == uidMaster && onglet != 1)
+                continue;
+            p->vue.rang = rang;
+            p->vue.onglet = onglet;
+            p->vue.module = -1;
+            e.actualiser();
+            for (size_t i = 0;; ++i)
+            {
+                std::vector<vue::Discret*> b;
+                trouver (e, b);
+                if (i >= b.size())
+                    break;
+                if (b[i]->getName() == "Actions" || b[i]->getName() == "Automation")
+                    continue; // un menu, une courbe : pas un aller-retour
+                const auto nom = b[i]->getName() + " / " + b[i]->getTooltip();
+                const auto a = versArbre (p->etat()).toXmlString();
+                if (! s.clic (*b[i]))
+                    continue;
+                e.actualiser();
+                const auto un = versArbre (p->etat()).toXmlString();
+                b.clear();
+                trouver (e, b);
+                if (i < b.size())
+                    s.clic (*b[i]);
+                e.actualiser();
+                ++essayes;
+                if (a == un || versArbre (p->etat()).toXmlString().replace (" *\"", "\"") != a.replace (" *\"", "\""))
+                {
+                    ++muets;
+                    rates_.addIfNotAlreadyThere (nom);
+                }
+            }
+        }
+    verifie (essayes > 60 && muets == 0, "clics : " + juce::String (essayes) + " boutons on/off, cadenas et fleches repondent" + (muets > 0 ? " SAUF " + rates_.joinIntoString (" ; ") : juce::String()));
+
+    p->changer ([] (Etat& z) { z = preset (0); });
+    p->vue.rang = 1;
+    e.actualiser();
+    const int uid = p->etat().lanes[0].uid;
+    { // Alt + molette : cette lane seulement
+        auto& d = e.lanes().rangee (uid)->dessin;
+        const int h0 = e.lanes().rangee (uid)->getHeight(), h1 = e.lanes().rangee (uidMaster)->getHeight();
+        juce::MouseWheelDetails m { 0, .25f, false, false, false };
+        s.evt (e.getLocalPoint (&d, juce::Point<float> (300, 60)), juce::ModifierKeys::altModifier);
+        e.getPeer()->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, e.getLocalPoint (&d, juce::Point<float> (300, 60)), s.temps, m);
+        verifie (e.lanes().rangee (uid)->getHeight() == h0 + 40 && e.lanes().rangee (uidMaster)->getHeight() == h1, "Alt + molette : la hauteur d'une seule lane (" + juce::String (h0) + " puis " + juce::String (e.lanes().rangee (uid)->getHeight()) + ")");
+        Etat lu;
+        depuisArbre (versArbre (p->etat()), lu);
+        verifie (lu.lanes[0].hauteur == hauteurNormale + 40, "hauteur gardee dans le projet");
+    }
+    { // Alt : le point ne colle pas a la grille
+        p->vue.grille = 1;
+        auto pas = [&] (int touche)
+        {
+            p->changer ([] (Etat& z) { z.lanes[0].courbes[vol] = { { -1, .2f, 0 }, { .3f, .5f, 0 }, { 1, .2f, 0 } }; z.lanes[0].act = vol; });
+            e.actualiser();
+            auto& d = e.lanes().rangee (uid)->dessin;
+            const auto o = juce::Point<float> ((float) uDe (p->etat().centre, .3f) * (float) d.getWidth(), (float) d.getHeight() - 8 - .5f * (float) (d.getHeight() - 16));
+            s.glisser (e.getLocalPoint (&d, o), e.getLocalPoint (&d, o + juce::Point<float> (60, 0)), touche);
+            const double mes = (uDe (p->etat().centre, p->etat().lanes[0].courbes[vol][1].p) - p->etat().centre) * p->etat().mesures;
+            return std::abs (mes - std::round (mes));
+        };
+        const double avec = pas (0), sans = pas (juce::ModifierKeys::altModifier);
+        verifie (avec < 1e-3 && sans > .02, "Alt : le point quitte la grille (" + juce::String (avec, 4) + ", " + juce::String (sans, 4) + ")");
+        p->vue.grille = .25f;
+    }
+    { // aucun random ne touche a la duree ni a la ligne centrale
+        bool fixe = true;
+        for (int k = 0; k < nomsPresets().size(); ++k)
+        {
+            p->changer ([k] (Etat& z) { z = preset (k); });
+            const int me = p->etat().mesures;
+            const float ce = p->etat().centre;
+            for (int i = 0; i < 40; ++i)
+            {
+                p->changer ([&] (Etat& z)
+                {
+                    z = i % 4 == 0 ? varier (z, 1, (juce::uint32) i * 7919) : i % 4 == 1 ? varierAutomations (z, 1, (juce::uint32) i * 104729, -1)
+                      : i % 4 == 2 ? varierSources (z, (juce::uint32) i, p->banque.tous()) : varierModule (z, z.lanes[0].uid, (Module) (i / 4 % 5), 1, (juce::uint32) i, p->banque.tous());
+                });
+                fixe = fixe && p->etat().mesures == me && juce::exactlyEqual (p->etat().centre, ce) && std::abs (p->getParameters()[1]->getValue() - ce) < 1e-6f
+                    && juce::roundToInt (p->getParameters()[0]->getValue() * 15) + 1 == me;
+            }
+        }
+        verifie (fixe, "randoms a fond : duree et ligne centrale fixes, chez l'hote aussi");
+    }
+}
+
 // ---------------------------------------------------------------- captures : l'interface dans plusieurs etats
 int captures (const juce::File& dossier, float echelle)
 {
@@ -921,6 +1075,8 @@ int main (int argc, char** argv)
         raccords();
     if (q == "plugin" || q == "tout")
         plugin();
+    if (q == "clics" || q == "tout")
+        clics();
     if (q == "interface" || q == "tout")
         gestes();
     std::printf (rates == 0 ? "tout passe\n" : "%d echec(s)\n", rates);

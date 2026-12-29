@@ -355,6 +355,18 @@ void Contexte::ouvrir (juce::PopupMenu menu, juce::Component* sous)
     menu.showMenuAsync (o);
 }
 
+static std::unique_ptr<juce::Drawable> pastille (juce::Colour coul)
+{
+    auto d = std::make_unique<juce::DrawablePath>();
+    juce::Path q;
+    q.addEllipse (0, 0, 8, 8);
+    q.addRectangle (-4, -4, 0.01f, 0.01f); // marge : la pastille reste petite
+    q.addRectangle (12, 12, 0.01f, 0.01f);
+    d->setPath (q);
+    d->setFill (coul);
+    return d;
+}
+
 static void ligne (juce::PopupMenu& menu, const juce::String& t, std::function<void()> f, juce::Colour coul = {}, bool actif = true, bool coche = false)
 {
     juce::PopupMenu::Item i (t);
@@ -362,16 +374,7 @@ static void ligne (juce::PopupMenu& menu, const juce::String& t, std::function<v
     i.isEnabled = actif;
     i.isTicked = coche;
     if (! coul.isTransparent())
-    {
-        auto d = std::make_unique<juce::DrawablePath>();
-        juce::Path q;
-        q.addEllipse (0, 0, 8, 8);
-        q.addRectangle (-4, -4, 0.01f, 0.01f); // marge : la pastille reste petite
-        q.addRectangle (12, 12, 0.01f, 0.01f);
-        d->setPath (q);
-        d->setFill (coul);
-        i.image = std::move (d);
-    }
+        i.image = pastille (coul);
     menu.addItem (std::move (i));
 }
 
@@ -393,7 +396,7 @@ juce::PopupMenu Contexte::menuReglages (int uid, std::function<void (int)> f) co
             if (reglage (i).famille == fam)
                 ligne (s, transi::nomDe (i) + (l->liens[(size_t) i].actif() ? fr (" (lié)") : l->automatise (i) ? fr (" (dessiné)") : juce::String()), [f, i] { f (i); }, couleurDe (fam));
         s.setLookAndFeel (&editeur.getLookAndFeel());
-        menu.addSubMenu (nomDe (fam), s);
+        menu.addSubMenu (nomDe (fam), s, true, pastille (couleurDe (fam)));
     }
     return menu;
 }

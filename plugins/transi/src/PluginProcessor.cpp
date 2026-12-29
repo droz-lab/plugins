@@ -217,6 +217,9 @@ void PluginProcessor::aller (int d)
     for (auto& l : courant.lanes) // annuler ne referme pas les lanes
         if (const auto* a = avant.lane (l.uid))
             l.ouverte = a->ouverte;
+    courant.chaque ([&avant] (Lane& l) { if (const auto* a = avant.lane (l.uid)) l.hauteur = a->hauteur; });
+    for (size_t i = 0; i < juce::jmin (avant.maitresses.size(), courant.maitresses.size()); ++i)
+        courant.maitresses[i].hauteur = avant.maitresses[i].hauteur;
     ++versionModele;
     ++nbRemplacements;
     publier();

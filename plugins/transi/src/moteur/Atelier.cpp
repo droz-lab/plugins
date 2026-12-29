@@ -75,7 +75,7 @@ static juce::String cleDe (const Plan& p, int i, double sr, double bpm)
 {
     const auto& l = p.e.lanes[(size_t) i];
     auto t = laneVersArbre (l);
-    for (const auto* k : { "nom", "on", "solo", "verrou", "ouverte", "act", "verrous", "verrousChoix" })
+    for (const auto* k : { "nom", "on", "solo", "verrou", "ouverte", "hauteur", "act", "verrous", "verrousChoix" })
         t.removeProperty (k, nullptr);
     juce::String s;
     s << t.toXmlString (juce::XmlElement::TextFormat().singleLine()) << '|' << p.e.mesures << '|' << p.e.centre << '|' << sr << '|' << bpm << '|' << (p.sons[(size_t) i] != nullptr ? 1 : 0);

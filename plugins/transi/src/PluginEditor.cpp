@@ -45,7 +45,7 @@ void Regle::mouseDrag (const juce::MouseEvent& e)
     const double u = juce::jlimit (0.0, 1.0, (double) e.position.x / getWidth());
     if (geste == Geste::centre)
     {
-        const double quart = 4.0 * ctx.e().mesures, v = e.mods.isShiftDown() ? u : juce::jlimit (0.0, 1.0, std::round (u * quart) / quart);
+        const double quart = 4.0 * ctx.e().mesures, v = sansGrille (e.mods) ? u : juce::jlimit (0.0, 1.0, std::round (u * quart) / quart);
         ctx.p.modifier ([v] (Etat& x) { x.centre = (float) v; });
         getParentComponent()->repaint();
         return;
@@ -54,7 +54,7 @@ void Regle::mouseDrag (const juce::MouseEvent& e)
         geste = Geste::zone;
     if (geste != Geste::zone)
         return;
-    const double a = aimant (ctx, depart, e.mods.isShiftDown()), b = aimant (ctx, u, e.mods.isShiftDown());
+    const double a = aimant (ctx, depart, sansGrille (e.mods)), b = aimant (ctx, u, sansGrille (e.mods));
     if (std::abs (b - a) > .005)
     {
         ctx.vue.debut = juce::jmin (a, b);
@@ -96,14 +96,14 @@ void PageAide::paint (juce::Graphics& g)
     static const std::vector<std::pair<const char*, const char*>> lignes {
         { "Une note MIDI", "n'importe laquelle, lance la transition entière. Une nouvelle note la relance." },
         { "Clic dans une lane", "ajoute un point. Glisser dans le vide : sélection au rectangle." },
-        { "Glisser un point", "le déplace, avec toute la sélection. Maj : sans la grille." },
+        { "Glisser un point", "le déplace, avec toute la sélection. Alt : sans la grille." },
         { "Double-clic sur un point", "le supprime (ou Suppr pour la sélection)." },
         { "Glisser la ligne", "monte ou descend le segment." },
-        { "Alt + glisser", "entre deux points, courbe le segment." },
+        { "Alt", "clic : un point sans la grille. Glisser entre deux points : courbe le segment." },
         { "Deux points à la verticale", "coupure nette : amène un point contre son voisin." },
         { "Crayon (B)", "dessin à main levée. Maj : en marches, calées sur la grille. V revient aux points." },
         { "Règle du haut", "un clic pose la tête de lecture, glisser choisit une zone, double-clic revient à tout." },
-        { "Glisser une lane", "par sa tête, change l'ordre. Double-clic sur son nom : renommer." },
+        { "Glisser une lane", "par sa tête, change l'ordre. Double-clic sur son nom : renommer. Alt + molette : sa hauteur." },
         { "Clic droit sur une lane", "réinitialiser toutes ses automations, dupliquer, supprimer. Dans le dessin : formes et liens." },
         { "Bouton courbe", "sous un potard : crée ou montre sa courbe. Ctrl + clic ou clic droit : la supprime." },
         { "Potard", "glisser pour régler, double-clic : valeur par défaut, la valeur se tape au clavier." },

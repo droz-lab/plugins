@@ -43,6 +43,24 @@ Quatorze constats, tous corriges, les principaux avec un test (`raccords`, `inte
 - Un preset retouche s'affiche "Nom *" et peut etre rechoisi.
 Laisse : un projet avec de longs samples charges est lourd (environ 20 Mo la minute dans le pire cas).
 
+## Premiers retours de yoy (29/12/2026)
+
+- Allumer, cadenas, fleche de lane : chaque clic comptait deux fois. `juce::Button` appelle `clicked()` PUIS `onClick` :
+  `Discret` ne doit jamais appeler `onClick` lui-meme. Les tests appelaient les courbes sans passer par la souris ; la partie
+  `clics` clique maintenant sur chaque bouton par la fenetre.
+- Duree et ligne centrale : fixes sous tous les randoms (test : 320 tirages a fond, valeurs de l'hote comprises).
+- Alt sur un point, un bloc de sample ou la regle = sans grille. Alt entre deux points courbe toujours le segment.
+- Hauteur de chaque lane ouverte : Alt + molette, gardee dans le projet (`hauteur`), hors historique.
+- Pastille de couleur devant chaque famille dans les menus de reglages.
+
+Audit du meme jour : rapport rendu a yoy, rien de corrige sans son accord. Trouve :
+- Drive du filtre sans effet en mode Clean, le mode de depart et celui des 8 presets.
+- Deux clics au meme endroit pres de la grille empilent deux points (le premier a ete aimante plus loin).
+- Annuler remet les replis du master et des courbes maitresses.
+- Lane en solo et coupee : tout se tait.
+- 10 lanes avec tous les effets : au-dela du temps reel en direct (10 granulaires a fond : 137 %).
+- Le decalage affiche au survol ecrit une virgule, le reste un point.
+
 ## Mesures
 
 - Calcul : 9 a 22 % d'un coeur selon le preset (machine de test chargee), une lane coupee 0.
@@ -50,7 +68,7 @@ Laisse : un projet avec de longs samples charges est lourd (environ 20 Mo la min
 
 ## Essayer
 
-- `DrozTransi_tests_transi modele`, `moteur`, `raccords`, `plugin`, `interface` : a lancer ensemble, moins d'une minute.
+- `DrozTransi_tests_transi modele`, `moteur`, `raccords`, `plugin`, `interface`, `clics` : a lancer ensemble, moins d'une minute.
 - `DrozTransi_tests_transi captures <dossier> 2` : neuf ecrans en PNG.
 - `DrozTransi_tests_transi rendus <dossier>` : un WAV par preset, avec le temps de calcul.
 

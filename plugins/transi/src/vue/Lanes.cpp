@@ -85,7 +85,7 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
     fleche->onClick = [this] { plier(); };
     addAndMakeVisible (*fleche);
     if (rang > 0)
-        setTooltip (fr ("Glisser pour déplacer la lane. Double-clic sur le nom : renommer. Clic droit : réinitialiser ses automations, dupliquer, supprimer."));
+        setTooltip (fr ("Glisser pour déplacer la lane. Double-clic sur le nom : renommer. Alt + molette : sa hauteur. Clic droit : réinitialiser ses automations, dupliquer, supprimer."));
 
     auto bouton = [this] (const juce::String& t, const juce::String& bulle, bool on, std::function<void()> f)
     {
@@ -264,7 +264,7 @@ int Rangee::ranger (int largeur, bool poser)
     }
     return y + 26;
 }
-int Rangee::hauteurPour (int largeur) { return ouverte() ? ranger (largeur, false) + hauteurDessin : 32; }
+int Rangee::hauteurPour (int largeur) { return ouverte() ? ranger (largeur, false) + (rang < 0 ? ctx.e().maitresses[(size_t) Contexte::maitresse (rang)].hauteur : ctx.lane (rang)->hauteur) : 32; }
 
 void Rangee::resized()
 {
@@ -369,6 +369,24 @@ void Rangee::mouseDoubleClick (const juce::MouseEvent& e)
 {
     if (e.eventComponent == this && rang > 0 && zoneNom.contains (e.getPosition()))
         renommer();
+}
+
+void Rangee::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d)
+{
+    if (! e.mods.isAltDown() || ! ouverte())
+        return Component::mouseWheelMove (e, d); // la pile defile
+    const float sens = d.isReversed ? -1.0f : 1.0f;
+    cran += sens * (std::abs (d.deltaY) > std::abs (d.deltaX) ? d.deltaY : d.deltaX) * 160.0f;
+    const int pas = (int) cran;
+    cran -= (float) pas;
+    if (pas == 0)
+        return;
+    ctx.p.montrer ([&] (Etat& x)
+    {
+        int& h = rang < 0 ? x.maitresses[(size_t) Contexte::maitresse (rang)].hauteur : x.lane (rang)->hauteur;
+        h = juce::jlimit (hauteurMin, hauteurMax, h + pas);
+    });
+    liste.ranger (liste.getWidth());
 }
 
 void Rangee::renommer()

@@ -304,6 +304,7 @@ juce::ValueTree laneVersArbre (const Lane& l)
     pose ("solo", l.solo);
     pose ("verrou", l.verrou);
     pose ("ouverte", l.ouverte);
+    pose ("hauteur", l.hauteur);
     pose ("act", reglage (l.act).cle);
     pose ("verrous", bitsVersTexte (l.verrous, [] (int i) { return juce::String (reglage (i).cle); }));
     pose ("verrousChoix", bitsVersTexte (l.verrousChoix, [] (int i) { return juce::String (cleChoix (i)); }));
@@ -363,6 +364,7 @@ static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
     l.solo = t["solo"];
     l.verrou = t["verrou"];
     l.ouverte = t["ouverte"];
+    l.hauteur = juce::jlimit (hauteurMin, hauteurMax, (int) t.getProperty ("hauteur", hauteurNormale));
     if (const int a = idDepuisCle (t["act"].toString()); a != aucunId)
         l.act = a;
     for (const auto& s : juce::StringArray::fromTokens (t["verrous"].toString(), " ", {}))
@@ -433,6 +435,7 @@ juce::ValueTree versArbre (const Etat& e)
         c.setProperty ("pts", courbeVersTexte (m.pts), nullptr);
         c.setProperty ("verrou", m.verrou, nullptr);
         c.setProperty ("ouverte", m.ouverte, nullptr);
+        c.setProperty ("hauteur", m.hauteur, nullptr);
         t.appendChild (c, nullptr);
     }
     for (const auto& l : e.lanes)
@@ -455,7 +458,7 @@ bool depuisArbre (const juce::ValueTree& t, Etat& e)
     for (const auto& c : t)
     {
         if (c.hasType ("MAITRESSE"))
-            n.maitresses.push_back ({ c["nom"].toString(), courbeDepuisTexte (c["pts"].toString()), (bool) c["verrou"], (bool) c["ouverte"] });
+            n.maitresses.push_back ({ c["nom"].toString(), courbeDepuisTexte (c["pts"].toString()), (bool) c["verrou"], (bool) c["ouverte"], juce::jlimit (hauteurMin, hauteurMax, (int) c.getProperty ("hauteur", hauteurNormale)) });
         else if (c.hasType ("LANE"))
             n.lanes.push_back (laneDepuisArbre (c, false));
         else if (c.hasType ("MASTER") && c.getNumChildren() > 0)

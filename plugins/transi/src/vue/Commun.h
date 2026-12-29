@@ -44,7 +44,8 @@ public:
     void paintButton (juce::Graphics& g, bool survol, bool appui) override;
     void mouseDown (const juce::MouseEvent& e) override { if (dessin == Dessin::vague || ! e.mods.isPopupMenu()) Button::mouseDown (e); }
     using juce::Button::clicked;
-    void clicked (const juce::ModifierKeys& k) override { if (action) action (k); else if (onClick) onClick(); }
+    // onClick : juce::Button s'en charge juste apres. L'appeler ici aussi ferait compter chaque clic deux fois.
+    void clicked (const juce::ModifierKeys& k) override { if (action) action (k); }
     std::function<void (const juce::ModifierKeys&)> action;
     juce::Colour couleur { c::accent };
 

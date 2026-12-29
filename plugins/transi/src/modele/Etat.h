@@ -42,6 +42,9 @@ struct RefSample
     int fit = 0; // 0 non, 1 toute la fenetre, 2 jusqu'a la ligne centrale
 };
 
+/** Hauteur du dessin d'une lane ouverte, en pixels. */
+constexpr int hauteurNormale = 168, hauteurMin = 70, hauteurMax = 600;
+
 struct Lane
 {
     int uid = 0;
@@ -55,6 +58,7 @@ struct Lane
     std::array<Courbe, nbIds> courbes;
     std::array<Lien, nbIds> liens;
     std::array<Courbe, nbIds> tirees; // courbes nees d'un random, telles qu'il les a posees (pour les remplacer au suivant)
+    int hauteur = hauteurNormale;     // du dessin, lane ouverte
     int act = vol;                    // reglage montre dans la lane ouverte
     std::vector<int> ordre;           // effets, dans l'ordre du son
     std::array<bool, nbFx> fx {};
@@ -70,6 +74,7 @@ struct Maitresse
     juce::String nom;
     Courbe pts;
     bool verrou = false, ouverte = false;
+    int hauteur = hauteurNormale;
 };
 
 struct Etat

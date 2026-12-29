@@ -46,7 +46,7 @@ class ListeLanes;
 class Rangee final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    static constexpr int largeurTete = 252, hauteurDessin = 168;
+    static constexpr int largeurTete = 252;
     Rangee (Contexte& contexte, ListeLanes& liste, int rang);
     int hauteurPour (int largeur);
     void paint (juce::Graphics& g) override;
@@ -55,6 +55,8 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
+    /** Alt + molette : la hauteur de cette lane, sans toucher aux autres. */
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d) override;
     void renommer();
     bool ouverte() const;
 
@@ -80,6 +82,7 @@ private:
     std::unique_ptr<juce::TextEditor> nom;
     juce::Rectangle<int> zoneNom;
     bool porte = false;
+    float cran = 0; // reste de molette, pour les paves tactiles
 };
 
 class ListeLanes final : public juce::Component

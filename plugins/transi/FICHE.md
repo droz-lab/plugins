@@ -67,7 +67,7 @@ D'autres pages portent le reste (source, effets, mouvement, master). `l1_` exist
 
 Lanes : nommees Lane 1, Lane 2... selon leur place, renommables. Tete de lane : poignee pour la deplacer a la souris, muet,
 solo, cadenas (aucun random n'y touche), de (random des automations de cette lane seulement). Les effets se deplacent aussi a
-la souris.
+la souris. Alt + molette regle la hauteur d'une lane ouverte, sans toucher aux autres ; gardee dans le projet.
 
 Cadenas : au-dessus de chaque reglage, a cote de chaque choix (table, bruit, sample, voix, modes) et sur chaque courbe
 maitresse. Verrouille = aucun random n'y touche, ni la valeur, ni la courbe, ni le lien ; aucune courbe n'y est ajoutee.
@@ -82,7 +82,7 @@ Ecoute : une tete de lecture se pose d'un clic sur la regle, un glisser choisit 
 Jouer du plugin ; une note MIDI joue toujours la transition entiere, depuis le debut. Partir du milieu doit sonner comme si on
 avait joue depuis le debut, queues d'effets comprises : l'ecoute se fait sur un rendu calcule en arriere-plan.
 
-Automations : points et crayon (touche B), pente des segments (Alt + glisser entre deux points), selection au rectangle, copier, coller, grille, annuler,
+Automations : points et crayon (touche B), pente des segments (Alt + glisser entre deux points), Alt sur un point = sans la grille, selection au rectangle, copier, coller, grille, annuler,
 points a la verticale (coupure nette), formes toutes pretes (montee, chute, montee puis chute, saccade, miroir, inverser).
 Le volume se dessine en dB. Une lane repliee montre ses courbes superposees dans une bande fine ; ouverte, seulement
 celles utilisees, un bouton + ajoute les autres. Une couleur par famille de reglage, la meme dans toutes les lanes.
@@ -101,7 +101,7 @@ la jauge ; jamais le niveau ni les courbes.
 
 Le hasard n'allume et n'eteint jamais rien : effet eteint, LFO eteint, source ou Passage a zero restent ainsi. Il ne change pas le
 mode des filtres. Une lane ou un reglage verrouille ne bouge pas, ni les courbes maitresses qu'il suit. Toujours garde : le sens de chaque montee et descente, le sommet sur la ligne centrale, les
-liens, les samples (sauf Sources et de de module), le type des lanes, la duree, l'Entree du master. Annulable.
+liens, les samples (sauf Sources et de de module), le type des lanes, la duree, la ligne centrale, l'Entree du master. Annulable.
 
 Banque d'usine : 10 sons (terrain et textures enregistres par yoy, trois sons fabriques), en plus des tables et des bruits. Rangee par famille,
 avec le nom visible. Le depot et l'installeur sont publics : seulement des sons faits par nous ou libres de droits.
@@ -147,6 +147,5 @@ avec le nom visible. Le depot et l'installeur sont publics : seulement des sons 
 - SUPPOSE : 5 voix d'unisson au depart.
 - SUPPOSE : Sources tire dans toute la banque, plus les samples charges dans le projet ; il ne change ni le type d'une lane, ni sa
   note de base, ni le nombre de voix.
-- SUPPOSE : aucun random ne touche a la duree.
 - SUPPOSE : tables d'onde d'usine seulement (pas d'import de wavetable) dans la premiere version.
 - SUPPOSE : habillage Droz.

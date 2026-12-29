@@ -339,7 +339,8 @@ void Courbes::mouseMove (const juce::MouseEvent& e)
     if (! grand)
         return;
     souris = e.position;
-    setMouseCursor (e.mods.isAltDown() ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::CrosshairCursor);
+    const auto* q = ctx.pts (rang);
+    setMouseCursor (e.mods.isAltDown() && q != nullptr && proche (*q, souris) < 0 && segmentEn (*q, pEn (souris.x / w())) >= 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::CrosshairCursor);
     repaint();
 }
 void Courbes::mouseExit (const juce::MouseEvent&)
@@ -373,7 +374,7 @@ void Courbes::mouseDown (const juce::MouseEvent& e)
     bouge = false;
     const auto* l = ctx.lane (rang);
     const auto* q = ctx.pts (rang);
-    const int pt = q != nullptr && ! e.mods.isAltDown() ? proche (*q, depart) : -1;
+    const int pt = q != nullptr ? proche (*q, depart) : -1;
     float a, b;
     if (pt < 0 && depart.y > h() - hBloc && bloc (a, b) && depart.x >= a * w() - 4 && depart.x <= b * w() + 4)
     {
@@ -434,10 +435,8 @@ void Courbes::mouseDown (const juce::MouseEvent& e)
     }
     const float p = pEn (depart.x / w());
     const int i = q != nullptr ? segmentEn (*q, p) : -1;
-    if (e.mods.isAltDown())
+    if (e.mods.isAltDown() && i >= 0 && ! juce::exactlyEqual ((*q)[(size_t) i].y, (*q)[(size_t) i + 1].y))
     {
-        if (i < 0 || juce::exactlyEqual ((*q)[(size_t) i].y, (*q)[(size_t) i + 1].y))
-            return ctx.dire (fr ("Rien à courber ici : il faut un segment qui monte ou qui descend, entre deux points."));
         geste = Geste::pente;
         prise = i;
         return;
@@ -473,7 +472,7 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
     switch (geste)
     {
         case Geste::bloc:
-            blocDt = (float) (aimant (ctx, juce::jlimit (0.0, .995, (double) (blocA + d.x / w())), e.mods.isShiftDown()) - blocA);
+            blocDt = (float) (aimant (ctx, juce::jlimit (0.0, .995, (double) (blocA + d.x / w())), sansGrille (e.mods)) - blocA);
             break;
         case Geste::attend:
             geste = Geste::rectangle;
@@ -492,7 +491,7 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
         {
             const float c0 = ctx.e().centre;
             const double u0 = uDe (c0, avant[(size_t) prise].p);
-            const double dt = std::abs (d.x) < 3 ? 0.0 : juce::jlimit (lo, juce::jmax (lo, hi), aimant (ctx, u0 + d.x / w(), e.mods.isShiftDown()) - u0);
+            const double dt = std::abs (d.x) < 3 ? 0.0 : juce::jlimit (lo, juce::jmax (lo, hi), aimant (ctx, u0 + d.x / w(), sansGrille (e.mods)) - u0);
             float bas = 1, sommet = 0;
             for (int i : choisis)
             {
@@ -553,10 +552,10 @@ void Courbes::mouseUp (const juce::MouseEvent& e)
         if (bouge)
             ctx.changerLane (rang, [&] (Lane& l) { l.smp.debut = pEn (blocA + dt); });
     }
-    else if (g == Geste::attend || (g == Geste::segment && ! bouge))
+    else if (g == Geste::attend || ((g == Geste::segment || g == Geste::pente) && ! bouge)) // Alt + clic : un point sans grille
     {
         const float y = g == Geste::segment ? yDe (ctx.lu (rang, pEn (depart.x / w()))) : depart.y;
-        ajouter ({ depart.x, y }, e.mods.isShiftDown());
+        ajouter ({ depart.x, y }, sansGrille (e.mods));
     }
     else if (g != Geste::rectangle && bouge)
         ctx.fini();
@@ -583,9 +582,9 @@ void Courbes::mouseDoubleClick (const juce::MouseEvent& e)
     });
 }
 
-void Courbes::ajouter (juce::Point<float> s, bool sansGrille)
+void Courbes::ajouter (juce::Point<float> s, bool libre)
 {
-    const float p = pEn (aimant (ctx, s.x / w(), sansGrille)), y = valeurEn (s.y);
+    const float p = pEn (aimant (ctx, s.x / w(), libre)), y = valeurEn (s.y);
     int place = 0;
     ctx.changer ([&] (Etat& x)
     {
