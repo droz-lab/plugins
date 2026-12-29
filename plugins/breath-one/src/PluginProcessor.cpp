@@ -6,7 +6,7 @@ using namespace breath;
 
 namespace
 {
-    constexpr float kMaxLookaheadMs = 10.0f;
+    constexpr float kMaxLookaheadMs = 30.0f;   // de quoi rattraper un buffer de 1024 à 44,1 kHz
     constexpr float kWeightTimeSec  = 0.15f;   // transition lors d'un changement de hiérarchie
     constexpr float kSmoothTimeSec  = 0.02f;   // dry/wet, bypass, delta
 
@@ -73,8 +73,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout BreathAudioProcessor::create
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "family", 1 }, "Famille",
                     StringArray { "Alpha", String::fromUTF8 ("Bêta"), "Gamma", "Sigma", String::fromUTF8 ("Oméga") }, 0,
                     AudioParameterChoiceAttributes().withAutomatable (false)));
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "autoLookahead", 1 }, "Lookahead auto", false,
-                    AudioParameterBoolAttributes().withAutomatable (false)));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "bands", 1 }, String::fromUTF8 ("Résolution max"),
                     StringArray { "64 bandes", "128 bandes" }, 0, AudioParameterChoiceAttributes().withAutomatable (false)));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "stereoType", 1 }, String::fromUTF8 ("Stéréo"),
@@ -90,7 +88,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BreathAudioProcessor::create
     for (int k = 0; k < kNumSlots; ++k)
     {
         layout.add (std::make_unique<SlotParameter> (ParameterID { "slot" + String (k) + "_amount", 1 }, String::fromUTF8 ("Quantité"),
-                        NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, AudioParameterFloatAttributes().withLabel ("%"), k));
+                        NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, AudioParameterFloatAttributes().withLabel ("%"), k));
         layout.add (std::make_unique<SlotParameter> (ParameterID { "slot" + String (k) + "_thr", 1 }, "Seuil",
                         NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f, AudioParameterFloatAttributes().withLabel ("dB"), k));
     }
@@ -129,7 +127,6 @@ BreathAudioProcessor::BreathAudioProcessor()
     pMakeup    = apvts.getRawParameterValue ("makeup");
     pBands     = apvts.getRawParameterValue ("bands");
     pFamily    = apvts.getRawParameterValue ("family");
-    pAutoLook  = apvts.getRawParameterValue ("autoLookahead");
     pAutoMakeup = apvts.getRawParameterValue ("autoMakeup");
 
     instanceId = juce::Uuid();
@@ -140,6 +137,7 @@ BreathAudioProcessor::BreathAudioProcessor()
 
     // Préparation par défaut (au cas où l'hôte traiterait avant prepareToPlay).
     prepareToPlay (44100.0, 512);
+    hostBlock = 0;   // l'hôte n'a encore rien annoncé
 
     startTimer (250);
 }
@@ -194,8 +192,24 @@ void BreathAudioProcessor::setRankFromHub (int rank)        { setParam (apvts.ge
 void BreathAudioProcessor::setMacroFromHub (float v)        { setParam (apvts.getParameter ("breath"), juce::jlimit (0.0f, 1.0f, v) * 100.0f); }
 void BreathAudioProcessor::setBypassAllFromHub (bool b)     { setParam (apvts.getParameter ("bypassAll"), b ? 1.0f : 0.0f); }
 
+// La latence s'annonce ici, jamais depuis le fil audio, et une fois le potard posé :
+// chaque annonce peut faire relancer le plugin par l'hôte.
+void BreathAudioProcessor::updateLatency (bool now)
+{
+    const int wanted = juce::roundToInt (pLookahead->load() * 0.001f * (float) currentSampleRate.load());
+    const bool settled = wanted == latencySeen;
+    latencySeen = wanted;
+    if ((now || settled) && (wanted != currentLatency.load() || wanted != getLatencySamples()))
+    {
+        currentLatency = wanted;
+        setLatencySamples (wanted);
+    }
+}
+
 void BreathAudioProcessor::timerCallback()
 {
+    updateLatency (false);
+
     // Noms des emplacements d'automation (« Kick – Quantité »…), mis à jour quand les affectations changent.
     if (slotIndex >= 0)
     {
@@ -244,16 +258,22 @@ bool BreathAudioProcessor::hasOfflineDesync() const
 }
 
 //==============================================================================
-void BreathAudioProcessor::prepareToPlay (double sampleRate, int)
+void BreathAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    if (! isNonRealtime() && samplesPerBlock != hostBlock)
+    {
+        if (hostBlock > 0) hub->remeasureSyncDelay();   // buffer réduit : le retard entre pistes doit suivre
+        hostBlock = samplesPerBlock;
+    }
     sr = sampleRate;
     currentSampleRate = sampleRate;
     analyzer.prepare (sampleRate);
+    follower.prepare (sampleRate);
     anaA.prepare (sampleRate);
     anaB.prepare (sampleRate);
     bank.prepare (sampleRate, filterBandsWanted());
 
-    const int maxDelay = (int) std::ceil (0.05 * sampleRate) + 2;   // 50 ms (lookahead auto compris)
+    const int maxDelay = (int) std::ceil (0.05 * sampleRate) + 2;   // au-delà du Lookahead maximum
     int size = 1;
     while (size < maxDelay) size <<= 1;
     for (auto& d : delayBuf)
@@ -262,9 +282,9 @@ void BreathAudioProcessor::prepareToPlay (double sampleRate, int)
 
     smoothCoef = 1.0f - std::exp (-1.0f / (kSmoothTimeSec * (float) sampleRate));
 
-    const int lat = juce::roundToInt (pLookahead->load() * 0.001f * (float) sampleRate);
-    currentLatency = lat;
-    setLatencySamples (lat);
+    updateLatency (true);
+    delayNow = delayBefore = juce::jmin (currentLatency.load(), delayMask - 1);
+    delayFade = 0.0f;
 
     timelineMode = false;
     resetDsp();
@@ -273,6 +293,17 @@ void BreathAudioProcessor::prepareToPlay (double sampleRate, int)
         hub->slot (slotIndex).segmentStart.store (INT64_MIN);
         hub->slot (slotIndex).clearFrames();
     }
+}
+
+void BreathAudioProcessor::releaseResources()
+{
+    // Instance arrêtée par l'hôte : les autres ne doivent plus lire ses dernières données.
+    if (slotIndex < 0) return;
+    auto& me = hub->slot (slotIndex);
+    me.segmentStart.store (INT64_MIN);
+    me.clearFrames();
+    me.fastLive.store (kSilenceDb);
+    timelineMode = jumped = false;
 }
 
 bool BreathAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -285,20 +316,33 @@ bool BreathAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) c
 
 void BreathAudioProcessor::resetDsp()
 {
+    resetDetection();
+    kicks.fill ({});
+    bank.reset();
+    split.reset();
+    splitMix = 0.0f;
+    splitGain = 1.0f;
+    for (auto& d : delayBuf) std::fill (d.begin(), d.end(), 0.0f);
+    delayWrite = 0;
+}
+
+void BreathAudioProcessor::resetDetection()
+{
     analyzer.reset();
+    follower.reset();
+    for (auto& kk : kicks) { kk.level = {}; kk.target = 0.0f; }   // un creux en cours finit sa remontée
+    splitPrime = true;
+    lastMacro = 1.0f;
     anaA.reset();
     anaB.reset();
     chA.fill (kSilenceDb);
     chB.fill (kSilenceDb);
-    bank.reset();
     for (auto& e : env) e.fill (0.0f);
     weight.fill (0.0f);
     lastTarget.fill (0.0f);
     weightInit.fill (false);
     refInit.fill (false);
     stallCount.fill (0);
-    for (auto& d : delayBuf) std::fill (d.begin(), d.end(), 0.0f);
-    delayWrite = 0;
 
     mixS = pMix->load() / 100.0f;
     bypS = pBypass->load() > 0.5f ? 1.0f : 0.0f;
@@ -320,8 +364,10 @@ void BreathAudioProcessor::resetDsp()
 
 void BreathAudioProcessor::startSegment (int64_t position)
 {
+    // Saut en pleine lecture (boucle) : le son qui passe est continu, on ne coupe rien.
+    // Départ de lecture : l'écoute repart de zéro (export identique), mais le son retardé par le Lookahead passe.
     segmentStart = position;
-    resetDsp();
+    if (! jumped) resetDetection();
     if (slotIndex >= 0)
     {
         auto& me = hub->slot (slotIndex);
@@ -337,7 +383,7 @@ void BreathAudioProcessor::publishFrame (int64_t s)
 {
     FrameData d;
     const int64_t frameIndex = floorDiv (s + 1, kHop) - 1;
-    analyzer.compute (d.bands, (int) floorMod (frameIndex, Analyzer::kLowsEvery));
+    analyzer.compute (d.bands, (int) floorMod (frameIndex, Analyzer::kLowsEvery), follower.lowCapDb());
     d.rank = blockRank;
     d.macro = blockMacro;
     d.bypassAll = blockBypassAll;
@@ -369,7 +415,10 @@ bool BreathAudioProcessor::fetchFrame (int u, int64_t r, bool offline, FrameData
     auto& f = sl.ring[(size_t) floorMod (k, kRingFrames)];
     auto readCurrent = [&] (Frame& fr, int64_t idx)
     {
-        // L'autre instance doit être dans le même segment de lecture que nous.
+        // En direct, il suffit que l'autre lise la même timeline : une instance relancée en pleine lecture
+        // (changement de latence) n'a pas le même départ que les autres. En export, même segment exigé.
+        if (! offline && u != slotIndex)
+            return sl.segmentStart.load (std::memory_order_acquire) != INT64_MIN && fr.read (idx, INT64_MIN, out);
         return sl.segmentStart.load (std::memory_order_acquire) == segmentStart && fr.read (idx, segmentStart, out);
     };
     if (readCurrent (f, k))
@@ -391,6 +440,17 @@ bool BreathAudioProcessor::fetchFrame (int u, int64_t r, bool offline, FrameData
         return fallback();
 
     // Export (rendu hors temps réel) : on attend que l'autre instance ait publié cette trame.
+    if (waitForSource (u, [&] { return readCurrent (f, k); }))
+        return true;
+
+    hub->slot (slotIndex).offlineDesync.store (true);
+    return fallback();
+}
+
+template <typename Ready>
+bool BreathAudioProcessor::waitForSource (int u, Ready&& ready)
+{
+    auto& sl = hub->slot (u);
     if (! stalledThisBlock)
     {
         const double start = juce::Time::getMillisecondCounterHiRes();
@@ -401,7 +461,7 @@ bool BreathAudioProcessor::fetchFrame (int u, int64_t r, bool offline, FrameData
 
         while (sl.active.load())
         {
-            if (readCurrent (f, k))
+            if (ready())
             {
                 stallCount[(size_t) u] = 0;
                 return true;
@@ -423,8 +483,75 @@ bool BreathAudioProcessor::fetchFrame (int u, int64_t r, bool offline, FrameData
         }
     }
 
-    hub->slot (slotIndex).offlineDesync.store (true);
-    return fallback();
+    return false;
+}
+
+//==============================================================================
+// Kick Bass : niveau de la source au pas « tick » (32 échantillons), à la place exacte sur la timeline.
+FastLevel BreathAudioProcessor::readKickLevel (int u, int64_t tick, bool offline, const FastLevel& previous)
+{
+    auto& sl = hub->slot (u);
+    if (isStale (u))
+        return {};
+    if (! timelineMode)
+    {
+        const float v = sl.fastLive.load (std::memory_order_relaxed);
+        return { v, v, 0.0f };
+    }
+    if ((tick + 1) * kTick <= segmentStart)
+        return jumped ? previous : FastLevel {};   // boucle : on garde l'état jusqu'aux premières données du nouveau point
+
+    FastLevel v;
+    auto ready = [&]
+    {
+        const auto seg = sl.segmentStart.load (std::memory_order_acquire);
+        return (offline ? seg == segmentStart : seg != INT64_MIN) && sl.readFast (tick, v);
+    };
+    if (ready()) return v;
+    if (offline)
+    {
+        if (waitForSource (u, ready)) return v;
+        hub->slot (slotIndex).offlineDesync.store (true);
+    }
+    if (sl.segmentStart.load (std::memory_order_acquire) == INT64_MIN)
+        return {};
+    for (int j = 1; j <= 32 && (tick - j + 1) * kTick > segmentStart; ++j)
+        if (sl.readFast (tick - j, v)) return v;
+    return {};
+}
+
+void BreathAudioProcessor::kickTick (int u, const RelationSettings& rel, float thrShift, float depth, int64_t s, int syncDelay, bool offline)
+{
+    auto& kk = kicks[(size_t) u];
+    const float attackMs = juce::jmax (1.0f, rel.attackMs), releaseMs = juce::jmax (3.0f, rel.releaseMs);
+
+    // On lit le kick en face du son qui sort. Un Lookahead plus long que la synchro laisse voir la suite :
+    // on descend juste avant le coup (durée de l'attaque), et on sait plus tôt que sa dernière crête est passée.
+    const int delay = juce::jmax (syncDelay, delayNow), ahead = delay - syncDelay;
+    auto at = [&] (int offset) { return readKickLevel (u, floorDiv (s - delay + offset, kTick) - 1, offline, kk.level); };
+    // Ouvert sous le seuil, creusé à fond 6 dB plus haut.
+    auto toTarget = [&] (float db) { return juce::jlimit (0.0f, 1.0f, (db - rel.threshold - thrShift) / 6.0f); };
+
+    const auto now = at (0);
+    const int early = juce::jmin (ahead, juce::roundToInt (attackMs * 0.001f * (float) sr));
+    float target = juce::jmax (toTarget (now.peak), toTarget (early > 0 ? at (early).peak : now.peak));
+    if (kk.env > 0.0f)   // déjà creusé : on tient d'une crête à l'autre, jusqu'à la dernière
+    {
+        const int hold = juce::jmax (kTick, (int) (now.hold * (float) sr)), last = juce::jmin (ahead, juce::jmax (hold, early));
+        for (int o = juce::jmin (hold, last);; o = juce::jmin (o + hold, last))
+        {
+            target = juce::jmax (target, toTarget (at (o).held));
+            if (o >= last) break;
+        }
+    }
+    kk.level = now;
+    kk.target = target;
+    kk.on = true;
+    kk.hz = rel.highHz;
+    kk.up = 1000.0f / (attackMs * (float) sr);
+    kk.down = 1000.0f / (releaseMs * (float) sr);
+    kk.floorTarget = juce::Decibels::decibelsToGain (-juce::jmin (rel.maxReduction, rel.maxLimit()) * depth, -200.0f);
+    if (kk.env <= 0.0f) kk.floor = kk.floorTarget;
 }
 
 // Décalage du seuil (points de façonnage) moyenné sur les bandes fines d'une bande de filtrage.
@@ -460,19 +587,24 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
             fr[(size_t) u].bypassAll = blockBypassAll;
             continue;
         }
+        if (isStale (u)) continue;
         got[(size_t) u] = timelineMode ? fetchFrame (u, r, offline, fr[(size_t) u])
                                        : readLive (u, fr[(size_t) u]);
     }
 
     // 2. Valeurs globales de la famille (portées par son instance maîtresse).
     const int m = hub->getMasterSlot (myFamily);
-    float macro = 1.0f;
-    bypassAllTarget = 0.0f;
+    // Juste après une boucle, les autres n'ont encore rien publié à cet endroit : on garde l'état.
+    const bool holding = timelineMode && jumped && floorDiv (r + 1, kHop) * kHop <= segmentStart;
+    float macro = holding || (m >= 0 && isStale (m)) ? lastMacro : 1.0f;
+    if (! holding) bypassAllTarget = 0.0f;
     if (m >= 0 && got[(size_t) m])
     {
         macro = juce::jlimit (0.0f, 1.0f, fr[(size_t) m].macro);
         bypassAllTarget = fr[(size_t) m].bypassAll > 0.5f ? 1.0f : 0.0f;
     }
+
+    lastMacro = macro;
 
     const float myRank = got[(size_t) slotIndex] ? fr[(size_t) slotIndex].rank : blockRank;
     const int mySeq = me.creationSeq.load (std::memory_order_relaxed);
@@ -507,6 +639,8 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
     {
         const bool isSelf = u == slotIndex;
         const auto& su = hub->slot (u);
+        kicks[(size_t) u].on = false;
+        kicks[(size_t) u].target = 0.0f;
 
         if (! su.active.load (std::memory_order_relaxed) || su.family.load (std::memory_order_relaxed) != myFamily)
         {
@@ -559,6 +693,17 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
             continue;
         }
 
+        if (rel.kickBass && ! isSelf)
+        {
+            e.fill (0.0f);
+            refInit[(size_t) u] = false;
+            kickTick (u, rel, thrShift, rel.amount * w * macro, s, syncDelay, offline);
+            const auto& kk = kicks[(size_t) u];
+            const float now = -juce::Decibels::gainToDecibels (1.0f - (1.0f - kk.floor) * smooth01 (kk.env), -100.0f);
+            me.activityFrom[(size_t) u].store (displayBypassed ? 0.0f : now, std::memory_order_relaxed);
+            continue;
+        }
+
         // Niveaux de la source sur la grille de filtrage (crête des bandes fines).
         std::array<float, kNumBands> src {};
         for (int j = 0; j < nb; ++j)
@@ -584,7 +729,7 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
             for (int j = 0; j < nb; ++j)
             {
                 if (! refInit[(size_t) u]) ref[(size_t) j] = sm[(size_t) j];
-                else                       ref[(size_t) j] += (sm[(size_t) j] - ref[(size_t) j]) * c;
+                else                       ref[(size_t) j] += (sm[(size_t) j] - ref[(size_t) j]) * (holding ? 0.0f : c);
                 thr[(size_t) j] = juce::jmax (-80.0f, ref[(size_t) j] + rel.autoOffset + thrShift + thrOffsetGrid (relA, j, stride));
             }
             refInit[(size_t) u] = true;
@@ -692,7 +837,7 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
         {
             auto& ev = e[(size_t) j];
             const float t = inst[(size_t) j];
-            ev += (t - ev) * (t > ev ? tc.cA[(size_t) j] : tc.cR[(size_t) j]);
+            if (! holding) ev += (t - ev) * (t > ev ? tc.cA[(size_t) j] : tc.cR[(size_t) j]);
             const float c = ev * w * macro;
             total[(size_t) j] = juce::jmax (total[(size_t) j], c);
             activity = juce::jmax (activity, c);
@@ -746,9 +891,44 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
         autoCompShown.store (autoComp, std::memory_order_relaxed);
     }
 
+    // Kick Bass : relations en cours et fréquence de coupure (la plus haute si plusieurs).
+    {
+        numKicks = 0;
+        splitWanted = false;
+        float hz = 0.0f;
+        for (int u = 0; u < kMaxInstances; ++u)
+        {
+            const auto& kk = kicks[(size_t) u];
+            const auto& su = hub->slot (u);
+            const auto& relA = hub->relation (u, slotIndex);
+            // Le séparateur reste en place tant que la relation existe, même avant les premières données du kick.
+            const bool wanted = u != slotIndex && su.active.load (std::memory_order_relaxed) && su.family.load (std::memory_order_relaxed) == myFamily
+                             && relA.kickBass.load (std::memory_order_relaxed) && relA.assigned.load (std::memory_order_relaxed) && relA.enabled.load (std::memory_order_relaxed);
+            splitWanted = splitWanted || wanted;
+            if (wanted) hz = juce::jmax (hz, relA.highHz.load (std::memory_order_relaxed));
+            if (kk.on || kk.env > 0.0f)
+            {
+                kickList[(size_t) numKicks++] = u;
+                if (! wanted) hz = juce::jmax (hz, kk.hz);
+            }
+        }
+        if (hz > 0.0f)
+        {
+            if (splitMix <= 0.0f) splitHz = hz;
+            else splitHz *= std::pow (hz / splitHz, 1.0f - std::exp (-tickSec / 0.02f));
+            if (std::abs (splitHz / hz - 1.0f) < 1.0e-4f) splitHz = hz;
+            split.setCutoff (splitHz, (float) sr);
+        }
+        if (splitPrime && splitWanted) splitMix = 1.0f;
+        splitPrime = false;
+    }
+
     // Affichage : rien n'est retiré quand l'instance est en bypass.
     for (int b = 0; b < kNumBands; ++b)
-        me.reductionCurve[(size_t) b].store (displayBypassed ? 0.0f : total[(size_t) (b / stride)], std::memory_order_relaxed);
+    {
+        const float low = splitMix > 0.0f ? split.reductionAt (bandCentre (b), 1.0f - (1.0f - splitGain) * splitMix) : 0.0f;
+        me.reductionCurve[(size_t) b].store (displayBypassed ? 0.0f : total[(size_t) (b / stride)] + low, std::memory_order_relaxed);
+    }
 }
 
 //==============================================================================
@@ -793,15 +973,15 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     blockAutoMakeup = pAutoMakeup->load() > 0.5f;
     if (! blockAutoMakeup) makeupTarget = juce::Decibels::decibelsToGain (blockMakeup);
 
-    // Lookahead (latence déclarée à l'hôte)
-    const bool autoLook = pAutoLook->load() > 0.5f;
-    const int lat = juce::jlimit (0, delayMask - 1, autoLook ? syncDelay
-                                                             : juce::roundToInt (pLookahead->load() * 0.001f * (float) sr));
-    if (lat != currentLatency.load())
+    // Lookahead : le retard réel suit la latence annoncée (updateLatency), en fondu de 10 ms.
+    if (const int lat = juce::jlimit (0, delayMask - 1, currentLatency.load()); lat != delayNow && delayFade <= 0.0f)
     {
-        currentLatency = lat;
-        setLatencySamples (lat);
+        delayBefore = delayNow;
+        delayNow = lat;
+        delayFade = 1.0f;
     }
+    const float delayFadeStep = 1.0f / (0.01f * (float) sr);
+    const float splitStep = 1.0f / (0.02f * (float) sr);
 
     // Position dans la timeline
     bool playing = false;
@@ -819,6 +999,7 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     {
         if (! timelineMode || pos != expectedPos)
         {
+            jumped = timelineMode;
             timelineMode = true;
             startSegment (pos);
         }
@@ -830,6 +1011,7 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         if (timelineMode)
         {
             timelineMode = false;
+            jumped = false;
             segmentStart = INT64_MIN;
             me.segmentStart.store (INT64_MIN);
             me.clearFrames();
@@ -838,6 +1020,16 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         liveCounter += n;
     }
 
+    if (! offline)
+        for (int u = 0; u < kMaxInstances; ++u)
+        {
+            const auto now = hub->slot (u).progress.load (std::memory_order_relaxed);
+            auto& quiet = quietFor[(size_t) u];
+            quiet = now != progressSeen[(size_t) u] ? 0 : juce::jmin (quiet + n, 1 << 24);
+            progressSeen[(size_t) u] = now;
+        }
+
+    fastPeak = kSilenceDb;
     stalledThisBlock = false;
     auto* left = buffer.getWritePointer (0);
     auto* right = numCh > 1 ? buffer.getWritePointer (1) : nullptr;
@@ -849,14 +1041,22 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         if (floorMod (s, kTick) == 0)
             controlTick (s, syncDelay, offline);
 
-        const float xL = left[i];
-        const float xR = right != nullptr ? right[i] : xL;
+        // Une valeur non finie resterait à vie dans les filtres : elle s'arrête ici.
+        const float xL = std::isfinite (left[i]) ? left[i] : 0.0f;
+        const float xR = right == nullptr ? xL : (std::isfinite (right[i]) ? right[i] : 0.0f);
 
         analyzer.push (right != nullptr ? 0.5f * (xL + xR) : xL);
         if (right != nullptr)
         {
             anaA.push (stType == 1 ? 0.5f * (xL + xR) : xL);
             anaB.push (stType == 1 ? 0.5f * (xL - xR) : xR);
+        }
+        follower.push (xL, xR);
+        if (floorMod (s + 1, kTick) == 0)
+        {
+            const auto level = follower.tick();
+            if (timelineMode) me.publishFast (floorDiv (s + 1, kTick) - 1, level);
+            fastPeak = juce::jmax (fastPeak, level.held);
         }
         if (floorMod (s + 1, kHop) == 0)
         {
@@ -872,28 +1072,71 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         // Lookahead : retard identique pour le signal traité et le signal dry.
         delayBuf[0][(size_t) delayWrite] = xL;
         delayBuf[1][(size_t) delayWrite] = xR;
-        const int rd = (delayWrite - lat) & delayMask;
-        const float dL = delayBuf[0][(size_t) rd];
-        const float dR = delayBuf[1][(size_t) rd];
+        const int rd = (delayWrite - delayNow) & delayMask;
+        float rawL = delayBuf[0][(size_t) rd];
+        float rawR = delayBuf[1][(size_t) rd];
+        if (delayFade > 0.0f)
+        {
+            const int old = (delayWrite - delayBefore) & delayMask;
+            rawL += (delayBuf[0][(size_t) old] - rawL) * delayFade;
+            rawR += (delayBuf[1][(size_t) old] - rawR) * delayFade;
+            delayFade = juce::jmax (0.0f, delayFade - delayFadeStep);
+        }
         delayWrite = (delayWrite + 1) & delayMask;
+
+        // Kick Bass : gain direct sur le grave. dL / dR = « dry » passé par le même séparateur (mêmes phases).
+        float dL = rawL, dR = rawR, inL = rawL, inR = rawR;
+        if (splitWanted || splitMix > 0.0f)
+        {
+            float g = 1.0f;
+            for (int q = 0; q < numKicks; ++q)
+            {
+                auto& kk = kicks[(size_t) kickList[(size_t) q]];
+                kk.env = kk.target > kk.env ? juce::jmin (kk.target, kk.env + kk.up) : juce::jmax (kk.target, kk.env - kk.down);
+                kk.floor += (kk.floorTarget - kk.floor) * smoothCoef;
+                g = juce::jmin (g, 1.0f - (1.0f - kk.floor) * kk.env * kk.env * (3.0f - 2.0f * kk.env));
+            }
+            splitGain = g;
+            splitMix = splitWanted ? juce::jmin (1.0f, splitMix + splitStep) : juce::jmax (0.0f, splitMix - splitStep);
+
+            float lowL, restL, lowR, restR;
+            split.process (0, rawL, lowL, restL);
+            split.process (1, rawR, lowR, restR);
+            dL += (lowL + restL - rawL) * splitMix;
+            dR += (lowR + restR - rawR) * splitMix;
+            // Focus : part de la baisse sur chaque voie (gauche / droite ou mid / side).
+            const float cut = (1.0f - g) * splitMix;
+            if (right != nullptr && stType == 1)
+            {
+                const float m = 0.5f * (lowL + lowR) * blockFocusA, sd = 0.5f * (lowL - lowR) * blockFocusB;
+                inL = dL - cut * (m + sd);
+                inR = dR - cut * (m - sd);
+            }
+            else
+            {
+                inL = dL - cut * lowL * blockFocusA;
+                inR = dR - cut * lowR * blockFocusB;
+            }
+            if (splitMix <= 0.0f) split.reset();
+        }
 
         float wL, wR;
         if (right == nullptr)
         {
-            wL = wR = bank.processMono (dL);
+            wL = wR = bank.processMono (inL);
         }
         else if (stType == 1)
         {
             // Mid / Side : chaque voie reçoit sa propre réduction (Focus, Link).
-            float mid = 0.5f * (dL + dR), side = 0.5f * (dL - dR);
+            float mid = 0.5f * (inL + inR), side = 0.5f * (inL - inR);
             bank.processStereo (mid, side);
             wL = mid + side;
             wR = mid - side;
         }
         else
         {
-            wL = dL;
-            wR = dR;
+            wL = inL;
+            wR = inR;
             bank.processStereo (wL, wR);
         }
 
@@ -914,14 +1157,15 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float pR = wR * makeupS + ((dR - wR) - wR * makeupS) * deltaS;
         float oL = dL + (pL - dL) * mixS;
         float oR = dR + (pR - dR) * mixS;
-        if (byp >= 1.0f) { oL = dL; oR = dR; }   // bypass complet : signal d'origine exact
-        else { oL += (dL - oL) * byp; oR += (dR - oR) * byp; }
+        if (byp >= 1.0f) { oL = rawL; oR = rawR; }   // bypass complet : signal d'origine exact
+        else { oL += (rawL - oL) * byp; oR += (rawR - oR) * byp; }
 
         left[i] = oL;
         if (right != nullptr)
             right[i] = oR;
     }
 
+    me.fastLive.store (fastPeak, std::memory_order_relaxed);   // plus fort niveau du bloc : aucun coup manqué à l'arrêt
     me.progress.fetch_add (n, std::memory_order_relaxed);
 }
 

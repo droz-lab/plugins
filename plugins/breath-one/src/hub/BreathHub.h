@@ -28,6 +28,9 @@ namespace breath
     };
 
     //==========================================================================
+    // Repères hors de toute position possible (un numéro de trame peut être négatif en pré-roll).
+    constexpr int64_t kEmpty = INT64_MIN, kWriting = INT64_MIN + 1;
+
     // Une trame d'analyse publiée par une instance (lisible sans lock).
     struct FrameData
     {
@@ -39,14 +42,14 @@ namespace breath
 
     struct Frame
     {
-        std::atomic<int64_t> seq { -1 };                // numéro de trame (‑2 pendant l'écriture)
+        std::atomic<int64_t> seq { kEmpty };            // numéro de trame (kWriting pendant l'écriture)
         std::atomic<int64_t> segment { INT64_MIN };     // début du segment de lecture
         std::array<std::atomic<float>, kNumBands> bands {};
         std::atomic<float> rank { 1.0f }, macro { 1.0f }, bypassAll { 0.0f };
 
         void write (int64_t index, int64_t seg, const FrameData& d) noexcept
         {
-            seq.store (-2, std::memory_order_relaxed);
+            seq.store (kWriting, std::memory_order_relaxed);
             std::atomic_thread_fence (std::memory_order_release);
             segment.store (seg, std::memory_order_relaxed);
             for (int b = 0; b < kNumBands; ++b)
@@ -81,6 +84,10 @@ namespace breath
         std::atomic<int>  family { 0 };                 // 0..4 : Alpha, Bêta, Gamma, Sigma, Oméga
         std::array<Frame, kRingFrames> ring;
         Frame live;                                     // dernière trame (affichage, transport arrêté)
+        // Niveau de la piste (dB), un par pas de contrôle : beaucoup plus fin que les trames (Kick Bass).
+        struct FastFrame { std::atomic<int64_t> index { kEmpty }; std::atomic<float> peak { kSilenceDb }, held { kSilenceDb }, hold { 0.003f }; };
+        std::array<FastFrame, kFastRing> fast;
+        std::atomic<float> fastLive { kSilenceDb };
         std::atomic<int64_t> liveCount { 0 };
         std::atomic<int64_t> segmentStart { INT64_MIN };
         std::atomic<int64_t> progress { 0 };            // échantillons traités (détection de blocage)
@@ -92,15 +99,39 @@ namespace breath
         void clearFrames() noexcept
         {
             for (auto& f : ring)
-                f.seq.store (-1, std::memory_order_relaxed);
+                f.seq.store (kEmpty, std::memory_order_relaxed);
+            for (auto& f : fast)
+                f.index.store (kEmpty, std::memory_order_relaxed);
             std::atomic_thread_fence (std::memory_order_release);
+        }
+
+        void publishFast (int64_t tick, const FastLevel& v) noexcept
+        {
+            auto& f = fast[(size_t) (((tick % kFastRing) + kFastRing) % kFastRing)];
+            f.index.store (kWriting, std::memory_order_relaxed);
+            std::atomic_thread_fence (std::memory_order_release);
+            f.peak.store (v.peak, std::memory_order_relaxed);
+            f.held.store (v.held, std::memory_order_relaxed);
+            f.hold.store (v.hold, std::memory_order_relaxed);
+            f.index.store (tick, std::memory_order_release);
+        }
+        bool readFast (int64_t tick, FastLevel& v) const noexcept
+        {
+            const auto& f = fast[(size_t) (((tick % kFastRing) + kFastRing) % kFastRing)];
+            if (f.index.load (std::memory_order_acquire) != tick) return false;
+            v = { f.peak.load (std::memory_order_relaxed), f.held.load (std::memory_order_relaxed), f.hold.load (std::memory_order_relaxed) };
+            std::atomic_thread_fence (std::memory_order_acquire);
+            return f.index.load (std::memory_order_relaxed) == tick;
         }
 
         void resetRing() noexcept
         {
             for (auto& f : ring)
-                f.seq.store (-1, std::memory_order_relaxed);
-            live.seq.store (-1, std::memory_order_relaxed);
+                f.seq.store (kEmpty, std::memory_order_relaxed);
+            for (auto& f : fast)
+                f.index.store (kEmpty, std::memory_order_relaxed);
+            fastLive.store (kSilenceDb);
+            live.seq.store (kEmpty, std::memory_order_relaxed);
             liveCount.store (0);
             segmentStart.store (INT64_MIN);
             for (auto& r : reductionCurve) r.store (0.0f);
@@ -124,6 +155,8 @@ namespace breath
         int  getMasterSlot (int family) const noexcept          { return masterSlots[(size_t) juce::jlimit (0, kNumFamilies - 1, family)].load (std::memory_order_relaxed); }
         int  getSyncDelay() const noexcept                      { return syncDelay.load (std::memory_order_relaxed); }
         void reportRealtimeBlockSize (int numSamples) noexcept;
+        // La taille de buffer a changé dans l'hôte : le délai de synchro est remesuré au prochain bloc.
+        void remeasureSyncDelay() noexcept                      { syncDelayMeasured.store (false); }
 
         // --- Côté interface (thread de l'interface uniquement) ---------------
         struct InstanceInfo

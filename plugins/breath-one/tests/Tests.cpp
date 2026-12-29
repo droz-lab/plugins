@@ -700,13 +700,25 @@ int main()
         hub.selectSnapshot (0);
         a.amount = 0.8f;
         hub.setRelation (rig[0].getSlot(), rig[1].getSlot(), a);
+    }
 
-        // Lookahead auto : latence = délai de synchro.
-        rig[1].getParams().getParameter ("autoLookahead")->setValueNotifyingHost (1.0f);
-        rig.render ({ 256 }, 0, 27);
-        check (rig[1].getLatencyInSamples() == hub.getSyncDelay(), "Lookahead auto = delai de synchro (" + juce::String (hub.getSyncDelay()) + " echantillons)");
-        rig[1].getParams().getParameter ("autoLookahead")->setValueNotifyingHost (0.0f);
-        rig.render ({ 256 }, 0, 28);
+    // --- 5a. Kick Bass : export identique au temps réel ----------------------
+    {
+        const int a = rig[0].getSlot(), b = rig[1].getSlot();
+        const auto avant = hub.getRelation (a, b);
+        breath::RelationSettings kb;
+        kb.setKickBass (true);
+        hub.setRelation (a, b, kb);
+        auto* la = rig[1].getParams().getParameter ("lookahead");
+        const float avantLa = la->getValue();
+        la->setValueNotifyingHost (la->convertTo0to1 (14.0f));
+        const auto direct = rig.render ({ 256, 256, 200, 256, 77, 256 }, 0, 43);
+        const auto parallele = rig.render ({ 1024 }, 1, 0), inverse = rig.render ({ 64, 100, 31 }, 2, 0);
+        float creux = 0.0f;
+        for (int i = 0; i < kLen; ++i) creux = juce::jmax (creux, std::abs (direct[1][(size_t) i][0] - rig.inputs[1][(size_t) i][0]));
+        check (creux > 0.1f && maxDiff (direct, parallele) == 0.0f && maxDiff (direct, inverse) == 0.0f, "Kick Bass : export identique au temps reel");
+        la->setValueNotifyingHost (avantLa);
+        hub.setRelation (a, b, avant);
     }
 
     // --- 5b. Pas de clic : kick + sub pur ----------------------------------
@@ -797,6 +809,212 @@ int main()
         std::printf ("        kick + sub : reduction max %.1f dB, discontinuite max = %.1f x la normale\n", peakDuck, worst / ref);
         check (peakDuck > 6.0f, "Kick + sub : le sub est bien creuse");
         check (worst / ref < 6.0f, "Kick + sub : aucun clic (avant correction : 127x la normale)");
+    }
+
+    // --- 5c. Kick Bass : précision du creux, boucle, relance en pleine lecture ---
+    {
+        rig.stopAll();
+        std::unique_ptr<BreathAudioProcessor> kick (static_cast<BreathAudioProcessor*> (createPluginFilter()));
+        std::unique_ptr<BreathAudioProcessor> bass (static_cast<BreathAudioProcessor*> (createPluginFilter()));
+        FakePlayHead hk, hb;
+        auto setP = [] (BreathAudioProcessor& p, const char* id, float v) { auto* q = p.getParams().getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        int rank = 1;
+        for (auto* pr : { kick.get(), bass.get() })
+        {
+            pr->setPlayConfigDetails (2, 2, kSr, 256);
+            setP (*pr, "priority", (float) rank++);
+            setP (*pr, "family", 2.0f);
+        }
+        kick->setPlayHead (&hk);
+        bass->setPlayHead (&hb);
+
+        const breath::RelationSettings usine;
+        check (juce::exactlyEqual (usine.amount, 1.0f) && kick->getParams().getRawParameterValue ("slot1_amount")->load() > 99.9f, "Quantite par defaut : 100 %");
+        auto rel = usine;
+        rel.releaseMs = 77.0f;
+        rel.setKickBass (true);
+        check (rel.maxReduction >= 48.0f && rel.highHz <= 150.0f && rel.releaseMs <= 10.0f, "Kick Bass : max, zone et temps adaptes d'office");
+        auto retour = rel;
+        retour.setKickBass (false);
+        check (juce::exactlyEqual (retour.releaseMs, 77.0f) && juce::exactlyEqual (retour.maxReduction, usine.maxReduction) && juce::exactlyEqual (retour.highHz, usine.highHz),
+               "Kick Bass decoche : reglages d'avant");
+
+        // Kick de 60 ms coupé net (claquement + 55 Hz), toutes les 500 ms ; piste creusée : note tenue.
+        const int kickLen = (int) (0.060 * kSr), period = (int) (0.5 * kSr), n = 256;
+        auto kickAt = [&] (int64_t i)
+        {
+            const int k = (int) (((i % period) + period) % period);
+            if (k >= kickLen) return 0.0f;
+            const float t = (float) k / (float) kSr;
+            return 0.8f * std::sin (juce::MathConstants<float>::twoPi * (55.0f * t + 1.5f * (1.0f - std::exp (-t * 60.0f)))) + 0.3f * std::exp (-t * 900.0f);
+        };
+        // Joue nBlocks blocs ; loopAt > 0 : la timeline revient à 0 tous les loopAt échantillons, le son de la basse continue.
+        auto play = [&] (float hz, int nBlocks, int loopAt, int restartAt)
+        {
+            for (auto* pr : { kick.get(), bass.get() }) pr->prepareToPlay (kSr, 256);
+            juce::MidiBuffer m;
+            juce::AudioBuffer<float> bk (2, n), bb (2, n);
+            std::vector<float> out;
+            for (int b = 0; b < nBlocks; ++b)
+            {
+                const int64_t pos = (int64_t) b * n, line = loopAt > 0 ? pos % loopAt : pos;
+                if (b == restartAt) bass->prepareToPlay (kSr, 256);   // ce que fait l'hôte quand la latence change
+                for (int k = 0; k < n; ++k)
+                    for (int c = 0; c < 2; ++c)
+                    {
+                        bk.setSample (c, k, kickAt (line + k));
+                        bb.setSample (c, k, 0.5f * std::sin (juce::MathConstants<float>::twoPi * hz * (float) ((double) (pos + k) / kSr)));
+                    }
+                hk.time = hb.time = line;
+                bass->processBlock (bb, m);     // la basse d'abord : le cas le plus défavorable
+                kick->processBlock (bk, m);
+                for (int k = 0; k < n; ++k) out.push_back (bb.getSample (0, k));
+            }
+            return out;
+        };
+        const auto connect = [&] { hub.setRelation (kick->getSlot(), bass->getSlot(), rel); };
+        const float syncMs = (float) hub.getSyncDelay() * 1000.0f / (float) kSr;
+
+        // Précision : note à 500 Hz sous une coupure à 2 kHz, pour lire le gain toutes les 2 ms.
+        auto edges = [&] (const std::vector<float>& o, int late, float& downMs, float& upMs, float& depthDb)
+        {
+            const int w = (int) (kSr / 500.0);
+            auto level = [&] (int i) { float p = 0.0f; for (int k = 0; k < w; ++k) p = juce::jmax (p, std::abs (o[(size_t) (i + k)])); return p; };
+            const int start = 2 * period + late;
+            downMs = upMs = 999.0f;
+            depthDb = 0.0f;
+            bool down = false;
+            for (int i = start - (int) (0.03 * kSr); i < start + (int) (0.3 * kSr); i += 8)
+            {
+                const float l = level (i), ms = (float) (i + w / 2 - start) * 1000.0f / (float) kSr;
+                depthDb = juce::jmin (depthDb, juce::Decibels::gainToDecibels (l / 0.5f));
+                if (! down && l < 0.25f) { down = true; downMs = ms; }
+                if (down && l > 0.25f) { upMs = ms - 60.0f; break; }
+            }
+        };
+        rel.highHz = 2000.0f;
+        {
+            connect();
+            for (const float look : { 0.0f, std::ceil (syncMs * 10.0f) / 10.0f + 1.2f, std::ceil (syncMs * 10.0f) / 10.0f + 12.0f })
+            {
+                setP (*bass, "lookahead", look);
+                const auto o = play (500.0f, 400, 0, -1);
+                const int lat = bass->getLatencyInSamples();
+                float down, up, depth;
+                edges (o, lat, down, up, depth);
+                std::printf ("        Kick Bass, Lookahead %.1f ms (synchro %.1f ms) : baisse a %+.1f ms du kick, remontee %+.1f ms apres sa fin, creux %.0f dB\n", look, syncMs, down, up, depth);
+                if (look > 0.0f)
+                {
+                    check (std::abs (down) < 2.0f, "Kick Bass : la basse baisse avec le kick");
+                    check (up > -3.0f && up < (look > syncMs + 10.0f ? 7.0f : 20.0f), "Kick Bass : la basse remonte a la fin du kick");
+                }
+                else check (down < syncMs + 3.0f && up < syncMs + 20.0f, "Kick Bass sans Lookahead : seul le delai de synchro reste");
+                check (depth < -30.0f, "Kick Bass : coupure quasi totale");
+            }
+        }
+
+        // Mode normal : le grave retombe avec le son, plus 85 ms après.
+        {
+            auto r = usine;
+            r.maxReduction = 24.0f; r.attackMs = 0.1f; r.releaseMs = 5.0f; r.highHz = 300.0f; r.resolution = 0.0f;
+            hub.setRelation (kick->getSlot(), bass->getSlot(), r);
+            setP (*bass, "lookahead", 0.0f);
+            for (auto* pr : { kick.get(), bass.get() }) pr->prepareToPlay (kSr, 256);
+            juce::MidiBuffer m;
+            juce::AudioBuffer<float> bk (2, n), bb (2, n);
+            float lastMs = 0.0f;
+            for (int64_t pos = 0; pos < period; pos += n)
+            {
+                for (int k = 0; k < n; ++k) for (int c = 0; c < 2; ++c) { bk.setSample (c, k, kickAt (pos + k)); bb.setSample (c, k, 0.0f); }
+                hk.time = hb.time = pos;
+                bass->processBlock (bb, m);
+                kick->processBlock (bk, m);
+                float red = 0.0f;
+                for (auto& v : hub.slot (bass->getSlot()).reductionCurve) red = juce::jmax (red, v.load());
+                if (red > 6.0f) lastMs = (float) (pos + n) * 1000.0f / (float) kSr;
+            }
+            std::printf ("        Mode normal, attaque et release au minimum : reduction finie %.0f ms apres la fin du kick\n", lastMs - 60.0f);
+            check (lastMs > 20.0f && lastMs - 60.0f < syncMs + 45.0f, "Mode normal : le grave se libere vite apres le kick");
+        }
+
+        // Clics, sur un vrai sub à 45 Hz : lecture droite, puis boucle avec Lookahead.
+        rel.highHz = 150.0f;
+        rel.threshold = -30.0f;
+        connect();
+        setP (*bass, "lookahead", 12.0f);
+        auto steepest = [&] (const std::vector<float>& o)
+        {
+            // Dérivée seconde : quasi nulle sur un sub, énorme sur une vraie cassure.
+            float v = 0.0f;
+            for (size_t i = (size_t) kSr / 4; i < o.size(); ++i)
+                v = juce::jmax (v, std::abs (o[i] - 2.0f * o[i - 1] + o[i - 2]));
+            return v;
+        };
+        const float droit = steepest (play (45.0f, 500, 0, -1));
+        const float boucle = steepest (play (45.0f, 500, 93 * n, -1));
+        const float saut = 0.5f * juce::MathConstants<float>::twoPi * 45.0f / (float) kSr;
+        std::printf ("        Kick Bass, sub 45 Hz : cassure max %.5f (droit), %.5f (boucle) ; pas normal %.5f\n", droit, boucle, saut);
+        check (droit < saut, "Kick Bass : pas de clic");
+        check (boucle < saut, "Boucle avec Lookahead : ni trou ni clic");
+
+        // Relance du plugin en pleine lecture : la relation continue de marcher.
+        rel.highHz = 2000.0f;
+        connect();
+        const auto o = play (500.0f, 400, 0, 100);
+        float down, up, depth;
+        edges (o, bass->getLatencyInSamples(), down, up, depth);
+        check (depth < -30.0f, "Plugin relance en pleine lecture : la basse est toujours creusee");
+
+        // Tout premier kick, à la position 0 : creusé comme les suivants (Lookahead tout juste suffisant).
+        setP (*bass, "lookahead", std::ceil (syncMs * 10.0f) / 10.0f + 1.2f);
+        rel.lowHz = 500.0f;   // bord bas caché en Kick Bass : ne doit rien changer
+        connect();
+        {
+            const auto p = play (500.0f, 400, 0, -1);
+            const int late = bass->getLatencyInSamples();
+            auto level = [&] (int i) { float v = 0.0f; for (int k = 0; k < 96; ++k) v = juce::jmax (v, std::abs (p[(size_t) (i + k)])); return juce::Decibels::gainToDecibels (v); };
+            const float premier = level (late + 480), troisieme = level (late + 2 * period + 480);
+            std::printf ("        Kick Bass, 10 ms apres le coup : premier kick %.0f dB, troisieme %.0f dB\n", premier, troisieme);
+            check (std::abs (premier - troisieme) < 4.0f && premier < -30.0f, "Kick Bass : le premier kick est creuse comme les autres");
+        }
+
+        // Une valeur non finie en entrée ne laisse pas de trace ; un kick que l'hôte ne traite plus ne creuse plus.
+        {
+            juce::MidiBuffer m;
+            juce::AudioBuffer<float> bk (2, n), bb (2, n);
+            auto run = [&] (bool avecKick, int64_t from, int blocks, bool nan)
+            {
+                float peak = 0.0f, creux = 1.0f;
+                for (int b = 0; b < blocks; ++b)
+                {
+                    const int64_t pos = from + (int64_t) b * n;
+                    for (int k = 0; k < n; ++k) for (int c = 0; c < 2; ++c)
+                    {
+                        bk.setSample (c, k, 0.7f * std::sin (juce::MathConstants<float>::twoPi * 55.0f * (float) (pos + k) / (float) kSr));
+                        bb.setSample (c, k, 0.5f * std::sin (juce::MathConstants<float>::twoPi * 500.0f * (float) (pos + k) / (float) kSr));
+                    }
+                    if (nan && b == 0) bb.setSample (0, 10, std::numeric_limits<float>::quiet_NaN());
+                    hk.time = hb.time = pos;
+                    if (avecKick) kick->processBlock (bk, m);
+                    bass->processBlock (bb, m);
+                    if (b < blocks - 20) continue;
+                    float v = 0.0f;
+                    for (int k = 0; k < n; ++k) { const float x = bb.getSample (0, k); if (! std::isfinite (x)) return std::pair { 99.0f, 99.0f }; v = juce::jmax (v, std::abs (x)); }
+                    peak = juce::jmax (peak, v);
+                    creux = juce::jmin (creux, v);
+                }
+                return std::pair { peak, creux };
+            };
+            const auto joue = run (true, 48000, 200, true);
+            check (joue.first < 0.05f, "Valeur non finie en entree : sortie finie, basse toujours creusee");
+            const auto fantome = run (false, 48000, 150, false);
+            check (fantome.second > 0.4f, "Kick que l'hote ne traite plus : la basse n'est plus creusee");
+            hb.playing = false;
+            run (true, 0, 60, false);
+            const auto arret = run (false, 0, 150, false);
+            check (arret.second > 0.4f, "Transport arrete, kick plus traite : la basse remonte");
+        }
+        setP (*bass, "lookahead", 0.0f);
     }
 
     // --- 6. Performance : 12 instances, toutes les relations actives ---------

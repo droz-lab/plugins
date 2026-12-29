@@ -456,6 +456,17 @@ namespace breath::ui
                                                      "Relation choisie : avec cette piste. Self : avec toutes les pistes de la famille. Ne change pas le son."));
         viewMask.onChange = [this] (bool on) { if (! updating) proc.viewMasking = on; };
         addAndMakeVisible (viewMask);
+        kickBass.setTooltip (juce::String::fromUTF8 ("Pour un kick seul sur une basse : dès que le kick dépasse le seuil, tout ce qui est sous la limite haute baisse d'un bloc, "
+                                                     "et remonte dès qu'il se tait. Descend le max d'office ; décocher remet les réglages d'avant."));
+        kickBass.onChange = [this] (bool on)
+        {
+            if (updating) return;
+            auto s = hub.getRelation (source(), target());
+            s.setKickBass (on);
+            hub.beginEdit(); hub.setRelation (source(), target(), s); hub.endEdit();
+            refresh();
+        };
+        addAndMakeVisible (kickBass);
         hardMode.setTooltip (juce::String::fromUTF8 ("Soft : réduction douce (jusqu'à 24 dB). Hard : réduction franche, jusqu'à 70 dB."));
         hardMode.onChange = [this] (int) { if (! updating) { hub.beginEdit(); apply(); hub.endEdit(); } };
         addAndMakeVisible (hardMode);
@@ -485,7 +496,7 @@ namespace breath::ui
         const RelationSettings d;
         setup (amount, 0.0, 1.0, d.amount);
         setup (attack, 0.1, 300.0, d.attackMs, 5.0);
-        setup (release, 5.0, 1000.0, d.releaseMs, 120.0);
+        setup (release, 3.0, 1000.0, d.releaseMs, 120.0);
         setup (resolution, 0.0, 1.0, d.resolution);
         detailTilt.setTooltip (juce::String::fromUTF8 ("Détail bas | haut : résolution plus fine (vers le haut) ou plus large (vers le bas) "
                                                        "dans le bas et dans le haut du spectre."));
@@ -554,6 +565,7 @@ namespace breath::ui
         s.hard = hardMode.getSelected() == 1;
         s.maxReduction = juce::jmin (s.maxReduction, s.maxLimit());
         s.amount = (float) amount.getValue();
+        if (s.kickBass && attack.getValue() < 1.0) attack.setValue (1.0, juce::dontSendNotification);   // plus court claquerait
         s.attackMs = (float) attack.getValue();
         s.releaseMs = (float) release.getValue();
         s.resolution = (float) resolution.getValue();
@@ -574,7 +586,7 @@ namespace breath::ui
         const int u = source(), l = target();
         const bool ok = hub.isActive (u) && hub.isActive (l) && (mode == Mode::matrix || hub.isRelationVisible (u, l));
 
-        for (auto* c : std::initializer_list<juce::Component*> { &enabled, &masking, &autoThr, &softMax, &hardMode,
+        for (auto* c : std::initializer_list<juce::Component*> { &enabled, &masking, &autoThr, &softMax, &kickBass, &hardMode,
                                                                  &amount, &attack, &release, &resolution, &detailTilt, &attackTilt, &releaseTilt })
             c->setVisible (ok);
 
@@ -609,6 +621,14 @@ namespace breath::ui
                 sl->setEnabled (on);
             for (auto* t : { &detailTilt, &attackTilt, &releaseTilt })
                 t->setEnabled (on);
+            kickBass.setState (s.kickBass);
+            const RelationSettings usine;
+            attack.setDoubleClickReturnValue (true, s.kickBass ? RelationSettings::kKickAttackMs : usine.attackMs);
+            release.setDoubleClickReturnValue (true, s.kickBass ? RelationSettings::kKickReleaseMs : usine.releaseMs);
+            kickBass.setEnabled (! isSelf && on);
+            if (s.kickBass && ! isSelf)   // sans effet dans ce mode : le grave baisse d'un bloc
+                for (auto* c : std::initializer_list<juce::Component*> { &masking, &autoThr, &softMax, &hardMode, &resolution, &detailTilt, &attackTilt, &releaseTilt })
+                    c->setEnabled (false);
         }
         repaint();
     }
@@ -631,6 +651,7 @@ namespace breath::ui
     void RelationPanel::resized()
     {
         enabled.setBounds (getWidth() - 32, 30, 22, 26);
+        kickBass.setBounds (getWidth() - 108, 4, 100, 24);
         float y = 64.0f;
         const float rh = rowHeight();
         for (size_t i = 0; i < rows.size(); ++i)
@@ -678,8 +699,7 @@ namespace breath::ui
 
     void RelationPanel::paint (juce::Graphics& g)
     {
-        drawCaption (g, mode != Mode::matrix ? juce::String::fromUTF8 ("Relation") : juce::String::fromUTF8 ("Relation sélectionnée"),
-                     { 16.0f, 8.0f, 240.0f, 16.0f });
+        drawCaption (g, "Relation", { 16.0f, 8.0f, 120.0f, 16.0f });
         const int u = source(), l = target();
         const bool ok = hub.isActive (u) && hub.isActive (l) && (mode == Mode::matrix || hub.isRelationVisible (u, l));
         if (! ok)

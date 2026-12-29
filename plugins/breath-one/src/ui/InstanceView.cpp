@@ -34,7 +34,6 @@ namespace breath::ui
           makeupAtt (p.getParams(), "makeup", makeup),
           lookAtt (p.getParams(), "lookahead", lookahead),
           autoMakeup (p.getParams(), "autoMakeup", "Auto"),
-          autoLook (p.getParams(), "autoLookahead", ""),
           stereo (*p.getParams().getParameter ("stereoType"), { "L/R", "M/S" }),
           linkAtt (p.getParams(), "link", link),
           delta (p.getParams(), "delta", juce::String::fromUTF8 ("Delta")),
@@ -94,9 +93,6 @@ namespace breath::ui
         for (auto* sl : { &mix, &makeup, &lookahead })
             sl->setVelocityModeParameters (0.25, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
         addAndMakeVisible (autoMakeup);
-        autoLook.setTooltip (juce::String::fromUTF8 ("Lookahead auto : se cale sur le délai de synchro entre instances "
-                                                     "(réaction sans retard, avec la plus petite latence possible)."));
-        addAndMakeVisible (autoLook);
         addAndMakeVisible (stereo);
         addAndMakeVisible (delta);
         addAndMakeVisible (bypass);
@@ -126,9 +122,7 @@ namespace breath::ui
             lastBypassed = byp;
             repaint();
         }
-        const bool al = proc.getParams().getRawParameterValue ("autoLookahead")->load() > 0.5f;
-        lookahead.setEnabled (! al);
-        const int sync = proc.getHub().getSyncDelay();
+        const int sync = proc.getHub().getSyncDelay() + 65536 * proc.getLatencyInSamples();
         const float a = proc.getAutoMakeupDb();
         if (sync != lastSync || std::abs (a - lastAuto) > 0.05f)
         {
@@ -166,7 +160,6 @@ namespace breath::ui
         makeup.setBounds (knob (cards[1]));
         lookahead.setBounds (knob (cards[2]));
         autoMakeup.setBounds (inner (cards[1]).removeFromTop (14.0f).removeFromRight (50.0f).toNearestInt().expanded (0, 4));
-        autoLook.setBounds (inner (cards[2]).removeFromTop (14.0f).removeFromRight (15.0f).toNearestInt().expanded (0, 4));
         stereo.setBounds (inner (cards[3]).withTrimmedTop (28.0f).withSize (72.0f, 24.0f).toNearestInt());
         for (int i = 0; i < 2; ++i)
             (i == 0 ? link : focus).setBounds (stereoCell (i).withTrimmedTop (9.0f).withSizeKeepingCentre (60.0f, 60.0f).toNearestInt());
@@ -245,13 +238,13 @@ namespace breath::ui
         // Indication : délai de synchronisation entre instances.
         const double sr = juce::jmax (1.0, proc.getSampleRateSafe());
         const double syncMs = proc.getHub().getSyncDelay() * 1000.0 / sr;
-        const bool autoLa = proc.getParams().getRawParameterValue ("autoLookahead")->load() > 0.5f;
-        const double la = autoLa ? proc.getLatencyInSamples() * 1000.0 / sr : lookahead.getValue();
+        const double la = lookahead.getValue();
         if (la <= 0.0) value (cards[2], "Off", "");
         else           value (cards[2], juce::String (la, 1), "ms");
         const bool ok = la + 0.05 >= syncMs;
-        hintText (cards[2], autoLa ? juce::String::fromUTF8 ("Auto · réaction sans retard")
-                                   : (ok ? juce::String::fromUTF8 ("Réaction sans retard") : "Synchro " + juce::String (syncMs, 1) + " ms"),
+        // La latence affichée est celle annoncée à l'hôte : elle doit être la même dans le DAW.
+        hintText (cards[2], (ok ? juce::String::fromUTF8 ("À l'heure") : juce::String::fromUTF8 ("À l'heure dès ") + juce::String (std::ceil (syncMs * 10.0) / 10.0, 1) + " ms")
+                                + "\n" + juce::String (proc.getLatencyInSamples()) + " samples",
                   ok ? colours::accent : colours::text3);
     }
 

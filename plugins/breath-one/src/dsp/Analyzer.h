@@ -24,12 +24,14 @@ namespace breath
         // phase : position de la trame dans le cycle de l'analyse longue (0 .. kLowsEvery-1),
         // alignée sur la timeline. À la phase 0 l'analyse des graves est recalculée ; entre deux
         // calculs, elle est interpolée (pas de marches dans la détection des graves).
-        void compute (float* bandsDb, int phase) noexcept;
+        // lowCapDb : plafond des graves (niveau réel de la piste). La fenêtre longue continue
+        // d'« entendre » un son ~85 ms après sa fin ; le plafond la fait retomber avec le son.
+        void compute (float* bandsDb, int phase, float lowCapDb) noexcept;
 
         // Analyse courte seule (utilisée pour comparer les deux voies stéréo).
         void computeShort (float* bandsDb) noexcept { shortFft.run (history, writePos, mask, bandsDb); }
 
-        static constexpr int kLowsEvery = 4;   // analyse des graves toutes les 4 trames
+        static constexpr int kLowsEvery = 2;   // analyse des graves toutes les 2 trames
 
     private:
         struct Weight { int bin; float w; };

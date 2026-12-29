@@ -5,6 +5,8 @@
 #include "hub/BreathHub.h"
 #include "dsp/Analyzer.h"
 #include "dsp/FilterBank.h"
+#include "dsp/LevelFollower.h"
+#include "dsp/LowSplit.h"
 
 class BreathAudioProcessor;
 
@@ -32,7 +34,7 @@ public:
 
     // --- Audio ---------------------------------------------------------------
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
-    void releaseResources() override {}
+    void releaseResources() override;
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
@@ -105,10 +107,15 @@ private:
 
     // Moteur
     void startSegment (int64_t position);
-    void resetDsp();
+    void resetDsp();              // tout (préparation par l'hôte)
+    void resetDetection();        // ce qui écoute, pas ce qui traite le son
+    void updateLatency (bool now);
     void controlTick (int64_t s, int syncDelay, bool offline);
     bool fetchFrame (int u, int64_t r, bool offline, breath::FrameData& out);
     bool readLive (int u, breath::FrameData& out) const;
+    breath::FastLevel readKickLevel (int u, int64_t tick, bool offline, const breath::FastLevel& previous);
+    template <typename Ready> bool waitForSource (int u, Ready&& ready);
+    void kickTick (int u, const breath::RelationSettings& rel, float thrShift, float depth, int64_t s, int syncDelay, bool offline);
     void publishFrame (int64_t sampleIndex);
 
     juce::AudioProcessorValueTreeState apvts;
@@ -134,7 +141,6 @@ private:
     std::array<juce::String, breath::kNumSlots> slotNames { "Self", "Source 1", "Source 2", "Source 3", "Source 4",
                                                            "Source 5", "Source 6", "Source 7", "Source 8" };
     std::atomic<float>* pFamily = nullptr;
-    std::atomic<float>* pAutoLook = nullptr;
 
     // Identité
     int slotIndex = -1;
@@ -165,7 +171,32 @@ private:
     std::array<TimeCache, breath::kMaxInstances> timeCache {};
     breath::FilterBank bank;
 
+    // Mode Kick Bass : le niveau de la source commande directement un gain sur le grave.
+    struct KickRelation
+    {
+        breath::FastLevel level;
+        float target = 0.0f, env = 0.0f;   // env : 0 = ouvert, 1 = creusé
+        float floorTarget = 1.0f, floor = 1.0f, up = 1.0f, down = 1.0f, hz = 150.0f;
+        bool on = false;
+    };
+    breath::LevelFollower follower;
+    breath::LowSplit split;
+    std::array<KickRelation, breath::kMaxInstances> kicks {};
+    std::array<int, breath::kMaxInstances> kickList {};
+    int numKicks = 0;
+    float splitMix = 0.0f, splitGain = 1.0f, splitHz = 150.0f;
+    bool splitWanted = false, splitPrime = false;   // splitPrime : départ de lecture, le séparateur est en place d'emblée
+    float fastPeak = breath::kSilenceDb;
+
+    // Sources que l'hôte ne traite plus (désactivées, gelées) : leurs dernières données ne valent plus rien.
+    std::array<int64_t, breath::kMaxInstances> progressSeen {};
+    std::array<int, breath::kMaxInstances> quietFor {};
+    bool isStale (int u) const noexcept { return u != slotIndex && ! isNonRealtime() && quietFor[(size_t) u] > juce::jmax ((int) (0.1 * sr), 4 * hub->getSyncDelay()); }
+
     bool timelineMode = false;
+    bool jumped = false;          // segment ouvert par un saut en pleine lecture (boucle), pas par un départ
+    int hostBlock = 0;
+    float lastMacro = 1.0f;
     int64_t expectedPos = 0, segmentStart = INT64_MIN, liveCounter = 0, liveFrameCount = 0;
 
     // Valeurs « publiées » dans les trames (lues en début de bloc)
@@ -183,6 +214,9 @@ private:
     // Lookahead
     std::vector<float> delayBuf[2];
     int delayMask = 0, delayWrite = 0;
+    int delayNow = 0, delayBefore = 0;     // changement de latence : fondu entre les deux retards
+    float delayFade = 0.0f;
+    int latencySeen = 0;
 
     // Lissages
     float mixS = 1.0f, bypS = 0.0f, deltaS = 0.0f, bypassAllS = 0.0f;
