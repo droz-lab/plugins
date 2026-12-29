@@ -37,12 +37,18 @@ private:
         Poignee poignee;
         std::unique_ptr<Ecran> ecran;
         std::vector<std::unique_ptr<Potard>> potards;
+        // Reverb : un second ecran (son EQ), echange par un bouton a cote du nom
+        std::unique_ptr<Ecran> ecran2;
+        std::unique_ptr<juce::TextButton> bascule;
+        std::unique_ptr<Inter> marche2;
+        bool vue2 = false;
         Module (const juce::String& nom, const juce::String& aide) : marche (nom, aide) {}
     };
 
     Module& module (fx::Module id, const char* nom, const char* idMarche, int largeur, std::unique_ptr<Ecran> ecran);
     void potard (Module& m, const char* id, const char* nom, const char* aide, const char* suffixe = "");
     void placerModules();
+    void montrerVue2 (Module&, bool);
     int moduleSous (juce::Point<int> p) const;
     void deplacer (int id, int cible);
     void timerCallback() override;
@@ -57,7 +63,12 @@ private:
     std::unique_ptr<Ecran> fader;
     Potard entree { fr ("Entrée"), fr ("Gain d'entrée de la chaîne FX, avant tous les modules."), " dB" };
     juce::TextButton reset { "Reset" };
-    juce::Rectangle<int> zoneSortie;
+    Potard pitchMaster { "Pitch master",
+                         fr ("Pitch master : décale le pitch de TOUS les layers (SYNTH compris), de -24 à +24 demi-tons. "
+                             "Ce n'est pas un effet sur le son fini : chaque layer est joué plus grave ou plus aigu (plus long "
+                             "ou plus court). Les frontières, fondus et courbes restent à leur place. Double-clic : 0."),
+                         " st" };
+    juce::Rectangle<int> zoneSortie, zoneDepart;
     fx::Ordre ordreAffiche = 0;
     int cible = -1;
 };

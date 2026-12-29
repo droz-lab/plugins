@@ -1,0 +1,64 @@
+# Fiche : Breath One
+
+<!-- Plugin ne dans le depot Breath-Plugin- de yoy. Fiche ecrite a partir de ce que le plugin fait deja (Breath One V0.1).
+Mode d'emploi : README.md. Fonctionnement detaille : docs/ARCHITECTURE.md. -->
+
+## Intention
+
+Faire de la place entre les pistes. On met Breath One sur plusieurs pistes, on les classe (kick, basse, voix...), et chaque piste creuse celles du dessous, seulement aux frequences ou elles se genent et seulement quand elle joue. Une piste peut aussi se creuser elle-meme (Self) : compresseur multibande ou anti-resonances. Pour le mix.
+
+## References d'ecoute
+
+- Soothe 3 : la suppression de resonances (Self + Seuil auto) et les tilts bas / haut. Pas son traitement par FFT : ici, des filtres sans latence.
+- FabFilter Pro-MB et Pro-Q 4 : les gestes sur le graphique et la vue de toutes les instances. Pas leurs bandes a creer a la main.
+
+## Signal
+
+- Entree mono ou stereo -> mesure du spectre (FFT, 128 bandes, tous les 128 echantillons) -> publiee aux autres instances de la meme famille.
+- Pour chaque relation : niveau de la source au-dessus du seuil -> reduction par bande -> attaque / release. Entre plusieurs sources : la plus forte par bande, pas la somme.
+- Retard de Lookahead -> 64 ou 128 filtres en cloche a phase minimale (L/R ou M/S) -> make-up -> Delta -> Dry/Wet -> Bypass -> sortie.
+- Latence : 0 par defaut, sinon celle du Lookahead (10 ms au plus, ou calee sur la synchro en Auto), annoncee a l'hote. Pas de MIDI. Pas cale au tempo, mais sur la position de lecture : l'export est identique a l'ecoute.
+
+## Reglages en facade
+
+Les reglages de chaque relation (attaque, release, resolution, courbes...) se font sur le graphique et dans le panneau de droite. La Quantite et le seuil de chacune s'automatisent (slot0 = Self, slot1 a slot8 = les sources).
+
+| id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
+|---|---|---|---|---|
+| breath | Breath | 0 a 100 % | 100 % | dose toutes les relations de la famille d'un coup |
+| slot0_amount | Quantite (Self) | 0 a 100 % | 50 % | la piste se creuse elle-meme plus ou moins fort |
+| mix | Dry/Wet | 0 a 100 % | 100 % | melange avec le son d'origine |
+| makeup | Make-up | -12 a +24 dB | 0 dB | remonte le volume perdu |
+| lookahead | Lookahead | 0 a 10 ms | 0 ms | l'attenuation arrive plus tot sur les attaques, contre un peu de latence |
+| link | Link | 0 a 100 % | 100 % | plus bas : chaque voie est creusee selon sa propre energie |
+| focusA | Focus L/M | 0 a 100 % | 100 % | part de la reduction sur la gauche (ou le mid) |
+| focusB | Focus R/S | 0 a 100 % | 100 % | part de la reduction sur la droite (ou le side) |
+
+## Cas limites
+
+- Silence en entree, puis reprise du son : silence en sortie, reprise sans clic.
+- Niveau d'entree a 0 dBFS, reglages au maximum : le traitement ne fait que baisser ; seul le make-up (+24 dB, et +12 dB au plus en Auto) peut monter le niveau. Pas de limiteur en sortie.
+- Transport arrete : analyse en direct. Boucle ou saut de position : l'analyse repart proprement du nouveau point.
+- Automation rapide d'un reglage : lissee (20 ms), changement de hierarchie en fondu (150 ms).
+- 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : fonctionne (tests communs).
+- Freeze ou export d'une piste seule : les autres pistes ne tournent pas, leur influence manque ; un avertissement s'affiche.
+- DAW qui isole les plugins (Bitwig en mode Individually) : les instances ne se voient pas ; un avertissement s'affiche.
+
+## Qualite attendue
+
+Pas de saturation : pas de repliement. Environ 2 % d'un coeur seul, 5 a 8 % par instance avec 12 instances toutes reliees (pire cas mesure). Latence nulle par defaut. Bypass : signal d'origine exact.
+
+## Comment on verifie
+
+- Tests communs (`BreathOne_outil test`) et tests d'origine (`tests/Tests.cpp`) : export egal a l'ecoute avec 4 instances, pas de clic, relations, familles, snapshots.
+- Ecoute, seul : `boucles/batterie-basse-resonance.wav`, Self a 100 %, Seuil auto : la resonance qui balaie doit s'effacer, le kick rester entier.
+- Ecoute, a deux : une instance sur un kick, une sur une basse en dessous : la basse s'ouvre a chaque coup, sans pompage dans les aigus.
+
+## Hors perimetre
+
+- Reglages propres a chaque piste (Dry/Wet, Make-up, Stereo) depuis l'onglet Ensemble : dans `docs/BACKLOG.md`.
+- Compatibilite avec l'ancien Breath (V0.1 a V0.3) dans un meme projet.
+
+## Questions ouvertes
+
+- SUPPOSE : la version Droz garde les codes VST3 d'origine. Elle remplace donc la Breath One V0.1 deja installee et rouvre ses projets.
