@@ -124,36 +124,6 @@ int Courbes::segmentEn (const Courbe& q, float p)
     return i >= 0 && i < (int) q.size() - 1 ? i : -1;
 }
 
-bool Courbes::bloc (float& a, float& b) const
-{
-    const auto* l = ctx.lane (rang);
-    if (l == nullptr || l->type != Type::sample)
-        return false;
-    const auto s = ctx.p.banque.son (l->smp.id);
-    if (s == nullptr)
-        return false;
-    const double D = ctx.e().duree (ctx.p.bpm());
-    a = l->smp.fit != 0 ? 0.0f : (float) uDe (ctx.e().centre, l->smp.debut);
-    b = l->smp.fit == 1 ? 1.0f : l->smp.fit == 2 ? ctx.e().centre : l->smp.boucle ? 1.0f : juce::jmin (1.0f, a + (float) (s->secondes() / D));
-    if (const auto r = ctx.p.atelier.dernier(); r != nullptr && l->smp.fit == 0 && ! l->smp.boucle)
-        if (const auto it = r->lanes.find (rang); it != r->lanes.end()) // la vraie fin, scan compris
-        {
-            int n0 = -1, n1 = -1, i = 0;
-            for (float x : it->second->releve.lecture)
-            {
-                if (x >= 0)
-                {
-                    n0 = n0 < 0 ? i : n0;
-                    n1 = i;
-                }
-                ++i;
-            }
-            if (n0 >= 0)
-                b = juce::jlimit (a, 1.0f, a + (float) ((n1 - n0 + 1) * r->pasReleve / r->duree));
-        }
-    return b > a;
-}
-
 /** Une courbe. Dessinee : trait exact par ses points (les coupures nettes sont verticales). Liee : tirets. Aucune : pointille. */
 void Courbes::trait (juce::Graphics& g, int id, float epais, float alpha) const
 {
@@ -224,7 +194,8 @@ void Courbes::paint (juce::Graphics& g)
         return;
     const auto* l = ctx.lane (rang);
     const auto r = ctx.p.atelier.dernier();
-    const auto zone = getLocalBounds().toFloat().withHeight (hc());
+    const auto zone = getLocalBounds().toFloat();
+    const bool audio = estAudio();
     const bool eteint = l != nullptr && ! l->on && ! l->solo;
     if (eteint)
         g.setOpacity (.35f);
@@ -232,11 +203,13 @@ void Courbes::paint (juce::Graphics& g)
     {
         if (rang == uidMaster)
             dessinerOnde (g, r->cretes, zone, c::dim, .2f);
-        else if (const auto it = r->lanes.find (rang); it != r->lanes.end())
-            dessinerOnde (g, it->second->cretes, zone, c::dim, .22f);
+        else if (const auto it = r->lanes.find (rang); it != r->lanes.end() && ! (audio && grand)) // la, on voit les samples eux-memes
+            dessinerOnde (g, it->second->cretes, zone, teinte (*l, c::dim), l->couleur >= 0 ? .3f : .22f);
     }
     dessinerFond (g, ctx, w(), h(), true);
-    const float al = eteint ? .35f : 1.0f;
+    const float plein = eteint ? .35f : 1.0f, al = plein * (devant() ? .16f : 1.0f); // mode Audio : les courbes tres pales
+    if (grand && audio)
+        peindreAudio (g, plein);
     if (l != nullptr)
         for (int i : reglagesDe (l->type))
             if (l->automatise (i) && ! (grand && i == l->act))
@@ -247,41 +220,7 @@ void Courbes::paint (juce::Graphics& g)
     if (grand)
     {
         const auto coul = ctx.couleur (rang).withMultipliedAlpha (al);
-        float a, b;
-        if (l != nullptr && l->type == Type::audio)
-            peindreAudio (g, al);
-        if (bloc (a, b)) // le sample, etire comme il est lu
-        {
-            const juce::Rectangle<float> q ((a + blocDt) * w(), h() - hBloc, juce::jmax (6.0f, (b - a) * w()), hBloc);
-            const auto src = couleurDe (Famille::source).withMultipliedAlpha (al);
-            juce::Graphics::ScopedSaveState garde (g);
-            g.reduceClipRegion (q.toNearestInt());
-            g.setColour (src.withMultipliedAlpha (.28f));
-            g.fillRect (q);
-            const auto s = ctx.p.banque.son (l->smp.id);
-            g.setColour (src.withMultipliedAlpha (.8f));
-            const std::vector<float>* lu = nullptr;
-            if (r != nullptr)
-                if (const auto it = r->lanes.find (rang); it != r->lanes.end())
-                    lu = &it->second->releve.lecture;
-            if (s != nullptr && lu != nullptr)
-                for (float z = 0; z < q.getWidth(); z += 2)
-                {
-                    const auto k = (size_t) ((a + z / w()) * r->duree / r->pasReleve);
-                    if (k < lu->size() && (*lu)[k] >= 0)
-                    {
-                        const float y = s->cretes[(size_t) juce::jlimit (0, (int) s->cretes.size() - 1, (int) ((*lu)[k] * (float) s->cretes.size()))] * (hBloc * .5f - 2);
-                        g.fillRect (q.getX() + z, q.getCentreY() - y, 1.4f, juce::jmax (1.0f, y * 2));
-                    }
-                }
-            g.setColour (src);
-            g.fillRect (q.withWidth (2));
-            g.setColour (c::text.withMultipliedAlpha (al));
-            g.setFont (droz::ui::body (11.0f));
-            if (s != nullptr)
-                g.drawText (s->nom, q.reduced (6, 1).withHeight (12), juce::Justification::centredLeft, false);
-        }
-        if (const auto* q = ctx.pts (rang))
+        if (const auto* q = devant() ? nullptr : ctx.pts (rang))
             for (int i = 0; i < (int) q->size(); ++i)
                 if (const auto& o = (*q)[(size_t) i]; ! cache (o.p))
                 {
@@ -312,7 +251,7 @@ void Courbes::paint (juce::Graphics& g)
             g.setColour (c::text);
             g.fillPath (d);
         }
-        else if (souris.x >= 0 && ! surSample (geste) && souris.y < hc())
+        else if (souris.x >= 0 && ! surSample (geste) && ! devant() && ! (audio && souris.y < hTitre))
         {
             const double u = souris.x / w();
             float p = pEn (u), y = ctx.lu (rang, p);
@@ -324,15 +263,13 @@ void Courbes::paint (juce::Graphics& g)
                 uu = uDe (ctx.e().centre, o.p);
             }
             const auto t = ctx.ecrit (rang, y) + "    " + ecartTexte (ctx, uu);
-            const auto f = droz::ui::body (12.0f);
-            const float lg = (float) largeurTexte (f, t) + 12;
-            const juce::Rectangle<float> k (juce::jlimit (0.0f, juce::jmax (0.0f, w() - lg), souris.x + 12), juce::jlimit (0.0f, hc() - 18, souris.y - 26), lg, 18);
-            g.setColour (c::background.withMultipliedAlpha (.88f));
-            g.fillRoundedRectangle (k, m::corner);
-            g.setColour (c::text);
-            g.setFont (f);
-            g.drawText (t, k, juce::Justification::centred, false);
+            etiquette (g, t, souris.y - 26);
         }
+    }
+    if (devant() && ctx.vue.debut > 0) // la ou Ctrl + E coupera
+    {
+        g.setColour (c::text.withMultipliedAlpha (.8f));
+        g.fillRect ((float) ctx.vue.debut * w(), 0.0f, 1.0f, h());
     }
     if (tete >= 0 && tete <= 1)
     {
@@ -367,135 +304,327 @@ void Courbes::curseur (const juce::ModifierKeys& k)
         return;
     const auto* l = ctx.lane (rang);
     const auto* q = ctx.pts (rang);
-    const auto g = prendre (souris);
-    if (l != nullptr && (l->type == Type::sample || l->type == Type::audio) && porte (k))
-        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-    else if (souris.y >= hc())
-        setMouseCursor (g == Geste::bordG || g == Geste::bordD ? juce::MouseCursor::LeftRightResizeCursor : g == Geste::fonduE || g == Geste::fonduS ? juce::MouseCursor::PointingHandCursor
-                        : g == Geste::bloc ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
-    else if (ctx.vue.crayon)
+    using C = juce::MouseCursor;
+    const auto g = prendre (souris, k).g;
+    switch (g)
+    {
+        case Geste::defile: return setMouseCursor (C::LeftRightResizeCursor);
+        case Geste::bloc: return setMouseCursor (C::DraggingHandCursor);
+        case Geste::bordG: return setMouseCursor (C::LeftEdgeResizeCursor);
+        case Geste::bordD: return setMouseCursor (C::RightEdgeResizeCursor);
+        case Geste::fonduE: case Geste::fonduS: return setMouseCursor (C::PointingHandCursor);
+        case Geste::coinE: return setMouseCursor (C::BottomLeftCornerResizeCursor);
+        case Geste::coinS: return setMouseCursor (C::BottomRightCornerResizeCursor);
+        case Geste::courbeE: case Geste::courbeS: return setMouseCursor (C::UpDownResizeCursor);
+        case Geste::corps: return setMouseCursor (C::IBeamCursor);
+        case Geste::aucun: case Geste::attend: case Geste::points: case Geste::segment: case Geste::pente: case Geste::rectangle: case Geste::crayon: default: break;
+    }
+    if (l != nullptr && devant())
+        return setMouseCursor (C::NormalCursor);
+    if (ctx.vue.crayon)
         setMouseCursor (crayon->curseur);
     else
-        setMouseCursor (k.isAltDown() && q != nullptr && proche (*q, souris) < 0 && segmentEn (*q, pEn (souris.x / w())) >= 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::CrosshairCursor);
+        setMouseCursor (k.isAltDown() && q != nullptr && proche (*q, souris) < 0 && segmentEn (*q, pEn (souris.x / w())) >= 0 ? C::UpDownResizeCursor : C::CrosshairCursor);
 }
 
 // ---------------------------------------------------------------- sample audio
-float Courbes::hAudio() const noexcept
-{
-    const auto* l = ctx.lane (rang);
-    return grand && l != nullptr && l->type == Type::audio ? juce::jlimit (30.0f, 200.0f, std::round (h() * .46f)) : 0.0f;
-}
-
 bool Courbes::cadre (const RefSample& s, juce::Rectangle<float>& r) const
 {
     double a, b;
     if (! ctx.bords (s, a, b))
         return false;
-    r = { (float) (a * w()), hc() + 2, juce::jmax (3.0f, (float) ((b - a) * w())), hAudio() - 3 };
+    r = { (float) (a * w()), 0, juce::jmax (3.0f, (float) ((b - a) * w())), h() };
     return true;
 }
 
-Courbes::Geste Courbes::prendre (juce::Point<float> s) const
+Courbes::Touche Courbes::prendre (juce::Point<float> s, const juce::ModifierKeys& k) const
 {
-    const auto* l = ctx.lane (rang);
+    if (! grand || ! estAudio())
+        return {};
+    const double bpm = ctx.p.bpm(), parSeconde = w() / ctx.e().duree (bpm);
+    std::vector<const RefSample*> ordre; // celui qui est choisi passe devant les autres
+    const auto* choisi = ctx.vue.rang == rang ? ctx.blocChoisi (rang) : nullptr;
+    if (choisi != nullptr)
+        ordre.push_back (choisi);
+    for (const auto& b : ctx.lane (rang)->blocs)
+        if (&b != choisi)
+            ordre.push_back (&b);
     juce::Rectangle<float> r;
-    if (l == nullptr || l->type != Type::audio || s.y < hc() || ! cadre (l->smp, r) || s.x < r.getX() - 6 || s.x > r.getRight() + 6)
-        return Geste::aucun;
-    const float bord = juce::jmin (6.0f, r.getWidth() * .25f), k = (float) (w() / ctx.e().duree (ctx.p.bpm()));
-    const Bloc b (l->smp, ctx.p.banque.son (l->smp.id)->secondes());
-    const float y = r.getY() + hTitre + 4;
-    if (std::abs (s.y - y) <= 8 && r.getWidth() > 24)
+    if (porte (k))
     {
-        const float dE = std::abs (s.x - (r.getX() + (float) b.entree * k)), dS = std::abs (s.x - (r.getRight() - (float) b.sortie * k));
-        if (juce::jmin (dE, dS) <= 8)
-            return dE <= dS ? Geste::fonduE : Geste::fonduS;
+        for (const auto* b : ordre)
+            if (cadre (*b, r) && s.x >= r.getX() && s.x < r.getRight())
+                return { Geste::defile, b->num };
+        return {};
     }
-    if (s.x <= r.getX() + bord)
-        return Geste::bordG;
-    if (s.x >= r.getRight() - bord)
-        return Geste::bordD;
-    return Geste::bloc;
+    const bool titre = s.y < hTitre;
+    if (devant()) // bords et fondus : seulement quand les samples sont devant
+    {
+        for (const auto* b : ordre)
+        {
+            if (! cadre (*b, r) || r.getWidth() < 12)
+                continue;
+            const Bloc q (*b, ctx.p.banque.son (b->id)->secondes(), bpm);
+            const float xe = r.getX() + (float) (q.entree * parSeconde), xs = r.getRight() - (float) (q.sortie * parSeconde), hautF = hTitre, basF = h();
+            auto surLigne = [&] (float x0, float x1, int c0)
+            {
+                if (x1 - x0 < 8 || s.x < x0 || s.x > x1)
+                    return false;
+                const float g = courbeFondu (c0 == 0 ? (s.x - x0) / (x1 - x0) : (x1 - s.x) / (x1 - x0), q.pentes[(size_t) c0]);
+                return std::abs (s.y - (basF - g * (basF - hautF))) < 14;
+            };
+            constexpr float rayon = 9;
+            if (s.y > basF - 14)
+            {
+                if (s.x >= r.getX() - 2 && s.x <= r.getX() + rayon + 2)
+                    return { Geste::coinE, b->num };
+                if (s.x <= r.getRight() + 2 && s.x >= r.getRight() - rayon - 2)
+                    return { Geste::coinS, b->num };
+            }
+            if (k.isAltDown())
+            {
+                if (surLigne (r.getX(), xe, 0))
+                    return { Geste::courbeE, b->num };
+                if (surLigne (xs, r.getRight(), 1))
+                    return { Geste::courbeS, b->num };
+            }
+            if (std::abs (s.y - hautF - 4) <= rayon && s.y > hTitre - 4)
+            {
+                const float dE = std::abs (s.x - xe - 3), dS = std::abs (s.x - xs + 3);
+                if (juce::jmin (dE, dS) <= rayon)
+                    return { dE <= dS ? Geste::fonduE : Geste::fonduS, b->num };
+            }
+        }
+        for (const auto* b : ordre)
+        {
+            if (! cadre (*b, r))
+                continue;
+            const float bord = juce::jmin (6.0f, r.getWidth() * .25f);
+            if (s.x >= r.getX() - 1 && s.x <= r.getX() + bord)
+                return { Geste::bordG, b->num };
+            if (s.x <= r.getRight() + 1 && s.x >= r.getRight() - bord)
+                return { Geste::bordD, b->num };
+        }
+    }
+    for (const auto* b : ordre)
+        if (cadre (*b, r) && s.x >= r.getX() && s.x < r.getRight())
+            return { titre ? Geste::bloc : devant() ? Geste::corps : Geste::aucun, b->num };
+    return {};
 }
 
-void Courbes::peindreAudio (juce::Graphics& g, float al)
+void Courbes::etiquette (juce::Graphics& g, const juce::String& t, float y) const
 {
-    const auto& l = *ctx.lane (rang);
-    const auto& s = essai != nullptr ? *essai : l.smp;
-    const auto son = ctx.p.banque.son (s.id);
-    juce::Rectangle<float> r;
-    g.setColour (c::background.withMultipliedAlpha (.45f));
-    g.fillRect (0.0f, hc(), w(), h() - hc());
-    g.setFont (droz::ui::body (11.0f));
-    if (! cadre (s, r))
-    {
-        g.setColour (c::dim);
-        g.drawText (fr ("Son introuvable : dépose un fichier audio ici."), juce::Rectangle<float> (0, hc(), w(), h() - hc()), juce::Justification::centred, true);
-        return;
-    }
-    const auto src = couleurDe (Famille::source).withMultipliedAlpha (al);
-    const Bloc b (s, son->secondes());
-    const double parPixel = ctx.e().duree (ctx.p.bpm()) / w();
-    const auto corps = r.withTrimmedTop (hTitre);
-    {
-        juce::Graphics::ScopedSaveState garde (g);
-        g.reduceClipRegion (juce::Rectangle<float> (0, hc(), w(), h() - hc()).toNearestInt());
-        g.setColour (src.withMultipliedAlpha (.22f));
-        g.fillRect (corps);
-        g.setColour (src.withMultipliedAlpha (.75f));
-        g.fillRect (r.withHeight (hTitre));
-        const float gain = juce::Decibels::decibelsToGain (vraie (au_gain, l.v[au_gain])), my = corps.getCentreY(), mh = corps.getHeight() * .5f - 2;
-        g.setColour (src.withMultipliedAlpha (.85f));
-        for (float x = juce::jmax (0.0f, std::floor (r.getX())); x < juce::jmin (w(), r.getRight()); x += 1.0f)
-        {
-            const double t = (x + .5f - r.getX()) * parPixel;
-            if (t < 0 || t >= b.longueur)
-                continue;
-            double d = b.lu (t) / son->secondes(), f = juce::jmin (d + parPixel / son->secondes(), 1.0);
-            if (s.envers)
-                d = 1 - std::exchange (f, 1 - d);
-            const float y = juce::jmin (1.0f, son->crete (d, f) * gain * b.gain (t)) * mh;
-            g.fillRect (x, my - y, 1.0f, juce::jmax (1.0f, y * 2));
-        }
-        if (b.boucle)
-        {
-            g.setColour (c::background.withMultipliedAlpha (.8f));
-            for (double t = b.tour - b.phase; t < b.longueur && b.tour > parPixel * 4; t += b.tour)
-                g.fillRect (r.getX() + (float) (t / parPixel), corps.getY(), 1.0f, corps.getHeight());
-        }
-        g.setColour (c::text.withMultipliedAlpha (al));
-        const float xe = r.getX() + (float) (b.entree / parPixel), xs = r.getRight() - (float) (b.sortie / parPixel);
-        if (b.entree > 0)
-            g.drawLine (r.getX(), corps.getBottom(), xe, corps.getY(), 1.3f);
-        if (b.sortie > 0)
-            g.drawLine (xs, corps.getY(), r.getRight(), corps.getBottom(), 1.3f);
-        if (r.getWidth() > 24)
-            for (const float x : { xe, xs })
-            {
-                const auto p = juce::Rectangle<float> (7, 7).withCentre ({ juce::jlimit (r.getX() + 4, r.getRight() - 4, x), corps.getY() + 4 });
-                g.setColour (c::panel);
-                g.fillRect (p);
-                g.setColour (c::text.withMultipliedAlpha (al));
-                g.drawRect (p, 1.3f);
-            }
-        g.setColour (c::background);
-        g.drawText (son->nom + (s.envers ? fr (" (envers)") : juce::String()), r.withHeight (hTitre).withLeft (juce::jmax (0.0f, r.getX())).reduced (5, 0), juce::Justification::centredLeft, true);
-        g.setColour (c::accent.withMultipliedAlpha (.75f)); // la ligne centrale reste devant
-        g.fillRect (juce::jlimit (0.0f, w() - 2, std::round (ctx.e().centre * w()) - 1), hc(), 2.0f, h() - hc());
-    }
-    if (essai == nullptr || ! bouge)
-        return;
-    double u0 = 0, u1 = 0;
-    (void) ctx.bords (s, u0, u1);
-    const auto t = geste == Geste::fonduE || geste == Geste::fonduS ? "fondu " + juce::String (juce::roundToInt (s.fondus[geste == Geste::fonduE ? 0 : 1] * 1000)) + " ms"
-                                                                    : (geste == Geste::bordD ? "fin " : fr ("début ")) + ecartTexte (ctx, geste == Geste::bordD ? u1 : u0);
     const auto f = droz::ui::body (12.0f);
     const float lg = (float) largeurTexte (f, t) + 12;
-    const juce::Rectangle<float> k (juce::jlimit (0.0f, juce::jmax (0.0f, w() - lg), souris.x + 12), hc() - 20, lg, 18);
+    const juce::Rectangle<float> k (juce::jlimit (0.0f, juce::jmax (0.0f, w() - lg), souris.x + 12), juce::jlimit (0.0f, h() - 18, y), lg, 18);
     g.setColour (c::background.withMultipliedAlpha (.88f));
     g.fillRoundedRectangle (k, m::corner);
     g.setColour (c::text);
     g.setFont (f);
     g.drawText (t, k, juce::Justification::centred, false);
+}
+
+void Courbes::peindreBloc (juce::Graphics& g, const RefSample& s, float al, bool choisi)
+{
+    const auto son = ctx.p.banque.son (s.id);
+    juce::Rectangle<float> r;
+    if (! cadre (s, r) || r.getRight() < 0 || r.getX() > w())
+        return;
+    const auto& l = *ctx.lane (rang);
+    const bool avantScene = devant();
+    const auto coul = teinte (l, couleurDe (Famille::source)).withMultipliedAlpha (al);
+    const Bloc b (s, son->secondes(), ctx.p.bpm());
+    const double parPixel = ctx.e().duree (ctx.p.bpm()) / w();
+    const auto corps = r.withTrimmedTop (hTitre);
+    juce::Graphics::ScopedSaveState garde (g);
+    g.reduceClipRegion (r.toNearestInt());
+    g.setColour (coul.withMultipliedAlpha (avantScene ? .16f : .08f));
+    g.fillRect (corps);
+    g.setColour (coul.withMultipliedAlpha (choisi ? .85f : .5f));
+    g.fillRect (r.withHeight (hTitre));
+    const float gain = juce::Decibels::decibelsToGain (s.gain), my = corps.getCentreY(), mh = corps.getHeight() * .5f - 2;
+    g.setColour (coul.withMultipliedAlpha (avantScene ? .85f : .38f));
+    const double sec = son->secondes();
+    for (float x = juce::jmax (0.0f, std::floor (r.getX())); x < juce::jmin (w(), r.getRight()); x += 1.0f)
+    {
+        const double t = (x + .5f - r.getX()) * parPixel;
+        if (t < 0 || t >= b.longueur)
+            continue;
+        double d = b.lu (t) / sec, f = juce::jmin (d + parPixel * b.vitesse / sec, 1.0);
+        if (s.envers)
+            d = 1 - std::exchange (f, 1 - d);
+        const float y = juce::jmin (1.0f, son->crete (d, f) * gain * b.gain (t)) * mh;
+        g.fillRect (x, my - y, 1.0f, juce::jmax (1.0f, y * 2));
+    }
+    if (const double tour = b.tour / b.vitesse; b.boucle && tour > parPixel * 4)
+    {
+        g.setColour (c::background.withMultipliedAlpha (.8f));
+        for (double t = (b.tour - b.phase) / b.vitesse; t < b.longueur; t += tour)
+            g.fillRect (r.getX() + (float) (t / parPixel), corps.getY(), 1.0f, corps.getHeight());
+    }
+    // fondus : la ligne telle qu'on l'entend, et ses poignees en mode Audio
+    g.setColour (c::text.withMultipliedAlpha (al * (avantScene ? 1.0f : .35f)));
+    const float xe = r.getX() + (float) (b.entree / parPixel), xs = r.getRight() - (float) (b.sortie / parPixel);
+    for (int k = 0; k < 2; ++k)
+    {
+        const float x0 = k == 0 ? r.getX() : xs, x1 = k == 0 ? xe : r.getRight();
+        if (x1 - x0 < 1)
+            continue;
+        juce::Path q;
+        for (int i = 0; i <= 24; ++i)
+        {
+            const float z = (float) i / 24, x = x0 + (x1 - x0) * z, y = corps.getBottom() - courbeFondu (k == 0 ? z : 1 - z, b.pentes[(size_t) k]) * corps.getHeight();
+            i == 0 ? q.startNewSubPath (x, y) : q.lineTo (x, y);
+        }
+        g.strokePath (q, juce::PathStrokeType (1.4f));
+    }
+    if (avantScene && r.getWidth() >= 12)
+    {
+        for (const float x : { xe + 3, xs - 3 })
+        {
+            const auto p = juce::Rectangle<float> (7, 7).withCentre ({ juce::jlimit (r.getX() + 4, r.getRight() - 4, x), corps.getY() + 4 });
+            g.setColour (c::panel);
+            g.fillRect (p);
+            g.setColour (c::text.withMultipliedAlpha (al));
+            g.drawRect (p, 1.3f);
+        }
+        juce::Path q;
+        q.addTriangle (r.getX(), r.getBottom(), r.getX() + 9, r.getBottom(), r.getX(), r.getBottom() - 9);
+        q.addTriangle (r.getRight(), r.getBottom(), r.getRight() - 9, r.getBottom(), r.getRight(), r.getBottom() - 9);
+        g.fillPath (q);
+    }
+    g.setColour (c::background.withMultipliedAlpha (.9f));
+    g.fillRect (r.getX(), 0.0f, 1.0f, h());
+    g.fillRect (r.getRight() - 1, 0.0f, 1.0f, h());
+    juce::String t = son->nom;
+    if (s.envers)
+        t << fr ("  envers");
+    if (s.warp)
+        t << "  warp";
+    if (const double v = b.vitesse; std::abs (v - 1) > .005)
+        t << "  x" << juce::String (v, 2);
+    g.setFont (droz::ui::body (11.0f));
+    g.setColour (c::background);
+    g.drawText (t, r.withHeight (hTitre).withLeft (juce::jmax (0.0f, r.getX())).reduced (5, 0), juce::Justification::centredLeft, true);
+}
+
+void Courbes::peindreAudio (juce::Graphics& g, float al)
+{
+    g.setColour (c::background.withMultipliedAlpha (.45f));
+    g.fillRect (0.0f, 0.0f, w(), hTitre);
+    const auto& tous = blocs();
+    const auto* choisi = ctx.vue.rang == rang ? ctx.blocChoisi (rang) : nullptr;
+    const int n = geste != Geste::aucun && surSample (geste) ? num : choisi != nullptr ? choisi->num : 0;
+    int perdus = 0;
+    for (const bool dernier : { false, true })
+        for (const auto& s : tous)
+            if ((s.num == n) == dernier)
+            {
+                if (ctx.p.banque.son (s.id) == nullptr)
+                    ++perdus;
+                else
+                    peindreBloc (g, s, al, s.num == n);
+            }
+    g.setFont (droz::ui::body (12.0f));
+    g.setColour (c::dim);
+    if (perdus > 0 || tous.empty())
+        g.drawText (perdus > 0 ? fr ("Son introuvable : dépose un fichier audio ici.") : fr ("Lane vide : dépose un fichier audio ici, ou clique Charger dans l'onglet Source."), getLocalBounds().withTrimmedTop ((int) hTitre).reduced (10, 4).removeFromTop (18), juce::Justification::centredLeft, true);
+    g.setColour (c::accent.withMultipliedAlpha (.75f)); // la ligne centrale reste devant
+    g.fillRect (juce::jlimit (0.0f, w() - 2, std::round (ctx.e().centre * w()) - 1), 0.0f, 2.0f, h());
+    if (essai == nullptr || ! bouge)
+        return;
+    const auto* s = blocDe (*essai, num);
+    double u0 = 0, u1 = 0;
+    if (s == nullptr || ! ctx.bords (*s, u0, u1))
+        return;
+    auto ms = [&] (int k) { return juce::String (juce::roundToInt (s->fonduA (k, ctx.p.bpm()) * 1000)) + " ms"; };
+    juce::String t;
+    switch (geste)
+    {
+        case Geste::fonduE: case Geste::coinE: t = "fondu " + ms (0); break;
+        case Geste::fonduS: case Geste::coinS: t = "fondu " + ms (1); break;
+        case Geste::courbeE: case Geste::courbeS: t = "courbure " + juce::String (juce::roundToInt (s->pentes[geste == Geste::courbeE ? 0 : 1] * 100)) + " %"; break;
+        case Geste::defile: t = fr ("contenu : à partir de ") + juce::String (Bloc (*s, ctx.p.banque.son (s->id)->secondes(), ctx.p.bpm()).lu (0), 2) + " s"; break;
+        case Geste::bordD: t = "fin " + ecartTexte (ctx, u1); break;
+        case Geste::aucun: case Geste::attend: case Geste::points: case Geste::segment: case Geste::pente: case Geste::rectangle: case Geste::crayon: case Geste::bloc: case Geste::bordG: case Geste::corps: default: t = fr ("début ") + ecartTexte (ctx, u0); break;
+    }
+    if (etire)
+        t << "   x" << juce::String (s->vitesseA (ctx.p.bpm()), 2);
+    etiquette (g, t, souris.y - 26);
+}
+
+/** Le geste en cours, refait en entier depuis l'etat d'avant. */
+void Courbes::tirerSample (const juce::MouseEvent& e)
+{
+    const auto* l = ctx.lane (rang);
+    const auto* s0 = blocDe (*l, num);
+    double a, b;
+    if (s0 == nullptr || ! ctx.bords (*s0, a, b))
+        return;
+    const auto son = ctx.p.banque.son (s0->id);
+    const double duree = ctx.e().duree (ctx.p.bpm()), S = son->secondes(), bpm = ctx.p.bpm(), dt = (e.position.x - depart.x) / w();
+    const bool libre = e.mods.isAltDown();
+    const Bloc k (*s0, S, bpm);
+    const auto durees = ctx.p.banque.durees();
+    const double auRef = s0->warp ? bpm / s0->tempo : 1.0; // fondus : secondes d'ici -> tempo de reference
+    essai = std::make_unique<Lane> (*l);
+    auto s = *s0;
+    auto fondu = [&] (int c0, double x) { s.fondus[(size_t) c0] = juce::jmax (0.0, x) * auRef; };
+    auto bouge1 = Bouge::rien;
+    switch (geste)
+    {
+        case Geste::bloc:
+        {
+            const double u = juce::jlimit (juce::jmin (a, .002 - (b - a)), juce::jmax (a, .998), grille (ctx, a + dt, libre));
+            s.temps += (u - a) * ctx.e().mesures * temps4;
+            bouge1 = Bouge::tout;
+            break;
+        }
+        case Geste::defile:
+            s = defilerBloc (*s0, S, bpm, dt * duree);
+            break;
+        case Geste::bordG: case Geste::bordD:
+        {
+            const bool g = geste == Geste::bordG;
+            const double x = g ? a : b, d = (grille (ctx, x + dt, libre) - x) * duree;
+            s = etire ? etirerBloc (*s0, S, bpm, g, d) : tirerBloc (*s0, S, bpm, g, d);
+            bouge1 = g ? Bouge::gauche : Bouge::droite;
+            break;
+        }
+        case Geste::fonduE: case Geste::fonduS:
+        {
+            const bool g = geste == Geste::fonduE;
+            const double vers = g ? dt * duree : -dt * duree, ici = g ? k.entree : k.sortie, autre = g ? k.sortie : k.entree;
+            const bool dessus = std::any_of (l->blocs.begin(), l->blocs.end(), [&] (const RefSample& o)
+            {
+                double oa, oz;
+                return o.num != num && ctx.bords (o, oa, oz) && (g ? oa < a && oz > a + 1.0e-4 : oz > b && oa < b - 1.0e-4);
+            });
+            // tire sur le voisin : fondu enchaine. Deja enchaines : les deux samples suivent
+            if ((dessus || ici + vers < 0) && croiser (*essai, num, g, dessus ? -vers : -(ici + vers), durees, bpm))
+                return;
+            fondu (g ? 0 : 1, juce::jmin (ici + vers, k.longueur - autre));
+            break;
+        }
+        case Geste::coinE: case Geste::coinS: // le bord et le fondu ensemble : le haut du fondu ne bouge pas
+        {
+            const bool g = geste == Geste::coinE;
+            const double x = g ? a : b, d = (grille (ctx, x + dt, libre) - x) * duree;
+            s = tirerBloc (*s0, S, bpm, g, d);
+            const double perdu = k.longueur - Bloc (s, S, bpm).longueur;
+            fondu (g ? 0 : 1, (g ? k.entree : k.sortie) - perdu);
+            bouge1 = g ? Bouge::gauche : Bouge::droite;
+            break;
+        }
+        case Geste::courbeE: case Geste::courbeS:
+        {
+            const size_t c0 = geste == Geste::courbeE ? 0 : 1;
+            s.pentes[c0] = juce::jlimit (-1.0f, 1.0f, s0->pentes[c0] + (e.position.y - depart.y) / 70.0f);
+            break;
+        }
+        case Geste::aucun: case Geste::attend: case Geste::points: case Geste::segment: case Geste::pente: case Geste::rectangle: case Geste::crayon: case Geste::corps: default: break;
+    }
+    poserBloc (*essai, s, bouge1, durees, bpm);
 }
 
 void Courbes::mouseExit (const juce::MouseEvent&)
@@ -505,25 +634,41 @@ void Courbes::mouseExit (const juce::MouseEvent&)
     repaint();
 }
 
+/** Place de coupe : sur la grille, sauf si elle tombe hors du sample. */
+static double aimantDans (const Contexte& x, int uid, int num, double u)
+{
+    const auto* l = x.lane (uid);
+    const auto* s = l != nullptr ? blocDe (*l, num) : nullptr;
+    double a, b;
+    if (s == nullptr || ! x.bords (*s, a, b))
+        return u;
+    const double q = grille (x, u, juce::ModifierKeys::getCurrentModifiers().isAltDown());
+    return q > a + 1.0e-6 && q < b - 1.0e-6 ? q : u;
+}
+
 void Courbes::mouseDown (const juce::MouseEvent& e)
 {
     geste = Geste::aucun;
     essai = nullptr;
-    blocDt = 0;
+    etire = false;
     compte = ctx.compte();
     ctx.perime();
     if (! ctx.existe (rang))
         return;
-    enPorte = grand && rang > 0 && porte (e.mods) && (ctx.lane (rang)->type == Type::sample || ctx.lane (rang)->type == Type::audio);
-    if (e.mods.isPopupMenu() && ! enPorte) // sur Mac, Ctrl + clic vaut un clic droit
+    if (e.mods.isMiddleButtonDown())
+        return;
+    const auto touche = prendre (e.position, e.mods);
+    if (e.mods.isPopupMenu() && touche.g != Geste::defile) // sur Mac, Ctrl + clic vaut un clic droit
     {
-        if (grand && prendre (e.position) != Geste::aucun)
+        if (grand && touche.num > 0 && (devant() || touche.g != Geste::aucun))
         {
-            ctx.choisir (rang);
-            ctx.ouvrir (ctx.menuBloc (rang, ctx.placeCoupe (rang, e.position.x / w())));
+            ctx.choisirBloc (rang, touche.num);
+            ctx.ouvrir (ctx.menuBloc (rang, touche.num, aimantDans (ctx, rang, touche.num, e.position.x / w())));
         }
-        else if (grand)
+        else if (grand && ! devant())
             menu (e.position);
+        else if (grand)
+            ctx.ouvrir (ctx.menuLane (rang));
         return; // repliee : la lane ouvre son menu
     }
     ctx.choisir (rang);
@@ -538,31 +683,24 @@ void Courbes::mouseDown (const juce::MouseEvent& e)
     bouge = false;
     const auto* l = ctx.lane (rang);
     const auto* q = ctx.pts (rang);
-    if (l != nullptr && l->type == Type::audio && (enPorte || depart.y >= hc()))
+    if (touche.num > 0 && touche.g != Geste::aucun)
     {
-        geste = enPorte ? Geste::bloc : prendre (depart);
-        double d, f;
-        if (geste == Geste::aucun || ! ctx.bords (l->smp, d, f))
+        ctx.choisirBloc (rang, touche.num);
+        num = touche.num;
+        geste = touche.g;
+        etire = e.mods.isShiftDown() && (geste == Geste::bordG || geste == Geste::bordD);
+        if (geste == Geste::corps) // la tete de lecture vient la : Ctrl + E y coupe
         {
+            ctx.poserTete (aimant (ctx, depart.x / w(), e.mods.isAltDown()));
             geste = Geste::aucun;
-            return;
         }
-        avantSmp = l->smp;
-        essai = std::make_unique<RefSample> (l->smp);
         return;
     }
-    const int pt = q != nullptr && ! enPorte ? proche (*q, depart) : -1;
-    float a, b;
-    if (enPorte && ! bloc (a, b))
-        return ctx.dire (fr ("Son introuvable : dépose un fichier sur la lane."));
-    if (enPorte || (pt < 0 && depart.y > h() - hBloc && bloc (a, b) && depart.x >= a * w() - 4 && depart.x <= b * w() + 4))
-    {
-        if (l->smp.fit != 0)
-            return ctx.dire (fr ("Le sample est en Fit : enlève Fit pour le déplacer."));
-        geste = Geste::bloc;
-        blocA = a;
+    if (devant())
+        return ctx.poserTete (aimant (ctx, depart.x / w(), e.mods.isAltDown()));
+    if (estAudio() && depart.y < hTitre)
         return;
-    }
+    const int pt = q != nullptr ? proche (*q, depart) : -1;
     if (l != nullptr && l->liens[(size_t) l->act].actif())
     {
         const auto mn = ctx.e().maitresses[(size_t) l->liens[(size_t) l->act].m].nom;
@@ -577,7 +715,14 @@ void Courbes::mouseDown (const juce::MouseEvent& e)
     }
     if (pt >= 0)
     {
-        if (e.mods.isShiftDown())
+        const bool deja = ctx.points.count (pt) > 0;
+        bascule = -1;
+        if (e.mods.isShiftDown() && l != nullptr && l->act == pitch) // Maj + glisser : par demi-tons. Maj + clic choisit, comme ailleurs
+        {
+            ctx.points.insert (pt);
+            bascule = deja ? pt : -1;
+        }
+        else if (e.mods.isShiftDown())
         {
             if (! ctx.points.erase (pt))
                 ctx.points.insert (pt);
@@ -637,7 +782,6 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
     {
         geste = Geste::aucun;
         essai = nullptr;
-        blocDt = 0;
         repaint();
     }
     if (geste == Geste::aucun)
@@ -648,42 +792,19 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
         bouge = true;
     if (geste == Geste::crayon)
     {
-        trace.push_back ({ souris.x, juce::jlimit (haut, hc() - haut, souris.y) });
+        trace.push_back ({ souris.x, juce::jlimit (ciel(), h() - marge(), souris.y) });
         return repaint();
     }
     if (! bouge)
         return;
-    const float dy = -d.y / (hc() - 2 * haut);
-    const bool libre = enPorte ? e.mods.isAltDown() : sansGrille (e.mods); // Maj fait deja partie de Ctrl + Maj
-    if (essai != nullptr)
+    const float dy = -d.y / (h() - marge() - ciel());
+    if (surSample (geste))
     {
-        const auto son = ctx.p.banque.son (avantSmp.id);
-        double a, b;
-        if (son == nullptr || ! ctx.bords (avantSmp, a, b))
-            return;
-        const double duree = ctx.e().duree (ctx.p.bpm()), S = son->secondes(), bpm = ctx.p.bpm(), dt = d.x / w();
-        const Bloc k (avantSmp, S);
-        *essai = avantSmp;
-        if (geste == Geste::bloc)
-        {
-            const double u = juce::jlimit (juce::jmin (a, .002 - (b - a)), juce::jmax (a, .998), grille (ctx, a + dt, libre));
-            essai->temps = avantSmp.temps + (u - a) * ctx.e().mesures * temps4;
-        }
-        else if (geste == Geste::bordG)
-            *essai = tirerBloc (avantSmp, S, bpm, true, (grille (ctx, a + dt, libre) - a) * duree);
-        else if (geste == Geste::bordD)
-            *essai = tirerBloc (avantSmp, S, bpm, false, (grille (ctx, b + dt, libre) - b) * duree);
-        else if (geste == Geste::fonduE)
-            essai->fondus = { juce::jlimit (0.0, k.longueur - k.sortie, k.entree + dt * duree), k.sortie };
-        else
-            essai->fondus = { k.entree, juce::jlimit (0.0, k.longueur - k.entree, k.sortie - dt * duree) };
+        tirerSample (e);
         return repaint();
     }
     switch (geste)
     {
-        case Geste::bloc:
-            blocDt = (float) (aimant (ctx, juce::jlimit (0.0, .995, (double) (blocA + d.x / w())), libre) - blocA);
-            break;
         case Geste::attend:
             geste = Geste::rectangle;
             [[fallthrough]];
@@ -700,15 +821,19 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
         case Geste::points:
         {
             const float c0 = ctx.e().centre;
+            const auto* lane = ctx.lane (rang);
+            const bool crans = lane != nullptr && lane->act == pitch && e.mods.isShiftDown(); // Maj sur le pitch : demi-tons pleins
             const double u0 = uDe (c0, avant[(size_t) prise].p);
-            const double dt = std::abs (d.x) < 3 ? 0.0 : juce::jlimit (lo, juce::jmax (lo, hi), aimant (ctx, u0 + d.x / w(), sansGrille (e.mods)) - u0);
+            const double dt = std::abs (d.x) < 3 ? 0.0 : juce::jlimit (lo, juce::jmax (lo, hi), aimant (ctx, u0 + d.x / w(), crans ? e.mods.isAltDown() : sansGrille (e.mods)) - u0);
             float bas = 1, sommet = 0;
             for (int i : choisis)
             {
                 bas = juce::jmin (bas, avant[(size_t) i].y);
                 sommet = juce::jmax (sommet, avant[(size_t) i].y);
             }
-            const float v = juce::jlimit (-bas, 1 - sommet, dy);
+            float v = juce::jlimit (-bas, 1 - sommet, dy);
+            if (crans)
+                v = juce::jlimit (-bas, 1 - sommet, norme (pitch, std::round (vraie (pitch, avant[(size_t) prise].y + v))) - avant[(size_t) prise].y);
             ctx.p.modifier ([&] (Etat& x)
             {
                 auto& q = Contexte::libre (x, rang);
@@ -744,7 +869,7 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
             ctx.p.modifier ([&] (Etat& x) { if (auto& q = Contexte::libre (x, rang); q.size() == avant.size()) q[(size_t) prise].t = juce::jlimit (-1.0f, 1.0f, a.t + d.y / 70.0f * (b.y > a.y ? 1.0f : -1.0f)); });
             break;
         }
-        case Geste::aucun: case Geste::crayon: case Geste::bordG: case Geste::bordD: case Geste::fonduE: case Geste::fonduS: break;
+        case Geste::aucun: case Geste::crayon: case Geste::bloc: case Geste::defile: case Geste::bordG: case Geste::bordD: case Geste::fonduE: case Geste::fonduS: case Geste::coinE: case Geste::coinS: case Geste::courbeE: case Geste::courbeS: case Geste::corps: default: break;
     }
     repaint();
 }
@@ -753,22 +878,18 @@ void Courbes::mouseUp (const juce::MouseEvent& e)
 {
     const auto g = std::exchange (geste, Geste::aucun);
     const auto pose = std::move (essai);
-    const float dt = std::exchange (blocDt, 0.0f);
     ctx.perime();
     if (ctx.compte() != compte || g == Geste::aucun || ! ctx.existe (rang))
         return repaint();
     if (pose != nullptr)
     {
         if (bouge)
-            ctx.changerLane (rang, [&] (Lane& l) { if (l.type == Type::audio) l.smp = *pose; });
+            ctx.changerLane (rang, [&] (Lane& l) { if (l.type == Type::audio) l.blocs = pose->blocs; });
     }
     else if (g == Geste::crayon)
         finirCrayon (e.mods.isShiftDown() && ctx.vue.grille > 0);
-    else if (g == Geste::bloc)
-    {
-        if (bouge)
-            ctx.changerLane (rang, [&] (Lane& l) { l.smp.debut = pEn (blocA + dt); });
-    }
+    else if (surSample (g))
+        ;
     else if (g == Geste::attend || ((g == Geste::segment || g == Geste::pente) && ! bouge)) // Alt + clic : un point sans grille
     {
         const float y = g == Geste::segment ? yDe (ctx.lu (rang, pEn (depart.x / w()))) : depart.y;
@@ -776,6 +897,8 @@ void Courbes::mouseUp (const juce::MouseEvent& e)
     }
     else if (g != Geste::rectangle && bouge)
         ctx.fini();
+    else if (g == Geste::points && bascule >= 0)
+        ctx.points.erase (bascule);
     repaint();
 }
 
@@ -784,14 +907,18 @@ void Courbes::mouseDoubleClick (const juce::MouseEvent& e)
     // le premier clic a pu poser ce point : un double-clic sur un point deja la l'enleve
     ctx.perime();
     const auto* q = ctx.pts (rang);
-    if (grand && ! e.mods.isAnyModifierKeyDown())
-        if (const auto s = prendre (e.position); s == Geste::fonduE || s == Geste::fonduS)
-        {
-            geste = Geste::aucun;
-            essai = nullptr;
-            return ctx.changerLane (rang, [s] (Lane& l) { l.smp.fondus[s == Geste::fonduE ? 0 : 1] = 0; });
-        }
-    if (! grand || e.position.y >= hc() || ctx.vue.crayon || e.mods.isAnyModifierKeyDown() || q == nullptr)
+    if (const auto t = prendre (e.position, e.mods); t.num > 0 && t.g != Geste::aucun)
+    {
+        geste = Geste::aucun;
+        essai = nullptr;
+        const size_t c0 = t.g == Geste::fonduE || t.g == Geste::courbeE ? 0 : 1;
+        if (t.g == Geste::courbeE || t.g == Geste::courbeS)
+            ctx.changerBloc (rang, t.num, [c0] (RefSample& s) { s.pentes[c0] = 0; });
+        else if (t.g == Geste::fonduE || t.g == Geste::fonduS)
+            ctx.changerBloc (rang, t.num, [c0] (RefSample& s) { s.fondus[c0] = 0; s.pentes[c0] = 0; });
+        return;
+    }
+    if (! grand || devant() || (estAudio() && e.position.y < hTitre) || ctx.vue.crayon || e.mods.isAnyModifierKeyDown() || q == nullptr)
         return;
     geste = Geste::aucun;
     const int i = proche (*q, e.position);
@@ -980,6 +1107,7 @@ void Courbes::menu (juce::Point<float> s)
         q.addSubMenu ("Formes", ctx.menuFormes (rang));
     if (l != nullptr)
     {
+        q.addSubMenu ("Presets d'automation", ctx.menuAutomations (rang));
         q.addSubMenu (fr ("Lier à une courbe maîtresse"), ctx.menuLier (rang, l->act));
         q.addSeparator();
         q.addItem ("Supprimer l'automation de " + transi::nomDe (l->act), l->automatise (l->act), false, [&ctx = ctx, rang = rang, id = l->act] { ctx.retirer (rang, id); });

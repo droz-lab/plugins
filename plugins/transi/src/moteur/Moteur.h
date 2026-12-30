@@ -3,7 +3,8 @@
 // Le moteur de Droz Transi. Une note lance la transition entiere ; elle avance sur sa propre horloge, au tempo lu en continu.
 // Le son est calcule par morceaux de K echantillons comptes depuis la note : meme rendu quelle que soit la taille de bloc.
 //   lane : source -> Volume -> effets dans l'ordre -> Passage -> Pan -> Sortie
-//   master : somme -> Entree -> effets dans l'ordre -> limiteur
+//   master : somme -> Entree -> effets dans l'ordre -> Passage -> Pan -> limiteur
+// En PRE, le Passage et les LFO de volume et de pan passent avant les effets ; en POST, apres.
 // Voie et Maitre servent aussi au rendu en arriere-plan (Atelier), avec leurs propres modules.
 
 #include "Bruits.h"
@@ -26,9 +27,11 @@ struct Directs
 struct Plan
 {
     Etat e;
-    std::array<SonPtr, Etat::maxLanes> sons;
+    struct BlocPose { RefSample s; SonPtr son; float ton = 0; }; // ton : demi-tons ajoutes par la tonalite generale
+    std::array<SonPtr, Etat::maxLanes> sons;                    // granulaire
+    std::array<std::vector<BlocPose>, Etat::maxLanes> blocs;    // audio
+    std::array<float, Etat::maxLanes> ton {};                   // synthe et granulaire
     std::array<int, Etat::maxLanes> place {};      // voie qui joue la lane i (stable quand on change l'ordre)
-    std::array<double, Etat::maxLanes> total {};   // Fit : chemin de lecture sur toute la course, pour 1 s de fenetre
     std::array<juce::uint64, Etat::maxLanes + 1> structure {}; // change quand le son peut sauter (type, effets, sample...). Dernier : master
     std::array<bool, Etat::maxLanes> audible {};
     bool avecHote = false;
@@ -36,6 +39,8 @@ struct Plan
     Directs accorder (const Directs& d) const noexcept;
 };
 using PlanPtr = std::shared_ptr<const Plan>;
+/** De combien la tonalite voulue decale le patch, en demi-tons (-6 a 5). 0 si elle n'est pas choisie. */
+int decalageTon (const Etat& e, const Banque& banque);
 /** precedent : pour garder a chaque lane la voie qu'elle avait. */
 PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent = nullptr, const Directs* hote = nullptr);
 
@@ -45,14 +50,13 @@ struct Instant
     float p = 0, centre = 0;
     int n = 64;
     bool fenetre = true;
-    double reste = 0, resteCentre = 0;             // echantillons jusqu'a la fin de la fenetre, jusqu'au centre
+    double reste = 0;                              // echantillons jusqu'a la fin de la fenetre
 };
 
 /** Ce que le rendu en arriere-plan note au passage, pour l'ecran. */
 struct Releve
 {
     std::vector<Grains::Naissance> grains;
-    std::vector<float> lecture; // position dans le sample (0..1), une par morceau, -1 = rien
 };
 
 /** Retarde une voie pour l'aligner sur la plus en retard, et efface le saut quand la chaine d'effets change pendant le son. */
@@ -84,10 +88,29 @@ public:
     template <typename F> void avancer (const Etat& e, const Lane& l, float p, double dt, F&& fixe) noexcept;
     /** La valeur y (0..1) du reglage, bougee par les LFO qui le visent. */
     float sur (const Lane& l, int id, float y) const noexcept;
+    /** Volume (ou entree) en post : le gain a appliquer apres les effets. Il ne fait que creuser. */
+    float gainApres (const Lane& l) const noexcept;
+    /** Pan en pre : le balancement a appliquer avant les effets, -1..1. */
+    float panAvant (const Lane& l) const noexcept;
 
 private:
     struct { double phase = 0; float tenue = 0; Rng rng; } o[2];
     float ajout[2] {};
+};
+
+/** Pan et Passage : gauche, droite, distance. Se place avant ou apres les effets. */
+class Placeur
+{
+public:
+    void lancer() noexcept { air[0] = air[1] = 0; neuf = true; }
+    /** ec : ecart au centre en durees de passage ; dose et pan 0..1 et -1..1 ; gain en plus. */
+    void traiter (float* l, float* r, int n, float dose, float ec, float pan, float gain, double sr) noexcept;
+    /** Rien a faire : le son passe intact. */
+    bool repos (float dose, float pan, float gain) const noexcept { return dose <= 0.0005f && std::abs (pan) < 1.0e-6f && juce::exactlyEqual (gain, 1.0f) && (neuf || (std::abs (gG - 1) < 1.0e-4f && std::abs (gD - 1) < 1.0e-4f)); }
+
+private:
+    float air[2] {}, gG = 1, gD = 1;
+    bool neuf = true;
 };
 
 class Voie
@@ -114,19 +137,25 @@ private:
     Effets fx;
     Onde onde;
     NoiseGen bruit;
-    LecteurSample lecteur;
     Grains grains;
-    LecteurBloc bloc;
-    DecaleurHz decaleur;
-    float gBloc = 1;
+    /** Deux samples qui se fondent, plus deux qui finissent de s'eteindre apres une retouche. */
+    struct Joueur
+    {
+        int num = 0; // bloc joue, 0 = libre
+        LecteurBloc lecteur;
+        DecaleurHz decaleur;
+        float gain = 1;
+        void liberer() noexcept { num = 0; lecteur.reset(); decaleur.reset(); }
+    };
+    std::array<Joueur, 4> joueurs;
+    void jouerBlocs (const Plan& p, int i, const Instant& t, float* l, float* r) noexcept;
     Balanciers lfo;
     juce::uint64 structure = 0;
     int uid = -1;
     std::array<bool, nbFx> allumes {};
     Type type = Type::synth;
-    float gVol = 0, gG = 0, gD = 0, gBruit = 0, gSolo = 0;
-    float air[2] {};
-    double fait = 0; // Fit : chemin deja parcouru
+    float gVol = 0, gBruit = 0, gSolo = 0;
+    Placeur avant, apres;
     Aligneur aligne;
 };
 
@@ -148,6 +177,7 @@ private:
     Effets fx;
     Balanciers lfo;
     float gEntree = 0;
+    Placeur avant, apres;
     juce::uint64 structure = 0;
     std::array<bool, nbFx> allumes {};
     Aligneur aligne;

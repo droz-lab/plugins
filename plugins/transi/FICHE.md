@@ -7,7 +7,7 @@ Responsable : yoy. Fiche ecrite a partir de ses demandes du 29/12/2026, apres tr
 ## Intention
 
 Un instrument de sound design qui fabrique des transitions (whoosh, riser, downfall) : jusqu'a 10 lanes de synthe,
-de sample, de granulaire ou d'audio, pilotees par des courbes dessinees autour d'une ligne centrale, l'instant de la bascule.
+d'audio ou de granulaire, pilotees par des courbes dessinees autour d'une ligne centrale, l'instant de la bascule.
 En compo : on lance avec une note, on bounce, on replace le son a la main au bon endroit.
 
 ## References d'ecoute
@@ -30,13 +30,13 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
   en decoulent, les courbes s'etirent avec. Au depart : 4 mesures, centre au tiers environ.
 - Par lane : source -> Volume (avant les effets : une coupure nette laisse sonner delai et reverb) -> 6 effets
   dans l'ordre choisi -> Passage -> Pan -> Sortie de lane.
+  - Pre ou post, pour chaque LFO et pour le Passage : le mouvement avant les effets (la reverb garde la trace du son qui bouge) ou
+    apres (tout bouge ensemble). Post au depart. Pour un LFO, ne compte que s'il fait bouger le volume, le pan ou l'Entree. Un petit
+    schema montre l'ordre. Un projet d'avant la 0.3.0 garde l'ordre qu'il avait.
   - Synthe : module wavetable d'IDGems Synth (tables Basique, Harmoniques, Pulse, Formant ; unisson de
     1 a 16 voix avec Desaccord, Blend et Spread ; Stretch et Shift inharmoniques) + module Noise (blanc, rose, vinyle, digital, vent, pluie, radio).
-  - Sample : point de depart reglable sur la forme d'onde du panneau, bloc deplacable (par sa bande en bas de la lane, ou
-    Ctrl + Maj + glisser n'importe ou dans la lane), boucle, envers, vitesse de scan. Fit etire sur toute la fenetre, Fit 1/2 du debut a la ligne
-    centrale. La hauteur ne bouge pas, sauf bouton Tape. La forme d'onde du sample se voit dans la lane, etiree comme
-    elle est lue, et dans le panneau avec la position de lecture.
-  - Audio : un sample pose dans la lane comme dans l'arrangement d'Ableton. Un seul par lane. Voir "Mode Audio" plus bas.
+  - Audio : des samples poses dans la lane comme dans l'arrangement d'Ableton, jusqu'a 64. Voir "Lane Audio" plus bas.
+    La lane Sample est retiree en 0.3.0 : un ancien projet la retrouve en Audio, au plus proche (la vitesse de scan devient fixe).
   - Granulaire : un seul flux de grains, memes principes que CCB Granular, reecrit ici pour etre deterministe et suivre un pitch continu (position, taille, densite, spray, pitch, envers, largeur). Son
     ecran revient aussi : forme d'onde, grains en lueurs, tete de lecture, zone (`LaneScreen` de CCB Granular), a
     l'habillage Droz. La tete se prend a la souris pour regler la position.
@@ -49,26 +49,41 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
     Passage (Doppler) : un reglage qui bouge pan, pitch, volume et brillance comme un objet qui passe au centre.
 - Master : Entree (volume fixe en tete de chaine, automatisable jusqu'au silence : on dessine la forme generale et les
   effets continuent de sonner) -> filtre, EQ, distorsion, compression, multibande, delai, reverb (modules CCB Rack), reordonnables et
-  automatisables dans leur propre lane -> limiteur de securite. Pas de volume apres les effets.
+  automatisables dans leur propre lane -> limiteur de securite. Deux LFO, un Passage et un Pan, pre ou post. Pas de volume apres les effets.
 - Courbes maitresses : 4 au plus. Chacune pilote autant de reglages qu'on veut ; chaque reglage lie garde son minimum,
   son maximum et son sens.
 - Latence : celle des modules sur-echantillonnes, annoncee. Apres la fenetre, les queues d'effets finissent de sonner.
 
-## Mode Audio
+## Lane Audio
 
-- Le sample garde sa vitesse : ni le tempo ni la duree ne l'etirent. Son debut est a une distance en temps de la ligne centrale ;
-  quand la ligne bouge, il la suit et garde cette distance. Ce qui depasse de la fenetre ne s'entend pas.
-- Gestes d'Ableton, dans la bande basse de la lane : glisser le bloc le deplace, ses bords le coupent, ses deux coins du haut
-  font les fondus. Tout suit la grille, Alt = sans la grille (les fondus sont libres). Clic droit : couper en deux ici (Ctrl + E),
-  dupliquer a la suite (Ctrl + D), boucler (tirer le bord droit ajoute des tours), envers, fondus a zero, sample entier.
-- Un seul sample par lane : couper et dupliquer creent donc une lane juste dessous, avec les memes effets et automations.
-- Pitch : demi-tons (pitch shifter) et Decalage en Hz (frequency shifter, son inharmonique), tous deux automatisables et
-  cumulables. Aucun ne deplace le sample ni ne change sa duree. A zero, le son est celui du fichier.
-- Gain du sample a part, sans automation ; Volume, Pan, effets, LFO et Passage comme les autres lanes.
-- Aucun random ne touche au sample, a sa place, a ses bords ni a ses fondus. Sources ne fait rien sur ces lanes.
+- Plusieurs samples par lane. Le debut de chacun est a une distance en temps de la ligne centrale ; quand la ligne bouge, il la suit.
+  Ce qui depasse de la fenetre ne s'entend pas. Un sample pose sur un autre recouvre la partie dessous.
+- Le sample touche est le sample choisi : l'onglet Source montre ses reglages a lui (gain, pitch, decalage en Hz, warp, boucle,
+  envers). Volume, pan, effets, LFO et Passage sont a la lane ; le pitch et le decalage de la lane s'ajoutent a ceux du sample.
+- Deux affichages, touche A ou bouton a cote du crayon, pour toutes les lanes Audio. Mode Audio : les samples devant, sur toute la
+  hauteur. Mode Automation : les courbes devant, les fondus visibles mais bloques. Deposer un sample passe en mode Audio.
+- Bandeau du nom : deplace le sample, dans les deux modes. Clic dans la forme d'onde (mode Audio) : pose la tete de lecture.
+  Ctrl + E coupe la, Ctrl + D repete juste apres, R retourne, Suppr enleve. Tout reste dans la meme lane.
+- Bord : coupe. Maj + bord : etire. Coin du haut : longueur du fondu ; tire sur le voisin colle, il fait un fondu enchaine. Coin du
+  bas : le bord et le fondu ensemble, le haut du fondu ne bouge pas. Alt sur la ligne d'un fondu : la courbe (double-clic : droite).
+- Ctrl + Maj + glisser : fait defiler le contenu, le bloc ne bouge pas. Fichier entier : rien a defiler ; en boucle, ca tourne.
+- Warp allume : l'etirement garde la hauteur et le sample suit le tempo. Eteint : etirer change aussi la hauteur, et le sample
+  garde sa vitesse quel que soit le tempo.
+- Pitch en demi-tons et decalage en Hz ne deplacent pas le sample ni ne changent sa duree. Sans reglage, le son est celui du fichier.
+- Aucun random ne touche aux samples. Sources ne fait rien sur ces lanes.
 
-Deposer un fichier audio : un menu demande Sampler ou Audio. Sur une lane, elle change de type et prend ce son ; dans le vide, une
-nouvelle lane nait. En Audio, le sample se pose la ou on le lache.
+Deposer un fichier audio : un menu demande Audio ou Granulaire. Sur une lane Audio, le sample s'ajoute la ou on le lache ; sur une
+autre, elle change de type ; dans le vide, une nouvelle lane nait.
+
+## Presets et tonalite
+
+- Navigateur en haut : 88 presets d'usine en huit categories (Whoosh, Sweep atonal, Echo riser, Downfall, Tonal riser, Vocal based,
+  Ear candy, Instrument based), plus User. Recherche, etoiles, precedent et suivant. Enregistrer, renommer, supprimer, exporter : un
+  fichier par preset, avec ses samples. On en recoit un en le deposant sur la fenetre.
+- Presets d'automation, bouton Presets d'une lane : plusieurs courbes d'un coup, calees sur la ligne centrale et la duree. Ils
+  remplacent seulement les reglages qu'ils contiennent et allument leurs effets. Dix d'usine, et une categorie User (un fichier chacun).
+- Tonalite, en haut a gauche : transpose d'un coup les synthes et les sons qui ont une hauteur, au plus court, et reste quand on
+  change de preset. Les bruits et percussions ne bougent pas ; chaque sample peut forcer oui ou non.
 
 ## Reglages en facade
 
@@ -79,11 +94,22 @@ D'autres pages portent le reste (source, effets, mouvement, master). `l1_` exist
 | `win_bars` | Duree | 1 a 16 mesures | 4 | la transition s'allonge, les courbes s'etirent |
 | `win_centre` | Centre | debut a fin de la fenetre | 31 % | la bascule arrive plus tot ou plus tard |
 | `rnd_amount` | Random | 0 a 100 % | 25 % | jusqu'ou le tirage s'eloigne de l'etat actuel |
+| `rnd_wild` | Random au-dela de 100 % | 0 a 50 % de plus | 0 % | les courbes deviennent sauvages |
 | `l1_vol` | Volume | silence a +6 dB | 0 dB | le niveau de la source, avant ses effets |
 | `l1_pitch` | Pitch | -48 a +48 demi-tons | 0 | la source monte ou descend |
 | `l1_lp` | Coupe-haut | 40 Hz a 20 kHz | 20 kHz | le son s'assombrit ou s'ouvre |
 | `l1_passage` | Passage | 0 a 100 % | 0 % | le son frole l'auditeur a la ligne centrale |
 | `master_in` | Entree | silence a +12 dB | 0 dB | le niveau qui entre dans les effets du master ; coupe, leur queue continue |
+
+Volume de lane : un fader couche sous les types d'une lane ouverte, le meme reglage que Sortie (apres les effets). Sur le master, l'Entree.
+
+Couleur de lane : clic droit, Couleur, huit teintes Droz ; la forme d'onde la prend.
+
+Pitch : Maj + glisser va par demi-tons pleins, sur le potard comme sur un point de courbe.
+
+Chaine d'effets : clic molette ou Ctrl + Alt + glisser la fait defiler.
+
+Menu + Automation : pastille pleine devant un reglage deja dessine, creuse s'il suit une courbe maitresse.
 
 Lanes : nommees Lane 1, Lane 2... selon leur place, renommables. Tete de lane : poignee pour la deplacer a la souris, muet,
 solo (il l'emporte sur le muet), cadenas (aucun random n'y touche), de (random des automations de cette lane seulement ; clic
@@ -108,7 +134,11 @@ points a la verticale (coupure nette), formes toutes pretes (montee, chute, mont
 Le volume se dessine en dB. Une lane repliee montre ses courbes superposees dans une bande fine ; ouverte, seulement
 celles utilisees, un bouton + ajoute les autres. Une couleur par famille de reglage, la meme dans toutes les lanes.
 
-Trois randoms globaux :
+Trois randoms globaux. La jauge va a 150 % : jusqu'a 100 %, ce qui est decrit ici. Au-dela, les courbes (maitresses comprises) deviennent
+sauvages : points en plus, tendances renversees, coupures. Le sommet du volume reste a la ligne centrale. Meme a 150 % ne bougent jamais :
+duree, ligne centrale, ce qui est verrouille, samples Audio, effets eteints, resonance au-dessus de 30 %.
+
+Detail :
 
 - Tout varier : part toujours de l'etat actuel. Peu : reglages et pentes. Moitie : courbes, LFO, bruits, tables. Fort : ordre
   des effets.
@@ -117,16 +147,16 @@ Trois randoms globaux :
   elle laisse de la place, celle du centre. Un nouveau tirage remplace les courbes tirees avant, sauf celles retouchees a la main.
 - Sources (sans jauge) : chaque lane prend une autre table d'onde, un autre bruit ou un autre sample. Rien d'autre ne bouge.
 
-Et un de par module de source (wavetable, unisson, noise, sample, granulaire) : il change le son du module, et ses reglages selon
+Et un de par module de source (wavetable, unisson, noise, granulaire) : il change le son du module, et ses reglages selon
 la jauge ; jamais le niveau ni les courbes.
 
 La resonance des filtres ne depasse jamais 30 % apres un random (valeur, courbe ou lien), sauf si elle est verrouillee.
 
 Le hasard n'allume et n'eteint jamais rien : effet eteint, LFO eteint, source, Passage ou Decalage Hz a zero restent ainsi. Il ne change pas le
-mode des filtres, ni le Drive d'un filtre en Clean (sans effet dans ce mode, donc grise). Une lane ou un reglage verrouille ne bouge pas, ni les courbes maitresses qu'il suit. Toujours garde : le sens de chaque montee et descente, le sommet sur la ligne centrale, les
+mode des filtres, ni le Drive d'un filtre en Clean (sans effet dans ce mode, donc grise). Une lane ou un reglage verrouille ne bouge pas, ni les courbes maitresses qu'il suit. Toujours garde jusqu'a 100 % : le sens de chaque montee et descente, le sommet sur la ligne centrale, les
 liens, les samples (sauf Sources et de de module), le type des lanes, la duree, la ligne centrale, l'Entree du master. Annulable.
 
-Banque d'usine : 10 sons (terrain et textures enregistres par yoy, trois sons fabriques), en plus des tables et des bruits. Rangee par famille,
+Banque d'usine : 42 sons (enregistres ou fabriques par yoy, plus trois sons calcules), en plus des tables et des bruits. Rangee par famille,
 avec le nom visible. Le depot et l'installeur sont publics : seulement des sons faits par nous ou libres de droits.
 
 ## Cas limites
@@ -153,7 +183,7 @@ avec le nom visible. Le depot et l'installeur sont publics : seulement des sons 
 
 ## Comment on verifie
 
-- Tests communs et pluginval niveau 5. Tests du moteur : courbes, centre deplace, Fit, liens, random (sens garde, sommet
+- Tests communs et pluginval niveau 5. Tests du moteur : courbes, centre deplace, samples, warp, liens, random (sens garde, sommet
   au centre), coupure nette sans clic.
 - Un preset par reference, compare en mesures (niveau, brillance, largeur dans le temps) puis a l'oreille par yoy.
 
@@ -174,6 +204,9 @@ avec le nom visible. Le depot et l'installeur sont publics : seulement des sons 
   note de base, ni le nombre de voix.
 - SUPPOSE : tables d'onde d'usine seulement (pas d'import de wavetable) dans la premiere version.
 - SUPPOSE : habillage Droz.
-- SUPPOSE : couper ou dupliquer un sample Audio cree une lane, puisqu'une lane n'en porte qu'un.
+- SUPPOSE : boucler, ou reprendre un fichier entier, s'arrete au sample suivant au lieu de le recouvrir ; seul un geste a la souris recouvre.
+- SUPPOSE : un sample qui suit le tempo (warp) garde ses fondus en proportion.
+- SUPPOSE : un random ne choisit jamais pre ou post.
+- A trier par yoy : les 80 nouveaux presets sont mesures (tous sonnent, meme niveau), pas ecoutes.
 - SUPPOSE : "Tout" au clic droit du de d'une lane = ses reglages, ses courbes et sa source.
 - SUPPOSE : un ancien projet avec une courbe sur un reglage qui n'est plus automatisable la perd ; le potard reprend la main.

@@ -308,6 +308,8 @@ void Contexte::lier (int uid, int id, int k)
     });
 }
 
+juce::Colour teinte (const Lane& l, juce::Colour sinon) { return l.couleur >= 0 ? c::track (l.couleur) : sinon; }
+
 void retirerLien (Etat& e, Lane& l, int id)
 {
     auto& k = l.liens[(size_t) id];
@@ -356,7 +358,7 @@ void Contexte::ouvrir (juce::PopupMenu menu, juce::Component* sous)
     menu.showMenuAsync (o);
 }
 
-static std::unique_ptr<juce::Drawable> pastille (juce::Colour coul)
+static std::unique_ptr<juce::Drawable> pastille (juce::Colour coul, bool creuse = false)
 {
     auto d = std::make_unique<juce::DrawablePath>();
     juce::Path q;
@@ -364,18 +366,25 @@ static std::unique_ptr<juce::Drawable> pastille (juce::Colour coul)
     q.addRectangle (-4, -4, 0.01f, 0.01f); // marge : la pastille reste petite
     q.addRectangle (12, 12, 0.01f, 0.01f);
     d->setPath (q);
-    d->setFill (coul);
+    if (creuse)
+    {
+        d->setFill (juce::Colours::transparentBlack);
+        d->setStrokeFill (coul);
+        d->setStrokeType (juce::PathStrokeType (1.6f));
+    }
+    else
+        d->setFill (coul);
     return d;
 }
 
-static void ligne (juce::PopupMenu& menu, const juce::String& t, std::function<void()> f, juce::Colour coul = {}, bool actif = true, bool coche = false)
+static void ligne (juce::PopupMenu& menu, const juce::String& t, std::function<void()> f, juce::Colour coul = {}, bool actif = true, bool coche = false, bool creuse = false)
 {
     juce::PopupMenu::Item i (t);
     i.action = std::move (f);
     i.isEnabled = actif;
     i.isTicked = coche;
     if (! coul.isTransparent())
-        i.image = pastille (coul);
+        i.image = pastille (coul, creuse);
     menu.addItem (std::move (i));
 }
 
@@ -392,12 +401,20 @@ juce::PopupMenu Contexte::menuReglages (int uid, std::function<void (int)> f) co
             familles.push_back (reglage (i).famille);
     for (auto fam : familles)
     {
+        // pastille pleine : deja une courbe ; creuse : il suit une courbe maitresse ; aucune : libre
         juce::PopupMenu s;
+        int dessines = 0, lies = 0;
         for (int i : reglagesDe (l->type))
             if (automatisable (i) && reglage (i).famille == fam)
-                ligne (s, transi::nomDe (i) + (l->liens[(size_t) i].actif() ? fr (" (lié)") : l->automatise (i) ? fr (" (dessiné)") : juce::String()), [f, i] { f (i); }, couleurDe (fam));
+            {
+                const bool lie = l->liens[(size_t) i].actif(), a = l->automatise (i);
+                lies += lie ? 1 : 0;
+                dessines += a && ! lie ? 1 : 0;
+                ligne (s, transi::nomDe (i), [f, i] { f (i); }, a ? couleurDe (fam) : juce::Colour(), true, false, lie);
+            }
         s.setLookAndFeel (&editeur.getLookAndFeel());
-        menu.addSubMenu (nomDe (fam), s, true, pastille (couleurDe (fam)));
+        const int n = dessines + lies;
+        menu.addSubMenu (nomDe (fam) + (n > 0 ? "  (" + juce::String (n) + ")" : juce::String()), s, true, pastille (couleurDe (fam).withMultipliedAlpha (n > 0 ? 1.0f : .3f), dessines == 0 && lies > 0));
     }
     return menu;
 }
@@ -461,6 +478,82 @@ juce::PopupMenu Contexte::menuFormes (int rang)
     return menu;
 }
 
+// ---------------------------------------------------------------- presets d'automation
+void Contexte::poserAutomations (int uid, const Automation& a)
+{
+    if (lane (uid) == nullptr)
+        return;
+    oublierPoints();
+    int n = 0;
+    changerLane (uid, [&] (Lane& l) { n = appliquer (l, a); });
+    dire (n == 0 ? fr ("Rien à poser ici : cette lane n'a pas ces réglages.") : a.nom + fr (" : ") + juce::String (n) + fr (n > 1 ? " courbes posées. Les autres automations n'ont pas bougé." : " courbe posée. Les autres automations n'ont pas bougé."));
+}
+
+juce::PopupMenu Contexte::menuAutomations (int uid)
+{
+    juce::PopupMenu menu;
+    const auto* l = lane (uid);
+    if (l == nullptr)
+        return menu;
+    menu.addSectionHeader ("Usine");
+    for (const auto& a : automationsUsine())
+        ligne (menu, a.nom, [this, uid, &a] { poserAutomations (uid, a); });
+    menu.addSectionHeader ("User");
+    const auto persos = Bibliotheque::automationsPerso();
+    juce::PopupMenu renommage, suppression;
+    for (const auto& f : persos)
+    {
+        const auto n = f.getFileNameWithoutExtension();
+        ligne (menu, n, [this, uid, f]
+        {
+            Automation a;
+            if (Bibliotheque::lireAutomation (f, a))
+                poserAutomations (uid, a);
+            else
+                dire (fr ("Fichier illisible : ") + f.getFileName());
+        });
+        ligne (renommage, n, [this, f, n]
+        {
+            demanderNom ("Renommer", n, [this, f] (const juce::String& neuf)
+            {
+                const auto cible = Bibliotheque::fichierAutomation (neuf);
+                if (cible.exists() && cible != f)
+                    return fr ("Ce nom est déjà pris.");
+                if (! f.moveFileTo (cible))
+                    return fr ("Écriture impossible.");
+                dire (fr ("Renommé."));
+                return juce::String();
+            });
+        });
+        ligne (suppression, n, [this, f, n] { dire (f.moveToTrash() ? n + fr (" est à la corbeille.") : fr ("Suppression impossible.")); });
+    }
+    bool a = false;
+    for (int i : reglagesDe (l->type))
+        a = a || (l->automatise (i) && automatisable (i));
+    ligne (menu, fr ("Enregistrer les automations de cette lane..."), [this, uid]
+    {
+        demanderNom ("Enregistrer les automations", {}, [this, uid] (const juce::String& nom)
+        {
+            const auto* q = lane (uid);
+            const auto f = Bibliotheque::fichierAutomation (nom);
+            if (q == nullptr)
+                return fr ("Cette lane n'existe plus.");
+            if (f.exists())
+                return fr ("Ce nom est déjà pris.");
+            if (! Bibliotheque::ecrireAutomation (f, automationsDe (e(), *q, nom)))
+                return fr ("Écriture impossible dans ") + f.getParentDirectory().getFullPathName();
+            dire (nom + fr (" enregistré dans User."));
+            return juce::String();
+        });
+    }, {}, a);
+    for (auto* m : { &renommage, &suppression })
+        m->setLookAndFeel (&editeur.getLookAndFeel());
+    menu.addSubMenu ("Renommer", renommage, ! persos.empty());
+    menu.addSubMenu ("Supprimer", suppression, ! persos.empty());
+    ligne (menu, "Ouvrir le dossier User", [] { const auto d = Bibliotheque::dossierAutomations(); d.createDirectory(); d.startAsProcess(); });
+    return menu;
+}
+
 // ---------------------------------------------------------------- lane audio
 bool Contexte::bords (const RefSample& s, double& a, double& b) const
 {
@@ -468,86 +561,130 @@ bool Contexte::bords (const RefSample& s, double& a, double& b) const
     if (q == nullptr)
         return false;
     a = e().centre + s.temps / (e().mesures * temps4);
-    b = a + Bloc (s, q->secondes()).longueur / e().duree (p.bpm());
+    b = a + Bloc (s, q->secondes(), p.bpm()).longueur / e().duree (p.bpm());
     return true;
 }
 
-void Contexte::ajouterApres (int uid, RefSample ici, RefSample apres, const juce::String& dit)
-{
-    if ((int) e().lanes.size() >= Etat::maxLanes)
-        return dire (fr ("Déjà 10 lanes : supprimes-en une pour faire de la place."));
-    oublierPoints();
-    const int neuf = e().uidLibre();
-    changer ([&] (Etat& x)
-    {
-        for (size_t i = 0; i < x.lanes.size(); ++i)
-            if (x.lanes[i].uid == uid)
-            {
-                auto n = x.lanes[i]; // meme graine : ses LFO bougent comme dans la premiere
-                x.lanes[i].smp = ici;
-                n.uid = neuf;
-                n.smp = apres;
-                if (n.nom.isNotEmpty())
-                    n.nom << " bis";
-                x.lanes.insert (x.lanes.begin() + (int) i + 1, n);
-                return;
-            }
-    });
-    dire (dit);
-}
-
-double Contexte::placeCoupe (int uid, double u) const
+const RefSample* Contexte::blocChoisi (int uid) const noexcept
 {
     const auto* l = lane (uid);
+    if (l == nullptr || l->type != Type::audio || l->blocs.empty())
+        return nullptr;
+    const auto* s = vue.rang == uid ? blocDe (*l, vue.bloc) : nullptr;
+    return s != nullptr ? s : &l->blocs.front();
+}
+
+void Contexte::choisirBloc (int uid, int num)
+{
+    choisir (uid);
+    if (std::exchange (vue.bloc, num) != num)
+        suite();
+}
+
+int Contexte::blocEn (int uid, double u) const
+{
+    const auto* l = lane (uid);
+    if (l == nullptr)
+        return 0;
     double a, b;
-    if (l == nullptr || ! bords (l->smp, a, b))
-        return u;
-    const double q = grille (*this, u, juce::ModifierKeys::getCurrentModifiers().isAltDown());
-    return q > a + 1.0e-6 && q < b - 1.0e-6 ? q : u;
+    auto dedans = [&] (const RefSample& s) { return bords (s, a, b) && u > a && u < b; };
+    if (const auto* s = blocChoisi (uid); s != nullptr && dedans (*s))
+        return s->num;
+    for (const auto& s : l->blocs)
+        if (dedans (s))
+            return s.num;
+    return 0;
 }
 
 void Contexte::couper (int uid, double u)
 {
     const auto* l = lane (uid);
-    double a, b;
-    if (l == nullptr || l->type != Type::audio || ! bords (l->smp, a, b))
+    if (l == nullptr || l->type != Type::audio)
         return;
+    const auto* s = blocDe (*l, blocEn (uid, u));
+    double a, b;
     RefSample g, d;
-    if (! couperBloc (l->smp, p.banque.son (l->smp.id)->secondes(), p.bpm(), (u - a) * e().duree (p.bpm()), g, d))
-        return dire (fr ("Rien à couper ici : place la souris ou la tête de lecture sur le sample."));
-    ajouterApres (uid, g, d, fr ("Sample coupé : la suite est dans la lane du dessous, avec les mêmes effets."));
+    if (s == nullptr || ! bords (*s, a, b) || ! couperBloc (*s, p.banque.son (s->id)->secondes(), p.bpm(), (u - a) * e().duree (p.bpm()), g, d))
+        return dire (fr ("Rien à couper ici : pose la tête de lecture sur un sample."));
+    if ((int) l->blocs.size() >= maxBlocs)
+        return dire (fr ("Cette lane est pleine : 64 samples."));
+    d.num = numLibre (*l);
+    changerLane (uid, [&, num = s->num] (Lane& x)
+    {
+        if (auto* q = blocDe (x, num))
+        {
+            *q = g;
+            x.blocs.push_back (d);
+            rangerBlocs (x);
+        }
+    });
+    vue.rang = uid;
+    vue.bloc = d.num;
+    dire (fr ("Sample coupé en deux."));
 }
 
 void Contexte::dupliquerSuite (int uid)
 {
-    const auto* l = lane (uid);
+    const auto* s = blocChoisi (uid);
     double a, b;
-    if (l == nullptr || l->type != Type::audio || ! bords (l->smp, a, b))
+    if (s == nullptr || ! bords (*s, a, b))
         return;
     if (b > .998)
         return dire (fr ("Plus de place après ce sample : il va jusqu'à la fin de la transition."));
-    auto d = l->smp;
+    if ((int) lane (uid)->blocs.size() >= maxBlocs)
+        return dire (fr ("Cette lane est pleine : 64 samples."));
+    auto d = *s;
     d.temps = (b - e().centre) * e().mesures * temps4;
-    ajouterApres (uid, l->smp, d, fr ("Sample répété juste après, dans la lane du dessous."));
+    int num = 0;
+    changerLane (uid, [&] (Lane& x) { num = ajouterBloc (x, d, p.banque.durees(), p.bpm()); });
+    vue.rang = uid;
+    vue.bloc = num;
+    dire (fr ("Sample répété juste après."));
 }
 
-juce::PopupMenu Contexte::menuBloc (int uid, double u)
+void Contexte::supprimerBloc (int uid, int num)
+{
+    changerLane (uid, [num] (Lane& x) { std::erase_if (x.blocs, [num] (const RefSample& s) { return s.num == num; }); });
+}
+
+void Contexte::modeAudio (bool oui)
+{
+    if (std::exchange (vue.audio, oui) == oui)
+        return;
+    oublierPoints();
+    dire (oui ? fr ("Mode Audio : les samples, leurs bords et leurs fondus. A : revenir aux automations.") : fr ("Mode Automation : les courbes, par-dessus les samples. A : revenir aux samples."));
+    suite();
+}
+
+juce::PopupMenu Contexte::menuBloc (int uid, int num, double u)
 {
     juce::PopupMenu menu;
     const auto* l = lane (uid);
+    const auto* s = l != nullptr ? blocDe (*l, num) : nullptr;
     double a, b;
-    if (l == nullptr || ! bords (l->smp, a, b))
+    if (s == nullptr || ! bords (*s, a, b))
         return menu;
-    auto smp = [this, uid] (std::function<void (RefSample&)> f) { return [this, uid, f] { changerLane (uid, [&f] (Lane& x) { f (x.smp); }); }; };
-    ligne (menu, "Couper en deux ici (Ctrl + E)", [this, uid, u] { couper (uid, u); }, {}, u > a && u < b);
+    auto sur = [this, uid, num] (std::function<void (RefSample&)> f) { return [this, uid, num, f] { changerBloc (uid, num, f); }; };
+    const double bpm = p.bpm();
+    ligne (menu, "Couper ici (Ctrl + E)", [this, uid, u] { couper (uid, u); }, {}, u > a && u < b);
     ligne (menu, fr ("Dupliquer à la suite (Ctrl + D)"), [this, uid] { dupliquerSuite (uid); });
+    ligne (menu, "Supprimer (Suppr)", [this, uid, num] { supprimerBloc (uid, num); });
     menu.addSeparator();
-    ligne (menu, fr ("Boucler (tirer le bord droit pour l'allonger)"), smp ([] (RefSample& s) { bouclerBloc (s, ! s.boucle); }), {}, true, l->smp.boucle);
-    ligne (menu, fr ("À l'envers"), smp ([] (RefSample& s) { retournerBloc (s); }), {}, true, l->smp.envers);
+    ligne (menu, fr ("À l'envers (R)"), sur ([] (RefSample& x) { retournerBloc (x); }), {}, true, s->envers);
+    ligne (menu, "Boucle", sur ([] (RefSample& x) { bouclerBloc (x, ! x.boucle); }), {}, true, s->boucle);
+    ligne (menu, fr ("Warp : garde la hauteur et suit le tempo"), sur ([bpm] (RefSample& x) { warperBloc (x, ! x.warp, bpm); }), {}, true, s->warp);
+    ligne (menu, fr ("Vitesse d'origine"), sur ([bpm] (RefSample& x) { x.vitesse = 1; x.tempo = bpm; }), {}, std::abs (s->vitesseA (bpm) - 1) > 1.0e-4);
     menu.addSeparator();
-    ligne (menu, "Enlever les fondus", smp ([] (RefSample& s) { s.fondus = { 0, 0 }; }), {}, l->smp.fondus[0] > 0 || l->smp.fondus[1] > 0);
-    ligne (menu, "Reprendre le sample entier", smp ([] (RefSample& s) { bouclerBloc (s, false); s.depart = 0; s.fin = 1; }), {}, l->smp.boucle || l->smp.depart > 0 || l->smp.fin < 1);
-    ligne (menu, fr ("Choisir un autre fichier..."), [this, uid] { chargerSon (uid); });
+    juce::PopupMenu t;
+    t.setLookAndFeel (&editeur.getLookAndFeel());
+    const int k = p.banque.cleDe (s->id);
+    ligne (t, "Selon le son (" + (k >= 0 ? fr ("tonal : il suit") : fr ("sans tonalité connue : il ne bouge pas")) + ")", sur ([] (RefSample& x) { x.tonal = 0; }), {}, true, s->tonal == 0);
+    ligne (t, "Oui", sur ([] (RefSample& x) { x.tonal = 1; }), {}, true, s->tonal == 1);
+    ligne (t, "Non", sur ([] (RefSample& x) { x.tonal = 2; }), {}, true, s->tonal == 2);
+    menu.addSubMenu (fr ("Suivre la tonalité"), t);
+    ligne (menu, "Enlever les fondus", sur ([] (RefSample& x) { x.fondus = { 0, 0 }; x.pentes = { 0, 0 }; }), {}, s->fondus[0] > 0 || s->fondus[1] > 0);
+    ligne (menu, "Reprendre le fichier entier", sur ([] (RefSample& x) { bouclerBloc (x, false); x.depart = 0; x.fin = 1; }), {}, s->boucle || s->depart > 0 || s->fin < 1);
+    ligne (menu, fr ("Choisir un autre fichier..."), [this, uid, num] { choisirBloc (uid, num); chargerSon (uid); });
     return menu;
 }
 
@@ -605,6 +742,13 @@ juce::PopupMenu Contexte::menuLane (int rang)
     ligne (menu, fr ("Réinitialiser toutes les automations"), [this, rang] { retirerTout (rang); }, {}, auto_);
     if (rang == uidMaster)
         return menu;
+    juce::PopupMenu teintes;
+    teintes.setLookAndFeel (&editeur.getLookAndFeel());
+    static const char* noms[nbCouleurs] { "Teinte 1", "Teinte 2", "Teinte 3", "Teinte 4", "Teinte 5", "Teinte 6", "Teinte 7", "Teinte 8" };
+    ligne (teintes, "Aucune", [this, rang] { changerLane (rang, [] (Lane& x) { x.couleur = -1; }); }, {}, true, l.couleur < 0);
+    for (int i = 0; i < nbCouleurs; ++i)
+        ligne (teintes, noms[i], [this, rang, i] { changerLane (rang, [i] (Lane& x) { x.couleur = i; }); }, c::track (i), true, false);
+    menu.addSubMenu ("Couleur", teintes, true, l.couleur >= 0 ? pastille (c::track (l.couleur)) : nullptr);
     menu.addSeparator();
     ligne (menu, "Renommer", [this, rang] { renommer (rang); });
     ligne (menu, "Dupliquer", [this, rang]

@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include <thread>
 
 using namespace transi;
@@ -338,30 +339,10 @@ void moteur()
         verifie (dB (bas) < dB (s->son.getMagnitude (0, 80000)) - 40, "onde aigue sans repliement dans le grave (" + juce::String (dB (bas), 0) + " dB)");
     }
     {
-        for (int fit : { 1, 2 })
-            for (float scan : { 1.0f, .3f })
-            {
-                auto e = nu (Type::sample);
-                e.lanes[0].smp.fit = fit;
-                e.lanes[0].courbes[sm_scan] = { { -1, norme (sm_scan, scan), .4f }, { 1, norme (sm_scan, 2.0f), 0 } };
-                e.lanes[0].lfo[0].on = scan < .5f;
-                e.lanes[0].lfo[0].cible = sm_scan;
-                const auto r = rendre (e, banque);
-                const auto& lu = r->lanes.at (1)->releve.lecture;
-                const double fin = r->duree * (fit == 1 ? 1 : .5);
-                float dernier = 0;
-                size_t ou = 0;
-                for (size_t i = 0; i < lu.size(); ++i)
-                    if (lu[i] >= 0)
-                    {
-                        dernier = lu[i];
-                        ou = i;
-                    }
-                verifie (dernier > .985f && std::abs ((double) ou * r->pasReleve - fin) < .06, juce::String (fit == 1 ? "Fit" : "Fit 1/2") + ", scan de " + hz (scan) + " a 2 : lu en entier (" + hz (dernier) + "), fini a "
-                                                                                                   + hz ((double) ou * r->pasReleve) + " s sur " + hz (fin));
-            }
-        auto e = nu (Type::sample, 4);
-        e.lanes[0].smp.id = "texture-metal";
+        auto e = nu (Type::audio, 4);
+        e.lanes[0].blocs = { RefSample() };
+        e.lanes[0].blocs[0].id = "texture-metal";
+        e.lanes[0].blocs[0].temps = -8; // au tout debut de la fenetre
         const auto r = rendre (e, banque, 44100);
         const auto s = banque.son ("texture-metal");
         double ecart = 0, ref = 0;
@@ -372,7 +353,7 @@ void moteur()
             ref += x * x;
         }
         verifie (ecart < ref * 1e-4, "sample a vitesse et hauteur normales : le son d'origine (ecart " + juce::String (10 * std::log10 (ecart / ref + 1e-12), 0) + " dB)");
-        e.lanes[0].smp.id = "disparu";
+        e.lanes[0].blocs[0].id = "disparu";
         verifie (rendre (e, banque)->son.getMagnitude (0, 48000) <= 0, "sample absent : silence, pas de plantage");
     }
     {
@@ -447,30 +428,6 @@ float plusGrandPas (const juce::AudioBuffer<float>& b, int de, int a)
 }
 void raccords()
 {
-    Son s;
-    s.sr = 48000;
-    const int N = 12000;
-    s.audio.setSize (2, N);
-    s.mono.resize ((size_t) N);
-    for (int i = 0; i < N; ++i) // un sinus coupe a sa crete : le pire bouclage
-    {
-        const float y = .5f * (float) std::sin (juce::MathConstants<double>::twoPi * 100.0 * (i + 120) / 48000.0 * (1.0 + 0.5 / 25.0));
-        s.audio.setSample (0, i, y);
-        s.audio.setSample (1, i, y);
-        s.mono[(size_t) i] = y;
-    }
-    for (int cas = 0; cas < 4; ++cas)
-    {
-        LecteurSample q;
-        q.prepare (48000);
-        q.reset();
-        juce::AudioBuffer<float> o (2, 48000 * 2);
-        o.clear();
-        for (int i = 0; i < o.getNumSamples(); i += 64)
-            q.rendre (Vue (s, 0, (cas & 1) != 0), 1.0, 0.0f, true, (cas & 2) != 0, 1.0e9, o.getWritePointer (0) + i, o.getWritePointer (1) + i, 64);
-        const float pas = plusGrandPas (o, 2000, o.getNumSamples());
-        verifie (pas < .015f && o.getMagnitude (90000, 5000) > .3f, "boucle sans clic, " + juce::String ((cas & 2) != 0 ? "Tape" : "etire") + ((cas & 1) != 0 ? ", envers" : "") + " : pas " + juce::String (pas, 4));
-    }
     Banque banque;
     for (const bool supprimer : { true, false })
     {
@@ -619,7 +576,7 @@ void plugin()
         juce::String erreur;
         verifie (Atelier::ecrireWav (w, f.getFile()), "ecrire un WAV");
         const auto id = p.banque.charger (f.getFile(), erreur);
-        p.changer ([&id] (Etat& e) { changerType (e.lanes[0], Type::sample); e.lanes[0].smp.id = id; });
+        p.changer ([&id] (Etat& e) { changerType (e.lanes[0], Type::audio); e.lanes[0].blocs = { RefSample(), RefSample() }; e.lanes[0].blocs[0].num = 1; e.lanes[0].blocs[1].num = 2; e.lanes[0].blocs[1].temps = 9; e.lanes[0].blocs[1].id = id; });
         juce::MemoryBlock m;
         p.getStateInformation (m);
         PluginProcessor q;
@@ -662,12 +619,12 @@ void plugin()
     }
 }
 
-int rendus (const juce::File& dossier)
+int rendus (const juce::File& dossier, int part = 0, int parts = 1)
 {
     dossier.createDirectory();
     Banque b;
     Atelier a;
-    for (int i = 0; i < nomsPresets().size(); ++i)
+    for (int i = part; i < nomsPresets().size(); i += parts)
     {
         const auto t0 = juce::Time::getMillisecondCounterHiRes();
         const auto r = a.calculer (*fairePlan (preset (i), b), 48000, 120, [] { return false; });
@@ -815,7 +772,7 @@ void gestes()
     for (int k = 0; k < nomsPresets().size(); ++k)
     {
         p->changer ([k] (Etat& z) { z = preset (k); for (auto& l : z.lanes) l.ouverte = true; z.master.ouverte = true; for (auto& m : z.maitresses) m.ouverte = true; });
-        ed->setSize (k % 2 == 0 ? 1110 : 2400, k % 2 == 0 ? 640 : 1600);
+        ed->setSize (k % 2 == 0 ? PluginEditor::largeurMin : 2400, k % 2 == 0 ? 640 : 1600);
         std::vector<int> rangs { uidMaster };
         p->etat().chaque ([&] (const Lane& l) { rangs.push_back (l.uid); });
         for (int i = 0; i < (int) p->etat().maitresses.size(); ++i)
@@ -835,10 +792,16 @@ void gestes()
         for (auto* q : e.getChildren())
             if (q->isVisible() && q->getY() < 90 && dynamic_cast<juce::Button*> (q) != nullptr)
             {
+                if (q->getWidth() < 24)
+                    std::printf ("         trop etroit : %s\n", q->getBounds().toString().toRawUTF8());
                 dansLaBarre = dansLaBarre && q->getWidth() >= 24;
                 for (auto* z : e.getChildren())
                     if (z != q && z->isVisible() && z->getY() < 80 && z->getHeight() < 40)
-                        dansLaBarre = dansLaBarre && ! z->getBounds().intersects (q->getBounds());
+                        if (z->getBounds().intersects (q->getBounds()))
+                        {
+                            dansLaBarre = false;
+                            std::printf ("         %s sur %s\n", q->getBounds().toString().toRawUTF8(), z->getBounds().toString().toRawUTF8());
+                        }
             }
     }
     verifie (dansLaBarre, "interface : tous les boutons de la barre tiennent");
@@ -903,7 +866,7 @@ void clics()
     e.setTopLeftPosition (0, 0);
     e.setVisible (true);
     Souris s (e);
-    p->changer ([] (Etat& z) { z = preset (0); });
+    p->changer ([] (Etat& z) { z = preset (0); z.preset = {}; }); // sans nom : il prendrait la marque des retouches
     // chaque petit bouton : un clic change l'etat, un second le remet
     int essayes = 0, muets = 0;
     juce::StringArray rates_;
@@ -924,7 +887,7 @@ void clics()
                     break;
                 if (b[i]->getName() == "Actions" || b[i]->getName() == "Automation")
                     continue; // un menu, une courbe : pas un aller-retour
-                const auto nom = b[i]->getName() + " / " + b[i]->getTooltip();
+                const auto nom = b[i]->getName() + " / " + b[i]->getTooltip() + " (lane " + juce::String (rang) + ", onglet " + juce::String (onglet) + ", " + b[i]->getScreenBounds().toString() + ")";
                 const auto a = versArbre (p->etat()).toXmlString();
                 if (! s.clic (*b[i]))
                     continue;
@@ -1149,8 +1112,11 @@ void audio()
     auto pose = [&] (const juce::String& id, double temps, float centre = .5f)
     {
         auto e = nu (Type::audio, 2, centre);
-        e.lanes[0].smp.id = id;
-        e.lanes[0].smp.temps = temps;
+        RefSample b;
+        b.id = id;
+        b.num = 1;
+        b.temps = temps;
+        e.lanes[0].blocs = { b };
         return e;
     };
     auto en = [] (const RenduPtr& r) { return etendue (r->son, 48000); };
@@ -1222,19 +1188,19 @@ void audio()
     }
     { // bords, boucle, fondus, coupe, envers
         auto e = pose (sinus, 0);
-        auto& s = e.lanes[0].smp;
+        auto& s = e.lanes[0].blocs[0];
         const double S = 1.0;
         s = tirerBloc (s, S, 120, true, .25);
         verifie (pres (s.depart, .25, 1e-9) && pres (s.temps, .5, 1e-9), "bord gauche : le son qui reste ne bouge pas");
         s = tirerBloc (s, S, 120, false, -.25);
         const auto [a, z] = en (rendre (e, banque));
         verifie (pres (a, 2.25) && pres (z, 2.75), "deux bords coupes : de " + juce::String (a, 4) + " a " + juce::String (z, 4));
-        verifie (pres (tirerBloc (s, S, 120, true, -9).depart, 0, 1e-9) && pres (tirerBloc (s, S, 120, false, 9).fin, 1, 1e-9) && Bloc (tirerBloc (s, S, 120, true, 9), S).longueur > .009, "bords tires trop loin : bornes");
+        verifie (pres (tirerBloc (s, S, 120, true, -9).depart, 0, 1e-9) && pres (tirerBloc (s, S, 120, false, 9).fin, 1, 1e-9) && Bloc (tirerBloc (s, S, 120, true, 9), S, 120).longueur > .009, "bords tires trop loin : bornes");
         bouclerBloc (s, true);
         s = tirerBloc (s, S, 120, false, .3); // 1,3 s
         const auto r = rendre (e, banque);
         const auto [b, y] = en (r);
-        verifie (pres (b, 2.25) && pres (y, 3.55) && pres (Bloc (s, S).tour, .5, 1e-9), "boucle : 2,6 tours, jusqu'a " + juce::String (y, 4));
+        verifie (pres (b, 2.25) && pres (y, 3.55) && pres (Bloc (s, S, 120).tour, .5, 1e-9), "boucle : 2,6 tours, jusqu'a " + juce::String (y, 4));
         verifie (plusGrandSaut (r->son, 110000, 165000) < .1f, "boucle : raccords sans clic (" + juce::String (plusGrandSaut (r->son, 110000, 165000), 3) + ")");
         s.fondus = { .4, .2 };
         const auto f = rendre (e, banque);
@@ -1244,7 +1210,7 @@ void audio()
         for (int cas = 0; cas < 4; ++cas)
         {
             auto o = pose (montee, -1);
-            auto& q = o.lanes[0].smp;
+            auto& q = o.lanes[0].blocs[0];
             if (cas & 1)
             {
                 bouclerBloc (q, true);
@@ -1255,10 +1221,8 @@ void audio()
             auto deux = o;
             RefSample g, d;
             const bool oui = couperBloc (q, S, 120, .3, g, d);
-            deux.lanes.push_back (deux.lanes[0]);
-            deux.lanes[1].uid = 2;
-            deux.lanes[0].smp = g;
-            deux.lanes[1].smp = d;
+            d.num = 2;
+            deux.lanes[0].blocs = { g, d };
             const auto u = rendre (o, banque), v = rendre (deux, banque);
             float loin = 0;
             for (int i = 0; i < u->son.getNumSamples() && i < v->son.getNumSamples(); ++i)
@@ -1266,12 +1230,12 @@ void audio()
                     loin = juce::jmax (loin, std::abs (u->son.getSample (0, i) - v->son.getSample (0, i)));
             verifie (oui && loin < .004f, "coupe en deux" + juce::String (cas & 1 ? ", en boucle" : "") + (cas & 2 ? ", a l'envers" : "") + " : le meme son (ecart " + juce::String (loin, 4) + ")");
         }
-        auto t = pose (montee, -1).lanes[0].smp;
+        auto t = pose (montee, -1).lanes[0].blocs[0];
         bouclerBloc (t, true);
         t = tirerBloc (tirerBloc (t, S, 120, false, -.3), S, 120, true, .2);
         auto t2 = t;
         retournerBloc (t2);
-        const Bloc p1 (t, S), p2 (t2, S);
+        const Bloc p1 (t, S, 120), p2 (t2, S, 120);
         bool miroir = pres (p1.longueur, p2.longueur, 1e-9);
         for (double x = .01; x < p1.longueur - .01; x += .037)
             miroir = miroir && pres (p1.lu (x), 1 - p2.lu (p1.longueur - x), 1e-6);
@@ -1289,7 +1253,7 @@ void audio()
                     for (const bool envers : { false, true })
                     {
                         auto e = pose (id, -4);
-                        auto& s = e.lanes[0].smp;
+                        auto& s = e.lanes[0].blocs[0];
                         bouclerBloc (s, true);
                         s.depart = de;
                         s.fin = a;
@@ -1317,8 +1281,8 @@ void audio()
         for (int cas = 0; cas < 3; ++cas)
         {
             auto e = pose (sinus, -3);
-            bouclerBloc (e.lanes[0].smp, true);
-            e.lanes[0].smp.tours = 4;
+            bouclerBloc (e.lanes[0].blocs[0], true);
+            e.lanes[0].blocs[0].tours = 4;
             if (cas == 1)
                 e.lanes[0].v[pitch] = norme (pitch, 5);
             PlanPtr plan = fairePlan (e, banque);
@@ -1328,9 +1292,9 @@ void audio()
                 {
                     auto z = e;
                     if (cas < 2)
-                        z.lanes[0].smp.temps -= .77;
+                        z.lanes[0].blocs[0].temps -= .77;
                     else
-                        z.lanes[0].smp = tirerBloc (z.lanes[0].smp, 1, 120, true, .33);
+                        z.lanes[0].blocs[0] = tirerBloc (z.lanes[0].blocs[0], 1, 120, true, .33);
                     m.publier (fairePlan (z, banque, plan.get()));
                 }
             });
@@ -1350,34 +1314,203 @@ void audio()
         const auto b1 = direct (e, banque, 48000, 120, 4, { 512 }), b2 = direct (e, banque, 48000, 120, 4, { 1, 37, 1024, 16, 333 });
         verifie (pareil (b1, b2), "independant de la taille de bloc");
     }
-    { // sampler : point de depart
-        auto e = nu (Type::sample, 2, .5f);
-        e.lanes[0].smp.id = montee;
-        e.lanes[0].smp.depart = .5;
-        auto r = rendre (e, banque);
-        const auto [a, z] = en (r);
-        verifie (a < .02 && pres (z, .5, .02) && frequence (r->son, 48000, .05, .1) > 480, "sampler : la lecture part du milieu du sample, " + juce::String (frequence (r->son, 48000, .05, .1), 0) + " Hz");
-        e.lanes[0].smp.fit = 1;
-        const auto [b, y] = en (rendre (e, banque));
-        verifie (b < .1 && y > 3.9, "sampler en Fit : la moitie choisie remplit la fenetre");
-        e.lanes[0].smp.fit = 0;
-        e.lanes[0].smp.envers = true;
-        r = rendre (e, banque);
-        verifie (frequence (r->son, 48000, .05, .1) < 500 && frequence (r->son, 48000, .3, .4) < 380, "sampler a l'envers : part du milieu vers le debut");
+    { // plusieurs samples, warp, etirement, defilement, fondus courbes, fondu enchaine
+        const double S = 1.0;
+        const auto durees = banque.durees();
+        for (const bool warp : { false, true })
+        {
+            auto e = pose (sinus, -1);
+            auto& b = e.lanes[0].blocs[0];
+            warperBloc (b, warp, 120);
+            b = etirerBloc (b, S, 120, false, .5);
+            const auto r = rendre (e, banque);
+            const auto [a, z] = en (r);
+            const double f = frequence (r->son, 48000, 1.7, 2.7);
+            verifie (pres (a, 1.5, .01) && pres (z, 3.0, .02) && std::abs (f / (warp ? 1000 : 1000 / 1.5) - 1) < .01, juce::String ("etirer ") + (warp ? "avec" : "sans") + " warp : " + juce::String (f, 0) + " Hz, de " + juce::String (a, 3) + " a " + juce::String (z, 3));
+            const auto l = rendre (e, banque, 48000, 60);
+            const auto [c, d] = en (l);
+            const double g = frequence (l->son, 48000, 3.2, 4.2);
+            verifie (pres (c, 3, .01) && pres (d - c, warp ? 3 : 1.5, .03) && std::abs (g / f - 1) < .01, juce::String ("tempo divise par deux, ") + (warp ? "warp : il suit, meme hauteur" : "sans warp : il garde sa vitesse") + " (" + juce::String (d - c, 3) + " s, " + juce::String (g, 0) + " Hz)");
+        }
+        {
+            auto b = pose (sinus, 0).lanes[0].blocs[0];
+            const auto g = etirerBloc (b, S, 120, true, .5);
+            verifie (pres (g.temps, 1, 1e-9) && pres (Bloc (g, S, 120).longueur, .5, 1e-9), "etirer par la gauche : la fin ne bouge pas");
+            verifie (Bloc (etirerBloc (b, S, 120, false, -99), S, 120).longueur > .009 && std::isfinite (etirerBloc (b, S, 120, false, 1e9).vitesse), "etirer trop loin : borne");
+            b.depart = .2; b.fin = .5;
+            const auto k = defilerBloc (b, S, 120, -.1), t = defilerBloc (b, S, 120, -9);
+            verifie (pres (k.depart, .3, 1e-9) && pres (k.fin, .6, 1e-9) && pres (k.temps, b.temps, 1e-9) && pres (t.fin, 1, 1e-9) && pres (t.fin - t.depart, .3, 1e-9), "defiler : le contenu glisse, le bloc reste, le fichier borne");
+            RefSample entier = pose (sinus, 0).lanes[0].blocs[0];
+            verifie (defilerBloc (entier, S, 120, .3) == entier, "defiler un fichier entier : rien a montrer de plus");
+        }
+        {
+            auto e = pose (sinus, -1);
+            e.lanes[0].blocs[0].fondus = { .5, 0 };
+            const float droit = maxi (rendre (e, banque)->son, 48000, 1.74, 1.76);
+            e.lanes[0].blocs[0].pentes[0] = .8f;
+            const float a = maxi (rendre (e, banque)->son, 48000, 1.74, 1.76);
+            e.lanes[0].blocs[0].pentes[0] = -.8f;
+            const float b = maxi (rendre (e, banque)->son, 48000, 1.74, 1.76);
+            verifie (std::abs (a - droit) > droit * .3f && std::abs (b - droit) > droit * .3f && (a - droit) * (b - droit) < 0 && pres (courbeFondu (0, .8f), 0, 1e-6) && pres (courbeFondu (1, .8f), 1, 1e-6), "fondu courbe : s'entend, dans les deux sens (" + juce::String (b, 3) + " < " + juce::String (droit, 3) + " < " + juce::String (a, 3) + ")");
+        }
+        { // recouvrir
+            auto l = pose (sinus, 0).lanes[0]; // 0 a 2 temps
+            RefSample n;
+            n.id = sinus;
+            n.temps = .5;
+            n.fin = .5; // 1 temps
+            const int num = ajouterBloc (l, n, durees, 120);
+            verifie (num > 0 && l.blocs.size() == 3 && pres (l.blocs[0].fin, .25, 1e-6) && pres (l.blocs[2].temps, 1.5, 1e-6) && pres (l.blocs[2].depart, .75, 1e-6), "poser au milieu d'un autre : il garde ses deux bouts");
+            n.temps = -1;
+            n.fin = 1;
+            n.vitesse = .25;
+            (void) ajouterBloc (l, n, durees, 120);
+            verifie (l.blocs.size() == 1, "poser par-dessus tout : les autres partent");
+            for (int i = 0; i < 100; ++i)
+            {
+                RefSample q;
+                q.id = sinus;
+                q.temps = 10 + i * 2;
+                (void) ajouterBloc (l, q, durees, 120);
+            }
+            bool nums = true;
+            for (size_t i = 0; i < l.blocs.size(); ++i)
+                for (size_t j = 0; j < i; ++j)
+                    nums = nums && l.blocs[i].num != l.blocs[j].num;
+            verifie ((int) l.blocs.size() == maxBlocs && nums, "64 samples au plus, chacun son numero");
+        }
+        { // fondu enchaine : coupe au milieu puis croise, le son reste tenu
+            auto e = pose (montee, -1);
+            RefSample g, d;
+            const bool coupe = couperBloc (e.lanes[0].blocs[0], S, 120, .5, g, d);
+            d.num = 2;
+            e.lanes[0].blocs = { g, d };
+            const bool oui = croiser (e.lanes[0], 2, true, .2, durees, 120);
+            double a0, z0;
+            const auto& bl = e.lanes[0].blocs;
+            const double fin1 = bl[0].temps * .5 + Bloc (bl[0], S, 120).longueur, deb2 = bl[1].temps * .5;
+            const auto r = rendre (e, banque);
+            std::tie (a0, z0) = en (r);
+            verifie (coupe && oui && pres (fin1 - deb2, .2, 1e-6) && pres (bl[0].fondus[1], .2, 1e-6) && pres (bl[1].fondus[0], .2, 1e-6) && pres (a0, 1.5) && pres (z0, 2.5) && plusGrandSaut (r->son, 72000, 120000) < .05f, "fondu enchaine : 0,2 s partagees, sans clic");
+            auto x = bl[0];
+            x.gain = -3;
+            auto l = e.lanes[0];
+            poserBloc (l, x, Bouge::rien, durees, 120);
+            verifie (l.blocs.size() == 2 && pres (l.blocs[1].temps, bl[1].temps, 1e-9), "changer le gain d'un des deux : le fondu enchaine reste");
+            auto seul = pose (montee, -1).lanes[0];
+            verifie (! croiser (seul, 1, true, .2, durees, 120), "pas de voisin : pas de fondu enchaine");
+        }
+        { // gain, pitch et Hz du sample s'ajoutent a la lane
+            auto e = pose (sinus, -1);
+            const float n0 = maxi (rendre (e, banque)->son, 48000, 1.8, 2.2);
+            e.lanes[0].blocs[0].gain = -6;
+            e.lanes[0].blocs[0].pitch = 5;
+            e.lanes[0].v[pitch] = norme (pitch, 7);
+            const auto r = rendre (e, banque);
+            const double f = frequence (r->son, 48000, 1.65, 2.35);
+            verifie (std::abs (dB (maxi (r->son, 48000, 1.8, 2.2) / n0) + 6) < .5f && std::abs (f - 2000) < 15, "gain -6 dB et pitch 5 + 7 demi-tons : " + juce::String (f, 0) + " Hz");
+            e.lanes[0].blocs[0].pitch = 0;
+            e.lanes[0].v[pitch] = norme (pitch, 0);
+            e.lanes[0].blocs[0].hz = 100;
+            e.lanes[0].v[au_hz] = norme (au_hz, 50);
+            verifie (std::abs (frequence (rendre (e, banque)->son, 48000, 1.65, 2.35) - 1150) < 3, "decalage 100 + 50 Hz");
+        }
+        { // tonalite generale : les sons tonals bougent, les autres non
+            auto e = pose (sinus, -1);
+            e.cle = 0;
+            e.ton = 2;
+            const double sans = frequence (rendre (e, banque)->son, 48000, 1.65, 2.35);
+            e.lanes[0].blocs[0].tonal = 1;
+            const double avec = frequence (rendre (e, banque)->son, 48000, 1.65, 2.35);
+            verifie (std::abs (sans - 1000) < 2 && std::abs (avec - 1000 * std::exp2 (2 / 12.0)) < 8, "tonalite do vers re : " + juce::String (avec, 0) + " Hz si le sample suit, " + juce::String (sans, 0) + " sinon");
+            auto y = nu();
+            const double f0 = frequence (rendre (y, banque)->son, 48000, 1, 2);
+            y.cle = 9;
+            y.ton = 7;
+            verifie (std::abs (frequence (rendre (y, banque)->son, 48000, 1, 2) / f0 - std::exp2 (-2 / 12.0)) < .005, "tonalite : les synthes suivent, au plus court");
+        }
+        { // pre et post
+            for (const bool lfo : { false, true })
+            {
+                auto e = nu (Type::synth, 2, .5f);
+                auto& l = e.lanes[0];
+                l.fx[fxReverb] = true;
+                l.v[r_mix] = .6f;
+                if (lfo)
+                {
+                    l.lfo[0] = { true, 3, vol };
+                    l.v[l1_amt] = 1;
+                    l.v[l1_spd] = norme (l1_spd, 2);
+                }
+                else
+                    l.v[passage] = 1;
+                const auto post = rendre (e, banque);
+                l.lfo[0].pre = l.passagePre = true;
+                const auto pre = rendre (e, banque);
+                l.fx[fxReverb] = false;
+                const auto sec = rendre (e, banque);
+                l.lfo[0].pre = l.passagePre = false;
+                const auto sec2 = rendre (e, banque);
+                float loin = 0;
+                for (int i = 0; i < 190000; ++i)
+                    loin = juce::jmax (loin, std::abs (sec->son.getSample (0, i) - sec2->son.getSample (0, i)));
+                verifie (! pareil (pre->son, post->son) && fini (pre->son) && loin < .02f, juce::String (lfo ? "LFO" : "Passage") + " : pre et post different avec une reverb, pas sans effet (ecart " + juce::String (loin, 4) + ")");
+            }
+        }
     }
-    { // projet : tout revient, et sample <-> audio garde la place
+    { // projet : tout revient
         auto e = pose (montee, -1.25);
-        auto& s = e.lanes[0].smp;
+        auto& s = e.lanes[0].blocs[0];
         bouclerBloc (s, true);
-        s.tours = 3.21; s.phase = .3; s.depart = .11; s.fin = .77; s.fondus = { .12, .34 }; s.envers = true;
+        s.tours = 3.21; s.phase = .3; s.depart = .11; s.fin = .77; s.fondus = { .12, .34 }; s.pentes = { .5f, -.25f }; s.envers = s.warp = true;
+        s.vitesse = .8; s.tempo = 133; s.gain = -4; s.pitch = 3.5f; s.hz = -20; s.tonal = 2;
+        auto t = s;
+        t.num = 7;
+        t.temps = 9;
+        e.lanes[0].blocs.push_back (t);
+        e.lanes[0].couleur = 3;
+        e.lanes[0].passagePre = e.lanes[0].lfo[1].pre = true;
+        e.cle = 4;
+        e.ton = 11;
         Etat f;
         const bool ok = depuisArbre (juce::ValueTree::fromXml (versArbre (e).toXmlString()), f);
-        verifie (ok && texte (e) == texte (f) && f.lanes[0].type == Type::audio && pres (f.lanes[0].smp.temps, -1.25, 1e-9), "projet : le bloc audio revient entier");
-        auto l = e.lanes[0];
-        changerType (e, l, Type::sample);
-        const double u = uDe (e.centre, l.smp.debut);
-        changerType (e, l, Type::audio);
-        verifie (pres (u, .5 - 1.25 / 8, 1e-5) && pres (l.smp.temps, -1.25, 1e-4), "audio, sample, audio : meme place");
+        verifie (ok && texte (e) == texte (f) && f.lanes[0].blocs == e.lanes[0].blocs && f.lanes[0].couleur == 3 && f.lanes[0].passagePre && f.lanes[0].lfo[1].pre && f.cle == 4 && f.ton == 11, "projet : les samples, la teinte, pre/post et la tonalite reviennent");
+    }
+    { // un projet d'avant la 0.3.0 ne dit rien de pre ni post : il garde le chemin d'alors
+        auto t = versArbre (preset (0));
+        std::function<void (juce::ValueTree)> vieillir = [&] (juce::ValueTree x)
+        {
+            for (const char* k : { "lfoPre", "passagePre", "couleur" })
+                x.removeProperty (k, nullptr);
+            for (auto c : x)
+                vieillir (c);
+        };
+        vieillir (t);
+        t.removeProperty ("cle", nullptr);
+        t.removeProperty ("ton", nullptr);
+        Etat e;
+        const bool lu = depuisArbre (t, e);
+        bool pre = true;
+        for (const auto& l : e.lanes)
+            pre = pre && ! l.passagePre && l.lfo[0].pre == (l.lfo[0].cible == vol) && l.lfo[1].pre == (l.lfo[1].cible == vol);
+        verifie (lu && pre && e.ton == -1 && pareil (rendre (e, banque)->son, rendre (preset (0), banque)->son), "ancien projet : le meme son, a l'echantillon pres");
+    }
+    { // lanes Sample d'avant la 0.3.0 : elles deviennent Audio et sonnent a la meme place
+        for (const int fit : { 0, 1, 2 })
+            for (const bool envers : { false, true })
+            {
+                auto e = nu (Type::sample);
+                e.lanes[0].smp.id = montee;
+                e.lanes[0].smp.envers = envers;
+                e.lanes[0].ancien = { -.5f, fit, false };
+                convertirSamples (e, banque.durees());
+                const auto r = rendre (e, banque);
+                const auto [a, z] = en (r);
+                verifie (e.lanes[0].type == Type::audio && e.lanes[0].blocs.size() == 1 && e.lanes[0].blocs[0].envers == envers && z > a && z <= 4.01 && (fit != 1 || z - a > 3.8) && (fit != 2 || pres (z, 2, .1)),
+                         "ancienne lane Sample, Fit " + juce::String (fit) + (envers ? ", envers" : "") + " : Audio, de " + juce::String (a, 2) + " a " + juce::String (z, 2) + " s");
+            }
+    }
+    {
         // un projet de la 0.1.0 avec une courbe et un LFO dans la reverb
         auto v = preset (0);
         v.lanes[0].courbes[r_pre] = v.lanes[0].courbes[r_mix] = { { -1, 0, 0 }, { 1, 1, 0 } };
@@ -1408,20 +1541,25 @@ void audio()
         for (int i = 0; i < 240; ++i)
         {
             auto e = preset (i % nomsPresets().size());
+            if (e.lanes.size() < 2)
+                e.lanes.push_back (nouvelleLane (Type::synth, 2));
             auto& l = e.lanes[0];
             e.chaque ([] (Lane& q) { q.fx[fxFiltre] = q.fx[fxDelai] = q.fx[fxReverb] = true; q.v[f_res] = .9f; });
             if (i % 3 == 1)
                 e.lanes[1].courbes[f_res] = { { -1, .2f, 0 }, { 0, .95f, 0 }, { 1, .1f, 0 } };
             if (i % 3 == 2 && ! e.maitresses.empty())
                 e.lanes[1].liens[f_res] = { 0, .1f, .95f };
-            changerType (e, l, Type::audio);
-            l.smp.temps = -1.5;
-            l.smp.fondus = { .1, .2 };
-            const auto a = varier (e, 1, (juce::uint32) i * 31 + 1), b = varierAutomations (a, 1, (juce::uint32) i * 17 + 3), c = varierSources (b, (juce::uint32) i + 5, tous);
+            changerType (l, Type::audio);
+            l.blocs = { RefSample(), RefSample() };
+            l.blocs[0].num = 1;
+            l.blocs[1].num = 2;
+            l.blocs[0].temps = -1.5;
+            l.blocs[0].fondus = { .1, .2 };
+            l.blocs[1].temps = 6;
+            const auto a = varier (e, 1.5f, (juce::uint32) i * 31 + 1), b = varierAutomations (a, 1.5f, (juce::uint32) i * 17 + 3), c = varierSources (b, (juce::uint32) i + 5, tous);
             for (const auto* z : { &b, &c })
             {
-                const auto &s = z->lanes[0].smp, &t = l.smp;
-                intact = intact && s.id == t.id && juce::exactlyEqual (s.temps, t.temps) && s.fondus == t.fondus && juce::exactlyEqual (s.depart, t.depart) && juce::exactlyEqual (z->lanes[0].v[au_gain], l.v[au_gain]);
+                intact = intact && z->lanes[0].blocs == l.blocs && juce::exactlyEqual (z->lanes[0].v[au_gain], l.v[au_gain]);
                 z->chaque ([&] (const Lane& q)
                 {
                     res = res && q.v[f_res] <= maxi30 && (! q.liens[f_res].actif() || (q.liens[f_res].a <= maxi30 && q.liens[f_res].b <= maxi30));
@@ -1436,8 +1574,8 @@ void audio()
                 seule = seule && ((laneVersArbre (d.lanes[j]).isEquivalentTo (laneVersArbre (e.lanes[j]))) == (e.lanes[j].uid != 2));
             seule = seule && laneVersArbre (d.master).isEquivalentTo (laneVersArbre (e.master));
         }
-        verifie (intact, "randoms : le sample audio, sa place et ses fondus ne bougent jamais");
-        verifie (res, "randoms : la resonance reste sous 30 %");
+        verifie (intact, "randoms a 150 % : les samples audio ne bougent jamais");
+        verifie (res, "randoms a 150 % : la resonance reste sous 30 %");
         verifie (interieur, "randoms : jamais de courbe dans le delai ni la reverb");
         verifie (seule, "random d'une lane : les autres ne bougent pas");
     }
@@ -1486,67 +1624,126 @@ void gestesAudio()
     auto lane = [&] (int u) -> const Lane& { return *p->etat().lane (u); };
 
     // depot
-    verifie (choisir (e.menuDepot (f, uid, .25), "Sampler") && lane (uid).type == Type::sample && lane (uid).smp.id.startsWith ("perso-"), "depot sur une lane, Sampler : elle devient sampler avec ce son");
-    verifie (choisir (e.menuDepot (f, 0, .25), "Audio") && p->etat().lanes.size() == 3 && p->etat().lanes[2].type == Type::audio, "depot dans le vide, Audio : une lane de plus");
+    verifie (choisir (e.menuDepot (f, uid, .25), "Granulaire") && lane (uid).type == Type::grain && lane (uid).smp.id.startsWith ("perso-"), "depot sur une lane, Granulaire : elle devient granulaire avec ce son");
+    verifie (choisir (e.menuDepot (f, 0, .25), "Audio") && p->etat().lanes.size() == 3 && p->etat().lanes[2].type == Type::audio && p->vue.audio, "depot dans le vide, Audio : une lane de plus, en mode Audio");
     const int au = p->etat().lanes[2].uid;
-    auto debut = [&] (int u) { double a = 0, b = 0; e.contexte().bords (lane (u).smp, a, b); return a; };
-    auto bout = [&] (int u) { double a = 0, b = 0; e.contexte().bords (lane (u).smp, a, b); return b; };
-    verifie (std::abs (debut (au) - .25) < 1e-6 && std::abs (bout (au) - .5) < 1e-6 && p->vue.rang == au, "le sample est pose la ou on l'a lache");
-    verifie (! e.isInterestedInFileDrag ({ "x.txt" }) && e.isInterestedInFileDrag ({ f.getFullPathName() }), "fichiers acceptes");
+    auto bl = [&] (size_t i) -> const RefSample& { static const RefSample rien; const auto& q = lane (au).blocs; return i < q.size() ? q[i] : rien; };
+    auto debut = [&] (size_t i = 0) { double a = 0, b = 0; e.contexte().bords (bl (i), a, b); return a; };
+    auto bout = [&] (size_t i = 0) { double a = 0, b = 0; e.contexte().bords (bl (i), a, b); return b; };
+    auto nb = [&] { return lane (au).blocs.size(); };
+    verifie (nb() == 1 && std::abs (debut() - .25) < 1e-6 && std::abs (bout() - .5) < 1e-6 && p->vue.rang == au, "le sample est pose la ou on l'a lache");
+    verifie (! e.isInterestedInFileDrag ({ "x.txt" }) && e.isInterestedInFileDrag ({ f.getFullPathName() }) && e.isInterestedInFileDrag ({ "x.transi" }) && e.isInterestedInFileDrag ({ "x.transiauto" }), "fichiers acceptes");
 
     auto dessin = [&] (int u) -> vue::Courbes& { return e.lanes().rangee (u)->dessin; };
     auto pt = [&] (int u, double place, float y) { auto& d = dessin (u); return e.getLocalPoint (&d, juce::Point<float> ((float) (place * d.getWidth()), y < 0 ? (float) d.getHeight() + y : y)); };
     p->montrer ([&] (Etat& z) { z.lanes[0].ouverte = z.lanes[1].ouverte = false; });
     e.actualiser();
-    s.glisser (pt (au, .35, -20), pt (au, .4756, -20));
-    e.actualiser();
-    verifie (std::abs (debut (au) - .375) < 1e-6 && std::abs (bout (au) - .625) < 1e-6, "glisser le bloc : cale sur la grille (" + juce::String (debut (au), 4) + ")");
+    using M = juce::ModifierKeys;
+    const int ctrlMaj = M::ctrlModifier | M::shiftModifier;
+    auto tire = [&] (double u0, float y0, double u1, float y1, int touches = 0) { s.glisser (pt (au, u0, y0), pt (au, u1, y1), touches); e.actualiser(); };
+    constexpr float bandeau = 7, milieu = 70, haut = 20, bas = -4;
+    tire (.35, bandeau, .4756, bandeau);
+    verifie (std::abs (debut() - .375) < 1e-6 && std::abs (bout() - .625) < 1e-6, "le bandeau du nom deplace : cale sur la grille (" + juce::String (debut(), 4) + ")");
     p->annuler();
     e.actualiser();
-    verifie (std::abs (debut (au) - .25) < 1e-6, "annuler : il revient, d'un seul pas");
-    s.glisser (pt (au, .35, -20), pt (au, .4756, -20), juce::ModifierKeys::altModifier);
+    verifie (std::abs (debut() - .25) < 1e-6, "annuler : il revient, d'un seul pas");
+    tire (.35, bandeau, .4756, bandeau, M::altModifier);
+    verifie (std::abs (debut() - .3756) < 2e-3 && std::abs (debut() - .375) > 1e-5, "Alt : sans la grille");
+    p->annuler();
     e.actualiser();
-    verifie (std::abs (debut (au) - .3756) < 2e-3 && std::abs (debut (au) - .375) > 1e-5, "Alt : sans la grille");
-    s.glisser (pt (au, .8, 20), pt (au, .8 - (debut (au) - .25), 20), juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier);
+    s.evt (pt (au, .3127, milieu), 0);
+    s.glisser (pt (au, .3127, milieu), pt (au, .3127, milieu));
     e.actualiser();
-    verifie (std::abs (debut (au) - .25) < 1e-6 && lane (au).courbes[vol].empty(), "Ctrl + Maj + glisser dans les courbes : le sample bouge, aucun point pose");
-    s.glisser (pt (au, .25, -14), pt (au, .3125, -14));
+    verifie (std::abs (p->vue.debut - .3125) < 1e-6 && std::abs (debut() - .25) < 1e-6 && lane (au).courbes[vol].empty(), "mode Audio, clic dans la waveform : la tete de lecture vient la, rien d'autre");
+    tire (.25, milieu, .3125, milieu);
+    tire (.5, milieu, .4375, milieu);
+    verifie (std::abs (debut() - .3125) < 1e-6 && std::abs (bout() - .4375) < 1e-6 && std::abs (bl (0).depart - .25) < 1e-6 && std::abs (bl (0).fin - .75) < 1e-6, "les deux bords coupent (" + juce::String (bl (0).depart, 3) + " a " + juce::String (bl (0).fin, 3) + ")");
+    tire (.375, milieu, .375 - .03125, milieu, ctrlMaj);
+    verifie (std::abs (debut() - .3125) < 1e-6 && std::abs (bout() - .4375) < 1e-6 && std::abs (bl (0).depart - .375) < .005 && std::abs (bl (0).fin - .875) < .005, "Ctrl + Maj + glisser : le contenu defile, le bloc reste (" + juce::String (bl (0).depart, 3) + ")");
+    p->annuler();
     e.actualiser();
-    s.glisser (pt (au, .5, -14), pt (au, .4375, -14));
-    e.actualiser();
-    verifie (std::abs (debut (au) - .3125) < 1e-6 && std::abs (bout (au) - .4375) < 1e-6 && std::abs (lane (au).smp.depart - .25) < 1e-6 && std::abs (lane (au).smp.fin - .75) < 1e-6, "les deux bords coupent (" + juce::String (lane (au).smp.depart, 3) + " a " + juce::String (lane (au).smp.fin, 3) + ")");
-    {
-        const float y = dessin (au).getHeight() - dessin (au).hAudio() + 2 + 13 + 4;
-        s.glisser (pt (au, .3125, y), pt (au, .35, y));
+    { // fondus : longueur, courbe, coin du bas, etirement
+        tire (.3125, haut, .35, haut);
+        tire (.4375, haut, .4, haut);
+        verifie (std::abs (bl (0).fondus[0] - .3) < .03 && std::abs (bl (0).fondus[1] - .3) < .03, "les coins du haut font les fondus (" + juce::String (bl (0).fondus[0], 3) + ", " + juce::String (bl (0).fondus[1], 3) + " s)");
+        const float y = (15.0f + (float) dessin (au).getHeight()) / 2;
+        const double mi = .3125 + bl (0).fondus[0] / 16;
+        tire (mi, y, mi, y + 30, M::altModifier);
+        const float pente = bl (0).pentes[0];
+        verifie (std::abs (pente) > .2f && std::abs (bl (0).pentes[1]) < 1e-6f && std::abs (debut() - .3125) < 1e-6, "Alt sur la ligne du fondu : elle se courbe, seule (" + juce::String (pente, 2) + ")");
+        const double finFondu = debut() * 8 + bl (0).fondus[0];
+        tire (.3125 + .001, bas, .3125 + .02, bas, M::altModifier);
+        verifie (debut() > .325 && std::abs (debut() * 8 + bl (0).fondus[0] - finFondu) < .01, "coin du bas : le bord avance, le haut du fondu ne bouge pas");
+        p->annuler();
+        p->annuler();
         e.actualiser();
-        s.glisser (pt (au, .4375, y), pt (au, .4, y));
+        const double depart = bl (0).depart, fin = bl (0).fin;
+        tire (.4375, milieu, .5, milieu, M::shiftModifier);
+        verifie (std::abs (bout() - .5) < 1e-6 && std::abs (bl (0).depart - depart) < 1e-9 && std::abs (bl (0).fin - fin) < 1e-9 && std::abs (bl (0).vitesse - 2.0 / 3) < 1e-6, "Maj + bord : le meme morceau, etire (x" + juce::String (bl (0).vitesse, 3) + ")");
+        p->annuler();
         e.actualiser();
-        verifie (std::abs (lane (au).smp.fondus[0] - .3) < .02 && std::abs (lane (au).smp.fondus[1] - .3) < .02, "les coins font les fondus (" + juce::String (lane (au).smp.fondus[0], 3) + ", " + juce::String (lane (au).smp.fondus[1], 3) + " s)");
     }
     { // au clavier
-        s.evt (pt (au, .375, -20), 0);
-        e.keyPressed (juce::KeyPress ('e', juce::ModifierKeys::ctrlModifier, 0));
+        e.contexte().poserTete (.375);
+        e.keyPressed (juce::KeyPress ('e', M::ctrlModifier, 0));
         e.actualiser();
-        const auto& z = p->etat().lanes;
-        verifie (z.size() == 4 && z[3].type == Type::audio && std::abs (bout (au) - .375) < 1e-3 && std::abs (debut (z[3].uid) - .375) < 1e-3 && std::abs (bout (z[3].uid) - .4375) < 1e-3 && z[3].smp.fondus[1] > .2 && z[3].smp.fondus[0] <= 0, "Ctrl + E : coupe sous la souris, la suite dans la lane du dessous");
-        e.keyPressed (juce::KeyPress ('d', juce::ModifierKeys::ctrlModifier, 0));
+        verifie (p->etat().lanes.size() == 3 && nb() == 2 && std::abs (bout (0) - .375) < 1e-6 && std::abs (debut (1) - .375) < 1e-6 && std::abs (bout (1) - .4375) < 1e-6 && bl (1).fondus[1] > .2 && bl (1).fondus[0] <= 0 && p->vue.bloc == bl (1).num, "Ctrl + E : coupe a la tete de lecture, dans la meme lane");
+        tire (.375 + .0003, haut, .375 - .02, haut, M::altModifier);
+        verifie (nb() == 2 && bout (0) > debut (1) + .01 && bl (0).fondus[1] > .05 && bl (1).fondus[0] > .05, "coin du haut tire sur le voisin : fondu enchaine (" + juce::String ((bout (0) - debut (1)) * 8, 3) + " s)");
+        p->annuler();
         e.actualiser();
-        verifie (p->etat().lanes.size() == 5 && std::abs (debut (p->etat().lanes[3].uid) - .375) < 1e-3, "Ctrl + D : repete juste apres");
-        verifie (choisir (e.contexte().menuBloc (au, .33), "Boucler") && lane (au).smp.boucle && choisir (e.contexte().menuBloc (au, .33), juce::String::fromUTF8 ("À l'envers")) && lane (au).smp.envers
-                     && choisir (e.contexte().menuBloc (au, .33), "Enlever") && lane (au).smp.fondus[0] <= 0 && choisir (e.contexte().menuBloc (au, .33), "Reprendre") && lane (au).smp.fin >= 1 && ! lane (au).smp.boucle, "menu du bloc : boucler, envers, fondus, entier");
-        while (p->etat().lanes.size() < (size_t) Etat::maxLanes)
-            p->changer ([] (Etat& x) { auto n = nouvelleLane (Type::synth, x.uidLibre()); x.lanes.push_back (n); });
-        e.contexte().couper (au, debut (au) + .05);
-        verifie (p->etat().lanes.size() == (size_t) Etat::maxLanes, "dix lanes : couper n'en ajoute pas une onzieme");
-        p->changer ([] (Etat& x) { x.lanes.resize (3); });
+        p->vue.bloc = bl (1).num;
+        e.keyPressed (juce::KeyPress ('d', M::ctrlModifier, 0));
+        e.actualiser();
+        verifie (nb() == 3 && std::abs (debut (2) - .4375) < 1e-6 && p->etat().lanes.size() == 3, "Ctrl + D : repete juste apres, dans la meme lane");
+        e.keyPressed (juce::KeyPress ('r', {}, 'r'));
+        e.actualiser();
+        verifie (bl (2).envers && ! bl (0).envers && ! bl (1).envers, "R : le sample choisi, et lui seul, a l'envers");
+        e.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+        e.actualiser();
+        verifie (nb() == 2 && p->etat().lanes.size() == 3, "Suppr : le sample choisi part, la lane reste");
+        const int n = bl (0).num;
+        auto menu = [&] { return e.contexte().menuBloc (au, n, .34); };
+        const bool m1 = choisir (menu(), "Boucle") && bl (0).boucle, m2 = choisir (menu(), juce::String::fromUTF8 ("À l'envers")) && bl (0).envers;
+        const bool m3 = choisir (menu(), "Enlever") && bl (0).fondus[0] <= 0, m4 = choisir (menu(), "Warp") && bl (0).warp, m5 = choisir (menu(), "Couper ici") && nb() == 3;
+        verifie (std::abs (bout (2) - .4375) < 1e-6, "boucler ne deborde pas sur le sample suivant");
+        verifie (m1 && m2 && m3 && m4 && m5, "menu du sample : boucle, envers, fondus, warp, couper");
+        p->changer ([&] (Etat& z) { auto& q = z.lane (au)->blocs; q.resize (1); q[0] = RefSample(); q[0].id = lane (uid).smp.id; q[0].num = 1; q[0].temps = (.25 - z.centre) * 16; });
         e.actualiser();
     }
-    { // annuler en plein geste, puis laisser l'ecran se rafraichir : le geste est mort, retablir reste possible
-        const double avant = lane (au).smp.temps;
-        p->changer ([&] (Etat& z) { z.lane (au)->smp.fondus = { .1, .1 }; });
+    { // un sample depose sur la lane s'ajoute ; deplace sur un autre, il le coupe
+        verifie (choisir (e.menuDepot (f, au, .625), "Audio") && nb() == 2 && std::abs (debut (1) - .625) < 1e-6 && std::abs (debut (0) - .25) < 1e-6, "depot sur une lane audio : le sample s'ajoute la");
+        tire (.7, bandeau, .45, bandeau);
+        verifie (nb() == 2 && std::abs (debut (1) - .375) < 1e-6 && std::abs (bout (0) - .375) < 1e-6, "deplace sur son voisin : il le recouvre");
+        p->annuler();
         e.actualiser();
-        const auto a = pt (au, debut (au) + .02, -10);
-        const int bouton = juce::ModifierKeys::leftButtonModifier;
+    }
+    { // A : les automations devant
+        e.keyPressed (juce::KeyPress ('a', {}, 'a'));
+        e.actualiser();
+        const auto avant = lane (au).blocs;
+        const bool mode = ! p->vue.audio;
+        tire (.25, milieu, .3125, milieu);
+        verifie (mode && lane (au).blocs == avant, "mode Automation : les bords des samples ne bougent plus");
+        const size_t pts = lane (au).courbes[vol].size();
+        s.glisser (pt (au, .4, milieu), pt (au, .4, milieu));
+        e.actualiser();
+        verifie (lane (au).courbes[vol].size() > pts || ! lane (au).courbes[vol].empty(), "mode Automation : clic = point (" + juce::String ((int) lane (au).courbes[vol].size()) + ")");
+        tire (.35, bandeau, .4125, bandeau);
+        verifie (std::abs (debut() - .3125) < 1e-6, "mode Automation : le bandeau du nom deplace toujours");
+        p->annuler();
+        e.actualiser();
+        p->changer ([&] (Etat& z) { z.lane (au)->courbes[vol].clear(); });
+        e.keyPressed (juce::KeyPress ('a', {}, 'a'));
+        e.actualiser();
+        verifie (p->vue.audio, "A encore : retour aux samples");
+    }
+    { // annuler en plein geste, puis laisser l'ecran se rafraichir : le geste est mort, retablir reste possible
+        const double avant = bl (0).temps;
+        p->changer ([&] (Etat& z) { z.lane (au)->blocs[0].fondus = { .1, .1 }; });
+        e.actualiser();
+        const auto a = pt (au, debut() + .02, bandeau);
+        const int bouton = M::leftButtonModifier;
         s.evt (a, 0);
         s.temps += 1000;
         s.evt (a, bouton);
@@ -1555,16 +1752,91 @@ void gestesAudio()
         e.contexte().perime(); // ce que fait le minuteur
         s.evt (a + juce::Point<float> (90, 0), bouton);
         s.evt (a + juce::Point<float> (90, 0), 0);
-        verifie (lane (au).smp.fondus[0] <= 0 && juce::exactlyEqual (lane (au).smp.temps, avant) && p->peutRetablir(), "annuler pendant un geste : le geste s'arrete, Retablir reste");
+        verifie (bl (0).fondus[0] <= 0 && juce::exactlyEqual (bl (0).temps, avant) && p->peutRetablir(), "annuler pendant un geste : le geste s'arrete, Retablir reste");
         e.actualiser();
     }
-    { // sampler dans la lane : Ctrl + Maj n'importe ou
-        p->changer ([&] (Etat& z) { z.lanes[0].smp.debut = -1; z.lanes[0].ouverte = true; z.lanes[2].ouverte = false; z.lanes[0].smp.fit = 0; });
+    { // fader, teinte, presets d'automation, pitch par demi-tons
+        auto* r = e.lanes().rangee (au);
+        std::vector<vue::Fader*> q;
+        trouver (*r, q);
+        verifie (q.size() == 1 && q[0]->isShowing(), "un fader sous les types d'une lane ouverte");
+        if (! q.empty())
+        {
+            q[0]->setValue (norme (out, -6), juce::sendNotificationSync);
+            e.contexte().fini();
+            e.actualiser();
+            verifie (std::abs (vraie (out, lane (au).v[out]) + 6) < .1f, "le fader regle la Sortie de la lane");
+            p->annuler();
+            e.actualiser();
+            verifie (std::abs (q[0]->getValue() - lane (au).v[out]) < 1e-6, "annuler : le fader suit");
+        }
+        auto dansSous = [&] (juce::PopupMenu m, const juce::String& sous, const juce::String& nom)
+        {
+            for (juce::PopupMenu::MenuItemIterator i (m); i.next();)
+                if (i.getItem().text == sous && i.getItem().subMenu != nullptr)
+                    return choisir (*i.getItem().subMenu, nom);
+            return false;
+        };
+        verifie (dansSous (e.contexte().menuLane (au), "Couleur", "Teinte 3") && lane (au).couleur == 2 && dansSous (e.contexte().menuLane (au), "Couleur", "Aucune") && lane (au).couleur == -1, "clic droit, Couleur : la lane prend une teinte, et la rend");
+        p->changer ([&] (Etat& z) { z.lane (au)->courbes[au_hz] = { { -1, .2f, 0 }, { 1, .8f, 0 } }; });
+        const auto garde = lane (au).courbes[au_hz];
+        const auto& usine = automationsUsine();
+        int poses = 0;
+        for (const auto& a : usine)
+        {
+            auto l = lane (au);
+            const auto avant = l;
+            const int n = appliquer (l, a);
+            poses += n > 0 ? 1 : 0;
+            for (int i = 0; i < nbIds; ++i)
+            {
+                const bool contenu = std::any_of (a.courbes.begin(), a.courbes.end(), [i] (const auto& c) { return c.first == i; });
+                if (! contenu && l.courbes[(size_t) i] != avant.courbes[(size_t) i])
+                    poses = -1000;
+                if (contenu && ! l.courbes[(size_t) i].empty() && fxDe (i) >= 0 && ! l.fx[(size_t) fxDe (i)])
+                    poses = -2000;
+            }
+        }
+        verifie (usine.size() == 10 && poses == 10, "dix presets d'automation : posent leurs courbes, allument leurs effets, ne touchent a rien d'autre (" + juce::String (poses) + ")");
+        verifie (choisir (e.contexte().menuAutomations (au), usine[0].nom) && lane (au).courbes[au_hz] == garde, "menu Presets : le preset se pose, l'autre courbe reste");
+        // en garder un, le relire
+        e.contexte().menuAutomations (au);
+        verifie (choisir (e.contexte().menuAutomations (au), "Enregistrer") && e.saisie().isVisible(), "Enregistrer : demande un nom");
+        e.saisie().texte.setText ("Mon essai");
+        e.saisie().valider();
+        verifie (! e.saisie().isVisible() && Bibliotheque::automationsPerso().size() == 1, "range dans User");
+        const auto mien = lane (au).courbes;
+        p->changer ([&] (Etat& z) { retirerAutomations (*z.lane (au)); });
+        verifie (choisir (e.contexte().menuAutomations (au), "Mon essai") && lane (au).courbes[au_hz] == mien[au_hz], "relu : les memes courbes");
+        verifie (choisir (e.contexte().menuAutomations (au), "Enregistrer") && (e.saisie().texte.setText ("Mon essai"), e.saisie().valider(), e.saisie().isVisible()), "nom deja pris : refuse, la question reste");
+        e.saisie().setVisible (false);
+        Bibliotheque::fichierAutomation ("Mon essai").deleteFile();
+        p->changer ([&] (Etat& z) { retirerAutomations (*z.lane (au)); auto& l = *z.lane (uid); l.ouverte = true; z.lane (au)->ouverte = false; l.act = pitch; l.courbes[pitch] = { { -1, norme (pitch, 0), 0 }, { 0, norme (pitch, 2.4f), 0 }, { 1, norme (pitch, 0), 0 } }; });
         e.actualiser();
-        const auto avant = lane (uid).courbes[vol];
-        s.glisser (pt (uid, .1, 40), pt (uid, .35, 40), juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier);
+        const float y0 = dessin (uid).yPoint (norme (pitch, 2.4f));
+        s.glisser (pt (uid, p->etat().centre, y0), pt (uid, p->etat().centre, y0 - 21), M::shiftModifier);
         e.actualiser();
-        verifie (std::abs (uDe (p->etat().centre, lane (uid).smp.debut) - .25) < 1e-3 && lane (uid).courbes[vol] == avant, "sampler, Ctrl + Maj : le sample se deplace (" + juce::String (uDe (p->etat().centre, lane (uid).smp.debut), 3) + ")");
+        const float v = vraie (pitch, lane (uid).courbes[pitch][1].y);
+        verifie (std::abs (v - std::round (v)) < .01f && v > 3, "Maj sur un point de pitch : demi-ton plein (" + juce::String (v, 2) + ")");
+        p->changer ([&] (Etat& z) { retirerAutomations (*z.lane (uid)); });
+        e.actualiser();
+    }
+    { // defiler la chaine d'effets
+        p->vue.rang = uid;
+        p->vue.onglet = 1;
+        p->vue.module = -1;
+        e.actualiser();
+        e.setSize (PluginEditor::largeurMin, e.getHeight());
+        e.actualiser();
+        auto& d = e.panneau();
+        const auto v0 = lane (uid).v;
+        const auto ordre = lane (uid).ordre;
+        const auto a = e.getLocalPoint (&d, juce::Point<float> ((float) d.getWidth() * .7f, (float) d.getHeight() * .6f));
+        s.glisser (a, a - juce::Point<float> (200, 0), M::ctrlModifier | M::altModifier);
+        e.actualiser();
+        verifie (e.panneau().defilement().x > 150 && lane (uid).v == v0 && lane (uid).ordre == ordre, "Ctrl + Alt + glisser : la chaine defile, aucun reglage ne bouge (" + juce::String (e.panneau().defilement().x) + ")");
+        e.setSize (1600, e.getHeight());
+        e.actualiser();
     }
     auto ecranDe = [&] () -> vue::Ecran*
     {
@@ -1578,15 +1850,18 @@ void gestesAudio()
         p->vue.onglet = 0;
         p->vue.module = -1;
         e.actualiser();
-        s.glisser (sur (.02f, .5f), sur (.4f, .5f));
-        e.actualiser();
-        verifie (std::abs (lane (uid).smp.depart - .4) < .01, "panneau : le depart du sample se regle sur sa forme d'onde (" + juce::String (lane (uid).smp.depart, 3) + ")");
         p->vue.rang = au;
         e.actualiser();
         s.glisser (sur (.98f, .5f), sur (.6f, .5f));
         e.actualiser();
-        verifie (std::abs (lane (au).smp.envers ? 1 - lane (au).smp.depart - .6 : lane (au).smp.fin - .6) < .01, "panneau audio : le bord droit du morceau");
-        p->changer ([&] (Etat& z) { changerType (z, *z.lane (uid), Type::grain); z.lane (uid)->v[gr_pos] = .2f; });
+        verifie (std::abs (bl (0).fin - .6) < .01 && std::abs (debut() - .25) < 1e-6, "panneau audio : le bord droit du morceau");
+        s.glisser (sur (.02f, .5f), sur (.3f, .5f));
+        e.actualiser();
+        verifie (std::abs (bl (0).depart - .3) < .02 && std::abs (debut() - .25 - bl (0).depart / 4) < 1e-3, "panneau audio : le bord gauche avance, le reste du son ne bouge pas");
+        std::vector<vue::PotardBloc*> pb;
+        trouver (e.panneau(), pb);
+        verifie (pb.size() == 3, "panneau audio : gain, pitch et decalage du sample");
+        p->changer ([&] (Etat& z) { z.lane (uid)->v[gr_pos] = .2f; });
         p->vue.rang = uid;
         e.actualiser();
         s.glisser (sur (.2f, .5f), sur (.7f, .5f));
@@ -1636,7 +1911,7 @@ void gestesAudio()
         e.actualiser();
         std::vector<vue::Potard*> q;
         trouver (e.panneau(), q);
-        verifie (q.size() == 4, "master, onglet Mouvement : deux LFO");
+        verifie (q.size() == 7, "master, onglet Mouvement : deux LFO, le Passage et le Pan");
     }
     { // plier a la molette
         p->vue.rang = uid;
@@ -1665,6 +1940,7 @@ void gestesAudio()
         e.actualiser();
         juce::Thread::sleep (450);
         const auto a = pt (uid, .5, 60);
+        p->montrer ([&] (Etat& z) { z.lanes[1].hauteur = hauteurNormale; });
         for (int i = 0; i < 4; ++i)
         {
             s.evt (a, juce::ModifierKeys::altModifier);
@@ -1686,14 +1962,95 @@ void gestesAudio()
         s.evt (pt (uid, .5, 30), 0);
         verifie (dessin (uid).getMouseCursor() == avant, "retour aux points : la croix");
     }
+    { // navigateur
+        const auto garde = p->etat();
+        auto& n = e.navigateur();
+        n.relire();
+        const auto cats = Bibliotheque::categories();
+        std::set<juce::String> noms;
+        bool dix = cats.size() == 9;
+        for (int c = 0; c < 8; ++c)
+        {
+            n.choisir (cats[c]);
+            dix = dix && n.montres.size() >= 10;
+            for (const auto& m : n.montres)
+                noms.insert (m.nom);
+        }
+        verifie (dix && noms.size() == 88, "navigateur : huit categories d'au moins dix, 88 noms differents (" + juce::String ((int) noms.size()) + ")");
+        n.choisir ("Whoosh");
+        e.chargerPreset (n.montres[3]);
+        e.actualiser();
+        const auto un = p->etat().preset;
+        n.voisin (1);
+        const auto deux = p->etat().preset;
+        n.voisin (-1);
+        verifie (un == n.montres[3].nom && deux == n.montres[4].nom && p->etat().preset == un, "precedent et suivant : dans la liste choisie, sans marque de retouche (" + un + ", " + deux + ")");
+        // le mien, avec un son a moi dedans
+        p->changer ([&] (Etat& z) { z = garde; });
+        n.nom.setText ("Essai: a/b", false);
+        n.categorie.setText ("Ear candy", juce::dontSendNotification);
+        n.enregistrer();
+        e.actualiser();
+        const auto* k = n.courant();
+        const auto dossier = Bibliotheque::dossierPresets();
+        verifie (k != nullptr && k->usine < 0 && k->categorie == "Ear candy" && k->fichier.existsAsFile() && k->fichier.isAChildOf (dossier) && ! p->etat().preset.endsWithChar ('*'), "enregistrer : un fichier a lui, dans sa categorie");
+        if (k != nullptr)
+        {
+            Banque neuve;
+            Etat z;
+            const bool lu = Bibliotheque::lirePreset (k->fichier, neuve, z);
+            bool sons = lu;
+            z.chaque ([&] (const Lane& l) { for (const auto& b : l.blocs) sons = sons && neuve.son (b.id) != nullptr; if (l.type == Type::grain) sons = sons && neuve.son (l.smp.id) != nullptr; });
+            const auto &b1 = z.lane (au)->blocs, &b2 = garde.lane (au)->blocs; // le texte arrondit la derniere decimale
+            sons = sons && b1.size() == b2.size();
+            for (size_t i = 0; sons && i < b1.size(); ++i)
+                sons = b1[i].id == b2[i].id && b1[i].num == b2[i].num && std::abs (b1[i].temps - b2[i].temps) + std::abs (b1[i].depart - b2[i].depart) + std::abs (b1[i].fin - b2[i].fin) < 1e-12;
+            verifie (sons && z.lanes.size() == garde.lanes.size(), "le fichier se relit ailleurs, avec ses samples");
+            p->bibliotheque.etoiler (*k);
+            n.relire();
+            n.choisir (juce::String::fromUTF8 ("Étoiles"));
+            const bool etoile = n.montres.size() == 1;
+            n.nom.setText ("Autre nom", false);
+            n.categorie.setText ("User", juce::dontSendNotification);
+            n.renommer();
+            const auto* r = n.courant();
+            verifie (etoile && r != nullptr && r->nom == "Autre nom" && r->categorie == "User" && n.montres.size() == 1, "etoile, puis renommer : l'etoile suit");
+            // un preset recu : depose sur la fenetre
+            const auto recu = juce::File::createTempFile (".transi");
+            if (r != nullptr)
+                r->fichier.copyFileTo (recu);
+            const size_t avant = Bibliotheque().presets().size();
+            e.filesDropped ({ recu.getFullPathName() }, 300, 300);
+            e.actualiser();
+            verifie (Bibliotheque().presets().size() == avant + 1 && ! p->etat().preset.endsWithChar ('*'), "preset depose sur la fenetre : range et charge");
+            recu.replaceWithText ("n'importe quoi");
+            const auto t = texte (p->etat());
+            e.filesDropped ({ recu.getFullPathName() }, 300, 300);
+            verifie (texte (p->etat()) == t && Bibliotheque().presets().size() == avant + 1, "fichier illisible : refuse, rien ne bouge");
+            recu.deleteFile();
+            // la tonalite reste d'un preset a l'autre
+            p->changer ([] (Etat& x) { x.ton = 5; });
+            n.choisir ("Tonal riser");
+            e.chargerPreset (n.montres[0]);
+            verifie (p->etat().ton == 5, "la tonalite choisie reste quand on change de preset");
+        }
+        n.choisir ("Whoosh");
+        e.chargerPreset (n.montres[0]);
+        n.supprimer();
+        n.renommer();
+        verifie (Bibliotheque().presets().size() >= 88 && p->etat().preset == n.montres[0].nom, "un preset d'usine ne se supprime ni ne se renomme");
+        Bibliotheque::dossierPresets().deleteRecursively();
+        p->changer ([&] (Etat& z) { z = garde; });
+        e.actualiser();
+    }
     { // de d'une lane
         const auto avant = p->etat();
         p->vue.rang = uid;
         const bool so = choisir (e.contexte().menuDe (uid), "Source");
         const bool change = lane (uid).smp.id != avant.lane (uid)->smp.id && lane (uid).courbes == avant.lane (uid)->courbes;
         const bool rien = ! choisir (e.contexte().menuDe (au), "Source") && ! choisir (e.contexte().menuDe (uidMaster), "Source");
-        const auto milieu = p->etat();
-        const bool to = choisir (e.contexte().menuDe (uid), "Tout") && lane (uid).v != milieu.lane (uid)->v && lane (uid).courbes != milieu.lane (uid)->courbes;
+        const auto entre = p->etat();
+        const bool to = choisir (e.contexte().menuDe (uid), "Tout") && lane (uid).v != entre.lane (uid)->v && lane (uid).courbes != entre.lane (uid)->courbes;
         const bool tranquille = laneVersArbre (lane (au)).isEquivalentTo (laneVersArbre (*avant.lane (au)));
         verifie (so && change && rien && to && tranquille, "clic droit sur le de : source, tout, et rien a la source d'une lane audio");
     }
@@ -1750,21 +2107,36 @@ int captures (const juce::File& dossier, float echelle)
         prendre ("2-effets", [] (Etat& e) { e.lanes[0].verrou = true; e.lanes[1].on = false; e.lanes[2].verrous.set (gr_size); }, 1, 1, -1, 1280, 820);
         prendre ("3-reverb", garde, 1, 1, fxReverb, 1280, 820);
         prendre ("4-grains", [] (Etat& e) { e = preset (5); e.lanes[0].act = gr_dens; e.maitresses[0].ouverte = true; }, 1, 0, -1, 1280, 820, true);
-        prendre ("5-sample", [] (Etat& e) { e = preset (4); e.lanes[0].act = f_lp; e.lanes[0].v[sm_scan] = norme (sm_scan, 1.4f); }, 1, 0, -1, 1280, 820, true);
+        prendre ("5-sample", [] (Etat& e) { e = preset (4); e.lanes[0].act = f_lp; }, 1, 0, -1, 1280, 820, true);
         prendre ("6-delai", [] (Etat& e) { e = preset (2); }, 1, 1, fxDelai, 1280, 820);
-        prendre ("7-mouvement", garde, 1, 2, -1, 1110, 640);
+        prendre ("7-mouvement", garde, 1, 2, -1, PluginEditor::largeurMin, 640);
         prendre ("8-master", [] (Etat& e) { e = preset (0); e.lanes[0].ouverte = false; e.master.ouverte = true; }, 0, 1, -1, 1600, 1000);
         prendre ("9-aide", garde, 1, 0, -1, 1280, 820, false, true);
         prendre ("10-audio", [&] (Etat& e)
         {
             e = preset (0);
             e.lanes[2].ouverte = false;
-            changerType (e, e.lanes[0], Type::audio);
-            e.lanes[0].smp.id = "terrain-voiture-velo-2";
-            e.lanes[0].smp.temps = -2;
-            e.lanes[0].smp.fondus = { .5, 1.2 };
+            auto& l = e.lanes[0];
+            changerType (l, Type::audio);
+            l.blocs.clear();
+            const auto d = p->banque.durees();
+            RefSample s;
+            s.id = "terrain-voiture-velo-2";
+            s.temps = -2;
+            s.fondus = { .5, 1.2 };
+            s.pentes = { .6f, -.5f };
+            (void) ajouterBloc (l, s, d, 120);
+            s.id = "texture-metal";
+            s.temps = -5;
+            s.fin = .4;
+            s.warp = true;
+            (void) ajouterBloc (l, s, d, 120);
+            p->vue.audio = true;
             e.lanes[0].hauteur = 230;
         }, 1, 0, -1, 1280, 820);
+        prendre ("12-audio-automation", [&] (Etat& e) { e.lanes[0].couleur = 4; e.lanes[1].couleur = 1; p->vue.audio = false; }, 1, 2, -1, 1280, 820);
+        prendre ("13-navigateur", [&] (Etat&) { p->vue.navigateur = true; }, 1, 1, -1, 1280, 820);
+        prendre ("14-etroit", [&] (Etat&) { p->vue.navigateur = false; p->poserDose (1.3f); }, 1, 0, -1, PluginEditor::largeurMin, 640);
         prendre ("11-master-mouvement", [] (Etat& e) { e.master.lfo[0].on = true; }, 0, 2, -1, 1280, 820);
         ecran ([&] { ed = nullptr; });
     });
@@ -1774,10 +2146,19 @@ int captures (const juce::File& dossier, float echelle)
 
 int main (int argc, char** argv)
 {
+    // la bibliotheque des tests n'est jamais celle de la personne
+    const auto donnees = juce::File::createTempFile ("transi");
+    donnees.createDirectory();
+   #if JUCE_WINDOWS
+    _putenv_s ("DROZ_DONNEES", donnees.getFullPathName().toRawUTF8());
+   #else
+    setenv ("DROZ_DONNEES", donnees.getFullPathName().toRawUTF8(), 1);
+   #endif
+    struct Menage { juce::File f; ~Menage() { f.deleteRecursively(); } } menage { donnees };
     const juce::ScopedJuceInitialiser_GUI init;
     const juce::String q (argc > 1 ? argv[1] : "tout");
     if (q == "rendus" && argc > 2)
-        return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+        return rendus (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 4 ? std::atoi (argv[3]) : 0, argc > 4 ? std::atoi (argv[4]) : 1);
     if (q == "captures" && argc > 2)
         return captures (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? (float) std::atof (argv[3]) : 1.0f);
     if (q == "modele" || q == "tout")

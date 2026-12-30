@@ -8,16 +8,48 @@ static juce::String fr (const char* s) { return juce::String::fromUTF8 (s); }
 const std::vector<Banque::Entree>& Banque::usine()
 {
     static const std::vector<Entree> e {
-        { "terrain-voiture-velo-1", fr ("Voiture et vélo 1"), "Terrain" },
-        { "terrain-voiture-velo-2", fr ("Voiture et vélo 2"), "Terrain" },
-        { "terrain-voiture-velo-3", fr ("Voiture et vélo 3"), "Terrain" },
+        { "voix-patafora", "Patafora Vox C", "Voix", 0 },
+        { "voix-vocal-la", "Vocal Based A", "Voix", 9 },
+        { "voix-vocal-la-diese", "Vocal Based A#", "Voix", 10 },
+        { "voix-vocal-re", "Vocal Based D", "Voix", 7 }, // mesure : sol mineur
+        { "voix-vocal-re-bemol", "Vocal Based Db", "Voix", 1 },
+        { "voix-vocal-mi", "Vocal Based E", "Voix", 4 },
+        { "voix-vocal-sol-1", "Vocal Based G 01", "Voix", 7 },
+        { "voix-vocal-sol-2", "Vocal Based G 02", "Voix", 7 },
+        { "instru-bouzouki", "Pluck bouzouki A", "Instruments", 9 },
+        { "instru-hang-clara", "Hang Clara C", "Instruments", 0 },
+        { "instru-piano-home", "Piano Home C", "Instruments", 0 },
+        { "instru-pizz-verb", "Pizz Verb shot A", "Instruments", 9 },
+        { "instru-string-swell", "String Swell A", "Instruments", 9 },
+        { "sweep-atonal-1", "Atonal Sweep 01", "Sweeps" },
+        { "sweep-atonal-2", "Atonal Sweep 02", "Sweeps" },
+        { "sweep-ccb-transition", "CCB Transition", "Sweeps" },
+        { "sweep-fractal-riser", "Fractal Riser", "Sweeps" },
+        { "whoosh-audio-2-2", "Audio 2 02", "Whooshes" },
+        { "whoosh-audio-2-4", "Audio 2 04", "Whooshes" },
+        { "whoosh-long-12", "Long Whoosh 12", "Whooshes" },
+        { "whoosh-spectral-1", "Spectral Whoosh 01", "Whooshes" },
+        { "cymbale-transition-1", "Cymbal Transition 01", "Cymbales" },
+        { "cymbale-transition-2", "Cymbal Transition 02", "Cymbales" },
+        { "cymbale-orchestral-crash-1", "Orchestral Crash 01", "Cymbales" },
+        { "tambourin-transition-1", "Tambourine Transition 01", "Cymbales" },
+        { "tambourin-transition-2", "Tambourine Transition 02", "Cymbales" },
+        { "synth-cymbale", "Cymbale", "Cymbales" },
+        { "perc-verb-1", "PercVerb 01", "Percussions" },
+        { "perc-verb-2", "PercVerb 02", "Percussions" },
+        { "perc-verb-4", "PercVerb 04", "Percussions" },
+        { "perc-verb-9", "PercVerb 09", "Percussions" },
+        { "perc-verb-15", "PercVerb 15", "Percussions" },
+        { "perc-verb-26", "PercVerb 26", "Percussions" },
         { "texture-plastique", "Plastique", "Textures" },
         { "texture-souffle-plastique", "Souffle de plastique", "Textures" },
         { "texture-grains", "Grains", "Textures" },
         { "texture-metal", fr ("Métal qui tinte"), "Textures" },
-        { "synth-cymbale", "Cymbale", fr ("Synthèse") },
-        { "synth-nappe", "Nappe", fr ("Synthèse") },
-        { "synth-vent", "Vent", fr ("Synthèse") },
+        { "synth-nappe", "Nappe", "Textures", 9 },
+        { "synth-vent", "Vent", "Textures" },
+        { "terrain-voiture-velo-1", fr ("Voiture et vélo 1"), "Terrain" },
+        { "terrain-voiture-velo-2", fr ("Voiture et vélo 2"), "Terrain" },
+        { "terrain-voiture-velo-3", fr ("Voiture et vélo 3"), "Terrain" },
     };
     return e;
 }
@@ -117,6 +149,63 @@ juce::String Banque::nomDe (const juce::String& id) const
     return it != sons.end() ? it->second->nom : juce::String();
 }
 
+juce::String Banque::nomPropre (juce::String n)
+{
+    for (int a = n.indexOfChar ('['); a >= 0; a = n.indexOfChar ('['))
+    {
+        const int b = n.indexOfChar (a, ']');
+        n = n.substring (0, a) + (b >= 0 ? n.substring (b + 1) : juce::String());
+    }
+    auto chiffres = [&n] (int i, int combien) { for (int k = 0; k < combien; ++k) if (! juce::CharacterFunctions::isDigit (n[i + k])) return false; return true; };
+    for (int i = 0; i + 10 <= n.length(); ++i) // 2026-12-30_121316
+        if (chiffres (i, 4) && n[i + 4] == '-' && chiffres (i + 5, 2) && n[i + 7] == '-' && chiffres (i + 8, 2) && (i == 0 || ! juce::CharacterFunctions::isDigit (n[i - 1])))
+        {
+            int j = i + 10;
+            if (j < n.length() && (n[j] == '_' || n[j] == ' ' || n[j] == '-') && chiffres (j + 1, 6))
+                j += 7;
+            n = n.substring (0, i) + n.substring (j);
+        }
+    n = n.replaceCharacter ('_', ' ');
+    while (n.contains ("  "))
+        n = n.replace ("  ", " ");
+    n = n.trim().trimCharactersAtEnd ("- ").trim();
+    return n.isEmpty() ? juce::String ("Sample") : n;
+}
+
+int Banque::cleDansNom (const juce::String& nom)
+{
+    const auto mots = juce::StringArray::fromTokens (nom, " _-", {});
+    for (int i = mots.size(); --i >= 0;)
+    {
+        auto m = mots[i];
+        if (m.isEmpty() || m.containsOnly ("0123456789"))
+            continue; // un numero d'ordre
+        static constexpr int notes[] { 9, 11, 0, 2, 4, 5, 7 }; // A a G
+        const auto c = m[0];
+        if (c < 'A' || c > 'G')
+            return -1;
+        int k = notes[c - 'A'];
+        m = m.substring (1);
+        if (m.startsWithChar ('#'))
+            ++k;
+        else if (m.startsWithChar ('b'))
+            --k;
+        if (m.startsWithChar ('#') || m.startsWithChar ('b'))
+            m = m.substring (1);
+        m = m.trimCharactersAtEnd ("0123456789");
+        return m.isEmpty() || m == "m" || m == "min" || m == "maj" ? (k + 12) % 12 : -1;
+    }
+    return -1;
+}
+
+int Banque::cleDe (const juce::String& id) const
+{
+    for (const auto& e : usine())
+        if (e.id == id)
+            return e.cle;
+    return cleDansNom (nomDe (id));
+}
+
 std::vector<Banque::Entree> Banque::charges() const
 {
     const juce::ScopedLock sl (verrou);
@@ -157,7 +246,7 @@ juce::String Banque::charger (const juce::File& f, juce::String& erreur)
             h = (h ^ p[i]) * 1099511628211ull;
     }
     const auto id = "perso-" + juce::String::toHexString ((juce::int64) h);
-    ranger (id, f.getFileNameWithoutExtension().substring (0, 60), std::move (a), sr);
+    ranger (id, nomPropre (f.getFileNameWithoutExtension()).substring (0, 60), std::move (a), sr);
     return id;
 }
 

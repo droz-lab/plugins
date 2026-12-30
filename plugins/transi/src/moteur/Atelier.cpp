@@ -103,10 +103,12 @@ static juce::String cleDe (const Plan& p, int i, double sr, double bpm)
 {
     const auto& l = p.e.lanes[(size_t) i];
     auto t = laneVersArbre (l);
-    for (const auto* k : { "nom", "on", "solo", "verrou", "ouverte", "hauteur", "act", "verrous", "verrousChoix" })
+    for (const auto* k : { "nom", "on", "solo", "verrou", "ouverte", "hauteur", "act", "verrous", "verrousChoix", "couleur" })
         t.removeProperty (k, nullptr);
     juce::String s;
-    s << t.toXmlString (juce::XmlElement::TextFormat().singleLine()) << '|' << p.e.mesures << '|' << p.e.centre << '|' << sr << '|' << bpm << '|' << (p.sons[(size_t) i] != nullptr ? 1 : 0);
+    s << t.toXmlString (juce::XmlElement::TextFormat().singleLine()) << '|' << p.e.mesures << '|' << p.e.centre << '|' << sr << '|' << bpm << '|' << (p.sons[(size_t) i] != nullptr ? 1 : 0) << '|' << p.ton[(size_t) i];
+    for (const auto& b : p.blocs[(size_t) i])
+        s << '|' << b.s.num << ' ' << b.ton;
     for (int id : reglagesDe (l.type))
         if (const auto& k = l.liens[(size_t) id]; k.actif() && k.m < (int) p.e.maitresses.size())
             s << '|' << courbeVersTexte (p.e.maitresses[(size_t) k.m].pts);

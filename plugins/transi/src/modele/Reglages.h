@@ -122,9 +122,10 @@ float normeDepuisTexte (int id, const juce::String& t);
 
 // ---------------------------------------------------------------- sources, effets, choix
 // Les numeros sont ecrits dans les projets : un nouveau type s'ajoute a la fin.
+// sample : retire en 0.3.0, garde pour relire les anciens projets, qui deviennent audio.
 enum class Type { synth, sample, grain, master, audio };
 /** Les types qu'une lane peut prendre, dans l'ordre d'affichage. */
-constexpr Type typesDeLane[] { Type::synth, Type::sample, Type::grain, Type::audio };
+constexpr Type typesDeLane[] { Type::synth, Type::audio, Type::grain };
 /** Lit un sample de la banque. */
 constexpr bool aUnSon (Type t) noexcept { return t == Type::sample || t == Type::grain || t == Type::audio; }
 enum Fx : int { fxFiltre, fxCrush, fxDisto, fxMulti, fxDelai, fxReverb, fxEq, fxComp, nbFx };

@@ -30,7 +30,6 @@ private:
     float pph[maxVoix][maxPartiels] {};
 };
 
-/** Lecture d'un sample : la hauteur ne depend pas de la vitesse (grains de 70 ms cales sur la forme d'onde), sauf en Tape. */
 /** Le sample vu par un lecteur : la part a lire, dans son sens. Tout ce qui suit compte depuis `depart`. */
 struct Vue
 {
@@ -41,33 +40,9 @@ struct Vue
     bool envers;
 };
 
-class LecteurSample
-{
-public:
-    void prepare (double sampleRate) noexcept { sr = sampleRate; }
-    void reset() noexcept;
-    /** vitesse : secondes de sample par seconde. pitch en demi-tons. reste : echantillons avant la fin imposee (Fit), ou grand. */
-    void rendre (const Vue& s, double vitesse, float pitch, bool boucle, bool tape, double reste, float* l, float* r, int n) noexcept;
-    double position() const noexcept { return x; } // en echantillons du sample depuis son depart, avant repli de boucle
-    /** Place lue dans le sample (0..1), tours de boucle replies. */
-    double part (const Vue& s, bool boucle) const noexcept { return juce::jlimit (0.0, 1.0, (s.base + avance (s, boucle)) / juce::jmax (1, s.base + s.N)); }
-    bool fini() const noexcept { return termine; }
-    double frequence() const noexcept { return sr; }
-
-protected:
-    struct Grain { double pos = 0, inc = 0; int age = -1; };
-    double avance (const Vue& s, bool boucle) const noexcept;
-    void naitre (const Vue& s, double centre, double inc, bool boucle) noexcept;
-    template <typename At> void naitreSelon (double freq, double centre, double inc, At&& at) noexcept;
-    double sr = 44100.0, x = 0;
-    int horloge = 0, sorti = 0;
-    Grain g[2];
-    int cote = 0;
-    bool termine = false;
-};
-
-/** Le bloc d'une lane audio. Sa place dans le temps commande la lecture : la hauteur ne le decale jamais. Quand le bloc est
-    deplace pendant le son, l'ancienne lecture fond dans la nouvelle. */
+/** Un bloc de lane audio. Sa place dans le temps commande la lecture : la hauteur ne le decale jamais. A sa vitesse et sa hauteur
+    naturelles il est lu droit ; sinon par grains de 70 ms cales sur la forme d'onde. Quand il est deplace pendant le son,
+    l'ancienne lecture fond dans la nouvelle. */
 class LecteurBloc
 {
 public:
@@ -75,21 +50,23 @@ public:
     void reset() noexcept;
     /** e : temps ecoule (s) depuis le debut du bloc au premier echantillon, negatif s'il n'a pas commence. S'ajoute a l et r. */
     void rendre (const Son& s, const Bloc& b, bool envers, double e, float pitch, float* l, float* r, int n) noexcept;
-    /** Place lue dans le sample (0..1, sens du fichier), -1 au silence. */
-    float place() const noexcept { return lue; }
+    bool actif() const noexcept { return tetes[0].active || tetes[1].active; }
 
 private:
-    struct Tete : LecteurSample
+    struct Grain { double pos = 0, inc = 0; int age = -1; };
+    struct Tete
     {
-        void rendre (const Vue& v, const Bloc& b, float pitch, float* l, float* r, int n) noexcept;
+        void rendre (const Vue& v, const Bloc& b, float pitch, double sr, float* l, float* r, int n) noexcept;
         void partir (double de) noexcept;
         double e = 0;
         float gain = 0, cible = 0, melange = 0;
         bool active = false;
+        int horloge = 0, sorti = 0, cote = 0;
+        Grain g[2];
     } tetes[2];
     int ici = 0;
     bool fini = false;
-    float lue = -1;
+    double sr = 44100.0, vitesse = 0;
 };
 
 /** Frequency shifter : decale tout le spectre de hz (bande laterale unique, deux chaines de passe-tout). A zero, le son passe intact. */

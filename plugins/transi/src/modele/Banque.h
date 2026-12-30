@@ -5,12 +5,14 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_data_structures/juce_data_structures.h>
+#include <functional>
 #include <map>
 #include <memory>
 #include <vector>
 
 namespace transi
 {
+using Durees = std::function<double (const juce::String& id)>;
 struct Son
 {
     juce::String id, nom;
@@ -36,9 +38,16 @@ public:
     SonPtr son (const juce::String& id);
     juce::String nomDe (const juce::String& id) const;
 
-    struct Entree { juce::String id, nom, famille; };
+    struct Entree { juce::String id, nom, famille; int cle = -1; }; // cle : tonalite mesuree (0 = do), -1 = aucune
     static const std::vector<Entree>& usine();
     std::vector<Entree> charges() const;
+    /** Tonalite d'un son : mesuree pour l'usine, lue a la fin du nom pour un fichier charge ("..._A", "Bb"). -1 = aucune. */
+    int cleDe (const juce::String& id) const;
+    /** Duree d'un son, 0 s'il manque. Pour les gestes sur les blocs. */
+    Durees durees() { return [this] (const juce::String& id) { const auto s = son (id); return s != nullptr ? s->secondes() : 0.0; }; }
+    /** Le nom d'un fichier sans ce que l'export y ajoute : crochets, date et heure. */
+    static juce::String nomPropre (juce::String nom);
+    static int cleDansNom (const juce::String& nom);
     juce::StringArray tous() const; // usine puis charges
 
     /** Charge un fichier audio. Renvoie son identifiant, ou vide avec le message d'erreur. */

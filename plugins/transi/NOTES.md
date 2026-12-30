@@ -7,6 +7,8 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
 - 0.1.0 (29/12/2026) : premiere version complete, conforme a la maquette 3, plus le clic droit sur une lane qui reinitialise
   toutes ses automations. Mesuree et testee, pas encore jugee a l'oreille dans un DAW.
 - 0.2.0 (29/12/2026) : lane audio, retours de yoy (voir plus bas). Publiee a sa demande, pas encore jugee dans un DAW.
+- 0.3.0 (30/12/2026) : lane Sample retiree, lane Audio facon arrangement, navigateur et 80 presets, presets d'automation, tonalite, pre/post,
+  random a 150 %. A l'essai, pas encore jugee a l'oreille.
 
 ## Comment c'est fait
 
@@ -22,13 +24,13 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
 
 ## Decisions
 
-- 44 parametres pour l'hote : fenetre, ligne centrale, jauge, entree du master, et volume, pitch, coupe-haut, passage des 10
+- 45 parametres pour l'hote : fenetre, ligne centrale, jauge (et sa zone au-dela de 100 %), entree du master, et volume, pitch, coupe-haut, passage des 10
   lanes. Le reste vit dans l'etat du plugin. Un reglage automatise dans le plugin suit sa courbe, pas l'hote.
 - Les valeurs sont ecrites en 0..1 dans le projet.
 - Changer la chaine d'effets pendant le son : les deux chaines se croisent, latences alignees (`Aligneur`), sinon clic.
 - Une lane coupee ne calcule rien.
 - Espace reste a l'hote (charte). Jouer se fait au bouton.
-- Largeur minimale 1110 : en dessous la barre du haut ne tient plus.
+- Largeur minimale 1250 (1110 avant la 0.3.0) : en dessous la barre du haut ne tient plus.
 - WAV glisse : ecrit dans Musique / Droz Transi, sous un nom neuf a chaque fois, car l'hote garde le lien vers le fichier.
 - Sons d'usine : enregistrements de yoy, qui confirme qu'ils sont a lui, et quelques sons fabriques. Voir `sons-usine/LISEZMOI.md`.
 
@@ -88,6 +90,22 @@ Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 
   un trou ou un recouvrement apparait. C'est la consequence du choix "le sample garde sa vitesse".
 - Le glisser-deposer d'un fichier et la mise en page du crayon sont testes sous Linux ; a verifier dans un DAW, Mac et Windows.
 
+## 0.3.0 : samples, presets, tonalite (30/12/2026)
+
+- `Lane::blocs` : jusqu'a 64 `RefSample`, chacun son `num`. `poserBloc` remplace un bloc et recouvre ce qu'il gagne ; `croiser` fait le
+  fondu enchaine ; un reglage qui allonge s'arrete au voisin (`Bouge::rien`). Un geste repart toujours de l'etat d'avant.
+- Au plus quatre samples a la fois par voix (`Joueur`) : deux qui se croisent, plus ceux d'une version precedente qui s'eteint.
+- Jauge : `rnd_amount` garde ses 0..100 %, la suite est un parametre neuf, `rnd_wild`. Une automation d'avant relit donc le meme pourcentage.
+- Version d'etat 2. Anciens projets : `convertirSamples` a la lecture. Un LFO sur le volume ou l'entree passait avant les effets et le Passage
+  apres : c'est ce que `depuisArbre` rend quand le projet n'en dit rien (test : meme son a l'echantillon pres).
+- Les huit premiers presets : ceux sans sample sonnent a l'identique. Les autres gardent leur forme a 1 ou 2 dB pres (sons d'usine
+  normalises, lecteur different).
+- `niveaux[]` dans `PresetsUsine.h` : correction mesuree (400 ms les plus forts, ponderation K) vers -11, ou -15 pour Ear candy. A refaire
+  pour un preset ajoute ou change.
+- Navigateur propre au plugin : la bibliotheque commune (`droz::ui::Bibliotheque`) a des sous-categories fixes qui ne vont pas ici. Elle
+  utilise les controles `droz::ui`. Fichiers dans Documents/Droz/Transi, `DROZ_DONNEES` pour les tests.
+- Un preset recu (`.transi`) s'ajoute en usine en le relisant puis en l'ecrivant dans `PresetsUsine.h`, a la fin de la liste.
+
 ## Mesures
 
 - Calcul : 9 a 22 % d'un coeur selon le preset (machine de test chargee), une lane coupee 0.
@@ -96,8 +114,8 @@ Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 
 ## Essayer
 
 - `DrozTransi_tests_transi modele`, `moteur`, `raccords`, `plugin`, `interface`, `clics`, `audio` : a lancer ensemble, moins d'une minute.
-- `DrozTransi_tests_transi captures <dossier> 2` : onze ecrans en PNG.
-- `DrozTransi_tests_transi rendus <dossier>` : un WAV par preset, avec le temps de calcul.
+- `DrozTransi_tests_transi captures <dossier> 2` : quatorze ecrans en PNG.
+- `DrozTransi_tests_transi rendus <dossier> [part parts]` : un WAV par preset, avec le temps de calcul. En quatre parts a la fois : 40 s.
 
 ## Essaye et abandonne
 

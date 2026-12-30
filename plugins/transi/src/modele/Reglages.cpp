@@ -158,7 +158,7 @@ const juce::StringArray& nomsFormes()
 const std::vector<int>& reglagesSource (Type t)
 {
     static const std::vector<int> synth { wt_lvl, wt_pos, wt_det, wt_bld, wt_spr, wt_str, wt_shift, nz_lvl, nz_tone }, sample { sm_scan },
-        grain { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }, audio { au_hz, au_gain }, rien;
+        grain { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }, audio { au_hz }, rien;
     return t == Type::synth ? synth : t == Type::sample ? sample : t == Type::grain ? grain : t == Type::audio ? audio : rien;
 }
 
@@ -169,7 +169,7 @@ const std::vector<int>& reglagesDe (Type t)
         std::vector<int> v;
         auto ajoute = [&v] (const std::vector<int>& l) { v.insert (v.end(), l.begin(), l.end()); };
         if (type == Type::master)
-            ajoute ({ m_in });
+            ajoute ({ m_in, pan, passage, pass_w });
         else
         {
             ajoute ({ vol, pan, pitch, passage, pass_w, out });

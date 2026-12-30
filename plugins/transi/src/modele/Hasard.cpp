@@ -111,11 +111,169 @@ static void plafonner (Lane& l, bool potards)
     l.liens[z].b = juce::jmin (l.liens[z].b, l.liens[z].actif() ? maxi : 1.0f);
 }
 
+// ---------------------------------------------------------------- au-dela de 100 %
+/** w : 0 a 100 % de dose, 1 a 150 %. sommet : la courbe garde son point le plus haut et ses silences (volume, sortie). */
+static Courbe folle (const Etat& e, const Courbe& c, float w, Alea& R, bool sommet)
+{
+    if (c.empty())
+        return c;
+    constexpr float muet = 0.001f;
+    auto oui = [&] (float chance) { return R() < chance * w; };
+    size_t haut = 0;
+    float lo = 1, hi = 0;
+    for (size_t i = 0; i < c.size(); ++i)
+    {
+        haut = c[i].y > c[haut].y ? i : haut;
+        lo = juce::jmin (lo, c[i].y);
+        hi = juce::jmax (hi, c[i].y);
+    }
+    const Point cime = c[haut];
+    // hors du sommet, une courbe presque plate a droit a de l'air
+    const float bas = sommet ? 0.0f : juce::jmax (0.0f, lo - .35f * w), plafond = sommet ? cime.y * .985f : juce::jmin (1.0f, hi + .35f * w);
+    auto quelque = [&] { return bas + (plafond - bas) * R(); };
+    auto silence = [&] (float p) { return sommet && lire (c, p) <= muet && lire (c, juce::jmin (1.0f, p + .004f)) <= muet; };
+    Courbe q = c;
+    auto ranger = [&q] { std::stable_sort (q.begin(), q.end(), [] (const Point& a, const Point& b) { return a.p < b.p; }); };
+
+    if (oui (w * .45f)) // une forme toute neuve
+    {
+        q = { { -1, sommet ? c.front().y : quelque(), 0 } };
+        for (int n = 2 + R.entier (6); n > 0; --n)
+            if (const float p = R() * 1.96f - .98f; ! silence (p))
+                q.push_back ({ p, quelque(), 0 });
+        q.push_back ({ 1, sommet ? c.back().y : quelque(), 0 });
+        if (sommet)
+            for (const auto& o : c)
+                if (o.y <= muet || o == cime || juce::exactlyEqual (o.p, cime.p))
+                    q.push_back (o);
+        ranger();
+    }
+    else if (! sommet && oui (.45f)) // la tendance s'inverse
+        for (auto& o : q)
+            o.y = lo + hi - o.y;
+    for (auto& o : q)
+    {
+        const bool fixe = std::abs (o.p) > .999f || (sommet && (o.y <= muet || juce::exactlyEqual (o.p, cime.p)));
+        if (! fixe)
+        {
+            o.p = juce::jlimit (-.99f, .99f, o.p + (R() - .5f) * .9f * w);
+            if (sommet || oui (.7f))
+                o.y = juce::jlimit (bas, plafond, o.y + (R() - .5f) * .9f * w);
+        }
+        o.t = juce::jlimit (-1.0f, 1.0f, o.t + (R() - .5f) * 2.0f * w);
+    }
+    ranger();
+    for (int n = juce::roundToInt (w * (1.0f + 5.0f * R())); n > 0; --n) // des points en plus
+        if (const float p = R() * 1.96f - .98f; ! silence (p))
+        {
+            const float y = lire (q, p);
+            q.push_back ({ p, juce::jlimit (bas, plafond, y + (R() - .5f) * (.4f + w)), (R() - .5f) * 1.6f * w });
+            ranger();
+        }
+    for (int n = oui (.6f) ? 1 + R.entier (2) : 0; n > 0; --n) // des coupures nettes
+        if (const float p = R() * 1.8f - .9f; ! silence (p))
+        {
+            const float y = lire (q, p);
+            q.push_back ({ p, y, 0 });
+            q.push_back ({ p, juce::jlimit (bas, plafond, y > (bas + plafond) / 2 ? y - .5f * w - .2f : y + .5f * w + .2f), 0 });
+            ranger();
+        }
+    if (oui (.5f)) // des saccades, sur la grille
+    {
+        static constexpr double pas[] { .0625, .125, .25 };
+        const double temps = pas[R.entier (3)] / e.mesures;
+        const int coups = 3 + R.entier (6);
+        const double u0 = juce::jmax (0.0, std::floor (R() / temps) * temps - coups * temps * .5);
+        const auto avant = q;
+        const float creux = .15f + .5f * R();
+        for (int i = 0; i < coups; ++i)
+        {
+            const float a = pDe (e.centre, u0 + i * temps), m = pDe (e.centre, u0 + (i + .5) * temps), z = pDe (e.centre, juce::jmin (1.0, u0 + (i + 1) * temps));
+            if (z >= .999f || z <= a || silence (a) || (sommet && a <= cime.p && z >= cime.p))
+                continue;
+            std::erase_if (q, [a, z] (const Point& o) { return o.p >= a && o.p <= z; });
+            const float ya = lire (avant, a), yz = lire (avant, z);
+            for (const Point& o : { Point { a, ya, 0 }, Point { m, ya, 0 }, Point { m, ya * creux, 0 }, Point { z, ya * creux, 0 }, Point { z, yz, 0 } })
+                q.push_back (o);
+            ranger();
+        }
+    }
+    if (sommet) // rien au-dessus du sommet d'origine, et lui reste a sa place
+    {
+        for (auto& o : q)
+            if (! (o == cime))
+                o.y = juce::jmin (o.y, juce::exactlyEqual (o.p, cime.p) ? cime.y : plafond);
+        if (std::none_of (q.begin(), q.end(), [&cime] (const Point& o) { return juce::exactlyEqual (o.p, cime.p) && juce::exactlyEqual (o.y, cime.y); }))
+        {
+            std::erase_if (q, [&cime] (const Point& o) { return std::abs (o.p - cime.p) < .01f; });
+            for (const auto& o : c)
+                if (juce::exactlyEqual (o.p, cime.p))
+                    q.push_back (o);
+            ranger();
+        }
+    }
+    return q;
+}
+
+/** Ce qui s'ajoute au tirage a 100 %. */
+static void sauvage (Etat& s, float w, juce::uint32 graine, int uid, bool potards)
+{
+    w = juce::jlimit (0.0f, 1.0f, w);
+    if (w <= 0.0f)
+        return;
+    Alea R (graine * 2654435761u + 17u);
+    if (uid < 0)
+    {
+        const auto fixe = tenues (s);
+        for (size_t m = 0; m < s.maitresses.size(); ++m)
+        {
+            bool niveau = false; // elle pilote un volume : lui garde son sommet
+            s.chaque ([&] (const Lane& l) { for (int i : { (int) vol, (int) out }) niveau = niveau || l.liens[(size_t) i].m == (int) m; });
+            const auto c = folle (s, s.maitresses[m].pts, w, R, niveau);
+            if (! fixe[m])
+                s.maitresses[m].pts = c;
+        }
+    }
+    s.chaque ([&] (Lane& l)
+    {
+        if (l.verrou || (uid >= 0 && uid != l.uid))
+            return;
+        const float k = l.type == Type::master ? w * .5f : w;
+        for (int i : reglagesDe (l.type))
+        {
+            const auto z = (size_t) i;
+            if (l.verrous[z] || i == m_in || ! sert (l, i))
+                continue;
+            if (l.liens[z].actif())
+            {
+                if (R() < .35f * k && i != vol && i != out)
+                    std::swap (l.liens[z].a, l.liens[z].b);
+            }
+            else if (! l.courbes[z].empty())
+            {
+                const bool tiree = l.tirees[z] == l.courbes[z];
+                l.courbes[z] = folle (s, l.courbes[z], k, R, i == vol || i == out);
+                if (tiree)
+                    l.tirees[z] = l.courbes[z];
+            }
+            else if (const auto& q = reglage (i); potards && q.auHasard() && i != vol && i != pitch && i != pan && i != au_hz && R() < .6f * k)
+                l.v[z] = norme (i, q.r0) + R() * (norme (i, q.r1) - norme (i, q.r0));
+        }
+        plafonner (l, potards);
+    });
+}
+
 Etat varier (const Etat& e, float a, juce::uint32 graine, int uid)
 {
     auto s = e;
     if (a <= 0.0f)
         return s;
+    if (a > 1.0f)
+    {
+        s = varier (e, 1.0f, graine, uid);
+        sauvage (s, (a - 1.0f) / (doseMax - 1.0f), graine, uid, true);
+        return s;
+    }
     Alea R (graine);
     auto proba = [&] (float de, float max) { return R() < borne ((a - de) / (1.0f - de)) * max; };
     if (uid < 0)
@@ -186,7 +344,7 @@ static Role roleDe (int id) noexcept
         case au_hz: return { 'm', 2 };
         case pan: return { 't', 3 };
         case wt_pos: return { 'm', 3 };
-        case nz_tone: case sm_scan: case d_drv: case l1_spd: return { 'm', 2 };
+        case nz_tone: case d_drv: case l1_spd: return { 'm', 2 };
         case gr_pos: return { 't', 4 };
         case gr_dens: return { 'm', 3 };
         case gr_size: case c_rate: return { 'c', 2 };
@@ -206,6 +364,12 @@ Etat varierAutomations (const Etat& e, float a, juce::uint32 graine, int uid)
     auto s = e;
     if (a <= 0.0f)
         return s;
+    if (a > 1.0f)
+    {
+        s = varierAutomations (e, 1.0f, graine, uid);
+        sauvage (s, (a - 1.0f) / (doseMax - 1.0f), graine, uid, false);
+        return s;
+    }
     Alea R (graine);
     const float amp = .3f + .7f * a;
     auto tens = [&R] { return (R() - .5f) * .9f; };
@@ -315,7 +479,6 @@ static const InfoModule& infoModule (Module m)
         { Type::synth, { wt_pos, wt_str, wt_shift }, chTable, wt_lvl },
         { Type::synth, { wt_det, wt_bld, wt_spr }, chUni, wt_lvl },
         { Type::synth, { nz_tone }, chNoise, nz_lvl },
-        { Type::sample, { sm_scan }, vSample, -1 },
         { Type::grain, { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }, vSample, -1 },
     };
     return infos[(int) m];
@@ -354,7 +517,7 @@ Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray&
     Alea R (graine);
     for (auto& l : s.lanes)
         if (! l.verrou && (uid < 0 || uid == l.uid))
-            for (auto m : { Module::onde, Module::noise, Module::sample, Module::grain })
+            for (auto m : { Module::onde, Module::noise, Module::grain })
                 if (moduleDe (l.type, m) && moduleSonne (l, m))
                     changerSon (l, m, sons, R);
     return s;
@@ -363,6 +526,7 @@ Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray&
 Etat varierModule (const Etat& e, int uid, Module m, float a, juce::uint32 graine, const juce::StringArray& sons)
 {
     auto s = e;
+    a = juce::jmin (1.0f, a);
     Alea R (graine);
     auto* l = s.lane (uid);
     if (l == nullptr || l->verrou || ! moduleDe (l->type, m))

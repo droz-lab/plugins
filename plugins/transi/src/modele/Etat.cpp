@@ -1,6 +1,7 @@
 #include "Etat.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace transi
 {
@@ -159,66 +160,124 @@ void retirerMaitresse (Etat& e, int m)
 }
 
 // ---------------------------------------------------------------- lane audio
-Bloc::Bloc (const RefSample& s, double secondes) noexcept
-    : depart (s.depart * secondes), tour (juce::jmax (1.0e-4, (s.fin - s.depart) * secondes)), longueur (s.boucle ? s.tours * tour : tour),
-      phase (s.boucle ? s.phase * tour : 0.0), entree (juce::jmin (s.fondus[0], longueur)), sortie (juce::jmin (s.fondus[1], longueur - entree)), boucle (s.boucle)
+bool operator== (const RefSample& a, const RefSample& b) noexcept
+{
+    auto x = [] (double u, double v) { return juce::exactlyEqual (u, v); };
+    return a.id == b.id && a.num == b.num && a.boucle == b.boucle && a.envers == b.envers && x (a.depart, b.depart) && x (a.fin, b.fin) && x (a.temps, b.temps) && x (a.tours, b.tours)
+           && x (a.phase, b.phase) && a.fondus == b.fondus && a.pentes == b.pentes && a.warp == b.warp && x (a.vitesse, b.vitesse) && x (a.tempo, b.tempo) && x (a.gain, b.gain) && x (a.pitch, b.pitch)
+           && x (a.hz, b.hz) && a.tonal == b.tonal;
+}
+
+void RefSample::auTempo (double bpm) noexcept
+{
+    if (! warp || ! (bpm > 0))
+        return;
+    vitesse = vitesseA (bpm);
+    fondus = { fonduA (0, bpm), fonduA (1, bpm) };
+    tempo = bpm;
+}
+
+Bloc::Bloc (const RefSample& s, double secondes, double bpm) noexcept
+    : vitesse (juce::jlimit (1.0e-3, 1.0e3, s.vitesseA (bpm))), depart (s.depart * secondes), tour (juce::jmax (1.0e-4, (s.fin - s.depart) * secondes)),
+      longueur ((s.boucle ? s.tours * tour : tour) / vitesse), phase (s.boucle ? s.phase * tour : 0.0),
+      entree (juce::jmin (s.fonduA (0, bpm), longueur)), sortie (juce::jmin (s.fonduA (1, bpm), longueur - entree)), pentes (s.pentes), boucle (s.boucle), warp (s.warp)
 {
 }
 
-double Bloc::lu (double e) const noexcept
+double Bloc::chemin (double e) const noexcept
 {
-    double c = phase + e;
+    double c = phase + e * vitesse;
     if (boucle && c >= tour)
         c -= std::floor (c / tour) * tour;
-    return depart + c;
+    return c;
 }
+
+float courbeFondu (double x, float pente) noexcept { return forme ((float) juce::jlimit (0.0, 1.0, x), pente); }
 
 float Bloc::gain (double e) const noexcept
 {
     constexpr double net = 0.002; // meme sans fondu, un bord ne claque pas ; le vrai debut du fichier garde son attaque
     const double a = e / juce::jmax (depart <= 0.0 && phase <= 0.0 ? 0.0003 : net, entree), b = (longueur - e) / juce::jmax (net, sortie);
-    return (float) juce::jlimit (0.0, 1.0, juce::jmin (a, b));
+    if (a >= 1.0 && b >= 1.0)
+        return 1.0f;
+    return juce::jmin (courbeFondu (a, entree > net ? pentes[0] : 0.0f), courbeFondu (b, sortie > net ? pentes[1] : 0.0f));
 }
 
 RefSample tirerBloc (const RefSample& s, double secondes, double bpm, bool gauche, double dt)
 {
     auto r = s;
-    const Bloc b (s, secondes);
+    const Bloc b (s, secondes, bpm);
     if (! (secondes > 0) || ! (bpm > 0))
         return r;
-    const double mini = juce::jmin (blocMin, b.longueur);
+    const double mini = juce::jmin (blocMin, b.longueur), v = b.vitesse;
     if (gauche)
     {
         dt = juce::jmin (dt, b.longueur - mini);
         if (s.boucle)
         {
             dt = juce::jmax (dt, -600.0);
-            r.tours = (b.longueur - dt) / b.tour;
-            r.phase = s.phase + dt / b.tour;
+            r.tours = (b.longueur - dt) * v / b.tour;
+            r.phase = s.phase + dt * v / b.tour;
             r.phase -= std::floor (r.phase);
         }
         else
         {
-            dt = juce::jmax (dt, -b.depart);
-            r.depart = (b.depart + dt) / secondes;
+            dt = juce::jmax (dt, -b.depart / v);
+            r.depart = (b.depart + dt * v) / secondes;
         }
         r.temps = s.temps + dt * bpm / 60.0;
     }
     else if (s.boucle)
-        r.tours = juce::jlimit (mini, 600.0, b.longueur + dt) / b.tour;
+        r.tours = juce::jlimit (mini, 600.0, b.longueur + dt) * v / b.tour;
     else
-        r.fin = juce::jlimit (s.depart + mini / secondes, 1.0, s.fin + dt / secondes);
+        r.fin = juce::jlimit (s.depart + mini * v / secondes, 1.0, s.fin + dt * v / secondes);
+    return r;
+}
+
+RefSample etirerBloc (const RefSample& s, double secondes, double bpm, bool gauche, double dt)
+{
+    auto r = s;
+    const Bloc b (s, secondes, bpm);
+    if (! (secondes > 0) || ! (bpm > 0))
+        return r;
+    r.auTempo (bpm);
+    const double voulue = b.longueur + (gauche ? -dt : dt), matiere = b.longueur * b.vitesse;
+    r.vitesse = juce::jlimit (vitesseMin, vitesseMax, matiere / juce::jmax (blocMin, voulue));
+    const double longueur = matiere / r.vitesse, echelle = longueur / b.longueur;
+    for (auto& f : r.fondus)
+        f *= echelle;
+    if (gauche)
+        r.temps = s.temps + (b.longueur - longueur) * bpm / 60.0;
+    return r;
+}
+
+RefSample defilerBloc (const RefSample& s, double secondes, double bpm, double dt)
+{
+    auto r = s;
+    if (! (secondes > 0))
+        return r;
+    const double part = -dt * Bloc (s, secondes, bpm).vitesse / secondes; // tirer vers la droite montre ce qui precede
+    if (s.boucle)
+    {
+        r.phase = s.phase + part / juce::jmax (1.0e-6, s.fin - s.depart);
+        r.phase -= std::floor (r.phase);
+        return r;
+    }
+    const double d = juce::jlimit (-s.depart, 1.0 - s.fin, part);
+    r.depart = s.depart + d;
+    r.fin = s.fin + d;
     return r;
 }
 
 bool couperBloc (const RefSample& s, double secondes, double bpm, double e, RefSample& a, RefSample& b)
 {
-    const double l = Bloc (s, secondes).longueur;
+    const double l = Bloc (s, secondes, bpm).longueur;
     if (e < blocMin || e > l - blocMin)
         return false;
     a = tirerBloc (s, secondes, bpm, false, e - l);
     b = tirerBloc (s, secondes, bpm, true, e);
     a.fondus[1] = b.fondus[0] = 0;
+    a.pentes[1] = b.pentes[0] = 0;
     return true;
 }
 
@@ -232,6 +291,7 @@ void retournerBloc (RefSample& s)
         s.phase -= std::floor (s.phase);
     }
     std::swap (s.fondus[0], s.fondus[1]);
+    std::swap (s.pentes[0], s.pentes[1]);
 }
 
 void bouclerBloc (RefSample& s, bool oui)
@@ -243,21 +303,212 @@ void bouclerBloc (RefSample& s, bool oui)
     s.phase = 0;
 }
 
-void changerType (Etat& e, Lane& l, Type t)
+void warperBloc (RefSample& s, bool oui, double bpm)
 {
-    if (l.type == Type::sample && t == Type::audio)
+    if (s.warp == oui)
+        return;
+    s.auTempo (bpm);
+    s.tempo = bpm;
+    s.warp = oui;
+}
+
+double longueurEnTemps (const RefSample& s, double secondes, double bpm) noexcept { return Bloc (s, secondes, bpm).longueur * bpm / 60.0; }
+
+RefSample* blocDe (Lane& l, int num) noexcept
+{
+    for (auto& b : l.blocs)
+        if (b.num == num)
+            return &b;
+    return nullptr;
+}
+const RefSample* blocDe (const Lane& l, int num) noexcept { return blocDe (const_cast<Lane&> (l), num); }
+
+int numLibre (const Lane& l) noexcept
+{
+    int n = 1;
+    for (const auto& b : l.blocs)
+        n = juce::jmax (n, b.num + 1);
+    return n;
+}
+
+void rangerBlocs (Lane& l)
+{
+    std::stable_sort (l.blocs.begin(), l.blocs.end(), [] (const RefSample& a, const RefSample& b) { return a.temps < b.temps; });
+}
+
+int ajouterBloc (Lane& l, RefSample s, const Durees& durees, double bpm)
+{
+    if ((int) l.blocs.size() >= maxBlocs)
+        return 0;
+    const int num = s.num = numLibre (l);
+    l.blocs.push_back (std::move (s));
+    recouvrir (l, num, durees, bpm);
+    return num;
+}
+
+void recouvrir (Lane& l, int num, const Durees& durees, double bpm, const std::function<bool (int)>& laisser)
+{
+    const auto* q = blocDe (l, num);
+    if (q == nullptr)
+        return;
+    const double s = 60.0 / bpm, a = q->temps * s, z = a + Bloc (*q, durees (q->id), bpm).longueur;
+    std::vector<RefSample> garde;
+    int neuf = numLibre (l);
+    for (const auto& o : l.blocs)
     {
-        l.smp.temps = l.smp.fit > 0 ? -e.centre * e.mesures * temps4 : (uDe (e.centre, l.smp.debut) - e.centre) * e.mesures * temps4;
-        l.smp.tours = l.smp.boucle ? 2.0 : 1.0;
-        l.smp.phase = 0;
-        l.smp.fin = 1;
+        const double sec = durees (o.id);
+        if (o.num == num || sec <= 0 || (laisser && laisser (o.num)))
+        {
+            garde.push_back (o);
+            continue;
+        }
+        const double oa = o.temps * s, oz = oa + Bloc (o, sec, bpm).longueur;
+        if (oz <= a + 1.0e-4 || oa >= z - 1.0e-4)
+        {
+            garde.push_back (o);
+            continue;
+        }
+        RefSample g, d;
+        if (a - oa >= blocMin)
+        {
+            g = tirerBloc (o, sec, bpm, false, a - oz);
+            g.fondus[1] = 0;
+            g.pentes[1] = 0;
+            garde.push_back (g);
+        }
+        if (oz - z >= blocMin && (int) garde.size() < maxBlocs)
+        {
+            d = tirerBloc (o, sec, bpm, true, z - oa);
+            d.fondus[0] = 0;
+            d.pentes[0] = 0;
+            if (a - oa >= blocMin)
+                d.num = neuf++;
+            garde.push_back (d);
+        }
     }
-    else if (l.type == Type::audio && t == Type::sample)
+    l.blocs = std::move (garde);
+    rangerBlocs (l);
+}
+
+void poserBloc (Lane& l, const RefSample& neuf, Bouge quoi, const Durees& durees, double bpm)
+{
+    auto* q = blocDe (l, neuf.num);
+    if (q == nullptr)
+        return;
+    const double s = 60.0 / bpm;
+    auto fin = [&] (const RefSample& b) { return b.temps * s + Bloc (b, durees (b.id), bpm).longueur; };
+    const double a = q->temps * s, z = fin (*q);
+    std::vector<int> avant, apres; // deja a cheval, a gauche et a droite
+    for (const auto& o : l.blocs)
+        if (o.num != neuf.num && durees (o.id) > 0 && o.temps * s < z - 1.0e-4 && fin (o) > a + 1.0e-4)
+            (o.temps < q->temps ? avant : apres).push_back (o.num);
+    *q = neuf;
+    if (quoi == Bouge::rien)
     {
-        l.smp.debut = pDe (e.centre, juce::jlimit (0.0, 0.995, e.centre + l.smp.temps / (e.mesures * temps4)));
-        l.smp.fit = 0;
+        // un reglage qui allonge (boucle, fichier entier, autre son) s'arrete au voisin : seul un geste a la souris recouvre
+        if (const double sec = durees (neuf.id); sec > 0 && fin (neuf) > z + 1.0e-6)
+        {
+            double mur = apres.empty() ? 1.0e9 : z;
+            for (const auto& o : l.blocs)
+                if (o.num != neuf.num && o.temps * s >= z - 1.0e-4)
+                    mur = juce::jmin (mur, o.temps * s);
+            if (fin (neuf) > mur)
+                *q = tirerBloc (neuf, sec, bpm, false, mur - fin (neuf));
+        }
+        return rangerBlocs (l);
     }
-    changerType (l, t);
+    const auto& garde = quoi == Bouge::gauche ? apres : avant;
+    recouvrir (l, neuf.num, durees, bpm, [&] (int n) { return quoi != Bouge::tout && std::find (garde.begin(), garde.end(), n) != garde.end(); });
+}
+
+bool croiser (Lane& l, int num, bool gauche, double dt, const Durees& durees, double bpm)
+{
+    auto* q = blocDe (l, num);
+    if (q == nullptr)
+        return false;
+    const double s = 60.0 / bpm;
+    auto debut = [&] (const RefSample& b) { return b.temps * s; };
+    auto fin = [&] (const RefSample& b) { return debut (b) + Bloc (b, durees (b.id), bpm).longueur; };
+    RefSample* voisin = nullptr;
+    for (auto& o : l.blocs)
+    {
+        if (o.num == num || durees (o.id) <= 0)
+            continue;
+        // colle, ou deja en fondu enchaine de ce cote
+        const double ecart = gauche ? fin (o) - debut (*q) : fin (*q) - debut (o);
+        const bool avant = gauche ? debut (o) < debut (*q) : debut (o) > debut (*q);
+        if (avant && ecart > -0.002 && (voisin == nullptr || std::abs (ecart) < 0.002))
+            voisin = &o;
+    }
+    if (voisin == nullptr)
+        return false;
+    const double place = gauche ? fin (*voisin) - debut (*q) : fin (*q) - debut (*voisin); // recouvrement present
+    const double maxi = juce::jmin (Bloc (*voisin, durees (voisin->id), bpm).longueur, Bloc (*q, durees (q->id), bpm).longueur + juce::jmax (0.0, dt)) - blocMin;
+    const double voulu = juce::jlimit (0.0, juce::jmax (0.0, maxi), place + dt);
+    *q = tirerBloc (*q, durees (q->id), bpm, gauche, gauche ? place - voulu : voulu - place);
+    const double eu = juce::jmax (0.0, gauche ? fin (*voisin) - debut (*q) : fin (*q) - debut (*voisin));
+    auto poser = [&] (RefSample& b, int k)
+    {
+        const double total = Bloc (b, durees (b.id), bpm).longueur, autre = b.fonduA (1 - k, bpm);
+        const double f = juce::jmin (eu, total);
+        const double echelle = b.warp ? bpm / b.tempo : 1.0; // rendu au tempo de reference
+        b.fondus[(size_t) k] = f * echelle;
+        b.fondus[(size_t) (1 - k)] = juce::jmin (autre, total - f) * echelle;
+    };
+    poser (*q, gauche ? 0 : 1);
+    poser (*voisin, gauche ? 1 : 0);
+    rangerBlocs (l);
+    return true;
+}
+
+void convertirSamples (Etat& e, const Durees& durees)
+{
+    for (auto& l : e.lanes)
+    {
+        if (l.type != Type::sample)
+            continue;
+        constexpr double bpm = 120; // le projet ne dit pas son tempo : seul un bloc non cale sur la fenetre en depend
+        auto s = l.smp;
+        const auto a = l.ancien;
+        const double sec = juce::jmax (0.02, durees (s.id)), total = e.mesures * temps4;
+        double v = 0;
+        for (int k = 0; k < 256; ++k)
+            v += vraie (sm_scan, valeur (e, l, sm_scan, pDe (e.centre, (k + 0.5) / 256), l.v[sm_scan])) / 256;
+        if (std::abs (v - 1.0) < 0.005)
+            v = 1.0;
+        s.num = 1;
+        s.fin = 1;
+        s.tours = 1;
+        s.phase = 0;
+        s.tempo = bpm;
+        const double lue = sec * (s.fin - s.depart);
+        if (a.fit > 0)
+        {
+            const double longueur = juce::jmax (0.05, (a.fit == 2 ? (double) e.centre : 1.0) * total) * 60.0 / bpm;
+            s.boucle = false;
+            s.temps = -e.centre * total;
+            s.warp = true;
+            s.vitesse = juce::jlimit (vitesseMin, vitesseMax, lue / longueur);
+            if (a.tape)
+                s.pitch = (float) juce::jlimit (-48.0, 48.0, 12.0 * std::log2 (s.vitesse));
+        }
+        else
+        {
+            s.temps = (uDe (e.centre, a.debut) - e.centre) * total;
+            s.warp = ! a.tape && ! juce::exactlyEqual (v, 1.0);
+            s.vitesse = juce::jlimit (vitesseMin, vitesseMax, v);
+            if (a.tape && ! l.automatise (pitch))
+            {
+                s.vitesse = juce::jlimit (vitesseMin, vitesseMax, v * std::exp2 (vraie (pitch, l.v[pitch]) / 12.0));
+                l.v[pitch] = defautDe (pitch);
+            }
+            if (s.boucle) // elle tournait jusqu'au bout de la fenetre
+                s.tours = juce::jmax (1.0, ((1.0 - e.centre) * total - s.temps) * 60.0 / bpm * s.vitesse / lue);
+        }
+        changerType (l, Type::audio);
+        l.blocs = { s };
+        l.ancien = {};
+    }
 }
 
 void changerType (Lane& l, Type t)
@@ -275,7 +526,17 @@ void changerType (Lane& l, Type t)
         }
     for (auto& f : l.lfo)
         if (std::find (garde.begin(), garde.end(), f.cible) == garde.end())
+        {
             f.cible = vol;
+            f.on = false; // plutot que de le laisser bouger autre chose
+        }
+    if (t == Type::audio && l.blocs.empty()) // le son du granulaire suit, pose sur la ligne centrale
+    {
+        l.blocs = { l.smp };
+        l.blocs[0].num = 1;
+    }
+    else if (t == Type::grain && ! l.blocs.empty())
+        l.smp = { l.blocs[0].id };
     if (std::find (garde.begin(), garde.end(), l.act) == garde.end())
         l.act = vol;
     montrerUtile (l);
@@ -368,20 +629,45 @@ void assainir (Etat& e)
         }
         if (! connu (l.act) || ! automatisable (l.act))
             l.act = l.type == Type::master ? m_in : vol;
-        l.smp.debut = propre (l.smp.debut, -1, 1, -1);
-        l.smp.fit = juce::jlimit (0, 2, l.smp.fit);
+        l.ancien.debut = propre (l.ancien.debut, -1, 1, -1);
+        l.ancien.fit = juce::jlimit (0, 2, l.ancien.fit);
+        l.couleur = l.couleur >= 0 && l.couleur < nbCouleurs ? l.couleur : -1;
         auto net = [] (double x, double a, double b, double sinon) { return std::isfinite (x) ? juce::jlimit (a, b, x) : sinon; };
-        auto& s = l.smp;
-        s.depart = net (s.depart, 0, 0.9999, 0);
-        s.fin = net (s.fin, 0, 1, 1);
-        if (s.fin < s.depart + 1.0e-5)
-            s.fin = 1;
-        s.temps = net (s.temps, -4096, 4096, 0);
-        s.tours = net (s.tours, 1.0e-3, 1.0e5, 1);
-        s.phase = net (s.phase, 0, 1, 0);
-        for (auto& f : s.fondus)
-            f = net (f, 0, 600, 0);
+        auto range = [&net] (RefSample& s)
+        {
+            s.depart = net (s.depart, 0, 0.9999, 0);
+            s.fin = net (s.fin, 0, 1, 1);
+            if (s.fin < s.depart + 1.0e-5)
+                s.fin = 1;
+            s.temps = net (s.temps, -4096, 4096, 0);
+            s.tours = net (s.tours, 1.0e-3, 1.0e5, 1);
+            s.phase = net (s.phase, 0, 1, 0);
+            for (auto& f : s.fondus)
+                f = net (f, 0, 600, 0);
+            for (auto& f : s.pentes)
+                f = propre (f, -1, 1, 0);
+            s.vitesse = net (s.vitesse, vitesseMin, vitesseMax, 1);
+            s.tempo = net (s.tempo, 10, 1000, 120);
+            s.gain = propre (s.gain, -36, 24, 0);
+            s.pitch = propre (s.pitch, -48, 48, 0);
+            s.hz = propre (s.hz, -1000, 1000, 0);
+            s.tonal = juce::jlimit (0, 2, s.tonal);
+        };
+        range (l.smp);
+        if ((int) l.blocs.size() > maxBlocs)
+            l.blocs.resize ((size_t) maxBlocs);
+        std::vector<int> nums;
+        for (auto& s : l.blocs)
+        {
+            range (s);
+            if (s.num <= 0 || std::find (nums.begin(), nums.end(), s.num) != nums.end())
+                s.num = numLibre (l);
+            nums.push_back (s.num);
+        }
+        rangerBlocs (l);
     });
+    e.cle = e.cle >= 0 && e.cle < 12 ? e.cle : -1;
+    e.ton = e.ton >= 0 && e.ton < 12 ? e.ton : -1;
 }
 
 // ---------------------------------------------------------------- projet
@@ -393,7 +679,7 @@ juce::String courbeVersTexte (const Courbe& c)
     return s;
 }
 
-static Courbe courbeDepuisTexte (const juce::String& s)
+Courbe courbeDepuisTexte (const juce::String& s)
 {
     Courbe c;
     for (const auto& m : juce::StringArray::fromTokens (s, ";", {}))
@@ -412,6 +698,58 @@ template <size_t N, typename F> static juce::String bitsVersTexte (const std::bi
         if (b[i])
             a.add (cle ((int) i));
     return a.joinIntoString (" ");
+}
+
+static juce::ValueTree blocVersArbre (const RefSample& s)
+{
+    juce::ValueTree t ("BLOC");
+    auto pose = [&t] (const char* n, const juce::var& v) { t.setProperty (n, v, nullptr); };
+    pose ("son", s.id);
+    pose ("num", s.num);
+    pose ("temps", s.temps);
+    pose ("depart", s.depart);
+    pose ("fin", s.fin);
+    pose ("boucle", s.boucle);
+    pose ("envers", s.envers);
+    pose ("warp", s.warp);
+    pose ("vitesse", s.vitesse);
+    pose ("tempo", s.tempo);
+    pose ("tours", s.tours);
+    pose ("phase", s.phase);
+    pose ("entree", s.fondus[0]);
+    pose ("sortie", s.fondus[1]);
+    pose ("penteEntree", s.pentes[0]);
+    pose ("penteSortie", s.pentes[1]);
+    pose ("gain", s.gain);
+    pose ("pitch", s.pitch);
+    pose ("hz", s.hz);
+    pose ("tonal", s.tonal);
+    return t;
+}
+
+static RefSample blocDepuisArbre (const juce::ValueTree& t)
+{
+    RefSample s;
+    auto x = [&t] (const char* n, double sinon) { return (double) t.getProperty (n, sinon); };
+    s.id = t["son"].toString();
+    s.num = t["num"];
+    s.temps = x ("temps", 0);
+    s.depart = x ("depart", 0);
+    s.fin = x ("fin", 1);
+    s.boucle = t["boucle"];
+    s.envers = t["envers"];
+    s.warp = t["warp"];
+    s.vitesse = x ("vitesse", 1);
+    s.tempo = x ("tempo", 120);
+    s.tours = x ("tours", 1);
+    s.phase = x ("phase", 0);
+    s.fondus = { x ("entree", 0), x ("sortie", 0) };
+    s.pentes = { (float) x ("penteEntree", 0), (float) x ("penteSortie", 0) };
+    s.gain = (float) x ("gain", 0);
+    s.pitch = (float) x ("pitch", 0);
+    s.hz = (float) x ("hz", 0);
+    s.tonal = t["tonal"];
+    return s;
 }
 
 juce::ValueTree laneVersArbre (const Lane& l)
@@ -441,19 +779,15 @@ juce::ValueTree laneVersArbre (const Lane& l)
         const auto& f = l.lfo[(size_t) i];
         pose (i == 0 ? "lfo1" : "lfo2", juce::String (f.on ? "1 " : "0 ") + juce::String (f.forme) + " " + reglage (f.cible).cle);
     }
-    pose ("son", l.smp.id);
-    pose ("sonDebut", l.smp.debut);
-    pose ("sonBoucle", l.smp.boucle);
-    pose ("sonEnvers", l.smp.envers);
-    pose ("sonTape", l.smp.tape);
-    pose ("sonFit", l.smp.fit);
-    pose ("sonDepart", l.smp.depart);
-    pose ("sonFin", l.smp.fin);
-    pose ("sonTemps", l.smp.temps);
-    pose ("sonTours", l.smp.tours);
-    pose ("sonPhase", l.smp.phase);
-    pose ("sonEntree", l.smp.fondus[0]);
-    pose ("sonSortie", l.smp.fondus[1]);
+    pose ("lfoPre", juce::String (l.lfo[0].pre ? "1" : "0") + (l.lfo[1].pre ? " 1" : " 0"));
+    pose ("passagePre", l.passagePre);
+    if (l.couleur >= 0)
+        pose ("couleur", l.couleur);
+    if (l.type == Type::grain)
+        pose ("son", l.smp.id);
+    if (l.type == Type::audio)
+        for (const auto& s : l.blocs)
+            t.appendChild (blocVersArbre (s), nullptr);
 
     juce::ValueTree v ("VALEURS");
     for (int i : reglagesDe (l.type))
@@ -528,22 +862,42 @@ static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
                 f.cible = c;
         }
     }
+    // Avant la 0.3.0, rien ne disait pre ou post : un LFO sur le volume ou l'entree passait avant les effets, le reste apres
+    const auto pre = juce::StringArray::fromTokens (t["lfoPre"].toString(), " ", {});
+    for (int i = 0; i < 2; ++i)
+        l.lfo[(size_t) i].pre = pre.size() == 2 ? pre[i] == "1" : l.lfo[(size_t) i].cible == vol || l.lfo[(size_t) i].cible == m_in;
+    l.passagePre = t["passagePre"];
+    l.couleur = t.getProperty ("couleur", -1);
     l.smp.id = t.getProperty ("son", l.smp.id).toString();
-    l.smp.debut = t.getProperty ("sonDebut", -1.0f);
-    l.smp.boucle = t["sonBoucle"];
-    l.smp.envers = t["sonEnvers"];
-    l.smp.tape = t["sonTape"];
-    l.smp.fit = t["sonFit"];
-    l.smp.depart = t.getProperty ("sonDepart", 0.0);
-    l.smp.fin = t.getProperty ("sonFin", 1.0);
-    l.smp.temps = t.getProperty ("sonTemps", 0.0);
-    l.smp.tours = t.getProperty ("sonTours", 1.0);
-    l.smp.phase = t.getProperty ("sonPhase", 0.0);
-    l.smp.fondus = { (double) t.getProperty ("sonEntree", 0.0), (double) t.getProperty ("sonSortie", 0.0) };
     const auto v = t.getChildWithName ("VALEURS");
     for (int i = 0; i < nbIds; ++i)
         if (v.hasProperty (reglage (i).cle))
             l.v[(size_t) i] = (float) v[reglage (i).cle];
+    for (const auto& c : t)
+        if (c.hasType ("BLOC") && type == Type::audio)
+            l.blocs.push_back (blocDepuisArbre (c));
+    if (type == Type::sample || (type == Type::audio && ! t.hasProperty ("lfoPre"))) // un seul son par lane, avant la 0.3.0
+    {
+        l.smp.num = 1;
+        l.smp.boucle = t["sonBoucle"];
+        l.smp.envers = t["sonEnvers"];
+        l.smp.depart = t.getProperty ("sonDepart", 0.0);
+        l.smp.fin = t.getProperty ("sonFin", 1.0);
+        l.smp.temps = t.getProperty ("sonTemps", 0.0);
+        l.smp.tours = t.getProperty ("sonTours", 1.0);
+        l.smp.phase = t.getProperty ("sonPhase", 0.0);
+        l.smp.fondus = { (double) t.getProperty ("sonEntree", 0.0), (double) t.getProperty ("sonSortie", 0.0) };
+        l.ancien = { (float) t.getProperty ("sonDebut", -1.0f), (int) t["sonFit"], (bool) t["sonTape"] };
+        if (type == Type::audio)
+        {
+            l.smp.gain = vraie (au_gain, l.v[au_gain]);
+            if (std::abs (l.smp.gain) < 1.0e-3f)
+                l.smp.gain = 0;
+            l.blocs = { l.smp };
+            l.smp = { l.smp.id };
+        }
+    }
+    l.v[au_gain] = defautDe (au_gain); // le gain est a chaque sample desormais
     for (const auto& c : t)
         if (c.hasType ("AUTO"))
             if (const int i = idDepuisCle (c["r"].toString()); i != aucunId)
@@ -564,6 +918,8 @@ juce::ValueTree versArbre (const Etat& e)
     t.setProperty ("mesures", e.mesures, nullptr);
     t.setProperty ("centre", e.centre, nullptr);
     t.setProperty ("preset", e.preset, nullptr);
+    t.setProperty ("cle", e.cle, nullptr);
+    t.setProperty ("ton", e.ton, nullptr);
     for (const auto& m : e.maitresses)
     {
         juce::ValueTree c ("MAITRESSE");
@@ -590,6 +946,8 @@ bool depuisArbre (const juce::ValueTree& t, Etat& e)
     n.mesures = t.getProperty ("mesures", 4);
     n.centre = t.getProperty ("centre", 0.3125f);
     n.preset = t["preset"].toString();
+    n.cle = t.getProperty ("cle", -1);
+    n.ton = t.getProperty ("ton", -1);
     n.master = nouvelleLane (Type::master, uidMaster);
     for (const auto& c : t)
     {

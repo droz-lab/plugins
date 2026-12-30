@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include "modele/Banque.h"
+#include "modele/Bibliotheque.h"
 #include "modele/Hasard.h"
 #include "modele/Presets.h"
 #include "moteur/Atelier.h"
@@ -11,7 +12,7 @@
 #include <atomic>
 
 /** Droz Transi. Le modele (Etat) vit sur le fil message ; chaque changement est publie au moteur (Plan fige) et a l'atelier
-    (rendu en arriere-plan). L'hote voit 44 parametres : duree, centre, dose du random, entree du master, et quatre par place de lane. */
+    (rendu en arriere-plan). L'hote voit 45 parametres : duree, centre, dose du random (et sa part au-dela de 100 %), entree du master, et quatre par place de lane. */
 class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -67,6 +68,14 @@ public:
     /** Range l'etat actuel dans l'historique (annuler). */
     void valider();
     template <typename F> void changer (F&& f) { modifier (std::forward<F> (f)); valider(); }
+    /** Prend cet etat tel quel (preset charge) : son nom ne porte pas la marque des retouches. */
+    void remplacer (transi::Etat x)
+    {
+        (void) absorber();
+        courant = std::move (x);
+        publier();
+        valider();
+    }
     bool peutAnnuler() const noexcept { return place > 0; }
     bool peutRetablir() const noexcept { return place + 1 < (int) histoire.size(); }
     void annuler() { aller (-1); }
@@ -76,8 +85,11 @@ public:
     /** Monte quand tout l'etat est remplace (projet, annuler) : un geste en cours n'a plus de sens. */
     int remplacements() const noexcept { return nbRemplacements; }
 
-    float dose() const noexcept { return pDose->get(); }
-    juce::AudioParameterFloat& parametreDose() noexcept { return *pDose; }
+    /** 0 a 1,5. Jusqu'a 1, le parametre d'origine ; au-dela, il est a fond et le second prend la suite. */
+    float dose() const noexcept { return pDose->get() < 0.9995f ? pDose->get() : 1.0f + (transi::doseMax - 1.0f) * pSauvage->get(); }
+    /** Depuis l'interface. Entre debutDose et finDose : un seul geste pour l'hote. */
+    void poserDose (float d);
+    void gesteDose (bool debut);
 
     /** Reglages de l'ecran, gardes quand la fenetre se ferme, pas dans le projet. Un rang : une lane (son uid), le master (0) ou
         une courbe maitresse (-1, -2...). */
@@ -87,9 +99,14 @@ public:
         bool crayon = false, boucle = false;
         float grille = 0.25f; // en mesures, 0 = libre
         double debut = 0, fin = 1;
+        int bloc = 0;           // sample choisi dans la lane audio du rang, son numero ; 0 = le premier
+        bool audio = false;     // mode Audio : les samples devant ; sinon les automations
+        bool navigateur = false;
+        juce::String preset;    // cle du preset charge dans la bibliotheque
     } vue;
 
     transi::Banque banque;
+    transi::Bibliotheque bibliotheque;
     transi::Atelier atelier;
     transi::Ecoute ecoute;
     double bpm() const noexcept { return tempo.load(); }
@@ -118,7 +135,7 @@ private:
     void rendreFond();
 
     juce::AudioParameterInt* pMesures = nullptr;
-    juce::AudioParameterFloat *pCentre = nullptr, *pDose = nullptr, *pEntree = nullptr;
+    juce::AudioParameterFloat *pCentre = nullptr, *pDose = nullptr, *pEntree = nullptr, *pSauvage = nullptr;
     struct ParLane { juce::AudioParameterFloat *volume = nullptr, *hauteur = nullptr, *coupe = nullptr, *passe = nullptr; };
     std::array<ParLane, transi::Etat::maxLanes> pLanes;
     /** Tous les parametres qui doublent une valeur du modele, avec la derniere valeur connue des deux cotes. */
