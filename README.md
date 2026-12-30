@@ -27,6 +27,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Transi](plugins/transi/FICHE.md)** | 0.4.0 | YoY | Fabrique des transitions | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Transi-Setup.exe) |
 | **[Droz Master](https://github.com/droz-lab/plugins/tree/yoy/commun-centre-captures/plugins/master)** | 0.1.0 essai | YoY | Chaine de mastering a modules reordonnables | bientot |
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
+| **[Roseau](https://github.com/droz-lab/plugins/tree/fx/roseau-voix-au-souffle/plugins/roseau)** | 0.1.0 essai | Fx | Synthé à souffle | bientot |
 
 Windows signale un editeur inconnu : "Informations complementaires" puis "Executer quand meme".<br>
 [Participer](docs/ATELIER.md) · [Ou en est l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier) · [Proposer une idee](https://github.com/droz-lab/plugins/issues/new?template=idee-de-plugin.yml) · [Signaler un souci](https://github.com/droz-lab/plugins/issues/new?template=souci.yml) · [Zips Windows et Linux](https://github.com/droz-lab/plugins/releases)
