@@ -98,7 +98,7 @@ class Voix
 public:
     void couper() noexcept
     {
-        active = tenue = etouffee = false;
+        active = tenue = etouffee = cotesOuverts = false;
         envNiveau.couper();
         envFiltre.couper();
         for (auto& f : filtres)
@@ -232,6 +232,9 @@ public:
             s2 += bruitSuivant (c, 1) * c.bruit * 0.6f;
         }
 
+        // Une fois ouverts, les filtres des cotes tournent jusqu'a la fin de la note : les arreter en route (Niveau ou
+        // Epaisseur qui passe par zero) couperait net leur resonance.
+        cotesOuverts = cotesOuverts || c.cotes;
         g[0] += pasG[0];
         g[1] += pasG[1];
         float m = 0.0f, s = 0.0f;
@@ -239,22 +242,22 @@ public:
         {
             case Routage::seul:
                 m = filtrer (c.f1, filtres[0], m1 + m2, g[0]);
-                if (c.cotes)
+                if (cotesOuverts)
                     s = filtrer (c.f1, filtres[1], s1 + s2, g[0]);
                 break;
             case Routage::serie:
                 m = filtrer (c.f2, filtres[2], filtrer (c.f1, filtres[0], m1 + m2, g[0]), g[1]);
-                if (c.cotes)
+                if (cotesOuverts)
                     s = filtrer (c.f2, filtres[3], filtrer (c.f1, filtres[1], s1 + s2, g[0]), g[1]);
                 break;
             case Routage::parallele:
                 m = 0.707f * (filtrer (c.f1, filtres[0], m1 + m2, g[0]) + filtrer (c.f2, filtres[2], m1 + m2, g[1]));
-                if (c.cotes)
+                if (cotesOuverts)
                     s = 0.707f * (filtrer (c.f1, filtres[1], s1 + s2, g[0]) + filtrer (c.f2, filtres[3], s1 + s2, g[1]));
                 break;
             case Routage::separes:
                 m = filtrer (c.f1, filtres[0], m1, g[0]) + filtrer (c.f2, filtres[2], m2, g[1]);
-                if (c.cotes)
+                if (cotesOuverts)
                     s = filtrer (c.f1, filtres[1], s1, g[0]) + filtrer (c.f2, filtres[3], s2, g[1]);
                 break;
         }
@@ -408,7 +411,7 @@ private:
     std::uint32_t bruitEtat = 1u;
     float g[2] { 0.01f, 0.01f }, pasG[2] {}, gain = 0.0f, fondu = 1.0f;
     int note = -1;
-    bool active = false, tenue = false, etouffee = false, accentuee = false, neuve = false;
+    bool active = false, tenue = false, etouffee = false, accentuee = false, neuve = false, cotesOuverts = false;
     std::uint64_t age = 0;
 };
 } // namespace humus

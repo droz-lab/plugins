@@ -3,8 +3,10 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 
+#include "Cibles.h"
 #include "moteur/Moteur.h"
 
+#include <array>
 #include <atomic>
 
 class PluginProcessor final : public juce::AudioProcessor
@@ -47,9 +49,16 @@ public:
     // Pour le visuel : niveau de sortie (crete du dernier bloc) et nombre de voix qui sonnent.
     std::atomic<float> niveauSortie { 0.0f };
     std::atomic<int> voixActives { 0 };
+    // Le mouvement a la fin du dernier bloc : la valeur de chaque source, et ce qui s'ajoute a chaque reglage (en part
+    // de sa course).
+    std::array<std::atomic<float>, humus::nombreDeSources> sources {};
+    std::array<std::atomic<float>, humus::nombreDeCibles> mouvements {};
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    void lireTransport() noexcept;
+    void poser (const juce::String& id, float valeur); // en unites du parametre
+    void convertirMouvement (bool present);
 
     /** Les parametres lus par le fil audio, dans l'ordre de `createLayout`. */
     struct Lecture
@@ -60,7 +69,9 @@ private:
             *moteurB, *formeB, *epaisseurB, *niveauB, *octaveB, *accordB, *finB,
             *grave, *graveOctave, *graveForme, *bruit, *bruitCouleur,
             *filtre2, *coupure2, *resonance2, *balayage2, *suivi2, *routage,
-            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace;
+            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur;
+        struct { std::atomic<float>*forme, *calage, *pas, *hertz, *depart; } ondes[humus::nombreDOndes];
+        struct { std::atomic<float>*source, *cible, *dose; } liens[humus::nombreDeLiens];
     } lu {};
     droz::Smoother volume;
     humus::Moteur moteur;
