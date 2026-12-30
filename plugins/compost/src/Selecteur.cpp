@@ -630,13 +630,14 @@ void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int> premiere
 
 void Selecteur::resized()
 {
-    // Etape CC (R7 de Fx) : deux rangees. En haut, la tete : son titre a gauche, les suggestions de la case selon la voix
-    // affichee, puis a droite la duree, le motif et la saisie de la case. Dessous, la palette (comme a l'etape BA4) : les
-    // accords de la gamme et les emprunts cote a cote, chaque groupe sous son intitule ; ce qui ne tient pas passe en "+N".
+    // Etape CC (R7 de Fx) : deux rangees. Etape DG (Fx, 30/12/2026) : la palette en haut, les suggestions dessous. La palette
+    // (comme a l'etape BA4) : les accords de la gamme et les emprunts cote a cote, chaque groupe sous son intitule ; ce qui ne
+    // tient pas passe en "+N". Les suggestions (la tete) : leur titre a gauche, celles de la case selon la voix affichee, puis a
+    // droite la duree, le motif et la saisie de la case.
     auto tout = getLocalBounds().reduced (m::gap, 6);
-    auto haut = tout.removeFromTop (14 + 26);
-    tout.removeFromTop (6);
     auto zone = tout.removeFromTop (14 + 26);
+    tout.removeFromTop (6);
+    auto haut = tout.removeFromTop (14 + 26);
 
     libelleTete = haut.removeFromLeft (libelleSelecteur);
     haut.removeFromLeft (8);

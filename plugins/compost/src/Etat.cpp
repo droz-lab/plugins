@@ -124,11 +124,9 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("filtre_style", filtreStyle.load(), nullptr);
     state.setProperty ("portees", portees.load(), nullptr); // etape W : les portees posees (bit r = role r)
-    state.setProperty ("plus_ouverts", plusOuverts.load(), nullptr); // etape AB2 : "Plus" ouvert (bit r = role r)
     state.setProperty ("partition_papier", partitionPapier.load(), nullptr); // etape BA2 : fond de la partition
     state.setProperty ("morceau_replie", morceauReplie.load(), nullptr); // etape BA3 : ligne Morceau repliee
     state.setProperty ("zoom_partition_h", zoomH.load(), nullptr); // etape CB : zoom de la partition
-    state.setProperty ("zoom_partition_v", zoomV.load(), nullptr);
     state.setProperty ("port_nom", portVirtuel.nomChoisi(), nullptr); // etape J : le port choisi, par son nom
     state.setProperty ("osc_actif", oscActif.load(), nullptr);      // etape BG : la sortie OSC (coupee par defaut)
     state.setProperty ("osc_adresse", osc.adresse(), nullptr);      // et son adresse "hote:port"
@@ -270,7 +268,6 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             duree.setProperty ("value", dureeVersEtat10 (static_cast<float> (static_cast<double> (duree.getProperty ("value", 3.0)))), nullptr);
     // Absent avant l'etape W : toutes les portees posees.
     portees = static_cast<int> (state.getProperty ("portees", (1 << compost_plugin::nbRoles) - 1)) & ((1 << compost_plugin::nbRoles) - 1);
-    plusOuverts = static_cast<int> (state.getProperty ("plus_ouverts", 0)) & ((1 << compost_plugin::nbRoles) - 1); // etape AB2 : absent = replie
     partitionPapier = static_cast<bool> (state.getProperty ("partition_papier", false)); // etape BA2 : absent ou illisible = Noir
     morceauReplie = static_cast<bool> (state.getProperty ("morceau_replie", false)); // etape BA3 : absent = depliee
     // Etape CB : absent, illisible ou hors bornes = 1 (la partition ajustee a la fenetre).
@@ -280,7 +277,6 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return std::isfinite (v) ? static_cast<float> (juce::jlimit (1.0, static_cast<double> (PluginProcessor::zoomMax), v)) : 1.0f;
     };
     zoomH = zoomLu ("zoom_partition_h");
-    zoomV = zoomLu ("zoom_partition_v");
     if (portees.load() == 0) // illisible ou retouche : jamais aucune portee (on ne pourrait plus en remettre)
         portees = (1 << compost_plugin::nbRoles) - 1;
     // Etape AN : un etat d'avant la nappe (sans "muet_nappe") n'a pas sa portee (muette plus bas, avant replaceState).
@@ -316,8 +312,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             j = 0;
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
-    editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));
-    editorHeight = juce::jlimit (300, 1800, static_cast<int> (state.getProperty ("hauteur", 880)));
+    editorWidth = juce::jlimit (400, 3200, static_cast<int> (state.getProperty ("largeur", 1360)));
+    editorHeight = juce::jlimit (300, 1800, static_cast<int> (state.getProperty ("hauteur", 765)));
     // Etape AE : un etat d'avant l'energie des parties garde le calcul d'avant (Sans), lui et ses emplacements (un
     // emplacement sans la valeur prend celle de l'etat).
     if (! state.getChildWithProperty ("id", "energie_partie").isValid())

@@ -32,7 +32,7 @@ static constexpr int mesures[][2] = { { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 
 static constexpr int nbMesures = static_cast<int> (std::size (mesures));
 
 //==============================================================================
-/** La barre de transport, sous la fenetre du plugin. Dessinee a la largeur de la page (1100) puis mise a la meme
+/** La barre de transport, sous la fenetre du plugin. Dessinee a la largeur de la page (PluginEditor::largeurBase) puis mise a la meme
     echelle que l'editeur. */
 class Barre final : public juce::Component, private juce::Timer
 {

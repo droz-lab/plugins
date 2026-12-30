@@ -10,16 +10,12 @@
 
 void PluginEditor::peindre (juce::Graphics& g)
 {
-    g.fillAll (c::background);
+    fondTableau.dessiner (g, { 0, 0, largeurBase, hauteurBase }); // etape DG (Q5 de Fx) : le tableau de Clara
     // Etape BA1 : la version passe dans le titre des Preferences (la droite de l'en-tete porte la roue).
     auto area = droz::ui::drawHeader (g, juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), {}); // etape CE2 : le titre est un bouton
     droz::ui::drawFooter (g, area, dernierEtat);
 
     const bool chef = valeur (processor, "mode") == 0;
-    const int partie = processor.roleAfficheVu(); // etape AA : les reglages de la portee affichee
-    // Etape CC (R8 de Fx) : plus de bandeau des motifs : chaque voix porte son menu et sa roue sous son nom (Cycle), ses
-    // reglages dans un panneau flottant (panneauVoix, qui dessine ses intitules et la phrase de la conduite).
-    juce::ignoreUnused (partie);
     // Etape BA3 (PALIER-5.md 8) : les titres MORCEAU (fleche : replier, deplier) et PARTIES dans leur colonne ; replie, le
     // resume du morceau sur la meme ligne ; le texte des Presets ("n / N") a droite de son curseur.
     if (! zoneMorceau.isEmpty())

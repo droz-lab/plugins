@@ -35,11 +35,8 @@ void PluginEditor::releverOsc()
 void PluginEditor::placerPreferences()
 {
     // Le panneau sous la roue, cale a droite ; une colonne : Assigner, Port MIDI, OSC et son adresse (etape BG), Chiffrage,
-    // Critique, puis Croches et
-    // Groove (chef seulement : toute la piste).
+    // Critique, l'accordage (chef) et la sortie micro-tonale. Croches et Groove : sur la ligne Morceau (etape DG).
     const bool chef = valeur (processor, "mode") == 0;
-    ternaire.setVisible (chef);
-    groove.setVisible (chef);
     accordage.setVisible (chef); // etape BH : l'accordage vient du chef ; la sortie est a chaque instance
     microSortie.setVisible (true);
     constexpr int largeur = 260, marge = 12;
@@ -66,19 +63,19 @@ void PluginEditor::placerPreferences()
 
 // Etape BF (CHAINE-7.md, presets) -------------------------------------------------------------------------------------
 
-juce::PopupMenu PluginEditor::menuPresets()
+juce::PopupMenu PluginEditor::menuTitre()
 {
-    // Usine (un sous-menu, un preset par style), puis les presets de l'utilisateur (leur portee entre parentheses quand
-    // ce n'est pas tous les roles), puis Sauver, Renommer le courant, Ouvrir le dossier.
+    // Etape DG (Fx, 30/12/2026) : un seul menu de presets, sous le titre. Sur un chef, la banque principale par familles ;
+    // chef comme pupitre, les presets de l'utilisateur (leur portee entre parentheses quand ce n'est pas tous les roles),
+    // puis Sauver, Renommer le courant, Ouvrir le dossier.
     const bool chef = valeur (processor, "mode") == 0;
-    juce::PopupMenu menu, usine;
+    juce::PopupMenu menu;
     const auto courant = processor.presetCourant();
-    const auto usines = PluginProcessor::presetsUsine();
-    for (size_t k = 0; k < usines.size(); ++k)
-        usine.addItem (1000 + static_cast<int> (k), usines[k].nom, chef,
-                       processor.identitePresetCourant().isNotEmpty() ? processor.identitePresetCourant() == usines[k].id : usines[k].nom == courant);
-    menu.addSectionHeader (utf8 ("Usine"));
-    menu.addSubMenu (utf8 ("Un par style"), usine, chef);
+    if (chef)
+    {
+        menu = menuBanque (PluginProcessor::indicePrincipal (processor.principalCourant()), 1000);
+        menu.addColumnBreak();
+    }
     const auto miens = processor.presetsUtilisateur();
     presetsDuMenu = miens; // relecture : le choix vise la liste montree, meme si le dossier change pendant que le menu est ouvert
     const auto identite = processor.identitePresetCourant();
@@ -117,11 +114,7 @@ void PluginEditor::choisirDansMenuPresets (int id)
         dossier.startAsProcess(); // le gestionnaire de fichiers du systeme
     }
     else if (id >= 1000 && id < 2000)
-    {
-        const auto usines = PluginProcessor::presetsUsine();
-        if (id - 1000 < static_cast<int> (usines.size()) && ! processor.rappelerPreset (usines[static_cast<size_t> (id - 1000)], erreur))
-            messagePreset = erreur;
-    }
+        choisirPrincipal (id - 1000);
     else if (id >= 2000)
     {
         const auto& miens = presetsDuMenu;
@@ -143,7 +136,7 @@ void PluginEditor::choisirDansMenuPresets (int id)
         textePreset.texte = erreur;
         textePreset.repaint();
     }
-    suivrePreset();
+    releverPresets();
     adapter();
 }
 
@@ -216,8 +209,8 @@ void PluginEditor::placerPanneauPreset()
     fermerPreset.setBounds (largeur - marge - 84, y, 84, m::row);
     validerPreset.setBounds (fermerPreset.getX() - m::gap - 96, y, 96, m::row);
     y += m::row + marge;
-    const int x = juce::jlimit (4, largeurBase - largeur - 4, boutonPreset.getX() + boutonPreset.getWidth() / 2 - largeur / 2);
-    panneauPreset.setBounds (x, boutonPreset.getBottom() + 6, largeur, y);
+    const int x = juce::jlimit (4, largeurBase - largeur - 4, titre.getBounds().getCentreX() - largeur / 2);
+    panneauPreset.setBounds (x, titre.getBottom() + 6, largeur, y);
 }
 
 void PluginEditor::validerPanneauPreset()
@@ -244,29 +237,12 @@ void PluginEditor::validerPanneauPreset()
     if (ok)
     {
         ouvrirPanneauPreset (false);
-        suivrePreset();
+        releverPresets();
         return;
     }
     messagePreset = erreur;
     textePreset.texte = erreur;
     textePreset.repaint();
-}
-
-void PluginEditor::suivrePreset()
-{
-    const auto nom = processor.presetCourant();
-    const auto texte = nom.isNotEmpty() ? nom : utf8 ("Aucun");
-    if (texte == presetVu)
-        return;
-    presetVu = texte;
-    boutonPreset.setButtonText (texte);
-    boutonPreset.setTooltip (boutonPreset.getTooltip().upToFirstOccurrenceOf (utf8 ("\n\nCourant"), false, false)
-                             + (nom.isNotEmpty() ? utf8 ("\n\nCourant : ") + nom : juce::String()));
-    if (ready)
-    {
-        placer(); // la largeur du bouton suit le nom
-        contenu.repaint();
-    }
 }
 
 void PluginEditor::MessagePreset::paint (juce::Graphics& g)
