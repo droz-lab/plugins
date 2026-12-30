@@ -246,11 +246,12 @@ public:
     {
         const auto tirage = [onde] (std::int64_t n) noexcept
         {
-            auto x = static_cast<std::uint64_t> (n) * 0x9e3779b97f4a7c15ull + static_cast<std::uint64_t> (onde + 1) * 0xbf58476d1ce4e5b9ull;
+            auto x = static_cast<std::uint64_t> (n) * std::uint64_t { 0x9e3779b97f4a7c15 }
+                     + static_cast<std::uint64_t> (onde + 1) * std::uint64_t { 0xbf58476d1ce4e5b9 };
             x ^= x >> 30;
-            x *= 0xbf58476d1ce4e5b9ull;
+            x *= std::uint64_t { 0xbf58476d1ce4e5b9 };
             x ^= x >> 27;
-            x *= 0x94d049bb133111ebull;
+            x *= std::uint64_t { 0x94d049bb133111eb };
             x ^= x >> 31;
             return static_cast<float> (static_cast<double> (x >> 40) / 8388608.0 - 1.0);
         };

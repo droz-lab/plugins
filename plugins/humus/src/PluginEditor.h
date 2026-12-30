@@ -2,13 +2,17 @@
 
 #include "PluginProcessor.h"
 
+#include <droz/boutons.h>
 #include <droz/ui.h>
 
 #include <functional>
 #include <memory>
 
-/** Le visuel : a gauche l'onde de chaque couche (A en blanc, B en gris), a droite la courbe des filtres (le filtre 1
-    au repos en blanc, ouvert par le balayage en gris fonce ; le filtre 2 en gris quand le routage s'en sert).
+using droz::ui::Boutons;
+
+/** Le visuel, au centre : a gauche l'onde de chaque couche (A en blanc, B en gris), a droite la courbe des filtres (le
+    filtre 1 au repos en blanc, ouvert par le balayage en gris fonce ; le filtre 2 en gris quand le routage s'en sert)
+    et, en grise, le grave que le role laisse a la basse. Tout bouge avec le mouvement, comme le son.
     Le point orange sur la coupure grossit avec le niveau de sortie : il montre que ca joue. */
 class EcranHumus final : public droz::ui::Visual
 {
@@ -19,32 +23,6 @@ public:
 private:
     PluginProcessor& processor;
     float niveau = 0.0f;
-};
-
-/** Un choix entre deux a cinq valeurs : des boutons cote a cote, l'allume en orange (docs/HABILLAGE.md), relies a un
-    parametre a choix. Remplace une liste deroulante : tout se voit, un clic suffit. `valeurs` donne, pour chaque
-    bouton, le rang du choix dans le parametre (l'ordre montre peut differer de l'ordre du parametre). */
-class Boutons final : public juce::Component
-{
-public:
-    Boutons (juce::RangedAudioParameter& parametre, const juce::StringArray& noms, const juce::Array<int>& valeurs,
-             const juce::StringArray& bulles);
-
-    void resized() override;
-    int valeur() const noexcept { return courante; }
-
-    std::function<void (int)> quandChange; // appele sur le fil de l'interface, avec le rang du choix
-
-private:
-    void montrer (int rang);
-
-    juce::RangedAudioParameter& parametre;
-    juce::Array<int> valeurs;
-    juce::OwnedArray<juce::TextButton> boutons;
-    int courante = -1;
-    juce::ParameterAttachment lien; // declare en dernier : son rappel touche aux boutons
-
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Boutons)
 };
 
 /** Le moteur d'une couche, sans liste : une ligne pour la famille (Analogique, Table, FM), une ligne dessous pour la
@@ -73,7 +51,100 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChoixMoteur)
 };
 
-class PluginEditor final : public juce::AudioProcessorEditor
+//==============================================================================
+// Le mouvement : on attrape une source, on la lache sur un potard.
+
+/** La pastille d'une source : sa couleur, son nom, et sa valeur en ce moment (un point sur l'onde, ou une jauge pour la
+    pression). On la glisse sur un potard pour creer un lien. */
+class Poignee final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Poignee (PluginProcessor& p, int laSource) : processor (p), source (laSource) { setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
+
+    void paint (juce::Graphics&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
+private:
+    PluginProcessor& processor;
+    int source;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Poignee)
+};
+
+/** Un potard qui recoit une source. Un anneau par lien, de la couleur de la source, montre jusqu'ou le reglage va ; un
+    point montre ou il en est. */
+class PotardMobile final : public droz::ui::Knob, public juce::DragAndDropTarget
+{
+public:
+    PotardMobile (const juce::String& nom, const juce::String& bulle, const juce::String& suffixe, int laCible)
+        : Knob (nom, bulle, suffixe), cible (laCible) {}
+
+    struct Anneau
+    {
+        int source = 0;
+        float bas = 0.0f, haut = 0.0f; // en part de la course, autour de la position du potard
+        bool operator== (const Anneau&) const = default;
+    };
+    void montrer (const juce::Array<Anneau>& nouveaux, float decalage);
+    void attendre (bool enAttente); // une source est en l'air : les potards qui peuvent la recevoir se signalent
+
+    void paintOverChildren (juce::Graphics&) override;
+    bool isInterestedInDragSource (const SourceDetails&) override;
+    void itemDragEnter (const SourceDetails&) override { survole = true; repaint(); }
+    void itemDragExit (const SourceDetails&) override { survole = false; repaint(); }
+    void itemDropped (const SourceDetails&) override;
+
+    const int cible;
+    std::function<void (int source, int cible)> quandLache;
+
+private:
+    juce::Array<Anneau> anneaux;
+    float bouge = 0.0f;
+    bool attend = false, survole = false;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PotardMobile)
+};
+
+/** Une ligne du cadre « Liens » : la couleur de la source, le reglage qui bouge, la dose, et une croix. */
+class LigneLien final : public juce::Component
+{
+public:
+    LigneLien (PluginProcessor&, int rang);
+    void montrer (int source, int cible);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    std::function<void (int rang)> quandRetire;
+
+private:
+    juce::Slider dose { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+    juce::TextButton croix { "x" };
+    juce::AudioProcessorValueTreeState::SliderAttachment lien;
+    int source = -1, cible = -1;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LigneLien)
+};
+
+/** La forme d'une Onde : cinq boutons qui portent leur dessin. */
+class ChoixForme final : public juce::Component
+{
+public:
+    explicit ChoixForme (juce::RangedAudioParameter&);
+    void resized() override;
+
+private:
+    struct Dessin final : public juce::TextButton
+    {
+        explicit Dessin (int f) : forme (f) {}
+        void paintButton (juce::Graphics&, bool survol, bool appui) override;
+        int forme;
+    };
+    juce::OwnedArray<Dessin> boutons;
+    juce::ParameterAttachment lien;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChoixForme)
+};
+
+//==============================================================================
+class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor&);
@@ -82,10 +153,10 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    static constexpr int largeurBase = 1200, hauteurBase = 700;
+    static constexpr int largeurBase = 1200, hauteurBase = 880;
 
 private:
-    using Potard = droz::ui::Knob;
+    using Potard = PotardMobile;
     using LienPotard = juce::AudioProcessorValueTreeState::SliderAttachment;
 
     /** Tout le contenu, dessine a la taille de base et mis a l'echelle de la fenetre (ratio fixe). */
@@ -97,6 +168,7 @@ private:
         juce::Array<Cadre> cadres;
         juce::Array<Libelle> libelles;
         juce::String aide;
+        juce::Rectangle<int> aucunLien; // la place du mode d'emploi tant qu'il n'y a pas de lien
     };
 
     Potard* potard (juce::Rectangle<int> zone, const char* id, const char* nom, const char* bulle, const char* suffixe);
@@ -107,6 +179,15 @@ private:
     struct Reglage { const char* id; const char* nom; const char* bulle; const char* suffixe; };
     void rangee (juce::Rectangle<int> zone, std::initializer_list<Reglage> reglages, juce::Array<juce::Component*>* liste = nullptr);
 
+    void timerCallback() override { rafraichir(); }
+    /** Remet a jour ce que montre le mouvement : anneaux, liste des liens, messages du pied. */
+    void rafraichir();
+    void lier (int source, int cible);
+    void poser (const juce::String& id, float valeur);
+    void dire (const juce::String& message); // dans le pied, quelques secondes
+    void dragOperationStarted (const juce::DragAndDropTarget::SourceDetails&) override;
+    void dragOperationEnded (const juce::DragAndDropTarget::SourceDetails&) override;
+
     PluginProcessor& processor;
     bool ready = false; // vrai une fois la taille gardee restauree
 
@@ -116,7 +197,13 @@ private:
     juce::OwnedArray<Potard> potards;
     juce::OwnedArray<Boutons> choix;
     juce::OwnedArray<ChoixMoteur> moteurs;
+    juce::OwnedArray<ChoixForme> formes;
+    juce::OwnedArray<Poignee> poignees;
+    juce::OwnedArray<LigneLien> lignes;
     juce::OwnedArray<LienPotard> liensPotards;
+    juce::Rectangle<int> zoneLiens;
+    juce::String aideDeBase;
+    int resteMessage = 0, liensMontres = -1; // tics avant que le pied reprenne son texte ; nombre de lignes placees
     juce::Array<juce::Component*> filtre2; // les controles du filtre 2 : estompes tant que le routage ne s'en sert pas
 
     juce::TooltipWindow tooltips { this }; // affiche les info-bulles des controles

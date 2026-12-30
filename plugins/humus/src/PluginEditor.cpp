@@ -1,7 +1,6 @@
 #include "PluginEditor.h"
 
 #include <complex>
-#include <numeric>
 
 namespace
 {
@@ -27,12 +26,75 @@ float gainDuFiltre (humus::TypeFiltre type, float frequence, float coupure, floa
         return std::abs (bas);
     return std::abs (type == humus::TypeFiltre::passeBande ? bas * s : bas * s * s);
 }
+
+/** La couleur d'une source : celles des pistes de la charte, sans l'orange (qui dit « c'est regle ici »). */
+juce::Colour couleurDe (int source)
+{
+    static constexpr int rangs[humus::nombreDeSources] = { 7, 1, 2, 4, 3 };
+    return couleurs::track (rangs[juce::jlimit (0, humus::nombreDeSources - 1, source)]);
+}
+
+juce::String nomDe (int source)
+{
+    return source == humus::sPression ? juce::String ("Pression") : "Onde " + juce::String (source);
+}
+
+/** Une source glissee se decrit par un texte : « humus-source:2 ». Zero si ce n'en est pas une. */
+constexpr const char* prefixeSource = "humus-source:";
+int sourceDe (const juce::DragAndDropTarget::SourceDetails& d)
+{
+    const auto s = d.description.toString();
+    const int source = s.startsWith (prefixeSource) ? s.fromFirstOccurrenceOf (":", false, false).getIntValue() : 0;
+    return source > 0 && source < humus::nombreDeSources ? source : 0;
+}
+
+/** Le trace d'une forme d'Onde sur `tours` tours. */
+juce::Path traceDOnde (humus::FormeOnde forme, juce::Rectangle<float> zone, int tours, int onde)
+{
+    juce::Path p;
+    const int points = 32 * tours;
+    for (int i = 0; i <= points; ++i)
+    {
+        const double x = (double) i / 32.0;
+        const int tour = juce::jmin (tours - 1, (int) x);
+        const float v = humus::Moteur::formeDOnde (forme, juce::jmin (0.9999, x - tour), tour, onde);
+        const juce::Point<float> ici (zone.getX() + zone.getWidth() * (float) i / (float) points, zone.getCentreY() - v * zone.getHeight() * 0.5f);
+        if (i == 0)
+            p.startNewSubPath (ici);
+        else
+            p.lineTo (ici);
+    }
+    return p;
+}
+
+/** Les reglages tels que le mouvement les a deplaces en ce moment : ce que l'ecran dessine. */
+void bouger (humus::Reglages& r, const PluginProcessor& processor)
+{
+    const auto m = [&processor] (int cible) {
+        const float v = processor.mouvements[(size_t) cible].load (std::memory_order_relaxed);
+        return std::isfinite (v) ? v : 0.0f;
+    };
+    const auto ajouter = [&m] (float& v, int cible) { v = juce::jlimit (0.0f, 1.0f, v + m (cible)); };
+    ajouter (r.a.forme, humus::cFormeA);
+    ajouter (r.b.forme, humus::cFormeB);
+    ajouter (r.a.niveau, humus::cNiveauA);
+    ajouter (r.b.niveau, humus::cNiveauB);
+    ajouter (r.f1.resonance, humus::cResonance1);
+    ajouter (r.f2.resonance, humus::cResonance2);
+    ajouter (r.f1.balayage, humus::cBalayage1);
+    ajouter (r.energie, humus::cEnergie);
+    r.timbre += m (humus::cTimbre); // decale les deux Formes, bornees au dessin
+    r.eclat += m (humus::cEclat);
+    r.f1.coupure *= std::exp2 (9.9658f * m (humus::cCoupure1));
+    r.f2.coupure *= std::exp2 (9.9658f * m (humus::cCoupure2));
+}
 }
 
 //==============================================================================
 void EcranHumus::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 {
-    const auto r = processor.lireReglages();
+    auto r = processor.lireReglages();
+    bouger (r, processor);
     area = area.reduced (12.0f, 10.0f);
     auto zoneOnde = area.removeFromLeft (area.getWidth() * 0.28f);
     area.removeFromLeft (16.0f);
@@ -70,6 +132,16 @@ void EcranHumus::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         const float db = juce::jlimit (-36.0f, 18.0f, juce::Decibels::gainToDecibels (gain, -60.0f));
         return area.getBottom() - area.getHeight() * (db + 36.0f) / 54.0f;
     };
+    // La place du role : en Melodie et en Nappe, ce qui est sous 100 Hz est laisse a la basse.
+    if (r.role == humus::Role::melodie || r.role == humus::Role::nappe)
+    {
+        const auto laisse = area.withRight (xDe (100.0f));
+        g.setColour (couleurs::background.withAlpha (0.55f));
+        g.fillRect (laisse);
+        g.setColour (couleurs::dim);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText (droz::ui::upper ("Basse"), laisse.reduced (4.0f).removeFromTop (12.0f), juce::Justification::centredLeft, false);
+    }
     const auto courbe = [&] (const humus::ReglagesFiltre& f, float coupure) {
         juce::Path p;
         for (int i = 0; i <= 160; ++i)
@@ -108,70 +180,8 @@ void EcranHumus::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 //==============================================================================
 namespace
 {
-/** Place des boutons cote a cote : chacun large comme son nom, le reste de la place partage entre eux. */
-void placerBoutons (const juce::Array<juce::TextButton*>& boutons, juce::Rectangle<int> zone)
-{
-    if (boutons.isEmpty())
-        return;
-    constexpr int ecart = 4;
-    const auto police = droz::ui::caps (10.0f);
-    juce::Array<int> largeurs;
-    for (auto* b : boutons)
-        largeurs.add (juce::GlyphArrangement::getStringWidthInt (police, droz::ui::upper (b->getButtonText())));
-    const int total = std::accumulate (largeurs.begin(), largeurs.end(), 0);
-    const int libre = zone.getWidth() - ecart * (boutons.size() - 1) - total;
-    int x = zone.getX();
-    for (int i = 0; i < boutons.size(); ++i)
-    {
-        const int l = i == boutons.size() - 1 ? zone.getRight() - x : largeurs[i] + libre / boutons.size();
-        boutons[i]->setBounds (x, zone.getY(), l, zone.getHeight());
-        x += l + ecart;
-    }
-}
-
-int rangDe (float valeur, int nombre) { return juce::jlimit (0, nombre - 1, juce::roundToInt (valeur)); }
-}
-
-Boutons::Boutons (juce::RangedAudioParameter& p, const juce::StringArray& noms, const juce::Array<int>& rangs,
-                  const juce::StringArray& bulles)
-    : parametre (p),
-      valeurs (rangs),
-      lien (p, [this] (float v) { montrer (rangDe (v, parametre.getNumSteps())); })
-{
-    for (int i = 0; i < noms.size(); ++i)
-    {
-        auto* bouton = boutons.add (new juce::TextButton (noms[i]));
-        bouton->setTooltip (bulles[juce::jmin (i, bulles.size() - 1)]);
-        bouton->onClick = [this, i] { lien.setValueAsCompleteGesture ((float) valeurs[i]); };
-        addAndMakeVisible (bouton);
-    }
-    lien.sendInitialUpdate();
-}
-
-void Boutons::montrer (int rang)
-{
-    for (int i = 0; i < boutons.size(); ++i)
-        boutons[i]->setToggleState (valeurs[i] == rang, juce::dontSendNotification);
-    if (rang != courante)
-    {
-        courante = rang;
-        if (quandChange)
-            quandChange (rang);
-    }
-}
-
-void Boutons::resized()
-{
-    juce::Array<juce::TextButton*> liste;
-    for (auto* b : boutons)
-        liste.add (b);
-    placerBoutons (liste, getLocalBounds());
-}
-
-//==============================================================================
-namespace
-{
 constexpr int premierDeFamille[3] = { 0, 1, 5 }, nombreDansFamille[3] = { 1, 4, 3 };
+int rangDe (float valeur, int nombre) { return juce::jlimit (0, nombre - 1, juce::roundToInt (valeur)); }
 int familleDe (int rang) { return rang <= 0 ? 0 : (rang <= 4 ? 1 : 2); }
 }
 
@@ -257,13 +267,204 @@ void ChoixMoteur::resized()
     juce::Array<juce::TextButton*> liste;
     for (auto* b : familles)
         liste.add (b);
-    placerBoutons (liste, zone.removeFromTop (hauteurLigne).withTrimmedLeft (retraitFamilles));
+    droz::ui::placerBoutons (liste, zone.removeFromTop (hauteurLigne).withTrimmedLeft (retraitFamilles));
     zone.removeFromTop (ecart);
     liste.clearQuick();
     for (auto* b : variantes)
         if (b->isVisible())
             liste.add (b);
-    placerBoutons (liste, zone.removeFromTop (hauteurLigne));
+    droz::ui::placerBoutons (liste, zone.removeFromTop (hauteurLigne));
+}
+
+//==============================================================================
+void Poignee::paint (juce::Graphics& g)
+{
+    const auto couleur = couleurDe (source);
+    auto zone = getLocalBounds().toFloat().reduced (1.0f);
+    g.setColour (couleur.withAlpha (isMouseOverOrDragging() ? 0.35f : 0.18f));
+    g.fillRoundedRectangle (zone, m::corner);
+    g.setColour (couleur);
+    g.drawRoundedRectangle (zone, m::corner, 1.0f);
+    zone = zone.reduced (8.0f, 6.0f);
+    const float valeur = processor.sources[(size_t) source].load (std::memory_order_relaxed);
+    if (source == humus::sPression)
+    {
+        // Une jauge : la pression du moment.
+        const auto barre = zone.withSizeKeepingCentre (m::stroke * 2.0f, zone.getHeight());
+        g.setColour (couleurs::line);
+        g.fillRect (barre);
+        g.setColour (couleur);
+        g.fillRect (barre.withTop (barre.getBottom() - barre.getHeight() * juce::jlimit (0.0f, 1.0f, valeur)));
+        return;
+    }
+    // La forme sur quelques tours, et le niveau du moment sur le bord droit.
+    const auto forme = processor.lireReglages().ondes[(size_t) (source - 1)].forme;
+    const auto trace = zone.withTrimmedRight (12.0f);
+    g.strokePath (traceDOnde (forme, trace, forme == humus::FormeOnde::hasard || forme == humus::FormeOnde::derive ? 6 : 2, source - 1), juce::PathStrokeType (m::stroke));
+    g.setColour (couleurs::text);
+    g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre ({ zone.getRight() - 3.0f, zone.getCentreY() - juce::jlimit (-1.0f, 1.0f, valeur) * zone.getHeight() * 0.5f }));
+}
+
+void Poignee::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.getDistanceFromDragStart() < 4)
+        return;
+    if (auto* conteneur = juce::DragAndDropContainer::findParentDragContainerFor (this))
+        if (! conteneur->isDragAndDropActive())
+        {
+            // Sous la souris : une pastille au nom de la source.
+            juce::Image image (juce::Image::ARGB, 88, 24, true);
+            juce::Graphics g (image);
+            g.setColour (couleurDe (source));
+            g.fillRoundedRectangle (0.0f, 0.0f, 88.0f, 24.0f, m::corner);
+            g.setColour (couleurs::surAccent);
+            g.setFont (droz::ui::caps (10.0f));
+            g.drawText (droz::ui::upper (nomDe (source)), 0, 0, 88, 24, juce::Justification::centred, false);
+            conteneur->startDragging (prefixeSource + juce::String (source), this, juce::ScaledImage (image));
+        }
+}
+
+//==============================================================================
+void PotardMobile::montrer (const juce::Array<Anneau>& nouveaux, float decalage)
+{
+    if (nouveaux == anneaux && std::abs (decalage - bouge) < 0.001f)
+        return;
+    anneaux = nouveaux;
+    bouge = decalage;
+    repaint();
+}
+
+void PotardMobile::attendre (bool enAttente)
+{
+    attend = enAttente && cible != humus::cAucune;
+    survole = false;
+    repaint();
+}
+
+bool PotardMobile::isInterestedInDragSource (const SourceDetails& d)
+{
+    return cible != humus::cAucune && sourceDe (d) != 0;
+}
+
+void PotardMobile::itemDropped (const SourceDetails& d)
+{
+    survole = false;
+    if (quandLache)
+        quandLache (sourceDe (d), cible);
+}
+
+void PotardMobile::paintOverChildren (juce::Graphics& g)
+{
+    if (survole || attend)
+    {
+        g.setColour (couleurs::text.withAlpha (survole ? 0.9f : 0.25f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), m::corner, survole ? 2.0f : 1.0f);
+    }
+    if (anneaux.isEmpty())
+        return;
+
+    // Meme geometrie que le potard de la charte (droz::ui::LookAndFeel::drawRotarySlider), l'anneau autour.
+    const auto zone = getLookAndFeel().getSliderLayout (slider).sliderBounds.translated (slider.getX(), slider.getY()).toFloat().reduced (8.0f);
+    const float rayon = juce::jmin (zone.getWidth(), zone.getHeight()) * 0.5f;
+    const auto centre = zone.getCentre();
+    const auto arcs = slider.getRotaryParameters();
+    const auto angleDe = [&arcs] (float position) {
+        position = std::isfinite (position) ? juce::jlimit (0.0f, 1.0f, position) : 0.0f;
+        return arcs.startAngleRadians + position * (arcs.endAngleRadians - arcs.startAngleRadians);
+    };
+    const float position = (float) slider.valueToProportionOfLength (slider.getValue());
+    for (int i = 0; i < anneaux.size(); ++i)
+    {
+        // Deux anneaux au plus se voient cote a cote ; les suivants se posent sur le second.
+        const auto& a = anneaux.getReference (i);
+        const float r = rayon + (i == 0 ? 4.0f : 7.0f);
+        juce::Path p;
+        p.addCentredArc (centre.x, centre.y, r, r, 0.0f, angleDe (position + a.bas), angleDe (position + a.haut), true);
+        g.setColour (couleurDe (a.source));
+        g.strokePath (p, juce::PathStrokeType (m::stroke));
+    }
+    const float angle = angleDe (position + bouge);
+    g.setColour (couleurs::text);
+    g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre ({ centre.x + rayon * std::sin (angle), centre.y - rayon * std::cos (angle) }));
+}
+
+//==============================================================================
+LigneLien::LigneLien (PluginProcessor& p, int rang)
+    : lien (p.apvts, "l" + juce::String (rang + 1) + "_dose", dose)
+{
+    dose.setTooltip (texte ("La dose : de combien le réglage bouge. À gauche du milieu, à l'envers. Double-clic : zéro."));
+    dose.setTextValueSuffix (" %");
+    dose.setPopupDisplayEnabled (true, true, nullptr);
+    croix.setTooltip (texte ("Retirer ce lien."));
+    croix.onClick = [this, rang] { if (quandRetire) quandRetire (rang); };
+    addAndMakeVisible (dose);
+    addAndMakeVisible (croix);
+}
+
+void LigneLien::montrer (int laSource, int laCible)
+{
+    if (laSource == source && laCible == cible)
+        return;
+    source = laSource;
+    cible = laCible;
+    repaint();
+}
+
+void LigneLien::paint (juce::Graphics& g)
+{
+    auto zone = getLocalBounds();
+    const auto pastille = zone.removeFromLeft (14).toFloat();
+    g.setColour (couleurDe (source));
+    g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (pastille.getCentre()));
+    g.setColour (couleurs::text);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawText (texte (infoCible (cible).nom), zone.withTrimmedLeft (4).withWidth (72), juce::Justification::centredLeft, true);
+}
+
+void LigneLien::resized()
+{
+    auto zone = getLocalBounds();
+    croix.setBounds (zone.removeFromRight (20).withSizeKeepingCentre (20, 20));
+    dose.setBounds (zone.withTrimmedLeft (78));
+}
+
+//==============================================================================
+ChoixForme::ChoixForme (juce::RangedAudioParameter& p)
+    : lien (p, [this] (float v) {
+          for (int i = 0; i < boutons.size(); ++i)
+              boutons[i]->setToggleState (i == rangDe (v, 5), juce::dontSendNotification);
+      })
+{
+    static const char* const bulles[5] = { "Sinus : un aller-retour doux.",
+                                           "Rampe : monte, puis retombe d'un coup. Avec une dose à l'envers : descend.",
+                                           "Carré : haut, bas, haut, bas.",
+                                           "Hasard : une valeur au hasard à chaque tour. Toujours les mêmes au même endroit du morceau.",
+                                           "Dérive : glisse d'une valeur au hasard à la suivante." };
+    for (int i = 0; i < 5; ++i)
+    {
+        auto* b = boutons.add (new Dessin (i));
+        b->setTooltip (texte (bulles[i]));
+        b->onClick = [this, i] { lien.setValueAsCompleteGesture ((float) i); };
+        addAndMakeVisible (b);
+    }
+    lien.sendInitialUpdate();
+}
+
+void ChoixForme::resized()
+{
+    constexpr int ecart = 4;
+    const int l = (getWidth() - 4 * ecart) / 5;
+    for (int i = 0; i < boutons.size(); ++i)
+        boutons[i]->setBounds (i * (l + ecart), 0, i == 4 ? getWidth() - 4 * (l + ecart) : l, getHeight());
+}
+
+void ChoixForme::Dessin::paintButton (juce::Graphics& g, bool survol, bool appui)
+{
+    getLookAndFeel().drawButtonBackground (g, *this, {}, survol, appui);
+    g.setColour (getToggleState() || appui ? couleurs::surAccent : couleurs::text);
+    const auto f = (humus::FormeOnde) forme;
+    const int tours = f == humus::FormeOnde::hasard || f == humus::FormeOnde::derive ? 4 : 1;
+    g.strokePath (traceDOnde (f, getLocalBounds().toFloat().reduced (7.0f, 7.0f), tours, 0), juce::PathStrokeType (1.5f));
 }
 
 //==============================================================================
@@ -274,6 +475,13 @@ void PluginEditor::Contenu::paint (juce::Graphics& g)
     droz::ui::drawFooter (g, area, aide);
     for (const auto& cadre : cadres)
         droz::ui::drawPanel (g, cadre.zone, cadre.titre);
+    if (! aucunLien.isEmpty())
+    {
+        g.setColour (couleurs::dim);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawFittedText (texte ("Rien ne bouge encore.\nAttrape la pastille d'une Onde ou de la Pression, à gauche,\net lâche-la sur un potard."),
+                          aucunLien.withTrimmedBottom (24), juce::Justification::centred, 3);
+    }
     g.setFont (droz::ui::caps (9.0f));
     for (const auto& l : libelles)
     {
@@ -284,7 +492,8 @@ void PluginEditor::Contenu::paint (juce::Graphics& g)
 
 PluginEditor::Potard* PluginEditor::potard (juce::Rectangle<int> zone, const char* id, const char* nom, const char* bulle, const char* suffixe)
 {
-    auto* p = potards.add (new Potard (texte (nom), texte (bulle), texte (suffixe)));
+    auto* p = potards.add (new Potard (texte (nom), texte (bulle), texte (suffixe), cibleDe (id)));
+    p->quandLache = [this] (int source, int cible) { lier (source, cible); };
     contenu.addAndMakeVisible (p);
     p->setBounds (zone);
     liensPotards.add (new LienPotard (processor.apvts, id, p->slider));
@@ -332,7 +541,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Un seul ecran, sans onglet ni liste : tout le son se voit d'un coup, dans le sens du signal. En haut ce qu'on
     // joue (l'ecran, les huit macros que Compost pilote), au milieu les sources, en bas les filtres et le jeu.
     // Chaque choix est une rangee de boutons. Les mots restent sobres jusqu'au theme (palier 5).
-    contenu.aide = texte ("Tout le son sur un écran : les macros en haut (Compost les pilote), les sources au milieu, les filtres et le jeu en bas. Double-clic sur un potard : valeur par défaut.");
+    aideDeBase = texte ("Pour faire bouger un réglage : attrape la pastille d'une Onde ou de la Pression et lâche-la sur un potard. Double-clic sur un potard : valeur par défaut.");
+    contenu.aide = aideDeBase;
 
     constexpr int titre = 18;          // titre d'un cadre et son espace
     constexpr int ligne = m::row;      // une rangee de boutons
@@ -342,21 +552,19 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         return zone.reduced (m::gap).withTrimmedTop (titre);
     };
 
-    // --- En haut : l'ecran et les macros.
+    // --- En haut : les macros, quatre de chaque cote de l'ecran.
     int y = m::header + m::gap;
-    ecran.setBounds (m::margin, y, 388, 150);
-    {
-        auto zone = cadre ({ 416, y, 768, 150 }, "Macros");
-        rangee (zone, {
-            { "m_energie", "Énergie", "De joué doucement à joué fort : plus fort, plus saturé, le filtre s'ouvre plus à chaque note. Suit CC 1.", " %" },
-            { "m_souffle", "Souffle", "Comme le souffle dans un instrument à vent : à zéro, silence ; en montant, le son arrive et s'éclaircit. Suit CC 11.", " %" },
-            { "m_eclat", "Éclat", "Du sourd au brillant : les filtres se ferment à gauche, s'ouvrent à droite. Au milieu, le son tel qu'il est réglé. Suit CC 74.", " %" },
-            { "m_timbre", "Timbre", "Déplace la Forme des deux couches : autre onde, autre couleur. Au milieu, le son tel qu'il est réglé. Suit CC 71.", " %" },
-            { "m_epaisseur", "Épaisseur", "Ajoute de l'épaisseur aux deux couches : le son s'élargit et bat.", " %" },
-            { "m_mouvement", "Mouvement", "À zéro, le son est immobile. En montant, le timbre et le filtre ondulent lentement, la hauteur vibre un peu.", " %" },
-            { "m_espace", "Espace", "La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents.", " %" },
-            { "volume", "Volume", "Niveau de sortie. Suit CC 7.", " dB" } });
-    }
+    ecran.setBounds (368, y, 464, 150);
+    rangee (cadre ({ m::margin, y, 340, 150 }, "Macros : le geste"), {
+        { "m_energie", "Énergie", "De joué doucement à joué fort : plus fort, plus saturé, le filtre s'ouvre plus à chaque note. Suit CC 1.", " %" },
+        { "m_souffle", "Souffle", "Comme le souffle dans un instrument à vent : à zéro, silence ; en montant, le son arrive et s'éclaircit. Suit CC 11.", " %" },
+        { "m_eclat", "Éclat", "Du sourd au brillant : les filtres se ferment à gauche, s'ouvrent à droite. Au milieu, le son tel qu'il est réglé. Suit CC 74.", " %" },
+        { "m_timbre", "Timbre", "Déplace la Forme des deux couches : autre onde, autre couleur. Au milieu, le son tel qu'il est réglé. Suit CC 71.", " %" } });
+    rangee (cadre ({ 844, y, 340, 150 }, "Macros : l'ampleur"), {
+        { "m_epaisseur", "Épaisseur", "Ajoute de l'épaisseur aux deux couches : le son s'élargit et bat.", " %" },
+        { "m_mouvement", "Mouvement", "La dose générale du mouvement : à zéro le son est immobile, à 100 % chaque lien bouge de toute sa dose. Sans lien, rien ne change.", " %" },
+        { "m_espace", "Espace", "La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents.", " %" },
+        { "volume", "Volume", "Niveau de sortie. Suit CC 7.", " dB" } });
     y += 150 + m::gap;
 
     // --- Au milieu : les sources. Deux couches identiques, puis le grave et le bruit.
@@ -390,7 +598,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                  { texte ("La couche jouée une ou deux octaves plus bas ou plus haut.") });
     }
     {
-        auto zone = cadre ({ 848, y, 336, 230 }, "Grave et bruit");
+        auto zone = cadre ({ 848, y, 336, 230 }, "Grave, bruit, hauteur");
         auto colonneGrave = zone.removeFromLeft (132);
         zone.removeFromLeft (24);
         rangee (colonneGrave.removeFromTop (hautPotard).withSizeKeepingCentre (72, hautPotard), {
@@ -404,6 +612,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         rangee (zone.removeFromTop (hautPotard).withWidth (156), {
             { "bruit", "Bruit", "Le niveau du souffle ajouté au son.", " %" },
             { "bruit_couleur", "Couleur", "La couleur du bruit : sombre à gauche (un grondement), clair à droite (un chuintement).", " %" } });
+        rangee (zone.removeFromBottom (88).withWidth (156).withSizeKeepingCentre (72, 88), {
+            { "hauteur", "Hauteur", "Décale tout le son. Glisse une Onde dessus : rapide et à petite dose, c'est un vibrato ; une Rampe, une chute ou une montée.", " dt" } });
     }
     y += 230 + m::gap;
 
@@ -478,6 +688,63 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                    texte ("Libre : chaque note part ailleurs dans l'onde.") });
     }
 
+    y += 204 + m::gap;
+
+    // --- Tout en bas : le mouvement. Trois Ondes, la Pression, et la liste des liens.
+    constexpr int hautMouvement = 168, largeurOnde = 222;
+    const auto poignee = [this] (juce::Rectangle<int> zone, int source, const char* bulle) {
+        auto* pastille = poignees.add (new Poignee (processor, source));
+        pastille->setTooltip (texte (bulle));
+        contenu.addAndMakeVisible (pastille);
+        pastille->setBounds (zone);
+    };
+    for (int onde = 0; onde < humus::nombreDOndes; ++onde)
+    {
+        const auto numero = juce::String (onde + 1);
+        const auto id = [&numero] (const char* suffixe) { return "o" + numero + "_" + suffixe; };
+        auto zone = cadre ({ m::margin + onde * (largeurOnde + m::gap), y, largeurOnde, hautMouvement }, ("Onde " + numero).toRawUTF8());
+        auto* forme = formes.add (new ChoixForme (*processor.apvts.getParameter (id ("forme"))));
+        contenu.addAndMakeVisible (forme);
+        forme->setBounds (zone.removeFromTop (ligne));
+        zone.removeFromTop (6);
+        const auto zoneVitesse = zone.removeFromLeft (68);
+        zone.removeFromLeft (2);
+        const auto pas = id ("pas"), hertz = id ("hz");
+        auto* auTempo = potard (zoneVitesse, pas.toRawUTF8(), "Vitesse", "La durée d'un tour, calée sur le tempo du morceau.", "");
+        auto* libre = potard (zoneVitesse, hertz.toRawUTF8(), "Vitesse", "Le nombre de tours par seconde, sans lien avec le tempo.", " Hz");
+        auto* calage = boutons (zone.removeFromTop (ligne), id ("calage").toRawUTF8(), { "Tempo", "Libre" }, { 0, 1 },
+                                { texte ("Tempo : un tour dure une valeur de note, et suit la position du morceau."), texte ("Libre : une vitesse en tours par seconde.") });
+        const auto montrerVitesse = [auTempo, libre] (int rang) {
+            auTempo->setVisible (rang == 0);
+            libre->setVisible (rang != 0);
+        };
+        calage->quandChange = montrerVitesse;
+        montrerVitesse (calage->valeur());
+        zone.removeFromTop (4);
+        boutons (zone.removeFromTop (ligne), id ("depart").toRawUTF8(), { "Continu", "Note" }, { 0, 1 },
+                 { texte ("Continu : l'Onde tourne sans s'occuper des notes."), texte ("À la note : l'Onde repart de zéro à chaque note.") });
+        zone.removeFromTop (6);
+        poignee (zone, onde + 1, "Attrape cette Onde et lâche-la sur un potard : il se met à bouger.");
+    }
+    {
+        const int x = m::margin + humus::nombreDOndes * (largeurOnde + m::gap);
+        poignee (cadre ({ x, y, 84, hautMouvement }, "Pression"), humus::sPression,
+                 "La pression du clavier après l'attaque (aftertouch). Attrape-la et lâche-la sur un potard : appuyer le fait bouger.");
+        zoneLiens = cadre ({ x + 84 + m::gap, y, largeurBase - m::margin - (x + 84 + m::gap), hautMouvement }, "Liens");
+        for (int i = 0; i < humus::nombreDeLiens; ++i)
+        {
+            auto* l = lignes.add (new LigneLien (processor, i));
+            l->quandRetire = [this] (int rang) {
+                const auto id = "l" + juce::String (rang + 1) + "_";
+                poser (id + "source", 0.0f);
+                poser (id + "cible", 0.0f);
+                poser (id + "dose", 0.0f);
+                rafraichir();
+            };
+            contenu.addChildComponent (l);
+        }
+    }
+
     // Le filtre 2 ne sert a rien tant que le routage est « Filtre 1 seul » : ses controles s'estompent (ils restent
     // reglables, pour le preparer avant de l'allumer).
     const auto estomper = [this] (int rang) {
@@ -514,10 +781,123 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // n'aurait pas de taille, et un autre ecran en choisirait une autre.
     processor.editorWidth = getWidth();
     processor.editorHeight = getHeight();
+    rafraichir();
+    startTimerHz (30);
+}
+
+void PluginEditor::poser (const juce::String& id, float valeur)
+{
+    if (auto* parametre = processor.apvts.getParameter (id))
+    {
+        parametre->beginChangeGesture();
+        parametre->setValueNotifyingHost (parametre->convertTo0to1 (valeur));
+        parametre->endChangeGesture();
+    }
+}
+
+void PluginEditor::dire (const juce::String& message)
+{
+    contenu.aide = message;
+    resteMessage = 180; // six secondes
+    contenu.repaint (contenu.getLocalBounds().removeFromBottom (m::footer));
+}
+
+/** Une source lachee sur un potard : un lien nait dans la premiere place libre, a 25 %. */
+void PluginEditor::lier (int source, int cible)
+{
+    const auto r = processor.lireReglages();
+    int libre = -1;
+    for (int i = 0; i < humus::nombreDeLiens; ++i)
+    {
+        const auto& l = r.liens[(size_t) i];
+        if (l.source == source && l.cible == cible)
+        {
+            dire (nomDe (source) + texte (" fait déjà bouger ") + texte (infoCible (cible).nom) + texte (" : sa dose se règle dans Liens."));
+            return;
+        }
+        if (l.source == humus::sAucune && libre < 0)
+            libre = i;
+    }
+    if (libre < 0)
+    {
+        dire (texte ("Huit liens au plus : retires-en un avec sa croix, dans Liens."));
+        return;
+    }
+    const auto id = "l" + juce::String (libre + 1) + "_";
+    poser (id + "cible", (float) cible);
+    poser (id + "dose", 25.0f);
+    poser (id + "source", (float) source);
+    dire (r.mouvement <= 0.0f ? texte ("Lien créé, mais la macro Mouvement est à zéro : monte-la pour l'entendre.")
+                              : nomDe (source) + " fait bouger " + texte (infoCible (cible).nom) + texte (" : règle sa dose dans Liens."));
+    rafraichir();
+}
+
+void PluginEditor::rafraichir()
+{
+    if (resteMessage > 0 && --resteMessage == 0)
+    {
+        contenu.aide = aideDeBase;
+        contenu.repaint (contenu.getLocalBounds().removeFromBottom (m::footer));
+    }
+
+    const auto r = processor.lireReglages();
+    const float mouvement = juce::jlimit (0.0f, 1.0f, r.mouvement);
+    for (auto* p : potards)
+    {
+        if (p->cible == humus::cAucune)
+            continue;
+        juce::Array<PotardMobile::Anneau> anneaux;
+        for (const auto& l : r.liens)
+            if (l.cible == p->cible && l.source > humus::sAucune && l.source < humus::nombreDeSources)
+            {
+                const float d = l.dose * mouvement;
+                // Une Onde va des deux cotes, la Pression d'un seul.
+                anneaux.add (l.source == humus::sPression ? PotardMobile::Anneau { l.source, juce::jmin (0.0f, d), juce::jmax (0.0f, d) }
+                                                          : PotardMobile::Anneau { l.source, -std::abs (d), std::abs (d) });
+            }
+        p->montrer (anneaux, processor.mouvements[(size_t) p->cible].load (std::memory_order_relaxed));
+    }
+
+    // Les liens, serres dans l'ordre : quatre par colonne.
+    int montres = 0;
+    for (int i = 0; i < humus::nombreDeLiens; ++i)
+    {
+        const auto& l = r.liens[(size_t) i];
+        const bool valable = l.source > humus::sAucune && l.source < humus::nombreDeSources && l.cible > humus::cAucune && l.cible < humus::nombreDeCibles;
+        lignes[i]->setVisible (valable);
+        if (! valable)
+            continue;
+        const int colonne = (zoneLiens.getWidth() - m::gap) / 2;
+        lignes[i]->montrer (l.source, l.cible);
+        lignes[i]->setBounds (zoneLiens.getX() + (montres / 4) * (colonne + m::gap), zoneLiens.getY() + (montres % 4) * 30, colonne, 28);
+        ++montres;
+    }
+    if (montres != liensMontres)
+    {
+        liensMontres = montres;
+        contenu.aucunLien = montres == 0 ? zoneLiens : juce::Rectangle<int>();
+        contenu.repaint (zoneLiens);
+    }
+    for (auto* p : poignees)
+        p->repaint();
+}
+
+void PluginEditor::dragOperationStarted (const juce::DragAndDropTarget::SourceDetails& d)
+{
+    if (sourceDe (d) != 0)
+        for (auto* p : potards)
+            p->attendre (true);
+}
+
+void PluginEditor::dragOperationEnded (const juce::DragAndDropTarget::SourceDetails&)
+{
+    for (auto* p : potards)
+        p->attendre (false);
 }
 
 PluginEditor::~PluginEditor()
 {
+    stopTimer();
     setLookAndFeel (nullptr);
 }
 

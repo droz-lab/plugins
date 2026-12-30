@@ -104,7 +104,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
 Un seul écran, sans onglet ni liste déroulante (demande de Fx, 30/12/2026) : tout le son se voit d'un coup, dans le
 sens du signal. En haut les huit macros, quatre de chaque côté de l'écran ; puis les sources (Couche A, Couche B,
-Grave et bruit) ; puis le routage, les deux filtres et le jeu ; en bas le mouvement (trois Ondes, la Pression, les
+Grave, bruit et hauteur) ; puis le routage, les deux filtres et le jeu ; en bas le mouvement (trois Ondes, la Pression, les
 liens). Chaque choix est une rangée de boutons, celui qui est allumé en orange.
 
 Faire bouger un réglage : on attrape la pastille d'une source (Onde 1, 2, 3 ou Pression) et on la lâche sur un
@@ -146,13 +146,15 @@ Cadre « Couche A » et cadre « Couche B », les mêmes réglages avec le préf
 - `a_accord`, `b_accord`, Accord : -12 à +12 demi-tons (0). Une quinte au-dessus, une tierce...
 - `a_fin`, `b_fin`, Fin : -50 à +50 centièmes (0). Un léger décalage entre les deux couches les fait battre.
 
-Cadre « Grave et bruit » :
+Cadre « Grave, bruit, hauteur » :
 
 - `grave`, Grave : 0 à 100 % (0). Le niveau du son grave ajouté sous la note.
 - `grave_octave`, Octave du grave : Une octave dessous, Deux octaves dessous.
 - `grave_forme`, Forme du grave : Son pur, Carré.
 - `bruit`, Bruit : 0 à 100 % (0). Le niveau du souffle.
 - `bruit_couleur`, Couleur du bruit : 0 à 100 % (50). Sombre à gauche (un grondement), clair à droite (un chuintement).
+- `hauteur`, Hauteur : -12 à +12 demi-tons (0), en continu. Décale tout le son. Sert surtout de cible au mouvement :
+  un vibrato (une Onde rapide, une petite Dose), une chute ou une montée (une Rampe, une grande Dose).
 
 Cadre « Filtre 1 » et cadre « Filtre 2 », préfixe `f1_` ou `f2_` :
 
@@ -176,8 +178,6 @@ Cadre « Jeu » :
 - `glisse_mode`, Quand glisser : Notes liées, Toujours. Voir Signal.
 - `accent`, Accent : 0 à 100 % (50). La force des notes accentuées (vélocité 100 et plus).
 - `a_phase`, Départ d'onde : Remis à zéro, Libre. Voir Signal.
-- `hauteur`, Hauteur : -12 à +12 demi-tons (0), en continu. Décale tout le son. Sert surtout de cible au mouvement :
-  un vibrato (une Onde rapide, une petite Dose), une chute ou une montée (une Rampe, une grande Dose).
 
 Cadres « Onde 1 », « Onde 2 » et « Onde 3 », les mêmes réglages avec le préfixe `o1_`, `o2_` ou `o3_` :
 
@@ -339,7 +339,7 @@ palier 5, après une maquette. Pas encore de presets : la piste de travail, lié
   Dose négative.
 - SUPPOSE : la Dose se règle dans le cadre « Liens », par un curseur, plutôt que sur le potard lui-même. On glisse
   pour créer le lien, on dose dans la liste, on retire par la croix.
-- SUPPOSE : un réglage Hauteur (±12 demi-tons) est ajouté au cadre Jeu, surtout pour servir de cible (vibrato,
+- SUPPOSE : un réglage Hauteur (±12 demi-tons) est ajouté à côté du grave et du bruit, surtout pour servir de cible (vibrato,
   chutes).
 - SUPPOSE : une mesure vaut quatre noires pour les Ondes, quelle que soit la signature du morceau.
 - SUPPOSE : l'écran « central » est au milieu des macros et bouge avec le mouvement. Il ne montre pas encore le
