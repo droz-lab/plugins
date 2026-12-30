@@ -476,7 +476,7 @@ std::vector<compost::NoteRythmee> notesDuRole (const Table& table, std::uint32_t
             for (auto& n : notes)
                 if (n.debut < d - 1.0e-9 && n.fin > d)
                     n.fin = d;
-            notes.erase (std::remove_if (notes.begin(), notes.end(), [d, f] (const compost::NoteRythmee& n) { return n.debut >= d - 1.0e-9 && n.debut < f - 1.0e-9; }),
+            notes.erase (std::remove_if (notes.begin(), notes.end(), [d, f] (const compost::NoteRythmee& n) { return n.debut >= d - compost::margeCoupureFx && n.debut < f - 1.0e-9; }),
                          notes.end());
         }
     }
@@ -2173,6 +2173,9 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         std::memcpy (t.alerte, refus.data(), refus.size());
         t.alerte[refus.size()] = 0;
     }
+    // Etape DB (regle fx-coupure) : la ligne des ornements s'ecrit apres la coupe des autres lignes, on la coupe ici.
+    if (aCoupure (t))
+        couperTable (t, t.coupureDebut, t.coupureFin);
     // Etape Y : une basse tenue sur un accord de plusieurs cases tient tout l'accord (pas une note par case).
     if (d.decoupee && r.basseJeu == 1 && t.nbBasse > 1)
     {

@@ -96,6 +96,10 @@ std::vector<MessageCC> messagesFx (const std::vector<RampeFx>&, double duree, do
 // attaquee dans une coupure tombe (sa raison avec elle) ; une note qui sonne encore quand une coupure commence s'y
 // arrete (elle ne reprend pas apres). Sans coupure : rien ne change.
 void couperLigne (LigneRole&, const std::vector<CoupureFx>&);
+
+/** Un accord avance par le groove juste avant une coupure n'attaque pas : il ne durerait qu'un clic (en noires). */
+inline constexpr double margeCoupureFx = 0.05;
+
 // Le temps de l'echo dans une mesure de "mesure" noires, depuis son debut, en noires (regle fx-echo) : le dernier temps
 // fort. Une mesure de 4 noires ou plus : sa moitie, arrondie a la noire du dessous (4/4 : le 3e temps ; 12/8, 6 noires :
 // le 3e temps pointe ; 5/4 : le 3e temps). Plus courte (3/4, 6/8, 2/4) : pas de second temps fort, le 1er temps.

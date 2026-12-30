@@ -31,16 +31,21 @@ Responsable : fx
 > pupitre FX ; 75, 100, 150 %).
 > Verifie le 30/12 sous Linux : tests du moteur et du plugin (29 sur 29), pluginval niveau 5, fiche et plugin d'accord,
 > repertoire 0 erreur ; a reglages par defaut, 0.1.50 et 0.1.51 sortent les memes notes aux memes echantillons (six cas
-> de 20 s compares, hors depot). Vu une fois sur neuf passes completes de `compost_routage` : "etape CF : memes FX aux
-> memes echantillons, blocs de 512 et de 97" en echec, pas revu ni seul (6 passes) ni sur la 0.1.50 (4 passes) ; cause
-> non trouvee (supposee : une table du chef qui arrive pendant la lecture du test). A surveiller dans Actions.
+> de 20 s compares, hors depot).
+> Relecture par un second agent (30/12), corrige avant la PR : les ornements d'accords jouaient pendant la coupure (leur
+> ligne s'ecrit apres les autres : recoupee) ; une coupure allumee en pleine lecture laissait sonner l'accord deja tenu
+> (`memeJeu` compare la coupure) ; un groove "En avant" donnait un accord de quelques milliemes juste avant la coupure
+> (`compost::margeCoupureFx`, 0,05 noire) ; un Set de la 0.1.50 perdait le nom de son sous-preset FX (trois valeurs
+> lues, sept attendues : completees). Echec rare de "etape CF : memes FX [...] blocs de 512 et de 97" : cause trouvee,
+> une vraie course d'avant DB (premier bloc pendant que le chef pose la table : verrou refuse, depart avec une table vide,
+> premiere note perdue en redemarrage Mesure ou Cycle). L'instance prend maintenant la premiere table des qu'elle arrive,
+> et les tests partent une fois la table recue (`Banc::departAvecTable`).
 > Laisse : seuil du balayage a 16 mesures (dans le plugin une partie est un cycle : il ne joue que pour un cycle de 16
 > mesures, soit ambient et techno roulante dans la banque ; `mesuresMinBalayageFx` a 8 si Fx le veut) ; la coupure vaut
 > meme FX muets ; pas de coupure dans la partition MusicXML ; swing et groove passent apres la coupure dans le plugin
-> (verifie a rythme droit seulement) ; une ligne retouchee (clip glisse) est coupee comme les autres ; forces des
-> frappes (100, 100, 110, 90) a regler a l'oreille ; pas de relecture par un second agent (aucun disponible dans cette
-> session : a faire avant la PR). Pas teste : Windows, Mac, Live.
-> Suite : DD (PR `commun:`, droz::ui).
+> (accords verifies avec chaque groove et chaque motif ; pas de test hors 4/4 ni en swing) ; une ligne retouchee (clip glisse) est coupee comme les autres ; forces des
+> frappes (100, 100, 110, 90) a regler a l'oreille. Pas teste : Windows, Mac, Live.
+> Suite : DD (PR `commun:`, droz::ui) ; puis CC 119 vers Humus (numero du jeu de sons de l'esthetique, PR a part).
 > Set de test (30/12, pas de code) : `Compost test 0.1.50.als` sur M2 joue Humus 0.3.0 sur les pistes Basse, Melodie et
 > Nappe, a la place des sons de Live (huit pistes) ; voir `ESSAI-LIVE.md`, "Sur M2 depuis la 0.1.50".
 > Etape DT faite (30/12, chaine 9, tranche 1, version inchangee 0.1.50, moteur inchange) : temoins musicaux du moteur

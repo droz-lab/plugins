@@ -2312,7 +2312,7 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
     // pas ; une note attaquee avant s'arrete a son debut. Les lignes des roles sont deja coupees dans la table.
     double debutCoupure = 0.0, finCoupure = 0.0;
     const bool aCoupure = coupureDuTour (date, debutCoupure, finCoupure);
-    if (aCoupure && date >= debutCoupure - epsilonNoires && date < finCoupure - epsilonNoires)
+    if (aCoupure && date >= debutCoupure - compost::margeCoupureFx && date < finCoupure - epsilonNoires)
         n = 0;
     if (caseCourante >= 0 && cases > 0 && cases <= compost_plugin::casesMax)
     {
@@ -3177,6 +3177,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             else
                 instantane = true;
         }
+        // Etape DB : partie avec une table vide (verrou pris au premier bloc), l'instance prend la premiere table des
+        // qu'elle arrive, sans attendre la mesure ou le cycle.
+        if (enLecture && tableJouee.cases <= 0 && tableRecue.cases > 0)
+            instantane = true;
         if (! enLecture || reprise || instantane || std::abs (ppq - ppqAttendu) > tolerancePpq)
         {
             // Depart ou saut : la grille repart du debut du morceau (etape X : l'origine d'une partie enchainee est
@@ -3472,15 +3476,17 @@ bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plu
                     return false;
         return true;
     };
+    // Etape DB : la lecture fait taire les voix du motif pendant la mesure coupee ; les lignes sont coupees dans la table.
+    const bool memeCoupure = a.coupureDebut == b.coupureDebut && a.coupureFin == b.coupureFin;
     const auto memeBasse = [&]
     {
         if ((a.nbBasse > 0) != (b.nbBasse > 0))
             return false;
-        return a.nbBasse > 0 ? memeLigne (compost_plugin::partieBasse) : (memeMotif() && memesVoix (0, 0));
+        return a.nbBasse > 0 ? memeLigne (compost_plugin::partieBasse) : (memeCoupure && memeMotif() && memesVoix (0, 0));
     };
     // Etape AF : les ornements (voix laissees a la ligne, et la ligne) font partie du jeu des accords.
     const auto memesAccords = [&] {
-        return memeMotif() && memesVoix (1, compost_plugin::voixTable - 1) && std::memcmp (a.sansVoix, b.sansVoix, sizeof a.sansVoix) == 0
+        return memeCoupure && memeMotif() && memesVoix (1, compost_plugin::voixTable - 1) && std::memcmp (a.sansVoix, b.sansVoix, sizeof a.sansVoix) == 0
                && memeLigne (compost_plugin::partieOrnements);
     };
     if (joueTout)

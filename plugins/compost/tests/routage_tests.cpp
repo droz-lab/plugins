@@ -212,6 +212,24 @@ struct Banc
         total += tailleBloc;
     }
 
+    /** Etape DB : attend la table du chef a l'arret, puis repart de zero, lecture lancee. Le fil audio lit la table avec un
+        essai de verrou : partir pendant que le chef la pose donnait parfois un premier bloc sans table. */
+    void departAvecTable()
+    {
+        plugin->chef().attendre (20000);
+        tete.lecture = false;
+        for (int i = 0; i < 8; ++i)
+        {
+            bloc();
+            juce::Thread::sleep (2);
+        }
+        tete.lecture = true;
+        position = total = 0;
+        evenements.clear();
+        controles.clear();
+        molettes.clear();
+    }
+
     void secondes (double s)
     {
         const auto fin = total + static_cast<juce::int64> (s * frequence);
@@ -13916,6 +13934,28 @@ void etapeCD()
             indices = indices && x >= 0 && x < static_cast<int> (plan.emplacements.size());
         ok = ok && masque (s2) == 0 && indices && ! s2.voixModifiee (partieAccords);
         verifier (ok, "etape CD : etat d'avant CD et etat abime (lecture tolerante)");
+        // Etape DB : une reference FX a trois valeurs (0.1.50) garde son nom, les quatre options neuves lues coupees.
+        {
+            PluginProcessor source, relu;
+            source.prendreReference (partieFx, "Mes FX");
+            juce::MemoryBlock etat;
+            source.getStateInformation (etat);
+            auto vieux = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize())));
+            bool raccourci = false;
+            for (auto voix : vieux.getChildWithName ("REFERENCES"))
+                if (voix.getProperty ("role").toString() == "fx")
+                {
+                    auto v = juce::StringArray::fromTokens (voix.getProperty ("valeurs").toString(), ",", {});
+                    raccourci = v.size() == 7;
+                    v.removeRange (3, v.size() - 3);
+                    voix.setProperty ("valeurs", v.joinIntoString (","), nullptr);
+                }
+            juce::MemoryBlock ancien;
+            juce::AudioProcessor::copyXmlToBinary (*vieux.createXml(), ancien);
+            relu.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+            verifier (raccourci && relu.nomSousPreset (partieFx) == "Mes FX" && ! relu.voixModifiee (partieFx),
+                      "etape DB : un Set de la 0.1.50 garde le nom de son sous-preset FX", relu.nomSousPreset (partieFx));
+        }
     }
 
     // 6. Page Motifs des macros (R3) : sept macros, une par voix, dans l'ordre de leur curseur (du plus simple au plus dense).
@@ -14279,7 +14319,7 @@ void etapeCF()
             b->plugin->synchroniserPartie();
             if (muet)
                 b->regler ("muet_fx", 1.0f);
-            b->plugin->chef().attendre (20000);
+            b->departAvecTable();
             b->secondes (8.0);
             return b;
         };
@@ -14581,6 +14621,40 @@ void etapeDB()
                   juce::String ((int) aucune) + juce::String ((int) frappes) + juce::String ((int) fenetre) + " " + juce::String (tonsSans) + " -> "
                       + juce::String (tonsAvec) + ", accords " + juce::String (accordsSans) + " -> " + juce::String (accordsAvec) + " "
                       + juce::String ((int) batterie) + juce::String ((int) debutPareil) + " " + juce::String (e));
+        // Avec des ornements d'accords (ecrits apres les autres lignes) : la ligne et le clip se taisent aussi.
+        auto ro = r;
+        ro.ornements = 100;
+        auto orneSans = std::make_unique<Table>(), orneAvec = std::make_unique<Table>();
+        composerTable (base, ro, *orneSans, e);
+        ro.fxCoupure = 1;
+        composerTable (base, ro, *orneAvec, e);
+        const auto clipDans = [&] (const Table& x)
+        {
+            int n = 0;
+            for (const auto& y : notesDuRole (x, 0b1110u, false, 4.0, 1))
+                n += y.fin > d * l + 1.0e-6 && y.debut < c * l - 1.0e-6 ? 1 : 0;
+            return n;
+        };
+        const int ornSans = dans (orneSans->ornements, orneSans->nbOrnements, d, c), ornAvec = dans (orneAvec->ornements, orneAvec->nbOrnements, d, c);
+        verifier (ornSans > 0 && ornAvec == 0 && orneAvec->nbOrnements > 0 && clipDans (*orneSans) > 0 && clipDans (*orneAvec) == 0,
+                  "etape DB : les ornements d'accords se taisent aussi pendant la coupure (table et clip)",
+                  juce::String (ornSans) + " -> " + juce::String (ornAvec) + ", clip " + juce::String (clipDans (*orneSans)) + " -> "
+                      + juce::String (clipDans (*orneAvec)));
+        // Avec un groove, aucune note d'accord de quelques milliemes juste avant la coupure.
+        int miettes = 0;
+        for (int g = 1; g < nbGrooves; ++g)
+            for (int m = 0; m < nbMotifs; ++m) // le motif decide de ce que le groove avance
+            {
+                auto rg = r;
+                rg.groove = g;
+                rg.motif = m;
+                rg.fxCoupure = 1;
+                auto t = std::make_unique<Table>();
+                composerTable (base, rg, *t, e);
+                for (const auto& y : notesDuRole (*t, 0b1110u, false, 4.0, 1))
+                    miettes += y.debut >= d * l - 0.05 && y.debut < d * l - 1.0e-6 ? 1 : 0;
+            }
+        verifier (miettes == 0, "etape DB : avec un groove, pas de note d'accord ecourtee juste avant la coupure", juce::String (miettes));
         // Pas de coupure dans une boucle (pas de partie plus forte apres) ; l'echo y joue.
         auto rb = r2;
         rb.partie = rb.partiePrecedente = rb.partieSuivante = rangPartie ("boucle");
@@ -14658,7 +14732,7 @@ void etapeDB()
                 for (const char* id : { "fx_echo", "fx_descente", "fx_balayage" })
                     b->regler (id, 1.0f);
             b->plugin->synchroniserPartie();
-            b->plugin->chef().attendre (20000);
+            b->departAvecTable();
             b->secondes (16.0);
             return b;
         };
@@ -14754,6 +14828,30 @@ void etapeDB()
         }
         verifier (ailleurs == 0 && echos == 2, "etape DB : pupitre FX, canal 8 seul, echo sur le 3e temps de la derniere mesure",
                   juce::String (ailleurs) + " " + juce::String (echos));
+        // Coupure allumee au milieu de la mesure concernee (redemarrage Instantane) : l'accord deja tenu s'arrete.
+        for (const bool allumer : { false, true })
+        {
+            Banc direct;
+            direct.tete.bpm = 120.0;
+            direct.regler ("redemarrage", static_cast<float> (PluginProcessor::redemarrageInstantane));
+            direct.regler ("accords", 4.0f);
+            direct.plugin->choisirForme (formeElectro);
+            direct.plugin->choisirPartie (0);
+            direct.plugin->synchroniserForme();
+            direct.plugin->choisirRole (partieAccords);
+            direct.plugin->synchroniserPartie();
+            direct.departAvecTable();
+            direct.secondes (6.5);
+            const int avant = direct.tenues();
+            if (allumer)
+                direct.regler ("fx_coupure", 1.0f);
+            direct.plugin->chef().attendre (20000);
+            direct.secondes (0.5);
+            const int apres = direct.tenues();
+            verifier (avant > 0 && (allumer ? apres == 0 : apres > 0),
+                      allumer ? "etape DB : coupure allumee pendant la mesure concernee, l'accord tenu s'arrete" : "etape DB : sans elle, l'accord tient",
+                      juce::String (avant) + " -> " + juce::String (apres));
+        }
         // Un pupitre Accords relie a ce chef respecte la coupure (elle est dans la table qu'il recoit).
         auto chef = jouer (512, true, -1, false);
         Banc pupitre;

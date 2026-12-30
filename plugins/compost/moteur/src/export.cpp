@@ -462,12 +462,13 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
         const auto d = static_cast<std::uint32_t> (std::llround (cp.debut * tpn)), f = static_cast<std::uint32_t> (std::llround (cp.fin * tpn));
         if (f <= d)
             continue;
+        const auto marge = std::min (d, static_cast<std::uint32_t> (std::llround (margeCoupureFx * tpn)));
         for (auto& liste : notes)
         {
             for (auto& note : liste)
                 if (note.debut < d && note.fin > d)
                     note.fin = d;
-            liste.erase (std::remove_if (liste.begin(), liste.end(), [d, f] (const Note& x) { return x.debut >= d && x.debut < f; }), liste.end());
+            liste.erase (std::remove_if (liste.begin(), liste.end(), [d, f, marge] (const Note& x) { return x.debut >= d - marge && x.debut < f; }), liste.end());
         }
     }
 
