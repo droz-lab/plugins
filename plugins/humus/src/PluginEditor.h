@@ -62,6 +62,7 @@ public:
     Poignee (PluginProcessor& p, int laSource) : processor (p), source (laSource) { setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
 
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override { partie = false; }
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
@@ -69,6 +70,7 @@ public:
 private:
     PluginProcessor& processor;
     int source;
+    bool partie = false; // un glissement par appui : Echap l'annule pour de bon
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Poignee)
 };
 

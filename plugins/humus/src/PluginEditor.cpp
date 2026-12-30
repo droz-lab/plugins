@@ -83,10 +83,10 @@ void bouger (humus::Reglages& r, const PluginProcessor& processor)
     ajouter (r.f2.resonance, humus::cResonance2);
     ajouter (r.f1.balayage, humus::cBalayage1);
     ajouter (r.energie, humus::cEnergie);
-    r.timbre += m (humus::cTimbre); // decale les deux Formes, bornees au dessin
-    r.eclat += m (humus::cEclat);
-    r.f1.coupure *= std::exp2 (9.9658f * m (humus::cCoupure1));
-    r.f2.coupure *= std::exp2 (9.9658f * m (humus::cCoupure2));
+    ajouter (r.timbre, humus::cTimbre);
+    ajouter (r.eclat, humus::cEclat);
+    r.f1.coupure = juce::jlimit (20.0f, 20000.0f, r.f1.coupure * std::exp2 (9.9658f * m (humus::cCoupure1)));
+    r.f2.coupure = juce::jlimit (20.0f, 20000.0f, r.f2.coupure * std::exp2 (9.9658f * m (humus::cCoupure2)));
 }
 }
 
@@ -307,7 +307,7 @@ void Poignee::paint (juce::Graphics& g)
 
 void Poignee::mouseDrag (const juce::MouseEvent& e)
 {
-    if (e.getDistanceFromDragStart() < 4)
+    if (partie || e.getDistanceFromDragStart() < 4)
         return;
     if (auto* conteneur = juce::DragAndDropContainer::findParentDragContainerFor (this))
         if (! conteneur->isDragAndDropActive())
@@ -320,6 +320,7 @@ void Poignee::mouseDrag (const juce::MouseEvent& e)
             g.setColour (couleurs::surAccent);
             g.setFont (droz::ui::caps (10.0f));
             g.drawText (droz::ui::upper (nomDe (source)), 0, 0, 88, 24, juce::Justification::centred, false);
+            partie = true;
             conteneur->startDragging (prefixeSource + juce::String (source), this, juce::ScaledImage (image));
         }
 }
@@ -418,7 +419,8 @@ void LigneLien::paint (juce::Graphics& g)
     g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (pastille.getCentre()));
     g.setColour (couleurs::text);
     g.setFont (droz::ui::body (12.0f));
-    g.drawText (texte (infoCible (cible).nom), zone.withTrimmedLeft (4).withWidth (72), juce::Justification::centredLeft, true);
+    const bool connu = source > humus::sAucune && source < humus::nombreDeSources && cible > humus::cAucune && cible < humus::nombreDeCibles;
+    g.drawText (connu ? texte (infoCible (cible).nom) : juce::String ("Inconnu"), zone.withTrimmedLeft (4).withWidth (72), juce::Justification::centredLeft, true);
 }
 
 void LigneLien::resized()
@@ -863,9 +865,10 @@ void PluginEditor::rafraichir()
     for (int i = 0; i < humus::nombreDeLiens; ++i)
     {
         const auto& l = r.liens[(size_t) i];
-        const bool valable = l.source > humus::sAucune && l.source < humus::nombreDeSources && l.cible > humus::cAucune && l.cible < humus::nombreDeCibles;
-        lignes[i]->setVisible (valable);
-        if (! valable)
+        // Un lien d'une version plus recente se montre aussi (« Inconnu ») : il tient une place, on doit pouvoir le retirer.
+        const bool pris = l.source != humus::sAucune;
+        lignes[i]->setVisible (pris);
+        if (! pris)
             continue;
         const int colonne = (zoneLiens.getWidth() - m::gap) / 2;
         lignes[i]->montrer (l.source, l.cible);

@@ -535,6 +535,9 @@ private:
         float grave = 0.0f, bruit = 0.0f, couleur = 0.5f, accent = 0.0f;
         float energie = 1.0f, souffle = 1.0f, eclat = 0.0f, timbre = 0.0f, epaisseurEnPlus = 0.0f, mouvement = 0.0f;
         float molette = 0.0f, hauteur = 0.0f;
+        // Les potards seuls, sans octave ni message : le mouvement reste dans leur course (voir `bouge`).
+        float accord[2] {}, fin[2] {}, potEnergie = 1.0f, potSouffle = 1.0f, potEclat = 0.5f, potTimbre = 0.5f;
+        float msgEnergie = 1.0f, msgSouffle = 1.0f;
         float dose[nombreDeLiens] {};
     };
     static constexpr int nombreDeLisses = static_cast<int> (sizeof (Lisse) / sizeof (float));
@@ -606,12 +609,12 @@ private:
     // Nappe : les accords entrent 6 dB plus bas, pour que plusieurs notes ensemble restent propres.
     float entreeVisee() const noexcept
     {
-        return (0.25f + 0.75f * std::clamp (cible.energie * message (Message::energie) + mod[cEnergie], 0.0f, 1.0f))
+        return (0.25f + 0.75f * std::clamp (cible.energie + mod[cEnergie], 0.0f, 1.0f) * message (Message::energie))
                * (cible.role == Role::nappe ? 0.5f : 1.0f);
     }
     float sortieVisee() const noexcept
     {
-        const float souffle = std::clamp (cible.souffle * message (Message::souffle) + mod[cSouffle], 0.0f, 1.0f);
+        const float souffle = std::clamp (cible.souffle + mod[cSouffle], 0.0f, 1.0f) * message (Message::souffle);
         const float volume = message (Message::volume);
         return souffle * souffle * volume * volume;
     }
@@ -630,6 +633,8 @@ private:
             v.transposition[i] = 12.0f * static_cast<float> (std::clamp (couches[i]->octave, -2, 2))
                                  + std::clamp (couches[i]->accord, -24.0f, 24.0f) + 0.01f * std::clamp (couches[i]->fin, -100.0f, 100.0f);
             v.log2Coupure[i] = std::log2 (std::clamp (filtres[i]->coupure, 20.0f, 20000.0f));
+            v.accord[i] = couches[i]->accord;
+            v.fin[i] = couches[i]->fin;
             v.resonance[i] = filtres[i]->resonance;
             v.balayage[i] = filtres[i]->balayage;
             v.suivi[i] = filtres[i]->suivi;
@@ -640,6 +645,12 @@ private:
         v.accent = cible.accent;
         v.energie = std::clamp (cible.energie * message (Message::energie), 0.0f, 1.0f);
         v.souffle = std::clamp (cible.souffle * message (Message::souffle), 0.0f, 1.0f);
+        v.potEnergie = cible.energie;
+        v.potSouffle = cible.souffle;
+        v.potEclat = cible.eclat;
+        v.potTimbre = cible.timbre;
+        v.msgEnergie = message (Message::energie);
+        v.msgSouffle = message (Message::souffle);
         // Eclat, en octaves : quatre de chaque cote du milieu, et le message de Compost referme jusqu'a cinq.
         v.eclat = (std::clamp (cible.eclat, 0.0f, 1.0f) - 0.5f) * 8.0f - (1.0f - message (Message::eclat)) * 5.0f;
         // Timbre : decalage de la Forme, d'une demi-course de chaque cote, et le message la ramene vers le bas.
@@ -791,12 +802,23 @@ private:
         }
     }
 
+    /** Ce que le mouvement ajoute vraiment a un reglage, dans son unite : le potard deplace reste dans sa course, comme
+        l'anneau le montre. Rien a ajouter : exactement zero. */
+    float bouge (int numeroDeCible, float potard, float bas, float haut) const noexcept
+    {
+        const float m = mod[numeroDeCible];
+        if (std::abs (m) <= 0.0f)
+            return 0.0f;
+        return std::clamp (potard + m * (haut - bas), std::min (bas, potard), std::max (haut, potard)) - potard;
+    }
+
     /** Des reglages lisses vers ce que lisent les voix. */
     void calculer() noexcept
     {
         auto& c = commun;
-        // `mod` : ce que le mouvement ajoute a chaque reglage, en part de sa course (zero sans lien).
-        c.decalage = static_cast<double> (lisse.molette) + static_cast<double> (lisse.hauteur) + 24.0 * static_cast<double> (mod[cHauteur]);
+        c.decalage = static_cast<double> (lisse.molette) + static_cast<double> (lisse.hauteur + bouge (cHauteur, lisse.hauteur, -12.0f, 12.0f));
+        const float timbre = lisse.timbre + bouge (cTimbre, lisse.potTimbre, 0.0f, 1.0f);
+        const float epaisseurEnPlus = lisse.epaisseurEnPlus + bouge (cEpaisseur, lisse.epaisseurEnPlus, 0.0f, 1.0f);
 
         const ReglagesCouche* reglages[2] = { &cible.a, &cible.b };
         CoucheCommune* couches[2] = { &c.a, &c.b };
@@ -804,14 +826,14 @@ private:
         {
             auto& couche = *couches[n];
             const int m = n * (cFormeB - cFormeA); // les cibles de la couche B suivent celles de la couche A
-            const float niveau = std::clamp (lisse.niveau[n] + mod[cNiveauA + m], 0.0f, 1.0f);
+            const float niveau = std::clamp (lisse.niveau[n] + bouge (cNiveauA + m, lisse.niveau[n], 0.0f, 1.0f), 0.0f, 1.0f);
             couche.active = niveau > 1.0e-4f;
             couche.niveau = niveau * niveau;
-            formerCouche (couche, reglages[n]->moteur, std::clamp (lisse.forme[n] + lisse.timbre + mod[cFormeA + m] + mod[cTimbre], 0.0f, 1.0f));
+            formerCouche (couche, reglages[n]->moteur, std::clamp (lisse.forme[n] + timbre + bouge (cFormeA + m, lisse.forme[n], 0.0f, 1.0f), 0.0f, 1.0f));
 
-            // Accord : 24 demi-tons de course. Fin : 100 centiemes.
-            const double transposition = std::exp2 (static_cast<double> (lisse.transposition[n] + 24.0f * mod[cAccordA + m] + mod[cFinA + m]) / 12.0);
-            const float e = std::clamp (lisse.epaisseur[n] + mod[cEpaisseurA + m] + lisse.epaisseurEnPlus + mod[cEpaisseur], 0.0f, 1.0f);
+            const float decale = bouge (cAccordA + m, lisse.accord[n], -12.0f, 12.0f) + 0.01f * bouge (cFinA + m, lisse.fin[n], -50.0f, 50.0f);
+            const double transposition = std::exp2 (static_cast<double> (lisse.transposition[n] + decale) / 12.0);
+            const float e = std::clamp (lisse.epaisseur[n] + bouge (cEpaisseurA + m, lisse.epaisseur[n], 0.0f, 1.0f) + epaisseurEnPlus, 0.0f, 1.0f);
             if (e < 1.0e-4f)
             {
                 couche.oscillateurs = 1;
@@ -846,9 +868,11 @@ private:
         c.bruitBlanc = couleur < 0.5f ? 2.0f * couleur : 2.0f - 2.0f * couleur;
         c.bruitClair = couleur > 0.5f ? 1.4f * (2.0f * couleur - 1.0f) : 0.0f;
 
-        const float energie = std::clamp (lisse.energie + mod[cEnergie], 0.0f, 1.0f);
+        // Le mouvement deplace le potard, puis le message de Compost multiplie : CC 11 a zero reste un silence.
+        const float energie = std::clamp (lisse.energie + bouge (cEnergie, lisse.potEnergie, 0.0f, 1.0f) * lisse.msgEnergie, 0.0f, 1.0f);
+        const float souffle = std::clamp (lisse.souffle + bouge (cSouffle, lisse.potSouffle, 0.0f, 1.0f) * lisse.msgSouffle, 0.0f, 1.0f);
         // Souffle : un instrument a vent s'eclaircit quand on souffle plus fort. Eclat : huit octaves de course.
-        const float octaves = lisse.eclat + 8.0f * mod[cEclat] - 1.5f * (1.0f - std::clamp (lisse.souffle + mod[cSouffle], 0.0f, 1.0f));
+        const float octaves = lisse.eclat + 8.0f * bouge (cEclat, lisse.potEclat, 0.0f, 1.0f) - 1.5f * (1.0f - souffle);
         const ReglagesFiltre* types[2] = { &cible.f1, &cible.f2 };
         FiltreCommun* filtres[2] = { &c.f1, &c.f2 };
         for (int n = 0; n < 2; ++n)
@@ -860,8 +884,8 @@ private:
             f.retour = retourDe (r);
             f.amortissement = amortissementDe (r);
             f.entreeEtat = entreeDe (f.amortissement);
-            // Coupure : de 20 Hz a 20 kHz, 9,97 octaves de course.
-            f.log2Coupure = lisse.log2Coupure[n] + 9.9658f * mod[cCoupure1 + m] + octaves;
+            // Coupure, en octaves : de 20 Hz (2^4,322) a 20 kHz (2^14,288).
+            f.log2Coupure = lisse.log2Coupure[n] + bouge (cCoupure1 + m, lisse.log2Coupure[n], 4.3219f, 14.2877f) + octaves;
             f.balayage = 7.0f * std::clamp (lisse.balayage[n] + mod[cBalayage1 + m], 0.0f, 1.0f) * (0.4f + 0.6f * energie);
             f.suivi = std::clamp (lisse.suivi[n] + mod[cSuivi1 + m], 0.0f, 1.0f);
         }
@@ -931,7 +955,8 @@ private:
             if (cible.ondes[static_cast<size_t> (i)].aLaNote)
             {
                 ondes[i].phase = 0.0; // depart « a la note » : l'Onde repart avec la note
-                ondes[i].tour = 0;
+                // Hasard et Derive : une nouvelle valeur a chaque note, sinon toutes les notes auraient la meme.
+                ++ondes[i].tour;
             }
         libre->demarrer (numero, velocite, velocite >= seuilAccent, glisseToujours ? derniere : numero, compteur,
                          cible.phaseZero, graine, commun);

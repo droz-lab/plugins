@@ -860,6 +860,84 @@ void testMouvement()
                   "saut " + nombre (db (bouge), "dB") + ", tenu " + nombre (db (reference), "dB"));
     }
 
+    // Le reglage deplace reste dans la course de son potard : Hauteur a +12 et un lien vers le haut, toujours +12.
+    {
+        const auto avecPression = [] (humus::Moteur& m) { m.pression (1.0f); };
+        auto h = sansLien();
+        h.hauteur = 12.0f;
+        h.liens[0] = { humus::sPression, humus::cHauteur, 1.0f };
+        const double haut = frequenceMesuree (jouerNote (h, 45, 48000, avecPression).g, 24000, 48000);
+        h = sansLien();
+        h.a.accord = 12.0f;
+        h.liens[0] = { humus::sPression, humus::cAccordA, 1.0f };
+        const double accord = frequenceMesuree (jouerNote (h, 45, 48000, avecPression).g, 24000, 48000);
+        h = sansLien();
+        h.eclat = 0.0f;
+        const auto bute = jouerNote (h, 45, 24000);
+        h.liens[0] = { humus::sPression, humus::cCoupure1, 0.5f }; // la coupure est deja a 20 kHz
+        const double ecartDeButee = std::abs (db (efficace (jouerNote (h, 45, 24000, avecPression).g, 9600, 24000) / efficace (bute.g, 9600, 24000)));
+        verifier (std::abs (haut - 220.0) < 1.0 && std::abs (accord - 220.0) < 1.0 && ecartDeButee < 0.1,
+                  "le mouvement reste dans la course du potard", nombre (haut, "Hz") + ", " + nombre (accord, "Hz"));
+    }
+
+    // CC 11 a zero : silence, meme avec un lien sur le Souffle.
+    {
+        auto p = sansLien();
+        p.souffle = 0.5f;
+        p.ondes[0].hertz = 3.0f;
+        p.liens[0] = { humus::sOnde1, humus::cSouffle, 0.5f };
+        const auto muet = jouerNote (p, 45, 48000, [] (humus::Moteur& m) { m.controleur (11, 0); });
+        verifier (efficace (muet.g, 12000, 48000) < 1.0e-6, "CC 11 a zero : silence, meme si le Souffle bouge");
+    }
+
+    // Niveau d'une couche epaisse qui passe par zero, filtre tres resonant : les cotes ne se coupent pas net.
+    {
+        auto e = sansLien();
+        e.a.epaisseur = e.a.niveau = 0.5f;
+        e.f1 = { humus::TypeFiltre::echelle, 300.0f, 1.0f, 0.0f, 0.0f };
+        const auto cotesDe = [] (const Son& s) {
+            float pireCassure = 0.0f;
+            for (size_t i = 9602; i < s.g.size(); ++i)
+            {
+                const auto c = [&s] (size_t k) { return s.g[k] - s.d[k]; };
+                pireCassure = std::max (pireCassure, std::abs (c (i) - 2.0f * c (i - 1) + c (i - 2)));
+            }
+            return pireCassure;
+        };
+        const float tenu = cotesDe (jouerNote (e, 45, 96000));
+        e.ondes[0] = { humus::FormeOnde::carre, false, 3, 4.0f, false };
+        e.liens[0] = { humus::sOnde1, humus::cNiveauA, 0.5f };
+        const float lie = cotesDe (jouerNote (e, 45, 96000));
+        verifier (lie < 5.0f * tenu, "Niveau par zero, filtre qui siffle : les cotes sans cassure",
+                  nombre (db (lie), "dB") + ", tenu " + nombre (db (tenu), "dB"));
+    }
+
+    // Hasard « a la note » : une autre valeur a chaque note, la meme suite d'un rendu a l'autre.
+    {
+        auto h = sansLien();
+        h.ondes[0] = { humus::FormeOnde::hasard, false, 3, 0.5f, true };
+        const auto suite = [&h] {
+            humus::Moteur m;
+            m.preparer (48000.0);
+            m.regler (h);
+            std::vector<float> v;
+            Son s;
+            for (int n = 0; n < 6; ++n)
+            {
+                m.noteOn (45, 0.7f);
+                s.ajouter (m, 4800);
+                m.noteOff (45);
+                v.push_back (m.valeurSource (humus::sOnde1));
+            }
+            return v;
+        };
+        const auto s1 = suite(), s2 = suite();
+        bool change = true;
+        for (size_t i = 1; i < s1.size(); ++i)
+            change = change && std::abs (s1[i] - s1[i - 1]) > 0.001f;
+        verifier (change && s1 == s2, "Hasard a la note : une autre valeur a chaque note, rendu identique");
+    }
+
     // Lien retire puis rebranche ailleurs pendant la note : pas de saut, et le nouveau lien joue.
     {
         auto l = sansLien();

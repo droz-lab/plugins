@@ -82,7 +82,8 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 - Le mouvement. Quatre sources : Onde 1, Onde 2, Onde 3 et Pression. Huit liens au plus ; un lien dit « cette
   source fait bouger ce réglage, de tant ». Le réglage bouge autour de la position de son potard, d'une part de sa
   course : la Dose du lien (de -100 à +100 %, négative = à l'envers), multipliée par la macro Mouvement. Plusieurs
-  liens sur un même réglage s'additionnent. Le résultat reste dans la course du potard.
+  liens sur un même réglage s'additionnent. Le réglage déplacé reste dans la course de son potard ;
+  un message de Compost s'applique après (CC 11 à zéro reste un silence).
   - Une Onde va et vient entre -1 et +1 : Sinus (aller-retour doux), Rampe (monte puis retombe d'un coup), Carré
     (haut, bas), Hasard (une valeur tirée à chaque tour, tenue), Dérive (une valeur tirée à chaque tour, rejointe
     en douceur). Le tirage est semé : même position dans le morceau, même valeur.
@@ -91,7 +92,8 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   - Départ « Continu » (défaut) : l'Onde tourne sans s'occuper des notes. Calée au tempo et l'hôte en lecture, elle
     suit la position du morceau : le début d'un tour tombe sur le début de la mesure, et une boucle ou un saut la
     recale. À l'arrêt, ou sans position donnée par l'hôte, elle continue seule au tempo connu (120 sans tempo).
-    Départ « À la note » : l'Onde repart de zéro à chaque note qui démarre (pas sur une note liée).
+    Départ « À la note » : l'Onde repart de zéro à chaque note qui démarre (pas sur une note liée) ; Hasard et
+    Dérive tirent alors une nouvelle valeur à chaque note.
   - Pression : de 0 à 1, la pression du clavier après l'attaque (aftertouch de canal), lissée.
   - Une source est la même pour toutes les notes : un accord bouge d'un seul geste. Sa sortie est adoucie sur 2 ms
     (20 ms pour la Pression) : un Carré ou un saut de position ne claque pas.
@@ -227,7 +229,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   suit au bloc suivant. Tempo hors de 20 à 999 : borné. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note
   off, ou jusqu'à un CC 123 ou 120.
 - Mouvement à zéro, ou aucun lien : le son est exactement celui des potards, et les Ondes ne coûtent presque rien.
-- Un lien dont la source ou la cible est un numéro inconnu (projet d'une version plus récente) : ignoré.
+- Un lien dont la source ou la cible est un numéro inconnu (projet d'une version plus récente) : ignoré par
+  le son, montré « Inconnu » dans la liste, pour pouvoir le retirer.
 - Lien sur l'Épaisseur d'une couche : si le mouvement la fait passer par zéro, le léger saut ci-dessus revient à
   chaque tour. Lien sur le Niveau, le Souffle ou l'Énergie avec un Carré : le niveau change
   en quelques millisecondes, sans clic. Lien retiré ou rebranché pendant une note : il s'éteint d'abord, sans saut.
@@ -267,7 +270,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   craquement sur un portable modeste ; à mesurer sur le X13 face à Hive.
 - Mouvement : les sources se calculent tous les 16 échantillons internes (0,17 ms en 48 kHz). Une Onde calée suit
   la position de l'hôte à mieux qu'un millième de tour, quelle que soit la taille du bloc. Sans lien, la charge ne
-  change pas ; huit liens ajoutent moins de 1 % d'un cœur.
+  change pas ; huit liens coûtent très peu (le calcul se fait une fois pour toutes les notes).
 - Latence annoncée nulle. Rendu déterministe (le tirage des phases et celui du Hasard sont semés).
 - Position neutre : saturation à 0 % et filtre ouvert, l'oscillateur passe presque intact (la saturation reste une
   tangente à gain 1, donc très légèrement arrondie sur les crêtes).
