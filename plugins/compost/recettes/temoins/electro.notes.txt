@@ -1,0 +1,20 @@
+[grille 1] i | III+ | iv | V | i | III+ | iv | V
+[grille 2] i | iv | V7 | i | i | iv | V7 | i
+[accords] 16 cases (chiffrage : hauteurs de la basse vers le haut)
+i : 45 57 64 72
+III+ : 48 56 64 72
+iv : 50 57 65 69
+V : 52 56 64 71
+i : 45 57 64 72
+III+ : 48 56 64 72
+iv : 50 57 65 69
+V : 52 56 64 71
+i : 45 57 64 72
+iv : 50 57 65 69
+V7 : 52 56 62 71
+i : 45 57 64 72
+i : 45 57 64 72
+iv : 50 57 65 69
+V7 : 52 56 62 71
+i : 45 57 64 72
+[export piste 2] 60 notes, empreinte 8d99c19ef8f2af73

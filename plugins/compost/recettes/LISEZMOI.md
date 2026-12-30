@@ -52,3 +52,17 @@ build-moteur/compost plugins/compost/recettes/electro.json --sortie mes-essais
 
 Si un changement du moteur est voulu et change ces fichiers : refaire `reference/` avec `--sortie
 plugins/compost/recettes/reference`, et reecouter avant de fusionner.
+
+## Temoins musicaux
+
+`temoins/` garde, pour chaque recette de ce dossier et de `ecoute/` (165), ce qu'elle joue, en clair : la grille de
+chaque section, les accords case par case, les notes de chaque role (debut et fin en milliemes de noire, hauteur,
+force, voix) et la courbe des FX, puis une empreinte des notes de chaque piste du fichier MIDI (rythme et ornements
+des accords, ternaire, swing, groove). Pas dans le temoin : pitch bend, messages de controle, accordage. Le test `compost_moteur_temoins` les compare ligne a ligne a chaque PR, y compris
+celles d'Orbiter et de Cosmogony, qui utilisent ce moteur : il dit quelle recette, quelle ligne, ce qui etait attendu
+et ce qui sort.
+
+Si le changement de musique est voulu : `build-moteur/compost_moteur_temoins plugins/compost/savoir
+plugins/compost/recettes --refaire` dans la meme PR, le dire dans sa description, prevenir les responsables des
+plugins qui utilisent le moteur (`docs/METHODE.md`, 4.1), et reecouter avant de fusionner. Une recette ajoutee,
+retiree ou renommee demande aussi `--refaire`.

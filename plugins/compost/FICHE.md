@@ -904,6 +904,12 @@ fil audio ni sur celui de l'interface.
 
 ## Comment on verifie
 
+Temoins musicaux (`moteur/tests/temoins.cpp`, `compost_moteur_temoins`, chaine 9, etape DT) : les 165 recettes du depot
+redonnent, note a note, ce que garde `recettes/temoins/` (grilles, accords, notes de chaque role, courbe des FX,
+empreinte des notes de chaque piste exportee ; pas le pitch bend, les messages de controle ni l'accordage). Un
+changement de musique du moteur fait echouer la PR, celles d'Orbiter et de Cosmogony comprises, tant que les temoins ne
+sont pas refaits expres (`recettes/LISEZMOI.md`).
+
 Automatique (`tests/routage_tests.cpp`, `compost_routage`) : base embarquee = base du disque ; table du chef = ce que
 donne la vraie ligne de commande pour la meme recette (six jeux de reglages) ; 700 combinaisons de mode, sons,
 longueur et duree d'accord (refus attendus seulement la ou le moteur ne peut rien) ; refus qui garde la table d'avant ;
