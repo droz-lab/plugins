@@ -1,4 +1,4 @@
-// La fenetre du centre : une seule page, une grille de cartes centree. Par plugin : sa fiche en clair, sa
+// La fenetre du centre : une seule page, une grille de cartes centree, sur un tableau de Clara en fond. Par plugin : sa fiche en clair, sa
 // version, un bouton. Au-dessus : recherche par nom, filtres par type, collection, createur et etat. Installe et
 // a jour : l'etat en vert. La description entiere en bulle au survol de la carte. Pas de bouton Actualiser : le catalogue se relit quand la fenetre revient devant (ou F5). Habillage : droz::ui uniquement (docs/HABILLAGE.md). Tout travail long passe par un fil a part,
 // un a la fois.
@@ -8,6 +8,9 @@
 #include "Systeme.h"
 
 #include <droz/ui.h>
+#if DROZ_CENTRE_FOND
+ #include <CentreImages.h>
+#endif
 #include <juce_data_structures/juce_data_structures.h>
 
 #include <functional>
@@ -17,13 +20,27 @@ namespace centre
 {
 namespace ui = droz::ui;
 
+/** Le fond de la fenetre : un tableau de Clara (apps/centre/fond.jpg). Image vide si l'appli est compilee sans. */
+inline juce::Image fond()
+{
+   #if DROZ_CENTRE_FOND
+    static const auto image = juce::ImageCache::getFromMemory (CentreImages::fond_jpg, CentreImages::fond_jpgSize);
+    return image;
+   #else
+    return {};
+   #endif
+}
+
+/** Opacites sur le tableau : le voile general, la pastille des titres de section, les cartes. */
+constexpr float voileFond = 0.45f, voileBande = 0.82f, voileCarte = 0.86f;
+
 //==============================================================================
 /** Une carte par plugin, tout centre : auteur, nom, fiche, etat, bouton. */
 class Carte final : public juce::Component,
                     public juce::SettableTooltipClient
 {
 public:
-    static constexpr int hauteur = 208, largeurMin = 288;
+    static constexpr int hauteur = 200, largeurMin = 288;
 
     std::function<void (const juce::String& nom, bool installer)> surAction;
 
@@ -36,6 +53,23 @@ public:
         retirer.onClick = [this] { cliquer (false); };
         addAndMakeVisible (principal);
         addAndMakeVisible (retirer);
+        // Le survol se voit sur toute la carte, boutons compris.
+        principal.addMouseListener (this, false);
+        retirer.addMouseListener (this, false);
+    }
+
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    // Ecouter les boutons fait aussi arriver leur molette ici : on ne la fait suivre qu'une fois.
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d) override
+    {
+        if (e.eventComponent == this)
+            juce::Component::mouseWheelMove (e, d);
+    }
+    void mouseMagnify (const juce::MouseEvent& e, float facteur) override
+    {
+        if (e.eventComponent == this)
+            juce::Component::mouseMagnify (e, facteur);
     }
 
     void regler (const Plugin& p, bool occupe, bool bloque, const Resultat& dernier, bool catalogueLu)
@@ -58,8 +92,20 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto zone = getLocalBounds();
-        g.setColour (ui::colours::panel);
+        const auto etat = plugin.etat();
+        g.setColour (ui::colours::panel.withAlpha (fond().isValid() ? voileCarte : 1.0f));
         g.fillRoundedRectangle (zone.toFloat(), ui::metrics::corner);
+        // Un filet en haut dit l'etat de loin : vert en place, orange s'il y a quelque chose a faire.
+        if (etat != Etat::absent || enCours)
+        {
+            g.setColour (enCours || etat == Etat::miseAJour ? ui::colours::accent : ui::colours::ok);
+            g.fillRect (zone.withHeight (juce::roundToInt (ui::metrics::stroke)).reduced (juce::roundToInt (ui::metrics::corner), 0));
+        }
+        if (isMouseOver (true))
+        {
+            g.setColour (ui::colours::dim);
+            g.drawRoundedRectangle (zone.toFloat().reduced (0.5f), ui::metrics::corner, 1.0f);
+        }
         const auto dedans = zone.reduced (ui::metrics::margin);
         int y = dedans.getY();
         const auto ligne = [&] (int h) { const auto r = dedans.withY (y).withHeight (h); y += h; return r; };
@@ -75,14 +121,14 @@ public:
         g.setColour (ui::colours::dim);
         g.setFont (ui::caps (9.0f));
         g.drawText (ui::upper (qui.joinIntoString ("  -  ")), ligne (12), juce::Justification::centred, true);
-        y += 8;
+        y += 4;
 
         // Nom, sans le prefixe "Droz" : il est deja dans l'en-tete.
         const auto nom = plugin.nom.startsWithIgnoreCase ("droz ") ? plugin.nom.substring (5) : plugin.nom;
         g.setColour (ui::colours::text);
         g.setFont (ui::caps (15.0f));
         g.drawText (ui::upper (nom), ligne (20), juce::Justification::centred, true);
-        y += 12;
+        y += 8;
 
         // La fiche en clair, ou ce qui vient de se passer si ca a rate.
         const bool echec = resultat.message.isNotEmpty() && ! resultat.ok;
@@ -103,7 +149,6 @@ public:
         }
 
         // Etat, juste au-dessus du bouton.
-        const auto etat = plugin.etat();
         juce::String un;
         auto couleur = ui::colours::dim;
         if (enCours)
@@ -236,7 +281,12 @@ public:
             const auto texte = ui::upper (s->titre);
             const int largeur = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, texte)) + 2 * ui::metrics::gap;
             const auto milieu = s->zoneTitre.withSizeKeepingCentre (largeur, s->zoneTitre.getHeight());
-            g.setColour (ui::colours::dim);
+            if (fond().isValid())
+            {
+                g.setColour (ui::colours::background.withAlpha (voileBande));
+                g.fillRoundedRectangle (milieu.withSizeKeepingCentre (milieu.getWidth() - 8, 20).toFloat(), ui::metrics::corner);
+            }
+            g.setColour (fond().isValid() ? ui::colours::text : ui::colours::dim);
             g.setFont (police);
             g.drawText (texte, milieu, juce::Justification::centred);
             g.setColour (ui::colours::line);
@@ -383,15 +433,34 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (ui::colours::background);
+        if (fond().isValid())
+        {
+            // Le tableau reste fixe derriere la grille, cale en haut de celle-ci : le dessin se voit des deux cotes
+            // des cartes. En-tete, outils et pied restent sur le fond uni.
+            // Mis a la taille une fois, voile compris : le defilement ne redessine pas 5 millions de points.
+            const auto cadre = getLocalBounds().withTop (vue.getY() - 4).withTrimmedBottom (ui::metrics::footer);
+            if (! cadre.isEmpty())
+            {
+                if (fondPret.getWidth() != cadre.getWidth() || fondPret.getHeight() != cadre.getHeight())
+                {
+                    fondPret = juce::Image (juce::Image::RGB, cadre.getWidth(), cadre.getHeight(), true);
+                    juce::Graphics f (fondPret);
+                    f.drawImage (fond(), fondPret.getBounds().toFloat(), juce::RectanglePlacement::xMid | juce::RectanglePlacement::yTop | juce::RectanglePlacement::fillDestination);
+                    f.fillAll (ui::colours::background.withAlpha (voileFond));
+                }
+                g.drawImageAt (fondPret, cadre.getX(), cadre.getY());
+            }
+        }
         auto zone = ui::drawHeader (g, getLocalBounds(), "Software Center", DROZ_CENTRE_VERSION);
-        zone = ui::drawFooter (g, zone, pied());
-
-        // Le dossier VST3, au centre : libelle, chemin, puis le bouton Changer (place dans resized).
+        // Le pied : a gauche ce qui se passe, a droite le dossier VST3 et son bouton (place dans resized).
+        zone = ui::drawFooter (g, zone, {});
         g.setColour (ui::colours::dim);
+        g.setFont (ui::body (11.0f));
+        g.drawText (pied(), zonePied, juce::Justification::centredLeft, true);
         g.setFont (ui::caps (9.0f));
         g.drawText ("DOSSIER VST3", zoneLibelle, juce::Justification::centredLeft);
         g.setColour (ui::colours::text);
-        g.setFont (ui::body (13.0f));
+        g.setFont (ui::body (11.0f));
         g.drawText (dossierAffiche.getFullPathName(), zoneChemin, juce::Justification::centredLeft, true);
 
         if (avis().isNotEmpty())
@@ -410,37 +479,46 @@ public:
         // Meme marge a gauche et a droite : la barre de defilement a sa place reservee des deux cotes.
         zone.reduce (ui::metrics::margin + barre, ui::metrics::margin);
 
-        // Dossier VST3 : un groupe centre.
-        const auto ligne = zone.removeFromTop (ui::metrics::row);
-        const int largeurLibelle = juce::roundToInt (juce::GlyphArrangement::getStringWidth (ui::caps (9.0f), "DOSSIER VST3")) + ui::metrics::gap;
-        const int largeurBouton = 96;
-        const int largeurChemin = juce::jmin (ligne.getWidth() - largeurLibelle - largeurBouton - ui::metrics::gap,
-                                              juce::roundToInt (juce::GlyphArrangement::getStringWidth (ui::body (13.0f), dossierAffiche.getFullPathName())) + 4);
-        auto groupe = ligne.withSizeKeepingCentre (largeurLibelle + largeurChemin + ui::metrics::gap + largeurBouton, ligne.getHeight());
-        zoneLibelle = groupe.removeFromLeft (largeurLibelle);
-        zoneChemin = groupe.removeFromLeft (largeurChemin);
-        groupe.removeFromLeft (ui::metrics::gap);
-        changer.setBounds (groupe);
+        // Dossier VST3 : dans le pied, a droite. On le regle une fois, il n'a pas a tenir une ligne en haut.
+        {
+            auto bas = getLocalBounds().removeFromBottom (ui::metrics::footer).withTrimmedTop (1).reduced (ui::metrics::margin, 0);
+            const int largeurBouton = 80;
+            changer.setBounds (bas.removeFromRight (largeurBouton).reduced (0, 2));
+            bas.removeFromRight (ui::metrics::gap);
+            const int largeurLibelle = juce::roundToInt (juce::GlyphArrangement::getStringWidth (ui::caps (9.0f), "DOSSIER VST3")) + ui::metrics::gap;
+            const int largeurChemin = juce::jmin (bas.getWidth() / 2 - largeurLibelle,
+                                                  juce::roundToInt (juce::GlyphArrangement::getStringWidth (ui::body (11.0f), dossierAffiche.getFullPathName())) + 4);
+            zoneChemin = bas.removeFromRight (juce::jmax (0, largeurChemin));
+            zoneLibelle = bas.removeFromRight (largeurLibelle);
+            bas.removeFromRight (ui::metrics::gap);
+            zonePied = bas;
+        }
 
-        // Recherche et filtres : un groupe centre, qui se resserre si la fenetre est etroite.
-        zone.removeFromTop (ui::metrics::gap);
+        // Une seule ligne d'outils, centree : recherche, filtres, et "Tout mettre a jour" quand il y a de quoi.
+        const bool aJour = nombreAMettreAJour() == 0;
+        toutMettre.setVisible (! aJour);
         {
             const auto rangee = zone.removeFromTop (ui::metrics::row);
-            const int voulu = largeurRecherche + 4 * largeurMenu + 4 * ui::metrics::gap;
-            const float e = juce::jmin (1.0f, (float) (rangee.getWidth() - 4 * ui::metrics::gap) / (float) (voulu - 4 * ui::metrics::gap));
+            const int n = aJour ? 4 : 5; // elements apres la recherche
+            const int fixe = aJour ? 0 : juce::jlimit (144, largeurTout, rangee.getWidth() / 4);
+            const int voulu = largeurRecherche + 4 * largeurMenu + fixe + n * ui::metrics::gap;
+            const float e = juce::jlimit (0.3f, 1.0f, (float) (rangee.getWidth() - fixe - n * ui::metrics::gap) / (float) (voulu - fixe - n * ui::metrics::gap));
             const int lr = juce::roundToInt (largeurRecherche * e), lm = juce::roundToInt (largeurMenu * e);
-            auto filtres = rangee.withSizeKeepingCentre (lr + 4 * lm + 4 * ui::metrics::gap, rangee.getHeight());
+            auto filtres = rangee.withSizeKeepingCentre (lr + 4 * lm + fixe + n * ui::metrics::gap, rangee.getHeight());
             recherche.setBounds (filtres.removeFromLeft (lr));
             for (auto* menu : { &famille, &collection, &createur, &statut })
             {
                 filtres.removeFromLeft (ui::metrics::gap);
                 menu->setBounds (filtres.removeFromLeft (lm));
             }
+            if (! aJour)
+            {
+                filtres.removeFromLeft (ui::metrics::gap);
+                toutMettre.setBounds (filtres.removeFromLeft (fixe));
+            }
         }
 
-        // Une ligne de plus seulement quand il y a quelque chose a dire ou a faire.
-        const bool aJour = nombreAMettreAJour() == 0;
-        toutMettre.setVisible (! aJour);
+        // Une ligne de plus seulement quand il y a quelque chose a dire.
         nouvelleVersion.setVisible (nouvelleVersionDispo());
         zoneAvis = {};
         if (avis().isNotEmpty())
@@ -455,11 +533,6 @@ public:
                 ensemble.removeFromRight (ui::metrics::gap);
                 zoneAvis = ensemble;
             }
-        }
-        if (! aJour)
-        {
-            zone.removeFromTop (ui::metrics::gap);
-            toutMettre.setBounds (zone.removeFromTop (ui::metrics::row).withSizeKeepingCentre (240, ui::metrics::row));
         }
         zone.removeFromTop (4);
         // La vue deborde a droite de la largeur de sa barre : la grille reste au centre de la fenetre.
@@ -639,7 +712,8 @@ private:
             return fr ("En cours : ") + occupes.joinIntoString (", ") + fr (". Windows peut demander les droits.");
         if (dernierMessage.isNotEmpty())
             return dernierMessage;
-        return fr ("Droz Software Center, par Fx") + (etat.genere.isNotEmpty() ? fr ("  -  catalogue du ") + etat.genere : juce::String());
+        return fr ("Droz Software Center, par Fx") + (fond().isValid() ? fr ("  -  fond : tableau de Clara") : juce::String())
+             + (etat.genere.isNotEmpty() ? fr ("  -  catalogue du ") + etat.genere : juce::String());
     }
 
     void mettreAJourBoutons()
@@ -650,7 +724,7 @@ private:
         changer.setEnabled (! lecture && occupes.isEmpty());
     }
 
-    /** Refait les cartes a partir du dernier etat connu. Sections : publies, essais, hors catalogue. */
+    /** Refait les cartes a partir du dernier etat connu. Sections : a mettre a jour, publies, chantiers, hors catalogue. */
     /** Remplit un menu de filtre avec les valeurs du catalogue, en gardant le choix en cours s'il existe encore. */
     static void remplir (juce::ComboBox& menu, const juce::String& tous, const juce::StringArray& valeurs)
     {
@@ -717,11 +791,12 @@ private:
         grille.vider();
         remplirFiltres();
         const bool catalogueLu = ! etat.horsLigne || etat.catalogueAncien;
-        const char* const titres[] = { "Plugins", "En chantier", catalogueLu ? "Installés, absents du catalogue" : "Installés" };
-        for (int section = 0; section < 3; ++section)
+        // Ce qui demande un geste passe en tete.
+        const char* const titres[] = { "À mettre à jour", "Plugins", "En chantier", catalogueLu ? "Installés, absents du catalogue" : "Installés" };
+        for (int section = 0; section < 4; ++section)
             for (const auto& p : etat.plugins)
             {
-                const int rang = ! p.dansCatalogue ? 2 : p.chantier ? 1 : 0;
+                const int rang = ! p.dansCatalogue ? 3 : p.etat() == Etat::miseAJour ? 0 : p.chantier ? 2 : 1;
                 if (rang != section || ! montre (p))
                     continue;
                 auto* carte = grille.ajouter (fr (titres[section]));
@@ -754,7 +829,8 @@ private:
     juce::String dernierMessage;
     bool lecture = false;
     juce::uint32 derniereLecture = 0;
-    juce::Rectangle<int> zoneLibelle, zoneChemin, zoneAvis;
+    juce::Rectangle<int> zoneLibelle, zoneChemin, zoneAvis, zonePied;
+    juce::Image fondPret;      // le tableau a la taille de la grille, sous son voile
 
     ui::LookAndFeel look;
     juce::TooltipWindow bulles { this, 600 };
@@ -765,7 +841,7 @@ private:
     Grille grille;
     std::unique_ptr<juce::FileChooser> selecteur;
 
-    static constexpr int barre = 8, largeurRecherche = 208, largeurMenu = 160;
+    static constexpr int barre = 8, largeurRecherche = 208, largeurMenu = 160, largeurTout = 200;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Fenetre)
 };
 } // namespace centre
