@@ -8,7 +8,9 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
   toutes ses automations. Mesuree et testee, pas encore jugee a l'oreille dans un DAW.
 - 0.2.0 (29/12/2026) : lane audio, retours de yoy (voir plus bas). Publiee a sa demande, pas encore jugee dans un DAW.
 - 0.3.0 (30/12/2026) : lane Sample retiree, lane Audio facon arrangement, navigateur et 80 presets, presets d'automation, tonalite, pre/post,
-  random a 150 %. A l'essai, pas encore jugee a l'oreille.
+  random a 150 %. Publiee.
+- 0.4.0 (30/12/2026) : Synth et Noise separes, bibliotheque de samples, Pitch general, depart MIDI, plus de mode Audio/Automation, tri
+  des presets par yoy (58). Testee, pas encore jugee dans un DAW.
 
 ## Comment c'est fait
 
@@ -124,3 +126,27 @@ Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 
 
 - Page d'apercu avec outil Courber : inutile dans le plugin, Alt suffit.
 - Largeur minimale 900 : les boutons Automations et Sources disparaissaient.
+
+## 0.4.0 (30/12/2026)
+
+- Charger ne posait rien : il remplacait en silence le sample choisi. Il ajoute maintenant un bloc a la tete de lecture.
+- `Type::noise` s'ajoute a la fin des types. A la lecture, une lane synthe avec bruit et onde est coupee en deux (`separer`) ; a dix
+  lanes elle reste entiere (`Lane::mixte`). Test : meme son a moins de -70 dB d'ecart.
+- La Tonalite d'un ancien projet devient des pitchs une fois pour toutes (`convertirTon`). `Etat::hauteur` est le Pitch general ;
+  dans un preset enregistre il est fondu dans les lanes (`figerHauteur`).
+- `Etat::depart` : d'ou part la note. Le rendu de fond, lui, est toujours entier.
+- Presets faits par yoy : `presets-usine/*.transi`. Dans `PresetsUsine.h`, `rogne` = silence retire au debut (en temps), `niveau` = dB
+  ajoutes a l'entree du master. Les deux sont mesures : -11 LUFS au plus fort, -15 pour Ear candy, depart a moins de 33 dB du maximum.
+  Un test refuse un preset d'usine qui attend plus de 0,75 s.
+- `Extinction` : sous -72 dB la queue s'efface. Sans elle, la reverb d'Init trainait plus de dix secondes, inaudible.
+- `juce::String (x, 0)` n'arrondit pas : il ecrit toutes les decimales. Passer par `roundToInt`.
+- Abandonne : le mode Audio/Automation (touche A), le preset Depart, 30 presets de la 0.3.0 (choix de yoy).
+
+Relecture par un second agent (30/12/2026), rien de bloquant. Corrige : fichier illisible qui bloquait les fleches, tirages qui piochaient
+dans les sons seulement parcourus, ancienne tonalite d'un granulaire perdue si l'hote sauve aussitot, molette du Pitch, dossier de
+samples relu a chaque clic, tete de lecture apres Annuler, courbe de vitesse d'un LFO au passage Hz / Sync.
+Laisse :
+- Les sons parcourus restent en memoire jusqu'a la fermeture du plugin (30 Mo pour une minute), pas dans le projet.
+- Preset enregistre avec une courbe de pitch et un Pitch general tous deux extremes : ecrete a 48 demi-tons.
+- Ancien synthe avec bruit dont le DAW automatisait le volume, le pitch, le coupe-haut ou le passage : l'automation ne suit que
+  l'onde, pas la nouvelle lane de bruit.

@@ -115,6 +115,19 @@ juce::File Bibliotheque::racine()
     return (force.isNotEmpty() ? juce::File (force) : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Droz")).getChildFile ("Transi");
 }
 
+juce::File Bibliotheque::dossierSamples()
+{
+    const auto t = racine().getChildFile ("dossier-samples.txt").loadFileAsString().trim();
+    if (juce::File::isAbsolutePath (t) && juce::File (t).isDirectory())
+        return juce::File (t);
+    return racine().getChildFile ("Samples");
+}
+void Bibliotheque::choisirDossierSamples (const juce::File& d)
+{
+    racine().createDirectory();
+    racine().getChildFile ("dossier-samples.txt").replaceWithText (d.getFullPathName());
+}
+
 juce::StringArray Bibliotheque::categories()
 {
     auto c = categoriesPresets();
@@ -203,25 +216,13 @@ static juce::ValueTree lireArbre (const juce::File& f, const char* type)
     return xml != nullptr && xml->hasTagName (type) ? juce::ValueTree::fromXml (*xml) : juce::ValueTree();
 }
 
-static juce::StringArray sonsUtiles (const Etat& e)
-{
-    juce::StringArray u;
-    for (const auto& l : e.lanes)
-    {
-        if (l.type == Type::grain)
-            u.addIfNotAlreadyThere (l.smp.id);
-        for (const auto& b : l.blocs)
-            u.addIfNotAlreadyThere (b.id);
-    }
-    return u;
-}
-
 bool Bibliotheque::ecrirePreset (const juce::File& f, const Etat& e, const juce::String& nom, const juce::String& categorie, const Banque& banque)
 {
     auto x = e;
+    figerHauteur (x); // un preset se recharge avec le Pitch general a zero
     x.preset = nom;
     juce::ValueTree t ("PRESET");
-    t.setProperty ("version_etat", 2, nullptr);
+    t.setProperty ("version_etat", 3, nullptr);
     t.setProperty ("nom", nom, nullptr);
     t.setProperty ("categorie", categorie, nullptr);
     t.appendChild (versArbre (x), nullptr);
@@ -237,8 +238,8 @@ bool Bibliotheque::lirePreset (const juce::File& f, Banque& banque, Etat& e)
         return false;
     banque.depuisArbre (t.getChildWithName ("SONS"));
     convertirSamples (x, banque.durees());
+    convertirTon (x, [&banque] (const juce::String& id) { return banque.cleDe (id); });
     x.preset = f.getFileNameWithoutExtension();
-    x.ton = e.ton;
     e = std::move (x);
     return true;
 }
@@ -247,9 +248,7 @@ bool Bibliotheque::ouvrir (const Fiche& f, Banque& banque, Etat& e)
 {
     if (f.usine < 0)
         return lirePreset (f.fichier, banque, e);
-    auto x = preset (f.usine);
-    x.ton = e.ton;
-    e = std::move (x);
+    e = preset (f.usine);
     return true;
 }
 

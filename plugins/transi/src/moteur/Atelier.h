@@ -58,6 +58,24 @@ private:
     double srPret = 0;
 };
 
+/** Pre-ecoute d'un sample de la bibliotheque, tel quel. */
+class Apercu
+{
+public:
+    void jouer (SonPtr s, float gain);  // fil message. nul : arret
+    /** Place lue (0..1), -1 a l'arret. */
+    double place() const noexcept { return vue.load (std::memory_order_relaxed); }
+    void rendre (float* l, float* r, int n, double sr) noexcept; // fil audio
+
+private:
+    juce::SpinLock echange;
+    SonPtr attente, actuel; // attente : le prochain, ou l'ancien rendu par le fil audio
+    float gAttente = 1, gActuel = 1, fondu = 0;
+    std::atomic<bool> neuf { false };
+    std::atomic<double> vue { -1.0 };
+    double pos = 0;
+};
+
 /** Joue un rendu : tete de lecture, zone, boucle. Commandes du fil message, son sur le fil audio. */
 class Ecoute
 {

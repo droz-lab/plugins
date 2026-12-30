@@ -54,7 +54,7 @@ public:
 
 private:
     enum class Geste { aucun, attend, points, segment, pente, rectangle, crayon,
-                      bloc, defile, bordG, bordD, fonduE, fonduS, coinE, coinS, courbeE, courbeS, corps }; // le sample audio ; corps : la waveform, en mode Audio
+                      bloc, defile, bordG, bordD, fonduE, fonduS, coinE, coinS, courbeE, courbeS, corps }; // le sample audio ; corps : la waveform
     static bool surSample (Geste g) noexcept { return g >= Geste::bloc; }
     static constexpr float haut = 8.0f;
     float w() const noexcept { return (float) getWidth(); }
@@ -62,7 +62,8 @@ private:
     float marge() const noexcept { return grand ? haut : 3.0f; }
     float xDe (float p) const noexcept { return (float) uDe (ctx.e().centre, p) * w(); }
     bool estAudio() const noexcept { const auto* l = ctx.lane (rang); return l != nullptr && l->type == Type::audio; }
-    bool devant() const noexcept { return grand && ctx.vue.audio && estAudio(); } // les samples devant les courbes
+    /** La souris est sur la courbe montree : un point, ou son trait a moins de d pixels. */
+    bool surCourbe (juce::Point<float> s, float d) const;
     float ciel() const noexcept { return marge() + (grand && estAudio() ? hTitre : 0.0f); } // les courbes passent sous le bandeau
     float yDe (float y) const noexcept { return h() - marge() - y * (h() - marge() - ciel()); }
     float valeurEn (float y) const noexcept { return juce::jlimit (0.0f, 1.0f, (h() - marge() - y) / (h() - marge() - ciel())); }
@@ -94,7 +95,8 @@ private:
     double lo = 0, hi = 0;
     std::vector<juce::Point<float>> trace;
     std::unique_ptr<Lane> essai; // les samples pendant un geste : ecrits au lacher
-    int num = 0;                 // sample tenu
+    int num = 0, num2 = 0;       // sample tenu, et sa copie
+    bool copie = false;          // Ctrl + glisser : le sample d'origine reste
     int bascule = -1;            // point deja choisi, touche avec Maj : un simple clic le lache
     bool etire = false;          // Maj a l'appui sur un bord
     int compte = 0; // Contexte::compte a l'appui

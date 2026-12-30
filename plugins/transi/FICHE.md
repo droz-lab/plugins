@@ -6,8 +6,8 @@ Responsable : yoy. Fiche ecrite a partir de ses demandes du 29/12/2026, apres tr
 
 ## Intention
 
-Un instrument de sound design qui fabrique des transitions (whoosh, riser, downfall) : jusqu'a 10 lanes de synthe,
-d'audio ou de granulaire, pilotees par des courbes dessinees autour d'une ligne centrale, l'instant de la bascule.
+Un instrument de sound design qui fabrique des transitions (whoosh, riser, downfall) : jusqu'a 10 lanes de synth,
+de noise, d'audio ou de granulaire, pilotees par des courbes dessinees autour d'une ligne centrale, l'instant de la bascule.
 En compo : on lance avec une note, on bounce, on replace le son a la main au bon endroit.
 
 ## References d'ecoute
@@ -24,8 +24,8 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
 
 ## Signal
 
-- Entree : MIDI seulement. N'importe quelle note lance la transition entiere (sa hauteur ne change rien). Une nouvelle
-  note relance depuis le debut, avec un fondu court. Pas d'entree audio. Sortie stereo.
+- Entree : MIDI seulement. N'importe quelle note lance la transition (sa hauteur ne change rien), depuis le depart
+  choisi sur la regle : le debut, sauf si on l'a deplace. Une nouvelle note relance, avec un fondu court. Pas d'entree audio. Sortie stereo.
 - Fenetre : 1 a 16 mesures au tempo de l'hote. La ligne centrale se deplace (jusqu'a la toute fin) ; l'avant et l'apres
   en decoulent, les courbes s'etirent avec. Au depart : 4 mesures, centre au tiers environ.
 - Par lane : source -> Volume (avant les effets : une coupure nette laisse sonner delai et reverb) -> 6 effets
@@ -33,11 +33,14 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
   - Pre ou post, pour chaque LFO et pour le Passage : le mouvement avant les effets (la reverb garde la trace du son qui bouge) ou
     apres (tout bouge ensemble). Post au depart. Pour un LFO, ne compte que s'il fait bouger le volume, le pan ou l'Entree. Un petit
     schema montre l'ordre. Un projet d'avant la 0.3.0 garde l'ordre qu'il avait.
-  - Synthe : module wavetable d'IDGems Synth (tables Basique, Harmoniques, Pulse, Formant ; unisson de
-    1 a 16 voix avec Desaccord, Blend et Spread ; Stretch et Shift inharmoniques) + module Noise (blanc, rose, vinyle, digital, vent, pluie, radio).
+  - Synth : module wavetable d'IDGems Synth (tables Basique, Harmoniques, Pulse, Formant ; unisson de
+    1 a 16 voix avec Desaccord, Blend et Spread ; Stretch et Shift inharmoniques).
+  - Noise : blanc, rose, vinyle, digital, vent, pluie, radio, ou son propre fichier, qui tourne en boucle sans clic et reste
+    dans le projet. Niveau et Couleur. C'est la lane neuve, en bruit blanc. Un synthe d'avant la 0.4.0 qui avait les deux devient
+    deux lanes ; s'il n'y a plus de place, il garde son bruit.
   - Audio : des samples poses dans la lane comme dans l'arrangement d'Ableton, jusqu'a 64. Voir "Lane Audio" plus bas.
     La lane Sample est retiree en 0.3.0 : un ancien projet la retrouve en Audio, au plus proche (la vitesse de scan devient fixe).
-  - Granulaire : un seul flux de grains, memes principes que CCB Granular, reecrit ici pour etre deterministe et suivre un pitch continu (position, taille, densite, spray, pitch, envers, largeur). Son
+  - Granulaire : un seul flux de grains, memes principes que CCB Granular, reecrit ici pour etre deterministe et suivre un pitch continu (position, taille, densite, spray, pitch, envers, largeur). Au depart : 280 ms, 28 par seconde, spray 1 %. Son
     ecran revient aussi : forme d'onde, grains en lueurs, tete de lecture, zone (`LaneScreen` de CCB Granular), a
     l'habillage Droz. La tete se prend a la souris pour regler la position.
   - Effets, chacun on/off : filtre, crush, distorsion, multibande, delai, reverb (modules CCB Rack). Multibande eteint
@@ -45,13 +48,14 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
     les reglages de CCB Rack. Automatisables : seulement ceux de la carte repliee (delai : temps, feedback, tone, mix ; reverb :
     mix, duree, taille, amorti). Le reste se regle sans courbe. Le module reverb montre son EQ (Focus, comme CCB Rack) : une
     bande a deux poignees.
-  - Mouvement : 2 LFO par lane, master compris, a brancher sur n'importe quel reglage automatisable, vitesse et dose automatisables.
-    Passage (Doppler) : un reglage qui bouge pan, pitch, volume et brillance comme un objet qui passe au centre.
+  - Mouvement : 2 LFO par lane, master compris, a brancher sur n'importe quel reglage automatisable, vitesse et dose automatisables ; vitesse en Hz ou calee sur la grille.
+    Passage (Doppler) : un reglage qui bouge pan, pitch, volume et brillance comme un objet qui passe au centre. Dans l'onglet Mouvement seulement.
 - Master : Entree (volume fixe en tete de chaine, automatisable jusqu'au silence : on dessine la forme generale et les
   effets continuent de sonner) -> filtre, EQ, distorsion, compression, multibande, delai, reverb (modules CCB Rack), reordonnables et
   automatisables dans leur propre lane -> limiteur de securite. Deux LFO, un Passage et un Pan, pre ou post. Pas de volume apres les effets.
 - Courbes maitresses : 4 au plus. Chacune pilote autant de reglages qu'on veut ; chaque reglage lie garde son minimum,
-  son maximum et son sens.
+  son maximum et son sens. "Lier au hasard" en lie un par tranche de 10 % de la jauge, 15 au plus, dans tout le projet : seulement
+  des reglages qui s'entendent, ni verrouilles, ni dessines, ni lies a la main. Relancer remplace les liens au hasard d'avant.
 - Latence : celle des modules sur-echantillonnes, annoncee. Apres la fenetre, les queues d'effets finissent de sonner.
 
 ## Lane Audio
@@ -60,10 +64,9 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
   Ce qui depasse de la fenetre ne s'entend pas. Un sample pose sur un autre recouvre la partie dessous.
 - Le sample touche est le sample choisi : l'onglet Source montre ses reglages a lui (gain, pitch, decalage en Hz, warp, boucle,
   envers). Volume, pan, effets, LFO et Passage sont a la lane ; le pitch et le decalage de la lane s'ajoutent a ceux du sample.
-- Deux affichages, touche A ou bouton a cote du crayon, pour toutes les lanes Audio. Mode Audio : les samples devant, sur toute la
-  hauteur. Mode Automation : les courbes devant, les fondus visibles mais bloques. Deposer un sample passe en mode Audio.
-- Bandeau du nom : deplace le sample, dans les deux modes. Clic dans la forme d'onde (mode Audio) : pose la tete de lecture.
-  Ctrl + E coupe la, Ctrl + D repete juste apres, R retourne, Suppr enleve. Tout reste dans la meme lane.
+- Samples et courbes se touchent ensemble, sans mode : un point se cree sur le trait de la courbe, tout le reste est au sample.
+- Bandeau du nom : deplace le sample ; avec Ctrl, le duplique (aussi depuis la forme d'onde). Clic dans la forme d'onde : pose la tete
+  de lecture. Ctrl + E coupe la, Ctrl + D repete juste apres, R retourne, Suppr enleve. Tout reste dans la meme lane.
 - Bord : coupe. Maj + bord : etire. Coin du haut : longueur du fondu ; tire sur le voisin colle, il fait un fondu enchaine. Coin du
   bas : le bord et le fondu ensemble, le haut du fondu ne bouge pas. Alt sur la ligne d'un fondu : la courbe (double-clic : droite).
 - Ctrl + Maj + glisser : fait defiler le contenu, le bloc ne bouge pas. Fichier entier : rien a defiler ; en boucle, ca tourne.
@@ -72,18 +75,24 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
 - Pitch en demi-tons et decalage en Hz ne deplacent pas le sample ni ne changent sa duree. Sans reglage, le son est celui du fichier.
 - Aucun random ne touche aux samples. Sources ne fait rien sur ces lanes.
 
-Deposer un fichier audio : un menu demande Audio ou Granulaire. Sur une lane Audio, le sample s'ajoute la ou on le lache ; sur une
+- Onglet Source : fleches et liste changent le sample choisi, Charger en ajoute un a la tete de lecture. Clic droit sur le de : un sample
+  au hasard.
+
+Deposer un son (fichier, ou depuis la bibliotheque de samples) : un menu demande Audio, Granulaire ou Noise. Sur une lane Audio, le sample s'ajoute la ou on le lache ; sur une
 autre, elle change de type ; dans le vide, une nouvelle lane nait.
 
-## Presets et tonalite
+## Presets, samples et pitch
 
-- Navigateur en haut : 88 presets d'usine en huit categories (Whoosh, Sweep atonal, Echo riser, Downfall, Tonal riser, Vocal based,
-  Ear candy, Instrument based), plus User. Recherche, etoiles, precedent et suivant. Enregistrer, renommer, supprimer, exporter : un
-  fichier par preset, avec ses samples. On en recoit un en le deposant sur la fenetre.
+- Navigateur en haut : 58 presets d'usine en neuf categories (Whoosh, Sweep atonal, Echo riser, Downfall, Tonal riser, Vocal based,
+  Ear candy, Instrument based, Impact), plus User. Le plugin s'ouvre sur Init. Chaque preset sonne des la note, sans attente. Recherche,
+  favoris, precedent et suivant. Enregistrer, renommer, supprimer, exporter : un fichier par preset, avec ses samples. On en recoit un
+  en le deposant sur la fenetre. Un clic ailleurs ou la croix ferme.
+- Bibliotheque de samples, a gauche du navigateur : familles d'usine, un dossier a soi, sons deja charges, avec leur forme d'onde. Clic :
+  ecouter. Glisser vers les lanes : poser.
 - Presets d'automation, bouton Presets d'une lane : plusieurs courbes d'un coup, calees sur la ligne centrale et la duree. Ils
   remplacent seulement les reglages qu'ils contiennent et allument leurs effets. Dix d'usine, et une categorie User (un fichier chacun).
-- Tonalite, en haut a gauche : transpose d'un coup les synthes et les sons qui ont une hauteur, au plus court, et reste quand on
-  change de preset. Les bruits et percussions ne bougent pas ; chaque sample peut forcer oui ou non.
+- Pitch, en haut a gauche : transpose toutes les sources de -24 a +24 demi-tons, Maj pour le reglage fin. Il revient a zero quand on
+  change de preset. Il remplace la Tonalite de la 0.3.0 ; un ancien projet garde sa hauteur.
 
 ## Reglages en facade
 
@@ -100,11 +109,11 @@ D'autres pages portent le reste (source, effets, mouvement, master). `l1_` exist
 | `l1_passage` | Passage | 0 a 100 % | 0 % | le son frole l'auditeur a la ligne centrale |
 | `master_in` | Entree | silence a +12 dB | 0 dB | le niveau qui entre dans les effets du master ; coupe, leur queue continue |
 
-Volume de lane : un fader couche sous les types d'une lane ouverte, le meme reglage que Sortie (apres les effets). Sur le master, l'Entree.
+Volume de lane, et VU-metre dans le meme trait : un fader couche sous les types d'une lane ouverte, le meme reglage que Sortie (apres les effets). Sur le master, l'Entree.
 
 Couleur de lane : clic droit, Couleur, huit teintes Droz ; la forme d'onde la prend.
 
-Pitch : Maj + glisser va par demi-tons pleins, sur le potard comme sur un point de courbe.
+Pitch : Maj + glisser va par demi-tons pleins, sur le potard comme sur un point de courbe. Sur le Pitch general, c'est l'inverse : Maj affine.
 
 Chaine d'effets : clic molette ou Ctrl + Alt + glisser la fait defiler.
 
@@ -112,7 +121,7 @@ Menu + Automation : pastille pleine devant un reglage deja dessine, creuse s'il 
 
 Lanes : nommees Lane 1, Lane 2... selon leur place, renommables. Tete de lane : poignee pour la deplacer a la souris, muet,
 solo (il l'emporte sur le muet), cadenas (aucun random n'y touche), de (random des automations de cette lane seulement ; clic
-droit : automations, source ou tout). Les effets se deplacent aussi a
+droit : automations, source, tout, ou un sample au hasard). Les effets se deplacent aussi a
 la souris. Alt + molette regle la hauteur d'une lane ouverte, sans toucher aux autres ; gardee dans le projet. Plus petit que le minimum : la lane se replie. Repliee et agrandie : elle s'ouvre.
 
 Cadenas : au-dessus de chaque reglage, a cote de chaque choix (table, bruit, sample, voix, modes) et sur chaque courbe
@@ -124,8 +133,8 @@ valeur). Sur Mac, Ctrl + clic vaut un clic droit : les deux marchent.
 Clic droit sur une lane : reinitialiser toutes ses automations d'un coup (courbes et liens). Les reglages reprennent leur valeur,
 les courbes maitresses restent, et c'est annulable.
 
-Ecoute : une tete de lecture se pose d'un clic sur la regle, un glisser choisit une zone, la boucle la repete. C'est le bouton
-Jouer du plugin ; une note MIDI joue toujours la transition entiere, depuis le debut. Partir du milieu doit sonner comme si on
+Ecoute : un clic sur la regle, ou le triangle blanc, pose le depart : Jouer et la note MIDI partent de la (garde dans le projet et le
+preset, double-clic : le debut). Un glisser choisit une zone, pour Jouer seulement ; la boucle la repete. Partir du milieu doit sonner comme si on
 avait joue depuis le debut, queues d'effets comprises : l'ecoute se fait sur un rendu calcule en arriere-plan.
 
 Automations : points et crayon (touche B, le curseur devient un crayon), pente des segments (Alt + glisser entre deux points), Alt sur un point = sans la grille, selection au rectangle, copier, coller, grille, annuler,
@@ -134,8 +143,8 @@ Le volume se dessine en dB. Une lane repliee montre ses courbes superposees dans
 celles utilisees, un bouton + ajoute les autres. Une couleur par famille de reglage, la meme dans toutes les lanes.
 
 Trois randoms globaux. La jauge va a 150 % : jusqu'a 100 %, ce qui est decrit ici. Au-dela, les courbes (maitresses comprises) deviennent
-sauvages : points en plus, tendances renversees, coupures. Le sommet du volume reste a la ligne centrale. Meme a 150 % ne bougent jamais :
-duree, ligne centrale, ce qui est verrouille, samples Audio, effets eteints, resonance au-dessus de 30 %.
+sauvages : points en plus, tendances renversees, coupures, l'action serree autour de la ligne centrale. Le sommet du volume reste a la ligne centrale. Meme a 150 % ne bougent jamais :
+duree, ligne centrale, ce qui est verrouille, samples Audio, effets eteints, resonance au-dessus de 30 %. Le spray tire ne depasse jamais 20 %.
 
 Detail :
 
@@ -161,7 +170,7 @@ avec le nom visible. Le depot et l'installeur sont publics : seulement des sons 
 ## Cas limites
 
 - Silence en entree, puis reprise du son : instrument, pas d'entree audio. Sans note, silence. Apres la fenetre, les
-  queues s'eteignent puis silence complet (feedback du delai borne sous 100 %).
+  queues s'eteignent puis silence complet (sous -72 dB, elles s'effacent en une seconde ; feedback du delai borne sous 100 %).
 - Niveau d'entree a 0 dBFS, reglages au maximum : le limiteur tient la sortie, aucune valeur non finie ne sort.
 - Transport arrete, boucle, saut de position, changement de tempo : la transition vit sur sa propre horloge, lancee par la
   note ; transport arrete, elle joue quand meme. Tempo lu en continu (la fenetre suit) ; absent : 120.
@@ -206,6 +215,7 @@ avec le nom visible. Le depot et l'installeur sont publics : seulement des sons 
 - SUPPOSE : boucler, ou reprendre un fichier entier, s'arrete au sample suivant au lieu de le recouvrir ; seul un geste a la souris recouvre.
 - SUPPOSE : un sample qui suit le tempo (warp) garde ses fondus en proportion.
 - SUPPOSE : un random ne choisit jamais pre ou post.
-- A trier par yoy : les 80 nouveaux presets sont mesures (tous sonnent, meme niveau), pas ecoutes.
+- SUPPOSE : sous -72 dB, la queue d'une reverb s'efface en une seconde.
+- SUPPOSE : le Pitch general touche aussi les bruits et percussions poses en Audio ou en Granulaire.
 - SUPPOSE : "Tout" au clic droit du de d'une lane = ses reglages, ses courbes et sa source.
 - SUPPOSE : un ancien projet avec une courbe sur un reglage qui n'est plus automatisable la perd ; le potard reprend la main.

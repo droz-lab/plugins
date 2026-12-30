@@ -120,6 +120,11 @@ void Discret::paintButton (juce::Graphics& g, bool survol, bool)
             g.strokePath (q, juce::PathStrokeType (1.4f));
             break;
         }
+        case Dessin::croix:
+            g.setColour (gris);
+            g.drawLine (centre.x - 5, centre.y - 5, centre.x + 5, centre.y + 5, 1.6f);
+            g.drawLine (centre.x - 5, centre.y + 5, centre.x + 5, centre.y - 5, 1.6f);
+            break;
         case Dessin::texte:
             g.setColour (on ? c::accent : gris);
             g.setFont (droz::ui::body (13.0f));
@@ -167,6 +172,8 @@ juce::String Contexte::texte (const Lane& l, int id, float y) const
 {
     if ((id == dl_time && l.ch[chDelaiSync] == 1) || (id == r_pre && l.ch[chPreSync] == 1))
         return ccb::DelayProcessor::divisions()[(size_t) ccb::DelayProcessor::nearestDivision (juce::jmax (8.0f, vraie (id, y)), p.bpm())].name;
+    if ((id == l1_spd && l.ch[chLfo1Sync] == 1) || (id == l2_spd && l.ch[chLfo2Sync] == 1))
+        return fr (divisions()[(size_t) divisionDe (y)].nom);
     return texteDe (id, y);
 }
 juce::String Contexte::ecrit (int rang, float y) const
@@ -647,13 +654,70 @@ void Contexte::supprimerBloc (int uid, int num)
     changerLane (uid, [num] (Lane& x) { std::erase_if (x.blocs, [num] (const RefSample& s) { return s.num == num; }); });
 }
 
-void Contexte::modeAudio (bool oui)
+juce::String Contexte::sonDe (int uid) const
 {
-    if (std::exchange (vue.audio, oui) == oui)
+    const auto* l = lane (uid);
+    if (l == nullptr)
+        return {};
+    if (l->type == Type::audio)
+        return blocChoisi (uid) != nullptr ? blocChoisi (uid)->id : juce::String();
+    return l->type == Type::grain ? l->smp.id : l->type == Type::noise ? l->perso : juce::String();
+}
+
+bool Contexte::remplacerSon (int uid, const Echantillon& s)
+{
+    juce::String erreur;
+    const auto id = p.banque.prendre (s, erreur);
+    const auto* l = lane (uid);
+    if (id.isEmpty() || l == nullptr)
+    {
+        dire (erreur);
+        return false;
+    }
+    if (l->type == Type::audio)
+    {
+        const auto* b = blocChoisi (uid);
+        if (b == nullptr)
+            return poserSon (s, uid, Type::audio, vue.debut);
+        changerBloc (uid, b->num, [&] (RefSample& x) { x.id = id; });
+    }
+    else
+        changerLane (uid, [&] (Lane& x) { (x.type == Type::noise ? x.perso : x.smp.id) = id; });
+    dire (erreur.isNotEmpty() ? erreur : p.banque.nomDe (id));
+    return true;
+}
+
+void Contexte::parcourir (int uid, int d)
+{
+    const auto* l = lane (uid);
+    if (l == nullptr)
         return;
-    oublierPoints();
-    dire (oui ? fr ("Mode Audio : les samples, leurs bords et leurs fondus. A : revenir aux automations.") : fr ("Mode Automation : les courbes, par-dessus les samples. A : revenir aux samples."));
-    suite();
+    const auto id = sonDe (uid);
+    if (l->type == Type::noise && id.isEmpty())
+    {
+        const int n = nomsChoix (chNoise).size();
+        return changerLane (uid, [=] (Lane& x) { x.ch[chNoise] = (x.ch[chNoise] + d + n) % n; });
+    }
+    const auto tous = samples();
+    const auto chemin = p.banque.fichierDe (id);
+    int k = d > 0 ? -1 : (int) tous.size();
+    for (int i = 0; i < (int) tous.size(); ++i)
+        if (id.isNotEmpty() && (tous[(size_t) i].id == id || (chemin.isNotEmpty() && tous[(size_t) i].fichier.getFullPathName() == chemin)))
+            k = i;
+    const int n = (int) tous.size();
+    for (int essais = 0; essais < juce::jmin (n, 20); ++essais) // un fichier illisible se saute
+        if (k = (k + d + n) % n; remplacerSon (uid, tous[(size_t) k]))
+            return;
+}
+
+void Contexte::auHasard (int uid)
+{
+    const auto tous = samples();
+    const auto id = sonDe (uid);
+    for (int essais = 0; essais < 8; ++essais)
+        if (const auto& s = tous[(size_t) (graine() % (juce::uint32) tous.size())]; s.id != id || id.isEmpty())
+            if (remplacerSon (uid, s))
+                return;
 }
 
 juce::PopupMenu Contexte::menuBloc (int uid, int num, double u)
@@ -675,16 +739,8 @@ juce::PopupMenu Contexte::menuBloc (int uid, int num, double u)
     ligne (menu, fr ("Warp : garde la hauteur et suit le tempo"), sur ([bpm] (RefSample& x) { warperBloc (x, ! x.warp, bpm); }), {}, true, s->warp);
     ligne (menu, fr ("Vitesse d'origine"), sur ([bpm] (RefSample& x) { x.vitesse = 1; x.tempo = bpm; }), {}, std::abs (s->vitesseA (bpm) - 1) > 1.0e-4);
     menu.addSeparator();
-    juce::PopupMenu t;
-    t.setLookAndFeel (&editeur.getLookAndFeel());
-    const int k = p.banque.cleDe (s->id);
-    ligne (t, "Selon le son (" + (k >= 0 ? fr ("tonal : il suit") : fr ("sans tonalité connue : il ne bouge pas")) + ")", sur ([] (RefSample& x) { x.tonal = 0; }), {}, true, s->tonal == 0);
-    ligne (t, "Oui", sur ([] (RefSample& x) { x.tonal = 1; }), {}, true, s->tonal == 1);
-    ligne (t, "Non", sur ([] (RefSample& x) { x.tonal = 2; }), {}, true, s->tonal == 2);
-    menu.addSubMenu (fr ("Suivre la tonalité"), t);
     ligne (menu, "Enlever les fondus", sur ([] (RefSample& x) { x.fondus = { 0, 0 }; x.pentes = { 0, 0 }; }), {}, s->fondus[0] > 0 || s->fondus[1] > 0);
     ligne (menu, "Reprendre le fichier entier", sur ([] (RefSample& x) { bouclerBloc (x, false); x.depart = 0; x.fin = 1; }), {}, s->boucle || s->depart > 0 || s->fin < 1);
-    ligne (menu, fr ("Choisir un autre fichier..."), [this, uid, num] { choisirBloc (uid, num); chargerSon (uid); });
     return menu;
 }
 
@@ -701,7 +757,7 @@ void Contexte::tirer (int uid, Quoi q)
     changer ([&] (Etat& x)
     {
         if (q != Quoi::automations)
-            x = varierSources (x, graine(), p.banque.tous(), uid);
+            x = varierSources (x, graine(), p.banque.tirables (sonsUtiles (x)), uid);
         if (q == Quoi::tout)
             x = varier (x, d, graine(), uid);
         if (q != Quoi::source)
@@ -719,8 +775,10 @@ juce::PopupMenu Contexte::menuDe (int uid)
     const bool source = l->type != Type::master && l->type != Type::audio;
     menu.addSectionHeader ("Random de " + nom (uid));
     ligne (menu, "Automations", [this, uid] { tirer (uid, Quoi::automations); });
-    ligne (menu, source ? juce::String ("Source") : l->type == Type::audio ? fr ("Source (jamais sur une lane audio)") : fr ("Source (le master n'en a pas)"), [this, uid] { tirer (uid, Quoi::source); }, {}, source);
+    ligne (menu, source ? juce::String ("Source") : l->type == Type::audio ? fr ("Source (pas sur une lane audio : Sample au hasard)") : fr ("Source (le master n'en a pas)"), [this, uid] { tirer (uid, Quoi::source); }, {}, source);
     ligne (menu, "Tout", [this, uid] { tirer (uid, Quoi::tout); });
+    if (l->type == Type::audio)
+        ligne (menu, "Sample au hasard", [this, uid] { auHasard (uid); });
     return menu;
 }
 
