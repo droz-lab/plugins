@@ -469,6 +469,7 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
         const auto& k = kits[n - 1];
         auto r = base (Role::batterie);
         r.duree = k.duree; r.saturation = k.saturation; r.espace = k.espace; r.liens = {};
+        r.niveau = std::pow (10.0f, niveauxDesFrappes[n - 1] / 20.0f);
         s.push_back ({ std::string ("humus-") + preset (n).id + "-" + suffixeDuRole (Role::batterie), k.nom, n, Role::batterie, r, k.kit, {} });
     }
 
@@ -494,6 +495,7 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
         const auto& c = caracteres[lequel[n - 1]];
         auto r = base (Role::fx);
         r.duree = c.duree; r.saturation = c.saturation; r.espace = c.espace; r.liens = {};
+        r.niveau = std::pow (10.0f, niveauxDesFrappes[nombreDePresets + n - 1] / 20.0f);
         std::array<ReglagesPiece, nombreDePieces> p {};
         for (auto& une : p)
             une.couleur = c.couleur;

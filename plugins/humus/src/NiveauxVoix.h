@@ -10,7 +10,7 @@ constexpr float niveauxDesVoix[138] = {
     -3.2f, 3.1f, -5.3f, // Soul (6/8)
     6.0f, -0.9f, -5.2f, // Prélude (arpèges)
     -6.3f, -1.7f, -7.0f, // Metal lent (doom)
-    -4.0f, 0.4f, -7.6f, // Ambient
+    -4.0f, 0.4f, -7.1f, // Ambient
     -0.0f, 0.0f, -5.1f, // Ballade pop
     3.9f, -1.1f, -3.0f, // Reggae (one drop)
     0.9f, 3.2f, -4.1f, // Lo-fi hip-hop
@@ -18,7 +18,7 @@ constexpr float niveauxDesVoix[138] = {
     -7.6f, -3.1f, -3.0f, // Trip-hop
     4.1f, -1.5f, -3.9f, // Blues
     0.9f, -0.5f, -6.9f, // Hip-hop (boom bap)
-    -0.6f, 4.2f, -7.2f, // Chillout et downtempo
+    -0.6f, 4.2f, -6.0f, // Chillout et downtempo
     3.4f, 3.3f, -4.8f, // Reggaeton
     3.3f, -0.3f, -3.6f, // Classique
     1.4f, 0.4f, -5.9f, // Folk
@@ -30,8 +30,8 @@ constexpr float niveauxDesVoix[138] = {
     -4.3f, 6.0f, -5.1f, // Pop synthé
     1.3f, 0.6f, 1.4f, // Country (train)
     -6.3f, -2.5f, -5.3f, // Blues rock
-    1.4f, 4.2f, -6.8f, // Deep house
-    4.1f, 6.0f, -7.0f, // Dub techno
+    1.4f, 4.2f, -6.1f, // Deep house
+    4.1f, 6.0f, -6.7f, // Dub techno
     1.6f, 4.9f, -5.7f, // Electro (house)
     1.5f, 3.3f, -1.3f, // Bossa nova
     2.2f, 2.1f, -9.4f, // Techno
@@ -41,9 +41,9 @@ constexpr float niveauxDesVoix[138] = {
     4.9f, 3.8f, -3.5f, // Jazz
     2.7f, -1.6f, -0.9f, // Trap
     4.1f, -0.5f, -3.9f, // Ska
-    3.0f, 2.0f, -9.1f, // Psytrance
+    3.0f, 2.0f, -8.2f, // Psytrance
     4.1f, 0.3f, -2.2f, // Jazz valse
-    4.1f, 3.1f, -8.4f, // Dark psy
+    4.1f, 3.1f, -8.2f, // Dark psy
     1.8f, 1.7f, -5.3f, // Valse
     3.0f, 2.6f, -5.6f, // Drum and bass
     -5.4f, -3.3f, -3.1f, // Punk

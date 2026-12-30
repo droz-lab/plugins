@@ -254,7 +254,6 @@ private:
     void voisin (int sens);
     int annonceMontree = 0, ticsSon = 0;
 
-    /** Entend le clic d'une personne sur un bouton de role (pas une automation ni un rappel d'etat). */
     juce::Rectangle<int> zoneLiens;
     juce::String aideDeBase;
     int resteMessage = 0, liensMontres = -1; // tics avant que le pied reprenne son texte ; nombre de lignes placees

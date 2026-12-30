@@ -500,7 +500,7 @@ void testerLesFrappes()
     PluginProcessor neuf;
     neuf.prepareToPlay (48000.0, 512);
     const float avecCourbe = jouerNappe (p), sansCourbe = jouerNappe (neuf);
-    verifier (std::abs (avecCourbe - sansCourbe) < 0.5f * sansCourbe, "retour a une voix : la courbe des FX n'a pas ferme le son",
+    verifier (avecCourbe > 0.8f * sansCourbe, "retour a une voix : la courbe des FX n'a pas ferme le son",
               std::to_string (avecCourbe) + " " + std::to_string (sansCourbe));
 }
 

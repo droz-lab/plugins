@@ -8,6 +8,7 @@
 #pragma once
 
 #include "Niveaux.h"
+#include "NiveauxFrappes.h"
 #include "NiveauxVoix.h"
 #include "frappes/Frappes.h"
 #include "moteur/Moteur.h"

@@ -4,10 +4,13 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <functional>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <new>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -341,6 +344,72 @@ void testsCommuns (const std::string& nom, const std::function<std::unique_ptr<M
     compter = false;
     verifier (allocations == 0, nom + " : aucune allocation en jouant", std::to_string (allocations));
 }
+/** Les kits viennent de la Drum Machine de Zomban : son son peut changer sans que Humus le sache. Chaque son de chaque kit
+    a donc son empreinte dans tests/empreintes_batterie.txt (niveau, brillance, longueur). Un ecart ne bloque personne : il
+    s'ecrit dans le resume du run. Seul un kit disparu ou un son devenu muet est un echec, les presets de Humus le jouent.
+    Son change expres : `humus_frappes_tests --empreintes` reecrit le fichier. */
+void testsEmpreintes (bool ecrire)
+{
+    struct Empreinte { double niveau, brillance, longueur; };
+    const auto mesurer = [] (int kit, int note) {
+        auto m = batterie (kit, 48000.0);
+        m->noteOn (note, 0.8f);
+        Rendu r;
+        r.ajouter (*m, 48000);
+        const double tout = r.efficace (0, 12000);
+        double pente = 0.0;
+        for (size_t i = 1; i < 12000; ++i)
+            pente += std::pow (static_cast<double> (r.g[i]) - r.g[i - 1], 2.0);
+        const double crete = r.crete();
+        size_t fin = r.g.size();
+        while (fin > 480 && r.crete (fin - 480, fin) < 0.1 * crete)
+            fin -= 480;
+        return Empreinte { db (tout), db (std::sqrt (pente / 24000.0) / std::max (tout, 1.0e-9)), static_cast<double> (fin) / 48.0 };
+    };
+    if (ecrire)
+    {
+        std::ofstream f (HUMUS_EMPREINTES);
+        f << "# kit note niveau_dB brillance_dB longueur_ms (refait par humus_frappes_tests --empreintes)\n" << std::fixed << std::setprecision (1);
+        for (int kit = 0; kit < humus::Batterie::nombreDeKits(); ++kit)
+            for (const int note : notesDeCompost)
+            {
+                const auto e = mesurer (kit, note);
+                f << humus::Batterie::identifiantDuKit (kit) << " " << note << " " << e.niveau << " " << e.brillance << " " << e.longueur << "\n";
+            }
+        std::printf ("empreintes ecrites : %s\n", HUMUS_EMPREINTES);
+        return;
+    }
+    std::ifstream f (HUMUS_EMPREINTES);
+    std::string ligne, perdus, changes;
+    int lus = 0, ecarts = 0;
+    while (std::getline (f, ligne))
+    {
+        std::istringstream mots (ligne);
+        std::string id;
+        int note = 0;
+        Empreinte avant {};
+        if (ligne.empty() || ligne[0] == '#' || ! (mots >> id >> note >> avant.niveau >> avant.brillance >> avant.longueur))
+            continue;
+        ++lus;
+        const int kit = humus::Batterie::rangDuKit (id.c_str());
+        const auto e = kit >= 0 ? mesurer (kit, note) : Empreinte { -240.0, 0.0, 0.0 };
+        if (e.niveau < -60.0)
+            perdus += id + " " + std::to_string (note) + ", ";
+        else if (std::abs (e.niveau - avant.niveau) > 1.0 || std::abs (e.brillance - avant.brillance) > 1.5
+                 || std::abs (e.longueur - avant.longueur) > 20.0 + 0.15 * avant.longueur)
+        {
+            ++ecarts;
+            changes += "- kit " + id + ", note " + std::to_string (note) + " : niveau " + std::to_string (e.niveau - avant.niveau) + " dB, brillance "
+                       + std::to_string (e.brillance - avant.brillance) + " dB, longueur " + std::to_string (e.longueur - avant.longueur) + " ms\n";
+        }
+    }
+    verifier (lus > 0, "les empreintes des kits se lisent", std::to_string (lus));
+    verifier (perdus.empty(), "chaque son des kits de la Drum Machine existe encore", perdus);
+    std::printf ("info   sons de la Drum Machine changes depuis les empreintes : %d\n%s", ecarts, changes.c_str());
+    if (const char* resume = std::getenv ("GITHUB_STEP_SUMMARY"); resume != nullptr && ecarts > 0)
+        std::ofstream (resume, std::ios::app) << "### Humus : " << ecarts << " son(s) de la Drum Machine ont change\n\nLe role Batterie de Humus joue ces kits. Rien n'est bloque : "
+                                                 "a ecouter dans Humus, puis `humus_frappes_tests --empreintes` pour en prendre acte.\n\n" << changes;
+}
 } // namespace
 
 void* operator new (std::size_t taille)
@@ -354,8 +423,14 @@ void* operator new (std::size_t taille)
 void operator delete (void* p) noexcept { std::free (p); }
 void operator delete (void* p, std::size_t) noexcept { std::free (p); }
 
-int main()
+int main (int argc, char** argv)
 {
+    if (argc > 1 && std::string (argv[1]) == "--empreintes")
+    {
+        testsEmpreintes (true);
+        return 0;
+    }
+    testsEmpreintes (false);
     testsBatterie();
     testsFx();
     testsCommuns<humus::Batterie> ("batterie", [] (double fe) { return batterie (18, fe); }, { std::begin (notesDeCompost), std::end (notesDeCompost) });

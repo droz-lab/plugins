@@ -110,7 +110,7 @@ void EcranHumus::dessinerFrappes (juce::Graphics& g, juce::Rectangle<float> area
         vues[i] = n;
         auto colonne = area.withX (area.getX() + pas * (float) i).withWidth (pas).reduced (3.0f, 0.0f);
         g.setColour (couleurs::dim);
-        g.drawText (droz::ui::upper (texte (nomDePiece (role, i))), colonne.removeFromBottom (14.0f), juce::Justification::centred, true);
+        g.drawFittedText (droz::ui::upper (texte (nomDePiece (role, i))), colonne.removeFromBottom (14.0f).expanded (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         colonne.removeFromBottom (4.0f);
         g.setColour (couleurs::line);
         g.drawRect (colonne, 1.0f);

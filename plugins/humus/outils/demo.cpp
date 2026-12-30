@@ -7,6 +7,8 @@
 //                                 joue une piste d'un fichier MIDI (ceux de Compost : plugins/compost/recettes/banque/mid)
 //                                 avec un son d'usine ; `facteur` multiplie ses niveaux, pour trouver son calibrage
 #include "Sons.h"
+#include "frappes/Batterie.h"
+#include "frappes/Fx.h"
 
 #include <chrono>
 #include <cstdio>
@@ -15,6 +17,7 @@
 #include <cstdlib>
 #include <functional>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -682,16 +685,75 @@ std::vector<Note> lireMidi (const std::string& chemin, const std::string& piste,
 int listerSons()
 {
     for (const auto& s : humus::sonsDUsine())
-        if (s.role != humus::Role::batterie && s.role != humus::Role::fx) // ceux-la ne passent pas par ce moteur
-            std::printf ("%s|%d|%s|%s\n", s.id.c_str(), s.preset, humus::preset (s.preset).nom, s.nom);
+        std::printf ("%s|%d|%s|%s\n", s.id.c_str(), s.preset, humus::preset (s.preset).nom, s.nom);
     return 0;
+}
+
+/** Les transitions d'une fin de partie, comme Compost les ecrit : il n'y en a pas dans ses motifs d'exemple. */
+std::vector<Note> phraseFx()
+{
+    return { { 0, 8, 36, 110 },   { 16, 16, 45, 90 }, { 48, 16, 41, 90 },  { 64, 60, 39, 100 }, { 96, 32, 40, 90 }, { 112, 16, 38, 100 },
+             { 120, 8, 37, 100 }, { 128, 8, 36, 120 }, { 128, 16, 44, 110 }, { 160, 4, 42, 100 }, { 176, 16, 37, 100 }, { 192, 8, 36, 110 } };
+}
+
+/** Les roles Batterie et FX : memes reglages que le plugin, sans mouvement ni message. */
+Son jouerFrappes (const std::vector<Note>& notes, double bpm, double doubles, const humus::SonUsine& son)
+{
+    const auto& r = son.reglages;
+    humus::ReglagesFrappes f;
+    for (size_t i = 0; i < f.pieces.size(); ++i)
+        f.pieces[i] = son.pieces[i];
+    f.energie = r.energie;
+    f.souffle = r.souffle;
+    f.eclat = r.eclat;
+    f.timbre = r.timbre;
+    f.epaisseur = r.epaisseur;
+    f.espace = r.espace;
+    f.saturation = r.saturation;
+    f.hauteur = r.hauteur;
+    f.duree = r.duree;
+    f.accent = r.accent;
+    const auto batterie = std::make_unique<humus::Batterie>();
+    const auto fx = std::make_unique<humus::Fx>();
+    const bool kit = son.role == humus::Role::batterie;
+    batterie->preparer (fe);
+    fx->preparer (fe);
+    if (kit)
+        batterie->poserKit (humus::Batterie::rangDuKit (son.kit));
+    batterie->regler (f, {});
+    fx->regler (f, {});
+    batterie->transport (bpm);
+    fx->transport (bpm, 4.0);
+    const double parDouble = fe * 15.0 / bpm;
+    Son s;
+    s.g.resize ((size_t) (doubles * parDouble));
+    s.d.resize (s.g.size());
+    constexpr int bloc = 16;
+    for (size_t i = 0; i + bloc <= s.g.size(); i += bloc)
+    {
+        const auto ici = [&] (double quand) { const auto e = (size_t) (quand * parDouble); return e >= i && e < i + bloc; };
+        for (const auto& n : notes)
+        {
+            if (! kit && ici (n.debut + n.duree))
+                fx->noteOff (n.numero);
+            if (ici (n.debut))
+                kit ? batterie->noteOn (n.numero, (float) n.velocite / 127.0f) : fx->noteOn (n.numero, (float) n.velocite / 127.0f);
+        }
+        kit ? batterie->rendre (s.g.data() + i, s.d.data() + i, bloc) : fx->rendre (s.g.data() + i, s.d.data() + i, bloc);
+    }
+    for (auto* cote : { &s.g, &s.d })
+        for (auto& x : *cote)
+            x *= r.niveau;
+    return s;
 }
 
 int jouerSon (const std::string& id, const std::string& midi, const std::string& piste, const std::string& sortie, float facteur)
 {
     const int rang = humus::rangDuSon (id.c_str());
     double bpm = 120.0;
-    const auto notes = lireMidi (midi, piste, bpm);
+    auto notes = lireMidi (midi, piste, bpm);
+    if (rang >= 0 && humus::sonsDUsine()[(size_t) rang].role == humus::Role::fx && notes.empty())
+        notes = phraseFx();
     if (rang < 0 || notes.empty())
     {
         std::printf ("son ou piste introuvable : %s, %s\n", id.c_str(), piste.c_str());
@@ -702,6 +764,8 @@ int jouerSon (const std::string& id, const std::string& midi, const std::string&
     double fin = 0.0;
     for (const auto& n : notes)
         fin = std::max (fin, n.debut + n.duree);
+    if (const auto& son = humus::sonsDUsine()[(size_t) rang]; son.role == humus::Role::batterie || son.role == humus::Role::fx)
+        return ecrireWav (sortie, jouerFrappes (notes, bpm, fin + 24.0, son)) ? 0 : 1;
     return ecrireWav (sortie, jouer (notes, bpm, fin + 8.0, reglages)) ? 0 : 1;
 }
 } // namespace
