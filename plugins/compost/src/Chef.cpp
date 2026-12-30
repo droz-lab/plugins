@@ -2111,6 +2111,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     const Reglages& ru = d.decoupee ? d.reglages : r;
     if (! tableDe (composition, t, erreur))
         return false;
+    t.jeuxSons = r.jeuxSons;
     ecrireOrthographe (base, composition, t);
     if (! ecrireMotif (base, r.motif, t, erreur))
         return false;

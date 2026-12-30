@@ -109,6 +109,18 @@ int PluginProcessor::indicePrincipal (const juce::String& id)
     return -1;
 }
 
+int PluginProcessor::numeroEsthetique (const juce::String& esthetique)
+{
+    // Ordre fige : les jeux de sons de Humus portent ces numeros. Une esthetique nouvelle s'ajoute a la fin.
+    static const char* const noms[] = { "Classique", "Pop rock", "Folk et country", "Metal", "Punk", "Blues", "Jazz", "Soul et funk",
+                                        "Hip-hop", "Reggae", "Latin et Bresil", "Chillout et Downtempo", "Electro", "Techno",
+                                        "Psytrance et Goa" };
+    for (int k = 0; k < static_cast<int> (std::size (noms)); ++k)
+        if (esthetique == noms[k])
+            return k + 1;
+    return 0;
+}
+
 juce::String PluginProcessor::principalCourant() const
 {
     const juce::ScopedLock v (verrouEmplacements);
@@ -117,8 +129,12 @@ juce::String PluginProcessor::principalCourant() const
 
 void PluginProcessor::nommerPrincipal (const juce::String& id)
 {
+    const int k = indicePrincipal (id);
     const juce::ScopedLock v (verrouEmplacements);
-    idPrincipal = indicePrincipal (id) >= 0 ? id : juce::String();
+    idPrincipal = k >= 0 ? id : juce::String();
+    const int jeu = k >= 0 ? numeroEsthetique (banquePrincipale()[static_cast<size_t> (k)].esthetique) : 0;
+    for (auto& j : jeuxSons)
+        j = jeu;
 }
 
 bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
@@ -238,6 +254,10 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
     {
         const juce::ScopedLock v (verrouEmplacements);
         idPrincipal = x.id;
+        const int jeu = numeroEsthetique (x.esthetique);
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+            if (! roleVerrouille (r))
+                jeuxSons[static_cast<size_t> (r)] = jeu;
     }
     nommerPresetCourant ({}); // le menu Preset ne nomme plus un preset d'avant
     erreur.clear();

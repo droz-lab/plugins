@@ -3,6 +3,14 @@
 Responsable : fx
 
 
+> Lien avec Humus et couleurs communes (30/12, chaine 9, Compost 0.1.52, moteur inchange) : CC 119 = numero de
+> l'esthetique du preset principal (`PluginProcessor::numeroEsthetique`, ordre fige, 1 a 15), par role joue sauf batterie et
+> FX. Le numero voyage dans `Reglages::jeuxSons` puis `Table::jeuxSons` : les pupitres le recoivent avec la table du chef.
+> Un numero par role, pour que le cadenas garde celui d'avant ; etat `jeux_sons` (absent : l'esthetique du preset pour
+> tous). Le plan disait Program Change (choix de Fx : le son suit Compost) : JUCE ne les donne pas a un VST3, d'ou le CC,
+> convenu avec le chantier Humus. Aucune note ne change. Test `lienHumus`. Contrechant en sable, fond Papier et teintes sur
+> papier pris dans `droz::ui` (PR 417). Laisse : ouvrir un Set envoie le numero ; c'est Humus qui ignore un numero deja recu
+> (sinon il ecraserait un son regle a la main). Pas essaye dans Live avec Humus (sa reception n'est pas encore sortie).
 > Etape DB faite (30/12, chaine 9, tranche 1, Compost 0.1.51, moteur 0.38.0) : suite des FX, quatre options de la voix
 > FX, coupees par defaut (tout coupe : la 0.1.50 a la note pres). Echo (frappe 42, 3e temps de la derniere mesure de
 > chaque partie), Coupure (frappe 43 tenue ; derniere mesure avant une partie plus forte : tous les roles sauf la
@@ -45,7 +53,7 @@ Responsable : fx
 > meme FX muets ; pas de coupure dans la partition MusicXML ; swing et groove passent apres la coupure dans le plugin
 > (accords verifies avec chaque groove et chaque motif ; pas de test hors 4/4 ni en swing) ; une ligne retouchee (clip glisse) est coupee comme les autres ; forces des
 > frappes (100, 100, 110, 90) a regler a l'oreille. Pas teste : Windows, Mac, Live.
-> Suite : DD (PR `commun:`, droz::ui) ; puis CC 119 vers Humus (numero du jeu de sons de l'esthetique, PR a part).
+> Suite : DD (PR `commun:`, droz::ui).
 > Set de test (30/12, pas de code) : `Compost test 0.1.50.als` sur M2 joue Humus 0.3.0 sur les pistes Basse, Melodie et
 > Nappe, a la place des sons de Live (huit pistes) ; voir `ESSAI-LIVE.md`, "Sur M2 depuis la 0.1.50".
 > Etape DT faite (30/12, chaine 9, tranche 1, version inchangee 0.1.50, moteur inchange) : temoins musicaux du moteur

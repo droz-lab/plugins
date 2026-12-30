@@ -215,6 +215,10 @@ public:
     bool poserPrincipal (int indice, juce::String& erreur);
     juce::String principalCourant() const; // identifiant, vide : aucun
     void nommerPrincipal (const juce::String& id);
+    /** Lien avec Humus : le numero du jeu de sons d'une esthetique de la banque (1 a 15, ordre fige : Humus le connait ;
+        0 : inconnue). Il sort en CC 119 (ccJeuDeSons) sur le canal de chaque role joue, sauf batterie et FX. */
+    static int numeroEsthetique (const juce::String& esthetique);
+    static constexpr int ccJeuDeSons = 119;
     // Les reglages que gouverne un preset principal (en plus des poids et des muets), pour les tests.
     static const char* const reglagesPrincipaux[];
 
@@ -281,6 +285,8 @@ private:
 
 private:
     juce::String idPrincipal; // sous verrouEmplacements
+    // Le jeu de sons pose sur chaque role : un role a cadenas garde le sien quand un autre preset principal se pose.
+    std::array<std::atomic<int>, compost_plugin::nbRoles> jeuxSons {};
     juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
     juce::File dossierPresetsChoisi;
     // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
@@ -800,6 +806,8 @@ private:
     int dernierNumero[compost_plugin::rolesMessages] { -1, -1, -1, -1 };
     int dernierCCFx = -1, dernierNumeroFx = -1; // etape CF : la courbe des FX (repos : 0)
     bool fxParle() const noexcept;
+    int jeuxEnvoyes[compost_plugin::nbRoles] {}; // lien avec Humus : le dernier numero sorti pour chaque role (0 : aucun)
+    void envoyerJeuxSons (const compost_plugin::Table&, int echantillon) noexcept;
     float gainCanal[16] {}, gainCible[16] {};
     float coefGain = 0.01f;
     bool roleEnvoieMessages (int role) const noexcept;

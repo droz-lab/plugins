@@ -14461,6 +14461,136 @@ void etapeCF()
 /** Etape DB (chaine 9) : la suite des FX. Quatre options de la voix FX, coupees par defaut : echo (42), coupure (43, les
     roles tons se taisent une mesure avant une partie plus forte), descente de 808 (44), balayage (45, courbe en
     aller-retour). Regles fx-echo, fx-coupure, fx-descente, fx-balayage. */
+/** Lien avec Humus : le numero du jeu de sons (esthetique du preset principal) en CC 119, par role joue. */
+void lienHumus()
+{
+    using namespace compost_plugin;
+    std::set<int> vus;
+    bool connus = true;
+    for (const auto& p : PluginProcessor::banquePrincipale())
+    {
+        const int n = PluginProcessor::numeroEsthetique (p.esthetique);
+        connus = connus && n >= 1 && n <= 15;
+        vus.insert (n);
+    }
+    verifier (connus && vus.size() == 15 && PluginProcessor::numeroEsthetique ("Psytrance et Goa") == 15 && PluginProcessor::numeroEsthetique ("Inconnue") == 0,
+              "lien Humus : les 15 esthetiques de la banque ont chacune leur numero", juce::String (static_cast<int> (vus.size())));
+
+    // Les CC 119 sortis depuis "debut", par canal (dernier numero, 0 : aucun) ; "autres" : sur un canal interdit.
+    const auto recus = [] (const Banc& b, size_t debut)
+    {
+        std::array<int, 17> v {};
+        for (size_t i = debut; i < b.controles.size(); ++i)
+            if (b.controles[i].numero == PluginProcessor::ccJeuDeSons)
+                v[static_cast<size_t> (b.controles[i].canal)] = b.controles[i].valeur;
+        return v;
+    };
+    const auto attendu = [] (int basse, int reste)
+    {
+        std::array<int, 17> v {};
+        for (int r = 0; r < nbRoles; ++r)
+            if (r != partieBatterie && r != partieFx)
+                v[static_cast<size_t> (r + 1)] = r == partieBasse ? basse : reste;
+        return v;
+    };
+    const auto nommer = [] (Banc& b, const char* id)
+    {
+        juce::String e;
+        const bool ok = b.plugin->poserPrincipal (PluginProcessor::indicePrincipal (id), e);
+        b.plugin->synchroniserForme();
+        b.plugin->synchroniserPartie();
+        return ok;
+    };
+    const auto numeroDe = [] (const char* id)
+    {
+        const int k = PluginProcessor::indicePrincipal (id);
+        return k < 0 ? -1 : PluginProcessor::numeroEsthetique (PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].esthetique);
+    };
+    Banc chef;
+    chef.quatreVoix = false;
+    chef.regler ("sortie", 1.0f);
+    chef.departAvecTable();
+    chef.secondes (0.5);
+    const auto rien = recus (chef, 0);
+    chef.tete.lecture = false;
+    chef.secondes (0.1);
+    const int reggae = numeroDe ("banque-reggae"), trap = numeroDe ("banque-trap");
+    size_t debut = chef.controles.size();
+    bool pose = nommer (chef, "banque-reggae");
+    chef.plugin->chef().attendre (20000);
+    chef.secondes (0.2);
+    const auto arret = recus (chef, debut);
+    verifier (pose && reggae > 0 && trap > 0 && reggae != trap && rien == std::array<int, 17> {} && arret == attendu (reggae, reggae),
+              "lien Humus : rien sans preset principal ; pose a l'arret, le numero sort sur chaque role sauf batterie et FX",
+              juce::String (reggae) + " " + juce::String (arret[1]) + " " + juce::String (arret[2]) + " " + juce::String (arret[7]));
+
+    // Au depart de la lecture : redit, avant la premiere note ; puis plus rien, meme a l'arret.
+    debut = chef.controles.size();
+    const size_t notes = chef.evenements.size();
+    chef.tete.lecture = true;
+    const long allocs = sonde::compte.load();
+    chef.secondes (3.0);
+    const long nAlloc = sonde::compte.load() - allocs;
+    chef.tete.lecture = false;
+    chef.secondes (0.2);
+    int envois = 0;
+    juce::int64 premier = -1;
+    for (size_t i = debut; i < chef.controles.size(); ++i)
+        if (chef.controles[i].numero == PluginProcessor::ccJeuDeSons)
+        {
+            ++envois;
+            premier = premier < 0 ? chef.controles[i].echantillon : premier;
+        }
+    bool avant = premier >= 0 && chef.evenements.size() > notes;
+    if (avant)
+        avant = premier <= chef.evenements[notes].echantillon;
+    verifier (envois == nbRoles - 2 && avant && recus (chef, debut) == attendu (reggae, reggae),
+              "lien Humus : redit une fois par role au depart, pas apres la premiere note, pas de retour au repos a l'arret", juce::String (envois));
+   #if COMPOST_SONDE
+    verifier (nAlloc == 0, "lien Humus : aucune allocation dans processBlock", juce::String (nAlloc));
+   #endif
+    juce::ignoreUnused (nAlloc);
+
+    // Cadenas : la basse garde son jeu de sons ; garde dans l'etat ; un etat d'avant prend l'esthetique du preset.
+    chef.plugin->verrouillerRole (partieBasse, true);
+    pose = nommer (chef, "banque-trap");
+    chef.plugin->chef().attendre (20000);
+    chef.secondes (0.2);
+    debut = chef.controles.size();
+    chef.tete.lecture = true;
+    chef.secondes (0.5);
+    const bool cadenas = recus (chef, debut) == attendu (reggae, trap);
+    juce::MemoryBlock etat;
+    chef.plugin->getStateInformation (etat);
+    const auto relire = [&] (bool ancien)
+    {
+        auto arbre = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize())));
+        if (ancien)
+            arbre.removeProperty ("jeux_sons", nullptr);
+        juce::MemoryBlock m;
+        juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), m);
+        Banc b;
+        b.plugin->setStateInformation (m.getData(), static_cast<int> (m.getSize()));
+        b.departAvecTable();
+        b.secondes (0.5);
+        return recus (b, 0);
+    };
+    const bool garde = relire (false) == attendu (reggae, trap), vieux = relire (true) == attendu (trap, trap);
+    verifier (pose && cadenas && garde && vieux, "lien Humus : un role a cadenas garde son jeu de sons, dans l'etat aussi ; Set d'avant : celui du preset",
+              juce::String ((int) cadenas) + juce::String ((int) garde) + juce::String ((int) vieux));
+
+    // Un pupitre Nappe : son canal seul, le numero du chef.
+    Banc pupitre;
+    pupitre.regler ("mode", 1.0f);
+    pupitre.plugin->choisirRole (partieNappe);
+    pupitre.plugin->synchroniserPartie();
+    chef.secondes (0.2);
+    pupitre.secondes (1.0);
+    std::array<int, 17> nappe {};
+    nappe[static_cast<size_t> (partieNappe + 1)] = trap;
+    verifier (recus (pupitre, 0) == nappe, "lien Humus : un pupitre envoie le numero du chef, sur le canal de son role seul");
+}
+
 void etapeDB()
 {
     using namespace compost_plugin;
@@ -15068,6 +15198,7 @@ int main()
     lancer ("etapeCD", etapeCD);
     lancer ("etapeCF", etapeCF);
     lancer ("etapeDB", etapeDB);
+    lancer ("lienHumus", lienHumus);
 
     {
         Banc b;

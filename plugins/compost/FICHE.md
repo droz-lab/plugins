@@ -143,6 +143,14 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   role muet ne joue plus sur aucune piste (ses notes en cours s'arretent, la lecture reprend la ou elle en est quand on
   le rallume) ; l'ecoute au clic reste audible. Regles sur le chef, suivis par les pupitres ; un pupitre qui en change
   un l'ecrit dans le chef. Une portee retiree ("x") rend son role muet et garde ses reglages.
+- Lien avec Humus (0.1.52) : quand un preset de la banque principale est pose, chaque piste envoie le numero de son
+  esthetique en CC 119 sur le canal de son role (tous sauf batterie et FX) ; Humus, sur cette piste, charge le son qui va
+  avec. Numeros figes : 1 Classique, 2 Pop rock, 3 Folk et country, 4 Metal, 5 Punk, 6 Blues, 7 Jazz, 8 Soul et funk,
+  9 Hip-hop, 10 Reggae, 11 Latin et Bresil, 12 Chillout et Downtempo, 13 Electro, 14 Techno, 15 Psytrance et Goa. Envoye
+  quand le numero change (a l'arret tout de suite, en lecture avec les notes du nouveau preset) et redit a chaque depart de
+  lecture ; jamais de retour au repos. Rien sans preset principal. Un role a cadenas garde le numero qu'il avait. CC et
+  pas Program Change : un VST3 ne recoit pas les Program Change. Pas de reglage pour le couper (SUPPOSE : un synthe qui
+  n'est pas Humus ignore le CC 119).
 - Messages de controle (etape AK, 0.1.29, moteur 0.29.0 ; regles `messages-courbes`, `messages-ducking`,
   `messages-sortie`) : chaque role ton (basse, accords, arpege, melodie) peut sortir un CC sur son canal (1, 11, 74, 7 ou
   71), de 0 a 127, qui suit une courbe (Tension, Arche, Montee, Vague ; Aucune : 127) et baisse a chaque coup de grosse
@@ -495,7 +503,7 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
 - Voix (etape BA2) : ordre par registre, l'aigu en haut (Melodie, Contrechant, Arpege, Accords, Nappe, Basse, puis
   Batterie, puis FX depuis CF), le meme pour les portees, le bandeau des voix et le menu Joue. Une couleur par voix, la meme partout (point
   et nom de la portee, notes, titre de sa colonne de motif) : Accords bleu ciel, Basse violet, Arpege turquoise, Melodie
-  jaune, Nappe vert, Contrechant lavande, Batterie rose (couleurs de pistes de droz::ui ; plus sombres sur papier) ; FX
+  jaune, Nappe vert, Contrechant sable, Batterie rose (couleurs de pistes de droz::ui ; plus sombres sur papier) ; FX
   gris (le gris de droz::ui : les huit couleurs de pistes sont prises).
   Devant chaque nom : la croix qui retire la voix (chef) ; apres : M (muet, plein orange quand muet) et S (solo : elle
   seule sonne, les autres voix posees passent en muet ; reclic : toutes rejouent). "+ Ajouter une voix" sous la derniere.
