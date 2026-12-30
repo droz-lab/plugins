@@ -464,7 +464,7 @@ void testSources()
     const auto eteinte = jouerNote (r, 45, 12000);
     verifier (seule.g == eteinte.g && seule.d == eteinte.d, "couche B a zero : rien ne change");
 
-    // Couche B a la quinte : les deux hauteurs sont la. Couche B a l'octave du dessus, un peu fausse : elle bat.
+    // Couche B a la quinte : les deux hauteurs sont la.
     r.b.niveau = 1.0f;
     r.b.moteur = 1; // table Harmoniques a zero : un son pur
     r.b.forme = 0.0f;
@@ -764,6 +764,67 @@ void testRelecture()
               nombre (neuve, "ms") + " et " + nombre (reprise, "ms"));
 }
 
+void testSolidite()
+{
+    // Un reglage non fini pendant une note, pour chaque famille de moteur : rien ne plante, rien de non fini ne
+    // sort, et le son revient des que le reglage redevient sain.
+    const float nan = std::nanf ("");
+    for (const int moteur : { 0, 2, 6 })
+    {
+        auto r = ouvert();
+        r.a.moteur = moteur;
+        humus::Moteur m;
+        m.preparer (48000.0);
+        m.regler (r);
+        m.noteOn (57, 0.7f);
+        Son s;
+        s.ajouter (m, 2400);
+        auto abime = r;
+        abime.a.forme = abime.a.epaisseur = abime.a.fin = abime.f1.coupure = abime.f1.resonance = abime.saturation = nan;
+        abime.energie = abime.souffle = abime.eclat = abime.timbre = abime.espace = abime.mouvement = abime.grave = abime.duree = nan;
+        m.regler (abime);
+        m.hauteurMolette (nan);
+        s.ajouter (m, 4800);
+        m.regler (r);
+        s.ajouter (m, 4800);
+        bool fini = true;
+        for (const float v : s.g)
+            fini = fini && std::isfinite (v);
+        verifier (fini && efficace (s.g, 7200, 12000) > 0.01, "reglages non finis, moteur " + std::to_string (moteur) + " : sortie finie, le son continue");
+    }
+
+    // Tout allume et tout a fond, huit notes : borne.
+    humus::Reglages r;
+    r.role = humus::Role::nappe;
+    r.a = { 2, 1.0f, 1.0f, 1.0f, 2, 12.0f, 50.0f };
+    r.b = { 7, 1.0f, 1.0f, 1.0f, -2, -12.0f, -50.0f };
+    r.grave = r.bruit = r.bruitCouleur = r.saturation = r.accent = r.mouvement = r.espace = r.eclat = 1.0f;
+    r.graveCarre = true;
+    r.f1 = { humus::TypeFiltre::echelle, 3000.0f, 1.0f, 1.0f, 1.0f };
+    r.f2 = { humus::TypeFiltre::passeBande, 800.0f, 1.0f, 1.0f, 1.0f };
+    for (const auto routage : { humus::Routage::serie, humus::Routage::parallele, humus::Routage::separes })
+    {
+        r.routage = routage;
+        humus::Moteur m;
+        m.preparer (44100.0);
+        m.regler (r);
+        Son s;
+        for (int i = 0; i < 12; ++i)
+        {
+            m.noteOn (24 + 9 * i, 1.0f);
+            s.ajouter (m, 2000);
+        }
+        float crete = 0.0f;
+        bool fini = true;
+        for (size_t i = 0; i < s.g.size(); ++i)
+        {
+            crete = std::max ({ crete, std::abs (s.g[i]), std::abs (s.d[i]) });
+            fini = fini && std::isfinite (s.g[i]) && std::isfinite (s.d[i]);
+        }
+        verifier (fini && crete <= 1.0f && crete > 0.05f, "tout allume, tout a fond, routage " + std::to_string (static_cast<int> (routage)), nombre (db (crete), "dBFS en crete"));
+    }
+}
+
 void testDeterminisme()
 {
     const auto rendu = [] (int bloc) {
@@ -792,6 +853,47 @@ void testDeterminisme()
         memes = memes && a.g[i] == b.g[i] && a.d[i] == b.d[i];
         memesBlocs = memesBlocs && a.g[i] == c.g[i];
     }
+    // Une instance deja servie puis repreparee rend comme une neuve, messages et molette compris.
+    const auto avecMessages = [] (int avant) {
+        humus::Reglages r;
+        r.role = humus::Role::melodie;
+        r.glisse = 0.05f;
+        r.a.moteur = 6;
+        r.a.epaisseur = 0.4f;
+        r.mouvement = 0.5f;
+        humus::Moteur m;
+        m.preparer (48000.0);
+        m.regler (r);
+        if (avant > 0)
+        {
+            Son jete;
+            m.noteOn (50, 0.9f);
+            m.controleur (74, 30);
+            jete.ajouter (m, avant);
+            m.preparer (48000.0);
+            m.regler (r);
+        }
+        Son s;
+        m.noteOn (57, 0.8f);
+        s.ajouter (m, 3000);
+        m.controleur (11, 70);
+        m.hauteurMolette (0.5f);
+        m.noteOn (64, 0.8f); // liee : elle glisse
+        s.ajouter (m, 3001);
+        m.controleur (121, 0);
+        s.ajouter (m, 3000);
+        return s;
+    };
+    const auto neuve = avecMessages (0);
+    bool reprise = true;
+    for (const int avant : { 1, 7, 333 })
+    {
+        const auto servie = avecMessages (avant);
+        reprise = reprise && servie.g == neuve.g && servie.d == neuve.d;
+    }
+    verifier (reprise, "une instance repreparee rend comme une neuve (messages, molette, note liee)");
+    for (size_t i = 0; i < a.d.size(); ++i)
+        memesBlocs = memesBlocs && a.d[i] == c.d[i];
     verifier (memes, "deux rendus identiques au bit pres (phases libres semees)");
     verifier (memesBlocs, "meme son quelle que soit la taille de bloc");
 }
@@ -814,6 +916,7 @@ int main()
     testMolette();
     testAutomation();
     testRelecture();
+    testSolidite();
     testDeterminisme();
     std::printf ("%s\n", echecs == 0 ? "tout passe" : "des tests echouent");
     return echecs == 0 ? 0 : 1;

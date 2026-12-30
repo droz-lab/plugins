@@ -52,15 +52,15 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   passe-bande, passe-haut), chacun avec sa coupure, sa résonance, son balayage et son suivi. Routage :
   - Filtre 1 seul (défaut) : tout passe dans le filtre 1.
   - En série : tout passe dans le filtre 1, puis dans le filtre 2.
-  - En parallèle : tout passe dans les deux, on additionne.
+  - En parallèle : tout passe dans les deux, on additionne (3 dB plus bas, pour garder le niveau).
   - Séparés : couche A et grave dans le filtre 1, couche B et bruit dans le filtre 2.
 - Deux enveloppes par voix, niveau et timbre (filtres et FM), dessinées par le Geste et étirées par Durée.
 - Gestes : Frappé (part d'un coup, s'éteint seul), Pincé (part d'un coup, résonne longtemps), Soufflé (monte en
   douceur, tient), Frotté (monte lentement, tient plein), Tenu (plein tant que la note est tenue, seul le filtre
   retombe : le geste de l'acid).
 - Hauteur : glissé d'une note à l'autre. Glissé à zéro : chaque note repart. Sinon, en « Notes liées », deux notes
-  qui se chevauchent glissent sans réattaquer (le slide d'une 303) ; en « Toujours », toute note glisse depuis la
-  précédente. La molette de hauteur déplace toutes les notes, de ±2 demi-tons par défaut ; Compost règle cette
+  qui se chevauchent glissent sans réattaquer (le slide d'une 303, en Basse et en Mélodie seulement) ; en
+  « Toujours », toute note glisse depuis la précédente. La molette de hauteur déplace toutes les notes, de ±2 demi-tons par défaut ; Compost règle cette
   étendue (RPN 0) avant de s'en servir.
 - Accent : une note de vélocité 100 ou plus est accentuée. Elle sort plus fort, ouvre plus le filtre et le referme
   plus vite.
@@ -144,31 +144,42 @@ Page « Jeu » :
   s'arrête et vide ses filtres).
 - Niveau maximal : huit voix, deux couches, grave et bruit à fond, résonance à fond, saturation à fond. La
   saturation borne la somme à 0 dBFS par construction, puis le Souffle et le volume ne font que baisser. Une valeur
-  non finie remet le moteur à neuf et sort du silence.
+  non finie remet le moteur à neuf et sort du silence. Un réglage non fini est ignoré : la valeur d'avant reste.
 - Résonance à fond sur le filtre en échelle : il siffle seul à sa coupure, borné par sa propre saturation. Voulu.
 - Toutes les sources à zéro (couches, grave, bruit) : silence, sauf un filtre en échelle qui siffle.
 - Changement de moteur, de filtre, de routage, de geste ou de rôle pendant une note : pris tout de suite. Le
-  changement de rôle relâche les notes en cours. Un léger saut est possible au changement de moteur, de filtre ou
-  de routage.
+  changement de rôle relâche les notes en cours. Un léger saut est possible au changement de moteur, de filtre, de
+  routage ou de rôle, et quand l'Épaisseur d'une couche quitte zéro ou y revient.
 - Note aiguë : une table perd ses harmoniques au-dessus de la moitié de la fréquence de calcul, la FM réduit sa
   richesse pour la même raison. Pas de repliement audible, le son devient plus pur tout en haut du clavier.
 - Plus de voix libre (huit notes tenues plus quatre fondus en cours) : la voix la plus éteinte est reprise net.
-- Macro et message ensemble : le potard à 60 % et le message à 64 donnent 30 %. Aucun message reçu : le potard seul.
-- Molette de hauteur : lissée (8 ms), étendue de 0 à 48 demi-tons par RPN 0, remise au centre par CC 121.
+- Macro et message ensemble. Énergie et Souffle : le potard à 60 % et le message à 64 donnent 30 %. Éclat : le
+  message referme le filtre de cinq octaves au plus sous la position du potard. Timbre : il recule la Forme d'une
+  demi-course au plus. Volume : CC 7 à 64 baisse de 12 dB. Aucun message reçu : le potard seul.
+- Clavier branché en direct : une molette de modulation repose à 0, pas à 127. Dès qu'on la touche, l'Énergie suit
+  la molette (à 0 : 12 dB plus bas, filtre moins ouvert). Même chose pour une pédale d'expression sur CC 11. CC 121
+  ou une reprise remet tout au repos.
+- Molette de hauteur : lissée (8 ms), étendue de 0 à 48 demi-tons par RPN 0. CC 121 la remet au centre et à ±2.
+  L'étendue n'est pas gardée dans le projet : Compost la renvoie.
 - Transport arrêté, boucle, saut de position, changement de tempo : sans effet, le plugin ne lit pas la position de
   l'hôte. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note off, ou jusqu'à un CC 123 ou 120.
 - Automation rapide : chaque réglage continu est lissé (8 ms dans le moteur, 20 ms pour le volume).
 - 44,1 à 192 kHz, blocs de 16 à 2048, mono (somme des deux canaux, à -6 dB) : même son. À partir de 88,2 kHz le
   moteur ne double plus sa fréquence.
 - Projet enregistré avec la 0.2.0 : il se rouvre avec le même son (les nouveaux réglages prennent une valeur neutre).
+  Deux exceptions : une automation du Rôle dessinée en 0.2.0 est décalée (la liste est passée de deux à quatre
+  choix, « Libre » tout en haut devient « Nappe »), et des CC 1, 7, 11, 71 ou 74 présents dans les clips agissent
+  maintenant sur le son.
   Projet de la 0.1.0 : il se rouvre, le volume est gardé, le son change (la 0.1.0 n'était qu'une dent de scie brute).
 
 ## Qualite attendue
 
-- Tables d'ondes : chaque onde existe en dix versions, de 512 harmoniques à une seule ; la voix prend celle dont
-  toutes les harmoniques tiennent sous la moitié de la fréquence de calcul. Lecture par interpolation cubique. FM :
-  la richesse est plafonnée selon la hauteur. Mesuré dans `tests/moteur_tests.cpp` : une table pleine et une FM à
-  5 kHz, aucune raie hors harmoniques au-dessus de -70 dB.
+- Tables d'ondes : chaque onde existe en 18 versions, de 512 harmoniques à une seule ; la voix prend celle dont
+  toutes les harmoniques tiennent sous 0,3 fois la fréquence de calcul (28,8 kHz pour un projet en 48 kHz). Lecture
+  par interpolation cubique. FM : la richesse est plafonnée selon la hauteur, dans la même bande. Mesuré dans
+  `tests/moteur_tests.cpp` pour les quatre tables, la FM douce et la FM creuse, à quatre hauteurs : aucune raie
+  audible hors harmoniques au-dessus de -70 dB. La FM cloche n'est pas mesurée ainsi : ses raies ne sont pas des
+  harmoniques, c'est ce qui fait la cloche.
 - Repliement de l'analogique : oscillateurs corrigés sur quatre échantillons (PolyBLEP à B-spline) et calculés à deux fois la
   fréquence de l'hôte, filtre demi-bande à 106 dB de réjection. Mesuré dans `tests/moteur_tests.cpp` : une dent de
   scie à 5 kHz, aucune raie hors harmoniques au-dessus de -70 dB (mesure : -72 dB).
@@ -216,6 +227,9 @@ façade à thème vient au palier 5, après une maquette.
 - SUPPOSE : les macros sont Énergie (CC 1), Souffle (CC 11), Éclat (CC 74), Timbre (CC 71), Épaisseur, Mouvement,
   Espace et Volume (CC 7), comme dans le plan. Un message de Compost baisse la macro à partir du potard, et 127 la
   laisse au potard : c'est ce que Compost envoie au repos et à l'arrêt.
+- SUPPOSE : un message à 127 laisse la macro au potard, y compris pour CC 1. Une molette de modulation de clavier,
+  qui repose à 0, baisse donc l'Énergie dès qu'on la touche. À trancher : garder ce sens (celui de Compost), ou
+  inverser CC 1 pour le jeu au clavier.
 - SUPPOSE : Mouvement est pour l'instant une ondulation libre et fixe (timbre, filtre, léger vibrato), et Espace la
   largeur. Mouvement prendra les LFO au tempo du palier 3, Espace les effets du palier 4. Leurs identifiants restent.
 - SUPPOSE : les moteurs sont un seul menu de huit choix, tables et rapports de FM compris, pour garder les mêmes

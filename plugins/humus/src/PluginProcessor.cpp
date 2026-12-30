@@ -128,7 +128,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     pourcent ("m_souffle", "Souffle", 100.0f);
     pourcent ("m_eclat", "Éclat", 50.0f);
     pourcent ("m_timbre", "Timbre", 50.0f);
-    pourcent ("m_epaisseur", "Épaisseur", 0.0f);
+    pourcent ("m_epaisseur", "Épaisseur en plus", 0.0f);
     pourcent ("m_mouvement", "Mouvement", 0.0f);
     pourcent ("m_espace", "Espace", 50.0f);
 
@@ -286,7 +286,16 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     editorWidth = juce::jlimit (656, 1640, static_cast<int> (state.getProperty ("largeur", 820)));
     editorHeight = juce::jlimit (384, 960, static_cast<int> (state.getProperty ("hauteur", 480)));
     page = juce::jlimit (0, nombreDePages - 1, static_cast<int> (state.getProperty ("page", 0)));
+    // Un etat plus ancien ne porte pas les reglages ajoutes depuis : `replaceState` leur laisserait leur valeur
+    // du moment. Ils reprennent leur valeur par defaut, choisie pour ne pas changer le son.
+    juce::StringArray presents;
+    for (const auto& enfant : state)
+        presents.add (enfant.getProperty ("id").toString());
     apvts.replaceState (state);
+    for (auto* parametre : getParameters())
+        if (auto* avecId = dynamic_cast<juce::RangedAudioParameter*> (parametre))
+            if (! presents.contains (avecId->getParameterID()))
+                avecId->setValueNotifyingHost (avecId->getDefaultValue());
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

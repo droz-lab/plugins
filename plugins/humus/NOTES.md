@@ -119,6 +119,21 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   (c'est le slide sans réattaque, à trancher à l'écoute). Un état 0.1.0 dont la fenêtre avait été agrandie se rouvre
   hors proportion, contenu centré.
 
+## Relecture par un second agent, palier 2 (30/12/2026)
+
+- Corrigé : un réglage non fini (hôte ou état abîmé) faisait lire hors des tables (plantage) ; il est maintenant
+  ignoré, et le filet de sortie remet aussi les valeurs lissées à neuf. Test ajouté.
+- Corrigé : une instance repréparée ne rendait pas comme une neuve (le compteur du pas de contrôle n'était pas remis
+  à zéro). Test ajouté.
+- Corrigé : un état 0.2.0 rappelé sur une instance déjà modifiée laissait les nouveaux réglages où ils étaient ; ils
+  reprennent leur valeur par défaut. La phase du modulateur de la FM est en double précision comme la porteuse.
+  L'étendue de la molette survit à une reprise. La fiche disait dix niveaux de table et un seul mode de mélange
+  potard et message.
+- Laissé : le Rôle est passé de deux à quatre choix, une automation du Rôle faite en 0.2.0 est décalée (libre en 0.x,
+  `docs/METHODE.md` 5.7). CC 1 au repos à 127 et non à 0 : question ouverte de la fiche. Petit saut quand
+  l'Épaisseur passe par zéro ou qu'on change de rôle pendant un son (fiche, cas limites). Le test d'automation
+  écoute derrière un filtre à 250 Hz, il verrait mal un clic né avant le filtre.
+
 ## Ce qui reste, connu
 
 - Les sons de démonstration sont réglés à la mesure (niveaux, spectres), pas à l'oreille : à trier par Fx.

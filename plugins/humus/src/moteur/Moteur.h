@@ -93,11 +93,11 @@ public:
         partCote = static_cast<float> (1.0 - std::exp (-2.0 * pi * 150.0 / commun.cadence));
         partBas = static_cast<float> (1.0 - std::exp (-2.0 * pi * 100.0 / commun.cadence));
         graine = 0x2545f491u;
+        avantControle = 0; // une reprise repart comme une instance neuve : meme rendu
         aCaler = true;
         dureeCalculee = accentCalcule = -1.0f; // la cadence a change : les enveloppes se recalculent
         messages.fill (1.0f);
-        molette = 0.0f;
-        etendueMolette = 2.0f;
+        molette = 0.0f; // l'etendue de la molette, elle, est gardee : Compost ne l'envoie qu'une fois
         rpnFort = rpnFaible = 127;
         ondulation[0] = ondulation[1] = ondulation[2] = 0.0;
         toutCouper();
@@ -109,12 +109,14 @@ public:
     {
         if (r.role != cible.role)
             toutRelacher();
-        cible = r;
+        Reglages sain = r;
+        assainir (sain);
+        cible = sain;
         if (aCaler)
         {
             aCaler = false;
             viser (lisse);
-            gainSature = gainDeSaturation (r.saturation);
+            gainSature = gainDeSaturation (cible.saturation);
             gainEntree = entreeVisee();
             gainSortie = sortieVisee();
             largeur = largeurVisee();
@@ -144,6 +146,7 @@ public:
             case 121:
                 messages.fill (1.0f);
                 molette = 0.0f;
+                etendueMolette = 2.0f;
                 rpnFort = rpnFaible = 127;
                 break;
             case 120:
@@ -153,7 +156,7 @@ public:
     }
 
     /** Molette de hauteur, de -1 a 1. */
-    void hauteurMolette (float valeur) noexcept { molette = std::clamp (valeur, -1.0f, 1.0f); }
+    void hauteurMolette (float valeur) noexcept { molette = std::isfinite (valeur) ? std::clamp (valeur, -1.0f, 1.0f) : 0.0f; }
 
     void noteOn (int numero, float velocite) noexcept
     {
@@ -315,7 +318,16 @@ public:
             float sortieD = facteur == 2 ? demiD.traiter (d[0], d[1]) : d[0];
             if (! std::isfinite (sortieG) || ! std::isfinite (sortieD))
             {
-                toutCouper(); // ne devrait pas arriver : filet contre une valeur non finie
+                // Ne devrait pas arriver : filet contre une valeur non finie. Tout repart a neuf, valeurs lissees
+                // comprises (elles sont reprises d'un coup au prochain `regler`).
+                toutCouper();
+                lisse = Lisse {};
+                aCaler = true;
+                gainSature = gainDeSaturation (cible.saturation);
+                gainEntree = entreeVisee();
+                gainSortie = sortieVisee();
+                largeur = largeurVisee();
+                calculer();
                 sortieG = sortieD = 0.0f;
             }
             repos = sonne ? 0 : repos + 1;
@@ -336,7 +348,7 @@ public:
     static void dessinerOnde (int moteur, float forme, float* sortie, int points) noexcept
     {
         CoucheCommune c;
-        formerCouche (c, moteur, std::clamp (forme, 0.0f, 1.0f));
+        formerCouche (c, moteur, std::isfinite (forme) ? std::clamp (forme, 0.0f, 1.0f) : 0.0f);
         const Banque& tables = banque();
         for (int i = 0; i < points; ++i)
         {
@@ -378,6 +390,47 @@ private:
         float molette = 0.0f;
     };
     static constexpr int nombreDeLisses = static_cast<int> (sizeof (Lisse) / sizeof (float));
+    static_assert (sizeof (Lisse) % sizeof (float) == 0 && alignof (Lisse) == alignof (float), "Lisse ne contient que des float");
+
+    /** Un reglage non fini (un hote ou un etat abime peut en donner) reprend la valeur en cours : rien de non
+        fini n'entre dans le moteur. */
+    void assainir (Reglages& r) const noexcept
+    {
+        const auto garder = [] (float& v, float avant) noexcept { if (! std::isfinite (v)) v = avant; };
+        const auto couche = [&garder] (ReglagesCouche& c, const ReglagesCouche& avant) noexcept
+        {
+            garder (c.forme, avant.forme);
+            garder (c.epaisseur, avant.epaisseur);
+            garder (c.niveau, avant.niveau);
+            garder (c.accord, avant.accord);
+            garder (c.fin, avant.fin);
+        };
+        const auto filtre = [&garder] (ReglagesFiltre& f, const ReglagesFiltre& avant) noexcept
+        {
+            garder (f.coupure, avant.coupure);
+            garder (f.resonance, avant.resonance);
+            garder (f.balayage, avant.balayage);
+            garder (f.suivi, avant.suivi);
+        };
+        couche (r.a, cible.a);
+        couche (r.b, cible.b);
+        filtre (r.f1, cible.f1);
+        filtre (r.f2, cible.f2);
+        garder (r.grave, cible.grave);
+        garder (r.bruit, cible.bruit);
+        garder (r.bruitCouleur, cible.bruitCouleur);
+        garder (r.duree, cible.duree);
+        garder (r.saturation, cible.saturation);
+        garder (r.glisse, cible.glisse);
+        garder (r.accent, cible.accent);
+        garder (r.energie, cible.energie);
+        garder (r.souffle, cible.souffle);
+        garder (r.eclat, cible.eclat);
+        garder (r.timbre, cible.timbre);
+        garder (r.epaisseur, cible.epaisseur);
+        garder (r.mouvement, cible.mouvement);
+        garder (r.espace, cible.espace);
+    }
 
     static constexpr float glisseMin = 0.0005f;  // en dessous, pas de glisse : chaque note repart
     static constexpr int reposMax = 4096;        // echantillons de silence avant l'arret complet

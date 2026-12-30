@@ -137,7 +137,7 @@ public:
                 const double tirage = tirer();
                 double p = (phaseZero ? fixes[i] : tirage) + decale;
                 couche->phase[i] = p >= 1.0 ? p - 1.0 : p;
-                couche->phaseMod[i] = 0.0f;
+                couche->phaseMod[i] = 0.0;
             }
         }
         const double tirage = tirer();
@@ -283,7 +283,7 @@ private:
     struct EtatCouche
     {
         double phase[oscillateursMax] {}, pas[oscillateursMax] {};
-        float phaseMod[oscillateursMax] {};
+        double phaseMod[oscillateursMax] {}; // en double comme la porteuse : les deux ne derivent pas l'une de l'autre
         Onde onde0, onde1;
         float indice = 0.0f; // FM : en tours (radians / 2 pi)
     };
@@ -358,11 +358,11 @@ private:
                 for (int i = 0; i < cc.oscillateurs; ++i)
                 {
                     const double t = e.phase[i], dt = e.pas[i];
-                    float p = static_cast<float> (t) + e.indice * tables.sinusDe (e.phaseMod[i]);
+                    float p = static_cast<float> (t) + e.indice * tables.sinusDe (static_cast<float> (e.phaseMod[i]));
                     p -= std::floor (p);
-                    float pm = e.phaseMod[i] + static_cast<float> (dt) * cc.rapportFm;
+                    double pm = e.phaseMod[i] + dt * static_cast<double> (cc.rapportFm);
                     pm -= std::floor (pm);
-                    e.phaseMod[i] = pm < 1.0f ? pm : 0.0f;
+                    e.phaseMod[i] = pm < 1.0 ? pm : 0.0;
                     e.phase[i] = t + dt >= 1.0 ? t + dt - 1.0 : t + dt;
                     ranger (i, niveauFm * tables.sinusDe (p));
                 }
