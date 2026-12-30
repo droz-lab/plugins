@@ -380,8 +380,8 @@ void BandeMacros::paint (juce::Graphics& g)
         }
         g.setColour (c::dim);
         g.strokePath (fleche, juce::PathStrokeType (1.5f));
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText (repliee ? droz::ui::upper (utf8 ("Macros · ") + macros.pageVue (macros.page()).nom) : juce::String ("MACROS"),
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText (repliee ? droz::ui::libelle (utf8 ("Macros · ") + macros.pageVue (macros.page()).nom) : juce::String ("Macros"),
                     zoneTitre.withTrimmedLeft (16), juce::Justification::centredLeft, true);
     }
     if (repliee)
@@ -410,7 +410,7 @@ void BandeMacros::paint (juce::Graphics& g)
             // Etape BA1 : sous le potard, le nom d'une ligne (12, gris ; la macro prend le nom de ce qu'on lui assigne) et la
             // valeur (13, clair) ; une macro libre n'ecrit rien dessous.
             g.setFont (droz::ui::body (13.0f));
-            g.setColour (apprend ? c::accent : (survolee == k ? c::text : c::dim));
+            g.setColour (apprend ? c::valeur : (survolee == k ? c::text : c::dim));
             const auto texteZ = z.withSizeKeepingCentre (z.getWidth(), 33);
             g.drawFittedText (macros.nomDe (k), texteZ.withHeight (16), juce::Justification::centredLeft, 1, 0.8f);
             if (! vide)
@@ -429,11 +429,11 @@ void BandeMacros::paint (juce::Graphics& g)
     // Detail : "MACRO 3" puis son nom, ou la consigne pendant l'apprentissage.
     const auto& mac = macros.macro (detail);
     g.setColour (c::text);
-    g.setFont (droz::ui::caps (13.0f));
-    g.drawText (droz::ui::upper (utf8 ("Macro ") + juce::String (detail + 1)), zoneEntete.withHeight (15), juce::Justification::centredLeft);
+    g.setFont (droz::ui::policeLibelle (13.0f));
+    g.drawText (droz::ui::libelle (utf8 ("Macro ") + juce::String (detail + 1)), zoneEntete.withHeight (15), juce::Justification::centredLeft);
     g.setFont (droz::ui::body (13.0f));
     const bool apprend = macros.apprentissage() == detail;
-    g.setColour (apprend ? c::accent : c::dim);
+    g.setColour (apprend ? c::valeur : c::dim);
     g.drawFittedText (apprend ? utf8 ("Toucher un contrôle de la page…") : macros.nomDe (detail),
                       zoneEntete.withTrimmedTop (15).withHeight (15), juce::Justification::centredLeft, 1, 0.9f);
     for (int i = 0; i < static_cast<int> (mac.cibles.size()) && i < compost_plugin::Macros::ciblesMax; ++i)
@@ -446,9 +446,9 @@ void BandeMacros::paint (juce::Graphics& g)
         g.drawFittedText (macros.nomReglage (cible.id) + (hote ? utf8 (" (hôte)") : juce::String()), col.withHeight (18).withTrimmedRight (28),
                           juce::Justification::centredLeft, 1, 0.8f);
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText ("MIN", juce::Rectangle<int> (col.getX(), col.getY() + 20, 30, 14), juce::Justification::centredLeft);
-        g.drawText ("MAX", juce::Rectangle<int> (col.getX(), col.getY() + 36, 30, 14), juce::Justification::centredLeft);
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText ("Min", juce::Rectangle<int> (col.getX(), col.getY() + 20, 30, 14), juce::Justification::centredLeft);
+        g.drawText ("Max", juce::Rectangle<int> (col.getX(), col.getY() + 36, 30, 14), juce::Justification::centredLeft);
     }
     if (mac.cibles.empty())
     {

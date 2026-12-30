@@ -103,17 +103,15 @@ void Crans::paint (juce::Graphics& g)
             const auto z = zoneOption (i);
             if (i == courante)
             {
-                g.setColour (c::line.withMultipliedAlpha (alpha));
-                g.fillRect (z);
-                g.setColour (c::accent.withMultipliedAlpha (alpha));
-                g.fillRect (z.withTop (z.getBottom() - 2.0f));
+                g.setColour (c::choix.withMultipliedAlpha (alpha)); // habillage vegetal : a plat, l'orange reste a ce qui joue
+                g.fillRoundedRectangle (z, 3.0f);
             }
             else if (i > 0 && i - 1 != courante)
             {
                 g.setColour (c::line.withMultipliedAlpha (alpha));
                 g.fillRect (juce::Rectangle<float> (z.getX(), z.getY(), 1.0f, z.getHeight()));
             }
-            g.setColour ((i == courante ? c::text : c::dim).withMultipliedAlpha (alpha));
+            g.setColour ((i == courante ? c::surChoix : c::dim).withMultipliedAlpha (alpha));
             g.drawText (options[i], z, juce::Justification::centred, false);
         }
         g.setColour (c::line.withMultipliedAlpha (alpha));
@@ -245,8 +243,8 @@ void PanneauFlottant::paint (juce::Graphics& g)
     if (titre.isNotEmpty())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText (droz::ui::upper (titre), getLocalBounds().reduced (14, 10).withHeight (14), juce::Justification::centredLeft);
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText (droz::ui::libelle (titre), getLocalBounds().reduced (14, 10).withHeight (14), juce::Justification::centredLeft);
     }
     g.setFont (droz::ui::body (13.0f));
     g.setColour (c::dim);
@@ -286,8 +284,8 @@ void TitreMenu::paintButton (juce::Graphics& g, bool survole, bool enfonce)
 {
     // Le titre de l'en-tete (droz::ui::drawHeader : capitales 15, couleur du texte), centre avec sa fleche ; l'accent au
     // survol et a l'appui ; grise sur un pupitre (la banque se pose sur le chef).
-    const auto couleur = ! isEnabled() ? c::text : (survole || enfonce ? c::accent : c::text);
-    const auto texte = droz::ui::upper (getButtonText());
+    const auto couleur = ! isEnabled() ? c::text : (survole || enfonce ? c::valeur : c::text);
+    const auto texte = droz::ui::upper (getButtonText()); // le nom du plugin ou du preset garde la police de titre
     const auto police = droz::ui::caps (15.0f);
     const int lTexte = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, texte));
     const bool fleche = isEnabled();

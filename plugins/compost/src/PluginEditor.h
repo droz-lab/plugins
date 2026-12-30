@@ -76,19 +76,19 @@ public:
     // Etape BA3 (PALIER-5.md 8, "Bandeau des voix") : un menu marque "abrege" ecrit sa valeur en 12 et la termine par "..."
     // si elle ne tient pas (jamais ecrasee) ; la fleche reste visible. Le nom complet est dans le menu et l'aide.
     juce::Font getPopupMenuFont() override { return droz::ui::body (14.0f); } // etape CB (P1) : 13 avant
-    juce::Font getTextButtonFont (juce::TextButton&, int) override { return droz::ui::caps (12.0f); } // etape CB (P1) : 10 avant
+    juce::Font getTextButtonFont (juce::TextButton&, int) override { return droz::ui::policeLibelle (12.0f); } // etape CB (P1) : 10 avant
     void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down) override
     {
         // Etape CB (P1) : comme droz::ui, en capitales 12 (10 avant) ; 11 puis 10 si le texte ne tient pas (jamais coupe).
         const bool on = button.getToggleState() || down;
-        const auto texte = droz::ui::upper (button.getButtonText());
+        const auto texte = droz::ui::libelle (button.getButtonText());
         const auto zone = button.getLocalBounds().reduced (5, 0);
-        auto police = droz::ui::caps (12.0f);
+        auto police = droz::ui::policeLibelle (12.0f);
         for (float t : { 11.0f, 10.0f })
             if (juce::GlyphArrangement::getStringWidth (police, texte) > static_cast<float> (zone.getWidth()))
-                police = droz::ui::caps (t);
+                police = droz::ui::policeLibelle (t);
         g.setFont (police);
-        g.setColour ((on ? droz::ui::colours::background : droz::ui::colours::text).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
+        g.setColour ((on ? droz::ui::colours::surChoix : droz::ui::colours::text).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
         g.drawText (texte, zone, juce::Justification::centred, true);
     }
     juce::Font getLabelFont (juce::Label&) override { return droz::ui::body (14.0f); } // etape CB (P1) : 13 avant
@@ -878,9 +878,9 @@ private:
     juce::ComboBox pages;
     std::array<juce::Slider, compost_plugin::Macros::nb> potards;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> attaches;
-    juce::ShapeButton de { "de macros", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent };
+    juce::ShapeButton de { "de macros", droz::ui::colours::text, droz::ui::colours::valeur, droz::ui::colours::valeur };
     // Etape BA1 : "Annuler" devient une fleche de retour a cote du de (annule le dernier tirage).
-    juce::ShapeButton annuler { "annuler le tirage", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent };
+    juce::ShapeButton annuler { "annuler le tirage", droz::ui::colours::text, droz::ui::colours::valeur, droz::ui::colours::valeur };
     juce::TextButton assigner, fini;
     bool repliee = false;
     juce::Rectangle<int> zoneRepli; // "MACROS" et sa fleche : clic = replier / deplier
@@ -1174,7 +1174,7 @@ private:
     std::unique_ptr<juce::ParameterAttachment> attacheGamme;
     juce::Slider rang { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }; // Commune -> Rare (remplace Surprise)
     juce::Slider graine { juce::Slider::LinearHorizontal, juce::Slider::TextBoxLeft };
-    juce::ShapeButton de { "de", droz::ui::colours::text, droz::ui::colours::accent, droz::ui::colours::accent }; // ex-"Nouvelle" (retour 5)
+    juce::ShapeButton de { "de", droz::ui::colours::text, droz::ui::colours::valeur, droz::ui::colours::valeur }; // ex-"Nouvelle" (retour 5)
     // Etape BA3 : la banque flottante, le bouton de la grille en cours, le curseur des presets (un cran par progression de
     // la banque : choisir le cran n choisit la n-ieme ; le reglage "rang" de l'hote reste, cache), les zones des titres.
     PanneauFlottant banque;

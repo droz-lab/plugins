@@ -38,8 +38,8 @@ void PluginEditor::peindre (juce::Graphics& g)
         }
         g.setColour (c::dim);
         g.strokePath (fleche, juce::PathStrokeType (1.5f));
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText ("MORCEAU", z.withTrimmedLeft (4), juce::Justification::centredLeft, false);
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText ("Morceau", z.withTrimmedLeft (4), juce::Justification::centredLeft, false);
         if (! zoneResume.isEmpty())
         {
             g.setColour (c::text);
@@ -50,8 +50,8 @@ void PluginEditor::peindre (juce::Graphics& g)
     if (! zoneParties.isEmpty())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText ("PARTIES", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText ("Parties", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
     }
     if (! zoneTextePresets.isEmpty() && presets.isVisible())
     {
@@ -83,11 +83,11 @@ void PluginEditor::peindre (juce::Graphics& g)
     {
         g.setColour (c::panel);
         g.fillRect (zoneAssigner);
-        g.setColour (c::accent);
+        g.setColour (c::valeur);
         g.fillRect (zoneAssigner.withTop (zoneAssigner.getBottom() - 1));
         auto z = zoneAssigner.withTrimmedLeft (m::margin).withRight (assignerFini.getX() - m::gap);
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText ("ASSIGNER", z.removeFromLeft (96), juce::Justification::centredLeft);
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText ("Assigner", z.removeFromLeft (96), juce::Justification::centredLeft);
         g.setColour (c::text);
         g.setFont (droz::ui::body (14.0f));
         g.drawFittedText (texteAssigner(), z, juce::Justification::centredLeft, 1, 0.8f);
@@ -105,7 +105,7 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.fillRoundedRectangle (cx + 3.5f, cy, 3.5f, 6.0f, 1.0f);
     }
 
-    // Etape BA3 (PALIER-5.md 8, "Pupitre") : "PUPITRE", puis "Pupitre de <voix> · suit le chef", la voix dans sa couleur ;
+    // Etape BA3 (PALIER-5.md 8, "Pupitre") : "Pupitre", puis "Pupitre de <voix> · suit le chef", la voix dans sa couleur ;
     // le cadre de la fenetre dans la couleur de la voix jouee.
     if (! chef)
     {
@@ -115,8 +115,8 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.drawRect (juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), 2);
         auto z = zoneTitrePupitre;
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText ("PUPITRE", z.removeFromLeft (88).withTrimmedLeft (18), juce::Justification::centredLeft, false);
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText ("Pupitre", z.removeFromLeft (88).withTrimmedLeft (18), juce::Justification::centredLeft, false);
         z.removeFromLeft (m::gap);
         const auto police = droz::ui::body (14.0f);
         g.setFont (police);

@@ -753,13 +753,13 @@ void Selecteur::paint (juce::Graphics& g)
     g.fillRect (juce::Rectangle<int> (m::gap, 6 + 14 + 26 + 2, getWidth() - 2 * m::gap, 1));
 
     // Les titres, a gauche de chaque rangee (etape BA4) : "SUGGESTIONS" (la case), "PALETTE / D'ACCORDS".
-    g.setFont (droz::ui::caps (13.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
+    g.setFont (droz::ui::policeLibelle (13.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
     g.setColour (caseOuverte >= 0 ? c::text : c::dim);
-    g.drawText (droz::ui::upper (utf8 ("Suggestions")), libelleTete.withTrimmedTop (14).withHeight (26), juce::Justification::centredLeft);
+    g.drawText (droz::ui::libelle (utf8 ("Suggestions")), libelleTete.withTrimmedTop (14).withHeight (26), juce::Justification::centredLeft);
     g.setColour (c::text);
-    g.drawText (droz::ui::upper (utf8 ("Palette")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withHeight (16),
+    g.drawText (droz::ui::libelle (utf8 ("Palette")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withHeight (16),
                 juce::Justification::centredLeft);
-    g.drawText (droz::ui::upper (utf8 ("d'accords")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withTrimmedTop (16),
+    g.drawText (droz::ui::libelle (utf8 ("d'accords")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withTrimmedTop (16),
                 juce::Justification::centredLeft);
     // Etape BA3 (PALIER-5.md 8) : "Dans la gamme · La eolien" et "Hors gamme · dominantes secondaires et emprunts", en texte
     // de 12 (le nom du groupe en clair, la precision en gris).
@@ -869,7 +869,7 @@ void Selecteur::paintOverChildren (juce::Graphics& g)
                                                    static_cast<float> (choix.bouton->getWidth()), m::stroke);
         g.setColour (c::line.withMultipliedAlpha (attenue));
         g.fillRect (piste);
-        g.setColour (c::accent.withMultipliedAlpha (attenue));
+        g.setColour (c::valeur.withMultipliedAlpha (attenue));
         g.fillRect (piste.withWidth (piste.getWidth() * (float) juce::jlimit (0.0, 1.0, choix.probabilite)));
         ecrireChoix (g, choix);
     }

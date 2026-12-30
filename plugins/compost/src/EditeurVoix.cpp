@@ -68,8 +68,8 @@ void PluginEditor::construireVoix()
         const int role = roleDuBandeau;
         auto z = bandeau.getLocalBounds().reduced (m::gap, 0);
         g.setColour (Cycle::couleurVoix (role));
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText (droz::ui::upper (utf8 (nomDePortee (role))), z.removeFromLeft (112), juce::Justification::centredLeft, true);
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText (droz::ui::libelle (utf8 (nomDePortee (role))), z.removeFromLeft (112), juce::Justification::centredLeft, true);
         if (reglagesDuBandeau (role).empty())
         {
             g.setColour (c::dim);

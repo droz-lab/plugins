@@ -1525,7 +1525,7 @@ void PluginEditor::paintOverChildren (juce::Graphics& g)
 {
     if (! survolClip)
         return;
-    g.setColour (c::accent);
+    g.setColour (c::valeur);
     g.drawRect (getLocalBounds(), 3);
 }
 

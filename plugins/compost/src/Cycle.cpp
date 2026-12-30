@@ -11,14 +11,14 @@
 
 void BoutonSon::paintButton (juce::Graphics& g, bool survole, bool)
 {
-    // Etape BA2 (PALIER-5.md 8) : "M" (muet) dans un petit carre ; allume (le role est muet) : plein orange, "c'est regle
+    // Etape BA2 (PALIER-5.md 8) : "M" (muet) dans un petit carre ; allume (le role est muet) : plein, "c'est regle
     // ici" ; sinon un cadre fin, la lettre grise (claire au survol).
     const bool muet = getToggleState();
     const float alpha = isEnabled() ? 1.0f : 0.35f;
     const auto zone = getLocalBounds().toFloat().withSizeKeepingCentre (20.0f, 20.0f);
     if (muet)
     {
-        g.setColour (c::accent.withMultipliedAlpha (alpha));
+        g.setColour (c::choix.withMultipliedAlpha (alpha));
         g.fillRoundedRectangle (zone, 3.0f);
     }
     else
@@ -33,23 +33,14 @@ void BoutonSon::paintButton (juce::Graphics& g, bool survole, bool)
 
 juce::Colour Cycle::couleurVoix (int role, bool papier)
 {
-    // Etape BA2 (PALIER-5.md 8, code couleur des voix) : Accords bleu, Basse violet, Arpege vert d'eau, Melodie or, Nappe
-    // vert, Batterie rose, Contrechant sable (G6, droz::ui depuis la PR 417). L'orange (piste 0) reste a ce qui joue.
-    int piste = 1;
-    switch (role)
-    {
-        case compost_plugin::partieAccords: piste = 1; break;     // bleu ciel
-        case compost_plugin::partieBasse: piste = 4; break;       // violet
-        case compost_plugin::partieArpege: piste = 5; break;      // turquoise
-        case compost_plugin::partieMelodie: piste = 3; break;     // jaune
-        case compost_plugin::partieNappe: piste = 2; break;       // vert
-        case compost_plugin::partieContrechant: return papier ? c::surPapier (c::sable) : c::sable;
-        case compost_plugin::partieBatterie: piste = 6; break;    // rose
-        case compost_plugin::partieFx:                            // etape CF : les huit couleurs de piste sont prises :
-            return papier ? c::surPapier (c::dim) : c::dim.brighter (0.35f); // le gris de droz::ui (SUPPOSE, une 9e a proposer)
-        default: break;
-    }
-    const auto couleur = droz::ui::colours::track (piste);
+    // Les couleurs de role de droz::ui, les memes dans Humus (Fx, 30/12/2026) ; l'orange reste a ce qui joue. L'ordre des
+    // roles est celui de compost_plugin::partie...
+    using Role = c::Role;
+    static_assert (compost_plugin::partieBasse == static_cast<int> (Role::basse) && compost_plugin::partieAccords == static_cast<int> (Role::accords)
+                   && compost_plugin::partieArpege == static_cast<int> (Role::arpege) && compost_plugin::partieMelodie == static_cast<int> (Role::melodie)
+                   && compost_plugin::partieBatterie == static_cast<int> (Role::batterie) && compost_plugin::partieNappe == static_cast<int> (Role::nappe)
+                   && compost_plugin::partieContrechant == static_cast<int> (Role::contrechant) && compost_plugin::partieFx == static_cast<int> (Role::fx));
+    const auto couleur = c::role (static_cast<Role> (juce::jlimit (0, c::nbRolesDroz - 1, role)));
     return papier ? c::surPapier (couleur) : couleur;
 }
 
@@ -1505,7 +1496,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
         if (imposeesSous (table, n).empty())
             continue;
         const auto b = pt::boiteNoteJouee (xNote (geo, n.debut), mise, n);
-        g.setColour (c::accent.withMultipliedAlpha (alpha));
+        g.setColour (c::valeur.withMultipliedAlpha (alpha));
         g.drawEllipse (b.withSizeKeepingCentre (b.getWidth() * 0.85f + 4.0f, geo.interligne + 6.0f), 1.5f);
         ++notesImposeesDessinees;
     }
@@ -1525,7 +1516,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
             fantome.alterationVisible = e.alterationVisible;
             fantome.decalee = false;
             const float x = xNote (geo, n.debut);
-            pt::dessinerNoteJouee (g, x, x, mise, fantome, rangee.cleDeFa, c::accent);
+            pt::dessinerNoteJouee (g, x, x, mise, fantome, rangee.cleDeFa, c::valeur);
             g.setColour (c::text);
             g.setFont (droz::ui::body (13.0f));
             g.drawText (pt::nom (e.lettre, e.alteration, e.octave), juce::Rectangle<float> (x + 14.0f, mise.y (e.pas, false) - 8.0f, 60.0f, 16.0f),
@@ -1706,7 +1697,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.drawFittedText (affiche (table, k), titre.toNearestInt().reduced (12, 0).withTrimmedTop (4), juce::Justification::centred, 1, 0.8f);
         if (imposee) // accord garde : un carre plein ("c'est regle ici")
         {
-            g.setColour (c::accent);
+            g.setColour (c::valeur);
             g.fillRect (juce::Rectangle<float> (titre.getX() + 6.0f, titre.getCentreY() - 1.0f, 6.0f, 6.0f));
         }
         // Etape Y (PALIER-4.md 4.6) : une case qui a sa propre duree ou son propre motif porte une marque discrete, un
@@ -1745,7 +1736,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         }
         if (choisie) // le role de la piste : "c'est regle ici"
         {
-            g.setColour (c::accent);
+            g.setColour (couleurVoix (rangee.role));
             const float h = juce::jmin (24.0f, rangee.zone.getHeight() - 4.0f);
             g.fillRect (juce::Rectangle<float> (rangee.zone.getX(), rangee.zone.getCentreY() - h * 0.5f, 3.0f, h));
         }
@@ -1818,7 +1809,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
                 continue;
             const auto b = boiteVoyant (geo, *rangee, static_cast<int> (cle) % compost_plugin::casesMax);
             const bool survole = static_cast<int> (cle) == voyantSurvole;
-            g.setColour (c::accent.withMultipliedAlpha (survole ? 1.0f : 0.85f));
+            g.setColour (c::valeur.withMultipliedAlpha (survole ? 1.0f : 0.85f));
             if (vus[cle] == 2)
                 g.fillEllipse (b);
             else
@@ -1843,7 +1834,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         const auto zone = juce::Rectangle<float> (geo.xCasesFixe, juce::jmax (geo.rangees[0].zone.getY(), geo.portees.getY()) - 2.0f, geo.zone.getRight() - geo.xCasesFixe, 18.0f);
         g.setColour (c::background.withAlpha (0.92f));
         g.fillRect (zone);
-        g.setColour (refus ? c::accent : c::text);
+        g.setColour (refus ? c::enregistre : c::text);
         g.setFont (droz::ui::body (13.0f));
         g.drawFittedText (messageNote, zone.toNearestInt().reduced (4, 0), juce::Justification::centredLeft, 1);
     }

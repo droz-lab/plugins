@@ -112,8 +112,15 @@ juce::PopupMenu PluginEditor::menuBanque (int coche, int premierId) const
             menu.addColumnBreak();
         premiere = false;
         menu.addSectionHeader (f.nom);
+        size_t places = 0;
         for (const auto k : rangs) // deja dans l'ordre des crans : tempo croissant
         {
+            if (places++ == 16) // etape DG : une famille longue continue dans la colonne suivante
+            {
+                places = 1;
+                menu.addColumnBreak();
+                menu.addSectionHeader (f.nom + " (suite)");
+            }
             const auto& x = b[k];
             auto texte = x.nom + "   " + juce::String (x.tempo);
             if (x.mesure != "4/4")

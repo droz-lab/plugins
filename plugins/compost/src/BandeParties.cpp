@@ -121,7 +121,7 @@ void BandeParties::paint (juce::Graphics& g)
         {
             g.setColour (i == survolee ? c::line : c::panel);
             g.fillRoundedRectangle (zone, m::corner);
-            g.setColour (soeur ? c::accent : (i == survolee ? c::dim : c::line));
+            g.setColour (soeur ? c::valeur : (i == survolee ? c::dim : c::line));
             g.drawRoundedRectangle (zone, m::corner, soeur ? 1.5f : 1.0f);
         }
         // Etape BA3 : le nom en texte de 13 (comme la maquette) ; trop large (cases serrees) : 11.
