@@ -12,11 +12,17 @@ namespace
 //     (`convertirMouvement`). La fenetre a encore grandi, meme regle qu'au 4.
 // 6 : le son pose (`son`, son identifiant), le dernier jeu recu de Compost (`jeu_recu`) et le cadenas (0.5.0). Un
 //     projet plus ancien se rouvre cadenas ferme : Compost ne lui change pas un son regle a la main.
+<<<<<<< HEAD
 // 7 : le preset recu de Compost se garde par son nom (`preset_recu`) et non plus par un numero d'esthetique ; Baffle et
 //     Niveau du son, ajoutes avec une valeur neutre (0.6.0).
 // 8 : cinq roles de plus (Accords, Arpege, Contrechant, Batterie, FX), les huit pieces et le kit, ajoutes neutres. Le kit
 //     se garde aussi par son nom (`kit_nom`) : la Drum Machine peut en ajouter ou les ranger autrement (0.7.0).
 constexpr int stateVersion = 8;
+=======
+// 7 : Baffle et Niveau du son, ajoutes avec une valeur neutre ; `jeu_recu` garde la valeur du CC 119 telle que recue,
+//     esthetique ou preset (0.6.0).
+constexpr int stateVersion = 7;
+>>>>>>> origin/main
 constexpr int aucuneDemande = -1, demandeDeRetour = -2; // valeurs de `sonDemande`, en plus d'un rang
 constexpr double voileAuPlus = 0.15; // en secondes : passe ce temps la sortie revient, meme si l'interface est figee
 /** Les notes qui frappent chaque piece quand on l'essaie d'un clic. */
@@ -484,8 +490,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         else if (message.isController() && message.getControllerNumber() == humus::controleurDuPreset)
         {
             // La minuterie s'en occupe, sur le fil de l'interface. Un numero inconnu ne chasse pas un numero qui attend.
-            if (const int numero = humus::presetDuCode (message.getControllerValue()); numero > 0)
-                presetRecu.store (numero);
+            if (const int code = message.getControllerValue(); humus::presetDuCode (code) > 0)
+                codeRecu.store (code);
         }
         else if (const int numero = message.isController() ? message.getControllerNumber() : -1; enFx && (numero == 74 || numero == 1 || numero == 71))
             fx.courbe (static_cast<float> (message.getControllerValue()) / 127.0f); // la montee de Compost, pas une macro
@@ -533,8 +539,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("son", rang >= 0 ? juce::String (humus::sonsDUsine()[(size_t) rang].id) : juce::String(), nullptr);
     state.setProperty ("kit_nom", humus::Batterie::identifiantDuKit (juce::roundToInt (lu.kit->load())), nullptr);
     // Enregistre pendant qu'un son attend d'etre pose : le numero n'est pas encore honore, Compost le redonnera.
-    const int recu = sonDemande.load() == aucuneDemande ? dernierPreset.load() : 0;
-    state.setProperty ("preset_recu", recu > 0 ? humus::preset (recu).id : "", nullptr);
+    state.setProperty ("jeu_recu", sonDemande.load() == aucuneDemande ? dernierCode.load() : 0, nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -573,10 +578,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         convertirMouvement (presents.contains ("m_mouvement"));
     // Un son inconnu (projet d'une version plus recente) : les reglages sont la, seul le nom manque.
     rangSon = humus::rangDuSon (state.getProperty ("son", "").toString().toRawUTF8());
-    // La 0.5.0 gardait le numero de l'esthetique.
-    dernierPreset = version < 7 ? humus::presetDuCode (static_cast<int> (state.getProperty ("jeu_recu", 0)))
-                                : humus::numeroDuPreset (state.getProperty ("preset_recu", "").toString().toRawUTF8());
-    presetRecu = 0;
+    dernierCode = static_cast<int> (state.getProperty ("jeu_recu", 0));
+    codeRecu = 0;
     sonDemande = aucuneDemande;
     effacer = false;
     oublierAvant = true; // « Avant » ne remonte pas a un autre projet ; la minuterie vide la liste, sur son fil
@@ -788,14 +791,15 @@ void PluginProcessor::roleChoisi()
         if (std::abs (parametre->getValue() - parametre->getDefaultValue()) > 4.0e-4f)
             return;
     // Son preset : celui que Compost a deja annonce, sinon celui de depart.
-    const int annonceParCompost = dernierPreset.load();
+    const int annonceParCompost = humus::presetDuCode (dernierCode.load());
     demanderSon (humus::rangDuSon (annonceParCompost > 0 ? annonceParCompost : humus::presetDeDepart, role()));
 }
 
-void PluginProcessor::suivreCompost (int numero)
+void PluginProcessor::suivreCompost (int code)
 {
     // Le meme numero revient a chaque depart de lecture : seul un nouveau change le son.
-    if (numero < 1 || numero > humus::nombreDePresets || dernierPreset.exchange (numero) == numero)
+    const int numero = humus::presetDuCode (code);
+    if (numero == 0 || humus::memeChoix (dernierCode.exchange (code), code))
         return;
     const int rang = humus::rangDuSon (numero, role());
     if (rang < 0 || rang == sonVoulu())
@@ -822,8 +826,8 @@ void PluginProcessor::timerCallback()
         avant.clear();
         rangAvant = -1;
     }
-    if (const int numero = presetRecu.exchange (0); numero > 0)
-        suivreCompost (numero);
+    if (const int code = codeRecu.exchange (0); code > 0)
+        suivreCompost (code);
     if (sonDemande.load() != aucuneDemande && --ticsAvantDePoser <= 0)
     {
         if (const int quoi = sonDemande.load(); quoi == demandeDeRetour)
