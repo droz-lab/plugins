@@ -201,6 +201,7 @@ public:
     {
         juce::String id, nom, famille, esthetique, mesure, forme, grille, note;
         int cran = 0, tempo = 120;
+        int numero = 0; // fige par identifiant (Humus le connait), pas le cran ; 0 : aucun
         std::vector<std::pair<juce::String, juce::String>> reglages; // identifiant du reglage, valeur en texte
         std::vector<std::pair<juce::String, int>> poids;             // "poids_jazz", 0 a 100
         int muets = 0;                                               // bit r : role r (ordre de idsPortees) coupe
@@ -215,9 +216,16 @@ public:
     bool poserPrincipal (int indice, juce::String& erreur);
     juce::String principalCourant() const; // identifiant, vide : aucun
     void nommerPrincipal (const juce::String& id);
-    /** Lien avec Humus : le numero du jeu de sons d'une esthetique de la banque (1 a 15, ordre fige : Humus le connait ;
-        0 : inconnue). Il sort en CC 119 (ccJeuDeSons) sur le canal de chaque role joue, sauf batterie et FX. */
-    static int numeroEsthetique (const juce::String& esthetique);
+    /** Un preset principal pour une seule voix : son motif, ses reglages propres et son son dans Humus, dans toutes les
+        parties ; la voix n'est plus muette. Rien d'autre ne change (grille, tonalite, forme, style, autres voix). Un
+        cadenas ne protege que du preset du morceau : ce choix-ci est explicite. */
+    bool poserPrincipalVoix (int role, int indice, juce::String& erreur);
+    int principalDeVoix (int role) const; // le preset dont la voix a le son (indice ; -1 : aucun)
+    /** Lien avec Humus : ce que Compost envoie en CC 119 (ccJeuDeSons) sur le canal de chaque role joue
+        (batterie et FX aussi depuis la 0.1.54) : 20 + numero du preset principal (21 a 127 ; 0 : rien). La 0.1.52 envoyait l'esthetique, de 1 a 15 : un Set
+        enregistre avec elle garde sa valeur, Humus comprend les deux. */
+    static constexpr int premierJeuPreset = 20;
+    static int jeuDuPreset (int indice);
     static constexpr int ccJeuDeSons = 119;
     std::array<int, compost_plugin::nbRoles> numerosJeuxSons() const noexcept // par role ; pour les tests
     {

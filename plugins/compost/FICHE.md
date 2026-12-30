@@ -143,16 +143,26 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   role muet ne joue plus sur aucune piste (ses notes en cours s'arretent, la lecture reprend la ou elle en est quand on
   le rallume) ; l'ecoute au clic reste audible. Regles sur le chef, suivis par les pupitres ; un pupitre qui en change
   un l'ecrit dans le chef. Une portee retiree ("x") rend son role muet et garde ses reglages.
-- Lien avec Humus (0.1.52) : quand un preset de la banque principale est pose, chaque piste envoie le numero de son
-  esthetique en CC 119 sur le canal de son role (tous sauf batterie et FX) ; Humus, sur cette piste, charge le son qui va
-  avec. Numeros figes : 1 Classique, 2 Pop rock, 3 Folk et country, 4 Metal, 5 Punk, 6 Blues, 7 Jazz, 8 Soul et funk,
-  9 Hip-hop, 10 Reggae, 11 Latin et Bresil, 12 Chillout et Downtempo, 13 Electro, 14 Techno, 15 Psytrance et Goa. Canaux
-  des notes : Basse 1, Accords 2, Arpege 3, Melodie 4, Nappe 5, Contrechant 6. Envoye quand le numero change (a l'arret
-  tout de suite, en lecture avec les notes du nouveau preset), quand la piste change de role, et redit a chaque depart de
-  lecture ; jamais de retour au repos. Rien sans preset principal : un preset utilisateur ou d'usine n'envoie rien, Humus
-  garde son son. En sortie micro-tonale MPE, il part au canal 1 comme les autres CC. Un role a cadenas garde le numero qu'il avait. CC et
-  pas Program Change : un VST3 ne recoit pas les Program Change. Pas de reglage pour le couper (SUPPOSE : un synthe qui
-  n'est pas Humus ignore le CC 119).
+- Lien avec Humus (0.1.52 ; numero du preset depuis la 0.1.54) : quand un preset de la banque principale est pose, chaque
+  piste envoie 20 + le numero du preset (21 a 65 pour les 45 presets) en CC 119 sur le canal de son role ; Humus, sur cette piste, charge le son qui va avec. Le numero est le champ `numero` de
+  `recettes/banque/repertoire.json`, fige par preset : un preset ajoute prend le suivant, quel que soit son cran. Humus
+  0.6.0 ou plus ; une 0.5.0 ignore ces valeurs. La 0.1.52 envoyait l'esthetique (1 a 15) : un Set enregistre avec elle
+  garde cette valeur jusqu'a ce qu'un preset soit pose (le meme, par le grand menu, suffit), Humus comprend les deux. Canaux des notes : Basse 1, Accords 2, Arpege 3,
+  Melodie 4, Nappe 5, Contrechant 6, FX 8, Batterie 10 (ces deux-la depuis la 0.1.54 ; un Drum Rack
+  ignore ce message). Envoye quand le numero change (a l'arret tout de suite, en lecture avec les notes du
+  nouveau preset), quand la piste change de role, et redit a chaque depart de lecture ; jamais de retour au repos. Rien
+  sans preset principal : un preset utilisateur ou d'usine n'envoie rien, Humus garde son son. En sortie micro-tonale MPE,
+  il part au canal 1 comme les autres CC (numeros differents selon les voix : le dernier recu gagne). Un role a cadenas
+  garde le numero qu'il avait. CC et pas Program Change : un VST3 ne recoit pas les Program Change. Pas de reglage pour le
+  couper (SUPPOSE : un synthe qui n'est pas Humus ignore le CC 119).
+- Preset pour une seule voix (0.1.54, demande de Fx du 30/12) : dans le menu de chaque voix, "Preset pour cette voix"
+  ouvre la banque principale. La voix prend les reglages qu'un preset du morceau lui donnerait (motif et reglages de jeu), dans toutes
+  les parties, n'est plus muette, et envoie le numero de ce preset a Humus. La grille, la tonalite, la forme, le style, le
+  ternaire, le groove et les autres voix ne bougent pas ; les retouches, les motifs poses case par case et les reglages lies au synthe de la piste (messages CC, ducking,
+  molette, voix de la nappe) non plus. Le menu
+  de la voix porte alors le nom du preset ; choisir ensuite un motif change le jeu de la partie jouee, pas le son. Un
+  preset du morceau pose apres remplace tout, sauf les voix a cadenas. Le cadenas n'empeche pas ce choix, fait pour la
+  voix. Sur le chef seulement.
 - Messages de controle (etape AK, 0.1.29, moteur 0.29.0 ; regles `messages-courbes`, `messages-ducking`,
   `messages-sortie`) : chaque role ton (basse, accords, arpege, melodie) peut sortir un CC sur son canal (1, 11, 74, 7 ou
   71), de 0 a 127, qui suit une courbe (Tension, Arche, Montee, Vague ; Aucune : 127) et baisse a chaque coup de grosse

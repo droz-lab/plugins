@@ -14070,7 +14070,7 @@ void etapeCD()
         int articles = 0;
         const auto menuArpege = editeur->menuDuRole (partieArpege).menuComplet();
         for (juce::PopupMenu::MenuItemIterator it (menuArpege, true); it.next();)
-            articles += it.getItem().itemID > MenuSousPresets::idExtras ? 1 : 0;
+            articles += it.getItem().itemID > MenuSousPresets::idExtras && it.getItem().itemID < MenuSousPresets::idBanque ? 1 : 0; // sans la banque
         ok = ok && articles == 3 && editeur->menuDuRole (partieArpege).getText() == nom;
         trace << (ok ? "1" : "0");
         // Le cadenas se ferme d'un clic.
@@ -14458,23 +14458,33 @@ void etapeCF()
     }
 }
 
-/** Lien avec Humus : le numero du jeu de sons (esthetique du preset principal) en CC 119, par role joue. */
+/** Lien avec Humus : le numero du preset principal (CC 119 = 20 + numero fige), par role joue ; preset pour une voix. */
 void lienHumus()
 {
     using namespace compost_plugin;
-    std::set<int> vus;
-    bool connus = true;
-    for (const auto& p : PluginProcessor::banquePrincipale())
-    {
-        const int n = PluginProcessor::numeroEsthetique (p.esthetique);
-        connus = connus && n >= 1 && n <= 15;
-        vus.insert (n);
-    }
-    verifier (connus && vus.size() == 15 && PluginProcessor::numeroEsthetique ("Psytrance et Goa") == 15 && PluginProcessor::numeroEsthetique ("Inconnue") == 0,
-              "lien Humus : les 15 esthetiques de la banque ont chacune leur numero", juce::String (static_cast<int> (vus.size())));
+    // Les numeros ne changent plus jamais (Humus les connait) : un preset ajoute prend le suivant, a la fin de cette liste.
+    static const char* const figes[] = {
+        "banque-blues-lent", "banque-jazz-ballade", "banque-soul-ballade", "banque-classique-prelude",
+        "banque-metal-lent", "banque-ambient", "banque-pop-ballade", "banque-reggae",
+        "banque-lofi", "banque-dub", "banque-trip-hop", "banque-blues",
+        "banque-hip-hop", "banque-chillout", "banque-reggaeton", "banque-classique",
+        "banque-folk", "banque-metal-six-huit", "banque-soul-funk", "banque-country-boom-chicka",
+        "banque-pop-rock", "banque-afrobeat", "banque-pop-synthe", "banque-country",
+        "banque-blues-rock", "banque-deep-house", "banque-dub-techno", "banque-house",
+        "banque-bossa", "banque-techno", "banque-techno-roulante", "banque-goa",
+        "banque-metal", "banque-jazz", "banque-trap", "banque-ska",
+        "banque-psytrance", "banque-jazz-valse", "banque-dark-psy", "banque-classique-valse",
+        "banque-drum-and-bass", "banque-punk", "banque-pop-punk", "banque-salsa",
+        "banque-punk-hardcore"
+    };
+    bool connus = PluginProcessor::jeuDuPreset (-1) == 0 && PluginProcessor::banquePrincipale().size() == std::size (figes);
+    for (int k = 0; k < static_cast<int> (std::size (figes)); ++k)
+        connus = connus && PluginProcessor::jeuDuPreset (PluginProcessor::indicePrincipal (figes[k])) == 21 + k;
+    verifier (connus, "lien Humus : chaque preset de la banque a son numero, fige par identifiant (21 et plus)");
 
     // Le canal des notes de chaque role : Nappe 5, Contrechant 6 (pas le rang du role + 1).
-    const auto canalDuRole = [] (int r) { return r == partieNappe ? canalNappe : r == partieContrechant ? canalContrechant : r + 1; };
+    const auto canalDuRole = [] (int r) { return r == partieNappe ? canalNappe : r == partieContrechant ? canalContrechant
+                                                      : r == partieBatterie ? canalBatterie : r == partieFx ? canalFx : r + 1; };
     // Les CC 119 sortis depuis "debut", par canal (dernier numero, 0 : aucun) ; "autres" : sur un canal interdit.
     const auto recus = [] (const Banc& b, size_t debut)
     {
@@ -14488,8 +14498,7 @@ void lienHumus()
     {
         std::array<int, 17> v {};
         for (int r = 0; r < nbRoles; ++r)
-            if (r != partieBatterie && r != partieFx)
-                v[static_cast<size_t> (canalDuRole (r))] = r == partieBasse ? basse : reste;
+            v[static_cast<size_t> (canalDuRole (r))] = r == partieBasse ? basse : reste;
         return v;
     };
     const auto nommer = [] (Banc& b, const char* id)
@@ -14502,8 +14511,7 @@ void lienHumus()
     };
     const auto numeroDe = [] (const char* id)
     {
-        const int k = PluginProcessor::indicePrincipal (id);
-        return k < 0 ? -1 : PluginProcessor::numeroEsthetique (PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].esthetique);
+        return PluginProcessor::jeuDuPreset (PluginProcessor::indicePrincipal (id));
     };
     Banc chef;
     chef.quatreVoix = false;
@@ -14520,7 +14528,7 @@ void lienHumus()
     chef.secondes (0.2);
     const auto arret = recus (chef, debut);
     verifier (pose && reggae > 0 && trap > 0 && reggae != trap && rien == std::array<int, 17> {} && arret == attendu (reggae, reggae),
-              "lien Humus : rien sans preset principal ; pose a l'arret, le numero sort sur chaque role sauf batterie et FX",
+              "lien Humus : rien sans preset principal ; pose a l'arret, le numero sort sur chaque role, batterie et FX compris",
               juce::String (reggae) + " " + juce::String (arret[1]) + " " + juce::String (arret[2]) + " " + juce::String (arret[7]));
 
     // Au depart de la lecture : redit, avant la premiere note ; puis plus rien, meme a l'arret.
@@ -14543,7 +14551,7 @@ void lienHumus()
     bool avant = premier >= 0 && chef.evenements.size() > notes;
     if (avant)
         avant = premier <= chef.evenements[notes].echantillon;
-    verifier (envois == nbRoles - 2 && avant && recus (chef, debut) == attendu (reggae, reggae),
+    verifier (envois == nbRoles && avant && recus (chef, debut) == attendu (reggae, reggae),
               "lien Humus : redit une fois par role au depart, pas apres la premiere note, pas de retour au repos a l'arret", juce::String (envois));
    #if COMPOST_SONDE
     verifier (nAlloc == 0, "lien Humus : aucune allocation dans processBlock", juce::String (nAlloc));
@@ -14618,6 +14626,156 @@ void lienHumus()
                       && std::includes (canauxCC.begin(), canauxCC.end(), canaux.begin(), canaux.end()) && recus (b, depuis) == attendu (trap, trap),
                   "lien Humus : le numero sort sur les canaux des notes ; preset change en lecture : le nouveau numero",
                   juce::String (static_cast<int> (canaux.size())) + " " + juce::String (static_cast<int> (canauxCC.size())));
+    }
+
+    // Un preset pour une seule voix : ses reglages et son numero, dans toutes les parties ; rien d'autre ne bouge.
+    {
+        Banc b;
+        b.quatreVoix = false;
+        b.regler ("sortie", 1.0f);
+        nommer (b, "banque-pop-rock");
+        auto& p = *b.plugin;
+        const auto lire = [&p] (const juce::String& id) { return p.apvts.getRawParameterValue (id)->load(); };
+        // Le temoin : la basse du preset vise, pose en entier ailleurs.
+        PluginProcessor temoin;
+        juce::String e;
+        const int vise = PluginProcessor::indicePrincipal ("banque-dub");
+        temoin.poserPrincipal (vise, e);
+        // Deux parties deja reglees (le couplet et une autre), la basse muette.
+        const int partie = juce::roundToInt (lire ("emplacement"));
+        b.regler ("emplacement", static_cast<float> (partie == 2 ? 1 : 2));
+        p.synchroniserPartie();
+        b.regler ("emplacement", static_cast<float> (partie));
+        p.synchroniserPartie();
+        b.regler ("muet_basse", 1.0f);
+        std::map<juce::String, float> avant;
+        for (auto* x : p.getParameters())
+            if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (x))
+                avant[r->paramID] = r->getValue();
+        const auto principal = p.principalCourant();
+        const float courbe = 2.0f, numero = 1.0f; // des messages de controle regles pour le synthe de la piste : gardes
+        b.regler ("basse_cc_courbe", courbe);
+        b.regler ("basse_cc_numero", numero);
+        for (const char* id : { "basse_cc_courbe", "basse_cc_numero" })
+            avant[id] = p.apvts.getParameter (id)->getValue();
+        p.verrouillerRole (partieBasse, true); // un cadenas n'empeche pas un choix fait pour la voix
+        const bool ok = p.poserPrincipalVoix (partieBasse, vise, e);
+        juce::StringArray change;
+        for (auto* x : p.getParameters())
+            if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (x); r != nullptr && std::abs (avant[r->paramID] - r->getValue()) > 1.0e-6f)
+                change.add (r->paramID);
+        bool seule = change.contains ("muet_basse") && change.contains ("basse_jeu");
+        for (const auto& id : change)
+            seule = seule && (id == "muet_basse" || id == "basse_jeu" || id == "basse_approche");
+        const float voulu = temoin.apvts.getRawParameterValue ("basse_jeu")->load();
+        const bool ici = lire ("basse_jeu") == voulu && lire ("muet_basse") < 0.5f && p.principalCourant() == principal
+                         && p.principalDeVoix (partieBasse) == vise && p.principalDeVoix (partieMelodie) == PluginProcessor::indicePrincipal ("banque-pop-rock")
+                         && p.texteMenuVoix (partieBasse) == PluginProcessor::banquePrincipale()[static_cast<size_t> (vise)].nom;
+        b.regler ("emplacement", static_cast<float> (partie == 2 ? 1 : 2));
+        p.synchroniserPartie();
+        const bool ailleurs = lire ("basse_jeu") == voulu && ! p.voixModifiee (partieBasse)
+                              && p.texteMenuVoix (partieBasse) == PluginProcessor::banquePrincipale()[static_cast<size_t> (vise)].nom;
+        verifier (ok && seule && ici && ailleurs, "preset pour une voix : sa voix seule change, dans chaque partie, et n'est plus muette",
+                  juce::String ((int) ok) + juce::String ((int) seule) + juce::String ((int) ici) + juce::String ((int) ailleurs) + " " + change.joinIntoString (","));
+        b.departAvecTable();
+        b.secondes (0.5);
+        const bool sort = recus (b, 0) == attendu (numeroDe ("banque-dub"), numeroDe ("banque-pop-rock"));
+        juce::MemoryBlock m;
+        p.getStateInformation (m);
+        PluginProcessor relu;
+        relu.setStateInformation (m.getData(), static_cast<int> (m.getSize()));
+        const bool memoire = relu.numerosJeuxSons() == p.numerosJeuxSons() && relu.principalDeVoix (partieBasse) == vise
+                             && relu.texteMenuVoix (partieBasse) == p.texteMenuVoix (partieBasse);
+        verifier (sort && memoire, "preset pour une voix : son numero sort sur son canal, garde dans l'etat", juce::String ((int) sort) + juce::String ((int) memoire));
+
+        // Les noms suivent dans les parties jamais visitees ; un preset du morceau pose ensuite les efface partout.
+        {
+            PluginProcessor q;
+            const auto aller = [&q] (int n)
+            {
+                auto* x = q.apvts.getParameter ("emplacement");
+                x->setValueNotifyingHost (x->convertTo0to1 (static_cast<float> (n)));
+                q.synchroniserEmplacement();
+                q.suivreReferences();
+            };
+            const auto nom = [] (int k) { return PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom; };
+            q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-pop-rock"), e);
+            const int ici2 = juce::roundToInt (q.apvts.getRawParameterValue ("emplacement")->load()), la = ici2 == 3 ? 4 : 3;
+            q.poserPrincipalVoix (partieNappe, vise, e);
+            aller (la);
+            const bool neuve = q.texteMenuVoix (partieNappe) == nom (vise);
+            q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-goa"), e);
+            const int apres = juce::roundToInt (q.apvts.getRawParameterValue ("emplacement")->load());
+            bool efface = q.texteMenuVoix (partieNappe) != nom (vise);
+            aller (apres == la ? ici2 : la);
+            efface = efface && ! q.texteMenuVoix (partieNappe).startsWith (nom (vise)) && ! q.voixModifiee (partieNappe);
+            verifier (neuve && efface, "preset pour une voix : son nom suit dans une partie neuve, un preset du morceau l'efface partout",
+                      juce::String ((int) neuve) + juce::String ((int) efface) + " " + q.texteMenuVoix (partieNappe));
+        }
+
+        PluginProcessor pu;
+        if (auto* x = pu.apvts.getParameter ("mode"))
+            x->setValueNotifyingHost (1.0f);
+        verifier (! pu.poserPrincipalVoix (partieBasse, vise, e) && ! p.poserPrincipalVoix (partieBasse, 999, e) && ! p.poserPrincipalVoix (nbRoles, vise, e)
+                      && p.principalDeVoix (partieBasse) == vise,
+                  "preset pour une voix : refuse sur un pupitre, hors banque ou sans role");
+
+        // Le menu de la voix : une ligne qui ouvre la banque, le preset de la voix coche ; choisir un article le pose.
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool menuOk = editeur != nullptr;
+        if (menuOk)
+        {
+            editeur->adapter();
+            auto& boite = editeur->menuDuRole (partieBasse);
+            const auto menu = boite.menuComplet();
+            int presets = 0, coches = 0;
+            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                if (const auto& a = it.getItem(); a.itemID >= MenuSousPresets::idBanque)
+                {
+                    ++presets;
+                    coches += a.isTicked && a.itemID == MenuSousPresets::idBanque + vise ? 1 : 0;
+                }
+            const int goa = PluginProcessor::indicePrincipal ("banque-goa");
+            boite.choisirExtra (MenuSousPresets::idBanque + goa);
+            menuOk = presets == static_cast<int> (PluginProcessor::banquePrincipale().size()) && coches == 1 && p.principalDeVoix (partieBasse) == goa
+                     && boite.getText() == PluginProcessor::banquePrincipale()[static_cast<size_t> (goa)].nom;
+            if (const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); capture.isNotEmpty())
+            {
+                const auto ecrire = [&capture] (juce::Component& c, const char* nom)
+                {
+                    auto f = juce::File (capture).getChildFile (nom);
+                    f.deleteFile();
+                    juce::FileOutputStream out (f);
+                    juce::PNGImageFormat().writeImageToStream (c.createComponentSnapshot (c.getLocalBounds(), true, 1.5f), out);
+                };
+                p.chef().attendre (20000);
+                p.rafraichirTableAffichee();
+                editeur->suivreGrille();
+                editeur->cycleInterne().actualiser();
+                ecrire (*ed, "compost-voix-chef.png");
+                const auto fenetres = [&] (const char* nom)
+                {
+                    for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+                        if (auto* c = juce::Desktop::getInstance().getComponent (i); c != nullptr && c != ed.get() && c->isShowing())
+                            ecrire (*c, nom);
+                    juce::PopupMenu::dismissAllActiveMenus();
+                };
+                boite.showPopup();
+                fenetres ("compost-voix-menu.png");
+                const auto ouvert = boite.menuComplet();
+                for (juce::PopupMenu::MenuItemIterator it (ouvert, false); it.next();)
+                    if (const auto& a = it.getItem(); a.subMenu != nullptr && a.text.startsWith ("Preset"))
+                    {
+                        auto sous = *a.subMenu;
+                        sous.setLookAndFeel (&editeur->getLookAndFeel());
+                        sous.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&boite), [] (int) {});
+                        fenetres ("compost-voix-banque.png");
+                        break;
+                    }
+            }
+        }
+        verifier (menuOk, "preset pour une voix : la ligne du menu ouvre la banque, coche le preset de la voix et le pose");
     }
 
     // Un pupitre Nappe : son canal seul, le numero du chef.

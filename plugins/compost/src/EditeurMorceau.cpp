@@ -162,11 +162,16 @@ void PluginEditor::choisirPrincipal (int indice)
 
 juce::PopupMenu PluginEditor::menuBanquePrincipale() const
 {
+    return menuBanque (PluginProcessor::indicePrincipal (processor.principalCourant()), 1);
+}
+
+juce::PopupMenu PluginEditor::menuBanque (int coche, int premierId) const
+{
     // Etape CE2 (R4) : le grand menu, une colonne par famille (l'ordre du cadrage), les presets du plus lent au plus
-    // rapide, avec leur tempo conseille ; le preset pose est coche. Identifiants : 1 + indice dans la banque.
+    // rapide, avec leur tempo conseille ; le preset pose est coche. Identifiants : premierId + indice dans la banque. Aussi
+    // le sous-menu de chaque voix (un preset pour cette voix seule).
     juce::PopupMenu menu;
     const auto& b = PluginProcessor::banquePrincipale();
-    const auto courant = processor.principalCourant();
     bool premiere = true;
     for (const auto& f : PluginProcessor::famillesPrincipales())
     {
@@ -187,8 +192,8 @@ juce::PopupMenu PluginEditor::menuBanquePrincipale() const
             if (x.mesure != "4/4")
                 texte << " · " << x.mesure;
             juce::PopupMenu::Item item (texte);
-            item.itemID = 1 + static_cast<int> (k);
-            item.isTicked = x.id == courant;
+            item.itemID = premierId + static_cast<int> (k);
+            item.isTicked = static_cast<int> (k) == coche;
             menu.addItem (item);
         }
     }

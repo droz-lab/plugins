@@ -125,6 +125,7 @@
    "nom": "Blues lent (12/8)",
    "famille": "afro-americain",
    "cran": 1,
+   "numero": 1,
    "esthetique": "Blues",
    "tempo": 60,
    "plage_tempo": null,
@@ -188,6 +189,7 @@
    "nom": "Ballade jazz",
    "famille": "afro-americain",
    "cran": 2,
+   "numero": 2,
    "esthetique": "Jazz",
    "tempo": 66,
    "plage_tempo": [
@@ -249,6 +251,7 @@
    "nom": "Soul (6/8)",
    "famille": "afro-americain",
    "cran": 3,
+   "numero": 3,
    "esthetique": "Soul et funk",
    "tempo": 66,
    "plage_tempo": null,
@@ -306,6 +309,7 @@
    "nom": "Prélude (arpèges)",
    "famille": "savant",
    "cran": 4,
+   "numero": 4,
    "esthetique": "Classique",
    "tempo": 70,
    "plage_tempo": null,
@@ -360,6 +364,7 @@
    "nom": "Metal lent (doom)",
    "famille": "guitares",
    "cran": 5,
+   "numero": 5,
    "esthetique": "Metal",
    "tempo": 70,
    "plage_tempo": null,
@@ -406,6 +411,7 @@
    "nom": "Ambient",
    "famille": "electronique",
    "cran": 6,
+   "numero": 6,
    "esthetique": "Chillout et Downtempo",
    "tempo": 70,
    "plage_tempo": null,
@@ -464,6 +470,7 @@
    "nom": "Ballade pop",
    "famille": "guitares",
    "cran": 7,
+   "numero": 7,
    "esthetique": "Pop rock",
    "tempo": 72,
    "plage_tempo": null,
@@ -518,6 +525,7 @@
    "nom": "Reggae (one drop)",
    "famille": "caraibes-latin",
    "cran": 8,
+   "numero": 8,
    "esthetique": "Reggae",
    "tempo": 75,
    "plage_tempo": [
@@ -584,6 +592,7 @@
    "nom": "Lo-fi hip-hop",
    "famille": "afro-americain",
    "cran": 9,
+   "numero": 9,
    "esthetique": "Hip-hop",
    "tempo": 80,
    "plage_tempo": [
@@ -641,6 +650,7 @@
    "nom": "Dub (steppers)",
    "famille": "caraibes-latin",
    "cran": 10,
+   "numero": 10,
    "esthetique": "Reggae",
    "tempo": 80,
    "plage_tempo": [
@@ -702,6 +712,7 @@
    "nom": "Trip-hop",
    "famille": "electronique",
    "cran": 11,
+   "numero": 11,
    "esthetique": "Chillout et Downtempo",
    "tempo": 85,
    "plage_tempo": null,
@@ -756,6 +767,7 @@
    "nom": "Blues",
    "famille": "afro-americain",
    "cran": 12,
+   "numero": 12,
    "esthetique": "Blues",
    "tempo": 90,
    "plage_tempo": null,
@@ -825,6 +837,7 @@
    "nom": "Hip-hop (boom bap)",
    "famille": "afro-americain",
    "cran": 13,
+   "numero": 13,
    "esthetique": "Hip-hop",
    "tempo": 90,
    "plage_tempo": [
@@ -892,6 +905,7 @@
    "nom": "Chillout et downtempo",
    "famille": "electronique",
    "cran": 14,
+   "numero": 14,
    "esthetique": "Chillout et Downtempo",
    "tempo": 90,
    "plage_tempo": null,
@@ -955,6 +969,7 @@
    "nom": "Reggaeton",
    "famille": "caraibes-latin",
    "cran": 15,
+   "numero": 15,
    "esthetique": "Latin et Bresil",
    "tempo": 95,
    "plage_tempo": null,
@@ -1006,6 +1021,7 @@
    "nom": "Classique",
    "famille": "savant",
    "cran": 16,
+   "numero": 16,
    "esthetique": "Classique",
    "tempo": 100,
    "plage_tempo": null,
@@ -1075,6 +1091,7 @@
    "nom": "Folk",
    "famille": "guitares",
    "cran": 17,
+   "numero": 17,
    "esthetique": "Folk et country",
    "tempo": 100,
    "plage_tempo": [
@@ -1141,6 +1158,7 @@
    "nom": "Metal (6/8)",
    "famille": "guitares",
    "cran": 18,
+   "numero": 18,
    "esthetique": "Metal",
    "tempo": 100,
    "plage_tempo": null,
@@ -1192,6 +1210,7 @@
    "nom": "Soul et funk",
    "famille": "afro-americain",
    "cran": 19,
+   "numero": 19,
    "esthetique": "Soul et funk",
    "tempo": 100,
    "plage_tempo": [
@@ -1258,6 +1277,7 @@
    "nom": "Country (boom-chicka)",
    "famille": "guitares",
    "cran": 20,
+   "numero": 20,
    "esthetique": "Folk et country",
    "tempo": 110,
    "plage_tempo": [
@@ -1319,6 +1339,7 @@
    "nom": "Pop rock",
    "famille": "guitares",
    "cran": 21,
+   "numero": 21,
    "esthetique": "Pop rock",
    "tempo": 110,
    "plage_tempo": [
@@ -1383,6 +1404,7 @@
    "nom": "Afrobeat",
    "famille": "afro-americain",
    "cran": 22,
+   "numero": 22,
    "esthetique": "Soul et funk",
    "tempo": 110,
    "plage_tempo": [
@@ -1445,6 +1467,7 @@
    "nom": "Pop synthé",
    "famille": "guitares",
    "cran": 23,
+   "numero": 23,
    "esthetique": "Pop rock",
    "tempo": 118,
    "plage_tempo": [
@@ -1502,6 +1525,7 @@
    "nom": "Country (train)",
    "famille": "guitares",
    "cran": 24,
+   "numero": 24,
    "esthetique": "Folk et country",
    "tempo": 120,
    "plage_tempo": [
@@ -1573,6 +1597,7 @@
    "nom": "Blues rock",
    "famille": "afro-americain",
    "cran": 25,
+   "numero": 25,
    "esthetique": "Blues",
    "tempo": 120,
    "plage_tempo": [
@@ -1634,6 +1659,7 @@
    "nom": "Deep house",
    "famille": "electronique",
    "cran": 26,
+   "numero": 26,
    "esthetique": "Electro",
    "tempo": 120,
    "plage_tempo": [
@@ -1694,6 +1720,7 @@
    "nom": "Dub techno",
    "famille": "electronique",
    "cran": 27,
+   "numero": 27,
    "esthetique": "Techno",
    "tempo": 122,
    "plage_tempo": [
@@ -1751,6 +1778,7 @@
    "nom": "Electro (house)",
    "famille": "electronique",
    "cran": 28,
+   "numero": 28,
    "esthetique": "Electro",
    "tempo": 124,
    "plage_tempo": [
@@ -1825,6 +1853,7 @@
    "nom": "Bossa nova",
    "famille": "caraibes-latin",
    "cran": 29,
+   "numero": 29,
    "esthetique": "Latin et Bresil",
    "tempo": 130,
    "plage_tempo": null,
@@ -1893,6 +1922,7 @@
    "nom": "Techno",
    "famille": "electronique",
    "cran": 30,
+   "numero": 30,
    "esthetique": "Techno",
    "tempo": 130,
    "plage_tempo": [
@@ -1964,6 +1994,7 @@
    "nom": "Techno roulante",
    "famille": "electronique",
    "cran": 31,
+   "numero": 31,
    "esthetique": "Techno",
    "tempo": 134,
    "plage_tempo": [
@@ -2036,6 +2067,7 @@
    "nom": "Goa",
    "famille": "electronique",
    "cran": 32,
+   "numero": 32,
    "esthetique": "Psytrance et Goa",
    "tempo": 135,
    "plage_tempo": [
@@ -2106,6 +2138,7 @@
    "nom": "Metal",
    "famille": "guitares",
    "cran": 33,
+   "numero": 33,
    "esthetique": "Metal",
    "tempo": 140,
    "plage_tempo": null,
@@ -2162,6 +2195,7 @@
    "nom": "Jazz",
    "famille": "afro-americain",
    "cran": 34,
+   "numero": 34,
    "esthetique": "Jazz",
    "tempo": 140,
    "plage_tempo": [
@@ -2235,6 +2269,7 @@
    "nom": "Trap",
    "famille": "afro-americain",
    "cran": 35,
+   "numero": 35,
    "esthetique": "Hip-hop",
    "tempo": 140,
    "plage_tempo": [
@@ -2305,6 +2340,7 @@
    "nom": "Ska",
    "famille": "caraibes-latin",
    "cran": 36,
+   "numero": 36,
    "esthetique": "Reggae",
    "tempo": 140,
    "plage_tempo": null,
@@ -2358,6 +2394,7 @@
    "nom": "Psytrance",
    "famille": "electronique",
    "cran": 37,
+   "numero": 37,
    "esthetique": "Psytrance et Goa",
    "tempo": 145,
    "plage_tempo": [
@@ -2439,6 +2476,7 @@
    "nom": "Jazz valse",
    "famille": "afro-americain",
    "cran": 38,
+   "numero": 38,
    "esthetique": "Jazz",
    "tempo": 150,
    "plage_tempo": [
@@ -2506,6 +2544,7 @@
    "nom": "Dark psy",
    "famille": "electronique",
    "cran": 39,
+   "numero": 39,
    "esthetique": "Psytrance et Goa",
    "tempo": 150,
    "plage_tempo": [
@@ -2579,6 +2618,7 @@
    "nom": "Valse",
    "famille": "savant",
    "cran": 40,
+   "numero": 40,
    "esthetique": "Classique",
    "tempo": 160,
    "plage_tempo": null,
@@ -2638,6 +2678,7 @@
    "nom": "Drum and bass",
    "famille": "electronique",
    "cran": 41,
+   "numero": 41,
    "esthetique": "Electro",
    "tempo": 174,
    "plage_tempo": null,
@@ -2700,6 +2741,7 @@
    "nom": "Punk",
    "famille": "guitares",
    "cran": 42,
+   "numero": 42,
    "esthetique": "Punk",
    "tempo": 175,
    "plage_tempo": [
@@ -2767,6 +2809,7 @@
    "nom": "Pop punk",
    "famille": "guitares",
    "cran": 43,
+   "numero": 43,
    "esthetique": "Punk",
    "tempo": 180,
    "plage_tempo": [
@@ -2823,6 +2866,7 @@
    "nom": "Son et salsa (montuno)",
    "famille": "caraibes-latin",
    "cran": 44,
+   "numero": 44,
    "esthetique": "Latin et Bresil",
    "tempo": 180,
    "plage_tempo": null,
@@ -2887,6 +2931,7 @@
    "nom": "Hardcore",
    "famille": "guitares",
    "cran": 45,
+   "numero": 45,
    "esthetique": "Punk",
    "tempo": 200,
    "plage_tempo": [
