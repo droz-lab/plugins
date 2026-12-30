@@ -10,9 +10,11 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, FX, plus tard
 batterie), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.2.0
-est le palier 1, la voix : un moteur analogique, un filtre, des enveloppes à gestes, une saturation, et le rôle
-Basse. Elle doit tenir une basse psytrance et une ligne acid. On s'arrête là : pas de seconde couche, pas d'effets.
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.3.0
+est le palier 2, les sources : deux couches à moteur interchangeable (analogique, tables d'ondes, FM), un grave, un
+bruit, deux filtres avec routage, les rôles Mélodie et Nappe, et huit macros fixes que Compost pilote. Elle doit
+tenir une mélodie et une nappe, en plus de la basse et de l'acid du palier 1. On s'arrête là : pas de modulation
+glissée, pas d'effets, pas d'import ni d'éditeur de table.
 
 Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
@@ -30,84 +32,149 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
 ## Signal
 
-- Entrée : notes MIDI (note on, note off, CC 120 et 123). Pas d'entrée audio.
-- Rôle Basse : une seule note à la fois, la dernière jouée ; quand on la relâche, on revient à la note encore tenue.
-  Rôle Libre : huit notes en accord.
-- Chaque voix : oscillateur analogique (dent de scie, carré, impulsion, en continu par Forme ; un seul, ou sept
-  désaccordés et étalés gauche-droite par Épaisseur) -> filtre (échelle 24 dB qui sature, ou variables d'état
-  12 dB : passe-bas, passe-bande, passe-haut) -> niveau. Deux enveloppes par voix, niveau et filtre, dessinées par
-  le Geste et étirées par Durée.
+- Entrée : notes MIDI, molette de hauteur, CC 1, 7, 11, 71, 74 (les macros), CC 120, 121 et 123. Pas d'entrée audio.
+- Rôles Basse et Mélodie : une seule note à la fois, la dernière jouée ; quand on la relâche, on revient à la note
+  encore tenue. Rôles Nappe et Libre : huit notes en accord.
+- Chaque voix a quatre sources :
+  - Couche A et couche B, le même jeu de réglages pour chacune (Moteur, Forme, Épaisseur, Niveau, Octave, Accord,
+    Fin). La couche B est à zéro par défaut. Huit moteurs :
+    - Analogique : dent de scie, carré, impulsion, en continu par Forme.
+    - Table Harmoniques, Table Voyelles, Table Résonance, Table Creuse : quatre tables d'ondes d'usine de huit
+      ondes chacune, Forme passe de l'une à l'autre en fondu. Harmoniques : du son pur à la dent de scie pleine.
+      Voyelles : ou, o, a, è, é, i, u, eu. Résonance : un pic qui monte dans les harmoniques (comme un filtre qui
+      siffle). Creuse : une harmonique sur deux, sur trois, sur quatre... (boisé, puis orgue, puis verre).
+    - FM douce (1:1), FM creuse (2:1), FM cloche (3,5:1) : un son pur dont la hauteur est secouée par un autre.
+      Forme règle de combien : du son pur au son très riche. Le geste l'anime : la note part riche et s'adoucit.
+    - Épaisseur, pour tous les moteurs : un seul oscillateur à zéro, puis sept, désaccordés et étalés gauche-droite.
+  - Grave : un son pur ou un carré, une ou deux octaves sous la note, au centre.
+  - Bruit : un souffle, de sombre à clair, large.
+- Deux filtres, les mêmes types pour chacun (échelle 24 dB qui sature, variables d'état 12 dB : passe-bas,
+  passe-bande, passe-haut), chacun avec sa coupure, sa résonance, son balayage et son suivi. Routage :
+  - Filtre 1 seul (défaut) : tout passe dans le filtre 1.
+  - En série : tout passe dans le filtre 1, puis dans le filtre 2.
+  - En parallèle : tout passe dans les deux, on additionne.
+  - Séparés : couche A et grave dans le filtre 1, couche B et bruit dans le filtre 2.
+- Deux enveloppes par voix, niveau et timbre (filtres et FM), dessinées par le Geste et étirées par Durée.
 - Gestes : Frappé (part d'un coup, s'éteint seul), Pincé (part d'un coup, résonne longtemps), Soufflé (monte en
   douceur, tient), Frotté (monte lentement, tient plein), Tenu (plein tant que la note est tenue, seul le filtre
   retombe : le geste de l'acid).
 - Hauteur : glissé d'une note à l'autre. Glissé à zéro : chaque note repart. Sinon, en « Notes liées », deux notes
   qui se chevauchent glissent sans réattaquer (le slide d'une 303) ; en « Toujours », toute note glisse depuis la
-  précédente.
+  précédente. La molette de hauteur déplace toutes les notes, de ±2 demi-tons par défaut ; Compost règle cette
+  étendue (RPN 0) avant de s'en servir.
 - Accent : une note de vélocité 100 ou plus est accentuée. Elle sort plus fort, ouvre plus le filtre et le referme
   plus vite.
 - Départ d'onde : remis à zéro (chaque note a la même attaque, pour une basse) ou libre (tirage semé).
 - Vol de voix : la voix reprise s'éteint en 4 ms pendant que la nouvelle note part sur une voix neuve. Pas de clic,
   pas de retard.
-- Somme des voix (milieu et côtés) -> en rôle Basse, les côtés sont coupés sous 150 Hz : le grave reste au centre
-  -> saturation (tangente hyperbolique, niveau compensé) -> volume lissé (20 ms) -> sortie stéréo.
+- Somme des voix (milieu et côtés) -> place du rôle : en Basse, les côtés sont coupés sous 150 Hz (le grave reste
+  au centre) ; en Mélodie et en Nappe, tout est coupé sous 100 Hz (le bas reste à la basse et au kick) ; en Libre,
+  rien -> saturation (tangente hyperbolique, niveau compensé) -> Souffle et volume -> sortie stéréo.
+- Macros : huit réglages fixes, les mêmes quel que soit le son. Cinq suivent un message de Compost (CC 1, 11, 74,
+  71, 7). Le potard donne la valeur, le message la baisse : à 127 (ce que Compost envoie au repos et à l'arrêt), le
+  son est celui du potard. CC 121 ou une reprise remet tout à 127.
 - En dessous de 70 kHz, tout le moteur tourne à deux fois la fréquence de l'hôte, puis un filtre demi-bande ramène
   le son : le repliement des oscillateurs, du filtre et de la saturation tombe hors de l'audible.
-- Les notes partent à l'échantillon près, quelle que soit la taille du bloc. Latence annoncée nulle (le filtre
-  demi-bande retarde de quelques échantillons, sans voie directe à aligner). Pas de lien au tempo.
+- Les notes et les messages partent à l'échantillon près, quelle que soit la taille du bloc. Latence annoncée nulle.
+  Pas de lien au tempo : le Mouvement est libre pour l'instant, il se calera au tempo avec le palier 3.
 
 ## Reglages en facade
 
-Une seconde page, « Jeu », porte le reste : voir sous le tableau.
+La façade porte les huit macros. Six autres pages portent le reste : voir sous le tableau.
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
-| a_forme | Forme | 0 à 100 % | 0 % | De la dent de scie (pleine, brillante) au carré (creux, boisé) à 50 %, puis à l'impulsion fine (nasale). |
-| a_epaisseur | Épaisseur | 0 à 100 % | 0 % | À zéro, un seul oscillateur, net. En montant, sept oscillateurs se désaccordent : le son s'élargit et bat. |
-| f1_coupure | Coupure | 20 Hz à 20 kHz | 300 Hz | Le son s'ouvre (clair) ou se ferme (sourd). |
-| f1_resonance | Résonance | 0 à 100 % | 25 % | Le filtre chante à sa coupure. Tout en haut, le filtre en échelle siffle seul. |
-| f1_env | Balayage | 0 à 100 % | 55 % | De combien le filtre s'ouvre à chaque note avant de retomber : le « wah » d'une basse ou d'une ligne acid. |
-| duree | Durée | 0 à 100 % | 50 % | Étire le geste : court et sec à gauche, long à droite (de 8 fois plus court à 8 fois plus long). |
-| saturation | Saturation | 0 à 100 % | 20 % | Du propre au tordu : le son grossit, se compresse et gagne des aigus, à niveau à peu près égal. |
-| volume | Volume | -60 à 0 dB | -6 dB | Le niveau de sortie. Tout en bas : silence. |
+| m_energie | Énergie | 0 à 100 % | 100 % | De joué doucement à joué fort : le son sort plus fort, sature plus, et le filtre s'ouvre plus à chaque note. Suit CC 1 (molette de modulation). |
+| m_souffle | Souffle | 0 à 100 % | 100 % | Comme le souffle dans un instrument à vent : à zéro, silence ; en montant, le son arrive et s'éclaircit. Suit CC 11. |
+| m_eclat | Éclat | 0 à 100 % | 50 % | Du sourd au brillant : les deux filtres se ferment à gauche, s'ouvrent à droite (quatre octaves de chaque côté). Au milieu, le son tel qu'il est réglé. Suit CC 74. |
+| m_timbre | Timbre | 0 à 100 % | 50 % | Déplace la Forme des deux couches : autre onde de la table, autre couleur. Au milieu, le son tel qu'il est réglé. Suit CC 71. |
+| m_epaisseur | Épaisseur | 0 à 100 % | 0 % | Ajoute de l'épaisseur aux deux couches : le son s'élargit et bat. |
+| m_mouvement | Mouvement | 0 à 100 % | 0 % | À zéro, le son est immobile. En montant, le timbre et le filtre ondulent lentement et la hauteur vibre un peu. |
+| m_espace | Espace | 0 à 100 % | 50 % | La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents. |
+| volume | Volume | -60 à 0 dB | -6 dB | Le niveau de sortie. Tout en bas : silence. Suit CC 7. |
 
-Page « Jeu » (identifiant, nom, choix ou plage, valeur par défaut en premier ou entre parenthèses) :
+Pages (identifiant, nom, choix ou plage, valeur par défaut en premier ou entre parenthèses) :
 
-- `role`, Rôle : Basse, Libre. Basse : une note à la fois, grave au centre. Libre : huit notes en accord.
+Page « Couche A » et page « Couche B », les mêmes réglages avec le préfixe `a_` ou `b_` :
+
+- `a_moteur`, `b_moteur`, Moteur : Analogique, Table Harmoniques, Table Voyelles, Table Résonance, Table Creuse,
+  FM douce, FM creuse, FM cloche.
+- `a_forme`, `b_forme`, Forme : 0 à 100 % (0). Analogique : de la dent de scie au carré à 50 %, puis à l'impulsion
+  fine. Table : d'une onde à l'autre. FM : du son pur au son très riche.
+- `a_epaisseur`, `b_epaisseur`, Épaisseur : 0 à 100 % (0). Un oscillateur, puis sept qui se désaccordent.
+- `a_niveau`, `b_niveau`, Niveau : 0 à 100 % (A : 100, B : 0). À zéro la couche est éteinte et ne coûte rien.
+- `a_octave`, `b_octave`, Octave : -2, -1, 0, +1, +2 (0).
+- `a_accord`, `b_accord`, Accord : -12 à +12 demi-tons (0). Une quinte au-dessus, une tierce...
+- `a_fin`, `b_fin`, Fin : -50 à +50 centièmes (0). Un léger décalage entre les deux couches les fait battre.
+
+Page « Grave et bruit » :
+
+- `grave`, Grave : 0 à 100 % (0). Le niveau du son grave ajouté sous la note.
+- `grave_octave`, Octave du grave : Une octave dessous, Deux octaves dessous.
+- `grave_forme`, Forme du grave : Son pur, Carré.
+- `bruit`, Bruit : 0 à 100 % (0). Le niveau du souffle.
+- `bruit_couleur`, Couleur du bruit : 0 à 100 % (50). Sombre à gauche (un grondement), clair à droite (un chuintement).
+
+Page « Filtre 1 » et page « Filtre 2 », préfixe `f1_` ou `f2_` :
+
+- `f1_type`, `f2_type`, Filtre : Échelle 24 dB, Passe-bas 12 dB, Passe-bande, Passe-haut (filtre 2 : Passe-bas 12 dB).
+  L'échelle sature et grogne, les trois autres restent propres.
+- `f1_coupure`, `f2_coupure`, Coupure : 20 Hz à 20 kHz (300 Hz ; filtre 2 : 2 kHz). Le son s'ouvre ou se ferme.
+- `f1_resonance`, `f2_resonance`, Résonance : 0 à 100 % (25). Le filtre chante à sa coupure. Tout en haut, le filtre
+  en échelle siffle seul.
+- `f1_env`, `f2_env`, Balayage : 0 à 100 % (55 ; filtre 2 : 0). De combien le filtre s'ouvre à chaque note avant de
+  retomber.
+- `f1_suivi`, `f2_suivi`, Suivi : 0 à 100 % (50). Le filtre s'ouvre avec la hauteur de la note.
+- `routage`, Routage (page « Filtre 2 ») : Filtre 1 seul, En série, En parallèle, Séparés. Voir Signal.
+
+Page « Jeu » :
+
+- `role`, Rôle : Basse, Libre, Mélodie, Nappe. Voir Signal.
 - `geste`, Geste : Frappé, Pincé, Soufflé, Frotté, Tenu. La façon dont la note naît et s'éteint.
-- `f1_type`, Filtre : Échelle 24 dB, Passe-bas 12 dB, Passe-bande, Passe-haut. L'échelle sature et grogne, les trois
-  autres restent propres.
+- `duree`, Durée : 0 à 100 % (50). Étire le geste, de 8 fois plus court à 8 fois plus long.
+- `saturation`, Saturation : 0 à 100 % (20). Du propre au tordu, à niveau à peu près égal.
 - `glisse`, Glissé : 0 à 1000 ms (0). Le temps pour passer d'une note à la suivante.
 - `glisse_mode`, Quand glisser : Notes liées, Toujours. Voir Signal.
 - `accent`, Accent : 0 à 100 % (50). La force des notes accentuées (vélocité 100 et plus).
-- `f1_suivi`, Suivi : 0 à 100 % (50). Le filtre s'ouvre avec la hauteur de la note. À 100 %, chaque note a la même
-  couleur.
 - `a_phase`, Départ d'onde : Remis à zéro, Libre. Voir Signal.
 
 ## Cas limites
 
 - Aucune note : silence exact. Après la dernière note : silence exact une fois le relâchement fini (le moteur
   s'arrête et vide ses filtres).
-- Niveau maximal : huit voix, résonance à fond, saturation à fond. La saturation borne la somme à 0 dBFS par
-  construction, puis le volume ne fait que baisser. Une valeur non finie remet le moteur à neuf et sort du silence.
+- Niveau maximal : huit voix, deux couches, grave et bruit à fond, résonance à fond, saturation à fond. La
+  saturation borne la somme à 0 dBFS par construction, puis le Souffle et le volume ne font que baisser. Une valeur
+  non finie remet le moteur à neuf et sort du silence.
 - Résonance à fond sur le filtre en échelle : il siffle seul à sa coupure, borné par sa propre saturation. Voulu.
-- Changement de filtre, de geste ou de rôle pendant une note : pris tout de suite. Le changement de rôle relâche
-  les notes en cours. Un léger saut est possible au changement de filtre (le nouveau filtre reprend l'état de l'ancien).
+- Toutes les sources à zéro (couches, grave, bruit) : silence, sauf un filtre en échelle qui siffle.
+- Changement de moteur, de filtre, de routage, de geste ou de rôle pendant une note : pris tout de suite. Le
+  changement de rôle relâche les notes en cours. Un léger saut est possible au changement de moteur, de filtre ou
+  de routage.
+- Note aiguë : une table perd ses harmoniques au-dessus de la moitié de la fréquence de calcul, la FM réduit sa
+  richesse pour la même raison. Pas de repliement audible, le son devient plus pur tout en haut du clavier.
 - Plus de voix libre (huit notes tenues plus quatre fondus en cours) : la voix la plus éteinte est reprise net.
+- Macro et message ensemble : le potard à 60 % et le message à 64 donnent 30 %. Aucun message reçu : le potard seul.
+- Molette de hauteur : lissée (8 ms), étendue de 0 à 48 demi-tons par RPN 0, remise au centre par CC 121.
 - Transport arrêté, boucle, saut de position, changement de tempo : sans effet, le plugin ne lit pas la position de
   l'hôte. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note off, ou jusqu'à un CC 123 ou 120.
 - Automation rapide : chaque réglage continu est lissé (8 ms dans le moteur, 20 ms pour le volume).
 - 44,1 à 192 kHz, blocs de 16 à 2048, mono (somme des deux canaux, à -6 dB) : même son. À partir de 88,2 kHz le
   moteur ne double plus sa fréquence.
-- Projet enregistré avec la 0.1.0 : il se rouvre, le volume est gardé, les nouveaux réglages prennent leur valeur
-  par défaut. Le son change (la 0.1.0 n'était qu'une dent de scie brute).
+- Projet enregistré avec la 0.2.0 : il se rouvre avec le même son (les nouveaux réglages prennent une valeur neutre).
+  Projet de la 0.1.0 : il se rouvre, le volume est gardé, le son change (la 0.1.0 n'était qu'une dent de scie brute).
 
 ## Qualite attendue
 
-- Repliement : oscillateurs corrigés sur quatre échantillons (PolyBLEP à B-spline) et calculés à deux fois la
+- Tables d'ondes : chaque onde existe en dix versions, de 512 harmoniques à une seule ; la voix prend celle dont
+  toutes les harmoniques tiennent sous la moitié de la fréquence de calcul. Lecture par interpolation cubique. FM :
+  la richesse est plafonnée selon la hauteur. Mesuré dans `tests/moteur_tests.cpp` : une table pleine et une FM à
+  5 kHz, aucune raie hors harmoniques au-dessus de -70 dB.
+- Repliement de l'analogique : oscillateurs corrigés sur quatre échantillons (PolyBLEP à B-spline) et calculés à deux fois la
   fréquence de l'hôte, filtre demi-bande à 106 dB de réjection. Mesuré dans `tests/moteur_tests.cpp` : une dent de
   scie à 5 kHz, aucune raie hors harmoniques au-dessus de -70 dB (mesure : -72 dB).
-- Charge, mesurée par `Humus_demo charge` sur la machine de test : 1 % d'un cœur pour une basse, 5 à 7 % dans le pire
-  cas (huit notes tenues, sept oscillateurs chacune). Cible du projet : huit instances d'un Set Compost sans
+- Charge, mesurée par `Humus_demo charge` sur la machine de test : 1 % d'un cœur pour une basse, 6 à 8 % pour huit
+  notes tenues sur une couche épaisse (analogique, table ou FM), 15 % avec tout allumé (deux couches épaisses,
+  grave, bruit, deux filtres en échelle, huit notes). Cible du projet : huit instances d'un Set Compost sans
   craquement sur un portable modeste ; à mesurer sur le X13 face à Hive.
 - Latence annoncée nulle. Rendu déterministe (le tirage des phases est semé).
 - Position neutre : saturation à 0 % et filtre ouvert, l'oscillateur passe presque intact (la saturation reste une
@@ -116,34 +183,58 @@ Page « Jeu » (identifiant, nom, choix ou plage, valeur par défaut en premier 
 ## Comment on verifie
 
 - Tests communs et pluginval (Verdict), plus les tests du moteur (`humus_moteur_tests`) : silence exact, bornes,
-  vol de voix sans clic, glissé, accent, grave au centre, automation sans clic, réjection du demi-bande,
-  repliement.
-- `Humus_demo rendus <dossier>` écrit les phrases à écouter : `basse-psy.wav` (145 BPM, fa dièse, seule, et
-  `basse-psy-kick.wav` avec un kick de synthèse), `acid.wav` (138 BPM, 16 pas avec slides et accents ; 8 mesures en dent
-  de scie puis 8 en carré plus saturé, la coupure s'ouvre et se referme sur chaque moitié), et
-  les mêmes phrases en `.mid` pour les jouer dans Live sur Hive et Acid V.
-- À l'oreille, face à Hive (basse) et Acid V (acid), mêmes notes, niveaux égalisés : l'attaque de la basse est-elle
-  aussi nette et régulière ? Le filtre crie-t-il sans devenir aigre ? Le slide et l'accent se comportent-ils comme
-  attendu ?
+  vol de voix sans clic, glissé, accent, grave au centre, réjection du demi-bande, repliement de chaque moteur à
+  quatre hauteurs, chaque moteur sonne et se tait, couche B, grave, bruit, les quatre routages, rôles, macros et
+  messages de Compost, molette, automation sans clic de chaque réglage continu, rendu identique d'une fois à l'autre.
+- `Humus_demo rendus <dossier>` écrit les phrases à écouter, et les mêmes en `.mid` pour les jouer dans Live :
+  - `melodie.wav` (138 BPM, la mineur, 16 mesures) : huit mesures pincées (table Résonance et un carré une octave
+    dessous, filtre en échelle), puis la même phrase soufflée (deux FM à l'octave, un peu de vibrato). Quelques notes
+    liées glissent.
+  - `nappe.wav` (même grille, la mineur, fa, do, sol) : huit mesures « voyelles » (table Voyelles épaisse, dent de
+    scie une octave dessous, un souffle) dont l'Éclat monte comme le ferait la courbe Montée de Compost sur CC 74,
+    puis huit mesures plus sombres (FM creuse et table Harmoniques, chacune dans son filtre, routage Séparés).
+  - `ensemble.wav` (8 mesures) : kick de synthèse, basse du palier 1, nappe qui pompe sous le kick (ducking de
+    Compost sur CC 11) et mélodie pincée. Pour juger la place de chaque rôle.
+  - `basse-psy.wav`, `basse-psy-kick.wav` et `acid.wav` du palier 1, inchangés à l'oreille.
+- À l'oreille : la mélodie se détache-t-elle sans être aigre ? La nappe est-elle large et vivante sans baver sur la
+  basse ? Entend-on la différence entre les trois familles de moteurs ? La pompe de la nappe est-elle naturelle ?
+- Toujours à faire, face à Hive (basse) et Acid V (acid), mêmes notes, niveaux égalisés : l'attaque de la basse
+  est-elle aussi nette ? Le filtre crie-t-il sans devenir aigre ? Le slide et l'accent se comportent-ils comme attendu ?
 
 ## Hors perimetre
 
-La suite du plan, dans l'ordre des paliers : wavetable, FM, seconde couche, grave, bruit, second filtre et routage,
-rôles Mélodie et Nappe, macros de Compost (2), modulation glissée et écran central (3), effets (4), façade à thème
-et presets (5), atelier complet (6), autres rôles, samples et batterie (7), moteur embarqué dans Compost (8). Pas de
-pitch bend, pas de pédale, pas de MPE pour l'instant. L'habillage est celui de la charte, avec les mots techniques
-simples : la façade à thème vient au palier 5, après une maquette.
+La suite du plan, dans l'ordre des paliers : modulation glissée, LFO au tempo et écran central (3), effets et
+ducking interne (4), façade à thème et presets (5), atelier complet avec éditeur et import de tables (6), autres
+rôles, samples et batterie (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch, pas de MPE pour
+l'instant. L'habillage est celui de la charte, avec des mots techniques simples et sept pages de travail : la
+façade à thème vient au palier 5, après une maquette.
 
 ## Questions ouvertes
 
-- SUPPOSE : le rôle Basse veut dire une note à la fois et le grave au centre. Le rôle Libre garde huit voix pour
-  essayer le moteur en accords en attendant les rôles Mélodie et Nappe.
+- SUPPOSE : la façade porte les huit macros, et tout le reste vit dans six pages de huit réglages au plus, en
+  attendant l'atelier. Les pages sont une interface de travail, pas la forme finale.
+- SUPPOSE : les macros sont Énergie (CC 1), Souffle (CC 11), Éclat (CC 74), Timbre (CC 71), Épaisseur, Mouvement,
+  Espace et Volume (CC 7), comme dans le plan. Un message de Compost baisse la macro à partir du potard, et 127 la
+  laisse au potard : c'est ce que Compost envoie au repos et à l'arrêt.
+- SUPPOSE : Mouvement est pour l'instant une ondulation libre et fixe (timbre, filtre, léger vibrato), et Espace la
+  largeur. Mouvement prendra les LFO au tempo du palier 3, Espace les effets du palier 4. Leurs identifiants restent.
+- SUPPOSE : les moteurs sont un seul menu de huit choix, tables et rapports de FM compris, pour garder les mêmes
+  réglages (Forme, Épaisseur) quel que soit le moteur. Les quatre tables d'usine et les trois rapports de FM sont un
+  premier jeu, à trier à l'écoute.
+- SUPPOSE : en FM, le geste anime la richesse (la note part riche et s'adoucit), sans réglage à part.
+- SUPPOSE : le grave et le bruit passent par les filtres comme les couches. En routage Séparés, le grave suit la
+  couche A et le bruit la couche B.
+- SUPPOSE : Mélodie veut dire une note à la fois, comme Basse, avec la molette de hauteur. Nappe veut dire huit notes.
+  Les deux coupent le son sous 100 Hz, et la Nappe entre 6 dB plus bas dans la saturation pour que les accords
+  restent propres. Le rôle Libre reste là pour essayer un son sans rien couper.
+- SUPPOSE : un rôle ne change pas les réglages du son. Le départ par rôle (un son prêt quand on choisit Nappe) vient
+  avec les presets, au palier 5.
+- SUPPOSE : pas d'import de table dans ce palier, contrairement au plan : il arrive avec l'éditeur de tables.
 - SUPPOSE : le filtre en échelle est le modèle à quatre étages à transistors (type Moog), pas l'échelle à diodes
-  d'une 303. Il crie et sature, mais n'a pas exactement le grain d'une 303. À juger à l'écoute face à Acid V ; une
-  échelle à diodes peut s'ajouter comme cinquième type de filtre.
+  d'une 303. À juger à l'écoute face à Acid V ; une échelle à diodes peut s'ajouter comme cinquième type de filtre.
 - SUPPOSE : l'accent se déclenche à partir de la vélocité 100, comme le veut l'usage des séquences acid dans Live.
-- SUPPOSE : la saturation est après le filtre, sur la somme des voix (comme une pédale derrière le synthé). Elle
+- SUPPOSE : la saturation est après les filtres, sur la somme des voix (comme une pédale derrière le synthé). Elle
   deviendra le premier étage du moteur d'effets au palier 4.
 - SUPPOSE : les noms affichés restent sobres (Coupure, Résonance, Balayage). Les mots imagés du thème arrivent au
   palier 5 ; seuls les noms affichés changeront, pas les identifiants.
-- SUPPOSE : le volume ne dépasse pas 0 dB. Il deviendra la macro Volume (CC 7) que Compost pilote.
+- SUPPOSE : le volume ne dépasse pas 0 dB.

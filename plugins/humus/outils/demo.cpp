@@ -1,6 +1,7 @@
 // Outil de demonstration de Humus : joue des phrases dans le moteur, sans DAW ni JUCE.
-//   Humus_demo rendus <dossier>   ecrit basse-psy.wav, basse-psy-kick.wav, acid.wav et les memes phrases en .mid
-//   Humus_demo charge             mesure le temps de calcul du cas le plus lourd
+//   Humus_demo rendus <dossier>   ecrit basse-psy.wav, basse-psy-kick.wav, acid.wav, melodie.wav, nappe.wav,
+//                                 ensemble.wav et les phrases en .mid
+//   Humus_demo charge             mesure le temps de calcul des cas les plus lourds
 #include "moteur/Moteur.h"
 
 #include <chrono>
@@ -48,9 +49,11 @@ struct Son
     std::vector<float> g, d;
 };
 
-/** Joue les notes. `automation (temps en doubles croches, reglages)` peut bouger les reglages en route. */
+/** Joue les notes. `automation (temps en doubles croches, reglages)` peut bouger les reglages en route.
+    `messages (temps en doubles croches, moteur)` envoie des controleurs, comme le ferait Compost. */
 Son jouer (const std::vector<Note>& notes, double bpm, double doublesCroches, humus::Reglages reglages,
-           const std::function<void (double, humus::Reglages&)>& automation = {})
+           const std::function<void (double, humus::Reglages&)>& automation = {},
+           const std::function<void (double, humus::Moteur&)>& messages = {})
 {
     const double parDouble = fe * 60.0 / bpm / 4.0;
     const int total = static_cast<int> (doublesCroches * parDouble);
@@ -72,6 +75,8 @@ Son jouer (const std::vector<Note>& notes, double bpm, double doublesCroches, hu
             automation (position / parDouble, reglages);
             moteur.regler (reglages);
         }
+        if (messages)
+            messages (position / parDouble, moteur);
         const int fin = std::min (total, position + bloc);
         while (position < fin)
         {
@@ -257,11 +262,11 @@ humus::Reglages sonAcid()
     humus::Reglages r;
     r.geste = humus::Geste::tenu;
     r.duree = 0.45f;
-    r.resonance = 0.8f;
-    r.balayage = 0.5f;
+    r.f1.resonance = 0.8f;
+    r.f1.balayage = 0.5f;
     r.accent = 0.8f;
     r.glisse = 0.06f;
-    r.suivi = 0.2f;
+    r.f1.suivi = 0.2f;
     r.saturation = 0.35f;
     return r;
 }
@@ -272,9 +277,154 @@ void automationAcid (double doubleCroche, humus::Reglages& r)
     const double mesure = doubleCroche / 16.0;
     const double dansLaMoitie = std::fmod (mesure, 8.0) / 8.0;          // 0..1 sur 8 mesures
     const double ouverture = std::sin (humus::pi * dansLaMoitie);       // 0 -> 1 -> 0
-    r.coupure = static_cast<float> (160.0 * std::exp2 (3.4 * ouverture)); // 160 Hz -> 1,7 kHz
-    r.forme = mesure < 8.0 ? 0.0f : 0.5f;
+    r.f1.coupure = static_cast<float> (160.0 * std::exp2 (3.4 * ouverture)); // 160 Hz -> 1,7 kHz
+    r.a.forme = mesure < 8.0 ? 0.0f : 0.5f;
     r.saturation = mesure < 8.0 ? 0.35f : 0.55f;
+}
+
+//==============================================================================
+// Melodie et nappe, 138 BPM, la mineur, sur la grille la mineur, fa, do, sol (deux mesures par accord).
+constexpr double bpmTrance = 138.0;
+constexpr int mesuresTrance = 8;
+
+/** La nappe : quatre notes par accord, tenues deux mesures, les voix bougent le moins possible. */
+std::vector<Note> phraseNappe()
+{
+    static const int accords[4][4] = { { 57, 60, 64, 69 }, { 57, 60, 65, 69 }, { 55, 60, 64, 67 }, { 55, 59, 62, 67 } };
+    std::vector<Note> notes;
+    for (int accord = 0; accord < 4; ++accord)
+        for (const int numero : accords[accord])
+            notes.push_back ({ accord * 32.0, 31.0, numero, 80 });
+    return notes;
+}
+
+/** La melodie : une phrase de deux mesures par accord. Quelques notes liees (elles glissent), accent sur les appuis. */
+std::vector<Note> phraseMelodie()
+{
+    struct Pas { double debut, duree; int numero; bool accent, liee; };
+    static const Pas phrase[] = {
+        { 0, 3, 76, true, false },   { 3, 3, 74, false, false },  { 6, 2, 72, false, false },  { 8, 3, 76, false, false },
+        { 11, 3, 81, true, true },   { 14, 2, 79, false, false }, { 16, 6, 76, true, false },  { 22, 2, 74, false, false },
+        { 24, 4, 72, false, true },  { 28, 2, 71, false, false }, { 30, 2, 72, false, false },
+        { 32, 3, 69, true, false },  { 35, 3, 72, false, false }, { 38, 2, 77, false, false }, { 40, 3, 76, false, false },
+        { 43, 3, 72, true, true },   { 46, 2, 69, false, false }, { 48, 6, 77, true, false },  { 54, 2, 76, false, false },
+        { 56, 4, 72, false, true },  { 60, 2, 74, false, false }, { 62, 2, 76, false, false },
+        { 64, 3, 79, true, false },  { 67, 3, 76, false, false }, { 70, 2, 72, false, false }, { 72, 3, 79, false, false },
+        { 75, 3, 84, true, true },   { 78, 2, 83, false, false }, { 80, 6, 79, true, false },  { 86, 2, 76, false, false },
+        { 88, 4, 74, false, true },  { 92, 2, 76, false, false }, { 94, 2, 79, false, false },
+        { 96, 3, 74, true, false },  { 99, 3, 79, false, false }, { 102, 2, 83, false, false }, { 104, 3, 81, false, false },
+        { 107, 3, 79, true, true },  { 110, 2, 74, false, false }, { 112, 6, 71, true, false }, { 118, 2, 74, false, false },
+        { 120, 4, 79, false, true }, { 124, 2, 81, false, false }, { 126, 2, 83, false, false } };
+    std::vector<Note> notes;
+    for (const auto& pas : phrase)
+        notes.push_back ({ pas.debut, pas.liee ? pas.duree + 0.25 : pas.duree * 0.8, pas.numero, pas.accent ? 112 : 86 });
+    return notes;
+}
+
+/** Nappe « voyelles » : table Voyelles epaisse, une dent de scie un peu fausse une octave dessous, un souffle,
+    geste Frotte. */
+humus::Reglages sonNappeVoyelles()
+{
+    humus::Reglages r;
+    r.role = humus::Role::nappe;
+    r.geste = humus::Geste::frotte;
+    r.duree = 0.5f;
+    r.phaseZero = false;
+    r.a = { 2, 0.3f, 0.45f, 1.0f, 0, 0.0f, 0.0f };
+    r.b = { 0, 0.0f, 0.5f, 0.8f, -1, 0.0f, 8.0f };
+    r.bruit = 0.12f;
+    r.bruitCouleur = 0.8f;
+    r.f1 = { humus::TypeFiltre::passeBas, 900.0f, 0.15f, 0.3f, 0.5f };
+    r.saturation = 0.1f;
+    r.mouvement = 0.7f;
+    r.espace = 0.75f;
+    return r;
+}
+
+/** Nappe « verre » : une FM creuse et une table Harmoniques une octave dessous, chacune dans son filtre. */
+humus::Reglages sonNappeVerre()
+{
+    humus::Reglages r;
+    r.role = humus::Role::nappe;
+    r.geste = humus::Geste::souffle;
+    r.duree = 0.75f;
+    r.phaseZero = false;
+    r.a = { 6, 0.45f, 0.3f, 0.9f, 0, 0.0f, 0.0f };
+    r.b = { 1, 0.45f, 0.5f, 0.8f, -1, 0.0f, -6.0f };
+    r.routage = humus::Routage::separes;
+    r.f1 = { humus::TypeFiltre::passeBas, 4000.0f, 0.1f, 0.35f, 0.6f };
+    r.f2 = { humus::TypeFiltre::echelle, 500.0f, 0.2f, 0.4f, 0.5f };
+    r.saturation = 0.1f;
+    r.mouvement = 0.5f;
+    r.espace = 0.7f;
+    return r;
+}
+
+/** Melodie « pincee » : table Resonance, un carre une octave dessous, filtre en echelle qui s'ouvre a chaque note. */
+humus::Reglages sonMelodiePincee()
+{
+    humus::Reglages r;
+    r.role = humus::Role::melodie;
+    r.geste = humus::Geste::pince;
+    r.duree = 0.35f;
+    r.a = { 3, 0.35f, 0.25f, 1.0f, 0, 0.0f, 0.0f };
+    r.b = { 0, 0.5f, 0.0f, 0.5f, -1, 0.0f, 0.0f };
+    r.f1 = { humus::TypeFiltre::echelle, 600.0f, 0.3f, 0.5f, 0.6f };
+    r.glisse = 0.05f;
+    r.accent = 0.6f;
+    r.saturation = 0.25f;
+    r.espace = 0.6f;
+    return r;
+}
+
+/** Melodie « soufflee » : deux FM a l'octave, geste Souffle, un peu de vibrato par le Mouvement. */
+humus::Reglages sonMelodieSoufflee()
+{
+    humus::Reglages r;
+    r.role = humus::Role::melodie;
+    r.geste = humus::Geste::souffle;
+    r.duree = 0.35f;
+    r.a = { 5, 0.5f, 0.2f, 1.0f, 0, 0.0f, 0.0f };
+    r.b = { 6, 0.3f, 0.0f, 0.35f, 1, 0.0f, 4.0f };
+    r.f1 = { humus::TypeFiltre::passeBas, 2500.0f, 0.1f, 0.4f, 0.5f };
+    r.glisse = 0.07f;
+    r.saturation = 0.15f;
+    r.mouvement = 0.35f;
+    r.espace = 0.6f;
+    return r;
+}
+
+/** Ce que Compost envoie avec la courbe « Montee » sur CC 74 : l'Eclat monte sur huit mesures. */
+void monteeEclat (double doubleCroche, humus::Moteur& moteur)
+{
+    const double avance = std::clamp (doubleCroche / (mesuresTrance * 16.0), 0.0, 1.0);
+    moteur.controleur (74, static_cast<int> (50.0 + 77.0 * avance));
+}
+
+/** Ce que Compost envoie avec le ducking a 60 % sur CC 11 : a chaque kick le Souffle tombe, puis remonte en une croche. */
+void ducking (double doubleCroche, humus::Moteur& moteur)
+{
+    const double depuis = std::fmod (doubleCroche, 4.0) / 2.0; // 0 au kick, 1 une croche apres
+    const double retour = depuis >= 1.0 ? 0.0 : (1.0 - depuis) * (1.0 - depuis);
+    moteur.controleur (11, static_cast<int> (127.0 * (1.0 - 0.6 * retour)));
+}
+
+/** Deux sons l'un apres l'autre, sur la meme phrase. */
+Son enchainer (const Son& premier, const Son& second)
+{
+    Son tout = premier;
+    tout.g.insert (tout.g.end(), second.g.begin(), second.g.end());
+    tout.d.insert (tout.d.end(), second.d.begin(), second.d.end());
+    return tout;
+}
+
+void melanger (Son& dans, const Son& son, float gain)
+{
+    for (size_t i = 0; i < dans.g.size() && i < son.g.size(); ++i)
+    {
+        dans.g[i] += son.g[i] * gain;
+        dans.d[i] += son.d[i] * gain;
+    }
 }
 
 int rendus (const std::string& dossier)
@@ -289,34 +439,80 @@ int rendus (const std::string& dossier)
     const auto acid = phraseAcid();
     ok = ecrireWav (dossier + "/acid.wav", jouer (acid, bpmAcid, mesuresAcid * 16.0, sonAcid(), automationAcid)) && ok;
     ok = ecrireMidi (dossier + "/acid.mid", acid, bpmAcid) && ok;
+
+    // Palier 2. Melodie : huit mesures pincees (table), puis les memes soufflees (FM).
+    const double longueur = mesuresTrance * 16.0;
+    const auto melodie = phraseMelodie(), nappe = phraseNappe();
+    const auto pincee = jouer (melodie, bpmTrance, longueur, sonMelodiePincee());
+    ok = ecrireWav (dossier + "/melodie.wav", enchainer (pincee, jouer (melodie, bpmTrance, longueur, sonMelodieSoufflee()))) && ok;
+    ok = ecrireMidi (dossier + "/melodie.mid", melodie, bpmTrance) && ok;
+    // Nappe : huit mesures « voyelles » dont l'Eclat monte (CC 74, comme la courbe Montee de Compost), puis « verre ».
+    ok = ecrireWav (dossier + "/nappe.wav", enchainer (jouer (nappe, bpmTrance, longueur, sonNappeVoyelles(), {}, monteeEclat),
+                                                        jouer (nappe, bpmTrance, longueur, sonNappeVerre()))) && ok;
+    ok = ecrireMidi (dossier + "/nappe.mid", nappe, bpmTrance) && ok;
+
+    // Ensemble : kick, basse (palier 1) sur les fondamentales, nappe qui pompe sous le kick (CC 11), melodie pincee.
+    {
+        static const int fondamentales[4] = { 33, 29, 36, 31 };
+        std::vector<Note> ligne;
+        for (int mesure = 0; mesure < mesuresTrance; ++mesure)
+            for (int temps = 0; temps < 4; ++temps)
+                for (int pas = 1; pas < 4; ++pas)
+                    ligne.push_back ({ mesure * 16.0 + temps * 4.0 + pas, 0.62, fondamentales[mesure / 2], 92 });
+        Son ensemble = jouer (ligne, bpmTrance, longueur, sonPsy());
+        for (auto* canal : { &ensemble.g, &ensemble.d })
+            for (auto& v : *canal)
+                v *= 0.8f;
+        ajouterKick (ensemble, bpmTrance, mesuresTrance);
+        melanger (ensemble, jouer (nappe, bpmTrance, longueur, sonNappeVoyelles(), {}, ducking), 0.7f);
+        melanger (ensemble, pincee, 0.55f);
+        float crete = 0.0f;
+        for (size_t i = 0; i < ensemble.g.size(); ++i)
+            crete = std::max ({ crete, std::abs (ensemble.g[i]), std::abs (ensemble.d[i]) });
+        ok = ecrireWav (dossier + "/ensemble.wav", ensemble, std::min (0.5f, 0.89f / std::max (crete, 1.0e-6f))) && ok;
+    }
     if (! ok)
         std::printf ("ecriture impossible dans %s\n", dossier.c_str());
     return ok ? 0 : 1;
 }
 
-/** Le cas le plus lourd : huit notes tenues, sept oscillateurs chacune, filtre en echelle, 10 secondes. */
+/** Les cas les plus lourds : huit notes tenues, sept oscillateurs par couche, 10 secondes. */
 int charge()
 {
+    const auto mesurer = [] (const char* nom, const humus::Reglages& r) {
+        std::vector<Note> notes;
+        for (int i = 0; i < 8; ++i)
+            notes.push_back ({ 0.0, 1000.0, 36 + 5 * i, 90 });
+        const double secondes = 10.0;
+        const auto debut = std::chrono::steady_clock::now();
+        const auto son = jouer (notes, 120.0, secondes * 8.0, r);
+        const double temps = std::chrono::duration<double> (std::chrono::steady_clock::now() - debut).count();
+        std::printf ("%s, 8 notes tenues, %.0f s de son a 48 kHz : %.1f %% d'un coeur\n", nom, secondes, 100.0 * temps / secondes);
+        return ! son.g.empty();
+    };
     humus::Reglages r;
     r.role = humus::Role::libre;
     r.geste = humus::Geste::frotte;
-    r.epaisseur = 0.6f;
-    r.forme = 0.5f;
-    r.coupure = 2000.0f;
-    std::vector<Note> notes;
-    for (int i = 0; i < 8; ++i)
-        notes.push_back ({ 0.0, 1000.0, 36 + 5 * i, 90 });
-    const double secondes = 10.0;
-    const auto debut = std::chrono::steady_clock::now();
-    const auto son = jouer (notes, 120.0, secondes * 8.0, r);
-    const double temps = std::chrono::duration<double> (std::chrono::steady_clock::now() - debut).count();
-    std::printf ("8 voix x 7 oscillateurs, %.0f s de son a 48 kHz : %.2f s de calcul, %.1f %% d'un coeur\n", secondes, temps,
-                 100.0 * temps / secondes);
+    r.a.epaisseur = 0.6f;
+    r.a.forme = 0.5f;
+    r.f1.coupure = 2000.0f;
+    bool ok = mesurer ("une couche analogique epaisse (le pire cas de la 0.2.0)", r);
+    r.a.moteur = 2;
+    ok = mesurer ("une couche table epaisse", r) && ok;
+    r.a.moteur = 6;
+    ok = mesurer ("une couche FM epaisse", r) && ok;
+    r.b = r.a;
+    r.b.moteur = 2;
+    r.grave = r.bruit = 0.5f;
+    r.routage = humus::Routage::serie;
+    ok = mesurer ("tout allume : deux couches epaisses, grave, bruit, deux filtres en echelle", [&r] { r.f2.type = humus::TypeFiltre::echelle; return r; }()) && ok;
+    ok = mesurer ("nappe voyelles (rendu de demonstration)", sonNappeVoyelles()) && ok;
+
     const auto basse = std::chrono::steady_clock::now();
     jouer (phrasePsy(), bpmPsy, mesuresPsy * 16.0, sonPsy());
     const double tempsBasse = std::chrono::duration<double> (std::chrono::steady_clock::now() - basse).count();
     std::printf ("basse psy (une voix) : %.1f %% d'un coeur\n", 100.0 * tempsBasse / (mesuresPsy * 4.0 * 60.0 / bpmPsy));
-    return son.g.empty() ? 1 : 0;
+    return ok ? 0 : 1;
 }
 } // namespace
 

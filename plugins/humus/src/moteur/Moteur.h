@@ -1,5 +1,7 @@
-// Moteur de son de Humus, palier 1 : les voix, leur attribution selon le role, la saturation, la sortie stereo.
-// C++ pur, sans JUCE, sans allocation : ce dossier est fait pour sortir un jour dans libs/ (Compost l'embarquera).
+// Moteur de son de Humus, palier 2 : les voix, leur attribution selon le role, les macros et les messages de
+// Compost, la place du role, la saturation, la sortie stereo.
+// C++ pur, sans JUCE, sans allocation dans `rendre` : ce dossier est fait pour sortir un jour dans libs/ (Compost
+// l'embarquera).
 #pragma once
 
 #include "Voix.h"
@@ -8,31 +10,68 @@
 
 namespace humus
 {
-constexpr int notesEnAccord = 8;                // role Libre
+constexpr int notesEnAccord = 8;                // roles Nappe et Libre
 constexpr int voixEnReserve = 4;                // pour les fondus de voix reprises
 constexpr int nombreDeVoix = notesEnAccord + voixEnReserve;
 constexpr float niveauParVoix = 0.5f;
 constexpr float seuilAccent = 99.5f / 127.0f;   // velocite 100 et plus
 
-/** Les reglages, en unites lisibles. Le plugin les remplit depuis ses parametres a chaque bloc. */
-struct Reglages
+/** Les reglages d'une couche. Les deux couches ont les memes. */
+struct ReglagesCouche
 {
-    float forme = 0.0f;       // 0..1 : scie, carre a 0,5, impulsion fine a 1
-    float epaisseur = 0.0f;   // 0..1 : un oscillateur, puis sept de plus en plus desaccordes
+    int moteur = 0;          // 0 analogique, 1 a 4 les tables, 5 a 7 la FM
+    float forme = 0.0f;      // 0..1
+    float epaisseur = 0.0f;  // 0..1 : un oscillateur, puis sept de plus en plus desaccordes
+    float niveau = 1.0f;     // 0..1, 0 = couche eteinte
+    int octave = 0;          // -2..2
+    float accord = 0.0f;     // demi-tons
+    float fin = 0.0f;        // centiemes de demi-ton
+};
+
+/** Les reglages d'un filtre. Les deux filtres ont les memes. */
+struct ReglagesFiltre
+{
+    TypeFiltre type = TypeFiltre::echelle;
     float coupure = 300.0f;   // Hz
     float resonance = 0.25f;  // 0..1
     float balayage = 0.55f;   // 0..1 : ouverture du filtre par son enveloppe
+    float suivi = 0.5f;       // 0..1 : le filtre suit la hauteur
+};
+
+/** Les reglages, en unites lisibles. Le plugin les remplit depuis ses parametres a chaque bloc. */
+struct Reglages
+{
+    ReglagesCouche a, b { 0, 0.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f }; // la couche B est eteinte au depart
+    float grave = 0.0f;         // 0..1
+    int graveOctaves = 1;       // 1 ou 2 octaves sous la note
+    bool graveCarre = false;
+    float bruit = 0.0f;         // 0..1
+    float bruitCouleur = 0.5f;  // 0 sombre, 0,5 blanc, 1 clair
+    ReglagesFiltre f1, f2 { TypeFiltre::passeBas, 2000.0f, 0.25f, 0.0f, 0.5f };
+    Routage routage = Routage::seul;
+
     float duree = 0.5f;       // 0..1 : etire le geste, de 8 fois plus court a 8 fois plus long
     float saturation = 0.2f;  // 0..1
     float glisse = 0.0f;      // secondes
     float accent = 0.5f;      // 0..1
-    float suivi = 0.5f;       // 0..1 : le filtre suit la hauteur
     Role role = Role::basse;
     Geste geste = Geste::frappe;
-    TypeFiltre filtre = TypeFiltre::echelle;
     ModeGlisse modeGlisse = ModeGlisse::liees;
     bool phaseZero = true;
+
+    // Les macros (la huitieme, le volume, est appliquee par le plugin apres le moteur).
+    float energie = 1.0f;    // 0..1
+    float souffle = 1.0f;    // 0..1
+    float eclat = 0.5f;      // 0..1, neutre au milieu
+    float timbre = 0.5f;     // 0..1, neutre au milieu
+    float epaisseur = 0.0f;  // 0..1, s'ajoute a celle des couches
+    float mouvement = 0.0f;  // 0..1
+    float espace = 0.5f;     // 0..1, 0,5 = la largeur d'origine
 };
+
+/** Les messages de Compost que suivent les macros, dans l'ordre de `Moteur::message`. */
+enum class Message { energie, souffle, eclat, timbre, volume };
+constexpr int nombreDeMessages = 5;
 
 class Moteur
 {
@@ -43,15 +82,24 @@ public:
         // saturation tombe au-dessus de l'audible, et le demi-bande le retire.
         facteur = frequenceEchantillonnage < 70000.0 ? 2 : 1;
         commun.cadence = frequenceEchantillonnage * facteur;
+        commun.tables = &banque(); // calculee ici au premier passage, jamais dans `rendre`
         commun.coupureMax = static_cast<float> (std::min (20000.0, 0.45 * commun.cadence));
         commun.gMax = static_cast<float> (std::tan (pi * 0.45));
         commun.pasFondu = static_cast<float> (1.0 / (0.004 * commun.cadence));
+        commun.partBruitBas = static_cast<float> (1.0 - std::exp (-2.0 * pi * 400.0 / commun.cadence));
+        commun.partBruitHaut = static_cast<float> (1.0 - std::exp (-2.0 * pi * 4000.0 / commun.cadence));
         partLissage = static_cast<float> (1.0 - std::exp (-pasDeControle / (0.008 * commun.cadence)));
         partGain = static_cast<float> (1.0 - std::exp (-1.0 / (0.008 * commun.cadence)));
         partCote = static_cast<float> (1.0 - std::exp (-2.0 * pi * 150.0 / commun.cadence));
+        partBas = static_cast<float> (1.0 - std::exp (-2.0 * pi * 100.0 / commun.cadence));
         graine = 0x2545f491u;
         aCaler = true;
         dureeCalculee = accentCalcule = -1.0f; // la cadence a change : les enveloppes se recalculent
+        messages.fill (1.0f);
+        molette = 0.0f;
+        etendueMolette = 2.0f;
+        rpnFort = rpnFaible = 127;
+        ondulation[0] = ondulation[1] = ondulation[2] = 0.0;
         toutCouper();
         calculer();
     }
@@ -65,17 +113,52 @@ public:
         if (aCaler)
         {
             aCaler = false;
-            lisse = Lisse { r.forme, r.epaisseur, std::log2 (std::max (20.0f, r.coupure)), r.resonance, r.balayage,
-                            r.suivi, r.accent };
+            viser (lisse);
             gainSature = gainDeSaturation (r.saturation);
+            gainEntree = entreeVisee();
+            gainSortie = sortieVisee();
+            largeur = largeurVisee();
             calculer();
         }
     }
 
+    /** Un controleur MIDI (0 a 127). CC 1, 11, 74, 71 et 7 : les macros que Compost pilote, 127 = le potard seul.
+        CC 101, 100 et 6 : etendue de la molette de hauteur (RPN 0). CC 121 : tout revient au repos.
+        CC 120 et 123 : toutes les notes relachees. */
+    void controleur (int numero, int valeur) noexcept
+    {
+        const float v = static_cast<float> (std::clamp (valeur, 0, 127)) / 127.0f;
+        switch (numero)
+        {
+            case 1:   messages[static_cast<size_t> (Message::energie)] = v; break;
+            case 11:  messages[static_cast<size_t> (Message::souffle)] = v; break;
+            case 74:  messages[static_cast<size_t> (Message::eclat)] = v; break;
+            case 71:  messages[static_cast<size_t> (Message::timbre)] = v; break;
+            case 7:   messages[static_cast<size_t> (Message::volume)] = v; break;
+            case 101: rpnFort = valeur; break;
+            case 100: rpnFaible = valeur; break;
+            case 6:
+                if (rpnFort == 0 && rpnFaible == 0)
+                    etendueMolette = static_cast<float> (std::clamp (valeur, 0, 48));
+                break;
+            case 121:
+                messages.fill (1.0f);
+                molette = 0.0f;
+                rpnFort = rpnFaible = 127;
+                break;
+            case 120:
+            case 123: toutRelacher(); break;
+            default: break;
+        }
+    }
+
+    /** Molette de hauteur, de -1 a 1. */
+    void hauteurMolette (float valeur) noexcept { molette = std::clamp (valeur, -1.0f, 1.0f); }
+
     void noteOn (int numero, float velocite) noexcept
     {
         ++compteur;
-        if (cible.role == Role::basse)
+        if (uneSeuleNote())
         {
             const bool liee = tenues > 0;
             empiler (numero);
@@ -86,7 +169,7 @@ public:
                 derniere = numero;
                 return;
             }
-            // Tout ce qui sonne encore s'eteint (la note d'avant, ou les queues d'un accord du role Libre).
+            // Tout ce qui sonne encore s'eteint (la note d'avant, ou les queues d'un accord d'un autre role).
             for (auto& autre : voix)
                 if (autre.vivante())
                     autre.etouffer();
@@ -121,7 +204,7 @@ public:
 
     void noteOff (int numero) noexcept
     {
-        if (cible.role == Role::basse)
+        if (uneSeuleNote())
         {
             depiler (numero);
             Voix* v = voixSolo();
@@ -180,7 +263,10 @@ public:
                 // Plus rien ne sonne et les filtres de sortie se sont vides : silence exact, sans calcul.
                 // Le pas de controle continue de tourner pour que les reglages restent lisses.
                 for (int o = 0; o < facteur; ++o)
+                {
                     avancerControle();
+                    avancerGains();
+                }
                 gauche[n] = droite[n] = 0.0f;
                 continue;
             }
@@ -190,6 +276,7 @@ public:
             for (int o = 0; o < facteur; ++o)
             {
                 avancerControle();
+                avancerGains();
                 float milieu = 0.0f, cote = 0.0f;
                 for (auto& v : voix)
                     if (! v.estLibre())
@@ -205,11 +292,24 @@ public:
                     coteBas2 += (cote - coteBas2) * partCote;
                     cote -= coteBas2;
                 }
-                gainSature += (gainDeSaturation (cible.saturation) - gainSature) * partGain;
+                else if (cible.role != Role::libre)
+                {
+                    // Melodie et Nappe : tout est coupe sous 100 Hz (deux poles), le bas reste a la basse et au kick.
+                    milieuBas1 += (milieu - milieuBas1) * partBas;
+                    milieu -= milieuBas1;
+                    milieuBas2 += (milieu - milieuBas2) * partBas;
+                    milieu -= milieuBas2;
+                    coteBas1 += (cote - coteBas1) * partBas;
+                    cote -= coteBas1;
+                    coteBas2 += (cote - coteBas2) * partBas;
+                    cote -= coteBas2;
+                }
+                milieu *= gainEntree;
+                cote *= gainEntree * largeur;
                 // La tangente borne la somme a 1 ; le niveau est rattrape pour que le bouton ne monte pas le volume.
-                const float rattrapage = std::sqrt (niveauParVoix / gainSature);
-                g[o] = tanhRapide ((milieu + cote * largeurCotes) * gainSature) * rattrapage;
-                d[o] = tanhRapide ((milieu - cote * largeurCotes) * gainSature) * rattrapage;
+                const float rattrapage = std::sqrt (niveauParVoix / gainSature) * gainSortie;
+                g[o] = tanhRapide ((milieu + cote) * gainSature) * rattrapage;
+                d[o] = tanhRapide ((milieu - cote) * gainSature) * rattrapage;
             }
             float sortieG = facteur == 2 ? demiG.traiter (g[0], g[1]) : g[0];
             float sortieD = facteur == 2 ? demiD.traiter (d[0], d[1]) : d[0];
@@ -226,86 +326,263 @@ public:
         }
     }
 
-private:
-    struct Lisse
-    {
-        float forme = 0.0f, epaisseur = 0.0f, log2Coupure = 8.0f, resonance = 0.0f, balayage = 0.0f, suivi = 0.0f,
-              accent = 0.0f;
-    };
-
-    static constexpr float glisseMin = 0.0005f;  // en dessous, pas de glisse : chaque note repart
-    static constexpr int reposMax = 4096;        // echantillons de silence avant l'arret complet
-    static constexpr float largeurCotes = 0.7f;
-    // Niveau d'entree de la saturation : la somme des voix y entre a 0,5 par voix. De 1 (presque propre) a 32.
-    static float gainDeSaturation (float saturation) noexcept
-    {
-        return niveauParVoix * std::exp2 (5.0f * std::clamp (saturation, 0.0f, 1.0f));
-    }
-
-public:
     /** Variables d'etat : amortissement pour une resonance de 0 a 1 (de plat, Q 0,7, a tres resonant, Q 20),
         et niveau d'entree qui evite que la resonance fasse exploser le niveau. Publics : l'interface dessine avec. */
     static float amortissementDe (float resonance) noexcept { return 1.414f - 1.364f * resonance; }
     static float entreeDe (float amortissement) noexcept { return std::pow (amortissement / 1.414f, 0.35f); }
     static float retourDe (float resonance) noexcept { return 4.1f * resonance; }
 
+    /** Une periode de l'onde d'une couche, pour le dessin (sans epaisseur, FM a mi-geste). `forme` de 0 a 1. */
+    static void dessinerOnde (int moteur, float forme, float* sortie, int points) noexcept
+    {
+        CoucheCommune c;
+        formerCouche (c, moteur, std::clamp (forme, 0.0f, 1.0f));
+        const Banque& tables = banque();
+        for (int i = 0; i < points; ++i)
+        {
+            const double t = static_cast<double> (i) / points;
+            float v;
+            if (c.famille == Famille::analogique)
+            {
+                const double t1 = t + 0.5 >= 1.0 ? t - 0.5 : t + 0.5; // la scie part de son passage par zero
+                double t2 = t1 + static_cast<double> (c.largeur);
+                if (t2 >= 1.0)
+                    t2 -= 1.0;
+                v = static_cast<float> ((2.0 * t1 - 1.0) - static_cast<double> (c.melange) * (2.0 * t2 - 1.0));
+            }
+            else if (c.famille == Famille::table)
+            {
+                const float x = lireOnde (tables.onde (c.table, c.onde, 3), t);
+                v = x + (lireOnde (tables.onde (c.table, std::min (c.onde + 1, ondesParTable - 1), 3), t) - x) * c.fondu;
+            }
+            else
+            {
+                float mod = static_cast<float> (t) * c.rapportFm;
+                mod -= std::floor (mod);
+                float p = static_cast<float> (t) + 0.75f * c.indice / 6.2831853f * tables.sinusDe (mod);
+                p -= std::floor (p);
+                v = niveauFm * tables.sinusDe (p);
+            }
+            sortie[i] = v;
+        }
+    }
+
 private:
+    /** Les valeurs lissees au pas de controle (8 ms). Les messages de Compost y sont deja meles. */
+    struct Lisse
+    {
+        float forme[2] {}, epaisseur[2] {}, niveau[2] {}, transposition[2] {};
+        float log2Coupure[2] { 8.0f, 8.0f }, resonance[2] {}, balayage[2] {}, suivi[2] {};
+        float grave = 0.0f, bruit = 0.0f, couleur = 0.5f, accent = 0.0f;
+        float energie = 1.0f, souffle = 1.0f, eclat = 0.0f, timbre = 0.0f, epaisseurEnPlus = 0.0f, mouvement = 0.0f;
+        float molette = 0.0f;
+    };
+    static constexpr int nombreDeLisses = static_cast<int> (sizeof (Lisse) / sizeof (float));
+
+    static constexpr float glisseMin = 0.0005f;  // en dessous, pas de glisse : chaque note repart
+    static constexpr int reposMax = 4096;        // echantillons de silence avant l'arret complet
+    static constexpr float largeurCotes = 0.7f;  // la largeur d'origine, Espace au milieu
+    // Niveau d'entree de la saturation : la somme des voix y entre a 0,5 par voix. De 1 (presque propre) a 32.
+    static float gainDeSaturation (float saturation) noexcept
+    {
+        return niveauParVoix * std::exp2 (5.0f * std::clamp (saturation, 0.0f, 1.0f));
+    }
+
+    bool uneSeuleNote() const noexcept { return cible.role == Role::basse || cible.role == Role::melodie; }
+    float message (Message m) const noexcept { return messages[static_cast<size_t> (m)]; }
+
+    // Energie : le niveau qui entre dans la saturation, de -12 dB a 0. Souffle et CC 7 : le niveau qui en sort.
+    // Nappe : les accords entrent 6 dB plus bas, pour que plusieurs notes ensemble restent propres.
+    float entreeVisee() const noexcept
+    {
+        return (0.25f + 0.75f * std::clamp (cible.energie * message (Message::energie), 0.0f, 1.0f))
+               * (cible.role == Role::nappe ? 0.5f : 1.0f);
+    }
+    float sortieVisee() const noexcept
+    {
+        const float souffle = std::clamp (cible.souffle * message (Message::souffle), 0.0f, 1.0f);
+        const float volume = message (Message::volume);
+        return souffle * souffle * volume * volume;
+    }
+    float largeurVisee() const noexcept { return 2.0f * largeurCotes * std::clamp (cible.espace, 0.0f, 1.0f); }
+
+    /** Les cibles des valeurs lissees : les reglages, et ce que les messages de Compost y changent. */
+    void viser (Lisse& v) const noexcept
+    {
+        const ReglagesCouche* couches[2] = { &cible.a, &cible.b };
+        const ReglagesFiltre* filtres[2] = { &cible.f1, &cible.f2 };
+        for (int i = 0; i < 2; ++i)
+        {
+            v.forme[i] = couches[i]->forme;
+            v.epaisseur[i] = couches[i]->epaisseur;
+            v.niveau[i] = couches[i]->niveau;
+            v.transposition[i] = 12.0f * static_cast<float> (std::clamp (couches[i]->octave, -2, 2))
+                                 + std::clamp (couches[i]->accord, -24.0f, 24.0f) + 0.01f * std::clamp (couches[i]->fin, -100.0f, 100.0f);
+            v.log2Coupure[i] = std::log2 (std::clamp (filtres[i]->coupure, 20.0f, 20000.0f));
+            v.resonance[i] = filtres[i]->resonance;
+            v.balayage[i] = filtres[i]->balayage;
+            v.suivi[i] = filtres[i]->suivi;
+        }
+        v.grave = cible.grave;
+        v.bruit = cible.bruit;
+        v.couleur = cible.bruitCouleur;
+        v.accent = cible.accent;
+        v.energie = std::clamp (cible.energie * message (Message::energie), 0.0f, 1.0f);
+        v.souffle = std::clamp (cible.souffle * message (Message::souffle), 0.0f, 1.0f);
+        // Eclat, en octaves : quatre de chaque cote du milieu, et le message de Compost referme jusqu'a cinq.
+        v.eclat = (std::clamp (cible.eclat, 0.0f, 1.0f) - 0.5f) * 8.0f - (1.0f - message (Message::eclat)) * 5.0f;
+        // Timbre : decalage de la Forme, d'une demi-course de chaque cote, et le message la ramene vers le bas.
+        v.timbre = (std::clamp (cible.timbre, 0.0f, 1.0f) - 0.5f) - (1.0f - message (Message::timbre)) * 0.5f;
+        v.epaisseurEnPlus = cible.epaisseur;
+        v.mouvement = cible.mouvement;
+        v.molette = molette * etendueMolette;
+    }
+
+    /** Les gains de la sortie, lisses a chaque echantillon (8 ms) : pas d'escalier sur un geste de Compost. */
+    void avancerGains() noexcept
+    {
+        // Chaque gain finit son trajet : a zero il est vraiment a zero (Souffle ou CC 11 tout en bas = silence).
+        const auto vers = [this] (float& gain, float visee) noexcept
+        {
+            gain += (visee - gain) * partGain;
+            if (std::abs (visee - gain) < 1.0e-6f)
+                gain = visee;
+        };
+        vers (gainSature, gainDeSaturation (cible.saturation));
+        vers (gainEntree, entreeVisee());
+        vers (gainSortie, sortieVisee());
+        vers (largeur, largeurVisee());
+    }
+
     void avancerControle() noexcept
     {
         if (--avantControle > 0)
             return;
         avantControle = pasDeControle;
-        const auto vers = [this] (float& valeur, float visee) { valeur += (visee - valeur) * partLissage; };
-        vers (lisse.forme, cible.forme);
-        vers (lisse.epaisseur, cible.epaisseur);
-        vers (lisse.log2Coupure, std::log2 (std::max (20.0f, cible.coupure)));
-        vers (lisse.resonance, cible.resonance);
-        vers (lisse.balayage, cible.balayage);
-        vers (lisse.suivi, cible.suivi);
-        vers (lisse.accent, cible.accent);
+
+        Lisse visee;
+        viser (visee);
+        // Meme lissage pour toutes les valeurs : la structure n'est faite que de `float`.
+        auto* valeur = reinterpret_cast<float*> (&lisse);
+        const auto* vers = reinterpret_cast<const float*> (&visee);
+        for (int i = 0; i < nombreDeLisses; ++i)
+            valeur[i] += (vers[i] - valeur[i]) * partLissage;
+
+        // Le Mouvement : trois ondulations libres, lentes pour le timbre et le filtre, rapide pour la hauteur.
+        static constexpr double frequences[3] = { 0.19, 0.31, 5.3 };
+        for (int i = 0; i < 3; ++i)
+        {
+            ondulation[i] += frequences[i] * pasDeControle / commun.cadence;
+            if (ondulation[i] >= 1.0)
+                ondulation[i] -= 1.0;
+        }
+
         calculer();
         for (auto& v : voix)
             if (! v.estLibre())
                 v.controler (commun);
     }
 
+    /** Une couche : du moteur et de la Forme vers ce que lisent les voix (sans niveau, ni epaisseur, ni hauteur). */
+    static void formerCouche (CoucheCommune& c, int moteur, float forme) noexcept
+    {
+        moteur = std::clamp (moteur, 0, nombreDeMoteurs - 1);
+        c.famille = familleDe (moteur);
+        if (c.famille == Famille::analogique)
+        {
+            c.melange = std::min (1.0f, 2.0f * forme);
+            c.largeur = forme <= 0.5f ? 0.5f : 0.5f - (forme - 0.5f) * 0.9f; // jusqu'a 5 % : impulsion fine
+        }
+        else if (c.famille == Famille::table)
+        {
+            const float position = forme * static_cast<float> (ondesParTable - 1);
+            c.table = moteur - 1;
+            c.onde = std::min (ondesParTable - 2, static_cast<int> (position));
+            c.fondu = position - static_cast<float> (c.onde);
+        }
+        else
+        {
+            c.rapportFm = rapportFmDe (moteur);
+            c.indice = indiceFmMax * forme * std::sqrt (forme);
+        }
+    }
+
     /** Des reglages lisses vers ce que lisent les voix. */
     void calculer() noexcept
     {
         auto& c = commun;
-        const float forme = std::clamp (lisse.forme, 0.0f, 1.0f);
-        c.melange = std::min (1.0f, 2.0f * forme);
-        c.largeur = forme <= 0.5f ? 0.5f : 0.5f - (forme - 0.5f) * 0.9f; // jusqu'a 5 % : impulsion fine
+        const float mouvement = std::clamp (lisse.mouvement, 0.0f, 1.0f);
+        const auto onduler = [this] (int i) { return static_cast<float> (std::sin (2.0 * pi * ondulation[i])); };
+        const float bougeForme = mouvement > 0.0f ? 0.18f * mouvement * onduler (0) : 0.0f;
+        const float bougeFiltre = mouvement > 0.0f ? 0.7f * mouvement * onduler (1) : 0.0f;
+        c.decalage = static_cast<double> (lisse.molette) + (mouvement > 0.0f ? 0.14 * mouvement * onduler (2) : 0.0);
 
-        const float e = std::clamp (lisse.epaisseur, 0.0f, 1.0f);
-        if (e < 1.0e-4f)
+        const ReglagesCouche* reglages[2] = { &cible.a, &cible.b };
+        CoucheCommune* couches[2] = { &c.a, &c.b };
+        for (int n = 0; n < 2; ++n)
         {
-            c.oscillateurs = 1;
-            c.gainCentre = 1.0f;
-            c.gainCote = 0.0f;
-        }
-        else
-        {
-            // Sept oscillateurs. Les cotes arrivent vite (pleins a 25 %), puis c'est le desaccord qui grandit.
-            static constexpr double ecart[oscillateursMax] = { 0.0, -1.0, 1.0, -0.62, 0.66, -0.3, 0.34 };
-            const float cotes = 0.8f * std::sqrt (std::min (1.0f, 4.0f * e));
-            const float norme = 1.0f / std::sqrt (1.0f + 6.0f * cotes * cotes);
-            const double cents = 60.0 * std::pow (static_cast<double> (e), 1.5);
-            c.oscillateurs = oscillateursMax;
-            c.gainCentre = norme;
-            c.gainCote = cotes * norme;
-            for (int i = 1; i < oscillateursMax; ++i)
-                c.rapport[i] = std::exp2 (cents * ecart[i] / 1200.0);
+            auto& couche = *couches[n];
+            const float niveau = std::clamp (lisse.niveau[n], 0.0f, 1.0f);
+            couche.active = niveau > 1.0e-4f;
+            couche.niveau = niveau * niveau;
+            formerCouche (couche, reglages[n]->moteur, std::clamp (lisse.forme[n] + lisse.timbre + bougeForme, 0.0f, 1.0f));
+
+            const double transposition = std::exp2 (static_cast<double> (lisse.transposition[n]) / 12.0);
+            const float e = std::clamp (lisse.epaisseur[n] + lisse.epaisseurEnPlus, 0.0f, 1.0f);
+            if (e < 1.0e-4f)
+            {
+                couche.oscillateurs = 1;
+                couche.gainCentre = 1.0f;
+                couche.gainCote = 0.0f;
+                couche.rapport[0] = couche.rapportMax = transposition;
+            }
+            else
+            {
+                // Sept oscillateurs. Les cotes arrivent vite (pleins a 25 %), puis c'est le desaccord qui grandit.
+                static constexpr double ecart[oscillateursMax] = { 0.0, -1.0, 1.0, -0.62, 0.66, -0.3, 0.34 };
+                const float cotes = 0.8f * std::sqrt (std::min (1.0f, 4.0f * e));
+                const float norme = 1.0f / std::sqrt (1.0f + 6.0f * cotes * cotes);
+                const double cents = 60.0 * std::pow (static_cast<double> (e), 1.5);
+                couche.oscillateurs = oscillateursMax;
+                couche.gainCentre = norme;
+                couche.gainCote = cotes * norme;
+                for (int i = 0; i < oscillateursMax; ++i)
+                    couche.rapport[i] = transposition * std::exp2 (cents * ecart[i] / 1200.0);
+                couche.rapportMax = couche.rapport[2];
+            }
         }
 
-        const float r = std::clamp (lisse.resonance, 0.0f, 1.0f);
-        c.filtre = cible.filtre;
-        c.retour = retourDe (r);
-        c.amortissement = amortissementDe (r);
-        c.entreeEtat = entreeDe (c.amortissement);
-        c.log2Coupure = lisse.log2Coupure;
-        c.balayage = 7.0f * std::clamp (lisse.balayage, 0.0f, 1.0f);
-        c.suivi = std::clamp (lisse.suivi, 0.0f, 1.0f);
+        const float grave = std::clamp (lisse.grave, 0.0f, 1.0f);
+        c.graveCarre = cible.graveCarre;
+        c.grave = grave > 1.0e-4f ? grave * grave * (c.graveCarre ? 0.6f : 0.9f) : 0.0f;
+        c.rapportGrave = cible.graveOctaves >= 2 ? 0.25 : 0.5;
+        const float bruit = std::clamp (lisse.bruit, 0.0f, 1.0f);
+        c.bruit = bruit > 1.0e-4f ? bruit * bruit : 0.0f;
+        const float couleur = std::clamp (lisse.couleur, 0.0f, 1.0f);
+        c.bruitSombre = couleur < 0.5f ? 5.0f * (1.0f - 2.0f * couleur) : 0.0f;
+        c.bruitBlanc = couleur < 0.5f ? 2.0f * couleur : 2.0f - 2.0f * couleur;
+        c.bruitClair = couleur > 0.5f ? 1.4f * (2.0f * couleur - 1.0f) : 0.0f;
+
+        const float energie = std::clamp (lisse.energie, 0.0f, 1.0f);
+        // Souffle : un instrument a vent s'eclaircit quand on souffle plus fort.
+        const float octaves = lisse.eclat + bougeFiltre - 1.5f * (1.0f - std::clamp (lisse.souffle, 0.0f, 1.0f));
+        const ReglagesFiltre* types[2] = { &cible.f1, &cible.f2 };
+        FiltreCommun* filtres[2] = { &c.f1, &c.f2 };
+        for (int n = 0; n < 2; ++n)
+        {
+            auto& f = *filtres[n];
+            const float r = std::clamp (lisse.resonance[n], 0.0f, 1.0f);
+            f.type = types[n]->type;
+            f.retour = retourDe (r);
+            f.amortissement = amortissementDe (r);
+            f.entreeEtat = entreeDe (f.amortissement);
+            f.log2Coupure = lisse.log2Coupure[n] + octaves;
+            f.balayage = 7.0f * std::clamp (lisse.balayage[n], 0.0f, 1.0f) * (0.4f + 0.6f * energie);
+            f.suivi = std::clamp (lisse.suivi[n], 0.0f, 1.0f);
+        }
+        c.routage = cible.routage;
+        c.cotes = (c.a.active && c.a.oscillateurs > 1) || (c.b.active && c.b.oscillateurs > 1) || c.bruit > 0.0f;
+
         const float accent = std::clamp (lisse.accent, 0.0f, 1.0f);
         c.accentFiltre = 2.5f * accent;
         c.gainAccent = 1.0f + 0.6f * accent;
@@ -364,24 +641,15 @@ private:
                 libre = &voix[0];
         }
 
-        double phases[oscillateursMax];
-        for (int i = 0; i < oscillateursMax; ++i)
-        {
-            // Remis a zero : l'oscillateur du centre part de son passage par zero, les cotes d'un etalement fixe.
-            // Libre : tirage seme, pour que deux rendus restent identiques.
-            static constexpr double fixes[oscillateursMax] = { 0.5, 0.137, 0.803, 0.345, 0.621, 0.914, 0.258 };
-            graine = graine * 1664525u + 1013904223u;
-            phases[i] = cible.phaseZero ? fixes[i] : static_cast<double> (graine >> 8) / 16777216.0;
-        }
         const bool glisseToujours = cible.glisse > glisseMin && cible.modeGlisse == ModeGlisse::toujours && derniere >= 0;
         libre->demarrer (numero, velocite, velocite >= seuilAccent, glisseToujours ? derniere : numero, compteur,
-                         phases, commun);
+                         cible.phaseZero, graine, commun);
         derniere = numero;
         repos = 0;
     }
 
-    /** La voix de la note tenue en role Basse. Une voix en relachement n'en est pas une : apres un passage du role
-        Libre au role Basse, les queues de l'accord sonnent encore et ne doivent pas prendre les note off. */
+    /** La voix de la note tenue quand le role ne joue qu'une note. Une voix en relachement n'en est pas une : apres
+        un changement de role, les queues de l'accord sonnent encore et ne doivent pas prendre les note off. */
     Voix* voixSolo() noexcept
     {
         for (auto& v : voix)
@@ -416,7 +684,7 @@ private:
     {
         demiG.vider();
         demiD.vider();
-        coteBas1 = coteBas2 = 0.0f;
+        coteBas1 = coteBas2 = milieuBas1 = milieuBas2 = 0.0f;
     }
 
     std::array<Voix, nombreDeVoix> voix;
@@ -424,11 +692,16 @@ private:
     Reglages cible;
     Lisse lisse;
     DemiBande demiG, demiD;
-    std::array<int, 16> pile {}; // notes tenues en role Basse, la derniere au bout
+    std::array<int, 16> pile {}; // notes tenues quand le role ne joue qu'une note, la derniere au bout
+    std::array<float, nombreDeMessages> messages { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     int tenues = 0, derniere = -1;
     int facteur = 2, avantControle = 0, repos = reposMax;
-    float partLissage = 1.0f, partGain = 1.0f, partCote = 0.0f, gainSature = niveauParVoix;
-    float coteBas1 = 0.0f, coteBas2 = 0.0f;
+    int rpnFort = 127, rpnFaible = 127;
+    float molette = 0.0f, etendueMolette = 2.0f;
+    float partLissage = 1.0f, partGain = 1.0f, partCote = 0.0f, partBas = 0.0f;
+    float gainSature = niveauParVoix, gainEntree = 1.0f, gainSortie = 1.0f, largeur = largeurCotes;
+    float coteBas1 = 0.0f, coteBas2 = 0.0f, milieuBas1 = 0.0f, milieuBas2 = 0.0f;
+    double ondulation[3] {};
     Geste gesteCalcule = Geste::tenu;
     float dureeCalculee = -1.0f, accentCalcule = -1.0f;
     std::uint32_t graine = 0x2545f491u;

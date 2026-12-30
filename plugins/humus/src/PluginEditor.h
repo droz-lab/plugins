@@ -6,7 +6,8 @@
 
 #include <memory>
 
-/** Le visuel : a gauche la forme de l'onde, a droite la courbe du filtre (au repos, et ouverte par le balayage).
+/** Le visuel : a gauche l'onde de chaque couche (A en blanc, B en gris), a droite la courbe des filtres (le filtre 1
+    au repos en blanc, ouvert par le balayage en gris fonce ; le filtre 2 en gris quand le routage s'en sert).
     Le point orange sur la coupure grossit avec le niveau de sortie : il montre que ca joue. */
 class EcranHumus final : public droz::ui::Visual
 {
@@ -39,13 +40,18 @@ private:
     struct Contenu final : public juce::Component
     {
         void paint (juce::Graphics&) override;
-        juce::Rectangle<int> cadreJeu;
+        int page = 0;
+        juce::StringArray aides;      // une ligne d'aide par page, pour le pied
         juce::StringArray titresChoix;
         juce::Array<juce::Rectangle<int>> zonesTitres;
+        juce::Array<int> pagesTitres;
     };
 
-    void ajouterPotard (const char* id, const char* nom, const char* bulle, const char* suffixe, bool facade);
-    void ajouterChoix (const char* id, const char* nom, const char* bulle);
+    static constexpr int nombreDePages = 7;
+
+    void ajouterPotard (int page, const char* id, const char* nom, const char* bulle, const char* suffixe);
+    void ajouterChoix (int page, const char* id, const char* nom, const char* bulle);
+    void montrerPage (int page);
 
     PluginProcessor& processor;
     bool ready = false; // vrai une fois la taille gardee restauree
@@ -53,8 +59,10 @@ private:
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
     Contenu contenu;
     EcranHumus ecran;
-    juce::OwnedArray<Potard> facade, jeu;
+    juce::OwnedArray<juce::TextButton> onglets;
+    juce::OwnedArray<Potard> potards;
     juce::OwnedArray<juce::ComboBox> choix;
+    juce::Array<int> pagesPotards, pagesChoix; // la page de chaque controle
     juce::OwnedArray<LienPotard> liensPotards;
     juce::OwnedArray<LienChoix> liensChoix;
 
