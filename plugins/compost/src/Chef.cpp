@@ -466,6 +466,20 @@ std::vector<compost::NoteRythmee> notesDuRole (const Table& table, std::uint32_t
     std::vector<compost::MotifCompile> motifs;
     const auto accords = accordsDeTable (t, mesureNoires, cycles, motifs, true);
     auto notes = compost::rythmerAccords (accords, tenir, voix);
+    // Etape DB (regle fx-coupure) : les accords se taisent pendant la mesure coupee de chaque tour, comme a la lecture.
+    if (aCoupure (t) && t.cases > 0)
+    {
+        const double l = noiresParCase (t, mesureNoires), cycle = t.cases * l;
+        for (int k = 0; k < cycles; ++k)
+        {
+            const double d = k * cycle + t.coupureDebut * l, f = k * cycle + t.coupureFin * l;
+            for (auto& n : notes)
+                if (n.debut < d - 1.0e-9 && n.fin > d)
+                    n.fin = d;
+            notes.erase (std::remove_if (notes.begin(), notes.end(), [d, f] (const compost::NoteRythmee& n) { return n.debut >= d - compost::margeCoupureFx && n.debut < f - 1.0e-9; }),
+                         notes.end());
+        }
+    }
     // Etape AF : les voix laissees a la ligne des ornements se retirent, la ligne s'ajoute (aux voix du haut). Comme la
     // lecture : les frappes sans ces voix, la ligne sur le canal des accords.
     const bool orne = t.nbOrnements > 0 || std::any_of (std::begin (t.sansVoix), std::end (t.sansVoix), [] (std::uint8_t m) { return m != 0; });
@@ -1549,6 +1563,10 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         rf.jeu = static_cast<compost::JeuFx> (std::clamp (r.fxJeu, 0, nbJeuxFx - 1));
         rf.montee = mesuresDeMonteeFx (r.fxMontee);
         rf.numero = t.ccFx;
+        rf.echo = r.fxEcho != 0; // etape DB : les quatre options
+        rf.coupure = r.fxCoupure != 0;
+        rf.descente = r.fxDescente != 0;
+        rf.balayage = r.fxBalayage != 0;
         const auto fx = compost::composerFx (cx, rf);
         if (std::string e6; ! copierLigne (fx.ligne, noiresCase, t.fx, t.nbFx, "fx", e6))
             erreur += (erreur.empty() ? "" : " ; ") + e6;
@@ -1556,8 +1574,46 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
             if (t.nbRampesFx < rampesFxMax)
                 t.rampesFx[t.nbRampesFx++] = { static_cast<float> (x.debut / noiresCase), static_cast<float> (x.fin / noiresCase),
                                                static_cast<float> (x.de), static_cast<float> (x.a) };
+        // Etape DB (regle fx-coupure) : une partie n'a qu'une sortie, donc une coupure au plus (sa derniere mesure).
+        t.coupureDebut = t.coupureFin = 0.0f;
+        if (! fx.coupures.empty())
+            couperTable (t, static_cast<float> (fx.coupures.front().debut / noiresCase), static_cast<float> (fx.coupures.front().fin / noiresCase));
     }
     return erreur.empty();
+}
+
+void couperTable (Table& t, float debut, float fin) noexcept
+{
+    t.coupureDebut = debut;
+    t.coupureFin = fin;
+    if (! aCoupure (t))
+    {
+        t.coupureDebut = t.coupureFin = 0.0f;
+        return;
+    }
+    const auto couper = [debut, fin] (NoteLigne* notes, int& nb, int max)
+    {
+        const int n = std::clamp (nb, 0, max);
+        int garde = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            auto x = notes[i];
+            if (x.debut >= debut - 1.0e-4f && x.debut < fin - 1.0e-4f)
+                continue;
+            if (x.debut < debut && x.fin > debut)
+                x.fin = debut;
+            if (! (x.fin > x.debut))
+                continue;
+            notes[garde++] = x;
+        }
+        nb = garde;
+    };
+    couper (t.basse, t.nbBasse, notesLigneMax);
+    couper (t.arpege, t.nbArpege, notesLigneMax);
+    couper (t.melodie, t.nbMelodie, notesLigneMax);
+    couper (t.nappe, t.nbNappe, notesLigneMax);
+    couper (t.contrechant, t.nbContrechant, notesContrechantMax);
+    couper (t.ornements, t.nbOrnements, notesLigneMax);
 }
 
 
@@ -2117,6 +2173,9 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         std::memcpy (t.alerte, refus.data(), refus.size());
         t.alerte[refus.size()] = 0;
     }
+    // Etape DB (regle fx-coupure) : la ligne des ornements s'ecrit apres la coupe des autres lignes, on la coupe ici.
+    if (aCoupure (t))
+        couperTable (t, t.coupureDebut, t.coupureFin);
     // Etape Y : une basse tenue sur un accord de plusieurs cases tient tout l'accord (pas une note par case).
     if (d.decoupee && r.basseJeu == 1 && t.nbBasse > 1)
     {

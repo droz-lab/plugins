@@ -670,12 +670,60 @@
     },
     {
       "id": "fx-frappes",
-      "titre": "Frappes de la voix FX (etape CF) : une hauteur par effet, sur les premiers pads d'un Drum Rack (do1 = 36) : 36 Impact, 37 Coup inverse, 38 Roulement, 39 Montee, 40 Bruit montant, 41 Bruit descendant ; canal 8, portee rythmique comme la batterie ; un CC (74 brillance par defaut, comme les messages de l'etape AK) porte la courbe. Choix de Claude, pas de norme pour ces effets en General MIDI",
+      "titre": "Frappes de la voix FX (etape CF) : une hauteur par effet, sur les premiers pads d'un Drum Rack (do1 = 36) : 36 Impact, 37 Coup inverse, 38 Roulement, 39 Montee, 40 Bruit montant, 41 Bruit descendant, et depuis l'etape DB 42 Echo, 43 Coupure, 44 Descente, 45 Balayage (options) ; canal 8, portee rythmique comme la batterie ; un CC (74 brillance par defaut, comme les messages de l'etape AK) porte la courbe. Choix de Claude, pas de norme pour ces effets en General MIDI",
       "niveau": "I",
       "signe": "Claude, etape CF de paliers/CHAINE-8.md",
       "test": "fx",
       "source": {
         "ref": "paliers/CHAINE-8.md (R1 : canal 8, portee rythmique) ; disposition des pads choisie par Claude",
+        "licence": "a nous"
+      }
+    },
+    {
+      "id": "fx-echo",
+      "titre": "Echo (etape DB, option, coupee par defaut) : une frappe 42 sur le dernier temps fort de la derniere mesure de chaque partie (4/4 : le 3e temps, celui de la caisse claire du one drop ; mesure de moins de 4 noires : le 1er temps), tenue jusqu'a la fin de la partie. La queue de delai est dans le pad ou sa chaine : la frappe dit seulement ou l'envoyer. Le geste (un envoi pour une seule frappe) est celui du dub ; la place (une fois par partie, sur ce temps) : SUPPOSE, choix de Claude a juger a l'oreille par Fx",
+      "niveau": "C",
+      "signe": "Claude, etape DB de paliers/CHAINE-9.md",
+      "test": "fx",
+      "source": {
+        "ref": "Sound On Sound, Andrea Terrano, \"Dub Mixing\", juillet 2007 (lu le 30/12/2026) : \"you can turn on the aux send just for one single hit on the snare or the chop\" ; le mixeur \"knows exactly when to insert echoes, swirls and reverb shots in strategic places\". Idees du repertoire de la banque (recettes/banque/repertoire.json) : \"echo sur le dernier skank de chaque partie\", \"echos sur la caisse claire\", \"envois de delai en coupures (dub)\"",
+        "url": "https://www.soundonsound.com/techniques/dub-mixing",
+        "licence": "citation courte"
+      }
+    },
+    {
+      "id": "fx-coupure",
+      "titre": "Coupure (etape DB, option, coupee par defaut) : pendant la derniere mesure avant une partie plus forte (une montee au sens de fx-passage), tous les roles tons se taisent (basse, accords, arpege, melodie, nappe, contrechant) ; la batterie et les FX jouent ; une frappe 43 est tenue pendant cette mesure, pour y poser un effet. Une note attaquee dans la mesure tombe, une note qui sonne encore a son debut s'y arrete. Pas de coupure dans une partie d'une seule mesure. Une mesure, batterie gardee : SUPPOSE, a juger a l'oreille par Fx",
+      "niveau": "C",
+      "signe": "Claude, etape DB de paliers/CHAINE-9.md",
+      "test": "fx",
+      "source": {
+        "ref": "MusicRadar, \"8 classic recipes for a perfect drop\" (lu le 30/12/2026) : \"cut it all off a bar or two before the drop\", \"You don't even have to use complete silence\" ; \"A typical build-up section removes the bass from the track, so you feel the impact when it kicks back in\". Idee du repertoire de la banque : \"coupure de tout sauf la batterie une mesure avant le refrain (drop de la basse)\"",
+        "url": "https://musicradar.com/how-to/8-classic-recipes-for-a-perfect-drop",
+        "licence": "citation courte"
+      }
+    },
+    {
+      "id": "fx-descente",
+      "titre": "Descente de 808 (etape DB, option, coupee par defaut) : une frappe 44 a l'entree d'une partie plus forte, sur son premier temps, tenue une mesure, dans tous les jeux (avec l'impact de fx-impact). La chute de hauteur est dans le pad (un 808 ou un sinus qui descend vers la fondamentale)",
+      "niveau": "C",
+      "signe": "Claude, etape DB de paliers/CHAINE-9.md",
+      "test": "fx",
+      "source": {
+        "ref": "Sweetwater InSync, \"5 Transition Effects to Spice Up Your Music\", partie \"Bass Drops and Sub Hits\" (relu le 30/12/2026) : \"additional low end is added at the top of a section\", \"Sometimes the pitch can drop to land on the root note (hence bass drop)\", \"use a simple waveform such as a sine wave or an 808 bass sample\"",
+        "url": "https://www.sweetwater.com/insync/5-transition-effects-to-spice-up-your-music/",
+        "licence": "citation courte"
+      }
+    },
+    {
+      "id": "fx-balayage",
+      "titre": "Balayage (etape DB, option, coupee par defaut) : dans une partie de 16 mesures ou plus, une frappe 45 tenue 8 mesures toutes les 8 mesures depuis le debut de la partie, tant que la tranche finit avant la montee de fx-montee ; la courbe (le CC de la voix FX) fait un aller-retour, de 0 a 127 en 4 mesures puis de 127 a 0 en 4 mesures ; aucun impact. Huit mesures, seize au moins, course entiere du CC : choix de Claude (SUPPOSE), a juger a l'oreille par Fx ; la source lue ne donne que le geste (un filtre qui s'ouvre et se referme lentement dans une section)",
+      "niveau": "I",
+      "signe": "Claude, etape DB de paliers/CHAINE-9.md",
+      "test": "fx",
+      "source": {
+        "ref": "choix de Claude (etape DB). Geste lu dans Beat Kitchen, \"Automation and Movement\" (chapitre 8 du guide Electronic Music Kitchen, lu le 30/12/2026) : \"Open a low-pass filter from a dark, muffled state to full brightness over 4-8 bars\" ; un filtre de nappe \"opening and closing by 10-15% over several bars\" lui donne \"a slow breathing quality\". Idee du repertoire de la banque : \"balayage de bruit lent toutes les 8 mesures, pas d'impact\"",
+        "url": "https://beatkitchen.io/guides/electronic-music/08-automation-and-movement/",
         "licence": "a nous"
       }
     }

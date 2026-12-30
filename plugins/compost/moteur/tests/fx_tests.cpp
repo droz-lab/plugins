@@ -1,5 +1,6 @@
 // Tests de la voix FX / Transitions (etape CF de la chaine 8 ; regles fx-passage, fx-montee, fx-impact, fx-retombee,
-// fx-egal, fx-frappes ; test "fx").
+// fx-egal, fx-frappes ; test "fx"), et de sa suite (etape DB de la chaine 9 ; regles fx-echo, fx-coupure, fx-descente,
+// fx-balayage).
 #include "essais.h"
 
 #include "compost/fx.h"
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -232,5 +234,315 @@ void essaisFx (const std::filesystem::path&, const std::filesystem::path& savoir
                     cc8 = true;
             verifier (! cc8, "fx : cc 0, pas de courbe a l'export");
         }
+    }
+
+    // ---- Etape DB (chaine 9) : echo, coupure, descente de 808, balayage. Chacun en option, coupe par defaut. ----
+    // Tout coupe : les frappes et la courbe de l'etape CF, a la note pres, dans les trois jeux.
+    {
+        bool memes = true, aucune = true;
+        for (int j = 0; j < 3; ++j)
+        {
+            ReglagesFx r;
+            r.jeu = static_cast<JeuFx> (j);
+            const auto f = composerFx (electro(), r);
+            for (const auto& x : f.ligne.notes)
+                aucune = aucune && x.hauteur <= noteBruitDescendant;
+            memes = memes && f.coupures.empty() && f.echos == 0 && f.descentes == 0 && f.balayages == 0;
+        }
+        verifier (memes && aucune && ! ReglagesFx {}.echo && ! ReglagesFx {}.coupure && ! ReglagesFx {}.descente && ! ReglagesFx {}.balayage,
+                  "fx DB : options coupees par defaut, aucune frappe 42 a 45, aucune coupure");
+        verifier (nbFrappesFx == 10 && std::string (nomFrappeFx (noteEcho)) == "Echo" && std::string (nomFrappeFx (noteCoupure)) == "Coupure"
+                      && std::string (nomFrappeFx (noteDescente)) == "Descente" && std::string (nomFrappeFx (noteBalayage)) == "Balayage"
+                      && nomFrappeFx (46) == nullptr && std::string (nomFrappeFx (noteImpact)) == "Impact",
+                  "fx DB : dix frappes nommees (36 a 45)");
+    }
+    // Une option ne change rien aux autres frappes ni, sauf le balayage, a la courbe.
+    {
+        ReglagesFx r;
+        r.jeu = JeuFx::plein;
+        const auto avant = composerFx (electro(), r);
+        bool ok = true;
+        for (int k = 0; k < 4; ++k)
+        {
+            auto r2 = r;
+            (k == 0 ? r2.echo : k == 1 ? r2.coupure : k == 2 ? r2.descente : r2.balayage) = true;
+            auto f = composerFx (electro(), r2);
+            std::vector<NoteRythmee> reste;
+            for (const auto& x : f.ligne.notes)
+                if (x.hauteur <= noteBruitDescendant)
+                    reste.push_back (x);
+            ok = ok && reste == avant.ligne.notes && f.ligne.raisons.size() == f.ligne.notes.size() && (k == 3 || f.rampes == avant.rampes);
+        }
+        verifier (ok, "fx DB : une option allumee laisse les frappes 36 a 41 et la courbe telles quelles");
+    }
+    // Echo (regle fx-echo) : une frappe 42 par partie, sur le 3e temps de sa derniere mesure (4/4), tenue jusqu'au bout.
+    {
+        ReglagesFx r;
+        r.echo = true;
+        const auto c = electro();
+        const auto f = composerFx (c, r);
+        bool places = true;
+        for (const auto& s : c.sections)
+        {
+            int n = 0;
+            for (const auto& x : f.ligne.notes)
+                if (x.hauteur == noteEcho && std::abs (x.debut - (s.fin - 2.0)) < 1.0e-9 && std::abs (x.fin - s.fin) < 1.0e-9)
+                    ++n;
+            places = places && n == 1;
+        }
+        verifier (places && compter (f.ligne, noteEcho) == 7 && f.echos == 7, "fx DB : echo sur le 3e temps de la derniere mesure de chaque partie");
+        verifier (std::abs (tempsEchoFx (4.0) - 2.0) < 1.0e-9 && std::abs (tempsEchoFx (3.0)) < 1.0e-9 && std::abs (tempsEchoFx (6.0) - 3.0) < 1.0e-9
+                      && std::abs (tempsEchoFx (5.0) - 2.0) < 1.0e-9 && std::abs (tempsEchoFx (2.0)) < 1.0e-9,
+                  "fx DB : temps de l'echo selon la mesure (4/4 : 3e temps ; 3/4 : 1er ; 12/8 : 3e temps pointe)");
+        ContexteFx trois;
+        trois.mesure = 3.0;
+        trois.sections.push_back ({ 0.0, 12.0, "couplet", -1.0 });
+        const auto g = composerFx (trois, r);
+        const auto* e = premiere (g.ligne, noteEcho);
+        verifier (e != nullptr && std::abs (e->debut - 9.0) < 1.0e-9 && std::abs (e->fin - 12.0) < 1.0e-9, "fx DB : echo en 3/4, premier temps de la derniere mesure");
+    }
+    // Coupure (regle fx-coupure) : la derniere mesure avant une partie plus forte, frappe 43 tenue ; rien ailleurs.
+    {
+        ReglagesFx r;
+        r.coupure = true;
+        const auto f = composerFx (electro(), r);
+        // electro : intro -> montee, montee -> drop, break -> montee, montee -> drop : quatre montees.
+        bool ok = f.coupures.size() == 4 && f.montees == 4 && compter (f.ligne, noteCoupure) == 4;
+        for (const auto& cp : f.coupures)
+        {
+            bool frappe = false;
+            for (const auto& x : f.ligne.notes)
+                frappe = frappe || (x.hauteur == noteCoupure && std::abs (x.debut - cp.debut) < 1.0e-9 && std::abs (x.fin - cp.fin) < 1.0e-9);
+            ok = ok && frappe && std::abs (cp.fin - cp.debut - 4.0) < 1.0e-9 && std::abs (std::fmod (cp.fin, 32.0)) < 1.0e-9;
+        }
+        verifier (ok, "fx DB : coupure d'une mesure avant chaque partie plus forte, frappe 43 tenue");
+        ContexteFx court;
+        court.sections.push_back ({ 0.0, 4.0, "couplet", -1.0 });
+        court.sections.push_back ({ 4.0, 20.0, "refrain", -1.0 });
+        verifier (composerFx (court, r).coupures.empty(), "fx DB : pas de coupure dans une partie d'une seule mesure (elle se tairait entiere)");
+        ContexteFx egal;
+        egal.sections.push_back ({ 0.0, 32.0, "boucle", -1.0 });
+        egal.precedente = egal.suivante = "boucle";
+        verifier (composerFx (egal, r).coupures.empty() && compter (composerFx (egal, r).ligne, noteCoupure) == 0, "fx DB : pas de coupure entre parties egales");
+        // couperLigne : une note attaquee dans la coupure tombe, une note qui deborde s'arrete a son debut.
+        LigneRole l;
+        const auto note = [&l] (double d, double fn, int h)
+        {
+            NoteRythmee n;
+            n.debut = d;
+            n.fin = fn;
+            n.hauteur = h;
+            l.notes.push_back (n);
+            l.raisons.push_back ("r" + std::to_string (h));
+        };
+        note (0.0, 4.0, 60);
+        note (10.0, 14.0, 61); // deborde : s'arrete a 12
+        note (12.0, 13.0, 62); // dedans : tombe
+        note (15.5, 17.0, 63); // dedans : tombe
+        note (16.0, 18.0, 64); // a la fin de la coupure : joue
+        note (8.0, 30.0, 65);  // traverse : s'arrete a 12
+        auto intacte = l;
+        couperLigne (intacte, {});
+        couperLigne (l, { { 12.0, 16.0 } });
+        verifier (intacte.notes.size() == 6 && l.notes.size() == 4 && l.raisons.size() == 4 && l.notes[1].hauteur == 61
+                      && std::abs (l.notes[1].fin - 12.0) < 1.0e-9 && l.notes[2].hauteur == 64 && l.raisons[2] == "r64"
+                      && l.notes[3].hauteur == 65 && std::abs (l.notes[3].fin - 12.0) < 1.0e-9,
+                  "fx DB : couperLigne (attaque dans la coupure : tombe ; debordement : arrete ; sans coupure : intacte)");
+    }
+    // Descente (regle fx-descente) : frappe 44 au premier temps de chaque partie plus forte, une mesure.
+    {
+        ReglagesFx r;
+        r.jeu = JeuFx::discret;
+        r.descente = true;
+        const auto f = composerFx (electro(), r);
+        bool ok = f.descentes == 4 && f.impacts == 4 && compter (f.ligne, noteDescente) == 4;
+        for (const auto& x : f.ligne.notes)
+            if (x.hauteur == noteDescente)
+                ok = ok && std::abs (std::fmod (x.debut, 32.0)) < 1.0e-9 && std::abs (x.fin - x.debut - 4.0) < 1.0e-9
+                     && compter (f.ligne, noteImpact, x.debut, x.debut + 0.1) == 1;
+        verifier (ok, "fx DB : descente sur chaque impact (jeu Discret compris), tenue une mesure");
+    }
+    // Balayage (regle fx-balayage) : parties de 16 mesures ou plus, 8 mesures toutes les 8, hors de la montee ; la
+    // courbe monte 4 mesures et redescend 4 ; aucun impact de plus.
+    {
+        ReglagesFx r;
+        r.balayage = true;
+        verifier (composerFx (electro(), r).balayages == 0 && compter (composerFx (electro(), r).ligne, noteBalayage) == 0,
+                  "fx DB : pas de balayage dans des parties de 8 mesures");
+        ContexteFx c;
+        c.sections.push_back ({ 0.0, 64.0, "couplet", -1.0 });    // 16 mesures, puis plus fort : montee de 4 mesures
+        c.sections.push_back ({ 64.0, 192.0, "refrain", -1.0 });  // 32 mesures, fin du morceau
+        const auto sans = composerFx (c, ReglagesFx {});
+        const auto f = composerFx (c, r);
+        // Couplet : la tranche 0 a 32 ; la tranche 32 a 64 touche la montee (48 a 64) : pas de balayage. Refrain : quatre.
+        bool ok = f.balayages == 5 && compter (f.ligne, noteBalayage) == 5 && f.impacts == sans.impacts;
+        for (const double b0 : { 0.0, 64.0, 96.0, 128.0, 160.0 })
+        {
+            bool frappe = false;
+            for (const auto& x : f.ligne.notes)
+                frappe = frappe || (x.hauteur == noteBalayage && std::abs (x.debut - b0) < 1.0e-9 && std::abs (x.fin - b0 - 32.0) < 1.0e-9);
+            const auto* rp = f.rampes.data();
+            const int nb = static_cast<int> (f.rampes.size());
+            const double n0 = niveauFx (rp, nb, b0 + (b0 == 64.0 ? 9.0 : 0.0)); // au refrain, l'impact et la retombee sont passes a 9 noires
+            ok = ok && frappe && niveauFx (rp, nb, b0 + 16.0) > 0.999 && niveauFx (rp, nb, b0 + 31.9) < 0.01 && n0 < 0.35
+                 && niveauFx (rp, nb, b0 + 8.0) < niveauFx (rp, nb, b0 + 12.0) && niveauFx (rp, nb, b0 + 20.0) > niveauFx (rp, nb, b0 + 24.0);
+        }
+        verifier (ok, "fx DB : balayage de 8 mesures toutes les 8, hors de la montee, courbe en aller-retour, sans impact");
+        // 15 mesures : pas de balayage ; 16 mesures sans montee : deux.
+        ContexteFx quinze;
+        quinze.sections.push_back ({ 0.0, 60.0, "couplet", -1.0 });
+        ContexteFx seize;
+        seize.sections.push_back ({ 0.0, 64.0, "couplet", -1.0 });
+        verifier (composerFx (quinze, r).balayages == 0 && composerFx (seize, r).balayages == 2, "fx DB : balayage a partir de 16 mesures");
+        const auto messages = messagesFx (f.rampes, 192.0);
+        int sommets = 0;
+        for (const auto& m : messages)
+            sommets += m.valeur == 127 ? 1 : 0;
+        verifier (sommets >= 5, "fx DB : la courbe du balayage atteint 127 a chaque sommet");
+    }
+    // Les quatre ensemble, en Plein : au plus 256 frappes par partie (le plugin en garde 512), deterministe.
+    {
+        ReglagesFx r;
+        r.jeu = JeuFx::plein;
+        r.montee = 8;
+        r.echo = r.coupure = r.descente = r.balayage = true;
+        ContexteFx c;
+        double t = 0.0;
+        for (const char* p : { "intro", "couplet", "refrain", "break", "montee", "drop" })
+        {
+            c.sections.push_back ({ t, t + 128.0, p, -1.0 }); // 32 mesures : le plus long cycle du plugin
+            t += 128.0;
+        }
+        c.precedente = "drop";
+        c.suivante = "intro";
+        const auto f = composerFx (c, r);
+        int pire = 0;
+        for (const auto& s : c.sections)
+        {
+            int n = 0;
+            for (const auto& x : f.ligne.notes)
+                n += x.debut >= s.debut - 1.0e-9 && x.debut < s.fin - 1.0e-9 ? 1 : 0;
+            pire = std::max (pire, n);
+        }
+        verifier (pire <= 256 && static_cast<bool> (f) && composerFx (c, r).ligne.notes == f.ligne.notes && composerFx (c, r).rampes == f.rampes
+                      && composerFx (c, r).coupures == f.coupures,
+                  "fx DB : les quatre options en Plein, au plus 256 frappes par partie de 32 mesures, deterministe (" + std::to_string (pire) + ")");
+    }
+    // La recette : les quatre options lues ; la coupure fait taire basse et accords, pas la batterie ; rapport.
+    {
+        const std::string longues = R"([ { "nom": "Couplet", "partie": "couplet", "mesures": 4, "progression": [ "i", "VI", "III", "VII" ] },
+                                          { "nom": "Refrain", "partie": "refrain", "mesures": 4, "progression": [ "i", "VI", "III", "VII" ] } ])";
+        const auto avec = [&] (const std::string& fx)
+        {
+            std::string r = recette (fx, longues);
+            const std::string cle = R"("basse": { "jeu": "tenue" },)";
+            const auto p = r.find (cle);
+            if (p != std::string::npos)
+                r.replace (p, cle.size(), R"("basse": { "jeu": "croches" }, "batterie": { "patron": "batterie-rock" },)");
+            return r;
+        };
+        const auto luSans = lireRecette (base, avec (R"({ "jeu": "transitions" })"));
+        const auto lu = lireRecette (base, avec (R"({ "jeu": "transitions", "echo": true, "coupure": true, "descente": true, "balayage": true })"));
+        verifier (static_cast<bool> (lu) && static_cast<bool> (luSans), "fx DB : recette avec les quatre options lisible" + (lu ? std::string() : " (" + lu.erreur + ")"));
+        if (lu && luSans)
+        {
+            const auto& rf = lu.valeur->roles.reglagesFx;
+            const auto& rs = luSans.valeur->roles.reglagesFx;
+            verifier (rf.echo && rf.coupure && rf.descente && rf.balayage && ! rs.echo && ! rs.coupure && ! rs.descente && ! rs.balayage,
+                      "fx DB : options lues, absentes = coupees");
+            const auto c = composer (base, *lu.valeur);
+            const auto s = composer (base, *luSans.valeur);
+            verifier (static_cast<bool> (c) && static_cast<bool> (s) && c.coupuresFx.size() == 1 && s.coupuresFx.empty()
+                          && std::abs (c.coupuresFx[0].debut - 12.0) < 1.0e-9 && std::abs (c.coupuresFx[0].fin - 16.0) < 1.0e-9,
+                      "fx DB : la composition porte la coupure (mesure 4, avant le refrain)");
+            const auto dans = [] (const LigneRole& l) { int n = 0; for (const auto& x : l.notes) n += x.fin > 12.0 + 1.0e-9 && x.debut < 16.0 - 1.0e-9 ? 1 : 0; return n; };
+            verifier (dans (s.basse) > 0 && dans (c.basse) == 0 && dans (c.batterie) > 0 && c.batterie.notes == s.batterie.notes
+                          && c.basse.notes.size() < s.basse.notes.size(),
+                      "fx DB : pendant la coupure la basse se tait, la batterie joue comme avant");
+            verifier (compter (c.fx, noteEcho) == 2 && compter (c.fx, noteCoupure) == 1 && compter (c.fx, noteDescente) == 1 && compter (c.fx, noteBalayage) == 0,
+                      "fx DB : frappes 42 (deux parties), 43 et 44 (un refrain), pas de 45 (parties de 4 mesures)");
+            // A l'export : aucune note des canaux 1 (basse) et 2 (accords) ne sonne dans la coupure ; les canaux 8 et 10 oui.
+            const auto sonneDans = [&] (const std::vector<std::uint8_t>& midi, int canal)
+            {
+                // Lecture simple des pistes : temps absolu en tics, notes du canal qui sonnent entre 12 et 16 noires.
+                const auto mot = [&] (size_t i, int n) { std::uint32_t v = 0; for (int k = 0; k < n; ++k) v = (v << 8) | midi[i + static_cast<size_t> (k)]; return v; };
+                const double tpn = static_cast<double> (mot (12, 2));
+                int n = 0;
+                size_t i = 14;
+                while (i + 8 <= midi.size())
+                {
+                    const size_t fin = i + 8 + mot (i + 4, 4);
+                    size_t p = i + 8;
+                    std::uint32_t t = 0;
+                    std::uint8_t statut = 0;
+                    std::vector<std::pair<int, std::uint32_t>> ouvertes;
+                    while (p < fin)
+                    {
+                        std::uint32_t d = 0;
+                        while (midi[p] & 0x80)
+                            d = (d << 7) | (midi[p++] & 0x7F);
+                        d = (d << 7) | midi[p++];
+                        t += d;
+                        if (midi[p] == 0xFF)
+                        {
+                            const size_t l = midi[p + 2];
+                            p += 3 + l;
+                            continue;
+                        }
+                        if (midi[p] == 0xF0)
+                        {
+                            ++p;
+                            std::uint32_t l = 0;
+                            while (midi[p] & 0x80)
+                                l = (l << 7) | (midi[p++] & 0x7F);
+                            l = (l << 7) | midi[p++];
+                            p += l;
+                            continue;
+                        }
+                        if (midi[p] & 0x80)
+                            statut = midi[p++];
+                        const int type = statut & 0xF0, ca = (statut & 0x0F) + 1;
+                        const int a = midi[p++];
+                        const int b = type == 0xC0 || type == 0xD0 ? 0 : midi[p++];
+                        const double noires = t / tpn;
+                        if (ca != canal)
+                            continue;
+                        if (type == 0x90 && b > 0)
+                        {
+                            ouvertes.push_back ({ a, t });
+                            if (noires >= 12.0 - 1.0e-6 && noires < 16.0 - 1.0e-6)
+                                ++n;
+                        }
+                        else if (type == 0x80 || (type == 0x90 && b == 0))
+                        {
+                            for (auto it = ouvertes.begin(); it != ouvertes.end(); ++it)
+                                if (it->first == a)
+                                {
+                                    if (it->second / tpn < 12.0 - 1.0e-6 && noires > 12.0 + 1.0e-6)
+                                        ++n; // attaquee avant, sonne encore dans la coupure
+                                    ouvertes.erase (it);
+                                    break;
+                                }
+                        }
+                    }
+                    i = fin;
+                }
+                return n;
+            };
+            const auto midi = exporterMidi (base, c);
+            const auto midiSans = exporterMidi (base, s);
+            verifier (! midi.empty() && sonneDans (midiSans, 1) > 0 && sonneDans (midiSans, 2) > 0 && sonneDans (midi, 1) == 0 && sonneDans (midi, 2) == 0
+                          && sonneDans (midi, 10) > 0 && sonneDans (midi, 10) == sonneDans (midiSans, 10) && sonneDans (midi, 8) > 0,
+                      "fx DB : a l'export, basse et accords muets dans la coupure, batterie et FX presents ("
+                          + std::to_string (sonneDans (midi, 1)) + " " + std::to_string (sonneDans (midi, 2)) + " " + std::to_string (sonneDans (midi, 10)) + ")");
+            const auto t = rapport (base, c);
+            const auto ts = rapport (base, s);
+            verifier (t.find ("options : echo, coupure, descente, balayage") != std::string::npos && t.find ("Echo (42)") != std::string::npos
+                          && t.find ("Coupure (43)") != std::string::npos && t.find ("Descente (44)") != std::string::npos
+                          && t.find ("1 mesure(s) coupee(s)") != std::string::npos && ts.find ("options :") == std::string::npos,
+                      "fx DB : le rapport dit les options et les frappes 42 a 44 ; sans option, pas de ligne en plus");
+        }
+        for (const char* faux : { R"({ "echo": 1 })", R"({ "coupure": "oui" })", R"({ "balayages": true })" })
+            verifier (! lireRecette (base, recette (faux, longues)), std::string ("fx DB : recette refusee : ") + faux);
     }
 }

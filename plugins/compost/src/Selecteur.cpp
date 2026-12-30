@@ -496,6 +496,10 @@ juce::String nomDeFrappeFx (int n)
         case 39: return utf8 ("Montée");
         case 40: return "Bruit montant";
         case 41: return "Bruit descendant";
+        case 42: return utf8 ("Écho"); // etape DB
+        case 43: return "Coupure";
+        case 44: return "Descente";
+        case 45: return "Balayage";
         default: return juce::String (n);
     }
 }

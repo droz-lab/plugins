@@ -630,6 +630,21 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "l'impact et redescend sur un bruit descendant. Aucune : pas de CC. 74 brillance (défaut), 1 modulation, 71 "
            "timbre (pas de volume : à 0 hors des montées, il ferait taire les FX).",
            { "Aucune", "74", "1", "71" });
+    // Etape DB (regles fx-echo, fx-coupure, fx-descente, fx-balayage) : la suite des FX, chacune coupee par defaut.
+    crans (fxEcho, "fx_echo", "Écho",
+           "Écho : une frappe fa#1 (42) sur le dernier temps fort de la dernière mesure de chaque partie (le 3e temps en 4/4), "
+           "tenue jusqu'à la fin. La queue de délai est dans le pad (ou un délai sur sa chaîne). Défaut : Coupé.");
+    crans (fxCoupure, "fx_coupure", "Coupure",
+           "Coupure : pendant la dernière mesure avant une partie plus forte (refrain, drop), tous les rôles se taisent sauf la "
+           "batterie et les FX, sur le chef et sur chaque pupitre. Une frappe sol1 (43) est tenue pendant cette mesure, pour y "
+           "poser un effet. Rien dans une Boucle seule ni dans une partie d'une mesure. Défaut : Coupé.");
+    crans (fxDescente, "fx_descente", "Descente",
+           "Descente de 808 : une frappe sol#1 (44) sur le premier temps d'une partie plus forte, tenue une mesure, avec "
+           "l'impact. La chute de hauteur est dans le pad. Défaut : Coupé.");
+    crans (fxBalayage, "fx_balayage", "Balayage",
+           "Balayage : dans une partie de 16 mesures ou plus, une frappe la1 (45) tenue 8 mesures toutes les 8 mesures, hors "
+           "de la montée ; la courbe (le CC choisi à côté) monte 4 mesures puis redescend 4. Pas d'impact. Sans effet dans une "
+           "partie plus courte. Défaut : Coupé.");
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",
@@ -853,6 +868,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                        &batterieSwing, &batterieFantomes, &batterieOuverture, &accordsAccents, &melodieAccents,
                                        &nappeVoix, &nappeOuverture, &nappePlace, &contrechantPlace, &contrechantContraire,
                                        &fxMontee, &fxCourbe, // etape CF
+                                       &fxEcho, &fxCoupure, &fxDescente, &fxBalayage, // etape DB
                                        &melodieBend, &plus, &boutonCC };
         for (auto* x : propres)
             panneauVoix.addChildComponent (*x);

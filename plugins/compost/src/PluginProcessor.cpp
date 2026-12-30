@@ -201,6 +201,10 @@ PluginProcessor::PluginProcessor()
     pFxJeu = apvts.getRawParameterValue ("fx_jeu");
     pFxMontee = apvts.getRawParameterValue ("fx_montee");
     pFxCourbe = apvts.getRawParameterValue ("fx_courbe");
+    pFxEcho = apvts.getRawParameterValue ("fx_echo"); // etape DB
+    pFxCoupure = apvts.getRawParameterValue ("fx_coupure");
+    pFxDescente = apvts.getRawParameterValue ("fx_descente");
+    pFxBalayage = apvts.getRawParameterValue ("fx_balayage");
     pBatteriePatron = apvts.getRawParameterValue ("batterie_patron");
     pBatterieBasseKick = apvts.getRawParameterValue ("batterie_basse_kick");
     pBatterieRemplissage = apvts.getRawParameterValue ("batterie_remplissage");
@@ -708,6 +712,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "fx_courbe", 1 }, "FX : courbe",
         juce::StringArray { "Aucune", juce::String::fromUTF8 ("CC 74 brillance"), "CC 1 modulation", "CC 71 timbre" },
         compost_plugin::courbeFxDefaut));
+    // Etape DB, en fin de liste (regles fx-echo, fx-coupure, fx-descente, fx-balayage) : la suite des FX, quatre options
+    // a deux positions, coupees par defaut (tout coupe : la 0.1.50 a la note pres). Suivies par les pupitres (idsRoles),
+    // pas rangees dans les emplacements (comme fx_montee et fx_courbe).
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "fx_echo", 1 }, juce::String::fromUTF8 ("FX : écho"),
+        juce::StringArray { juce::String::fromUTF8 ("Coupé"), juce::String::fromUTF8 ("Allumé") }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "fx_coupure", 1 }, "FX : coupure",
+        juce::StringArray { juce::String::fromUTF8 ("Coupé"), juce::String::fromUTF8 ("Allumé") }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "fx_descente", 1 }, "FX : descente",
+        juce::StringArray { juce::String::fromUTF8 ("Coupé"), juce::String::fromUTF8 ("Allumé") }, 0));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "fx_balayage", 1 }, "FX : balayage",
+        juce::StringArray { juce::String::fromUTF8 ("Coupé"), juce::String::fromUTF8 ("Allumé") }, 0));
 
     return layout;
 }
@@ -853,6 +872,10 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.fxJeu = choix (pFxJeu, compost_plugin::nbJeuxFx - 1);
     r.fxMontee = choix (pFxMontee, compost_plugin::nbMonteesFx - 1);
     r.fxCourbe = choix (pFxCourbe, compost_plugin::nbCourbesFx - 1);
+    r.fxEcho = choix (pFxEcho, 1); // etape DB
+    r.fxCoupure = choix (pFxCoupure, 1);
+    r.fxDescente = choix (pFxDescente, 1);
+    r.fxBalayage = choix (pFxBalayage, 1);
     // Etape AI : la tonalite de la partie depuis le ton principal (premiere partie de la forme, releve par la minuterie).
     r.tonalite = partiePrincipale() ? compost_plugin::tonaliteReglee : choix (pTonalite, compost_plugin::nbTonalites - 1);
     r.passage = choix (pPassage, compost_plugin::nbPassages - 1);
@@ -1599,7 +1622,9 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     // Etape AO : le muet et les reglages du contrechant, rangs 54 a 57.
     "muet_contrechant", "contrechant_jeu", "contrechant_place", "contrechant_contraire",
     // Etape CF : le muet et les reglages des FX, rangs 58 a 61.
-    "muet_fx", "fx_jeu", "fx_montee", "fx_courbe"
+    "muet_fx", "fx_jeu", "fx_montee", "fx_courbe",
+    // Etape DB : les quatre options des FX, rangs 62 a 65.
+    "fx_echo", "fx_coupure", "fx_descente", "fx_balayage"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
@@ -1649,7 +1674,7 @@ int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax
     static constexpr int accords[] = { 0, 1, 22, 29, 30, 34, 39, 40, 41 }; // etape AF : type et quantite des ornements ; AH : accents
     static constexpr int nappe[] = { 50, 51, 52, 53 }; // etape AN
     static constexpr int contrechant[] = { 55, 56, 57 }; // etape AO
-    static constexpr int fx[] = { 59, 60, 61 }; // etape CF
+    static constexpr int fx[] = { 59, 60, 61, 62, 63, 64, 65 }; // etape CF ; etape DB : les quatre options
     const auto copier = [&rangs] (const auto& liste)
     {
         int n = 0;
@@ -2261,6 +2286,20 @@ void PluginProcessor::finir (double date, int echantillon) noexcept
         }
 }
 
+bool PluginProcessor::coupureDuTour (double date, double& debut, double& fin) const noexcept
+{
+    // Etape DB (regle fx-coupure) : la mesure coupee du tour de cycle qui contient "date", en noires de l'hote. Faux sans
+    // coupure dans la table jouee.
+    const int cases = tableJouee.cases;
+    if (! compost_plugin::aCoupure (tableJouee) || cases <= 0 || cases > compost_plugin::casesMax || ! (longueurCase > 1.0e-9))
+        return false;
+    const double cycle = cases * longueurCase;
+    const double tour = std::floor ((date - origine) / cycle + epsilonNoires);
+    debut = origine + tour * cycle + static_cast<double> (tableJouee.coupureDebut) * longueurCase;
+    fin = origine + tour * cycle + juce::jmin (static_cast<double> (tableJouee.coupureFin) * longueurCase, cycle);
+    return fin > debut + epsilonNoires;
+}
+
 void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int echantillon) noexcept
 {
     // Les notes de ces attaques : par role joue, les voix de la table, une seule par canal et hauteur (comme
@@ -2269,6 +2308,12 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
     Cible cibles[compost_plugin::voixTable * 2];
     int nc = 0;
     const int cases = tableJouee.cases;
+    // Etape DB (regle fx-coupure) : pendant la mesure coupee du cycle, les voix d'accord (et la basse du motif) n'attaquent
+    // pas ; une note attaquee avant s'arrete a son debut. Les lignes des roles sont deja coupees dans la table.
+    double debutCoupure = 0.0, finCoupure = 0.0;
+    const bool aCoupure = coupureDuTour (date, debutCoupure, finCoupure);
+    if (aCoupure && date >= debutCoupure - compost::margeCoupureFx && date < finCoupure - epsilonNoires)
+        n = 0;
     if (caseCourante >= 0 && cases > 0 && cases <= compost_plugin::casesMax)
     {
         const int c = static_cast<int> (((caseCourante % cases) + cases) % cases);
@@ -2306,6 +2351,10 @@ void PluginProcessor::frapper (const Attaque* attaques, int n, double date, int 
                 }
         }
     }
+    if (aCoupure) // etape DB : rien ne deborde sur la coupure
+        for (int i = 0; i < nc; ++i)
+            if (cibles[i].fin > debutCoupure)
+                cibles[i].fin = debutCoupure;
 
     // Ce qui finit a cette date s'arrete, sauf une note commune tenue (regle motif-notes-communes : deux notes plaquees
     // entieres, reglage "Tenues") qui se prolonge. Les note-off avant les note-on, au meme echantillon.
@@ -3128,6 +3177,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             else
                 instantane = true;
         }
+        // Etape DB : partie avec une table vide (verrou pris au premier bloc), l'instance prend la premiere table des
+        // qu'elle arrive, sans attendre la mesure ou le cycle.
+        if (enLecture && tableJouee.cases <= 0 && tableRecue.cases > 0)
+            instantane = true;
         if (! enLecture || reprise || instantane || std::abs (ppq - ppqAttendu) > tolerancePpq)
         {
             // Depart ou saut : la grille repart du debut du morceau (etape X : l'origine d'une partie enchainee est
@@ -3423,15 +3476,17 @@ bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plu
                     return false;
         return true;
     };
+    // Etape DB : la lecture fait taire les voix du motif pendant la mesure coupee ; les lignes sont coupees dans la table.
+    const bool memeCoupure = a.coupureDebut == b.coupureDebut && a.coupureFin == b.coupureFin;
     const auto memeBasse = [&]
     {
         if ((a.nbBasse > 0) != (b.nbBasse > 0))
             return false;
-        return a.nbBasse > 0 ? memeLigne (compost_plugin::partieBasse) : (memeMotif() && memesVoix (0, 0));
+        return a.nbBasse > 0 ? memeLigne (compost_plugin::partieBasse) : (memeCoupure && memeMotif() && memesVoix (0, 0));
     };
     // Etape AF : les ornements (voix laissees a la ligne, et la ligne) font partie du jeu des accords.
     const auto memesAccords = [&] {
-        return memeMotif() && memesVoix (1, compost_plugin::voixTable - 1) && std::memcmp (a.sansVoix, b.sansVoix, sizeof a.sansVoix) == 0
+        return memeCoupure && memeMotif() && memesVoix (1, compost_plugin::voixTable - 1) && std::memcmp (a.sansVoix, b.sansVoix, sizeof a.sansVoix) == 0
                && memeLigne (compost_plugin::partieOrnements);
     };
     if (joueTout)

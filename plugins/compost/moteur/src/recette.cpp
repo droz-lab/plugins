@@ -462,7 +462,7 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
     {
         roles.fx = true;
         auto& rf = roles.reglagesFx;
-        l.champsConnus (fx, "roles.fx.", { "jeu", "montee", "cc" });
+        l.champsConnus (fx, "roles.fx.", { "jeu", "montee", "cc", "echo", "coupure", "descente", "balayage" });
         if (const int j = choix (l, fx, "roles.fx.", "jeu", { "discret", "transitions", "plein" }); j >= 0)
             rf.jeu = static_cast<JeuFx> (j);
         l.entier (fx, "roles.fx.", "montee", false, 1, 8, rf.montee);
@@ -471,6 +471,11 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
         l.entier (fx, "roles.fx.", "cc", false, 0, 119, rf.numero);
         if (! l.echoue() && rf.numero != 0 && ! numeroPermis (rf.numero))
             l.signaler ("roles.fx.cc", "attendu 0 (aucun) ou un numero de CC de 1 a 119 hors de 32 a 63");
+        // Etape DB (regles fx-echo, fx-coupure, fx-descente, fx-balayage) : quatre options, absentes = coupees.
+        l.booleen (fx, "roles.fx.", "echo", rf.echo);
+        l.booleen (fx, "roles.fx.", "coupure", rf.coupure);
+        l.booleen (fx, "roles.fx.", "descente", rf.descente);
+        l.booleen (fx, "roles.fx.", "balayage", rf.balayage);
     }
     if (! l.echoue() && roles.aucun())
         l.signaler ("roles", "attendu au moins un role : \"basse\", \"arpege\", \"melodie\", \"batterie\", \"nappe\", \"contrechant\" ou \"fx\"");
@@ -1514,6 +1519,7 @@ Composition composer (const Base& base, const Recette& lue)
         }
         c.fx = std::move (f.ligne);
         c.rampesFx = std::move (f.rampes);
+        c.coupuresFx = std::move (f.coupures); // etape DB : appliquees aux lignes en fin de composition, aux accords a l'export
     }
     // Etape AG : les reglages de jeu de la batterie (sans courbe de tension ; avec, ils se posent dans le bloc suivant).
     if (rec.roles.batterie && ! rec.tension && ! retouche ("batterie"))
@@ -1546,6 +1552,10 @@ Composition composer (const Base& base, const Recette& lue)
             if (! retouche (role))
                 nuancerLigne (*l, c.tension, parCase);
     }
+    // Etape DB (regle fx-coupure) : les roles tons se taisent pendant les coupures (la batterie et les FX jouent). Apres
+    // tout le reste : rien d'autre ne lit les lignes coupees pour composer. Les accords : a l'export (ils se rythment la).
+    for (auto* l : { &c.basse, &c.arpege, &c.melodie, &c.nappe, &c.contrechant })
+        couperLigne (*l, c.coupuresFx);
     if (rec.sorties == Sorties::voixSeparees && ! rec.roles.aucun() && tableSorties (c).empty())
         c.erreur = "champ \"export.sorties\" : voix separees : " + std::to_string (c.realisation.voix - premiereVoixAccords (c))
                    + " voix d'accord et les roles demandent plus de 15 canaux (le 10 est la batterie) : moins de voix, ou \"roles\"";

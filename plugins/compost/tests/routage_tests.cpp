@@ -212,6 +212,24 @@ struct Banc
         total += tailleBloc;
     }
 
+    /** Etape DB : attend la table du chef a l'arret, puis repart de zero, lecture lancee. Le fil audio lit la table avec un
+        essai de verrou : partir pendant que le chef la pose donnait parfois un premier bloc sans table. */
+    void departAvecTable()
+    {
+        plugin->chef().attendre (20000);
+        tete.lecture = false;
+        for (int i = 0; i < 8; ++i)
+        {
+            bloc();
+            juce::Thread::sleep (2);
+        }
+        tete.lecture = true;
+        position = total = 0;
+        evenements.clear();
+        controles.clear();
+        molettes.clear();
+    }
+
     void secondes (double s)
     {
         const auto fin = total + static_cast<juce::int64> (s * frequence);
@@ -7690,8 +7708,8 @@ void etapeAA()
           << " | " << p.apvts.getParameter ("melodie_ambitus")->getCurrentValueAsText();
         for (const char* id : { "role", "style", "surprise", "rythme", "partie", "motif", "macro_1", "temoin" })
             d << " " << id << static_cast<int> (p.apvts.getParameter (id)->isAutomatable());
-        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.37.0",
-                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.37.0 (etape CF)", d);
+        verifier (defauts && noms && anciens && std::string (compost::versionMoteur) == "0.38.0",
+                  "etape AA : Ecoute 0 % (question 8 b), Tous les roles, durees ordonnees, noms de l'hote alignes, anciens reglages non automatisables, moteur 0.38.0 (etape DB)", d);
     }
 
     // Etat 9 et moins : la duree des accords convertie (2 mesures et 1/2 mesure echangees), dans l'etat et un emplacement.
@@ -10355,7 +10373,7 @@ void etapeAO()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 117 && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
+        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
                            && idDe (106) == "muet_contrechant" && idDe (107) == "contrechant_jeu" && idDe (108) == "contrechant_place"
                            && idDe (109) == "contrechant_contraire";
         bool hors = true;
@@ -12708,7 +12726,7 @@ void etapeBH()
             sortieInstance = sortieInstance || std::string (PluginProcessor::reglagesInstance[k]) == "micro_sortie";
         }
         // Etape CF : les cinq reglages des FX viennent apres eux.
-        const bool forme = a != nullptr && m != nullptr && params.size() >= 7 && params[params.size() - 7] == a && params[params.size() - 6] == m
+        const bool forme = a != nullptr && m != nullptr && params.size() >= 11 && params[params.size() - 11] == a && params[params.size() - 10] == m /* etape DB : quatre reglages apres */
                            && a->choices.size() == nbAccordages && m->choices.size() == 2 && a->getIndex() == 0 && m->getIndex() == 0;
         if (a != nullptr && m != nullptr)
         {
@@ -13916,6 +13934,28 @@ void etapeCD()
             indices = indices && x >= 0 && x < static_cast<int> (plan.emplacements.size());
         ok = ok && masque (s2) == 0 && indices && ! s2.voixModifiee (partieAccords);
         verifier (ok, "etape CD : etat d'avant CD et etat abime (lecture tolerante)");
+        // Etape DB : une reference FX a trois valeurs (0.1.50) garde son nom, les quatre options neuves lues coupees.
+        {
+            PluginProcessor source, relu;
+            source.prendreReference (partieFx, "Mes FX");
+            juce::MemoryBlock etat;
+            source.getStateInformation (etat);
+            auto vieux = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (etat.getData(), static_cast<int> (etat.getSize())));
+            bool raccourci = false;
+            for (auto voix : vieux.getChildWithName ("REFERENCES"))
+                if (voix.getProperty ("role").toString() == "fx")
+                {
+                    auto v = juce::StringArray::fromTokens (voix.getProperty ("valeurs").toString(), ",", {});
+                    raccourci = v.size() == 7;
+                    v.removeRange (3, v.size() - 3);
+                    voix.setProperty ("valeurs", v.joinIntoString (","), nullptr);
+                }
+            juce::MemoryBlock ancien;
+            juce::AudioProcessor::copyXmlToBinary (*vieux.createXml(), ancien);
+            relu.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+            verifier (raccourci && relu.nomSousPreset (partieFx) == "Mes FX" && ! relu.voixModifiee (partieFx),
+                      "etape DB : un Set de la 0.1.50 garde le nom de son sous-preset FX", relu.nomSousPreset (partieFx));
+        }
     }
 
     // 6. Page Motifs des macros (R3) : sept macros, une par voix, dans l'ordre de leur curseur (du plus simple au plus dense).
@@ -14138,14 +14178,14 @@ void etapeCF()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 117 && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
+        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
                            && idDe (115) == "fx_montee" && idDe (116) == "fx_courbe";
         bool hors = true;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
             hors = hors && ! juce::String (PluginProcessor::idsEmplacement[k]).startsWith ("fx");
         int r[PluginProcessor::reglagesParRoleMax] {};
         const int n = PluginProcessor::reglagesDuRole (partieFx, r);
-        bool suivis = n == 3;
+        bool suivis = n == 7; // etape DB : 3 + les quatre options
         for (int i = 0; i < n; ++i)
             suivis = suivis && juce::String (PluginProcessor::idsRoles[r[i]]).startsWith ("fx_");
         const auto defauts = p.reglagesParametres();
@@ -14279,7 +14319,7 @@ void etapeCF()
             b->plugin->synchroniserPartie();
             if (muet)
                 b->regler ("muet_fx", 1.0f);
-            b->plugin->chef().attendre (20000);
+            b->departAvecTable();
             b->secondes (8.0);
             return b;
         };
@@ -14418,6 +14458,546 @@ void etapeCF()
     }
 }
 
+/** Etape DB (chaine 9) : la suite des FX. Quatre options de la voix FX, coupees par defaut : echo (42), coupure (43, les
+    roles tons se taisent une mesure avant une partie plus forte), descente de 808 (44), balayage (45, courbe en
+    aller-retour). Regles fx-echo, fx-coupure, fx-descente, fx-balayage. */
+void etapeDB()
+{
+    using namespace compost_plugin;
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto& connues = compost::partiesConnues();
+    const auto rangPartie = [&connues] (const char* id)
+    {
+        for (size_t k = 0; k < connues.size(); ++k)
+            if (connues[k].first == id)
+                return static_cast<int> (k);
+        return -1;
+    };
+    int formeElectro = -1;
+    for (int k = 0; k <= PluginProcessor::formeMax && formeElectro < 0; ++k)
+        if (const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), k); f != nullptr && f->id == "forme-electro")
+            formeElectro = k;
+    static const char* const ids[4] = { "fx_echo", "fx_coupure", "fx_descente", "fx_balayage" };
+    // Les reglages : quatre de plus en fin de liste (les 117 d'avant a leur rang), a deux positions, coupes par defaut,
+    // suivis par les pupitres, hors des emplacements, poses par la banque principale, sauves et relus ; absents d'un etat
+    // d'avant : coupes.
+    {
+        PluginProcessor p;
+        const auto& params = p.getParameters();
+        const auto idDe = [&] (int rang)
+        {
+            auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
+            return r != nullptr ? r->getParameterID() : juce::String();
+        };
+        bool rangs = params.size() == 121 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
+        bool deux = true, hors = true, principaux = true;
+        for (int k = 0; k < 4; ++k)
+        {
+            rangs = rangs && idDe (117 + k) == ids[k];
+            auto* c = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter (ids[k]));
+            deux = deux && c != nullptr && c->choices.size() == 2 && c->getIndex() == 0 && c->choices[0] == juce::String::fromUTF8 ("Coupé")
+                   && c->choices[1] == juce::String::fromUTF8 ("Allumé") && std::abs (static_cast<juce::AudioProcessorParameter*> (c)->getDefaultValue()) < 1.0e-6f;
+            bool dedans = false;
+            for (int i = 0; PluginProcessor::reglagesPrincipaux[i] != nullptr; ++i)
+                dedans = dedans || std::string (PluginProcessor::reglagesPrincipaux[i]) == ids[k];
+            principaux = principaux && dedans;
+            hors = hors && std::string (PluginProcessor::idsRoles[62 + k]) == ids[k];
+        }
+        for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
+            hors = hors && ! juce::String (PluginProcessor::idsEmplacement[k]).startsWith ("fx");
+        int r[PluginProcessor::reglagesParRoleMax] {};
+        const bool suivis = PluginProcessor::reglagesDuRole (partieFx, r) == 7 && r[3] == 62 && r[6] == 65;
+        const auto defauts = p.reglagesParametres();
+        const bool neufs = defauts.fxEcho == 0 && defauts.fxCoupure == 0 && defauts.fxDescente == 0 && defauts.fxBalayage == 0
+                           && Reglages {}.fxEcho == 0 && Reglages {}.fxCoupure == 0 && Reglages {}.fxDescente == 0 && Reglages {}.fxBalayage == 0;
+        p.apvts.getParameter ("fx_echo")->setValueNotifyingHost (1.0f);
+        p.apvts.getParameter ("fx_balayage")->setValueNotifyingHost (1.0f);
+        juce::MemoryBlock bloc;
+        p.getStateInformation (bloc);
+        PluginProcessor q;
+        q.setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        const auto relus = q.reglagesParametres();
+        // Un etat d'avant (sans les quatre) relu par une instance qui les avait allumes : coupes.
+        auto xml = juce::AudioProcessor::getXmlFromBinary (bloc.getData(), static_cast<int> (bloc.getSize()));
+        int retires = 0;
+        if (xml != nullptr)
+            for (auto* e = xml->getFirstChildElement(); e != nullptr;)
+            {
+                auto* suivant = e->getNextElement();
+                for (const char* id : ids)
+                    if (e->getStringAttribute ("id") == id)
+                    {
+                        xml->removeChildElement (e, true);
+                        ++retires;
+                        break;
+                    }
+                e = suivant;
+            }
+        juce::MemoryBlock ancien;
+        if (xml != nullptr)
+            juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        PluginProcessor v;
+        for (const char* id : ids)
+            v.apvts.getParameter (id)->setValueNotifyingHost (1.0f);
+        v.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
+        const auto vieux = v.reglagesParametres();
+        verifier (rangs && deux && hors && principaux && suivis && neufs && relus.fxEcho == 1 && relus.fxCoupure == 0 && relus.fxDescente == 0
+                      && relus.fxBalayage == 1 && retires == 4 && vieux.fxEcho == 0 && vieux.fxCoupure == 0 && vieux.fxDescente == 0 && vieux.fxBalayage == 0,
+                  "etape DB : quatre reglages en fin de liste (rangs 118 a 121), Coupe / Allume, coupes par defaut, suivis, hors emplacements, "
+                  "sauves et relus, absents d'un etat d'avant = coupes",
+                  juce::String (params.size()) + " " + juce::String ((int) rangs) + juce::String ((int) deux) + juce::String ((int) hors)
+                      + juce::String ((int) principaux) + juce::String ((int) suivis) + juce::String ((int) neufs) + " " + juce::String (retires));
+    }
+    // La table. Options coupees : aucune frappe 42 a 45, aucune coupure. Allumees : chaque frappe a sa place ; la coupure
+    // vide la derniere mesure des lignes des roles tons, pas la batterie.
+    {
+        const auto& base = compost_plugin::baseEmbarquee();
+        const auto compter = [] (const Table& x, int h)
+        {
+            int n = 0;
+            for (int i = 0; i < x.nbFx; ++i)
+                n += x.fx[i].hauteur == h ? 1 : 0;
+            return n;
+        };
+        const auto a = [] (const Table& x, int h, float debut, float fin)
+        {
+            for (int i = 0; i < x.nbFx; ++i)
+                if (x.fx[i].hauteur == h && std::abs (x.fx[i].debut - debut) < 1.0e-3f && std::abs (x.fx[i].fin - fin) < 1.0e-3f)
+                    return true;
+            return false;
+        };
+        const auto dans = [] (const NoteLigne* l, int n, float d, float f)
+        {
+            int k = 0;
+            for (int i = 0; i < n; ++i)
+                k += l[i].fin > d + 1.0e-3f && l[i].debut < f - 1.0e-3f ? 1 : 0;
+            return k;
+        };
+        Reglages r;
+        r.accords = 4;
+        r.partie = rangPartie ("couplet");
+        r.partiePrecedente = rangPartie ("intro");
+        r.partieSuivante = rangPartie ("refrain");
+        auto sans = std::make_unique<Table>();
+        std::string e;
+        const bool ok = composerTable (base, r, *sans, e);
+        const float c = static_cast<float> (sans->cases);
+        const float mesure = c / 4.0f; // quatre accords d'une mesure
+        bool aucune = ok && ! aCoupure (*sans);
+        for (int h = compost::noteEcho; h <= compost::noteBalayage; ++h)
+            aucune = aucune && compter (*sans, h) == 0;
+        auto r2 = r;
+        r2.fxEcho = r2.fxCoupure = 1;
+        auto avec = std::make_unique<Table>();
+        const bool ok2 = composerTable (base, r2, *avec, e);
+        const bool frappes = ok2 && a (*avec, compost::noteCoupure, c - mesure, c) && a (*avec, compost::noteEcho, c - mesure / 2.0f, c)
+                             && compter (*avec, compost::noteCoupure) == 1 && compter (*avec, compost::noteEcho) == 1;
+        const bool fenetre = aCoupure (*avec) && std::abs (avec->coupureDebut - (c - mesure)) < 1.0e-3f && std::abs (avec->coupureFin - c) < 1.0e-3f;
+        const float d = c - mesure;
+        const int tonsSans = dans (sans->basse, sans->nbBasse, d, c) + dans (sans->arpege, sans->nbArpege, d, c) + dans (sans->melodie, sans->nbMelodie, d, c)
+                             + dans (sans->nappe, sans->nbNappe, d, c) + dans (sans->contrechant, sans->nbContrechant, d, c);
+        const int tonsAvec = dans (avec->basse, avec->nbBasse, d, c) + dans (avec->arpege, avec->nbArpege, d, c) + dans (avec->melodie, avec->nbMelodie, d, c)
+                             + dans (avec->nappe, avec->nbNappe, d, c) + dans (avec->contrechant, avec->nbContrechant, d, c)
+                             + dans (avec->ornements, avec->nbOrnements, d, c);
+        bool batterie = avec->nbBatterie == sans->nbBatterie && sans->nbBatterie > 0 && dans (avec->batterie, avec->nbBatterie, d, c) > 0;
+        for (int i = 0; i < sans->nbBatterie && batterie; ++i)
+            batterie = avec->batterie[i].debut == sans->batterie[i].debut && avec->batterie[i].hauteur == sans->batterie[i].hauteur;
+        // Avant la coupure, rien ne change dans les lignes.
+        bool debutPareil = true;
+        for (int i = 0; i < avec->nbArpege && debutPareil; ++i)
+            debutPareil = avec->arpege[i].debut == sans->arpege[i].debut && avec->arpege[i].hauteur == sans->arpege[i].hauteur;
+        // Les accords du clip et de la portee (notesDuRole) : rien dans la mesure coupee, deux tours.
+        const double l = noiresParCase (*avec, 4.0);
+        int accordsSans = 0, accordsAvec = 0;
+        for (const auto& n : notesDuRole (*sans, 0b1110u, false, 4.0, 2))
+            for (int k = 0; k < 2; ++k)
+                accordsSans += n.fin > (k * c + d) * l + 1.0e-6 && n.debut < (k + 1) * c * l - 1.0e-6 ? 1 : 0;
+        for (const auto& n : notesDuRole (*avec, 0b1110u, false, 4.0, 2))
+            for (int k = 0; k < 2; ++k)
+                accordsAvec += n.fin > (k * c + d) * l + 1.0e-6 && n.debut < (k + 1) * c * l - 1.0e-6 ? 1 : 0;
+        verifier (aucune && frappes && fenetre && tonsSans > 0 && tonsAvec == 0 && batterie && debutPareil && accordsSans > 0 && accordsAvec == 0,
+                  "etape DB : options coupees, la table d'avant ; coupure : derniere mesure sans role ton (lignes et accords), batterie intacte, "
+                  "frappes 43 tenue et 42 sur le 3e temps",
+                  juce::String ((int) aucune) + juce::String ((int) frappes) + juce::String ((int) fenetre) + " " + juce::String (tonsSans) + " -> "
+                      + juce::String (tonsAvec) + ", accords " + juce::String (accordsSans) + " -> " + juce::String (accordsAvec) + " "
+                      + juce::String ((int) batterie) + juce::String ((int) debutPareil) + " " + juce::String (e));
+        // Avec des ornements d'accords (ecrits apres les autres lignes) : la ligne et le clip se taisent aussi.
+        auto ro = r;
+        ro.ornements = 100;
+        auto orneSans = std::make_unique<Table>(), orneAvec = std::make_unique<Table>();
+        composerTable (base, ro, *orneSans, e);
+        ro.fxCoupure = 1;
+        composerTable (base, ro, *orneAvec, e);
+        const auto clipDans = [&] (const Table& x)
+        {
+            int n = 0;
+            for (const auto& y : notesDuRole (x, 0b1110u, false, 4.0, 1))
+                n += y.fin > d * l + 1.0e-6 && y.debut < c * l - 1.0e-6 ? 1 : 0;
+            return n;
+        };
+        const int ornSans = dans (orneSans->ornements, orneSans->nbOrnements, d, c), ornAvec = dans (orneAvec->ornements, orneAvec->nbOrnements, d, c);
+        verifier (ornSans > 0 && ornAvec == 0 && orneAvec->nbOrnements > 0 && clipDans (*orneSans) > 0 && clipDans (*orneAvec) == 0,
+                  "etape DB : les ornements d'accords se taisent aussi pendant la coupure (table et clip)",
+                  juce::String (ornSans) + " -> " + juce::String (ornAvec) + ", clip " + juce::String (clipDans (*orneSans)) + " -> "
+                      + juce::String (clipDans (*orneAvec)));
+        // Avec un groove, aucune note d'accord de quelques milliemes juste avant la coupure.
+        int miettes = 0;
+        for (int g = 1; g < nbGrooves; ++g)
+            for (int m = 0; m < nbMotifs; ++m) // le motif decide de ce que le groove avance
+            {
+                auto rg = r;
+                rg.groove = g;
+                rg.motif = m;
+                rg.fxCoupure = 1;
+                auto t = std::make_unique<Table>();
+                composerTable (base, rg, *t, e);
+                for (const auto& y : notesDuRole (*t, 0b1110u, false, 4.0, 1))
+                    miettes += y.debut >= d * l - 0.05 && y.debut < d * l - 1.0e-6 ? 1 : 0;
+            }
+        verifier (miettes == 0, "etape DB : avec un groove, pas de note d'accord ecourtee juste avant la coupure", juce::String (miettes));
+        // Pas de coupure dans une boucle (pas de partie plus forte apres) ; l'echo y joue.
+        auto rb = r2;
+        rb.partie = rb.partiePrecedente = rb.partieSuivante = rangPartie ("boucle");
+        auto boucle = std::make_unique<Table>();
+        composerTable (base, rb, *boucle, e);
+        // Descente : au premier temps d'une partie plus forte, une mesure, avec l'impact.
+        auto rd = r;
+        rd.partie = rangPartie ("refrain");
+        rd.partiePrecedente = rangPartie ("couplet");
+        rd.partieSuivante = rangPartie ("couplet");
+        rd.fxDescente = 1;
+        auto descente = std::make_unique<Table>();
+        composerTable (base, rd, *descente, e);
+        // Balayage : quatre accords de quatre mesures (16 mesures), deux tranches ; huit mesures : aucune.
+        auto rl = r;
+        rl.partie = rangPartie ("drop");
+        rl.partiePrecedente = rangPartie ("montee");
+        rl.partieSuivante = rangPartie ("break");
+        rl.fxBalayage = 1;
+        auto court = std::make_unique<Table>();
+        composerTable (base, rl, *court, e);
+        rl.mesuresParAccord = 4;
+        auto longue = std::make_unique<Table>();
+        const bool ok3 = composerTable (base, rl, *longue, e);
+        const float cl = static_cast<float> (longue->cases);
+        int rampesBalayage = 0;
+        for (int i = 0; i < longue->nbRampesFx; ++i)
+            rampesBalayage += std::abs ((longue->rampesFx[i].fin - longue->rampesFx[i].debut) - cl / 4.0f) < 1.0e-3f ? 1 : 0;
+        // Les quatre ensemble, Plein, 32 mesures : tout tient dans la table.
+        auto rt = rl;
+        rt.accords = 8;
+        rt.fxJeu = 2;
+        rt.fxMontee = 3;
+        rt.fxEcho = rt.fxCoupure = rt.fxDescente = 1;
+        rt.partiePrecedente = rangPartie ("couplet");
+        rt.partie = rangPartie ("montee");
+        rt.partieSuivante = rangPartie ("drop");
+        auto tout = std::make_unique<Table>();
+        const bool ok4 = composerTable (base, rt, *tout, e);
+        verifier (! aCoupure (*boucle) && compter (*boucle, compost::noteCoupure) == 0 && compter (*boucle, compost::noteEcho) == 1
+                      && a (*descente, compost::noteDescente, 0.0f, mesure) && compter (*descente, compost::noteImpact) == 1
+                      && compter (*court, compost::noteBalayage) == 0 && ok3 && a (*longue, compost::noteBalayage, 0.0f, cl / 2.0f)
+                      && a (*longue, compost::noteBalayage, cl / 2.0f, cl) && rampesBalayage == 4 && longue->nbRampesFx <= rampesFxMax
+                      && ok4 && tout->nbFx > 0 && tout->nbFx <= 256 && tout->nbRampesFx <= rampesFxMax && aCoupure (*tout),
+                  "etape DB : boucle sans coupure, descente avec l'impact, balayage a partir de 16 mesures (deux tranches, quatre rampes), "
+                  "les quatre en Plein sur 32 mesures tiennent dans la table",
+                  juce::String (compter (*boucle, compost::noteEcho)) + " " + juce::String (compter (*court, compost::noteBalayage)) + " "
+                      + juce::String (compter (*longue, compost::noteBalayage)) + " " + juce::String (rampesBalayage) + " rampes, " + juce::String (tout->nbFx)
+                      + " frappes, " + juce::String (tout->nbRampesFx) + " rampes " + juce::String (e));
+    }
+    // La lecture, chef en "Tous les roles", forme electro sur l'Intro (suivie de la Montee, plus forte), 120 a la noire :
+    // cycle de 4 mesures = 8 s, la mesure coupee de 6 a 8 s puis de 14 a 16 s. Sans l'option : tout joue. Avec : aucun role
+    // ton n'attaque ni ne sonne dans la mesure coupee, la batterie y joue les memes frappes, la frappe 43 y est tenue.
+    {
+        const auto jouer = [&] (int tailleBloc, bool coupure, int role, bool autres)
+        {
+            auto b = std::make_unique<Banc> (tailleBloc);
+            b->quatreVoix = false;
+            b->tete.bpm = 120.0;
+            b->regler ("accords", 4.0f);
+            b->plugin->choisirForme (formeElectro);
+            b->plugin->choisirPartie (0); // l'Intro : la Montee la suit
+            b->plugin->synchroniserForme();
+            if (role < 0)
+            {
+                b->regler ("sortie", 1.0f);
+                for (const char* muet : { "muet_nappe", "muet_contrechant", "muet_fx" })
+                    b->regler (muet, 0.0f);
+            }
+            else
+                b->plugin->choisirRole (role);
+            if (coupure)
+                b->regler ("fx_coupure", 1.0f);
+            if (autres)
+                for (const char* id : { "fx_echo", "fx_descente", "fx_balayage" })
+                    b->regler (id, 1.0f);
+            b->plugin->synchroniserPartie();
+            b->departAvecTable();
+            b->secondes (16.0);
+            return b;
+        };
+        constexpr juce::int64 sr = 48000;
+        const auto dansCoupure = [] (juce::int64 e) { return (e >= 6 * sr && e < 8 * sr) || (e >= 14 * sr && e < 16 * sr); };
+        // Notes des canaux "de" a "a" attaquees dans une mesure coupee, ou qui y sonnent encore 20 ms apres son debut.
+        const auto presentes = [&] (const Banc& b, int de, int a)
+        {
+            int n = 0;
+            std::vector<std::pair<int, int>> ouvertes;
+            juce::int64 passe[2] = { 6 * sr + sr / 50, 14 * sr + sr / 50 };
+            int k = 0;
+            for (const auto& e : b.evenements)
+            {
+                while (k < 2 && e.echantillon > passe[k])
+                {
+                    n += static_cast<int> (ouvertes.size());
+                    ++k;
+                }
+                if (e.canal < de || e.canal > a)
+                    continue;
+                if (e.on)
+                {
+                    ouvertes.push_back ({ e.canal, e.hauteur });
+                    n += dansCoupure (e.echantillon) ? 1 : 0;
+                }
+                else
+                    for (auto it = ouvertes.begin(); it != ouvertes.end(); ++it)
+                        if (it->first == e.canal && it->second == e.hauteur)
+                        {
+                            ouvertes.erase (it);
+                            break;
+                        }
+            }
+            return n;
+        };
+        const auto frappesDans = [&] (const Banc& b, int canal)
+        {
+            Notes n;
+            for (const auto& e : b.evenements)
+                if (e.on && e.canal == canal && dansCoupure (e.echantillon))
+                    n.push_back ({ e.echantillon, e.hauteur });
+            return n;
+        };
+        const long allocs = sonde::compte.load();
+        const auto avec = jouer (512, true, -1, false);
+        const long nAlloc = sonde::compte.load() - allocs;
+        const auto sans = jouer (512, false, -1, false);
+        const auto petit = jouer (97, true, -1, false);
+        int tenue43 = 0;
+        for (const auto& e : avec->evenements)
+            tenue43 += e.on && e.canal == canalFx && e.hauteur == compost::noteCoupure && (std::abs (e.echantillon - 6 * sr) <= 2 || std::abs (e.echantillon - 14 * sr) <= 2) ? 1 : 0;
+        int fxNeufsSans = 0;
+        for (const auto& e : sans->evenements)
+            fxNeufsSans += e.on && e.canal == canalFx && e.hauteur >= compost::noteEcho ? 1 : 0;
+        verifier (presentes (*sans, 1, 6) > 0 && presentes (*avec, 1, 6) == 0 && ! frappesDans (*sans, canalBatterie).empty()
+                      && frappesDans (*avec, canalBatterie) == frappesDans (*sans, canalBatterie) && tenue43 == 2 && fxNeufsSans == 0,
+                  "etape DB : lecture, la coupure fait taire basse, accords, arpege, melodie, nappe et contrechant ; batterie intacte ; frappe 43 tenue",
+                  juce::String (presentes (*sans, 1, 6)) + " -> " + juce::String (presentes (*avec, 1, 6)) + ", batterie "
+                      + juce::String (static_cast<int> (frappesDans (*avec, canalBatterie).size())) + ", 43 : " + juce::String (tenue43));
+        // Hors des mesures coupees, les memes attaques que sans l'option (canaux 1 a 6 et 10).
+        const auto hors = [&] (const Banc& b)
+        {
+            Notes n;
+            for (const auto& e : b.evenements)
+                if (e.on && e.canal != canalFx && ! dansCoupure (e.echantillon) && e.echantillon < 16 * sr - 2048)
+                    n.push_back ({ e.echantillon, e.canal * 128 + e.hauteur });
+            return n;
+        };
+        verifier (! hors (*avec).empty() && hors (*avec) == hors (*sans), "etape DB : hors de la mesure coupee, les memes notes que sans l'option");
+        Notes x, y;
+        for (const auto& e : avec->evenements)
+            if (e.on && e.echantillon < 16 * sr - 2048)
+                x.push_back ({ e.echantillon, e.canal * 128 + e.hauteur });
+        for (const auto& e : petit->evenements)
+            if (e.on && e.echantillon < 16 * sr - 2048)
+                y.push_back ({ e.echantillon, e.canal * 128 + e.hauteur });
+        verifier (! x.empty() && x == y, "etape DB : memes notes aux memes echantillons, blocs de 512 et de 97");
+        avec->tete.lecture = false;
+        avec->secondes (0.5);
+        verifier (avec->tenues() == 0, "etape DB : a l'arret, aucune note pendue", juce::String (avec->tenues()));
+       #if COMPOST_SONDE
+        verifier (nAlloc == 0, "etape DB : aucune allocation dans processBlock avec la coupure", juce::String (nAlloc));
+       #endif
+        juce::ignoreUnused (nAlloc);
+        // Les quatre options ensemble : la piste FX seule ne joue que le canal 8 ; echo sur le 3e temps de la mesure 4.
+        const auto fx = jouer (512, true, partieFx, true);
+        int ailleurs = 0, echos = 0;
+        for (const auto& e : fx->evenements)
+        {
+            ailleurs += e.canal != canalFx ? 1 : 0;
+            echos += e.on && e.hauteur == compost::noteEcho && (std::abs (e.echantillon - 7 * sr) <= 2 || std::abs (e.echantillon - 15 * sr) <= 2) ? 1 : 0;
+        }
+        verifier (ailleurs == 0 && echos == 2, "etape DB : pupitre FX, canal 8 seul, echo sur le 3e temps de la derniere mesure",
+                  juce::String (ailleurs) + " " + juce::String (echos));
+        // Coupure allumee au milieu de la mesure concernee (redemarrage Instantane) : l'accord deja tenu s'arrete.
+        for (const bool allumer : { false, true })
+        {
+            Banc direct;
+            direct.tete.bpm = 120.0;
+            direct.regler ("redemarrage", static_cast<float> (PluginProcessor::redemarrageInstantane));
+            direct.regler ("accords", 4.0f);
+            direct.plugin->choisirForme (formeElectro);
+            direct.plugin->choisirPartie (0);
+            direct.plugin->synchroniserForme();
+            direct.plugin->choisirRole (partieAccords);
+            direct.plugin->synchroniserPartie();
+            direct.departAvecTable();
+            direct.secondes (6.5);
+            const int avant = direct.tenues();
+            if (allumer)
+                direct.regler ("fx_coupure", 1.0f);
+            direct.plugin->chef().attendre (20000);
+            direct.secondes (0.5);
+            const int apres = direct.tenues();
+            verifier (avant > 0 && (allumer ? apres == 0 : apres > 0),
+                      allumer ? "etape DB : coupure allumee pendant la mesure concernee, l'accord tenu s'arrete" : "etape DB : sans elle, l'accord tient",
+                      juce::String (avant) + " -> " + juce::String (apres));
+        }
+        // Un pupitre Accords relie a ce chef respecte la coupure (elle est dans la table qu'il recoit).
+        auto chef = jouer (512, true, -1, false);
+        Banc pupitre;
+        pupitre.tete.bpm = 120.0;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.plugin->choisirRole (partieAccords);
+        pupitre.plugin->synchroniserPartie();
+        chef->secondes (0.5);
+        pupitre.secondes (16.0);
+        int avantCoupure = 0;
+        for (const auto& e : pupitre.evenements)
+            avantCoupure += e.on && e.canal == 2 && e.echantillon >= 8 * sr && e.echantillon < 14 * sr ? 1 : 0;
+        int pendant = 0;
+        for (const auto& e : pupitre.evenements)
+            pendant += e.on && e.echantillon >= 14 * sr && e.echantillon < 16 * sr ? 1 : 0;
+        verifier (avantCoupure > 0 && pendant == 0, "etape DB : un pupitre Accords se tait pendant la mesure coupee du chef",
+                  juce::String (avantCoupure) + " " + juce::String (pendant));
+    }
+    // La banque principale : les presets dont le champ fx decrit un des quatre effets allument l'option et jouent les FX.
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        const auto poser = [&] (const char* id)
+        {
+            const int k = PluginProcessor::indicePrincipal (id);
+            if (k < 0)
+                return false;
+            juce::String e;
+            return p.poserPrincipal (k, e);
+        };
+        const auto allume = [&] (const char* id) { return p.apvts.getRawParameterValue (id)->load() > 0.5f; };
+        const bool reggae = poser ("banque-reggae") && allume ("fx_echo") && ! allume ("fx_coupure") && ! p.muet (partieFx);
+        const bool hiphop = poser ("banque-hip-hop") && allume ("fx_coupure") && ! allume ("fx_echo") && ! p.muet (partieFx);
+        const bool trap = poser ("banque-trap") && allume ("fx_descente") && ! allume ("fx_coupure") && ! p.muet (partieFx);
+        const bool ambient = poser ("banque-ambient") && allume ("fx_balayage") && ! allume ("fx_descente") && ! p.muet (partieFx);
+        const bool folk = poser ("banque-folk") && ! allume ("fx_echo") && ! allume ("fx_coupure") && ! allume ("fx_descente") && ! allume ("fx_balayage")
+                          && p.muet (partieFx);
+        verifier (reggae && hiphop && trap && ambient && folk,
+                  "etape DB : banque principale, reggae (echo), hip-hop (coupure), trap (descente), ambient (balayage) ; un preset sans FX les recoupe",
+                  juce::String ((int) reggae) + juce::String ((int) hiphop) + juce::String ((int) trap) + juce::String ((int) ambient) + juce::String ((int) folk));
+    }
+    // L'interface : les quatre options dans le panneau de la voix FX, a cote de Montee et Courbe, visibles sans "Plus",
+    // avec info-bulle et double-clic = defaut, sans recouvrement, dans le panneau. Captures chef et pupitre.
+    {
+        Banc b;
+        auto& p = *b.plugin;
+        b.regler ("accords", 4.0f);
+        p.choisirForme (formeElectro);
+        p.choisirPartie (0);
+        p.synchroniserForme();
+        b.regler ("fx_echo", 1.0f);
+        b.regler ("fx_coupure", 1.0f);
+        p.chef().attendre (20000);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        bool ok = false;
+        juce::String detail;
+        if (auto* editeur = dynamic_cast<PluginEditor*> (ed.get()))
+        {
+            p.rafraichirTableAffichee();
+            editeur->ouvrirReglages (partieFx, true);
+            editeur->adapter();
+            editeur->resized();
+            (void) ed->createComponentSnapshot (ed->getLocalBounds());
+            bool visibles = editeur->reglagesOuvertsPour (partieFx), bulles = true, defauts = true, dedans = true, separes = true;
+            auto* panneau = editeur->reglageFx (3).getParentComponent();
+            for (int k = 1; k <= 6; ++k)
+            {
+                auto& x = editeur->reglageFx (k);
+                // Pas de fenetre a l'ecran ici : visible = chaque composant jusqu'a l'editeur l'est.
+                bool vu = x.getWidth() >= 80 && x.getHeight() >= 20;
+                for (juce::Component* c = &x; c != nullptr && c != ed.get(); c = c->getParentComponent())
+                    vu = vu && c->isVisible();
+                visibles = visibles && vu;
+                detail << x.getWidth() << "x" << x.getHeight() << " ";
+                dedans = dedans && panneau != nullptr && x.getParentComponent() == panneau && panneau->getLocalBounds().contains (x.getBounds());
+                if (auto* cr = dynamic_cast<Crans*> (&x))
+                {
+                    bulles = bulles && cr->getTooltip().length() > 40 && cr->curseur.getTooltip() == cr->getTooltip();
+                    if (k >= 3)
+                        defauts = defauts && cr->options.size() == 2 && cr->curseur.isDoubleClickReturnEnabled()
+                                  && std::abs (cr->curseur.getDoubleClickReturnValue()) < 1.0e-6;
+                }
+                else
+                    bulles = false;
+                for (int j = k + 1; j <= 6; ++j)
+                    separes = separes && ! x.getBounds().intersects (editeur->reglageFx (j).getBounds());
+            }
+            const bool valeurs = dynamic_cast<Crans&> (editeur->reglageFx (3)).choisie() == 1 && dynamic_cast<Crans&> (editeur->reglageFx (4)).choisie() == 1
+                                 && dynamic_cast<Crans&> (editeur->reglageFx (5)).choisie() == 0 && dynamic_cast<Crans&> (editeur->reglageFx (6)).choisie() == 0;
+            const bool cadre = panneau != nullptr && ed->getLocalBounds().contains (ed->getLocalArea (panneau, panneau->getLocalBounds()));
+            const bool frappes = editeur->cycleInterne().fxDessinees > 0 && editeur->cycleInterne().chevauchementsFx == 0;
+            if (capture.isNotEmpty())
+                for (const float k : { 0.75f, 1.0f, 1.5f })
+                {
+                    editeur->choisirEchelle (k);
+                    editeur->adapter();
+                    const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+                    auto f = juce::File (capture).getChildFile ("compost-db-chef-" + juce::String (juce::roundToInt (k * 100)) + ".png");
+                    f.deleteFile();
+                    juce::FileOutputStream out (f);
+                    juce::PNGImageFormat().writeImageToStream (img, out);
+                }
+            editeur->choisirEchelle (1.0f);
+            ok = visibles && bulles && defauts && dedans && separes && valeurs && cadre && frappes;
+            detail << (int) visibles << (int) bulles << (int) defauts << (int) dedans << (int) separes << (int) valeurs << (int) cadre << (int) frappes
+                   << " " << editeur->cycleInterne().fxDessinees << " frappes, " << editeur->cycleInterne().chevauchementsFx << " chevauchements";
+            p.editorBeingDeleted (ed.get());
+        }
+        verifier (ok, "etape DB : les quatre options dans le panneau de la voix FX (visibles, info-bulle, double-clic = Coupe, sans recouvrement)", detail);
+        ed.reset();
+        // Pupitre FX : le meme panneau, les valeurs du chef.
+        Banc pupitre;
+        pupitre.regler ("mode", 1.0f);
+        pupitre.plugin->choisirRole (partieFx);
+        pupitre.plugin->synchroniserPartie();
+        b.secondes (0.5);
+        pupitre.secondes (0.5);
+        p.synchroniserRoles();
+        pupitre.plugin->synchroniserRoles();
+        pupitre.plugin->rafraichirTableAffichee();
+        const bool suivi = pupitre.plugin->apvts.getRawParameterValue ("fx_echo")->load() > 0.5f
+                           && pupitre.plugin->apvts.getRawParameterValue ("fx_coupure")->load() > 0.5f
+                           && pupitre.plugin->apvts.getRawParameterValue ("fx_descente")->load() < 0.5f;
+        verifier (suivi, "etape DB : un pupitre FX suit les options du chef");
+        std::unique_ptr<juce::AudioProcessorEditor> ed2 (pupitre.plugin->createEditorAndMakeActive());
+        if (auto* e2 = dynamic_cast<PluginEditor*> (ed2.get()); e2 != nullptr && capture.isNotEmpty())
+        {
+            e2->ouvrirReglages (partieFx, true);
+            e2->adapter();
+            e2->resized();
+            for (const float k : { 0.75f, 1.0f, 1.5f })
+            {
+                e2->choisirEchelle (k);
+                e2->adapter();
+                const auto img = ed2->createComponentSnapshot (ed2->getLocalBounds(), true, 1.0f);
+                auto f = juce::File (capture).getChildFile ("compost-db-pupitre-" + juce::String (juce::roundToInt (k * 100)) + ".png");
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (img, out);
+            }
+        }
+        if (ed2 != nullptr)
+            pupitre.plugin->editorBeingDeleted (ed2.get());
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -14487,6 +15067,7 @@ int main()
     lancer ("etapeCC", etapeCC);
     lancer ("etapeCD", etapeCD);
     lancer ("etapeCF", etapeCF);
+    lancer ("etapeDB", etapeDB);
 
     {
         Banc b;

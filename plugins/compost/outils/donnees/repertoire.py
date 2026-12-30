@@ -19,7 +19,8 @@ ESTHETIQUES = ["Pop rock", "Jazz", "Blues", "Latin et Bresil", "Folk et country"
 ROLES = ["basse", "accords", "arpege", "melodie", "batterie", "nappe", "contrechant", "fx"]  # etape CF : + fx
 RANG = {"I": 0, "C": 1, "P": 2}  # un lien ne peut pas etre plus sur que sa source
 CHOIX = ["tonique", "sons", "duree_accord", "basse_jeu", "basse_approche", "arpege_ordre", "melodie_densite",
-         "contrechant_jeu", "nappe_motif", "ternaire", "groove", "fx_jeu"]
+         "contrechant_jeu", "nappe_motif", "ternaire", "groove", "fx_jeu",
+         "fx_echo", "fx_coupure", "fx_descente", "fx_balayage"]  # etape DB : les quatre options des FX
 
 
 def lire(chemin):

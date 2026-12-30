@@ -26,6 +26,11 @@ Etape M (palier 3) : `ecoute/m-basse-*.json` (un jeu de basse chacune) et `ecout
 chacune), avec une section `roles` ; fichiers dans `ecoute/reference/`, rendus enchaines dans `ecoute/mp3/m-basse.mp3`
 et `ecoute/mp3/m-arpege.mp3` (ordre d'ecoute : `../NOTES.md`, "Etape M").
 
+Etape DB (chaine 9, suite des FX) : `ecoute/db-fx/`, huit recettes par paires sans / avec une option de la voix FX
+(`roles.fx.echo`, `coupure`, `descente`, `balayage`) : 01 et 02 reggae (echo), 03 et 04 pop (coupure avant le refrain),
+05 et 06 trap (descente de 808), 07 et 08 electro en parties de 16 mesures (balayage). Rendu enchaine :
+`ecoute/mp3/db-fx-suite.mp3` (minutages dans `../NOTES.md`, "Etape DB") ; mesures : `ecoute/mesures-db.md`.
+
 ## Banque principale (etape CE1)
 
 `banque/repertoire.json` : le repertoire des presets principaux (pas une recette : les tests qui lisent `recettes/` le
@@ -55,7 +60,7 @@ plugins/compost/recettes/reference`, et reecouter avant de fusionner.
 
 ## Temoins musicaux
 
-`temoins/` garde, pour chaque recette de ce dossier et de `ecoute/` (165), ce qu'elle joue, en clair : la grille de
+`temoins/` garde, pour chaque recette de ce dossier et de `ecoute/` (173), ce qu'elle joue, en clair : la grille de
 chaque section, les accords case par case, les notes de chaque role (debut et fin en milliemes de noire, hauteur,
 force, voix) et la courbe des FX, puis une empreinte des notes de chaque piste du fichier MIDI (rythme et ornements
 des accords, ternaire, swing, groove). Pas dans le temoin : pitch bend, messages de controle, accordage. Le test `compost_moteur_temoins` les compare ligne a ligne a chaque PR, y compris
