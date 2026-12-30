@@ -36,61 +36,72 @@ void EcranHumus::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     auto zoneOnde = area.removeFromLeft (area.getWidth() * 0.28f);
     area.removeFromLeft (16.0f);
 
-    // La forme de l'onde, deux periodes : scie - melange * scie decalee (comme le moteur, sans la correction).
+    // L'onde de chaque couche, deux periodes, telle que la Forme et le Timbre la reglent (sans epaisseur).
+    // La couche B dessous, en gris ; une couche a zero ne se dessine pas.
     {
-        const float melange = juce::jmin (1.0f, 2.0f * r.forme);
-        const float largeur = r.forme <= 0.5f ? 0.5f : 0.5f - (r.forme - 0.5f) * 0.9f;
-        juce::Path onde;
-        const int points = 240;
-        for (int i = 0; i <= points; ++i)
+        constexpr int points = 240;
+        float periode[points / 2];
+        const auto dessiner = [&] (const humus::ReglagesCouche& couche, juce::Colour couleur)
         {
-            const float t = std::fmod (2.0f * (float) i / (float) points + 0.5f, 1.0f);
-            const float t2 = std::fmod (t + largeur, 1.0f);
-            const float v = (2.0f * t - 1.0f) - melange * (2.0f * t2 - 1.0f);
-            const float x = zoneOnde.getX() + zoneOnde.getWidth() * (float) i / (float) points;
-            const float y = zoneOnde.getCentreY() - v * zoneOnde.getHeight() * 0.24f;
-            if (i == 0)
-                onde.startNewSubPath (x, y);
-            else
-                onde.lineTo (x, y);
-        }
-        g.setColour (couleurs::text);
-        g.strokePath (onde, juce::PathStrokeType (m::stroke, juce::PathStrokeType::mitered));
+            if (couche.niveau <= 0.0f)
+                return;
+            humus::Moteur::dessinerOnde (couche.moteur, couche.forme + r.timbre - 0.5f, periode, points / 2);
+            juce::Path onde;
+            for (int i = 0; i <= points; ++i)
+            {
+                const float x = zoneOnde.getX() + zoneOnde.getWidth() * (float) i / (float) points;
+                const float y = zoneOnde.getCentreY() - periode[i % (points / 2)] * zoneOnde.getHeight() * 0.3f * std::sqrt (couche.niveau);
+                if (i == 0)
+                    onde.startNewSubPath (x, y);
+                else
+                    onde.lineTo (x, y);
+            }
+            g.setColour (couleur);
+            g.strokePath (onde, juce::PathStrokeType (m::stroke, juce::PathStrokeType::mitered));
+        };
+        dessiner (r.b, couleurs::dim);
+        dessiner (r.a, couleurs::text);
     }
 
-    // La courbe du filtre de 20 Hz a 20 kHz, sur 48 dB. En gris : ouverte a fond par le balayage. En blanc : au repos.
+    // La courbe des filtres de 20 Hz a 20 kHz, sur 54 dB, la ou l'Eclat les place.
     const auto xDe = [&] (float frequence) { return area.getX() + area.getWidth() * std::log (frequence / 20.0f) / std::log (1000.0f); };
     const auto yDe = [&] (float gain) {
         const float db = juce::jlimit (-36.0f, 18.0f, juce::Decibels::gainToDecibels (gain, -60.0f));
         return area.getBottom() - area.getHeight() * (db + 36.0f) / 54.0f;
     };
-    const auto courbe = [&] (float coupure) {
+    const auto courbe = [&] (const humus::ReglagesFiltre& f, float coupure) {
         juce::Path p;
         for (int i = 0; i <= 160; ++i)
         {
-            const float f = 20.0f * std::pow (1000.0f, (float) i / 160.0f);
-            const float y = yDe (gainDuFiltre (r.filtre, f, coupure, r.resonance));
+            const float frequence = 20.0f * std::pow (1000.0f, (float) i / 160.0f);
+            const float y = yDe (gainDuFiltre (f.type, frequence, coupure, f.resonance));
             if (i == 0)
-                p.startNewSubPath (xDe (f), y);
+                p.startNewSubPath (xDe (frequence), y);
             else
-                p.lineTo (xDe (f), y);
+                p.lineTo (xDe (frequence), y);
         }
         return p;
     };
-    const float coupure = juce::jlimit (20.0f, 20000.0f, r.coupure);
-    const float ouverte = juce::jlimit (20.0f, 20000.0f, coupure * std::exp2 (7.0f * r.balayage));
+    const float eclat = std::exp2 ((r.eclat - 0.5f) * 8.0f);
+    const float coupure = juce::jlimit (20.0f, 20000.0f, r.f1.coupure * eclat);
+    const float ouverte = juce::jlimit (20.0f, 20000.0f, coupure * std::exp2 (7.0f * r.f1.balayage * (0.4f + 0.6f * r.energie)));
     g.setColour (couleurs::line);
-    g.strokePath (courbe (ouverte), juce::PathStrokeType (m::stroke));
+    g.strokePath (courbe (r.f1, ouverte), juce::PathStrokeType (m::stroke));
+    if (r.routage != humus::Routage::seul)
+    {
+        g.setColour (couleurs::dim);
+        g.strokePath (courbe (r.f2, juce::jlimit (20.0f, 20000.0f, r.f2.coupure * eclat)), juce::PathStrokeType (m::stroke));
+    }
     g.setColour (couleurs::text);
-    g.strokePath (courbe (coupure), juce::PathStrokeType (m::stroke));
+    g.strokePath (courbe (r.f1, coupure), juce::PathStrokeType (m::stroke));
 
-    // Le point orange : la coupure. Il grossit avec le niveau de sortie.
+    // Le point orange : la coupure du filtre 1. Il grossit avec le niveau de sortie.
     const float cible = juce::jlimit (0.0f, 1.0f, processor.niveauSortie.load (std::memory_order_relaxed) * 2.0f);
     niveau = cible > niveau ? cible : niveau * 0.85f;
     const float rayon = 4.0f + 6.0f * niveau;
     g.setColour (couleurs::accent);
     g.fillEllipse (juce::Rectangle<float> (rayon * 2.0f, rayon * 2.0f)
-                       .withCentre ({ xDe (coupure), yDe (gainDuFiltre (r.filtre, coupure, coupure, r.resonance)) }));
+                       .withCentre ({ xDe (coupure), yDe (gainDuFiltre (r.f1.type, coupure, coupure, r.f1.resonance)) }));
 }
 
 //==============================================================================
@@ -98,30 +109,47 @@ void PluginEditor::Contenu::paint (juce::Graphics& g)
 {
     // Texte accentue : toujours passer par fromUTF8, jamais une chaine brute dans juce::String.
     auto area = droz::ui::drawHeader (g, getLocalBounds(), texte ("Humus"), JucePlugin_VersionString);
-    droz::ui::drawFooter (g, area, texte ("Rôle Basse : une note à la fois. Glissé au-dessus de zéro : deux notes liées glissent sans réattaquer. Vélocité 100 et plus : accent."));
-    droz::ui::drawPanel (g, cadreJeu, "Jeu");
+    droz::ui::drawFooter (g, area, aides[page]);
     g.setColour (couleurs::dim);
     g.setFont (droz::ui::caps (9.0f));
     for (int i = 0; i < titresChoix.size(); ++i)
-        g.drawText (droz::ui::upper (titresChoix[i]), zonesTitres[i], juce::Justification::centredLeft, true);
+        if (pagesTitres[i] == page)
+            g.drawText (droz::ui::upper (titresChoix[i]), zonesTitres[i], juce::Justification::centredLeft, true);
 }
 
-void PluginEditor::ajouterPotard (const char* id, const char* nom, const char* bulle, const char* suffixe, bool enFacade)
+void PluginEditor::ajouterPotard (int page, const char* id, const char* nom, const char* bulle, const char* suffixe)
 {
-    auto* potard = (enFacade ? facade : jeu).add (new Potard (texte (nom), texte (bulle), texte (suffixe)));
-    contenu.addAndMakeVisible (potard);
+    auto* potard = potards.add (new Potard (texte (nom), texte (bulle), texte (suffixe)));
+    contenu.addChildComponent (potard);
+    pagesPotards.add (page);
     liensPotards.add (new LienPotard (processor.apvts, id, potard->slider));
 }
 
-void PluginEditor::ajouterChoix (const char* id, const char* nom, const char* bulle)
+void PluginEditor::ajouterChoix (int page, const char* id, const char* nom, const char* bulle)
 {
     auto* menu = choix.add (new juce::ComboBox());
     if (auto* parametre = dynamic_cast<juce::AudioParameterChoice*> (processor.apvts.getParameter (id)))
         menu->addItemList (parametre->choices, 1);
     menu->setTooltip (texte (bulle));
-    contenu.addAndMakeVisible (menu);
+    contenu.addChildComponent (menu);
+    pagesChoix.add (page);
     contenu.titresChoix.add (texte (nom));
+    contenu.pagesTitres.add (page);
     liensChoix.add (new LienChoix (processor.apvts, id, *menu));
+}
+
+void PluginEditor::montrerPage (int page)
+{
+    page = juce::jlimit (0, nombreDePages - 1, page);
+    processor.page = page;
+    contenu.page = page;
+    for (int i = 0; i < potards.size(); ++i)
+        potards[i]->setVisible (pagesPotards[i] == page);
+    for (int i = 0; i < choix.size(); ++i)
+        choix[i]->setVisible (pagesChoix[i] == page);
+    for (int i = 0; i < onglets.size(); ++i)
+        onglets[i]->setToggleState (i == page, juce::dontSendNotification);
+    contenu.repaint();
 }
 
 PluginEditor::PluginEditor (PluginProcessor& p)
@@ -132,25 +160,83 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (contenu);
     contenu.addAndMakeVisible (ecran);
 
-    // La facade : huit reglages, pas plus (docs/HABILLAGE.md). Les mots restent sobres jusqu'au theme (palier 5).
-    ajouterPotard ("a_forme", "Forme", "De la dent de scie (pleine) au carré (creux) à 50 %, puis à l'impulsion fine (nasale).", " %", true);
-    ajouterPotard ("a_epaisseur", "Épaisseur", "À zéro, un seul oscillateur. En montant, sept oscillateurs se désaccordent : le son s'élargit et bat.", " %", true);
-    ajouterPotard ("f1_coupure", "Coupure", "Le son s'ouvre (clair) ou se ferme (sourd).", " Hz", true);
-    ajouterPotard ("f1_resonance", "Résonance", "Le filtre chante à sa coupure. Tout en haut, le filtre en échelle siffle seul.", " %", true);
-    ajouterPotard ("f1_env", "Balayage", "De combien le filtre s'ouvre à chaque note avant de retomber.", " %", true);
-    ajouterPotard ("duree", "Durée", "Étire le geste : court et sec à gauche, long à droite.", " %", true);
-    ajouterPotard ("saturation", "Saturation", "Du propre au tordu : le son grossit et gagne des aigus, à niveau à peu près égal.", " %", true);
-    ajouterPotard ("volume", "Volume", "Niveau de sortie.", " dB", true);
+    // Sept pages de huit reglages au plus (docs/HABILLAGE.md). La premiere, la facade, porte les huit macros.
+    // Les mots restent sobres jusqu'au theme (palier 5).
+    static const char* const nomsPages[nombreDePages] = { "Macros", "Couche A", "Couche B", "Grave et bruit", "Filtre 1", "Filtre 2", "Jeu" };
+    static const char* const bullesPages[nombreDePages] = {
+        "Les huit macros : les mêmes pour tous les sons, ce sont elles que Compost pilote.",
+        "La première source du son : son moteur, sa forme, sa hauteur.",
+        "La seconde source, à zéro au départ. Mêmes réglages que la couche A.",
+        "Un son grave sous la note, et un souffle.",
+        "Le premier filtre : tout le son y passe, sauf en routage Séparés.",
+        "Le second filtre et le routage : qui passe dans quel filtre.",
+        "Le rôle, le geste, la saturation, le glissé et l'accent." };
+    contenu.aides = { texte ("Macros : au milieu, Éclat et Timbre laissent le son tel qu'il est réglé. Compost les pilote par CC 1, 11, 74, 71 et 7."),
+                      texte ("Couche A. Analogique : scie, carré, impulsion. Table : huit ondes qui se fondent. FM : du son pur au son riche."),
+                      texte ("Couche B : à zéro au départ. Monte son Niveau, puis décale-la (Octave, Accord, Fin) pour épaissir ou faire un accord."),
+                      texte ("Grave : un son pur ou un carré sous la note, au centre. Bruit : un souffle, de sombre à clair."),
+                      texte ("Filtre 1. Balayage : de combien il s'ouvre à chaque note. Suivi : il s'ouvre avec la hauteur."),
+                      texte ("Filtre 2 : éteint tant que le routage est « Filtre 1 seul ». Séparés : couche A et grave dans le 1, couche B et bruit dans le 2."),
+                      texte ("Basse et Mélodie : une note à la fois, deux notes liées glissent si Glissé est au-dessus de zéro. Vélocité 100 et plus : accent.") };
+    for (int i = 0; i < nombreDePages; ++i)
+    {
+        auto* onglet = onglets.add (new juce::TextButton (texte (nomsPages[i])));
+        onglet->setTooltip (texte (bullesPages[i]));
+        onglet->setClickingTogglesState (true);
+        onglet->setRadioGroupId (1);
+        onglet->onClick = [this, i] { if (onglets[i]->getToggleState()) montrerPage (i); };
+        contenu.addAndMakeVisible (onglet);
+    }
 
-    ajouterPotard ("glisse", "Glissé", "Le temps pour passer d'une note à la suivante. À zéro : chaque note repart.", " ms", false);
-    ajouterPotard ("accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif.", " %", false);
-    ajouterPotard ("f1_suivi", "Suivi", "Le filtre s'ouvre avec la hauteur de la note. À 100 %, chaque note a la même couleur.", " %", false);
+    ajouterPotard (0, "m_energie", "Énergie", "De joué doucement à joué fort : plus fort, plus saturé, le filtre s'ouvre plus à chaque note. Suit CC 1.", " %");
+    ajouterPotard (0, "m_souffle", "Souffle", "Comme le souffle dans un instrument à vent : à zéro, silence ; en montant, le son arrive et s'éclaircit. Suit CC 11.", " %");
+    ajouterPotard (0, "m_eclat", "Éclat", "Du sourd au brillant : les filtres se ferment à gauche, s'ouvrent à droite. Au milieu, le son tel qu'il est réglé. Suit CC 74.", " %");
+    ajouterPotard (0, "m_timbre", "Timbre", "Déplace la Forme des deux couches : autre onde, autre couleur. Au milieu, le son tel qu'il est réglé. Suit CC 71.", " %");
+    ajouterPotard (0, "m_epaisseur", "Épaisseur", "Ajoute de l'épaisseur aux deux couches : le son s'élargit et bat.", " %");
+    ajouterPotard (0, "m_mouvement", "Mouvement", "À zéro, le son est immobile. En montant, le timbre et le filtre ondulent lentement, la hauteur vibre un peu.", " %");
+    ajouterPotard (0, "m_espace", "Espace", "La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents.", " %");
+    ajouterPotard (0, "volume", "Volume", "Niveau de sortie. Suit CC 7.", " dB");
 
-    ajouterChoix ("role", "Rôle", "Basse : une note à la fois, le grave reste au centre. Libre : huit notes en accord.");
-    ajouterChoix ("geste", "Geste", "La façon dont la note naît et s'éteint. Frappé et Pincé s'éteignent seuls, Soufflé et Frotté montent en douceur, Tenu reste plein (le geste de l'acid).");
-    ajouterChoix ("f1_type", "Filtre", "L'échelle sature et grogne. Les trois autres restent propres.");
-    ajouterChoix ("glisse_mode", "Quand glisser", "Notes liées : seulement quand deux notes se chevauchent (le slide d'une 303). Toujours : chaque note glisse depuis la précédente.");
-    ajouterChoix ("a_phase", "Départ d'onde", "Remis à zéro : chaque note a la même attaque (pour une basse). Libre : chaque note part ailleurs dans l'onde.");
+    for (int couche = 0; couche < 2; ++couche)
+    {
+        const int page = 1 + couche;
+        const auto id = [couche] (const char* suffixe) { return juce::String (couche == 0 ? "a_" : "b_") + suffixe; };
+        ajouterChoix (page, id ("moteur").toRawUTF8(), "Moteur", "Ce qui fabrique le son. Analogique : scie, carré, impulsion. Table : huit ondes qui se fondent. FM : un son pur secoué par un autre.");
+        ajouterChoix (page, id ("octave").toRawUTF8(), "Octave", "La couche jouée une ou deux octaves plus bas ou plus haut.");
+        ajouterPotard (page, id ("forme").toRawUTF8(), "Forme", "Analogique : de la scie au carré à 50 %, puis à l'impulsion. Table : d'une onde à l'autre. FM : du son pur au son très riche.", " %");
+        ajouterPotard (page, id ("epaisseur").toRawUTF8(), "Épaisseur", "À zéro, un seul oscillateur. En montant, sept oscillateurs se désaccordent : le son s'élargit et bat.", " %");
+        ajouterPotard (page, id ("niveau").toRawUTF8(), "Niveau", "Le niveau de la couche. À zéro elle est éteinte et ne coûte rien.", " %");
+        ajouterPotard (page, id ("accord").toRawUTF8(), "Accord", "Décale la couche par demi-tons : 7 pour une quinte, 12 pour une octave.", " dt");
+        ajouterPotard (page, id ("fin").toRawUTF8(), "Fin", "Décale très légèrement la hauteur : deux couches un peu fausses entre elles battent.", " ct");
+    }
+
+    ajouterChoix (3, "grave_octave", "Octave du grave", "Le grave sonne une ou deux octaves sous la note.");
+    ajouterChoix (3, "grave_forme", "Forme du grave", "Son pur : rond, discret. Carré : plus présent, s'entend sur de petites enceintes.");
+    ajouterPotard (3, "grave", "Grave", "Le niveau du son grave ajouté sous la note. Il reste au centre.", " %");
+    ajouterPotard (3, "bruit", "Bruit", "Le niveau du souffle ajouté au son.", " %");
+    ajouterPotard (3, "bruit_couleur", "Couleur", "La couleur du bruit : sombre à gauche (un grondement), clair à droite (un chuintement).", " %");
+
+    for (int filtre = 0; filtre < 2; ++filtre)
+    {
+        const int page = 4 + filtre;
+        const auto id = [filtre] (const char* suffixe) { return juce::String (filtre == 0 ? "f1_" : "f2_") + suffixe; };
+        if (filtre == 1)
+            ajouterChoix (page, "routage", "Routage", "Qui passe dans quel filtre. Filtre 1 seul. En série : le 1 puis le 2. En parallèle : les deux, additionnés. Séparés : couche A et grave dans le 1, couche B et bruit dans le 2.");
+        ajouterChoix (page, id ("type").toRawUTF8(), "Filtre", "L'échelle sature et grogne. Les trois autres restent propres.");
+        ajouterPotard (page, id ("coupure").toRawUTF8(), "Coupure", "Le son s'ouvre (clair) ou se ferme (sourd).", " Hz");
+        ajouterPotard (page, id ("resonance").toRawUTF8(), "Résonance", "Le filtre chante à sa coupure. Tout en haut, le filtre en échelle siffle seul.", " %");
+        ajouterPotard (page, id ("env").toRawUTF8(), "Balayage", "De combien le filtre s'ouvre à chaque note avant de retomber.", " %");
+        ajouterPotard (page, id ("suivi").toRawUTF8(), "Suivi", "Le filtre s'ouvre avec la hauteur de la note. À 100 %, chaque note a la même couleur.", " %");
+    }
+
+    ajouterChoix (6, "role", "Rôle", "Basse : une note à la fois, le grave reste au centre. Mélodie : une note à la fois, le bas est laissé à la basse. Nappe : huit notes, le bas est laissé à la basse. Libre : huit notes, rien de coupé.");
+    ajouterChoix (6, "geste", "Geste", "La façon dont la note naît et s'éteint. Frappé et Pincé s'éteignent seuls, Soufflé et Frotté montent en douceur, Tenu reste plein (le geste de l'acid).");
+    ajouterChoix (6, "glisse_mode", "Quand glisser", "Notes liées : seulement quand deux notes se chevauchent (le slide d'une 303). Toujours : chaque note glisse depuis la précédente.");
+    ajouterChoix (6, "a_phase", "Départ d'onde", "Remis à zéro : chaque note a la même attaque (pour une basse). Libre : chaque note part ailleurs dans l'onde.");
+    ajouterPotard (6, "duree", "Durée", "Étire le geste : court et sec à gauche, long à droite.", " %");
+    ajouterPotard (6, "saturation", "Saturation", "Du propre au tordu : le son grossit et gagne des aigus, à niveau à peu près égal.", " %");
+    ajouterPotard (6, "glisse", "Glissé", "Le temps pour passer d'une note à la suivante. À zéro : chaque note repart.", " ms");
+    ajouterPotard (6, "accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif.", " %");
 
     // Tous les controles ont le double-clic = valeur par defaut par leur lien au parametre.
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
@@ -159,39 +245,64 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Mise en place a la taille de base ; la fenetre met ensuite `contenu` a son echelle.
     contenu.setSize (largeurBase, hauteurBase);
     {
+        const int largeur = largeurBase - 2 * m::margin;
         int y = m::header + m::gap;
-        ecran.setBounds (m::margin, y, largeurBase - 2 * m::margin, 112);
-        y += 112 + m::gap;
-        const int largeurRang = 8 * m::knobWidth + 7 * m::gap;
-        int x = (largeurBase - largeurRang) / 2;
-        for (auto* potard : facade)
-        {
-            potard->setBounds (x, y, m::knobWidth, m::knobHeight);
-            x += m::knobWidth + m::gap;
-        }
-        y += m::knobHeight + m::gap;
+        ecran.setBounds (m::margin, y, largeur, 140);
+        y += 140 + m::gap;
 
-        contenu.cadreJeu = { m::margin, y, largeurBase - 2 * m::margin, hauteurBase - m::footer - m::gap - y };
-        auto interieur = contenu.cadreJeu.reduced (m::gap);
-        interieur.removeFromTop (18);
-        auto gauche = interieur.removeFromLeft (3 * m::knobWidth + 2 * m::gap);
-        for (auto* potard : jeu)
+        // Les onglets : cote a cote sur toute la largeur, chacun large comme son nom.
         {
-            potard->setBounds (gauche.removeFromLeft (m::knobWidth).withSizeKeepingCentre (m::knobWidth, m::knobHeight));
-            gauche.removeFromLeft (m::gap);
+            const auto police = droz::ui::caps (10.0f);
+            int total = 0;
+            juce::Array<int> largeurs;
+            for (auto* onglet : onglets)
+            {
+                largeurs.add (juce::GlyphArrangement::getStringWidthInt (police, droz::ui::upper (onglet->getButtonText())) + 20);
+                total += largeurs.getLast();
+            }
+            const int libre = largeur - 4 * (onglets.size() - 1) - total;
+            int x = m::margin;
+            for (int i = 0; i < onglets.size(); ++i)
+            {
+                const int l = i == onglets.size() - 1 ? m::margin + largeur - x : largeurs[i] + libre / onglets.size();
+                onglets[i]->setBounds (x, y, l, m::row);
+                x += l + 4;
+            }
         }
-        // Les cinq choix : trois puis deux, titre au-dessus de chaque menu.
-        interieur.removeFromLeft (2 * m::gap);
-        const int largeurChoix = (interieur.getWidth() - 2 * m::gap) / 3;
-        for (int i = 0; i < choix.size(); ++i)
+        y += m::row + m::gap + 4;
+
+        // Une page : une rangee de potards, et dessous les choix, titre au-dessus de chaque menu.
+        const int yChoix = y + m::knobHeight + m::gap;
+        const int largeurChoix = (largeur - 4 * m::gap) / 5;
+        contenu.zonesTitres.resize (choix.size());
+        for (int page = 0; page < nombreDePages; ++page)
         {
-            const int colonne = i % 3, rang = i / 3;
-            const juce::Rectangle<int> zone (interieur.getX() + colonne * (largeurChoix + m::gap), interieur.getY() + rang * 50,
-                                             largeurChoix, 14 + m::row);
-            contenu.zonesTitres.add (zone.withHeight (14));
-            choix[i]->setBounds (zone.withTrimmedTop (14));
+            int nombre = 0;
+            for (const int laPage : pagesPotards)
+                nombre += laPage == page ? 1 : 0;
+            int x = (largeurBase - (nombre * m::knobWidth + (nombre - 1) * m::gap)) / 2;
+            for (int i = 0; i < potards.size(); ++i)
+                if (pagesPotards[i] == page)
+                {
+                    potards[i]->setBounds (x, y, m::knobWidth, m::knobHeight);
+                    x += m::knobWidth + m::gap;
+                }
+            nombre = 0;
+            for (const int laPage : pagesChoix)
+                nombre += laPage == page ? 1 : 0;
+            x = (largeurBase - (nombre * largeurChoix + (nombre - 1) * m::gap)) / 2;
+            for (int i = 0; i < choix.size(); ++i)
+            {
+                if (pagesChoix[i] != page)
+                    continue;
+                const juce::Rectangle<int> zone (x, yChoix, largeurChoix, 14 + m::row);
+                contenu.zonesTitres.set (i, zone.withHeight (14));
+                choix[i]->setBounds (zone.withTrimmedTop (14));
+                x += largeurChoix + m::gap;
+            }
         }
     }
+    montrerPage (processor.page.load());
 
     // Lire la taille gardee AVANT setResizeLimits : il redimensionne la fenetre (encore vide) au minimum,
     // et resized() ecraserait la taille gardee. Piege verifie par le test "interface".
