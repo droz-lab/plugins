@@ -3,6 +3,7 @@
 //   droz_ui_planche docs/habillage-serie.png --serie      (les controles communs de la serie du live)
 // Sert a regler l'habillage et a le montrer. Aucun plugin n'en depend.
 
+#include <droz/boutons.h>
 #include <droz/controles.h>
 #include <droz/icones.h>
 #include <droz/ui.h>
@@ -68,7 +69,7 @@ struct Planche final : juce::Component
         division.setSelectedId (3);
         synchro.setToggleState (true, juce::dontSendNotification);
         b.setToggleState (true, juce::dontSendNotification);
-        for (auto* c : std::initializer_list<juce::Component*> { &horizontal, &vertical, &division, &synchro, &libre, &a, &b, &visuel })
+        for (auto* c : std::initializer_list<juce::Component*> { &horizontal, &vertical, &division, &synchro, &libre, &a, &b, &visuel, &gestes })
             addAndMakeVisible (*c);
 
         setLookAndFeel (&look);
@@ -148,6 +149,8 @@ struct Planche final : juce::Component
         libre.setBounds (ligne);
         reglages.removeFromTop (metrics::gap);
         horizontal.setBounds (reglages.removeFromTop (metrics::row));
+        reglages.removeFromTop (metrics::gap);
+        gestes.setBounds (reglages.removeFromTop (metrics::row));
     }
 
     LookAndFeel look;
@@ -158,6 +161,10 @@ struct Planche final : juce::Component
     juce::ComboBox division;
     juce::ToggleButton synchro { "Synchro" }, libre { "Libre" };
     juce::TextButton a { "A" }, b { "B" };
+    // Un choix sans liste (droz/boutons.h) : la rangee de boutons reliee a un parametre a choix.
+    juce::AudioParameterChoice geste { juce::ParameterID { "geste", 1 }, "Geste",
+                                       { juce::String::fromUTF8 ("Frappé"), juce::String::fromUTF8 ("Pincé"), juce::String::fromUTF8 ("Soufflé"), "Tenu" }, 1 };
+    Boutons gestes { geste, geste.choices, { 0, 1, 2, 3 }, {} };
 };
 
 // Les controles de la serie du live (droz/controles.h) : Cosmogony, Drum Sequencer, Orbiter, Biocycles, Oreille.

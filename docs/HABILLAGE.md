@@ -85,10 +85,29 @@ De haut en bas :
 
 1. En-tete : `drawHeader (g, zone, nom, version)`. Logo Droz a gauche, nom au centre sans le prefixe "Droz", version a droite.
 2. Visuel anime, sur toute la largeur : c'est lui qui donne son caractere au plugin.
-3. Une rangee de potards. 4 a 8 reglages en facade, pas plus. S'il faut d'autres jeux de controles : d'autres pages
-   (onglets), de 8 reglages au plus chacune.
+3. Une rangee de potards. 4 a 8 reglages en facade pour un effet simple. Un plugin qui en a plus : voir « Tout sur un
+   ecran », juste dessous.
 4. Reglages secondaires dans un cadre : `drawPanel (g, zone, titre)`.
 5. Pied : `drawFooter (g, zone, texte)`. Une ligne : etat, aide ou tempo.
+
+### Tout sur un ecran
+
+Demande par Fx le 30/12/2026 pour Humus et Compost : le moins possible de changements de page et de listes deroulantes.
+Ce qui se regle se voit. Exemple : `plugins/humus` (46 reglages, un ecran).
+
+- Un plugin qui a plus de huit reglages les montre tous sur un seul ecran, en cadres (`drawPanel`), plutot qu'en pages
+  ou en onglets. Un cadre par etape du signal ou par fonction, dans l'ordre ou le son les traverse ; huit reglages au
+  plus par cadre.
+- Les reglages qu'on joue (macros, facade) sont en haut, a la taille normale. Dans les cadres, un potard peut se
+  resserrer jusqu'a 68 x 96.
+- Un choix entre 2 et 5 valeurs : une rangee de boutons, `droz::ui::Boutons` (`droz/boutons.h`), pas une liste. Plus de
+  5 valeurs : les grouper en familles sur deux rangees (le moteur de Humus : famille, puis variante). Une liste
+  (`juce::ComboBox`) reste permise pour ce qui est long ou ouvert : presets, fichiers, peripheriques.
+- Un reglage qui ne sert pas dans l'etat en cours reste visible, estompe a 35 % (le filtre 2 de Humus tant que le
+  routage ne s'en sert pas).
+- Une page ou un onglet reste permis pour ce qui n'est pas le son : preferences, bibliotheque, aide. La serie du live
+  garde ses fenetres a onglets.
+- Les plugins deja sortis n'ont rien a changer ; ils y passent s'ils refont leur interface.
 
 Conseil, pas une regle : regarder l'interface a 75, 100 et 150 % de sa taille de base avant de la livrer. Rien ne se
 chevauche, pas de grand vide, et elle se lit de loin (ecran de scene, ordinateur pose a un metre).
@@ -101,7 +120,8 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 |---|---|
 | Reglage continu | `droz::ui::Knob` (libelle, valeur, info-bulle), a relier par un `SliderAttachment` sur `.slider` |
 | Reglage continu en ligne | `juce::Slider` en `LinearHorizontal` ou `LinearVertical` ; dans la serie du live, `droz::ui::Curseur` (point lumineux, petit dessin) |
-| Choix dans une liste | `juce::ComboBox` |
+| Choix entre 2 et 5 valeurs | `droz::ui::Boutons` (`droz/boutons.h`) : des boutons cote a cote relies au parametre |
+| Choix dans une liste longue ou ouverte | `juce::ComboBox` |
 | Oui / non | `juce::ToggleButton` |
 | Action, ou choix A/B | `juce::TextButton` (allume = plein orange) |
 | Visuel anime | deriver `droz::ui::Visual` et dessiner dans `draw()` |

@@ -10,10 +10,20 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- 30/12/2026, après la 0.3.1 : Fx valide l'écran unique et tranche les presets (voir plus bas). Suite : palier 3,
+  le mouvement, puis les presets. Roseau (`plugins/roseau`, synthé à souffle de Fx) utilise `src/moteur/` par son
+  chemin : avant d'y toucher, `docs/METHODE.md` 4.1 et les tests de Roseau.
+- v0.3.1 (30/12/2026) : un seul écran. Demande de Fx : le moins possible de changements de page et de listes
+  déroulantes. Plus d'onglets ni de menus : les 46 réglages sont visibles d'un coup, dans le sens du signal, chaque
+  choix est une rangée de boutons. Même son, mêmes identifiants. Fenêtre de 1200 x 700. Validé par Fx sur capture le 30/12.
+- v0.3.0 (30/12/2026) : palier 2, les sources. Deux couches à huit moteurs (analogique, quatre tables d'ondes, trois
+  FM), grave, bruit, deux filtres avec quatre routages, rôles Mélodie et Nappe, huit macros en façade dont cinq
+  suivent les messages de Compost (CC 1, 11, 74, 71, 7), molette de hauteur avec RPN 0. Sept pages de réglages.
+  Un projet de la 0.2.0 se rouvre avec le même son. Sons réglés à la mesure, pas encore écoutés par Fx.
 - v0.2.0 (30/12/2026) : palier 1, la voix. Moteur analogique (scie, carré, impulsion, unisson de sept), filtre en
   échelle qui sature et filtre à variables d'état, cinq gestes d'enveloppe, saturation, glissé, accent, départ d'onde
   remis à zéro, fondu de vol de voix, rôles Basse et Libre. Deux pages de réglages : façade (8) et Jeu (8).
-  Pas encore écouté par Fx : les sons sont réglés à la mesure (spectres, formes d'onde), pas à l'oreille.
+  Écouté par Fx le 30/12 : « c'est une bonne base, on part là-dessus et on affinera plus tard ».
 - v0.1.0 (30/12/2026) : squelette. Instrument MIDI, huit voix, dent de scie PolyBLEP, enveloppe fixe, un volume.
   Moteur dans `src/moteur/` en C++ pur, sans JUCE, pour sortir un jour dans `libs/`.
 
@@ -69,9 +79,92 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 - Douze voix : huit jouables et quatre de réserve pour les fondus. Une voix reprise s'éteint en 4 ms, la nouvelle
   note part tout de suite sur une autre voix.
 - Rôle Basse : pile des notes tenues (retour à la précédente), côtés coupés sous 150 Hz.
-- Identifiants : `a_` pour la première couche, `f1_` pour le premier filtre. La seconde couche et le second filtre
-  du palier 2 prendront `b_` et `f2_`.
+- Identifiants : `a_` et `b_` pour les couches, `f1_` et `f2_` pour les filtres, `m_` pour les macros (palier 2).
 - Phrases de démonstration et fichiers MIDI : `Humus_demo rendus <dossier>`.
+
+## Palier 2 : comment c'est fait (30/12/2026)
+
+- `src/moteur/Tables.h` : la banque des tables d'ondes, calculée une fois au premier `preparer` (jamais dans le fil
+  audio) et commune à toutes les instances, environ 2,6 Mo. Quatre tables de huit ondes, décrites par leurs
+  harmoniques et calculées par transformée de Fourier inverse, en 18 versions de 512 à 1 harmonique. Lecture par
+  interpolation cubique, fondu entre deux ondes voisines.
+- Bande utile : une table ou une FM ne produit rien au-dessus de 0,3 fois la fréquence de calcul (28,8 kHz en 48 kHz).
+  Essayé d'abord : laisser monter jusqu'à la moitié (48 kHz), puisque le demi-bande retire le reste. Abandonné : ce
+  qui dépasse 24 kHz entre quand même dans le filtre et la saturation, qui le replient dans l'audible (Voyelles à
+  5 kHz : -54 dB de repliement, puis -100 dB une fois la bande bornée). Avec dix niveaux à l'octave on perdait alors
+  des aigus audibles : d'où les 18 niveaux (un rapport de 4/3 ou 3/2 entre deux).
+- Le test de repliement ne regarde plus que sous 20 kHz : entre 20 et 24 kHz le demi-bande laisse passer un reste
+  de ce qui se trouve entre 24 et 28 kHz. Inaudible, et déjà vrai au palier 1.
+- FM : deux sons purs par oscillateur, lus dans une table de sinus. L'indice est plafonné selon la hauteur (même
+  bande utile) et suit l'enveloppe de timbre (de 50 à 100 %).
+- `Voix.h` : chaque voix a deux couches (sept oscillateurs chacune au plus), un grave, un bruit semé, quatre filtres
+  (deux pour le milieu, deux pour les côtés). Les filtres des côtés ne tournent que si une source est stéréo.
+- Macros et messages : le moteur garde la valeur de chaque message (CC) à part des réglages, et les multiplie. Rien
+  n'est écrit dans les paramètres depuis le fil audio, et un message ne se retrouve pas dans l'état du projet.
+- Gains de sortie (Énergie, Souffle, CC 7, Espace) lissés à chaque échantillon, sur 8 ms : une pompe de Compost à
+  32 messages par noire ne fait pas d'escalier.
+- Mouvement : trois ondulations libres du moteur (0,19 Hz sur la Forme, 0,31 Hz sur les filtres, 5,3 Hz sur la
+  hauteur), les mêmes pour toutes les voix. Provisoire jusqu'aux LFO du palier 3.
+- Interface (0.3.0, remplacée en 0.3.1) : sept onglets, la page montrée gardée dans l'état. L'écran dessine l'onde
+  des deux couches par `Moteur::dessinerOnde` et la courbe des deux filtres.
+- Rendus : `Humus_demo rendus <dossier>` (mélodie, nappe, ensemble, plus ceux du palier 1). `Humus_demo charge`.
+
+## Écran unique : comment c'est fait (0.3.1, 30/12/2026)
+
+- `PluginEditor` pose tout à la taille de base (1200 x 700), en trois rangées : écran et macros, sources, filtres et
+  jeu. Les cadres sont des `drawPanel`, les potards des `droz::ui::Knob` resserrés (68 x 96 hors macros).
+- `Boutons` (dans `PluginEditor`) : des `juce::TextButton` côte à côte reliés à un paramètre à choix par un
+  `juce::ParameterAttachment`. C'est la brique « choix entre 2 à 5 valeurs » de la charte. L'ordre montré peut
+  différer de celui du paramètre (Rôle : Basse, Mélodie, Nappe, Libre).
+- `ChoixMoteur` : deux lignes de boutons pour le même paramètre à huit choix (famille, puis table ou couleur de FM).
+  Chaque famille retient son dernier choix tant que la fenêtre est ouverte.
+- État : version 4. La page montrée n'existe plus. Une taille de fenêtre gardée par un état plus ancien est oubliée
+  (autres proportions). Sans taille gardée, l'éditeur choisit : la base, ou moins sur un petit écran.
+- Écart à la charte, validé par Fx le 30/12 : plus de huit réglages sur une page. Proposé pour tous : `Boutons` et
+  `ChoixMoteur` peuvent monter dans `libs/droz_ui` et la règle des huit réglages s'assouplir (PR `commun:`). Compost
+  a la même demande de Fx (réglages visibles sans roue ni sous-page, `plugins/compost/paliers/CHAINE-9.md`).
+- Essayé d'abord en pensée, écarté : garder une façade de huit macros et replier le reste dans un atelier. C'est
+  encore un changement de page pour le moindre réglage.
+
+## Relecture par un second agent, 0.3.1 (30/12/2026)
+
+- Corrigé : un projet enregistré sans avoir redimensionné la fenêtre gardait une taille nulle et se rouvrait à la
+  taille minimale. La taille de première ouverture est maintenant gardée, et une taille nulle est ignorée.
+- Laissé : le titre du cadre « Filtre 2 » ne s'estompe pas avec ses réglages. Pas de double-clic sur les rangées de
+  boutons (comme les listes qu'elles remplacent). Des noms de boutons plus longs que la place rétréciraient les
+  boutons sans garde-fou (vérifié sur la capture : tout tient). La propriété `page` d'un ancien état reste dans le
+  projet, sans effet.
+
+## Presets liés à Compost : plan (30/12/2026, proposé par Claude, tranché par Fx le même jour)
+
+Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». Rien n'est codé. Décidé par Fx :
+
+- Le son suit le preset de Compost tout seul, avec un cadenas dans Humus pour le retenir (point 3).
+- Un jeu de sons par esthétique (15), pas par preset principal (45) : les points 2 et 7 se lisent ainsi.
+- Les presets se font après le palier 3 (mouvement au tempo), pour ne pas refaire les sons.
+- Pas de macro propre au Sylphyo sur l'écran de Humus : Roseau couvre le jeu au souffle.
+
+Le plan :
+
+1. Un preset de Humus est un son pour un rôle (Basse, Mélodie, Nappe, puis les autres). Les huit macros gardent leur
+   sens d'un son à l'autre : les courbes et le ducking de Compost marchent sur tous.
+2. Même rangement que la banque principale de Compost (`plugins/compost/recettes/banque/repertoire.json`, 45 presets,
+   5 familles, 15 esthétiques). À chaque preset principal correspond un jeu de sons, un par rôle joué : pour
+   `banque-psytrance`, une basse psy, une mélodie, une nappe (accords et contrechant y sont coupés).
+3. Le lien : quand Compost pose un preset principal, chaque pupitre envoie à son instrument un changement de
+   programme (Program Change). Humus charge le son de ce preset pour son rôle. Un cadenas dans Humus garde le son en
+   place, comme le cadenas des voix de Compost. Sans Compost, Humus reste autonome : on choisit le son à la main.
+   Cela demande une étape côté Compost (sortie des pupitres), à inscrire dans sa chaîne 9.
+4. Sans liste déroulante : le nom du son au centre de l'en-tête, comme le titre de Compost. Un clic ouvre une grille,
+   une colonne par famille, les sons du rôle en cours. À côté : précédent, suivant, le dé de la charte.
+5. Un fichier JSON par son (identifiant stable, par exemple `humus-psytrance-basse`, rôle, esthétique, réglages par
+   identifiant de paramètre), embarqué dans le plugin, plus un dossier pour les sons de l'utilisateur.
+6. Départ par rôle (décision F4 du cadrage) : choisir un rôle sur un son non retouché pose le son de base du rôle.
+7. Premier lot, sur les esthétiques visées par Fx : psytrance, dark psy, goa, techno, techno roulante, dub techno,
+   deep house, house, chillout, ambient, pop synthé (synthwave), plus un jeu acid : douze jeux, trois rôles, 36 sons.
+   Claude les fabrique à la mesure, Fx trie à l'oreille (décision du cadrage).
+8. Ordre proposé : d'abord le format, la grille et neuf sons (psytrance, techno, acid) dans Humus seul ; ensuite le
+   changement de programme avec Compost.
 
 ## Relecture par un second agent (30/12/2026)
 
@@ -89,14 +182,40 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   (c'est le slide sans réattaque, à trancher à l'écoute). Un état 0.1.0 dont la fenêtre avait été agrandie se rouvre
   hors proportion, contenu centré.
 
+## Relecture par un second agent, palier 2 (30/12/2026)
+
+- Corrigé : un réglage non fini (hôte ou état abîmé) faisait lire hors des tables (plantage) ; il est maintenant
+  ignoré, et le filet de sortie remet aussi les valeurs lissées à neuf. Test ajouté.
+- Corrigé : une instance repréparée ne rendait pas comme une neuve (le compteur du pas de contrôle n'était pas remis
+  à zéro). Test ajouté.
+- Corrigé : un état 0.2.0 rappelé sur une instance déjà modifiée laissait les nouveaux réglages où ils étaient ; ils
+  reprennent leur valeur par défaut. La phase du modulateur de la FM est en double précision comme la porteuse.
+  L'étendue de la molette survit à une reprise. La fiche disait dix niveaux de table et un seul mode de mélange
+  potard et message.
+- Laissé : le Rôle est passé de deux à quatre choix, une automation du Rôle faite en 0.2.0 est décalée (libre en 0.x,
+  `docs/METHODE.md` 5.7). CC 1 au repos à 127 et non à 0 : gardé, décidé par Fx le 30/12/2026 (sens de Compost). Petit saut quand
+  l'Épaisseur passe par zéro ou qu'on change de rôle pendant un son (fiche, cas limites). Le test d'automation
+  écoute derrière un filtre à 250 Hz, il verrait mal un clic né avant le filtre.
+
 ## Ce qui reste, connu
 
+- Les sons de démonstration sont réglés à la mesure (niveaux, spectres), pas à l'oreille : à trier par Fx.
+- Pas d'import de table ni d'éditeur : avec l'atelier (palier 6). Le plan le mettait au palier 2.
+- Le rôle Libre garde le niveau d'entrée de la 0.2.0 dans la saturation : des accords y saturent vite. La Nappe entre
+  6 dB plus bas.
+- Une note de Mélodie ou de Basse qui en remplace une autre coupe la précédente en 4 ms, même en plein relâchement.
+- Charge : 15 % d'un cœur avec tout allumé sur huit notes. Les oscillateurs analogiques calculent en double
+  précision, les filtres en échelle tournent par voix : il y a de la marge à gagner avant la mesure sur le X13.
+- Mouvement n'est pas calé au tempo et ne se règle pas (vitesses fixes) : palier 3.
+- Le changement de moteur pendant une note peut faire un saut (la phase est gardée, pas l'onde).
+- Écran unique : le bas à droite du cadre « Grave et bruit » est vide, et la seconde ligne du moteur ne porte
+  qu'une phrase en Analogique. Un double-clic sur une rangée de boutons ne remet pas le choix par défaut.
+- L'écran montre l'onde sans épaisseur et la FM à mi-geste ; il ne montre ni le grave ni le bruit.
 - Le filtre en échelle est à transistors (type Moog), pas à diodes (303) : à juger face à Acid V.
 - Avec Frappé ou Pincé et du glissé, une note liée ne réattaque pas : elle peut tomber sur une note déjà éteinte.
 - Une note liée garde l'accent de la note d'où elle vient (une 303 accentue aussi la note d'arrivée).
-- Changer de type de filtre pendant une note peut faire un léger saut (le nouveau filtre reprend l'état de l'ancien).
-- Pire cas à 5 à 7 % d'un cœur : les oscillateurs calculent en double précision, il y a de la marge à gagner.
-- Pas de mesure de charge face à Hive sur le X13.
-- Le visuel est dessiné depuis les réglages, il ne montre pas encore l'enveloppe en mouvement (écran central,
-  palier 3).
+- Pas de mesure de charge face à Hive sur le X13, pas encore de comparaison dans Live face à Hive et Acid V.
+- 30/12 : Humus 0.3.0 est dans le Set de test de Compost sur M2 (`Compost test 0.1.50.als`), à la place du son
+  de Live sur les pistes Basse, Mélodie et Nappe (huit pistes, pas de doublon) ; détail dans
+  `plugins/compost/ESSAI-LIVE.md`. Les trois jouent sur les notes de Compost (vu aux vumètres), pas encore écouté par Fx.
 - Pas de boucle dans `boucles/` : sans objet pour un instrument, les rendus se font avec `Humus_demo`.

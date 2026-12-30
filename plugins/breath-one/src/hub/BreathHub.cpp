@@ -26,6 +26,12 @@ namespace breath
             t.setProperty ("masking", r.masking, nullptr);
             t.setProperty ("autoThr", r.autoThreshold, nullptr);
             t.setProperty ("softMax", r.softMax, nullptr);
+            t.setProperty ("kickBass", r.kickBass, nullptr);
+            t.setProperty ("avantMax", r.beforeKick.maxReduction, nullptr);
+            t.setProperty ("avantHaut", r.beforeKick.highHz, nullptr);
+            t.setProperty ("avantAttaque", r.beforeKick.attackMs, nullptr);
+            t.setProperty ("avantRelease", r.beforeKick.releaseMs, nullptr);
+            t.setProperty ("avantSeuilAuto", r.beforeKick.autoThreshold, nullptr);
             t.setProperty ("autoOffset", r.autoOffset, nullptr);
             t.setProperty ("detailLow", r.detailLow, nullptr);
             t.setProperty ("detailHigh", r.detailHigh, nullptr);
@@ -76,6 +82,12 @@ namespace breath
             r.masking      = t.getProperty ("masking", r.masking);
             r.autoThreshold = t.getProperty ("autoThr", r.autoThreshold);
             r.softMax      = t.getProperty ("softMax", r.softMax);
+            r.kickBass     = t.getProperty ("kickBass", r.kickBass);
+            r.beforeKick.maxReduction  = t.getProperty ("avantMax", r.beforeKick.maxReduction);
+            r.beforeKick.highHz        = t.getProperty ("avantHaut", r.beforeKick.highHz);
+            r.beforeKick.attackMs      = t.getProperty ("avantAttaque", r.beforeKick.attackMs);
+            r.beforeKick.releaseMs     = t.getProperty ("avantRelease", r.beforeKick.releaseMs);
+            r.beforeKick.autoThreshold = t.getProperty ("avantSeuilAuto", r.beforeKick.autoThreshold);
             r.autoOffset   = t.getProperty ("autoOffset", r.autoOffset);
             r.detailLow    = t.getProperty ("detailLow", r.detailLow);
             r.detailHigh   = t.getProperty ("detailHigh", r.detailHigh);
@@ -108,13 +120,15 @@ namespace breath
             for (const auto& c : st)
                 if (c.hasType ("Relation"))
                     known.insert ({ c["src"].toString(), c["dst"].toString() });
+            RelationSettings origine;
+            origine.amount = 0.5f;   // Quantité par défaut de l'époque
             const auto ranks = st.getChildWithName ("Ranks").createCopy();
             for (const auto& a : ranks)
                 for (const auto& b : ranks)
                 {
                     const auto src = a["id"].toString(), dst = b["id"].toString();
                     if (src != dst && known.count ({ src, dst }) == 0)
-                        st.appendChild (relationToTree (src, dst, {}), nullptr);
+                        st.appendChild (relationToTree (src, dst, origine), nullptr);
                 }
             st.setProperty ("explicit", true, nullptr);
             return st;
@@ -153,8 +167,8 @@ namespace breath
     {
         if (samples <= 0)
             return;
-        const bool wasMeasured = syncDelayMeasured.exchange (true);
-        if (! wasMeasured || samples > syncDelay.load())
+        // Valeur du projet en attendant mieux : le premier bloc joué la remplace par le vrai buffer du poste.
+        if (! syncDelayMeasured.load())
             syncDelay.store (samples);
     }
 

@@ -42,7 +42,8 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 820 }, editorHeight { 480 };
+    // Zero : pas encore de taille gardee, l'editeur choisit la sienne a la premiere ouverture.
+    std::atomic<int> editorWidth { 0 }, editorHeight { 0 };
     // Pour le visuel : niveau de sortie (crete du dernier bloc) et nombre de voix qui sonnent.
     std::atomic<float> niveauSortie { 0.0f };
     std::atomic<int> voixActives { 0 };
@@ -50,10 +51,16 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
+    /** Les parametres lus par le fil audio, dans l'ordre de `createLayout`. */
     struct Lecture
     {
-        std::atomic<float>*volume, *forme, *epaisseur, *coupure, *resonance, *balayage, *duree, *saturation, *role,
-            *geste, *filtre, *glisse, *modeGlisse, *accent, *suivi, *phase;
+        std::atomic<float>*volume, *formeA, *epaisseurA, *coupure1, *resonance1, *balayage1, *duree, *saturation, *role,
+            *geste, *filtre1, *glisse, *modeGlisse, *accent, *suivi1, *phase,
+            *moteurA, *niveauA, *octaveA, *accordA, *finA,
+            *moteurB, *formeB, *epaisseurB, *niveauB, *octaveB, *accordB, *finB,
+            *grave, *graveOctave, *graveForme, *bruit, *bruitCouleur,
+            *filtre2, *coupure2, *resonance2, *balayage2, *suivi2, *routage,
+            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace;
     } lu {};
     droz::Smoother volume;
     humus::Moteur moteur;

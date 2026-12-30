@@ -5,7 +5,10 @@ namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
 // 1 : volume seul (0.1.0). 2 : les reglages de la voix (0.2.0), ajoutes avec leur valeur par defaut.
-constexpr int stateVersion = 2;
+// 3 : couche B, grave, bruit, filtre 2, routage, macros, page montree (0.3.0), ajoutes avec une valeur neutre.
+// 4 : un seul ecran (0.3.1). Plus de page montree ; la fenetre a change de proportions, la taille gardee par un
+//     etat plus ancien est oubliee.
+constexpr int stateVersion = 4;
 
 juce::String texte (const char* utf8) { return juce::String::fromUTF8 (utf8); }
 }
@@ -18,7 +21,14 @@ PluginProcessor::PluginProcessor()
     const auto lire = [this] (const char* id) { return apvts.getRawParameterValue (id); };
     lu = { lire ("volume"), lire ("a_forme"), lire ("a_epaisseur"), lire ("f1_coupure"), lire ("f1_resonance"),
            lire ("f1_env"), lire ("duree"), lire ("saturation"), lire ("role"), lire ("geste"), lire ("f1_type"),
-           lire ("glisse"), lire ("glisse_mode"), lire ("accent"), lire ("f1_suivi"), lire ("a_phase") };
+           lire ("glisse"), lire ("glisse_mode"), lire ("accent"), lire ("f1_suivi"), lire ("a_phase"),
+           lire ("a_moteur"), lire ("a_niveau"), lire ("a_octave"), lire ("a_accord"), lire ("a_fin"),
+           lire ("b_moteur"), lire ("b_forme"), lire ("b_epaisseur"), lire ("b_niveau"), lire ("b_octave"),
+           lire ("b_accord"), lire ("b_fin"),
+           lire ("grave"), lire ("grave_octave"), lire ("grave_forme"), lire ("bruit"), lire ("bruit_couleur"),
+           lire ("f2_type"), lire ("f2_coupure"), lire ("f2_resonance"), lire ("f2_env"), lire ("f2_suivi"), lire ("routage"),
+           lire ("m_energie"), lire ("m_souffle"), lire ("m_eclat"), lire ("m_timbre"), lire ("m_epaisseur"),
+           lire ("m_mouvement"), lire ("m_espace") };
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -27,14 +37,34 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
 
     // Les identifiants et leur numero de version (1) ne changent JAMAIS apres une sortie : les projets et les
     // automations des DAW en dependent. Le libelle, lui, peut changer (il changera avec le theme, palier 5).
-    // Un nouveau parametre s'ajoute en fin de liste. Prefixes : a_ = premiere couche, f1_ = premier filtre.
+    // Un nouveau parametre s'ajoute en fin de liste. Prefixes : a_ et b_ = les deux couches, f1_ et f2_ = les deux
+    // filtres, m_ = les macros.
     const auto pourcent = [&layout] (const char* id, const char* nom, float defaut) {
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { id, 1 }, texte (nom), juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), defaut,
             juce::AudioParameterFloatAttributes().withLabel ("%")));
     };
-    const auto choix = [&layout] (const char* id, const char* nom, const juce::StringArray& liste) {
-        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id, 1 }, texte (nom), liste, 0));
+    const auto choix = [&layout] (const char* id, const char* nom, const juce::StringArray& liste, int defaut = 0) {
+        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id, 1 }, texte (nom), liste, defaut));
+    };
+    // Coupure : echelle logarithmique, une octave prend la meme course partout.
+    const auto coupure = [&layout] (const char* id, const char* nom, float defaut) {
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id, 1 },
+            texte (nom),
+            juce::NormalisableRange<float> (
+                20.0f, 20000.0f,
+                [] (float debut, float fin, float n) { return debut * std::pow (fin / debut, n); },
+                [] (float debut, float fin, float v) { return std::log (v / debut) / std::log (fin / debut); },
+                [] (float debut, float fin, float v) { return juce::jlimit (debut, fin, v); }),
+            defaut,
+            juce::AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction (
+                [] (float v, int) { return v < 1000.0f ? juce::String (juce::roundToInt (v)) : juce::String (v / 1000.0f, 2) + " k"; })));
+    };
+    const auto etendue = [&layout] (const char* id, const char* nom, float bas, float haut, float pas, float defaut, const char* unite) {
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id, 1 }, texte (nom), juce::NormalisableRange<float> (bas, haut, pas), defaut,
+            juce::AudioParameterFloatAttributes().withLabel (texte (unite))));
     };
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
@@ -46,24 +76,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
 
     pourcent ("a_forme", "Forme", 0.0f);
     pourcent ("a_epaisseur", "Épaisseur", 0.0f);
-    // Coupure : echelle logarithmique, une octave prend la meme course partout.
-    layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "f1_coupure", 1 },
-        "Coupure",
-        juce::NormalisableRange<float> (
-            20.0f, 20000.0f,
-            [] (float debut, float fin, float n) { return debut * std::pow (fin / debut, n); },
-            [] (float debut, float fin, float v) { return std::log (v / debut) / std::log (fin / debut); },
-            [] (float debut, float fin, float v) { return juce::jlimit (debut, fin, v); }),
-        300.0f,
-        juce::AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction (
-            [] (float v, int) { return v < 1000.0f ? juce::String (juce::roundToInt (v)) : juce::String (v / 1000.0f, 2) + " k"; })));
+    coupure ("f1_coupure", "Coupure", 300.0f);
     pourcent ("f1_resonance", "Résonance", 25.0f);
     pourcent ("f1_env", "Balayage", 55.0f);
     pourcent ("duree", "Durée", 50.0f);
     pourcent ("saturation", "Saturation", 20.0f);
 
-    choix ("role", "Rôle", { "Basse", "Libre" });
+    choix ("role", "Rôle", { "Basse", "Libre", texte ("Mélodie"), "Nappe" });
     choix ("geste", "Geste", { texte ("Frappé"), texte ("Pincé"), texte ("Soufflé"), texte ("Frotté"), "Tenu" });
     choix ("f1_type", "Filtre", { texte ("Échelle 24 dB"), "Passe-bas 12 dB", "Passe-bande", "Passe-haut" });
     {
@@ -78,28 +97,79 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     pourcent ("f1_suivi", "Suivi", 50.0f);
     choix ("a_phase", "Départ d'onde", { texte ("Remis à zéro"), "Libre" });
 
+    // 0.3.0 : chaque nouveau reglage a une valeur par defaut qui ne change pas le son d'un projet de la 0.2.0.
+    const juce::StringArray moteurs { "Analogique", "Table Harmoniques", "Table Voyelles", texte ("Table Résonance"), "Table Creuse",
+                                      "FM douce", "FM creuse", "FM cloche" };
+    const juce::StringArray octaves { "-2", "-1", "0", "+1", "+2" };
+    const juce::StringArray filtres { texte ("Échelle 24 dB"), "Passe-bas 12 dB", "Passe-bande", "Passe-haut" };
+    choix ("a_moteur", "Moteur A", moteurs);
+    pourcent ("a_niveau", "Niveau A", 100.0f);
+    choix ("a_octave", "Octave A", octaves, 2);
+    etendue ("a_accord", "Accord A", -12.0f, 12.0f, 1.0f, 0.0f, "demi-tons");
+    etendue ("a_fin", "Fin A", -50.0f, 50.0f, 0.1f, 0.0f, "cents");
+    choix ("b_moteur", "Moteur B", moteurs);
+    pourcent ("b_forme", "Forme B", 0.0f);
+    pourcent ("b_epaisseur", "Épaisseur B", 0.0f);
+    pourcent ("b_niveau", "Niveau B", 0.0f);
+    choix ("b_octave", "Octave B", octaves, 2);
+    etendue ("b_accord", "Accord B", -12.0f, 12.0f, 1.0f, 0.0f, "demi-tons");
+    etendue ("b_fin", "Fin B", -50.0f, 50.0f, 0.1f, 0.0f, "cents");
+    pourcent ("grave", "Grave", 0.0f);
+    choix ("grave_octave", "Octave du grave", { "Une octave dessous", "Deux octaves dessous" });
+    choix ("grave_forme", "Forme du grave", { "Son pur", texte ("Carré") });
+    pourcent ("bruit", "Bruit", 0.0f);
+    pourcent ("bruit_couleur", "Couleur du bruit", 50.0f);
+    choix ("f2_type", "Filtre 2", filtres, 1);
+    coupure ("f2_coupure", "Coupure 2", 2000.0f);
+    pourcent ("f2_resonance", "Résonance 2", 25.0f);
+    pourcent ("f2_env", "Balayage 2", 0.0f);
+    pourcent ("f2_suivi", "Suivi 2", 50.0f);
+    choix ("routage", "Routage", { "Filtre 1 seul", texte ("En série"), texte ("En parallèle"), texte ("Séparés") });
+    pourcent ("m_energie", "Énergie", 100.0f);
+    pourcent ("m_souffle", "Souffle", 100.0f);
+    pourcent ("m_eclat", "Éclat", 50.0f);
+    pourcent ("m_timbre", "Timbre", 50.0f);
+    pourcent ("m_epaisseur", "Épaisseur en plus", 0.0f);
+    pourcent ("m_mouvement", "Mouvement", 0.0f);
+    pourcent ("m_espace", "Espace", 50.0f);
+
     return layout;
 }
 
 humus::Reglages PluginProcessor::lireReglages() const noexcept
 {
     const auto rang = [] (const std::atomic<float>* p) { return juce::roundToInt (p->load()); };
+    const auto pourcent = [] (const std::atomic<float>* p) { return p->load() * 0.01f; };
     humus::Reglages r;
-    r.forme = lu.forme->load() * 0.01f;
-    r.epaisseur = lu.epaisseur->load() * 0.01f;
-    r.coupure = lu.coupure->load();
-    r.resonance = lu.resonance->load() * 0.01f;
-    r.balayage = lu.balayage->load() * 0.01f;
-    r.duree = lu.duree->load() * 0.01f;
-    r.saturation = lu.saturation->load() * 0.01f;
+    r.a = { juce::jlimit (0, humus::nombreDeMoteurs - 1, rang (lu.moteurA)), pourcent (lu.formeA), pourcent (lu.epaisseurA),
+            pourcent (lu.niveauA), rang (lu.octaveA) - 2, lu.accordA->load(), lu.finA->load() };
+    r.b = { juce::jlimit (0, humus::nombreDeMoteurs - 1, rang (lu.moteurB)), pourcent (lu.formeB), pourcent (lu.epaisseurB),
+            pourcent (lu.niveauB), rang (lu.octaveB) - 2, lu.accordB->load(), lu.finB->load() };
+    r.grave = pourcent (lu.grave);
+    r.graveOctaves = rang (lu.graveOctave) + 1;
+    r.graveCarre = rang (lu.graveForme) == 1;
+    r.bruit = pourcent (lu.bruit);
+    r.bruitCouleur = pourcent (lu.bruitCouleur);
+    r.f1 = { static_cast<humus::TypeFiltre> (juce::jlimit (0, 3, rang (lu.filtre1))), lu.coupure1->load(), pourcent (lu.resonance1),
+             pourcent (lu.balayage1), pourcent (lu.suivi1) };
+    r.f2 = { static_cast<humus::TypeFiltre> (juce::jlimit (0, 3, rang (lu.filtre2))), lu.coupure2->load(), pourcent (lu.resonance2),
+             pourcent (lu.balayage2), pourcent (lu.suivi2) };
+    r.routage = static_cast<humus::Routage> (juce::jlimit (0, 3, rang (lu.routage)));
+    r.duree = pourcent (lu.duree);
+    r.saturation = pourcent (lu.saturation);
     r.glisse = lu.glisse->load() * 0.001f;
-    r.accent = lu.accent->load() * 0.01f;
-    r.suivi = lu.suivi->load() * 0.01f;
-    r.role = rang (lu.role) == 0 ? humus::Role::basse : humus::Role::libre;
+    r.accent = pourcent (lu.accent);
+    r.role = static_cast<humus::Role> (juce::jlimit (0, 3, rang (lu.role)));
     r.geste = static_cast<humus::Geste> (juce::jlimit (0, 4, rang (lu.geste)));
-    r.filtre = static_cast<humus::TypeFiltre> (juce::jlimit (0, 3, rang (lu.filtre)));
     r.modeGlisse = rang (lu.modeGlisse) == 0 ? humus::ModeGlisse::liees : humus::ModeGlisse::toujours;
     r.phaseZero = rang (lu.phase) == 0;
+    r.energie = pourcent (lu.energie);
+    r.souffle = pourcent (lu.souffle);
+    r.eclat = pourcent (lu.eclat);
+    r.timbre = pourcent (lu.timbre);
+    r.epaisseur = pourcent (lu.epaisseur);
+    r.mouvement = pourcent (lu.mouvement);
+    r.espace = pourcent (lu.espace);
     return r;
 }
 
@@ -173,8 +243,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             moteur.noteOn (message.getNoteNumber(), message.getFloatVelocity());
         else if (message.isNoteOff())
             moteur.noteOff (message.getNoteNumber());
-        else if (message.isAllNotesOff() || message.isAllSoundOff())
-            moteur.toutRelacher();
+        else if (message.isController())
+            moteur.controleur (message.getControllerNumber(), message.getControllerValue()); // macros, RPN, CC 120, 121, 123
+        else if (message.isPitchWheel())
+            moteur.hauteurMolette (static_cast<float> (message.getPitchWheelValue() - 8192) / 8192.0f);
     }
     rendre (numSamples);
 
@@ -208,11 +280,27 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return; // etat illisible : on garde les reglages courants plutot que de planter
 
     auto state = juce::ValueTree::fromXml (*xml);
-    // Etat de la 0.1.0 (version 1) : il ne porte que le volume. Rien a convertir, les reglages de la voix
-    // absents gardent leur valeur par defaut. La fenetre de la 0.1.0 etait plus petite que le minimum actuel.
-    editorWidth = juce::jlimit (656, 1640, static_cast<int> (state.getProperty ("largeur", 820)));
-    editorHeight = juce::jlimit (384, 960, static_cast<int> (state.getProperty ("hauteur", 480)));
+    // Etats de la 0.1.0 (version 1, le volume seul) et de la 0.2.0 (version 2, la voix) : rien a convertir, les
+    // reglages absents gardent leur valeur par defaut, choisie pour ne pas changer le son. La fenetre de la 0.1.0
+    // etait plus petite que le minimum actuel.
+    // Jusqu'a la 0.3.0 la fenetre etait plus petite et d'autres proportions : sa taille gardee ne vaut plus, la
+    // fenetre reprend sa taille de premiere ouverture (0 = a choisir par l'editeur).
+    // Zero : la fenetre n'avait jamais ete ouverte quand l'etat a ete ecrit.
+    const bool tailleValable = static_cast<int> (state.getProperty ("version_etat", 1)) >= 4
+                               && static_cast<int> (state.getProperty ("largeur", 0)) > 0
+                               && static_cast<int> (state.getProperty ("hauteur", 0)) > 0;
+    editorWidth = tailleValable ? juce::jlimit (900, 2400, static_cast<int> (state.getProperty ("largeur"))) : 0;
+    editorHeight = tailleValable ? juce::jlimit (525, 1400, static_cast<int> (state.getProperty ("hauteur"))) : 0;
+    // Un etat plus ancien ne porte pas les reglages ajoutes depuis : `replaceState` leur laisserait leur valeur
+    // du moment. Ils reprennent leur valeur par defaut, choisie pour ne pas changer le son.
+    juce::StringArray presents;
+    for (const auto& enfant : state)
+        presents.add (enfant.getProperty ("id").toString());
     apvts.replaceState (state);
+    for (auto* parametre : getParameters())
+        if (auto* avecId = dynamic_cast<juce::RangedAudioParameter*> (parametre))
+            if (! presents.contains (avecId->getParameterID()))
+                avecId->setValueNotifyingHost (avecId->getDefaultValue());
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

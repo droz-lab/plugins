@@ -31,7 +31,7 @@ namespace breath::ui
 
         juce::Slider mix, makeup, lookahead;
         juce::AudioProcessorValueTreeState::SliderAttachment mixAtt, makeupAtt, lookAtt;
-        ParamSwitch autoMakeup, autoLook;
+        ParamSwitch autoMakeup;
         ParamSegmented stereo;
         juce::Slider link, focus;
         juce::AudioProcessorValueTreeState::SliderAttachment linkAtt;

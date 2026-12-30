@@ -102,7 +102,7 @@ namespace breath
         writePos = 0;
     }
 
-    void Analyzer::compute (float* bandsDb, int phase) noexcept
+    void Analyzer::compute (float* bandsDb, int phase, float lowCapDb) noexcept
     {
         shortFft.run (history, writePos, mask, bandsDb);
         if (phase == 0)
@@ -118,7 +118,7 @@ namespace breath
             if (w > 0.0f)
             {
                 const float lo = lowsPrev[(size_t) b] + (lows[(size_t) b] - lowsPrev[(size_t) b]) * t;
-                bandsDb[b] = w * lo + (1.0f - w) * bandsDb[b];
+                bandsDb[b] = w * juce::jmin (lo, lowCapDb) + (1.0f - w) * bandsDb[b];
             }
         }
     }
