@@ -36,4 +36,17 @@ target_link_libraries(DrozSoftwareCenter
 if(WIN32)
   target_link_libraries(DrozSoftwareCenter PRIVATE Rstrtmgr)
 endif()
+# Fond de la fenetre : un tableau de Clara. Sans le fichier, l'appli compile quand meme, sur le fond uni.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/fond.jpg")
+  juce_add_binary_data(centre_images
+    NAMESPACE CentreImages
+    HEADER_NAME CentreImages.h
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/fond.jpg")
+  set_target_properties(centre_images PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "apps")
+  target_link_libraries(DrozSoftwareCenter PRIVATE centre_images)
+  target_compile_definitions(DrozSoftwareCenter PRIVATE DROZ_CENTRE_FOND=1)
+else()
+  message(STATUS "Droz Software Center : pas de fond.jpg, fond uni")
+  target_compile_definitions(DrozSoftwareCenter PRIVATE DROZ_CENTRE_FOND=0)
+endif()
 set_target_properties(DrozSoftwareCenter PROPERTIES FOLDER "apps")

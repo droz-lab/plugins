@@ -3,6 +3,32 @@
 Responsable : fx
 
 
+> Set de test (30/12, pas de code) : `Compost test 0.1.50.als` sur M2 joue Humus 0.3.0 sur les pistes Basse, Melodie et
+> Nappe, a la place des sons de Live (huit pistes) ; voir `ESSAI-LIVE.md`, "Sur M2 depuis la 0.1.50".
+> Etape DT faite (30/12, chaine 9, tranche 1, version inchangee 0.1.50, moteur inchange) : temoins musicaux du moteur
+> (`docs/METHODE.md` 4.1 et 6.12, regle 26 de `paliers/CHAINE-9.md`). `moteur/tests/temoins.cpp` compose les 165
+> recettes du depot (`recettes/*.json`, `recettes/ecoute/**`) et compare ligne a ligne a `recettes/temoins/*.notes.txt`
+> (760 Ko) : grilles, accords realises, notes de chaque role, courbe des FX ; dates en milliemes de noire. Echec = la
+> recette, la ligne, attendu / obtenu ; `--refaire` recrit (seulement si le changement est voulu, dit dans la PR,
+> Zomban prevenu). Verifie : une hauteur changee a la main dans un temoin est signalee ; deux compositions de la meme
+> recette donnent le meme texte. Aucun changement de son ni de plugin : pas de MP3, pas de capture. Relecture par un
+> second agent (4 points) : ce que l'export pose apres `composer()` (rythme et ornements des accords, ternaire, swing,
+> groove) n'etait pas vu, 44 recettes avaient le meme temoin qu'une autre : ajoute en empreinte des notes de chaque piste
+> MIDI ; dossier vide ou introuvable qui passait ; `--refaire` qui effacait le temoin d'une recette en echec ; ecriture
+> non verifiee : corriges. Laisse : pitch bend, messages de controle (ducking, CC) et accordage hors des temoins (ils
+> passent par cos et pow, pas identiques au dernier chiffre entre Linux et Windows ; les cinq `reference/*.mid`
+> compares a l'octet les couvrent en partie) ; deux recettes qui ne different que par le titre ont le meme temoin ;
+> `docs/METHODE.md` 6.12 dit encore "a brancher" (fichier commun : PR `commun:` a part).
+> Suite : DB (suite des FX).
+> (30/12, chaine 9, cadrage, pas de code, version inchangee 0.1.50) : `paliers/CHAINE-9.md` (etapes DA,
+> DT, DB, DC, DD puis DE a DZ, regles 25 a 27, inventaire des controles par zone). Reponses de Fx du 16/12 versees dans
+> `DECISIONS.md` (G1 a G9 : champ Grille a retirer, glisse et ducking reglables, apprentissage MIDI, solo qui rend les
+> muets, sable, fonds, tous les styles allumes, application a confirmer) ; questions 1, 2, 3, 5, 6, 7, 9 a 13 de la
+> fiche triees. Verifie dans la 0.1.50 : rythme harmonique et titre perimes ; Nappe, Contrechant et FX toujours poses et
+> sonores sur une instance neuve (garde). Reponses de Fx du 30/12 versees : a partout, aucune tache repoussee n'entre
+> (pas de Mac), Compost.exe gardee ; retours R1 a R4 (fenetre en proportion d'ecran, reglages par role visibles sans
+> roue, FX au-dessus de la Melodie, lien avec Humus) pour la tranche 2. Suite : DT (temoins musicaux du moteur), DB, DD.
+>
 > Etape CF faite (09/12, chaine 8, tranche 2, Compost 0.1.50, moteur 0.37.0) : 8e voix FX / Transitions (R1), fin de la
 > chaine 8. Frappes au canal 8 sur les premiers pads d'un Drum Rack (36 Impact, 37 Coup inverse, 38 Roulement, 39 Montee,
 > 40 Bruit montant, 41 Bruit descendant) et une courbe (CC 74 par defaut). Calees sur la forme : chaque partie regarde

@@ -3,7 +3,8 @@
 // Le moteur de Droz Transi. Une note lance la transition entiere ; elle avance sur sa propre horloge, au tempo lu en continu.
 // Le son est calcule par morceaux de K echantillons comptes depuis la note : meme rendu quelle que soit la taille de bloc.
 //   lane : source -> Volume -> effets dans l'ordre -> Passage -> Pan -> Sortie
-//   master : somme -> Entree -> effets dans l'ordre -> limiteur
+//   master : somme -> Entree -> effets dans l'ordre -> Passage -> Pan -> limiteur
+// En PRE, le Passage et les LFO de volume et de pan passent avant les effets ; en POST, apres.
 // Voie et Maitre servent aussi au rendu en arriere-plan (Atelier), avec leurs propres modules.
 
 #include "Bruits.h"
@@ -26,9 +27,10 @@ struct Directs
 struct Plan
 {
     Etat e;
-    std::array<SonPtr, Etat::maxLanes> sons;
+    struct BlocPose { RefSample s; SonPtr son; };
+    std::array<SonPtr, Etat::maxLanes> sons;                    // granulaire, et noise quand il a son propre bruit
+    std::array<std::vector<BlocPose>, Etat::maxLanes> blocs;    // audio
     std::array<int, Etat::maxLanes> place {};      // voie qui joue la lane i (stable quand on change l'ordre)
-    std::array<double, Etat::maxLanes> total {};   // Fit : chemin de lecture sur toute la course, pour 1 s de fenetre
     std::array<juce::uint64, Etat::maxLanes + 1> structure {}; // change quand le son peut sauter (type, effets, sample...). Dernier : master
     std::array<bool, Etat::maxLanes> audible {};
     bool avecHote = false;
@@ -45,14 +47,13 @@ struct Instant
     float p = 0, centre = 0;
     int n = 64;
     bool fenetre = true;
-    double reste = 0, resteCentre = 0;             // echantillons jusqu'a la fin de la fenetre, jusqu'au centre
+    double reste = 0;                              // echantillons jusqu'a la fin de la fenetre
 };
 
 /** Ce que le rendu en arriere-plan note au passage, pour l'ecran. */
 struct Releve
 {
     std::vector<Grains::Naissance> grains;
-    std::vector<float> lecture; // position dans le sample (0..1), une par morceau, -1 = rien
 };
 
 /** Retarde une voie pour l'aligner sur la plus en retard, et efface le saut quand la chaine d'effets change pendant le son. */
@@ -75,6 +76,42 @@ private:
     bool raccord = false, tombe = false;
 };
 
+/** Les deux LFO d'une lane ou du master. */
+class Balanciers
+{
+public:
+    void lancer (int graine) noexcept;
+    /** fixe (id) : la valeur du reglage sans courbe. */
+    template <typename F> void avancer (const Etat& e, const Lane& l, float p, double dt, F&& fixe, double bpm) noexcept;
+    /** Une note qui part du milieu de la fenetre : les LFO sont la ou ils en seraient. */
+    template <typename F> void rattraper (const Etat& e, const Lane& l, const Instant& t, F&& fixe) noexcept;
+    /** La valeur y (0..1) du reglage, bougee par les LFO qui le visent. */
+    float sur (const Lane& l, int id, float y) const noexcept;
+    /** Volume (ou entree) en post : le gain a appliquer apres les effets. Il ne fait que creuser. */
+    float gainApres (const Lane& l) const noexcept;
+    /** Pan en pre : le balancement a appliquer avant les effets, -1..1. */
+    float panAvant (const Lane& l) const noexcept;
+
+private:
+    struct { double phase = 0; float tenue = 0; Rng rng; } o[2];
+    float ajout[2] {};
+};
+
+/** Pan et Passage : gauche, droite, distance. Se place avant ou apres les effets. */
+class Placeur
+{
+public:
+    void lancer() noexcept { air[0] = air[1] = 0; neuf = true; }
+    /** ec : ecart au centre en durees de passage ; dose et pan 0..1 et -1..1 ; gain en plus. */
+    void traiter (float* l, float* r, int n, float dose, float ec, float pan, float gain, double sr) noexcept;
+    /** Rien a faire : le son passe intact. */
+    bool repos (float dose, float pan, float gain) const noexcept { return dose <= 0.0005f && std::abs (pan) < 1.0e-6f && juce::exactlyEqual (gain, 1.0f) && (neuf || (std::abs (gG - 1) < 1.0e-4f && std::abs (gD - 1) < 1.0e-4f)); }
+
+private:
+    float air[2] {}, gG = 1, gD = 1;
+    bool neuf = true;
+};
+
 class Voie
 {
 public:
@@ -92,23 +129,33 @@ public:
     const Valeurs& valeurs() const noexcept { return v; }
 
 private:
-    void lire (const Plan& p, int i, const Directs& d, const Instant& t) noexcept;
+    void lire (const Plan& p, int i, const Directs& d, const Instant& t, bool depart = false) noexcept;
     void adapter (const Plan& p, int i, const Instant& t) noexcept;
     double sr = 44100.0;
     Valeurs v {};
     Effets fx;
     Onde onde;
     NoiseGen bruit;
-    LecteurSample lecteur;
+    BruitPerso perso;
     Grains grains;
-    struct { double phase = 0; float tenue = 0; Rng rng; } lfo[2];
+    /** Deux samples qui se fondent, plus deux qui finissent de s'eteindre apres une retouche. */
+    struct Joueur
+    {
+        int num = 0; // bloc joue, 0 = libre
+        LecteurBloc lecteur;
+        DecaleurHz decaleur;
+        float gain = 1;
+        void liberer() noexcept { num = 0; lecteur.reset(); decaleur.reset(); }
+    };
+    std::array<Joueur, 4> joueurs;
+    void jouerBlocs (const Plan& p, int i, const Instant& t, float* l, float* r) noexcept;
+    Balanciers lfo;
     juce::uint64 structure = 0;
     int uid = -1;
     std::array<bool, nbFx> allumes {};
     Type type = Type::synth;
-    float gVol = 0, gG = 0, gD = 0, gBruit = 0, gSolo = 0;
-    float air[2] {};
-    double fait = 0; // Fit : chemin deja parcouru
+    float gVol = 0, gBruit = 0, gSolo = 0;
+    Placeur avant, apres;
     Aligneur aligne;
 };
 
@@ -123,12 +170,14 @@ public:
     int latence() const noexcept { return aligne.maximum() + anticipation; }
 
 private:
-    void lire (const Plan& p, const Directs& d, const Instant& t) noexcept;
+    void lire (const Plan& p, const Directs& d, const Instant& t, bool depart = false) noexcept;
     void limiter (float* l, float* r, int n) noexcept;
     double sr = 44100.0;
     Valeurs v {};
     Effets fx;
+    Balanciers lfo;
     float gEntree = 0;
+    Placeur avant, apres;
     juce::uint64 structure = 0;
     std::array<bool, nbFx> allumes {};
     Aligneur aligne;
@@ -144,9 +193,9 @@ class Horloge
 {
 public:
     void prepare (double sampleRate) noexcept { sr = sampleRate; }
-    void lancer() noexcept { debut = 0; temps = 0; }
+    void lancer (double de = 0) noexcept { debut = de; temps = 0; }
     Instant avancer (const Directs& d, double bpm, int n) noexcept;
-    /** L'instant zero, pour lancer les voies. */
+    /** L'instant du depart, pour lancer les voies. */
     Instant zero (const Directs& d, double bpm, int n) const noexcept;
     double place() const noexcept { return debut; }
 
@@ -155,6 +204,21 @@ private:
 };
 /** Taille des morceaux : 64 echantillons a 44,1 et 48 kHz, la meme duree au-dela. */
 int morceauPour (double sampleRate) noexcept;
+
+/** Fin de queue : passee sous -72 dB, une reverb s'efface en une seconde au lieu de tourner pour rien. Un echo qui revient la rouvre. */
+struct Extinction
+{
+    double bas = 0;
+    float gain = 1;
+    void passer (juce::AudioBuffer<float>& b, int K, double sr) noexcept
+    {
+        bas = b.getMagnitude (0, K) < 2.5e-4f ? bas + K / sr : 0.0;
+        const float neuf = juce::jlimit (0.0f, 1.0f, gain + (float) (K / sr) * (bas > .3 ? -1.0f : bas > 0 ? 0.0f : 50.0f));
+        if (gain < 1 || neuf < 1)
+            b.applyGainRamp (0, K, gain, neuf);
+        gain = neuf;
+    }
+};
 
 class Moteur
 {
@@ -171,8 +235,11 @@ public:
     void rendre (const Directs& d, double bpm, float* l, float* r, int n) noexcept;
     /** Place dans la fenetre (0..1), -1 au repos. Pour l'ecran. */
     double place() const noexcept { return vue.load (std::memory_order_relaxed); }
+    /** Le plus fort niveau d'une voie depuis la derniere lecture (maxLanes : la sortie). Pour l'ecran. */
+    float niveau (int voie) noexcept { return niveaux[(size_t) voie].exchange (0.0f, std::memory_order_relaxed); }
 
 private:
+    void noter (int voie, float x) noexcept { auto& q = niveaux[(size_t) voie]; q.store (juce::jmax (q.load (std::memory_order_relaxed), x), std::memory_order_relaxed); }
     void morceau (const Directs& d, double bpm, juce::AudioBuffer<float>& b) noexcept;
     void demarrer (const Directs& d, double bpm) noexcept;
     void preparerFondu (const Directs& d, double bpm) noexcept;
@@ -190,7 +257,9 @@ private:
     juce::AudioBuffer<float> file, tampon, fondu;
     int lus = 0, resteFondu = 0, calme = 0;
     bool joue = false, demande = false, stop = false;
+    Extinction extinction;
     double apres = 0; // secondes depuis la fin de la fenetre
     std::atomic<double> vue { -1.0 };
+    std::array<std::atomic<float>, Etat::maxLanes + 1> niveaux {};
 };
 } // namespace transi

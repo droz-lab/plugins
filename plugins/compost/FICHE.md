@@ -904,6 +904,12 @@ fil audio ni sur celui de l'interface.
 
 ## Comment on verifie
 
+Temoins musicaux (`moteur/tests/temoins.cpp`, `compost_moteur_temoins`, chaine 9, etape DT) : les 165 recettes du depot
+redonnent, note a note, ce que garde `recettes/temoins/` (grilles, accords, notes de chaque role, courbe des FX,
+empreinte des notes de chaque piste exportee ; pas le pitch bend, les messages de controle ni l'accordage). Un
+changement de musique du moteur fait echouer la PR, celles d'Orbiter et de Cosmogony comprises, tant que les temoins ne
+sont pas refaits expres (`recettes/LISEZMOI.md`).
+
 Automatique (`tests/routage_tests.cpp`, `compost_routage`) : base embarquee = base du disque ; table du chef = ce que
 donne la vraie ligne de commande pour la meme recette (six jeux de reglages) ; 700 combinaisons de mode, sons,
 longueur et duree d'accord (refus attendus seulement la ou le moteur ne peut rien) ; refus qui garde la table d'avant ;
@@ -1008,29 +1014,34 @@ boucle, option actuelle en premier ; les reglages fins sans enjeu passent dans "
 des decisions ou des etapes suivantes ont remplaces sont retires (leur histoire est dans NOTES.md, les JOURNAL-* et
 DECISIONS.md).
 
-1. Glissade du pitch bend de la melodie (AM) : a) fixe, une double croche ; b) reglable. Posee dans la boucle (06/12).
-2. Retour du ducking (AK) : a) fixe, une croche ; b) reglable. Posee dans la boucle (06/12).
-3. Rythme harmonique par defaut (AD) : a) Style (le cycle par defaut devient i i i iv) ; b) Par case. Posee dans la boucle.
+1. Glissade du pitch bend de la melodie (AM) : tranchee par Fx le 16/12 : b) reglable, par un curseur aimante aux
+   valeurs rythmiques. Actuel : fixe, une double croche ; a faire en chaine 9 (G2).
+2. Retour du ducking (AK) : tranchee par Fx le 16/12 : b) reglable, plus fin, a la double croche pour les rolling
+   basses. Actuel : fixe, une croche ; a faire en chaine 9 (G3).
+3. Rythme harmonique par defaut (AD) : tranchee, a) Style (reponse 3 a de Fx du 05/12, defaut depuis la 0.1.22).
 4. Nappe et Contrechant sur une instance neuve (AN, AO) : a) poses et sonores (actuel : en "Tous les roles", canaux 5 et
    6) ; b) poses mais muets ; c) retires (a ajouter par "+ Ajouter une voix").
-5. Controleur et macros (BA1, regle `assigner`) : a) le controleur se relie aux macros dans Live (MIDI Map sur Macro 1 a
+5. Controleur et macros (BA1, regle `assigner`) : tranchee par Fx le 16/12 : les deux (a en place, b a faire en
+   chaine 9, G4). a) le controleur se relie aux macros dans Live (MIDI Map sur Macro 1 a
    8 ; actuel) ; b) apprentissage MIDI dans le plugin (il lit les CC de son entree : piste armee ou en monitoring).
-6. Relacher S (solo, BA2) : a) toutes les voix posees rejouent (actuel) ; b) on revient aux muets d'avant le solo.
-7. Couleur du Contrechant (BA2) : a) lavande, deja dans droz::ui (actuel) ; b) ajouter "sable" a droz::ui (PR `commun:`).
+6. Relacher S (solo, BA2) : tranchee par Fx le 16/12 : b (a faire en chaine 9, G5). a) toutes les voix posees rejouent (actuel) ; b) on revient aux muets d'avant le solo.
+7. Couleur du Contrechant (BA2) : tranchee par Fx le 16/12 : b (chaine 9, G6). a) lavande, deja dans droz::ui (actuel) ; b) ajouter "sable" a droz::ui (PR `commun:`).
 8. Fond Papier de la partition (BA2, ecart a la charte "fond presque noir") : a) le garder dans Compost (actuel) ; b) le
    verser a droz::ui (paire papier / encre, PR `commun:`) ; c) le retirer.
-9. Titre de l'en-tete (BA1) : a) logo et COMPOST au centre (charte, `drawHeader` ; actuel) ; b) COMPOST a gauche comme la
+9. Titre de l'en-tete (BA1) : perimee depuis CE2 (0.1.46 : le titre au centre est le bouton de la banque
+   principale). a) logo et COMPOST au centre (charte, `drawHeader` ; actuel) ; b) COMPOST a gauche comme la
    maquette (evolution de `drawHeader`, PR `commun:`).
 
-10. Styles de la banque sur une instance neuve (BA3 ; annotation "tous allumes par defaut") : a) Pop rock seul allume
+10. Styles de la banque sur une instance neuve (BA3 ; annotation "tous allumes par defaut") : tranchee par Fx le
+   16/12 : b (a faire en chaine 9, G8). a) Pop rock seul allume
    (actuel : le son d'une instance neuve ne change pas) ; b) tous allumes (le dé et le classement melangent les douze).
-11. Grille texte et cases libres (BB) : SUPPOSE : a) la grille montre les accords joues, tires compris, et la poser
+11. Grille texte et cases libres (BB) : tombe avec le retrait du champ Grille (Fx, 16/12 ; chaine 9, G1). Etait : a) la grille montre les accords joues, tires compris, et la poser
    impose chaque accord ecrit (actuel ; "?" pour garder une case libre) ; b) la grille montre "?" pour les cases libres
    (on la relit telle quelle sans rien imposer, mais on ne voit plus l'accord tire).
-12. Grille texte, une mesure de 3 ou 4 accords (BB) : SUPPOSE : a) refusee dans le plugin (la case la plus courte dure
+12. Grille texte, une mesure de 3 ou 4 accords (BB) : tombe avec le retrait du champ Grille (G1). Etait : a) refusee dans le plugin (la case la plus courte dure
    une demi-mesure) et dans une recette a deux cases par mesure (actuel) ; b) cases d'un temps (Duree 1/4, a ajouter).
 
-13. Application autonome (BC) : SUPPOSE : a) une application JUCE propre a Compost, la meme fenetre plus une barre de
+13. Application autonome (BC) : tranchee par Fx le 30/12 : a (on garde Compost.exe). a) une application JUCE propre a Compost, la meme fenetre plus une barre de
    transport, sans le format Standalone de JUCE (actuel : il demanderait de changer `DROZ_FORMATS` pour tous les
    plugins) ; b) le format Standalone de JUCE (PR `commun:`, fenetre d'options de JUCE, pas de transport). Pose dans la
    boucle.

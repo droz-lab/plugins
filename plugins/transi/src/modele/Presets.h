@@ -4,8 +4,12 @@
 
 namespace transi
 {
+struct InfoPreset { juce::String nom, categorie; };
+/** Les presets d'usine, dans l'ordre de preset (i). */
+const std::vector<InfoPreset>& presetsUsine();
+const juce::StringArray& categoriesPresets();
 const juce::StringArray& nomsPresets();
 Etat preset (int i);
-/** Le depart d'un plugin neuf : trois lanes, un filtre chacune, un volume qui monte puis redescend. */
-Etat presetDepart();
+/** Celui d'un plugin neuf, fait par yoy. Il n'est pas dans la liste. */
+Etat presetInit();
 } // namespace transi

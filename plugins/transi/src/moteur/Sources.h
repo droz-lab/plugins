@@ -6,6 +6,7 @@
 #include "Outils.h"
 #include "Wavetable.h"
 #include "../modele/Banque.h"
+#include "../modele/Etat.h"
 #include <array>
 
 namespace transi
@@ -29,28 +30,71 @@ private:
     float pph[maxVoix][maxPartiels] {};
 };
 
-/** Lecture d'un sample : la hauteur ne depend pas de la vitesse (grains de 70 ms cales sur la forme d'onde), sauf en Tape. */
-class LecteurSample
+/** Le sample vu par un lecteur : la part a lire, dans son sens. Tout ce qui suit compte depuis `depart`. */
+struct Vue
+{
+    Vue (const Son& s, double depart, bool sensInverse) noexcept;
+    const float *l, *r, *mono;
+    int N, base;
+    double sr;
+    bool envers;
+};
+
+/** Un bloc de lane audio. Sa place dans le temps commande la lecture : la hauteur ne le decale jamais. A sa vitesse et sa hauteur
+    naturelles il est lu droit ; sinon par grains de 70 ms cales sur la forme d'onde. Quand il est deplace pendant le son,
+    l'ancienne lecture fond dans la nouvelle. */
+class LecteurBloc
 {
 public:
-    void prepare (double sampleRate) noexcept { sr = sampleRate; }
+    void prepare (double sampleRate) noexcept;
     void reset() noexcept;
-    /** vitesse : secondes de sample par seconde. pitch en demi-tons. reste : echantillons avant la fin imposee (Fit), ou grand. */
-    void rendre (const Son& s, double vitesse, float pitch, bool envers, bool boucle, bool tape, double reste, float* l, float* r, int n) noexcept;
-    double position() const noexcept { return x; } // en echantillons du sample, avant repli de boucle
-    /** Place lue dans le sample (0..1), tours de boucle replies. */
-    double part (const Son& s, bool boucle) const noexcept { return juce::jlimit (0.0, 1.0, avance (s, boucle) / s.longueur()); }
-    bool fini() const noexcept { return termine; }
+    /** e : temps ecoule (s) depuis le debut du bloc au premier echantillon, negatif s'il n'a pas commence. S'ajoute a l et r. */
+    void rendre (const Son& s, const Bloc& b, bool envers, double e, float pitch, float* l, float* r, int n) noexcept;
+    bool actif() const noexcept { return tetes[0].active || tetes[1].active; }
 
 private:
     struct Grain { double pos = 0, inc = 0; int age = -1; };
-    double avance (const Son& s, bool boucle) const noexcept;
-    void naitre (const Son& s, double centre, double inc, bool envers, bool boucle) noexcept;
-    double sr = 44100.0, x = 0;
-    int horloge = 0, sorti = 0;
-    Grain g[2];
-    int cote = 0;
-    bool termine = false;
+    struct Tete
+    {
+        void rendre (const Vue& v, const Bloc& b, float pitch, double sr, float* l, float* r, int n) noexcept;
+        void partir (double de) noexcept;
+        double e = 0;
+        float gain = 0, cible = 0, melange = 0;
+        bool active = false;
+        int horloge = 0, sorti = 0, cote = 0;
+        Grain g[2];
+    } tetes[2];
+    int ici = 0;
+    bool fini = false;
+    double sr = 44100.0, vitesse = 0;
+};
+
+/** Un sample qui tourne en boucle sans couture : la fin fond dans le debut, a puissance egale. Son propre bruit, dans une lane Noise. */
+class BruitPerso
+{
+public:
+    void reset() noexcept { pos = 0; tours = false; }
+    /** Remplit l et r. inc : echantillons du son par echantillon rendu. */
+    void rendre (const Son& s, double inc, float* l, float* r, int n) noexcept;
+
+private:
+    double pos = 0;
+    bool tours = false; // apres le premier tour seulement : l'attaque du fichier reste entiere
+};
+
+/** Frequency shifter : decale tout le spectre de hz (bande laterale unique, deux chaines de passe-tout). A zero, le son passe intact. */
+class DecaleurHz
+{
+public:
+    void prepare (double sampleRate) noexcept { sr = sampleRate; reset(); }
+    void reset() noexcept;
+    void traiter (float* l, float* r, int n, float hz, bool actif) noexcept;
+
+private:
+    struct PasseTout { float x1 = 0, x2 = 0, y1 = 0, y2 = 0; };
+    PasseTout etages[2][8];
+    float retard[2] {}, dose = 0, avant = 0;
+    double sr = 44100.0, phase = 0;
 };
 
 /** Une lane de grains, memes formules que CCB Granular (fenetre de Hann, compensation du recouvrement), hasard seme. */

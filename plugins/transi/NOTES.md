@@ -6,6 +6,11 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
 
 - 0.1.0 (29/12/2026) : premiere version complete, conforme a la maquette 3, plus le clic droit sur une lane qui reinitialise
   toutes ses automations. Mesuree et testee, pas encore jugee a l'oreille dans un DAW.
+- 0.2.0 (29/12/2026) : lane audio, retours de yoy (voir plus bas). Publiee a sa demande, pas encore jugee dans un DAW.
+- 0.3.0 (30/12/2026) : lane Sample retiree, lane Audio facon arrangement, navigateur et 80 presets, presets d'automation, tonalite, pre/post,
+  random a 150 %. Publiee.
+- 0.4.0 (30/12/2026) : Synth et Noise separes, bibliotheque de samples, Pitch general, depart MIDI, plus de mode Audio/Automation, tri
+  des presets par yoy (58). Testee, pas encore jugee dans un DAW.
 
 ## Comment c'est fait
 
@@ -21,13 +26,13 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
 
 ## Decisions
 
-- 44 parametres pour l'hote : fenetre, ligne centrale, jauge, entree du master, et volume, pitch, coupe-haut, passage des 10
+- 45 parametres pour l'hote : fenetre, ligne centrale, jauge (et sa zone au-dela de 100 %), entree du master, et volume, pitch, coupe-haut, passage des 10
   lanes. Le reste vit dans l'etat du plugin. Un reglage automatise dans le plugin suit sa courbe, pas l'hote.
 - Les valeurs sont ecrites en 0..1 dans le projet.
 - Changer la chaine d'effets pendant le son : les deux chaines se croisent, latences alignees (`Aligneur`), sinon clic.
 - Une lane coupee ne calcule rien.
 - Espace reste a l'hote (charte). Jouer se fait au bouton.
-- Largeur minimale 1110 : en dessous la barre du haut ne tient plus.
+- Largeur minimale 1250 (1110 avant la 0.3.0) : en dessous la barre du haut ne tient plus.
 - WAV glisse : ecrit dans Musique / Droz Transi, sous un nom neuf a chaque fois, car l'hote garde le lien vers le fichier.
 - Sons d'usine : enregistrements de yoy, qui confirme qu'ils sont a lui, et quelques sons fabriques. Voir `sons-usine/LISEZMOI.md`.
 
@@ -66,6 +71,46 @@ priorite) : a comparer a CPU sur un vrai Mac pendant une note.
 Laisse tel quel, choix de yoy : annuler remet les replis du master et des courbes maitresses comme ils etaient, pas ceux des lanes.
 Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 %).
 
+## 0.2.0 : lane audio et retours de yoy (29/12/2026)
+
+- Quatrieme type de lane, `audio` : un bloc pose dans le temps (`Bloc`, `couperBloc`, `tirerBloc`, `retournerBloc`, `bouclerBloc`
+  dans `Etat`). Sa place est gardee en temps musicaux depuis la ligne centrale (`temps`), sa vitesse ne suit pas le tempo.
+- `LecteurBloc` : le pitch passe par des grains centres sur l'instant lu, donc rien ne glisse. `DecaleurHz` : decalage en Hz par
+  paire de passe-tout ; exactement transparent a zero. Mesure : sample a sa place a moins de 3 ms pres, a tout pitch.
+- Un seul sample par lane (choix de yoy) : couper en deux ou dupliquer cree une lane juste dessous, memes effets, meme graine.
+- Aucun random ne touche au son, a la place, aux bords ni aux fondus d'une lane audio. Le random Sources la saute.
+- Dans le delai et la reverb, seuls quatre reglages chacun sont automatisables (`automatisable`). Une courbe ou un LFO de la 0.1.0
+  pose ailleurs est retire a la lecture ; la valeur du potard reste.
+- Resonance : 30 % au plus apres tout random (`plafonner`), courbes et liens compris.
+- Master : deux LFO aussi. Sur le volume et l'entree du master, un LFO ne fait que creuser.
+- Molette : une lane qui se replie sous la souris ne passe pas le geste a la suivante (verrou de 400 ms, `ListeLanes::molette`).
+- Relecture par un second agent avant publication, corrige avec tests : la boucle d'un fichier entier claquait (`Boucleur` : le
+  raccord fond avec ce qui suit, sinon ce qui precede, sinon rapproche les deux bouts) ; annuler pendant un geste arrete le geste
+  meme si l'ecran s'est rafraichi entre-temps (`Contexte::compte`) ; un Decalage Hz a zero reste a zero sous les randoms ;
+  couper suit la grille.
+- Laisse : une coupe est jointive au tempo ou elle est faite (place en temps, longueur en secondes) ; si le tempo change ensuite,
+  un trou ou un recouvrement apparait. C'est la consequence du choix "le sample garde sa vitesse".
+- Le glisser-deposer d'un fichier et la mise en page du crayon sont testes sous Linux ; a verifier dans un DAW, Mac et Windows.
+
+## 0.3.0 : samples, presets, tonalite (30/12/2026)
+
+- `Lane::blocs` : jusqu'a 64 `RefSample`, chacun son `num`. `poserBloc` remplace un bloc et recouvre ce qu'il gagne ; `croiser` fait le
+  fondu enchaine ; un reglage qui allonge s'arrete au voisin (`Bouge::rien`). Un geste repart toujours de l'etat d'avant.
+- Au plus quatre samples a la fois par voix (`Joueur`) : deux qui se croisent, plus ceux d'une version precedente qui s'eteint.
+- Jauge : `rnd_amount` garde ses 0..100 %, la suite est un parametre neuf, `rnd_wild`. Une automation d'avant relit donc le meme pourcentage.
+- Version d'etat 2. Anciens projets : `convertirSamples` a la lecture. Un LFO sur le volume ou l'entree passait avant les effets et le Passage
+  apres : c'est ce que `depuisArbre` rend quand le projet n'en dit rien (test : meme son a l'echantillon pres).
+- Les huit premiers presets : ceux sans sample sonnent a l'identique. Les autres gardent leur forme a 1 ou 2 dB pres (sons d'usine
+  normalises, lecteur different).
+- `niveaux[]` dans `PresetsUsine.h` : correction mesuree (400 ms les plus forts, ponderation K) vers -11, ou -15 pour Ear candy. A refaire
+  pour un preset ajoute ou change.
+- Navigateur propre au plugin : la bibliotheque commune (`droz::ui::Bibliotheque`) a des sous-categories fixes qui ne vont pas ici. Elle
+  utilise les controles `droz::ui`. Fichiers dans Documents/Droz/Transi, `DROZ_DONNEES` pour les tests.
+- Un preset recu (`.transi`) s'ajoute en usine en le relisant puis en l'ecrivant dans `PresetsUsine.h`, a la fin de la liste.
+
+- Relecture avant sortie (second agent, dix points, tous corriges avec leurs tests) : 64 samples au plus meme quand un geste coupe un voisin,
+  tonalite du patch trouvee une fois puis gardee (`figerCle`), deux presets du meme nom jamais confondus, noms interdits par Windows.
+
 ## Mesures
 
 - Calcul : 9 a 22 % d'un coeur selon le preset (machine de test chargee), une lane coupee 0.
@@ -73,11 +118,35 @@ Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 
 
 ## Essayer
 
-- `DrozTransi_tests_transi modele`, `moteur`, `raccords`, `plugin`, `interface`, `clics` : a lancer ensemble, moins d'une minute.
-- `DrozTransi_tests_transi captures <dossier> 2` : neuf ecrans en PNG.
-- `DrozTransi_tests_transi rendus <dossier>` : un WAV par preset, avec le temps de calcul.
+- `DrozTransi_tests_transi modele`, `moteur`, `raccords`, `plugin`, `interface`, `clics`, `audio` : a lancer ensemble, moins d'une minute.
+- `DrozTransi_tests_transi captures <dossier> 2` : quatorze ecrans en PNG.
+- `DrozTransi_tests_transi rendus <dossier> [part parts]` : un WAV par preset, avec le temps de calcul. En quatre parts a la fois : 40 s.
 
 ## Essaye et abandonne
 
 - Page d'apercu avec outil Courber : inutile dans le plugin, Alt suffit.
 - Largeur minimale 900 : les boutons Automations et Sources disparaissaient.
+
+## 0.4.0 (30/12/2026)
+
+- Charger ne posait rien : il remplacait en silence le sample choisi. Il ajoute maintenant un bloc a la tete de lecture.
+- `Type::noise` s'ajoute a la fin des types. A la lecture, une lane synthe avec bruit et onde est coupee en deux (`separer`) ; a dix
+  lanes elle reste entiere (`Lane::mixte`). Test : meme son a moins de -70 dB d'ecart.
+- La Tonalite d'un ancien projet devient des pitchs une fois pour toutes (`convertirTon`). `Etat::hauteur` est le Pitch general ;
+  dans un preset enregistre il est fondu dans les lanes (`figerHauteur`).
+- `Etat::depart` : d'ou part la note. Le rendu de fond, lui, est toujours entier.
+- Presets faits par yoy : `presets-usine/*.transi`. Dans `PresetsUsine.h`, `rogne` = silence retire au debut (en temps), `niveau` = dB
+  ajoutes a l'entree du master. Les deux sont mesures : -11 LUFS au plus fort, -15 pour Ear candy, depart a moins de 33 dB du maximum.
+  Un test refuse un preset d'usine qui attend plus de 0,75 s.
+- `Extinction` : sous -72 dB la queue s'efface. Sans elle, la reverb d'Init trainait plus de dix secondes, inaudible.
+- `juce::String (x, 0)` n'arrondit pas : il ecrit toutes les decimales. Passer par `roundToInt`.
+- Abandonne : le mode Audio/Automation (touche A), le preset Depart, 30 presets de la 0.3.0 (choix de yoy).
+
+Relecture par un second agent (30/12/2026), rien de bloquant. Corrige : fichier illisible qui bloquait les fleches, tirages qui piochaient
+dans les sons seulement parcourus, ancienne tonalite d'un granulaire perdue si l'hote sauve aussitot, molette du Pitch, dossier de
+samples relu a chaque clic, tete de lecture apres Annuler, courbe de vitesse d'un LFO au passage Hz / Sync.
+Laisse :
+- Les sons parcourus restent en memoire jusqu'a la fermeture du plugin (30 Mo pour une minute), pas dans le projet.
+- Preset enregistre avec une courbe de pitch et un Pitch general tous deux extremes : ecrete a 48 demi-tons.
+- Ancien synthe avec bruit dont le DAW automatisait le volume, le pitch, le coupe-haut ou le passage : l'automation ne suit que
+  l'onde, pas la nouvelle lane de bruit.

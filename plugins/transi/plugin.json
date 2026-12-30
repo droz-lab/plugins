@@ -3,7 +3,7 @@
   "cible": "DrozTransi",
   "code": "Dro2",
   "type": "instrument",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "auteur": "yoy",
-  "description": "Fabrique des transitions : whoosh, riser et downfall, en lanes de synthé, de sample et de granulaire"
+  "description": "Fabrique des transitions : whoosh, riser et downfall, en lanes de synth, de noise, d'audio et de granulaire, avec 58 presets"
 }

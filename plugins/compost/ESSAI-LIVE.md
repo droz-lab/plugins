@@ -29,6 +29,26 @@ L'ancien Set du M2 (meme chemin, 0.1.10, quatre roles) n'est plus tenu a jour.
 | 7 Contrechant | Compost.amxd, Cello Strings | Pupitre, Contrechant | 6 | violoncelle |
 | A Reverb, B Delay | retours du Set par defaut | - | - | - |
 
+### Sur M2 depuis la 0.1.50 : `Compost test 0.1.50.als`, avec Humus (30/12/2026)
+
+Le Set d'ecoute de Fx est maintenant `C:\PROJETS\0_TOOLS\Compost test Project\Compost test 0.1.50.als` sur M2 (152 BPM),
+huit pistes, une par role, chacune avec `Compost.amxd` puis son instrument. Le tableau ci-dessus decrit l'ancien Set
+de Backup. Pas de piste en double (demande de Fx) : Humus 0.3.0 remplace le son de Live sur les roles qu'il sait tenir.
+
+| Piste | Instrument | Humus : Role, son (reglages de `Humus_demo`) |
+|---|---|---|
+| Basse | Humus | Basse, basse psy (`sonPsy`) |
+| Accords | Grand Piano | - |
+| Arpege | Plucked Keys | - |
+| Melodie | Humus | Melodie, melodie pincee (`sonMelodiePincee`) |
+| Batterie | 909 Core Kit | - |
+| Nappe | Humus | Nappe, nappe voyelles (`sonNappeVoyelles`) |
+| Contrechant | Cello Strings | - |
+| FX | Drum Rack | - |
+
+Sons remplaces : Bassic (Meld), Lead Thing, Analog Soft Pad. Un nouveau role d'Humus = il remplace l'instrument de
+sa piste. Copie du Set d'avant : `Backup\Compost test 0.1.50 [avant Humus 2026-12-30].als`.
+
 Sons : presets de la Core Library de Live 12 Suite, rien de tiers. Ecoute (le son interne de Compost) a 0 % partout.
 
 Regles :

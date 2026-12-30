@@ -1,0 +1,20 @@
+[grille 1] i | VII | i | VI | i | VII | i | VI
+[grille 2] i | iv | i | iv | i | iv | i | iv
+[accords] 16 cases (chiffrage : hauteurs de la basse vers le haut)
+i : 48 55 63 72
+VII : 46 58 65 74
+i : 48 55 63 72
+VI : 44 56 63 72
+i : 48 55 63 72
+VII : 46 58 65 74
+i : 48 55 63 72
+VI : 44 56 63 72
+i : 48 55 63 72
+iv : 53 56 65 72
+i : 48 55 63 72
+iv : 53 56 65 72
+i : 48 55 63 72
+iv : 53 56 65 72
+i : 48 55 63 72
+iv : 53 56 65 72
+[export piste 2] 64 notes, empreinte adfa3a4e5f39f45b

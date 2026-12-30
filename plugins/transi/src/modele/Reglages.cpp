@@ -1,4 +1,5 @@
 #include "Reglages.h"
+#include <algorithm>
 #include <cmath>
 
 namespace transi
@@ -42,12 +43,12 @@ juce::String texteDe (int id, float y)
 {
     const auto& q = reglage (id);
     const float x = vraie (id, y);
-    auto n = [] (float v, int d) { return juce::String (v, d); };
+    auto n = [] (float v, int d) { return d > 0 ? juce::String (v, d) : juce::String (juce::roundToInt (v)); };
     switch (q.unite)
     {
         case Unite::dB: return q.a <= -59.0f && y <= 0.0f ? juce::String ("silence") : (x > 0.05f ? "+" : "") + n (x, 1) + " dB";
         case Unite::pan: return std::abs (x) < 1.0f ? juce::String ("centre") : n (std::abs (x), 0) + (x < 0 ? " G" : " D");
-        case Unite::Hz: return x >= 1000.0f ? n (x / 1000.0f, x >= 10000.0f ? 1 : 2) + " kHz" : n (x, x < 10.0f ? 2 : 0) + " Hz";
+        case Unite::Hz: return std::abs (x) >= 1000.0f ? n (x / 1000.0f, std::abs (x) >= 10000.0f ? 1 : 2) + " kHz" : n (x, std::abs (x) < 10.0f ? 2 : 0) + " Hz";
         case Unite::dt: return (x > 0.05f ? "+" : "") + n (x, 1) + " dt";
         case Unite::fois: return n (x, 2) + " x";
         case Unite::s: return n (x, 2) + " s";
@@ -82,7 +83,7 @@ float normeDepuisTexte (int id, const juce::String& t)
 const InfoFx& infoFx (int fx) noexcept
 {
     static const InfoFx infos[nbFx] = {
-        { "filter", "Filtre", { f_lp, f_hp, f_res, f_drv }, { f_lp, f_hp, f_res, f_drv }, chFiltre },
+        { "filter", "Filtre", { f_hp, f_lp, f_res, f_drv }, { f_hp, f_lp, f_res, f_drv }, chFiltre },
         { "crush", "Crush", { c_bits, c_rate, c_mix }, { c_bits, c_rate, c_mix }, chCrush },
         { "dist", "Distorsion", { d_drv, d_tone, d_mix }, { d_drv, d_tone, d_mix }, chDisto },
         { "mb", "Multibande", { m_amt, m_time }, { m_amt, m_time }, -1 },
@@ -112,6 +113,15 @@ int fxDe (int id) noexcept
     return -1;
 }
 
+bool automatisable (int id) noexcept
+{
+    const int f = fxDe (id);
+    if (f != fxDelai && f != fxReverb)
+        return id != au_gain;
+    const auto& c = infoFx (f).carte;
+    return std::find (c.begin(), c.end(), id) != c.end();
+}
+
 const std::vector<int>& fxPossibles (Type t) noexcept
 {
     static const std::vector<int> lane { fxFiltre, fxCrush, fxDisto, fxMulti, fxDelai, fxReverb },
@@ -121,7 +131,7 @@ const std::vector<int>& fxPossibles (Type t) noexcept
 
 const char* cleChoix (int c) noexcept
 {
-    static const char* n[nbVerrousChoix] = { "table", "noise", "fmode", "cmode", "dmode", "dlmode", "rmode", "dlsync", "dltc", "dlpp", "rpsync", "uni", "root",
+    static const char* n[nbVerrousChoix] = { "table", "noise", "fmode", "cmode", "dmode", "dlmode", "rmode", "dlsync", "dltc", "dlpp", "rpsync", "uni", "root", "lfo1sync", "lfo2sync",
                                              "smp", "shape0", "shape1" };
     return n[juce::jlimit (0, (int) nbVerrousChoix - 1, c)];
 }
@@ -134,7 +144,7 @@ const juce::StringArray& nomsChoix (int c)
         u ({ "Blanc", "Rose", "Vinyle", "Digital", "Vent", "Pluie", "Radio" }),
         u ({ "Ladder", "Diode", "Clean" }), u ({ "Linear", "µ-law", "Sampler" }), u ({ "Soft", "Tube", "Diode", "Fuzz", "Fold" }),
         u ({ "Stereo", "Ping-Pong", "Mid-Side" }), u ({ "Modern", "Vintage" }), u ({ "ms", "Sync" }), u ({ "Tape", "Jump" }), u ({ "Gauche", "Droite" }),
-        u ({ "ms", "Sync" }), {}, {}
+        u ({ "ms", "Sync" }), {}, {}, u ({ "Hz", "Sync" }), u ({ "Hz", "Sync" })
     };
     return noms[juce::jlimit (0, (int) nbChoix - 1, c)];
 }
@@ -145,11 +155,20 @@ const juce::StringArray& nomsFormes()
     return n;
 }
 
+const std::vector<Division>& divisions() noexcept
+{
+    static const std::vector<Division> d { { "4 mes.", 16 }, { "2 mes.", 8 }, { "1 mes.", 4 }, { "1/2", 2 }, { "1/2 T", 4.0 / 3 }, { "1/4", 1 }, { "1/4 T", 2.0 / 3 },
+                                           { "1/8", .5 }, { "1/8 T", 1.0 / 3 }, { "1/16", .25 }, { "1/16 T", 1.0 / 6 }, { "1/32", .125 } };
+    return d;
+}
+int divisionDe (float y) noexcept { return juce::jlimit (0, (int) divisions().size() - 1, (int) (y * (float) divisions().size())); }
+float normeDivision (int d) noexcept { return ((float) d + 0.5f) / (float) divisions().size(); }
+
 const std::vector<int>& reglagesSource (Type t)
 {
-    static const std::vector<int> synth { wt_lvl, wt_pos, wt_det, wt_bld, wt_spr, wt_str, wt_shift, nz_lvl, nz_tone }, sample { sm_scan },
-        grain { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }, rien;
-    return t == Type::synth ? synth : t == Type::sample ? sample : t == Type::grain ? grain : rien;
+    static const std::vector<int> synth { wt_lvl, wt_pos, wt_det, wt_bld, wt_spr, wt_str, wt_shift }, noise { nz_lvl, nz_tone }, sample { sm_scan },
+        grain { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }, audio { au_hz }, rien;
+    return t == Type::synth ? synth : t == Type::noise ? noise : t == Type::sample ? sample : t == Type::grain ? grain : t == Type::audio ? audio : rien;
 }
 
 const std::vector<int>& reglagesDe (Type t)
@@ -159,18 +178,18 @@ const std::vector<int>& reglagesDe (Type t)
         std::vector<int> v;
         auto ajoute = [&v] (const std::vector<int>& l) { v.insert (v.end(), l.begin(), l.end()); };
         if (type == Type::master)
-            ajoute ({ m_in });
+            ajoute ({ m_in, pan, passage, pass_w });
         else
         {
             ajoute ({ vol, pan, pitch, passage, pass_w, out });
             ajoute (reglagesSource (type));
-            ajoute ({ l1_spd, l1_amt, l2_spd, l2_amt });
         }
+        ajoute ({ l1_spd, l1_amt, l2_spd, l2_amt });
         for (int f : fxPossibles (type))
             ajoute (infoFx (f).ids);
         return v;
     };
-    static const std::vector<int> listes[4] = { fait (Type::synth), fait (Type::sample), fait (Type::grain), fait (Type::master) };
+    static const std::vector<int> listes[6] = { fait (Type::synth), fait (Type::sample), fait (Type::grain), fait (Type::master), fait (Type::audio), fait (Type::noise) };
     return listes[(int) t];
 }
 
@@ -178,9 +197,11 @@ juce::String nomType (Type t)
 {
     switch (t)
     {
-        case Type::synth: return juce::String::fromUTF8 ("Synthé");
+        case Type::synth: return "Synth";
+        case Type::noise: return "Noise";
         case Type::sample: return "Sample";
         case Type::grain: return "Granulaire";
+        case Type::audio: return "Audio";
         case Type::master: break;
     }
     return "Master";

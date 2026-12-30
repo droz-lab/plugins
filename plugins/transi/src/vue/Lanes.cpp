@@ -74,6 +74,61 @@ void Puce::mouseUp (const juce::MouseEvent& e)
         choisir();
 }
 
+// ---------------------------------------------------------------- fader
+Fader::Fader (Contexte& contexte, int i) : SansClicDroit<juce::Slider> (juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight), ctx (contexte), uid (i), id (i == uidMaster ? (int) m_in : (int) out)
+{
+    setRange (0, 1);
+    setTextBoxStyle (juce::Slider::TextBoxRight, false, 62, 20);
+    textFromValueFunction = [this] (double v)
+    {
+        const auto* l = ctx.lane (uid);
+        return l != nullptr && l->automatise (id) ? juce::String ("courbe") : texteDe (id, (float) v);
+    };
+    valueFromTextFunction = [this] (const juce::String& t) { return (double) normeDepuisTexte (id, t); };
+    setDoubleClickReturnValue (true, norme (id, 0));
+    setWantsKeyboardFocus (false);
+    setSliderSnapsToMousePosition (false);
+    onValueChange = [this] { ctx.p.modifier ([this] (Etat& x) { if (auto* l = x.lane (uid)) l->v[(size_t) id] = (float) getValue(); }); ctx.suite(); };
+    onDragEnd = [this] { ctx.fini(); };
+    synchroniser();
+}
+void Fader::synchroniser()
+{
+    const auto* l = ctx.lane (uid);
+    if (l == nullptr)
+        return;
+    const bool a = l->automatise (id);
+    if (! isMouseButtonDown())
+        setValue (l->v[(size_t) id], juce::dontSendNotification);
+    setEnabled (! a);
+    setTooltip (a ? transi::nomDe (id) + fr (" suit une courbe : elle se règle dans le dessin.")
+                  : (uid == uidMaster ? fr ("Volume : l'Entrée du master") : fr ("Volume de la lane, après ses effets (Sortie)")) + fr (". Double-clic : 0 dB."));
+    updateText();
+}
+
+float Fader::xNiveau() const { return niveau < .001f ? 0.0f : (float) getPositionOfValue (juce::jlimit (0.0f, 1.0f, norme (id, juce::Decibels::gainToDecibels (niveau)))); }
+void Fader::mesurer()
+{
+    const float x = xNiveau();
+    niveau = juce::jmax (ctx.p.niveau (uid), niveau * .87f);
+    if (std::abs (xNiveau() - x) >= .5f)
+        repaint();
+}
+void Fader::paint (juce::Graphics& g)
+{
+    juce::Slider::paint (g);
+    const float x0 = (float) getPositionOfValue (0), x = xNiveau(), zero = (float) getPositionOfValue (norme (id, 0)), y = (float) getHeight() - 4;
+    if (x <= x0)
+        return;
+    g.setColour (c::evolution);
+    g.fillRect (x0, y, juce::jmin (x, zero) - x0, 3.0f);
+    if (x > zero) // au-dessus de 0 dB
+    {
+        g.setColour (c::accent);
+        g.fillRect (zero, y, x - zero, 3.0f);
+    }
+}
+
 // ---------------------------------------------------------------- une ligne
 Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (contexte, r, r < 0 ? contexte.e().maitresses[(size_t) Contexte::maitresse (r)].ouverte : contexte.lane (r)->ouverte), ctx (contexte), liste (l0)
 {
@@ -85,7 +140,7 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
     fleche->onClick = [this] { plier(); };
     addAndMakeVisible (*fleche);
     if (rang > 0)
-        setTooltip (fr ("Glisser pour déplacer la lane. Double-clic sur le nom : renommer. Alt + molette : sa hauteur. Clic droit : réinitialiser ses automations, dupliquer, supprimer."));
+        setTooltip (fr ("Glisser pour déplacer la lane. Double-clic sur le nom : renommer. Alt + molette : sa hauteur, jusqu'à la replier. Clic droit : réinitialiser ses automations, dupliquer, supprimer."));
 
     auto bouton = [this] (const juce::String& t, const juce::String& bulle, bool on, std::function<void()> f)
     {
@@ -119,19 +174,11 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
     }
     if (l != nullptr)
     {
-        auto b = std::make_unique<BoutonDe>();
-        b->setTooltip ("Random des automations de cette lane seulement");
+        auto b = std::make_unique<DeLane>();
+        b->setTooltip (fr ("Random des automations de cette lane seulement. Clic droit : automations, source ou tout."));
         b->setEnabled (! verrou);
         b->setWantsKeyboardFocus (false);
-        b->onClick = [this]
-        {
-            if (ctx.dose() <= 0)
-                return ctx.dire (fr ("La jauge du random est à 0 % : rien ne change."));
-            const auto qui = ctx.nom (rang);
-            ctx.oublierPoints();
-            ctx.changer ([this] (Etat& x) { x = varierAutomations (x, (float) ctx.dose(), ctx.graine(), rang); });
-            ctx.dire ("Nouvelles automations dans " + qui + fr (". Rien d'autre ne bouge."));
-        };
+        b->onClick = [this] { ctx.tirer (rang, Contexte::Quoi::automations); };
         ajoute (tete, std::move (b), 24);
     }
     {
@@ -143,13 +190,15 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
     if (ouvre)
     {
         if (rang > 0)
-            for (auto t : { Type::synth, Type::sample, Type::grain })
+            for (auto t : typesDeLane)
             {
                 types.push_back (bouton (nomType (t), "Source de la lane", l->type == t, [this, t] { ctx.oublierPoints(); ctx.vue.onglet = 0; ctx.vue.module = -1; ctx.changerLane (rang, [t] (Lane& x) { changerType (x, t); }); }));
                 addAndMakeVisible (*types.back());
             }
         if (l != nullptr)
         {
+            fader = std::make_unique<Fader> (ctx, rang);
+            addAndMakeVisible (*fader);
             const auto id = l->act;
             const auto lien = l->liens[(size_t) id];
             for (int i : reglagesDe (l->type))
@@ -179,12 +228,12 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
                     n->setTooltip (bout == 0 ? fr ("Valeur quand la courbe maîtresse est en bas. Glisser") : fr ("Valeur quand la courbe maîtresse est en haut. Glisser"));
                     n->defaut = (float) bout;
                     n->lire = [this, id, bout] { const auto* z = ctx.lane (rang); return z == nullptr ? 0.0f : bout == 0 ? z->liens[(size_t) id].a : z->liens[(size_t) id].b; };
-                    n->ecrire = [this, id, bout] (float v) { ctx.p.modifier ([&] (Etat& x) { if (auto* z = x.lane (rang)) (bout == 0 ? z->liens[(size_t) id].a : z->liens[(size_t) id].b) = v; }); dessin.repaint(); };
+                    n->ecrire = [this, id, bout] (float v) { ctx.p.modifier ([&] (Etat& x) { if (auto* z = x.lane (rang)) { auto& k = z->liens[(size_t) id]; (bout == 0 ? k.a : k.b) = v; k.hasard = false; } }); dessin.repaint(); };
                     n->fini = [this] { ctx.fini(); };
                     n->texte = [this, id, bout] (float v) { const auto* z = ctx.lane (rang); return z == nullptr ? juce::String() : (bout == 0 ? fr ("de ") : fr ("à ")) + ctx.texte (*z, id, v); };
                     ajoute (puces, std::move (n), 96);
                 }
-                ajoute (puces, bouton ("Inverser", fr ("Échanger le minimum et le maximum"), false, [this, id] { ctx.changerLane (rang, [id] (Lane& x) { std::swap (x.liens[(size_t) id].a, x.liens[(size_t) id].b); }); }), largeurBouton ("Inverser"));
+                ajoute (puces, bouton ("Inverser", fr ("Échanger le minimum et le maximum"), false, [this, id] { ctx.changerLane (rang, [id] (Lane& x) { auto& k = x.liens[(size_t) id]; std::swap (k.a, k.b); k.hasard = false; }); }), largeurBouton ("Inverser"));
                 ajoute (puces, bouton (fr ("Délier"), "Garder la forme en courbe libre", false, [this, id] { ctx.delier (rang, id); }), largeurBouton (fr ("Délier")));
             }
             else
@@ -224,12 +273,28 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
                 ctx.ouvrir (menu, q);
             };
             ajoute (puces, std::move (b), largeurBouton (fr ("+ Lier un réglage")));
+            ajoute (puces, bouton ("Lier au hasard", fr ("Des réglages pris au hasard dans tout le projet suivent cette courbe : la jauge du random dit combien, 1 par 10 %, 15 au plus. Recliquer remplace ceux du tirage d'avant. Ce que tu as lié, dessiné ou verrouillé ne bouge pas."), false, [this, mi]
+            {
+                if (ctx.dose() <= 0)
+                    return ctx.dire (fr ("La jauge du random est à 0 % : rien ne change."));
+                ctx.oublierPoints();
+                ctx.changer ([&] (Etat& x) { x = lierAuHasard (x, mi, (float) ctx.dose(), ctx.graine()); });
+                int n = 0;
+                ctx.e().chaque ([&] (const Lane& x) { for (const auto& k : x.liens) n += k.m == mi && k.hasard ? 1 : 0; });
+                ctx.dire (juce::String (n) + fr (n > 1 ? " réglages liés au hasard." : " réglage lié au hasard."));
+            }), largeurBouton ("Lier au hasard"));
         }
         if (l == nullptr || ! l->liens[(size_t) l->act].actif())
         {
             auto f = bouton ("Formes", fr ("Montée, chute, saccade, miroir..."), false, {});
             f->onClick = [this, q = f.get()] { ctx.ouvrir (ctx.menuFormes (rang), q); };
             ajoute (puces, std::move (f), largeurBouton ("Formes"));
+        }
+        if (l != nullptr)
+        {
+            auto f = bouton ("Presets", fr ("Poser plusieurs courbes d'un coup, calées sur la ligne centrale. Seuls les réglages du preset sont remplacés. Enregistre aussi les tiennes."), false, {});
+            f->onClick = [this, q = f.get()] { ctx.ouvrir (ctx.menuAutomations (rang), q); };
+            ajoute (puces, std::move (f), largeurBouton ("Presets"));
         }
     }
     // Un clic droit n'importe ou sur la lane ouvre son menu ; le dessin ouvert a le sien, plus complet
@@ -280,13 +345,15 @@ void Rangee::resized()
         d.removeFromLeft (q->getWidth() + 2);
     }
     zoneNom = t.withTrimmedLeft (4);
-    int x = 10;
+    int xt = 8;
     for (auto& b : types)
     {
-        const int k = largeurBouton (b->getButtonText()) - 4;
-        b->setBounds (x, 34, k, 22);
-        x += k + 3;
+        const int l = largeurBouton (b->getButtonText()) - 5; // les quatre tiennent dans la tete
+        b->setBounds (xt, 34, l, 22);
+        xt += l + 2;
     }
+    if (fader != nullptr)
+        fader->setBounds (8, types.empty() ? 36 : 62, largeurTete - 18, 20);
     auto z = getLocalBounds().withTrimmedLeft (largeurTete + 1);
     dessin.setBounds (ouverte() ? z.withTrimmedTop (ranger (getWidth(), true)) : z);
 }
@@ -313,15 +380,22 @@ void Rangee::paint (juce::Graphics& g)
     if (l == nullptr)
         ctx.e().chaque ([&] (const Lane& x) { for (const auto& k : x.liens) liens += k.m == Contexte::maitresse (rang) ? 1 : 0; });
     const auto sous = l == nullptr ? juce::String (liens) + (liens > 1 ? fr (" liés") : fr (" lié")) : rang == uidMaster ? juce::String ("effets") : nomType (l->type);
+    auto place = zoneNom;
+    if (l != nullptr && l->couleur >= 0)
+    {
+        g.setColour (teinte (*l, c::dim).withMultipliedAlpha (al));
+        g.fillEllipse (place.removeFromLeft (8).toFloat().withSizeKeepingCentre (8, 8));
+        place.removeFromLeft (5);
+    }
     g.setFont (f);
     g.setColour ((rang < 0 ? c::variation : c::text).withMultipliedAlpha (al));
-    g.drawText (n, zoneNom, juce::Justification::centredLeft, true);
+    g.drawText (n, place, juce::Justification::centredLeft, true);
     const int lg = largeurTexte (f, n) + 7;
-    if (zoneNom.getWidth() - lg > 24)
+    if (place.getWidth() - lg > 24)
     {
         g.setFont (droz::ui::body (12.0f));
         g.setColour (c::dim.withMultipliedAlpha (al));
-        g.drawText (sous, zoneNom.withTrimmedLeft (lg), juce::Justification::centredLeft, true);
+        g.drawText (sous, place.withTrimmedLeft (lg), juce::Justification::centredLeft, true);
     }
 }
 
@@ -331,7 +405,12 @@ void Rangee::mouseDown (const juce::MouseEvent& e)
         return;
     if (e.mods.isPopupMenu())
     {
-        if (e.eventComponent != &dessin || ! ouverte())
+        if (dynamic_cast<DeLane*> (e.eventComponent) != nullptr)
+        {
+            if (e.eventComponent->isEnabled())
+                ctx.ouvrir (ctx.menuDe (rang), e.eventComponent);
+        }
+        else if (e.eventComponent != &dessin || ! ouverte())
         {
             ctx.choisir (rang);
             ctx.ouvrir (ctx.menuLane (rang));
@@ -373,12 +452,39 @@ void Rangee::mouseDoubleClick (const juce::MouseEvent& e)
 
 void Rangee::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d)
 {
-    if (! e.mods.isAltDown() || ! ouverte())
+    if (! e.mods.isAltDown())
         return Component::mouseWheelMove (e, d); // la pile defile
     if (d.isInertial || e.mods.isAnyMouseButtonDown())
         return; // l'elan d'un defilement, ou un geste en cours : on n'y touche pas
     const float sens = d.isReversed ? -1.0f : 1.0f;
-    cran += sens * (std::abs (d.deltaY) > std::abs (d.deltaX) ? d.deltaY : d.deltaX) * 160.0f;
+    const auto maintenant = juce::Time::getMillisecondCounter();
+    auto* qui = this;
+    if (maintenant - liste.dateMolette < 400)
+        if (auto* q = liste.rangee (liste.molette))
+            qui = q;
+    liste.molette = qui->rang;
+    liste.dateMolette = maintenant;
+    qui->grandir (sens * (std::abs (d.deltaY) > std::abs (d.deltaX) ? d.deltaY : d.deltaX) * 160.0f);
+}
+
+void Rangee::grandir (float d)
+{
+    if (! ctx.existe (rang))
+        return;
+    constexpr float seuil = 12.0f; // un vrai cran de molette, pas un frolement du pave tactile
+    if (d * cran < 0)
+        cran = 0;
+    cran += d;
+    const int hauteur = rang < 0 ? ctx.e().maitresses[(size_t) Contexte::maitresse (rang)].hauteur : ctx.lane (rang)->hauteur;
+    if (! ouverte() || (hauteur <= hauteurMin && cran < 0))
+    {
+        if (ouverte() ? cran <= -seuil : cran >= seuil)
+        {
+            cran = 0;
+            plier();
+        }
+        return;
+    }
     const int pas = (int) cran;
     cran -= (float) pas;
     if (pas == 0)
@@ -443,7 +549,7 @@ ListeLanes::ListeLanes (Contexte& contexte) : ctx (contexte), maitresse (fr ("+ 
     nouvelle.onClick = [this]
     {
         juce::PopupMenu menu;
-        for (auto t : { Type::synth, Type::sample, Type::grain })
+        for (auto t : typesDeLane)
             menu.addItem (nomType (t), [&x = ctx, t]
             {
                 const int uid = x.e().uidLibre();
@@ -457,7 +563,10 @@ ListeLanes::ListeLanes (Contexte& contexte) : ctx (contexte), maitresse (fr ("+ 
                     auto l = nouvelleLane (t, uid);
                     l.ouverte = true;
                     l.fx[fxFiltre] = true;
-                    l.courbes[vol] = { { -1, 0, 0 }, { 0, norme (vol, 0), 0 }, { 1, 0, 0 } };
+                    if (t == Type::audio)
+                        l.blocs.clear(); // vide : on y depose ses sons
+                    else
+                        l.courbes[vol] = { { -1, 0, 0 }, { 0, norme (vol, 0), 0 }, { 1, 0, 0 } };
                     e.lanes.push_back (l);
                 });
                 x.vue.rang = uid;
@@ -544,6 +653,12 @@ void ListeLanes::bougerTete (double u)
         r->dessin.bougerTete (u);
 }
 
+void ListeLanes::curseurs()
+{
+    for (auto& r : rangees)
+        r->dessin.curseur (juce::ModifierKeys::getCurrentModifiers());
+}
+
 void ListeLanes::viser (int rang, int y)
 {
     juce::ignoreUnused (rang);
@@ -600,6 +715,16 @@ void ListeLanes::paintOverChildren (juce::Graphics& g)
     {
         g.setColour (c::accent);
         g.drawRect (r->getBounds(), 2);
+        const auto z = r->dessin.getBounds() + r->getPosition();
+        g.fillRect (z.getX() + (int) (depotU * z.getWidth()), z.getY(), 2, z.getHeight());
+    }
+    else if (depot == rangVide)
+    {
+        const auto z = getLocalBounds().removeFromBottom (m::row + 6).withTrimmedLeft (maitresse.getRight() + 130);
+        g.setColour (c::accent);
+        g.setFont (droz::ui::body (13.0f));
+        g.drawText (fr ("Lâche ici : une nouvelle lane avec ce son"), z, juce::Justification::centredLeft, true);
+        g.fillRect (0, z.getY() - 1, getWidth(), 2);
     }
 }
 } // namespace transi::vue

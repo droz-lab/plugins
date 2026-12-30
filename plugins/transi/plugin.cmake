@@ -23,6 +23,9 @@ target_include_directories(${cible} PRIVATE "${transi_ccb}")
 
 # Sons d'usine : enregistres ou fabriques par yoy et pour ce plugin, voir sons-usine/LISEZMOI.md.
 file(GLOB transi_usine CONFIGURE_DEPENDS "${dir}/sons-usine/*.flac")
+# Presets d'usine faits dans le plugin par yoy (les autres sont dans src/modele/PresetsUsine.h).
+file(GLOB transi_presets CONFIGURE_DEPENDS "${dir}/presets-usine/*.transi")
+list(APPEND transi_usine ${transi_presets})
 list(SORT transi_usine)
 juce_add_binary_data(${cible}_usine NAMESPACE TransiUsine HEADER_NAME TransiUsine.h SOURCES ${transi_usine})
 set_target_properties(${cible}_usine PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")

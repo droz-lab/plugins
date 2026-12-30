@@ -5,6 +5,8 @@
 #include "PluginProcessor.h"
 #include "vue/Detail.h"
 #include "vue/Lanes.h"
+#include "vue/Navigateur.h"
+#include "vue/Samples.h"
 
 /** La regle du haut : tout le son, la tete de lecture, la zone d'ecoute et la ligne centrale. */
 class Regle final : public juce::Component, public juce::SettableTooltipClient
@@ -22,8 +24,11 @@ public:
 
 private:
     bool surCentre (juce::Point<float> s) const;
+    bool surRepere (juce::Point<float> s) const; // le depart de la note MIDI
+    double colle (double u, const juce::ModifierKeys& k) const;
+    void partir (double u); // tete de lecture et depart, pendant un geste
     transi::vue::Contexte& ctx;
-    enum class Geste { aucun, centre, tete, zone } geste = Geste::aucun;
+    enum class Geste { aucun, centre, tete, repere, zone } geste = Geste::aucun;
     double depart = 0;
 };
 
@@ -63,6 +68,60 @@ public:
     void mouseUp (const juce::MouseEvent&) override { setVisible (false); }
 };
 
+/** La dose du random, 0 a 150 %. Au-dela du trait de 100 %, la zone sauvage, d'une autre couleur. */
+class JaugeDose final : public juce::Slider
+{
+public:
+    JaugeDose() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
+    void paint (juce::Graphics& g) override;
+};
+
+/** Le Pitch general, en demi-tons pleins. Maj : reglage fin. */
+class PotardPitch final : public juce::Slider
+{
+public:
+    PotardPitch() : juce::Slider (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxRight) {}
+    void mouseDown (const juce::MouseEvent& e) override { base = getValue(); juce::Slider::mouseDown (e); }
+    double snapValue (double v, DragMode d) override
+    {
+        if (d == notDragging)
+            return v;
+        return juce::ModifierKeys::currentModifiers.isShiftDown() ? std::round ((base + (v - base) * .1) * 100) / 100 : std::round (v);
+    }
+
+    /** Un cran : un demi-ton, un dixieme avec Maj. */
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d) override
+    {
+        if (d.isInertial || e.mods.isAnyMouseButtonDown())
+            return;
+        cumul += d.isReversed ? -d.deltaY : d.deltaY;
+        if (std::abs (cumul) < .15f)
+            return;
+        const double sens = std::exchange (cumul, 0.0f) > 0 ? 1.0 : -1.0;
+        setValue (e.mods.isShiftDown() ? std::round (getValue() * 10 + sens) / 10 : std::round (getValue()) + sens, juce::sendNotificationSync);
+        if (onDragEnd)
+            onDragEnd();
+    }
+
+private:
+    float cumul = 0;
+    double base = 0;
+};
+
+/** La pile des lanes : elle recoit aussi les samples glisses depuis la bibliotheque. */
+class Pile final : public juce::Viewport, public juce::DragAndDropTarget
+{
+public:
+    std::function<bool (const juce::var&)> veut;
+    std::function<void (juce::Point<int>)> survol; // dans la pile
+    std::function<void()> sortie;
+    std::function<void (const juce::var&, juce::Point<int>)> lache;
+    bool isInterestedInDragSource (const SourceDetails& d) override { return veut (d.description); }
+    void itemDragMove (const SourceDetails& d) override { survol (d.localPosition); }
+    void itemDragExit (const SourceDetails&) override { sortie(); }
+    void itemDropped (const SourceDetails& d) override { lache (d.description, d.localPosition); }
+};
+
 class PluginEditor final : public juce::AudioProcessorEditor,
                            public juce::DragAndDropContainer,
                            public juce::FileDragAndDropTarget,
@@ -70,7 +129,7 @@ class PluginEditor final : public juce::AudioProcessorEditor,
                            private juce::Timer
 {
 public:
-    static constexpr int largeurMin = 1110; // en dessous, la barre du haut ne tient plus
+    static constexpr int largeurMin = 1250; // en dessous, la barre du haut ne tient plus
     explicit PluginEditor (PluginProcessor&);
     ~PluginEditor() override;
 
@@ -87,6 +146,18 @@ public:
     transi::vue::ListeLanes& lanes() noexcept { return liste; }
     transi::vue::Contexte& contexte() noexcept { return ctx; }
     transi::vue::Detail& panneau() noexcept { return detail; }
+    transi::vue::Navigateur& navigateur() noexcept { return biblio; }
+    transi::vue::Samples& bibliothequeSons() noexcept { return sons; }
+    transi::vue::Saisie& saisie() noexcept { return nommer; }
+    bool chargerPreset (const transi::Bibliotheque::Fiche& f);
+    /** Ce que demande un son depose : audio, granulaire ou noise. */
+    juce::PopupMenu menuDepot (const transi::Echantillon& s, int uid, double u);
+    /** Pose un son dans une lane, ou dans une de plus (uid 0). */
+    bool poser (const transi::Echantillon& s, int uid, transi::Type t, double u);
+    /** Un clic n'importe ou : les fenetres ouvertes se ferment, sauf s'il est dedans. */
+    void mouseDown (const juce::MouseEvent& e) override;
+    void ouvrirSamples (bool oui);
+    void deposer (const transi::Echantillon& s, int x, int y);
 
 private:
     void handleAsyncUpdate() override;
@@ -96,6 +167,13 @@ private:
     void outil (bool crayon);
     void dire (const juce::String& t);
     void charger (const juce::File& f, int uid);
+    void recevoir (const juce::File& f); // un preset, ou un preset d'automation
+    void ouvrirNavigateur (bool oui);
+    void exporter();
+    void survoler (int x, int y);
+    void dragOperationStarted (const juce::DragAndDropTarget::SourceDetails&) override { sons.effacer (true); }
+    void dragOperationEnded (const juce::DragAndDropTarget::SourceDetails&) override { sons.effacer (false); }
+    double placeDepot (int x) const;
     juce::File ecrireWav();
     juce::String signatureLanes() const, signatureDetail() const;
     transi::vue::Rangee* sous (int x, int y) const;
@@ -106,17 +184,20 @@ private:
     transi::vue::Contexte ctx;
 
     using Icone = droz::ui::BoutonIcone;
-    juce::TextButton retour, bJouer, bBoucle { "Boucle" }, bVarier, bAutomations { "Automations" }, bSources { "Sources" };
-    juce::ComboBox duree, grille, presets;
-    Icone points { Icone::Icone::selection }, crayon { Icone::Icone::crayon }, de { Icone::Icone::de, "Tout varier" }, annuler { Icone::Icone::annuler }, retablir { Icone::Icone::retablir }, aide { Icone::Icone::aide };
-    juce::Slider dose { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
-    juce::SliderParameterAttachment doseLiee;
+    juce::TextButton retour, bJouer, bBoucle { "Boucle" }, bVarier, bAutomations { "Automations" }, bSources { "Sources" }, nomPreset, avant { "<" }, apres { ">" };
+    juce::ComboBox duree, grille;
+    PotardPitch hauteur;
+    Icone points { Icone::Icone::selection }, crayon { Icone::Icone::crayon }, samples { Icone::Icone::pistes }, rayons { Icone::Icone::bibliotheque }, de { Icone::Icone::de, "Tout varier" }, annuler { Icone::Icone::annuler }, retablir { Icone::Icone::retablir }, aide { Icone::Icone::aide };
+    JaugeDose dose;
     BoutonWav wav;
     Regle regle;
     transi::vue::ListeLanes liste;
-    juce::Viewport pile;
+    Pile pile;
     transi::vue::Detail detail;
     PageAide page;
+    transi::vue::Navigateur biblio;
+    transi::vue::Samples sons;
+    transi::vue::Saisie nommer;
     Jauge jauge;
     juce::uint32 blocsVus = 0, dateBlocs = 0;
     int tours = 0;
@@ -128,7 +209,7 @@ private:
     double tempo = 0, tete = -1;
     bool enAttente = false, calcul = false, jouait = false;
     transi::Courbe pressePapiers;
-    juce::Rectangle<int> zDoseTexte, zInfos, zLabels[3];
+    juce::Rectangle<int> zDoseTexte, zInfos, zLabels[3], zTon;
 
     juce::TooltipWindow tooltips { this };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
