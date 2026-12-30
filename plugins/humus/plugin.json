@@ -3,7 +3,7 @@
   "cible": "Humus",
   "code": "Hum1",
   "type": "instrument",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "auteur": "fx",
-  "description": "Synthé léger qui tient chaque rôle de Compost, réglages nommés en clair. Palier 2 : deux couches (analogique, tables, FM), deux filtres, rôles Basse, Mélodie et Nappe, macros pilotées par Compost. Palier 3 : trois Ondes calées au tempo et la pression, glissées sur un réglage. Seize jeux de sons, un par esthétique de Compost, posés par Compost quand il change de preset ou choisis dans une grille, avec un cadenas."
+  "description": "Synthé léger qui tient chaque rôle de Compost, réglages nommés en clair. Palier 2 : deux couches (analogique, tables, FM), deux filtres, rôles Basse, Mélodie et Nappe, macros pilotées par Compost. Palier 3 : trois Ondes calées au tempo et la pression, glissées sur un réglage. Les 45 presets de Compost, plus Acid, avec un son de basse, de mélodie et de nappe chacun, posés par Compost quand il change de preset ou choisis dans une grille, avec un cadenas."
 }

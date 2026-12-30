@@ -46,7 +46,7 @@ public:
 
     //==============================================================================
     // Les sons d'usine (src/Sons.h). Tout se passe sur le fil de l'interface, sauf la reception du numero envoye par
-    // Compost (CC 119), que le fil audio depose dans `jeuRecu`.
+    // Compost (CC 119), que le fil audio depose dans `codeRecu`.
 
     /** Le rang du dernier son pose, -1 si aucun (Humus tout neuf, ou projet d'avant les sons). */
     int sonCourant() const noexcept { return rangSon.load(); }
@@ -63,10 +63,10 @@ public:
     /** Pareil, sans bruit : c'est ce que fait le bouton « Avant ». */
     void demanderRetour();
     bool peutRevenir() const noexcept { return ! avant.empty(); }
-    /** A appeler quand la personne vient de choisir un role : un son non retouche suit le role, dans son jeu. */
+    /** A appeler quand la personne vient de choisir un role : un son non retouche suit le role, dans son preset. */
     void roleChoisi();
-    /** Le numero de jeu que Compost vient d'envoyer. N'agit que s'il est nouveau et si le cadenas est ouvert. */
-    void suivreCompost (int numeroDeJeu);
+    /** La valeur du CC 119 que Compost vient d'envoyer (humus::presetDuCode). N'agit que s'il est nouveau et si le cadenas est ouvert. */
+    void suivreCompost (int code);
     bool cadenasFerme() const noexcept { return lu.cadenas->load() > 0.5f; }
     humus::Role role() const noexcept { return lireReglages().role; }
     /** La derniere chose a dire dans le pied de la fenetre ; `numeroAnnonce` change a chaque nouvelle. */
@@ -103,8 +103,8 @@ private:
     void annulerDemande();
 
     std::atomic<int> rangSon { -1 };     // garde dans l'etat (son identifiant)
-    std::atomic<int> dernierJeu { 0 };   // le dernier numero recu de Compost, garde dans l'etat
-    std::atomic<int> jeuRecu { 0 };      // depose par le fil audio, repris par la minuterie
+    std::atomic<int> dernierCode { 0 };  // la derniere valeur recue de Compost, garde dans l'etat
+    std::atomic<int> codeRecu { 0 };     // depose par le fil audio, repris par la minuterie
     std::atomic<int> sonDemande { -1 };  // attend que la sortie soit effacee : un rang, -1 rien, -2 « Avant »
     std::atomic<bool> effacer { false }; // la sortie s'efface tant que c'est vrai
     std::atomic<bool> oublierAvant { false };
@@ -123,7 +123,7 @@ private:
             *moteurB, *formeB, *epaisseurB, *niveauB, *octaveB, *accordB, *finB,
             *grave, *graveOctave, *graveForme, *bruit, *bruitCouleur,
             *filtre2, *coupure2, *resonance2, *balayage2, *suivi2, *routage,
-            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas;
+            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas, *baffle, *niveauSon;
         struct { std::atomic<float>*forme, *calage, *pas, *hertz, *depart; } ondes[humus::nombreDOndes];
         struct { std::atomic<float>*source, *cible, *dose; } liens[humus::nombreDeLiens];
     } lu {};

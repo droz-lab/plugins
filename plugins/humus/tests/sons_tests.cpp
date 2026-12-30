@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 
 #include <cstdio>
+#include <map>
 #include <set>
 #include <memory>
 #include <string>
@@ -10,6 +11,11 @@
 
 namespace
 {
+// Les presets dont l'essai se sert, par leur nom : leur numero est celui du repertoire de Compost.
+const int techno = humus::numeroDuPreset ("techno"), psy = humus::numeroDuPreset ("psytrance"), chillout = humus::numeroDuPreset ("chillout"),
+          house = humus::numeroDuPreset ("house"), blues = humus::numeroDuPreset ("blues");
+int codeDe (int preset) { return humus::premierCode + preset; } // ce que Compost envoie
+
 int echecs = 0;
 void verifier (bool condition, const std::string& quoi, const std::string& detail = {})
 {
@@ -65,31 +71,30 @@ void attendreLeSon (PluginProcessor& p, int rang)
 }
 void envoyer (PluginProcessor& p, int valeurDuControleur)
 {
-    const auto m = juce::MidiMessage::controllerEvent (4, humus::controleurDuJeu, valeurDuControleur);
+    const auto m = juce::MidiMessage::controllerEvent (4, humus::controleurDuPreset, valeurDuControleur);
     bloc (p, &m);
 }
-void envoyerJeu (PluginProcessor& p, int numero)
+void envoyerCode (PluginProcessor& p, int code)
 {
-    envoyer (p, numero);
+    envoyer (p, code);
     attendre (p, 250);
 }
 
 void testerLaTable()
 {
     const auto& sons = humus::sonsDUsine();
-    verifier (sons.size() == 48, "seize jeux de trois sons");
-    std::set<std::string> ids, noms;
+    verifier (sons.size() == (size_t) humus::nombreDePresets * 3, "un son de basse, de melodie et de nappe par preset");
+    std::set<std::string> ids;
     bool places = true, bornes = true, liens = true, sonnent = true, bas = true, seTaisent = true;
     std::string lesquels;
     for (size_t i = 0; i < sons.size(); ++i)
     {
         const auto& s = sons[i];
         ids.insert (s.id);
-        noms.insert (s.nom);
-        places = places && humus::rangDuSon (s.jeu, s.role) == (int) i && s.reglages.role == s.role && humus::rangDuSon (s.id) == (int) i;
+        places = places && humus::rangDuSon (s.preset, s.role) == (int) i && s.reglages.role == s.role && humus::rangDuSon (s.id.c_str()) == (int) i;
         const auto& r = s.reglages;
         for (const float v : { r.a.forme, r.a.epaisseur, r.a.niveau, r.b.forme, r.b.epaisseur, r.b.niveau, r.grave, r.bruit, r.bruitCouleur, r.f1.resonance,
-                               r.f1.balayage, r.f1.suivi, r.f2.resonance, r.f2.balayage, r.f2.suivi, r.duree, r.saturation, r.accent, r.espace, r.mouvement, r.glisse })
+                               r.f1.balayage, r.f1.suivi, r.f2.resonance, r.f2.balayage, r.f2.suivi, r.duree, r.saturation, r.baffle, r.accent, r.espace, r.mouvement, r.glisse })
             bornes = bornes && v >= 0.0f && v <= 1.0f;
         for (const auto& l : r.liens)
             liens = liens && (l.source == humus::sAucune || (l.source < humus::nombreDeSources && l.cible > 0 && l.cible < humus::nombreDeCibles && std::abs (l.dose) <= 1.0f));
@@ -117,28 +122,53 @@ void testerLaTable()
         bas = bas && crete <= 0.9f;
         seTaisent = seTaisent && fin <= 0.0f;
     }
-    verifier (ids.size() == sons.size() && noms.size() == sons.size(), "identifiants et noms tous differents");
-    verifier (places, "chaque son est a sa place (jeu, role, identifiant)");
+    verifier (ids.size() == sons.size(), "identifiants tous differents");
+    verifier (places, "chaque son est a sa place (preset, role, identifiant)");
     verifier (bornes, "reglages dans leur course");
     verifier (liens, "liens valables");
     verifier (sonnent && bas, "chaque son sort, sans toucher le maximum", lesquels);
     verifier (seTaisent, "chaque son se tait apres la note", lesquels);
 }
 
-/** Les esthetiques de la banque de Compost ont toutes leur jeu : une de plus la-bas fait rougir ce test. */
+/** Les presets principaux de Compost sont tous la, meme nom, meme tempo, meme famille, et leur numero est leur place dans
+    le repertoire. Un preset ajoute, retire ou deplace la-bas fait rougir ce test : le numero est ce que Compost envoie. */
 void testerLaBanqueDeCompost()
 {
     const auto banque = juce::JSON::parse (juce::File (HUMUS_REPERTOIRE).loadFileAsString());
-    juce::StringArray la, ici;
+    static const char* const familles[] = { "savant", "guitares", "afro-americain", "caraibes-latin", "electronique" };
+    int nombre = 0;
+    std::string ecarts;
+    std::map<std::string, int> esthetiques;
     if (const auto* presets = banque.getProperty ("presets", {}).getArray())
         for (const auto& p : *presets)
-            la.addIfNotAlreadyThere (p.getProperty ("esthetique", {}).toString());
-    for (int n = 1; n <= humus::nombreDeJeux; ++n)
-        if (juce::String (humus::jeu (n).cle).isNotEmpty())
-            ici.add (humus::jeu (n).cle);
-    la.sort (false);
-    ici.sort (false);
-    verifier (! la.isEmpty() && la == ici, "un jeu par esthetique de Compost", (la.joinIntoString (", ") + " / " + ici.joinIntoString (", ")).toStdString());
+        {
+            const auto id = p.getProperty ("id", {}).toString().fromFirstOccurrenceOf ("banque-", false, false);
+            const int numero = humus::numeroDuPreset (id.toRawUTF8());
+            ++nombre;
+            // `numero` : fige dans le repertoire a partir de Compost 0.1.54 ; avant, la place dans la liste.
+            const int leur = (int) p.getProperty ("numero", nombre);
+            const auto& ici = humus::preset (leur);
+            if (numero != leur || juce::String::fromUTF8 (ici.nom) != p.getProperty ("nom", {}).toString() || ici.tempo != (int) p.getProperty ("tempo", 0)
+                || p.getProperty ("famille", {}).toString() != familles[ici.famille])
+                ecarts += id.toStdString() + " ";
+            const auto esthetique = p.getProperty ("esthetique", {}).toString().toStdString();
+            if (const auto place = esthetiques.emplace (esthetique, ici.esthetique).first; place->second != ici.esthetique)
+                ecarts += "(esthetique) " + id.toStdString() + " ";
+        }
+    verifier (nombre == humus::nombreDePresetsCompost && ecarts.empty(), "les presets de Compost, memes noms, memes numeros", ecarts);
+
+    // Les deux codes du CC 119 : le numero du preset, et l'esthetique qu'envoie Compost 0.1.52.
+    bool codes = humus::presetDuCode (0) == 0 && humus::presetDuCode (17) == 0 && humus::presetDuCode (20) == 0
+                 && humus::presetDuCode (humus::premierCode + humus::nombreDePresetsCompost + 1) == 0 && humus::presetDuCode (127) == 0;
+    for (int n = 1; n <= humus::nombreDePresetsCompost; ++n)
+        codes = codes && humus::presetDuCode (codeDe (n)) == n;
+    codes = codes && humus::presetDuCode (14) == techno && humus::presetDuCode (15) == psy && humus::presetDuCode (16) == humus::nombreDePresets;
+    for (int n = 1; n <= humus::nombreDeJeuxAnciens; ++n)
+        codes = codes && humus::preset (humus::jeuxAnciens[n - 1].preset).esthetique == n;
+    verifier (codes, "le CC 119 dit un preset, ou une esthetique de l'ancien Compost");
+    verifier (humus::rangDuSon ("humus-hiphop-nappe") == humus::rangDuSon (humus::numeroDuPreset ("hip-hop"), humus::Role::nappe)
+                  && humus::rangDuSon ("humus-hiphop-flute") == -1 && humus::rangDuSon ("humus-techno-basse") == humus::rangDuSon (techno, humus::Role::basse),
+              "un son nomme par la 0.5.0 se retrouve");
 }
 
 void testerLePlugin()
@@ -161,12 +191,12 @@ void testerLePlugin()
         const auto pres = [] (float a, float b, float t) { return std::abs (a - b) <= t; };
         const bool ok = lu.a.moteur == r.a.moteur && lu.b.octave == r.b.octave && pres (lu.a.niveau, r.a.niveau, 0.001f) && pres (lu.b.fin, r.b.fin, 0.06f)
                         && pres (lu.f1.coupure, r.f1.coupure, 1.0f) && lu.f1.type == r.f1.type && lu.routage == r.routage && lu.geste == r.geste
-                        && pres (lu.saturation, r.saturation, 0.001f) && pres (lu.glisse, r.glisse, 0.001f) && lu.phaseZero == r.phaseZero
+                        && pres (lu.saturation, r.saturation, 0.001f) && pres (lu.baffle, r.baffle, 0.001f) && pres (lu.niveau, r.niveau, 0.012f * r.niveau) && pres (lu.glisse, r.glisse, 0.001f) && lu.phaseZero == r.phaseZero
                         && lu.ondes[0].pas == r.ondes[0].pas && lu.ondes[2].auTempo == r.ondes[2].auTempo && pres (lu.ondes[2].hertz, r.ondes[2].hertz, 0.01f)
                         && lu.liens[0].cible == r.liens[0].cible && lu.liens[7].source == r.liens[7].source && pres (lu.liens[7].dose, r.liens[7].dose, 0.0002f)
                         && ! p.sonModifie();
         if (! ok)
-            ou += std::string (humus::sonsDUsine()[i].id) + " ";
+            ou += humus::sonsDUsine()[i].id + " ";
         fidele = fidele && ok;
     }
     verifier (fidele, "un son pose se relit tel quel", ou);
@@ -174,7 +204,7 @@ void testerLePlugin()
               "le role, le volume et les macros jouees ne bougent pas");
 
     // Retouche et retour.
-    const int basseTechno = humus::rangDuSon (14, humus::Role::basse), bassePsy = humus::rangDuSon (15, humus::Role::basse);
+    const int basseTechno = humus::rangDuSon (techno, humus::Role::basse), bassePsy = humus::rangDuSon (psy, humus::Role::basse);
     p.poserSon (basseTechno);
     regler (p, "f1_coupure", 1234.0f);
     verifier (p.sonModifie(), "une retouche se voit");
@@ -185,43 +215,45 @@ void testerLePlugin()
     verifier (p.sonCourant() == bassePsy && ! p.sonModifie(), "un second « Avant » revient");
 
     // Compost.
-    envoyerJeu (p, 14);
+    envoyerCode (p, codeDe (techno));
     attendreLeSon (p, basseTechno);
-    verifier (p.sonCourant() == basseTechno, "le numero de Compost pose le son de son jeu");
+    verifier (p.sonCourant() == basseTechno, "le numero de Compost pose le son de ce preset");
     regler (p, "f1_coupure", 900.0f);
-    envoyerJeu (p, 14);
+    envoyerCode (p, codeDe (techno));
     verifier (p.sonModifie(), "le meme numero, renvoye, laisse les retouches");
     regler (p, "cadenas", 1.0f);
-    envoyerJeu (p, 15);
+    envoyerCode (p, codeDe (psy));
     verifier (p.sonCourant() == basseTechno && p.sonModifie(), "cadenas ferme : le son reste");
     regler (p, "cadenas", 0.0f);
-    envoyerJeu (p, 15);
+    envoyerCode (p, codeDe (psy));
     verifier (p.sonCourant() == basseTechno, "cadenas rouvert : seul un nouveau numero change le son");
-    envoyerJeu (p, 99);
-    envoyerJeu (p, 0);
+    envoyerCode (p, 15);
+    verifier (p.sonCourant() == basseTechno, "l'esthetique d'un ancien Compost designe le meme preset : rien ne bouge");
+    envoyerCode (p, 99);
+    envoyerCode (p, 0);
     verifier (p.sonCourant() == basseTechno, "numero inconnu : rien");
-    envoyerJeu (p, 12);
-    attendreLeSon (p, humus::rangDuSon (12, humus::Role::basse));
-    verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::basse), "un nouveau numero change le son");
+    envoyerCode (p, codeDe (chillout));
+    attendreLeSon (p, humus::rangDuSon (chillout, humus::Role::basse));
+    verifier (p.sonCourant() == humus::rangDuSon (chillout, humus::Role::basse), "un nouveau numero change le son");
     regler (p, "role", 1.0f);
-    envoyerJeu (p, 13);
-    verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::basse), "role Libre : Compost ne touche pas au son");
+    envoyerCode (p, codeDe (house));
+    verifier (p.sonCourant() == humus::rangDuSon (chillout, humus::Role::basse), "role Libre : Compost ne touche pas au son");
 
     // Le role choisi a la main.
     regler (p, "role", 3.0f);
     p.roleChoisi();
-    attendreLeSon (p, humus::rangDuSon (12, humus::Role::nappe));
-    verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::nappe), "un son non retouche suit le role, dans son jeu");
+    attendreLeSon (p, humus::rangDuSon (chillout, humus::Role::nappe));
+    verifier (p.sonCourant() == humus::rangDuSon (chillout, humus::Role::nappe), "un son non retouche suit le role, dans son preset");
     regler (p, "a_forme", 77.0f);
     regler (p, "role", 2.0f);
     p.roleChoisi();
     attendre (p, 250);
-    verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::nappe), "un son retouche reste quand on change de role");
+    verifier (p.sonCourant() == humus::rangDuSon (chillout, humus::Role::nappe), "un son retouche reste quand on change de role");
 
     // Un changement pendant une note tenue : la sortie s'efface puis revient, sans saut.
     {
         regler (p, "role", 3.0f);
-        p.poserSon (humus::rangDuSon (15, humus::Role::nappe));
+        p.poserSon (humus::rangDuSon (psy, humus::Role::nappe));
         const auto note = juce::MidiMessage::noteOn (1, 60, 0.7f);
         bloc (p, &note);
         attendre (p, 400);
@@ -232,14 +264,14 @@ void testerLePlugin()
             attendre (p, 100);
             return mini;
         };
-        p.demanderSon (humus::rangDuSon (6, humus::Role::nappe));
-        verifier (creux (humus::rangDuSon (6, humus::Role::nappe)) < 0.001f, "la sortie s'efface pendant le changement");
+        p.demanderSon (humus::rangDuSon (blues, humus::Role::nappe));
+        verifier (creux (humus::rangDuSon (blues, humus::Role::nappe)) < 0.001f, "la sortie s'efface pendant le changement");
         verifier (bloc (p) > 0.005f, "la note tenue continue avec le nouveau son");
         p.demanderRetour();
-        verifier (creux (humus::rangDuSon (15, humus::Role::nappe)) < 0.001f && bloc (p) > 0.005f, "« Avant » s'efface pareil");
+        verifier (creux (humus::rangDuSon (psy, humus::Role::nappe)) < 0.001f && bloc (p) > 0.005f, "« Avant » s'efface pareil");
 
         // Interface figee : le voile se leve tout seul. A l'export : pas de voile du tout.
-        p.demanderSon (humus::rangDuSon (6, humus::Role::nappe));
+        p.demanderSon (humus::rangDuSon (blues, humus::Role::nappe));
         float fige = 0.0f, export_ = 1.0f;
         for (int i = 0; i < 40; ++i)
             fige = bloc (p);
@@ -248,41 +280,41 @@ void testerLePlugin()
             export_ = std::min (export_, bloc (p));
         p.setNonRealtime (false);
         verifier (fige > 0.005f && export_ > 0.001f, "jamais de long silence : interface figee, export");
-        attendreLeSon (p, humus::rangDuSon (6, humus::Role::nappe));
+        attendreLeSon (p, humus::rangDuSon (blues, humus::Role::nappe));
 
         // Compost change d'avis avant que le son soit pose.
-        const int nappe15 = humus::rangDuSon (15, humus::Role::nappe);
-        envoyerJeu (p, 15);
+        const int nappe15 = humus::rangDuSon (psy, humus::Role::nappe);
+        envoyerCode (p, codeDe (psy));
         attendreLeSon (p, nappe15);
-        p.suivreCompost (14);
-        p.suivreCompost (15);
+        p.suivreCompost (codeDe (techno));
+        p.suivreCompost (codeDe (psy));
         attendre (p, 250);
         verifier (p.sonCourant() == nappe15, "aller-retour rapide de Compost : le dernier numero gagne");
-        envoyer (p, 13);
+        envoyer (p, codeDe (house));
         envoyer (p, 0);
         envoyer (p, 99);
-        attendreLeSon (p, humus::rangDuSon (13, humus::Role::nappe));
-        verifier (p.sonCourant() == humus::rangDuSon (13, humus::Role::nappe), "un numero inconnu ne chasse pas le bon");
+        attendreLeSon (p, humus::rangDuSon (house, humus::Role::nappe));
+        verifier (p.sonCourant() == humus::rangDuSon (house, humus::Role::nappe), "un numero inconnu ne chasse pas le bon");
 
         // Enregistre pendant l'attente : le numero sera redonne par Compost.
-        p.suivreCompost (12);
+        p.suivreCompost (codeDe (chillout));
         juce::MemoryBlock milieu;
         p.getStateInformation (milieu);
         PluginProcessor q;
         q.prepareToPlay (48000.0, 512);
         q.poserSon (0);
         q.setStateInformation (milieu.getData(), (int) milieu.getSize());
-        envoyerJeu (q, 12);
-        attendreLeSon (q, humus::rangDuSon (12, humus::Role::nappe));
-        verifier (q.sonCourant() == humus::rangDuSon (12, humus::Role::nappe), "enregistre pendant l'attente : le son arrive a la reouverture");
+        envoyerCode (q, codeDe (chillout));
+        attendreLeSon (q, humus::rangDuSon (chillout, humus::Role::nappe));
+        verifier (q.sonCourant() == humus::rangDuSon (chillout, humus::Role::nappe), "enregistre pendant l'attente : le son arrive a la reouverture");
         q.setStateInformation (milieu.getData(), (int) milieu.getSize());
         attendre (q, 150);
         verifier (! q.peutRevenir(), "« Avant » ne remonte pas a un autre projet");
     }
 
     // L'etat.
-    p.poserSon (humus::rangDuSon (6, humus::Role::nappe));
-    p.suivreCompost (6);
+    p.poserSon (humus::rangDuSon (blues, humus::Role::nappe));
+    p.suivreCompost (codeDe (blues));
     regler (p, "f1_coupure", 3000.0f);
     juce::MemoryBlock etat;
     p.getStateInformation (etat);
@@ -290,8 +322,33 @@ void testerLePlugin()
     q.prepareToPlay (48000.0, 512);
     q.setStateInformation (etat.getData(), (int) etat.getSize());
     verifier (q.sonCourant() == p.sonCourant() && q.sonModifie() && ! q.cadenasFerme(), "le projet garde le son, ses retouches et le cadenas");
-    envoyerJeu (q, 6);
+    envoyerCode (q, codeDe (blues));
     verifier (q.sonModifie(), "projet rouvert : le numero deja recu ne recharge rien");
+
+    // Un projet de la 0.5.0 : l'ancien numero vaut le preset qui l'a remplace, Baffle et Niveau sont neutres.
+    if (auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize()))
+    {
+        xml->setAttribute ("version_etat", 6);
+        xml->setAttribute ("son", "humus-blues-nappe");
+        xml->setAttribute ("jeu_recu", 6);
+        for (const auto* id : { "baffle", "niveau_son" })
+            if (auto* e = xml->getChildByAttribute ("id", id))
+                xml->removeChildElement (e, true);
+        juce::MemoryBlock ancien;
+        juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        PluginProcessor v;
+        v.prepareToPlay (48000.0, 512);
+        v.poserSon (0);
+        v.setStateInformation (ancien.getData(), (int) ancien.getSize());
+        envoyerCode (v, 6);
+        envoyerCode (v, codeDe (humus::numeroDuPreset ("blues-lent"))); // le morceau jouait peut-etre un autre preset de cette esthetique
+        verifier (v.sonCourant() == humus::rangDuSon (blues, humus::Role::nappe) && std::abs (valeur (v, "f1_coupure") - 3000.0f) < 5.0f
+                      && valeur (v, "baffle") <= 0.0f && std::abs (valeur (v, "niveau_son")) < 0.01f,
+                  "un projet de la 0.5.0 garde son son, avec l'ancien Compost comme avec le nouveau");
+        envoyerCode (v, codeDe (techno));
+        attendreLeSon (v, humus::rangDuSon (techno, humus::Role::nappe));
+        verifier (v.sonCourant() == humus::rangDuSon (techno, humus::Role::nappe), "... et suit un nouveau preset");
+    }
 
     // Un projet de la 0.4.0 : ni son, ni cadenas. Il se rouvre cadenas ferme.
     if (auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize()))
@@ -310,7 +367,7 @@ void testerLePlugin()
         PluginProcessor v;
         v.prepareToPlay (48000.0, 512);
         v.setStateInformation (ancien.getData(), (int) ancien.getSize());
-        envoyerJeu (v, 14);
+        envoyerCode (v, codeDe (techno));
         verifier (v.cadenasFerme() && v.sonCourant() == -1 && std::abs (valeur (v, "f1_coupure") - 3000.0f) < 5.0f,
                   "un projet de la 0.4.0 garde son son, meme si Compost envoie un numero");
     }
@@ -321,17 +378,17 @@ void testerLePlugin()
         neuf.prepareToPlay (48000.0, 512);
         regler (neuf, "role", 3.0f);
         neuf.roleChoisi();
-        attendreLeSon (neuf, humus::rangDuSon (humus::jeuDeDepart, humus::Role::nappe));
-        verifier (neuf.sonCourant() == humus::rangDuSon (humus::jeuDeDepart, humus::Role::nappe), "Humus tout neuf : le role choisi apporte son son");
+        attendreLeSon (neuf, humus::rangDuSon (humus::presetDeDepart, humus::Role::nappe));
+        verifier (neuf.sonCourant() == humus::rangDuSon (humus::presetDeDepart, humus::Role::nappe), "Humus tout neuf : le role choisi apporte son son");
 
         PluginProcessor libre;
         libre.prepareToPlay (48000.0, 512);
         regler (libre, "role", 1.0f);
-        envoyerJeu (libre, 14);
+        envoyerCode (libre, codeDe (techno));
         regler (libre, "role", 3.0f);
         libre.roleChoisi();
-        attendreLeSon (libre, humus::rangDuSon (14, humus::Role::nappe));
-        verifier (libre.sonCourant() == humus::rangDuSon (14, humus::Role::nappe), "... dans le jeu que Compost a deja annonce");
+        attendreLeSon (libre, humus::rangDuSon (techno, humus::Role::nappe));
+        verifier (libre.sonCourant() == humus::rangDuSon (techno, humus::Role::nappe), "... dans le preset que Compost a deja annonce");
     }
 }
 
@@ -340,7 +397,7 @@ void testerLaGrille (const juce::String& image)
 {
     PluginProcessor p;
     p.prepareToPlay (48000.0, 512);
-    p.poserSon (humus::rangDuSon (15, humus::Role::basse));
+    p.poserSon (humus::rangDuSon (psy, humus::Role::basse));
     std::unique_ptr<juce::AudioProcessorEditor> fenetre (p.createEditor());
     fenetre->setSize (1200, 880);
     std::function<juce::TextButton*(juce::Component&, const juce::String&)> trouver = [&] (juce::Component& c, const juce::String& nom) -> juce::TextButton* {
@@ -354,19 +411,19 @@ void testerLaGrille (const juce::String& image)
         return nullptr;
     };
     attendre (p, 300);
-    const auto nomDe = [] (int jeu) { return juce::String::fromUTF8 (humus::sonsDUsine()[(size_t) humus::rangDuSon (jeu, humus::Role::basse)].nom); };
-    auto* nom = trouver (*fenetre, nomDe (15));
-    verifier (nom != nullptr, "l'en-tete montre le nom du son");
+    const auto nomDe = [] (int numero) { return juce::String::fromUTF8 (humus::preset (numero).nom); };
+    auto* nom = trouver (*fenetre, nomDe (psy));
+    verifier (nom != nullptr, "l'en-tete montre le nom du preset");
     if (nom == nullptr)
         return;
     nom->onClick();
-    auto* boite = trouver (*fenetre, nomDe (14));
+    auto* boite = trouver (*fenetre, nomDe (techno));
     verifier (boite != nullptr && boite->getParentComponent()->isVisible(), "un clic sur le nom ouvre la grille");
     if (boite != nullptr)
         boite->onClick();
-    attendreLeSon (p, humus::rangDuSon (14, humus::Role::basse));
+    attendreLeSon (p, humus::rangDuSon (techno, humus::Role::basse));
     attendre (p, 300);
-    verifier (p.sonCourant() == humus::rangDuSon (14, humus::Role::basse) && nom->getButtonText().startsWith (nomDe (14)), "une case pose son son et l'en-tete suit");
+    verifier (p.sonCourant() == humus::rangDuSon (techno, humus::Role::basse) && nom->getButtonText().startsWith (nomDe (techno)), "une case pose son son et l'en-tete suit");
     if (image.isNotEmpty())
     {
         juce::FileOutputStream sortie { juce::File (image) };
