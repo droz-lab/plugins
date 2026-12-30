@@ -123,6 +123,15 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 - Essayé d'abord en pensée, écarté : garder une façade de huit macros et replier le reste dans un atelier. C'est
   encore un changement de page pour le moindre réglage.
 
+## Relecture par un second agent, 0.3.1 (30/12/2026)
+
+- Corrigé : un projet enregistré sans avoir redimensionné la fenêtre gardait une taille nulle et se rouvrait à la
+  taille minimale. La taille de première ouverture est maintenant gardée, et une taille nulle est ignorée.
+- Laissé : le titre du cadre « Filtre 2 » ne s'estompe pas avec ses réglages. Pas de double-clic sur les rangées de
+  boutons (comme les listes qu'elles remplacent). Des noms de boutons plus longs que la place rétréciraient les
+  boutons sans garde-fou (vérifié sur la capture : tout tient). La propriété `page` d'un ancien état reste dans le
+  projet, sans effet.
+
 ## Presets liés à Compost : piste de travail (30/12/2026, proposée par Claude, pas encore validée par Fx)
 
 Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». Rien n'est codé. La proposition :

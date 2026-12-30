@@ -510,6 +510,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         contrainte->setFixedAspectRatio ((double) largeurBase / (double) hauteurBase);
     setSize (width, height);
     ready = true;
+    // La taille de premiere ouverture se garde aussi : sans cela un projet enregistre sans toucher a la fenetre
+    // n'aurait pas de taille, et un autre ecran en choisirait une autre.
+    processor.editorWidth = getWidth();
+    processor.editorHeight = getHeight();
 }
 
 PluginEditor::~PluginEditor()

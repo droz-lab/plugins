@@ -285,8 +285,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // etait plus petite que le minimum actuel.
     // Jusqu'a la 0.3.0 la fenetre etait plus petite et d'autres proportions : sa taille gardee ne vaut plus, la
     // fenetre reprend sa taille de premiere ouverture (0 = a choisir par l'editeur).
-    const bool tailleValable = static_cast<int> (state.getProperty ("version_etat", 1)) >= 4 && state.hasProperty ("largeur")
-                               && state.hasProperty ("hauteur");
+    // Zero : la fenetre n'avait jamais ete ouverte quand l'etat a ete ecrit.
+    const bool tailleValable = static_cast<int> (state.getProperty ("version_etat", 1)) >= 4
+                               && static_cast<int> (state.getProperty ("largeur", 0)) > 0
+                               && static_cast<int> (state.getProperty ("hauteur", 0)) > 0;
     editorWidth = tailleValable ? juce::jlimit (900, 2400, static_cast<int> (state.getProperty ("largeur"))) : 0;
     editorHeight = tailleValable ? juce::jlimit (525, 1400, static_cast<int> (state.getProperty ("hauteur"))) : 0;
     // Un etat plus ancien ne porte pas les reglages ajoutes depuis : `replaceState` leur laisserait leur valeur
