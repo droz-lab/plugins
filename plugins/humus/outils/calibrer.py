@@ -1,6 +1,6 @@
 """Met les sons d'usine au meme niveau percu, role par role, et ecrit src/Niveaux.h, NiveauxVoix.h et NiveauxFrappes.h.
 
-usage : python outils/calibrer.py <outil Humus_demo> [--voir]     (numpy et scipy)
+usage : python outils/calibrer.py <outil Humus_demo> [--voir] [--roles accords,fx]     (numpy et scipy)
 Chaque son joue un vrai motif de Compost (recettes/banque/mid). Une nappe ou un accord est aussi mesure en accord tenu. Le niveau est mesure avec la ponderation K sur les 20 % les
 plus forts, puis corrige tout au bout de la chaine : le timbre ne bouge pas. La crete reste sous -6 dB. Recompiler l'outil et relancer une fois.
 """
@@ -59,6 +59,7 @@ def timbre(chemin):
 
 def main():
     demo, voir = sys.argv[1], "--voir" in sys.argv
+    roles = sys.argv[sys.argv.index("--roles") + 1].split(",") if "--roles" in sys.argv else list(CIBLE)
     sons = [l.split("|") for l in subprocess.check_output([demo, "sons"], text=True, encoding="utf-8").splitlines()]
     entetes = [ICI / "src/Niveaux.h", ICI / "src/NiveauxVoix.h", ICI / "src/NiveauxFrappes.h"]  # dans l'ordre de `sons`
     parties = [[float(v) for v in re.findall(r"(-?[\d.]+)f,", e.read_text(encoding="utf-8"))] for e in entetes]
@@ -66,6 +67,8 @@ def main():
     assert len(avant) == len(sons), (len(avant), len(sons))
     with tempfile.TemporaryDirectory() as d:
         def un(i):
+            if sons[i][0].rsplit("-", 1)[1] not in roles:
+                return None
             w = rendre(demo, sons[i][0], Path(os.environ.get("WAV", d)) / f"{sons[i][0]}.wav")
             l, t = niveau(w), timbre(w)
             if sons[i][0].endswith(("-nappe", "-accords")):  # un son lent est faible sur des notes courtes et fort en accord tenu : le plus fort compte
@@ -75,7 +78,11 @@ def main():
         with ThreadPoolExecutor() as ex:
             mesures = list(ex.map(un, range(len(sons))))
     apres = []
-    for s, a, (l, (crete, centre, haut)) in zip(sons, avant, mesures):
+    for s, a, mesure in zip(sons, avant, mesures):
+        if mesure is None:
+            apres.append(a)
+            continue
+        l, (crete, centre, haut) = mesure
         role = s[0].rsplit("-", 1)[1]
         cible = CIBLE[role]
         apres.append(round(min(6.0, a - PLAFOND.get(role, 6.0) - crete, max(-24.0, a + cible - l)), 1))
