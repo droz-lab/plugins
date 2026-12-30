@@ -150,7 +150,7 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 - Avec Frappé ou Pincé et du glissé, une note liée ne réattaque pas : elle peut tomber sur une note déjà éteinte.
 - Une note liée garde l'accent de la note d'où elle vient (une 303 accentue aussi la note d'arrivée).
 - Pas de mesure de charge face à Hive sur le X13, pas encore de comparaison dans Live face à Hive et Acid V.
-- 30/12 : Humus 0.3.0 est dans le Set de test de Compost sur M2 (`Compost test 0.1.50.als`), trois pistes Basse Humus,
-  Mélodie Humus, Nappe Humus qui prennent les notes des pupitres en « Post FX » ; détail dans
+- 30/12 : Humus 0.3.0 est dans le Set de test de Compost sur M2 (`Compost test 0.1.50.als`), à la place du son
+  de Live sur les pistes Basse, Mélodie et Nappe (huit pistes, pas de doublon) ; détail dans
   `plugins/compost/ESSAI-LIVE.md`. Les trois jouent sur les notes de Compost (vu aux vumètres), pas encore écouté par Fx.
 - Pas de boucle dans `boucles/` : sans objet pour un instrument, les rendus se font avec `Humus_demo`.

@@ -31,23 +31,23 @@ L'ancien Set du M2 (meme chemin, 0.1.10, quatre roles) n'est plus tenu a jour.
 
 ### Sur M2 depuis la 0.1.50 : `Compost test 0.1.50.als`, avec Humus (30/12/2026)
 
-Le Set d'ecoute de Fx est maintenant `C:\PROJETS\0_TOOLS\Compost test Project\Compost test 0.1.50.als` sur M2 (152 BPM) :
-piste SPOTIFY, groupe COMPOST (Basse, Accords, Arpege, Melodie, Batterie, Nappe, Contrechant, FX, chacune avec
-`Compost.amxd` et un son de Live). Le tableau ci-dessus decrit l'ancien Set de Backup.
+Le Set d'ecoute de Fx est maintenant `C:\PROJETS\0_TOOLS\Compost test Project\Compost test 0.1.50.als` sur M2 (152 BPM),
+huit pistes, une par role, chacune avec `Compost.amxd` puis son instrument. Le tableau ci-dessus decrit l'ancien Set
+de Backup. Pas de piste en double (demande de Fx) : Humus 0.3.0 remplace le son de Live sur les roles qu'il sait tenir.
 
-Trois pistes ajoutees apres le groupe, pour ecouter Humus 0.3.0 sur les notes de Compost :
+| Piste | Instrument | Humus : Role, son (reglages de `Humus_demo`) |
+|---|---|---|
+| Basse | Humus | Basse, basse psy (`sonPsy`) |
+| Accords | Grand Piano | - |
+| Arpege | Plucked Keys | - |
+| Melodie | Humus | Melodie, melodie pincee (`sonMelodiePincee`) |
+| Batterie | 909 Core Kit | - |
+| Nappe | Humus | Nappe, nappe voyelles (`sonNappeVoyelles`) |
+| Contrechant | Cello Strings | - |
+| FX | Drum Rack | - |
 
-| Piste | Entree MIDI (Monitor In) | Humus : Role | Son (reglages de `Humus_demo`) |
-|---|---|---|---|
-| Basse Humus | Basse, Post FX | Basse | basse psy (`sonPsy`) |
-| Melodie Humus | Melodie, Post FX | Melodie | melodie pincee (`sonMelodiePincee`) |
-| Nappe Humus | Nappe, Post FX | Nappe | nappe voyelles (`sonNappeVoyelles`) |
-
-"Post FX" prend les notes et les messages (CC 1, 11, 74, 71, 7) a la sortie du pupitre Compost : aucun pupitre en
-double, le chef voit toujours ses sept pupitres. Comparer = bouton d'activation des pistes : Basse, Melodie et Nappe
-(sons de Live) sont coupees, les trois pistes Humus jouent ; une piste coupee continue d'envoyer ses notes. Un nouveau
-role d'Humus = une piste de plus sur ce modele. Copie du Set d'avant : `Backup\Compost test 0.1.50 [avant Humus
-2026-12-30].als`.
+Sons remplaces : Bassic (Meld), Lead Thing, Analog Soft Pad. Un nouveau role d'Humus = il remplace l'instrument de
+sa piste. Copie du Set d'avant : `Backup\Compost test 0.1.50 [avant Humus 2026-12-30].als`.
 
 Sons : presets de la Core Library de Live 12 Suite, rien de tiers. Ecoute (le son interne de Compost) a 0 % partout.
 
