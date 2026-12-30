@@ -1035,8 +1035,7 @@ DECISIONS.md).
 12. Grille texte, une mesure de 3 ou 4 accords (BB) : tombe avec le retrait du champ Grille (G1). Etait : a) refusee dans le plugin (la case la plus courte dure
    une demi-mesure) et dans une recette a deux cases par mesure (actuel) ; b) cases d'un temps (Duree 1/4, a ajouter).
 
-13. Application autonome (BC) : Fx a choisi b le 16/12, a confirmer (reposee le 30/12, `paliers/CHAINE-9.md`
-   question 19). SUPPOSE : a) une application JUCE propre a Compost, la meme fenetre plus une barre de
+13. Application autonome (BC) : tranchee par Fx le 30/12 : a (on garde Compost.exe). a) une application JUCE propre a Compost, la meme fenetre plus une barre de
    transport, sans le format Standalone de JUCE (actuel : il demanderait de changer `DROZ_FORMATS` pour tous les
    plugins) ; b) le format Standalone de JUCE (PR `commun:`, fenetre d'options de JUCE, pas de transport). Pose dans la
    boucle.

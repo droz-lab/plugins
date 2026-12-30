@@ -8,8 +8,9 @@ Responsable : fx
 > `DECISIONS.md` (G1 a G9 : champ Grille a retirer, glisse et ducking reglables, apprentissage MIDI, solo qui rend les
 > muets, sable, fonds, tous les styles allumes, application a confirmer) ; questions 1, 2, 3, 5, 6, 7, 9 a 13 de la
 > fiche triees. Verifie dans la 0.1.50 : rythme harmonique et titre perimes ; Nappe, Contrechant et FX toujours poses et
-> sonores sur une instance neuve (garde). En attente : reponses de Fx aux 16 questions du 30/12 (SUPPOSE : a partout)
-> et ses retours sur la 0.1.50. Suite : DT (temoins musicaux du moteur, avant toute etape qui touche `moteur/`).
+> sonores sur une instance neuve (garde). Reponses de Fx du 30/12 versees : a partout, aucune tache repoussee n'entre
+> (pas de Mac), Compost.exe gardee ; retours R1 a R4 (fenetre en proportion d'ecran, reglages par role visibles sans
+> roue, FX au-dessus de la Melodie, lien avec Humus) pour la tranche 2. Suite : DT (temoins musicaux du moteur), DB, DD.
 >
 > Etape CF faite (09/12, chaine 8, tranche 2, Compost 0.1.50, moteur 0.37.0) : 8e voix FX / Transitions (R1), fin de la
 > chaine 8. Frappes au canal 8 sur les premiers pads d'un Drum Rack (36 Impact, 37 Coup inverse, 38 Roulement, 39 Montee,
