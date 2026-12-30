@@ -12,17 +12,11 @@ namespace
 //     (`convertirMouvement`). La fenetre a encore grandi, meme regle qu'au 4.
 // 6 : le son pose (`son`, son identifiant), le dernier jeu recu de Compost (`jeu_recu`) et le cadenas (0.5.0). Un
 //     projet plus ancien se rouvre cadenas ferme : Compost ne lui change pas un son regle a la main.
-<<<<<<< HEAD
-// 7 : le preset recu de Compost se garde par son nom (`preset_recu`) et non plus par un numero d'esthetique ; Baffle et
-//     Niveau du son, ajoutes avec une valeur neutre (0.6.0).
+// 7 : Baffle et Niveau du son, ajoutes avec une valeur neutre ; `jeu_recu` garde la valeur du CC 119 telle que recue,
+//     esthetique ou preset (0.6.0).
 // 8 : cinq roles de plus (Accords, Arpege, Contrechant, Batterie, FX), les huit pieces et le kit, ajoutes neutres. Le kit
 //     se garde aussi par son nom (`kit_nom`) : la Drum Machine peut en ajouter ou les ranger autrement (0.7.0).
 constexpr int stateVersion = 8;
-=======
-// 7 : Baffle et Niveau du son, ajoutes avec une valeur neutre ; `jeu_recu` garde la valeur du CC 119 telle que recue,
-//     esthetique ou preset (0.6.0).
-constexpr int stateVersion = 7;
->>>>>>> origin/main
 constexpr int aucuneDemande = -1, demandeDeRetour = -2; // valeurs de `sonDemande`, en plus d'un rang
 constexpr double voileAuPlus = 0.15; // en secondes : passe ce temps la sortie revient, meme si l'interface est figee
 /** Les notes qui frappent chaque piece quand on l'essaie d'un clic. */
