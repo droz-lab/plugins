@@ -42,9 +42,8 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 820 }, editorHeight { 480 };
-    // Page de reglages montree (0 = les macros) : gardee dans l'etat, comme la taille.
-    std::atomic<int> page { 0 };
+    // Zero : pas encore de taille gardee, l'editeur choisit la sienne a la premiere ouverture.
+    std::atomic<int> editorWidth { 0 }, editorHeight { 0 };
     // Pour le visuel : niveau de sortie (crete du dernier bloc) et nombre de voix qui sonnent.
     std::atomic<float> niveauSortie { 0.0f };
     std::atomic<int> voixActives { 0 };

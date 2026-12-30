@@ -10,6 +10,9 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.3.1 (30/12/2026) : un seul écran. Demande de Fx : le moins possible de changements de page et de listes
+  déroulantes. Plus d'onglets ni de menus : les 46 réglages sont visibles d'un coup, dans le sens du signal, chaque
+  choix est une rangée de boutons. Même son, mêmes identifiants. Fenêtre de 1200 x 700. Pas encore vu par Fx.
 - v0.3.0 (30/12/2026) : palier 2, les sources. Deux couches à huit moteurs (analogique, quatre tables d'ondes, trois
   FM), grave, bruit, deux filtres avec quatre routages, rôles Mélodie et Nappe, huit macros en façade dont cinq
   suivent les messages de Compost (CC 1, 11, 74, 71, 7), molette de hauteur avec RPN 0. Sept pages de réglages.
@@ -99,9 +102,54 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   32 messages par noire ne fait pas d'escalier.
 - Mouvement : trois ondulations libres du moteur (0,19 Hz sur la Forme, 0,31 Hz sur les filtres, 5,3 Hz sur la
   hauteur), les mêmes pour toutes les voix. Provisoire jusqu'aux LFO du palier 3.
-- Interface : sept onglets (des `TextButton` de la charte), la page montrée est gardée dans l'état. L'écran dessine
-  l'onde des deux couches par `Moteur::dessinerOnde` et la courbe des deux filtres.
+- Interface (0.3.0, remplacée en 0.3.1) : sept onglets, la page montrée gardée dans l'état. L'écran dessine l'onde
+  des deux couches par `Moteur::dessinerOnde` et la courbe des deux filtres.
 - Rendus : `Humus_demo rendus <dossier>` (mélodie, nappe, ensemble, plus ceux du palier 1). `Humus_demo charge`.
+
+## Écran unique : comment c'est fait (0.3.1, 30/12/2026)
+
+- `PluginEditor` pose tout à la taille de base (1200 x 700), en trois rangées : écran et macros, sources, filtres et
+  jeu. Les cadres sont des `drawPanel`, les potards des `droz::ui::Knob` resserrés (68 x 96 hors macros).
+- `Boutons` (dans `PluginEditor`) : des `juce::TextButton` côte à côte reliés à un paramètre à choix par un
+  `juce::ParameterAttachment`. C'est la brique « choix entre 2 à 5 valeurs » de la charte. L'ordre montré peut
+  différer de celui du paramètre (Rôle : Basse, Mélodie, Nappe, Libre).
+- `ChoixMoteur` : deux lignes de boutons pour le même paramètre à huit choix (famille, puis table ou couleur de FM).
+  Chaque famille retient son dernier choix tant que la fenêtre est ouverte.
+- État : version 4. La page montrée n'existe plus. Une taille de fenêtre gardée par un état plus ancien est oubliée
+  (autres proportions). Sans taille gardée, l'éditeur choisit : la base, ou moins sur un petit écran.
+- Écart à la charte, à trancher avec Fx : plus de huit réglages sur une page. Si la formule plaît, `Boutons` et
+  `ChoixMoteur` peuvent monter dans `libs/droz_ui` et la règle des huit réglages s'assouplir (PR `commun:`). Compost
+  a la même demande de Fx (réglages visibles sans roue ni sous-page, `plugins/compost/paliers/CHAINE-9.md`).
+- Essayé d'abord en pensée, écarté : garder une façade de huit macros et replier le reste dans un atelier. C'est
+  encore un changement de page pour le moindre réglage.
+
+## Presets liés à Compost : piste de travail (30/12/2026, proposée par Claude, pas encore validée par Fx)
+
+Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». Rien n'est codé. La proposition :
+
+1. Un preset de Humus est un son pour un rôle (Basse, Mélodie, Nappe, puis les autres). Les huit macros gardent leur
+   sens d'un son à l'autre : les courbes et le ducking de Compost marchent sur tous.
+2. Même rangement que la banque principale de Compost (`plugins/compost/recettes/banque/repertoire.json`, 45 presets,
+   5 familles, 15 esthétiques). À chaque preset principal correspond un jeu de sons, un par rôle joué : pour
+   `banque-psytrance`, une basse psy, une mélodie, une nappe (accords et contrechant y sont coupés).
+3. Le lien : quand Compost pose un preset principal, chaque pupitre envoie à son instrument un changement de
+   programme (Program Change). Humus charge le son de ce preset pour son rôle. Un cadenas dans Humus garde le son en
+   place, comme le cadenas des voix de Compost. Sans Compost, Humus reste autonome : on choisit le son à la main.
+   Cela demande une étape côté Compost (sortie des pupitres), à inscrire dans sa chaîne 9.
+4. Sans liste déroulante : le nom du son au centre de l'en-tête, comme le titre de Compost. Un clic ouvre une grille,
+   une colonne par famille, les sons du rôle en cours. À côté : précédent, suivant, le dé de la charte.
+5. Un fichier JSON par son (identifiant stable, par exemple `humus-psytrance-basse`, rôle, esthétique, réglages par
+   identifiant de paramètre), embarqué dans le plugin, plus un dossier pour les sons de l'utilisateur.
+6. Départ par rôle (décision F4 du cadrage) : choisir un rôle sur un son non retouché pose le son de base du rôle.
+7. Premier lot, sur les esthétiques visées par Fx : psytrance, dark psy, goa, techno, techno roulante, dub techno,
+   deep house, house, chillout, ambient, pop synthé (synthwave), plus un jeu acid : douze jeux, trois rôles, 36 sons.
+   Claude les fabrique à la mesure, Fx trie à l'oreille (décision du cadrage).
+8. Ordre proposé : d'abord le format, la grille et neuf sons (psytrance, techno, acid) dans Humus seul ; ensuite le
+   changement de programme avec Compost.
+
+À trancher par Fx : le son suit-il Compost tout seul (cadenas pour le retenir) ou seulement à la demande ; un jeu de
+sons par preset principal (45) ou par esthétique (15) ; les presets avant ou après le palier 3 (mouvement), sachant
+que des sons sans LFO au tempo ni effets seront à refaire en partie.
 
 ## Relecture par un second agent (30/12/2026)
 
@@ -145,6 +193,8 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   précision, les filtres en échelle tournent par voix : il y a de la marge à gagner avant la mesure sur le X13.
 - Mouvement n'est pas calé au tempo et ne se règle pas (vitesses fixes) : palier 3.
 - Le changement de moteur pendant une note peut faire un saut (la phase est gardée, pas l'onde).
+- Écran unique : le bas à droite du cadre « Grave et bruit » est vide, et la seconde ligne du moteur ne porte
+  qu'une phrase en Analogique. Un double-clic sur une rangée de boutons ne remet pas le choix par défaut.
 - L'écran montre l'onde sans épaisseur et la FM à mi-geste ; il ne montre ni le grave ni le bruit.
 - Le filtre en échelle est à transistors (type Moog), pas à diodes (303) : à juger face à Acid V.
 - Avec Frappé ou Pincé et du glissé, une note liée ne réattaque pas : elle peut tomber sur une note déjà éteinte.

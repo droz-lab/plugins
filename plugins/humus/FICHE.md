@@ -10,8 +10,9 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, FX, plus tard
 batterie), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.3.0
-est le palier 2, les sources : deux couches à moteur interchangeable (analogique, tables d'ondes, FM), un grave, un
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.3.1
+garde le son du palier 2 et change l'interface : tout tient sur un seul écran, sans onglet ni liste déroulante.
+Le palier 2, les sources : deux couches à moteur interchangeable (analogique, tables d'ondes, FM), un grave, un
 bruit, deux filtres avec routage, les rôles Mélodie et Nappe, et huit macros fixes que Compost pilote. Elle doit
 tenir une mélodie et une nappe, en plus de la basse et de l'acid du palier 1. On s'arrête là : pas de modulation
 glissée, pas d'effets, pas d'import ni d'éditeur de table.
@@ -80,7 +81,14 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
 ## Reglages en facade
 
-La façade porte les huit macros. Six autres pages portent le reste : voir sous le tableau.
+Un seul écran, sans onglet ni liste déroulante (demande de Fx, 30/12/2026) : tout le son se voit d'un coup, dans le
+sens du signal. En haut l'écran et les huit macros ; au milieu les sources (Couche A, Couche B, Grave et bruit) ; en
+bas le routage, les deux filtres et le jeu. Chaque choix est une rangée de boutons, celui qui est allumé en orange.
+Le moteur d'une couche se choisit sur deux lignes, la famille (Analogique, Table, FM) puis la table ou la couleur de
+FM ; les deux lignes règlent le même paramètre. Les réglages du filtre 2 sont estompés tant que le routage est
+« Filtre 1 seul ».
+
+Les huit macros :
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
@@ -93,9 +101,10 @@ La façade porte les huit macros. Six autres pages portent le reste : voir sous 
 | m_espace | Espace | 0 à 100 % | 50 % | La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents. |
 | volume | Volume | -60 à 0 dB | -6 dB | Le niveau de sortie. Tout en bas : silence. Suit CC 7. |
 
-Pages (identifiant, nom, choix ou plage, valeur par défaut en premier ou entre parenthèses) :
+Les cadres (identifiant, nom, choix ou plage, valeur par défaut en premier ou entre parenthèses). Les boutons portent
+parfois un nom plus court que le choix (Échelle, Bande, Liées, Zéro, -1 oct.) ; l'info-bulle donne le nom entier.
 
-Page « Couche A » et page « Couche B », les mêmes réglages avec le préfixe `a_` ou `b_` :
+Cadre « Couche A » et cadre « Couche B », les mêmes réglages avec le préfixe `a_` ou `b_` :
 
 - `a_moteur`, `b_moteur`, Moteur : Analogique, Table Harmoniques, Table Voyelles, Table Résonance, Table Creuse,
   FM douce, FM creuse, FM cloche.
@@ -107,7 +116,7 @@ Page « Couche A » et page « Couche B », les mêmes réglages avec le préfix
 - `a_accord`, `b_accord`, Accord : -12 à +12 demi-tons (0). Une quinte au-dessus, une tierce...
 - `a_fin`, `b_fin`, Fin : -50 à +50 centièmes (0). Un léger décalage entre les deux couches les fait battre.
 
-Page « Grave et bruit » :
+Cadre « Grave et bruit » :
 
 - `grave`, Grave : 0 à 100 % (0). Le niveau du son grave ajouté sous la note.
 - `grave_octave`, Octave du grave : Une octave dessous, Deux octaves dessous.
@@ -115,7 +124,7 @@ Page « Grave et bruit » :
 - `bruit`, Bruit : 0 à 100 % (0). Le niveau du souffle.
 - `bruit_couleur`, Couleur du bruit : 0 à 100 % (50). Sombre à gauche (un grondement), clair à droite (un chuintement).
 
-Page « Filtre 1 » et page « Filtre 2 », préfixe `f1_` ou `f2_` :
+Cadre « Filtre 1 » et cadre « Filtre 2 », préfixe `f1_` ou `f2_` :
 
 - `f1_type`, `f2_type`, Filtre : Échelle 24 dB, Passe-bas 12 dB, Passe-bande, Passe-haut (filtre 2 : Passe-bas 12 dB).
   L'échelle sature et grogne, les trois autres restent propres.
@@ -125,11 +134,11 @@ Page « Filtre 1 » et page « Filtre 2 », préfixe `f1_` ou `f2_` :
 - `f1_env`, `f2_env`, Balayage : 0 à 100 % (55 ; filtre 2 : 0). De combien le filtre s'ouvre à chaque note avant de
   retomber.
 - `f1_suivi`, `f2_suivi`, Suivi : 0 à 100 % (50). Le filtre s'ouvre avec la hauteur de la note.
-- `routage`, Routage (page « Filtre 2 ») : Filtre 1 seul, En série, En parallèle, Séparés. Voir Signal.
+- `routage`, Routage (une rangée de boutons au-dessus des deux filtres) : Filtre 1 seul, En série, En parallèle, Séparés. Voir Signal.
 
-Page « Jeu » :
+Cadre « Jeu » :
 
-- `role`, Rôle : Basse, Libre, Mélodie, Nappe. Voir Signal.
+- `role`, Rôle : Basse, Libre, Mélodie, Nappe (montrés dans l'ordre Basse, Mélodie, Nappe, Libre). Voir Signal.
 - `geste`, Geste : Frappé, Pincé, Soufflé, Frotté, Tenu. La façon dont la note naît et s'éteint.
 - `duree`, Durée : 0 à 100 % (50). Étire le geste, de 8 fois plus court à 8 fois plus long.
 - `saturation`, Saturation : 0 à 100 % (20). Du propre au tordu, à niveau à peu près égal.
@@ -171,6 +180,11 @@ Page « Jeu » :
   choix, « Libre » tout en haut devient « Nappe »), et des CC 1, 7, 11, 71 ou 74 présents dans les clips agissent
   maintenant sur le son.
   Projet de la 0.1.0 : il se rouvre, le volume est gardé, le son change (la 0.1.0 n'était qu'une dent de scie brute).
+- Projet enregistré avec la 0.3.0 ou avant : même son. La fenêtre a changé de proportions (1200 x 700 au lieu de
+  820 x 480), sa taille gardée est oubliée et elle se rouvre à sa taille de première ouverture.
+- Première ouverture : 1200 x 700, ou moins si l'écran est petit (la fenêtre tient dans 90 % de sa largeur et 85 % de
+  sa hauteur, jamais sous 900 x 525). Ensuite la taille choisie est gardée dans le projet (de 900 x 525 à 2400 x 1400,
+  proportions fixes).
 
 ## Qualite attendue
 
@@ -217,13 +231,19 @@ Page « Jeu » :
 La suite du plan, dans l'ordre des paliers : modulation glissée, LFO au tempo et écran central (3), effets et
 ducking interne (4), façade à thème et presets (5), atelier complet avec éditeur et import de tables (6), autres
 rôles, samples et batterie (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch, pas de MPE pour
-l'instant. L'habillage est celui de la charte, avec des mots techniques simples et sept pages de travail : la
-façade à thème vient au palier 5, après une maquette.
+l'instant. L'habillage est celui de la charte, avec des mots techniques simples : la façade à thème vient au
+palier 5, après une maquette. Pas encore de presets : la piste de travail, liée à la banque de Compost, est dans
+`NOTES.md`.
 
 ## Questions ouvertes
 
-- SUPPOSE : la façade porte les huit macros, et tout le reste vit dans six pages de huit réglages au plus, en
-  attendant l'atelier. Les pages sont une interface de travail, pas la forme finale.
+- Décidé par Fx le 30/12/2026 : le moins possible de changements de page et de listes déroulantes.
+- SUPPOSE : cela veut dire un seul écran avec les 46 réglages, plutôt qu'une façade de huit macros et un atelier
+  replié. La charte demande huit réglages au plus par page : cet écran s'en écarte, avec des cadres par étape du
+  signal. À juger sur la capture ; si la formule plaît, la règle se propose pour tous dans une PR `commun:`.
+- SUPPOSE : le moteur se choisit en deux lignes de boutons (famille, puis table ou couleur de FM) plutôt qu'en une
+  liste de huit ; les noms courts des boutons (Échelle, Bande, Liées, Zéro) suffisent avec l'info-bulle.
+- SUPPOSE : la fenêtre fait 1200 x 700 à la base, et se réduit seule sur un petit écran à la première ouverture.
 - SUPPOSE : les macros sont Énergie (CC 1), Souffle (CC 11), Éclat (CC 74), Timbre (CC 71), Épaisseur, Mouvement,
   Espace et Volume (CC 7), comme dans le plan. Un message de Compost baisse la macro à partir du potard, et 127 la
   laisse au potard : c'est ce que Compost envoie au repos et à l'arrêt.
@@ -231,7 +251,7 @@ façade à thème vient au palier 5, après une maquette.
   Compost). Une molette de modulation de clavier, qui repose à 0, baisse donc l'Énergie dès qu'on la touche.
 - SUPPOSE : Mouvement est pour l'instant une ondulation libre et fixe (timbre, filtre, léger vibrato), et Espace la
   largeur. Mouvement prendra les LFO au tempo du palier 3, Espace les effets du palier 4. Leurs identifiants restent.
-- SUPPOSE : les moteurs sont un seul menu de huit choix, tables et rapports de FM compris, pour garder les mêmes
+- SUPPOSE : les moteurs sont un seul réglage de huit choix, tables et rapports de FM compris, pour garder les mêmes
   réglages (Forme, Épaisseur) quel que soit le moteur. Les quatre tables d'usine et les trois rapports de FM sont un
   premier jeu, à trier à l'écoute.
 - SUPPOSE : en FM, le geste anime la richesse (la note part riche et s'adoucit), sans réglage à part.

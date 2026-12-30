@@ -6,8 +6,9 @@ namespace
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
 // 1 : volume seul (0.1.0). 2 : les reglages de la voix (0.2.0), ajoutes avec leur valeur par defaut.
 // 3 : couche B, grave, bruit, filtre 2, routage, macros, page montree (0.3.0), ajoutes avec une valeur neutre.
-constexpr int stateVersion = 3;
-constexpr int nombreDePages = 7;
+// 4 : un seul ecran (0.3.1). Plus de page montree ; la fenetre a change de proportions, la taille gardee par un
+//     etat plus ancien est oubliee.
+constexpr int stateVersion = 4;
 
 juce::String texte (const char* utf8) { return juce::String::fromUTF8 (utf8); }
 }
@@ -267,7 +268,6 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("version_etat", stateVersion, nullptr);
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
-    state.setProperty ("page", page.load(), nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -283,9 +283,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Etats de la 0.1.0 (version 1, le volume seul) et de la 0.2.0 (version 2, la voix) : rien a convertir, les
     // reglages absents gardent leur valeur par defaut, choisie pour ne pas changer le son. La fenetre de la 0.1.0
     // etait plus petite que le minimum actuel.
-    editorWidth = juce::jlimit (656, 1640, static_cast<int> (state.getProperty ("largeur", 820)));
-    editorHeight = juce::jlimit (384, 960, static_cast<int> (state.getProperty ("hauteur", 480)));
-    page = juce::jlimit (0, nombreDePages - 1, static_cast<int> (state.getProperty ("page", 0)));
+    // Jusqu'a la 0.3.0 la fenetre etait plus petite et d'autres proportions : sa taille gardee ne vaut plus, la
+    // fenetre reprend sa taille de premiere ouverture (0 = a choisir par l'editeur).
+    const bool tailleValable = static_cast<int> (state.getProperty ("version_etat", 1)) >= 4 && state.hasProperty ("largeur")
+                               && state.hasProperty ("hauteur");
+    editorWidth = tailleValable ? juce::jlimit (900, 2400, static_cast<int> (state.getProperty ("largeur"))) : 0;
+    editorHeight = tailleValable ? juce::jlimit (525, 1400, static_cast<int> (state.getProperty ("hauteur"))) : 0;
     // Un etat plus ancien ne porte pas les reglages ajoutes depuis : `replaceState` leur laisserait leur valeur
     // du moment. Ils reprennent leur valeur par defaut, choisie pour ne pas changer le son.
     juce::StringArray presents;
