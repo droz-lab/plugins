@@ -3,6 +3,17 @@
 Responsable : fx
 
 
+> Macro Duree sans effet (30/12, retour de Fx, Compost 0.1.53, moteur inchange) : une grille posee donnait a chaque case sa
+> propre duree des qu'elle differait du reglage Duree, qui n'avait alors plus prise. 20 des 45 presets de la banque
+> disaient 2 ou 4 mesures (hardcore : 1/2) avec une grille d'un accord par mesure : la macro n'y faisait rien, et la facade
+> affichait une duree fausse. `appliquerGrilleEcrite` met la duree la plus courante dans le reglage et laisse ces cases
+> "comme la progression" ; `repertoire.json` dit la duree entendue ("1 mesure"), `repertoire.py verifier` le controle.
+> Mesure : macro suivie sur 45 presets sur 45 (25 avant), notes de depart identiques (tables des 45 comparees avant et
+> apres). Test `macroDuree`. Laisse : un Set enregistre avant garde ses durees par case (reposer le preset le corrige) ;
+> dans les trois blues, les cases de 2 et 4 mesures gardent leur duree quand la macro bouge ;
+> un potard de macro ne se recale pas quand une grille ou un preset change son reglage (toutes les macros, deja avant) : son
+> premier mouvement repart de sa position. Relecture par un second agent : test etendu a la table jouee, `%` apres une
+> mesure de plusieurs accords relu comme le plugin dans `repertoire.py`.
 > Lien avec Humus et couleurs communes (30/12, chaine 9, Compost 0.1.52, moteur inchange) : CC 119 = numero de
 > l'esthetique du preset principal (`PluginProcessor::numeroEsthetique`, ordre fige, 1 a 15), par role joue sauf batterie et
 > FX. Le numero voyage dans `Reglages::jeuxSons` puis `Table::jeuxSons` : les pupitres le recoivent avec la table du chef.

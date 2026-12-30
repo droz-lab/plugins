@@ -1160,14 +1160,36 @@ bool PluginProcessor::appliquerGrilleEcrite (const juce::String& texte, juce::St
         position = c.position;
         return false;
     }
+    // La duree la plus courante de la grille va au reglage Duree, et ses cases restent "comme la progression" : le reglage
+    // (et la macro qui le pilote) garde prise sur elles, et dit ce qu'on entend. Les autres cases gardent leur duree. A
+    // egalite, celle du reglage reste, sinon la plus courte.
+    std::array<int, compost_plugin::nbDureesCase> comptes {};
+    const int reglee = choix (pDuree, dureeQuatreMesures) + 1; // le reglage, en rang de duree de case (1 : 1/2 mesure)
+    std::array<int, compost_plugin::accordsMax> durees {};
+    for (int i = 0; i < c.accords; ++i)
+    {
+        const int d = c.duree[static_cast<size_t> (i)];
+        durees[static_cast<size_t> (i)] = d == compost_plugin::dureeCommeProgression ? reglee : d;
+        ++comptes[static_cast<size_t> (durees[static_cast<size_t> (i)])];
+    }
+    int courante = reglee;
+    for (int d = 1; d < compost_plugin::nbDureesCase; ++d)
+        if (comptes[static_cast<size_t> (d)] > comptes[static_cast<size_t> (courante)])
+            courante = d;
     {
         const juce::SpinLock::ScopedLockType v (verrouCases);
         for (int i = 0; i < compost_plugin::accordsMax; ++i)
         {
             const auto k = static_cast<size_t> (i);
             saisies[k] = i < c.accords ? c.cases[k] : compost_plugin::CaseSaisie {};
-            parCases.duree[k] = i < c.accords ? c.duree[k] : std::int8_t { 0 };
+            parCases.duree[k] = static_cast<std::int8_t> (i < c.accords && durees[k] != courante ? durees[k] : compost_plugin::dureeCommeProgression);
         }
+    }
+    if (auto* param = apvts.getParameter ("duree_accord"); param != nullptr && courante != reglee)
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (courante - 1)));
+        param->endChangeGesture();
     }
     if (auto* param = apvts.getParameter ("accords"))
     {
