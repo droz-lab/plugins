@@ -155,7 +155,7 @@ namespace breath::ui
         }
 
         // Échelle de réduction : étendue en mode Hard.
-        const float wantScale = ((*selPtr) >= 0 && hub.getRelation ((*selPtr), me).hard) ? kRedScaleHard : kRedScaleSoft;
+        const float wantScale = ((*selPtr) >= 0 && hub.getRelation ((*selPtr), me).maxLimit() > 30.0f) ? kRedScaleHard : kRedScaleSoft;
         redScale += (wantScale - redScale) * 0.25f;
 
         auto& curve = hub.slot (me).reductionCurve;
@@ -264,7 +264,7 @@ namespace breath::ui
         // Zones des relations (bords en fondu selon la pente réglée)
         for (int u : sources)
         {
-            const auto rel = hub.getRelation (u, me);
+            const auto rel = hub.getRelation (u, me).effective();
             if (! rel.enabled && u != sel) continue;          // relation en bypass : pas de zone
             const auto c = rel.enabled ? hub.displayColour (u) : colours::text3;
             const float alpha = u == sel ? 0.07f : 0.035f;
@@ -344,7 +344,7 @@ namespace breath::ui
         // Poignées de la relation sélectionnée
         if (sel >= 0)
         {
-            const auto rel = hub.getRelation (sel, me);
+            const auto rel = hub.getRelation (sel, me).effective();
             const auto c = hub.displayColour (sel);
             const float x0 = freqToX (rel.lowHz), x1 = freqToX (rel.highHz);
             const float midY = a.getCentreY();
@@ -435,6 +435,7 @@ namespace breath::ui
                 }
 
                 // Poignée du knee (seuil « soft »)
+                if (! rel.kickBass)
                 {
                     const auto kp = kneeHandlePos (rel, sel);
                     const bool hot = hover.t == Target::knee || drag.t == Target::knee;
@@ -536,7 +537,7 @@ namespace breath::ui
             // Pastilles de couleur (une par piste source, + Self) : clic = choisir la relation réglée.
             for (int u : sources)
             {
-                const auto rel = hub.getRelation (u, me);
+                const auto rel = hub.getRelation (u, me).effective();
                 const bool isSelf = u == me;
                 const auto nm = isSelf ? juce::String ("Self") : hub.displayName (u);
                 const auto c = isSelf ? colours::text : hub.displayColour (u);
@@ -622,7 +623,7 @@ namespace breath::ui
 
         if (sel >= 0 && me >= 0)
         {
-            const auto rel = hub.getRelation (sel, me);
+            const auto rel = hub.getRelation (sel, me).effective();
             for (int i = 0; i < rel.numNodes; ++i)
             {
                 const auto& n = rel.nodes[(size_t) i];
@@ -636,7 +637,7 @@ namespace breath::ui
                 if (p.getDistanceFrom ({ nx, specDbToY (thresholdAt (rel, sel, nx)) }) < 9.0f)
                     return { Target::thrNode, sel, i };
             }
-            if (p.getDistanceFrom (kneeHandlePos (rel, sel)) < 9.0f)
+            if (! rel.kickBass && p.getDistanceFrom (kneeHandlePos (rel, sel)) < 9.0f)
                 return { Target::knee, sel, -1 };
 
             const float x0 = freqToX (rel.lowHz), x1 = freqToX (rel.highHz);
@@ -646,7 +647,7 @@ namespace breath::ui
             if (inX && std::abs (p.y - redDbToY (rel.maxAt (xToFreq (p.x)))) < 7.0f) return { Target::maxLine, sel, -1 };
             if (p.y >= a.getY() - 8.0f && p.y <= a.getBottom())
             {
-                if (std::abs (p.x - x0) < 7.0f) return { Target::lowEdge, sel, -1 };
+                if (! rel.kickBass && std::abs (p.x - x0) < 7.0f) return { Target::lowEdge, sel, -1 };
                 if (std::abs (p.x - x1) < 7.0f) return { Target::highEdge, sel, -1 };
             }
         }
@@ -818,6 +819,7 @@ namespace breath::ui
             {
                 // Comme sur un séparateur de bandes : horizontal = fréquence, vertical = pente.
                 const auto delta = e.position - dragOrigin;
+                if (s.kickBass) dragAxis = 1;   // pente fixe dans ce mode
                 if (dragAxis == 0 && delta.getDistanceFromOrigin() > 4.0f)
                     dragAxis = std::abs (delta.x) >= std::abs (delta.y) ? 1 : 2;
 
@@ -825,7 +827,7 @@ namespace breath::ui
                 if (dragAxis == 1)
                 {
                     if (low) s.lowHz  = juce::jlimit (kMinFreq, s.highHz / 1.12f, xToFreq (p.x));
-                    else     s.highHz = juce::jlimit (s.lowHz * 1.12f, kMaxFreq, xToFreq (p.x));
+                    else     s.highHz = juce::jlimit ((s.kickBass ? kMinFreq : s.lowHz) * 1.12f, kMaxFreq, xToFreq (p.x));
                 }
                 else if (dragAxis == 2)
                 {
@@ -905,6 +907,10 @@ namespace breath::ui
 
         auto s = hub.getRelation (sel, me);
         const RelationSettings defaults;
+        // Kick Bass : pas de points sur les courbes, il n'y a qu'un max et un seuil.
+        const float hxKick = (freqToX (kMinFreq) + freqToX (s.highHz)) * 0.5f;
+        if (s.kickBass && (h.t == Target::maxLine || h.t == Target::none || (h.t == Target::threshold && std::abs (e.position.x - hxKick) >= 9.0f)))
+            return;
 
         if (h.t == Target::node)
         {
@@ -923,7 +929,7 @@ namespace breath::ui
             s.nodes[(size_t) s.numNodes++] = n;
         }
         else if (h.t == Target::lowEdge)   { s.lowHz = defaults.lowHz;   s.lowSlope = defaults.lowSlope; }
-        else if (h.t == Target::highEdge)  { s.highHz = defaults.highHz; s.highSlope = defaults.highSlope; }
+        else if (h.t == Target::highEdge)  { s.highHz = s.kickBass ? RelationSettings::kKickHighHz : defaults.highHz; s.highSlope = defaults.highSlope; }
         else if (h.t == Target::thrNode)
         {
             for (int i = h.node; i < s.numThrNodes - 1; ++i)
@@ -934,7 +940,7 @@ namespace breath::ui
         else if (h.t == Target::threshold)
         {
             const float hx = (freqToX (s.lowHz) + freqToX (s.highHz)) * 0.5f;
-            if (std::abs (e.position.x - hx) < 9.0f)
+            if (s.kickBass || std::abs (e.position.x - hx) < 9.0f)
             {
                 // Double-clic sur la poignée centrale : seuil par défaut.
                 s.threshold = defaults.threshold;

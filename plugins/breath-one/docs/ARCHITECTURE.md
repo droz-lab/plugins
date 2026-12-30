@@ -178,7 +178,8 @@ davantage mais rend chaque relation dépendante des autres.)
 - Coefficients mis à jour toutes les 64 échantillons (sur la grille), gains lissés → pas de clic.
 - **Mode stéréo** : Stéréo lié (même gain sur L et R) ou Mid/Side (traiter Mid, Side ou les deux).
 - **Dry/Wet**, **Delta** (= signal d'entrée − signal traité), **Bypass** (avec fondu).
-- **Lookahead** 0–10 ms (désactivé par défaut) : l'audio est retardé, la latence est déclarée au DAW
+- **Kick Bass** : `LevelFollower` publie un niveau tous les 32 échantillons, `kickTick` en tire un gain, `LowSplit` (24 dB/octave) l'applique au grave
+- **Lookahead** 0–30 ms (désactivé par défaut) : l'audio est retardé, la latence est déclarée au DAW
   (`setLatencySamples`), et le signal Dry est retardé de la même valeur → Dry/Wet aligné.
 - **Global** : macro Breath (0–100 %) et Bypass All. Pour rester exact à l'export, ces deux valeurs
   sont publiées dans les trames horodatées ; la valeur qui fait foi est celle de l'**instance
