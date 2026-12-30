@@ -2,6 +2,7 @@
 //   droz_ui_planche docs/habillage.png [--echelle 2]
 //   droz_ui_planche docs/habillage-serie.png --serie      (les controles communs de la serie du live)
 //   droz_ui_planche docs/habillage-fond.png --fond --echelle 1.5  (fond tire des tableaux, sable, papier)
+//   droz_ui_planche_vegetal docs/habillage-vegetal.png  (la meme planche dans l'habillage vegetal, Humus et Compost)
 // Sert a regler l'habillage et a le montrer. Aucun plugin n'en depend.
 
 #include <droz/boutons.h>
@@ -13,6 +14,8 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -91,31 +94,36 @@ struct Planche final : juce::Component
         drawPanel (g, area.removeFromLeft (300), juce::String::fromUTF8 ("Réglages"));
         area.removeFromLeft (metrics::gap);
         drawPanel (g, area, "Couleurs");
-        const juce::Colour nuancier[] = { colours::background, colours::panel, colours::line, colours::dim, colours::text, colours::accent };
-        const char* noms[] = { "background", "panel", "line", "dim", "text", "accent" };
-        auto zone = area.reduced (metrics::gap).withTrimmedTop (18);
-        for (int i = 0; i < 6; ++i)
+        std::vector<std::pair<const char*, juce::Colour>> nuancier { { "background", colours::background }, { "panel", colours::panel },
+            { "line", colours::line }, { "dim", colours::dim }, { "text", colours::text }, { "accent", colours::accent } };
+        if constexpr (vegetal)
         {
-            auto ligne = zone.removeFromTop (20);
+            nuancier.push_back ({ "valeur", colours::valeur });
+            nuancier.push_back ({ "choix", colours::choix });
+        }
+        auto zone = area.reduced (metrics::gap).withTrimmedTop (18);
+        for (const auto& [nom, teinte] : nuancier)
+        {
+            auto ligne = zone.removeFromTop (vegetal ? 17 : 20);
             const auto pastille = ligne.removeFromLeft (28).reduced (0, 3).toFloat();
-            g.setColour (nuancier[i]);
+            g.setColour (teinte);
             g.fillRoundedRectangle (pastille, 2.0f);
             g.setColour (colours::line);
             g.drawRoundedRectangle (pastille, 2.0f, 1.0f);
             g.setColour (colours::text);
             g.setFont (body (12.0f));
-            g.drawText (juce::String (noms[i]) + "  #" + nuancier[i].toDisplayString (false), ligne.withTrimmedLeft (8), juce::Justification::centredLeft);
+            g.drawText (juce::String (nom) + "  #" + teinte.toDisplayString (false), ligne.withTrimmedLeft (8), juce::Justification::centredLeft);
         }
         // Couleurs de pistes (plusieurs courbes dans un meme visuel).
         zone.removeFromTop (4);
         auto pistes = zone.removeFromTop (20);
         g.setColour (colours::dim);
         g.setFont (body (12.0f));
-        g.drawText ("track (i)", pistes.removeFromRight (64), juce::Justification::centredRight);
+        g.drawText (vegetal ? "role (r)" : "track (i)", pistes.removeFromRight (64), juce::Justification::centredRight);
         for (int i = 0; i < colours::trackCount; ++i)
         {
             const auto pastille = pistes.removeFromLeft (24).reduced (2, 3).toFloat();
-            g.setColour (colours::track (i));
+            g.setColour (vegetal ? colours::role ((colours::Role) i) : colours::track (i));
             g.fillRoundedRectangle (pastille, 2.0f);
         }
     }
