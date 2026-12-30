@@ -8,7 +8,8 @@ juce_add_binary_data(droz_ui_polices
   SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/polices/LexendExa-SemiBold.ttf"
     "${CMAKE_CURRENT_SOURCE_DIR}/polices/HankenGrotesk-Medium.ttf"
-    "${CMAKE_CURRENT_SOURCE_DIR}/images/droz-logo.png")
+    "${CMAKE_CURRENT_SOURCE_DIR}/images/droz-logo.png"
+    "${CMAKE_CURRENT_SOURCE_DIR}/images/fond-tableau.jpg")
 set_target_properties(droz_ui_polices PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "libs")
 
 add_library(droz_ui INTERFACE)
@@ -20,6 +21,7 @@ target_link_libraries(droz_ui INTERFACE droz_ui_polices)
 #   cmake -S . -B build -DDROZ_PLANCHE=ON && cmake --build build --target droz_ui_planche
 #   xvfb-run -a build/.../droz_ui_planche docs/habillage.png     (xvfb-run : Linux seulement)
 #   xvfb-run -a build/.../droz_ui_planche docs/habillage-serie.png --serie   (controles de la serie du live)
+#   xvfb-run -a build/.../droz_ui_planche docs/habillage-fond.png --fond     (fond tire des tableaux, sable, papier)
 option(DROZ_PLANCHE "Compiler la planche de l'habillage (droz_ui_planche)" OFF)
 if(DROZ_PLANCHE)
   juce_add_console_app(droz_ui_planche PRODUCT_NAME "droz_ui_planche")
