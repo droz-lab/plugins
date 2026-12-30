@@ -64,7 +64,7 @@ Lane nouvelleLane (Type t, int uid)
     for (int i = 0; i < nbIds; ++i)
         l.v[(size_t) i] = defautDe (i);
     l.ordre = fxPossibles (t);
-    l.ch = { 0, 1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 5, 45 };
+    l.ch = { 0, 1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 5, 45, 0, 0 };
     l.lfo[0].cible = t == Type::master ? m_in : vol;
     l.lfo[1].cible = t == Type::master ? m_in : pan;
     l.act = t == Type::master ? m_in : vol;
@@ -94,6 +94,7 @@ bool sert (const Lane& l, int id) noexcept
         case l2_spd: case l2_amt: return l.lfo[1].on;
         case wt_lvl: case wt_pos: case wt_det: case wt_bld: case wt_spr: case wt_str: case wt_shift: return vit (wt_lvl);
         case nz_lvl: case nz_tone: return vit (nz_lvl);
+        case pitch: return ! sansEffet (l, id);
         case passage: case pass_w: return vit (passage);
         case au_hz: return l.automatise (au_hz) || std::abs (l.v[au_hz] - defautDe (au_hz)) > 1.0e-4f; // a zero, eteint
         default: return true;
@@ -514,12 +515,10 @@ void convertirSamples (Etat& e, const Durees& durees)
     }
 }
 
-void changerType (Lane& l, Type t)
+/** Enleve les courbes et les LFO des reglages que cette lane n'a pas. */
+static void purger (Lane& l)
 {
-    if (l.type == t || t == Type::master || l.type == Type::master)
-        return;
-    l.type = t;
-    const auto& garde = reglagesDe (t);
+    const auto& garde = reglagesDe (l.type);
     for (int i = 0; i < nbIds; ++i)
         if (std::find (garde.begin(), garde.end(), i) == garde.end())
         {
@@ -533,6 +532,123 @@ void changerType (Lane& l, Type t)
             f.cible = vol;
             f.on = false; // plutot que de le laisser bouger autre chose
         }
+    if (std::find (garde.begin(), garde.end(), l.act) == garde.end())
+        l.act = vol;
+    montrerUtile (l);
+}
+
+const std::vector<int>& reglagesSon (const Lane& l)
+{
+    static const std::vector<int> mixte = [] { auto v = reglagesDe (Type::synth); v.insert (v.end(), { nz_lvl, nz_tone }); return v; }();
+    return l.mixte ? mixte : reglagesDe (l.type);
+}
+
+void separer (Etat& e)
+{
+    std::vector<Lane> bruits;
+    for (auto& l : e.lanes)
+    {
+        if (! std::exchange (l.mixte, false) || l.type != Type::synth)
+            continue;
+        auto sonne = [&l] (int id) { return l.automatise (id) || l.v[(size_t) id] > 0.0f; };
+        if (! sonne (nz_lvl))
+            purger (l);
+        else if (! sonne (wt_lvl))
+            changerType (l, Type::noise);
+        else if ((int) (e.lanes.size() + bruits.size()) >= Etat::maxLanes)
+            l.mixte = true;
+        else
+        {
+            bruits.push_back (l);
+            purger (l);
+        }
+    }
+    for (auto& b : bruits)
+    {
+        b.uid = e.uidLibre();
+        b.type = Type::noise;
+        b.blocs.clear();
+        purger (b);
+        if (b.nom.isNotEmpty())
+            b.nom = b.nom.substring (0, 18) + " noise";
+        e.lanes.push_back (b);
+    }
+}
+
+void transposer (Lane& l, float dt)
+{
+    if (l.type == Type::master || std::abs (dt) < 1.0e-6f)
+        return;
+    if (l.type == Type::synth)
+    {
+        const int entier = juce::jlimit (12, 96, l.ch[chNote] + juce::roundToInt (dt)) - l.ch[chNote];
+        l.ch[chNote] += entier;
+        dt -= (float) entier;
+        if (std::abs (dt) < 1.0e-6f)
+            return;
+    }
+    const float d = dt / (reglage (pitch).b - reglage (pitch).a);
+    auto monte = [d] (float& y) { y = juce::jlimit (0.0f, 1.0f, y + d); };
+    const auto z = (size_t) pitch;
+    monte (l.v[z]);
+    for (auto* c : { &l.courbes[z], &l.tirees[z] })
+        for (auto& q : *c)
+            monte (q.y);
+    if (l.liens[z].actif())
+    {
+        monte (l.liens[z].a);
+        monte (l.liens[z].b);
+    }
+}
+
+void figerHauteur (Etat& e)
+{
+    if (const float dt = std::exchange (e.hauteur, 0.0f); std::abs (dt) > 0.0f)
+        for (auto& l : e.lanes)
+            transposer (l, dt);
+}
+
+void convertirTon (Etat& e, const std::function<int (const juce::String&)>& cleDe)
+{
+    const int voulu = std::exchange (e.ton, -1);
+    int cle = std::exchange (e.cle, -1);
+    if (voulu < 0)
+        return;
+    for (const auto& l : e.lanes)
+    {
+        if (cle >= 0)
+            break;
+        if (l.type == Type::audio)
+        {
+            for (const auto& s : l.blocs)
+                if (const int k = cleDe (s.id); cle < 0 && k >= 0 && s.tonal != 2)
+                    cle = (k + juce::roundToInt (s.pitch) + 48) % 12;
+        }
+        else if (l.type == Type::grain)
+            cle = cleDe (l.smp.id);
+    }
+    for (const auto& l : e.lanes)
+        if (cle < 0 && l.type == Type::synth && sert (l, wt_lvl))
+            cle = l.ch[chNote] % 12;
+    const float dt = cle < 0 ? 0.0f : (float) ((voulu - cle + 18) % 12 - 6);
+    for (auto& l : e.lanes)
+        if (l.type == Type::audio)
+        {
+            for (auto& s : l.blocs)
+                if (s.tonal == 1 || (s.tonal == 0 && cleDe (s.id) >= 0))
+                    s.pitch = juce::jlimit (-48.0f, 48.0f, s.pitch + dt);
+        }
+        else if (l.type == Type::synth || (l.type == Type::grain && cleDe (l.smp.id) >= 0))
+            transposer (l, dt);
+}
+
+void changerType (Lane& l, Type t)
+{
+    if (l.type == t || t == Type::master || l.type == Type::master)
+        return;
+    l.type = t;
+    l.mixte = false;
+    purger (l);
     if (t == Type::audio && l.blocs.empty()) // les samples d'avant reviennent ; sinon le son du granulaire suit, sur la ligne centrale
     {
         l.blocs = { l.smp };
@@ -540,9 +656,8 @@ void changerType (Lane& l, Type t)
     }
     else if (t == Type::grain && ! l.blocs.empty())
         l.smp = { l.blocs[0].id };
-    if (std::find (garde.begin(), garde.end(), l.act) == garde.end())
-        l.act = vol;
-    montrerUtile (l);
+    if (t == Type::noise && ! l.automatise (nz_lvl) && l.v[nz_lvl] <= 0)
+        l.v[nz_lvl] = defautDe (nz_lvl); // un vieux synthe sans bruit : on doit l'entendre
 }
 
 static float propre (float x, float a, float b, float sinon) noexcept { return std::isfinite (x) ? juce::jlimit (a, b, x) : sinon; }
@@ -571,7 +686,7 @@ void assainir (Etat& e)
     while ((int) e.lanes.size() > Etat::maxLanes)
         e.lanes.pop_back();
     if (e.lanes.empty())
-        e.lanes.push_back (nouvelleLane (Type::synth, 1));
+        e.lanes.push_back (nouvelleLane (Type::noise, 1));
     e.master.type = Type::master;
     e.master.uid = uidMaster;
     std::vector<int> vus;
@@ -613,7 +728,8 @@ void assainir (Etat& e)
             l.ch[(size_t) c] = c == chUni ? juce::jlimit (1, 16, l.ch[chUni])
                              : c == chNote ? juce::jlimit (12, 96, l.ch[chNote])
                                            : juce::jlimit (0, nomsChoix (c).size() - 1, l.ch[(size_t) c]);
-        const auto& ids = reglagesDe (l.type);
+        l.mixte = l.mixte && l.type == Type::synth;
+        const auto& ids = reglagesSon (l);
         auto connu = [&ids] (int i) { return std::find (ids.begin(), ids.end(), i) != ids.end(); };
         for (int i = 0; i < nbIds; ++i)
             if (! automatisable (i)) // l'etait en 0.1.0 pour l'interieur du delai et de la reverb : le potard reprend la main
@@ -671,10 +787,26 @@ void assainir (Etat& e)
     });
     e.cle = e.cle >= 0 && e.cle < 12 ? e.cle : -1;
     e.ton = e.ton >= 0 && e.ton < 12 ? e.ton : -1;
-    e.cleDevinee = e.cleDevinee && e.cle >= 0;
+    e.hauteur = propre (e.hauteur, -hauteurMaxi, hauteurMaxi, 0);
+    e.depart = std::isfinite (e.depart) ? juce::jlimit (0.0, 0.999, e.depart) : 0.0;
 }
 
 // ---------------------------------------------------------------- projet
+juce::StringArray sonsUtiles (const Etat& e)
+{
+    juce::StringArray u;
+    for (const auto& l : e.lanes)
+    {
+        if (l.type == Type::grain)
+            u.addIfNotAlreadyThere (l.smp.id);
+        if (l.type == Type::noise && l.perso.isNotEmpty())
+            u.addIfNotAlreadyThere (l.perso);
+        for (const auto& b : l.blocs)
+            u.addIfNotAlreadyThere (b.id);
+    }
+    return u;
+}
+
 juce::String courbeVersTexte (const Courbe& c)
 {
     juce::String s;
@@ -789,11 +921,13 @@ juce::ValueTree laneVersArbre (const Lane& l)
         pose ("couleur", l.couleur);
     if (l.type == Type::grain)
         pose ("son", l.smp.id);
+    if (l.type == Type::noise && l.perso.isNotEmpty())
+        pose ("perso", l.perso);
     for (const auto& s : l.blocs) // meme en synthe ou granulaire : ils reviennent si la lane redevient Audio
         t.appendChild (blocVersArbre (s), nullptr);
 
     juce::ValueTree v ("VALEURS");
-    for (int i : reglagesDe (l.type))
+    for (int i : reglagesSon (l))
     {
         // entre 0 et 1, au bit pres. Si la plage d'un reglage change un jour, convertir ici selon version_etat
         v.setProperty (reglage (i).cle, l.v[(size_t) i], nullptr);
@@ -806,6 +940,8 @@ juce::ValueTree laneVersArbre (const Lane& l)
                 c.setProperty ("m", k.m, nullptr);
                 c.setProperty ("a", k.a, nullptr);
                 c.setProperty ("b", k.b, nullptr);
+                if (k.hasard)
+                    c.setProperty ("hasard", true, nullptr);
             }
             else
             {
@@ -823,7 +959,7 @@ juce::ValueTree laneVersArbre (const Lane& l)
 static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
 {
     const int k = t.getProperty ("type", 0);
-    const auto type = master ? Type::master : k == (int) Type::audio ? Type::audio : (Type) juce::jlimit (0, 2, k);
+    const auto type = master ? Type::master : k == (int) Type::audio || k == (int) Type::noise ? (Type) k : (Type) juce::jlimit (0, 2, k);
     auto l = nouvelleLane (type, (int) t.getProperty ("uid", 0));
     l.nom = t["nom"].toString().substring (0, 40);
     l.graine = t.getProperty ("graine", 1);
@@ -872,7 +1008,9 @@ static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
     l.passagePre = t["passagePre"];
     l.couleur = t.getProperty ("couleur", -1);
     l.smp.id = t.getProperty ("son", l.smp.id).toString();
+    l.perso = t["perso"].toString();
     const auto v = t.getChildWithName ("VALEURS");
+    l.mixte = type == Type::synth && v.hasProperty (reglage (nz_lvl).cle); // avant la 0.4.0 : voir separer()
     for (int i = 0; i < nbIds; ++i)
         if (v.hasProperty (reglage (i).cle))
             l.v[(size_t) i] = (float) v[reglage (i).cle];
@@ -906,7 +1044,7 @@ static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
             if (const int i = idDepuisCle (c["r"].toString()); i != aucunId)
             {
                 if (c.hasProperty ("m"))
-                    l.liens[(size_t) i] = { (int) c["m"], (float) c["a"], (float) c["b"] };
+                    l.liens[(size_t) i] = { (int) c["m"], (float) c["a"], (float) c["b"], (bool) c["hasard"] };
                 else
                     l.courbes[(size_t) i] = courbeDepuisTexte (c["pts"].toString());
                 if ((bool) c["tiree"])
@@ -921,9 +1059,8 @@ juce::ValueTree versArbre (const Etat& e)
     t.setProperty ("mesures", e.mesures, nullptr);
     t.setProperty ("centre", e.centre, nullptr);
     t.setProperty ("preset", e.preset, nullptr);
-    t.setProperty ("cle", e.cle, nullptr);
-    t.setProperty ("ton", e.ton, nullptr);
-    t.setProperty ("cleDevinee", e.cleDevinee, nullptr);
+    t.setProperty ("hauteur", e.hauteur, nullptr);
+    t.setProperty ("depart", e.depart, nullptr);
     for (const auto& m : e.maitresses)
     {
         juce::ValueTree c ("MAITRESSE");
@@ -952,7 +1089,8 @@ bool depuisArbre (const juce::ValueTree& t, Etat& e)
     n.preset = t["preset"].toString();
     n.cle = t.getProperty ("cle", -1);
     n.ton = t.getProperty ("ton", -1);
-    n.cleDevinee = t["cleDevinee"];
+    n.hauteur = t.getProperty ("hauteur", 0.0f);
+    n.depart = t.getProperty ("depart", 0.0);
     n.master = nouvelleLane (Type::master, uidMaster);
     for (const auto& c : t)
     {
@@ -963,6 +1101,7 @@ bool depuisArbre (const juce::ValueTree& t, Etat& e)
         else if (c.hasType ("MASTER") && c.getNumChildren() > 0)
             n.master = laneDepuisArbre (c.getChild (0), true);
     }
+    separer (n);
     assainir (n);
     e = std::move (n);
     return true;

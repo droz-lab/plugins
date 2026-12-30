@@ -32,9 +32,9 @@ enum class Unite { dB, pan, Hz, dt, fois, s, ms, pc, parS, ratio, bits, tenu };
     X (nz_tone, "Noise couleur", "Couleur", source, -100, 100, 0, pc, 0, -70, 50) \
     X (sm_scan, "Vitesse de scan", "Scan", source, .05, 4, 1, fois, 1, .4, 1.8) \
     X (gr_pos, "Grain position", "Position", source, 0, 100, 25, pc, 0, 5, 90) \
-    X (gr_size, "Grain taille", "Taille", source, 5, 1000, 120, ms, 1, 40, 400) \
-    X (gr_dens, "Grain densité", "Densité", source, 1, 150, 25, parS, 1, 10, 90) \
-    X (gr_spray, "Grain spray", "Spray", source, 0, 100, 20, pc, 0, 2, 50) \
+    X (gr_size, "Grain taille", "Taille", source, 5, 1000, 280, ms, 1, 40, 400) \
+    X (gr_dens, "Grain densité", "Densité", source, 1, 150, 28, parS, 1, 10, 90) \
+    X (gr_spray, "Grain spray", "Spray", source, 0, 100, 1, pc, 0, 0, 20) \
     X (gr_rev, "Grain envers", "Envers", source, 0, 100, 0, pc, 0, 0, 100) \
     X (gr_wide, "Grain largeur", "Largeur", source, 0, 100, 60, pc, 0, 30, 100) \
     X (f_lp, "Coupe-haut", "Coupe-haut", filtre, 40, 20000, 20000, Hz, 1, 250, 12000) \
@@ -123,13 +123,14 @@ float normeDepuisTexte (int id, const juce::String& t);
 // ---------------------------------------------------------------- sources, effets, choix
 // Les numeros sont ecrits dans les projets : un nouveau type s'ajoute a la fin.
 // sample : retire en 0.3.0, garde pour relire les anciens projets, qui deviennent audio.
-enum class Type { synth, sample, grain, master, audio };
+// noise : separe du synthe en 0.4.0 ; un ancien projet qui melait les deux est coupe en deux lanes.
+enum class Type { synth, sample, grain, master, audio, noise };
 /** Les types qu'une lane peut prendre, dans l'ordre d'affichage. */
-constexpr Type typesDeLane[] { Type::synth, Type::audio, Type::grain };
+constexpr Type typesDeLane[] { Type::synth, Type::noise, Type::audio, Type::grain };
 /** Lit un sample de la banque. */
 constexpr bool aUnSon (Type t) noexcept { return t == Type::sample || t == Type::grain || t == Type::audio; }
 enum Fx : int { fxFiltre, fxCrush, fxDisto, fxMulti, fxDelai, fxReverb, fxEq, fxComp, nbFx };
-enum Choix : int { chTable, chNoise, chFiltre, chCrush, chDisto, chDelai, chReverb, chDelaiSync, chDelaiTemps, chPingPong, chPreSync, chUni, chNote,
+enum Choix : int { chTable, chNoise, chFiltre, chCrush, chDisto, chDelai, chReverb, chDelaiSync, chDelaiTemps, chPingPong, chPreSync, chUni, chNote, chLfo1Sync, chLfo2Sync,
                    nbChoix,
                    // ces trois-la ne sont pas des choix ranges dans Lane::ch, mais ils ont leur cadenas
                    vSample = nbChoix, vForme1, vForme2, nbVerrousChoix };
@@ -151,6 +152,13 @@ const char* cleChoix (int c) noexcept;
 /** Les noms d'un choix ; vide pour l'unisson et la note de base (des nombres). */
 const juce::StringArray& nomsChoix (int c);
 const juce::StringArray& nomsFormes();
+
+/** Vitesses d'un LFO cale sur le tempo. Le meme reglage (l1_spd, l2_spd) les parcourt, de la plus lente a la plus rapide. */
+struct Division { const char* nom; double temps; }; // temps : duree d'un tour, une noire = 1
+const std::vector<Division>& divisions() noexcept;
+/** La division d'une vitesse entre 0 et 1, et l'inverse. */
+int divisionDe (float y) noexcept;
+float normeDivision (int d) noexcept;
 
 /** Reglages d'une lane, dans l'ordre d'affichage. */
 const std::vector<int>& reglagesDe (Type t);

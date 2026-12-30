@@ -47,9 +47,15 @@ public:
     {
         float v[2];
         for (int c = 0; c < 2; ++c) v[c] = gen (c);
-        if (toneVal < -0.01f) { v[0] = tone.lowpass (0, v[0]); v[1] = tone.lowpass (1, v[1]); }
-        else if (toneVal > 0.01f) { v[0] = tone.highpass (0, v[0]); v[1] = tone.highpass (1, v[1]); }
         l = v[0]; r = v[1];
+        teinter (l, r);
+    }
+
+    /** La couleur seule, sur un bruit venu d'ailleurs. */
+    inline void teinter (float& l, float& r) noexcept
+    {
+        if (toneVal < -0.01f) { l = tone.lowpass (0, l); r = tone.lowpass (1, r); }
+        else if (toneVal > 0.01f) { l = tone.highpass (0, l); r = tone.highpass (1, r); }
     }
 
 private:

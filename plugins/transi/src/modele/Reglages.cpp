@@ -43,7 +43,7 @@ juce::String texteDe (int id, float y)
 {
     const auto& q = reglage (id);
     const float x = vraie (id, y);
-    auto n = [] (float v, int d) { return juce::String (v, d); };
+    auto n = [] (float v, int d) { return d > 0 ? juce::String (v, d) : juce::String (juce::roundToInt (v)); };
     switch (q.unite)
     {
         case Unite::dB: return q.a <= -59.0f && y <= 0.0f ? juce::String ("silence") : (x > 0.05f ? "+" : "") + n (x, 1) + " dB";
@@ -131,7 +131,7 @@ const std::vector<int>& fxPossibles (Type t) noexcept
 
 const char* cleChoix (int c) noexcept
 {
-    static const char* n[nbVerrousChoix] = { "table", "noise", "fmode", "cmode", "dmode", "dlmode", "rmode", "dlsync", "dltc", "dlpp", "rpsync", "uni", "root",
+    static const char* n[nbVerrousChoix] = { "table", "noise", "fmode", "cmode", "dmode", "dlmode", "rmode", "dlsync", "dltc", "dlpp", "rpsync", "uni", "root", "lfo1sync", "lfo2sync",
                                              "smp", "shape0", "shape1" };
     return n[juce::jlimit (0, (int) nbVerrousChoix - 1, c)];
 }
@@ -144,7 +144,7 @@ const juce::StringArray& nomsChoix (int c)
         u ({ "Blanc", "Rose", "Vinyle", "Digital", "Vent", "Pluie", "Radio" }),
         u ({ "Ladder", "Diode", "Clean" }), u ({ "Linear", "µ-law", "Sampler" }), u ({ "Soft", "Tube", "Diode", "Fuzz", "Fold" }),
         u ({ "Stereo", "Ping-Pong", "Mid-Side" }), u ({ "Modern", "Vintage" }), u ({ "ms", "Sync" }), u ({ "Tape", "Jump" }), u ({ "Gauche", "Droite" }),
-        u ({ "ms", "Sync" }), {}, {}
+        u ({ "ms", "Sync" }), {}, {}, u ({ "Hz", "Sync" }), u ({ "Hz", "Sync" })
     };
     return noms[juce::jlimit (0, (int) nbChoix - 1, c)];
 }
@@ -155,11 +155,20 @@ const juce::StringArray& nomsFormes()
     return n;
 }
 
+const std::vector<Division>& divisions() noexcept
+{
+    static const std::vector<Division> d { { "4 mes.", 16 }, { "2 mes.", 8 }, { "1 mes.", 4 }, { "1/2", 2 }, { "1/2 T", 4.0 / 3 }, { "1/4", 1 }, { "1/4 T", 2.0 / 3 },
+                                           { "1/8", .5 }, { "1/8 T", 1.0 / 3 }, { "1/16", .25 }, { "1/16 T", 1.0 / 6 }, { "1/32", .125 } };
+    return d;
+}
+int divisionDe (float y) noexcept { return juce::jlimit (0, (int) divisions().size() - 1, (int) (y * (float) divisions().size())); }
+float normeDivision (int d) noexcept { return ((float) d + 0.5f) / (float) divisions().size(); }
+
 const std::vector<int>& reglagesSource (Type t)
 {
-    static const std::vector<int> synth { wt_lvl, wt_pos, wt_det, wt_bld, wt_spr, wt_str, wt_shift, nz_lvl, nz_tone }, sample { sm_scan },
+    static const std::vector<int> synth { wt_lvl, wt_pos, wt_det, wt_bld, wt_spr, wt_str, wt_shift }, noise { nz_lvl, nz_tone }, sample { sm_scan },
         grain { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }, audio { au_hz }, rien;
-    return t == Type::synth ? synth : t == Type::sample ? sample : t == Type::grain ? grain : t == Type::audio ? audio : rien;
+    return t == Type::synth ? synth : t == Type::noise ? noise : t == Type::sample ? sample : t == Type::grain ? grain : t == Type::audio ? audio : rien;
 }
 
 const std::vector<int>& reglagesDe (Type t)
@@ -180,7 +189,7 @@ const std::vector<int>& reglagesDe (Type t)
             ajoute (infoFx (f).ids);
         return v;
     };
-    static const std::vector<int> listes[5] = { fait (Type::synth), fait (Type::sample), fait (Type::grain), fait (Type::master), fait (Type::audio) };
+    static const std::vector<int> listes[6] = { fait (Type::synth), fait (Type::sample), fait (Type::grain), fait (Type::master), fait (Type::audio), fait (Type::noise) };
     return listes[(int) t];
 }
 
@@ -188,7 +197,8 @@ juce::String nomType (Type t)
 {
     switch (t)
     {
-        case Type::synth: return juce::String::fromUTF8 ("Synthé");
+        case Type::synth: return "Synth";
+        case Type::noise: return "Noise";
         case Type::sample: return "Sample";
         case Type::grain: return "Granulaire";
         case Type::audio: return "Audio";

@@ -27,10 +27,9 @@ struct Directs
 struct Plan
 {
     Etat e;
-    struct BlocPose { RefSample s; SonPtr son; float ton = 0; }; // ton : demi-tons ajoutes par la tonalite generale
-    std::array<SonPtr, Etat::maxLanes> sons;                    // granulaire
+    struct BlocPose { RefSample s; SonPtr son; };
+    std::array<SonPtr, Etat::maxLanes> sons;                    // granulaire, et noise quand il a son propre bruit
     std::array<std::vector<BlocPose>, Etat::maxLanes> blocs;    // audio
-    std::array<float, Etat::maxLanes> ton {};                   // synthe et granulaire
     std::array<int, Etat::maxLanes> place {};      // voie qui joue la lane i (stable quand on change l'ordre)
     std::array<juce::uint64, Etat::maxLanes + 1> structure {}; // change quand le son peut sauter (type, effets, sample...). Dernier : master
     std::array<bool, Etat::maxLanes> audible {};
@@ -39,10 +38,6 @@ struct Plan
     Directs accorder (const Directs& d) const noexcept;
 };
 using PlanPtr = std::shared_ptr<const Plan>;
-/** De combien la tonalite voulue decale le patch, en demi-tons (-6 a 5). 0 si elle n'est pas choisie. */
-int decalageTon (const Etat& e, const Banque& banque);
-/** Une tonalite choisie : celle du patch est trouvee une fois, puis gardee. Sinon changer un pitch deplacerait la reference avec lui. */
-void figerCle (Etat& e, const Banque& banque);
 /** precedent : pour garder a chaque lane la voie qu'elle avait. */
 PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent = nullptr, const Directs* hote = nullptr);
 
@@ -87,7 +82,9 @@ class Balanciers
 public:
     void lancer (int graine) noexcept;
     /** fixe (id) : la valeur du reglage sans courbe. */
-    template <typename F> void avancer (const Etat& e, const Lane& l, float p, double dt, F&& fixe) noexcept;
+    template <typename F> void avancer (const Etat& e, const Lane& l, float p, double dt, F&& fixe, double bpm) noexcept;
+    /** Une note qui part du milieu de la fenetre : les LFO sont la ou ils en seraient. */
+    template <typename F> void rattraper (const Etat& e, const Lane& l, const Instant& t, F&& fixe) noexcept;
     /** La valeur y (0..1) du reglage, bougee par les LFO qui le visent. */
     float sur (const Lane& l, int id, float y) const noexcept;
     /** Volume (ou entree) en post : le gain a appliquer apres les effets. Il ne fait que creuser. */
@@ -132,13 +129,14 @@ public:
     const Valeurs& valeurs() const noexcept { return v; }
 
 private:
-    void lire (const Plan& p, int i, const Directs& d, const Instant& t) noexcept;
+    void lire (const Plan& p, int i, const Directs& d, const Instant& t, bool depart = false) noexcept;
     void adapter (const Plan& p, int i, const Instant& t) noexcept;
     double sr = 44100.0;
     Valeurs v {};
     Effets fx;
     Onde onde;
     NoiseGen bruit;
+    BruitPerso perso;
     Grains grains;
     /** Deux samples qui se fondent, plus deux qui finissent de s'eteindre apres une retouche. */
     struct Joueur
@@ -172,7 +170,7 @@ public:
     int latence() const noexcept { return aligne.maximum() + anticipation; }
 
 private:
-    void lire (const Plan& p, const Directs& d, const Instant& t) noexcept;
+    void lire (const Plan& p, const Directs& d, const Instant& t, bool depart = false) noexcept;
     void limiter (float* l, float* r, int n) noexcept;
     double sr = 44100.0;
     Valeurs v {};
@@ -195,9 +193,9 @@ class Horloge
 {
 public:
     void prepare (double sampleRate) noexcept { sr = sampleRate; }
-    void lancer() noexcept { debut = 0; temps = 0; }
+    void lancer (double de = 0) noexcept { debut = de; temps = 0; }
     Instant avancer (const Directs& d, double bpm, int n) noexcept;
-    /** L'instant zero, pour lancer les voies. */
+    /** L'instant du depart, pour lancer les voies. */
     Instant zero (const Directs& d, double bpm, int n) const noexcept;
     double place() const noexcept { return debut; }
 
@@ -206,6 +204,21 @@ private:
 };
 /** Taille des morceaux : 64 echantillons a 44,1 et 48 kHz, la meme duree au-dela. */
 int morceauPour (double sampleRate) noexcept;
+
+/** Fin de queue : passee sous -72 dB, une reverb s'efface en une seconde au lieu de tourner pour rien. Un echo qui revient la rouvre. */
+struct Extinction
+{
+    double bas = 0;
+    float gain = 1;
+    void passer (juce::AudioBuffer<float>& b, int K, double sr) noexcept
+    {
+        bas = b.getMagnitude (0, K) < 2.5e-4f ? bas + K / sr : 0.0;
+        const float neuf = juce::jlimit (0.0f, 1.0f, gain + (float) (K / sr) * (bas > .3 ? -1.0f : bas > 0 ? 0.0f : 50.0f));
+        if (gain < 1 || neuf < 1)
+            b.applyGainRamp (0, K, gain, neuf);
+        gain = neuf;
+    }
+};
 
 class Moteur
 {
@@ -222,8 +235,11 @@ public:
     void rendre (const Directs& d, double bpm, float* l, float* r, int n) noexcept;
     /** Place dans la fenetre (0..1), -1 au repos. Pour l'ecran. */
     double place() const noexcept { return vue.load (std::memory_order_relaxed); }
+    /** Le plus fort niveau d'une voie depuis la derniere lecture (maxLanes : la sortie). Pour l'ecran. */
+    float niveau (int voie) noexcept { return niveaux[(size_t) voie].exchange (0.0f, std::memory_order_relaxed); }
 
 private:
+    void noter (int voie, float x) noexcept { auto& q = niveaux[(size_t) voie]; q.store (juce::jmax (q.load (std::memory_order_relaxed), x), std::memory_order_relaxed); }
     void morceau (const Directs& d, double bpm, juce::AudioBuffer<float>& b) noexcept;
     void demarrer (const Directs& d, double bpm) noexcept;
     void preparerFondu (const Directs& d, double bpm) noexcept;
@@ -241,7 +257,9 @@ private:
     juce::AudioBuffer<float> file, tampon, fondu;
     int lus = 0, resteFondu = 0, calme = 0;
     bool joue = false, demande = false, stop = false;
+    Extinction extinction;
     double apres = 0; // secondes depuis la fin de la fenetre
     std::atomic<double> vue { -1.0 };
+    std::array<std::atomic<float>, Etat::maxLanes + 1> niveaux {};
 };
 } // namespace transi

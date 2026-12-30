@@ -150,7 +150,9 @@ public:
 private:
     void sourceAudio (const Lane& l);
     void cartePassage (const Lane& l);
-    std::unique_ptr<juce::Component> menuSons (const juce::String& id, std::function<void (const juce::String&)> f);
+    /** Le choix du son, avec les fleches pour parcourir la bibliotheque et le bouton Charger. */
+    void choixDuSon (Carte& q, const juce::String& bulleCharger);
+    std::unique_ptr<juce::Component> menuSons (const juce::String& id);
     void source (const Lane& l);
     void effets (const Lane& l);
     void mouvement (const Lane& l);

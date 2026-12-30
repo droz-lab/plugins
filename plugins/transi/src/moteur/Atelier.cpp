@@ -106,10 +106,10 @@ static juce::String cleDe (const Plan& p, int i, double sr, double bpm)
     for (const auto* k : { "nom", "on", "solo", "verrou", "ouverte", "hauteur", "act", "verrous", "verrousChoix", "couleur" })
         t.removeProperty (k, nullptr);
     juce::String s;
-    s << t.toXmlString (juce::XmlElement::TextFormat().singleLine()) << '|' << p.e.mesures << '|' << p.e.centre << '|' << sr << '|' << bpm << '|' << (p.sons[(size_t) i] != nullptr ? 1 : 0) << '|' << p.ton[(size_t) i];
+    s << t.toXmlString (juce::XmlElement::TextFormat().singleLine()) << '|' << p.e.mesures << '|' << p.e.centre << '|' << sr << '|' << bpm << '|' << (p.sons[(size_t) i] != nullptr ? 1 : 0) << '|' << p.e.hauteur;
     for (const auto& b : p.blocs[(size_t) i])
-        s << '|' << b.s.num << ' ' << b.ton;
-    for (int id : reglagesDe (l.type))
+        s << '|' << b.s.num;
+    for (int id : reglagesSon (l))
         if (const auto& k = l.liens[(size_t) id]; k.actif() && k.m < (int) p.e.maitresses.size())
             s << '|' << courbeVersTexte (p.e.maitresses[(size_t) k.m].pts);
     return s;
@@ -211,6 +211,7 @@ RenduPtr Atelier::calculer (const Plan& p, double sr, double bpm, const std::fun
     h.lancer();
     maitre.lancer (p, d, h.zero (d, bpm, K));
     const int limite = fenetre + (int) (40.0 * sr);
+    Extinction extinction;
     int n = 0, calme = 0, dernier = 0;
     Chrono chrono;
     while (n < limite)
@@ -222,6 +223,8 @@ RenduPtr Atelier::calculer (const Plan& p, double sr, double bpm, const std::fun
         const auto t = h.avancer (d, bpm, K);
         chrono.partir();
         maitre.rendre (p, d, t, vue);
+        if (! t.fenetre)
+            extinction.passer (vue, K, sr);
         chrono.arreter (t.fenetre);
         n += K;
         const bool silence = vue.getMagnitude (0, K) < 1.0e-5f;
@@ -254,6 +257,49 @@ bool Atelier::ecrireWav (const Rendu& r, const juce::File& f)
     juce::WavAudioFormat wav;
     auto w = wav.createWriterFor (flux, juce::AudioFormatWriterOptions().withSampleRate (r.sr).withNumChannels (2).withBitsPerSample (24));
     return w != nullptr && w->writeFromAudioSampleBuffer (r.son, 0, r.son.getNumSamples());
+}
+
+// ---------------------------------------------------------------- pre-ecoute
+void Apercu::jouer (SonPtr s, float gain)
+{
+    SonPtr vieux;
+    const juce::SpinLock::ScopedLockType e (echange);
+    vieux = std::move (attente);
+    attente = std::move (s);
+    gAttente = gain;
+    neuf = true;
+}
+
+void Apercu::rendre (float* l, float* r, int n, double sr) noexcept
+{
+    const float pas = 1.0f / (float) (0.005 * sr);
+    for (int i = 0; i < n; ++i)
+    {
+        if (neuf.load (std::memory_order_relaxed) && fondu <= 0.0f)
+        {
+            const juce::SpinLock::ScopedTryLockType e (echange);
+            if (! e.isLocked())
+                return;
+            std::swap (actuel, attente); // l'ancien repart vers le fil message, qui le liberera
+            gActuel = gAttente;
+            neuf = false;
+            pos = 0;
+            fondu = actuel != nullptr ? 1.0f : 0.0f;
+        }
+        if (actuel == nullptr || fondu <= 0.0f)
+        {
+            vue.store (-1.0, std::memory_order_relaxed);
+            return;
+        }
+        const int N = actuel->longueur();
+        if (neuf.load (std::memory_order_relaxed) || pos >= N)
+            fondu = pos >= N ? 0.0f : fondu - pas;
+        const float g = juce::jmax (0.0f, fondu) * gActuel;
+        l[i] += g * hermite (actuel->audio.getReadPointer (0), N, pos);
+        r[i] += g * hermite (actuel->audio.getReadPointer (1), N, pos);
+        pos += actuel->sr / sr;
+    }
+    vue.store (actuel != nullptr && fondu > 0.0f ? pos / actuel->longueur() : -1.0, std::memory_order_relaxed);
 }
 
 // ---------------------------------------------------------------- ecoute

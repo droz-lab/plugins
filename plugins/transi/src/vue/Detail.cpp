@@ -50,13 +50,13 @@ void Potard::synchroniser()
     valeur.setVisible (! a);
     const bool mort = sansEffet (*l, id);
     valeur.setEnabled (! mort);
-    valeur.setTooltip (mort ? fr ("Drive : sans effet en mode Clean. Choisis Ladder ou Diode pour l'entendre.")
+    valeur.setTooltip (mort ? id == pitch ? fr ("Pitch : un bruit calculé n'a pas de hauteur, sauf Digital. Il sert aussi si tu mets ton propre bruit.") : fr ("Drive : sans effet en mode Clean. Choisis Ladder ou Diode pour l'entendre.")
                             : transi::nomDe (id) + fr (". Glisser pour régler, double-clic : valeur par défaut. La valeur se tape au clavier.") + (id == pitch ? fr (" Maj : par demi-tons pleins.") : juce::String()));
     cadenas.setToggleState (l->verrous[(size_t) id], juce::dontSendNotification);
     cadenas.setTooltip (transi::nomDe (id) + (l->verrous[(size_t) id] ? fr (" : verrouillé, aucun random n'y touche") : fr (" : protéger des randoms")));
     vague.setToggleState (a, juce::dontSendNotification);
     vague.setTooltip (a ? fr ("Montrer sa courbe. Ctrl + clic ou clic droit : supprimer l'automation") : fr ("Créer sa courbe"));
-    setTooltip (a ? transi::nomDe (id) + (l->liens[(size_t) id].actif() ? fr (" suit une courbe maîtresse") : juce::String (" suit sa courbe")) + (mort ? fr (". Sans effet en mode Clean : choisis Ladder ou Diode.") : juce::String (". Clic : la montrer.")) : juce::String());
+    setTooltip (a ? transi::nomDe (id) + (l->liens[(size_t) id].actif() ? fr (" suit une courbe maîtresse") : juce::String (" suit sa courbe")) + (mort ? id == pitch ? fr (". Un bruit calculé n'a pas de hauteur, sauf Digital.") : fr (". Sans effet en mode Clean : choisis Ladder ou Diode.") : juce::String (". Clic : la montrer.")) : juce::String());
     repaint();
 }
 
@@ -759,9 +759,13 @@ void Detail::source (const Lane& l)
         u.tete (liste (rang, voix, l.ch[chUni] - 1, "Nombre de voix", [] (Lane& x, int k) { x.ch[chUni] = k + 1; }), 78);
         u.tete (cadenasChoix (chUni, "Voix"), 16);
         u.tete (de (Module::unisson), 24);
+    }
+    else if (l.type == Type::noise)
+    {
         auto& n = carte ("Noise", { nz_lvl, nz_tone });
-        n.tete (liste (rang, nomsChoix (chNoise), l.ch[chNoise], "Type de bruit", [] (Lane& x, int k) { x.ch[chNoise] = k; }), 82);
-        n.tete (cadenasChoix (chNoise, "Type de bruit"), 16);
+        choixDuSon (n, fr ("Prendre un fichier comme bruit : il tourne en boucle, sans couture. On peut aussi le déposer sur la lane."));
+        if (l.perso.isEmpty())
+            n.tete (cadenasChoix (chNoise, "Type de bruit"), 16);
         n.tete (de (Module::noise), 24);
     }
     else
@@ -771,37 +775,55 @@ void Detail::source (const Lane& l)
         contenu.addAndMakeVisible (*ec);
         cartes.push_back (std::move (ec));
         auto& q = carte ("Granulaire", { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide });
-        q.tete (menuSons (l.smp.id, [this] (const juce::String& id) { ctx.changerLane (rang, [&] (Lane& x) { x.smp.id = id; }); }), 190);
-        q.tete (bouton ("Charger", fr ("Choisir un fichier audio. On peut aussi le déposer sur la lane."), false, [this] { ctx.chargerSon (rang); }), largeurBouton ("Charger"));
+        choixDuSon (q, fr ("Choisir un fichier audio. On peut aussi le déposer sur la lane."));
         q.tete (cadenasChoix (vSample, "Son"), 16);
         q.tete (de (Module::grain), 24);
     }
-    cartePassage (l);
 }
 
-std::unique_ptr<juce::Component> Detail::menuSons (const juce::String& id, std::function<void (const juce::String&)> f)
+std::unique_ptr<juce::Component> Detail::menuSons (const juce::String& id)
 {
     auto b = std::make_unique<Liste>();
-    const auto ids = ctx.p.banque.tous();
+    const auto* l = ctx.lane (rang);
+    const bool bruit = l->type == Type::noise;
+    const auto calcules = bruit ? nomsChoix (chNoise) : juce::StringArray();
+    const int n0 = calcules.size();
+    if (bruit)
+        b->addItemList (calcules, 1);
+    const auto tous = ctx.samples();
+    const auto chemin = ctx.p.banque.fichierDe (id);
     juce::String fam;
-    for (const auto& s : Banque::usine())
+    int ici = bruit && id.isEmpty() ? l->ch[chNoise] + 1 : 0;
+    for (int i = 0; i < (int) tous.size(); ++i)
     {
+        const auto& s = tous[(size_t) i];
         if (s.famille != fam)
             b->addSectionHeading (fam = s.famille);
-        b->addItem (s.nom, ids.indexOf (s.id) + 1);
+        b->addItem (s.nom, n0 + i + 1);
+        if (id.isNotEmpty() && (s.id == id || (chemin.isNotEmpty() && s.fichier.getFullPathName() == chemin)))
+            ici = n0 + i + 1;
     }
-    if (const auto charges = ctx.p.banque.charges(); ! charges.empty())
-    {
-        b->addSectionHeading (fr ("Chargés"));
-        for (const auto& s : charges)
-            b->addItem (s.nom, ids.indexOf (s.id) + 1);
-    }
-    b->setSelectedId (ids.indexOf (id) + 1, juce::dontSendNotification);
-    b->setTextWhenNothingSelected (fr ("À recharger"));
-    b->setTooltip (fr ("Le son lu : ceux d'usine, puis ceux que tu as chargés"));
+    b->setSelectedId (ici, juce::dontSendNotification);
+    b->setTextWhenNothingSelected (id.isEmpty() ? fr ("Choisir un son") : fr ("À recharger"));
+    b->setTooltip (bruit ? fr ("Le bruit : un bruit calculé, ou un sample qui tourne en boucle") : fr ("Le son lu : ceux d'usine, ton dossier, puis ceux que tu as chargés"));
     b->setWantsKeyboardFocus (false);
-    b->onChange = [ids, f, z = b.get()] { if (const int k = z->getSelectedId() - 1; k >= 0) f (ids[k]); };
+    b->onChange = [this, tous, n0, u = rang, z = b.get()]
+    {
+        const int k = z->getSelectedId() - 1;
+        if (k >= n0)
+            ctx.remplacerSon (u, tous[(size_t) (k - n0)]);
+        else if (k >= 0)
+            ctx.changerLane (u, [k] (Lane& x) { x.perso = {}; x.ch[chNoise] = k; });
+    };
     return b;
+}
+
+void Detail::choixDuSon (Carte& q, const juce::String& bulleCharger)
+{
+    q.tete (bouton ("<", fr ("Le son d'avant dans la bibliothèque"), false, [this] { ctx.parcourir (rang, -1); }), 24);
+    q.tete (menuSons (ctx.sonDe (rang)), 176);
+    q.tete (bouton (">", fr ("Le son d'après dans la bibliothèque"), false, [this] { ctx.parcourir (rang, 1); }), 24);
+    q.tete (bouton ("Charger", bulleCharger, false, [this] { ctx.chargerSon (rang); }), largeurBouton ("Charger"));
 }
 
 /** Les reglages du sample choisi d'un cote, ceux de la lane de l'autre. */
@@ -811,11 +833,7 @@ void Detail::sourceAudio (const Lane&)
     if (s == nullptr)
     {
         auto& v = carte ("Sample", {});
-        v.tete (menuSons ({}, [this] (const juce::String& id)
-        {
-            ctx.changerLane (rang, [&] (Lane& x) { RefSample n; n.id = id; (void) ajouterBloc (x, n, ctx.p.banque.durees(), ctx.p.bpm()); });
-        }), 190);
-        v.tete (bouton ("Charger", fr ("Choisir un fichier audio. On peut aussi le déposer dans la lane."), false, [this] { ctx.chargerSon (rang); }), largeurBouton ("Charger"));
+        choixDuSon (v, fr ("Ajouter un fichier audio à la tête de lecture. On peut aussi le déposer dans la lane."));
     }
     else
     {
@@ -825,8 +843,7 @@ void Detail::sourceAudio (const Lane&)
         cartes.push_back (std::move (ec));
         auto& q = carte ("Sample", {});
         const int num = s->num;
-        q.tete (menuSons (s->id, [this, num] (const juce::String& id) { ctx.changerBloc (rang, num, [&] (RefSample& x) { x.id = id; }); }), 190);
-        q.tete (bouton ("Charger", fr ("Remplacer ce sample par un fichier. Pour en ajouter un, dépose-le dans la lane."), false, [this] { ctx.chargerSon (rang); }), largeurBouton ("Charger"));
+        choixDuSon (q, fr ("Ajouter un fichier audio à la tête de lecture, dans cette lane. La liste et les flèches, elles, changent le sample choisi."));
         for (auto quoi : { PotardBloc::Quoi::gain, PotardBloc::Quoi::pitch, PotardBloc::Quoi::hz })
         {
             auto z = std::make_unique<PotardBloc> (ctx, rang, num, quoi);
@@ -860,7 +877,6 @@ void Detail::sourceAudio (const Lane&)
         q.corps (std::move (z), 262, 82);
     }
     carte ("Lane", { vol, pitch, au_hz, pan, out });
-    cartePassage (*ctx.lane (rang));
 }
 
 void Detail::cartePassage (const Lane& l)
@@ -894,6 +910,31 @@ void Detail::mouvement (const Lane& l)
                 noms.add (nomDe (reglage (i).famille) + " : " + transi::nomDe (i));
             }
         q.tete (liste (rang, noms, ici, "Ce que le LFO fait bouger", [j, ids] (Lane& x, int k) { x.lfo[(size_t) j].cible = ids[(size_t) k]; }), 210);
+        const bool sync = l.ch[(size_t) (chLfo1Sync + j)] == 1;
+        for (const bool s : { false, true })
+            q.tete (bouton (s ? "Sync" : "Hz", s ? fr ("Calé sur le tempo : la vitesse va de 4 mesures à 1/32") : fr ("Vitesse libre, en Hz"), sync == s, [this, j, s, bpm = ctx.p.bpm()]
+            {
+                ctx.changerLane (rang, [=] (Lane& x)
+                {
+                    auto& c0 = x.ch[(size_t) (chLfo1Sync + j)];
+                    if (std::exchange (c0, s ? 1 : 0) == (s ? 1 : 0))
+                        return;
+                    // le potard garde a peu pres sa vitesse
+                    const int id = j == 0 ? l1_spd : l2_spd;
+                    auto& y = x.v[(size_t) id];
+                    if (! s)
+                        y = norme (id, (float) (bpm / (60.0 * divisions()[(size_t) divisionDe (y)].temps)));
+                    else
+                    {
+                        const double tour = bpm / (60.0 * juce::jmax (.001f, vraie (id, y)));
+                        int mieux = 0;
+                        for (int d = 0; d < (int) divisions().size(); ++d)
+                            if (std::abs (std::log (divisions()[(size_t) d].temps / tour)) < std::abs (std::log (divisions()[(size_t) mieux].temps / tour)))
+                                mieux = d;
+                        y = normeDivision (mieux);
+                    }
+                });
+            }), largeurBouton (s ? "Sync" : "Hz") - 4);
         q.corps (std::make_unique<PrePost> (f.pre, deplacable (f.cible) ? juce::String() : fr ("Pré ou post ne compte que si le LFO fait bouger le Volume ou le Pan : ") + transi::nomDe (f.cible) + fr (" a déjà sa place dans la chaîne."),
                                             [this, j] (bool pre) { ctx.changerLane (rang, [=] (Lane& x) { x.lfo[(size_t) j].pre = pre; }); }), PrePost::largeur, PrePost::hauteur);
     }
@@ -925,6 +966,8 @@ void Detail::effets (const Lane& l)
             if (f != fxFiltre)
                 q.tete (cadenasChoix (i.mode, "Mode"), 16);
         }
+        if (f == fxDelai)
+            segments (q, chDelaiSync, fr ("Temps libre ou calé sur le tempo"));
     }
 }
 

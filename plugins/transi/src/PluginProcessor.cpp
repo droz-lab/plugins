@@ -7,7 +7,8 @@ namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
 // 1 : jusqu'a la 0.2.0, un sample par lane et des lanes Sample. 2 : plusieurs samples par lane audio, pre et post.
-constexpr int versionEtat = 2;
+// 3 (0.4.0) : lanes Noise a part, plus de tonalite, Pitch general et depart de la note.
+constexpr int versionEtat = 3;
 
 std::unique_ptr<juce::AudioParameterFloat> parametre (const juce::String& id, const juce::String& nom, int reglage, float defaut)
 {
@@ -26,7 +27,7 @@ juce::AudioParameterFloatAttributes pourCent()
 
 PluginProcessor::PluginProcessor() : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
-    courant = presetDepart();
+    courant = presetInit();
     auto fr = [] (const char* s) { return juce::String::fromUTF8 (s); };
     auto ajoute = [this] (auto p, int lane, int id)
     {
@@ -175,7 +176,6 @@ void PluginProcessor::recevoirParametres()
 
 void PluginProcessor::publier()
 {
-    figerCle (courant, banque);
     {
         // Le plan d'abord : il sait ce que l'hote affiche encore, le son ne joue jamais une valeur pour une autre lane
         const auto hote = directs();
@@ -187,17 +187,19 @@ void PluginProcessor::publier()
     }
     pousserParametres (courant);
     const juce::ScopedLock sl (verrou);
-    double q = 1.0;
-    courant.chaque ([&q] (const Lane& l)
+    auto traine = [] (const Lane& l)
     {
         double x = 0;
         if (l.fx[fxDelai])
             x += 6.0;
         if (l.fx[fxReverb])
-            x += vraie (r_dec, l.v[r_dec]);
-        q = juce::jmax (q, x);
-    });
-    queue = q;
+            x += 1.7 * vraie (r_dec, l.v[r_dec]); // de -60 a -100 dB
+        return x;
+    };
+    double q = 1.0;
+    for (const auto& l : courant.lanes)
+        q = juce::jmax (q, traine (l));
+    queue = q + traine (courant.master); // le master prolonge ce que les lanes laissent
     rendreFond();
 }
 
@@ -252,6 +254,8 @@ void PluginProcessor::timerCallback()
     if (recu != nullptr)
     {
         courant = std::move (*recu);
+        vue.debut = courant.depart;
+        vue.fin = 1;
         histoire.clear();
         place = -1;
         ++versionModele;
@@ -270,6 +274,29 @@ void PluginProcessor::timerCallback()
         rendusVus = r->numero;
         ecoute.donner (r);
     }
+}
+
+float PluginProcessor::niveau (int uid)
+{
+    float x = 0;
+    if (uid == uidMaster)
+        x = moteur.niveau (Etat::maxLanes);
+    else if (const juce::ScopedLock sl (verrou); plan != nullptr)
+        for (size_t i = 0; i < plan->e.lanes.size(); ++i)
+            if (plan->e.lanes[i].uid == uid)
+                x = moteur.niveau (plan->place[i]);
+    const double t = ecoute.temps();
+    const auto r = atelier.dernier();
+    if (t < 0 || r == nullptr)
+        return x;
+    if (uid == uidMaster)
+    {
+        const int n = r->son.getNumSamples(), de = juce::jlimit (0, n, (int) (t * r->sr)), m = juce::jmin (n - de, (int) (0.03 * r->sr));
+        return m > 0 ? juce::jmax (x, r->son.getMagnitude (de, m)) : x;
+    }
+    const auto it = r->lanes.find (uid);
+    const int k = (int) (t / r->duree * Rendu::nbCretes);
+    return it != r->lanes.end() && k >= 0 && k < (int) it->second->cretes.size() ? juce::jmax (x, it->second->cretes[(size_t) k]) : x;
 }
 
 double PluginProcessor::getTailLengthSeconds() const
@@ -332,6 +359,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             sortie.clear (0, n);
             moteur.rendre (d, t, sortie.getWritePointer (0), sortie.getWritePointer (1), n);
             ecoute.rendre (sortie.getWritePointer (0), sortie.getWritePointer (1), n);
+            apercu.rendre (sortie.getWritePointer (0), sortie.getWritePointer (1), n, frequence.load (std::memory_order_relaxed));
             if (canaux == 1)
             {
                 buffer.addFrom (0, de, sortie, 0, 0, n, 0.5f);
@@ -399,15 +427,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q))
             p.setProperty (r->paramID, r->getValue(), nullptr);
     t.appendChild (p, nullptr);
-    juce::StringArray utiles;
-    for (const auto& l : e.lanes)
-    {
-        if (l.type == Type::grain)
-            utiles.addIfNotAlreadyThere (l.smp.id);
-        for (const auto& b : l.blocs)
-            utiles.addIfNotAlreadyThere (b.id);
-    }
-    t.appendChild (banque.versArbre (utiles), nullptr);
+    t.appendChild (banque.versArbre (sonsUtiles (e)), nullptr);
     if (auto xml = t.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -431,8 +451,16 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 r->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, y));
     if (! p.hasProperty ("rnd_wild"))
         pSauvage->setValueNotifyingHost (0.0f);
+    // Un synthe d'avant la 0.4.0 a pu donner une lane de noise en plus, a la fin : l'hote prend ses valeurs, pas l'inverse
+    int lues = 0;
+    for (const auto& c : t.getChildWithName ("TRANSI"))
+        lues += c.hasType ("LANE") ? 1 : 0;
+    for (auto& d : doubles)
+        if (d->lane >= lues && d->lane < (int) e.lanes.size())
+            d->p->setValueNotifyingHost (e.lanes[(size_t) d->lane].v[(size_t) d->id]);
     lireParametres (e);
     convertirSamples (e, banque.durees()); // projets d'avant la 0.3.0
+    convertirTon (e, [this] (const juce::String& id) { return banque.cleDe (id); });
 
     {
         const juce::ScopedLock sl (verrou);

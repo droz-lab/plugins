@@ -51,7 +51,7 @@ using BoutonDe = SansClicDroit<droz::ui::BoutonIcone>;
 class Discret final : public juce::Button
 {
 public:
-    enum class Dessin { cadenas, fleche, points, pastille, vague, texte };
+    enum class Dessin { cadenas, fleche, points, pastille, vague, texte, croix };
     Discret (Dessin d, const juce::String& nom, const juce::String& bulle);
     void paintButton (juce::Graphics& g, bool survol, bool appui) override;
     void mouseDown (const juce::MouseEvent& e) override { muet = defile (e.mods) || (dessin != Dessin::vague && e.mods.isPopupMenu()); if (! muet) Button::mouseDown (e); }
@@ -81,8 +81,10 @@ struct Contexte
     std::function<void()> suite;                          // l'etat a change : remettre l'ecran d'accord (plus tard, jamais dans le geste)
     std::function<void (const juce::String&)> dire;
     std::function<void (int rang)> renommer, montrerRang;  // ouvrir le nom d'une lane, la faire defiler a l'ecran
-    std::function<void (int uid)> chargerSon;              // dans une lane audio : remplace le son du sample choisi, ou en pose un
+    std::function<void (int uid)> chargerSon;              // choisir un fichier : s'ajoute dans une lane audio, prend la place du son ailleurs
     std::function<void (double u)> poserTete;              // la tete de lecture, la ou l'on clique dans un sample
+    /** Met un son dans une lane du type t (uid 0 : une lane de plus), a la place u de la fenetre. Vrai si c'est fait. */
+    std::function<bool (const Echantillon& s, int uid, Type t, double u)> poserSon;
     /** Demande un nom. Le retour dit ce qui ne va pas, vide = c'est fait. */
     std::function<void (const juce::String& titre, const juce::String& depart, std::function<juce::String (const juce::String&)> f)> demanderNom;
 
@@ -135,7 +137,15 @@ struct Contexte
     void supprimerBloc (int uid, int num);
     /** Le bloc dans la fenetre : ses deux bords en places (0..1, ou dehors). Faux si le son manque. */
     bool bords (const RefSample& s, double& a, double& b) const;
-    void modeAudio (bool oui);
+    /** Tous les sons a choisir, relus sur le disque. */
+    std::vector<Echantillon> samples() const { return p.banque.choix (Bibliotheque::dossierSamples()); }
+    /** Le meme endroit, un autre son : le sample choisi d'une lane audio, le son d'un granulaire ou d'un noise a soi. */
+    void remplacerSon (int uid, const Echantillon& s);
+    /** L'identifiant du son montre dans la Source de cette lane, vide = aucun. */
+    juce::String sonDe (int uid) const;
+    /** Le son d'avant ou d'apres dans la bibliotheque. Un noise calcule passe au type voisin. */
+    void parcourir (int uid, int d);
+    void auHasard (int uid);
     double dose() const noexcept { return p.dose(); }
     juce::uint32 graine();
 

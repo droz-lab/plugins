@@ -106,6 +106,29 @@ void Fader::synchroniser()
     updateText();
 }
 
+float Fader::xNiveau() const { return niveau < .001f ? 0.0f : (float) getPositionOfValue (juce::jlimit (0.0f, 1.0f, norme (id, juce::Decibels::gainToDecibels (niveau)))); }
+void Fader::mesurer()
+{
+    const float x = xNiveau();
+    niveau = juce::jmax (ctx.p.niveau (uid), niveau * .87f);
+    if (std::abs (xNiveau() - x) >= .5f)
+        repaint();
+}
+void Fader::paint (juce::Graphics& g)
+{
+    juce::Slider::paint (g);
+    const float x0 = (float) getPositionOfValue (0), x = xNiveau(), zero = (float) getPositionOfValue (norme (id, 0)), y = (float) getHeight() - 4;
+    if (x <= x0)
+        return;
+    g.setColour (c::evolution);
+    g.fillRect (x0, y, juce::jmin (x, zero) - x0, 3.0f);
+    if (x > zero) // au-dessus de 0 dB
+    {
+        g.setColour (c::accent);
+        g.fillRect (zero, y, x - zero, 3.0f);
+    }
+}
+
 // ---------------------------------------------------------------- une ligne
 Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (contexte, r, r < 0 ? contexte.e().maitresses[(size_t) Contexte::maitresse (r)].ouverte : contexte.lane (r)->ouverte), ctx (contexte), liste (l0)
 {
@@ -169,7 +192,7 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
         if (rang > 0)
             for (auto t : typesDeLane)
             {
-                types.push_back (bouton (nomType (t), "Source de la lane", l->type == t, [this, t] { ctx.oublierPoints(); ctx.vue.onglet = 0; ctx.vue.module = -1; ctx.changerLane (rang, [t] (Lane& x) { changerType (x, t); }); if (t == Type::audio) ctx.modeAudio (true); }));
+                types.push_back (bouton (nomType (t), "Source de la lane", l->type == t, [this, t] { ctx.oublierPoints(); ctx.vue.onglet = 0; ctx.vue.module = -1; ctx.changerLane (rang, [t] (Lane& x) { changerType (x, t); }); }));
                 addAndMakeVisible (*types.back());
             }
         if (l != nullptr)
@@ -205,12 +228,12 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
                     n->setTooltip (bout == 0 ? fr ("Valeur quand la courbe maîtresse est en bas. Glisser") : fr ("Valeur quand la courbe maîtresse est en haut. Glisser"));
                     n->defaut = (float) bout;
                     n->lire = [this, id, bout] { const auto* z = ctx.lane (rang); return z == nullptr ? 0.0f : bout == 0 ? z->liens[(size_t) id].a : z->liens[(size_t) id].b; };
-                    n->ecrire = [this, id, bout] (float v) { ctx.p.modifier ([&] (Etat& x) { if (auto* z = x.lane (rang)) (bout == 0 ? z->liens[(size_t) id].a : z->liens[(size_t) id].b) = v; }); dessin.repaint(); };
+                    n->ecrire = [this, id, bout] (float v) { ctx.p.modifier ([&] (Etat& x) { if (auto* z = x.lane (rang)) { auto& k = z->liens[(size_t) id]; (bout == 0 ? k.a : k.b) = v; k.hasard = false; } }); dessin.repaint(); };
                     n->fini = [this] { ctx.fini(); };
                     n->texte = [this, id, bout] (float v) { const auto* z = ctx.lane (rang); return z == nullptr ? juce::String() : (bout == 0 ? fr ("de ") : fr ("à ")) + ctx.texte (*z, id, v); };
                     ajoute (puces, std::move (n), 96);
                 }
-                ajoute (puces, bouton ("Inverser", fr ("Échanger le minimum et le maximum"), false, [this, id] { ctx.changerLane (rang, [id] (Lane& x) { std::swap (x.liens[(size_t) id].a, x.liens[(size_t) id].b); }); }), largeurBouton ("Inverser"));
+                ajoute (puces, bouton ("Inverser", fr ("Échanger le minimum et le maximum"), false, [this, id] { ctx.changerLane (rang, [id] (Lane& x) { auto& k = x.liens[(size_t) id]; std::swap (k.a, k.b); k.hasard = false; }); }), largeurBouton ("Inverser"));
                 ajoute (puces, bouton (fr ("Délier"), "Garder la forme en courbe libre", false, [this, id] { ctx.delier (rang, id); }), largeurBouton (fr ("Délier")));
             }
             else
@@ -250,6 +273,16 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
                 ctx.ouvrir (menu, q);
             };
             ajoute (puces, std::move (b), largeurBouton (fr ("+ Lier un réglage")));
+            ajoute (puces, bouton ("Lier au hasard", fr ("Des réglages pris au hasard dans tout le projet suivent cette courbe : la jauge du random dit combien, 1 par 10 %, 15 au plus. Recliquer remplace ceux du tirage d'avant. Ce que tu as lié, dessiné ou verrouillé ne bouge pas."), false, [this, mi]
+            {
+                if (ctx.dose() <= 0)
+                    return ctx.dire (fr ("La jauge du random est à 0 % : rien ne change."));
+                ctx.oublierPoints();
+                ctx.changer ([&] (Etat& x) { x = lierAuHasard (x, mi, (float) ctx.dose(), ctx.graine()); });
+                int n = 0;
+                ctx.e().chaque ([&] (const Lane& x) { for (const auto& k : x.liens) n += k.m == mi && k.hasard ? 1 : 0; });
+                ctx.dire (juce::String (n) + fr (n > 1 ? " réglages liés au hasard." : " réglage lié au hasard."));
+            }), largeurBouton ("Lier au hasard"));
         }
         if (l == nullptr || ! l->liens[(size_t) l->act].actif())
         {
@@ -312,12 +345,12 @@ void Rangee::resized()
         d.removeFromLeft (q->getWidth() + 2);
     }
     zoneNom = t.withTrimmedLeft (4);
-    int xt = 10;
+    int xt = 8;
     for (auto& b : types)
     {
-        const int l = largeurBouton (b->getButtonText()) + 2;
+        const int l = largeurBouton (b->getButtonText()) - 5; // les quatre tiennent dans la tete
         b->setBounds (xt, 34, l, 22);
-        xt += l + 4;
+        xt += l + 2;
     }
     if (fader != nullptr)
         fader->setBounds (8, types.empty() ? 36 : 62, largeurTete - 18, 20);
@@ -538,8 +571,6 @@ ListeLanes::ListeLanes (Contexte& contexte) : ctx (contexte), maitresse (fr ("+ 
                 });
                 x.vue.rang = uid;
                 x.montrerRang (uid);
-                if (t == Type::audio)
-                    x.modeAudio (true);
             });
         ctx.ouvrir (menu, &nouvelle);
     };

@@ -28,6 +28,11 @@ Etat varier (const Etat& e, float dose, juce::uint32 graine, int uid = -1); // u
     potard, effet ni son ne change. uid : une seule lane (-1 = toutes, courbes maitresses comprises). */
 Etat varierAutomations (const Etat& e, float dose, juce::uint32 graine, int uid = -1);
 
+/** Lie des reglages au hasard a la courbe maitresse m, dans tout le projet : a peu pres un par 10 % de dose, quinze au plus. Enleve
+    d'abord ceux du tirage precedent. Ne touche ni aux reglages verrouilles, ni a ceux qui ont deja une courbe ou un lien, ni aux niveaux. */
+Etat lierAuHasard (const Etat& e, int m, float dose, juce::uint32 graine);
+int nbLiensAuHasard (float dose) noexcept;
+
 /** Sources : chaque lane prend une autre table, un autre bruit ou un autre sample. Rien d'autre ne bouge, et rien du tout
     dans une lane audio : la, le sample est pose a la main. */
 Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons, int uid = -1);

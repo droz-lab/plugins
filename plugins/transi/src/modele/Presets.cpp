@@ -1,4 +1,6 @@
 #include "Presets.h"
+#include "Banque.h"
+#include <TransiUsine.h>
 #include <map>
 
 // Presets d'usine. Valeurs en unites vraies (dB, Hz, ms...), comme elles se lisent dans l'interface.
@@ -34,6 +36,10 @@ struct Pose
     float pitch = 0, gain = 0, hz = 0, pe = 0, ps = 0;
     bool warp = false, envers = false;
 };
+constexpr auto S = Type::synth;
+constexpr auto A = Type::audio;
+constexpr auto G = Type::grain;
+
 struct Aide
 {
     Etat e;
@@ -50,6 +56,9 @@ struct Aide
     {
         e.lanes.push_back (nouvelleLane (t, (int) e.lanes.size() + 1));
         l = &e.lanes.back();
+        l->mixte = t == S; // une recette peut meler onde et bruit : fini() les separe
+        if (t == G)
+            v ({ { gr_size, 120 }, { gr_dens, 25 }, { gr_spray, 20 } }); // les reglages de depart quand ces presets ont ete faits
         return *this;
     }
     Aide& master() { l = &e.master; return *this; }
@@ -114,8 +123,10 @@ struct Aide
         return pose (id, -e.centre * e.mesures * temps4, o);
     }
     Aide& lfo (int j, int cible, int forme = 0, bool pre = false) { l->lfo[(size_t) j] = { true, forme, cible, pre }; return *this; }
+    /** LFO cale sur le tempo. */
+    Aide& cale (int j, int division) { l->ch[(size_t) (chLfo1Sync + j)] = 1; l->v[(size_t) (j == 0 ? l1_spd : l2_spd)] = normeDivision (division); return *this; }
     /** Une lane de bruit seul, ou d'onde seule. */
-    Aide& bruit (int type, float niveau = 90, float couleur = 0) { return lane (Type::synth).v ({ { wt_lvl, 0 }, { nz_lvl, niveau }, { nz_tone, couleur } }).ch ({ { chNoise, type } }); }
+    Aide& bruit (int type, float niveau = 90, float couleur = 0) { return lane (Type::noise).v ({ { nz_lvl, niveau }, { nz_tone, couleur } }).ch ({ { chNoise, type } }); }
     Aide& onde (int table, int note, float position, float desaccord = 40, int voix = 5)
     {
         return lane (Type::synth).v ({ { nz_lvl, 0 }, { wt_lvl, 85 }, { wt_pos, position }, { wt_det, desaccord } }).ch ({ { chTable, table }, { chNote, note }, { chUni, voix } });
@@ -123,32 +134,13 @@ struct Aide
     Aide& rev (float mix, float duree, float amorti = 5000) { return v ({ { r_mix, mix }, { r_dec, duree }, { r_damp, amorti } }); }
     Aide& echo (float ms, float retour, float mix, int mode = 1) { return v ({ { dl_time, ms }, { dl_fb, retour }, { dl_mix, mix } }).ch ({ { chDelai, mode } }); }
     Aide& pre() { l->passagePre = true; return *this; }
-    Aide& cle (int k) { e.cle = k; return *this; }
     // volumes types : cloche, montee coupee net, montee, chute, plat
     Aide& cloche (float haut, float t0 = .25f, float t1 = -.3f) { return c (vol, { { -1, -60, t0 }, { 0, haut, t1 }, { 1, -60 } }); }
     Aide& monte (float haut, float bas = -60, float t = .25f) { return c (vol, { { -1, bas, t }, { 0, haut }, { 0, -60 }, { 1, -60 } }); }
     Aide& chute (float haut, float avant = -60, float t = -.2f) { return c (vol, { { -1, avant, .4f }, { 0, haut, t }, { 1, -60 } }); }
     Aide& maitresse (std::initializer_list<Point> q) { e.maitresses.push_back ({ "M" + juce::String ((int) e.maitresses.size() + 1), q, false, false }); return *this; }
-    Etat fini() { e.lanes.front().ouverte = true; assainir (e); return e; }
+    Etat fini() { e.lanes.front().ouverte = true; separer (e); assainir (e); return e; }
 };
-constexpr auto S = Type::synth;
-constexpr auto A = Type::audio;
-constexpr auto G = Type::grain;
-
-Etat whooshSombre()
-{
-    Aide a ("Whoosh sombre", 4, .3125f);
-    a.maitresse ({ { -1, 0, .25f }, { 0, 1, -.35f }, { 1, 0, 0 } }).master().v ({ { m_in, 5 } });
-    a.lane (S).v ({ { wt_lvl, 0 }, { nz_lvl, 100 }, { nz_tone, -12 }, { r_mix, 40 }, { r_dec, 4 }, { r_damp, 3200 }, { f_res, 22 }, { f_hp, 210 } }).ch ({ { chNoise, 1 } }).fx ({ fxFiltre, fxReverb })
-        .c (vol, { { -1, -60 }, { -.85f, -36 }, { 0, 3 }, { .12f, -9 }, { 1, -44 } }).c (pan, { { -1, -35 }, { 0, 0 }, { 1, 30 } }).lien (f_lp, 0, 330, 3000);
-    a.lane (S).v ({ { wt_lvl, 75 }, { wt_pos, 35 }, { wt_det, 45 }, { wt_str, 25 }, { nz_lvl, 0 }, { r_mix, 55 }, { r_dec, 5 }, { r_damp, 2400 }, { l1_spd, 3.5f }, { l1_amt, 14 }, { f_hp, 170 } })
-        .ch ({ { chNote, 52 } }).lfo (0, vol, 0, true).fx ({ fxFiltre, fxReverb }).c (vol, { { -1, -60 }, { -.7f, -40 }, { 0, -8 }, { 1, -50 } })
-        .c (pitch, { { -1, -5, .3f }, { 0, 3, -.3f }, { 1, -7 } }).lien (f_lp, 0, 300, 1300);
-    a.lane (G).son ("synth-vent").v ({ { gr_size, 180 }, { gr_dens, 40 }, { gr_spray, 30 }, { r_mix, 50 }, { r_damp, 3000 }, { f_hp, 250 } }).fx ({ fxFiltre, fxReverb })
-        .c (vol, { { -1, -60 }, { -.8f, -34 }, { 0, 0 }, { 1, -48 } }).c (gr_pos, { { -1, 10 }, { 1, 85 } }).lien (f_lp, 0, 300, 4200);
-    return a.fini();
-}
-
 Etat sweepAtonal()
 {
     Aide a ("Sweep atonal", 5, 1.0f);
@@ -231,27 +223,67 @@ Etat metal()
 }
 }
 
-Etat presetDepart()
+/** Un preset fait dans le plugin, garde tel quel. */
+static Etat lireUsine (const juce::String& fichier)
 {
-    Aide a ("Départ", 4, .3125f);
-    for (auto t : { S, A, G })
-    {
-        a.lane (t).fx ({ fxFiltre }).c (vol, { { -1, -60 }, { 0, 0 }, { 1, -60 } });
-        if (t == G)
-            a.son ("texture-souffle-plastique");
-        if (t == A)
-            a.pose ("synth-cymbale", -5);
-    }
+    for (int i = 0; i < TransiUsine::namedResourceListSize; ++i)
+        if (fichier + ".transi" == TransiUsine::originalFilenames[i])
+        {
+            int taille = 0;
+            const auto* d = TransiUsine::getNamedResource (TransiUsine::namedResourceList[i], taille);
+            Etat e;
+            if (const auto xml = juce::parseXML (juce::String::fromUTF8 (d, taille)); xml != nullptr && depuisArbre (juce::ValueTree::fromXml (*xml).getChildWithName ("TRANSI"), e))
+            {
+                convertirTon (e, Banque::cleUsine);
+                return e;
+            }
+        }
+    jassertfalse;
+    Aide a ("Init", 4, .3125f);
+    a.lane (Type::noise);
     return a.fini();
 }
 
+/** Enleve le debut de la transition : la ligne centrale vient vers la gauche, tout le reste s'entend pareil. */
+static void rogner (Etat& e, double temps)
+{
+    const double total = e.mesures * temps4, avant = e.centre * total, reste = avant - temps;
+    if (temps <= 0 || reste <= 0)
+        return;
+    const int moins = juce::jmin (e.mesures - 1, (int) (temps / temps4)); // les mesures entieres s'en vont
+    e.mesures -= moins;
+    const double neuf = e.mesures * temps4, apres = juce::jmin (1.0, (total - avant) / juce::jmax (1.0e-6, neuf - reste));
+    e.centre = (float) (reste / neuf);
+    const float p0 = (float) (temps / avant) - 1.0f;
+    auto couper = [&] (Courbe& c)
+    {
+        if (c.empty())
+            return;
+        Courbe q { { -1, lire (c, p0), 0 } };
+        for (size_t i = 0; i < c.size(); ++i)
+        {
+            const auto& a = c[i];
+            if (a.p <= p0) // la pente du morceau qui reste
+                q[0].t = i + 1 < c.size() && c[i + 1].p > p0 ? a.t * (c[i + 1].p - p0) / (c[i + 1].p - a.p) : 0.0f;
+            else
+                q.push_back ({ a.p <= 0 ? juce::jmin (0.0f, -a.p / p0) : a.p * (float) apres, a.y, a.t });
+        }
+        c = q;
+    };
+    for (auto& m : e.maitresses)
+        couper (m.pts);
+    e.chaque ([&] (Lane& l) { for (auto& c : l.courbes) couper (c); });
+}
+
+Etat presetInit() { return lireUsine ("init"); }
+
 const juce::StringArray& categoriesPresets()
 {
-    static const juce::StringArray n { "Whoosh", "Sweep atonal", "Echo riser", "Downfall", "Tonal riser", "Vocal based", "Ear candy", "Instrument based" };
+    static const juce::StringArray n { "Whoosh", "Sweep atonal", "Echo riser", "Downfall", "Tonal riser", "Vocal based", "Ear candy", "Instrument based", "Impact" };
     return n;
 }
 
-struct Fabrique { const char* nom; int categorie; Etat (*faire)(); };
+struct Fabrique { const char* nom; int categorie; double niveau, rogne; Etat (*faire)(); const char* fichier = nullptr; };
 #include "PresetsUsine.h"
 
 const std::vector<InfoPreset>& presetsUsine()
@@ -276,9 +308,13 @@ Etat preset (int i)
 {
     const auto& f = fabriques();
     const auto k = (size_t) juce::jlimit (0, (int) f.size() - 1, i);
-    auto e = f[k].faire();
-    if (k < std::size (niveaux) && ! e.master.automatise (m_in)) // tous au meme niveau d'ecoute
-        e.master.v[m_in] = norme (m_in, vraie (m_in, e.master.v[m_in]) + niveaux[k]);
+    auto e = f[k].faire != nullptr ? f[k].faire() : lireUsine (f[k].fichier);
+    rogner (e, f[k].rogne);
+    // tous au meme niveau d'ecoute
+    auto monter = [&] (float& y) { y = norme (m_in, vraie (m_in, y) + (float) f[k].niveau); };
+    monter (e.master.v[m_in]);
+    for (auto& q : e.master.courbes[m_in])
+        monter (q.y);
     return e;
 }
 } // namespace transi

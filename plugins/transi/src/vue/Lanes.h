@@ -41,14 +41,19 @@ public:
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
 };
 
-/** Le volume de la lane, couche : pilote Sortie, ou l'Entree du master. Glisser, double-clic : 0 dB. */
+/** Le volume de la lane, couche, avec son VU-metre : pilote Sortie, ou l'Entree du master. Glisser, double-clic : 0 dB. */
 class Fader final : public SansClicDroit<juce::Slider>
 {
 public:
     Fader (Contexte& contexte, int uid);
     void synchroniser();
+    void paint (juce::Graphics& g) override;
+    /** Le niveau entendu, sur la meme echelle que le curseur. Trente fois par seconde. */
+    void mesurer();
 
 private:
+    float xNiveau() const;
+    float niveau = 0; // gain, retombe doucement
     Contexte& ctx;
     const int uid, id;
 };
@@ -79,6 +84,7 @@ public:
     void renommer();
     /** Remet le fader d'accord avec l'etat. */
     void synchroniser() { if (fader != nullptr) fader->synchroniser(); }
+    void mesurer() { if (fader != nullptr) fader->mesurer(); }
     bool ouverte() const;
     /** Hauteur changee de d pixels. Sous le minimum, la lane se replie ; repliee, elle s'ouvre. */
     void grandir (float d);
@@ -121,6 +127,7 @@ public:
     Rangee* rangeeEn (juce::Point<int> p) const;
     void bougerTete (double u);
     void synchroniser() { for (auto& r : rangees) r->synchroniser(); }
+    void mesurer() { for (auto& r : rangees) r->mesurer(); }
     void curseurs(); // l'outil a change
     void viser (int rang, int y); // pendant qu'on porte une lane
     void poser (int rang);
