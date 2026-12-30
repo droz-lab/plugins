@@ -146,6 +146,35 @@ private:
 };
 
 //==============================================================================
+/** La grille des sons : une colonne par famille de Compost, une case par jeu, avec le nom du son pour le role en cours.
+    Elle se pose sur le haut de la fenetre et reste ouverte tant qu'on essaie. */
+class GrilleSons final : public juce::Component
+{
+public:
+    explicit GrilleSons (PluginProcessor&);
+    /** Remet les noms et la case allumee a jour (role ou son change). */
+    void rafraichir();
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    /** Une case : le nom du son en grand, l'esthetique dessous. */
+    struct Case final : public juce::TextButton
+    {
+        void paintButton (juce::Graphics&, bool survol, bool appui) override;
+        juce::String jeu;
+    };
+    PluginProcessor& processor;
+    juce::OwnedArray<Case> cases;
+    juce::TextButton fermer { "Fermer" };
+    int montre = -2, roleMontre = -1;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GrilleSons)
+};
+
+/** Le rang du son qu'un jeu donne au role en cours. Libre montre les sons de Nappe. */
+int rangPourLeRole (const PluginProcessor&, int numeroDeJeu);
+
+//==============================================================================
 class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::Timer
 {
 public:
@@ -203,6 +232,28 @@ private:
     juce::OwnedArray<Poignee> poignees;
     juce::OwnedArray<LigneLien> lignes;
     juce::OwnedArray<LienPotard> liensPotards;
+    // L'en-tete, a droite du nom : le son, ses voisins, le son d'avant, le cadenas. La grille se pose dessus.
+    juce::TextButton sonAvant { "<" }, sonNom, sonApres { ">" }, revenir { "Avant" }, cadenas { "Cadenas" };
+    std::unique_ptr<juce::ParameterAttachment> lienCadenas;
+    GrilleSons grille;
+    void rafraichirSon();
+    void voisin (int sens);
+    int annonceMontree = 0, ticsSon = 0;
+
+    /** Entend le clic d'une personne sur un bouton de role (pas une automation ni un rappel d'etat). */
+    struct EcouteRole final : public juce::MouseListener
+    {
+        explicit EcouteRole (PluginProcessor& p) : processor (p) {}
+        void mouseDown (const juce::MouseEvent&) override { avant = processor.role(); }
+        void mouseUp (const juce::MouseEvent&) override
+        {
+            if (processor.role() != avant)
+                processor.roleChoisi();
+        }
+        PluginProcessor& processor;
+        humus::Role avant = humus::Role::basse;
+    } ecouteRole;
+
     juce::Rectangle<int> zoneLiens;
     juce::String aideDeBase;
     int resteMessage = 0, liensMontres = -1; // tics avant que le pied reprenne son texte ; nombre de lignes placees
