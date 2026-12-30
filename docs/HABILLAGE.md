@@ -51,6 +51,25 @@ Couleurs de pistes : `colours::track (i)`, 8 teintes (la 1 est l'orange). Seulem
 - L'orange veut dire "ca joue" ou "c'est regle ici". Jamais en decoration ; en fond, seulement un choix ou un bouton allume.
 - Controle desactive : meme dessin a 35 % d'opacite.
 
+### Les tableaux
+
+La charte part des tableaux de Clara, l'artiste du Droz (Fx, 30/12/2026) : fond noir peint, reseaux de fils blancs, quelques
+coulees de couleur, un trait orange. Elle est d'accord pour qu'on s'en serve ici, dans ce depot public.
+
+![Fond tire d'un tableau, sable, papier](habillage-fond.png)
+
+| Brique | Ou | Usage |
+|---|---|---|
+| `Fond` | `droz/fond.h` | le tableau en fond de fenetre, a la place de `fillAll (colours::background)`. En option : `Fond fond;` dans l'editeur, `fond.dessiner (g, getLocalBounds())` dans `paint` |
+| `sable` #D9B796 | `ui.h` | une voix ou une piste de plus, quand les 8 de `track()` ont deja un sens (prevu pour le Contrechant de Compost). Tire des ocres du tableau, eclairci a la clarte des pistes |
+| `papier` #ECEFF1, `encre` #0E0F11 | `ui.h` | fond clair d'une partition ou d'un document, au choix de la personne, jamais la fenetre entiere. `surPapier (couleur)` assombrit une couleur de piste pour s'y lire |
+
+- Le visuel, les cadres (`panel`) et les panneaux flottants restent unis. Un potard ou un libelle isole peut se poser sur le
+  fond ; une zone dense (rangees, grille, curseurs fins) va dans un cadre : les filets `line` s'y perdraient.
+- L'image est deja assombrie : son noir est `background`, et `dim` y garde un contraste de 4,7 sur 1 ou plus (99,9 % des
+  points). Ne pas l'eclaircir, ne pas l'animer. Elle ajoute 160 Ko a chaque plugin.
+- Un autre tableau s'ajoute par une PR `commun:`, avec le meme traitement, dans `libs/droz_ui/images/`.
+
 ## Polices et logo
 
 Les deux polices du site, libres (SIL OFL), embarquees dans chaque plugin : le rendu est le meme sur Windows, Mac et Linux.
@@ -291,6 +310,7 @@ cmake -S . -B build -DDROZ_PLANCHE=ON
 cmake --build build --target droz_ui_planche
 xvfb-run -a <chemin>/droz_ui_planche docs/habillage.png
 xvfb-run -a <chemin>/droz_ui_planche docs/habillage-serie.png --serie
+xvfb-run -a <chemin>/droz_ui_planche docs/habillage-fond.png --fond --echelle 1.5
 ```
 
 `xvfb-run` : Linux seulement. Sur Windows et Mac, lancer le programme directement.
