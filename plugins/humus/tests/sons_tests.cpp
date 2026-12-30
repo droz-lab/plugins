@@ -536,12 +536,32 @@ void testerLaGrille (const juce::String& image)
     attendreLeSon (p, humus::rangDuSon (techno, humus::Role::basse));
     attendre (p, 300);
     verifier (p.sonCourant() == humus::rangDuSon (techno, humus::Role::basse) && nom->getButtonText().startsWith (nomDe (techno)), "une case pose son son et l'en-tete suit");
-    if (image.isNotEmpty())
-    {
-        juce::FileOutputStream sortie { juce::File (image) };
+    const auto photo = [&] (const juce::String& suite) {
+        if (image.isEmpty())
+            return;
+        const juce::File f (image);
+        juce::FileOutputStream sortie { f.getSiblingFile (f.getFileNameWithoutExtension() + suite + ".png") };
         sortie.setPosition (0);
         sortie.truncate();
         juce::PNGImageFormat().writeImageToStream (fenetre->createComponentSnapshot (fenetre->getLocalBounds(), true, 2.0f), sortie);
+    };
+    photo ({});
+    if (auto* fermer = trouver (*fenetre, "Fermer"))
+        fermer->onClick();
+
+    // Les huit roles sont a un clic, et chacun montre ses reglages.
+    for (const auto& [libelle, role] : { std::pair { "Accords", humus::Role::accords }, { "Contrechant", humus::Role::contrechant },
+                                         { "Batterie", humus::Role::batterie }, { "FX", humus::Role::fx }, { "Basse", humus::Role::basse } })
+    {
+        auto* b = trouver (*fenetre, libelle);
+        verifier (b != nullptr && b->isShowing() == fenetre->isShowing(), std::string ("bouton de role ") + libelle);
+        if (b == nullptr)
+            continue;
+        b->onClick();
+        attendreLeSon (p, humus::rangDuSon (techno, role));
+        attendre (p, 300);
+        verifier (p.sonCourant() == humus::rangDuSon (techno, role), std::string ("... pose le son du preset : ") + libelle);
+        photo ("-" + juce::String (libelle).toLowerCase());
     }
 }
 } // namespace

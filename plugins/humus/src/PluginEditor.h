@@ -255,19 +255,6 @@ private:
     int annonceMontree = 0, ticsSon = 0;
 
     /** Entend le clic d'une personne sur un bouton de role (pas une automation ni un rappel d'etat). */
-    struct EcouteRole final : public juce::MouseListener
-    {
-        explicit EcouteRole (PluginProcessor& p) : processor (p) {}
-        void mouseDown (const juce::MouseEvent&) override { avant = processor.role(); }
-        void mouseUp (const juce::MouseEvent&) override
-        {
-            if (processor.role() != avant)
-                processor.roleChoisi();
-        }
-        PluginProcessor& processor;
-        humus::Role avant = humus::Role::basse;
-    } ecouteRole;
-
     juce::Rectangle<int> zoneLiens;
     juce::String aideDeBase;
     int resteMessage = 0, liensMontres = -1; // tics avant que le pied reprenne son texte ; nombre de lignes placees

@@ -709,8 +709,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p),
       ecran (p),
-      grille (p),
-      ecouteRole (p)
+      grille (p)
 {
     addAndMakeVisible (contenu);
     contenu.addAndMakeVisible (ecran);
@@ -846,7 +845,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                    texte ("Batterie : un son par note, avec les kits de la Droz Drum Machine."),
                    texte ("FX : un effet de transition par note, montées, impacts, souffles."),
                    texte ("Libre : huit notes, rien de coupé. Pour essayer un son.") });
-        roles->addMouseListener (&ecouteRole, true); // un son non retouche suit le role choisi
+        // Un clic change le role, puis un son non retouche le suit. Une automation du role, elle, ne change pas le son.
+        for (auto* enfant : roles->getChildren())
+            if (auto* b = dynamic_cast<juce::TextButton*> (enfant))
+                b->onClick = [this, choisir = b->onClick] {
+                    const auto avant = processor.role();
+                    choisir();
+                    if (processor.role() != avant)
+                        processor.roleChoisi();
+                };
     }
     {
         auto zone = cadre ({ 680, y + ligne + 8, 504, 204 - ligne - 8 }, "Jeu");
