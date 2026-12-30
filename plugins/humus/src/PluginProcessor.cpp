@@ -8,7 +8,9 @@ namespace
 // 3 : couche B, grave, bruit, filtre 2, routage, macros, page montree (0.3.0), ajoutes avec une valeur neutre.
 // 4 : un seul ecran (0.3.1). Plus de page montree ; la fenetre a change de proportions, la taille gardee par un
 //     etat plus ancien est oubliee.
-constexpr int stateVersion = 4;
+// 5 : le mouvement (0.4.0) : trois Ondes, huit liens, Hauteur. Le Mouvement d'avant devient des Ondes et des liens
+//     (`convertirMouvement`). La fenetre a encore grandi, meme regle qu'au 4.
+constexpr int stateVersion = 5;
 
 juce::String texte (const char* utf8) { return juce::String::fromUTF8 (utf8); }
 }
@@ -28,7 +30,18 @@ PluginProcessor::PluginProcessor()
            lire ("grave"), lire ("grave_octave"), lire ("grave_forme"), lire ("bruit"), lire ("bruit_couleur"),
            lire ("f2_type"), lire ("f2_coupure"), lire ("f2_resonance"), lire ("f2_env"), lire ("f2_suivi"), lire ("routage"),
            lire ("m_energie"), lire ("m_souffle"), lire ("m_eclat"), lire ("m_timbre"), lire ("m_epaisseur"),
-           lire ("m_mouvement"), lire ("m_espace") };
+           lire ("m_mouvement"), lire ("m_espace"), lire ("hauteur"), {}, {} };
+    for (int i = 0; i < humus::nombreDOndes; ++i)
+    {
+        const auto id = "o" + juce::String (i + 1) + "_";
+        const auto lireOnde = [&] (const char* suffixe) { return apvts.getRawParameterValue (id + suffixe); };
+        lu.ondes[i] = { lireOnde ("forme"), lireOnde ("calage"), lireOnde ("pas"), lireOnde ("hz"), lireOnde ("depart") };
+    }
+    for (int i = 0; i < humus::nombreDeLiens; ++i)
+    {
+        const auto id = "l" + juce::String (i + 1) + "_";
+        lu.liens[i] = { apvts.getRawParameterValue (id + "source"), apvts.getRawParameterValue (id + "cible"), apvts.getRawParameterValue (id + "dose") };
+    }
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -130,8 +143,52 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     pourcent ("m_eclat", "Éclat", 50.0f);
     pourcent ("m_timbre", "Timbre", 50.0f);
     pourcent ("m_epaisseur", "Épaisseur en plus", 0.0f);
-    pourcent ("m_mouvement", "Mouvement", 0.0f);
+    pourcent ("m_mouvement", "Mouvement", 100.0f); // 0 jusqu'a la 0.3.1 : sans lien, 100 ne change rien au son
     pourcent ("m_espace", "Espace", 50.0f);
+
+    // 0.4.0 : le mouvement. La source et la cible d'un lien sont des nombres a plage large (0 a 15, 0 a 63) : une
+    // source ou une cible ajoutee plus tard ne decalera pas les automations.
+    etendue ("hauteur", "Hauteur", -12.0f, 12.0f, 0.01f, 0.0f, "demi-tons");
+    static const int pasDeDepart[humus::nombreDOndes] = { 3, 6, 12 }; // une mesure, une noire, une double croche
+    for (int i = 0; i < humus::nombreDOndes; ++i)
+    {
+        const auto id = "o" + juce::String (i + 1) + "_";
+        const auto nom = " " + juce::String (i + 1);
+        const auto choixOnde = [&] (const char* suffixe, const char* debut, const juce::StringArray& liste, int defaut) {
+            layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id + suffixe, 1 }, texte (debut) + nom, liste, defaut));
+        };
+        choixOnde ("forme", "Forme Onde", { "Sinus", "Rampe", texte ("Carré"), "Hasard", texte ("Dérive") }, 0);
+        choixOnde ("calage", "Calage Onde", { "Tempo", "Libre" }, 0);
+        choixOnde ("pas", "Vitesse Onde",
+                   { "8 mesures", "4 mesures", "2 mesures", "1 mesure", "1/2", texte ("1/4 pointée"), "1/4", texte ("1/8 pointée"), "1/4 triolet",
+                     "1/8", texte ("1/16 pointée"), "1/8 triolet", "1/16", "1/16 triolet", "1/32" },
+                   pasDeDepart[i]);
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id + "hz", 1 },
+            "Vitesse libre Onde" + nom,
+            juce::NormalisableRange<float> (
+                0.02f, 40.0f,
+                [] (float debut, float fin, float n) { return debut * std::pow (fin / debut, n); },
+                [] (float debut, float fin, float v) { return std::log (v / debut) / std::log (fin / debut); },
+                [] (float debut, float fin, float v) { return juce::jlimit (debut, fin, v); }),
+            1.0f,
+            juce::AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction (
+                [] (float v, int) { return juce::String (v, v < 10.0f ? 2 : 1); })));
+        choixOnde ("depart", "Départ Onde", { "Continu", texte ("À la note") }, 0);
+    }
+    for (int i = 0; i < humus::nombreDeLiens; ++i)
+    {
+        const auto id = "l" + juce::String (i + 1) + "_";
+        const auto nom = "Lien " + juce::String (i + 1);
+        // Pas d'automation : on ne rebranche pas un lien depuis une courbe. La dose, elle, s'automatise.
+        const auto fixe = juce::AudioParameterIntAttributes().withAutomatable (false);
+        layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { id + "source", 1 }, nom + " source", 0, 15, 0, fixe));
+        layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { id + "cible", 1 }, nom + " cible", 0, 63, 0, fixe));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id + "dose", 1 }, nom + " dose", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.01f, 0.5f, true), 0.0f,
+            juce::AudioParameterFloatAttributes().withLabel ("%").withStringFromValueFunction (
+                [] (float v, int) { return juce::String (v, std::abs (v) < 10.0f ? 2 : 1); })));
+    }
 
     return layout;
 }
@@ -170,7 +227,34 @@ humus::Reglages PluginProcessor::lireReglages() const noexcept
     r.epaisseur = pourcent (lu.epaisseur);
     r.mouvement = pourcent (lu.mouvement);
     r.espace = pourcent (lu.espace);
+    r.hauteur = lu.hauteur->load();
+    for (size_t i = 0; i < r.ondes.size(); ++i)
+    {
+        const auto& o = lu.ondes[i];
+        r.ondes[i] = { static_cast<humus::FormeOnde> (juce::jlimit (0, 4, rang (o.forme))), rang (o.calage) == 0,
+                       juce::jlimit (0, humus::nombreDePas - 1, rang (o.pas)), o.hertz->load(), rang (o.depart) == 1 };
+    }
+    for (size_t i = 0; i < r.liens.size(); ++i)
+        r.liens[i] = { rang (lu.liens[i].source), rang (lu.liens[i].cible), pourcent (lu.liens[i].dose) };
     return r;
+}
+
+void PluginProcessor::lireTransport() noexcept
+{
+    // Tout peut manquer : la tete de lecture, le tempo, la position (docs/METHODE.md, 5.5).
+    double bpm = 0.0, noires = 0.0;
+    bool lecture = false;
+    if (auto* tete = getPlayHead())
+        if (const auto info = tete->getPosition())
+        {
+            bpm = info->getBpm().orFallback (0.0);
+            if (const auto ppq = info->getPpqPosition())
+            {
+                noires = *ppq;
+                lecture = info->getIsPlaying();
+            }
+        }
+    moteur.transport (bpm, noires, lecture);
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int)
@@ -201,6 +285,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         return;
 
     moteur.regler (lireReglages());
+    lireTransport();
     volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f));
 
     // Le son se calcule par tranches entre deux messages MIDI : chaque note part a l'echantillon pres, quelle que
@@ -245,6 +330,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             moteur.noteOff (message.getNoteNumber());
         else if (message.isController())
             moteur.controleur (message.getControllerNumber(), message.getControllerValue()); // macros, RPN, CC 120, 121, 123
+        else if (message.isChannelPressure())
+            moteur.pression (static_cast<float> (message.getChannelPressureValue()) / 127.0f);
         else if (message.isPitchWheel())
             moteur.hauteurMolette (static_cast<float> (message.getPitchWheelValue() - 8192) / 8192.0f);
     }
@@ -255,6 +342,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     niveauSortie.store (crete, std::memory_order_relaxed);
     voixActives.store (moteur.voixActives(), std::memory_order_relaxed);
+    for (int i = 0; i < humus::nombreDeSources; ++i)
+        sources[(size_t) i].store (moteur.valeurSource (i), std::memory_order_relaxed);
+    for (int i = 0; i < humus::nombreDeCibles; ++i)
+        mouvements[(size_t) i].store (moteur.mouvementDe (i), std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
@@ -283,14 +374,15 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Etats de la 0.1.0 (version 1, le volume seul) et de la 0.2.0 (version 2, la voix) : rien a convertir, les
     // reglages absents gardent leur valeur par defaut, choisie pour ne pas changer le son. La fenetre de la 0.1.0
     // etait plus petite que le minimum actuel.
-    // Jusqu'a la 0.3.0 la fenetre etait plus petite et d'autres proportions : sa taille gardee ne vaut plus, la
+    // Jusqu'a la 0.3.1 la fenetre etait plus petite et d'autres proportions : sa taille gardee ne vaut plus, la
     // fenetre reprend sa taille de premiere ouverture (0 = a choisir par l'editeur).
     // Zero : la fenetre n'avait jamais ete ouverte quand l'etat a ete ecrit.
-    const bool tailleValable = static_cast<int> (state.getProperty ("version_etat", 1)) >= 4
+    const int version = static_cast<int> (state.getProperty ("version_etat", 1));
+    const bool tailleValable = version >= 5
                                && static_cast<int> (state.getProperty ("largeur", 0)) > 0
                                && static_cast<int> (state.getProperty ("hauteur", 0)) > 0;
     editorWidth = tailleValable ? juce::jlimit (900, 2400, static_cast<int> (state.getProperty ("largeur"))) : 0;
-    editorHeight = tailleValable ? juce::jlimit (525, 1400, static_cast<int> (state.getProperty ("hauteur"))) : 0;
+    editorHeight = tailleValable ? juce::jlimit (660, 1760, static_cast<int> (state.getProperty ("hauteur"))) : 0;
     // Un etat plus ancien ne porte pas les reglages ajoutes depuis : `replaceState` leur laisserait leur valeur
     // du moment. Ils reprennent leur valeur par defaut, choisie pour ne pas changer le son.
     juce::StringArray presents;
@@ -301,6 +393,40 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (auto* avecId = dynamic_cast<juce::RangedAudioParameter*> (parametre))
             if (! presents.contains (avecId->getParameterID()))
                 avecId->setValueNotifyingHost (avecId->getDefaultValue());
+    if (version < 5)
+        convertirMouvement (presents.contains ("m_mouvement"));
+}
+
+void PluginProcessor::poser (const juce::String& id, float valeur)
+{
+    if (auto* parametre = apvts.getParameter (id))
+        parametre->setValueNotifyingHost (parametre->convertTo0to1 (valeur));
+}
+
+/** Avant la 0.4.0, Mouvement faisait onduler la Forme, les filtres et la hauteur a des vitesses fixes. Un projet qui
+    s'en servait garde son son : trois Ondes libres, quatre liens. Sinon, pas de lien et Mouvement a 100 %. */
+void PluginProcessor::convertirMouvement (bool present)
+{
+    if (! present || lu.mouvement->load() <= 0.0f)
+    {
+        poser ("m_mouvement", 100.0f);
+        return;
+    }
+    const auto ondes = humus::ondesDOrigine();
+    const auto liens = humus::liensDOrigine();
+    for (int i = 0; i < humus::nombreDOndes; ++i)
+    {
+        const auto id = "o" + juce::String (i + 1) + "_";
+        poser (id + "calage", 1.0f);
+        poser (id + "hz", ondes[(size_t) i].hertz);
+    }
+    for (int i = 0; i < humus::nombreDeLiens; ++i)
+    {
+        const auto id = "l" + juce::String (i + 1) + "_";
+        poser (id + "source", (float) liens[(size_t) i].source);
+        poser (id + "cible", (float) liens[(size_t) i].cible);
+        poser (id + "dose", 100.0f * liens[(size_t) i].dose);
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

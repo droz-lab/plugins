@@ -10,6 +10,10 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.4.0 (30/12/2026) : palier 3, le mouvement. Trois Ondes (cinq formes) calées au tempo ou libres, la Pression, huit
+  liens que l'on crée en glissant une source sur un potard, un anneau par lien, l'écran au centre des macros qui bouge
+  avec le son, un réglage Hauteur. Tout reste sur un seul écran (1200 x 880). Un ancien projet garde son son. Pas
+  encore écouté par Fx. Suite : les presets liés à Compost (décidé : après ce palier), puis le palier 4.
 - 30/12/2026, après la 0.3.1 : Fx valide l'écran unique et tranche les presets (voir plus bas). Suite : palier 3,
   le mouvement, puis les presets. Roseau (`plugins/roseau`, synthé à souffle de Fx) utilise `src/moteur/` par son
   chemin : avant d'y toucher, `docs/METHODE.md` 4.1 et les tests de Roseau.
@@ -104,10 +108,31 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 - Gains de sortie (Énergie, Souffle, CC 7, Espace) lissés à chaque échantillon, sur 8 ms : une pompe de Compost à
   32 messages par noire ne fait pas d'escalier.
 - Mouvement : trois ondulations libres du moteur (0,19 Hz sur la Forme, 0,31 Hz sur les filtres, 5,3 Hz sur la
-  hauteur), les mêmes pour toutes les voix. Provisoire jusqu'aux LFO du palier 3.
+  hauteur), les mêmes pour toutes les voix. Remplacé au palier 3, gardé comme réglage par défaut du moteur.
 - Interface (0.3.0, remplacée en 0.3.1) : sept onglets, la page montrée gardée dans l'état. L'écran dessine l'onde
   des deux couches par `Moteur::dessinerOnde` et la courbe des deux filtres.
 - Rendus : `Humus_demo rendus <dossier>` (mélodie, nappe, ensemble, plus ceux du palier 1). `Humus_demo charge`.
+
+## Palier 3 : comment c'est fait (30/12/2026)
+
+- `Moteur.h` : à chaque pas de contrôle, `avancerSources` calcule les sources puis remplit `mod[cible]`, ce que le
+  mouvement ajoute à chaque réglage, en part de la course de son potard. `calculer` et les gains de sortie
+  l'ajoutent aux valeurs lissées. Une seule valeur par cible pour toutes les voix.
+- Calage : le plugin donne tempo et position au début de chaque bloc (`transport`), le moteur avance ensuite la
+  position à l'échantillon. La phase se lit dans la position (pas de compteur) : une boucle ou un saut recale. Le
+  milliardième ajouté à la position évite qu'un arrondi retarde le début d'un tour selon la taille du bloc.
+- Hasard et Dérive : la valeur d'un tour vient de son numéro par un mélange d'entiers. Même endroit du morceau, même
+  valeur, à l'export comme à l'écoute.
+- Un lien retiré ou rebranché s'éteint d'abord (`rebrancher`), pour ne pas sauter.
+- Les sources et les cibles ont un numéro stable (`Source`, `Cible`, et `src/Cibles.h` pour le nom et le potard). On
+  ajoute à la fin, on ne renumérote jamais.
+- Roseau : le moteur sans liens réglés garde ceux d'avant le palier 3 et Roseau laisse Mouvement à zéro. Ses trois
+  rendus sont identiques au bit près avant et après.
+- Interface : `Poignee` (la pastille qu'on attrape), `PotardMobile` (le potard de la charte, plus l'anneau et la
+  réception), `LigneLien`, `ChoixForme`. `ChoixMoteur` reste propre à Humus, `Boutons` vient de `droz::ui` (PR 413).
+- Écart à la charte : anneaux et pastilles sont dessinés dans le plugin, avec les couleurs de pistes
+  (`colours::track` 1, 2, 4 et 3 : l'orange reste à « c'est réglé ici »). À monter dans `droz_ui` par une PR `commun:`
+  une fois la formule validée par Fx : Compost et Roseau pourraient s'en servir.
 
 ## Écran unique : comment c'est fait (0.3.1, 30/12/2026)
 
@@ -197,6 +222,18 @@ Le plan :
   l'Épaisseur passe par zéro ou qu'on change de rôle pendant un son (fiche, cas limites). Le test d'automation
   écoute derrière un filtre à 250 Hz, il verrait mal un clic né avant le filtre.
 
+## Relecture par un second agent, palier 3 (30/12/2026)
+
+- Corrigé : le mouvement poussait Hauteur, Accord, Fin, Coupure, Éclat et Timbre au-delà de la course du potard, alors
+  que la fiche et l'anneau disent le contraire. Test ajouté.
+- Corrigé : le Niveau d'une couche épaisse qui passait par zéro coupait net les côtés d'un filtre très résonant (clic
+  à chaque tour). Les filtres des côtés tournent maintenant jusqu'à la fin de la note. Test ajouté.
+- Corrigé : le Hasard en départ « À la note » donnait la même valeur à toutes les notes. Test ajouté.
+- Corrigé : CC 11 à zéro n'était plus un silence avec un lien sur le Souffle. Test ajouté.
+- Corrigé : Échap n'annulait pas un glissement ; un lien d'une version future tenait une place sans se voir.
+- Laissé : un Carré sur le Niveau d'une couche ou sur le Grave avance par marches de 16 échantillons (résidu mesuré à
+  -65 dBFS au-dessus de 5 kHz, sur un son pur).
+
 ## Ce qui reste, connu
 
 - Les sons de démonstration sont réglés à la mesure (niveaux, spectres), pas à l'oreille : à trier par Fx.
@@ -206,9 +243,13 @@ Le plan :
 - Une note de Mélodie ou de Basse qui en remplace une autre coupe la précédente en 4 ms, même en plein relâchement.
 - Charge : 15 % d'un cœur avec tout allumé sur huit notes. Les oscillateurs analogiques calculent en double
   précision, les filtres en échelle tournent par voix : il y a de la marge à gagner avant la mesure sur le X13.
-- Mouvement n'est pas calé au tempo et ne se règle pas (vitesses fixes) : palier 3.
+- Mouvement : une source est commune à toutes les notes d'un accord. Le mouvement par note, d'autres enveloppes et la
+  matrice viennent avec l'atelier (palier 6). Une mesure vaut quatre noires, quelle que soit la signature.
+- Le calage n'a été vérifié qu'avec un hôte simulé : boucle et saut dans Live restent à essayer sur M2.
+- Le glisser-déposer a été vérifié en appelant le dépôt depuis un programme, pas à la souris dans un DAW.
+- L'écran ne montre pas le spectre réel de la sortie.
 - Le changement de moteur pendant une note peut faire un saut (la phase est gardée, pas l'onde).
-- Écran unique : le bas à droite du cadre « Grave et bruit » est vide, et la seconde ligne du moteur ne porte
+- Écran unique : la seconde ligne du moteur ne porte
   qu'une phrase en Analogique. Un double-clic sur une rangée de boutons ne remet pas le choix par défaut.
 - L'écran montre l'onde sans épaisseur et la FM à mi-geste ; il ne montre ni le grave ni le bruit.
 - Le filtre en échelle est à transistors (type Moog), pas à diodes (303) : à juger face à Acid V.
