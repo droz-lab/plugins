@@ -28,10 +28,21 @@ struct Son
 };
 using SonPtr = std::shared_ptr<const Son>;
 
+/** Un son que l'on peut choisir : deja dans la banque (id), ou un fichier du dossier de samples, pas encore charge (fichier). */
+struct Echantillon
+{
+    juce::String id;
+    juce::File fichier;
+    juce::String nom, famille;
+    juce::String cle() const { return id.isNotEmpty() ? id : fichier.getFullPathName(); }
+    bool operator== (const Echantillon& o) const { return cle() == o.cle(); }
+};
+
 class Banque
 {
 public:
     static constexpr double maxSecondes = 60.0;
+    static constexpr int maxFichiers = 2000; // du dossier de samples
 
     Banque();
     /** Le son, decode au premier appel. Nul s'il n'existe pas ici. */
@@ -43,21 +54,47 @@ public:
     std::vector<Entree> charges() const;
     /** Tonalite d'un son : mesuree pour l'usine, lue a la fin du nom pour un fichier charge ("..._A", "Bb"). -1 = aucune. */
     int cleDe (const juce::String& id) const;
+    static int cleUsine (const juce::String& id);
     /** Duree d'un son, 0 s'il manque. Pour les gestes sur les blocs. */
     Durees durees() { return [this] (const juce::String& id) { const auto s = son (id); return s != nullptr ? s->secondes() : 0.0; }; }
     /** Le nom d'un fichier sans ce que l'export y ajoute : crochets, date et heure. */
     static juce::String nomPropre (juce::String nom);
     static int cleDansNom (const juce::String& nom);
     juce::StringArray tous() const; // usine puis charges
+    /** Ou piochent les tirages : l'usine et les sons du projet, pas ceux qu'on a seulement parcourus. */
+    juce::StringArray tirables (const juce::StringArray& duProjet) const;
 
     /** Charge un fichier audio. Renvoie son identifiant, ou vide avec le message d'erreur. */
     juce::String charger (const juce::File& f, juce::String& erreur);
+
+    /** Lit un fichier sans le garder. Nul s'il est illisible, avec le message d'erreur. */
+    SonPtr lire (const juce::File& f, juce::String& erreur);
+    /** Tout ce qui se choisit : l'usine, le dossier de samples, puis les sons charges d'ailleurs. */
+    std::vector<Echantillon> choix (const juce::File& dossier) const;
+    /** Le dossier de samples sera relu au prochain choix(). */
+    void relireDossier() { lu = false; }
+    /** L'identifiant dans la banque, en chargeant le fichier s'il le faut. Vide si c'est illisible. */
+    juce::String prendre (const Echantillon& e, juce::String& erreur) { return e.id.isNotEmpty() ? e.id : charger (e.fichier, erreur); }
+    /** Le son pour la pre-ecoute : rien n'entre dans la banque. */
+    SonPtr apercu (const Echantillon& e, juce::String& erreur);
+    /** Sa petite waveform, si elle est deja calculee ; sinon vide. calculer : la fait maintenant, sans garder l'audio. */
+    static constexpr int nbCretes = 150;
+    std::vector<float> cretes (const Echantillon& e, bool calculer);
+    /** D'ou vient un son charge, s'il est dans le dossier. */
+    juce::String fichierDe (const juce::String& id) const;
 
     /** Sons charges qui servent encore, en FLAC dans l'arbre du projet. */
     juce::ValueTree versArbre (const juce::StringArray& utiles) const;
     void depuisArbre (const juce::ValueTree& t);
 
 private:
+    mutable bool lu = false; // fil message, comme les trois suivants
+    mutable juce::File luDans;
+    mutable juce::Array<juce::File> fichiers; // du dossier de samples : un gros dossier ne se parcourt pas a chaque clic
+    static std::shared_ptr<Son> fabriquer (const juce::String& id, const juce::String& nom, juce::AudioBuffer<float>&& a, double sr);
+    SonPtr usineSeule (const juce::String& id);
+    std::map<juce::String, std::vector<float>> petites; // cle d'un Echantillon -> waveform
+    std::map<juce::String, juce::String> origines;      // id -> chemin
     SonPtr ranger (const juce::String& id, const juce::String& nom, juce::AudioBuffer<float>&& a, double sr);
     juce::AudioFormatManager formats;
     mutable juce::CriticalSection verrou;

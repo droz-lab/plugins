@@ -472,3 +472,28 @@ Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
 - "Pas d'usage commercial prevu pour compost, on peut garder." Confirme la reponse 3 au cadrage du catalogue.
 - Les cinq tables (electro, hip-hop, reggae, metal, punk) restent en CC BY-NC 4.0, hors de l'AGPLv3 du depot. Limite
   connue et acceptee : voir `docs/METHODE.md`, 5.10. A rouvrir si Compost devient payant ou passe en 1.0.0.
+
+
+## Reponses de Fx du 16/12 (2026-12-16, boucle Regis, questions q684 a q697 ; versees le 30/12, chaine 9)
+
+Source : fiche Regis du chantier (etapes s32 et s5). Les numeros "question n" sont ceux de `FICHE.md`.
+
+- Grille d'accords : pas de saisie en texte, seulement le selecteur. Le champ Grille livre le 08/12 (BB) est a retirer.
+- Glisse de la melodie : duree reglable par un curseur aimante aux valeurs rythmiques (question 1 : b).
+- Ducking : plus fin, a la double croche pour les rolling basses (q685 ; question 2 : b).
+- Controleur relie aux macros : les deux facons, MIDI Map de Live et apprentissage dans le plugin (q692 ; question 5).
+- Relacher S (solo) rend les muets d'avant (q693 ; question 6 : b).
+- "Sable" ajoute a la charte commune pour le Contrechant (q694 ; question 7 : b).
+- Fonds de la charte commune tires des peintures d'une artiste du Droz (q695). Son accord pour le depot public est
+  confirme par Fx le 30/12 (fil du Software Center).
+- Tous les styles allumes sur une instance neuve, "si c'est encore d'actualite" (q697 ; question 10 : b). Verifie le
+  30/12 dans la 0.1.50 : le reglage existe toujours, donc la reponse s'applique.
+- Application autonome : Fx a choisi le format Standalone de JUCE ; a confirmer, la question ne disait pas que l'appli
+  Compost.exe (BC) etait deja livree (question 13, reposee le 30/12).
+- Fx croit perimees : rythme harmonique (q684), Nappe et Contrechant (q691), titre de l'en-tete (q696). Verification du
+  30/12 : deux le sont : le rythme harmonique (reponse 3 a du 05/12, defaut "Style" depuis la 0.1.22)
+  et le titre (bouton de la banque principale depuis CE2) ; Nappe et Contrechant sont toujours poses et sonores sur une
+  instance neuve, l'actuel est garde.
+
+Mise en oeuvre : `paliers/CHAINE-9.md` (G1 a G9).
+

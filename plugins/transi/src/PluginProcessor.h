@@ -100,8 +100,7 @@ public:
         float grille = 0.25f; // en mesures, 0 = libre
         double debut = 0, fin = 1;
         int bloc = 0;           // sample choisi dans la lane audio du rang, son numero ; 0 = le premier
-        bool audio = false;     // mode Audio : les samples devant ; sinon les automations
-        bool navigateur = false;
+        bool navigateur = false, samples = false; // fenetres ouvertes
         juce::String preset;    // cle du preset charge dans la bibliotheque
     } vue;
 
@@ -109,6 +108,7 @@ public:
     transi::Bibliotheque bibliotheque;
     transi::Atelier atelier;
     transi::Ecoute ecoute;
+    transi::Apercu apercu;
     double bpm() const noexcept { return tempo.load(); }
     /** Part d'un coeur prise en ce moment par le plugin (1 = le temps reel entier), lissee. */
     float chargeActuelle() const noexcept { return charge.load(); }
@@ -118,6 +118,8 @@ public:
     /** Place de la transition lancee par une note (0..1), -1 au repos. */
     double placeNote() const noexcept { return moteur.place(); }
     void lancerNote() noexcept { noteInterface = true; }
+    /** Le niveau d'une lane (0 : la sortie) depuis la derniere lecture, note et bouton Jouer compris. Pour les VU-metres. */
+    float niveau (int uid);
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
     std::atomic<int> editorWidth { 1280 }, editorHeight { 820 };

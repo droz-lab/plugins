@@ -34,6 +34,9 @@ static juce::uint64 empreinte (const Lane& l, bool master)
         m ((juce::uint64) l.passagePre);
         if (l.type == Type::grain)
             m ((juce::uint64) l.smp.id.hashCode64());
+        if (l.type == Type::noise)
+            m ((juce::uint64) l.perso.hashCode64());
+        m ((juce::uint64) l.mixte);
         juce::uint64 somme = 0; // l'ordre des blocs ne compte pas ; leur place et leur gain se rattrapent en fondu
         if (l.type == Type::audio)
             for (const auto& s : l.blocs)
@@ -53,42 +56,6 @@ static juce::uint64 empreinte (const Lane& l, bool master)
     return h;
 }
 
-static int cleDuPatch (const Etat& e, const Banque& banque)
-{
-    int cle = e.cle;
-    for (const auto& l : e.lanes)
-    {
-        if (cle >= 0)
-            break;
-        if (l.type == Type::audio)
-        {
-            for (const auto& s : l.blocs)
-                if (const int k = banque.cleDe (s.id); cle < 0 && k >= 0 && s.tonal != 2)
-                    cle = (k + juce::roundToInt (s.pitch) + 48) % 12;
-        }
-        else if (l.type == Type::grain)
-            cle = banque.cleDe (l.smp.id);
-    }
-    for (const auto& l : e.lanes)
-        if (cle < 0 && l.type == Type::synth && sert (l, wt_lvl))
-            cle = l.ch[chNote] % 12;
-    return cle;
-}
-
-int decalageTon (const Etat& e, const Banque& banque)
-{
-    const int cle = e.ton < 0 ? -1 : cleDuPatch (e, banque);
-    return cle < 0 ? 0 : (e.ton - cle + 18) % 12 - 6;
-}
-
-void figerCle (Etat& e, const Banque& banque)
-{
-    if (e.ton >= 0 && e.cle < 0)
-        e.cleDevinee = (e.cle = cleDuPatch (e, banque)) >= 0;
-    else if (e.ton < 0 && std::exchange (e.cleDevinee, false))
-        e.cle = -1;
-}
-
 PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent, const Directs* hote)
 {
     auto p = std::make_shared<Plan>();
@@ -97,8 +64,10 @@ PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent, const D
         p->hote = *hote;
     p->e = e;
     (void) WavetableBank::get(); // tables construites ici, jamais sur le fil audio
-    for (auto type : { Type::synth, Type::grain, Type::audio, Type::master })
+    for (auto type : { Type::synth, Type::noise, Type::grain, Type::audio, Type::master })
         (void) reglagesDe (type);
+    (void) reglagesSon (e.master);
+    (void) divisions();
     bool solo = false;
     for (const auto& l : e.lanes)
         solo = solo || l.solo;
@@ -113,7 +82,6 @@ PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent, const D
                     p->place[(size_t) i] = precedent->place[(size_t) j];
                     pris[(size_t) precedent->place[(size_t) j]] = true;
                 }
-    const int ton = decalageTon (e, banque);
     for (int i = 0; i < n; ++i)
     {
         const auto z = (size_t) i;
@@ -128,17 +96,14 @@ PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent, const D
                 }
         p->audible[z] = solo ? l.solo : l.on; // le solo l'emporte sur le muet
         p->structure[z] = empreinte (l, false);
-        if (l.type == Type::synth)
-            p->ton[z] = (float) ton;
-        else if (l.type == Type::grain)
-        {
+        if (l.type == Type::grain)
             p->sons[z] = banque.son (l.smp.id);
-            p->ton[z] = ton != 0 && banque.cleDe (l.smp.id) >= 0 ? (float) ton : 0.0f;
-        }
+        else if (l.type == Type::noise && l.perso.isNotEmpty())
+            p->sons[z] = banque.son (l.perso);
         else if (l.type == Type::audio)
             for (const auto& s : l.blocs)
                 if (auto son = banque.son (s.id))
-                    p->blocs[z].push_back ({ s, son, ton != 0 && (s.tonal == 1 || (s.tonal == 0 && banque.cleDe (s.id) >= 0)) ? (float) ton : 0.0f });
+                    p->blocs[z].push_back ({ s, son });
     }
     p->structure[Etat::maxLanes] = empreinte (e.master, true);
     return p;
@@ -183,9 +148,10 @@ Instant Horloge::zero (const Directs& d, double bpm, int n) const noexcept
     t.bpm = bpm;
     t.duree = juce::jlimit (1, Etat::maxMesures, d.mesures) * 240.0 / bpm;
     t.centre = juce::jlimit (0.0f, 1.0f, d.centre);
-    t.p = pDe (t.centre, 0.0);
+    t.u = juce::jmin (1.0, debut);
+    t.p = pDe (t.centre, t.u);
     t.n = n;
-    t.reste = t.duree * sr;
+    t.reste = (1.0 - debut) * t.duree * sr;
     return t;
 }
 
@@ -193,7 +159,6 @@ Instant Horloge::avancer (const Directs& d, double bpm, int n) noexcept
 {
     auto t = zero (d, bpm, n);
     const double pas = n / (t.duree * sr);
-    t.reste = (1.0 - debut) * t.duree * sr;
     t.fenetre = debut < 1.0;
     debut += pas;
     temps += n / sr;
@@ -286,7 +251,7 @@ void Balanciers::lancer (int graine) noexcept
     }
 }
 
-template <typename F> void Balanciers::avancer (const Etat& e, const Lane& l, float p, double dt, F&& fixe) noexcept
+template <typename F> void Balanciers::avancer (const Etat& e, const Lane& l, float p, double dt, F&& fixe, double bpm) noexcept
 {
     for (int j = 0; j < 2; ++j)
     {
@@ -296,7 +261,8 @@ template <typename F> void Balanciers::avancer (const Etat& e, const Lane& l, fl
             continue;
         const int spd = j == 0 ? l1_spd : l2_spd, amt = j == 0 ? l1_amt : l2_amt;
         auto& q = o[j];
-        q.phase += vraie (spd, valeur (e, l, spd, p, fixe (spd))) * dt;
+        const float y = valeur (e, l, spd, p, fixe (spd));
+        q.phase += (l.ch[(size_t) (chLfo1Sync + j)] == 1 ? bpm / (60.0 * divisions()[(size_t) divisionDe (y)].temps) : (double) vraie (spd, y)) * dt;
         if (q.phase >= 1.0)
         {
             q.phase -= std::floor (q.phase);
@@ -307,6 +273,15 @@ template <typename F> void Balanciers::avancer (const Etat& e, const Lane& l, fl
                       : f.forme == 2 ? 1.0f - 2.0f * ph : f.forme == 3 ? (ph < 0.5f ? 1.0f : -1.0f) : q.tenue;
         ajout[j] = w * valeur (e, l, amt, p, fixe (amt)) * 0.5f;
     }
+}
+
+template <typename F> void Balanciers::rattraper (const Etat& e, const Lane& l, const Instant& t, F&& fixe) noexcept
+{
+    if (t.u <= 0.0 || (! l.lfo[0].on && ! l.lfo[1].on))
+        return;
+    constexpr int pas = 400;
+    for (int k = 0; k < pas; ++k)
+        avancer (e, l, pDe (t.centre, t.u * (k + 1) / pas), t.u * t.duree / pas, fixe, t.bpm);
 }
 
 static bool estNiveau (int id) noexcept { return id == vol || id == m_in; }
@@ -389,7 +364,7 @@ void Voie::prepare (double sampleRate)
     uid = -1;
 }
 
-void Voie::lire (const Plan& p, int i, const Directs& d, const Instant& t) noexcept
+void Voie::lire (const Plan& p, int i, const Directs& d, const Instant& t, bool depart) noexcept
 {
     const auto& l = p.e.lanes[(size_t) i];
     const auto& q = d.lanes[(size_t) i];
@@ -404,8 +379,10 @@ void Voie::lire (const Plan& p, int i, const Directs& d, const Instant& t) noexc
             default: return l.v[(size_t) id];
         }
     };
-    lfo.avancer (p.e, l, t.p, t.n / sr, fixe);
-    for (int id : reglagesDe (l.type))
+    if (depart)
+        lfo.rattraper (p.e, l, t, fixe);
+    lfo.avancer (p.e, l, t.p, t.n / sr, fixe, t.bpm);
+    for (int id : reglagesSon (l))
     {
         if (const int f = fxDe (id); f >= 0 && ! l.fx[(size_t) f])
             continue;
@@ -420,11 +397,12 @@ void Voie::lancer (const Plan& p, int i, const Directs& d, const Instant& t) noe
 {
     const auto& l = p.e.lanes[(size_t) i];
     lfo.lancer (l.graine);
-    lire (p, i, d, t);
+    lire (p, i, d, t, true);
     Rng r;
     r.seed ((uint32_t) (1234 + l.graine * 977));
     onde.reset (r);
     bruit.reset ((uint32_t) l.graine);
+    perso.reset();
     grains.reset (r.next());
     for (auto& q : joueurs)
         q.liberer();
@@ -506,7 +484,7 @@ void Voie::jouerBlocs (const Plan& p, int i, const Instant& t, float* L, float* 
             continue;
         }
         float g[Effets::maxMorceau] {}, d[Effets::maxMorceau] {};
-        q->lecteur.rendre (*b.son, quoi, b.s.envers, e, v[pitch] + b.s.pitch + b.ton, g, d, n);
+        q->lecteur.rendre (*b.son, quoi, b.s.envers, e, v[pitch] + b.s.pitch + p.e.hauteur, g, d, n);
         const float g1 = versCible (q->gain, juce::Decibels::decibelsToGain (b.s.gain));
         rampe (g, n, q->gain, g1);
         rampe (d, n, q->gain, g1);
@@ -532,19 +510,24 @@ void Voie::rendre (const Plan& p, int i, const Directs& d, const Instant& t, juc
     {
         const auto* son = p.sons[(size_t) i].get();
         if (l.type == Type::synth)
-        {
             onde.rendre (WavetableBank::get()[l.ch[chTable]],
                          { v[wt_lvl] * 0.01f, v[wt_pos] * 0.01f, v[wt_det] * 0.01f, v[wt_bld] * 0.01f, v[wt_spr] * 0.01f, v[wt_str] * 0.01f, v[wt_shift],
-                           (float) l.ch[chNote] + v[pitch] + p.ton[(size_t) i], l.ch[chUni] }, L, R, n);
+                           (float) l.ch[chNote] + v[pitch] + p.e.hauteur, l.ch[chUni] }, L, R, n);
+        if (aDuBruit (l))
+        {
             const float cible = std::pow (v[nz_lvl] * 0.01f, 1.5f);
             if (cible > 1.0e-5f || gBruit > 1.0e-5f)
             {
-                bruit.control (l.ch[chNoise], v[nz_tone] * 0.01f, 440.0f * std::exp2 (((float) l.ch[chNote] + v[pitch] - 69.0f) / 12.0f), n);
+                bruit.control (l.ch[chNoise], v[nz_tone] * 0.01f, 440.0f * std::exp2 (((float) l.ch[chNote] + v[pitch] + p.e.hauteur - 69.0f) / 12.0f), n);
                 const float pas = (cible - gBruit) / (float) n;
+                float pl[Effets::maxMorceau] {}, pr[Effets::maxMorceau] {};
+                const bool sien = l.type == Type::noise && l.perso.isNotEmpty(); // introuvable : la lane se tait
+                if (sien && son != nullptr)
+                    perso.rendre (*son, son->sr / sr * std::exp2 ((v[pitch] + p.e.hauteur) / 12.0), pl, pr, n);
                 for (int k = 0; k < n; ++k)
                 {
-                    float x = 0, y = 0;
-                    bruit.tick (x, y);
+                    float x = pl[k], y = pr[k];
+                    sien ? bruit.teinter (x, y) : bruit.tick (x, y);
                     gBruit += pas;
                     L[k] += x * gBruit;
                     R[k] += y * gBruit;
@@ -552,10 +535,10 @@ void Voie::rendre (const Plan& p, int i, const Directs& d, const Instant& t, juc
                 gBruit = cible;
             }
         }
-        else if (l.type == Type::audio)
+        if (l.type == Type::audio)
             jouerBlocs (p, i, t, L, R);
         else if (l.type == Type::grain && son != nullptr)
-            grains.rendre (*son, { v[gr_pos] * 0.01f, v[gr_size], v[gr_dens], v[gr_spray] * 0.01f, v[gr_rev] * 0.01f, v[gr_wide] * 0.01f, v[pitch] + p.ton[(size_t) i] }, true, L, R, n,
+            grains.rendre (*son, { v[gr_pos] * 0.01f, v[gr_size], v[gr_dens], v[gr_spray] * 0.01f, v[gr_rev] * 0.01f, v[gr_wide] * 0.01f, v[pitch] + p.e.hauteur }, true, L, R, n,
                            releve != nullptr ? &releve->grains : nullptr, t.temps - n / sr);
 
         // bords de la fenetre : 5 ms de fondu
@@ -605,11 +588,13 @@ void Maitre::prepare (double sampleRate)
     coefRetour = (float) (1.0 - std::exp (-1.0 / (0.06 * sr)));
 }
 
-void Maitre::lire (const Plan& p, const Directs& d, const Instant& t) noexcept
+void Maitre::lire (const Plan& p, const Directs& d, const Instant& t, bool depart) noexcept
 {
     const auto& l = p.e.master;
     auto fixe = [&] (int id) noexcept { return id == m_in ? d.entree : l.v[(size_t) id]; };
-    lfo.avancer (p.e, l, t.p, t.n / sr, fixe);
+    if (depart)
+        lfo.rattraper (p.e, l, t, fixe);
+    lfo.avancer (p.e, l, t.p, t.n / sr, fixe, t.bpm);
     for (int id : reglagesDe (Type::master))
     {
         if (const int f = fxDe (id); f >= 0 && ! l.fx[(size_t) f])
@@ -621,7 +606,7 @@ void Maitre::lire (const Plan& p, const Directs& d, const Instant& t) noexcept
 void Maitre::lancer (const Plan& p, const Directs& d, const Instant& t) noexcept
 {
     lfo.lancer (p.e.master.graine);
-    lire (p, d, t);
+    lire (p, d, t, true);
     const auto& l = p.e.master;
     int retard = aligne.maximum();
     for (int f : l.ordre)
@@ -769,7 +754,7 @@ void Moteur::demarrer (const Directs& direct, double bpm) noexcept
     const auto d = actuel->accorder (direct);
     for (auto& v : voies)
         v.taire();
-    horloge.lancer();
+    horloge.lancer (actuel->e.depart);
     const auto t = horloge.zero (d, bpm, K);
     for (size_t i = 0; i < actuel->e.lanes.size(); ++i)
         voies[(size_t) actuel->place[i]].lancer (*actuel, (int) i, d, t);
@@ -777,6 +762,7 @@ void Moteur::demarrer (const Directs& direct, double bpm) noexcept
     joue = true;
     lus = K;
     calme = 0;
+    extinction = {};
     apres = 0;
 }
 
@@ -792,6 +778,7 @@ void Moteur::morceau (const Directs& direct, double bpm, juce::AudioBuffer<float
             continue;
         sonne[(size_t) actuel->place[i]] = true;
         voies[(size_t) actuel->place[i]].rendre (*actuel, (int) i, d, t, tampon);
+        noter (actuel->place[i], tampon.getMagnitude (0, K));
         for (int c = 0; c < 2; ++c)
             b.addFrom (c, 0, tampon, c, 0, K);
     }
@@ -800,6 +787,9 @@ void Moteur::morceau (const Directs& direct, double bpm, juce::AudioBuffer<float
             for (int c = 0; c < 2; ++c)
                 b.addFrom (c, 0, tampon, c, 0, K);
     maitre.rendre (*actuel, d, t, b);
+    if (! t.fenetre)
+        extinction.passer (b, K, sr);
+    noter (Etat::maxLanes, b.getMagnitude (0, K));
     vue.store (t.fenetre ? juce::jmin (1.0, t.u) : -1.0, std::memory_order_relaxed);
     if (! t.fenetre)
     {

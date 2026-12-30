@@ -25,8 +25,9 @@ struct Lien
 {
     int m = -1; // courbe maitresse, -1 = pas de lien
     float a = 0, b = 1;
+    bool hasard = false; // pose par "Lier au hasard" : le tirage suivant l'enleve
     bool actif() const noexcept { return m >= 0; }
-    bool operator== (const Lien& o) const noexcept { return m == o.m && juce::exactlyEqual (a, o.a) && juce::exactlyEqual (b, o.b); }
+    bool operator== (const Lien& o) const noexcept { return m == o.m && hasard == o.hasard && juce::exactlyEqual (a, o.a) && juce::exactlyEqual (b, o.b); }
 };
 
 struct Lfo
@@ -52,7 +53,7 @@ struct RefSample
     bool warp = false;                      // l'etirement garde la hauteur, et le bloc suit le tempo
     double vitesse = 1, tempo = 120;        // secondes de sample par seconde ; si warpe, vrai a ce tempo-la
     float gain = 0, pitch = 0, hz = 0;      // dB, demi-tons, Hz : s'ajoutent a ceux de la lane
-    int tonal = 0;                          // suit la tonalite generale : 0 selon le son, 1 oui, 2 non
+    int tonal = 0;                          // avant la 0.4.0 : suivait la tonalite generale (0 selon le son, 1 oui, 2 non)
 
     double vitesseA (double bpm) const noexcept { return warp ? vitesse * bpm / tempo : vitesse; }
     double fonduA (int k, double bpm) const noexcept { return warp ? fondus[(size_t) k] * tempo / bpm : fondus[(size_t) k]; }
@@ -127,6 +128,8 @@ struct Lane
     std::array<Lfo, 2> lfo;
     RefSample smp;                    // granulaire : son sample
     std::vector<RefSample> blocs;     // audio : ses samples, dans l'ordre du temps
+    juce::String perso;               // noise : son propre bruit, un sample qui tourne ; vide = un bruit calcule
+    bool mixte = false;               // synthe d'avant la 0.4.0 qui garde son noise, faute de place pour une lane de plus
     AncienSample ancien;
     bool passagePre = false;          // le Passage avant les effets
     int couleur = -1;                 // teinte Droz, -1 = aucune
@@ -151,9 +154,9 @@ struct Etat
     std::vector<Lane> lanes;
     Lane master;
     juce::String preset;
-    int cle = -1;  // tonalite dans laquelle le patch est ecrit (0 = do), -1 = a deviner
-    int ton = -1;  // tonalite voulue, -1 = celle d'origine
-    bool cleDevinee = false; // cle trouvee au moment ou la tonalite a ete choisie, oubliee quand on revient a l'origine
+    float hauteur = 0; // Pitch general, en demi-tons : s'ajoute a toutes les sources
+    double depart = 0; // d'ou une note MIDI lit la transition, 0..1 dans la fenetre
+    int cle = -1, ton = -1; // avant la 0.4.0 : tonalite du patch et tonalite voulue. Lues, converties, jamais ecrites
 
     double duree (double bpm) const noexcept { return mesures * 240.0 / bpm; }
     /** Toutes les lanes, master compris. */
@@ -182,9 +185,17 @@ inline float valeur (const Etat& e, const Lane& l, int id, float p, float fixe) 
     return c.empty() ? fixe : lire (c, p);
 }
 
-/** Le Drive du filtre n'existe pas en mode Clean, qui est lineaire. */
-constexpr int filtreClean = 2;
-inline bool sansEffet (const Lane& l, int id) noexcept { return id == f_drv && l.ch[chFiltre] == filtreClean; }
+constexpr int filtreClean = 2, bruitDigital = 3;
+constexpr float hauteurMaxi = 24; // Pitch general, en demi-tons
+/** Le Drive du filtre n'existe pas en mode Clean, qui est lineaire. Un bruit calcule n'a pas de hauteur, sauf le digital. */
+inline bool sansEffet (const Lane& l, int id) noexcept
+{
+    return (id == f_drv && l.ch[chFiltre] == filtreClean) || (id == pitch && l.type == Type::noise && l.perso.isEmpty() && l.ch[chNoise] != bruitDigital);
+}
+/** Les reglages qui sonnent et qui s'ecrivent : ceux du type, et le noise d'une lane mixte. */
+const std::vector<int>& reglagesSon (const Lane& l);
+/** La lane fait-elle du bruit (Noise, ou synthe mixte) ? */
+inline bool aDuBruit (const Lane& l) noexcept { return l.type == Type::noise || l.mixte; }
 
 /** Le reglage sert-il a quelque chose ici ? Sinon le hasard n'y touche pas : ce qui est eteint reste eteint. */
 bool sert (const Lane& l, int id) noexcept;
@@ -194,6 +205,15 @@ void retirerAutomation (Lane& l, int id);
 void retirerAutomations (Lane& l);
 /** Retire une courbe maitresse : les reglages lies gardent leur mouvement, en courbe a eux. */
 void retirerMaitresse (Etat& e, int m);
+/** Les synthes d'avant la 0.4.0 (mixte) deviennent Synth, Noise, ou les deux : la lane de noise s'ajoute alors a la fin, pour que les
+    places suivies par l'hote ne bougent pas. Sans place libre, la lane reste mixte. */
+void separer (Etat& e);
+/** Monte ou descend une lane de dt demi-tons : la note de base d'un synthe, sinon son Pitch (potard, courbe et lien). */
+void transposer (Lane& l, float dt);
+/** Le Pitch general passe dans les lanes et revient a zero, sans rien changer au son. */
+void figerHauteur (Etat& e);
+/** La tonalite d'avant la 0.4.0 passe dans les lanes. cleDe : tonalite d'un son, -1 = aucune. */
+void convertirTon (Etat& e, const std::function<int (const juce::String&)>& cleDe);
 /** Change le type d'une lane en gardant tout ce qui existe dans les deux. */
 void changerType (Lane& l, Type t);
 // ---------------------------------------------------------------- lanes audio
@@ -222,6 +242,8 @@ void convertirSamples (Etat& e, const Durees& durees);
 void assainir (Etat& e);
 
 // ---------------------------------------------------------------- projet
+/** Les sons dont l'etat a besoin, lanes audio en sommeil comprises. */
+juce::StringArray sonsUtiles (const Etat& e);
 juce::ValueTree versArbre (const Etat& e);
 /** faux si l'arbre n'est pas lisible : e est alors intact. */
 bool depuisArbre (const juce::ValueTree& t, Etat& e);

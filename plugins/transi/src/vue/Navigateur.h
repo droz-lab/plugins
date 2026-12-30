@@ -7,6 +7,28 @@
 
 namespace transi::vue
 {
+/** Des lignes a cliquer : les categories, puis les presets ou les samples. */
+struct Lignes final : juce::Component, juce::SettableTooltipClient
+{
+    std::function<int()> combien;
+    std::function<void (juce::Graphics&, juce::Rectangle<int>, int, bool)> dessiner;
+    std::function<void (int, juce::Point<int>)> clic;
+    std::function<void (int)> porter; // glisser une ligne
+    int haut = 24;
+    void paint (juce::Graphics& g) override;
+    void mouseMove (const juce::MouseEvent& e) override { survol = e.y / haut; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { survol = -1; repaint(); }
+    void mouseDown (const juce::MouseEvent&) override { parti = false; }
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    int survol = -1;
+
+private:
+    bool parti = false;
+};
+/** Le fond et le nom d'une ligne : allumee, survolee. */
+void peindreLigne (juce::Graphics& g, juce::Rectangle<int> r, bool ici, bool survol);
+
 /** Un nom a taper, par-dessus la fenetre. */
 class Saisie final : public juce::Component
 {
@@ -52,19 +74,6 @@ public:
     std::vector<Bibliotheque::Fiche> montres;
 
 private:
-    /** Des lignes a cliquer : les categories, puis les presets. */
-    struct Lignes final : juce::Component
-    {
-        std::function<int()> combien;
-        std::function<void (juce::Graphics&, juce::Rectangle<int>, int, bool)> dessiner;
-        std::function<void (int, juce::Point<int>)> clic;
-        int haut = 24;
-        void paint (juce::Graphics& g) override;
-        void mouseMove (const juce::MouseEvent& e) override { survol = e.y / haut; repaint(); }
-        void mouseExit (const juce::MouseEvent&) override { survol = -1; repaint(); }
-        void mouseUp (const juce::MouseEvent& e) override;
-        int survol = -1;
-    };
     juce::StringArray rayons() const;
     int compter (const juce::String& rayon) const;
     void filtrer();
@@ -74,6 +83,7 @@ private:
     juce::String rayon { "Tous" }, aConfirmer;
     Lignes gauche, liste;
     juce::Viewport vue;
-    juce::TextButton garder { "Enregistrer" }, renomme { "Renommer" }, efface { "Supprimer" }, exporte { "Exporter" }, dossier { "Dossier" }, ferme { "Fermer" };
+    juce::TextButton garder { "Enregistrer" }, renomme { "Renommer" }, efface { "Supprimer" }, exporte { "Exporter" }, dossier { "Dossier" };
+    Discret ferme { Discret::Dessin::croix, "Fermer", {} };
 };
 } // namespace transi::vue

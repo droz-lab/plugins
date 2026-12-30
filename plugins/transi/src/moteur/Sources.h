@@ -69,6 +69,19 @@ private:
     double sr = 44100.0, vitesse = 0;
 };
 
+/** Un sample qui tourne en boucle sans couture : la fin fond dans le debut, a puissance egale. Son propre bruit, dans une lane Noise. */
+class BruitPerso
+{
+public:
+    void reset() noexcept { pos = 0; tours = false; }
+    /** Remplit l et r. inc : echantillons du son par echantillon rendu. */
+    void rendre (const Son& s, double inc, float* l, float* r, int n) noexcept;
+
+private:
+    double pos = 0;
+    bool tours = false; // apres le premier tour seulement : l'attaque du fichier reste entiere
+};
+
 /** Frequency shifter : decale tout le spectre de hz (bande laterale unique, deux chaines de passe-tout). A zero, le son passe intact. */
 class DecaleurHz
 {

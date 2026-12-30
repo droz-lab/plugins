@@ -84,7 +84,7 @@ float Son::crete (double a, double b) const noexcept
     return m;
 }
 
-SonPtr Banque::ranger (const juce::String& id, const juce::String& nom, juce::AudioBuffer<float>&& a, double sr)
+std::shared_ptr<Son> Banque::fabriquer (const juce::String& id, const juce::String& nom, juce::AudioBuffer<float>&& a, double sr)
 {
     auto s = std::make_shared<Son>();
     s->id = id;
@@ -111,6 +111,12 @@ SonPtr Banque::ranger (const juce::String& id, const juce::String& nom, juce::Au
     };
     dessin (s->cretes, 600);
     dessin (s->fines, juce::jlimit (1, juce::jmax (1, n), (int) (s->secondes() / 0.003)));
+    return s;
+}
+
+SonPtr Banque::ranger (const juce::String& id, const juce::String& nom, juce::AudioBuffer<float>&& a, double sr)
+{
+    SonPtr s = fabriquer (id, nom, std::move (a), sr);
     const juce::ScopedLock sl (verrou);
     sons[id] = s;
     return s;
@@ -123,6 +129,15 @@ SonPtr Banque::son (const juce::String& id)
         if (auto it = sons.find (id); it != sons.end())
             return it->second;
     }
+    const auto s = usineSeule (id);
+    if (s == nullptr)
+        return nullptr;
+    const juce::ScopedLock sl (verrou);
+    return sons[id] = s;
+}
+
+SonPtr Banque::usineSeule (const juce::String& id)
+{
     for (const auto& e : usine())
         if (e.id == id)
             for (int i = 0; i < TransiUsine::namedResourceListSize; ++i)
@@ -134,7 +149,7 @@ SonPtr Banque::son (const juce::String& id)
                     double sr = 0;
                     std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (std::make_unique<juce::MemoryInputStream> (d, (size_t) taille, false)));
                     if (r != nullptr && lireFlux (*r, a, sr))
-                        return ranger (id, e.nom, std::move (a), sr);
+                        return fabriquer (id, e.nom, std::move (a), sr);
                 }
     return nullptr;
 }
@@ -198,13 +213,14 @@ int Banque::cleDansNom (const juce::String& nom)
     return -1;
 }
 
-int Banque::cleDe (const juce::String& id) const
+int Banque::cleUsine (const juce::String& id)
 {
     for (const auto& e : usine())
         if (e.id == id)
             return e.cle;
-    return cleDansNom (nomDe (id));
+    return -1;
 }
+int Banque::cleDe (const juce::String& id) const { return id.startsWith ("perso-") ? cleDansNom (nomDe (id)) : cleUsine (id); }
 
 std::vector<Banque::Entree> Banque::charges() const
 {
@@ -226,7 +242,16 @@ juce::StringArray Banque::tous() const
     return a;
 }
 
-juce::String Banque::charger (const juce::File& f, juce::String& erreur)
+juce::StringArray Banque::tirables (const juce::StringArray& duProjet) const
+{
+    juce::StringArray a;
+    for (const auto& e : tous())
+        if (! e.startsWith ("perso-") || duProjet.contains (e))
+            a.add (e);
+    return a;
+}
+
+SonPtr Banque::lire (const juce::File& f, juce::String& erreur)
 {
     std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (f));
     juce::AudioBuffer<float> a;
@@ -234,7 +259,7 @@ juce::String Banque::charger (const juce::File& f, juce::String& erreur)
     if (r == nullptr || ! lireFlux (*r, a, sr))
     {
         erreur = "Fichier illisible : " + f.getFileName() + " (formats lus : WAV, AIFF, FLAC, MP3)";
-        return {};
+        return nullptr;
     }
     if ((double) r->lengthInSamples > maxSecondes * sr)
         erreur = fr ("Seule la première minute est gardée : ") + f.getFileName();
@@ -246,8 +271,75 @@ juce::String Banque::charger (const juce::File& f, juce::String& erreur)
             h = (h ^ p[i]) * 1099511628211ull;
     }
     const auto id = "perso-" + juce::String::toHexString ((juce::int64) h);
-    ranger (id, nomPropre (f.getFileNameWithoutExtension()).substring (0, 60), std::move (a), sr);
-    return id;
+    return fabriquer (id, nomPropre (f.getFileNameWithoutExtension()).substring (0, 60), std::move (a), sr);
+}
+
+juce::String Banque::charger (const juce::File& f, juce::String& erreur)
+{
+    const auto s = lire (f, erreur);
+    if (s == nullptr)
+        return {};
+    const juce::ScopedLock sl (verrou);
+    sons[s->id] = s;
+    origines[s->id] = f.getFullPathName();
+    return s->id;
+}
+
+juce::String Banque::fichierDe (const juce::String& id) const
+{
+    const auto it = origines.find (id);
+    return it != origines.end() ? it->second : juce::String();
+}
+
+std::vector<Echantillon> Banque::choix (const juce::File& dossier) const
+{
+    std::vector<Echantillon> v;
+    for (const auto& e : usine())
+        v.push_back ({ e.id, {}, e.nom, e.famille });
+    if (! lu || luDans != dossier)
+    {
+        lu = true;
+        luDans = dossier;
+        fichiers = dossier.isDirectory() ? dossier.findChildFiles (juce::File::findFiles, true, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg") : juce::Array<juce::File>();
+        fichiers.removeIf ([] (const juce::File& f) { return f.getFileName().startsWithChar ('.'); });
+        fichiers.sort();
+        if (fichiers.size() > maxFichiers)
+            fichiers.removeRange (maxFichiers, fichiers.size());
+    }
+    juce::StringArray chemins;
+    for (const auto& f : fichiers)
+    {
+        chemins.add (f.getFullPathName());
+        v.push_back ({ {}, f, nomPropre (f.getFileNameWithoutExtension()), fr ("Mon dossier") });
+    }
+    for (const auto& e : charges())
+        if (! chemins.contains (fichierDe (e.id)))
+            v.push_back ({ e.id, {}, e.nom, fr ("Chargés") });
+    return v;
+}
+
+SonPtr Banque::apercu (const Echantillon& e, juce::String& erreur) { return e.id.isNotEmpty() ? son (e.id) : lire (e.fichier, erreur); }
+
+std::vector<float> Banque::cretes (const Echantillon& e, bool calculer)
+{
+    if (const auto it = petites.find (e.cle()); it != petites.end())
+        return it->second;
+    SonPtr s;
+    {
+        const juce::ScopedLock sl (verrou);
+        if (const auto it = sons.find (e.id); it != sons.end())
+            s = it->second;
+    }
+    if (s == nullptr && ! calculer)
+        return {};
+    juce::String erreur;
+    if (s == nullptr)
+        s = e.id.isNotEmpty() ? usineSeule (e.id) : lire (e.fichier, erreur);
+    std::vector<float> v (nbCretes, 0.0f);
+    if (s != nullptr)
+        for (int i = 0; i < nbCretes; ++i)
+            v[(size_t) i] = s->crete ((double) i / nbCretes, (i + 0.99) / nbCretes);
+    return petites[e.cle()] = v;
 }
 
 juce::ValueTree Banque::versArbre (const juce::StringArray& utiles) const

@@ -30,8 +30,11 @@ public:
     /** Documents/Droz/Transi, ou le dossier DROZ_DONNEES s'il est donne (tests). */
     static juce::File racine();
     static juce::File dossierPresets() { return racine().getChildFile ("Presets"); }
+    /** Le dossier de samples de la personne : le sien, ou Samples a cote des presets. */
+    static juce::File dossierSamples();
+    static void choisirDossierSamples (const juce::File& d);
     static juce::File dossierAutomations() { return racine().getChildFile ("Automations").getChildFile ("User"); }
-    /** Les huit categories d'usine, puis User. */
+    /** Les categories d'usine, puis User. */
     static juce::StringArray categories();
 
     struct Fiche
@@ -48,7 +51,7 @@ public:
     void etoiler (const Fiche& f);
     void relire(); // les etoiles, sur le disque
 
-    /** Charge un preset. Faux si le fichier n'est pas lisible : e est alors intact. La tonalite voulue de e est gardee. */
+    /** Charge un preset. Faux si le fichier n'est pas lisible : e est alors intact. */
     static bool ouvrir (const Fiche& f, Banque& banque, Etat& e);
     static bool lirePreset (const juce::File& f, Banque& banque, Etat& e);
     static bool ecrirePreset (const juce::File& f, const Etat& e, const juce::String& nom, const juce::String& categorie, const Banque& banque);

@@ -63,13 +63,26 @@ void Saisie::paint (juce::Graphics& g)
 }
 
 // ---------------------------------------------------------------- listes
-void Navigateur::Lignes::paint (juce::Graphics& g)
+void peindreLigne (juce::Graphics& g, juce::Rectangle<int> r, bool ici, bool survol)
+{
+    if (! ici && ! survol)
+        return;
+    g.setColour (ici ? c::line : c::line.withMultipliedAlpha (.5f));
+    g.fillRoundedRectangle (r.toFloat().reduced (0, 1), m::corner);
+}
+void Lignes::mouseDrag (const juce::MouseEvent& e)
+{
+    const int i = e.getMouseDownY() / haut;
+    if (porter != nullptr && i < combien() && e.getDistanceFromDragStart() > 6 && ! std::exchange (parti, true))
+        porter (i);
+}
+void Lignes::paint (juce::Graphics& g)
 {
     const auto z = g.getClipBounds();
     for (int i = juce::jmax (0, z.getY() / haut); i < combien() && i * haut < z.getBottom(); ++i)
         dessiner (g, { 0, i * haut, getWidth(), haut }, i, i == survol);
 }
-void Navigateur::Lignes::mouseUp (const juce::MouseEvent& e)
+void Lignes::mouseUp (const juce::MouseEvent& e)
 {
     if (const int i = e.y / haut; getLocalBounds().contains (e.getPosition()) && i < combien() && ! e.mouseWasDraggedSinceMouseDown())
         clic (i, e.getPosition());
@@ -116,11 +129,7 @@ Navigateur::Navigateur (Contexte& contexte) : ctx (contexte)
     {
         const auto q = rayons()[i];
         const bool ici = q == rayon;
-        if (ici || survol)
-        {
-            g.setColour (ici ? c::line : c::line.withMultipliedAlpha (.5f));
-            g.fillRoundedRectangle (r.toFloat().reduced (0, 1), m::corner);
-        }
+        peindreLigne (g, r, ici, survol);
         g.setFont (droz::ui::body (14.0f));
         g.setColour (ici ? c::accent : c::text);
         g.drawText (q, r.reduced (8, 0), juce::Justification::centredLeft, true);
@@ -134,11 +143,7 @@ Navigateur::Navigateur (Contexte& contexte) : ctx (contexte)
         const auto& f = montres[(size_t) i];
         const auto* k = courant();
         const bool ici = k != nullptr && *k == f, etoile = ctx.p.bibliotheque.etoile (f);
-        if (ici || survol)
-        {
-            g.setColour (ici ? c::line : c::line.withMultipliedAlpha (.5f));
-            g.fillRoundedRectangle (r.toFloat().reduced (0, 1), m::corner);
-        }
+        peindreLigne (g, r, ici, survol);
         if (etoile || survol)
             dessinerEtoile (g, r.removeFromLeft (26).toFloat().withSizeKeepingCentre (13, 13), etoile, etoile ? c::accent : c::dim);
         else
@@ -172,13 +177,13 @@ Navigateur::Navigateur (Contexte& contexte) : ctx (contexte)
 
 juce::StringArray Navigateur::rayons() const
 {
-    juce::StringArray r { "Tous", fr ("Étoiles") };
+    juce::StringArray r { "Tous", juce::String ("Favoris") };
     r.addArray (Bibliotheque::categories());
     return r;
 }
 static bool dedans (const Bibliotheque::Fiche& f, const juce::String& rayon, const Bibliotheque& b)
 {
-    return rayon == "Tous" || (rayon == fr ("Étoiles") ? b.etoile (f) : f.categorie == rayon);
+    return rayon == "Tous" || (rayon == juce::String ("Favoris") ? b.etoile (f) : f.categorie == rayon);
 }
 int Navigateur::compter (const juce::String& r) const
 {
@@ -312,7 +317,7 @@ void Navigateur::resized()
     auto r = getLocalBounds().reduced (m::gap);
     auto h = r.removeFromTop (m::row);
     h.removeFromLeft (150 + m::gap);
-    ferme.setBounds (h.removeFromRight (76));
+    ferme.setBounds (h.removeFromRight (m::row));
     h.removeFromRight (6);
     cherche.setBounds (h);
     r.removeFromTop (8);
@@ -348,7 +353,7 @@ void Navigateur::paint (juce::Graphics& g)
     if (montres.empty())
     {
         g.setFont (droz::ui::body (14.0f));
-        g.drawFittedText (rayon == "User" ? fr ("Tes presets arrivent ici : donne un nom en bas, puis Enregistrer.") : rayon == fr ("Étoiles") ? fr ("Clique sur l'étoile devant un preset pour le retrouver ici.") : fr ("Aucun preset de ce nom."),
+        g.drawFittedText (rayon == "User" ? fr ("Tes presets arrivent ici : donne un nom en bas, puis Enregistrer.") : rayon == juce::String ("Favoris") ? fr ("Clique sur l'étoile devant un preset pour le retrouver ici.") : fr ("Aucun preset de ce nom."),
                           vue.getBounds().reduced (20), juce::Justification::centred, 3);
     }
 }

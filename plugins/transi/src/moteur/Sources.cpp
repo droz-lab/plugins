@@ -477,6 +477,33 @@ void LecteurBloc::rendre (const Son& s, const Bloc& b, bool envers, double e, fl
         }
 }
 
+void BruitPerso::rendre (const Son& s, double inc, float* l, float* r, int n) noexcept
+{
+    const int N = s.longueur();
+    const double fondu = juce::jmin (0.25 * s.sr, N / 3.0), tour = N - fondu;
+    const auto *a = s.audio.getReadPointer (0), *b = s.audio.getReadPointer (1);
+    if (pos >= tour)
+        pos = 0; // un autre son, plus court
+    for (int k = 0; k < n; ++k)
+    {
+        float x = hermite (a, N, pos), y = hermite (b, N, pos);
+        if (tours && pos < fondu)
+        {
+            const float w = (float) (pos / fondu) * juce::MathConstants<float>::halfPi, e = std::sin (w), q = std::cos (w);
+            x = x * e + hermite (a, N, pos + tour) * q;
+            y = y * e + hermite (b, N, pos + tour) * q;
+        }
+        l[k] = x;
+        r[k] = y;
+        pos += inc;
+        if (pos >= tour)
+        {
+            pos -= tour * std::floor (pos / tour);
+            tours = true;
+        }
+    }
+}
+
 void DecaleurHz::reset() noexcept
 {
     for (auto& c : etages)
