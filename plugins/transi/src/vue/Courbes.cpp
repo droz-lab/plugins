@@ -364,7 +364,15 @@ Courbes::Touche Courbes::prendre (juce::Point<float> s, const juce::ModifierKeys
     };
     // le bandeau d'abord, puis la courbe la ou elle passe, puis les fondus et les bords, enfin la waveform
     if (titre && s.y < hTitre - 4)
-        return sous (Geste::bloc);
+    {
+        auto t = sous (Geste::bloc);
+        if (const auto* b = blocDe (*ctx.lane (rang), t.num); b != nullptr && ! k.isCommandDown() && cadre (*b, r)) // les deux bouts : comme le bord, juste dessous
+        {
+            const float bout = juce::jmin (9.0f, r.getWidth() * .25f);
+            t.g = s.x < r.getX() + bout ? Geste::bordG : s.x >= r.getRight() - bout ? Geste::bordD : Geste::bloc;
+        }
+        return t;
+    }
     if (ctx.vue.crayon && ! titre)
         return sous (Geste::aucun);
     if (k.isCommandDown())
@@ -519,7 +527,7 @@ void Courbes::peindreBloc (juce::Graphics& g, const RefSample& s, float al, bool
         t << fr ("  envers");
     if (s.warp)
         t << "  warp";
-    if (const double v = b.vitesse; std::abs (v - 1) > .005)
+    if (const double v = b.vitesse / s.etire(); std::abs (v - 1) > .005)
         t << "  x" << juce::String (v, 2);
     g.setFont (droz::ui::body (11.0f));
     g.setColour (c::background);
@@ -567,7 +575,7 @@ void Courbes::peindreAudio (juce::Graphics& g, float al)
         case Geste::aucun: case Geste::attend: case Geste::points: case Geste::segment: case Geste::pente: case Geste::rectangle: case Geste::crayon: case Geste::bloc: case Geste::bordG: case Geste::corps: default: t = fr ("début ") + ecartTexte (ctx, u0); break;
     }
     if (etire)
-        t << "   x" << juce::String (s->vitesseA (ctx.p.bpm()), 2);
+        t << "   x" << juce::String (s->vitesseA (ctx.p.bpm()) / s->etire(), 2);
     etiquette (g, t, souris.y - 26);
 }
 
@@ -738,7 +746,7 @@ void Courbes::mouseDown (const juce::MouseEvent& e)
     {
         const bool deja = ctx.points.count (pt) > 0;
         bascule = -1;
-        if (e.mods.isShiftDown() && l != nullptr && l->act == pitch) // Maj + glisser : par demi-tons. Maj + clic choisit, comme ailleurs
+        if (e.mods.isShiftDown() && l != nullptr && l->act == pitch) // Maj + glisser : reglage fin. Maj + clic choisit, comme ailleurs
         {
             ctx.points.insert (pt);
             bascule = deja ? pt : -1;
@@ -845,9 +853,9 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
         {
             const float c0 = ctx.e().centre;
             const auto* lane = ctx.lane (rang);
-            const bool crans = lane != nullptr && lane->act == pitch && e.mods.isShiftDown(); // Maj sur le pitch : demi-tons pleins
+            const bool crans = lane != nullptr && lane->act == pitch && ! e.mods.isShiftDown(); // demi-tons pleins, Maj : fin
             const double u0 = uDe (c0, avant[(size_t) prise].p);
-            const double dt = std::abs (d.x) < 3 ? 0.0 : juce::jlimit (lo, juce::jmax (lo, hi), aimant (ctx, u0 + d.x / w(), crans ? e.mods.isAltDown() : sansGrille (e.mods)) - u0);
+            const double dt = std::abs (d.x) < 3 ? 0.0 : juce::jlimit (lo, juce::jmax (lo, hi), aimant (ctx, u0 + d.x / w(), lane != nullptr && lane->act == pitch ? e.mods.isAltDown() : sansGrille (e.mods)) - u0);
             float bas = 1, sommet = 0;
             for (int i : choisis)
             {
@@ -855,7 +863,9 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
                 sommet = juce::jmax (sommet, avant[(size_t) i].y);
             }
             float v = juce::jlimit (-bas, 1 - sommet, dy);
-            if (crans)
+            if (crans && std::abs (d.y) < 3)
+                v = 0; // deplace dans le temps seulement
+            else if (crans)
                 v = juce::jlimit (-bas, 1 - sommet, norme (pitch, std::round (vraie (pitch, avant[(size_t) prise].y + v))) - avant[(size_t) prise].y);
             ctx.p.modifier ([&] (Etat& x)
             {
@@ -875,7 +885,14 @@ void Courbes::mouseDrag (const juce::MouseEvent& e)
         }
         case Geste::segment:
         {
-            const float a = avant[(size_t) prise].y, b = avant[(size_t) prise + 1].y, v = juce::jlimit (-juce::jmin (a, b), 1 - juce::jmax (a, b), dy);
+            const float a = avant[(size_t) prise].y, b = avant[(size_t) prise + 1].y;
+            float v = dy;
+            if (const auto* z = ctx.lane (rang); z != nullptr && z->act == pitch && ! e.mods.isShiftDown()) // par demi-tons pleins
+            {
+                const float un = norme (pitch, 1) - norme (pitch, 0);
+                v = std::round (v / un) * un;
+            }
+            v = juce::jlimit (-juce::jmin (a, b), 1 - juce::jmax (a, b), v);
             ctx.p.modifier ([&] (Etat& x)
             {
                 auto& q = Contexte::libre (x, rang);
@@ -921,7 +938,9 @@ void Courbes::mouseUp (const juce::MouseEvent& e)
         ;
     else if (g == Geste::attend || ((g == Geste::segment || g == Geste::pente) && ! bouge)) // Alt + clic : un point sans grille
     {
-        const float y = g == Geste::segment ? yDe (ctx.lu (rang, pEn (depart.x / w()))) : depart.y;
+        float y = g == Geste::segment ? yDe (ctx.lu (rang, pEn (depart.x / w()))) : depart.y;
+        if (const auto* z = ctx.lane (rang); g != Geste::segment && z != nullptr && z->act == pitch && ! e.mods.isShiftDown())
+            y = yDe (norme (pitch, std::round (vraie (pitch, valeurEn (y)))));
         ajouter ({ depart.x, y }, sansGrille (e.mods), g == Geste::segment);
     }
     else if (g != Geste::rectangle && bouge)
@@ -940,6 +959,8 @@ void Courbes::mouseDoubleClick (const juce::MouseEvent& e)
     {
         geste = Geste::aucun;
         essai = nullptr;
+        if (t.g == Geste::bloc || t.g == Geste::corps)
+            return ctx.ouvrirSource (rang, t.num);
         const size_t c0 = t.g == Geste::fonduE || t.g == Geste::courbeE ? 0 : 1;
         if (t.g == Geste::courbeE || t.g == Geste::courbeS)
             ctx.changerBloc (rang, t.num, [c0] (RefSample& s) { s.pentes[c0] = 0; });
@@ -1065,6 +1086,9 @@ void Courbes::finirCrayon (bool marches)
     }
     if (neuf.empty())
         return;
+    if (const auto* z = ctx.lane (rang); z != nullptr && z->act == pitch)
+        for (auto& o : neuf)
+            o.y = norme (pitch, std::round (vraie (pitch, o.y)));
     ctx.oublierPoints();
     ctx.changer ([&] (Etat& x)
     {

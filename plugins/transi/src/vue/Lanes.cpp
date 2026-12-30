@@ -192,7 +192,7 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
         if (rang > 0)
             for (auto t : typesDeLane)
             {
-                types.push_back (bouton (nomType (t), "Source de la lane", l->type == t, [this, t] { ctx.oublierPoints(); ctx.vue.onglet = 0; ctx.vue.module = -1; ctx.changerLane (rang, [t] (Lane& x) { changerType (x, t); }); }));
+                types.push_back (bouton (nomType (t), "Source de la lane", l->type == t, [this, t] { ctx.oublierPoints(); ctx.vue.onglet = 0; ctx.vue.module = -1; const auto* s = ctx.blocChoisi (rang); ctx.changerLane (rang, [t, num = s != nullptr ? s->num : 0] (Lane& x) { changerType (x, t, num); }); }));
                 addAndMakeVisible (*types.back());
             }
         if (l != nullptr)
@@ -255,8 +255,8 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
                         q->texte = nomLane (ctx.e(), x) + " : " + transi::nomDe (i);
                         q->couleur = couleurDe (i);
                         q->liee = true;
-                        q->croix = false;
-                        q->setTooltip (fr ("Aller à ce réglage"));
+                        q->setTooltip (fr ("Aller à ce réglage. Croix ou Ctrl + clic : le délier, il reprend la valeur de son potard"));
+                        q->retirer = [this, u = x.uid, i] { ctx.retirer (u, i); };
                         q->choisir = [this, u = x.uid, i] { ctx.montrer (u, i, false); };
                         const int lg = q->largeur();
                         ajoute (puces, std::move (q), lg);
@@ -273,16 +273,23 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
                 ctx.ouvrir (menu, q);
             };
             ajoute (puces, std::move (b), largeurBouton (fr ("+ Lier un réglage")));
-            ajoute (puces, bouton ("Lier au hasard", fr ("Des réglages pris au hasard dans tout le projet suivent cette courbe : la jauge du random dit combien, 1 par 10 %, 15 au plus. Recliquer remplace ceux du tirage d'avant. Ce que tu as lié, dessiné ou verrouillé ne bouge pas."), false, [this, mi]
+            auto h = bouton ("Lier au hasard", fr ("Des réglages pris au hasard dans tout le projet suivent cette courbe : la jauge du random dit combien, 1 par 10 %, 15 au plus. Recliquer remplace ceux du tirage d'avant. Ce que tu as lié, dessiné ou verrouillé ne bouge pas."), false, {});
+            h->onClick = [this, mi, q = h.get()]
             {
                 if (ctx.dose() <= 0)
-                    return ctx.dire (fr ("La jauge du random est à 0 % : rien ne change."));
+                    return ctx.annoncer (*q, fr ("La jauge du random est à 0 % : rien ne change."));
+                const int libres = nbLibres (ctx.e(), mi);
                 ctx.oublierPoints();
                 ctx.changer ([&] (Etat& x) { x = lierAuHasard (x, mi, (float) ctx.dose(), ctx.graine()); });
                 int n = 0;
                 ctx.e().chaque ([&] (const Lane& x) { for (const auto& k : x.liens) n += k.m == mi && k.hasard ? 1 : 0; });
+                if (libres == 0)
+                    return ctx.annoncer (*q, fr ("Plus aucun réglage de libre : tous sont déjà liés, dessinés ou verrouillés. Rien n'a bougé. Délie quelques réglages (leur croix), ou ajoute une lane ou un effet."));
+                if (n < nbLiensAuHasard ((float) ctx.dose()))
+                    return ctx.annoncer (*q, fr (n > 1 ? "Il ne restait que " : "Il ne restait qu'") + juce::String (n) + fr (n > 1 ? " réglages de libres : ils suivent cette courbe." : " réglage de libre : il suit cette courbe."));
                 ctx.dire (juce::String (n) + fr (n > 1 ? " réglages liés au hasard." : " réglage lié au hasard."));
-            }), largeurBouton ("Lier au hasard"));
+            };
+            ajoute (puces, std::move (h), largeurBouton ("Lier au hasard"));
         }
         if (l == nullptr || ! l->liens[(size_t) l->act].actif())
         {
@@ -397,6 +404,15 @@ void Rangee::paint (juce::Graphics& g)
         g.setColour (c::dim.withMultipliedAlpha (al));
         g.drawText (sous, place.withTrimmedLeft (lg), juce::Justification::centredLeft, true);
     }
+}
+
+/** La lane ou l'on travaille : un fin lisere clair, en plus du trait orange. */
+void Rangee::paintOverChildren (juce::Graphics& g)
+{
+    if (ctx.vue.rang != rang)
+        return;
+    g.setColour (c::text.withMultipliedAlpha (.35f));
+    g.drawRect (getLocalBounds().withTrimmedLeft (2), 1);
 }
 
 void Rangee::mouseDown (const juce::MouseEvent& e)

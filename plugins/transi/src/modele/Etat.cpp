@@ -166,7 +166,7 @@ bool operator== (const RefSample& a, const RefSample& b) noexcept
     auto x = [] (double u, double v) { return juce::exactlyEqual (u, v); };
     return a.id == b.id && a.num == b.num && a.boucle == b.boucle && a.envers == b.envers && x (a.depart, b.depart) && x (a.fin, b.fin) && x (a.temps, b.temps) && x (a.tours, b.tours)
            && x (a.phase, b.phase) && a.fondus == b.fondus && a.pentes == b.pentes && a.warp == b.warp && x (a.vitesse, b.vitesse) && x (a.tempo, b.tempo) && x (a.gain, b.gain) && x (a.pitch, b.pitch)
-           && x (a.hz, b.hz) && a.tonal == b.tonal;
+           && x (a.hz, b.hz) && a.bande == b.bande && a.tonal == b.tonal;
 }
 
 void RefSample::auTempo (double bpm) noexcept
@@ -243,8 +243,8 @@ RefSample etirerBloc (const RefSample& s, double secondes, double bpm, bool gauc
         return r;
     r.auTempo (bpm);
     const double voulue = b.longueur + (gauche ? -dt : dt), matiere = b.longueur * b.vitesse;
-    r.vitesse = juce::jlimit (vitesseMin, vitesseMax, matiere / juce::jmax (blocMin, voulue));
-    const double longueur = matiere / r.vitesse, echelle = longueur / b.longueur;
+    r.vitesse = juce::jlimit (vitesseMin, vitesseMax, matiere / juce::jmax (blocMin, voulue) / s.etire());
+    const double longueur = matiere / (r.vitesse * s.etire()), echelle = longueur / b.longueur;
     for (auto& f : r.fondus)
         f *= echelle;
     if (gauche)
@@ -309,8 +309,11 @@ void warperBloc (RefSample& s, bool oui, double bpm)
     if (s.warp == oui)
         return;
     s.auTempo (bpm);
+    const double v = s.vitesseA (bpm);
     s.tempo = bpm;
     s.warp = oui;
+    s.bande = true;
+    s.vitesse = juce::jlimit (vitesseMin, vitesseMax, v / s.etire());
 }
 
 double longueurEnTemps (const RefSample& s, double secondes, double bpm) noexcept { return Bloc (s, secondes, bpm).longueur * bpm / 60.0; }
@@ -636,13 +639,34 @@ void convertirTon (Etat& e, const std::function<int (const juce::String&)>& cleD
         {
             for (auto& s : l.blocs)
                 if (s.tonal == 1 || (s.tonal == 0 && cleDe (s.id) >= 0))
+                {
                     s.pitch = juce::jlimit (-48.0f, 48.0f, s.pitch + dt);
+                    s.bande = false; // un ancien projet garde sa duree
+                }
         }
         else if (l.type == Type::synth || (l.type == Type::grain && cleDe (l.smp.id) >= 0))
             transposer (l, dt);
 }
 
-void changerType (Lane& l, Type t)
+void verrouillerPitchs (Lane& l, bool oui)
+{
+    for (int i = 0; i < nbIds; ++i)
+        if (const auto z = (size_t) i; oui && toucheAuPitch (i) && ! l.verrous[z])
+            l.verrous[z] = l.verrousBouton[z] = true;
+    if (! oui)
+    {
+        l.verrous &= ~l.verrousBouton;
+        l.verrousBouton.reset();
+        l.accord = {};
+    }
+}
+void verrouillerPitchs (Etat& e, bool oui)
+{
+    e.verrouPitch = oui;
+    e.chaque ([oui] (Lane& l) { verrouillerPitchs (l, oui); });
+}
+
+void changerType (Lane& l, Type t, int num)
 {
     if (l.type == t || t == Type::master || l.type == Type::master)
         return;
@@ -655,7 +679,7 @@ void changerType (Lane& l, Type t)
         l.blocs[0].num = 1;
     }
     else if (t == Type::grain && ! l.blocs.empty())
-        l.smp = { l.blocs[0].id };
+        l.smp = { (blocDe (l, num) != nullptr ? *blocDe (l, num) : l.blocs[0]).id };
     if (t == Type::noise && ! l.automatise (nz_lvl) && l.v[nz_lvl] <= 0)
         l.v[nz_lvl] = defautDe (nz_lvl); // un vieux synthe sans bruit : on doit l'entendre
 }
@@ -701,6 +725,7 @@ void assainir (Etat& e)
     e.chaque ([&e] (Lane& l)
     {
         l.graine = juce::jmax (1, l.graine);
+        l.verrousBouton &= l.verrous;
         for (int i = 0; i < nbIds; ++i)
         {
             l.v[(size_t) i] = propre (l.v[(size_t) i], 0, 1, defautDe (i));
@@ -859,6 +884,7 @@ static juce::ValueTree blocVersArbre (const RefSample& s)
     pose ("gain", s.gain);
     pose ("pitch", s.pitch);
     pose ("hz", s.hz);
+    pose ("bande", s.bande);
     pose ("tonal", s.tonal);
     return t;
 }
@@ -884,6 +910,7 @@ static RefSample blocDepuisArbre (const juce::ValueTree& t)
     s.gain = (float) x ("gain", 0);
     s.pitch = (float) x ("pitch", 0);
     s.hz = (float) x ("hz", 0);
+    s.bande = t.getProperty ("bande", std::abs (s.pitch) < 1.0e-6f); // d'avant la 0.5.0 : un sample pitche garde sa duree
     s.tonal = t["tonal"];
     return s;
 }
@@ -903,6 +930,13 @@ juce::ValueTree laneVersArbre (const Lane& l)
     pose ("hauteur", l.hauteur);
     pose ("act", reglage (l.act).cle);
     pose ("verrous", bitsVersTexte (l.verrous, [] (int i) { return juce::String (reglage (i).cle); }));
+    if (l.accord[0].isNotEmpty())
+    {
+        pose ("accord", l.accord[0]);
+        pose ("tire", l.accord[1]);
+    }
+    if (l.verrousBouton.any())
+        pose ("verrousBouton", bitsVersTexte (l.verrousBouton, [] (int i) { return juce::String (reglage (i).cle); }));
     pose ("verrousChoix", bitsVersTexte (l.verrousChoix, [] (int i) { return juce::String (cleChoix (i)); }));
     juce::StringArray ordre;
     for (int f : l.ordre)
@@ -970,9 +1004,11 @@ static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
     l.hauteur = juce::jlimit (hauteurMin, hauteurMax, (int) t.getProperty ("hauteur", hauteurNormale));
     if (const int a = idDepuisCle (t["act"].toString()); a != aucunId)
         l.act = a;
-    for (const auto& s : juce::StringArray::fromTokens (t["verrous"].toString(), " ", {}))
-        if (const int i = idDepuisCle (s); i != aucunId)
-            l.verrous.set ((size_t) i);
+    l.accord = { t["accord"].toString(), t["tire"].toString() };
+    for (auto [cle, bits] : { std::pair { "verrous", &l.verrous }, { "verrousBouton", &l.verrousBouton } })
+        for (const auto& s : juce::StringArray::fromTokens (t[cle].toString(), " ", {}))
+            if (const int i = idDepuisCle (s); i != aucunId)
+                bits->set ((size_t) i);
     const auto vc = juce::StringArray::fromTokens (t["verrousChoix"].toString(), " ", {});
     for (int c = 0; c < nbVerrousChoix; ++c)
         l.verrousChoix.set ((size_t) c, vc.contains (cleChoix (c)));
@@ -1061,6 +1097,7 @@ juce::ValueTree versArbre (const Etat& e)
     t.setProperty ("preset", e.preset, nullptr);
     t.setProperty ("hauteur", e.hauteur, nullptr);
     t.setProperty ("depart", e.depart, nullptr);
+    t.setProperty ("verrouPitch", e.verrouPitch, nullptr);
     for (const auto& m : e.maitresses)
     {
         juce::ValueTree c ("MAITRESSE");
@@ -1091,6 +1128,7 @@ bool depuisArbre (const juce::ValueTree& t, Etat& e)
     n.ton = t.getProperty ("ton", -1);
     n.hauteur = t.getProperty ("hauteur", 0.0f);
     n.depart = t.getProperty ("depart", 0.0);
+    n.verrouPitch = t["verrouPitch"];
     n.master = nouvelleLane (Type::master, uidMaster);
     for (const auto& c : t)
     {

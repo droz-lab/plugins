@@ -10,7 +10,8 @@ Responsable : yoy. Ce que le plugin doit faire : `FICHE.md`. Maquette validee et
 - 0.3.0 (30/12/2026) : lane Sample retiree, lane Audio facon arrangement, navigateur et 80 presets, presets d'automation, tonalite, pre/post,
   random a 150 %. Publiee.
 - 0.4.0 (30/12/2026) : Synth et Noise separes, bibliotheque de samples, Pitch general, depart MIDI, plus de mode Audio/Automation, tri
-  des presets par yoy (58). Testee, pas encore jugee dans un DAW.
+  des presets par yoy (58). Publiee.
+- 0.5.0 (30/12/2026) : retours de yoy, voir la section en bas. 61 presets. Testee, pas encore jugee dans un DAW.
 
 ## Comment c'est fait
 
@@ -150,3 +151,23 @@ Laisse :
 - Preset enregistre avec une courbe de pitch et un Pitch general tous deux extremes : ecrete a 48 demi-tons.
 - Ancien synthe avec bruit dont le DAW automatisait le volume, le pitch, le coupe-haut ou le passage : l'automation ne suit que
   l'onde, pas la nouvelle lane de bruit.
+
+## 0.5.0 (30/12/2026)
+
+Retours de yoy sur la 0.4.0 :
+
+- Un son lache devient toujours de l'audio, sans question. Lache dans le module Granulaire ou Noise du bas, il en prend la place.
+- `RefSample::bande` : sans warp, le pitch du sample change sa duree. Un projet d'avant n'a pas ce champ : un sample pitche y garde sa duree
+  (`bande` faux) jusqu'a ce qu'on touche a son pitch ou a son warp. Les presets d'usine ecrits en code aussi.
+- `vitesse` ne contient pas le pitch ; `vitesseA()` si. Le moteur n'ajoute donc le pitch du sample que s'il n'est pas dans la vitesse (`hauteur()`).
+- Pendant le geste, le potard Pitch du sample repart des samples du debut : allonge, il est coupe au voisin, et il doit
+  retrouver sa fin quand on revient.
+- Verrouiller les pitchs : `verrousBouton` retient les cadenas fermes par le bouton, pour ne rouvrir que ceux-la. Un LFO qui vise une hauteur
+  verrouillee ne change plus (vitesse, dose, forme). Le bouton est a la session, pas au preset.
+- Tirages verrouilles : la tonalite vient du son de depart (`Lane::accord`). Sans ca, un bruit tire en route la faisait oublier, et la lane ne
+  tirait plus que des bruits.
+- Lier au hasard : rien de libre, rien ne bouge, et un message sous le bouton.
+- Scoring garde le depart MIDI choisi par yoy (0,2) : son debut est tres bas, on ne l'a donc pas rogne.
+- Icone de la bibliotheque de samples (waveform d'un whoosh) : c'est du commun, dans une PR `commun:` a part.
+- pluginval 10 sous Linux, machine chargee : 2 passages sur 40 plantent a la toute fin (code 139). La pile est entierement dans pluginval
+  (boucle d'evenements VST3 de JUCE cote hote), apres le dernier test, pendant qu'il ecrit SUCCESS. Pas compare avec un autre plugin.

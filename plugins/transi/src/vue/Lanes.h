@@ -74,6 +74,7 @@ public:
     Rangee (Contexte& contexte, ListeLanes& liste, int rang);
     int hauteurPour (int largeur);
     void paint (juce::Graphics& g) override;
+    void paintOverChildren (juce::Graphics& g) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;

@@ -6,13 +6,42 @@
 
 namespace transi::vue
 {
-/** Un potard qui sait aller par demi-tons pleins (Maj), et qui laisse passer le defilement de la chaine d'effets. */
+/** Un potard qui sait aller par demi-tons pleins (Maj : reglage fin), et qui laisse passer le defilement de la chaine d'effets. */
 class Bague final : public SansClicDroit<juce::Slider>
 {
 public:
     Bague() : SansClicDroit<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow) {}
-    std::function<double (double)> cran; // Maj : la valeur la plus proche qui convient
-    double snapValue (double v, DragMode d) override { return cran != nullptr && d != notDragging && juce::ModifierKeys::currentModifiers.isShiftDown() ? cran (v) : v; }
+    std::function<double (double)> cran; // la valeur ronde la plus proche ; nul : tout passe
+    double unCran = 1;                   // de l'une a la suivante
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        base = getValue();
+        SansClicDroit<juce::Slider>::mouseDown (e);
+    }
+    double snapValue (double v, DragMode d) override
+    {
+        if (cran == nullptr || d == notDragging)
+            return v;
+        return juce::ModifierKeys::currentModifiers.isShiftDown() ? base + (v - base) * .1 : cran (v);
+    }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d) override
+    {
+        if (cran == nullptr)
+            return SansClicDroit<juce::Slider>::mouseWheelMove (e, d);
+        if (d.isInertial || e.mods.isAnyMouseButtonDown() || ! isEnabled())
+            return;
+        cumul += d.isReversed ? -d.deltaY : d.deltaY;
+        if (std::abs (cumul) < .15f)
+            return;
+        const double sens = std::exchange (cumul, 0.0f) > 0 ? unCran : -unCran;
+        setValue (e.mods.isShiftDown() ? getValue() + sens * .1 : cran (getValue()) + sens, juce::sendNotificationSync);
+        if (onDragEnd)
+            onDragEnd();
+    }
+
+private:
+    double base = 0;
+    float cumul = 0;
 };
 
 /** Un reglage : cadenas, potard, valeur, bouton d'automation. */
@@ -49,6 +78,8 @@ private:
     const int uid, num;
     const Quoi quoi;
     Bague valeur;
+    std::vector<RefSample> avant; // les samples au debut du geste : allonge, il s'arrete au voisin ; raccourci, il retrouve sa fin
+    int compte = -1;              // Contexte::compte a ce moment, -1 = pas de geste
 };
 
 /** Pre ou post : le mouvement passe avant ou apres les effets, avec le petit schema qui le dit. */
@@ -130,9 +161,20 @@ private:
     std::vector<Place> avant, apres, dedans;
 };
 
-class Detail final : public juce::Component
+class Detail final : public juce::Component, public juce::DragAndDropTarget
 {
 public:
+    /** Le son que porte un glisser venu de la bibliotheque, nul sinon. */
+    std::function<const Echantillon* (const juce::var&)> porte;
+    /** Vrai si un son lache ici prend la place de celui du module (Granulaire ou Noise, onglet Source). */
+    bool recoit() const;
+    void recevoir (const Echantillon& s);
+    void viser (bool oui) { if (std::exchange (vise, oui) != oui) repaint(); }
+    bool isInterestedInDragSource (const SourceDetails& d) override { return porte != nullptr && porte (d.description) != nullptr && recoit(); }
+    void itemDragEnter (const SourceDetails&) override { viser (true); }
+    void itemDragExit (const SourceDetails&) override { viser (false); }
+    void itemDropped (const SourceDetails& d) override { if (const auto* s = porte (d.description)) recevoir (*s); }
+    void paintOverChildren (juce::Graphics& g) override;
     /** Clic molette ou Ctrl + Alt + glisser, n'importe ou dans le panneau : la chaine defile. */
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
@@ -174,7 +216,7 @@ private:
     std::vector<std::unique_ptr<juce::Component>> cartes; // Carte ou Ecran
     std::vector<Potard*> potards;
     std::vector<PotardBloc*> potardsBloc;
-    bool saisi = false;
+    bool saisi = false, vise = false;
     int depart = 0, departVue = 0;
     Ecran* ecran = nullptr;
     juce::String titre, aide;
