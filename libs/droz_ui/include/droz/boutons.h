@@ -20,10 +20,10 @@ inline void placerBoutons (const juce::Array<juce::TextButton*>& boutons, juce::
     if (boutons.isEmpty())
         return;
     constexpr int ecart = 4;
-    const auto police = caps (10.0f);
+    const auto police = policeLibelle (10.0f);
     juce::Array<int> largeurs;
     for (auto* b : boutons)
-        largeurs.add (juce::GlyphArrangement::getStringWidthInt (police, upper (b->getButtonText())));
+        largeurs.add (juce::GlyphArrangement::getStringWidthInt (police, libelle (b->getButtonText())));
     const int total = std::accumulate (largeurs.begin(), largeurs.end(), 0);
     const int libre = zone.getWidth() - ecart * (boutons.size() - 1) - total;
     int x = zone.getX();
@@ -35,7 +35,7 @@ inline void placerBoutons (const juce::Array<juce::TextButton*>& boutons, juce::
     }
 }
 
-/** Un choix entre deux a cinq valeurs : des `juce::TextButton` cote a cote, l'allume en orange, relies a un parametre a
+/** Un choix entre deux a cinq valeurs : des `juce::TextButton` cote a cote, l'allume en `colours::choix`, relies a un parametre a
     choix. `valeurs` donne, pour chaque bouton, le rang du choix dans le parametre : l'ordre montre peut differer de
     celui du parametre, et un nom de bouton peut etre plus court que le choix (l'info-bulle dit le reste).
     `bulles` : une par bouton, ou une seule pour tous. Hauteur conseillee : metrics::row. */
