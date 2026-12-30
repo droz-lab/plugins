@@ -1,0 +1,80 @@
+"""Met les sons d'usine au meme niveau percu, role par role, et ecrit src/Niveaux.h.
+
+usage : python outils/calibrer.py <outil Humus_demo> [--voir]     (numpy et scipy)
+Chaque son joue un vrai motif de Compost (recettes/banque/mid). Le niveau est mesure avec la ponderation K sur les 20 % les
+plus forts, puis corrige tout au bout de la chaine : le timbre ne bouge pas. La crete reste sous -6 dB. Recompiler l'outil et relancer une fois.
+"""
+import json, os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import lfilter
+
+ICI = Path(__file__).resolve().parent.parent
+MID = ICI.parent / "compost/recettes/banque/mid"
+CIBLE = {"basse": -24.0, "melodie": -19.5, "nappe": -20.5}
+FICHIER = {  # le motif le plus proche, quand le preset n'a pas le sien
+    "01-classique": "classique classique-prelude classique-valse", "02-folk": "folk", "03-country": "country country-boom-chicka",
+    "04-pop-rock": "pop-rock pop-ballade pop-synthe", "05-punk": "punk pop-punk punk-hardcore", "06-metal": "metal metal-lent metal-six-huit",
+    "07-blues": "blues blues-lent blues-rock", "08-jazz": "jazz jazz-ballade", "09-jazz-valse": "jazz-valse", "10-bossa": "bossa",
+    "11-salsa": "salsa reggaeton", "12-soul-funk": "soul-funk soul-ballade afrobeat", "13-hip-hop": "hip-hop lofi trip-hop", "14-trap": "trap",
+    "15-reggae": "reggae ska", "16-dub": "dub", "17-chillout": "chillout ambient", "18-house": "house deep-house drum-and-bass",
+    "19-techno": "techno dub-techno", "20-techno-roulante": "techno-roulante acid", "21-goa": "goa", "22-psytrance": "psytrance dark-psy"}
+MOTIF = {p: f for f, ps in FICHIER.items() for p in ps.split()}
+PISTES = {"basse": ["Basse"], "melodie": ["Melodie", "Arpege"], "nappe": ["Nappe", "Accords"]}
+
+
+def rendre(demo, id_, sortie):
+    preset, role = id_[len("humus-"):].rsplit("-", 1)
+    for fichier in (MOTIF[preset], "04-pop-rock"):
+        for piste in PISTES[role]:
+            r = subprocess.run([demo, "son", id_, str(MID / f"{fichier}.mid"), piste, str(sortie)], capture_output=True)
+            if r.returncode == 0:
+                return sortie
+    raise SystemExit(f"aucun motif pour {id_}")
+
+
+def niveau(chemin):
+    fs, x = wavfile.read(chemin)
+    x = x.astype(float) / 2**31
+    x = lfilter([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585], x, axis=0)
+    x = lfilter([1, -2, 1], [1, -1.99004745483398, 0.99007225036621], x, axis=0)
+    e = np.concatenate([[0], np.cumsum((x**2).sum(1))])
+    m = np.sort([(e[i + 19200] - e[i]) / 19200 for i in range(0, len(x) - 19200, 4800)])
+    return -0.691 + 10 * np.log10(np.mean(m[int(len(m) * 0.8):]) + 1e-12)
+
+
+def timbre(chemin):
+    fs, x = wavfile.read(chemin)
+    m = x.astype(float).mean(1) / 2**31
+    p = np.abs(np.fft.rfft(m * np.hanning(len(m))))**2
+    f = np.fft.rfftfreq(len(m), 1 / fs)
+    return 20 * np.log10(np.abs(x).max() / 2**31 + 1e-9), np.sum(f * p) / p.sum(), 10 * np.log10(p[f > 2000].sum() / p.sum() + 1e-9)
+
+
+def main():
+    demo, voir = sys.argv[1], "--voir" in sys.argv
+    sons = [l.split("|") for l in subprocess.check_output([demo, "sons"], text=True, encoding="utf-8").splitlines()]
+    entete = ICI / "src/Niveaux.h"
+    texte = entete.read_text(encoding="utf-8")
+    avant = [float(v) for v in re.findall(r"(-?[\d.]+)f,", texte)]
+    assert len(avant) == len(sons), (len(avant), len(sons))
+    with tempfile.TemporaryDirectory() as d:
+        def un(i):
+            w = rendre(demo, sons[i][0], Path(os.environ.get("WAV", d)) / f"{sons[i][0]}.wav")
+            return niveau(w), timbre(w)
+        with ThreadPoolExecutor() as ex:
+            mesures = list(ex.map(un, range(len(sons))))
+    apres = []
+    for s, a, (l, (crete, centre, haut)) in zip(sons, avant, mesures):
+        cible = CIBLE[s[0].rsplit("-", 1)[1]]
+        apres.append(round(min(6.0, a - 6.0 - crete, max(-24.0, a + cible - l)), 1))
+        print(f"{s[0][6:]:28s}{s[3]:24s}{l:6.1f} (vise {cible}) sortie {a:5.1f} -> {apres[-1]:5.1f}  crete {crete:5.1f}  centre {centre:5.0f}  >2k {haut:5.1f}")
+    if not voir:
+        lignes = "\n".join("    " + " ".join(f"{v:.1f}f," for v in apres[i:i + 3]) + f" // {sons[i][2]}" for i in range(0, len(apres), 3))
+        entete.write_text(re.sub(r"= \{\n.*?\n\};", lambda m: "= {\n" + lignes + "\n};", texte, flags=re.S), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

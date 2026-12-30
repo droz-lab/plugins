@@ -682,7 +682,7 @@ std::vector<Note> lireMidi (const std::string& chemin, const std::string& piste,
 int listerSons()
 {
     for (const auto& s : humus::sonsDUsine())
-        std::printf ("%s|%d|%s|%s\n", s.id, s.jeu, humus::jeu (s.jeu).nom, s.nom);
+        std::printf ("%s|%d|%s|%s\n", s.id.c_str(), s.preset, humus::preset (s.preset).nom, s.nom);
     return 0;
 }
 
