@@ -1,6 +1,6 @@
 # Fiche : Roseau
 
-Nom de travail. `cible`, `code`, nom et dossier se figent à la première sortie : Fx choisit avant.
+Nom choisi par Fx le 30/12/2026. `cible`, `code`, nom et dossier ne changent plus.
 Cahier des charges validé par Fx le 30/12/2026 (forme : plugin à part, moteur de Humus).
 
 ## Intention

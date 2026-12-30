@@ -1,6 +1,6 @@
 # Roseau
 
-Responsable : fx. Nom de travail.
+Responsable : fx. Nom choisi par Fx le 30/12/2026.
 
 ## But
 
