@@ -279,6 +279,7 @@ juce::String PluginProcessor::textePreset (const juce::String& nom, int portee, 
         for (int k = 0; reglagesInstance[k] != nullptr; ++k)
             if (auto* e = etat->getChildByAttribute ("id", reglagesInstance[k]))
                 etat->removeChildElement (e, true);
+        etat->removeAttribute ("jeux_sons"); // lien avec Humus : il suit le preset principal
         etat->removeAttribute ("principal"); // etape CE2 : un preset sauve est le sien, pas un preset principal
         racine.addChildElement (etat.release());
     }
@@ -325,6 +326,13 @@ bool PluginProcessor::poserEtatPreset (juce::ValueTree etat, juce::String& erreu
             etat.setProperty (id, courant->getStringAttribute (id.toString()), nullptr);
         else
             etat.removeProperty (id, nullptr);
+    }
+    {
+        // Lien avec Humus : un preset ne porte pas de jeu de sons ; un role a cadenas garde le sien.
+        juce::StringArray jeux;
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+            jeux.add (juce::String (roleVerrouille (r) ? jeuxSons[static_cast<size_t> (r)].load() : 0));
+        etat.setProperty ("jeux_sons", jeux.joinIntoString (","), nullptr);
     }
     for (int k = 0; reglagesInstance[k] != nullptr; ++k)
     {

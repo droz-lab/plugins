@@ -34,8 +34,7 @@ void BoutonSon::paintButton (juce::Graphics& g, bool survole, bool)
 juce::Colour Cycle::couleurVoix (int role, bool papier)
 {
     // Etape BA2 (PALIER-5.md 8, code couleur des voix) : Accords bleu, Basse violet, Arpege vert d'eau, Melodie or, Nappe
-    // vert, Batterie rose ; Contrechant "sable" n'existe pas dans droz::ui : lavande (SUPPOSE, sable a proposer en PR
-    // commun:). L'orange (piste 0) reste a ce qui joue.
+    // vert, Batterie rose, Contrechant sable (G6, droz::ui depuis la PR 417). L'orange (piste 0) reste a ce qui joue.
     int piste = 1;
     switch (role)
     {
@@ -44,21 +43,21 @@ juce::Colour Cycle::couleurVoix (int role, bool papier)
         case compost_plugin::partieArpege: piste = 5; break;      // turquoise
         case compost_plugin::partieMelodie: piste = 3; break;     // jaune
         case compost_plugin::partieNappe: piste = 2; break;       // vert
-        case compost_plugin::partieContrechant: piste = 7; break; // lavande
+        case compost_plugin::partieContrechant: return papier ? c::surPapier (c::sable) : c::sable;
         case compost_plugin::partieBatterie: piste = 6; break;    // rose
         case compost_plugin::partieFx:                            // etape CF : les huit couleurs de piste sont prises :
-            return papier ? c::dim.darker (0.9f) : c::dim.brighter (0.35f); // le gris de droz::ui (SUPPOSE, une 9e a proposer)
+            return papier ? c::surPapier (c::dim) : c::dim.brighter (0.35f); // le gris de droz::ui (SUPPOSE, une 9e a proposer)
         default: break;
     }
     const auto couleur = droz::ui::colours::track (piste);
-    return papier ? couleur.darker (0.9f) : couleur;
+    return papier ? c::surPapier (couleur) : couleur;
 }
 
 Cycle::Encre Cycle::encre (bool papier)
 {
-    // Noir : le fond et l'encre de la page. Papier : le clair de droz::ui en fond, le fond de la page en encre.
+    // Noir : le fond et l'encre de la page. Papier : la paire papier / encre de droz::ui.
     if (papier)
-        return { c::text, c::background.withAlpha (0.55f), c::background, c::background.withAlpha (0.6f) };
+        return { c::papier, c::encre.withAlpha (0.55f), c::encre, c::encre.withAlpha (0.6f) };
     return { c::background, c::dim.withMultipliedAlpha (0.6f), c::text, c::dim };
 }
 

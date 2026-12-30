@@ -910,6 +910,8 @@ bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcep
         r.retouches = retouches;
         r.choix = choisie;
     }
+    for (size_t k = 0; k < r.jeuxSons.size(); ++k)
+        r.jeuxSons[k] = static_cast<std::uint8_t> (juce::jlimit (0, 127, jeuxSons[k].load()));
     return true;
 }
 
@@ -2109,6 +2111,22 @@ void PluginProcessor::envoyerMessages (double date, int echantillon) noexcept
     }
 }
 
+void PluginProcessor::envoyerJeuxSons (const compost_plugin::Table& t, int echantillon) noexcept
+{
+    // Un numero nouveau pour un role que joue l'instance : Humus, sur la piste de ce role, charge le son de l'esthetique.
+    // CC et pas Program Change : un VST3 ne recoit pas les Program Change. Pas de retour au repos : ce n'est pas une courbe.
+    for (int role = 0; role < compost_plugin::nbRoles; ++role)
+    {
+        if (role == roleBatterie || role == roleFx || (! joueTout && role != roleJoue))
+            continue;
+        const int jeu = juce::jmin (127, static_cast<int> (t.jeuxSons[static_cast<size_t> (role)]));
+        if (jeu == 0 || jeu == jeuxEnvoyes[role])
+            continue;
+        sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canalDeLigne (role), ccJeuDeSons, jeu), echantillon);
+        jeuxEnvoyes[role] = jeu;
+    }
+}
+
 void PluginProcessor::relacherMessages (int echantillon) noexcept
 {
     // Arret, saut, changement de role : chaque CC envoye revient a 127 (repos), puis tout est oublie.
@@ -3068,6 +3086,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         roleJoue = r;
         joueTout = tous;
         reprise = true;
+        std::fill (std::begin (jeuxEnvoyes), std::end (jeuxEnvoyes), 0); // le jeu de sons du role se redit, a l'arret aussi
     }
     // Etape W : les muets des roles. Un role que joue l'instance devient muet ou rejoue : tout s'arrete et la case en
     // cours repart (comme un changement de role), le role muet en moins.
@@ -3130,6 +3149,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         relacherMessages (0); // etape AK : a l'arret, chaque CC envoye revient a 127
         relacherBend (0);     // etape AM : la molette revient au centre
         etendueAnnoncee = -1; // et l'etendue se redit au depart suivant
+        envoyerJeuxSons (tableRecue, 0); // un preset pose a l'arret : le son change tout de suite
         toutCouper (0); // rien si rien ne sonne ; sinon les note-off (arret, ou prepareToPlay rappele)
         enLecture = false;
         if (oscLecture) // etape BG : l'arret part en OSC
@@ -3173,7 +3193,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             && ! tableRecue.auCycle && std::abs (ppq - ppqAttendu) <= tolerancePpq)
         {
             if (memeJeu (tableJouee, tableRecue))
+            {
                 adopter();
+                envoyerJeuxSons (tableJouee, 0);
+            }
             else
                 instantane = true;
         }
@@ -3192,6 +3215,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             toutCouper (0);
             adopter();
+            if (! enLecture) // a chaque depart, les numeros se redisent
+                std::fill (std::begin (jeuxEnvoyes), std::end (jeuxEnvoyes), 0);
+            envoyerJeuxSons (tableJouee, 0);
             entrerCase (static_cast<std::int64_t> (std::floor ((ppq - origine) / longueurCase + epsilonNoires)), ppq, 0);
             reprendreLigne (ppq, 0);
             enLecture = true;
@@ -3282,6 +3308,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     if (tableRecue.auCycle && finDeCycle)
                         origine = finCase;
                     adopter();
+                    envoyerJeuxSons (tableJouee, ech); // avant les notes de la nouvelle table
                     suivante = static_cast<std::int64_t> (std::floor ((finCase - origine) / longueurCase + epsilonNoires));
                 }
                 entrerCase (suivante, finCase, ech, ! nouvelle);

@@ -141,6 +141,10 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.setProperty ("principal", idPrincipal, nullptr);
     else
         state.removeProperty ("principal", nullptr);
+    juce::StringArray jeux; // lien avec Humus : le jeu de sons de chaque role (un role a cadenas garde le sien)
+    for (const auto& j : jeuxSons)
+        jeux.add (juce::String (j.load()));
+    state.setProperty ("jeux_sons", jeux.joinIntoString (","), nullptr);
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
         state.setProperty ("filtre_famille", juce::String (compost::familles()[static_cast<size_t> (f)].id), nullptr);
@@ -299,6 +303,17 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         osc.choisir (SortieOsc::adresseDefaut);
     nommerPresetCourant (state.getProperty ("preset_nom", {}).toString()); // etape BF : absent = aucun
     nommerPrincipal (state.getProperty ("principal", {}).toString()); // etape CE2 : absent ou inconnu = aucun
+    // Lien avec Humus : absent (avant 0.1.52) ou illisible = l'esthetique du preset principal pour tous les roles
+    // (aucun preset : aucun numero).
+    if (const auto lus = juce::StringArray::fromTokens (state.getProperty ("jeux_sons", {}).toString(), ",", {});
+        lus.size() == compost_plugin::nbRoles)
+    {
+        for (int k = 0; k < lus.size(); ++k)
+            jeuxSons[static_cast<size_t> (k)] = juce::jlimit (0, 127, lus[k].getIntValue());
+    }
+    else if (principalCourant().isEmpty())
+        for (auto& j : jeuxSons)
+            j = 0;
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));

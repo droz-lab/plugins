@@ -422,6 +422,9 @@ struct Reglages
     // Etape DB (regles fx-echo, fx-coupure, fx-descente, fx-balayage) : quatre options, 0 coupe (defaut), 1 allume.
     int fxEcho = 0, fxCoupure = 0, fxDescente = 0, fxBalayage = 0;
     int partiePrecedente = -1, partieSuivante = -1;
+    // Lien avec Humus : le numero du jeu de sons de chaque role (esthetique du preset principal, 1 a 15 ; 0 : aucun). Ne
+    // change aucune note : la table le transporte jusqu'aux pupitres.
+    std::array<std::uint8_t, nbRoles> jeuxSons {};
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -614,6 +617,7 @@ struct Table
     int nbRampesFx = 0;
     RampeTable rampesFx[rampesFxMax] {};
     int ccFx = 0;
+    std::array<std::uint8_t, nbRoles> jeuxSons {}; // lien avec Humus, voir Reglages::jeuxSons
     // Etape DB (regle fx-coupure) : la mesure coupee du cycle, en cases comme les lignes (fin <= debut : aucune). Les
     // lignes des roles tons sont deja coupees dans la table (couperTable) ; les accords, que le motif rythme a la lecture,
     // le sont par le fil audio (PluginProcessor::frapper) et par notesDuRole (clip, portee).
