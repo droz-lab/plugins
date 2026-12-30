@@ -292,3 +292,12 @@ target_link_libraries(compost_moteur_retouche_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_retouche_mesures
   COMMAND compost_moteur_retouche_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
 set_target_properties(compost_moteur_retouche_mesures PROPERTIES FOLDER "plugins/compost")
+
+# Temoins musicaux (chaine 9, etape DT ; docs/METHODE.md, 4.1) : chaque recette du depot redonne, note a note, ce que
+# garde recettes/temoins/. Orbiter et Cosmogony utilisent ce moteur : un changement de musique se voit avant la fusion.
+add_executable(compost_moteur_temoins tests/temoins.cpp)
+target_link_libraries(compost_moteur_temoins PRIVATE compost::moteur)
+target_include_directories(compost_moteur_temoins SYSTEM PRIVATE "${choc_SOURCE_DIR}")
+add_test(NAME compost_moteur_temoins
+  COMMAND compost_moteur_temoins "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes")
+set_target_properties(compost_moteur_temoins PROPERTIES FOLDER "plugins/compost")

@@ -1,0 +1,12 @@
+[grille 1] I7 iii | IV7 IV
+[grille 2] ii65 V7 | vi I
+[accords] 8 cases (chiffrage : hauteurs de la basse vers le haut)
+I7 : 50 61 66 69
+iii : 42 61 66 69
+IV7 : 43 59 66 74
+IV : 43 59 67 74
+ii65 : 43 59 64 74
+V7 : 45 55 64 73
+vi : 47 54 62 71
+I : 50 54 62 69
+[export piste 2] 32 notes, empreinte fa4a15d287cda3ab

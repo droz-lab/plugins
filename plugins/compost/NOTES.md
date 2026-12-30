@@ -3,7 +3,22 @@
 Responsable : fx
 
 
-> Etape DA faite (30/12, chaine 9, cadrage, pas de code, version inchangee 0.1.50) : `paliers/CHAINE-9.md` (etapes DA,
+> Etape DT faite (30/12, chaine 9, tranche 1, version inchangee 0.1.50, moteur inchange) : temoins musicaux du moteur
+> (`docs/METHODE.md` 4.1 et 6.12, regle 26 de `paliers/CHAINE-9.md`). `moteur/tests/temoins.cpp` compose les 165
+> recettes du depot (`recettes/*.json`, `recettes/ecoute/**`) et compare ligne a ligne a `recettes/temoins/*.notes.txt`
+> (760 Ko) : grilles, accords realises, notes de chaque role, courbe des FX ; dates en milliemes de noire. Echec = la
+> recette, la ligne, attendu / obtenu ; `--refaire` recrit (seulement si le changement est voulu, dit dans la PR,
+> Zomban prevenu). Verifie : une hauteur changee a la main dans un temoin est signalee ; deux compositions de la meme
+> recette donnent le meme texte. Aucun changement de son ni de plugin : pas de MP3, pas de capture. Relecture par un
+> second agent (4 points) : ce que l'export pose apres `composer()` (rythme et ornements des accords, ternaire, swing,
+> groove) n'etait pas vu, 44 recettes avaient le meme temoin qu'une autre : ajoute en empreinte des notes de chaque piste
+> MIDI ; dossier vide ou introuvable qui passait ; `--refaire` qui effacait le temoin d'une recette en echec ; ecriture
+> non verifiee : corriges. Laisse : pitch bend, messages de controle (ducking, CC) et accordage hors des temoins (ils
+> passent par cos et pow, pas identiques au dernier chiffre entre Linux et Windows ; les cinq `reference/*.mid`
+> compares a l'octet les couvrent en partie) ; deux recettes qui ne different que par le titre ont le meme temoin ;
+> `docs/METHODE.md` 6.12 dit encore "a brancher" (fichier commun : PR `commun:` a part).
+> Suite : DB (suite des FX).
+> (30/12, chaine 9, cadrage, pas de code, version inchangee 0.1.50) : `paliers/CHAINE-9.md` (etapes DA,
 > DT, DB, DC, DD puis DE a DZ, regles 25 a 27, inventaire des controles par zone). Reponses de Fx du 16/12 versees dans
 > `DECISIONS.md` (G1 a G9 : champ Grille a retirer, glisse et ducking reglables, apprentissage MIDI, solo qui rend les
 > muets, sable, fonds, tous les styles allumes, application a confirmer) ; questions 1, 2, 3, 5, 6, 7, 9 a 13 de la
