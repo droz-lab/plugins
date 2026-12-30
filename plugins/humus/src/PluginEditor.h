@@ -21,9 +21,15 @@ public:
     void draw (juce::Graphics&, juce::Rectangle<float> area, double seconds) override;
 
 private:
+    void dessinerFrappes (juce::Graphics&, juce::Rectangle<float> area, humus::Role);
     PluginProcessor& processor;
     float niveau = 0.0f;
+    float lueur[humus::nombreDePieces] {};
+    std::uint32_t vues[humus::nombreDePieces] {};
 };
+
+/** Le nom d'une piece des roles Batterie et FX (UTF-8). */
+const char* nomDePiece (humus::Role, int piece);
 
 /** Le moteur d'une couche, sans liste : une ligne pour la famille (Analogique, Table, FM), une ligne dessous pour la
     table ou le rapport de FM. Les deux lignes reglent le meme parametre a huit choix. Chaque famille se souvient de
@@ -196,8 +202,11 @@ private:
     struct Contenu final : public juce::Component
     {
         void paint (juce::Graphics&) override;
-        struct Cadre { juce::Rectangle<int> zone; juce::String titre; };
-        struct Libelle { juce::Rectangle<int> zone; juce::String texte; float alpha; };
+        /** Ce qui se montre toujours, avec les voix, ou avec la Batterie et les FX. */
+        enum Groupe { tous, voix, frappes };
+        struct Cadre { juce::Rectangle<int> zone; juce::String titre; Groupe groupe = tous; int piece = -1; };
+        struct Libelle { juce::Rectangle<int> zone; juce::String texte; float alpha; Groupe groupe = tous; };
+        Groupe montre = voix;
         juce::Array<Cadre> cadres;
         juce::Array<Libelle> libelles;
         juce::String aide;
@@ -208,6 +217,9 @@ private:
     Boutons* boutons (juce::Rectangle<int> zone, const char* id, const juce::StringArray& noms, const juce::Array<int>& valeurs,
                       const juce::StringArray& bulles);
     void libelle (juce::Rectangle<int> zone, const char* nom);
+    /** Ajoute un controle au groupe en cours de construction (`groupe`). */
+    void ajouter (juce::Component&);
+    void montrerLeRole();
     /** Une rangee de potards cote a cote, repartis sur la largeur de la zone. */
     struct Reglage { const char* id; const char* nom; const char* bulle; const char* suffixe; };
     void rangee (juce::Rectangle<int> zone, std::initializer_list<Reglage> reglages, juce::Array<juce::Component*>* liste = nullptr);
@@ -242,23 +254,13 @@ private:
     void voisin (int sens);
     int annonceMontree = 0, ticsSon = 0;
 
-    /** Entend le clic d'une personne sur un bouton de role (pas une automation ni un rappel d'etat). */
-    struct EcouteRole final : public juce::MouseListener
-    {
-        explicit EcouteRole (PluginProcessor& p) : processor (p) {}
-        void mouseDown (const juce::MouseEvent&) override { avant = processor.role(); }
-        void mouseUp (const juce::MouseEvent&) override
-        {
-            if (processor.role() != avant)
-                processor.roleChoisi();
-        }
-        PluginProcessor& processor;
-        humus::Role avant = humus::Role::basse;
-    } ecouteRole;
-
     juce::Rectangle<int> zoneLiens;
     juce::String aideDeBase;
     int resteMessage = 0, liensMontres = -1; // tics avant que le pied reprenne son texte ; nombre de lignes placees
+    Contenu::Groupe groupe = Contenu::tous;
+    juce::Array<juce::Component*> groupeVoix, groupeFrappes;
+    juce::OwnedArray<juce::TextButton> essais;
+    humus::Role roleMontre = static_cast<humus::Role> (-1);
     juce::Array<juce::Component*> filtre2; // les controles du filtre 2 : estompes tant que le routage ne s'en sert pas
 
     juce::TooltipWindow tooltips { this }; // affiche les info-bulles des controles

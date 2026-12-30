@@ -13,7 +13,10 @@ namespace humus
 constexpr int oscillateursMax = 7; // un au centre, trois paires desaccordees sur les cotes
 constexpr int pasDeControle = 16;  // les filtres, la hauteur et les formes se recalculent tous les 16 echantillons
 
-enum class Role { basse, libre, melodie, nappe };
+// Numeros stables a vie (les projets les gardent) : un role nouveau s'ajoute a la fin. Batterie et FX ne passent pas par
+// ce moteur : Humus les joue avec src/frappes ; ici ils valent Libre.
+enum class Role { basse, libre, melodie, nappe, accords, arpege, contrechant, batterie, fx };
+constexpr int nombreDeRoles = 9;
 enum class Geste { frappe, pince, souffle, frotte, tenu };
 enum class TypeFiltre { echelle, passeBas, passeBande, passeHaut };
 enum class ModeGlisse { liees, toujours };

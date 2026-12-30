@@ -6,6 +6,19 @@ target_include_directories(humus_moteur_tests PRIVATE "${dir}/src")
 set_target_properties(humus_moteur_tests PROPERTIES FOLDER "plugins/${dossier}")
 add_test(NAME humus_moteur COMMAND humus_moteur_tests)
 
+# Les roles Batterie et FX (src/frappes) jouent avec les voix, les kits, la reverb et l'echo de la Drum Machine, par leur
+# chemin (docs/METHODE.md, 4.1) : un changement dans plugins/drum-machine/src/moteur change donc aussi ce plugin.
+set(moteur_batterie "${CMAKE_SOURCE_DIR}/plugins/drum-machine/src/moteur")
+set(sources_batterie "${moteur_batterie}/Voix.cpp" "${moteur_batterie}/Moteur.cpp" "${moteur_batterie}/Usine.cpp")
+target_sources(${cible} PRIVATE ${sources_batterie})
+target_include_directories(${cible} PRIVATE "${CMAKE_SOURCE_DIR}/plugins")
+add_executable(humus_frappes_tests "${dir}/tests/frappes_tests.cpp" "${dir}/src/frappes/Batterie.cpp" "${dir}/src/frappes/Fx.cpp" ${sources_batterie})
+target_include_directories(humus_frappes_tests PRIVATE "${dir}/src" "${CMAKE_SOURCE_DIR}/plugins" "${moteur_batterie}") # le dossier entier : tools/droz.py y lit le partage
+target_link_libraries(humus_frappes_tests PRIVATE droz::live droz::dsp)
+target_compile_definitions(humus_frappes_tests PRIVATE HUMUS_EMPREINTES="${dir}/tests/empreintes_batterie.txt")
+set_target_properties(humus_frappes_tests PROPERTIES FOLDER "plugins/${dossier}")
+add_test(NAME humus_frappes COMMAND humus_frappes_tests)
+
 # Les sons d'usine dans le plugin : pose, retouche, cadenas, message de Compost, etat, ancien projet.
 add_executable(${cible}_sons_tests "${dir}/tests/sons_tests.cpp")
 target_link_libraries(${cible}_sons_tests PRIVATE ${cible} droz::dsp)
@@ -15,6 +28,7 @@ set_target_properties(${cible}_sons_tests PROPERTIES FOLDER "plugins/${dossier}"
 add_test(NAME ${dossier}_sons COMMAND ${cible}_sons_tests)
 
 # Humus_demo rendus <dossier> : les phrases a ecouter (WAV) et a jouer dans un DAW (MIDI). Humus_demo charge : mesure.
-add_executable(${cible}_demo "${dir}/outils/demo.cpp")
-target_include_directories(${cible}_demo PRIVATE "${dir}/src")
+add_executable(${cible}_demo "${dir}/outils/demo.cpp" "${dir}/src/frappes/Batterie.cpp" "${dir}/src/frappes/Fx.cpp" ${sources_batterie})
+target_include_directories(${cible}_demo PRIVATE "${dir}/src" "${CMAKE_SOURCE_DIR}/plugins" "${moteur_batterie}")
+target_link_libraries(${cible}_demo PRIVATE droz::live droz::dsp)
 set_target_properties(${cible}_demo PROPERTIES FOLDER "plugins/${dossier}")
