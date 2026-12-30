@@ -238,9 +238,13 @@ palier 5, après une maquette. Pas encore de presets : la piste de travail, lié
 ## Questions ouvertes
 
 - Décidé par Fx le 30/12/2026 : le moins possible de changements de page et de listes déroulantes.
-- SUPPOSE : cela veut dire un seul écran avec les 46 réglages, plutôt qu'une façade de huit macros et un atelier
-  replié. La charte demande huit réglages au plus par page : cet écran s'en écarte, avec des cadres par étape du
-  signal. À juger sur la capture ; si la formule plaît, la règle se propose pour tous dans une PR `commun:`.
+- Décidé par Fx le 30/12/2026, sur les captures de la 0.3.1 : « ok pour l'écran principal ». Un seul écran avec les
+  46 réglages, en cadres par étape du signal. La charte demandait huit réglages au plus par page : la formule est
+  proposée pour tous dans une PR `commun:`.
+- Décidé par Fx le 30/12/2026 : pas de macro propre au Sylphyo sur cet écran. Le jeu au souffle est couvert par
+  Roseau (`plugins/roseau`), qui utilise le moteur de Humus.
+- Décidé par Fx le 30/12/2026, pour les presets (détail dans `NOTES.md`) : le son suit le preset de Compost tout
+  seul, avec un cadenas pour le retenir ; un jeu de sons par esthétique ; les presets se font après le palier 3.
 - SUPPOSE : le moteur se choisit en deux lignes de boutons (famille, puis table ou couleur de FM) plutôt qu'en une
   liste de huit ; les noms courts des boutons (Échelle, Bande, Liées, Zéro) suffisent avec l'info-bulle.
 - SUPPOSE : la fenêtre fait 1200 x 700 à la base, et se réduit seule sur un petit écran à la première ouverture.
