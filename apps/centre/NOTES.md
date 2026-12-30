@@ -73,7 +73,7 @@ Monter `version` dans `apps/centre/app.json`, fusionner. `sortie.yml` cree la Re
 
 - 2026-12-11, Zomban. Filtres et recherche ne sont pas retenus d'une ouverture a l'autre : a l'ouverture, on voit toujours tout.
 
-- 2026-12-30, Fx. Fond : un tableau de Clara, choisi parmi ceux du Drive (Charte Graphique > Tableau Clara). Il ne vaut que pour le centre, qui est une appli et pas un plugin : l'habillage des plugins ne change pas. Sans `fond.jpg` l'appli compile quand meme, sur le fond uni. Changer de tableau : remplacer ce fichier (JPEG, environ 2500 px de large, moins de 1 Mo), rien d'autre. Les opacites sont en tete de `Interface.h` (`voileFond`, `voileBande`, `voileCarte`). Credit dans le pied.
+- 2026-12-30, Fx. Fond : un tableau de Clara, choisi parmi ceux du Drive (Charte Graphique > Tableau Clara). Il ne vaut que pour le centre, qui est une appli et pas un plugin : l'habillage des plugins ne change pas. Sans `fond.jpg` l'appli compile quand meme, sur le fond uni. Changer de tableau : remplacer ce fichier (JPEG, environ 2500 px de large, moins de 1 Mo), rien d'autre. Les opacites sont en tete de `Interface.h` (`voileFond`, `voileBande`, `voileCarte`). Credit dans le pied. Clara partage ses tableaux pour qu'ils servent le plus possible : ils sont la base de toute la charte Droz (Fx, 30/12/2026).
 - 2026-12-30, Fx. Le dossier VST3 se regle une fois : il n'a pas a tenir une ligne en haut. Ce qui demande un geste (mises a jour) passe devant le reste.
 
 ## Pas dans cette version
