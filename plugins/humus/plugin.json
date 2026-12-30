@@ -3,7 +3,7 @@
   "cible": "Humus",
   "code": "Hum1",
   "type": "instrument",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "auteur": "fx",
-  "description": "Synthé léger qui tient chaque rôle de Compost, réglages nommés en clair"
+  "description": "Synthé léger qui tient chaque rôle de Compost, réglages nommés en clair. Palier 1 : la voix, rôle Basse"
 }
