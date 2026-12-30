@@ -10,6 +10,10 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.2.0 (30/12/2026) : palier 1, la voix. Moteur analogique (scie, carré, impulsion, unisson de sept), filtre en
+  échelle qui sature et filtre à variables d'état, cinq gestes d'enveloppe, saturation, glissé, accent, départ d'onde
+  remis à zéro, fondu de vol de voix, rôles Basse et Libre. Deux pages de réglages : façade (8) et Jeu (8).
+  Pas encore écouté par Fx : les sons sont réglés à la mesure (spectres, formes d'onde), pas à l'oreille.
 - v0.1.0 (30/12/2026) : squelette. Instrument MIDI, huit voix, dent de scie PolyBLEP, enveloppe fixe, un volume.
   Moteur dans `src/moteur/` en C++ pur, sans JUCE, pour sortir un jour dans `libs/`.
 
@@ -49,6 +53,26 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 7. Autres rôles, corde et modal, samples, batterie, MPE.
 8. Effets en plugin autonome, moteur de son embarqué dans Compost.
 
+## Palier 1 : comment c'est fait (30/12/2026)
+
+- `src/moteur/` : `Briques.h` (correction d'oscillateur, filtres, enveloppe, demi-bande), `Voix.h`, `Moteur.h`.
+  Toujours en C++ pur. `tests/moteur_tests.cpp` le teste sans JUCE, `outils/demo.cpp` le fait jouer.
+- Tout le moteur tourne à deux fois la fréquence de l'hôte sous 70 kHz, puis un demi-bande à passe-tout (pas de
+  retard à annoncer) ramène le son. Un seul suréchantillonnage pour les oscillateurs, le filtre et la saturation.
+- Filtre en échelle : quatre étages, boucle résolue sans retard, une saturation à l'entrée du premier étage.
+  Essayé et abandonné : pousser l'entrée quand la résonance monte (pour garder le grave). La saturation écrasait
+  alors la pointe de résonance (3 dB au lieu de 9 à 80 %), l'acid ne criait pas. Retenu : entrée basse (0,3) et
+  niveau rattrapé en sortie.
+- Correction d'oscillateur sur deux échantillons essayée d'abord : repliement à -52 dB pour une scie à 5 kHz. Sur
+  quatre échantillons : sous -70 dB.
+- Réglages lissés tous les 16 échantillons internes (8 ms), la coupure interpolée à chaque échantillon.
+- Douze voix : huit jouables et quatre de réserve pour les fondus. Une voix reprise s'éteint en 4 ms, la nouvelle
+  note part tout de suite sur une autre voix.
+- Rôle Basse : pile des notes tenues (retour à la précédente), côtés coupés sous 150 Hz.
+- Identifiants : `a_` pour la première couche, `f1_` pour le premier filtre. La seconde couche et le second filtre
+  du palier 2 prendront `b_` et `f2_`.
+- Phrases de démonstration et fichiers MIDI : `Humus_demo rendus <dossier>`.
+
 ## Relecture par un second agent (30/12/2026)
 
 - Corrigé : une note rejouée pendant son relâchement prenait une seconde voix sur la même hauteur.
@@ -56,6 +80,11 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Ce qui reste, connu
 
-- Vol de voix sans fondu : petit clic possible à la neuvième note (palier 1).
-- La mesure de charge comparée à Hive n'est pas faite : le contrôle commun « charge » suffit pour un squelette.
-- Pas de boucle dans `boucles/` : sans objet pour un instrument, les rendus se font avec `--notes`.
+- Le filtre en échelle est à transistors (type Moog), pas à diodes (303) : à juger face à Acid V.
+- Une note liée garde l'accent de la note d'où elle vient (une 303 accentue aussi la note d'arrivée).
+- Changer de type de filtre pendant une note peut faire un léger saut (l'état du nouveau filtre part de zéro).
+- Pire cas à 5 à 7 % d'un cœur : les oscillateurs calculent en double précision, il y a de la marge à gagner.
+- Pas de mesure de charge face à Hive sur le X13.
+- Le visuel est dessiné depuis les réglages, il ne montre pas encore l'enveloppe en mouvement (écran central,
+  palier 3).
+- Pas de boucle dans `boucles/` : sans objet pour un instrument, les rendus se font avec `Humus_demo`.

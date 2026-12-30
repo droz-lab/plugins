@@ -3,7 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 
-#include "moteur/Voix.h"
+#include "moteur/Moteur.h"
 
 #include <atomic>
 
@@ -25,7 +25,7 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.1; } // le relachement : 60 ms
+    double getTailLengthSeconds() const override { return 4.0; } // le plus long relachement (Frotte, Duree a fond)
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -36,15 +36,25 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    /** Les reglages du moteur lus dans les parametres : sert au fil audio et au dessin de l'interface. */
+    humus::Reglages lireReglages() const noexcept;
+
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 420 }, editorHeight { 260 };
+    std::atomic<int> editorWidth { 820 }, editorHeight { 480 };
+    // Pour le visuel : niveau de sortie (crete du dernier bloc) et nombre de voix qui sonnent.
+    std::atomic<float> niveauSortie { 0.0f };
+    std::atomic<int> voixActives { 0 };
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
-    std::atomic<float>* volumeDb = nullptr;
+    struct Lecture
+    {
+        std::atomic<float>*volume, *forme, *epaisseur, *coupure, *resonance, *balayage, *duree, *saturation, *role,
+            *geste, *filtre, *glisse, *modeGlisse, *accent, *suivi, *phase;
+    } lu {};
     droz::Smoother volume;
     humus::Moteur moteur;
 
