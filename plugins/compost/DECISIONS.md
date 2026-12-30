@@ -484,8 +484,8 @@ Source : fiche Regis du chantier (etapes s32 et s5). Les numeros "question n" so
 - Controleur relie aux macros : les deux facons, MIDI Map de Live et apprentissage dans le plugin (q692 ; question 5).
 - Relacher S (solo) rend les muets d'avant (q693 ; question 6 : b).
 - "Sable" ajoute a la charte commune pour le Contrechant (q694 ; question 7 : b).
-- Fonds de la charte commune tires des peintures d'une artiste du Droz (q695). Rien dans le depot public sans son
-  accord.
+- Fonds de la charte commune tires des peintures d'une artiste du Droz (q695). Son accord pour le depot public est
+  confirme par Fx le 30/12 (fil du Software Center).
 - Tous les styles allumes sur une instance neuve, "si c'est encore d'actualite" (q697 ; question 10 : b). Verifie le
   30/12 dans la 0.1.50 : le reglage existe toujours, donc la reponse s'applique.
 - Application autonome : Fx a choisi le format Standalone de JUCE ; a confirmer, la question ne disait pas que l'appli

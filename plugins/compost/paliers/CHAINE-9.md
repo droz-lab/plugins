@@ -22,8 +22,8 @@ Elles font foi et entrent dans la chaine :
   Question 5 de la fiche tranchee.
 - G5. Relacher S (solo) rend les muets d'avant le solo. Question 6 de la fiche tranchee (b).
 - G6. Contrechant : couleur "sable" ajoutee a `droz::ui`. Question 7 de la fiche tranchee (b ; PR `commun:`).
-- G7. Fonds de la charte commune tires des peintures d'une artiste du Droz. PR `commun:` ; rien n'entre dans le depot
-  public sans l'accord de l'artiste (demande en cours dans le fil du Software Center, 30/12).
+- G7. Fonds de la charte commune tires des peintures d'une artiste du Droz. PR `commun:`. Accord de l'artiste pour le
+  depot public confirme par Fx le 30/12 (fil du Software Center).
 - G8. Styles de la banque sur une instance neuve : tous allumes. Question 10 de la fiche tranchee (b). Verifie le
   30/12 : le reglage existe toujours dans la 0.1.50 (poids des styles, pop rock seul a 100 %).
 - G9. Application autonome : Fx a choisi le format Standalone de JUCE, a confirmer (question 19 ci-dessous : l'appli
@@ -78,7 +78,7 @@ Tranche 1 (ne depend pas des retours sur la 0.1.50) :
   balayage toutes les 8 mesures. Chacun en option, l'ancien jeu reste le defaut. Mesures et MP3 avant / apres.
 - **DC** (fx/compost-mac, si 12 a) : "Bus error" des tests sous Mac, zip Mac dans la release. Actions > Compilation
   avec la case "mac".
-- **DD** (PR `commun:`, si 18 a) : `droz::ui` revu : sable (G6), fonds (G7, apres accord de l'artiste), fond Papier
+- **DD** (PR `commun:`, si 18 a) : `droz::ui` revu : sable (G6), fonds (G7), fond Papier
   (question 8 de la fiche). Les autres membres sont prevenus.
 
 FIN DE TRANCHE 1 : pas d'etape suivante lancee ; fiche Regis a jour ; trois lignes a Fx ; point d'essai.
