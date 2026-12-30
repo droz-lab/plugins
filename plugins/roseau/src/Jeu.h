@@ -125,7 +125,13 @@ public:
         {
             trouvee = Source::automatique;
             souffle = 0.0f;
+            recu = false;
         }
+        // Un geste dont le sens change repart du repos : l'ancienne valeur n'y veut plus rien dire.
+        if (p.roulisAuMilieu != profil.roulisAuMilieu || p.ccGlisse != profil.ccGlisse)
+            roulis = p.roulisAuMilieu ? 64 : 0;
+        if (p.ccTimbre != profil.ccTimbre)
+            tangage = 64;
         const bool moletteChange = std::abs (p.molette - profil.molette) > 1.0e-6f;
         profil = p;
         facade = f;
@@ -200,6 +206,15 @@ public:
         tenues = 0;
         enSuspens = -1;
         moteur.toutRelacher();
+    }
+
+    /** Silence tout de suite, gestes au repos : l'hote a coupe le plugin et a pu avaler des messages. */
+    void couper() noexcept
+    {
+        toutRelacher();
+        moteur.toutCouper();
+        reposer();
+        lisse = penche = 0.0f;
     }
 
     void rendre (float* gauche, float* droite, int nombre) noexcept
@@ -320,9 +335,11 @@ private:
     {
         humus::Reglages r = son.r;
         const float penchant = penche * facade.tangage * 2.0f;
-        // En octaves autour de la coupure ecrite du son. Le moteur en retire encore une et demie sans souffle.
+        // En octaves autour de la coupure ecrite du son. Le moteur en retire encore une et demie sans
+        // souffle ; le dernier terme les rend, pour qu'Ouverture a zero ne touche vraiment pas au filtre.
         const float octaves = (facade.eclat - 0.5f) * 5.0f + 0.8f * penchant
-                              - son.ouverture * 2.0f * facade.ouverture * (1.0f - lisse);
+                              - son.ouverture * 2.0f * facade.ouverture * (1.0f - lisse)
+                              + 1.5f * std::max (0.0f, 1.0f - 2.0f * facade.ouverture) * (1.0f - lisse);
         r.eclat = std::clamp (0.5f + octaves / 8.0f, 0.0f, 1.0f);
         r.timbre = std::clamp (0.5f + son.courseTimbre * (2.0f * facade.timbre - 1.0f + 0.5f * penchant), 0.0f, 1.0f);
         r.epaisseur = facade.epaisseur;

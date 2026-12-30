@@ -190,6 +190,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     publierGestes();
 }
 
+void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    // Contourne, le plugin ne voit plus passer ni souffle ni fin de note : tout au repos, sinon la note repart seule.
+    juce::ScopedNoDenormals noDenormals;
+    instrument.couper();
+    buffer.clear();
+    publierGestes();
+}
+
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
 {
     return new PluginEditor (*this);

@@ -28,6 +28,12 @@ membre a aussi un Sylphyo, d'où un profil de joueur à part des sons.
 - Le profil vit dans le projet. « Garder ce profil » l'écrit aussi dans `Droz/Roseau/profil.xml` (données de
   l'application), lu à la création d'une instance seulement.
 
+## Relecture (second agent, 30/12/2026)
+
+Quatre défauts trouvés, tous corrigés avec un test : note coincée après un contournement par l'hôte, Ouverture à zéro qui
+laissait encore le filtre bouger, ancienne position gardée quand on change le repos ou le CC d'un geste, message d'attente
+absent après un changement de source. Rien laissé de côté.
+
 ## Mesures (30/12/2026, machine de développement Linux)
 
 - Montée du souffle de 1 à 100 en 6 s : 0,5 dB au plus par tranche de 9 ms.

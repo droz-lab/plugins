@@ -241,6 +241,61 @@ int main()
         i.controleur (76, 64);
         verifier (std::abs (i.tempsDeGlisse() - 0.02f) < 1.0e-4f, "roulis au milieu : glisse court au repos", i.tempsDeGlisse());
     }
+    {
+        // Le plugin est contourne pendant une note, la fin de la note se perd : rien ne repart au retour.
+        Instrument i;
+        i.preparer (fe);
+        float g[512], d[512];
+        i.controleur (11, 100);
+        i.noteOn (69, 0.5f);
+        for (int n = 0; n < 40; ++n)
+            i.rendre (g, d, 512);
+        i.couper();
+        float reste = 0.0f;
+        for (int n = 0; n < 100; ++n)
+        {
+            i.rendre (g, d, 512);
+            for (const float v : g)
+                reste = std::max (reste, std::abs (v));
+        }
+        verifier (reste == 0.0f, "contourne puis repris : pas de note coincee", reste);
+
+        roseau::Profil pr;
+        pr.source = roseau::Source::cc2;
+        i.regler (pr, {});
+        verifier (! i.souffleRecu(), "autre source : de nouveau en attente du souffle");
+        i.controleur (76, 127);
+        pr.roulisAuMilieu = true;
+        i.regler (pr, {});
+        verifier (std::abs (i.tempsDeGlisse() - 0.02f) < 1.0e-4f, "repos du roulis change : glisse court", i.tempsDeGlisse());
+        i.controleur (76, 127);
+        pr.ccGlisse = 1;
+        i.regler (pr, {});
+        verifier (std::abs (i.tempsDeGlisse() - 0.02f) < 1.0e-4f, "CC du roulis change : glisse court", i.tempsDeGlisse());
+    }
+    {
+        // Ouverture a zero : le souffle change le volume, pas la couleur. On compare la part d'aigu du signal
+        // (energie de la difference entre echantillons voisins) a souffle doux et a souffle fort.
+        const auto couleur = [] (float ouverture, int valeur)
+        {
+            roseau::Facade f;
+            f.son = 1;
+            f.ouverture = ouverture;
+            f.chaleur = 0.0f;
+            const auto p = jouer ({ cc (0.0, 11, valeur), on (0.05, 57) }, 1.5, f);
+            double e = 0.0, h = 0.0;
+            for (size_t i = 24001; i < 72000; ++i)
+            {
+                const double x = static_cast<double> (p.g[i]), dx = x - static_cast<double> (p.g[i - 1]);
+                e += x * x;
+                h += dx * dx;
+            }
+            return 10.0 * std::log10 (h / e);
+        };
+        const double sans = couleur (0.0f, 127) - couleur (0.0f, 40), avec = couleur (1.0f, 127) - couleur (1.0f, 40);
+        verifier (std::abs (sans) < 0.5, "ouverture a zero : la couleur ne bouge pas (dB)", sans);
+        verifier (avec > 2.0, "ouverture a fond : le souffle eclaircit (dB)", avec);
+    }
     for (const float etendue : { 2.0f, 12.0f, 96.0f })
     {
         roseau::Profil pr;
