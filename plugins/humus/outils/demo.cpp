@@ -77,6 +77,7 @@ Son jouer (const std::vector<Note>& notes, double bpm, double doublesCroches, hu
         }
         if (messages)
             messages (position / parDouble, moteur);
+        moteur.transport (bpm, position / parDouble / 4.0, true);
         const int fin = std::min (total, position + bloc);
         while (position < fin)
         {
@@ -394,6 +395,61 @@ humus::Reglages sonMelodieSoufflee()
     return r;
 }
 
+/** Palier 3, le mouvement. Un son sans lien, Mouvement a fond : chaque son ci-dessous ajoute les siens. */
+humus::Reglages enMouvement (humus::Reglages r)
+{
+    r.mouvement = 1.0f;
+    r.liens = {};
+    return r;
+}
+
+/** Basse : la Coupure ondule a la croche pointee. */
+humus::Reglages sonBasseQuiOndule()
+{
+    auto r = enMouvement (sonPsy());
+    r.geste = humus::Geste::tenu;
+    r.f1.coupure = 260.0f;
+    r.f1.balayage = 0.25f;
+    r.ondes[0] = { humus::FormeOnde::sinus, true, 7, 1.0f, false };
+    r.liens[0] = { humus::sOnde1, humus::cCoupure1, 0.17f };
+    return r;
+}
+
+/** Acid : la Resonance et la Forme changent a chaque double croche, au hasard (seme). */
+humus::Reglages sonAcidAuHasard()
+{
+    auto r = enMouvement (sonAcid());
+    r.f1.coupure = 420.0f;
+    r.f1.resonance = 0.68f;
+    r.a.forme = 0.25f;
+    r.ondes[0] = { humus::FormeOnde::hasard, true, 12, 1.0f, false };
+    r.ondes[1] = { humus::FormeOnde::sinus, true, 1, 1.0f, false };
+    r.liens[0] = { humus::sOnde1, humus::cResonance1, 0.2f };
+    r.liens[1] = { humus::sOnde1, humus::cFormeA, 0.2f };
+    r.liens[2] = { humus::sOnde2, humus::cCoupure1, 0.12f };
+    return r;
+}
+
+/** Nappe : le filtre s'ouvre et se referme sur deux mesures, le timbre derive a la blanche. */
+humus::Reglages sonNappeQuiRespire()
+{
+    auto r = enMouvement (sonNappeVoyelles());
+    r.ondes[0] = { humus::FormeOnde::sinus, true, 2, 1.0f, false };
+    r.ondes[1] = { humus::FormeOnde::derive, true, 4, 1.0f, false };
+    r.liens[0] = { humus::sOnde1, humus::cCoupure1, 0.12f };
+    r.liens[1] = { humus::sOnde2, humus::cTimbre, 0.25f };
+    return r;
+}
+
+/** Melodie soufflee : un vibrato, une Onde libre a 5,5 Hz sur la Hauteur. */
+humus::Reglages sonMelodieQuiVibre()
+{
+    auto r = enMouvement (sonMelodieSoufflee());
+    r.ondes[2] = { humus::FormeOnde::sinus, false, 3, 5.5f, false };
+    r.liens[0] = { humus::sOnde3, humus::cHauteur, 0.008f };
+    return r;
+}
+
 /** Ce que Compost envoie avec la courbe « Montee » sur CC 74 : l'Eclat monte sur huit mesures. */
 void monteeEclat (double doubleCroche, humus::Moteur& moteur)
 {
@@ -470,6 +526,30 @@ int rendus (const std::string& dossier)
         for (size_t i = 0; i < ensemble.g.size(); ++i)
             crete = std::max ({ crete, std::abs (ensemble.g[i]), std::abs (ensemble.d[i]) });
         ok = ecrireWav (dossier + "/ensemble.wav", ensemble, std::min (0.5f, 0.89f / std::max (crete, 1.0e-6f))) && ok;
+    }
+
+    // Palier 3, le mouvement : quatre mesures de basse, quatre d'acid, huit de nappe et de melodie.
+    {
+        std::vector<Note> tenues, ligne;
+        static const int racines[4] = { 33, 33, 36, 31 };
+        for (int mesure = 0; mesure < 4; ++mesure)
+        {
+            tenues.push_back ({ mesure * 16.0, 15.5, racines[mesure], 96 });
+            static const int pas[16] = { 0, 0, 12, 0, 3, 0, 0, 12, 0, 7, 0, 0, 10, 0, 12, 3 };
+            for (int i = 0; i < 16; ++i)
+                ligne.push_back ({ mesure * 16.0 + i, i % 5 == 3 ? 1.2 : 0.6, 33 + pas[i], i % 4 == 2 ? 115 : 88 });
+        }
+        Son debut = jouer (tenues, bpmTrance, 64.0, sonBasseQuiOndule());
+        ajouterKick (debut, bpmTrance, 4);
+        Son acide = jouer (ligne, bpmTrance, 64.0, sonAcidAuHasard());
+        ajouterKick (acide, bpmTrance, 4);
+        Son fin = jouer (nappe, bpmTrance, longueur, sonNappeQuiRespire());
+        melanger (fin, jouer (melodie, bpmTrance, longueur, sonMelodieQuiVibre()), 0.6f);
+        const Son tout = enchainer (enchainer (debut, acide), fin);
+        float crete = 0.0f;
+        for (size_t i = 0; i < tout.g.size(); ++i)
+            crete = std::max ({ crete, std::abs (tout.g[i]), std::abs (tout.d[i]) });
+        ok = ecrireWav (dossier + "/mouvement.wav", tout, std::min (0.5f, 0.89f / std::max (crete, 1.0e-6f))) && ok;
     }
     if (! ok)
         std::printf ("ecriture impossible dans %s\n", dossier.c_str());

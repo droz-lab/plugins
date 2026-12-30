@@ -10,12 +10,14 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, FX, plus tard
 batterie), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.3.1
-garde le son du palier 2 et change l'interface : tout tient sur un seul écran, sans onglet ni liste déroulante.
-Le palier 2, les sources : deux couches à moteur interchangeable (analogique, tables d'ondes, FM), un grave, un
-bruit, deux filtres avec routage, les rôles Mélodie et Nappe, et huit macros fixes que Compost pilote. Elle doit
-tenir une mélodie et une nappe, en plus de la basse et de l'acid du palier 1. On s'arrête là : pas de modulation
-glissée, pas d'effets, pas d'import ni d'éditeur de table.
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.4.0
+est le palier 3, le mouvement : trois Ondes calées au tempo et la pression du clavier, que l'on glisse sur un
+réglage pour le faire bouger ; un anneau montre de combien, et l'écran, au centre, bouge avec le son. Elle doit
+tenir une basse qui ondule à la croche, une nappe qui s'ouvre sur deux mesures et une mélodie qui vibre, calées sur
+le morceau. Le reste est celui du palier 2 (deux couches à moteur interchangeable, grave, bruit, deux filtres avec
+routage, rôles Basse, Mélodie et Nappe, huit macros que Compost pilote) sur un seul écran, sans onglet ni liste
+déroulante. On s'arrête là : pas de mouvement différent pour chaque note d'un accord, pas d'enveloppe en plus, pas
+d'effets, pas d'import ni d'éditeur de table.
 
 Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
@@ -33,7 +35,8 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
 ## Signal
 
-- Entrée : notes MIDI, molette de hauteur, CC 1, 7, 11, 71, 74 (les macros), CC 120, 121 et 123. Pas d'entrée audio.
+- Entrée : notes MIDI, molette de hauteur, pression du clavier (aftertouch de canal), CC 1, 7, 11, 71, 74 (les
+  macros), CC 120, 121 et 123, tempo et position de l'hôte. Pas d'entrée audio.
 - Rôles Basse et Mélodie : une seule note à la fois, la dernière jouée ; quand on la relâche, on revient à la note
   encore tenue. Rôles Nappe et Libre : huit notes en accord.
 - Chaque voix a quatre sources :
@@ -76,14 +79,43 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   son est celui du potard. CC 121 ou une reprise remet tout à 127.
 - En dessous de 70 kHz, tout le moteur tourne à deux fois la fréquence de l'hôte, puis un filtre demi-bande ramène
   le son : le repliement des oscillateurs, du filtre et de la saturation tombe hors de l'audible.
+- Le mouvement. Quatre sources : Onde 1, Onde 2, Onde 3 et Pression. Huit liens au plus ; un lien dit « cette
+  source fait bouger ce réglage, de tant ». Le réglage bouge autour de la position de son potard, d'une part de sa
+  course : la Dose du lien (de -100 à +100 %, négative = à l'envers), multipliée par la macro Mouvement. Plusieurs
+  liens sur un même réglage s'additionnent. Le réglage déplacé reste dans la course de son potard ;
+  un message de Compost s'applique après (CC 11 à zéro reste un silence).
+  - Une Onde va et vient entre -1 et +1 : Sinus (aller-retour doux), Rampe (monte puis retombe d'un coup), Carré
+    (haut, bas), Hasard (une valeur tirée à chaque tour, tenue), Dérive (une valeur tirée à chaque tour, rejointe
+    en douceur). Le tirage est semé : même position dans le morceau, même valeur.
+  - Calage « Tempo » (défaut) : un tour dure une valeur de note, de 8 mesures à la triple croche (une mesure = quatre
+    noires). Calage « Libre » : un tour dure de 0,02 à 40 Hz, sans lien au tempo.
+  - Départ « Continu » (défaut) : l'Onde tourne sans s'occuper des notes. Calée au tempo et l'hôte en lecture, elle
+    suit la position du morceau : le début d'un tour tombe sur le début de la mesure, et une boucle ou un saut la
+    recale. À l'arrêt, ou sans position donnée par l'hôte, elle continue seule au tempo connu (120 sans tempo).
+    Départ « À la note » : l'Onde repart de zéro à chaque note qui démarre (pas sur une note liée) ; Hasard et
+    Dérive tirent alors une nouvelle valeur à chaque note.
+  - Pression : de 0 à 1, la pression du clavier après l'attaque (aftertouch de canal), lissée.
+  - Une source est la même pour toutes les notes : un accord bouge d'un seul geste. Sa sortie est adoucie sur 2 ms
+    (20 ms pour la Pression) : un Carré ou un saut de position ne claque pas.
+  - Réglages qui peuvent bouger : Forme, Épaisseur, Niveau, Accord et Fin de chaque couche, Grave, Bruit, Couleur du
+    bruit, Coupure, Résonance, Balayage et Suivi de chaque filtre, Hauteur, Saturation, et les macros Énergie,
+    Souffle, Éclat, Timbre, Épaisseur et Espace. Pas la Durée, le Glissé, l'Accent, le Volume ni la macro Mouvement.
 - Les notes et les messages partent à l'échantillon près, quelle que soit la taille du bloc. Latence annoncée nulle.
-  Pas de lien au tempo : le Mouvement est libre pour l'instant, il se calera au tempo avec le palier 3.
 
 ## Reglages en facade
 
 Un seul écran, sans onglet ni liste déroulante (demande de Fx, 30/12/2026) : tout le son se voit d'un coup, dans le
-sens du signal. En haut l'écran et les huit macros ; au milieu les sources (Couche A, Couche B, Grave et bruit) ; en
-bas le routage, les deux filtres et le jeu. Chaque choix est une rangée de boutons, celui qui est allumé en orange.
+sens du signal. En haut les huit macros, quatre de chaque côté de l'écran ; puis les sources (Couche A, Couche B,
+Grave, bruit et hauteur) ; puis le routage, les deux filtres et le jeu ; en bas le mouvement (trois Ondes, la Pression, les
+liens). Chaque choix est une rangée de boutons, celui qui est allumé en orange.
+
+Faire bouger un réglage : on attrape la pastille d'une source (Onde 1, 2, 3 ou Pression) et on la lâche sur un
+potard. Un lien se crée, à +25 %. Le potard porte alors un anneau de la couleur de la source, qui montre jusqu'où le
+réglage va, et un point qui montre où il est. Le cadre « Liens » liste les liens : pour chacun sa source (une
+pastille de couleur), son réglage, un curseur pour la Dose et une croix pour le retirer.
+
+L'écran, au centre : à gauche l'onde des deux couches, à droite la courbe des filtres et, en grisé, ce que le rôle
+laisse à la basse. Tout y bouge avec le mouvement, tel que le son bouge.
 Le moteur d'une couche se choisit sur deux lignes, la famille (Analogique, Table, FM) puis la table ou la couleur de
 FM ; les deux lignes règlent le même paramètre. Les réglages du filtre 2 sont estompés tant que le routage est
 « Filtre 1 seul ».
@@ -97,7 +129,7 @@ Les huit macros :
 | m_eclat | Éclat | 0 à 100 % | 50 % | Du sourd au brillant : les deux filtres se ferment à gauche, s'ouvrent à droite (quatre octaves de chaque côté). Au milieu, le son tel qu'il est réglé. Suit CC 74. |
 | m_timbre | Timbre | 0 à 100 % | 50 % | Déplace la Forme des deux couches : autre onde de la table, autre couleur. Au milieu, le son tel qu'il est réglé. Suit CC 71. |
 | m_epaisseur | Épaisseur | 0 à 100 % | 0 % | Ajoute de l'épaisseur aux deux couches : le son s'élargit et bat. |
-| m_mouvement | Mouvement | 0 à 100 % | 0 % | À zéro, le son est immobile. En montant, le timbre et le filtre ondulent lentement et la hauteur vibre un peu. |
+| m_mouvement | Mouvement | 0 à 100 % | 100 % | La dose générale du mouvement : à zéro le son est immobile, à 100 % chaque lien bouge de toute sa Dose. Sans lien, il ne fait rien. |
 | m_espace | Espace | 0 à 100 % | 50 % | La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents. |
 | volume | Volume | -60 à 0 dB | -6 dB | Le niveau de sortie. Tout en bas : silence. Suit CC 7. |
 
@@ -116,13 +148,15 @@ Cadre « Couche A » et cadre « Couche B », les mêmes réglages avec le préf
 - `a_accord`, `b_accord`, Accord : -12 à +12 demi-tons (0). Une quinte au-dessus, une tierce...
 - `a_fin`, `b_fin`, Fin : -50 à +50 centièmes (0). Un léger décalage entre les deux couches les fait battre.
 
-Cadre « Grave et bruit » :
+Cadre « Grave, bruit, hauteur » :
 
 - `grave`, Grave : 0 à 100 % (0). Le niveau du son grave ajouté sous la note.
 - `grave_octave`, Octave du grave : Une octave dessous, Deux octaves dessous.
 - `grave_forme`, Forme du grave : Son pur, Carré.
 - `bruit`, Bruit : 0 à 100 % (0). Le niveau du souffle.
 - `bruit_couleur`, Couleur du bruit : 0 à 100 % (50). Sombre à gauche (un grondement), clair à droite (un chuintement).
+- `hauteur`, Hauteur : -12 à +12 demi-tons (0), en continu. Décale tout le son. Sert surtout de cible au mouvement :
+  un vibrato (une Onde rapide, une petite Dose), une chute ou une montée (une Rampe, une grande Dose).
 
 Cadre « Filtre 1 » et cadre « Filtre 2 », préfixe `f1_` ou `f2_` :
 
@@ -147,6 +181,25 @@ Cadre « Jeu » :
 - `accent`, Accent : 0 à 100 % (50). La force des notes accentuées (vélocité 100 et plus).
 - `a_phase`, Départ d'onde : Remis à zéro, Libre. Voir Signal.
 
+Cadres « Onde 1 », « Onde 2 » et « Onde 3 », les mêmes réglages avec le préfixe `o1_`, `o2_` ou `o3_` :
+
+- `o1_forme`, Forme : Sinus, Rampe, Carré, Hasard, Dérive. Voir Signal.
+- `o1_calage`, Calage : Tempo, Libre.
+- `o1_pas`, Vitesse (calage Tempo), la durée d'un tour : 8 mesures, 4 mesures, 2 mesures, 1 mesure, 1/2, 1/4 pointée,
+  1/4, 1/8 pointée, 1/4 triolet, 1/8, 1/16 pointée, 1/8 triolet, 1/16, 1/16 triolet, 1/32. Défaut : 1 mesure pour
+  l'Onde 1, 1/4 pour l'Onde 2, 1/16 pour l'Onde 3.
+- `o1_hz`, Vitesse (calage Libre) : 0,02 à 40 Hz (1 Hz). Un seul potard Vitesse est montré, selon le calage.
+- `o1_depart`, Départ : Continu, À la note. Voir Signal.
+
+Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
+
+- `l1_source`, Source : Aucune (défaut), Onde 1, Onde 2, Onde 3, Pression. Un nombre de 0 à 15 : la place est
+  réservée pour les sources à venir.
+- `l1_cible`, Cible : le réglage qui bouge, par son numéro (0 = aucun, liste dans `src/moteur/Moteur.h`). Un nombre de
+  0 à 63, pour la même raison.
+- `l1_dose`, Dose : -100 à +100 % (0). La part de la course du potard parcourue de chaque côté de sa position (d'un
+  seul côté pour la Pression). Le curseur est plus fin près de zéro.
+
 ## Cas limites
 
 - Aucune note : silence exact. Après la dernière note : silence exact une fois le relâchement fini (le moteur
@@ -170,8 +223,22 @@ Cadre « Jeu » :
   ou une reprise remet tout au repos.
 - Molette de hauteur : lissée (8 ms), étendue de 0 à 48 demi-tons par RPN 0. CC 121 la remet au centre et à ±2.
   L'étendue n'est pas gardée dans le projet : Compost la renvoie.
-- Transport arrêté, boucle, saut de position, changement de tempo : sans effet, le plugin ne lit pas la position de
-  l'hôte. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note off, ou jusqu'à un CC 123 ou 120.
+- Transport : seules les Ondes calées au tempo lisent l'hôte. En lecture, une Onde en départ Continu suit la position
+  du morceau ; une boucle ou un saut la recale, adoucie sur 2 ms. À l'arrêt elle continue seule au dernier tempo.
+  Sans tempo ni position (hôte qui n'en donne pas) : 120, et l'Onde tourne seule. Changement de tempo : la vitesse
+  suit au bloc suivant. Tempo hors de 20 à 999 : borné. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note
+  off, ou jusqu'à un CC 123 ou 120.
+- Mouvement à zéro, ou aucun lien : le son est exactement celui des potards, et les Ondes ne coûtent presque rien.
+- Un lien dont la source ou la cible est un numéro inconnu (projet d'une version plus récente) : ignoré par
+  le son, montré « Inconnu » dans la liste, pour pouvoir le retirer.
+- Lien sur l'Épaisseur d'une couche : si le mouvement la fait passer par zéro, le léger saut ci-dessus revient à
+  chaque tour. Lien sur le Niveau, le Souffle ou l'Énergie avec un Carré : le niveau change
+  en quelques millisecondes, sans clic. Lien retiré ou rebranché pendant une note : il s'éteint d'abord, sans saut.
+- Plus de huit liens : le neuvième n'est pas créé, le pied de fenêtre le dit.
+- Projet enregistré avec la 0.3.1 ou avant : même son. Le Mouvement d'avant (trois ondulations libres et fixes)
+  devient trois Ondes libres (0,19 Hz, 0,31 Hz et 5,3 Hz) et quatre liens (Forme A, Forme B, Éclat, Hauteur) de
+  même ampleur, à 0,6 % près sur le vibrato. Un projet où Mouvement était à zéro se rouvre sans lien, Mouvement à
+  100 % (une automation de Mouvement partie de zéro n'a donc plus d'effet). La fenêtre a grandi (1200 x 880) : une taille gardée par un état plus ancien est oubliée.
 - Automation rapide : chaque réglage continu est lissé (8 ms dans le moteur, 20 ms pour le volume).
 - 44,1 à 192 kHz, blocs de 16 à 2048, mono (somme des deux canaux, à -6 dB) : même son. À partir de 88,2 kHz le
   moteur ne double plus sa fréquence.
@@ -182,8 +249,8 @@ Cadre « Jeu » :
   Projet de la 0.1.0 : il se rouvre, le volume est gardé, le son change (la 0.1.0 n'était qu'une dent de scie brute).
 - Projet enregistré avec la 0.3.0 ou avant : même son. La fenêtre a changé de proportions (1200 x 700 au lieu de
   820 x 480), sa taille gardée est oubliée et elle se rouvre à sa taille de première ouverture.
-- Première ouverture : 1200 x 700, ou moins si l'écran est petit (la fenêtre tient dans 90 % de sa largeur et 85 % de
-  sa hauteur, jamais sous 900 x 525). Ensuite la taille choisie est gardée dans le projet (de 900 x 525 à 2400 x 1400,
+- Première ouverture : 1200 x 880, ou moins si l'écran est petit (la fenêtre tient dans 90 % de sa largeur et 85 % de
+  sa hauteur, jamais sous 900 x 660). Ensuite la taille choisie est gardée dans le projet (de 900 x 660 à 2400 x 1760,
   proportions fixes).
 
 ## Qualite attendue
@@ -201,7 +268,10 @@ Cadre « Jeu » :
   notes tenues sur une couche épaisse (analogique, table ou FM), 15 % avec tout allumé (deux couches épaisses,
   grave, bruit, deux filtres en échelle, huit notes). Cible du projet : huit instances d'un Set Compost sans
   craquement sur un portable modeste ; à mesurer sur le X13 face à Hive.
-- Latence annoncée nulle. Rendu déterministe (le tirage des phases est semé).
+- Mouvement : les sources se calculent tous les 16 échantillons internes (0,17 ms en 48 kHz). Une Onde calée suit
+  la position de l'hôte à mieux qu'un millième de tour, quelle que soit la taille du bloc. Sans lien, la charge ne
+  change pas ; huit liens coûtent très peu (le calcul se fait une fois pour toutes les notes).
+- Latence annoncée nulle. Rendu déterministe (le tirage des phases et celui du Hasard sont semés).
 - Position neutre : saturation à 0 % et filtre ouvert, l'oscillateur passe presque intact (la saturation reste une
   tangente à gain 1, donc très légèrement arrondie sur les crêtes).
 
@@ -211,6 +281,9 @@ Cadre « Jeu » :
   vol de voix sans clic, glissé, accent, grave au centre, réjection du demi-bande, repliement de chaque moteur à
   quatre hauteurs, chaque moteur sonne et se tait, couche B, grave, bruit, les quatre routages, rôles, macros et
   messages de Compost, molette, automation sans clic de chaque réglage continu, rendu identique d'une fois à l'autre.
+  Pour le mouvement : la durée d'un tour au tempo, le calage sur la position de l'hôte (même son en blocs de 32 ou
+  de 1024, recalage après un saut sans clic), les cinq formes, le départ à la note, chaque cible bouge, Mouvement à
+  zéro rend le son des potards au bit près, un Carré sur le Souffle sans clic, la Pression, le Mouvement d'avant.
 - `Humus_demo rendus <dossier>` écrit les phrases à écouter, et les mêmes en `.mid` pour les jouer dans Live :
   - `melodie.wav` (138 BPM, la mineur, 16 mesures) : huit mesures pincées (table Résonance et un carré une octave
     dessous, filtre en échelle), puis la même phrase soufflée (deux FM à l'octave, un peu de vibrato). Quelques notes
@@ -220,7 +293,14 @@ Cadre « Jeu » :
     puis huit mesures plus sombres (FM creuse et table Harmoniques, chacune dans son filtre, routage Séparés).
   - `ensemble.wav` (8 mesures) : kick de synthèse, basse du palier 1, nappe qui pompe sous le kick (ducking de
     Compost sur CC 11) et mélodie pincée. Pour juger la place de chaque rôle.
+  - `mouvement.wav` (138 BPM, 16 mesures) : quatre mesures de basse dont le filtre ondule à la croche pointée (une
+    Onde Sinus sur la Coupure), quatre mesures d'acid dont la Résonance et la Forme changent à chaque double croche
+    (Hasard), puis huit mesures de nappe dont le filtre s'ouvre et se referme sur deux mesures pendant que le timbre
+    dérive, avec la mélodie soufflée et son vibrato par-dessus.
   - `basse-psy.wav`, `basse-psy-kick.wav` et `acid.wav` du palier 1, inchangés à l'oreille.
+- À l'oreille, pour le mouvement : l'ondulation de la basse tombe-t-elle sur le temps ? Le Hasard de l'acid reste-t-il
+  musical ? La nappe respire-t-elle sans pomper ? Dans Live : glisser une Onde sur la Coupure, lancer la lecture,
+  mettre une boucle : l'Onde repart-elle au même endroit à chaque tour ?
 - À l'oreille : la mélodie se détache-t-elle sans être aigre ? La nappe est-elle large et vivante sans baver sur la
   basse ? Entend-on la différence entre les trois familles de moteurs ? La pompe de la nappe est-elle naturelle ?
 - Toujours à faire, face à Hive (basse) et Acid V (acid), mêmes notes, niveaux égalisés : l'attaque de la basse
@@ -228,10 +308,10 @@ Cadre « Jeu » :
 
 ## Hors perimetre
 
-La suite du plan, dans l'ordre des paliers : modulation glissée, LFO au tempo et écran central (3), effets et
-ducking interne (4), façade à thème et presets (5), atelier complet avec éditeur et import de tables (6), autres
-rôles, samples et batterie (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch, pas de MPE pour
-l'instant. L'habillage est celui de la charte, avec des mots techniques simples : la façade à thème vient au
+La suite du plan, dans l'ordre des paliers : effets et ducking interne (4), façade à thème et presets (5), atelier
+complet avec éditeur et import de tables, mouvement par note et enveloppes en plus (6), autres rôles, samples et
+batterie (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch par note, pas de MPE pour l'instant.
+L'écran ne montre pas encore le spectre réel de la sortie. L'habillage est celui de la charte, avec des mots techniques simples : la façade à thème vient au
 palier 5, après une maquette. Pas encore de presets : la piste de travail, liée à la banque de Compost, est dans
 `NOTES.md`.
 
@@ -253,8 +333,22 @@ palier 5, après une maquette. Pas encore de presets : la piste de travail, lié
   laisse au potard : c'est ce que Compost envoie au repos et à l'arrêt.
 - Décidé par Fx le 30/12/2026 : un message à 127 laisse la macro au potard, y compris pour CC 1 (le sens de
   Compost). Une molette de modulation de clavier, qui repose à 0, baisse donc l'Énergie dès qu'on la touche.
-- SUPPOSE : Mouvement est pour l'instant une ondulation libre et fixe (timbre, filtre, léger vibrato), et Espace la
-  largeur. Mouvement prendra les LFO au tempo du palier 3, Espace les effets du palier 4. Leurs identifiants restent.
+- SUPPOSE : la macro Mouvement est la dose générale de tous les liens, à 100 % par défaut (elle était à zéro). Un son
+  neuf n'a aucun lien : il est immobile tant qu'on n'a rien glissé. Espace reste la largeur et prendra les effets du
+  palier 4.
+- SUPPOSE : trois Ondes et la Pression comme sources, huit liens. Une source est la même pour toutes les notes d'un
+  accord ; le mouvement note par note et des enveloppes en plus viennent avec l'atelier (palier 6).
+- SUPPOSE : cinq formes (Sinus, Rampe, Carré, Hasard, Dérive). Pour une rampe qui descend ou un carré inversé, une
+  Dose négative.
+- SUPPOSE : la Dose se règle dans le cadre « Liens », par un curseur, plutôt que sur le potard lui-même. On glisse
+  pour créer le lien, on dose dans la liste, on retire par la croix.
+- SUPPOSE : un réglage Hauteur (±12 demi-tons) est ajouté à côté du grave et du bruit, surtout pour servir de cible (vibrato,
+  chutes).
+- SUPPOSE : une mesure vaut quatre noires pour les Ondes, quelle que soit la signature du morceau.
+- SUPPOSE : l'écran « central » est au milieu des macros et bouge avec le mouvement. Il ne montre pas encore le
+  spectre réel de la sortie.
+- SUPPOSE : les anneaux et les pastilles sont dessinés dans Humus avec les couleurs de pistes de la charte
+  (`colours::track`). À monter dans `droz::ui` par une PR `commun:` une fois la formule validée par Fx.
 - SUPPOSE : les moteurs sont un seul réglage de huit choix, tables et rapports de FM compris, pour garder les mêmes
   réglages (Forme, Épaisseur) quel que soit le moteur. Les quatre tables d'usine et les trois rapports de FM sont un
   premier jeu, à trier à l'écoute.
