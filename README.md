@@ -22,12 +22,12 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.23.1 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
 | **[Droz Oreille](plugins/oreille/FICHE.md)** | 0.4.0 | Zomban | Ecoute un musicien du live (energie | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Oreille-Setup.exe) |
 | **[Patafill](plugins/patafill/FICHE.md)** | 0.1.0 | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
+| **[Roseau](plugins/roseau/FICHE.md)** | 0.1.0 | Fx | Synthé à souffle | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Roseau-Setup.exe) |
 | **[Droz Snare](plugins/snare/FICHE.md)** | 0.2.0 | YoY | Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Snare-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
 | **[Droz Transi](plugins/transi/FICHE.md)** | 0.4.0 | YoY | Fabrique des transitions | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Transi-Setup.exe) |
 | **[Droz Master](https://github.com/droz-lab/plugins/tree/yoy/commun-centre-captures/plugins/master)** | 0.1.0 essai | YoY | Chaine de mastering a modules reordonnables | bientot |
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
-| **[Roseau](https://github.com/droz-lab/plugins/tree/fx/roseau-voix-au-souffle/plugins/roseau)** | 0.1.0 essai | Fx | Synthé à souffle | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Roseau-Setup.exe) |
 
 Windows signale un editeur inconnu : "Informations complementaires" puis "Executer quand meme".<br>
 [Participer](docs/ATELIER.md) · [Ou en est l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier) · [Proposer une idee](https://github.com/droz-lab/plugins/issues/new?template=idee-de-plugin.yml) · [Signaler un souci](https://github.com/droz-lab/plugins/issues/new?template=souci.yml) · [Zips Windows et Linux](https://github.com/droz-lab/plugins/releases)
