@@ -93,8 +93,7 @@ D'autres pages portent le reste (source, effets, mouvement, master). `l1_` exist
 |---|---|---|---|---|
 | `win_bars` | Duree | 1 a 16 mesures | 4 | la transition s'allonge, les courbes s'etirent |
 | `win_centre` | Centre | debut a fin de la fenetre | 31 % | la bascule arrive plus tot ou plus tard |
-| `rnd_amount` | Random | 0 a 100 % | 25 % | jusqu'ou le tirage s'eloigne de l'etat actuel |
-| `rnd_wild` | Random au-dela de 100 % | 0 a 50 % de plus | 0 % | les courbes deviennent sauvages |
+| `rnd_amount` | Random | 0 a 100 %, puis jusqu'a 150 % (suite de la meme jauge, parametre `rnd_wild`) | 25 % | jusqu'ou le tirage s'eloigne de l'etat actuel ; au-dela de 100 %, courbes sauvages |
 | `l1_vol` | Volume | silence a +6 dB | 0 dB | le niveau de la source, avant ses effets |
 | `l1_pitch` | Pitch | -48 a +48 demi-tons | 0 | la source monte ou descend |
 | `l1_lp` | Coupe-haut | 40 Hz a 20 kHz | 20 kHz | le son s'assombrit ou s'ouvre |
