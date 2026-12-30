@@ -3,6 +3,7 @@
 
 #include <complex>
 #include <cstdio>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -653,6 +654,250 @@ void testMolette()
               "molette : deux demi-tons par defaut, etendue reglee par RPN 0 seulement", nombre (haut, "Hz") + ", " + nombre (octave, "Hz"));
 }
 
+/** Un son sans aucun lien, Mouvement a fond : la base des tests du mouvement. */
+humus::Reglages sansLien()
+{
+    auto r = ouvert();
+    r.liens = {};
+    r.mouvement = 1.0f;
+    return r;
+}
+
+/** Joue une note tenue, la position de l'hote donnee a chaque bloc comme le fait le plugin. `noiresDe` : position en
+    noires a un echantillon donne, negative = hote a l'arret. */
+Son jouerCale (const humus::Reglages& r, int note, int total, int bloc, double bpm, const std::function<double (int)>& noiresDe,
+               std::vector<float>* valeurs = nullptr)
+{
+    humus::Moteur m;
+    m.preparer (48000.0);
+    m.regler (r);
+    m.noteOn (note, 0.7f);
+    Son s;
+    for (int n = 0; n < total; n += bloc)
+    {
+        const double noires = noiresDe (n);
+        m.transport (bpm, std::max (0.0, noires), noires >= 0.0);
+        m.regler (r);
+        s.ajouter (m, std::min (bloc, total - n));
+        if (valeurs != nullptr)
+            valeurs->push_back (m.valeurSource (humus::sOnde1));
+    }
+    return s;
+}
+
+void testMouvement()
+{
+    const double bpm = 138.0;
+    const auto enLecture = [bpm] (int n) { return n / 48000.0 * bpm / 60.0; };
+
+    // Les valeurs de note : dans l'ordre annonce, et toutes au-dessus de zero.
+    verifier (humus::noiresParTour (0) == 32.0 && humus::noiresParTour (3) == 4.0 && humus::noiresParTour (9) == 0.5
+                  && std::abs (humus::noiresParTour (13) * 6.0 - 1.0) < 1.0e-12 && humus::noiresParTour (14) == 0.125,
+              "durees d'un tour : huit mesures, une mesure, croche, triolet, triple croche");
+
+    // Les cinq formes restent entre -1 et 1 ; Hasard et Derive changent d'un tour a l'autre, et se refont a l'identique.
+    bool bornes = true;
+    for (int f = 0; f < 5; ++f)
+        for (int i = 0; i < 4000; ++i)
+        {
+            const float v = humus::Moteur::formeDOnde (static_cast<humus::FormeOnde> (f), (i % 100) / 100.0, i / 100 - 20, i % 3);
+            bornes = bornes && std::isfinite (v) && std::abs (v) <= 1.0f;
+        }
+    const auto tire = [] (int tour, int onde) { return humus::Moteur::formeDOnde (humus::FormeOnde::hasard, 0.3, tour, onde); };
+    const float finDeTour = humus::Moteur::formeDOnde (humus::FormeOnde::derive, 0.999999, 4, 1);
+    verifier (bornes && tire (3, 0) == tire (3, 0) && tire (3, 0) != tire (4, 0) && tire (3, 0) != tire (3, 1)
+                  && std::abs (finDeTour - tire (5, 1)) < 1.0e-3f,
+              "formes d'Onde : bornees, tirage seme, la Derive rejoint la valeur suivante");
+
+    // Calee au tempo : en lecture, l'Onde vaut ce que dit la position du morceau.
+    auto r = sansLien();
+    r.ondes[0] = { humus::FormeOnde::sinus, true, 6, 1.0f, false }; // une noire
+    r.liens[0] = { humus::sOnde1, humus::cCoupure1, 0.3f };
+    r.f1.coupure = 800.0f;
+    std::vector<float> valeurs;
+    jouerCale (r, 45, 96000, 64, bpm, enLecture, &valeurs);
+    double pire = 0.0;
+    for (size_t i = 100; i < valeurs.size(); ++i)
+    {
+        // La sortie adoucie sur 2 ms suit avec 2 ms de retard.
+        const double noires = ((static_cast<double> (i) + 1.0) * 64.0 / 48000.0 - 0.002) * bpm / 60.0;
+        pire = std::max (pire, std::abs (std::sin (2.0 * humus::pi * noires) - valeurs[i]));
+    }
+    verifier (pire < 0.02, "Onde calee : elle suit la position du morceau", nombre (100.0 * pire, "% d'ecart au pire"));
+
+    // Le meme son quelle que soit la taille du bloc.
+    r.ondes[0].forme = humus::FormeOnde::carre;
+    const auto petits = jouerCale (r, 45, 65536, 32, bpm, enLecture), grands = jouerCale (r, 45, 65536, 1024, bpm, enLecture);
+    float ecart = 0.0f;
+    for (size_t i = 0; i < petits.g.size(); ++i)
+        ecart = std::max (ecart, std::abs (petits.g[i] - grands.g[i]));
+    verifier (ecart < 1.0e-4f, "Onde calee : meme son en blocs de 32 et de 1024", nombre (db (ecart), "dB d'ecart au pire"));
+
+    // Un saut de position recale l'Onde (boucle de deux noires et quart), sans clic.
+    r.ondes[0].forme = humus::FormeOnde::rampe;
+    const auto boucle = [&enLecture] (int n) { return std::fmod (enLecture (n), 2.25); };
+    std::vector<float> enBoucle;
+    const auto saute = jouerCale (r, 45, 96000, 64, bpm, boucle, &enBoucle);
+    const int juste = static_cast<int> (std::ceil (2.25 * 60.0 / bpm * 48000.0 / 64.0)) + 12; // 16 ms apres le saut
+    const double attendu = 2.0 * std::fmod (std::fmod ((juste + 1) * 64.0 / 48000.0 * bpm / 60.0, 2.25), 1.0) - 1.0;
+    const auto droit = jouerCale (r, 45, 96000, 64, bpm, enLecture);
+    verifier (std::abs (enBoucle[static_cast<size_t> (juste)] - attendu) < 0.03
+                  && sautMax (saute.g, 4800, 96000) < 1.5f * sautMax (droit.g, 4800, 96000),
+              "boucle de l'hote : l'Onde se recale, sans clic");
+
+    // A l'arret : elle tourne seule au tempo. Une noire a 120 : deux tours par seconde.
+    r.ondes[0].forme = humus::FormeOnde::sinus;
+    valeurs.clear();
+    jouerCale (r, 45, 96000, 64, 120.0, [] (int) { return -1.0; }, &valeurs);
+    int montees = 0;
+    for (size_t i = 1; i < valeurs.size(); ++i)
+        montees += valeurs[i - 1] < 0.0f && valeurs[i] >= 0.0f ? 1 : 0;
+    verifier (montees == 3 || montees == 4, "hote a l'arret : l'Onde continue seule au tempo", std::to_string (montees) + " tours en deux secondes");
+
+    // Tempo ou position absurdes : rien ne casse.
+    bool fini = true;
+    for (const double t : { 0.0, -10.0, 1.0e9, std::nan (""), 20.0 })
+    {
+        const auto s = jouerCale (r, 45, 4800, 64, t, [] (int n) { return n % 128 == 0 ? 1.0e12 : std::nan (""); });
+        for (const float v : s.g)
+            fini = fini && std::isfinite (v) && std::abs (v) <= 1.0f;
+    }
+    verifier (fini, "tempo et position absurdes : sortie finie");
+
+    // Depart a la note : l'Onde repart de zero avec la note, sinon elle tourne sans s'en occuper.
+    for (const bool aLaNote : { false, true })
+    {
+        auto d = r;
+        d.ondes[0] = { humus::FormeOnde::rampe, false, 3, 1.0f, aLaNote };
+        humus::Moteur m;
+        m.preparer (48000.0);
+        m.regler (d);
+        m.noteOn (45, 0.7f);
+        Son s;
+        s.ajouter (m, 24000);
+        m.noteOn (52, 0.7f);
+        s.ajouter (m, 960);
+        const float v = m.valeurSource (humus::sOnde1);
+        verifier (aLaNote ? v < -0.9f : std::abs (v) < 0.1f, aLaNote ? "depart a la note : l'Onde repart" : "depart continu : la note ne change rien");
+    }
+
+    // Mouvement a zero, ou doses a zero : le son des potards, au bit pres.
+    auto nu = sansLien(), eteint = r, dosesNulles = r;
+    nu.f1.coupure = r.f1.coupure;
+    eteint.mouvement = 0.0f;
+    dosesNulles.liens[0].dose = 0.0f;
+    const auto sNu = jouerCale (nu, 45, 24000, 64, bpm, enLecture);
+    verifier (sNu.g == jouerCale (eteint, 45, 24000, 64, bpm, enLecture).g && sNu.g == jouerCale (dosesNulles, 45, 24000, 64, bpm, enLecture).g,
+              "Mouvement a zero, ou dose a zero : le son des potards");
+
+    // Un numero de source ou de cible inconnu est ignore.
+    auto inconnu = nu;
+    inconnu.liens[0] = { 12, humus::cCoupure1, 0.5f };
+    inconnu.liens[1] = { humus::sOnde1, 60, 0.5f };
+    inconnu.liens[2] = { -4, -7, 0.5f };
+    verifier (sNu.g == jouerCale (inconnu, 45, 24000, 64, bpm, enLecture).g, "source ou cible inconnue : ignoree");
+
+    // Chaque cible change le son, et ne claque pas sous un Carre a la croche.
+    auto riche = sansLien();
+    riche.a = { 2, 0.4f, 0.4f, 0.8f, 0, 0.0f, 0.0f };
+    riche.b = { 5, 0.4f, 0.3f, 0.6f, 0, 7.0f, 3.0f };
+    riche.routage = humus::Routage::serie;
+    riche.grave = riche.bruit = 0.4f;
+    riche.f1 = { humus::TypeFiltre::echelle, 900.0f, 0.4f, 0.4f, 0.4f };
+    riche.f2 = { humus::TypeFiltre::passeBas, 3000.0f, 0.4f, 0.4f, 0.4f };
+    riche.energie = riche.souffle = 0.6f;
+    riche.saturation = 0.4f;
+    riche.ondes[0] = { humus::FormeOnde::carre, true, 9, 1.0f, false };
+    const auto fixe = jouerCale (riche, 45, 48000, 64, bpm, enLecture);
+    std::string muettes;
+    bool finies = true;
+    for (int cible = 1; cible < humus::nombreDeCibles; ++cible)
+    {
+        auto lie = riche;
+        lie.liens[0] = { humus::sOnde1, cible, 0.4f };
+        const auto s = jouerCale (lie, 45, 48000, 64, bpm, enLecture);
+        double e = 0.0;
+        for (size_t i = 0; i < s.g.size(); ++i)
+        {
+            finies = finies && std::isfinite (s.g[i]) && std::abs (s.g[i]) <= 1.0f;
+            e += static_cast<double> (s.g[i] - fixe.g[i]) * (s.g[i] - fixe.g[i]);
+        }
+        if (std::sqrt (e / 48000.0) < 1.0e-4)
+            muettes += " " + std::to_string (cible);
+    }
+    verifier (finies && muettes.empty(), "chaque cible bouge le son", muettes.empty() ? "" : "sans effet :" + muettes);
+
+    // Un Carre sur le Souffle, le Niveau, la Coupure, la Saturation, la Hauteur : pas de clic. Le son : une basse douce.
+    for (const int cible : { (int) humus::cSouffle, (int) humus::cNiveauA, (int) humus::cCoupure1, (int) humus::cSaturation,
+                             (int) humus::cHauteur, (int) humus::cGrave })
+    {
+        auto doux = sansLien();
+        doux.f1.coupure = 250.0f;
+        doux.grave = 0.4f;
+        doux.a.niveau = doux.souffle = 0.6f;
+        doux.ondes[0] = { humus::FormeOnde::carre, true, 9, 1.0f, false };
+        const auto rendu = [&] (float dose, humus::FormeOnde forme) {
+            doux.ondes[0].forme = forme;
+            doux.liens[0] = { humus::sOnde1, cible, dose };
+            const auto s = jouerCale (doux, 40, 48000, 64, bpm, enLecture);
+            return sautMax (s.g, 4800, s.g.size());
+        };
+        // Reference : la meme cible tenue tout en haut et tout en bas (Hasard sans tour : ici un reglage fixe).
+        const auto tenue = [&] (float dose) {
+            auto f = doux;
+            f.liens[0] = { humus::sPression, cible, dose };
+            humus::Moteur m;
+            m.preparer (48000.0);
+            m.pression (1.0f);
+            m.regler (f);
+            m.noteOn (40, 0.7f);
+            Son s;
+            s.ajouter (m, 24000);
+            return sautMax (s.g, 9600, s.g.size());
+        };
+        const float bouge = rendu (0.3f, humus::FormeOnde::carre), reference = std::max (tenue (0.3f), tenue (-0.3f));
+        verifier (bouge < 1.6f * reference, "Carre sans clic, cible " + std::to_string (cible),
+                  "saut " + nombre (db (bouge), "dB") + ", tenu " + nombre (db (reference), "dB"));
+    }
+
+    // Lien retire puis rebranche ailleurs pendant la note : pas de saut, et le nouveau lien joue.
+    {
+        auto l = sansLien();
+        l.f1.coupure = 250.0f;
+        l.ondes[0] = { humus::FormeOnde::sinus, false, 3, 0.02f, false };
+        l.liens[0] = { humus::sPression, humus::cNiveauA, -0.5f };
+        humus::Moteur m;
+        m.preparer (48000.0);
+        m.pression (1.0f);
+        m.regler (l);
+        m.noteOn (40, 0.7f);
+        Son s;
+        s.ajouter (m, 24000);
+        const float avant = sautMax (s.g, 9600, 24000);
+        l.liens[0] = { humus::sPression, humus::cCoupure1, 0.2f };
+        m.regler (l);
+        s.ajouter (m, 24000);
+        const float pendant = sautMax (s.g, 24000, 26400), apres = sautMax (s.g, 38400, 48000);
+        verifier (pendant < 1.5f * std::max (avant, apres) && std::abs (m.mouvementDe (humus::cCoupure1) - 0.2f) < 0.01f
+                      && m.mouvementDe (humus::cNiveauA) == 0.0f,
+                  "lien rebranche pendant une note : sans saut");
+    }
+
+    // La Pression : a zero rien ne change, a fond le filtre s'ouvre, CC 121 la remet a zero.
+    {
+        auto p = sansLien();
+        p.f1.coupure = 300.0f;
+        const auto sans = jouerNote (p, 45, 24000);
+        p.liens[0] = { humus::sPression, humus::cCoupure1, 0.5f };
+        const auto repos = jouerNote (p, 45, 24000);
+        const auto appuye = jouerNote (p, 45, 24000, [] (humus::Moteur& m) { m.pression (1.0f); });
+        const auto remis = jouerNote (p, 45, 24000, [] (humus::Moteur& m) { m.pression (1.0f); m.controleur (121, 0); });
+        verifier (sans.g == repos.g && repos.g == remis.g
+                      && partAigue (appuye.g, 9600, 24000, 1500.0) > 2.0 * partAigue (repos.g, 9600, 24000, 1500.0),
+                  "Pression : elle ouvre le filtre, CC 121 la remet a zero");
+    }
+}
+
 void testAutomation()
 {
     // Chaque reglage continu saute d'un bout a l'autre pendant une note tenue : pas de saut plus grand que ce que
@@ -686,6 +931,8 @@ void testAutomation()
                         { "timbre", [] (R& r) -> float& { return r.timbre; }, 0.0f, 1.0f, deuxCouches },
                         { "epaisseur (macro)", [] (R& r) -> float& { return r.epaisseur; }, 0.0f, 1.0f, rien },
                         { "mouvement", [] (R& r) -> float& { return r.mouvement; }, 0.0f, 1.0f, sources },
+                        { "hauteur", [] (R& r) -> float& { return r.hauteur; }, -12.0f, 12.0f, rien },
+                        { "dose d'un lien", [] (R& r) -> float& { return r.liens[2].dose; }, -1.0f, 1.0f, [] (R& r) { r.mouvement = 1.0f; } },
                         { "espace", [] (R& r) -> float& { return r.espace; }, 0.0f, 1.0f, sources } };
     for (const auto& c : cas)
     {
@@ -914,6 +1161,7 @@ int main()
     testRoles();
     testMacros();
     testMolette();
+    testMouvement();
     testAutomation();
     testRelecture();
     testSolidite();
