@@ -10,9 +10,11 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, FX, plus tard
 batterie), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.5.0
-apporte les sons d'usine : seize jeux de trois sons (basse, mélodie, nappe), un par esthétique de Compost et un jeu
-acid. Quand Compost change de preset, chaque Humus prend tout seul le son de son rôle ; un cadenas le retient. À la
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.6.0
+donne à Humus les mêmes presets que Compost : ses 45 presets principaux, mêmes noms, même rangement, et Acid en plus.
+Chacun a trois sons (basse, mélodie, nappe). Quand Compost change de preset, pour tout le morceau ou pour une seule
+voix, chaque Humus prend tout seul le son de son rôle ; un cadenas le retient. Pour que le rock, le metal et le punk
+sonnent comme des guitares, un réglage Baffle s'ajoute après la saturation. À la
 main, une grille les montre tous d'un coup. Le reste est celui du palier 3, le mouvement : trois Ondes calées au tempo et la pression du clavier, que l'on glisse sur un
 réglage pour le faire bouger ; un anneau montre de combien, et l'écran, au centre, bouge avec le son. Elle doit
 tenir une basse qui ondule à la croche, une nappe qui s'ouvre sur deux mesures et une mélodie qui vibre, calées sur
@@ -38,7 +40,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 ## Signal
 
 - Entrée : notes MIDI, molette de hauteur, pression du clavier (aftertouch de canal), CC 1, 7, 11, 71, 74 (les
-  macros), CC 119 (le jeu de sons choisi par Compost), CC 120, 121 et 123, tempo et position de l'hôte. Pas d'entrée audio.
+  macros), CC 119 (le preset choisi par Compost), CC 120, 121 et 123, tempo et position de l'hôte. Pas d'entrée audio.
 - Rôles Basse et Mélodie : une seule note à la fois, la dernière jouée ; quand on la relâche, on revient à la note
   encore tenue. Rôles Nappe et Libre : huit notes en accord.
 - Chaque voix a quatre sources :
@@ -104,13 +106,18 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
     Souffle, Éclat, Timbre, Épaisseur et Espace. Pas la Durée, le Glissé, l'Accent, le Volume ni la macro Mouvement.
 - Les sons d'usine (`src/Sons.h`). Un son porte tous les réglages du timbre et du mouvement, avec les macros Mouvement
   et Espace. Il ne touche ni au Rôle, ni au Volume, ni au cadenas, ni aux macros Énergie, Souffle, Éclat, Timbre et
-  Épaisseur : ce sont celles qu'on joue ou que Compost pilote. Il se range dans un jeu (une esthétique) et un rôle. Numéros des jeux, stables à vie : 1 Classique, 2 Pop
-  rock, 3 Folk et country, 4 Metal, 5 Punk, 6 Blues, 7 Jazz, 8 Soul et funk, 9 Hip-hop, 10 Reggae, 11 Latin et Brésil,
-  12 Chillout et downtempo, 13 Electro, 14 Techno, 15 Psytrance et goa, 16 Acid (Compost n'a pas cette esthétique : ce
-  jeu se choisit à la main).
-- Le lien avec Compost : CC 119, sur n'importe quel canal, valeur = numéro du jeu. Humus pose le son de ce jeu pour son
-  rôle, si le cadenas est ouvert et si le numéro est nouveau. Le même numéro renvoyé (à chaque départ de lecture) ne
-  fait rien : les retouches restent.
+  Épaisseur : ce sont celles qu'on joue ou que Compost pilote. Il se range dans un preset et un
+  rôle. Les 45 presets principaux de Compost, numéros stables à vie (l'ordre de son `repertoire.json`, du plus lent au
+  plus rapide), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Le son Nappe d'un preset sert aussi
+  à la voix Accords, le son Mélodie à l'Arpège.
+- Tous les sons d'un rôle sortent au même niveau perçu (basse -24, mélodie -19,5, nappe -20,5 LUFS sur un motif de
+  Compost, et sur un accord tenu pour les nappes, à 3 dB près), par leur réglage Niveau : il agit tout au bout, la saturation ne change pas.
+- Baffle : le haut-parleur d'un ampli, après la saturation. Il retire ce qui est sous 80 Hz et au-dessus de 4 kHz
+  (24 dB par octave en haut), avec une bosse à 2,5 kHz. À zéro, il n'est pas calculé.
+- Le lien avec Compost : CC 119, sur n'importe quel canal. Valeur 21 à 65 : 20 + le numéro du preset. Valeur 1 à 15 :
+  l'esthétique qu'envoyait Compost 0.1.52, elle désigne le preset qui a remplacé son jeu (16 : Acid). Humus pose le son
+  de ce preset pour son rôle, si le cadenas est ouvert et si le preset est nouveau. Le même preset renvoyé (à chaque
+  départ de lecture) ne fait rien : les retouches restent.
 - Changement de son : la sortie s'efface en 5 ms, le son change, la sortie revient, en un dixième de seconde environ.
   Une note tenue continue avec le nouveau son. L'effacement ne dure jamais plus de 0,15 s, même si l'hôte est figé.
 - Les notes et les messages partent à l'échantillon près, quelle que soit la taille du bloc. Latence annoncée nulle.
@@ -135,15 +142,15 @@ FM ; les deux lignes règlent le même paramètre. Les réglages du filtre 2 son
 
 Dans l'en-tête, à droite du nom Humus, le son :
 
-- Le nom du son, suivi de « (modifié) » dès qu'un réglage a bougé, ou « Choisir un son ». Un clic ouvre la grille, posée
-  sur le haut de la fenêtre : une colonne par famille de Compost, une case par jeu, avec le nom du son pour le rôle en
+- Le nom du preset, suivi de « (modifié) » dès qu'un réglage a bougé, ou « Choisir un preset ». Un clic ouvre la grille, posée
+  sur le haut de la fenêtre : une colonne par famille de Compost, une case par preset (son nom, son tempo), avec le nom du son pour le rôle en
   cours. Elle reste ouverte pendant qu'on essaie ; un second clic sur le nom, ou Fermer, la referme.
-- Les deux flèches : le jeu précédent, le jeu suivant, pour le même rôle.
+- Les deux flèches : le preset précédent (plus lent), le suivant (plus rapide), pour le même rôle.
 - Avant : rend le son précédent avec ses retouches. Un second clic revient, pour comparer.
 - `cadenas`, Cadenas : Ouvert, Fermé (Ouvert). Fermé (orange), le son reste quand Compost change de preset ou quand on
   change de rôle. La grille et les flèches marchent toujours : c'est un choix à la main. Pas d'automation.
 
-Quand Compost change le son, le pied de la fenêtre dit lequel est arrivé.
+Quand Compost change le son, le pied de la fenêtre dit quel preset et quel son sont arrivés.
 
 Les huit macros :
 
@@ -173,7 +180,7 @@ Cadre « Couche A » et cadre « Couche B », les mêmes réglages avec le préf
 - `a_accord`, `b_accord`, Accord : -12 à +12 demi-tons (0). Une quinte au-dessus, une tierce...
 - `a_fin`, `b_fin`, Fin : -50 à +50 centièmes (0). Un léger décalage entre les deux couches les fait battre.
 
-Cadre « Grave, bruit, hauteur » :
+Cadre « Grave, bruit, sortie » :
 
 - `grave`, Grave : 0 à 100 % (0). Le niveau du son grave ajouté sous la note.
 - `grave_octave`, Octave du grave : Une octave dessous, Deux octaves dessous.
@@ -182,6 +189,7 @@ Cadre « Grave, bruit, hauteur » :
 - `bruit_couleur`, Couleur du bruit : 0 à 100 % (50). Sombre à gauche (un grondement), clair à droite (un chuintement).
 - `hauteur`, Hauteur : -12 à +12 demi-tons (0), en continu. Décale tout le son. Sert surtout de cible au mouvement :
   un vibrato (une Onde rapide, une petite Dose), une chute ou une montée (une Rampe, une grande Dose).
+- `niveau_son`, Niveau : -24 à +6 dB (0). Le niveau propre au son, tout au bout. Le Volume, lui, appartient au morceau.
 
 Cadre « Filtre 1 » et cadre « Filtre 2 », préfixe `f1_` ou `f2_` :
 
@@ -201,6 +209,8 @@ Cadre « Jeu » :
 - `geste`, Geste : Frappé, Pincé, Soufflé, Frotté, Tenu. La façon dont la note naît et s'éteint.
 - `duree`, Durée : 0 à 100 % (50). Étire le geste, de 8 fois plus court à 8 fois plus long.
 - `saturation`, Saturation : 0 à 100 % (20). Du propre au tordu, à niveau à peu près égal.
+- `baffle`, Baffle : 0 à 100 % (0). Le haut-parleur d'un ampli : retire le sifflant et l'extrême grave. Avec beaucoup de
+  saturation, une scie devient une guitare.
 - `glisse`, Glissé : 0 à 1000 ms (0). Le temps pour passer d'une note à la suivante.
 - `glisse_mode`, Quand glisser : Notes liées, Toujours. Voir Signal.
 - `accent`, Accent : 0 à 100 % (50). La force des notes accentuées (vélocité 100 et plus).
@@ -230,7 +240,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 - Aucune note : silence exact. Après la dernière note : silence exact une fois le relâchement fini (le moteur
   s'arrête et vide ses filtres).
 - Niveau maximal : huit voix, deux couches, grave et bruit à fond, résonance à fond, saturation à fond. La
-  saturation borne la somme à 0 dBFS par construction, puis le Souffle et le volume ne font que baisser. Une valeur
+  saturation borne la somme à 0 dBFS par construction, puis le Souffle et le volume ne font que baisser. Niveau peut
+  remonter de 6 dB : au-dessus de 0 dB, les crêtes s'arrondissent à partir de -4 dB et ne dépassent pas 0 dBFS. Une valeur
   non finie remet le moteur à neuf et sort du silence. Un réglage non fini est ignoré : la valeur d'avant reste.
 - Résonance à fond sur le filtre en échelle : il siffle seul à sa coupure, borné par sa propre saturation. Voulu.
 - Toutes les sources à zéro (couches, grave, bruit) : silence, sauf un filtre en échelle qui siffle.
@@ -253,14 +264,18 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Sans tempo ni position (hôte qui n'en donne pas) : 120, et l'Onde tourne seule. Changement de tempo : la vitesse
   suit au bloc suivant. Tempo hors de 20 à 999 : borné. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note
   off, ou jusqu'à un CC 123 ou 120.
-- Numéro de jeu 0 ou inconnu : ignoré. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
+- Valeur de CC 119 inconnue (0, 17 à 20, 66 et plus) : ignorée. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
 - Cadenas fermé puis rouvert : le son ne saute pas. Il suivra le prochain changement de preset.
-- Changer de rôle à la main : si le son n'est pas retouché et le cadenas ouvert, on prend le son du même jeu pour ce
-  rôle. Un Humus tout neuf reçoit le son du jeu que Compost a annoncé, sinon du jeu Psytrance et goa. Un son retouché reste. Un rôle changé par une
+- Changer de rôle à la main : si le son n'est pas retouché et le cadenas ouvert, on prend le son du même preset pour ce
+  rôle. Un Humus tout neuf reçoit le son du preset que Compost a annoncé, sinon de Psytrance. Un son retouché reste. Un rôle changé par une
   automation ne change pas le son.
-- Fenêtre fermée : le son suit Compost quand même. Pendant un export plus rapide que le temps réel, un changement de jeu
+- Fenêtre fermée : le son suit Compost quand même. Pendant un export plus rapide que le temps réel, un changement de preset
   n'est pas placé à l'échantillon près, et la sortie ne s'efface pas (un petit saut possible, jamais un trou) : mieux
-  vaut le jeu déjà posé avant d'exporter.
+  vaut le preset déjà posé avant d'exporter.
+- Projet enregistré avec la 0.5.0 : même son. Presque tous les sons ont été refaits ou remis à niveau depuis : le
+  nom du preset est alors suivi de « (modifié) », et le son ne suit pas un changement de rôle fait à la main. Compost ne
+  le recharge pas tant que le preset ne change pas ; mis à jour, il précise le preset d'une esthétique déjà reçue, ce
+  qui ne recharge rien non plus. Recliquer sur le preset dans la grille donne le nouveau son.
 - Projet enregistré avec la 0.4.0 ou avant : même son, et il se rouvre cadenas fermé, sans nom de son. L'ouvrir pour que
   Compost choisisse.
 - Mouvement à zéro, ou aucun lien : le son est exactement celui des potards, et les Ondes ne coûtent presque rien.
@@ -319,11 +334,12 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Pour le mouvement : la durée d'un tour au tempo, le calage sur la position de l'hôte (même son en blocs de 32 ou
   de 1024, recalage après un saut sans clic), les cinq formes, le départ à la note, chaque cible bouge, Mouvement à
   zéro rend le son des potards au bit près, un Carré sur le Souffle sans clic, la Pression, le Mouvement d'avant.
-- Les sons d'usine (`humus_sons`) : 48 sons, chacun sonne sans toucher le maximum et se tait, chaque esthétique de la
-  banque de Compost a son jeu, un son posé se relit tel quel, retouche, Avant, cadenas, numéro de Compost, rôle, projet
-  rouvert, projet de la 0.4.0, changement de son sans saut sur une note tenue, grille.
+- Les sons d'usine (`humus_sons`) : 138 sons, chacun sonne sans toucher le maximum et se tait, les presets de la
+  banque de Compost sont tous là (nom, numéro, tempo, famille), les deux codes du CC 119, un son posé se relit tel quel, retouche, Avant, cadenas, numéro de Compost, rôle, projet
+  rouvert, projets de la 0.5.0 et de la 0.4.0, changement de son sans saut sur une note tenue, grille.
 - `Humus_demo son <identifiant> <fichier.mid> <piste> <sortie.wav>` joue un son d'usine sur les notes de Compost. À
-  l'oreille : reconnaît-on l'esthétique ? Les trois sons d'un jeu tiennent-ils ensemble, au même niveau ?
+  l'oreille : reconnaît-on l'esthétique ? Les trois sons d'un preset tiennent-ils ensemble, au même niveau ?
+- `python outils/calibrer.py <Humus_demo>` mesure les niveaux et écrit `src/Niveaux.h` ; à relancer quand un son change.
 - `Humus_demo rendus <dossier>` écrit les phrases à écouter, et les mêmes en `.mid` pour les jouer dans Live :
   - `melodie.wav` (138 BPM, la mineur, 16 mesures) : huit mesures pincées (table Résonance et un carré une octave
     dessous, filtre en échelle), puis la même phrase soufflée (deux FM à l'octave, un peu de vibrato). Quelques notes

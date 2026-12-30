@@ -146,7 +146,8 @@ private:
 };
 
 //==============================================================================
-/** La grille des sons : une colonne par famille de Compost, une case par jeu, avec le nom du son pour le role en cours.
+/** La grille des sons : une colonne par famille de Compost, une case par preset, dans son ordre (du plus lent au
+    plus rapide), avec le nom du son pour le role en cours.
     Elle se pose sur le haut de la fenetre et reste ouverte tant qu'on essaie. */
 class GrilleSons final : public juce::Component
 {
@@ -158,11 +159,12 @@ public:
     void resized() override;
 
 private:
-    /** Une case : le nom du son en grand, l'esthetique dessous. */
+    /** Une case : le nom du preset et son tempo, le nom du son dessous. */
     struct Case final : public juce::TextButton
     {
         void paintButton (juce::Graphics&, bool survol, bool appui) override;
-        juce::String jeu;
+        juce::String preset, son;
+        int tempo = 0;
     };
     PluginProcessor& processor;
     juce::OwnedArray<Case> cases;
@@ -171,8 +173,8 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GrilleSons)
 };
 
-/** Le rang du son qu'un jeu donne au role en cours. Libre montre les sons de Nappe. */
-int rangPourLeRole (const PluginProcessor&, int numeroDeJeu);
+/** Le rang du son qu'un preset donne au role en cours. Libre montre les sons de Nappe. */
+int rangPourLeRole (const PluginProcessor&, int numero);
 
 //==============================================================================
 class PluginEditor final : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::Timer

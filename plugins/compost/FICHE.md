@@ -435,8 +435,9 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   mesure se la partagent, "%" pour une mesure tenue ou rejouee), dans l'ecriture du reglage Chiffrage, et suit chaque
   changement (case, de, banque, duree) tant qu'on n'y tape pas. Entree : la grille devient le cycle (2 a 8 accords,
   chacun de 1/2, 1, 2 ou 4 mesures ; "." tient l'accord d'avant, "%" repete la mesure, "?" laisse la case libre ; chaque
-  accord ecrit devient une case imposee, sa duree "comme la progression" quand c'est celle du reglage Duree, sinon la
-  sienne ; le reglage Accords prend leur nombre). Refusee : rien ne change, le curseur va au caractere fautif et le
+  accord ecrit devient une case imposee ; le reglage Accords prend leur nombre, le reglage Duree la duree la plus
+  courante de la grille (0.1.53 ; a egalite la sienne, sinon la plus courte) : ces cases restent "comme la progression" et
+  suivent Duree et sa macro, une case de duree differente garde la sienne). Refusee : rien ne change, le curseur va au caractere fautif et le
   message ("Grille refusee : caractere 5 (mesure 2) : ...") s'ecrit a droite du champ. Echap : revenir au cycle joue.
   Ecriture classique ou moderne lue toutes deux (celle du reglage d'abord). Pas un reglage : rien dans l'etat (les cases
   et durees qu'elle pose y sont deja). Entree sur la grille telle qu'elle joue ne pose rien (les cases libres le
