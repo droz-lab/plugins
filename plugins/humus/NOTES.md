@@ -10,6 +10,9 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.8.0 (31/12/2026) : l'écran végétal, même son, mêmes identifiants. Une vraie fougère au centre sert d'analyseur, les réglages sont
+  en miroir autour d'elle, la graine s'éclaire à chaque note. Habillage végétal commun avec Compost (PR `commun:` 424).
+  Validé par Fx sur maquette, pas encore vu dans Live. Suite : une plante par rôle. Détail : « La plante ».
 - v0.7.0 (30/12/2026) : les huit voix de Compost, à la demande de Fx (« dès que possible on intègre à humus les 8 voix »).
   Cinq rôles de plus (Accords, Arpège, Contrechant, Batterie, FX), un son par preset pour chacun : 230 de plus, 368 en
   tout. Réglés à la mesure sur les motifs de Compost, pas encore écoutés. Détail : « Les huit voix ». Suite : l'habillage
@@ -286,7 +289,6 @@ Ce qui a changé en le faisant (0.5.0) :
   matrice viennent avec l'atelier (palier 6). Une mesure vaut quatre noires, quelle que soit la signature.
 - Le calage n'a été vérifié qu'avec un hôte simulé : boucle et saut dans Live restent à essayer sur M2.
 - Le glisser-déposer a été vérifié en appelant le dépôt depuis un programme, pas à la souris dans un DAW.
-- L'écran ne montre pas le spectre réel de la sortie.
 - Le changement de moteur pendant une note peut faire un saut (la phase est gardée, pas l'onde).
 - Écran unique : la seconde ligne du moteur ne porte
   qu'une phrase en Analogique. Un double-clic sur une rangée de boutons ne remet pas le choix par défaut.
@@ -346,3 +348,20 @@ Un preset ajouté dans Compost : ajouter sa ligne avant Acid dans `preset()`, se
   un kit disparu donnait un kit au hasard, l'ancien kit pouvait jouer un coup au changement de preset, Hauteur et Niveau
   agissaient sans se voir. Laissé : la réverbe continue après CC 120.
 - Compost n'envoie le CC 119 aux voix Batterie et FX qu'à partir de la 0.1.54 (PR 420). Avant, choisir leur son à la main.
+
+## La plante : comment c'est fait (0.8.0, 31/12/2026)
+
+- Demandes de Fx : « la DA est encore trop loin du thème biologique visé », une interface symétrique, et surtout pas
+  d'images qui « font IA ». Trois maquettes dessinées ont été écartées pour cela ; une planche d'herbier scannée a
+  convaincu tout de suite. Référence citée : Synplant 2, « plus moderne sans le côté métallique ».
+- Source : *Polypodium vulgare*, Smithsonian, National Museum of Natural History, NMNH-01595974, domaine public (CC0),
+  http://n2t.net/ark:/65665/m3b4774663bffb4ab1bf77b1c21bc9416d . Détourée et redressée ; la graine est fabriquée.
+- `plantes/polypode.png` porte trois mesures par point : rouge = clarté, vert = numéro de partie, bleu = opacité.
+  Numéros : folioles de gauche 0 à 104, de droite 120 à 224 (huit par paire, de la pointe vers le bas, les valeurs
+  entre deux fondent une paire dans l'autre), tige 240, rhizome 244, graine 248.
+- `Plante` : la planche est mise à la taille des points de l'écran une fois par taille de fenêtre, puis chaque image
+  n'est qu'une lecture de table (partie, clarté) vers une couleur. Rien ne se redessine quand rien ne bouge.
+- Ajouter une plante : son PNG dans `plantes/`, une ligne dans `plugin.cmake`, une entrée dans `planteDuRole`.
+- Le fil audio copie la sortie dans un anneau d'atomiques, seulement quand une fenêtre est ouverte. Le spectre (FFT de
+  4096 points, 14 bandes de 40 Hz à 12 kHz, 3 dB de plus par octave) se calcule sur le fil de l'interface.
+- « 50 % » et non « 50.0 % » : les potards retirent les zéros inutiles à l'affichage, le paramètre ne change pas.

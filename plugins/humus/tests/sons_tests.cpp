@@ -596,8 +596,32 @@ void testerLaGrille (const juce::String& image)
         attendreLeSon (p, humus::rangDuSon (techno, role));
         attendre (p, 300);
         verifier (p.sonCourant() == humus::rangDuSon (techno, role), std::string ("... pose le son du preset : ") + libelle);
+        // La plante ecoute la sortie : une note remplit l'anneau et compte pour la graine.
+        const auto notes = p.notesJouees.load();
+        const bool frappes = PluginProcessor::joueDesFrappes (role);
+        for (const int note : { 36, 43, 48, 51, 55, 60 })
+        {
+            const auto m = juce::MidiMessage::noteOn (1, frappes || role == humus::Role::accords ? note : 36 + note / 12, 0.9f);
+            bloc (p, &m);
+            attendre (p, 35);
+        }
+        float crete = 0.0f;
+        for (const auto& v : p.ecoute[0])
+            crete = juce::jmax (crete, std::abs (v.load()));
+        verifier (p.notesJouees.load() >= notes + (frappes ? 1u : 6u) && crete > 0.001f, std::string ("... la plante entend ses notes : ") + libelle);
         photo ("-" + juce::String (libelle).toLowerCase());
+        const auto fin = juce::MidiMessage::allNotesOff (1);
+        bloc (p, &fin);
+        for (int note = 0; note < 128; ++note)
+        {
+            const auto m = juce::MidiMessage::noteOff (1, note);
+            bloc (p, &m);
+        }
     }
+    fenetre.reset();
+    const auto tete = p.teteEcoute.load();
+    attendre (p, 30);
+    verifier (p.ecoutes.load() == 0 && p.teteEcoute.load() == tete, "fenetre fermee : le son n'est plus copie pour l'ecran");
 }
 } // namespace
 

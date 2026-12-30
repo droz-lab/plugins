@@ -9,8 +9,9 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 ## Intention
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, batterie, FX), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.7.0
-donne à Humus les huit voix de Compost, à la demande de Fx (30/12/2026) : un Humus par piste, et tout le morceau sonne.
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. La version 0.8.0 change
+l'écran, pas le son : une vraie fougère au centre, les réglages en miroir autour d'elle, l'habillage végétal commun avec Compost. La 0.7.0
+a donné à Humus les huit voix de Compost, à la demande de Fx (30/12/2026) : un Humus par piste, et tout le morceau sonne.
 Les presets sont ceux de Compost : ses 45 presets principaux, mêmes noms, même rangement, et Acid en plus.
 Chacun a huit sons, un par voix. La batterie joue les kits de la Droz Drum Machine de Zomban, les FX sont fabriqués ici. Quand Compost change de preset, pour tout le morceau ou pour une seule
 voix, chaque Humus prend tout seul le son de son rôle ; un cadenas le retient. Pour que le rock, le metal et le punk
@@ -138,33 +139,48 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
 ## Reglages en facade
 
-Un seul écran, sans onglet ni liste déroulante (demande de Fx, 30/12/2026) : tout le son se voit d'un coup, dans le
-sens du signal. En haut les huit macros, quatre de chaque côté de l'écran ; puis les sources (Couche A, Couche B,
-Grave, bruit et hauteur) ; puis le routage, les deux filtres et le jeu ; en bas le mouvement (trois Ondes, la Pression, les
-liens). Chaque choix est une rangée de boutons, celui qui est allumé en orange.
+Un seul écran, sans onglet ni liste déroulante, en miroir autour d'une plante (demandes de Fx, 30 et 31/12/2026) : un
+imaginaire végétal, sans image qui « fait IA » ni métal. Fond vert très sombre, aucun cadre, des filets fins. Tout se
+lit de haut en bas, dans le sens du signal :
 
-En Batterie et en FX, le même écran : les huit pièces prennent la place des couches, huit cases à cliquer (« Essayer »)
-celle des filtres, Hauteur et Niveau passent dans le cadre « Jeu », et l'écran central montre quelle pièce vient de frapper. Ce qui ne sert pas à ces rôles est caché.
+- en haut, les rôles, d'un bord à l'autre. Le trait sous chacun a la couleur de sa voix dans Compost ;
+- colonne de gauche : Couche A, le grave et la Hauteur, Filtre 1, Geste, Ondes 1 et 2 ;
+- colonne de droite, en miroir : Couche B, le bruit et le glissé, Filtre 2, Routage, Onde 3 et Pression ;
+- autour des feuilles, les huit macros : le geste à gauche, l'ampleur à droite ;
+- autour de la tige, le jeu (Durée, Accent, Glissé, Saturation, Baffle, Niveau), puis les huit liens.
 
-Faire bouger un réglage : on attrape la pastille d'une source (Onde 1, 2, 3 ou Pression) et on la lâche sur un
-potard. Un lien se crée, à +25 %. Le potard porte alors un anneau de la couleur de la source, qui montre jusqu'où le
-réglage va, et un point qui montre où il est. Le cadre « Liens » liste les liens : pour chacun sa source (une
-pastille de couleur), son réglage, un curseur pour la Dose et une croix pour le retirer.
+Les potards sont en miroir d'un côté à l'autre. Les rangées de boutons gardent le même ordre des deux côtés, pour ne
+pas avoir à relire. Un choix allumé est vert ; l'orange ne montre que ce qui sonne en ce moment.
 
-L'écran, au centre : à gauche l'onde des deux couches, à droite la courbe des filtres et, en grisé, ce que le rôle
+La plante est l'analyseur : une vraie fougère (le polypode commun), prise sur une planche d'herbier. Chaque paire de
+folioles est une bande de fréquence, le grave près des racines, l'aigu à la pointe ; le côté gauche écoute la voie
+gauche, le droit la voie droite. Une foliole s'éclaire quand sa bande sonne. La graine, en bas, passe à l'orange à
+chaque note. Une fougère n'a pas de graine : c'est une licence voulue.
+
+En Batterie et en FX, le même écran : les huit pièces prennent la place des couches et des filtres, quatre de chaque
+côté. Le nom de la pièce est un bouton : un clic la fait sonner, et son point passe à l'orange à chaque frappe.
+Hauteur prend la place de Glissé. Geste, Routage et Baffle, sans effet pour ces rôles, sont estompés.
+
+Faire bouger un réglage : on attrape une source (Onde 1, 2, 3 ou Pression) et on la lâche sur un potard. Un lien se
+crée, à +25 %. Le potard porte alors un anneau, avec le numéro de la source au bout (P pour la Pression), qui montre
+jusqu'où le réglage va, et un point qui montre où il est. Les liens se lisent de part et d'autre de la tige : pour
+chacun le numéro de sa source, son réglage, un curseur pour la Dose et une croix pour le retirer. Les places qui
+restent sont marquées « libre ».
+
+À côté du nom de chaque couche, son onde ; à côté du nom de chaque filtre, sa courbe avec, en voile, ce que le rôle
 laisse à la basse. Tout y bouge avec le mouvement, tel que le son bouge.
 Le moteur d'une couche se choisit sur deux lignes, la famille (Analogique, Table, FM) puis la table ou la couleur de
 FM ; les deux lignes règlent le même paramètre. Les réglages du filtre 2 sont estompés tant que le routage est
-« Filtre 1 seul ».
+« Filtre 1 ».
 
-Dans l'en-tête, à droite du nom Humus, le son :
+Dans l'en-tête, autour du nom Humus, le son :
 
 - Le nom du preset, suivi de « (modifié) » dès qu'un réglage a bougé, ou « Choisir un preset ». Un clic ouvre la grille, posée
   sur le haut de la fenêtre : une colonne par famille de Compost, une case par preset (son nom, son tempo), avec le nom du son pour le rôle en
   cours. Elle reste ouverte pendant qu'on essaie ; un second clic sur le nom, ou Fermer, la referme.
 - Les deux flèches : le preset précédent (plus lent), le suivant (plus rapide), pour le même rôle.
 - Avant : rend le son précédent avec ses retouches. Un second clic revient, pour comparer.
-- `cadenas`, Cadenas : Ouvert, Fermé (Ouvert). Fermé (orange), le son reste quand Compost change de preset ou quand on
+- `cadenas`, Cadenas : Ouvert, Fermé (Ouvert). Fermé (bouton allumé), le son reste quand Compost change de preset ou quand on
   change de rôle. La grille et les flèches marchent toujours : c'est un choix à la main. Pas d'automation.
 
 Quand Compost change le son, le pied de la fenêtre dit quel preset et quel son sont arrivés.
@@ -407,8 +423,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 
 La suite du plan, dans l'ordre des paliers : effets et ducking interne (4), façade à thème et presets (5), atelier
 complet avec éditeur et import de tables, mouvement par note et enveloppes en plus (6), samples (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch par note, pas de MPE pour l'instant.
-L'écran ne montre pas encore le spectre réel de la sortie. L'habillage est celui de la charte, avec des mots techniques simples : la façade à thème vient au
-palier 5, après une maquette. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
+Les mots restent techniques et simples : des noms à thème viendront au palier 5. Une plante par rôle vient
+après la 0.8.0. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
 garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à charger, c'est la Drum Machine qui les a.
 
 ## Questions ouvertes
@@ -451,10 +467,14 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
 - SUPPOSE : un réglage Hauteur (±12 demi-tons) est ajouté à côté du grave et du bruit, surtout pour servir de cible (vibrato,
   chutes).
 - SUPPOSE : une mesure vaut quatre noires pour les Ondes, quelle que soit la signature du morceau.
-- SUPPOSE : l'écran « central » est au milieu des macros et bouge avec le mouvement. Il ne montre pas encore le
-  spectre réel de la sortie.
-- SUPPOSE : les anneaux et les pastilles sont dessinés dans Humus avec les couleurs de pistes de la charte
-  (`colours::track`). À monter dans `droz::ui` par une PR `commun:` une fois la formule validée par Fx.
+- Décidé par Fx le 31/12/2026, sur la maquette : la fougère au centre (« oui bien mieux »), avec la graine dont elle
+  sort ; les mêmes couleurs par rôle que Compost et une interface ressemblante ; à terme, une plante différente par rôle.
+- SUPPOSE : les plantes des autres rôles, proposées à Fx sur planche : trèfle des prés (Accords), grande prêle
+  (Arpège), sceau de Salomon (Mélodie), capillaire (Nappe), vesce à épis (Contrechant), rhinanthe (Batterie),
+  pissenlit (FX), la graine seule (Libre). En attendant, la fougère pour tous.
+- SUPPOSE : les Ondes et la Pression n'ont plus de couleur, un numéro suffit : les couleurs vives disent le rôle.
+- SUPPOSE : les anneaux et les numéros de source sont dessinés dans Humus. À monter dans `droz::ui` par une PR
+  `commun:` quand un second plugin s'en servira.
 - SUPPOSE : les moteurs sont un seul réglage de huit choix, tables et rapports de FM compris, pour garder les mêmes
   réglages (Forme, Épaisseur) quel que soit le moteur. Les quatre tables d'usine et les trois rapports de FM sont un
   premier jeu, à trier à l'écoute.

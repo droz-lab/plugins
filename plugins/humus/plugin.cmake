@@ -32,3 +32,8 @@ add_executable(${cible}_demo "${dir}/outils/demo.cpp" "${dir}/src/frappes/Batter
 target_include_directories(${cible}_demo PRIVATE "${dir}/src" "${CMAKE_SOURCE_DIR}/plugins" "${moteur_batterie}")
 target_link_libraries(${cible}_demo PRIVATE droz::live droz::dsp)
 set_target_properties(${cible}_demo PROPERTIES FOLDER "plugins/${dossier}")
+
+# Les plantes de l'ecran (planches d'herbier du Smithsonian, CC0 : NOTES.md, « La plante »).
+juce_add_binary_data(humus_plantes NAMESPACE HumusPlantes HEADER_NAME HumusPlantes.h SOURCES "${dir}/plantes/polypode.png")
+set_target_properties(humus_plantes PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
+target_link_libraries(${cible} PRIVATE humus_plantes)
