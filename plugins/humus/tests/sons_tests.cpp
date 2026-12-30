@@ -1,0 +1,326 @@
+// Tests des sons d'usine de Humus : la table (sans JUCE), puis le plugin (pose, retouche, role, cadenas, message de
+// Compost, etat, projet d'avant). Lances par ctest : humus_sons.
+#include "PluginProcessor.h"
+
+#include <cstdio>
+#include <set>
+#include <memory>
+#include <string>
+#include <thread>
+
+namespace
+{
+int echecs = 0;
+void verifier (bool condition, const std::string& quoi, const std::string& detail = {})
+{
+    std::printf ("%s  %s%s%s\n", condition ? "ok   " : "ECHEC", quoi.c_str(), detail.empty() ? "" : " : ", detail.c_str());
+    if (! condition)
+        ++echecs;
+}
+
+float valeur (PluginProcessor& p, const char* id) { return p.apvts.getRawParameterValue (id)->load(); }
+void regler (PluginProcessor& p, const char* id, float v)
+{
+    auto* parametre = p.apvts.getParameter (id);
+    parametre->setValueNotifyingHost (parametre->convertTo0to1 (v));
+}
+
+/** Un bloc de son, avec un message au debut s'il y en a un. Rend la crete. */
+float bloc (PluginProcessor& p, const juce::MidiMessage* message = nullptr)
+{
+    juce::AudioBuffer<float> b (2, 512);
+    b.clear();
+    juce::MidiBuffer midi;
+    if (message != nullptr)
+        midi.addEvent (*message, 0);
+    p.processBlock (b, midi);
+    return b.getMagnitude (0, 512);
+}
+/** L'essai tourne sur son propre fil et tient le fil de l'interface. Il ne le rend que pour laisser passer la minuterie
+    du plugin (JUCE n'offre pas de boucle de messages bornee sans option de compilation). */
+std::unique_ptr<juce::MessageManagerLock> prise;
+template <typename Travail>
+void laisserPasser (int ms, Travail&& travail)
+{
+    prise.reset();
+    const auto fin = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+    while (juce::Time::getMillisecondCounter() < fin)
+    {
+        travail();
+        juce::Thread::sleep (3);
+    }
+    prise = std::make_unique<juce::MessageManagerLock>();
+}
+/** Laisse passer le temps : la minuterie du plugin et des blocs de son. */
+void attendre (PluginProcessor& p, int ms)
+{
+    laisserPasser (ms, [&p] { bloc (p); });
+}
+void envoyerJeu (PluginProcessor& p, int numero)
+{
+    const auto m = juce::MidiMessage::controllerEvent (4, humus::controleurDuJeu, numero);
+    bloc (p, &m);
+    attendre (p, 250);
+}
+
+void testerLaTable()
+{
+    const auto& sons = humus::sonsDUsine();
+    verifier (sons.size() == 48, "seize jeux de trois sons");
+    std::set<std::string> ids, noms;
+    bool places = true, bornes = true, liens = true, sonnent = true, bas = true, seTaisent = true;
+    std::string lesquels;
+    for (size_t i = 0; i < sons.size(); ++i)
+    {
+        const auto& s = sons[i];
+        ids.insert (s.id);
+        noms.insert (s.nom);
+        places = places && humus::rangDuSon (s.jeu, s.role) == (int) i && s.reglages.role == s.role && humus::rangDuSon (s.id) == (int) i;
+        const auto& r = s.reglages;
+        for (const float v : { r.a.forme, r.a.epaisseur, r.a.niveau, r.b.forme, r.b.epaisseur, r.b.niveau, r.grave, r.bruit, r.bruitCouleur, r.f1.resonance,
+                               r.f1.balayage, r.f1.suivi, r.f2.resonance, r.f2.balayage, r.f2.suivi, r.duree, r.saturation, r.accent, r.espace, r.mouvement, r.glisse })
+            bornes = bornes && v >= 0.0f && v <= 1.0f;
+        for (const auto& l : r.liens)
+            liens = liens && (l.source == humus::sAucune || (l.source < humus::nombreDeSources && l.cible > 0 && l.cible < humus::nombreDeCibles && std::abs (l.dose) <= 1.0f));
+
+        // Une seconde de note, puis le relachement : le son sort, reste loin du maximum, et finit par se taire.
+        humus::Moteur m;
+        m.preparer (48000.0);
+        m.regler (r);
+        std::vector<float> g (48000 * 9), d (g.size());
+        const int note = s.role == humus::Role::basse ? 40 : (s.role == humus::Role::melodie ? 74 : 62);
+        m.noteOn (note, 0.63f);
+        m.rendre (g.data(), d.data(), 48000);
+        m.noteOff (note);
+        m.rendre (g.data() + 48000, d.data() + 48000, 48000 * 8);
+        float crete = 0.0f, fin = 0.0f;
+        for (size_t k = 0; k < g.size(); ++k)
+        {
+            crete = std::max ({ crete, std::abs (g[k]), std::abs (d[k]) });
+            if (k >= g.size() - 4800)
+                fin = std::max ({ fin, std::abs (g[k]), std::abs (d[k]) });
+        }
+        if (crete < 0.03f || crete > 0.9f || fin > 0.0f)
+            lesquels += std::string (s.id) + " " + std::to_string (crete) + " " + std::to_string (fin) + "  ";
+        sonnent = sonnent && crete >= 0.03f;
+        bas = bas && crete <= 0.9f;
+        seTaisent = seTaisent && fin <= 0.0f;
+    }
+    verifier (ids.size() == sons.size() && noms.size() == sons.size(), "identifiants et noms tous differents");
+    verifier (places, "chaque son est a sa place (jeu, role, identifiant)");
+    verifier (bornes, "reglages dans leur course");
+    verifier (liens, "liens valables");
+    verifier (sonnent && bas, "chaque son sort, sans toucher le maximum", lesquels);
+    verifier (seTaisent, "chaque son se tait apres la note", lesquels);
+}
+
+/** Les esthetiques de la banque de Compost ont toutes leur jeu : une de plus la-bas fait rougir ce test. */
+void testerLaBanqueDeCompost()
+{
+    const auto banque = juce::JSON::parse (juce::File (HUMUS_REPERTOIRE).loadFileAsString());
+    juce::StringArray la, ici;
+    if (const auto* presets = banque.getProperty ("presets", {}).getArray())
+        for (const auto& p : *presets)
+            la.addIfNotAlreadyThere (p.getProperty ("esthetique", {}).toString());
+    for (int n = 1; n <= humus::nombreDeJeux; ++n)
+        if (juce::String (humus::jeu (n).cle).isNotEmpty())
+            ici.add (humus::jeu (n).cle);
+    la.sort (false);
+    ici.sort (false);
+    verifier (! la.isEmpty() && la == ici, "un jeu par esthetique de Compost", (la.joinIntoString (", ") + " / " + ici.joinIntoString (", ")).toStdString());
+}
+
+void testerLePlugin()
+{
+    PluginProcessor p;
+    p.enableAllBuses();
+    p.setRateAndBufferSizeDetails (48000.0, 512);
+    p.prepareToPlay (48000.0, 512);
+
+    // Chaque son pose se relit tel quel : ce qu'on entend dans le plugin est ce que dit la table.
+    bool fidele = true;
+    std::string ou;
+    regler (p, "volume", -12.0f);
+    regler (p, "m_eclat", 30.0f);
+    for (size_t i = 0; i < humus::sonsDUsine().size(); ++i)
+    {
+        p.poserSon ((int) i);
+        const auto lu = p.lireReglages();
+        const auto& r = humus::sonsDUsine()[i].reglages;
+        const auto pres = [] (float a, float b, float t) { return std::abs (a - b) <= t; };
+        const bool ok = lu.a.moteur == r.a.moteur && lu.b.octave == r.b.octave && pres (lu.a.niveau, r.a.niveau, 0.001f) && pres (lu.b.fin, r.b.fin, 0.06f)
+                        && pres (lu.f1.coupure, r.f1.coupure, 1.0f) && lu.f1.type == r.f1.type && lu.routage == r.routage && lu.geste == r.geste
+                        && pres (lu.saturation, r.saturation, 0.001f) && pres (lu.glisse, r.glisse, 0.001f) && lu.phaseZero == r.phaseZero
+                        && lu.ondes[0].pas == r.ondes[0].pas && lu.ondes[2].auTempo == r.ondes[2].auTempo && pres (lu.ondes[2].hertz, r.ondes[2].hertz, 0.01f)
+                        && lu.liens[0].cible == r.liens[0].cible && lu.liens[7].source == r.liens[7].source && pres (lu.liens[7].dose, r.liens[7].dose, 0.0002f)
+                        && ! p.sonModifie();
+        if (! ok)
+            ou += std::string (humus::sonsDUsine()[i].id) + " ";
+        fidele = fidele && ok;
+    }
+    verifier (fidele, "un son pose se relit tel quel", ou);
+    verifier (p.role() == humus::Role::basse && std::abs (valeur (p, "volume") + 12.0f) < 0.02f && std::abs (valeur (p, "m_eclat") - 30.0f) < 0.2f,
+              "le role, le volume et les macros jouees ne bougent pas");
+
+    // Retouche et retour.
+    const int basseTechno = humus::rangDuSon (14, humus::Role::basse), bassePsy = humus::rangDuSon (15, humus::Role::basse);
+    p.poserSon (basseTechno);
+    regler (p, "f1_coupure", 1234.0f);
+    verifier (p.sonModifie(), "une retouche se voit");
+    p.poserSon (bassePsy);
+    p.revenir();
+    verifier (p.sonCourant() == basseTechno && p.sonModifie() && std::abs (valeur (p, "f1_coupure") - 1234.0f) < 2.0f, "« Avant » rend le son et ses retouches");
+    p.revenir();
+    verifier (p.sonCourant() == bassePsy && ! p.sonModifie(), "un second « Avant » revient");
+
+    // Compost.
+    envoyerJeu (p, 14);
+    verifier (p.sonCourant() == basseTechno, "le numero de Compost pose le son de son jeu");
+    regler (p, "f1_coupure", 900.0f);
+    envoyerJeu (p, 14);
+    verifier (p.sonModifie(), "le meme numero, renvoye, laisse les retouches");
+    regler (p, "cadenas", 1.0f);
+    envoyerJeu (p, 15);
+    verifier (p.sonCourant() == basseTechno && p.sonModifie(), "cadenas ferme : le son reste");
+    regler (p, "cadenas", 0.0f);
+    envoyerJeu (p, 15);
+    verifier (p.sonCourant() == basseTechno, "cadenas rouvert : seul un nouveau numero change le son");
+    envoyerJeu (p, 99);
+    envoyerJeu (p, 0);
+    verifier (p.sonCourant() == basseTechno, "numero inconnu : rien");
+    envoyerJeu (p, 12);
+    verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::basse), "un nouveau numero change le son");
+    regler (p, "role", 1.0f);
+    envoyerJeu (p, 13);
+    verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::basse), "role Libre : Compost ne touche pas au son");
+
+    // Le role choisi a la main.
+    regler (p, "role", 3.0f);
+    p.roleChoisi();
+    attendre (p, 250);
+    verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::nappe), "un son non retouche suit le role, dans son jeu");
+    regler (p, "a_forme", 77.0f);
+    regler (p, "role", 2.0f);
+    p.roleChoisi();
+    attendre (p, 250);
+    verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::nappe), "un son retouche reste quand on change de role");
+
+    // Un changement pendant une note tenue : la sortie s'efface puis revient, sans saut.
+    {
+        regler (p, "role", 3.0f);
+        p.poserSon (humus::rangDuSon (15, humus::Role::nappe));
+        const auto note = juce::MidiMessage::noteOn (1, 60, 0.7f);
+        bloc (p, &note);
+        attendre (p, 400);
+        p.demanderSon (humus::rangDuSon (6, humus::Role::nappe));
+        float mini = 1.0f;
+        laisserPasser (300, [&] { mini = std::min (mini, bloc (p)); });
+        verifier (mini < 0.001f, "la sortie s'efface pendant le changement");
+        verifier (bloc (p) > 0.005f, "la note tenue continue avec le nouveau son");
+    }
+
+    // L'etat.
+    p.poserSon (humus::rangDuSon (6, humus::Role::nappe));
+    p.suivreCompost (6);
+    regler (p, "f1_coupure", 3000.0f);
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    PluginProcessor q;
+    q.prepareToPlay (48000.0, 512);
+    q.setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (q.sonCourant() == p.sonCourant() && q.sonModifie() && ! q.cadenasFerme(), "le projet garde le son, ses retouches et le cadenas");
+    envoyerJeu (q, 6);
+    verifier (q.sonModifie(), "projet rouvert : le numero deja recu ne recharge rien");
+
+    // Un projet de la 0.4.0 : ni son, ni cadenas. Il se rouvre cadenas ferme.
+    if (auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize()))
+    {
+        xml->setAttribute ("version_etat", 5);
+        xml->removeAttribute ("son");
+        xml->removeAttribute ("jeu_recu");
+        for (auto* e = xml->getFirstChildElement(); e != nullptr; e = e->getNextElement())
+            if (e->getStringAttribute ("id") == "cadenas")
+            {
+                xml->removeChildElement (e, true);
+                break;
+            }
+        juce::MemoryBlock ancien;
+        juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        PluginProcessor v;
+        v.prepareToPlay (48000.0, 512);
+        v.setStateInformation (ancien.getData(), (int) ancien.getSize());
+        envoyerJeu (v, 14);
+        verifier (v.cadenasFerme() && v.sonCourant() == -1 && std::abs (valeur (v, "f1_coupure") - 3000.0f) < 5.0f,
+                  "un projet de la 0.4.0 garde son son, meme si Compost envoie un numero");
+    }
+
+    // Un Humus tout neuf : choisir un role donne un son.
+    {
+        PluginProcessor neuf;
+        neuf.prepareToPlay (48000.0, 512);
+        regler (neuf, "role", 3.0f);
+        neuf.roleChoisi();
+        attendre (neuf, 250);
+        verifier (neuf.sonCourant() == humus::rangDuSon (humus::jeuDeDepart, humus::Role::nappe), "Humus tout neuf : le role choisi apporte son son");
+    }
+}
+
+/** L'interface : la grille s'ouvre d'un clic sur le nom, une case pose son son. `image` garde une capture grille ouverte. */
+void testerLaGrille (const juce::String& image)
+{
+    PluginProcessor p;
+    p.prepareToPlay (48000.0, 512);
+    p.poserSon (humus::rangDuSon (15, humus::Role::basse));
+    std::unique_ptr<juce::AudioProcessorEditor> fenetre (p.createEditor());
+    fenetre->setSize (1200, 880);
+    std::function<juce::TextButton*(juce::Component&, const juce::String&)> trouver = [&] (juce::Component& c, const juce::String& nom) -> juce::TextButton* {
+        for (auto* enfant : c.getChildren())
+        {
+            if (auto* b = dynamic_cast<juce::TextButton*> (enfant); b != nullptr && b->getButtonText().startsWith (nom))
+                return b;
+            if (auto* b = trouver (*enfant, nom))
+                return b;
+        }
+        return nullptr;
+    };
+    attendre (p, 300);
+    const auto nomDe = [] (int jeu) { return juce::String::fromUTF8 (humus::sonsDUsine()[(size_t) humus::rangDuSon (jeu, humus::Role::basse)].nom); };
+    auto* nom = trouver (*fenetre, nomDe (15));
+    verifier (nom != nullptr, "l'en-tete montre le nom du son");
+    if (nom == nullptr)
+        return;
+    nom->onClick();
+    auto* boite = trouver (*fenetre, nomDe (14));
+    verifier (boite != nullptr && boite->getParentComponent()->isVisible(), "un clic sur le nom ouvre la grille");
+    if (boite != nullptr)
+        boite->onClick();
+    attendre (p, 400);
+    verifier (p.sonCourant() == humus::rangDuSon (14, humus::Role::basse) && nom->getButtonText().startsWith (nomDe (14)), "une case pose son son et l'en-tete suit");
+    if (image.isNotEmpty())
+    {
+        juce::FileOutputStream sortie { juce::File (image) };
+        sortie.setPosition (0);
+        sortie.truncate();
+        juce::PNGImageFormat().writeImageToStream (fenetre->createComponentSnapshot (fenetre->getLocalBounds(), true, 2.0f), sortie);
+    }
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    const juce::String image (argc > 1 ? argv[1] : "");
+    testerLaTable();
+    testerLaBanqueDeCompost();
+    std::thread essai ([image] {
+        prise = std::make_unique<juce::MessageManagerLock>();
+        testerLePlugin();
+        testerLaGrille (image);
+        prise.reset();
+        juce::MessageManager::getInstance()->stopDispatchLoop();
+    });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    essai.join();
+    std::printf (echecs == 0 ? "\nTous les tests passent.\n" : "\n%d echec(s).\n", echecs);
+    return echecs == 0 ? 0 : 1;
+}

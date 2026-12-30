@@ -10,8 +10,10 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, FX, plus tard
 batterie), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.4.0
-est le palier 3, le mouvement : trois Ondes calées au tempo et la pression du clavier, que l'on glisse sur un
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.5.0
+apporte les sons d'usine : seize jeux de trois sons (basse, mélodie, nappe), un par esthétique de Compost et un jeu
+acid. Quand Compost change de preset, chaque Humus prend tout seul le son de son rôle ; un cadenas le retient. À la
+main, une grille les montre tous d'un coup. Le reste est celui du palier 3, le mouvement : trois Ondes calées au tempo et la pression du clavier, que l'on glisse sur un
 réglage pour le faire bouger ; un anneau montre de combien, et l'écran, au centre, bouge avec le son. Elle doit
 tenir une basse qui ondule à la croche, une nappe qui s'ouvre sur deux mesures et une mélodie qui vibre, calées sur
 le morceau. Le reste est celui du palier 2 (deux couches à moteur interchangeable, grave, bruit, deux filtres avec
@@ -36,7 +38,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 ## Signal
 
 - Entrée : notes MIDI, molette de hauteur, pression du clavier (aftertouch de canal), CC 1, 7, 11, 71, 74 (les
-  macros), CC 120, 121 et 123, tempo et position de l'hôte. Pas d'entrée audio.
+  macros), CC 119 (le jeu de sons choisi par Compost), CC 120, 121 et 123, tempo et position de l'hôte. Pas d'entrée audio.
 - Rôles Basse et Mélodie : une seule note à la fois, la dernière jouée ; quand on la relâche, on revient à la note
   encore tenue. Rôles Nappe et Libre : huit notes en accord.
 - Chaque voix a quatre sources :
@@ -100,6 +102,17 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   - Réglages qui peuvent bouger : Forme, Épaisseur, Niveau, Accord et Fin de chaque couche, Grave, Bruit, Couleur du
     bruit, Coupure, Résonance, Balayage et Suivi de chaque filtre, Hauteur, Saturation, et les macros Énergie,
     Souffle, Éclat, Timbre, Épaisseur et Espace. Pas la Durée, le Glissé, l'Accent, le Volume ni la macro Mouvement.
+- Les sons d'usine (`src/Sons.h`). Un son porte tous les réglages du timbre et du mouvement, avec les macros Mouvement
+  et Espace. Il ne touche ni au Rôle, ni au Volume, ni au cadenas, ni aux macros Énergie, Souffle, Éclat, Timbre et
+  Épaisseur : ce sont celles qu'on joue ou que Compost pilote. Il se range dans un jeu (une esthétique) et un rôle. Numéros des jeux, stables à vie : 1 Classique, 2 Pop
+  rock, 3 Folk et country, 4 Metal, 5 Punk, 6 Blues, 7 Jazz, 8 Soul et funk, 9 Hip-hop, 10 Reggae, 11 Latin et Brésil,
+  12 Chillout et downtempo, 13 Electro, 14 Techno, 15 Psytrance et goa, 16 Acid (Compost n'a pas cette esthétique : ce
+  jeu se choisit à la main).
+- Le lien avec Compost : CC 119, sur n'importe quel canal, valeur = numéro du jeu. Humus pose le son de ce jeu pour son
+  rôle, si le cadenas est ouvert et si le numéro est nouveau. Le même numéro renvoyé (à chaque départ de lecture) ne
+  fait rien : les retouches restent.
+- Changement de son : la sortie s'efface en 5 ms, le son change, la sortie revient, en un dixième de seconde environ.
+  Une note tenue continue avec le nouveau son.
 - Les notes et les messages partent à l'échantillon près, quelle que soit la taille du bloc. Latence annoncée nulle.
 
 ## Reglages en facade
@@ -119,6 +132,18 @@ laisse à la basse. Tout y bouge avec le mouvement, tel que le son bouge.
 Le moteur d'une couche se choisit sur deux lignes, la famille (Analogique, Table, FM) puis la table ou la couleur de
 FM ; les deux lignes règlent le même paramètre. Les réglages du filtre 2 sont estompés tant que le routage est
 « Filtre 1 seul ».
+
+Dans l'en-tête, à droite du nom Humus, le son :
+
+- Le nom du son, suivi de « (modifié) » dès qu'un réglage a bougé, ou « Choisir un son ». Un clic ouvre la grille, posée
+  sur le haut de la fenêtre : une colonne par famille de Compost, une case par jeu, avec le nom du son pour le rôle en
+  cours. Elle reste ouverte pendant qu'on essaie ; un second clic sur le nom, ou Fermer, la referme.
+- Les deux flèches : le jeu précédent, le jeu suivant, pour le même rôle.
+- Avant : rend le son précédent avec ses retouches. Un second clic revient, pour comparer.
+- `cadenas`, Cadenas : Ouvert, Fermé (Ouvert). Fermé (orange), le son reste quand Compost change de preset ou quand on
+  change de rôle. La grille et les flèches marchent toujours : c'est un choix à la main. Pas d'automation.
+
+Quand Compost change le son, le pied de la fenêtre dit lequel est arrivé.
 
 Les huit macros :
 
@@ -228,6 +253,15 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Sans tempo ni position (hôte qui n'en donne pas) : 120, et l'Onde tourne seule. Changement de tempo : la vitesse
   suit au bloc suivant. Tempo hors de 20 à 999 : borné. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note
   off, ou jusqu'à un CC 123 ou 120.
+- Numéro de jeu 0 ou inconnu : ignoré. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
+- Cadenas fermé puis rouvert : le son ne saute pas. Il suivra le prochain changement de preset.
+- Changer de rôle à la main : si le son n'est pas retouché et le cadenas ouvert, on prend le son du même jeu pour ce
+  rôle. Un Humus tout neuf reçoit le son du jeu Psytrance et goa. Un son retouché reste. Un rôle changé par une
+  automation ne change pas le son.
+- Fenêtre fermée : le son suit Compost quand même. Pendant un export plus rapide que le temps réel, un changement de jeu
+  n'est pas placé à l'échantillon près : il faut le jeu déjà posé avant d'exporter.
+- Projet enregistré avec la 0.4.0 ou avant : même son, et il se rouvre cadenas fermé, sans nom de son. L'ouvrir pour que
+  Compost choisisse.
 - Mouvement à zéro, ou aucun lien : le son est exactement celui des potards, et les Ondes ne coûtent presque rien.
 - Un lien dont la source ou la cible est un numéro inconnu (projet d'une version plus récente) : ignoré par
   le son, montré « Inconnu » dans la liste, pour pouvoir le retirer.
@@ -284,6 +318,11 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Pour le mouvement : la durée d'un tour au tempo, le calage sur la position de l'hôte (même son en blocs de 32 ou
   de 1024, recalage après un saut sans clic), les cinq formes, le départ à la note, chaque cible bouge, Mouvement à
   zéro rend le son des potards au bit près, un Carré sur le Souffle sans clic, la Pression, le Mouvement d'avant.
+- Les sons d'usine (`humus_sons`) : 48 sons, chacun sonne sans toucher le maximum et se tait, chaque esthétique de la
+  banque de Compost a son jeu, un son posé se relit tel quel, retouche, Avant, cadenas, numéro de Compost, rôle, projet
+  rouvert, projet de la 0.4.0, changement de son sans saut sur une note tenue, grille.
+- `Humus_demo son <identifiant> <fichier.mid> <piste> <sortie.wav>` joue un son d'usine sur les notes de Compost. À
+  l'oreille : reconnaît-on l'esthétique ? Les trois sons d'un jeu tiennent-ils ensemble, au même niveau ?
 - `Humus_demo rendus <dossier>` écrit les phrases à écouter, et les mêmes en `.mid` pour les jouer dans Live :
   - `melodie.wav` (138 BPM, la mineur, 16 mesures) : huit mesures pincées (table Résonance et un carré une octave
     dessous, filtre en échelle), puis la même phrase soufflée (deux FM à l'octave, un peu de vibrato). Quelques notes
@@ -312,8 +351,8 @@ La suite du plan, dans l'ordre des paliers : effets et ducking interne (4), faç
 complet avec éditeur et import de tables, mouvement par note et enveloppes en plus (6), autres rôles, samples et
 batterie (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch par note, pas de MPE pour l'instant.
 L'écran ne montre pas encore le spectre réel de la sortie. L'habillage est celui de la charte, avec des mots techniques simples : la façade à thème vient au
-palier 5, après une maquette. Pas encore de presets : la piste de travail, liée à la banque de Compost, est dans
-`NOTES.md`.
+palier 5, après une maquette. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
+garde les retouches), ni de dé, ni de sons pour les autres rôles.
 
 ## Questions ouvertes
 
@@ -325,6 +364,11 @@ palier 5, après une maquette. Pas encore de presets : la piste de travail, lié
   Roseau (`plugins/roseau`), qui utilise le moteur de Humus.
 - Décidé par Fx le 30/12/2026, pour les presets (détail dans `NOTES.md`) : le son suit le preset de Compost tout
   seul, avec un cadenas pour le retenir ; un jeu de sons par esthétique ; les presets se font après le palier 3.
+- SUPPOSE : seize jeux et pas quinze, l'acid en plus, parce que Fx le vise et que Compost ne l'a pas.
+- SUPPOSE : les sons sont réglés à la mesure, au même niveau sur les notes de Compost. À trier par Fx à l'oreille.
+- SUPPOSE : un son ne change ni le Volume ni les macros jouées, pour garder le mixage et les courbes en place.
+- SUPPOSE : seul un changement de preset change le son. Relancer la lecture ne remet pas le son d'usine.
+- SUPPOSE : un projet d'avant la 0.5.0 se rouvre cadenas fermé, pour ne pas perdre un son réglé à la main.
 - SUPPOSE : le moteur se choisit en deux lignes de boutons (famille, puis table ou couleur de FM) plutôt qu'en une
   liste de huit ; les noms courts des boutons (Échelle, Bande, Liées, Zéro) suffisent avec l'info-bulle.
 - SUPPOSE : la fenêtre fait 1200 x 700 à la base, et se réduit seule sur un petit écran à la première ouverture.
@@ -358,8 +402,7 @@ palier 5, après une maquette. Pas encore de presets : la piste de travail, lié
 - SUPPOSE : Mélodie veut dire une note à la fois, comme Basse, avec la molette de hauteur. Nappe veut dire huit notes.
   Les deux coupent le son sous 100 Hz, et la Nappe entre 6 dB plus bas dans la saturation pour que les accords
   restent propres. Le rôle Libre reste là pour essayer un son sans rien couper.
-- SUPPOSE : un rôle ne change pas les réglages du son. Le départ par rôle (un son prêt quand on choisit Nappe) vient
-  avec les presets, au palier 5.
+- SUPPOSE : choisir un rôle à la main apporte le son de ce rôle, dans le même jeu, tant que le son n'est pas retouché.
 - SUPPOSE : pas d'import de table dans ce palier, contrairement au plan : il arrive avec l'éditeur de tables.
 - SUPPOSE : le filtre en échelle est le modèle à quatre étages à transistors (type Moog), pas l'échelle à diodes
   d'une 303. À juger à l'écoute face à Acid V ; une échelle à diodes peut s'ajouter comme cinquième type de filtre.

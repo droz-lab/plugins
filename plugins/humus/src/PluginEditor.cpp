@@ -470,6 +470,104 @@ void ChoixForme::Dessin::paintButton (juce::Graphics& g, bool survol, bool appui
 }
 
 //==============================================================================
+int rangPourLeRole (const PluginProcessor& processor, int numeroDeJeu)
+{
+    const auto role = processor.role();
+    return humus::rangDuSon (numeroDeJeu, role == humus::Role::libre ? humus::Role::nappe : role);
+}
+
+GrilleSons::GrilleSons (PluginProcessor& p)
+    : processor (p)
+{
+    for (int numero = 1; numero <= humus::nombreDeJeux; ++numero)
+    {
+        auto* c = cases.add (new Case());
+        c->jeu = texte (humus::jeu (numero).nom);
+        c->onClick = [this, numero] { processor.demanderSon (rangPourLeRole (processor, numero)); };
+        addAndMakeVisible (c);
+    }
+    fermer.setTooltip ("Fermer la grille des sons.");
+    fermer.onClick = [this] { setVisible (false); };
+    addAndMakeVisible (fermer);
+}
+
+void GrilleSons::rafraichir()
+{
+    const int role = (int) processor.role(), courant = processor.sonCourant();
+    if (role == roleMontre && courant == montre)
+        return;
+    roleMontre = role;
+    montre = courant;
+    for (int i = 0; i < cases.size(); ++i)
+    {
+        const int rang = rangPourLeRole (processor, i + 1);
+        const auto nom = texte (humus::sonsDUsine()[(size_t) rang].nom);
+        cases[i]->setButtonText (nom);
+        cases[i]->setTooltip (nom + ", jeu " + cases[i]->jeu + texte (". Un clic le pose ; « Avant » rend le son précédent."));
+        cases[i]->setToggleState (rang == courant, juce::dontSendNotification);
+    }
+    repaint();
+}
+
+void GrilleSons::Case::paintButton (juce::Graphics& g, bool survol, bool appui)
+{
+    getLookAndFeel().drawButtonBackground (g, *this, {}, survol, appui);
+    const bool allume = getToggleState() || appui;
+    auto zone = getLocalBounds().reduced (10, 5);
+    g.setColour (allume ? couleurs::surAccent : couleurs::text);
+    g.setFont (droz::ui::body (14.0f));
+    g.drawText (getButtonText(), zone.removeFromTop (18), juce::Justification::centredLeft, true);
+    g.setColour (allume ? couleurs::surAccent : couleurs::dim);
+    g.setFont (droz::ui::body (11.0f));
+    g.drawText (jeu, zone, juce::Justification::centredLeft, true);
+}
+
+namespace
+{
+constexpr int hautTitreGrille = 34, hautFamille = 18, hautCase = 42, ecartGrille = 8;
+juce::Rectangle<int> colonneDeGrille (juce::Rectangle<int> zone, int famille)
+{
+    zone = zone.reduced (m::gap).withTrimmedTop (hautTitreGrille);
+    const int l = (zone.getWidth() - (humus::nombreDeFamilles - 1) * ecartGrille) / humus::nombreDeFamilles;
+    return { zone.getX() + famille * (l + ecartGrille), zone.getY(), l, zone.getHeight() };
+}
+}
+
+void GrilleSons::paint (juce::Graphics& g)
+{
+    // Un fond plein : la grille couvre les reglages, elle ne se melange pas avec eux.
+    g.setColour (couleurs::background);
+    g.fillRect (getLocalBounds());
+    g.setColour (couleurs::dim);
+    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), m::corner, 1.0f);
+    const auto titre = getLocalBounds().reduced (m::gap).removeFromTop (m::row);
+    static const char* const roles[] = { "Sons de basse", "Sons de nappe (rôle Libre)", "Sons de mélodie", "Sons de nappe" };
+    g.setColour (couleurs::text);
+    g.setFont (droz::ui::caps (12.0f));
+    g.drawText (droz::ui::upper (texte (roles[juce::jlimit (0, 3, roleMontre)])), titre, juce::Justification::centredLeft, false);
+    g.setColour (couleurs::dim);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawText (texte ("Compost choisit le jeu quand il change de preset. Cadenas fermé, ton son reste."), titre.withTrimmedLeft (290).withTrimmedRight (90),
+                juce::Justification::centredLeft, true);
+    g.setFont (droz::ui::caps (9.0f));
+    for (int f = 0; f < humus::nombreDeFamilles; ++f)
+        g.drawText (droz::ui::upper (texte (humus::nomDeFamille (f))), colonneDeGrille (getLocalBounds(), f).removeFromTop (hautFamille - 4),
+                    juce::Justification::centredLeft, true);
+}
+
+void GrilleSons::resized()
+{
+    fermer.setBounds (getLocalBounds().reduced (m::gap).removeFromTop (m::row).removeFromRight (80));
+    int rangees[humus::nombreDeFamilles] = {};
+    for (int i = 0; i < cases.size(); ++i)
+    {
+        const int famille = humus::jeu (i + 1).famille;
+        const auto colonne = colonneDeGrille (getLocalBounds(), famille).withTrimmedTop (hautFamille);
+        cases[i]->setBounds (colonne.getX(), colonne.getY() + rangees[famille]++ * (hautCase + ecartGrille), colonne.getWidth(), hautCase);
+    }
+}
+
+//==============================================================================
 void PluginEditor::Contenu::paint (juce::Graphics& g)
 {
     // Texte accentue : toujours passer par fromUTF8, jamais une chaine brute dans juce::String.
@@ -534,7 +632,9 @@ void PluginEditor::rangee (juce::Rectangle<int> zone, std::initializer_list<Regl
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p),
-      ecran (p)
+      ecran (p),
+      grille (p),
+      ecouteRole (p)
 {
     addAndMakeVisible (contenu);
     contenu.addAndMakeVisible (ecran);
@@ -657,11 +757,12 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         constexpr int libelleJeu = 56;
         auto zoneRole = zone.removeFromTop (ligne);
         libelle (zoneRole.removeFromLeft (libelleJeu), "Rôle");
-        boutons (zoneRole, "role", { "Basse", texte ("Mélodie"), "Nappe", "Libre" }, { 0, 2, 3, 1 },
+        auto* roles = boutons (zoneRole, "role", { "Basse", texte ("Mélodie"), "Nappe", "Libre" }, { 0, 2, 3, 1 },
                  { texte ("Basse : une note à la fois, le grave reste au centre."),
                    texte ("Mélodie : une note à la fois, le bas est laissé à la basse."),
                    texte ("Nappe : huit notes en accord, le bas est laissé à la basse."),
                    texte ("Libre : huit notes, rien de coupé. Pour essayer un son.") });
+        roles->addMouseListener (&ecouteRole, true); // un son non retouche suit le role choisi
         zone.removeFromTop (6);
         auto zoneGeste = zone.removeFromTop (ligne);
         libelle (zoneGeste.removeFromLeft (libelleJeu), "Geste");
@@ -745,6 +846,34 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             };
             contenu.addChildComponent (l);
         }
+    }
+
+    // --- Dans l'en-tete, a droite du nom : le son. En dernier : la grille se pose par-dessus tout le reste.
+    {
+        auto zone = juce::Rectangle<int> (704, 0, 428, m::header - 1).withSizeKeepingCentre (428, m::row);
+        const auto placer = [this, &zone] (juce::TextButton& b, int largeur, const char* bulle, std::function<void()> clic) {
+            b.setTooltip (texte (bulle));
+            b.onClick = std::move (clic);
+            b.setBounds (zone.removeFromLeft (largeur));
+            zone.removeFromLeft (4);
+            contenu.addAndMakeVisible (b);
+        };
+        placer (sonAvant, 26, "Le son du jeu précédent, pour le même rôle.", [this] { voisin (-1); });
+        placer (sonNom, 212, "Le son en cours. Un clic ouvre la grille des sons.", [this] {
+            grille.setVisible (! grille.isVisible());
+            grille.toFront (false);
+        });
+        placer (sonApres, 26, "Le son du jeu suivant, pour le même rôle.", [this] { voisin (1); });
+        placer (revenir, 62, "Avant : rend le son précédent, avec tes retouches. Un second clic revient.", [this] { processor.revenir(); });
+        placer (cadenas, 82, "Cadenas fermé (orange) : ton son reste quand Compost change de preset ou quand tu changes de rôle.",
+                [this] { lienCadenas->setValueAsCompleteGesture (processor.cadenasFerme() ? 0.0f : 1.0f); });
+        lienCadenas = std::make_unique<juce::ParameterAttachment> (*processor.apvts.getParameter ("cadenas"),
+                                                                   [this] (float v) { cadenas.setToggleState (v > 0.5f, juce::dontSendNotification); });
+        lienCadenas->sendInitialUpdate();
+        contenu.addChildComponent (grille);
+        grille.setBounds (m::margin, m::header + 4, largeurBase - 2 * m::margin,
+                          2 * m::gap + hautTitreGrille + hautFamille + 5 * (hautCase + ecartGrille) - ecartGrille);
+        annonceMontree = processor.numeroAnnonce; // ce qui s'est dit fenetre fermee n'est plus une nouvelle
     }
 
     // Le filtre 2 ne sert a rien tant que le routage est « Filtre 1 seul » : ses controles s'estompent (ils restent
@@ -834,8 +963,37 @@ void PluginEditor::lier (int source, int cible)
     rafraichir();
 }
 
+void PluginEditor::voisin (int sens)
+{
+    const int courant = processor.sonCourant(), nombre = humus::nombreDeJeux;
+    // Sans son pose : « suivant » commence au premier jeu, « precedent » au dernier.
+    const int jeu = courant >= 0 ? humus::sonsDUsine()[(size_t) courant].jeu : (sens > 0 ? nombre : 1);
+    processor.demanderSon (rangPourLeRole (processor, (jeu - 1 + sens + nombre) % nombre + 1));
+}
+
+void PluginEditor::rafraichirSon()
+{
+    if (processor.numeroAnnonce != annonceMontree)
+    {
+        annonceMontree = processor.numeroAnnonce;
+        dire (processor.annonce);
+    }
+    if (--ticsSon > 0)
+        return;
+    ticsSon = 4; // sept fois par seconde suffisent
+    const int courant = processor.sonCourant();
+    auto nom = courant >= 0 ? texte (humus::sonsDUsine()[(size_t) courant].nom) : juce::String ("Choisir un son");
+    if (processor.sonModifie())
+        nom << texte (" (modifié)");
+    sonNom.setButtonText (nom);
+    sonNom.setToggleState (grille.isVisible(), juce::dontSendNotification);
+    revenir.setEnabled (processor.peutRevenir());
+    grille.rafraichir();
+}
+
 void PluginEditor::rafraichir()
 {
+    rafraichirSon();
     if (resteMessage > 0 && --resteMessage == 0)
     {
         contenu.aide = aideDeBase;

@@ -4,15 +4,18 @@
 #include <droz/dsp.h>
 
 #include "Cibles.h"
-#include "moteur/Moteur.h"
+#include "Sons.h"
 
 #include <array>
 #include <atomic>
+#include <utility>
+#include <vector>
 
-class PluginProcessor final : public juce::AudioProcessor
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     PluginProcessor();
+    ~PluginProcessor() override { stopTimer(); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -41,6 +44,31 @@ public:
     /** Les reglages du moteur lus dans les parametres : sert au fil audio et au dessin de l'interface. */
     humus::Reglages lireReglages() const noexcept;
 
+    //==============================================================================
+    // Les sons d'usine (src/Sons.h). Tout se passe sur le fil de l'interface, sauf la reception du numero envoye par
+    // Compost (CC 119), que le fil audio depose dans `jeuRecu`.
+
+    /** Le rang du dernier son pose, -1 si aucun (Humus tout neuf, ou projet d'avant les sons). */
+    int sonCourant() const noexcept { return rangSon.load(); }
+    /** Vrai si un reglage du son a bouge depuis qu'il est pose. */
+    bool sonModifie() const;
+    /** Pose un son d'un coup. Le Role, le Volume et les macros jouees ne changent pas. Le son d'avant est garde pour `revenir`. */
+    void poserSon (int rang);
+    /** Pose un son sans bruit : la sortie s'efface, le son change, la sortie revient (moins d'un dixieme de seconde). */
+    void demanderSon (int rang);
+    /** Remet le son d'avant, retouches comprises. Un second appel revient : on compare deux sons. */
+    void revenir();
+    bool peutRevenir() const noexcept { return ! avant.empty(); }
+    /** A appeler quand la personne vient de choisir un role : un son non retouche suit le role, dans son jeu. */
+    void roleChoisi();
+    /** Le numero de jeu que Compost vient d'envoyer. N'agit que s'il est nouveau et si le cadenas est ouvert. */
+    void suivreCompost (int numeroDeJeu);
+    bool cadenasFerme() const noexcept { return lu.cadenas->load() > 0.5f; }
+    humus::Role role() const noexcept { return lireReglages().role; }
+    /** La derniere chose a dire dans le pied de la fenetre ; `numeroAnnonce` change a chaque nouvelle. */
+    juce::String annonce;
+    int numeroAnnonce = 0;
+
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
@@ -60,6 +88,24 @@ private:
     void poser (const juce::String& id, float valeur); // en unites du parametre
     void convertirMouvement (bool present);
 
+    void timerCallback() override;
+    /** Les reglages que porte un son, en unites des parametres. */
+    using Valeurs = std::vector<std::pair<juce::RangedAudioParameter*, float>>;
+    Valeurs valeursDe (const humus::Reglages&) const;
+    Valeurs valeursDuMoment() const;
+    void appliquer (const Valeurs&);
+    static bool pareil (const Valeurs&);
+
+    std::atomic<int> rangSon { -1 };     // garde dans l'etat (son identifiant)
+    std::atomic<int> dernierJeu { 0 };   // le dernier numero recu de Compost, garde dans l'etat
+    std::atomic<int> jeuRecu { 0 };      // depose par le fil audio, repris par la minuterie
+    std::atomic<int> sonDemande { -1 };  // attend que la sortie soit effacee
+    std::atomic<bool> effacer { false }; // la sortie s'efface tant que c'est vrai
+    int ticsAvantDePoser = 0;
+    Valeurs avant;                       // le son d'avant, pour `revenir`
+    int rangAvant = -1;
+    droz::Smoother voile;
+
     /** Les parametres lus par le fil audio, dans l'ordre de `createLayout`. */
     struct Lecture
     {
@@ -69,7 +115,7 @@ private:
             *moteurB, *formeB, *epaisseurB, *niveauB, *octaveB, *accordB, *finB,
             *grave, *graveOctave, *graveForme, *bruit, *bruitCouleur,
             *filtre2, *coupure2, *resonance2, *balayage2, *suivi2, *routage,
-            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur;
+            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas;
         struct { std::atomic<float>*forme, *calage, *pas, *hertz, *depart; } ondes[humus::nombreDOndes];
         struct { std::atomic<float>*source, *cible, *dose; } liens[humus::nombreDeLiens];
     } lu {};
