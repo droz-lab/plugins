@@ -1309,6 +1309,7 @@ void PluginEditor::adapter()
         selecteur.ouvrir (-1); // la palette, pour les reglages de ce chef
     releverTonalite(); // etape AI : le libelle dit le ton de la partie des l'ouverture
     releverProgression(); // etape BA3 : la grille sur le bouton Progression (il prend sa largeur)
+    releverSousPresets(); // etape DG : les barres de motif et les presets des voix ont leur texte des l'ouverture
     placer();
     cycle.actualiser();
     contenu.repaint();

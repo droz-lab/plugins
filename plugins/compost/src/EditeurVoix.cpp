@@ -65,7 +65,7 @@ void PluginEditor::construireVoix()
     auto& ici = contenu;
     bandeau.dessus = [this] (juce::Graphics& g)
     {
-        const int role = juce::jlimit (0, compost_plugin::nbRoles - 1, processor.roleAfficheVu());
+        const int role = roleDuBandeau;
         auto z = bandeau.getLocalBounds().reduced (m::gap, 0);
         g.setColour (Cycle::couleurVoix (role));
         g.setFont (droz::ui::caps (13.0f));
@@ -212,7 +212,8 @@ void PluginEditor::placerBandeau (juce::Rectangle<int> zone)
     bandeau.libelles.clear();
     auto place = bandeau.getLocalBounds().reduced (m::gap, 0).withTrimmedLeft (112 + m::gap);
     int x = place.getX();
-    for (const auto& r : reglagesDuBandeau (processor.roleAfficheVu()))
+    roleDuBandeau = juce::jlimit (0, compost_plugin::nbRoles - 1, processor.roleAfficheVu());
+    for (const auto& r : reglagesDuBandeau (roleDuBandeau))
     {
         int l = r.largeur;
         if (auto* cr = dynamic_cast<Crans*> (r.controle))

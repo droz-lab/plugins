@@ -1217,6 +1217,7 @@ private:
     void dessinerIntitules (juce::Graphics&);                 // ceux des lignes, par-dessus la partition
     juce::String texteDe (const juce::Component*) const;      // l'intitule d'un controle, avec sa valeur sur une ligne
     PanneauFlottant bandeau;
+    int roleDuBandeau = 0; // la voix dont il porte les reglages (son titre et eux changent ensemble)
 public:
     BoutonMenu& presetDuRole (int role) noexcept { return presetsVoix[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
     juce::PopupMenu menuPresetVoix (int role) const;          // id = 1 + indice dans la banque

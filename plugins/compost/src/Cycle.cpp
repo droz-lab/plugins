@@ -411,7 +411,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     g.xPortees = g.zone.getX() + largeurNoms;
     // Etape BA4 : la batterie n'ecrit plus le nom de ses lignes (notation standard) ; sa cle tient dans 22.
     // Etape BA2 : le chiffre de mesure apres la cle et l'armure.
-    const float interligneCles = juce::jmin (g.interligne, interligneMaxi);
+    const float interligneCles = g.interligne; // etape DG : a la taille dessinee (bornee avant : la premiere note mordait sur le chiffre de mesure)
     g.xCasesFixe = g.xPortees + juce::jmax (pt::largeurDebut (quintes, interligneCles), nbBatterie > 0 ? 22.0f : 0.0f) + pt::largeurMesure (interligneCles);
     // Etape CB (R10) : les mesures s'etirent du zoom horizontal et defilent sous les cles (qui restent).
     const float largeurVue = juce::jmax (1.0f, g.zone.getRight() - g.xCasesFixe);
