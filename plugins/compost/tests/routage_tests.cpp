@@ -14458,9 +14458,6 @@ void etapeCF()
     }
 }
 
-/** Etape DB (chaine 9) : la suite des FX. Quatre options de la voix FX, coupees par defaut : echo (42), coupure (43, les
-    roles tons se taisent une mesure avant une partie plus forte), descente de 808 (44), balayage (45, courbe en
-    aller-retour). Regles fx-echo, fx-coupure, fx-descente, fx-balayage. */
 /** Lien avec Humus : le numero du jeu de sons (esthetique du preset principal) en CC 119, par role joue. */
 void lienHumus()
 {
@@ -14476,6 +14473,8 @@ void lienHumus()
     verifier (connus && vus.size() == 15 && PluginProcessor::numeroEsthetique ("Psytrance et Goa") == 15 && PluginProcessor::numeroEsthetique ("Inconnue") == 0,
               "lien Humus : les 15 esthetiques de la banque ont chacune leur numero", juce::String (static_cast<int> (vus.size())));
 
+    // Le canal des notes de chaque role : Nappe 5, Contrechant 6 (pas le rang du role + 1).
+    const auto canalDuRole = [] (int r) { return r == partieNappe ? canalNappe : r == partieContrechant ? canalContrechant : r + 1; };
     // Les CC 119 sortis depuis "debut", par canal (dernier numero, 0 : aucun) ; "autres" : sur un canal interdit.
     const auto recus = [] (const Banc& b, size_t debut)
     {
@@ -14485,12 +14484,12 @@ void lienHumus()
                 v[static_cast<size_t> (b.controles[i].canal)] = b.controles[i].valeur;
         return v;
     };
-    const auto attendu = [] (int basse, int reste)
+    const auto attendu = [&] (int basse, int reste)
     {
         std::array<int, 17> v {};
         for (int r = 0; r < nbRoles; ++r)
             if (r != partieBatterie && r != partieFx)
-                v[static_cast<size_t> (r + 1)] = r == partieBasse ? basse : reste;
+                v[static_cast<size_t> (canalDuRole (r))] = r == partieBasse ? basse : reste;
         return v;
     };
     const auto nommer = [] (Banc& b, const char* id)
@@ -14579,6 +14578,48 @@ void lienHumus()
     verifier (pose && cadenas && garde && vieux, "lien Humus : un role a cadenas garde son jeu de sons, dans l'etat aussi ; Set d'avant : celui du preset",
               juce::String ((int) cadenas) + juce::String ((int) garde) + juce::String ((int) vieux));
 
+    // Preset "tous les roles" rappele : plus de preset principal, mais le role a cadenas garde son numero.
+    {
+        PluginProcessor p;
+        juce::String e;
+        p.poserPrincipal (PluginProcessor::indicePrincipal ("banque-reggae"), e);
+        p.verrouillerRole (partieBasse, true);
+        const auto usine = PluginProcessor::presetsUsine();
+        const bool ok = ! usine.empty() && p.rappelerPreset (usine.front(), e);
+        const auto apres = p.numerosJeuxSons();
+        verifier (ok && apres[partieBasse] == reggae && apres[partieMelodie] == 0, "lien Humus : un preset rappele ne touche pas au numero d'un role a cadenas",
+                  juce::String (apres[partieBasse]) + " " + juce::String (apres[partieMelodie]) + " " + e);
+    }
+
+    // En lecture, redemarrage Mesure : un autre preset, le numero sort avant les notes de la nouvelle table ; et sur les
+    // canaux ou sortent vraiment des notes de Nappe et de Contrechant.
+    {
+        Banc b;
+        b.quatreVoix = false;
+        b.regler ("sortie", 1.0f);
+        nommer (b, "banque-reggae");
+        for (const char* muet : { "muet_nappe", "muet_contrechant" })
+            b.regler (muet, 0.0f);
+        b.departAvecTable();
+        b.secondes (4.0);
+        std::set<int> canaux;
+        for (const auto& x : b.evenements)
+            if (x.canal != canalBatterie && x.canal != canalFx)
+                canaux.insert (x.canal);
+        std::set<int> canauxCC;
+        for (const auto& x : b.controles)
+            if (x.numero == PluginProcessor::ccJeuDeSons)
+                canauxCC.insert (x.canal);
+        const size_t depuis = b.controles.size();
+        nommer (b, "banque-trap");
+        b.plugin->chef().attendre (20000);
+        b.secondes (4.0);
+        verifier (canaux.count (canalNappe) == 1 && canaux.count (canalContrechant) == 1
+                      && std::includes (canauxCC.begin(), canauxCC.end(), canaux.begin(), canaux.end()) && recus (b, depuis) == attendu (trap, trap),
+                  "lien Humus : le numero sort sur les canaux des notes ; preset change en lecture : le nouveau numero",
+                  juce::String (static_cast<int> (canaux.size())) + " " + juce::String (static_cast<int> (canauxCC.size())));
+    }
+
     // Un pupitre Nappe : son canal seul, le numero du chef.
     Banc pupitre;
     pupitre.regler ("mode", 1.0f);
@@ -14587,10 +14628,13 @@ void lienHumus()
     chef.secondes (0.2);
     pupitre.secondes (1.0);
     std::array<int, 17> nappe {};
-    nappe[static_cast<size_t> (partieNappe + 1)] = trap;
+    nappe[static_cast<size_t> (canalNappe)] = trap;
     verifier (recus (pupitre, 0) == nappe, "lien Humus : un pupitre envoie le numero du chef, sur le canal de son role seul");
 }
 
+/** Etape DB (chaine 9) : la suite des FX. Quatre options de la voix FX, coupees par defaut : echo (42), coupure (43, les
+    roles tons se taisent une mesure avant une partie plus forte), descente de 808 (44), balayage (45, courbe en
+    aller-retour). Regles fx-echo, fx-coupure, fx-descente, fx-balayage. */
 void etapeDB()
 {
     using namespace compost_plugin;

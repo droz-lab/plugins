@@ -133,8 +133,9 @@ void PluginProcessor::nommerPrincipal (const juce::String& id)
     const juce::ScopedLock v (verrouEmplacements);
     idPrincipal = k >= 0 ? id : juce::String();
     const int jeu = k >= 0 ? numeroEsthetique (banquePrincipale()[static_cast<size_t> (k)].esthetique) : 0;
-    for (auto& j : jeuxSons)
-        j = jeu;
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        if (k >= 0 || ! roleVerrouille (r)) // plus de preset nomme : un role a cadenas garde son jeu de sons
+            jeuxSons[static_cast<size_t> (r)] = jeu;
 }
 
 bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)

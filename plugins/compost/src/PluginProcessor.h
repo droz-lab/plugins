@@ -219,6 +219,13 @@ public:
         0 : inconnue). Il sort en CC 119 (ccJeuDeSons) sur le canal de chaque role joue, sauf batterie et FX. */
     static int numeroEsthetique (const juce::String& esthetique);
     static constexpr int ccJeuDeSons = 119;
+    std::array<int, compost_plugin::nbRoles> numerosJeuxSons() const noexcept // par role ; pour les tests
+    {
+        std::array<int, compost_plugin::nbRoles> v {};
+        for (size_t k = 0; k < v.size(); ++k)
+            v[k] = jeuxSons[k].load();
+        return v;
+    }
     // Les reglages que gouverne un preset principal (en plus des poids et des muets), pour les tests.
     static const char* const reglagesPrincipaux[];
 

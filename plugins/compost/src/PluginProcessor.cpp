@@ -2122,7 +2122,7 @@ void PluginProcessor::envoyerJeuxSons (const compost_plugin::Table& t, int echan
         const int jeu = juce::jmin (127, static_cast<int> (t.jeuxSons[static_cast<size_t> (role)]));
         if (jeu == 0 || jeu == jeuxEnvoyes[role])
             continue;
-        sortieMidi.addEvent (juce::MidiMessage::controllerEvent (role + 1, ccJeuDeSons, jeu), echantillon);
+        sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canalDeLigne (role), ccJeuDeSons, jeu), echantillon);
         jeuxEnvoyes[role] = jeu;
     }
 }
@@ -3086,6 +3086,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         roleJoue = r;
         joueTout = tous;
         reprise = true;
+        std::fill (std::begin (jeuxEnvoyes), std::end (jeuxEnvoyes), 0); // le jeu de sons du role se redit, a l'arret aussi
     }
     // Etape W : les muets des roles. Un role que joue l'instance devient muet ou rejoue : tout s'arrete et la case en
     // cours repart (comme un changement de role), le role muet en moins.
@@ -3214,7 +3215,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             toutCouper (0);
             adopter();
-            if (! enLecture || reprise) // a chaque depart, et pour un role qu'on vient de choisir : les numeros se redisent
+            if (! enLecture) // a chaque depart, les numeros se redisent
                 std::fill (std::begin (jeuxEnvoyes), std::end (jeuxEnvoyes), 0);
             envoyerJeuxSons (tableJouee, 0);
             entrerCase (static_cast<std::int64_t> (std::floor ((ppq - origine) / longueurCase + epsilonNoires)), ppq, 0);

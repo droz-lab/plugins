@@ -146,9 +146,11 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 - Lien avec Humus (0.1.52) : quand un preset de la banque principale est pose, chaque piste envoie le numero de son
   esthetique en CC 119 sur le canal de son role (tous sauf batterie et FX) ; Humus, sur cette piste, charge le son qui va
   avec. Numeros figes : 1 Classique, 2 Pop rock, 3 Folk et country, 4 Metal, 5 Punk, 6 Blues, 7 Jazz, 8 Soul et funk,
-  9 Hip-hop, 10 Reggae, 11 Latin et Bresil, 12 Chillout et Downtempo, 13 Electro, 14 Techno, 15 Psytrance et Goa. Envoye
-  quand le numero change (a l'arret tout de suite, en lecture avec les notes du nouveau preset) et redit a chaque depart de
-  lecture ; jamais de retour au repos. Rien sans preset principal. Un role a cadenas garde le numero qu'il avait. CC et
+  9 Hip-hop, 10 Reggae, 11 Latin et Bresil, 12 Chillout et Downtempo, 13 Electro, 14 Techno, 15 Psytrance et Goa. Canaux
+  des notes : Basse 1, Accords 2, Arpege 3, Melodie 4, Nappe 5, Contrechant 6. Envoye quand le numero change (a l'arret
+  tout de suite, en lecture avec les notes du nouveau preset), quand la piste change de role, et redit a chaque depart de
+  lecture ; jamais de retour au repos. Rien sans preset principal : un preset utilisateur ou d'usine n'envoie rien, Humus
+  garde son son. En sortie micro-tonale MPE, il part au canal 1 comme les autres CC. Un role a cadenas garde le numero qu'il avait. CC et
   pas Program Change : un VST3 ne recoit pas les Program Change. Pas de reglage pour le couper (SUPPOSE : un synthe qui
   n'est pas Humus ignore le CC 119).
 - Messages de controle (etape AK, 0.1.29, moteur 0.29.0 ; regles `messages-courbes`, `messages-ducking`,

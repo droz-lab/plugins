@@ -303,12 +303,17 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         osc.choisir (SortieOsc::adresseDefaut);
     nommerPresetCourant (state.getProperty ("preset_nom", {}).toString()); // etape BF : absent = aucun
     nommerPrincipal (state.getProperty ("principal", {}).toString()); // etape CE2 : absent ou inconnu = aucun
-    // Lien avec Humus : absent (avant 0.1.52) ou illisible = l'esthetique du preset principal pour tous les roles.
+    // Lien avec Humus : absent (avant 0.1.52) ou illisible = l'esthetique du preset principal pour tous les roles
+    // (aucun preset : aucun numero).
     if (const auto lus = juce::StringArray::fromTokens (state.getProperty ("jeux_sons", {}).toString(), ",", {});
-        lus.size() == compost_plugin::nbRoles && principalCourant().isNotEmpty())
+        lus.size() == compost_plugin::nbRoles)
+    {
         for (int k = 0; k < lus.size(); ++k)
-            if (const int j = lus[k].getIntValue(); j >= 0 && j <= 127)
-                jeuxSons[static_cast<size_t> (k)] = j;
+            jeuxSons[static_cast<size_t> (k)] = juce::jlimit (0, 127, lus[k].getIntValue());
+    }
+    else if (principalCourant().isEmpty())
+        for (auto& j : jeuxSons)
+            j = 0;
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 2400, static_cast<int> (state.getProperty ("largeur", 1100)));

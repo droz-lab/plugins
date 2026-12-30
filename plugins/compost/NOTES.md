@@ -8,9 +8,12 @@ Responsable : fx
 > FX. Le numero voyage dans `Reglages::jeuxSons` puis `Table::jeuxSons` : les pupitres le recoivent avec la table du chef.
 > Un numero par role, pour que le cadenas garde celui d'avant ; etat `jeux_sons` (absent : l'esthetique du preset pour
 > tous). Le plan disait Program Change (choix de Fx : le son suit Compost) : JUCE ne les donne pas a un VST3, d'ou le CC,
-> convenu avec le chantier Humus. Aucune note ne change. Test `lienHumus`. Contrechant en sable, fond Papier et teintes sur
+> convenu avec le chantier Humus. Relecture par un second agent : la Nappe et le Contrechant partaient sur les
+> canaux 6 et 7 au lieu de 5 et 6 (`canalDeLigne`), numero pas redit au changement de role a l'arret, numero d'un role a
+> cadenas perdu au rappel d'un preset : corriges. Aucune note ne change. Test `lienHumus`. Contrechant en sable, fond Papier et teintes sur
 > papier pris dans `droz::ui` (PR 417). Laisse : ouvrir un Set envoie le numero ; c'est Humus qui ignore un numero deja recu
-> (sinon il ecraserait un son regle a la main). Pas essaye dans Live avec Humus (sa reception n'est pas encore sortie).
+> (sinon il ecraserait un son regle a la main). Humus le recoit
+> depuis la 0.5.0 (PR 418) ; l'ensemble n'est pas encore essaye dans Live.
 > Etape DB faite (30/12, chaine 9, tranche 1, Compost 0.1.51, moteur 0.38.0) : suite des FX, quatre options de la voix
 > FX, coupees par defaut (tout coupe : la 0.1.50 a la note pres). Echo (frappe 42, 3e temps de la derniere mesure de
 > chaque partie), Coupure (frappe 43 tenue ; derniere mesure avant une partie plus forte : tous les roles sauf la
