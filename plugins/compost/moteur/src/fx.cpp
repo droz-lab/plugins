@@ -1,4 +1,4 @@
-// Voix FX / Transitions (etape CF ; compost/fx.h).
+// Voix FX / Transitions (etape CF, suite a l'etape DB ; compost/fx.h).
 #include "compost/fx.h"
 
 #include "compost/recette.h"
@@ -102,6 +102,11 @@ ResultatFx composerFx (const ContexteFx& c, const ReglagesFx& r)
                 frappe (l, debut, debut + std::min (mes, longueur), noteImpact, r.jeu == JeuFx::discret ? 110 : 120, "fx-impact : entree d'une partie plus forte");
                 if (r.jeu == JeuFx::plein)
                     frappe (l, debut, debut + std::min (4.0 * mes, longueur), noteBruitDescendant, 100, "fx-impact : crash de bruit qui s'eteint");
+                if (r.descente) // etape DB
+                {
+                    ++res.descentes;
+                    frappe (l, debut, debut + std::min (mes, longueur), noteDescente, 110, "fx-descente : descente de 808 a l'entree d'une partie plus forte");
+                }
             }
             else if (p == PassageFx::retombee && r.jeu != JeuFx::discret)
             {
@@ -113,6 +118,7 @@ ResultatFx composerFx (const ContexteFx& c, const ReglagesFx& r)
         }
 
         // Sortie de la partie (regles fx-montee, fx-egal).
+        double debutMontee = fin; // etape DB : le balayage s'arrete ou la montee commence
         if (aApres)
         {
             const auto p = passageFx (e, eApres);
@@ -121,6 +127,13 @@ ResultatFx composerFx (const ContexteFx& c, const ReglagesFx& r)
                 ++res.montees;
                 const double fenetre = sec.partie == "montee" ? longueur : std::min (montee * mes, longueur);
                 const double w0 = fin - fenetre;
+                debutMontee = w0;
+                // Etape DB (regle fx-coupure) : la derniere mesure, s'il en reste au moins une avant elle.
+                if (r.coupure && longueur > mes + 1.0e-9)
+                {
+                    res.coupures.push_back ({ fin - mes, fin });
+                    frappe (l, fin - mes, fin, noteCoupure, 100, "fx-coupure : tout se tait sauf la batterie, une mesure avant la partie plus forte");
+                }
                 frappe (l, fin - std::min (mes, fenetre), fin, noteInverse, 100, "fx-montee : coup inverse qui finit sur la partie suivante");
                 if (r.jeu != JeuFx::discret)
                 {
@@ -144,6 +157,30 @@ ResultatFx composerFx (const ContexteFx& c, const ReglagesFx& r)
                     frappe (l, f0, fin, noteBruitMontant, 80, "fx-egal : bruit montant d'une mesure");
                     res.rampes.push_back ({ f0, fin, 0.0, 0.5 });
                 }
+            }
+        }
+
+        // Etape DB (regle fx-echo) : le dernier temps fort de la derniere mesure, tenu jusqu'a la fin de la partie.
+        if (r.echo)
+        {
+            const double t = fin - std::min (mes, longueur) + (longueur >= mes - 1.0e-9 ? tempsEchoFx (mes) : 0.0);
+            ++res.echos;
+            frappe (l, t, fin, noteEcho, 100, "fx-echo : echo sur le dernier temps fort de la partie");
+        }
+        // Etape DB (regle fx-balayage) : par tranches de 8 mesures entieres depuis le debut de la partie, tant que la
+        // tranche finit avant la montee. La courbe monte 4 mesures et redescend 4 ; pas d'impact.
+        if (r.balayage && longueur >= mesuresMinBalayageFx * mes - 1.0e-9)
+        {
+            const double tranche = mesuresBalayageFx * mes;
+            for (int k = 0; k < 64; ++k)
+            {
+                const double b0 = debut + k * tranche, b1 = b0 + tranche;
+                if (b1 > debutMontee + 1.0e-9)
+                    break;
+                ++res.balayages;
+                frappe (l, b0, b1, noteBalayage, 90, "fx-balayage : balayage de 8 mesures, la courbe fait un aller-retour");
+                res.rampes.push_back ({ b0, b0 + 0.5 * tranche, 0.0, 1.0 });
+                res.rampes.push_back ({ b0 + 0.5 * tranche, b1, 1.0, 0.0 });
             }
         }
     }
@@ -229,10 +266,50 @@ std::vector<MessageCC> messagesFx (const std::vector<RampeFx>& rampes, double du
     return m;
 }
 
+double tempsEchoFx (double mesure) noexcept
+{
+    return mesure >= 4.0 - 1.0e-9 ? std::floor (mesure / 2.0 + 1.0e-9) : 0.0;
+}
+
+void couperLigne (LigneRole& l, const std::vector<CoupureFx>& coupures)
+{
+    if (coupures.empty() || l.notes.empty())
+        return;
+    const bool raisons = l.raisons.size() == l.notes.size();
+    size_t garde = 0;
+    for (size_t i = 0; i < l.notes.size(); ++i)
+    {
+        auto n = l.notes[i];
+        bool tombe = false;
+        for (const auto& c : coupures)
+        {
+            if (! (c.fin > c.debut))
+                continue;
+            if (n.debut >= c.debut - 1.0e-9 && n.debut < c.fin - 1.0e-9)
+                tombe = true;
+            else if (n.debut < c.debut && n.fin > c.debut)
+                n.fin = c.debut;
+        }
+        if (tombe || ! (n.fin > n.debut + 1.0e-9))
+            continue;
+        l.notes[garde] = n;
+        if (raisons && garde != i)
+            l.raisons[garde] = std::move (l.raisons[i]);
+        ++garde;
+    }
+    l.notes.resize (garde);
+    if (raisons)
+        l.raisons.resize (garde);
+}
+
 const char* nomFrappeFx (int hauteur) noexcept
 {
     switch (hauteur)
     {
+        case noteEcho: return "Echo";
+        case noteCoupure: return "Coupure";
+        case noteDescente: return "Descente";
+        case noteBalayage: return "Balayage";
         case noteImpact: return "Impact";
         case noteInverse: return "Coup inverse";
         case noteRoulement: return "Roulement";

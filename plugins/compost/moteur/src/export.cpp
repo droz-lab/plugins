@@ -455,6 +455,22 @@ std::vector<std::uint8_t> exporterMidi (const Base& base, const Composition& c)
                 note.fin = std::min (fin, std::max (note.debut + 1, static_cast<std::uint32_t> (std::llround (une[0].fin * tpn))));
             }
 
+    // Etape DB (regle fx-coupure) : les accords se taisent pendant les coupures, comme les lignes (compost::couperLigne) :
+    // une note attaquee dans une coupure tombe, une note qui y deborde s'arrete a son debut. Sans coupure : rien.
+    for (const auto& cp : c.coupuresFx)
+    {
+        const auto d = static_cast<std::uint32_t> (std::llround (cp.debut * tpn)), f = static_cast<std::uint32_t> (std::llround (cp.fin * tpn));
+        if (f <= d)
+            continue;
+        for (auto& liste : notes)
+        {
+            for (auto& note : liste)
+                if (note.debut < d && note.fin > d)
+                    note.fin = d;
+            liste.erase (std::remove_if (liste.begin(), liste.end(), [d, f] (const Note& x) { return x.debut >= d && x.debut < f; }), liste.end());
+        }
+    }
+
     std::vector<std::uint8_t> o;
     for (std::uint8_t b : { 'M', 'T', 'h', 'd' })
         o.push_back (b);
@@ -1374,6 +1390,18 @@ std::string rapport (const Base& base, const Composition& c)
              + jeux[static_cast<int> (r.roles.reglagesFx.jeu)] + ", montee " + std::to_string (r.roles.reglagesFx.montee) + " mesure(s), "
              + (r.roles.reglagesFx.numero > 0 ? "courbe sur le CC " + std::to_string (r.roles.reglagesFx.numero) : std::string ("sans courbe"))
              + " (regles fx-passage, fx-montee, fx-impact, fx-retombee, fx-egal)\n";
+        // Etape DB : les options allumees (aucune : le rapport d'avant, a la lettre).
+        {
+            const auto& rf = r.roles.reglagesFx;
+            std::string options;
+            for (const auto& [allume, nom] : { std::pair<bool, const char*> { rf.echo, "echo" }, { rf.coupure, "coupure" },
+                                               { rf.descente, "descente" }, { rf.balayage, "balayage" } })
+                if (allume)
+                    options += (options.empty() ? "" : ", ") + std::string (nom);
+            if (! options.empty())
+                t += "  options : " + options + " (regles fx-echo, fx-coupure, fx-descente, fx-balayage) ; "
+                     + std::to_string (c.coupuresFx.size()) + " mesure(s) coupee(s) (tous les roles sauf la batterie et les FX)\n";
+        }
         int parNote[nbFrappesFx] {};
         for (const auto& x : c.fx.notes)
             if (x.hauteur >= noteImpact && x.hauteur < noteImpact + nbFrappesFx)

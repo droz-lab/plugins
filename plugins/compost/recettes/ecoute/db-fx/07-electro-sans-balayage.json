@@ -1,0 +1,47 @@
+{
+  "recette": 1,
+  "titre": "DB electro 16 mesures, FX Transitions, sans balayage (avant)",
+  "tonique": "la",
+  "mode": "eolien",
+  "style": "electro",
+  "tempo": 124,
+  "graine": 20261230,
+  "mesure": "4/4",
+  "harmonie": {
+    "sons": 3,
+    "accords_par_mesure": 1,
+    "depart_tonique": true,
+    "boucle": false
+  },
+  "sections": [
+    {
+      "nom": "Drop",
+      "mesures": 16,
+      "progression": [
+        "i",
+        "VI",
+        "III",
+        "VII"
+      ],
+      "partie": "drop"
+    }
+  ],
+  "voix": {
+    "nombre": 4,
+    "texture": "independantes"
+  },
+  "roles": {
+    "basse": {
+      "jeu": "croches"
+    },
+    "batterie": {
+      "patron": "batterie-house"
+    },
+    "fx": {
+      "jeu": "transitions",
+      "montee": 4,
+      "cc": 74
+    }
+  },
+  "tension": true
+}
