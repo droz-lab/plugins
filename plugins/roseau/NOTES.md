@@ -30,7 +30,7 @@ membre a aussi un Sylphyo, d'où un profil de joueur à part des sons.
 
 ## Relecture (second agent, 30/12/2026)
 
-Quatre défauts trouvés, tous corrigés avec un test : note coincée après un contournement par l'hôte, Ouverture à zéro qui
+Quatre défauts trouvés, tous corrigés, testés côté `Jeu.h` (le contournement par un vrai hôte reste à essayer) : note coincée après un contournement par l'hôte, Ouverture à zéro qui
 laissait encore le filtre bouger, ancienne position gardée quand on change le repos ou le CC d'un geste, message d'attente
 absent après un changement de source. Rien laissé de côté.
 
