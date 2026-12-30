@@ -3,6 +3,8 @@
 Responsable : fx
 
 
+> Set de test (30/12, pas de code) : `Compost test 0.1.50.als` sur M2 recoit trois pistes Humus 0.3.0 (Basse, Melodie,
+> Nappe) branchees en "Post FX" sur les pupitres ; voir `ESSAI-LIVE.md`, "Sur M2 depuis la 0.1.50".
 > Etape DT faite (30/12, chaine 9, tranche 1, version inchangee 0.1.50, moteur inchange) : temoins musicaux du moteur
 > (`docs/METHODE.md` 4.1 et 6.12, regle 26 de `paliers/CHAINE-9.md`). `moteur/tests/temoins.cpp` compose les 165
 > recettes du depot (`recettes/*.json`, `recettes/ecoute/**`) et compare ligne a ligne a `recettes/temoins/*.notes.txt`
