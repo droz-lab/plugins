@@ -863,7 +863,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- Dans l'en-tete, a droite du nom : le son. En dernier : la grille se pose par-dessus tout le reste.
     {
-        auto zone = juce::Rectangle<int> (560, 0, 572, m::header - 1).withSizeKeepingCentre (572, m::row);
+        auto zone = juce::Rectangle<int> (664, 0, 468, m::header - 1).withSizeKeepingCentre (468, m::row);
         const auto placer = [this, &zone] (juce::TextButton& b, int largeur, const char* bulle, std::function<void()> clic) {
             b.setTooltip (texte (bulle));
             b.onClick = std::move (clic);
@@ -872,7 +872,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             contenu.addAndMakeVisible (b);
         };
         placer (sonAvant, 26, "Le preset précédent (plus lent), pour le même rôle.", [this] { voisin (-1); });
-        placer (sonNom, 356, "Le preset et son son pour ce rôle. Un clic ouvre la grille.", [this] {
+        placer (sonNom, 252, "Le preset et son son pour ce rôle. Un clic ouvre la grille.", [this] {
             grille.setVisible (! grille.isVisible());
             grille.toFront (false);
         });
@@ -996,10 +996,7 @@ void PluginEditor::rafraichirSon()
     const int courant = processor.sonCourant();
     juce::String nom ("Choisir un preset");
     if (courant >= 0)
-    {
-        const auto& son = humus::sonsDUsine()[(size_t) courant];
-        nom = texte (humus::preset (son.preset).nom) + " : " + texte (son.nom);
-    }
+        nom = texte (humus::preset (humus::sonsDUsine()[(size_t) courant].preset).nom); // le nom du son se lit dans la grille
     if (processor.sonModifie())
         nom << texte (" (modifié)");
     sonNom.setButtonText (nom);
