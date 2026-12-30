@@ -56,10 +56,21 @@ void attendre (PluginProcessor& p, int ms)
 {
     laisserPasser (ms, [&p] { bloc (p); });
 }
+/** Attend un son precis, avec un plafond large pour une machine chargee. */
+void attendreLeSon (PluginProcessor& p, int rang)
+{
+    for (int essais = 0; essais < 100 && p.sonCourant() != rang; ++essais)
+        attendre (p, 50);
+    attendre (p, 60);
+}
+void envoyer (PluginProcessor& p, int valeurDuControleur)
+{
+    const auto m = juce::MidiMessage::controllerEvent (4, humus::controleurDuJeu, valeurDuControleur);
+    bloc (p, &m);
+}
 void envoyerJeu (PluginProcessor& p, int numero)
 {
-    const auto m = juce::MidiMessage::controllerEvent (4, humus::controleurDuJeu, numero);
-    bloc (p, &m);
+    envoyer (p, numero);
     attendre (p, 250);
 }
 
@@ -175,6 +186,7 @@ void testerLePlugin()
 
     // Compost.
     envoyerJeu (p, 14);
+    attendreLeSon (p, basseTechno);
     verifier (p.sonCourant() == basseTechno, "le numero de Compost pose le son de son jeu");
     regler (p, "f1_coupure", 900.0f);
     envoyerJeu (p, 14);
@@ -189,6 +201,7 @@ void testerLePlugin()
     envoyerJeu (p, 0);
     verifier (p.sonCourant() == basseTechno, "numero inconnu : rien");
     envoyerJeu (p, 12);
+    attendreLeSon (p, humus::rangDuSon (12, humus::Role::basse));
     verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::basse), "un nouveau numero change le son");
     regler (p, "role", 1.0f);
     envoyerJeu (p, 13);
@@ -197,7 +210,7 @@ void testerLePlugin()
     // Le role choisi a la main.
     regler (p, "role", 3.0f);
     p.roleChoisi();
-    attendre (p, 250);
+    attendreLeSon (p, humus::rangDuSon (12, humus::Role::nappe));
     verifier (p.sonCourant() == humus::rangDuSon (12, humus::Role::nappe), "un son non retouche suit le role, dans son jeu");
     regler (p, "a_forme", 77.0f);
     regler (p, "role", 2.0f);
@@ -212,11 +225,59 @@ void testerLePlugin()
         const auto note = juce::MidiMessage::noteOn (1, 60, 0.7f);
         bloc (p, &note);
         attendre (p, 400);
+        const auto creux = [&] (int voulu) {
+            float mini = 1.0f;
+            for (int essais = 0; essais < 100 && p.sonCourant() != voulu; ++essais)
+                laisserPasser (50, [&] { mini = std::min (mini, bloc (p)); });
+            attendre (p, 100);
+            return mini;
+        };
         p.demanderSon (humus::rangDuSon (6, humus::Role::nappe));
-        float mini = 1.0f;
-        laisserPasser (300, [&] { mini = std::min (mini, bloc (p)); });
-        verifier (mini < 0.001f, "la sortie s'efface pendant le changement");
+        verifier (creux (humus::rangDuSon (6, humus::Role::nappe)) < 0.001f, "la sortie s'efface pendant le changement");
         verifier (bloc (p) > 0.005f, "la note tenue continue avec le nouveau son");
+        p.demanderRetour();
+        verifier (creux (humus::rangDuSon (15, humus::Role::nappe)) < 0.001f && bloc (p) > 0.005f, "« Avant » s'efface pareil");
+
+        // Interface figee : le voile se leve tout seul. A l'export : pas de voile du tout.
+        p.demanderSon (humus::rangDuSon (6, humus::Role::nappe));
+        float fige = 0.0f, export_ = 1.0f;
+        for (int i = 0; i < 40; ++i)
+            fige = bloc (p);
+        p.setNonRealtime (true);
+        for (int i = 0; i < 40; ++i)
+            export_ = std::min (export_, bloc (p));
+        p.setNonRealtime (false);
+        verifier (fige > 0.005f && export_ > 0.001f, "jamais de long silence : interface figee, export");
+        attendreLeSon (p, humus::rangDuSon (6, humus::Role::nappe));
+
+        // Compost change d'avis avant que le son soit pose.
+        const int nappe15 = humus::rangDuSon (15, humus::Role::nappe);
+        envoyerJeu (p, 15);
+        attendreLeSon (p, nappe15);
+        p.suivreCompost (14);
+        p.suivreCompost (15);
+        attendre (p, 250);
+        verifier (p.sonCourant() == nappe15, "aller-retour rapide de Compost : le dernier numero gagne");
+        envoyer (p, 13);
+        envoyer (p, 0);
+        envoyer (p, 99);
+        attendreLeSon (p, humus::rangDuSon (13, humus::Role::nappe));
+        verifier (p.sonCourant() == humus::rangDuSon (13, humus::Role::nappe), "un numero inconnu ne chasse pas le bon");
+
+        // Enregistre pendant l'attente : le numero sera redonne par Compost.
+        p.suivreCompost (12);
+        juce::MemoryBlock milieu;
+        p.getStateInformation (milieu);
+        PluginProcessor q;
+        q.prepareToPlay (48000.0, 512);
+        q.poserSon (0);
+        q.setStateInformation (milieu.getData(), (int) milieu.getSize());
+        envoyerJeu (q, 12);
+        attendreLeSon (q, humus::rangDuSon (12, humus::Role::nappe));
+        verifier (q.sonCourant() == humus::rangDuSon (12, humus::Role::nappe), "enregistre pendant l'attente : le son arrive a la reouverture");
+        q.setStateInformation (milieu.getData(), (int) milieu.getSize());
+        attendre (q, 150);
+        verifier (! q.peutRevenir(), "« Avant » ne remonte pas a un autre projet");
     }
 
     // L'etat.
@@ -260,8 +321,17 @@ void testerLePlugin()
         neuf.prepareToPlay (48000.0, 512);
         regler (neuf, "role", 3.0f);
         neuf.roleChoisi();
-        attendre (neuf, 250);
+        attendreLeSon (neuf, humus::rangDuSon (humus::jeuDeDepart, humus::Role::nappe));
         verifier (neuf.sonCourant() == humus::rangDuSon (humus::jeuDeDepart, humus::Role::nappe), "Humus tout neuf : le role choisi apporte son son");
+
+        PluginProcessor libre;
+        libre.prepareToPlay (48000.0, 512);
+        regler (libre, "role", 1.0f);
+        envoyerJeu (libre, 14);
+        regler (libre, "role", 3.0f);
+        libre.roleChoisi();
+        attendreLeSon (libre, humus::rangDuSon (14, humus::Role::nappe));
+        verifier (libre.sonCourant() == humus::rangDuSon (14, humus::Role::nappe), "... dans le jeu que Compost a deja annonce");
     }
 }
 
@@ -294,7 +364,8 @@ void testerLaGrille (const juce::String& image)
     verifier (boite != nullptr && boite->getParentComponent()->isVisible(), "un clic sur le nom ouvre la grille");
     if (boite != nullptr)
         boite->onClick();
-    attendre (p, 400);
+    attendreLeSon (p, humus::rangDuSon (14, humus::Role::basse));
+    attendre (p, 300);
     verifier (p.sonCourant() == humus::rangDuSon (14, humus::Role::basse) && nom->getButtonText().startsWith (nomDe (14)), "une case pose son son et l'en-tete suit");
     if (image.isNotEmpty())
     {

@@ -252,6 +252,17 @@ Ce qui a changé en le faisant (0.5.0) :
 - Laissé : un Carré sur le Niveau d'une couche ou sur le Grave avance par marches de 16 échantillons (résidu mesuré à
   -65 dBFS au-dessus de 5 kHz, sur un son pur).
 
+## Relecture par un second agent, sons d'usine (30/12/2026)
+
+- Corrigé : à l'export, la sortie pouvait rester effacée plusieurs secondes de morceau (l'effacement se comptait en temps
+  réel). Pas d'effacement à l'export, et 0,15 s au plus sinon.
+- Corrigé : aller-retour rapide de Compost entre deux presets (le mauvais son restait) ; « Avant » changeait le son sans
+  effacer la sortie ; un numéro inconnu chassait un bon numéro ; un projet enregistré pendant l'attente perdait le
+  numéro ; « Avant » remontait à un autre projet ; ordre de lecture côté audio ; Humus neuf en rôle Libre qui oubliait le
+  jeu annoncé par Compost. Tests ajoutés, sauf pour l'ordre de lecture (quelques microsecondes).
+- Laissé : poser un son écrit des dizaines de réglages d'un coup dans l'hôte ; l'effet sur l'annulation et sur une
+  automation en cours d'enregistrement est à voir dans Live.
+
 ## Ce qui reste, connu
 
 - Les sons de démonstration sont réglés à la mesure (niveaux, spectres), pas à l'oreille : à trier par Fx.

@@ -864,7 +864,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             grille.toFront (false);
         });
         placer (sonApres, 26, "Le son du jeu suivant, pour le même rôle.", [this] { voisin (1); });
-        placer (revenir, 62, "Avant : rend le son précédent, avec tes retouches. Un second clic revient.", [this] { processor.revenir(); });
+        placer (revenir, 62, "Avant : rend le son précédent, avec tes retouches. Un second clic revient.", [this] { processor.demanderRetour(); });
         placer (cadenas, 82, "Cadenas fermé (orange) : ton son reste quand Compost change de preset ou quand tu changes de rôle.",
                 [this] { lienCadenas->setValueAsCompleteGesture (processor.cadenasFerme() ? 0.0f : 1.0f); });
         lienCadenas = std::make_unique<juce::ParameterAttachment> (*processor.apvts.getParameter ("cadenas"),
@@ -965,7 +965,7 @@ void PluginEditor::lier (int source, int cible)
 
 void PluginEditor::voisin (int sens)
 {
-    const int courant = processor.sonCourant(), nombre = humus::nombreDeJeux;
+    const int courant = processor.sonVoulu(), nombre = humus::nombreDeJeux;
     // Sans son pose : « suivant » commence au premier jeu, « precedent » au dernier.
     const int jeu = courant >= 0 ? humus::sonsDUsine()[(size_t) courant].jeu : (sens > 0 ? nombre : 1);
     processor.demanderSon (rangPourLeRole (processor, (jeu - 1 + sens + nombre) % nombre + 1));

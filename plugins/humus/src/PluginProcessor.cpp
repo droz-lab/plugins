@@ -13,6 +13,8 @@ namespace
 // 6 : le son pose (`son`, son identifiant), le dernier jeu recu de Compost (`jeu_recu`) et le cadenas (0.5.0). Un
 //     projet plus ancien se rouvre cadenas ferme : Compost ne lui change pas un son regle a la main.
 constexpr int stateVersion = 6;
+constexpr int aucuneDemande = -1, demandeDeRetour = -2; // valeurs de `sonDemande`, en plus d'un rang
+constexpr double voileAuPlus = 0.15; // en secondes : passe ce temps la sortie revient, meme si l'interface est figee
 constexpr int ticsDuVoile = 3; // minuterie a 30 ms : la sortie a le temps de s'effacer (15 ms) avant qu'on change le son
 
 juce::String texte (const char* utf8) { return juce::String::fromUTF8 (utf8); }
@@ -272,7 +274,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     volume.reset (sampleRate, 20.0f);
     volume.snap (droz::dbToGain (lu.volume->load(), -60.0f));
     voile.reset (sampleRate, 5.0f);
-    voile.snap (effacer.load() ? 0.0f : 1.0f);
+    voile.snap (1.0f);
+    echantillonsEffaces = 0;
     niveauSortie = 0.0f;
     voixActives = 0;
 }
@@ -294,10 +297,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (numChannels == 0)
         return;
 
+    // Un changement de son se fait sortie effacee. Lu avant les reglages : si le son change entre les deux, ce bloc reste
+    // efface. Jamais a l'export (le temps du morceau y file plus vite que la minuterie), ni plus de `voileAuPlus`.
+    const bool cacher = effacer.load() && ! isNonRealtime() && echantillonsEffaces < juce::roundToInt (voileAuPlus * getSampleRate());
+    echantillonsEffaces = effacer.load() ? juce::jmin (echantillonsEffaces, 1 << 24) + buffer.getNumSamples() : 0;
+    voile.setTarget (cacher ? 0.0f : 1.0f);
+
     moteur.regler (lireReglages());
     lireTransport();
     volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f));
-    voile.setTarget (effacer.load() ? 0.0f : 1.0f); // un changement de son se fait sortie effacee
 
     // Le son se calcule par tranches entre deux messages MIDI : chaque note part a l'echantillon pres, quelle que
     // soit la taille du bloc (l'export sonne comme l'ecoute). Sortie mono : la demi-somme des deux canaux.
@@ -340,7 +348,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         else if (message.isNoteOff())
             moteur.noteOff (message.getNoteNumber());
         else if (message.isController() && message.getControllerNumber() == humus::controleurDuJeu)
-            jeuRecu.store (message.getControllerValue()); // la minuterie s'en occupe, sur le fil de l'interface
+        {
+            // La minuterie s'en occupe, sur le fil de l'interface. Un numero inconnu ne chasse pas un numero qui attend.
+            if (const int numero = message.getControllerValue(); numero >= 1 && numero <= humus::nombreDeJeux)
+                jeuRecu.store (numero);
+        }
         else if (message.isController())
             moteur.controleur (message.getControllerNumber(), message.getControllerValue()); // macros, RPN, CC 120, 121, 123
         else if (message.isChannelPressure())
@@ -374,7 +386,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     const int rang = rangSon.load();
     state.setProperty ("son", rang >= 0 ? humus::sonsDUsine()[(size_t) rang].id : "", nullptr);
-    state.setProperty ("jeu_recu", dernierJeu.load(), nullptr);
+    // Enregistre pendant qu'un son attend d'etre pose : le numero n'est pas encore honore, Compost le redonnera.
+    state.setProperty ("jeu_recu", sonDemande.load() == aucuneDemande ? dernierJeu.load() : 0, nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -415,8 +428,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     rangSon = humus::rangDuSon (state.getProperty ("son", "").toString().toRawUTF8());
     dernierJeu = static_cast<int> (state.getProperty ("jeu_recu", 0));
     jeuRecu = 0;
-    sonDemande = -1;
+    sonDemande = aucuneDemande;
     effacer = false;
+    oublierAvant = true; // « Avant » ne remonte pas a un autre projet ; la minuterie vide la liste, sur son fil
     if (version < 6)
         poser ("cadenas", 1.0f);
 }
@@ -538,9 +552,34 @@ void PluginProcessor::demanderSon (int rang)
 {
     if (! juce::isPositiveAndBelow (rang, (int) humus::sonsDUsine().size()))
         return;
-    if (sonDemande.exchange (rang) < 0)
+    demander (rang);
+}
+
+void PluginProcessor::demander (int quoi)
+{
+    if (sonDemande.exchange (quoi) == aucuneDemande)
         ticsAvantDePoser = ticsDuVoile;
     effacer = true;
+}
+
+void PluginProcessor::demanderRetour()
+{
+    if (sonDemande.load() != aucuneDemande)
+        annulerDemande(); // le son demande n'est pas encore pose : le son d'avant, c'est celui qui est la
+    else if (peutRevenir())
+        demander (demandeDeRetour);
+}
+
+void PluginProcessor::annulerDemande()
+{
+    sonDemande = aucuneDemande;
+    effacer = false;
+}
+
+int PluginProcessor::sonVoulu() const noexcept
+{
+    const int demande = sonDemande.load();
+    return demande >= 0 ? demande : (demande == demandeDeRetour ? rangAvant : rangSon.load());
 }
 
 void PluginProcessor::revenir()
@@ -556,11 +595,11 @@ void PluginProcessor::roleChoisi()
 {
     if (cadenasFerme())
         return;
-    const int rang = rangSon.load();
+    const int rang = sonVoulu();
     if (rang >= 0)
     {
         const auto& son = humus::sonsDUsine()[(size_t) rang];
-        if (son.role != role() && ! sonModifie())
+        if (son.role != role() && (sonDemande.load() >= 0 || ! sonModifie()))
             demanderSon (humus::rangDuSon (son.jeu, role()));
         return;
     }
@@ -568,7 +607,9 @@ void PluginProcessor::roleChoisi()
     for (const auto& [parametre, valeur] : valeursDe ({}))
         if (std::abs (parametre->getValue() - parametre->getDefaultValue()) > 4.0e-4f)
             return;
-    demanderSon (humus::rangDuSon (humus::jeuDeDepart, role()));
+    // Son jeu : celui que Compost a deja annonce, sinon le jeu de depart.
+    const int annonceParCompost = dernierJeu.load();
+    demanderSon (humus::rangDuSon (annonceParCompost >= 1 && annonceParCompost <= humus::nombreDeJeux ? annonceParCompost : humus::jeuDeDepart, role()));
 }
 
 void PluginProcessor::suivreCompost (int numeroDeJeu)
@@ -577,8 +618,10 @@ void PluginProcessor::suivreCompost (int numeroDeJeu)
     if (numeroDeJeu < 1 || numeroDeJeu > humus::nombreDeJeux || dernierJeu.exchange (numeroDeJeu) == numeroDeJeu)
         return;
     const int rang = humus::rangDuSon (numeroDeJeu, role());
-    if (rang < 0 || rang == rangSon.load())
+    if (rang < 0 || rang == sonVoulu())
         return; // role Libre, ou ce son est deja la : ses retouches restent
+    if (rang == rangSon.load() && ! cadenasFerme())
+        return annulerDemande(); // aller-retour rapide : l'autre son n'a pas eu le temps d'arriver
     const auto nomDuJeu = texte (humus::jeu (numeroDeJeu).nom);
     if (cadenasFerme())
         annonce = "Compost passe en " + nomDuJeu + texte (". Le cadenas est fermé : ton son reste.");
@@ -592,12 +635,20 @@ void PluginProcessor::suivreCompost (int numeroDeJeu)
 
 void PluginProcessor::timerCallback()
 {
+    if (oublierAvant.exchange (false))
+    {
+        avant.clear();
+        rangAvant = -1;
+    }
     if (const int numero = jeuRecu.exchange (0); numero > 0)
         suivreCompost (numero);
-    if (sonDemande.load() >= 0 && --ticsAvantDePoser <= 0)
+    if (sonDemande.load() != aucuneDemande && --ticsAvantDePoser <= 0)
     {
-        if (const int rang = sonDemande.exchange (-1); rang >= 0)
-            poserSon (rang);
+        if (const int quoi = sonDemande.load(); quoi == demandeDeRetour)
+            revenir();
+        else
+            poserSon (quoi);
+        sonDemande = aucuneDemande; // apres la pose : un etat enregistre entre les deux sait que le son attend encore
         effacer = false;
     }
 }

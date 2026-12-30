@@ -56,8 +56,12 @@ public:
     void poserSon (int rang);
     /** Pose un son sans bruit : la sortie s'efface, le son change, la sortie revient (moins d'un dixieme de seconde). */
     void demanderSon (int rang);
-    /** Remet le son d'avant, retouches comprises. Un second appel revient : on compare deux sons. */
+    /** Le son qui sera la dans un instant : celui qui attend d'etre pose, sinon `sonCourant`. */
+    int sonVoulu() const noexcept;
+    /** Remet le son d'avant d'un coup, retouches comprises. Un second appel revient : on compare deux sons. */
     void revenir();
+    /** Pareil, sans bruit : c'est ce que fait le bouton « Avant ». */
+    void demanderRetour();
     bool peutRevenir() const noexcept { return ! avant.empty(); }
     /** A appeler quand la personne vient de choisir un role : un son non retouche suit le role, dans son jeu. */
     void roleChoisi();
@@ -95,12 +99,16 @@ private:
     Valeurs valeursDuMoment() const;
     void appliquer (const Valeurs&);
     static bool pareil (const Valeurs&);
+    void demander (int quoi);
+    void annulerDemande();
 
     std::atomic<int> rangSon { -1 };     // garde dans l'etat (son identifiant)
     std::atomic<int> dernierJeu { 0 };   // le dernier numero recu de Compost, garde dans l'etat
     std::atomic<int> jeuRecu { 0 };      // depose par le fil audio, repris par la minuterie
-    std::atomic<int> sonDemande { -1 };  // attend que la sortie soit effacee
+    std::atomic<int> sonDemande { -1 };  // attend que la sortie soit effacee : un rang, -1 rien, -2 « Avant »
     std::atomic<bool> effacer { false }; // la sortie s'efface tant que c'est vrai
+    std::atomic<bool> oublierAvant { false };
+    int echantillonsEffaces = 0;         // fil audio : depuis quand la sortie est effacee
     int ticsAvantDePoser = 0;
     Valeurs avant;                       // le son d'avant, pour `revenir`
     int rangAvant = -1;

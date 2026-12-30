@@ -112,7 +112,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   rôle, si le cadenas est ouvert et si le numéro est nouveau. Le même numéro renvoyé (à chaque départ de lecture) ne
   fait rien : les retouches restent.
 - Changement de son : la sortie s'efface en 5 ms, le son change, la sortie revient, en un dixième de seconde environ.
-  Une note tenue continue avec le nouveau son.
+  Une note tenue continue avec le nouveau son. L'effacement ne dure jamais plus de 0,15 s, même si l'hôte est figé.
 - Les notes et les messages partent à l'échantillon près, quelle que soit la taille du bloc. Latence annoncée nulle.
 
 ## Reglages en facade
@@ -256,10 +256,11 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 - Numéro de jeu 0 ou inconnu : ignoré. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
 - Cadenas fermé puis rouvert : le son ne saute pas. Il suivra le prochain changement de preset.
 - Changer de rôle à la main : si le son n'est pas retouché et le cadenas ouvert, on prend le son du même jeu pour ce
-  rôle. Un Humus tout neuf reçoit le son du jeu Psytrance et goa. Un son retouché reste. Un rôle changé par une
+  rôle. Un Humus tout neuf reçoit le son du jeu que Compost a annoncé, sinon du jeu Psytrance et goa. Un son retouché reste. Un rôle changé par une
   automation ne change pas le son.
 - Fenêtre fermée : le son suit Compost quand même. Pendant un export plus rapide que le temps réel, un changement de jeu
-  n'est pas placé à l'échantillon près : il faut le jeu déjà posé avant d'exporter.
+  n'est pas placé à l'échantillon près, et la sortie ne s'efface pas (un petit saut possible, jamais un trou) : mieux
+  vaut le jeu déjà posé avant d'exporter.
 - Projet enregistré avec la 0.4.0 ou avant : même son, et il se rouvre cadenas fermé, sans nom de son. L'ouvrir pour que
   Compost choisisse.
 - Mouvement à zéro, ou aucun lien : le son est exactement celui des potards, et les Ondes ne coûtent presque rien.
