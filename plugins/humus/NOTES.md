@@ -10,9 +10,12 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- 30/12/2026, après la 0.3.1 : Fx valide l'écran unique et tranche les presets (voir plus bas). Suite : palier 3,
+  le mouvement, puis les presets. Roseau (`plugins/roseau`, synthé à souffle de Fx) utilise `src/moteur/` par son
+  chemin : avant d'y toucher, `docs/METHODE.md` 4.1 et les tests de Roseau.
 - v0.3.1 (30/12/2026) : un seul écran. Demande de Fx : le moins possible de changements de page et de listes
   déroulantes. Plus d'onglets ni de menus : les 46 réglages sont visibles d'un coup, dans le sens du signal, chaque
-  choix est une rangée de boutons. Même son, mêmes identifiants. Fenêtre de 1200 x 700. Pas encore vu par Fx.
+  choix est une rangée de boutons. Même son, mêmes identifiants. Fenêtre de 1200 x 700. Validé par Fx sur capture le 30/12.
 - v0.3.0 (30/12/2026) : palier 2, les sources. Deux couches à huit moteurs (analogique, quatre tables d'ondes, trois
   FM), grave, bruit, deux filtres avec quatre routages, rôles Mélodie et Nappe, huit macros en façade dont cinq
   suivent les messages de Compost (CC 1, 11, 74, 71, 7), molette de hauteur avec RPN 0. Sept pages de réglages.
@@ -117,7 +120,7 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   Chaque famille retient son dernier choix tant que la fenêtre est ouverte.
 - État : version 4. La page montrée n'existe plus. Une taille de fenêtre gardée par un état plus ancien est oubliée
   (autres proportions). Sans taille gardée, l'éditeur choisit : la base, ou moins sur un petit écran.
-- Écart à la charte, à trancher avec Fx : plus de huit réglages sur une page. Si la formule plaît, `Boutons` et
+- Écart à la charte, validé par Fx le 30/12 : plus de huit réglages sur une page. Proposé pour tous : `Boutons` et
   `ChoixMoteur` peuvent monter dans `libs/droz_ui` et la règle des huit réglages s'assouplir (PR `commun:`). Compost
   a la même demande de Fx (réglages visibles sans roue ni sous-page, `plugins/compost/paliers/CHAINE-9.md`).
 - Essayé d'abord en pensée, écarté : garder une façade de huit macros et replier le reste dans un atelier. C'est
@@ -132,9 +135,16 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   boutons sans garde-fou (vérifié sur la capture : tout tient). La propriété `page` d'un ancien état reste dans le
   projet, sans effet.
 
-## Presets liés à Compost : piste de travail (30/12/2026, proposée par Claude, pas encore validée par Fx)
+## Presets liés à Compost : plan (30/12/2026, proposé par Claude, tranché par Fx le même jour)
 
-Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». Rien n'est codé. La proposition :
+Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». Rien n'est codé. Décidé par Fx :
+
+- Le son suit le preset de Compost tout seul, avec un cadenas dans Humus pour le retenir (point 3).
+- Un jeu de sons par esthétique (15), pas par preset principal (45) : les points 2 et 7 se lisent ainsi.
+- Les presets se font après le palier 3 (mouvement au tempo), pour ne pas refaire les sons.
+- Pas de macro propre au Sylphyo sur l'écran de Humus : Roseau couvre le jeu au souffle.
+
+Le plan :
 
 1. Un preset de Humus est un son pour un rôle (Basse, Mélodie, Nappe, puis les autres). Les huit macros gardent leur
    sens d'un son à l'autre : les courbes et le ducking de Compost marchent sur tous.
@@ -155,10 +165,6 @@ Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». 
    Claude les fabrique à la mesure, Fx trie à l'oreille (décision du cadrage).
 8. Ordre proposé : d'abord le format, la grille et neuf sons (psytrance, techno, acid) dans Humus seul ; ensuite le
    changement de programme avec Compost.
-
-À trancher par Fx : le son suit-il Compost tout seul (cadenas pour le retenir) ou seulement à la demande ; un jeu de
-sons par preset principal (45) ou par esthétique (15) ; les presets avant ou après le palier 3 (mouvement), sachant
-que des sons sans LFO au tempo ni effets seront à refaire en partie.
 
 ## Relecture par un second agent (30/12/2026)
 
