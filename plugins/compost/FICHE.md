@@ -904,6 +904,12 @@ fil audio ni sur celui de l'interface.
 
 ## Comment on verifie
 
+Temoins musicaux (`moteur/tests/temoins.cpp`, `compost_moteur_temoins`, chaine 9, etape DT) : les 165 recettes du depot
+redonnent, note a note, ce que garde `recettes/temoins/` (grilles, accords, notes de chaque role, courbe des FX,
+empreinte des notes de chaque piste exportee ; pas le pitch bend, les messages de controle ni l'accordage). Un
+changement de musique du moteur fait echouer la PR, celles d'Orbiter et de Cosmogony comprises, tant que les temoins ne
+sont pas refaits expres (`recettes/LISEZMOI.md`).
+
 Automatique (`tests/routage_tests.cpp`, `compost_routage`) : base embarquee = base du disque ; table du chef = ce que
 donne la vraie ligne de commande pour la meme recette (six jeux de reglages) ; 700 combinaisons de mode, sons,
 longueur et duree d'accord (refus attendus seulement la ou le moteur ne peut rien) ; refus qui garde la table d'avant ;
@@ -1035,8 +1041,7 @@ DECISIONS.md).
 12. Grille texte, une mesure de 3 ou 4 accords (BB) : tombe avec le retrait du champ Grille (G1). Etait : a) refusee dans le plugin (la case la plus courte dure
    une demi-mesure) et dans une recette a deux cases par mesure (actuel) ; b) cases d'un temps (Duree 1/4, a ajouter).
 
-13. Application autonome (BC) : Fx a choisi b le 16/12, a confirmer (reposee le 30/12, `paliers/CHAINE-9.md`
-   question 19). SUPPOSE : a) une application JUCE propre a Compost, la meme fenetre plus une barre de
+13. Application autonome (BC) : tranchee par Fx le 30/12 : a (on garde Compost.exe). a) une application JUCE propre a Compost, la meme fenetre plus une barre de
    transport, sans le format Standalone de JUCE (actuel : il demanderait de changer `DROZ_FORMATS` pour tous les
    plugins) ; b) le format Standalone de JUCE (PR `commun:`, fenetre d'options de JUCE, pas de transport). Pose dans la
    boucle.

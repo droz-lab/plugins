@@ -1,0 +1,43 @@
+[grille 1] i | VI | III | VII | i | VI | iv | V
+[accords] 8 cases (chiffrage : hauteurs de la basse vers le haut)
+i : 57 60 64 69
+VI : 53 60 65 69
+III : 48 60 67 76
+VII : 55 59 67 74
+i : 57 60 64 69
+VI : 53 60 65 69
+iv : 50 62 65 69
+V : 52 59 64 68
+[basse] 8 notes (debut fin hauteur force voix)
+0 4000 45 85 0
+4000 8000 41 85 0
+8000 12000 36 85 0
+12000 16000 43 85 0
+16000 20000 45 85 0
+20000 24000 41 85 0
+24000 28000 38 85 0
+28000 32000 40 85 0
+[nappe] 20 notes (debut fin hauteur force voix)
+0 8000 57 72 0
+0 12000 60 72 1
+0 4000 64 72 2
+0 8000 69 72 3
+4000 8000 65 72 2
+8000 16000 55 72 0
+8000 12000 64 72 2
+8000 16000 67 72 3
+12000 16000 59 72 1
+12000 16000 62 72 2
+16000 28000 57 72 0
+16000 24000 60 72 1
+16000 20000 64 72 2
+16000 28000 69 72 3
+20000 28000 65 72 2
+24000 28000 62 72 1
+28000 32000 56 72 0
+28000 32000 59 72 1
+28000 32000 64 72 2
+28000 32000 68 72 3
+[export piste 2] 8 notes, empreinte 6b7fad16ec95f67b
+[export piste 3] 24 notes, empreinte da4ecdff3cdb4db3
+[export piste 4] 20 notes, empreinte 6a3dbf43fec8d49b

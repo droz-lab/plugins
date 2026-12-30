@@ -1,0 +1,9 @@
+[grille 1] i | ii° | VI | i | ii° | VI
+[accords] 6 cases (chiffrage : hauteurs de la basse vers le haut)
+i : 52 59 67
+ii° : 54 60 69
+VI : 48 64 67
+i : 52 59 67
+ii° : 54 60 69
+VI : 48 64 67
+[export piste 2] 18 notes, empreinte b3a190a8e03be910

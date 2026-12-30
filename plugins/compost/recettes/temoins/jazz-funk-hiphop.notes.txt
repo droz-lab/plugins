@@ -1,0 +1,10 @@
+[grille 1] i | viø7 | VII7 | ii7
+[accords] 4 cases (chiffrage : hauteurs de la basse vers le haut)
+i : 50 53 62 69
+viø7 : 47 53 62 69
+VII7 : 48 59 64 67
+ii7 : 52 59 62 67
+[export piste 2] 4 notes, empreinte 668544c7a5644e05
+[export piste 3] 4 notes, empreinte eebaae85282490bd
+[export piste 4] 4 notes, empreinte abe423ad42e8a925
+[export piste 5] 4 notes, empreinte 6354122e511c13ed

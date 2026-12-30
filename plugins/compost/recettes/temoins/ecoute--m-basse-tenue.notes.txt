@@ -1,0 +1,21 @@
+[grille 1] I | V | vi | V | I | V | vi | V
+[accords] 8 cases (chiffrage : hauteurs de la basse vers le haut)
+I : 55 59 62 67
+V : 50 57 62 66
+vi : 52 55 59 67
+V : 50 57 62 66
+I : 55 59 62 67
+V : 50 57 62 66
+vi : 52 55 59 67
+V : 50 57 62 66
+[basse] 8 notes (debut fin hauteur force voix)
+0 4000 43 85 0
+4000 8000 38 85 0
+8000 12000 40 85 0
+12000 16000 38 85 0
+16000 20000 43 85 0
+20000 24000 38 85 0
+24000 28000 40 85 0
+28000 32000 38 85 0
+[export piste 2] 8 notes, empreinte 244c0f824adf4fc3
+[export piste 3] 192 notes, empreinte 4eb18db9b691aa4f
