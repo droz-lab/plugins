@@ -495,6 +495,35 @@ void testerLesFrappes()
     bloc (p, &zero);
     const auto fin = note (39, false);
     bloc (p, &fin);
+
+    // Une montee tenue survit a un Souffle ferme cinq secondes, et ne survit pas a un changement de role.
+    {
+        PluginProcessor r;
+        r.prepareToPlay (48000.0, 512);
+        regler (r, "role", 8.0f);
+        r.poserSon (humus::rangDuSon (techno, humus::Role::fx));
+        bloc (r, &montee);
+        const auto ferme = juce::MidiMessage::controllerEvent (8, 11, 0), ouvert = juce::MidiMessage::controllerEvent (8, 11, 127);
+        bloc (r, &ferme);
+        crete (r, 480);
+        bloc (r, &ouvert);
+        const float retour = crete (r, 50);
+        verifier (retour > 0.02f, "FX : la montee est encore la quand le Souffle se rouvre", std::to_string (retour));
+        regler (r, "role", 0.0f);
+        crete (r, 48000 * 20 / 512);
+        verifier (crete (r, 20) <= 0.0f, "FX : changer de role relache la montee");
+        // Un kit que la Drum Machine n'a plus : le premier.
+        juce::MemoryBlock avant;
+        regler (r, "kit", 15.0f);
+        r.getStateInformation (avant);
+        if (auto xml = juce::AudioProcessor::getXmlFromBinary (avant.getData(), (int) avant.getSize()))
+        {
+            xml->setAttribute ("kit_nom", "disparu");
+            juce::AudioProcessor::copyXmlToBinary (*xml, avant);
+            r.setStateInformation (avant.getData(), (int) avant.getSize());
+        }
+        verifier (juce::roundToInt (valeur (r, "kit")) == 0, "un kit disparu laisse la place au premier");
+    }
     const auto jouerNappe = [&] (PluginProcessor& r) {
         regler (r, "role", 3.0f);
         r.poserSon (humus::rangDuSon (techno, humus::Role::nappe));

@@ -341,3 +341,8 @@ Un preset ajouté dans Compost : ajouter sa ligne avant Acid dans `preset()`, se
 - Niveaux : `src/NiveauxVoix.h` et `src/NiveauxFrappes.h`, écrits par `outils/calibrer.py` (`--roles fx` pour un seul rôle).
   Les motifs de Compost n'ont pas de piste FX : `Humus_demo son` joue alors sa propre phrase (`phraseFx`).
 - Un clic sur un rôle entraîne le son du même preset ; une automation du rôle ne change pas le son.
+- Relecture par un second agent (30/12/2026), corrigé : « Essayer » en FX ne s'arrêtait jamais (Inversé, Montée, Souffles,
+  Balayage), une montée se perdait sous un Souffle fermé, changer de rôle ne la relâchait pas, la Saturation claquait en FX,
+  un kit disparu donnait un kit au hasard, l'ancien kit pouvait jouer un coup au changement de preset, Hauteur et Niveau
+  agissaient sans se voir. Laissé : la réverbe continue après CC 120.
+- Compost n'envoie le CC 119 aux voix Batterie et FX qu'à partir de la 0.1.54 (PR 420). Avant, choisir leur son à la main.

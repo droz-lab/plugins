@@ -32,8 +32,17 @@ void Fx::toutCouper() noexcept
     courbeRecue = courbeLisse = 0.0f;
     courbesRecues = 0;
     std::fill (std::begin (courbesALaNote), std::end (courbesALaNote), 0u);
+    caler();
+}
+
+/** Les reglages adoucis prennent leur valeur d'un coup : seulement quand rien ne sonne. */
+void Fx::caler() noexcept
+{
     sortie = frappes::sortieDe (reglages, messages);
     largeur = 2.0f * reglages.espace;
+    drive = std::exp2 (4.0f * reglages.saturation);
+    compensation = std::pow (drive, -0.55f);
+    epaisseur = reglages.epaisseur;
 }
 
 void Fx::regler (const ReglagesFrappes& r, const MessagesFrappes& m) noexcept
@@ -60,11 +69,13 @@ void Fx::eteindre (Voix& v, float secondes) noexcept
     v.pasFondu = std::max (v.pasFondu, 1.0f / (secondes * sr));
 }
 
-int Fx::noteOn (int numero, float velocite) noexcept
+int Fx::frapper (int numero, float velocite, bool seule) noexcept
 {
     const int effet = effetDe (numero);
     if (effet < 0 || effet == coupure)
         return -1;
+    if (! sonne())
+        caler();
     Voix* libre = nullptr;
     for (auto& v : voix)
     {
@@ -90,6 +101,7 @@ int Fx::noteOn (int numero, float velocite) noexcept
     *libre = Voix {};
     auto& v = *libre;
     v.active = v.tenue = true;
+    v.seule = seule;
     v.effet = effet;
     v.numero = numero;
     v.force = frappes::forceDe (velocite, reglages, messages);
@@ -109,15 +121,31 @@ void Fx::noteOff (int numero) noexcept
 {
     for (auto& v : voix)
         if (v.active && v.tenue && v.numero == numero)
-        {
-            v.tenue = false;
-            switch (v.effet)
-            {
-                case coupInverse: case montee: case bruitMontant: eteindre (v, 0.012f); break; // la fin de la note est le temps vise
-                case bruitDescendant: case balayage: eteindre (v, 0.12f); break;
-                default: break; // les autres finissent seuls
-            }
-        }
+            relacher (v);
+}
+
+void Fx::relacher (Voix& v) noexcept
+{
+    v.tenue = false;
+    switch (v.effet)
+    {
+        case coupInverse: case montee: case bruitMontant: eteindre (v, 0.012f); break; // la fin de la note est le temps vise
+        case bruitDescendant: case balayage: eteindre (v, 0.12f); break;
+        default: break; // les autres finissent seuls
+    }
+}
+
+double Fx::dureeEnNoires (const Voix& v) const noexcept
+{
+    const double mesures = v.effet == coupInverse ? 1.0 : (v.effet == balayage ? 8.0 : 4.0);
+    return mesures * mesure * static_cast<double> (v.temps);
+}
+
+void Fx::toutEteindre() noexcept
+{
+    for (auto& v : voix)
+        if (v.active)
+            eteindre (v, 0.005f);
 }
 
 void Fx::toutRelacher() noexcept
@@ -147,7 +175,9 @@ void Fx::controler (Voix& v) noexcept
     const auto place = static_cast<size_t> (&v - voix.data());
     const auto& piece = reglages.pieces[static_cast<size_t> (pieceDe (v.effet))];
     const double s = static_cast<double> (v.age) / static_cast<double> (sr); // secondes depuis la frappe
-    const float clair = std::exp2 (4.0f * (piece.couleur - 0.5f) + 4.0f * (reglages.eclat - 0.5f)); // deux octaves de chaque cote
+    const float clairVise = 4.0f * (piece.couleur - 0.5f) + 4.0f * (reglages.eclat - 0.5f); // deux octaves de chaque cote
+    v.clair += (clairVise - v.clair) * (v.age == 0 ? 1.0f : partCourbe);
+    const float clair = std::exp2 (v.clair);
     const float rapport = std::exp2 (v.accord / 12.0f);
     const float sEntree = static_cast<float> (s);
     float frequence = 1000.0f, q = 0.7f, hz = 100.0f, niveau = 0.0f;
@@ -287,7 +317,7 @@ void Fx::controler (Voix& v) noexcept
     for (auto& f : v.filtre)
         f.regle (sr, frequence, q);
     // La scie du milieu, deux autres autour, plus ecartees avec la macro Epaisseur ; et le corps.
-    const float ecart = 0.004f + 0.018f * reglages.epaisseur;
+    const float ecart = 0.004f + 0.018f * epaisseur;
     static constexpr float place3[3] = { 0.0f, 1.0f, -1.0f };
     for (size_t i = 0; i < 3; ++i)
         v.increment[i] = std::min (0.24f, hz * (1.0f + ecart * place3[i]) / sr);
@@ -295,7 +325,7 @@ void Fx::controler (Voix& v) noexcept
         for (size_t i = 0; i < 3; ++i)
             v.increment[i] = std::min (0.24f, hz * (i == 0 ? 1.0f : (i == 1 ? 1.4827f : 2.546f)) * 3.0f / sr);
     v.increment[3] = std::min (0.24f, hz / sr);
-    const float corpsEnPlus = 1.0f + 0.35f * reglages.epaisseur;
+    const float corpsEnPlus = 1.0f + 0.35f * epaisseur;
     v.corps *= corpsEnPlus;
     const float vise = niveau * (0.35f + 0.65f * v.force) * frappes::gainDe (piece.niveau);
     v.pasNiveau = (vise - v.niveau) / static_cast<float> (pas);
@@ -305,22 +335,23 @@ void Fx::rendre (float* gauche, float* droite, int nombre) noexcept
 {
     const float sortieVisee = frappes::sortieDe (reglages, messages);
     const float largeurVisee = 2.0f * reglages.espace;
+    const float driveVise = std::exp2 (4.0f * reglages.saturation), compensationVisee = std::pow (driveVise, -0.55f);
     for (int n = 0; n < nombre; ++n)
     {
         if (avantControle <= 0)
         {
             avantControle = pas;
             courbeLisse += (courbeRecue - courbeLisse) * partCourbe;
+            epaisseur += (reglages.epaisseur - epaisseur) * partCourbe;
             for (auto& v : voix)
                 if (v.active)
                 {
+                    if (v.seule && v.tenue && v.noires >= dureeEnNoires (v))
+                        relacher (v);
                     v.niveau = std::max (0.0f, v.niveau);
                     if (v.age > 0)
                         controler (v);
                 }
-            const float dose = reglages.saturation;
-            drive = std::exp2 (4.0f * dose);
-            compensation = std::pow (drive, -0.55f);
             // La piece : grande et sombre. Les envois suivent la macro Espace.
             reverb.regler (0.72f, 0.38f);
             delai.regler (0.75 * 60.0 / tempo, 0.55f);
@@ -382,6 +413,8 @@ void Fx::rendre (float* gauche, float* droite, int nombre) noexcept
         }
 
         largeur += (largeurVisee - largeur) * partSortie;
+        drive += (driveVise - drive) * partSortie;
+        compensation += (compensationVisee - compensation) * partSortie;
         float echoG = 0.0f, echoD = 0.0f;
         delai.traite (eg, ed, echoG, echoD);
         g += echoG;

@@ -112,7 +112,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   preset ; au départ, il sonne comme dans la Drum Machine, au niveau près.
 - Rôle FX : les frappes de transition de Compost, fabriquées par synthèse. Notes 36 Impact, 37 Coup inversé,
   38 Roulement, 39 Montée, 40 Bruit montant, 41 Bruit descendant, 42 Écho, 44 Descente 808, 45 Balayage, et les mêmes à
-  chaque octave. La note 43 (Coupure) ne sonne pas : ce sont les autres voix qui se taisent. Montée, Roulement et Bruit
+  chaque octave. Un clic sur « Essayer » joue l'effet en entier, il finit seul. La note 43 (Coupure) ne sonne pas : ce sont les autres voix qui se taisent. Montée, Roulement et Bruit
   suivent la courbe que Compost envoie (CC 74, 1 ou 71) ; sans courbe, ils comptent les temps au tempo de l'hôte.
 - Macros en Batterie et en FX : Énergie (force des coups et leur mordant), Souffle (niveau), Éclat (sombre à clair), Timbre
   (accorde tout, d'une quinte environ de chaque côté), Épaisseur (grave et densité), Espace (largeur, réverbe et écho),
@@ -144,7 +144,7 @@ Grave, bruit et hauteur) ; puis le routage, les deux filtres et le jeu ; en bas 
 liens). Chaque choix est une rangée de boutons, celui qui est allumé en orange.
 
 En Batterie et en FX, le même écran : les huit pièces prennent la place des couches, huit cases à cliquer (« Essayer »)
-celle des filtres, et l'écran central montre quelle pièce vient de frapper. Ce qui ne sert pas à ces rôles est caché.
+celle des filtres, Hauteur et Niveau passent dans le cadre « Jeu », et l'écran central montre quelle pièce vient de frapper. Ce qui ne sert pas à ces rôles est caché.
 
 Faire bouger un réglage : on attrape la pastille d'une source (Onde 1, 2, 3 ou Pression) et on la lâche sur un
 potard. Un lien se crée, à +25 %. Le potard porte alors un anneau de la couleur de la source, qui montre jusqu'où le
@@ -243,7 +243,7 @@ Toms, Ride, Crash. En FX : Impact, Inversé, Roulement, Montée, Souffles, Écho
 - `p1_couleur`, Couleur : 0 à 100 % (50). Plus sombre à gauche, plus claire à droite.
 - `p1_niveau`, Niveau : -40 à +12 dB (0). Tout en bas, la pièce se tait.
 - `kit`, Kit : un kit de la Drum Machine. Il n'a pas de contrôle à lui : il vient avec le preset (la grille, les flèches ou
-  Compost). Pas d'automation. Gardé par son nom dans le projet.
+  Compost à partir de sa 0.1.54, qui envoie le preset à ces deux voix aussi). Pas d'automation. Gardé par son nom dans le projet.
 
 Cadres « Onde 1 », « Onde 2 » et « Onde 3 », les mêmes réglages avec le préfixe `o1_`, `o2_` ou `o3_` :
 
@@ -296,8 +296,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 - Valeur de CC 119 inconnue (0, 17 à 20, 66 et plus) : ignorée. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
 - Kit d'un projet disparu ou renommé dans la Drum Machine : le premier kit de la liste prend sa place, rien ne plante.
 - Passer d'un rôle à notes à Batterie ou FX, et retour : les réglages de l'autre côté restent en place. Les notes en
-  cours se relâchent, les coups finissent.
-- Batterie et FX sans note : plus aucun calcul deux secondes après la fin du dernier son. Même départ de lecture,
+  cours se relâchent, les coups et la réverbe finissent. CC 120 : les coups s'effacent, la réverbe finit seule.
+- Batterie et FX sans note : plus aucun calcul quatre secondes après la fin du dernier son. Même départ de lecture,
   même rendu : les petites différences d'un coup à l'autre repartent du début.
 - Montée sans courbe ni tempo : elle compte à 120. Note relâchée avant la fin : la montée s'éteint, elle ne coupe pas net.
 - Cadenas fermé puis rouvert : le son ne saute pas. Il suivra le prochain changement de preset.

@@ -878,7 +878,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         groupe = Contenu::tous;
         potard (place (0), "duree", "Durée", "Étire le geste : court et sec à gauche, long à droite.", " %");
         potard (place (1), "saturation", "Saturation", "Du propre au tordu : le son grossit et gagne des aigus, à niveau à peu près égal.", " %");
-        potard (place (4), "accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif.", " %");
+        potard (place (4), "accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif. En Batterie et en FX : l'écart entre un coup doux et un coup fort.", " %");
+        groupe = Contenu::frappes; // chez les voix, ces deux-la sont avec le grave et le bruit
+        potard (place (2), "hauteur", "Hauteur", "Accorde tout le kit ou tous les effets, plus grave ou plus aigu.", " dt");
+        potard (place (3), "niveau_son", "Niveau", "Le niveau du son, tout au bout. Chaque preset a le sien, pour que tous sonnent aussi fort.", " dB");
         groupe = Contenu::voix;
         potard (place (2), "baffle", "Baffle", "Le haut-parleur d'un ampli, après la saturation : retire le sifflant et l'extrême grave. Avec Saturation, une scie devient une guitare.", " %");
         potard (place (3), "glisse", "Glissé", "Le temps pour passer d'une note à la suivante. À zéro : chaque note repart.", " ms");

@@ -344,6 +344,58 @@ void testsCommuns (const std::string& nom, const std::function<std::unique_ptr<M
     compter = false;
     verifier (allocations == 0, nom + " : aucune allocation en jouant", std::to_string (allocations));
 }
+/** Trouve a la relecture : un clic sur « Essayer » ne s'arretait jamais, la Saturation claquait, deux lectures differaient. */
+void testsFxDeLaRelecture()
+{
+    std::string sansFin;
+    for (const int note : { 36, 37, 38, 39, 40, 41, 42, 44, 45 })
+    {
+        auto m = fx (48000.0);
+        m->transport (480.0, 4.0);
+        m->essayer (note, 0.8f);
+        Rendu r;
+        r.ajouter (*m, 48000 * 16);
+        if (r.crete (0, 48000 * 4) < 0.01 || r.crete (48000 * 15) > 0.0 || m->sonne())
+            sansFin += std::to_string (note) + " ";
+    }
+    verifier (sansFin.empty(), "fx : chaque essai finit seul, en silence exact", sansFin);
+
+    const auto plusGrandPas = [] (bool bouger, int note) {
+        auto m = fx (48000.0);
+        humus::ReglagesFrappes r;
+        r.saturation = 1.0f;
+        m->regler (r, {});
+        m->noteOn (note, 0.9f);
+        Rendu son;
+        for (int i = 0; i < 40; ++i)
+        {
+            if (bouger)
+            {
+                r.saturation = i % 2 == 0 ? 1.0f : 0.0f;
+                r.epaisseur = 1.0f - r.saturation;
+                m->regler (r, {});
+            }
+            son.ajouter (*m, 1200);
+        }
+        double pas = 0.0;
+        for (size_t i = 4800; i < son.g.size(); ++i)
+            pas = std::max (pas, std::abs (static_cast<double> (son.g[i]) - son.g[i - 1]));
+        return pas;
+    };
+    const double fixe = plusGrandPas (false, 44), mobile = plusGrandPas (true, 44);
+    verifier (mobile < 2.0 * fixe, "fx : Saturation et Epaisseur bougent sans clic", std::to_string (fixe) + " " + std::to_string (mobile));
+
+    auto m = fx (48000.0);
+    Rendu un, deux;
+    for (auto* r : { &un, &deux })
+    {
+        m->recommencer();
+        m->noteOn (38, 0.8f);
+        r->ajouter (*m, 48000 * 12);
+    }
+    verifier (un.g == deux.g, "fx : deux departs de lecture donnent le meme son");
+}
+
 /** Les kits viennent de la Drum Machine de Zomban : son son peut changer sans que Humus le sache. Chaque son de chaque kit
     a donc son empreinte dans tests/empreintes_batterie.txt (niveau, brillance, longueur). Un ecart ne bloque personne : il
     s'ecrit dans le resume du run. Seul un kit disparu ou un son devenu muet est un echec, les presets de Humus le jouent.
@@ -433,6 +485,7 @@ int main (int argc, char** argv)
     testsEmpreintes (false);
     testsBatterie();
     testsFx();
+    testsFxDeLaRelecture();
     testsCommuns<humus::Batterie> ("batterie", [] (double fe) { return batterie (18, fe); }, { std::begin (notesDeCompost), std::end (notesDeCompost) });
     testsCommuns<humus::Fx> ("fx", [] (double fe) { return fx (fe); }, { 36, 37, 38, 39, 40, 41, 42, 44, 45 });
     std::printf (echecs == 0 ? "\nTout passe.\n" : "\n%d echec(s).\n", echecs);

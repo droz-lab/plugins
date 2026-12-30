@@ -146,7 +146,9 @@ private:
     humus::Batterie batterie;
     humus::Fx fx;
     int reposBatterie = 0, reposFx = 0; // echantillons de silence exact depuis le dernier son
-    int reposMax = 0; // deux secondes, plus long que l'echo le plus lent : passe ce temps, plus de calcul
+    int reposMax = 0; // quatre secondes, plus long que l'echo le plus lent (2,25 s a 20 BPM) : passe ce temps, plus de calcul
+    bool etaitEnFx = false;
+    int grille = 0; // le mouvement regle les frappes tous les 64 echantillons, quelle que soit la taille du bloc
     bool enLecture = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
