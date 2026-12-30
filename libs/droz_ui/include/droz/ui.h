@@ -33,6 +33,13 @@ inline const juce::Colour hauteur { 0xff9be7c4 };     // vert d'eau : hauteurs, 
 inline const juce::Colour enregistre { 0xfff2262e };  // rouge : une prise s'enregistre, ou une erreur. Rien d'autre
 inline const juce::Colour surAccent { 0xff111111 };   // texte ou dessin pose sur un fond de couleur vive
 
+// Tirees des tableaux de Clara (30/12, Fx), la base de la charte : docs/HABILLAGE.md, « Les tableaux ».
+inline const juce::Colour sable { 0xffd9b796 };       // sable : une voix ou une piste de plus, quand les 8 de track() sont prises
+inline const juce::Colour papier { 0xffeceff1 };      // fond clair d'une partition ou d'un document, en option ; jamais la fenetre
+inline const juce::Colour encre { 0xff0e0f11 };       // texte et traits poses sur papier
+/** Une couleur de voix ou de piste, assombrie pour se lire sur papier. */
+inline juce::Colour surPapier (juce::Colour c) { return c.darker (0.9f); }
+
 /** Couleurs que l'on donne a une memoire (menu Couleur), dans le meme ordre partout. */
 inline constexpr int nbCouleursMemoire = 8;
 inline juce::Colour memoire (int i)
