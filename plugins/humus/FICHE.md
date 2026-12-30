@@ -31,7 +31,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 - Entrée : notes MIDI (note on, note off, CC 120 et 123). Pas d'entrée audio.
 - Huit voix. Chaque voix : une dent de scie à bande limitée (PolyBLEP), enveloppe attaque 2 ms, relâchement 60 ms,
   niveau selon la vélocité. Une voix au repos repart de la phase zéro : chaque note a la même attaque.
-- Attribution : la même note rejouée reprend sa voix ; sinon une voix libre ; sinon la plus ancienne en relâchement,
+- Attribution : la même note rejouée reprend sa voix, même pendant son relâchement ; sinon une voix libre ; sinon la plus ancienne en relâchement,
   puis la plus ancienne.
 - Somme des voix -> volume lissé (20 ms) -> écrêtage de sécurité à 0 dBFS -> sortie.
 - Sortie mono copiée sur les deux canaux (la stéréo arrive avec les couches). Sortie mono ou stéréo acceptée.
@@ -48,8 +48,9 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 - Aucune note : silence exact. Après la dernière note relâchée : silence exact au bout de 60 ms.
 - Huit notes tenues à vélocité maximale, volume à 0 dB : reste sous 0 dBFS (0,11 par voix), l'écrêtage ne sert que
   de filet.
-- Neuvième note : elle prend la voix la plus ancienne. Un petit clic est possible si la vélocité change beaucoup
-  (connu, réglé au palier 1 avec un fondu de vol de voix).
+- Neuvième note : elle prend la voix la plus ancienne. Une voix reprise pendant qu'elle sonne (vol de voix, ou note
+  rejouée sans note off) change de niveau et de hauteur d'un coup, sans nouvelle attaque : un petit clic est possible
+  (connu, réglé au palier 1 avec un fondu).
 - Transport arrêté, boucle, saut de position, changement de tempo : sans effet, le plugin ne lit pas la position de
   l'hôte. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note off, ou jusqu'à un CC 123 ou 120.
 - Automation rapide du volume : lissée sur 20 ms, pas de clic.

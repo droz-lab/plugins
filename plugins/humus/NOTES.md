@@ -49,6 +49,11 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 7. Autres rôles, corde et modal, samples, batterie, MPE.
 8. Effets en plugin autonome, moteur de son embarqué dans Compost.
 
+## Relecture par un second agent (30/12/2026)
+
+- Corrigé : une note rejouée pendant son relâchement prenait une seconde voix sur la même hauteur.
+- Laissé : le saut de niveau d'une voix reprise en plein son (fiche, cas limites), prévu au palier 1.
+
 ## Ce qui reste, connu
 
 - Vol de voix sans fondu : petit clic possible à la neuvième note (palier 1).

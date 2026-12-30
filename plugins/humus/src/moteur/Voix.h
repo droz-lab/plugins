@@ -72,6 +72,7 @@ public:
 
     bool libre() const noexcept { return ! tenue && enveloppe <= 0.0f; }
     bool tient (int numero) const noexcept { return tenue && note == numero; }
+    bool sonne (int numero) const noexcept { return note == numero && ! libre(); }
     bool estTenue() const noexcept { return tenue; }
     std::uint64_t depuis() const noexcept { return age; }
 
@@ -113,9 +114,9 @@ public:
     void noteOn (int numero, float velocite) noexcept
     {
         ++compteur;
-        // La meme note rejouee reprend sa voix : pas deux voix sur la meme hauteur.
+        // La meme note rejouee reprend sa voix, meme en plein relachement : pas deux voix sur la meme hauteur.
         for (auto& v : voix)
-            if (v.tient (numero))
+            if (v.sonne (numero))
                 return v.jouer (numero, velocite, compteur);
         for (auto& v : voix)
             if (v.libre())
