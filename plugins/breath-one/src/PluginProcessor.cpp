@@ -594,9 +594,18 @@ void BreathAudioProcessor::controlTick (int64_t s, int syncDelay, bool offline)
     const int m = hub->getMasterSlot (myFamily);
     // Juste après une boucle, les autres n'ont encore rien publié à cet endroit : on garde l'état.
     const bool holding = timelineMode && jumped && floorDiv (r + 1, kHop) * kHop <= segmentStart;
-    float macro = holding || (m >= 0 && isStale (m)) ? lastMacro : 1.0f;
-    if (! holding && ! (m >= 0 && isStale (m))) bypassAllTarget = 0.0f;
-    if (m >= 0 && got[(size_t) m])
+    float macro = lastMacro;
+    if (m == slotIndex)   // réglés ici : rien à attendre
+    {
+        macro = blockMacro;
+        bypassAllTarget = blockBypassAll;
+    }
+    else if (! holding)   // pas de trame (départ, piste maîtresse à l'arrêt) : la dernière valeur réglée là-bas
+    {
+        macro = m >= 0 ? hub->slot (m).macroNow.load (std::memory_order_relaxed) : 1.0f;
+        bypassAllTarget = m >= 0 ? hub->slot (m).bypassAllNow.load (std::memory_order_relaxed) : 0.0f;
+    }
+    if (m >= 0 && m != slotIndex && got[(size_t) m])
     {
         macro = juce::jlimit (0.0f, 1.0f, fr[(size_t) m].macro);
         bypassAllTarget = fr[(size_t) m].bypassAll > 0.5f ? 1.0f : 0.0f;
@@ -909,6 +918,8 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     blockRank = pPriority->load();
     blockMacro = pBreath->load() / 100.0f;
     blockBypassAll = pBypassAll->load() > 0.5f ? 1.0f : 0.0f;
+    me.macroNow.store (blockMacro, std::memory_order_relaxed);
+    me.bypassAllNow.store (blockBypassAll, std::memory_order_relaxed);
     const float mixT = pMix->load() / 100.0f;
     const float bypT = pBypass->load() > 0.5f ? 1.0f : 0.0f;
     const float deltaT = pDelta->load() > 0.5f ? 1.0f : 0.0f;
@@ -997,6 +1008,8 @@ void BreathAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             sideR = sideCh > 1 ? buffer.getReadPointer (first + 1) : sideL;
         }
     }
+    if (sideL == nullptr && me.sideHeard.exchange (false, std::memory_order_relaxed))
+        for (auto& b : me.sideBands) b.store (kSilenceDb, std::memory_order_relaxed);
     const bool showSide = ! offline && sideL != nullptr && hub->relation (kSidechain, slotIndex).assigned.load (std::memory_order_relaxed);
 
     stalledThisBlock = false;

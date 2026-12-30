@@ -69,7 +69,8 @@ Pas de saturation : pas de repliement. Environ 2 % d'un coeur seul, 5 a 8 % par 
 
 ## Questions ouvertes
 
-- SUPPOSE : Kick Bass descend le max a -48 dB, coupe sous 150 Hz, attaque 1 ms, release 10 ms. Le cocher sur une relation entre pistes met celle-ci en bypass (sinon la basse serait creusee deux fois) ; le decocher la remet.
+- SUPPOSE : Kick Bass descend le max a -48 dB, coupe sous 150 Hz, attaque 1 ms, release 10 ms. Le cocher sur une relation entre pistes met celle-ci en bypass (sinon la basse serait creusee deux fois) ; le decocher la remet. Coche depuis Self ou par "+", les autres relations restent actives : a l'utilisateur de retirer un kick -> basse deja en place.
+- SUPPOSE : si la piste maitresse est une autre piste et que son Breath est automatise, le changement arrive un buffer plus tard.
 - SUPPOSE : une seule source Kick Bass par piste (l'entree sidechain). Pour plusieurs, les grouper dans le DAW.
 - SUPPOSE : les relations normales gardent la liaison automatique entre pistes, donc leur retard d'un buffer. A rendre fixe plus tard si ca gene.
 - SUPPOSE : en Kick Bass, le point de coupure fait tourner un peu la phase de la basse autour de 150 Hz, comme tout separateur de bandes, pour couper sans creux ni bosse.

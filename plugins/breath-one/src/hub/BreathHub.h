@@ -87,6 +87,8 @@ namespace breath
         // Entrée sidechain de cette instance (affichage seul) : spectre, et si un son y est déjà arrivé.
         std::array<std::atomic<float>, kNumBands> sideBands {};
         std::atomic<bool> sideHeard { false };
+        // Breath et Bypass All réglés ici : point de départ des autres pistes avant leur première trame.
+        std::atomic<float> macroNow { 1.0f }, bypassAllNow { 0.0f };
         std::atomic<int64_t> liveCount { 0 };
         std::atomic<int64_t> segmentStart { INT64_MIN };
         std::atomic<int64_t> progress { 0 };            // échantillons traités (détection de blocage)
@@ -108,6 +110,8 @@ namespace breath
                 f.seq.store (kEmpty, std::memory_order_relaxed);
             for (auto& b : sideBands) b.store (kSilenceDb);
             sideHeard.store (false);
+            macroNow.store (1.0f);
+            bypassAllNow.store (0.0f);
             live.seq.store (kEmpty, std::memory_order_relaxed);
             liveCount.store (0);
             segmentStart.store (INT64_MIN);

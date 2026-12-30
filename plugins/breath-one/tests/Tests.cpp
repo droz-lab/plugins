@@ -913,6 +913,24 @@ int main()
             check (pareil && play (exporte, longueur, { 1024 }) == ref, "Kick Bass : son identique de 16 a 2048 echantillons de buffer, et a l'export");
         }
 
+        // Breath réglé sur une piste maîtresse (celle-ci, puis une autre) : le premier kick ne dépend pas du buffer non plus.
+        setP (*bass, "lookahead", 0.0f);
+        for (auto* maitre : { bass.get(), kick.get() })
+        {
+            hub.setMaster (maitre->getSlot());
+            for (const char* id : { "breath", "bypassAll" })
+            {
+                setP (*maitre, id, id[1] == 'r' ? 30.0f : 1.0f);
+                hk.playing = false;
+                { juce::AudioBuffer<float> z (4, 64); juce::MidiBuffer m; z.clear(); kick->processBlock (z, m); }
+                check (play ({}, longueur / 4, { 64 }) == play ({}, longueur / 4, { 2048 }), juce::String ("Premier kick identique a tous les buffers : ") + id + (maitre == bass.get() ? " ici" : " ailleurs"));
+                setP (*maitre, id, id[1] == 'r' ? 100.0f : 0.0f);
+            }
+        }
+        { juce::AudioBuffer<float> z (4, 64); juce::MidiBuffer m; z.clear(); kick->processBlock (z, m); }
+        hub.setMaster (bSlot);
+        hk.playing = true;
+
         // Rien de branché : la basse passe, à la phase du séparateur près (niveau intact).
         {
             Essai e;
@@ -920,6 +938,7 @@ int main()
             const auto o = play (e, longueur, { 256 });
             float lo = 1.0f;
             for (int i = longueur / 2; i + 96 < longueur; i += 96) { float p = 0.0f; for (int k = 0; k < 96; ++k) p = juce::jmax (p, std::abs (o[(size_t) (i + k)])); lo = juce::jmin (lo, p); }
+            check (! hub.slot (bSlot).sideHeard.load(), "Sidechain debranche : le message revient");
             check (lo > 0.48f, "Kick Bass sans sidechain branche : la basse n'est pas creusee");
         }
 
@@ -1009,7 +1028,7 @@ int main()
             juce::ValueTree st ("State"), m ("Matrix"), r ("Relation");
             const juce::String src = "a", dst = copie->getHub().info (copie->getSlot()).id.toString();
             hub.setKickBass (copie->getSlot(), false);
-            for (auto& [k, v] : std::initializer_list<std::pair<const char*, juce::var>> { { "src", src }, { "dst", "vieux" }, { "assigned", true }, { "enabled", true }, { "kickBass", true },
+            for (auto& [k, v] : std::initializer_list<std::pair<const char*, juce::var>> { { "src", src }, { "dst", "vieux" }, { "assigned", true }, { "enabled", true }, { "kickBass", true }, { "slot", 3 },
                                                                                            { "high", 120.0 }, { "avantHaut", 9000.0 }, { "maxRed", 55.0 }, { "avantMax", 6.0 } })
                 r.setProperty (k, v, nullptr);
             st.setProperty ("explicit", true, nullptr);
@@ -1021,8 +1040,8 @@ int main()
             for (const auto& c : hub.captureState())
                 if (c["dst"].toString() == "vieux")
                 {
-                    if (c["src"].toString() == "sidechain") nouvelle = (bool) c["assigned"] && (bool) c["enabled"] && std::abs ((double) c["high"] - 120.0) < 0.01 && std::abs ((double) c["maxRed"] - 55.0) < 0.01;
-                    if (c["src"].toString() == "a") ancienne = ! (bool) c["enabled"] && (bool) c["replaced"] && ! (bool) c["kickBass"] && std::abs ((double) c["high"] - 9000.0) < 0.01;
+                    if (c["src"].toString() == "sidechain") nouvelle = (int) c["slot"] == 3 && (bool) c["assigned"] && (bool) c["enabled"] && std::abs ((double) c["high"] - 120.0) < 0.01 && std::abs ((double) c["maxRed"] - 55.0) < 0.01;
+                    if (c["src"].toString() == "a") ancienne = (int) c["slot"] == -1 && ! (bool) c["enabled"] && (bool) c["replaced"] && ! (bool) c["kickBass"] && std::abs ((double) c["high"] - 9000.0) < 0.01;
                 }
             check (nouvelle && ancienne, "Projet 0.3.0 : Kick Bass repris en sidechain, ancienne relation en bypass");
         }

@@ -9,6 +9,8 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
     echantillons de buffer et a l'export. Sans Lookahead : baisse a +2 ms, retour 15 ms apres la fin du kick ; avec 12 ms : +1 et 5 ms.
   - Source virtuelle `kSidechain` (indice 16, id "sidechain") : une relation comme les autres pour l'etat, l'annulation et l'automation,
     mais sans emplacement dans le Hub. Le niveau rapide publie dans le Hub en 0.3.0 est supprime.
+  - Relecture par un second agent : premier kick encore lie au buffer si Breath < 100 %, automation perdue a la conversion 0.3.0, message
+    "Aucun son" qui ne revenait pas, Matrice sans acces aux reglages. Corrige ; ces corrections-la ne sont pas relues.
   - Ecarte : latence fixe de 30 ms (gene pour jouer, et repose sur la latence vue par Ableton).
   - Les relations normales gardent leur retard d'un buffer : a rendre fixe si ca gene.
 - v0.3.0 (29/12/2026), demandes de yoy apres essai de la 0.2.0 dans Ableton (kick -> basse). Le son change : le plugin n'etait dans aucun projet.

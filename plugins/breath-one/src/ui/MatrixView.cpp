@@ -21,6 +21,8 @@ namespace breath::ui
             auto& hub = proc.getHub();
             const auto order = hub.hierarchy (proc.getFamily());
             const int u = proc.selectedUpper, l = proc.selectedLower;
+            if (u == kSidechain && hub.hasKickBass (l) && hub.familyOf (l) == proc.getFamily())
+                return;
             if (hub.isActive (u) && hub.isActive (l) && hub.familyOf (u) == proc.getFamily() && hub.familyOf (l) == proc.getFamily())
                 return;
 
@@ -30,6 +32,7 @@ namespace breath::ui
             proc.selectedUpper = -1;
             if (lower < 0)
                 return;
+            if (hub.hasKickBass (lower)) { proc.selectedUpper = kSidechain; return; }
             for (int sIdx : order)
                 if (sIdx != lower && hub.isRelationActive (sIdx, lower)) { proc.selectedUpper = sIdx; return; }
             for (int sIdx : order)
@@ -466,6 +469,7 @@ namespace breath::ui
             const int u = source(), l = target();
             hub.setKickBass (l, on, u != l ? u : -1);
             if (on && mode == Mode::instance) proc.instUpper = kSidechain;
+            if (on && mode == Mode::matrix) proc.selectedUpper = kSidechain;
             if (on && mode == Mode::external && extSource != nullptr) *extSource = kSidechain;
             hub.sendChangeMessage();
             refresh();

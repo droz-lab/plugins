@@ -151,6 +151,8 @@ namespace breath
                     k.highHz = r.highHz;
                     k.attackMs = r.attackMs;
                     k.releaseMs = r.releaseMs;
+                    k.slot = r.slot;   // l'automation du projet continue de piloter Kick Bass
+                    c.setProperty ("slot", -1, nullptr);
                     st.appendChild (relationToTree ("sidechain", dst, k), nullptr);
                 }
                 for (auto [now, before] : { std::pair { "maxRed", "avantMax" }, { "high", "avantHaut" }, { "attack", "avantAttaque" },
