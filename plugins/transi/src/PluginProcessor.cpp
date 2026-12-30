@@ -6,7 +6,8 @@ using namespace transi;
 namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
-constexpr int versionEtat = 1;
+// 1 : jusqu'a la 0.2.0, un sample par lane et des lanes Sample. 2 : plusieurs samples par lane audio, pre et post.
+constexpr int versionEtat = 2;
 
 std::unique_ptr<juce::AudioParameterFloat> parametre (const juce::String& id, const juce::String& nom, int reglage, float defaut)
 {
@@ -56,6 +57,7 @@ PluginProcessor::PluginProcessor() : AudioProcessor (BusesProperties().withOutpu
         q.coupe = ajoute (parametre (l + "lp", n + "Coupe-haut", f_lp, defautDe (f_lp)), i, f_lp);
         q.passe = ajoute (parametre (l + "passage", n + "Passage", passage, defautDe (passage)), i, passage);
     }
+    pSauvage = ajoute (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "rnd_wild", 1 }, "Random sauvage", juce::NormalisableRange<float> (0.0f, 1.0f), 0.0f, pourCent()), 0, -1);
     publier();
     valider();
     startTimerHz (20);
@@ -66,6 +68,18 @@ PluginProcessor::~PluginProcessor() { stopTimer(); }
 float& PluginProcessor::champ (Etat& e, int lane, int id)
 {
     return lane == -1 ? e.master.v[(size_t) id] : e.lanes[(size_t) lane].v[(size_t) id];
+}
+
+void PluginProcessor::poserDose (float d)
+{
+    d = juce::jlimit (0.0f, doseMax, d);
+    pDose->setValueNotifyingHost (juce::jmin (1.0f, d));
+    pSauvage->setValueNotifyingHost (juce::jmax (0.0f, (d - 1.0f) / (doseMax - 1.0f)));
+}
+void PluginProcessor::gesteDose (bool debut)
+{
+    for (auto* q : { pDose, pSauvage })
+        debut ? q->beginChangeGesture() : q->endChangeGesture();
 }
 
 /** Ce que dit le modele pour un parametre, entre 0 et 1. Negatif : rien (pas de lane a cette place). */
@@ -161,6 +175,7 @@ void PluginProcessor::recevoirParametres()
 
 void PluginProcessor::publier()
 {
+    figerCle (courant, banque);
     {
         // Le plan d'abord : il sait ce que l'hote affiche encore, le son ne joue jamais une valeur pour une autre lane
         const auto hote = directs();
@@ -386,7 +401,12 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     t.appendChild (p, nullptr);
     juce::StringArray utiles;
     for (const auto& l : e.lanes)
-        utiles.addIfNotAlreadyThere (l.smp.id);
+    {
+        if (l.type == Type::grain)
+            utiles.addIfNotAlreadyThere (l.smp.id);
+        for (const auto& b : l.blocs)
+            utiles.addIfNotAlreadyThere (b.id);
+    }
     t.appendChild (banque.versArbre (utiles), nullptr);
     if (auto xml = t.createXml())
         copyXmlToBinary (*xml, destData);
@@ -402,14 +422,17 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (! depuisArbre (t.getChildWithName ("TRANSI"), e))
         return;
     banque.depuisArbre (t.getChildWithName ("SONS"));
-    editorWidth = juce::jlimit (1110, 2400, (int) t.getProperty ("largeur", 1280));
+    editorWidth = juce::jlimit (PluginEditor::largeurMin, 2400, (int) t.getProperty ("largeur", 1280));
     editorHeight = juce::jlimit (640, 1600, (int) t.getProperty ("hauteur", 820));
     const auto p = t.getChildWithName ("PARAMETRES");
     for (auto* q : getParameters())
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q); r != nullptr && p.hasProperty (r->paramID))
             if (const float y = p[juce::Identifier (r->paramID)]; std::isfinite (y))
                 r->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, y));
+    if (! p.hasProperty ("rnd_wild"))
+        pSauvage->setValueNotifyingHost (0.0f);
     lireParametres (e);
+    convertirSamples (e, banque.durees()); // projets d'avant la 0.3.0
 
     {
         const juce::ScopedLock sl (verrou);

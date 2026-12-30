@@ -5,6 +5,7 @@
 #include "PluginProcessor.h"
 #include "vue/Detail.h"
 #include "vue/Lanes.h"
+#include "vue/Navigateur.h"
 
 /** La regle du haut : tout le son, la tete de lecture, la zone d'ecoute et la ligne centrale. */
 class Regle final : public juce::Component, public juce::SettableTooltipClient
@@ -63,6 +64,14 @@ public:
     void mouseUp (const juce::MouseEvent&) override { setVisible (false); }
 };
 
+/** La dose du random, 0 a 150 %. Au-dela du trait de 100 %, la zone sauvage, d'une autre couleur. */
+class JaugeDose final : public juce::Slider
+{
+public:
+    JaugeDose() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
+    void paint (juce::Graphics& g) override;
+};
+
 class PluginEditor final : public juce::AudioProcessorEditor,
                            public juce::DragAndDropContainer,
                            public juce::FileDragAndDropTarget,
@@ -70,7 +79,7 @@ class PluginEditor final : public juce::AudioProcessorEditor,
                            private juce::Timer
 {
 public:
-    static constexpr int largeurMin = 1110; // en dessous, la barre du haut ne tient plus
+    static constexpr int largeurMin = 1250; // en dessous, la barre du haut ne tient plus
     explicit PluginEditor (PluginProcessor&);
     ~PluginEditor() override;
 
@@ -87,7 +96,10 @@ public:
     transi::vue::ListeLanes& lanes() noexcept { return liste; }
     transi::vue::Contexte& contexte() noexcept { return ctx; }
     transi::vue::Detail& panneau() noexcept { return detail; }
-    /** Ce que demande un fichier depose : sampler ou audio. */
+    transi::vue::Navigateur& navigateur() noexcept { return biblio; }
+    transi::vue::Saisie& saisie() noexcept { return nommer; }
+    bool chargerPreset (const transi::Bibliotheque::Fiche& f);
+    /** Ce que demande un fichier depose : audio ou granulaire. */
     juce::PopupMenu menuDepot (const juce::File& f, int uid, double u);
 
 private:
@@ -98,6 +110,9 @@ private:
     void outil (bool crayon);
     void dire (const juce::String& t);
     void charger (const juce::File& f, int uid);
+    void recevoir (const juce::File& f); // un preset, ou un preset d'automation
+    void ouvrirNavigateur (bool oui);
+    void exporter();
     void charger (const juce::File& f, int uid, transi::Type t, double u);
     double placeDepot (int x) const;
     juce::File ecrireWav();
@@ -110,17 +125,18 @@ private:
     transi::vue::Contexte ctx;
 
     using Icone = droz::ui::BoutonIcone;
-    juce::TextButton retour, bJouer, bBoucle { "Boucle" }, bVarier, bAutomations { "Automations" }, bSources { "Sources" };
-    juce::ComboBox duree, grille, presets;
-    Icone points { Icone::Icone::selection }, crayon { Icone::Icone::crayon }, de { Icone::Icone::de, "Tout varier" }, annuler { Icone::Icone::annuler }, retablir { Icone::Icone::retablir }, aide { Icone::Icone::aide };
-    juce::Slider dose { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
-    juce::SliderParameterAttachment doseLiee;
+    juce::TextButton retour, bJouer, bBoucle { "Boucle" }, bVarier, bAutomations { "Automations" }, bSources { "Sources" }, nomPreset, avant { "<" }, apres { ">" };
+    juce::ComboBox duree, grille, ton;
+    Icone points { Icone::Icone::selection }, crayon { Icone::Icone::crayon }, samples { Icone::Icone::pistes }, rayons { Icone::Icone::bibliotheque }, de { Icone::Icone::de, "Tout varier" }, annuler { Icone::Icone::annuler }, retablir { Icone::Icone::retablir }, aide { Icone::Icone::aide };
+    JaugeDose dose;
     BoutonWav wav;
     Regle regle;
     transi::vue::ListeLanes liste;
     juce::Viewport pile;
     transi::vue::Detail detail;
     PageAide page;
+    transi::vue::Navigateur biblio;
+    transi::vue::Saisie nommer;
     Jauge jauge;
     juce::uint32 blocsVus = 0, dateBlocs = 0;
     int tours = 0;
@@ -132,7 +148,7 @@ private:
     double tempo = 0, tete = -1;
     bool enAttente = false, calcul = false, jouait = false;
     transi::Courbe pressePapiers;
-    juce::Rectangle<int> zDoseTexte, zInfos, zLabels[3];
+    juce::Rectangle<int> zDoseTexte, zInfos, zLabels[3], zTon;
 
     juce::TooltipWindow tooltips { this };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)

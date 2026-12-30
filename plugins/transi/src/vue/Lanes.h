@@ -41,6 +41,18 @@ public:
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
 };
 
+/** Le volume de la lane, couche : pilote Sortie, ou l'Entree du master. Glisser, double-clic : 0 dB. */
+class Fader final : public SansClicDroit<juce::Slider>
+{
+public:
+    Fader (Contexte& contexte, int uid);
+    void synchroniser();
+
+private:
+    Contexte& ctx;
+    const int uid, id;
+};
+
 class ListeLanes;
 
 /** Le de d'une lane : clic = automations, clic droit = choisir. */
@@ -65,6 +77,8 @@ public:
     /** Alt + molette : la hauteur de cette lane, sans toucher aux autres. */
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d) override;
     void renommer();
+    /** Remet le fader d'accord avec l'etat. */
+    void synchroniser() { if (fader != nullptr) fader->synchroniser(); }
     bool ouverte() const;
     /** Hauteur changee de d pixels. Sous le minimum, la lane se replie ; repliee, elle s'ouvre. */
     void grandir (float d);
@@ -88,6 +102,7 @@ private:
     juce::OwnedArray<juce::Component> tete, puces; // tete : boutons de droite ; puces : ligne au-dessus du dessin
     std::unique_ptr<Discret> fleche;
     std::vector<std::unique_ptr<Bouton>> types;
+    std::unique_ptr<Fader> fader;
     std::unique_ptr<juce::TextEditor> nom;
     juce::Rectangle<int> zoneNom;
     bool porte = false;
@@ -105,6 +120,7 @@ public:
     Rangee* rangee (int rang) const;
     Rangee* rangeeEn (juce::Point<int> p) const;
     void bougerTete (double u);
+    void synchroniser() { for (auto& r : rangees) r->synchroniser(); }
     void curseurs(); // l'outil a change
     void viser (int rang, int y); // pendant qu'on porte une lane
     void poser (int rang);

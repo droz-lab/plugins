@@ -13,7 +13,14 @@ Potard::Potard (Contexte& contexte, int u, int i)
     valeur.textFromValueFunction = [this] (double y) { const auto* l = ctx.lane (uid); return l != nullptr ? ctx.texte (*l, id, (float) y) : juce::String(); };
     valeur.valueFromTextFunction = [this] (const juce::String& t) { return (double) normeDepuisTexte (id, t); };
     valeur.setWantsKeyboardFocus (false);
-    valeur.onValueChange = [this] { ctx.p.modifier ([this] (Etat& x) { if (auto* l = x.lane (uid)) l->v[(size_t) id] = (float) valeur.getValue(); }); };
+    if (id == pitch)
+        valeur.cran = [] (double v) { return (double) norme (pitch, std::round (vraie (pitch, (float) v))); };
+    valeur.onValueChange = [this]
+    {
+        ctx.p.modifier ([this] (Etat& x) { if (auto* l = x.lane (uid)) l->v[(size_t) id] = (float) valeur.getValue(); });
+        if (id == out || id == m_in) // le fader de la lane suit
+            ctx.suite();
+    };
     valeur.onDragEnd = [this] { ctx.fini(); };
     cadenas.onClick = [this] { ctx.changerLane (uid, [this] (Lane& l) { l.verrous.flip ((size_t) id); }); };
     vague.couleur = couleurDe (id);
@@ -44,7 +51,7 @@ void Potard::synchroniser()
     const bool mort = sansEffet (*l, id);
     valeur.setEnabled (! mort);
     valeur.setTooltip (mort ? fr ("Drive : sans effet en mode Clean. Choisis Ladder ou Diode pour l'entendre.")
-                            : transi::nomDe (id) + fr (". Glisser pour régler, double-clic : valeur par défaut. La valeur se tape au clavier."));
+                            : transi::nomDe (id) + fr (". Glisser pour régler, double-clic : valeur par défaut. La valeur se tape au clavier.") + (id == pitch ? fr (" Maj : par demi-tons pleins.") : juce::String()));
     cadenas.setToggleState (l->verrous[(size_t) id], juce::dontSendNotification);
     cadenas.setTooltip (transi::nomDe (id) + (l->verrous[(size_t) id] ? fr (" : verrouillé, aucun random n'y touche") : fr (" : protéger des randoms")));
     vague.setToggleState (a, juce::dontSendNotification);
@@ -96,28 +103,124 @@ void Potard::mouseUp (const juce::MouseEvent& e)
         ctx.montrer (uid, id, false);
 }
 
+// ---------------------------------------------------------------- potard du sample
+PotardBloc::PotardBloc (Contexte& contexte, int u, int n, Quoi q) : ctx (contexte), uid (u), num (n), quoi (q)
+{
+    const double a = q == Quoi::gain ? -36 : q == Quoi::pitch ? -48 : -1000, b = q == Quoi::gain ? 24 : q == Quoi::pitch ? 48 : 1000;
+    valeur.setRange (a, b);
+    valeur.setTextBoxStyle (juce::Slider::TextBoxBelow, false, Potard::largeur, 16);
+    valeur.setDoubleClickReturnValue (true, 0);
+    valeur.textFromValueFunction = [q] (double v)
+    {
+        return (v > .05 ? "+" : "") + juce::String (v, q == Quoi::hz ? 0 : 1) + (q == Quoi::gain ? " dB" : q == Quoi::pitch ? " dt" : " Hz");
+    };
+    valeur.valueFromTextFunction = [] (const juce::String& t) { return t.replaceCharacter (',', '.').getDoubleValue(); };
+    valeur.setWantsKeyboardFocus (false);
+    if (q == Quoi::pitch)
+        valeur.cran = [] (double v) { return std::round (v); };
+    valeur.setTooltip (q == Quoi::gain ? fr ("Gain de ce sample. Double-clic : 0 dB.") : q == Quoi::pitch ? fr ("Hauteur de ce sample, qui s'ajoute au Pitch de la lane. Maj : par demi-tons pleins. Double-clic : 0.")
+                                                                                              : fr ("Décalage de ce sample en Hz, qui s'ajoute à celui de la lane. Double-clic : 0."));
+    valeur.onValueChange = [this]
+    {
+        ctx.p.modifier ([this] (Etat& x)
+        {
+            auto* l = x.lane (uid);
+            if (auto* s = l != nullptr ? blocDe (*l, num) : nullptr)
+                (quoi == Quoi::gain ? s->gain : quoi == Quoi::pitch ? s->pitch : s->hz) = (float) valeur.getValue();
+        });
+        if (quoi == Quoi::gain)
+            ctx.suite(); // la waveform suit
+    };
+    valeur.onDragEnd = [this] { ctx.fini(); };
+    addAndMakeVisible (valeur);
+    synchroniser();
+}
+void PotardBloc::synchroniser()
+{
+    const auto* l = ctx.lane (uid);
+    if (const auto* s = l != nullptr ? blocDe (*l, num) : nullptr; s != nullptr && ! valeur.isMouseButtonDown (true))
+        valeur.setValue (lire (*s), juce::dontSendNotification);
+    valeur.updateText();
+}
+void PotardBloc::resized()
+{
+    auto r = getLocalBounds();
+    r.removeFromTop (25);
+    r.removeFromBottom (19);
+    valeur.setBounds (r);
+}
+void PotardBloc::paint (juce::Graphics& g)
+{
+    g.setColour (c::dim);
+    g.setFont (droz::ui::caps (8.0f));
+    g.drawFittedText (droz::ui::upper (quoi == Quoi::gain ? fr ("Gain") : quoi == Quoi::pitch ? fr ("Pitch") : fr ("Décalage")), 0, 13, getWidth(), 12, juce::Justification::centred, 1, 0.75f);
+}
+
+// ---------------------------------------------------------------- pre / post
+PrePost::PrePost (bool pre, const juce::String& inutile, std::function<void (bool)> f) : estPre (pre), sert (inutile.isEmpty())
+{
+    for (auto* b : { &avant, &apres })
+    {
+        const bool celui = b == &avant;
+        b->setToggleState (sert && celui == pre, juce::dontSendNotification);
+        b->setEnabled (sert);
+        b->setWantsKeyboardFocus (false);
+        b->setTooltip (! sert ? inutile : celui ? fr ("Pré : le mouvement passe avant les effets. La reverb et le délai gardent la trace du son qui bouge.")
+                                                : fr ("Post : le mouvement passe après les effets. Tout bouge ensemble, reverb et délai compris."));
+        b->onClick = [f, celui] { f (celui); };
+        addAndMakeVisible (*b);
+    }
+}
+void PrePost::resized()
+{
+    avant.setBounds (12, 6, 76, 24);
+    apres.setBounds (88, 6, 76, 24);
+}
+void PrePost::paint (juce::Graphics& g)
+{
+    // le petit schema : dans quel ordre le son traverse
+    g.setFont (droz::ui::body (11.0f));
+    const juce::Rectangle<float> a (12, 38, 66, 18), b (98, 38, 66, 18);
+    for (const bool premier : { true, false })
+    {
+        const bool mouvement = premier == estPre;
+        const auto r = premier ? a : b;
+        const auto coul = ! sert ? c::line : mouvement ? c::accent : c::dim;
+        g.setColour (coul);
+        g.drawRoundedRectangle (r.reduced (.5f), m::corner, 1.0f);
+        g.drawText (mouvement ? "Mouvement" : "Effets", r, juce::Justification::centred, false);
+    }
+    g.setColour (sert ? c::dim : c::line);
+    g.drawLine (81, 47, 92, 47, 1.3f);
+    juce::Path t;
+    t.addTriangle (91, 43.5f, 91, 50.5f, 96, 47);
+    g.fillPath (t);
+}
+
 // ---------------------------------------------------------------- ecran
 Ecran::Ecran (Contexte& contexte, int i, Quoi q) : ctx (contexte), uid (i), quoi (q)
 {
-    setTooltip (q == Quoi::sample ? fr ("Ton sample. Glisser : là où la lecture commence. Double-clic : depuis le début.")
-                : q == Quoi::audio ? fr ("Le fichier entier. Glisser un bord : la part que joue le bloc. Double-clic : tout le fichier.")
+    setTooltip (q == Quoi::audio ? fr ("Le fichier entier. Glisser un bord : la part que joue le bloc. Double-clic : tout le fichier.")
                 : q == Quoi::grain ? fr ("Glisser la tête : l'endroit du sample où les grains sont pris. Double-clic : valeur par défaut.")
                 : q == Quoi::delai ? fr ("Les échos dans le temps") : fr ("EQ de la reverb : ce qui y entre. Glisser un bord ou la bande, Maj : plus fin, double-clic : valeur par défaut."));
 }
 
-float Ecran::part (double q) const { return (float) (ctx.lane (uid)->smp.envers ? 1.0 - q : q) * (float) getWidth(); }
+const RefSample* Ecran::sample() const
+{
+    const auto* l = ctx.lane (uid);
+    return l == nullptr ? nullptr : quoi == Quoi::audio ? ctx.blocChoisi (uid) : &l->smp;
+}
+float Ecran::part (double q) const { const auto* s = sample(); return (float) (s != nullptr && s->envers ? 1.0 - q : q) * (float) getWidth(); }
 
 Ecran::Prise Ecran::prendre (juce::Point<float> s) const
 {
     const auto* l = ctx.lane (uid);
-    if (l == nullptr || quoi == Quoi::delai || (quoi != Quoi::reverb && ctx.p.banque.son (l->smp.id) == nullptr))
+    if (l == nullptr || quoi == Quoi::delai || (quoi != Quoi::reverb && (sample() == nullptr || ctx.p.banque.son (sample()->id) == nullptr)))
         return Prise::rien;
     if (quoi == Quoi::grain)
         return Prise::tete;
-    if (quoi == Quoi::sample)
-        return Prise::depart;
     if (quoi == Quoi::audio)
-        return std::abs (s.x - part (l->smp.depart)) <= std::abs (s.x - part (l->smp.fin)) ? Prise::depart : Prise::fin;
+        return std::abs (s.x - part (sample()->depart)) <= std::abs (s.x - part (sample()->fin)) ? Prise::depart : Prise::fin;
     const float a = xHz (vraie (r_lo, l->v[r_lo])), b = xHz (vraie (r_hi, l->v[r_hi]));
     if (juce::jmin (std::abs (s.x - a), std::abs (s.x - b)) < 9)
         return std::abs (s.x - a) < std::abs (s.x - b) ? Prise::bas : Prise::haut;
@@ -132,13 +235,14 @@ void Ecran::mouseMove (const juce::MouseEvent& e)
 
 void Ecran::mouseDown (const juce::MouseEvent& e)
 {
-    prise = e.mods.isPopupMenu() ? Prise::rien : prendre (e.position);
+    prise = e.mods.isPopupMenu() || defile (e.mods) ? Prise::rien : prendre (e.position);
     bouge = false;
     if (prise == Prise::rien)
         return;
     ctx.perime();
     compte = ctx.compte();
     avant = *ctx.lane (uid);
+    num = quoi == Quoi::audio ? sample()->num : 0;
     if (prise == Prise::tete && avant.liens[gr_pos].actif())
     {
         prise = Prise::rien;
@@ -160,8 +264,9 @@ void Ecran::mouseDrag (const juce::MouseEvent& e)
         auto* l = x.lane (uid);
         if (l == nullptr)
             return;
-        auto& s = l->smp;
-        const double lu = s.envers ? 1.0 - q : q;
+        auto* bloc = blocDe (*l, num);
+        if (quoi == Quoi::audio && bloc == nullptr)
+            return;
         switch (prise)
         {
             case Prise::tete:
@@ -176,8 +281,24 @@ void Ecran::mouseDrag (const juce::MouseEvent& e)
                     l->tirees[gr_pos].clear();
                 }
                 break;
-            case Prise::depart: s.depart = juce::jlimit (0.0, quoi == Quoi::audio ? juce::jmax (0.0, s.fin - .002) : .995, lu); break;
-            case Prise::fin: s.fin = juce::jlimit (juce::jmin (1.0, s.depart + .002), 1.0, lu); break;
+            case Prise::depart: case Prise::fin: // comme tirer le bord du bloc : le reste du son ne bouge pas
+            {
+                const auto* o = blocDe (avant, num);
+                const auto son = o != nullptr ? ctx.p.banque.son (o->id) : nullptr;
+                if (son == nullptr)
+                    break;
+                const bool gauche = prise == Prise::depart;
+                const double lu = o->envers ? 1.0 - q : q, sec = son->secondes(), bpm = ctx.p.bpm();
+                const auto blocs = avant.blocs;
+                l->blocs = blocs;
+                auto neuf = *o;
+                if (o->boucle)
+                    (gauche ? neuf.depart : neuf.fin) = gauche ? juce::jlimit (0.0, juce::jmax (0.0, o->fin - .002), lu) : juce::jlimit (juce::jmin (1.0, o->depart + .002), 1.0, lu);
+                else
+                    neuf = tirerBloc (*o, sec, bpm, gauche, (lu - (gauche ? o->depart : o->fin)) * sec / o->vitesseA (bpm));
+                poserBloc (*l, neuf, gauche ? Bouge::gauche : Bouge::droite, ctx.p.banque.durees(), bpm);
+                break;
+            }
             case Prise::bas: case Prise::haut: case Prise::bande:
             {
                 const float k = std::pow (1000.0f, (float) e.getDistanceFromDragStartX() * (e.mods.isShiftDown() ? .2f : 1.0f) / eq().getWidth());
@@ -215,8 +336,13 @@ void Ecran::mouseDoubleClick (const juce::MouseEvent& e)
             l.v[gr_pos] = defautDe (gr_pos);
         if (k == Prise::depart || k == Prise::fin)
         {
-            l.smp.depart = 0;
-            l.smp.fin = 1;
+            if (const auto* o = blocDe (l, ctx.blocChoisi (uid) != nullptr ? ctx.blocChoisi (uid)->num : 0))
+            {
+                auto neuf = *o;
+                neuf.depart = 0;
+                neuf.fin = 1;
+                poserBloc (l, neuf, Bouge::rien, ctx.p.banque.durees(), ctx.p.bpm());
+            }
         }
         if (k == Prise::bas || k == Prise::bande)
             l.v[r_lo] = defautDe (r_lo);
@@ -251,7 +377,8 @@ void Ecran::peindreSample (juce::Graphics& g)
 {
     const auto& l = *ctx.lane (uid);
     const float w = (float) getWidth(), h = (float) getHeight(), my = h * .5f;
-    const auto s = ctx.p.banque.son (l.smp.id);
+    const auto* ref = sample();
+    const auto s = ref != nullptr ? ctx.p.banque.son (ref->id) : nullptr;
     if (s == nullptr)
     {
         g.setColour (c::dim);
@@ -265,10 +392,13 @@ void Ecran::peindreSample (juce::Graphics& g)
         if (const auto it = r->lanes.find (uid); it != r->lanes.end())
             rel = &it->second->releve;
     float te = gr ? val (gr_pos) / 100.0f : -1.0f;
-    if (! gr && rel != nullptr)
-        if (const auto i = (size_t) (u * r->duree / r->pasReleve); i < rel->lecture.size())
-            te = rel->lecture[i];
-    const auto coul = gr ? c::accent : couleurDe (Famille::source);
+    if (! gr) // la place lue en ce moment
+    {
+        const Bloc b (*ref, s->secondes(), ctx.p.bpm());
+        if (const double t = (u - ctx.e().centre) * ctx.e().duree (ctx.p.bpm()) - ref->temps * 60 / ctx.p.bpm(); t >= 0 && t < b.longueur)
+            te = (float) (ref->envers ? 1.0 - b.lu (t) / s->secondes() : b.lu (t) / s->secondes());
+    }
+    const auto coul = gr ? c::accent : teinte (l, couleurDe (Famille::source));
     for (float x = 0; x < w; x += 2)
     {
         const float a = juce::jmax (.5f, s->cretes[(size_t) juce::jlimit (0, (int) s->cretes.size() - 1, (int) (x / w * (float) s->cretes.size()))] * my * .82f), d = te < 0 ? 1.0f : x / w - te;
@@ -308,7 +438,7 @@ void Ecran::peindreSample (juce::Graphics& g)
     }
     if (! gr) // ce qui n'est pas lu s'assombrit
     {
-        const float a = part (l.smp.depart), b = part (quoi == Quoi::audio ? l.smp.fin : 1.0), g0 = juce::jmin (a, b), d0 = juce::jmax (a, b);
+        const float a = part (ref->depart), b = part (ref->fin), g0 = juce::jmin (a, b), d0 = juce::jmax (a, b);
         g.setColour (c::background.withMultipliedAlpha (.7f));
         g.fillRect (0.0f, 0.0f, g0, h);
         g.fillRect (d0, 0.0f, w - d0, h);
@@ -321,10 +451,9 @@ void Ecran::peindreSample (juce::Graphics& g)
             t.addTriangle (x + 1, h, x + 1, h - 12, x + 1 + 9 * sens, h);
             g.fillPath (t);
         };
-        const float sens = l.smp.envers ? -1.0f : 1.0f;
+        const float sens = ref->envers ? -1.0f : 1.0f;
         poignee (a, sens);
-        if (quoi == Quoi::audio)
-            poignee (b, -sens);
+        poignee (b, -sens);
     }
     if (te >= 0)
     {
@@ -492,11 +621,13 @@ void Carte::paint (juce::Graphics& g)
 }
 void Carte::mouseDown (const juce::MouseEvent& e)
 {
+    if (defile (e.mods))
+        return;
     setMouseCursor (fx >= 0 && e.y < 28 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
 }
 void Carte::mouseDrag (const juce::MouseEvent& e)
 {
-    if (fx < 0 || glisser == nullptr || e.getMouseDownY() > 28 || (! portee && std::abs (e.getDistanceFromDragStartX()) < 5))
+    if (fx < 0 || glisser == nullptr || defile (e.mods) || e.getMouseDownY() > 28 || (! portee && std::abs (e.getDistanceFromDragStartX()) < 5))
         return;
     portee = true;
     glisser (*this, e, false);
@@ -506,7 +637,7 @@ void Carte::mouseUp (const juce::MouseEvent& e)
     setMouseCursor (juce::MouseCursor::NormalCursor);
     if (std::exchange (portee, false))
         return glisser (*this, e, true);
-    if (ouvrir != nullptr && ! e.mods.isPopupMenu() && zoneTitre().contains (e.getPosition()))
+    if (ouvrir != nullptr && ! e.mods.isPopupMenu() && ! defile (e.mods) && ! e.mouseWasDraggedSinceMouseDown() && zoneTitre().contains (e.getPosition()))
         ouvrir();
 }
 
@@ -516,11 +647,24 @@ Detail::Detail (Contexte& contexte) : ctx (contexte)
     vue.setViewedComponent (&contenu, false);
     vue.setScrollBarThickness (8);
     addAndMakeVisible (vue);
+    contenu.addMouseListener (this, true);
 }
 
-std::unique_ptr<juce::ComboBox> Detail::liste (int uid, const juce::StringArray& noms, int v, const juce::String& bulle, std::function<void (Lane&, int)> f)
+void Detail::mouseDown (const juce::MouseEvent& e)
 {
-    auto b = std::make_unique<juce::ComboBox>();
+    saisi = defile (e.mods) && e.eventComponent != this;
+    depart = e.getScreenX();
+    departVue = vue.getViewPositionX();
+}
+void Detail::mouseDrag (const juce::MouseEvent& e)
+{
+    if (saisi)
+        vue.setViewPosition (juce::jmax (0, departVue - (e.getScreenX() - depart)), vue.getViewPositionY());
+}
+
+std::unique_ptr<Liste> Detail::liste (int uid, const juce::StringArray& noms, int v, const juce::String& bulle, std::function<void (Lane&, int)> f)
+{
+    auto b = std::make_unique<Liste>();
     for (int i = 0; i < noms.size(); ++i)
         b->addItem (noms[i], i + 1);
     b->setSelectedId (v + 1, juce::dontSendNotification);
@@ -590,7 +734,9 @@ Carte& Detail::carte (const juce::String& nom, const std::vector<int>& ids)
 
 void Detail::source (const Lane& l)
 {
-    carte ("Lane", l.type == Type::audio ? std::vector<int> { vol, pitch, au_hz, pan, out } : std::vector<int> { vol, pitch, pan, out });
+    if (l.type == Type::audio)
+        return sourceAudio (l);
+    carte ("Lane", { vol, pitch, pan, out });
     if (l.type == Type::synth)
     {
         auto& o = carte ("Wavetable", { wt_lvl, wt_pos, wt_str, wt_shift });
@@ -620,82 +766,107 @@ void Detail::source (const Lane& l)
     }
     else
     {
-        const bool gr = l.type == Type::grain, au = l.type == Type::audio;
-        auto ec = std::make_unique<Ecran> (ctx, rang, gr ? Ecran::Quoi::grain : au ? Ecran::Quoi::audio : Ecran::Quoi::sample);
+        auto ec = std::make_unique<Ecran> (ctx, rang, Ecran::Quoi::grain);
         ecran = ec.get();
         contenu.addAndMakeVisible (*ec);
         cartes.push_back (std::move (ec));
-        auto& q = gr ? carte ("Granulaire", { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide }) : au ? carte ("Audio", { au_gain }) : carte ("Sample", { sm_scan });
-        auto b = std::make_unique<juce::ComboBox>();
-        const auto ids = ctx.p.banque.tous();
-        juce::String fam;
-        for (const auto& s : Banque::usine())
-        {
-            if (s.famille != fam)
-                b->addSectionHeading (fam = s.famille);
-            b->addItem (s.nom, ids.indexOf (s.id) + 1);
-        }
-        if (const auto charges = ctx.p.banque.charges(); ! charges.empty())
-        {
-            b->addSectionHeading (fr ("Chargés"));
-            for (const auto& s : charges)
-                b->addItem (s.nom, ids.indexOf (s.id) + 1);
-        }
-        b->setSelectedId (ids.indexOf (l.smp.id) + 1, juce::dontSendNotification);
-        b->setTextWhenNothingSelected (fr ("À recharger"));
-        b->setTooltip ("Son de la lane");
-        b->setWantsKeyboardFocus (false);
-        b->onChange = [this, ids, z = b.get()] { if (const int k = z->getSelectedId() - 1; k >= 0) ctx.changerLane (rang, [&] (Lane& x) { x.smp.id = ids[k]; }); };
-        q.tete (std::move (b), 150);
+        auto& q = carte ("Granulaire", { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide });
+        q.tete (menuSons (l.smp.id, [this] (const juce::String& id) { ctx.changerLane (rang, [&] (Lane& x) { x.smp.id = id; }); }), 190);
         q.tete (bouton ("Charger", fr ("Choisir un fichier audio. On peut aussi le déposer sur la lane."), false, [this] { ctx.chargerSon (rang); }), largeurBouton ("Charger"));
-        if (! au) // aucun random ne touche au sample d'une lane audio
-        {
-            q.tete (cadenasChoix (vSample, "Son"), 16);
-            q.tete (de (gr ? Module::grain : Module::sample), 24);
-        }
-        if (! gr)
-        {
-            auto grille = std::make_unique<Carte> (juce::String());
-            struct Grille final : juce::Component
-            {
-                std::vector<std::unique_ptr<juce::Component>> b;
-                void resized() override
-                {
-                    for (int i = 0; i < (int) b.size(); ++i)
-                        b[(size_t) i]->setBounds (8 + (i % 3) * 84, 12 + (i / 3) * 30, 80, 24);
-                }
-            };
-            auto z = std::make_unique<Grille>();
-            auto ajoute = [&] (const char* t, const char* bulle, bool on, std::function<void (RefSample&)> f)
-            {
-                z->b.push_back (bouton (fr (t), fr (bulle), on, [this, f] { ctx.changerLane (rang, [&] (Lane& x) { f (x.smp); }); }));
-                z->addAndMakeVisible (*z->b.back());
-            };
-            if (au)
-            {
-                ajoute ("Boucle", "Répéter le morceau. Tirer le bord droit du bloc ajoute des tours.", l.smp.boucle, [] (RefSample& s) { bouclerBloc (s, ! s.boucle); });
-                ajoute ("Envers", "Le même morceau à l'envers, à la même place", l.smp.envers, [] (RefSample& s) { retournerBloc (s); });
-                ajoute ("Sans fondu", "Enlever les deux fondus", false, [] (RefSample& s) { s.fondus = { 0, 0 }; });
-                ajoute ("Entier", "Reprendre tout le fichier", false, [] (RefSample& s) { bouclerBloc (s, false); s.depart = 0; s.fin = 1; });
-                for (const bool couper : { true, false })
-                {
-                    z->b.push_back (bouton (couper ? "Couper" : "Dupliquer", couper ? fr ("Couper à la tête de lecture : la suite va dans une nouvelle lane (Ctrl + E)") : fr ("Répéter juste après, dans une nouvelle lane (Ctrl + D)"), false,
-                                            [this, couper] { if (couper) ctx.couper (rang, ctx.vue.debut); else ctx.dupliquerSuite (rang); }));
-                    z->addAndMakeVisible (*z->b.back());
-                }
-            }
-            else
-            {
-                ajoute ("Fit", "Étire le sample sur toute la transition", l.smp.fit == 1, [] (RefSample& s) { s.fit = s.fit == 1 ? 0 : 1; });
-                ajoute ("Fit 1/2", "Étire le sample du début à la ligne centrale", l.smp.fit == 2, [] (RefSample& s) { s.fit = s.fit == 2 ? 0 : 2; });
-                ajoute ("Boucle", "Répéter le sample", l.smp.boucle, [] (RefSample& s) { s.boucle = ! s.boucle; });
-                ajoute ("Envers", "Lecture à l'envers", l.smp.envers, [] (RefSample& s) { s.envers = ! s.envers; });
-                ajoute ("Tape", "Ralentir fait descendre la hauteur, comme une bande", l.smp.tape, [] (RefSample& s) { s.tape = ! s.tape; });
-            }
-            q.corps (std::move (z), 262, 78);
-        }
+        q.tete (cadenasChoix (vSample, "Son"), 16);
+        q.tete (de (Module::grain), 24);
     }
-    carte ("Passage (Doppler)", { passage, pass_w });
+    cartePassage (l);
+}
+
+std::unique_ptr<juce::Component> Detail::menuSons (const juce::String& id, std::function<void (const juce::String&)> f)
+{
+    auto b = std::make_unique<Liste>();
+    const auto ids = ctx.p.banque.tous();
+    juce::String fam;
+    for (const auto& s : Banque::usine())
+    {
+        if (s.famille != fam)
+            b->addSectionHeading (fam = s.famille);
+        b->addItem (s.nom, ids.indexOf (s.id) + 1);
+    }
+    if (const auto charges = ctx.p.banque.charges(); ! charges.empty())
+    {
+        b->addSectionHeading (fr ("Chargés"));
+        for (const auto& s : charges)
+            b->addItem (s.nom, ids.indexOf (s.id) + 1);
+    }
+    b->setSelectedId (ids.indexOf (id) + 1, juce::dontSendNotification);
+    b->setTextWhenNothingSelected (fr ("À recharger"));
+    b->setTooltip (fr ("Le son lu : ceux d'usine, puis ceux que tu as chargés"));
+    b->setWantsKeyboardFocus (false);
+    b->onChange = [ids, f, z = b.get()] { if (const int k = z->getSelectedId() - 1; k >= 0) f (ids[k]); };
+    return b;
+}
+
+/** Les reglages du sample choisi d'un cote, ceux de la lane de l'autre. */
+void Detail::sourceAudio (const Lane&)
+{
+    const auto* s = ctx.blocChoisi (rang);
+    if (s == nullptr)
+    {
+        auto& v = carte ("Sample", {});
+        v.tete (menuSons ({}, [this] (const juce::String& id)
+        {
+            ctx.changerLane (rang, [&] (Lane& x) { RefSample n; n.id = id; (void) ajouterBloc (x, n, ctx.p.banque.durees(), ctx.p.bpm()); });
+        }), 190);
+        v.tete (bouton ("Charger", fr ("Choisir un fichier audio. On peut aussi le déposer dans la lane."), false, [this] { ctx.chargerSon (rang); }), largeurBouton ("Charger"));
+    }
+    else
+    {
+        auto ec = std::make_unique<Ecran> (ctx, rang, Ecran::Quoi::audio);
+        ecran = ec.get();
+        contenu.addAndMakeVisible (*ec);
+        cartes.push_back (std::move (ec));
+        auto& q = carte ("Sample", {});
+        const int num = s->num;
+        q.tete (menuSons (s->id, [this, num] (const juce::String& id) { ctx.changerBloc (rang, num, [&] (RefSample& x) { x.id = id; }); }), 190);
+        q.tete (bouton ("Charger", fr ("Remplacer ce sample par un fichier. Pour en ajouter un, dépose-le dans la lane."), false, [this] { ctx.chargerSon (rang); }), largeurBouton ("Charger"));
+        for (auto quoi : { PotardBloc::Quoi::gain, PotardBloc::Quoi::pitch, PotardBloc::Quoi::hz })
+        {
+            auto z = std::make_unique<PotardBloc> (ctx, rang, num, quoi);
+            potardsBloc.push_back (z.get());
+            q.corps (std::move (z), Potard::largeur);
+        }
+        struct Grille final : juce::Component
+        {
+            std::vector<std::unique_ptr<juce::Component>> b;
+            void resized() override
+            {
+                for (int i = 0; i < (int) b.size(); ++i)
+                    b[(size_t) i]->setBounds (8 + (i % 3) * 84, 1 + (i / 3) * 27, 80, 23);
+            }
+        };
+        auto z = std::make_unique<Grille>();
+        auto pose = [&] (const char* t, const char* bulle, bool on, std::function<void()> f)
+        {
+            z->b.push_back (bouton (fr (t), fr (bulle), on, std::move (f)));
+            z->addAndMakeVisible (*z->b.back());
+        };
+        auto sur = [this, num] (std::function<void (RefSample&)> f) { return [this, num, f] { ctx.changerBloc (rang, num, f); }; };
+        pose ("Warp", "Allumé : l'étirement garde la hauteur, et le sample suit le tempo. Éteint : étirer change aussi la hauteur, et il garde sa vitesse.", s->warp, sur ([this] (RefSample& x) { warperBloc (x, ! x.warp, ctx.p.bpm()); }));
+        pose ("Boucle", "Répéter le morceau. Tirer le bord droit du bloc ajoute des tours.", s->boucle, sur ([] (RefSample& x) { bouclerBloc (x, ! x.boucle); }));
+        pose ("Envers", "Le même morceau à l'envers, à la même place (R)", s->envers, sur ([] (RefSample& x) { retournerBloc (x); }));
+        pose ("Couper", "Couper à la tête de lecture (Ctrl + E)", false, [this] { ctx.couper (rang, ctx.vue.debut); });
+        pose ("Dupliquer", "Répéter juste après, dans la même lane (Ctrl + D)", false, [this] { ctx.dupliquerSuite (rang); });
+        pose ("Entier", "Reprendre tout le fichier, à sa vitesse d'origine", false, sur ([this] (RefSample& x) { bouclerBloc (x, false); x.depart = 0; x.fin = 1; x.vitesse = 1; x.tempo = ctx.p.bpm(); }));
+        pose ("Sans fondu", "Enlever les deux fondus", false, sur ([] (RefSample& x) { x.fondus = { 0, 0 }; x.pentes = { 0, 0 }; }));
+        pose ("Supprimer", "Enlever ce sample de la lane (Suppr)", false, [this, num] { ctx.supprimerBloc (rang, num); });
+        q.corps (std::move (z), 262, 82);
+    }
+    carte ("Lane", { vol, pitch, au_hz, pan, out });
+    cartePassage (*ctx.lane (rang));
+}
+
+void Detail::cartePassage (const Lane& l)
+{
+    auto& q = carte ("Passage (Doppler)", { passage, pass_w });
+    q.corps (std::make_unique<PrePost> (l.passagePre, juce::String(), [this] (bool pre) { ctx.changerLane (rang, [pre] (Lane& x) { x.passagePre = pre; }); }), PrePost::largeur, PrePost::hauteur);
 }
 
 void Detail::mouvement (const Lane& l)
@@ -723,9 +894,12 @@ void Detail::mouvement (const Lane& l)
                 noms.add (nomDe (reglage (i).famille) + " : " + transi::nomDe (i));
             }
         q.tete (liste (rang, noms, ici, "Ce que le LFO fait bouger", [j, ids] (Lane& x, int k) { x.lfo[(size_t) j].cible = ids[(size_t) k]; }), 210);
+        q.corps (std::make_unique<PrePost> (f.pre, deplacable (f.cible) ? juce::String() : fr ("Pré ou post ne compte que si le LFO fait bouger le Volume ou le Pan : ") + transi::nomDe (f.cible) + fr (" a déjà sa place dans la chaîne."),
+                                            [this, j] (bool pre) { ctx.changerLane (rang, [=] (Lane& x) { x.lfo[(size_t) j].pre = pre; }); }), PrePost::largeur, PrePost::hauteur);
     }
-    if (l.type != Type::master)
-        carte ("Passage (Doppler)", { passage, pass_w });
+    cartePassage (l);
+    if (l.type == Type::master)
+        carte ("Espace", { pan });
 }
 
 void Detail::effets (const Lane& l)
@@ -788,6 +962,7 @@ void Detail::construire()
     onglets.clear();
     largeurs.clear();
     potards.clear();
+    potardsBloc.clear();
     ecran = nullptr;
     cartes.clear();
     rang = ctx.vue.rang;
@@ -808,7 +983,7 @@ void Detail::construire()
         const bool ma = l->type == Type::master;
         const int o = ma ? juce::jmax (1, ctx.vue.onglet) : ctx.vue.onglet; // le master n'a pas de source
         const juce::StringArray noms { "Source", "Effets", "Mouvement" };
-        const juce::StringArray infos { fr ("D'où vient le son, et ses réglages de base"), fr ("La chaîne d'effets, dans l'ordre"), ma ? fr ("Deux LFO") : fr ("Deux LFO et le Passage") };
+        const juce::StringArray infos { fr ("D'où vient le son, et ses réglages de base"), fr ("La chaîne d'effets, dans l'ordre"), ma ? fr ("Deux LFO, le Passage et le Pan") : fr ("Deux LFO et le Passage") };
         for (int i = 0; i < 3; ++i)
             if (! ma || i > 0)
                 onglet (bouton (noms[i], infos[i], i == o, [this, i] { ctx.vue.onglet = i; ctx.vue.module = -1; ctx.suite(); }), largeurBouton (noms[i]));
@@ -824,7 +999,7 @@ void Detail::construire()
         else if (o == 1)
         {
             effets (*l);
-            aide = fr ("Le son traverse de gauche à droite. Glisse un titre pour changer l'ordre, clique sur Délai ou Reverb pour ouvrir le module entier.");
+            aide = fr ("Le son traverse de gauche à droite. Glisse un titre pour changer l'ordre, clique sur Délai ou Reverb pour les ouvrir. Clic molette ou Ctrl + Alt + glisser : faire défiler.");
         }
         else if (o == 0)
             source (*l);
@@ -841,6 +1016,8 @@ void Detail::construire()
 void Detail::synchroniser()
 {
     for (auto* q : potards)
+        q->synchroniser();
+    for (auto* q : potardsBloc)
         q->synchroniser();
     if (ecran != nullptr)
         ecran->repaint();

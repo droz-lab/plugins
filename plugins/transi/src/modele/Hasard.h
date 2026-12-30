@@ -16,7 +16,11 @@ struct Alea
     int entier (int n) noexcept { return n <= 1 ? 0 : juce::jmin (n - 1, (int) ((*this)() * (float) n)); }
 };
 
-/** Tout varier. dose 0..1 : distance a l'etat actuel. Garde les samples, le type des lanes, la duree, le centre, l'entree du
+/** Au-dela de 100 %, les courbes deviennent sauvages : points en plus, deplaces dans le temps, tendances renversees, coupures,
+    saccades. A 150 % l'ancienne forme peut disparaitre. Jusqu'a 100 %, rien de tout cela. */
+constexpr float doseMax = 1.5f;
+
+/** Tout varier. dose 0..1,5 : distance a l'etat actuel. Garde les samples, le type des lanes, la duree, le centre, l'entree du
     master et le mode des filtres ; chaque montee reste une montee, le sommet du volume reste a sa place. */
 Etat varier (const Etat& e, float dose, juce::uint32 graine, int uid = -1); // uid : une seule lane, sans les courbes maitresses
 
@@ -29,7 +33,7 @@ Etat varierAutomations (const Etat& e, float dose, juce::uint32 graine, int uid 
 Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons, int uid = -1);
 
 /** De d'un module de source : un autre son, et ses reglages libres bougent selon la dose. Jamais le niveau ni les courbes. */
-enum class Module { onde, unisson, noise, sample, grain };
+enum class Module { onde, unisson, noise, grain };
 Etat varierModule (const Etat& e, int uid, Module m, float dose, juce::uint32 graine, const juce::StringArray& sons);
 /** Le module fait-il du bruit ? (niveau a zero : le de ne s'entendrait pas) */
 bool moduleSonne (const Lane& l, Module m) noexcept;
