@@ -141,3 +141,12 @@ Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 
 - `Extinction` : sous -72 dB la queue s'efface. Sans elle, la reverb d'Init trainait plus de dix secondes, inaudible.
 - `juce::String (x, 0)` n'arrondit pas : il ecrit toutes les decimales. Passer par `roundToInt`.
 - Abandonne : le mode Audio/Automation (touche A), le preset Depart, 30 presets de la 0.3.0 (choix de yoy).
+
+Relecture par un second agent (30/12/2026), rien de bloquant. Corrige : fichier illisible qui bloquait les fleches, tirages qui piochaient
+dans les sons seulement parcourus, ancienne tonalite d'un granulaire perdue si l'hote sauve aussitot, molette du Pitch, dossier de
+samples relu a chaque clic, tete de lecture apres Annuler, courbe de vitesse d'un LFO au passage Hz / Sync.
+Laisse :
+- Les sons parcourus restent en memoire jusqu'a la fermeture du plugin (30 Mo pour une minute), pas dans le projet.
+- Preset enregistre avec une courbe de pitch et un Pitch general tous deux extremes : ecrete a 48 demi-tons.
+- Ancien synthe avec bruit dont le DAW automatisait le volume, le pitch, le coupe-haut ou le passage : l'automation ne suit que
+  l'onde, pas la nouvelle lane de bruit.

@@ -664,23 +664,27 @@ juce::String Contexte::sonDe (int uid) const
     return l->type == Type::grain ? l->smp.id : l->type == Type::noise ? l->perso : juce::String();
 }
 
-void Contexte::remplacerSon (int uid, const Echantillon& s)
+bool Contexte::remplacerSon (int uid, const Echantillon& s)
 {
     juce::String erreur;
     const auto id = p.banque.prendre (s, erreur);
     const auto* l = lane (uid);
     if (id.isEmpty() || l == nullptr)
-        return dire (erreur);
+    {
+        dire (erreur);
+        return false;
+    }
     if (l->type == Type::audio)
     {
         const auto* b = blocChoisi (uid);
         if (b == nullptr)
-            return (void) poserSon (s, uid, Type::audio, vue.debut);
+            return poserSon (s, uid, Type::audio, vue.debut);
         changerBloc (uid, b->num, [&] (RefSample& x) { x.id = id; });
     }
     else
         changerLane (uid, [&] (Lane& x) { (x.type == Type::noise ? x.perso : x.smp.id) = id; });
     dire (erreur.isNotEmpty() ? erreur : p.banque.nomDe (id));
+    return true;
 }
 
 void Contexte::parcourir (int uid, int d)
@@ -700,8 +704,10 @@ void Contexte::parcourir (int uid, int d)
     for (int i = 0; i < (int) tous.size(); ++i)
         if (id.isNotEmpty() && (tous[(size_t) i].id == id || (chemin.isNotEmpty() && tous[(size_t) i].fichier.getFullPathName() == chemin)))
             k = i;
-    if (! tous.empty())
-        remplacerSon (uid, tous[(size_t) ((k + d + (int) tous.size()) % (int) tous.size())]);
+    const int n = (int) tous.size();
+    for (int essais = 0; essais < juce::jmin (n, 20); ++essais) // un fichier illisible se saute
+        if (k = (k + d + n) % n; remplacerSon (uid, tous[(size_t) k]))
+            return;
 }
 
 void Contexte::auHasard (int uid)
@@ -710,7 +716,8 @@ void Contexte::auHasard (int uid)
     const auto id = sonDe (uid);
     for (int essais = 0; essais < 8; ++essais)
         if (const auto& s = tous[(size_t) (graine() % (juce::uint32) tous.size())]; s.id != id || id.isEmpty())
-            return remplacerSon (uid, s);
+            if (remplacerSon (uid, s))
+                return;
 }
 
 juce::PopupMenu Contexte::menuBloc (int uid, int num, double u)
@@ -750,7 +757,7 @@ void Contexte::tirer (int uid, Quoi q)
     changer ([&] (Etat& x)
     {
         if (q != Quoi::automations)
-            x = varierSources (x, graine(), p.banque.tous(), uid);
+            x = varierSources (x, graine(), p.banque.tirables (sonsUtiles (x)), uid);
         if (q == Quoi::tout)
             x = varier (x, d, graine(), uid);
         if (q != Quoi::source)

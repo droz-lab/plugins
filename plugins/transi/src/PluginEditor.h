@@ -89,7 +89,22 @@ public:
         return juce::ModifierKeys::currentModifiers.isShiftDown() ? std::round ((base + (v - base) * .1) * 100) / 100 : std::round (v);
     }
 
+    /** Un cran : un demi-ton, un dixieme avec Maj. */
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d) override
+    {
+        if (d.isInertial || e.mods.isAnyMouseButtonDown())
+            return;
+        cumul += d.isReversed ? -d.deltaY : d.deltaY;
+        if (std::abs (cumul) < .15f)
+            return;
+        const double sens = std::exchange (cumul, 0.0f) > 0 ? 1.0 : -1.0;
+        setValue (e.mods.isShiftDown() ? std::round (getValue() * 10 + sens) / 10 : std::round (getValue()) + sens, juce::sendNotificationSync);
+        if (onDragEnd)
+            onDragEnd();
+    }
+
 private:
+    float cumul = 0;
     double base = 0;
 };
 

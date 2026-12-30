@@ -121,6 +121,7 @@ void Samples::choisir (const juce::String& f)
 }
 void Samples::relire()
 {
+    ctx.p.banque.relireDossier();
     tous = ctx.samples();
     filtrer();
 }

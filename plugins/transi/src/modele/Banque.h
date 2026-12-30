@@ -61,6 +61,8 @@ public:
     static juce::String nomPropre (juce::String nom);
     static int cleDansNom (const juce::String& nom);
     juce::StringArray tous() const; // usine puis charges
+    /** Ou piochent les tirages : l'usine et les sons du projet, pas ceux qu'on a seulement parcourus. */
+    juce::StringArray tirables (const juce::StringArray& duProjet) const;
 
     /** Charge un fichier audio. Renvoie son identifiant, ou vide avec le message d'erreur. */
     juce::String charger (const juce::File& f, juce::String& erreur);
@@ -69,6 +71,8 @@ public:
     SonPtr lire (const juce::File& f, juce::String& erreur);
     /** Tout ce qui se choisit : l'usine, le dossier de samples, puis les sons charges d'ailleurs. */
     std::vector<Echantillon> choix (const juce::File& dossier) const;
+    /** Le dossier de samples sera relu au prochain choix(). */
+    void relireDossier() { lu = false; }
     /** L'identifiant dans la banque, en chargeant le fichier s'il le faut. Vide si c'est illisible. */
     juce::String prendre (const Echantillon& e, juce::String& erreur) { return e.id.isNotEmpty() ? e.id : charger (e.fichier, erreur); }
     /** Le son pour la pre-ecoute : rien n'entre dans la banque. */
@@ -84,6 +88,9 @@ public:
     void depuisArbre (const juce::ValueTree& t);
 
 private:
+    mutable bool lu = false; // fil message, comme les trois suivants
+    mutable juce::File luDans;
+    mutable juce::Array<juce::File> fichiers; // du dossier de samples : un gros dossier ne se parcourt pas a chaque clic
     static std::shared_ptr<Son> fabriquer (const juce::String& id, const juce::String& nom, juce::AudioBuffer<float>&& a, double sr);
     SonPtr usineSeule (const juce::String& id);
     std::map<juce::String, std::vector<float>> petites; // cle d'un Echantillon -> waveform

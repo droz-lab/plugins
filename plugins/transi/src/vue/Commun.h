@@ -140,7 +140,8 @@ struct Contexte
     /** Tous les sons a choisir, relus sur le disque. */
     std::vector<Echantillon> samples() const { return p.banque.choix (Bibliotheque::dossierSamples()); }
     /** Le meme endroit, un autre son : le sample choisi d'une lane audio, le son d'un granulaire ou d'un noise a soi. */
-    void remplacerSon (int uid, const Echantillon& s);
+    /** Faux si le son est illisible : rien ne change. */
+    bool remplacerSon (int uid, const Echantillon& s);
     /** L'identifiant du son montre dans la Source de cette lane, vide = aucun. */
     juce::String sonDe (int uid) const;
     /** Le son d'avant ou d'apres dans la bibliotheque. Un noise calcule passe au type voisin. */

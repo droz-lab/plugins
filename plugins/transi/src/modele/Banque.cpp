@@ -242,6 +242,15 @@ juce::StringArray Banque::tous() const
     return a;
 }
 
+juce::StringArray Banque::tirables (const juce::StringArray& duProjet) const
+{
+    juce::StringArray a;
+    for (const auto& e : tous())
+        if (! e.startsWith ("perso-") || duProjet.contains (e))
+            a.add (e);
+    return a;
+}
+
 SonPtr Banque::lire (const juce::File& f, juce::String& erreur)
 {
     std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (f));
@@ -287,11 +296,16 @@ std::vector<Echantillon> Banque::choix (const juce::File& dossier) const
     std::vector<Echantillon> v;
     for (const auto& e : usine())
         v.push_back ({ e.id, {}, e.nom, e.famille });
-    auto fichiers = dossier.isDirectory() ? dossier.findChildFiles (juce::File::findFiles, true, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg") : juce::Array<juce::File>();
-    fichiers.removeIf ([] (const juce::File& f) { return f.getFileName().startsWithChar ('.'); });
-    fichiers.sort();
-    if (fichiers.size() > maxFichiers)
-        fichiers.removeRange (maxFichiers, fichiers.size());
+    if (! lu || luDans != dossier)
+    {
+        lu = true;
+        luDans = dossier;
+        fichiers = dossier.isDirectory() ? dossier.findChildFiles (juce::File::findFiles, true, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg") : juce::Array<juce::File>();
+        fichiers.removeIf ([] (const juce::File& f) { return f.getFileName().startsWithChar ('.'); });
+        fichiers.sort();
+        if (fichiers.size() > maxFichiers)
+            fichiers.removeRange (maxFichiers, fichiers.size());
+    }
     juce::StringArray chemins;
     for (const auto& f : fichiers)
     {

@@ -713,7 +713,7 @@ std::unique_ptr<juce::Component> Detail::de (Module q)
         if (! moduleSonne (*ctx.lane (rang), q))
             return ctx.dire (fr ("Ce module est à zéro : monte son niveau pour l'entendre changer."));
         ctx.oublierPoints();
-        ctx.changer ([&] (Etat& x) { x = varierModule (x, rang, q, (float) ctx.dose(), ctx.graine(), ctx.p.banque.tous()); });
+        ctx.changer ([&] (Etat& x) { x = varierModule (x, rang, q, (float) ctx.dose(), ctx.graine(), ctx.p.banque.tirables (sonsUtiles (x))); });
     };
     return b;
 }
@@ -807,11 +807,14 @@ std::unique_ptr<juce::Component> Detail::menuSons (const juce::String& id)
     b->setTextWhenNothingSelected (id.isEmpty() ? fr ("Choisir un son") : fr ("À recharger"));
     b->setTooltip (bruit ? fr ("Le bruit : un bruit calculé, ou un sample qui tourne en boucle") : fr ("Le son lu : ceux d'usine, ton dossier, puis ceux que tu as chargés"));
     b->setWantsKeyboardFocus (false);
-    b->onChange = [this, tous, n0, u = rang, z = b.get()]
+    b->onChange = [this, tous, n0, ici, u = rang, z = b.get()]
     {
         const int k = z->getSelectedId() - 1;
         if (k >= n0)
-            ctx.remplacerSon (u, tous[(size_t) (k - n0)]);
+        {
+            if (! ctx.remplacerSon (u, tous[(size_t) (k - n0)]))
+                z->setSelectedId (ici, juce::dontSendNotification); // illisible : la liste reste sur le son de la lane
+        }
         else if (k >= 0)
             ctx.changerLane (u, [k] (Lane& x) { x.perso = {}; x.ch[chNoise] = k; });
     };
@@ -921,18 +924,26 @@ void Detail::mouvement (const Lane& l)
                         return;
                     // le potard garde a peu pres sa vitesse
                     const int id = j == 0 ? l1_spd : l2_spd;
-                    auto& y = x.v[(size_t) id];
-                    if (! s)
-                        y = norme (id, (float) (bpm / (60.0 * divisions()[(size_t) divisionDe (y)].temps)));
-                    else
+                    auto traduire = [=] (float& y)
                     {
+                        if (! s)
+                        {
+                            y = norme (id, (float) (bpm / (60.0 * divisions()[(size_t) divisionDe (y)].temps)));
+                            return;
+                        }
                         const double tour = bpm / (60.0 * juce::jmax (.001f, vraie (id, y)));
                         int mieux = 0;
                         for (int d = 0; d < (int) divisions().size(); ++d)
                             if (std::abs (std::log (divisions()[(size_t) d].temps / tour)) < std::abs (std::log (divisions()[(size_t) mieux].temps / tour)))
                                 mieux = d;
                         y = normeDivision (mieux);
-                    }
+                    };
+                    traduire (x.v[(size_t) id]);
+                    for (auto* c : { &x.courbes[(size_t) id], &x.tirees[(size_t) id] })
+                        for (auto& pt : *c)
+                            traduire (pt.y);
+                    traduire (x.liens[(size_t) id].a);
+                    traduire (x.liens[(size_t) id].b);
                 });
             }), largeurBouton (s ? "Sync" : "Hz") - 4);
         q.corps (std::make_unique<PrePost> (f.pre, deplacable (f.cible) ? juce::String() : fr ("Pré ou post ne compte que si le LFO fait bouger le Volume ou le Pan : ") + transi::nomDe (f.cible) + fr (" a déjà sa place dans la chaîne."),

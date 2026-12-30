@@ -2015,6 +2015,39 @@ void gestesAudio()
         verifie (e.poser (son, au, Type::audio, 0) && nb() == 2, "Charger : un sample de plus dans la lane");
         const auto dossier = Bibliotheque::dossierSamples();
         dossier.createDirectory();
+        { // un fichier illisible au milieu du dossier ne bloque pas les fleches
+            const auto casse = dossier.getChildFile ("AAA.wav");
+            casse.replaceWithText ("rien");
+            p->banque.relireDossier();
+            p->vue.bloc = bl (0).num;
+            e.contexte().remplacerSon (au, { Banque::usine().back().id, {}, {}, {} });
+            const auto dernier = e.contexte().sonDe (au);
+            e.contexte().parcourir (au, 1);
+            e.actualiser();
+            verifie (e.contexte().sonDe (au) != dernier && ! e.contexte().remplacerSon (au, { {}, casse, {}, {} }), "fleche : un fichier illisible se saute");
+            casse.deleteFile();
+            p->banque.relireDossier();
+        }
+        { // depart deplace puis annule : Jouer et la note repartent du meme endroit
+            p->vue.debut = .5;
+            p->changer ([] (Etat& z) { z.depart = .5; });
+            p->annuler();
+            e.actualiser();
+            verifie (juce::exactlyEqual (p->etat().depart, 0.0) && juce::exactlyEqual (p->vue.debut, 0.0), "annuler le depart : la tete de lecture revient aussi");
+        }
+        {
+            PotardPitch q;
+            q.setRange (-24, 24);
+            q.setSize (80, 40);
+            juce::MouseWheelDetails d;
+            d.deltaX = 0;
+            d.deltaY = .5f;
+            d.isReversed = d.isSmooth = d.isInertial = false;
+            q.mouseWheelMove (souris (q, {}, {}, 0, {}, false), d);
+            const double un = q.getValue();
+            q.mouseWheelMove (souris (q, {}, {}, 0, M::shiftModifier, false), d);
+            verifie (std::abs (un - 1) < 1e-9 && std::abs (q.getValue() - 1.1) < 1e-9, "molette sur le Pitch : un demi-ton, un dixieme avec Maj");
+        }
         f.copyFileTo (dossier.getChildFile ("A moi.wav"));
         auto& bib = e.bibliothequeSons();
         e.ouvrirSamples (true);

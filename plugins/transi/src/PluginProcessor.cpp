@@ -231,6 +231,11 @@ void PluginProcessor::aller (int d)
     place += d;
     const auto avant = std::move (courant);
     courant = histoire[(size_t) place];
+    if (std::abs (courant.depart - avant.depart) > 1.0e-9) // Jouer suit la note
+    {
+        vue.debut = courant.depart;
+        vue.fin = 1;
+    }
     for (auto& l : courant.lanes) // annuler ne referme pas les lanes
         if (const auto* a = avant.lane (l.uid))
             l.ouverte = a->ouverte;
@@ -461,6 +466,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     lireParametres (e);
     convertirSamples (e, banque.durees()); // projets d'avant la 0.3.0
     convertirTon (e, [this] (const juce::String& id) { return banque.cleDe (id); });
+    for (auto& d : doubles) // une conversion a pu bouger un reglage : l'hote doit le savoir, meme s'il sauve aussitot
+        if (const float y = duModele (e, d->lane, d->id); y >= 0.0f && std::abs (d->p->getValue() - y) > 1.0e-6f)
+            d->p->setValueNotifyingHost (y);
 
     {
         const juce::ScopedLock sl (verrou);

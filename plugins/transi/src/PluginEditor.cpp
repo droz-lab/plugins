@@ -360,7 +360,7 @@ void PluginEditor::barre()
     bSources.setTooltip (fr ("Chaque lane prend un autre son : table d'onde, bruit ou sample. Réglages et courbes ne bougent pas."));
     bSources.onClick = [this]
     {
-        ctx.changer ([this] (Etat& e) { e = varierSources (e, ctx.graine(), processor.banque.tous()); });
+        ctx.changer ([this] (Etat& e) { e = varierSources (e, ctx.graine(), processor.banque.tirables (sonsUtiles (e))); });
         dire (fr ("Nouvelles sources. Réglages, courbes et sources verrouillées n'ont pas bougé."));
     };
 
