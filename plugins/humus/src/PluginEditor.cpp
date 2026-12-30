@@ -18,7 +18,7 @@ float gainDuFiltre (humus::TypeFiltre type, float frequence, float coupure, floa
         const float k = humus::Moteur::retourDe (resonance);
         const auto etage = 1.0f / (1.0f + s);
         const auto quatre = etage * etage * etage * etage;
-        return std::abs ((1.0f + 0.5f * k) * quatre / (1.0f + k * quatre));
+        return std::abs ((1.0f + humus::rattrapageEchelle * k) * quatre / (1.0f + k * quatre));
     }
     const float amortissement = humus::Moteur::amortissementDe (resonance);
     const auto bas = humus::Moteur::entreeDe (amortissement) / (s * s + amortissement * s + 1.0f);

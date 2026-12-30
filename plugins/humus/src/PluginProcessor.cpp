@@ -166,6 +166,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (const auto meta : midi)
     {
         rendre (juce::jlimit (position, numSamples, meta.samplePosition));
+        if (meta.numBytes > 3)
+            continue; // SysEx : rien pour nous, et le lire en juce::MidiMessage allouerait
         const auto message = meta.getMessage();
         if (message.isNoteOn())
             moteur.noteOn (message.getNoteNumber(), message.getFloatVelocity());

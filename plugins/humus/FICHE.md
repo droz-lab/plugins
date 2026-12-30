@@ -91,7 +91,7 @@ Page « Jeu » (identifiant, nom, choix ou plage, valeur par défaut en premier 
   construction, puis le volume ne fait que baisser. Une valeur non finie remet le moteur à neuf et sort du silence.
 - Résonance à fond sur le filtre en échelle : il siffle seul à sa coupure, borné par sa propre saturation. Voulu.
 - Changement de filtre, de geste ou de rôle pendant une note : pris tout de suite. Le changement de rôle relâche
-  les notes en cours. Un léger saut est possible au changement de filtre (son état repart de zéro).
+  les notes en cours. Un léger saut est possible au changement de filtre (le nouveau filtre reprend l'état de l'ancien).
 - Plus de voix libre (huit notes tenues plus quatre fondus en cours) : la voix la plus éteinte est reprise net.
 - Transport arrêté, boucle, saut de position, changement de tempo : sans effet, le plugin ne lit pas la position de
   l'hôte. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note off, ou jusqu'à un CC 123 ou 120.

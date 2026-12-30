@@ -78,11 +78,23 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 - Corrigé : une note rejouée pendant son relâchement prenait une seconde voix sur la même hauteur.
 - Laissé : le saut de niveau d'une voix reprise en plein son (fiche, cas limites), prévu au palier 1.
 
+## Relecture par un second agent, palier 1 (30/12/2026)
+
+- Corrigé : note coincée après un passage du rôle Libre au rôle Basse pendant que l'accord s'éteint (le note off
+  tombait sur une voix en relâchement). Test ajouté.
+- Corrigé : les enveloppes gardaient les durées de l'ancienne fréquence quand l'hôte en changeait. Test ajouté.
+- Corrigé : un SysEx pouvait allouer dans `processBlock` ; la courbe de l'écran n'avait pas le même rattrapage que
+  le moteur ; la fiche disait que l'état du filtre repartait de zéro.
+- Laissé : avec Frappé ou Pincé et du glissé, une note liée sur une note presque éteinte ne s'entend presque pas
+  (c'est le slide sans réattaque, à trancher à l'écoute). Un état 0.1.0 dont la fenêtre avait été agrandie se rouvre
+  hors proportion, contenu centré.
+
 ## Ce qui reste, connu
 
 - Le filtre en échelle est à transistors (type Moog), pas à diodes (303) : à juger face à Acid V.
+- Avec Frappé ou Pincé et du glissé, une note liée ne réattaque pas : elle peut tomber sur une note déjà éteinte.
 - Une note liée garde l'accent de la note d'où elle vient (une 303 accentue aussi la note d'arrivée).
-- Changer de type de filtre pendant une note peut faire un léger saut (l'état du nouveau filtre part de zéro).
+- Changer de type de filtre pendant une note peut faire un léger saut (le nouveau filtre reprend l'état de l'ancien).
 - Pire cas à 5 à 7 % d'un cœur : les oscillateurs calculent en double précision, il y a de la marge à gagner.
 - Pas de mesure de charge face à Hive sur le X13.
 - Le visuel est dessiné depuis les réglages, il ne montre pas encore l'enveloppe en mouvement (écran central,

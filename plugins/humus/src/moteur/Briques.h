@@ -64,6 +64,8 @@ struct EtatFiltre
     void vider() noexcept { s1 = s2 = s3 = s4 = 0.0f; }
 };
 
+constexpr float rattrapageEchelle = 0.4f; // part du niveau perdu par la resonance, rendue en sortie
+
 /** Filtre en echelle a quatre etages (24 dB par octave), forme trapezoidale sans retard dans la boucle
     (Zavalishin, The Art of VA Filter Design, chap. 5). La boucle est resolue comme si elle etait lineaire, puis
     l'entree du premier etage passe par une saturation : c'est elle qui borne l'auto-oscillation et donne le grain.
@@ -79,7 +81,7 @@ inline float filtreEchelle (EtatFiltre& e, float x, float g, float k) noexcept
     float u = (x - k * S) / (1.0f + k * G2 * G2);
     u = tanhRapide (u * pousse) / pousse;
     // Une echelle perd du niveau quand la resonance monte : la sortie le rattrape en partie.
-    const float sortie = 1.0f + 0.4f * k;
+    const float sortie = 1.0f + rattrapageEchelle * k;
 
     float v = (u - e.s1) * G;
     float y = v + e.s1;

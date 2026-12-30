@@ -376,6 +376,55 @@ void testAutomation()
     }
 }
 
+void testRelecture()
+{
+    // Passage du role Libre au role Basse pendant que l'accord s'eteint : la note de basse doit se relacher.
+    humus::Reglages r;
+    r.role = humus::Role::libre;
+    r.geste = humus::Geste::frotte;
+    humus::Moteur m;
+    m.preparer (48000.0);
+    m.regler (r);
+    Son s;
+    for (const int n : { 48, 52, 55 })
+        m.noteOn (n, 0.7f);
+    s.ajouter (m, 4800);
+    for (const int n : { 48, 52, 55 })
+        m.noteOff (n);
+    r.role = humus::Role::basse;
+    m.regler (r);
+    m.noteOn (36, 0.7f);
+    s.ajouter (m, 4800);
+    m.noteOff (36);
+    s.ajouter (m, 480000);
+    verifier (m.voixActives() == 0, "changement de role pendant un accord : aucune note coincee");
+
+    // La meme instance preparee a une autre frequence garde les memes durees.
+    const auto relachement = [] (bool dejaPreparee) {
+        humus::Reglages f;
+        f.geste = humus::Geste::frotte;
+        humus::Moteur moteur;
+        if (dejaPreparee)
+        {
+            moteur.preparer (44100.0);
+            moteur.regler (f);
+        }
+        moteur.preparer (192000.0);
+        moteur.regler (f);
+        moteur.noteOn (40, 0.7f);
+        Son t;
+        t.ajouter (moteur, 192000);
+        moteur.noteOff (40);
+        int n = 0;
+        for (; moteur.voixActives() > 0 && n < 400; ++n)
+            t.ajouter (moteur, 960);
+        return n * 5; // millisecondes
+    };
+    const int neuve = relachement (false), reprise = relachement (true);
+    verifier (neuve == reprise && neuve > 100, "changement de frequence : memes durees d'enveloppe",
+              nombre (neuve, "ms") + " et " + nombre (reprise, "ms"));
+}
+
 void testDeterminisme()
 {
     const auto rendu = [] (int bloc) {
@@ -419,6 +468,7 @@ int main()
     testRepliement();
     testGraveAuCentre();
     testAutomation();
+    testRelecture();
     testDeterminisme();
     std::printf ("%s\n", echecs == 0 ? "tout passe" : "des tests echouent");
     return echecs == 0 ? 0 : 1;

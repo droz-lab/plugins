@@ -51,6 +51,7 @@ public:
         partCote = static_cast<float> (1.0 - std::exp (-2.0 * pi * 150.0 / commun.cadence));
         graine = 0x2545f491u;
         aCaler = true;
+        dureeCalculee = accentCalcule = -1.0f; // la cadence a change : les enveloppes se recalculent
         toutCouper();
         calculer();
     }
@@ -85,8 +86,10 @@ public:
                 derniere = numero;
                 return;
             }
-            if (v != nullptr)
-                v->etouffer();
+            // Tout ce qui sonne encore s'eteint (la note d'avant, ou les queues d'un accord du role Libre).
+            for (auto& autre : voix)
+                if (autre.vivante())
+                    autre.etouffer();
             demarrer (numero, velocite);
             return;
         }
@@ -122,7 +125,7 @@ public:
         {
             depiler (numero);
             Voix* v = voixSolo();
-            if (v == nullptr || v->numero() != numero || ! v->estTenue())
+            if (v == nullptr || v->numero() != numero)
                 return;
             if (tenues > 0)
             {
@@ -377,10 +380,12 @@ private:
         repos = 0;
     }
 
+    /** La voix de la note tenue en role Basse. Une voix en relachement n'en est pas une : apres un passage du role
+        Libre au role Basse, les queues de l'accord sonnent encore et ne doivent pas prendre les note off. */
     Voix* voixSolo() noexcept
     {
         for (auto& v : voix)
-            if (v.vivante())
+            if (v.vivante() && v.estTenue())
                 return &v;
         return nullptr;
     }
