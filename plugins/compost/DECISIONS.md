@@ -497,3 +497,17 @@ Source : fiche Regis du chantier (etapes s32 et s5). Les numeros "question n" so
 
 Mise en oeuvre : `paliers/CHAINE-9.md` (G1 a G9).
 
+
+## Reponses et retours de Fx du 30/12 (2026-12-30, page cliquable et fil DROZ LAB)
+
+- Chaine 9 : toutes les reponses conseillees (detail dans `paliers/CHAINE-9.md`), sauf : aucune des taches repoussees
+  n'entre (Mac, critique par traite, 19 / 31 pas, OSC en reception, 1.0.0).
+- Application autonome : on garde Compost.exe (le Standalone de JUCE choisi le 16/12 est abandonne).
+- Modele fine-tune pour l'assistant : abandonne (critique deterministe + Claude par MCP).
+- Fonctions abandonnees : retirees du code. "Peu importe les anciens sets, on est toujours en developpement."
+- Fichier commun : "a mettre a jour avec la base des tableaux" de l'artiste du Droz.
+- Retours sur la 0.1.50 : "l'UI de compost est actuellement carree", la proportion de base doit etre celle d'un ecran
+  standard ; "je n'aime pas trop que le detail des parametres par role soit cache dans la molette, tout devrait etre
+  visible au maximum sans sous-page, on doit trouver mieux" ; "mettre FX au dessus de melodie et pas en dessous de
+  batterie" ; "commencer a adapter compost au projet de synthe Humus qui arrive et qui sera lie".
+

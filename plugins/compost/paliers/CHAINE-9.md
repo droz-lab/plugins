@@ -4,8 +4,8 @@ Redigee par Claude dans le fil DROZ LAB "Lancer la chaine 9 de Compost", a parti
 de Fx du 16/12 (boucle Regis). Etat de depart : chaine 8 finie, Compost 0.1.50, moteur 0.37.0 (PR 227). Un retour de Fx
 qui arrive avant ou pendant la chaine fait foi sur cette consigne.
 
-Les retours detailles de Fx sur la 0.1.50 ne sont pas encore la (Set de test sur M2 : `Compost test 0.1.50.als`). La
-tranche 1 n'en depend pas ; la tranche 2 les attend.
+Premiers retours de Fx sur la 0.1.50 recus le 30/12 (R1 a R4 ci-dessous) ; d'autres peuvent suivre apres son essai sur
+M2 (`Compost test 0.1.50.als`). La tranche 1 n'en depend pas.
 
 ## Reponses de Fx deja donnees (16/12, boucle Regis ; detail dans `DECISIONS.md`)
 
@@ -26,8 +26,8 @@ Elles font foi et entrent dans la chaine :
   depot public confirme par Fx le 30/12 (fil du Software Center).
 - G8. Styles de la banque sur une instance neuve : tous allumes. Question 10 de la fiche tranchee (b). Verifie le
   30/12 : le reglage existe toujours dans la 0.1.50 (poids des styles, pop rock seul a 100 %).
-- G9. Application autonome : Fx a choisi le format Standalone de JUCE, a confirmer (question 19 ci-dessous : l'appli
-  Compost.exe livree en BC fait deja plus).
+- G9. Application autonome : Fx avait choisi le format Standalone de JUCE ; le 30/12 il garde l'appli Compost.exe
+  livree en BC (reponse 19).
 
 Fx croit perimees, verifie dans la 0.1.50 le 30/12 :
 
@@ -38,60 +38,66 @@ Fx croit perimees, verifie dans la 0.1.50 le 30/12 :
 - Nappe et Contrechant sur une instance neuve (question 4) : encore vraie. Ils sont poses et sonores en "Tous les
   roles", les FX aussi (question 20). On garde l'actuel ; a reposer au point d'essai seulement si ca gene a l'ecoute.
 
-## Questions posees a Fx le 30/12 (page cliquable, reponse conseillee = a)
+## Reponses de Fx du 30/12 (page cliquable, 17 h 18, fil DROZ LAB)
 
-SUPPOSE tant que Fx n'a pas repondu : la reponse a partout (12 : a seul). Les numeros sont ceux du brouillon du 10/12.
+Les numeros sont ceux du brouillon du 10/12. Elles font foi.
 
-1. Ordre : a) retours d'interface d'abord, puis nouvelles fonctions ; b) fonctions d'abord ; c) en alternance.
-2. Methode pour l'interface : a) maquette revisee a annoter avant le code ; b) direct dans le plugin.
-3. Fonctions abandonnees : a) retirees du code et de l'interface, anciens Sets lisibles ; b) cachees dans les
-   Preferences.
-4. Rythme : a) deux tranches avec un essai de Fx entre les deux ; b) tout d'un coup.
-5. Avant les retours : a) lancer tout de suite ce qui n'en depend pas ; b) tout attendre.
-10. FX / Transitions : a) reglages actuels gardes, juges a l'oreille ; b) Fx donne ses reglages.
-11. Suite des FX (echos et envois de delai, coupures, descente de 808, balayage toutes les 8 mesures) : a) dans la
-    chaine 9 ; b) plus tard.
-12. Repoussees qui entrent (plusieurs) : a) Mac ; b) critique par traite ; c) composer en 19 / 31 pas ; d) OSC en
-    reception ; e) version 1.0.0.
-13. Petits choix deja en place (questions 14 a 19 de la fiche) : a) valides en bloc sauf ceux cites dans les retours ;
-    b) un par un.
-14. Profil "fx" : a) comparaisons d'ecoute A/B ; b) depuis ses morceaux ; c) plus tard.
-15. Assistant : a) critique deterministe + Claude par MCP, fine-tune abandonne ; b) fine-tune garde.
-16. Maraboulegue (mode jam, visualiseur) : a) dans Compost ; b) outil a part.
-17. Markov et Courbes : a) apres la 1.0.0 ; b) dans la chaine 9.
-18. Fichier commun (`droz::ui` : sable, fonds, fond Papier) : a) revue dans la chaine 9 ; b) chantier a part.
-19. Application autonome : a) garder Compost.exe deja livree ; b) Standalone de JUCE (PR `commun:`, sans transport).
-20. Retours libres sur la 0.1.50.
+1. Ordre : a) retours d'interface d'abord, puis nouvelles fonctions.
+2. Methode pour l'interface : a) maquette revisee a annoter avant le code.
+3. Fonctions abandonnees : a) retirees du code et de l'interface. Fx : "peu importe les anciens sets, on est toujours
+   en developpement" (confirme la continuite des Sets du 04/12 : pas de conversion pour garder un son ; un etat d'avant
+   se relit sans planter, identifiants jamais reutilises). A ce jour une seule fonction est abandonnee : le champ Grille
+   (G1) ; la maquette DE propose les autres retraits, Fx tranche dessus.
+4. Rythme : a) deux tranches avec un essai de Fx entre les deux.
+5. Avant les retours : a) lancer tout de suite ce qui n'en depend pas.
+10. FX / Transitions : a) reglages actuels gardes, juges a l'oreille.
+11. Suite des FX : a) dans la chaine 9.
+12. Repoussees : aucune n'entre (Mac, critique par traite, 19 / 31 pas, OSC en reception, 1.0.0 restent repoussees).
+13. Petits choix deja en place : a) valides en bloc, sauf ceux cites dans les retours.
+14. Profil "fx" : a) comparaisons d'ecoute A/B.
+15. Assistant : a) critique deterministe + Claude par MCP ; le modele fine-tune est abandonne.
+16. Maraboulegue : a) dans Compost (application autonome + OSC).
+17. Markov et Courbes : a) apres la 1.0.0.
+18. Fichier commun : a) revue dans la chaine 9. Fx : "a mettre a jour avec la base des tableaux" de l'artiste du Droz
+    (G7 : ils sont la base de toute la charte).
+19. Application autonome : a) on garde Compost.exe deja livree (remplace le choix du 16/12, G9).
 
-Les reponses de Fx remplacent cette section (meme PR ou la suivante) avant toute etape de code.
+Retours de Fx sur la 0.1.50 (question 20) :
+
+- R1. La fenetre est carree : la proportion de base doit etre celle d'un ecran standard.
+- R2. Le detail des reglages par role ne doit plus etre cache derriere la roue (CC, 0.1.48) : tout visible au maximum,
+  sans sous-page. "On doit trouver mieux."
+- R3. La voix FX passe au-dessus de la Melodie, plus sous la Batterie.
+- R4. Commencer a adapter Compost au synthe Humus (`plugins/humus`), qui lui sera lie.
 
 ## Etapes (dans l'ordre, chacune une PR, memes regles)
 
-Tranche 1 (ne depend pas des retours sur la 0.1.50) :
+Tranche 1 (lancee le 30/12 sur le "envoye" de Fx) :
 
-- **DA** (fx/compost-chaine-9-cadrage, cette PR) : cette consigne, `DECISIONS.md`, questions de la fiche triees,
+- **DA** (fx/compost-chaine-9-cadrage, PR 402, faite) : cette consigne, `DECISIONS.md`, questions de la fiche triees,
   inventaire des controles ci-dessous. Pas de code.
 - **DT** (fx/compost-temoins) : temoins musicaux du moteur (regle 26). Grilles, basses et melodies de reference tirees
   de recettes fixes, comparees note a note ; test lance aussi par Orbiter et Cosmogony. Aucun changement de son.
   Passe avant toute etape qui touche `moteur/` ou `savoir/`.
-- **DB** (fx/compost-fx-suite, si 11 a) : echos et envois de delai, coupures avant le refrain, descente de 808,
+- **DB** (fx/compost-fx-suite) : echos et envois de delai, coupures avant le refrain, descente de 808,
   balayage toutes les 8 mesures. Chacun en option, l'ancien jeu reste le defaut. Mesures et MP3 avant / apres.
-- **DC** (fx/compost-mac, si 12 a) : "Bus error" des tests sous Mac, zip Mac dans la release. Actions > Compilation
-  avec la case "mac".
-- **DD** (PR `commun:`, si 18 a) : `droz::ui` revu : sable (G6), fonds (G7), fond Papier
+- **DD** (PR `commun:`) : `droz::ui` revu a partir des tableaux de l'artiste du Droz : sable (G6), fonds (G7), fond Papier
   (question 8 de la fiche). Les autres membres sont prevenus.
 
 FIN DE TRANCHE 1 : pas d'etape suivante lancee ; fiche Regis a jour ; trois lignes a Fx ; point d'essai.
 
-Tranche 2 (apres les retours de Fx) :
+Tranche 2 (apres le point d'essai) :
 
-- **DE** maquette revisee (si 2 a) : artefact a annoter, avec les retraits et G1 a G5 dessines.
+- **DE** maquette revisee : artefact a annoter, avec les retraits et G1 a G5 dessines, et les retours R1 a R3 :
+  fenetre en proportion d'ecran (16:10 et 16:9 a comparer), reglages de chaque role visibles sans roue ni sous-page
+  (plusieurs dispositions a choisir), FX au-dessus de la Melodie.
 - **DF** retraits (G1, question 3) et allegement, sans changement de son. Identifiants de reglages reserves, etat
   d'avant relu sans planter.
 - **DG1 a DG3** refonte selon la maquette : en-tete et ligne Morceau ; partition et lignes de voix ; selecteur,
   palette et panneaux. G4, G5 et G8 y entrent. Captures a 75, 100 et 150 %, test des 5 taches de `PALIER-5.md`.
-- **DH1 a DHn** fonctions, une etape chacune : G2 (curseur du glisse), G3 (ducking a la double croche), puis l'ordre
-  des retours de Fx.
+- **DH1 a DHn** fonctions, une etape chacune : G2 (curseur du glisse), G3 (ducking a la double croche), puis R4 :
+  le lien avec Humus (ce que Compost envoie a une instance Humus par role : role, 8 macros fixes, ducking ; a cadrer
+  avec `plugins/humus/FICHE.md` et ses paliers, question a choix a Fx avant le code).
 - **DZ** fin : bilan dans `NOTES.md`, fiche a jour, `CHAINE-10.md`, trois lignes a Fx.
 
 ## Inventaire des controles de la 0.1.50 (sort propose ; la maquette DE le fait valider)
@@ -105,11 +111,11 @@ Tranche 2 (apres les retours de Fx) :
 | Ligne Morceau | Tonique, Gamme, curseur Banque principale, Commune -> Rare, de des progressions, etiquettes de styles | garder ; G8 change le defaut des styles |
 | Ligne Parties | Forme, cases des parties, bouton "±", Enchainer, Energie, Tonalite et Passage de la partie | garder |
 | Partition | zoom (- / + / Ajuster), voix (nom, menu de motifs, roue, cadenas, M / S), fond Noir / Papier, Clip | garder ; G5 change le relacher de S |
-| Panneau d'une voix | curseur de motif, Plus, facade, avances, messages CC (ducking, pitch bend) | garder ; G2 et G3 y ajoutent un curseur chacun |
+| Panneau d'une voix | curseur de motif, Plus, facade, avances, messages CC (ducking, pitch bend) | a refondre (R2 : visible sans roue) ; G2 et G3 y ajoutent un curseur chacun |
 | Selecteur | suggestions de la case, duree, motif, saisie, palette d'accords | garder |
 | Grille texte | bouton Grille et son panneau | retirer (G1) |
 | Preferences | Assigner, Port MIDI, OSC et son adresse, Chiffrage, Critique, Croches, Groove, Accordage, Sortie micro-tonale | a juger par Fx (ce qui remonte en facade, ce qui sort) |
-| Application | Lecture, Tempo, Mesure, Sortie MIDI, Carte son, Ouvrir / Enregistrer, Export | garder si 19 a ; Ouvrir une grille .txt part avec G1 |
+| Application | Lecture, Tempo, Mesure, Sortie MIDI, Carte son, Ouvrir / Enregistrer, Export | garder ; Ouvrir une grille .txt part avec G1 |
 | Reglages muets | `role` (alias), `rythme`, `style`, `surprise` | deja caches ; identifiants reserves, jamais reutilises |
 
 Le detail par reglage reste dans `FICHE.md` ("Reglages en facade", "Autres reglages").
