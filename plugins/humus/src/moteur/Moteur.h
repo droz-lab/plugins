@@ -122,6 +122,8 @@ struct Reglages
 
     float duree = 0.5f;       // 0..1 : etire le geste, de 8 fois plus court a 8 fois plus long
     float saturation = 0.2f;  // 0..1
+    float baffle = 0.0f;      // 0..1 : le haut-parleur d'un ampli, apres la saturation. 0 = rien, aucun calcul
+    float niveau = 1.0f;      // 0..2 : le niveau du son, tout au bout (ne change pas la saturation)
     float glisse = 0.0f;      // secondes
     float accent = 0.5f;      // 0..1
     Role role = Role::basse;
@@ -207,6 +209,8 @@ public:
             gainEntree = entreeVisee();
             gainSortie = sortieVisee();
             largeur = largeurVisee();
+            baffleLisse = std::clamp (cible.baffle, 0.0f, 1.0f);
+            reglerBaffle();
             calculer();
         }
     }
@@ -463,6 +467,11 @@ public:
             }
             float sortieG = facteur == 2 ? demiG.traiter (g[0], g[1]) : g[0];
             float sortieD = facteur == 2 ? demiD.traiter (d[0], d[1]) : d[0];
+            if (baffleLisse > 0.0f)
+            {
+                sortieG = std::clamp (baffleG.traiter (sortieG), -1.0f, 1.0f);
+                sortieD = std::clamp (baffleD.traiter (sortieD), -1.0f, 1.0f);
+            }
             if (! std::isfinite (sortieG) || ! std::isfinite (sortieD))
             {
                 // Ne devrait pas arriver : filet contre une valeur non finie. Tout repart a neuf, valeurs lissees
@@ -572,6 +581,8 @@ private:
         garder (r.bruitCouleur, cible.bruitCouleur);
         garder (r.duree, cible.duree);
         garder (r.saturation, cible.saturation);
+        garder (r.baffle, cible.baffle);
+        garder (r.niveau, cible.niveau);
         garder (r.glisse, cible.glisse);
         garder (r.accent, cible.accent);
         garder (r.energie, cible.energie);
@@ -616,7 +627,7 @@ private:
     {
         const float souffle = std::clamp (cible.souffle + mod[cSouffle], 0.0f, 1.0f) * message (Message::souffle);
         const float volume = message (Message::volume);
-        return souffle * souffle * volume * volume;
+        return souffle * souffle * volume * volume * std::clamp (cible.niveau, 0.0f, 2.0f);
     }
     float largeurVisee() const noexcept { return 2.0f * largeurCotes * std::clamp (cible.espace + mod[cEspace], 0.0f, 1.0f); }
 
@@ -699,6 +710,19 @@ private:
         const auto* vers = reinterpret_cast<const float*> (&visee);
         for (int i = 0; i < nombreDeLisses; ++i)
             valeur[i] += (vers[i] - valeur[i]) * partLissage;
+
+        if (const float baffleVise = std::clamp (cible.baffle, 0.0f, 1.0f); std::abs (baffleVise - baffleLisse) > 0.0f)
+        {
+            if (baffleLisse <= 0.0f)
+            {
+                baffleG.vider();
+                baffleD.vider();
+            }
+            baffleLisse += (baffleVise - baffleLisse) * partLissage;
+            if (std::abs (baffleVise - baffleLisse) < 1.0e-4f)
+                baffleLisse = baffleVise;
+            reglerBaffle();
+        }
 
         avancerSources();
         calculer();
@@ -1000,6 +1024,8 @@ private:
     {
         demiG.vider();
         demiD.vider();
+        baffleG.vider();
+        baffleD.vider();
         coteBas1 = coteBas2 = milieuBas1 = milieuBas2 = 0.0f;
     }
 
@@ -1008,6 +1034,13 @@ private:
     Reglages cible;
     Lisse lisse;
     DemiBande demiG, demiD;
+    Baffle baffleG, baffleD; // a la frequence de l'hote
+    float baffleLisse = 0.0f;
+    void reglerBaffle() noexcept
+    {
+        baffleG.regler (commun.cadence / facteur, baffleLisse);
+        baffleD.regler (commun.cadence / facteur, baffleLisse);
+    }
     std::array<int, 16> pile {}; // notes tenues quand le role ne joue qu'une note, la derniere au bout
     std::array<float, nombreDeMessages> messages { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     int tenues = 0, derniere = -1;

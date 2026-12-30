@@ -470,19 +470,21 @@ void ChoixForme::Dessin::paintButton (juce::Graphics& g, bool survol, bool appui
 }
 
 //==============================================================================
-int rangPourLeRole (const PluginProcessor& processor, int numeroDeJeu)
+int rangPourLeRole (const PluginProcessor& processor, int numero)
 {
     const auto role = processor.role();
-    return humus::rangDuSon (numeroDeJeu, role == humus::Role::libre ? humus::Role::nappe : role);
+    return humus::rangDuSon (numero, role == humus::Role::libre ? humus::Role::nappe : role);
 }
 
 GrilleSons::GrilleSons (PluginProcessor& p)
     : processor (p)
 {
-    for (int numero = 1; numero <= humus::nombreDeJeux; ++numero)
+    for (int numero = 1; numero <= humus::nombreDePresets; ++numero)
     {
         auto* c = cases.add (new Case());
-        c->jeu = texte (humus::jeu (numero).nom);
+        c->preset = texte (humus::preset (numero).nom);
+        c->tempo = humus::preset (numero).tempo;
+        c->setButtonText (c->preset);
         c->onClick = [this, numero] { processor.demanderSon (rangPourLeRole (processor, numero)); };
         addAndMakeVisible (c);
     }
@@ -502,8 +504,8 @@ void GrilleSons::rafraichir()
     {
         const int rang = rangPourLeRole (processor, i + 1);
         const auto nom = texte (humus::sonsDUsine()[(size_t) rang].nom);
-        cases[i]->setButtonText (nom);
-        cases[i]->setTooltip (nom + ", jeu " + cases[i]->jeu + texte (". Un clic le pose ; « Avant » rend le son précédent."));
+        cases[i]->son = nom;
+        cases[i]->setTooltip (cases[i]->preset + " : " + nom + texte (". Un clic le pose ; « Avant » rend le son précédent."));
         cases[i]->setToggleState (rang == courant, juce::dontSendNotification);
     }
     repaint();
@@ -513,18 +515,27 @@ void GrilleSons::Case::paintButton (juce::Graphics& g, bool survol, bool appui)
 {
     getLookAndFeel().drawButtonBackground (g, *this, {}, survol, appui);
     const bool allume = getToggleState() || appui;
-    auto zone = getLocalBounds().reduced (10, 5);
-    g.setColour (allume ? couleurs::surAccent : couleurs::text);
-    g.setFont (droz::ui::body (14.0f));
-    g.drawText (getButtonText(), zone.removeFromTop (18), juce::Justification::centredLeft, true);
+    auto zone = getLocalBounds().reduced (10, 4);
+    auto haut = zone.removeFromTop (17);
     g.setColour (allume ? couleurs::surAccent : couleurs::dim);
     g.setFont (droz::ui::body (11.0f));
-    g.drawText (jeu, zone, juce::Justification::centredLeft, true);
+    g.drawText (juce::String (tempo), haut.removeFromRight (26), juce::Justification::centredRight, false);
+    g.drawText (son, zone, juce::Justification::centredLeft, true);
+    g.setColour (allume ? couleurs::surAccent : couleurs::text);
+    g.setFont (droz::ui::body (14.0f));
+    g.drawText (preset, haut, juce::Justification::centredLeft, true);
 }
 
 namespace
 {
-constexpr int hautTitreGrille = 34, hautFamille = 18, hautCase = 42, ecartGrille = 8;
+constexpr int hautTitreGrille = 34, hautFamille = 18, hautCase = 42, ecartGrille = 6;
+int hauteurDeGrille()
+{
+    int rangees[humus::nombreDeFamilles] = {};
+    for (int n = 1; n <= humus::nombreDePresets; ++n)
+        ++rangees[humus::preset (n).famille];
+    return 2 * m::gap + hautTitreGrille + hautFamille + *std::max_element (std::begin (rangees), std::end (rangees)) * (hautCase + ecartGrille) - ecartGrille;
+}
 juce::Rectangle<int> colonneDeGrille (juce::Rectangle<int> zone, int famille)
 {
     zone = zone.reduced (m::gap).withTrimmedTop (hautTitreGrille);
@@ -547,7 +558,7 @@ void GrilleSons::paint (juce::Graphics& g)
     g.drawText (droz::ui::upper (texte (roles[juce::jlimit (0, 3, roleMontre)])), titre, juce::Justification::centredLeft, false);
     g.setColour (couleurs::dim);
     g.setFont (droz::ui::body (12.0f));
-    g.drawText (texte ("Compost choisit le jeu quand il change de preset. Cadenas fermé, ton son reste."), titre.withTrimmedLeft (290).withTrimmedRight (90),
+    g.drawText (texte ("Les presets de Compost, avec leur tempo. Compost choisit ici quand il change de preset ; cadenas fermé, ton son reste."), titre.withTrimmedLeft (290).withTrimmedRight (90),
                 juce::Justification::centredLeft, true);
     g.setFont (droz::ui::caps (9.0f));
     for (int f = 0; f < humus::nombreDeFamilles; ++f)
@@ -561,7 +572,7 @@ void GrilleSons::resized()
     int rangees[humus::nombreDeFamilles] = {};
     for (int i = 0; i < cases.size(); ++i)
     {
-        const int famille = humus::jeu (i + 1).famille;
+        const int famille = humus::preset (i + 1).famille;
         const auto colonne = colonneDeGrille (getLocalBounds(), famille).withTrimmedTop (hautFamille);
         cases[i]->setBounds (colonne.getX(), colonne.getY() + rangees[famille]++ * (hautCase + ecartGrille), colonne.getWidth(), hautCase);
     }
@@ -700,7 +711,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                  { texte ("La couche jouée une ou deux octaves plus bas ou plus haut.") });
     }
     {
-        auto zone = cadre ({ 848, y, 336, 230 }, "Grave, bruit, hauteur");
+        auto zone = cadre ({ 848, y, 336, 230 }, "Grave, bruit, sortie");
         auto colonneGrave = zone.removeFromLeft (132);
         zone.removeFromLeft (24);
         rangee (colonneGrave.removeFromTop (hautPotard).withSizeKeepingCentre (72, hautPotard), {
@@ -714,15 +725,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         rangee (zone.removeFromTop (hautPotard).withWidth (156), {
             { "bruit", "Bruit", "Le niveau du souffle ajouté au son.", " %" },
             { "bruit_couleur", "Couleur", "La couleur du bruit : sombre à gauche (un grondement), clair à droite (un chuintement).", " %" } });
-        rangee (zone.removeFromBottom (88).withWidth (156).withSizeKeepingCentre (72, 88), {
-            { "hauteur", "Hauteur", "Décale tout le son. Glisse une Onde dessus : rapide et à petite dose, c'est un vibrato ; une Rampe, une chute ou une montée.", " dt" } });
+        rangee (zone.removeFromBottom (88).withWidth (156), {
+            { "hauteur", "Hauteur", "Décale tout le son. Glisse une Onde dessus : rapide et à petite dose, c'est un vibrato ; une Rampe, une chute ou une montée.", " dt" },
+            { "niveau_son", "Niveau", "Le niveau du son, tout au bout : il ne change pas la saturation. Chaque preset a le sien, pour que tous sonnent aussi fort.", " dB" } });
     }
     y += 230 + m::gap;
 
     // --- En bas, a gauche : le routage, puis les deux filtres sous lui.
     Boutons* routage = nullptr;
     {
-        juce::Rectangle<int> zone (m::margin, y, 692, ligne);
+        juce::Rectangle<int> zone (m::margin, y, 652, ligne);
         libelle (zone.removeFromLeft (84).withTrimmedLeft (m::gap), "Routage");
         routage = boutons (zone, "routage", { "Filtre 1 seul", texte ("En série"), texte ("En parallèle"), texte ("Séparés") }, { 0, 1, 2, 3 },
                            { texte ("Tout le son passe dans le filtre 1. Le filtre 2 est éteint."),
@@ -732,7 +744,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     }
     for (int filtre = 0; filtre < 2; ++filtre)
     {
-        auto zone = cadre ({ m::margin + filtre * 352, y + ligne + 8, 340, 204 - ligne - 8 }, filtre == 0 ? "Filtre 1" : "Filtre 2");
+        auto zone = cadre ({ m::margin + filtre * 332, y + ligne + 8, 320, 204 - ligne - 8 }, filtre == 0 ? "Filtre 1" : "Filtre 2");
         const auto id = [filtre] (const char* suffixe) { return juce::String (filtre == 0 ? "f1_" : "f2_") + suffixe; };
         auto* type = boutons (zone.removeFromTop (ligne), id ("type").toRawUTF8(), { texte ("Échelle"), "Passe-bas", "Bande", "Passe-haut" }, { 0, 1, 2, 3 },
                               { texte ("Échelle 24 dB : sature et grogne, le filtre de l'acid."),
@@ -753,7 +765,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- En bas, a droite : le jeu.
     {
-        auto zone = cadre ({ 720, y, 464, 204 }, "Jeu");
+        auto zone = cadre ({ 680, y, 504, 204 }, "Jeu");
         constexpr int libelleJeu = 56;
         auto zoneRole = zone.removeFromTop (ligne);
         libelle (zoneRole.removeFromLeft (libelleJeu), "Rôle");
@@ -773,11 +785,12 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                    texte ("Frotté : monte lentement, tient plein."),
                    texte ("Tenu : plein tant que la note est tenue, seul le filtre retombe. Le geste de l'acid.") });
         zone.removeFromTop (8);
-        auto colonne = zone.removeFromRight (132);
+        auto colonne = zone.removeFromRight (124);
         zone.removeFromRight (m::gap);
         rangee (zone.removeFromTop (hautPotard), {
             { "duree", "Durée", "Étire le geste : court et sec à gauche, long à droite.", " %" },
             { "saturation", "Saturation", "Du propre au tordu : le son grossit et gagne des aigus, à niveau à peu près égal.", " %" },
+            { "baffle", "Baffle", "Le haut-parleur d'un ampli, après la saturation : retire le sifflant et l'extrême grave. Avec Saturation, une scie devient une guitare.", " %" },
             { "glisse", "Glissé", "Le temps pour passer d'une note à la suivante. À zéro : chaque note repart.", " ms" },
             { "accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif.", " %" } });
         libelle (colonne.removeFromTop (14), "Quand glisser");
@@ -850,7 +863,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- Dans l'en-tete, a droite du nom : le son. En dernier : la grille se pose par-dessus tout le reste.
     {
-        auto zone = juce::Rectangle<int> (704, 0, 428, m::header - 1).withSizeKeepingCentre (428, m::row);
+        auto zone = juce::Rectangle<int> (560, 0, 572, m::header - 1).withSizeKeepingCentre (572, m::row);
         const auto placer = [this, &zone] (juce::TextButton& b, int largeur, const char* bulle, std::function<void()> clic) {
             b.setTooltip (texte (bulle));
             b.onClick = std::move (clic);
@@ -858,12 +871,12 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             zone.removeFromLeft (4);
             contenu.addAndMakeVisible (b);
         };
-        placer (sonAvant, 26, "Le son du jeu précédent, pour le même rôle.", [this] { voisin (-1); });
-        placer (sonNom, 212, "Le son en cours. Un clic ouvre la grille des sons.", [this] {
+        placer (sonAvant, 26, "Le preset précédent (plus lent), pour le même rôle.", [this] { voisin (-1); });
+        placer (sonNom, 356, "Le preset et son son pour ce rôle. Un clic ouvre la grille.", [this] {
             grille.setVisible (! grille.isVisible());
             grille.toFront (false);
         });
-        placer (sonApres, 26, "Le son du jeu suivant, pour le même rôle.", [this] { voisin (1); });
+        placer (sonApres, 26, "Le preset suivant (plus rapide), pour le même rôle.", [this] { voisin (1); });
         placer (revenir, 62, "Avant : rend le son précédent, avec tes retouches. Un second clic revient.", [this] { processor.demanderRetour(); });
         placer (cadenas, 82, "Cadenas fermé (orange) : ton son reste quand Compost change de preset ou quand tu changes de rôle.",
                 [this] { lienCadenas->setValueAsCompleteGesture (processor.cadenasFerme() ? 0.0f : 1.0f); });
@@ -871,8 +884,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                                                    [this] (float v) { cadenas.setToggleState (v > 0.5f, juce::dontSendNotification); });
         lienCadenas->sendInitialUpdate();
         contenu.addChildComponent (grille);
-        grille.setBounds (m::margin, m::header + 4, largeurBase - 2 * m::margin,
-                          2 * m::gap + hautTitreGrille + hautFamille + 5 * (hautCase + ecartGrille) - ecartGrille);
+        grille.setBounds (m::margin, m::header + 4, largeurBase - 2 * m::margin, hauteurDeGrille());
         annonceMontree = processor.numeroAnnonce; // ce qui s'est dit fenetre fermee n'est plus une nouvelle
     }
 
@@ -965,10 +977,10 @@ void PluginEditor::lier (int source, int cible)
 
 void PluginEditor::voisin (int sens)
 {
-    const int courant = processor.sonVoulu(), nombre = humus::nombreDeJeux;
-    // Sans son pose : « suivant » commence au premier jeu, « precedent » au dernier.
-    const int jeu = courant >= 0 ? humus::sonsDUsine()[(size_t) courant].jeu : (sens > 0 ? nombre : 1);
-    processor.demanderSon (rangPourLeRole (processor, (jeu - 1 + sens + nombre) % nombre + 1));
+    const int courant = processor.sonVoulu(), nombre = humus::nombreDePresets;
+    // Sans son pose : « suivant » commence au premier preset, « precedent » au dernier.
+    const int preset = courant >= 0 ? humus::sonsDUsine()[(size_t) courant].preset : (sens > 0 ? nombre : 1);
+    processor.demanderSon (rangPourLeRole (processor, (preset - 1 + sens + nombre) % nombre + 1));
 }
 
 void PluginEditor::rafraichirSon()
@@ -982,7 +994,12 @@ void PluginEditor::rafraichirSon()
         return;
     ticsSon = 4; // sept fois par seconde suffisent
     const int courant = processor.sonCourant();
-    auto nom = courant >= 0 ? texte (humus::sonsDUsine()[(size_t) courant].nom) : juce::String ("Choisir un son");
+    juce::String nom ("Choisir un preset");
+    if (courant >= 0)
+    {
+        const auto& son = humus::sonsDUsine()[(size_t) courant];
+        nom = texte (humus::preset (son.preset).nom) + " : " + texte (son.nom);
+    }
     if (processor.sonModifie())
         nom << texte (" (modifié)");
     sonNom.setButtonText (nom);
