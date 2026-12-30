@@ -21,6 +21,8 @@ namespace breath::ui
             auto& hub = proc.getHub();
             const auto order = hub.hierarchy (proc.getFamily());
             const int u = proc.selectedUpper, l = proc.selectedLower;
+            if (u == kSidechain && hub.hasKickBass (l) && hub.familyOf (l) == proc.getFamily())
+                return;
             if (hub.isActive (u) && hub.isActive (l) && hub.familyOf (u) == proc.getFamily() && hub.familyOf (l) == proc.getFamily())
                 return;
 
@@ -30,6 +32,7 @@ namespace breath::ui
             proc.selectedUpper = -1;
             if (lower < 0)
                 return;
+            if (hub.hasKickBass (lower)) { proc.selectedUpper = kSidechain; return; }
             for (int sIdx : order)
                 if (sIdx != lower && hub.isRelationActive (sIdx, lower)) { proc.selectedUpper = sIdx; return; }
             for (int sIdx : order)
@@ -437,6 +440,7 @@ namespace breath::ui
             if (updating) return;
             auto s = hub.getRelation (source(), target());
             s.enabled = enabled.getToggleState();
+            s.replaced = false;
             hub.beginEdit(); hub.setRelation (source(), target(), s); hub.endEdit();
         };
         addAndMakeVisible (enabled);
@@ -456,14 +460,18 @@ namespace breath::ui
                                                      "Relation choisie : avec cette piste. Self : avec toutes les pistes de la famille. Ne change pas le son."));
         viewMask.onChange = [this] (bool on) { if (! updating) proc.viewMasking = on; };
         addAndMakeVisible (viewMask);
-        kickBass.setTooltip (juce::String::fromUTF8 ("Pour un kick seul sur une basse : dès que le kick dépasse le seuil, tout ce qui est sous la limite haute baisse d'un bloc, "
-                                                     "et remonte dès qu'il se tait. Descend le max d'office ; décocher remet les réglages d'avant."));
+        kickBass.setTooltip (juce::String::fromUTF8 ("Pour un kick sur une basse. Utilise l'entrée sidechain : dans le DAW, choisir la piste du kick dans le menu Sidechain de ce plugin. "
+                                                     "Dès que le kick dépasse le seuil, tout ce qui est sous la limite haute baisse d'un bloc, et remonte dès qu'il se tait. "
+                                                     "À l'heure quel que soit le buffer, sans Lookahead ; 12 ms de Lookahead rendent la remontée plus nette."));
         kickBass.onChange = [this] (bool on)
         {
             if (updating) return;
-            auto s = hub.getRelation (source(), target());
-            s.setKickBass (on);
-            hub.beginEdit(); hub.setRelation (source(), target(), s); hub.endEdit();
+            const int u = source(), l = target();
+            hub.setKickBass (l, on, u != l ? u : -1);
+            if (on && mode == Mode::instance) proc.instUpper = kSidechain;
+            if (on && mode == Mode::matrix) proc.selectedUpper = kSidechain;
+            if (on && mode == Mode::external && extSource != nullptr) *extSource = kSidechain;
+            hub.sendChangeMessage();
             refresh();
         };
         addAndMakeVisible (kickBass);
@@ -556,7 +564,7 @@ namespace breath::ui
     void RelationPanel::apply()
     {
         const int u = source(), l = target();
-        if (! hub.isActive (u) || ! hub.isActive (l))
+        if (! hub.isSource (u) || ! hub.isActive (l))
             return;
         auto s = hub.getRelation (u, l);   // garde plage, seuil, réduction max et points (réglés sur le graphique)
         s.masking = masking.getState();
@@ -584,15 +592,18 @@ namespace breath::ui
         if (mode == Mode::matrix)
             ensureSelection (proc);
         const int u = source(), l = target();
-        const bool ok = hub.isActive (u) && hub.isActive (l) && (mode == Mode::matrix || hub.isRelationVisible (u, l));
+        const bool ok = hub.isSource (u) && hub.isActive (l) && (mode == Mode::matrix || hub.isRelationVisible (u, l));
 
-        for (auto* c : std::initializer_list<juce::Component*> { &enabled, &masking, &autoThr, &softMax, &kickBass, &hardMode,
+        for (auto* c : std::initializer_list<juce::Component*> { &enabled, &masking, &autoThr, &softMax, &hardMode,
                                                                  &amount, &attack, &release, &resolution, &detailTilt, &attackTilt, &releaseTilt })
             c->setVisible (ok);
 
         // View masking ne dépend pas d'une relation : toujours là si la piste existe.
         viewMask.setVisible (hub.isActive (l));
         viewMask.setState (proc.viewMasking);
+        // Kick Bass non plus : c'est l'entrée sidechain de la piste creusée.
+        kickBass.setVisible (hub.isActive (l));
+        kickBass.setState (hub.hasKickBass (l));
 
         if (ok && ! editing)
         {
@@ -621,12 +632,10 @@ namespace breath::ui
                 sl->setEnabled (on);
             for (auto* t : { &detailTilt, &attackTilt, &releaseTilt })
                 t->setEnabled (on);
-            kickBass.setState (s.kickBass);
             const RelationSettings usine;
             attack.setDoubleClickReturnValue (true, s.kickBass ? RelationSettings::kKickAttackMs : usine.attackMs);
             release.setDoubleClickReturnValue (true, s.kickBass ? RelationSettings::kKickReleaseMs : usine.releaseMs);
-            kickBass.setEnabled (! isSelf && on);
-            if (s.kickBass && ! isSelf)   // sans effet dans ce mode : le grave baisse d'un bloc
+            if (s.kickBass)   // sans effet dans ce mode : le grave baisse d'un bloc
                 for (auto* c : std::initializer_list<juce::Component*> { &masking, &autoThr, &softMax, &hardMode, &resolution, &detailTilt, &attackTilt, &releaseTilt })
                     c->setEnabled (false);
         }
@@ -637,7 +646,7 @@ namespace breath::ui
     {
         // Automation de la Quantité : le curseur suit le paramètre du DAW.
         const int u = source(), l = target();
-        if (editing || amount.isMouseButtonDown() || ! hub.isActive (u) || ! hub.isActive (l))
+        if (editing || amount.isMouseButtonDown() || ! hub.isSource (u) || ! hub.isActive (l))
             return;
         const float v = hub.relationAmount (u, l);
         if (std::abs ((float) amount.getValue() - v) > 1.0e-4f)
@@ -651,7 +660,7 @@ namespace breath::ui
     void RelationPanel::resized()
     {
         enabled.setBounds (getWidth() - 32, 30, 22, 26);
-        kickBass.setBounds (getWidth() - 108, 4, 100, 24);
+        kickBass.setBounds (getWidth() - 172, 4, 164, 24);
         float y = 64.0f;
         const float rh = rowHeight();
         for (size_t i = 0; i < rows.size(); ++i)
@@ -701,13 +710,14 @@ namespace breath::ui
     {
         drawCaption (g, "Relation", { 16.0f, 8.0f, 120.0f, 16.0f });
         const int u = source(), l = target();
-        const bool ok = hub.isActive (u) && hub.isActive (l) && (mode == Mode::matrix || hub.isRelationVisible (u, l));
+        const bool ok = hub.isSource (u) && hub.isActive (l) && (mode == Mode::matrix || hub.isRelationVisible (u, l));
         if (! ok)
         {
             g.setColour (colours::text3);
             g.setFont (font (12.0f));
             g.drawFittedText (mode != Mode::matrix
                                   ? juce::String::fromUTF8 ("Aucune piste ne creuse celle-ci. Utilisez « + » au-dessus du spectre pour en ajouter une, "
+                                                            "« Kick Bass » pour un kick en sidechain, "
                                                             "ou « Self » pour que la piste se creuse elle-même (compresseur / anti-résonances).")
                                   : juce::String::fromUTF8 ("Cliquez sur une case de la grille pour régler une relation."),
                               getLocalBounds().reduced (20).withTrimmedTop (30), juce::Justification::centredTop, 6);

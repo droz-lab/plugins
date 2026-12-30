@@ -702,25 +702,6 @@ int main()
         hub.setRelation (rig[0].getSlot(), rig[1].getSlot(), a);
     }
 
-    // --- 5a. Kick Bass : export identique au temps réel ----------------------
-    {
-        const int a = rig[0].getSlot(), b = rig[1].getSlot();
-        const auto avant = hub.getRelation (a, b);
-        breath::RelationSettings kb;
-        kb.setKickBass (true);
-        hub.setRelation (a, b, kb);
-        auto* la = rig[1].getParams().getParameter ("lookahead");
-        const float avantLa = la->getValue();
-        la->setValueNotifyingHost (la->convertTo0to1 (14.0f));
-        const auto direct = rig.render ({ 256, 256, 200, 256, 77, 256 }, 0, 43);
-        const auto parallele = rig.render ({ 1024 }, 1, 0), inverse = rig.render ({ 64, 100, 31 }, 2, 0);
-        float creux = 0.0f;
-        for (int i = 0; i < kLen; ++i) creux = juce::jmax (creux, std::abs (direct[1][(size_t) i][0] - rig.inputs[1][(size_t) i][0]));
-        check (creux > 0.1f && maxDiff (direct, parallele) == 0.0f && maxDiff (direct, inverse) == 0.0f, "Kick Bass : export identique au temps reel");
-        la->setValueNotifyingHost (avantLa);
-        hub.setRelation (a, b, avant);
-    }
-
     // --- 5b. Pas de clic : kick + sub pur ----------------------------------
     {
         rig.stopAll();
@@ -811,7 +792,7 @@ int main()
         check (worst / ref < 6.0f, "Kick + sub : aucun clic (avant correction : 127x la normale)");
     }
 
-    // --- 5c. Kick Bass : précision du creux, boucle, relance en pleine lecture ---
+    // --- 5c. Kick Bass : le kick arrive par l'entrée sidechain de la basse ---
     {
         rig.stopAll();
         std::unique_ptr<BreathAudioProcessor> kick (static_cast<BreathAudioProcessor*> (createPluginFilter()));
@@ -821,26 +802,36 @@ int main()
         int rank = 1;
         for (auto* pr : { kick.get(), bass.get() })
         {
-            pr->setPlayConfigDetails (2, 2, kSr, 256);
             setP (*pr, "priority", (float) rank++);
             setP (*pr, "family", 2.0f);
         }
         kick->setPlayHead (&hk);
         bass->setPlayHead (&hb);
+        check (bass->getTotalNumInputChannels() == 4 && bass->getMainBusNumInputChannels() == 2, "Entree sidechain stereo declaree");
 
         const breath::RelationSettings usine;
         check (juce::exactlyEqual (usine.amount, 1.0f) && kick->getParams().getRawParameterValue ("slot1_amount")->load() > 99.9f, "Quantite par defaut : 100 %");
-        auto rel = usine;
-        rel.releaseMs = 77.0f;
-        rel.setKickBass (true);
-        check (rel.maxReduction >= 48.0f && rel.highHz <= 150.0f && rel.releaseMs <= 10.0f, "Kick Bass : max, zone et temps adaptes d'office");
-        auto retour = rel;
-        retour.setKickBass (false);
-        check (juce::exactlyEqual (retour.releaseMs, 77.0f) && juce::exactlyEqual (retour.maxReduction, usine.maxReduction) && juce::exactlyEqual (retour.highHz, usine.highHz),
-               "Kick Bass decoche : reglages d'avant");
+        const int kSlot = kick->getSlot(), bSlot = bass->getSlot();
+
+        // Cocher Kick Bass sur une relation la met en bypass, décocher la remet.
+        hub.setRelation (kSlot, bSlot, usine);
+        hub.setKickBass (bSlot, true, kSlot);
+        auto rel = hub.getRelation (breath::kSidechain, bSlot);
+        check (hub.hasKickBass (bSlot) && rel.maxReduction >= 48.0f && rel.highHz <= 150.0f && rel.releaseMs <= 10.0f && ! hub.isRelationActive (kSlot, bSlot),
+               "Kick Bass coche : reglages d'office, relation d'origine en bypass");
+        hub.undo();
+        check (! hub.hasKickBass (bSlot) && hub.isRelationActive (kSlot, bSlot), "Kick Bass : une seule annulation");
+        hub.redo();
+        check (hub.hasKickBass (bSlot) && ! hub.isRelationActive (kSlot, bSlot), "Kick Bass : retabli");
+        hub.setKickBass (bSlot, false);
+        check (! hub.hasKickBass (bSlot) && hub.isRelationActive (kSlot, bSlot), "Kick Bass decoche : la relation d'origine revient");
+        auto parti = usine;
+        parti.assigned = false;
+        hub.setRelation (kSlot, bSlot, parti);
+        hub.setKickBass (bSlot, true);
 
         // Kick de 60 ms coupé net (claquement + 55 Hz), toutes les 500 ms ; piste creusée : note tenue.
-        const int kickLen = (int) (0.060 * kSr), period = (int) (0.5 * kSr), n = 256;
+        const int kickLen = (int) (0.060 * kSr), period = (int) (0.5 * kSr);
         auto kickAt = [&] (int64_t i)
         {
             const int k = (int) (((i % period) + period) % period);
@@ -848,32 +839,40 @@ int main()
             const float t = (float) k / (float) kSr;
             return 0.8f * std::sin (juce::MathConstants<float>::twoPi * (55.0f * t + 1.5f * (1.0f - std::exp (-t * 60.0f)))) + 0.3f * std::exp (-t * 900.0f);
         };
-        // Joue nBlocks blocs ; loopAt > 0 : la timeline revient à 0 tous les loopAt échantillons, le son de la basse continue.
-        auto play = [&] (float hz, int nBlocks, int loopAt, int restartAt)
+        struct Essai { float hz = 500.0f; int loopAt = 0, restartAt = -1; bool branche = true, export_ = false; };
+        // Joue « len » échantillons ; loopAt > 0 : la timeline revient à 0 tous les loopAt échantillons, le son continue.
+        auto play = [&] (const Essai& e, int len, const std::vector<int>& blocks)
         {
-            for (auto* pr : { kick.get(), bass.get() }) pr->prepareToPlay (kSr, 256);
+            bass->setNonRealtime (e.export_);
+            hb.playing = false;
             juce::MidiBuffer m;
-            juce::AudioBuffer<float> bk (2, n), bb (2, n);
+            { juce::AudioBuffer<float> z (4, 64); z.clear(); bass->processBlock (z, m); }
+            hb.playing = true;
+            bass->prepareToPlay (kSr, 2048);
             std::vector<float> out;
-            for (int b = 0; b < nBlocks; ++b)
+            for (int64_t pos = 0, b = 0; pos < len; ++b)
             {
-                const int64_t pos = (int64_t) b * n, line = loopAt > 0 ? pos % loopAt : pos;
-                if (b == restartAt) bass->prepareToPlay (kSr, 256);   // ce que fait l'hôte quand la latence change
+                const int64_t line = e.loopAt > 0 ? pos % e.loopAt : pos;
+                int n = (int) juce::jmin<int64_t> (blocks[(size_t) b % blocks.size()], len - pos);
+                if (e.loopAt > 0) n = (int) juce::jmin<int64_t> (n, e.loopAt - line);
+                if (b == e.restartAt) bass->prepareToPlay (kSr, 2048);   // ce que fait l'hôte quand la latence change
+                juce::AudioBuffer<float> bb (e.branche ? 4 : 2, n);
                 for (int k = 0; k < n; ++k)
                     for (int c = 0; c < 2; ++c)
                     {
-                        bk.setSample (c, k, kickAt (line + k));
-                        bb.setSample (c, k, 0.5f * std::sin (juce::MathConstants<float>::twoPi * hz * (float) ((double) (pos + k) / kSr)));
+                        bb.setSample (c, k, 0.5f * std::sin (juce::MathConstants<float>::twoPi * e.hz * (float) ((double) (pos + k) / kSr)));
+                        if (e.branche) bb.setSample (2 + c, k, kickAt (line + k));
                     }
-                hk.time = hb.time = line;
-                bass->processBlock (bb, m);     // la basse d'abord : le cas le plus défavorable
-                kick->processBlock (bk, m);
+                hb.time = line;
+                bass->processBlock (bb, m);
                 for (int k = 0; k < n; ++k) out.push_back (bb.getSample (0, k));
+                pos += n;
             }
+            bass->setNonRealtime (false);
             return out;
         };
-        const auto connect = [&] { hub.setRelation (kick->getSlot(), bass->getSlot(), rel); };
-        const float syncMs = (float) hub.getSyncDelay() * 1000.0f / (float) kSr;
+        const auto connect = [&] { hub.setRelation (breath::kSidechain, bSlot, rel); };
+        rel.assigned = true;
 
         // Précision : note à 500 Hz sous une coupure à 2 kHz, pour lire le gain toutes les 2 ms.
         auto edges = [&] (const std::vector<float>& o, int late, float& downMs, float& upMs, float& depthDb)
@@ -892,56 +891,60 @@ int main()
                 if (down && l > 0.25f) { upMs = ms - 60.0f; break; }
             }
         };
+        const int longueur = 2 * (int) kSr;
         rel.highHz = 2000.0f;
-        {
-            connect();
-            for (const float look : { 0.0f, std::ceil (syncMs * 10.0f) / 10.0f + 1.2f, std::ceil (syncMs * 10.0f) / 10.0f + 12.0f })
-            {
-                setP (*bass, "lookahead", look);
-                const auto o = play (500.0f, 400, 0, -1);
-                const int lat = bass->getLatencyInSamples();
-                float down, up, depth;
-                edges (o, lat, down, up, depth);
-                std::printf ("        Kick Bass, Lookahead %.1f ms (synchro %.1f ms) : baisse a %+.1f ms du kick, remontee %+.1f ms apres sa fin, creux %.0f dB\n", look, syncMs, down, up, depth);
-                if (look > 0.0f)
-                {
-                    check (std::abs (down) < 2.0f, "Kick Bass : la basse baisse avec le kick");
-                    check (up > -3.0f && up < (look > syncMs + 10.0f ? 7.0f : 20.0f), "Kick Bass : la basse remonte a la fin du kick");
-                }
-                else check (down < syncMs + 3.0f && up < syncMs + 20.0f, "Kick Bass sans Lookahead : seul le delai de synchro reste");
-                check (depth < -30.0f, "Kick Bass : coupure quasi totale");
-            }
-        }
-
-        // Mode normal : le grave retombe avec le son, plus 85 ms après.
-        {
-            auto r = usine;
-            r.maxReduction = 24.0f; r.attackMs = 0.1f; r.releaseMs = 5.0f; r.highHz = 300.0f; r.resolution = 0.0f;
-            hub.setRelation (kick->getSlot(), bass->getSlot(), r);
-            setP (*bass, "lookahead", 0.0f);
-            for (auto* pr : { kick.get(), bass.get() }) pr->prepareToPlay (kSr, 256);
-            juce::MidiBuffer m;
-            juce::AudioBuffer<float> bk (2, n), bb (2, n);
-            float lastMs = 0.0f;
-            for (int64_t pos = 0; pos < period; pos += n)
-            {
-                for (int k = 0; k < n; ++k) for (int c = 0; c < 2; ++c) { bk.setSample (c, k, kickAt (pos + k)); bb.setSample (c, k, 0.0f); }
-                hk.time = hb.time = pos;
-                bass->processBlock (bb, m);
-                kick->processBlock (bk, m);
-                float red = 0.0f;
-                for (auto& v : hub.slot (bass->getSlot()).reductionCurve) red = juce::jmax (red, v.load());
-                if (red > 6.0f) lastMs = (float) (pos + n) * 1000.0f / (float) kSr;
-            }
-            std::printf ("        Mode normal, attaque et release au minimum : reduction finie %.0f ms apres la fin du kick\n", lastMs - 60.0f);
-            check (lastMs > 20.0f && lastMs - 60.0f < syncMs + 45.0f, "Mode normal : le grave se libere vite apres le kick");
-        }
-
-        // Clics, sur un vrai sub à 45 Hz : lecture droite, puis boucle avec Lookahead.
-        rel.highHz = 150.0f;
-        rel.threshold = -30.0f;
         connect();
-        setP (*bass, "lookahead", 12.0f);
+        for (const float look : { 0.0f, 12.0f })
+        {
+            setP (*bass, "lookahead", look);
+            const auto ref = play ({}, longueur, { 256 });
+            float down, up, depth;
+            edges (ref, bass->getLatencyInSamples(), down, up, depth);
+            std::printf ("        Kick Bass, Lookahead %.0f ms : baisse a %+.1f ms du kick, remontee %+.1f ms apres sa fin, creux %.0f dB\n", look, down, up, depth);
+            check (std::abs (down) < 3.0f && depth < -30.0f, "Kick Bass : la basse baisse avec le kick, coupure quasi totale");
+            check (up > -3.0f && up < (look > 0.0f ? 8.0f : 18.0f), "Kick Bass : la basse remonte a la fin du kick");
+
+            // Le coeur du sujet : le meme son, au bit pres, quel que soit le buffer, a l'ecoute comme a l'export.
+            bool pareil = true;
+            for (const auto& blocs : std::vector<std::vector<int>> { { 16 }, { 64 }, { 512 }, { 1024 }, { 2048 }, { 256, 77, 1, 1000, 33 } })
+                pareil = pareil && play ({}, longueur, blocs) == ref;
+            Essai exporte;
+            exporte.export_ = true;
+            check (pareil && play (exporte, longueur, { 1024 }) == ref, "Kick Bass : son identique de 16 a 2048 echantillons de buffer, et a l'export");
+        }
+
+        // Breath réglé sur une piste maîtresse (celle-ci, puis une autre) : le premier kick ne dépend pas du buffer non plus.
+        setP (*bass, "lookahead", 0.0f);
+        for (auto* maitre : { bass.get(), kick.get() })
+        {
+            hub.setMaster (maitre->getSlot());
+            for (const char* id : { "breath", "bypassAll" })
+            {
+                setP (*maitre, id, id[1] == 'r' ? 30.0f : 1.0f);
+                hk.playing = false;
+                { juce::AudioBuffer<float> z (4, 64); juce::MidiBuffer m; z.clear(); kick->processBlock (z, m); }
+                check (play ({}, longueur / 4, { 64 }) == play ({}, longueur / 4, { 2048 }), juce::String ("Premier kick identique a tous les buffers : ") + id + (maitre == bass.get() ? " ici" : " ailleurs"));
+                setP (*maitre, id, id[1] == 'r' ? 100.0f : 0.0f);
+            }
+        }
+        { juce::AudioBuffer<float> z (4, 64); juce::MidiBuffer m; z.clear(); kick->processBlock (z, m); }
+        hub.setMaster (bSlot);
+        hk.playing = true;
+
+        // Rien de branché : la basse passe, à la phase du séparateur près (niveau intact).
+        {
+            Essai e;
+            e.branche = false;
+            const auto o = play (e, longueur, { 256 });
+            float lo = 1.0f;
+            for (int i = longueur / 2; i + 96 < longueur; i += 96) { float p = 0.0f; for (int k = 0; k < 96; ++k) p = juce::jmax (p, std::abs (o[(size_t) (i + k)])); lo = juce::jmin (lo, p); }
+            check (! hub.slot (bSlot).sideHeard.load(), "Sidechain debranche : le message revient");
+            check (lo > 0.48f, "Kick Bass sans sidechain branche : la basse n'est pas creusee");
+        }
+
+        // Clics, sur un vrai sub à 45 Hz : lecture droite, puis boucle, avec Lookahead.
+        rel.highHz = 150.0f;
+        connect();
         auto steepest = [&] (const std::vector<float>& o)
         {
             // Dérivée seconde : quasi nulle sur un sub, énorme sur une vraie cassure.
@@ -950,98 +953,125 @@ int main()
                 v = juce::jmax (v, std::abs (o[i] - 2.0f * o[i - 1] + o[i - 2]));
             return v;
         };
-        const float droit = steepest (play (45.0f, 500, 0, -1));
-        const float boucle = steepest (play (45.0f, 500, 93 * n, -1));
+        Essai sub, enBoucle;
+        sub.hz = enBoucle.hz = 45.0f;
+        enBoucle.loopAt = 23800;
+        const float droit = steepest (play (sub, longueur, { 256 })), boucle = steepest (play (enBoucle, longueur, { 256 }));
         const float saut = 0.5f * juce::MathConstants<float>::twoPi * 45.0f / (float) kSr;
         std::printf ("        Kick Bass, sub 45 Hz : cassure max %.5f (droit), %.5f (boucle) ; pas normal %.5f\n", droit, boucle, saut);
         check (droit < saut, "Kick Bass : pas de clic");
         check (boucle < saut, "Boucle avec Lookahead : ni trou ni clic");
 
-        // Relance du plugin en pleine lecture : la relation continue de marcher.
+        // Relance en pleine lecture, et tout premier kick (position 0) creusé comme les suivants.
         rel.highHz = 2000.0f;
-        connect();
-        const auto o = play (500.0f, 400, 0, 100);
-        float down, up, depth;
-        edges (o, bass->getLatencyInSamples(), down, up, depth);
-        check (depth < -30.0f, "Plugin relance en pleine lecture : la basse est toujours creusee");
-
-        // Tout premier kick, à la position 0 : creusé comme les suivants (Lookahead tout juste suffisant).
-        setP (*bass, "lookahead", std::ceil (syncMs * 10.0f) / 10.0f + 1.2f);
         rel.lowHz = 500.0f;   // bord bas caché en Kick Bass : ne doit rien changer
         connect();
         {
-            const auto p = play (500.0f, 400, 0, -1);
-            const int late = bass->getLatencyInSamples();
+            Essai e;
+            e.restartAt = 100;
+            float down, up, depth;
+            edges (play (e, longueur, { 256 }), bass->getLatencyInSamples(), down, up, depth);
+            check (depth < -30.0f, "Plugin relance en pleine lecture : la basse est toujours creusee");
+            setP (*bass, "lookahead", 0.0f);
+            const auto p = play ({}, longueur, { 256 });
             auto level = [&] (int i) { float v = 0.0f; for (int k = 0; k < 96; ++k) v = juce::jmax (v, std::abs (p[(size_t) (i + k)])); return juce::Decibels::gainToDecibels (v); };
-            const float premier = level (late + 480), troisieme = level (late + 2 * period + 480);
-            std::printf ("        Kick Bass, 10 ms apres le coup : premier kick %.0f dB, troisieme %.0f dB\n", premier, troisieme);
+            const float premier = level (480), troisieme = level (2 * period + 480);
             check (std::abs (premier - troisieme) < 4.0f && premier < -30.0f, "Kick Bass : le premier kick est creuse comme les autres");
         }
 
-        // Une valeur non finie en entrée ne laisse pas de trace ; un kick que l'hôte ne traite plus ne creuse plus.
+        // Transport arrêté, valeur non finie en sidechain, puis relation en bypass : son d'origine.
         {
             juce::MidiBuffer m;
-            juce::AudioBuffer<float> bk (2, n), bb (2, n);
-            auto run = [&] (bool avecKick, int64_t from, int blocks, bool nan)
+            hb.playing = false;
+            auto tourne = [&] (int n, int blocs, bool nan)
             {
-                float peak = 0.0f, creux = 1.0f;
-                for (int b = 0; b < blocks; ++b)
+                float v = 0.0f;
+                int64_t t = 0;
+                for (int b = 0; b < blocs; ++b, t += n)
                 {
-                    const int64_t pos = from + (int64_t) b * n;
+                    juce::AudioBuffer<float> bb (4, n);
                     for (int k = 0; k < n; ++k) for (int c = 0; c < 2; ++c)
                     {
-                        bk.setSample (c, k, 0.7f * std::sin (juce::MathConstants<float>::twoPi * 55.0f * (float) (pos + k) / (float) kSr));
-                        bb.setSample (c, k, 0.5f * std::sin (juce::MathConstants<float>::twoPi * 500.0f * (float) (pos + k) / (float) kSr));
+                        bb.setSample (c, k, 0.5f * std::sin (juce::MathConstants<float>::twoPi * 500.0f * (float) (t + k) / (float) kSr));
+                        bb.setSample (2 + c, k, 0.7f * std::sin (juce::MathConstants<float>::twoPi * 55.0f * (float) (t + k) / (float) kSr));
                     }
-                    if (nan && b == 0) bb.setSample (0, 10, std::numeric_limits<float>::quiet_NaN());
-                    hk.time = hb.time = pos;
-                    if (avecKick) kick->processBlock (bk, m);
+                    if (nan && b == 0) bb.setSample (2, n / 2, std::numeric_limits<float>::quiet_NaN());
                     bass->processBlock (bb, m);
-                    if (b < blocks - 20) continue;
-                    float v = 0.0f;
-                    for (int k = 0; k < n; ++k) { const float x = bb.getSample (0, k); if (! std::isfinite (x)) return std::pair { 99.0f, 99.0f }; v = juce::jmax (v, std::abs (x)); }
-                    peak = juce::jmax (peak, v);
-                    creux = juce::jmin (creux, v);
+                    if (b > blocs * 3 / 4) for (int k = 0; k < n; ++k) v = std::isfinite (bb.getSample (0, k)) ? juce::jmax (v, std::abs (bb.getSample (0, k))) : 99.0f;
                 }
-                return std::pair { peak, creux };
+                return v;
             };
-            const auto joue = run (true, 48000, 200, true);
-            check (joue.first < 0.05f, "Valeur non finie en entree : sortie finie, basse toujours creusee");
-            const auto fantome = run (false, 48000, 150, false);
-            check (fantome.second > 0.4f, "Kick que l'hote ne traite plus : la basse n'est plus creusee");
-            hb.playing = false;
-            run (true, 0, 60, false);
-            // Buffer de 16, plus court qu'un pas de contrôle.
-            {
-                juce::AudioBuffer<float> pk (2, 16), pb (2, 16);
-                float v = 0.0f;
-                for (int i = 0; i < 48000; i += 16)
-                {
-                    for (int k = 0; k < 16; ++k) for (int c = 0; c < 2; ++c)
-                    {
-                        pk.setSample (c, k, 0.7f * std::sin (juce::MathConstants<float>::twoPi * 55.0f * (float) (i + k) / (float) kSr));
-                        pb.setSample (c, k, 0.5f * std::sin (juce::MathConstants<float>::twoPi * 500.0f * (float) (i + k) / (float) kSr));
-                    }
-                    kick->processBlock (pk, m);
-                    bass->processBlock (pb, m);
-                    if (i > 40000) v = juce::jmax (v, pb.getMagnitude (0, 16));
-                }
-                check (v < 0.05f, "Transport arrete, buffer de 16 : la basse reste creusee");
-            }
-            const auto arret = run (false, 0, 150, false);
-            check (arret.second > 0.4f, "Transport arrete, kick plus traite : la basse remonte");
-            // Pistes inversées : la relation dort, la basse sort telle quelle (sans latence, au même échantillon).
-            setP (*bass, "lookahead", 0.0f);
-            bass->prepareToPlay (kSr, 256);
-            setP (*kick, "priority", 3.0f);
-            run (true, 0, 60, false);
-            for (int k = 0; k < n; ++k) for (int c = 0; c < 2; ++c) { bk.setSample (c, k, 0.0f); bb.setSample (c, k, 0.3f); }
-            kick->processBlock (bk, m);
+            check (tourne (256, 200, true) < 0.05f, "Transport arrete et valeur non finie en sidechain : la basse reste creusee");
+            check (tourne (16, 3000, false) < 0.05f, "Transport arrete, buffer de 16 : la basse reste creusee");
+            rel.enabled = false;
+            connect();
+            tourne (256, 200, false);
+            juce::AudioBuffer<float> bb (4, 256);
+            for (int c = 0; c < 4; ++c) for (int k = 0; k < 256; ++k) bb.setSample (c, k, 0.3f);
             bass->processBlock (bb, m);
-            check (std::abs (bb.getSample (0, 0) - 0.3f) < 1.0e-4f, "Relation Kick Bass en veille : son d'origine");
-            setP (*kick, "priority", 1.0f);
+            check (std::abs (bb.getSample (0, 0) - 0.3f) < 1.0e-4f, "Kick Bass en bypass : son d'origine");
+            rel.enabled = true;
+            hb.playing = true;
         }
-        setP (*bass, "lookahead", 0.0f);
+
+        // Etat : la source sidechain se sauvegarde, et suit une piste dupliquee.
+        {
+            rel.highHz = 133.0f;
+            connect();
+            juce::MemoryBlock etat;
+            bass->getStateInformation (etat);
+            std::unique_ptr<BreathAudioProcessor> copie (static_cast<BreathAudioProcessor*> (createPluginFilter()));
+            copie->setStateInformation (etat.getData(), (int) etat.getSize());
+            check (hub.hasKickBass (copie->getSlot()) && std::abs (hub.getRelation (breath::kSidechain, copie->getSlot()).highHz - 133.0f) < 0.01f, "Piste dupliquee : Kick Bass suit");
+
+            // Projet de la 0.3.0 : Kick Bass etait une case de la relation entre pistes.
+            juce::ValueTree st ("State"), m ("Matrix"), r ("Relation");
+            const juce::String src = "a", dst = copie->getHub().info (copie->getSlot()).id.toString();
+            hub.setKickBass (copie->getSlot(), false);
+            for (auto& [k, v] : std::initializer_list<std::pair<const char*, juce::var>> { { "src", src }, { "dst", "vieux" }, { "assigned", true }, { "enabled", true }, { "kickBass", true }, { "slot", 3 },
+                                                                                           { "high", 120.0 }, { "avantHaut", 9000.0 }, { "maxRed", 55.0 }, { "avantMax", 6.0 } })
+                r.setProperty (k, v, nullptr);
+            st.setProperty ("explicit", true, nullptr);
+            st.appendChild (r, nullptr);
+            m.setProperty ("time", juce::Time::currentTimeMillis() + 100000, nullptr);
+            m.appendChild (st, nullptr);
+            hub.mergeModel (m);
+            bool nouvelle = false, ancienne = false;
+            for (const auto& c : hub.captureState())
+                if (c["dst"].toString() == "vieux")
+                {
+                    if (c["src"].toString() == "sidechain") nouvelle = (int) c["slot"] == 3 && (bool) c["assigned"] && (bool) c["enabled"] && std::abs ((double) c["high"] - 120.0) < 0.01 && std::abs ((double) c["maxRed"] - 55.0) < 0.01;
+                    if (c["src"].toString() == "a") ancienne = (int) c["slot"] == -1 && ! (bool) c["enabled"] && (bool) c["replaced"] && ! (bool) c["kickBass"] && std::abs ((double) c["high"] - 9000.0) < 0.01;
+                }
+            check (nouvelle && ancienne, "Projet 0.3.0 : Kick Bass repris en sidechain, ancienne relation en bypass");
+        }
+
+        // Mode normal : le grave retombe avec le son, plus 85 ms après.
+        hub.setKickBass (bSlot, false);
+        {
+            const int n = 256;
+            const float syncMs = (float) hub.getSyncDelay() * 1000.0f / (float) kSr;
+            auto r = usine;
+            r.maxReduction = 24.0f; r.attackMs = 0.1f; r.releaseMs = 5.0f; r.highHz = 300.0f; r.resolution = 0.0f;
+            hub.setRelation (kSlot, bSlot, r);
+            for (auto* pr : { kick.get(), bass.get() }) pr->prepareToPlay (kSr, n);
+            juce::MidiBuffer m;
+            float lastMs = 0.0f;
+            for (int64_t pos = 0; pos < period; pos += n)
+            {
+                juce::AudioBuffer<float> bk (4, n), bb (4, n);
+                bk.clear(); bb.clear();
+                for (int k = 0; k < n; ++k) for (int c = 0; c < 2; ++c) bk.setSample (c, k, kickAt (pos + k));
+                hk.time = hb.time = pos;
+                bass->processBlock (bb, m);
+                kick->processBlock (bk, m);
+                float red = 0.0f;
+                for (auto& v : hub.slot (bSlot).reductionCurve) red = juce::jmax (red, v.load());
+                if (red > 6.0f) lastMs = (float) (pos + n) * 1000.0f / (float) kSr;
+            }
+            std::printf ("        Mode normal, attaque et release au minimum : reduction finie %.0f ms apres la fin du kick\n", lastMs - 60.0f);
+            check (lastMs > 20.0f && lastMs - 60.0f < syncMs + 45.0f, "Mode normal : le grave se libere vite apres le kick");
+        }
     }
 
     // --- 6. Performance : 12 instances, toutes les relations actives ---------

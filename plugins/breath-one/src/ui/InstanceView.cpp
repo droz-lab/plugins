@@ -241,7 +241,11 @@ namespace breath::ui
         const double la = lookahead.getValue();
         if (la <= 0.0) value (cards[2], "Off", "");
         else           value (cards[2], juce::String (la, 1), "ms");
-        const bool ok = la + 0.05 >= syncMs;
+        // Seules les relations avec d'autres pistes ont ce retard : ni Self, ni Kick Bass (sidechain).
+        bool late = false;
+        for (int u = 0; u < kMaxInstances; ++u)
+            late = late || (u != proc.getSlot() && proc.getHub().isRelationActive (u, proc.getSlot()));
+        const bool ok = ! late || la + 0.05 >= syncMs;
         // La latence affichée est celle annoncée à l'hôte : elle doit être la même dans le DAW.
         hintText (cards[2], (ok ? juce::String::fromUTF8 ("À l'heure") : juce::String::fromUTF8 ("À l'heure dès ") + juce::String (std::ceil (syncMs * 10.0) / 10.0, 1) + " ms")
                                 + "\n" + juce::String (proc.getLatencyInSamples()) + " samples",
