@@ -60,11 +60,11 @@ void Fx::eteindre (Voix& v, float secondes) noexcept
     v.pasFondu = std::max (v.pasFondu, 1.0f / (secondes * sr));
 }
 
-void Fx::noteOn (int numero, float velocite) noexcept
+int Fx::noteOn (int numero, float velocite) noexcept
 {
     const int effet = effetDe (numero);
     if (effet < 0 || effet == coupure)
-        return;
+        return -1;
     Voix* libre = nullptr;
     for (auto& v : voix)
     {
@@ -102,6 +102,7 @@ void Fx::noteOn (int numero, float velocite) noexcept
     controler (v);
     v.niveau += v.pasNiveau * static_cast<float> (pas); // la premiere valeur est prise d'un coup : l'attaque reste franche
     v.pasNiveau = 0.0f;
+    return static_cast<int> (piece);
 }
 
 void Fx::noteOff (int numero) noexcept

@@ -5,6 +5,11 @@
 #include <mutex>
 #include <vector>
 
+// Les tris de sons ci-dessous ont un cas par defaut voulu : un son ajoute a la Drum Machine tombe dans les percussions.
+#if defined(__GNUC__) || defined(__clang__)
+ #pragma GCC diagnostic ignored "-Wswitch-enum"
+#endif
+
 namespace humus
 {
 using Son = droz::kit::Son;
@@ -12,6 +17,11 @@ using Son = droz::kit::Son;
 const char* Batterie::nomDuKit (int r) noexcept
 {
     return r >= 0 && r < nombreDeKits() ? ddm::usine::kits()[static_cast<size_t> (r)].nom : "";
+}
+
+const char* Batterie::identifiantDuKit (int r) noexcept
+{
+    return r >= 0 && r < nombreDeKits() ? ddm::usine::kits()[static_cast<size_t> (r)].id : "";
 }
 
 int Batterie::rangDuKit (const char* id) noexcept
@@ -206,17 +216,18 @@ void Batterie::appliquer() noexcept
     moteur.regler (pistes, commun);
 }
 
-void Batterie::noteOn (int numero, float velocite) noexcept
+int Batterie::noteOn (int numero, float velocite) noexcept
 {
     prendreKit();
     float transpose = 0.0f;
     const int piste = moteur.pisteDeNote (numero, transpose);
     if (piste < 0)
-        return;
+        return -1;
     const int piece = pieceDe (moteur.piste (piste).son);
     moteur.jouer (piste, frappes::forceDe (velocite, reglages, messages),
                   transpose + reglages.pieces[static_cast<size_t> (piece)].hauteur + frappes::accordDe (reglages, messages),
                   frappes::tempsDe (reglages, piece));
+    return piece;
 }
 
 void Batterie::rendre (float* gauche, float* droite, int nombre) noexcept

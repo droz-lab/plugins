@@ -148,6 +148,12 @@ struct Reglages
     std::array<Lien, nombreDeLiens> liens = liensDOrigine();
 };
 
+/** Les roles qui laissent le bas (sous 100 Hz) a la basse et au kick. */
+constexpr bool laisseLeBas (Role r) noexcept
+{
+    return r == Role::melodie || r == Role::nappe || r == Role::accords || r == Role::arpege || r == Role::contrechant;
+}
+
 /** Les messages de Compost que suivent les macros, dans l'ordre de `Moteur::message`. */
 enum class Message { energie, souffle, eclat, timbre, volume };
 constexpr int nombreDeMessages = 5;
@@ -309,6 +315,21 @@ public:
     /** Molette de hauteur, de -1 a 1. */
     void hauteurMolette (float valeur) noexcept { molette = std::isfinite (valeur) ? std::clamp (valeur, -1.0f, 1.0f) : 0.0f; }
 
+    /** Les Ondes qui partent a la note repartent. Pour une note jouee ailleurs que par ce moteur (Batterie, FX). */
+    void relancerOndes() noexcept
+    {
+        for (int i = 0; i < nombreDOndes; ++i)
+            if (cible.ondes[static_cast<size_t> (i)].aLaNote)
+            {
+                ondes[i].phase = 0.0; // depart « a la note » : l'Onde repart avec la note
+                // Hasard et Derive : une nouvelle valeur a chaque note, sinon toutes les notes auraient la meme.
+                ++ondes[i].tour;
+            }
+    }
+
+    /** Un message de Compost, de 0 a 1 (1 au repos). */
+    float recu (Message m) const noexcept { return message (m); }
+
     void noteOn (int numero, float velocite) noexcept
     {
         ++compteur;
@@ -446,9 +467,9 @@ public:
                     coteBas2 += (cote - coteBas2) * partCote;
                     cote -= coteBas2;
                 }
-                else if (cible.role != Role::libre)
+                else if (laisseLeBas (cible.role))
                 {
-                    // Melodie et Nappe : tout est coupe sous 100 Hz (deux poles), le bas reste a la basse et au kick.
+                    // Tout ce qui joue au-dessus de la basse : tout est coupe sous 100 Hz (deux poles), le bas reste a la basse et au kick.
                     milieuBas1 += (milieu - milieuBas1) * partBas;
                     milieu -= milieuBas1;
                     milieuBas2 += (milieu - milieuBas2) * partBas;
@@ -613,15 +634,16 @@ private:
         return niveauParVoix * std::exp2 (5.0f * std::clamp (saturation, 0.0f, 1.0f));
     }
 
-    bool uneSeuleNote() const noexcept { return cible.role == Role::basse || cible.role == Role::melodie; }
+    bool uneSeuleNote() const noexcept { return cible.role == Role::basse || cible.role == Role::melodie || cible.role == Role::contrechant; }
     float message (Message m) const noexcept { return messages[static_cast<size_t> (m)]; }
 
     // Energie : le niveau qui entre dans la saturation, de -12 dB a 0. Souffle et CC 7 : le niveau qui en sort.
-    // Nappe : les accords entrent 6 dB plus bas, pour que plusieurs notes ensemble restent propres.
+    // Nappe et Accords entrent 6 dB plus bas, pour que plusieurs notes ensemble restent propres ; l'Arpege 3 dB plus
+    // bas, ses notes se recouvrent un peu.
     float entreeVisee() const noexcept
     {
         return (0.25f + 0.75f * std::clamp (cible.energie + mod[cEnergie], 0.0f, 1.0f) * message (Message::energie))
-               * (cible.role == Role::nappe ? 0.5f : 1.0f);
+               * (cible.role == Role::nappe || cible.role == Role::accords ? 0.5f : (cible.role == Role::arpege ? 0.7f : 1.0f));
     }
     float sortieVisee() const noexcept
     {
@@ -975,13 +997,7 @@ private:
         }
 
         const bool glisseToujours = cible.glisse > glisseMin && cible.modeGlisse == ModeGlisse::toujours && derniere >= 0;
-        for (int i = 0; i < nombreDOndes; ++i)
-            if (cible.ondes[static_cast<size_t> (i)].aLaNote)
-            {
-                ondes[i].phase = 0.0; // depart « a la note » : l'Onde repart avec la note
-                // Hasard et Derive : une nouvelle valeur a chaque note, sinon toutes les notes auraient la meme.
-                ++ondes[i].tour;
-            }
+        relancerOndes();
         libre->demarrer (numero, velocite, velocite >= seuilAccent, glisseToujours ? derniere : numero, compteur,
                          cible.phaseZero, graine, commun);
         derniere = numero;

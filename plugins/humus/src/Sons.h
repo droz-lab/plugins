@@ -1,5 +1,5 @@
 // Les sons d'usine de Humus : les presets de la banque principale de Compost, memes noms, meme rangement, plus Acid.
-// Chaque preset a trois sons (Basse, Melodie, Nappe). C++ pur, sans JUCE, comme le moteur : le plugin, les tests et
+// Chaque preset a huit sons, un par voix de Compost (les cinq derniers dans SonsVoix.h). C++ pur, sans JUCE, comme le moteur : le plugin, les tests et
 // l'outil de demonstration lisent la meme table, et Compost pourra l'embarquer avec le moteur.
 //
 // Un son ne touche ni au Role, ni au Volume, ni au cadenas : ils appartiennent au morceau.
@@ -8,6 +8,8 @@
 #pragma once
 
 #include "Niveaux.h"
+#include "NiveauxVoix.h"
+#include "frappes/Frappes.h"
 #include "moteur/Moteur.h"
 
 #include <cstring>
@@ -127,11 +129,32 @@ inline int presetDuCode (int code) noexcept
 struct SonUsine
 {
     std::string id;    // humus-<preset>-<role>
-    const char* nom;
-    int preset;        // 1 a 46
-    Role role;         // basse, melodie ou nappe
+    const char* nom = "";
+    int preset = 0;    // 1 a 46
+    Role role = Role::basse;         // tous sauf Libre
     Reglages reglages;
+    // Batterie et FX seulement : le kit de la Drum Machine (son identifiant) et les huit pieces.
+    const char* kit = nullptr;
+    std::array<ReglagesPiece, nombreDePieces> pieces {};
 };
+
+/** La fin de l'identifiant d'un son. Stable a vie. */
+inline const char* suffixeDuRole (Role role) noexcept
+{
+    switch (role)
+    {
+        case Role::basse:       return "basse";
+        case Role::melodie:     return "melodie";
+        case Role::nappe:       return "nappe";
+        case Role::accords:     return "accords";
+        case Role::arpege:      return "arpege";
+        case Role::contrechant: return "contrechant";
+        case Role::batterie:    return "batterie";
+        case Role::fx:          return "fx";
+        case Role::libre:       break;
+    }
+    return "libre";
+}
 
 namespace detail
 {
@@ -262,16 +285,24 @@ inline void bassePsy (Reglages& r, float coupure, float force, float duree) noex
     r.geste = frappe; r.duree = duree; r.saturation = force;
 }
 
+} // namespace detail
+} // namespace humus
+
+#include "SonsVoix.h" // Accords, Arpege, Contrechant, Batterie, FX
+
+namespace humus
+{
+namespace detail
+{
 inline std::vector<SonUsine> fabriquer()
 {
     std::vector<SonUsine> s;
-    s.reserve (std::size (niveauxDesSons));
+    s.reserve (static_cast<size_t> (nombreDePresets) * 8);
     const auto ajouter = [&s] (int numero, Role role, const char* nom, auto&& regler) {
         auto r = base (role);
         regler (r);
         r.niveau = std::pow (10.0f, niveauxDesSons[s.size()] / 20.0f); // mesure : tous les sons d'un role au meme niveau
-        s.push_back ({ std::string ("humus-") + preset (numero).id + (role == Role::basse ? "-basse" : (role == Role::melodie ? "-melodie" : "-nappe")),
-                       nom, numero, role, r });
+        s.push_back ({ std::string ("humus-") + preset (numero).id + "-" + suffixeDuRole (role), nom, numero, role, r, nullptr, {} });
     };
     constexpr auto B = Role::basse, M = Role::melodie, N = Role::nappe;
 
@@ -1349,11 +1380,14 @@ inline std::vector<SonUsine> fabriquer()
         lier (r, sOnde2, cCoupure1, 0.05f);
         calibrer (r, 0.575f);
     });
+
+    ajouterLesVoix (s);
     return s;
 }
 } // namespace detail
 
-/** Tous les sons, ranges par preset puis Basse, Melodie, Nappe. Fabriques au premier appel : jamais depuis le fil audio. */
+/** Tous les sons, ranges par preset : d'abord Basse, Melodie, Nappe, puis Accords, Arpege,
+    Contrechant, puis Batterie, puis FX. Fabriques au premier appel : jamais depuis le fil audio. */
 inline const std::vector<SonUsine>& sonsDUsine()
 {
     static const std::vector<SonUsine> sons = detail::fabriquer();

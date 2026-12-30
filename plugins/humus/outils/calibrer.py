@@ -1,4 +1,4 @@
-"""Met les sons d'usine au meme niveau percu, role par role, et ecrit src/Niveaux.h.
+"""Met les sons d'usine au meme niveau percu, role par role, et ecrit src/Niveaux.h et src/NiveauxVoix.h.
 
 usage : python outils/calibrer.py <outil Humus_demo> [--voir]     (numpy et scipy)
 Chaque son joue un vrai motif de Compost (recettes/banque/mid). Le niveau est mesure avec la ponderation K sur les 20 % les
@@ -13,7 +13,7 @@ from scipy.signal import lfilter
 
 ICI = Path(__file__).resolve().parent.parent
 MID = ICI.parent / "compost/recettes/banque/mid"
-CIBLE = {"basse": -24.0, "melodie": -19.5, "nappe": -20.5}
+CIBLE = {"basse": -24.0, "melodie": -19.5, "nappe": -20.5, "accords": -21.0, "arpege": -21.5, "contrechant": -21.0}
 FICHIER = {  # le motif le plus proche, quand le preset n'a pas le sien
     "01-classique": "classique classique-prelude classique-valse", "02-folk": "folk", "03-country": "country country-boom-chicka",
     "04-pop-rock": "pop-rock pop-ballade pop-synthe", "05-punk": "punk pop-punk punk-hardcore", "06-metal": "metal metal-lent metal-six-huit",
@@ -22,12 +22,13 @@ FICHIER = {  # le motif le plus proche, quand le preset n'a pas le sien
     "15-reggae": "reggae ska", "16-dub": "dub", "17-chillout": "chillout ambient", "18-house": "house deep-house drum-and-bass",
     "19-techno": "techno dub-techno", "20-techno-roulante": "techno-roulante acid", "21-goa": "goa", "22-psytrance": "psytrance dark-psy"}
 MOTIF = {p: f for f, ps in FICHIER.items() for p in ps.split()}
-PISTES = {"basse": ["Basse"], "melodie": ["Melodie", "Arpege"], "nappe": ["Nappe", "Accords"]}
+PISTES = {"basse": ["Basse"], "melodie": ["Melodie", "Arpege"], "nappe": ["Nappe", "Accords"],
+          "accords": ["Accords"], "arpege": ["Arpege"], "contrechant": ["Contrechant"]}
 
 
 def rendre(demo, id_, sortie):
     preset, role = id_[len("humus-"):].rsplit("-", 1)
-    for fichier in (MOTIF[preset], "04-pop-rock"):
+    for fichier in (MOTIF[preset], "04-pop-rock", "17-chillout"):
         for piste in PISTES[role]:
             r = subprocess.run([demo, "son", id_, str(MID / f"{fichier}.mid"), piste, str(sortie)], capture_output=True)
             if r.returncode == 0:
@@ -56,9 +57,8 @@ def timbre(chemin):
 def main():
     demo, voir = sys.argv[1], "--voir" in sys.argv
     sons = [l.split("|") for l in subprocess.check_output([demo, "sons"], text=True, encoding="utf-8").splitlines()]
-    entete = ICI / "src/Niveaux.h"
-    texte = entete.read_text(encoding="utf-8")
-    avant = [float(v) for v in re.findall(r"(-?[\d.]+)f,", texte)]
+    entetes = [ICI / "src/Niveaux.h", ICI / "src/NiveauxVoix.h"]  # 138 valeurs chacun, dans l'ordre de `sons`
+    avant = [float(v) for e in entetes for v in re.findall(r"(-?[\d.]+)f,", e.read_text(encoding="utf-8"))]
     assert len(avant) == len(sons), (len(avant), len(sons))
     with tempfile.TemporaryDirectory() as d:
         def un(i):
@@ -72,8 +72,11 @@ def main():
         apres.append(round(min(6.0, a - 6.0 - crete, max(-24.0, a + cible - l)), 1))
         print(f"{s[0][6:]:28s}{s[3]:24s}{l:6.1f} (vise {cible}) sortie {a:5.1f} -> {apres[-1]:5.1f}  crete {crete:5.1f}  centre {centre:5.0f}  >2k {haut:5.1f}")
     if not voir:
-        lignes = "\n".join("    " + " ".join(f"{v:.1f}f," for v in apres[i:i + 3]) + f" // {sons[i][2]}" for i in range(0, len(apres), 3))
-        entete.write_text(re.sub(r"= \{\n.*?\n\};", lambda m: "= {\n" + lignes + "\n};", texte, flags=re.S), encoding="utf-8")
+        moitie = len(apres) // 2
+        for n, entete in enumerate(entetes):
+            lignes = "\n".join("    " + " ".join(f"{v:.1f}f," for v in apres[i:i + 3]) + f" // {sons[i][2]}"
+                              for i in range(n * moitie, (n + 1) * moitie, 3))
+            entete.write_text(re.sub(r"= \{\n.*?\n\};", lambda m: "= {\n" + lignes + "\n};", entete.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ class Batterie
 public:
     static int nombreDeKits() noexcept { return static_cast<int> (ddm::usine::kits().size()); }
     static const char* nomDuKit (int rang) noexcept;
+    static const char* identifiantDuKit (int rang) noexcept;
     /** Le rang d'un kit par son identifiant (stable), -1 s'il est inconnu. */
     static int rangDuKit (const char* id) noexcept;
     /** La piece ou se range un son de la Drum Machine. */
@@ -31,7 +32,8 @@ public:
     int kit() const noexcept { return rang.load(); }
 
     void regler (const ReglagesFrappes&, const MessagesFrappes&) noexcept;
-    void noteOn (int numero, float velocite) noexcept;
+    /** Rend la piece frappee, -1 si la note n'a pas de son dans le kit. */
+    int noteOn (int numero, float velocite) noexcept;
     void toutCouper() noexcept { moteur.toutCouper(); }
     /** Les petites differences d'un coup a l'autre repartent du debut : meme passage, meme rendu. */
     void recommencer() noexcept { moteur.recommencer(); }

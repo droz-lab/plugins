@@ -91,11 +91,44 @@ void bouger (humus::Reglages& r, const PluginProcessor& processor)
 }
 
 //==============================================================================
+const char* nomDePiece (humus::Role role, int piece)
+{
+    static const char* const batterie[humus::nombreDePieces] = { "Kick", "Caisse", "Clap", "Rim", "Charleys", "Toms", "Ride", "Crash" };
+    static const char* const fx[humus::nombreDePieces] = { "Impact", "Inversé", "Roulement", "Montée", "Souffles", "Écho", "Descente", "Balayage" };
+    return (role == humus::Role::fx ? fx : batterie)[juce::jlimit (0, humus::nombreDePieces - 1, piece)];
+}
+
+/** Batterie et FX : une barre par piece. Pleine quand elle vient de frapper, elle redescend. */
+void EcranHumus::dessinerFrappes (juce::Graphics& g, juce::Rectangle<float> area, humus::Role role)
+{
+    const float pas = area.getWidth() / (float) humus::nombreDePieces;
+    g.setFont (droz::ui::caps (9.0f));
+    for (int i = 0; i < humus::nombreDePieces; ++i)
+    {
+        const auto n = processor.frappees[(size_t) i].load (std::memory_order_relaxed);
+        lueur[i] = n != vues[i] ? 1.0f : lueur[i] * 0.88f;
+        vues[i] = n;
+        auto colonne = area.withX (area.getX() + pas * (float) i).withWidth (pas).reduced (3.0f, 0.0f);
+        g.setColour (couleurs::dim);
+        g.drawText (droz::ui::upper (texte (nomDePiece (role, i))), colonne.removeFromBottom (14.0f), juce::Justification::centred, true);
+        colonne.removeFromBottom (4.0f);
+        g.setColour (couleurs::line);
+        g.drawRect (colonne, 1.0f);
+        g.setColour (couleurs::accent);
+        g.fillRect (colonne.withTop (colonne.getBottom() - colonne.getHeight() * lueur[i]));
+    }
+}
+
 void EcranHumus::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
 {
     auto r = processor.lireReglages();
     bouger (r, processor);
     area = area.reduced (12.0f, 10.0f);
+    if (PluginProcessor::joueDesFrappes (r.role))
+    {
+        dessinerFrappes (g, area, r.role);
+        return;
+    }
     auto zoneOnde = area.removeFromLeft (area.getWidth() * 0.28f);
     area.removeFromLeft (16.0f);
 
@@ -132,8 +165,8 @@ void EcranHumus::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         const float db = juce::jlimit (-36.0f, 18.0f, juce::Decibels::gainToDecibels (gain, -60.0f));
         return area.getBottom() - area.getHeight() * (db + 36.0f) / 54.0f;
     };
-    // La place du role : en Melodie et en Nappe, ce qui est sous 100 Hz est laisse a la basse.
-    if (r.role == humus::Role::melodie || r.role == humus::Role::nappe)
+    // La place du role : au-dessus de la basse, ce qui est sous 100 Hz est laisse a la basse.
+    if (humus::laisseLeBas (r.role))
     {
         const auto laisse = area.withRight (xDe (100.0f));
         g.setColour (couleurs::background.withAlpha (0.55f));
@@ -552,10 +585,11 @@ void GrilleSons::paint (juce::Graphics& g)
     g.setColour (couleurs::dim);
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), m::corner, 1.0f);
     const auto titre = getLocalBounds().reduced (m::gap).removeFromTop (m::row);
-    static const char* const roles[] = { "Sons de basse", "Sons de nappe (rôle Libre)", "Sons de mélodie", "Sons de nappe" };
+    static const char* const roles[] = { "Sons de basse", "Sons de nappe (rôle Libre)", "Sons de mélodie", "Sons de nappe",
+                                        "Sons d'accords", "Sons d'arpège", "Sons de contrechant", "Kits de batterie", "Jeux de FX" };
     g.setColour (couleurs::text);
     g.setFont (droz::ui::caps (12.0f));
-    g.drawText (droz::ui::upper (texte (roles[juce::jlimit (0, 3, roleMontre)])), titre, juce::Justification::centredLeft, false);
+    g.drawText (droz::ui::upper (texte (roles[juce::jlimit (0, humus::nombreDeRoles - 1, roleMontre)])), titre, juce::Justification::centredLeft, false);
     g.setColour (couleurs::dim);
     g.setFont (droz::ui::body (12.0f));
     g.drawText (texte ("Les presets de Compost, avec leur tempo. Compost choisit ici quand il change de preset ; cadenas fermé, ton son reste."), titre.withTrimmedLeft (290).withTrimmedRight (90),
@@ -585,7 +619,8 @@ void PluginEditor::Contenu::paint (juce::Graphics& g)
     auto area = droz::ui::drawHeader (g, getLocalBounds(), texte ("Humus"), JucePlugin_VersionString);
     droz::ui::drawFooter (g, area, aide);
     for (const auto& cadre : cadres)
-        droz::ui::drawPanel (g, cadre.zone, cadre.titre);
+        if (cadre.groupe == tous || cadre.groupe == montre)
+            droz::ui::drawPanel (g, cadre.zone, cadre.titre);
     if (! aucunLien.isEmpty())
     {
         g.setColour (couleurs::dim);
@@ -596,16 +631,46 @@ void PluginEditor::Contenu::paint (juce::Graphics& g)
     g.setFont (droz::ui::caps (9.0f));
     for (const auto& l : libelles)
     {
+        if (l.groupe != tous && l.groupe != montre)
+            continue;
         g.setColour (couleurs::dim.withMultipliedAlpha (l.alpha));
         g.drawText (droz::ui::upper (l.texte), l.zone, juce::Justification::centredLeft, true);
     }
+}
+
+void PluginEditor::ajouter (juce::Component& c)
+{
+    contenu.addAndMakeVisible (c);
+    if (groupe != Contenu::tous)
+        (groupe == Contenu::voix ? groupeVoix : groupeFrappes).add (&c);
+}
+
+/** Les roles Batterie et FX n'ont ni couches ni filtres : les huit pieces prennent leur place, sur le meme ecran. */
+void PluginEditor::montrerLeRole()
+{
+    const auto role = processor.role();
+    if (role == roleMontre)
+        return;
+    const bool frappes = PluginProcessor::joueDesFrappes (role);
+    roleMontre = role;
+    contenu.montre = frappes ? Contenu::frappes : Contenu::voix;
+    for (auto* c : groupeVoix)
+        c->setVisible (! frappes);
+    for (auto* c : groupeFrappes)
+        c->setVisible (frappes);
+    for (auto& cadre : contenu.cadres)
+        if (cadre.piece >= 0)
+            cadre.titre = texte (nomDePiece (role, cadre.piece));
+    for (int i = 0; i < essais.size(); ++i)
+        essais[i]->setButtonText (texte (nomDePiece (role, i)));
+    contenu.repaint();
 }
 
 PluginEditor::Potard* PluginEditor::potard (juce::Rectangle<int> zone, const char* id, const char* nom, const char* bulle, const char* suffixe)
 {
     auto* p = potards.add (new Potard (texte (nom), texte (bulle), texte (suffixe), cibleDe (id)));
     p->quandLache = [this] (int source, int cible) { lier (source, cible); };
-    contenu.addAndMakeVisible (p);
+    ajouter (*p);
     p->setBounds (zone);
     liensPotards.add (new LienPotard (processor.apvts, id, p->slider));
     return p;
@@ -615,14 +680,14 @@ Boutons* PluginEditor::boutons (juce::Rectangle<int> zone, const char* id, const
                                 const juce::Array<int>& valeurs, const juce::StringArray& bulles)
 {
     auto* b = choix.add (new Boutons (*processor.apvts.getParameter (id), noms, valeurs, bulles));
-    contenu.addAndMakeVisible (b);
+    ajouter (*b);
     b->setBounds (zone);
     return b;
 }
 
 void PluginEditor::libelle (juce::Rectangle<int> zone, const char* nom)
 {
-    contenu.libelles.add ({ zone, texte (nom), 1.0f });
+    contenu.libelles.add ({ zone, texte (nom), 1.0f, groupe });
 }
 
 void PluginEditor::rangee (juce::Rectangle<int> zone, std::initializer_list<Reglage> reglages, juce::Array<juce::Component*>* liste)
@@ -661,7 +726,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     constexpr int ligne = m::row;      // une rangee de boutons
     constexpr int hautPotard = 96;     // un potard resserre, libelle et valeur compris
     const auto cadre = [this] (juce::Rectangle<int> zone, const char* nom) {
-        contenu.cadres.add ({ zone, texte (nom) });
+        contenu.cadres.add ({ zone, texte (nom), groupe });
         return zone.reduced (m::gap).withTrimmedTop (titre);
     };
 
@@ -681,6 +746,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     y += 150 + m::gap;
 
     // --- Au milieu : les sources. Deux couches identiques, puis le grave et le bruit.
+    const int hautSources = y;
+    groupe = Contenu::voix;
     constexpr int largeurLibelle = 64;
     for (int couche = 0; couche < 2; ++couche)
     {
@@ -689,7 +756,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
         auto* moteur = moteurs.add (new ChoixMoteur (*processor.apvts.getParameter (id ("moteur"))));
         moteur->retraitFamilles = largeurLibelle;
-        contenu.addAndMakeVisible (moteur);
+        ajouter (*moteur);
         const auto zoneMoteur = zone.removeFromTop (2 * ChoixMoteur::hauteurLigne + ChoixMoteur::ecart);
         moteur->setBounds (zoneMoteur);
         libelle (zoneMoteur.withSize (largeurLibelle, ligne), "Moteur");
@@ -725,6 +792,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         rangee (zone.removeFromTop (hautPotard).withWidth (156), {
             { "bruit", "Bruit", "Le niveau du souffle ajouté au son.", " %" },
             { "bruit_couleur", "Couleur", "La couleur du bruit : sombre à gauche (un grondement), clair à droite (un chuintement).", " %" } });
+        groupe = Contenu::voix;
         rangee (zone.removeFromBottom (88).withWidth (156), {
             { "hauteur", "Hauteur", "Décale tout le son. Glisse une Onde dessus : rapide et à petite dose, c'est un vibrato ; une Rampe, une chute ou une montée.", " dt" },
             { "niveau_son", "Niveau", "Le niveau du son, tout au bout : il ne change pas la saturation. Chaque preset a le sien, pour que tous sonnent aussi fort.", " dB" } });
@@ -734,8 +802,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // --- En bas, a gauche : le routage, puis les deux filtres sous lui.
     Boutons* routage = nullptr;
     {
-        juce::Rectangle<int> zone (m::margin, y, 652, ligne);
-        libelle (zone.removeFromLeft (84).withTrimmedLeft (m::gap), "Routage");
+        juce::Rectangle<int> zone (m::margin, y, 436, ligne);
+        libelle (zone.removeFromLeft (76).withTrimmedLeft (m::gap), "Routage");
         routage = boutons (zone, "routage", { "Filtre 1 seul", texte ("En série"), texte ("En parallèle"), texte ("Séparés") }, { 0, 1, 2, 3 },
                            { texte ("Tout le son passe dans le filtre 1. Le filtre 2 est éteint."),
                              texte ("Tout le son passe dans le filtre 1, puis dans le filtre 2."),
@@ -763,19 +831,27 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             filtre2.add (type);
     }
 
-    // --- En bas, a droite : le jeu.
+    // --- A cote du routage : le role, toujours la. Puis, sous lui, le jeu.
+    groupe = Contenu::tous;
     {
-        auto zone = cadre ({ 680, y, 504, 204 }, "Jeu");
-        constexpr int libelleJeu = 56;
-        auto zoneRole = zone.removeFromTop (ligne);
-        libelle (zoneRole.removeFromLeft (libelleJeu), "Rôle");
-        auto* roles = boutons (zoneRole, "role", { "Basse", texte ("Mélodie"), "Nappe", "Libre" }, { 0, 2, 3, 1 },
+        juce::Rectangle<int> zoneRole (468, y, largeurBase - m::margin - 468, ligne);
+        libelle (zoneRole.removeFromLeft (40), "Rôle");
+        auto* roles = boutons (zoneRole, "role", { "Basse", "Accords", texte ("Arpège"), texte ("Mélodie"), "Nappe", "Contrechant", "Batterie", "FX", "Libre" }, { 0, 4, 5, 2, 3, 6, 7, 8, 1 },
                  { texte ("Basse : une note à la fois, le grave reste au centre."),
+                   texte ("Accords : huit notes, le bas est laissé à la basse."),
+                   texte ("Arpège : les notes se suivent et se recouvrent, le bas est laissé à la basse."),
                    texte ("Mélodie : une note à la fois, le bas est laissé à la basse."),
                    texte ("Nappe : huit notes en accord, le bas est laissé à la basse."),
+                   texte ("Contrechant : une note à la fois, une seconde voix derrière la mélodie."),
+                   texte ("Batterie : un son par note, avec les kits de la Droz Drum Machine."),
+                   texte ("FX : un effet de transition par note, montées, impacts, souffles."),
                    texte ("Libre : huit notes, rien de coupé. Pour essayer un son.") });
         roles->addMouseListener (&ecouteRole, true); // un son non retouche suit le role choisi
-        zone.removeFromTop (6);
+    }
+    {
+        auto zone = cadre ({ 680, y + ligne + 8, 504, 204 - ligne - 8 }, "Jeu");
+        constexpr int libelleJeu = 56;
+        groupe = Contenu::voix;
         auto zoneGeste = zone.removeFromTop (ligne);
         libelle (zoneGeste.removeFromLeft (libelleJeu), "Geste");
         boutons (zoneGeste, "geste", { texte ("Frappé"), texte ("Pincé"), texte ("Soufflé"), texte ("Frotté"), "Tenu" }, { 0, 1, 2, 3, 4 },
@@ -787,12 +863,18 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         zone.removeFromTop (8);
         auto colonne = zone.removeFromRight (124);
         zone.removeFromRight (m::gap);
-        rangee (zone.removeFromTop (hautPotard), {
-            { "duree", "Durée", "Étire le geste : court et sec à gauche, long à droite.", " %" },
-            { "saturation", "Saturation", "Du propre au tordu : le son grossit et gagne des aigus, à niveau à peu près égal.", " %" },
-            { "baffle", "Baffle", "Le haut-parleur d'un ampli, après la saturation : retire le sifflant et l'extrême grave. Avec Saturation, une scie devient une guitare.", " %" },
-            { "glisse", "Glissé", "Le temps pour passer d'une note à la suivante. À zéro : chaque note repart.", " ms" },
-            { "accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif.", " %" } });
+        // Durée, Saturation et Accent servent à tous les rôles ; Baffle et Glissé aux voix seulement.
+        const auto place = [zone, hautPotard] (int i) {
+            const int largeur = 68;
+            return juce::Rectangle<int> (zone.getX() + i * (zone.getWidth() - largeur) / 4, zone.getY(), largeur, hautPotard);
+        };
+        groupe = Contenu::tous;
+        potard (place (0), "duree", "Durée", "Étire le geste : court et sec à gauche, long à droite.", " %");
+        potard (place (1), "saturation", "Saturation", "Du propre au tordu : le son grossit et gagne des aigus, à niveau à peu près égal.", " %");
+        potard (place (4), "accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif.", " %");
+        groupe = Contenu::voix;
+        potard (place (2), "baffle", "Baffle", "Le haut-parleur d'un ampli, après la saturation : retire le sifflant et l'extrême grave. Avec Saturation, une scie devient une guitare.", " %");
+        potard (place (3), "glisse", "Glissé", "Le temps pour passer d'une note à la suivante. À zéro : chaque note repart.", " ms");
         libelle (colonne.removeFromTop (14), "Quand glisser");
         boutons (colonne.removeFromTop (ligne), "glisse_mode", { texte ("Liées"), "Toujours" }, { 0, 1 },
                  { texte ("Notes liées : seulement quand deux notes se chevauchent (le slide d'une 303)."),
@@ -803,6 +885,37 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                  { texte ("Remis à zéro : chaque note a la même attaque (pour une basse)."),
                    texte ("Libre : chaque note part ailleurs dans l'onde.") });
     }
+
+    // --- Batterie et FX, a la place des sources et des filtres : huit pieces, puis de quoi les essayer.
+    groupe = Contenu::frappes;
+    {
+        const int largeur = (largeurBase - 2 * m::margin - 7 * m::gap) / humus::nombreDePieces;
+        for (int i = 0; i < humus::nombreDePieces; ++i)
+        {
+            auto zone = cadre ({ m::margin + i * (largeur + m::gap), hautSources, largeur, 230 }, "");
+            contenu.cadres.getReference (contenu.cadres.size() - 1).piece = i;
+            const auto id = [i] (const char* suffixe) { return "p" + juce::String (i + 1) + "_" + suffixe; };
+            const auto hauteur = id ("hauteur"), longueur = id ("longueur"), couleur = id ("couleur"), niveau = id ("niveau");
+            zone = zone.expanded (6, 0);
+            rangee (zone.removeFromTop (hautPotard), {
+                { hauteur.toRawUTF8(), "Hauteur", "Accorde la pièce, plus grave ou plus aiguë.", " dt" },
+                { longueur.toRawUTF8(), "Longueur", "Plus sèche à gauche, plus longue à droite. Au milieu, comme dans le kit.", " %" } });
+            rangee (zone.removeFromTop (hautPotard), {
+                { couleur.toRawUTF8(), "Couleur", "Plus sombre à gauche, plus claire à droite. Au milieu, comme dans le kit.", " %" },
+                { niveau.toRawUTF8(), "Niveau", "Le niveau de la pièce. Tout en bas, elle se tait.", " dB" } });
+        }
+        auto zone = cadre ({ m::margin, y + ligne + 8, 652, 204 - ligne - 8 }, "Essayer");
+        for (int i = 0; i < humus::nombreDePieces; ++i)
+        {
+            auto* b = essais.add (new juce::TextButton());
+            b->setTooltip (texte ("Fait sonner cette pièce, sans clavier."));
+            b->onClick = [this, i] { processor.essai = i; };
+            ajouter (*b);
+            const int l = (zone.getWidth() - 3 * m::gap) / 4, h = (zone.getHeight() - m::gap) / 2;
+            b->setBounds (zone.getX() + (i % 4) * (l + m::gap), zone.getY() + (i / 4) * (h + m::gap), l, h);
+        }
+    }
+    groupe = Contenu::tous;
 
     y += 204 + m::gap;
 
@@ -1010,6 +1123,7 @@ void PluginEditor::rafraichirSon()
 
 void PluginEditor::rafraichir()
 {
+    montrerLeRole();
     rafraichirSon();
     if (resteMessage > 0 && --resteMessage == 0)
     {

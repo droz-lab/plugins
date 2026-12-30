@@ -682,7 +682,8 @@ std::vector<Note> lireMidi (const std::string& chemin, const std::string& piste,
 int listerSons()
 {
     for (const auto& s : humus::sonsDUsine())
-        std::printf ("%s|%d|%s|%s\n", s.id.c_str(), s.preset, humus::preset (s.preset).nom, s.nom);
+        if (s.role != humus::Role::batterie && s.role != humus::Role::fx) // ceux-la ne passent pas par ce moteur
+            std::printf ("%s|%d|%s|%s\n", s.id.c_str(), s.preset, humus::preset (s.preset).nom, s.nom);
     return 0;
 }
 

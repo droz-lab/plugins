@@ -82,7 +82,12 @@ void envoyerCode (PluginProcessor& p, int code)
 void testerLaTable()
 {
     const auto& sons = humus::sonsDUsine();
-    verifier (sons.size() == (size_t) humus::nombreDePresets * 3, "un son de basse, de melodie et de nappe par preset");
+    verifier (sons.size() == (size_t) humus::nombreDePresets * 8, "un son par preset et par voix de Compost");
+    bool complet = true;
+    for (int n = 1; n <= humus::nombreDePresets; ++n)
+        for (int role = 0; role < humus::nombreDeRoles; ++role)
+            complet = complet && (humus::rangDuSon (n, (humus::Role) role) >= 0) == (role != (int) humus::Role::libre);
+    verifier (complet, "chaque preset a son son dans les huit roles");
     std::set<std::string> ids;
     bool places = true, bornes = true, liens = true, sonnent = true, bas = true, seTaisent = true;
     std::string lesquels;
@@ -97,6 +102,16 @@ void testerLaTable()
             bornes = bornes && v >= 0.0f && v <= 1.0f;
         for (const auto& l : r.liens)
             liens = liens && (l.source == humus::sAucune || (l.source < humus::nombreDeSources && l.cible > 0 && l.cible < humus::nombreDeCibles && std::abs (l.dose) <= 1.0f));
+
+        if (PluginProcessor::joueDesFrappes (s.role))
+        {
+            // Leurs sons se verifient dans humus_frappes : ici, le kit existe et les pieces sont dans leur course.
+            bornes = bornes && (s.role == humus::Role::fx) == (s.kit == nullptr) && (s.kit == nullptr || humus::Batterie::rangDuKit (s.kit) >= 0);
+            for (const auto& piece : s.pieces)
+                bornes = bornes && std::abs (piece.hauteur) <= 12.0f && piece.longueur >= 0.0f && piece.longueur <= 1.0f && piece.couleur >= 0.0f
+                         && piece.couleur <= 1.0f && piece.niveau >= humus::niveauMuet && piece.niveau <= 12.0f;
+            continue;
+        }
 
         // Une seconde de note, puis le relachement : le son sort, reste loin du maximum, et finit par se taire.
         humus::Moteur m;
@@ -179,6 +194,18 @@ void testerLePlugin()
     for (size_t i = 0; i < humus::sonsDUsine().size(); ++i)
     {
         p.poserSon ((int) i);
+        if (const auto& son = humus::sonsDUsine()[i]; PluginProcessor::joueDesFrappes (son.role))
+        {
+            const auto f = p.lireFrappes (p.lireReglages());
+            bool ok = ! p.sonModifie() && std::abs (f.duree - son.reglages.duree) < 0.001f && std::abs (f.saturation - son.reglages.saturation) < 0.001f
+                      && (son.kit == nullptr || juce::roundToInt (valeur (p, "kit")) == humus::Batterie::rangDuKit (son.kit));
+            for (size_t k = 0; k < f.pieces.size(); ++k)
+                ok = ok && std::abs (f.pieces[k].niveau - son.pieces[k].niveau) < 0.06f && std::abs (f.pieces[k].couleur - son.pieces[k].couleur) < 0.001f;
+            if (! ok)
+                ou += son.id + " ";
+            fidele = fidele && ok;
+            continue;
+        }
         const auto lu = p.lireReglages();
         const auto& r = humus::sonsDUsine()[i].reglages;
         const auto pres = [] (float a, float b, float t) { return std::abs (a - b) <= t; };
@@ -386,6 +413,97 @@ void testerLePlugin()
     }
 }
 
+/** Les roles a frappes dans le plugin : le kit, les notes, la courbe des FX, les reglages des voix laisses en place. */
+void testerLesFrappes()
+{
+    const auto note = [] (int numero, bool debut) { return debut ? juce::MidiMessage::noteOn (10, numero, 0.8f) : juce::MidiMessage::noteOff (10, numero); };
+    const auto crete = [] (PluginProcessor& p, int blocs) {
+        float c = 0.0f;
+        for (int i = 0; i < blocs; ++i)
+            c = std::max (c, bloc (p));
+        return c;
+    };
+    PluginProcessor p;
+    p.prepareToPlay (48000.0, 512);
+    p.poserSon (humus::rangDuSon (techno, humus::Role::nappe));
+    const float coupure = valeur (p, "f1_coupure");
+    regler (p, "role", 7.0f);
+    p.roleChoisi();
+    attendreLeSon (p, humus::rangDuSon (techno, humus::Role::batterie));
+    verifier (p.sonCourant() == humus::rangDuSon (techno, humus::Role::batterie) && juce::roundToInt (valeur (p, "kit")) == humus::Batterie::rangDuKit ("hangar"),
+              "role Batterie : le kit du preset arrive");
+    verifier (std::abs (valeur (p, "f1_coupure") - coupure) < 0.5f, "... et les reglages des voix restent");
+    std::string muettes;
+    for (const int n : { 36, 37, 38, 39, 42, 44, 45, 46, 49, 50, 51 })
+    {
+        const auto m = note (n, true);
+        if (std::max (bloc (p, &m), crete (p, 20)) < 0.01f)
+            muettes += std::to_string (n) + " ";
+    }
+    verifier (muettes.empty(), "chaque note de batterie de Compost sonne", muettes);
+    std::uint32_t coups = 0;
+    for (const auto& n : p.frappees)
+        coups += n.load();
+    p.essai = 0;
+    bloc (p);
+    verifier (coups == 11 && p.frappees[0].load() == 2, "chaque frappe se voit, un clic en fait une");
+    regler (p, "p1_niveau", humus::niveauMuet);
+    crete (p, 48000 * 13 / 512);
+    const auto kick = note (36, true);
+    bloc (p, &kick);
+    verifier (crete (p, 40) < 1.0e-4f, "une piece tout en bas se tait");
+    verifier (p.sonModifie(), "une piece retouchee se voit");
+
+    // L'etat : le kit par son nom, les pieces.
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    if (auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize()))
+    {
+        if (auto* e = xml->getChildByAttribute ("id", "kit"))
+            e->setAttribute ("value", 0.0); // comme si la Drum Machine avait range ses kits autrement
+        juce::MemoryBlock autre;
+        juce::AudioProcessor::copyXmlToBinary (*xml, autre);
+        PluginProcessor q;
+        q.setStateInformation (autre.getData(), (int) autre.getSize());
+        q.prepareToPlay (48000.0, 512);
+        const auto caisse = note (38, true);
+        verifier (juce::roundToInt (valeur (q, "kit")) == humus::Batterie::rangDuKit ("hangar") && valeur (q, "p1_niveau") <= humus::niveauMuet + 0.01f
+                      && std::max (bloc (q, &caisse), crete (q, 10)) > 0.01f,
+                  "projet rouvert : le meme kit, et il sonne tout de suite");
+    }
+
+    // FX : une montee suit la courbe, et la courbe ne deregle pas Eclat quand on revient a une voix.
+    regler (p, "role", 8.0f);
+    p.roleChoisi();
+    attendreLeSon (p, humus::rangDuSon (techno, humus::Role::fx));
+    const auto montee = note (39, true);
+    bloc (p, &montee);
+    float bas = 0.0f, haut = 0.0f;
+    for (int i = 0; i < 120; ++i)
+    {
+        const auto c = juce::MidiMessage::controllerEvent (8, 74, i);
+        (i < 40 ? bas : haut) = std::max (i < 40 ? bas : haut, bloc (p, &c));
+    }
+    verifier (haut > 2.0f * bas && haut > 0.02f, "role FX : la montee suit la courbe de Compost", std::to_string (bas) + " " + std::to_string (haut));
+    const auto zero = juce::MidiMessage::controllerEvent (8, 74, 0);
+    bloc (p, &zero);
+    const auto fin = note (39, false);
+    bloc (p, &fin);
+    const auto jouerNappe = [&] (PluginProcessor& r) {
+        regler (r, "role", 3.0f);
+        r.poserSon (humus::rangDuSon (techno, humus::Role::nappe));
+        crete (r, 48000 * 13 / 512);
+        const auto la = juce::MidiMessage::noteOn (5, 57, 0.7f);
+        bloc (r, &la);
+        return crete (r, 100);
+    };
+    PluginProcessor neuf;
+    neuf.prepareToPlay (48000.0, 512);
+    const float avecCourbe = jouerNappe (p), sansCourbe = jouerNappe (neuf);
+    verifier (std::abs (avecCourbe - sansCourbe) < 0.5f * sansCourbe, "retour a une voix : la courbe des FX n'a pas ferme le son",
+              std::to_string (avecCourbe) + " " + std::to_string (sansCourbe));
+}
+
 /** L'interface : la grille s'ouvre d'un clic sur le nom, une case pose son son. `image` garde une capture grille ouverte. */
 void testerLaGrille (const juce::String& image)
 {
@@ -437,6 +555,7 @@ int main (int argc, char** argv)
     std::thread essai ([image] {
         prise = std::make_unique<juce::MessageManagerLock>();
         testerLePlugin();
+        testerLesFrappes();
         testerLaGrille (image);
         prise.reset();
         juce::MessageManager::getInstance()->stopDispatchLoop();

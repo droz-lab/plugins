@@ -37,7 +37,8 @@ public:
     /** La courbe des FX de Compost, de 0 a 1 (CC 74, 1 ou 71, selon son reglage). */
     void courbe (float valeur) noexcept;
     void transport (double bpm, double noiresParMesure) noexcept;
-    void noteOn (int numero, float velocite) noexcept;
+    /** Rend la piece frappee, -1 si la note n'a pas d'effet. */
+    int noteOn (int numero, float velocite) noexcept;
     void noteOff (int numero) noexcept;
     void toutRelacher() noexcept;
     void toutCouper() noexcept;

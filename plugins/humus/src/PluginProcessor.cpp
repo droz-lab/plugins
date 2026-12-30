@@ -14,9 +14,14 @@ namespace
 //     projet plus ancien se rouvre cadenas ferme : Compost ne lui change pas un son regle a la main.
 // 7 : le preset recu de Compost se garde par son nom (`preset_recu`) et non plus par un numero d'esthetique ; Baffle et
 //     Niveau du son, ajoutes avec une valeur neutre (0.6.0).
-constexpr int stateVersion = 7;
+// 8 : cinq roles de plus (Accords, Arpege, Contrechant, Batterie, FX), les huit pieces et le kit, ajoutes neutres. Le kit
+//     se garde aussi par son nom (`kit_nom`) : la Drum Machine peut en ajouter ou les ranger autrement (0.7.0).
+constexpr int stateVersion = 8;
 constexpr int aucuneDemande = -1, demandeDeRetour = -2; // valeurs de `sonDemande`, en plus d'un rang
 constexpr double voileAuPlus = 0.15; // en secondes : passe ce temps la sortie revient, meme si l'interface est figee
+/** Les notes qui frappent chaque piece quand on l'essaie d'un clic. */
+constexpr int notesBatterie[humus::nombreDePieces] = { 36, 38, 39, 37, 42, 45, 51, 49 };
+constexpr int notesFx[humus::nombreDePieces] = { 36, 37, 38, 39, 40, 42, 44, 45 };
 constexpr int ticsDuVoile = 3; // minuterie a 30 ms : la sortie a le temps de s'effacer (15 ms) avant qu'on change le son
 
 juce::String texte (const char* utf8) { return juce::String::fromUTF8 (utf8); }
@@ -38,7 +43,7 @@ PluginProcessor::PluginProcessor()
            lire ("f2_type"), lire ("f2_coupure"), lire ("f2_resonance"), lire ("f2_env"), lire ("f2_suivi"), lire ("routage"),
            lire ("m_energie"), lire ("m_souffle"), lire ("m_eclat"), lire ("m_timbre"), lire ("m_epaisseur"),
            lire ("m_mouvement"), lire ("m_espace"), lire ("hauteur"), lire ("cadenas"),
-           lire ("baffle"), lire ("niveau_son"), {}, {} };
+           lire ("baffle"), lire ("niveau_son"), lire ("kit"), {}, {}, {} };
     for (int i = 0; i < humus::nombreDOndes; ++i)
     {
         const auto id = "o" + juce::String (i + 1) + "_";
@@ -49,6 +54,12 @@ PluginProcessor::PluginProcessor()
     {
         const auto id = "l" + juce::String (i + 1) + "_";
         lu.liens[i] = { apvts.getRawParameterValue (id + "source"), apvts.getRawParameterValue (id + "cible"), apvts.getRawParameterValue (id + "dose") };
+    }
+    for (int i = 0; i < humus::nombreDePieces; ++i)
+    {
+        const auto id = "p" + juce::String (i + 1) + "_";
+        const auto lirePiece = [&] (const char* suffixe) { return apvts.getRawParameterValue (id + suffixe); };
+        lu.pieces[i] = { lirePiece ("hauteur"), lirePiece ("longueur"), lirePiece ("couleur"), lirePiece ("niveau") };
     }
     startTimer (30);
 }
@@ -104,7 +115,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     pourcent ("duree", "Durée", 50.0f);
     pourcent ("saturation", "Saturation", 20.0f);
 
-    choix ("role", "Rôle", { "Basse", "Libre", texte ("Mélodie"), "Nappe" });
+    choix ("role", "Rôle", { "Basse", "Libre", texte ("Mélodie"), "Nappe", "Accords", texte ("Arpège"), "Contrechant", "Batterie", "FX" });
     choix ("geste", "Geste", { texte ("Frappé"), texte ("Pincé"), texte ("Soufflé"), texte ("Frotté"), "Tenu" });
     choix ("f1_type", "Filtre", { texte ("Échelle 24 dB"), "Passe-bas 12 dB", "Passe-bande", "Passe-haut" });
     {
@@ -207,6 +218,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     pourcent ("baffle", "Baffle", 0.0f);
     etendue ("niveau_son", "Niveau du son", -24.0f, 6.0f, 0.1f, 0.0f, "dB");
 
+    // 0.7.0 : les roles Batterie et FX. Huit pieces, les memes quatre reglages ; ce qu'est la piece depend du role
+    // (`nomDePiece`). Au depart elles ne changent rien au kit.
+    for (int i = 1; i <= humus::nombreDePieces; ++i)
+    {
+        const auto id = "p" + juce::String (i) + "_";
+        const auto nom = [i] (const char* quoi) { return "Pièce " + std::to_string (i) + " " + quoi; };
+        etendue ((id + "hauteur").toRawUTF8(), nom ("hauteur").c_str(), -12.0f, 12.0f, 0.1f, 0.0f, "demi-tons");
+        pourcent ((id + "longueur").toRawUTF8(), nom ("longueur").c_str(), 50.0f);
+        pourcent ((id + "couleur").toRawUTF8(), nom ("couleur").c_str(), 50.0f);
+        etendue ((id + "niveau").toRawUTF8(), nom ("niveau").c_str(), humus::niveauMuet, 12.0f, 0.1f, 0.0f, "dB");
+    }
+    juce::StringArray kits;
+    for (int i = 0; i < humus::Batterie::nombreDeKits(); ++i)
+        kits.add (texte (humus::Batterie::nomDuKit (i)));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "kit", 1 }, "Kit", kits, 0,
+                                                              juce::AudioParameterChoiceAttributes().withAutomatable (false)));
+
     return layout;
 }
 
@@ -235,7 +263,7 @@ humus::Reglages PluginProcessor::lireReglages() const noexcept
     r.niveau = droz::dbToGain (lu.niveauSon->load(), -60.0f);
     r.glisse = lu.glisse->load() * 0.001f;
     r.accent = pourcent (lu.accent);
-    r.role = static_cast<humus::Role> (juce::jlimit (0, 3, rang (lu.role)));
+    r.role = role();
     r.geste = static_cast<humus::Geste> (juce::jlimit (0, 4, rang (lu.geste)));
     r.modeGlisse = rang (lu.modeGlisse) == 0 ? humus::ModeGlisse::liees : humus::ModeGlisse::toujours;
     r.phaseZero = rang (lu.phase) == 0;
@@ -258,15 +286,45 @@ humus::Reglages PluginProcessor::lireReglages() const noexcept
     return r;
 }
 
+humus::ReglagesFrappes PluginProcessor::lireFrappes (const humus::Reglages& r) const noexcept
+{
+    const auto bouge = [this] (float v, humus::Cible c) { return juce::jlimit (0.0f, 1.0f, v + moteur.mouvementDe (c)); };
+    humus::ReglagesFrappes f;
+    for (size_t i = 0; i < f.pieces.size(); ++i)
+    {
+        const auto& p = lu.pieces[i];
+        f.pieces[i] = { p.hauteur->load(), p.longueur->load() * 0.01f, p.couleur->load() * 0.01f, p.niveau->load() };
+    }
+    f.energie = bouge (r.energie, humus::cEnergie);
+    f.souffle = bouge (r.souffle, humus::cSouffle);
+    f.eclat = bouge (r.eclat, humus::cEclat);
+    f.timbre = bouge (r.timbre, humus::cTimbre);
+    f.epaisseur = bouge (r.epaisseur, humus::cEpaisseur);
+    f.espace = bouge (r.espace, humus::cEspace);
+    f.saturation = bouge (r.saturation, humus::cSaturation);
+    f.hauteur = juce::jlimit (-12.0f, 12.0f, r.hauteur + 24.0f * moteur.mouvementDe (humus::cHauteur));
+    f.duree = r.duree;
+    f.accent = r.accent;
+    return f;
+}
+
+void PluginProcessor::poserLeKit()
+{
+    if (const int voulu = juce::roundToInt (lu.kit->load()); voulu != batterie.kit())
+        batterie.poserKit (voulu);
+}
+
 void PluginProcessor::lireTransport() noexcept
 {
     // Tout peut manquer : la tete de lecture, le tempo, la position (docs/METHODE.md, 5.5).
-    double bpm = 0.0, noires = 0.0;
+    double bpm = 0.0, noires = 0.0, mesure = 4.0;
     bool lecture = false;
     if (auto* tete = getPlayHead())
         if (const auto info = tete->getPosition())
         {
             bpm = info->getBpm().orFallback (0.0);
+            if (const auto signature = info->getTimeSignature(); signature && signature->numerator > 0 && signature->denominator > 0)
+                mesure = 4.0 * signature->numerator / signature->denominator;
             if (const auto ppq = info->getPpqPosition())
             {
                 noires = *ppq;
@@ -274,14 +332,29 @@ void PluginProcessor::lireTransport() noexcept
             }
         }
     moteur.transport (bpm, noires, lecture);
+    batterie.transport (bpm);
+    fx.transport (bpm, mesure);
+    if (lecture && ! enLecture)
+        batterie.recommencer(); // un depart de lecture sonne toujours pareil
+    enLecture = lecture;
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
     moteur.preparer (sampleRate);
-    moteur.regler (lireReglages());
+    const auto reglages = lireReglages();
+    moteur.regler (reglages);
+    if (reglages.role == humus::Role::batterie)
+        poserLeKit(); // un export peut suivre sans laisser passer la minuterie
+    batterie.preparer (sampleRate);
+    fx.preparer (sampleRate);
+    batterie.regler (lireFrappes (reglages), {});
+    fx.regler (lireFrappes (reglages), {});
+    reposMax = juce::roundToInt (2.0 * sampleRate);
+    reposBatterie = reposFx = reposMax;
+    enLecture = false;
     volume.reset (sampleRate, 20.0f);
-    volume.snap (droz::dbToGain (lu.volume->load(), -60.0f));
+    volume.snap (droz::dbToGain (lu.volume->load(), -60.0f) * (joueDesFrappes (reglages.role) ? reglages.niveau : 1.0f));
     voile.reset (sampleRate, 5.0f);
     voile.snap (1.0f);
     echantillonsEffaces = 0;
@@ -312,9 +385,24 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     echantillonsEffaces = effacer.load() ? juce::jmin (echantillonsEffaces, 1 << 24) + buffer.getNumSamples() : 0;
     voile.setTarget (cacher ? 0.0f : 1.0f);
 
-    moteur.regler (lireReglages());
+    const auto reglages = lireReglages();
+    const bool enBatterie = reglages.role == humus::Role::batterie, enFx = reglages.role == humus::Role::fx, frappes = enBatterie || enFx;
+    moteur.regler (reglages);
     lireTransport();
-    volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f));
+    // Le Niveau du son : le moteur l'applique lui-meme ; pour les frappes, il s'ajoute au volume.
+    volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f) * (frappes ? reglages.niveau : 1.0f));
+    const auto reglerLesFrappes = [&]
+    {
+        using humus::Message;
+        const auto f = lireFrappes (reglages);
+        // En FX, Compost envoie sa courbe dans les messages d'Eclat, d'Energie ou de Timbre : ils n'en sont plus.
+        if (enBatterie)
+            batterie.regler (f, { moteur.recu (Message::energie), moteur.recu (Message::souffle), moteur.recu (Message::eclat),
+                                  moteur.recu (Message::timbre), moteur.recu (Message::volume) });
+        if (enFx)
+            fx.regler (f, { 1.0f, moteur.recu (Message::souffle), 1.0f, 1.0f, moteur.recu (Message::volume) });
+    };
+    reglerLesFrappes();
 
     // Le son se calcule par tranches entre deux messages MIDI : chaque note part a l'echantillon pres, quelle que
     // soit la taille du bloc (l'export sonne comme l'ecoute). Sortie mono : la demi-somme des deux canaux.
@@ -330,6 +418,26 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             const int n = juce::jmin (tranche, fin - position);
             moteur.rendre (g, d, n);
+            const auto ajouter = [&] (auto& frappeur, int& repos)
+            {
+                if (repos >= reposMax)
+                    return;
+                float g2[tranche], d2[tranche];
+                frappeur.rendre (g2, d2, n);
+                bool muet = true;
+                for (int i = 0; i < n; ++i)
+                {
+                    muet = muet && juce::exactlyEqual (g2[i], 0.0f) && juce::exactlyEqual (d2[i], 0.0f);
+                    // Deux moteurs ne sonnent ensemble que le temps d'un changement de role : la somme reste bornee.
+                    g[i] = juce::jlimit (-1.0f, 1.0f, g[i] + g2[i]);
+                    d[i] = juce::jlimit (-1.0f, 1.0f, d[i] + d2[i]);
+                }
+                repos = muet ? repos + n : 0;
+            };
+            if (frappes)
+                reglerLesFrappes(); // le mouvement avance avec le son
+            ajouter (batterie, reposBatterie);
+            ajouter (fx, reposFx);
             for (int i = 0; i < n; ++i)
             {
                 const float v = volume.next() * voile.next();
@@ -346,24 +454,52 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     };
 
+    const auto frapper = [&] (int note, float force)
+    {
+        moteur.relancerOndes();
+        reglerLesFrappes(); // un message arrive juste avant la note compte pour elle
+        const int piece = enBatterie ? batterie.noteOn (note, force) : fx.noteOn (note, force);
+        (enBatterie ? reposBatterie : reposFx) = 0;
+        if (piece >= 0)
+            frappees[(size_t) piece].fetch_add (1, std::memory_order_relaxed);
+    };
+    if (const int piece = essai.exchange (-1); frappes && juce::isPositiveAndBelow (piece, humus::nombreDePieces))
+        frapper (enBatterie ? notesBatterie[piece] : notesFx[piece], 0.8f);
+
     for (const auto meta : midi)
     {
         rendre (juce::jlimit (position, numSamples, meta.samplePosition));
         if (meta.numBytes > 3)
             continue; // SysEx : rien pour nous, et le lire en juce::MidiMessage allouerait
         const auto message = meta.getMessage();
-        if (message.isNoteOn())
+        if (message.isNoteOn() && frappes)
+            frapper (message.getNoteNumber(), message.getFloatVelocity());
+        else if (message.isNoteOn())
             moteur.noteOn (message.getNoteNumber(), message.getFloatVelocity());
         else if (message.isNoteOff())
+        {
             moteur.noteOff (message.getNoteNumber());
+            fx.noteOff (message.getNoteNumber());
+        }
         else if (message.isController() && message.getControllerNumber() == humus::controleurDuPreset)
         {
             // La minuterie s'en occupe, sur le fil de l'interface. Un numero inconnu ne chasse pas un numero qui attend.
             if (const int numero = humus::presetDuCode (message.getControllerValue()); numero > 0)
                 presetRecu.store (numero);
         }
+        else if (const int numero = message.isController() ? message.getControllerNumber() : -1; enFx && (numero == 74 || numero == 1 || numero == 71))
+            fx.courbe (static_cast<float> (message.getControllerValue()) / 127.0f); // la montee de Compost, pas une macro
         else if (message.isController())
-            moteur.controleur (message.getControllerNumber(), message.getControllerValue()); // macros, RPN, CC 120, 121, 123
+        {
+            moteur.controleur (numero, message.getControllerValue()); // macros, RPN, CC 120, 121, 123
+            if (numero == 120)
+            {
+                batterie.toutCouper();
+                fx.toutCouper();
+            }
+            if (numero == 123)
+                fx.toutRelacher();
+        }
         else if (message.isChannelPressure())
             moteur.pression (static_cast<float> (message.getChannelPressureValue()) / 127.0f);
         else if (message.isPitchWheel())
@@ -375,7 +511,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         buffer.clear (ch, 0, numSamples);
 
     niveauSortie.store (crete, std::memory_order_relaxed);
-    voixActives.store (moteur.voixActives(), std::memory_order_relaxed);
+    voixActives.store (moteur.voixActives() + (reposBatterie < reposMax ? 1 : 0) + (reposFx < reposMax ? 1 : 0), std::memory_order_relaxed);
     for (int i = 0; i < humus::nombreDeSources; ++i)
         sources[(size_t) i].store (moteur.valeurSource (i), std::memory_order_relaxed);
     for (int i = 0; i < humus::nombreDeCibles; ++i)
@@ -395,6 +531,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     const int rang = rangSon.load();
     state.setProperty ("son", rang >= 0 ? juce::String (humus::sonsDUsine()[(size_t) rang].id) : juce::String(), nullptr);
+    state.setProperty ("kit_nom", humus::Batterie::identifiantDuKit (juce::roundToInt (lu.kit->load())), nullptr);
     // Enregistre pendant qu'un son attend d'etre pose : le numero n'est pas encore honore, Compost le redonnera.
     const int recu = sonDemande.load() == aucuneDemande ? dernierPreset.load() : 0;
     state.setProperty ("preset_recu", recu > 0 ? humus::preset (recu).id : "", nullptr);
@@ -445,11 +582,17 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     oublierAvant = true; // « Avant » ne remonte pas a un autre projet ; la minuterie vide la liste, sur son fil
     if (version < 6)
         poser ("cadenas", 1.0f);
+    if (const int kit = humus::Batterie::rangDuKit (state.getProperty ("kit_nom", "").toString().toRawUTF8()); kit >= 0)
+        poser ("kit", (float) kit);
+    if (role() == humus::Role::batterie)
+        poserLeKit();
 }
 
 //==============================================================================
-PluginProcessor::Valeurs PluginProcessor::valeursDe (const humus::Reglages& r) const
+PluginProcessor::Valeurs PluginProcessor::valeursDe (const humus::SonUsine& son) const
 {
+    const auto& r = son.reglages;
+    const bool frappes = joueDesFrappes (son.role);
     // L'inverse de `lireReglages`, sans ce qui appartient au morceau : Role, Volume, cadenas, et les macros qu'on joue
     // ou que Compost pilote (Energie, Souffle, Eclat, Timbre, Epaisseur).
     Valeurs v;
@@ -474,25 +617,29 @@ PluginProcessor::Valeurs PluginProcessor::valeursDe (const humus::Reglages& r) c
         mettre (id + "env", 100.0f * f.balayage);
         mettre (id + "suivi", 100.0f * f.suivi);
     };
-    couche ("a_", r.a);
-    couche ("b_", r.b);
-    mettre ("grave", 100.0f * r.grave);
-    mettre ("grave_octave", (float) (r.graveOctaves - 1));
-    mettre ("grave_forme", r.graveCarre ? 1.0f : 0.0f);
-    mettre ("bruit", 100.0f * r.bruit);
-    mettre ("bruit_couleur", 100.0f * r.bruitCouleur);
-    filtre ("f1_", r.f1);
-    filtre ("f2_", r.f2);
-    mettre ("routage", rang (r.routage));
+    // Batterie et FX : les reglages des voix ne servent pas, ils restent comme ils sont.
+    if (! frappes)
+    {
+        couche ("a_", r.a);
+        couche ("b_", r.b);
+        mettre ("grave", 100.0f * r.grave);
+        mettre ("grave_octave", (float) (r.graveOctaves - 1));
+        mettre ("grave_forme", r.graveCarre ? 1.0f : 0.0f);
+        mettre ("bruit", 100.0f * r.bruit);
+        mettre ("bruit_couleur", 100.0f * r.bruitCouleur);
+        filtre ("f1_", r.f1);
+        filtre ("f2_", r.f2);
+        mettre ("routage", rang (r.routage));
+        mettre ("baffle", 100.0f * r.baffle);
+        mettre ("glisse", 1000.0f * r.glisse);
+        mettre ("geste", rang (r.geste));
+        mettre ("glisse_mode", rang (r.modeGlisse));
+        mettre ("a_phase", r.phaseZero ? 0.0f : 1.0f);
+    }
     mettre ("duree", 100.0f * r.duree);
     mettre ("saturation", 100.0f * r.saturation);
-    mettre ("baffle", 100.0f * r.baffle);
     mettre ("niveau_son", juce::Decibels::gainToDecibels (r.niveau, -24.0f));
-    mettre ("glisse", 1000.0f * r.glisse);
     mettre ("accent", 100.0f * r.accent);
-    mettre ("geste", rang (r.geste));
-    mettre ("glisse_mode", rang (r.modeGlisse));
-    mettre ("a_phase", r.phaseZero ? 0.0f : 1.0f);
     mettre ("m_mouvement", 100.0f * r.mouvement);
     mettre ("m_espace", 100.0f * r.espace);
     mettre ("hauteur", r.hauteur);
@@ -514,12 +661,31 @@ PluginProcessor::Valeurs PluginProcessor::valeursDe (const humus::Reglages& r) c
         mettre (id + "cible", (float) l.cible);
         mettre (id + "dose", 100.0f * l.dose);
     }
+    if (frappes)
+        for (int i = 0; i < humus::nombreDePieces; ++i)
+        {
+            const auto id = "p" + juce::String (i + 1) + "_";
+            const auto& p = son.pieces[(size_t) i];
+            mettre (id + "hauteur", p.hauteur);
+            mettre (id + "longueur", 100.0f * p.longueur);
+            mettre (id + "couleur", 100.0f * p.couleur);
+            mettre (id + "niveau", p.niveau);
+        }
+    if (son.kit != nullptr)
+        mettre ("kit", (float) juce::jmax (0, humus::Batterie::rangDuKit (son.kit)));
     return v;
 }
 
 PluginProcessor::Valeurs PluginProcessor::valeursDuMoment() const
 {
-    auto v = valeursDe ({}); // pour la liste des parametres
+    // Pour la liste des parametres : ceux d'un son des voix, puis ceux que la Batterie y ajoute.
+    auto v = valeursDe ({});
+    humus::SonUsine batterieDeDepart;
+    batterieDeDepart.role = humus::Role::batterie;
+    batterieDeDepart.kit = "";
+    for (const auto& autre : valeursDe (batterieDeDepart))
+        if (std::none_of (v.begin(), v.end(), [&autre] (const auto& deja) { return deja.first == autre.first; }))
+            v.push_back (autre);
     for (auto& [parametre, valeur] : v)
         valeur = parametre->convertFrom0to1 (parametre->getValue());
     return v;
@@ -548,7 +714,7 @@ void PluginProcessor::appliquer (const Valeurs& v)
 bool PluginProcessor::sonModifie() const
 {
     const int rang = rangSon.load();
-    return rang >= 0 && ! pareil (valeursDe (humus::sonsDUsine()[(size_t) rang].reglages));
+    return rang >= 0 && ! pareil (valeursDe (humus::sonsDUsine()[(size_t) rang]));
 }
 
 void PluginProcessor::poserSon (int rang)
@@ -559,7 +725,7 @@ void PluginProcessor::poserSon (int rang)
     avant = valeursDuMoment();
     rangAvant = rangSon.load();
     rangSon = rang;
-    appliquer (valeursDe (sons[(size_t) rang].reglages));
+    appliquer (valeursDe (sons[(size_t) rang]));
 }
 
 void PluginProcessor::demanderSon (int rang)
@@ -649,6 +815,8 @@ void PluginProcessor::suivreCompost (int numero)
 
 void PluginProcessor::timerCallback()
 {
+    if (role() == humus::Role::batterie)
+        poserLeKit();
     if (oublierAvant.exchange (false))
     {
         avant.clear();
