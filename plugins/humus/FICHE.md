@@ -111,7 +111,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   plus rapide), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Le son Nappe d'un preset sert aussi
   à la voix Accords, le son Mélodie à l'Arpège.
 - Tous les sons d'un rôle sortent au même niveau perçu (basse -24, mélodie -19,5, nappe -20,5 LUFS sur un motif de
-  Compost, à 3 dB près, crête sous -6 dB environ), par leur réglage Niveau : il agit tout au bout, la saturation ne change pas.
+  Compost, et sur un accord tenu pour les nappes, à 3 dB près), par leur réglage Niveau : il agit tout au bout, la saturation ne change pas.
 - Baffle : le haut-parleur d'un ampli, après la saturation. Il retire ce qui est sous 80 Hz et au-dessus de 4 kHz
   (24 dB par octave en haut), avec une bosse à 2,5 kHz. À zéro, il n'est pas calculé.
 - Le lien avec Compost : CC 119, sur n'importe quel canal. Valeur 21 à 65 : 20 + le numéro du preset. Valeur 1 à 15 :
@@ -240,7 +240,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 - Aucune note : silence exact. Après la dernière note : silence exact une fois le relâchement fini (le moteur
   s'arrête et vide ses filtres).
 - Niveau maximal : huit voix, deux couches, grave et bruit à fond, résonance à fond, saturation à fond. La
-  saturation borne la somme à 0 dBFS par construction, puis le Souffle et le volume ne font que baisser. Une valeur
+  saturation borne la somme à 0 dBFS par construction, puis le Souffle et le volume ne font que baisser. Niveau peut
+  remonter de 6 dB : au-dessus de 0 dB, les crêtes s'arrondissent à partir de -4 dB et ne dépassent pas 0 dBFS. Une valeur
   non finie remet le moteur à neuf et sort du silence. Un réglage non fini est ignoré : la valeur d'avant reste.
 - Résonance à fond sur le filtre en échelle : il siffle seul à sa coupure, borné par sa propre saturation. Voulu.
 - Toutes les sources à zéro (couches, grave, bruit) : silence, sauf un filtre en échelle qui siffle.
@@ -271,8 +272,10 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 - Fenêtre fermée : le son suit Compost quand même. Pendant un export plus rapide que le temps réel, un changement de preset
   n'est pas placé à l'échantillon près, et la sortie ne s'efface pas (un petit saut possible, jamais un trou) : mieux
   vaut le preset déjà posé avant d'exporter.
-- Projet enregistré avec la 0.5.0 : même son. Si ce son a été refait depuis, son nom est celui du nouveau, suivi de
-  « (modifié) ». Compost, ancien ou nouveau, ne le recharge pas tant que le preset ne change pas.
+- Projet enregistré avec la 0.5.0 : même son. Presque tous les sons ont été refaits ou remis à niveau depuis : le
+  nom du preset est alors suivi de « (modifié) », et le son ne suit pas un changement de rôle fait à la main. Compost ne
+  le recharge pas tant que le preset ne change pas ; mis à jour, il précise le preset d'une esthétique déjà reçue, ce
+  qui ne recharge rien non plus. Recliquer sur le preset dans la grille donne le nouveau son.
 - Projet enregistré avec la 0.4.0 ou avant : même son, et il se rouvre cadenas fermé, sans nom de son. L'ouvrir pour que
   Compost choisisse.
 - Mouvement à zéro, ou aucun lien : le son est exactement celui des potards, et les Ondes ne coûtent presque rien.

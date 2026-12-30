@@ -29,6 +29,7 @@ struct Preset
     const char* nom;     // le nom montre (UTF-8), le meme que dans Compost
     int famille;         // colonne de la grille
     int tempo;           // conseille par Compost
+    int esthetique;      // 1 a 15 : le numero qu'envoie Compost 0.1.52 pour ce preset (16 : Acid)
 };
 
 constexpr int nombreDeFamilles = 5;
@@ -43,52 +44,52 @@ inline const char* nomDeFamille (int famille) noexcept
 inline const Preset& preset (int numero) noexcept
 {
     static const Preset presets[nombreDePresets] = {
-        { "blues-lent", "Blues lent (12/8)", 2, 60 },
-        { "jazz-ballade", "Ballade jazz", 2, 66 },
-        { "soul-ballade", "Soul (6/8)", 2, 66 },
-        { "classique-prelude", "Prélude (arpèges)", 0, 70 },
-        { "metal-lent", "Metal lent (doom)", 1, 70 },
-        { "ambient", "Ambient", 4, 70 },
-        { "pop-ballade", "Ballade pop", 1, 72 },
-        { "reggae", "Reggae (one drop)", 3, 75 },
-        { "lofi", "Lo-fi hip-hop", 2, 80 },
-        { "dub", "Dub (steppers)", 3, 80 },
-        { "trip-hop", "Trip-hop", 4, 85 },
-        { "blues", "Blues", 2, 90 },
-        { "hip-hop", "Hip-hop (boom bap)", 2, 90 },
-        { "chillout", "Chillout et downtempo", 4, 90 },
-        { "reggaeton", "Reggaeton", 3, 95 },
-        { "classique", "Classique", 0, 100 },
-        { "folk", "Folk", 1, 100 },
-        { "metal-six-huit", "Metal (6/8)", 1, 100 },
-        { "soul-funk", "Soul et funk", 2, 100 },
-        { "country-boom-chicka", "Country (boom-chicka)", 1, 110 },
-        { "pop-rock", "Pop rock", 1, 110 },
-        { "afrobeat", "Afrobeat", 2, 110 },
-        { "pop-synthe", "Pop synthé", 1, 118 },
-        { "country", "Country (train)", 1, 120 },
-        { "blues-rock", "Blues rock", 2, 120 },
-        { "deep-house", "Deep house", 4, 120 },
-        { "dub-techno", "Dub techno", 4, 122 },
-        { "house", "Electro (house)", 4, 124 },
-        { "bossa", "Bossa nova", 3, 130 },
-        { "techno", "Techno", 4, 130 },
-        { "techno-roulante", "Techno roulante", 4, 134 },
-        { "goa", "Goa", 4, 135 },
-        { "metal", "Metal", 1, 140 },
-        { "jazz", "Jazz", 2, 140 },
-        { "trap", "Trap", 2, 140 },
-        { "ska", "Ska", 3, 140 },
-        { "psytrance", "Psytrance", 4, 145 },
-        { "jazz-valse", "Jazz valse", 2, 150 },
-        { "dark-psy", "Dark psy", 4, 150 },
-        { "classique-valse", "Valse", 0, 160 },
-        { "drum-and-bass", "Drum and bass", 4, 174 },
-        { "punk", "Punk", 1, 175 },
-        { "pop-punk", "Pop punk", 1, 180 },
-        { "salsa", "Son et salsa (montuno)", 3, 180 },
-        { "punk-hardcore", "Hardcore", 1, 200 },
-        { "acid", "Acid", 4, 138 }
+        { "blues-lent", "Blues lent (12/8)", 2, 60, 6 },
+        { "jazz-ballade", "Ballade jazz", 2, 66, 7 },
+        { "soul-ballade", "Soul (6/8)", 2, 66, 8 },
+        { "classique-prelude", "Prélude (arpèges)", 0, 70, 1 },
+        { "metal-lent", "Metal lent (doom)", 1, 70, 4 },
+        { "ambient", "Ambient", 4, 70, 12 },
+        { "pop-ballade", "Ballade pop", 1, 72, 2 },
+        { "reggae", "Reggae (one drop)", 3, 75, 10 },
+        { "lofi", "Lo-fi hip-hop", 2, 80, 9 },
+        { "dub", "Dub (steppers)", 3, 80, 10 },
+        { "trip-hop", "Trip-hop", 4, 85, 12 },
+        { "blues", "Blues", 2, 90, 6 },
+        { "hip-hop", "Hip-hop (boom bap)", 2, 90, 9 },
+        { "chillout", "Chillout et downtempo", 4, 90, 12 },
+        { "reggaeton", "Reggaeton", 3, 95, 11 },
+        { "classique", "Classique", 0, 100, 1 },
+        { "folk", "Folk", 1, 100, 3 },
+        { "metal-six-huit", "Metal (6/8)", 1, 100, 4 },
+        { "soul-funk", "Soul et funk", 2, 100, 8 },
+        { "country-boom-chicka", "Country (boom-chicka)", 1, 110, 3 },
+        { "pop-rock", "Pop rock", 1, 110, 2 },
+        { "afrobeat", "Afrobeat", 2, 110, 8 },
+        { "pop-synthe", "Pop synthé", 1, 118, 2 },
+        { "country", "Country (train)", 1, 120, 3 },
+        { "blues-rock", "Blues rock", 2, 120, 6 },
+        { "deep-house", "Deep house", 4, 120, 13 },
+        { "dub-techno", "Dub techno", 4, 122, 14 },
+        { "house", "Electro (house)", 4, 124, 13 },
+        { "bossa", "Bossa nova", 3, 130, 11 },
+        { "techno", "Techno", 4, 130, 14 },
+        { "techno-roulante", "Techno roulante", 4, 134, 14 },
+        { "goa", "Goa", 4, 135, 15 },
+        { "metal", "Metal", 1, 140, 4 },
+        { "jazz", "Jazz", 2, 140, 7 },
+        { "trap", "Trap", 2, 140, 9 },
+        { "ska", "Ska", 3, 140, 10 },
+        { "psytrance", "Psytrance", 4, 145, 15 },
+        { "jazz-valse", "Jazz valse", 2, 150, 7 },
+        { "dark-psy", "Dark psy", 4, 150, 15 },
+        { "classique-valse", "Valse", 0, 160, 1 },
+        { "drum-and-bass", "Drum and bass", 4, 174, 13 },
+        { "punk", "Punk", 1, 175, 5 },
+        { "pop-punk", "Pop punk", 1, 180, 5 },
+        { "salsa", "Son et salsa (montuno)", 3, 180, 11 },
+        { "punk-hardcore", "Hardcore", 1, 200, 5 },
+        { "acid", "Acid", 4, 138, 16 }
     };
     return presets[std::clamp (numero, 1, nombreDePresets) - 1];
 }
@@ -122,6 +123,18 @@ inline int presetDuCode (int code) noexcept
     if (code > premierCode && code <= premierCode + nombreDePresetsCompost)
         return code - premierCode;
     return code >= 1 && code <= nombreDeJeuxAnciens ? jeuxAnciens[code - 1].preset : 0;
+}
+
+/** Vrai si les deux valeurs du CC 119 peuvent dire le meme choix dans Compost : la meme valeur, ou une esthetique et un de
+    ses presets. L'ancien Compost ne disait que l'esthetique : quand il est mis a jour, le morceau n'a pas change pour autant. */
+inline bool memeChoix (int code, int autre) noexcept
+{
+    if (code == autre)
+        return true;
+    if ((code > premierCode) == (autre > premierCode))
+        return false;
+    const int p = presetDuCode (std::max (code, autre));
+    return p > 0 && preset (p).esthetique == std::min (code, autre);
 }
 
 struct SonUsine
@@ -1220,7 +1233,7 @@ inline std::vector<SonUsine> fabriquer()
     ajouter (40, N, "Pizzicato de cordes", [] (Reglages& r) {
         r.a = { harmoniques, 0.55f, 0.25f, 1.0f, 0, 0.0f, 0.0f };
         r.b = { fmDouce, 0.25f, 0.0f, 0.5f, 0, 0.0f, 3.0f };
-        r.f1 = { passeBas, 650.0f, 0.05f, 0.35f, 0.5f };
+        r.f1 = { passeBas, 950.0f, 0.05f, 0.38f, 0.5f };
         r.geste = pince; r.duree = 0.26f; r.saturation = 0.08f; r.espace = 0.65f; r.phaseZero = true;
     });
 

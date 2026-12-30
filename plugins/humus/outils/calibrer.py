@@ -1,7 +1,7 @@
 """Met les sons d'usine au meme niveau percu, role par role, et ecrit src/Niveaux.h.
 
 usage : python outils/calibrer.py <outil Humus_demo> [--voir]     (numpy et scipy)
-Chaque son joue un vrai motif de Compost (recettes/banque/mid). Le niveau est mesure avec la ponderation K sur les 20 % les
+Chaque son joue un vrai motif de Compost (recettes/banque/mid). Une nappe est aussi mesuree en accord tenu. Le niveau est mesure avec la ponderation K sur les 20 % les
 plus forts, puis corrige tout au bout de la chaine : le timbre ne bouge pas. La crete reste sous -6 dB. Recompiler l'outil et relancer une fois.
 """
 import json, os, re, subprocess, sys, tempfile
@@ -25,9 +25,9 @@ MOTIF = {p: f for f, ps in FICHIER.items() for p in ps.split()}
 PISTES = {"basse": ["Basse"], "melodie": ["Melodie", "Arpege"], "nappe": ["Nappe", "Accords"]}
 
 
-def rendre(demo, id_, sortie):
+def rendre(demo, id_, sortie, tenu=False):
     preset, role = id_[len("humus-"):].rsplit("-", 1)
-    for fichier in (MOTIF[preset], "04-pop-rock"):
+    for fichier in ("04-pop-rock",) if tenu else (MOTIF[preset], "04-pop-rock"):
         for piste in PISTES[role]:
             r = subprocess.run([demo, "son", id_, str(MID / f"{fichier}.mid"), piste, str(sortie)], capture_output=True)
             if r.returncode == 0:
@@ -63,7 +63,11 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         def un(i):
             w = rendre(demo, sons[i][0], Path(os.environ.get("WAV", d)) / f"{sons[i][0]}.wav")
-            return niveau(w), timbre(w)
+            l, t = niveau(w), timbre(w)
+            if sons[i][0].endswith("-nappe"):  # un son lent est faible sur des notes courtes et fort en accord tenu : le plus fort compte
+                w = rendre(demo, sons[i][0], Path(os.environ.get("WAV", d)) / f"{sons[i][0]}-tenu.wav", True)
+                l, t = max(l, niveau(w)), (max(t[0], timbre(w)[0]), *t[1:])
+            return l, t
         with ThreadPoolExecutor() as ex:
             mesures = list(ex.map(un, range(len(sons))))
     apres = []

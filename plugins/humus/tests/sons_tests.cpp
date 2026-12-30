@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 
 #include <cstdio>
+#include <map>
 #include <set>
 #include <memory>
 #include <string>
@@ -137,6 +138,7 @@ void testerLaBanqueDeCompost()
     static const char* const familles[] = { "savant", "guitares", "afro-americain", "caraibes-latin", "electronique" };
     int nombre = 0;
     std::string ecarts;
+    std::map<std::string, int> esthetiques;
     if (const auto* presets = banque.getProperty ("presets", {}).getArray())
         for (const auto& p : *presets)
         {
@@ -149,6 +151,9 @@ void testerLaBanqueDeCompost()
             if (numero != leur || juce::String::fromUTF8 (ici.nom) != p.getProperty ("nom", {}).toString() || ici.tempo != (int) p.getProperty ("tempo", 0)
                 || p.getProperty ("famille", {}).toString() != familles[ici.famille])
                 ecarts += id.toStdString() + " ";
+            const auto esthetique = p.getProperty ("esthetique", {}).toString().toStdString();
+            if (const auto place = esthetiques.emplace (esthetique, ici.esthetique).first; place->second != ici.esthetique)
+                ecarts += "(esthetique) " + id.toStdString() + " ";
         }
     verifier (nombre == humus::nombreDePresetsCompost && ecarts.empty(), "les presets de Compost, memes noms, memes numeros", ecarts);
 
@@ -158,6 +163,8 @@ void testerLaBanqueDeCompost()
     for (int n = 1; n <= humus::nombreDePresetsCompost; ++n)
         codes = codes && humus::presetDuCode (codeDe (n)) == n;
     codes = codes && humus::presetDuCode (14) == techno && humus::presetDuCode (15) == psy && humus::presetDuCode (16) == humus::nombreDePresets;
+    for (int n = 1; n <= humus::nombreDeJeuxAnciens; ++n)
+        codes = codes && humus::preset (humus::jeuxAnciens[n - 1].preset).esthetique == n;
     verifier (codes, "le CC 119 dit un preset, ou une esthetique de l'ancien Compost");
     verifier (humus::rangDuSon ("humus-hiphop-nappe") == humus::rangDuSon (humus::numeroDuPreset ("hip-hop"), humus::Role::nappe)
                   && humus::rangDuSon ("humus-hiphop-flute") == -1 && humus::rangDuSon ("humus-techno-basse") == humus::rangDuSon (techno, humus::Role::basse),
@@ -279,8 +286,8 @@ void testerLePlugin()
         const int nappe15 = humus::rangDuSon (psy, humus::Role::nappe);
         envoyerCode (p, codeDe (psy));
         attendreLeSon (p, nappe15);
-        p.suivreCompost (techno);
-        p.suivreCompost (psy);
+        p.suivreCompost (codeDe (techno));
+        p.suivreCompost (codeDe (psy));
         attendre (p, 250);
         verifier (p.sonCourant() == nappe15, "aller-retour rapide de Compost : le dernier numero gagne");
         envoyer (p, codeDe (house));
@@ -290,7 +297,7 @@ void testerLePlugin()
         verifier (p.sonCourant() == humus::rangDuSon (house, humus::Role::nappe), "un numero inconnu ne chasse pas le bon");
 
         // Enregistre pendant l'attente : le numero sera redonne par Compost.
-        p.suivreCompost (chillout);
+        p.suivreCompost (codeDe (chillout));
         juce::MemoryBlock milieu;
         p.getStateInformation (milieu);
         PluginProcessor q;
@@ -307,7 +314,7 @@ void testerLePlugin()
 
     // L'etat.
     p.poserSon (humus::rangDuSon (blues, humus::Role::nappe));
-    p.suivreCompost (blues);
+    p.suivreCompost (codeDe (blues));
     regler (p, "f1_coupure", 3000.0f);
     juce::MemoryBlock etat;
     p.getStateInformation (etat);
@@ -323,7 +330,6 @@ void testerLePlugin()
     {
         xml->setAttribute ("version_etat", 6);
         xml->setAttribute ("son", "humus-blues-nappe");
-        xml->removeAttribute ("preset_recu");
         xml->setAttribute ("jeu_recu", 6);
         for (const auto* id : { "baffle", "niveau_son" })
             if (auto* e = xml->getChildByAttribute ("id", id))
@@ -335,7 +341,7 @@ void testerLePlugin()
         v.poserSon (0);
         v.setStateInformation (ancien.getData(), (int) ancien.getSize());
         envoyerCode (v, 6);
-        envoyerCode (v, codeDe (blues));
+        envoyerCode (v, codeDe (humus::numeroDuPreset ("blues-lent"))); // le morceau jouait peut-etre un autre preset de cette esthetique
         verifier (v.sonCourant() == humus::rangDuSon (blues, humus::Role::nappe) && std::abs (valeur (v, "f1_coupure") - 3000.0f) < 5.0f
                       && valeur (v, "baffle") <= 0.0f && std::abs (valeur (v, "niveau_son")) < 0.01f,
                   "un projet de la 0.5.0 garde son son, avec l'ancien Compost comme avec le nouveau");
@@ -349,7 +355,7 @@ void testerLePlugin()
     {
         xml->setAttribute ("version_etat", 5);
         xml->removeAttribute ("son");
-        xml->removeAttribute ("preset_recu");
+        xml->removeAttribute ("jeu_recu");
         for (auto* e = xml->getFirstChildElement(); e != nullptr; e = e->getNextElement())
             if (e->getStringAttribute ("id") == "cadenas")
             {

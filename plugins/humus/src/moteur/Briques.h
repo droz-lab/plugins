@@ -119,6 +119,10 @@ inline void filtreEtat (EtatFiltre& e, float x, float g, float k, float& bas, fl
 class Baffle
 {
 public:
+    /** Fondu de 10 ms entre le son direct et le baffle : ses filtres partent vides, un saut du reglage claquerait. */
+    void allumer (bool oui) noexcept { visee = oui ? 1.0f : 0.0f; }
+    void caler() noexcept { melange = visee; }
+    bool actif() const noexcept { return visee > 0.0f || melange > 0.0f; }
     void vider() noexcept { bas.vider(); haut1.vider(); haut2.vider(); presence.vider(); }
     void regler (double cadence, float dose) noexcept
     {
@@ -128,7 +132,7 @@ public:
         gHaut = g (18000.0f * std::exp2 (-2.17f * dose));   // 18 -> 4 kHz
         gPresence = g (2500.0f);
         bosse = 0.9f * dose;
-        melange = std::min (1.0f, dose * 20.0f); // tout en bas, le son direct : pas de saut en quittant zero
+        pas = static_cast<float> (100.0 / cadence);
     }
     float traiter (float x) noexcept
     {
@@ -139,12 +143,13 @@ public:
         y += bosse * m;
         filtreEtat (haut1, y, gHaut, 1.85f, b, m, h);
         filtreEtat (haut2, b, gHaut, 0.77f, y, m, h);
+        melange = visee > melange ? std::min (visee, melange + pas) : std::max (visee, melange - pas);
         return x + (y - x) * melange;
     }
 
 private:
     EtatFiltre bas, haut1, haut2, presence;
-    float gBas = 0.0f, gHaut = 1.0f, gPresence = 0.1f, bosse = 0.0f, melange = 0.0f;
+    float gBas = 0.0f, gHaut = 1.0f, gPresence = 0.1f, bosse = 0.0f, melange = 0.0f, visee = 0.0f, pas = 0.002f;
 };
 
 /** Coefficients d'une enveloppe, pour une cadence donnee : communs a toutes les voix. */

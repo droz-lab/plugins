@@ -311,5 +311,10 @@ reggae (basse, nappe), soul (basse, nappe), techno nappe. Refaits, avec ce que F
   (flûte) : bruit réduit de moitié. « Trop wobbly » (orgue blues) : vibrato divisé par trois.
 - « Goofy et pas punk mais sympa » : l'orgue de garage est parti dans le Ska.
 
+Relecture par un second agent (30/12/2026), corrigé : le Baffle claquait en quittant zéro (fondu de 10 ms), les nappes
+remontées de 6 dB écrêtaient en accord tenu (mesure en accord tenu, arrondi au-dessus de 0 dB), un projet de la 0.5.0
+perdait une retouche quand le nouveau Compost précisait le preset (`memeChoix`). Laissé : « (modifié) » sur un projet de
+la 0.5.0, le son d'avant reste exact.
+
 Un preset ajouté dans Compost : ajouter sa ligne avant Acid dans `preset()`, ses trois sons, une ligne dans
 `src/Niveaux.h`, puis `outils/calibrer.py`. Le test `humus_sons` rougit tant que ce n'est pas fait.
