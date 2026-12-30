@@ -3,6 +3,44 @@
 Responsable : fx
 
 
+> Etape DB faite (30/12, chaine 9, tranche 1, Compost 0.1.51, moteur 0.38.0) : suite des FX, quatre options de la voix
+> FX, coupees par defaut (tout coupe : la 0.1.50 a la note pres). Echo (frappe 42, 3e temps de la derniere mesure de
+> chaque partie), Coupure (frappe 43 tenue ; derniere mesure avant une partie plus forte : tous les roles sauf la
+> batterie et les FX se taisent), Descente de 808 (frappe 44, une mesure, a l'entree d'une partie plus forte), Balayage
+> (frappe 45 tenue 8 mesures toutes les 8 dans une partie de 16 mesures ou plus, courbe en aller-retour, sans impact).
+> Regles `fx-echo` (C, Sound On Sound, "Dub Mixing"), `fx-coupure` (C, MusicRadar, "8 classic recipes for a perfect
+> drop"), `fx-descente` (C, Sweetwater, "5 Transition Effects..."), `fx-balayage` (I, choix de Claude, geste lu chez
+> Beat Kitchen) : pages lues le 30/12/2026 par l'outil de lecture web (resume d'un petit modele, pas le texte entier).
+> Moteur : `ReglagesFx` (quatre booleens), `ResultatFx::coupures`, `couperLigne`, coupe en fin de `composer()` et des
+> accords a l'export MIDI, `roles.fx.echo / coupure / descente / balayage` dans les recettes, rapport. Plugin :
+> `fx_echo`, `fx_coupure`, `fx_descente`, `fx_balayage` (Coupe / Allume) en fin de liste (118e a 121e), ranges comme
+> `fx_montee` (suivis par les pupitres, hors emplacements, poses par la banque) ; la coupure est dans la table du chef
+> (`couperTable`, `Table::coupureDebut / coupureFin`) et le fil audio fait taire les accords (`coupureDuTour`) ; panneau
+> de la voix FX : seconde rangee toujours visible. `version_etat` inchangee (un etat d'avant relit les options coupees).
+> Device Max pas refait : il parle par rang (113e = `fx`), les nouveaux sont apres. Banque : echo pour reggae, dub,
+> trip-hop, dub techno ; coupure pour hip-hop ; descente pour trap ; balayage pour ambient, techno roulante, chillout,
+> psytrance, dark psy, goa, techno (liens I `claude-db`) ; 22 presets gardent les FX muets (27 avant).
+> Mesures (`recettes/ecoute/mesures-db.md`, 11 formes) : chaque option 0 % -> 100 % a sa place (74 parties, 28 montees,
+> 28 entrees, 118 tranches), frappes 36 a 41 et courbe inchangees, 131 frappes et 10 rampes au plus par partie (la table
+> en garde 512 et 16, `rampesFxMax` monte de 8 a 16). Temoins : les 165 d'avant identiques sans `--refaire`, 8 nouveaux
+> (`ecoute/db-fx/`) ; `recettes/reference/` : seule la ligne "moteur 0.38.0" des cinq rapports change.
+> Ecoute : `recettes/ecoute/mp3/db-fx-suite.mp3` (5 min 28, sons de synthese d'`outils/rendu/rendre_mp3.py`, pas ecoute
+> par Claude) : 0:00 reggae sans echo, 0:55 avec (echos vers 1:06, 1:19, 1:32, 1:45) ; 1:50 pop sans coupure, 2:33 avec
+> (coupures 2:40 a 2:42 et 2:59 a 3:02) ; 3:15 trap sans descente, 3:47 avec (3:53 et 4:07) ; 4:18 electro sans
+> balayage, 4:53 avec (sommets vers 5:01 et 5:16). Captures avant / apres : `docs/captures-db/` (chef panneau FX ouvert,
+> pupitre FX ; 75, 100, 150 %).
+> Verifie le 30/12 sous Linux : tests du moteur et du plugin (29 sur 29), pluginval niveau 5, fiche et plugin d'accord,
+> repertoire 0 erreur ; a reglages par defaut, 0.1.50 et 0.1.51 sortent les memes notes aux memes echantillons (six cas
+> de 20 s compares, hors depot). Vu une fois sur neuf passes completes de `compost_routage` : "etape CF : memes FX aux
+> memes echantillons, blocs de 512 et de 97" en echec, pas revu ni seul (6 passes) ni sur la 0.1.50 (4 passes) ; cause
+> non trouvee (supposee : une table du chef qui arrive pendant la lecture du test). A surveiller dans Actions.
+> Laisse : seuil du balayage a 16 mesures (dans le plugin une partie est un cycle : il ne joue que pour un cycle de 16
+> mesures, soit ambient et techno roulante dans la banque ; `mesuresMinBalayageFx` a 8 si Fx le veut) ; la coupure vaut
+> meme FX muets ; pas de coupure dans la partition MusicXML ; swing et groove passent apres la coupure dans le plugin
+> (verifie a rythme droit seulement) ; une ligne retouchee (clip glisse) est coupee comme les autres ; forces des
+> frappes (100, 100, 110, 90) a regler a l'oreille ; pas de relecture par un second agent (aucun disponible dans cette
+> session : a faire avant la PR). Pas teste : Windows, Mac, Live.
+> Suite : DD (PR `commun:`, droz::ui).
 > Etape DT faite (30/12, chaine 9, tranche 1, version inchangee 0.1.50, moteur inchange) : temoins musicaux du moteur
 > (`docs/METHODE.md` 4.1 et 6.12, regle 26 de `paliers/CHAINE-9.md`). `moteur/tests/temoins.cpp` compose les 165
 > recettes du depot (`recettes/*.json`, `recettes/ecoute/**`) et compare ligne a ligne a `recettes/temoins/*.notes.txt`
@@ -17,7 +55,6 @@ Responsable : fx
 > passent par cos et pow, pas identiques au dernier chiffre entre Linux et Windows ; les cinq `reference/*.mid`
 > compares a l'octet les couvrent en partie) ; deux recettes qui ne different que par le titre ont le meme temoin ;
 > `docs/METHODE.md` 6.12 dit encore "a brancher" (fichier commun : PR `commun:` a part).
-> Suite : DB (suite des FX).
 > (30/12, chaine 9, cadrage, pas de code, version inchangee 0.1.50) : `paliers/CHAINE-9.md` (etapes DA,
 > DT, DB, DC, DD puis DE a DZ, regles 25 a 27, inventaire des controles par zone). Reponses de Fx du 16/12 versees dans
 > `DECISIONS.md` (G1 a G9 : champ Grille a retirer, glisse et ducking reglables, apprentissage MIDI, solo qui rend les

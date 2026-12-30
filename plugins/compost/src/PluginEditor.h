@@ -960,11 +960,12 @@ public:
         return *x[juce::jlimit (0, 3, k)];
     }
     // Etape AO (tests) : les reglages du contrechant (0 jeu, 1 place, 2 contraire).
-    // Etape CF (tests) : les reglages des FX (0 jeu, 1 montee, 2 courbe).
+    // Etape CF (tests) : les reglages des FX (0 jeu, 1 montee, 2 courbe ; etape DB : 3 echo, 4 coupure, 5 descente,
+    // 6 balayage).
     juce::Component& reglageFx (int k) noexcept
     {
-        juce::Component* x[] = { &fxJeu, &fxMontee, &fxCourbe };
-        return *x[juce::jlimit (0, 2, k)];
+        juce::Component* x[] = { &fxJeu, &fxMontee, &fxCourbe, &fxEcho, &fxCoupure, &fxDescente, &fxBalayage };
+        return *x[juce::jlimit (0, 6, k)];
     }
     juce::Component& reglageContrechant (int k) noexcept
     {
@@ -1273,6 +1274,9 @@ private:
     // Etape CF : les FX. Le jeu (menu de la voix), puis montee et courbe en facade.
     MenuSousPresets fxJeu;
     Crans fxMontee, fxCourbe;
+    // Etape DB : la suite des FX, quatre options a deux positions (Coupe / Allume), sur une seconde rangee du panneau de
+    // la voix, toujours ouverte.
+    Crans fxEcho, fxCoupure, fxDescente, fxBalayage;
     // Etape AG (question 6 b du 05/12) : swing, force des fantomes et ouverture du charley de la batterie ; le ternaire de
     // toute la piste (question 25 a) dans le bandeau superieur d'un chef.
     juce::Slider batterieSwing { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };

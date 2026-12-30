@@ -91,6 +91,10 @@
   "claude-cf": {
    "ref": "Claude, etape CF (chaine 8) : la voix FX de chaque preset, tiree de son champ fx (ecrit a CE1) ; ce que la voix ne sait pas encore faire (echos, coupures, envois) la laisse muette",
    "niveau": "I"
+  },
+  "claude-db": {
+   "ref": "Claude, etape DB (chaine 9) : les options de la voix FX (echo, coupure, descente de 808, balayage ; regles fx-echo, fx-coupure, fx-descente, fx-balayage) allumees par les presets dont le champ fx (ecrit a CE1) decrit l'idee ; place et longueur de chaque effet choisies par Claude",
+   "niveau": "I"
   }
  },
  "familles": [
@@ -424,7 +428,8 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-house-simple",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "Allumé"
    },
    "muets": [
     "batterie",
@@ -446,6 +451,11 @@
      "quoi": "FX en Transitions (champ fx : balayages lents)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage allume (cycle de 16 mesures : frappe 45 et courbe en aller-retour toutes les 8 mesures)",
+     "niveau": "I",
+     "source": "claude-db"
     }
    ]
   },
@@ -533,12 +543,12 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-one-drop",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_echo": "Allumé"
    },
    "muets": [
     "arpege",
-    "nappe",
-    "fx"
+    "nappe"
    ],
    "fx": "idee pour CF : echo (delai) sur le dernier skank de chaque partie",
    "liens": [
@@ -563,9 +573,9 @@
      "source": "claude-ce1"
     },
     {
-     "quoi": "FX muets : pas encore dans la voix FX (idee pour CF : echo (delai) sur le dernier skank de chaque p)",
+     "quoi": "FX : echo allume (frappe 42 sur le dernier temps fort de chaque partie), FX rendus en Discret",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "claude-db"
     }
    ]
   },
@@ -656,12 +666,12 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-steppers",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_echo": "Allumé"
    },
    "muets": [
     "arpege",
-    "contrechant",
-    "fx"
+    "contrechant"
    ],
    "fx": "idee pour CF : envois de delai et de reverb en coupures (le dub est une table de mixage)",
    "liens": [
@@ -681,9 +691,9 @@
      "source": "ableton"
     },
     {
-     "quoi": "FX muets : pas encore dans la voix FX (idee pour CF : envois de delai et de reverb en coupures (le )",
+     "quoi": "FX : echo allume (frappe 42 a la fin de chaque cycle : l'envoi de delai), FX rendus en Discret ; les coupures de table de mixage restent a faire a la main (la coupure du plugin ne vient qu'avant une partie plus forte, la Boucle n'en a pas)",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "claude-db"
     }
    ]
   },
@@ -715,12 +725,12 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap-simple",
     "groove": "MPC 62 %",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_echo": "Allumé"
    },
    "muets": [
     "arpege",
-    "contrechant",
-    "fx"
+    "contrechant"
    ],
    "fx": "echos sur la caisse claire",
    "liens": [
@@ -735,9 +745,9 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : pas encore dans la voix FX (echos sur la caisse claire)",
+     "quoi": "FX : echo allume (frappe 42 sur le 3e temps de la derniere mesure, celui de la caisse claire), FX rendus en Discret",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "claude-db"
     }
    ]
   },
@@ -841,12 +851,12 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap-simple",
     "groove": "MPC 62 %",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_coupure": "Allumé"
    },
    "muets": [
     "arpege",
-    "contrechant",
-    "fx"
+    "contrechant"
    ],
    "fx": "idee pour CF : coupure de tout sauf la batterie une mesure avant le refrain (drop de la basse)",
    "liens": [
@@ -871,9 +881,9 @@
      "source": "usine"
     },
     {
-     "quoi": "FX muets : pas encore dans la voix FX (idee pour CF : coupure de tout sauf la batterie une mesure a)",
+     "quoi": "FX : coupure allumee (tout sauf la batterie se tait une mesure avant le refrain, frappe 43), FX rendus en Discret",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "claude-db"
     }
    ]
   },
@@ -905,7 +915,8 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap-simple",
     "groove": "MPC 58 %",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "Allumé"
    },
    "muets": [
     "accords"
@@ -931,6 +942,11 @@
      "quoi": "FX en Transitions (champ fx : idee pour CF : balayage de bruit lent toutes les 8 mesures, pas d'impa)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8 : allonger les accords a 4 mesures pour l'entendre)",
+     "niveau": "I",
+     "source": "claude-db"
     }
    ]
   },
@@ -1703,13 +1719,13 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_echo": "Allumé"
    },
    "muets": [
     "melodie",
     "contrechant",
-    "arpege",
-    "fx"
+    "arpege"
    ],
    "fx": "echos d'accords",
    "liens": [
@@ -1724,9 +1740,9 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : pas encore dans la voix FX (echos d'accords)",
+     "quoi": "FX : echo allume (frappe 42 a la fin de chaque cycle, a envoyer dans le delai des accords), FX rendus en Discret",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "claude-db"
     }
    ]
   },
@@ -1902,7 +1918,8 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
-    "fx_jeu": "Plein"
+    "fx_jeu": "Plein",
+    "fx_balayage": "Allumé"
    },
    "muets": [
     "melodie",
@@ -1934,6 +1951,11 @@
      "quoi": "FX en Plein (champ fx : montee et impact comme en house, plus courts ; balayage de filtre sur )",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage allume (la courbe, a relier au filtre de l'arpege) ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8)",
+     "niveau": "I",
+     "source": "claude-db"
     }
    ]
   },
@@ -1967,7 +1989,8 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-roulante",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "Allumé"
    },
    "muets": [
     "melodie",
@@ -2000,6 +2023,11 @@
      "quoi": "FX en Transitions (champ fx : balayage de filtre continu, aucun impact)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage allume (cycle de 16 mesures : frappe 45 et courbe en aller-retour toutes les 8 mesures)",
+     "niveau": "I",
+     "source": "claude-db"
     }
    ]
   },
@@ -2033,7 +2061,8 @@
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
-    "fx_jeu": "Plein"
+    "fx_jeu": "Plein",
+    "fx_balayage": "Allumé"
    },
    "muets": [
     "accords"
@@ -2064,6 +2093,11 @@
      "quoi": "FX en Plein (champ fx : montee longue avant le retour du kick apres le break du milieu ; balay)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage allume (aller-retour, \"dans les deux sens\") ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8)",
+     "niveau": "I",
+     "source": "claude-db"
     }
    ]
   },
@@ -2226,7 +2260,8 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-trap-simple",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_descente": "Allumé"
    },
    "muets": [
     "contrechant"
@@ -2257,6 +2292,11 @@
      "quoi": "FX en Transitions (champ fx : idee pour CF : roulement de charleys et descente de 808 avant le refra)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : descente de 808 allumee (frappe 44 a l'entree du refrain, pas avant lui)",
+     "niveau": "I",
+     "source": "claude-db"
     }
    ]
   },
@@ -2343,7 +2383,8 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
-    "fx_jeu": "Plein"
+    "fx_jeu": "Plein",
+    "fx_balayage": "Allumé"
    },
    "muets": [
     "accords",
@@ -2385,6 +2426,11 @@
      "quoi": "FX en Plein (champ fx : montee et impact au retour du kick, balayage de bruit toutes les 8 mes)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8 : allonger les accords a 4 mesures pour l'entendre)",
+     "niveau": "I",
+     "source": "claude-db"
     }
    ]
   },
@@ -2485,7 +2531,8 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "Allumé"
    },
    "muets": [
     "accords",
@@ -2519,6 +2566,11 @@
      "quoi": "FX en Transitions (champ fx : balayage de bruit toutes les 8 mesures)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8 : allonger les accords a 4 mesures pour l'entendre)",
+     "niveau": "I",
+     "source": "claude-db"
     }
    ]
   },

@@ -33,7 +33,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 62; // etape CF : + muet et trois reglages des FX ; etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 66; // etape DB : + quatre options des FX ; etape CF : + muet et trois reglages des FX ; etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -702,6 +702,7 @@ private:
     // Etape Y : debut et fin, en noires, de l'accord de la case "indice" (un accord peut durer plusieurs cases).
     void bornesAccord (std::int64_t indice, double& debutAccord, double& finAccord) const noexcept;
     void frapper (const Attaque* attaques, int n, double date, int echantillon) noexcept;
+    bool coupureDuTour (double date, double& debut, double& fin) const noexcept; // etape DB
     void finir (double date, int echantillon) noexcept;
     void adopter() noexcept;
 
@@ -859,6 +860,10 @@ private:
     std::atomic<float>* pFxJeu = nullptr;
     std::atomic<float>* pFxMontee = nullptr;
     std::atomic<float>* pFxCourbe = nullptr;
+    std::atomic<float>* pFxEcho = nullptr; // etape DB
+    std::atomic<float>* pFxCoupure = nullptr;
+    std::atomic<float>* pFxDescente = nullptr;
+    std::atomic<float>* pFxBalayage = nullptr;
     std::atomic<float>* pBatteriePatron = nullptr;
     std::atomic<float>* pBatterieBasseKick = nullptr;
     std::atomic<float>* pBatterieRemplissage = nullptr;

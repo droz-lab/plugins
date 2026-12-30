@@ -92,7 +92,8 @@ void PluginEditor::placer()
                                      &accordsAccents, &melodieAccents, &groove,
                                      &nappeVoix, &nappeOuverture, &nappePlace, // etape AN
                                      &contrechantPlace, &contrechantContraire, // etape AO
-                                     &fxMontee, &fxCourbe }; // etape CF ; etape BA2 : les Clip suivent les portees
+                                     &fxMontee, &fxCourbe, // etape CF ; etape BA2 : les Clip suivent les portees
+                                     &fxEcho, &fxCoupure, &fxDescente, &fxBalayage }; // etape DB
     for (auto* x : cadreTout)
         x->setVisible (false); // places plus bas selon le cas
     boutonCC.setVisible (false);
@@ -325,6 +326,9 @@ void PluginEditor::placer()
             break;
         case compost_plugin::partieFx: // etape CF
             facade = { { &fxMontee, 2 }, { &fxCourbe, 3 } };
+            // Etape DB : les quatre options sur une seconde rangee, toujours ouverte (pas derriere "Plus" : retour R2 de
+            // Fx du 30/12, rien de cache).
+            avances = { { &fxEcho, 2 }, { &fxCoupure, 2 }, { &fxDescente, 2 }, { &fxBalayage, 2 } };
             break;
         default:
             // Accords : sur un chef le cycle (nombre d'accords, duree, sons), puis la conduite des voix et sa phrase ; le
@@ -359,7 +363,8 @@ void PluginEditor::placer()
         }
         avances.push_back ({ &boutonCC, 1 });
     }
-    const bool plusOuvert = ! avances.empty() && processor.plusOuvert (partie);
+    const bool toujoursOuvert = partie == compost_plugin::partieFx; // etape DB : la seconde rangee des FX, sans "Plus"
+    const bool plusOuvert = ! avances.empty() && (toujoursOuvert || processor.plusOuvert (partie));
     // Les reglages avances prennent les demi-colonnes libres de la rangee quand ils y tiennent (Arpege, Batterie, Accords
     // d'un pupitre) ; sinon une rangee dessous (Melodie, Accords d'un chef), prise a la partition.
     const auto demisDe = [] (const std::vector<Place>& v) { int n = 0; for (const auto& x : v) n += x.demis; return n; };
@@ -410,14 +415,14 @@ void PluginEditor::placer()
         constexpr int x0 = 14, yRangee = 38;
         const int largeur = xDemi (x0, 10) - m::gap + 14;
         panneauVoix.setSize (largeur, yRangee + hReglages + 10);
-        static const char* const quoi[compost_plugin::nbRoles] = { "jeu", "motif", "ordre", "densit\xc3\xa9", "patron", "motif", "jeu" };
+        static const char* const quoi[compost_plugin::nbRoles] = { "jeu", "motif", "ordre", "densit\xc3\xa9", "patron", "motif", "jeu", "jeu" }; // etape DB : le 8e (FX) manquait
         panneauVoix.titre = utf8 ("Réglages · ") + utf8 (nomDePortee (partie)) + utf8 (" · ") + utf8 (quoi[juce::jlimit (0, compost_plugin::nbRoles - 1, partie)]);
         fermerVoix.setBounds (largeur - 14 - 24, 8, 24, 24);
         auto& g = glisses[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, partie))];
         g.setBounds (xDemi (x0, 4), 10, fermerVoix.getX() - 12 - xDemi (x0, 4), 20);
         g.setVisible (true);
         zoneTitreRole = {};
-        plus.setVisible (! avances.empty());
+        plus.setVisible (! avances.empty() && ! toujoursOuvert);
         plus.setButtonText (plusOuvert ? utf8 ("Moins") : utf8 ("Plus"));
         // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat (Plus / Moins).
         plus.setBounds (x0, yRangee + 14, juce::jmin (demi, 72), m::row);

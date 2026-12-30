@@ -6,7 +6,7 @@ Regles et exemples : docs/METHODE.md. Le controle Verdict refuse une fiche absen
 Ce que l'assistant a du supposer se note "SUPPOSE : ...".
 -->
 
-Cette fiche decrit Compost tel qu'il est (version 0.1.50, chaine 8 : `paliers/CHAINE-8.md`) : un generateur MIDI
+Cette fiche decrit Compost tel qu'il est (version 0.1.51, chaine 9 : `paliers/CHAINE-9.md`) : un generateur MIDI
 harmonique, un chef qui compose avec le moteur (`moteur/`, base `savoir/`) et des pupitres qui jouent chacun un role
 de sa table, cales sur l'hote. `paliers/` et `DECISIONS.md` font foi pour la cible. Ce que chaque version a change :
 `FICHE-HISTORIQUE.md` (0.0.3 a 0.1.21), puis `NOTES.md` et les journaux `JOURNAL-ETAPES-*.md` ; le detail des tests de
@@ -207,6 +207,22 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   "joue" ou device Max) ou "Tous les roles" les joue. Export (ligne de commande, `"fx": { "jeu", "montee", "cc" }` dans
   `roles`, sur les sections de la recette et leur `partie`) : une piste FX au canal 8 avec sa courbe ; rapport. Mesures
   avant / apres : `recettes/ecoute/mesures-cf.md`.
+- Suite des FX (etape DB, 0.1.51, moteur 0.38.0 ; regles `fx-echo`, `fx-coupure`, `fx-descente`, `fx-balayage`) : quatre
+  options de la voix FX, coupees par defaut (toutes coupees : la 0.1.50 a la note pres), chacune sur son pad et
+  independante du jeu (Discret, Transitions, Plein). Echo (42) : une frappe sur le dernier temps fort de la derniere
+  mesure de chaque partie (3e temps en 4/4 ; premier temps si la mesure fait moins de 4 noires), tenue jusqu'a la fin de
+  la partie, force 100 : le pad porte l'echo (delai dans le Drum Rack). Coupure (43) : la derniere mesure avant une
+  partie plus forte (montee au sens de `fx-passage`), basse, accords, arpege, melodie, nappe, contrechant et ornements se
+  taisent (les notes en cours sont coupees a son debut), la batterie et les FX jouent ; frappe 43 tenue sur cette mesure,
+  force 100. La coupure se fait apres la composition des lignes (moteur : fin de `composer()`, et les accords a l'export
+  MIDI ; plugin : dans la table du chef, que chaque pupitre recoit, et dans le jeu des accords du fil audio) : elle vaut
+  meme si la voix FX est muette. Descente de 808 (44) : une frappe d'une mesure au premier temps d'une partie plus forte,
+  force 110, en plus de l'impact. Balayage (45) : dans une partie de 16 mesures ou plus, une frappe tenue 8 mesures
+  toutes les 8 mesures, force 90, et la courbe en aller-retour (4 mesures de 0 a 127, 4 mesures de 127 a 0), sans impact ;
+  une tranche qui toucherait la montee de fin de partie n'est pas jouee (la courbe y appartient a la montee). Export
+  (ligne de commande) : `"echo"`, `"coupure"`, `"descente"`, `"balayage"` (vrai / faux) dans `roles.fx` ; le rapport
+  les nomme et compte les mesures coupees. Pas de coupure dans la partition MusicXML (choix fait). Mesures avant /
+  apres : `recettes/ecoute/mesures-db.md`.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -257,6 +273,10 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | fx_jeu | FX : jeu (menu sous le nom de la voix, curseur dans le panneau de sa roue) | Discret, Transitions, Plein | Transitions | Etape CF (regles `fx-montee`, `fx-impact`, `fx-retombee`, `fx-egal`). Pose par la banque principale (18 presets sur 45 jouent des FX, les autres les coupent). Suivi par les pupitres, hors emplacements |
 | fx_montee | Montee (crans, en facade des FX) | 1, 2, 4, 8 mesures | 4 | Etape CF (regle `fx-montee`). Longueur de la montee avant une partie plus forte ; une partie Montee de la forme en est une entiere |
 | fx_courbe | Courbe (crans, en facade des FX) | Aucune, 74, 1, 71 | 74 | Etape CF. Le CC de la courbe des FX au canal 8 (Aucune : pas de CC) |
+| fx_echo | Echo (crans, en facade des FX) | Coupe, Allume | Coupe | Etape DB (regle `fx-echo`). Frappe 42 sur le dernier temps fort de la derniere mesure de chaque partie |
+| fx_coupure | Coupure (crans, en facade des FX) | Coupe, Allume | Coupe | Etape DB (regle `fx-coupure`). Derniere mesure avant une partie plus forte : tous les roles sauf la batterie et les FX se taisent ; frappe 43 tenue |
+| fx_descente | Descente (crans, en facade des FX) | Coupe, Allume | Coupe | Etape DB (regle `fx-descente`). Frappe 44 d'une mesure au premier temps d'une partie plus forte (descente de 808) |
+| fx_balayage | Balayage (crans, en facade des FX) | Coupe, Allume | Coupe | Etape DB (regle `fx-balayage`). Partie de 16 mesures ou plus : frappe 45 tenue 8 mesures toutes les 8, courbe en aller-retour, sans impact |
 | accordage | Accordage (Preferences, chef) | Tempere, 19 pas egaux, 31 pas egaux, Juste | Tempere | Etape BH (0.1.44, regle `accordage-micro`). Les memes notes sonnent a la hauteur de l'accordage : 19 pas (do# sous reb, tierces mineures presque pures), 31 pas (tierces majeures presque pures), juste sur la tonique (tierces pures, quinte du ii courte). Suivi par les pupitres avec la table ; dans les presets ; pas range dans les emplacements. Avant-dernier reglage. Avec un synthe MPE, ou la molette par canal pour une ligne |
 | micro_sortie | Sortie micro-tonale (Preferences, chef et pupitre) | MPE, Molette par canal | MPE | Etape BH. Sans effet en Tempere. MPE : une note par canal membre (2 a 16) et sa molette (+/-48). Molette par canal : canal du role, molette +/-2 ; juste pour une ligne, les notes tenues ensemble au plus pres. Propre a l'instance, jamais dans un preset. Dernier reglage |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
@@ -576,6 +596,12 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   aigu, Montee a la ride, Bruit montant au charley ouvert (un rond), Coup inverse au crash ; une partie sans FX le dit
   sur sa portee. Menu des trois jeux sous le nom ; en facade du panneau de sa roue : Montee, Courbe. Le selecteur montre
   les FX de la case comme des frappes. "FX" dans le menu "joue", la page de macros Motifs (8e macro) et le device Max.
+  Etape DB (0.1.51) : dans le meme panneau, sous Montee et Courbe, une rangee toujours visible (pas de "Plus") : Echo,
+  Coupure, Descente, Balayage, chacun Coupe / Allume (crans de droz::ui, info-bulle, double-clic = Coupe) ; le titre du
+  panneau nomme le jeu ("Reglages · FX · Jeu"). Sur la portee : Echo au tom medium, Coupure au charley au pied (une croix
+  sous la portee), Descente au tom basse, Balayage au charley ferme (une croix au-dessus) ; pendant une mesure coupee les
+  portees des roles tons sont vides. Le device Max n'est pas refait : il designe les reglages par leur rang, et les
+  quatre nouveaux sont en fin de liste (118e a 121e).
 - Contrechant (etape AO, 0.1.33) : sa portee juste sous celle de la Melodie (retiree par "x", remise par "+ Ajouter un
   role") ; sa colonne dans le bandeau des motifs (jusqu'a 0.1.47 ; depuis CC son menu sous son nom) ; ses reglages en
   facade : Place, Contraire ; ses voyants du critique sur sa portee. "Contrechant" dans le menu "joue" de l'en-tete. Les
@@ -891,6 +917,12 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   est compte depuis le debut du morceau avec la mesure courante : un changement de mesure en cours de morceau coupe
   tout et recale le cycle comme si toute la piste etait dans la nouvelle mesure (choix fait).
 - Lecture lancee avant la premiere composition : silence jusqu'a la mesure qui suit l'arrivee de la table.
+- Suite des FX (etape DB) : pas de coupure dans une partie d'une seule mesure (elle n'aurait rien joue), ni en Boucle ou
+  entre deux parties egales (aucune partie plus forte ne suit) ; l'echo joue aussi sur la derniere partie ; le balayage
+  ne joue pas dans une partie de moins de 16 mesures (dans le plugin une partie est un cycle : il faut 16 mesures de
+  cycle, par exemple 4 accords de 4 mesures) ; la coupure vaut meme FX muets ; une note tenue qui entre dans la mesure
+  coupee s'arrete a son debut ; a l'arret ou au saut, rien ne reste pendu. Toutes options allumees, jeu Plein, partie de
+  32 mesures : 131 frappes et 10 rampes au plus (la table en garde 512 et 16).
 - Aucun chef dans le processus : un pupitre coupe ce qui sonne, se tait et l'affiche ("AUCUN chef vu").
 - Plusieurs chefs : les pupitres suivent le premier declare (le pied l'affiche) ; s'il part ou passe pupitre, le
   suivant prend le relais en quelques dizaines de ms, sa table entre a la mesure suivante.
@@ -904,7 +936,7 @@ fil audio ni sur celui de l'interface.
 
 ## Comment on verifie
 
-Temoins musicaux (`moteur/tests/temoins.cpp`, `compost_moteur_temoins`, chaine 9, etape DT) : les 165 recettes du depot
+Temoins musicaux (`moteur/tests/temoins.cpp`, `compost_moteur_temoins`, chaine 9, etape DT) : les 173 recettes du depot
 redonnent, note a note, ce que garde `recettes/temoins/` (grilles, accords, notes de chaque role, courbe des FX,
 empreinte des notes de chaque piste exportee ; pas le pitch bend, les messages de controle ni l'accordage). Un
 changement de musique du moteur fait echouer la PR, celles d'Orbiter et de Cosmogony comprises, tant que les temoins ne
@@ -980,6 +1012,17 @@ dernier motif) et son etat ; interface : 7 cadenas sans toucher les menus, case 
 listes, bouton "±" a droite des cases ; pupitre sans cadenas. Test XM adapte (page hors plage : Libre).
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
+
+Etape DB (0.1.51, `etapeDB`, tests moteur "fx DB" et `compost_moteur_fx_suite_mesures`) : options coupees = aucune
+frappe 42 a 45, aucune coupure, frappes 36 a 41 et courbe identiques ; chaque option a sa place sur les 11 formes
+(`recettes/ecoute/mesures-db.md`) ; recette `roles.fx` (lue, export, rapport) ; deterministe ; temoins des 165 recettes
+d'avant inchanges, 8 nouveaux (`ecoute/db-fx/`). Plugin : quatre reglages en fin de liste (118e a 121e), Coupe par
+defaut, suivis par les pupitres, hors emplacements, sauves et relus, absents d'un etat d'avant = coupes ; table (mesure
+coupee sans role ton, batterie intacte, frappes 42 et 43 a leur place, boucle sans coupure, descente avec l'impact,
+balayage a partir de 16 mesures) ; lecture (canaux 1 a 6 muets dans la mesure coupee, batterie identique, frappe 43
+tenue, memes notes hors coupure, blocs de 512 et de 97, aucune note pendue, aucune allocation) ; pupitre Accords qui se
+tait avec le chef ; banque (reggae, hip-hop, trap, ambient) ; interface (six controles du panneau visibles, info-bulle,
+double-clic, sans recouvrement) ; captures `docs/captures-db/`.
 
 Etape CF (0.1.50, `etapeCF`, tests moteur "fx" et `compost_moteur_fx_mesures`) : passages lus sur l'energie ; forme
 electro (4 montees, 2 retombees, 4 impacts) ; impact au premier temps de chaque drop, coup inverse qui finit dessus,
@@ -1080,9 +1123,14 @@ DECISIONS.md).
 
 20. FX / Transitions (CF, R1) : SUPPOSE : a) passages lus sur l'energie des profils des parties (seuil 0,1), frappes 36
    a 41 pour un Drum Rack d'effets, CC 74 par defaut, Transitions par defaut, couleur grise ; b) a regler a l'oreille.
-   Pas encore : echos et envois de delai, coupures (tout sauf la batterie avant le refrain), descente de 808, balayage
-   toutes les 8 mesures dans une longue partie (idees du champ `fx` du repertoire : les presets concernes laissent les FX
-   muets). Sur une instance neuve, les FX sont poses et sonores en "Tous les roles" comme la nappe et le contrechant
+   Suite des FX (DB, 0.1.51) : SUPPOSE : c) echo, coupure, descente de 808 et balayage sont des options coupees par
+   defaut, chacune une frappe sur son pad (42 a 45) : c'est le Drum Rack qui fait le son (delai, souffle, 808, bruit
+   filtre), Compost ne pose pas d'envoi de delai ; d) la coupure fait taire tous les roles sauf la batterie, une mesure,
+   meme si la voix FX est muette ; e) l'echo tombe sur le 3e temps de la derniere mesure de chaque partie ; f) le
+   balayage demande une partie de 16 mesures : dans le plugin, ou une partie est un cycle de 4 a 8 mesures le plus
+   souvent, il ne joue que si le cycle fait 16 mesures (a baisser a 8 si Fx le veut : une ligne) ; g) les presets de la
+   banque dont le champ `fx` decrit une de ces idees allument l'option (liens I `claude-db`, a juger a l'oreille) ; les
+   forces (100, 100, 110, 90) a regler a l'oreille. Sur une instance neuve, les FX sont poses et sonores en "Tous les roles" comme la nappe et le contrechant
    (question 4). Pas de partie MusicXML ni de retouche glissee pour les FX (un clip FX glisse sur le chef est ecarte).
    La partie jouee prend l'energie de son reglage, ses voisines celle de leur profil (SUPPOSE). Ni swing ni groove sur
    les FX (le roulement reste droit). Forme enchainee, meme partie deux fois de suite (refrain, refrain), Instantane et
