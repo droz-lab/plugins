@@ -130,7 +130,7 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   L'étendue de la molette survit à une reprise. La fiche disait dix niveaux de table et un seul mode de mélange
   potard et message.
 - Laissé : le Rôle est passé de deux à quatre choix, une automation du Rôle faite en 0.2.0 est décalée (libre en 0.x,
-  `docs/METHODE.md` 5.7). CC 1 au repos à 127 et non à 0 : question ouverte de la fiche. Petit saut quand
+  `docs/METHODE.md` 5.7). CC 1 au repos à 127 et non à 0 : gardé, décidé par Fx le 30/12/2026 (sens de Compost). Petit saut quand
   l'Épaisseur passe par zéro ou qu'on change de rôle pendant un son (fiche, cas limites). Le test d'automation
   écoute derrière un filtre à 250 Hz, il verrait mal un clic né avant le filtre.
 

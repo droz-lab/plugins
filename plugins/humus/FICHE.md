@@ -227,9 +227,8 @@ façade à thème vient au palier 5, après une maquette.
 - SUPPOSE : les macros sont Énergie (CC 1), Souffle (CC 11), Éclat (CC 74), Timbre (CC 71), Épaisseur, Mouvement,
   Espace et Volume (CC 7), comme dans le plan. Un message de Compost baisse la macro à partir du potard, et 127 la
   laisse au potard : c'est ce que Compost envoie au repos et à l'arrêt.
-- SUPPOSE : un message à 127 laisse la macro au potard, y compris pour CC 1. Une molette de modulation de clavier,
-  qui repose à 0, baisse donc l'Énergie dès qu'on la touche. À trancher : garder ce sens (celui de Compost), ou
-  inverser CC 1 pour le jeu au clavier.
+- Décidé par Fx le 30/12/2026 : un message à 127 laisse la macro au potard, y compris pour CC 1 (le sens de
+  Compost). Une molette de modulation de clavier, qui repose à 0, baisse donc l'Énergie dès qu'on la touche.
 - SUPPOSE : Mouvement est pour l'instant une ondulation libre et fixe (timbre, filtre, léger vibrato), et Espace la
   largeur. Mouvement prendra les LFO au tempo du palier 3, Espace les effets du palier 4. Leurs identifiants restent.
 - SUPPOSE : les moteurs sont un seul menu de huit choix, tables et rapports de FM compris, pour garder les mêmes
