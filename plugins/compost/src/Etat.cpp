@@ -303,7 +303,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         osc.choisir (SortieOsc::adresseDefaut);
     nommerPresetCourant (state.getProperty ("preset_nom", {}).toString()); // etape BF : absent = aucun
     nommerPrincipal (state.getProperty ("principal", {}).toString()); // etape CE2 : absent ou inconnu = aucun
-    // Lien avec Humus : absent (avant 0.1.52) ou illisible = l'esthetique du preset principal pour tous les roles
+    // Lien avec Humus : absent (avant 0.1.52) ou illisible = celui du preset principal pour tous les roles
     // (aucun preset : aucun numero).
     if (const auto lus = juce::StringArray::fromTokens (state.getProperty ("jeux_sons", {}).toString(), ",", {});
         lus.size() == compost_plugin::nbRoles)

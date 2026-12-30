@@ -3,6 +3,18 @@
 Responsable : fx
 
 
+> Preset pour une seule voix (30/12, Compost 0.1.54, moteur inchange ; demande de Fx : "switch de presets par role") :
+> `poserPrincipalVoix`, sous-menu "Preset pour cette voix" du menu de chaque voix. Le preset d'une voix n'a pas d'etat a
+> lui : c'est le numero de `jeux_sons` (`principalDeVoix`), donc le son et la coche ne peuvent pas se contredire. Pose dans
+> toutes les parties deja reglees, parce que Humus n'a qu'un son par piste. CC 119 = 20 + `numero` du preset (champ fige
+> de `repertoire.json`), et plus l'esthetique : convenu avec le chantier Humus (0.6.0, un son par preset et par role).
+> Aucune note ne change tant qu'on n'utilise pas le sous-menu. Test `lienHumus`. Laisse : une voix retouchee dans Live
+> garde ses notes retouchees (comme avec le menu des motifs).
+> Batterie et FX envoient aussi leur numero (canaux 10 et 8), pour le Humus a 8 voix. Relecture par un second agent :
+> les reglages CC, ducking et molette de la voix revenaient au defaut, le nom du preset manquait dans les parties neuves
+> et survivait a un preset du morceau : corriges et testes (batterie, FX et corrections pas relus une seconde fois).
+> Laisse : re-choisir le meme preset au curseur de la banque dans un Set 0.1.52 n'envoie rien (le grand menu, si) ;
+> course improbable si l'hote change de partie pendant qu'on pose le preset.
 > Macro Duree sans effet (30/12, retour de Fx, Compost 0.1.53, moteur inchange) : une grille posee donnait a chaque case sa
 > propre duree des qu'elle differait du reglage Duree, qui n'avait alors plus prise. 20 des 45 presets de la banque
 > disaient 2 ou 4 mesures (hardcore : 1/2) avec une grille d'un accord par mesure : la macro n'y faisait rien, et la facade
@@ -24,7 +36,7 @@ Responsable : fx
 > cadenas perdu au rappel d'un preset : corriges. Aucune note ne change. Test `lienHumus`. Contrechant en sable, fond Papier et teintes sur
 > papier pris dans `droz::ui` (PR 417). Laisse : ouvrir un Set envoie le numero ; c'est Humus qui ignore un numero deja recu
 > (sinon il ecraserait un son regle a la main). Humus le recoit
-> depuis la 0.5.0 (PR 418) ; l'ensemble n'est pas encore essaye dans Live.
+> depuis la 0.5.0 (PR 418) ; essaye par Fx le 30/12 : les sons suivent.
 > Etape DB faite (30/12, chaine 9, tranche 1, Compost 0.1.51, moteur 0.38.0) : suite des FX, quatre options de la voix
 > FX, coupees par defaut (tout coupe : la 0.1.50 a la note pres). Echo (frappe 42, 3e temps de la derniere mesure de
 > chaque partie), Coupure (frappe 43 tenue ; derniere mesure avant une partie plus forte : tous les roles sauf la

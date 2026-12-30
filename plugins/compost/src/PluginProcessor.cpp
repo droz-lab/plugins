@@ -2135,11 +2135,11 @@ void PluginProcessor::envoyerMessages (double date, int echantillon) noexcept
 
 void PluginProcessor::envoyerJeuxSons (const compost_plugin::Table& t, int echantillon) noexcept
 {
-    // Un numero nouveau pour un role que joue l'instance : Humus, sur la piste de ce role, charge le son de l'esthetique.
+    // Un numero nouveau pour un role que joue l'instance : Humus, sur la piste de ce role, charge le son du preset.
     // CC et pas Program Change : un VST3 ne recoit pas les Program Change. Pas de retour au repos : ce n'est pas une courbe.
     for (int role = 0; role < compost_plugin::nbRoles; ++role)
     {
-        if (role == roleBatterie || role == roleFx || (! joueTout && role != roleJoue))
+        if (! joueTout && role != roleJoue)
             continue;
         const int jeu = juce::jmin (127, static_cast<int> (t.jeuxSons[static_cast<size_t> (role)]));
         if (jeu == 0 || jeu == jeuxEnvoyes[role])

@@ -138,6 +138,7 @@ class MenuSousPresets final : public juce::ComboBox
 {
 public:
     static constexpr int idExtras = 20000;
+    static constexpr int idBanque = 30000; // + indice : un preset de la banque principale, pour cette voix seule
     std::function<void (juce::PopupMenu&)> completer;
     std::function<void (int)> choisirExtra;
     juce::PopupMenu menuComplet() const; // le menu tel qu'il s'ouvre (tests)
@@ -1085,6 +1086,7 @@ private:
     void construirePreferences(); // etape CA : morceaux du constructeur (src/PluginEditor.cpp)
     void construirePanneaux();
     juce::PopupMenu menuBanquePrincipale() const;
+    juce::PopupMenu menuBanque (int coche, int premierId) const; // les presets par familles ; "coche" : indice, -1 aucun
     void choisirPrincipal (int indice);
     juce::String messagePrincipal; // le refus du dernier preset principal (vide : aucun)
     juce::String principalVu;      // le preset principal vu au dernier releve
