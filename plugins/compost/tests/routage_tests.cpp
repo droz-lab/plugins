@@ -15215,6 +15215,15 @@ void macroDuree()
             tourner (p, static_cast<float> (d) / 3.0f);
             const auto g = composer (p);
             vues.addIfNotAlreadyThere (g);
+            // La table jouee aussi (la grille texte lit les durees dans les reglages) : la longueur du cycle, en noires.
+            const auto& t = p.tableAffichee();
+            const auto pc = p.parCasesCourantes();
+            int demis = 0;
+            for (int i = 0; i < lire (p, "accords"); ++i)
+                demis += pc.duree[static_cast<size_t> (i)] != 0 ? demiMesuresDe (pc.duree[static_cast<size_t> (i)]) : (1 << d);
+            const double noires = t.cases * noiresParCase (t, 4.0), cycle = 2.0 * demis;
+            if (std::abs (noires - cycle) > 1.0e-6 && std::abs (noires - 2.0 * cycle) > 1.0e-6) // cycle impair : joue deux fois
+                fautes << x.id << " (cran " << d << " : table de " << noires << " noires, " << cycle << " attendues) ";
             if (d == duree && g != posee)
                 fautes << x.id << " (revenir a la duree du preset ne rend pas sa grille) ";
         }

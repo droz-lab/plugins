@@ -82,12 +82,17 @@ def plugin():
 
 def duree_courante(grille):
     # Grille texte : barres de mesure, accords d'une mesure a parts egales, "." tient l'accord d'avant, "%" redit la mesure
-    # (un accord qui la tient toute : il est prolonge). A egalite, la plus courte, comme le plugin.
-    durees = []
+    # (un accord qui la tient toute est prolonge, plusieurs accords sont rejoues). A egalite : la plus courte (le plugin,
+    # lui, garde d'abord celle du reglage Duree).
+    durees, avant = [], []
     for mesure in grille.split("|"):
         jetons = mesure.split()
+        if jetons == ["%"]:
+            jetons = avant if len(avant) > 1 else ["."]
+        else:
+            avant = jetons
         for j in jetons:
-            if j in (".", "%") and durees:
+            if j == "." and durees:
                 durees[-1] += 1 / len(jetons)
             else:
                 durees.append(1 / len(jetons))
