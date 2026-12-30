@@ -385,18 +385,23 @@ void PluginEditor::ouvrirNavigateur (bool oui)
     triggerAsyncUpdate();
 }
 
-void PluginEditor::chargerPreset (const Bibliotheque::Fiche& f)
+bool PluginEditor::chargerPreset (const Bibliotheque::Fiche& f)
 {
     auto e = ctx.e();
     if (! Bibliotheque::ouvrir (f, processor.banque, e))
-        return dire (fr ("Preset illisible : ") + f.nom);
+    {
+        dire (fr ("Preset illisible : ") + f.nom);
+        return false;
+    }
     ctx.oublierPoints();
     ctx.vue.preset = f.cle();
     ctx.vue.rang = e.lanes[0].uid;
     ctx.vue.module = -1;
     ctx.vue.bloc = 0;
     processor.remplacer (std::move (e));
+    biblio.charge (f);
     ctx.suite();
+    return true;
 }
 
 void PluginEditor::exporter()
@@ -408,7 +413,9 @@ void PluginEditor::exporter()
     {
         if (q.getResult() == juce::File())
             return;
-        const auto f = q.getResult().withFileExtension (Bibliotheque::extPreset);
+        auto f = q.getResult();
+        if (! f.hasFileExtension (Bibliotheque::extPreset)) // ajoutee ici : la boite n'a pas pu avertir d'un remplacement
+            f = f.getSiblingFile (f.getFileName() + Bibliotheque::extPreset).getNonexistentSibling();
         dire (Bibliotheque::ecrirePreset (f, ctx.e(), f.getFileNameWithoutExtension(), biblio.categorie.getText(), processor.banque) ? fr ("Preset exporté, avec ses samples.") : fr ("Écriture impossible à cet endroit."));
     });
 }
@@ -423,8 +430,8 @@ void PluginEditor::recevoir (const juce::File& f)
     if (r.hasFileExtension (Bibliotheque::extAutomation))
         return dire (r.getFileNameWithoutExtension() + fr (" rangé dans User : bouton Presets d'une lane."));
     biblio.relire();
-    chargerPreset ({ r.getFileNameWithoutExtension(), r.getParentDirectory().getFileName(), -1, r });
-    dire (r.getFileNameWithoutExtension() + fr (" rangé dans ") + r.getParentDirectory().getFileName() + ".");
+    if (chargerPreset ({ r.getFileNameWithoutExtension(), r.getParentDirectory().getFileName(), -1, r }))
+        dire (r.getFileNameWithoutExtension() + fr (" rangé dans ") + r.getParentDirectory().getFileName() + ".");
 }
 
 void PluginEditor::outil (bool q)

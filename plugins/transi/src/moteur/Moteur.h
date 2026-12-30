@@ -41,6 +41,8 @@ struct Plan
 using PlanPtr = std::shared_ptr<const Plan>;
 /** De combien la tonalite voulue decale le patch, en demi-tons (-6 a 5). 0 si elle n'est pas choisie. */
 int decalageTon (const Etat& e, const Banque& banque);
+/** Une tonalite choisie : celle du patch est trouvee une fois, puis gardee. Sinon changer un pitch deplacerait la reference avec lui. */
+void figerCle (Etat& e, const Banque& banque);
 /** precedent : pour garder a chaque lane la voie qu'elle avait. */
 PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent = nullptr, const Directs* hote = nullptr);
 

@@ -175,6 +175,7 @@ void PluginProcessor::recevoirParametres()
 
 void PluginProcessor::publier()
 {
+    figerCle (courant, banque);
     {
         // Le plan d'abord : il sait ce que l'hote affiche encore, le son ne joue jamais une valeur pour une autre lane
         const auto hote = directs();

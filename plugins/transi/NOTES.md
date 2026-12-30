@@ -106,6 +106,9 @@ Connu : 10 granulaires a fond avec tous les effets depassent le temps reel (137 
   utilise les controles `droz::ui`. Fichiers dans Documents/Droz/Transi, `DROZ_DONNEES` pour les tests.
 - Un preset recu (`.transi`) s'ajoute en usine en le relisant puis en l'ecrivant dans `PresetsUsine.h`, a la fin de la liste.
 
+- Relecture avant sortie (second agent, dix points, tous corriges avec leurs tests) : 64 samples au plus meme quand un geste coupe un voisin,
+  tonalite du patch trouvee une fois puis gardee (`figerCle`), deux presets du meme nom jamais confondus, noms interdits par Windows.
+
 ## Mesures
 
 - Calcul : 9 a 22 % d'un coeur selon le preset (machine de test chargee), une lane coupee 0.

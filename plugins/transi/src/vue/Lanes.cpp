@@ -84,7 +84,7 @@ Fader::Fader (Contexte& contexte, int i) : SansClicDroit<juce::Slider> (juce::Sl
         const auto* l = ctx.lane (uid);
         return l != nullptr && l->automatise (id) ? juce::String ("courbe") : texteDe (id, (float) v);
     };
-    valueFromTextFunction = [this] (const juce::String& t) { return (double) norme (id, (float) t.replaceCharacter (',', '.').getDoubleValue()); };
+    valueFromTextFunction = [this] (const juce::String& t) { return (double) normeDepuisTexte (id, t); };
     setDoubleClickReturnValue (true, norme (id, 0));
     setWantsKeyboardFocus (false);
     setSliderSnapsToMousePosition (false);

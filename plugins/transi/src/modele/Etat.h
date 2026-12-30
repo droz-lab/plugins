@@ -153,6 +153,7 @@ struct Etat
     juce::String preset;
     int cle = -1;  // tonalite dans laquelle le patch est ecrit (0 = do), -1 = a deviner
     int ton = -1;  // tonalite voulue, -1 = celle d'origine
+    bool cleDevinee = false; // cle trouvee au moment ou la tonalite a ete choisie, oubliee quand on revient a l'origine
 
     double duree (double bpm) const noexcept { return mesures * 240.0 / bpm; }
     /** Toutes les lanes, master compris. */

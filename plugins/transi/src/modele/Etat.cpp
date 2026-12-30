@@ -353,7 +353,7 @@ void recouvrir (Lane& l, int num, const Durees& durees, double bpm, const std::f
         return;
     const double s = 60.0 / bpm, a = q->temps * s, z = a + Bloc (*q, durees (q->id), bpm).longueur;
     std::vector<RefSample> garde;
-    int neuf = numLibre (l);
+    int neuf = numLibre (l), total = (int) l.blocs.size(); // un bloc coupe en deux en ajoute un
     for (const auto& o : l.blocs)
     {
         const double sec = durees (o.id);
@@ -376,13 +376,16 @@ void recouvrir (Lane& l, int num, const Durees& durees, double bpm, const std::f
             g.pentes[1] = 0;
             garde.push_back (g);
         }
-        if (oz - z >= blocMin && (int) garde.size() < maxBlocs)
+        if (const bool deux = a - oa >= blocMin; oz - z >= blocMin && (! deux || total < maxBlocs))
         {
             d = tirerBloc (o, sec, bpm, true, z - oa);
             d.fondus[0] = 0;
             d.pentes[0] = 0;
-            if (a - oa >= blocMin)
+            if (deux)
+            {
                 d.num = neuf++;
+                ++total;
+            }
             garde.push_back (d);
         }
     }
@@ -530,7 +533,7 @@ void changerType (Lane& l, Type t)
             f.cible = vol;
             f.on = false; // plutot que de le laisser bouger autre chose
         }
-    if (t == Type::audio && l.blocs.empty()) // le son du granulaire suit, pose sur la ligne centrale
+    if (t == Type::audio && l.blocs.empty()) // les samples d'avant reviennent ; sinon le son du granulaire suit, sur la ligne centrale
     {
         l.blocs = { l.smp };
         l.blocs[0].num = 1;
@@ -668,6 +671,7 @@ void assainir (Etat& e)
     });
     e.cle = e.cle >= 0 && e.cle < 12 ? e.cle : -1;
     e.ton = e.ton >= 0 && e.ton < 12 ? e.ton : -1;
+    e.cleDevinee = e.cleDevinee && e.cle >= 0;
 }
 
 // ---------------------------------------------------------------- projet
@@ -785,9 +789,8 @@ juce::ValueTree laneVersArbre (const Lane& l)
         pose ("couleur", l.couleur);
     if (l.type == Type::grain)
         pose ("son", l.smp.id);
-    if (l.type == Type::audio)
-        for (const auto& s : l.blocs)
-            t.appendChild (blocVersArbre (s), nullptr);
+    for (const auto& s : l.blocs) // meme en synthe ou granulaire : ils reviennent si la lane redevient Audio
+        t.appendChild (blocVersArbre (s), nullptr);
 
     juce::ValueTree v ("VALEURS");
     for (int i : reglagesDe (l.type))
@@ -874,7 +877,7 @@ static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
         if (v.hasProperty (reglage (i).cle))
             l.v[(size_t) i] = (float) v[reglage (i).cle];
     for (const auto& c : t)
-        if (c.hasType ("BLOC") && type == Type::audio)
+        if (c.hasType ("BLOC") && ! master)
             l.blocs.push_back (blocDepuisArbre (c));
     if (type == Type::sample || (type == Type::audio && ! t.hasProperty ("lfoPre"))) // un seul son par lane, avant la 0.3.0
     {
@@ -920,6 +923,7 @@ juce::ValueTree versArbre (const Etat& e)
     t.setProperty ("preset", e.preset, nullptr);
     t.setProperty ("cle", e.cle, nullptr);
     t.setProperty ("ton", e.ton, nullptr);
+    t.setProperty ("cleDevinee", e.cleDevinee, nullptr);
     for (const auto& m : e.maitresses)
     {
         juce::ValueTree c ("MAITRESSE");
@@ -948,6 +952,7 @@ bool depuisArbre (const juce::ValueTree& t, Etat& e)
     n.preset = t["preset"].toString();
     n.cle = t.getProperty ("cle", -1);
     n.ton = t.getProperty ("ton", -1);
+    n.cleDevinee = t["cleDevinee"];
     n.master = nouvelleLane (Type::master, uidMaster);
     for (const auto& c : t)
     {

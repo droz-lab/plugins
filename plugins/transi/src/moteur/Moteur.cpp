@@ -53,10 +53,8 @@ static juce::uint64 empreinte (const Lane& l, bool master)
     return h;
 }
 
-int decalageTon (const Etat& e, const Banque& banque)
+static int cleDuPatch (const Etat& e, const Banque& banque)
 {
-    if (e.ton < 0)
-        return 0;
     int cle = e.cle;
     for (const auto& l : e.lanes)
     {
@@ -74,7 +72,21 @@ int decalageTon (const Etat& e, const Banque& banque)
     for (const auto& l : e.lanes)
         if (cle < 0 && l.type == Type::synth && sert (l, wt_lvl))
             cle = l.ch[chNote] % 12;
+    return cle;
+}
+
+int decalageTon (const Etat& e, const Banque& banque)
+{
+    const int cle = e.ton < 0 ? -1 : cleDuPatch (e, banque);
     return cle < 0 ? 0 : (e.ton - cle + 18) % 12 - 6;
+}
+
+void figerCle (Etat& e, const Banque& banque)
+{
+    if (e.ton >= 0 && e.cle < 0)
+        e.cleDevinee = (e.cle = cleDuPatch (e, banque)) >= 0;
+    else if (e.ton < 0 && std::exchange (e.cleDevinee, false))
+        e.cle = -1;
 }
 
 PlanPtr fairePlan (const Etat& e, Banque& banque, const Plan* precedent, const Directs* hote)

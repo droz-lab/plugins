@@ -38,6 +38,8 @@ public:
     /** Relit le disque et refait la liste. */
     void relire();
     /** Le preset d'avant ou d'apres dans la liste montree. */
+    /** Ce preset vient d'etre charge : le nom et la categorie du bas le suivent. */
+    void charge (const Bibliotheque::Fiche& f);
     void voisin (int d);
     /** Celui qui est charge, s'il se retrouve dans la bibliotheque. */
     const Bibliotheque::Fiche* courant() const;

@@ -1429,6 +1429,55 @@ void audio()
             y.ton = 7;
             verifie (std::abs (frequence (rendre (y, banque)->son, 48000, 1, 2) / f0 - std::exp2 (-2 / 12.0)) < .005, "tonalite : les synthes suivent, au plus court");
         }
+        { // tonalite choisie : la reference est trouvee une fois, chaque reglage garde son effet
+            auto e = nu();
+            e.cle = -1;
+            const int note = e.lanes[0].ch[chNote];
+            e.ton = (note + 3) % 12;
+            figerCle (e, banque);
+            const bool prise = e.cle == note % 12 && e.cleDevinee && decalageTon (e, banque) == 3;
+            e.lanes[0].ch[chNote] = note + 2;
+            figerCle (e, banque);
+            const bool tient = decalageTon (e, banque) == 3;
+            e.ton = -1;
+            figerCle (e, banque);
+            const bool oubliee = e.cle == -1 && ! e.cleDevinee;
+            e.cle = 4; // celle d'un preset ne s'oublie pas
+            e.ton = 5;
+            figerCle (e, banque);
+            e.ton = -1;
+            figerCle (e, banque);
+            verifie (prise && tient && oubliee && e.cle == 4, "tonalite choisie : bouger la note de base s'entend encore, l'origine revient");
+        }
+        { // 64 samples au plus, meme quand un geste en coupe un en deux
+            auto e = pose (sinus, 0);
+            auto& l = e.lanes[0];
+            const auto modele = l.blocs[0];
+            l.blocs.clear();
+            const double pas = Bloc (modele, durees (modele.id), 120).longueur * 2;
+            for (int i = 0; i < maxBlocs; ++i)
+            {
+                auto b = modele;
+                b.num = i + 1;
+                b.temps = i * pas;
+                l.blocs.push_back (b);
+            }
+            for (int i = 0; i < 6; ++i)
+            {
+                auto b = *blocDe (l, 60 + (i % 2));
+                const double sec = durees (b.id), t = (i * 5 + 2) * pas;
+                b = tirerBloc (b, sec, 120, false, .2 - Bloc (b, sec, 120).longueur);
+                b.temps = t + .1;
+                poserBloc (l, b, Bouge::tout, durees, 120);
+            }
+            Etat f;
+            const bool lu = depuisArbre (versArbre (e), f);
+            verifie (lu && l.blocs.size() == (size_t) maxBlocs && f.lanes[0].blocs.size() == l.blocs.size(), "64 samples au plus : rien ne se perd a la relecture (" + juce::String ((int) l.blocs.size()) + ")");
+            changerType (l, Type::synth);
+            verifie (depuisArbre (versArbre (e), f), "relu en synthe");
+            changerType (f.lanes[0], Type::audio);
+            verifie (f.lanes[0].blocs.size() == (size_t) maxBlocs, "Audio, Synthe, projet rouvert, Audio : les samples reviennent");
+        }
         { // pre et post
             for (const bool lfo : { false, true })
             {
@@ -2033,6 +2082,38 @@ void gestesAudio()
             n.choisir ("Tonal riser");
             e.chargerPreset (n.montres[0]);
             verifie (p->etat().ton == 5, "la tonalite choisie reste quand on change de preset");
+        }
+        { // deux presets du meme nom, fleches, noms
+            const auto ecrire = [&] (const char* c) { const auto fic = Bibliotheque::fichierPour ("Riser", c); return Bibliotheque::ecrirePreset (fic, p->etat(), "Riser", c, p->banque) ? fic : juce::File(); };
+            const auto premier = ecrire ("Whoosh"), dx = ecrire ("User");
+            n.relire();
+            p->vue.preset = {}; // projet rouvert : seul le nom est connu
+            p->changer ([] (Etat& x) { x.preset = "Riser"; });
+            n.supprimer();
+            n.supprimer();
+            verifie (n.courant() == nullptr && premier.existsAsFile() && dx.existsAsFile(), "deux presets du meme nom : aucun n'est supprime a la place de l'autre");
+            n.choisir ("User");
+            bool suit = true;
+            for (size_t i = 0; i < n.montres.size() && n.nom.getText() != "Riser"; ++i)
+            {
+                n.voisin (1);
+                suit = suit && n.courant() != nullptr && n.nom.getText() == n.courant()->nom && n.categorie.getText() == n.courant()->categorie;
+            }
+            verifie (suit && n.nom.getText() == "Riser" && n.categorie.getText() == "User" && n.courant() != nullptr && n.courant()->fichier == dx, "les fleches remplissent le nom et la categorie");
+            n.nom.setText ("riser F#", false);
+            n.categorie.setText ("Downfall", juce::dontSendNotification);
+            n.renommer();
+            const auto la = Bibliotheque::fichierPour ("riser F#", "Downfall");
+            verifie (la.existsAsFile() && ! dx.exists() && la.getFileNameWithoutExtension() == "riser F#" && la.loadFileAsString().contains ("categorie=\"Downfall\""), "renommer : le diese reste, la categorie est dans le fichier");
+            n.nom.setText ("Riser F#", false);
+            n.renommer();
+            verifie (Bibliotheque::fichierPour ("Riser F#", "Downfall").getParentDirectory().findChildFiles (juce::File::findFiles, false, "Riser F#*").size() == 1, "changer une majuscule renomme vraiment");
+            verifie (Bibliotheque::nomDeFichier ("con") == "_con" && Bibliotheque::nomDeFichier ("Com1.x") == "_Com1.x" && Bibliotheque::nomDeFichier ("a\tb") == "ab" && Bibliotheque::nomDeFichier ("Contre") == "Contre", "noms interdits par Windows");
+            const auto vide = juce::File::createTempFile (".transi");
+            vide.replaceWithText ("<PRESET categorie=\"User\"/>");
+            juce::String erreur;
+            verifie (Bibliotheque::importer (vide, erreur) == juce::File() && erreur.isNotEmpty(), "preset vide : refuse");
+            vide.deleteFile();
         }
         n.choisir ("Whoosh");
         e.chargerPreset (n.montres[0]);

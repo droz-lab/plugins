@@ -98,7 +98,7 @@ public:
     transi::vue::Detail& panneau() noexcept { return detail; }
     transi::vue::Navigateur& navigateur() noexcept { return biblio; }
     transi::vue::Saisie& saisie() noexcept { return nommer; }
-    void chargerPreset (const transi::Bibliotheque::Fiche& f);
+    bool chargerPreset (const transi::Bibliotheque::Fiche& f);
     /** Ce que demande un fichier depose : audio ou granulaire. */
     juce::PopupMenu menuDepot (const juce::File& f, int uid, double u);
 

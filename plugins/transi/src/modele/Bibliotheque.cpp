@@ -124,9 +124,16 @@ juce::StringArray Bibliotheque::categories()
 
 juce::String Bibliotheque::nomDeFichier (const juce::String& nom)
 {
-    auto n = juce::File::createLegalFileName (nom.trim()).substring (0, 60).trim();
+    juce::String propre;
+    for (auto c = nom.trim().getCharPointer(); ! c.isEmpty(); ++c)
+        if (*c >= 32 && *c != 127)
+            propre << juce::String::charToString (*c == '#' ? (juce::juce_wchar) 0xe000 : *c); // un diese est permis partout, JUCE l'enlevait
+    auto n = juce::File::createLegalFileName (propre).replaceCharacter ((juce::juce_wchar) 0xe000, '#').substring (0, 60).trim();
     while (n.endsWithChar ('.') || n.startsWithChar ('.')) // Windows refuse un point au bout, un point devant cache le fichier
         n = n.trimCharactersAtEnd (". ").trimCharactersAtStart (". ");
+    static const juce::StringArray reserves { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
+    if (reserves.contains (n.upToFirstOccurrenceOf (".", false, false).trim(), true)) // noms interdits par Windows
+        n = "_" + n;
     return n;
 }
 
@@ -251,13 +258,19 @@ juce::String Bibliotheque::deplacer (const Fiche& f, const juce::String& nom, co
     if (f.usine >= 0 || nomDeFichier (nom).isEmpty())
         return juce::String::fromUTF8 ("Donne-lui un nom.");
     const auto cible = fichierPour (nom, categorie);
-    if (cible == f.fichier)
+    if (cible.getFullPathName() == f.fichier.getFullPathName())
         return {};
     // sur un disque qui ne distingue pas les majuscules, changer la casse n'ecrase rien
-    if (cible.exists() && ! cible.getFullPathName().equalsIgnoreCase (f.fichier.getFullPathName()))
+    if (cible.exists() && cible != f.fichier)
         return juce::String::fromUTF8 ("Un preset porte déjà ce nom dans ") + categorie + ".";
     if (! cible.getParentDirectory().createDirectory().wasOk() || ! f.fichier.moveFileTo (cible))
         return juce::String::fromUTF8 ("Impossible d'écrire dans ") + cible.getParentDirectory().getFullPathName();
+    if (auto t = lireArbre (cible, "PRESET"); t.isValid()) // envoye a quelqu'un, il arrive dans la bonne categorie
+    {
+        t.setProperty ("nom", cible.getFileNameWithoutExtension(), nullptr);
+        t.setProperty ("categorie", cible.getParentDirectory().getFileName(), nullptr);
+        ecrireArbre (cible, t);
+    }
     relire();
     if (const int i = etoiles.indexOf (f.cle()); i >= 0)
     {
@@ -288,7 +301,7 @@ juce::File Bibliotheque::importer (const juce::File& f, juce::String& erreur)
         if (lireAutomation (f, a))
             cible = fichierAutomation (f.getFileNameWithoutExtension());
     }
-    else if (const auto t = lireArbre (f, "PRESET"); t.isValid())
+    else if (const auto t = lireArbre (f, "PRESET"); t.isValid() && t.getChildWithName ("TRANSI").isValid())
         cible = fichierPour (f.getFileNameWithoutExtension(), t["categorie"].toString());
     if (cible == juce::File())
     {

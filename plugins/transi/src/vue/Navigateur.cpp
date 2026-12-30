@@ -159,11 +159,6 @@ Navigateur::Navigateur (Contexte& contexte) : ctx (contexte)
             return filtrer();
         }
         charger (f);
-        nom.setText (f.nom, false);
-        categorie.setText (f.categorie, juce::dontSendNotification);
-        aConfirmer = {};
-        liste.repaint();
-        resized();
     };
     vue.setViewedComponent (&liste, false);
     vue.setScrollBarsShown (true, false);
@@ -215,14 +210,24 @@ const Bibliotheque::Fiche* Navigateur::courant() const
 {
     const auto n = ctx.e().preset.upToLastOccurrenceOf (" *", false, false);
     const Bibliotheque::Fiche* parNom = nullptr;
+    int combien = 0;
     for (const auto& f : tous)
         if (f.nom == n)
         {
             if (f.cle() == ctx.vue.preset)
                 return &f;
-            parNom = parNom == nullptr ? &f : parNom;
+            parNom = &f;
+            ++combien;
         }
-    return parNom;
+    return combien == 1 ? parNom : nullptr; // deux du meme nom : plutot aucun que le mauvais
+}
+void Navigateur::charge (const Bibliotheque::Fiche& f)
+{
+    nom.setText (f.nom, false);
+    categorie.setText (f.categorie, juce::dontSendNotification);
+    aConfirmer = {};
+    resized();
+    repaint();
 }
 void Navigateur::voisin (int d)
 {
@@ -295,7 +300,7 @@ void Navigateur::supprimer()
     {
         aConfirmer = "effacer" + f.cle();
         resized();
-        return ctx.dire (fr ("Clique encore pour mettre ") + f.nom + fr (" à la corbeille."));
+        return ctx.dire (fr ("Clique encore pour mettre ") + f.nom + " (" + f.categorie + fr (") à la corbeille."));
     }
     apres (ctx.p.bibliotheque.supprimer (f), f.nom + fr (" est à la corbeille. Le son en cours reste."));
 }
