@@ -27,11 +27,7 @@ namespace breath
             t.setProperty ("autoThr", r.autoThreshold, nullptr);
             t.setProperty ("softMax", r.softMax, nullptr);
             t.setProperty ("kickBass", r.kickBass, nullptr);
-            t.setProperty ("avantMax", r.beforeKick.maxReduction, nullptr);
-            t.setProperty ("avantHaut", r.beforeKick.highHz, nullptr);
-            t.setProperty ("avantAttaque", r.beforeKick.attackMs, nullptr);
-            t.setProperty ("avantRelease", r.beforeKick.releaseMs, nullptr);
-            t.setProperty ("avantSeuilAuto", r.beforeKick.autoThreshold, nullptr);
+            t.setProperty ("replaced", r.replaced, nullptr);
             t.setProperty ("autoOffset", r.autoOffset, nullptr);
             t.setProperty ("detailLow", r.detailLow, nullptr);
             t.setProperty ("detailHigh", r.detailHigh, nullptr);
@@ -83,11 +79,7 @@ namespace breath
             r.autoThreshold = t.getProperty ("autoThr", r.autoThreshold);
             r.softMax      = t.getProperty ("softMax", r.softMax);
             r.kickBass     = t.getProperty ("kickBass", r.kickBass);
-            r.beforeKick.maxReduction  = t.getProperty ("avantMax", r.beforeKick.maxReduction);
-            r.beforeKick.highHz        = t.getProperty ("avantHaut", r.beforeKick.highHz);
-            r.beforeKick.attackMs      = t.getProperty ("avantAttaque", r.beforeKick.attackMs);
-            r.beforeKick.releaseMs     = t.getProperty ("avantRelease", r.beforeKick.releaseMs);
-            r.beforeKick.autoThreshold = t.getProperty ("avantSeuilAuto", r.beforeKick.autoThreshold);
+            r.replaced     = t.getProperty ("replaced", r.replaced);
             r.autoOffset   = t.getProperty ("autoOffset", r.autoOffset);
             r.detailLow    = t.getProperty ("detailLow", r.detailLow);
             r.detailHigh   = t.getProperty ("detailHigh", r.detailHigh);
@@ -131,6 +123,43 @@ namespace breath
                         st.appendChild (relationToTree (src, dst, origine), nullptr);
                 }
             st.setProperty ("explicit", true, nullptr);
+            return st;
+        }
+
+        // Projets de la 0.3.0 : Kick Bass était une case de la relation entre deux pistes. Il passe par l'entrée sidechain :
+        // mêmes réglages sur la nouvelle source, et l'ancienne relation, revenue à ses réglages d'avant, en bypass.
+        juce::ValueTree withSidechainKickBass (juce::ValueTree st)
+        {
+            std::set<juce::String> done;
+            for (const auto& c : st)
+                if (c.hasType ("Relation") && c["src"].toString() == "sidechain") done.insert (c["dst"].toString());
+            for (int i = 0, n = st.getNumChildren(); i < n; ++i)
+            {
+                auto c = st.getChild (i);
+                if (! c.hasType ("Relation") || c["src"].toString() == "sidechain" || ! (bool) c.getProperty ("kickBass", false))
+                    continue;
+                const auto r = treeToRelation (c);
+                const auto dst = c["dst"].toString();
+                if (r.assigned && done.insert (dst).second)
+                {
+                    auto k = RelationSettings::kickDefaults();
+                    k.assigned = true;
+                    k.enabled = r.enabled;
+                    k.amount = r.amount;
+                    k.maxReduction = r.maxReduction;
+                    k.threshold = r.threshold;
+                    k.highHz = r.highHz;
+                    k.attackMs = r.attackMs;
+                    k.releaseMs = r.releaseMs;
+                    st.appendChild (relationToTree ("sidechain", dst, k), nullptr);
+                }
+                for (auto [now, before] : { std::pair { "maxRed", "avantMax" }, { "high", "avantHaut" }, { "attack", "avantAttaque" },
+                                            { "release", "avantRelease" }, { "autoThr", "avantSeuilAuto" } })
+                    if (c.hasProperty (before)) c.setProperty (now, c[before], nullptr);
+                c.setProperty ("kickBass", false, nullptr);
+                c.setProperty ("replaced", r.enabled, nullptr);
+                c.setProperty ("enabled", false, nullptr);
+            }
             return st;
         }
 
@@ -325,9 +354,9 @@ namespace breath
                 if (r.slot >= 0 && r.slot < kNumSlots) used[(size_t) r.slot] = true;
             }
 
-            for (int u = 0; u < kMaxInstances; ++u)
+            for (int u = 0; u < kNumSources; ++u)
             {
-                if (u == l || ! slots[(size_t) u].active.load() || ! isRelationVisible (u, l))
+                if (u == l || ! isRelationVisible (u, l))
                     continue;
                 auto& r = relationModel[keyFor (u, l)];
                 if (relationModel.count (keyFor (u, l)) && r.slot >= 1)
@@ -355,6 +384,7 @@ namespace breath
             for (auto& [k, r] : relationModel)
                 if (k.second == lid && r.assigned && r.slot == slot)
                 {
+                    if (k.first == kSidechainId) return displayName (kSidechain);
                     const int src = slotForId (k.first);
                     if (src >= 0) return displayName (src);
                 }
@@ -431,6 +461,7 @@ namespace breath
 
     juce::String BreathHub::displayName (int s) const
     {
+        if (s == kSidechain) return "Sidechain";
         const auto& in = infos[(size_t) s];
         if (in.manualName.isNotEmpty()) return in.manualName;
         if (in.dawName.isNotEmpty())    return in.dawName;
@@ -439,6 +470,7 @@ namespace breath
 
     juce::Colour BreathHub::displayColour (int s) const
     {
+        if (s == kSidechain) return droz::ui::colours::track (5);
         const auto& in = infos[(size_t) s];
         if (in.dawColour.has_value())
             return in.dawColour->withAlpha (1.0f);
@@ -491,6 +523,8 @@ namespace breath
         auto it = relationModel.find (keyFor (upper, lower));
         if (it != relationModel.end())
             return it->second;
+        if (upper == kSidechain)
+            return RelationSettings::kickDefaults();
         RelationSettings d;
         // Rien n'est assigné d'office : c'est l'utilisateur qui choisit qui creuse qui.
         d.assigned = false;
@@ -500,6 +534,8 @@ namespace breath
 
     bool BreathHub::isRelationVisible (int source, int target) const
     {
+        if (source == kSidechain)
+            return isActive (target) && getRelation (source, target).assigned;
         if (! isActive (source) || ! isActive (target) || familyOf (source) != familyOf (target))
             return false;
         const auto r = getRelation (source, target);
@@ -513,7 +549,7 @@ namespace breath
 
     void BreathHub::setRelation (int upper, int lower, const RelationSettings& s)
     {
-        if (! isActive (upper) || ! isActive (lower))
+        if (! isSource (upper) || ! isActive (lower))
             return;
         auto& stored = relationModel[keyFor (upper, lower)];
         auto next = s;
@@ -525,6 +561,28 @@ namespace breath
         if (amountChanged && next.slot >= 0 && infos[(size_t) lower].client != nullptr)
             infos[(size_t) lower].client->setSlotAmountFromHub (next.slot, next.amount);
         modelChanged (editDepth == 0);
+    }
+
+    void BreathHub::setKickBass (int target, bool on, int replacedSource)
+    {
+        if (! isActive (target))
+            return;
+        beginEdit();
+        auto k = getRelation (kSidechain, target);
+        k.assigned = on;
+        if (on) k.enabled = true;
+        setRelation (kSidechain, target, k);
+        for (int u = 0; u < kMaxInstances; ++u)
+        {
+            if (u == target || ! isActive (u)) continue;
+            auto r = getRelation (u, target);
+            // Sinon la basse serait creusée deux fois, la seconde avec le retard entre pistes.
+            if (on && u == replacedSource && r.enabled && isRelationVisible (u, target)) { r.enabled = false; r.replaced = true; }
+            else if (! on && r.replaced) { r.enabled = true; r.replaced = false; }
+            else continue;
+            setRelation (u, target, r);
+        }
+        endEdit();
     }
 
     void BreathHub::toggleRelation (int source, int target)
@@ -559,9 +617,9 @@ namespace breath
     void BreathHub::pushRelationsToAudio()
     {
         ensureSlots();
-        for (int u = 0; u < kMaxInstances; ++u)
+        for (int u = 0; u < kNumSources; ++u)
             for (int l = 0; l < kMaxInstances; ++l)
-                if (slots[(size_t) u].active.load() && slots[(size_t) l].active.load())
+                if (isSource (u) && slots[(size_t) l].active.load())
                     relations[(size_t) u][(size_t) l].store (getRelation (u, l));
     }
 
@@ -733,6 +791,7 @@ namespace breath
         std::set<juce::String> knownThen;
         for (const auto& r : ranksThen)
             knownThen.insert (r["id"].toString());
+        knownThen.insert (kSidechainId);   // toujours là : seule la piste creusée compte
         if (! ranksThen.isValid())
             relationModel.clear();
         std::erase_if (relationModel, [&] (const auto& e) { return knownThen.count (e.first.first) > 0 && knownThen.count (e.first.second) > 0; });
@@ -806,7 +865,7 @@ namespace breath
         restoreSyncDelay ((int) m.getProperty ("syncDelay", 0));
 
         const juce::int64 t = m.getProperty ("time", 0);
-        const auto st = withExplicitRelations (m.getChildWithName ("State"));
+        const auto st = withSidechainKickBass (withExplicitRelations (m.getChildWithName ("State")));
 
         if (t > modelTime || relationModel.empty())
         {
@@ -828,7 +887,7 @@ namespace breath
             for (const auto& s : snaps)
             {
                 const int i = juce::jlimit (0, 2, (int) s["index"]);
-                snapshots[(size_t) i] = s.getNumChildren() > 0 ? withExplicitRelations (s.getChild (0)) : juce::ValueTree();
+                snapshots[(size_t) i] = s.getNumChildren() > 0 ? withSidechainKickBass (withExplicitRelations (s.getChild (0))) : juce::ValueTree();
             }
         }
         else

@@ -9,11 +9,12 @@ namespace breath
 {
     // --- Dimensions générales ------------------------------------------------
     constexpr int kMaxInstances   = 16;     // instances max dans un projet
+    constexpr int kSidechain      = kMaxInstances;   // source « Sidechain » : l'entrée latérale de la piste creusée (Kick Bass)
+    constexpr int kNumSources     = kMaxInstances + 1;
     constexpr int kNumBands       = 128;    // grille d'analyse fine (le filtrage utilise 64 ou 128 bandes)
     constexpr int kHop            = 128;    // pas d'analyse (échantillons), aligné sur la timeline
     constexpr int kTick           = 32;     // pas de contrôle (calcul des gains), aligné sur la timeline
     constexpr int kRingFrames     = 2048;   // trames mémorisées par instance (≈ 5 s à 48 kHz)
-    constexpr int kFastRing       = 4096;   // niveaux rapides mémorisés, un par kTick (≈ 2,7 s à 48 kHz)
     constexpr float kMinFreq      = 20.0f;
     constexpr float kMaxFreq      = 20000.0f;
     constexpr float kSilenceDb    = -120.0f;
@@ -82,14 +83,6 @@ namespace breath
 
     constexpr int kMaxNodes = 8;
 
-    // Réglages remplacés quand on coche Kick Bass, remis quand on le décoche.
-    struct KickMemo
-    {
-        float maxReduction = 6.0f, highHz = 20000.0f, attackMs = 5.0f, releaseMs = 120.0f;
-        bool autoThreshold = false;
-        bool operator== (const KickMemo&) const = default;
-    };
-
     // Réglages d'une relation « piste source → piste creusée ».
     struct RelationSettings
     {
@@ -100,8 +93,8 @@ namespace breath
         bool  masking     = false;   // ne creuser que là où les deux pistes ont vraiment de l'énergie
         bool  autoThreshold = false; // seuil relatif au spectre moyen de la source
         bool  softMax     = false;   // la réduction s'adoucit en approchant du max au lieu de buter dessus
-        bool  kickBass    = false;   // suit l'enveloppe de la source et baisse d'un bloc tout ce qui est sous highHz
-        KickMemo beforeKick {};      // réglages d'avant Kick Bass
+        bool  kickBass    = false;   // source « Sidechain » seulement : suit son enveloppe et baisse d'un bloc tout ce qui est sous highHz
+        bool  replaced    = false;   // mise en bypass par Kick Bass : revient quand on le décoche
         float autoOffset  = 3.0f;    // seuil auto : dB au-dessus du spectre moyen
         float detailLow   = 0.0f;    // -1..1 : résolution plus grossière / plus fine dans le bas du spectre
         float detailHigh  = 0.0f;    // -1..1 : idem dans le haut du spectre
@@ -135,28 +128,18 @@ namespace breath
         static constexpr float kMaxSoft = 24.0f, kMaxHard = 70.0f;
         float maxLimit() const noexcept { return hard || kickBass ? kMaxHard : kMaxSoft; }
 
-        // Coche / décoche Kick Bass : réglages adaptés d'office, ceux d'avant reviennent en le décochant.
-        void setKickBass (bool on) noexcept
+        // Réglages de départ de Kick Bass : coupure quasi totale du grave, attaque et release au plus court.
+        static RelationSettings kickDefaults() noexcept
         {
-            if (on == kickBass) return;
-            if (on)
-            {
-                beforeKick = { maxReduction, highHz, attackMs, releaseMs, autoThreshold };
-                maxReduction = juce::jmax (48.0f, maxReduction);
-                if (highHz > 400.0f) highHz = kKickHighHz;   // une zone déjà réglée dans le grave est gardée
-                attackMs = kKickAttackMs;
-                releaseMs = kKickReleaseMs;
-                autoThreshold = false;
-            }
-            else
-            {
-                maxReduction = beforeKick.maxReduction;
-                highHz = beforeKick.highHz;
-                attackMs = beforeKick.attackMs;
-                releaseMs = beforeKick.releaseMs;
-                autoThreshold = beforeKick.autoThreshold;
-            }
-            kickBass = on;
+            RelationSettings r;
+            r.assigned = false;
+            r.followOrder = false;
+            r.kickBass = true;
+            r.maxReduction = 48.0f;
+            r.highHz = kKickHighHz;
+            r.attackMs = kKickAttackMs;
+            r.releaseMs = kKickReleaseMs;
+            return r;
         }
 
         // Ce qui agit vraiment (affichage) : Kick Bass ignore le bord bas et les points des courbes.

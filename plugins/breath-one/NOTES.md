@@ -4,6 +4,13 @@ Responsable : yoy. Vient de son depot `YoY-coder/Breath-Plugin-`, etiquette `One
 
 ## Etat
 
+- v0.4.0 (30/12/2026), demande de yoy : en 0.3.0 le timing de Kick Bass dependait du buffer (le kick arrivait par la memoire partagee).
+  - Kick Bass lit maintenant l'entree sidechain (bus 1), au meme echantillon que la basse. Teste : son identique au bit pres de 16 a 2048
+    echantillons de buffer et a l'export. Sans Lookahead : baisse a +2 ms, retour 15 ms apres la fin du kick ; avec 12 ms : +1 et 5 ms.
+  - Source virtuelle `kSidechain` (indice 16, id "sidechain") : une relation comme les autres pour l'etat, l'annulation et l'automation,
+    mais sans emplacement dans le Hub. Le niveau rapide publie dans le Hub en 0.3.0 est supprime.
+  - Ecarte : latence fixe de 30 ms (gene pour jouer, et repose sur la latence vue par Ableton).
+  - Les relations normales gardent leur retard d'un buffer : a rendre fixe si ca gene.
 - v0.3.0 (29/12/2026), demandes de yoy apres essai de la 0.2.0 dans Ableton (kick -> basse). Le son change : le plugin n'etait dans aucun projet.
   - Kick Bass. Ne passe ni par la FFT ni par les cloches : fenetre de 85 ms dans le grave, et une cloche etroite met ~30 ms a s'installer
     a 50 Hz. `LevelFollower` (crete tenue une demi-periode) + `LowSplit` (gain direct sur le grave). Lookahead plus long que la synchro :

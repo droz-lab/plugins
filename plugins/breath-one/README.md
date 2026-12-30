@@ -41,8 +41,10 @@ installé à côté pour les anciens projets, mais les deux ne se voient pas : u
   changer le son), **Seuil auto**, **Softmax** (la réduction s'adoucit en approchant du max, sans jamais le dépasser).
 - **Self** : avec un seuil fixe = compresseur multibande sans latence ; avec **Seuil auto** = suppresseur de
   résonances (seuls les pics au-dessus du spectre lissé de la piste sont creusés).
-- **Kick Bass** (en haut du panneau) : pour un kick seul sur une basse. Tout ce qui est sous la limite haute baisse d'un bloc dès que le kick
-  dépasse le seuil, et remonte quand il se tait. Lookahead conseillé : le délai de synchro, plus ~12 ms pour une remontée au plus juste.
+- **Kick Bass** (en haut du panneau) : pour un kick sur une basse. Il utilise l'**entrée sidechain** du plugin : sur la basse, cocher la case, puis choisir la piste
+  du kick dans le menu Sidechain du DAW. Pas besoin de Breath One sur le kick. Tout ce qui est sous la limite haute baisse d'un bloc dès que le kick
+  dépasse le seuil, et remonte quand il se tait. Même son à tous les buffers, à l'heure sans Lookahead ;
+  12 ms de Lookahead rendent la remontée plus nette.
 - **En bas** : Dry/Wet, **Make-up** (+ Auto), Lookahead (0 à 30 ms, avec la latence annoncée au DAW),
   Stéréo (**L/R ou M/S**, **Link**, **Focus**), Delta, Bypass. En bypass (ou Bypass all), l'affichage se grise.
 
@@ -82,7 +84,7 @@ macro **Breath** (0–100 %) · **Bypass all**.
   l'export (souvent plus rapide que le temps réel, piste par piste) sonne exactement comme la lecture,
   une piste lit l'analyse des pistes du dessus avec un **petit délai de synchro = 1 buffer audio**
   (affiché sous « Lookahead », ex. 5,3 ms à 256 échantillons / 48 kHz).
-  Avec le **Lookahead ≥ ce délai**, le retard est entièrement compensé (« À l'heure »).
+  Avec le **Lookahead ≥ ce délai**, le retard est entièrement compensé (« À l'heure »). Self et Kick Bass n'ont pas ce retard.
 - **Pas de boucle de rétroaction** : chaque piste est analysée *avant* son propre traitement, donc deux pistes
   peuvent se creuser mutuellement sans emballement.
 - **Plusieurs pistes sources** : on garde, bande par bande, la **réduction la plus forte** (pas la somme) :

@@ -113,9 +113,8 @@ private:
     void controlTick (int64_t s, int syncDelay, bool offline);
     bool fetchFrame (int u, int64_t r, bool offline, breath::FrameData& out);
     bool readLive (int u, breath::FrameData& out) const;
-    breath::FastLevel readKickLevel (int u, int64_t tick, bool offline, const breath::FastLevel& previous);
     template <typename Ready> bool waitForSource (int u, Ready&& ready);
-    void kickTick (int u, const breath::RelationSettings& rel, float thrShift, float depth, int64_t s, int syncDelay, bool offline);
+    void kickTick (float macro, float tickSec);
     void publishFrame (int64_t sampleIndex);
 
     juce::AudioProcessorValueTreeState apvts;
@@ -171,23 +170,24 @@ private:
     std::array<TimeCache, breath::kMaxInstances> timeCache {};
     breath::FilterBank bank;
 
-    // Mode Kick Bass : le niveau de la source commande directement un gain sur le grave.
-    struct KickRelation
+    // Kick Bass : le niveau de l'entrée sidechain commande directement un gain sur le grave. Tout se passe ici,
+    // au même échantillon que le son traité : rien ne dépend du buffer ni des autres instances.
+    struct Kick
     {
-        breath::FastLevel level;
         float target = 0.0f, env = 0.0f;   // env : 0 = ouvert, 1 = creusé
-        float floorTarget = 1.0f, floor = 1.0f, up = 1.0f, down = 1.0f, hz = 150.0f;
-        bool on = false;
+        float floorTarget = 1.0f, floor = 1.0f, up = 1.0f, down = 1.0f;
+        float weight = 0.0f;
+        bool weightInit = false;
     };
-    breath::LevelFollower follower;
+    static constexpr int kKickHistory = 512;   // un niveau tous les 32 échantillons : 85 ms à 192 kHz, plus que le Lookahead
+    breath::LevelFollower follower, sideFollower;
+    breath::Analyzer sideAnalyzer;             // affichage seul
+    std::array<breath::FastLevel, kKickHistory> kickHistory {};
+    int kickPos = 0;
     breath::LowSplit split;
-    std::array<KickRelation, breath::kMaxInstances> kicks {};
-    std::array<int, breath::kMaxInstances> kickList {};
-    int numKicks = 0;
+    Kick kick;
     float splitMix = 0.0f, splitGain = 1.0f, splitHz = 150.0f;
     bool splitWanted = false, splitPrime = false;   // splitPrime : départ de lecture, le séparateur est en place d'emblée
-    float fastPeak = breath::kSilenceDb;
-    bool fastReady = false;       // au moins un pas de contrôle depuis la dernière publication (blocs < 32)
 
     // Sources que l'hôte ne traite plus (désactivées, gelées) : leurs dernières données ne valent plus rien.
     std::array<int64_t, breath::kMaxInstances> progressSeen {};
