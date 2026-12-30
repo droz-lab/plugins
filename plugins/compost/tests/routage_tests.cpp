@@ -15172,6 +15172,89 @@ void etapeDB()
     }
 }
 
+// Retour de Fx (30/12) : "la macro duree des accords ne semble pas fonctionner". Un preset principal (ou une grille ecrite)
+// donnait a chaque case sa propre duree des que le reglage Duree disait autre chose que la grille : le reglage, et la macro
+// qui le pilote, n'avaient plus prise. La grille pose maintenant sa duree la plus courante dans le reglage.
+void macroDuree()
+{
+    using namespace compost_plugin;
+    const auto lire = [] (PluginProcessor& p, const char* id) { return juce::roundToInt (p.apvts.getRawParameterValue (id)->load()); };
+    const auto composer = [] (PluginProcessor& p)
+    {
+        p.chef().attendre (20000);
+        p.rafraichirTableAffichee();
+        return p.grilleTexte().removeCharacters (" ");
+    };
+    const auto tourner = [] (PluginProcessor& p, float v) // le potard de la 6e macro de la page Jeu : Duree
+    {
+        auto* x = p.apvts.getParameter ("macro_6");
+        x->beginChangeGesture();
+        x->setValueNotifyingHost (v);
+        x->endChangeGesture();
+        p.lesMacros().suivre();
+    };
+
+    const auto& b = PluginProcessor::banquePrincipale();
+    int vivants = 0, muets = 0;
+    juce::String fautes;
+    Banc banc;
+    auto& p = *banc.plugin;
+    juce::Thread::sleep (static_cast<int> (Macros::tenueHote) + 100); // le banc regle la duree comme un hote : la macro attend
+    p.lesMacros().choisirPage (0);
+    const bool bonne = p.lesMacros().macro (5).cibles.size() == 1 && p.lesMacros().macro (5).cibles[0].id == "duree_accord";
+    for (int k = 0; k < static_cast<int> (b.size()); ++k)
+    {
+        const auto& x = b[static_cast<size_t> (k)];
+        juce::String e;
+        p.poserPrincipal (k, e);
+        const auto posee = composer (p);
+        const int duree = lire (p, "duree_accord");
+        juce::StringArray vues;
+        for (int d = 0; d < 4; ++d)
+        {
+            tourner (p, static_cast<float> (d) / 3.0f);
+            const auto g = composer (p);
+            vues.addIfNotAlreadyThere (g);
+            if (d == duree && g != posee)
+                fautes << x.id << " (revenir a la duree du preset ne rend pas sa grille) ";
+        }
+        if (vues.size() == 4)
+            ++vivants;
+        else
+        {
+            muets += vues.size() == 1 ? 1 : 0;
+            fautes << x.id << " (" << vues.size() << " grilles sur 4) ";
+        }
+    }
+    std::printf ("  MESURE macro duree : %d presets sur %d suivent les 4 durees, %d ne bougent pas du tout\n", vivants,
+                 static_cast<int> (b.size()), muets);
+    verifier (bonne && fautes.isEmpty(), "macro Duree : sur chaque preset principal, chaque cran change la longueur des accords", fautes);
+
+    // Une grille ecrite a la main : la duree la plus courante va au reglage, une case differente garde la sienne.
+    {
+        Banc neuf;
+        auto& q = *neuf.plugin;
+        juce::String e;
+        int position = 0;
+        neuf.regler ("duree_accord", 3.0f);
+        bool ok = q.appliquerGrille ("i | VI | III | VII", e, position) && lire (q, "duree_accord") == 1;
+        for (const auto d : q.parCasesCourantes().duree)
+            ok = ok && d == dureeCommeProgression;
+        ok = ok && composer (q) == "i|VI|III|VII";
+        ok = ok && q.appliquerGrille ("i VI | III VII | iv . | V", e, position) && lire (q, "duree_accord") == 0
+             && q.parCasesCourantes().duree[0] == dureeCommeProgression && q.parCasesCourantes().duree[4] == 2
+             && q.parCasesCourantes().duree[5] == 2 && composer (q) == "iVI|IIIVII|iv|V";
+        // A egalite, la duree du reglage reste : rien ne bouge sans raison.
+        neuf.regler ("duree_accord", 1.0f);
+        ok = ok && q.appliquerGrille ("i | VI | III | . | VII | .", e, position) && lire (q, "duree_accord") == 1;
+        neuf.regler ("duree_accord", 2.0f);
+        ok = ok && q.appliquerGrille ("i | VI | III | . | VII | .", e, position) && lire (q, "duree_accord") == 2;
+        // Une grille refusee ne touche pas au reglage.
+        ok = ok && ! q.appliquerGrille ("i | VI | Vx", e, position) && lire (q, "duree_accord") == 2;
+        verifier (ok, "grille ecrite : sa duree la plus courante va au reglage Duree, les autres restent sur leur case", composer (q));
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -15243,6 +15326,7 @@ int main()
     lancer ("etapeCF", etapeCF);
     lancer ("etapeDB", etapeDB);
     lancer ("lienHumus", lienHumus);
+    lancer ("macroDuree", macroDuree);
 
     {
         Banc b;

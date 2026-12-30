@@ -80,6 +80,21 @@ def plugin():
     return p
 
 
+def duree_courante(grille):
+    # Grille texte : barres de mesure, accords d'une mesure a parts egales, "." tient l'accord d'avant, "%" redit la mesure
+    # (un accord qui la tient toute : il est prolonge). A egalite, la plus courte, comme le plugin.
+    durees = []
+    for mesure in grille.split("|"):
+        jetons = mesure.split()
+        for j in jetons:
+            if j in (".", "%") and durees:
+                durees[-1] += 1 / len(jetons)
+            else:
+                durees.append(1 / len(jetons))
+    c = max(sorted(set(durees)), key=durees.count)
+    return {0.5: "1/2 mesure", 1: "1 mesure", 2: "2 mesures", 4: "4 mesures"}.get(c, "?")
+
+
 def verifier():
     r = json.loads(lire(REPERTOIRE))
     p = plugin()
@@ -123,6 +138,9 @@ def verifier():
                   "melodie_densite", "contrechant_jeu", "nappe_motif", "batterie_patron", "fx_jeu"]:
             if c not in g:
                 erreurs.append(n + " : le preset ne pose pas " + c + " (tout role doit etre nomme)")
+        # Le reglage Duree dit la duree la plus courante de la grille (sinon le plugin le corrige en posant la grille).
+        if g.get("duree_accord") != duree_courante(x["grille"]):
+            erreurs.append(n + " : duree_accord = " + str(g.get("duree_accord")) + ", la grille dit " + duree_courante(x["grille"]))
         for m in x["muets"]:
             if m not in ROLES:
                 erreurs.append(n + " : role muet inconnu " + m)
