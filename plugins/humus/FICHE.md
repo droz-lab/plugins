@@ -8,11 +8,11 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 
 ## Intention
 
-Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, FX, plus tard
-batterie), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.6.0
-donne à Humus les mêmes presets que Compost : ses 45 presets principaux, mêmes noms, même rangement, et Acid en plus.
-Chacun a trois sons (basse, mélodie, nappe). Quand Compost change de preset, pour tout le morceau ou pour une seule
+Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, batterie, FX), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.7.0
+donne à Humus les huit voix de Compost, à la demande de Fx (30/12/2026) : un Humus par piste, et tout le morceau sonne.
+Les presets sont ceux de Compost : ses 45 presets principaux, mêmes noms, même rangement, et Acid en plus.
+Chacun a huit sons, un par voix. La batterie joue les kits de la Droz Drum Machine de Zomban, les FX sont fabriqués ici. Quand Compost change de preset, pour tout le morceau ou pour une seule
 voix, chaque Humus prend tout seul le son de son rôle ; un cadenas le retient. Pour que le rock, le metal et le punk
 sonnent comme des guitares, un réglage Baffle s'ajoute après la saturation. À la
 main, une grille les montre tous d'un coup. Le reste est celui du palier 3, le mouvement : trois Ondes calées au tempo et la pression du clavier, que l'on glisse sur un
@@ -41,8 +41,9 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
 - Entrée : notes MIDI, molette de hauteur, pression du clavier (aftertouch de canal), CC 1, 7, 11, 71, 74 (les
   macros), CC 119 (le preset choisi par Compost), CC 120, 121 et 123, tempo et position de l'hôte. Pas d'entrée audio.
-- Rôles Basse et Mélodie : une seule note à la fois, la dernière jouée ; quand on la relâche, on revient à la note
-  encore tenue. Rôles Nappe et Libre : huit notes en accord.
+- Rôles Basse, Mélodie et Contrechant : une seule note à la fois, la dernière jouée ; quand on la relâche, on revient à
+  la note encore tenue. Rôles Accords, Arpège, Nappe et Libre : huit notes en accord.
+- Rôles Batterie et FX : un son à part par note, voir plus bas. Le reste de cette partie décrit les autres rôles.
 - Chaque voix a quatre sources :
   - Couche A et couche B, le même jeu de réglages pour chacune (Moteur, Forme, Épaisseur, Niveau, Octave, Accord,
     Fin). La couche B est à zéro par défaut. Huit moteurs :
@@ -76,7 +77,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 - Vol de voix : la voix reprise s'éteint en 4 ms pendant que la nouvelle note part sur une voix neuve. Pas de clic,
   pas de retard.
 - Somme des voix (milieu et côtés) -> place du rôle : en Basse, les côtés sont coupés sous 150 Hz (le grave reste
-  au centre) ; en Mélodie et en Nappe, tout est coupé sous 100 Hz (le bas reste à la basse et au kick) ; en Libre,
+  au centre) ; en Accords, Arpège, Mélodie, Nappe et Contrechant, tout est coupé sous 100 Hz (le bas reste à la basse et au kick) ; en Libre,
   rien -> saturation (tangente hyperbolique, niveau compensé) -> Souffle et volume -> sortie stéréo.
 - Macros : huit réglages fixes, les mêmes quel que soit le son. Cinq suivent un message de Compost (CC 1, 11, 74,
   71, 7). Le potard donne la valeur, le message la baisse : à 127 (ce que Compost envoie au repos et à l'arrêt), le
@@ -104,13 +105,26 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   - Réglages qui peuvent bouger : Forme, Épaisseur, Niveau, Accord et Fin de chaque couche, Grave, Bruit, Couleur du
     bruit, Coupure, Résonance, Balayage et Suivi de chaque filtre, Hauteur, Saturation, et les macros Énergie,
     Souffle, Éclat, Timbre, Épaisseur et Espace. Pas la Durée, le Glissé, l'Accent, le Volume ni la macro Mouvement.
-- Les sons d'usine (`src/Sons.h`). Un son porte tous les réglages du timbre et du mouvement, avec les macros Mouvement
+- Rôle Batterie (`src/frappes/`). Les voix, les kits, la réverbe et l'écho sont ceux de la Droz Drum Machine
+  (`plugins/drum-machine/src/moteur`), utilisés par leur chemin, pas copiés : quand Zomban change un son, Humus change
+  aussi. Notes de Compost (General MIDI) : 36 kick, 37 rim, 38 caisse, 39 clap, 42, 44 et 46 charleys, 45 et 50 toms,
+  49 crash, 51 ride. Une note sans son dans le kit ne fait rien. Un charley fermé coupe l'ouvert. Le kit vient avec le
+  preset ; au départ, il sonne comme dans la Drum Machine, au niveau près.
+- Rôle FX : les frappes de transition de Compost, fabriquées par synthèse. Notes 36 Impact, 37 Coup inversé,
+  38 Roulement, 39 Montée, 40 Bruit montant, 41 Bruit descendant, 42 Écho, 44 Descente 808, 45 Balayage, et les mêmes à
+  chaque octave. La note 43 (Coupure) ne sonne pas : ce sont les autres voix qui se taisent. Montée, Roulement et Bruit
+  suivent la courbe que Compost envoie (CC 74, 1 ou 71) ; sans courbe, ils comptent les temps au tempo de l'hôte.
+- Macros en Batterie et en FX : Énergie (force des coups et leur mordant), Souffle (niveau), Éclat (sombre à clair), Timbre
+  (accorde tout, d'une quinte environ de chaque côté), Épaisseur (grave et densité), Espace (largeur, réverbe et écho),
+  Volume, plus Durée, Saturation, Accent. Elles suivent les mêmes messages de Compost, sauf en FX où CC 74, 1 et 71 sont
+  la courbe. Le mouvement (Ondes, Pression) agit sur toutes les macros et sur la Saturation.
+- Les sons d'usine (`src/Sons.h`, `src/SonsVoix.h`). Un son porte tous les réglages du timbre et du mouvement, avec les macros Mouvement
   et Espace. Il ne touche ni au Rôle, ni au Volume, ni au cadenas, ni aux macros Énergie, Souffle, Éclat, Timbre et
   Épaisseur : ce sont celles qu'on joue ou que Compost pilote. Il se range dans un preset et un
   rôle. Les 45 presets principaux de Compost, numéros stables à vie (l'ordre de son `repertoire.json`, du plus lent au
-  plus rapide), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Le son Nappe d'un preset sert aussi
-  à la voix Accords, le son Mélodie à l'Arpège.
-- Tous les sons d'un rôle sortent au même niveau perçu (basse -24, mélodie -19,5, nappe -20,5 LUFS sur un motif de
+  plus rapide), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Un preset a un son
+  pour chacune des huit voix : 368 sons.
+- Tous les sons d'un rôle sortent au même niveau perçu (basse -24, mélodie -19,5, nappe -20,5, accords et contrechant -21, arpège -21,5, batterie -21, FX -20 LUFS sur un motif de
   Compost, et sur un accord tenu pour les nappes, à 3 dB près), par leur réglage Niveau : il agit tout au bout, la saturation ne change pas.
 - Baffle : le haut-parleur d'un ampli, après la saturation. Il retire ce qui est sous 80 Hz et au-dessus de 4 kHz
   (24 dB par octave en haut), avec une bosse à 2,5 kHz. À zéro, il n'est pas calculé.
@@ -128,6 +142,9 @@ Un seul écran, sans onglet ni liste déroulante (demande de Fx, 30/12/2026) : t
 sens du signal. En haut les huit macros, quatre de chaque côté de l'écran ; puis les sources (Couche A, Couche B,
 Grave, bruit et hauteur) ; puis le routage, les deux filtres et le jeu ; en bas le mouvement (trois Ondes, la Pression, les
 liens). Chaque choix est une rangée de boutons, celui qui est allumé en orange.
+
+En Batterie et en FX, le même écran : les huit pièces prennent la place des couches, huit cases à cliquer (« Essayer »)
+celle des filtres, et l'écran central montre quelle pièce vient de frapper. Ce qui ne sert pas à ces rôles est caché.
 
 Faire bouger un réglage : on attrape la pastille d'une source (Onde 1, 2, 3 ou Pression) et on la lâche sur un
 potard. Un lien se crée, à +25 %. Le potard porte alors un anneau de la couleur de la source, qui montre jusqu'où le
@@ -205,7 +222,9 @@ Cadre « Filtre 1 » et cadre « Filtre 2 », préfixe `f1_` ou `f2_` :
 
 Cadre « Jeu » :
 
-- `role`, Rôle : Basse, Libre, Mélodie, Nappe (montrés dans l'ordre Basse, Mélodie, Nappe, Libre). Voir Signal.
+- `role`, Rôle (une rangée de boutons à côté du routage) : Basse, Libre, Mélodie, Nappe, Accords, Arpège, Contrechant,
+  Batterie, FX (montrés dans l'ordre de Compost : Basse, Accords, Arpège, Mélodie, Nappe, Contrechant, Batterie, FX, puis
+  Libre). Voir Signal.
 - `geste`, Geste : Frappé, Pincé, Soufflé, Frotté, Tenu. La façon dont la note naît et s'éteint.
 - `duree`, Durée : 0 à 100 % (50). Étire le geste, de 8 fois plus court à 8 fois plus long.
 - `saturation`, Saturation : 0 à 100 % (20). Du propre au tordu, à niveau à peu près égal.
@@ -215,6 +234,16 @@ Cadre « Jeu » :
 - `glisse_mode`, Quand glisser : Notes liées, Toujours. Voir Signal.
 - `accent`, Accent : 0 à 100 % (50). La force des notes accentuées (vélocité 100 et plus).
 - `a_phase`, Départ d'onde : Remis à zéro, Libre. Voir Signal.
+
+Cadres des huit pièces (rôles Batterie et FX), préfixes `p1_` à `p8_`. En Batterie : Kick, Caisse, Clap, Rim, Charleys,
+Toms, Ride, Crash. En FX : Impact, Inversé, Roulement, Montée, Souffles, Écho, Descente, Balayage. Les mêmes quatre :
+
+- `p1_hauteur`, Hauteur : -12 à +12 demi-tons (0).
+- `p1_longueur`, Longueur : 0 à 100 % (50). De quatre fois plus court à quatre fois plus long.
+- `p1_couleur`, Couleur : 0 à 100 % (50). Plus sombre à gauche, plus claire à droite.
+- `p1_niveau`, Niveau : -40 à +12 dB (0). Tout en bas, la pièce se tait.
+- `kit`, Kit : un kit de la Drum Machine. Il n'a pas de contrôle à lui : il vient avec le preset (la grille, les flèches ou
+  Compost). Pas d'automation. Gardé par son nom dans le projet.
 
 Cadres « Onde 1 », « Onde 2 » et « Onde 3 », les mêmes réglages avec le préfixe `o1_`, `o2_` ou `o3_` :
 
@@ -265,6 +294,12 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   suit au bloc suivant. Tempo hors de 20 à 999 : borné. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note
   off, ou jusqu'à un CC 123 ou 120.
 - Valeur de CC 119 inconnue (0, 17 à 20, 66 et plus) : ignorée. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
+- Kit d'un projet disparu ou renommé dans la Drum Machine : le premier kit de la liste prend sa place, rien ne plante.
+- Passer d'un rôle à notes à Batterie ou FX, et retour : les réglages de l'autre côté restent en place. Les notes en
+  cours se relâchent, les coups finissent.
+- Batterie et FX sans note : plus aucun calcul deux secondes après la fin du dernier son. Même départ de lecture,
+  même rendu : les petites différences d'un coup à l'autre repartent du début.
+- Montée sans courbe ni tempo : elle compte à 120. Note relâchée avant la fin : la montée s'éteint, elle ne coupe pas net.
 - Cadenas fermé puis rouvert : le son ne saute pas. Il suivra le prochain changement de preset.
 - Changer de rôle à la main : si le son n'est pas retouché et le cadenas ouvert, on prend le son du même preset pour ce
   rôle. Un Humus tout neuf reçoit le son du preset que Compost a annoncé, sinon de Psytrance. Un son retouché reste. Un rôle changé par une
@@ -272,6 +307,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 - Fenêtre fermée : le son suit Compost quand même. Pendant un export plus rapide que le temps réel, un changement de preset
   n'est pas placé à l'échantillon près, et la sortie ne s'efface pas (un petit saut possible, jamais un trou) : mieux
   vaut le preset déjà posé avant d'exporter.
+- Projet enregistré avec la 0.6.0 ou avant : même son. Seule exception : une automation du Rôle dessinée dans l'hôte est
+  décalée (la liste passe de quatre à neuf choix). La valeur enregistrée du Rôle, elle, est gardée.
 - Projet enregistré avec la 0.5.0 : même son. Presque tous les sons ont été refaits ou remis à niveau depuis : le
   nom du preset est alors suivi de « (modifié) », et le son ne suit pas un changement de rôle fait à la main. Compost ne
   le recharge pas tant que le preset ne change pas ; mis à jour, il précise le preset d'une esthétique déjà reçue, ce
@@ -334,7 +371,11 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Pour le mouvement : la durée d'un tour au tempo, le calage sur la position de l'hôte (même son en blocs de 32 ou
   de 1024, recalage après un saut sans clic), les cinq formes, le départ à la note, chaque cible bouge, Mouvement à
   zéro rend le son des potards au bit près, un Carré sur le Souffle sans clic, la Pression, le Mouvement d'avant.
-- Les sons d'usine (`humus_sons`) : 138 sons, chacun sonne sans toucher le maximum et se tait, les presets de la
+- Batterie et FX (`humus_frappes`) : chaque note de chaque kit sonne, bornes, silence exact, aucune allocation, rendu
+  identique, chaque réglage de pièce s'entend, une montée suit sa courbe. Empreintes : le niveau, la brillance et la
+  longueur de chaque son des 36 kits sont dans `tests/empreintes_batterie.txt`. Si Zomban change un son, le run le dit dans
+  son résumé sans rien bloquer ; seul un kit disparu ou un son devenu muet est un échec.
+- Les sons d'usine (`humus_sons`) : 368 sons, chacun sonne sans toucher le maximum et se tait, les presets de la
   banque de Compost sont tous là (nom, numéro, tempo, famille), les deux codes du CC 119, un son posé se relit tel quel, retouche, Avant, cadenas, numéro de Compost, rôle, projet
   rouvert, projets de la 0.5.0 et de la 0.4.0, changement de son sans saut sur une note tenue, grille.
 - `Humus_demo son <identifiant> <fichier.mid> <piste> <sortie.wav>` joue un son d'usine sur les notes de Compost. À
@@ -365,11 +406,10 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 ## Hors perimetre
 
 La suite du plan, dans l'ordre des paliers : effets et ducking interne (4), façade à thème et presets (5), atelier
-complet avec éditeur et import de tables, mouvement par note et enveloppes en plus (6), autres rôles, samples et
-batterie (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch par note, pas de MPE pour l'instant.
+complet avec éditeur et import de tables, mouvement par note et enveloppes en plus (6), samples (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch par note, pas de MPE pour l'instant.
 L'écran ne montre pas encore le spectre réel de la sortie. L'habillage est celui de la charte, avec des mots techniques simples : la façade à thème vient au
 palier 5, après une maquette. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
-garde les retouches), ni de dé, ni de sons pour les autres rôles.
+garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à charger, c'est la Drum Machine qui les a.
 
 ## Questions ouvertes
 
@@ -381,6 +421,11 @@ garde les retouches), ni de dé, ni de sons pour les autres rôles.
   Roseau (`plugins/roseau`), qui utilise le moteur de Humus.
 - Décidé par Fx le 30/12/2026, pour les presets (détail dans `NOTES.md`) : le son suit le preset de Compost tout
   seul, avec un cadenas pour le retenir ; un jeu de sons par esthétique ; les presets se font après le palier 3.
+- SUPPOSE (recommandé à Fx le 30/12/2026, sa réponse est attendue) : la batterie est un rôle de Humus et joue avec les
+  sons de la Drum Machine de Zomban, plutôt qu'un plugin de plus. Zomban est prévenu par la PR.
+- SUPPOSE : huit pièces à quatre réglages, les mêmes en Batterie et en FX. Les deux charleys et les toms se règlent ensemble.
+- SUPPOSE : le contrechant ne joue qu'une note à la fois, comme dans Compost.
+- SUPPOSE : les 230 nouveaux sons sont réglés à la mesure, pas encore écoutés. À trier par Fx.
 - SUPPOSE : seize jeux et pas quinze, l'acid en plus, parce que Fx le vise et que Compost ne l'a pas.
 - SUPPOSE : les sons sont réglés à la mesure, au même niveau sur les notes de Compost. À trier par Fx à l'oreille.
 - SUPPOSE : un son ne change ni le Volume ni les macros jouées, pour garder le mixage et les courbes en place.

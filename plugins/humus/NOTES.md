@@ -10,6 +10,10 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.7.0 (30/12/2026) : les huit voix de Compost, à la demande de Fx (« dès que possible on intègre à humus les 8 voix »).
+  Cinq rôles de plus (Accords, Arpège, Contrechant, Batterie, FX), un son par preset pour chacun : 230 de plus, 368 en
+  tout. Réglés à la mesure sur les motifs de Compost, pas encore écoutés. Détail : « Les huit voix ». Suite : l'habillage
+  (autre fil, il redessine tout l'écran), puis le tri des sons par Fx.
 - v0.6.0 (30/12/2026) : les 45 presets de Compost et Acid, trois sons chacun (138), à la demande de Fx (« créer les
   mêmes presets que dans Compost pour que ça colle, ensuite pouvoir switch de presets par rôle »). Le choix par rôle se
   fait dans Compost 0.1.54 (menu de la voix) ; ici la grille ne change déjà que son rôle. CC 119 = 20 + numéro. Baffle
@@ -318,3 +322,22 @@ la 0.5.0, le son d'avant reste exact.
 
 Un preset ajouté dans Compost : ajouter sa ligne avant Acid dans `preset()`, ses trois sons, une ligne dans
 `src/Niveaux.h`, puis `outils/calibrer.py`. Le test `humus_sons` rougit tant que ce n'est pas fait.
+
+## Les huit voix : comment c'est fait (0.7.0, 30/12/2026)
+
+- Rôles ajoutés en fin d'énumération (4 Accords, 5 Arpège, 6 Contrechant, 7 Batterie, 8 FX). Un projet garde la valeur
+  brute, donc rien ne bouge ; une automation du Rôle (valeur de 0 à 1) dessinée avant se décale, comme en 0.3.0.
+- Accords, Arpège et Contrechant passent par le moteur de toujours (`src/moteur/`). Roseau, qui l'utilise, garde ses tests verts.
+- Batterie et FX vivent dans `src/frappes/`, à part de `src/moteur/`, pour que Roseau n'en dépende pas.
+- **Dépendance à Zomban** : `Batterie` et `Fx` incluent `plugins/drum-machine/src/moteur` (voix, kits, réverbe, écho) par
+  son chemin (METHODE 4.1). Rien n'y est modifié. Écarté : un plugin de batterie de plus (Fx a déjà la Drum Machine, et
+  Compost veut un Humus par voix) ; copier les sons (ils vieilliraient à part).
+- `tests/empreintes_batterie.txt` : l'empreinte de chaque son de chaque kit. Un écart (1 dB, 1,5 dB de brillance, 15 % de
+  longueur) s'écrit dans le résumé du run, sans bloquer. En prendre acte : `humus_frappes_tests --empreintes`, puis
+  `outils/calibrer.py` si les niveaux ont bougé.
+- Le kit se pèse hors du fil audio (`poserKit`), qui reçoit un pointeur atomique. Dans l'état : la valeur et son nom
+  (`kit_nom`), pour survivre à un nouveau rangement des kits.
+- En FX, CC 74, 1 et 71 sont la courbe de Compost et ne touchent pas aux macros.
+- Niveaux : `src/NiveauxVoix.h` et `src/NiveauxFrappes.h`, écrits par `outils/calibrer.py` (`--roles fx` pour un seul rôle).
+  Les motifs de Compost n'ont pas de piste FX : `Humus_demo son` joue alors sa propre phrase (`phraseFx`).
+- Un clic sur un rôle entraîne le son du même preset ; une automation du rôle ne change pas le son.
