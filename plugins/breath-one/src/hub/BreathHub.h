@@ -84,10 +84,11 @@ namespace breath
         std::atomic<int>  family { 0 };                 // 0..4 : Alpha, Bêta, Gamma, Sigma, Oméga
         std::array<Frame, kRingFrames> ring;
         Frame live;                                     // dernière trame (affichage, transport arrêté)
-        // Niveau de la piste (dB), un par pas de contrôle : beaucoup plus fin que les trames (Kick Bass).
-        struct FastFrame { std::atomic<int64_t> index { kEmpty }; std::atomic<float> peak { kSilenceDb }, held { kSilenceDb }, hold { 0.003f }; };
-        std::array<FastFrame, kFastRing> fast;
-        std::atomic<float> fastLive { kSilenceDb };
+        // Entrée sidechain de cette instance (affichage seul) : spectre, et si un son y est déjà arrivé.
+        std::array<std::atomic<float>, kNumBands> sideBands {};
+        std::atomic<bool> sideHeard { false };
+        // Breath et Bypass All réglés ici : point de départ des autres pistes avant leur première trame.
+        std::atomic<float> macroNow { 1.0f }, bypassAllNow { 0.0f };
         std::atomic<int64_t> liveCount { 0 };
         std::atomic<int64_t> segmentStart { INT64_MIN };
         std::atomic<int64_t> progress { 0 };            // échantillons traités (détection de blocage)
@@ -100,37 +101,17 @@ namespace breath
         {
             for (auto& f : ring)
                 f.seq.store (kEmpty, std::memory_order_relaxed);
-            for (auto& f : fast)
-                f.index.store (kEmpty, std::memory_order_relaxed);
             std::atomic_thread_fence (std::memory_order_release);
-        }
-
-        void publishFast (int64_t tick, const FastLevel& v) noexcept
-        {
-            auto& f = fast[(size_t) (((tick % kFastRing) + kFastRing) % kFastRing)];
-            f.index.store (kWriting, std::memory_order_relaxed);
-            std::atomic_thread_fence (std::memory_order_release);
-            f.peak.store (v.peak, std::memory_order_relaxed);
-            f.held.store (v.held, std::memory_order_relaxed);
-            f.hold.store (v.hold, std::memory_order_relaxed);
-            f.index.store (tick, std::memory_order_release);
-        }
-        bool readFast (int64_t tick, FastLevel& v) const noexcept
-        {
-            const auto& f = fast[(size_t) (((tick % kFastRing) + kFastRing) % kFastRing)];
-            if (f.index.load (std::memory_order_acquire) != tick) return false;
-            v = { f.peak.load (std::memory_order_relaxed), f.held.load (std::memory_order_relaxed), f.hold.load (std::memory_order_relaxed) };
-            std::atomic_thread_fence (std::memory_order_acquire);
-            return f.index.load (std::memory_order_relaxed) == tick;
         }
 
         void resetRing() noexcept
         {
             for (auto& f : ring)
                 f.seq.store (kEmpty, std::memory_order_relaxed);
-            for (auto& f : fast)
-                f.index.store (kEmpty, std::memory_order_relaxed);
-            fastLive.store (kSilenceDb);
+            for (auto& b : sideBands) b.store (kSilenceDb);
+            sideHeard.store (false);
+            macroNow.store (1.0f);
+            bypassAllNow.store (0.0f);
             live.seq.store (kEmpty, std::memory_order_relaxed);
             liveCount.store (0);
             segmentStart.store (INT64_MIN);
@@ -183,6 +164,8 @@ namespace breath
         void setManualName (int slotIndex, const juce::String& name);
 
         bool isActive (int s) const noexcept { return s >= 0 && s < kMaxInstances && slots[(size_t) s].active.load(); }
+        // Source possible d'une relation : une instance, ou l'entrée sidechain de la piste creusée.
+        bool isSource (int s) const noexcept { return s == kSidechain || isActive (s); }
         // family = -1 : toutes les familles.
         int  numActive (int family = -1) const noexcept;
         int  familyOf (int s) const noexcept { return isActive (s) ? slots[(size_t) s].family.load() : 0; }
@@ -207,6 +190,10 @@ namespace breath
         // Ajoute / retire une relation (grille, menu « + ») en gérant « suivre la hiérarchie ».
         void toggleRelation (int source, int target);
         void setRelation (int upper, int lower, const RelationSettings& s);
+
+        // Kick Bass d'une piste (entrée sidechain). replacedSource : relation normale mise en bypass à sa place.
+        bool hasKickBass (int target) const { return isRelationVisible (kSidechain, target); }
+        void setKickBass (int target, bool on, int replacedSource = -1);
 
         int  getMaster (int family) const;   // slot de l'instance maîtresse de la famille
         void setMaster (int slotIndex);
@@ -242,7 +229,8 @@ namespace breath
 
     private:
         using Key = std::pair<juce::String, juce::String>;   // (id supérieur, id inférieur)
-        Key keyFor (int upper, int lower) const { return { infos[(size_t) upper].id.toString(), infos[(size_t) lower].id.toString() }; }
+        Key keyFor (int upper, int lower) const { return { upper == kSidechain ? kSidechainId : infos[(size_t) upper].id.toString(), infos[(size_t) lower].id.toString() }; }
+        inline static const juce::String kSidechainId { "sidechain" };
 
         void pushRelationsToAudio();
         void ensureSlots();
@@ -253,7 +241,7 @@ namespace breath
         int  slotForId (const juce::String& id) const;
 
         std::array<Slot, kMaxInstances> slots;
-        std::array<std::array<AtomicRelation, kMaxInstances>, kMaxInstances> relations;
+        std::array<std::array<AtomicRelation, kMaxInstances>, kNumSources> relations;   // [source][piste creusée]
         std::array<std::atomic<int>, kNumFamilies> masterSlots {};
         std::atomic<int> syncDelay { kDefaultSyncDelay };
         std::atomic<bool> syncDelayMeasured { false };

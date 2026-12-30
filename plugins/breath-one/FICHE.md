@@ -16,9 +16,9 @@ Faire de la place entre les pistes. On met Breath One sur plusieurs pistes et on
 
 - Entree mono ou stereo -> mesure du spectre (FFT, 128 bandes, tous les 128 echantillons) -> publiee aux autres instances de la meme famille.
 - Pour chaque relation : niveau de la source au-dessus du seuil -> reduction par bande, arretee net au max ou adoucie a son approche (Softmax) -> attaque / release. Entre plusieurs sources : la plus forte par bande, pas la somme.
-- Relation en mode Kick Bass : on suit le niveau du kick entier (pas du spectre), tous les 32 echantillons. Au-dessus du seuil, tout ce qui est sous la frequence haute baisse d'un bloc (coupure a 24 dB/octave) ; des que le kick repasse dessous, la basse remonte. Attaque (1 ms au moins) et Release sont alors des durees exactes. Cette baisse s'ajoute a celle des autres relations ; Link et Make-up auto n'en tiennent pas compte.
+- Kick Bass : le kick arrive par l'entree **sidechain** du plugin, branchee dans le DAW, en meme temps que la basse. Aucun passage par les autres instances : meme son et meme timing a tous les buffers. On suit le niveau du kick entier (pas du spectre), tous les 32 echantillons. Au-dessus du seuil, tout ce qui est sous la frequence haute baisse d'un bloc (coupure a 24 dB/octave) ; des que le kick repasse dessous, la basse remonte. Attaque (1 ms au moins) et Release sont alors des durees exactes. Cette baisse s'ajoute a celle des autres relations ; Link et Make-up auto n'en tiennent pas compte.
 - Retard de Lookahead -> 64 ou 128 filtres en cloche a phase minimale (L/R ou M/S) -> make-up -> Delta -> Dry/Wet -> Bypass -> sortie.
-- Latence : 0 par defaut, sinon celle du Lookahead (30 ms au plus), annoncee a l'hote. Les autres instances sont lues avec un buffer audio de retard : un Lookahead au moins aussi long le rattrape. Pas de MIDI. Pas cale au tempo, mais sur la position de lecture : l'export est identique a l'ecoute.
+- Latence : 0 par defaut, sinon celle du Lookahead (30 ms au plus), annoncee a l'hote. Les autres instances sont lues avec un buffer audio de retard : un Lookahead au moins aussi long le rattrape. Kick Bass n'a pas ce retard : il est a l'heure sans Lookahead, et 12 ms de Lookahead rendent la remontee plus nette. Pas de MIDI. Pas cale au tempo, mais sur la position de lecture : l'export est identique a l'ecoute.
 
 ## Reglages en facade
 
@@ -37,6 +37,8 @@ Les reglages de chaque relation (attaque, release, resolution, courbes...) se fo
 
 ## Cas limites
 
+- Kick Bass coche mais rien de branche en sidechain : la basse passe telle quelle et un message dit quoi brancher.
+- Projet de la 0.3.0 avec Kick Bass entre deux pistes : il devient un Kick Bass par sidechain (a brancher), l'ancienne relation est mise en bypass.
 - Silence en entree, puis reprise du son : silence en sortie, reprise sans clic.
 - Niveau d'entree a 0 dBFS, reglages au maximum : le traitement ne fait que baisser ; seul le make-up (+24 dB, et +12 dB au plus en Auto) peut monter le niveau. Pas de limiteur en sortie.
 - Transport arrete : analyse en direct. Boucle ou saut de position : le son continue sans trou, meme avec du Lookahead. Plugin relance par l'hote en pleine lecture : les relations repartent tout de suite.
@@ -58,7 +60,7 @@ Pas de saturation : pas de repliement. Environ 2 % d'un coeur seul, 5 a 8 % par 
 - Ecoute, Softmax : le meme extrait avec et sans. Avec, la reduction doit respirer au lieu de rester bloquee au max.
 - Oeil, View masking : le rouge apparait la ou deux pistes jouent fort aux memes frequences, et disparait quand une se tait.
 
-- Ecoute, Kick Bass : kick tres court sur une basse tenue, Lookahead au moins egal au buffer : la basse disparait avec le kick et revient a la fin de sa forme d'onde, sans trou ni clic.
+- Ecoute, Kick Bass : kick tres court en sidechain d'une basse tenue, a deux buffers differents (256 et 1024), meme resultat : la basse disparait avec le kick et revient a la fin de sa forme d'onde, sans trou ni clic.
 
 ## Hors perimetre
 
@@ -67,7 +69,10 @@ Pas de saturation : pas de repliement. Environ 2 % d'un coeur seul, 5 a 8 % par 
 
 ## Questions ouvertes
 
-- SUPPOSE : Kick Bass descend le max a -48 dB, coupe sous 150 Hz, attaque 1 ms, release 10 ms. Le decocher remet les reglages d'avant.
+- SUPPOSE : Kick Bass descend le max a -48 dB, coupe sous 150 Hz, attaque 1 ms, release 10 ms. Le cocher sur une relation entre pistes met celle-ci en bypass (sinon la basse serait creusee deux fois) ; le decocher la remet. Coche depuis Self ou par "+", les autres relations restent actives : a l'utilisateur de retirer un kick -> basse deja en place.
+- SUPPOSE : si la piste maitresse est une autre piste et que son Breath est automatise, le changement arrive un buffer plus tard.
+- SUPPOSE : une seule source Kick Bass par piste (l'entree sidechain). Pour plusieurs, les grouper dans le DAW.
+- SUPPOSE : les relations normales gardent la liaison automatique entre pistes, donc leur retard d'un buffer. A rendre fixe plus tard si ca gene.
 - SUPPOSE : en Kick Bass, le point de coupure fait tourner un peu la phase de la basse autour de 150 Hz, comme tout separateur de bandes, pour couper sans creux ni bosse.
 - SUPPOSE : la case "Suivre la hierarchie" est retiree, mais le comportement reste : une relation se met en veille si on inverse les deux pistes.
 - SUPPOSE : View masking compare avec la source choisie ; en Self et dans Ensemble, avec toutes les pistes de la famille. Il montre les pistes avant traitement.

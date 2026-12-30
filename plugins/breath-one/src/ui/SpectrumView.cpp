@@ -101,6 +101,8 @@ namespace breath::ui
 
         if (hub.isRelationVisible (me, me))
             sources.push_back (me);                       // Self en premier
+        if (hub.hasKickBass (me))
+            sources.push_back (kSidechain);
         for (int s : hub.hierarchy (proc.getFamily()))
             if (s != me && hub.isRelationVisible (s, me))
                 sources.push_back (s);
@@ -135,9 +137,15 @@ namespace breath::ui
             follow (own, f.bands);
 
         for (int u : sources)
-            if (u != me && readLive (hub.slot (u), f))
+            if (u != me && u != kSidechain && readLive (hub.slot (u), f))
                 follow (upper[(size_t) u], f.bands);
         upper[(size_t) me] = own;
+        if (hub.hasKickBass (me))
+        {
+            std::array<float, kNumBands> side;
+            for (int b = 0; b < kNumBands; ++b) side[(size_t) b] = hub.slot (me).sideBands[(size_t) b].load (std::memory_order_relaxed);
+            follow (upper[(size_t) kSidechain], side.data());
+        }
 
         // View masking : la source choisie, ou toutes les autres pistes de la famille en Self.
         clash.clear();
@@ -152,6 +160,8 @@ namespace breath::ui
                 if (sel == me || sel < 0 || sel == u)
                     clash.add (own, upper[(size_t) u]);
             }
+            if ((*selPtr) == kSidechain)
+                clash.add (own, upper[(size_t) kSidechain]);
         }
 
         // Échelle de réduction : étendue en mode Hard.
@@ -196,7 +206,7 @@ namespace breath::ui
             return juce::jlimit (-90.0f, 6.0f, rel.threshold + nodes);
         // Spectre de la source lissé sur ≈ 1 octave (approximation de ce que fait le moteur), + décalage.
         const float bandPos = freqToBand (xToFreq (x));
-        const auto& sp = upper[(size_t) juce::jlimit (0, kMaxInstances - 1, src)];
+        const auto& sp = upper[(size_t) juce::jlimit (0, kNumSources - 1, src)];
         double acc = 0.0, wsum = 0.0;
         for (int b = 0; b < kNumBands; ++b)
         {
@@ -510,10 +520,26 @@ namespace breath::ui
             {
             g.setFont (font (10.0f));
             g.setColour (colours::text3);
-            g.drawText (juce::String::fromUTF8 ("Bords : gauche-droite = fréquence, haut-bas = pente · courbes max et seuil : double-clic = point, Ctrl+glisser ou molette = largeur · poignée = knee · Shift = fin"),
+            g.drawText (sel == kSidechain ? juce::String::fromUTF8 ("Bord : gauche-droite = fréquence · seuil et max : haut-bas · double-clic = valeur par défaut · Shift = fin")
+                                          : juce::String::fromUTF8 ("Bords : gauche-droite = fréquence, haut-bas = pente · courbes max et seuil : double-clic = point, Ctrl+glisser ou molette = largeur · poignée = knee · Shift = fin"),
                         juce::Rectangle<float> (a.getX() + 12.0f, a.getBottom() - 40.0f, a.getWidth() - 24.0f, 14.0f),
                         juce::Justification::centredLeft);
             }
+        }
+
+        // Kick Bass sans rien de branché : dire quoi faire, là où on regarde.
+        if (sel == kSidechain && ! hub.slot (me).sideHeard.load (std::memory_order_relaxed))
+        {
+            const auto t = juce::String::fromUTF8 ("Aucun son en sidechain : choisir la piste du kick dans le menu Sidechain du DAW");
+            const auto f = font (12.0f, Weight::medium);
+            const auto r = juce::Rectangle<float> (textWidth (f, t) + 28.0f, 28.0f).withCentre ({ a.getCentreX(), a.getCentreY() });
+            g.setColour (colours::panel2);
+            g.fillRoundedRectangle (r, corner);
+            g.setColour (colours::warning);
+            g.drawRoundedRectangle (r, corner, 1.0f);
+            g.setFont (f);
+            g.setColour (colours::text);
+            g.drawText (t, r, juce::Justification::centred);
         }
 
         // Pastilles : piste courante + sources
@@ -539,7 +565,7 @@ namespace breath::ui
             {
                 const auto rel = hub.getRelation (u, me).effective();
                 const bool isSelf = u == me;
-                const auto nm = isSelf ? juce::String ("Self") : hub.displayName (u);
+                const auto nm = (isSelf ? juce::String ("Self") : hub.displayName (u)) + (rel.enabled ? "" : " (off)");
                 const auto c = isSelf ? colours::text : hub.displayColour (u);
                 const float w = textWidth (font (12.0f, Weight::medium), nm) + 34.0f;
                 if (x + w > (float) getWidth() - 190.0f) break;
@@ -560,7 +586,7 @@ namespace breath::ui
                 }
                 g.fillEllipse (r.getX() + 10.0f, cy - 3.5f, 7.0f, 7.0f);
                 g.setFont (font (12.0f, Weight::medium));
-                g.drawText (on ? nm : nm + " (off)", r.withTrimmedLeft (23.0f), juce::Justification::centredLeft);
+                g.drawText (nm, r.withTrimmedLeft (23.0f), juce::Justification::centredLeft);
                 chipAreas.push_back ({ r, u });
 
                 // Petite croix en haut à droite : retirer l'affectation.
@@ -690,6 +716,8 @@ namespace breath::ui
         m.addSectionHeader (juce::String::fromUTF8 ("Faire creuser cette piste par…"));
         if (! hub.isRelationVisible (me, me))
             m.addItem (1000, juce::String::fromUTF8 ("Self (la piste se creuse elle-même : compresseur / anti-résonances)"));
+        if (! hub.hasKickBass (me))
+            m.addItem (1001, juce::String::fromUTF8 ("Kick Bass (kick branché dans l'entrée sidechain du plugin)"));
         for (int s : hub.hierarchy (proc.getFamily()))
             if (s != me && ! hub.isRelationVisible (s, me))
                 m.addItem (s + 1, hub.displayName (s));
@@ -697,6 +725,7 @@ namespace breath::ui
                          [this] (int r)
                          {
                              const int s = r == 1000 ? me : r - 1;
+                             if (r == 1001) { hub.setKickBass (me, true); select (kSidechain); return; }
                              if (r <= 0 || ! hub.isActive (s)) return;
                              auto rel = hub.getRelation (s, me);
                              rel.assigned = true;
@@ -720,9 +749,10 @@ namespace breath::ui
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                              .withTargetScreenArea (localAreaToGlobal (chip.toNearestInt())), [this, source] (int r)
         {
-            if (! hub.isActive (source) || r != 1) return;
+            if (! hub.isSource (source) || r != 1) return;
             auto s = hub.getRelation (source, me);
             s.enabled = ! s.enabled;
+            s.replaced = false;
             hub.beginEdit();
             hub.setRelation (source, me, s);
             hub.endEdit();
@@ -739,6 +769,7 @@ namespace breath::ui
         {
             const int src = drag.slot;
             drag = {};
+            if (src == kSidechain) { hub.setKickBass (me, false); return; }
             auto s = hub.getRelation (src, me);
             s.assigned = false;
             hub.beginEdit();
@@ -906,7 +937,7 @@ namespace breath::ui
             return;
 
         auto s = hub.getRelation (sel, me);
-        const RelationSettings defaults;
+        const auto defaults = s.kickBass ? RelationSettings::kickDefaults() : RelationSettings {};
         // Kick Bass : pas de points sur les courbes, il n'y a qu'un max et un seuil.
         const float hxKick = (freqToX (kMinFreq) + freqToX (s.highHz)) * 0.5f;
         if (s.kickBass && (h.t == Target::maxLine || h.t == Target::none || (h.t == Target::threshold && std::abs (e.position.x - hxKick) >= 9.0f)))
@@ -929,7 +960,7 @@ namespace breath::ui
             s.nodes[(size_t) s.numNodes++] = n;
         }
         else if (h.t == Target::lowEdge)   { s.lowHz = defaults.lowHz;   s.lowSlope = defaults.lowSlope; }
-        else if (h.t == Target::highEdge)  { s.highHz = s.kickBass ? RelationSettings::kKickHighHz : defaults.highHz; s.highSlope = defaults.highSlope; }
+        else if (h.t == Target::highEdge)  { s.highHz = defaults.highHz; s.highSlope = defaults.highSlope; }
         else if (h.t == Target::thrNode)
         {
             for (int i = h.node; i < s.numThrNodes - 1; ++i)

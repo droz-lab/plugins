@@ -2,13 +2,19 @@
 //   Humus_demo rendus <dossier>   ecrit basse-psy.wav, basse-psy-kick.wav, acid.wav, melodie.wav, nappe.wav,
 //                                 ensemble.wav et les phrases en .mid
 //   Humus_demo charge             mesure le temps de calcul des cas les plus lourds
-#include "moteur/Moteur.h"
+//   Humus_demo sons               liste les sons d'usine
+//   Humus_demo son <id> <fichier.mid> <piste> <sortie.wav> [facteur]
+//                                 joue une piste d'un fichier MIDI (ceux de Compost : plugins/compost/recettes/banque/mid)
+//                                 avec un son d'usine ; `facteur` multiplie ses niveaux, pour trouver son calibrage
+#include "Sons.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <cstdlib>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -594,6 +600,109 @@ int charge()
     std::printf ("basse psy (une voix) : %.1f %% d'un coeur\n", 100.0 * tempsBasse / (mesuresPsy * 4.0 * 60.0 / bpmPsy));
     return ok ? 0 : 1;
 }
+/** Les notes d'une piste (par son nom) d'un fichier MIDI, format 0 ou 1. Rend le tempo dans `bpm`. */
+std::vector<Note> lireMidi (const std::string& chemin, const std::string& piste, double& bpm)
+{
+    std::ifstream f (chemin, std::ios::binary);
+    const std::vector<unsigned char> o ((std::istreambuf_iterator<char> (f)), {});
+    const auto lire = [&o] (size_t ou, int n) {
+        std::uint32_t v = 0;
+        for (int i = 0; i < n; ++i)
+            v = (v << 8) | (ou + (size_t) i < o.size() ? o[ou + (size_t) i] : 0u);
+        return v;
+    };
+    std::vector<Note> notes;
+    if (o.size() < 14)
+        return notes;
+    const double parDouble = lire (12, 2) / 4.0;
+    for (size_t debut = 14; debut + 8 <= o.size();)
+    {
+        const size_t fin = std::min (o.size(), debut + 8 + lire (debut + 4, 4));
+        size_t p = debut + 8;
+        debut = fin;
+        const auto variable = [&] {
+            std::uint32_t v = 0;
+            while (p < fin)
+            {
+                const auto x = o[p++];
+                v = (v << 7) | (x & 0x7fu);
+                if ((x & 0x80) == 0)
+                    break;
+            }
+            return v;
+        };
+        std::string nom;
+        std::vector<Note> ici;
+        double tic = 0.0;
+        unsigned char statut = 0;
+        while (p < fin)
+        {
+            tic += variable();
+            if (p < fin && (o[p] & 0x80) != 0)
+                statut = o[p++];
+            if (statut == 0xff)
+            {
+                const auto type = lire (p++, 1);
+                const auto taille = variable();
+                if (type == 0x03)
+                    nom.assign (o.begin() + (long) p, o.begin() + (long) std::min (fin, p + (size_t) taille));
+                if (type == 0x51)
+                    bpm = 60000000.0 / std::max (1u, lire (p, 3));
+                p += taille;
+            }
+            else if (statut == 0xf0 || statut == 0xf7)
+                p += variable();
+            else
+            {
+                const int genre = statut & 0xf0, numero = (int) lire (p, 1), force = (int) lire (p + 1, 1);
+                p += genre == 0xc0 || genre == 0xd0 ? 1 : 2;
+                if (genre == 0x90 && force > 0)
+                    ici.push_back ({ tic / parDouble, -1.0, numero, force });
+                else if (genre == 0x80 || genre == 0x90)
+                    for (auto& n : ici)
+                        if (n.numero == numero && n.duree < 0.0)
+                        {
+                            n.duree = tic / parDouble - n.debut;
+                            break;
+                        }
+            }
+        }
+        // Une note rejouee juste apres elle-meme : la premiere s'arrete un rien plus tot, sinon son note off, joue apres
+        // le note on (voir `evenements`), couperait la seconde.
+        for (auto& n : ici)
+            for (const auto& suivante : ici)
+                if (suivante.numero == n.numero && std::abs (suivante.debut - (n.debut + n.duree)) < 0.01)
+                    n.duree -= 0.03;
+        if (nom == piste)
+            notes = ici;
+    }
+    return notes;
+}
+
+int listerSons()
+{
+    for (const auto& s : humus::sonsDUsine())
+        std::printf ("%s|%d|%s|%s\n", s.id, s.jeu, humus::jeu (s.jeu).nom, s.nom);
+    return 0;
+}
+
+int jouerSon (const std::string& id, const std::string& midi, const std::string& piste, const std::string& sortie, float facteur)
+{
+    const int rang = humus::rangDuSon (id.c_str());
+    double bpm = 120.0;
+    const auto notes = lireMidi (midi, piste, bpm);
+    if (rang < 0 || notes.empty())
+    {
+        std::printf ("son ou piste introuvable : %s, %s\n", id.c_str(), piste.c_str());
+        return 1;
+    }
+    auto reglages = humus::sonsDUsine()[(size_t) rang].reglages;
+    humus::detail::calibrer (reglages, facteur);
+    double fin = 0.0;
+    for (const auto& n : notes)
+        fin = std::max (fin, n.debut + n.duree);
+    return ecrireWav (sortie, jouer (notes, bpm, fin + 8.0, reglages)) ? 0 : 1;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -602,6 +711,10 @@ int main (int argc, char** argv)
         return rendus (argv[2]);
     if (argc >= 2 && std::strcmp (argv[1], "charge") == 0)
         return charge();
-    std::printf ("usage : rendus <dossier> | charge\n");
+    if (argc >= 2 && std::strcmp (argv[1], "sons") == 0)
+        return listerSons();
+    if (argc >= 6 && std::strcmp (argv[1], "son") == 0)
+        return jouerSon (argv[2], argv[3], argv[4], argv[5], argc >= 7 ? static_cast<float> (std::atof (argv[6])) : 1.0f);
+    std::printf ("usage : rendus <dossier> | charge | sons | son <id> <fichier.mid> <piste> <sortie.wav> [facteur]\n");
     return 2;
 }

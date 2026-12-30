@@ -10,10 +10,14 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.5.0 (30/12/2026) : les sons d'usine, liés à Compost. Seize jeux de trois sons (`src/Sons.h`), une grille et deux
+  flèches dans l'en-tête, « Avant », un cadenas. Compost choisit le jeu par CC 119. `src/moteur/` n'a pas changé : le
+  son de Roseau non plus. Pas encore écouté par Fx. Reste côté Compost : l'envoi du numéro par les pupitres, dans sa
+  propre PR (fil de la chaîne 9). Suite : le tri des sons par Fx, puis le palier 4.
 - v0.4.0 (30/12/2026) : palier 3, le mouvement. Trois Ondes (cinq formes) calées au tempo ou libres, la Pression, huit
   liens que l'on crée en glissant une source sur un potard, un anneau par lien, l'écran au centre des macros qui bouge
   avec le son, un réglage Hauteur. Tout reste sur un seul écran (1200 x 880). Un ancien projet garde son son. Pas
-  encore écouté par Fx. Suite : les presets liés à Compost (décidé : après ce palier), puis le palier 4.
+  encore écouté par Fx.
 - 30/12/2026, après la 0.3.1 : Fx valide l'écran unique et tranche les presets (voir plus bas). Suite : palier 3,
   le mouvement, puis les presets. Roseau (`plugins/roseau`, synthé à souffle de Fx) utilise `src/moteur/` par son
   chemin : avant d'y toucher, `docs/METHODE.md` 4.1 et les tests de Roseau.
@@ -162,7 +166,8 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Presets liés à Compost : plan (30/12/2026, proposé par Claude, tranché par Fx le même jour)
 
-Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». Rien n'est codé. Décidé par Fx :
+Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». Fait en 0.5.0, avec les écarts notés plus
+bas. Décidé par Fx :
 
 - Le son suit le preset de Compost tout seul, avec un cadenas dans Humus pour le retenir (point 3).
 - Un jeu de sons par esthétique (15), pas par preset principal (45) : les points 2 et 7 se lisent ainsi.
@@ -190,6 +195,19 @@ Le plan :
    Claude les fabrique à la mesure, Fx trie à l'oreille (décision du cadrage).
 8. Ordre proposé : d'abord le format, la grille et neuf sons (psytrance, techno, acid) dans Humus seul ; ensuite le
    changement de programme avec Compost.
+
+Ce qui a changé en le faisant (0.5.0) :
+
+- Program Change remplacé par CC 119. L'habillage VST3 de JUCE ne livre pas les changements de programme à
+  `processBlock` (il ne connaît que les contrôleurs 0 à 127, la pression et la molette). CC 119 est libre dans la norme
+  MIDI et Compost ne s'en sert pas. Convention arrêtée avec le fil de Compost : valeur 1 à 15 = esthétique, envoyée
+  après la pose d'un preset principal et à chaque départ de lecture, sur le canal de chaque rôle joué.
+- Les sons sont une table en C++ (`src/Sons.h`), pas des fichiers JSON : mêmes structures que le moteur, vérifiés à la
+  compilation, jouables sans JUCE par `Humus_demo son`. Le JSON viendra avec les sons de l'utilisateur.
+- Le premier lot couvre les 15 esthétiques plus l'acid (48 sons), pas les 12 jeux du point 7.
+- Niveaux : chaque son a un facteur sur ses Niveaux, mesuré sur les vraies notes de la banque de Compost (pondération
+  K) : basses vers -24, mélodies vers -19,5, nappes vers -20,5. Si on retouche un son, refaire cette mesure.
+- Pas encore : le dé, le dossier de sons de l'utilisateur.
 
 ## Relecture par un second agent (30/12/2026)
 
@@ -233,6 +251,17 @@ Le plan :
 - Corrigé : Échap n'annulait pas un glissement ; un lien d'une version future tenait une place sans se voir.
 - Laissé : un Carré sur le Niveau d'une couche ou sur le Grave avance par marches de 16 échantillons (résidu mesuré à
   -65 dBFS au-dessus de 5 kHz, sur un son pur).
+
+## Relecture par un second agent, sons d'usine (30/12/2026)
+
+- Corrigé : à l'export, la sortie pouvait rester effacée plusieurs secondes de morceau (l'effacement se comptait en temps
+  réel). Pas d'effacement à l'export, et 0,15 s au plus sinon.
+- Corrigé : aller-retour rapide de Compost entre deux presets (le mauvais son restait) ; « Avant » changeait le son sans
+  effacer la sortie ; un numéro inconnu chassait un bon numéro ; un projet enregistré pendant l'attente perdait le
+  numéro ; « Avant » remontait à un autre projet ; ordre de lecture côté audio ; Humus neuf en rôle Libre qui oubliait le
+  jeu annoncé par Compost. Tests ajoutés, sauf pour l'ordre de lecture (quelques microsecondes).
+- Laissé : poser un son écrit des dizaines de réglages d'un coup dans l'hôte ; l'effet sur l'annulation et sur une
+  automation en cours d'enregistrement est à voir dans Live.
 
 ## Ce qui reste, connu
 
