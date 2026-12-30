@@ -10,6 +10,11 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.6.0 (30/12/2026) : les 45 presets de Compost et Acid, trois sons chacun (138), à la demande de Fx (« créer les
+  mêmes presets que dans Compost pour que ça colle, ensuite pouvoir switch de presets par rôle »). Le choix par rôle se
+  fait dans Compost 0.1.54 (menu de la voix) ; ici la grille ne change déjà que son rôle. CC 119 = 20 + numéro. Baffle
+  et Niveau ajoutés au moteur, neutres par défaut : rendus de Roseau et de `Humus_demo` identiques au bit près.
+  Réglé à la mesure et d'après les 48 avis de Fx (voir « Avis de Fx »), pas encore réécouté.
 - v0.5.0 (30/12/2026) : les sons d'usine, liés à Compost. Seize jeux de trois sons (`src/Sons.h`), une grille et deux
   flèches dans l'en-tête, « Avant », un cadenas. Compost choisit le jeu par CC 119. `src/moteur/` n'a pas changé : le
   son de Roseau non plus. Pas encore écouté par Fx. Reste côté Compost : l'envoi du numéro par les pupitres, dans sa
@@ -170,7 +175,8 @@ Fx : « on peut déjà commencer à penser des presets en lien avec Compost ». 
 bas. Décidé par Fx :
 
 - Le son suit le preset de Compost tout seul, avec un cadenas dans Humus pour le retenir (point 3).
-- Un jeu de sons par esthétique (15), pas par preset principal (45) : les points 2 et 7 se lisent ainsi.
+- Un jeu de sons par esthétique (15), pas par preset principal (45) : les points 2 et 7 se lisent ainsi. Remplacé en
+  0.6.0 : un par preset principal.
 - Les presets se font après le palier 3 (mouvement au tempo), pour ne pas refaire les sons.
 - Pas de macro propre au Sylphyo sur l'écran de Humus : Roseau couvre le jeu au souffle.
 
@@ -289,3 +295,21 @@ Ce qui a changé en le faisant (0.5.0) :
   de Live sur les pistes Basse, Mélodie et Nappe (huit pistes, pas de doublon) ; détail dans
   `plugins/compost/ESSAI-LIVE.md`. Les trois jouent sur les notes de Compost (vu aux vumètres), pas encore écouté par Fx.
 - Pas de boucle dans `boucles/` : sans objet pour un instrument, les rendus se font avec `Humus_demo`.
+
+## Avis de Fx sur les 48 sons de la 0.5.0 (30/12/2026)
+
+Gardés tels quels dans leur preset : acid (basse, nappe), blues basse, chillout (3), classique nappe, electro (basse,
+nappe), folk (3), hip-hop nappe, jazz (basse, nappe), latin (3), metal nappe, pop (basse, nappe), psytrance nappe,
+reggae (basse, nappe), soul (basse, nappe), techno nappe. Refaits, avec ce que Fx en disait :
+
+- « trop piquant », « cheap », « nasal » (mélodies de hip-hop, blues, jazz, soul, reggae) : elles jouaient entre 440 Hz
+  et 1 kHz avec un filtre ouvert. Une octave plus bas, filtre plus fermé, son repensé (vibraphone, guitare).
+- « pas saturé », « trop électro » (basses et mélodies de metal et de punk) : mettre les sons au même niveau par leurs
+  sources avait vidé la saturation. D'où Niveau, tout au bout, et Baffle : sans haut-parleur, une scie saturée reste un synthé.
+- « trop aigu » (basses techno et psytrance) : Compost écrit ces basses vers 43 ; elles sonnent une octave dessous.
+- « très electro, pas très violoncelle » : table Harmoniques, frottement d'archet, coupure basse. « Trop de souffle »
+  (flûte) : bruit réduit de moitié. « Trop wobbly » (orgue blues) : vibrato divisé par trois.
+- « Goofy et pas punk mais sympa » : l'orgue de garage est parti dans le Ska.
+
+Un preset ajouté dans Compost : ajouter sa ligne avant Acid dans `preset()`, ses trois sons, une ligne dans
+`src/Niveaux.h`, puis `outils/calibrer.py`. Le test `humus_sons` rougit tant que ce n'est pas fait.
