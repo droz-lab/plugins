@@ -178,7 +178,11 @@ for k in range(NB):
     obj(f"mg{k}", "gate 1 1", [x + 60, 380, 50, 22], 2, 1, [""])
     obj(f"mx{k}", "* 0.01", [x, 150, 50, 22], 2, 1, ["float"])
     obj(f"mp{k}", f"pak {MACRO1 + k} 0.", [x, 200, 60, 22], 2, 1, [""])
-    line(f"m{k}", 0, f"mt{k}", 0)
+    # Un "set" qui emettrait quand meme (vu par d'autres dans Live) rend la valeur qu'on vient de poser : elle s'arrete la.
+    obj(f"mv{k}", "if abs($f1 - $f2) > 0.001 then $f1", [x, 100, 140, 22], 2, 1, [""])
+    line(f"m{k}", 0, f"mv{k}", 0)
+    line(f"mv{k}", 0, f"mt{k}", 0)
+    line(f"mt{k}", 1, f"mv{k}", 1)
     line(f"mt{k}", 3, f"mg{k}", 0)
     line(f"mt{k}", 2, f"md{k}", 0)
     line(f"md{k}", 0, f"mu{k}", 0)
@@ -190,18 +194,22 @@ for k in range(NB):
     # Retour : la valeur au potard (si elle a change), le texte dessous.
     obj(f"ms{k}", "zl slice 1", [x, 330, 60, 22], 2, 2, ["", ""])
     obj(f"mc{k}", "* 100.", [x, 356, 50, 22], 2, 1, ["float"])
-    obj(f"mi{k}", "if abs($f1 - $f2) > 0.4 then set $f1", [x, 410, 140, 22], 2, 1, [""])
-    obj(f"mr{k}", "t f f", [x, 380, 40, 22], 1, 2, ["float", "float"])
+    obj(f"mi{k}", "if abs($f1 - $f2) > 0.4 then $f1", [x, 380, 140, 22], 2, 1, [""])
+    obj(f"mr{k}", "t f f", [x, 406, 40, 22], 1, 2, ["float", "float"])
+    obj(f"mw{k}", "prepend set", [x, 432, 70, 22], 1, 1, [""])
     obj(f"ml{k}", "prepend set", [x + 62, 440, 70, 22], 1, 1, [""])
     line("trie", k, f"ms{k}", 0)
     line(f"ms{k}", 1, f"ml{k}", 0)
     line(f"ml{k}", 0, f"n{k}", 0)
     line(f"ms{k}", 0, f"mc{k}", 0)
     line(f"mc{k}", 0, f"mg{k}", 1)
-    line(f"mg{k}", 0, f"mr{k}", 0)
-    line(f"mr{k}", 1, f"mi{k}", 0)
-    line(f"mr{k}", 0, f"mi{k}", 1)
-    line(f"mi{k}", 0, f"m{k}", 0)
+    # Retenue seulement quand elle part : l'ecart se compte depuis ce que le potard montre, un reglage lent finit par passer.
+    line(f"mg{k}", 0, f"mi{k}", 0)
+    line(f"mi{k}", 0, f"mr{k}", 0)
+    line(f"mr{k}", 1, f"mi{k}", 1)
+    line(f"mr{k}", 1, f"mv{k}", 1)
+    line(f"mr{k}", 0, f"mw{k}", 0)
+    line(f"mw{k}", 0, f"m{k}", 0)
 
 def msg(i, text, rect):
     boxes.append({"box": {"id": i, "maxclass": "message", "text": text, "patching_rect": rect,

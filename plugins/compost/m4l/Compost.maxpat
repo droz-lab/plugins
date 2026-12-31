@@ -915,6 +915,24 @@
    },
    {
     "box": {
+     "id": "mv0",
+     "maxclass": "newobj",
+     "text": "if abs($f1 - $f2) > 0.001 then $f1",
+     "patching_rect": [
+      900,
+      100,
+      140,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "ms0",
      "maxclass": "newobj",
      "text": "zl slice 1",
@@ -954,10 +972,10 @@
     "box": {
      "id": "mi0",
      "maxclass": "newobj",
-     "text": "if abs($f1 - $f2) > 0.4 then set $f1",
+     "text": "if abs($f1 - $f2) > 0.4 then $f1",
      "patching_rect": [
       900,
-      410,
+      380,
       140,
       22
      ],
@@ -975,7 +993,7 @@
      "text": "t f f",
      "patching_rect": [
       900,
-      380,
+      406,
       40,
       22
      ],
@@ -984,6 +1002,24 @@
      "outlettype": [
       "float",
       "float"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "mw0",
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      900,
+      432,
+      70,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -1181,6 +1217,24 @@
    },
    {
     "box": {
+     "id": "mv1",
+     "maxclass": "newobj",
+     "text": "if abs($f1 - $f2) > 0.001 then $f1",
+     "patching_rect": [
+      1050,
+      100,
+      140,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "ms1",
      "maxclass": "newobj",
      "text": "zl slice 1",
@@ -1220,10 +1274,10 @@
     "box": {
      "id": "mi1",
      "maxclass": "newobj",
-     "text": "if abs($f1 - $f2) > 0.4 then set $f1",
+     "text": "if abs($f1 - $f2) > 0.4 then $f1",
      "patching_rect": [
       1050,
-      410,
+      380,
       140,
       22
      ],
@@ -1241,7 +1295,7 @@
      "text": "t f f",
      "patching_rect": [
       1050,
-      380,
+      406,
       40,
       22
      ],
@@ -1250,6 +1304,24 @@
      "outlettype": [
       "float",
       "float"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "mw1",
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      1050,
+      432,
+      70,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -1447,6 +1519,24 @@
    },
    {
     "box": {
+     "id": "mv2",
+     "maxclass": "newobj",
+     "text": "if abs($f1 - $f2) > 0.001 then $f1",
+     "patching_rect": [
+      1200,
+      100,
+      140,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "ms2",
      "maxclass": "newobj",
      "text": "zl slice 1",
@@ -1486,10 +1576,10 @@
     "box": {
      "id": "mi2",
      "maxclass": "newobj",
-     "text": "if abs($f1 - $f2) > 0.4 then set $f1",
+     "text": "if abs($f1 - $f2) > 0.4 then $f1",
      "patching_rect": [
       1200,
-      410,
+      380,
       140,
       22
      ],
@@ -1507,7 +1597,7 @@
      "text": "t f f",
      "patching_rect": [
       1200,
-      380,
+      406,
       40,
       22
      ],
@@ -1516,6 +1606,24 @@
      "outlettype": [
       "float",
       "float"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "mw2",
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      1200,
+      432,
+      70,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -1713,6 +1821,24 @@
    },
    {
     "box": {
+     "id": "mv3",
+     "maxclass": "newobj",
+     "text": "if abs($f1 - $f2) > 0.001 then $f1",
+     "patching_rect": [
+      1350,
+      100,
+      140,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "ms3",
      "maxclass": "newobj",
      "text": "zl slice 1",
@@ -1752,10 +1878,10 @@
     "box": {
      "id": "mi3",
      "maxclass": "newobj",
-     "text": "if abs($f1 - $f2) > 0.4 then set $f1",
+     "text": "if abs($f1 - $f2) > 0.4 then $f1",
      "patching_rect": [
       1350,
-      410,
+      380,
       140,
       22
      ],
@@ -1773,7 +1899,7 @@
      "text": "t f f",
      "patching_rect": [
       1350,
-      380,
+      406,
       40,
       22
      ],
@@ -1782,6 +1908,24 @@
      "outlettype": [
       "float",
       "float"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "mw3",
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      1350,
+      432,
+      70,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -1979,6 +2123,24 @@
    },
    {
     "box": {
+     "id": "mv4",
+     "maxclass": "newobj",
+     "text": "if abs($f1 - $f2) > 0.001 then $f1",
+     "patching_rect": [
+      1500,
+      100,
+      140,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "ms4",
      "maxclass": "newobj",
      "text": "zl slice 1",
@@ -2018,10 +2180,10 @@
     "box": {
      "id": "mi4",
      "maxclass": "newobj",
-     "text": "if abs($f1 - $f2) > 0.4 then set $f1",
+     "text": "if abs($f1 - $f2) > 0.4 then $f1",
      "patching_rect": [
       1500,
-      410,
+      380,
       140,
       22
      ],
@@ -2039,7 +2201,7 @@
      "text": "t f f",
      "patching_rect": [
       1500,
-      380,
+      406,
       40,
       22
      ],
@@ -2048,6 +2210,24 @@
      "outlettype": [
       "float",
       "float"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "mw4",
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      1500,
+      432,
+      70,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -2245,6 +2425,24 @@
    },
    {
     "box": {
+     "id": "mv5",
+     "maxclass": "newobj",
+     "text": "if abs($f1 - $f2) > 0.001 then $f1",
+     "patching_rect": [
+      1650,
+      100,
+      140,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "ms5",
      "maxclass": "newobj",
      "text": "zl slice 1",
@@ -2284,10 +2482,10 @@
     "box": {
      "id": "mi5",
      "maxclass": "newobj",
-     "text": "if abs($f1 - $f2) > 0.4 then set $f1",
+     "text": "if abs($f1 - $f2) > 0.4 then $f1",
      "patching_rect": [
       1650,
-      410,
+      380,
       140,
       22
      ],
@@ -2305,7 +2503,7 @@
      "text": "t f f",
      "patching_rect": [
       1650,
-      380,
+      406,
       40,
       22
      ],
@@ -2314,6 +2512,24 @@
      "outlettype": [
       "float",
       "float"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "mw5",
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      1650,
+      432,
+      70,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -2511,6 +2727,24 @@
    },
    {
     "box": {
+     "id": "mv6",
+     "maxclass": "newobj",
+     "text": "if abs($f1 - $f2) > 0.001 then $f1",
+     "patching_rect": [
+      1800,
+      100,
+      140,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "ms6",
      "maxclass": "newobj",
      "text": "zl slice 1",
@@ -2550,10 +2784,10 @@
     "box": {
      "id": "mi6",
      "maxclass": "newobj",
-     "text": "if abs($f1 - $f2) > 0.4 then set $f1",
+     "text": "if abs($f1 - $f2) > 0.4 then $f1",
      "patching_rect": [
       1800,
-      410,
+      380,
       140,
       22
      ],
@@ -2571,7 +2805,7 @@
      "text": "t f f",
      "patching_rect": [
       1800,
-      380,
+      406,
       40,
       22
      ],
@@ -2580,6 +2814,24 @@
      "outlettype": [
       "float",
       "float"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "mw6",
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      1800,
+      432,
+      70,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -2777,6 +3029,24 @@
    },
    {
     "box": {
+     "id": "mv7",
+     "maxclass": "newobj",
+     "text": "if abs($f1 - $f2) > 0.001 then $f1",
+     "patching_rect": [
+      1950,
+      100,
+      140,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "ms7",
      "maxclass": "newobj",
      "text": "zl slice 1",
@@ -2816,10 +3086,10 @@
     "box": {
      "id": "mi7",
      "maxclass": "newobj",
-     "text": "if abs($f1 - $f2) > 0.4 then set $f1",
+     "text": "if abs($f1 - $f2) > 0.4 then $f1",
      "patching_rect": [
       1950,
-      410,
+      380,
       140,
       22
      ],
@@ -2837,7 +3107,7 @@
      "text": "t f f",
      "patching_rect": [
       1950,
-      380,
+      406,
       40,
       22
      ],
@@ -2846,6 +3116,24 @@
      "outlettype": [
       "float",
       "float"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "mw7",
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      1950,
+      432,
+      70,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
      ]
     }
    },
@@ -3508,8 +3796,32 @@
       0
      ],
      "destination": [
+      "mv0",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mv0",
+      0
+     ],
+     "destination": [
       "mt0",
       0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mt0",
+      1
+     ],
+     "destination": [
+      "mv0",
+      1
      ]
     }
    },
@@ -3676,6 +3988,18 @@
       0
      ],
      "destination": [
+      "mi0",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mi0",
+      0
+     ],
+     "destination": [
       "mr0",
       0
      ]
@@ -3689,7 +4013,19 @@
      ],
      "destination": [
       "mi0",
-      0
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mr0",
+      1
+     ],
+     "destination": [
+      "mv0",
+      1
      ]
     }
    },
@@ -3700,15 +4036,15 @@
       0
      ],
      "destination": [
-      "mi0",
-      1
+      "mw0",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "mi0",
+      "mw0",
       0
      ],
      "destination": [
@@ -3724,8 +4060,32 @@
       0
      ],
      "destination": [
+      "mv1",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mv1",
+      0
+     ],
+     "destination": [
       "mt1",
       0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mt1",
+      1
+     ],
+     "destination": [
+      "mv1",
+      1
      ]
     }
    },
@@ -3892,6 +4252,18 @@
       0
      ],
      "destination": [
+      "mi1",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mi1",
+      0
+     ],
+     "destination": [
       "mr1",
       0
      ]
@@ -3905,7 +4277,19 @@
      ],
      "destination": [
       "mi1",
-      0
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mr1",
+      1
+     ],
+     "destination": [
+      "mv1",
+      1
      ]
     }
    },
@@ -3916,15 +4300,15 @@
       0
      ],
      "destination": [
-      "mi1",
-      1
+      "mw1",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "mi1",
+      "mw1",
       0
      ],
      "destination": [
@@ -3940,8 +4324,32 @@
       0
      ],
      "destination": [
+      "mv2",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mv2",
+      0
+     ],
+     "destination": [
       "mt2",
       0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mt2",
+      1
+     ],
+     "destination": [
+      "mv2",
+      1
      ]
     }
    },
@@ -4108,6 +4516,18 @@
       0
      ],
      "destination": [
+      "mi2",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mi2",
+      0
+     ],
+     "destination": [
       "mr2",
       0
      ]
@@ -4121,7 +4541,19 @@
      ],
      "destination": [
       "mi2",
-      0
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mr2",
+      1
+     ],
+     "destination": [
+      "mv2",
+      1
      ]
     }
    },
@@ -4132,15 +4564,15 @@
       0
      ],
      "destination": [
-      "mi2",
-      1
+      "mw2",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "mi2",
+      "mw2",
       0
      ],
      "destination": [
@@ -4156,8 +4588,32 @@
       0
      ],
      "destination": [
+      "mv3",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mv3",
+      0
+     ],
+     "destination": [
       "mt3",
       0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mt3",
+      1
+     ],
+     "destination": [
+      "mv3",
+      1
      ]
     }
    },
@@ -4324,6 +4780,18 @@
       0
      ],
      "destination": [
+      "mi3",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mi3",
+      0
+     ],
+     "destination": [
       "mr3",
       0
      ]
@@ -4337,7 +4805,19 @@
      ],
      "destination": [
       "mi3",
-      0
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mr3",
+      1
+     ],
+     "destination": [
+      "mv3",
+      1
      ]
     }
    },
@@ -4348,15 +4828,15 @@
       0
      ],
      "destination": [
-      "mi3",
-      1
+      "mw3",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "mi3",
+      "mw3",
       0
      ],
      "destination": [
@@ -4372,8 +4852,32 @@
       0
      ],
      "destination": [
+      "mv4",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mv4",
+      0
+     ],
+     "destination": [
       "mt4",
       0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mt4",
+      1
+     ],
+     "destination": [
+      "mv4",
+      1
      ]
     }
    },
@@ -4540,6 +5044,18 @@
       0
      ],
      "destination": [
+      "mi4",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mi4",
+      0
+     ],
+     "destination": [
       "mr4",
       0
      ]
@@ -4553,7 +5069,19 @@
      ],
      "destination": [
       "mi4",
-      0
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mr4",
+      1
+     ],
+     "destination": [
+      "mv4",
+      1
      ]
     }
    },
@@ -4564,15 +5092,15 @@
       0
      ],
      "destination": [
-      "mi4",
-      1
+      "mw4",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "mi4",
+      "mw4",
       0
      ],
      "destination": [
@@ -4588,8 +5116,32 @@
       0
      ],
      "destination": [
+      "mv5",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mv5",
+      0
+     ],
+     "destination": [
       "mt5",
       0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mt5",
+      1
+     ],
+     "destination": [
+      "mv5",
+      1
      ]
     }
    },
@@ -4756,6 +5308,18 @@
       0
      ],
      "destination": [
+      "mi5",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mi5",
+      0
+     ],
+     "destination": [
       "mr5",
       0
      ]
@@ -4769,7 +5333,19 @@
      ],
      "destination": [
       "mi5",
-      0
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mr5",
+      1
+     ],
+     "destination": [
+      "mv5",
+      1
      ]
     }
    },
@@ -4780,15 +5356,15 @@
       0
      ],
      "destination": [
-      "mi5",
-      1
+      "mw5",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "mi5",
+      "mw5",
       0
      ],
      "destination": [
@@ -4804,8 +5380,32 @@
       0
      ],
      "destination": [
+      "mv6",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mv6",
+      0
+     ],
+     "destination": [
       "mt6",
       0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mt6",
+      1
+     ],
+     "destination": [
+      "mv6",
+      1
      ]
     }
    },
@@ -4972,6 +5572,18 @@
       0
      ],
      "destination": [
+      "mi6",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mi6",
+      0
+     ],
+     "destination": [
       "mr6",
       0
      ]
@@ -4985,7 +5597,19 @@
      ],
      "destination": [
       "mi6",
-      0
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mr6",
+      1
+     ],
+     "destination": [
+      "mv6",
+      1
      ]
     }
    },
@@ -4996,15 +5620,15 @@
       0
      ],
      "destination": [
-      "mi6",
-      1
+      "mw6",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "mi6",
+      "mw6",
       0
      ],
      "destination": [
@@ -5020,8 +5644,32 @@
       0
      ],
      "destination": [
+      "mv7",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mv7",
+      0
+     ],
+     "destination": [
       "mt7",
       0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mt7",
+      1
+     ],
+     "destination": [
+      "mv7",
+      1
      ]
     }
    },
@@ -5188,6 +5836,18 @@
       0
      ],
      "destination": [
+      "mi7",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mi7",
+      0
+     ],
+     "destination": [
       "mr7",
       0
      ]
@@ -5201,7 +5861,19 @@
      ],
      "destination": [
       "mi7",
-      0
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "mr7",
+      1
+     ],
+     "destination": [
+      "mv7",
+      1
      ]
     }
    },
@@ -5212,15 +5884,15 @@
       0
      ],
      "destination": [
-      "mi7",
-      1
+      "mw7",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "mi7",
+      "mw7",
       0
      ],
      "destination": [
