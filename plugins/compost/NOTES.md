@@ -18,6 +18,12 @@ Responsable : fx
 > corrections n'ont pas ete relues une seconde fois).
 > Laisse : en mode capture seulement (`COMPOST_CAPTURE`), le test de la liste "fx-mineur-plus" ne repere pas la case jouee
 > (-1) ; la CI ne passe pas par la, cause pas cherchee. A 200 %, un etat d'avant s'ouvre en 2720 x 1530.
+> Test `compost_routage` instable sous Windows (31/12, corrige) : le fil audio lit la table avec un essai de verrou ; quand le
+> fil du chef le tenait au premier bloc, la lecture partait un bloc plus tard ou avec l'ancienne table. Le banc donne
+> maintenant la table au plugin avant chaque depart (`Banc::prendreLaTable`), et `recevoirLaTable` l'attend en lecture. En
+> forcant le verrou pris la moitie du temps, etapeN et etapeBH passent de 12 echecs a 0 ; restent quatre groupes sensibles
+> seulement dans ce cas extreme (application, lien Humus, redemarrage de l'etape W, coupure de l'etape DB).
+>
 > Climax en boucle et electro sur un accord (31/12, Compost 0.9.0, moteur inchange ; demandes de Fx du 30/12) : `poserPrincipal` eteint
 > Enchainer et choisit la partie la plus energique (`choisirForme (n, true)`, `rangDuClimax`). B et C ecartes : le A d'un
 > AABA ou d'un rondo est la partie principale (SUPPOSE). La premiere partie reste vide tant qu'on ne la visite pas, comme

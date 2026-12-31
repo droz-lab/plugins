@@ -183,14 +183,42 @@ struct Banc
     }
     bool quatreVoix = true; // voir regler ("sortie", 1)
 
-    void bloc()
+    /** Au depart, le fil audio a deja la derniere table. Il la lit avec un essai de verrou : si le fil du chef tient le
+        verrou a cet instant (machine lente), le premier bloc partait sans elle, ou avec l'ancienne, et le test echouait
+        au hasard. Des blocs a l'arret la lui donnent avant. */
+    void prendreLaTable()
     {
         juce::AudioBuffer<float> audio (2, tailleBloc);
-        midi.clear();
-        tete.ppq = static_cast<double> (position) / frequence * tete.bpm / 60.0 + decalagePpq;
-        sonde::active = true; // tout malloc / free d'ici a la ligne suivante vient du fil audio du plugin
-        plugin->processBlock (audio, midi);
-        sonde::active = false;
+        tete.lecture = false;
+        for (int i = 0; i < 500 && plugin->vuNumeroTable.load() != plugin->tableVue().numero; ++i)
+        {
+            if (i > 0)
+                juce::Thread::sleep (1);
+            midi.clear();
+            sonde::active = true;
+            plugin->processBlock (audio, midi);
+            sonde::active = false;
+            ramasser(); // l'annonce de l'accordage (RPN) peut partir des l'arret
+        }
+        tete.lecture = true;
+        if (plugin->vuNumeroTable.load() != plugin->tableVue().numero)
+            verifier (false, "banc : le fil audio n'a pas recu la table avant le depart");
+    }
+    bool jouait = false;
+    bool departDirect = false; // vrai : part sans attendre la table, comme un hote (test "depart direct")
+
+    /** En lecture : des blocs jusqu'a ce que le fil audio ait la table que le chef vient de publier (meme raison). */
+    void recevoirLaTable()
+    {
+        for (int i = 0; i < 500 && plugin->vuNumeroTable.load() != plugin->tableVue().numero; ++i)
+        {
+            bloc();
+            juce::Thread::sleep (1);
+        }
+    }
+
+    void ramasser()
+    {
         for (const auto meta : midi)
         {
             const auto m = meta.getMessage();
@@ -201,6 +229,20 @@ struct Banc
             else if (m.isPitchWheel()) // etape AM : la molette, avec le nombre de notes deja sorties (l'ordre au meme echantillon)
                 molettes.push_back ({ total + meta.samplePosition, m.getChannel(), m.getPitchWheelValue(), static_cast<int> (evenements.size()) });
         }
+    }
+
+    void bloc()
+    {
+        if (tete.lecture && ! jouait && ! departDirect)
+            prendreLaTable();
+        jouait = tete.lecture;
+        juce::AudioBuffer<float> audio (2, tailleBloc);
+        midi.clear();
+        tete.ppq = static_cast<double> (position) / frequence * tete.bpm / 60.0 + decalagePpq;
+        sonde::active = true; // tout malloc / free d'ici a la ligne suivante vient du fil audio du plugin
+        plugin->processBlock (audio, midi);
+        sonde::active = false;
+        ramasser();
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < tailleBloc; ++i)
                 crete = std::max (crete, std::abs (audio.getSample (c, i)));
@@ -517,7 +559,12 @@ void chef()
         verifier (! seul.lire (copie), "chef : le fil audio garde sa table apres un refus");
         gamme = 0;
         seul.attendre (20000);
-        const bool recue = seul.lire (copie);
+        bool recue = seul.lire (copie);
+        for (int i = 0; i < 500 && ! recue; ++i) // essai de verrou : le fil du chef peut le tenir a cet instant
+        {
+            juce::Thread::sleep (1);
+            recue = seul.lire (copie);
+        }
         verifier (seul.erreur().empty() && seul.derniere().numero == avant.numero + 1 && recue
                       && copie.numero == avant.numero + 1 && copie.chiffrages[0][0] == 'I',
                   "chef : apres un refus, la composition suivante repart", decrire (copie));
@@ -631,6 +678,7 @@ void chef()
             b.secondes (0.2); // 4 s en tout : plusieurs mesures, des notes partent et s'arretent
         }
         b.plugin->chef().attendre (20000);
+        b.recevoirLaTable();
         b.secondes (0.1);
         const long n = sonde::compte.load() - avant;
         verifier (premiere > 0 && b.plugin->vuNumeroTable.load() > premiere, "chef : le fil audio recoit les nouvelles tables",
@@ -12832,6 +12880,7 @@ void etapeBH()
         b->regler ("melodie_bend", 7.0f);
         b->regler ("melodie_densite", 2.0f); // noires
         b->plugin->chef().attendre (20000);
+        b->recevoirLaTable();
         b->secondes (8.0);
         const auto t = b->plugin->tableVue();
         int notes = 0, justes = 0;
@@ -15532,6 +15581,110 @@ void climaxEtElectro()
     }
 }
 
+void muetsHuitPistes()
+{
+    using namespace compost_plugin;
+    // Depart direct (un preset pose juste avant Play, un export) : la lecture part sans table, puis joue des qu'elle arrive,
+    // sans attendre la mesure suivante (le banc est en redemarrage Mesure).
+    {
+        Banc d;
+        d.departDirect = true;
+        d.bloc();
+        const bool sansTable = d.plugin->vuNumeroTable.load() == 0 && d.evenements.empty();
+        d.plugin->chef().attendre (20000);
+        d.recevoirLaTable();
+        const double temps = static_cast<double> (d.position) / d.frequence * d.tete.bpm / 60.0;
+        verifier (sansTable && d.plugin->vuNumeroTable.load() > 0 && ! d.evenements.empty() && temps < 3.9,
+                  "depart direct : parti sans table, joue des que la table arrive", juce::String (temps, 2) + " noires");
+    }
+
+    // Un Set a huit pistes, une par role : le chef (batterie) change de preset en lecture ; les pupitres des voix coupees se taisent.
+    for (int ordre = 0; ordre < 3; ++ordre)
+    {
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+        std::vector<std::unique_ptr<Banc>> pistes;
+        for (int r = 0; r < nbRoles; ++r)
+            pistes.push_back (std::make_unique<Banc>());
+        const auto roler = [] (Banc& b, int r)
+        {
+            if (r < partieBatterie)
+                b.regler ("partie", static_cast<float> (r));
+            else
+                b.regler (r == partieBatterie ? "batterie" : r == partieNappe ? "nappe" : r == partieContrechant ? "contrechant" : "fx", 1.0f);
+        };
+        auto& ch = *pistes[partieBatterie];
+        for (int r = 0; r < nbRoles; ++r)
+            if (r != partieBatterie)
+            {
+                pistes[(size_t) r]->regler ("mode", 1.0f);
+                if (ordre != 1) roler (*pistes[(size_t) r], r);
+            }
+        roler (ch, partieBatterie);
+        for (auto& b : pistes) b->regler ("redemarrage", 0.0f);
+        const auto synchro = [&]
+        {
+            ch.plugin->synchroniserEmplacement();
+            ch.plugin->synchroniserForme();
+            for (int i = 0; i < 2; ++i)
+                for (auto& b : pistes) { b->plugin->synchroniserPartie(); b->plugin->synchroniserRoles(); }
+        };
+        const auto jouer = [&] (double s)
+        {
+            const int n = (int) (s * 48000 / 512);
+            for (int i = 0; i < n; ++i)
+            {
+                for (auto& b : pistes) b->bloc();
+                if (i % 5 == 0) { synchro(); juce::Thread::sleep (1); }
+            }
+        };
+        juce::String e;
+        verifier (ch.plugin->poserPrincipal (PluginProcessor::indicePrincipal ("banque-ambient"), e), "huit pistes : preset de depart pose", e);
+        ch.tete.lecture = false;
+        ch.bloc(); // le chef se declare (a l'arret : rien ne sort)
+        ch.tete.lecture = true;
+        ch.plugin->chef().attendre (20000);
+        verifier (attendreDiffusion (n0), "huit pistes : le chef diffuse sa table");
+        synchro();
+        jouer (ordre == 2 ? 0.01 : 6.0);
+        if (ordre == 1)
+            for (int r = 0; r < nbRoles; ++r) if (r != partieBatterie) roler (*pistes[(size_t) r], r);
+        jouer (2.0);
+        for (const char* id : { "banque-psytrance", "banque-acidcore" })
+        {
+            const int rang = PluginProcessor::indicePrincipal (id);
+            const bool pose = ch.plugin->poserPrincipal (rang, e);
+            if (ordre == 2)
+                for (auto& b : pistes) b->tete.lecture = false; // le preset se pose a l'arret
+            jouer (0.2);
+            ch.plugin->chef().attendre (20000);
+            jouer (3.0);
+            for (auto& b : pistes) b->tete.lecture = false;
+            jouer (0.5);
+            for (auto& b : pistes) { b->tete.lecture = true; b->position = 0; }
+            jouer (0.1);
+            std::vector<size_t> avant;
+            for (auto& b : pistes)
+                avant.push_back (b->evenements.size());
+            jouer (10.0);
+            juce::String fautes;
+            int muets = 0;
+            for (int r = 0; r < nbRoles; ++r)
+                muets |= ch.plugin->muet (r) ? 1 << r : 0;
+            if (! pose || muets == 0 || muets != PluginProcessor::banquePrincipale()[static_cast<size_t> (rang)].muets)
+                fautes << "preset mal pose, ";
+            for (int r = 0; r < nbRoles; ++r)
+            {
+                const auto& b = *pistes[static_cast<size_t> (r)];
+                const bool joue = b.evenements.size() > avant[static_cast<size_t> (r)], coupe = ch.plugin->muet (r);
+                // Les FX : l'entree du drop est passee, rien de plus a attendre ici.
+                if (b.plugin->muet (r) != coupe || (coupe && (joue || b.tenues() != 0)) || (! coupe && ! joue && r != partieFx))
+                    fautes << b.plugin->roleDeLaPiste() << (coupe ? " sonne, " : " se tait, ");
+            }
+            verifier (fautes.isEmpty(), "huit pistes : une voix coupee par le preset se tait, les autres jouent", juce::String (id) + " " + fautes);
+        }
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -15605,6 +15758,7 @@ int main()
     lancer ("lienHumus", lienHumus);
     lancer ("macroDuree", macroDuree);
     lancer ("climaxEtElectro", climaxEtElectro);
+    lancer ("muetsHuitPistes", muetsHuitPistes);
 
     {
         Banc b;
