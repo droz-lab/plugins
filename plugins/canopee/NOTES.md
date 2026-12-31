@@ -9,6 +9,8 @@ le kick du live. Fiche : `FICHE.md`.
 
 ## Etat
 
+- v0.2.1 (31/12/2026) : corrigé : après la fermeture, Live pouvait rester en mémoire et occuper un cœur (logo de l'en-tête, PR `commun:` 468, docs/PIEGES.md).
+  Même son, même fenêtre. Pas encore essayé dans Live.
 - v0.2.0 (31/12/2026) : huit effets et deux modes, Piste et Mix. Maquette acceptée par Fx avant le code. Pas encore essayé
   dans Live.
 - v0.1.0 (31/12/2026) : première version. Moteur, doses et presets de Humus 0.10.0, rôle deviné au nom de la piste, piste

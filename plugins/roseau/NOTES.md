@@ -9,6 +9,8 @@ membre a aussi un Sylphyo, d'où un profil de joueur à part des sons.
 
 ## Etat
 
+- v0.2.1 (31/12/2026) : corrigé : après la fermeture, Live pouvait rester en mémoire et occuper un cœur (logo de l'en-tête, PR `commun:` 468, docs/PIEGES.md).
+  Même son, même fenêtre. Pas encore essayé dans Live.
 - v0.1.0 (30/12/2026) : palier « la voix au souffle ». Souffle, roulis, tangage, pitch-bend, profil de joueur, trois
   sons (Flûte, Lead chaud, Lead psy). Sons réglés à la mesure sur des gestes simulés, pas encore écoutés par Fx ni
   joués au Sylphyo.
