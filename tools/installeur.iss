@@ -87,8 +87,9 @@ Source: "{#Appli}\*"; DestDir: "{commonpf64}\Droz\{#Nom}"; Tasks: appli; Flags: 
 Source: "{#Bitwig}\*.control.js"; DestDir: "{userdocs}\Bitwig Studio\Controller Scripts\Droz"; Flags: ignoreversion
 #endif
 #ifdef Live
-Source: "{#Live}\*.amxd"; DestDir: "{code:UserLibrary}\Presets\MIDI Effects\Max MIDI Effect"; Check: LiveInstalle; Flags: ignoreversion skipifsourcedoesntexist
-Source: "{#Live}\*.als"; DestDir: "{code:UserLibrary}\Templates"; Check: LiveInstalle; Flags: ignoreversion skipifsourcedoesntexist
+; Copies par le script plus bas, apres le plugin : un refus de ce cote n'annule pas l'installation du plugin.
+Source: "{#Live}\*.amxd"; Flags: dontcopy skipifsourcedoesntexist
+Source: "{#Live}\*.als"; Flags: dontcopy skipifsourcedoesntexist
 #endif
 
 [INI]
@@ -100,7 +101,7 @@ Filename: "{app}\{#Nom}.vst3\Contents\Resources\droz.ini"; Section: "droz"; Key:
 [Code]
 var
   Bibliotheque: String;
-  Cherchee: Boolean;
+  Cherchee: Boolean; { une seule recherche par installation }
 
 { Valeur d'une ligne <Cle Value="..." /> de Library.cfg ; vide si la ligne n'est pas celle-la. }
 function ValeurDe(const Ligne, Cle: String): String;
@@ -144,7 +145,7 @@ begin
 end;
 
 { La User Library du Live utilise en dernier (le Library.cfg le plus recent), si elle existe ; sinon celle par defaut. }
-function UserLibrary(Param: String): String;
+function UserLibrary: String;
 var
   Racine, Fichier, Lue: String;
   Dossiers, Cfg: TFindRec;
@@ -187,8 +188,36 @@ begin
   Result := Bibliotheque;
 end;
 
-function LiveInstalle: Boolean;
+{ Pose les fichiers d'un motif dans un dossier de la User Library. Un echec s'ecrit dans le journal, rien de plus. }
+procedure Poser(const Motif, Dossier: String);
+var
+  F: TFindRec;
 begin
-  Result := UserLibrary('') <> '';
+  try
+    ExtractTemporaryFiles(Motif);
+    ForceDirectories(Dossier);
+    if FindFirst(ExpandConstant('{tmp}\') + Motif, F) then
+    try
+      repeat
+        if FileCopy(ExpandConstant('{tmp}\') + F.Name, Dossier + '\' + F.Name, False) then
+          Log('Pose dans Live : ' + Dossier + '\' + F.Name)
+        else
+          Log('Pas pose dans Live : ' + Dossier + '\' + F.Name);
+      until not FindNext(F);
+    finally
+      FindClose(F);
+    end;
+  except
+    Log('Pas pose dans Live (' + Motif + ') : ' + GetExceptionMessage);
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and (UserLibrary <> '') then
+  begin
+    Poser('*.amxd', UserLibrary + '\Presets\MIDI Effects\Max MIDI Effect');
+    Poser('*.als', UserLibrary + '\Templates');
+  end;
 end;
 #endif
