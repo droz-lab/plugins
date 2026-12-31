@@ -373,10 +373,11 @@ sont les morceaux : rien ne sort, et ni audio ni extrait n'entrent dans le dép�
    `equilibrer.py` si l'équilibre bouge, et l'avis de Fx dans Live.
 
 - Ce qu'il compare : l'énergie par bande (72, de 20 Hz à 16 kHz) toutes les 10 ms, le spectre moyen et la largeur, en dB. Le niveau ne compte pas.
-  Un écart de 2 à 3 dB = même architecture et même caractère ; au-delà de 6, le résultat ne vaut que comme point de départ (repère à
-  affiner sur de vrais morceaux).
+  Aller-retours du 31/12 sur des sons connus noyés dans un mélange : basse à 3,0 dB (même source, saturation proche, filtre fixe à la place
+  du balayage), mélodie à 5,4 dB (même source, même épaisseur, même durée ; attaque et écho confondus). Au-delà de 6, le résultat n'est qu'un départ.
 - Limites : Demucs sépare bien la basse et la batterie, mal une mélodie posée sur une nappe (même piste « other »). Prendre un passage
-  où le son est seul. Batterie et FX ne sont pas couverts. Le mouvement lent (plus long que l'extrait) se règle à
+  où le son est seul. Batterie et FX ne sont pas couverts.
+  Un son en cloche (FM creuse ou cloche) trompe la lecture des notes : vérifier la sûreté. Le mouvement lent (plus long que l'extrait) se règle à
   la main, et la phase de l'Onde est celle de l'extrait : faire commencer `--a` sur un premier temps. L'accent n'est pas mesuré.
 - `outils/tailler_essai.py` : aller-retour sur des sons connus, à relancer si le moteur ou la recherche change.
 
