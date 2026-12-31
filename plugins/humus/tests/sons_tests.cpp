@@ -642,6 +642,8 @@ void testerLesEffets()
     regler (nappe, "pompe_dose", 100.0f);
     regler (nappe, "pompe_cible", 1.0f);
     regler (batterie, "role", 7.0f);
+    regler (batterie, "cadenas", 1.0f);
+    envoyer (batterie, codeDe (psy)); // Compost est la : le kick part en son nom
     const auto accord = juce::MidiMessage::noteOn (1, 60, 0.8f); // sans son a baisser, les effets dorment
     regler (nappe, "geste", 3.0f);
     bloc (nappe, &accord);
@@ -666,6 +668,14 @@ void testerLesEffets()
     jouer (800, false); // plus de huit secondes sans Compost
     coup (droz::boson::Source::drumSequencer, hote.noires);
     verifier (jouer (40, false) < 0.4f && nappe.sourceDuKick.load() == 2, "pompe : sans Compost, le kick du Drum Sequencer compte");
+    PluginProcessor seule;
+    seule.setPlayHead (&hote);
+    seule.prepareToPlay (48000.0, 512);
+    regler (seule, "role", 7.0f);
+    const auto kick = juce::MidiMessage::noteOn (1, 36, 0.9f);
+    bloc (seule, &kick);
+    seule.setPlayHead (nullptr);
+    verifier (jouer (40, false) < 0.4f && nappe.sourceDuKick.load() == 3, "pompe : un Humus Batterie sans Compost compte aussi, sans se dire Compost");
     for (auto* q : { &nappe, &batterie })
         q->setPlayHead (nullptr);
 
@@ -739,6 +749,24 @@ void testerLaGrille (const juce::String& image)
     attendreLeSon (p, humus::rangDuSon (techno, humus::Role::basse));
     attendre (p, 300);
     verifier (p.sonCourant() == humus::rangDuSon (techno, humus::Role::basse) && nom->getButtonText().startsWith (nomDe (techno)), "une case pose son son et l'en-tete suit");
+    // Les fleches suivent le tempo, comme la grille, et pas le numero : les presets recents ont les plus grands.
+    if (auto* fleche = trouver (*fenetre, ">"))
+    {
+        std::set<int> passes { techno };
+        int tempo = humus::preset (techno).tempo;
+        bool monte = true;
+        for (int i = 0; i < 6; ++i)
+        {
+            fleche->onClick();
+            const int voulu = humus::sonsDUsine()[(size_t) p.sonVoulu()].preset;
+            monte = monte && humus::preset (voulu).tempo >= tempo && passes.insert (voulu).second;
+            tempo = humus::preset (voulu).tempo;
+        }
+        verifier (monte, "la fleche va vers le plus rapide, sans repasser au meme preset");
+        boite->onClick();
+        attendreLeSon (p, humus::rangDuSon (techno, humus::Role::basse));
+        attendre (p, 300);
+    }
     const auto photo = [&] (const juce::String& suite) {
         if (image.isEmpty())
             return;
@@ -753,10 +781,11 @@ void testerLaGrille (const juce::String& image)
         fermer->onClick();
 
     // Les huit roles sont a un clic, et chacun montre ses reglages.
-    for (const auto& [libelle, role] : { std::pair { "Accords", humus::Role::accords }, { "Contrechant", humus::Role::contrechant },
-                                         { "Batterie", humus::Role::batterie }, { "FX", humus::Role::fx }, { "Basse", humus::Role::basse } })
+    for (const auto& [libelle, role] : { std::pair { "Accords", humus::Role::accords }, { "Arpège", humus::Role::arpege }, { "Mélodie", humus::Role::melodie },
+                                         { "Nappe", humus::Role::nappe }, { "Contrechant", humus::Role::contrechant }, { "Batterie", humus::Role::batterie },
+                                         { "FX", humus::Role::fx }, { "Basse", humus::Role::basse } })
     {
-        auto* b = trouver (*fenetre, libelle);
+        auto* b = trouver (*fenetre, juce::String::fromUTF8 (libelle));
         verifier (b != nullptr && b->isShowing() == fenetre->isShowing(), std::string ("bouton de role ") + libelle);
         if (b == nullptr)
             continue;
@@ -777,7 +806,7 @@ void testerLaGrille (const juce::String& image)
         for (const auto& v : p.ecoute[0])
             crete = juce::jmax (crete, std::abs (v.load()));
         verifier (p.notesJouees.load() >= notes + (frappes ? 1u : 6u) && crete > 0.001f, std::string ("... la plante entend ses notes : ") + libelle);
-        photo ("-" + juce::String (libelle).toLowerCase());
+        photo ("-" + juce::String ((int) role));
         const auto fin = juce::MidiMessage::allNotesOff (1);
         bloc (p, &fin);
         for (int note = 0; note < 128; ++note)
@@ -785,6 +814,12 @@ void testerLaGrille (const juce::String& image)
             const auto m = juce::MidiMessage::noteOff (1, note);
             bloc (p, &m);
         }
+    }
+    if (auto* b = trouver (*fenetre, "Libre"); b != nullptr && image.isNotEmpty())
+    {
+        b->onClick();
+        attendre (p, 100);
+        photo ("-libre");
     }
     fenetre.reset();
     const auto tete = p.teteEcoute.load();

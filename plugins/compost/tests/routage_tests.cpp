@@ -9646,9 +9646,9 @@ void etapeAL()
         juce::PNGImageFormat().writeImageToStream (img, out);
     };
 
-    // Les patrons : trente au menu (les vingt d'avant a leur rang), chaque mesure en a.
+    // Les patrons : trente-quatre au menu (les vingt d'avant a leur rang), chaque mesure en a.
     {
-        bool connus = nbPatrons == 30 && std::string (patronsDuPlugin[19]) == "batterie-jazz";
+        bool connus = nbPatrons == 34 && std::string (patronsDuPlugin[19]) == "batterie-jazz";
         for (int k = 0; k < nbPatrons; ++k)
             connus = connus && base.patron (patronsDuPlugin[k]) != nullptr && nomsPatrons[k] != nullptr;
         int dansMenu = 0;
@@ -9658,7 +9658,7 @@ void etapeAL()
         auto* choixPatron = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("batterie_patron"));
         verifier (connus && dansMenu == nbPatrons && choixPatron != nullptr && choixPatron->choices.size() == nbPatrons
                       && choixPatron->choices[20] == "Valse 3/4",
-                  "etape AL : 30 patrons (dix hors 4/4 en fin de liste), tous au menu, noms au reglage", juce::String (dansMenu));
+                  "etape AL : 34 patrons (dix hors 4/4 aux rangs 20 a 29), tous au menu, noms au reglage", juce::String (dansMenu));
     }
 
     // La table, pour chaque signature : la batterie joue dans la vraie mesure (kicks aux places du patron joue), le patron
@@ -13207,7 +13207,7 @@ void etapeCE2()
     const auto& b = PluginProcessor::banquePrincipale();
     const int n = static_cast<int> (b.size());
 
-    // 1. Le repertoire embarque : 40 a 50 presets, 15 esthetiques, au moins trois chacune, crans 1..N par tempo croissant.
+    // 1. Le repertoire embarque : 61 presets, 15 esthetiques, au moins trois chacune, crans 1..N par tempo croissant.
     {
         std::map<juce::String, int> esth;
         juce::StringArray ids;
@@ -13222,9 +13222,9 @@ void etapeCE2()
         int moins = 0;
         for (const auto& e : esth)
             moins += e.second < 3 ? 1 : 0;
-        verifier (n >= 40 && n <= 50 && esth.size() == 15 && moins == 0 && ids.size() == n && ordre
+        verifier (n == 61 && esth.size() == 15 && moins == 0 && ids.size() == n && ordre
                       && PluginProcessor::famillesPrincipales().size() == 5,
-                  "etape CE2 : environ 45 presets principaux, 15 esthetiques (trois au moins), crans par tempo croissant",
+                  "etape CE2 : 61 presets principaux, 15 esthetiques (trois au moins), crans par tempo croissant",
                   juce::String (n) + " presets, " + juce::String (static_cast<int> (esth.size())) + " esthetiques");
     }
 
@@ -14475,7 +14475,11 @@ void lienHumus()
         "banque-metal", "banque-jazz", "banque-trap", "banque-ska",
         "banque-psytrance", "banque-jazz-valse", "banque-dark-psy", "banque-classique-valse",
         "banque-drum-and-bass", "banque-punk", "banque-pop-punk", "banque-salsa",
-        "banque-punk-hardcore"
+        "banque-punk-hardcore",
+        "banque-psychill", "banque-psybient", "banque-chillgressive", "banque-psy-progressive",
+        "banque-psy-groovy", "banque-full-on", "banque-forest", "banque-hitech",
+        "banque-mentalcore", "banque-acidcore", "banque-tribe", "banque-disco",
+        "banque-synthwave", "banque-cloud", "banque-post-rock", "banque-rock-psyche"
     };
     bool connus = PluginProcessor::jeuDuPreset (-1) == 0 && PluginProcessor::banquePrincipale().size() == std::size (figes);
     for (int k = 0; k < static_cast<int> (std::size (figes)); ++k)

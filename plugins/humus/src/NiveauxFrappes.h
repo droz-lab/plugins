@@ -4,7 +4,7 @@
 
 namespace humus::detail
 {
-constexpr float niveauxDesFrappes[92] = {
+constexpr float niveauxDesFrappes[124] = {
     1.7f, // Blues lent (12/8)
     4.5f, // Ballade jazz
     1.8f, // Soul (6/8)
@@ -50,6 +50,22 @@ constexpr float niveauxDesFrappes[92] = {
     2.2f, // Pop punk
     2.1f, // Son et salsa (montuno)
     -0.6f, // Hardcore
+    2.2f, // Psychill
+    2.9f, // Psybient
+    2.2f, // Chillgressive
+    2.6f, // Psy progressive
+    2.8f, // Psy groovy (offbeat)
+    2.2f, // Full-on
+    2.1f, // Forest
+    2.1f, // Hitech
+    -4.6f, // Mentalcore
+    -3.4f, // Acidcore
+    -0.8f, // Tribe
+    1.7f, // Disco
+    1.5f, // Synthwave
+    -2.1f, // Cloud rap
+    1.5f, // Post-rock
+    1.2f, // Rock psyché
     0.1f, // Acid
     -1.9f, // Blues lent (12/8)
     -1.9f, // Ballade jazz
@@ -96,6 +112,22 @@ constexpr float niveauxDesFrappes[92] = {
     -5.4f, // Pop punk
     -1.8f, // Son et salsa (montuno)
     -5.5f, // Hardcore
+    -2.4f, // Psychill
+    -2.4f, // Psybient
+    -2.3f, // Chillgressive
+    -6.6f, // Psy progressive
+    -6.6f, // Psy groovy (offbeat)
+    -6.6f, // Full-on
+    -6.0f, // Forest
+    -6.6f, // Hitech
+    -6.1f, // Mentalcore
+    -6.1f, // Acidcore
+    -5.8f, // Tribe
+    -1.8f, // Disco
+    -6.2f, // Synthwave
+    -2.3f, // Cloud rap
+    -2.3f, // Post-rock
+    -5.1f, // Rock psyché
     -5.8f, // Acid
 };
 }

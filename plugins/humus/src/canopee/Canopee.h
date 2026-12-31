@@ -59,13 +59,6 @@ public:
         kicks[prochain] = position;
         prochain = (prochain + 1) % nombre;
     }
-    /** Apres un saut : un coup garde de l'ancienne place ne doit pas retomber quand la lecture y repasse. */
-    void oublierLoin (double position) noexcept
-    {
-        for (auto& k : kicks)
-            if (std::abs (k - position) > 1.0)
-                k = jamais;
-    }
     /** Une fois par tranche : le dernier coup avant `fin`. */
     void viser (double fin) noexcept
     {
@@ -113,7 +106,8 @@ public:
         grille = calme = 0;
         calmeMax = static_cast<int> (0.1 * sr);
         bpm = 120.0;
-        joue = false;
+        joue = regle = false;
+        cible = {};
         gainPompe = 1.0f;
         poser();
     }
@@ -156,10 +150,15 @@ public:
             bpm = std::clamp (tempo, 20.0, 999.0);
         if (lecture && std::isfinite (positionNoires))
         {
-            if (! joue)
-                tremble.recommencer(); // un depart de lecture sonne toujours pareil
-            if (std::abs (positionNoires - position) > 0.02)
-                pompe.oublierLoin (positionNoires);
+            if (! joue) // un depart de lecture sonne toujours pareil
+            {
+                tremble.recommencer();
+                saule.recommencer();
+                sequoia.recommencer();
+            }
+            // Saut, boucle, depart : un coup garde retomberait a chaque passage. Ceux du bloc arrivent juste apres.
+            if (! joue || std::abs (positionNoires - position) > 0.02)
+                pompe.oublier();
             position = positionNoires;
         }
         joue = lecture;

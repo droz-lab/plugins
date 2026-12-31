@@ -401,6 +401,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     depuisCompost = 1.0e9;
     ouvertureDuLive = 0.0f;
     effets.regler (lireCanopee (reglages));
+    moteur.laisserLeVolume (true);
     batterie.regler (lireFrappes (reglages), {});
     fx.regler (lireFrappes (reglages), {});
     reposMax = juce::roundToInt (4.0 * sampleRate);
@@ -482,7 +483,7 @@ void PluginProcessor::ecouterBoson (int numSamples) noexcept
         else if (depuisCompost < 8.0)
             continue;
         effets.kick (ev.positionNoires);
-        sourceDuKick.store (deCompost ? 1 : 2, std::memory_order_relaxed);
+        sourceDuKick.store (deCompost ? 1 : ev.source == bo::Source::drumSequencer ? 2 : 3, std::memory_order_relaxed);
     }
 
     // Pendant l'Inflation de Cosmogony, les queues s'ouvrent peu a peu ; elles reviennent a l'impact.
@@ -518,7 +519,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     lireTransport();
     ecouterBoson (numSamples);
     // Le Niveau du son : le moteur l'applique lui-meme ; pour les frappes, il s'ajoute au volume.
-    volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f) * (frappes ? reglages.niveau : 1.0f));
+    // Le volume de Compost (CC 7) passe apres les effets, comme le potard : un fondu ne change pas le grain du chene.
+    const auto viserLeVolume = [&]
+    {
+        const float recu = moteur.recu (humus::Message::volume);
+        volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f) * recu * recu * (frappes ? reglages.niveau : 1.0f));
+    };
+    viserLeVolume();
     const auto reglerLesFrappes = [&]
     {
         using humus::Message;
@@ -526,9 +533,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // En FX, Compost envoie sa courbe dans les messages d'Eclat, d'Energie ou de Timbre : ils n'en sont plus.
         if (enBatterie)
             batterie.regler (f, { moteur.recu (Message::energie), moteur.recu (Message::souffle), moteur.recu (Message::eclat),
-                                  moteur.recu (Message::timbre), moteur.recu (Message::volume) });
+                                  moteur.recu (Message::timbre), 1.0f });
         if (enFx)
-            fx.regler (f, { 1.0f, moteur.recu (Message::souffle), 1.0f, 1.0f, moteur.recu (Message::volume) });
+            fx.regler (f, { 1.0f, moteur.recu (Message::souffle), 1.0f, 1.0f, 1.0f });
     };
     if (etaitEnFx && ! enFx)
         fx.toutRelacher(); // une montee tenue n'attend pas sa fin de note, qui peut ne plus venir
@@ -606,10 +613,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
         if (enBatterie && piece == 0 && enLecture && ! clic)
         {
-            // Le kick de Compost, pour la pompe des autres Humus (et de qui suit deja les frappes du Drum Sequencer).
+            // Le kick, au nom de Compost s'il est la, pour la pompe des autres Humus (et de qui suit deja les frappes du Drum Sequencer).
             droz::boson::Evenement coup;
             coup.type = droz::boson::TypeEvenement::frappe;
-            coup.source = droz::boson::Source::compost;
+            coup.source = compostLa ? droz::boson::Source::compost : droz::boson::Source::inconnue; // sans Compost, Cosmogony garde la main
             coup.note = 36;
             coup.valeur = static_cast<std::uint8_t> (juce::jlimit (1, 127, juce::roundToInt (127.0f * force)));
             coup.positionNoires = positionNoires + position * tempo / (60.0 * frequence);
@@ -651,6 +658,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         else if (message.isController())
         {
             moteur.controleur (numero, message.getControllerValue()); // macros, RPN, CC 120, 121, 123
+            viserLeVolume();
             if (numero == 120)
             {
                 batterie.toutCouper();

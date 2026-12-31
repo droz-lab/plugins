@@ -11,10 +11,10 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, batterie, FX), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
 Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. La 0.10.0 ajoute
 Canopée, les effets, un arbre par effet : chêne (saturation), tremble (chœur, trémolo, phaser), saule (délai), séquoia
-(réverbe), et une pompe qui suit le kick de Compost, ou celui de l'univers de Cosmogony quand Compost n'est pas là. La version 0.8.0 change
-l'écran, pas le son : une vraie fougère au centre, les réglages en miroir autour d'elle, l'habillage végétal commun avec Compost. La 0.7.0
+(réverbe), et une pompe qui suit le kick de Compost, ou celui de l'univers de Cosmogony quand Compost n'est pas là. La version 0.9.0 change
+l'écran, pas le son : une vraie plante au centre, différente pour chaque rôle, les réglages en miroir autour d'elle, l'habillage végétal commun avec Compost. La 0.7.0
 a donné à Humus les huit voix de Compost, à la demande de Fx (30/12/2026) : un Humus par piste, et tout le morceau sonne.
-Les presets sont ceux de Compost : ses 45 presets principaux, mêmes noms, même rangement, et Acid en plus.
+Les presets sont ceux de Compost : ses 61 presets principaux, mêmes noms, même rangement, et Acid en plus.
 Chacun a huit sons, un par voix. La batterie joue les kits de la Droz Drum Machine de Zomban, les FX sont fabriqués ici. Quand Compost change de preset, pour tout le morceau ou pour une seule
 voix, chaque Humus prend tout seul le son de son rôle ; un cadenas le retient. Pour que le rock, le metal et le punk
 sonnent comme des guitares, un réglage Baffle s'ajoute après la saturation. À la
@@ -124,21 +124,21 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 - Les sons d'usine (`src/Sons.h`, `src/SonsVoix.h`). Un son porte tous les réglages du timbre et du mouvement, avec les macros Mouvement
   et Espace. Il ne touche ni au Rôle, ni au Volume, ni au cadenas, ni aux macros Énergie, Souffle, Éclat, Timbre et
   Épaisseur : ce sont celles qu'on joue ou que Compost pilote. Il se range dans un preset et un
-  rôle. Les 45 presets principaux de Compost, numéros stables à vie (l'ordre de son `repertoire.json`, du plus lent au
-  plus rapide), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Un preset a un son
-  pour chacune des huit voix : 368 sons.
+  rôle. Les 61 presets principaux de Compost, numéros stables à vie (le champ `numero` de son `repertoire.json`, les plus
+  récents à la fin), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Un preset a un son
+  pour chacune des huit voix : 496 sons.
 - Tous les sons d'un rôle sortent au même niveau perçu (basse -24, mélodie -19,5, nappe -20,5, accords et contrechant -21, arpège -21,5, batterie -21, FX -20 LUFS sur un motif de
   Compost, et sur un accord tenu pour les nappes, à 3 dB près), par leur réglage Niveau : il agit tout au bout, la saturation ne change pas.
 - Baffle : le haut-parleur d'un ampli, après la saturation. Il retire ce qui est sous 80 Hz et au-dessus de 4 kHz
   (24 dB par octave en haut), avec une bosse à 2,5 kHz. À zéro, il n'est pas calculé.
-- Le lien avec Compost : CC 119, sur n'importe quel canal. Valeur 21 à 65 : 20 + le numéro du preset. Valeur 1 à 15 :
+- Le lien avec Compost : CC 119, sur n'importe quel canal. Valeur 21 à 81 : 20 + le numéro du preset. Valeur 1 à 15 :
   l'esthétique qu'envoyait Compost 0.1.52, elle désigne le preset qui a remplacé son jeu (16 : Acid). Humus pose le son
   de ce preset pour son rôle, si le cadenas est ouvert et si le preset est nouveau. Le même preset renvoyé (à chaque
   départ de lecture) ne fait rien : les retouches restent.
 - Changement de son : la sortie s'efface en 5 ms, le son change, la sortie revient, en un dixième de seconde environ.
   Une note tenue continue avec le nouveau son. L'effacement ne dure jamais plus de 0,15 s, même si l'hôte est figé.
 - Les effets : Canopée (`src/canopee/`, en C++ pur, écrit pour devenir aussi un plugin seul). Ils passent après tout le
-  son du rôle, batterie et FX compris, et avant le Volume :
+  son du rôle, batterie et FX compris, et avant le Volume et le CC 7 (le Niveau du son, lui, passe avant pour les voix) :
   son -> chêne -> tremble -> son direct, qui nourrit le saule et le séquoia ; la moitié du saule entre aussi dans le séquoia.
   - Chêne, la saturation. Trois écorces : chaude (arrondit), dure (écrase), repliée (l'onde se replie). La dose pousse
     de 0 à 30 dB, le niveau est rattrapé. Pas de repliement audible (double fréquence et antidérivée).
@@ -146,15 +146,17 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
     Le grave ne bouge pas, sauf en trémolo.
   - Saule, le délai, toujours calé au tempo. Ping-pong, stéréo, ou bande : les répétitions s'usent, saturent un peu, et
     la hauteur glisse quand le temps change. La dose règle ce qui entre : la baisser laisse finir les répétitions.
-  - Séquoia, la réverbe. De 0,25 à 5 secondes environ, avec un recul (silence avant la queue) de 0 à 200 ms.
+  - Séquoia, la réverbe. De 0,5 à 11 secondes environ (2 à mi-course), avec un recul (silence avant la queue) de 0 à 200 ms.
   - Le rôle décide de ce qui entre dans le saule et le séquoia : le grave reste sec, plus haut pour la basse et la batterie.
   - La macro Espace multiplie les deux : 0 % aucune queue, 50 % les doses telles quelles, 100 % le double.
 - La pompe : le son baisse au coup de kick puis remonte, avec la courbe du ducking de Compost, ((1 - t / retour)²).
   - Elle baisse les queues seules, ou tout le son. En Batterie, jamais les coups eux-mêmes.
-  - Le kick arrive par Boson (`libs/droz_live`), lu tel quel. Un Humus en Batterie y publie ses kicks au nom de Compost
-    pendant la lecture ; le Droz Drum Sequencer y publie déjà les siens. Compost passe devant : tant qu'un de ses kicks
+  - Le kick arrive par Boson (`libs/droz_live`), lu tel quel. Un Humus en Batterie y publie ses kicks
+    pendant la lecture, au nom de Compost si Compost a envoyé son preset ; le Droz Drum Sequencer y publie déjà les siens. Compost passe devant : tant qu'un de ses kicks
     date de moins de huit secondes, celui du Drum Sequencer ne compte pas.
-  - « Temps » : à chaque temps de la mesure, sans avoir besoin d'un kick.
+  - « Temps » : à chaque temps de la mesure, sans avoir besoin d'un kick. Les nappes de House, Chillgressive, Psy
+    progressive, Full-on et Tribe arrivent ainsi : elles pompaient déjà à la noire par une Onde, que la pompe remplace.
+  - Un saut, une boucle ou un départ de lecture oublie les kicks passés.
 - Cosmogony : pendant une montée et la respiration qui la suit, le saule et le séquoia s'ouvrent peu à peu, jusqu'au
   double, et reviennent à l'impact. Pas si Compost est là (kick récent, ou preset reçu depuis l'ouverture du projet).
 - Chaque son d'usine a ses effets (`src/Effets.h`), dosés par style et par voix. La basse n'a jamais de queue.
@@ -176,10 +178,22 @@ lit de haut en bas, dans le sens du signal :
 Les potards sont en miroir d'un côté à l'autre. Les rangées de boutons gardent le même ordre des deux côtés, pour ne
 pas avoir à relire. Un choix allumé est vert ; l'orange ne montre que ce qui sonne en ce moment.
 
-La plante est l'analyseur : une vraie fougère (le polypode commun), prise sur une planche d'herbier. Chaque paire de
-folioles est une bande de fréquence, le grave près des racines, l'aigu à la pointe ; le côté gauche écoute la voie
-gauche, le droit la voie droite. Une foliole s'éclaire quand sa bande sonne. La graine, en bas, passe à l'orange à
-chaque note. Une fougère n'a pas de graine : c'est une licence voulue.
+La plante est l'analyseur : une vraie plante, prise sur une planche d'herbier. Le grave est en bas du feuillage, l'aigu à
+la pointe (quatorze bandes ; sur la fougère, une par paire de folioles) ; le côté gauche écoute la voie gauche, le droit
+la voie droite. Une feuille s'éclaire quand sa bande sonne. La graine, en bas, passe à l'orange à chaque note. Une
+fougère n'a pas de graine : c'est une licence voulue.
+
+Chaque rôle a sa plante, qui dit ce qu'il fait :
+
+- Basse : Polypode commun, une fougère de sous-bois, ancrée au sol.
+- Accords : Trèfle des prés, trois folioles par feuille, comme une triade.
+- Arpège : Grande prêle, un étage de rameaux après l'autre.
+- Mélodie : Sceau de Salomon, une seule tige qui dessine une courbe.
+- Nappe : Capillaire, un feuillage fin qui remplit l'espace.
+- Contrechant : Vesce à épis, une grimpante : elle s'appuie sur une autre.
+- Batterie : Rhinanthe, ses graines mûres sonnent dans leur capsule.
+- FX : Pissenlit, ses graines partent au vent.
+- Libre : La graine seule, qui germe, rien n'a encore poussé : pas d'analyseur.
 
 En Batterie et en FX, le même écran : les huit pièces prennent la place des couches et des filtres, quatre de chaque
 côté. Le nom de la pièce est un bouton : un clic la fait sonner, et son point passe à l'orange à chaque frappe.
@@ -200,7 +214,7 @@ FM ; les deux lignes règlent le même paramètre. Les réglages du filtre 2 son
 Dans l'en-tête, autour du nom Humus, le son :
 
 - Le nom du preset, suivi de « (modifié) » dès qu'un réglage a bougé, ou « Choisir un preset ». Un clic ouvre la grille, posée
-  sur le haut de la fenêtre : une colonne par famille de Compost, une case par preset (son nom, son tempo), avec le nom du son pour le rôle en
+  sur le haut de la fenêtre : une colonne par famille de Compost (deux pour l'électronique, coupée à 135 BPM), du plus lent au plus rapide, une case par preset (son nom, son tempo), avec le nom du son pour le rôle en
   cours. Elle reste ouverte pendant qu'on essaie ; un second clic sur le nom, ou Fermer, la referme.
 - Les deux flèches : le preset précédent (plus lent), le suivant (plus rapide), pour le même rôle.
 - Avant : rend le son précédent avec ses retouches. Un second clic revient, pour comparer.
@@ -308,7 +322,7 @@ Les effets, aux deux bords, pour tous les rôles :
   100 % (50). `sequoia_recul`, Recul : 0 à 200 ms (20).
 - `pompe_dose`, Pompe : 0 à 100 % (0). `pompe_retour`, Retour : 0,125 à 2 temps (0,5). `pompe_sur` : Kick, Chaque temps
   (bouton « Temps »). `pompe_cible` : Queues, Tout. À côté du nom, un point s'allume en orange quand elle baisse le
-  son, avec la source du dernier kick : Compost, Drum Seq., ou « pas de kick ».
+  son, avec la source du dernier kick : Compost, Drum Seq., Humus (une batterie sans Compost), ou « pas de kick ».
 
 Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 
@@ -348,7 +362,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Sans tempo ni position (hôte qui n'en donne pas) : 120, et l'Onde tourne seule. Changement de tempo : la vitesse
   suit au bloc suivant. Tempo hors de 20 à 999 : borné. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note
   off, ou jusqu'à un CC 123 ou 120.
-- Valeur de CC 119 inconnue (0, 17 à 20, 66 et plus) : ignorée. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
+- Valeur de CC 119 inconnue (0, 17 à 20, 82 et plus) : ignorée. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
 - Kit d'un projet disparu ou renommé dans la Drum Machine : le premier kit de la liste prend sa place, rien ne plante.
 - Passer d'un rôle à notes à Batterie ou FX, et retour : les réglages de l'autre côté restent en place. Les notes en
   cours se relâchent, les coups et la réverbe finissent. CC 120 : les coups s'effacent, la réverbe finit seule.
@@ -383,7 +397,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   100 % (une automation de Mouvement partie de zéro n'a donc plus d'effet). La fenêtre a grandi (1200 x 880) : une taille gardée par un état plus ancien est oubliée.
 - Toutes les doses d'effets à zéro : le son passe au bit près, et rien n'est calculé.
 - Projet enregistré avec la 0.9.0 ou avant : même son, effets à zéro. Le nom du preset est suivi de « (modifié) », puisque
-  le preset, lui, a maintenant des effets : recliquer dessus dans la grille les apporte. La fenêtre a changé de
+  le preset, lui, a maintenant des effets : recliquer dessus dans la grille les apporte. Tant qu'il est « (modifié) », changer de
+  rôle ne change pas le son. La fenêtre a changé de
   proportions (1520 x 880) : sa taille gardée est oubliée.
 - Humus en Batterie dit maintenant ses kicks aux autres plugins Droz. Dans un projet qui a aussi un Orbiter, ses réglages
   Kick, Évite et Ear candy en tiennent compte, comme ils le font déjà avec le Drum Sequencer.
@@ -391,7 +406,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   batterie : choisir alors « Temps », ou exporter le morceau entier.
 - Le kick arrive au bloc suivant quand la piste de batterie est calculée après : la pompe est placée à sa vraie date, le
   début de la baisse peut être plus court d'un bloc.
-- Queues : après la dernière note, elles finissent, puis silence exact. L'hôte est prévenu (jusqu'à 16 secondes de plus).
+- Queues : après la dernière note, elles finissent, puis silence exact. L'hôte est prévenu : 12 secondes de plus pour le
+  séquoia, et pour le saule selon Temps et Retours, une minute au plus.
 - Changer de sorte, de temps ou de taille en jouant : fondu, sans clic. Le saule en bande glisse en hauteur, c'est voulu.
 - Une valeur non finie dans les effets : ils repartent à neuf, sur un silence. Leur sortie ne dépasse jamais 0 dBFS.
 - Cosmogony et Compost ensemble : Compost décide. Ni l'un ni l'autre : les effets marchent, sans pompe sur kick ni ouverture.
@@ -451,7 +467,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   identique, chaque réglage de pièce s'entend, une montée suit sa courbe. Empreintes : le niveau, la brillance et la
   longueur de chaque son des 36 kits sont dans `tests/empreintes_batterie.txt`. Si Zomban change un son, le run le dit dans
   son résumé sans rien bloquer ; seul un kit disparu ou un son devenu muet est un échec.
-- Les sons d'usine (`humus_sons`) : 368 sons, chacun sonne sans toucher le maximum et se tait, les presets de la
+- Les sons d'usine (`humus_sons`) : 496 sons, chacun sonne sans toucher le maximum et se tait, les presets de la
   banque de Compost sont tous là (nom, numéro, tempo, famille), les deux codes du CC 119, un son posé se relit tel quel, retouche, Avant, cadenas, numéro de Compost, rôle, projet
   rouvert, projets de la 0.5.0 et de la 0.4.0, changement de son sans saut sur une note tenue, grille.
 - `Humus_demo son <identifiant> <fichier.mid> <piste> <sortie.wav>` joue un son d'usine sur les notes de Compost. À
@@ -483,8 +499,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 
 La suite du plan : Canopée en plugin seul, puis, dans l'ordre des paliers : façade à thème et presets (5), atelier
 complet avec éditeur et import de tables, mouvement par note et enveloppes en plus (6), samples (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch par note, pas de MPE pour l'instant.
-Les mots restent techniques et simples : des noms à thème viendront au palier 5. Une plante par rôle vient
-après la 0.8.0. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
+Les mots restent techniques et simples : des noms à thème viendront au palier 5. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
 garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à charger, c'est la Drum Machine qui les a.
 
 ## Questions ouvertes
@@ -501,7 +516,7 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
   sons de la Drum Machine de Zomban, plutôt qu'un plugin de plus. Zomban est prévenu par la PR.
 - SUPPOSE : huit pièces à quatre réglages, les mêmes en Batterie et en FX. Les deux charleys et les toms se règlent ensemble.
 - SUPPOSE : le contrechant ne joue qu'une note à la fois, comme dans Compost.
-- SUPPOSE : les 230 nouveaux sons sont réglés à la mesure, pas encore écoutés. À trier par Fx.
+- SUPPOSE : les 230 sons de la 0.7.0 et les 128 de la 0.8.0 sont réglés à la mesure, pas encore écoutés. À trier par Fx.
 - SUPPOSE : seize jeux et pas quinze, l'acid en plus, parce que Fx le vise et que Compost ne l'a pas.
 - SUPPOSE : les sons sont réglés à la mesure, au même niveau sur les notes de Compost. À trier par Fx à l'oreille.
 - SUPPOSE : un son ne change ni le Volume ni les macros jouées, pour garder le mixage et les courbes en place.
@@ -528,9 +543,7 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
 - SUPPOSE : une mesure vaut quatre noires pour les Ondes, quelle que soit la signature du morceau.
 - Décidé par Fx le 31/12/2026, sur la maquette : la fougère au centre (« oui bien mieux »), avec la graine dont elle
   sort ; les mêmes couleurs par rôle que Compost et une interface ressemblante ; à terme, une plante différente par rôle.
-- SUPPOSE : les plantes des autres rôles, proposées à Fx sur planche : trèfle des prés (Accords), grande prêle
-  (Arpège), sceau de Salomon (Mélodie), capillaire (Nappe), vesce à épis (Contrechant), rhinanthe (Batterie),
-  pissenlit (FX), la graine seule (Libre). En attendant, la fougère pour tous.
+- Décidé par Fx le 31/12/2026, sur la planche des neuf plantes : « la DA me convient pour l'instant, on peut avancer ».
 - SUPPOSE : les Ondes et la Pression n'ont plus de couleur, un numéro suffit : les couleurs vives disent le rôle.
 - SUPPOSE : les anneaux et les numéros de source sont dessinés dans Humus. À monter dans `droz::ui` par une PR
   `commun:` quand un second plugin s'en servira.

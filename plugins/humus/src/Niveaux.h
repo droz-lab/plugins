@@ -4,7 +4,7 @@
 
 namespace humus::detail
 {
-constexpr float niveauxDesSons[138] = {
+constexpr float niveauxDesSons[186] = {
     -0.2f, -1.5f, -6.7f, // Blues lent (12/8)
     -0.4f, -0.6f, 1.1f, // Ballade jazz
     -5.2f, -0.9f, 0.0f, // Soul (6/8)
@@ -31,8 +31,8 @@ constexpr float niveauxDesSons[138] = {
     1.2f, 0.7f, -0.1f, // Country (train)
     -8.8f, -1.9f, -3.1f, // Blues rock
     -1.4f, -4.6f, 4.9f, // Deep house
-    -6.2f, 5.2f, -0.4f, // Dub techno
-    0.0f, -0.4f, -0.1f, // Electro (house)
+    -6.2f, 3.7f, -0.4f, // Dub techno
+    0.0f, -0.4f, -0.8f, // Electro (house)
     -1.3f, -0.5f, 2.0f, // Bossa nova
     1.4f, 1.1f, -0.0f, // Techno
     -3.8f, 0.8f, -5.1f, // Techno roulante
@@ -50,6 +50,22 @@ constexpr float niveauxDesSons[138] = {
     -8.0f, -6.2f, -6.4f, // Pop punk
     1.2f, -1.1f, -3.6f, // Son et salsa (montuno)
     -3.9f, -2.0f, -3.3f, // Hardcore
+    -6.7f, -3.2f, -6.0f, // Psychill
+    -8.5f, 0.3f, -7.6f, // Psybient
+    -0.7f, -7.1f, -7.5f, // Chillgressive
+    -2.0f, -6.6f, -5.9f, // Psy progressive
+    -4.2f, 3.2f, -4.6f, // Psy groovy (offbeat)
+    -1.3f, -5.2f, -7.7f, // Full-on
+    -1.7f, 4.8f, -5.1f, // Forest
+    -0.1f, 4.1f, -5.4f, // Hitech
+    -3.6f, -4.1f, -5.2f, // Mentalcore
+    -4.5f, -2.1f, -6.5f, // Acidcore
+    -3.9f, -1.0f, -6.0f, // Tribe
+    -4.7f, -3.6f, -3.2f, // Disco
+    1.4f, -6.6f, -4.8f, // Synthwave
+    -7.7f, -0.5f, -7.0f, // Cloud rap
+    -9.1f, -8.8f, -9.5f, // Post-rock
+    -8.2f, 0.1f, -7.3f, // Rock psyché
     -0.1f, -4.7f, -0.1f, // Acid
 };
 }

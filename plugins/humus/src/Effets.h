@@ -132,11 +132,7 @@ inline canopee::Reglages effetsDuPreset (std::string_view style, Role role)
         d.sequoia (nappe ? 0.2f : 0.12f, 0.45f, 0.55f);
     }
     else if (est ({ "soul-funk", "soul-ballade", "afrobeat" }))
-    {
-        if (accords && ! est ({ "afrobeat" }))
-            d.tremble (T::tremolo, 0.3f, 5.0f, pCroche); // le piano electrique
         d.sequoia (est ({ "soul-ballade" }) ? 0.16f : 0.09f, 0.4f, 0.5f);
-    }
     // 5. Trip-hop, hip-hop, cloud
     else if (est ({ "trip-hop" }))
         d.chene (nappe || fx ? 0.0f : accords || role == Role::melodie ? 0.12f : 0.06f, 0.35f).saule (S::bande, pNoire, nappe ? 0.0f : 0.18f * derriere, 0.42f, 0.35f).sequoia (0.22f, 0.6f, 0.4f);
@@ -195,6 +191,12 @@ inline canopee::Reglages effetsDuPreset (std::string_view style, Role role)
         d.sequoia (nappe ? 0.14f : 0.07f, 0.35f, 0.45f);
     else // blues, jazz, bossa, salsa, reggaeton, pop rock
         d.sequoia (nappe ? 0.16f : 0.11f, 0.4f, 0.5f);
+    // Ces nappes pompaient deja seules, a la noire, avant la vraie pompe : elles gardent leur battement sans kick.
+    if (nappe && est ({ "house", "chillgressive", "psy-progressive", "full-on", "tribe" }))
+        d.r.pompe.chaqueTemps = true;
+    // Celle-ci joue deja sur le contretemps, par une Onde.
+    if (nappe && est ({ "psy-groovy" }))
+        d.r.pompe.dose = 0.0f;
     return d.r;
 }
 

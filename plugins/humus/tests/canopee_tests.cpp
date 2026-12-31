@@ -336,6 +336,60 @@ void testPompe()
         c.rendre (g.data(), d.data(), 512);
     }
     verifier (std::abs (g[511] - 0.5f) < 1.0e-5f, "pompe : une boucle oublie l'ancien coup");
+
+    // Une boucle de deux temps, un kick au premier tour, puis plus de batterie : rien ne pompe aux tours suivants.
+    c.preparer (sr);
+    c.regler (e.r);
+    float creux = 1.0f;
+    for (int tour = 0; tour < 4; ++tour)
+        for (int i = 0; i < 93; ++i)
+        {
+            c.transport (120.0, i * 512.0 / 24000.0, true);
+            if (tour == 0 && i == 0)
+                c.kick (0.0);
+            g.assign (512, 0.5f);
+            d.assign (512, 0.5f);
+            c.rendre (g.data(), d.data(), 512);
+            if (tour > 0)
+                creux = std::min (creux, c.ouverturePompe());
+        }
+    verifier (creux > 0.999f, "pompe : un kick ne revient pas a chaque tour de boucle", creux);
+}
+
+void testMemeInstance()
+{
+    // Preparee deux fois, la meme instance rend deux fois la meme chose, sans glisser depuis les anciens reglages.
+    Canopee c;
+    std::vector<float> rendus[2];
+    for (auto& s : rendus)
+    {
+        c.preparer (sr);
+        c.regler (tout (2));
+        std::vector<float> d;
+        for (int i = 0; i < 48000; ++i)
+            s.push_back (0.4f * static_cast<float> (std::sin (2.0 * canopee::pi * 330.0 * i / sr)));
+        d = s;
+        c.transport (120.0, 0.0, true);
+        c.rendre (s.data(), d.data(), 48000);
+    }
+    verifier (rendus[0] == rendus[1], "meme instance, preparee deux fois : au bit pres le meme son");
+
+    // Le Recul glisse sans gresiller : rien de plus dans l'aigu qu'au repos.
+    double aigu[2] {};
+    for (int bouge = 0; bouge < 2; ++bouge)
+    {
+        Essai e;
+        e.r.sequoia.dose = 1.0f;
+        e.r.sequoia.recul = 0.0f;
+        e.geste = [bouge] (Reglages& r, double t) { r.sequoia.recul = bouge == 1 && t > 1.0 ? 0.2f : 0.0f; };
+        auto s = rendre (e, 2.0, sinus (1000.0, 0.3f));
+        droz::FiltreSVF haut;
+        haut.regle (sr, 5000.0f, 0.707f);
+        for (auto& v : s.g)
+            v = haut.passeHaut (0, v);
+        aigu[bouge] = db (efficace (s.g, 1.05, 2.0));
+    }
+    verifier (aigu[1] < aigu[0] + 6.0, "sequoia : le Recul glisse sans gresiller, dB dans l'aigu", aigu[1] - aigu[0]);
 }
 
 void testSilenceEtBlocs()
@@ -453,9 +507,9 @@ void mesurerCharge()
 int main (int argc, char** argv)
 {
     void (*const groupes[]) () = { testNeutre, testChene, testTremble, testSaule, testSequoia, testPompe,
-                                   testSilenceEtBlocs, testClics, testRobustesse, mesurerCharge };
+                                   testSilenceEtBlocs, testClics, testRobustesse, mesurerCharge, testMemeInstance };
     const int seul = argc > 1 ? std::atoi (argv[1]) : -1;
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < 11; ++i)
         if (seul < 0 || seul == i)
             groupes[i]();
     std::printf (echecs == 0 ? "\nTout passe.\n" : "\n%d echec(s).\n", echecs);

@@ -38,8 +38,21 @@ public:
     double getTailLengthSeconds() const override
     {
         // La reverb d'un kit, ou le plus long relachement (Frotte) ; avec un saule ou un sequoia, leur queue en plus.
-        const bool queues = lu.saule.dose->load() > 0.0f || lu.sequoia.dose->load() > 0.0f;
-        return (joueDesFrappes (role()) ? 12.0 : 4.0) + (queues ? 16.0 : 0.0);
+        // Une queue peut aussi naitre du mouvement : un lien compte comme une dose.
+        const auto bouge = [this] (int cible) {
+            for (const auto& l : lu.liens)
+                if (juce::roundToInt (l.cible->load()) == cible && l.source->load() > 0.5f)
+                    return true;
+            return false;
+        };
+        double queue = lu.sequoia.dose->load() > 0.0f || bouge (humus::cSequoia) ? 12.0 : 0.0;
+        if (lu.saule.dose->load() > 0.0f || bouge (humus::cSaule))
+        {
+            // Jusqu'a -60 dB, compte a 60 a la noire, une minute au plus.
+            const double retours = bouge (humus::cRetours) ? 0.97 : juce::jlimit (0.01, 0.97, 0.0097 * lu.saule.retours->load());
+            queue += juce::jmin (60.0, canopee::noires (juce::roundToInt (lu.saule.pas->load())) * (1.0 + std::ceil (-3.0 / std::log10 (retours))));
+        }
+        return (joueDesFrappes (role()) ? 12.0 : 4.0) + queue;
     }
 
     int getNumPrograms() override { return 1; }
@@ -97,7 +110,8 @@ public:
     std::atomic<float> niveauSortie { 0.0f };
     std::atomic<int> voixActives { 0 };
     std::atomic<float> ouverturePompe { 1.0f }; // ce que la pompe laisse passer
-    /** Qui a donne le dernier coup de kick : 0 personne, 1 Compost (par un Humus Batterie), 2 le Drum Sequencer. */
+    /** Qui a donne le dernier coup de kick : 0 personne, 1 Compost (par un Humus Batterie), 2 le Drum Sequencer,
+        3 un Humus Batterie sans Compost, ou un autre plugin. */
     std::atomic<int> sourceDuKick { 0 };
     // Le mouvement a la fin du dernier bloc : la valeur de chaque source, et ce qui s'ajoute a chaque reglage (en part
     // de sa course).

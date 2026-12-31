@@ -189,6 +189,9 @@ public:
         bascule.poser (dose > 0.0f, sorte);
         force.snap (dose);
         vider();
+        phase = 0.0;
+        for (int i = 0; i < 6; ++i)
+            ondes[i].snap (onde (i));
     }
     void recommencer() noexcept { phase = 0.0; }
 
@@ -306,6 +309,8 @@ public:
         retour.reset (sr, 15.0f);
         sortie.preparer (sr);
         vider();
+        recommencer();
+        deplace = 0.0;
         sorte = pingPong;
         envoi.snap (0.0f);
     }
@@ -320,6 +325,7 @@ public:
         fondu = 1.0f;
         retard = ancien = 0.0;
     }
+    void recommencer() noexcept { balance = 0.0; }
     void poser (float dose, int voulue_) noexcept
     {
         vider();
@@ -467,6 +473,15 @@ public:
         grandeur = -1.0f;
         recul = 0.0f;
         temps = 0.0;
+        pasRecul = 0.0f;
+        for (auto& r : retards)
+            r = 0.0;
+    }
+    /** Seulement au repos : en pleine queue, les lignes sauteraient de place. */
+    void recommencer() noexcept
+    {
+        if (dort())
+            temps = 0.0;
     }
     void vider() noexcept
     {
@@ -499,7 +514,9 @@ public:
         const float k = 1.0f - std::exp (-static_cast<float> (tranche) / (0.5f * static_cast<float> (sr)));
         grandeur = grandeur < 0.0f ? taille : grandeur + (taille - grandeur) * k; // la salle grandit, elle ne saute pas
         const float echelle = expo (0.28f, 1.0f, grandeur);
-        recul = recul <= 0.0f ? reculVise : recul + (reculVise - recul) * k;
+        if (recul <= 0.0f)
+            recul = reculVise;
+        pasRecul = (reculVise - recul) * k * (1.0f / tranche);
         const float duree = expo (0.35f, 14.0f, grandeur);
         temps += tranche / sr;
         if (temps > 10000.0)
@@ -539,6 +556,7 @@ public:
         float e[2];
         reculs[0].ecrire (entree.passeHaut (0, eg));
         reculs[1].ecrire (entree.passeHaut (1, ed));
+        recul += pasRecul;
         for (int c = 0; c < 2; ++c)
         {
             e[c] = reculs[c].lire (static_cast<double> (recul));
@@ -586,7 +604,7 @@ private:
     static constexpr double msDiffuseurs[diffuseursNb] = { 4.3, 7.1, 11.7, 17.9 };
     static constexpr double vitesses[lignesNb] = { 0.31, 0.43, 0.37, 0.53, 0.29, 0.47, 0.61, 0.41 };
     double sr = 48000.0, temps = 0.0, retards[lignesNb] {}, pasRetard[lignesNb] {};
-    float retours[lignesNb] {}, grandeur = -1.0f, recul = 0.0f, niveau = 1.0f, amorti_ = 0.5f;
+    float retours[lignesNb] {}, grandeur = -1.0f, recul = 0.0f, pasRecul = 0.0f, niveau = 1.0f, amorti_ = 0.5f;
     std::array<float, lignesNb> amorti {};
     int eveil = 0;
     Ligne lignes[lignesNb], diffuseurs[2][diffuseursNb], reculs[2];

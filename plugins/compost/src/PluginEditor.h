@@ -986,7 +986,7 @@ public:
     // gauche, cases a la largeur de leur nom, Energie, Enchainer) ; la banque en panneau flottant, ouverte par Progression.
     juce::Button& boutonProgression() noexcept { return progression; }
     juce::Slider& curseurPresets() noexcept { return presets; }
-    juce::String textePresets() const; // etape CE2 : "12 / 45 Bossa nova" (le preset principal pose)
+    juce::String textePresets() const; // etape CE2 : "12 / 61 Bossa nova" (le preset principal pose)
     void releverPresets();
     bool releverProgression(); // vrai si la grille du bouton a change
     juce::Component& panneauBanque() noexcept { return banque; }
