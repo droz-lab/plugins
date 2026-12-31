@@ -51,9 +51,9 @@ Couleurs de pistes : `colours::track (i)`, 8 teintes (la 1 est l'orange). Seulem
 - L'orange veut dire "ca joue" ou "c'est regle ici". Jamais en decoration ; en fond, seulement un choix ou un bouton allume.
 - Controle desactive : meme dessin a 35 % d'opacite.
 
-### Habillage vegetal (Humus et Compost)
+### Habillage vegetal (Humus)
 
-Demande par Fx le 30/12/2026 : Humus et Compost vont ensemble, avec un imaginaire vegetal et le meme code couleur. C'est
+Demande par Fx le 30/12/2026 : Humus et Compost vont ensemble, avec le meme code couleur (Compost a pris sa variante, « terre », ci-dessous). C'est
 une variante de cette charte, dans `droz::ui`, qu'un plugin active dans son `plugin.json` : `"habillage": "vegetal"`.
 Sans cette ligne, un plugin garde l'habillage de base et rien ne change pour lui.
 
@@ -79,6 +79,28 @@ Sans cette ligne, un plugin garde l'habillage de base et rien ne change pour lui
   jour ou un plugin vegetal s'en sert.
 - A plat : pas de contour autour d'un bouton, pas de lueur, pas de degrade, pas de texture ajoutee. Une image de plante vient
   d'une vraie planche (herbier, libre de droits, source notee dans le plugin), jamais d'une image generee.
+
+### Habillage terre (Compost)
+
+Demande par Fx le 31/12/2026 : Compost vient avant la plante, son imaginaire est le sol. `"habillage": "terre"` dans
+`plugin.json` reprend tout l'habillage vegetal (formes, libelles, couleurs de role, l'orange garde pour ce qui joue) et
+change seulement les fonds : un brun de terre a la place du vert.
+
+![Planche de l'habillage terre](habillage-terre.png)
+
+| Nom | Terre | Usage |
+|---|---|---|
+| `background` | #0F0C09 | fond |
+| `panel` | #1B150F | menus, boutons eteints, rangee choisie |
+| `line` | #5A4938 | filets, pistes, lignes d'une portee |
+| `dim`, `text` | #C4B6A2, #F0E8DA | libelles, texte |
+| `valeur`, `choix` | #CFB083, #74542F | ce qui est regle, ce qui est choisi |
+| `contour` | `text` a 16 % | bord d'un bouton ou d'un menu : il le detache d'une image de sol (`line` ailleurs) |
+
+- Des filets plutot que des cadres : une zone se separe de la suivante par un trait `line` d'un point. Un cadre plein reste
+  pour ce qui flotte (menu, panneau).
+- L'image (une vraie planche, comme dans le vegetal) reste sur les cotes. Jamais derriere une portee, une grille ou un texte.
+- Une rangee de macros peut descendre a des potards de 34 points, nom et valeur a leur droite.
 
 ### Les tableaux
 

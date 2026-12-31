@@ -3,6 +3,41 @@
 Responsable : fx
 
 
+> Etape EB (31/12, Compost 0.12.0, moteur inchange ; demandes de Fx du 31/12, 15 h 15 : curseur des presets pres du titre avec
+> precedent et suivant, menu des presets symetrique, reglages aux fleches du clavier, "tous les reglages de chaque voix sur sa
+> ligne"). Rien ne change au son, aucun identifiant ne bouge. Detail dans la fiche, section Interface.
+> Le menu des presets est un composant de la page (`BanquePresets`), plus un menu du systeme : il reste ouvert pendant qu'on essaie.
+> Clavier (`src/EditeurClavier.cpp`) : un seul chemin pour curseurs, listes et cases ; les listes ne prennent plus le clavier
+> pour elles, la page le recoit. Chaque appui est un geste complet pour l'hote.
+> Vue Reglages : les memes controles changent de parent (`montrerReglages`), aucun n'est double. Portees et reglages ensemble sur une
+> ligne : ecarte, la portee perdrait environ les deux tiers de sa largeur.
+> Fx (15 h 34) garde le bouton, le veut bien visible, et trouve bizarre un nombre de reglages different par voix : treize colonnes
+> communes (`colonnesDeVoix`), graines dans les cases vides. L'ordre des reglages y suit la largeur des colonnes.
+> Relecture par un second agent, douze points corriges : reglages perdus apres un passage en pupitre, bouton devant les panneaux,
+> voix seule dans la vue Reglages, fleches sur un nom "(modifie)", Echap, messages caches, defilement au clavier, coche d'une
+> voix, preset disparu, panneau ouvert au changement de mode, bouton "+" couvert, textes perimes. Les corrections et les
+> colonnes n'ont pas ete relues une seconde fois.
+> A essayer dans Live : les fleches arrivent-elles au plugin, et espace lance-t-il toujours la lecture quand un reglage est choisi.
+> Test `etapeEB`.
+>
+> Etape EA (31/12, Compost 0.11.0, moteur inchange ; demandes de Fx du 31/12 : "calquer le design sur notre DA biologique",
+> "l'etape compost comme etant anterieure au vegetal", "la plus grande largeur possible pour la portee", "ergonomique et
+> symetrique", un peu moins haut que 16:9). Rien ne change au son, aucun identifiant ne bouge.
+> 1600 x 820. La portee au centre (1032 points au lieu de 648), le sol, les spores et les graines autour (`src/Sol.cpp`,
+> `images/`). Reglages de la voix choisie sur deux lignes sous la partition (`placerBandeau`) : ceux des autres voix ne sont
+> plus a l'ecran, c'est le prix de la largeur (dit a Fx, accepte sur la maquette). Habillage terre dans `droz::ui`.
+> Ecarte par Fx sur les maquettes : tableau de Clara en fond, fougere (trop vegetal), strates de sol derriere les portees.
+> Choix faits : les notes gardent les tetes de la police de musique (des tetes en forme de spore se confondaient avec elles) ;
+> la croix ne parait que sur la voix choisie ; les macros ne se replient plus (36 points de haut) ; Clip sort des portees.
+> Limite : les spores ont une place fixe. Une voix retiree, ou la ligne Morceau repliee, decale un peu les rangees de la partition
+> par rapport a elles ; la couleur fait le lien.
+> Relecture par un second agent, corrige : cases dessinees et visees sous le bloc de droite au zoom, spore d'une autre voix
+> pendant une voix seule, spores eteintes encore claires (la gaine portait les siennes), cinquieme suggestion cachee, noms coupes
+> dans une forme de douze parties (l'energie passe en liste), bouton Annuler ou Rendre des retouches. Corrections testees, pas
+> relues une seconde fois.
+> Test `etapeEA`. Plusieurs groupes de `compost_routage` lances en meme temps : donner un `TMPDIR` a chacun, `chef` y ecrit un
+> dossier au nom fixe.
+>
 > Compost 0.10.0 (31/12, moteur inchange ; demandes de Fx du 31/12 : "accords et fx ne semblent pas jouer", "toutes les 8 voix
 > jouent toujours par defaut, c'est moi qui les coupe", "pour fx, montee/balayage discret").
 > 1. Aucun preset ne coupe plus de voix (`muets` vide partout ; le champ reste lu). Rallumer ne suffisait pas : un accord plaque

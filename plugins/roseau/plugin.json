@@ -1,9 +1,10 @@
 {
   "nom": "Roseau",
   "cible": "Roseau",
+  "habillage": "vegetal",
   "code": "Ros1",
   "type": "instrument",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "auteur": "fx",
   "description": "Synthé à souffle, réglé pour le Sylphyo : le souffle fait le volume et la couleur, le roulis le glissé, le tangage le timbre"
 }

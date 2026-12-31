@@ -272,14 +272,19 @@ jobs:
             # Application autonome du plugin, s'il en a une (<Nom>.exe dans un dossier Application du build, ex. Compost).
             $appli = Get-ChildItem build -Recurse -File -Filter "$nom.exe" | Where-Object { $_.Directory.Name -eq "Application" } | Select-Object -First 1
             if ($appli) { $options += "/DAppli=$($appli.DirectoryName)"; Write-Host "$nom : application autonome jointe ($($appli.FullName))" }
-            # Scripts de controleur Bitwig du plugin, s'il en a (plugins/<dossier>/bitwig/*.control.js, ex. Cosmogony).
+            # Scripts de controleur Bitwig du plugin, s'il en a (plugins/<dossier>/bitwig/*.control.js, ex. Cosmogony), et
+            # devices ou Sets Ableton Live (plugins/<dossier>/m4l/*.amxd et *.als, ex. Compost).
             foreach ($pj in Get-ChildItem plugins -Directory | ForEach-Object { Join-Path $_.FullName "plugin.json" } | Where-Object { Test-Path $_ }) {
               $dossier = Split-Path $pj -Parent
+              $j = Get-Content $pj -Raw | ConvertFrom-Json
+              if (($j.nom -ne $nom) -and ($j.cible -ne ($nom -replace " ", ""))) { continue }
               $bw = Join-Path $dossier "bitwig"
               if ((Test-Path $bw) -and (Get-ChildItem $bw -Filter *.control.js)) {
-                $j = Get-Content $pj -Raw | ConvertFrom-Json
-                if (($j.nom -ne $nom) -and ($j.cible -ne ($nom -replace " ", ""))) { continue }
                 $options += "/DBitwig=$bw"; Write-Host "$nom : script Bitwig joint ($bw)"
+              }
+              $m4l = Join-Path $dossier "m4l"
+              if ((Test-Path $m4l) -and (Get-ChildItem $m4l | Where-Object { $_.Extension -in ".amxd", ".als" })) {
+                $options += "/DLive=$m4l"; Write-Host "$nom : fichiers Ableton Live joints ($m4l)"
               }
             }
             & $iscc /Qp @options tools\installeur.iss
@@ -291,6 +296,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          # Un faux Live, pour les plugins qui posent un device ou un Set dans sa User Library (accent, & et espace expres).
+          $parent = Join-Path $env:RUNNER_TEMP "Bibliotheque d'été & co"
+          $biblio = Join-Path $parent "User Library"
+          New-Item -ItemType Directory -Force $biblio, "$env:APPDATA\Ableton\Live 12.4.17\Preferences" | Out-Null
+          $lu = [Security.SecurityElement]::Escape(($parent -replace "\\", "/"))
+          [IO.File]::WriteAllText("$env:APPDATA\Ableton\Live 12.4.17\Preferences\Library.cfg",
+            "<Ableton>`r`n`t<UserLibrary>`r`n`t`t<ProjectName Value=`"User Library`" />`r`n`t`t<ProjectPath Value=`"$lu`" />`r`n`t</UserLibrary>`r`n</Ableton>`r`n")
           foreach ($setup in Get-ChildItem dist -Filter *-Setup.exe) {
             $journal = Join-Path $env:RUNNER_TEMP ($setup.BaseName + ".log")
             $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$journal`"" -Wait -PassThru
@@ -310,6 +322,17 @@ jobs:
               $exe = Join-Path $env:ProgramFiles "Droz\$nom\$nom.exe"
               if (-not (Test-Path $exe)) { Write-Host "absent apres installation : $exe (application autonome)"; exit 1 }
               Write-Host "installe : $exe"
+            }
+          }
+          foreach ($pj in Get-ChildItem plugins -Directory | ForEach-Object { Join-Path $_.FullName "plugin.json" } | Where-Object { Test-Path $_ }) {
+            $j = Get-Content $pj -Raw | ConvertFrom-Json
+            $m4l = Join-Path (Split-Path $pj -Parent) "m4l"
+            if (-not (Test-Path $m4l) -or -not (Test-Path "dist\$($j.nom -replace ' ', '-')-Setup.exe")) { continue }
+            foreach ($f in Get-ChildItem $m4l | Where-Object { $_.Extension -in ".amxd", ".als" }) {
+              $sous = if ($f.Extension -eq ".als") { "Templates" } else { "Presets\MIDI Effects\Max MIDI Effect" }
+              $la = Join-Path $biblio "$sous\$($f.Name)"
+              if (-not (Test-Path -LiteralPath $la) -or (Get-FileHash -LiteralPath $la).Hash -ne (Get-FileHash -LiteralPath $f.FullName).Hash) { Write-Host "absent ou different apres installation : $la"; exit 1 }
+              Write-Host "installe : $la"
             }
           }
 

@@ -384,40 +384,61 @@ Les defauts de l'arpege, de la melodie et de `communes_basse` sont ceux d'une in
 12, 13 et 15 de Fx du 04/12) ; le moteur, la recette et la ligne de commande gardent les leurs (1/16, gate 80 %,
 ambitus 12, ornements 20 %). Un etat 0.1.3 et plus porte ses valeurs : il sonne pareil.
 
-Hors facade : cinq boutons "Clip" a tirer vers une piste du DAW, un par role, a droite du nom du role dans le bandeau
-des motifs (0.1.12 ; avant : "Glisser la basse", "Glisser les accords"... ; batterie sur le canal 10), qui deposent le cycle de ce role en fichier MIDI (joue avec le motif, comme la lecture : meme fonction
+Hors facade : un "Clip" par role a tirer vers une piste du DAW : la spore de droite depuis la 0.11.0 (0.1.12 : un bouton ; avant : "Glisser la basse", "Glisser les accords"... ; batterie sur le canal 10), qui deposent le cycle de ce role en fichier MIDI (joue avec le motif, comme la lecture : meme fonction
 `compost::rythmer`, ou la ligne de la table pour une basse posee, l'arpege et la melodie ; nomme d'apres le role, la tonique, le
 mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef comme sur un pupitre.
 
 ## Interface
 
-Etat 0.9.0 (etape DG, chaine 9 ; maquette annotee par Fx le 30/12/2026 : disposition C, 16:9, tableau de Clara en fond).
+Etat 0.12.0 (etape EB, demandes de Fx du 31/12/2026, 15 h 15, sur la page de l'etape EA ; maquette validee par Fx le 31/12/2026 : portee au centre, symetrique, imaginaire du sol).
 Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou ils ne la contredisent pas.
 
-- Page de 1600 x 900 (16:9), dessinee puis mise a l'echelle, rapport fixe ; 85 % au depart (1360 x 765). Taille : menu de
-  50 a 200 %, coin entre les deux, gardee dans l'etat. Une taille de l'ancienne page (1100 de large) garde son echelle a
-  85 % pres. Habillage vegetal et couleurs de role communs avec Humus (`docs/HABILLAGE.md`, "Habillage vegetal") : `c::role`.
-- De haut en bas, tout sur un ecran : en-tete, macros, ligne Morceau, ligne Parties (chef), les voix avec leur portee, le
-  bandeau de la voix choisie, la palette d'accords puis les suggestions (chef). Pas de roue par voix, pas de "Plus", pas de
-  "Regler".
-- En-tete : a gauche Instance et Joue ; au centre le titre, qui nomme le preset pose et ouvre le menu unique des presets
-  (la banque par famille, une famille de plus de 16 continue dans la colonne suivante ; Mes presets, Sauver, Renommer,
-  Ouvrir le dossier). Il n'y a plus de bouton Preset (doublon). Un pupitre y trouve les presets de l'utilisateur seulement.
+- Page de 1600 x 820 (un peu moins haute que 16:9, pour la barre des taches de Windows), dessinee puis mise a l'echelle,
+  rapport fixe ; 85 % au depart (1360 x 697). Taille : menu de 50 a 200 %, coin entre les deux, gardee dans l'etat. Une
+  fenetre 16:9 des versions 0.9.0 a 0.10.0 garde sa largeur ; une taille de l'ancienne page (1100 de large) garde son
+  echelle a 85 % pres. Habillage terre (`docs/HABILLAGE.md`), couleurs de role communes avec Humus : `c::role`.
+- Image : l'etape d'avant la plante. Une coupe de sol et, de chaque cote, une gaine de champignon a huit spores, une par
+  voix ; une graine devant chaque nom. Planches du domaine public, sources dans `images/LISEZMOI.md`. Rien derriere les portees.
+- Les spores servent. A gauche : un clic choisit la voix, ou la remet si elle est retiree. A droite : le Clip, a tirer vers une
+  piste du DAW ("Clip" s'ecrit au survol). En lecture, une spore s'eclaire quand sa voix joue ; muette ou retiree, elle s'eteint.
+- De haut en bas, tout sur un ecran, chaque rangee centree et separee de la suivante par un filet : en-tete, macros (quatre de
+  chaque cote du de, des pages et du retour ; elles ne se replient plus), ligne Morceau, ligne Parties (chef ; la fleche entre
+  les deux les replie en une phrase), les voix avec leur portee, les reglages de la voix choisie sur deux lignes, la palette
+  d'accords (chef), l'etat. Pas de roue par voix, pas de "Plus", pas de "Regler".
+- Palette : une seule rangee. Une case ouverte : les emprunts passent dans leur menu "+N", a leur place les suggestions, puis
+  duree, motif et saisie de cette case (un emprunt se pose alors par le menu ; pour le glisser, fermer la case).
+- En-tete : a gauche Instance et Joue ; au centre le titre, qui nomme le preset pose et ouvre le panneau des presets.
+  Sur un chef, une fleche de chaque cote pose le preset precedent ou suivant (dans l'ordre du tempo, en boucle), et le
+  curseur de la banque est dessous, entre son rang ("12 / 61") et le tempo conseille ; il se pose quand on le lache.
+- Panneau des presets (`src/BanquePresets.*`), centre sous le titre : une colonne par famille, la plus fournie au milieu sur deux
+  colonnes, les autres en miroir de part et d'autre ; dessous Mes presets, puis Sauver, Renommer, Dossier. Un clic pose le
+  preset et laisse le panneau ouvert, pour comparer en ecoutant ; double-clic, Echap ou un clic ailleurs le ferme. Les
+  fleches du clavier s'y deplacent, Entree pose. Le bouton de preset d'une voix ouvre le meme panneau, la banque seule.
+  Un pupitre n'y trouve que les presets de l'utilisateur.
   Les presets d'usine "Un par style" ne sont plus au menu. Sauver propose le nom affiche. A droite : Changements, Taille,
   Ecoute, Preferences (Assigner, Port MIDI, OSC, Chiffrage, Critique, Accordage, Sortie micro-tonale).
-- Ligne Morceau : Tonalite, Progression, Banque principale, de, Croches et Groove (sortis des Preferences), tonalite et
+- Ligne Morceau : Tonalite, Progression, de, Croches et Groove (sortis des Preferences), tonalite et
   passage de la partie.
 - Une ligne par voix, toujours visible, dans l'ordre FX, Melodie, Contrechant, Arpege, Accords, Nappe, Basse, Batterie.
-  A gauche : le nom, le preset de cette voix seule (chef), M, S, le cadenas, la croix ; dessous la barre de motif (glisser :
-  du plus simple au plus dense ; la fleche : le menu par categories, "Mes reglages") ; a droite, ses reglages principaux
-  (quatre au plus). Puis sa portee et Clip. Un clic sur la ligne choisit la voix : ses autres reglages (dont Courbe CC,
-  N° de CC, Ducking) sont dans le bandeau sous la partition.
+  A gauche : le nom ; dessous M, S, le cadenas, et la croix sur la voix choisie. Au milieu sa portee, sur les deux tiers de la
+  page. A droite : le preset de cette voix seule (chef) ; dessous la barre de motif (glisser : du plus simple au plus dense ; la
+  fleche : le menu par categories, "Mes reglages"). Un clic sur la ligne choisit la voix : tous ses reglages (dont Courbe CC,
+  N° de CC, Ducking) sont sous la partition.
+- Portees | Reglages, en haut du bloc de droite (chef ; bouton garde par Fx le 31/12, "bien visible") : les portees laissent la
+  place aux reglages des huit voix, tous, chacun sur la ligne de sa voix. Treize colonnes, les memes pour toutes les voix, en
+  miroir autour du centre ; Courbe CC, N° de CC et Ducking toujours dans les trois de droite, une graine la ou il n'y a rien ; un
+  curseur y est une case remplie jusqu'a sa valeur. Une vue, pas gardee : la fenetre s'ouvre toujours sur les portees.
+- Clavier : le dernier reglage clique est encadre d'un filet, les fleches le font bouger d'un cran (un centieme de la course
+  pour un curseur continu), Maj + fleche de dix. Echap le lache. Toute autre touche va a l'hote (espace lance la lecture).
+  SUPPOSE : Live laisse passer les fleches a la fenetre du plugin (a verifier).
+- Annuler la note, Annuler la retouche ou Rendre les lignes : au pied de la page, de part et d'autre de l'etat.
 - Double-clic sur le nom d'une voix (chef) : elle seule, en grand ; de nouveau : toutes. Un clic sur une voix repliee y passe.
 - Zoom : la largeur des mesures seule ("-", "+", "Ajuster", Ctrl + molette, Maj + molette pour defiler), de 100 a 400 %. Les
   noms, les reglages et les huit voix restent a l'ecran. `zoom_partition_v` d'un etat d'avant est ignore.
 - Listes, cases et curseurs : double-clic = valeur par defaut ; une liste a sa ligne "Defaut : ..." dans son menu. La
   molette ne change pas un reglage pose a cote de la partition.
-- Pupitre : la ligne de sa voix, son bandeau, sa portee ; sans chef, ses reglages restent.
+- Mode Assigner : la consigne est au pied de la page, a la place de l'etat ; rien ne bouge au-dessus.
+- Pupitre : la ligne de sa voix, ses reglages, sa portee ; sans chef, ses reglages restent.
 
 Details par etape :
 
@@ -433,7 +454,7 @@ Details par etape :
   ecrit en chiffrage classique dans le mode et impose dans la case ; les sons de l'accord qui sonnent au debut de la
   case deviennent des notes imposees (voix 1 a 3, les plus hautes), sinon la note haute seule, sinon aucune. Le message
   dit ce qui a ete fait, dans la rangee des chiffrages ("Retouche : Melodie : 66 notes du clip"). Bouton "Annuler la
-  retouche" en haut a gauche de la partition (revient a la piece d'avant : lignes, cases, notes imposees) ; plus tard il
+  retouche" au pied de la page (revient a la piece d'avant : lignes, cases, notes imposees) ; plus tard il
   devient "Rendre les lignes" (les roles retouches rejouent les lignes composees). Une ligne ne vaut que pour un cycle de
   la meme longueur (un autre la laisse dormir). Gardees dans l'etat et dans chaque emplacement. Pupitre : le message
   renvoie au chef. Ligne de commande : `compost <recette.json> --retouche <clip.mid> [--role <role>]` ; recette : champ
@@ -825,7 +846,7 @@ Details par etape :
   portent restent candidates ; memes regles et meme cout pour le reste), a chaque passage de la case. Impossible (la
   basse, pas un son de l'accord, hors tessiture, aucune disposition sans croisement) : rien ne change et un message dit
   pourquoi, sous les chiffrages. Une note imposee est cerclee d'orange ; double-clic dessus : elle se libere ; "Annuler
-  la note" (en haut a gauche de la partition) revient au changement d'avant (32 au plus, vide a un changement
+  la note" (au pied de la page) revient au changement d'avant (32 au plus, vide a un changement
   d'emplacement ou d'etat). Rangement par case avec l'accord sur lequel elle a ete posee (etat et emplacements, `n0` a
   `n7` et `ns0` a `ns7`) : un autre accord a cette case la laisse dormir (pas jouee, gardee), l'accord rendu la rend.
   Devenue impossible (un autre reglage), le chef compose sans les notes imposees et le pied le dit. Un pupitre n'impose
@@ -1035,6 +1056,7 @@ pupitre ; grand menu (5 colonnes, 45 articles, le pose coche) ; le curseur pose 
 toucher au nom du preset de l'utilisateur ; pupitre : ses presets seuls. Mesure : 45 / 45 poses ; entre deux crans voisins (44 paires),
 le style change 39 fois, la forme 40, le motif d'accords 43. Ecoute : `recettes/ecoute/mp3/ce2-banque-principale.mp3`.
 
+Etape EA (0.11.0) : `etapeEA` : page symetrique, spores (choisir, remettre, Clip).
 Etape DG (0.9.0) : `etapeDG`, `etapeDB`, `etapeBA2`, `etapeCB` : les huit lignes visibles et leurs reglages dans la ligne
 (toutes tailles, mode Assigner compris), zoom en largeur seule, menu du titre, preset par voix, double-clic (voix seule, et
 une voix repliee qui ne se referme pas), defaut des listes, nom propose par Sauver.

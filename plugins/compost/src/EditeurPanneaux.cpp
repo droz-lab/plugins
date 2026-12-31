@@ -63,41 +63,74 @@ void PluginEditor::placerPreferences()
 
 // Etape BF (CHAINE-7.md, presets) -------------------------------------------------------------------------------------
 
-juce::PopupMenu PluginEditor::menuTitre()
+BanquePresets::Liste PluginEditor::listePresets (int role)
 {
     // Etape DG (Fx, 30/12/2026) : un seul menu de presets, sous le titre. Sur un chef, la banque principale par familles ;
-    // chef comme pupitre, les presets de l'utilisateur (leur portee entre parentheses quand ce n'est pas tous les roles),
-    // puis Sauver, Renommer le courant, Ouvrir le dossier.
+    // chef comme pupitre, les presets de l'utilisateur (leur portee entre parentheses quand ce n'est pas tous les roles).
+    // Etape EB : la meme banque, seule, pour le preset d'une voix.
     const bool chef = valeur (processor, "mode") == 0;
-    juce::PopupMenu menu;
-    const auto courant = processor.presetCourant();
+    BanquePresets::Liste l;
+    const auto& b = PluginProcessor::banquePrincipale();
+    if (role >= 0)
+        l.titre = utf8 ("Preset de la voix ") + PluginProcessor::nomDeLaPortee (role);
     if (chef)
     {
-        menu = menuBanque (PluginProcessor::indicePrincipal (processor.principalCourant()), 1000);
-        menu.addColumnBreak();
+        const int coche = role >= 0 ? processor.principalDeVoix (role) : PluginProcessor::indicePrincipal (processor.principalCourant());
+        for (const auto& f : PluginProcessor::famillesPrincipales())
+        {
+            BanquePresets::Groupe g;
+            g.nom = f.nom;
+            for (size_t k = 0; k < b.size(); ++k) // deja dans l'ordre des crans : tempo croissant
+                if (b[k].famille == f.id)
+                {
+                    auto detail = juce::String (b[k].tempo);
+                    if (b[k].mesure != "4/4")
+                        detail = b[k].mesure + utf8 (" · ") + detail;
+                    g.articles.push_back ({ 1000 + static_cast<int> (k), b[k].nom, detail, utf8 ("Tempo conseillé : ") + juce::String (b[k].tempo) + " BPM, " + b[k].mesure + ".",
+                                            static_cast<int> (k) == coche, true });
+                }
+            if (! g.articles.empty())
+                l.groupes.push_back (std::move (g));
+        }
     }
+    if (role >= 0)
+        return l;
     const auto miens = processor.presetsUtilisateur();
     presetsDuMenu = miens; // relecture : le choix vise la liste montree, meme si le dossier change pendant que le menu est ouvert
+    const auto courant = processor.presetCourant();
     const auto identite = processor.identitePresetCourant();
     const auto estCourant = [&] (const PluginProcessor::Preset& p)
     { return identite.isNotEmpty() ? identite == (p.usine ? p.id : p.fichier.getFullPathName()) : p.nom == courant; };
-    menu.addSectionHeader (utf8 ("Mes presets"));
-    if (miens.empty())
-        menu.addItem (-1, utf8 ("(aucun pour l'instant)"), false);
     for (size_t k = 0; k < miens.size() && k < 500; ++k)
     {
         const auto& p = miens[k];
-        auto texte = p.nom;
-        if (p.portee != PluginProcessor::presetTous)
-            texte << " (" << PluginProcessor::nomDeLaPortee (p.portee) << ")";
-        menu.addItem (2000 + static_cast<int> (k), texte, chef || p.portee != PluginProcessor::presetTous, estCourant (p));
+        const auto portee = p.portee != PluginProcessor::presetTous ? PluginProcessor::nomDeLaPortee (p.portee) : juce::String();
+        l.miens.push_back ({ 2000 + static_cast<int> (k), p.nom, portee, p.nom, estCourant (p), chef || p.portee != PluginProcessor::presetTous });
     }
-    menu.addSeparator();
-    menu.addItem (1, utf8 ("Sauver…"));
-    const bool renommable = std::any_of (miens.begin(), miens.end(), estCourant);
-    menu.addItem (2, utf8 ("Renommer « ") + (courant.isNotEmpty() ? courant : utf8 ("…")) + utf8 (" »…"), renommable);
-    menu.addItem (3, utf8 ("Ouvrir le dossier des presets"));
-    return menu;
+    l.avecMiens = true;
+    l.renommable = std::any_of (miens.begin(), miens.end(), estCourant);
+    return l;
+}
+
+void PluginEditor::ouvrirBanquePresets (bool ouvrir, int role)
+{
+    if (! ouvrir)
+    {
+        if (banquePresets.isVisible() && banquePresets.hasKeyboardFocus (true))
+            contenu.grabKeyboardFocus();
+        banquePresets.setVisible (false);
+        return;
+    }
+    ouvrirPreferences (false);
+    ouvrirBanque (false);
+    ouvrirPanneauPreset (false);
+    cibleBanque = role;
+    banquePresets.montrer (listePresets (role));
+    banquePresets.setBounds ((largeurBase - banquePresets.largeurVoulue()) / 2, 47, banquePresets.largeurVoulue(), banquePresets.hauteurVoulue());
+    banquePresets.setVisible (true);
+    banquePresets.toFront (false);
+    if (isShowing())
+        banquePresets.grabKeyboardFocus();
 }
 
 void PluginEditor::choisirDansMenuPresets (int id)
@@ -138,6 +171,8 @@ void PluginEditor::choisirDansMenuPresets (int id)
     }
     releverPresets();
     adapter();
+    if (banquePresets.isVisible() && cibleBanque < 0) // il reste ouvert : la coche suit
+        banquePresets.montrer (listePresets());
 }
 
 void PluginEditor::ouvrirPanneauPreset (bool ouvrir, bool renommer)
@@ -150,6 +185,7 @@ void PluginEditor::ouvrirPanneauPreset (bool ouvrir, bool renommer)
     }
     ouvrirPreferences (false);
     ouvrirBanque (false);
+    ouvrirBanquePresets (false);
     renommage = renommer;
     remplacerPreset = false;
     messagePreset.clear();
@@ -168,6 +204,8 @@ void PluginEditor::ouvrirPanneauPreset (bool ouvrir, bool renommer)
         if (presetARenommer.fichier == juce::File())
         {
             panneauPreset.setVisible (false);
+            messagePrincipal = utf8 ("Ce preset n'est plus dans le dossier."); // au pied de la page
+            contenu.repaint();
             return;
         }
     }
@@ -280,7 +318,6 @@ void PluginEditor::assigner (bool actif)
         if (m.page() != compost_plugin::Macros::pageLibre)
             m.choisirPage (compost_plugin::Macros::pageLibre);
         macros.ouvrir (-1);
-        macros.replier (false);
         suivreAssigner();
     }
     else if (m.apprentissage() >= 0)

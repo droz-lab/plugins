@@ -33,7 +33,7 @@ Selecteur::Selecteur (PluginProcessor& p) : processor (p)
     // reglages Duree et Motif du role Accords.
     // Etape AA : en crans compacts (une rangee), du plus court au plus long apres "comme le cycle".
     static_assert (compost_plugin::nbDureesCase == 5);
-    dureeCase.compact = true;
+    dureeCase.enListe = true; // etape EA : une liste (des cases avant), la rangee est courte
     dureeCase.options = { "Cycle", "1/2", "1", "2", "4" };
     dureeCase.curseur.setRange (0.0, compost_plugin::nbDureesCase - 1, 1.0);
     dureeCase.curseur.setDoubleClickReturnValue (true, 0.0);
@@ -588,15 +588,15 @@ void Selecteur::refairePuces()
             x.bouton->onClick = [this, voix, hauteur] { processor.ecouterNote (voix, hauteur); };
             x.bouton->setTooltip (utf8 ("Note de ") + utf8 (nomDePortee (vu)) + utf8 (" dans cette case, jouée ") + juce::String (nombre)
                                   + utf8 (" fois. Clic : l'entendre seule. Pour la changer : la portée (glisser une note des Accords) ou "
-                                          "le menu de motifs sous le nom de la voix."));
+                                          "le menu de motifs à droite de la portée."));
         }
         else
         {
             x.bouton->setTooltip (vu == compost_plugin::partieFx
                                       ? utf8 ("FX dans cette case (note ") + juce::String (hauteur)
-                                            + utf8 (", canal 8). Ils suivent la forme : le jeu, sous le nom de la voix, et les parties voisines.")
+                                            + utf8 (", canal 8). Ils suivent la forme : le jeu, à droite de la portée, et les parties voisines.")
                                       : utf8 ("Frappes de la batterie dans cette case (General MIDI ") + juce::String (hauteur)
-                                            + utf8 (", canal 10). Pour les changer : le patron, sous le nom de la voix."));
+                                            + utf8 (", canal 10). Pour les changer : le patron, à droite de la portée."));
             x.bouton->setEnabled (false); // a lire : la pre-ecoute n'a pas de son de batterie
         }
         addAndMakeVisible (*x.bouton);
@@ -606,8 +606,7 @@ void Selecteur::refairePuces()
 
 namespace
 {
-constexpr int libelleSelecteur = 108; // etape BA4 : "Palette / d'accords", sur deux lignes, a gauche de la rangee
-constexpr int largeurCarte = 80, largeurMode = 42, largeurEmprunt = 48;
+constexpr int largeurCarte = 80, largeurMode = 42, largeurEmprunt = 46, hauteurBouton = 24;
 } // namespace
 
 void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int> premiere, juce::Rectangle<int> seconde, int largeur)
@@ -630,34 +629,52 @@ void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int> premiere
 
 void Selecteur::resized()
 {
-    // Etape CC (R7 de Fx) : deux rangees. Etape DG (Fx, 30/12/2026) : la palette en haut, les suggestions dessous. La palette
-    // (comme a l'etape BA4) : les accords de la gamme et les emprunts cote a cote, chaque groupe sous son intitule ; ce qui ne
-    // tient pas passe en "+N". Les suggestions (la tete) : leur titre a gauche, celles de la case selon la voix affichee, puis a
-    // droite la duree, le motif et la saisie de la case.
-    auto tout = getLocalBounds().reduced (m::gap, 6);
-    auto zone = tout.removeFromTop (14 + 26);
-    tout.removeFromTop (6);
-    auto haut = tout.removeFromTop (14 + 26);
-
-    libelleTete = haut.removeFromLeft (libelleSelecteur);
-    haut.removeFromLeft (8);
+    // Etape EA : une seule rangee, centree, chaque groupe sous son intitule. Sans case : les accords de la gamme et les
+    // emprunts. Une case ouverte : les emprunts passent dans leur menu "+N" ; a leur place, ce que la case propose selon la
+    // voix choisie (accords, notes ou frappes), puis sa duree, son motif, la saisie et "x".
+    const bool ouverte = caseOuverte >= 0;
+    auto intitules = getLocalBounds().withTrimmedTop (2).withHeight (14);
+    auto rangee = getLocalBounds().withTrimmedTop (17).withHeight (hauteurBouton);
+    constexpr int espace = 16, lMenu = 44;
+    const int lMode = juce::jmax (1, nbDuMode()) * (largeurMode + 4) - 4;
+    const int nbAilleurs = static_cast<int> (ailleurs.size());
+    int visibles = 0;
+    if (! ouverte)
     {
-        // La case ouverte, a droite : intitules au-dessus (dessines par paint), controles a la meme hauteur, "x" au bout.
-        const bool ouverte = caseOuverte >= 0;
-        auto droite = haut.removeFromRight (ouverte ? 176 + 8 + 168 + 8 + 96 + 8 + 24 : 0);
-        libelleCase = droite.removeFromTop (14);
-        auto r = droite.removeFromTop (m::row);
-        dureeCase.setBounds (r.removeFromLeft (176));
-        r.removeFromLeft (8);
-        motifCase.setBounds (r.removeFromLeft (168));
-        r.removeFromLeft (8);
-        saisie.setBounds (r.removeFromLeft (96));
-        r.removeFromLeft (8);
-        fermerBouton.setBounds (r.removeFromLeft (24));
-        haut.removeFromRight (m::gap);
+        const int place = rangee.getWidth() - lMode - espace;
+        visibles = juce::jmin (nbAilleurs, (place + 4) / (largeurEmprunt + 4));
+        if (visibles < nbAilleurs)
+            visibles = (place - lMenu) / (largeurEmprunt + 4);
+        const int largeur = lMode + espace + juce::jmax (visibles * (largeurEmprunt + 4) - 4 + (visibles < nbAilleurs ? lMenu + 4 : 0), 220);
+        const int marge = juce::jmax (0, (rangee.getWidth() - largeur) / 2);
+        rangee.reduce (marge, 0);
+        intitules.reduce (marge, 0);
     }
-    zoneDetail = haut.removeFromTop (14);
-    zoneEnTete = haut.removeFromTop (26);
+    libelleMode = intitules.withWidth (lMode);
+    placer (mode, rangee.removeFromLeft (lMode), {}, largeurMode);
+    rangee.removeFromLeft (espace);
+    libelleEmprunts = ouverte ? juce::Rectangle<int>() : intitules.withLeft (rangee.getX());
+    zoneEmprunts = ouverte ? juce::Rectangle<int>() : rangee;
+    placer (ailleurs, rangee.withWidth (visibles * (largeurEmprunt + 4)), {}, largeurEmprunt);
+    autresEmprunts.setButtonText ("+" + juce::String (nbAilleurs - visibles));
+    autresEmprunts.setVisible (visibles < nbAilleurs);
+    autresEmprunts.setBounds (rangee.getX() + visibles * (largeurEmprunt + 4), rangee.getY(), lMenu, hauteurBouton);
+
+    zoneDetail = zoneEnTete = {};
+    if (ouverte)
+    {
+        rangee.removeFromLeft (lMenu + espace);
+        fermerBouton.setBounds (rangee.removeFromRight (24));
+        rangee.removeFromRight (6);
+        saisie.setBounds (rangee.removeFromRight (80));
+        rangee.removeFromRight (6);
+        motifCase.setBounds (rangee.removeFromRight (166));
+        rangee.removeFromRight (6);
+        dureeCase.setBounds (rangee.removeFromRight (74));
+        rangee.removeFromRight (espace);
+        zoneEnTete = rangee;
+        zoneDetail = intitules.withLeft (rangee.getX()).withRight (rangee.getRight());
+    }
     {
         auto cartes = zoneEnTete;
         for (auto& choix : enTete)
@@ -676,7 +693,7 @@ void Selecteur::resized()
         for (const auto& x : puces)
             largeurs += juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), x.texte)) + 18 + 4;
         if (largeurs > place.getWidth() + 4)
-            autresPuces.setBounds (place.removeFromRight (44));
+            autresPuces.setBounds (place.removeFromRight (lMenu));
         int cachees = 0;
         for (auto& x : puces)
         {
@@ -693,31 +710,6 @@ void Selecteur::resized()
         autresPuces.setButtonText ("+" + juce::String (cachees));
         autresPuces.setVisible (cachees > 0);
     }
-
-    libelleEnTete = zone.removeFromLeft (libelleSelecteur);
-    zone.removeFromLeft (8);
-    auto intitules = zone.removeFromTop (14);
-    auto rangee = zone.removeFromTop (26);
-    const int lMode = 7 * (largeurMode + 4) - 4;
-    libelleMode = intitules.removeFromLeft (lMode);
-    placer (mode, rangee.removeFromLeft (lMode + 4), {}, largeurMode);
-    intitules.removeFromLeft (m::gap + 4);
-    rangee.removeFromLeft (m::gap);
-    libelleEmprunts = intitules;
-    libelleSaisie = {};
-    zoneEmprunts = rangee;
-    // Etape BA4 : ce qui ne tient pas passe dans le menu "+N" au bout de la rangee (16 emprunts au plus).
-    const int tiennent = (rangee.getWidth() + 4) / (largeurEmprunt + 4);
-    const bool debordent = static_cast<int> (ailleurs.size()) > tiennent;
-    auto place = rangee;
-    if (debordent)
-        autresEmprunts.setBounds (place.removeFromRight (44));
-    placer (ailleurs, place, {}, largeurEmprunt);
-    int caches = 0;
-    for (const auto& x : ailleurs)
-        caches += x.bouton->isVisible() ? 0 : 1;
-    autresEmprunts.setButtonText ("+" + juce::String (caches));
-    autresEmprunts.setVisible (caches > 0);
 }
 
 juce::String Selecteur::detail() const
@@ -737,30 +729,12 @@ juce::String Selecteur::detail() const
     const bool caches = std::any_of (ailleurs.begin(), ailleurs.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); })
                         || std::any_of (mode.begin(), mode.end(), [] (const Choix& x) { return ! x.bouton->isVisible(); });
     if (caches)
-        t << utf8 (" D'autres accords : taper le chiffrage.");
+        t << utf8 (" D'autres : +N, ou taper.");
     return t;
 }
 
 void Selecteur::paint (juce::Graphics& g)
 {
-    const auto fond = getLocalBounds().toFloat();
-    g.setColour (c::panel);
-    g.fillRoundedRectangle (fond, m::corner);
-    g.setColour (c::line);
-    g.drawRoundedRectangle (fond.reduced (0.5f), m::corner, 1.0f);
-    // Un filet entre la tete (la case) et la palette.
-    g.setColour (c::line);
-    g.fillRect (juce::Rectangle<int> (m::gap, 6 + 14 + 26 + 2, getWidth() - 2 * m::gap, 1));
-
-    // Les titres, a gauche de chaque rangee (etape BA4) : "SUGGESTIONS" (la case), "PALETTE / D'ACCORDS".
-    g.setFont (droz::ui::policeLibelle (13.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
-    g.setColour (caseOuverte >= 0 ? c::text : c::dim);
-    g.drawText (droz::ui::libelle (utf8 ("Suggestions")), libelleTete.withTrimmedTop (14).withHeight (26), juce::Justification::centredLeft);
-    g.setColour (c::text);
-    g.drawText (droz::ui::libelle (utf8 ("Palette")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withHeight (16),
-                juce::Justification::centredLeft);
-    g.drawText (droz::ui::libelle (utf8 ("d'accords")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withTrimmedTop (16),
-                juce::Justification::centredLeft);
     // Etape BA3 (PALIER-5.md 8) : "Dans la gamme · La eolien" et "Hors gamme · dominantes secondaires et emprunts", en texte
     // de 12 (le nom du groupe en clair, la precision en gris).
     const auto intitule = [&g] (juce::Rectangle<int> zone, const juce::String& nom, const juce::String& suite)
@@ -768,7 +742,7 @@ void Selecteur::paint (juce::Graphics& g)
         const auto police = droz::ui::body (13.0f);
         g.setFont (police);
         g.setColour (c::text);
-        const int l = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, nom)) + 1;
+        const int l = juce::jmin (zone.getWidth(), juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, nom)) + 1);
         g.drawText (nom, zone.removeFromLeft (l), juce::Justification::centredLeft, false);
         g.setColour (c::dim);
         g.drawText (utf8 (" · ") + suite, zone, juce::Justification::centredLeft, true);
@@ -780,24 +754,20 @@ void Selecteur::paint (juce::Graphics& g)
                          + (gm >= 0 && gm < compost_plugin::nbModes ? PluginProcessor::nomsDesModes()[gm].toLowerCase() : juce::String());
         intitule (libelleMode, utf8 ("Dans la gamme"), ton.trim());
         // Le message d'un glisser refuse (sans case ouverte) prend la place de la precision des emprunts.
-        intitule (libelleEmprunts, utf8 ("Hors gamme"), message.isNotEmpty() && caseOuverte < 0 ? message : utf8 ("dominantes secondaires et emprunts · à glisser sur une case"));
+        if (caseOuverte < 0)
+            intitule (libelleEmprunts, utf8 ("Hors gamme"), message.isNotEmpty() ? message : utf8 ("à glisser sur une case · clic sur une case : ses suggestions"));
     }
-    if (ailleurs.empty())
+    if (ailleurs.empty() && caseOuverte < 0)
     {
         g.setColour (c::dim);
         g.setFont (droz::ui::body (14.0f));
         g.drawText (utf8 ("Aucun emprunt pour cette gamme."), zoneEmprunts, juce::Justification::centredLeft);
     }
 
-    // La tete : sans case, ce qu'un clic y montrera ; avec une case, "Case n · accords / notes de X / frappes" et son etat.
+    // Une case ouverte : "Case n · accords / notes de X / frappes" et son etat.
     g.setFont (droz::ui::body (14.0f));
     if (caseOuverte < 0)
-    {
-        g.setColour (c::dim);
-        g.drawFittedText (utf8 ("Clic sur une case de la partition : ses suggestions ici, selon la voix affichée (accords, notes ou frappes)."),
-                          zoneEnTete, juce::Justification::centredLeft, 1, 0.85f);
         return;
-    }
     {
         const int vu = roleTete;
         juce::String nom = utf8 ("Case ") + juce::String (caseOuverte + 1);
@@ -813,12 +783,19 @@ void Selecteur::paint (juce::Graphics& g)
             else if (actuel.isNotEmpty())
                 etat << utf8 (" · accord gardé : ") << afficher (actuel);
         }
-        intitule (zoneDetail, nom, etat);
-        auto l = libelleCase;
+        if (message.isNotEmpty()) // un refus se lit en entier : il prend toute la place
+        {
+            g.setColour (c::text);
+            g.setFont (droz::ui::body (13.0f));
+            g.drawFittedText (message, zoneDetail, juce::Justification::centredLeft, 1, 0.75f);
+        }
+        else
+            intitule (zoneDetail, nom, etat);
+        const auto l = zoneDetail;
         g.setFont (droz::ui::body (13.0f));
         g.setColour (c::dim);
-        g.drawText (utf8 ("Durée de cet accord"), dureeCase.getBounds().withY (l.getY()).withHeight (14), juce::Justification::centred, false);
-        g.drawText (utf8 ("Motif de cet accord"), motifCase.getBounds().withY (l.getY()).withHeight (14), juce::Justification::centred, false);
+        g.drawText (utf8 ("Durée"), dureeCase.getBounds().withY (l.getY()).withHeight (14), juce::Justification::centred, false);
+        g.drawText (utf8 ("Motif"), motifCase.getBounds().withY (l.getY()).withHeight (14), juce::Justification::centred, false);
         g.drawText (utf8 ("Ou taper"), saisie.getBounds().withY (l.getY()).withHeight (14), juce::Justification::centred, false);
     }
     g.setFont (droz::ui::body (14.0f));
@@ -865,7 +842,7 @@ void Selecteur::paintOverChildren (juce::Graphics& g)
     {
         if (! choix.bouton->isVisible())
             continue;
-        const auto piste = juce::Rectangle<float> (static_cast<float> (choix.bouton->getX()), static_cast<float> (choix.bouton->getBottom()) + 2.0f,
+        const auto piste = juce::Rectangle<float> (static_cast<float> (choix.bouton->getX()), static_cast<float> (choix.bouton->getBottom()) + 1.0f,
                                                    static_cast<float> (choix.bouton->getWidth()), m::stroke);
         g.setColour (c::line.withMultipliedAlpha (attenue));
         g.fillRect (piste);
