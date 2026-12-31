@@ -21,16 +21,15 @@ main>*{max-width:900px;margin-inline:auto}
 .titre{padding:2px 4px 14px;text-align:center}
 .titre img{width:96px;margin:0 auto 10px}
 h1{font-size:clamp(23px,6.6vw,44px)}
-.rang{display:flex;gap:8px;margin-bottom:8px}
+.rang{display:grid;gap:8px;margin-bottom:8px}
 figure{flex:var(--r) 1 0;background:#0E0F11;border-radius:3px;overflow:hidden}
 figure button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
 figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;padding:9px 12px 11px}
 h2{font-size:17px}
 small{font-size:13px;color:#8E979F}
 figcaption p{flex:1 0 100%;font-size:15px;line-height:1.35;color:#C3CACF;font-weight:400}
-footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 16px;padding:0 12px;background:#0E0F11;border-radius:3px;color:#8E979F;font-size:14px}
-footer a{padding:12px 0;color:#ECEFF1}
-@media(min-width:760px){main{background-size:cover;padding-block:28px}h2{font-size:22px}.rang{gap:12px;margin-bottom:12px}}
+footer{padding:9px 12px;text-align:center;background:#0E0F11;border-radius:3px;color:#8E979F;font-size:14px}
+@media(min-width:760px){main{background-size:cover;padding-block:28px}h2{font-size:22px}.rang{display:flex;gap:12px;margin-bottom:12px}}
 
 dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#ECEFF1}
 dialog .vue{position:absolute;inset:0;overflow:auto;display:flex;overscroll-behavior:contain}
@@ -46,8 +45,7 @@ dialog button{position:fixed;right:12px;bottom:16px;min-height:48px;padding:0 20
     <h1>Les plugins de {{AUTEURS}}</h1>
   </div>
 {{PLUGINS}}  <footer>
-    <span>{{DATE}}. Peinture de Clara.</span>
-    <a href="https://github.com/droz-lab/plugins">Installer</a>
+    {{DATE}}. Peinture de Clara.
   </footer>
 </main>
 <dialog aria-label="Interface agrandie"><div class="vue" tabindex="0"><img alt=""></div><button>Fermer</button></dialog>

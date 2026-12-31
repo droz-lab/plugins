@@ -5,7 +5,8 @@
 
 Lit les Releases du depot : la capture est celle que le Verdict a prise pour la derniere version de chaque plugin
 (<dossier>.png). Seuls les plugins des "auteurs" de vitrine.json sont montres (Fx pour l'instant, sa demande du
-31/12/2026). Un nouveau plugin d'un de ces auteurs apparait tout seul, a la fin, avec la description de son plugin.json.
+31/12/2026), et seulement ceux qui portent son "habillage" : Roseau attend le sien. Un plugin qui remplit les deux
+apparait tout seul, a la fin, avec la description de son plugin.json.
 Ordre, noms accentues et phrases courtes : vitrine.json.
 captures/<dossier>-<version>.webp, facultatif, passe devant la Release :
   - meme version que la derniere publiee : remplace sa capture (ex. un plugin capture derriere son tutoriel) ;
@@ -90,7 +91,7 @@ def main():
             continue
         p = json.loads(meta.read_text(encoding="utf-8"))
         auteur = next((x for x in reglages["auteurs"] if x.lower() == p["auteur"].lower()), None)
-        if not auteur:
+        if not auteur or p.get("habillage") != reglages["habillage"]:
             continue
         if d not in captures:
             print(d, ": aucune Release avec sa capture, absent de la vitrine")
