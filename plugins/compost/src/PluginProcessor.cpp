@@ -3143,8 +3143,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const int nappeLue = choix (pNappe, 1); // etape AN
         const int contrechantLu = choix (pContrechant, 1); // etape AO
         const int fxLu = choix (pFx, 1); // etape CF
+        const bool relu = etatRelu.exchange (false); // etat relu : tout bouge ensemble, il fait foi
         const bool roleBouge = partieLue != partieAudio || roleLu != roleAudio;
-        if (partieLue != partieAudio)
+        // 0.10.0 : un etat relu fait foi meme si "partie" y vaut deja celle du moment (le device Max l'envoie avant l'etat) :
+        // "role", qui bouge alors seul, faisait jouer la Basse a une piste Arpege ou Melodie, hors de son muet.
+        if (partieLue != partieAudio || relu)
             roleEffectif = partieLue;
         else if (roleLu != roleAudio)
             roleEffectif = roleLu;
@@ -3152,7 +3155,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // l'eteignent tout de suite, ici, a la position du bloc (la minuterie ne recale le reglage qu'apres, et pas a
         // l'export hors temps reel : l'export sonne comme l'ecoute). Etape AN, AO : "nappe" et "contrechant" pareil ;
         // allumer l'un eteint les autres (la minuterie recale les reglages ensuite).
-        const bool relu = etatRelu.exchange (false); // etat relu : tout bouge ensemble, il fait foi
         const int lus[4] = { batterieLue, nappeLue, contrechantLu, fxLu }; // etape CF : + fx
         int* audios[4] = { &batterieAudio, &nappeAudio, &contrechantAudio, &fxAudio };
         bool* effectifs[4] = { &batterieEffective, &nappeEffective, &contrechantEffectif, &fxEffectif };

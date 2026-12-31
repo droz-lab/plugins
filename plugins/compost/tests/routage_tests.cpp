@@ -15804,6 +15804,33 @@ void fxEnBoucleEtRole()
        #endif
         juce::ignoreUnused (nAlloc);
     }
+    // Etat relu alors que le device a deja envoye le meme "partie" : la piste joue la Melodie, pas l'ancien "role" (Basse).
+    {
+        Banc de, vers;
+        for (auto* b : { &de, &vers })
+        {
+            b->quatreVoix = false;
+            b->regler ("sortie", 0.0f);
+        }
+        de.regler ("role", 0.0f);
+        de.regler ("partie", 3.0f);
+        const bool ancien = juce::roundToInt (de.plugin->apvts.getRawParameterValue ("role")->load()) == 0;
+        juce::MemoryBlock bloc;
+        de.plugin->getStateInformation (bloc);
+        vers.tete.lecture = false;
+        vers.regler ("partie", 3.0f);
+        vers.bloc();
+        vers.plugin->setStateInformation (bloc.getData(), static_cast<int> (bloc.getSize()));
+        vers.bloc();
+        vers.tete.lecture = true;
+        vers.departAvecTable();
+        vers.secondes (6.0);
+        int melodie = 0, basse = 0;
+        for (const auto& x : vers.evenements)
+            (x.canal == 4 ? melodie : basse) += x.on ? 1 : 0;
+        verifier (ancien && melodie > 0 && basse == 0, "0.10.0 : etat relu apres le menu du device, une piste Melodie joue la Melodie",
+                  juce::String ((int) ancien) + " " + juce::String (melodie) + " " + juce::String (basse));
+    }
     // Une boucle de l'hote de 2 tours (8 mesures), relance toutes les 16 : elle joue au quatrieme tour entendu, puis au huitieme.
     {
         Banc b;

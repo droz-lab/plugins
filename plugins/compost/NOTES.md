@@ -21,6 +21,8 @@ Responsable : fx
 > Relecture par un second agent, corrige : role de la fenetre perdu au rappel d'un preset "tous", relance jamais jouee dans une
 > boucle de l'hote plus courte que sa periode, geste au menu avale apres le chargement d'une autre piste (corrections pas
 > relues une seconde fois).
+> Meme famille, trouve a l'essai dans Live : une piste Melodie (partie=3, role=0 dans l'etat) jouait la Basse, donc malgre son M.
+> Le device envoie partie=3 avant l'etat ; a la relecture seul "role" bougeait, et le fil audio le croyait. Existait avant la 0.10.0.
 > Tests : groupe `fxEnBoucleEtRole`, `muetsHuitPistes`.
 >
 > Etape DG (31/12, chaine 9, tranche 2, Compost 0.9.0, moteur inchange) : la fenetre au format d'un ecran, d'apres la maquette
