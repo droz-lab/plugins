@@ -238,12 +238,14 @@ int Batterie::noteOn (int numero, float velocite) noexcept
         auto k = saveursKick[static_cast<size_t> (saveur)].reglages;
         k.pousse += 10.0f * r.saturation;
         k.sub += 0.35f * r.epaisseur;
-        k.gain += p.niveau <= niveauMuet ? -200.0f : p.niveau;
+        k.gain += 4.0f * r.saturation; // la premiere saturation rend moins fort quand on la pousse
         const float eclat = 2.0f * (r.eclat - 0.5f) - (1.0f - messages.eclat);
         teuf.jouer (k, tempo, frappes::forceDe (velocite, r, messages), transpose + p.hauteur + frappes::accordDe (r, messages),
                     frappes::tempsDe (r, pKick), 3.0f * (p.couleur - 0.5f) + 1.5f * eclat);
         return piece;
     }
+    if (son == Son::kick)
+        teuf.toutCouper(); // on vient de revenir au kick du kit : la longue basse ne reste pas dessous
     moteur.jouer (piste, frappes::forceDe (velocite, reglages, messages),
                   transpose + reglages.pieces[static_cast<size_t> (piece)].hauteur + frappes::accordDe (reglages, messages),
                   frappes::tempsDe (reglages, piece));
@@ -259,9 +261,10 @@ void Batterie::rendre (float* gauche, float* droite, int nombre) noexcept
     sorties[0][0] = gauche;
     sorties[0][1] = droite;
     moteur.rendre (sorties, nombre, nullptr, -1.0, 0.0);
+    const float volume = commun.volume * frappes::gainDe (reglages.pieces[pKick].niveau); // suivi en direct, comme celui du kit
     if (saveur == 0 && ! teuf.sonne())
     {
-        volumeTeuf = commun.volume;
+        volumeTeuf = volume;
         return;
     }
     // Le kick de teuf s'ajoute au kit, au centre, puis un genou retient la somme sous 1.
@@ -274,7 +277,7 @@ void Batterie::rendre (float* gauche, float* droite, int nombre) noexcept
         teuf.ajouter (mono, n);
         for (int i = 0; i < n; ++i)
         {
-            volumeTeuf += (commun.volume - volumeTeuf) * pasVolume;
+            volumeTeuf += (volume - volumeTeuf) * pasVolume;
             for (float* s : { gauche + fait + i, droite + fait + i })
             {
                 const float x = *s + mono[i] * volumeTeuf, a = std::abs (x);

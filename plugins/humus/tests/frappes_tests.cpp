@@ -278,6 +278,57 @@ void testsKick()
         verifier (coup (12, 170.0, muet, 36, 512, 24000).crete() < 1.0e-4, "kick : Niveau tout en bas, silence");
     }
     {
+        // Longueur tout en bas : un coup sec, sans la basse a contretemps. Notes doublees : pas de saut. Retour au kit : la queue s'en va.
+        std::string tenus, sauts;
+        for (int k = 1; k < humus::nombreDeSaveurs; ++k)
+        {
+            const std::string nom = std::string (" ") + humus::saveursKick[static_cast<size_t> (k)].nom;
+            humus::ReglagesFrappes sec;
+            sec.pieces[humus::pKick].longueur = 0.0f;
+            if (efficace (coup (k, 170.0, sec, 36, 512, 24000), 0.19, 0.33) > -45.0)
+                tenus += nom;
+            const auto plusGrandSaut = [k] (int coups)
+            {
+                auto b = batterie (18);
+                b->transport (170.0);
+                b->poserSaveur (k);
+                Rendu r;
+                b->noteOn (36, 1.0f);
+                r.ajouter (*b, 8000);
+                for (int i = 0; i < coups; ++i)
+                {
+                    b->noteOn (36, 1.0f);
+                    r.ajouter (*b, 40, 40);
+                }
+                r.ajouter (*b, 4000);
+                double saut = 0.0;
+                for (size_t i = 8000; i < r.g.size(); ++i)
+                    saut = std::max (saut, std::abs (static_cast<double> (r.g[i]) - r.g[i - 1]));
+                return saut;
+            };
+            if (plusGrandSaut (3) > 2.0 * plusGrandSaut (1) + 0.02)
+                sauts += nom + " " + std::to_string (plusGrandSaut (1)) + " " + std::to_string (plusGrandSaut (3));
+        }
+        verifier (tenus.empty(), "kick : Longueur tout en bas donne un coup sec", tenus);
+        verifier (sauts.empty(), "kick : des notes doublees ne claquent pas", sauts);
+        humus::ReglagesFrappes long_;
+        long_.duree = 1.0f;
+        const auto apres = [&] (int saveur)
+        {
+            auto b = batterie (18);
+            b->poserSaveur (saveur);
+            b->regler (long_, {});
+            Rendu r;
+            b->noteOn (36, 1.0f);
+            r.ajouter (*b, 9600);
+            b->poserSaveur (0);
+            b->noteOn (36, 1.0f);
+            r.ajouter (*b, 48000 * 6);
+            return db (r.efficace (48000 * 5, 48000 * 6));
+        };
+        verifier (apres (3) < apres (0) + 1.0 || apres (3) < -80.0, "kick : revenir au kit coupe la basse", std::to_string (apres (3)) + " " + std::to_string (apres (0)));
+    }
+    {
         // Toutes les saveurs, a toutes les frequences, aux deux bouts des tempos, en rafale : rien d'infini.
         bool propre = true;
         for (const double fe : { 8000.0, 44100.0, 192000.0 })

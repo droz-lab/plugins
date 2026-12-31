@@ -116,8 +116,8 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 - Le kick de teuf, en Batterie (`src/frappes/KickTek.h`, demande de Fx du 31/12/2026 : « refaire toutes les saveurs des kicks de
   mentalcore/acidcore/tekno/tribe »). Dans ces styles, la grosse caisse et la basse sont un seul bloc, un par temps. Douze saveurs, à la
   place du kick du kit, sur la même note 36 ; les autres pièces restent celles du kit.
-  - Un oscillateur dont la hauteur plonge, puis tient sa note (45 à 55 Hz). Trois bosses de volume : la frappe, la queue et, pour cinq
-    saveurs, une basse à contretemps. Elles attaquent une première saturation, un filtre qui se referme, une seconde saturation : le timbre
+  - Un oscillateur dont la hauteur plonge, puis tient sa note (de 41 à 65 Hz selon la saveur). Trois bosses de volume : la frappe, la queue et
+    une basse à contretemps, plus ou moins forte selon la saveur (nette dans Rebond, Roule, Rebond sale, Plongeon et Plongeon riche). Elles attaquent une première saturation, un filtre qui se referme, une seconde saturation : le timbre
     vient de là. Un clic, un peu de souffle et une note pure s'ajoutent.
   - Queue et contretemps se comptent en temps : ils suivent le tempo de l'hôte (120 sans tempo). Un coup coupe le précédent en 3 ms.
     Le contretemps est dans le kick : il tombe entre deux temps, sans note de plus.
@@ -322,7 +322,8 @@ Toms, Ride, Crash. En FX : Impact, Inversé, Roulement, Montée, Souffles, Écho
   Compost à partir de sa 0.1.54, qui envoie le preset à ces deux voix aussi). Pas d'automation. Gardé par son nom dans le projet.
 - `kick`, Kick (à côté du nom de la pièce, en Batterie seulement) : Du kit, Rond, Sourd, Bloc, Descente, Râpe, Rebond, Roule, Rebond
   sale, Plongeon, Plongeon riche, Acide, Mental (Du kit). Deux flèches ; un clic sur le nom revient au kick du kit. Mentalcore, Acidcore et
-  Tribe arrivent avec leur saveur. Pas d'automation. Un projet d'avant la 0.13.0 garde le kick de son kit.
+  Tribe arrivent avec leur saveur. Pas d'automation. Un projet d'avant la 0.13.0 garde le kick de son kit (en Mentalcore, Acidcore et
+  Tribe, il s'affiche donc « modifié » ; reposer le preset donne le nouveau kick).
 
 Cadres « Onde 1 », « Onde 2 » et « Onde 3 », les mêmes réglages avec le préfixe `o1_`, `o2_` ou `o3_` :
 

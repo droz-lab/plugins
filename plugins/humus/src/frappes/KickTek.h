@@ -7,6 +7,7 @@
 #include "drum-machine/src/moteur/Voix.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -62,14 +63,19 @@ public:
     /** Demarre un coup ; le precedent s'efface en 3 ms. `duree` : 1 = la longueur de la saveur. `clair` : octaves sur le filtre. */
     void jouer (const ReglagesKick& r, double bpm, float force, float demiTons, float duree, float clair) noexcept
     {
-        couper (coups[static_cast<size_t> (courant)], 0.003f);
-        courant = 1 - courant;
-        auto& c = coups[static_cast<size_t> (courant)];
+        toutCouper();
+        // La place libre, sinon la plus eteinte : deux notes doublees a moins de 3 ms ne coupent pas net celle qui s'efface encore.
+        size_t courant = 0;
+        for (size_t i = 1; i < coups.size(); ++i)
+            if (coups[courant].actif && (! coups[i].actif || coups[i].voile < coups[courant].voile))
+                courant = i;
+        auto& c = coups[courant];
         c = {};
         c.actif = true;
         c.r = r;
         c.temps = static_cast<float> (60.0 / bpm);
         c.fin = std::max (0.03f, r.longueur * duree) * c.temps;
+        c.finContre = r.contre > 0.0f ? 0.96f * std::min (1.0f, duree) * c.temps : 0.0f; // plus sec : le contretemps s'en va aussi
         c.hertz = r.hertz * std::exp2 (demiTons / 12.0f);
         c.clair = std::exp2 (clair);
         c.g1 = ddm::dbGain (r.pousse);
@@ -95,7 +101,7 @@ public:
             couper (c, 0.003f);
     }
 
-    bool sonne() const noexcept { return coups[0].actif || coups[1].actif; }
+    bool sonne() const noexcept { return std::any_of (coups.begin(), coups.end(), [] (const Coup& c) { return c.actif; }); }
 
     /** Ajoute `nombre` echantillons, mono. */
     void ajouter (float* sortie, int nombre) noexcept
@@ -112,7 +118,7 @@ private:
     {
         bool actif = false;
         ReglagesKick r;
-        float temps = 0.4f, fin = 0.3f, hertz = 50.0f, clair = 1.0f, gain = 1.0f;
+        float temps = 0.4f, fin = 0.3f, finContre = 0.0f, hertz = 50.0f, clair = 1.0f, gain = 1.0f;
         float g1 = 1.0f, c1 = 1.0f, g2 = 1.0f, biais = 0.0f, repos = 0.0f, bosse = 0.0f;
         std::int64_t age = 0;
         float phase = 0.0f, phaseSub = 0.0f, vClic = 1.0f, dClic = 0.9f;
@@ -154,8 +160,8 @@ private:
         const float usure = 1.0f - std::pow (part, std::exp2 (6.0f * r.rondeur - 2.0f)); // de quart de puissance a puissance seize
         const float entree = r.entree <= 0.01f ? 1.0f : lisse (t / (r.entree * c.temps));
         const float queue = r.queue * entree * usure * lisse ((c.fin - t) / 0.012f);
-        const float contre = r.contre * lisse (tc / 0.005f) * lisse ((0.46f * c.temps - tc) / 0.03f);
-        c.aSuivant = std::max (std::exp (-t / r.frappe), std::max (queue, contre)) * lisse ((std::max (c.fin, r.contre > 0.0f ? 0.96f * c.temps : 0.0f) - t) / 0.012f);
+        const float contre = r.contre * lisse (tc / 0.005f) * lisse ((c.finContre - t) / 0.03f);
+        c.aSuivant = std::max (std::exp (-t / r.frappe), std::max (queue, contre)) * lisse ((std::max (c.fin, c.finContre) - t) / 0.012f);
         c.aSub = std::max (queue, contre) * r.sub * lisse (t / 0.03f);
 
         const float k = std::exp (-t / r.fermeture);
@@ -212,7 +218,6 @@ private:
     }
 
     float sr = 48000.0f;
-    std::array<Coup, 2> coups {};
-    int courant = 0;
+    std::array<Coup, 4> coups {};
 };
 } // namespace humus

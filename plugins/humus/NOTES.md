@@ -431,27 +431,29 @@ Demande de Fx, avec sa piste : « en tekno souvent on est sur un kick+basse tous
 - Le réglage (`outils/tailler_kick.py regler`) : un seul jeu de valeurs pour quatre morceaux d'un groupe, par CMA-ES. Le calage et la note
   sont libres pour chaque morceau : ils ne comptent pas dans l'écart. Vérifié d'abord sur un kick connu, retrouvé à 3,4 dB près.
 
-| Saveur | Groupe | Écart moyen | Exemples du groupe |
-|---|---|---|---|
-| Rond | 17 | 5,2 dB | AKOU, Viruks, Pneumatix |
-| Sourd | 18 | 5,1 | ZadernaS, Âpre, Nesh Mayday |
-| Bloc | 14 | 4,8 | Stefan ZMK, Narfos |
-| Descente | 8 | 6,0 | Otah, Le Bard |
-| Râpe | 9 | 6,1 | Kodaman, LE BASK, DRYMK |
-| Rebond | 29 | 5,3 | Venom Hardtek, Protokseed, Sköne |
-| Roule | 24 | 5,4 | Otah, Insane Teknology |
-| Rebond sale | 31 | 5,7 | Vortek's, Spice Up!, Dayrana |
-| Plongeon | 4 | 6,5 | Trotraz |
-| Plongeon riche | 8 | 5,5 | Sköne, El Desperado |
-| Acide | 25 | 4,2 | Neurotribe, Acid Division, LOKO |
-| Mental | 19 | 5,0 | Vortek's, ABLK, Animiste |
+| Saveur | Morceaux du groupe | Écart moyen |
+|---|---|---|
+| Rond | 17 | 5,2 dB |
+| Sourd | 18 | 5,1 |
+| Bloc | 14 | 4,8 |
+| Descente | 8 | 6,0 |
+| Râpe | 9 | 6,1 |
+| Rebond | 29 | 5,3 |
+| Roule | 24 | 5,4 |
+| Rebond sale | 31 | 5,7 |
+| Plongeon | 4 | 6,5 |
+| Plongeon riche | 8 | 5,5 |
+| Acide | 25 | 4,2 |
+| Mental | 19 | 5,0 |
 
 - Retouche à la main : `grain` (le souffle dans la queue) plafonné à 0,35. Le calcul montait jusqu'à 1 parce qu'un kick moyen garde un reste
   des autres sons ; la forme ne change presque pas, le souffle baisse.
 - Au même niveau perçu en boucle à 165 BPM, un peu au-dessus du kick des kits.
 - Basse une octave plus haut dans les trois presets : à -1 octave elle tombait entre 27 et 55 Hz, sur la note du kick.
-- Au banc (34 s, avant puis après, avant les derniers -1 dB de la batterie de Mentalcore) : Mentalcore -15 puis -13,5 LUFS, Acidcore -15,3 puis
-  -14,5, Tribe -14,7 puis -14,2 ; crêtes -2,7, -3 et -2,9 dB. La batterie est à 2 ou 3 dB sous le mélange.
+- Au banc (34 s, avant puis après) : Mentalcore -15 puis -14,4 LUFS, Acidcore -15,3 puis -15, Tribe -14,7 puis -14,6 ; crêtes -3,4, -3,3 et
+  -3,2 dB. La batterie est à 3 dB environ sous le mélange.
+- Relecture par un second agent, corrigé avant la sortie : Longueur ne raccourcissait pas le contretemps, deux notes doublées à moins de 3 ms
+  claquaient, une longue queue restait sous le kit en revenant à « Du kit », Niveau n'agissait qu'au coup suivant.
 - Limites : ces écarts sont ceux d'un son face à quatre morceaux, un rapprochement de famille. Un kick moyen perd ce qui change d'un coup à
   l'autre. La note du kick ne suit pas la tonalité. Techno et Techno roulante gardent le kick de leur kit.
 
