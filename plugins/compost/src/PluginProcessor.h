@@ -193,7 +193,7 @@ public:
         roles coupes, forme et grille. Tries par cran du curseur Morceau (tempo croissant, puis l'ordre du grand menu).
         "poserPrincipal" pose la forme, puis les reglages du morceau comme des gestes (chef seulement : ceux que le preset
         nomme, tout autre reglage d'emplacement a son defaut), vide les autres parties, les cases, notes imposees et
-        retouches, puis pose la grille (lue en classique) sur la premiere partie : le resultat ne depend pas de ce qui
+        retouches, puis pose la grille (lue en classique) sur le climax de la forme (Enchainer eteint) : le resultat ne depend pas de ce qui
         etait la avant. Faux, avec le message, sur un pupitre (rien ne change) ou si la grille ne se lit pas (le reste est
         deja pose, le preset n'est pas nomme). Le preset courant est garde dans l'etat ("principal", son identifiant
         stable). Fil de message ; rien dans processBlock. */
@@ -380,7 +380,10 @@ public:
     bool formeEnBoucle() const;                     // la forme est la Boucle (une seule partie, 8 emplacements)
     int partieDansLaForme() const noexcept { return positionSuite.load(); } // rang dans la suite, -1 : aucune
     void choisirPartie (int rang); // la partie de ce rang dans la suite devient la partie jouee (geste sur "emplacement")
-    void choisirForme (int numero); // geste sur "forme", la premiere partie devient la partie jouee
+    // Geste sur "forme" ; la partie jouee devient la premiere, ou le climax de la forme (preset principal, demande de Fx
+    // du 30/12).
+    void choisirForme (int numero, bool auClimax = false);
+    int rangDuClimax() const; // rang, dans la suite de la forme, de sa partie la plus energique
     void synchroniserForme();       // minuterie : suit l'emplacement ; enchaine les parties en lecture
 
     // Reglages des roles (etape R) : un chef meneur les publie et applique les demandes des pupitres ; un pupitre en fait
@@ -420,23 +423,13 @@ public:
     int roleAfficheVu() const noexcept;
     void afficherRole (int role) noexcept { roleAffiche = role >= 0 && role < compost_plugin::nbRoles ? role : -1; }
     std::atomic<int> roleAffiche { -1 };
-    // Etape AB2 (PALIER-5.md 3.2, question 2 a) : les reglages avances de chaque role, derriere "Plus". Bit r = "Plus"
-    // ouvert pour le role r. Garde dans l'etat ("plus_ouverts", lu avec 0 par defaut : tout replie), pas un parametre de
-    // l'hote (une vue). Fil de message.
-    std::atomic<int> plusOuverts { 0 };
     // Etape BA2 (PALIER-5.md 8, Preferences) : fond de la partition, Noir (defaut) ou Papier. Une vue, gardee dans l'etat.
     std::atomic<bool> partitionPapier { false };
     std::atomic<bool> morceauReplie { false }; // etape BA3 : la ligne Morceau repliee (une vue, gardee dans l'etat)
-    // Etape CB (R10 de Fx, 09/12) : zoom de la partition seule, horizontal et vertical (1 = ajustee a la fenetre ; 1 a
-    // zoomMax). Une vue, gardee dans l'etat ("zoom_partition_h", "zoom_partition_v"), independante de la Taille.
+    // Etape CB (R10 de Fx, 09/12) : zoom de la partition seule (1 = ajustee a la fenetre ; 1 a zoomMax), en largeur
+    // seulement depuis l'etape DG. Une vue, gardee dans l'etat ("zoom_partition_h"), independante de la Taille.
     static constexpr float zoomMax = 4.0f;
-    std::atomic<float> zoomH { 1.0f }, zoomV { 1.0f };
-    bool plusOuvert (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && (plusOuverts.load() & (1 << role)) != 0; }
-    void ouvrirPlus (int role, bool ouvert) noexcept
-    {
-        if (role >= 0 && role < compost_plugin::nbRoles)
-            plusOuverts = ouvert ? (plusOuverts.load() | (1 << role)) : (plusOuverts.load() & ~(1 << role));
-    }
+    std::atomic<float> zoomH { 1.0f };
 
     // Etape W (CHAINE-5.md) : un reglage "muet" par role (idsMuets, dans l'ordre des roles), automatisable et mappable ;
     // le chef le publie, les pupitres le suivent (idsRoles). Une portee retiree ("x") : son role est muet et sa portee
@@ -505,7 +498,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    std::atomic<int> editorWidth { 1100 }, editorHeight { 880 }; // PluginEditor::largeurDefaut, hauteurDefaut
+    std::atomic<int> editorWidth { 1360 }, editorHeight { 765 }; // PluginEditor::largeurDefaut, hauteurDefaut
     // Filtre par style de la liste (etape H, regle style-filtre) : rang dans stylesPeses, -1 = tous. Affichage seulement,
     // garde dans l'etat (pas un parametre de l'hote : il ne change pas le son).
     std::atomic<int> filtreStyle { -1 };

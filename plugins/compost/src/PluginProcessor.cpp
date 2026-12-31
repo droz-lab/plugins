@@ -1466,7 +1466,29 @@ void PluginProcessor::choisirPartie (int rang)
     synchroniserEmplacement();
 }
 
-void PluginProcessor::choisirForme (int numero)
+int PluginProcessor::rangDuClimax() const
+{
+    // La partie la plus energique de la forme (regle forme-profil) : le drop, le refrain, le solo. B et C ne comptent
+    // pas : dans un AABA ou un rondo, la partie principale est A (SUPPOSE, a juger a l'oreille par Fx).
+    const auto plan = planDeForme();
+    int rang = 0;
+    double energie = -1.0;
+    for (size_t k = 0; k < plan.suite.size(); ++k)
+    {
+        const auto& partie = plan.parties[static_cast<size_t> (plan.suite[k])];
+        if (partie == "b" || partie == "c")
+            continue;
+        const double e = compost::profilPartie (partie).energie;
+        if (e > energie + 1.0e-9) // a egalite, la premiere
+        {
+            energie = e;
+            rang = static_cast<int> (k);
+        }
+    }
+    return rang;
+}
+
+void PluginProcessor::choisirForme (int numero, bool auClimax)
 {
     {
         // Etape CD : une forme choisie (menu, preset principal) repart de sa suite de la base.
@@ -1485,7 +1507,7 @@ void PluginProcessor::choisirForme (int numero)
         param->endChangeGesture();
     }
     positionSuite = -1;
-    choisirPartie (0);
+    choisirPartie (auClimax ? rangDuClimax() : 0);
 }
 
 bool PluginProcessor::principalRange (int forme, int& tonique, int& gamme, int* emplacement) const
