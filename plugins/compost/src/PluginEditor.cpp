@@ -773,7 +773,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     {
         const int role = Cycle::ordre[rangee];
         const auto nom = utf8 (nomDePortee (role));
-        return (processor.porteesAffichees() & (1 << role)) != 0 ? nom + utf8 (" : clic, ses réglages sous la partition. Sa spore s'éclaire quand elle joue.")
+        return (processor.porteesAffichees() & (1 << role)) != 0 ? nom + utf8 (" : clic, la choisir et montrer ses réglages. Sa spore s'éclaire quand elle joue.")
              : valeur (processor, "mode") != 0                   ? nom + utf8 (" : voix retirée par le chef.")
                                                                  : nom + utf8 (" : voix retirée. Clic : la remettre, avec ses réglages.");
     };
@@ -840,6 +840,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     if (auto* contrainte = getConstrainer())
         contrainte->setFixedAspectRatio (static_cast<double> (largeurBase) / static_cast<double> (hauteurBase));
     contenu.placer = [this] { placer(); };
+    construireClavier();
     setSize (depart.x, depart.y);
     ready = true;
     processor.editorWidth = getWidth();
@@ -993,6 +994,12 @@ void PluginEditor::construirePreferences()
             // Etape BF : de meme pour le panneau Sauver / Renommer un preset.
             if (panneauPreset.isVisible() && x != &panneauPreset && x != &titre && ! panneauPreset.isParentOf (x))
                 ouvrirPanneauPreset (false);
+            // Etape EB : la banque des presets se ferme aussi, sauf pour ce qui parcourt les presets (on compare).
+            if (banquePresets.isVisible() && x != &banquePresets && ! banquePresets.isParentOf (x) && x != &titre && x != &presets
+                && x != &presetAvant && x != &presetApres
+                && std::none_of (presetsVoix.begin(), presetsVoix.end(), [x] (const auto& b) { return x == &b; }))
+                ouvrirBanquePresets (false);
+            choisirReglage (x == &presetAvant || x == &presetApres ? &presets : x); // les fleches du titre, puis celles du clavier
             if (fermeur.surClicBanque)
                 fermeur.surClicBanque (e);
         };
@@ -1003,21 +1010,20 @@ void PluginEditor::construirePreferences()
         titre.setTooltip (utf8 ("Les presets. Banque principale : 61 presets, trois au moins par esthétique, classés par familles (du plus lent "
                                 "au plus rapide, tempo conseillé à droite). Un preset pose d'un coup le motif de chaque voix, les voix "
                                 "coupées, le style, la tonalité, la forme et la grille, qui vont ensemble ; un cadenas fermé garde sa "
-                                "voix. Le curseur « Banque principale » (ligne Morceau) les parcourt cran par cran. Mes presets : des "
+                                "voix. Le curseur et les deux flèches autour du titre les parcourent un par un. Mes presets : des "
                                 "fichiers .compost dans Documents/Droz/Compost/Presets (copie-les pour les partager), pour tous les "
-                                "rôles ou un seul ; Sauver, Renommer et le dossier sont au bout du menu."));
+                                "rôles ou un seul ; Sauver, Renommer et le dossier sont au bas du panneau."));
         titre.setMouseCursor (juce::MouseCursor::PointingHandCursor);
-        titre.onClick = [this]
+        titre.onClick = [this] { ouvrirBanquePresets (! (banquePresets.isVisible() && cibleBanque < 0)); }; // etape EB
+        banquePresets.choisir = [this] (int id)
         {
-            auto menu = menuTitre();
-            menu.setLookAndFeel (&getLookAndFeel());
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&titre),
-                                [garde = juce::Component::SafePointer<PluginEditor> (this)] (int id)
-                                {
-                                    if (garde != nullptr && id > 0)
-                                        garde->choisirDansMenuPresets (id);
-                                });
+            if (cibleBanque < 0)
+                return choisirDansMenuPresets (id);
+            choisirPresetVoix (cibleBanque, id - 1000);
+            banquePresets.montrer (listePresets (cibleBanque));
         };
+        banquePresets.fermer = [this] { ouvrirBanquePresets (false); };
+        ici.addChildComponent (banquePresets);
         ici.addAndMakeVisible (titre);
         nomPreset.setFont (droz::ui::body (14.0f));
         nomPreset.setColour (juce::TextEditor::backgroundColourId, c::background);
@@ -1089,7 +1095,7 @@ void PluginEditor::construirePanneaux()
         presets.setTooltip (utf8 ("Banque principale : un cran par preset principal, du tempo le plus lent (à gauche) au plus "
                                   "rapide. Chaque cran change de style : il pose d'un coup le motif de chaque voix, les voix coupées, "
                                   "la tonalité, la forme et la grille, qui vont ensemble. Le tempo est conseillé (l'hôte garde le "
-                                  "sien). Clic sur le titre, en haut au centre : tous les presets, classés par familles. "
+                                  "sien). Clic sur le titre, juste au-dessus : tous les presets, classés par familles. "
                                   "Double-clic : le premier."));
         presets.setDoubleClickReturnValue (true, 1.0); // double-clic : le premier cran
         presets.setScrollWheelEnabled (false); // relecture CE2 : un tour de molette ne pose pas un preset entier
@@ -1106,7 +1112,19 @@ void PluginEditor::construirePanneaux()
             contenu.repaint (zoneTextePresets);
         };
         ici.addAndMakeVisible (presets);
-        libelles.push_back ({ utf8 ("Banque principale"), &presets, {} });
+        for (auto* b : { &presetAvant, &presetApres })
+        {
+            const bool avant = b == &presetAvant;
+            juce::Path fleche;
+            fleche.addTriangle (avant ? 8.0f : 0.0f, 0.0f, avant ? 8.0f : 0.0f, 12.0f, avant ? 0.0f : 8.0f, 6.0f);
+            b->setShape (fleche, false, true, false);
+            b->setBorderSize (juce::BorderSize<int> (6, 8, 6, 8));
+            b->setMouseCursor (juce::MouseCursor::PointingHandCursor);
+            b->setTooltip (avant ? utf8 ("Le preset précédent (tempo plus lent). Au premier, revient au dernier.")
+                                 : utf8 ("Le preset suivant (tempo plus rapide). Au dernier, revient au premier."));
+            b->onClick = [this, avant] { presetVoisin (avant ? -1 : 1); };
+            ici.addAndMakeVisible (*b);
+        }
         fermeur.surClicBanque = [this] (const juce::MouseEvent& e)
         {
             auto* x = e.eventComponent;
@@ -1333,7 +1351,12 @@ void PluginEditor::releverPorts (bool relire)
 void PluginEditor::adapter()
 {
     // Chef ou pupitre, et le role : ce que montre la page (placer decide de chaque controle). Rien n'est grise (retour 2).
-    dernierMode = valeur (processor, "mode");
+    if (const int mode = valeur (processor, "mode"); mode != dernierMode)
+    {
+        dernierMode = mode;
+        ouvrirBanquePresets (false); // un pupitre n'a pas la banque du chef
+        messagePrincipal.clear();
+    }
     dernierePartie = processor.roleAfficheVu();
     releverJoue();
     if (dernierMode != 0 && selecteur.indice() >= 0)
@@ -1343,6 +1366,8 @@ void PluginEditor::adapter()
     releverTonalite(); // etape AI : le libelle dit le ton de la partie des l'ouverture
     releverProgression(); // etape BA3 : la grille sur le bouton Progression (il prend sa largeur)
     releverSousPresets(); // etape DG : les barres de motif et les presets des voix ont leur texte des l'ouverture
+    if (cycle.sansPortees && valeur (processor, "mode") != 0) // un pupitre n'a qu'une voix ouverte : ses portees
+        montrerReglages (false);
     placer();
     cycle.actualiser();
     contenu.repaint();
@@ -1407,9 +1432,11 @@ void PluginEditor::timerCallback()
     }
     macros.actualiser();
     if (cotesDuBandeau())
-        bandeau.repaint();
+        (cycle.sansPortees ? static_cast<juce::Component&> (tableReglages) : bandeau).repaint();
     releverTaille();
     cycle.actualiser(); // portees posees, table : les boutons des portees suivent
+    if (cycle.sansPortees && rangsDeLaTable() != rangsVus)
+        placerTable();
     selecteur.suivreRole(); // etape CC : la tete du selecteur suit la voix affichee
 
     if (valeur (processor, "mode") != dernierMode || processor.roleAfficheVu() != dernierePartie)
