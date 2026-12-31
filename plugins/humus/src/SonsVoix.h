@@ -636,9 +636,9 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
         { 52, kick, { 0.0f, 0.46f, 0.42f, 0.0f } },   { 52, caisse, { 0.0f, 0.5f, 0.4f, -4.0f } },
         { 52, charleys, { 0.0f, 0.45f, 0.4f, -2.0f } },
         { 53, kick, { 2.0f, 0.5f, 0.6f, 1.0f } },    { 53, caisse, { 2.0f, 0.4f, 0.6f, -1.0f } },
-        { 54, kick, { -1.0f, 0.62f, 0.5f, 2.0f } },   { 54, charleys, { 0.0f, 0.45f, 0.42f, -3.0f } },
-        { 55, kick, { 0.0f, 0.58f, 0.5f, 2.0f } },    { 55, charleys, { 0.0f, 0.45f, 0.45f, -2.0f } },
-        { 56, kick, { 1.0f, 0.54f, 0.55f, 2.0f } },   { 56, toms, { 0.0f, 0.5f, 0.5f, 1.0f } },
+        { 54, charleys, { 0.0f, 0.45f, 0.42f, -3.0f } },
+        { 55, charleys, { 0.0f, 0.45f, 0.45f, -2.0f } },
+        { 56, toms, { 0.0f, 0.5f, 0.5f, 1.0f } },
         { 57, charleys, { 0.0f, 0.55f, 0.56f, 1.5f } },
         { 58, caisse, { -3.0f, 0.68f, 0.52f, 2.0f } }, { 58, toms, { -2.0f, 0.62f, 0.5f, 1.0f } }, // la caisse longue des annees 80
         { 59, kick, { -2.0f, 0.68f, 0.42f, 0.0f } },  { 59, charleys, { 0.0f, 0.45f, 0.45f, -2.0f } },

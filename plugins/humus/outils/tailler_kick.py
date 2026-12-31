@@ -227,6 +227,25 @@ def preparer(moteur, cibles, hz):
     ici["hz"] = hz
 
 
+def niveau(y):
+    """Le niveau percu (ponderation K) d'un kick joue en boucle, et sa crete."""
+    from scipy.signal import lfilter
+    z = np.tile(y, 4)
+    z = lfilter([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, .73248077421585], z)
+    z = lfilter([1, -2, 1], [1, -1.99004745483398, .99007225036621], z)[-len(y):]
+    return 10 * np.log10((z ** 2).mean() + 1e-12) - .69, 20 * np.log10(np.abs(y).max() + 1e-9)
+
+
+def egaliser(tous, moteur, cible=-14.5, plafond=-1.0, bpm=165):
+    """Le gain de chaque saveur : meme niveau percu, sans que la crete passe le plafond (le niveau de toutes baisse s'il le faut)."""
+    depart(moteur, [])
+    mesures = [niveau(rendre({**r, "gain": 0.0}, bpm, int(60 / bpm * FE))) for r in tous]
+    cible = min([cible] + [plafond - c + n for n, c in mesures])
+    for r, (n, c) in zip(tous, mesures):
+        r["gain"] = round(cible - n, 1)
+    return cible, mesures
+
+
 def en_cpp(r):
     f = lambda v: (lambda t: t + ("f" if "." in t else ".0f"))(np.format_float_positional(float(f"{v:.3g}"), trim="-"))
     return "{ " + ", ".join(f(r.get(k, 0.0)) for k in NOMS + ["gain"]) + " }"
