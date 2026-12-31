@@ -14,7 +14,7 @@ import json, os, sys, time, traceback
 FILS = int(sys.argv[3]) if len(sys.argv) > 3 else 6
 for v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ[v] = str(FILS)
-import numpy as np, torch, librosa
+import numpy as np, torch, librosa, soundfile
 from demucs.apply import apply_model
 from demucs.pretrained import get_model
 
@@ -23,13 +23,14 @@ FE = 44100
 LIM = [20, 60, 120, 250, 500, 2000, 6000, 16000]
 
 
-def grille(e, x):
+def grille(e, x, bat):
     if e.get("temps") and len(e["temps"]) > 32:
         return np.array(e["temps"]), np.array(e["rang"]), "rekordbox"
     y = librosa.resample(x.mean(0), orig_sr=FE, target_sr=22050)
     tempo, b = librosa.beat.beat_track(y=y, sr=22050, units="time", tightness=400)
     # Tempo fixe ? On cherche le battement regulier qui suit le mieux les coups du grave ; sa phase donne le temps.
-    g = librosa.feature.melspectrogram(y=y, sr=22050, n_fft=1024, hop_length=128, n_mels=8, fmax=180).sum(0)
+    b0 = librosa.resample(bat.mean(0), orig_sr=FE, target_sr=22050)
+    g = librosa.feature.melspectrogram(y=b0, sr=22050, n_fft=1024, hop_length=128, n_mels=8, fmax=140).sum(0)
     g = np.maximum(np.diff(np.log(g + 1e-3 * g.max()), prepend=0), 0)
     g[:2] = 0
     t, base = np.arange(len(g)) * 128 / 22050, float(e.get("bpm") or np.atleast_1d(tempo)[0])
@@ -37,7 +38,7 @@ def grille(e, x):
     Q = np.arange(base * .97, base * 1.03, 2.0 / t[-1])
     q = max(Q, key=force)
     q = max(np.linspace(q - 3 / t[-1], q + 3 / t[-1], 41), key=force)
-    if force(q) < .25:
+    if force(q) < .1:
         return np.asarray(b), 1 + np.arange(len(b)) % 4, "librosa"
     phase = -np.angle((g * np.exp(-2j * np.pi * t * q / 60)).sum()) / (2 * np.pi) * 60 / q
     T = np.arange(phase % (60 / q), t[-1], 60 / q)
@@ -62,20 +63,24 @@ def cases(v, t16, h, fe=FE):
 
 
 def mesurer(e, modele, ou):
-    x, _ = librosa.load(e["f"], sr=FE, mono=False, duration=600)
-    x = np.atleast_2d(x)
-    x = np.vstack([x, x]) if len(x) == 1 else x
-    T, rang, source = grille(e, x)
+    garde = os.environ.get("MESURER_PISTES")
+    fichiers = [os.path.join(garde, f"{e['n']}-{nom}.flac") for nom in modele.sources] if garde else []
+    if fichiers and all(map(os.path.exists, fichiers)):                    # deja separe : on ne refait que les mesures
+        S = np.stack([soundfile.read(f, dtype="float32")[0].T for f in fichiers])
+        x = S.sum(0)
+    else:
+        x, _ = librosa.load(e["f"], sr=FE, mono=False, duration=600)
+        x = np.atleast_2d(x)
+        x = np.vstack([x, x]) if len(x) == 1 else x
+        X = torch.tensor(x, dtype=torch.float32)
+        mo, ec = X.mean(), X.std()
+        with torch.inference_mode():
+            S = apply_model(modele, ((X - mo) / ec)[None], split=True, overlap=.1, shifts=0, device="cpu")[0].numpy() * float(ec)
+        for f, p in zip(fichiers, S):
+            soundfile.write(f, np.clip(p.T, -1, 1), FE, subtype="PCM_16")
+    T, rang, source = grille(e, x, S[modele.sources.index("drums")])
     t16 = np.append((T[:-1, None] + np.diff(T)[:, None] * np.arange(4) / 4).ravel(), T[-1])
     t16 = t16[t16 < x.shape[1] / FE]
-    X = torch.tensor(x, dtype=torch.float32)
-    mo, ec = X.mean(), X.std()
-    with torch.inference_mode():
-        S = apply_model(modele, ((X - mo) / ec)[None], split=True, overlap=.1, shifts=0, device="cpu")[0].numpy() * float(ec)
-    if os.environ.get("MESURER_PISTES"):
-        import soundfile
-        for nom, p in zip(modele.sources, S):
-            soundfile.write(os.path.join(os.environ["MESURER_PISTES"], f"{e['n']}-{nom}.flac"), np.clip(p.T, -1, 1), FE, subtype="PCM_16")
     r = dict(t16=t16, rang=rang, source=source)
     f = np.fft.rfftfreq(4096, 1 / FE)
     B7 = np.stack([(f >= a) & (f < b) for a, b in zip(LIM, LIM[1:])]).astype("f4").T
