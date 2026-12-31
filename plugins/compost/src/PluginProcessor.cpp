@@ -2667,7 +2667,8 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
         for (int i = 0; i < indicesLigne[l]; ++i)
         {
             const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
-            if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127)
+            if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127
+                && ! (ligne == compost_plugin::partieFx && entreeFxDejaJouee (notes, n, notes[i], debutTour + notes[i].debut * longueurCase)))
                 attaquerLigne (canalDeLigne (ligne), notes[i].hauteur, velociteNote (ligne, notes[i]), fin, echantillon);
         }
     }
@@ -3281,6 +3282,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (! enLecture || std::abs (ppq - ppqAttendu) > tolerancePpq)
             {
                 origine = 0.0;
+                dateEntreeFx = -std::numeric_limits<double>::infinity(); // apres un saut, la meme date est un autre tour
                 oscAccordDebut = std::numeric_limits<std::int64_t>::min(); // etape BG : apres un saut, l'accord se redit
             }
             toutCouper (0);

@@ -15407,6 +15407,46 @@ void climaxEtElectro()
                   "climax : l'intro choisie a la main reprend les reglages et le ton du climax");
     }
 
+    // Boucle de l'hote sur le drop (retour pile au debut, puis un peu apres), et reglage tourne en Instantane pendant que
+    // l'impact sonnerait : l'entree ne rejoue pas.
+    {
+        Banc c;
+        c.quatreVoix = false;
+        c.regler ("sortie", 1.0f);
+        c.regler ("redemarrage", static_cast<float> (PluginProcessor::redemarrageInstantane));
+        juce::String e;
+        c.plugin->poserPrincipal (PluginProcessor::indicePrincipal ("banque-house"), e);
+        c.regler ("fx_descente", 1.0f);
+        c.plugin->synchroniserForme();
+        c.plugin->rafraichirTableAffichee();
+        const auto entrees = [&c]
+        {
+            int nb = 0;
+            for (const auto& v : c.evenements)
+                nb += v.on && v.canal == PluginProcessor::roleFx + 1
+                              && (v.hauteur == compost::noteImpact || v.hauteur == compost::noteBruitDescendant || v.hauteur == compost::noteDescente) ? 1 : 0;
+            return nb;
+        };
+        const double mesure = 4.0 * 60.0 / c.tete.bpm;
+        c.departAvecTable();
+        c.secondes (8.0 * mesure);
+        const int premier = entrees();
+        c.position = 0; // la boucle revient a 0
+        c.secondes (8.0 * mesure);
+        c.position = static_cast<juce::int64> (0.01 * mesure * c.frequence);
+        c.secondes (8.0 * mesure);
+        const int boucles = entrees();
+        c.secondes (0.5 * mesure); // dans la premiere mesure du tour suivant
+        const auto avant = c.evenements.size();
+        c.regler ("tonique", 5.0f);
+        c.plugin->synchroniserEmplacement();
+        c.plugin->chef().attendre (20000);
+        c.secondes (mesure);
+        const int apres = entrees();
+        verifier (premier == 3 && boucles == 3 && apres == 3 && c.evenements.size() > avant, "climax : ni la boucle de l'hote ni un reglage tourne ne rejouent l'entree du drop",
+                  juce::String (premier) + " " + juce::String (boucles) + " " + juce::String (apres));
+    }
+
     // Une forme choisie dans son menu commence toujours par sa premiere partie.
     p.choisirForme (8);
     verifier (p.emplacementCourant() == 0, "forme choisie au menu : premiere partie");
