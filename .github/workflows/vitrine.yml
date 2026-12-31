@@ -16,19 +16,18 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: read
 
 concurrency:
   group: vitrine
 
 jobs:
-  vitrine:
-    name: Vitrine des plugins
+  construire:
+    name: Construire la vitrine
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
+    outputs:
+      active: ${{ steps.pages.outputs.active }}
     env:
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -36,6 +35,7 @@ jobs:
         with:
           ref: main
       - name: Construire
+        shell: bash # active pipefail : un script qui echoue arrete tout
         run: |
           pip install --quiet pillow==12.0.0
           python3 tools/vitrine/construire.py vitrine | tee -a "$GITHUB_STEP_SUMMARY"
@@ -49,5 +49,18 @@ jobs:
         if: steps.pages.outputs.active == 'true'
         with:
           path: vitrine
-      - uses: actions/deploy-pages@v4
-        if: steps.pages.outputs.active == 'true'
+
+  publier:
+    name: Mettre en ligne
+    needs: construire
+    if: needs.construire.outputs.active == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - id: site
+        uses: actions/deploy-pages@v4

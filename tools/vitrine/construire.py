@@ -90,7 +90,10 @@ def main():
     fiches = []
     for meta in [*RACINE.glob("plugins/*/plugin.json"), *RACINE.glob("plugins/*/*/plugin.json")]:
         d = meta.parent.name
-        if d not in captures or d.startswith("_"):
+        if d.startswith("_"):
+            continue
+        if d not in captures:
+            print(d, ": aucune Release avec sa capture, absent de la vitrine")
             continue
         p = json.loads(meta.read_text(encoding="utf-8"))
         version, adresse = captures[d]
@@ -140,12 +143,14 @@ def main():
                 f'<figcaption><h3>{e(f["nom"])}</h3><small>{etat}</small><p>{e(f["phrase"])}</p></figcaption></figure>\n')
         sections += "</div></section>\n"
 
+    if not fiches:
+        raise SystemExit("aucun plugin a montrer")
     j = datetime.date.today()
     noms = [x for x in auteurs if any(f["auteur"] == x for f in fiches)]
     page = (ICI / "page.html").read_text(encoding="utf-8")
     for cle, valeur in {
         "{{NOMBRE}}": str(len(fiches)), "{{MOSAIQUE}}": mosaique, "{{SECTIONS}}": sections,
-        "{{AUTEURS}}": e(", ".join(noms[:-1]) + " et " + noms[-1]),
+        "{{AUTEURS}}": e(" et ".join(x for x in (", ".join(noms[:-1]), noms[-1]) if x)),
         "{{DATE}}": f"{'1er' if j.day == 1 else j.day} {MOIS[j.month - 1]} {j.year}",
     }.items():
         page = page.replace(cle, valeur)
