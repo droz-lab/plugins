@@ -603,10 +603,11 @@ void testerLaGrille (const juce::String& image)
         fermer->onClick();
 
     // Les huit roles sont a un clic, et chacun montre ses reglages.
-    for (const auto& [libelle, role] : { std::pair { "Accords", humus::Role::accords }, { "Contrechant", humus::Role::contrechant },
-                                         { "Batterie", humus::Role::batterie }, { "FX", humus::Role::fx }, { "Basse", humus::Role::basse } })
+    for (const auto& [libelle, role] : { std::pair { "Accords", humus::Role::accords }, { "Arpège", humus::Role::arpege }, { "Mélodie", humus::Role::melodie },
+                                         { "Nappe", humus::Role::nappe }, { "Contrechant", humus::Role::contrechant }, { "Batterie", humus::Role::batterie },
+                                         { "FX", humus::Role::fx }, { "Basse", humus::Role::basse } })
     {
-        auto* b = trouver (*fenetre, libelle);
+        auto* b = trouver (*fenetre, juce::String::fromUTF8 (libelle));
         verifier (b != nullptr && b->isShowing() == fenetre->isShowing(), std::string ("bouton de role ") + libelle);
         if (b == nullptr)
             continue;
@@ -614,8 +615,38 @@ void testerLaGrille (const juce::String& image)
         attendreLeSon (p, humus::rangDuSon (techno, role));
         attendre (p, 300);
         verifier (p.sonCourant() == humus::rangDuSon (techno, role), std::string ("... pose le son du preset : ") + libelle);
-        photo ("-" + juce::String (libelle).toLowerCase());
+        // La plante ecoute la sortie : une note remplit l'anneau et compte pour la graine.
+        const auto notes = p.notesJouees.load();
+        const bool frappes = PluginProcessor::joueDesFrappes (role);
+        for (const int note : { 36, 43, 48, 51, 55, 60 })
+        {
+            const auto m = juce::MidiMessage::noteOn (1, frappes || role == humus::Role::accords ? note : 36 + note / 12, 0.9f);
+            bloc (p, &m);
+            attendre (p, 35);
+        }
+        float crete = 0.0f;
+        for (const auto& v : p.ecoute[0])
+            crete = juce::jmax (crete, std::abs (v.load()));
+        verifier (p.notesJouees.load() >= notes + (frappes ? 1u : 6u) && crete > 0.001f, std::string ("... la plante entend ses notes : ") + libelle);
+        photo ("-" + juce::String ((int) role));
+        const auto fin = juce::MidiMessage::allNotesOff (1);
+        bloc (p, &fin);
+        for (int note = 0; note < 128; ++note)
+        {
+            const auto m = juce::MidiMessage::noteOff (1, note);
+            bloc (p, &m);
+        }
     }
+    if (auto* b = trouver (*fenetre, "Libre"); b != nullptr && image.isNotEmpty())
+    {
+        b->onClick();
+        attendre (p, 100);
+        photo ("-libre");
+    }
+    fenetre.reset();
+    const auto tete = p.teteEcoute.load();
+    attendre (p, 30);
+    verifier (p.ecoutes.load() == 0 && p.teteEcoute.load() == tete, "fenetre fermee : le son n'est plus copie pour l'ecran");
 }
 } // namespace
 

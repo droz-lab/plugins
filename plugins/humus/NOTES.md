@@ -10,6 +10,9 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.9.0 (31/12/2026) : l'écran végétal, même son, mêmes identifiants. Une vraie plante au centre sert d'analyseur, une
+  par rôle, les réglages sont en miroir autour d'elle, la graine s'éclaire à chaque note. Habillage végétal commun avec
+  Compost (PR `commun:` 424). Validé par Fx sur maquette, pas encore vu dans Live. Détail : « La plante ».
 - v0.8.0 (30/12/2026) : les seize presets des styles prioritaires de Fx (Compost 0.1.56), huit sons chacun : 128 de plus,
   496 en tout. Demande de Fx : pas de MP3 à trier avant, on implémente, il fait ses retours en jouant et envoie des
   exemples ; les réglages visent le sound design de chaque style. Pas encore écoutés. Détail : « Styles prioritaires ».
@@ -147,11 +150,11 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   rendus sont identiques au bit près avant et après.
 - Interface : `Poignee` (la pastille qu'on attrape), `PotardMobile` (le potard de la charte, plus l'anneau et la
   réception), `LigneLien`, `ChoixForme`. `ChoixMoteur` reste propre à Humus, `Boutons` vient de `droz::ui` (PR 413).
-- Écart à la charte : anneaux et pastilles sont dessinés dans le plugin, avec les couleurs de pistes
+- (Remplacé en 0.9.0 : blanc cassé et numéro.) Écart à la charte : anneaux et pastilles sont dessinés dans le plugin, avec les couleurs de pistes
   (`colours::track` 1, 2, 4 et 3 : l'orange reste à « c'est réglé ici »). À monter dans `droz_ui` par une PR `commun:`
   une fois la formule validée par Fx : Compost et Roseau pourraient s'en servir.
 
-## Écran unique : comment c'est fait (0.3.1, 30/12/2026)
+## Écran unique : comment c'est fait (0.3.1, 30/12/2026 ; la disposition est remplacée en 0.9.0)
 
 - `PluginEditor` pose tout à la taille de base (1200 x 700), en trois rangées : écran et macros, sources, filtres et
   jeu. Les cadres sont des `drawPanel`, les potards des `droz::ui::Knob` resserrés (68 x 96 hors macros).
@@ -290,7 +293,6 @@ Ce qui a changé en le faisant (0.5.0) :
   matrice viennent avec l'atelier (palier 6). Une mesure vaut quatre noires, quelle que soit la signature.
 - Le calage n'a été vérifié qu'avec un hôte simulé : boucle et saut dans Live restent à essayer sur M2.
 - Le glisser-déposer a été vérifié en appelant le dépôt depuis un programme, pas à la souris dans un DAW.
-- L'écran ne montre pas le spectre réel de la sortie.
 - Le changement de moteur pendant une note peut faire un saut (la phase est gardée, pas l'onde).
 - Écran unique : la seconde ligne du moteur ne porte
   qu'une phrase en Analogique. Un double-clic sur une rangée de boutons ne remet pas le choix par défaut.
@@ -372,3 +374,37 @@ suit en est l'application, à juger par Fx.
   un kit disparu donnait un kit au hasard, l'ancien kit pouvait jouer un coup au changement de preset, Hauteur et Niveau
   agissaient sans se voir. Laissé : la réverbe continue après CC 120.
 - Compost n'envoie le CC 119 aux voix Batterie et FX qu'à partir de la 0.1.54 (PR 420). Avant, choisir leur son à la main.
+
+## La plante : comment c'est fait (0.9.0, 31/12/2026)
+
+- Demandes de Fx : « la DA est encore trop loin du thème biologique visé », une interface symétrique, et surtout pas
+  d'images qui « font IA ». Trois maquettes dessinées ont été écartées pour cela ; une planche d'herbier scannée a
+  convaincu tout de suite. Référence citée : Synplant 2, « plus moderne sans le côté métallique ».
+- Sources : herbier du Smithsonian (National Museum of Natural History), domaine public (CC0). *Polypodium vulgare*
+  NMNH-01595974, *Trifolium pratense* 02297864-000004, *Equisetum telmateia* 01399361, *Polygonatum orientale* 03964015,
+  *Adiantum capillus-veneris* 03465021, *Vicia cracca* 02446097, *Rhinanthus groenlandicus* 03920766,
+  *Taraxacum ceratophorum* 02171750.
+- Ce qui est retouché : adhésifs effacés, planche détourée, une seule fronde de capillaire, tiges du trèfle rapprochées,
+  trois rhinanthes réunies, hampe du pissenlit allongée. La graine, le rhizome et le bas de la tige sont les mêmes
+  partout ; la graine est fabriquée dans la matière d'une foliole.
+- Chaque image de `plantes/` (640 x 1536) porte trois mesures par point : rouge = clarté, vert = numéro de partie, bleu = opacité.
+  Numéros : feuilles de gauche 0 à 104, de droite 120 à 224 (huit par bande, de la pointe vers le bas, les valeurs
+  entre deux fondent une paire dans l'autre), tige 240, rhizome 244, graine 248.
+- `Plante` : la planche est mise à la taille des points de l'écran une fois par taille de fenêtre, puis chaque image
+  n'est qu'une lecture de table (partie, clarté) vers une couleur. Rien ne se redessine quand rien ne bouge.
+  Seuls le feuillage et la graine se redessinent, pas les potards autour : 2,6 ms par image à 100 %, 8,8 ms à 200 %
+  (mesuré ici, 30 images par seconde ; 7,6 et 21 ms avant ce découpage).
+- Changer ou ajouter une plante : son PNG dans `plantes/`, une ligne dans `plugin.cmake`, une entrée dans `planteDuRole`.
+- Le fil audio copie la sortie dans un anneau d'atomiques, seulement quand une fenêtre est ouverte. Le spectre (FFT de
+  4096 points, 14 bandes de 40 Hz à 12 kHz, 3 dB de plus par octave) se calcule sur le fil de l'interface.
+- « 50 % » et non « 50.0 % » : les potards retirent les zéros inutiles à l'affichage, le paramètre ne change pas.
+- Écarts à la charte, sur la maquette validée par Fx : pas de cadres (`drawPanel`) mais des filets ; des potards de
+  62 x 88 à 84 x 100, sous le minimum de 68 x 96 ; les six teintes de la plante sont dans `Plante.cpp`. À écrire dans
+  « Habillage vegetal » de `docs/HABILLAGE.md` quand Compost passera au même habillage.
+
+## Relecture par un second agent, écran végétal (31/12/2026)
+
+- Rien de bloquant. Corrigé : la plante restait allumée quand l'hôte n'appelle plus le plugin (elle s'éteint après un
+  tiers de seconde sans son nouveau) ; les messages du pied parlaient d'un cadre « Liens » qui n'existe plus ; le trait du
+  rôle suivait le bouton et non le rôle ; la fiche décrivait encore les anciens cadres.
+- Laissé : taper « 2k » dans Coupure donne 20 Hz (déjà vrai avant), il faut taper 2000.
