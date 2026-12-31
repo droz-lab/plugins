@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+<title>Plugins</title>
+<meta name="claude:search" content="Collage des interfaces de plugins audio dans des feuilles d'herbier, de la canopée au sol, sans texte autour. Pour téléphone. On touche l'image pour l'agrandir, on touche encore pour revenir. Affiche, vitrine, infographie, portfolio.">
+<style>
+/* Une seule ambiance, sombre, dans les deux themes : celle des plugins. Aucun texte, a la demande de Fx. */
+*{box-sizing:border-box}
+html{background:#0B120C}
+body{margin:0;color-scheme:dark;background:linear-gradient(#0B120C 55%,#1C160F)}
+main{height:100vh;height:100dvh;overflow:auto}
+button{display:block;width:100%;max-width:820px;margin:auto;padding:0;border:0;background:none;cursor:zoom-in}
+img{display:block;width:100%;height:auto}
+:focus-visible{outline:2px solid #B0CD92;outline-offset:-2px}
+.pres button{width:270vw;max-width:none;cursor:zoom-out}
+@media(min-width:820px){.pres button{width:max(100vw,1440px)}}
+</style>
+</head>
+<body>
+<main>
+<button aria-label="Agrandir ou réduire"><img src="collage.webp" alt="Les interfaces des plugins, posées parmi des feuilles d'herbier, de la canopée au sol"></button>
+</main>
+<script>
+{
+  // Toucher : agrandit autour du point touche ; toucher encore : revient au meme endroit.
+  const cadre = document.querySelector('main'), bouton = document.querySelector('button');
+  bouton.addEventListener('click', ev => {
+    const avant = bouton.getBoundingClientRect();
+    const x = ev.detail ? (ev.clientX - avant.left) / avant.width : .5, y = ev.detail ? (ev.clientY - avant.top) / avant.height : .5;
+    document.documentElement.classList.toggle('pres');
+    const apres = bouton.getBoundingClientRect();
+    cadre.scrollBy(apres.left + x * apres.width - cadre.clientWidth / 2, apres.top + y * apres.height - cadre.clientHeight / 2);
+  });
+}
+</script>
+</body>
+</html>
