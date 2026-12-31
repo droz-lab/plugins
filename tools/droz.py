@@ -330,8 +330,34 @@ def cmd_nouveau(a) -> int:
     return 0
 
 
+IMAGE_STATIQUE = re.compile(r"^(?!\s*//).*\bstatic\s+(?:(?:const|inline|thread_local)\s+)*(?:juce::Image\s+(?:const\s+)?\w+\s*[={;]"
+                            r"|auto\s*&?\s*\w+\s*(?:=\s*|\{\s*)(?:juce::Image(?:Cache|FileFormat)?(?:::get|::load|\s*[({])|(?:droz::ui::)?(?:logo|fondTableau)\s*\())", re.M)
+
+
+def images_statiques() -> list[tuple[str, bool]]:
+    """Une image dans une variable statique garde Direct3D jusqu'au dechargement du plugin : l'hote ne se ferme plus
+    (docs/PIEGES.md, 2026-12-31). Bloquant, sauf dans un plugin importe d'ailleurs, seulement signale."""
+    importes = [m["_chemin"] for m in metas().values() if m.get("importe_de")]
+    trouves = []
+    for racine in (RACINE / "libs", PLUGINS):
+        for f in sorted(racine.rglob("*")):
+            if f.suffix not in (".h", ".hpp", ".cpp") or not f.is_file():
+                continue
+            texte = f.read_text(encoding="utf-8", errors="replace")
+            for m in IMAGE_STATIQUE.finditer(texte):
+                ou = f"{f.relative_to(RACINE).as_posix()}:{texte.count(chr(10), 0, m.start()) + 1}"
+                trouves.append((ou, not any(ou.startswith(str(c).rstrip("/") + "/") for c in importes)))
+    return trouves
+
+
 def cmd_verifier(_) -> int:
     err = erreurs_registre() + erreurs_sets_live()
+    for ou, bloque in images_statiques():
+        message = f"{ou} : image dans une variable statique, l'hote peut ne plus se fermer (docs/PIEGES.md, 2026-12-31)"
+        if bloque:
+            err.append(message)
+        else:
+            print("A FAIRE", message)
     for e in err:
         print("ERREUR", e)
     if not err:

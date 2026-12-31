@@ -3,6 +3,8 @@
 Responsable : fx
 
 
+> 0.14.1 (31/12, moteur inchange) : corrige : apres la fermeture, Live pouvait rester en memoire et occuper un coeur (logo de l'en-tete, PR `commun:` 468, docs/PIEGES.md). Meme son, meme fenetre. Pas encore essaye dans Live.
+>
 > Macros sur la face du device Max (31/12, Compost 0.14.0 ; Fx : "je n'ai pas acces au configure mode [...] je ne peux donc
 > pas les mapper"). Live ne voit pas les reglages d'un plugin heberge dans `vst~` : ni Configurer, ni MIDI Map, ni automation.
 > Il ne voit que les objets `live.*` du device. Retenu : huit potards Macro 1 a 8 sur la face, relies dans les deux sens aux
