@@ -280,7 +280,6 @@ void PluginEditor::assigner (bool actif)
         if (m.page() != compost_plugin::Macros::pageLibre)
             m.choisirPage (compost_plugin::Macros::pageLibre);
         macros.ouvrir (-1);
-        macros.replier (false);
         suivreAssigner();
     }
     else if (m.apprentissage() >= 0)
