@@ -1,0 +1,9 @@
+{
+  "auteurs": ["Fx"],
+  "habillage": "vegetal",
+  "plugins": {
+    "canopee": {"haut": 0.112, "bas": 0.035, "palette": "feuillage"},
+    "humus": {"haut": 0.084, "bas": 0.045, "palette": "feuillage"},
+    "compost": {"haut": 0.054, "bas": 0.095, "palette": "litiere"}
+  }
+}

@@ -10,48 +10,42 @@
 
 void PluginEditor::peindre (juce::Graphics& g)
 {
-    fondTableau.dessiner (g, { 0, 0, largeurBase, hauteurBase }); // etape DG (Q5 de Fx) : le tableau de Clara
+    sol.dessiner (g, { 0, 0, largeurBase, hauteurBase });
     // Etape BA1 : la version passe dans le titre des Preferences (la droite de l'en-tete porte la roue).
-    auto area = droz::ui::drawHeader (g, juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), {}); // etape CE2 : le titre est un bouton
-    droz::ui::drawFooter (g, area, dernierEtat);
+    droz::ui::drawHeader (g, juce::Rectangle<int> (0, 0, largeurBase, hauteurBase), {}); // etape CE2 : le titre est un bouton
+    // Etape EA : des filets entre les zones, au lieu de cadres ; l'etat, centre, au pied de la page.
+    g.setColour (c::line);
+    for (const int y : filets)
+        g.fillRect (246, y, largeurBase - 2 * 246, 1);
+    if (zoneAssigner.isEmpty())
+    {
+        g.setColour (c::dim);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (dernierEtat, juce::Rectangle<int> (246, hauteurBase - 23, largeurBase - 2 * 246, 16), juce::Justification::centred, true);
+    }
 
     const bool chef = valeur (processor, "mode") == 0;
-    // Etape BA3 (PALIER-5.md 8) : les titres MORCEAU (fleche : replier, deplier) et PARTIES dans leur colonne ; replie, le
-    // resume du morceau sur la meme ligne ; le texte des Presets ("n / N") a droite de son curseur.
+    // Etape BA3 : la fleche qui replie ou deplie le morceau ; replie, son resume, centre.
     if (! zoneMorceau.isEmpty())
     {
         const bool replie = processor.morceauReplie.load();
-        auto z = zoneMorceau.withHeight (m::row);
-        const auto f = z.removeFromLeft (14).toFloat().withSizeKeepingCentre (8.0f, 8.0f);
+        const auto police = droz::ui::body (14.0f);
+        const auto resume = replie ? resumeMorceau() : juce::String();
+        const float l = juce::GlyphArrangement::getStringWidth (police, resume);
+        const float x = static_cast<float> (zoneMorceau.getCentreX()) - (replie ? l * 0.5f + 12.0f : 0.0f), y = static_cast<float> (zoneMorceau.getCentreY());
+        const float bas = replie ? 2.5f : -2.5f; // vers le bas : deplier ; vers le haut : replier
         juce::Path fleche;
-        if (replie)
-        {
-            fleche.startNewSubPath (f.getX() + 2.0f, f.getY());
-            fleche.lineTo (f.getRight() - 1.0f, f.getCentreY());
-            fleche.lineTo (f.getX() + 2.0f, f.getBottom());
-        }
-        else
-        {
-            fleche.startNewSubPath (f.getX(), f.getY() + 2.0f);
-            fleche.lineTo (f.getCentreX(), f.getBottom() - 1.0f);
-            fleche.lineTo (f.getRight(), f.getY() + 2.0f);
-        }
+        fleche.startNewSubPath (x - 5.0f, y - bas);
+        fleche.lineTo (x, y + bas);
+        fleche.lineTo (x + 5.0f, y - bas);
         g.setColour (c::dim);
         g.strokePath (fleche, juce::PathStrokeType (1.5f));
-        g.setFont (droz::ui::policeLibelle (13.0f));
-        g.drawText ("Morceau", z.withTrimmedLeft (4), juce::Justification::centredLeft, false);
-        if (! zoneResume.isEmpty())
+        if (replie)
         {
             g.setColour (c::text);
-            g.setFont (droz::ui::body (14.0f));
-            g.drawText (resumeMorceau(), zoneResume, juce::Justification::centredLeft, true);
+            g.setFont (police);
+            g.drawText (resume, zoneResume.withTrimmedLeft (24), juce::Justification::centred, true);
         }
-    }
-    if (! zoneParties.isEmpty())
-    {
-        g.setColour (c::dim);
-        g.setFont (droz::ui::policeLibelle (13.0f));
-        g.drawText ("Parties", zoneParties.withHeight (m::row).withTrimmedLeft (18), juce::Justification::centredLeft, false);
     }
     if (! zoneTextePresets.isEmpty() && presets.isVisible())
     {
@@ -78,14 +72,14 @@ void PluginEditor::peindre (juce::Graphics& g)
     g.setColour (panneauPrefs.isVisible() ? c::dim : c::line);
     g.drawRoundedRectangle (preferences.getBounds().toFloat().reduced (0.5f), 3.0f, 1.0f);
 
-    // Etape BA1 : le bandeau du mode Assigner (le titre en orange : "c'est regle ici" ; un filet orange dessous).
+    // Etape BA1 : le bandeau du mode Assigner (le titre en orange : "c'est regle ici" ; un filet dessus).
     if (! zoneAssigner.isEmpty())
     {
         g.setColour (c::panel);
         g.fillRect (zoneAssigner);
         g.setColour (c::valeur);
-        g.fillRect (zoneAssigner.withTop (zoneAssigner.getBottom() - 1));
-        auto z = zoneAssigner.withTrimmedLeft (m::margin).withRight (assignerFini.getX() - m::gap);
+        g.fillRect (zoneAssigner.withHeight (1));
+        auto z = zoneAssigner.withTrimmedLeft (246).withRight (assignerFini.getX() - m::gap);
         g.setFont (droz::ui::policeLibelle (13.0f));
         g.drawText ("Assigner", z.removeFromLeft (96), juce::Justification::centredLeft);
         g.setColour (c::text);
@@ -116,8 +110,7 @@ void PluginEditor::peindre (juce::Graphics& g)
         auto z = zoneTitrePupitre;
         g.setColour (c::dim);
         g.setFont (droz::ui::policeLibelle (13.0f));
-        g.drawText ("Pupitre", z.removeFromLeft (88).withTrimmedLeft (18), juce::Justification::centredLeft, false);
-        z.removeFromLeft (m::gap);
+        g.drawText ("Pupitre", z.removeFromLeft (88), juce::Justification::centredLeft, false);
         const auto police = droz::ui::body (14.0f);
         g.setFont (police);
         const auto morceau = [&] (const juce::String& t, juce::Colour col)
@@ -145,7 +138,7 @@ void PluginEditor::peindre (juce::Graphics& g)
     // dans l'en-tete (sa hauteur), 12 ailleurs.
     for (const auto& l : libelles)
     {
-        if (! l.controle->isVisible())
+        if (! l.controle->isVisible() || l.zone.isEmpty() || l.controle->getParentComponent() != &contenu)
             continue;
         g.setFont (droz::ui::body (l.zone.getBottom() <= m::header ? 11.0f : 12.0f));
         g.setColour (c::dim);
