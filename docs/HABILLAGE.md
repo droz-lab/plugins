@@ -168,6 +168,8 @@ Ce qui se regle se voit. Exemple : `plugins/humus` (46 reglages, un ecran).
 - Un plugin qui a plus de huit reglages les montre tous sur un seul ecran, en cadres (`drawPanel`), plutot qu'en pages
   ou en onglets. Un cadre par etape du signal ou par fonction, dans l'ordre ou le son les traverse ; huit reglages au
   plus par cadre.
+- Un reglage qui part du milieu (filtre, panoramique) : `slider.getProperties().set ("drozMilieu", true)`. L'arc part alors du
+  centre, et un reglage au repos n'a pas l'air a moitie ouvert.
 - Les reglages qu'on joue (macros, facade) sont en haut, a la taille normale. Dans les cadres, un potard peut se
   resserrer jusqu'a 68 x 96.
 - Un choix entre 2 et 5 valeurs : une rangee de boutons, `droz::ui::Boutons` (`droz/boutons.h`), pas une liste. Plus de
