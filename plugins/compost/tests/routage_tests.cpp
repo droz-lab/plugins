@@ -15532,6 +15532,87 @@ void climaxEtElectro()
     }
 }
 
+void muetsHuitPistes()
+{
+    using namespace compost_plugin;
+    // Un Set a huit pistes, une par role : le chef (batterie) change de preset en lecture ; les pupitres des voix coupees se taisent.
+    for (int ordre = 0; ordre < 3; ++ordre)
+    {
+        const auto n0 = partage().diffusion.derniere (partage().meneur.load()).numero;
+        std::vector<std::unique_ptr<Banc>> pistes;
+        for (int r = 0; r < nbRoles; ++r)
+            pistes.push_back (std::make_unique<Banc>());
+        const auto roler = [] (Banc& b, int r)
+        {
+            if (r < partieBatterie)
+                b.regler ("partie", static_cast<float> (r));
+            else
+                b.regler (r == partieBatterie ? "batterie" : r == partieNappe ? "nappe" : r == partieContrechant ? "contrechant" : "fx", 1.0f);
+        };
+        auto& ch = *pistes[partieBatterie];
+        for (int r = 0; r < nbRoles; ++r)
+            if (r != partieBatterie)
+            {
+                pistes[(size_t) r]->regler ("mode", 1.0f);
+                if (ordre != 1) roler (*pistes[(size_t) r], r);
+            }
+        roler (ch, partieBatterie);
+        for (auto& b : pistes) b->regler ("redemarrage", 0.0f);
+        const auto synchro = [&]
+        {
+            ch.plugin->synchroniserEmplacement();
+            ch.plugin->synchroniserForme();
+            for (int i = 0; i < 2; ++i)
+                for (auto& b : pistes) { b->plugin->synchroniserPartie(); b->plugin->synchroniserRoles(); }
+        };
+        const auto jouer = [&] (double s)
+        {
+            const int n = (int) (s * 48000 / 512);
+            for (int i = 0; i < n; ++i)
+            {
+                for (auto& b : pistes) b->bloc();
+                if (i % 5 == 0) { synchro(); juce::Thread::sleep (1); }
+            }
+        };
+        juce::String e;
+        ch.plugin->poserPrincipal (PluginProcessor::indicePrincipal ("banque-ambient"), e);
+        ch.plugin->chef().attendre (20000);
+        attendreDiffusion (n0);
+        synchro();
+        jouer (ordre == 2 ? 0.01 : 6.0);
+        if (ordre == 1)
+            for (int r = 0; r < nbRoles; ++r) if (r != partieBatterie) roler (*pistes[(size_t) r], r);
+        jouer (2.0);
+        for (const char* id : { "banque-psytrance", "banque-acidcore" })
+        {
+            ch.plugin->poserPrincipal (PluginProcessor::indicePrincipal (id), e);
+            if (ordre == 2)
+                for (auto& b : pistes) b->tete.lecture = false; // le preset se pose a l'arret
+            jouer (0.2);
+            ch.plugin->chef().attendre (20000);
+            jouer (3.0);
+            for (auto& b : pistes) b->tete.lecture = false;
+            jouer (0.5);
+            for (auto& b : pistes) { b->tete.lecture = true; b->position = 0; }
+            jouer (0.1);
+            std::vector<size_t> avant;
+            for (auto& b : pistes)
+                avant.push_back (b->evenements.size());
+            jouer (10.0);
+            juce::String fautes;
+            for (int r = 0; r < nbRoles; ++r)
+            {
+                const auto& b = *pistes[static_cast<size_t> (r)];
+                const bool joue = b.evenements.size() > avant[static_cast<size_t> (r)], coupe = ch.plugin->muet (r);
+                // Les FX : l'entree du drop est passee, rien de plus a attendre ici.
+                if (b.plugin->muet (r) != coupe || (coupe && (joue || b.tenues() != 0)) || (! coupe && ! joue && r != partieFx))
+                    fautes << b.plugin->roleDeLaPiste() << (coupe ? " sonne, " : " se tait, ");
+            }
+            verifier (fautes.isEmpty(), "huit pistes : une voix coupee par le preset se tait, les autres jouent", juce::String (id) + " " + fautes);
+        }
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -15605,6 +15686,7 @@ int main()
     lancer ("lienHumus", lienHumus);
     lancer ("macroDuree", macroDuree);
     lancer ("climaxEtElectro", climaxEtElectro);
+    lancer ("muetsHuitPistes", muetsHuitPistes);
 
     {
         Banc b;
