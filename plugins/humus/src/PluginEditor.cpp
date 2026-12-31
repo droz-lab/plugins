@@ -213,6 +213,31 @@ void ToucheDePiece::paintButton (juce::Graphics& g, bool survol, bool appui)
     g.drawText (getButtonText(), zone.withTrimmedLeft (21.0f), juce::Justification::centredLeft, true);
 }
 
+void TemoinPompe::rafraichir()
+{
+    const float o = processor.ouverturePompe.load (std::memory_order_relaxed);
+    const bool pompe = processor.lireCanopee (processor.lireReglages()).pompe.dose > 0.0f, temps = processor.apvts.getRawParameterValue ("pompe_sur")->load() > 0.5f;
+    const int source = ! pompe ? 0 : temps ? 3 : 4 + processor.sourceDuKick.load (std::memory_order_relaxed);
+    if (source == montre && std::abs (o - ouverture) < 0.005f)
+        return;
+    montre = source;
+    ouverture = o;
+    repaint();
+}
+
+void TemoinPompe::paint (juce::Graphics& g)
+{
+    static const char* const noms[] = { "", "", "", "la mesure", "pas de kick", "Compost", "Drum Seq.", "Humus" };
+    if (montre <= 0)
+        return;
+    auto zone = getLocalBounds().toFloat();
+    g.setColour (couleurs::line.interpolatedWith (couleurs::accent, juce::jlimit (0.0f, 1.0f, (1.0f - ouverture) * 1.5f)));
+    g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ zone.getRight() - 5.0f, zone.getCentreY() }));
+    g.setColour (couleurs::dim);
+    g.setFont (droz::ui::body (11.5f));
+    g.drawText (noms[juce::jlimit (0, 7, montre)], zone.withTrimmedRight (14.0f), juce::Justification::centredRight, false);
+}
+
 //==============================================================================
 namespace
 {
@@ -773,15 +798,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Un seul ecran, sans onglet ni liste, en miroir autour de la plante : tout se lit de haut en bas, dans le sens du
     // signal. A gauche la couche A, le grave et le filtre 1 ; a droite la couche B, le bruit et le filtre 2. Autour des
     // feuilles, les huit macros que Compost pilote ; autour de la tige, le jeu et les liens. Chaque choix est une rangee
-    // de boutons, dans le meme ordre des deux cotes ; seuls les potards sont en miroir.
+    // de boutons, dans le meme ordre des deux cotes ; seuls les potards sont en miroir. Aux deux bords, les effets.
     aideDeBase = texte ("Pour faire bouger un réglage : attrape une Onde ou la Pression et lâche-la sur un potard. Double-clic sur un potard : valeur par défaut.");
     contenu.aide = aideDeBase;
 
     constexpr int ligne = m::row;     // une rangee de boutons
     constexpr int colonne = 364;      // largeur d'une colonne
     constexpr int largeurLibelle = 64;
-    const auto bord = [] (int cote) { return cote == 0 ? m::margin : largeurBase - m::margin - colonne; };
-    plante.setBounds (440, 86, 320, 768);
+    const auto bord = [] (int cote) { return cote == 0 ? largeurEffets + m::margin : largeurBase - largeurEffets - m::margin - colonne; };
+    plante.setBounds (largeurEffets + 440, 86, 320, 768);
 
     // --- En haut : le role, d'un bord a l'autre.
     {
@@ -819,14 +844,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             {
         { "m_epaisseur", "Épaisseur", "Ajoute de l'épaisseur aux deux couches : le son s'élargit et bat.", " %" },
         { "m_mouvement", "Mouvement", "La dose générale du mouvement : à zéro le son est immobile, à 100 % chaque lien bouge de toute sa dose. Sans lien, rien ne change.", " %" },
-        { "m_espace", "Espace", "La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents.", " %" },
+        { "m_espace", "Espace", "La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents. Dose aussi le saule et le séquoia : aucune queue à zéro, le double à fond.", " %" },
         { "volume", "Volume", "Niveau de sortie. Suit CC 7.", " dB" } },
         };
         for (int cote = 0; cote < 2; ++cote)
             for (int i = 0; i < 4; ++i)
             {
                 const auto& r = macros[cote][i];
-                potard ({ cote == 0 ? 392 : 724, 88 + 112 * i, 84, 100 }, r.id, r.nom, r.bulle, r.suffixe);
+                potard ({ largeurEffets + (cote == 0 ? 392 : 724), 88 + 112 * i, 84, 100 }, r.id, r.nom, r.bulle, r.suffixe);
             }
     }
 
@@ -952,7 +977,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- Autour de la tige : le jeu.
     {
-        const auto place = [] (int i) { return juce::Rectangle<int> ((i < 3 ? 399 + i * 62 : 429 + i * 62), 598, 62, 88); };
+        const auto place = [] (int i) { return juce::Rectangle<int> (largeurEffets + (i < 3 ? 399 : 429) + i * 62, 598, 62, 88); };
         potard (place (0), "duree", "Durée", "Étire le geste : court et sec à gauche, long à droite.", " %");
         potard (place (1), "accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif. En Batterie et en FX : l'écart entre un coup doux et un coup fort.", " %");
         potard (place (3), "saturation", "Saturation", "Du propre au tordu : le son grossit et gagne des aigus, à niveau à peu près égal.", " %");
@@ -965,6 +990,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         potard (place (2), "hauteur", "Hauteur", "Accorde tout le kit ou tous les effets, plus grave ou plus aigu.", " dt");
         groupe = Contenu::tous;
     }
+
+    lesEffets();
 
     // --- Tout en bas des colonnes : le mouvement. Trois Ondes et la Pression.
     const auto poignee = [this] (juce::Rectangle<int> zone, int source, const char* bulle) {
@@ -1024,14 +1051,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             b.setBounds (x, (m::header - 1 - m::row) / 2, largeur, m::row);
             contenu.addAndMakeVisible (b);
         };
-        placer (sonAvant, 188, 28, "Le preset précédent (plus lent), pour le même rôle.", [this] { voisin (-1); });
-        placer (sonNom, 220, 260, "Le preset et son son pour ce rôle. Un clic ouvre la grille.", [this] {
+        placer (sonAvant, largeurEffets + 188, 28, "Le preset précédent (plus lent), pour le même rôle.", [this] { voisin (-1); });
+        placer (sonNom, largeurEffets + 220, 260, "Le preset et son son pour ce rôle. Un clic ouvre la grille.", [this] {
             grille.setVisible (! grille.isVisible());
             grille.toFront (false);
         });
-        placer (sonApres, 484, 28, "Le preset suivant (plus rapide), pour le même rôle.", [this] { voisin (1); });
-        placer (revenir, 720, 80, "Avant : rend le son précédent, avec tes retouches. Un second clic revient.", [this] { processor.demanderRetour(); });
-        placer (cadenas, 804, 92, "Cadenas fermé (bouton allumé) : ton son reste quand Compost change de preset ou quand tu changes de rôle.",
+        placer (sonApres, largeurEffets + 484, 28, "Le preset suivant (plus rapide), pour le même rôle.", [this] { voisin (1); });
+        placer (revenir, largeurEffets + 720, 80, "Avant : rend le son précédent, avec tes retouches. Un second clic revient.", [this] { processor.demanderRetour(); });
+        placer (cadenas, largeurEffets + 804, 92, "Cadenas fermé (bouton allumé) : ton son reste quand Compost change de preset ou quand tu changes de rôle.",
                 [this] { lienCadenas->setValueAsCompleteGesture (processor.cadenasFerme() ? 0.0f : 1.0f); });
         lienCadenas = std::make_unique<juce::ParameterAttachment> (*processor.apvts.getParameter ("cadenas"),
                                                                    [this] (float v) { cadenas.setToggleState (v > 0.5f, juce::dontSendNotification); });
@@ -1080,6 +1107,68 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     processor.editorHeight = getHeight();
     rafraichir();
     startTimerHz (30);
+}
+
+/** Canopee : un arbre par effet, aux deux bords, a la hauteur des rangees d'a cote. A gauche ce qui touche le son lui-meme
+    et la pompe, a droite ce qui sonne apres lui. */
+void PluginEditor::lesEffets()
+{
+    constexpr int l = largeurEffets - m::margin, ligne = m::row, gauche = m::margin, droite = largeurBase - m::margin - l;
+    const auto deux = [this] (int x, int y, std::initializer_list<Reglage> reglages) { rangee ({ x, y, l, 88 }, 72, false, reglages); };
+
+    libelle ({ gauche, 90, l, 20 }, "Chêne", true);
+    boutons ({ gauche, 118, l, ligne }, "chene_type", { "Chaude", "Dure", texte ("Repliée") }, { 0, 1, 2 },
+             { texte ("Écorce chaude : arrondit et épaissit, comme une lampe."),
+               texte ("Écorce dure : écrase les crêtes, le grain de la tekno."),
+               texte ("Écorce repliée : l'onde se replie sur elle-même, métallique et instable.") });
+    deux (gauche, 176, { { "chene_dose", "Chêne", "La saturation, après tout le son du synthé. À zéro, le son passe sans être touché. Le niveau reste à peu près égal.", " %" },
+                         { "chene_couleur", "Couleur", "Ce que la saturation met en avant : le grave à gauche, l'aigu à droite.", " %" } });
+    filet (gauche, 302, l);
+
+    libelle ({ gauche, 314, l, 20 }, "Tremble", true);
+    auto* sorte = boutons ({ gauche, 342, l, ligne }, "tremble_type", { texte ("Chœur"), texte ("Trémolo"), "Phaser" }, { 0, 1, 2 },
+                           { texte ("Chœur : des copies qui flottent autour du son, plus large et plus doux."),
+                             texte ("Trémolo : le volume bat, calé sur le tempo."),
+                             texte ("Phaser : des creux qui se promènent dans le son.") });
+    deux (gauche, 390, { { "tremble_dose", "Tremble", "La profondeur du mouvement. À zéro, rien ne bouge.", " %" } , { "tremble_vitesse", "Vitesse", "Le nombre d'allers-retours par seconde.", " Hz" } });
+    auto* vitesse = potards.getLast();
+    auto* duree = potard (vitesse->getBounds(), "tremble_pas", "Vitesse", "La durée d'un battement, calée sur le tempo du morceau.", "");
+    const auto montrerVitesse = [vitesse, duree] (int rang) {
+        vitesse->setVisible (rang != canopee::Tremble::tremolo);
+        duree->setVisible (rang == canopee::Tremble::tremolo);
+    };
+    sorte->quandChange = montrerVitesse;
+    montrerVitesse (sorte->valeur());
+    filet (gauche, 576, l);
+
+    libelle ({ gauche, 582, 60, 20 }, "Pompe", true);
+    temoin.setBounds (gauche + 60, 582, l - 60, 20);
+    contenu.addAndMakeVisible (temoin);
+    boutons ({ gauche, 606, l, ligne }, "pompe_sur", { "Kick", "Temps" }, { 0, 1 },
+             { texte ("À chaque kick du live : celui de Compost (un Humus Batterie), ou celui du Droz Drum Sequencer s'il n'y a pas Compost. Pas de kick, pas de pompe."),
+               texte ("À chaque temps de la mesure, même sans kick.") });
+    boutons ({ gauche, 640, l, ligne }, "pompe_cible", { "Queues", "Tout" }, { 0, 1 },
+             { texte ("Seuls le saule et le séquoia baissent : le son direct reste entier."),
+               texte ("Tout le son baisse, l'effet de pompe de la techno et de la house. Une batterie, elle, garde toujours ses coups entiers.") });
+    deux (gauche, 700, { { "pompe_dose", "Pompe", "De combien le son baisse quand le kick frappe. À zéro, pas de pompe.", " %" },
+                         { "pompe_retour", "Retour", "Le temps que met le son à revenir, en temps de la mesure.", " t" } });
+
+    libelle ({ droite, 90, l, 20 }, "Saule", true);
+    boutons ({ droite, 118, l, ligne }, "saule_type", { "Pong", texte ("Stéréo"), "Bande" }, { 0, 1, 2 },
+             { texte ("Ping-pong : les répétitions vont de gauche à droite."),
+               texte ("Stéréo : chaque répétition reste à la place du son."),
+               texte ("Bande : l'écho du dub, qui s'use, sature un peu et glisse en hauteur quand le temps change.") });
+    deux (droite, 176, { { "saule_dose", "Saule", "Le délai : combien de son y entre. Le baisser laisse finir les répétitions. La macro Espace le règle aussi.", " %" },
+                         { "saule_pas", "Temps", "La durée entre deux répétitions, calée sur le tempo du morceau.", "" } });
+    deux (droite, 308, { { "saule_retours", "Retours", "Le nombre de répétitions : une seule à gauche, presque sans fin à droite.", " %" },
+                         { "saule_couleur", "Couleur", "Des répétitions sombres à gauche, claires à droite.", " %" } });
+    filet (droite, 402, l);
+
+    libelle ({ droite, 414, l, 20 }, "Séquoia", true);
+    deux (droite, 480, { { "sequoia_dose", "Séquoia", "La réverbe : combien de son y entre. Le baisser laisse finir la queue. La macro Espace le règle aussi.", " %" },
+                         { "sequoia_taille", "Taille", "De la petite pièce à l'espace immense.", " %" } });
+    deux (droite, 598, { { "sequoia_couleur", "Couleur", "Une queue sombre à gauche, claire à droite.", " %" },
+                         { "sequoia_recul", "Recul", "Le silence avant la réverbe : le son reste devant, l'espace arrive derrière.", " ms" } });
 }
 
 void PluginEditor::poser (const juce::String& id, float valeur)
@@ -1198,7 +1287,7 @@ void PluginEditor::rafraichir()
     }
 
     // Les liens, serres dans l'ordre : quatre de chaque cote de la tige.
-    const auto placeDuLien = [] (int rang) { return juce::Rectangle<int> (rang < 4 ? 402 : 618, 690 + (rang % 4) * 20, 180, 20); };
+    const auto placeDuLien = [] (int rang) { return juce::Rectangle<int> (largeurEffets + (rang < 4 ? 402 : 618), 690 + (rang % 4) * 20, 180, 20); };
     int montres = 0;
     for (int i = 0; i < humus::nombreDeLiens; ++i)
     {
@@ -1222,6 +1311,7 @@ void PluginEditor::rafraichir()
             contenu.repaint (placeDuLien (i));
     }
     plante.rafraichir();
+    temoin.rafraichir();
     for (auto* e : essais)
         e->rafraichir();
     // Les courbes suivent les reglages et le mouvement : quinze fois par seconde suffisent.

@@ -10,6 +10,8 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.10.0 (31/12/2026) : palier 4, Canopée. Quatre arbres et une pompe, vingt réglages à zéro par défaut, deux colonnes de
+  plus à l'écran, des effets pour chaque son d'usine. Pas encore écouté par Fx. Détail : « Canopée ». Suite : Canopée en plugin seul.
 - v0.9.0 (31/12/2026) : l'écran végétal, même son, mêmes identifiants. Une vraie plante au centre sert d'analyseur, une
   par rôle, les réglages sont en miroir autour d'elle, la graine s'éclaire à chaque note. Habillage végétal commun avec
   Compost (PR `commun:` 424). Validé par Fx sur maquette, pas encore vu dans Live. Détail : « La plante ».
@@ -401,6 +403,44 @@ suit en est l'application, à juger par Fx.
 - Écarts à la charte, sur la maquette validée par Fx : pas de cadres (`drawPanel`) mais des filets ; des potards de
   62 x 88 à 84 x 100, sous le minimum de 68 x 96 ; les six teintes de la plante sont dans `Plante.cpp`. À écrire dans
   « Habillage vegetal » de `docs/HABILLAGE.md` quand Compost passera au même habillage.
+
+## Canopée : comment c'est fait (0.10.0, 31/12/2026)
+
+- `src/canopee/` : C++ pur, ne dépend que de `libs/droz_dsp`. Le futur plugin seul le prendra par son chemin, avec les
+  mêmes identifiants de réglages. `Briques.h` (ligne à retard, fondu marche-arrêt, demi-bande, écorces), `Arbres.h` (un
+  arbre par effet), `Canopee.h` (la chaîne, la pompe, `Role` dans l'ordre de Compost).
+- `regler` tous les 64 échantillons, avec le mouvement ; `transport` et `kick` au début du bloc ; `rendre` sur place.
+- La fréquence vient de `prepareToPlay` (`frequence`), pas de `getSampleRate()` : zéro chez un hôte qui ne l'a pas posée,
+  et alors le kick partait à une date « non finie ».
+- Boson : même événement `frappe` (note 36) que le Drum Sequencer, avec `Source::compost`. Pas de second protocole.
+- Sans son à traiter les effets dorment, la pompe aussi : son point à l'écran ne bouge que si le Humus sonne.
+- Essayé et abandonné : un passe-haut à un pôle à l'entrée du séquoia (la basse y entrait à -7 dB ; 12 dB par octave : -23 dB).
+
+### Les effets des presets
+
+`src/Effets.h`, une branche par style. Ce qui vient d'une source :
+
+- Dub, reggae : croche pointée, aigus et graves coupés, saturation dans l'écho (Attack Magazine, « Creating Dub Delays With
+  Standard Plugins ») ; réverbe à ressort et retours joués (MusicRadar, « 25 dub tips »).
+- Dub techno : croche pointée sur les accords, réverbe, compresseur calé sur le kick (Attack Magazine, « Basic Channel Style Dub Techno »).
+- Ambient et psychill : longue réverbe dont le bas est coupé, délai calé au tempo à l'aigu adouci (Sound On Sound, « Sound Design For Ambient Music »).
+- Post-rock : saturation, puis délais, puis réverbe ; réverbe sombre, long recul (Guitar World, guide de la guitare ambient).
+- Le reste (psytrance, tekno, synthwave, disco, trip-hop...) : usage courant, sans source chiffrée. À juger à l'oreille.
+
+Neuf sons imitaient un écho pointé ou une pompe par une Onde sur le Souffle (Écho de dub, Lead qui s'ouvre, Sirène mentale,
+Accord en écho, et les cinq nappes ci-dessus dans la fiche) : lien retiré, le saule ou la pompe le remplace, niveau remesuré.
+Les nappes « Accord dub » gardent le leur : sur un accord tenu, c'est lui qui fait le rythme. Un projet qui a déjà un de
+ces sons ne change pas.
+
+Mesuré sur les motifs de Compost, avec et sans effets (`Humus_demo son ... 1 effets`) : le niveau perçu reste à 3 dB près.
+Le calibrage des sons se mesure toujours sans effets.
+
+### Relecture par un second agent (31/12/2026)
+
+Rien de bloquant. Corrigé : un kick revenait à chaque tour de boucle ; le Recul grésillait en bougeant ; le CC 7 passait
+avant le chêne ; deux rendus de la même instance différaient ; un Humus Batterie sans Compost bloquait Cosmogony ; durée du
+séquoia fausse dans la fiche ; queue annoncée trop courte. Laissé, écrit dans la fiche : un projet d'avant garde son son en
+changeant de rôle, puisque son preset est « (modifié) ».
 
 ## Relecture par un second agent, écran végétal (31/12/2026)
 

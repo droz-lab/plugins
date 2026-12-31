@@ -811,7 +811,7 @@ void testMouvement()
     const auto fixe = jouerCale (riche, 45, 48000, 64, bpm, enLecture);
     std::string muettes;
     bool finies = true;
-    for (int cible = 1; cible < humus::nombreDeCibles; ++cible)
+    for (int cible = 1; cible < humus::nombreDeCiblesDuMoteur; ++cible)
     {
         auto lie = riche;
         lie.liens[0] = { humus::sOnde1, cible, 0.4f };

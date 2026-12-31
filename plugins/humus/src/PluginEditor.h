@@ -54,6 +54,20 @@ private:
     float lueur = 0.0f;
 };
 
+/** La pompe au travail : un point qui s'allume en orange quand elle baisse le son, et qui lui donne le kick. */
+class TemoinPompe final : public juce::Component
+{
+public:
+    explicit TemoinPompe (PluginProcessor& p) : processor (p) { setInterceptsMouseClicks (false, false); }
+    void rafraichir();
+    void paint (juce::Graphics&) override;
+
+private:
+    PluginProcessor& processor;
+    float ouverture = 1.0f;
+    int montre = -1;
+};
+
 /** Le nom d'une piece des roles Batterie et FX (UTF-8). */
 const char* nomDePiece (humus::Role, int piece);
 
@@ -218,7 +232,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    static constexpr int largeurBase = 1200, hauteurBase = 880;
+    static constexpr int largeurBase = 1520, hauteurBase = 880;
+    static constexpr int largeurEffets = 160; // a chaque bord, marge comprise : les effets de Canopee
 
 private:
     using Potard = PotardMobile;
@@ -249,6 +264,7 @@ private:
     /** Ajoute un controle au groupe en cours de construction (`groupe`). */
     void ajouter (juce::Component&);
     void montrerLeRole();
+    void lesEffets();
     /** Une rangee de potards repartis sur la zone, chacun large de `largeur`. A l'envers : en miroir de la colonne d'en face. */
     struct Reglage { const char* id; const char* nom; const char* bulle; const char* suffixe; };
     void rangee (juce::Rectangle<int> zone, int largeur, bool envers, std::initializer_list<Reglage> reglages, juce::Array<juce::Component*>* liste = nullptr);
@@ -268,6 +284,7 @@ private:
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
     Contenu contenu;
     Plante plante;
+    TemoinPompe temoin { processor };
     juce::OwnedArray<CourbeOnde> courbesOndes;
     juce::OwnedArray<CourbeFiltre> courbesFiltres;
     int ticsCourbes = 0;
