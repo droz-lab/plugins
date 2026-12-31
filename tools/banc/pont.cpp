@@ -59,6 +59,7 @@ struct Banc
     float gain[nbVoix], gainCourant[nbVoix], crete[nbVoix] {};
     int notes[nbVoix] {};
     std::vector<float> sortie;
+    std::vector<float> pistes; // une voix par piste (mesurer.js) ; vide : la page n'en a pas besoin
     juce::String texte; // la derniere reponse, lue par le JavaScript
     juce::StringArray journal; // notes et controleurs jouees, pour les essais
     bool noter = false;
@@ -143,6 +144,13 @@ EMSCRIPTEN_KEEPALIVE float* banc_tampon (int echantillons)
     return b->sortie.data();
 }
 
+/** Range aussi chaque voix a part a chaque banc_rendre : voix 0 gauche, voix 0 droite, voix 1 gauche... Apres banc_tampon. */
+EMSCRIPTEN_KEEPALIVE float* banc_pistes()
+{
+    b->pistes.assign (b->sortie.size() * nbVoix, 0.0f);
+    return b->pistes.data();
+}
+
 /** Calcule la suite : `echantillons` (multiple de 128) dans le tampon, le canal gauche puis le droit. */
 EMSCRIPTEN_KEEPALIVE void banc_rendre (int echantillons)
 {
@@ -186,6 +194,12 @@ EMSCRIPTEN_KEEPALIVE void banc_rendre (int echantillons)
                 gauche[debut + k] += g[k] * c;
                 droite[debut + k] += d[k] * c;
                 b->crete[i] = juce::jmax (b->crete[i], std::abs (g[k] * c), std::abs (d[k] * c));
+                if (! b->pistes.empty())
+                {
+                    float* const piste = b->pistes.data() + (size_t) (2 * i * echantillons + debut + k);
+                    piste[0] = g[k] * c;
+                    piste[echantillons] = d[k] * c;
+                }
             }
         }
         if (b->transport.lecture)
