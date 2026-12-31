@@ -10,6 +10,10 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.8.0 (30/12/2026) : les seize presets des styles prioritaires de Fx (Compost 0.1.56), huit sons chacun : 128 de plus,
+  496 en tout. Demande de Fx : pas de MP3 à trier avant, on implémente, il fait ses retours en jouant et envoie des
+  exemples ; les réglages visent le sound design de chaque style. Pas encore écoutés. Détail : « Styles prioritaires ».
+  Les 368 sons d'avant n'ont pas bougé.
 - v0.7.0 (30/12/2026) : les huit voix de Compost, à la demande de Fx (« dès que possible on intègre à humus les 8 voix »).
   Cinq rôles de plus (Accords, Arpège, Contrechant, Batterie, FX), un son par preset pour chacun : 230 de plus, 368 en
   tout. Réglés à la mesure sur les motifs de Compost, pas encore écoutés. Détail : « Les huit voix ». Suite : l'habillage
@@ -322,6 +326,28 @@ la 0.5.0, le son d'avant reste exact.
 
 Un preset ajouté dans Compost : ajouter sa ligne avant Acid dans `preset()`, ses trois sons, une ligne dans
 `src/Niveaux.h`, puis `outils/calibrer.py`. Le test `humus_sons` rougit tant que ce n'est pas fait.
+
+## Styles prioritaires (0.8.0, 30/12/2026)
+
+Ce qui a guidé les réglages. Les sources lues sont dans les `liens` de chaque preset (`repertoire.json` de Compost) ; ce qui
+suit en est l'application, à juger par Fx.
+
+- Psy (progressive, full-on, forest, hitech) : basse en scie, filtre en échelle, enveloppe très courte, une octave sous la
+  note. Plus le style est rapide, plus la note est courte ; plus il est sombre, plus le filtre est fermé. Leads en scie,
+  filtre qui met 4 à 8 mesures à s'ouvrir, écho à la croche pointée ; hauteur qui se tord (groovy, hitech), sons sans
+  hauteur nette (forest).
+- Psychill, psybient, chillgressive : grave rond, nappes larges à mouvement lent, pincés avec beaucoup d'espace.
+- Tekno (mentalcore, acidcore, tribe) : saturation de 0,6 à 0,85. 303 seule (une scie, résonance 0,84) en Arpège pour
+  l'acidcore. Kits Fonderie, Enclume et Hangar, kick allongé et monté de 2 dB.
+- Synthwave : scies désaccordées, nappe qui pleure comme une bande, caisse claire longue. Disco : basse au doigt, cordes,
+  guitare en cocottes. Cloud rap : 808 en sinus glissée, chœurs. Post-rock : guitares tenues, écho large. Rock psyché :
+  fuzz, wah, orgue tournant, sitar.
+- Leçon de la 0.5.0 appliquée : les mélodies jouent une octave sous la note écrite. Mesuré puis refermé : les sons dont le
+  centre du spectre dépassait 1,8 kHz.
+- `retouches` (SonsVoix.h) : une pièce d'un kit réglée autrement pour un preset. Les kits de Zomban ne changent pas.
+- La grille passe à six colonnes : l'électronique en prend deux, coupée à 135 BPM, et chaque colonne suit le tempo.
+- Relu par un second agent (31/12/2026) : tableaux alignés, projets et Acid saufs.
+- `outils/calibrer.py --presets a,b` : ne mesure que ces presets, les autres niveaux restent.
 
 ## Les huit voix : comment c'est fait (0.7.0, 30/12/2026)
 

@@ -1079,7 +1079,7 @@ void PluginEditor::construirePreferences()
         libelles.push_back ({ utf8 ("Preset"), &boutonPreset, {} });
         // Etape CE2 (CHAINE-8.md, R4) : le titre au centre ouvre la banque principale en grand menu, classe par familles.
         titre.setButtonText ("Compost");
-        titre.setTooltip (utf8 ("Banque principale : environ 45 presets, trois par esthétique, classés par familles (du plus lent au "
+        titre.setTooltip (utf8 ("Banque principale : 61 presets, trois au moins par esthétique, classés par familles (du plus lent au "
                                 "plus rapide, tempo conseillé à droite). Un preset principal pose d'un coup le motif de chaque voix, "
                                 "les voix coupées, le style, la tonalité, la forme et la grille, qui vont ensemble. Le curseur "
                                 "« Banque principale » (ligne Morceau) les parcourt cran par cran. Sur le chef."));
