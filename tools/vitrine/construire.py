@@ -158,8 +158,11 @@ def collage(montres, reglages):
         masque = np.repeat((np.clip(bord, 0, 1) * 255)[:, None], LARGEUR, 1).astype("uint8")
         image.paste(im, (0, ty), Image.fromarray(masque))
     poser(image, BOUQUET_CIME, tranches[0][2], CIME / 2)
-    for _, ty, palette in tranches[1:]:
-        poser(image, BOUQUETS[palette], palette, ty - JOINT / 2)
+    for i, (_, ty, palette) in enumerate(tranches[1:]):
+        bouquet = BOUQUETS[palette]
+        if i and tranches[i][2] == palette:  # deux fois la meme palette de suite : le second bouquet en miroir
+            bouquet = [(a, t, -angle, 1 - m, l, LARGEUR - x, dy) for a, t, angle, m, l, x, dy in bouquet]
+        poser(image, bouquet, palette, ty - JOINT / 2)
     poser(image, BOUQUET_SOL, tranches[-1][2], hauteur - SOL / 2)
     return image
 
