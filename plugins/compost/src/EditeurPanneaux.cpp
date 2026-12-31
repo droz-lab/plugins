@@ -172,7 +172,7 @@ void PluginEditor::ouvrirPanneauPreset (bool ouvrir, bool renommer)
         }
     }
     panneauPreset.titre = renommer ? utf8 ("Renommer le preset") : utf8 ("Sauver un preset");
-    nomPreset.setText (renommer ? presetARenommer.nom : (courant.isNotEmpty() ? courant : juce::String()), juce::dontSendNotification);
+    nomPreset.setText (renommer ? presetARenommer.nom : (titre.getButtonText() != "Compost" ? titre.getButtonText() : courant), juce::dontSendNotification);
     porteeRoleVue = processor.roleAfficheVu();
     porteePreset.options = { utf8 ("Tous les rôles"), PluginProcessor::nomDeLaPortee (porteeRoleVue) };
     porteePreset.curseur.setValue (chef ? 0.0 : 1.0, juce::dontSendNotification);

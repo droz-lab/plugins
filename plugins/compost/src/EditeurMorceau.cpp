@@ -46,9 +46,18 @@ void PluginEditor::releverPresets()
             messagePrincipal.clear();
     }
     const int k = PluginProcessor::indicePrincipal (id);
-    // Etape DG : le titre nomme aussi le preset de l'utilisateur (rappele ou sauve), chef comme pupitre.
+    // Etape DG : le titre nomme aussi le preset de l'utilisateur (rappele ou sauve), chef comme pupitre ; sur un preset de la
+    // banque, celui d'un seul role ne prend pas sa place.
     auto nom = processor.presetCourant();
-    if (nom.isEmpty())
+    if (const auto identite = processor.identitePresetCourant() + "|" + nom; identite != identiteVue)
+    {
+        identiteVue = identite; // le dossier n'est relu que quand le preset change
+        courantEntier = false;
+        for (const auto& x : processor.presetsUtilisateur())
+            if (x.fichier.getFullPathName() == processor.identitePresetCourant())
+                courantEntier = x.portee == PluginProcessor::presetTous;
+    }
+    if (nom.isEmpty() || (chef && k >= 0 && ! courantEntier))
         nom = chef && k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : juce::String ("Compost");
     if (titre.getButtonText() != nom)
     {
@@ -96,7 +105,7 @@ juce::PopupMenu PluginEditor::menuBanque (int coche, int premierId) const
 {
     // Etape CE2 (R4) : le grand menu, une colonne par famille (l'ordre du cadrage), les presets du plus lent au plus
     // rapide, avec leur tempo conseille ; le preset pose est coche. Identifiants : premierId + indice dans la banque. Aussi
-    // le sous-menu de chaque voix (un preset pour cette voix seule).
+    // le menu du preset de chaque voix (etape DG).
     juce::PopupMenu menu;
     const auto& b = PluginProcessor::banquePrincipale();
     bool premiere = true;

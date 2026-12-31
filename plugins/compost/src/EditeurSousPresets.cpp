@@ -240,7 +240,12 @@ void PluginEditor::releverSousPresets()
         const int k = processor.principalDeVoix (r);
         const auto nom = k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : utf8 ("Preset");
         if (auto& preset = presetsVoix[static_cast<size_t> (r)]; preset.getButtonText() != nom)
+        {
             preset.setButtonText (nom);
+            preset.setTooltip (utf8 ("Preset de ") + utf8 (nomDuRole (r)) + (k >= 0 ? utf8 (" : ") + nom + ". " : utf8 (" : aucun. "))
+                               + utf8 ("La voix prend le motif et les réglages d'un preset de la banque, et son son dans Humus, sans toucher aux "
+                                       "autres voix ni à la grille."));
+        }
         auto& cad = *cadenasRoles[static_cast<size_t> (r)];
         const bool ferme = processor.roleVerrouille (r);
         if (cad.getToggleState() != ferme)

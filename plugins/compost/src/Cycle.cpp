@@ -312,7 +312,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     float fixe = 0.0f;
     // Etape AB2 (question 2 du 05/12, reponse a avec la nuance de Fx) : sur un pupitre, seule la portee affichee est
     // ouverte ; les autres tiennent sur une ligne fine avec leur nom (un clic les ouvre).
-    // Etape BA2 : sur un chef, la voix seule (clic sur son nom) s'ouvre de meme.
+    // Etape BA2 : sur un chef, la voix seule (double-clic sur son nom) s'ouvre de meme.
     const int ouverte = chef() ? seule : processor.roleAfficheVu();
     for (const int role : ordre)
     {
@@ -646,7 +646,7 @@ juce::String Cycle::aideDeCase (int k)
     if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
         return utf8 ("La partition : une portée par voix, ce que chacune joue sur le cycle (figures de notes). À gauche, la "
                      "ligne de chaque voix : son preset, son motif (à tirer) et ses réglages ; clic sur son nom : ses autres "
-                     "réglages dans le bandeau. Double-clic sur le nom : elle seule, en grand. Le rôle joué se choisit en haut "
+                     "réglages dans le bandeau. Sur un chef, double-clic sur le nom : elle seule, en grand. Le rôle joué se choisit en haut "
                      "(« Joue »). Clic sur une case : l'entendre et choisir son "
                      "accord ; clic sur une note : l'entendre seule.");
     juce::String t;
@@ -721,7 +721,7 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
         for (int i = 0; i < g.n; ++i)
             if (g.rangees[static_cast<size_t> (i)].zone.contains (e.position) && g.portees.contains (e.position))
                 role = g.rangees[static_cast<size_t> (i)].role;
-        surNom = role >= 0 && e.position.x < g.xCasesFixe;
+        surNom = role >= 0 && e.position.x < g.zone.getX() + largeurDuNom;
     }
     const bool valide = table.cases > 0 && table.cases <= compost_plugin::casesMax;
     const auto geo = valide ? geometrie (table) : Geometrie {};
@@ -741,7 +741,8 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
             setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" repliée : clic pour l'ouvrir, avec ses réglages "
                                                                              "(ce qu'on y change va au chef). Le rôle joué ne change pas."));
         else if (surNom)
-            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic, ses autres réglages dans le bandeau sous la partition. Double-clic : elle seule, en grand (de nouveau : toutes). Le rôle "
+            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic, ses autres réglages dans le bandeau sous la partition. ")
+                        + (chef() ? utf8 ("Double-clic : elle seule, en grand (de nouveau : toutes). ") : juce::String()) + utf8 ("Le rôle "
                                                                              "joué par cette piste ne change pas : il se choisit en haut (« joue »)."));
         else
             setTooltip (aideDeCase (k));
@@ -894,7 +895,11 @@ void Cycle::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     if (e.position.x < g.xPortees) // etape DG : le nom d'une voix : elle seule, en grand ; de nouveau : toutes
     {
-        montrerSeule (roleSous (e.position));
+        // Pas entre les reglages de sa ligne ; et le premier clic sur une voix repliee vient deja de l'ouvrir.
+        const int role = roleSous (e.position);
+        if (e.position.x < g.zone.getX() + largeurDuNom && role >= 0 && role != vientDOuvrir)
+            montrerSeule (role);
+        vientDOuvrir = -1;
         return;
     }
     if (e.position.x < g.xCasesFixe)
@@ -976,8 +981,11 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
     if (isEnabled())
         processor.afficherRole (rangee->role);
     // Voix seule (double-clic sur un nom) : un clic sur une voix repliee y passe.
+    if (e.getNumberOfClicks() <= 1)
+        vientDOuvrir = -1;
     if (chef() && isEnabled() && rangee->repliee)
     {
+        vientDOuvrir = rangee->role;
         montrerSeule (rangee->role);
         return;
     }
@@ -1740,7 +1748,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             const float h = juce::jmin (24.0f, rangee.zone.getHeight() - 4.0f);
             g.fillRect (juce::Rectangle<float> (rangee.zone.getX(), rangee.zone.getCentreY() - h * 0.5f, 3.0f, h));
         }
-        // Etape BA2 : apres la croix (a gauche), un point et le nom dans la couleur de la voix ; le nom de la voix affichee en
+        // Etape BA2 : a gauche, un point et le nom dans la couleur de la voix ; le nom de la voix affichee en
         // clair. M et S a droite (boutons).
         {
             const auto voix = couleurVoix (rangee.role).withMultipliedAlpha (muette ? 0.6f : 1.0f);

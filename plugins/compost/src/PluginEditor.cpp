@@ -420,7 +420,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     crans (melodiePhrase, "melodie_phrase", "Phrase",
            "Longueur d'une phrase en mesures : la mélodie respire et cadence à la fin de chaque phrase, la deuxième reprend "
-          "le début de la première. Crans de 1 à 16 mesures (les nombres sous le curseur : 1, 4, 8, 12, 16). Défaut : 4.",
+          "le début de la première. Crans de 1 à 16 mesures (les longueurs de 4, 8, 12 ou 16 sont les plus courantes). Défaut : 4.",
            { "1", "", "", "4", "", "", "", "8", "", "", "", "12", "", "", "", "16" });
     curseur (melodieOrnements, "melodie_ornements", "Ornements",
              "Chance qu'un temps fort qui change d'accord porte une appoggiature ou un retard (une note étrangère qui se "
@@ -530,7 +530,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "croche au plus) s'y pose. Accords : sur les attaques des accords. Avec une caisse claire sur 2 et 4 (backbeat), la "
            "mélodie évite de la doubler et appuie plutôt 1, 3 ou les contretemps, sauf la dernière note de la phrase. "
            "Défaut : Libre.");
-    // Etape AK (regles messages-courbes, messages-ducking, messages-sortie) : derriere "Plus" de chaque role ton.
+    // Etape AK (regles messages-courbes, messages-ducking, messages-sortie) : sur la ligne de la basse, dans le bandeau des autres roles ton.
     for (int r = 0; r < compost_plugin::rolesMessages; ++r)
     {
         const auto k = static_cast<size_t> (r);
@@ -618,7 +618,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "l'impact. La chute de hauteur est dans le pad. Défaut : Coupé.");
     crans (fxBalayage, "fx_balayage", "Balayage",
            "Balayage : dans une partie de 16 mesures ou plus, une frappe la1 (45) tenue 8 mesures toutes les 8 mesures, hors "
-           "de la montée ; la courbe (le CC choisi à côté) monte 4 mesures puis redescend 4. Pas d'impact. Sans effet dans une "
+           "de la montée ; la courbe (le CC choisi sur sa ligne) monte 4 mesures puis redescend 4. Pas d'impact. Sans effet dans une "
            "partie plus courte. Défaut : Coupé.");
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
@@ -706,7 +706,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     glisse (compost_plugin::partieFx, "Glisser : le jeu des FX, de Discret à Plein. Double-clic : Transitions."); // etape CF
     attachesCurseurs.push_back (std::make_unique<AttacheCurseur> (p.apvts, "fx_jeu", glisses[compost_plugin::partieFx]));
 
-    construirePreferences(); // etape CA : port MIDI, OSC, Preferences, menu Preset (plus bas)
+    construirePreferences(); // etape CA : port MIDI, OSC, Preferences, panneau Preset (plus bas)
 
     const auto preparerClip = [this, &ici] (BoutonClip& bouton, int roleDuClip, const char* texte, const char* aide)
     {

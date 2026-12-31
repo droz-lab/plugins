@@ -275,7 +275,7 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
                         references[static_cast<size_t> (e)][static_cast<size_t> (r)] = {};
             }
     }
-    nommerPresetCourant ({}); // le menu Preset ne nomme plus un preset d'avant
+    nommerPresetCourant ({}); // le titre ne nomme plus un preset d'avant
     erreur.clear();
     return true;
 }

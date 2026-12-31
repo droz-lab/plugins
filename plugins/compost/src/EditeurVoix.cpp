@@ -84,6 +84,7 @@ void PluginEditor::construireVoix()
         const auto couleur = static_cast<juce::int64> (Cycle::couleurVoix (r).getARGB());
         auto& barre = glisses[static_cast<size_t> (r)];
         barre.getProperties().set ("motif", juce::String());
+        barre.setScrollWheelEnabled (false); // toujours a l'ecran, au bord d'une partition qui defile a la molette
         ici.addChildComponent (barre);
         menuDuRole (r).getProperties().set ("fleche", true);
         menuDuRole (r).toFront (false); // au bout de sa barre
@@ -94,6 +95,7 @@ void PluginEditor::construireVoix()
             {
                 s->setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
                 s->getProperties().set ("voix", couleur);
+                s->setScrollWheelEnabled (false);
             }
             if (auto* b = dynamic_cast<juce::ComboBox*> (x.controle))
                 b->getProperties().set ("abrege", true);
@@ -102,9 +104,6 @@ void PluginEditor::construireVoix()
             if (auto* s = dynamic_cast<juce::Slider*> (x.controle))
                 s->getProperties().set ("voix", couleur);
         auto& preset = presetsVoix[static_cast<size_t> (r)];
-        preset.setTooltip (utf8 ("Preset de ") + utf8 (nomDuRole (r))
-                           + utf8 (" : la voix prend le motif et les réglages d'un preset de la banque, et son son dans Humus, sans toucher "
-                                   "aux autres voix ni à la grille."));
         preset.onClick = [this, r]
         {
             auto menu = menuPresetVoix (r);

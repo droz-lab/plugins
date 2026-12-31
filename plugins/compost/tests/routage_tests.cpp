@@ -10679,6 +10679,8 @@ void etapeBA1()
         editeur->assigner (true);
         bool ok = editeur->assignerActif() && m.page() == Macros::pageLibre && m.apprentissage() == 0
                   && editeur->bandeMacros().getY() > haut + droz::ui::metrics::margin + 20;
+        for (int r = 0; r < nbRoles; ++r) // etape DG : le bandeau du mode prend de la hauteur, les huit lignes restent
+            ok = ok && editeur->glisseDuRole (r).isVisible();
         ecrire (*ed, "compost-ba1-assigner.png", 2.0f);
         auto* x = p.apvts.getParameter ("arpege_gate");
         x->beginChangeGesture();
@@ -10897,9 +10899,25 @@ void etapeBA2()
         bool ok = cycle.voixSeule() == partieMelodie && cycle.porteesDessinees == 1 && cycle.porteesRepliees == nbRoles - 1
                   && geo.interligne <= Cycle::interligneSeule && p.roleAfficheVu() == partieMelodie;
         ecrire (*ed, "compost-ba2-chef-melodie-seule.png", 2.0f);
-        cliquer (nomDe (partieBasse));
+        // Une autre, repliee : un clic y passe ; un double-clic aussi (son premier clic l'ouvre, il ne la referme pas).
+        const auto relacher = [&] (juce::Point<float> point, int clics)
+        {
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), point, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                      &cycle, &cycle, juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), clics, false);
+            cycle.mouseUp (e);
+        };
+        relacher (nomDe (partieArpege), 1);
+        ok = ok && cycle.voixSeule() == partieArpege;
+        const auto surBasse = nomDe (partieBasse);
+        relacher (surBasse, 1);
+        relacher (surBasse, 2);
+        cliquer (surBasse);
         dessiner (*ed);
         ok = ok && cycle.voixSeule() == partieBasse && cycle.porteesDessinees == 1;
+        // Entre les reglages de la ligne, un double-clic ne replie rien.
+        relacher ({ 300.0f, nomDe (partieBasse).y - 20.0f }, 1);
+        cliquer ({ 300.0f, nomDe (partieBasse).y - 20.0f });
+        ok = ok && cycle.voixSeule() == partieBasse;
         cliquer (nomDe (partieBasse));
         dessiner (*ed);
         ok = ok && cycle.voixSeule() < 0 && cycle.porteesDessinees == nbRoles;
@@ -12170,15 +12188,16 @@ void etapeBF()
         const auto n0 = compter();
         verifier (n0[0] == 3 && n0[1] == static_cast<int> (PluginProcessor::banquePrincipale().size()) && n0[2] == static_cast<int> (p.presetsUtilisateur().size()),
                   "etape DG : le menu du titre liste la banque et les actions, sans doublon", juce::String (n0[0]) + " " + juce::String (n0[1]) + " " + juce::String (n0[2]));
-        const int jazz = 0; // le premier preset de la banque
-        e->choisirDansMenuPresets (1000 + jazz);
+        const size_t premier = 0; // le premier preset de la banque
+        e->choisirDansMenuPresets (1000 + static_cast<int> (premier));
         table (p);
         e->releverPresets();
-        verifier (p.principalCourant() == PluginProcessor::banquePrincipale()[jazz].id && e->boutonTitre().getButtonText() == PluginProcessor::banquePrincipale()[jazz].nom,
+        verifier (p.principalCourant() == PluginProcessor::banquePrincipale()[premier].id && e->boutonTitre().getButtonText() == PluginProcessor::banquePrincipale()[premier].nom,
                   "etape DG : le menu du titre pose un preset de la banque", e->boutonTitre().getButtonText());
         echelles (*e, *ed, "compost-bf-chef");
         e->choisirDansMenuPresets (1); // Sauver...
-        verifier (e->panneauPresets().isVisible(), "etape BF : Sauver ouvre le panneau", e->champNomPreset().getText());
+        verifier (e->panneauPresets().isVisible() && e->champNomPreset().getText() == PluginProcessor::banquePrincipale()[premier].nom,
+                  "etape BF : Sauver ouvre le panneau, nom propose", e->champNomPreset().getText());
         e->champNomPreset().setText ("Jazz du soir", juce::sendNotification);
         e->cransPorteePreset().curseur.setValue (0.0, juce::dontSendNotification);
         ecrire (*ed, "compost-bf-chef-sauver-100.png", 2.0f);
@@ -15173,8 +15192,7 @@ void etapeDB()
                 {
                     bulles = bulles && cr->getTooltip().length() > 40 && cr->curseur.getTooltip() == cr->getTooltip();
                     if (k >= 3)
-                        defauts = defauts && cr->options.size() == 2 && cr->curseur.isDoubleClickReturnEnabled()
-                                  && std::abs (cr->curseur.getDoubleClickReturnValue()) < 1.0e-6;
+                        defauts = defauts && cr->options.size() == 2 && cr->curseur.isDoubleClickReturnEnabled() && cr->defaut() == 0;
                 }
                 else
                     bulles = false;

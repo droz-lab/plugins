@@ -150,11 +150,16 @@ void Crans::mouseUp (const juce::MouseEvent& e)
         menu.setLookAndFeel (&getLookAndFeel());
         for (int i = 0; i < options.size(); ++i)
             menu.addItem (i + 1, nomOption (i), true, i == choisie());
+        if (curseur.isDoubleClickReturnEnabled()) // le double-clic, ici, ouvre et ferme le menu : le defaut y a sa ligne
+        {
+            menu.addSeparator();
+            menu.addItem (idDefaut, utf8 ("Défaut : ") + nomOption (defaut()));
+        }
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
                             [garde = juce::Component::SafePointer<Crans> (this)] (int id)
                             {
                                 if (garde != nullptr && id > 0)
-                                    garde->choisir (id - 1);
+                                    garde->choisir (id == idDefaut ? garde->defaut() : id - 1);
                             });
         return;
     }
@@ -175,6 +180,8 @@ void Crans::choisir (int i)
         surChoix();
     repaint();
 }
+
+int Crans::defaut() const { return juce::roundToInt (curseur.getDoubleClickReturnValue() - curseur.getMinimum()); }
 
 juce::String Crans::nomOption (int i) const
 {
@@ -283,7 +290,7 @@ int TitreMenu::largeurVoulue() const
 void TitreMenu::paintButton (juce::Graphics& g, bool survole, bool enfonce)
 {
     // Le titre de l'en-tete (droz::ui::drawHeader : capitales 15, couleur du texte), centre avec sa fleche ; l'accent au
-    // survol et a l'appui ; grise sur un pupitre (la banque se pose sur le chef).
+    // survol et a l'appui ; un pupitre y trouve les presets de l'utilisateur.
     const auto couleur = ! isEnabled() ? c::text : (survole || enfonce ? c::valeur : c::text);
     const auto texte = droz::ui::upper (getButtonText()); // le nom du plugin ou du preset garde la police de titre
     const auto police = droz::ui::caps (15.0f);

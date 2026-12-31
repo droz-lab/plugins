@@ -12,9 +12,8 @@
 #include <vector>
 
 // Interface (paliers/PALIER-2.md, etape 5 ; retours d'ecoute du 0.1, etape B ; retouches de l'etape R, PALIER-4.md).
-// Une seule page, trois profondeurs (plan) : la bande des reglages du chef en haut, le cycle au centre (une case par
-// accord, les voix sur une portee), le cadre secondaire en bas ; au clic sur une case, le selecteur d'accords prend la
-// place du cadre secondaire, dans la meme fenetre, sans rien recouvrir. Depuis l'etape R, un pupitre n'affiche que sa
+// Une seule page, trois profondeurs (plan) : la bande des reglages du chef en haut, au centre une ligne par voix
+// (ses reglages, puis sa portee), dessous le bandeau de la voix choisie et le selecteur d'accords (etape DG). Depuis l'etape R, un pupitre n'affiche que sa
 // voix et les reglages de son role, rien n'est grise ; la page est dessinee a une taille fixe et mise a l'echelle
 // (100, 125, 150, 200 % et coin entre les paliers).
 
@@ -45,6 +44,8 @@ public:
     // Etape DG (CHAINE-9.md) : sur la ligne d'une voix, des options qui ne tiennent pas cote a cote : l'option courante et
     // une fleche ; le clic ouvre la liste.
     bool enListe = false;
+    int defaut() const; // le rang de la valeur par defaut
+    static constexpr int idDefaut = 1000; // la ligne « Defaut » du menu d'une liste
     juce::String nomOption (int i) const; // une option sans nom (Phrase : un cran sur quatre nomme) : sa valeur
     void choisir (int i);                 // un geste complet (clic sur une option, article de la liste)
     bool sansChoix = false; // etape BA1 : aucune option allumee (Taille reglee au coin, entre deux paliers)
@@ -299,7 +300,7 @@ public:
     (Accords, Basse, Arpege, Melodie, Batterie en portee de percussion). Chaque portee montre ce que le role joue
     vraiment sur le cycle (Portee.h, ligneJouee) : les notes a leur date, un trait pour leur duree. Le chiffrage est
     au-dessus de la premiere portee, la case jouee est en orange, un trait orange suit la lecture. Cliquer une portee
-    ou son nom l'affiche : ses reglages dans le panneau de sa roue, etape CC (PluginProcessor::afficherRole, etape AA), chef comme pupitre ;
+    ou son nom l'affiche : ses autres reglages dans le bandeau, etape DG (PluginProcessor::afficherRole, etape AA), chef comme pupitre ;
     le role joue par la piste (marque orange) ne se change que par le menu "joue" de l'en-tete (etape AB2). Clic sur une case : on entend
     son accord, et sur un chef "clic" recoit l'indice dans le cycle (le selecteur s'ouvre) ; clic sur un chiffrage : la
     meme chose sans changer de role ; clic sur une note : on l'entend seule. A gauche de chaque portee : son nom, le
@@ -518,6 +519,8 @@ private:
     bool chef() const;
     const juce::String& affiche (const compost_plugin::Table&, int k); // chiffrage de la case k, ecriture choisie
     juce::String aideDeCase (int k);
+    static constexpr float largeurDuNom = 106.0f; // le nom d'une voix sur sa ligne, avant son preset
+    int vientDOuvrir = -1; // le premier clic d'un double-clic a ouvert cette voix repliee
     juce::Rectangle<int> ligneSansTable() const; // etape DG : la ligne de la voix d'un pupitre sans chef
     void rafraichir (const compost_plugin::Table&); // lignes jouees refaites quand la table ou les reglages changent
     float xNote (const Geometrie&, float debutCases) const noexcept;
@@ -1080,7 +1083,7 @@ private:
     int joueVu = -1, porteesJoueVues = -1;
     juce::ComboBox taille; // etape CB (R2) : un menu, 50 a 200 % ; le coin regle entre les paliers
     juce::Rectangle<int> zoneEtat, zoneCasque;
-    // Etape BA1 : en-tete d'une ligne. La roue des Preferences (Port MIDI, Chiffrage, Critique, Croches, Groove, le mode
+    // Etape BA1 : en-tete d'une ligne. La roue des Preferences (Port MIDI, Chiffrage, Critique, le mode
     // Assigner), un panneau flottant ; la bulle du nombre de pupitres sur "Pupitre".
     juce::ShapeButton preferences { "preferences", droz::ui::colours::dim, droz::ui::colours::text, droz::ui::colours::text };
     struct PanneauPrefs final : juce::Component
@@ -1110,6 +1113,8 @@ private:
     juce::PopupMenu menuBanque (int coche, int premierId) const; // les presets par familles ; "coche" : indice, -1 aucun
     void choisirPrincipal (int indice);
     juce::String messagePrincipal; // le refus du dernier preset principal (vide : aucun)
+    juce::String identiteVue;      // le preset de l'utilisateur vu au dernier releve, et s'il porte tous les roles
+    bool courantEntier = false;
     juce::String principalVu;      // le preset principal vu au dernier releve
     PanneauFlottant panneauPreset;
     juce::TextEditor nomPreset;
@@ -1288,7 +1293,7 @@ private:
     // du message de controle, son numero, le ducking sur la grosse caisse.
     std::array<juce::ComboBox, compost_plugin::rolesMessages> ccCourbe, ccNumero;
     std::array<juce::Slider, compost_plugin::rolesMessages> ccDucking;
-    juce::ComboBox melodieBend; // etape AM : la molette de la melodie, dans "Regler" de la melodie
+    juce::ComboBox melodieBend; // etape AM : la molette de la melodie, dans son bandeau
     // Port MIDI virtuel (etape J) : "Coupe" (id 1) puis les ports du systeme (id 2...). Choisir un port allume le
     // reglage port_virtuel et garde le nom ; "Coupe" l'eteint (le nom reste).
     struct MenuPorts final : juce::ComboBox
