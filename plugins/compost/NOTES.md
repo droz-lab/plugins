@@ -15,8 +15,12 @@ Responsable : fx
 > dessinee a "Allume" (1.0) tombe sur 16 mesures ; un etat enregistre, lui, relit 8 mesures.
 > 3. Role perdu a l'ouverture (constate dans Live : menu Nappe, etat nappe=0, la piste joue la Basse) : l'etat garde par vst~ se
 > pose apres le menu. Le device renvoie le role une seconde apres (`m4l/build.py`), Compost garde un role choisi dans sa
-> fenetre (`roleFenetre`). Le .amxd n'est PAS installe par le Software Center : le recopier dans la User Library. Le Mode a la
+> fenetre (`roleFenetre`). LIMITE : un Set enregistre avant la 0.10.0 ne dit pas d'ou vient le role ; si le menu du device et
+> la fenetre y different, le menu gagne a l'ouverture. Le .amxd n'est PAS installe par le Software Center : le recopier dans la User Library. Le Mode a la
 > meme faiblesse, pas constatee : laisse. Ecarte : un retour de Compost vers le menu (le device n'a pas de sortie pour ca).
+> Relecture par un second agent, corrige : role de la fenetre perdu au rappel d'un preset "tous", relance jamais jouee dans une
+> boucle de l'hote plus courte que sa periode, geste au menu avale apres le chargement d'une autre piste (corrections pas
+> relues une seconde fois).
 > Tests : groupe `fxEnBoucleEtRole`, `muetsHuitPistes`.
 >
 > Etape DG (31/12, chaine 9, tranche 2, Compost 0.9.0, moteur inchange) : la fenetre au format d'un ecran, d'apres la maquette

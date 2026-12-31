@@ -253,7 +253,7 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-blues-douze-huit",
     "fx_jeu": "Discret",
-    "fx_balayage": "16 mesures"
+    "fx_balayage": "8 mesures"
    },
    "muets": [],
    "fx": "balayage discret en boucle",
@@ -284,7 +284,7 @@
      "source": "fx-3112"
     },
     {
-     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
      "niveau": "I",
      "source": "fx-3112"
     }
@@ -323,7 +323,7 @@
     "batterie_patron": "batterie-jazz",
     "ternaire": "Ternaires",
     "fx_jeu": "Discret",
-    "fx_balayage": "16 mesures"
+    "fx_balayage": "8 mesures"
    },
    "muets": [],
    "fx": "balayage discret en boucle",
@@ -349,7 +349,7 @@
      "source": "fx-3112"
     },
     {
-     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
      "niveau": "I",
      "source": "fx-3112"
     }
@@ -384,7 +384,7 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-six-huit",
     "fx_jeu": "Discret",
-    "fx_balayage": "16 mesures"
+    "fx_balayage": "8 mesures"
    },
    "muets": [],
    "fx": "balayage discret en boucle",
@@ -410,7 +410,7 @@
      "source": "fx-3112"
     },
     {
-     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
      "niveau": "I",
      "source": "fx-3112"
     }
@@ -445,7 +445,7 @@
     "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-rock-simple",
     "fx_jeu": "Discret",
-    "fx_balayage": "16 mesures"
+    "fx_balayage": "8 mesures"
    },
    "muets": [],
    "fx": "balayage discret en boucle",
@@ -471,7 +471,7 @@
      "source": "fx-3112"
     },
     {
-     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
      "niveau": "I",
      "source": "fx-3112"
     },
@@ -1102,7 +1102,7 @@
     "batterie_patron": "batterie-shuffle",
     "ternaire": "Ternaires",
     "fx_jeu": "Discret",
-    "fx_balayage": "16 mesures"
+    "fx_balayage": "8 mesures"
    },
    "muets": [],
    "fx": "balayage discret en boucle",
@@ -1138,7 +1138,7 @@
      "source": "fx-3112"
     },
     {
-     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
      "niveau": "I",
      "source": "fx-3112"
     }

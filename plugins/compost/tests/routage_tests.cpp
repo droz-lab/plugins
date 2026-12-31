@@ -14858,7 +14858,7 @@ void etapeDB()
         v.setStateInformation (ancien.getData(), static_cast<int> (ancien.getSize()));
         const auto vieux = v.reglagesParametres();
         verifier (rangs && deux && hors && principaux && suivis && neufs && relus.fxEcho == 1 && relus.fxCoupure == 0 && relus.fxDescente == 0
-                      && relus.fxBalayage == 1 && retires == 4 && vieux.fxEcho == 0 && vieux.fxCoupure == 0 && vieux.fxDescente == 0 && vieux.fxBalayage == 0,
+                      && relus.fxBalayage == 2 && retires == 4 && vieux.fxEcho == 0 && vieux.fxCoupure == 0 && vieux.fxDescente == 0 && vieux.fxBalayage == 0,
                   "etape DB : quatre reglages en fin de liste (rangs 118 a 121), Coupe / Allume, coupes par defaut, suivis, hors emplacements, "
                   "sauves et relus, absents d'un etat d'avant = coupes",
                   juce::String (params.size()) + " " + juce::String ((int) rangs) + juce::String ((int) deux) + juce::String ((int) hors)
@@ -15245,7 +15245,7 @@ void etapeDB()
                 {
                     bulles = bulles && cr->getTooltip().length() > 40 && cr->curseur.getTooltip() == cr->getTooltip();
                     if (k >= 3)
-                        defauts = defauts && cr->options.size() == 2 && cr->curseur.isDoubleClickReturnEnabled() && cr->defaut() == 0;
+                        defauts = defauts && cr->options.size() == (k == 6 ? 3 : 2) && cr->curseur.isDoubleClickReturnEnabled() && cr->defaut() == 0;
                 }
                 else
                     bulles = false;
@@ -15804,6 +15804,30 @@ void fxEnBoucleEtRole()
        #endif
         juce::ignoreUnused (nAlloc);
     }
+    // Une boucle de l'hote de 2 tours (8 mesures), relance toutes les 16 : elle joue au quatrieme tour entendu, puis au huitieme.
+    {
+        Banc b;
+        b.quatreVoix = false;
+        b.regler ("accords", 4.0f);
+        juce::String e;
+        b.plugin->poserPrincipal (PluginProcessor::indicePrincipal ("banque-acidcore"), e);
+        b.plugin->synchroniserForme();
+        b.regler ("fx_balayage", 2.0f);
+        b.plugin->choisirRole (partieFx);
+        b.plugin->synchroniserPartie();
+        b.departAvecTable();
+        const double noire = 60.0 / b.tete.bpm;
+        for (int k = 0; k < 4; ++k)
+        {
+            if (k > 0)
+                b.position = 0;
+            b.secondes (32.0 * noire);
+        }
+        int n = 0;
+        for (const auto& x : b.evenements)
+            n += x.on && x.canal == canalFx && x.hauteur == compost::noteBalayage ? 1 : 0;
+        verifier (n == 2, "0.10.0 : dans une boucle de l'hote plus courte que la periode, le balayage revient quand meme", juce::String (n));
+    }
     // Le role a l'ouverture d'un Set : le device Max renvoie son menu apres l'etat. Un etat mal range se repare ; un role
     // choisi dans la fenetre reste ; le geste suivant gagne.
     {
@@ -15842,7 +15866,7 @@ void fxEnBoucleEtRole()
         rouvert.synchroniserPartie();
         rouvert.synchroniserPartie();
         const bool garde = rouvert.roleDeLaPiste() == partieContrechant;
-        juce::Thread::sleep (350);
+        juce::Thread::sleep (1600);
         regler (rouvert, "contrechant", 0.0f); // plus tard, un vrai choix dans le menu
         regler (rouvert, "partie", 2.0f);
         rouvert.synchroniserPartie();

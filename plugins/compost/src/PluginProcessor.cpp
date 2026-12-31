@@ -1874,11 +1874,14 @@ void PluginProcessor::synchroniserPartie()
     }
     // 0.10.0 : un role choisi dans la fenetre, et l'hote qui en regle un autre. Juste apres un chargement (10 s apres le
     // dernier etat relu, toutes pistes confondues), c'est le device Max qui renvoie son menu : le choix de la fenetre reste.
-    // Le rappel arrive en plusieurs messages : ils sont ecartes pendant 300 ms, puis le geste suivant gagne, comme avant.
+    // Le rappel arrive en plusieurs messages : et le device l'envoie deux fois : ils sont ecartes pendant 1,5 s, puis le geste
+    // suivant gagne, comme avant. Des que la lecture a tourne, plus aucun rappel n'est attendu.
+    if (vuLecture.load())
+        rappelAttendu = false;
     if (const int voulu = roleFenetre.load(); voulu >= 0 && roleDeLaPiste() != voulu)
     {
         const auto t = juce::jmax<std::uint32_t> (1u, juce::Time::getMillisecondCounter());
-        if (rappelAttendu.load() && t - dernierChargement.load() < 10000u && (rappelEcarte == 0 || t - rappelEcarte < 300u))
+        if (rappelAttendu.load() && t - dernierChargement.load() < 10000u && (rappelEcarte == 0 || t - rappelEcarte < 1500u))
         {
             if (rappelEcarte == 0)
                 rappelEcarte = t;
@@ -2177,7 +2180,7 @@ void PluginProcessor::envoyerMessages (double date, int echantillon) noexcept
     }
     if (fx)
     {
-        const int valeur = contexteMessages.valeurFx (date - origine);
+        const int valeur = contexteMessages.valeurFx (date - origine, toursAvantSaut);
         if (valeur != dernierCCFx)
         {
             sortieMidi.addEvent (juce::MidiMessage::controllerEvent (compost_plugin::canalFx, numeroFx, valeur), echantillon);
@@ -2673,7 +2676,7 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon, int quelle) 
     if (fin <= date + epsilonNoires || note.hauteur < 0 || note.hauteur > 127)
         return;
     if (ligne == compost_plugin::partieFx
-        && (compost_plugin::relanceFxMuette (tableJouee, note.hauteur, tour) || entreeFxDejaJouee (notes, n, note, date)))
+        && (compost_plugin::relanceFxMuette (tableJouee, note.hauteur, toursAvantSaut + tour) || entreeFxDejaJouee (notes, n, note, date)))
         return;
     attaquerLigne (canalDeLigne (ligne), note.hauteur, velociteNote (ligne, note), fin, echantillon);
 }
@@ -2697,7 +2700,7 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
             const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
             if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127
                 && ! (ligne == compost_plugin::partieFx
-                      && (compost_plugin::relanceFxMuette (tableJouee, notes[i].hauteur, toursLigne[l])
+                      && (compost_plugin::relanceFxMuette (tableJouee, notes[i].hauteur, toursAvantSaut + toursLigne[l])
                           || entreeFxDejaJouee (notes, n, notes[i], debutTour + notes[i].debut * longueurCase))))
                 attaquerLigne (canalDeLigne (ligne), notes[i].hauteur, velociteNote (ligne, notes[i]), fin, echantillon);
         }
@@ -3311,6 +3314,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             // oubliee) ; un changement sur place la garde.
             if (! enLecture || std::abs (ppq - ppqAttendu) > tolerancePpq)
             {
+                // 0.10.0 : une boucle de l'hote plus courte que la periode de la relance des FX : ses tours s'ajoutent, sinon le
+                // tour de la relance ne viendrait jamais. Un depart repart de zero.
+                if (! enLecture)
+                    toursAvantSaut = 0;
+                else if (const double cycle = tableJouee.cases * longueurCase; cycle > epsilonNoires && ppq < ppqAttendu)
+                    toursAvantSaut += static_cast<std::int64_t> (std::floor ((ppqAttendu - origine) / cycle + epsilonNoires))
+                                      - static_cast<std::int64_t> (std::floor (ppq / cycle + epsilonNoires));
                 origine = 0.0;
                 dateEntreeFx = -std::numeric_limits<double>::infinity(); // apres un saut, la meme date est un autre tour
                 oscAccordDebut = std::numeric_limits<std::int64_t>::min(); // etape BG : apres un saut, l'accord se redit

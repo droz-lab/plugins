@@ -10,6 +10,8 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.11.1 (31/12/2026) : les niveaux des 61 presets refaits avec les huit voix jouées partout (Compost 0.10.0 n'en coupe plus
+  aucune) : voix rallumées en retrait, FX remontés, crête la plus haute à -0,6 dB. Mesuré sur 34 s par preset.
 - v0.11.0 (31/12/2026) : l'équilibre des 61 presets, les huit voix ensemble, et une grosse caisse plus épaisse en Hitech.
   Mesuré, pas encore écouté par Fx. Détail : « L'équilibre des huit voix ».
 - v0.10.1 (31/12/2026) : une vraie graine et ses racines sous chaque plante, à la demande de Fx. Même son.

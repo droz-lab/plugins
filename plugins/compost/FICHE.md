@@ -249,7 +249,8 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
   (0.10.0, plugin seul) : quand la partie tourne sur elle-meme (Enchainer coupe, ou forme d'une seule partie) dans un cycle
   plus court, Balayage a 8 ou 16 mesures fait revenir a cette periode un FX discret qui mene au tour suivant, sans impact :
   bruit montant (40) sur le dernier quart de la periode en Plein, balayage (45) sur sa derniere moitie sinon, le tout dans un
-  cycle au plus ; force 100 (90 en Discret), courbe jusqu'a 76. Le compte part du debut du morceau. Rien si la partie a deja
+  cycle au plus ; force 100 (90 en Discret), courbe jusqu'a 76. Le compte part du debut du morceau et continue a travers une boucle
+  de l'hote. Cycle qui ne divise pas la periode (blues de 12 mesures) : au cycle entier le plus proche. Rien si la partie a deja
   un bruit montant ou un balayage. Un clip glisse (un cycle) ne la garde que si elle joue a chaque cycle. Export
   (ligne de commande) : `"echo"`, `"coupure"`, `"descente"`, `"balayage"` (vrai / faux) dans `roles.fx` ; le rapport
   les nomme et compte les mesures coupees. Pas de coupure dans la partition MusicXML (choix fait). Mesures avant /
@@ -908,7 +909,8 @@ Details par etape :
   tout et recale le cycle comme si toute la piste etait dans la nouvelle mesure (choix fait).
 - Role a l'ouverture d'un Set (0.10.0) : le device Max renvoie son menu Role une seconde apres le chargement ; il repare un etat
   range sans son role (Nappe et Contrechant jouaient la Basse). Un role choisi dans la fenetre de Compost est garde (`role_fenetre`
-  dans l'etat) : ce rappel est ecarte dans les 10 s qui suivent le dernier chargement, puis le dernier geste gagne.
+  dans l'etat) : ce rappel est ecarte dans les 10 s qui suivent le dernier chargement, tant que rien n'a joue, puis le dernier
+  geste gagne. Un Set d'avant la 0.10.0 ne le note pas : le menu du device y gagne.
 - Lecture lancee avant la premiere composition : silence jusqu'a la mesure qui suit l'arrivee de la table.
 - Suite des FX (etape DB) : pas de coupure dans une partie d'une seule mesure (elle n'aurait rien joue), ni en Boucle ou
   entre deux parties egales (aucune partie plus forte ne suit) ; l'echo joue aussi sur la derniere partie ; le balayage

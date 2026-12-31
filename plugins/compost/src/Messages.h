@@ -33,7 +33,7 @@ struct ContexteTable
     compost::RampeFx rampesRelance[2] {}; // 0.10.0 : la courbe de la relance, un tour sur "relanceTours"
     int nbRampesRelance = 0, relanceTours = 0;
     // Valeur du CC des FX (0 a 127) a la date (ramenee dans le cycle) ; 0 hors des rampes.
-    int valeurFx (double date) const noexcept
+    int valeurFx (double date, std::int64_t toursAvant = 0) const noexcept
     {
         if ((nbRampesFx <= 0 && nbRampesRelance <= 0) || ! (contexte.cycle > 1.0e-9) || ! std::isfinite (date))
             return 0;
@@ -41,7 +41,7 @@ struct ContexteTable
         if (x < 0.0)
             x += contexte.cycle;
         double v = compost::niveauFx (rampesFx, nbRampesFx, x);
-        if (nbRampesRelance > 0 && tourDeRelanceFx (relanceTours, static_cast<std::int64_t> (std::floor (date / contexte.cycle))))
+        if (nbRampesRelance > 0 && tourDeRelanceFx (relanceTours, toursAvant + static_cast<std::int64_t> (std::floor (date / contexte.cycle))))
             v = std::max (v, compost::niveauFx (rampesRelance, nbRampesRelance, x));
         return static_cast<int> (std::lround (127.0 * v));
     }

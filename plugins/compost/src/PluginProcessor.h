@@ -780,6 +780,7 @@ private:
     bool fxEffectif = false;           // fil audio : la piste joue les FX
     std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
     std::int64_t toursLigne[lignesMax] {};
+    std::int64_t toursAvantSaut = 0; // 0.10.0 : tours deja joues avant une boucle de l'hote (la relance des FX compte ceux qu'on entend)
     int indicesLigne[lignesMax] {};
     // Une partie qui tourne en boucle ne rejoue pas son entree (demande de Fx du 31/12) : l'impact, son crash et la descente
     // de 808 sortent au premier debut de cycle apres un depart ou un changement de partie, pas aux tours suivants.
