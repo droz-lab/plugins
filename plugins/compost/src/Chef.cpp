@@ -1544,6 +1544,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     // Etape CF (regles fx-*) : les FX de la partie, calees sur ses voisines dans la suite de la forme. Le cycle est la
     // partie entiere (une partie joue son cycle) ; une mesure de la grille.
     t.nbFx = t.nbRampesFx = 0;
+    t.partieFormeFx = r.partie;
     t.ccFx = numeroDeCourbeFx (r.fxCourbe);
     {
         const auto& connues = compost::partiesConnues();

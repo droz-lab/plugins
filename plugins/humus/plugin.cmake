@@ -6,6 +6,13 @@ target_include_directories(humus_moteur_tests PRIVATE "${dir}/src")
 set_target_properties(humus_moteur_tests PROPERTIES FOLDER "plugins/${dossier}")
 add_test(NAME humus_moteur COMMAND humus_moteur_tests)
 
+# Canopee, les effets (src/canopee), en C++ pur aussi. Le futur plugin seul utilisera ce dossier par son chemin.
+add_executable(humus_canopee_tests "${dir}/tests/canopee_tests.cpp")
+target_include_directories(humus_canopee_tests PRIVATE "${dir}/src")
+target_link_libraries(humus_canopee_tests PRIVATE droz::dsp)
+set_target_properties(humus_canopee_tests PROPERTIES FOLDER "plugins/${dossier}")
+add_test(NAME humus_canopee COMMAND humus_canopee_tests)
+
 # Les roles Batterie et FX (src/frappes) jouent avec les voix, les kits, la reverb et l'echo de la Drum Machine, par leur
 # chemin (docs/METHODE.md, 4.1) : un changement dans plugins/drum-machine/src/moteur change donc aussi ce plugin.
 set(moteur_batterie "${CMAKE_SOURCE_DIR}/plugins/drum-machine/src/moteur")

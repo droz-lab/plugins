@@ -9,7 +9,9 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 ## Intention
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, batterie, FX), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. La version 0.9.0 change
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. La 0.10.0 ajoute
+Canopée, les effets, un arbre par effet : chêne (saturation), tremble (chœur, trémolo, phaser), saule (délai), séquoia
+(réverbe), et une pompe qui suit le kick de Compost, ou celui de l'univers de Cosmogony quand Compost n'est pas là. La version 0.9.0 change
 l'écran, pas le son : une vraie plante au centre, différente pour chaque rôle, les réglages en miroir autour d'elle, l'habillage végétal commun avec Compost. La 0.7.0
 a donné à Humus les huit voix de Compost, à la demande de Fx (30/12/2026) : un Humus par piste, et tout le morceau sonne.
 Les presets sont ceux de Compost : ses 61 presets principaux, mêmes noms, même rangement, et Acid en plus.
@@ -21,8 +23,8 @@ réglage pour le faire bouger ; un anneau montre de combien, et l'écran, au cen
 tenir une basse qui ondule à la croche, une nappe qui s'ouvre sur deux mesures et une mélodie qui vibre, calées sur
 le morceau. Le reste est celui du palier 2 (deux couches à moteur interchangeable, grave, bruit, deux filtres avec
 routage, rôles Basse, Mélodie et Nappe, huit macros que Compost pilote) sur un seul écran, sans onglet ni liste
-déroulante. On s'arrête là : pas de mouvement différent pour chaque note d'un accord, pas d'enveloppe en plus, pas
-d'effets, pas d'import ni d'éditeur de table.
+déroulante. On s'arrête là : pas de mouvement différent pour chaque note d'un accord, pas d'enveloppe en plus,
+pas d'import ni d'éditeur de table.
 
 Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 
@@ -105,7 +107,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
     (20 ms pour la Pression) : un Carré ou un saut de position ne claque pas.
   - Réglages qui peuvent bouger : Forme, Épaisseur, Niveau, Accord et Fin de chaque couche, Grave, Bruit, Couleur du
     bruit, Coupure, Résonance, Balayage et Suivi de chaque filtre, Hauteur, Saturation, et les macros Énergie,
-    Souffle, Éclat, Timbre, Épaisseur et Espace. Pas la Durée, le Glissé, l'Accent, le Volume ni la macro Mouvement.
+    Souffle, Éclat, Timbre, Épaisseur et Espace ; et dans les effets, les doses des quatre arbres et les Retours du saule. Pas la Durée, le Glissé, l'Accent, le Volume ni la macro Mouvement.
 - Rôle Batterie (`src/frappes/`). Les voix, les kits, la réverbe et l'écho sont ceux de la Droz Drum Machine
   (`plugins/drum-machine/src/moteur`), utilisés par leur chemin, pas copiés : quand Zomban change un son, Humus change
   aussi. Notes de Compost (General MIDI) : 36 kick, 37 rim, 38 caisse, 39 clap, 42, 44 et 46 charleys, 45 et 50 toms,
@@ -135,6 +137,29 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   départ de lecture) ne fait rien : les retouches restent.
 - Changement de son : la sortie s'efface en 5 ms, le son change, la sortie revient, en un dixième de seconde environ.
   Une note tenue continue avec le nouveau son. L'effacement ne dure jamais plus de 0,15 s, même si l'hôte est figé.
+- Les effets : Canopée (`src/canopee/`, en C++ pur, écrit pour devenir aussi un plugin seul). Ils passent après tout le
+  son du rôle, batterie et FX compris, et avant le Volume et le CC 7 (le Niveau du son, lui, passe avant pour les voix) :
+  son -> chêne -> tremble -> son direct, qui nourrit le saule et le séquoia ; la moitié du saule entre aussi dans le séquoia.
+  - Chêne, la saturation. Trois écorces : chaude (arrondit), dure (écrase), repliée (l'onde se replie). La dose pousse
+    de 0 à 30 dB, le niveau est rattrapé. Pas de repliement audible (double fréquence et antidérivée).
+  - Tremble, ce qui bouge. Chœur (trois voix par côté), trémolo (calé sur le tempo et la position), phaser (six étages).
+    Le grave ne bouge pas, sauf en trémolo.
+  - Saule, le délai, toujours calé au tempo. Ping-pong, stéréo, ou bande : les répétitions s'usent, saturent un peu, et
+    la hauteur glisse quand le temps change. La dose règle ce qui entre : la baisser laisse finir les répétitions.
+  - Séquoia, la réverbe. De 0,5 à 11 secondes environ (2 à mi-course), avec un recul (silence avant la queue) de 0 à 200 ms.
+  - Le rôle décide de ce qui entre dans le saule et le séquoia : le grave reste sec, plus haut pour la basse et la batterie.
+  - La macro Espace multiplie les deux : 0 % aucune queue, 50 % les doses telles quelles, 100 % le double.
+- La pompe : le son baisse au coup de kick puis remonte, avec la courbe du ducking de Compost, ((1 - t / retour)²).
+  - Elle baisse les queues seules, ou tout le son. En Batterie, jamais les coups eux-mêmes.
+  - Le kick arrive par Boson (`libs/droz_live`), lu tel quel. Un Humus en Batterie y publie ses kicks
+    pendant la lecture, au nom de Compost si Compost a envoyé son preset ; le Droz Drum Sequencer y publie déjà les siens. Compost passe devant : tant qu'un de ses kicks
+    date de moins de huit secondes, celui du Drum Sequencer ne compte pas.
+  - « Temps » : à chaque temps de la mesure, sans avoir besoin d'un kick. Les nappes de House, Chillgressive, Psy
+    progressive, Full-on et Tribe arrivent ainsi : elles pompaient déjà à la noire par une Onde, que la pompe remplace.
+  - Un saut, une boucle ou un départ de lecture oublie les kicks passés.
+- Cosmogony : pendant une montée et la respiration qui la suit, le saule et le séquoia s'ouvrent peu à peu, jusqu'au
+  double, et reviennent à l'impact. Pas si Compost est là (kick récent, ou preset reçu depuis l'ouverture du projet).
+- Chaque son d'usine a ses effets (`src/Effets.h`), dosés par style et par voix. La basse n'a jamais de queue.
 - Les notes et les messages partent à l'échantillon près, quelle que soit la taille du bloc. Latence annoncée nulle.
 
 ## Reglages en facade
@@ -147,6 +172,7 @@ lit de haut en bas, dans le sens du signal :
 - colonne de gauche : Couche A, le grave et la Hauteur, Filtre 1, Geste, Ondes 1 et 2 ;
 - colonne de droite, en miroir : Couche B, le bruit et le glissé, Filtre 2, Routage, Onde 3 et Pression ;
 - autour des feuilles, les huit macros : le geste à gauche, l'ampleur à droite ;
+- aux deux bords, les effets, à la hauteur des rangées d'à côté : Chêne, Tremble et Pompe à gauche, Saule et Séquoia à droite ;
 - autour de la tige, le jeu (Durée, Accent, Glissé, Saturation, Baffle, Niveau), puis les huit liens.
 
 Les potards sont en miroir d'un côté à l'autre. Les rangées de boutons gardent le même ordre des deux côtés, pour ne
@@ -207,7 +233,7 @@ Les huit macros :
 | m_timbre | Timbre | 0 à 100 % | 50 % | Déplace la Forme des deux couches : autre onde de la table, autre couleur. Au milieu, le son tel qu'il est réglé. Suit CC 71. |
 | m_epaisseur | Épaisseur | 0 à 100 % | 0 % | Ajoute de l'épaisseur aux deux couches : le son s'élargit et bat. |
 | m_mouvement | Mouvement | 0 à 100 % | 100 % | La dose générale du mouvement : à zéro le son est immobile, à 100 % chaque lien bouge de toute sa Dose. Sans lien, il ne fait rien. |
-| m_espace | Espace | 0 à 100 % | 50 % | La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents. |
+| m_espace | Espace | 0 à 100 % | 50 % | La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents. Dose aussi le saule et le séquoia. |
 | volume | Volume | -60 à 0 dB | -6 dB | Le niveau de sortie. Tout en bas : silence. Suit CC 7. |
 
 Les groupes (identifiant, nom, choix ou plage, valeur par défaut en premier ou entre parenthèses). Les boutons portent
@@ -284,6 +310,20 @@ Cadres « Onde 1 », « Onde 2 » et « Onde 3 », les mêmes réglages avec le 
 - `o1_hz`, Vitesse (calage Libre) : 0,02 à 40 Hz (1 Hz). Un seul potard Vitesse est montré, selon le calage.
 - `o1_depart`, Départ : Continu, À la note. Voir Signal.
 
+Les effets, aux deux bords, pour tous les rôles :
+
+- `chene_dose`, Chêne : 0 à 100 % (0). `chene_couleur`, Couleur : 0 à 100 % (50), du grave à l'aigu.
+  `chene_type`, écorce : Chaude, Dure, Repliée.
+- `tremble_dose`, Tremble : 0 à 100 % (0). `tremble_type` : Chœur, Trémolo, Phaser. `tremble_vitesse`, Vitesse : 0,05 à
+  10 Hz (0,6), pour le chœur et le phaser. `tremble_pas`, Vitesse du trémolo : une durée (1/8). Un seul des deux est montré.
+- `saule_dose`, Saule : 0 à 100 % (0). `saule_pas`, Temps : de 1 mesure à 1/32 (1/8 pointée). `saule_retours`, Retours :
+  0 à 100 % (40). `saule_couleur`, Couleur : 0 à 100 % (50). `saule_type` : Ping-pong (bouton « Pong »), Stéréo, Bande.
+- `sequoia_dose`, Séquoia : 0 à 100 % (0). `sequoia_taille`, Taille : 0 à 100 % (50). `sequoia_couleur`, Couleur : 0 à
+  100 % (50). `sequoia_recul`, Recul : 0 à 200 ms (20).
+- `pompe_dose`, Pompe : 0 à 100 % (0). `pompe_retour`, Retour : 0,125 à 2 temps (0,5). `pompe_sur` : Kick, Chaque temps
+  (bouton « Temps »). `pompe_cible` : Queues, Tout. À côté du nom, un point s'allume en orange quand elle baisse le
+  son, avec la source du dernier kick : Compost, Drum Seq., Humus (une batterie sans Compost), ou « pas de kick ».
+
 Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 
 - `l1_source`, Source : Aucune (défaut), Onde 1, Onde 2, Onde 3, Pression. Un nombre de 0 à 15 : la place est
@@ -355,6 +395,22 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   devient trois Ondes libres (0,19 Hz, 0,31 Hz et 5,3 Hz) et quatre liens (Forme A, Forme B, Éclat, Hauteur) de
   même ampleur, à 0,6 % près sur le vibrato. Un projet où Mouvement était à zéro se rouvre sans lien, Mouvement à
   100 % (une automation de Mouvement partie de zéro n'a donc plus d'effet). La fenêtre a grandi (1200 x 880) : une taille gardée par un état plus ancien est oubliée.
+- Toutes les doses d'effets à zéro : le son passe au bit près, et rien n'est calculé.
+- Projet enregistré avec la 0.9.0 ou avant : même son, effets à zéro. Le nom du preset est suivi de « (modifié) », puisque
+  le preset, lui, a maintenant des effets : recliquer dessus dans la grille les apporte. Tant qu'il est « (modifié) », changer de
+  rôle ne change pas le son. La fenêtre a changé de
+  proportions (1520 x 880) : sa taille gardée est oubliée.
+- Humus en Batterie dit maintenant ses kicks aux autres plugins Droz. Dans un projet qui a aussi un Orbiter, ses réglages
+  Kick, Évite et Ear candy en tiennent compte, comme ils le font déjà avec le Drum Sequencer.
+- Pas de kick dans le live : la pompe sur « Kick » ne fait rien. Même chose si Live gèle ou exporte la piste seule, sans la
+  batterie : choisir alors « Temps », ou exporter le morceau entier.
+- Le kick arrive au bloc suivant quand la piste de batterie est calculée après : la pompe est placée à sa vraie date, le
+  début de la baisse peut être plus court d'un bloc.
+- Queues : après la dernière note, elles finissent, puis silence exact. L'hôte est prévenu : 12 secondes de plus pour le
+  séquoia, et pour le saule selon Temps et Retours, une minute au plus.
+- Changer de sorte, de temps ou de taille en jouant : fondu, sans clic. Le saule en bande glisse en hauteur, c'est voulu.
+- Une valeur non finie dans les effets : ils repartent à neuf, sur un silence. Leur sortie ne dépasse jamais 0 dBFS.
+- Cosmogony et Compost ensemble : Compost décide. Ni l'un ni l'autre : les effets marchent, sans pompe sur kick ni ouverture.
 - Automation rapide : chaque réglage continu est lissé (8 ms dans le moteur, 20 ms pour le volume).
 - 44,1 à 192 kHz, blocs de 16 à 2048, mono (somme des deux canaux, à -6 dB) : même son. À partir de 88,2 kHz le
   moteur ne double plus sa fréquence.
@@ -365,8 +421,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Projet de la 0.1.0 : il se rouvre, le volume est gardé, le son change (la 0.1.0 n'était qu'une dent de scie brute).
 - Projet enregistré avec la 0.3.0 ou avant : même son. La fenêtre a changé de proportions (1200 x 700 au lieu de
   820 x 480), sa taille gardée est oubliée et elle se rouvre à sa taille de première ouverture.
-- Première ouverture : 1200 x 880, ou moins si l'écran est petit (la fenêtre tient dans 90 % de sa largeur et 85 % de
-  sa hauteur, jamais sous 900 x 660). Ensuite la taille choisie est gardée dans le projet (de 900 x 660 à 2400 x 1760,
+- Première ouverture : 1520 x 880, ou moins si l'écran est petit (la fenêtre tient dans 90 % de sa largeur et 85 % de
+  sa hauteur, jamais sous 1140 x 660). Ensuite la taille choisie est gardée dans le projet (de 1140 x 660 à 3040 x 1760,
   proportions fixes).
 
 ## Qualite attendue
@@ -387,6 +443,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 - Mouvement : les sources se calculent tous les 16 échantillons internes (0,17 ms en 48 kHz). Une Onde calée suit
   la position de l'hôte à mieux qu'un millième de tour, quelle que soit la taille du bloc. Sans lien, la charge ne
   change pas ; huit liens coûtent très peu (le calcul se fait une fois pour toutes les notes).
+- Effets, tout allumé : environ 2 % d'un cœur (`humus_canopee`). Retour du chêne à niveau : ±0,02 dB sur un son pur ;
+  repliement sous -52 dB.
 - Latence annoncée nulle. Rendu déterministe (le tirage des phases et celui du Hasard sont semés).
 - Position neutre : saturation à 0 % et filtre ouvert, l'oscillateur passe presque intact (la saturation reste une
   tangente à gain 1, donc très légèrement arrondie sur les crêtes).
@@ -400,6 +458,11 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Pour le mouvement : la durée d'un tour au tempo, le calage sur la position de l'hôte (même son en blocs de 32 ou
   de 1024, recalage après un saut sans clic), les cinq formes, le départ à la note, chaque cible bouge, Mouvement à
   zéro rend le son des potards au bit près, un Carré sur le Souffle sans clic, la Pression, le Mouvement d'avant.
+- Les effets (`humus_canopee`) : neutre au bit près, niveau et repliement du chêne, temps du saule à l'échantillon, durée du
+  séquoia, pompe, silence exact, même son quelle que soit la taille du bloc, aucun clic, réglages au hasard. Dans le plugin
+  (`humus_sons`) : projet d'avant sans effet, presets, kick d'un Humus à l'autre, Compost devant, montée de Cosmogony.
+- Dans Live : un Humus Batterie et un Humus Nappe, preset Techno, lecture : la nappe pompe-t-elle avec le kick ? Preset
+  Dub, voix Accords : les répétitions tombent-elles en place ? Espace de zéro à fond : l'espace s'ouvre-t-il ?
 - Batterie et FX (`humus_frappes`) : chaque note de chaque kit sonne, bornes, silence exact, aucune allocation, rendu
   identique, chaque réglage de pièce s'entend, une montée suit sa courbe. Empreintes : le niveau, la brillance et la
   longueur de chaque son des 36 kits sont dans `tests/empreintes_batterie.txt`. Si Zomban change un son, le run le dit dans
@@ -434,7 +497,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 
 ## Hors perimetre
 
-La suite du plan, dans l'ordre des paliers : effets et ducking interne (4), façade à thème et presets (5), atelier
+La suite du plan : Canopée en plugin seul, puis, dans l'ordre des paliers : façade à thème et presets (5), atelier
 complet avec éditeur et import de tables, mouvement par note et enveloppes en plus (6), samples (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch par note, pas de MPE pour l'instant.
 Les mots restent techniques et simples : des noms à thème viendront au palier 5. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
 garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à charger, c'est la Drum Machine qui les a.
@@ -468,8 +531,7 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
 - Décidé par Fx le 30/12/2026 : un message à 127 laisse la macro au potard, y compris pour CC 1 (le sens de
   Compost). Une molette de modulation de clavier, qui repose à 0, baisse donc l'Énergie dès qu'on la touche.
 - SUPPOSE : la macro Mouvement est la dose générale de tous les liens, à 100 % par défaut (elle était à zéro). Un son
-  neuf n'a aucun lien : il est immobile tant qu'on n'a rien glissé. Espace reste la largeur et prendra les effets du
-  palier 4.
+  neuf n'a aucun lien : il est immobile tant qu'on n'a rien glissé. Espace est la largeur et la part des queues.
 - SUPPOSE : trois Ondes et la Pression comme sources, huit liens. Une source est la même pour toutes les notes d'un
   accord ; le mouvement note par note et des enveloppes en plus viennent avec l'atelier (palier 6).
 - SUPPOSE : cinq formes (Sinus, Rampe, Carré, Hasard, Dérive). Pour une rampe qui descend ou un carré inversé, une
@@ -500,7 +562,12 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
   d'une 303. À juger à l'écoute face à Acid V ; une échelle à diodes peut s'ajouter comme cinquième type de filtre.
 - SUPPOSE : l'accent se déclenche à partir de la vélocité 100, comme le veut l'usage des séquences acid dans Live.
 - SUPPOSE : la saturation est après les filtres, sur la somme des voix (comme une pédale derrière le synthé). Elle
-  deviendra le premier étage du moteur d'effets au palier 4.
+  reste celle du synthé ; le chêne vient après, sur la somme.
 - SUPPOSE : les noms affichés restent sobres (Coupure, Résonance, Balayage). Les mots imagés du thème arrivent au
   palier 5 ; seuls les noms affichés changeront, pas les identifiants.
 - SUPPOSE : le volume ne dépasse pas 0 dB.
+- Décidé par Fx le 31/12/2026 : un arbre par effet ; Canopée dans Humus d'abord, seule ensuite ; elle suit aussi Cosmogony, par Boson.
+- SUPPOSE : Compost et Cosmogony ensemble, Compost passe devant.
+- SUPPOSE : les arbres sont ceux des exemples donnés à Fx (chêne, tremble, saule, séquoia).
+- SUPPOSE : pas de compresseur à part dans la chaîne, la pompe et le chêne en tiennent lieu.
+- SUPPOSE : les effets des presets sont dosés d'après les usages de chaque style et à la mesure, pas encore écoutés.

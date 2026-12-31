@@ -436,7 +436,6 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
     // --- 46. Psychill
     ajouter (46, A, "Accord en écho", [] (Reglages& r) {
         accordBref (r, 560.0f, 0.24f, 0.56f); r.bruit = 0.05f; r.espace = 0.8f; promener (r, p8mes, 0.13f);
-        r.ondes[1] = { FormeOnde::rampe, true, p8p, 1.0f, false }; lier (r, sOnde2, cSouffle, -0.3f);
     });
     ajouter (46, R, "Pincé cristallin", [] (Reglages& r) {
         pinceSynthe (r, 700.0f, 0.32f, 0.52f); r.b = { fmCloche, 0.16f, 0.0f, 0.5f, 0, 0.0f, 4.0f }; r.saturation = 0.15f; r.espace = 0.82f; promener (r, p8mes, 0.15f);

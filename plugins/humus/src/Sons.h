@@ -936,7 +936,6 @@ inline std::vector<SonUsine> fabriquer()
         r.ondes[0] = { FormeOnde::sinus, true, p4mes, 1.0f, false };
         r.ondes[1] = { FormeOnde::rampe, true, p8p, 1.0f, false };
         lier (r, sOnde1, cCoupure1, 0.12f);
-        lier (r, sOnde2, cSouffle, -0.5f); // l'accord qui retombe toutes les croches pointees
         calibrer (r, 0.757f);
         r.a.octave = 0; r.geste = pince; r.duree = 0.4f; r.phaseZero = true;
     });
@@ -975,7 +974,6 @@ inline std::vector<SonUsine> fabriquer()
         r.ondes[0] = { FormeOnde::sinus, true, p4mes, 1.0f, false };
         r.ondes[1] = { FormeOnde::rampe, true, p4, 1.0f, false };
         lier (r, sOnde1, cCoupure1, 0.13f);
-        lier (r, sOnde2, cSouffle, 0.18f); // creux sur le temps, plein sur le contretemps
         calibrer (r, 0.850f);
     });
 
@@ -1469,7 +1467,6 @@ inline std::vector<SonUsine> fabriquer()
         r.ondes[0] = { FormeOnde::sinus, true, p8mes, 1.0f, false };
         r.ondes[1] = { FormeOnde::rampe, true, p4, 1.0f, false };
         lier (r, sOnde1, cCoupure1, 0.15f);
-        lier (r, sOnde2, cSouffle, 0.22f); // elle s'efface sous chaque kick
     });
     // --- 49. Psy progressive
     ajouter (49, B, "Basse progressive", [] (Reglages& r) {
@@ -1484,7 +1481,6 @@ inline std::vector<SonUsine> fabriquer()
         r.ondes[0] = { FormeOnde::sinus, true, p8mes, 1.0f, false };
         r.ondes[1] = { FormeOnde::rampe, true, p8p, 1.0f, false };
         lier (r, sOnde1, cCoupure1, 0.2f);  // le filtre met huit mesures a s'ouvrir et se refermer
-        lier (r, sOnde2, cSouffle, -0.24f); // l'echo pointe
     });
     ajouter (49, N, "Nappe hypnotique", [] (Reglages& r) {
         r.a = { analogique, 0.0f, 0.5f, 1.0f, 0, 0.0f, 0.0f };
@@ -1494,7 +1490,6 @@ inline std::vector<SonUsine> fabriquer()
         r.ondes[0] = { FormeOnde::sinus, true, p8mes, 1.0f, false };
         r.ondes[1] = { FormeOnde::rampe, true, p4, 1.0f, false };
         lier (r, sOnde1, cCoupure1, 0.18f);
-        lier (r, sOnde2, cSouffle, 0.26f);
         lier (r, sOnde1, cFormeB, 0.2f);
     });
     // --- 50. Psy groovy (offbeat)
@@ -1550,7 +1545,6 @@ inline std::vector<SonUsine> fabriquer()
         r.ondes[0] = { FormeOnde::sinus, true, p4mes, 1.0f, false };
         r.ondes[1] = { FormeOnde::rampe, true, p4, 1.0f, false };
         lier (r, sOnde1, cCoupure1, 0.17f);
-        lier (r, sOnde2, cSouffle, 0.24f);
         lier (r, sOnde1, cFormeB, 0.2f);
     });
     // --- 52. Forest
@@ -1630,7 +1624,6 @@ inline std::vector<SonUsine> fabriquer()
         r.ondes[1] = { FormeOnde::rampe, true, p8p, 1.0f, false };
         r.ondes[2] = { FormeOnde::sinus, true, p2, 1.0f, false };
         lier (r, sOnde1, cCoupure1, 0.2f);
-        lier (r, sOnde2, cSouffle, -0.26f);
         lier (r, sOnde3, cHauteur, 0.02f);
     });
     ajouter (54, N, "Vertige", [] (Reglages& r) {
@@ -1696,7 +1689,6 @@ inline std::vector<SonUsine> fabriquer()
         r.ondes[0] = { FormeOnde::sinus, true, p8mes, 1.0f, false };
         r.ondes[1] = { FormeOnde::rampe, true, p4, 1.0f, false };
         lier (r, sOnde1, cCoupure1, 0.2f);
-        lier (r, sOnde2, cSouffle, 0.24f);
     });
     // --- 57. Disco
     ajouter (57, B, "Basse disco", [] (Reglages& r) {

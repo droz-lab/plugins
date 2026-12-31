@@ -16,7 +16,8 @@ namespace
 //     esthetique ou preset (0.6.0).
 // 8 : cinq roles de plus (Accords, Arpege, Contrechant, Batterie, FX), les huit pieces et le kit, ajoutes neutres. Le kit
 //     se garde aussi par son nom (`kit_nom`) : la Drum Machine peut en ajouter ou les ranger autrement (0.7.0).
-constexpr int stateVersion = 8;
+// 9 : les effets de Canopee, ajoutes doses a zero ; la fenetre s'elargit (1520 x 880), meme regle qu'au 4.
+constexpr int stateVersion = 9;
 constexpr int aucuneDemande = -1, demandeDeRetour = -2; // valeurs de `sonDemande`, en plus d'un rang
 constexpr double voileAuPlus = 0.15; // en secondes : passe ce temps la sortie revient, meme si l'interface est figee
 /** Les notes qui frappent chaque piece quand on l'essaie d'un clic. */
@@ -43,7 +44,12 @@ PluginProcessor::PluginProcessor()
            lire ("f2_type"), lire ("f2_coupure"), lire ("f2_resonance"), lire ("f2_env"), lire ("f2_suivi"), lire ("routage"),
            lire ("m_energie"), lire ("m_souffle"), lire ("m_eclat"), lire ("m_timbre"), lire ("m_epaisseur"),
            lire ("m_mouvement"), lire ("m_espace"), lire ("hauteur"), lire ("cadenas"),
-           lire ("baffle"), lire ("niveau_son"), lire ("kit"), {}, {}, {} };
+           lire ("baffle"), lire ("niveau_son"), lire ("kit"), {}, {}, {},
+           { lire ("chene_dose"), lire ("chene_couleur"), lire ("chene_type") },
+           { lire ("tremble_dose"), lire ("tremble_vitesse"), lire ("tremble_pas"), lire ("tremble_type") },
+           { lire ("saule_dose"), lire ("saule_retours"), lire ("saule_couleur"), lire ("saule_pas"), lire ("saule_type") },
+           { lire ("sequoia_dose"), lire ("sequoia_taille"), lire ("sequoia_couleur"), lire ("sequoia_recul") },
+           { lire ("pompe_dose"), lire ("pompe_retour"), lire ("pompe_sur"), lire ("pompe_cible") } };
     for (int i = 0; i < humus::nombreDOndes; ++i)
     {
         const auto id = "o" + juce::String (i + 1) + "_";
@@ -235,6 +241,41 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "kit", 1 }, "Kit", kits, 0,
                                                               juce::AudioParameterChoiceAttributes().withAutomatable (false)));
 
+    // Les effets de Canopee. Le futur plugin seul reprendra ces identifiants. Doses a zero : rien ne change au son.
+    const juce::StringArray durees { "1 mesure", "1/2", texte ("1/4 pointée"), "1/4", texte ("1/8 pointée"), "1/4 triolet", "1/8", texte ("1/16 pointée"), "1/8 triolet", "1/16", "1/32" };
+    jassert (durees.size() == canopee::nombreDePas);
+    const auto logarithme = [&layout] (const char* id, const char* nom, float bas, float haut, float defaut, const char* unite, int decimales) {
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id, 1 }, texte (nom),
+            juce::NormalisableRange<float> (
+                bas, haut,
+                [] (float debut, float fin, float n) { return debut * std::pow (fin / debut, n); },
+                [] (float debut, float fin, float v) { return std::log (v / debut) / std::log (fin / debut); },
+                [] (float debut, float fin, float v) { return juce::jlimit (debut, fin, v); }),
+            defaut,
+            juce::AudioParameterFloatAttributes().withLabel (unite).withStringFromValueFunction ([decimales] (float v, int) { return juce::String (v, decimales); })));
+    };
+    pourcent ("chene_dose", "Chêne", 0.0f);
+    pourcent ("chene_couleur", "Chêne couleur", 50.0f);
+    choix ("chene_type", "Chêne écorce", { "Chaude", "Dure", texte ("Repliée") });
+    pourcent ("tremble_dose", "Tremble", 0.0f);
+    logarithme ("tremble_vitesse", "Tremble vitesse", 0.05f, 10.0f, 0.6f, "Hz", 2);
+    choix ("tremble_pas", "Tremble durée", durees, 6);
+    choix ("tremble_type", "Tremble sorte", { texte ("Chœur"), texte ("Trémolo"), "Phaser" });
+    pourcent ("saule_dose", "Saule", 0.0f);
+    choix ("saule_pas", "Saule temps", durees, 4);
+    pourcent ("saule_retours", "Saule retours", 40.0f);
+    pourcent ("saule_couleur", "Saule couleur", 50.0f);
+    choix ("saule_type", "Saule sorte", { "Ping-pong", texte ("Stéréo"), "Bande" });
+    pourcent ("sequoia_dose", "Séquoia", 0.0f);
+    pourcent ("sequoia_taille", "Séquoia taille", 50.0f);
+    pourcent ("sequoia_couleur", "Séquoia couleur", 50.0f);
+    etendue ("sequoia_recul", "Séquoia recul", 0.0f, 200.0f, 1.0f, 20.0f, "ms");
+    pourcent ("pompe_dose", "Pompe", 0.0f);
+    logarithme ("pompe_retour", "Pompe retour", 0.125f, 2.0f, 0.5f, "temps", 2);
+    choix ("pompe_sur", "Pompe suit", { "Kick", "Chaque temps" });
+    choix ("pompe_cible", "Pompe baisse", { "Queues", "Tout" });
+
     return layout;
 }
 
@@ -332,6 +373,10 @@ void PluginProcessor::lireTransport() noexcept
             }
         }
     moteur.transport (bpm, noires, lecture);
+    effets.transport (bpm, noires, lecture);
+    if (bpm > 0.0)
+        tempo = juce::jlimit (20.0, 999.0, bpm);
+    positionNoires = noires;
     batterie.transport (bpm);
     fx.transport (bpm, mesure);
     if (lecture && ! enLecture) // un depart de lecture sonne toujours pareil
@@ -350,6 +395,13 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     poserLeKit(); // quel que soit le role : un export, ou une automation du role, n'attend pas la minuterie
     batterie.preparer (sampleRate);
     fx.preparer (sampleRate);
+    frequence = sampleRate > 0.0 ? sampleRate : 48000.0;
+    effets.preparer (frequence);
+    curseurBoson = boson.teteActuelle(); // seulement ce qui se joue a partir de maintenant
+    depuisCompost = 1.0e9;
+    ouvertureDuLive = 0.0f;
+    effets.regler (lireCanopee (reglages));
+    moteur.laisserLeVolume (true);
     batterie.regler (lireFrappes (reglages), {});
     fx.regler (lireFrappes (reglages), {});
     reposMax = juce::roundToInt (4.0 * sampleRate);
@@ -373,6 +425,79 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
         && (out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo());
 }
 
+canopee::Reglages PluginProcessor::lireCanopee (const humus::Reglages& r) const noexcept
+{
+    const auto part = [] (const std::atomic<float>* p) { return 0.01f * p->load(); };
+    const auto rang = [] (const std::atomic<float>* p) { return juce::roundToInt (p->load()); };
+    canopee::Reglages e;
+    using R = canopee::Role;
+    switch (r.role)
+    {
+        case humus::Role::basse:       e.role = R::basse; break;
+        case humus::Role::melodie:     e.role = R::melodie; break;
+        case humus::Role::nappe:       e.role = R::nappe; break;
+        case humus::Role::accords:     e.role = R::accords; break;
+        case humus::Role::arpege:      e.role = R::arpege; break;
+        case humus::Role::contrechant: e.role = R::contrechant; break;
+        case humus::Role::batterie:    e.role = R::batterie; break;
+        case humus::Role::fx:          e.role = R::fx; break;
+        case humus::Role::libre:       e.role = R::libre; break;
+    }
+    e.espace = r.espace;
+    e.chene = { part (lu.chene.dose), part (lu.chene.couleur), rang (lu.chene.sorte) };
+    e.tremble = { part (lu.tremble.dose), lu.tremble.hertz->load(), rang (lu.tremble.pas), rang (lu.tremble.sorte) };
+    e.saule = { part (lu.saule.dose), part (lu.saule.retours), part (lu.saule.couleur), rang (lu.saule.pas), rang (lu.saule.sorte) };
+    e.sequoia = { part (lu.sequoia.dose), part (lu.sequoia.taille), part (lu.sequoia.couleur), 0.001f * lu.sequoia.recul->load() };
+    e.pompe = { part (lu.pompe.dose), lu.pompe.retour->load(), lu.pompe.sur->load() > 0.5f, lu.pompe.cible->load() > 0.5f };
+    return e;
+}
+
+/** Les effets avec le mouvement du moment. Tous les 64 echantillons. */
+void PluginProcessor::reglerLesEffets (const humus::Reglages& r) noexcept
+{
+    auto e = lireCanopee (r);
+    const auto bouger = [this] (float& v, int cible) { v = juce::jlimit (0.0f, 1.0f, v + moteur.mouvementDe (cible)); };
+    bouger (e.espace, humus::cEspace);
+    bouger (e.chene.dose, humus::cChene);
+    bouger (e.tremble.dose, humus::cTremble);
+    bouger (e.saule.dose, humus::cSaule);
+    bouger (e.saule.retours, humus::cRetours);
+    bouger (e.sequoia.dose, humus::cSequoia);
+    e.ouverture = ouvertureDuLive;
+    effets.regler (e);
+}
+
+/** Le kick du live, et les montees de Cosmogony. Compost passe devant : tant qu'il joue, le reste ne compte pas. */
+void PluginProcessor::ecouterBoson (int numSamples) noexcept
+{
+    namespace bo = droz::boson;
+    depuisCompost = juce::jmin (1.0e9, depuisCompost + numSamples / frequence);
+    bo::Evenement ev;
+    for (int i = 0; i < bo::tailleAnneau && boson.recevoir (curseurBoson, ev); ++i)
+    {
+        if (ev.type != bo::TypeEvenement::frappe || ev.note != 36 || ev.valeur == 0)
+            continue;
+        const bool deCompost = ev.source == bo::Source::compost;
+        if (deCompost)
+            depuisCompost = 0.0;
+        else if (depuisCompost < 8.0)
+            continue;
+        effets.kick (ev.positionNoires);
+        sourceDuKick.store (deCompost ? 1 : ev.source == bo::Source::drumSequencer ? 2 : 3, std::memory_order_relaxed);
+    }
+
+    // Pendant l'Inflation de Cosmogony, les queues s'ouvrent peu a peu ; elles reviennent a l'impact.
+    float vise = 0.0f;
+    if (! compostLa && depuisCompost > 8.0 && enLecture && boson.meneurVivant (juce::Time::getMillisecondCounter() + 1) && boson.lire (live)
+        && (live.drop == bo::PhaseDrop::montee || live.drop == bo::PhaseDrop::respiration))
+    {
+        const double reste = live.mesureImpact - positionNoires, longueur = 4.0 * juce::jmax (1, (int) live.monteeMesures);
+        if (reste > 0.0)
+            vise = juce::jlimit (0.0f, 1.0f, static_cast<float> (1.0 - reste / longueur));
+    }
+    ouvertureDuLive = vise; // la dose est lissee dans le moteur d'effets
+}
+
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -392,8 +517,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const bool enBatterie = reglages.role == humus::Role::batterie, enFx = reglages.role == humus::Role::fx, frappes = enBatterie || enFx;
     moteur.regler (reglages);
     lireTransport();
+    ecouterBoson (numSamples);
     // Le Niveau du son : le moteur l'applique lui-meme ; pour les frappes, il s'ajoute au volume.
-    volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f) * (frappes ? reglages.niveau : 1.0f));
+    // Le volume de Compost (CC 7) passe apres les effets, comme le potard : un fondu ne change pas le grain du chene.
+    const auto viserLeVolume = [&]
+    {
+        const float recu = moteur.recu (humus::Message::volume);
+        volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f) * recu * recu * (frappes ? reglages.niveau : 1.0f));
+    };
+    viserLeVolume();
     const auto reglerLesFrappes = [&]
     {
         using humus::Message;
@@ -401,9 +533,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         // En FX, Compost envoie sa courbe dans les messages d'Eclat, d'Energie ou de Timbre : ils n'en sont plus.
         if (enBatterie)
             batterie.regler (f, { moteur.recu (Message::energie), moteur.recu (Message::souffle), moteur.recu (Message::eclat),
-                                  moteur.recu (Message::timbre), moteur.recu (Message::volume) });
+                                  moteur.recu (Message::timbre), 1.0f });
         if (enFx)
-            fx.regler (f, { 1.0f, moteur.recu (Message::souffle), 1.0f, 1.0f, moteur.recu (Message::volume) });
+            fx.regler (f, { 1.0f, moteur.recu (Message::souffle), 1.0f, 1.0f, 1.0f });
     };
     if (etaitEnFx && ! enFx)
         fx.toutRelacher(); // une montee tenue n'attend pas sa fin de note, qui peut ne plus venir
@@ -425,6 +557,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             if (frappes && grille == 0)
                 reglerLesFrappes(); // le mouvement avance avec le son
+            if (grille == 0)
+                reglerLesEffets (reglages);
             const int n = juce::jmin (tranche - grille, fin - position);
             grille = (grille + n) % tranche;
             moteur.rendre (g, d, n);
@@ -449,6 +583,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             };
             ajouter (batterie, reposBatterie, false);
             ajouter (fx, reposFx, fx.sonne());
+            effets.rendre (g, d, n);
             for (int i = 0; i < n; ++i)
             {
                 const float v = volume.next() * voile.next();
@@ -476,6 +611,17 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             frappees[(size_t) piece].fetch_add (1, std::memory_order_relaxed);
             notesJouees.fetch_add (1, std::memory_order_relaxed);
         }
+        if (enBatterie && piece == 0 && enLecture && ! clic)
+        {
+            // Le kick, au nom de Compost s'il est la, pour la pompe des autres Humus (et de qui suit deja les frappes du Drum Sequencer).
+            droz::boson::Evenement coup;
+            coup.type = droz::boson::TypeEvenement::frappe;
+            coup.source = compostLa ? droz::boson::Source::compost : droz::boson::Source::inconnue; // sans Compost, Cosmogony garde la main
+            coup.note = 36;
+            coup.valeur = static_cast<std::uint8_t> (juce::jlimit (1, 127, juce::roundToInt (127.0f * force)));
+            coup.positionNoires = positionNoires + position * tempo / (60.0 * frequence);
+            boson.envoyer (coup);
+        }
     };
     if (const int piece = essai.exchange (-1); frappes && juce::isPositiveAndBelow (piece, humus::nombreDePieces))
         frapper (enBatterie ? notesBatterie[piece] : notesFx[piece], 0.8f, true);
@@ -502,13 +648,17 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             // La minuterie s'en occupe, sur le fil de l'interface. Un numero inconnu ne chasse pas un numero qui attend.
             if (const int code = message.getControllerValue(); humus::presetDuCode (code) > 0)
+            {
                 codeRecu.store (code);
+                compostLa = true;
+            }
         }
         else if (const int numero = message.isController() ? message.getControllerNumber() : -1; enFx && (numero == 74 || numero == 1 || numero == 71))
             fx.courbe (static_cast<float> (message.getControllerValue()) / 127.0f); // la montee de Compost, pas une macro
         else if (message.isController())
         {
             moteur.controleur (numero, message.getControllerValue()); // macros, RPN, CC 120, 121, 123
+            viserLeVolume();
             if (numero == 120)
             {
                 batterie.toutCouper();
@@ -528,6 +678,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         buffer.clear (ch, 0, numSamples);
 
     niveauSortie.store (crete, std::memory_order_relaxed);
+    ouverturePompe.store (effets.ouverturePompe(), std::memory_order_relaxed);
     if (ecoutes.load (std::memory_order_relaxed) > 0 && numChannels > 0)
     {
         const auto* sortieG = buffer.getReadPointer (0);
@@ -582,10 +733,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // fenetre reprend sa taille de premiere ouverture (0 = a choisir par l'editeur).
     // Zero : la fenetre n'avait jamais ete ouverte quand l'etat a ete ecrit.
     const int version = static_cast<int> (state.getProperty ("version_etat", 1));
-    const bool tailleValable = version >= 5
+    const bool tailleValable = version >= 9
                                && static_cast<int> (state.getProperty ("largeur", 0)) > 0
                                && static_cast<int> (state.getProperty ("hauteur", 0)) > 0;
-    editorWidth = tailleValable ? juce::jlimit (900, 2400, static_cast<int> (state.getProperty ("largeur"))) : 0;
+    editorWidth = tailleValable ? juce::jlimit (1140, 3040, static_cast<int> (state.getProperty ("largeur"))) : 0;
     editorHeight = tailleValable ? juce::jlimit (660, 1760, static_cast<int> (state.getProperty ("hauteur"))) : 0;
     // Un etat plus ancien ne porte pas les reglages ajoutes depuis : `replaceState` leur laisserait leur valeur
     // du moment. Ils reprennent leur valeur par defaut, choisie pour ne pas changer le son.
@@ -696,6 +847,27 @@ PluginProcessor::Valeurs PluginProcessor::valeursDe (const humus::SonUsine& son)
             mettre (id + "couleur", 100.0f * p.couleur);
             mettre (id + "niveau", p.niveau);
         }
+    const auto e = humus::effetsDuSon (son);
+    mettre ("chene_dose", 100.0f * e.chene.dose);
+    mettre ("chene_couleur", 100.0f * e.chene.couleur);
+    mettre ("chene_type", (float) e.chene.sorte);
+    mettre ("tremble_dose", 100.0f * e.tremble.dose);
+    mettre ("tremble_vitesse", e.tremble.hertz);
+    mettre ("tremble_pas", (float) e.tremble.pas);
+    mettre ("tremble_type", (float) e.tremble.sorte);
+    mettre ("saule_dose", 100.0f * e.saule.dose);
+    mettre ("saule_pas", (float) e.saule.pas);
+    mettre ("saule_retours", 100.0f * e.saule.retours);
+    mettre ("saule_couleur", 100.0f * e.saule.couleur);
+    mettre ("saule_type", (float) e.saule.sorte);
+    mettre ("sequoia_dose", 100.0f * e.sequoia.dose);
+    mettre ("sequoia_taille", 100.0f * e.sequoia.taille);
+    mettre ("sequoia_couleur", 100.0f * e.sequoia.couleur);
+    mettre ("sequoia_recul", 1000.0f * e.sequoia.recul);
+    mettre ("pompe_dose", 100.0f * e.pompe.dose);
+    mettre ("pompe_retour", e.pompe.retour);
+    mettre ("pompe_sur", e.pompe.chaqueTemps ? 1.0f : 0.0f);
+    mettre ("pompe_cible", e.pompe.tout ? 1.0f : 0.0f);
     if (son.kit != nullptr)
         mettre ("kit", (float) juce::jmax (0, humus::Batterie::rangDuKit (son.kit)));
     return v;

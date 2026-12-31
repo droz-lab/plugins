@@ -3,9 +3,11 @@
 //                                 ensemble.wav et les phrases en .mid
 //   Humus_demo charge             mesure le temps de calcul des cas les plus lourds
 //   Humus_demo sons               liste les sons d'usine
-//   Humus_demo son <id> <fichier.mid> <piste> <sortie.wav> [facteur]
+//   Humus_demo son <id> <fichier.mid> <piste> <sortie.wav> [facteur] [effets]
 //                                 joue une piste d'un fichier MIDI (ceux de Compost : plugins/compost/recettes/banque/mid)
-//                                 avec un son d'usine ; `facteur` multiplie ses niveaux, pour trouver son calibrage
+//                                 avec un son d'usine ; `facteur` multiplie ses niveaux, pour trouver son calibrage ;
+//                                 `effets` ajoute ceux du preset (le calibrage se mesure sans)
+#include "Effets.h"
 #include "Sons.h"
 #include "frappes/Batterie.h"
 #include "frappes/Fx.h"
@@ -747,7 +749,7 @@ Son jouerFrappes (const std::vector<Note>& notes, double bpm, double doubles, co
     return s;
 }
 
-int jouerSon (const std::string& id, const std::string& midi, const std::string& piste, const std::string& sortie, float facteur)
+int jouerSon (const std::string& id, const std::string& midi, const std::string& piste, const std::string& sortie, float facteur, bool avecEffets)
 {
     const int rang = humus::rangDuSon (id.c_str());
     double bpm = 120.0;
@@ -764,9 +766,21 @@ int jouerSon (const std::string& id, const std::string& midi, const std::string&
     double fin = 0.0;
     for (const auto& n : notes)
         fin = std::max (fin, n.debut + n.duree);
-    if (const auto& son = humus::sonsDUsine()[(size_t) rang]; son.role == humus::Role::batterie || son.role == humus::Role::fx)
-        return ecrireWav (sortie, jouerFrappes (notes, bpm, fin + 24.0, son)) ? 0 : 1;
-    return ecrireWav (sortie, jouer (notes, bpm, fin + 8.0, reglages)) ? 0 : 1;
+    const auto& son = humus::sonsDUsine()[(size_t) rang];
+    const bool frappes = son.role == humus::Role::batterie || son.role == humus::Role::fx;
+    auto rendu = frappes ? jouerFrappes (notes, bpm, fin + 24.0, son) : jouer (notes, bpm, fin + 8.0, reglages);
+    if (avecEffets)
+    {
+        auto e = humus::effetsDuSon (son);
+        e.espace = son.reglages.espace;
+        e.role = son.role == humus::Role::batterie ? canopee::Role::batterie : canopee::Role::libre;
+        auto effets = std::make_unique<canopee::Canopee>();
+        effets->preparer (fe);
+        effets->regler (e);
+        effets->transport (bpm, 0.0, true);
+        effets->rendre (rendu.g.data(), rendu.d.data(), static_cast<int> (rendu.g.size()));
+    }
+    return ecrireWav (sortie, rendu) ? 0 : 1;
 }
 } // namespace
 
@@ -779,7 +793,7 @@ int main (int argc, char** argv)
     if (argc >= 2 && std::strcmp (argv[1], "sons") == 0)
         return listerSons();
     if (argc >= 6 && std::strcmp (argv[1], "son") == 0)
-        return jouerSon (argv[2], argv[3], argv[4], argv[5], argc >= 7 ? static_cast<float> (std::atof (argv[6])) : 1.0f);
-    std::printf ("usage : rendus <dossier> | charge | sons | son <id> <fichier.mid> <piste> <sortie.wav> [facteur]\n");
+        return jouerSon (argv[2], argv[3], argv[4], argv[5], argc >= 7 ? static_cast<float> (std::atof (argv[6])) : 1.0f, argc >= 8 && std::strcmp (argv[7], "effets") == 0);
+    std::printf ("usage : rendus <dossier> | charge | sons | son <id> <fichier.mid> <piste> <sortie.wav> [facteur] [effets]\n");
     return 2;
 }

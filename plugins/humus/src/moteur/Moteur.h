@@ -59,7 +59,10 @@ enum Cible : int
     cCoupure2, cResonance2, cBalayage2, cSuivi2,
     cEnergie, cSouffle, cEclat, cTimbre, cEpaisseur, cEspace,
     cHauteur, cSaturation,
-    nombreDeCibles
+    // Les effets de Canopee (src/canopee) : ce moteur calcule leur mouvement, le plugin l'applique apres lui.
+    cChene, cTremble, cSaule, cRetours, cSequoia,
+    nombreDeCibles,
+    nombreDeCiblesDuMoteur = cSaturation + 1
 };
 
 /** Calage au tempo : la duree d'un tour d'Onde, en noires (une mesure = quatre noires). De 8 mesures a la triple
@@ -332,6 +335,8 @@ public:
 
     /** Un message de Compost, de 0 a 1 (1 au repos). */
     float recu (Message m) const noexcept { return message (m); }
+    /** Vrai : le volume recu (CC 7) est laisse a l'appelant, qui l'applique apres ses effets. Faux au depart (Roseau). */
+    void laisserLeVolume (bool dehors) noexcept { volumeDehors = dehors; }
 
     void noteOn (int numero, float velocite) noexcept
     {
@@ -644,6 +649,7 @@ private:
     }
 
     bool uneSeuleNote() const noexcept { return cible.role == Role::basse || cible.role == Role::melodie || cible.role == Role::contrechant; }
+    bool volumeDehors = false;
     float message (Message m) const noexcept { return messages[static_cast<size_t> (m)]; }
 
     // Energie : le niveau qui entre dans la saturation, de -12 dB a 0. Souffle et CC 7 : le niveau qui en sort.
@@ -657,7 +663,7 @@ private:
     float sortieVisee() const noexcept
     {
         const float souffle = std::clamp (cible.souffle + mod[cSouffle], 0.0f, 1.0f) * message (Message::souffle);
-        const float volume = message (Message::volume);
+        const float volume = volumeDehors ? 1.0f : message (Message::volume);
         return souffle * souffle * volume * volume * std::clamp (cible.niveau, 0.0f, 2.0f);
     }
     /** Au-dessus de 0 dB, Niveau peut depasser le maximum : les cretes s'arrondissent au lieu de casser net. De 0 (rien ne

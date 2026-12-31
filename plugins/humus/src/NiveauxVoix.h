@@ -50,7 +50,7 @@ constexpr float niveauxDesVoix[186] = {
     -6.8f, -1.5f, -3.2f, // Pop punk
     3.6f, 3.0f, -5.4f, // Son et salsa (montuno)
     -4.2f, -2.7f, -2.3f, // Hardcore
-    1.0f, 5.6f, -1.1f, // Psychill
+    0.1f, 5.6f, -1.1f, // Psychill
     -2.8f, 2.0f, -7.2f, // Psybient
     1.8f, 2.9f, -6.5f, // Chillgressive
     4.5f, 2.4f, -6.8f, // Psy progressive

@@ -24,7 +24,8 @@ inline const InfoCible& infoCible (int cible) noexcept
         { "f2_coupure", "Coupure 2" }, { "f2_resonance", "Résonance 2" }, { "f2_env", "Balayage 2" }, { "f2_suivi", "Suivi 2" },
         { "m_energie", "Énergie" }, { "m_souffle", "Souffle" }, { "m_eclat", "Éclat" }, { "m_timbre", "Timbre" },
         { "m_epaisseur", "Épaisseur" }, { "m_espace", "Espace" },
-        { "hauteur", "Hauteur" }, { "saturation", "Saturation" }
+        { "hauteur", "Hauteur" }, { "saturation", "Saturation" },
+        { "chene_dose", "Chêne" }, { "tremble_dose", "Tremble" }, { "saule_dose", "Saule" }, { "saule_retours", "Retours" }, { "sequoia_dose", "Séquoia" }
     };
     static_assert (std::size (infos) == humus::nombreDeCibles);
     return infos[juce::jlimit (0, (int) humus::nombreDeCibles - 1, cible)];
