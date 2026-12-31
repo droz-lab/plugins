@@ -22,6 +22,18 @@ Le son passe avant l'interface : un plugin qui sonne avec trois potards bruts va
 
 Interface nouvelle ou refaite en grand : une maquette cliquable d'abord (une page HTML suffit), avec les vrais noms et les vraies listes. Le responsable l'essaie et l'annote, puis on code. Une retouche n'en a pas besoin. Decide sur Compost (03/12/2026), ou l'interface a ete refaite d'apres une maquette annotee.
 
+### Ou essayer
+
+Trois endroits, du plus leger au plus lourd. On va dans Live quand il est le seul a pouvoir repondre. Decide par Fx le 31/12/2026.
+
+| Ce qu'on regle | Ou on l'essaie |
+|---|---|
+| l'interface : disposition, noms, gestes | une maquette cliquable, avant de coder |
+| les presets, les sons, l'equilibre des voix | le banc d'essai (`tools/banc/LISEZMOI.md`) : le vrai moteur dans une page, depuis la branche en cours, avant toute sortie |
+| le tempo, l'automation, la charge du processeur, la reouverture d'un Set | Live, avec la version a l'essai du Droz Software Center |
+
+Le banc d'essai couvre Compost et Humus. Pour un autre plugin, les rendus WAV de l'etape 5 en tiennent lieu tant qu'il n'y est pas.
+
 ### Avant l'etape 1 : le bilan
 
 `python tools/droz.py bilan` ouvre chaque session. Il ne modifie rien. Il dit a l'assistant :

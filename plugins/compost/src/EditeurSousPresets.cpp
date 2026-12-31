@@ -31,11 +31,8 @@ void MenuSousPresets::showPopup()
         ++articles;
         if (const auto* sous = it.getItem().subMenu.get(); sous != nullptr)
         {
-            int dedans = 0;
-            bool banque = false; // les presets de la banque ont leurs propres colonnes
-            for (juce::PopupMenu::MenuItemIterator s (*sous, true); s.next(); ++dedans)
-                banque = banque || s.getItem().itemID >= idBanque;
-            articles += banque ? 0 : dedans;
+            for (juce::PopupMenu::MenuItemIterator s (*sous, true); s.next();)
+                ++articles;
         }
     }
     juce::PopupMenu::Options options;
@@ -96,8 +93,6 @@ void PluginEditor::construireSousPresets()
         auto& boite = menuDuRole (r);
         boite.completer = [this, r] (juce::PopupMenu& m) { completerMenuVoix (r, m); };
         boite.choisirExtra = [this, r] (int id) { choisirExtraVoix (r, id); };
-        boite.setTooltip (boite.getTooltip() + utf8 (" « Preset pour cette voix » : la voix prend le motif et les réglages d'un preset de la "
-                                                     "banque, et son son dans Humus, sans toucher aux autres voix ni à la grille."));
 
         auto& cad = cadenasRoles[static_cast<size_t> (r)];
         cad = std::make_unique<juce::ShapeButton> ("cadenas", c::dim, c::text, c::text);
@@ -181,13 +176,6 @@ void PluginEditor::completerMenuVoix (int role, juce::PopupMenu& menu)
     vide.isEnabled = modifiee;
     vide.image = MenuSousPresets::disquette();
     menu.addItem (std::move (vide));
-    // Un preset de la banque principale pour cette voix seule : une ligne, le grand menu s'ouvre a cote.
-    if (valeur (processor, "mode") == 0)
-    {
-        const int k = processor.principalDeVoix (role);
-        menu.addSeparator();
-        menu.addSubMenu (utf8 ("Preset pour cette voix"), menuBanque (k, MenuSousPresets::idBanque), true, nullptr, k >= 0);
-    }
 }
 
 void PluginEditor::completerMenuForme (juce::PopupMenu& menu)
@@ -210,9 +198,7 @@ void PluginEditor::choisirExtraVoix (int role, int id)
 {
     juce::String erreur, nom;
     bool ok = false;
-    if (id >= MenuSousPresets::idBanque)
-        ok = processor.poserPrincipalVoix (role, id - MenuSousPresets::idBanque, erreur);
-    else if (id == MenuSousPresets::idExtras)
+    if (id == MenuSousPresets::idExtras)
         ok = processor.sauverSousPreset (role, nom, erreur);
     else if (const int k = id - MenuSousPresets::idExtras - 1; k >= 0 && k < static_cast<int> (sousPresetsVus.size()))
         ok = processor.rappelerSousPreset (sousPresetsVus[static_cast<size_t> (k)], erreur);
@@ -244,6 +230,22 @@ void PluginEditor::releverSousPresets()
         auto& boite = menuDuRole (r);
         if (const auto t = processor.texteMenuVoix (r); t.isNotEmpty() && boite.getText() != t)
             boite.setText (t, juce::dontSendNotification);
+        // Etape DG : la barre de motif ecrit ce que le menu dit ; le bouton du preset, le preset de la banque de la voix.
+        auto& barre = glisses[static_cast<size_t> (r)];
+        if (barre.getProperties()["motif"].toString() != boite.getText())
+        {
+            barre.getProperties().set ("motif", boite.getText());
+            barre.repaint();
+        }
+        const int k = processor.principalDeVoix (r);
+        const auto nom = k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : utf8 ("Preset");
+        if (auto& preset = presetsVoix[static_cast<size_t> (r)]; preset.getButtonText() != nom)
+        {
+            preset.setButtonText (nom);
+            preset.setTooltip (utf8 ("Preset de ") + utf8 (nomDuRole (r)) + (k >= 0 ? utf8 (" : ") + nom + ". " : utf8 (" : aucun. "))
+                               + utf8 ("La voix prend le motif et les réglages d'un preset de la banque, et son son dans Humus, sans toucher aux "
+                                       "autres voix ni à la grille."));
+        }
         auto& cad = *cadenasRoles[static_cast<size_t> (r)];
         const bool ferme = processor.roleVerrouille (r);
         if (cad.getToggleState() != ferme)

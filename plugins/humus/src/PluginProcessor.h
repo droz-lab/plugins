@@ -6,8 +6,10 @@
 
 #include "Cibles.h"
 #include "Effets.h"
+#include "EffetsParametres.h"
 #include "Sons.h"
 #include "canopee/Canopee.h"
+#include "canopee/Live.h"
 #include "frappes/Batterie.h"
 #include "frappes/Fx.h"
 
@@ -45,12 +47,12 @@ public:
                     return true;
             return false;
         };
-        double queue = lu.sequoia.dose->load() > 0.0f || bouge (humus::cSequoia) ? 12.0 : 0.0;
-        if (lu.saule.dose->load() > 0.0f || bouge (humus::cSaule))
+        double queue = arbres.sequoia.dose->load() > 0.0f || bouge (humus::cSequoia) ? 12.0 : 0.0;
+        if (arbres.saule.dose->load() > 0.0f || bouge (humus::cSaule))
         {
             // Jusqu'a -60 dB, compte a 60 a la noire, une minute au plus.
-            const double retours = bouge (humus::cRetours) ? 0.97 : juce::jlimit (0.01, 0.97, 0.0097 * lu.saule.retours->load());
-            queue += juce::jmin (60.0, canopee::noires (juce::roundToInt (lu.saule.pas->load())) * (1.0 + std::ceil (-3.0 / std::log10 (retours))));
+            const double retours = bouge (humus::cRetours) ? 0.97 : juce::jlimit (0.01, 0.97, 0.0097 * arbres.saule.retours->load());
+            queue += juce::jmin (60.0, canopee::noires (juce::roundToInt (arbres.saule.pas->load())) * (1.0 + std::ceil (-3.0 / std::log10 (retours))));
         }
         return (joueDesFrappes (role()) ? 12.0 : 4.0) + queue;
     }
@@ -173,12 +175,8 @@ private:
         struct { std::atomic<float>*forme, *calage, *pas, *hertz, *depart; } ondes[humus::nombreDOndes];
         struct { std::atomic<float>*source, *cible, *dose; } liens[humus::nombreDeLiens];
         struct { std::atomic<float>*hauteur, *longueur, *couleur, *niveau; } pieces[humus::nombreDePieces];
-        struct { std::atomic<float>*dose, *couleur, *sorte; } chene;
-        struct { std::atomic<float>*dose, *hertz, *pas, *sorte; } tremble;
-        struct { std::atomic<float>*dose, *retours, *couleur, *pas, *sorte; } saule;
-        struct { std::atomic<float>*dose, *taille, *couleur, *recul; } sequoia;
-        struct { std::atomic<float>*dose, *retour, *sur, *cible; } pompe;
     } lu {};
+    canopee::Parametres arbres; // les vingt reglages des effets
     droz::Smoother volume;
     humus::Moteur moteur;
     // Batterie et FX. Le moteur ci-dessus tourne toujours : il finit ses notes quand on change de role, et ses Ondes
@@ -197,13 +195,10 @@ private:
     void reglerLesEffets (const humus::Reglages&) noexcept;
     canopee::Canopee effets;
     droz::boson::Lien boson;
-    std::uint32_t curseurBoson = 0;
-    droz::boson::Etat live {};
+    canopee::Live live;
     double frequence = 48000.0;                  // celle de prepareToPlay
     double tempo = 120.0, positionNoires = 0.0; // au debut du bloc
-    double depuisCompost = 1.0e9;               // secondes depuis le dernier kick joue par Compost
     bool compostLa = false;                     // Compost a parle : il passe devant Cosmogony
-    float ouvertureDuLive = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

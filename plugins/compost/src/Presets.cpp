@@ -139,7 +139,7 @@ int porteeDe (const juce::String& t)
     if (t == "tous")
         return PluginProcessor::presetTous;
     if (t == "forme")
-        return PluginProcessor::presetForme; // etape CD : un sous-preset de parties (hors du menu Preset)
+        return PluginProcessor::presetForme; // etape CD : un sous-preset de parties (hors du menu du titre)
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         if (t == PluginProcessor::idsPortees[r])
             return r;
@@ -603,7 +603,7 @@ bool presetsUsineValides (PluginProcessor& p, juce::String& faute)
 // Etape CD (CHAINE-8.md, R5) : les sous-presets utilisateur. Memes fichiers que les presets (.compost du dossier des
 // presets) : portee "forme" (la forme de la base par son identifiant stable, et la suite de ses parties) ou un role (ses
 // reglages, comme un preset de role de l'etape BF). Le menu de chaque voix liste ceux de son role, le menu de la forme
-// ceux de portee "forme" ; le menu Preset de l'en-tete ne liste pas ceux de portee "forme".
+// ceux de portee "forme" ; le menu du titre ne liste pas ceux de portee "forme".
 juce::String PluginProcessor::textePresetForme (const juce::String& nom) const
 {
     const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
@@ -782,7 +782,7 @@ bool PluginProcessor::rappelerSousPreset (const Preset& p, juce::String& erreur)
         erreur = utf8 ("sous-preset introuvable : ") + p.fichier.getFileName();
         return false;
     }
-    // Le menu Preset de l'en-tete garde son nom : un sous-preset n'est pas un preset du morceau.
+    // Le menu du titre garde son nom : un sous-preset n'est pas un preset du morceau.
     const auto nomAvant = presetCourant();
     const auto idAvant = identitePresetCourant();
     int portee = -2;
