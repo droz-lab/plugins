@@ -124,6 +124,7 @@ void PluginEditor::construireVoix()
                                         static_cast<juce::Component*> (&ccDucking[static_cast<size_t> (r)]) })
                 bandeau.addChildComponent (x);
     ici.addChildComponent (tableReglages);
+    ici.addChildComponent (apercu);
     tableReglages.setInterceptsMouseClicks (false, true); // entre deux reglages, le clic va a la partition (choisir la voix)
     tableReglages.dessin = [this] (juce::Graphics& g)
     {
@@ -343,6 +344,7 @@ void PluginEditor::montrerReglages (bool oui)
         }
     }
     tableReglages.setVisible (oui);
+    apercu.setVisible (oui);
     bandeau.setVisible (! oui);
     cycle.replacer();
     placer();

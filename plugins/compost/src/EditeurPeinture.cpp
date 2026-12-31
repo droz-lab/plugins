@@ -52,7 +52,7 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.setColour (c::dim);
         g.setFont (droz::ui::body (12.0f));
         g.drawText (textePresets(), zoneTextePresets, juce::Justification::centredRight, true);
-        if (const int k = PluginProcessor::indicePrincipal (processor.principalCourant()); k >= 0)
+        if (const int k = presetMontre(); k >= 0 && k < static_cast<int> (PluginProcessor::banquePrincipale().size()))
             g.drawText (juce::String (PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].tempo) + " BPM", zoneTempoPreset, juce::Justification::centredLeft, true);
     }
 

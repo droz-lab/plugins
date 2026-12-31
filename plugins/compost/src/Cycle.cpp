@@ -285,7 +285,7 @@ const compost_plugin::portee::LigneJouee& Cycle::ligne (int role, const compost_
     return lignes[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))];
 }
 
-Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
+Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t, bool huitVoix)
 {
     namespace pt = compost_plugin::portee;
     rafraichir (t);
@@ -294,7 +294,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     g.zone.removeFromRight (largeurDroite); // etape EA : le preset et le motif de chaque voix, au bout des portees
     auto reste = g.zone;
     g.chiffrages = reste.removeFromTop (hauteurChiffrages);
-    const int posees = processor.porteesAffichees();
+    const int posees = huitVoix ? toutesLesPortees : processor.porteesAffichees();
     if (chef() && posees != toutesLesPortees)
         reste.removeFromBottom (hauteurAjout);
     const int cases = juce::jlimit (1, compost_plugin::casesMax, t.cases);
@@ -1625,6 +1625,38 @@ float Cycle::eclat (int role)
         fort = juce::jmax (fort, static_cast<float> (depuis <= duree ? 1.0 - 0.4 * depuis / duree : 0.6 * (1.0 - (depuis - duree) / 0.5)));
     }
     return fort;
+}
+
+std::array<double, 6> Cycle::etatDePortee() const
+{
+    const int vu = processor.roleAfficheVu();
+    return { static_cast<double> (processor.tableAffichee().numero), positionEnCases(), static_cast<double> (vu + (processor.muet (vu) ? 100 : 0) + (processor.partitionPapier.load() ? 200 : 0)),
+             static_cast<double> (processor.zoomH.load()), static_cast<double> (defilH), static_cast<double> (processor.porteesAffichees()) };
+}
+
+void Cycle::dessinerPortee (juce::Graphics& g, juce::Rectangle<int> zone)
+{
+    const auto& table = processor.tableAffichee();
+    if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
+        return;
+    const auto geo = geometrie (table, true); // relecture : la taille d'une portee parmi huit, elle tient toujours dans la zone
+    const int vu = processor.roleAfficheVu();
+    const auto* rangee = geo.rangeeDe (vu);
+    if (rangee == nullptr || rangee->repliee || (processor.porteesAffichees() & (1 << vu)) == 0)
+        return;
+    const bool papier = processor.partitionPapier.load();
+    if (papier) // relecture : l'encre du papier ne se lit que sur lui
+    {
+        g.setColour (encre (true).fond);
+        g.fillRoundedRectangle (zone.toFloat().withLeft (geo.xPortees - 4.0f).withRight (geo.zone.getRight() + 2.0f), m::corner);
+    }
+    g.addTransform (juce::AffineTransform::translation (0.0f, static_cast<float> (juce::roundToInt (static_cast<float> (zone.getCentreY()) - rangee->zone.getCentreY()))));
+    g.reduceClipRegion (rangee->zone.withLeft (geo.xPortees).withRight (geo.zone.getRight() + 1.0f).toNearestInt());
+    const float alpha = processor.muet (vu) ? 0.35f : 1.0f;
+    if (rythmique (vu))
+        dessinerBatterie (g, table, geo, *rangee, processor.vuCase.load(), couleurVoix (vu, papier), alpha);
+    else
+        dessinerRole (g, table, geo, *rangee, couleurVoix (vu, papier), alpha, positionEnCases());
 }
 
 void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)

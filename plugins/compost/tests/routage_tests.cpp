@@ -15935,6 +15935,22 @@ void etapeEA()
         clips = clips && editeur->clipDuRole (role).isVisible() && editeur->clipDuRole (role).getBounds() == zone && ! zone.intersects (editeur->cycleInterne().getBounds())
                 && zone.getX() + zone.getRight() == 2 * PluginEditor::largeurBase - Spores::zone (i, false, PluginEditor::largeurBase).getX() - Spores::zone (i, false, PluginEditor::largeurBase).getRight();
     }
+    // Etape EC (retour de Fx) : un morceau redessine ne fait pas passer le reste de la colonne pour a jour.
+    {
+        juce::Image im (juce::Image::ARGB, gauche.getWidth(), gauche.getHeight(), true);
+        const auto muet = [&] (float v) { p.apvts.getParameter (PluginProcessor::idsMuets[compost_plugin::partieBasse])->setValueNotifyingHost (v); };
+        gauche.relever();
+        bool suitMuet = ! gauche.relever();
+        for (const float v : { 1.0f, 0.0f })
+        {
+            muet (v);
+            juce::Graphics g (im);
+            g.reduceClipRegion (0, 0, 10, 10);
+            gauche.paint (g);
+            suitMuet = suitMuet && gauche.relever() && ! gauche.relever();
+        }
+        verifier (suitMuet, "etape EC : muet, la spore suit meme apres un dessin partiel");
+    }
     verifier (choisit, "etape EA : un clic sur une spore de gauche choisit sa voix, qui s'eclaire");
     verifier (clips && ! droite.hitTest (100, 260), "etape EA : le Clip de chaque voix sur sa spore de droite, en miroir de la gauche");
 
@@ -16016,6 +16032,21 @@ void etapeEB()
     verifier (ok && pose() == 1 && editeur->boutonTitre().getButtonText() == banque[1].nom && editeur->textePresets().startsWith ("2 / "),
               "etape EB : preset precedent et suivant", juce::String (pose()));
 
+    // Etape EC (retour de Fx sur la 0.12.0) : le titre et le rang suivent le curseur qu'on glisse ; le preset se pose a l'arret.
+    auto& glisse = editeur->curseurPresets();
+    glisse.onDragStart();
+    glisse.setValue (6.0, juce::sendNotificationSync);
+    ok = pose() == 1 && editeur->boutonTitre().getButtonText() == banque[5].nom && editeur->textePresets().startsWith ("6 / ");
+    const double t1 = juce::Time::getMillisecondCounterHiRes();
+    editeur->suivreCurseurPresets (t1);
+    ok = ok && pose() == 1;
+    editeur->suivreCurseurPresets (t1 + PluginEditor::attentePreset + 1.0);
+    ok = ok && pose() == 5;
+    glisse.setValue (9.0, juce::sendNotificationSync);
+    ok = ok && pose() == 5;
+    glisse.onDragEnd();
+    verifier (ok && pose() == 8 && editeur->boutonTitre().getButtonText() == banque[8].nom, "etape EC : le curseur des presets suit le glisser", juce::String (pose()));
+
     // Le panneau : chaque preset une fois, les familles en miroir autour du centre, rien ne deborde.
     editeur->ouvrirBanquePresets (true);
     auto& panneau = editeur->panneauDesPresets();
@@ -16095,7 +16126,59 @@ void etapeEB()
         return t;
     };
     const auto avant = places();
+    // Etape EC (retour de Fx) : la page ne bouge pas d'une vue a l'autre.
+    const auto cadre = [&]
+    {
+        juce::String t = editeur->cycleInterne().getBounds().toString();
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+            t << ";" << editeur->cycleInterne().boutonMuet (r).getBounds().toString() << editeur->presetDuRole (r).getBounds().toString();
+        return t;
+    };
+    const auto cadreAvant = cadre();
     editeur->montrerReglages (true);
+    {
+        // La portee de la voix choisie, sous les voix : dessinee, en Noir comme en Papier, sans toucher les bords de sa zone.
+        auto& partition = editeur->cycleInterne();
+        juce::String manque;
+        const auto essayer = [&] (const char* cas, bool papier)
+        {
+            p.partitionPapier = papier;
+            for (const int r : { compost_plugin::partieAccords, compost_plugin::partieBatterie, compost_plugin::partieMelodie })
+            {
+                p.afficherRole (r);
+                juce::Image im (juce::Image::ARGB, partition.getWidth(), 82, true);
+                {
+                    juce::Graphics g (im);
+                    partition.dessinerPortee (g, im.getBounds());
+                }
+                // Un pixel qui n'est pas celui du fond, a la meme hauteur que le coin vide de la zone.
+                const auto fond = im.getPixelAt (im.getWidth() - 140, 41 - 38);
+                int encre = 0, bords = 0;
+                for (int y = 4; y < im.getHeight() - 4; ++y)
+                    for (int x = 130; x < im.getWidth() - 145; ++x)
+                        if (im.getPixelAt (x, y) != fond)
+                        {
+                            ++encre;
+                            bords += y < 6 || y >= im.getHeight() - 6 ? 1 : 0;
+                        }
+                if (encre < 1500 || bords > 0 || papier != (fond.getAlpha() == 255))
+                    manque << cas << " role " << r << " : " << encre << ", bords " << bords << " ; ";
+            }
+        };
+        const bool papierAvant = p.partitionPapier.load();
+        essayer ("noir", false);
+        essayer ("papier", true);
+        for (const int r : { compost_plugin::partieFx, compost_plugin::partieContrechant, compost_plugin::partieArpege, compost_plugin::partieNappe, compost_plugin::partieBasse })
+            partition.retirer (r);
+        essayer ("trois voix", false);
+        for (const int r : { compost_plugin::partieFx, compost_plugin::partieContrechant, compost_plugin::partieArpege, compost_plugin::partieNappe, compost_plugin::partieBasse })
+            partition.ajouter (r);
+        p.partitionPapier = papierAvant;
+        p.afficherRole (compost_plugin::partieAccords);
+        editeur->adapter();
+        verifier (manque.isEmpty(), "etape EC : la portee de la voix choisie, sous les voix", manque);
+    }
+    verifier (cadre() == cadreAvant, "etape EC : la vue Reglages garde la place de chaque voix", cadre());
     auto& table = editeur->tableDesReglages();
     int vus = 0;
     juce::String heurts;
