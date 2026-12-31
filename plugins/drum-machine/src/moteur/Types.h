@@ -224,7 +224,8 @@ struct Piste
     droz::kit::Role role = droz::kit::Role::duStyle;
     uint8_t note = 36;
     int8_t varianteDe = -1;  // piste d'origine d'un fantome
-    uint16_t coupePar = 0;   // les pistes qui coupent celle-ci, un bit chacune (hat ferme et pedale -> hat ouvert)
+    int8_t coupePar = -1;    // une seule piste, pour Humus qui joue ce moteur ; la Drum Machine se sert de coupePistes
+    uint16_t coupePistes = 0;   // les pistes qui coupent celle-ci, un bit chacune (hat ferme et pedale -> hat ouvert)
     uint8_t sortie = 0;      // 0 principale, 1 a 8 separees
     float trimDb = 0.0f;     // met tous les sons d'usine au meme poids
     char nom[droz::kit::tailleNom] {};

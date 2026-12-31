@@ -1211,12 +1211,12 @@ void testRetouches()
 
     const auto tas_p = std::make_unique<PluginProcessor>();
     auto& p = *tas_p;
-    p.modifier ([] (Modele& m) { m.r.pistes[3].coupePar = (1u << 2) | (1u << 5); });
+    p.modifier ([] (Modele& m) { m.r.pistes[3].coupePistes = (1u << 2) | (1u << 5); });
     juce::MemoryBlock etat;
     p.getStateInformation (etat);
     const auto tas_q = std::make_unique<PluginProcessor>();
     tas_q->setStateInformation (etat.getData(), (int) etat.getSize());
-    verifier (tas_q->modele().r.pistes[3].coupePar == ((1u << 2) | (1u << 5)), "exclusions : plusieurs pistes, gardees avec le projet");
+    verifier (tas_q->modele().r.pistes[3].coupePistes == ((1u << 2) | (1u << 5)), "exclusions : plusieurs pistes, gardees avec le projet");
 
     std::unique_ptr<PluginEditor> e (dynamic_cast<PluginEditor*> (p.createEditor()));
     e->ouvrir (PluginEditor::live);
@@ -1360,12 +1360,12 @@ void testGrille()
     // Les exclusions suivent : la copie du hat ferme coupe le hat ouvert, l'annulation rend celles d'avant
     p.modifier ([] (Modele& m) {
         for (auto& x : m.r.pistes)
-            x.coupePar = 0;
-        m.r.pistes[6].coupePar = 1u << 4;
-        m.r.pistes[7].coupePar = 1u << 9;
+            x.coupePistes = 0;
+        m.r.pistes[6].coupePistes = 1u << 4;
+        m.r.pistes[7].coupePistes = 1u << 9;
     });
     p.seq->dupliquerPiste (4, 9);
-    const auto exclus = [&p] (int v) { return (int) p.modele().r.pistes[(size_t) v].coupePar; };
+    const auto exclus = [&p] (int v) { return (int) p.modele().r.pistes[(size_t) v].coupePistes; };
     const bool suivent = exclus (6) == ((1 << 4) | (1 << 9)) && exclus (7) == 0;
     p.seq->annuler();
     verifier (suivent && exclus (6) == 1 << 4 && exclus (7) == 1 << 9, "Ctrl + D : les exclusions suivent la copie, l'annulation les rend");

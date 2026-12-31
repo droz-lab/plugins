@@ -119,7 +119,7 @@ void Moteur::jouer (int i, float force, float demiTons, float duree, int coucheS
     for (int j = 0; j < nbPistes; ++j)
     {
         const auto& q = reglages.pistes[(size_t) j];
-        if (j != i && (q.coupePar >> i & 1) != 0)
+        if (j != i && ((q.coupePistes >> i & 1) != 0 || q.coupePar == i || (q.coupePar >= 0 && q.son == S::hatOuvert && (p.son == S::hatPedale || p.son == S::hatFerme))))
             for (auto& v : etats[(size_t) j].voix)
                 v.couper (12.0f);
     }

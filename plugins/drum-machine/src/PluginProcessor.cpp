@@ -378,7 +378,7 @@ void PluginProcessor::retirerPiste (int piste)
         {
             if (p.varianteDe == piste)
                 p.varianteDe = -1;
-            p.coupePar = (uint16_t) (p.coupePar & ~(1u << piste));
+            p.coupePistes = (uint16_t) (p.coupePistes & ~(1u << piste));
         }
         k.relierVariantes();
     });

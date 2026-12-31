@@ -602,7 +602,7 @@ std::vector<Exclusions::Case> Exclusions::cases() const
         for (int k = 0; k < n; ++k)
         {
             const int i = autres[(size_t) k];
-            const bool oui = cote == 0 ? (c.laPiste().coupePar >> i & 1) != 0 : (c.m.r.pistes[(size_t) i].coupePar >> c.piste & 1) != 0;
+            const bool oui = cote == 0 ? (c.laPiste().coupePistes >> i & 1) != 0 : (c.m.r.pistes[(size_t) i].coupePistes >> c.piste & 1) != 0;
             l.push_back ({ { cote * demi + titre + k * w, 0, w - 4, getHeight() }, i, cote == 0, oui });
         }
     return l;
@@ -636,7 +636,7 @@ void Exclusions::mouseDown (const juce::MouseEvent& e)
         if (q.r.contains (e.getPosition()) && ! e.mods.isPopupMenu())
         {
             const int coupee = q.coupeMoi ? c.piste : q.autre, par = q.coupeMoi ? q.autre : c.piste;
-            c.p.modifier ([=] (Modele& m) { auto& p = m.r.pistes[(size_t) coupee]; p.coupePar = (uint16_t) (p.coupePar ^ (1u << par)); });
+            c.p.modifier ([=] (Modele& m) { auto& p = m.r.pistes[(size_t) coupee]; p.coupePistes = (uint16_t) (p.coupePistes ^ (1u << par)); });
             return;
         }
 }

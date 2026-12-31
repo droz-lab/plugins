@@ -1113,9 +1113,9 @@ void PluginProcessor::Pont::copierSon (int de, int vers)
         else
             q.note = noteLibre (m.r, vers, q.note);
         for (int j = 0; j < nbPistes; ++j) // elle coupe ce que son modele coupe
-            if (auto& c = m.r.pistes[(size_t) j].coupePar; j != vers)
+            if (auto& c = m.r.pistes[(size_t) j].coupePistes; j != vers)
                 c = (uint16_t) (j != de && (c >> de & 1) != 0 ? c | (1u << vers) : c & ~(1u << vers));
-        q.coupePar = (uint16_t) (q.coupePar & ~(1u << vers));
+        q.coupePistes = (uint16_t) (q.coupePistes & ~(1u << vers));
         if (q.varianteDe == vers)
             q.varianteDe = -1;
         m.extra[(size_t) vers] = m.extra[(size_t) de];
@@ -1136,7 +1136,7 @@ void PluginProcessor::Pont::copier (int de, int vers, int marque)
     Copie c { marque, de, p.garder (vers), {}, 0, false };
     const auto m = p.modele();
     for (int j = 0; j < nbPistes; ++j)
-        c.coupees |= (m.r.pistes[(size_t) j].coupePar >> vers & 1u) << j;
+        c.coupees |= (m.r.pistes[(size_t) j].coupePistes >> vers & 1u) << j;
     for (size_t i = 0; i < c.reglages.size(); ++i)
         if (auto* q = p.parametre (vers, reglagesCopies[i]))
             c.reglages[i] = q->getValue();
@@ -1153,7 +1153,7 @@ void PluginProcessor::Pont::copieDefaite (int marque)
             p.rendre (c.avant);
             p.modifier ([&c] (Modele& m) {
                 for (int j = 0; j < nbPistes; ++j)
-                    if (auto& x = m.r.pistes[(size_t) j].coupePar; j != c.avant.piste)
+                    if (auto& x = m.r.pistes[(size_t) j].coupePistes; j != c.avant.piste)
                         x = (uint16_t) ((c.coupees >> j & 1) != 0 ? x | (1u << c.avant.piste) : x & ~(1u << c.avant.piste));
             });
             for (size_t i = 0; i < c.reglages.size(); ++i)

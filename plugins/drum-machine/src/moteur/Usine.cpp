@@ -577,7 +577,8 @@ Macros poserSon (Piste& p, const Son& s, bool garderPlace) noexcept
         p.groupe = droz::kit::groupeParDefaut (p.son);
         p.sortie = 0;
         p.varianteDe = -1;
-        p.coupePar = 0;
+        p.coupePar = -1;
+        p.coupePistes = 0;
     }
     Macros m;
     for (int i = 0; i < nbMacros; ++i)

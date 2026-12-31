@@ -24,10 +24,10 @@ void menuPiste (Contexte& c, int piste, juce::Component* cible, juce::Rectangle<
     sorties.addItem (500, "Principale", true, p.sortie == 0);
     for (int s = 1; s <= nbSortiesSeparees; ++s)
         sorties.addItem (500 + s, "Sortie " + juce::String (s), true, p.sortie == s);
-    coupe.addItem (600, fr ("Personne"), true, p.coupePar == 0);
+    coupe.addItem (600, fr ("Personne"), true, p.coupePistes == 0);
     for (int i : c.ordre())
         if (i != piste)
-            coupe.addItem (601 + i, c.m.nom (i), true, (p.coupePar >> i & 1) != 0);
+            coupe.addItem (601 + i, c.m.nom (i), true, (p.coupePistes >> i & 1) != 0);
     menu.addItem (1, fr ("Ouvrir la page Son"));
     menu.addItem (2, fr ("Choisir un son…"));
     menu.addItem (4, fr ("Sons proches…"));
@@ -58,7 +58,7 @@ void menuPiste (Contexte& c, int piste, juce::Component* cible, juce::Rectangle<
         else if (r == 5) c.varier (piste);
         else if (r == 7) c.aimer (c.cleDuSon (piste));
         else if (r == 6) c.p.cadenas (piste, ! c.p.modele().extra[(size_t) piste].cadenas);
-        else if (r >= 600) change ([r] (Piste& q, Modele&) { q.coupePar = r == 600 ? (uint16_t) 0 : (uint16_t) (q.coupePar ^ (1u << (r - 601))); });
+        else if (r >= 600) change ([r] (Piste& q, Modele&) { q.coupePistes = r == 600 ? (uint16_t) 0 : (uint16_t) (q.coupePistes ^ (1u << (r - 601))); });
         else if (r >= 500) change ([r] (Piste& q, Modele&) { q.sortie = (uint8_t) (r - 500); });
         else if (r >= 300) change ([r] (Piste& q, Modele&) { q.note = (uint8_t) (r - 300); });
         else if (r >= 200) change ([r] (Piste& q, Modele&) { q.son = (droz::kit::Son) (r - 200); q.note = droz::kit::info (q.son).note; });
