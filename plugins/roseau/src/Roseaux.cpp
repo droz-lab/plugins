@@ -133,10 +133,10 @@ void Roseaux::colorer()
 
 void Roseaux::paint (juce::Graphics& g)
 {
-    if (! planche.isValid())
+    if (! planche.isValid() || ! (g.clipRegionIntersects (cote (true)) || g.clipRegionIntersects (cote (false))))
         return;
-    // Dessine a la taille reelle des points de l'ecran, bornee : au-dela de la planche il n'y a plus de detail.
-    const float echelle = juce::jlimit (0.5f, 2.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    // Dessine a la taille reelle des points de l'ecran, bornee : au-dela, le redessin prendrait trop du fil de l'interface.
+    const float echelle = juce::jlimit (0.5f, 1.5f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const int large = juce::jmax (1, juce::roundToInt ((float) largeur * echelle));
     const bool neuf = large != largeurFaite;
     if (neuf)
@@ -145,6 +145,9 @@ void Roseaux::paint (juce::Graphics& g)
         colorer();
     bouge = false;
     const float k = (float) largeur / (float) large;
-    g.drawImageTransformed (couleur, juce::AffineTransform::scale (k).translated ((float) cote (true).getX(), 0.0f));
-    g.drawImageTransformed (couleur, juce::AffineTransform::scale (-k, k).translated ((float) cote (false).getRight(), 0.0f));
+    // La colonne d'air se redessine seule : ne pas recopier les roseaux pour elle.
+    if (g.clipRegionIntersects (cote (true)))
+        g.drawImageTransformed (couleur, juce::AffineTransform::scale (k).translated ((float) cote (true).getX(), 0.0f));
+    if (g.clipRegionIntersects (cote (false)))
+        g.drawImageTransformed (couleur, juce::AffineTransform::scale (-k, k).translated ((float) cote (false).getRight(), 0.0f));
 }

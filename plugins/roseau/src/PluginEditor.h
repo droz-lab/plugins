@@ -60,7 +60,11 @@ private:
     /** Le nom, puis ce que c'est, plus discret. */
     void titre (int page, int colonne, int colonnes, int y, const char* nom, const char* precision);
     void montrerPage (int page);
-    void timerCallback() override { rafraichir(); }
+    void timerCallback() override
+    {
+        if (isShowing())
+            rafraichir();
+    }
 
     PluginProcessor& processor;
     bool ready = false; // vrai une fois la taille gardee restauree

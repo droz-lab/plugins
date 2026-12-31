@@ -50,6 +50,10 @@ Quatre défauts trouvés, tous corrigés, testés côté `Jeu.h` (le contourneme
 laissait encore le filtre bouger, ancienne position gardée quand on change le repos ou le CC d'un geste, message d'attente
 absent après un changement de source. Rien laissé de côté.
 
+0.2.0 (31/12/2026), rien de bloquant. Corrigé : image bornée à 1,5 fois la taille de base (11 ms par image à 2x), roseaux non
+redessinés pour la colonne d'air, taille gardée quand un ancien état se charge fenêtre ouverte, arrêt fenêtre cachée. Laissé :
+les teintes de plante sont écrites dans `Roseaux.cpp`, comme dans Humus et Canopée ; à mettre en commun dans `droz::ui`.
+
 ## Mesures (30/12/2026, machine de développement Linux)
 
 - Montée du souffle de 1 à 100 en 6 s : 0,5 dB au plus par tranche de 9 ms.
