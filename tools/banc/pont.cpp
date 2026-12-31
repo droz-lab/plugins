@@ -303,6 +303,16 @@ EMSCRIPTEN_KEEPALIVE const char* banc_regler (int qui, const char* id, float val
     return "null";
 }
 
+/** L'etat d'un plugin tel qu'un hote l'enregistre dans un projet, en base64 (-1 Compost, 0 a 7 le Humus d'une voix) :
+    plugins/compost/m4l/fabriquer_set.py en fait le Set Live pret a jouer. */
+EMSCRIPTEN_KEEPALIVE const char* banc_enregistrer (int qui)
+{
+    juce::MemoryBlock m;
+    (qui < 0 ? static_cast<juce::AudioProcessor&> (*b->compost) : *b->humus[qui]).getStateInformation (m);
+    b->texte = juce::Base64::toBase64 (m.getData(), m.getSize());
+    return b->texte.toRawUTF8();
+}
+
 /** Ce que la page montre pendant la lecture. */
 EMSCRIPTEN_KEEPALIVE const char* banc_etat()
 {
