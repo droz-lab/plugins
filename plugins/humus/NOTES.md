@@ -355,8 +355,9 @@ Un preset ajouté dans Compost : ajouter sa ligne avant Acid dans `preset()`, se
   d'images qui « font IA ». Trois maquettes dessinées ont été écartées pour cela ; une planche d'herbier scannée a
   convaincu tout de suite. Référence citée : Synplant 2, « plus moderne sans le côté métallique ».
 - Sources : herbier du Smithsonian (National Museum of Natural History), domaine public (CC0). *Polypodium vulgare*
-  NMNH-01595974, *Trifolium pratense* 02297864-000004, *Equisetum telmateia* 01399361, *Polygonatum* 03964015,
-  *Adiantum capillus-veneris* 03465021, *Vicia cracca* 02446097, *Rhinanthus* 03920766, *Taraxacum* 02171750.
+  NMNH-01595974, *Trifolium pratense* 02297864-000004, *Equisetum telmateia* 01399361, *Polygonatum orientale* 03964015,
+  *Adiantum capillus-veneris* 03465021, *Vicia cracca* 02446097, *Rhinanthus groenlandicus* 03920766,
+  *Taraxacum ceratophorum* 02171750.
 - Ce qui est retouché : adhésifs effacés, planche détourée, une seule fronde de capillaire, tiges du trèfle rapprochées,
   trois rhinanthes réunies, hampe du pissenlit allongée. La graine, le rhizome et le bas de la tige sont les mêmes
   partout ; la graine est fabriquée dans la matière d'une foliole.

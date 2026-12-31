@@ -159,17 +159,15 @@ fougère n'a pas de graine : c'est une licence voulue.
 
 Chaque rôle a sa plante, qui dit ce qu'il fait :
 
-| Rôle | Plante | Pourquoi |
-|---|---|---|
-| Basse | Polypode commun | une fougère de sous-bois, ancrée au sol |
-| Accords | Trèfle des prés | trois folioles par feuille, comme une triade |
-| Arpège | Grande prêle | un étage de rameaux après l'autre |
-| Mélodie | Sceau de Salomon | une seule tige qui dessine une courbe |
-| Nappe | Capillaire | un feuillage fin qui remplit l'espace |
-| Contrechant | Vesce à épis | une grimpante : elle s'appuie sur une autre |
-| Batterie | Rhinanthe | ses graines mûres sonnent dans leur capsule |
-| FX | Pissenlit | ses graines partent au vent |
-| Libre | La graine seule, qui germe | rien n'a encore poussé : pas d'analyseur |
+- Basse : Polypode commun, une fougère de sous-bois, ancrée au sol.
+- Accords : Trèfle des prés, trois folioles par feuille, comme une triade.
+- Arpège : Grande prêle, un étage de rameaux après l'autre.
+- Mélodie : Sceau de Salomon, une seule tige qui dessine une courbe.
+- Nappe : Capillaire, un feuillage fin qui remplit l'espace.
+- Contrechant : Vesce à épis, une grimpante : elle s'appuie sur une autre.
+- Batterie : Rhinanthe, ses graines mûres sonnent dans leur capsule.
+- FX : Pissenlit, ses graines partent au vent.
+- Libre : La graine seule, qui germe, rien n'a encore poussé : pas d'analyseur.
 
 En Batterie et en FX, le même écran : les huit pièces prennent la place des couches et des filtres, quatre de chaque
 côté. Le nom de la pièce est un bouton : un clic la fait sonner, et son point passe à l'orange à chaque frappe.
